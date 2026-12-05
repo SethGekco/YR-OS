@@ -25,8 +25,8 @@ struct SHPStruct;
 class ScoreAnimClass
 {
 public:
-	// Not a game function: 0x690F30 (outside the ledger) stores the
-	// position and `data` and starts the timer now with no time left.
+	// 0x690F30: stores the position and `data` and starts the timer now
+	// with no time left.
 	ScoreAnimClass(int x, int y, void const * data);
 
 	// Slot 0 (deleting 0x690FE0; the derived ones 0x691000 and 0x691020
@@ -57,8 +57,8 @@ public:
 class ScoreTimeClass : public ScoreAnimClass
 {
 public:
-	// Not a game function: 0x690BB0 (outside the ledger) stores these and
-	// starts at stage 0 with the timer due at once.
+	// 0x690BB0: stores these and starts at stage 0 with the timer due at
+	// once (the base's work in line).
 	ScoreTimeClass(int x, int y, SHPStruct const * shape, int stages, int delay, ConvertClass * convert);
 
 	// gamemd 0x691000 ScoreTimeClass::~ScoreTimeClass() (deleting)
@@ -83,8 +83,8 @@ public:
 class ScorePrintClass : public ScoreAnimClass
 {
 public:
-	// Not a game function: 0x690D10 (outside the ledger) stores these and
-	// starts at stage 0 with the timer due at once.
+	// 0x690D10: stores these and starts at stage 0 with the timer due at
+	// once (the base's work in line).
 	ScorePrintClass(WideChar const * text, int x, int y, ScoreFontClass * font, bool plain);
 
 	// gamemd 0x691020 ScorePrintClass::~ScorePrintClass() (deleting)

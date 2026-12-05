@@ -662,3 +662,9 @@ bool Get_Scenario_From_Host(char * fileName, int gameMode, bool showProgress)
 	Debug::Log("Receive_Remote_File returned %s\n", received ? "true" : "false"); // 0x83E7D0; 0x81C5F0, 0x81C5E8
 	return received;
 }
+
+// gamemd 0x693B50 Transfer_Timeout(int) (?)
+int Transfer_Timeout(int gameMode)
+{
+	return gameMode == 4 ? 0x2A30 : 0xE10;
+}

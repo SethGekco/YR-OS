@@ -19,6 +19,7 @@
 #include "graphics/surface.h"
 #include "ini/cciniclass.h"
 #include "mix/mixfileclass.h"
+#include "movie/vqaclass.h"
 #include "pending/seams_media.h"
 #include "platform/cpu.h"
 #include "platform/crashprobe.h"
@@ -233,7 +234,8 @@ bool Game::Read_Rules_Files()
 	return true;
 }
 
-// The rules chooser's procedure (0x52D430; not in the ledger).
+// The rules chooser's procedure.
+// gamemd 0x52D430 Game::RulesChooserProc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t Game::RulesChooserProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	switch (message) {
@@ -269,6 +271,29 @@ std::intptr_t Game::RulesChooserProc(void * dialog, unsigned message, std::uintp
 	default:
 		return 0;
 	}
+}
+
+// gamemd 0x52D5B0 Game::Three_Button_Proc(HWND, UINT, WPARAM, LPARAM) (?)
+std::intptr_t Game::Three_Button_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	(void)lParam;
+	if (message == 0x111) { // WM_COMMAND
+		if (wParam == 2) { // IDCANCEL
+			Platform::End_Modal_Dialog(dialog, 0); // 0x7E13C8
+		} else if (wParam == 0x53A) {
+			Platform::End_Modal_Dialog(dialog, 1);
+		} else if (wParam == 0x53B) {
+			Platform::End_Modal_Dialog(dialog, 2);
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x52F610 Game::Reset_Movie_Options() (?)
+void Game::Reset_Movie_Options()
+{
+	VQAClass::ClearOptions(); // 0x75A790
+	VQAClass::SetOption(0);   // 0x75A7D0, a tail jump with ECX 0
 }
 
 // gamemd 0x530460 Game::Init_Secondary_Mixfiles() (?)

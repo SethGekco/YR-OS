@@ -39,3 +39,13 @@ int MillisecondStopwatch::Elapsed() const
 	}
 	return static_cast<int>(now - Start);
 }
+
+// gamemd 0x4E2480 TickClock::Milliseconds() (?)
+int TickClock::Milliseconds()
+{
+	unsigned const now = Platform_TimeGetTime(); // timeGetTime (0x7E1530)
+	if (now <= Base) { // 0x8B3F14
+		return static_cast<int>(now - Base - 1u);
+	}
+	return static_cast<int>(now - Base);
+}

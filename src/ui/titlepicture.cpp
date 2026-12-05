@@ -36,6 +36,15 @@ void Draw_Dialog_Frame(Surface * surface, bool show)
 // The same byte as MSEngine::RedrawPending (one global, two names).
 bool & DialogFrameDirty = MSEngine::RedrawPending; // 0x8A00A0
 
+// gamemd 0x52FFD0 Clear_Hidden_Surface(bool) (?)
+void Clear_Hidden_Surface(bool show)
+{
+	DSurface::Hidden->Fill(0); // 0x88730C; slot 6
+	if (show) {
+		DisplayClass::UpdatePrimarySurface(true, DSurface::Hidden, nullptr); // 0x4F4780
+	}
+}
+
 // gamemd 0x532100 Refresh_Dialog_Frame(bool) (?)
 void Refresh_Dialog_Frame(bool force)
 {

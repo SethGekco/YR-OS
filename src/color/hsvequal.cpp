@@ -20,3 +20,9 @@ bool HSV_Is_Equal(HSVColor const & left, HSVColor const & right)
 		}
 	}
 }
+
+// gamemd 0x5175E0 HSVClass::operator!=(HSVClass const &) const (?)
+bool HSV_Is_Different(HSVColor const & left, HSVColor const & right)
+{
+	return !HSV_Is_Equal(left, right); // 0x5175D0
+}

@@ -1153,6 +1153,12 @@ public:
 	// The mega destination's position, else the mega target's, else
 	// (-1, -1, -1).
 	CoordStruct * GetAttackMoveCoords(CoordStruct * result) const override;
+	// (?) The attack-move's object traded for its cell: with a MegaTarget
+	// (+0x5CC) MegaDestination becomes the cell under the target's
+	// coordinates (slot 18; each over 256 toward zero), else none; the
+	// target is dropped either way. Named by behavior; nothing in the
+	// executable calls it.
+	void Mega_Target_To_Cell();
 	// Slot 305 (+0x4C4).
 	bool MegaMissionIsAttackMove() const override;
 	// Slot 306 (+0x4C8): resumes the mega mission: Move to the mega

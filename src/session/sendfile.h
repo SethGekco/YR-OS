@@ -62,3 +62,9 @@ bool Receive_Remote_File(char const * name, unsigned size, int gameMode, bool sh
 // Then Receive_Remote_File of the announced size: its answer. A
 // __fastcall (`fileName` in ECX, `gameMode` in EDX).
 bool Get_Scenario_From_Host(char * fileName, int gameMode, bool showProgress);
+
+// (?) The ticks a map transfer waits (0x693B50, a __fastcall: the mode in
+// ECX): 10,800 for game mode 4 (the internet), 3,600 for every other. No
+// caller in the executable: Get_Scenario_From_Host and
+// Receive_Remote_File have it in line. Named by behavior.
+int Transfer_Timeout(int gameMode);

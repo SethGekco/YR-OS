@@ -27,6 +27,10 @@ struct HashString
 	// Whether both texts are the same, byte for byte (the inlined strcmp;
 	// no case fold: the keys were upper-cased when made).
 	bool operator==(HashString const & other) const;
+	// (?) Whether the texts differ (the inlined strcmp's answer not 0; the
+	// executable answers it in AL, the upper bytes of EAX left from the
+	// comparison). Named by behavior; nothing in the executable calls it.
+	bool operator!=(HashString const & other) const;
 
 	char Text[0x100]; // +0x00
 };

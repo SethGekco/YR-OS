@@ -31,6 +31,21 @@ struct ColorStruct
 // aggregate.
 void Set_Color(ColorStruct & color, unsigned char red, unsigned char green, unsigned char blue);
 
+// (?) Three ColorStruct members the executable keeps beside HsvColor's
+// (0x517360 .. 0x517560), free here like Set_Color; nothing in the
+// executable calls them. Named by behavior.
+// - Blend_Color: each channel (blue, green, then red) moved toward
+//   `other`'s by `ratio` (its low byte) 256ths of the difference, the
+//   share taken toward zero, the sum cut to a byte: the same as the upper
+//   range's copy AdjustColor (0x6612C0, color/colorstruct.h), which takes
+//   red first.
+// - Color_Distance_Squared: the sum of the squared channel differences.
+// - Same_Color: the three bytes equal (ColorStruct's operator==, which
+//   color/colorstruct.h keeps inline with the same comparison).
+void Blend_Color(ColorStruct & color, unsigned ratio, ColorStruct const & other);
+int Color_Distance_Squared(ColorStruct const & color, ColorStruct const & other);
+bool Same_Color(ColorStruct const & left, ColorStruct const & right);
+
 struct IStream;
 
 // (?) A colour into or out of a saved game: its 3 bytes in one write or

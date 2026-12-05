@@ -725,6 +725,21 @@ Mission FootClass::GetMegaMission() const
 	return MegaMission;
 }
 
+// gamemd 0x4DF280 FootClass::Mega_Target_To_Cell() (?)
+void FootClass::Mega_Target_To_Cell()
+{
+	if (MegaTarget != nullptr) { // +0x5CC
+		CoordStruct coords;
+		MegaTarget->GetCoords(&coords); // slot 18 (+0x48)
+		CellStruct const cell{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
+		MegaDestination = MapClass::Instance.GetCellAt(cell); // +0x5C8; 0x5657A0
+		MegaTarget = nullptr;
+		return;
+	}
+	MegaDestination = nullptr;
+	MegaTarget = nullptr;
+}
+
 // gamemd 0x4DF1F0 FootClass::GetAttackMoveCoords(CoordStruct *)
 CoordStruct * FootClass::GetAttackMoveCoords(CoordStruct * result) const
 {

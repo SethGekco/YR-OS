@@ -4,6 +4,14 @@
 #include "game/game.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "ipx/modemlobby.h"
+#include "ipx/nullmodemclass.h"
+#include "messagelist/messagelistclass.h"
+#include "platform/wprintf.h"
+#include "runtime/fpu.h"
+#include "session/sessionclass.h"
 #include "platform/sleep.h"
 #include "platform/stricmp.h"
 #include "platform/windowops.h"
@@ -16,6 +24,8 @@
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
 
+#include <cstdarg>
+#include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
 #include <cstring>
@@ -88,9 +98,12 @@ ScoreSoundClass::ScoreSoundClass(char const * name, int unused)
 	}
 }
 
+// gamemd 0x690F20 ScoreSoundClass::~ScoreSoundClass() (?)
 ScoreSoundClass::~ScoreSoundClass()
 {
-	std::free(Name); // 0x7C93E8
+	if (Name != nullptr) {
+		std::free(Name); // 0x7C93E8
+	}
 }
 
 // gamemd 0x68F060 LegacyScoreClass::Draw_Bar_Graph(int, int, int) (?)
@@ -410,4 +423,169 @@ void LegacyScoreClass::Play_Sound(char const * name)
 			return; // found: nothing more
 		}
 	}
+}
+
+namespace {
+
+// swprintf (0x7CA564) into a buffer of `capacity` characters.
+int Format(WideChar * out, std::size_t capacity, WideChar const * format, ...)
+{
+	std::va_list args;
+	va_start(args, format);
+	int const written = Platform_Vswprintf(out, capacity, format, args);
+	va_end(args);
+	return written;
+}
+
+} // namespace
+
+// gamemd 0x68EC20 LegacyScoreClass::Wait_For_Key(int) (?)
+void LegacyScoreClass::Wait_For_Key(int unused)
+{
+	(void)unused;
+	int rounds = 20;
+	int sent = TickStopwatch::Instance.Value(); // 0x887338, in line
+	InputManagerClass::Instance->DoSomething(); // 0x87F770; 0x54F720
+	for (;;) {
+		if (rounds == 0 && InputManagerClass::Instance->Check() != 0) { // 0x54F000
+			InputManagerClass::Instance->DoSomething();
+			return;
+		}
+		int const mode = SessionClass::Instance.GameMode; // 0xA8B238
+		if (mode == 2 || mode == 1) {
+			NullModemClass & modem = NullModemClass::Instance; // 0xA8EA70
+			// The elapsed ticks are compared unsigned.
+			if (static_cast<unsigned>(TickStopwatch::Instance.Value() - sent) > 0x28) {
+				ModemPacketType packet; // cleared (rep stosd)
+				packet.Command = 0x6A;
+				packet.ResponseTime = modem.Response_Time(); // 0x5F1EE0; +0x9A
+				packet.Stamp = static_cast<unsigned char>(SessionClass::Instance.unknown_28F8); // 0xA8DB30; +0x18
+				modem.Send_Message(&packet, 0xFA, 0); // 0x5F1BF0
+				sent = TickStopwatch::Instance.Value();
+			}
+			// Modelling: the executable leaves the buffer and the length
+			// uninitialized; Get_Packet only writes them.
+			unsigned char reply[0x100] = {};
+			int length = 0;
+			modem.Get_Message(reply, &length); // 0x5F1C30, the message dropped
+			modem.Service();                   // 0x5F1C60
+		}
+		Delay(1); // 0x690160
+		if (rounds != 0) {
+			--rounds;
+			InputManagerClass::Instance->DoSomething();
+		}
+	}
+}
+
+// gamemd 0x68ED80 LegacyScoreClass::Efficiency(HouseClass *) (?)
+int LegacyScoreClass::Efficiency(HouseClass * house)
+{
+	int remaining = 0;
+	int total = 0;
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) { // 0xA80238
+		HouseClass * const other = HouseClass::ArrayItems[i]; // 0xA8022C
+		if ((house->IsAlliedWith(other) && other->IsAlliedWith(house)) || house == other) { // 0x4F9A50
+			remaining += other->ActiveBuildingTypes.GetTotal();  // +0x5550; 0x49FB60
+			remaining += other->ActiveUnitTypes.GetTotal();      // +0x5564
+			remaining += other->ActiveInfantryTypes.GetTotal();  // +0x5578
+			remaining += other->ActiveAircraftTypes.GetTotal();  // +0x558C
+			total += other->TotalKilledBuildings + other->TotalKilledUnits; // +0x5488, +0x5434
+		}
+	}
+	total += remaining;
+	// fild / fidiv, stored as a float (both chop).
+	float build = 0.0f;
+	if (total > 0) {
+		build = FPU::Chop_To_Float(FPU::Chop_Divide(remaining, total));
+	}
+	// The Debug::Log of Available_Money, HarvestedCredits and
+	// StartingCredits is dropped (Available_Money only reads).
+	int const credits = house->StartingCredits + house->HarvestedCredits; // +0x1DC, +0x2E0
+	float money = 0.0f;
+	if (credits > 0) {
+		money = FPU::Chop_To_Float(FPU::Chop_Divide(house->Available_Money(), credits)); // IHouse slot 6
+	}
+	// (money + build) * 0.5 (0x7E1738) * 100.0 (0x7E2AC0), _ftol.
+	return FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(FPU::Chop_Add(money, build), 0.5), 100.0)); // 0x7C5F00
+}
+
+// gamemd 0x68EF20 LegacyScoreClass::Draw_Losses() (?)
+void LegacyScoreClass::Draw_Losses()
+{
+	int allyBuildings = 0;
+	int allyUnits = 0;
+	int enemyUnits = 0;
+	int enemyBuildings = 0;
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
+		HouseClass * const house = HouseClass::ArrayItems[i];
+		HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
+		if ((player->IsAlliedWith(house) && house->IsAlliedWith(player)) || player == house) {
+			allyUnits += house->TotalKilledUnits;         // +0x5434
+			allyBuildings += house->TotalKilledBuildings; // +0x5488
+		} else {
+			enemyUnits += house->TotalKilledUnits;
+			enemyBuildings += house->TotalKilledBuildings;
+		}
+	}
+	if (HouseClass::CurrentPlayer->Type->SideIndex == 0) { // +0x34, +0xBC
+		Draw_Bar_Graph(allyBuildings, enemyBuildings, 0xE3);
+		Draw_Bar_Graph(allyUnits, enemyUnits, 0x11B);
+	} else {
+		Draw_Bar_Graph(enemyBuildings, allyBuildings, 0xE3);
+		Draw_Bar_Graph(enemyUnits, allyUnits, 0x11B);
+	}
+}
+
+// gamemd 0x68F8A0 LegacyScoreClass::Print_Money() (?)
+void LegacyScoreClass::Print_Money()
+{
+	// Modelling: the executable's 24-byte buffer is uninitialized past the
+	// NUL, which the 16-bit reading runs into; here it is zeroed.
+	char text[24] = {};
+	std::snprintf(text, sizeof(text), "%d", static_cast<int>(HouseClass::CurrentPlayer->Available_Money())); // 0x7C8EF4; 0x817F6C
+	int const length = static_cast<int>(std::strlen(text));
+	// Quirk: the narrow text is handed over as 16-bit characters.
+	ScoreAnimClass * const print = new ScorePrintClass(reinterpret_cast<WideChar const *>(text),
+		X + 0x24E - length * 12, Y + 0xD6, Font, false); // 0x7C8E17, the constructor in line
+	Animations.AddItem(print); // +0x1C, in line
+	while (Animations.FindItemIndex(print) != -1) { // slot 4
+		Delay(1);
+	}
+}
+
+// gamemd 0x68F9B0 LegacyScoreClass::Print_Time(unsigned int) (?)
+void LegacyScoreClass::Print_Time(unsigned int seconds)
+{
+	if (seconds / 3600 > 99) {
+		seconds = 359999;
+	}
+	unsigned int const hours = seconds / 3600;
+	unsigned int const rest = seconds - hours * 3600;
+	unsigned int const minutes = rest / 60;
+	WideChar text[20];
+	Format(text, 20, u"%02ld:%02ld:%02ld", static_cast<long>(hours), static_cast<long>(minutes),
+		static_cast<long>(rest - minutes * 60)); // 0x7CA564; 0x83E584
+	int const width = TimeFont->GetTextWidth(text); // +0x10; slot 2
+	ScoreAnimClass * const print = new ScorePrintClass(text, X - width / 2 + 0x21E, Y + 0x142, TimeFont, false);
+	Animations.AddItem(print);
+	while (Animations.FindItemIndex(print) != -1) {
+		Delay(1);
+	}
+}
+
+// gamemd 0x68FB10 LegacyScoreClass::Print_Number(Surface *, WideChar const *, int, int, int, int) (?)
+RectangleStruct LegacyScoreClass::Print_Number(Surface * surface, WideChar const * format, int value, int limit,
+	int x, int y)
+{
+	if (value >= limit) {
+		value = limit;
+	}
+	WideChar text[0x40];
+	Format(text, 0x40, format, value); // 0x7CA564
+	int const top = y - Font->Height; // +0x0C; +0x08
+	Font->Print(surface, text, x, top, 2); // slot 3
+	int const height = Font->Height;
+	int const width = Font->GetTextWidth(text); // slot 2
+	return RectangleStruct{x, top, width, height};
 }

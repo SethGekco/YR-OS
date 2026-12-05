@@ -778,6 +778,66 @@ bool InfantryClass::IsDeployer() const
 	return Type->Deployer;
 }
 
+// gamemd 0x520260 InfantryClass::Check_Off_Map() (?)
+// (0x520270 is the cut-off rest of this body.)
+bool InfantryClass::Check_Off_Map()
+{
+	if (Team != nullptr && IsInPlayfield) { // +0x5D4; +0x3D5
+		Team->IsLeavingMap = true; // +0x82
+	}
+	if (Team == nullptr && GetCurrentMission() == Mission::Guard) { // slot 97 (+0x184), compared with 5
+		CoordStruct const where = Location; // +0x9C
+		if (!MapClass::Instance.CoordinatesLegal(where)) { // 0x568350
+			Stun();   // slot 232 (+0x3A0)
+			UnInit(); // slot 62 (+0xF8)
+			return true;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x522540 InfantryClass::Is_Deploy_Fire() const (?)
+bool InfantryClass::Is_Deploy_Fire() const
+{
+	return Type->DeployFire; // +0x6C0; type +0x6AC
+}
+
+// gamemd 0x522C30 InfantryClass::Is_Idle_Sequence(Sequence) (?)
+bool InfantryClass::Is_Idle_Sequence(Sequence sequence)
+{
+	switch (sequence) {
+	case Sequence::Idle1:    // 9
+	case Sequence::Idle2:    // 10
+	case Sequence::WetIdle1: // 0x12
+	case Sequence::WetIdle2: // 0x13
+	case Sequence::Hover:    // 0x17
+	case Sequence::Cheer:    // 0x20
+		return true;
+	default:
+		return false;
+	}
+}
+
+// gamemd 0x522C60 InfantryClass::Is_Death_Sequence(Sequence) (?)
+bool InfantryClass::Is_Death_Sequence(Sequence sequence)
+{
+	switch (sequence) {
+	case Sequence::Die1:            // 0xB
+	case Sequence::Die2:            // 0xC
+	case Sequence::Die3:            // 0xD
+	case Sequence::Die4:            // 0xE
+	case Sequence::Die5:            // 0xF
+	case Sequence::AirDeathStart:   // 0x22
+	case Sequence::AirDeathFalling: // 0x23
+	case Sequence::AirDeathFinish:  // 0x24
+	case Sequence::WetDie1:         // 0x14
+	case Sequence::WetDie2:         // 0x15
+		return true;
+	default:
+		return false;
+	}
+}
+
 // gamemd 0x5224F0 InfantryClass::HasUndeployDelay() const (?)
 bool InfantryClass::HasUndeployDelay() const
 {

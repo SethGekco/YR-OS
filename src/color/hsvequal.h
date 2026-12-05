@@ -14,3 +14,9 @@
 // answer the vector searches expect, as for PassengersClass::IndexOf).
 // Named by behavior.
 bool HSV_Is_Equal(HSVColor const & left, HSVColor const & right);
+
+// (?) Whether two HSV colours differ: HSV_Is_Equal's answer negated (a
+// __thiscall member of HSVClass, ECX and EDX passed on). Kept: it hangs
+// as HSV_Is_Equal does (FIX HSVEqualHang there). Named by behavior;
+// nothing in the executable calls it.
+bool HSV_Is_Different(HSVColor const & left, HSVColor const & right);

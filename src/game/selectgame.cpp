@@ -209,6 +209,21 @@ std::intptr_t Movie_List_Proc(void * dialog, unsigned message, std::uintptr_t wP
 	return 0;
 }
 
+// gamemd 0x5318C0 Game::Save_Recording_Values(CCFileClass &) (?)
+bool Save_Recording_Values(CCFileClass & file)
+{
+	Debug::Log("Saving recording values for scenario : %s\n", ScenarioClass::Instance->FileName); // 0x8262A0; 0xA8B230 +0x125C
+	ScenarioClass * const scenario = ScenarioClass::Instance; // read for each
+	file.WriteBytes(&Unsorted::TechLevel, 4);                 // slot 12; 0x822CF4
+	file.WriteBytes(&Unsorted::Seed, 4);                      // 0xA8ED94
+	file.WriteBytes(&scenario->TechLevel, 4);                 // +0x1254
+	file.WriteBytes(scenario->FileName, 0x104);               // +0x125C
+	file.WriteBytes(&Unknown_A8EC90, 4);                      // 0xA8EC90
+	file.WriteBytes(&EventClass::SpecialFlags, 4);            // 0xA8E960
+	file.WriteBytes(&GameOptionsClass::Instance, 0xB8);       // 0xA8EB60
+	return true;
+}
+
 // gamemd 0x531960 Game::Load_Recording_Values(CCFileClass &) (?)
 bool Load_Recording_Values(CCFileClass & file)
 {

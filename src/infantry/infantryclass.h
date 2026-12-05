@@ -724,6 +724,26 @@ public:
 	// behavior.
 	bool HasUndeployDelay() const;
 
+	// (?) The map's edge for infantry: a team member in the playfield
+	// (+0x3D5) marks its team as leaving the map (+0x82); one without a
+	// team on the Guard mission (slot 97 answering 5) whose position lies
+	// outside the map's diamond (MapClass::CoordinatesLegal) is stunned
+	// (slot 232) and leaves the game (slot 62); true then. Named by
+	// behavior; nothing in the executable calls it.
+	bool Check_Off_Map();
+	// (?) The type's DeployFire (+0x6AC); the executable answers it in AL
+	// with the type pointer's upper bytes in EAX. Named by behavior;
+	// nothing in the executable calls it.
+	bool Is_Deploy_Fire() const;
+	// (?) Whether `sequence` is an idle one: Idle1, Idle2, WetIdle1,
+	// WetIdle2, Hover or Cheer. `this` is not read. Named by behavior;
+	// nothing in the executable calls it.
+	static bool Is_Idle_Sequence(Sequence sequence);
+	// (?) Whether `sequence` is a death: Die1 to Die5, the three air deaths
+	// or WetDie1 and WetDie2. `this` is not read. Named by behavior;
+	// nothing in the executable calls it.
+	static bool Is_Death_Sequence(Sequence sequence);
+
 	// (?) Sends the soldier harvesting: mission Harvest is queued (slot
 	// 122, not started at once) unless it is the current one (the field,
 	// not the slot); the second queues Guard unconditionally; the third

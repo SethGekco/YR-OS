@@ -180,7 +180,7 @@ int Game::Main_Menu()
 	return answer;
 }
 
-// (0x531F60 is not in the ledger: converted without a marker.)
+// gamemd 0x531F60 Game::MainMenuProc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t Game::MainMenuProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50

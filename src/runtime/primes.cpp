@@ -1,5 +1,8 @@
 #include "runtime/primes.h"
 
+#include "runtime/bignumber.h"
+#include "runtime/xmp.h"
+
 #include <array>
 
 namespace {
@@ -56,5 +59,16 @@ void PrimeSieve::Advance(unsigned short step)
 			residue = static_cast<unsigned short>(residue - primes[i]);
 		}
 		Divisible = Divisible || residue == 0;
+	}
+}
+
+// gamemd 0x632BE0 PrimeSieve::PrimeSieve(BigNumber const &) (?)
+PrimeSieve::PrimeSieve(BigNumber const & candidate)
+{
+	Divisible = false;
+	int left = Primes::Count();                    // 0x5C61E0
+	unsigned short const * prime = Primes::Table(); // 0x5C61D0
+	for (unsigned short * residue = Residues; left > 0; ++residue, ++prime, --left) {
+		*residue = XMP::DivideDigit(XMP::Unused_A8F7F8, candidate.Words, *prime, 0x40); // 0x5C71E0
 	}
 }

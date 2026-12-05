@@ -1239,3 +1239,5 @@ commented at the function as "Modelling:".
 | 0x623170 | UI::MoveDialog (MoveDialogRectUnset) | src/ui/ui.cpp | the executable reads the rectangle whether GetWindowRect filled it or not | this starts it empty. |
 | 0x484F50 | CellClass::ReslopeObjects (CellReslopeNoLocomotor) | src/cell/cellsmall26.cpp | the executable raises E_POINTER (0x7DC720, the game ends) for a unit or aircraft without a locomotor | this leaves that object alone. |
 | 0x4A4700 | Wait_Vert_Blank (WaitVertBlankNoDirectDraw) | src/drawing/videomodeset.cpp | the executable asks the DirectDraw object (0x8A0094) unchecked, a fault before one is made | this does nothing then. |
+| 0x69BCC0 | SessionClass::Row_Of_Name (RowOfNameEmptyRow) | src/session/sessionclass.cpp | the executable hands _stricmp the null text of an empty row (a fault) | this lets it match nothing. |
+| 0x69BD00 | SessionClass::Node_Of_Row (NodeOfRowEmptyRow) | src/session/sessionclass.cpp | an empty row's null text is handed to _stricmp in the executable (a fault) | here it matches nothing. |

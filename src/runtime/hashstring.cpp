@@ -63,3 +63,9 @@ bool HashString::operator==(HashString const & other) const
 {
 	return std::strcmp(Text, other.Text) == 0;
 }
+
+// gamemd 0x4F4D30 HashString::operator!=(HashString const &) const (?)
+bool HashString::operator!=(HashString const & other) const
+{
+	return std::strcmp(Text, other.Text) != 0;
+}

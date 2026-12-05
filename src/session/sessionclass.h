@@ -339,6 +339,11 @@ public:
 	// unknown_160 is -2 (random). Named by behavior.
 	int GetChosenColor() const;
 
+	// (?) unknown_164, or -2 while its mark (unknown_168) is -2 (0x69B740,
+	// as GetChosenSide and GetChosenColor). No caller in the executable.
+	// Named by behavior.
+	int GetChosen_164() const;
+
 	// (?) Whether the scenario file is the random map's, "RandMap.Sed"
 	// (case-insensitive). Named by behavior.
 	bool IsRandomMap() const;
@@ -393,6 +398,8 @@ public:
 	GameOptionsType Config;       // +0x18
 	int PlayerColor = 0;          // +0x15C
 	int unknown_160 = 0;          // +0x160  the colour's mark (Color2 copied)
+	int unknown_164 = 0;          // +0x164  (?) read by GetChosen_164 only
+	int unknown_168 = 0;          // +0x168  (?) its mark: -2 hides it
 	int idxSide = 0;              // +0x174
 	int idxSide2 = 0;             // +0x178  the side's mark (Side2 copied)
 	int Color = 0;                // +0x17C
@@ -540,6 +547,26 @@ public:
 	// a seam), MPlayerCount drops by one and, when one player is left,
 	// "TXT_JUST_YOU_AND_ME" is put up the same way. Named by behavior.
 	static void Destroy_Null_Connection(int id, int error);
+
+	// (?) A seed from the system clock (timeGetTime), the free disk space
+	// and every character of the PATH variable (getenv; the characters
+	// signed), each added with Game::Add_CRC (0x69A340; no `this`). No
+	// caller in the executable. Named by behavior.
+	static unsigned Random_Seed();
+
+	// (?) The player row (Instance.PlayerRowNodes) whose node has the name
+	// `name` (both through _stricmp after the node's is narrowed by the
+	// text ring); 0 when none has (0x69BCC0; no `this`). An empty row
+	// hands _stricmp a null text (a fault; FIX RowOfNameEmptyRow). No
+	// caller in the executable. Named by behavior.
+	static int Row_Of_Name(char const * name);
+
+	// (?) The node of NodeNameType::Array (its count read each round) whose
+	// name is that of player row `row`'s node, both narrowed by the text
+	// ring, the array's first; 0 when none (0x69BD00; no `this`). The
+	// row's node is read unchecked (an empty row: FIX NodeOfRowEmptyRow,
+	// as Row_Of_Node). No caller in the executable. Named by behavior.
+	static int Node_Of_Row(int row);
 
 	// (?) The player row (PlayerRowNodes) whose node has the name of node
 	// `node` of NodeNameType::Array (compared without regard to case after

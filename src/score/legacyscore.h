@@ -1,7 +1,9 @@
 #pragma once
 
+#include "core/basicstructures.h"
 #include "runtime/vectorclass.h"
 
+class HouseClass;
 class ScoreAnimClass;
 class ScoreFontClass;
 class Surface;
@@ -16,7 +18,7 @@ public:
 	// gamemd 0x690EF0 ScoreSoundClass::ScoreSoundClass(char const *, int) (?)
 	ScoreSoundClass(char const * name, int unused);
 
-	// Not a game function: 0x690F20 (outside the ledger) frees the name.
+	// 0x690F20: frees the name when there is one.
 	~ScoreSoundClass();
 
 	ScoreSoundClass(ScoreSoundClass const &) = delete;
@@ -126,11 +128,64 @@ public:
 	// by behavior; nothing calls it.
 	void Play_Sound(char const * name);
 
+	// (?) The wait at the end of the old screen (0x68EC20; `unused` is
+	// not read, `ret 4`): every round the input manager's DoSomething
+	// (0x54F720) runs, in a modem game (GameMode 1 or 2) a heartbeat
+	// packet (command 0x6A, NullModemClass::Response_Time, the session's
+	// +0x28F8 low byte) goes out when more than 0x28 ticks of the tick
+	// stopwatch (compared unsigned) passed since the last, one message is
+	// read and dropped and the modem serviced, then Delay(1). After 20
+	// rounds a key (InputManagerClass::Check) ends the wait, with one more
+	// DoSomething; from the 21st round on DoSomething is no longer called
+	// before the check. Named by behavior.
+	void Wait_For_Key(int unused);
+
+	// (?) A house's efficiency (0x68ED80; a __thiscall that does not read
+	// `this`, here static): over every house allied both ways with `house`
+	// or `house` itself, the counts of active building, vehicle, infantry
+	// and aircraft types (remaining) and the killed buildings and units
+	// (taken with remaining as the total); the build economy remaining /
+	// total and the money economy Available_Money / (StartingCredits +
+	// HarvestedCredits), each a float (0 when the divisor is not above 0),
+	// summed, times 0.5 and 100, truncated. The executable's Debug::Log
+	// lines are dropped. Named by behavior.
+	static int Efficiency(HouseClass * house);
+
+	// (?) The two bar graphs of losses (0x68EF20): the killed buildings
+	// and units of the houses allied both ways with
+	// HouseClass::CurrentPlayer (and the player's own) against the rest's,
+	// the buildings at 0xE3 and the units at 0x11B; the player's bar first
+	// when the player's country is of side 0, second otherwise. The
+	// Debug::Log lines are dropped. Named by behavior.
+	void Draw_Losses();
+
+	// (?) The player's money (Available_Money, "%d" through sprintf)
+	// typed out by a ScorePrintClass in Font at (X + 0x24E less 12 a
+	// character, Y + 0xD6), added to Animations (AddItem in line); then
+	// Delay(1) while it is in the list (0x68F8A0). Quirk: the text is
+	// narrow but the animation reads it as 16-bit characters. No caller in
+	// the executable. Named by behavior.
+	void Print_Money();
+
+	// (?) `seconds` as hours:minutes:seconds ("%02ld:%02ld:%02ld", more
+	// than 99 hours shown as 99:59:59) typed out by a ScorePrintClass in
+	// TimeFont, centred on X + 0x21E (half the text width, rounded toward
+	// zero, to the left) at Y + 0x142, added to Animations; then Delay(1)
+	// while it is in the list (0x68F9B0). Named by behavior.
+	void Print_Time(unsigned int seconds);
+
+	// (?) `value`, at most `limit`, formatted by `format` (swprintf into a
+	// 0x40-character stack buffer) and printed in Font on `surface` with
+	// its bottom at `y` (Print, frame offset 2); answers the rectangle
+	// (x, y less Font's Height, the text width, the Height) (0x68FB10).
+	// No caller in the executable. Named by behavior.
+	RectangleStruct Print_Number(Surface * surface, WideChar const * format, int value, int limit, int x, int y);
+
 	int X = 0;                        // +0x00  the screen's corner: (width - 640) / 2
 	int Y = 0;                        // +0x04  (height - 400) / 2
 	Surface * Work = nullptr;         // +0x08  the bars' surface, handed to the animations
 	ScoreFontClass * Font = nullptr;  // +0x0C
-	int unknown_10 = 0;               // +0x10
+	ScoreFontClass * TimeFont = nullptr; // +0x10 (?) the time line's font (Print_Time)
 	int unknown_14 = 0;               // +0x14
 	int unknown_18 = 0;               // +0x18  a colour the old presentation packs
 	DynamicVectorClass<ScoreAnimClass *> Animations; // +0x1C

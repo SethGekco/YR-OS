@@ -129,7 +129,9 @@ struct TrigTables
 		}
 	}
 
-	static constexpr float AtanStep = 0.024413354694843292f; // 0x8650B8
+	// The step atan divides by (0x8650B8): the executable's data, until
+	// Build_Atan_Table (0x4CB360) writes it anew.
+	float AtanStep = 0.024413354694843292f; // 0x8650B8
 };
 
 TrigTables & Mutable_Trig()
@@ -324,7 +326,7 @@ namespace {
 // here, which is the result for every other large ratio.
 float Atan_Lookup(double ratio)
 {
-	int const scaled = FPU::Ftol(FPU::Chop_Divide(ratio, static_cast<double>(TrigTables::AtanStep)));
+	int const scaled = FPU::Ftol(FPU::Chop_Divide(ratio, static_cast<double>(Trig().AtanStep)));
 	int const magnitude = (scaled ^ (scaled >> 31)) - (scaled >> 31);
 	if (magnitude >= 0 && magnitude < 0x1001) {
 		return Trig().Atan[magnitude];
@@ -571,6 +573,43 @@ void Math::Build_Tan_Table()
 		}
 		tables.Tan[i] = tables.Tan[index];
 	}
+}
+
+// gamemd 0x4CB360 Math::Build_Atan_Table() (?)
+void Math::Build_Atan_Table()
+{
+	TrigTables & tables = Mutable_Trig(); // 0x8610B4
+	// The step: the float at 0x85E088 times 1/4096 (0x7E89A0), stored at
+	// 0x8650B8, where both atan functions read it. Quirk kept: 0x85E088 is
+	// no constant of its own but the tan table's entry 1017 (tan of
+	// 1017 pi / 2048 as a float, 93.124794), so the step becomes
+	// 0.022735545 instead of the executable's 0.024413355, and every atan
+	// lookup after divides by it.
+	tables.AtanStep = FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(tables.Tan[1017]), 0x1p-12));
+	double const step = static_cast<double>(tables.AtanStep);
+	// The argument stays on the x87 stack (53 bits, chopped) from 0.0
+	// (0x7E1748), the step added after each entry.
+	double x = 0.0;
+	for (int i = 0; i < 0x1001; ++i) {
+		// atan's lookup in line: the ratio over the step truncated, its
+		// magnitude (a signed compare with 0x1001), pi/2 (0x7E897C)
+		// beyond the table, negated for a negative argument (never).
+		int const scaled = FPU::Ftol(FPU::Chop_Divide(x, step));
+		int const magnitude = (scaled ^ (scaled >> 31)) - (scaled >> 31);
+		float value = magnitude < 0x1001 ? tables.Atan[magnitude] : HalfPiF;
+		if (x < 0.0) {
+			value = -value;
+		}
+		tables.Atan[i] = value;
+		x = FPU::Chop_Add(x, step);
+	}
+	// Modelling: the executable returns with the float from 0x85E088 left
+	// on the x87 stack (one register more in use); nothing reads it.
+}
+
+float Math::Atan_Step()
+{
+	return Trig().AtanStep;
 }
 
 float Math::Sin_Table_Gap()

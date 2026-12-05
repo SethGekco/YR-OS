@@ -84,6 +84,7 @@ InfantryTypeClass::InfantryTypeClass(char const * id)
 	}
 }
 
+// gamemd 0x5239D0 InfantryTypeClass::~InfantryTypeClass()
 // gamemd 0x524D70 InfantryTypeClass::~InfantryTypeClass() (deleting)
 InfantryTypeClass::~InfantryTypeClass()
 {

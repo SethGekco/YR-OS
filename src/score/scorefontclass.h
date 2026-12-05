@@ -94,9 +94,10 @@ public:
 	static Sound Sounds[3];
 
 protected:
-	// Not a game function: the font's fields as a derived constructor
-	// leaves them (0x6905B0, outside the ledger, stores the four the same
-	// way): a font with that shape and palette.
+	// (?) A font with that shape and palette (0x6905B0, no caller in the
+	// executable): the four stored, the sounds loaded and the font counted
+	// in. The shape's loaded flag is left as the memory had it (false
+	// here).
 	ScoreFontClass(int width, int height, SHPStruct * shape, ConvertClass * convert);
 };
 
@@ -104,8 +105,13 @@ protected:
 class ScoreFullFontClass : public ScoreFontClass
 {
 public:
-	// Not a game function: 0x690A10, outside the ledger, finds or reads
-	// FULLFNT3.SHP; this one takes the shape it is given.
+	// (?) The font with FULLFNT3.SHP (0x690A10; the base's work in line):
+	// the shape found in the archives (MixFileClass::Retrieve), else read
+	// from disk (CCFileClass::ReadWholeFile, ShapeAllocated set), then
+	// 11 by 21 with `convert`.
+	explicit ScoreFullFontClass(ConvertClass * convert);
+
+	// Not a game function: a font with the shape it is given (tests).
 	ScoreFullFontClass(SHPStruct * shape, ConvertClass * convert) : ScoreFontClass(11, 21, shape, convert) {}
 	~ScoreFullFontClass() override;
 };
@@ -114,8 +120,11 @@ public:
 class ScoreBigFontClass : public ScoreFontClass
 {
 public:
-	// Not a game function: 0x690AE0, outside the ledger, finds or reads
-	// its shape; this one takes the shape it is given.
+	// (?) The font with BIGFONT.SHP (0x690AE0), as ScoreFullFontClass's:
+	// 20 by 35.
+	explicit ScoreBigFontClass(ConvertClass * convert);
+
+	// Not a game function: a font with the shape it is given (tests).
 	ScoreBigFontClass(SHPStruct * shape, ConvertClass * convert) : ScoreFontClass(20, 35, shape, convert) {}
 	~ScoreBigFontClass() override;
 };

@@ -18,6 +18,10 @@ void Start();
 // 0xFFFFFFFF * 3 / 50 in 32 bits (85,899,345); the product of the
 // difference and 3 wraps at 2^32 too.
 unsigned Ticks();
+// (?) The milliseconds since the base, with Ticks' quirk (one less when
+// the clock has not passed the base). Named by behavior; nothing in the
+// executable calls it.
+int Milliseconds();
 
 } // namespace TickClock
 

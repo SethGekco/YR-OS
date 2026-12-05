@@ -78,5 +78,14 @@ public:
 	// 0 in every case.
 	static std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
+	// (?) The procedure's WM_COMMAND part as a function of its own (a
+	// __fastcall: `dialog` in ECX, `id` in EDX, then the control and the
+	// notification): the dialog's value (DWL_USER) read first; the
+	// keyboard button 0x52C (notification 0, in a game) sets
+	// Game::SpecialDialog 4 and the answer 1, the sound button 0x52D the
+	// same with 6, the back button 0x686 the answer 1. The control is not
+	// read. Named by behavior; nothing in the executable calls it.
+	static void On_Command(void * dialog, int id, void * control, unsigned code);
+
 	void * Window = nullptr; // +0x00 HWND
 };

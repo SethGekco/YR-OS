@@ -376,3 +376,20 @@ void MultiMission::Read_Map_Header(char const * file, WideChar * name, char * di
 	::operator delete(head);
 	::operator delete(tail);
 }
+
+// gamemd 0x69AD20 MultiMission::Set_Filename(char const *) (?)
+void MultiMission::Set_Filename(char const * name)
+{
+	if (name != nullptr) {
+		std::strncpy(FileName, name, 0x104); // +0x58
+		FileName[0x103] = '\0';            // +0x15B
+		return;
+	}
+	std::strcpy(FileName, "No File Name");
+}
+
+// gamemd 0x69ADE0 MultiMission::Set_Tournament(bool) (?)
+void MultiMission::Set_Tournament(bool tournament)
+{
+	TournamentMap = tournament; // +0x17C
+}

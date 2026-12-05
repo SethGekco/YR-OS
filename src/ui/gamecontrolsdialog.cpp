@@ -284,3 +284,32 @@ std::intptr_t GameControlsDialog::Procedure(void * dialog, unsigned message, std
 		return 0;
 	}
 }
+
+// gamemd 0x4E23C0 GameControlsDialog::On_Command(HWND, int, HWND, unsigned) (?)
+void GameControlsDialog::On_Command(void * dialog, int id, void * control, unsigned code)
+{
+	(void)control;
+	auto * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474
+	int * target = answer;
+	int ignored = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX GameControlsNoValue: as in Procedure, no answer is stored
+		// without a dialog value (the executable writes through null).
+		if (target == nullptr) {
+			target = &ignored;
+		}
+	}
+	if (id == 0x52C) { // the keyboard button
+		if (code == 0 && Game::IsActive) { // 0xA8E9A0 compared with 1
+			Game::SpecialDialog = 4; // 0xA8EDA0
+			*target = 1;
+		}
+	} else if (id == 0x52D) { // the sound button
+		if (code == 0 && Game::IsActive) {
+			Game::SpecialDialog = 6;
+			*target = 1;
+		}
+	} else if (id == 0x686) { // back to the game
+		*target = 1;
+	}
+}

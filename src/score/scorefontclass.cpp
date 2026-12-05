@@ -73,6 +73,7 @@ ScoreFontClass::ScoreFontClass()
 	++InstanceCount;
 }
 
+// gamemd 0x6905B0 ScoreFontClass::ScoreFontClass(int, int, SHPStruct *, ConvertClass *) (?)
 ScoreFontClass::ScoreFontClass(int width, int height, SHPStruct * shape, ConvertClass * convert)
 	: Width(width), Height(height), Shape(shape), Convert(convert)
 {
@@ -97,6 +98,39 @@ ScoreFontClass::~ScoreFontClass()
 			sound.Read = false;
 		}
 	}
+}
+
+// gamemd 0x690A10 ScoreFullFontClass::ScoreFullFontClass(ConvertClass *) (?)
+ScoreFullFontClass::ScoreFullFontClass(ConvertClass * convert)
+{
+	ShapeAllocated = false; // +0x10
+	Shape = static_cast<SHPStruct *>(MixFileClass::Retrieve("FULLFNT3.SHP", false)); // 0x5B40B0; 0x830664
+	if (Shape == nullptr) {
+		CCFileClass file("FULLFNT3.SHP"); // 0x4739F0
+		Shape = static_cast<SHPStruct *>(file.ReadWholeFile()); // 0x4A3890
+		ShapeAllocated = true;
+		file.CCFileClass::Close(); // 0x473CE0
+		// (A debug print, "ScoreScreen: Loaded FULLFNT3.SHP", compiled out.)
+	}
+	Width = 11;          // +0x04
+	Convert = convert;   // +0x14
+	Height = 21;         // +0x08
+}
+
+// gamemd 0x690AE0 ScoreBigFontClass::ScoreBigFontClass(ConvertClass *) (?)
+ScoreBigFontClass::ScoreBigFontClass(ConvertClass * convert)
+{
+	ShapeAllocated = false;
+	Shape = static_cast<SHPStruct *>(MixFileClass::Retrieve("BIGFONT.SHP", false)); // 0x83E6DC
+	if (Shape == nullptr) {
+		CCFileClass file("BIGFONT.SHP");
+		Shape = static_cast<SHPStruct *>(file.ReadWholeFile());
+		ShapeAllocated = true;
+		file.CCFileClass::Close();
+	}
+	Width = 20;
+	Convert = convert;
+	Height = 35;
 }
 
 // gamemd 0x6910A0 ScoreFullFontClass::~ScoreFullFontClass() (deleting)

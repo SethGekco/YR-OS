@@ -27,6 +27,7 @@ VersionClass::VersionClass()
 
 // The vtable store is the compiler's; nothing else happens.
 // gamemd 0x4E7DE0 VersionClass::~VersionClass()
+// gamemd 0x4E8270 VersionClass::~VersionClass() (deleting)
 VersionClass::~VersionClass() = default;
 
 // gamemd 0x74FD20 VersionClass::Version_Protocol(unsigned version)

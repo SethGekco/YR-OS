@@ -453,6 +453,22 @@ bool Select_Game();
 // (and stops the theme after them); nothing calls this copy. Wave 23b.
 bool Load_Recording_Values(CCFileClass & file);
 
+// (?) Load_Recording_Values' twin: "Saving recording values for scenario
+// : %s" logged with the scenario's file name, then the same seven values
+// written through `file` (ECX, its slot 12) in the same order. True
+// always. Named by behavior; nothing in the executable calls it.
+bool Save_Recording_Values(CCFileClass & file);
+
+// (?) A dialog procedure (__stdcall) that ends its dialog on WM_COMMAND:
+// with 0 for IDCANCEL (2), 1 for the button 0x53A, 2 for 0x53B (the whole
+// wParam compared). 0 for every message. Named by behavior; nothing in
+// the executable refers to it.
+std::intptr_t Three_Button_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// (?) The movie player's options reset: VQAClass::ClearOptions, then
+// SetOption(0). Named by behavior; nothing in the executable calls it.
+void Reset_Movie_Options();
+
 // The menus' procedures Select_Game runs (not in the ledger: no
 // markers). Each writes the menu's answer through the dialog's DWL_USER:
 // - the single player menu (0x52D640, dialog 0x100): StandardWndProc's

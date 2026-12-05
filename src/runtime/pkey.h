@@ -61,7 +61,8 @@ public:
 	int BitPrecision;              // +0x200 (?)
 
 	// 0xA8F8F8 (?): the exponentiation's (0x5C8500) answer of the last
-	// block either way; written by Encrypt and Decrypt only, read nowhere.
+	// block either way; written by Encrypt, Decrypt and
+	// BigNumber::operator* (0x632B20, runtime/bignumber.h), read nowhere.
 	static int ExponentAnswer;
 };
 static_assert(sizeof(PKey) == 0x204);

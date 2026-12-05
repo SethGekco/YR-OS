@@ -222,6 +222,19 @@ public:
 	// IFlyControl, only once out of ammunition; any other true. Named by
 	// behavior.
 	bool Can_Descend();
+	// (?) `coord` moved ahead by the apparent speed (slot 33) along
+	// `facing` (its word read signed, less 0x3FFF, times -2 pi / 65534;
+	// Y less the sine, X plus the cosine, each truncated; Z kept): 0 when
+	// the speed is not above 0 (`coord` untouched), else 1 when the new
+	// cell lies inside the map's diamond (CoordinatesLegal), 2 when not.
+	// Named by behavior; nothing in the executable calls it.
+	int Step_Ahead(CoordStruct * coord, DirStruct facing);
+	// (?) Whether the aircraft is to climb: the destination more than
+	// 0x78 leptons above its ground, the linked object with a target and
+	// ammunition (read without a null test, quirk), or a locked aircraft
+	// (IFlyControl slot 8). Move_To holds the same test in line. Named by
+	// behavior; nothing in the executable calls it.
+	bool Should_Elevate();
 
 	// YRpp's names.
 	bool AirportBound = false;                 // +0x18

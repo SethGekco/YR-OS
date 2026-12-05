@@ -28,6 +28,12 @@ extern bool & DialogFrameDirty; // 0x8A00A0 (the byte of MSEngine::RedrawPending
 // behavior.
 void Refresh_Dialog_Frame(bool force);
 
+// (?) The hidden surface filled with 0 (its slot 6) and, when `show`, shown
+// (UpdatePrimarySurface with the mouse captured, no rectangle). A
+// __fastcall (`show` in CL). Named by behavior; nothing in the executable
+// calls it.
+void Clear_Hidden_Surface(bool show);
+
 // (?) The hidden surface (DSurface::Hidden) is cleared to colour 0 (slot
 // 6), the picture `name` is drawn on it with the shape font's palette
 // (MSFont::Palette) by Draw_Picture_File, and with `show` the hidden

@@ -81,6 +81,14 @@ void Build_Sqrt_Table();
 void Build_Sin_Table();
 void Build_Asin_Table();
 void Build_Tan_Table();
+// - 0x4CB360: the atan table: the step at 0x8650B8 made anew from the
+//   float at 0x85E088 (quirk: the tan table's entry 1017) over 4096, then
+//   entry i from atan's index of i steps (accumulated on the x87 stack),
+//   pi/2 beyond the table.
+void Build_Atan_Table();
+
+// The step atan divides by (0x8650B8), for tests. Named by behavior.
+float Atan_Step();
 
 // The sin table entry the Build_Sin_Table's last write lands in (the word
 // after the table at 0x859084), for tests. Named by behavior.

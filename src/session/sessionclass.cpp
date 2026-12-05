@@ -1215,3 +1215,71 @@ void SessionClass::Process_Random_Assignments()
 		// A print of the slot, its side and colour is compiled out.
 	}
 }
+
+#include "game/game.h"
+#include "platform/time.h"
+#include "session/framecrc.h"
+#include "text/convert.h"
+
+// gamemd 0x69B740 SessionClass::GetChosen_164() const (?)
+int SessionClass::GetChosen_164() const
+{
+	return unknown_168 != -2 ? unknown_164 : -2; // +0x168, +0x164
+}
+
+// gamemd 0x69A340 SessionClass::Random_Seed() (?)
+unsigned SessionClass::Random_Seed()
+{
+	unsigned seed = Platform_TimeGetTime(); // 0x7E1530
+	Game::Add_CRC(&seed, static_cast<int>(Game::Free_Disk_Space())); // 0x48DD50; 0x64DE80
+	char const * const path = std::getenv("PATH"); // 0x7CBC11; 0x83EF00
+	if (path != nullptr) {
+		// The length is measured again each round (repnz scasb).
+		for (std::size_t i = 0; i < std::strlen(path); ++i) {
+			Game::Add_CRC(&seed, static_cast<signed char>(path[i])); // movsx
+		}
+	}
+	return seed;
+}
+
+// gamemd 0x69BCC0 SessionClass::Row_Of_Name(char const *) (?)
+int SessionClass::Row_Of_Name(char const * name)
+{
+	for (int row = 0; row < 8; ++row) { // 0xA8DA90 .. 0xA8DAB0
+		NodeNameType const * const entry = Instance.PlayerRowNodes[row];
+		// The node's Name is at +0: an empty row narrows to a null text.
+		char const * const rowName = WideToCharRing(entry != nullptr ? entry->Name : nullptr); // 0x7350C0
+		if constexpr (Fixes::Enabled) {
+			// FIX RowOfNameEmptyRow: the executable hands _stricmp the null
+			// text of an empty row (a fault); this lets it match nothing.
+			if (rowName == nullptr) {
+				continue;
+			}
+		}
+		if (Platform_Stricmp(name, rowName) == 0) { // 0x7C8D20
+			return row;
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x69BD00 SessionClass::Node_Of_Row(int) (?)
+int SessionClass::Node_Of_Row(int row)
+{
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) { // 0xA8DA84
+		char const * const name = WideToCharRing(NodeNameType::Array.Items[i]->Name); // 0xA8DA78
+		NodeNameType const * const entry = Instance.PlayerRowNodes[row]; // 0xA8DA90, unchecked
+		char const * const rowName = WideToCharRing(entry != nullptr ? entry->Name : nullptr);
+		if constexpr (Fixes::Enabled) {
+			// FIX NodeOfRowEmptyRow: an empty row's null text is handed to
+			// _stricmp in the executable (a fault); here it matches nothing.
+			if (rowName == nullptr) {
+				return 0;
+			}
+		}
+		if (Platform_Stricmp(name, rowName) == 0) {
+			return i;
+		}
+	}
+	return 0;
+}

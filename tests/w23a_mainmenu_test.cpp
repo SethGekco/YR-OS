@@ -1,4 +1,5 @@
 // VERIFIES 0x531CC0
+// VERIFIES 0x531F60
 //
 // Wave 23a (foundation): the main menu (Game::Main_Menu) and its dialog
 // procedure (0x531F60, not in the ledger) through the platform handlers:

@@ -148,6 +148,7 @@ long ScriptClass::Load(IStream * stream)
 	return 0;
 }
 
+// gamemd 0x691460 ScriptClass::~ScriptClass()
 // gamemd 0x691EE0 ScriptClass::~ScriptClass() (deleting)
 ScriptClass::~ScriptClass()
 {

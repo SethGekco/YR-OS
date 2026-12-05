@@ -1634,6 +1634,55 @@ bool FlyLocomotionClass::Check_Off_Map()
 	return true;
 }
 
+// gamemd 0x4CE4B0 FlyLocomotionClass::Step_Ahead(CoordStruct *, DirStruct) (?)
+// (From the disassembly; the pseudocode loses the coordinate's pointer.)
+int FlyLocomotionClass::Step_Ahead(CoordStruct * coord, DirStruct facing)
+{
+	int const speed = Apparent_Speed(); // ILocomotion slot 33 (+0x84)
+	if (speed <= 0) {
+		return 0;
+	}
+	// movsx: the facing word signed, less 0x3FFF, times -2 pi / 65534
+	// (0x7E2810).
+	double const angle = FPU::Chop_Multiply(static_cast<double>(static_cast<short>(facing.Raw) - 0x3FFF),
+		-0x1.9222d989f5e57p-14);
+	double const distance = static_cast<double>(speed);
+	int const z = coord->Z;
+	int const y = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(coord->Y),
+		FPU::Chop_Multiply(Math::sin(angle), distance))); // 0x4CACB0; fsubr
+	int const x = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(angle), distance),
+		static_cast<double>(coord->X))); // 0x4CAD00; fiadd
+	coord->X = x;
+	coord->Y = y;
+	coord->Z = z;
+	// Each coordinate over 256 toward zero, cut to a word.
+	CellStruct const cell{static_cast<short>(x / 256), static_cast<short>(y / 256)};
+	return MapClass::Instance.CoordinatesLegal(cell) ? 1 : 2; // 0x568300
+}
+
+// gamemd 0x4D02B0 FlyLocomotionClass::Should_Elevate() (?)
+bool FlyLocomotionClass::Should_Elevate()
+{
+	if (MovingDestination.Z > MapClass::Instance.GetZPos(MovingDestination) + 0x78) { // +0x24; 0x578080
+		return true;
+	}
+	// Quirk kept: the linked object (+0x0C) is read before its null test.
+	auto * const techno = static_cast<TechnoClass *>(LinkedTo);
+	if (techno->Target != nullptr && techno->Ammo != 0) { // +0x2B4, +0x2FC
+		return true;
+	}
+	if (techno == nullptr) {
+		return false;
+	}
+	// _com_ptr_t's QueryInterface in line (a COM error for a failure
+	// other than E_NOINTERFACE is none here, as in Ask_Fly).
+	FlyControlPtr locked;
+	Ask_Fly(locked, techno);
+	bool const answer = locked.Pointer != nullptr && locked.Pointer->Is_Locked() != 0; // IFlyControl slot 8
+	Release_Fly(locked); // IUnknown slot 2
+	return answer;
+}
+
 // gamemd 0x4D0180 FlyLocomotionClass::Can_Descend() (?)
 // (From the disassembly.)
 bool FlyLocomotionClass::Can_Descend()

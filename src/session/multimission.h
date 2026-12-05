@@ -94,6 +94,15 @@ public:
 	// null. Named by behavior.
 	void Set_Digest(char const * digest);
 
+	// (?) The map's file name: the first 259 characters of `name` (strncpy
+	// of 0x104, the last byte cleared), or "No File Name" (0x83F658) for
+	// null (0x69AD20). No caller in the executable. Named by behavior.
+	void Set_Filename(char const * name);
+
+	// (?) TournamentMap set to `tournament` (0x69ADE0). No caller in the
+	// executable. Named by behavior.
+	void Set_Tournament(bool tournament);
+
 	// (?) Whether the map is played in game mode `mode`: with no modes
 	// listed (Modes empty) only in "standard" (0x83F668); otherwise in any
 	// it lists (Wstring::operator==, case kept). Named by behavior.

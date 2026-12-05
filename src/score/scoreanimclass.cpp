@@ -49,6 +49,7 @@ unsigned WideLength(WideChar const * text)
 
 } // namespace
 
+// gamemd 0x690F30 ScoreAnimClass::ScoreAnimClass(int, int, void const *) (?)
 ScoreAnimClass::ScoreAnimClass(int x, int y, void const * data) : XPos(x), YPos(y), Data(data)
 {
 	Timer.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
@@ -83,6 +84,7 @@ bool ScoreAnimClass::Update(Surface * surface)
 	return false;
 }
 
+// gamemd 0x690BB0 ScoreTimeClass::ScoreTimeClass(int, int, SHPStruct const *, int, int, ConvertClass *) (?)
 ScoreTimeClass::ScoreTimeClass(int x, int y, SHPStruct const * shape, int stages, int delay, ConvertClass * convert)
 	: ScoreAnimClass(x, y, shape), Stages(stages), Delay(delay), Convert(convert)
 {
@@ -111,6 +113,7 @@ bool ScoreTimeClass::Update(Surface * surface)
 	return false;
 }
 
+// gamemd 0x690D10 ScorePrintClass::ScorePrintClass(WideChar const *, int, int, ScoreFontClass *, bool) (?)
 ScorePrintClass::ScorePrintClass(WideChar const * text, int x, int y, ScoreFontClass * font, bool plain)
 	: ScoreAnimClass(x, y, text), Plain(plain), Font(font)
 {

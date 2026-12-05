@@ -152,3 +152,38 @@ void Set_Color(ColorStruct & color, unsigned char red, unsigned char green, unsi
 	color.G = green;
 	color.B = blue;
 }
+
+// gamemd 0x517360 ColorStruct::Blend(int, ColorStruct const &) (?)
+void Blend_Color(ColorStruct & color, unsigned ratio, ColorStruct const & other)
+{
+	int const share = static_cast<int>(ratio & 0xFF);
+	// (difference * share) / 256 toward zero (the add of 0xFF for a
+	// negative product before the shift), added to the byte.
+	color.B = static_cast<unsigned char>(color.B + (static_cast<int>(other.B) - color.B) * share / 256);
+	color.G = static_cast<unsigned char>(color.G + (static_cast<int>(other.G) - color.G) * share / 256);
+	color.R = static_cast<unsigned char>(color.R + (static_cast<int>(other.R) - color.R) * share / 256);
+}
+
+// gamemd 0x5173F0 ColorStruct::DistanceSquared(ColorStruct const &) const (?)
+int Color_Distance_Squared(ColorStruct const & color, ColorStruct const & other)
+{
+	int red = static_cast<int>(color.R) - other.R;
+	if (red < 0) {
+		red = -red;
+	}
+	int green = static_cast<int>(color.G) - other.G;
+	if (green < 0) {
+		green = -green;
+	}
+	int blue = static_cast<int>(color.B) - other.B;
+	if (blue < 0) {
+		blue = -blue;
+	}
+	return blue * blue + green * green + red * red;
+}
+
+// gamemd 0x517560 ColorStruct::operator==(ColorStruct const &) const (?)
+bool Same_Color(ColorStruct const & left, ColorStruct const & right)
+{
+	return left.R == right.R && left.G == right.G && left.B == right.B;
+}
