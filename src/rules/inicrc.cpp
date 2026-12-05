@@ -30,15 +30,22 @@ unsigned Rules_INI_CRC()
 			crc += mode->GetINI()->GetCRC(); // 0x5D67B0
 		}
 	}
-	if (!CoopCampaignCRCRead) {
+	return CoopCampaign_INI_CRC() + crc; // in line in the executable
+}
+
+// gamemd 0x679CC0 CoopCampaign_INI_CRC() (?)
+unsigned CoopCampaign_INI_CRC()
+{
+	if (!CoopCampaignCRCRead) { // 0xB053B8
 		CCINIClass ini; // in line: 0x52ACE0 and the vtables 0x7E1AFC / 0x7E1AF4
 		CCFileClass file("CoopCampMD.ini"); // 0x81F3C0; 0x4739F0
 		if (ini.ReadCCFile(&file, false, false) != 0) { // 0x4741F0
-			CoopCampaignCRC = ini.GetCRC();
+			CoopCampaignCRC = ini.GetCRC(); // 0x476D80
 		}
 		CoopCampaignCRCRead = true;
+		// The file (0x43AE50, 0x431B80) and the INI (0x5256F0) go.
 	}
-	return CoopCampaignCRC + crc;
+	return CoopCampaignCRC; // 0xB053B4
 }
 
 // gamemd 0x679EE0 Read_Art_INI() (?)

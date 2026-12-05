@@ -223,6 +223,33 @@ public:
 	// (?) The same for local variable `index` (0 to 99).
 	bool GetLocalVariable(int index, bool * value) const;
 
+	// (?) The same by name: the first global (local) variable whose name
+	// is `name` (strcmp, case counts) into `*value`, true; false and
+	// `*value` untouched when no variable has the name. Named by behavior;
+	// nothing calls them.
+	bool GetGlobalVariableByName(char const * name, bool * value) const;
+	bool GetLocalVariableByName(char const * name, bool * value) const;
+
+	// (?) The index of the first global (local) variable named `name`
+	// (strcmp), -1 when none is. Named by behavior; nothing calls them.
+	int FindGlobalVariable(char const * name) const;
+	int FindLocalVariable(char const * name) const;
+
+	// (?) The map's [VariableNames] written from the local variables: the
+	// section emptied (INIClass::Clear), then for each variable with a
+	// name the key "n" (its index) and the value "name,0" or "name,1"
+	// (wsprintfA into 12 and 128 bytes). True. Named by behavior; nothing
+	// calls it.
+	bool WriteVariableNames(INIClass & ini);
+
+	// (?) The number of local variables with a name. Named by behavior;
+	// nothing calls it.
+	int CountLocalVariables() const;
+
+	// (?) The index of the first local variable without a name, -1 when
+	// all 100 have one. Named by behavior; nothing calls it.
+	int FirstFreeLocalVariable() const;
+
 	// (?) The world coordinates of the cell waypoint `index` holds, lifted
 	// by a bridge's height when the cell carries a bridge (cell flags
 	// 0x100 or 0x400). The index is not checked.
@@ -278,6 +305,21 @@ public:
 	CellClass * GetWaypointCell(int index) const;
 	void SetWaypoint(int index, CellStruct cell);
 	void ClearWaypoints();
+
+	// (?) Waypoint `index` set to UndefinedWaypointCell (unchecked); the
+	// name (Waypoint::Name) of the first waypoint that is
+	// UndefinedWaypointCell, "" when every one is set. Named by behavior;
+	// nothing calls them.
+	void ClearWaypoint(int index);
+	char const * FirstFreeWaypointName() const;
+
+	// (?) The CD the game in progress plays from: in a campaign (GameMode
+	// 0) the campaign's (CampaignClass::idxCD of ScenarioClass::Instance's
+	// CampaignIndex; 0 for CampaignIndex -1), else the side (SideIndex) of
+	// the first lobby node's country (-3, the random one, as country 0).
+	// The node and the indices are not checked. A free function in the
+	// executable. Named by behavior; nothing calls it.
+	static int Required_CD();
 
 	// (?) The house index of starting position `position` (0..15), -1
 	// outside that. Named by behavior.

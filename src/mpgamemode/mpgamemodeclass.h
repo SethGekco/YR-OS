@@ -698,6 +698,15 @@ public:
 	// (0xABF460, one per lobby row). Named by behavior.
 	static int TakenColors[8];
 
+	// (?) The players of the map file `name` (0x5C1300, a __fastcall: the
+	// name in ECX): 0 without a name or when the file does not load as an
+	// INI; else how many of the waypoints 0 to 7 [Waypoints] has (a value
+	// of -1 does not count), or, with none, [RandomMap] NumPlayers (0 by
+	// default). No caller in the executable; NetShare::MapPlayerCount
+	// (0x5E6520) is the same reading by a map's index, which falls back to
+	// 8 as well. Named by behavior.
+	static int MapPlayerCount(char const * name);
+
 	// (?) TakenColors afresh: -2 throughout, then each lobby player's
 	// picked colour (NodeNameType::GetPickedColor) by row, the count read
 	// once (FIX MPCoopTakenColorsBound: past the eight words for a ninth

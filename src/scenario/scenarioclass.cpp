@@ -7,6 +7,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "map/mapclass.h"
+#include "trigger/waypointname.h"
 
 CellStruct UndefinedWaypointCell = {0, 0};
 
@@ -244,7 +245,10 @@ bool ScenarioClass::SetLocalVariable(unsigned index, bool value)
 
 #include <cstring>
 
+// (0x68BF70 is the same body again: MapClass::GetCellAt, 0x5657A0, on
+// 0x87F7E8 with the waypoint's cell. Nothing calls it.)
 // gamemd 0x68BCE0 ScenarioClass::GetWaypointCell(int) const (?)
+// gamemd 0x68BF70 ScenarioClass::GetWaypointCell(int) const (the second copy) (?)
 CellClass * ScenarioClass::GetWaypointCell(int index) const
 {
 	return MapClass::Instance.GetCellAt(Waypoints[index]);
@@ -262,6 +266,52 @@ void ScenarioClass::ClearWaypoints()
 	for (int i = 0; i < WaypointCount; ++i) {
 		Waypoints[i] = UndefinedWaypointCell;
 	}
+}
+
+// gamemd 0x68BF30 ScenarioClass::ClearWaypoint(int) (?)
+void ScenarioClass::ClearWaypoint(int index)
+{
+	Waypoints[index] = UndefinedWaypointCell; // +0x632; 0xB05458
+}
+
+// gamemd 0x68BF90 ScenarioClass::FirstFreeWaypointName() const (?)
+// gamemd 0x68BFA6 ScenarioClass::FirstFreeWaypointName() const (no function starts there: part of 0x68BF90)
+// gamemd 0x68BFB0 ScenarioClass::FirstFreeWaypointName() const (no function starts there: part of 0x68BF90)
+char const * ScenarioClass::FirstFreeWaypointName() const
+{
+	// The undefined cell's two words are read once (0xB05458, 0xB0545A).
+	CellStruct const undefined = UndefinedWaypointCell;
+	for (int i = 0; i < WaypointCount; ++i) {
+		// The loop head (0x68BFA6) also checks 0 <= i < 702 again, as an
+		// inlined IsDefinedWaypoint would; it never fails here.
+		CellStruct const & waypoint = Waypoints[i]; // +0x632
+		if (waypoint.X == undefined.X && waypoint.Y == undefined.Y) {
+			return Waypoint::Name(i); // 0x763610, a jump
+		}
+	}
+	return ""; // 0x889F64
+}
+
+#include "campaign/campaignclass.h"
+#include "housetype/housetypeclass.h"
+#include "session/nodenametype.h"
+#include "session/sessionclass.h"
+
+// gamemd 0x68BFE0 ScenarioClass::Required_CD() (?)
+int ScenarioClass::Required_CD()
+{
+	if (SessionClass::Instance.GameMode == 0) { // 0xA8B238
+		int const campaign = ScenarioClass::Instance->CampaignIndex; // 0xA8B230; +0x34CC
+		if (campaign == -1) {
+			return 0;
+		}
+		return CampaignClass::ArrayItems[campaign]->idxCD; // 0xA83CFC; +0x98
+	}
+	int country = NodeNameType::Array.Items[0]->Country; // 0xA8DA78; +0x4B
+	if (country == -3) {
+		country = 0;
+	}
+	return HouseTypeClass::ArrayItems[country]->SideIndex; // 0xA83C9C; +0xBC
 }
 
 // gamemd 0x68C030 ScenarioClass::GetHouseIndex(int) const (?)

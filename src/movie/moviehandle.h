@@ -16,8 +16,10 @@ class MovieHandle
 {
 public:
 	// Slot 0: the deleting destructor (the derived classes' 0x5C09B0 and
-	// 0x5C0A30; MovieHandle's own slot is _purecall, its destructor
-	// 0x5C0630 only puts its vtable back).
+	// 0x5C0A30; MovieHandle's own slot is _purecall). Its destructor only
+	// puts its vtable back (no caller: the derived destructors have it in
+	// line).
+	// gamemd 0x5C0630 MovieHandle::~MovieHandle() (?)
 	virtual ~MovieHandle() = default;
 	// Slot 1 (+0x04): the next frame is drawn (true when one was).
 	virtual bool AdvanceFrame() = 0;

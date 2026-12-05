@@ -20,6 +20,11 @@ unsigned AI_INI_CRC();
 // set either way).
 unsigned Rules_INI_CRC();
 
+// (?) The co-operative campaign INI's CRC alone: CoopCampMD.ini read once
+// as Rules_INI_CRC does (the same body; Rules_INI_CRC has it in line),
+// CoopCampaignCRC answered. Nothing calls it.
+unsigned CoopCampaign_INI_CRC();
+
 // (?) Rules_INI_CRC's kept co-operative campaign part and whether it was
 // read (the function's static locals).
 extern unsigned CoopCampaignCRC;   // 0xB053B4

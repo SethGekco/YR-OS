@@ -1,4 +1,5 @@
 // VERIFIES 0x6622C0
+// VERIFIES 0x662240
 // The missile locomotor's frame (RocketLocomotionClass::Process, wave 13b,
 // middle range). Expected values by hand from the disassembly; the x87
 // rounds toward zero (runtime/fpu.h). The pitches are picked so the

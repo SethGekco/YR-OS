@@ -87,7 +87,10 @@ RocketLocomotionClass::RocketLocomotionClass()
 	unknown_bool_4C = true;                           // +0x50
 }
 
+// (0x661F30 is the same body without the delete: both vtables, then the
+// base's part, 0x55A6F0. Nothing calls it.)
 // gamemd 0x6635C0 RocketLocomotionClass::~RocketLocomotionClass()
+// gamemd 0x661F30 RocketLocomotionClass::~RocketLocomotionClass() (?)
 RocketLocomotionClass::~RocketLocomotionClass()
 {
 }
@@ -163,8 +166,8 @@ bool RocketLocomotionClass::Has_Hit(RocketStruct const & rocket)
 	return false;
 }
 
-// The function at 0x662240 is not in the ledger's function list; it is
-// converted here (Pitch_To_Destination, named by behavior) without a marker.
+// Named by behavior.
+// gamemd 0x662240 RocketLocomotionClass::Pitch_To_Destination() const (?)
 double RocketLocomotionClass::Pitch_To_Destination() const
 {
 	CoordStruct const where = LinkedTo->Location; // +0x9C

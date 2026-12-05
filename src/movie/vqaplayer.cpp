@@ -3,6 +3,7 @@
 #include "movie/vqaplayer.h"
 
 #include "audio/audiocontroller.h"
+#include "display/displayclass.h"
 #include "drawing/drawing.h"
 #include "file/ccfileclass.h"
 #include "graphics/surface.h"
@@ -193,6 +194,32 @@ void VQAPlayer::Play(bool hideMouse, int theme, bool cannotSkip)
 		WWMouseClass::Instance->ShowCursor(); // slot 4
 	}
 	Game::CurrentVQA = nullptr;
+}
+
+// gamemd 0x5C00D0 VQAPlayer::Unpause(VQAPlayer *) (?)
+void VQAPlayer::Unpause(VQAPlayer * player)
+{
+	if (player != nullptr && player->Movie != nullptr) {
+		player->Movie->Unpause(); // 0x759E50, a jump
+	}
+}
+
+// gamemd 0x5C00E0 VQAPlayer::BlitCurrent() (?)
+void VQAPlayer::BlitCurrent()
+{
+	if (Game::CurrentVQA == nullptr) { // 0xABF3F4
+		return;
+	}
+	DSurface::Alternate->Fill(0); // 0x887310; slot 6
+	DisplayClass::UpdatePrimarySurface(false, DSurface::Alternate, nullptr); // 0x4F4780
+	if (VQAClass::Option(0xF)) { // 0x75A810
+		return;
+	}
+	Point2D const corner = MovieScreen::WindowCorner(); // 0x7E14C4, 0x7E14B8
+	VQAPlayer * const player = Current();
+	RectangleStruct const screen{player->Area.X + corner.X, player->Area.Y + corner.Y, player->Area.Width,
+		player->Area.Height}; // +0x34
+	DSurface::Primary->CopyFromPart(&screen, player->Target, &player->Source, false, true); // 0x887308; slot 2
 }
 
 // gamemd 0x5C0080 VQAPlayer::AdvanceFrame(char *) (?)

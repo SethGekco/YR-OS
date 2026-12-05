@@ -598,8 +598,9 @@ DynamicVectorClass<Point2D> * RadarClass::GetFoundationPixels(BuildingTypeClass 
 
 #include <new>
 
-// 0x6558B0 is a label inside the code, not a function of the ledger; its
-// bytes: mov edx,[ecx+8]; eax = edx * 64 - edx, * 4 - edx; + [ecx+4].
+// The key arrives in ECX: mov edx,[ecx+8]; eax = edx * 64 - edx, * 4 -
+// edx; + [ecx+4].
+// gamemd 0x6558B0 RadarClass::TrackHash(TrackedObject const &) (?)
 unsigned RadarClass::TrackHash(TrackedObject const & key)
 {
 	unsigned const y = static_cast<unsigned>(key.Position.Y); // +0x08
@@ -2090,3 +2091,76 @@ template int DynamicVectorClass<RadarClass::TrackedObject>::FindItemIndex(RadarC
 // gamemd 0x658C60 DynamicVectorClass<TrackedObject>::~DynamicVectorClass() (deleting, also the array form)
 // gamemd 0x658D10 VectorClass<TrackedObject>::~VectorClass() (deleting)
 template VectorClass<RadarClass::TrackedObject>::~VectorClass();
+
+// gamemd 0x652CD0 RadarClass::Set_Closed() (?)
+void RadarClass::Set_Closed()
+{
+	unknown_14AC = 4;    // +0x14AC
+	unknown_14FC = 0x19; // +0x14FC
+}
+
+// gamemd 0x653F90 RadarClass::Is_Cell_Usable(CellStruct const *) const (?)
+bool RadarClass::Is_Cell_Usable(CellStruct const * cell) const
+{
+	MapClass const & map = *this;
+	return map.IsWithinUsableArea(*cell, true); // 0x578460
+}
+
+// gamemd 0x655050 RadarClass::Get_Cell_Radar_Rect(RectangleStruct *, CellStruct const *) const (?)
+RectangleStruct * RadarClass::Get_Cell_Radar_Rect(RectangleStruct * result, CellStruct const * cell) const
+{
+	int const x = cell->X; // sign-extended words
+	int const y = cell->Y;
+	int column = unknown_1490 - y + x; // +0x1490
+	int const row = y - unknown_1498 + x; // +0x1498
+	int width = 2;
+	if (column == -1) {
+		column = 0;
+		width = 1;
+	} else if (column == VisibleRect.Width * 2 - 1) { // +0x104
+		width = 1;
+	}
+	*result = RectangleStruct{column, row, width, 1};
+	return result;
+}
+
+// gamemd 0x655150 RadarClass::Pixel_To_Cell(CellStruct *, Point2D const *) const (?)
+CellStruct * RadarClass::Pixel_To_Cell(CellStruct * result, Point2D const * pixel) const
+{
+	double const factor = static_cast<double>(RadarSizeFactor); // +0x1488
+	// fild, fdiv by the float factor, fisub / fiadd.
+	double const a = FPU::Chop_Subtract(FPU::Chop_Divide(static_cast<double>(pixel->X), factor),
+		static_cast<double>(unknown_1490)); // +0x1490
+	double const b = FPU::Chop_Add(FPU::Chop_Divide(static_cast<double>(pixel->Y), factor),
+		static_cast<double>(unknown_1498)); // +0x1498
+	// fmul 0.5f (0x7E5168), fadd 0.5 (0x7E1738), _ftol: the low words.
+	short const x = static_cast<short>(FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Add(b, a), 0.5), 0.5)));
+	short const y = static_cast<short>(FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Subtract(b, a), 0.5), 0.5)));
+	*result = CellStruct{x, y};
+	return result;
+}
+
+// gamemd 0x655890 RadarClass::PointHash(Point2D const &) (?)
+unsigned RadarClass::PointHash(Point2D const & key)
+{
+	unsigned const y = static_cast<unsigned>(key.Y); // +0x04
+	return static_cast<unsigned>(key.X) + y * 251u;  // +0x00
+}
+
+// gamemd 0x656CA0 RadarClass::Is_Open() const (?)
+bool RadarClass::Is_Open() const
+{
+	return unknown_14AC == 1; // +0x14AC
+}
+
+// gamemd 0x656DC0 RadarClass::Is_Clickable() const (?)
+bool RadarClass::Is_Clickable() const
+{
+	return unknown_14B0 == 1 && unknown_14AC == 1; // +0x14B0, +0x14AC
+}
+
+// gamemd 0x656E70 RadarClass::Is_Showing_Movie() const (?)
+bool RadarClass::Is_Showing_Movie() const
+{
+	return unknown_14B0 == 3 && unknown_14AC == 1; // +0x14B0, +0x14AC
+}

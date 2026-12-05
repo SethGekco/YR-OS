@@ -12,9 +12,8 @@ class VQAPlayer;
 class VQMovieHandle : public MovieHandle
 {
 public:
-	// Not a ledger function (0x5C0240; OwnerDraw::InitMovieHandle carries
-	// it inline): Done cleared, the player kept, Width and Height the
-	// movie's.
+	// (?) Done cleared, the player kept, Width and Height the movie's
+	// (0x5C0240; OwnerDraw::InitMovieHandle carries it in line).
 	explicit VQMovieHandle(VQAPlayer * player);
 
 	// (?) The player's movie and subtitles are freed (VQAPlayer::Free in
@@ -48,10 +47,9 @@ public:
 	void InitSubtitles(SubtitleCallback callback) override;
 	// (?) 0x21.
 	int Timing() override;
-	// (?) While a VQA plays: the alternate surface is cleared and shown
-	// (GScreenClass::UpdatePrimarySurface without the mouse), then, unless
-	// option 15 is set, CurrentVQA's Source of its target is copied to its
-	// Area on the screen (at the window's corner).
+	// (?) VQAPlayer::BlitCurrent (0x5C00E0) in line: while a VQA plays
+	// the alternate surface is cleared and shown, then CurrentVQA's
+	// picture copied to the screen.
 	void Blit() override;
 
 	bool Done = false; // +0x14  (?) set by VQAClass::AdvanceFrame at the movie's end

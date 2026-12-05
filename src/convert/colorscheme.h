@@ -61,6 +61,12 @@ public:
 	ColorScheme(ColorScheme const &) = delete;
 	ColorScheme & operator=(ColorScheme const &) = delete;
 
+	// (?) Two schemes compared by ID without regard to case (_stricmp,
+	// 0x7C8D20): equal (1) or not. Nothing calls either. Named by
+	// behavior.
+	bool operator==(ColorScheme const & other) const;
+	bool operator!=(ColorScheme const & other) const;
+
 	// (?) Throws the LightConvert away and makes it again, over `pal1`
 	// and `pal2` as the constructor does, lit (`red`, `green`, `blue`).
 	// Named by behavior.

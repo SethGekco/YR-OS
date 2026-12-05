@@ -17,6 +17,9 @@ BinkPlayer * PlayerOf(MovieHandle const * handle)
 
 } // namespace
 
+// gamemd 0x5C0510 BinkMovieHandle::BinkMovieHandle(BinkPlayer *) (?)
+// The executable's constructor leaves the base's State alone, and Width
+// and Height without a player (the member initializers here clear them).
 BinkMovieHandle::BinkMovieHandle(BinkPlayer * player)
 {
 	Player = player;

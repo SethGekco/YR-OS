@@ -148,8 +148,8 @@ start	end	bytes	after	name	status
 0x5ba622	0x5ba660	53	0x5ba060	ModemHost::Handle_Message(bool) (?)	verified
 0x5bcacc	0x5bcc20	324	0x5bc6e0	DebugPages::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	converted
 0x5c4c69	0x5c4ca0	43	0x5c46e0	MPCooperativeClass::vt_entry_AC()	verified
-0x5c768c	0x5c7690	4	0x5c7520	FUN_005c7520	pseudocode
-0x5c7d6e	0x5c7db0	56	0x5c7ba0	FUN_005c7ba0	pseudocode
+0x5c768c	0x5c7690	4	0x5c7520	XMP::SignedDivide(unsigned int *, unsigned int *, unsigned int const *, unsigned int const *, int) (?)	verified
+0x5c7d6e	0x5c7db0	56	0x5c7ba0	XMP::DecodeText(char const *, unsigned int *, int) (?)	verified
 0x5caa4f	0x5caa50	1	0x5ca9b0	MPSiegeClass::CreateMPTeams(DynamicVectorClass<MPTeam>*)	verified
 0x5d937e	0x5d9380	2	0x5d9360	FUN_005d9360	pseudocode
 0x5db5d8	0x5db600	36	0x5dafe0	NetShare::Refresh_Player_List(bool) (?)	verified
@@ -199,7 +199,7 @@ start	end	bytes	after	name	status
 0x660aac	0x660ad0	29	0x660a10	RadarEventClass::GetDimColor(ColorStruct *) const (?)	verified
 0x66300f	0x663030	24	0x6622c0	RocketLocomotionClass::Process()	verified
 0x6892e5	0x689310	27	0x688ed0	ScenarioClass::PlaceNear(ObjectClass *, CellStruct const &, int) (?)	verified
-0x68bfaf	0x68bfb0	1	0x68bf90	FUN_0068bf90	pseudocode
+0x68bfaf	0x68bfb0	1	0x68bf90	ScenarioClass::FirstFreeWaypointName() const (?)	verified
 0x68e2df	0x68e2e0	1	0x68cd20	FUN_0068cd20	pseudocode
 0x693410	0x693440	45	0x6930a0	ScrollClass::WindowMessage(HWND, UINT const &, WPARAM const &, LPARAM const &) (?)	verified
 0x695b9c	0x695bc0	24	0x695760	SerialSettingsDialog::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified

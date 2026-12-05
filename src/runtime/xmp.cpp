@@ -2,6 +2,8 @@
 
 #include "runtime/fixes.h"
 #include "runtime/pkey.h"
+#include "runtime/primes.h"
+#include "runtime/straw.h"
 
 #include <cstring>
 #include <vector>
@@ -30,13 +32,11 @@ namespace {
 
 // The inlined helpers every routine repeats.
 
-// The number of dwords up to the highest non-zero one (0 when all are 0).
-int Significant(unsigned int const * number, int count)
+// The executable's stack numbers are 0x100 bytes (64 dwords); a larger
+// precision runs past them there. Here they grow with the precision.
+int Room(int precision)
 {
-	while (count > 0 && number[count - 1] == 0) {
-		--count;
-	}
-	return count;
+	return precision > 64 ? precision : 64;
 }
 
 // The bit length over `count` dwords (0 for zero).
@@ -64,33 +64,6 @@ bool Below(unsigned int const * a, unsigned int const * b, int count)
 		}
 	}
 	return false;
-}
-
-// One added with the carry, up to `count` dwords.
-void Increment(unsigned int * number, int count)
-{
-	for (int i = 0; i < count; ++i) {
-		if (++number[i] != 0) {
-			return;
-		}
-	}
-}
-
-// One taken off with the borrow, up to `count` dwords.
-void Decrement(unsigned int * number, int count)
-{
-	for (int i = 0; i < count; ++i) {
-		if (number[i]-- != 0) {
-			return;
-		}
-	}
-}
-
-void Complement(unsigned int * number, int count)
-{
-	for (int i = 0; i < count; ++i) {
-		number[i] = ~number[i];
-	}
 }
 
 // A number's 16-bit digit `i` (two a dword, the low one first).
@@ -452,19 +425,7 @@ int ExponentMod(unsigned int * answer, unsigned int const * base, unsigned int c
 	}
 	// The staged state cleared (the modulus and the product as far as
 	// the modulus went).
-	for (int i = 0; i < words; ++i) {
-		Modulus[i] = 0;
-		Product[i] = 0;
-	}
-	ModulusBits = 0;
-	ReciprocalShift = 0;
-	ReciprocalLow = 0;
-	ReciprocalHigh = 0;
-	ModulusDigits = 0;
-	for (int i = 0; i < 4; ++i) {
-		ReciprocalValue[i] = 0;
-		ModulusTop[i] = 0;
-	}
+	UnstageModulus(words); // inlined: 0x5C83C0
 	return 0;
 }
 
@@ -616,6 +577,819 @@ void Move(unsigned int * dest, unsigned int const * source, int count)
 	for (unsigned int left = static_cast<unsigned int>(count); left != 0; --left) { // rep movsd
 		*dest++ = *source++;
 	}
+}
+
+// ---- The rest of the library (wave 26, w26a06), in address order -------
+
+// gamemd 0x5C61F0 XMP::EqualsValue(unsigned int const *, unsigned int, int) (?)
+bool EqualsValue(unsigned int const * number, unsigned int value, int precision)
+{
+	return number[0] == value && Significant(number, precision) <= 1;
+}
+
+// gamemd 0x5C63F0 XMP::EncodeBytes(unsigned char *, int, unsigned int const *, int) (?)
+int EncodeBytes(unsigned char * dest, int size, unsigned int const * number, int precision)
+{
+	unsigned char const * const bytes = reinterpret_cast<unsigned char const *>(number);
+	unsigned int const length = static_cast<unsigned int>(precision) * 4;
+	unsigned int const wanted = static_cast<unsigned int>(size);
+	unsigned char const sign = static_cast<int>(number[precision - 1]) < 0 ? 0xFF : 0x00;
+	// The fill count unsigned (rep stosd / stosb): a size below the
+	// number's bytes fills on past the destination, as in the executable.
+	for (unsigned int left = wanted - length; left != 0; --left) {
+		*dest++ = sign;
+	}
+	unsigned int const count = wanted < length ? wanted : length;
+	for (unsigned int i = 0; i < count; ++i) {
+		*dest++ = bytes[count - 1 - i];
+	}
+	return size;
+}
+
+// gamemd 0x5C6500 XMP::DecodeSigned(unsigned int *, unsigned char const *, int, int) (?)
+void DecodeSigned(unsigned int * number, unsigned char const * text, int length, int precision)
+{
+	unsigned char const fill = (text[0] & 0x80) != 0 ? 0xFF : 0x00;
+	unsigned char * out = reinterpret_cast<unsigned char *>(number) + precision * 4;
+	for (int left = precision * 4 - length; left > 0; --left) {
+		*--out = fill;
+	}
+	for (int left = length; left > 0; --left) {
+		*--out = *text++;
+	}
+}
+
+// gamemd 0x5C6550 XMP::DecodeUnsigned(unsigned int *, unsigned char const *, int, int) (?)
+void DecodeUnsigned(unsigned int * number, unsigned char const * text, int length, int precision)
+{
+	unsigned char * out = reinterpret_cast<unsigned char *>(number) + precision * 4;
+	for (int left = precision * 4 - length; left > 0; --left) {
+		*--out = 0;
+	}
+	for (int left = length; left > 0; --left) {
+		*--out = *text++;
+	}
+}
+
+// gamemd 0x5C6590 XMP::Significant(unsigned int const *, int) (?)
+int Significant(unsigned int const * number, int precision)
+{
+	if (precision < 1) {
+		return precision; // the executable reads below the number here
+	}
+	int count = precision;
+	while (number[count - 1] == 0) {
+		if (--count == 0) {
+			break;
+		}
+	}
+	return count;
+}
+
+// gamemd 0x5C65B0 XMP::Increment(unsigned int *, int) (?)
+void Increment(unsigned int * number, int precision)
+{
+	int left = precision;
+	for (;;) {
+		if (++*number != 0) {
+			return;
+		}
+		++number;
+		if (--left == 0) {
+			return;
+		}
+	}
+}
+
+// gamemd 0x5C65D0 XMP::Decrement(unsigned int *, int) (?)
+void Decrement(unsigned int * number, int precision)
+{
+	int left = precision;
+	for (;;) {
+		if ((*number)-- != 0) {
+			return;
+		}
+		++number;
+		if (--left == 0) {
+			return;
+		}
+	}
+}
+
+// gamemd 0x5C65F0 XMP::Negate(unsigned int *, int) (?)
+void Negate(unsigned int * number, int precision)
+{
+	Complement(number, precision); // inlined: 0x5C6920
+	Increment(number, precision);  // inlined: 0x5C65B0
+}
+
+// gamemd 0x5C6620 XMP::Absolute(unsigned int *, int) (?)
+void Absolute(unsigned int * number, int precision)
+{
+	if (static_cast<int>(number[precision - 1]) < 0) {
+		Negate(number, precision); // inlined: 0x5C65F0
+	}
+}
+
+// gamemd 0x5C68E0 XMP::RotateLeft(unsigned int *, bool, int) (?)
+bool RotateLeft(unsigned int * number, bool carry, int precision)
+{
+	for (int left = precision; left != 0; --left, ++number) {
+		unsigned int const value = *number;
+		bool const out = (value >> 31) != 0;
+		*number = value << 1 | (carry ? 1u : 0u);
+		carry = out;
+	}
+	return carry;
+}
+
+// gamemd 0x5C6920 XMP::Complement(unsigned int *, int) (?)
+void Complement(unsigned int * number, int precision)
+{
+	for (int left = precision; left > 0; --left, ++number) {
+		*number = ~*number;
+	}
+}
+
+// gamemd 0x5C69A0 XMP::NonZeroBytes(unsigned int const *, int) (?)
+int NonZeroBytes(unsigned int const * number, int precision)
+{
+	unsigned char const * const bytes = reinterpret_cast<unsigned char const *>(number);
+	unsigned int const size = static_cast<unsigned int>(precision) << 2;
+	unsigned int count = 0;
+	while (count < size && bytes[count] != 0) {
+		++count;
+	}
+	return static_cast<int>(count);
+}
+
+// gamemd 0x5C69E0 XMP::Compare(unsigned int const *, unsigned int const *, int) (?)
+int Compare(unsigned int const * first, unsigned int const * second, int precision)
+{
+	// From the top dword down; with a precision below 1 the executable
+	// reads on below the numbers until two dwords differ.
+	int left = precision;
+	unsigned int const * a = first + precision - 1;
+	unsigned int const * b = second + precision - 1;
+	for (;;) {
+		if (*a < *b) {
+			return -1;
+		}
+		if (*a > *b) {
+			return 1;
+		}
+		if (--left == 0) {
+			return 0;
+		}
+		--a;
+		--b;
+	}
+}
+
+// gamemd 0x5C6A30 XMP::Add(unsigned int *, unsigned int const *, unsigned int const *, bool, int) (?)
+bool Add(unsigned int * result, unsigned int const * first, unsigned int const * second, bool carry, int precision)
+{
+	for (int left = precision; left != 0; --left) {
+		unsigned int const a = *first++;
+		unsigned int const sum = *second++ + a;
+		unsigned int const total = sum + (carry ? 1u : 0u);
+		carry = sum < a || (carry && total == 0);
+		*result++ = total;
+	}
+	return carry;
+}
+
+// gamemd 0x5C6AA0 XMP::AddValue(unsigned int *, unsigned int const *, unsigned int, bool, int) (?)
+bool AddValue(unsigned int * result, unsigned int const * number, unsigned int value, bool carry, int precision)
+{
+	for (int left = precision; left != 0; --left) {
+		unsigned int const a = *number++;
+		unsigned int const sum = value + a;
+		unsigned int const total = sum + (carry ? 1u : 0u);
+		carry = sum < a || (carry && total == 0);
+		*result++ = total;
+		value = 0;
+	}
+	return carry;
+}
+
+// gamemd 0x5C6B00 XMP::Subtract(unsigned int *, unsigned int const *, unsigned int const *, bool, int) (?)
+bool Subtract(unsigned int * result, unsigned int const * first, unsigned int const * second, bool borrow,
+	int precision)
+{
+	int const digits = 2 * precision;
+	for (int i = 0; i != digits; ++i) {
+		unsigned int const value = Digit(first, i) - Digit(second, i) - (borrow ? 1u : 0u);
+		SetDigit(result, i, value);
+		borrow = ((value >> 16) & 1) != 0;
+	}
+	return borrow;
+}
+
+// gamemd 0x5C6B60 XMP::SubtractValue(unsigned int *, unsigned int const *, unsigned int, bool, int) (?)
+bool SubtractValue(unsigned int * result, unsigned int const * number, unsigned int value, bool borrow,
+	int precision)
+{
+	int const digits = 2 * precision;
+	unsigned int taken = value & 0xFFFFu;
+	for (int i = 0; i != digits; ++i) {
+		unsigned int const digit = Digit(number, i) - taken - (borrow ? 1u : 0u);
+		SetDigit(result, i, digit);
+		borrow = ((digit >> 16) & 1) != 0;
+		taken = 0;
+	}
+	return borrow;
+}
+
+// gamemd 0x5C6BC0 XMP::Multiply(unsigned int *, unsigned int const *, unsigned int const *, int) (?)
+int Multiply(unsigned int * result, unsigned int const * first, unsigned int const * second, int precision)
+{
+	for (int i = 0; i < precision; ++i) { // rep stosd
+		result[i] = 0;
+	}
+	result[0] = 0;
+	if (EqualsValue(first, 0, precision)) { // in line
+		return 0;
+	}
+	if (EqualsValue(second, 0, precision)) {
+		return 0;
+	}
+	int const bits = BitLength(second, precision);
+	int const words = (bits + 31) / 32;
+	if (words == 0 || bits == 0) {
+		return 0;
+	}
+	unsigned int mask = 1u << (static_cast<unsigned int>(bits - 1) & 31);
+	unsigned int const * word = second + words - 1;
+	for (int left = bits; left != 0; --left) {
+		ShiftLeft(result, 1, precision); // 0x5C67A0
+		if ((*word & mask) != 0) {
+			Add(result, result, first, false, precision); // inlined: 0x5C6A30, the carry lost
+		}
+		mask >>= 1;
+		if (mask == 0) {
+			mask = 0x80000000u;
+			--word;
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x5C6D90 XMP::MultiplyDigit(unsigned int *, unsigned int const *, unsigned short, int) (?)
+int MultiplyDigit(unsigned int * result, unsigned int const * number, unsigned short multiplier, int precision)
+{
+	// movsx, then imul: the low 32 bits of digit * (signed multiplier).
+	unsigned int const factor = static_cast<unsigned int>(static_cast<int>(static_cast<short>(multiplier)));
+	unsigned int carry = 0;
+	for (int i = 0; i < 2 * precision; ++i) {
+		unsigned int const value = Digit(number, i) * factor + carry;
+		SetDigit(result, i, value);
+		carry = value >> 16;
+	}
+	return 0;
+}
+
+// gamemd 0x5C6DD0 XMP::SignedMultiplyDigit(unsigned int *, unsigned int const *, short, int) (?)
+int SignedMultiplyDigit(unsigned int * result, unsigned int const * number, short multiplier, int precision)
+{
+	// neg, then movsx of the low 16 bits: -32,768 stays -32,768.
+	unsigned short const negated = static_cast<unsigned short>(-static_cast<int>(multiplier));
+	if (static_cast<int>(number[precision - 1]) < 0) {
+		std::vector<unsigned int> positive(static_cast<std::size_t>(Room(precision)));
+		for (int i = 0; i < precision; ++i) { // rep movsd
+			positive[static_cast<std::size_t>(i)] = number[i];
+		}
+		Negate(positive.data(), precision); // inlined: 0x5C65F0
+		if (multiplier < 0) {
+			MultiplyDigit(result, positive.data(), negated, precision); // inlined: 0x5C6D90
+			return 0;
+		}
+		MultiplyDigit(result, positive.data(), static_cast<unsigned short>(multiplier), precision);
+		Negate(result, precision);
+		return 0;
+	}
+	if (multiplier < 0) {
+		MultiplyDigit(result, number, negated, precision);
+		Negate(result, precision);
+		return 0;
+	}
+	MultiplyDigit(result, number, static_cast<unsigned short>(multiplier), precision);
+	return 0;
+}
+
+// gamemd 0x5C6FE0 XMP::SignedMultiply(unsigned int *, unsigned int const *, unsigned int const *, int) (?)
+int SignedMultiply(unsigned int * result, unsigned int const * first, unsigned int const * second, int precision)
+{
+	std::size_t const room = static_cast<std::size_t>(Room(precision));
+	std::vector<unsigned int> positiveFirst(room);  // the stack's 0x100 bytes at -0x100
+	std::vector<unsigned int> positiveSecond(room); // and at -0x200
+	auto const copyNegated = [precision](std::vector<unsigned int> & to, unsigned int const * from) {
+		for (int i = 0; i < precision; ++i) { // rep movsd
+			to[static_cast<std::size_t>(i)] = from[i];
+		}
+		Negate(to.data(), precision); // in line
+	};
+	if (static_cast<int>(first[precision - 1]) < 0) {
+		for (int i = 0; i < precision; ++i) {
+			positiveFirst[static_cast<std::size_t>(i)] = first[i];
+		}
+		Complement(positiveFirst.data(), precision); // in line
+		Increment(positiveFirst.data(), precision);  // 0x5C65B0, the one call
+		if (static_cast<int>(second[precision - 1]) < 0) {
+			copyNegated(positiveSecond, second);
+			Multiply(result, positiveFirst.data(), positiveSecond.data(), precision); // 0x5C6BC0
+			return 0;
+		}
+		Multiply(result, positiveFirst.data(), second, precision);
+		Negate(result, precision); // in line
+		return 0;
+	}
+	if (static_cast<int>(second[precision - 1]) < 0) {
+		copyNegated(positiveSecond, second);
+		Multiply(result, first, positiveSecond.data(), precision);
+		Negate(result, precision);
+		return 0;
+	}
+	Multiply(result, first, second, precision);
+	return 0;
+}
+
+// gamemd 0x5C71E0 XMP::DivideDigit(unsigned int *, unsigned int const *, unsigned short, int) (?)
+unsigned short DivideDigit(unsigned int * quotient, unsigned int const * dividend, unsigned short divisor,
+	int precision)
+{
+	if (divisor == 0) {
+		return 0; // AX cleared, the quotient left alone
+	}
+	for (int i = 0; i < precision; ++i) { // rep stosd
+		quotient[i] = 0;
+	}
+	quotient[0] = 0;
+	int const bits = BitLength(dividend, precision);
+	int const words = (bits + 31) / 32;
+	if (words == 0 || bits == 0) {
+		return 0;
+	}
+	unsigned int mask = 1u << (static_cast<unsigned int>(bits - 1) & 31);
+	unsigned int * word = quotient + words - 1;
+	unsigned int const * source = dividend + words - 1; // read beside `word`
+	unsigned short remainder = 0;
+	for (int left = bits; left != 0; --left) {
+		// 16 bits (cmp cx, si): a remainder of 0x8000 or more loses its
+		// top bit here.
+		remainder = static_cast<unsigned short>(remainder << 1);
+		if ((*source & mask) != 0) {
+			++remainder;
+		}
+		if (remainder >= divisor) {
+			remainder = static_cast<unsigned short>(remainder - divisor);
+			*word |= mask;
+		}
+		mask >>= 1;
+		if (mask == 0) {
+			mask = 0x80000000u;
+			--word;
+			--source;
+		}
+	}
+	return remainder;
+}
+
+// gamemd 0x5C7310 XMP::Divide(unsigned int *, unsigned int *, unsigned int const *, unsigned int const *, int) (?)
+int Divide(unsigned int * remainder, unsigned int * quotient, unsigned int const * dividend,
+	unsigned int const * divisor, int precision)
+{
+	if (EqualsValue(divisor, 0, precision)) { // in line
+		return -1;
+	}
+	for (int i = 0; i < precision; ++i) { // rep stosd
+		remainder[i] = 0;
+	}
+	remainder[0] = 0;
+	for (int i = 0; i < precision; ++i) {
+		quotient[i] = 0;
+	}
+	quotient[0] = 0;
+	int const bits = BitLength(dividend, precision);
+	int const words = (bits + 31) / 32;
+	if (words == 0 || bits == 0) {
+		return 0;
+	}
+	unsigned int mask = 1u << (static_cast<unsigned int>(bits - 1) & 31);
+	unsigned int * word = quotient + words - 1;
+	unsigned int const * source = dividend + words - 1;
+	for (int left = bits; left != 0; --left) {
+		ShiftLeft(remainder, 1, precision); // 0x5C67A0
+		if ((*source & mask) != 0) {
+			Increment(remainder, precision); // inlined: 0x5C65B0
+		}
+		if (!Below(remainder, divisor, precision)) {
+			Subtract(remainder, remainder, divisor, false, precision); // inlined: 0x5C6B00, the borrow dropped
+			*word |= mask;
+		}
+		mask >>= 1;
+		if (mask == 0) {
+			mask = 0x80000000u;
+			--word;
+			--source;
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x5C7520 XMP::SignedDivide(unsigned int *, unsigned int *, unsigned int const *, unsigned int const *, int) (?)
+// gamemd 0x5C7690 XMP::SignedDivide(unsigned int *, unsigned int *, unsigned int const *, unsigned int const *, int) (?) (no function starts there: part of 0x5C7520)
+void SignedDivide(unsigned int * remainder, unsigned int * quotient, unsigned int const * dividend,
+	unsigned int const * divisor, int precision)
+{
+	std::size_t const room = static_cast<std::size_t>(Room(precision));
+	std::vector<unsigned int> positiveDividend(room);
+	std::vector<unsigned int> positiveDivisor(room);
+	for (int i = 0; i < precision; ++i) { // rep movsd, both
+		positiveDividend[static_cast<std::size_t>(i)] = dividend[i];
+	}
+	for (int i = 0; i < precision; ++i) {
+		positiveDivisor[static_cast<std::size_t>(i)] = divisor[i];
+	}
+	bool negative = false;
+	if (static_cast<int>(positiveDividend[static_cast<std::size_t>(precision - 1)]) < 0) {
+		Negate(positiveDividend.data(), precision); // in line
+		negative = true;
+	}
+	if (static_cast<int>(positiveDivisor[static_cast<std::size_t>(precision - 1)]) < 0) {
+		Negate(positiveDivisor.data(), precision);
+		negative = !negative;
+	}
+	Divide(remainder, quotient, positiveDividend.data(), positiveDivisor.data(), precision); // 0x5C7310
+	if (!negative) {
+		return;
+	}
+	Negate(quotient, precision);
+	if (EqualsValue(remainder, 0, precision)) { // in line
+		return;
+	}
+	// The tail the ledger cut off as 0x5C7690.
+	Decrement(quotient, precision); // in line
+	Negate(remainder, precision);
+	Add(remainder, remainder, positiveDivisor.data(), false, precision); // in line, the carry lost
+}
+
+// gamemd 0x5C7740 XMP::InverseMod(unsigned int *, unsigned int const *, unsigned int const *, int) (?)
+void InverseMod(unsigned int * result, unsigned int const * number, unsigned int const * modulus, int precision)
+{
+	std::size_t const room = static_cast<std::size_t>(Room(precision));
+	std::vector<unsigned int> remainders(3 * room);   // -0x300 .. -0x100 on the stack
+	std::vector<unsigned int> coefficients(3 * room); // -0x700 .. -0x500
+	std::vector<unsigned int> quotient(room);         // -0x400
+	auto const g = [&](int k) { return remainders.data() + static_cast<std::size_t>(k) * room; };
+	auto const v = [&](int k) { return coefficients.data() + static_cast<std::size_t>(k) * room; };
+	for (int i = 0; i < precision; ++i) { // rep movsd
+		g(0)[i] = modulus[i];
+		g(1)[i] = number[i];
+	}
+	for (int i = 0; i < precision; ++i) { // rep stosd
+		v(0)[i] = 0;
+		v(1)[i] = 0;
+	}
+	v(0)[0] = 0;
+	v(1)[0] = 1;
+	for (int i = 1;; ++i) {
+		unsigned int * const current = g(i % 3);
+		if (EqualsValue(current, 0, precision)) { // in line
+			unsigned int * const last = v((i - 1) % 3);
+			if (static_cast<int>(last[precision - 1]) < 0) {
+				Add(last, last, modulus, false, precision); // in line, the carry lost
+			}
+			for (int j = 0; j < precision; ++j) { // rep movsd
+				result[j] = last[j];
+			}
+			return;
+		}
+		Divide(g((i + 1) % 3), quotient.data(), g((i - 1) % 3), current, precision); // 0x5C7310
+		// The product is made in the caller's result.
+		Multiply(result, v(i % 3), quotient.data(), precision); // 0x5C6BC0
+		Subtract(v((i + 1) % 3), v((i - 1) % 3), result, false, precision); // in line
+	}
+}
+
+namespace {
+
+// The CRT's character tests and toupper (0x7C99B4, 0x7C998C, 0x7C97D3)
+// for the ASCII the "C" locale knows.
+bool IsDigitCharacter(int c)
+{
+	return c >= '0' && c <= '9';
+}
+
+bool IsHexCharacter(int c)
+{
+	return IsDigitCharacter(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+}
+
+int UpperCharacter(int c)
+{
+	return c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c;
+}
+
+} // namespace
+
+// gamemd 0x5C7BA0 XMP::DecodeText(char const *, unsigned int *, int) (?)
+void DecodeText(char const * text, unsigned int * number, int precision)
+{
+	for (int left = precision; left != 0; --left) { // rep stosd
+		number[precision - left] = 0;
+	}
+	number[0] = 0;
+	if (text == nullptr) {
+		return;
+	}
+	std::size_t const length = std::strlen(text); // repne scasb
+	if (length == 0) {
+		return;
+	}
+	unsigned int base = 10;
+	switch (UpperCharacter(static_cast<signed char>(text[length - 1]))) { // 0x7C97D3
+	case 'B':
+		base = 2;
+		break;
+	case 'H':
+		base = 16;
+		break;
+	case 'O':
+		base = 8;
+		break;
+	default:
+		break;
+	}
+	char const sign = text[0];
+	char const * at = text;
+	if (sign == '-') {
+		++at;
+	}
+	while (*at != 0) {
+		int const c = static_cast<signed char>(*at++);
+		if (c == ',') {
+			continue;
+		}
+		if (!IsHexCharacter(c)) { // 0x7C99B4
+			break;
+		}
+		unsigned int digit;
+		if (!IsDigitCharacter(c)) { // 0x7C998C
+			digit = static_cast<unsigned char>(UpperCharacter(c) - 'A') + 10u;
+		} else {
+			digit = static_cast<unsigned int>(c - '0');
+		}
+		if (digit >= base) {
+			break;
+		}
+		MultiplyDigit(number, number, static_cast<unsigned short>(base), precision); // inlined: 0x5C6D90
+		AddValue(number, number, digit, false, precision);                            // inlined: 0x5C6AA0
+	}
+	if (sign == '-') {
+		Negate(number, precision); // in line
+	}
+}
+
+// gamemd 0x5C7E00 XMP::MultiplyDouble(unsigned int *, unsigned int const *, unsigned int const *, int) (?)
+void MultiplyDouble(unsigned int * result, unsigned int const * first, unsigned int const * second, int precision)
+{
+	int const digits = 2 * precision;
+	for (int i = 0; i < digits; ++i) { // rep stosd, 2 * precision dwords
+		result[i] = 0;
+	}
+	result[0] = 0;
+	for (int i = 0; i < digits; ++i) {
+		MultiplyAdd(result, i, first, Digit(second, i), digits); // inlined: 0x5C7DB0
+	}
+}
+
+// gamemd 0x5C83C0 XMP::UnstageModulus(int) (?)
+void UnstageModulus(int precision)
+{
+	for (int i = 0; i < precision; ++i) { // rep stosd
+		Modulus[i] = 0;
+	}
+	ModulusBits = 0;
+	Modulus[0] = 0;
+	for (int i = 0; i < precision; ++i) {
+		Product[i] = 0;
+	}
+	ReciprocalShift = 0;
+	ReciprocalLow = 0;
+	for (int i = 0; i < 4; ++i) {
+		ReciprocalValue[i] = 0;
+		ModulusTop[i] = 0;
+	}
+	Product[0] = 0;
+	ReciprocalHigh = 0;
+	ModulusDigits = 0;
+}
+
+// gamemd 0x5C8470 XMP::QuotientEstimate(unsigned short const *) (?)
+unsigned int QuotientEstimate(unsigned short const * top)
+{
+	unsigned int const low = ReciprocalLow;   // 0xABF5A0
+	unsigned int const high = ReciprocalHigh; // 0xABF6B4
+	unsigned int const third = static_cast<unsigned short>(~top[0]);
+	unsigned int const second = static_cast<unsigned short>(~top[-1]);
+	unsigned int const first = static_cast<unsigned short>(~top[-2]) + 1u;
+	unsigned int const a = (second * low + 0x10000u) >> 1;
+	unsigned int const b = (first * high) >> 1;
+	unsigned int const c = (second * high) >> 1;
+	unsigned int const sum = ((b + a + 1) >> 16) + c;
+	unsigned int const d = (third * low) >> 1;
+	unsigned int quotient = ((sum + d + 1) >> 14) + third * high * 2;
+	quotient >>= static_cast<unsigned int>(ReciprocalShift) & 31; // 0xABF8C4
+	if (quotient > 0xFFFEu) {
+		quotient = 0xFFFFu;
+	}
+	return quotient;
+}
+
+// gamemd 0x5C8870 XMP::ReverseBytes(unsigned char *, int) (?)
+void ReverseBytes(unsigned char * bytes, int length)
+{
+	for (int front = 0, back = length - 1; front < back; ++front, --back) {
+		unsigned char const swap = bytes[front];
+		bytes[front] = bytes[back];
+		bytes[back] = swap;
+	}
+}
+
+// gamemd 0x5C8890 XMP::CompareDigits(unsigned short const *, unsigned short const *) (?)
+int CompareDigits(unsigned short const * first, unsigned short const * second)
+{
+	if (*second > *first) {
+		return -1;
+	}
+	return *second < *first ? 1 : 0; // sbb, neg
+}
+
+// gamemd 0x5C88B0 XMP::IsSmallPrime(unsigned int const *, int) (?)
+bool IsSmallPrime(unsigned int const * number, int precision)
+{
+	if (Significant(number, precision) > 1) { // in line
+		return false;
+	}
+	unsigned short const * const table = Primes::Table(); // 0x82E174
+	int const count = Primes::Count();                    // 0xDB7
+	if (number[0] > table[count - 1]) { // 0x82FCE0, 32,719
+		return false;
+	}
+	// bsearch in line, by the low 16 bits.
+	unsigned short const key = static_cast<unsigned short>(number[0]);
+	unsigned short const * low = table;
+	int left = count;
+	while (left > 0) {
+		int const half = left / 2;
+		unsigned short const * const middle = low + half;
+		if (*middle > key) {
+			left = half;
+		} else if (*middle == key) {
+			return true;
+		} else {
+			low = middle + 1;
+			left = left - half - 1;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x5C8930 XMP::NoSmallDivisor(unsigned int const *, int) (?)
+bool NoSmallDivisor(unsigned int const * number, int precision)
+{
+	std::vector<unsigned int> quotient(static_cast<std::size_t>(Room(precision))); // -0x100 on the stack
+	unsigned short const * const table = Primes::Table(); // 0x82E174 up to 0x82FCE2
+	int const count = Primes::Count();
+	for (int i = 0; i < count; ++i) {
+		if (DivideDigit(quotient.data(), number, table[i], precision) == 0) { // 0x5C71E0
+			return false;
+		}
+	}
+	return true;
+}
+
+// gamemd 0x5C8980 XMP::FermatTest(unsigned int const *, unsigned int, int) (?)
+bool FermatTest(unsigned int const * number, unsigned int rounds, int precision)
+{
+	std::size_t const room = static_cast<std::size_t>(Room(precision));
+	std::vector<unsigned int> less(room);   // -0x300 on the stack
+	std::vector<unsigned int> base(room);   // -0x200
+	std::vector<unsigned int> answer(room); // -0x100
+	for (int i = 0; i < precision; ++i) { // rep movsd
+		less[static_cast<std::size_t>(i)] = number[i];
+	}
+	Decrement(less.data(), precision); // in line
+	unsigned short const * prime = Primes::Table(); // 0x82E174; read on past its end for more rounds
+	for (unsigned int round = 0; round < rounds; ++round, ++prime) {
+		for (int i = 0; i < precision; ++i) { // rep stosd
+			base[static_cast<std::size_t>(i)] = 0;
+		}
+		base[0] = *prime;
+		ExponentMod(answer.data(), base.data(), less.data(), number, precision); // 0x5C8500, its answer unread
+		if (!EqualsValue(answer.data(), 1, precision)) { // in line
+			return false;
+		}
+	}
+	return true;
+}
+
+// gamemd 0x5C8AB0 XMP::MillerRabin(Straw *, unsigned int const *, int, int) (?)
+bool MillerRabin(Straw * random, unsigned int const * number, int rounds, int precision)
+{
+	// The stack frame's seven numbers in its order (RandomBits' byte past
+	// a full-width draw lands in `two`, as there).
+	std::size_t const room = static_cast<std::size_t>(Room(precision));
+	std::vector<unsigned int> frame(7 * room);
+	unsigned int * const power = frame.data();          // -0x700
+	unsigned int * const less = power + room;           // -0x600, number - 1
+	unsigned int * const base = less + room;            // -0x500
+	unsigned int * const two = base + room;             // -0x400
+	unsigned int * const lessThree = two + room;        // -0x300, number - 3
+	unsigned int * const odd = lessThree + room;        // -0x200
+	unsigned int * const square = odd + room;           // -0x100
+	SubtractValue(less, number, 1, false, precision); // inlined: 0x5C6B60
+	unsigned int shift = 0;
+	unsigned int const width = static_cast<unsigned int>(precision) << 5;
+	while (shift < width && (less[shift >> 5] & (1u << (shift & 31))) == 0) {
+		++shift;
+	}
+	for (int i = 0; i < precision; ++i) { // rep movsd
+		odd[i] = less[i];
+	}
+	ShiftRight(odd, static_cast<int>(shift), precision); // 0x5C6660
+	for (int round = 0; round < rounds; ++round) {
+		for (int i = 0; i < precision; ++i) { // rep stosd
+			two[i] = 0;
+		}
+		two[0] = 2;
+		Subtract(lessThree, less, two, false, precision); // inlined: 0x5C6B00
+		int const bits = SignificantBits(lessThree, precision); // 0x5C6960
+		do {
+			RandomBits(base, random, bits, precision); // 0x5C8DD0
+		} while (Compare(base, lessThree, precision) > 0); // 0x5C69E0
+		Add(base, base, two, false, precision); // 0x5C6A30
+		ExponentMod(power, base, odd, number, precision); // 0x5C8500
+		if (EqualsValue(power, 1, precision)) { // in line
+			continue;
+		}
+		if (Compare(power, less, precision) == 0) { // in line
+			continue;
+		}
+		unsigned int squarings = 1;
+		if (shift > 1) {
+			for (;;) {
+				// Quirk: the same power is squared each time, into
+				// another buffer.
+				ExponentMod(square, power, two, number, precision);
+				if (Compare(square, less, precision) == 0) { // in line
+					break;
+				}
+				if (EqualsValue(power, 1, precision)) { // the power, not its square
+					return false;
+				}
+				if (++squarings >= shift) {
+					break;
+				}
+			}
+		}
+		if (squarings == shift) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// gamemd 0x5C8DD0 XMP::RandomBits(unsigned int *, Straw *, int, int) (?)
+void RandomBits(unsigned int * result, Straw * random, int bits, int precision)
+{
+	int const width = precision * 32;
+	if (bits >= width) {
+		bits = width;
+	}
+	for (int i = 0; i < precision; ++i) { // rep stosd
+		result[i] = 0;
+	}
+	result[0] = 0;
+	int const bytes = bits / 8 + 1;
+	random->Get(result, bytes); // slot 2
+	unsigned char * const last = reinterpret_cast<unsigned char *>(result) + bytes - 1;
+	unsigned int const keep = static_cast<unsigned int>(bits % 8) & 31; // shl dl, cl
+	*last &= static_cast<unsigned char>(~static_cast<unsigned char>(0xFFu << keep));
+}
+
+// gamemd 0x5C8E40 XMP::RandomInRange(unsigned int *, Straw *, unsigned int const *, unsigned int const *, int) (?)
+void RandomInRange(unsigned int * result, Straw * random, unsigned int const * minimum, unsigned int const * maximum,
+	int precision)
+{
+	std::vector<unsigned int> range(static_cast<std::size_t>(Room(precision))); // -0x100 on the stack
+	Subtract(range.data(), maximum, minimum, false, precision); // inlined: 0x5C6B00
+	int const bits = BitLength(range.data(), precision);       // in line
+	do {
+		RandomBits(result, random, bits, precision); // inlined: 0x5C8DD0
+	} while (Below(range.data(), result, precision)); // in line: above the range, again
+	Add(result, result, minimum, false, precision); // inlined: 0x5C6A30, the carry lost
 }
 
 } // namespace XMP

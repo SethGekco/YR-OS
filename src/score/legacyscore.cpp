@@ -348,3 +348,66 @@ void LegacyScoreClass::Animate_Score_Objs()
 		}
 	}
 }
+
+// gamemd 0x68EB90 LegacyScoreClass::Add_Animation(ScoreAnimClass *) (?)
+bool LegacyScoreClass::Add_Animation(ScoreAnimClass * anim)
+{
+	return Animations.AddItem(anim); // +0x1C, in line (SetCapacity through slot 2)
+}
+
+// gamemd 0x68EC00 LegacyScoreClass::Lacks_Animation(ScoreAnimClass *) const (?)
+bool LegacyScoreClass::Lacks_Animation(ScoreAnimClass * anim) const
+{
+	return Animations.FindItemIndex(anim) == -1; // +0x1C; slot 4 (+0x10)
+}
+
+// gamemd 0x690400 LegacyScoreClass::Copy_To_Screen() (?)
+void LegacyScoreClass::Copy_To_Screen()
+{
+	// Modelling: as in Delay, the corner is (0, 0) when the platform shims
+	// write nothing.
+	LTRBStruct client{0, 0, 0, 0};
+	Platform::Get_Client_Rect(Game::hWnd, &client); // 0x7E14C4; 0xB73550
+	Point2D corner{client.Left, client.Top};
+	Platform::Client_To_Screen(Game::hWnd, &corner); // 0x7E14B8
+	RectangleStruct const page{X, Y, 640, 400};                         // +0x00, +0x04
+	RectangleStruct const screen{X + corner.X, Y + corner.Y, 640, 400};
+	if (WWMouseClass::Instance != nullptr) { // 0x887640
+		WWMouseClass::Instance->func_3C(DSurface::Hidden, false); // slot 15; 0x88730C
+	}
+	DSurface::Primary->CopyFromPart(&screen, DSurface::Hidden, &page, false, true); // 0x887308, slot 2
+	if (WWMouseClass::Instance != nullptr) {
+		WWMouseClass::Instance->func_40(DSurface::Hidden, false); // slot 16
+	}
+}
+
+// gamemd 0x6904C0 LegacyScoreClass::Wait_For_Focus() (?)
+void LegacyScoreClass::Wait_For_Focus()
+{
+	if (DSurface::IsFocused) { // 0xA8ED80 compared with 1
+		return;
+	}
+	for (int i = 0; i < Animations.Count; ++i) { // +0x2C
+		Animations.Items[i]->Pause(); // +0x20; slot 1
+	}
+	while (!DSurface::IsFocused) {
+		Platform::Sleep_For(500); // 0x7E11F0
+		Message_Pump();           // 0x5D4D50
+	}
+	for (int i = 0; i < Animations.Count; ++i) {
+		Animations.Items[i]->Resume(); // slot 2
+	}
+}
+
+// gamemd 0x690530 LegacyScoreClass::Play_Sound(char const *) (?)
+void LegacyScoreClass::Play_Sound(char const * name)
+{
+	if (name == nullptr || !Audio::HasDevice()) { // 0x407000
+		return;
+	}
+	for (int i = 0; i < Sounds.Count; ++i) { // +0x44
+		if (Platform_Stricmp(name, Sounds.Items[i]->Name) == 0) { // +0x38; 0x7C8D20
+			return; // found: nothing more
+		}
+	}
+}

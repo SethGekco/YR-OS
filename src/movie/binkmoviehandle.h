@@ -11,9 +11,8 @@ class BinkPlayer;
 class BinkMovieHandle : public MovieHandle
 {
 public:
-	// Not a ledger function (0x5C0510; OwnerDraw::InitMovieHandle carries
-	// it inline): the player kept; with one, Width and Height are its
-	// movie's.
+	// (?) The player kept; with one, Width and Height are its movie's
+	// (0x5C0510; OwnerDraw::InitMovieHandle carries it in line).
 	explicit BinkMovieHandle(BinkPlayer * player);
 
 	// (?) The player, if any, is destroyed and deleted.

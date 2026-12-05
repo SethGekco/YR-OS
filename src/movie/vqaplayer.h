@@ -17,8 +17,9 @@ class VQAClass;
 class VQAPlayer
 {
 public:
-	// Not a ledger function (0x5C01A0; Create carries it inline): every
-	// field zero but +0x04 (-1) and LoopCount (1).
+	// gamemd 0x5C01A0 VQAPlayer::VQAPlayer() (?)
+	// The constructor is the member initializers below: every field zero
+	// but +0x04 (-1) and LoopCount (1). Create carries it in line.
 	VQAPlayer() = default;
 
 	// (?) The movie, if any, is closed and deleted (not nulled: the
@@ -62,6 +63,20 @@ public:
 	// ends it. CurrentVQA is cleared. A __fastcall (the player in ECX,
 	// `hideMouse` in DL).
 	void Play(bool hideMouse, int theme, bool cannotSkip);
+
+	// (?) The player's movie, if it has one, goes on (VQAClass::Unpause);
+	// nothing for no player (0x5C00D0, a __fastcall: the player in ECX).
+	// No caller in the executable; its neighbour 0x5C00C0 is not
+	// converted. Named by behavior.
+	static void Unpause(VQAPlayer * player);
+
+	// (?) While a VQA plays (CurrentVQA): the alternate surface cleared
+	// (slot 6) and shown (GScreenClass::UpdatePrimarySurface without the
+	// mouse), then, unless option 15 is set, CurrentVQA's Source of its
+	// target copied to its Area on the screen at the window's corner
+	// (0x5C00E0). No caller in the executable; VQMovieHandle::Blit
+	// (0x5C03D0) has it in line. Named by behavior.
+	static void BlitCurrent();
 
 	// (?) The movie's next frame (VQAClass::AdvanceFrame, `done` set at
 	// the end) with the player made CurrentVQA meanwhile; false when

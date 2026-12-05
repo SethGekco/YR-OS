@@ -10,6 +10,7 @@
 #include "platform/process.h"
 #include "platform/stricmp.h"
 #include "platform/windowops.h"
+#include "runtime/debuglog.h"
 #include "runtime/systemtimer.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -37,6 +38,7 @@ enum TalkKind : unsigned char
 	TalkShutdown = 3,
 	TalkHello = 4,
 	TalkAddressChange = 5,
+	TalkPortBlitz = 6,
 };
 
 // The wait after a packet to the route server: up to 900 ticks of
@@ -81,7 +83,11 @@ void Delete_Records(DynamicVectorClass<OwnerTalkClass::ConnectionListStruct *> &
 
 } // namespace
 
+// (0x6638E0 is the same body out of line, without the atexit
+// registration: the vector's fields and vtable 0x7F0C2C, then +0x18 and
+// +0x1C cleared. Nothing calls it.)
 // gamemd 0x663800 OwnerTalkClass::OwnerTalkClass() (?)
+// gamemd 0x6638E0 OwnerTalkClass::OwnerTalkClass() (out of line) (?)
 OwnerTalkClass::OwnerTalkClass()
 {
 	// The vector: no storage (Items 0, Capacity 0), IsInitialized set,
@@ -513,3 +519,40 @@ template int VectorClass<OwnerTalkClass::ConnectionListStruct *>::GetItemIndex(
 	OwnerTalkClass::ConnectionListStruct * const *) const;
 // gamemd 0x664800 VectorClass<OwnerTalkClass::ConnectionListStruct *>::GetItem(int) const
 template OwnerTalkClass::ConnectionListStruct * VectorClass<OwnerTalkClass::ConnectionListStruct *>::GetItem(int) const;
+
+// gamemd 0x663CD0 OwnerTalkClass::GetChannel(IPXAddressClass const *) const (?)
+char OwnerTalkClass::GetChannel(IPXAddressClass const * address) const
+{
+	if (address == nullptr) {
+		return -1; // or al, 0xFF
+	}
+	if (address->IsBroadcast()) { // 0x53EE00
+		return -1;
+	}
+	unsigned char network[4];
+	unsigned char node[8]; // the six node bytes in an eight-byte local
+	address->Get(network, node); // 0x53EDA0
+	unsigned nodeWord = 0;
+	std::memcpy(&nodeWord, node, sizeof nodeWord);
+	for (int i = 0; i < Connections.Count; ++i) { // +0x10
+		ConnectionListStruct const * const peer = Connections.Items[i]; // +0x04
+		unsigned peerWord = 0;
+		std::memcpy(&peerWord, peer->Address, sizeof peerWord); // +0x21
+		if (nodeWord == peerWord) {
+			return static_cast<char>(peer->Channel); // +0x28, as it is
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x664750 OwnerTalkClass::Send_Port_Blitz(unsigned char) (?)
+void OwnerTalkClass::Send_Port_Blitz(unsigned char value)
+{
+	unsigned char packet[TalkPacketSize] = {};
+	if (unknown_18) { // +0x18
+		packet[0] = TalkPortBlitz;
+		packet[1] = value;
+		Debug::Log("Sending TALK_PORT_BLITZ to router\n"); // 0x839CEC; 0x4068E0
+		IPXManagerClass::Instance.Send_Second_Message(packet, TalkPacketSize, true); // 0xA8E9C0; 0x541410
+	}
+}

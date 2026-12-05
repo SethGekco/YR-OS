@@ -124,6 +124,18 @@ public:
 	// IPXGlobalConnClass::Send_To ask it.
 	char GetChannel(int id) const;
 
+	// (?) The channel of the peer at `address`: -1 for a null address or
+	// a broadcast one (IPXAddressClass::IsBroadcast); else the first record
+	// whose Address is the node's first four bytes answers its Channel as
+	// it is (0 too, unlike the overload by ID), and 0 when none has it.
+	// Named by behavior; nothing calls it.
+	char GetChannel(IPXAddressClass const * address) const;
+
+	// (?) The route server told TALK_PORT_BLITZ (kind 6, byte 1 `value`)
+	// when unknown_18 is set, with an acknowledgement asked for; nothing
+	// else. Named by the debug line; nothing calls it.
+	void Send_Port_Blitz(unsigned char value);
+
 	// (?) The route server started on this computer: nothing (false) when
 	// the network interface (WinsockInterfaceClass::Instance) has no local
 	// address (slot 18). The program mphmd.exe is given an internet

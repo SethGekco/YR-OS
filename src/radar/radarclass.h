@@ -685,7 +685,37 @@ public:
 	// Named by behavior.
 	void CenterView(CoordStruct const * coords);
 
-	int unknown_11E4 = 0;                             // +0x11E4  (YRpp: DisplayClass's padding_11E4) the radar's left edge (?): 0
+	// (?) Wave 26 (batch B04): small members no caller reaches, each named
+	// by behavior.
+	// The radar closed: unknown_14AC 4, the opening animation's frame
+	// (unknown_14FC) 25.
+	void Set_Closed();
+	// The cell within the usable area, the level checked (the map layer's
+	// IsWithinUsableArea, 0x578460, on this object).
+	bool Is_Cell_Usable(CellStruct const * cell) const;
+	// The cell's rectangle in the radar's own coordinates, unscaled: the
+	// column unknown_1490 - Y + X, two wide; -1 becomes 0 and one wide, and
+	// the last column (2 VisibleRect.Width - 1) is one wide; the row
+	// Y - unknown_1498 + X, one high. Returns `result`.
+	RectangleStruct * Get_Cell_Radar_Rect(RectangleStruct * result, CellStruct const * cell) const;
+	// The other way: the cell under radar pixel `pixel`. With a the
+	// pixel's X / RadarSizeFactor - unknown_1490 and b its Y /
+	// RadarSizeFactor + unknown_1498 (x87, round toward zero), the cell's X
+	// is (a + b) * 0.5 + 0.5 and its Y (b - a) * 0.5 + 0.5, each truncated
+	// (_ftol) and cut to 16 bits. Returns `result`.
+	CellStruct * Pixel_To_Cell(CellStruct * result, Point2D const * pixel) const;
+	// A point's X plus 251 times its Y (the key in ECX), as TrackHash does
+	// with a tracked object's pixel.
+	static unsigned PointHash(Point2D const & key);
+	// unknown_14AC is 1 (the radar open).
+	bool Is_Open() const;
+	// The radar takes clicks: unknown_14B0 (the mode shown) and
+	// unknown_14AC both 1.
+	bool Is_Clickable() const;
+	// The radar shows the movie: mode 3 with unknown_14AC 1.
+	bool Is_Showing_Movie() const;
+
+	int unknown_11E4 = 0;                            // +0x11E4  (YRpp: DisplayClass's padding_11E4) the radar's left edge (?): 0
 	int unknown_11E8 = 0;                              // +0x11E8  the radar's top edge (?): 0x10
 	int unknown_11EC = 0;                              // +0x11EC  0x30 (?)
 	int unknown_11F0 = 0;                              // +0x11F0  the radar's left edge on screen (?)

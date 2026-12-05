@@ -535,6 +535,22 @@ long SavegameInformation::ReadLongStream(Storage * storage, int id, int * number
 	return read;
 }
 
+// gamemd 0x682C70 SavegameInformation::ReadTimeStream(IStorage*, unsigned, FILETIME*) (?)
+long SavegameInformation::ReadTimeStream(Storage * storage, int id, unsigned * time)
+{
+	time[0] = 0; // +0x00
+	time[1] = 0; // +0x04
+	HeldStream held; // the third argument's slot, null
+	// StreamName in line (the table at 0x83D658).
+	long result = storage->OpenStream(StreamName(id), nullptr, ReadMode, 0, &held.Pointer); // +0x10
+	if (!Failed(result)) {
+		StorageStream * const stream = held.Get(); // 0x683030 in line (see FIX SavegameEmptyHolder)
+		result = stream != nullptr ? stream->Read(time, 8, nullptr) : Platform::StoragePointer; // +0x0C
+	}
+	held.Release(); // 0x683060 in line
+	return result;
+}
+
 // gamemd 0x6812E0 SavegameInformation::Write(IStorage*)
 long SavegameInformation::Write(Storage * storage)
 {

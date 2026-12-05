@@ -5703,9 +5703,9 @@ inline constexpr int g_b0544c = 0; // gamemd 0x683260
 inline constexpr int g_b05450 = 0; // gamemd 0x683260
 // 0xb05454
 inline constexpr int g_b05454 = 0; // gamemd 0x683260
-// 0xb05458: also declared in src/scenario/readscenario.cpp, src/scenario/scenarioclass.h, src/scenario/scenarioconstruct.cpp, src/scenario/scenariosave.cpp, src/scenario/scenariostart.cpp, src/scenario/scenariovars.cpp, src/scenario/writebasic.cpp
+// 0xb05458: also declared in src/scenario/readscenario.cpp, src/scenario/scenarioclass.cpp, src/scenario/scenarioclass.h, src/scenario/scenarioconstruct.cpp, src/scenario/scenariosave.cpp, src/scenario/scenariostart.cpp, src/scenario/scenariovars.cpp, src/scenario/writebasic.cpp
 inline constexpr short g_b05458 = 0; // gamemd 0x683210
-// 0xb0545a
+// 0xb0545a: also declared in src/scenario/scenarioclass.cpp
 inline constexpr short g_b0545a = 0; // gamemd 0x683210
 // 0xb05468 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7f0e40]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_b05468 = 0x1.0c152382d7365p+0; // gamemd 0x683100

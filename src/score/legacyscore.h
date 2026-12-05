@@ -98,6 +98,34 @@ public:
 	// gamemd 0x690360 LegacyScoreClass::Animate_Score_Objs() (?)
 	void Animate_Score_Objs();
 
+	// (?) `anim` added to Animations (DynamicVectorClass::AddItem in line:
+	// false when the list is full and cannot grow). Named by behavior;
+	// nothing calls it.
+	bool Add_Animation(ScoreAnimClass * anim);
+
+	// (?) `anim` is not in Animations (FindItemIndex through the vector's
+	// vtable answers -1). The old presentation (0x68CD20) asks it. Named
+	// by behavior.
+	bool Lacks_Animation(ScoreAnimClass * anim) const;
+
+	// (?) The page shown: the hidden surface's 640 x 400 at (X, Y) copied
+	// to the primary surface at the window's client corner plus (X, Y),
+	// the mouse hidden around it (WWMouseClass slots 15 and 16), as Delay
+	// does in line. Named by behavior; nothing calls it.
+	void Copy_To_Screen();
+
+	// (?) While the game's window has no focus (DSurface::IsFocused):
+	// every animation paused (slot 1), the messages pumped every 500 ms
+	// until the focus is back, then every animation resumed (slot 2); as
+	// Delay does in line. Named by behavior; nothing calls it.
+	void Wait_For_Focus();
+
+	// (?) The sound named `name` looked for among Sounds (_stricmp) when
+	// there is a name and a sound device (Audio::HasDevice); nothing is
+	// done with it (the playing is not in the executable either). Named
+	// by behavior; nothing calls it.
+	void Play_Sound(char const * name);
+
 	int X = 0;                        // +0x00  the screen's corner: (width - 640) / 2
 	int Y = 0;                        // +0x04  (height - 400) / 2
 	Surface * Work = nullptr;         // +0x08  the bars' surface, handed to the animations

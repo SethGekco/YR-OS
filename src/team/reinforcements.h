@@ -105,4 +105,10 @@ int Create_Air_Reinforcement(HouseClass * house, int aircraftType, int count, Mi
 int Create_Paradrop(HouseClass * house, int aircraftType, int count, Mission mission, AbstractClass * target,
 	AbstractClass * destination, int passengerType, int passengerCount);
 
+// (?) Two bodies that only answer false (xor al, al), no caller reaching
+// either: the first takes nothing, the second three stack words (ret
+// 0xC), which it never reads. Named by behavior.
+bool Always_False();
+bool Always_False(int unused1, int unused2, int unused3);
+
 } // namespace Reinforcements

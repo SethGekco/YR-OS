@@ -163,6 +163,10 @@ public:
 	static long ReadWideStream(Platform::Storage * storage, int id, WideChar * text);
 	static long ReadTextStream(Platform::Storage * storage, int id, char * text);
 	static long ReadLongStream(Platform::Storage * storage, int id, int * value);
+	// The time's reader (0x682C70, nothing calls it: Read has it in
+	// line): the time cleared, the stream opened into a held pointer
+	// (_com_ptr_t), 8 bytes read, the pointer let go.
+	static long ReadTimeStream(Platform::Storage * storage, int id, unsigned * time);
 
 	// (?) An interface pointer held across a call (the executable's
 	// _com_ptr_t of the COM support templates, kept as functions of their

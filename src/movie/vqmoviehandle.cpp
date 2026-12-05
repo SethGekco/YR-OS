@@ -21,6 +21,9 @@ VQAPlayer * PlayerOf(MovieHandle const * handle)
 
 } // namespace
 
+// gamemd 0x5C0240 VQMovieHandle::VQMovieHandle(VQAPlayer *) (?)
+// The executable's constructor leaves the base's State alone (the
+// member initializer here clears it).
 VQMovieHandle::VQMovieHandle(VQAPlayer * player)
 {
 	Done = false; // +0x14
@@ -29,11 +32,14 @@ VQMovieHandle::VQMovieHandle(VQAPlayer * player)
 	Height = player->Movie->GetHeight(); // 0x759F80
 }
 
-// gamemd 0x5C09B0 VQMovieHandle::~VQMovieHandle() (?)
+// The destructor's body (0x5C0490) and the deleting destructor that has
+// it in line (0x5C09B0).
+// gamemd 0x5C0490 VQMovieHandle::~VQMovieHandle() (?)
+// gamemd 0x5C09B0 VQMovieHandle::~VQMovieHandle() (deleting) (?)
 VQMovieHandle::~VQMovieHandle()
 {
-	// The body 0x5C0490 in line: VQAPlayer::Free's body. The player block
-	// is not freed (a leak of the original).
+	// VQAPlayer::Free's body in line. The player block is not freed (a
+	// leak of the original).
 	VQAPlayer::Free(PlayerOf(this));
 }
 
@@ -121,17 +127,5 @@ int VQMovieHandle::Timing()
 // gamemd 0x5C03D0 VQMovieHandle::Blit() (?)
 void VQMovieHandle::Blit()
 {
-	if (Game::CurrentVQA == nullptr) { // 0xABF3F4
-		return;
-	}
-	DSurface::Alternate->Fill(0); // 0x887310; slot 6
-	DisplayClass::UpdatePrimarySurface(false, DSurface::Alternate, nullptr); // 0x4F4780
-	if (VQAClass::Option(0xF)) {
-		return;
-	}
-	Point2D const corner = MovieScreen::WindowCorner(); // 0x7E14C4, 0x7E14B8
-	VQAPlayer * const player = static_cast<VQAPlayer *>(Game::CurrentVQA);
-	RectangleStruct const screen{player->Area.X + corner.X, player->Area.Y + corner.Y, player->Area.Width,
-		player->Area.Height}; // +0x34
-	DSurface::Primary->CopyFromPart(&screen, player->Target, &player->Source, false, true); // 0x887308; slot 2
+	VQAPlayer::BlitCurrent(); // inlined: 0x5C00E0
 }

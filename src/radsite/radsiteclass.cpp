@@ -77,6 +77,17 @@ RadSiteClass::RadSiteClass()
 	Array.AddItem(this);
 }
 
+// gamemd 0x65B2A0 RadSiteClass::RadSiteClass(NoInit) (?)
+void RadSiteClass::ConstructNoInit()
+{
+	// AbstractClass's no-init constructor (0x4101C0) and the four vtable
+	// words (0x7F0810, 0x7F07F4, 0x7F07EC, 0x7F07E4) first.
+	RadLevelTimer.StartTime = Unsorted::CurrentFrame; // +0x28; 0xA8ED84
+	RadLevelTimer.TimeLeft = 0;                       // +0x30
+	RadLightTimer.TimeLeft = 0;                       // +0x3C
+	RadLightTimer.StartTime = Unsorted::CurrentFrame; // +0x34
+}
+
 // gamemd 0x65B2F0 RadSiteClass::~RadSiteClass()
 // gamemd 0x65BED0 RadSiteClass::~RadSiteClass() (deleting)
 RadSiteClass::~RadSiteClass()

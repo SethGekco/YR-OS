@@ -813,3 +813,15 @@ int Reinforcements::Create_Paradrop(HouseClass * house, int aircraftType, int co
 	}
 	return made;
 }
+
+// gamemd 0x65D8D0 Reinforcements::Always_False() (?)
+bool Reinforcements::Always_False()
+{
+	return false;
+}
+
+// gamemd 0x65E650 Reinforcements::Always_False(int, int, int) (?)
+bool Reinforcements::Always_False(int, int, int)
+{
+	return false;
+}

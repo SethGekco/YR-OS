@@ -315,3 +315,15 @@ template int DynamicVectorClass<ColorScheme *>::FindItemIndex(ColorScheme * cons
 template int VectorClass<ColorScheme *>::GetItemIndex(ColorScheme * const *) const;
 // gamemd 0x627D70 VectorClass<ColorScheme *>::GetItem(int) const
 template ColorScheme * VectorClass<ColorScheme *>::GetItem(int) const;
+
+// gamemd 0x68C960 ColorScheme::operator==(ColorScheme const &) const (?)
+bool ColorScheme::operator==(ColorScheme const & other) const
+{
+	return Game_stricmp(ID, other.ID) == 0; // +0x304
+}
+
+// gamemd 0x68C990 ColorScheme::operator!=(ColorScheme const &) const (?)
+bool ColorScheme::operator!=(ColorScheme const & other) const
+{
+	return Game_stricmp(ID, other.ID) != 0; // +0x304
+}

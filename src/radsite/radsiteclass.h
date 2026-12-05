@@ -62,6 +62,12 @@ public:
 	// taken out of Array.
 	~RadSiteClass() override;
 
+	// (?) The no-init constructor (0x65B2A0, nothing calls it: Load has
+	// it in line) on an object already made: AbstractClass's (0x4101C0,
+	// the vtables), then both timers started on the current frame with
+	// nothing left (their Clock words kept). Nothing else is written.
+	void ConstructNoInit();
+
 	// gamemd 0x65B3C0 RadSiteClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::RadSite; }
 

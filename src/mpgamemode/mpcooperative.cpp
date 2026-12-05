@@ -1,11 +1,13 @@
 #include "mpgamemode/mpgamemodeclass.h"
 
 #include "coopcamp/campscore.h"
+#include "file/ccfileclass.h"
 #include "coopcamp/coopcampaignclass.h"
 #include "coopcamp/coopcampaignini.h"
 #include "game/gameoptionsclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/iniclass.h"
 #include "ipx/ipxaddressclass.h"
 #include "lobby/lobby.h"
 #include "platform/postmessage.h"
@@ -116,6 +118,31 @@ int Show_Command(bool show)
 // The tests' mode: no campaigns read.
 MPCooperativeClass::MPCooperativeClass()
 {
+}
+
+// gamemd 0x5C1300 MPCooperativeClass::MapPlayerCount(char const *) (?)
+int MPCooperativeClass::MapPlayerCount(char const * name)
+{
+	if (name == nullptr) {
+		return 0;
+	}
+	CCFileClass file(name); // 0x4739F0
+	INIClass ini;           // in line
+	if (!ini.Load(file, false)) { // 0x525A10
+		return 0;
+	}
+	int count = 0;
+	for (int i = 0; i < 8; ++i) {
+		char key[32];
+		std::sprintf(key, "%d", i); // 0x7C8EF4, 0x817F6C
+		if (ini.ReadInteger("Waypoints", key, -1) != -1) { // 0x5276D0, 0x82DB0C
+			++count;
+		}
+	}
+	if (count == 0) {
+		count = ini.ReadInteger("RandomMap", "NumPlayers", 0); // 0x82BB24, 0x82BBD8
+	}
+	return count; // ~INIClass 0x5256F0, then the file's destructor
 }
 
 // gamemd 0x5C1470 MPCooperativeClass::MPCooperativeClass(wchar_t**, wchar_t**, char**, char**, bool, int)

@@ -154,3 +154,83 @@ void ScenarioClass::ReadWaypoints(INIClass & ini)
 		}
 	}
 }
+
+// gamemd 0x689790 ScenarioClass::GetGlobalVariableByName(char const *, bool *) const (?)
+bool ScenarioClass::GetGlobalVariableByName(char const * name, bool * value) const
+{
+	int const index = Find_Variable(GlobalVariables, GlobalVariableCount, name); // +0x1C88, 0x29 apart
+	// GetGlobalVariable's range check in line (always passed by a found
+	// index).
+	if (index == -1 || index < 0 || index >= GlobalVariableCount) {
+		return false;
+	}
+	*value = GlobalVariables[index].Value; // +0x1CB0
+	return true;
+}
+
+// gamemd 0x689820 ScenarioClass::FindGlobalVariable(char const *) const (?)
+int ScenarioClass::FindGlobalVariable(char const * name) const
+{
+	return Find_Variable(GlobalVariables, GlobalVariableCount, name); // +0x1C88
+}
+
+// gamemd 0x689A30 ScenarioClass::GetLocalVariableByName(char const *, bool *) const (?)
+bool ScenarioClass::GetLocalVariableByName(char const * name, bool * value) const
+{
+	int const index = Find_Variable(LocalVariables, LocalVariableCount, name); // +0x248A
+	if (index == -1 || index < 0 || index >= LocalVariableCount) {
+		return false;
+	}
+	*value = LocalVariables[index].Value; // +0x24B2
+	return true;
+}
+
+// gamemd 0x689AC0 ScenarioClass::FindLocalVariable(char const *) const (?)
+int ScenarioClass::FindLocalVariable(char const * name) const
+{
+	return Find_Variable(LocalVariables, LocalVariableCount, name); // +0x248A
+}
+
+// gamemd 0x689C60 ScenarioClass::WriteVariableNames(INIClass &) (?)
+bool ScenarioClass::WriteVariableNames(INIClass & ini)
+{
+	char const * const section = "VariableNames"; // through the pointer at 0x7F0E48 (0x83D824)
+	ini.Clear(section, nullptr); // 0x5257C0
+	for (int i = 0; i < LocalVariableCount; ++i) {
+		ScenarioVariable const & variable = LocalVariables[i]; // +0x248A
+		if (variable.Name[0] == '\0') {
+			continue;
+		}
+		char key[12];
+		char value[0x80];
+		// wsprintfA (0x7E14B0): "%d" (0x817F6C), "%s,%d" (0x83DE1C). The
+		// name is read up to its terminator, as %s does.
+		std::snprintf(key, sizeof key, "%d", i);
+		std::snprintf(value, sizeof value, "%s,%d", variable.Name, variable.Value ? 1 : 0); // +0x24B2
+		ini.WriteString(section, key, value); // 0x528660
+	}
+	return true;
+}
+
+// gamemd 0x689CF0 ScenarioClass::CountLocalVariables() const (?)
+int ScenarioClass::CountLocalVariables() const
+{
+	int count = 0;
+	for (ScenarioVariable const & variable : LocalVariables) { // +0x248A
+		if (variable.Name[0] != '\0') {
+			++count;
+		}
+	}
+	return count;
+}
+
+// gamemd 0x689D10 ScenarioClass::FirstFreeLocalVariable() const (?)
+int ScenarioClass::FirstFreeLocalVariable() const
+{
+	for (int i = 0; i < LocalVariableCount; ++i) {
+		if (LocalVariables[i].Name[0] == '\0') { // +0x248A
+			return i;
+		}
+	}
+	return -1;
+}
