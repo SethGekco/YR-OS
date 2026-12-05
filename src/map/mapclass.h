@@ -1646,6 +1646,25 @@ public:
 	// stretch's rectangle is registered for a redraw.
 	void RepairWoodBridgeAt(CellStruct const & cell);
 	void RepairConcreteBridgeAt(CellStruct const & cell);
+	// (?) Repair...Around: the first tile cell that starts a high bridge of
+	// the kind's set near `cell` is repaired. Squares around the cell are
+	// searched, n = 1, 2, ... while n is below the larger of this map's
+	// MapCoordBounds Right and Bottom: each square whole (Y, then X, from
+	// -n to n - 1 cells off; quirk kept: the inner cells looked at again
+	// each round, one more cell on the low side), cells outside this map's
+	// MapCoordBounds or missing from its cell array passed over. A TopLeft
+	// head on tile cell 8 loses flag 0x2000 and its stretch along X is
+	// repaired (Repair...Span, direction 2, no rectangle); a middle piece
+	// or gap along X on tile cell 5 has its stretch repaired (a gap first
+	// filled with the whole piece, ReplaceTile, and the three cells across
+	// from the cell to its west raised by 4); a TopRight head on tile cell
+	// 0xC and a middle piece or gap along Y on tile cell 7 (the cells across
+	// from the cell to its north) the same along Y (direction 4). Unlike
+	// Repair...At nothing joins the zones, no bridge before it is repaired
+	// and nothing is redrawn. No caller in the executable. Named by
+	// behavior; "Wood" is the wood set, the plain name the concrete one.
+	void RepairWoodBridgeAround(CellStruct const * cell);
+	void RepairBridgeAround(CellStruct const * cell);
 
 	// (?) The zone connections (ZoneConnections) are made afresh from the
 	// map: one for every tunnel, from the mouth with the lower surface

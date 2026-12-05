@@ -1219,6 +1219,89 @@ void RepairAt(MapClass * map, bool concrete, CellStruct const & cell)
 	}
 }
 
+// 0x56A980 and 0x56A4C0 (the same text but for the set and the span
+// function; the disassemblies differ in nothing else). See
+// MapClass::RepairWoodBridgeAround.
+void RepairAround(MapClass * map, bool concrete, CellStruct const * cell)
+{
+	LTRBStruct const & bounds = map->MapCoordBounds; // +0x124
+	auto const span = [&](CellClass * from, int direction) {
+		if (concrete) {
+			map->RepairBridgeSpan(from, direction, nullptr); // 0x568E40
+		} else {
+			map->RepairWoodBridgeSpan(from, direction, nullptr); // 0x569760
+		}
+	};
+	// Each cell's level raised by 4.
+	auto const raise = [](CellStruct const & at) {
+		CellClass * const raised = MapClass::Instance.GetCellAt(at); // in line, the global map's
+		raised->Level = static_cast<char>(raised->Level + 4); // +0x11B
+	};
+	for (int n = 1, low = -1;; ++n, --low) {
+		// The larger of Right and Bottom (+0x12C, +0x130), read each round.
+		int const limit = bounds.Right > bounds.Bottom ? bounds.Right : bounds.Bottom;
+		if (n >= limit) {
+			return;
+		}
+		for (int dy = low; dy < n; ++dy) {
+			for (int dx = low; dx < n; ++dx) {
+				CellStruct at{static_cast<short>(cell->X + dx), static_cast<short>(cell->Y + dy)};
+				int const x = at.X;
+				int const y = at.Y;
+				if (x < bounds.Left || x > bounds.Left + bounds.Right || y < bounds.Top || y > bounds.Top + bounds.Bottom) {
+					continue;
+				}
+				if (map->CellItems[y * 0x200 + x] == nullptr) { // this map's own array (+0x13C), unchecked
+					continue;
+				}
+				CellClass * const here = MapClass::Instance.GetCellAt(at); // in line, the global map's (0x87F924)
+				int const set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet; // 0xAA0E28, 0xABAD1C
+				int const offset = here->IsoTileTypeIndex - set + 1;                           // +0x38
+				unsigned char const tileCell = static_cast<unsigned char>(here->SubTileIndex); // +0x11A
+				int const middle1 = IsometricTileTypeClass::BridgeMiddle1; // 0xABAD30
+				int const middle2 = IsometricTileTypeClass::BridgeMiddle2; // 0xAA1028
+				if ((offset == IsometricTileTypeClass::BridgeTopLeft1 || offset == IsometricTileTypeClass::BridgeTopLeft2) // 0xABC2B4, 0xAA1130
+					&& tileCell == 8) {
+					map->SetTileFlag2000(&at, false, false); // 0x56E990
+					span(here, 2);
+					return;
+				}
+				if (IsMiddleOrGap(offset, middle1) && tileCell == 5) {
+					if (offset == middle1 + 4) {
+						// A gap: filled, and its three cells across (from
+						// the cell to the west) come up again.
+						map->ReplaceTile(&at, middle1 - 1 + set, -1, -1, false); // 0x56EB80
+						CellStruct const side = Step(at, 6);
+						raise(side);
+						raise(Step(side, 0));
+						raise(Step(side, 4));
+					}
+					span(here, 2);
+					return;
+				}
+				if ((offset == IsometricTileTypeClass::BridgeTopRight1 || offset == IsometricTileTypeClass::BridgeTopRight2) // 0xAA1548, 0xAA0740
+					&& tileCell == 0xC) {
+					map->SetTileFlag2000(&at, false, false);
+					span(here, 4);
+					return;
+				}
+				if (IsMiddleOrGap(offset, middle2) && tileCell == 7) {
+					if (offset == middle2 + 4) {
+						// The same along Y, from the cell to the north.
+						map->ReplaceTile(&at, middle2 - 1 + set, -1, -1, false);
+						CellStruct const side = Step(at, 0);
+						raise(side);
+						raise(Step(side, 2));
+						raise(Step(side, 6));
+					}
+					span(here, 4);
+					return;
+				}
+			}
+		}
+	}
+}
+
 } // namespace
 
 // gamemd 0x569760 MapClass::RepairWoodBridgeSpan(CellClass *, int, RectangleStruct *) (?)
@@ -1246,4 +1329,16 @@ void MapClass::RepairWoodBridgeAt(CellStruct const & cell)
 void MapClass::RepairConcreteBridgeAt(CellStruct const & cell)
 {
 	RepairAt(this, true, cell);
+}
+
+// gamemd 0x56A980 MapClass::RepairWoodBridgeAround(CellStruct const *) (?)
+void MapClass::RepairWoodBridgeAround(CellStruct const * cell)
+{
+	RepairAround(this, false, cell);
+}
+
+// gamemd 0x56A4C0 MapClass::RepairBridgeAround(CellStruct const *) (?)
+void MapClass::RepairBridgeAround(CellStruct const * cell)
+{
+	RepairAround(this, true, cell);
 }

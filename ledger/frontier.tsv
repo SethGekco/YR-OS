@@ -2,16 +2,10 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x68fbb0	400	FUN_0068fbb0	2	10	9		0	
 0x6b2f30	2327	FUN_006b2f30	1	11	10		0	
 0x6ba690	1441	PCX::BlitMasked(RectangleStruct const *, Surface *, BSurface *, BSurface *, BytePalette *, int, int, int) (?)	1	0	0	PCX	0	pending
-0x55fdb0	1463	FUN_0055fdb0	0	11	8		0	
-0x560000	15	FUN_00560000	0	1	1		0	
-0x560020	78	FUN_00560020	0	1	1		0	
 0x56a080	1081	FUN_0056a080	0	4	4		0	
-0x56a4c0	1201	FUN_0056a4c0	0	3	3		0	
-0x56a980	1201	FUN_0056a980	0	3	3		0	
 0x587c50	1097	FUN_00587c50	0	8	5		0	
 0x60d540	7306	OwnerDraw::ComboDropWindowHandler	0	29	23	OwnerDraw	0	
 0x60df90	328	FUN_0060df90	0	6	3		0	
-0x612b70	3127	OwnerDraw::OwnerDrawButtonHandler	0	14	13	OwnerDraw	0	
 0x6137d0	704	OwnerDraw::SysTabHandler	0	9	7	OwnerDraw	0	
 0x613a90	1791	FUN_00613a90	0	7	5		0	
 0x614190	2075	OwnerDraw::EditHandler	0	10	6	OwnerDraw	0	
@@ -27,8 +21,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6b6300	1787	FUN_006b6300	0	14	12		0	
 0x6b8f00	1100	FUN_006b8f00	0	0	0		0	
 0x6db210	1036	FUN_006db210	0	6	6		0	
-0x6db620	173	FUN_006db620	0	8	8		0	
-0x6db6d0	1156	FUN_006db6d0	0	7	7		0	
 0x705270	1508	FUN_00705270	0	6	6		0	
 0x769550	623	FUN_00769550	0	26	25		0	
 0x7697c0	1035	FUN_007697c0	0	19	18		0	

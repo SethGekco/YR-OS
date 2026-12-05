@@ -3,14 +3,19 @@
 
 #include "game/optionsdialog.h"
 
+#include "audio/audiocontroller.h"
+#include "drawing/videomodeset.h"
 #include "file/rawfileclass.h"
 #include "game/globals.h"
+#include "game/init.h"
+#include "game/videomode.h"
 #include "ini/cciniclass.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
-#include "runtime/pending.h"
+#include "runtime/fpu.h"
+#include "shell/gamewindow.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 #include "ui/ownerdraw.h"
@@ -79,13 +84,6 @@ void Options_Dialog()
 	}
 	GameOptionsClass::Instance.Save_Settings(); // 0x5FAD10
 	Game::IsActive = active;
-}
-
-// The options dialog's procedure (0x55FDB0) is not in the ledger: pending,
-// no marker.
-std::intptr_t Options_Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
-{
-	return Pending::Call<std::intptr_t>(0x55FDB0, dialog, message, wParam, lParam);
 }
 
 // ---- Wave 26 (w26c04): the network options' procedure.
@@ -315,3 +313,251 @@ std::intptr_t Options_Network_Dialog_Procedure(void * dialog, unsigned message, 
 		return 0;
 	}
 }
+
+// ---- Wave 26 (w26c07): the options dialog's procedure.
+
+char const * const OptionsSliderNames[13] = { // 0x82A248
+	"TXT_LOW", "TXT_MEDIUM", "TXT_HIGH",                                                       // the detail level
+	"TXT_EASY", "TXT_NORMAL", "TXT_HARD",                                                      // 0x82A254, the difficulty
+	"TXT_SLOWEST", "TXT_SLOWER", "TXT_SLOW", "TXT_MEDIUM", "TXT_FAST", "TXT_FASTER", "TXT_FASTEST", // 0x82A260, the scroll rate
+};
+int * OptionsModeList = nullptr;   // 0xABCF58
+bool OptionsSlidersReady = false;  // 0xABCF54
+int OptionsModeSelection = -1;     // 0x82A27C
+
+namespace {
+
+void Free_Mode_List();
+void Fill_Options(void * dialog);
+void Track_Slider(void * dialog, void * slider, unsigned position);
+
+} // namespace
+
+// gamemd 0x55FDB0 Options_Dialog_Procedure(HWND, unsigned, WPARAM, LPARAM) (?)
+// gamemd 0x560000 Options_Dialog_Procedure(HWND, unsigned, WPARAM, LPARAM) (no function starts there: part of 0x55FDB0)
+// gamemd 0x560020 Options_Dialog_Procedure(HWND, unsigned, WPARAM, LPARAM) (no function starts there: part of 0x55FDB0)
+std::intptr_t Options_Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	// 0x560000 is the scroll rate's name in the WM_HSCROLL case, 0x560020
+	// the music slider's volume (the executable's code runs on through
+	// them).
+	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
+		return handled;
+	}
+	int * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474
+	std::uint32_t const word = static_cast<std::uint32_t>(wParam);
+	switch (message) {
+	case 0x2: // WM_DESTROY
+		if (OptionsModeList != nullptr) {
+			Free_Mode_List();
+		}
+		return 0;
+	case 0x111: { // WM_COMMAND
+		unsigned const id = word & 0xFFFF;
+		unsigned const code = word >> 16;
+		if (id == 0x5CD || id == 0x5CE) { // the network and keyboard buttons
+			Free_Mode_List();
+			*answer = static_cast<int>(id); // not checked
+			return 0;
+		}
+		if (id == 0x686) {
+			if (code == 0) { // BN_CLICKED
+				Free_Mode_List();
+				// The answer word is asked for again.
+				*reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)) = 0x5CB;
+			}
+			return 0;
+		}
+		if (id == 0x6ED && code == 1) { // the mode list, CBN_SELCHANGE
+			Game::CenterWindowIn(dialog, Game::hWnd); // 0x777080; 0xB73550
+			void * const list = Platform::Get_Dialog_Item(dialog, 0x6ED);
+			if (list != nullptr) {
+				std::intptr_t const choice = Platform::Send_Message(list, 0x147, 0, 0); // CB_GETCURSEL
+				int const mode = static_cast<int>(Platform::Send_Message(list, 0x150, static_cast<std::uintptr_t>(choice), 0)); // CB_GETITEMDATA
+				// The list read unchecked, by the item's data.
+				Game::ChosenModeWidth = OptionsModeList[mode * 2];
+				Game::ChosenModeHeight = OptionsModeList[mode * 2 + 1];
+				GameOptionsClass & options = GameOptionsClass::Instance;
+				if (Game::ChosenModeWidth != options.ScreenWidth || Game::ChosenModeHeight != options.ScreenHeight) { // 0xA8EB84, 0xA8EB88
+					options.ScreenHeight = Game::ChosenModeHeight;
+					options.ScreenWidth = Game::ChosenModeWidth;
+				}
+			}
+		}
+		return 0;
+	}
+	case 0x114: // WM_HSCROLL
+		if ((word & 0xFFFF) == 5) { // SB_THUMBTRACK, the position in the high word
+			Track_Slider(dialog, reinterpret_cast<void *>(lParam), word >> 16);
+		}
+		return 0;
+	case 0x497:
+		Fill_Options(dialog);
+		return 0;
+	default:
+		return 0;
+	}
+}
+
+namespace {
+
+// The mode list freed and cleared (::operator delete, 0x7C8B3D).
+void Free_Mode_List()
+{
+	::operator delete(OptionsModeList);
+	OptionsModeList = nullptr;
+}
+
+// A slider of the dialog filled: `first` (0x4AC), the range (TBM_SETRANGE,
+// redrawn) and the position (TBM_SETPOS, redrawn). Nothing when the dialog
+// has no such control.
+void Fill_Slider(void * dialog, int id, unsigned first, std::intptr_t range, std::intptr_t position)
+{
+	void * const slider = Platform::Get_Dialog_Item(dialog, id); // 0x7E14A8
+	if (slider != nullptr) {
+		Platform::Send_Message(slider, first, 0, 0);       // 0x7E14A4
+		Platform::Send_Message(slider, 0x406, 1, range);    // TBM_SETRANGE
+		Platform::Send_Message(slider, 0x405, 1, position); // TBM_SETPOS
+	}
+}
+
+// A volume (0.0 to 1.0) as a slider's position: x 10.0 (0x7E44A8) + 0.5
+// (0x7E1738), truncated (_ftol, 0x7C5F00).
+std::intptr_t Volume_Position(float volume)
+{
+	return FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(static_cast<double>(volume), 10.0), 0.5));
+}
+
+// A slider's position as a volume: x 0.1 (0x7E3860), stored to a float.
+float Position_Volume(std::intptr_t position)
+{
+	return FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(static_cast<int>(position)), 0.1));
+}
+
+// Message 0x497: the dialog's controls filled.
+void Fill_Options(void * dialog)
+{
+	GameOptionsClass const & options = GameOptionsClass::Instance; // 0xA8EB60
+	OptionsSlidersReady = false;
+	Fill_Slider(dialog, 0x52B, 0x4AC, 0x10000, options.DetailLevel != 0 ? 1 : 0); // +0x18
+	void * const list = Platform::Get_Dialog_Item(dialog, 0x6ED); // not checked
+	// 640 x 480 (in ECX and EDX) up to 1024 x 768, 4096 x 4096 under the
+	// cheat; 16 bits.
+	OptionsModeList = Game::HiResCheat ? Get_Display_Modes(0x280, 0x1E0, 0x1000, 0x1000, 0x10) // 0xA8EB95; 0x4A4900
+									   : Get_Display_Modes(0x280, 0x1E0, 0x400, 0x300, 0x10);
+	int selection = -1;
+	if (OptionsModeList != nullptr && OptionsModeList[0] != 0) {
+		int row = 0;
+		int mode = 0;
+		int const * modes = OptionsModeList;
+		do {
+			int const width = modes[0];
+			int const height = modes[1];
+			modes += 2;
+			if (Game::HiResCheat || width == 0x280 || width == 0x320 || width == 0x400) {
+				if (width == Game::ChosenModeWidth && height == Game::ChosenModeHeight) { // 0xABCE94, 0xABCE98
+					selection = row;
+				}
+				char text[0x40];
+				std::snprintf(text, sizeof text, "%d x %d x 16", width, height); // 0x7C8EF4; 0x82A2C4
+				std::intptr_t const added = Platform::Send_Message(list, 0x4BC, 0, Text_Param(text));
+				Platform::Send_Message(list, 0x151, static_cast<std::uintptr_t>(added), mode); // CB_SETITEMDATA
+				++row;
+			}
+			++mode;
+		} while (modes[0] != 0);
+	}
+	Platform::Send_Message(list, 0x14E, static_cast<std::uintptr_t>(selection), 0); // CB_SETCURSEL
+	OptionsModeSelection = selection;
+	Fill_Slider(dialog, 0x50F, 0x4AC, 0x20000, options.Difficulty); // +0x04
+	unsigned const check = 0xF1; // BM_SETCHECK
+	if (void * const box = Platform::Get_Dialog_Item(dialog, 0x601)) {
+		Platform::Send_Message(box, check, options.UnitActionLines ? 1 : 0, 0); // +0x1E
+	}
+	if (void * const box = Platform::Get_Dialog_Item(dialog, 0x604)) {
+		Platform::Send_Message(box, check, options.ShowHidden ? 1 : 0, 0); // +0x1F
+	}
+	if (void * const box = Platform::Get_Dialog_Item(dialog, 0x602)) {
+		Platform::Send_Message(box, check, options.Tooltips ? 1 : 0, 0); // +0x20
+	}
+	Fill_Slider(dialog, 0x52A, 0x4AC, 0x60000, 6 - options.ScrollRate); // +0x10
+	int const sound = Audio::HasDevice() ? 1 : 0; // 0x407000
+	struct Volume
+	{
+		int Id;
+		float const & Level;
+	};
+	Volume const volumes[3] = {
+		{0x52F, options.MovieVolume}, // 0xA8EBA0 (+0x40)
+		{0x532, options.SoundVolume}, // 0xA8EB98 (+0x38)
+		{0x536, options.VoiceVolume}, // 0xA8EB9C (+0x3C)
+	};
+	for (Volume const & volume : volumes) {
+		// The position is worked out only when the slider is there.
+		void * const slider = Platform::Get_Dialog_Item(dialog, volume.Id);
+		if (slider != nullptr) {
+			Platform::Send_Message(slider, 0x4AE, 0, 0);
+			Platform::Send_Message(slider, 0x406, 1, 0xA0000);
+			Platform::Send_Message(slider, 0x405, 1, Volume_Position(volume.Level));
+			Platform::Enable_Window(slider, sound); // 0x7E14A0
+		}
+	}
+	OptionsSlidersReady = true;
+}
+
+// WM_HSCROLL with SB_THUMBTRACK from `slider` at `position`.
+void Track_Slider(void * dialog, void * slider, unsigned position)
+{
+	int name = -1;
+	int label = 0;
+	if (slider == Platform::Get_Dialog_Item(dialog, 0x52B)) {
+		name = position != 0 ? 2 : 0; // TXT_HIGH or TXT_LOW
+		label = 0x673;
+	} else if (slider == Platform::Get_Dialog_Item(dialog, 0x50F)) {
+		name = 3 + static_cast<int>(position);
+		label = 0x670;
+	} else if (slider == Platform::Get_Dialog_Item(dialog, 0x52A)) {
+		name = 6 + static_cast<int>(position);
+		label = 0x672;
+	}
+	if (label != 0) {
+		// Quirk kept: the position is not checked; past its slider's names
+		// the executable reads the next slider's, then the words after the
+		// table (a fault). The game's sliders never go past their range.
+		if constexpr (Fixes::Enabled) {
+			// FIX OptionsSliderNameBound: the executable names a position
+			// past the slider's own names from the next slider's, then from
+			// the words after the table (a fault); this shows nothing.
+			int const last = label == 0x673 ? 2 : label == 0x670 ? 5 : 12;
+			if (name > last) {
+				return;
+			}
+		}
+		void * const text = Platform::Get_Dialog_Item(dialog, label);
+		if (text != nullptr) {
+			WideChar const * const shown = StringTable::LoadString(OptionsSliderNames[name], nullptr, MainOptFile, 0x229); // 0x734E60
+			Platform::Send_Message(text, 0x4B2, 0, Text_Param(shown));
+		}
+		return;
+	}
+	// The volume sliders: only once the dialog is filled; the position
+	// asked from the slider itself (WM_USER), the sound played.
+	GameOptionsClass & options = GameOptionsClass::Instance; // 0xA8EB60
+	if (slider == Platform::Get_Dialog_Item(dialog, 0x52F)) {
+		if (OptionsSlidersReady) {
+			options.SetScoreVolume(Position_Volume(Platform::Send_Message(slider, 0x400, 0, 0)), true); // 0x5FA4A0
+		}
+		return;
+	}
+	if (slider == Platform::Get_Dialog_Item(dialog, 0x532)) {
+		if (OptionsSlidersReady) {
+			options.SetSoundVolume(Position_Volume(Platform::Send_Message(slider, 0x400, 0, 0)), true); // 0x5FA510
+		}
+		return;
+	}
+	if (slider == Platform::Get_Dialog_Item(dialog, 0x536) && OptionsSlidersReady) {
+		options.SetVoiceVolume(Position_Volume(Platform::Send_Message(slider, 0x400, 0, 0)), true); // 0x5FA590
+	}
+}
+
+} // namespace

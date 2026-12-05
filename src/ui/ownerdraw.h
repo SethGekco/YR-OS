@@ -2195,6 +2195,48 @@ std::intptr_t TrackBarHandlerProc(void * window, unsigned message, std::uintptr_
 // window in Dialogs or not.
 std::intptr_t SysListViewHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
+// The owner-drawn push button's (type 0, BS_OWNERDRAW; wave 26, w26c08):
+// for a window not in Dialogs every message goes to the control's own
+// procedure (DialogProcs; 0 without one). WM_ACTIVATE, WM_KILLFOCUS and
+// WM_MOUSEACTIVATE answer 0. WM_TIMER flips the flash's other look
+// (+0xC5) and invalidates the window (erased); WM_LBUTTONDOWN and
+// WM_LBUTTONDBLCLK answer 0 while SkipDraw is set, else play
+// GUIMainButtonSound; WW_BUTTON_SETANIMATED (0x4DC) with lParam 1 starts
+// the flash (+0xC4, timer 0 every 1,000 ms), any other lParam stops it
+// (the other look off, the timer killed, the window invalidated); those
+// and every other message then go to the control's own procedure.
+// WM_PAINT (0 after ValidateRect; only that while SkipDraw is set): the
+// screen under the display rectangle saved into the control's picture
+// (CacheSurface, made the first time), then by the look at +0xB0: 1, 2
+// and 3 a frame of SDBTNANM, the sidebar's button or MNBTTN (pressed,
+// flashing or plain; with WS_DISABLED the text in the disabled colour of
+// the side, ButtonDisabled*Color) at the display rectangle's corner; 0
+// the control's image (ControlImage, +0x18's when pressed and set) over
+// the display rectangle, or without one the picture put back and three
+// PCX pieces, b?e_li, b?e_mi and b?e_ri ('d' pressed, 'u' up or
+// disabled; 24 or 30 high by the rectangle, centred, 2 lower pressed),
+// a click (GenericClick) when the button goes down after a button was
+// drawn up (ButtonSliceVariant). Without ControlImage the text
+// (TextBuffer, the element's font) is drawn in the box (2 right and 4
+// down pressed), and look 0 with WS_DISABLED is blended 0x80 dark.
+std::intptr_t OwnerDrawButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// YRpp ButtonSliceVariant: the letter of the PCX pieces the last
+// owner-drawn button drew ('u' up, 'd' down; one for every button, .data
+// 'u'). OwnerDrawButtonHandlerProc clicks when a button goes from 'u' to
+// 'd'.
+extern char ButtonSliceVariant; // 0x833684
+
+// The colour of a disabled shape button's text (OwnerDrawButtonHandlerProc;
+// their initial values from 0x72A8C0, 0x72A8E0, 0x72A900 and 0x72A920):
+// outside the game's frame, and in it by the player's side. YRpp's names
+// (ButtonDisabledSide0Red and the rest name their bytes); the first
+// (?) by behavior.
+extern ColorStruct ButtonDisabledColor;          // 0xB0FA94  {0x48, 0, 0}
+extern ColorStruct ButtonDisabledSide0Color;     // 0xB0F9FC  {0, 0x52, 0x75}
+extern ColorStruct ButtonDisabledSide1Color;     // 0xB0FB14  {0x48, 0, 0}
+extern ColorStruct ButtonDisabledSideOtherColor; // 0xB0FB19  {0x48, 0, 0}
+
 // The hot key control's: WM_ERASEBKGND answers 1, WM_NCPAINT 0, and every
 // message but WM_PAINT goes to the control's own procedure (DialogProcs).
 // WM_PAINT (0 for a window not in Dialogs): the display rectangle as wide

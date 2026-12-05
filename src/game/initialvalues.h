@@ -239,9 +239,9 @@ inline constexpr int g_886f94 = 0; // gamemd 0x40da80
 inline constexpr int g_886f98 = 0; // gamemd 0x40da80
 // 0x886f9c: also declared in src/sidebar/sidebarclass.cpp, src/sidebar/sidebarupdate.cpp, src/sidebar/stripdraw.cpp
 inline constexpr int g_886f9c = 0; // gamemd 0x40da80
-// 0x886fa0 DSurface::ViewBounds: YRpp declares RectangleStruct; also declared in src/alphashape/alphashapeclass.cpp, src/anim/animdraw.cpp, src/building/buildingclass.cpp, src/building/buildingdestroy.cpp, src/building/buildingdraw.cpp, src/buildinglight/buildinglightdraw.cpp, src/cell/cellclass.cpp, src/display/displayclass.cpp, src/display/displayslots.cpp, src/display/displaytacticalclass.cpp, src/display/displayview.cpp, src/ebolt/ebolt.cpp, src/foggedobject/foggeddraw.cpp, src/foggedobject/foggedobjectclass.cpp, src/foot/footlines.cpp, src/game/winmain.cpp, src/graphics/surface.h, src/house/houseplacing.cpp, src/ionblast/ionblastclass.cpp, src/isotiletype/isotiledraw.cpp, src/laserdraw/laserdrawclass.cpp, src/linetrail/linetrail.cpp, src/map/mapbridges.cpp, src/object/objectclass.cpp, src/overlaytype/overlaytypeclass.cpp, src/planning/planningaccessors.cpp, src/planning/planningdraw.cpp, src/planning/planninghelpers.cpp, src/planning/planningtokenclass.cpp, src/planning/planningupdate.cpp, src/radar/radarpanels.cpp, src/radbeam/radbeam.cpp, src/scenario/readscenario.cpp, src/shell/radialindicator.cpp, src/sidebar/scrollclass.cpp, src/sidebar/sidebarlayout.cpp, src/spotlight/spotlightdraw.cpp, src/super/supereffects.cpp, src/tactical/tacticalclass.cpp, src/tactical/tacticalgaps.cpp, src/tactical/tacticalobjects.cpp, src/tactical/tacticaloverlay.cpp, src/tactical/tacticalplace.cpp, src/tactical/tacticalrender.cpp, src/tactical/tacticalscan.cpp, src/tactical/tacticaltimer.cpp, src/techno/technolines.cpp, src/terrain/terrainclass.cpp, src/terrain/veinholemonsterclass.cpp
+// 0x886fa0 DSurface::ViewBounds: YRpp declares RectangleStruct; also declared in src/alphashape/alphashapeclass.cpp, src/anim/animdraw.cpp, src/building/buildingclass.cpp, src/building/buildingdestroy.cpp, src/building/buildingdraw.cpp, src/buildinglight/buildinglightdraw.cpp, src/cell/cellclass.cpp, src/display/displayclass.cpp, src/display/displayslots.cpp, src/display/displaytacticalclass.cpp, src/display/displayview.cpp, src/ebolt/ebolt.cpp, src/foggedobject/foggeddraw.cpp, src/foggedobject/foggedobjectclass.cpp, src/foot/footlines.cpp, src/game/winmain.cpp, src/graphics/surface.h, src/house/houseplacing.cpp, src/ionblast/ionblastclass.cpp, src/isotiletype/isotiledraw.cpp, src/laserdraw/laserdrawclass.cpp, src/linetrail/linetrail.cpp, src/map/mapbridges.cpp, src/object/objectclass.cpp, src/overlaytype/overlaytypeclass.cpp, src/planning/planningaccessors.cpp, src/planning/planningdraw.cpp, src/planning/planninghelpers.cpp, src/planning/planningtokenclass.cpp, src/planning/planningupdate.cpp, src/radar/radarpanels.cpp, src/radbeam/radbeam.cpp, src/scenario/readscenario.cpp, src/shell/radialindicator.cpp, src/sidebar/scrollclass.cpp, src/sidebar/sidebarlayout.cpp, src/spotlight/spotlightdraw.cpp, src/super/supereffects.cpp, src/tactical/tacticalclass.cpp, src/tactical/tacticalgaps.cpp, src/tactical/tacticalobjects.cpp, src/tactical/tacticaloccupation.cpp, src/tactical/tacticaloverlay.cpp, src/tactical/tacticalplace.cpp, src/tactical/tacticalrender.cpp, src/tactical/tacticalscan.cpp, src/tactical/tacticaltimer.cpp, src/techno/technolines.cpp, src/terrain/terrainclass.cpp, src/terrain/veinholemonsterclass.cpp
 inline constexpr int DSurface_ViewBounds = 0; // gamemd 0x40da20
-// 0x886fa4: also declared in src/anim/animupdate.cpp, src/building/buildingdestroy.cpp, src/cell/cellclass.cpp, src/cell/cellshroud.cpp, src/cell/celltiledraw.cpp, src/display/displayclass.cpp, src/display/displaytacticalclass.cpp, src/foggedobject/foggeddraw.cpp, src/foggedobject/foggedobjectclass.cpp, src/foot/footlines.cpp, src/house/houseplacing.cpp, src/isotiletype/isotiledraw.cpp, src/map/mapclass.cpp, src/overlay/overlayclass.cpp, src/overlaytype/overlaytypeclass.cpp, src/particle/particledraw.cpp, src/planning/planningaccessors.cpp, src/planning/planningdraw.cpp, src/planning/planninghelpers.cpp, src/planning/planningtokenclass.cpp, src/planning/planningupdate.cpp, src/sidebar/scrollclass.cpp, src/sidebar/sidebarlayout.cpp, src/tactical/tacticaloverlay.cpp, src/tactical/tacticalrender.cpp, src/tactical/tacticalscan.cpp, src/techno/technolines.cpp, src/terrain/veinholemonsterclass.cpp, src/voxelanim/voxelanimupdate.cpp, src/wave/wavedraw.cpp
+// 0x886fa4: also declared in src/anim/animupdate.cpp, src/building/buildingdestroy.cpp, src/cell/cellclass.cpp, src/cell/cellshroud.cpp, src/cell/celltiledraw.cpp, src/display/displayclass.cpp, src/display/displaytacticalclass.cpp, src/foggedobject/foggeddraw.cpp, src/foggedobject/foggedobjectclass.cpp, src/foot/footlines.cpp, src/house/houseplacing.cpp, src/isotiletype/isotiledraw.cpp, src/map/mapclass.cpp, src/overlay/overlayclass.cpp, src/overlaytype/overlaytypeclass.cpp, src/particle/particledraw.cpp, src/planning/planningaccessors.cpp, src/planning/planningdraw.cpp, src/planning/planninghelpers.cpp, src/planning/planningtokenclass.cpp, src/planning/planningupdate.cpp, src/sidebar/scrollclass.cpp, src/sidebar/sidebarlayout.cpp, src/tactical/tacticaloccupation.cpp, src/tactical/tacticaloverlay.cpp, src/tactical/tacticalrender.cpp, src/tactical/tacticalscan.cpp, src/techno/technolines.cpp, src/terrain/veinholemonsterclass.cpp, src/voxelanim/voxelanimupdate.cpp, src/wave/wavedraw.cpp
 inline constexpr int g_886fa4 = 0; // gamemd 0x40da20
 // 0x886fa8: also declared in src/audio/vocclass.cpp, src/radar/radarclass.cpp, src/sidebar/sidebarclass.cpp, src/sidebar/tabclass.cpp, src/tactical/tacticalclass.cpp, src/tactical/tacticalobjects.cpp, src/tactical/tacticalposition.cpp, src/tactical/tacticaltimer.cpp, src/techno/technovoxel.cpp, src/ui/wwmouseclass.cpp, src/unit/unitdrawvxl.cpp
 inline constexpr int g_886fa8 = 640; // gamemd 0x40da20
@@ -7247,7 +7247,7 @@ inline constexpr unsigned char g_b0f9d9 = 0xd2; // gamemd 0x72a940
 inline constexpr unsigned char g_b0f9da = 0xff; // gamemd 0x72a940
 // 0xb0f9f0 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7f5bd8]=0.017453292519943295 * [0x7e1730]=90.0
 inline constexpr double g_b0f9f0 = 0x1.921fb54442d18p+0; // gamemd 0x72a760
-// 0xb0f9fc OwnerDraw::ButtonDisabledSide0Red: type from YRpp (BYTE)
+// 0xb0f9fc OwnerDraw::ButtonDisabledSide0Red: type from YRpp (BYTE); also declared in src/ui/ownerdraw.h, src/ui/ownerdrawbutton.cpp
 inline constexpr unsigned char OwnerDraw_ButtonDisabledSide0Red = 0; // gamemd 0x72a8e0
 // 0xb0f9fd OwnerDraw::ButtonDisabledSide0GreenBlue: YRpp declares WORD
 inline constexpr unsigned char OwnerDraw_ButtonDisabledSide0GreenBlue = 0x52; // gamemd 0x72a8e0
@@ -7279,7 +7279,7 @@ inline constexpr int g_b0fa80 = 0; // gamemd 0x72a860
 inline constexpr int g_b0fa84 = 0; // gamemd 0x72a860
 // 0xb0fa88
 inline constexpr int g_b0fa88 = 0; // gamemd 0x72a860
-// 0xb0fa94
+// 0xb0fa94: also declared in src/ui/ownerdraw.h, src/ui/ownerdrawbutton.cpp
 inline constexpr unsigned char g_b0fa94 = 0x48; // gamemd 0x72a8c0
 // 0xb0fa95
 inline constexpr bool g_b0fa95 = false; // gamemd 0x72a8c0
@@ -7299,13 +7299,13 @@ inline constexpr unsigned char g_b0fb04 = 0xff; // gamemd 0x72a960
 inline constexpr unsigned char g_b0fb05 = 0xff; // gamemd 0x72a960
 // 0xb0fb06
 inline constexpr bool g_b0fb06 = false; // gamemd 0x72a960
-// 0xb0fb14 OwnerDraw::ButtonDisabledSide1Red
+// 0xb0fb14 OwnerDraw::ButtonDisabledSide1Red: also declared in src/ui/ownerdraw.h, src/ui/ownerdrawbutton.cpp
 inline constexpr unsigned char OwnerDraw_ButtonDisabledSide1Red = 0x48; // gamemd 0x72a900
 // 0xb0fb15 OwnerDraw::ButtonDisabledSide1GreenBlue: YRpp declares WORD
 inline constexpr bool OwnerDraw_ButtonDisabledSide1GreenBlue = false; // gamemd 0x72a900
 // 0xb0fb16
 inline constexpr bool g_b0fb16 = false; // gamemd 0x72a900
-// 0xb0fb19 OwnerDraw::ButtonDisabledSideOtherRed
+// 0xb0fb19 OwnerDraw::ButtonDisabledSideOtherRed: also declared in src/ui/ownerdraw.h, src/ui/ownerdrawbutton.cpp
 inline constexpr unsigned char OwnerDraw_ButtonDisabledSideOtherRed = 0x48; // gamemd 0x72a920
 // 0xb0fb1a OwnerDraw::ButtonDisabledSideOtherGreenBlue: YRpp declares WORD
 inline constexpr bool OwnerDraw_ButtonDisabledSideOtherGreenBlue = false; // gamemd 0x72a920

@@ -152,7 +152,7 @@ struct DDSurfaceDesc;
 }
 
 // (?) The display modes of the screen (0x4A4900; wave 24a), for the
-// options dialogs (0x55FDB0, 0x5613F0; not converted): a __fastcall with
+// options dialogs (0x55FDB0, 0x5613F0): a __fastcall with
 // `minWidth` in ECX and `minHeight` in EDX. Null without a DirectDraw
 // object. Every mode is listed (EnumDisplayModes with no description, the
 // copies kept by Collect_Display_Mode in a DynamicVectorClass of growth

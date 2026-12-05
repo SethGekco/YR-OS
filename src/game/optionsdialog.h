@@ -24,10 +24,60 @@
 // saved (Save_Settings) and the end. Named by behavior.
 void Options_Dialog();
 
-// (?) The options dialog's procedure (0x55FDB0, a __stdcall DLGPROC the
-// ledger does not list): not converted, pending without a marker. Named
-// by behavior.
+// (?) The options dialog's procedure (0x55FDB0, a __stdcall DLGPROC;
+// wave 26, w26c07). The standard procedure first (its answer when not 0);
+// then the dialog's answer word (its DWL_USER) read for every message.
+// Answers 0.
+// - 0x497 (filled): OptionsSlidersReady cleared; slider 0x52B the detail
+//   level (0x4AC, range 0 to 1, DetailLevel not 0), the list 0x6ED the
+//   screen modes of Get_Display_Modes (640 x 480 to 1024 x 768, 4096 x
+//   4096 under HiResCheat; 16 bits) kept in OptionsModeList: each mode
+//   640, 800 or 1024 wide (any under HiResCheat) added as "%d x %d x 16"
+//   (0x4BC) with its index in the block (CB_SETITEMDATA), the entry of
+//   ChosenModeWidth x ChosenModeHeight chosen (CB_SETCURSEL, -1 when none;
+//   the list not checked) and noted in OptionsModeSelection; slider 0x50F
+//   Difficulty (0 to 2), check boxes 0x601, 0x604 and 0x602
+//   UnitActionLines, ShowHidden and Tooltips (BM_SETCHECK), slider 0x52A
+//   6 - ScrollRate (0 to 6); the volume sliders 0x52F, 0x532 and 0x536
+//   (0x4AE, 0 to 10) MovieVolume, SoundVolume and VoiceVolume x 10 + 0.5
+//   truncated, each enabled only with a sound device (Audio::HasDevice).
+//   OptionsSlidersReady set.
+// - WM_HSCROLL with SB_THUMBTRACK: the label beside slider 0x52B (0x673),
+//   0x50F (0x670) or 0x52A (0x672) takes the name of the thumb's position
+//   (OptionsSliderNames: TXT_LOW or TXT_HIGH for the detail; 0x4B2, line
+//   0x229 of MainOpt.cpp). Once the dialog is filled, sliders 0x52F, 0x532
+//   and 0x536 set the music, sound and voice volumes (position x 0.1;
+//   SetScoreVolume, SetSoundVolume, SetVoiceVolume with `play` true).
+// - WM_COMMAND 0x5CD or 0x5CE: the mode list freed (::operator delete)
+//   and cleared, the answer word the id; 0x686 (BN_CLICKED): the same with
+//   the answer 0x5CB; 0x6ED (CBN_SELCHANGE): the dialog centred in the game
+//   window (Game::CenterWindowIn), and when the list is there the mode of
+//   its choice (CB_GETITEMDATA into OptionsModeList, unchecked) becomes
+//   ChosenModeWidth x ChosenModeHeight and the options' ScreenWidth x
+//   ScreenHeight.
+// - WM_DESTROY: a mode list left is freed and cleared.
+// Named by behavior.
 std::intptr_t Options_Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// (?) The names the options dialog's sliders show (0x82A248, 13 in a row):
+// the detail level's TXT_LOW, TXT_MEDIUM and TXT_HIGH (0 to 2; only 0 and
+// 2 are shown), the difficulty's TXT_EASY, TXT_NORMAL and TXT_HARD (3 to
+// 5) and the scroll rate's TXT_SLOWEST to TXT_FASTEST (6 to 12). Named by
+// behavior.
+extern char const * const OptionsSliderNames[13];
+
+// (?) The screen modes the options dialog lists (0xABCF58): its block from
+// Get_Display_Modes, freed (::operator delete) and cleared by its buttons
+// and when it closes. Named by behavior.
+extern int * OptionsModeList;
+
+// (?) Whether the options dialog is filled (0xABCF54): its volume sliders
+// set the volumes only then. Named by behavior.
+extern bool OptionsSlidersReady;
+
+// (?) The mode list's choice when the options dialog was filled (0x82A27C,
+// -1 at start). Nothing reads it. Named by behavior.
+extern int OptionsModeSelection;
 
 // (?) The procedure of dialog 0xD7, the network options, which the
 // options dialog's button 0x5CD opens after SessionClass::Read_Settings

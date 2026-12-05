@@ -884,6 +884,20 @@ public:
 	// `clip`. Nothing calls it. Named by behavior.
 	static void DrawObjectExtras(ObjectClass * object, RectangleStruct const * clip);
 
+	// (?) 0x6DB620 (wave 26, w26c08; tactical/tacticaloccupation.cpp): a
+	// picture of the cells' occupation, for debugging. Over every cell of
+	// the map (the cell walk) whose tile rectangle (CellClass::GetTileRect)
+	// overlaps DSurface::ViewBounds: its centre (GetCellCoords) put on the
+	// view (CoordsToScreen less TacticalPos, 2 up and left, moved down by
+	// ViewBounds.Y), and a yellow 4-by-4 square (RGB_To_Int 255, 255, 0,
+	// in line) filled on DSurface::Temp for each part of its
+	// OccupationFlags: bit 2 10 to the right, bit 4 6 down, bit 3 10 to the
+	// left, any of 0xE0 at the point; then for AltOccupationFlags (the
+	// bridge over it) the same 60 higher, but bit 4 66 higher (6 up, not
+	// down: quirk kept). Bits 0 and 1 draw nothing; the squares are not cut
+	// to the view. Nothing calls it. Named by behavior.
+	void DrawOccupationFlags();
+
 	// The view's rectangle on the screen (YRpp: view_bound).
 	// The tactical view the game draws through (YRpp TacticalClass::Instance).
 	static TacticalClass * Instance;  // 0x887324

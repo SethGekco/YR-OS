@@ -73,9 +73,9 @@ std::intptr_t Try_Mode_Dialog_Proc(void * dialog, unsigned message, std::uintptr
 bool Ask_Try_Mode();
 
 // (?) The display mode chosen in the options dialogs (0xABCE94, 0xABCE98):
-// Mode_List_Dialog_Proc and the options dialog's procedure (0x55FDB0, not
-// converted) set them from their lists and select the matching entry.
-// Named by behavior.
+// Mode_List_Dialog_Proc and the options dialog's procedure (0x55FDB0,
+// Options_Dialog_Procedure) set them from their lists and select the
+// matching entry. Named by behavior.
 extern int ChosenModeWidth;  // 0xABCE94
 extern int ChosenModeHeight; // 0xABCE98
 

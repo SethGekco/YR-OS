@@ -121,9 +121,9 @@ start	end	bytes	after	name	status
 0x54f585	0x54f5c0	52	0x54f530	InputManagerClass::Key_Character(unsigned) (?)	verified
 0x54fb49	0x54fbb0	88	0x54f790	InputManagerClass::Message_Handler(HWND, unsigned, WPARAM, LPARAM) (?)	verified
 0x5564ff	0x556520	27	0x556090	LightConvertClass::UpdateColors(int, int, int, bool)	verified
-0x55ffff	0x560000	1	0x55fdb0	FUN_0055fdb0	pseudocode
-0x56000f	0x560020	17	0x560000	FUN_00560000	pseudocode
-0x560062	0x56010c	169	0x560020	FUN_00560020	pseudocode
+0x55ffff	0x560000	1	0x55fdb0	Options_Dialog_Procedure(HWND, unsigned, WPARAM, LPARAM) (?)	verified
+0x56000f	0x560020	17	0x560000	Options_Dialog_Procedure(HWND, unsigned, WPARAM, LPARAM) (no function starts there: part of 0x55FDB0)	verified
+0x560062	0x56010c	169	0x560020	Options_Dialog_Procedure(HWND, unsigned, WPARAM, LPARAM) (no function starts there: part of 0x55FDB0)	verified
 0x56ae5d	0x56ae60	3	0x56ae40	MapClass::Write_IsoMapPack(Pipe * sink) (?)	verified
 0x5721ed	0x572230	53	0x571490	MapClass::DamageHighWoodBridge(CellStruct const *) (?)	verified
 0x5778ea	0x577920	52	0x576ba0	MapClass::DamageHighBridge(CellStruct const *) (?)	verified
@@ -167,7 +167,7 @@ start	end	bytes	after	name	status
 0x5f1328	0x5f1350	28	0x5f0d60	NullModemDialogs::Answer_Modem(SerialSettingsType *, bool) (?)	verified
 0x5fff82	0x5fffa0	18	0x5ff850	SpotlightClass::Draw()	verified
 0x60df8e	0x60df90	2	0x60d540	OwnerDraw::ComboDropWindowHandler	pseudocode
-0x6137a7	0x6137d0	40	0x612b70	OwnerDraw::OwnerDrawButtonHandler	pseudocode
+0x6137a7	0x6137d0	40	0x612b70	OwnerDraw::OwnerDrawButtonHandler(HWND, UINT, WPARAM, LPARAM)	verified
 0x61513c	0x6151f6	186	0x614b30	OwnerDraw::NewEditHandler	pseudocode
 0x61538b	0x615390	5	0x614b30	OwnerDraw::NewEditHandler	pseudocode
 0x6153c2	0x6153e0	21	0x615390	FUN_00615390	pseudocode
@@ -220,7 +220,7 @@ start	end	bytes	after	name	status
 0x6cbea8	0x6cbee0	48	0x6cbca0	SuperClass::HasChargeProgressed(bool)	verified
 0x6cc1a2	0x6cc1e0	50	0x6cc080	SuperClass::SetCharged(bool) (?)	verified
 0x6cde43	0x6cde90	51	0x6cc390	SuperClass::Launch(CellStruct const &, bool)	verified
-0x6db6cd	0x6db6d0	3	0x6db620	FUN_006db620	pseudocode
+0x6db6cd	0x6db6d0	3	0x6db620	TacticalClass::DrawOccupationFlags() (?)	verified
 0x6dd87d	0x6dd8b0	51	0x6dd5b0	TActionClass::LoadFromINI()	verified
 0x6dfdea	0x6e0000	533	0x6dd8b0	TActionClass::Execute(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)	verified
 0x6e001f	0x6e0020	1	0x6e0000	FUN_006e0000	pseudocode
