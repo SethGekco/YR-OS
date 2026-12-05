@@ -67,3 +67,12 @@ int Screen_To_Client(void * window, Point2D * point);
 extern int (*ScreenToClientHandler)(void * window, Point2D * point);
 
 } // namespace Platform
+
+namespace Platform {
+
+// CreateSolidBrush (0x7E1078; wave 26, the combo box's drop window): a
+// GDI brush of the COLORREF `color`. Without a handler none (null).
+void * Create_Solid_Brush(unsigned color);
+extern void * (*CreateSolidBrushHandler)(unsigned color);
+
+} // namespace Platform

@@ -3,6 +3,7 @@
 #include "core/basicstructures.h"
 #include "runtime/vectorclass.h"
 
+class ConvertClass;
 class HouseClass;
 class ScoreAnimClass;
 class ScoreFontClass;
@@ -30,14 +31,52 @@ public:
 };
 
 // (?) The old (RA2) score screen's state: the object the old presentation
-// (0x68CD20, outside the ledger) is a thiscall on. YR shows the campaign
-// score through ScoreClass::Presentation (0x6C8E80) and no longer reaches
-// the old screen, so nothing makes this object any more; its own
-// constructor is the old presentation's prologue. Named by behavior (the
-// campaign ScoreClass has no fields; this is another object).
+// (Presentation, 0x68CD20) is a thiscall on. YR shows the campaign score
+// through ScoreClass::Presentation (0x6C8E80) and no longer reaches the
+// old screen, so nothing makes this object any more; its own constructor
+// is the old presentation's prologue. Named by behavior (the campaign
+// ScoreClass has no fields; this is another object).
 class LegacyScoreClass
 {
 public:
+	// (?) One line of the hall of fame (HALLFAME.DAT holds nine, 0x414
+	// bytes, read and written whole). Named by behavior.
+	struct HallOfFameEntry
+	{
+		char Name[0x68]; // +0x00  typed by Input_Name
+		int Score;       // +0x68  the efficiency
+		int Mission;     // +0x6C  ScenarioClass::TechLevel, the campaign mission's number
+		int Side;        // +0x70  the player's country's SideIndex
+	};
+
+	// (?) The old score screen, the RA2 campaign's (0x68CD20; nothing in
+	// the executable calls it). Its corner centres 640 by 400 on
+	// DSurface::Hidden (X, Y); the mouse hidden (slot 3), the input queue
+	// cleared (DoSomething) and the music changed to SCORE. SIDEFNT3.PAL
+	// becomes MSFont::Palette (each byte moved up two bits) and its entry
+	// 68 packed for the display unknown_18; a drawer of it (fonts) and
+	// Work, a DSurface of Hidden's size cleared to 0 with SCORE.PCX drawn
+	// on it; nine shapes read whole (never freed); the seven sound names
+	// listed; the two fonts made; the animations emptied; SCORE.VQA
+	// played; Work shown on Hidden and Alternate; Convert made. Then the
+	// panels, each a shape's ten frames drawn on Hidden (Delay(4) after
+	// each, kept on Work and Alternate), its title typed out (a
+	// ScorePrintClass centred on its column, waited for): efficiency
+	// (with the looping logo and the number), money, time, casualties
+	// (with the bar graphs of Draw_Losses), then the hall of fame:
+	// HALLFAME.DAT read when it exists, the player's line put in at the
+	// rank found (see the quirks in the body), the nine lines typed; the
+	// player's name asked for (Input_Name) when ranked, else
+	// TXT_CLICK_CONTINUE and Wait_For_Key. The table is written back to
+	// HALLFAME.DAT, the music stopped, everything made freed (the fields
+	// cleared), Hidden cleared and shown and the music queue cleared.
+	// Named by behavior.
+	void Presentation();
+
+	// (?) The hall of fame's name entry (0x68FBB0): typed into `name`,
+	// the cursor at (`x`, `y`). Named by behavior.
+	void Input_Name(char * name, int x, int y);
+
 	// The bar graph of two counts (the RA2 screen's casualties and
 	// buildings, one bar each): `first` at the screen's X + `xOffset`,
 	// `second` 0x84 to its right, both standing on the screen's Y + 0xF4.
@@ -186,8 +225,8 @@ public:
 	Surface * Work = nullptr;         // +0x08  the bars' surface, handed to the animations
 	ScoreFontClass * Font = nullptr;  // +0x0C
 	ScoreFontClass * TimeFont = nullptr; // +0x10 (?) the time line's font (Print_Time)
-	int unknown_14 = 0;               // +0x14
-	int unknown_18 = 0;               // +0x18  a colour the old presentation packs
+	ConvertClass * Convert = nullptr; // +0x14 (?) the panels' shapes' drawer (MSFont::Palette on the primary surface)
+	int unknown_18 = 0;               // +0x18  SIDEFNT3.PAL's entry 68 packed for the display (Presentation)
 	DynamicVectorClass<ScoreAnimClass *> Animations; // +0x1C
 	DynamicVectorClass<ScoreSoundClass *> Sounds;    // +0x34
 };

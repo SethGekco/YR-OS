@@ -166,7 +166,7 @@ start	end	bytes	after	name	status
 0x5f0d3a	0x5f0d60	30	0x5f0690	NullModemDialogs::Dial_Modem(SerialSettingsType *, bool) (?)	verified
 0x5f1328	0x5f1350	28	0x5f0d60	NullModemDialogs::Answer_Modem(SerialSettingsType *, bool) (?)	verified
 0x5fff82	0x5fffa0	18	0x5ff850	SpotlightClass::Draw()	verified
-0x60df8e	0x60df90	2	0x60d540	OwnerDraw::ComboDropWindowHandler	pseudocode
+0x60df8e	0x60df90	2	0x60d540	OwnerDraw::ComboDropWindowHandler(HWND, UINT, WPARAM, LPARAM)	verified
 0x6137a7	0x6137d0	40	0x612b70	OwnerDraw::OwnerDrawButtonHandler(HWND, UINT, WPARAM, LPARAM)	verified
 0x61513c	0x6151f6	186	0x614b30	OwnerDraw::NewEditHandler(HWND, UINT, WPARAM, LPARAM)	verified
 0x61538b	0x615390	5	0x614b30	OwnerDraw::NewEditHandler(HWND, UINT, WPARAM, LPARAM)	verified
@@ -200,7 +200,7 @@ start	end	bytes	after	name	status
 0x66300f	0x663030	24	0x6622c0	RocketLocomotionClass::Process()	verified
 0x6892e5	0x689310	27	0x688ed0	ScenarioClass::PlaceNear(ObjectClass *, CellStruct const &, int) (?)	verified
 0x68bfaf	0x68bfb0	1	0x68bf90	ScenarioClass::FirstFreeWaypointName() const (?)	verified
-0x68e2df	0x68e2e0	1	0x68cd20	FUN_0068cd20	pseudocode
+0x68e2df	0x68e2e0	1	0x68cd20	LegacyScoreClass::Presentation() (?)	verified
 0x693410	0x693440	45	0x6930a0	ScrollClass::WindowMessage(HWND, UINT const &, WPARAM const &, LPARAM const &) (?)	verified
 0x695b9c	0x695bc0	24	0x695760	SerialSettingsDialog::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
 0x695fb4	0x695fd0	20	0x695bc0	SerialSettingsDialog::Read_Controls() (?)	verified

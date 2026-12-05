@@ -2135,6 +2135,41 @@ std::intptr_t ProgressHandlerProc(void * window, unsigned message, std::uintptr_
 // its answer returned.
 std::intptr_t NewEditDefaultHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
+// The ComboDropWin class's (0x60D540, wave 26, w26c11; ui/ownerdrawcombodrop.cpp):
+// the list a combo box drops (ComboBoxHandlerProc's CB_SHOWDROPDOWN makes
+// it). Every message first notes the window and the combo box's dialog
+// (ComboDropActiveDropHwnd, ComboDropActiveParentHwnd), and every message
+// but CB_GETCOUNT, CB_GETITEMHEIGHT and WM_VSCROLL measures whether the
+// combo box's items (ComboDropComboBox) overflow the client area and
+// hands the open scroll bar (its element's LinkedWindow, +0x0C) the range
+// and position (SBM_SETSCROLLINFO) and the top of the Z order. Its
+// element keeps the first item shown (+0xF0), the item under the cursor
+// (+0xE8) and the scroll bar's width (+0x04). The messages:
+// - WM_CREATE: the combo box from lpCreateParams, the capture, timer 0
+//   (20 ms); WM_TIMER takes the capture again; WM_NCDESTROY lets it go
+//   and forgets the two windows; WM_DESTROY leaves SessionIpb.
+// - WM_PAINT: the dialog's picture under the list kept darkened
+//   (CacheSurface), copied to the screen, framed (the frame widened over
+//   the scroll bar when there is one), then each whole row from +0xF0
+//   down: the hovered one filled, the item's colour filled when the combo
+//   box shows them, the text cut with "..." to the client width less
+//   0x14; the screen copied to the Primary; 0.
+// - WM_LBUTTONDOWN and WM_LBUTTONDBLCLK: on the scroll bar beside the list
+//   the bar gets it; otherwise GUIComboCloseSound and, inside the list,
+//   the item picked (CB_SETCURSEL), the drop closed (CB_SHOWDROPDOWN 0)
+//   and CBN_SELCHANGE posted to the dialog; outside, the drop closed; 0.
+// - WM_MOUSEMOVE: the hovered item (0x4E8) kept and its tooltip text (or
+//   the combo box's) given to the dialog's tooltip control (0x695).
+// - 0x15B answers +0xF0, 0x15C sets it (within the items), WM_VSCROLL
+//   follows the scroll bar; 0x4E8 answers the item at a point (-1
+//   outside), 0x4EA the combo box, 0x7E8 takes its selection as +0xE8;
+//   WM_ERASEBKGND answers 0.
+// The rest (and the messages above that do not answer) then make the
+// scroll bar ("Scrollbar", the list made narrower) when the items
+// overflow and there is none, or destroy it and its entries when they fit
+// and the element's NeedsControlImage is clear, and go to DefWindowProcA.
+std::intptr_t ComboDropWindowHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
 // The scroll bar's (type 8; upright only): 0 for a window not in Dialogs.
 // Its state (+0xE8 the button held, +0xEC the thumb dragged, +0xF0 the
 // range's top, 100 for 0, +0xF4 the position, +0xF8 and +0xFC the up and
@@ -2371,6 +2406,9 @@ extern bool AboutToCallSetWindowPos; // 0xAC48E8
 // open in (set by the drop window's procedure, not converted).
 extern void * ComboDropActiveDropHwnd;   // 0xAC48C0
 extern void * ComboDropActiveParentHwnd; // 0xAC48C4
+// (?) The combo box whose list the drop window shows (WM_CREATE's
+// lpCreateParams; ComboDropWindowHandlerProc). Named by behavior.
+extern void * ComboDropComboBox; // 0xAC48D0
 // (?) DSurface::IsFocused as the last message found it (a byte, 1 in the
 // executable's data). Named by behavior.
 extern bool LastFocused; // 0x833678

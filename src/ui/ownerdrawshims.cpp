@@ -88,3 +88,14 @@ int Screen_To_Client(void * window, Point2D * point)
 }
 
 } // namespace Platform
+
+namespace Platform {
+
+void * (*CreateSolidBrushHandler)(unsigned color) = nullptr;
+
+void * Create_Solid_Brush(unsigned color)
+{
+	return CreateSolidBrushHandler != nullptr ? CreateSolidBrushHandler(color) : nullptr;
+}
+
+} // namespace Platform
