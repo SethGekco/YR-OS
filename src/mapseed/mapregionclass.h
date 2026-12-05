@@ -155,12 +155,14 @@ public:
 	// SlopeSetPieces + 0 .. 9) are laid at the ends (RMG::PlaceTile) and
 	// the ramp cells get their slope (CellClass::SlopeIndex), level and
 	// ramp tile (RampBase + slope - 1); true then. Named by the way the
-	// ramp goes down. 0x592AF0, the south-east corner placer, has no
-	// caller (the dispatcher calls RampNorthEast in its place).
+	// ramp goes down. RampSouthEast (0x592AF0, the south-east corner
+	// placer) has no caller: the dispatcher calls RampNorthEast in its
+	// place.
 	bool RampSouth(CellStruct const * from, CellStruct const * to, int other);     // 0x5910F0
 	bool RampEast(CellStruct const * from, CellStruct const * to, int other);      // 0x591740
 	bool RampNorth(CellStruct const * from, CellStruct const * to, int other);     // 0x591D80
 	bool RampWest(CellStruct const * from, CellStruct const * to, int other);      // 0x592440
+	bool RampSouthEast(CellStruct const * from, CellStruct const * to, int other); // 0x592AF0
 	bool RampNorthEast(CellStruct const * from, CellStruct const * to, int other); // 0x593030
 	bool RampNorthWest(CellStruct const * from, CellStruct const * to, int other); // 0x593550
 	bool RampSouthWest(CellStruct const * from, CellStruct const * to, int other); // 0x593AF0

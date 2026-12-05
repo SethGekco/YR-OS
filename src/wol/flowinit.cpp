@@ -36,6 +36,7 @@ unsigned long WOL::ChatCookie = 0;     // 0xB77E54
 unsigned long WOL::NetUtilCookie = 0;  // 0xB77E58
 unsigned long WOL::DownloadCookie = 0; // 0xB77E5C
 // gamemd 0x77BC10 WOL::QuickLadders initializer (?)
+// gamemd 0x77BCB0 WOL::QuickLadders exit routine (?)
 Dictionary<Wstring, WOL::TLadder> WOL::QuickLadders(0x80, &NetShare::HashName); // 0xB73AF8
 unsigned WOL::GameSKU = 0;        // 0xB779C8
 unsigned WOL::GameSKUCopy = 0;    // 0xB736F0

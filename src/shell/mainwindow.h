@@ -90,8 +90,8 @@ extern int ShowCommand;  // 0xB73544
 //   and anything else goes to DefWindowProcA.
 std::intptr_t Main_Window_Procedure(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
-// (?) The focus lost (0x7773C0, not in the ledger; nothing calls it: the
-// window procedure has the same steps in line; here it calls this copy):
+// (?) The focus lost (0x7773C0; nothing calls it: the window procedure
+// has the same steps in line; here it calls this copy):
 // "Focus_Loss()" logged, the in-game movie paused (Game::PauseInGameMovie
 // with 1), the primary sound buffer held (Audio::HoldPrimary), and with a
 // mouse whether the game had it captured kept in MouseCaptured (logged)

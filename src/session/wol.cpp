@@ -92,11 +92,13 @@ int WOL::LastPumpTime = 0;              // 0x89E9B0
 char WOL::Squad1[0x84] = {};            // 0xB77A04
 char WOL::Squad2[0x88] = {};            // 0xB76568
 // The start-up constructors (wave 20a): 128 buckets and NetShare::HashName
-// (0x5E2620) each (their atexit destructors 0x77BE80 and 0x77BAE0 are not
-// converted).
+// (0x5E2620) each; their atexit destructors (0x77BE80, 0x77BAE0) are
+// ~Dictionary, marked on the definitions (wave 26).
 // gamemd 0x77BDE0 WOL::Ladders initializer (?)
+// gamemd 0x77BE80 WOL::Ladders exit routine (?)
 Dictionary<Wstring, WOL::TLadder> WOL::Ladders(0x80, &NetShare::HashName); // 0xB77D80
 // gamemd 0x77BA40 WOL::TournamentLadders initializer (?)
+// gamemd 0x77BAE0 WOL::TournamentLadders exit routine (?)
 Dictionary<Wstring, WOL::TLadder> WOL::TournamentLadders(0x80, &NetShare::HashName); // 0xB768C0
 
 // gamemd 0x77DA50 WOL::FindLadder(WideChar const *) (?)

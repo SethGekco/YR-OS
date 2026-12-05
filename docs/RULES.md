@@ -122,7 +122,11 @@ disassembly and the pseudocode. Open the files it points to; grep the rest.
   `UI::StandardWndProc` first; `Platform_PostMessage` goes to
   `Platform_PostedMessages()`; a test that passes once may still read the
   stack or a null object (the game font, a window rectangle) and crash on
-  other runs: run each new test binary ten times before the report. Grep
+  other runs: run each new test binary ten times before the report. Never
+  edit `src/` to try a change (a mutation check): other agents build the same
+  tree; compile the changed copy outside `src/` and link it ahead of
+  `libopenyr.a`. A packet's disassembly cut off at "... N more
+  instructions" goes on in `re/text.dis` (`grep -n "^  5fbab6:"`). Grep
   `docs/PLAN.md` for "For tests" when a test of a new area fails for no
   visible reason.
 

@@ -37,21 +37,29 @@
 #include <new>
 
 // gamemd 0x77C5E0 WOL::BattlesB73BD8 initializer (?)
-WOL::List<Wstring> WOL::BattlesB73BD8; // 0xB73BD8
+// gamemd 0x77C600 WOL::BattlesB73BD8 exit routine (?)
+WOL::GlobalList<Wstring> WOL::BattlesB73BD8; // 0xB73BD8
 // gamemd 0x77C640 WOL::BattlesB736F8 initializer (?)
-WOL::List<Wstring> WOL::BattlesB736F8; // 0xB736F8
+// gamemd 0x77C660 WOL::BattlesB736F8 exit routine (?)
+WOL::GlobalList<Wstring> WOL::BattlesB736F8; // 0xB736F8
 // gamemd 0x77C6A0 WOL::BattlesB76B00 initializer (?)
-WOL::List<Wstring> WOL::BattlesB76B00; // 0xB76B00
+// gamemd 0x77C6C0 WOL::BattlesB76B00 exit routine (?)
+WOL::GlobalList<Wstring> WOL::BattlesB76B00; // 0xB76B00
 // gamemd 0x77C700 WOL::BattlesB76510 initializer (?)
-WOL::List<Wstring> WOL::BattlesB76510; // 0xB76510
+// gamemd 0x77C720 WOL::BattlesB76510 exit routine (?)
+WOL::GlobalList<Wstring> WOL::BattlesB76510; // 0xB76510
 // gamemd 0x77C760 WOL::BattlesB73AE8 initializer (?)
-WOL::List<Wstring> WOL::BattlesB73AE8; // 0xB73AE8
+// gamemd 0x77C780 WOL::BattlesB73AE8 exit routine (?)
+WOL::GlobalList<Wstring> WOL::BattlesB73AE8; // 0xB73AE8
 // gamemd 0x77C7C0 WOL::BattlesB77820 initializer (?)
-WOL::List<Wstring> WOL::BattlesB77820; // 0xB77820
+// gamemd 0x77C7E0 WOL::BattlesB77820 exit routine (?)
+WOL::GlobalList<Wstring> WOL::BattlesB77820; // 0xB77820
 // gamemd 0x77C820 WOL::BattlesB73708 initializer (?)
-WOL::List<Wstring> WOL::BattlesB73708; // 0xB73708
+// gamemd 0x77C840 WOL::BattlesB73708 exit routine (?)
+WOL::GlobalList<Wstring> WOL::BattlesB73708; // 0xB73708
 // gamemd 0x77C880 WOL::BattlesB76188 initializer (?)
-WOL::List<Wstring> WOL::BattlesB76188; // 0xB76188
+// gamemd 0x77C8A0 WOL::BattlesB76188 exit routine (?)
+WOL::GlobalList<Wstring> WOL::BattlesB76188; // 0xB76188
 
 bool WOL::BattlesFilled = false; // 0xB77E10
 

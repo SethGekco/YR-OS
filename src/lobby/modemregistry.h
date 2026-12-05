@@ -33,4 +33,13 @@ void * Find_Key_With_Value(void * key, char const * valueName, char const * valu
 // `self`). See the definition.
 ModemRegistryEntry * Construct(ModemRegistryEntry * self, int index);
 
+// (?) The first Plug and Play modem's FriendlyName (0x774310, `buffer`
+// in ECX, `size` in EDX; no caller reaches it): HKEY_LOCAL_MACHINE
+// Enum\Root\Modem\0000 opened step by step (Open_Subkey, each parent
+// closed after the first), the value read into 256 bytes (the key closed
+// either way) and its byte count, or `size` when that is smaller (a
+// signed compare), copied to `buffer` (no NUL added beyond the value's
+// own); true. False when a key does not open or the value cannot be read.
+bool Friendly_Name(char * buffer, int size);
+
 } // namespace ModemRegistry

@@ -16,14 +16,14 @@ namespace WOL {
 // converted), filled by Fill_Battle_Lists and read by the chat lobby
 // screen (0x787770). Named by address: what tells them apart is not
 // known yet.
-extern List<Wstring> BattlesB73BD8; // 0xB73BD8  01-W028, 01-W026, 01-W024 (V01)
-extern List<Wstring> BattlesB736F8; // 0xB736F8  00-W026, 00-W024, 00-W022 (V00)
-extern List<Wstring> BattlesB76B00; // 0xB76B00  01-W022, 01-W020, 01-W018 (V01)
-extern List<Wstring> BattlesB76510; // 0xB76510  00-W020, 00-W018, 00-W017 (V00)
-extern List<Wstring> BattlesB73AE8; // 0xB73AE8  01-W032.V01
-extern List<Wstring> BattlesB77820; // 0xB77820  00-W031.V00
-extern List<Wstring> BattlesB73708; // 0xB73708  01-W030.V01
-extern List<Wstring> BattlesB76188; // 0xB76188  00-W029.V00
+extern GlobalList<Wstring> BattlesB73BD8; // 0xB73BD8  01-W028, 01-W026, 01-W024 (V01)
+extern GlobalList<Wstring> BattlesB736F8; // 0xB736F8  00-W026, 00-W024, 00-W022 (V00)
+extern GlobalList<Wstring> BattlesB76B00; // 0xB76B00  01-W022, 01-W020, 01-W018 (V01)
+extern GlobalList<Wstring> BattlesB76510; // 0xB76510  00-W020, 00-W018, 00-W017 (V00)
+extern GlobalList<Wstring> BattlesB73AE8; // 0xB73AE8  01-W032.V01
+extern GlobalList<Wstring> BattlesB77820; // 0xB77820  00-W031.V00
+extern GlobalList<Wstring> BattlesB73708; // 0xB73708  01-W030.V01
+extern GlobalList<Wstring> BattlesB76188; // 0xB76188  00-W029.V00
 
 // (?) The eight battle lists emptied (their names destroyed, Count 0) and
 // BattlesFilled cleared (0x798140; no caller). Named by behavior.

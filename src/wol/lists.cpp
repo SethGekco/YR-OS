@@ -8,24 +8,31 @@
 // The start-up initializers (wave 21w): the three words zeroed and the
 // destructor registered (atexit 0x7C978A).
 // gamemd 0x77B9C0 WOL::Users initializer (?)
-WOL::List<WOL::TUser> WOL::Users;  // 0xB77900
+// gamemd 0x77B9E0 WOL::Users exit routine (?)
+WOL::GlobalList<WOL::TUser> WOL::Users;  // 0xB77900
 WOL::TUser WOL::FlaggedUser;       // 0xB777B0
 // gamemd 0x77C8E0 WOL::Buddies initializer (?)
 WOL::List<Wstring> WOL::Buddies;   // 0xB73AA8
 // gamemd 0x77C350 WOL::TeamQueries initializer (?)
-WOL::List<Wstring> WOL::TeamQueries;   // 0xB777A0
+// gamemd 0x77C370 WOL::TeamQueries exit routine (?)
+WOL::GlobalList<Wstring> WOL::TeamQueries;   // 0xB777A0
 // gamemd 0x77C580 WOL::LocaleQueries initializer (?)
-WOL::List<Wstring> WOL::LocaleQueries; // 0xB765F8
+// gamemd 0x77C5A0 WOL::LocaleQueries exit routine (?)
+WOL::GlobalList<Wstring> WOL::LocaleQueries; // 0xB765F8
 // gamemd 0x77BA00 WOL::ChannelListRequests initializer (?)
-WOL::List<int> WOL::ChannelListRequests; // 0xB76520
+// gamemd 0x77BA20 WOL::ChannelListRequests exit routine (?)
+WOL::GlobalList<int> WOL::ChannelListRequests; // 0xB76520
 // gamemd 0x77B980 WOL::Channels initializer (?)
-WOL::List<WOL::TChannel> WOL::Channels; // 0xB76AE0
+// gamemd 0x77B9A0 WOL::Channels exit routine (?)
+WOL::GlobalList<WOL::TChannel> WOL::Channels; // 0xB76AE0
 // gamemd 0x77B940 WOL::LobbyChannels initializer (?)
-WOL::List<WOL::TChannel> WOL::LobbyChannels; // 0xB73E10
+// gamemd 0x77B960 WOL::LobbyChannels exit routine (?)
+WOL::GlobalList<WOL::TChannel> WOL::LobbyChannels; // 0xB73E10
 // gamemd 0x77C940 WOL::BuddyFinds initializer (?)
 WOL::List<Wstring> WOL::BuddyFinds; // 0xB76980
 // gamemd 0x77B900 WOL::Servers initializer (?)
-WOL::List<WOL::TServer> WOL::Servers; // 0xB778D8
+// gamemd 0x77B920 WOL::Servers exit routine (?)
+WOL::GlobalList<WOL::TServer> WOL::Servers; // 0xB778D8
 int WOL::LastTeamQueryTime = 0;        // 0xB76180
 int WOL::LastLocaleQueryTime = 0;      // 0xB7617C
 

@@ -3594,7 +3594,7 @@ initializer	kind	global	type	value	name	notes
 0x5f6fd0	constant	0xac13dc	int	0	0	one of 4 stores, +0x4 of 0xac13d8
 0x5f6fd0	constant	0xac13e0	int	0	0	one of 4 stores, +0x8 of 0xac13d8
 0x5f6fd0	constant	0xac13e4	int	0	0	one of 4 stores, +0xc of 0xac13d8
-0x5f6ff0	constructor	0xac1418	DynamicVectorClass<ObjectTypeClass*>	inline DynamicVectorClass<ObjectTypeClass*>		vtable 0x7ef26c DynamicVectorClass<ObjectTypeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x5f7030 (FUN_005f7030); not generated: declared in src/types/objecttypeclass.h; not redefined (wire the constructor there)
+0x5f6ff0	constructor	0xac1418	DynamicVectorClass<ObjectTypeClass*>	inline DynamicVectorClass<ObjectTypeClass*>		vtable 0x7ef26c DynamicVectorClass<ObjectTypeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x5f7030 (ObjectTypeClass::Array exit routine (?)); not generated: declared in src/types/objecttypeclass.h; not redefined (wire the constructor there)
 0x5fa0d0	computed	0xac14b0	double	Math::sqrt(131072.0)	g_ac14b0 = Math::sqrt(0x1p+17)	calls 0x4cac40 Math::sqrt, 0x7c8fb0 FUN_007c8fb0
 0x5fa100	computed	0xac1500	double	([0xac14b0] / 60.0)	g_ac1500 = g_ac14b0 / 0x1.ep+5	reads 0xac14b0
 0x5fa120	computed	0xac14e8	double	(1.0 / [0xac1500])	g_ac14e8 = 0x1p+0 / g_ac1500	reads 0xac1500
@@ -3683,7 +3683,7 @@ initializer	kind	global	type	value	name	notes
 0x5ff1b0	constant	0xac17c4	int	0	0	one of 4 stores, +0x4 of 0xac17c0
 0x5ff1b0	constant	0xac17c8	int	0	0	one of 4 stores, +0x8 of 0xac17c0
 0x5ff1b0	constant	0xac17cc	int	0	0	one of 4 stores, +0xc of 0xac17c0
-0x5ff1d0	constructor	0xac1678	DynamicVectorClass<SpotlightClass*>	inline DynamicVectorClass<SpotLightClass*>		YRpp declares DynamicVectorClass<SpotlightClass*>; vtable 0x7ef6bc DynamicVectorClass<SpotLightClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x5ff210 (FUN_005ff210); not generated: declared in src/game/gameclear.cpp, src/spotlight/spotlightclass.cpp, src/spotlight/spotlightclass.h; not redefined (wire the constructor there)
+0x5ff1d0	constructor	0xac1678	DynamicVectorClass<SpotlightClass*>	inline DynamicVectorClass<SpotLightClass*>		YRpp declares DynamicVectorClass<SpotlightClass*>; vtable 0x7ef6bc DynamicVectorClass<SpotLightClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x5ff210 (SpotlightClass::Array exit routine (?)); not generated: declared in src/game/gameclear.cpp, src/spotlight/spotlightclass.cpp, src/spotlight/spotlightclass.h; not redefined (wire the constructor there)
 0x600320	constant	0xac18b0	int	0	0	one of 4 stores, +0x0 of 0xac18b0
 0x600320	constant	0xac18b4	int	0	0	one of 4 stores, +0x4 of 0xac18b0
 0x600320	constant	0xac18b8	int	0	0	one of 4 stores, +0x8 of 0xac18b0
@@ -6086,7 +6086,7 @@ initializer	kind	global	type	value	name	notes
 0x775670	constant	0xb72f2c	int	0	0	one of 4 stores, +0x4 of 0xb72f28
 0x775670	constant	0xb72f30	int	0	0	one of 4 stores, +0x8 of 0xb72f28
 0x775670	constant	0xb72f34	int	0	0	one of 4 stores, +0xc of 0xb72f28
-0x775d70	constructor	0xb72f38		inline (no vtable)		fields +0x0=0 +0x4=0 +0x8=0; atexit destructor 0x775d90 (FUN_00775d90); not generated: declared in src/ui/ownerdraw.h; not redefined (wire the constructor there)
+0x775d70	constructor	0xb72f38		inline (no vtable)		fields +0x0=0 +0x4=0 +0x8=0; atexit destructor 0x775d90 (OwnerDraw::RecordList::Instance exit routine (?)); not generated: declared in src/ui/ownerdraw.h; not redefined (wire the constructor there)
 0x776210	constant	0xb73088	int	0	0	one of 4 stores, +0x0 of 0xb73088
 0x776210	constant	0xb7308c	int	0	0	one of 4 stores, +0x4 of 0xb73088
 0x776210	constant	0xb73090	int	0	0	one of 4 stores, +0x8 of 0xb73088

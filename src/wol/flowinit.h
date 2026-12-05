@@ -113,7 +113,7 @@ extern unsigned long DownloadCookie; // 0xB77E5C
 
 // (?) The quick match's ladder table (0xB73AF8; 128 buckets and
 // NetShare::HashName, the start-up initializer 0x77BC10, its atexit
-// destructor 0x77BCB0 not converted): ActiveLadders in a quick match
+// destructor 0x77BCB0 ~Dictionary): ActiveLadders in a quick match
 // tournament. Named by behavior.
 extern Dictionary<Wstring, TLadder> QuickLadders; // 0xB73AF8
 

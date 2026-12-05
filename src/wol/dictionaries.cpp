@@ -6,13 +6,16 @@
 
 // The start-up constructors: 128 buckets and NetShare::HashName (0x5E2620)
 // each, as the template's constructor builds them (their atexit
-// destructors 0x77C450, 0x77C220, 0x77C050, 0x77CB00 and 0x77CCD0 are not
-// converted).
+// destructors 0x77C450, 0x77C220 and 0x77C050 are ~Dictionary, marked on
+// the definitions in wave 26; 0x77CB00 and 0x77CCD0 are not converted).
 // gamemd 0x77C3B0 WOL::Locales initializer (?)
+// gamemd 0x77C450 WOL::Locales exit routine (?)
 Dictionary<Wstring, int> WOL::Locales(0x80, &NetShare::HashName); // 0xB76530
 // gamemd 0x77C180 WOL::Teams initializer (?)
+// gamemd 0x77C220 WOL::Teams exit routine (?)
 Dictionary<Wstring, int> WOL::Teams(0x80, &NetShare::HashName); // 0xB76680
 // gamemd 0x77BFB0 WOL::Highscores initializer (?)
+// gamemd 0x77C050 WOL::Highscores exit routine (?)
 Dictionary<Wstring, WOL::THighscore> WOL::Highscores(0x80, &NetShare::HashName); // 0xB76640
 // gamemd 0x77CA60 WOL::BuddyStates initializer (?)
 Dictionary<Wstring, int> WOL::BuddyStates(0x80, &NetShare::HashName); // 0xB76990

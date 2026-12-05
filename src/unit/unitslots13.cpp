@@ -4,6 +4,8 @@
 #include "runtime/fixes.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "bullet/bulletclass.h"
+#include "bullettype/bullettypeclass.h"
 #include "game/globals.h"
 #include "spawn/slavemanagerclass.h"
 #include "scenario/scenarioclass.h"
@@ -414,6 +416,78 @@ AbstractClass * UnitClass::GreatestThreat(unsigned threat, CoordStruct * coords,
 		}
 	}
 	return FootClass::GreatestThreat(threat, coords, onlyTargetHouseEnemy); // 0x4D9920
+}
+
+// gamemd 0x746100 UnitClass::Receive_Notice(int, int) (?)
+bool UnitClass::Receive_Notice(int code, int value)
+{
+	// The executable never reads `value`.
+	(void)value;
+	if ((Type->BalloonHover || Type->JumpJet) && code == 0x117B) { // +0x6C4; +0xD6A, +0xD94
+		if (HasAnyLink()) { // 0x65AE30
+			SendToFirstLink(RadioCommand::NotifyUnloaded); // slot 157, 8
+			if (ArchiveTarget != nullptr && ArchiveTarget != Destination) { // +0x218, +0x5A4
+				SetDestination(ArchiveTarget, true); // slot 288
+				return true;
+			}
+			AbortMotion(); // 0x4DF0D0
+			CoordStruct const nowhere{InitialValues::g_b1cfe8, InitialValues::g_b1cfec, InitialValues::g_b1cff0}; // 0xB1CFE8
+			Scatter(nowhere, true, false); // slot 93
+			return true;
+		}
+	}
+	if (Type->Crashable && code == 0x117C) { // +0xD95
+		SetHeight(0); // slot 115
+		if (!Type->BalloonHover) { // +0xD6A
+			Explode(); // 0x738680
+		} else {
+			FireDeathWeapon(0); // 0x70D690
+		}
+		UnInit(); // slot 62
+		return true;
+	}
+	// Whatever the code (also 0x117B or 0x117C when the cases above did
+	// not take it).
+	if (!IsAttackedByLocomotor) { // +0x6AD
+		return false;
+	}
+	RulesClass * const rules = RulesClass::Instance; // 0x8871E0
+	int const strength = rules->CurrentStrengthDamage ? Health : Type->Strength; // +0xF68; +0x6C; +0xA0
+	// fild, fmul DWORD (the float multiplier), _ftol.
+	int damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(strength), rules->FallingDamageMultiplier)); // +0xF64; 0x7C5F00
+	if (damage < 0) {
+		damage = 0;
+	}
+	TechnoClass * const firer = BeingManipulatedBy != nullptr ? BeingManipulatedBy : this; // +0x428
+	// The first bullet carries CrushWarhead (AircraftClass's both carry
+	// C4Warhead); CreateBullet takes the target in EDX: the vehicle; the
+	// projectile of DeathWeapon (+0xFDC, +0xA0) is read unchecked.
+	BulletClass * bullet = rules->DeathWeapon->Projectile->CreateBullet(this, firer, damage, rules->CrushWarhead, 0,
+		true); // +0xFAC; 0x46B050
+	CoordStruct center;
+	CoordStruct ground = *GetCoords(&center); // slot 18
+	ground.Z -= GetHeight();                  // slot 114
+	if (bullet != nullptr) {
+		bullet->Limbo();          // slot 53
+		bullet->Detonate(ground); // 0x4690B0
+		bullet->Release();        // IUnknown slot 2
+	}
+	if (BeingManipulatedBy != nullptr) {
+		RegisterDestruction(BeingManipulatedBy); // slot 56
+	} else if (ChronoWarpedByHouse != nullptr) { // +0x42C
+		RegisterKill(ChronoWarpedByHouse); // slot 57
+	}
+	CoordStruct const at = *GetCoords(&center);
+	// The rules read again for the second, which carries C4Warhead.
+	bullet = RulesClass::Instance->DeathWeapon->Projectile->CreateBullet(this, firer, damage,
+		RulesClass::Instance->C4Warhead, 0, true); // +0xFA8
+	if (bullet != nullptr) {
+		bullet->Limbo();
+		bullet->Detonate(at);
+		bullet->Release();
+	}
+	UnInit(); // slot 62
+	return true;
 }
 
 // gamemd 0x7463A0 UnitClass::SetOwningHouse(HouseClass *, bool)

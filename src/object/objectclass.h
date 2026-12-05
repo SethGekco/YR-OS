@@ -154,8 +154,8 @@ public:
 	// (?) The one slot of the interface vtable at +0x08, a thiscall on that
 	// interface pointer with two arguments (ret 8). AbstractClass's entry
 	// (0x410580, vtable 0x7E1F2C) is `xor al, al`: false, nothing done.
-	// UnitClass has its own (0x746100, codes 0x117B and 0x117C: not
-	// converted, MERGE). A jumpjet that climbs out of a war factory or a
+	// UnitClass has its own (0x746100, codes 0x117B and 0x117C, in
+	// src/unit/unitslots13.cpp). A jumpjet that climbs out of a war factory or a
 	// barracks sends 0x117B, 0 through it (0x54BA30). Named by behavior.
 	// gamemd 0x410580 ObjectClass::Receive_Notice(int, int) (?)
 	virtual bool Receive_Notice(int code, int value)

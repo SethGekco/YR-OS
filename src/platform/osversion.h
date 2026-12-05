@@ -33,6 +33,19 @@ public:
 	// The game's object.
 	static OSVersionClass Instance; // 0x887598
 
+	// (?) The version's name with the service pack (0x776F40; no caller
+	// reaches it), in NameBuffer: for Windows 95/98/Me "Windows 95 " when
+	// the version is 4.0, then "Windows 98 " when it is above 4 or 4.10 and
+	// on; for NT "Windows NT 5 " from version 5, then always "Windows NT 4 "
+	// over it (quirk kept: NT is always named 4); the service pack text
+	// appended (strcat). The buffer is not cleared first: a version none of
+	// these name keeps the last name and appends the service pack again
+	// (quirk kept; past the 256 bytes the executable overruns, FIX
+	// OSVersionNameBound stops there). Versions compared signed. Answers
+	// NameBuffer. Wave 26 (w26b12); named by behavior.
+	char const * Name() const;
+	static char NameBuffer[0x100]; // 0xB72F60
+
 	unsigned Major = 0;         // +0x00
 	unsigned Minor = 0;         // +0x04
 	unsigned Build = 0;         // +0x08

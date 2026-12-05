@@ -533,6 +533,23 @@ public:
 	// announcing (`announce` is not passed on).
 	bool SetOwningHouse(HouseClass * house, bool announce) override;
 
+	// (?) The one slot of the interface at +0x08 (a thiscall on the
+	// interface pointer, ret 8; ObjectClass::Receive_Notice). Code 0x117B
+	// for a BalloonHover or JumpJet type (+0xD6A, +0xD94) while the vehicle
+	// has a radio link: the first link is told NotifyUnloaded (slot 157);
+	// then the vehicle heads for its ArchiveTarget (slot 288, true) when it
+	// has one other than its Destination, else its motion is aborted
+	// (AbortMotion) and it scatters from the zero position (slot 93,
+	// ignoring its mission); true. Code 0x117C for a Crashable type
+	// (+0xD95): put on the ground (slot 115, 0), then Explode for a type
+	// that is not BalloonHover, else FireDeathWeapon(0), and UnInit (slot
+	// 62); true. Any other case, whatever the code, while a magnetron holds
+	// the vehicle (IsAttackedByLocomotor, +0x6AD): as AircraftClass's
+	// crash, except that the first bullet carries CrushWarhead (+0xFAC)
+	// and the second C4Warhead (+0xFA8); true. Otherwise false. `value` is
+	// never read. Named by behavior.
+	bool Receive_Notice(int code, int value) override;
+
 	// Slots 309 and 310 (+0x4D4, +0x4D8), an IFV's gunner coming in and
 	// going out. ReceiveGunner: the gunner's temporal weapon at work
 	// (TemporalImUsing) becomes the vehicle's (its Owner the vehicle,

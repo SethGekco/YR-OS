@@ -8735,7 +8735,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x591740	1598	MapRegionClass::RampEast(CellStruct const *, CellStruct const *, int) (?)	converted	src/mapseed/rmgramps.cpp	8	0x5657a0 0x58d070 0x594010 0x5943e0 0x5a6c10 0x5ac230 0x65c780 0x7c5f00	
 0x591d80	1724	MapRegionClass::RampNorth(CellStruct const *, CellStruct const *, int) (?)	converted	src/mapseed/rmgramps.cpp	8	0x5657a0 0x58d070 0x594010 0x5943e0 0x5a6c10 0x5ac230 0x65c780 0x7c5f00	
 0x592440	1700	MapRegionClass::RampWest(CellStruct const *, CellStruct const *, int) (?)	converted	src/mapseed/rmgramps.cpp	8	0x5657a0 0x58d070 0x594010 0x5943e0 0x5a6c10 0x5ac230 0x65c780 0x7c5f00	
-0x592af0	1342	FUN_00592af0	pseudocode		6	0x5657a0 0x58d070 0x594010 0x5943e0 0x5a6c10 0x5ac230	
+0x592af0	1342	MapRegionClass::RampSouthEast(CellStruct const *, CellStruct const *, int) (?)	verified	src/mapseed/rmgramps.cpp	6	0x5657a0 0x58d070 0x594010 0x5943e0 0x5a6c10 0x5ac230	
 0x593030	1303	MapRegionClass::RampNorthEast(CellStruct const *, CellStruct const *, int) (?)	converted	src/mapseed/rmgramps.cpp	6	0x5657a0 0x58d070 0x594010 0x5943e0 0x5a6c10 0x5ac230	
 0x593550	1426	MapRegionClass::RampNorthWest(CellStruct const *, CellStruct const *, int) (?)	converted	src/mapseed/rmgramps.cpp	7	0x42d470 0x5657a0 0x58d070 0x594010 0x5943e0 0x5a6c10 0x5ac230	
 0x593af0	1299	MapRegionClass::RampSouthWest(CellStruct const *, CellStruct const *, int) (?)	converted	src/mapseed/rmgramps.cpp	6	0x5657a0 0x58d070 0x594010 0x5943e0 0x5a6c10 0x5ac230	
@@ -10803,7 +10803,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5fb160	369	GameOptionsClass::Set() (?)	verified	src/game/gameoptionsclass.cpp	7	0x4068e0 0x407150 0x6a4ff0 0x70d180 0x721290 0x752ab0 0x7c5f00	
 0x5fb2e0	38	GameOptionsClass::GetAnimSpeed(int)	verified	src/game/gameoptionsclass.cpp	0		
 0x5fb310	15	GameOptionsClass::Scale_By_Sound_Volume(int) const (?)	verified	src/game/gameoptionsclass.cpp	1	0x7c5f00	
-0x5fb320	3017	FUN_005fb320	pseudocode		22	0x4068e0 0x431b80 0x43ae50 0x4739f0 0x474430 0x48bb40 0x48bb60 0x5256f0 0x5257c0 0x5275c0 0x52ace0 0x533d20 0x538b80 0x5fc120 0x61ef70 0x622b50 0x65ca00 0x65ca80 0x65d190 0x734e60 0x7c8b48 0x7dd0f8	
+0x5fb320	3017	GameOptionsClass::Keyboard_Dialog_Procedure(void *, unsigned, std::uintptr_t, std::intptr_t) (?)	verified	src/game/gameoptionsclass.cpp	22	0x4068e0 0x431b80 0x43ae50 0x4739f0 0x474430 0x48bb40 0x48bb60 0x5256f0 0x5257c0 0x5275c0 0x52ace0 0x533d20 0x538b80 0x5fc120 0x61ef70 0x622b50 0x65ca00 0x65ca80 0x65d190 0x734e60 0x7c8b48 0x7dd0f8	
 0x5fbef0	115	GameOptionsClass::Run_Keyboard_Dialog() (?)	verified	src/game/gameoptionsclass.cpp	5	0x532100 0x622650 0x622720 0x622800 0x623120	
 0x5fbf70	4	GameOptionsClass::GetScrollMethod() (?)	verified	src/game/gameoptionsclass.cpp	0		
 0x5fbf80	125	GameOptionsClass::UnlockMovie(const char *) (?)	verified	src/game/gameoptionsclass.cpp	1	0x7c8d20	
@@ -16881,7 +16881,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7447a0	5	UnitClass::Mission_Attack() (?)	verified	src/unit/unitslots13.cpp	7	0x4cac40 0x4d4dc0 0x5657a0 0x5b3a00 0x65c7e0 0x703590 0x7c5f00	
 0x7447b0	6215	UnitClass::AssignDestination_7447B0(AbstractClass *)	verified	src/unit/unitstate.cpp	7	0x486ff0 0x5657a0 0x56d100 0x56d230 0x56dc20 0x5833f0 0x746000	
 0x746000	254	UnitClass::AStarAttempt(CellStruct const &, CellStruct const &)	verified	src/unit/unitstate.cpp	4	0x42d170 0x5657a0 0x56d100 0x578460	
-0x746100	669	FUN_00746100	pseudocode		7	0x4690b0 0x46b050 0x4df0d0 0x65ae30 0x70d690 0x738680 0x7c5f00	
+0x746100	669	UnitClass::Receive_Notice(int, int) (?)	verified	src/unit/unitslots13.cpp	7	0x4690b0 0x46b050 0x4df0d0 0x65ae30 0x70d690 0x738680 0x7c5f00	
 0x7463a0	83	UnitClass::SetOwningHouse(HouseClass *, bool)	verified	src/unit/unitslots13.cpp	1	0x4dbed0	
 0x746400	22	UnitClass::IsStrange() const	verified	src/unit/unitclass.cpp	0		
 0x746420	188	UnitClass::ReceiveGunner(FootClass *)	verified	src/unit/unitslots13.cpp	1	0x70dc70	
@@ -18187,7 +18187,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x774120	74	WinModemClass::WinModemClass() (?)	verified	src/serial/winmodemclass.cpp	0		
 0x774170	65	WinModemClass::~WinModemClass() (?)	verified	src/serial/winmodemclass.cpp	2	0x4068e0 0x7c8b3d	
 0x7741c0	328	ModemRegistry::Open_Subkey(void *, char const *, bool) (?)	verified	src/lobby/modemregistry.cpp	2	0x7c8b3d 0x7c8d20	
-0x774310	241	FUN_00774310	pseudocode		1	0x7741c0	
+0x774310	241	ModemRegistry::Friendly_Name(char *, int) (?)	verified	src/lobby/modemregistry.cpp	1	0x7741c0	
 0x774410	603	WinModemClass::Serial_Port_Open(char *, int, int, int, int) (?)	verified	src/serial/winmodemclass.cpp	2	0x4068e0 0x7754d0	
 0x774670	323	WinModemClass::Enter_Failsafe_Mode() (?)	verified	src/serial/winmodemclass.cpp	2	0x4068e0 0x7754d0	
 0x7747c0	218	WinModemClass::Leave_Failsafe_Mode() (?)	verified	src/serial/winmodemclass.cpp	2	0x4068e0 0x7754d0	
@@ -18233,26 +18233,26 @@ address	size	name	status	file	callee_count	callees	seam
 0x776490	214	FUN_00776490	pseudocode		0		
 0x776570	246	FUN_00776570	pseudocode		0		
 0x776670	209	FUN_00776670	pseudocode		1	0x776490	
-0x776750	88	FUN_00776750	pseudocode		0		
-0x7767b0	62	FUN_007767b0	pseudocode		0		
-0x7767f0	138	FUN_007767f0	pseudocode		1	0x727cf0	
+0x776750	88	TreeView::Item_Expanding(void *, Notify const *, int, int) (?)	verified	src/ui/treeviewhelpers.cpp	0		
+0x7767b0	62	TreeView::Begin_Label_Edit(void *, char *, unsigned) (?)	verified	src/ui/treeviewhelpers.cpp	0		
+0x7767f0	138	TreeView::End_Label_Edit(DisplayInfo const *) (?)	verified	src/ui/treeviewhelpers.cpp	1	0x727cf0	
 0x776880	28	UI::Help_Popup(HELPINFO *) (?)	verified	src/ui/ui.cpp	0		
 0x7768a0	72	UI::Help_Context_Menu(HWND) (?)	verified	src/ui/ui.cpp	0		
 0x7768f0	369	FUN_007768f0	pseudocode		2	0x5276d0 0x5295f0	
 0x776a70	201	FUN_00776a70	pseudocode		1	0x5276d0	
 0x776b40	398	FUN_00776b40	pseudocode		2	0x5275c0 0x529560	
 0x776cd0	98	FUN_00776cd0	pseudocode		1	0x5275c0	
-0x776d40	56	FUN_00776d40	pseudocode		0		
+0x776d40	56	WindowPlacement::Key_Name(char const *, int) (?)	verified	src/ui/windowplacement.cpp	0		
 0x776d80	143	Game::OnWindowMoving(tagRECT*)	verified	src/shell/gamewindow.cpp	0		
 0x776e10	84	ComboData::Find(HWND, int, int) (?)	verified	src/ui/combodata.cpp	0		
 0x776e70	48	Game::ReleaseOrCaptureMouse(void *, unsigned short) (?)	verified	src/shell/gamewindow.cpp	0		
 0x776ea0	1	FUN_00776ea0	pseudocode		0		
 0x776eb0	139	OSVersionClass::OSVersionClass() (?)	verified	src/platform/osversion.cpp	0		
-0x776f40	46	FUN_00776f40	pseudocode		0		
-0x776f70	227	FUN_00776f70	pseudocode		0		
+0x776f40	46	OSVersionClass::Name() const (?)	verified	src/platform/osversion.cpp	0		
+0x776f70	227	OSVersionClass::Name() const (no function starts there: part of 0x776F40)	verified	src/platform/osversion.cpp	0		
 0x777060	27	UI::CenterWindow(HWND)	verified	src/ui/ui.cpp	1	0x777080	
 0x777080	218	Game::CenterWindowIn(HWND, HWND)	verified	src/shell/gamewindow.cpp	0		
-0x777160	75	FUN_00777160	pseudocode		0		
+0x777160	75	Touch_Pages(void const *, int) (?)	verified	src/runtime/touchpages.cpp	0		
 0x7771b0	23	FUN_007771b0	converted	src/game/initialvalues.h	0		
 0x7771d0	40	FUN_007771d0	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x777200	19	FUN_00777200	converted	src/game/initialvalues.cpp	0		
@@ -18267,7 +18267,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x777370	15	FUN_00777370	converted	src/game/initialvalues.h	0		
 0x777380	18	FUN_00777380	converted	src/game/initialvalues.h	0		
 0x7773a0	26	FUN_007773a0	converted	src/game/initialvalues.h	0		
-0x7773c0	85	FUN_007773c0	pseudocode		3	0x4068e0 0x407020 0x5bf500	
+0x7773c0	85	MainWindow::Focus_Loss() (?)	verified	src/shell/mainwindow.cpp	3	0x4068e0 0x407020 0x5bf500	
 0x777420	412	MainWindow::Focus_Restore() (?)	verified	src/shell/mainwindow.cpp	6	0x4068e0 0x407040 0x4bb000 0x4f42f0 0x5bf500 0x775b10	
 0x7775c0	1213	MainWindow::Main_Window_Procedure(HWND, unsigned, WPARAM, LPARAM)	converted	src/shell/mainwindow.cpp	17	0x4068e0 0x407020 0x4f4780 0x533f50 0x54f790 0x5bf500 0x5c0980 0x5c09a0 0x6930a0 0x6a70e0 0x724000 0x774070 0x776d80 0x777420 0x778030 0x7b8960 0x7ca405	
 0x777ac0	109	BuildInfo::Date(char *, int) (?)	verified	src/game/buildinfo.cpp	1	0x7c8ef4	
@@ -18373,47 +18373,47 @@ address	size	name	status	file	callee_count	callees	seam
 0x77b8d0	22	FUN_0077b8d0	verified	src/game/initialvalues.cpp	2	0x7b4620 0x7c978a	
 0x77b8f0	10	g_b73ae0 exit routine (?)	verified	src/game/initialvalues.cpp	1	0x7b46f0	
 0x77b900	29	WOL::Servers initializer (?)	verified	src/wol/lists.cpp	1	0x7c978a	
-0x77b920	23	FUN_0077b920	pseudocode		1	0x7c8b3d	
+0x77b920	23	WOL::Servers exit routine (?)	verified	src/wol/lists.cpp	1	0x7c8b3d	
 0x77b940	29	WOL::LobbyChannels initializer (?)	verified	src/wol/lists.cpp	1	0x7c978a	
-0x77b960	23	FUN_0077b960	pseudocode		1	0x7c8b3d	
+0x77b960	23	WOL::LobbyChannels exit routine (?)	verified	src/wol/lists.cpp	1	0x7c8b3d	
 0x77b980	29	WOL::Channels initializer (?)	verified	src/wol/lists.cpp	1	0x7c978a	
-0x77b9a0	23	FUN_0077b9a0	pseudocode		1	0x7c8b3d	
+0x77b9a0	23	WOL::Channels exit routine (?)	verified	src/wol/lists.cpp	1	0x7c8b3d	
 0x77b9c0	29	WOL::Users initializer (?)	verified	src/wol/lists.cpp	1	0x7c978a	
-0x77b9e0	23	FUN_0077b9e0	pseudocode		1	0x7c8b3d	
+0x77b9e0	23	WOL::Users exit routine (?)	verified	src/wol/lists.cpp	1	0x7c8b3d	
 0x77ba00	29	WOL::ChannelListRequests initializer (?)	verified	src/wol/lists.cpp	1	0x7c978a	
-0x77ba20	23	FUN_0077ba20	pseudocode		1	0x7c8b3d	
+0x77ba20	23	WOL::ChannelListRequests exit routine (?)	verified	src/wol/lists.cpp	1	0x7c8b3d	
 0x77ba40	148	WOL::TournamentLadders initializer (?)	verified	src/session/wol.cpp	1	0x7c978a	
-0x77bae0	302	FUN_0077bae0	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77bae0	302	WOL::TournamentLadders exit routine (?)	verified	src/session/wol.cpp	2	0x7b46f0 0x7c8b3d	
 0x77bc10	148	WOL::QuickLadders initializer (?)	verified	src/wol/flowinit.cpp	1	0x7c978a	
-0x77bcb0	302	FUN_0077bcb0	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77bcb0	302	WOL::QuickLadders exit routine (?)	verified	src/wol/flowinit.cpp	2	0x7b46f0 0x7c8b3d	
 0x77bde0	148	WOL::Ladders initializer (?)	verified	src/session/wol.cpp	1	0x7c978a	
-0x77be80	302	FUN_0077be80	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77be80	302	WOL::Ladders exit routine (?)	verified	src/session/wol.cpp	2	0x7b46f0 0x7c8b3d	
 0x77bfb0	148	WOL::Highscores initializer (?)	verified	src/wol/dictionaries.cpp	1	0x7c978a	
-0x77c050	302	FUN_0077c050	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77c050	302	WOL::Highscores exit routine (?)	verified	src/wol/dictionaries.cpp	2	0x7b46f0 0x7c8b3d	
 0x77c180	148	WOL::Teams initializer (?)	verified	src/wol/dictionaries.cpp	1	0x7c978a	
-0x77c220	302	FUN_0077c220	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77c220	302	WOL::Teams exit routine (?)	verified	src/wol/dictionaries.cpp	2	0x7b46f0 0x7c8b3d	
 0x77c350	29	WOL::TeamQueries initializer (?)	verified	src/wol/lists.cpp	1	0x7c978a	
-0x77c370	62	FUN_0077c370	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77c370	62	WOL::TeamQueries exit routine (?)	verified	src/wol/lists.cpp	2	0x7b46f0 0x7c8b3d	
 0x77c3b0	148	WOL::Locales initializer (?)	verified	src/wol/dictionaries.cpp	1	0x7c978a	
-0x77c450	302	FUN_0077c450	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77c450	302	WOL::Locales exit routine (?)	verified	src/wol/dictionaries.cpp	2	0x7b46f0 0x7c8b3d	
 0x77c580	29	WOL::LocaleQueries initializer (?)	verified	src/wol/lists.cpp	1	0x7c978a	
-0x77c5a0	62	FUN_0077c5a0	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77c5a0	62	WOL::LocaleQueries exit routine (?)	verified	src/wol/lists.cpp	2	0x7b46f0 0x7c8b3d	
 0x77c5e0	29	WOL::BattlesB73BD8 initializer (?)	verified	src/wol/lobbyscreen.cpp	1	0x7c978a	
-0x77c600	62	FUN_0077c600	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77c600	62	WOL::BattlesB73BD8 exit routine (?)	verified	src/wol/lobbyscreen.cpp	2	0x7b46f0 0x7c8b3d	
 0x77c640	29	WOL::BattlesB736F8 initializer (?)	verified	src/wol/lobbyscreen.cpp	1	0x7c978a	
-0x77c660	62	FUN_0077c660	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77c660	62	WOL::BattlesB736F8 exit routine (?)	verified	src/wol/lobbyscreen.cpp	2	0x7b46f0 0x7c8b3d	
 0x77c6a0	29	WOL::BattlesB76B00 initializer (?)	verified	src/wol/lobbyscreen.cpp	1	0x7c978a	
-0x77c6c0	62	FUN_0077c6c0	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77c6c0	62	WOL::BattlesB76B00 exit routine (?)	verified	src/wol/lobbyscreen.cpp	2	0x7b46f0 0x7c8b3d	
 0x77c700	29	WOL::BattlesB76510 initializer (?)	verified	src/wol/lobbyscreen.cpp	1	0x7c978a	
-0x77c720	62	FUN_0077c720	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77c720	62	WOL::BattlesB76510 exit routine (?)	verified	src/wol/lobbyscreen.cpp	2	0x7b46f0 0x7c8b3d	
 0x77c760	29	WOL::BattlesB73AE8 initializer (?)	verified	src/wol/lobbyscreen.cpp	1	0x7c978a	
-0x77c780	62	FUN_0077c780	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77c780	62	WOL::BattlesB73AE8 exit routine (?)	verified	src/wol/lobbyscreen.cpp	2	0x7b46f0 0x7c8b3d	
 0x77c7c0	29	WOL::BattlesB77820 initializer (?)	verified	src/wol/lobbyscreen.cpp	1	0x7c978a	
-0x77c7e0	62	FUN_0077c7e0	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77c7e0	62	WOL::BattlesB77820 exit routine (?)	verified	src/wol/lobbyscreen.cpp	2	0x7b46f0 0x7c8b3d	
 0x77c820	29	WOL::BattlesB73708 initializer (?)	verified	src/wol/lobbyscreen.cpp	1	0x7c978a	
-0x77c840	62	FUN_0077c840	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77c840	62	WOL::BattlesB73708 exit routine (?)	verified	src/wol/lobbyscreen.cpp	2	0x7b46f0 0x7c8b3d	
 0x77c880	29	WOL::BattlesB76188 initializer (?)	verified	src/wol/lobbyscreen.cpp	1	0x7c978a	
-0x77c8a0	62	FUN_0077c8a0	pseudocode		2	0x7b46f0 0x7c8b3d	
+0x77c8a0	62	WOL::BattlesB76188 exit routine (?)	verified	src/wol/lobbyscreen.cpp	2	0x7b46f0 0x7c8b3d	
 0x77c8e0	29	WOL::Buddies initializer (?)	verified	src/wol/lists.cpp	1	0x7c978a	
 0x77c900	62	FUN_0077c900	pseudocode		2	0x7b46f0 0x7c8b3d	
 0x77c940	29	WOL::BuddyFinds initializer (?)	verified	src/wol/lists.cpp	1	0x7c978a	

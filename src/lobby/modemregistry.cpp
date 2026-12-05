@@ -106,6 +106,39 @@ void * ModemRegistry::Open_Subkey(void * key, char const * name, bool close)
 	return nullptr;
 }
 
+// gamemd 0x774310 ModemRegistry::Friendly_Name(char *, int) (?)
+bool ModemRegistry::Friendly_Name(char * buffer, int size)
+{
+	unsigned char data[0x100];
+	unsigned length = 0x100;
+	void * key = Open_Subkey(Local_Machine(), "Enum", false); // 0x7741C0; 0x82CD38
+	if (key == nullptr) {
+		return false;
+	}
+	key = Open_Subkey(key, "Root", true); // 0x8497D4
+	if (key == nullptr) {
+		return false;
+	}
+	key = Open_Subkey(key, "Modem", true); // 0x82CECC
+	if (key == nullptr) {
+		return false;
+	}
+	key = Open_Subkey(key, "0000", true); // 0x8497CC
+	if (key == nullptr) {
+		return false;
+	}
+	if (RegistryKeys::Query_Value(key, "FriendlyName", nullptr, data, &length) != 0) { // 0x7E1008; 0x8497BC
+		RegistryKeys::Close_Key(key); // 0x7E1004
+		return false;
+	}
+	RegistryKeys::Close_Key(key);
+	// The smaller as signed ints (jge); a negative `size` would be copied as
+	// a huge unsigned count (rep movs), as the executable does.
+	int const count = size < static_cast<int>(length) ? size : static_cast<int>(length);
+	std::memcpy(buffer, data, static_cast<unsigned>(count)); // rep movsd, rep movsb
+	return true;
+}
+
 // gamemd 0x5BB580 ModemRegistry::Find_Key_With_Value(void *, char const *, char const *) (?)
 void * ModemRegistry::Find_Key_With_Value(void * key, char const * valueName, char const * value)
 {

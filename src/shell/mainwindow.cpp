@@ -286,8 +286,9 @@ void MainWindow::Create(void * instance, int show, int width, int height)
 	Platform::Set_Cursor(Platform::Load_Cursor(Game::hInstance, 0x68)); // loaded again
 }
 
-// The focus lost (0x7773C0; not in the ledger: no marker). See
-// shell/mainwindow.h.
+// The focus lost. See shell/mainwindow.h. The last call is a tail jump
+// (jmp [edx+0x14]) through the mouse read again.
+// gamemd 0x7773C0 MainWindow::Focus_Loss() (?)
 void MainWindow::Focus_Loss()
 {
 	Debug::Log("Focus_Loss()\n"); // 0x849E94

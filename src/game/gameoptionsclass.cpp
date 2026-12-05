@@ -723,8 +723,10 @@ int GameOptionsClass::Scale_By_Sound_Volume(int value) const
 	return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(value), static_cast<double>(SoundVolume))); // +0x38
 }
 
-// ---- Wave 24d: the keyboard dialog's procedure (0x5FB320, about 3 KB; not
-// in the ledger, no marker; read from the disassembly).
+// ---- Wave 24d: the keyboard dialog's procedure (0x5FB320, about 3 KB; read
+// from the disassembly; checked against the pseudocode and marked in wave
+// 26). The executable has Game_Key, Hotkey_Word and the hot keys' table
+// work (Is_Present, operator[], Remove_Index, Add_Index) in line.
 
 int GameOptionsClass::LastKeyboardCategory = -1; // 0x832D8C
 
@@ -767,6 +769,7 @@ void Set_Text(void * dialog, int id, WideChar const * text)
 
 } // namespace
 
+// gamemd 0x5FB320 GameOptionsClass::Keyboard_Dialog_Procedure(void *, unsigned, std::uintptr_t, std::intptr_t) (?)
 std::intptr_t GameOptionsClass::Keyboard_Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {

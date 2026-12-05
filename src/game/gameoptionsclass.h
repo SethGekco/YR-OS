@@ -167,8 +167,8 @@ public:
 	// behavior.
 	bool Run_Keyboard_Dialog();
 
-	// (?) The keyboard dialog's procedure (0x5FB320, a __stdcall DLGPROC the
-	// ledger does not list; converted in wave 24d without a marker).
+	// (?) The keyboard dialog's procedure (0x5FB320, a __stdcall DLGPROC no
+	// code calls; converted in wave 24d, marked in wave 26).
 	// StandardWndProc first, its answer when not 0; the answer word
 	// Run_Keyboard_Dialog waits on is the dialog's DWL_USER. 0x497 fills
 	// the categories (0x467: the combo 0x4C7 refilled from

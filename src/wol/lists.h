@@ -176,10 +176,9 @@ struct List
 		return true;
 	}
 
-	// The globals' atexit destructors (0x77B9E0, 0x77C370, 0x77C5A0,
-	// 0x77C900; not ledger functions: each element destroyed, Count 0, the
-	// block freed) are left out: a List stays trivially destructible, its
-	// block freed by whoever owns it (the process exit for the globals).
+	// The globals' atexit destructors (each element destroyed, Count 0,
+	// the block freed) are GlobalList's (below, wave 26); a List itself
+	// stays trivially destructible, its block freed by whoever owns it.
 
 private:
 	void Regrow()
@@ -201,9 +200,35 @@ private:
 	}
 };
 
+// (?) A List the executable keeps as a global (wave 26, w26b12): its
+// atexit destructor destroys each element (~Wstring 0x7B46F0 for a
+// Wstring, nothing for the others: no loop is emitted), sets Count to 0
+// and frees the block (operator delete 0x7C8B3D, also of null); Items and
+// Capacity keep their values. A test that stages a global with a block of
+// its own leaves Items null and Count 0. Not copied; a List can be
+// assigned to it (the base's assignment, the block not freed). Named by
+// behavior.
+template<class T>
+struct GlobalList : List<T>
+{
+	GlobalList() = default;
+	GlobalList(GlobalList const &) = delete;
+	GlobalList & operator=(GlobalList const &) = delete;
+	using List<T>::operator=;
+
+	~GlobalList()
+	{
+		for (int index = 0; index < this->Count; ++index) {
+			this->Items[index].~T(); // ~Wstring (0x7B46F0) called directly
+		}
+		this->Count = 0;
+		::operator delete(static_cast<void *>(this->Items)); // 0x7C8B3D
+	}
+};
+
 // (?) The users the chat object last listed (0xB77900; zeroed by the
 // start-up initializer 0x77B9C0). Named by behavior.
-extern List<TUser> Users; // 0xB77900
+extern GlobalList<TUser> Users; // 0xB77900
 
 // (?) The player's buddies' names (0xB73AA8; zeroed by the start-up
 // initializer 0x77C8E0). Shows_Talk_From reads it. Named by behavior.
@@ -213,8 +238,8 @@ extern List<Wstring> Buddies; // 0xB73AA8
 // asks the chat object for, at most ten at a time from the back (zeroed
 // by the start-up initializers 0x77C350 and 0x77C580), and the times it
 // last asked (0xB76180, 0xB7617C). Named by behavior.
-extern List<Wstring> TeamQueries;   // 0xB777A0
-extern List<Wstring> LocaleQueries; // 0xB765F8
+extern GlobalList<Wstring> TeamQueries;   // 0xB777A0
+extern GlobalList<Wstring> LocaleQueries; // 0xB765F8
 extern int LastTeamQueryTime;       // 0xB76180
 extern int LastLocaleQueryTime;     // 0xB7617C
 
@@ -228,23 +253,23 @@ extern List<Wstring> BuddyFinds; // 0xB76980
 // records; zeroed by the start-up initializer 0x77B900, its atexit
 // destructor 0x77B920 not converted): the server list's sink fills it,
 // the login picks ServerIndex from it. Named by behavior. (Wave 23w.)
-extern List<TServer> Servers; // 0xB778D8
+extern GlobalList<TServer> Servers; // 0xB778D8
 
 // (?) The channel list types asked of the chat object, oldest first
 // (0xB76520; zeroed by the start-up initializer 0x77BA00):
 // Request_Channel_List appends; the chat sink's OnChannelList (0x7AA870,
 // not converted) reads them. Named by behavior.
-extern List<int> ChannelListRequests; // 0xB76520
+extern GlobalList<int> ChannelListRequests; // 0xB76520
 
 // (?) The channels the chat object last listed (0xB76AE0, TChannel
 // elements of 0x10C bytes; zeroed by the start-up initializer 0x77B980).
 // Refresh_Channel_List shows them. Named by behavior.
-extern List<TChannel> Channels; // 0xB76AE0
+extern GlobalList<TChannel> Channels; // 0xB76AE0
 
 // (?) The quick lobbies the chat object listed (0xB73E10; zeroed by the
 // start-up initializer 0x77B940); WOL::LobbyNames follows it in the
 // executable. Choose_Best_Lobby picks from them. Named by behavior.
-extern List<TChannel> LobbyChannels; // 0xB73E10
+extern GlobalList<TChannel> LobbyChannels; // 0xB73E10
 
 // (?) The copy First_Flagged_User leaves (0xB777B0, 0x6C bytes). Named by
 // behavior.

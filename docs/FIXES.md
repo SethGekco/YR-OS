@@ -1257,3 +1257,6 @@ commented at the function as "Modelling:".
 | 0x5CDB90 | MapSelect::Page_Text (MapSelectPageTextLineBreak) | src/shell/mapselectrun.cpp | the executable never steps past a line break and loops on it for ever | this passes it. |
 | 0x5DAB80 | Game::Name_CRC (NameCRCNarrowBound) | src/session/framecrc.cpp | the executable copies the name into its 80-byte buffer unbounded | this keeps the first 79 characters. |
 | 0x5B9C90 | ModemHost::Select_Random_Map (ModemRandomMapNoInstance) | src/ipx/modemlobby.cpp | the executable copies the file name into the scenario object unchecked (null before one is made) | this passes it over then. |
+| 0x776F40 | OSVersionClass::Name const (OSVersionNameBound) | src/platform/osversion.cpp | the executable appends without a bound and overruns the 256 bytes when called again for a version none of the names fits | this stops at the end of the buffer. |
+| 0x776750 | TreeView::Item_Expanding (TreeExpandImageGarbage) | src/ui/treeviewhelpers.cpp | the executable sends the two images as the stack left them for an action other than 1 or 2; 0 here. | (see the comment at the function) |
+| 0x776D40 | WindowPlacement::Key_Name (WindowKeyNameBound) | src/ui/windowplacement.cpp | the executable writes the whole text into its 32 bytes | this stops at the 32. |

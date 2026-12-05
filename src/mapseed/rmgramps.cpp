@@ -290,6 +290,49 @@ bool MapRegionClass::RampWest(CellStruct const * from, CellStruct const * to, in
 	return true;
 }
 
+// gamemd 0x592AF0 MapRegionClass::RampSouthEast(CellStruct const *, CellStruct const *, int) (?)
+bool MapRegionClass::RampSouthEast(CellStruct const * from, CellStruct const * to, int other)
+{
+	// `from` south west, `to` north east: the ramp goes down to the south
+	// and the east round the corner. No caller (PlaceRamp calls
+	// RampNorthEast with these ends).
+	int const wide = to->X - from->X;
+	int const tall = from->Y - to->Y;
+	if (wide < 3 || tall < 3) {
+		return false;
+	}
+	RectangleStruct rect{from->X - 2, to->Y - 2, wide + 10, tall + 10};
+	if (!CanTakeRect(&rect, other)) { // 0x594010
+		return false;
+	}
+	// The first three claims write the grid record in line (the same as
+	// RMG::SetRegion, 0x58D070, which the last two call).
+	Claim(rect.X, rect.X + rect.Width, from->Y + 1, from->Y + 8, other, nullptr);
+	Claim(to->X + 1, to->X + 8, rect.Y, rect.Y + rect.Height, other, nullptr);
+	Claim(from->X, from->X + 1, from->Y - 1, from->Y + 1, ArrayIndex, this);
+	// Quirk kept: the north-east end's two cells are taken on the row
+	// to->X, not to->Y (movsx esi, [to+0]).
+	Claim(to->X - 1, to->X + 1, to->X, to->X + 1, ArrayIndex, this);
+	Claim(from->X + 1, to->X, to->Y + 1, from->Y, ArrayIndex, this);
+	int const pieces = IsometricTileTypeClass::SlopeSetPieces; // 0xABC1F8
+	RMG::PlaceTile(pieces, *from, other, Level); // 0x5A6C10
+	RMG::PlaceTile(pieces + 3, *to, other, Level);
+	for (int j = 0; j < 4; ++j) {
+		RampCell0(At(to->X + j, from->Y + j), Level - j - 1, 7, 6);
+	}
+	for (int j = 0; j < 4; ++j) {
+		for (int i = 0; i < (to->X - from->X) - 3 + j; ++i) {
+			RampCell0(At(from->X + 3 + i, from->Y + j), Level - j - 1, 4, 3);
+		}
+	}
+	for (int j = 0; j < 4; ++j) {
+		for (int i = 0; i < (from->Y - to->Y) - 3 + j; ++i) {
+			RampCell0(At(to->X + j, to->Y + 3 + i), Level - j - 1, 3, 2);
+		}
+	}
+	return true;
+}
+
 // gamemd 0x593030 MapRegionClass::RampNorthEast(CellStruct const *, CellStruct const *, int) (?)
 bool MapRegionClass::RampNorthEast(CellStruct const * from, CellStruct const * to, int other)
 {
