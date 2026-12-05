@@ -500,8 +500,8 @@ std::intptr_t Three_Button_Proc(void * dialog, unsigned message, std::uintptr_t 
 // SetOption(0). Named by behavior; nothing in the executable calls it.
 void Reset_Movie_Options();
 
-// The menus' procedures Select_Game runs (not in the ledger: no
-// markers). Each writes the menu's answer through the dialog's DWL_USER:
+// The menus' procedures Select_Game runs (each under its marker in
+// game/selectgame.cpp). Each writes the menu's answer through the dialog's DWL_USER:
 // - the single player menu (0x52D640, dialog 0x100): StandardWndProc's
 //   answer when it is not 0; WM_PAINT sends 0x4F0 to the title picture
 //   (0x71A); WM_COMMAND from 0x688 answers 8 (a new campaign), 0x689 9

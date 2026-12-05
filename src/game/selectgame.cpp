@@ -620,8 +620,10 @@ void Campaign_Menu_Release(void * dialog, std::intptr_t lParam)
 
 } // namespace
 
-// The campaign menu (0x52EC00, a __stdcall DLGPROC, dialog 0x94; not in
-// the ledger: no marker). See game/init.h.
+// The campaign menu (a __stdcall DLGPROC, dialog 0x94; Select_Game passes
+// it to UI::BeginDialog). See game/init.h. Checked against the disassembly
+// in wave 26 (w26c05).
+// gamemd 0x52EC00 Game::Campaign_Menu_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
 std::intptr_t Game::Campaign_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50

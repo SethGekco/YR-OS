@@ -1686,6 +1686,24 @@ public:
 	// grow. An index past the count writes there and counts one more.
 	static void InsertBaseNode(DynamicVectorClass<BaseNodeClass> & nodes, BaseNodeClass const & node, int after);
 
+	// (?) Plans the naval yard of node `nodeIndex` of the base plan (wave
+	// 26, w26c05; no caller in the executable reaches it): from the base's
+	// cell (BaseCenter, or BaseSpawnCell while that is the zero cell), a
+	// map with no water zone of 3,000 water cells or more, no spot within
+	// 25 rings for the side's first BuildNavalYard type (its foundation
+	// plus one each way), or no harvester way of at most 25 cells from
+	// the land next to the base to the land next to a spot, takes the
+	// node out of the plan and clears NodeLogic_1F0. Otherwise the spots
+	// go by the path estimate to the land next to them (AttemptPath)
+	// times their count plus their index; a "HARV" made for the search
+	// tries them in that order (the first that has a way wins) and is
+	// deleted. Along the way, from its last step onto a base-spacing cell
+	// of this house (or from its start), every fourth cell from the third
+	// gets a node of the side's first BuildDummy type before the yard's,
+	// and the yard's node gets the spot. See housebaseplan.cpp for the
+	// quirks. Named by behavior.
+	void PlanNavalYard(int nodeIndex);
+
 	// Wave 25b, the code between the functions (house/housegaps.cpp): the
 	// functions no analysis had made, most of them reached by no caller.
 

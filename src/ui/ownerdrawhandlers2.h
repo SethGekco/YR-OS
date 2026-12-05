@@ -112,4 +112,57 @@ struct DeleteItemStruct
 // The rest (and most of the above afterwards) goes to the stock procedure.
 std::intptr_t ListBoxHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
+// (?) The text the combo box's WM_PAINT draws (0xAC18F8, 0x100
+// characters; only ComboBoxHandlerProc uses it): the selected item's text,
+// cut with "..." to the box. The executable's cutting can write two
+// characters past its end, over AltDisabledTextColor (0xAC1AF8); the two
+// characters after the 0x100 stand for that colour's two halves while it
+// cuts (see FIX ComboBoxTextOverrun). Named by behavior.
+extern WideChar ComboBoxText[0x100 + 2];
+
+// The owner-drawn combo box (0x617250; RegisterChildControlProc's type 3).
+// Its element keeps the open drop window (ComboDropWindow, +0xF4), the
+// selection (+0xF8, -1 none), whether item colours are shown (+0xCC, a
+// byte), the alternate look (+0xCD, a byte), the most rows the drop window
+// shows (+0xD0, 0 for no limit), 50 item colours (+0x110, COLORREFs, -1
+// none) and ComboHeightsSet (+0x1C). Items' data are nodes of the
+// element's list (+0x34), as the list box's: the item's wide text, whether
+// it was given wide and the caller's value; the stock procedure
+// (DialogProcs) keeps the items and their nodes. A window not in Dialogs
+// goes to the stock procedure. The messages:
+// - WM_PAINT: the control's picture of the parent's picture under it made
+//   and darkened the first time (+0xC8, CacheSurface), the dimmed
+//   background and a blend over the box's top 0x18 rows, a bevelled
+//   border, the drop arrow (pressed while dropped), the box blended again
+//   when disabled; for a drop-down list the selected item's text
+//   (ComboBoxText, cut with "..." to the client width less 0x14) on its
+//   colour's fill when item colours are shown; the window validated; 0.
+// - WM_LBUTTONDOWN and WM_LBUTTONDBLCLK: GUIComboOpenSound, and a click
+//   right of the client width less 0x14 posts CB_SHOWDROPDOWN to open or
+//   close the drop window; 0.
+// - CB_SHOWDROPDOWN: wParam 0 closes the drop window (the dialog told
+//   with 0x4A9, the window destroyed, its picture and entry in Dialogs
+//   freed); otherwise one is made under the box ("ComboDropWin", as high
+//   as the items, at most the rows of +0xD0 and the space left in the
+//   parent, in whole items), put in Dialogs and SessionIpb, told 0x7E8,
+//   brought up by 0x4A9, given the capture and shown; 1.
+// - CB_GETCURSEL and CB_SETCURSEL keep +0xF8 (setting it gives the box the
+//   item's text through 0x4B2 or 0x4B4); CB_GETITEMDATA, CB_SETITEMDATA
+//   (and the list box's 0x199, 0x19A): the node's Value; 0x4BB/0x4BC and
+//   0x4C1/0x4C2 a narrow or wide text inserted or added, 0x4BD/0x4C3 the
+//   item's text narrow or wide, CB_GETLBTEXTLEN its length, 0x4D0 whether
+//   it was wide; 0x4B8-0x4BA and 0x4BE-0x4C0 find an item from wParam by a
+//   narrow or wide text (prefix, whole, prefix and select).
+// - 0x497 sets the item heights from the font and clears the selection
+//   and the colours; 0x498 sets an item's colour, 0x4DD shows the colours,
+//   0x4DE sets the rows, 0x4F1 the alternate look; 0x4E8 asks the drop
+//   window for the item at a point; 0x4DA and 0x4DB go to the parent too.
+// - WM_SETFOCUS, the text messages and CB_LIMITTEXT (EM_LIMITTEXT) of a box
+//   that is not a drop-down list go to its "listbox" children (the edit's
+//   stand-in); its EN_CHANGE is told to the parent as CBN_EDITCHANGE.
+// - WM_DESTROY closes the drop window, WM_DELETEITEM frees the node,
+//   WM_ERASEBKGND answers 0.
+// The rest goes to the stock procedure.
+std::intptr_t ComboBoxHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
 } // namespace OwnerDraw

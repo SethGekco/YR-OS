@@ -91,7 +91,7 @@ start	end	bytes	after	name	status
 0x5020e8	0x502100	20	0x501ac0	HouseClass::RandomCellInZone(CellStruct *, int) (?)	verified
 0x502a55	0x502a80	38	0x5025f0	HouseClass::RegisterLoss(TechnoClass*, bool)	verified
 0x502d0c	0x502d30	34	0x502a80	HouseClass::RegisterGain(TechnoClass*, bool)	verified
-0x504c3e	0x504c40	2	0x5048a0	FUN_005048a0	pseudocode
+0x504c3e	0x504c40	2	0x5048a0	HouseClass::PlanNavalYard(int) (?)	verified
 0x505489	0x5054b0	27	0x505360	HouseClass::AllPrerequisitesAvailable(TechnoTypeClass const*, DynamicVectorClass<BuildingTypeClass*> const&, int) const	verified
 0x5092a9	0x5093c0	253	0x509140	HouseClass::Update_FactoriesQueues(AbstractType, bool, BuildCat)	verified
 0x5098dc	0x5098f0	16	0x509700	HouseClass::UpdateAIState(AbstractType) (?)	verified
@@ -173,7 +173,7 @@ start	end	bytes	after	name	status
 0x6153c2	0x6153e0	21	0x615390	FUN_00615390	pseudocode
 0x616301	0x6163a0	159	0x6153e0	OwnerDraw::StaticHandler(HWND, UINT, WPARAM, LPARAM)	verified
 0x616911	0x616980	104	0x6163a0	OwnerDraw::CheckBoxButtonHandler	pseudocode
-0x618bb4	0x618d40	393	0x617250	OwnerDraw::ComboBoxHandler	pseudocode
+0x618bb4	0x618d40	393	0x617250	OwnerDraw::ComboBoxHandler(HWND, UINT, WPARAM, LPARAM)	verified
 0x619e7e	0x619e80	2	0x618d40	OwnerDraw::ListBoxHandler(HWND, UINT, WPARAM, LPARAM)	verified
 0x61b52e	0x61b530	2	0x618d40	OwnerDraw::ListBoxHandler(HWND, UINT, WPARAM, LPARAM)	verified
 0x61bbf8	0x61c690	2694	0x618d40	OwnerDraw::ListBoxHandler(HWND, UINT, WPARAM, LPARAM)	verified

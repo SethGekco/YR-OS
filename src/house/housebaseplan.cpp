@@ -3,6 +3,7 @@
 
 #include "house/houseclass.h"
 
+#include "astar/astarclass.h"
 #include "base/baseclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -18,6 +19,8 @@
 #include "runtime/qsort.h"
 #include "runtime/structures.h"
 #include "scenario/scenarioclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
 
 #include <cstdlib>
 #include <vector>
@@ -1008,4 +1011,197 @@ void HouseClass::InsertBaseNode(DynamicVectorClass<BaseNodeClass> & nodes, BaseN
 	}
 	nodes.Items[after + 1] = node;
 	++nodes.Count;
+}
+
+// The naval yard's planning (wave 26, w26c05). The frame of 0x5048A0 holds
+// the path finder's facings in 0x2000 bytes (2,048 words).
+namespace {
+
+// The ways the planner asks the path finder for: at most this long.
+int const NavalYardMostSteps = 25;
+
+// Quirk: the facings buffer of the executable is 2,048 words of its frame,
+// and the path finder writes a path's facings unbounded (a found path is at
+// most 10,000 cells deep, the search's own limit): a longer path runs over
+// the frame (the saved registers, the return address and the node index),
+// which C++ cannot reproduce. The buffer here holds the longest path. A
+// path that long is longer than NavalYardMostSteps and passed over, so
+// both builds go on the same way.
+int const NavalYardFacingWords = 10001;
+
+// The search's cell near `position` (NearByLocation 0x56DC20) as 0x5048A0
+// asks it: a 1 x 1 space for a tracked mover (SpeedType 0) in `zone` of
+// MovementZone Normal, bridges allowed, the nearest to the zero cell taken
+// as no preference.
+CellStruct NavalNearBy(CellStruct const & position, int zone)
+{
+	CellStruct const noCell{0, 0}; // the frame's cell, zeroed before each call
+	CellStruct found{};
+	return *MapClass::Instance.NearByLocation(found, position, 0, zone, MovementZone::Normal, false, 1, 1, false,
+		false, false, true, noCell, false, false); // 0x87F7E8
+}
+
+} // namespace
+
+// gamemd 0x5048A0 HouseClass::PlanNavalYard(int) (?)
+// gamemd 0x504C40 HouseClass::PlanNavalYard(int) (?) (no function starts there: part of 0x5048A0)
+void HouseClass::PlanNavalYard(int nodeIndex)
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	// The base's cell: its centre, or the house's start while the centre
+	// is the zero cell (CellStruct compared word by word with 0xA8EF98).
+	CellStruct cell = IsZero(BaseCenter) ? BaseSpawnCell : BaseCenter; // +0x5494, +0x5490
+	int const landZone = map.GetMovementZoneType(cell, MovementZone::Normal, false); // 0x56D230
+	CellStruct start = NavalNearBy(cell, landZone); // the harvester's cell and the way's start
+	int waterZone = -1;
+	if (map.LargestWaterZone(&waterZone) < 3000) { // 0x583AD0
+		// The node leaves the plan (RemoveItem in line, the count re-read
+		// on every step).
+		Base.BaseNodes.RemoveItem(nodeIndex); // +0x5704
+		NodeLogic_1F0 = false;                // +0x1F0
+		return;
+	}
+
+	// The side's first naval yard (or one of no side): the spot is its
+	// foundation plus one cell each way (1 x 1 when there is none).
+	RulesClass const & rules = *RulesClass::Instance; // 0x8871E0
+	int width = 1;
+	int height = 1;
+	int const side = Type->SideIndex; // +0x34; +0xBC
+	for (int i = 0; i < rules.BuildNavalYard.Count; ++i) { // +0xAB4
+		int const planningSide = rules.BuildNavalYard.Items[i]->AIBasePlanningSide; // +0xAA8; +0x6D0
+		if (planningSide == side || planningSide == -1) {
+			width = rules.BuildNavalYard.Items[i]->GetFoundationWidth() + 1;        // 0x45EC90
+			height = rules.BuildNavalYard.Items[i]->GetFoundationHeight(false) + 1; // 0x45ECA0
+			break;
+		}
+	}
+
+	// The spots: ring by ring, up to 25 out, until a ring ends with more
+	// than 30 (DynamicVectorClass<CellStruct> 0x42FCB0, growing by 10).
+	DynamicVectorClass<CellStruct> spots(0, nullptr);
+	map.FindWaterSpots(&cell, 25, 30, MovementZone::Water, waterZone, &spots, width, height); // 0x583C60
+	if (spots.Count == 0) {
+		Base.BaseNodes.RemoveItem(nodeIndex);
+		NodeLogic_1F0 = false;
+		return; // the list's destructor (0x42F7C0 after the vtable 0x7E38D0)
+	}
+
+	// Each spot weighs the estimate of the way from the base's cell to the
+	// land next to it (AttemptPath, no mover) times the spots' count, plus
+	// its index (32-bit products, wrapping: no way is 0x7FFFFFFF).
+	PlanningCells weighed; // BasePlanningCellContainer on the frame
+	for (int i = 0; i < spots.Count; ++i) {
+		CellStruct shore = NavalNearBy(spots.Items[i], landZone);
+		int const estimate = AStarClass::Instance.AttemptPath(&cell, &shore, nullptr, false, false,
+			MovementZone::Normal); // 0x87E8B8; 0x42D170
+		int const weight = static_cast<int>(static_cast<unsigned>(spots.Count) * static_cast<unsigned>(estimate)
+			+ static_cast<unsigned>(i));
+		AddPlanningCell(weighed, weight, spots.Items[i]);
+	}
+	// The spots again, lightest first: the list emptied in line (the
+	// count, then its storage), each weighed cell appended (AddItem in
+	// line, the sort before the first).
+	spots.Clear();
+	AppendSortedPositions(weighed, spots);
+
+	// A harvester made for the search (0x8E8 bytes, 0x7353C0), put on the
+	// map at the start's centre (facing 0; the answer is not read).
+	int const harvester = UnitTypeClass::FindIndex("HARV"); // 0x747370; 0x824E64
+	if constexpr (Fixes::Enabled) {
+		if (harvester < 0) {
+			// FIX NavalYardUnknownHarvester: the executable reads the
+			// unit type list's entry -1 when the rules have no HARV;
+			// here the node leaves the plan as when no way is found.
+			Base.BaseNodes.RemoveItem(nodeIndex);
+			NodeLogic_1F0 = false;
+			return;
+		}
+	}
+	// Modelling: the executable checks operator new's answer (and calls
+	// Limbo through a null pointer when it failed); new does not answer
+	// null here.
+	UnitClass * const unit = new UnitClass(UnitTypeClass::Array.Items[harvester], this); // 0xA83CE4, unchecked
+	CoordStruct const centre{start.X * 256 + 128, start.Y * 256 + 128, 0};
+	unit->Unlimbo(centre, static_cast<DirType>(0)); // slot 54
+
+	// The spots in that order: the way from the start to the land next to
+	// the first (none when that is the zero cell) must be at most 25
+	// cells; else the spot goes from the list (RemoveItem(0) in line).
+	std::vector<int> directions(NavalYardFacingWords); // the frame's buffer (+0x8C there)
+	bool found = false;
+	PathFinderData * path = nullptr;
+	CellStruct spot{};
+	while (spots.Count > 0) {
+		spot = spots.Items[0];
+		CellStruct target = NavalNearBy(spots.Items[0], landZone);
+		path = nullptr;
+		if (!IsZero(target)) {
+			path = AStarClass::Instance.FindPath(&start, &target, unit, directions.data(), -1, MovementZone::Normal,
+				0); // 0x42C900
+			if (path != nullptr && path->PathLength <= NavalYardMostSteps) { // +0x08
+				found = true;
+				break;
+			}
+		}
+		spots.RemoveItem(0);
+	}
+	unit->Limbo(); // slot 53
+	delete unit;   // slot 8 (+0x20) with 1
+
+	if (!found) {
+		Base.BaseNodes.RemoveItem(nodeIndex);
+		NodeLogic_1F0 = false;
+		return;
+	}
+
+	// The way's cells, from the start: the last one that is a base-spacing
+	// cell of this house (BaseSpacerOfHouses, the bit of ArrayIndex modulo
+	// 32) and its step count. Quirk kept: the walk takes PathLength steps,
+	// the last one along the facings' end mark (-1, read as 7: north
+	// west), one cell past the way's end.
+	int const * const faces = directions.data();
+	unsigned const bit = 1u << (ArrayIndex & 31); // +0x30
+	int steps = 0;
+	CellStruct from = start;
+	CellStruct walk = start;
+	for (int i = 0; i < path->PathLength; ++i) {
+		walk += Unsorted::AdjacentCell[faces[i] & 7]; // 0x89F688, word by word
+		if ((map.GetCellAt(walk)->BaseSpacerOfHouses & bit) != 0) { // 0x5657A0; +0xDC
+			steps = i + 1;
+			from = walk;
+		}
+	}
+
+	// The side's first dummy (or one of no side): -1 when there is none.
+	int dummy = -1;
+	for (int i = 0; i < rules.BuildDummy.Count; ++i) { // +0xAD0
+		BuildingTypeClass const * const type = rules.BuildDummy.Items[i]; // +0xAC4
+		if (type->AIBasePlanningSide == Type->SideIndex || type->AIBasePlanningSide == -1) { // +0x6D0
+			dummy = type->ArrayIndex; // +0xDF8
+			break;
+		}
+	}
+
+	// From there to the way's end (the last cell included): a dummy node
+	// at the third cell and every fourth after it, each put in before the
+	// yard's node (InsertBaseNode's body in line, after node `after`;
+	// `after` moves on even when the list could not grow).
+	int after = nodeIndex - 1;
+	int countdown = 2;
+	CellStruct at = from;
+	for (int i = steps; i < path->PathLength; ++i) {
+		if (countdown == 0) {
+			countdown = 3;
+			InsertBaseNode(Base.BaseNodes, BaseNodeClass{dummy, at, false, 0}, after);
+			++after;
+		} else {
+			--countdown;
+		}
+		at += Unsorted::AdjacentCell[faces[i] & 7]; // the end mark too, as above
+	}
+	// The yard's node (moved up by the dummies) gets the spot. Quirk kept:
+	// unchecked, so an insert that could not grow the list moves the
+	// write one node on (past the count at the end).
+	Base.BaseNodes.Items[after + 1].MapCoords = spot; // +0x5708, +0x04
 }

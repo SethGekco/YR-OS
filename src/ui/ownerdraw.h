@@ -1419,6 +1419,17 @@ struct OwnerDrawDialogElement
 	// Named by behavior.
 	void * SavedObject = nullptr;             // +0x1E8
 
+	// The words the combo box keeps outside Unknown_094 (wave 26,
+	// ComboBoxHandlerProc), members of their own as the ones above:
+	// (?) Set (1) once message 0x497 gave the combo box its item heights
+	// from its font; read by the next 0x497 (+0x1C, inside Unknown_018).
+	// Named by behavior.
+	int ComboHeightsSet = 0;                  // +0x1C
+	// (?) The combo box's open drop window (the "ComboDropWin"
+	// CB_SHOWDROPDOWN makes; null while it is closed): the word at +0xF4
+	// in the executable. Named by behavior.
+	void * ComboDropWindow = nullptr;         // +0xF4
+
 private:
 	// The int at `offset` (from the element's start) within Unknown_094.
 	int IntAt(int offset) const;
