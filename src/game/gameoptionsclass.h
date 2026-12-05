@@ -66,6 +66,23 @@ public:
 	// (GameSpeed + 1) above.
 	int GetAnimSpeed(int rate) const;
 
+	// (?) `value` times SoundVolume, truncated (_ftol; 0x5FB310, no caller
+	// reaches it). Named by behavior.
+	int Scale_By_Sound_Volume(int value) const;
+
+	// (?) The hot key control's word (HKM_GETHOTKEY: the key in the low
+	// byte, HOTKEYF_ALT 4, HOTKEYF_CONTROL 2 and HOTKEYF_SHIFT 1 in the
+	// next; a __fastcall with the word in CX) as the game's key: the key
+	// with 0x400, 0x200 and 0x100; none (0) with HOTKEYF_EXT (8). 0x5FA2E0;
+	// the keyboard dialog's procedure calls it. Named by behavior.
+	static unsigned short Game_Key(unsigned short hotkey);
+
+	// (?) The game's key as the hot key control's word (ECX): the key's low
+	// byte, and 4, 2, 1 and 8 for 0x400, 0x200, 0x100 and 0x1000 in the
+	// next. 0x5FA310; the keyboard dialog's procedure calls it. Named by
+	// behavior.
+	static unsigned short Hotkey_Word(int key);
+
 	// (?) The campaign movie `name` (a file name without extension) counts
 	// as seen: its place in MovieUnlockableInfo::Soviet (case does not
 	// matter, -1 when absent) raises LastUnlockedSovMovie to it, its place

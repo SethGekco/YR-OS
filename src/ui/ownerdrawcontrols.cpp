@@ -81,13 +81,14 @@ OwnerDraw::RecordList::RecordList()
 
 OwnerDraw::RecordList::~RecordList()
 {
-	// The exit routine 0x775D90: the count cleared, the block freed (the
-	// pointer kept).
+	// The exit routine (0x775D90, marked on Instance below): the count
+	// cleared, the block freed (the pointer kept).
 	Count = 0;
 	::operator delete(Items); // 0x7C8B3D
 }
 
 // gamemd 0x775D70 OwnerDraw::RecordList::Instance initializer (?)
+// gamemd 0x775D90 OwnerDraw::RecordList::Instance exit routine (?)
 OwnerDraw::RecordList OwnerDraw::RecordList::Instance;
 
 int OwnerDraw::ScaleBaseWidth = 0;      // 0xB72F54
@@ -424,10 +425,27 @@ void OwnerDraw::ScaleControls(void * dialog)
 	ScaleControl(dialog, 0);
 }
 
-// (0x775B40 is not in the ledger's index: converted without a marker.)
+// gamemd 0x775B40 OwnerDraw::NullDialogProc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t OwnerDraw::NullDialogProc(void *, unsigned, std::uintptr_t, std::intptr_t)
 {
 	return 0;
+}
+
+// gamemd 0x775B50 OwnerDraw::MeasureDialog(int, DLGPROC, int, OwnerDrawLayoutSize *) (?)
+int OwnerDraw::MeasureDialog(int id, std::intptr_t (*proc)(void *, unsigned, std::uintptr_t, std::intptr_t), int unused,
+	OwnerDrawLayoutSize * size)
+{
+	(void)unused; // `ret 8`
+	void * const dialog = Platform::Create_Dialog_Param(Game::hInstance,
+		reinterpret_cast<char const *>(static_cast<std::uintptr_t>(id & 0xFFFF)), nullptr, proc, 0); // 0xB732F0; 0x7E1508
+	// Modelling: the executable's rectangle is uninitialized stack when
+	// GetClientRect fails; here zeros.
+	LTRBStruct client{};
+	Platform::Get_Client_Rect(dialog, &client); // 0x7E14C4
+	Platform::Destroy_Window(dialog);           // 0x7E13F4
+	size->Width = client.Right;
+	size->Height = client.Bottom;
+	return 1;
 }
 
 // gamemd 0x775BC0 OwnerDraw::ScaleControl(HWND, LPARAM) (?)

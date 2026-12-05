@@ -650,15 +650,9 @@ int NetShare::ShownExtraRow = 0; // 0xAC11CC
 
 namespace {
 
-// The most rows a lobby offers (in line in each caller): 8; online
-// (GameMode 4) 6, or 2 in a tournament game that does not lock the teams.
-int Most_Rows()
-{
-	if (SessionClass::Instance.GameMode != 4) { // 0xA8B238
-		return 8;
-	}
-	return WOL::IsTournamentGame() && !WOL::IsTeamLockedGame() ? 2 : 6; // 0x77D940, 0x77D970
-}
+// The most rows a lobby offers (in line in each caller) is
+// NetShare::Most_Rows (0x5E6440's body; ui/netshare.h), which the callers
+// below find first.
 
 // The rows map `scenario` gives (in line in each caller): 8 for -1; else
 // its player count (MapPlayerCount), at most the session's game mode's
@@ -947,4 +941,35 @@ bool NetShare::Accept_Map_Choice(void * window)
 	}
 	mode->vt_entry_60(); // slot 24 (+0x60), its answer dropped
 	return true;
+}
+
+// ---- Wave 26 (w26a13): two row functions no caller reaches.
+
+// gamemd 0x5ED270 NetShare::Set_Row_Kind(HWND, int, int) (?)
+void NetShare::Set_Row_Kind(void * dialog, int id, int kind)
+{
+	NodeNameType * const node = SlotNode(kind); // in line (0x5E9800's body)
+	// 0x5E9AA0's body in line: the combo hidden, the item whose data is
+	// the node selected, the combo shown.
+	Select_Item_Data(dialog, id, reinterpret_cast<std::intptr_t>(node));
+	Row_Node_Changed(dialog, id, node, 0); // 0x5EC9F0
+}
+
+// gamemd 0x5EC290 NetShare::Reset_Rows_From(HWND, int) (?)
+void NetShare::Reset_Rows_From(void * dialog, int first)
+{
+	int const limit = Most_Rows(); // in line (0x5E6440's body)
+	for (int row = first; row < 8; ++row) {
+		int const id = RowControlId(row); // in line: 0x411 .. 0x418
+		if (row != ObserverRow) { // 0x8316A4, read each time
+			Row_Node_Changed(dialog, id, row < limit ? OpenSlot : ClosedSlot, 1); // 0xAC119C, 0xAC11A0; 0x5EC9F0
+		}
+	}
+	HideRowsFrom(dialog, first); // 0x5EBC00
+	if (WOL::Chat != nullptr) { // 0xAC116C
+		WOL::Refresh_Lobby_Lists_Plain(); // 0x785360
+	} else {
+		Refresh_Player_List_Jump(); // 0x5DAFD0
+	}
+	Send_Game_Options(true, false); // 0x5E32D0, a tail jump
 }

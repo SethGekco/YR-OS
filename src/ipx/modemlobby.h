@@ -303,6 +303,25 @@ public:
 	// is not, the kept ScenarioIndex back. OptionsChanged in every case.
 	void Select_Map();
 
+	// 0x5B9C90 Select_Random_Map() (?) (wave 26, w26a13; the trace texts
+	// "ModemHost.SelectRandomMap(enter)" and, on the way out,
+	// "ModemHost.SelectMultiMap(exit)"; no caller reaches it). The modem's
+	// NetShare::Choose_Random_Map: PreviewReady cleared while the random
+	// map dialog runs (Random_Map_Dialog with Lobby_Service); when it
+	// answers 1, PreviewReady set, the settings saved to RandMap.Sed, the
+	// lobby's preview deleted (null), the seed's description shown (0x5A8,
+	// not checked), the random map's mission found (its FileName
+	// RandMap.Sed, without case) and given the settings' hash
+	// (Set_Digest) and the description, else a new one added (the
+	// executable's in-line AddItem); the hash freed either way. When the
+	// map is chosen (NetShare::Choose_Scenario of that index; a new
+	// mission's index the old count) ScenarioIndex, ScenarioFilename
+	// (RandMap.Sed) and the scenario's FileName set and, when the file is
+	// there (CCFileClass::Exists), a new preview read from RandMap.img
+	// (ReadPCXPreview) and WM_PAINT posted. OptionsChanged set. PreviewReady
+	// set at the end whatever the dialog answered.
+	void Select_Random_Map();
+
 	// (?) The host's dialog procedure (0x5B7970; wave 25b): the standard
 	// procedure first. The trackbars (WM_HSCROLL, WM_VSCROLL, by the
 	// control in lParam) read the unit count, tech level, money, computer

@@ -11,6 +11,7 @@
 #include "platform/window.h"
 #include "runtime/debuglog.h"
 #include "session/framecrc.h"
+#include "session/multimission.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "session/wol.h"
@@ -121,4 +122,21 @@ void NetShare::Send_Public_Game_Options(char const * options)
 			reinterpret_cast<IPXAddressClass const *>(node->Address), 0, 0); // +0x28; 0xA8E9C0; 0x5410F0
 		Game::CallBack(); // 0x48D080
 	}
+}
+
+// gamemd 0x5E2F20 NetShare::Show_Mission_Description(HWND, int) (?)
+void NetShare::Show_Mission_Description(void * dialog, int index)
+{
+	DynamicVectorClass< ::MultiMission *> const & missions = SessionClass::Instance.MultiMission;
+	if (index < 0 || index >= missions.Count) { // 0xA8B8D8
+		return;
+	}
+	::MultiMission const * const mission = missions.Items[index]; // 0xA8B8CC
+	if (mission == nullptr) {
+		return;
+	}
+	// The description (+0x00) is the entry itself; the control is not
+	// checked for.
+	Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x5A8), 0x4B2, 0,
+		reinterpret_cast<std::intptr_t>(mission->Description)); // 0x7E14A8, 0x7E14A4
 }

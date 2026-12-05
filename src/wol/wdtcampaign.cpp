@@ -235,6 +235,36 @@ void Campaign::Set_Player_Faction(int faction)
 	Save_History(ini);
 }
 
+// gamemd 0x764A20 WorldDominationTour::Campaign::Saved_Campaign_ID(Wstring &) (?)
+int Campaign::Saved_Campaign_ID(Wstring & section)
+{
+	CDFileClass file(HistoryFileUpper); // 0x847FDC; 0x47A9D0
+	if (!file.BufferIOFileClass::Exists(false)) { // 0x431F10
+		return -1;
+	}
+	INIClass ini;
+	ini.Load(file, false);           // 0x525A10
+	file.BufferIOFileClass::Close(); // 0x4325C0
+	Wstring key("CampaignID");       // 0x847FD0
+	return ini.ReadInteger(section, key, -1); // 0x5278F0, `section` as it came
+} // ~Wstring, ~INIClass 0x5256F0, ~CDFileClass 0x431B80
+
+// gamemd 0x7651D0 WorldDominationTour::Campaign::Clear_History() (?)
+void Campaign::Clear_History()
+{
+	INIClass ini;
+	Load_History(ini);
+	{
+		Wstring key("CampaignID"); // 0x847FD0
+		ini.WriteInteger(Section, key, 0, 0); // 0x527640, +0x48
+	}
+	for (int i = 0; i < 4; ++i) {
+		Wstring key = Last_Day_Key(i); // 0x7AF3D0, 0x7B4ED0
+		ini.WriteInteger(Section, key, 0, 0);
+	}
+	Save_History(ini);
+} // ~INIClass 0x5256F0
+
 // gamemd 0x765580 WorldDominationTour::Load_History_File(INIClass &) (?)
 void WorldDominationTour::Load_History_File(INIClass & ini)
 {

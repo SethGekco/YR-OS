@@ -2401,9 +2401,18 @@ void ScaleControls(void * dialog);
 int ScaleControl(void * window, std::intptr_t child);
 
 // (?) The dialog procedure of ScaleControl's measuring dialog (0x775B40,
-// not in the ledger's index: converted without a marker): 0 for every
-// message. Named by behavior.
+// marked since wave 26): 0 for every message. Named by behavior.
 std::intptr_t NullDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// (?) The client size of dialog template `id` (0x775B50, a __fastcall:
+// `id` ECX, `proc` EDX, then two stack words; no caller): the dialog made
+// with no owner (CreateDialogParamA of Game::hInstance, the template's
+// low 16 bits, `proc`, 0), its client rectangle read (GetClientRect, the
+// answer not looked at), the dialog destroyed; `size` its right and
+// bottom. `unused` is not read. Always 1. ScaleControl's measure, out of
+// line. Wave 26 (w26b11); named by behavior.
+int MeasureDialog(int id, std::intptr_t (*proc)(void *, unsigned, std::uintptr_t, std::intptr_t), int unused,
+	OwnerDrawLayoutSize * size);
 
 // (?) The client size of dialog template 0xC6, ScaleControl's base
 // (0xB72F54, 0xB72F58), and the size it scales to (0x849DE0, 0x849DE4:
@@ -2417,8 +2426,8 @@ extern int ScaleTargetHeight; // 0x849DE4
 // 0x80 bytes, three words compared with it, and what 0x7760B0 made for
 // them): its count, its capacity and its block, the capacity doubled (10
 // at least) when full. Its initializer (0x775D70) clears the three words;
-// its exit routine (0x775D90, not a ledger function) clears the count and
-// frees the block. The code that searches and fills it (0x775DB0 on) has
+// its exit routine (0x775D90, marked on Instance since wave 26) clears the
+// count and frees the block. The code that searches and fills it (0x775DB0 on) has
 // no caller in the executable and is not in the ledger: not converted.
 // Named by behavior.
 struct RecordList

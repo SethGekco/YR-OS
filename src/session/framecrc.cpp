@@ -1,5 +1,10 @@
 #include "session/framecrc.h"
 
+#include "runtime/fixes.h"
+
+#include <cstring>
+#include <vector>
+
 // gamemd 0x64DE80 Game::Add_CRC(unsigned *, int) (?)
 void Game::Add_CRC(unsigned * crc, int value)
 {
@@ -34,3 +39,31 @@ unsigned Game::Name_CRC(WideChar const * text)
 	return crc;
 }
 
+// gamemd 0x5DAB80 Game::Name_CRC(char const *) (?)
+unsigned Game::Name_CRC(char const * text)
+{
+	// strcpy into the 80-byte buffer: a longer name runs on over the
+	// stack in the executable. Here the buffer takes the whole name.
+	std::size_t length = std::strlen(text);
+	if constexpr (Fixes::Enabled) {
+		// FIX NameCRCNarrowBound: the executable copies the name into its
+		// 80-byte buffer unbounded; this keeps the first 79 characters.
+		if (length > 79) {
+			length = 79;
+		}
+	}
+	std::vector<char> copy(text, text + length);
+	copy.push_back(0);
+	// _strupr (0x7DCFC4): the C locale's fast path, a to z only.
+	for (std::size_t i = 0; i < length; ++i) {
+		if (copy[i] >= 'a' && copy[i] <= 'z') {
+			copy[i] = static_cast<char>(copy[i] - ('a' - 'A'));
+		}
+	}
+	unsigned crc = 0;
+	// The length is taken again (strlen) each round, unsigned.
+	for (unsigned i = 0; i < std::strlen(copy.data()); ++i) {
+		Add_CRC(&crc, static_cast<signed char>(copy[i])); // 0x64DE80, movsx
+	}
+	return crc;
+}

@@ -33,11 +33,29 @@ public:
 	// the voices, then the emphasis voices. Named by behavior.
 	struct Kind
 	{
-		// The name made empty (Wstring() then "" assigned, in line in
-		// 0x770270), the lists empty (CapacityIncrement 10).
-		Kind() : Name("")
-		{
-		}
+		// The name made empty (Wstring() then "" assigned; 0x770E10, in
+		// line in 0x770270), the lists empty (CapacityIncrement 10).
+		Kind();
+
+		// (?) The element constructor of a kind's lists (0x7719E0) the
+		// array constructor 0x4068F0 runs in the voices' constructor: an
+		// empty DynamicVectorClass<unsigned> made in `storage` (Items null,
+		// Capacity 0, initialized, not owned, Count 0, CapacityIncrement
+		// 10). The executable answers 0. C++ makes the lists by itself, so
+		// nothing converted calls it. Named by behavior.
+		static void Make_List(void * storage);
+
+		// (?) The lists of all three outcomes read (0x770E70; no caller):
+		// Load for "Win", "Lose" and "Draw" (outcomes 0, 1, 2), as
+		// Voices::Load does in line. Named by behavior.
+		void Load(INIClass & ini, Wstring & section, int side);
+
+		// (?) A random sound of outcome `outcome`'s voices (0x770F10) or
+		// emphasis voices (0x770FE0, its tail cut off at 0x771010) for
+		// `side`: Random_Sound's body in line. No caller. Named by
+		// behavior.
+		bool Pick_Voice(int side, int outcome, Wstring & name);
+		bool Pick_Emphasis(int side, int outcome, Wstring & name);
 
 		// (?) The lists of outcome `outcome` read from `ini` (0x7710B0): the
 		// key WOL::WDT_Side_Code(side) + Name + `outcomeName` ("Win", "Lose"
@@ -167,6 +185,43 @@ public:
 	// VoxClass::FindIndex of its text, type and priority -1) and Idle
 	// cleared, else Pending 0 and Idle set. Named by behavior.
 	void Update();
+
+	// Wave 26 (w26b11): pieces the executable also has out of line, none
+	// of them called but Read_Numbers and Cut_Queue (their bodies are in
+	// line in Load, Kind::Load and Say). Named by behavior.
+
+	// (?) List `list` (0 Startup, 1 TerritorySelect) read from the key
+	// WDT_Side_Code(Side) + `name` (0x770850): as Load reads each, the
+	// list at +0x37C + list * 0x18 (no bound: see FIX WDTVoicesList).
+	void Load_List(INIClass & ini, Wstring & section, int list, Wstring const & name);
+
+	// (?) A random sound for Side of kind `kind`'s outcome `outcome`
+	// voices (0x770970) or emphasis voices (0x770A50), or of list `list`
+	// (0x770B30; no bound: see FIX WDTVoicesList): Random_Sound's body in
+	// line.
+	bool Pick_Voice(int kind, int outcome, Wstring & name);
+	bool Pick_Emphasis(int kind, int outcome, Wstring & name);
+	bool Pick_List_Voice(int list, Wstring & name);
+
+	// (?) `list` cleared (slot 3) and the numbers of `value` split at
+	// commas (Wstring::GetToken with ",", each token's ToInteger) added to
+	// it (in line, as AddItem): 0x770D70, a __fastcall (`value` ECX, `list`
+	// EDX).
+	static void Read_Numbers(Wstring const & value, DynamicVectorClass<unsigned> & list);
+
+	// (?) `target` assigned `source` (0x770E60: Wstring::operator= with
+	// `target` in ECX, `ret 4`); answers `target`.
+	static Wstring & Assign(Wstring & target, Wstring const & source);
+
+	// (?) Queue cut to its first Pending sounds, each removed from the end
+	// as DeleteItem does (the later ones moved down, none are), Idle set
+	// when Pending is 0 (0x771710).
+	void Cut_Queue();
+
+	// (?) The announcer silenced (0x7717A0): when something waits in
+	// Queue, VoxClass::Stop(true) and Queue cleared (slot 3); the timer
+	// started now with no time left (its Clock word not written).
+	void Silence();
 
 	// (?) Whether the announcer is still speaking (0x7717F0, a jump to
 	// VoxClass::IsBusy 0x7529E0; `this` not read). Named by behavior.

@@ -10,7 +10,12 @@
 #include <new>
 
 // gamemd 0x5FF1D0 SpotlightClass::Array initializer (?)
+// gamemd 0x5FF210 SpotlightClass::Array exit routine (?)
 DynamicVectorClass<SpotlightClass *> SpotlightClass::Array; // 0xAC1678
+// The exit routine (atexit from the initializer) is the vector's
+// destructor in line: its vtable put back, the items freed when the
+// vector owns them (+0x0D) and the pointer, the owner flag and the
+// capacity cleared.
 Surface * SpotlightClass::SurfaceCache[74] = {};
 bool SpotlightClass::CacheBuilt = false;
 void * SpotlightClass::DrawBuffer = nullptr;

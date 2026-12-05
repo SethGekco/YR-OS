@@ -1255,3 +1255,5 @@ commented at the function as "Modelling:".
 | 0x733E10 | Game::NextValueType (ValueNavNoName) | src/game/typeselecting.cpp | with no name and no total the executable answers the heap's bytes (ValueNav copies them into LastValueName unbounded); an empty name here. | (see the comment at the function) |
 | 0x7339B0 | Game::ValueNav (ValueNavNoSelection) | src/game/typeselecting.cpp | a null CommandSelection reads as an empty list. | (see the comment at the function) |
 | 0x5CDB90 | MapSelect::Page_Text (MapSelectPageTextLineBreak) | src/shell/mapselectrun.cpp | the executable never steps past a line break and loops on it for ever | this passes it. |
+| 0x5DAB80 | Game::Name_CRC (NameCRCNarrowBound) | src/session/framecrc.cpp | the executable copies the name into its 80-byte buffer unbounded | this keeps the first 79 characters. |
+| 0x5B9C90 | ModemHost::Select_Random_Map (ModemRandomMapNoInstance) | src/ipx/modemlobby.cpp | the executable copies the file name into the scenario object unchecked (null before one is made) | this passes it over then. |

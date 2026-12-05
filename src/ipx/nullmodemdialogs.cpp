@@ -667,3 +667,45 @@ void NullModemDialogs::Enable_Port_Buttons(void * dialog)
 		}
 	}
 }
+
+// ---- Wave 26 (w26a13).
+
+// gamemd 0x5EFF00 NullModemDialogs::Connection_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
+std::intptr_t NullModemDialogs::Connection_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam,
+	std::intptr_t lParam)
+{
+	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
+		return handled;
+	}
+	if (message == 0x111) { // WM_COMMAND
+		int * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474
+		// The whole wParam compared, unsigned: no notification code.
+		if (wParam == 2 || (wParam > 0x651 && wParam <= 0x655)) {
+			*answer = static_cast<int>(wParam);
+		}
+	} else if (message == 0x497) {
+		Enable_Port_Buttons(dialog); // 0x5EFF70
+	}
+	return 0;
+}
+
+// gamemd 0x5F0010 NullModemDialogs::Open_Port(SerialSettingsType const *) (?)
+bool NullModemDialogs::Open_Port(SerialSettingsType const * settings)
+{
+	return NullModemClass::Instance.Init(settings->Port, settings->IRQ, settings->ModemName, settings->Baud,
+		0, 8, 1) != 0; // 0xA8EA70; 0x5F16E0; +0x00, +0x04, +0x30, +0x08
+}
+
+// gamemd 0x5F3400 NullModemDialogs::Set_Abort() (?)
+void NullModemDialogs::Set_Abort()
+{
+	WinModemClass::Instance->Set_Abort_Function(&Abort); // 0xB72D20; slot 9, 0x5F33B0
+	Cancelled = false;                                   // 0xAC1344
+}
+
+// gamemd 0x5F3420 NullModemDialogs::Clear_Abort() (?)
+void NullModemDialogs::Clear_Abort()
+{
+	WinModemClass::Instance->Set_Abort_Function(nullptr); // slot 9
+	Cancelled = false;
+}

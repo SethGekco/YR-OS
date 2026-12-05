@@ -168,6 +168,11 @@ public:
 	// destructor.
 	~OverlayTypeClass() override;
 
+	// The body of the loading constructor (YRpp's noinit_t, 0x5FE3C0; Load
+	// has it in line), run in place on a loaded type: ObjectTypeClass's
+	// (ConstructNoInit), then the vtables, which the object has.
+	void ConstructNoInit();
+
 	// Slot 5 (+0x14), IPersistStream: ObjectTypeClass's part
 	// (ObjectTypeClass::Load); on success the voxels and the theater shape
 	// are loaded again (LoadVoxel, LoadTheaterImage), CellAnim is handed to

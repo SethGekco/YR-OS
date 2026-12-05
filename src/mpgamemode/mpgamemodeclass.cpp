@@ -1111,6 +1111,29 @@ void MPGameModeClass::DeleteModes()
 	}
 }
 
+// gamemd 0x5D6000 MPGameModeClass::FillModeCombo(HWND, int) (?)
+void MPGameModeClass::FillModeCombo(void * window, int modeIndex)
+{
+	UI::ClearComboBox(window); // 0x623840
+	bool const mode5 = SessionClass::Instance.GameMode == 5; // 0xA8B238, read once
+	// ModeList() makes the list on first use (the guard bit 0xABFD70),
+	// tested again before the count and before each item.
+	for (int i = 0; i < ModeList()->Count; ++i) { // 0xABFDB0
+		MPGameModeClass * const mode = ModeList()->Items[i]; // 0xABFDA4
+		if (mode5 && !mode->vt_entry_40()) { // slot 16
+			continue;
+		}
+		// The wParam of CB_ADDSTRING is the register the item went into,
+		// 0 each time.
+		std::intptr_t const item = Platform::Send_Message(window, 0x143, 0,
+			reinterpret_cast<std::intptr_t>(mode->UIName.PeekBuffer())); // +0x20; 0x7B7140; SendMessageA 0x7E14A4
+		if (mode->MPModeIndex == modeIndex) { // +0x28
+			Platform::Send_Message(window, 0x14E, static_cast<std::uintptr_t>(item), 0); // CB_SETCURSEL
+		}
+		Platform::Send_Message(window, 0x151, static_cast<std::uintptr_t>(item), reinterpret_cast<std::intptr_t>(mode)); // CB_SETITEMDATA
+	}
+}
+
 // gamemd 0x5D6130 MPGameModeClass::FillModeList(HWND, int) (?)
 void MPGameModeClass::FillModeList(void * window, int modeIndex)
 {

@@ -43,6 +43,9 @@
 #include "session/sendfile.h"
 #include "ui/wwmessagebox.h"
 #include "lobby/lobby.h"
+#include "mapseed/mapseedclass.h"
+#include "mapseed/rmgdialog.h"
+#include "wol/sinkoptions.h"
 #include "platform/postmessage.h"
 #include "rules/inicrc.h"
 #include "runtime/bufferstraw.h"
@@ -2521,6 +2524,78 @@ void ModemHost::Select_Map()
 		}
 	}
 	OptionsChanged = true; // +0x09
+}
+
+// gamemd 0x5B9C90 ModemHost::Select_Random_Map() (?)
+void ModemHost::Select_Random_Map()
+{
+	// The trace texts (0x82CA78, 0x82CA34) go to 0x4068E0, which prints
+	// nothing.
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	WOL::PreviewReady = false; // 0x8316D4
+	if (Random_Map_Dialog(&ModemHost::Lobby_Service) == 1) { // 0x595BC0, a __fastcall; 0x5BB260
+		WOL::PreviewReady = true;
+		MapSeedClass & seed = MapSeedClass::Instance; // 0xABDFD8
+		seed.Save("RandMap.Sed"); // 0x597730; 0x82BC30
+		if (ModemLobby::Preview != nullptr) { // 0xAC1154
+			delete ModemLobby::Preview; // 0x6406F0, 0x7C8B3D
+			ModemLobby::Preview = nullptr;
+		}
+		// The description line is not checked for.
+		Platform::Send_Message(Platform::Get_Dialog_Item(Window, 0x5A8), 0x4B2, 0,
+			reinterpret_cast<std::intptr_t>(seed.DescriptionBuffer)); // 0xABE050; 0x7E14A8, 0x7E14A4
+		DynamicVectorClass< ::MultiMission *> & missions = session.MultiMission; // 0xA8B8C8
+		bool found = false;
+		int index = 0;
+		for (; index < missions.Count; ++index) { // 0xA8B8D8, read each time
+			// Is_Random_Map in line: _stricmp (0x7C8D20) of FileName (+0x58).
+			if (Platform_Stricmp(missions.Items[index]->FileName, "RandMap.Sed") == 0) {
+				found = true;
+				break;
+			}
+		}
+		char * const hash = NetShare::Settings_Hash_Text(); // 0x5E84D0
+		if (found) {
+			missions.Items[index]->Set_Digest(hash);                    // 0x69AD80
+			missions.Items[index]->Set_Description(seed.DescriptionBuffer); // 0x69ACD0
+		} else {
+			::MultiMission * const mission = new (std::nothrow) ::MultiMission("RandMap.Sed",
+				seed.DescriptionBuffer, hash, true, nullptr, 2, 4); // operator new(0x1BC), 0x69A980
+			// AddItem in line (slot 2 SetCapacity when full); kept out (and
+			// not freed: a leak kept) when the list may not grow. The index
+			// stays the old count either way.
+			missions.AddItem(mission);
+		}
+		::operator delete(hash); // 0x7C8B3D, in both cases (Set_Digest copies it)
+		if (NetShare::Choose_Scenario(index)) { // 0x5E7BF0
+			session.Config.ScenarioIndex = index; // 0xA8B254
+			std::strcpy(session.ScenarioFilename, "RandMap.Sed"); // 0xA8B8E0, an inline strcpy
+			bool haveScenario = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX ModemRandomMapNoInstance: the executable copies the
+				// file name into the scenario object unchecked (null before
+				// one is made); this passes it over then.
+				haveScenario = ScenarioClass::Instance != nullptr;
+			}
+			if (haveScenario) {
+				std::strcpy(ScenarioClass::Instance->FileName, session.ScenarioFilename); // 0xA8B230 +0x125C, an inline strcpy
+			}
+			bool exists = false;
+			{
+				CCFileClass file(session.ScenarioFilename); // 0x4739F0
+				exists = file.Exists(false);                // slot +0x14
+			}
+			if (exists) {
+				// operator new(4) and PreviewClass() 0x6406E0 (null kept for a
+				// failed new in the executable; new throws here).
+				ModemLobby::Preview = new PreviewClass();
+				ModemLobby::Preview->ReadPCXPreview("RandMap.img"); // 0x641DB0; 0x829ABC, its answer dropped
+				Platform::Post_Message(Window, 0xF, 0, 0); // WM_PAINT; PostMessageA 0x7E14AC
+			}
+		}
+		OptionsChanged = true; // +0x09
+	}
+	WOL::PreviewReady = true;
 }
 
 

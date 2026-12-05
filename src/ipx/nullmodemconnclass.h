@@ -48,6 +48,10 @@ public:
 	// behavior.
 	static unsigned Checksum(void const * buf, int length);
 
+	// (?) `mov eax, 0x18` and `ret` (0x5EF270, after Checksum; no caller,
+	// pointer or vtable reaches it): 0x18. Named by behavior.
+	static int Always_0x18();
+
 	int PortHandle = -1;     // +0x4C  (?) the serial port, -1 for none
 	char * FrameBuf = nullptr; // +0x50  (?) MaxPacketLen + 11 bytes the frames are built in
 };

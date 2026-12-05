@@ -39,6 +39,17 @@ void Withdraw_Accept();
 // request (0x7A2730, a seam). Named by behavior.
 void Ask_For_Accept();
 
+// (?) Ask_For_Accept's LAN branch out of line (0x5E35A0; Ask_For_Accept
+// has it in line): the global packet of command 0x28 with the Handle sent
+// to every node but the first, Game::CallBack after each. Named by
+// behavior.
+void Ask_For_Accept_LAN();
+
+// (?) The start of Withdraw_Accept out of line (0x5E3700; Withdraw_Accept
+// has it in line): +0x2878 cleared and the accept button cleared (WOL's
+// online, else the lobby's). Named by behavior.
+void Clear_Own_Accept();
+
 // (?) The session's game options shown on `dialog` (ECX): with `setUp`
 // (EDX) the sliders' ranges first (speed 0..6, money and units from the
 // rules) and, in an Internet ladder game (GameMode 4, +0x0C 3), the
@@ -80,7 +91,7 @@ void Fetch_Preview(void * dialog);
 // its answer, the button that closed it (2 when `service` answered true).
 int Message_Box(WideChar const * text, int kind, bool (*service)(), bool flag);
 
-// (?) The message box's window procedure (0x5E2E40, not in the ledger).
+// (?) The message box's window procedure (0x5E2E40).
 std::intptr_t Message_Box_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The map preview fetched from the host: the global channel's timing
@@ -122,6 +133,21 @@ void Download_Preview();
 // PlayerRowNodes (OwnRow, 0xA8DA8C; FIX LobbyRowNoRow, see
 // Row_Node_Changed: nothing is done then).
 void Row_Node_Changed(void * dialog, int id, NodeNameType * node, int mode);
+
+// (?) The row of combo `id` on `dialog` (ECX, EDX) made the kind `kind`'s
+// placeholder (SlotNode in line, 0x5ED270; no caller reaches it): the
+// combo's item of that node selected as Select_Item_Data does (in line),
+// then Row_Node_Changed with mode 0. Named by behavior.
+void Set_Row_Kind(void * dialog, int id, int kind);
+
+// (?) The rows from `first` (EDX) on `dialog` (ECX) reset (0x5EC290; no
+// caller reaches it): each but ObserverRow gets the open placeholder below
+// Most_Rows (in line) and the closed one from it (Row_Node_Changed, mode
+// 1); then the rows from `first` hidden (HideRowsFrom), the player list
+// refreshed (WOL's lists online, else Refresh_Player_List_Jump) and the
+// options sent (Send_Game_Options(true, false), a tail jump). Named by
+// behavior.
+void Reset_Rows_From(void * dialog, int first);
 
 // (?) The session's scenario chosen from the map list (index `index` of
 // SessionClass::MultiMission, ECX): false and every scenario field emptied

@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 
 // gamemd 0x4E8060 NullModemClass::Instance initializer (?)
@@ -213,6 +214,39 @@ int NullModemClass::Num_Send()
 		return Connection->Queue->SendQueued; // +0x28
 	}
 	return 0;
+}
+
+// gamemd 0x5F1EC0 NullModemClass::Num_Receive() (?)
+int NullModemClass::Num_Receive()
+{
+	if (Connection != nullptr) { // +0x38
+		return Connection->Queue->ReceiveQueued; // +0x04, +0x38
+	}
+	return 0;
+}
+
+// gamemd 0x5F34A0 NullModemClass::Send_Modem_Command(char const *, char, char *, int, int, int) (?)
+int NullModemClass::Send_Modem_Command(char const * command, char terminator, char * buffer, int length, int delay,
+	int retries)
+{
+	return WinModemClass::Instance->Send_Command_To_Modem(command, terminator, buffer, length, delay, retries,
+		-1); // 0xB72D20; slot 7
+}
+
+// gamemd 0x5F34D0 NullModemClass::Verify_And_Convert_To_Int(char const *) (?)
+int NullModemClass::Verify_And_Convert_To_Int(char const * text)
+{
+	int const length = static_cast<int>(std::strlen(text));
+	for (int i = 0; i < length; ++i) {
+		// isdigit (0x7C998C) of the sign-extended byte (movsx). A byte
+		// above 0x7F is a negative index into the C library's table in
+		// the executable (what lies before it); taken as no digit here.
+		int const c = static_cast<signed char>(text[i]);
+		if (c < '0' || c > '9') {
+			return -1;
+		}
+	}
+	return std::atoi(text); // 0x7C9BFD
 }
 
 // gamemd 0x5F35D0 NullModemClass::Global_Num_Send() (?)

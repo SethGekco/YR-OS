@@ -102,15 +102,7 @@ bool Html_Path(char (&path)[PathBytes])
 	if constexpr (Fixes::Enabled) {
 		std::memset(path, 0, sizeof(path)); // (see FIX WebBrowserHtmlPathBound)
 	}
-	if (!Read_Value(GameKey, HtmlPathValue, path, 0x104)) {
-		return false;
-	}
-	char const * const slash = std::strrchr(path, '\\');
-	// `cmp ecx, edx; jbe`: the length against the slash's index plus one.
-	if (slash == nullptr || std::strlen(path) > static_cast<std::size_t>(slash - path) + 1) {
-		std::strcat(path, "\\");
-	}
-	return true;
+	return WebBrowser::Read_Html_Path(path, 0x104); // 0x773970
 }
 
 // The path widened (0x104 units) with `file` after it. The executable's
@@ -414,6 +406,70 @@ WebBrowser * WebBrowser::Destroy(unsigned flags)
 	return this; // the pointer's value only
 }
 
+// gamemd 0x773970 WebBrowser::Read_Html_Path(char *, unsigned int) (?)
+bool WebBrowser::Read_Html_Path(char * path, unsigned size)
+{
+	if (!Read_Value(GameKey, HtmlPathValue, path, size)) { // 0x84964C, 0x849640
+		return false;
+	}
+	char const * const slash = std::strrchr(path, '\\'); // 0x7C8DF0
+	// `cmp ecx, edx; jbe`: the length against the slash's index plus one.
+	if (slash == nullptr || std::strlen(path) > static_cast<std::size_t>(slash - path) + 1) {
+		std::strcat(path, "\\"); // 0x815E74
+	}
+	return true;
+}
+
+// gamemd 0x773590 WebBrowser::Startup(void *, LTRBStruct const *) (?)
+bool WebBrowser::Startup(void * window, LTRBStruct const * rect)
+{
+	Window = window; // +0x410
+	Debug::Log("Creating WOLBrowser component.\n"); // 0x8495AC
+	long const made = Platform_CoCreateInstance(WebBrowserIds::Class, nullptr, 1, WebBrowserIds::Interface,
+		&Browser); // 0x7E15FC; 0x7F7C60, CLSCTX_INPROC_SERVER, 0x7F7C30, +0x08
+	if (static_cast<int>(made) >= 0) {
+		Debug::Log("Starting up WOLBrowser\n"); // 0x849594
+		// The component read again for each call; the answers dropped.
+		Component()->Set_Event_Sink(static_cast<IWOLBrowserEvent *>(this)); // +0x14
+		Component()->Startup(window, rect);                                 // +0x0C
+		Component()->Set_Option(1);                                         // +0x3C
+	}
+	return true;
+}
+
+// gamemd 0x7738A0 WebBrowser::Topic_Url(char const *, char *, unsigned int) (?)
+bool WebBrowser::Topic_Url(char const * topic, char * value, unsigned size) const
+{
+	void * key = nullptr;
+	if (Platform::Registry_Open_Key(Platform::RegistryLocalMachine, UrlKey, KeyRead, &key) != 0) { // 0x7E100C
+		return false;
+	}
+	char copied[64];
+	std::string name;
+	char const * valueName = copied;
+	if constexpr (Fixes::Enabled) {
+		// FIX WebBrowserTopicBound: the executable's strcpy and strcat
+		// write a topic of 64 characters or more past the 64-byte name;
+		// this cuts the topic at 63 characters.
+		for (std::size_t i = 0; i < 63 && topic[i] != 0; ++i) {
+			name += topic[i];
+		}
+		if (Browser == nullptr) {
+			name += "X";
+		}
+		valueName = name.c_str();
+	} else {
+		std::strcpy(copied, topic);
+		if (Browser == nullptr) { // +0x08
+			std::strcat(copied, "X"); // 0x84968C
+		}
+	}
+	unsigned type = 0;
+	long const result = Platform::Registry_Query_Value(key, valueName, &type, value, &size); // 0x7E1008
+	Platform::Registry_Close_Key(key); // 0x7E1004
+	return result == 0;
+}
+
 // gamemd 0x773600 WebBrowser::Show_Topic(char const *) (?)
 bool WebBrowser::Show_Topic(char const * topic)
 {
@@ -498,7 +554,7 @@ void WebBrowser::Hide()
 	}
 }
 
-// The executable's 0x773E30 (not in the ledger, no marker).
+// gamemd 0x773E30 WebBrowser::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t WebBrowser::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50

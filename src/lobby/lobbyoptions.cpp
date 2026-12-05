@@ -66,7 +66,6 @@ void Drop_Preview()
 // gamemd 0x5E3AB0 NetShare::Withdraw_Accept() (?)
 void NetShare::Withdraw_Accept()
 {
-	SessionClass & session = SessionClass::Instance; // 0xA8B238
 	int mark = 0;
 	if (WOL::Chat != nullptr) { // 0xAC116C
 		Wstring const own(nullptr); // 0x7B4630 with 0: the empty name, this player
@@ -74,12 +73,7 @@ void NetShare::Withdraw_Accept()
 	} else {
 		mark = Node_Mark(nullptr); // 0x5DBEC0
 	}
-	session.unknown_2878 = false; // +0x2878  0xA8DAB0
-	if (WOL::Chat != nullptr) {
-		WOL::Clear_Accept_Button(); // 0x7A27D0
-	} else {
-		Clear_Accept_Button(); // 0x5E23A0
-	}
+	Clear_Own_Accept(); // inlined: 0x5E3700
 	if (mark == 1) {
 		if (WOL::Chat != nullptr) {
 			Wstring const own(nullptr);
@@ -375,4 +369,15 @@ void NetShare::Fetch_Preview(void * dialog)
 		ModemLobby::Preview->ReadPreview(session.ScenarioFilename); // 0x641EE0
 	}
 	Platform::Invalidate_Rect(dialog, nullptr, 0);
+}
+
+// gamemd 0x5E3700 NetShare::Clear_Own_Accept() (?)
+void NetShare::Clear_Own_Accept()
+{
+	SessionClass::Instance.unknown_2878 = false; // +0x2878  0xA8DAB0
+	if (WOL::Chat != nullptr) { // 0xAC116C
+		WOL::Clear_Accept_Button(); // 0x7A27D0, a tail jump
+	} else {
+		Clear_Accept_Button(); // 0x5E23A0, a tail jump
+	}
 }

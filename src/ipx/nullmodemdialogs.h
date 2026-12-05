@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 class NullModemClass;
 struct SerialSettingsType;
 
@@ -137,5 +139,27 @@ int Abort();
 // (0x5EFF70, the dialog in ECX; wave 22a). Each only when the dialog has
 // it. Named by behavior.
 void Enable_Port_Buttons(void * dialog);
+
+// ---- Wave 26 (w26a13). Named by behavior.
+
+// (?) The connection dialog's procedure (0x5EFF00; dialog 0xEC, which the
+// unconverted 0x5EF4E0 begins with it): the standard procedure first
+// (its answer when not 0). WM_COMMAND with a wParam (the whole word) of 2
+// or 0x652 to 0x655 stores it in the int the dialog's window long 8
+// points to (read whatever the wParam); message 0x497 enables the port
+// buttons (Enable_Port_Buttons). Answers 0.
+std::intptr_t Connection_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// (?) The port of `settings` (ECX) opened (0x5F0010, no caller reaches
+// it): NullModemClass::Instance.Init with its Port, IRQ, ModemName and
+// Baud, no parity, 8 bits, one stop bit. Whether Init answered nonzero.
+bool Open_Port(SerialSettingsType const * settings);
+
+// (?) The serial port object's abort function set to Abort (0x5F3400) or
+// cleared (0x5F3420), Cancelled cleared either way (no caller reaches
+// them; the dial and answer have them in line). WinModemClass::Instance
+// is read unchecked.
+void Set_Abort();
+void Clear_Abort();
 
 } // namespace NullModemDialogs

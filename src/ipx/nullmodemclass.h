@@ -130,6 +130,23 @@ public:
 	// (SendQueued), 0 without a connection.
 	int Num_Send();
 
+	// (?) The non-virtual copy of Num_Receive (0x5F1EC0, no caller reaches
+	// it): the connection's receive queue count (ReceiveQueued), 0 without
+	// a connection.
+	int Num_Receive();
+
+	// (?) The serial port object's Send_Command_To_Modem (slot 7) with the
+	// arguments and a line delay of -1 (0x5F34A0, a __stdcall that does not
+	// use an object; WinModemClass::Instance read unchecked; no caller
+	// reaches it). Named by behavior.
+	static int Send_Modem_Command(char const * command, char terminator, char * buffer, int length, int delay,
+		int retries);
+
+	// (?) `text` as a number (atoi) when every character is a digit
+	// (isdigit), else -1 (0x5F34D0, a __stdcall; no caller reaches it).
+	// The empty text is atoi's 0. Named by behavior.
+	static int Verify_And_Convert_To_Int(char const * text);
+
 	// (?) Slots 7 and 9 (the id is not looked at): the same.
 	int Global_Num_Send();
 	int Num_Send(int id);

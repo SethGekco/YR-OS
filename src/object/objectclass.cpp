@@ -607,6 +607,43 @@ bool ObjectClass::SortsAfter(ObjectClass const * other) const
 	return otherKey < GetYSort();
 }
 
+// gamemd 0x5F66A0 ObjectClass::BoundingRect(RectangleStruct *, DynamicVectorClass<ObjectClass *> const &) (?)
+RectangleStruct * ObjectClass::BoundingRect(RectangleStruct * result, DynamicVectorClass<ObjectClass *> const & objects)
+{
+	int left = 0;
+	int top = 0;
+	int width = 0;
+	int height = 0;
+	int const count = objects.Count; // +0x10
+	if (count > 0) {
+		left = objects.Items[0]->Location.X; // +0x9C
+		top = objects.Items[0]->Location.Y;  // +0xA0
+		for (int i = count - 1; i >= 0; --i) {
+			int const x = objects.Items[i]->Location.X;
+			int const y = objects.Items[i]->Location.Y;
+			if (x < left) {
+				width += left - x;
+				left = x;
+			}
+			if (y < top) {
+				height += top - y;
+				top = y;
+			}
+			if (x > width + left) {
+				width = x - left;
+			}
+			if (y > height + top) {
+				height = y - top;
+			}
+		}
+	}
+	result->X = left;
+	result->Y = top;
+	result->Width = width;
+	result->Height = height;
+	return result;
+}
+
 // gamemd 0x5F6790 ObjectClass::AverageLocation(CoordStruct *, DynamicVectorClass<ObjectClass *> const &) (?)
 CoordStruct * ObjectClass::AverageLocation(CoordStruct * result, DynamicVectorClass<ObjectClass *> const & objects)
 {

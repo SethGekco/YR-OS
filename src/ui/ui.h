@@ -286,6 +286,22 @@ public:
 	// behavior.
 	static void * GetDialogBelow(void * window);
 
+	// (?) Whether `window` is on the dialog stack (0x775910, a __fastcall;
+	// no caller): the entries searched from the bottom up. Wave 26
+	// (w26b11); named by behavior.
+	static bool IsDialog(void * window);
+
+	// (?) The dialog above `window` on the dialog stack (0x775970, a
+	// __fastcall; no caller): the stack searched from the bottom up, the
+	// first entry holding `window` below the top answers the window of the
+	// entry above it; null when `window` is not there or only at the top.
+	// Wave 26 (w26b11); named by behavior.
+	static void * GetDialogAbove(void * window);
+
+	// (?) DialogResult (0x775B30; no caller). Wave 26 (w26b11); named by
+	// behavior.
+	static int GetDialogResult();
+
 	// The name of key word `key` written into `buffer`, as the keyboard
 	// layout names it: `buffer` is made empty first, and with bit 0x800 of
 	// `key` set nothing more. Otherwise "Alt" (bit 0x400), "Ctrl" (0x200)

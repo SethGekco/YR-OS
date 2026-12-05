@@ -63,6 +63,7 @@ OverlayTypeClass::OverlayTypeClass(char const * id)
 	}
 }
 
+// gamemd 0x5FE3F0 OverlayTypeClass::~OverlayTypeClass()
 // gamemd 0x5FEF30 OverlayTypeClass::~OverlayTypeClass() (deleting)
 OverlayTypeClass::~OverlayTypeClass()
 {
@@ -289,10 +290,10 @@ long OverlayTypeClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	// The no-init constructor in place (0x5F7320; then the four vtable
-	// words, which the object has): the UI name is resolved again from
-	// its label, the rest it resets is already reset.
-	ObjectTypeClass::ConstructNoInit();
+	// The no-init constructor in place (0x5FE3C0's body: 0x5F7320, then
+	// the four vtable words, which the object has): the UI name is
+	// resolved again from its label, the rest it resets is already reset.
+	ConstructNoInit(); // inlined: 0x5FE3C0
 	LoadVoxel();        // 0x5F8110
 	LoadTheaterImage(); // 0x5F9070
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&CellAnim)); // 0x6CF240 on 0xB0C110; +0x29C
@@ -466,4 +467,12 @@ bool OverlayTypeClass::LoadFromINI(INIClass * ini)
 	IsARock = ini->ReadBool(section, "IsARock", IsARock); // +0x2B5
 	IsRubble = ini->ReadBool(section, "IsRubble", IsRubble); // +0x2B4
 	return true;
+}
+
+// gamemd 0x5FE3C0 OverlayTypeClass::OverlayTypeClass(noinit_t)
+void OverlayTypeClass::ConstructNoInit()
+{
+	ObjectTypeClass::ConstructNoInit(); // 0x5F7320
+	// Then the four vtables (0x7EF600, 0x7EF5E4, 0x7EF5DC, 0x7EF5D4),
+	// which the object already has.
 }

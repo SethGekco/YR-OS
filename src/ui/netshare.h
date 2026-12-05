@@ -755,4 +755,42 @@ int Choose_Random_Map();
 // cut at 169 characters, items past the eighth not read).
 void Apply_Rows_Text(WideChar const * text);
 
+// ---- Wave 26 (w26a13): small row helpers no caller reaches (their bodies
+// are inline in the callers). Named by behavior.
+
+// (?) The most player rows (0x5E6440): in an internet game (GameMode 4)
+// 2 for a tournament that does not lock the teams, else 6; 8 otherwise.
+int Most_Rows();
+
+// (?) The same with the observer row (0x5E6470): one more unless the
+// count is the mode's whole (6 online, 8 otherwise), so 3, 6 or 8.
+int Most_Rows_With_Observer();
+
+// (?) Whether `name` (ECX) is Game::NetworkText (wcscmp, case counts;
+// 0x5E8720).
+bool IsNetworkName(WideChar const * name);
+
+// (?) A computer row's difficulty (ECX; 0x5E94A0): 2 for the easy
+// placeholder, 1 normal, 0 hard, -1 for any other node.
+int AIDifficulty(NodeNameType const * node);
+
+// (?) The kind a row's node is saved as (ECX; 0x5E97A0): 2 open, 3
+// closed, 4, 5 and 6 the computers, 7 the open observer row; any other
+// node (a player, none) 2. The tests run in that order.
+int SlotKind(NodeNameType const * node);
+
+// (?) A kind's placeholder (ECX; 0x5E9800): 2 open, 3 closed, 4, 5 and 6
+// the computers, 7 the open observer row; null for any other.
+NodeNameType * SlotNode(int kind);
+
+// (?) The item of combo `id` on `dialog` whose data is `data` selected
+// (0x5E9AA0): the combo hidden, its items' data (CB_GETITEMDATA) read in
+// order to the first equal one, which is selected (CB_SETCURSEL); the
+// combo shown again (SW_SHOW). Nothing selected without one.
+void Select_Item_Data(void * dialog, int id, std::intptr_t data);
+
+// (?) Every row's name combo enabled and every row disabled
+// (EnableRow false), then `row` enabled (0x5EA0D0).
+void Enable_Name_Combos(void * dialog, int row);
+
 } // namespace NetShare

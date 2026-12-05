@@ -373,6 +373,91 @@ void Selection::Click(Point2D const * point, bool * chosen)
 	}
 }
 
+// gamemd 0x76D3A0 WorldDominationTour::Selection::Click_Territory(Point2D const *) (?)
+bool Selection::Click_Territory(Point2D const * point)
+{
+	int const index = Layout()->Territory_At(point); // +0x45C; 0x769330
+	if (index != Hovered) { // +0x460
+		Hovered = index;
+		rc_ptr<Territory> found;
+		Layout()->Find_Territory(&found, index); // 0x76F000
+		Show_Territory(found); // 0x76DAD0
+	} // 0x76F060
+	rc_ptr<Territory> found;
+	Territory::Find(&found, Layout()->Territories, Hovered); // 0x76FF40 over +0x2C
+	rc_ptr<Territory> const copy(found); // 0x65D430, 0x7F71C4, 0x65D480; `found` released (0x65D460)
+	return Show_Territory(copy);
+}
+
+// gamemd 0x76D470 WorldDominationTour::Selection::Hover_Territory(Point2D const *) (?)
+void Selection::Hover_Territory(Point2D const * point)
+{
+	int const index = Layout()->Territory_At(point); // 0x769330
+	if (index != Hovered) {
+		Hovered = index;
+		rc_ptr<Territory> found;
+		Territory::Find(&found, Layout()->Territories, index); // 0x76FF40
+		Show_Territory(found); // 0x76DAD0
+	} // 0x7F71C4, 0x65D460
+}
+
+// gamemd 0x76DED0 WorldDominationTour::Selection::Remove_Labels() (?)
+// gamemd 0x76DF50 WorldDominationTour::Selection::Remove_Labels() (?)
+void Selection::Remove_Labels()
+{
+	TerritoryCursor cursor(&Layout()->Territories, 0); // vtable 0x7F72D8; +0x45C, +0x2C
+	while (cursor.IsValid()) { // 0x7F72DC
+		MSShapeAnim * const label = Territory_Of(cursor.Vector->Items[cursor.Index])->Take_Label(); // 0x76FF30
+		if (label != nullptr) {
+			Remove(label); // 0x5D1D80
+		}
+		cursor.Next(); // slot 2
+	}
+}
+
+// gamemd 0x76DFD0 WorldDominationTour::Selection::Enter_Map() (?)
+void Selection::Enter_Map()
+{
+	Play_Sound(Wstring("MapEnter")); // 0x848F00; 0x76EBE0's body in line
+}
+
+// gamemd 0x76E090 WorldDominationTour::Selection::Leave_Map() (?)
+void Selection::Leave_Map()
+{
+	Play_Sound(Wstring("MapLeave")); // 0x848F0C; 0x76EBE0's body in line
+	Hovered = -1; // +0x460
+	rc_ptr<Territory> const none; // 0x65D430, 0x7F71C4
+	Show_Territory(none); // 0x76DAD0
+}
+
+// gamemd 0x76E290 WorldDominationTour::Selection::Leave_Back() (?)
+void Selection::Leave_Back()
+{
+	if (Layout()->Hover) { // +0x68
+		Layout()->Set_Hover(this, false); // 0x7693F0
+		Set_Hint(Text("WDT:TerritorySelectToolTip", 0x394)); // 0x848F24; 0x76EAF0
+	}
+}
+
+// gamemd 0x76EC80 WorldDominationTour::Selection::Show_Prompt() (?)
+void Selection::Show_Prompt()
+{
+	Set_Name(Properties_Of(Tour())->LongDescription, 0); // +0x4C, +0x0C, +0x14; 0x76EA20
+	Set_Hint(Text("WDT:TerritorySelectToolTip", 0x4CE)); // 0x76EAF0
+}
+
+// gamemd 0x76EF80 WorldDominationTour::Selection::Clear_Screens() (?)
+void Selection::Clear_Screens()
+{
+	WWMouseClass::Instance->HideCursor(); // 0x887640 slot 3
+	ThemeClass::Instance.Queue(-3);       // 0xA83D10; 0x720B20
+	DSurface::Alternate->Fill(0);         // 0x887310 slot 6
+	DSurface::Hidden->Fill(0);            // 0x88730C slot 6
+	while (WWMouseClass::Instance->GetRefCount() < 0) { // slot 10
+		WWMouseClass::Instance->ShowCursor();           // slot 4
+	}
+}
+
 // gamemd 0x76D4D0 WorldDominationTour::Selection::Show_State(rc_ptr<WorldDominationTour::State> const &, bool, bool) (?)
 void Selection::Show_State(rc_ptr<State> const & state, bool targets, bool unused)
 {

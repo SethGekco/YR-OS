@@ -29,14 +29,14 @@
 #include <memory>
 #include <vector>
 
-// The message box's procedure (0x5E2E40, a label inside the ledger's
-// 0x5E2CD0 range, so it has no entry and no marker of its own; read from
-// the disassembly): WM_PAINT the owner-draw paint (0x621E90), the pending
+// The message box's procedure (read from the disassembly; the ledger has
+// its entry since wave 26, w26a13): WM_PAINT the owner-draw paint (0x621E90), the pending
 // fade-out (0x607FD0) and the window validated, 1; WM_ERASEBKGND 1;
 // WM_DRAWITEM the owner-draw item drawn (0x6213A0), 1; WM_COMMAND from
 // buttons 1, 2, 6 and 7 the dialog closed (UI::CloseDialog 0x7757E0) with
 // the button's id, 1 (a byte table of ids 1 to 7: 0 0 1 1 1 0 0, 0 the
 // close); everything else 0.
+// gamemd 0x5E2E40 NetShare::Message_Box_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
 std::intptr_t NetShare::Message_Box_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	switch (message) {

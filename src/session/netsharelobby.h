@@ -25,6 +25,13 @@ void Show_Mode_Name(void * dialog, MPGameModeClass * mode);
 // Config.MapDescription. Named by behavior.
 void Show_Map_Description(void * dialog);
 
+// (?) Map `index`'s description shown (the dialog in ECX, the index in
+// EDX; 0x5E2F20, no caller reaches it): for an index within
+// SessionClass::MultiMission whose entry is not null, control 0x5A8 (not
+// checked for) is sent 0x4B2 with the entry's Description (+0x00).
+// Named by behavior.
+void Show_Mission_Description(void * dialog, int index);
+
 // (?) A mode's slot 37 (MPGameModeClass::vt_entry_94) run: with dialog
 // 0x6B on top, the mode its list (control 0x6EB) has selected (LB_GETCURSEL,
 // then the entry's LB_GETITEMDATA as the mode); nothing when none is

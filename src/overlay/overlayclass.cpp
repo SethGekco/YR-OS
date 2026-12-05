@@ -97,6 +97,7 @@ OverlayClass::OverlayClass(OverlayTypeClass * type, CellStruct const & mapCoords
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/triggerimage.h"
 
+// gamemd 0x5FC4D0 OverlayClass::~OverlayClass()
 // gamemd 0x5FDF70 OverlayClass::~OverlayClass() (deleting)
 OverlayClass::~OverlayClass()
 {

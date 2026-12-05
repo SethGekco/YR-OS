@@ -105,13 +105,7 @@ NodeNameType * MakePlaceholder(WideChar const * name)
 // lock the teams (WOL::IsTeamLockedGame).
 int OpenRowCount()
 {
-	if (SessionClass::Instance.GameMode != 4) { // 0xA8B238
-		return 8;
-	}
-	if (WOL::IsTournamentGame() && !WOL::IsTeamLockedGame()) { // 0x77D940, 0x77D970
-		return 2;
-	}
-	return 6;
+	return NetShare::Most_Rows(); // inlined: 0x5E6440
 }
 
 // The row is given back: the open observer row for an observer, else open
@@ -1878,4 +1872,127 @@ void NetShare::SetMapStatus(char const * name, int status)
 		}
 		return;
 	}
+}
+
+// ---- Wave 26 (w26a13): the row helpers no caller reaches.
+
+// gamemd 0x5E6440 NetShare::Most_Rows() (?)
+int NetShare::Most_Rows()
+{
+	if (SessionClass::Instance.GameMode != 4) { // 0xA8B238
+		return 8;
+	}
+	if (WOL::IsTournamentGame() && !WOL::IsTeamLockedGame()) { // 0x77D940, 0x77D970
+		return 2;
+	}
+	return 6;
+}
+
+// gamemd 0x5E6470 NetShare::Most_Rows_With_Observer() (?)
+int NetShare::Most_Rows_With_Observer()
+{
+	// Most_Rows in line, then the game mode read again.
+	int rows = 8;
+	if (SessionClass::Instance.GameMode == 4) { // 0xA8B238
+		rows = WOL::IsTournamentGame() && !WOL::IsTeamLockedGame() ? 2 : 6; // 0x77D940, 0x77D970
+	}
+	if (SessionClass::Instance.GameMode == 4) {
+		if (rows > 5) {
+			return rows;
+		}
+	} else if (rows > 7) {
+		return rows;
+	}
+	return rows + 1;
+}
+
+// gamemd 0x5E8720 NetShare::IsNetworkName(WideChar const *) (?)
+bool NetShare::IsNetworkName(WideChar const * name)
+{
+	return SameName(name, Game::NetworkText); // 0x7CA5D3; 0xA8D610
+}
+
+// gamemd 0x5E94A0 NetShare::AIDifficulty(NodeNameType const *) (?)
+int NetShare::AIDifficulty(NodeNameType const * node)
+{
+	if (node == EasyAISlot) { // 0xAC11A4
+		return 2;
+	}
+	if (node == NormalAISlot) { // 0xAC11A8
+		return 1;
+	}
+	if (node == HardAISlot) { // 0xAC11AC
+		return 0;
+	}
+	return -1;
+}
+
+// gamemd 0x5E97A0 NetShare::SlotKind(NodeNameType const *) (?)
+int NetShare::SlotKind(NodeNameType const * node)
+{
+	if (node == OpenSlot) { // 0xAC119C
+		return 2;
+	}
+	if (node == ClosedSlot) { // 0xAC11A0
+		return 3;
+	}
+	if (node == EasyAISlot) {
+		return 4;
+	}
+	if (node == NormalAISlot) {
+		return 5;
+	}
+	if (node == HardAISlot) {
+		return 6;
+	}
+	return node == NodeNameType::OpenObserverSlot ? 7 : 2; // 0xAC11B4; the sbb form
+}
+
+// gamemd 0x5E9800 NetShare::SlotNode(int) (?)
+NodeNameType * NetShare::SlotNode(int kind)
+{
+	switch (kind) {
+	case 2:
+		return OpenSlot;
+	case 3:
+		return ClosedSlot;
+	case 4:
+		return EasyAISlot;
+	case 5:
+		return NormalAISlot;
+	case 6:
+		return HardAISlot;
+	case 7:
+		return NodeNameType::OpenObserverSlot; // 0xAC11B4
+	default:
+		return nullptr; // the sbb form: (kind != 7) - 1 masks the pointer
+	}
+}
+
+// gamemd 0x5E9AA0 NetShare::Select_Item_Data(HWND, int, int) (?)
+void NetShare::Select_Item_Data(void * dialog, int id, std::intptr_t data)
+{
+	void * const combo = Platform::Get_Dialog_Item(dialog, id); // 0x7E14A8
+	Platform::Show_Window(combo, 0);                            // SW_HIDE; 0x7E1498
+	std::intptr_t const count = Platform::Send_Dialog_Item_Message(dialog, id, 0x146, 0, 0); // CB_GETCOUNT; 0x7E1490
+	for (std::intptr_t i = 0; i < count; ++i) {
+		std::intptr_t const item = Platform::Send_Dialog_Item_Message(dialog, id, 0x150,
+			static_cast<std::uintptr_t>(i), 0); // CB_GETITEMDATA
+		if (item == data) {
+			Platform::Send_Dialog_Item_Message(dialog, id, 0x14E, static_cast<std::uintptr_t>(i), 0); // CB_SETCURSEL
+			break;
+		}
+	}
+	Platform::Show_Window(combo, 5); // SW_SHOW
+}
+
+// gamemd 0x5EA0D0 NetShare::Enable_Name_Combos(HWND, int) (?)
+void NetShare::Enable_Name_Combos(void * dialog, int row)
+{
+	for (int i = 0; i < 8; ++i) {
+		// RowControlId in line: 0x411 .. 0x418.
+		Platform::Enable_Window(Platform::Get_Dialog_Item(dialog, RowControlId(i)), 1); // 0x7E14A8, 0x7E14A0
+		EnableRow(dialog, i, false); // 0x5E9E70
+	}
+	EnableRow(dialog, row, true);
 }

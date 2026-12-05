@@ -676,40 +676,27 @@ bool GameOptionsClass::Run_Keyboard_Dialog()
 	return true;
 }
 
-// ---- Wave 24d: the keyboard dialog's procedure (0x5FB320, about 3 KB; not
-// in the ledger, no marker; read from the disassembly).
-
-int GameOptionsClass::LastKeyboardCategory = -1; // 0x832D8C
-
-namespace {
-
-// The hot key control's word (HKM_GETHOTKEY: the key in the low byte,
-// HOTKEYF_ALT 4, HOTKEYF_CONTROL 2 and HOTKEYF_SHIFT 1 in the next) as the
-// game's key: the key with 0x400, 0x200 and 0x100; none (0) with
-// HOTKEYF_EXT (8).
-unsigned Game_Key(std::intptr_t hotkey)
+// gamemd 0x5FA2E0 GameOptionsClass::Game_Key(unsigned short) (?)
+unsigned short GameOptionsClass::Game_Key(unsigned short hotkey)
 {
-	unsigned const word = static_cast<unsigned>(hotkey);
-	unsigned const modifiers = (word >> 8) & 0xFF;
-	unsigned key = word & 0xFF;
-	if ((modifiers & 4) != 0) {
+	unsigned key = hotkey & 0xFFu;
+	if ((hotkey & 0x400) != 0) { // HOTKEYF_ALT
 		key |= 0x400;
 	}
-	if ((modifiers & 2) != 0) {
+	if ((hotkey & 0x200) != 0) { // HOTKEYF_CONTROL
 		key |= 0x200;
 	}
-	if ((modifiers & 1) != 0) {
+	if ((hotkey & 0x100) != 0) { // HOTKEYF_SHIFT
 		key |= 0x100;
 	}
-	if ((modifiers & 8) != 0) {
+	if ((hotkey & 0x800) != 0) { // HOTKEYF_EXT: no key
 		key = 0;
 	}
-	return key;
+	return static_cast<unsigned short>(key);
 }
 
-// The game's key as the hot key control's word: the key's low byte, and
-// 4, 2, 1 and 8 for 0x400, 0x200, 0x100 and 0x1000 in the next.
-unsigned short Hotkey_Word(int key)
+// gamemd 0x5FA310 GameOptionsClass::Hotkey_Word(int) (?)
+unsigned short GameOptionsClass::Hotkey_Word(int key)
 {
 	unsigned const bits = static_cast<unsigned>(key);
 	unsigned modifiers = 0;
@@ -725,8 +712,23 @@ unsigned short Hotkey_Word(int key)
 	if ((bits & 0x1000) != 0) {
 		modifiers |= 8;
 	}
+	// The executable answers the whole dword; it is below 0x1000.
 	return static_cast<unsigned short>((modifiers << 8) | (bits & 0xFF));
 }
+
+// gamemd 0x5FB310 GameOptionsClass::Scale_By_Sound_Volume(int) const (?)
+int GameOptionsClass::Scale_By_Sound_Volume(int value) const
+{
+	// fild, fmul DWORD [ecx+0x38], _ftol (0x7C5F00).
+	return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(value), static_cast<double>(SoundVolume))); // +0x38
+}
+
+// ---- Wave 24d: the keyboard dialog's procedure (0x5FB320, about 3 KB; not
+// in the ledger, no marker; read from the disassembly).
+
+int GameOptionsClass::LastKeyboardCategory = -1; // 0x832D8C
+
+namespace {
 
 // Whether CommandClass::Hotkeys (0x87F680) has `command`, its key put in
 // `key`: the pairs walked in order (sorted first when they are not: the
@@ -809,7 +811,7 @@ std::intptr_t GameOptionsClass::Keyboard_Dialog_Procedure(void * dialog, unsigne
 				return 1;
 			}
 			Set_Text(dialog, 0x63D, u""); // 0x887734
-			int const key = static_cast<int>(Game_Key(Platform::Send_Message(reinterpret_cast<void *>(lParam), 0x402, 0, 0))); // HKM_GETHOTKEY
+			int const key = static_cast<int>(GameOptionsClass::Game_Key(static_cast<unsigned short>(Platform::Send_Message(reinterpret_cast<void *>(lParam), 0x402, 0, 0)))); // HKM_GETHOTKEY
 			WideChar const * text = u"";
 			if (keys.Is_Present(key)) {
 				// operator[] in line: the archive is the pair just found.
@@ -904,7 +906,7 @@ std::intptr_t GameOptionsClass::Keyboard_Dialog_Procedure(void * dialog, unsigne
 		WideChar name[0x40];
 		int key = 0; // 0 without one
 		Find_Key(command, key);
-		UI::GetKeyboardKeyString(Hotkey_Word(key), name); // 0x61EF70
+		UI::GetKeyboardKeyString(GameOptionsClass::Hotkey_Word(key), name); // 0x61EF70
 		Set_Text(dialog, 0x63C, name);
 		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x4CD), 0x401, 0, 0); // HKM_SETHOTKEY: cleared
 		Set_Text(dialog, 0x63B, u"");
@@ -917,7 +919,7 @@ std::intptr_t GameOptionsClass::Keyboard_Dialog_Procedure(void * dialog, unsigne
 		if (!selected) {
 			return 1;
 		}
-		unsigned const key = Game_Key(Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x4CD), 0x402, 0, 0));
+		unsigned const key = GameOptionsClass::Game_Key(static_cast<unsigned short>(Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x4CD), 0x402, 0, 0)));
 		if (!KeyMapChecks::Can_Map(command, key)) { // 0x48BB40
 			Set_Text(dialog, 0x63D, StringTable::LoadString("Error:CannotMap", nullptr, "D:\\ra2mdpost\\Options.CPP", 0x3EC)); // 0x833360, 0x833370
 			return 1;

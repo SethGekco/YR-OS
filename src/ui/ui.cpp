@@ -188,6 +188,34 @@ int UI::GetTopDialogValue()
 	return TopDialogValue; // 0xB72F48
 }
 
+// gamemd 0x775B30 UI::GetDialogResult() (?)
+int UI::GetDialogResult()
+{
+	return DialogResult; // 0xB72F4C
+}
+
+// gamemd 0x775910 UI::IsDialog(HWND) (?)
+bool UI::IsDialog(void * window)
+{
+	for (int i = 0; i < DialogCount; ++i) { // 0xB72F50
+		if (DialogStack[i].Window == window) { // 0xB72D28
+			return true;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x775970 UI::GetDialogAbove(HWND) (?)
+void * UI::GetDialogAbove(void * window)
+{
+	for (int i = 0; i < DialogCount; ++i) { // the count read each round
+		if (window == DialogStack[i].Window && i < DialogCount - 1) {
+			return DialogStack[i + 1].Window; // 0xB72D30
+		}
+	}
+	return nullptr;
+}
+
 // gamemd 0x775940 UI::FindDialog(int) (?)
 void * UI::FindDialog(int value)
 {

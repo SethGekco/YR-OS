@@ -1039,6 +1039,52 @@ public:
 
 	// Not game functions: the pointees of the reference pointers (each
 	// `mov eax, [ecx+4]` in the executable).
+	// Wave 26 (w26b11): pieces of Select, Click and the destructor the
+	// executable also has out of line, none of them called. Named by
+	// behavior.
+
+	// (?) The territory under `point` picked (0x76D3A0): Click's path past
+	// the back button (the map's Territory_At; when it differs from
+	// Hovered, Hovered set and Show_Territory of its territory, Find_
+	// Territory), then Show_Territory of Hovered's territory (Territory::
+	// Find over the map's territories, copied) answered.
+	bool Click_Territory(Point2D const * point);
+
+	// (?) The territory under `point` hovered (0x76D470): when the map's
+	// Territory_At differs from Hovered, Hovered set and Show_Territory of
+	// its territory (Territory::Find over the map's territories).
+	void Hover_Territory(Point2D const * point);
+
+	// (?) Every territory's label taken (Territory::Take_Label) and removed
+	// from the engine (MSEngine::Remove), the map's territories walked with
+	// a TerritoryCursor: 0x76DED0 and 0x76DF50, two copies of one body (the
+	// destructor has it twice in line): one definition, both markers.
+	void Remove_Labels();
+
+	// (?) The mouse entered the map (0x76DFD0): Play_Sound("MapEnter")
+	// (its body in line).
+	void Enter_Map();
+
+	// (?) The mouse left the map (0x76E090): Play_Sound("MapLeave") (in
+	// line), Hovered -1, Show_Territory of an empty pointer.
+	void Leave_Map();
+
+	// (?) The mouse left the back button (0x76E290): when the map's button
+	// is hovered, the hover cleared (Set_Hover false) and the hint
+	// WDT:TerritorySelectToolTip (WDTSel.cpp line 0x394).
+	void Leave_Back();
+
+	// (?) The campaign's prompt (0x76EC80): the name its properties'
+	// LongDescription (Set_Name, 0) and the hint WDT:TerritorySelectToolTip
+	// (WDTSel.cpp line 0x4CE): Select's opening.
+	void Show_Prompt();
+
+	// (?) The screens cleared (0x76EF80; `this` not read): the mouse
+	// hidden, the theme queued -3, DSurface::Alternate and Hidden filled
+	// with 0, then the mouse shown until its count is 0 or more: the
+	// destructor's opening.
+	static void Clear_Screens();
+
 	Campaign * Tour() const;
 	SelectionLayout * Layout() const;
 
@@ -1403,6 +1449,19 @@ public:
 
 	// (?) LastDay[index] (0x764FF0). Wave 23w; named by behavior.
 	int Last_Day(int index) const;
+
+	// (?) The CampaignID "WDTHist.INI" keeps for `section` (0x764A20, a
+	// __fastcall with `section` in ECX; no caller): -1 when the file is not
+	// there, else [section] CampaignID read with a default of -1 (a
+	// negative value kept, unlike the constructor's). Named by behavior.
+	static int Saved_Campaign_ID(Wstring & section);
+
+	// (?) The campaign's entry in "WDTHist.ini" cleared (0x7651D0; no
+	// caller): the file loaded as Mark_Read does (made first when missing),
+	// CampaignID and LastDay + the region code of each of the four entries
+	// written as 0 under Section, the whole file saved. The members are
+	// not touched. Named by behavior.
+	void Clear_History();
 
 	// The properties the campaign was read with (vtable 0x7F6F6C; pointer
 	// +0x0C). Wave 23w (unknown_08 bytes before).

@@ -8,10 +8,29 @@
 
 #include <cstdio>
 
+#include "platform/stricmp.h"
+
 #include <cstring>
 
 // gamemd 0x5F6FF0 ObjectTypeClass::Array initializer (?)
+// gamemd 0x5F7030 ObjectTypeClass::Array exit routine (?)
 DynamicVectorClass<ObjectTypeClass *> ObjectTypeClass::Array;
+// The exit routine (atexit from the initializer) is the vector's
+// destructor in line behind a guard of its own: it runs only while bit 0
+// of 0xAC1470 is clear and sets it, puts back the vector's vtable and
+// frees the items when the vector owns them (+0x0D), clearing the pointer,
+// the owner flag and the capacity.
+
+// gamemd 0x5F9990 ObjectTypeClass::Find(char const *) (?)
+ObjectTypeClass * ObjectTypeClass::Find(char const * id)
+{
+	for (int i = 0; i < Array.Count; ++i) { // 0xAC1428, read each time
+		if (Platform_Stricmp(Array.Items[i]->ID, id) == 0) { // 0xAC141C; +0x24; 0x7C8D20
+			return Array.Items[i];
+		}
+	}
+	return nullptr;
+}
 
 // gamemd 0x5F7090 ObjectTypeClass::ObjectTypeClass(char const *)
 ObjectTypeClass::ObjectTypeClass(char const * id)

@@ -87,3 +87,9 @@ unsigned NullModemConnClass::Checksum(void const * buf, int length)
 	}
 	return sum;
 }
+
+// gamemd 0x5EF270 NullModemConnClass::Always_0x18() (?)
+int NullModemConnClass::Always_0x18()
+{
+	return 0x18;
+}

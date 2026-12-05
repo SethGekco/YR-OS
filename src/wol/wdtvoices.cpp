@@ -53,36 +53,19 @@ void Add_Sound(DynamicVectorClass<Wstring> & queue, Wstring const & name)
 	}
 }
 
-// The numbers of `value` split at commas (Wstring::GetToken 0x7B5F10 with
-// ",", each token's Wstring::ToInteger 0x7B6280) added to `list`, cleared
-// first (slot 3).
-void Read_Numbers(DynamicVectorClass<unsigned> & list, Wstring const & value)
+// The list at +0x37C + list * 0x18 (Say, Load_List, Pick_List_Voice): the
+// two lists are adjacent members of one type, so `list` indexes them as the
+// executable does (a `list` past 1 reads what follows; no caller passes
+// one).
+DynamicVectorClass<unsigned> & List_Of(Voices & voices, int list)
 {
-	list.Clear(); // slot 3
-	Wstring token;
-	for (int at = value.GetToken(0, ",", token); at != -1; at = value.GetToken(at, ",", token)) { // 0x817F70
-		Add_Number(list, static_cast<unsigned>(token.ToInteger()));
+	DynamicVectorClass<unsigned> * numbers = &(&voices.Startup)[list];
+	if constexpr (Fixes::Enabled) {
+		// FIX WDTVoicesList: the executable reads a `list` other than 0 and 1
+		// past the two lists; this takes TerritorySelect.
+		numbers = list == 0 ? &voices.Startup : &voices.TerritorySelect;
 	}
-}
-
-// Queue cut to its first `pending` sounds, the last removed first (DeleteItem
-// in line: Count one down, the later ones moved down; none are), Idle set when
-// nothing stays pending.
-void Cut_Queue(Voices & voices)
-{
-	int index = voices.Queue.Count; // +0x3D0
-	while (voices.Pending < index) { // +0x3BC
-		--index;
-		if (index < voices.Queue.Count) {
-			--voices.Queue.Count;
-			for (int i = index; i < voices.Queue.Count; ++i) {
-				voices.Queue.Items[i] = voices.Queue.Items[i + 1]; // 0x7B4940
-			}
-		}
-	}
-	if (voices.Pending == 0) {
-		voices.Idle = true; // +0x3B8
-	}
+	return *numbers;
 }
 
 // The index Random_Sound picks: 0 for one number, else a draw of the game's
@@ -144,13 +127,13 @@ void Voices::Kind::Load(INIClass & ini, Wstring & section, int side, int outcome
 		Wstring empty(""); // 0x889F64
 		ini.ReadString(section, key, empty, value); // 0x528C00
 	}
-	Read_Numbers(Lists[outcome * 2], value); // +0x04 + outcome * 0x30
+	Read_Numbers(value, Lists[outcome * 2]); // +0x04 + outcome * 0x30
 	key += "Emphasis"; // 0x849208; 0x7B4C20
 	{
 		Wstring empty("");
 		ini.ReadString(section, key, empty, value);
 	}
-	Read_Numbers(Lists[outcome * 2 + 1], value); // +0x1C + outcome * 0x30
+	Read_Numbers(value, Lists[outcome * 2 + 1]); // +0x1C + outcome * 0x30
 }
 
 // gamemd 0x770550 WorldDominationTour::Voices::Load(INIClass &, Wstring &) (?)
@@ -166,14 +149,14 @@ void Voices::Load(INIClass & ini, Wstring & section)
 		Wstring value;
 		Wstring empty(""); // 0x889F64
 		ini.ReadString(section, key, empty, value); // 0x528C00
-		Read_Numbers(Startup, value); // +0x37C
+		Read_Numbers(value, Startup); // +0x37C
 	}
 	{
 		Wstring key = WOL::WDT_Side_Code(Side) + Wstring("TerritorySelect"); // 0x8491D0
 		Wstring value;
 		Wstring empty("");
 		ini.ReadString(section, key, empty, value);
-		Read_Numbers(TerritorySelect, value); // +0x394
+		Read_Numbers(value, TerritorySelect); // +0x394
 	}
 }
 
@@ -192,7 +175,7 @@ bool Voices::Random_Sound(int side, DynamicVectorClass<unsigned> const & numbers
 // gamemd 0x7712C0 WorldDominationTour::Voices::Say(int, int, bool, bool, int) (?)
 void Voices::Say(int kind, int outcome, bool emphasis, bool counted, int delay)
 {
-	Cut_Queue(*this);
+	Cut_Queue();
 	Wstring name;
 	DynamicVectorClass<unsigned> & voices = Kinds[kind].Lists[outcome * 2]; // +0x08 + kind * 0x94 + outcome * 0x30
 	if (!Random_Sound(Side, voices, name)) { // 0x770C10
@@ -225,18 +208,10 @@ void Voices::Say(int kind, int outcome, bool emphasis, bool counted, int delay)
 // gamemd 0x7714B0 WorldDominationTour::Voices::Say(int, bool, int) (?)
 void Voices::Say(int list, bool counted, int delay)
 {
-	Cut_Queue(*this);
+	Cut_Queue();
 	Wstring name;
 	name.ReleaseBuffer(); // 0x7B5340
-	// The list at +0x37C + list * 0x18: the two lists are adjacent members
-	// of one type, so `list` indexes them as the executable does (a `list`
-	// past 1 reads what follows; no caller passes one).
-	DynamicVectorClass<unsigned> * numbers = &(&Startup)[list];
-	if constexpr (Fixes::Enabled) {
-		// FIX WDTVoicesList: the executable reads a `list` other than 0 and 1
-		// past the two lists; this takes TerritorySelect.
-		numbers = list == 0 ? &Startup : &TerritorySelect;
-	}
+	DynamicVectorClass<unsigned> * const numbers = &List_Of(*this, list); // +0x37C + list * 0x18 (see FIX WDTVoicesList)
 	if (numbers->Count <= 0) {
 		return;
 	}
@@ -304,6 +279,7 @@ Voices::Anim::Anim(Voices * owner)
 	Owner = owner; // +0x1C
 }
 
+// gamemd 0x771890 WorldDominationTour::Voices::Anim::~Anim()
 // gamemd 0x771A30 WorldDominationTour::Voices::Anim::~Anim() (deleting)
 Voices::Anim::~Anim()
 {
@@ -371,4 +347,115 @@ void Voices::Anim::DrawToBackground(int unused)
 {
 	(void)unused;
 	Owner->Update();
+}
+
+// gamemd 0x770E10 WorldDominationTour::Voices::Kind::Kind() (?)
+Voices::Kind::Kind()
+{
+	// Name made empty (0x7B4620); the six lists (the vtable 0x7E37EC, then
+	// 0x7E37CC, CapacityIncrement 10, Count 0): the members' initializers.
+	Name = ""; // 0x889F64; 0x7B48D0
+}
+
+// gamemd 0x7719E0 WorldDominationTour::Voices::Kind::Make_List(void *) (?)
+void Voices::Kind::Make_List(void * storage)
+{
+	new (storage) DynamicVectorClass<unsigned>(); // the vtable 0x7E37CC, the five words; EAX 0
+}
+
+// gamemd 0x770E70 WorldDominationTour::Voices::Kind::Load(INIClass &, Wstring &, int) (?)
+void Voices::Kind::Load(INIClass & ini, Wstring & section, int side)
+{
+	Load(ini, section, side, 0, Wstring("Win"));  // 0x83E188; 0x7710B0
+	Load(ini, section, side, 1, Wstring("Lose")); // 0x83E180
+	Load(ini, section, side, 2, Wstring("Draw")); // 0x8491E8
+}
+
+// gamemd 0x770F10 WorldDominationTour::Voices::Kind::Pick_Voice(int, int, Wstring &) (?)
+bool Voices::Kind::Pick_Voice(int side, int outcome, Wstring & name)
+{
+	return Random_Sound(side, Lists[outcome * 2], name); // +0x04 + outcome * 0x30; 0x770C10's body in line
+}
+
+// gamemd 0x770FE0 WorldDominationTour::Voices::Kind::Pick_Emphasis(int, int, Wstring &) (?)
+// gamemd 0x771010 WorldDominationTour::Voices::Kind::Pick_Emphasis(int, int, Wstring &) (?) (no function starts there: part of 0x770FE0)
+bool Voices::Kind::Pick_Emphasis(int side, int outcome, Wstring & name)
+{
+	// 0x771010 on: the index 0 of a single number (`xor eax, eax`), then
+	// the name made.
+	return Random_Sound(side, Lists[outcome * 2 + 1], name); // +0x1C + outcome * 0x30
+}
+
+// gamemd 0x770850 WorldDominationTour::Voices::Load_List(INIClass &, Wstring &, int, Wstring const &) (?)
+void Voices::Load_List(INIClass & ini, Wstring & section, int list, Wstring const & name)
+{
+	Wstring key = WOL::WDT_Side_Code(Side) + name; // 0x7AF2A0, 0x7B64E0
+	Wstring value; // 0x7B4620
+	{
+		Wstring empty(""); // 0x889F64
+		ini.ReadString(section, key, empty, value); // 0x528C00
+	}
+	Read_Numbers(value, List_Of(*this, list)); // in line (see FIX WDTVoicesList)
+}
+
+// gamemd 0x770970 WorldDominationTour::Voices::Pick_Voice(int, int, Wstring &) (?)
+bool Voices::Pick_Voice(int kind, int outcome, Wstring & name)
+{
+	return Random_Sound(Side, Kinds[kind].Lists[outcome * 2], name); // +0x08 + kind * 0x94 + outcome * 0x30
+}
+
+// gamemd 0x770A50 WorldDominationTour::Voices::Pick_Emphasis(int, int, Wstring &) (?)
+bool Voices::Pick_Emphasis(int kind, int outcome, Wstring & name)
+{
+	return Random_Sound(Side, Kinds[kind].Lists[outcome * 2 + 1], name); // +0x20 + kind * 0x94 + outcome * 0x30
+}
+
+// gamemd 0x770B30 WorldDominationTour::Voices::Pick_List_Voice(int, Wstring &) (?)
+bool Voices::Pick_List_Voice(int list, Wstring & name)
+{
+	return Random_Sound(Side, List_Of(*this, list), name); // +0x37C + list * 0x18 (see FIX WDTVoicesList)
+}
+
+// gamemd 0x770D70 WorldDominationTour::Voices::Read_Numbers(Wstring const &, DynamicVectorClass<unsigned int> &) (?)
+void Voices::Read_Numbers(Wstring const & value, DynamicVectorClass<unsigned> & list)
+{
+	list.Clear(); // slot 3
+	Wstring token; // 0x7B4620
+	for (int at = value.GetToken(0, ",", token); at != -1; at = value.GetToken(at, ",", token)) { // 0x7B5F10, 0x817F70
+		Add_Number(list, static_cast<unsigned>(token.ToInteger())); // 0x7B6280
+	}
+}
+
+// gamemd 0x770E60 WorldDominationTour::Voices::Assign(Wstring &, Wstring const &) (?)
+Wstring & Voices::Assign(Wstring & target, Wstring const & source)
+{
+	return target = source; // 0x7B4940
+}
+
+// gamemd 0x771710 WorldDominationTour::Voices::Cut_Queue() (?)
+void Voices::Cut_Queue()
+{
+	int index = Queue.Count; // +0x3D0
+	while (Pending < index) { // +0x3BC
+		--index;
+		if (index < Queue.Count) {
+			--Queue.Count;
+			for (int i = index; i < Queue.Count; ++i) {
+				Queue.Items[i] = Queue.Items[i + 1]; // 0x7B4940
+			}
+		}
+	}
+	if (Pending == 0) {
+		Idle = true; // +0x3B8
+	}
+}
+
+// gamemd 0x7717A0 WorldDominationTour::Voices::Silence() (?)
+void Voices::Silence()
+{
+	if (Queue.Count > 0) { // +0x3D0
+		VoxClass::Stop(true); // 0x7529A0
+		Queue.Clear();        // slot 3
+	}
+	Restart(Timer, 0); // 0x6C8C40; +0x3AC, the Clock word not written
 }

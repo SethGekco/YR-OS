@@ -156,7 +156,7 @@ start	end	bytes	after	name	status
 0x5de2b2	0x5de360	167	0x5ddbd0	FUN_005ddbd0	pseudocode
 0x5defce	0x5df180	423	0x5de520	FUN_005de520	pseudocode
 0x5e22f7	0x5e2340	62	0x5e1ca0	NetShare::Guest_Lobby_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
-0x5e2ed1	0x5e2ef0	17	0x5e2e40	FUN_005e2e40	pseudocode
+0x5e2ed1	0x5e2ef0	17	0x5e2e40	NetShare::Message_Box_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
 0x5e67ad	0x5e67b0	3	0x5e66f0	NetShare::Map_Dialog_Service() (?)	verified
 0x5e67c8	0x5e67f4	44	0x5e67b0	NetShare::Map_Dialog_Service() (no function starts there: inside the one above, mid-instruction)	verified
 0x5e7044	0x5e70d0	136	0x5e6920	NetShare::Map_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified

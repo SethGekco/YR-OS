@@ -189,8 +189,33 @@ public:
 	// be read or the navigation failed. Named by behavior.
 	bool Show_Topic(char const * topic);
 
-	// The dialog's procedure (0x773E30, not in the ledger: converted
-	// without a marker): UI::StandardWndProc's answer when it is not 0;
+	// (?) Create's body as a member (0x773590; no caller): Window set
+	// (+0x410), "Creating WOLBrowser component." logged, the component
+	// made (CoCreateInstance into Browser); when that succeeded "Starting
+	// up WOLBrowser" logged and the component given this object as its
+	// event sink, started on `window` and `rect`, option 1 set (the
+	// answers dropped). Always true. Wave 26 (w26b11); named by behavior.
+	bool Startup(void * window, LTRBStruct const * rect);
+
+	// (?) The URL of `topic` (0x7738A0; no caller): Show_Topic's lookup,
+	// the value named `topic` (with "X" when there is no component; see
+	// FIX WebBrowserTopicBound) of HKEY_LOCAL_MACHINE\Software\Westwood\
+	// Yuri's Revenge\URL read into `value` (`size` bytes, not zeroed).
+	// Whether the key opened and the value was read. Wave 26 (w26b11);
+	// named by behavior.
+	bool Topic_Url(char const * topic, char * value, unsigned size) const;
+
+	// (?) The HTMLPath value of HKEY_LOCAL_MACHINE\Software\Westwood\
+	// Yuri's Revenge read into `path` (`size` bytes, not zeroed), with a
+	// backslash added (strcat) unless its last backslash is its last
+	// character (0x773970; Show_Topic's and Show's path). False when the
+	// key or the value cannot be read. A value that fills `size` is not
+	// terminated and the backslash goes past it (the callers' buffers: see
+	// FIX WebBrowserHtmlPathBound). Wave 26 (w26b11); named by behavior.
+	static bool Read_Html_Path(char * path, unsigned size);
+
+	// The dialog's procedure (0x773E30, marked since wave 26):
+	// UI::StandardWndProc's answer when it is not 0;
 	// else on WM_INITDIALOG (0x110) the controls laid out for 800 x 600
 	// (OwnerDraw::UpdateControlPosition); 0.
 	static std::intptr_t Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);

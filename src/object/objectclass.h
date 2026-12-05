@@ -789,6 +789,16 @@ public:
 	// empty vector gives (0, 0, 0).
 	static CoordStruct * AverageLocation(CoordStruct * result, DynamicVectorClass<ObjectClass *> const & objects);
 
+	// (?) The box of the objects' Locations (X and Y only; 0x5F66A0, no
+	// caller reaches it), written into `result` and returned (a __fastcall
+	// free function of this file: result in ECX, the vector in EDX). It
+	// starts at the first object's point with no size; then, from the last
+	// object to the first, a point left of (above) the box moves its left
+	// (top) edge there and widens it by as much, and a point past its right
+	// (bottom) edge stretches it to reach the point: Width and Height are
+	// the spans. All zero for an empty list. Named by behavior.
+	static RectangleStruct * BoundingRect(RectangleStruct * result, DynamicVectorClass<ObjectClass *> const & objects);
+
 	// (?) Of `objects`, the one nearest `location` (the game's square root
 	// of the summed squares of the Location differences, truncated): the
 	// list is walked from the last object to the first, the last one is

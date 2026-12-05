@@ -109,6 +109,15 @@ public:
 	// (LB_SETITEMDATA 0x19A). Named by behavior.
 	static void FillModeList(void * window, int modeIndex);
 
+	// (?) The combo box version (0x5D6000, no caller reaches it): the combo
+	// `window` (ECX) emptied (UI::ClearComboBox), then each mode of the list
+	// (the count read again each time) added (CB_ADDSTRING 0x143, its
+	// UIName) unless, in a game of GameMode 5 (read once), its slot 16 says
+	// false. The mode numbered `modeIndex` (EDX) is selected (CB_SETCURSEL
+	// 0x14E) and each added mode is its item's data (CB_SETITEMDATA 0x151).
+	// None of FillModeList's internet or observer tests. Named by behavior.
+	static void FillModeCombo(void * window, int modeIndex);
+
 	// (?) The modes of MPModesMD.ini's section `section` (ECX), each made
 	// by `maker` (EDX, its slot 1) and put in the mode list sorted by
 	// MPModeIndex (after the modes of the same index). Nothing without the

@@ -26,6 +26,11 @@ public:
 	// DynamicVectorClass<ObjectTypeClass*> at 0xAC1418.
 	static DynamicVectorClass<ObjectTypeClass *> Array;
 
+	// (?) The type in Array whose ID is `id` (_stricmp, so without case),
+	// the first one; null when none is (0x5F9990, a __fastcall with `id`
+	// in ECX; no caller reaches it). Named by behavior.
+	static ObjectTypeClass * Find(char const * id);
+
 	// A type named `id` with the defaults the INI reader starts from
 	// (Bombable, Selectable, LegalTarget and AllowCellContent on, the line
 	// trail mid-grey, ImageFile the ID), appended to Array.

@@ -38,18 +38,9 @@ int Wide_Compare(WideChar const * left, WideChar const * right)
 	}
 }
 
-// The most players a game takes, as the rows count them: 8; in an internet
-// game 6, or 2 in a tournament that does not lock the teams.
-int Most_Rows()
-{
-	if (SessionClass::Instance.GameMode != 4) { // 0xA8B238
-		return 8;
-	}
-	if (WOL::IsTournamentGame() && !WOL::IsTeamLockedGame()) { // 0x77D940; 0x77D970
-		return 2;
-	}
-	return 6;
-}
+// The most players a game takes, as the rows count them (in line in each
+// caller), is NetShare::Most_Rows (0x5E6440's body; ui/netshare.h), which
+// the callers below find first.
 
 // Whether `node` is an observer's for the rows: the open observer
 // placeholder, or a node that is not null, open, closed or waiting (and,
