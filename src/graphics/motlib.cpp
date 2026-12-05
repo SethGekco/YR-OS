@@ -8,6 +8,13 @@
 #include <cstring>
 #include <new>
 
+// gamemd 0x5BD560 MotLib::MotLib()
+MotLib::MotLib()
+{
+	// LoadedFailed, LayerCount, FrameCount and Matrixes zeroed (the member
+	// initializers).
+}
+
 // gamemd 0x5BD570 MotLib::MotLib(CCFileClass *)
 MotLib::MotLib(CCFileClass * file)
 {

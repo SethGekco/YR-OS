@@ -83,6 +83,10 @@ rc_ptr<State>::~rc_ptr()
 }
 
 // gamemd 0x766930 rc_ptr<WorldDominationTour::Conflict>::~rc_ptr() (deleting) (?)
+// gamemd 0x765BB0 rc_ptr<WorldDominationTour::Conflict>::~rc_ptr() (vector deleting) (?)
+// (The vector deleting destructor: with bit 1 of its argument the count
+// before the array is read and each element destroyed last to first,
+// then the block from the count on freed with bit 0; delete[] here.)
 template<>
 rc_ptr<Conflict>::~rc_ptr()
 {

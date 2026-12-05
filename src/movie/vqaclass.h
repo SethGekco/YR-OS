@@ -71,6 +71,13 @@ public:
 	// the frame is kept unless the seek answered -6.
 	void GoToFrame(int frame);
 
+	// (?) Plays to `frame` (-1: the last frame): unless the movie is at
+	// it, the seek of GoToFrame (in line) and the frame kept whatever the
+	// seek answered (the -6 test is dead); then Play(frame, false), and a
+	// current frame at or past FrameCount (unsigned) becomes 0. No caller.
+	// Named by behavior.
+	void PlayTo(int frame);
+
 	// (?) An open movie seeks back to SavedFrame, which becomes the
 	// current frame; false when the seek answers -6. True when not open.
 	bool RestoreFrame();

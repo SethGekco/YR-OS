@@ -108,6 +108,21 @@ public:
 	static void Disable();
 	static void Enable();
 
+	// (?) The index of `vox` in Array (the count read once), -1 when it is
+	// not there. A __fastcall static. No caller. Named by behavior.
+	static int IndexOf(VoxClass const * vox);
+
+	// (?) true, its whole body (mov al, 1; ret), laid out between
+	// GetFilename and Save. No caller. Named by behavior.
+	static bool ReturnTrue();
+
+	// (?) While the taunt stream exists (AudioStream::Instance): one more
+	// reason for the taunt player to play nothing (TauntsOff up), and one
+	// less (TauntsOff down, never below 0; not tested for 0 first). No
+	// caller. Named by behavior.
+	static void DisableTaunts();
+	static void EnableTaunts();
+
 	// (?) Forgets every waiting announcement: the reserved one, then the
 	// critical queue, the queued-interrupt queue and the four priority
 	// queues, each node's announcement idle again and the node freed.

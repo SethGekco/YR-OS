@@ -325,4 +325,9 @@ void SplitShadedSpansReversed(SpanParams * params);  // 21
 void SplitColorSpans(SpanParams * params);           // 24 and 28: one-byte voxels
 void SplitColorSpansReversed(SpanParams * params);   // 25 and 29
 
+
+// (?) Every light level of Shades set to 16 (0x10). No caller. Named by
+// behavior.
+void ResetShades();
+
 } // namespace VoxelDraw

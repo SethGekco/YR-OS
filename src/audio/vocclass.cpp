@@ -30,6 +30,69 @@ VocClass::VocClass(char const * name)
 	EventClass = AudioEventClassTag::FindOrCreate(name);
 }
 
+// gamemd 0x7503F0 VocClass::~VocClass() (?)
+VocClass::~VocClass()
+{
+	// Takes the sound out of Array: the search (slot 4, FindItemIndex)
+	// and RemoveItem's body in line. EventClass is not touched.
+	VocClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		--Array.Count;
+		for (int i = index; i < Array.Count; ++i) {
+			Array.Items[i] = Array.Items[i + 1];
+		}
+	}
+}
+
+// gamemd 0x7515F0 VocClass::HasEventClass() const (?)
+bool VocClass::HasEventClass() const
+{
+	return EventClass != nullptr;
+}
+
+// gamemd 0x751600 VocClass::GetName() const (?)
+char const * VocClass::GetName() const
+{
+	// A tail jump to AudioEventClassTag::GetName (0x405170).
+	return EventClass != nullptr ? EventClass->GetName() : "Invalid Voc"; // 0x846574
+}
+
+// gamemd 0x7518A0 VocClass::BindController(AudioController *, int) (?)
+void VocClass::BindController(AudioController * controller, int index)
+{
+	// A __fastcall: `controller` in ECX, `index` in EDX. Nothing for an
+	// index outside Array; the entry is not checked for null.
+	if (index < 0 || index >= Array.Count) {
+		return;
+	}
+	controller->SetEvent(nullptr, Array.Items[index]->EventClass); // 0x4060F0
+}
+
+// gamemd 0x750FF0 VocTrackedSound::Pause() (?)
+void VocTrackedSound::Pause()
+{
+	++PauseCount; // +0x30
+	if (AudioEventTag * const event = Controller.GetEvent()) { // +0x0C; 0x406130
+		event->Pause(); // 0x4053E0, a tail jump
+	}
+}
+
+// gamemd 0x751010 VocTrackedSound::Resume() (?)
+void VocTrackedSound::Resume()
+{
+	if (PauseCount == 0) {
+		return;
+	}
+	--PauseCount;
+	if (PauseCount < 0) {
+		PauseCount = 0;
+	}
+	if (AudioEventTag * const event = Controller.GetEvent()) {
+		event->Resume(); // 0x405430, a tail jump
+	}
+}
+
 // gamemd 0x7514D0 VocClass::FindIndex(const char*)
 int VocClass::FindIndex(char const * name)
 {
@@ -401,15 +464,9 @@ void VocClass::DeleteAll()
 			// and never ends.
 			break;
 		}
-		// DynamicVectorClass::RemoveItem inlined after the search (slot
-		// 4); a sound the search does not find is freed all the same.
-		int const index = Array.FindItemIndex(voc);
-		if (index != -1 && index < Array.Count) {
-			--Array.Count;
-			for (int i = index; i < Array.Count; ++i) {
-				Array.Items[i] = Array.Items[i + 1];
-			}
-		}
+		// ~VocClass (0x7503F0) in line: the search (slot 4) and
+		// RemoveItem's body; a sound the search does not find is freed
+		// all the same.
 		delete voc;
 	}
 	if (TrackedPool != nullptr) {

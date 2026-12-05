@@ -130,6 +130,29 @@ public:
 	// null text.
 	void Send_Chat(WideChar const * text);
 
+	// The dialog procedure's handlers out of line (w26a11; no caller in
+	// the executable reaches them). Named by behavior.
+	// (?) The chat box's line (0x540) sent and shown (0x5B9250): the line
+	// (cleared first, up to 0x100 characters) read and the box emptied;
+	// an empty line or a lone carriage return goes nowhere; otherwise
+	// trimmed, sent as the chat packet (0x68) with the handle and colour
+	// (the line copied into the packet runs on into the line itself when
+	// longer than the packet: FIX ModemChatLineOverlap), the modem served
+	// and the line shown in the chat list as "[handle] text".
+	void Send_Line();
+	// (?) The side combo's item data into SessionClass::idxSide unless the
+	// combo has no selection or the item no data (-1); then both flags set
+	// (0x5B93F0).
+	void Read_Side();
+	// (?) The name box read (20 characters), trimmed, written back unless
+	// `changing` (EN_CHANGE), narrowed through the ring into the Handle
+	// (strcpy); both flags set (0x5B94C0).
+	void Read_Name(bool changing);
+	// (?) A chat line `text` from `name` shown in the chat list (0x53F) as
+	// "[name] text" in `color`'s COLORREF; nothing for a null text
+	// (0x5BAA80, the guest's Show_Chat).
+	void Show_Chat(WideChar const * name, int color, WideChar const * text);
+
 	// 0x5BAB00 Sign_Off() (?) (wave 22a)
 	// The host leaves: a sign-off (command 0x66, acknowledged, the
 	// session's +0x28F8 low byte at +0x18 and the player's colour at +0x1D)
@@ -365,6 +388,24 @@ public:
 	// A chat line `text` from `name` shown in the chat list (0x53F) as
 	// "[name] text" in `color`'s COLORREF. Nothing for a null text.
 	void Show_Chat(WideChar const * name, int color, WideChar const * text);
+
+	// The dialog procedure's handlers out of line (w26a11; no caller in
+	// the executable reaches them). Named by behavior.
+	// (?) The chat box's line sent and shown as ModemHost::Send_Line does,
+	// the line not cleared first (0x5B57D0).
+	void Send_Line();
+	// (?) The name box read (21 characters), trimmed, written back unless
+	// `changing` (EN_CHANGE), narrowed into the Handle with no limit (FIX
+	// ModemGuestHandleBound); both flags set (0x5B5A50).
+	void Read_Name(bool changing);
+	// (?) The OK button disabled and the options accepted (0x74,
+	// acknowledged) (0x5B5E90).
+	void Accept_Options();
+	// (?) A chat line (0x68, acknowledged) with the player's colour and
+	// `text`, the modem served, the line shown in the chat list as
+	// "[handle] text"; nothing for a null text (0x5B6DA0, the host's
+	// Send_Chat).
+	void Send_Chat(WideChar const * text);
 
 	// 0x5B6F30 Sign_Off() (?) (wave 22a)
 	// The guest leaves: as ModemHost::Sign_Off (the source file

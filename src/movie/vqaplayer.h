@@ -66,9 +66,18 @@ public:
 
 	// (?) The player's movie, if it has one, goes on (VQAClass::Unpause);
 	// nothing for no player (0x5C00D0, a __fastcall: the player in ECX).
-	// No caller in the executable; its neighbour 0x5C00C0 is not
-	// converted. Named by behavior.
+	// No caller in the executable; its neighbour 0x5C00C0 is Pause.
+	// Named by behavior.
 	static void Unpause(VQAPlayer * player);
+	// (?) The player's movie, if it has one, pauses (VQAClass::Pause, a
+	// jump; 0x5C00C0, a __fastcall: the player in ECX). No caller in the
+	// executable. Named by behavior.
+	static void Pause(VQAPlayer * player);
+	// (?) A frame callback no player is given (0x5BF8C0): unless option 15
+	// is set, CurrentVQA's Source of its target copied to its Area on the
+	// screen at the window's corner (FlipFrame without the hidden surface
+	// and the subtitles). Named by behavior.
+	static void BlitFrame();
 
 	// (?) While a VQA plays (CurrentVQA): the alternate surface cleared
 	// (slot 6) and shown (GScreenClass::UpdatePrimarySurface without the
@@ -83,7 +92,7 @@ public:
 	// another plays. A __fastcall (the player in ECX, `done` in EDX).
 	bool AdvanceFrame(char * done);
 
-	// Not ledger functions: the movie's callbacks (they read CurrentVQA).
+	// The movie's callbacks (they read CurrentVQA).
 	// LockTarget (0x5BF850) locks the target surface and points the movie
 	// at it (the pitch in pixels, the height, Source's corner) and answers
 	// the pixels; UnlockTarget (0x5BF8B0) unlocks it; FlipFrame (0x5BF950),

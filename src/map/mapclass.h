@@ -2076,6 +2076,16 @@ public:
 	// (0x5BDB90; the owner-draw code at 0x731CD0 and 0x731CE0 calls it).
 	// Named by behavior.
 	static int MouseCursorFirstFrame(int cursor, bool miniMap);
+	// (?) The picture's frame of cursor `cursor`: MouseCursorFirstFrame
+	// plus MouseCursorCurrentFrame (+0x5568), the display's field read on
+	// `this` (0x5BDBC0; no caller in the executable). Named by behavior.
+	int MouseCursorFrame(int cursor, bool miniMap) const;
+	// (?) The hot spot of cursor `cursor` over MouseShape's frame size into
+	// `out` (answered): 0x3039 the middle (halved toward zero), 0xD431 the
+	// far edge, else 0; the shape's size read only for those (0x5BDC00, a
+	// __thiscall whose `this` is not read; no caller in the executable).
+	// Named by behavior.
+	static Point2D * MouseCursorHotSpot(Point2D * out, int cursor);
 
 	// (?) The mouse shape given up (0x5BDF30's counterpart, 0x5BE940;
 	// WinMain and Game::FreeGameData call it): when there is one it is

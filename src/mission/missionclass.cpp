@@ -15,6 +15,12 @@ bool MissionClass::IsRecruitableMission(Mission mission)
 	return MissionControlClass::Array[static_cast<int>(mission)].Recruitable;
 }
 
+// gamemd 0x5B3A20 MissionClass::UpdateTimeLeft() const (?)
+int MissionClass::UpdateTimeLeft() const
+{
+	return UpdateTimer.GetTimeLeft(); // +0xC8 StartTime, +0xD0 TimeLeft; 0xA8ED84
+}
+
 // gamemd 0x5B3A00 MissionClass::GetMissionControl() const (?)
 MissionControlClass * MissionClass::GetMissionControl() const
 {

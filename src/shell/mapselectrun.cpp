@@ -65,6 +65,12 @@ MapSelect::~MapSelect()
 	// go as the members' and the base's destructors.
 }
 
+// gamemd 0x5AE4F0 FUN_005ae4f0
+int MapSelect::Stub_5AE4F0(int)
+{
+	return 0;
+}
+
 // gamemd 0x5AE4C0 MapSelect::Process() (?)
 void MapSelect::Process()
 {

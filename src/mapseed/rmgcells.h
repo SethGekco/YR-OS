@@ -389,6 +389,23 @@ void GrowAllRegions(bool flag);
 // is atan(-dY / dX), pi more when dX < 0; with dX = 0 it is pi / 2 for
 // either sign of dY (quirk: straight down counts as straight up).
 double CutCost(CellStruct const * from, CellStruct const * to, double heading);
+// (?) The sea cliff's band key (0x5A1190, __stdcall; no caller in the
+// executable: MapSeedClass::GrowBand has it in line twice and keeps it as
+// a float): how far the direction from `from` to `cell` turns from
+// `heading` (atan(-dY / dX), pi more when dX < 0, pi / 2 for dX = 0 either
+// way), folded into 0 .. pi, times 1.5, plus a draw in [0, 2] from
+// MapSeedRandomizer; the double on the FPU, every step rounded toward zero.
+double BandKey(CellStruct const * from, CellStruct const * cell, double heading);
+// (?) The clear sides of each shore cell turn green (0x59B6D0; no caller in
+// the executable: SeedWater has it in line): each map cell whose tile is a
+// shore, its four neighbours north, east, south and west whose tile is
+// blank made GreenTile.
+void GreenShoreSides();
+// (?) The cliff gaps raised over the whole map (0x5A1F60; no caller in the
+// executable, BuildCliffs has the loop in line): no active foundation,
+// then RaiseCliffGap(cell, -1) on each map cell while it answers true;
+// the last answer (true for a map without cells).
+bool RaiseCliffGaps();
 
 // (?) Whether at least `count` cells of `rect` (X and Y as shorts) inside
 // the generator's map belong to `region` by the grid (-1 without one),

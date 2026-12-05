@@ -5,6 +5,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/shpstruct.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "session/sessionclass.h"
 #include "sidebar/sidebarclass.h"
@@ -129,6 +130,41 @@ int MapClass::MouseCursorFirstFrame(int cursor, bool miniMap)
 		return entry.MiniFrame;
 	}
 	return entry.Frame; // +0x00
+}
+
+// gamemd 0x5BDBC0 MouseClass::CursorFrame(MouseCursorType, bool) const (?)
+int MapClass::MouseCursorFrame(int cursor, bool miniMap) const
+{
+	DisplayClass::MouseCursor const & entry = DisplayClass::Cursors[cursor]; // 0x82D028, 0x1C bytes each
+	int const first = miniMap && entry.MiniFrame != -1 ? entry.MiniFrame : entry.Frame; // +0x0C, +0x00
+	return static_cast<DisplayClass const *>(this)->MouseCursorCurrentFrame + first; // +0x5568
+}
+
+// gamemd 0x5BDC00 MouseClass::CursorHotSpot(Point2D *, MouseCursorType) (?)
+Point2D * MapClass::MouseCursorHotSpot(Point2D * out, int cursor)
+{
+	SHPStruct const * const shape = DisplayClass::MouseShape; // 0xABF294
+	DisplayClass::MouseCursor const & entry = DisplayClass::Cursors[cursor]; // 0x82D028
+	// FIX MouseHotSpotNoShape: the executable reads the shape's size
+	// unchecked; without a shape this takes it as 0.
+	bool const missing = Fixes::Enabled && shape == nullptr;
+	int x = 0;
+	int y = 0;
+	if (entry.HotX == 0x3039) { // +0x14
+		x = missing ? 0 : shape->Width / 2; // +0x02, halved toward zero
+	}
+	if (entry.HotX == 0xD431) {
+		x = missing ? 0 : shape->Width;
+	}
+	if (entry.HotY == 0x3039) { // +0x18
+		y = missing ? 0 : shape->Height / 2; // +0x04
+	}
+	if (entry.HotY == 0xD431) {
+		y = missing ? 0 : shape->Height;
+	}
+	out->X = x;
+	out->Y = y;
+	return out;
 }
 
 // gamemd 0x5BE940 MouseClass::FreeMouseShape() (?)

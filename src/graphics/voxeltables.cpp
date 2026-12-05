@@ -8,6 +8,7 @@
 #include "graphics/voxeldraw.h"
 #include "locomotion/locomotionclass.h"
 #include "runtime/fpu.h"
+#include "runtime/math.h"
 
 #include <bit>
 #include <cstdint>
@@ -186,4 +187,95 @@ void Init_Voxel_Tables()
 	VoxelCliffMatrix[3].row[0][1] = -1.0f;
 	VoxelCliffMatrix[3].row[1][0] = -1.0f;
 	VoxelCliffMatrix[3].row[1][1] = 0.0f;
+}
+
+// gamemd 0x7559D0 BlendVoxelSlopeMatrix(Matrix3D *, int, int, double) (?)
+Matrix3D * BlendVoxelSlopeMatrix(Matrix3D * out, int from, int to, double ratio)
+{
+	// A __fastcall (`from` in ECX, `to` in EDX; `out` and `ratio` on the
+	// stack), BlendVoxelRampMatrix's body on the slope tables.
+	if (from == to) {
+		*out = VoxelSlopeMatrix[to]; // 0xB43F10, the index not checked
+		return out;
+	}
+	// The indices are not checked either.
+	Quaternion blend;
+	Quaternion::Slerp(&blend, VoxelSlopeQuaternion[from], VoxelSlopeQuaternion[to], FPU::Chop_To_Float(ratio)); // 0xB44348; 0x646590
+	Matrix3D rotation;
+	Matrix3D::FromQuaternion(&rotation, &blend); // 0x646980
+	*out = rotation;
+	return out;
+}
+
+namespace {
+
+// 0x8467FC: the voxel slope index of each of the 17 ramp numbers.
+int const VoxelSlopeIndexTable[17] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 5, 6, 7, 8, 9, 10, 11, 12};
+
+// 0x8467E4: six tilt angles in radians (0, 5, 10, 15, 10 and 5 degrees,
+// as floats).
+float const VoxelTiltAngle[6] = {
+	std::bit_cast<float>(0x00000000u), std::bit_cast<float>(0x3DB2B769u), std::bit_cast<float>(0x3E32B769u),
+	std::bit_cast<float>(0x3E86098Fu), std::bit_cast<float>(0x3E32B769u), std::bit_cast<float>(0x3DB2B769u)};
+
+} // namespace
+
+// gamemd 0x755AC0 VoxelSlopeIndex(int) (?)
+int VoxelSlopeIndex(int ramp)
+{
+	// A __fastcall (`ramp` in ECX), the index not checked.
+	return VoxelSlopeIndexTable[ramp];
+}
+
+// gamemd 0x755AD0 VoxelFacing32(Point2D const &, Point2D const &) (?)
+unsigned char VoxelFacing32(Point2D const & from, Point2D const & to)
+{
+	// A __fastcall (`from` in ECX, `to` in EDX). The differences are exact
+	// (fild / fisub); the angle is chopped as the x87 does it.
+	double const y = static_cast<double>(from.Y) - static_cast<double>(to.Y);
+	double const x = static_cast<double>(to.X) - static_cast<double>(from.X);
+	double const quarterTurn = 0x1.921fb54442d18p+0;     // 0x7E2820
+	double const unitsPerRadian = -0x1.45f07af68ecefp+13; // 0x7E2818
+	double const angle = Math::atan2(y, x); // 0x4CAE30
+	int const raw = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Subtract(angle, quarterTurn), unitsPerRadian)); // 0x7C5F00
+	// The low word kept (a word store, the dword read back; only its low
+	// bits reach the byte), then ((w >> 7) + 1) >> 1 taken from 0x20 in
+	// eight bits.
+	unsigned const word = static_cast<unsigned short>(raw);
+	unsigned const step = ((word >> 7) + 1) >> 1;
+	return static_cast<unsigned char>(0x20 - step);
+}
+
+// gamemd 0x755B30 VoxelLightMatrix(Matrix3D *, int, int) (?)
+void VoxelLightMatrix(Matrix3D * matrix, int facing, int tilt)
+{
+	// A __fastcall (`matrix` in ECX, `facing` in EDX, `tilt` on the
+	// stack); neither index is checked.
+	Matrix3D rotation;
+	Matrix3D_MakeAxisRotation(&rotation, &VoxelFacingAxis[facing], VoxelTiltAngle[tilt]); // 0xB444A0, 0x8467E4; 0x5AE750
+	Matrix3D product;
+	Matrix3D_MatrixMultiply(&product, matrix, &rotation); // 0x5AF980
+	*matrix = product;
+	Vector3D<float> const & light = VoxelFacingLight[facing]; // 0xB432D8
+	float const scale = -3.0f; // 0x7F6958
+	Vector3D<float> const offset{
+		FPU::Chop_To_Float(static_cast<double>(light.X) * scale),
+		FPU::Chop_To_Float(static_cast<double>(light.Y) * scale),
+		FPU::Chop_To_Float(static_cast<double>(light.Z) * scale)};
+	Matrix3D_TranslateVector(matrix, &offset); // 0x5AE8F0
+	Matrix3D_Translate(matrix, 0.0f, 0.0f, 3.0f); // 0x5AE890
+}
+
+// gamemd 0x755BF0 VoxelFacingLightScaled(Vector3D<float> *, int, int) (?)
+Vector3D<float> * VoxelFacingLightScaled(Vector3D<float> * out, int facing, int unused)
+{
+	// A __fastcall (`out` in ECX, `facing` in EDX) that pops a stack word
+	// it does not read (ret 4); the index is not checked.
+	(void)unused;
+	Vector3D<float> const & light = VoxelFacingLight[facing]; // 0xB432D8
+	float const scale = 1.5f; // 0x7E4460
+	out->X = FPU::Chop_To_Float(static_cast<double>(light.X) * scale);
+	out->Y = FPU::Chop_To_Float(static_cast<double>(light.Y) * scale);
+	out->Z = FPU::Chop_To_Float(static_cast<double>(light.Z) * scale);
+	return out;
 }

@@ -8,9 +8,9 @@ struct Matrix3D;
 class MotLib
 {
 public:
-	// An empty block (the tests' way in; the executable always reads a
-	// file).
-	MotLib() = default;
+	// An empty block (0x5BD560: the four fields zeroed, `this` answered; no
+	// caller in the executable, which always reads a file).
+	MotLib();
 
 	// Reads `file` (ReadFile); LoadedFailed when that fails.
 	explicit MotLib(CCFileClass * file);

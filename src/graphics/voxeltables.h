@@ -57,3 +57,32 @@ extern Vector3D<float> VoxelFacingAxis[256]; // 0xB444A0
 // first diagonal entry, 3 the other quarter turn ((0, -1), (-1, 0)), and 0
 // with -1 in its second diagonal entry. Named by behavior.
 void Init_Voxel_Tables();
+
+// (?) BlendVoxelRampMatrix on the slope tables: VoxelSlopeMatrix[to] for
+// equal indices, else the rotation of the slerp (ratio stored as a float)
+// from VoxelSlopeQuaternion[from] to [to]; answers `out`. No index is
+// checked. No caller. Named by behavior.
+Matrix3D * BlendVoxelSlopeMatrix(Matrix3D * out, int from, int to, double ratio);
+
+// (?) The voxel slope index of ramp number `ramp` (0 .. 16; the table at
+// 0x8467FC: 0 to 8, then 5 to 12; not checked). No caller. Named by
+// behavior.
+int VoxelSlopeIndex(int ramp);
+
+// (?) The direction from `from` to `to` in 32 steps the other way round:
+// atan2(from.Y - to.Y, to.X - from.X) less a quarter turn, in units of
+// 65536 per turn (negated, truncated, its low word), then 0x20 less that
+// word's (w >> 7) + 1 halved, in eight bits. No caller. Named by
+// behavior.
+unsigned char VoxelFacing32(Point2D const & from, Point2D const & to);
+
+// (?) Turns `matrix` by the tilt angle `tilt` (0 .. 5: 0, 5, 10, 15, 10
+// and 5 degrees) about the facing's axis (VoxelFacingAxis), then moves it
+// by the facing's light direction times -3 and by (0, 0, 3). No caller.
+// Named by behavior.
+void VoxelLightMatrix(Matrix3D * matrix, int facing, int tilt);
+
+// (?) The facing's light direction (VoxelFacingLight) times 1.5 into
+// `out`; answers `out`. The third argument is popped, not read. No
+// caller. Named by behavior.
+Vector3D<float> * VoxelFacingLightScaled(Vector3D<float> * out, int facing, int unused);

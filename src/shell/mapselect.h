@@ -220,6 +220,11 @@ public:
 	// guarded is compiled out. Nothing else.
 	void Process() override;
 
+	// A stub of this build that answers 0 and ignores its one dword
+	// argument (0x5AE4F0, `xor eax, eax / ret 4`; no caller and no vtable
+	// slot reaches it).
+	int Stub_5AE4F0(int);
+
 	// (?) The map selection after a won campaign mission (0x5ADD10, a
 	// __thiscall of the scenario: ScenarioClass::Map_Selection to the
 	// callers): a screen made (as the constructor), Run with `scenario`,

@@ -234,3 +234,17 @@ void Campaign::Set_Player_Faction(int faction)
 	}
 	Save_History(ini);
 }
+
+// gamemd 0x765580 WorldDominationTour::Load_History_File(INIClass &) (?)
+void WorldDominationTour::Load_History_File(INIClass & ini)
+{
+	CDFileClass file; // 0x47AA30
+	file.OpenEx("WDTHist.ini", FileAccessMode::Read); // 0x8481F0; 0x47AF10
+	if (!file.BufferIOFileClass::Exists(false)) { // 0x431F10
+		file.RawFileClass::CreateFile();                  // 0x65D150
+		file.BufferIOFileClass::Close();                  // 0x4325C0
+		file.OpenEx("WDTHist.ini", FileAccessMode::Read); // 0x47AF10
+	}
+	ini.Load(file, false);            // 0x525A10
+	file.BufferIOFileClass::Close(); // 0x4325C0; then the destructor (0x7E1668 stored, 0x431B80)
+}

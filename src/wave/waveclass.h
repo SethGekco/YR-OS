@@ -278,6 +278,13 @@ public:
 	// behavior.
 	void ShadeSonicPixel(int x, int y, int row, unsigned short * pixel);
 
+	// (?) Warms one pixel: its red raised by amount / 4 ((amount << 6)
+	// >> 8) and its blue by amount * 96 >> 8, each cut at 255 (not below
+	// 0), green kept; components unpacked and packed with the display's
+	// shifts as ShadeSonicPixel does. Two stack arguments, ECX not read
+	// (ret 8). No caller. Named by behavior.
+	static void TintPixel(unsigned short * pixel, int amount);
+
 	// (?) The same for the magnetron's wave (the drawer 0x7602E0): the
 	// slow table (SlowSineTable), the size cut to 9, blue raised by four
 	// times RadiusTable[i] / 256 and red by half of it, green kept. Named

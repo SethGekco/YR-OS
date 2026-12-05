@@ -1514,6 +1514,12 @@ public:
 	WideWstring LongDescription;  // +0x14
 };
 
+// (?) Loads WDTHist.ini into `ini` (INIClass::Load, not merged): a file
+// that does not exist is made first (RawFileClass::CreateFile, closed and
+// opened again for reading); closed after. ECX is not read, `ini` on the
+// stack. No caller. Named by behavior.
+void Load_History_File(INIClass & ini);
+
 } // namespace WorldDominationTour
 
 namespace WOL

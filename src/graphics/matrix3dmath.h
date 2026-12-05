@@ -19,6 +19,10 @@ void Matrix3D_Assign(Matrix3D * matrix, Matrix3D const * other);
 // the executable (MotLib::ReadFile copies each transform it reads with
 // it); named by behavior.
 Matrix3D * Matrix3D_OperatorAssign(Matrix3D * matrix, Matrix3D const * other);
+// (?) The same copy as a __fastcall (0x5AFC00: `matrix` in ECX, `other` in
+// EDX, twelve dwords by rep movs), answering `matrix`. No caller in the
+// executable. Named by behavior.
+Matrix3D * Matrix3D_Copy(Matrix3D * matrix, Matrix3D const * other);
 
 // Moves the origin by (x, y, z) in the matrix's own axes: adds the rotated
 // offset to the translation column.

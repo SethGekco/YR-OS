@@ -2523,3 +2523,204 @@ void ModemHost::Select_Map()
 	OptionsChanged = true; // +0x09
 }
 
+
+// ---- Wave 26 (w26a11): the dialog procedures' handlers out of line. No
+// caller in the executable reaches them; each is converted from its own
+// pseudocode and disassembly.
+
+namespace {
+
+// The chat box's line sent and shown (0x5B57D0 and 0x5B9250, the dialog
+// procedures' 0x540 handlers out of line). The frame from the packet
+// (0xFC bytes) to the line (0x100 characters), as on the executable's
+// stack: the line copied into the packet at +0x19 runs on into the line
+// itself when it is longer than the packet holds.
+void Send_Entered_Line(void * window)
+{
+	SessionClass & session = SessionClass::Instance;
+	alignas(4) unsigned char frame[0xFC + 0x200] = {};
+	unsigned char * const packetBytes = frame;
+	WideChar * const text = reinterpret_cast<WideChar *>(frame + 0xFC);
+	void * const edit = Platform::Get_Dialog_Item(window, 0x540);
+	if (edit == nullptr) {
+		return;
+	}
+	Platform::Send_Message(edit, 0x4B3, 0x100, reinterpret_cast<std::intptr_t>(text));
+	Platform::Send_Message(edit, 0x4B2, 0, reinterpret_cast<std::intptr_t>(u"")); // 0x887734, the empty text
+	if (text[0] == 0 || text[0] == 0xD) { // wcslen 0x7CA405; a lone carriage return
+		return;
+	}
+	wcstrim(text); // 0x727D60 (its answer, the text, is tested for null)
+	ModemPacketType packet = ModemPacketType{}; // 0xFA bytes cleared (rep stos)
+	packet.Command = 0x68;
+	Put_Handle(packet.Name); // strcpy of the Handle (0xA8B380)
+	packet.Stamp = static_cast<unsigned char>(session.PlayerColor); // +0x18; 0xA8B394
+	std::memcpy(packetBytes, &packet, sizeof(packet));
+	if constexpr (Fixes::Enabled) {
+		// FIX ModemChatLineOverlap: the executable copies the whole line
+		// (wcscpy 0x7CA489) into the 0xFA-byte packet at +0x19, a longer
+		// line running on into the line's own buffer behind the packet;
+		// this copies what the packet holds and leaves the line as typed.
+		std::size_t const units = (0xFA - 0x19) / 2;
+		std::size_t n = 0;
+		for (; n + 1 < units && text[n] != 0; ++n) {
+			std::memcpy(packetBytes + 0x19 + 2 * n, &text[n], 2);
+		}
+		WideChar const end = 0;
+		std::memcpy(packetBytes + 0x19 + 2 * n, &end, 2);
+	} else {
+		// wcscpy forward, unit by unit, within the frame.
+		unsigned char * to = packetBytes + 0x19;
+		unsigned char const * from = frame + 0xFC;
+		for (;;) {
+			WideChar unit;
+			std::memcpy(&unit, from, 2);
+			std::memmove(to, &unit, 2);
+			to += 2;
+			from += 2;
+			if (unit == 0) {
+				break;
+			}
+		}
+	}
+	NullModemClass & modem = NullModemClass::Instance; // 0xA8EA70
+	modem.Send_Message(packetBytes, 0xFA, 1); // 0x5F1BF0
+	modem.Service(); // 0x5F1C60
+	WideChar const * const name = CharToWideRing(session.Handle); // 0x735120
+	if (void * const list = Platform::Get_Dialog_Item(window, 0x53F)) {
+		WideChar shown[0x100];
+		Format(shown, 0x100, u"[%s] %s", name, text); // 0x81B460; swprintf 0x7CA564
+		NetShare::List_Add_Text(Color_Value(session.PlayerColor), shown, list); // 0x8316A8, 0x7EEF44; 0x5E2820
+	}
+}
+
+} // namespace
+
+// gamemd 0x5B57D0 ModemGuest::Send_Line() (?)
+void ModemGuest::Send_Line()
+{
+	Send_Entered_Line(Window); // +0x00; the line not cleared first (zero here)
+}
+
+// gamemd 0x5B5A50 ModemGuest::Read_Name(bool) (?)
+void ModemGuest::Read_Name(bool changing)
+{
+	void * const box = Platform::Get_Dialog_Item(Window, 0x5C1);
+	if (box == nullptr) {
+		return;
+	}
+	WideChar name[0x16] = {}; // 44 bytes, not cleared in the executable
+	Platform::Send_Message(box, 0x4B3, 0x15, reinterpret_cast<std::intptr_t>(name));
+	wcstrim(name); // 0x727D60
+	if (!changing) {
+		Platform::Send_Message(box, 0x4B2, 0, reinterpret_cast<std::intptr_t>(name));
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX ModemGuestHandleBound: the executable narrows the name with
+		// no limit (-1) into the 20-byte Handle; this narrows at most 19.
+		WideToCharString(SessionClass::Instance.Handle, name, 0x13); // 0xA8B380; 0x735090
+	} else {
+		WideToCharString(SessionClass::Instance.Handle, name, -1); // 0xA8B380; 0x735090
+	}
+	OptionsChanged = true;  // +0x09
+	SettingsChanged = true; // +0x08
+}
+
+// gamemd 0x5B5E90 ModemGuest::Accept_Options() (?)
+void ModemGuest::Accept_Options()
+{
+	if (void * const button = Platform::Get_Dialog_Item(Window, 1)) { // 0x7E14A8
+		Platform::Enable_Window(button, 0); // 0x7E14A0
+	}
+	ModemPacketType packet = ModemPacketType{}; // 0xFA bytes cleared (rep stos)
+	packet.Command = 0x74;
+	NullModemClass::Instance.Send_Message(&packet, sizeof(packet), 1); // 0xA8EA70; 0x5F1BF0
+}
+
+// gamemd 0x5B6DA0 ModemGuest::Send_Chat(WideChar const *) (?)
+void ModemGuest::Send_Chat(WideChar const * text)
+{
+	if (text == nullptr) {
+		return;
+	}
+	SessionClass & session = SessionClass::Instance;
+	ModemPacketType packet = ModemPacketType{}; // 0xFA bytes cleared (rep stos)
+	packet.Command = 0x68;
+	Put_Handle(packet.Name);
+	// The line (wide, unaligned) at +0x19, after the colour at +0x18:
+	// wcscpy there, bounded here by the packet's end as ModemHost::
+	// Send_Chat does.
+	WideChar line[0x70] = {};
+	Copy_Wide(line, 0x70, text);
+	std::memcpy(reinterpret_cast<unsigned char *>(&packet) + 0x19, line, sizeof(line));
+	packet.Stamp = static_cast<unsigned char>(session.PlayerColor); // 0xA8B394
+	NullModemClass & modem = NullModemClass::Instance;
+	modem.Send_Message(&packet, sizeof(packet), 1); // 0x5F1BF0
+	modem.Service(); // 0x5F1C60
+	WideChar const * const name = CharToWideRing(session.Handle); // 0x735120
+	if (void * const list = Platform::Get_Dialog_Item(Window, 0x53F)) {
+		WideChar shown[0x100];
+		Format(shown, 0x100, u"[%s] %s", name, text); // 0x81B460
+		NetShare::List_Add_Text(Color_Value(session.PlayerColor), shown, list); // 0x5E2820
+	}
+}
+
+// gamemd 0x5B9250 ModemHost::Send_Line() (?)
+void ModemHost::Send_Line()
+{
+	Send_Entered_Line(Window); // +0x00; the line cleared first (rep stos 0x80 dwords)
+}
+
+// gamemd 0x5B93F0 ModemHost::Read_Side() (?)
+void ModemHost::Read_Side()
+{
+	void * const combo = Platform::Get_Dialog_Item(Window, 0x667);
+	if (combo == nullptr) {
+		return;
+	}
+	std::intptr_t const selected = Platform::Send_Message(combo, 0x147, 0, 0); // CB_GETCURSEL
+	if (selected == -1) {
+		return;
+	}
+	std::intptr_t const side = Platform::Send_Message(combo, 0x150, static_cast<std::uintptr_t>(selected), 0); // CB_GETITEMDATA
+	if (side == -1) {
+		return;
+	}
+	SessionClass::Instance.idxSide = static_cast<int>(side); // 0xA8B3AC
+	OptionsChanged = true;  // +0x09
+	SettingsChanged = true; // +0x08
+}
+
+// gamemd 0x5B94C0 ModemHost::Read_Name(bool) (?)
+void ModemHost::Read_Name(bool changing)
+{
+	void * const box = Platform::Get_Dialog_Item(Window, 0x5C1);
+	if (box == nullptr) {
+		return;
+	}
+	WideChar name[0x14] = {}; // 40 bytes, not cleared in the executable
+	Platform::Send_Message(box, 0x4B3, 0x14, reinterpret_cast<std::intptr_t>(name));
+	wcstrim(name); // 0x727D60
+	if (!changing) {
+		Platform::Send_Message(box, 0x4B2, 0, reinterpret_cast<std::intptr_t>(name));
+	}
+	// Narrowed through the ring (0x7350C0) and copied in line (strcpy) into
+	// the 20-byte Handle: the box gives at most 19 characters.
+	char const * const narrow = WideToCharRing(name);
+	std::strcpy(SessionClass::Instance.Handle, narrow); // 0xA8B380
+	OptionsChanged = true;
+	SettingsChanged = true;
+}
+
+// gamemd 0x5BAA80 ModemHost::Show_Chat(WideChar const *, int, WideChar const *) (?)
+void ModemHost::Show_Chat(WideChar const * name, int color, WideChar const * text)
+{
+	if (text == nullptr) {
+		return;
+	}
+	if (void * const list = Platform::Get_Dialog_Item(Window, 0x53F)) {
+		WideChar shown[0x100];
+		Format(shown, 0x100, u"[%s] %s", name, text); // 0x81B460; swprintf 0x7CA564
+		NetShare::List_Add_Text(Color_Value(color), shown, list); // 0x8316A8, 0x7EEF44; 0x5E2820
+	}
+}

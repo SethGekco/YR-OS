@@ -14,6 +14,9 @@
 #include <cstring>
 
 // gamemd 0x752210 VoxClass::Array initializer (?)
+// gamemd 0x752250 VoxClass::Array exit routine (?)
+// (The exit routine is the destructor in line: VectorClass's vtable
+// stored, owned storage freed, Items cleared, IsAllocated and Capacity 0.)
 DynamicVectorClass<VoxClass *> VoxClass::Array; // 0xB1D4A0
 int VoxClass::EVAIndex = 0;                     // 0xB1D4C8
 AudioListNode VoxClass::QueuedInterrupts;       // 0xB1D3C8
@@ -179,6 +182,47 @@ bool VoxClass::IsIdle(int index)
 void VoxClass::SetEVAIndex(int index)
 {
 	EVAIndex = index == -1 ? 0 : index;
+}
+
+// gamemd 0x753350 VoxClass::IndexOf(VoxClass const *) (?)
+int VoxClass::IndexOf(VoxClass const * vox)
+{
+	// A __fastcall static (`vox` in ECX); the count is read once.
+	int const count = Array.Count; // 0xB1D4B0
+	for (int i = 0; i < count; ++i) {
+		if (Array.Items[i] == vox) { // 0xB1D4A4
+			return i;
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x7533A0 VoxClass::ReturnTrue() (?)
+bool VoxClass::ReturnTrue()
+{
+	return true; // mov al, 1; ret
+}
+
+// gamemd 0x753520 VoxClass::DisableTaunts() (?)
+void VoxClass::DisableTaunts()
+{
+	if (AudioStream::Instance != nullptr) { // 0xB1D4D8
+		++TauntsOff; // 0xB1D480
+	}
+}
+
+// gamemd 0x753540 VoxClass::EnableTaunts() (?)
+void VoxClass::EnableTaunts()
+{
+	if (AudioStream::Instance == nullptr) { // 0xB1D4D8
+		return;
+	}
+	// Unlike Enable, the count is not tested first: it goes down, and
+	// back to 0 from below.
+	--TauntsOff;
+	if (TauntsOff < 0) {
+		TauntsOff = 0;
+	}
 }
 
 // gamemd 0x753570 VoxClass::Disable() (?)

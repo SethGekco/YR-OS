@@ -122,6 +122,9 @@ public:
 	// named by behavior. The index is not checked (None reads before the
 	// array).
 	MissionControlClass * GetMissionControl() const;
+	// (?) UpdateTimer's frames left (CDTimerClass::GetTimeLeft in line,
+	// 0x5B3A20; no caller in the executable). Named by behavior.
+	int UpdateTimeLeft() const;
 
 	Mission CurrentMission = Mission::None;    // +0xAC
 	Mission SuspendedMission = Mission::None;  // +0xB0

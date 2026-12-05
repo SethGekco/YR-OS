@@ -15,7 +15,7 @@ class SubTitle;
 // The movie names (YRpp MovieInfo::Array; the executable's vector is a
 // DynamicVectorClass<char const *>, vtable 0x7EE0B4, filled from the rules'
 // [Movies] list with _strdup copies). Its initializer is 0x5BF7D0 (wave
-// 22b); its atexit destructor (0x5BF810) is not a ledger function.
+// 22b); its atexit destructor (0x5BF810) is its exit routine.
 class MovieInfo
 {
 public:
@@ -60,6 +60,28 @@ namespace Game {
 // path). The log lines are dropped.
 void PlayMovie(char const * name, int queueTheme, char useHiddenSurface1, char stretchMovie, char useHiddenSurface2,
 	char setState1);
+// (?) PlayMovie with setState1 1 (0x5BED20; the name in ECX, the theme in
+// EDX passed on as they came). No caller in the executable.
+void PlayMovie(char const * name, int queueTheme, char useHiddenSurface1, char stretchMovie, char useHiddenSurface2);
+// (?) The movie `name` played on the hidden surface (0x5BF180, a
+// __fastcall: the name in ECX; no caller in the executable): a movie
+// player made (OwnerDraw::InitMovieHandle on DSurface::Hidden, no
+// rectangle); when there is one, the hidden surface cleared and shown, the
+// input queue cleared, the audio held for the movie (HoldAudioForMovie in
+// line), the movie played through (slot 4), the audio let go
+// (ResumeAudioAfterMovie in line), the input queue cleared again and the
+// player deleted (slot 0).
+void PlayMovieInHidden(char const * name);
+// (?) The movie `name` starts in the sidebar's radar (0x5BF2B0, a
+// __fastcall: the name in ECX, the flag in DL; no caller in the
+// executable): PlayMovieInSidebar's body after the index (which has it
+// in line).
+void PlayMovieInSidebar(char const * name, bool pauseGame);
+// (?) A 256 x 256 byte table made symmetric (0x5BECC0, a __fastcall: the
+// table in ECX; no caller in the executable): for each row 0 .. 254, the
+// cells right of the diagonal take the cells below it (table[row][col] =
+// table[col][row]). Named by behavior.
+void Mirror_Table(unsigned char * table);
 
 // (?) The movie at `index` of MovieInfo::Array starts in the sidebar's
 // radar (a __fastcall: the index in ECX, the flag in DL): nothing for an
@@ -73,7 +95,7 @@ void PlayMovie(char const * name, int queueTheme, char useHiddenSurface1, char s
 // call it).
 void PlayMovieInSidebar(int index, bool pauseGame);
 
-// Not a ledger function (0x5BF360): the subtitles' line callback the
+// (?) 0x5BF360: the subtitles' line callback the
 // sidebar's movies get. A line (null: nothing) is added to the message
 // list (MessageListClass::AddMessage: no name, id 0, the line's text at
 // +0x14, colour scheme 0, style 0x4046, its duration at +0x04 as the

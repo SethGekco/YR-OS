@@ -207,6 +207,26 @@ public:
 	// by behavior.
 	static void Forget_Cached(char const * filename);
 
+	// No caller in the executable reaches these (w26a11); named by
+	// behavior.
+	// (?) The qsort / bsearch order of the directory (0x5B3C00, __cdecl):
+	// the two entries' IDs compared as signed numbers, -1, 0 or 1.
+	static int CompareIDs(void const * left, void const * right);
+	// (?) The archive whose file name (without drive and folder: _splitpath
+	// then _makepath of the name and extension) is `filename` (_stricmp),
+	// the first of MIXes; null when none (0x5B4350, a __fastcall).
+	static MixFileClass * Finder(char const * filename);
+	// (?) The body of the archive Finder would answer freed (FreeBody in
+	// line); false when no archive has that name (0x5B3E90, a __fastcall).
+	static bool Free(char const * filename);
+	// (?) The node of `root`'s tree with the id `id` and data, walked as
+	// Forget_Cached walks it; null when none (0x5B4020, a __fastcall: the
+	// id in ECX, the root in EDX).
+	static CacheNode * CacheFind(int id, CacheNode * root);
+	// (?) The same walk; the node found loses its data (not freed)
+	// (0x5B4050, a __fastcall).
+	static void CacheForget(int id, CacheNode * root);
+
 	// Two stubs of this build that report success (?). The first takes no
 	// argument, the second one dword.
 	static bool Stub_5B43E0();

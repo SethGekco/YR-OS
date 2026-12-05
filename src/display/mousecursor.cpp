@@ -100,8 +100,11 @@ DisplayClass::MouseCursor const DisplayClass::Cursors[86] = {
 SHPStruct * DisplayClass::MouseShape = nullptr; // 0xABF294
 bool DisplayClass::CursorShown = false;         // 0xABF2DD
 // gamemd 0x5BD9F0 DisplayClass::CursorTimer initializer (?)
+// gamemd 0x5BDA20 DisplayClass::CursorTimer exit routine (?)
 // The timer started on the system clock with no time left; the clock word
-// is not written. Its exit routine (0x5BDA20) only sets a guard bit.
+// is not written. Its exit routine only sets a guard bit (0xABF250, bit 0)
+// when it is clear: CDTimerClass has nothing to destroy. Modelling: no
+// guard here.
 CDTimerClass DisplayClass::CursorTimer{static_cast<int>(SystemTimer::GetTime()), 0, 0}; // 0xABF2A0
 
 // gamemd 0x40D280 MouseClass::GetLastMouseCursor()

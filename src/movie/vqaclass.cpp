@@ -222,6 +222,26 @@ bool VQAClass::PlayRange(int start, int end, int count)
 	return VQA::PlayRange(Handle, start, end, count, 0) == -1; // 0x7C34B0
 }
 
+// gamemd 0x759BC0 VQAClass::PlayTo(int) (?)
+void VQAClass::PlayTo(int frame)
+{
+	if (frame == -1) {
+		frame = FrameCount - 1; // +0x508
+	}
+	if (CurrentFrame != frame) { // +0x504
+		// GoToFrame's body in line; quirk kept: the frame is stored after
+		// the test as well, whatever the seek answered.
+		if (VQA::SeekFrame(Handle, frame, 0) != -6) { // 0x7C30D0
+			CurrentFrame = frame;
+		}
+		CurrentFrame = frame;
+	}
+	Play(frame, false); // 0x759940, the answer dropped
+	if (static_cast<unsigned>(CurrentFrame) >= static_cast<unsigned>(FrameCount)) {
+		CurrentFrame = 0;
+	}
+}
+
 // gamemd 0x7598D0 VQAClass::GoToFrame(int) (?)
 void VQAClass::GoToFrame(int frame)
 {

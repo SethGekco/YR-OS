@@ -2,6 +2,7 @@
 
 #include "game/game.h"
 #include "platform/cpu.h"
+#include "platform/mmtimer.h"
 #include "platform/time.h"
 #include "runtime/fpu.h"
 
@@ -54,10 +55,25 @@ MillisecondTimerClass::MillisecondTimerClass()
 	TicksPerMillisecond = FPU::Chop_Multiply(ticks, 0.001); // 0x7E51F8, 0x7E3818
 }
 
+// gamemd 0x5B1E20 MillisecondTimerClass::~MillisecondTimerClass()
 MillisecondTimerClass::~MillisecondTimerClass()
 {
-	// timeEndPeriod(1) (0x7E152C) when TicksPerMillisecond is not 1.0:
-	// nothing to undo on the host.
+	// Both halves compared with 1.0's (0, 0x3FF00000). Quirk kept: the
+	// constructor asked for nothing in this case.
+	if (TicksPerMillisecond != 1.0) { // +0x00
+		Platform::Time_End_Period(1); // timeEndPeriod 0x7E152C
+	}
+}
+
+unsigned MillisecondTimerClass::StampLow = 0;  // 0xABFB00
+unsigned MillisecondTimerClass::StampHigh = 0; // 0xABFAFC
+
+// gamemd 0x5CAFB0 MillisecondTimerClass::Stamp() (?)
+void MillisecondTimerClass::Stamp()
+{
+	unsigned high = 0;
+	StampLow = CPU::ReadTimeStamp(&high); // rdtsc: EAX
+	StampHigh = high;                     // EDX
 }
 
 // gamemd 0x5B1E40 MillisecondTimerClass::Milliseconds() const (?)

@@ -7,7 +7,9 @@
 #include "game/initialvalues.h"
 #include "graphics/shpstruct.h"
 #include "platform/cd.h"
+#include "platform/stricmp.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "runtime/pkstraw.h"
 #include "runtime/randomstraw.h"
 
@@ -17,6 +19,10 @@
 #include <new>
 
 // gamemd 0x5B3AC0 MixFileClass::MIXes initializer (?)
+// gamemd 0x5B3B10 MixFileClass::MIXes exit routine (?)
+// The exit routine runs List<MixFileClass>'s destructor in line, once: a
+// guard bit (0xABF008, bit 0) is tested and set first. Modelling: the
+// C++ runtime runs a static's destructor once anyway.
 List<MixFileClass> MixFileClass::MIXes;
 MixFileClass::CacheNode * MixFileClass::CacheRoot = nullptr;
 MixFileClass * MixFileClass::NeutralMD = nullptr; // 0x884E58
@@ -343,6 +349,116 @@ void MixFileClass::Forget_Cached(char const * filename)
 	// Right for a smaller id, else left (signed); an equal id without data
 	// goes left.
 	for (CacheNode * node = CacheRoot; node != nullptr; node = node->ID < id ? node->Right : node->Left) { // 0xABF00C
+		if (node->ID == id && node->Data != nullptr) {
+			node->Data = nullptr; // +0x0C
+			return;
+		}
+	}
+}
+
+namespace {
+
+// _splitpath (0x7CB673) of `path` into the name and the extension (each at
+// most 255 characters, _MAX_FNAME and _MAX_EXT), then _makepath (0x7C9FF0)
+// of the two with no drive or folder: the name, then the extension (which
+// keeps its dot). The executable's three buffers are 256 bytes each;
+// _makepath does not check the output, so a name and an extension over 255
+// characters together run past it (archive names are short).
+void Base_Name(char const * path, char * out)
+{
+	if (path[0] != 0 && path[1] == ':') {
+		path += 2;
+	}
+	char const * start = path;
+	char const * dot = nullptr;
+	for (char const * p = path; *p != 0; ++p) {
+		if (*p == '/' || *p == '\\') {
+			start = p + 1;
+			dot = nullptr;
+		} else if (*p == '.') {
+			dot = p;
+		}
+	}
+	char const * const end = start + std::strlen(start);
+	char const * const nameEnd = dot != nullptr ? dot : end;
+	std::size_t nameLength = static_cast<std::size_t>(nameEnd - start);
+	if (nameLength > 255) {
+		nameLength = 255;
+	}
+	std::size_t extLength = static_cast<std::size_t>(end - nameEnd);
+	if (extLength > 255) {
+		extLength = 255;
+	}
+	std::memcpy(out, start, nameLength);
+	std::memcpy(out + nameLength, nameEnd, extLength);
+	out[nameLength + extLength] = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX MixBaseNameOverrun: the executable's _makepath writes the
+		// name and the extension into 256 bytes unchecked; this cuts the
+		// result at 255 characters.
+		out[0xFF] = 0;
+	}
+}
+
+// The first archive of MIXes (linked nodes only) whose base name is `filename`.
+MixFileClass * Find_Archive(char const * filename)
+{
+	for (GenericNode * node = MixFileClass::MIXes.FirstLink(); IsLinked(node); node = node->Next()) { // 0xABEFE0
+		MixFileClass * const mix = static_cast<MixFileClass *>(node);
+		char joined[0x200]; // the executable's is 0x100 (see Base_Name)
+		Base_Name(mix->FileName, joined); // +0x0C
+		if (Platform_Stricmp(joined, filename) == 0) { // 0x7C8D20
+			return mix;
+		}
+	}
+	return nullptr;
+}
+
+} // namespace
+
+// gamemd 0x5B3C00 MixFileClass::CompareIDs(void const *, void const *) (?)
+int MixFileClass::CompareIDs(void const * left, void const * right)
+{
+	int const a = *static_cast<int const *>(left);
+	int const b = *static_cast<int const *>(right);
+	if (a < b) {
+		return -1;
+	}
+	return b < a ? 1 : 0;
+}
+
+// gamemd 0x5B4350 MixFileClass::Finder(char const *) (?)
+MixFileClass * MixFileClass::Finder(char const * filename)
+{
+	return Find_Archive(filename);
+}
+
+// gamemd 0x5B3E90 MixFileClass::Free(char const *) (?)
+bool MixFileClass::Free(char const * filename)
+{
+	MixFileClass * const mix = Find_Archive(filename);
+	if (mix == nullptr) {
+		return false;
+	}
+	mix->FreeBody(); // in line: Buffer freed when the archive allocated it, both cleared
+	return true;
+}
+
+// gamemd 0x5B4020 MixFileClass::CacheFind(int, CacheNode *) (?)
+MixFileClass::CacheNode * MixFileClass::CacheFind(int id, CacheNode * root)
+{
+	for (CacheNode * node = root; node != nullptr; node = node->ID < id ? node->Right : node->Left) {
+		if (node->ID == id && node->Data != nullptr) {
+			return node;
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x5B4050 MixFileClass::CacheForget(int, CacheNode *) (?)
+void MixFileClass::CacheForget(int id, CacheNode * root)
+{
+	for (CacheNode * node = root; node != nullptr; node = node->ID < id ? node->Right : node->Left) {
 		if (node->ID == id && node->Data != nullptr) {
 			node->Data = nullptr; // +0x0C
 			return;

@@ -22,6 +22,10 @@
 #include <cstring>
 
 // gamemd 0x5BF7D0 MovieInfo::Array initializer (?)
+// gamemd 0x5BF810 MovieInfo::Array exit routine (?)
+// The exit routine runs the vector's destructor in line: the vtable
+// 0x7EE0D4 (VectorClass's), the block freed when the vector owns it, then
+// IsAllocated and Capacity cleared. The _strdup names are not freed.
 DynamicVectorClass<char const *> MovieInfo::Array;
 
 // The tables at 0x832C20, 0x832C30 and 0x832CA0 (each entry 12 bytes; the
@@ -162,12 +166,61 @@ void Game::PlayMovie(char const * name, int queueTheme, char useHiddenSurface1, 
 	InputManagerClass::Instance->DoSomething();
 }
 
+// gamemd 0x5BF360 Game::ShowSubtitleLine(SubTitle const *) (?)
 void Game::ShowSubtitleLine(SubTitle const * line)
 {
 	if (line == nullptr) {
 		return;
 	}
 	MessageListClass::Instance.AddMessage(nullptr, 0, line->Text, 0, 0x4046, static_cast<int>(line->Duration), false); // 0xA8BC60; 0x5D3BA0
+}
+
+// gamemd 0x5BECC0 Game::Mirror_Table(unsigned char *) (?)
+void Game::Mirror_Table(unsigned char * table)
+{
+	for (int row = 0; row < 0xFF; ++row) {
+		for (int col = row + 1; col < 0x100; ++col) {
+			table[row * 0x100 + col] = table[col * 0x100 + row];
+		}
+	}
+}
+
+// gamemd 0x5BED20 Game::PlayMovie(char const *, int, char, char, char) (?)
+void Game::PlayMovie(char const * name, int queueTheme, char useHiddenSurface1, char stretchMovie, char useHiddenSurface2)
+{
+	PlayMovie(name, queueTheme, useHiddenSurface1, stretchMovie, useHiddenSurface2, 1); // 0x5BED40
+}
+
+// gamemd 0x5BF180 Game::PlayMovieInHidden(char const *) (?)
+void Game::PlayMovieInHidden(char const * name)
+{
+	MovieHandle * const movie = OwnerDraw::InitMovieHandle(name, DSurface::Hidden, nullptr); // 0x88730C; 0x5C07D0
+	if (movie == nullptr) {
+		return;
+	}
+	ShowClearedHidden(); // slot 6 with 0, then 0x4F4780
+	InputManagerClass::Instance->DoSomething(); // 0x54F720 on 0x87F770, unchecked
+	HoldAudioForMovie(); // 0x5BF580's body in line (it tests AudioHeldForMovie, 0xABF35C)
+	movie->Stop(); // slot 4: the movie plays through
+	ResumeAudioAfterMovie(); // 0x5BF530's body in line
+	InputManagerClass::Instance->DoSomething();
+	delete movie; // slot 0 with 1
+}
+
+// gamemd 0x5BF2B0 Game::PlayMovieInSidebar(char const *, bool) (?)
+void Game::PlayMovieInSidebar(char const * name, bool pauseGame)
+{
+	if (SessionClass::Instance.GameMode != 0) { // 0xA8B238
+		return;
+	}
+	MovieHandle * const movie = OwnerDraw::InitMovieHandle(name, DSurface::Sidebar, nullptr); // 0x887300; 0x5C07D0
+	if (movie == nullptr) {
+		return;
+	}
+	movie->SetPosition(RadarClass::Instance.unknown_11F0 - 3, RadarClass::Instance.unknown_11F4 - 1); // 0x8809D8, 0x8809DC; slot 6
+	movie->InitSubtitles(&ShowSubtitleLine); // slot 8; 0x5BF360
+	movie->State = pauseGame; // +0x04
+	InGameMovies.AddItem(movie); // in line; the movie is not freed when the list cannot grow
 }
 
 // gamemd 0x5BF390 Game::PlayMovieInSidebar(int, bool) (?)

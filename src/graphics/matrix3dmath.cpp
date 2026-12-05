@@ -27,6 +27,13 @@ Matrix3D * Matrix3D_OperatorAssign(Matrix3D * matrix, Matrix3D const * other)
 	return matrix;
 }
 
+// gamemd 0x5AFC00 Matrix3D::Copy(Matrix3D *, Matrix3D const *) (?)
+Matrix3D * Matrix3D_Copy(Matrix3D * matrix, Matrix3D const * other)
+{
+	*matrix = *other; // twelve dwords, rep movs
+	return matrix;
+}
+
 // gamemd 0x5AE890 Matrix3D::Translate(float, float, float)
 void Matrix3D_Translate(Matrix3D * matrix, float x, float y, float z)
 {

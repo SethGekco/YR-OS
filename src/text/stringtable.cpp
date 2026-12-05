@@ -151,6 +151,51 @@ void StringTable::Set_Show_Strings(int value)
 	LoadFile(FileName); // 0x7346A0; 0xB1CF68
 }
 
+// gamemd 0x734FB0 StringTable::Get_Jabber() (?)
+int StringTable::Get_Jabber()
+{
+	return Jabber; // 0xB1CF84
+}
+
+// gamemd 0x734FC0 StringTable::Get_Show_Strings() (?)
+int StringTable::Get_Show_Strings()
+{
+	return ShowStrings; // 0xB1CF60
+}
+
+// gamemd 0x734E30 StringTable::IsNarrowText(WideChar const *) (?)
+bool StringTable::IsNarrowText(WideChar const * text)
+{
+	// A __fastcall static with `text` in ECX, read unchecked.
+	for (; *text != 0; ++text) {
+		if (*text > 0xFF) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// gamemd 0x734F20 StringTable::IsEnglish() (?)
+bool StringTable::IsEnglish()
+{
+	// Quirk kept: the row is Languages[Language], the table indexed by the
+	// loaded language number unchecked (a version 2 table names any
+	// number); past row 10 the executable reads the words after the table.
+	if constexpr (Fixes::Enabled) {
+		// FIX StringTableLanguageRow: a language number outside the table's
+		// eleven rows reads as the Unknown row (no letter: true) instead
+		// of the words after the table.
+		if (Language < 0 || Language > 10) {
+			return true;
+		}
+	}
+	char const * const letter = Languages[Language].Letter; // 0x845684 + 16 * 0x845728
+	if (letter == nullptr) {
+		return true;
+	}
+	return Game_stricmp(letter, "e") == 0; // 0x7C8D20, 0x8457BC
+}
+
 // gamemd 0x734FD0 StringTable::GetIsLoaded()
 // (?) named by behavior, see the header
 bool StringTable::GetIsLoaded()

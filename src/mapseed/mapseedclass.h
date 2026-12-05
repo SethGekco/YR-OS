@@ -185,6 +185,35 @@ public:
 	// draw in [0, 1], else a dirt road with abandoned buildings and
 	// civilians beside it; ten town rounds at most.
 	void CreateTowns();
+	// (?) The dirt roads alone (0x5A80B0, src/mapseed/rmgoutofline.cpp; no
+	// caller in the executable): the road pieces' tiles set as CreateTowns
+	// sets them, then (UrbanPresence + 0.49) * 2 roads, ten rounds at most:
+	// each round a random blank cell of the grid (a record other than
+	// (0, 0); (0, 0) after 200 records), picked again while it is kept
+	// clear (+0x45), the 8 x 8 cells round it cannot be paved
+	// (RMG::CanPaveRect) or it is outside the usable area, 19 picks at
+	// most; a dirt road from it (RMG::LayDirtRoad) with abandoned buildings
+	// and civilians beside it.
+	void CreateDirtRoads();
+	// (?) The generator's cleanup (0x599530, src/mapseed/rmgoutofline.cpp;
+	// Generate has the same code in line after "RMG: Cleanup"; no caller in
+	// the executable): unknown_304 and unknown_308 0, the grid freed, the
+	// regions gone, the map's cells set up (MapClass::Overpass(true)) and
+	// the radar's picture made anew.
+	void Cleanup();
+	// (?) The regions made (0x5A1C70, src/mapseed/rmgoutofline.cpp; Generate
+	// has the same code in line after "RMG: Init regions"; no caller in the
+	// executable): the old regions gone, a region grown from each wet or
+	// green cell, each wet one spread (4 steps, one more over 8000 cells and
+	// one more off MapType 3 and 4) and flooded, then a region grown from
+	// every cell left.
+	void InitRegions();
+	// (?) The progress shown while the generator runs (0x59A670, a
+	// __thiscall whose `this` is not read; no caller in the executable):
+	// in a session game (the scenario's byte +0x3598 set) the session's
+	// progress `percent` + 99, else the progress screen's player 0 at
+	// `percent`. Generate's Progress helper takes both numbers.
+	static void ReportProgress(int percent);
 	// (?) 8 .. 12 abandoned buildings (ABAN01 .. ABAN15 outside the
 	// temperate theater, CA0001 .. CA0021) on blank ground at the level of
 	// `at` within 7 cells of it (0x5A82E0).

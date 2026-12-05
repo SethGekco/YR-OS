@@ -1571,4 +1571,16 @@ void SetLightAngle(float angle)
 	ShadowShift.X = FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(light.X), -6.0));
 }
 
+
+// gamemd 0x758930 VoxelDraw::ResetShades() (?)
+// gamemd 0x758940 VoxelDraw::ResetShades() (?) (no function starts there: part of 0x758930)
+void ResetShades()
+{
+	// rep stos of 0x40 dwords of 0x10101010 from 0xB45990; 0x758940 is
+	// the rep stos, a data word (0x873C3C) points at it.
+	for (unsigned char & shade : Shades) {
+		shade = 0x10;
+	}
+}
+
 } // namespace VoxelDraw

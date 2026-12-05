@@ -805,4 +805,137 @@ void SetSidebarTabObject(BuildingClass * building)
 	TechnoClass::SidebarTabObjects[0] = building; // 0xB0FE5C
 }
 
+
+// gamemd 0x731BE0 Game::EndAttackMove() (?)
+void EndAttackMove()
+{
+	// The same instructions as ClearSelectionCommandFlag (0x731CF0).
+	SelectionCommandFlag = false; // 0xB0FE58
+}
+
+// gamemd 0x731D10 Game::SelectionMessage(WideChar *) (?)
+void SelectionMessage(WideChar * out)
+{
+	// A __fastcall with `out` in ECX; wcscpy (0x7CA489) has no bound, the
+	// callers give 256 characters.
+	WideChar const * message;
+	if (ObjectClass::CurrentObjects.Count == 0) { // 0xA8ECC8
+		message = StringTable::LoadString("MSG:NothingSelected", nullptr, UICommandsSource, 0x3F1); // 0x845584; 0x734E60
+	} else if (TypeSelectWholeMap) { // 0xB0FE64
+		message = StringTable::LoadString("MSG:SelAcrossMap", nullptr, UICommandsSource, 0x3F3); // 0x8455C8
+	} else {
+		message = StringTable::LoadString("MSG:SelAcrossScreen", nullptr, UICommandsSource, 0x3F5); // 0x8455B4
+	}
+	CopyBounded(out, 256, message);
+}
+
+// gamemd 0x731EB0 Game::MapTechnos(bool (*)(TechnoClass *, int), int) (?)
+DynamicVectorClass<ObjectClass *> * MapTechnos(bool (*filter)(TechnoClass *, int), int parameter)
+{
+	auto * const list = new DynamicVectorClass<ObjectClass *>; // 0x7E17AC; the fields in line
+	int const count = TechnoClass::Array.Count; // 0xA8EC88, read once
+	for (int i = 0; i < count; ++i) {
+		TechnoClass * const techno = TechnoClass::Array.Items[i]; // 0xA8EC7C
+		if (filter(techno, parameter)) { // ECX techno, EDX parameter; no techno test here
+			ObjectClass * const object = techno;
+			list->AddItem(object); // AddItem's body in line
+		}
+	}
+	return list;
+}
+
+// gamemd 0x732210 Game::FindName(DynamicVectorClass<char const *> const &, char const *) (?)
+int FindName(DynamicVectorClass<char const *> const & names, char const * name)
+{
+	// The count is read again every step; strcmp in line (case counts).
+	for (int i = 0; i < names.Count; ++i) {
+		if (std::strcmp(name, names.Items[i]) == 0) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x732FF0 Game::ForEachTypeSelectable(char const *, void (*)(TechnoClass *, int), int) (?)
+void ForEachTypeSelectable(char const * id, void (*action)(TechnoClass *, int), int parameter)
+{
+	// The executable allocates the list (operator new, 0x18 bytes; a failed
+	// allocation is not handled) and deletes it through its vtable at the
+	// end; a local list here, as in UICommands_TypeSelect_7327D0.
+	DynamicVectorClass<TechnoClass *> found;
+	CollectTypeSelectable(found, id);
+	int const count = found.Count; // read once
+	for (int i = 0; i < count; ++i) {
+		action(found.Items[i], parameter); // ECX techno, EDX parameter
+	}
+}
+
+// gamemd 0x7331B0 Game::RebuildCommandSelection() (?)
+void RebuildCommandSelection()
+{
+	if (CommandSelection != nullptr) { // 0xB0FE6C
+		delete CommandSelection; // slot 0 with 1
+		CommandSelection = nullptr;
+	}
+	DynamicVectorClass<ObjectClass *> * list = SelectedTechnos(); // 0x732050's body in line
+	if (list->Count == 0) {
+		// Quirk kept: the empty list is stored in CommandSelection while it
+		// is deleted, then the global is cleared.
+		CommandSelection = list;
+		delete list;
+		CommandSelection = nullptr;
+		list = ScreenTechnos(IsPlayersLivingUnit, 0); // 0x731F70 with 0x7335F0, both in line
+	}
+	CommandSelection = list;
+}
+
+namespace {
+
+// HealthLabel and VeterancyLabel: the same instructions on their three
+// labels and string-table lines; any other level answers the empty wide
+// string at 0x887734.
+WideChar const * LevelLabel(int level, char const * const (&labels)[3], int const (&lines)[3])
+{
+	if (level < 0 || level > 2) {
+		return u""; // 0x887734
+	}
+	return StringTable::LoadString(labels[level], nullptr, UICommandsSource, lines[level]); // 0x734E60
+}
+
+} // namespace
+
+// gamemd 0x733640 Game::HealthLabel(int) (?)
+WideChar const * HealthLabel(int level)
+{
+	static char const * const labels[3] = {"MSG:Critical", "MSG:HeavilyDamaged", "MSG:Healthy"}; // 0x845638, 0x845624, 0x845618
+	static int const lines[3] = {0x644, 0x646, 0x648};
+	return LevelLabel(level, labels, lines);
+}
+
+// gamemd 0x733930 Game::VeterancyLabel(int) (?)
+WideChar const * VeterancyLabel(int level)
+{
+	static char const * const labels[3] = {"MSG:Elite", "MSG:Veteran", "MSG:LittleExperience"}; // 0x84566C, 0x845660, 0x845648
+	static int const lines[3] = {0x68E, 0x690, 0x692};
+	return LevelLabel(level, labels, lines);
+}
+
+// gamemd 0x7336A0 Game::NextHealthLevel(int) (?)
+int NextHealthLevel(int last)
+{
+	return NextLevel(last); // the same instructions as NextVeterancyLevel
+}
+
+// gamemd 0x733990 Game::NextVeterancyLevel(int) (?)
+int NextVeterancyLevel(int last)
+{
+	return NextLevel(last);
+}
+
 } // namespace Game
+
+// The vector of names the type cycling builds (0x733E10 calls the
+// constructor): DynamicVectorClass<char const *>'s own copy of the
+// template body (vtables 0x7EE0D4, then 0x7EE0B4).
+// gamemd 0x734330 DynamicVectorClass<char const *>::DynamicVectorClass(int, char const * *)
+template DynamicVectorClass<char const *>::DynamicVectorClass(int, char const * *);

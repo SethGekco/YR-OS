@@ -18,6 +18,16 @@ struct VocTrackedSound : AudioListNode // +0x00
 	CoordStruct Coords{};       // +0x20
 	unsigned Flags = 0;         // +0x2C  what PlayAtPos was given (EndTrackedAt tests a mask against it)
 	int PauseCount = 0;         // +0x30  UpdateTracked passes a paused sound over
+
+	// (?) PauseAllTracked's step for one sound (there in line): PauseCount
+	// up, and the handle's event (when it still has one) paused. No
+	// caller. Named by behavior.
+	void Pause();
+
+	// (?) ResumeAllTracked's step (there in line): for a paused sound,
+	// PauseCount down (kept at 0 or more) and the handle's event resumed.
+	// No caller. Named by behavior.
+	void Resume();
 };
 
 // A sound effect of sound(md).ini as the game keeps it: four bytes, a
@@ -35,6 +45,24 @@ public:
 	// (AudioEventClassTag::FindOrCreate: null while the sound system is
 	// not started).
 	explicit VocClass(char const * name);
+
+	// (?) Takes the sound out of `Array` (the first entry that is it);
+	// EventClass is left. DeleteAll has it in line. Named by behavior.
+	~VocClass();
+
+	// (?) Whether the sound has a description (EventClass). No caller.
+	// Named by behavior.
+	bool HasEventClass() const;
+
+	// (?) The description's name, "Invalid Voc" without one. No caller.
+	// Named by behavior.
+	char const * GetName() const;
+
+	// (?) Gives `controller` the description of the sound at `index` and
+	// no event (AudioController::SetEvent); nothing for an index outside
+	// `Array`. A __fastcall (`controller` in ECX, `index` in EDX). No
+	// caller. Named by behavior.
+	static void BindController(AudioController * controller, int index);
 
 	// The index of the sound named `name` (compared without case) in
 	// `Array`, -1 when there is none or `name` is null. A sound without a

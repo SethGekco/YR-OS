@@ -196,6 +196,27 @@ void VQAPlayer::Play(bool hideMouse, int theme, bool cannotSkip)
 	Game::CurrentVQA = nullptr;
 }
 
+// gamemd 0x5C00C0 VQAPlayer::Pause(VQAPlayer *) (?)
+void VQAPlayer::Pause(VQAPlayer * player)
+{
+	if (player != nullptr && player->Movie != nullptr) {
+		player->Movie->Pause(); // 0x759E10, a jump
+	}
+}
+
+// gamemd 0x5BF8C0 VQAPlayer::BlitFrame() (?)
+void VQAPlayer::BlitFrame()
+{
+	if (VQAClass::Option(0xF)) { // 0x75A810
+		return;
+	}
+	Point2D const corner = MovieScreen::WindowCorner(); // 0x7E14C4, 0x7E14B8
+	VQAPlayer * const player = Current();
+	RectangleStruct const screen{player->Area.X + corner.X, player->Area.Y + corner.Y, player->Area.Width,
+		player->Area.Height}; // +0x34
+	DSurface::Primary->CopyFromPart(&screen, player->Target, &player->Source, false, true); // 0x887308; slot 2
+}
+
 // gamemd 0x5C00D0 VQAPlayer::Unpause(VQAPlayer *) (?)
 void VQAPlayer::Unpause(VQAPlayer * player)
 {
@@ -234,6 +255,7 @@ bool VQAPlayer::AdvanceFrame(char * done)
 	return result;
 }
 
+// gamemd 0x5BF850 VQAPlayer::LockTarget() (?)
 void * VQAPlayer::LockTarget()
 {
 	Surface * const target = Current()->Target; // +0x08
@@ -248,11 +270,13 @@ void * VQAPlayer::LockTarget()
 	return pixels;
 }
 
+// gamemd 0x5BF8B0 VQAPlayer::UnlockTarget() (?)
 void VQAPlayer::UnlockTarget()
 {
 	Current()->Target->Unlock(); // slot 24
 }
 
+// gamemd 0x5BF950 VQAPlayer::FlipFrame() (?)
 void VQAPlayer::FlipFrame()
 {
 	if (VQAClass::Option(0xF)) {

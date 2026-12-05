@@ -120,8 +120,11 @@ disassembly and the pseudocode. Open the files it points to; grep the rest.
   (`CRT_srand`); the TechnoClass constructor draws one `Random()`; DSurface
   fills need `DSurface::IsFocused`; WOL procedures call
   `UI::StandardWndProc` first; `Platform_PostMessage` goes to
-  `Platform_PostedMessages()`. Grep `docs/PLAN.md` for "For tests" when a
-  test of a new area fails for no visible reason.
+  `Platform_PostedMessages()`; a test that passes once may still read the
+  stack or a null object (the game font, a window rectangle) and crash on
+  other runs: run each new test binary ten times before the report. Grep
+  `docs/PLAN.md` for "For tests" when a test of a new area fails for no
+  visible reason.
 
 ## Building
 

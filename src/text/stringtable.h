@@ -79,6 +79,22 @@ public:
 	// Set_Jabber with ShowStrings. Named after its switch.
 	static void Set_Show_Strings(int value);
 
+	// (?) The values Set_Jabber and Set_Show_Strings keep. No caller.
+	// Named after them.
+	static int Get_Jabber();
+	static int Get_Show_Strings();
+
+	// (?) Whether every character of `text` is below 0x100 (true for an
+	// empty text; a __fastcall static, `text` in ECX). No caller. Named by
+	// behavior.
+	static bool IsNarrowText(WideChar const * text);
+
+	// (?) Whether the loaded table's language is an English one: the
+	// letter of Languages[Language] (indexed by the number, unchecked; see
+	// FIX StringTableLanguageRow) is "e" (_stricmp), or the row has none
+	// (Unknown). No caller. Named by behavior.
+	static bool IsEnglish();
+
 	// Loads the table once (true at once when IsLoaded). Nothing for a null
 	// or empty name. Otherwise IsLoaded is set (quirk kept: it stays set
 	// when the load then fails), MaxLabelLen cleared, FileName kept and

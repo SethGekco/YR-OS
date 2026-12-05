@@ -359,6 +359,21 @@ void WaveClass::ShadeSonicPixel(int x, int y, int row, unsigned short * pixel)
 		| Pack8(red, Drawing::RedShiftLeft, Drawing::RedShiftRight));
 }
 
+// gamemd 0x75EF30 WaveClass::TintPixel(unsigned short *, int) (?)
+void WaveClass::TintPixel(unsigned short * pixel, int amount)
+{
+	unsigned short const source = *pixel;
+	int const red = Unpack8(source, Drawing::RedShiftLeft, Drawing::RedShiftRight);       // 0x8A0DD0, 0x8A0DD4
+	int const green = Unpack8(source, Drawing::GreenShiftLeft, Drawing::GreenShiftRight); // 0x8A0DE0, 0x8A0DE4
+	int const blue = Unpack8(source, Drawing::BlueShiftLeft, Drawing::BlueShiftRight);    // 0x8A0DD8, 0x8A0DDC
+	// shl 6 / sar 8 and lea, shl 5 / sar 8, wrapping as the registers do.
+	int const redder = Cut255((static_cast<int>(static_cast<unsigned>(amount) << 6) >> 8) + red);
+	int const bluer = Cut255((static_cast<int>(static_cast<unsigned>(amount) * 96u) >> 8) + blue);
+	*pixel = static_cast<unsigned short>(Pack8(redder, Drawing::RedShiftLeft, Drawing::RedShiftRight)
+		| Pack8(Cut255(green), Drawing::GreenShiftLeft, Drawing::GreenShiftRight)
+		| Pack8(bluer, Drawing::BlueShiftLeft, Drawing::BlueShiftRight));
+}
+
 // gamemd 0x760190 WaveClass::ShadeMagneticPixel(int, int, int, unsigned short*) (?)
 void WaveClass::ShadeMagneticPixel(int x, int y, int row, unsigned short * pixel)
 {

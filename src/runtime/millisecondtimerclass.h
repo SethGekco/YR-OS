@@ -20,12 +20,17 @@ public:
 	// performance counter's frequency x 0.001.
 	MillisecondTimerClass();
 
-	// Not a ledger function (0x5B1E20, reached from the atexit handler
-	// 0x40D330): timeEndPeriod(1) when the clock is not 1.0. Quirk kept:
-	// the constructor asked for the finer timer resolution in the opposite
-	// case (no counter), so the two never pair up. Nothing to undo on the
-	// host.
+	// The destructor (0x5B1E20, reached from the atexit handler 0x40D330):
+	// timeEndPeriod(1) when the clock is not 1.0. Quirk kept: the
+	// constructor asked for the finer timer resolution in the opposite
+	// case (no counter), so the two never pair up.
 	~MillisecondTimerClass();
+
+	// (?) The time stamp counter read into StampLow and StampHigh
+	// (0x5CAFB0; no caller in the executable). Named by behavior.
+	static void Stamp();
+	static unsigned StampLow;  // 0xABFB00 (?) the low half (EAX)
+	static unsigned StampHigh; // 0xABFAFC (?) the high half (EDX), the dword before
 
 	// (?) The time in milliseconds: the time stamp divided by
 	// TicksPerMillisecond on a processor of family 5 or later (asked once,

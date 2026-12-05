@@ -252,4 +252,60 @@ void VeterancyNav(bool shiftUp);
 // by behavior.
 void SetSidebarTabObject(BuildingClass * building);
 
+
+// (?) Clears SelectionCommandFlag: the same instructions as
+// ClearSelectionCommandFlag, laid out after BeginAttackMove (0x731AF0,
+// which sets it). No caller. Named by behavior.
+void EndAttackMove();
+
+// (?) The select commands' message into `out` (a __fastcall, `out` in
+// ECX; wcscpy, cut here at 256 characters): MSG:NothingSelected when
+// nothing is selected, else MSG:SelAcrossMap with TypeSelectWholeMap or
+// MSG:SelAcrossScreen (what TypeSelect and CombatantSelect show, there in
+// line). No caller. Named by behavior.
+void SelectionMessage(WideChar * out);
+
+// (?) ScreenTechnos over every techno (TechnoClass::Array, the count read
+// once) instead of those drawn this frame, without the techno flag test:
+// the ones `filter` takes (called with `parameter`), in a new list the
+// caller deletes (a __fastcall: `filter` in ECX, `parameter` in EDX). No
+// caller. Named by behavior.
+DynamicVectorClass<ObjectClass *> * MapTechnos(bool (*filter)(TechnoClass *, int), int parameter);
+
+// (?) The index of the first of `names` equal to `name` (strcmp: case
+// counts; the count read again every step), -1 when none is (a
+// __fastcall: `names` in ECX, `name` in EDX). Named by behavior.
+int FindName(DynamicVectorClass<char const *> const & names, char const * name);
+
+// (?) Calls `action` with `parameter` for every techno the type selections
+// take for `id` (IsTypeSelectable, collected as UICommands_TypeSelect_7327D0
+// does: of the objects drawn this frame, or of the whole map with
+// TypeSelectWholeMap), in the order collected, the count read once (a
+// __fastcall: `id` in ECX, `action` in EDX, `parameter` on the stack). No
+// caller. Named by behavior.
+void ForEachTypeSelectable(char const * id, void (*action)(TechnoClass *, int), int parameter);
+
+// (?) What the navigation commands do first (there in line): the old
+// CommandSelection deleted, the selected technos become it
+// (SelectedTechnos), or, when none is selected, the player's living units
+// drawn this frame (ScreenTechnos with IsPlayersLivingUnit). The empty
+// list is held in CommandSelection while it is deleted (a quirk). No
+// caller. Named by behavior.
+void RebuildCommandSelection();
+
+// (?) The labels of the health and veterancy bands HealthNav and
+// VeterancyNav show (there in line): 0 MSG:Critical, 1
+// MSG:HeavilyDamaged, 2 MSG:Healthy, and 0 MSG:Elite, 1 MSG:Veteran, 2
+// MSG:LittleExperience; any other level the empty wide string (0x887734).
+// A __fastcall with `level` in ECX. No caller. Named by behavior.
+WideChar const * HealthLabel(int level);
+WideChar const * VeterancyLabel(int level);
+
+// (?) The band after `last` the navigation commands step to (there in
+// line): -1 to 0, 0 to 1, 1 to 2, anything else to 0. Two copies of the
+// same instructions (0x7336A0 and 0x733990), `last` in ECX. No caller.
+// Named by behavior.
+int NextHealthLevel(int last);
+int NextVeterancyLevel(int last);
+
 } // namespace Game

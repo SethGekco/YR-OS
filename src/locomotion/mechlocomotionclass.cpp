@@ -40,6 +40,10 @@ MechLocomotionClass::MechLocomotionClass()
 }
 
 // gamemd 0x5B1B50 MechLocomotionClass::~MechLocomotionClass()
+// gamemd 0x5AFF50 MechLocomotionClass::~MechLocomotionClass() (?)
+// 0x5AFF50 is the destructor's own body (no caller: the deleting one has
+// it in line): the two vtables (0x7EDC38, 0x7EDB6C), then a jump to the
+// base's part (0x55A6F0: the base's vtables, LinkedTo cleared).
 MechLocomotionClass::~MechLocomotionClass()
 {
 }
