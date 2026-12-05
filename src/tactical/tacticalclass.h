@@ -762,6 +762,16 @@ public:
 	// `clip`. Named by behavior.
 	void DrawTileExtrasIn(RectangleStruct const * area, RectangleStruct const * clip);
 
+	// (?) 0x6D8260: DrawTileExtrasIn's walk with the lepton point under the
+	// area's corner held on the map (a negative Y moved into X, then a
+	// negative X into Y: X - Y, 0 and 0, Y - X), from its map cell two
+	// west and three south, Height / 15 + 20 rows of Width / 60 + 7 cells;
+	// each legal cell draws its extra picture (CellClass::DrawTileExtra)
+	// at its corner (CoordsToScreen less TacticalPos, 30 to the left),
+	// within `area` itself. The first argument is not read. Nothing calls
+	// it. Named by behavior.
+	void DrawTileExtrasClamped(RectangleStruct const * unused, RectangleStruct const * area);
+
 	// (?) The pixel effects (the glints of ore and of water): only at a
 	// frame rate not below Detail::GetMinFrameRate, on a 16-bit Temp, at
 	// DetailLevel above 0, and when Temp locks. The time since the last
@@ -855,6 +865,24 @@ public:
 	// corner cell of the view and its size in cells), the right and
 	// bottom edges excluded.
 	bool ContainsCell(CellStruct const * cell) const;
+
+	// (?) 0x6D6BB0: the cell holding a bridge's repair-hut flag near `cell`:
+	// the first with BridgeOwner (0x80), an OverlayTypeIndex other than 0
+	// (none, -1, passes) and BridgeDir (0x800) among the five cells down
+	// from (X + 2, Y), then from (X + 1, Y); else the first without
+	// BridgeDir among the five cells east from (X, Y + 2), then from
+	// (X, Y + 1); null when none. The object in ECX is not read. Nothing
+	// calls it. Named by behavior.
+	static CellClass * FindBridgeOwner(CellStruct const * cell);
+
+	// (?) 0x6D8C60, a __fastcall (`object` in ECX, `clip` in EDX): the
+	// object's place (slot 18) put on the view as DrawObjects puts it
+	// (ProjectLeptons / 256 toward zero, less AdjustForZ, less
+	// TacticalPos of TacticalClass::Instance) and, when that lies within
+	// 360 pixels left and right and 180 up and down of view_bound, what is
+	// drawn behind it (slot 67) and on top of it (slot 68) there, within
+	// `clip`. Nothing calls it. Named by behavior.
+	static void DrawObjectExtras(ObjectClass * object, RectangleStruct const * clip);
 
 	// The view's rectangle on the screen (YRpp: view_bound).
 	// The tactical view the game draws through (YRpp TacticalClass::Instance).

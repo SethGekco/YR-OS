@@ -17,6 +17,7 @@
 #include "game/game.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "drawing/drawing.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
@@ -166,6 +167,45 @@ bool NukeFlash::IsFadingOut()
 bool PsyDom::Active()
 {
 	return Status != 0;
+}
+
+// gamemd 0x53B780 ChronoScreenEffect::Whiten(Surface *) (?)
+void ChronoScreenEffect::Whiten(Surface * surface)
+{
+	if (Status != 3) { // 0xA9FAB0
+		return;
+	}
+	int const width = surface->GetWidth();                     // slot 31
+	int rows = surface->GetHeight() - TopStripHeight;          // slot 32; 0x7F5BFC
+	int const skip = (surface->GetPitch() - 2 * width) / 2;    // slot 29; cdq, sub, sar: toward zero
+	auto * pixel = static_cast<unsigned short *>(surface->Lock(0, 0)); // slot 23, unchecked
+	int const ratio = Duration * 255 / FullDuration;           // 0xA9FA98, 0xA9FAA8; idiv
+	unsigned const amount = static_cast<unsigned>(ratio) & 0xFFFFu;
+	int const mode = Drawing::GetColorMode(); // 0x4BBC90
+	// One channel brightened: c plus (full - c) * amount / 256, in the
+	// word's arithmetic.
+	auto const lift = [amount](unsigned c, unsigned full) {
+		return static_cast<unsigned short>(static_cast<unsigned short>(((full - c) * amount) >> 8) + c);
+	};
+	for (; rows > 0; --rows) {
+		for (int x = 0; x < width; ++x) {
+			unsigned const c = *pixel;
+			unsigned short out;
+			if (mode == 1) {
+				out = static_cast<unsigned short>((lift(c >> 11, 0x1F) << 11) | (lift((c & 0x7C0) >> 6, 0x1F) << 6)
+					| lift(c & 0x3F, 0x3F));
+			} else if (mode == 2) {
+				out = static_cast<unsigned short>((lift(c >> 11, 0x1F) << 11) | (lift((c & 0x7E0) >> 5, 0x3F) << 5)
+					| lift(c & 0x1F, 0x1F));
+			} else {
+				out = static_cast<unsigned short>((lift((c & 0x7C00) >> 10, 0x1F) << 10)
+					| (lift((c & 0x3E0) >> 5, 0x1F) << 5) | lift(c & 0x1F, 0x1F));
+			}
+			*pixel++ = out;
+		}
+		pixel += skip;
+	}
+	surface->Unlock(); // slot 24
 }
 
 // gamemd 0x53BAD0 ChronoScreenEffect::Active()

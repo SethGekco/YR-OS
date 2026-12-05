@@ -55,6 +55,18 @@ DropListClass::DropListClass(unsigned id, WideChar * text, int maxLength, unsign
 	SomeButton.MakePeer(this); // slot 33
 }
 
+// gamemd 0x4B53E0 DropListClass::DropListClass(DropListClass&) (?)
+DropListClass::DropListClass(DropListClass & other)
+	: EditClass(other)                 // 0x48E570, then +0x2C to +0x44
+	, bool_48(other.bool_48)           // +0x48
+	, SomeHeight(other.SomeHeight)     // +0x4C
+	, SomeButton(other.SomeButton)     // +0x50: 0x48E570, then +0x2C to +0x5C
+	, List(other.List)                 // +0xB0: 0x557380
+{
+	List.MakePeer(this);       // slot 33
+	SomeButton.MakePeer(this); // slot 33
+}
+
 // gamemd 0x4B55F0 DropListClass::~DropListClass() (deleting)
 DropListClass::~DropListClass()
 {

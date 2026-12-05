@@ -63,6 +63,7 @@ SmudgeTypeClass::SmudgeTypeClass(char const * id)
 	}
 }
 
+// gamemd 0x6B53A0 SmudgeTypeClass::~SmudgeTypeClass()
 // gamemd 0x6B6160 SmudgeTypeClass::~SmudgeTypeClass() (deleting)
 SmudgeTypeClass::~SmudgeTypeClass()
 {
@@ -99,10 +100,9 @@ long SmudgeTypeClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	// The no-init constructor in place (0x5F7320, then the four vtable
-	// words, which the object has): the UI name is resolved again from
-	// its label, the rest it resets is already reset.
-	ObjectTypeClass::ConstructNoInit();
+	// The no-init constructor in place: the UI name is resolved again
+	// from its label, the rest it resets is already reset.
+	ConstructNoInit(); // inlined: 0x6B5370
 	LoadVoxel();        // 0x5F8110
 	LoadTheaterImage(); // 0x5F9070
 	return 0;
@@ -464,3 +464,10 @@ template int DynamicVectorClass<SmudgeTypeClass const *>::FindItemIndex(SmudgeTy
 template int VectorClass<SmudgeTypeClass const *>::GetItemIndex(SmudgeTypeClass const * const *) const;
 // gamemd 0x67A6D0 VectorClass<SmudgeTypeClass const *>::GetItem(int) const
 template SmudgeTypeClass const * VectorClass<SmudgeTypeClass const *>::GetItem(int) const;
+
+// gamemd 0x6B5370 SmudgeTypeClass::SmudgeTypeClass(noinit_t)
+void SmudgeTypeClass::ConstructNoInit()
+{
+	ObjectTypeClass::ConstructNoInit(); // 0x5F7320
+	// Then the four vtable words, which the object has.
+}

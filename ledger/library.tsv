@@ -661,3 +661,5 @@ address	size	kind	replacement	evidence
 0x7de17d	68	crt	part of _cprintf (_putch_lk)	WriteConsoleA of one byte
 0x46f510	49	data	drop: data in .text (the index tables of CampaignScoreClass::Dialog_Proc 0x46DFD0, read by its switches)	jump tables 0x46F4D8 and 0x46F5A0, index tables 0x46F4EC and 0x46F5B0; decoded by w26a03 and w26a04, cases match src/coopcamp/campscore.cpp
 0x6a1c70	16	data	drop: data in .text (entries 5 and 6 of the jump table at 0x6A1C5C of Drive_Along_Track 0x6A05F0)	jmp [eax*4+0x6a1c5c] after cmp eax,6; the switch in src/locomotion/drivetrack.h reads it as the executable does; w26b06
+0x6e0000	31	data	drop: data in .text (the tail of the jump table of TActionClass::Execute, 0x6DFDEC to 0x6E0030, 0x91 entries)	w26b07; the code after the table (0x6E0030, 0x6E0040) is seeded as functions of its own
+0x6e0020	37	data	drop: data in .text (the tail of the jump table of TActionClass::Execute, 0x6DFDEC to 0x6E0030, 0x91 entries)	w26b07; the code after the table (0x6E0030, 0x6E0040) is seeded as functions of its own

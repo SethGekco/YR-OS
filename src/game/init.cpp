@@ -550,6 +550,12 @@ void Game::Show_Legal_Screen()
 	delete convert; // slot 0 with 1
 } // ~CCFileClass in line
 
+// gamemd 0x5355C0 Game::Intro_Theme_Index() (?)
+int Game::Intro_Theme_Index()
+{
+	return ThemeClass::Instance.FindIndex("INTRO"); // 0xA83D10; 0x721210; 0x8263A8
+}
+
 // gamemd 0x5355D0 Game::Machine_Rating() (?)
 int Game::Machine_Rating()
 {

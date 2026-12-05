@@ -546,6 +546,108 @@ FoggedObjectClass::FoggedObjectClass(BuildingClass * building, bool flag)
 	}
 }
 
+#include "game/initialvalues.h"
+#include "graphics/surface.h"
+#include "terrain/terrainclass.h"
+
+namespace {
+
+// 0x8B3D68: the height of one level in leptons (initialvalues).
+int const & LevelHeight_8B3D68 = InitialValues::g_8b3d68;
+
+} // namespace
+
+// gamemd 0x4D0980 FoggedObjectClass::FoggedObjectClass(CoordStruct *, int, int) (overlay) (?)
+FoggedObjectClass::FoggedObjectClass(OverlayTag, CoordStruct const * location, int overlay, int frame)
+{
+	unknown_24 = overlay;                 // +0x24
+	Owner = nullptr;                      // +0x28
+	unknown_2C = frame;                   // +0x2C
+	CoveredType = AbstractType::Overlay;  // +0x30
+	Location = *location;                 // +0x34
+	// The executable hands the whole CoordStruct to 0x565730.
+	Point2D const where{location->X, location->Y};
+	Level = static_cast<signed char>(MapClass::Instance.GetTargetCell(where)->Level); // 0x565730; cell +0x11B, sign-extended
+	unknown_54 = -1;                      // +0x54
+	unknown_58 = 0;                       // +0x58
+	// (DrawRecords: no storage, a step of 10.)
+	unknown_74 = true;                    // +0x74
+	CellClass * const cell = MapClass::Instance.GetTargetCell(where); // 0x565730 again
+	RectangleStruct shapeRect;
+	RectangleStruct const * const shadow = cell->ShapeRect(&shapeRect); // 0x47FDE0
+	RectangleStruct containingRect;
+	RectangleStruct const * const picture = cell->GetContainingRect(&containingRect); // 0x47FB90
+	Drawing::Union(&Bounds, *picture, *shadow); // inlined; +0x40
+	Bounds.X += TacticalClass::Instance->TacticalPos.X; // 0x887324 +0xB0
+	Bounds.Y += TacticalClass::Instance->TacticalPos.Y; // +0xB4
+	Bounds.X -= DSurface::ViewBounds.X;                 // 0x886FA0
+	Bounds.Y -= DSurface::ViewBounds.Y;                 // 0x886FA4
+	Array.AddItem(this); // inlined
+	// IndexClass::Add_Index inlined; a table that cannot grow leaves the
+	// object out.
+	Index.Add_Index(IndexKey(CellStruct{CellOf(Location.X), CellOf(Location.Y)}, CoveredType), this);
+}
+
+// gamemd 0x4D0C40 FoggedObjectClass::FoggedObjectClass(CoordStruct *, int, int) (smudge) (?)
+FoggedObjectClass::FoggedObjectClass(SmudgeTag, CoordStruct const * location, int smudge, int frame)
+{
+	unknown_24 = -1;                     // +0x24
+	Owner = nullptr;                     // +0x28
+	unknown_2C = 0;                      // +0x2C
+	CoveredType = AbstractType::Smudge;  // +0x30
+	Point2D const where{location->X, location->Y}; // the executable hands the whole CoordStruct to 0x565730
+	Level = static_cast<signed char>(MapClass::Instance.GetTargetCell(where)->Level); // 0x565730; cell +0x11B
+	unknown_54 = smudge;                 // +0x54
+	unknown_58 = frame;                  // +0x58
+	// (DrawRecords: no storage, a step of 10.)
+	unknown_74 = true;                   // +0x74
+	CellClass const * const cell = MapClass::Instance.GetTargetCell(where); // 0x565730 again
+	CoordStruct const ground{location->X, location->Y,
+		static_cast<signed char>(cell->Level) * LevelHeight_8B3D68}; // 0x8B3D68
+	Location = ground;                   // +0x34
+	Point2D client;
+	TacticalClass::Instance->CoordsToClient(&ground, &client); // 0x887324; 0x6D2140
+	Bounds = RectangleStruct{client.X - 30, client.Y - 15, 60, 30}; // +0x40
+	Bounds.X += TacticalClass::Instance->TacticalPos.X; // +0xB0
+	Bounds.Y += TacticalClass::Instance->TacticalPos.Y; // +0xB4
+	Array.AddItem(this); // inlined
+	// IndexClass::Add_Index inlined (Increase_Table_Size too).
+	Index.Add_Index(IndexKey(CellStruct{CellOf(Location.X), CellOf(Location.Y)}, CoveredType), this);
+}
+
+// gamemd 0x4D1370 FoggedObjectClass::FoggedObjectClass(TerrainClass *) (?)
+FoggedObjectClass::FoggedObjectClass(TerrainClass * terrain)
+{
+	unknown_24 = -1;                     // +0x24
+	Owner = nullptr;                     // +0x28
+	unknown_2C = 0;                      // +0x2C
+	CoveredType = AbstractType::Terrain; // +0x30
+	Location = terrain->Location;        // +0x34; terrain +0x9C
+	CoordStruct const where = terrain->Location;
+	Level = static_cast<signed char>(MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y})->Level); // 0x565730; cell +0x11B
+	unknown_54 = -1;                     // +0x54
+	unknown_58 = 0;                      // +0x58
+	// (DrawRecords: no storage, a step of 10.)
+	unknown_74 = true;                   // +0x74
+	RectangleStruct picture;
+	Bounds = *terrain->GetRenderDimensions(&picture); // +0x40; slot 75
+	Bounds.X += TacticalClass::Instance->TacticalPos.X; // 0x887324 +0xB0
+	Bounds.Y += TacticalClass::Instance->TacticalPos.Y; // +0xB4
+	Array.AddItem(this); // inlined
+	DrawRecord own;
+	own.Type = terrain->Type; // +0xC8
+	own.Frame = 0;
+	// Quirk (not modelled): the executable sets only the low byte of the
+	// stack dword it stores at +0x08, so the record's padding keeps the
+	// upper three bytes of the slot 75 rectangle's Width; a save writes
+	// them, the game never reads them.
+	own.Flag08 = false;
+	own.Unknown0C = 0;
+	DrawRecords.AddItem(own); // inlined
+	// IndexClass::Add_Index inlined (Increase_Table_Size too).
+	Index.Add_Index(IndexKey(CellStruct{CellOf(Location.X), CellOf(Location.Y)}, CoveredType), this);
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for FoggedObjectClass *: each is a

@@ -110,6 +110,17 @@ std::intptr_t RulesChooserProc(void * dialog, unsigned message, std::uintptr_t w
 // behavior (the wave 23w WOL pass's name; WOL::Request_Match sends it).
 int Machine_Rating();
 
+// (?) The index of the "INTRO" theme (ThemeClass::FindIndex on
+// ThemeClass::Instance; -1 without one). No caller in the executable
+// reaches it. Named by behavior.
+int Intro_Theme_Index();
+
+// (?) With the intro asked for (EventClass::SpecialFlags bit 4,
+// 0xA8E960) the movie named "INTRO" is played (Movies::FindIndex, then
+// PlayMovieByIndex with -1, 0, 1, 1). No caller in the executable
+// reaches it. Named by behavior.
+void Play_Intro_Movie();
+
 // (?) Machine_Rating's answer once worked out; -1 in the image. Named by
 // behavior.
 extern int MachineRating; // 0x825C8C
@@ -205,6 +216,26 @@ extern bool Switch16; // 0x8175B0
 // gets the focus. The answer: 1 to 6 for the buttons (see MainMenuProc),
 // 7 for an ended wait or no dialog. Named by behavior.
 int Main_Menu();
+
+// (?) The system information dialog's procedure (dialog 0xD4):
+// StandardWndProc's answer when it is not 0. Otherwise WM_COMMAND from
+// control 1 or 2 sets the answer (the dword at the dialog's DWL_USER) to
+// that id; 0x497 fills the list control 0x5B5: TXT_SHORT_TITLE as its
+// title (0x4CD), then one line each (0x4C8): "Version %s" (the product
+// version text), "Internal Version %s", "Release Build: %s by %s - %s"
+// (the build number, builder and date), CPUText, RAMText, VRAMText,
+// BlitText, ProfileText, "MMX %s, Vendor: %s" (Yes or No, "Not
+// available") and the video card's description (empty). 0 for
+// everything. A dialog procedure (__stdcall). Named by behavior.
+std::intptr_t About_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// (?) Runs the system information dialog: dialog 0xD4 begun with
+// About_Dialog_Proc (none made: nothing), its answer word (0 to start)
+// handed to it at DWL_USER, the focus given to it; then until it answers
+// or UI::Updated says to stop, the dialog frame redrawn and shown
+// whenever DialogFrameDirty is set (cleared first). The dialog is ended.
+// No caller in the executable reaches it. Named by behavior.
+void About_Dialog();
 
 // The main menu's procedure (not in the ledger: converted without a
 // marker): StandardWndProc's answer when it is not 0. Otherwise WM_PAINT

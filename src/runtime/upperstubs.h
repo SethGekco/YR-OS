@@ -33,4 +33,13 @@ void Ignore2(int first, int second);
 // and of the voxel file's tailers' bounds (VoxLib::ReadFile, 0x755DB0).
 void * Self(void * self);
 
+// (?) `xor al, al` and `ret 0xC`: false, three stack words dropped,
+// nothing read (0x6BA680, between PCX::BlitToSurface and BlitMasked).
+bool False3(int first, int second, int third);
+
+// (?) `mov al, 1` and `ret 0x10`: true, four stack words dropped, nothing
+// read (0x6E0030 and 0x6E0040, after the end of TActionClass::Execute's
+// jump table; wave 26, not in the ledger).
+bool True4(int first, int second, int third, int fourth);
+
 } // namespace UpperStubs

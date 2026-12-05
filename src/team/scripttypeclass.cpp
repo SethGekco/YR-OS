@@ -168,6 +168,68 @@ int ScriptActionNode::ToString(char * buffer) const
 	return static_cast<int>(std::strlen(buffer));
 }
 
+// gamemd 0x723D20 ScriptActionNode::ArgumentKind(int) (?)
+int ScriptActionNode::ArgumentKind(int action)
+{
+	switch (static_cast<unsigned>(action)) { // ja 0x723DAA above 0x3B
+	case 0x00:
+	case 0x39:
+		return 0x0F;
+	case 0x01:
+	case 0x03:
+	case 0x0F:
+	case 0x10:
+	case 0x3B:
+		return 0x09;
+	case 0x04:
+		return 0x13;
+	case 0x05:
+	case 0x06:
+	case 0x0D:
+	case 0x20:
+	case 0x2A:
+	case 0x32:
+		return 0x0A;
+	case 0x08:
+		return 0x25;
+	case 0x0B:
+		return 0x12;
+	case 0x0C:
+	case 0x26:
+		return 0x16;
+	case 0x11:
+		return 0x14;
+	case 0x12:
+		return 0x0C;
+	case 0x14:
+		return 0x0D;
+	case 0x18:
+		return 0x04;
+	case 0x19:
+		return 0x03;
+	case 0x1A:
+		return 0x02;
+	case 0x1B:
+		return 0x01;
+	case 0x22:
+		return 0x20;
+	case 0x27:
+	case 0x28:
+		return 0x1D;
+	case 0x2E:
+	case 0x2F:
+	case 0x38:
+	case 0x3A:
+		return 0x24;
+	case 0x33:
+		return 0x29;
+	case 0x34:
+		return 0x2A;
+	default:
+		return 0;
+	}
+}
+
 // gamemd 0x6918A0 ScriptTypeClass::LoadFromINI(CCINIClass *)
 bool ScriptTypeClass::LoadFromINI(INIClass * ini)
 {

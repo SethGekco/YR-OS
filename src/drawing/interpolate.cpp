@@ -3,7 +3,14 @@
 
 #include "drawing/interpolate.h"
 
+#include "color/colorstruct.h"
+#include "convert/bytepalette.h"
+#include "convert/palettefade.h"
+#include "file/ccfileclass.h"
+#include "graphics/surface.h"
+#include "runtime/color.h"
 #include "runtime/fixes.h"
+#include "runtime/fpu.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -14,6 +21,8 @@ unsigned char Interpolate::Table[0x10000] = {};      // 0xA8F91C
 unsigned char Interpolate::RowA[0xA00] = {};          // 0x877D20
 unsigned char Interpolate::RowB[0xA04] = {};          // 0x878720
 unsigned char Interpolate::RowMid[0xA0C] = {};        // 0x879124
+bool Interpolate::TableStale = false;                 // 0xA9F91C
+int Interpolate::Mode = 0;                            // 0xA9F920
 
 namespace {
 
@@ -237,4 +246,138 @@ void Interpolate::Scale_2X_Interpolated(unsigned char const * source, unsigned c
 	}
 	Scale_Row_2X(source, current, width); // 0x7E0170
 	std::memcpy(line, current, copied);
+}
+
+
+// gamemd 0x538C40 Interpolate::Load_Table(char const *) (?)
+void Interpolate::Load_Table(char const * name)
+{
+	CCFileClass file(name); // 0x4739F0
+	if (file.Exists(false)) { // 0x473C50
+		file.Open(FileAccessMode::Read);   // 0x473D10
+		file.ReadBytes(Table, 0x10000);    // 0x473B10
+		file.Close();                      // 0x473CE0
+		TableStale = false;                // 0xA9F91C
+	}
+} // the file destroyed in line (0x43AE50, 0x431B80)
+
+// gamemd 0x538CC0 Interpolate::Save_Table(char const *) (?)
+void Interpolate::Save_Table(char const * name)
+{
+	CCFileClass file(name); // 0x4739F0
+	if (!file.Exists(false)) { // 0x473C50
+		file.Open(FileAccessMode::Write);  // 0x473D10
+		file.WriteBytes(Table, 0x10000);   // 0x473AE0
+		file.Close();                      // 0x473CE0
+	}
+}
+
+// gamemd 0x538D40 Interpolate::Build_Table_C() (?)
+void Interpolate::Build_Table_C()
+{
+	unsigned char * row = Table;
+	unsigned char const * first = Palette; // 0xA8F918, read again for each loop
+	do {
+		int const r1 = first[0];
+		int const g1 = first[1];
+		int const b1 = first[2];
+		first += 3;
+		unsigned char const * second = Palette;
+		for (int j = 0; j < 0x100; ++j) {
+			int const r = (second[0] + r1) >> 1;
+			int const g = (second[1] + g1) >> 1;
+			int const b = (second[2] + b1) >> 1;
+			second += 3;
+			int best = 0;
+			int bestDistance = 500000;
+			unsigned char const * candidate = Palette;
+			for (int k = 0; k < 0x100; ++k) {
+				int const dr = candidate[0] - r;
+				int const dg = candidate[1] - g;
+				int const db = candidate[2] - b;
+				candidate += 3;
+				int const distance = db * db + dg * dg + dr * dr;
+				if (distance < bestDistance) {
+					bestDistance = distance;
+					best = k;
+				}
+			}
+			row[j] = static_cast<unsigned char>(best);
+		}
+		row += 0x100;
+	} while (row < Table + sizeof(Table)); // up to 0xA9F91C
+	TableStale = false;
+}
+
+// gamemd 0x538F20 Interpolate::Scale_Surface(Surface *, Surface *, char const *) (?)
+void Interpolate::Scale_Surface(Surface * source, Surface * dest, char const * tableFile)
+{
+	bool sourceLocked = false;
+	bool destLocked = false;
+	if (TableStale) {
+		if (tableFile != nullptr) {
+			Load_Table(tableFile); // in line
+		}
+		if (TableStale) {
+			Build_Table_C(); // 0x538D40
+		}
+	}
+	if (tableFile != nullptr) {
+		Save_Table(tableFile); // in line
+	}
+	Wait_Blit(); // 0x4A4830
+	auto * const from = static_cast<unsigned char *>(source->Lock(0, 0)); // slot 23
+	if (from != nullptr) {
+		sourceLocked = true;
+	}
+	auto * const to = static_cast<unsigned char *>(dest->Lock(0, 0));
+	if (to != nullptr) {
+		destLocked = true;
+		if (sourceLocked) {
+			int const width = source->GetWidth(); // slot 31
+			int const pitch = dest->GetPitch() * 2; // slot 29
+			switch (Mode) { // 0xA9F920
+			case 0:
+				Scale_2X_Interlaced(from, to, source->GetHeight(), width, pitch); // slot 32; 0x7E0001
+				break;
+			case 1:
+				Scale_2X_Doubled(from, to, source->GetHeight(), width, pitch); // 0x7E00A6
+				break;
+			case 2:
+				Scale_2X_Interpolated(from, to, source->GetHeight(), width, pitch); // 0x7E01FB
+				break;
+			default:
+				break;
+			}
+		}
+	}
+	if (sourceLocked) {
+		source->Unlock(); // slot 24
+	}
+	if (destLocked) {
+		dest->Unlock();
+	}
+}
+
+// gamemd 0x538E70 Interpolate::Scale_Palette_Value(BytePalette &, double) (?)
+void Interpolate::Scale_Palette_Value(BytePalette & palette, double factor)
+{
+	for (int i = 0; i < 0x100; ++i) {
+		// The index taken modulo 256 the signed way (and 0x800000FF ...):
+		// i itself for 0 to 255.
+		ColorStruct & entry = palette.Entries[i];
+		HSVColor hsv;
+		ColorToHSV(entry, &hsv); // 0x6613A0
+		HsvColor scaled{hsv.Hue, hsv.Saturation, hsv.Value};
+		int value = FPU::Ftol(static_cast<double>(hsv.Value) * factor); // fild, fmul QWORD, 0x7C5F00
+		if (value >= 0xFF) {
+			value = 0xFF;
+		}
+		if (value <= 0) {
+			value = 0;
+		}
+		scaled.Value = static_cast<unsigned char>(value);
+		ColorStruct rgb;
+		entry = *scaled.ToRgb(&rgb); // 0x517440
+	}
 }

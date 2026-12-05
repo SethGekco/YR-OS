@@ -588,6 +588,16 @@ public:
 	// the ground. Named by behavior.
 	int GetElevationRangeBonus(AbstractClass * target) const;
 
+	// (?) 0x7011A0: 0 in the air (slot 21) or without [General]
+	// ElevationIncrement; else the range bonus of the object's cell above
+	// the map's lowest level (the levels over ElevationIncrement, times
+	// ElevationIncrementBonus, held to ElevationBonusCap, truncated, in
+	// leptons: times 256) and the cell's height (its Level times the level
+	// height) as the sides of a right angle: the square root (Math::sqrt)
+	// of the sum of their squares (32-bit, wrapping), truncated. Nothing
+	// calls it. Named by behavior.
+	int GetElevationBonusDistance() const;
+
 	// (?) The same bonus as a slant distance: the square root of the
 	// squares of that bonus and of the height difference (levels times
 	// the level height). Named by behavior.

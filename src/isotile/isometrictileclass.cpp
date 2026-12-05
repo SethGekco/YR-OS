@@ -35,6 +35,7 @@ IsometricTileClass::IsometricTileClass(int typeIndex, CellStruct const & mapCoor
 	Array.AddItem(this); // 0x87F750
 }
 
+// gamemd 0x543880 IsometricTileClass::~IsometricTileClass()
 // gamemd 0x543B10 IsometricTileClass::~IsometricTileClass() (deleting)
 IsometricTileClass::~IsometricTileClass()
 {

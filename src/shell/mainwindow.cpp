@@ -205,6 +205,33 @@ int MainWindow::Register_Server()
 	return 0;
 }
 
+// gamemd 0x6BB760 MainWindow::Unregister_Server() (?)
+int MainWindow::Unregister_Server()
+{
+	// The class id's text: StringFromGUID2 into 0x27 units, then
+	// WideCharToMultiByte with flags 0x20 (WC_SEPCHARS, which changes
+	// nothing for the id's ASCII text).
+	char application[0x28] = {}; // esp+0x48
+	Class_Id_Text(ApplicationId, application);
+	char classKey[0x48]; // esp+0x00: lstrcpyA "CLSID\\" (0x840B70), lstrcatA the id
+	std::strcpy(classKey, "CLSID\\");
+	std::strcat(classKey, application);
+	unsigned const root = Platform::RegistryClassesRoot; // 0x80000000
+	Platform::Registry_Delete_Key(root, "WW.TiberianSun\\CurVer");   // 0x840BB0
+	Platform::Registry_Delete_Key(root, "WW.TiberianSun\\CLSID");    // 0x840B98
+	Platform::Registry_Delete_Key(root, ProgId);                      // 0x840B34
+	Platform::Registry_Delete_Key(root, "WW.TiberianSun.1\\CLSID");  // 0x840B80
+	Platform::Registry_Delete_Key(root, VersionedProgId);             // 0x840B5C
+	// wsprintfA "%s\\%s" (0x840B78) into 300 bytes for each subkey.
+	char path[300];
+	for (char const * subkey : {"ProgID", "VersionIndependentProgID", "NotInsertable", "InprocServer32", "Typelib"}) {
+		std::snprintf(path, sizeof(path), "%s\\%s", classKey, subkey);
+		Platform::Registry_Delete_Key(root, path);
+	}
+	Platform::Registry_Delete_Key(root, classKey);
+	return 0;
+}
+
 // gamemd 0x777C30 MainWindow::Create(HINSTANCE, int, int, int) (?)
 void MainWindow::Create(void * instance, int show, int width, int height)
 {

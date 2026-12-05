@@ -120,6 +120,20 @@ public:
 	// the old blue / 4 (a thiscall on the palette; one caller, at
 	// 0x621D71 outside the ledger). Named by behavior.
 	static void Warm_Palette(BytePalette & palette);
+	// (?) One colour turned warm as Warm_Palette turns an entry (0x6B9370,
+	// a __fastcall: `red` in ECX, `green` in EDX, `blue` on the stack) and
+	// packed for the display with the Drawing shifts (RGB_To_Int's, in
+	// line): red the green times 15 / 10 (at most 255), green the red, blue
+	// the blue / 4 (toward zero). Nothing calls it. Named by behavior.
+	static unsigned Warm_Color(int red, int green, int blue);
+	// (?) The picture cached under `name` taken out (0x6BA230): the name
+	// made a Wstring (not lower-cased, quirk kept: ForceLoadFile caches
+	// names in lower case, so a name with capitals is not found) and, when
+	// Pictures holds it, its entry copied out, the node removed (Remove's
+	// steps in line, the table halved as Remove halves it) and the
+	// entry's surface deleted (slot 0 with 1) when there is one. Nothing
+	// calls it. Named by behavior.
+	void UnloadFile(char const * name);
 
 	// The picture loaded under `name` (compared as a Wstring), null when
 	// there is none; with `palette` its palette is copied there too (only

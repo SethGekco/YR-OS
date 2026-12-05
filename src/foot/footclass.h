@@ -551,6 +551,16 @@ public:
 	// back. Named by behavior.
 	void NextNavigation();
 
+	// (?) The foot rides a drop pod: a DropPod locomotor
+	// ({4A582745-9839-11D1-B709-00A024DDAFD1}, 0x7E9A70) is made (context
+	// 7), linked to the foot, carries the foot's locomotor piggyback
+	// (IPiggyback slot 3) and becomes its locomotor. A failed creation
+	// other than E_NOINTERFACE, and then a missing locomotor or IPiggyback,
+	// raise a COM error (0x7DC720, ComSupport::Issue_Error) as in the
+	// executable. No caller in the executable reaches it. Named by
+	// behavior.
+	void RideDropPod();
+
 	// Slot 101 (+0x194); also InfantryClass's entry. QueryOnBuilding (35)
 	// answers AnswerPositive when the building on the foot's cell
 	// (MapClass::GetTargetCell of its position, CellClass::GetBuilding) is

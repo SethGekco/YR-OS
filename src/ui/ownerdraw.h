@@ -356,6 +356,16 @@ void ReleaseDialogShapes();
 void ReleaseDialogPalettes();
 ConvertClass * GetDialogYConvert();
 ConvertClass * GetDialogNConvert();
+// (?) The palettes' getters (0x72AFE0 DIALOG.PAL, 0x72B000 DIALOGY.PAL,
+// 0x72B020 DIALOGN.PAL), the loaders together (0x72AF10: the shapes and
+// the palettes, both in line) and the releases together (0x72AFD0:
+// ReleaseDialogShapes, then a jump to ReleaseDialogPalettes). Nothing calls
+// these. Named by behavior.
+BytePalette * GetDialogPalette();
+BytePalette * GetDialogYPalette();
+BytePalette * GetDialogNPalette();
+void LoadDialogArt();
+void ReleaseDialogArt();
 
 // (?) Releases all the shell's art at the game's end (Game::FreeGameData):
 // the dialog shapes and palettes, the frame (UnloadFrame, inlined: only
@@ -459,6 +469,11 @@ void LoadLoadScreenPlayerPalette(int country);
 // (?) `*from` copied into `*to` (a __fastcall: `to` in ECX, `from` in
 // EDX); answers `to`. Named by behavior.
 Point2D * CopyPoint(Point2D * to, Point2D const * from);
+
+// (?) CopyPoint without the answer (0x72A9D0, a __fastcall: `to` in ECX,
+// `from` in EDX): `*from` copied into `*to`. Nothing calls it. Named by
+// behavior.
+void AssignPoint(Point2D * to, Point2D const * from);
 
 // (?) `rect` moved in by `amount` on every side (a __fastcall: `rect` in
 // ECX, `amount` in EDX): X and Y up by it, Width and Height down by twice

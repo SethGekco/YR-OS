@@ -246,6 +246,33 @@ public:
 	// owner is not checked for null. Nothing calls it. Named by behavior.
 	bool IsOreNear() const;
 
+	// (?) The ore the miner looks for far away (0x6B02C0): the owner's
+	// ScanForTiberium (slot 206) within [General] SlaveMinerLongScan
+	// (leptons over 256, toward zero), flag 1, written through `result`,
+	// which is answered (UpdateMiner's Scanning case holds the same scan in
+	// line). The owner is not checked for null. Nothing calls it. Named by
+	// behavior.
+	CellStruct * LongScanOre(CellStruct * result) const;
+
+	// (?) The cell north of the home cell, when the owner covers it
+	// (0x6B0750; IsHomeCell holds the same steps in line): for a building
+	// owner, HomeCell's sum (CellStruct::operator+) one cell north, kept
+	// when the map cell there has the owner as its building; otherwise,
+	// and for no owner or one of another kind, the zero cell (0xB0B5B8).
+	// Written through `result`, which is answered. Nothing calls it. Named
+	// by behavior.
+	CellStruct * HomeCellNorth(CellStruct * result) const;
+
+	// (?) LostSlave by node (0x6B0A90): node `index` (unchecked) loses its
+	// slave, which forgets its owner, turns Dead and starts its respawn
+	// countdown (RegenRate frames). Nothing calls it. Named by behavior.
+	void KillNode(int index);
+
+	// (?) The state set (0x6B10D0): `state`, LastScanFrame the current frame
+	// for Ready and 0x7FFFFFFF (no further scan) for any other. The other
+	// members hold it in line. Nothing calls it. Named by behavior.
+	void SetState(int state);
+
 	// (?) The slaves put down at home (0x6B04C0), from the last node: an
 	// Unknown node whose HomeCell is not the zero cell and whose cell
 	// centre has an infantry spot (MapClass::PickInfantrySublocation, the

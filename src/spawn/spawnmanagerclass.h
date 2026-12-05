@@ -129,6 +129,14 @@ public:
 	struct Registered {};
 	explicit SpawnManagerClass(Registered);
 
+	// (?) 0x6B6FA0, YRpp's noinit_t constructor run over an object the C++
+	// default constructor made (AbstractClass's no-init part, 0x4101C0):
+	// the node vector made new and empty (no storage, a step of 10; the
+	// executable drops the old Items pointer, here the vector frees it)
+	// and both timers started now with nothing left. Not added to Array;
+	// nothing else changes. No caller in the executable.
+	void ConstructLoading();
+
 	// Slot 23 (+0x5C), YRpp's AI: every 10 frames each node's spawn moves
 	// on through its states (launched from the carrier at its FLH when a
 	// target waits, attacking, returning, landing and reloading, made

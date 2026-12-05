@@ -83,6 +83,18 @@ constexpr unsigned char FootFlag = static_cast<unsigned char>(AbstractFlag::Foot
 
 } // namespace
 
+// gamemd 0x6D8C60 TacticalClass::DrawObjectExtras(ObjectClass *, RectangleStruct const *) (?)
+void TacticalClass::DrawObjectExtras(ObjectClass * object, RectangleStruct const * clip)
+{
+	CoordStruct buffer;
+	CoordStruct const coords = *object->GetCoords(&buffer); // slot 18
+	Point2D const point = Projected(coords);
+	if (NearView(point)) {
+		object->DrawBehind(&point, clip); // slot 67
+		object->DrawExtras(&point, clip); // slot 68
+	}
+}
+
 // gamemd 0x6D8DB0 TacticalClass::DrawObjects(bool) (?)
 void TacticalClass::DrawObjects(bool force)
 {

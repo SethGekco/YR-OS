@@ -112,3 +112,35 @@ bool TacticalClass::ContainsCell(CellStruct const * cell) const
 	return x >= ContainingMapCoords.X && x < ContainingMapCoords.X + ContainingMapCoords.Width // +0xD80, +0xD88
 		&& y >= ContainingMapCoords.Y && y < ContainingMapCoords.Y + ContainingMapCoords.Height; // +0xD84, +0xD8C
 }
+
+// gamemd 0x6D6BB0 TacticalClass::FindBridgeOwner(CellStruct const *) (?)
+CellClass * TacticalClass::FindBridgeOwner(CellStruct const * cell)
+{
+	// BridgeOwner, an overlay index other than 0 (quirk kept: no overlay,
+	// -1, passes) and BridgeDir as `across` asks.
+	auto const owner = [](CellClass const * here, bool across) {
+		unsigned const flags = here->Flags; // +0x140
+		return (flags & static_cast<unsigned>(CellFlag::BridgeOwner)) != 0 && here->OverlayTypeIndex != 0 // +0x44
+			&& ((flags & static_cast<unsigned>(CellFlag::BridgeDir)) != 0) == across;
+	};
+	static short const Steps[2] = {2, 1};
+	for (short const step : Steps) {
+		CellStruct at{static_cast<short>(cell->X + step), cell->Y};
+		for (int i = 0; i < 5; ++i, ++at.Y) {
+			CellClass * const here = MapClass::Instance.GetCellAt(at); // 0x5657A0
+			if (owner(here, true)) {
+				return here;
+			}
+		}
+	}
+	for (short const step : Steps) {
+		CellStruct at{cell->X, static_cast<short>(cell->Y + step)};
+		for (int i = 0; i < 5; ++i, ++at.X) {
+			CellClass * const here = MapClass::Instance.GetCellAt(at);
+			if (owner(here, false)) {
+				return here;
+			}
+		}
+	}
+	return nullptr;
+}

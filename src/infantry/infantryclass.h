@@ -394,6 +394,28 @@ public:
 	// The sequence index is not checked against the 42 there are.
 	virtual bool PlayAnim(Sequence index, bool force, bool randomStartFrame);
 
+	// (?) The one slot of the interface at +0x08 (vtable 0x7EB034, a
+	// thiscall on the interface pointer, ret 8; ObjectClass::
+	// Receive_Notice). Code 0x117B for a BalloonHover or JumpJet type
+	// (+0xD6A, +0xD94) while the soldier has a radio link: the first link
+	// is told NotifyUnloaded (slot 157); then the soldier heads for its
+	// ArchiveTarget (slot 288, true) when it has one other than its
+	// Destination, else its motion is aborted (AbortMotion) and it
+	// scatters from the zero position (slot 93, ignoring its mission);
+	// true. Code 0x117C for a Crashable type (+0xD95): put on the ground
+	// (slot 115: 0, or the bridge height 0xA8F234 when the cell under it
+	// has the bridge flag 0x100) and AirDeathFinish played, forced (slot
+	// 342); true. Anything else: false. `value` is never read. Named by
+	// behavior.
+	bool Receive_Notice(int code, int value) override;
+
+	// (?) Whether the soldier flies as a jumpjet: a JumpJet type (+0xD94)
+	// on a locomotor of the Jumpjet class ({92612C46-F71F-11D1-AC9F-
+	// 006008055BB5}, 0x7E9AC0), asked through IPersist (the executable
+	// raises a COM error for a soldier without a locomotor). No caller in
+	// the executable reaches it. Named by behavior.
+	bool FliesAsJumpjet() const;
+
 	// MissionClass slot 139 (+0x22C), Mission_Move: a deployed soldier
 	// (Deploy to DeployedIdle) of a human player stays put: its
 	// destination is dropped (slot 288) and the answer is 1. One of a

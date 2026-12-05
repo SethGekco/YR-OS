@@ -63,18 +63,25 @@ RMGCellDataStruct & Record(CellStruct const & cell)
 	return RMG::Cells[cell.Y * AStarClass::MapCellDimension + cell.X]; // 0xABED10, 0x89C2DC
 }
 
-// The undo list's changes taken back, the last first (the heights only),
-// and the list emptied (in line: Count 0, its storage freed).
-void Undo()
+} // namespace
+
+// gamemd 0x6B2430 RMG::RememberCorner(Point2D const &, int) (?)
+void RMG::RememberCorner(Point2D const & corner, int height)
 {
-	for (int i = RMG::CornerUndo.Count - 1; i >= 0; --i) {
-		UndoInfoStruct const & entry = RMG::CornerUndo.Items[i];
-		CornerAt(entry.unknown_00, entry.unknown_04).Height = entry.unknown_08;
-	}
-	RMG::CornerUndo.Clear();
+	// AddItem in line; its answer is not kept.
+	CornerUndo.AddItem(UndoInfoStruct{corner.X, corner.Y, height}); // 0xB0B650
 }
 
-} // namespace
+// gamemd 0x6B24A0 RMG::UndoCorners() (?)
+void RMG::UndoCorners()
+{
+	// The list and the grid's width read again for each entry.
+	for (int i = CornerUndo.Count - 1; i >= 0; --i) { // 0xB0B660
+		UndoInfoStruct const & entry = CornerUndo.Items[i]; // 0xB0B654
+		CornerAt(entry.unknown_00, entry.unknown_04).Height = entry.unknown_08;
+	}
+	CornerUndo.Clear(); // in line: Count 0, storage freed when its own, Capacity 0
+}
 
 // gamemd 0x6B2520 RMG::CanReshape(CellClass const *) (?)
 bool RMG::CanReshape(CellClass const * cell)
@@ -188,6 +195,67 @@ void RMG::BuildCorners()
 	}
 }
 
+// gamemd 0x6B2700 RMG::BuildCornersAround(bool, CellStruct) (?)
+void RMG::BuildCornersAround(bool flag, CellStruct cell)
+{
+	(void)flag; // CL, handed on in DL to CanReshapeOccupied, which does not read it
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	LTRBStruct const & bounds = map.MapCoordBounds; // +0x124 .. +0x130
+	delete[] Corners; // 0x7C8B3D
+	Corners = nullptr;
+	int const count = (bounds.Bottom + 1) * (bounds.Right + 1);
+	// Height, Locked and Changed zeroed (0x7C8E17; a failed allocation
+	// leaves no grid); +0x06 is left as operator new gave it in the
+	// original: zero here.
+	Corners = new RMGCornerStruct[count]();
+	CornerRows = bounds.Bottom + 1;
+	CornerTop = bounds.Top;
+	CornerColumns = bounds.Right + 1;
+	CornerLeft = bounds.Left;
+	// The window, 16-bit: 14 corners round the cell, held to 0 and to the
+	// map's Right - Left and Bottom - Top. Quirk kept: the cell's own
+	// coordinates serve as grid indices.
+	short const left = static_cast<short>(cell.X - 14);
+	short const top = static_cast<short>(cell.Y - 14);
+	short const right = static_cast<short>(cell.X + 14);
+	short const bottom = static_cast<short>(cell.Y + 14);
+	short const firstX = left < 0 ? 0 : left;
+	short const firstY = top < 0 ? 0 : top;
+	short const lastX = bounds.Right - bounds.Left >= right ? right : static_cast<short>(bounds.Right - bounds.Left);
+	short const lastY = bounds.Bottom - bounds.Top >= bottom ? bottom : static_cast<short>(bounds.Bottom - bounds.Top);
+	for (int y = firstY; y <= lastY; ++y) {
+		for (int x = firstX; x <= lastX; ++x) {
+			RMGCornerStruct & corner = CornerAt(x, y);
+			corner.Locked = false;
+			corner.Changed = false;
+			corner.unknown_06 = false;
+			int height = -1;
+			CellStruct const at{static_cast<short>(CornerLeft + x), static_cast<short>(CornerTop + y)};
+			if (bounds.Left <= at.X && at.X <= bounds.Left + bounds.Right && bounds.Top <= at.Y
+				&& at.Y <= bounds.Top + bounds.Bottom) {
+				// The cell asked for three times (0x5657A0): its slope's top
+				// corner (quirk: [0] whichever slope) and its level.
+				int const slope = map.GetCellAt(at)->SlopeIndex; // +0x11C
+				height = SlopeCorners[slope][0] + map.GetCellAt(at)->Level * 15; // +0x11B
+				CellStruct const north{at.X, static_cast<short>(at.Y - 1)};
+				CellStruct const northWest{static_cast<short>(at.X - 1), static_cast<short>(at.Y - 1)};
+				CellStruct const west{static_cast<short>(at.X - 1), at.Y};
+				if (!CanReshapeOccupied(map.GetCellAt(at)) || !CanReshapeOccupied(map.GetCellAt(north)) // 0x6B25C0
+					|| !CanReshapeOccupied(map.GetCellAt(northWest)) || !CanReshapeOccupied(map.GetCellAt(west))) {
+					corner.Locked = true;
+				}
+				// The four corners of `cell`: those of the cell itself and
+				// of the cells north, north west and west of them.
+				if ((at.X == cell.X && at.Y == cell.Y) || (at.X == cell.X && at.Y - 1 == cell.Y)
+					|| (at.X - 1 == cell.X && at.Y - 1 == cell.Y) || (at.X - 1 == cell.X && at.Y == cell.Y)) {
+					corner.unknown_06 = true;
+				}
+			}
+			corner.Height = height;
+		}
+	}
+}
+
 // gamemd 0x6B4100 RMG::CornerBase(CellClass const *) (?)
 int RMG::CornerBase(CellClass const * cell)
 {
@@ -265,7 +333,7 @@ bool RMG::SpreadCorner(int x, int y, int direction, bool force)
 			// is brought to a level from this corner (the old height kept
 			// for Undo), and spreads in its turn.
 			if (direction == 1 ? height < base : base < height) {
-				CornerUndo.AddItem(UndoInfoStruct{nx, ny, height}); // in line
+				RememberCorner(Point2D{nx, ny}, height); // inlined: 0x6B2430
 				near.Height = direction == 1 ? base - 15 : base + 15;
 				near.Changed = true;
 			}
@@ -295,7 +363,7 @@ bool RMG::MoveCorners(CellStruct cell, unsigned mask, int direction, bool force)
 			RMGCornerStruct & corner = CornerAt(x, y);
 			if (corner.Locked) {
 				if (!force) {
-					Undo();
+					UndoCorners(); // inlined: 0x6B24A0
 					return false;
 				}
 				continue;
@@ -305,11 +373,11 @@ bool RMG::MoveCorners(CellStruct cell, unsigned mask, int direction, bool force)
 			if (height < 0 || height > 180) {
 				corner.Height = height - direction * 15; // out of range: back, not listed
 			} else {
-				CornerUndo.AddItem(UndoInfoStruct{x, y, height - direction * 15}); // in line
+				RememberCorner(Point2D{x, y}, height - direction * 15); // inlined: 0x6B2430
 			}
 			corner.Changed = true;
 			if (!SpreadCorner(x, y, direction, force) && !force) { // 0x6B3A80
-				Undo();
+				UndoCorners(); // inlined: 0x6B24A0
 				return false;
 			}
 		}

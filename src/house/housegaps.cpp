@@ -324,6 +324,27 @@ void HouseClass::Forgive_House(HouseClass * house)
 	}
 }
 
+// gamemd 0x509B20 HouseClass::Fire_Nuke(SuperClass *) (?)
+void HouseClass::Fire_Nuke(SuperClass * super)
+{
+	// From the disassembly (the pseudocode is degraded).
+	if (EnemyHouseIndex == -1) { // +0x5600
+		return;
+	}
+	CellStruct cell = PreferredTargetCell; // +0x54F0
+	if (IsZero(cell)) {
+		CellStruct found;
+		if (PreferredTargetType == 1) { // +0x54EC
+			cell = *PickIonCannonTarget(&found); // 0x50CBF0
+		} else {
+			cell = *PickTargetByType(&found, PreferredTargetType); // 0x50D170
+		}
+	}
+	if (!IsZero(cell)) {
+		Fire_SW(Supers.FindItemIndex(super), cell); // +0x254 slot 4; 0x4FAE50
+	}
+}
+
 // gamemd 0x509C10 HouseClass::Fire_Ion_Cannon(SuperClass *) (?)
 void HouseClass::Fire_Ion_Cannon(SuperClass * super)
 {

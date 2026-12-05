@@ -826,3 +826,28 @@ void * Delete_Wstrings(Wstring * items, unsigned flags)
 	}
 	return block;
 }
+
+#include "wol/wdt.h"
+
+// gamemd 0x538A20 Delete_Territory_Ptrs(rc_ptr<WDTTerritory> *, unsigned) (?)
+void * Delete_Territory_Ptrs(rc_ptr<WDTTerritory> * items, unsigned flags)
+{
+	if ((flags & 2) == 0) {
+		items->~rc_ptr(); // 0x7EBFA4 stored; 0x65D460
+		if ((flags & 1) != 0) {
+			::operator delete(static_cast<void *>(items)); // 0x7C8B3D
+		}
+		return items;
+	}
+	int * const block = reinterpret_cast<int *>(items) - 1;
+	// `dec; js` skips a count of 0 or less; then count destructors, the
+	// last pointer first.
+	int const count = *block;
+	for (int i = count - 1; i >= 0; --i) {
+		items[i].~rc_ptr();
+	}
+	if ((flags & 1) != 0) {
+		::operator delete(static_cast<void *>(block));
+	}
+	return block;
+}

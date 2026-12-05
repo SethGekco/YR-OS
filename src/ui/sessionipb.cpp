@@ -187,7 +187,7 @@ int Set_Up(int windows, int bufferSize)
 	return 0;
 }
 
-// 0x53E070, not in the ledger (no marker).
+// gamemd 0x53E070 SessionIpb::Streamer_Thread(void *) (?)
 unsigned Streamer_Thread(void * parameter)
 {
 	StreamerBlock * const block = static_cast<StreamerBlock *>(parameter);
@@ -201,7 +201,7 @@ unsigned Streamer_Thread(void * parameter)
 			if (buffer != nullptr && KeyStateMode != 0 && File != nullptr) { // 0xAA0444, 0xAA0468
 				// EnterCriticalSection (0xAA0418): left out.
 				if (KeyStateMode == 2) {
-					int const half = buffer->GetTotalSize() >> 1; // 0x408D50, unsigned shift
+					int const half = static_cast<int>(static_cast<unsigned>(buffer->GetTotalSize()) >> 1); // 0x408D50, unsigned shift
 					if (static_cast<unsigned>(buffer->Readable()) < static_cast<unsigned>(half) && WriteCursor != nullptr) { // 0x408D30
 						int moved = 0; // the executable lends the parameter's stack slot
 						if (WriteCursor->TransferFile(File, buffer->Writable(), &moved) != 1) { // 0x408D40, 0x409030
@@ -387,6 +387,17 @@ void Take_Down()
 int Get_Mode()
 {
 	return KeyStateMode;
+}
+
+// gamemd 0x53EC00 SessionIpb::Get_Cursor(int *, int *) (?)
+void Get_Cursor(int * x, int * y)
+{
+	if (Active != 0 && KeyStateMode != 0) { // 0xAA0448, 0xAA0444
+		// EnterCriticalSection (0xAA0400): left out (one thread here).
+		*x = CursorX; // 0xAA0434
+		*y = CursorY; // 0xAA0438
+		// LeaveCriticalSection: left out.
+	}
 }
 
 } // namespace SessionIpb

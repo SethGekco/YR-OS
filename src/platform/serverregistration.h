@@ -68,4 +68,12 @@ protected:
 long Load_Type_Lib(WideChar const * file, ITypeLib ** library);
 extern long (*LoadTypeLibHandler)(WideChar const * file, ITypeLib ** library);
 
+// RegDeleteKeyA (ADVAPI32, wave 26 for 0x6BB760): the key `path` under
+// `root` deleted. Without a handler a key Registry_Create_Key made is
+// forgotten (its handle becomes invalid) and 0 answers, else 2
+// (ERROR_FILE_NOT_FOUND); the values set under it stay in
+// platform/registry.h's table (nothing reads them after).
+long Registry_Delete_Key(unsigned root, char const * path);
+extern long (*RegistryDeleteKeyHandler)(unsigned root, char const * path);
+
 } // namespace Platform

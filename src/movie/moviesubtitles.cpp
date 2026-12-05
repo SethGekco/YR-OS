@@ -223,11 +223,14 @@ WideChar EmptyText[1] = {0};
 // The subtitle file (0x842194).
 char const SubtitleFile[] = "subtitlemd.txt";
 
-// Not ledger functions: ParseLine's readers for Duration (0x6CA680), Color
-// (0x6CA730) and Text (0x6CA7B0), __fastcall like the others.
+} // namespace
+
+// ParseLine's readers for Duration, Color and Text, __fastcall like the
+// others.
 
 // The duration, kept when it reads as 0.
-void ReadDuration(WideChar * value, SubTitle * line)
+// gamemd 0x6CA680 SubtitleParser::ReadDuration(wchar_t *, SubTitle *) (?)
+void SubtitleParser::ReadDuration(WideChar * value, SubTitle * line)
 {
 	unsigned const duration = SubtitleParser::ParseTime(value);
 	if (duration != 0) {
@@ -239,7 +242,8 @@ void ReadDuration(WideChar * value, SubTitle * line)
 // as SetColor reads). Each ':' found (wcschr 0x7CA8C6) is cut, unchecked:
 // a value without its two ':' writes the terminator through the null
 // answer (a fault).
-void ReadColor(WideChar * value, SubTitle * line)
+// gamemd 0x6CA730 SubtitleParser::ReadColor(wchar_t *, SubTitle *) (?)
+void SubtitleParser::ReadColor(WideChar * value, SubTitle * line)
 {
 	if constexpr (!Fixes::Enabled) {
 		WideChar * const first = WideFind(value, ':');
@@ -276,10 +280,13 @@ void ReadColor(WideChar * value, SubTitle * line)
 }
 
 // The text, copied (SetText).
-void ReadText(WideChar * value, SubTitle * line)
+// gamemd 0x6CA7B0 SubtitleParser::ReadText(wchar_t *, SubTitle *) (?)
+void SubtitleParser::ReadText(WideChar * value, SubTitle * line)
 {
 	line->SetText(value); // 0x6C9960
 }
+
+namespace {
 
 // ParseLine's table of keys (0x8421A8).
 struct LineReader
@@ -290,10 +297,10 @@ struct LineReader
 
 LineReader const LineReaders[] = {
 	{u"Time", &SubtitleParser::ReadTime},         // 0x6CA670
-	{u"Duration", &ReadDuration},                 // 0x6CA680
+	{u"Duration", &SubtitleParser::ReadDuration},                 // 0x6CA680
 	{u"Position", &SubtitleParser::ReadPosition}, // 0x6CA6A0
-	{u"Color", &ReadColor},                       // 0x6CA730
-	{u"Text", &ReadText},                         // 0x6CA7B0
+	{u"Color", &SubtitleParser::ReadColor},                       // 0x6CA730
+	{u"Text", &SubtitleParser::ReadText},                         // 0x6CA7B0
 };
 
 // ReadPosition's table of places (0x8421D8).
@@ -363,8 +370,7 @@ MovieSubtitles * MovieSubtitles::Load(char const * name)
 	if (name == nullptr || name[0] == 0) {
 		return nullptr;
 	}
-	// The original zeroes +0x00 .. +0x20 (the inline constructor 0x6C9AC0)
-	// and leaves Previous as the allocation had it; zero here.
+	// The constructor in line (inlined: 0x6C9AC0), Previous zeroed here.
 	MovieSubtitles * const subtitles = new (std::nothrow) MovieSubtitles; // 0x7C8E17, 0x34 bytes
 	if (subtitles == nullptr) {
 		return nullptr;
@@ -557,47 +563,9 @@ bool SubtitleParser::ReadLine(Straw * input, WideChar * buffer, int max)
 // gamemd 0x6C9F10 SubtitleParser::FindMovie(const char *) (?)
 DynamicVectorClass<SubTitle *> * SubtitleParser::FindMovie(char const * name)
 {
-	// mbstowcs (0x7CC2AC) into the 0x20 units on the stack: a name of 32
-	// characters or more is left unterminated and compared on past them.
-	WideChar wideAt[0x21];
-	WideChar * const wide = wideAt;
-	if constexpr (Fixes::Enabled) {
-		// FIX SubtitleMovieNameBound: the executable's 0x20 units hold no
-		// terminator for a name of 32 characters or more, which is compared
-		// on into the stack (garbage C++ cannot reproduce); this has one
-		// more unit, zeroed, so the first 32 are compared.
-		std::memset(wideAt, 0, sizeof(wideAt));
+	if (!FindEntry(name)) { // inlined: 0x6CA1E0
+		return nullptr;
 	}
-	NarrowToWide(wide, name, 0x20);
-
-	// The entry's first line.
-	for (;;) {
-		bool const end = ReadLine(Input, Line, LineLength); // 0x6CA940
-		CountLine(*this);
-		WideChar * text = Line;
-		wcstrim(text); // 0x727D60 (answers its argument)
-		if (WideLength(text) == 0 || text[0] == ';') {
-			if (end) {
-				return nullptr;
-			}
-			continue;
-		}
-		// Not a BeginMovie line, or without a name, or another movie's:
-		// read on (without looking at the end; the next read finds it).
-		if (WideCompareNoCaseN(text, u"BeginMovie", 10) != 0) { // 0x842354; 0x7DDE80
-			continue;
-		}
-		WideChar * const named = WideFind(text, ' ');
-		if (named == nullptr) {
-			continue;
-		}
-		wcstrim(named);
-		if (Platform_Wcsicmp(named, wide) != 0) { // 0x7DD0F8
-			continue;
-		}
-		break;
-	}
-	// "Found movie entry %s" logged (0x84233C, dropped).
 	// VectorClass(0, 0) (0x6CABA0), the DynamicVectorClass vtable, a growth
 	// of 10 and no items: DynamicVectorClass's constructor in line.
 	auto * const lines = new (std::nothrow) DynamicVectorClass<SubTitle *>(0, nullptr); // 0x7C8E17, 0x18 bytes
@@ -703,12 +671,7 @@ bool SubtitleParser::ParseLine(WideChar * text, SubTitle * line)
 			// "Error on line %d: missing token" logged (0x84236C, dropped).
 			return false;
 		}
-		for (LineReader const & reader : LineReaders) {
-			if (Platform_Wcsicmp(reader.Name, key) == 0) {
-				reader.Read(value, line);
-				break;
-			}
-		}
+		ReadPair(key, value, line); // inlined: 0x6CA4A0
 		wcstrim(rest);
 		if (WideLength(rest) == 0) {
 			return true;
@@ -809,3 +772,81 @@ template int DynamicVectorClass<SubTitle *>::FindItemIndex(SubTitle * const &) c
 template int VectorClass<SubTitle *>::GetItemIndex(SubTitle * const *) const;
 // gamemd 0x6CA810 VectorClass<SubTitle *>::GetItem(int) const
 template SubTitle * VectorClass<SubTitle *>::GetItem(int) const;
+
+// gamemd 0x6CA1E0 SubtitleParser::FindEntry(char const *) (?)
+bool SubtitleParser::FindEntry(char const * name)
+{
+	// mbstowcs (0x7CC2AC) into the 0x20 units on the stack: a name of 32
+	// characters or more is left unterminated and compared on past them.
+	WideChar wideAt[0x21];
+	WideChar * const wide = wideAt;
+	if constexpr (Fixes::Enabled) {
+		// FIX SubtitleMovieNameBound: the executable's 0x20 units hold no
+		// terminator for a name of 32 characters or more, which is compared
+		// on into the stack (garbage C++ cannot reproduce); this has one
+		// more unit, zeroed, so the first 32 are compared.
+		std::memset(wideAt, 0, sizeof(wideAt));
+	}
+	NarrowToWide(wide, name, 0x20);
+
+	// The entry's first line.
+	for (;;) {
+		bool const end = ReadLine(Input, Line, LineLength); // in line
+		CountLine(*this);
+		WideChar * text = Line;
+		wcstrim(text); // 0x727D60 (answers its argument)
+		if (WideLength(text) == 0 || text[0] == ';') {
+			if (end) {
+				return false;
+			}
+			continue;
+		}
+		// Not a BeginMovie line, or without a name, or another movie's:
+		// read on (without looking at the end; the next read finds it).
+		if (WideCompareNoCaseN(text, u"BeginMovie", 10) != 0) { // 0x842354; 0x7DDE80
+			continue;
+		}
+		WideChar * const named = WideFind(text, ' ');
+		if (named == nullptr) {
+			continue;
+		}
+		wcstrim(named);
+		if (Platform_Wcsicmp(named, wide) != 0) { // 0x7DD0F8
+			continue;
+		}
+		// "Found movie entry %s" logged (0x84233C, dropped).
+		return true;
+	}
+}
+
+// gamemd 0x6CA4A0 SubtitleParser::ReadPair(wchar_t const *, wchar_t *, SubTitle *) (?)
+void SubtitleParser::ReadPair(WideChar const * key, WideChar * value, SubTitle * line)
+{
+	if (key == nullptr) {
+		return;
+	}
+	// The table (0x8421A8) ends with a null name; its first is tested too.
+	for (LineReader const & reader : LineReaders) {
+		if (Platform_Wcsicmp(reader.Name, key) == 0) { // 0x7DD0F8
+			reader.Read(value, line);
+			return;
+		}
+	}
+}
+
+// gamemd 0x6CA4F0 SubtitleParser::NextText() (?)
+WideChar * SubtitleParser::NextText()
+{
+	for (;;) {
+		bool const end = ReadLine(Input, Line, LineLength); // in line
+		CountLine(*this);
+		WideChar * text = Line;
+		wcstrim(text); // 0x727D60
+		if (WideLength(text) != 0 && text[0] != ';') { // 0x7CA405
+			return text;
+		}
+		if (end) {
+			return nullptr;
+		}
+	}
+}

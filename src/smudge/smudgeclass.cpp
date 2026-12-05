@@ -38,6 +38,7 @@ SmudgeClass::SmudgeClass(SmudgeTypeClass * type, CoordStruct const & coords, int
 	}
 }
 
+// gamemd 0x6B4B40 SmudgeClass::~SmudgeClass()
 // gamemd 0x6B4FA0 SmudgeClass::~SmudgeClass() (deleting)
 SmudgeClass::~SmudgeClass()
 {

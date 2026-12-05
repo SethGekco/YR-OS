@@ -272,6 +272,24 @@ public:
 	// (this computer's player) or no other node has it. Named by behavior.
 	int Send_Named_Message(void const * buf, int buflen, int ack_req, WideChar const * name);
 
+	// (?) Send_Global_Message's work for the player of house `house`
+	// (NodeNameType +0x6F, HouseIndex): to that node's address and its
+	// port (SessionClass::Ports). 0 when the first node (this computer's
+	// player) has it or no other node does. One that could not be queued
+	// counts SendOverflows one more and logs "Send overflow %d". No caller
+	// in the executable reaches it. Named by behavior.
+	int Send_House_Message(void const * buf, int buflen, int ack_req, int house);
+
+	// (?) Of every connection's first unacknowledged packet (in its send
+	// queue, the first entry whose packet is not an acknowledgement, byte
+	// 2 of the buffer 0, and not done, flag 2) the one sent first (the
+	// least FirstTime, unsigned; a tie keeps the earlier connection): its
+	// buffer, or null. NullModemClass::First_Unacknowledged's work over
+	// the connections; the loop runs while NumConnections says so (FIX
+	// IPXConnectionSlots stops at the seventh). No caller in the
+	// executable reaches it. Named by behavior.
+	char * First_Unacknowledged();
+
 	// (?) The global channel's next packet (its slot 13); 0 without
 	// IPXStatus or Listening. Named by behavior.
 	int Get_Global_Message(void * buf, int * buflen, IPXAddressClass * address, unsigned short * productid);

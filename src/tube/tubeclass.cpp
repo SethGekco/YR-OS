@@ -125,6 +125,7 @@ TubeClass::TubeClass(CellStruct const * cell, int exitFace)
 	}
 }
 
+// gamemd 0x7280D0 TubeClass::~TubeClass()
 // gamemd 0x728710 TubeClass::~TubeClass() (deleting)
 TubeClass::~TubeClass()
 {
@@ -270,3 +271,63 @@ template int DynamicVectorClass<TubeClass *>::FindItemIndex(TubeClass * const &)
 template int VectorClass<TubeClass *>::GetItemIndex(TubeClass * const *) const;
 // gamemd 0x4E8650 VectorClass<TubeClass *>::GetItem(int) const
 template TubeClass * VectorClass<TubeClass *>::GetItem(int) const;
+
+#include "runtime/structures.h"
+
+// gamemd 0x728200 TubeClass::Validate_All() (?)
+void TubeClass::Validate_All()
+{
+	short number = -1;
+	int count = ArrayCount; // 0x8B4148
+	for (int i = 0; i < count; ++i) {
+		TubeClass * const tube = ArrayItems[i]; // 0x8B413C
+		CellClass * const cell = MapClass::Instance.GetCellAt(tube->EnterCell); // +0x24; 0x5657A0
+		if (!cell->Tile_Is_Tunnel()) { // 0x484AB0
+			if (tube != nullptr) {
+				delete tube; // slot 8 with 1
+			}
+			--count;
+			cell->TubeIndex = -1; // +0x116
+			--i;
+		} else {
+			++number;
+			cell->TubeIndex = number;
+		}
+	}
+}
+
+// gamemd 0x728540 TubeClass::StepsAvoid(CellStruct const *) const (?)
+bool TubeClass::StepsAvoid(CellStruct const * cell) const
+{
+	CellStruct at = EnterCell; // +0x24
+	if (at.X == cell->X && at.Y == cell->Y) {
+		return true;
+	}
+	if (Faces[0] == -1) { // +0x30
+		return true;
+	}
+	for (int const * face = Faces;; ) {
+		CellStruct const offset = Unsorted::AdjacentCell[*face & 7]; // 0x89F688
+		++face;
+		at.X = static_cast<short>(at.X + offset.X);
+		at.Y = static_cast<short>(at.Y + offset.Y);
+		if (at.X == cell->X && at.Y == cell->Y) {
+			return false;
+		}
+		if (*face == -1) {
+			return true;
+		}
+	}
+}
+
+// gamemd 0x7285D0 TubeClass::AddStep(int) (?)
+void TubeClass::AddStep(int face)
+{
+	if (FaceCount < 99) { // +0x1C0
+		Faces[FaceCount] = face; // +0x30
+		++FaceCount;
+		Faces[FaceCount] = -1;
+	}
+	CellStruct const offset = Unsorted::AdjacentCell[face & 7]; // 0x89F688
+	ExitCell = CellStruct{static_cast<short>(ExitCell.X + offset.X), static_cast<short>(ExitCell.Y + offset.Y)}; // +0x28
+}

@@ -252,7 +252,7 @@ start	end	bytes	after	name	status
 0x71f970	0x71f9c0	67	0x71f950	TEventClass::GetStateA() const	verified
 0x71f9e0	0x71fa30	67	0x71f9c0	TEventClass::GetStateB() const	verified
 0x721cf6	0x721d10	26	0x721a50	TiberiumClass::LoadFromINI(CCINIClass *)	verified
-0x723dad	0x723e40	143	0x723d20	FUN_00723d20	pseudocode
+0x723dad	0x723e40	143	0x723d20	ScriptActionNode::ArgumentKind(int) (?)	verified
 0x724403	0x724510	262	0x724200	ToolTipManager::ProcessMessage(MSG*)	verified
 0x725c0e	0x725c70	82	0x7258d0	AbstractClass::AnnounceExpiredPointer(AbstractClass*, bool)	verified
 0x728e05	0x728e30	31	0x728c00	TunnelLocomotionClass::Stop_Moving()	verified

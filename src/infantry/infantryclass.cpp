@@ -779,6 +779,7 @@ bool InfantryClass::IsDeployer() const
 }
 
 // gamemd 0x520260 InfantryClass::Check_Off_Map() (?)
+// gamemd 0x520270 InfantryClass::Check_Off_Map() (?) (no function starts there: part of 0x520260)
 // (0x520270 is the cut-off rest of this body.)
 bool InfantryClass::Check_Off_Map()
 {
@@ -1361,4 +1362,41 @@ bool InfantryClass::vt_entry_4F8()
 	walker->Release();
 	piggy->Release();
 	return true;
+}
+
+#include "game/initialvalues.h"
+
+// gamemd 0x522A60 InfantryClass::Receive_Notice(int, int) (?)
+bool InfantryClass::Receive_Notice(int code, int value)
+{
+	// The executable never reads `value`.
+	(void)value;
+	if ((Type->BalloonHover || Type->JumpJet) && code == 0x117B) { // +0x6C0; +0xD6A, +0xD94
+		if (HasAnyLink()) { // 0x65AE30
+			SendToFirstLink(RadioCommand::NotifyUnloaded); // slot 157, 8
+			if (ArchiveTarget != nullptr && ArchiveTarget != Destination) { // +0x218, +0x5A4
+				SetDestination(ArchiveTarget, true); // slot 288
+				return true;
+			}
+			AbortMotion(); // 0x4DF0D0
+			CoordStruct const nowhere{InitialValues::g_a8f200, InitialValues::g_a8f204, InitialValues::g_a8f208}; // 0xA8F200
+			Scatter(nowhere, true, false); // slot 93
+			return true;
+		}
+	}
+	if (Type->Crashable && code == 0x117C) { // +0xD95
+		CoordStruct where;
+		CoordStruct const * const at = GetCoords(&where); // slot 18
+		// Each coordinate over 256 toward zero, cut to a word.
+		CellStruct const cell{static_cast<short>((at->X + ((at->X >> 31) & 0xFF)) >> 8),
+			static_cast<short>((at->Y + ((at->Y >> 31) & 0xFF)) >> 8)};
+		if ((MapClass::Instance.GetCellAt(cell)->Flags & 0x100u) != 0) { // 0x5657A0; +0x140, the bridge flag
+			SetHeight(InitialValues::g_a8f234); // slot 115; 0xA8F234
+		} else {
+			SetHeight(0);
+		}
+		PlayAnim(Sequence::AirDeathFinish, true, false); // slot 342, 0x24
+		return true;
+	}
+	return false;
 }

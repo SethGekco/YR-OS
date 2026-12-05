@@ -172,6 +172,13 @@ public:
 	// (?) The GrowthLogic twin. Named by behavior.
 	void FreeGrowthLogic();
 
+	// (?) One ore type's part of InitAllSpreadLogic (0x722770, which holds
+	// it in line): SpreadLogic freed as FreeSpreadLogic frees it, made new
+	// and RebuildSpreadQueue. Nothing calls it. Named by behavior.
+	void InitSpreadLogic();
+	// (?) The GrowthLogic twin (0x723260, RebuildGrowthQueue).
+	void InitGrowthLogic();
+
 	// (?) A step of spreading (LogicClass::Update through Spread_All):
 	// nothing without a queue, with an empty one or with SpreadPercentage
 	// not above 0.00001. Otherwise up to n cells spread, n = 1 + |draw| %

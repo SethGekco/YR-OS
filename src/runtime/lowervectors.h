@@ -83,3 +83,18 @@ void * Delete_Plain_Items(void * items, unsigned flags);
 // and nothing holds its address. Named by behavior.
 class Wstring;
 void * Delete_Wstrings(Wstring * items, unsigned flags);
+
+// (?) rc_ptr<WDTTerritory>'s vector deleting destructor (slot 0 of its
+// vtable 0x7EBFA4; it lies in the middle range at 0x538A20), shaped as
+// Delete_Wstrings: with bit 2 of `flags`, `items` is an array whose count
+// is in the word before it, and each pointer's destructor (the vtable
+// stored, then RefCountPtr's, 0x65D460: its reference released) runs from
+// the last to the first (none for a count of 0 or less); the block is
+// freed from the count word with bit 1 and the count word's address is
+// the answer. Without bit 2 it is one pointer: destroyed, freed with bit
+// 1, and `items` is the answer. Nothing calls it directly. Named by
+// behavior.
+class WDTTerritory;
+template<class T>
+class rc_ptr;
+void * Delete_Territory_Ptrs(rc_ptr<WDTTerritory> * items, unsigned flags);

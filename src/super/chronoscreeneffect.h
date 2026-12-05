@@ -99,6 +99,20 @@ public:
 	// unchecked (FIX ChronoTwistZeroBytes).
 	static void DrawTwist(bool back);
 
+	// (?) In phase 3 (Status 3) `surface` is brightened toward white in
+	// place by Duration * 255 / FullDuration (signed): each pixel of its
+	// width (slot 31) over its height (slot 32) less TopStripHeight, from
+	// the top of the locked surface (slot 23 at 0, 0; used unchecked),
+	// each channel c of the colour mode's layout (Drawing::GetColorMode: 1
+	// red 5 bits at 11, green 5 at 6, blue 6 at 0; 2 the 565 layout; any
+	// other 555) becomes c + ((full - c) * (ratio & 0xFFFF) >> 8), the
+	// sums put back in a word (a ratio above 255 spills into the next
+	// channel); rows are (pitch - 2 * width) / 2 words apart. The surface
+	// is unlocked (slot 24). Nothing in other phases. A __fastcall
+	// (`surface` in ECX). No caller in the executable reaches it. Named by
+	// behavior.
+	static void Whiten(Surface * surface);
+
 	// (?) DrawTwist's 5-6-5 pixel walk: `height` rows of `width` pixels
 	// are written from `target` on (the row end skipping `targetSkip`
 	// pixels), each read from `source` (`sourcePitch` pixels to a row)

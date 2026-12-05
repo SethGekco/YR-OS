@@ -351,14 +351,27 @@ void AllocateLogic(TiberiumLogic & logic)
 
 } // namespace
 
+// gamemd 0x722770 TiberiumClass::InitSpreadLogic() (?)
+void TiberiumClass::InitSpreadLogic()
+{
+	FreeLogic(SpreadLogic); // +0xF0
+	AllocateLogic(SpreadLogic);
+	RebuildSpreadQueue(); // 0x7228B0
+}
+
+// gamemd 0x723260 TiberiumClass::InitGrowthLogic() (?)
+void TiberiumClass::InitGrowthLogic()
+{
+	FreeLogic(GrowthLogic); // +0x10C
+	AllocateLogic(GrowthLogic);
+	RebuildGrowthQueue(); // 0x7233A0
+}
+
 // gamemd 0x722240 TiberiumClass::InitAllSpreadLogic() (?)
 void TiberiumClass::InitAllSpreadLogic()
 {
 	for (int i = 0; i < Array.Count; ++i) { // 0xB0F4F8
-		TiberiumClass * const tiberium = Array.Items[i]; // 0xB0F4EC
-		FreeLogic(tiberium->SpreadLogic); // +0xF0
-		AllocateLogic(tiberium->SpreadLogic);
-		tiberium->RebuildSpreadQueue(); // 0x7228B0
+		Array.Items[i]->InitSpreadLogic(); // 0xB0F4EC; inlined: 0x722770
 	}
 }
 
@@ -374,10 +387,7 @@ void TiberiumClass::FreeAllSpreadLogic()
 void TiberiumClass::InitAllGrowthLogic()
 {
 	for (int i = 0; i < Array.Count; ++i) {
-		TiberiumClass * const tiberium = Array.Items[i];
-		FreeLogic(tiberium->GrowthLogic); // +0x10C
-		AllocateLogic(tiberium->GrowthLogic);
-		tiberium->RebuildGrowthQueue(); // 0x7233A0
+		Array.Items[i]->InitGrowthLogic(); // inlined: 0x723260
 	}
 }
 

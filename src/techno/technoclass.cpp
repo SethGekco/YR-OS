@@ -2460,6 +2460,33 @@ int ElevationBonusCells(int levels)
 
 } // namespace
 
+// gamemd 0x7011A0 TechnoClass::GetElevationBonusDistance() const (?)
+int TechnoClass::GetElevationBonusDistance() const
+{
+	if (IsInAir()) { // slot 21
+		return 0;
+	}
+	RulesClass const & rules = *RulesClass::Instance; // 0x8871E0
+	int const increment = rules.ElevationIncrement; // +0x1838
+	if (increment == 0) {
+		return 0;
+	}
+	double const step = rules.ElevationIncrementBonus; // +0x1840, read before the cell
+	CoordStruct buffer;
+	CoordStruct const * const coords = GetCoords(&buffer); // slot 18
+	CellStruct const at{static_cast<short>(coords->X / 256), static_cast<short>(coords->Y / 256)};
+	CellClass const * const cell = MapClass::Instance.GetCellAt(at); // 0x5657A0
+	int const levels = (cell->Level - MapClass::Instance.LowestCellLevel()) / increment; // +0x11B; 0x588990
+	double bonus = FPU::Chop_Multiply(static_cast<double>(levels), step);
+	if (!(bonus < rules.ElevationBonusCap)) { // +0x1848
+		bonus = rules.ElevationBonusCap;
+	}
+	unsigned const height = static_cast<unsigned>(cell->Level * InitialValues::g_b0eb34); // 0xB0EB34
+	unsigned const range = static_cast<unsigned>(FPU::Ftol(bonus)) << 8; // 0x7C5F00
+	int const square = static_cast<int>(range * range + height * height);
+	return FPU::Ftol(Math::sqrt(static_cast<double>(square))); // 0x4CAC40
+}
+
 // gamemd 0x6F70E0 TechnoClass::GetElevationRangeBonus(AbstractClass *) const (?)
 int TechnoClass::GetElevationRangeBonus(AbstractClass * target) const
 {

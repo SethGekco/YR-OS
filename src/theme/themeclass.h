@@ -26,6 +26,13 @@ struct ThemeControl
 	// gets its UIName from the string table through the key "Name". The
 	// INI's section cache is reset first. Named by behavior.
 	bool ReadINI(CCINIClass & ini);
+
+	// (?) The constructor (0x720440) over this record: Scenario 0, Length
+	// 0, Normal true, Repeat and Exists false, Side -1, and ID, Sound and
+	// UIName empty (their first unit zeroed). Not a C++ constructor, so the
+	// record stays an aggregate (the tests build it as {}); ThemeClass::Init
+	// holds the same stores in line. Nothing calls it. Named by behavior.
+	void Construct();
 };
 static_assert(sizeof(ThemeControl) == 0x290);
 

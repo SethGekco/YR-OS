@@ -93,6 +93,34 @@ void PCX::Shrink_Pictures()
 	}
 }
 
+// gamemd 0x6B9370 PCX::Warm_Color(int, int, int) (?)
+unsigned PCX::Warm_Color(int red, int green, int blue)
+{
+	int const warm = green * 15 / 10; // imul by 0x66666667: the signed quotient
+	return Drawing::RGB_To_Int(warm > 0xFF ? 0xFF : warm, red, blue / 4); // in line; cdq, and 3, sar 2
+}
+
+// gamemd 0x6BA230 PCX::UnloadFile(char const *) (?)
+void PCX::UnloadFile(char const * name)
+{
+	Wstring const key(name); // 0x7B4630
+	if (Pictures.Count == 0) { // +0x04
+		return; // ~Wstring 0x7B46F0
+	}
+	// The bucket walk inline (keys compared with 0x7B4780).
+	Entry * const found = Pictures.Find(key);
+	if (found == nullptr) {
+		return;
+	}
+	Entry entry = *found; // rep movsd, 0xC1 words
+	// Remove's steps in line (the value not copied out a second time):
+	// the node unlinked and freed, Count one less, the table halved
+	// (0x6BAEF0) when the load before is at most ShrinkThreshold.
+	Entry unused;
+	Pictures.Remove(key, &unused);
+	delete entry.Surface; // slot 0 with 1, when there is one
+}
+
 // gamemd 0x6B93E0 PCX::Warm_Palette(BytePalette &) (?)
 void PCX::Warm_Palette(BytePalette & palette)
 {

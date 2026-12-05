@@ -24,6 +24,7 @@ long IsometricTileTypeClass::GetClassID(ClassID * id) const
 	return 0;
 }
 
+// gamemd 0x544A00 IsometricTileTypeClass::IsometricTileTypeClass(noinit_t) (?)
 void IsometricTileTypeClass::ConstructNoInit()
 {
 	ObjectTypeClass::ConstructNoInit(); // 0x5F7320

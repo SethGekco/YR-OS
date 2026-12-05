@@ -119,6 +119,17 @@ constexpr unsigned DrawDarkenIfInAir = static_cast<unsigned>(CellFlag::DrawDarke
 
 } // namespace
 
+// gamemd 0x522100 InfantryClass::FliesAsJumpjet() const (?)
+bool InfantryClass::FliesAsJumpjet() const
+{
+	if (!Type->JumpJet) { // +0x6C0, +0xD94
+		return false;
+	}
+	// The IPersist query (0x818858) and the holder's release (0x4B4D50) in
+	// line; the class id compared with 0x7E9AC0 (repe cmpsd).
+	return LocomotorIs(Locomotor, JumpjetClass); // +0x674
+}
+
 // gamemd 0x518D80 InfantryClass::DrawFrame() const (?)
 int InfantryClass::DrawFrame() const
 {

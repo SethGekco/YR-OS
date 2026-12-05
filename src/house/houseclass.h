@@ -1765,6 +1765,21 @@ public:
 	// for a house with no node (0x5093C0).
 	void Forgive_House(HouseClass * house);
 
+	// (?) The nuke kind (0x509B20), the body AI_TryFireSW holds in line
+	// for its Nuke case: with an enemy (EnemyHouseIndex not -1), at the
+	// preferred target cell, else at PickIonCannonTarget's (QuarryType 1)
+	// or PickTargetByType's cell; nothing at the zero cell. No caller in
+	// the executable reaches it. Named by behavior.
+	void Fire_Nuke(SuperClass * super);
+
+	// (?) The five settings from IQLevel to StartingEdge (+0x1D0 to
+	// +0x1E0) as the constructor leaves them: IQ 0, tech level 1, no
+	// allies, no starting credits, edge -1. In the executable a
+	// constructor of the 20-byte block itself (`this` is the house plus
+	// 0x1D0); HouseClass's constructor (0x4F54A0) holds the same five
+	// stores in line and nothing calls this one. Named by behavior.
+	void ResetStartingSettings();
+
 	// (?) FireAtEnemy's ion cannon kind (0x509C10): with an enemy, at the
 	// preferred target cell, else at PickIonCannonTarget's (QuarryType 1)
 	// or PickTargetByType's cell; nothing at the zero cell.

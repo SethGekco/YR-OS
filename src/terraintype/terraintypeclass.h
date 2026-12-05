@@ -49,6 +49,11 @@ public:
 	// forgets it).
 	~TerrainTypeClass() override;
 
+	// The loading constructor (YRpp's noinit_t, 0x71DBD0), run in place by
+	// Load: ObjectTypeClass's (0x5F7320), then the four vtable words: the
+	// language's part here.
+	void ConstructNoInit();
+
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {5AF2CE7B-0634-11D2-ACA4-006008055BB5}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;

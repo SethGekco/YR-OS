@@ -121,3 +121,16 @@ long Platform::Load_Type_Lib(WideChar const * file, ITypeLib ** library)
 	}
 	return static_cast<long>(0x80029C4Au); // TYPE_E_CANTLOADLIBRARY
 }
+
+long (*Platform::RegistryDeleteKeyHandler)(unsigned, char const *) = nullptr;
+
+long Platform::Registry_Delete_Key(unsigned root, char const * path)
+{
+	if (RegistryDeleteKeyHandler != nullptr) {
+		return RegistryDeleteKeyHandler(root, path);
+	}
+	if (path == nullptr || Created().erase({root, Upper(path)}) == 0) {
+		return 2; // ERROR_FILE_NOT_FOUND
+	}
+	return Success;
+}

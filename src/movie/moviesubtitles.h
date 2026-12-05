@@ -62,6 +62,10 @@ using SubtitleCallback = void (*)(SubTitle const * line);
 class MovieSubtitles
 {
 public:
+	// gamemd 0x6C9AC0 MovieSubtitles::MovieSubtitles() (?)
+	// The executable's constructor zeroes +0x00 .. +0x20 and leaves
+	// Previous (+0x24) as the allocation had it; zero here (the
+	// initializers below). Load holds it in line.
 	MovieSubtitles() = default;
 	MovieSubtitles(MovieSubtitles const &) = delete;
 	MovieSubtitles & operator=(MovieSubtitles const &) = delete;
@@ -168,6 +172,32 @@ public:
 	// anything else.
 	static void ReadTime(WideChar * value, SubTitle * line);
 	static void ReadPosition(WideChar * value, SubTitle * line);
+	// (?) Duration: ParseTime, kept unless it reads as 0. Color: "r:g:b",
+	// each by wcstoul in base 10, the two ':' cut unchecked (see FIX
+	// SubtitleColorColons), then SetColor. Text: SetText.
+	static void ReadDuration(WideChar * value, SubTitle * line);
+	static void ReadColor(WideChar * value, SubTitle * line);
+	static void ReadText(WideChar * value, SubTitle * line);
+
+	// (?) The reader of `key` (ParseLine's table, compared ignoring case)
+	// given `value` and `line` (0x6CA4A0; ParseLine holds it in line);
+	// nothing for a null key or one the table lacks. Named by behavior.
+	void ReadPair(WideChar const * key, WideChar * value, SubTitle * line);
+
+	// (?) The input read on to the BeginMovie line of `name` (0x6CA1E0;
+	// FindMovie holds it in line): `name` widened into 0x20 units
+	// (mbstowcs; see FIX SubtitleMovieNameBound), then lines read (ReadLine
+	// in line, the line count one more each), trimmed; empty and ';' lines
+	// skipped (false when the input has ended), a line starting with
+	// "BeginMovie" (ignoring case) whose text after its first ' ', trimmed,
+	// is `name` (ignoring case) ends it: true. Named by behavior.
+	bool FindEntry(char const * name);
+
+	// (?) The next line that says something (0x6CA4F0): lines read
+	// (ReadLine in line, the line count one more each) and trimmed until
+	// one is not empty and does not start with ';' (answered, in Line);
+	// null when the input ends first. Nothing calls it. Named by behavior.
+	WideChar * NextText();
 
 	// The line number the original keeps at +0x804 (for its logs, which
 	// are dropped). It shares its bytes with the units after the line

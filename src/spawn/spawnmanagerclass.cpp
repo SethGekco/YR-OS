@@ -909,3 +909,20 @@ void SpawnManagerClass::Unpack_Image(unsigned char const * image)
 	NewTarget = FromId<AbstractClass>(Get32(image, 0x6C));
 	Status = static_cast<int>(Get32(image, 0x70));
 }
+
+// gamemd 0x6B6FA0 SpawnManagerClass::SpawnManagerClass(noinit_t) (?)
+void SpawnManagerClass::ConstructLoading()
+{
+	// AbstractClass's no-init constructor (0x4101C0) sets the vtables
+	// only. SpawnedNodes (+0x38): vtable 0x7F36B4, Items (+0x3C) and
+	// Capacity (+0x40) 0, IsInitialized (+0x44) true, IsAllocated (+0x45)
+	// false, Count (+0x48) 0, CapacityIncrement (+0x4C) 10.
+	SpawnedNodes.Clear();
+	SpawnedNodes.CapacityIncrement = 10;
+	UpdateTimer.StartTime = Unsorted::CurrentFrame; // +0x50; 0xA8ED84
+	UpdateTimer.TimeLeft = 0;                       // +0x58
+	SpawnTimer.StartTime = Unsorted::CurrentFrame;  // +0x5C
+	SpawnTimer.TimeLeft = 0;                        // +0x64
+	// The four vtable words (0x7F3650, 0x7F3634, 0x7F362C, 0x7F3624) are
+	// the language's part.
+}

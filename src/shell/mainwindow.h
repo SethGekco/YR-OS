@@ -25,6 +25,16 @@ bool Set_Key_Value(char const * key, char const * subkey, char const * value);
 // registers it) and released. 0. Named by behavior.
 int Register_Server();
 
+// (?) The automation server taken out of the registry (0x6BB760, the
+// counterpart of Register_Server): under HKEY_CLASSES_ROOT the keys
+// WW.TiberianSun\CurVer, WW.TiberianSun\CLSID, WW.TiberianSun,
+// WW.TiberianSun.1\CLSID and WW.TiberianSun.1 deleted, then the
+// application class id's ProgID, VersionIndependentProgID,
+// NotInsertable, InprocServer32 and Typelib subkeys and the class id's key
+// itself, each answer not looked at. 0. Nothing calls it. Named by
+// behavior.
+int Unregister_Server();
+
 // (?) The game's window (0x777C30): the common controls, the icon (0x5D of
 // `instance`) and cursor (0x68 of the game's module), the class "Yuri's
 // Revenge" registered, the window made (full screen: a topmost popup the

@@ -45,6 +45,16 @@ bool Append_To_Array(HouseClass * house)
 
 } // namespace
 
+// gamemd 0x4F7850 HouseClass::ResetStartingSettings() (?)
+void HouseClass::ResetStartingSettings()
+{
+	IQLevel = 0;          // +0x1D0
+	TechLevel = 1;        // +0x1D4
+	AltAllies = 0;        // +0x1D8
+	StartingCredits = 0;  // +0x1DC
+	StartingEdge = -1;    // +0x1E0
+}
+
 // gamemd 0x4F54A0 HouseClass::HouseClass(HouseTypeClass *)
 // The words the model does not declare are zeroed there too: the byte
 // +0x243 (HasBeenSpied), +0x2E4 (StolenBuildingsCredits), the bytes

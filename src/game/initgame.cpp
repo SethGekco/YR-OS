@@ -42,6 +42,7 @@
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
 #include "movie/movie.h"
+#include "rules/movies.h"
 #include "movie/vqaclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "particle/particleclass.h"
@@ -561,6 +562,14 @@ bool Game::Init_Cache_Mixfiles()
 	Open_Found_Mixes("ECACHE*.MIX", true);  // 0x826620
 	Open_Found_Mixes("ELOCAL*.MIX", false); // 0x826614
 	return true;
+}
+
+// gamemd 0x539320 Game::Play_Intro_Movie() (?)
+void Game::Play_Intro_Movie()
+{
+	if ((EventClass::SpecialFlags & 4) != 0) { // 0xA8E960
+		PlayMovieByIndex(Movies::FindIndex("INTRO"), -1, 0, 1, 1); // 0x48DF30; 0x5BF260; 0x8263A8
+	}
 }
 
 // gamemd 0x52CB50 Game::Show_Intro_Frame() (?)

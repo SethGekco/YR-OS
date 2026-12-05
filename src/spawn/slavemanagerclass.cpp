@@ -1091,3 +1091,62 @@ bool SlaveManagerClass::IsOreNear() const
 	CellStruct const ore = *Owner->ScanForTiberium(&found, RulesClass::Instance->SlaveMinerShortScan / 256, 0); // +0x24; +0x1780; slot 206
 	return !Is_No_Cell(ore);
 }
+
+// gamemd 0x6B02C0 SlaveManagerClass::LongScanOre(CellStruct *) const (?)
+CellStruct * SlaveManagerClass::LongScanOre(CellStruct * result) const
+{
+	CellStruct found;
+	*result = *Owner->ScanForTiberium(&found, RulesClass::Instance->SlaveMinerLongScan / 256, 1); // +0x24; +0x1788; slot 206
+	return result;
+}
+
+// gamemd 0x6B0750 SlaveManagerClass::HomeCellNorth(CellStruct *) const (?)
+CellStruct * SlaveManagerClass::HomeCellNorth(CellStruct * result) const
+{
+	if (Owner == nullptr || Owner->WhatAmI() != AbstractType::Building) { // +0x24; slot 11
+		*result = NoCell();
+		return result;
+	}
+	// The owner is asked again (and once more for the cast).
+	CellStruct home;
+	if (Owner != nullptr && Owner->WhatAmI() == AbstractType::Building) {
+		BuildingClass const * const building = static_cast<BuildingClass const *>(Owner);
+		CellStruct const offset{static_cast<short>(building->Type->GetFoundationWidth() - 1), // +0x520; 0x45EC90
+			static_cast<short>(building->Type->GetFoundationHeight(false) / 2)};             // 0x45ECA0
+		CellStruct at;
+		home = *Owner->GetMapCoords(&at) + offset; // slot 110; 0x42D510
+	} else {
+		// Not reached: the owner was a building above.
+		CellStruct at;
+		home = *Owner->GetMapCoords(&at);
+	}
+	CellStruct const north{home.X, static_cast<short>(home.Y - 1)};
+	if (MapClass::Instance.GetCellAt(north)->GetBuilding() == Owner) { // 0x5657A0, 0x47C520
+		*result = north;
+		return result;
+	}
+	*result = NoCell();
+	return result;
+}
+
+// gamemd 0x6B0A90 SlaveManagerClass::KillNode(int) (?)
+void SlaveManagerClass::KillNode(int index)
+{
+	SlaveControl * const node = SlaveNodes.Items[index]; // +0x3C
+	if (node->Slave != nullptr) {
+		node->Slave->SlaveOwner = nullptr; // +0x2DC
+	}
+	node->Slave = nullptr;
+	node->State = SlaveControl::Dead;
+	// The middle word of the timer comes off the stack in the original
+	// and is left alone here (as in LostSlave).
+	node->RespawnTimer.StartTime = Unsorted::CurrentFrame; // 0xA8ED84
+	node->RespawnTimer.TimeLeft = RegenRate;                // +0x30
+}
+
+// gamemd 0x6B10D0 SlaveManagerClass::SetState(int) (?)
+void SlaveManagerClass::SetState(int state)
+{
+	State = state; // +0x5C
+	LastScanFrame = state == Ready ? Unsorted::CurrentFrame : 0x7FFFFFFF; // +0x60
+}

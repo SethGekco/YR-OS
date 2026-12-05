@@ -9,6 +9,7 @@
 class BuildingClass;
 class HouseClass;
 class ObjectTypeClass;
+class TerrainClass;
 struct IStream;
 
 // What the fog of war keeps showing of an object that stood where the
@@ -16,8 +17,6 @@ struct IStream;
 // its 24 slots and one more). YRpp only names the class, so every field
 // name here is chosen by behavior (?).
 //
-// Not converted: the constructors from the other kinds of object (the
-// siblings of 0x4D0EF0).
 class FoggedObjectClass : public AbstractClass
 {
 public:
@@ -56,6 +55,42 @@ public:
 	// the rectangle is registered as dirty with the view and moved by the
 	// view's position. Named by behavior.
 	FoggedObjectClass(BuildingClass * building, bool flag);
+
+	// Modelling: the overlay and the smudge constructors both take
+	// (CoordStruct *, int, int) in the executable; these tags tell them
+	// apart.
+	struct OverlayTag {};
+	struct SmudgeTag {};
+
+	// (?) What the fog keeps of an overlay: kind Overlay, at `location`
+	// (Location as given), the overlay `overlay` (+0x24) and its `frame`
+	// (+0x2C), no owner, the level of the cell under it. The rectangle is
+	// the cell's overlay picture and shadow joined (GetContainingRect and
+	// ShapeRect, Drawing::Union's rule in line), moved by the view's
+	// position (TacticalPos, the view read unchecked) less ViewBounds'
+	// corner; nothing is registered as dirty. The object is listed in
+	// `Array` and entered in `Index` under its key; no pictures. No caller
+	// in the executable reaches it. Named by behavior.
+	FoggedObjectClass(OverlayTag, CoordStruct const * location, int overlay, int frame);
+
+	// (?) What the fog keeps of a smudge: kind Smudge, no overlay (+0x24
+	// at -1), the smudge type `smudge` (+0x54) and its `frame` (+0x58),
+	// the level of the cell under `location`. Location is `location`'s X
+	// and Y at the height of that level (Level * the level height,
+	// 0x8B3D68); the rectangle is 60 by 30 around the client point of it
+	// (30 left, 15 up), moved by the view's position (TacticalPos, the
+	// view read unchecked). Listed and indexed as the others; no pictures.
+	// No caller in the executable reaches it. Named by behavior.
+	FoggedObjectClass(SmudgeTag, CoordStruct const * location, int smudge, int frame);
+
+	// (?) What the fog keeps of a terrain object: kind Terrain, its
+	// position, the level of its cell, its redraw rectangle (ObjectClass
+	// slot 75) moved by the view's position (TacticalPos, the view read
+	// unchecked); listed in `Array`, then one picture (its type, frame 0,
+	// unflagged, no ZAdjust), then entered in `Index`. The terrain object
+	// itself is not marked. No caller in the executable reaches it. Named
+	// by behavior.
+	explicit FoggedObjectClass(TerrainClass * terrain);
 
 	// Slot 8 (+0x20): the object leaves `Array` (found through the
 	// vector's FindItemIndex slot) and one entry of `Index` is removed:

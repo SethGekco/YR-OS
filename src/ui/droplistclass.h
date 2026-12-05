@@ -25,6 +25,15 @@ public:
 	// YRpp's declaration has two more.
 	DropListClass(unsigned id, WideChar * text, int maxLength, unsigned textFlags, int x, int y, int width,
 		int height, SHPStruct * upShape, SHPStruct * downShape);
+	// (?) The copy (no caller in the executable reaches it): EditClass's
+	// copy in line (ControlClass's copy, 0x48E570, then the fields from
+	// +0x2C on, the text buffer pointer shared), the dropped flag and
+	// height, the button (ControlClass's copy, then ToggleClass's and
+	// ShapeButtonClass's fields in line: an owned shape is owned twice
+	// then, as in the executable), the list (ListClass's copy, 0x557380),
+	// then the list and the button made this box's peers (slot 33, in
+	// that order). Named by behavior.
+	DropListClass(DropListClass & other);
 	// The list's, the button's, then EditClass's destructor.
 	~DropListClass() override;
 

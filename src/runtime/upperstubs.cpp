@@ -42,3 +42,23 @@ void * UpperStubs::Self(void * self)
 {
 	return self; // ECX
 }
+
+// gamemd 0x6BA680 UpperStubs::False3(int, int, int) (?)
+bool UpperStubs::False3(int first, int second, int third)
+{
+	(void)first;  // [esp+4], not read
+	(void)second; // [esp+8], not read
+	(void)third;  // [esp+0xC], not read
+	return false;
+}
+
+// gamemd 0x6E0030 UpperStubs::True4(int, int, int, int) (?)
+// gamemd 0x6E0040 UpperStubs::True4(int, int, int, int) (?)
+bool UpperStubs::True4(int first, int second, int third, int fourth)
+{
+	(void)first;
+	(void)second;
+	(void)third;
+	(void)fourth;
+	return true;
+}

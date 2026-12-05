@@ -7,6 +7,10 @@
 #include "audio/vocclass.h"
 #include "cddrive/cddrivemanagerclass.h"
 #include "game/gameoptionsclass.h"
+#include "display/displayclass.h"
+#include "drawing/videomodeset.h"
+#include "game/buildinfo.h"
+#include "game/game.h"
 #include "game/globals.h"
 #include "game/versionclass.h"
 #include "graphics/surface.h"
@@ -25,6 +29,7 @@
 #include "ui/ui.h"
 
 #include <cctype>
+#include <cstdio>
 #include <cstring>
 
 bool Game::PengoCheat = false;  // 0xA8ED90
@@ -118,6 +123,88 @@ void Join_Version(WideChar (&out)[0x80], WideChar const * label, WideChar const 
 }
 
 } // namespace
+
+// gamemd 0x531A00 Game::About_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
+std::intptr_t Game::About_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
+		return handled;
+	}
+	auto * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474; DWL_USER
+	if (message == 0x111) { // WM_COMMAND
+		int const id = static_cast<int>(wParam & 0xFFFF);
+		if (id > 0 && id <= 2) {
+			*answer = id;
+		}
+		return 0;
+	}
+	if (message != 0x497) {
+		return 0;
+	}
+	void * const list = Platform::Get_Dialog_Item(dialog, 0x5B5); // 0x7E14A8
+	WideChar const * const title = StringTable::LoadString("TXT_SHORT_TITLE", nullptr, "D:\\ra2mdpost\\Init.CPP",
+		0x1630); // 0x734E60; 0x81D57C, 0x825FB8
+	Platform::Send_Message(list, 0x4CD, 0, reinterpret_cast<std::intptr_t>(title)); // 0x7E14A4
+	// The executable's line is 0x100 bytes and its sprintf (0x7C8EF4) is
+	// unbounded: a product version text (up to 0x1FF characters) or a
+	// build line longer than 255 characters runs past it on the stack.
+	// This line holds the longest; FIX AboutDialogLineBound cuts each at
+	// 255 characters.
+	char line[0x300];
+	auto const addLine = [&]() {
+		if constexpr (Fixes::Enabled) {
+			line[0xFF] = 0;
+		}
+		Platform::Send_Message(list, 0x4C8, 0, reinterpret_cast<std::intptr_t>(line));
+	};
+	std::sprintf(line, "Version %s", Product_Version_Text()); // 0x826954; 0x74FDC0
+	addLine();
+	std::sprintf(line, "Internal Version %s", VersionClass::Instance.Version_Name()); // 0x826940; 0xA8ECE0, 0x74FAE0
+	addLine();
+	char date[0x80];
+	date[0] = 0;
+	BuildInfo::Date(date, 0x80); // 0x777AC0
+	char builder[0x80];
+	char number[0x80];
+	char const * const builderName = BuildInfo::Builder_Name(builder, 0x80); // 0x777B60
+	char const * const numberText = BuildInfo::Number_Text(number, 0x80);    // 0x777B30
+	std::sprintf(line, "Release Build: %s by %s - %s", numberText, builderName, date); // 0x826920
+	addLine();
+	Platform::Send_Message(list, 0x4C8, 0, reinterpret_cast<std::intptr_t>(CPUText));     // 0xA8F314
+	Platform::Send_Message(list, 0x4C8, 0, reinterpret_cast<std::intptr_t>(RAMText));     // 0xA8F4A0
+	Platform::Send_Message(list, 0x4C8, 0, reinterpret_cast<std::intptr_t>(VRAMText));    // 0xA8F420
+	Platform::Send_Message(list, 0x4C8, 0, reinterpret_cast<std::intptr_t>(BlitText));    // 0xA8F520
+	Platform::Send_Message(list, 0x4C8, 0, reinterpret_cast<std::intptr_t>(ProfileText)); // 0xA8F394
+	int family = 5;
+	bool hasMMX = false;
+	Game::IdentifyProcessor(&family, &hasMMX, nullptr, 0); // 0x4E6150
+	std::sprintf(line, "MMX %s, Vendor: %s", hasMMX ? "Yes" : "No", "Not available"); // 0x82690C; 0x821F08, 0x821F04, 0x84E865
+	addLine();
+	Video_Description_Stub(line); // 0x4A3C00
+	addLine();
+	return 0;
+}
+
+// gamemd 0x531C30 Game::About_Dialog() (?)
+void Game::About_Dialog()
+{
+	int answer = 0;
+	void * const dialog = UI::BeginDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0xD4)),
+		&Game::About_Dialog_Proc, 0); // 0x622650
+	if (dialog == nullptr) {
+		return;
+	}
+	Platform::Set_Window_Long(dialog, 8, reinterpret_cast<std::intptr_t>(&answer)); // 0x7E1470
+	UI::FocusOnWindow(dialog); // 0x622800
+	while (answer == 0 && !UI::Updated()) { // 0x623120
+		if (DialogFrameDirty) { // 0x8A00A0
+			DialogFrameDirty = false;
+			Draw_Dialog_Frame(nullptr, true); // 0x52FEC0
+			DisplayClass::UpdatePrimarySurface(false, DSurface::Hidden, nullptr); // 0x4F4780; 0x88730C
+		}
+	}
+	UI::EndDialog(dialog); // 0x622720
+}
 
 // gamemd 0x531CC0 Game::Main_Menu() (?)
 int Game::Main_Menu()

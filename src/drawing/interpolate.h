@@ -13,6 +13,9 @@
 // Every doubler runs its loops as counters taken down before they are
 // tested (the assembly's `dec` / `jne`): a count of 0 runs them about 2^32
 // times (FIX InterpolateCounts, see Interpolate::Scale_Row_2X).
+class Surface;
+struct BytePalette;
+
 namespace Interpolate {
 
 // (?) The palette the table is built from (0xA8F918: 256 RGB triples; the
@@ -72,5 +75,56 @@ void Scale_2X_Doubled(unsigned char const * source, unsigned char * dest, int ro
 // source read one row past `rows`), and the last row's own doubling is
 // never written.
 void Scale_2X_Interpolated(unsigned char const * source, unsigned char * dest, int rows, int width, int pitch);
+
+// (?) Set while Table must be loaded or built before it is used
+// (0xA9F91C, the byte after Table; zero in the image, so the C code below
+// neither loads nor builds it until something sets it). Named by behavior.
+extern bool TableStale; // 0xA9F91C
+
+// (?) Which doubler Scale_Surface uses (0xA9F920, zero in the image): 0
+// Scale_2X_Interlaced, 1 Scale_2X_Doubled, 2 Scale_2X_Interpolated, any
+// other none. Named by behavior.
+extern int Mode; // 0xA9F920
+
+// (?) The table read from the file `name` (CCFileClass): when it exists,
+// opened for reading, 0x10000 bytes read into Table, closed, and
+// TableStale cleared. A __fastcall (`name` in ECX). No caller in the
+// executable reaches it. Named by behavior.
+void Load_Table(char const * name);
+
+// (?) Table written to the file `name` (0x10000 bytes) when no such file
+// exists yet: opened for writing, written, closed. A __fastcall. No
+// caller in the executable reaches it. Named by behavior.
+void Save_Table(char const * name);
+
+// (?) The C code's own build of Table from Palette (0x538D40): entry
+// i * 256 + j is the palette colour nearest (the least sum of squared
+// differences, in ints) to the mean of colours i and j, each component
+// (P[i] + P[j]) >> 1 without wrapping; of equal distances the first
+// colour wins, and none at a distance of 500000 or more (colour 0 then).
+// TableStale is cleared. Named by behavior.
+void Build_Table_C();
+
+// (?) The 8-bit `source` surface doubled onto `dest` (a __fastcall:
+// `source` in ECX, `dest` in EDX, `tableFile` on the stack). While
+// TableStale is set the table is first loaded from `tableFile` (when one
+// is given: Load_Table's steps in line) and, when that leaves it stale,
+// built (Build_Table_C); then with a `tableFile` the table is saved to it
+// unless the file exists (Save_Table's steps in line). After Wait_Blit
+// both surfaces are locked at (0, 0) (slot 23); with both, the doubler of
+// Mode runs from the source's pixels into the destination's for the
+// source's height (slot 32) rows of its width (slot 31), at twice the
+// destination's pitch (slot 29). Each surface locked is unlocked (slot
+// 24), the source first. No caller in the executable reaches it. Named
+// by behavior.
+void Scale_Surface(Surface * source, Surface * dest, char const * tableFile);
+
+// (?) Every entry of `palette` made brighter or darker: its value (HSV,
+// ColorToHSV 0x6613A0) times `factor` (the byte times the double, _ftol),
+// held to 0..255, and the entry made again from the hue, saturation and
+// new value (HsvColor::ToRgb, 0x517440). A __thiscall on the palette with
+// the double on the stack (ret 8); it lies among this module's functions.
+// No caller in the executable reaches it. Named by behavior.
+void Scale_Palette_Value(BytePalette & palette, double factor);
 
 } // namespace Interpolate

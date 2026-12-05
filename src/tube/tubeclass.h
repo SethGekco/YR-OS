@@ -56,6 +56,28 @@ public:
 	// Named after Read_INI.
 	static void Write_INI(CCINIClass & ini);
 
+	// (?) The tubes checked against the map (0x728200): each, in Array's
+	// order (the items read again each time, the count kept in a local),
+	// whose entry cell's tile is no tunnel (CellClass::Tile_Is_Tunnel) is
+	// deleted (slot 8 with 1, which takes it out of Array; a null entry is
+	// read through for its cell first) and that cell's TubeIndex set to
+	// -1; every other tube's entry cell takes the number of the tubes kept
+	// so far (0, 1, ...). Nothing calls it. Named by behavior.
+	static void Validate_All();
+
+	// (?) Whether the tube's steps keep off `cell` (0x728540): true when
+	// `cell` is the entry cell or the step list is empty; else the steps
+	// walked from the entry cell (Unsorted::AdjacentCell of each face & 7,
+	// 16-bit sums) up to the -1 that ends the list, false at the first
+	// that lands on `cell`. Nothing calls it. Named by behavior.
+	bool StepsAvoid(CellStruct const * cell) const;
+
+	// (?) One step added (0x7285D0): with fewer than 99 faces, `face` is
+	// appended and -1 written after it; either way ExitCell moves one cell
+	// by Unsorted::AdjacentCell[face & 7]. Nothing calls it. Named by
+	// behavior.
+	void AddStep(int face);
+
 	// The death is announced (AbstractClass::AnnounceExpiredPointer with
 	// "removed"); the entrance's map cell forgets the tube when its
 	// TubeIndex is this tube's index (the cells of the tubes after it keep

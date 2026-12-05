@@ -491,6 +491,20 @@ bool ThemeControl::ReadINI(CCINIClass & ini)
 	return true;
 }
 
+// gamemd 0x720440 ThemeControl::ThemeControl() (?)
+void ThemeControl::Construct()
+{
+	Scenario = 0;  // +0x280
+	Length = 0.0f; // +0x284
+	Normal = true; // +0x288
+	Repeat = false;
+	Exists = false;
+	Side = -1;     // +0x28C
+	ID[0] = 0;
+	Sound[0] = 0;  // +0x100
+	UIName[0] = 0; // +0x200
+}
+
 // gamemd 0x720590 ThemeClass::Init(CCINIClass &) (?)
 void ThemeClass::Init(CCINIClass & ini)
 {

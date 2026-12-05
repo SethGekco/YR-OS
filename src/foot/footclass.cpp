@@ -1062,6 +1062,62 @@ bool FootClass::vt_entry_4E0() const
 	return GetTechnoType()->Speed <= 13;
 }
 
+namespace {
+
+// {4A582745-9839-11D1-B709-00A024DDAFD1} at 0x7E9A70, the drop pod
+// locomotor's.
+ClassID const DropPodLocomotorId{0x4A582745u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+
+} // namespace
+
+// gamemd 0x4DB8A0 FootClass::RideDropPod() (?)
+void FootClass::RideDropPod()
+{
+	long constexpr NoInterface = static_cast<long>(0x80004002u); // E_NOINTERFACE
+	LocomotionClass * const old = Locomotor; // +0x674, a holder copy
+	if (old != nullptr) {
+		old->AddRef(); // slot 1
+	}
+	LocomotionClass * made = nullptr;
+	long const created = LocomotionClass::CreateInstance(&made, &DropPodLocomotorId, nullptr, 7); // 0x41C250
+	if (static_cast<int>(created) < 0 && created != NoInterface) {
+		ComSupport::Issue_Error(created); // 0x7DC720
+	}
+	if (made == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError); // the holder's operator->
+	}
+	made->Link_To_Object(this); // ILocomotion slot 3
+	IPiggyback * piggy = nullptr;
+	// (The executable tests the holder again first; it holds the locomotor.)
+	long const asked = LocomotionClass::TryPiggyback(&piggy, &made); // 0x45AF20
+	if (static_cast<int>(asked) < 0 && asked != NoInterface) {
+		ComSupport::Issue_Error(asked);
+	}
+	if (piggy == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError);
+	}
+	piggy->Begin_Piggyback(old); // IPiggyback slot 3
+	LocomotionClass * const current = Locomotor;
+	if (current != made) {
+		Locomotor = made; // the holder's assignment in line
+		if (made != nullptr) {
+			made->AddRef();
+		}
+		if (current != nullptr) {
+			current->Release(); // slot 2
+		}
+	}
+	// The three holders let go.
+	piggy->Release();
+	made->Release();
+	if (old != nullptr) {
+		old->Release();
+	}
+	// Modelling: a COM error above leaves the references taken so far
+	// unreleased; the executable's unwinding releases them, and the game
+	// ends there either way.
+}
+
 // gamemd 0x4DB9B0 FootClass::TryEnterIdle()
 bool FootClass::TryEnterIdle()
 {

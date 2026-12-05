@@ -110,6 +110,13 @@ int Set_Up(int windows, int bufferSize);
 // and counts the round. Stopped is set as it ends; answers 0.
 unsigned Streamer_Thread(void * parameter);
 
+// (?) While Active and a mode is set (KeyStateMode), the cursor recorded
+// (CursorX, CursorY) is given in `*x` and `*y` (the critical section
+// 0xAA0400 is left out: one thread here); otherwise both are left alone.
+// A __fastcall. No caller in the executable reaches it. Named by
+// behavior.
+void Get_Cursor(int * x, int * y);
+
 // (?) Takes the recorder down: while Active, what is recorded is written
 // out (Game::StreamerThreadFlush) and recording or playing back stops
 // (Stop's body, which writes it out again); the window table is deleted

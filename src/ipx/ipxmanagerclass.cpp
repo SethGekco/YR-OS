@@ -1,5 +1,7 @@
 #include "ipx/ipxmanagerclass.h"
 
+#include "runtime/debuglog.h"
+
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "ipx/commbufferclass.h"
@@ -1012,6 +1014,65 @@ int IPXManagerClass::Send_Global_Message(void const * buf, int buflen, int ack_r
 		++SendOverflows; // +0xA0; "Send overflow %d" (compiled out)
 	}
 	return sent;
+}
+
+// gamemd 0x541170 IPXManagerClass::Send_House_Message(void *, int, int, int) (?)
+int IPXManagerClass::Send_House_Message(void const * buf, int buflen, int ack_req, int house)
+{
+	DynamicVectorClass<NodeNameType *> const & nodes = NodeNameType::Array; // 0xA8DA74
+	if (nodes.Count != 0 && nodes.Items[0]->HouseIndex == house) { // 0xA8DA84, 0xA8DA78; +0x6F
+		return 0; // this computer's own player
+	}
+	for (int i = 1; i < nodes.Count; ++i) {
+		if (nodes.Items[i]->HouseIndex != house) {
+			continue;
+		}
+		unsigned short const port = SessionClass::Instance.Ports[i]; // 0xA8E2B2
+		IPXAddressClass address;
+		std::memcpy(&address, nodes.Items[i]->Address, sizeof(address)); // +0x28, twelve bytes
+		if (IPXStatus == 0 || Listening == 0) {
+			return 0;
+		}
+		if (ack_req != 0 && address.IsBroadcast()) { // 0x53EE00
+			ack_req = 0;
+		}
+		int const sent = GlobalChannel->Send_Packet(buf, buflen, &address, ack_req, port, 0); // slot 11
+		if (sent == 0) {
+			++SendOverflows; // +0xA0
+			Debug::Log("Send overflow %d\n", SendOverflows); // 0x4068E0; 0x8283D4
+		}
+		return sent;
+	}
+	return 0;
+}
+
+// gamemd 0x542F30 IPXManagerClass::First_Unacknowledged() (?)
+char * IPXManagerClass::First_Unacknowledged()
+{
+	unsigned earliest = 0xFFFFFFFFu;
+	char * found = nullptr;
+	for (int i = 0; i < NumConnections && In_Slots(i); ++i) { // +0x44
+		CommBufferClass * const queue = Connection[i]->Queue; // +0x28, +0x04
+		// The count is read again through the connection on every step.
+		if (queue->SendQueued <= 0) { // +0x28
+			continue;
+		}
+		CommBufferClass::SendEntry * entry = nullptr;
+		for (int j = 0; j < Connection[i]->Queue->SendQueued; ++j) {
+			entry = Connection[i]->Queue->Get_Send(j); // 0x48B720
+			if (entry != nullptr) {
+				if (entry->Buffer[2] == 0 && (entry->Flags & 2) == 0) { // +0x14; PACKET_DATA_ACK; done
+					break;
+				}
+				entry = nullptr;
+			}
+		}
+		if (entry != nullptr && entry->FirstTime < earliest) { // +0x04, unsigned
+			found = entry->Buffer;
+			earliest = entry->FirstTime;
+		}
+	}
+	return found;
 }
 
 // gamemd 0x541260 IPXManagerClass::Send_Named_Message(void *, int, int, wchar_t const *) (?)

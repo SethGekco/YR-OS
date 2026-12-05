@@ -416,6 +416,38 @@ void LoadDialogPalettes()
 	ConvertClass::CreateFromFile("MAINBTTN.PAL", MainButtonPalette, CloseButtonConvert);
 }
 
+// gamemd 0x72AFE0 OwnerDraw::GetDialogPalette() (?)
+BytePalette * GetDialogPalette()
+{
+	return DialogPalette;
+}
+
+// gamemd 0x72B000 OwnerDraw::GetDialogYPalette() (?)
+BytePalette * GetDialogYPalette()
+{
+	return DialogYPalette;
+}
+
+// gamemd 0x72B020 OwnerDraw::GetDialogNPalette() (?)
+BytePalette * GetDialogNPalette()
+{
+	return DialogNPalette;
+}
+
+// gamemd 0x72AF10 OwnerDraw::LoadDialogArt() (?)
+void LoadDialogArt()
+{
+	LoadDialogShapes();   // 0x72B060's steps, in line
+	LoadDialogPalettes(); // 0x72B0D0's steps, in line
+}
+
+// gamemd 0x72AFD0 OwnerDraw::ReleaseDialogArt() (?)
+void ReleaseDialogArt()
+{
+	ReleaseDialogShapes();   // 0x72B130
+	ReleaseDialogPalettes(); // 0x72B230, a jump
+}
+
 // gamemd 0x72B130 OwnerDraw::ReleaseDialogShapes() (?)
 void ReleaseDialogShapes()
 {
@@ -459,8 +491,7 @@ void LoadAllArt()
 {
 	// The dialogs' shapes and palettes (0x72B060 and 0x72B0D0, inline
 	// here: the same names, flags and globals).
-	LoadDialogShapes();
-	LoadDialogPalettes();
+	LoadDialogArt(); // inlined: 0x72AF10
 	// The frame unless loaded: LoadFrame's steps (0x72DDB0) inline, the
 	// same files in the same order.
 	if (!FrameLoaded) { // 0xB0FBE0
@@ -792,6 +823,12 @@ Point2D * CopyPoint(Point2D * to, Point2D const * from)
 {
 	*to = *from;
 	return to;
+}
+
+// gamemd 0x72A9D0 OwnerDraw::AssignPoint(Point2D*, Point2D const*) (?)
+void AssignPoint(Point2D * to, Point2D const * from)
+{
+	*to = *from;
 }
 
 // gamemd 0x72A9E0 OwnerDraw::InsetRect(RectangleStruct*, int) (?)

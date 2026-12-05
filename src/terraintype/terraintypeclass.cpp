@@ -192,6 +192,7 @@ CellStruct TerrainTypeClass::Foundations[23][10] = {
 	{{static_cast<short>(Fixes::Enabled ? 0x7FFF : 0), static_cast<short>(Fixes::Enabled ? 0x7FFF : 0)}},
 };
 
+// gamemd 0x71DC00 TerrainTypeClass::~TerrainTypeClass()
 // gamemd 0x71E360 TerrainTypeClass::~TerrainTypeClass() (deleting)
 TerrainTypeClass::~TerrainTypeClass()
 {
@@ -235,10 +236,9 @@ long TerrainTypeClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	// The no-init constructor in place (0x5F7320; then the four vtable
-	// words, which the object has): the UI name is resolved again from
-	// its label, the rest it resets is already reset.
-	ObjectTypeClass::ConstructNoInit();
+	// The no-init constructor in place: the UI name is resolved again
+	// from its label, the rest it resets is already reset.
+	ConstructNoInit(); // inlined: 0x71DBD0
 	LoadVoxel();        // 0x5F8110
 	LoadTheaterImage(); // 0x5F9070
 	// A Foundation outside the table (a foreign save) points past it.
@@ -434,4 +434,11 @@ void TerrainTypeClass::Init(int theater)
 		CCFileClass file(name);                                         // 0x4739F0
 		type->Image = static_cast<SHPStruct *>(file.ReadWholeFile()); // 0x4A3890
 	}
+}
+
+// gamemd 0x71DBD0 TerrainTypeClass::TerrainTypeClass(noinit_t)
+void TerrainTypeClass::ConstructNoInit()
+{
+	ObjectTypeClass::ConstructNoInit(); // 0x5F7320
+	// Then the four vtable words, which the object has.
 }

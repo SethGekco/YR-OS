@@ -435,6 +435,40 @@ void TacticalClass::DrawTileExtrasIn(RectangleStruct const * area, RectangleStru
 	}
 }
 
+// gamemd 0x6D8260 TacticalClass::DrawTileExtrasClamped(RectangleStruct const *, RectangleStruct const *) (?)
+void TacticalClass::DrawTileExtrasClamped(RectangleStruct const * unused, RectangleStruct const * area)
+{
+	(void)unused; // [esp+4], not read
+	Point2D leptons = LeptonsUnderPixel(*this, area->X, area->Y);
+	if (leptons.Y < 0) {
+		leptons.X -= leptons.Y;
+		leptons.Y = 0;
+	}
+	if (leptons.X < 0) {
+		leptons.Y -= leptons.X;
+		leptons.X = 0;
+	}
+	CellStruct const under = MapClass::Instance.GetTargetCell(leptons)->MapCoords; // 0x565730; +0x24
+	CellStruct const origin{static_cast<short>(under.X - 2), static_cast<short>(under.Y + 3)};
+	int const rows = area->Height / 15 + 20;
+	int const columns = area->Width / 60 + 7;
+	for (int row = 0; row < rows; ++row) {
+		CellStruct cell = RowStart(origin, row);
+		for (int left = columns; left > 0; --left) {
+			if (MapClass::Instance.CoordinatesLegal(cell)) { // 0x568300
+				CoordStruct const corner = CellCorner(cell);
+				Point2D screen;
+				CoordsToScreen(&screen, &corner); // 0x6D1F10
+				screen -= TacticalPos;            // 0x6DC4C0; +0xB0
+				screen.X -= 30;
+				MapClass::Instance.GetCellAt(cell)->DrawTileExtra(&screen, area); // 0x4802A0
+			}
+			++cell.X;
+			--cell.Y;
+		}
+	}
+}
+
 // gamemd 0x6D7840 TacticalClass::DrawPixelEffects(RectangleStruct const *, RectangleStruct const *) (?)
 void TacticalClass::DrawPixelEffects(RectangleStruct const * area, RectangleStruct const * clip)
 {

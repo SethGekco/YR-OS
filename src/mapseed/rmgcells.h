@@ -481,6 +481,37 @@ extern int CornerLeft;             // 0x8759A8  (?) MapCoordBounds.Left
 extern int CornerTop;              // 0x8759AC  (?) MapCoordBounds.Top
 // (?) The corners a move changed, {x, y, old height}, to take it back.
 extern DynamicVectorClass<UndoInfoStruct> CornerUndo; // 0xB0B650
+// (?) A corner's old height listed in CornerUndo (0x6B2430, a __fastcall:
+// the corner's grid x and y in ECX, the height in EDX; SpreadCorner and
+// MoveCorners hold it in line): {x, y, height} appended (AddItem in line:
+// a full list grows by its increment when its storage is its own or it
+// has none; one that cannot grow drops the entry). Nothing calls it.
+// Named by behavior.
+void RememberCorner(Point2D const & corner, int height);
+// (?) The changes in CornerUndo taken back (0x6B24A0; MoveCorners holds it
+// in line): from the last, each corner's Height set back, then the list
+// emptied (Count 0, its storage freed when its own, Capacity 0). Nothing
+// calls it. Named by behavior.
+void UndoCorners();
+// (?) The corner grid made again for a hill at `cell` (0x6B2700, a
+// __fastcall: `flag` in CL, handed on in DL to CanReshapeOccupied, which
+// does not read it; the cell on the stack). The old grid freed and a new
+// one of (Bottom + 1) x (Right + 1) corners made (Height, Locked and
+// Changed zeroed), the grid's size and corner set as BuildCorners sets
+// them. Then only the corners from (X - 14, Y - 14) to (X + 14, Y + 14)
+// of `cell`, held to 0 and Right - Left / Bottom - Top (quirk kept: the
+// cell's own coordinates are used as grid indices, which are relative to
+// CornerLeft and CornerTop), are filled: Locked, Changed and unknown_06
+// cleared, the height -1 unless the corner's cell (grid index plus
+// CornerLeft / CornerTop) is within MapCoordBounds (Left .. Left + Right,
+// Top .. Top + Bottom); then its slope's top corner plus 15 a level, and
+// the corner Locked when that cell, or the one north, north west or west
+// of it, may not be reshaped with units on it (CanReshapeOccupied, the
+// first that fails ends the test). The four corners of `cell` (its own
+// and those one east, south east and south) get unknown_06, which lets a
+// forced spread move them. Named by behavior; its one caller (0x6B3CD0)
+// is not converted.
+void BuildCornersAround(bool flag, CellStruct cell);
 
 // (?) Whether the hills may reshape `cell` (0x6B2520, a thiscall on the
 // cell): inside the generator's map, no overlay, no object, its record's

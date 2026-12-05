@@ -17,6 +17,12 @@ struct ScriptActionNode
 	// a null buffer answers 0. Named by behavior.
 	int ToString(char * buffer) const;
 
+	// (?) The kind of argument script action `action` takes (0x723D20, the
+	// action in ECX; a switch through the byte table at 0x723E00 and the
+	// jump table at 0x723DB0): 0 for none and for anything above 0x3B
+	// (unsigned). Nothing calls it. Named by behavior.
+	static int ArgumentKind(int action);
+
 	int Action;    // +0x00
 	int Argument;  // +0x04
 };
