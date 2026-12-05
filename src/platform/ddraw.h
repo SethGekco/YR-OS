@@ -163,6 +163,19 @@ public:
 	virtual int Restore() = 0;                             // +0x6C
 	virtual int SetClipper(IDirectDrawClipper * clipper) = 0; // +0x70
 	virtual int Unlock(void * pixels) = 0;                 // +0x80
+	// +0x44: a GDI device context for the surface into `dc` (wave 26,
+	// DSurface::GetDC); not pure, unsupported by default.
+	virtual int GetDC(void ** dc)
+	{
+		(void)dc;
+		return DDERR_UNSUPPORTED;
+	}
+	// +0x68: lets go of a device context GetDC gave.
+	virtual int ReleaseDC(void * dc)
+	{
+		(void)dc;
+		return DDERR_UNSUPPORTED;
+	}
 };
 
 class IDirectDraw

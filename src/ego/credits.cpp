@@ -56,11 +56,11 @@ unsigned short Darkened(unsigned short pixel, unsigned inverse)
 	return static_cast<unsigned short>(green | red | blue);
 }
 
-// A line's block and the line (0x7C8B3D twice, the text first).
+// A line's block and the line (0x7C8B3D twice, the text first: the
+// destructor 0x4C3CD0 in line).
 void Delete_Ego(EgoClass * ego)
 {
 	if (ego != nullptr) {
-		delete[] ego->Text; // +0x00
 		delete ego;
 	}
 }

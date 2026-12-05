@@ -3,6 +3,8 @@
 
 #include "graphics/surface.h"
 #include "ui/ownerdraw.h"
+#include "bitfont/bitfont.h"
+#include "drawing/drawing.h"
 
 #include <cwchar>
 
@@ -57,4 +59,34 @@ void EgoClass::Render(bool force)
 		return;
 	}
 	OwnerDraw::PrintTextFixedLength(0x80FFFF, nullptr, &rect, Text, Length(Text), align, 0, Canvas, 0); // 0x6211D0; wcslen 0x7CA405
+}
+
+// gamemd 0x4C3C90 EgoClass::EgoClass(int, int, wchar_t const *, int) (?)
+EgoClass::EgoClass(int x, int y, WideChar const * text, int flags)
+{
+	X = x;         // +0x04
+	Y = y;         // +0x08
+	Flags = flags; // +0x0C
+	int length = 0;
+	while (text[length] != 0) { // wcslen 0x7CA405
+		++length;
+	}
+	Text = new WideChar[length + 1]; // +0x00; 0x7C8E17, unchecked
+	for (int i = 0; i <= length; ++i) { // wcscpy 0x7CA489
+		Text[i] = text[i];
+	}
+}
+
+// gamemd 0x4C3CD0 EgoClass::~EgoClass() (?)
+EgoClass::~EgoClass()
+{
+	delete[] Text; // 0x7C8B3D
+}
+
+// gamemd 0x4C3DD0 EgoClass::Blit(Surface *) (?)
+void EgoClass::Blit(Surface * source)
+{
+	Drawing::GetFont()->GetTextWidth(Text, 0); // 0x4A60D0 (Flags in ECX, not read), 0x433ED0; the answer dropped
+	RectangleStruct rect{0, Y, Drawing::RenderWidth, 0x12}; // +0x08; 0x8A00A4
+	DSurface::Temp->CopyFromPart(&rect, source, &rect, false, true); // 0x887314, slot 2
 }

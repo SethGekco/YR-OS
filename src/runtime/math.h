@@ -40,6 +40,52 @@ double atan2f(float y, float x);
 float sinf(float radians);
 float cosf(float radians);
 
+// (?) 0x4CB060: sqrt of a float, sqrt's steps (zero and NaN give 0, a
+// negative argument is made positive, the table answers); the float's
+// chop is exact, so it answers what sqrt does for the same value. Named
+// by behavior.
+float sqrtf(float value);
+
+// (?) 0x4CB260 / 0x4CB290: asin and acos of a float, the same index and
+// table as asin and acos of a double (fadds 1.0f, fmuls -2048.0f: exact
+// as the double steps are); acos stays on the x87 stack (pi/2 as a
+// double less the table's float, chopped) and is answered as a double.
+// Named by behavior.
+float asinf(float value);
+double acosf(float value);
+
+// (?) 0x4CB320: tan of a float, tan's scale (2048 / pi as a double),
+// index and table. Named by behavior.
+float tanf(float radians);
+
+// (?) 0x4CB480: atan of a float, atan's ratio (over the step at
+// 0x8650B8), table and sign test. Named by behavior.
+float atanf(float value);
+
+// (?) The table builders the executable keeps beside the functions; each
+// fills its table from the fast lookup itself (the compiler put the
+// table-reading functions in line), so a table mostly gets its own
+// entries back. Nothing calls them. Named by behavior.
+// - 0x4CAF20: the sqrt table: entry i is the mantissa sqrt gives for
+//   1 + i/8192 and entry 0x2000 + i the one for 2 (1 + i/8192), read
+//   from the table and written back, in that order for each i.
+// - 0x4CB0E0: the sin table and the word after it (0x2801 words): entry
+//   i becomes the entry sinf's index logic picks for i * (2 pi / 8192),
+//   read as the entries before it are rewritten; the extra quarter turn
+//   (0x2000 on) takes entries from the first turn, and the word after
+//   the table (the gap before asin's, 0x859084) gets one too.
+// - 0x4CB200: the asin table, each entry from asinf's index of
+//   i / 2048 - 1 (its own entry).
+// - 0x4CB2C0: the tan table, each entry from tan's index of i * pi / 2048.
+void Build_Sqrt_Table();
+void Build_Sin_Table();
+void Build_Asin_Table();
+void Build_Tan_Table();
+
+// The sin table entry the Build_Sin_Table's last write lands in (the word
+// after the table at 0x859084), for tests. Named by behavior.
+float Sin_Table_Gap();
+
 // The length of a lepton vector, rounded toward zero (?). Ghidra's
 // FUN_0041C380; named by behavior.
 int Length(Vector3D<int> const & vector);

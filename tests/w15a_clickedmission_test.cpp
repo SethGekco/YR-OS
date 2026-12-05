@@ -1,5 +1,6 @@
 // VERIFIES 0x6521C0 (EventClass::QueueStamped)
 // VERIFIES 0x646E90 (EventClass::QueueMegaMission)
+// VERIFIES 0x646F70 (EventClass::QueueMegaMissionF)
 // VERIFIES 0x637DD0 (Planning::QueuePlannedEvent)
 // VERIFIES 0x731BF0 (Game::AttackMoveRequested)
 // VERIFIES 0x5F3E50 (ObjectClass::IsTypeNamed)
@@ -153,6 +154,28 @@ void TestQueueMegaMission(World & world, Probe & probe)
 	Out().Count = 128;
 	Check("mega: a full queue refuses", !EventClass::QueueMegaMission(Mission::Move, TargetClass(&there),
 		TargetClass(&probe), TargetClass(&beyond)) && Out().Count == 128);
+	ClearOut();
+}
+
+// Wave 26 batch B03: the same with a speed (MegaMission_F).
+void TestQueueMegaMissionF(World & world, Probe & probe)
+{
+	ClearOut();
+	Unsorted::CurrentFrame = 301;
+	CellClass & there = world.At(5, 7);
+	CellClass & beyond = world.At(8, 6);
+	Check("mega f: queued", EventClass::QueueMegaMissionF(Mission::Move, TargetClass(&there), TargetClass(&probe),
+		TargetClass(&beyond), 4, 9));
+	EventClass const & event = Out()[0];
+	Check("mega f: a MegaMission_F of the current player's house", Out().Count == 1
+		&& event.Type == EventType::MegaMissionF && event.HouseIndex == 3 && event.Frame == 301);
+	Check("mega f: whom, mission, target, destination", Is(event.MegaMissionF.Whom, probe.Fetch_ID(), KindAbstract)
+		&& event.MegaMissionF.Mission == 2 && Is(event.MegaMissionF.Target, 7005, KindCell)
+		&& Is(event.MegaMissionF.Destination, 6008, KindCell));
+	Check("mega f: the speeds", event.MegaMissionF.Speed == 4 && event.MegaMissionF.MaxSpeed == 9);
+	Out().Count = 128;
+	Check("mega f: a full queue refuses", !EventClass::QueueMegaMissionF(Mission::Move, TargetClass(&there),
+		TargetClass(&probe), TargetClass(&beyond), 4, 9) && Out().Count == 128);
 	ClearOut();
 }
 
@@ -455,6 +478,7 @@ int main()
 
 		TestQueueStamped(house);
 		TestQueueMegaMission(world, probe);
+		TestQueueMegaMissionF(world, probe);
 		TestQueuePlannedEvent(world, probe);
 		TestAttackMoveRequested(probe);
 		TestIsTypeNamed(probe, type);

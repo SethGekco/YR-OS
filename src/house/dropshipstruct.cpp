@@ -95,3 +95,54 @@ void DropshipStruct::Clear()
 	Count = 0;
 	TotalCost = 0; // +0x28
 }
+
+// gamemd 0x4B69E0 DropshipStruct::Add_Type(TechnoTypeClass *) (?)
+bool DropshipStruct::Add_Type(TechnoTypeClass * type)
+{
+	if (Count > 4) { // +0x10
+		return false;
+	}
+	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230, unchecked
+	int found = -1;
+	int const count = scenario->AllowableUnits.Count; // +0x34E4, read once
+	if (count != 0) {
+		for (int i = 0; i < count; ++i) {
+			if (scenario->AllowableUnits.Items[i] == type                // +0x34D8
+				&& scenario->AllowableUnitMaximums.Items[i] != -1) { // +0x34F4
+				if (scenario->AllowableUnitMaximums.Items[i] <= scenario->DropshipUnitCounts.Items[i]) { // +0x3510
+					return false;
+				}
+				found = i;
+				break;
+			}
+		}
+	}
+	Types[Count] = type; // +0x14
+	++Count;
+	TotalCost += type->GetCost(); // slot 43 (+0xAC); +0x28
+	if (found != -1) {
+		++scenario->DropshipUnitCounts.Items[found];
+	}
+	return true;
+}
+
+// gamemd 0x4B6BE0 DropshipStruct::Get_Type(int) const (?)
+TechnoTypeClass * DropshipStruct::Get_Type(int index) const
+{
+	return Types[index]; // +0x14, unchecked
+}
+
+// gamemd 0x4B6BF0 DropshipStruct::Allowance_Index(TechnoTypeClass const *) (?)
+int DropshipStruct::Allowance_Index(TechnoTypeClass const * type)
+{
+	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230, unchecked
+	int const count = scenario->AllowableUnits.Count; // +0x34E4
+	if (count != 0) {
+		for (int i = 0; i < count; ++i) {
+			if (scenario->AllowableUnits.Items[i] == type && scenario->AllowableUnitMaximums.Items[i] != -1) {
+				return i;
+			}
+		}
+	}
+	return -1;
+}

@@ -79,6 +79,38 @@ struct Quaternion
 	// in the original (`result` in ECX, the floats on the stack).
 	static Quaternion * Trackball(Quaternion * result, float x0, float y0, float x1, float y1, float radius);
 
+	// (?) Each part divided by the squared length ((X X + Y Y) + Z Z) +
+	// W W, kept on the x87) unless that is 0 or unordered (0x645C70, a
+	// __thiscall). Quirk kept: divided by the squared length, not the
+	// length (as Multiply). Named by behavior.
+	void Normalize();
+
+	// (?) The value of part `index` (0 X, 1 Y, 2 Z, 3 W), unchecked
+	// (0x645D10; Component answers its address). Named by behavior.
+	float Get(int index) const;
+
+	// (?) This quaternion negated when that brings it nearer `other`
+	// (0x645D60, a __thiscall answering this): the products this times
+	// `other`'s conjugate and minus this times it (Multiply, each divided
+	// by its squared length), their squared lengths summed W, Z, Y, X on
+	// the x87; negated (fchs on each part) when the first is greater (not
+	// when equal, smaller or unordered). Named by behavior.
+	Quaternion & Nearest(Quaternion const & other);
+
+	// (?) `a` times the conjugate of `b` (Multiply), written to `result`
+	// and returned (0x646040, a __fastcall: `result` in ECX, `a` in EDX
+	// passed on to Multiply as it came, `b` on the stack). Named by
+	// behavior.
+	static Quaternion * Divide(Quaternion * result, Quaternion const * a, Quaternion const * b);
+
+	// (?) The conjugate of `q`, (-X, -Y, -Z, W), written to `result` and
+	// returned (a __fastcall: `result` in ECX, `q` in EDX; read whole
+	// before it is written). Two copies of the same instructions:
+	// Conjugate (0x6460C0, Nearest calls it) and Inverse (0x646110, no
+	// caller; the inverse of a unit quaternion). Named by behavior.
+	static Quaternion * Conjugate(Quaternion * result, Quaternion const * q);
+	static Quaternion * Inverse(Quaternion * result, Quaternion const * q);
+
 	float X;  // +0x00
 	float Y;  // +0x04
 	float Z;  // +0x08

@@ -1,12 +1,13 @@
 // The phone book entry editor (wave 24d, dialogs): its run (the dialog
 // 0xEF, its loop, OK and cancel, no entry, no dialog), the controls read
-// and set, and its procedure (0x631760, not in the ledger: no VERIFIES
-// line), on the stage of tests/w23d_stage.h; the loop idles through
+// and set, and its procedure (0x631760: OK is control 1 and cancel 2), on
+// the stage of tests/w23d_stage.h; the loop idles through
 // CallBackProbe::Probe in the lobby. The custom button runs the serial
 // settings editor (0x6956D0, ui/serialsettingsdialog.h), cancelled. The
 // string table gives TXT_NONAME a short text. Expected values by hand from
 // the disassembly.
 // VERIFIES 0x6316E0
+// VERIFIES 0x631760
 // VERIFIES 0x6319C0
 // VERIFIES 0x631B20
 #include "w24u_b_standins.h" // the input manager the game always has (FIX UIFocusNoInputManager)
@@ -232,17 +233,17 @@ void TestProcedure()
 	command(0x5DF, 0);
 	Check("proc: other codes, nothing", W23dStage::Log.empty());
 
-	command(0x5E3, 1);
+	command(2, 1);
 	Check("proc: cancel, code 1, nothing", editor.Result == -1);
-	command(0x5E3, 0);
+	command(2, 0);
 	Check("proc: cancel, Result 2", editor.Result == 2);
 	editor.Result = -1;
-	command(0x5E4, 1);
+	command(1, 1);
 	Check("proc: OK, code 1, nothing", editor.Result == -1);
 	NameText = u"cy";
 	NumberText = "77";
 	Checked = 0;
-	command(0x5E4, 0);
+	command(1, 0);
 	Check("proc: OK, read, Result 1", editor.Result == 1 && Name_Of(entry) == u"CY" && std::strcmp(entry.Number, "77") == 0);
 
 	Fresh();
@@ -315,7 +316,7 @@ void TestRun()
 	// (UI::FocusOnWindow: rounds 0 and 1) and twice as it ends.
 	W23dStage::Install([](int round) {
 		if (round == 2) {
-			W23dStage::Press(0x5E4);
+			W23dStage::Press(1);
 		}
 	});
 	W23dStage::Answer = Answer;
@@ -342,7 +343,7 @@ void TestRun()
 	// Cancel on the loop's third round (after the two at the front).
 	W23dStage::Install([](int round) {
 		if (round == 4) {
-			W23dStage::Press(0x5E3);
+			W23dStage::Press(2);
 		}
 	});
 	W23dStage::Answer = Answer;

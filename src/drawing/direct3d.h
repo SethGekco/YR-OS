@@ -154,6 +154,14 @@ extern Platform::IDirectDrawSurface * AttachedTarget; // 0x89F970
 // else -1. Named by behavior.
 int Init();
 
+// (?) 0x4C1440: Init's capability test on its own: the driver's
+// capabilities (Platform::DirectDraw2, unchecked; GetCaps +0x2C, a DDCAPS
+// of 0x13C bytes, no emulation's); GetCaps's failure is answered as it
+// is (Init answers -1). Then -1 unless they say 3D, 16-bit z-buffers and
+// surfaces that can be 3D devices and textures; 0 when z-buffers too,
+// else -1. Nothing calls it. Named by behavior.
+int Check_DirectDraw_Caps();
+
 // (?) 0x4C14D0: the device's capabilities checked: the device
 // (Platform::Direct3DDevice) describes the hardware and the emulation
 // (two D3DDEVICEDESC of 0xFC bytes); a failure is answered. -1 unless the

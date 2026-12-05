@@ -14,6 +14,31 @@ class Surface;
 class EgoClass
 {
 public:
+	// The credits make their lines with the fields set in line (and a
+	// null check of operator new); this leaves them as declared.
+	EgoClass() = default;
+
+	// (?) 0x4C3C90: a line at (`x`, `y`) with `flags`, its text a copy of
+	// `text` in a block of its own (wcslen + 1 characters, operator new,
+	// unchecked; wcscpy). Nothing calls it (the credits have it in line).
+	// Named by behavior.
+	EgoClass(int x, int y, WideChar const * text, int flags);
+
+	// (?) 0x4C3CD0: frees the text's block (0x7C8B3D). The credits' line
+	// deleter has it in line. Named by behavior.
+	~EgoClass();
+
+	EgoClass(EgoClass const &) = delete;
+	EgoClass & operator=(EgoClass const &) = delete;
+
+	// (?) 0x4C3DD0: the line's band copied from `source` onto
+	// DSurface::Temp (CopyFromPart, slot 2, the same rectangle on both:
+	// x 0, the line's Y, RenderWidth wide, 18 high; the last two
+	// arguments false and true). The text's width is asked first
+	// (Drawing::GetFont, BitFont::GetTextWidth) and not used. Nothing
+	// calls it. Named by behavior.
+	void Blit(Surface * source);
+
 	// (?) Draws the line on the credits' canvas (Canvas) when it shows:
 	// its Y below the bottom of DSurface::Temp less 0x34 and above that
 	// bottom (Temp's height, slot 32, asked twice), or from -16 to 32;

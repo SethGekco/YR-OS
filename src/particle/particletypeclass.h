@@ -73,6 +73,17 @@ public:
 	// list gives its storage back; then ObjectTypeClass's destructor.
 	~ParticleTypeClass() override;
 
+	// (?) The loading constructor's body (0x644DD0, YRpp's noinit_t; Load
+	// has it in line): ObjectTypeClass's (0x5F7320), ColorList made empty
+	// (no storage, initialized, Count 0, increment 10, the TypeList
+	// vtable), then the four vtable words. No caller. Named by behavior.
+	void ConstructNoInit();
+
+	// (?) The ID of the type at `index` in Array, null for an index past
+	// the end (an unsigned compare: a negative one too). A __fastcall (the
+	// index in ECX); no caller. Named by behavior.
+	static char const * IDOf(int index);
+
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {703E044B-0FB1-11D2-8172-006008055BB5}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;

@@ -435,6 +435,12 @@ bool DriveLocomotionClass::Will_Jump_Tracks()
 	return DriveTrack::Will_Jump_Tracks(*this);
 }
 
+// gamemd 0x4B4800 DriveLocomotionClass::Make_Traversable(CellStruct) const (?)
+bool DriveLocomotionClass::Make_Traversable(CellStruct cell) const
+{
+	return MapClass::Instance.MakeTraversable(LinkedTo, cell); // 0x87F7E8, 0x578AD0; +0x0C
+}
+
 // gamemd 0x4B4780 DriveLocomotionClass::Track_Point_Coord(Point2D const &, int &) (?)
 Point2D DriveLocomotionClass::Track_Point_Coord(Point2D const & offset, int & face) const
 {

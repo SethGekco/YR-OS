@@ -66,17 +66,30 @@ public:
 	// without the list. Named by behavior.
 	void Fill_List();
 
-	// (?) The dialog's procedure (0x630C10, not in the ledger; no marker):
+	// (?) The list's selection shown (0x631300, a __thiscall; the
+	// procedure has it in line for the list's LBN_SELCHANGE): with the list
+	// (0x5E0) there and rows in it (LB_GETCOUNT above 0), PhoneIndex the
+	// selection (LB_GETCURSEL); when that is not negative the entry's
+	// number put in the number edit (0x5E5, message 0x4B4; the edit not
+	// checked for null) and the edit focused. Named by behavior.
+	void Show_Selected();
+
+	// (?) The selected entry deleted (0x631640, a __thiscall; the procedure
+	// has it in line for the delete button 0x53B): with the list there,
+	// PhoneIndex the selection; when that is not negative the entry taken
+	// out of the book (the items after it moved down; the entry is not
+	// freed: quirk kept), Changed set, the list filled again and, when
+	// PhoneIndex is then -1, the number edit emptied. Named by behavior.
+	void Delete_Entry();
+
+	// (?) The dialog's procedure (0x630C10):
 	// UI::StandardWndProc first (its answer when not 0), the object from
 	// the dialog's value. 0x497: the number edit limited to 20 (EM_LIMITTEXT)
 	// and the list's three columns set (0x4A6: 0x90 wide at 2, 0x79 at
 	// 0x96, 0 at 0x113). WM_COMMAND, each on code 0 unless said: OK (1)
 	// Result 1 when Choose_Number is true; cancel (2) Result 2; delete
-	// (0x53B) the selected entry taken out of the book (the items after it
-	// moved down; the entry is not freed: quirk kept), Changed set, the list
-	// filled again and, when PhoneIndex is then -1, the number edit emptied;
-	// the list (0x5E0, LBN_SELCHANGE) PhoneIndex the selection when the list
-	// has rows, its number put in 0x5E5 and that edit focused; edit (0x5E4)
+	// (0x53B) Delete_Entry; the list (0x5E0, LBN_SELCHANGE) Show_Selected;
+	// edit (0x5E4)
 	// Edit_Entry; add (0x661) Add_Entry. The controls are looked up on
 	// Window. Everything answers 0.
 	static std::intptr_t Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);

@@ -134,8 +134,7 @@ void PhoneEntryDialog::Set_Controls()
 	}
 }
 
-// The editor's procedure (0x631760, about 0x260 bytes; not in the ledger,
-// no marker; read from the disassembly).
+// gamemd 0x631760 PhoneEntryDialog::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 std::intptr_t PhoneEntryDialog::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const standard = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
@@ -173,16 +172,16 @@ std::intptr_t PhoneEntryDialog::Dialog_Proc(void * dialog, unsigned message, std
 		}
 		return 0;
 
-	case 0x5E3: // cancel
+	case 1: // OK (IDOK; the executable compares 1, not 0x5E4)
 		if (code == 0) {
-			self->Result = 2;
+			self->Read_Controls(); // 0x6319C0
+			self->Result = 1;
 		}
 		return 0;
 
-	case 0x5E4: // OK
+	case 2: // cancel (IDCANCEL, not 0x5E3)
 		if (code == 0) {
-			self->Read_Controls();
-			self->Result = 1;
+			self->Result = 2;
 		}
 		return 0;
 

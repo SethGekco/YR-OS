@@ -75,7 +75,10 @@ FlyLocomotionClass::FlyLocomotionClass()
 	// +0x5D-0x5F are not written.
 }
 
+// (0x4CCA70 is the same body without the delete: both vtables, then the
+// base's part, 0x55A6F0. Nothing calls it.)
 // gamemd 0x4D03A0 FlyLocomotionClass::~FlyLocomotionClass()
+// gamemd 0x4CCA70 FlyLocomotionClass::~FlyLocomotionClass() (?)
 FlyLocomotionClass::~FlyLocomotionClass()
 {
 }

@@ -1925,6 +1925,35 @@ void NetQueue::Route_Off_Online()
 	}
 }
 
+// gamemd 0x646D00 NetQueue::PlayerTiming::PlayerTiming() (?)
+void NetQueue::PlayerTiming::Construct()
+{
+	unknown_00 = -1;
+	unknown_04 = 0;
+	unknown_08 = 0;
+	RoundTrip = 0;
+	Response = 0;
+	LastTime = 0;
+}
+
+// gamemd 0x646D50 NetQueue::Route_On_Online() (?)
+void NetQueue::Route_On_Online()
+{
+	if (SessionClass::Instance.GameMode == 4) { // 0xA8B238
+		IPXManagerClass::Instance.Global_Route_On(); // 0xA8E9C0; 0x543090 (a jump)
+	}
+}
+
+// gamemd 0x64AE30 NetQueue::Reset_Stalls() (?)
+void NetQueue::Reset_Stalls()
+{
+	unknown_B04884 = 0;
+	unknown_B04888 = 0;
+	unknown_B0488C = false;
+	unknown_B0488D = false;
+	unknown_B04878 = false;
+}
+
 // gamemd 0x646DF0 NetQueue::Mark_Heard(int) (?)
 void NetQueue::Mark_Heard(int slot)
 {

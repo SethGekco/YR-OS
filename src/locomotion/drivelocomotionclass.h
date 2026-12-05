@@ -155,6 +155,11 @@ public:
 	// (?) The point `offset` of the current turn track turned to fit it
 	// (DriveTrack::Track_Point_Coord), from HeadToCoord. 0x4B4780.
 	Point2D Track_Point_Coord(Point2D const & offset, int & face) const;
+
+	// (?) 0x4B4800: whether `cell` can be made passable for the object the
+	// locomotor drives (LinkedTo): MapClass::MakeTraversable (0x578AD0) on
+	// the map, its answer passed on. Nothing calls it. Named by behavior.
+	bool Make_Traversable(CellStruct cell) const;
 	// (?) Marks or unmarks the linked object at `coord` and at the point
 	// where the current track enters its next cell (DriveTrack::
 	// Mark_Track_Occupation). 0x4B0AD0.

@@ -200,6 +200,10 @@ class ObjectClass;
 // and calls this growth); 0x52B570's body.
 // gamemd 0x6525A0 IndexClass<ObjectClass *>::Increase_Table_Size(int)
 template bool IndexClass<ObjectClass *>::Increase_Table_Size(int);
+// gamemd 0x652630 IndexClass<ObjectClass *>::Compare(void const *, void const *) (?)
+// (EventClass::Group_MegaMissions' qsort comparator, the ids as Compare
+// has them: 0 equal, -1 below, 1 above.)
+template int IndexClass<ObjectClass *>::Compare(void const *, void const *);
 // The copy ScenarioClass::StartingCells answers its list through
 // (DynamicVectorClass's assignment, this body in line); 0x478720's body.
 // gamemd 0x68C2B0 VectorClass<CellStruct>::operator=(VectorClass<CellStruct> const &)

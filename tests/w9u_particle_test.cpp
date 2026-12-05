@@ -8,6 +8,7 @@
 // VERIFIES 0x62D9A0 (ParticleClass::~ParticleClass, deleting)
 // VERIFIES 0x62D710 (ParticleClass::GetFoundationData)
 // VERIFIES 0x645950 (ParticleTypeClass::~ParticleTypeClass, deleting)
+// VERIFIES 0x644E40 (ParticleTypeClass::~ParticleTypeClass, the plain body)
 // VERIFIES 0x645620 (ParticleTypeClass::GetClassID)
 // VERIFIES 0x6458B0 (ParticleTypeClass::PointerExpired)
 // VERIFIES 0x645920 (ParticleTypeClass::WhatAmI)
@@ -18,6 +19,7 @@
 // VERIFIES 0x6458D0 (ParticleTypeClass::FindBehavesLike)
 // VERIFIES 0x6440A0 (ParticleSystemTypeClass::ParticleSystemTypeClass)
 // VERIFIES 0x644960 (ParticleSystemTypeClass::~ParticleSystemTypeClass, deleting)
+// VERIFIES 0x644250 (ParticleSystemTypeClass::~ParticleSystemTypeClass, the plain body)
 // VERIFIES 0x644700 (ParticleSystemTypeClass::ComputeCRC)
 // VERIFIES 0x644850 (ParticleSystemTypeClass::FindBehavesLike)
 // Expected values worked out by hand from the pseudocode and the

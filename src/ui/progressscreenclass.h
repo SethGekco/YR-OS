@@ -171,6 +171,28 @@ public:
 	// not used. No caller in the executable. Named by behavior.
 	int GetRowTop(int top, int row, bool withIcon) const;
 
+	// (?) Where within a row its parts start, from the row's height as
+	// GetRowSize has it (the tallest of the frame (someSHP's frame 0 plus
+	// 6), the flag with `withIcon` and the font's line; the flag and the
+	// fifteen 'W' asked as GetRowSize asks them), the answers halved
+	// toward zero. GetFrameTop (0x6430C0): the height less the frame's
+	// (asked again) and 2. GetIconTop (0x6431C0): the height plus 4 less
+	// side 0's flag's height (asked again whatever `withIcon`; 0 without
+	// one). GetTextTop (0x6432C0): the height plus 4 less the line height
+	// (the font and its fifteen 'W' asked again). __thiscalls with no
+	// caller in the executable. Named by behavior.
+	int GetFrameTop(bool withIcon) const;
+	int GetIconTop(bool withIcon) const;
+	int GetTextTop(bool withIcon) const;
+
+	// (?) Side 0's flag's size at (`x`, `y`) (0 by 0 without one) as the
+	// place `flag` is copied to on DSurface::Hidden, magenta (0xFF, 0,
+	// 0xFF packed with the display's shifts in line) its transparent
+	// colour (PCX::BlitToSurface), unless there is no hidden surface or it
+	// is lost. Three stack arguments (ret 0xC), ECX not read; no caller
+	// (DrawPlayer has it in line). Named by behavior.
+	static void DrawFlag(int x, int y, Surface * flag);
+
 	// (?) Whether hWnd is set. Named by behavior.
 	bool HasWindow() const;
 

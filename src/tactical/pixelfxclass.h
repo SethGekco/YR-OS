@@ -30,7 +30,11 @@ public:
 	// (?) A glint of `kind` (Reset).
 	explicit PixelFXClass(int kind);
 
-	// Slot 0: the compiler's deleting destructor.
+	// Slot 0: the compiler's deleting destructor (0x631F40: the vtable
+	// put back, the object freed when bit 0 of the flags is set); the
+	// plain body (0x631F30) only puts the vtable back.
+	// gamemd 0x631F30 PixelFXClass::~PixelFXClass() (?)
+	// gamemd 0x631F40 PixelFXClass::~PixelFXClass() (deleting) (?)
 	virtual ~PixelFXClass() = default;
 
 	// (?) Starts it anew as `kind`: from one rand, the offset (the low six
@@ -47,6 +51,10 @@ public:
 	// its second half) are the share of the peak in each component of the
 	// colour, the rest the base's, in 4096ths. Named by behavior.
 	void Update(int elapsed);
+
+	// (?) OffsetX and OffsetY set to `x` and `y` (0x631F10, a __thiscall;
+	// no caller in the executable). Named by behavior.
+	void SetOffset(int x, int y);
 
 	// (?) Counts the wait down by `elapsed`; true (the wait set to 0) once
 	// it is 0 or less. Named by behavior.

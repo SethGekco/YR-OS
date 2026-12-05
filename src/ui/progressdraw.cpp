@@ -147,6 +147,116 @@ int ProgressScreenClass::GetRowTop(int top, int row, bool withIcon) const
 	return static_cast<int>(static_cast<unsigned>(tall + 4) * static_cast<unsigned>(row) + static_cast<unsigned>(top));
 }
 
+// gamemd 0x6430C0 ProgressScreenClass::GetFrameTop(bool) const (?)
+int ProgressScreenClass::GetFrameTop(bool withIcon) const
+{
+	RectangleStruct frame;
+	someSHP->GetFrameBounds(&frame, 0); // 0x69E7E0, unchecked
+	int const frameHeight = frame.Height + 6;
+	int iconHeight = 0;
+	if (withIcon) {
+		Surface * const icon = GDlgSupp::SideIcon(0); // 0x4E3560
+		if (icon != nullptr) {
+			icon->GetWidth(); // slot 0x7C, the answer is not used
+			iconHeight = icon->GetHeight(); // slot 0x80
+		}
+	}
+	BitFont * const font = Drawing::GetFont(); // 0x4A60D0
+	FifteenW(font); // the width is not used
+	int tall = frameHeight;
+	if (tall <= iconHeight) {
+		tall = iconHeight;
+	}
+	if (tall <= font->LineHeight) { // +0x1C
+		tall = font->LineHeight;
+	}
+	someSHP->GetFrameBounds(&frame, 0); // asked again
+	return (tall - frame.Height - 2) / 2;
+}
+
+// gamemd 0x6431C0 ProgressScreenClass::GetIconTop(bool) const (?)
+// gamemd 0x643230 ProgressScreenClass::GetIconTop(bool) const (?) (no function starts there: part of 0x6431C0)
+int ProgressScreenClass::GetIconTop(bool withIcon) const
+{
+	RectangleStruct frame;
+	someSHP->GetFrameBounds(&frame, 0); // unchecked
+	int const frameHeight = frame.Height + 6;
+	int iconHeight = 0;
+	if (withIcon) {
+		Surface * const icon = GDlgSupp::SideIcon(0);
+		if (icon != nullptr) {
+			icon->GetWidth(); // the answer is not used
+			iconHeight = icon->GetHeight();
+		}
+	}
+	BitFont * const font = Drawing::GetFont();
+	FifteenW(font); // the width is not used
+	int tall = iconHeight;
+	if (tall < frameHeight) {
+		tall = frameHeight;
+	}
+	if (tall <= font->LineHeight) {
+		tall = font->LineHeight;
+	}
+	// The flag asked again, whatever `withIcon`.
+	Surface * const icon = GDlgSupp::SideIcon(0);
+	if (icon == nullptr) {
+		return (tall + 4) / 2;
+	}
+	icon->GetWidth(); // the answer is not used
+	return (tall + 4 - icon->GetHeight()) / 2;
+}
+
+// gamemd 0x6432C0 ProgressScreenClass::GetTextTop(bool) const (?)
+// gamemd 0x6433A0 ProgressScreenClass::GetTextTop(bool) const (?) (no function starts there: part of 0x6432C0)
+int ProgressScreenClass::GetTextTop(bool withIcon) const
+{
+	RectangleStruct frame;
+	someSHP->GetFrameBounds(&frame, 0); // unchecked
+	int const frameHeight = frame.Height + 6;
+	int iconHeight = 0;
+	if (withIcon) {
+		Surface * const icon = GDlgSupp::SideIcon(0);
+		if (icon != nullptr) {
+			icon->GetWidth(); // the answer is not used
+			iconHeight = icon->GetHeight();
+		}
+	}
+	BitFont * const font = Drawing::GetFont();
+	FifteenW(font); // the width is not used
+	int tall = frameHeight;
+	if (tall <= iconHeight) {
+		tall = iconHeight;
+	}
+	if (tall <= font->LineHeight) {
+		tall = font->LineHeight;
+	}
+	// The font and its fifteen 'W' asked again.
+	BitFont * const again = Drawing::GetFont();
+	FifteenW(again);
+	return (tall + 4 - again->LineHeight) / 2;
+}
+
+// gamemd 0x6435B0 ProgressScreenClass::DrawFlag(int, int, BSurface *) (?)
+void ProgressScreenClass::DrawFlag(int x, int y, Surface * flag)
+{
+	Surface * const first = GDlgSupp::SideIcon(0); // 0x4E3560
+	int width = 0;
+	int height = 0;
+	if (first != nullptr) {
+		width = first->GetWidth();
+		height = first->GetHeight();
+	}
+	RectangleStruct place{x, y, width, height};
+	// Magenta packed in line (sar and shl, the counts masked to five bits).
+	unsigned const magenta = ((0xFFu >> (Drawing::BlueShiftRight & 31)) << (Drawing::BlueShiftLeft & 31)) // 0x8A0DDC, 0x8A0DD8
+		| ((0u >> (Drawing::GreenShiftRight & 31)) << (Drawing::GreenShiftLeft & 31))                  // 0x8A0DE4, 0x8A0DE0
+		| ((0xFFu >> (Drawing::RedShiftRight & 31)) << (Drawing::RedShiftLeft & 31));                  // 0x8A0DD4, 0x8A0DD0
+	if (DSurface::Hidden != nullptr && !static_cast<DSurface *>(DSurface::Hidden)->IsSurfaceLost()) { // 0x88730C; 0x4BAFE0
+		PCX::Instance.BlitToSurface(&place, DSurface::Hidden, flag, static_cast<unsigned short>(magenta)); // 0xAC4848; 0x6BA580
+	}
+}
+
 // gamemd 0x643400 ProgressScreenClass::DrawBar(int, int, double, Surface *, ColorScheme *) (?)
 void ProgressScreenClass::DrawBar(int x, int y, double share, Surface * surface, ColorScheme * scheme)
 {

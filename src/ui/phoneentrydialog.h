@@ -39,13 +39,13 @@ public:
 	// Named by behavior.
 	void Set_Controls();
 
-	// (?) The editor's dialog procedure (0x631760, a __stdcall DLGPROC the
-	// ledger does not list; converted without a marker): StandardWndProc
+	// (?) The editor's dialog procedure (0x631760, a __stdcall DLGPROC):
+	// StandardWndProc
 	// first, its answer when not 0; the editor is the dialog's DWL_USER.
 	// 0x497: both edits limited to 20 (EM_LIMITTEXT). WM_COMMAND: the name
 	// (0x5E5) and number (0x5DF) edits trimmed (wcstrim, strtrim of at most
-	// 0x40 units) on notification 0x501 or 0x200; OK (0x5E4, code 0)
-	// Read_Controls and Result 1; cancel (0x5E3, code 0) Result 2; the
+	// 0x40 units) on notification 0x501 or 0x200; OK (1, code 0)
+	// Read_Controls and Result 1; cancel (2, code 0) Result 2; the
 	// default (0x663) and custom (0x664) radio buttons, on a code other than
 	// 0, checked against each other, and the custom one also hides the
 	// dialog and runs the serial settings editor on Settings. Everything

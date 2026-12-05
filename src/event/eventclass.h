@@ -100,6 +100,18 @@ public:
 	// played, which the sync log (Game::LogFrameCRC) keeps.
 	static unsigned CurrentFrameCRC; // 0xAC51FC
 
+	// (?) 0x4C6570: a number within the frame: 0 (and the counter set to
+	// 1) when Unsorted::CurrentFrame is not SequenceFrame, else the
+	// counter, which then counts one more (a byte, wrapping). Nothing
+	// writes SequenceFrame, so on any frame but -1 the answer is always 0.
+	// Nothing calls it. Named by behavior.
+	static unsigned char Next_Sequence();
+	// (?) The frame Next_Sequence compares with (0x8209D8, -1 in the
+	// executable's data; nothing writes it) and its counter (0x8A39FC).
+	// Named by behavior.
+	static int SequenceFrame;
+	static unsigned char SequenceCounter;
+
 	// YRpp's name (wave 18a): the frames' check values (CurrentFrameCRC) by
 	// frame slot, the frame & 0xFF; the playback of a recording
 	// (Game::Process_Events) and the network event code keep them.
@@ -120,6 +132,16 @@ public:
 	// `whom` by value and `destination` on the stack). Named by behavior.
 	static bool QueueMegaMission(Mission mission, TargetClass const & target, TargetClass whom,
 		TargetClass const & destination);
+
+	// (?) The same with a speed (0x646F70; named by a word at 0x843084): a
+	// MegaMission_F event (0x4C68E0) of the current player's house for
+	// `whom` with `mission`, `target`, `destination`, `speed` and
+	// `maxSpeed`, added to OutList (in line: false when it holds 128, else
+	// the event in the next slot, its time (timeGetTime) beside it, true).
+	// A __fastcall (`mission` in ECX, `target` in EDX, `whom` by value and
+	// the rest on the stack). Named by behavior.
+	static bool QueueMegaMissionF(Mission mission, TargetClass const & target, TargetClass whom,
+		TargetClass const & destination, int speed, int maxSpeed);
 
 	// Wave 18a (foundation pass): the events to execute and the frame's
 	// event steps.

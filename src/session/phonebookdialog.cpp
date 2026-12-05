@@ -28,9 +28,9 @@ namespace {
 // The units of an entry's name (+0x70).
 constexpr std::size_t NameUnits = sizeof(PhoneEntryType::Name) / sizeof(WideChar);
 
-// The sort's comparator (0x631C10, not in the ledger): the names (wcscmp
-// 0x7CA5D3, by unit) and, when they are the same, the numbers (strcmp in
-// line, by unsigned byte).
+// The sort's comparator: the names (wcscmp 0x7CA5D3, by unit) and, when
+// they are the same, the numbers (strcmp in line, by unsigned byte).
+// gamemd 0x631C10 PhoneBookDialogClass By_Name_Then_Number(void const *, void const *) (?)
 int By_Name_Then_Number(void const * left, void const * right)
 {
 	PhoneEntryType const * const a = *static_cast<PhoneEntryType * const *>(left);
@@ -216,8 +216,8 @@ bool PhoneBookDialogClass::Run()
 	return Result == 1;
 }
 
-// The dialog's procedure (0x630C10, about 0x290 bytes; not in the ledger,
-// no marker; read from the disassembly).
+// gamemd 0x630C10 PhoneBookDialogClass::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
+// The out-of-line Show_Selected and Delete_Entry are in line in it.
 std::intptr_t PhoneBookDialogClass::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const standard = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
@@ -235,8 +235,6 @@ std::intptr_t PhoneBookDialogClass::Dialog_Proc(void * dialog, unsigned message,
 	if (message != 0x111) { // WM_COMMAND
 		return 0;
 	}
-	SessionClass & session = SessionClass::Instance;
-	DynamicVectorClass<PhoneEntryType *> & book = session.PhoneBook; // 0xA8DB34
 	int const id = static_cast<int>(wParam & 0xFFFF);
 	unsigned const code = static_cast<unsigned>(wParam >> 16);
 	switch (id) {
@@ -252,57 +250,17 @@ std::intptr_t PhoneBookDialogClass::Dialog_Proc(void * dialog, unsigned message,
 		}
 		return 0;
 
-	case 0x53B: { // delete the selected entry
-		if (code != 0) {
-			return 0;
-		}
-		void * const list = Platform::Get_Dialog_Item(self->Window, 0x5E0); // 0x7E14A8
-		if (list == nullptr) {
-			return 0;
-		}
-		int const index = static_cast<int>(Platform::Send_Message(list, 0x188, 0, 0)); // LB_GETCURSEL; 0x7E14A4
-		session.PhoneIndex = index; // 0xA8DABC
-		if (index <= -1) {
-			return 0;
-		}
-		// The vector's Delete in line: the items after it moved down, the
-		// count one less. Quirk kept: the entry itself is not freed.
-		if (index < book.Count) {
-			--book.Count;
-			for (int i = index; i < book.Count; ++i) {
-				book.Items[i] = book.Items[i + 1];
-			}
-		}
-		self->Changed = true;
-		self->Fill_List();
-		if (session.PhoneIndex == -1) {
-			if (void * const edit = Platform::Get_Dialog_Item(self->Window, 0x5E5)) {
-				Platform::Send_Message(edit, 0x4B4, 0, reinterpret_cast<std::intptr_t>("")); // 0x889F64
-			}
+	case 0x53B: // delete the selected entry (Delete_Entry in line)
+		if (code == 0) {
+			self->Delete_Entry();
 		}
 		return 0;
-	}
 
-	case 0x5E0: { // the list (LBN_SELCHANGE): the entry's number shown
-		if (code != 1) {
-			return 0;
+	case 0x5E0: // the list (LBN_SELCHANGE): the entry's number shown
+		if (code == 1) {
+			self->Show_Selected(); // in line
 		}
-		void * const list = Platform::Get_Dialog_Item(self->Window, 0x5E0);
-		if (list == nullptr || Platform::Send_Message(list, 0x18B, 0, 0) <= 0) { // LB_GETCOUNT
-			return 0;
-		}
-		int const index = static_cast<int>(Platform::Send_Message(list, 0x188, 0, 0));
-		session.PhoneIndex = index;
-		if (index <= -1) {
-			return 0;
-		}
-		// The edit is not checked for null (a message to no window does
-		// nothing; SetFocus on none takes the focus away).
-		void * const edit = Platform::Get_Dialog_Item(self->Window, 0x5E5);
-		Platform::Send_Message(edit, 0x4B4, 0, reinterpret_cast<std::intptr_t>(book.Items[index]->Number)); // +0x9A
-		Platform::Set_Focus(edit); // 0x7E13CC
 		return 0;
-	}
 
 	case 0x5E4: // edit
 		if (code == 0) {
@@ -429,4 +387,55 @@ void PhoneBookDialogClass::Edit_Entry()
 	}
 	Platform::Show_Window(Window, 5);
 	::operator delete(copy); // 0x7C8B3D
+}
+
+// gamemd 0x631300 PhoneBookDialogClass::Show_Selected() (?)
+void PhoneBookDialogClass::Show_Selected()
+{
+	SessionClass & session = SessionClass::Instance;
+	void * const list = Platform::Get_Dialog_Item(Window, 0x5E0); // 0x7E14A8
+	if (list == nullptr || Platform::Send_Message(list, 0x18B, 0, 0) <= 0) { // LB_GETCOUNT; 0x7E14A4
+		return;
+	}
+	int const index = static_cast<int>(Platform::Send_Message(list, 0x188, 0, 0)); // LB_GETCURSEL
+	session.PhoneIndex = index; // 0xA8DABC
+	if (index <= -1) {
+		return;
+	}
+	// The edit is not checked for null (a message to no window does
+	// nothing; SetFocus on none takes the focus away).
+	void * const edit = Platform::Get_Dialog_Item(Window, 0x5E5);
+	Platform::Send_Message(edit, 0x4B4, 0, reinterpret_cast<std::intptr_t>(session.PhoneBook.Items[index]->Number)); // +0x9A
+	Platform::Set_Focus(edit); // 0x7E13CC
+}
+
+// gamemd 0x631640 PhoneBookDialogClass::Delete_Entry() (?)
+void PhoneBookDialogClass::Delete_Entry()
+{
+	SessionClass & session = SessionClass::Instance;
+	DynamicVectorClass<PhoneEntryType *> & book = session.PhoneBook; // 0xA8DB34
+	void * const list = Platform::Get_Dialog_Item(Window, 0x5E0); // 0x7E14A8
+	if (list == nullptr) {
+		return;
+	}
+	int const index = static_cast<int>(Platform::Send_Message(list, 0x188, 0, 0)); // LB_GETCURSEL; 0x7E14A4
+	session.PhoneIndex = index; // 0xA8DABC
+	if (index <= -1) {
+		return;
+	}
+	// The vector's Delete in line: the items after it moved down, the
+	// count one less. Quirk kept: the entry itself is not freed.
+	if (index < book.Count) {
+		--book.Count;
+		for (int i = index; i < book.Count; ++i) {
+			book.Items[i] = book.Items[i + 1];
+		}
+	}
+	Changed = true; // +0x08
+	Fill_List();    // 0x631060
+	if (session.PhoneIndex == -1) {
+		if (void * const edit = Platform::Get_Dialog_Item(Window, 0x5E5)) {
+			Platform::Send_Message(edit, 0x4B4, 0, reinterpret_cast<std::intptr_t>("")); // 0x889F64
+		}
+	}
 }

@@ -47,19 +47,18 @@ void Put32(unsigned char * at, std::int32_t value)
 	std::memcpy(at, &value, 4);
 }
 
-// The list's new last line kept in view: at most 50 lines (the first
-// deleted past that), scrolled so the last shows.
-void Scroll_List(void * list)
+} // namespace
+
+// gamemd 0x64AAA0 NetQueue::Scroll_List(HWND) (?)
+void NetQueue::Scroll_List(void * list)
 {
-	std::intptr_t lines = Platform::Send_Message(list, 0x18B, 0, 0); // LB_GETCOUNT
+	std::intptr_t lines = Platform::Send_Message(list, 0x18B, 0, 0); // LB_GETCOUNT; 0x7E14A4
 	if (lines > 50) {
 		Platform::Send_Message(list, 0x182, 0, 0); // LB_DELETESTRING
 		--lines;
 	}
 	Platform::Send_Message(list, 0x197, static_cast<std::uintptr_t>(lines - 1), 0); // LB_SETTOPINDEX
 }
-
-} // namespace
 
 // gamemd 0x64AAE0 NetQueue::Propose_Kick(HWND, int) (?)
 void NetQueue::Propose_Kick(void * dialog, int slot)

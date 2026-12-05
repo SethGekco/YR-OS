@@ -1385,6 +1385,14 @@ public:
 	bool FrozenStill = true;                // +0x6B6  frozen in place (magnetron, warping); the constructor's value is true
 	bool IsWaitingBlockagePath = false;     // +0x6B7
 	bool unknown_bool_6B8 = false;          // +0x6B8  YRpp's name; TeamClass::LiberateMember sets it
+
+	// (?) 0x4D4FC0: the first building next to the foot, in the order of
+	// the eight directions from north (GetMapCoords, slot 110, asked again
+	// each time, plus Unsorted::AdjacentCell; the cell's GetBuilding),
+	// whose type is Overpowerable (+0x1575) and whose house (slot 15) is
+	// the foot's; null when there is none. Nothing calls it. Named by
+	// behavior.
+	BuildingClass * Adjacent_Overpowerable_Building() const;
 };
 
 // (?) The cell value Jumpjet_OccupyCell treats as "no cell", and the one

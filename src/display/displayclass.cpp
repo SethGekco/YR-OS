@@ -842,6 +842,9 @@ void DisplayClass::InitGUI()
 }
 
 #include "abstract/abstractclass.h"
+#include "trigger/tagclass.h"
+
+#include <cstdint>
 #include "building/buildingclass.h"
 #include "graphics/surface.h"
 
@@ -1143,4 +1146,104 @@ WideChar const * DisplayClass::GetCellToolTip(unsigned id)
 long Default_Window_Proc(void * window, unsigned message, unsigned long wParam, long lParam)
 {
 	return Platform_DefWindowProc(window, message, wParam, lParam); // 0x7E1394
+}
+
+namespace {
+
+// Little-endian stores and loads at any byte address of a packed buffer.
+template<class T>
+void Put(unsigned char * where, T value)
+{
+	std::memcpy(where, &value, sizeof(T));
+}
+
+template<class T>
+T Get(unsigned char const * where)
+{
+	T value;
+	std::memcpy(&value, where, sizeof(T));
+	return value;
+}
+
+} // namespace
+
+// gamemd 0x4ADA30 DisplayClass::Pack_State(void *) const (?)
+int DisplayClass::Pack_State(void * buffer) const
+{
+	unsigned char * const start = static_cast<unsigned char *>(buffer);
+	Put<int>(start + 0x00, ScenarioClass::Instance->Theater); // 0xA8B230, +0x1258
+	Put<RectangleStruct>(start + 0x04, MapRect);              // +0xEC
+	Put<RectangleStruct>(start + 0x14, VisibleRect);          // +0xFC
+	unsigned char * out = start + 0x28;
+	int waypoints = 0;
+	for (int index = 0; index < 0x2BE; ++index) {
+		if (ScenarioClass::Instance->IsDefinedWaypoint(index)) { // 0x68BD80
+			Put<int>(out, index);
+			CellStruct cell{};
+			ScenarioClass::Instance->GetWaypointCoords(&cell, index); // 0x68BCC0
+			short const y = cell.Y;
+			ScenarioClass::Instance->GetWaypointCoords(&cell, index);
+			Put<int>(out + 4, cell.X + y * 1000);
+			out += 8;
+			++waypoints;
+		}
+	}
+	Put<int>(start + 0x24, waypoints);
+	unsigned char * const cellCount = out;
+	out += 4;
+	int cells = 0;
+	DisplayClass & self = const_cast<DisplayClass &>(*this); // the walk's state is the map's
+	self.CellIteratorReset();                                 // 0x578350
+	for (CellClass * cell = self.CellIteratorNext(); cell != nullptr; cell = self.CellIteratorNext()) { // 0x578290
+		Put<CellStruct>(out + 0x00, cell->MapCoords);         // +0x24
+		Put<int>(out + 0x04, cell->IsoTileTypeIndex);         // +0x38
+		out[0x08] = static_cast<unsigned char>(cell->SubTileIndex); // +0x11A
+		out[0x09] = static_cast<unsigned char>(cell->Level);        // +0x11B
+		out[0x0A] = cell->SlopeIndex;                               // +0x11C
+		Put<int>(out + 0x0B, cell->OverlayTypeIndex);         // +0x44
+		out[0x0F] = cell->OverlayData;                        // +0x11E
+		out[0x10] = static_cast<unsigned char>(cell->IsIceGrowthAllowed); // +0x119
+		std::uint32_t type = 0;
+		if (cell->AttachedTag != nullptr && cell->AttachedTag->Type != nullptr) { // +0x3C, +0x24
+			// Modelling: the pointer's low 32 bits (the whole pointer in
+			// the executable).
+			type = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(cell->AttachedTag->Type));
+		}
+		Put<std::uint32_t>(out + 0x11, type);
+		out += 0x15;
+		++cells;
+	}
+	Put<int>(cellCount, cells);
+	return static_cast<int>(out - start);
+}
+
+// gamemd 0x4ADBA0 DisplayClass::Unpack_State(void const *) (?)
+void DisplayClass::Unpack_State(void const * buffer)
+{
+	unsigned char const * const start = static_cast<unsigned char const *>(buffer);
+	ScenarioClass::Instance->Theater = Get<int>(start + 0x00); // 0xA8B230, +0x1258
+	MapRect = Get<RectangleStruct>(start + 0x04);              // +0xEC
+	VisibleRect = Get<RectangleStruct>(start + 0x14);          // +0xFC
+	unsigned char const * in = start + 0x28;
+	for (int left = Get<int>(start + 0x24); left > 0; --left) {
+		int const index = Get<int>(in);
+		int const packed = Get<int>(in + 4);
+		in += 8;
+		CellStruct cell{};
+		cell.X = static_cast<short>(packed % 1000);
+		cell.Y = static_cast<short>(packed / 1000);
+		ScenarioClass::Instance->SetWaypoint(index, cell); // 0x68BF50
+	}
+	in += 4; // the cell count, not read
+	CellIteratorReset(); // 0x578350
+	for (CellClass * cell = CellIteratorNext(); cell != nullptr; cell = CellIteratorNext()) { // 0x578290
+		cell->IsoTileTypeIndex = Get<int>(in + 0x04);                   // +0x38
+		cell->SubTileIndex = static_cast<char>(in[0x08]);               // +0x11A
+		cell->Level = static_cast<char>(in[0x09]);                      // +0x11B
+		cell->SlopeIndex = in[0x0A];                                    // +0x11C
+		cell->OverlayTypeIndex = Get<int>(in + 0x0B);                   // +0x44
+		cell->OverlayData = in[0x0F];                                   // +0x11E
+		cell->IsIceGrowthAllowed = in[0x10] != 0;                       // +0x119 (a byte copy)
+		in += 0x15;
+	}
 }

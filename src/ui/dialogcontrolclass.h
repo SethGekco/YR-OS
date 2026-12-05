@@ -43,4 +43,12 @@ public:
 // (GetClassNameA). A __fastcall (the window in ECX). Named by behavior.
 bool IsTextInputControl(void * window);
 
+// (?) `dialog`'s entry in Dialogs gets its byte at +0xD4 (YRpp
+// Unknown_0D4) set, as SimpleDialogControl::End marks it; nothing for a
+// dialog not in Dialogs. The dictionary's lookup is inline (0xAC1B00, hash
+// 0xAC1B18). Two stack arguments (ret 8), `result` unused and ECX not
+// read: an End without a control to keep the result. No caller and no
+// vtable names it. Named by behavior.
+void End_Dialog(void * dialog, int result);
+
 } // namespace OwnerDraw

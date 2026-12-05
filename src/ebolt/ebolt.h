@@ -56,6 +56,24 @@ public:
 	// view's Render calls it.
 	static void DrawAll();
 
+	// (?) 0x4C1E70: one line of a bolt on DSurface::Composite through slot
+	// 13 (DrawLineColor_AZ, +0x34), cut to DSurface::ViewBounds, from
+	// `from` to `to` in the display palette's colour `colorIndex`
+	// (PALETTE_PAL: a byte on an 8-bit palette, else a word), each end's
+	// depth its lift less TacticalClass::AdjustForZ of its height, 2 nearer;
+	// the depth is not written. Draw has it in line (three times a part);
+	// nothing calls it. Named by behavior.
+	static void Draw_Line(CoordStruct from, CoordStruct to, int colorIndex, int fromLift, int toLift);
+
+	// (?) 0x4C2790: DrawAll's step for one bolt, without the owner's
+	// position and the removal: with Lifetime left, the bolt is drawn
+	// (Draw, colour 5 when AlternateColor, else 10) when its two points on
+	// the screen (TacticalClass::CoordsToClient) have a part inside the
+	// view (Line_In_Bounds with DSurface::ViewBounds), and Random counts
+	// one more; then Lifetime is halved (an arithmetic shift). DrawAll has
+	// it in line; nothing calls it. Named by behavior.
+	void Draw_And_Fade();
+
 	// (YRpp: DeleteAll, named in a comment) Deletes every bolt in the list
 	// (each owner forgets its bolt; null entries are passed over), then
 	// empties the list and frees its storage (DynamicVectorClass::Clear in

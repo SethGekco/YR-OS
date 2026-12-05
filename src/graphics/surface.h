@@ -758,6 +758,18 @@ public:
 	// when nothing was locked.
 	bool Unlock() override;
 
+	// (?) 0x4BACF0: a GDI device context for the DirectDraw surface: null
+	// while the surface is locked (IsLocked, slot 27) or when the surface
+	// gives none (its GetDC, +0x44, failing); otherwise the context, and
+	// the lock count goes up by one. The DirectDraw surface is not checked.
+	// Nothing calls it. Named by behavior.
+	void * GetDC();
+
+	// (?) 0x4BAD30: `dc` handed back to the DirectDraw surface (ReleaseDC,
+	// +0x68); when it takes it and a lock is counted, the count goes down
+	// by one. Always true. Nothing calls it. Named by behavior.
+	bool ReleaseDC(void * dc);
+
 	// Slot 25: whether the surface can be locked now: true while it is
 	// locked; otherwise a lock without waiting is tried and given back.
 	bool CanLock(unsigned unknown1 = 0, unsigned unknown2 = 0) override;

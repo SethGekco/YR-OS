@@ -78,3 +78,10 @@ bool PixelFXClass::Wait(int elapsed)
 	Delay = 0;
 	return true;
 }
+
+// gamemd 0x631F10 PixelFXClass::SetOffset(int, int) (?)
+void PixelFXClass::SetOffset(int x, int y)
+{
+	OffsetX = x; // +0x30
+	OffsetY = y; // +0x34
+}

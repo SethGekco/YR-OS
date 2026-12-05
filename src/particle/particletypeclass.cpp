@@ -2,6 +2,7 @@
 
 #include "object/pointerexpirednotification.h"
 #include "platform/stricmp.h"
+#include "types/savedlists.h"
 #include "types/warheadtypeclass.h"
 #include "runtime/crc.h"
 
@@ -76,6 +77,7 @@ int ParticleTypeClass::FindOrAllocate(char const * name)
 	return -1;
 }
 
+// gamemd 0x644E40 ParticleTypeClass::~ParticleTypeClass()
 // gamemd 0x645950 ParticleTypeClass::~ParticleTypeClass() (deleting)
 ParticleTypeClass::~ParticleTypeClass()
 {
@@ -571,4 +573,20 @@ void ParticleTypeClass::Unpack_Image(unsigned char const * image)
 	Normalized = image[0x30F] != 0;
 	NextParticle = static_cast<int>(Get32(image, 0x310));
 	BehavesLike = static_cast<int>(Get32(image, 0x314));
+}
+
+// gamemd 0x644DD0 ParticleTypeClass::ParticleTypeClass(noinit_t) (?)
+void ParticleTypeClass::ConstructNoInit()
+{
+	ObjectTypeClass::ConstructNoInit(); // 0x5F7320
+	SavedLists::Reset(ColorList); // +0x2B8
+}
+
+// gamemd 0x6454C0 ParticleTypeClass::IDOf(int) (?)
+char const * ParticleTypeClass::IDOf(int index)
+{
+	if (static_cast<unsigned>(index) < static_cast<unsigned>(Array.Count)) { // 0xA83DA8
+		return Array.Items[index]->ID; // 0xA83D9C; +0x24
+	}
+	return nullptr;
 }

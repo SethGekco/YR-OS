@@ -211,6 +211,7 @@ ParticleSystemTypeClass::ParticleSystemTypeClass(char const * id)
 	IsLogic = true; // +0x234
 }
 
+// gamemd 0x644250 ParticleSystemTypeClass::~ParticleSystemTypeClass()
 // gamemd 0x644960 ParticleSystemTypeClass::~ParticleSystemTypeClass() (deleting)
 ParticleSystemTypeClass::~ParticleSystemTypeClass()
 {
@@ -357,4 +358,19 @@ bool ParticleSystemTypeClass::LoadFromINI(INIClass * ini)
 	OneFrameLight = ini->ReadBool(section, "OneFrameLight", OneFrameLight);             // +0x30C
 	SpawnSparkPercentage = ini->ReadDouble(section, "SpawnSparkPercentage", SpawnSparkPercentage); // +0x2F8
 	return true;
+}
+
+// gamemd 0x644220 ParticleSystemTypeClass::ParticleSystemTypeClass(noinit_t) (?)
+void ParticleSystemTypeClass::ConstructNoInit()
+{
+	ObjectTypeClass::ConstructNoInit(); // 0x5F7320
+}
+
+// gamemd 0x6446E0 ParticleSystemTypeClass::IDOf(int) (?)
+char const * ParticleSystemTypeClass::IDOf(int index)
+{
+	if (static_cast<unsigned>(index) < static_cast<unsigned>(Array.Count)) { // 0xA83D78
+		return Array.Items[index]->ID; // 0xA83D6C; +0x24
+	}
+	return "<none>"; // 0x817474
 }

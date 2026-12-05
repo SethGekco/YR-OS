@@ -6,6 +6,12 @@
 // side 0's flag a 4 by 3 surface found by name (usai.pcx). The progress
 // numbers are exact in doubles (200 x 0.01 chops to 2 exactly).
 // VERIFIES 0x642FF0
+// VERIFIES 0x6430C0
+// VERIFIES 0x6431C0
+// VERIFIES 0x643230
+// VERIFIES 0x6432C0
+// VERIFIES 0x6433A0
+// VERIFIES 0x6435B0
 // VERIFIES 0x643D60
 #include "runtime/fixes.h"
 #include "bitfont/bitfont.h"
@@ -215,6 +221,44 @@ void TestRowTop(World & w)
 	w.Pictures(false);
 }
 
+// Wave 26 batch B03: where a row's frame, flag and text start (halved
+// toward zero), and the flag's copy without a hidden surface.
+void TestRowParts(World & w)
+{
+	ProgressScreenClass & screen = w.Screen;
+	w.Pictures(false);
+	// The frame plus 6 (7) the tallest; the frame 1, the line 4.
+	CheckIs("frame top: (7 - 1 - 2) / 2", screen.GetFrameTop(false), 2);
+	CheckIs("icon top: no flag, (7 + 4) / 2", screen.GetIconTop(false), 5);
+	CheckIs("text top: (7 + 4 - 4) / 2", screen.GetTextTop(false), 3);
+	// usai.pcx (4 x 3): asked again by GetIconTop even when not wanted.
+	w.Pictures(true);
+	CheckIs("icon top: the flag asked again, (11 - 3) / 2", screen.GetIconTop(false), 4);
+	CheckIs("frame top: a short flag", screen.GetFrameTop(true), 2);
+	// A flag 20 high makes the row.
+	w.Nodes[0].Value.Surface = &w.Tall;
+	PCX::LastFound.Surface = nullptr;
+	CheckIs("frame top: a tall flag, (20 - 1 - 2) / 2", screen.GetFrameTop(true), 8);
+	CheckIs("icon top: a tall flag, (24 - 20) / 2", screen.GetIconTop(true), 2);
+	CheckIs("text top: a tall flag, (24 - 4) / 2", screen.GetTextTop(true), 10);
+	CheckIs("icon top: not wanted, (11 - 20) / 2 toward zero", screen.GetIconTop(false), -4);
+	CheckIs("frame top: not wanted", screen.GetFrameTop(false), 2);
+	// A taller line (30).
+	w.Font.LineHeight = 30;
+	CheckIs("text top: the line the tallest, (34 - 30) / 2", screen.GetTextTop(true), 2);
+	CheckIs("frame top: the line the tallest, (30 - 1 - 2) / 2", screen.GetFrameTop(false), 13);
+	w.Font.LineHeight = 4;
+	w.Nodes[0].Value.Surface = &w.Usa;
+	PCX::LastFound.Surface = nullptr;
+	// No hidden surface: nothing copied.
+	Surface * const hidden = DSurface::Hidden;
+	DSurface::Hidden = nullptr;
+	ProgressScreenClass::DrawFlag(3, 4, &w.Usa);
+	DSurface::Hidden = hidden;
+	CheckIs("flag: nothing copied without a hidden surface", w.Probe.Copies, 0);
+	w.Pictures(false);
+}
+
 void TestAddProgress(World & w)
 {
 	ProgressScreenClass & screen = w.Screen;
@@ -291,6 +335,7 @@ int main()
 	{
 		World w;
 		TestRowTop(w);
+		TestRowParts(w);
 		TestAddProgress(w);
 	}
 	if (failures == 0) {

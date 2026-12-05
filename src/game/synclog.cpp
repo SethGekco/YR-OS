@@ -39,10 +39,15 @@ namespace Game {
 bool EnableMPSyncDebug = false;
 int FrameRandom = 0;
 // gamemd 0x646E10 Game::SyncLog initializer (?)
+// gamemd 0x646E60 Game::SyncLog exit routine (?)
 SyncLogFrame SyncLog[256] = {};
 
 } // namespace Game
 
+// gamemd 0x646C90 SyncLogFrame::SyncLogFrame() (?)
+SyncLogFrame::SyncLogFrame() = default;
+
+// gamemd 0x646CE0 SyncLogFrame::~SyncLogFrame() (?)
 SyncLogFrame::~SyncLogFrame()
 {
 	if (Buffer != nullptr) {

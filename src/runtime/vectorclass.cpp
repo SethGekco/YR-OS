@@ -495,6 +495,8 @@ template unsigned short * VectorClass<unsigned short *>::GetItem(int) const;
 template VectorClass<unsigned short const *>::~VectorClass();
 // gamemd 0x558240 VectorClass<unsigned short const *>::operator==(VectorClass<unsigned short const *> const &) const
 template bool VectorClass<unsigned short const *>::operator==(VectorClass<unsigned short const *> const &) const;
+// gamemd 0x4B5830 VectorClass<unsigned short const *>::operator=(VectorClass<unsigned short const *> const &)
+template VectorClass<unsigned short const *> & VectorClass<unsigned short const *>::operator=(VectorClass<unsigned short const *> const &);
 // gamemd 0x558280 VectorClass<unsigned short const *>::SetCapacity(int, unsigned short const * *)
 template bool VectorClass<unsigned short const *>::SetCapacity(int, unsigned short const * *);
 // gamemd 0x5583C0 DynamicVectorClass<unsigned short const *>::SetCapacity(int, unsigned short const * *)

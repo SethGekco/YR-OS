@@ -1,5 +1,7 @@
 #include "facing/facingclass.h"
 
+#include <cstdint>
+
 #include "game/globals.h"
 
 #include <cstdlib>
@@ -179,6 +181,17 @@ DirStruct * FacingClass::Remaining(DirStruct * result) const
 	// it turns.
 	DirStruct turn = DesiredFacing;
 	turn.Raw = static_cast<unsigned short>(DesiredFacing.Raw - now.Raw);
+	*result = turn;
+	return result;
+}
+
+// gamemd 0x4C95D0 FacingClass::Difference(DirStruct *, DirStruct const &) const (?)
+DirStruct * FacingClass::Difference(DirStruct * result, DirStruct const & other) const
+{
+	DirStruct const now = Current(); // 0x4C93D0, in line
+	DirStruct turn;
+	turn.Raw = static_cast<unsigned short>(other.Raw - now.Raw);
+	turn.Padding = static_cast<unsigned short>(reinterpret_cast<std::uintptr_t>(&other) >> 16);
 	*result = turn;
 	return result;
 }

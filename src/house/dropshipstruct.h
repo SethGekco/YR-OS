@@ -40,6 +40,27 @@ struct DropshipStruct
 	// Named by behavior.
 	void Clear();
 
+	// (?) 0x4B69E0: `type` put on the drop ship: false with five aboard
+	// (Count above 4). The scenario's allowance is searched as
+	// Allowance_Index does (the list's count read once): the first entry of
+	// AllowableUnits that is the type with a maximum other than -1; false
+	// when its DropshipUnitCounts has reached that maximum. Then the type
+	// goes into the next slot, Count grows, TotalCost gains its cost
+	// (GetCost, slot 43) and the entry found (if any) counts one more;
+	// true. Nothing calls it. Named by behavior.
+	bool Add_Type(TechnoTypeClass * type);
+
+	// (?) 0x4B6BE0: type `index`, unchecked. Nothing calls it. Named by
+	// behavior.
+	TechnoTypeClass * Get_Type(int index) const;
+
+	// (?) 0x4B6BF0: the index of `type` in the scenario's AllowableUnits,
+	// the first entry that is the type with a maximum
+	// (AllowableUnitMaximums) other than -1; -1 when there is none or the
+	// list is empty. A __thiscall on the type in the executable. Nothing
+	// calls it. Named by behavior.
+	static int Allowance_Index(TechnoTypeClass const * type);
+
 	CDTimerClass Timer;          // +0x00
 	unsigned char unknown_C = 0; // +0x0C  YRpp: unknown_C
 	int Count = 0;               // +0x10

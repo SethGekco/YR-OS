@@ -921,6 +921,28 @@ bool DSurface::RestoreIfLost()
 	return true;
 }
 
+// gamemd 0x4BACF0 DSurface::GetDC() (?)
+void * DSurface::GetDC()
+{
+	void * dc = nullptr;
+	if (!IsLocked()) { // slot 27 (+0x6C)
+		if (VideoSurfacePtr->GetDC(&dc) != Platform::DD_OK) { // +0x1C, +0x44; unchecked
+			return nullptr;
+		}
+		++LockLevel; // +0x0C
+	}
+	return dc;
+}
+
+// gamemd 0x4BAD30 DSurface::ReleaseDC(void *) (?)
+bool DSurface::ReleaseDC(void * dc)
+{
+	if (VideoSurfacePtr->ReleaseDC(dc) == Platform::DD_OK && LockLevel > 0) { // +0x1C, +0x68
+		--LockLevel;
+	}
+	return true;
+}
+
 // gamemd 0x4BAD80 DSurface::Lock(int, int)
 void * DSurface::Lock(int x, int y)
 {

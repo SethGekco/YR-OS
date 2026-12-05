@@ -222,3 +222,71 @@ Quaternion * Quaternion::Trackball(Quaternion * result, float x0, float y0, floa
 	result->W = Store(Math::cos(halfAngle)); // 0x4CAD00
 	return result;
 }
+
+// gamemd 0x645C70 Quaternion::Normalize() (?)
+void Quaternion::Normalize()
+{
+	double const squared = Add(Add(Add(Mul(X, X), Mul(Y, Y)), Mul(Z, Z)), Mul(W, W));
+	// fcomp with 0.0 (0x7E1748): equal or unordered leaves the parts.
+	if (squared == 0.0 || squared != squared) {
+		return;
+	}
+	X = Store(Div(X, squared));
+	Y = Store(Div(Y, squared));
+	Z = Store(Div(Z, squared));
+	W = Store(Div(W, squared));
+}
+
+// gamemd 0x645D10 Quaternion::Get(int) const (?)
+float Quaternion::Get(int index) const
+{
+	return (&X)[index]; // unchecked
+}
+
+// gamemd 0x645D60 Quaternion::Nearest(Quaternion const &) (?)
+Quaternion & Quaternion::Nearest(Quaternion const & other)
+{
+	Quaternion const copy = *this;
+	Quaternion conjugate;
+	Quaternion a;
+	Multiply(&a, &copy, Conjugate(&conjugate, &other)); // 0x6460C0, 0x645ED0
+	Quaternion const negated(-X, -Y, -Z, -W); // fchs each; 0x645C30
+	Quaternion b;
+	Multiply(&b, &negated, Conjugate(&conjugate, &other));
+	double const lengthB = Add(Add(Add(Mul(b.W, b.W), Mul(b.Z, b.Z)), Mul(b.Y, b.Y)), Mul(b.X, b.X));
+	double const lengthA = Add(Add(Add(Mul(a.W, a.W), Mul(a.Z, a.Z)), Mul(a.Y, a.Y)), Mul(a.X, a.X));
+	// fcompp: below, equal or unordered (C0 or C3) keeps this.
+	if (lengthA > lengthB) {
+		X = -X;
+		Y = -Y;
+		Z = -Z;
+		W = -W;
+	}
+	return *this;
+}
+
+// gamemd 0x646040 Quaternion::Divide(Quaternion *, Quaternion const *, Quaternion const *) (?)
+Quaternion * Quaternion::Divide(Quaternion * result, Quaternion const * a, Quaternion const * b)
+{
+	Quaternion const conjugate(-b->X, -b->Y, -b->Z, b->W); // in line
+	Quaternion product;
+	Multiply(&product, a, &conjugate); // 0x645ED0
+	*result = product;
+	return result;
+}
+
+// gamemd 0x6460C0 Quaternion::Conjugate(Quaternion *, Quaternion const *) (?)
+Quaternion * Quaternion::Conjugate(Quaternion * result, Quaternion const * q)
+{
+	Quaternion const conjugate(-q->X, -q->Y, -q->Z, q->W);
+	*result = conjugate;
+	return result;
+}
+
+// gamemd 0x646110 Quaternion::Inverse(Quaternion *, Quaternion const *) (?)
+Quaternion * Quaternion::Inverse(Quaternion * result, Quaternion const * q)
+{
+	Quaternion const inverse(-q->X, -q->Y, -q->Z, q->W);
+	*result = inverse;
+	return result;
+}

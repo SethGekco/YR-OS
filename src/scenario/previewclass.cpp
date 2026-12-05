@@ -832,3 +832,14 @@ void PreviewClass::CreatePreviewSurface(void * data)
 		}
 	}
 }
+
+// gamemd 0x6410C0 PreviewClass::CellToPreviewCell(Point2D *, CellStruct) (?)
+Point2D * PreviewClass::CellToPreviewCell(Point2D * result, CellStruct cell)
+{
+	int x = 0;
+	int y = 0;
+	TacticalClass::Instance->LeptonsToPixels(cell.X * 256 + 128, cell.Y * 256 + 128, &x, &y); // 0x887324, 0x6D62E0
+	result->X = x / 60; // signed, toward zero
+	result->Y = y / 30;
+	return result;
+}

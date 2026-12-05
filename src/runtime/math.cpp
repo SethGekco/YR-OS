@@ -46,10 +46,16 @@ struct Table
 	}
 };
 
+// The tables are built once; the table builders below write them again.
+Table & Mutable_Table()
+{
+	static Table table;
+	return table;
+}
+
 Table const & The_Table()
 {
-	static Table const table;
-	return table;
+	return Mutable_Table();
 }
 
 // The trigonometric tables at 0x84F084 (sin, 0x2800 floats), 0x859094
@@ -81,6 +87,7 @@ double Half_Pi_Residual(double angle, int k)
 struct TrigTables
 {
 	float Sin[0x2800];
+	float SinGap[4] = {}; // 0x859084 .. 0x859093, zero in the data
 	float Asin[4097];
 	float Tan[0x1000];
 	float Atan[0x1001];
@@ -125,10 +132,15 @@ struct TrigTables
 	static constexpr float AtanStep = 0.024413354694843292f; // 0x8650B8
 };
 
+TrigTables & Mutable_Trig()
+{
+	static TrigTables tables;
+	return tables;
+}
+
 TrigTables const & Trig()
 {
-	static TrigTables const tables;
-	return tables;
+	return Mutable_Trig();
 }
 
 // Argument scaling constants the functions multiply by: 8192 / pi as a
@@ -448,4 +460,120 @@ void Math::Add(Vector3D<float> & vector, Vector3D<float> const & other)
 	vector.X = FPU::Chop_To_Float(FPU::Chop_Add(other.X, vector.X));
 	vector.Y = FPU::Chop_To_Float(FPU::Chop_Add(other.Y, vector.Y));
 	vector.Z = FPU::Chop_To_Float(FPU::Chop_Add(other.Z, vector.Z));
+}
+
+// gamemd 0x4CB060 Math::sqrtf(float) (?)
+float Math::sqrtf(float value)
+{
+	return static_cast<float>(Math::sqrt(value)); // 0x4CAC40's steps in line
+}
+
+// gamemd 0x4CB260 Math::asinf(float) (?)
+float Math::asinf(float value)
+{
+	return Trig().Asin[Asin_Index(value)]; // 0x859094 read backwards
+}
+
+// gamemd 0x4CB290 Math::acosf(float) (?)
+double Math::acosf(float value)
+{
+	return FPU::Chop_Subtract(1.5707963267948966, Trig().Asin[Asin_Index(value)]); // 0x7E2820
+}
+
+// gamemd 0x4CB320 Math::tanf(float) (?)
+float Math::tanf(float radians)
+{
+	return static_cast<float>(Math::tan(radians)); // 0x4CAD50's steps in line; the table's float
+}
+
+// gamemd 0x4CB480 Math::atanf(float) (?)
+float Math::atanf(float value)
+{
+	float const result = Atan_Lookup(value); // 0x8650B8, 0x8610B4, 0x7E897C
+	if (value < 0.0f) { // fcomp 0.0f (0x7E1748), C0
+		return -result;
+	}
+	return result;
+}
+
+// gamemd 0x4CAF20 Math::Build_Sqrt_Table() (?)
+void Math::Build_Sqrt_Table()
+{
+	Table & table = Mutable_Table(); // 0x8650BC
+	for (unsigned i = 0; i < 0x2000; ++i) {
+		unsigned const lowBits = (i | 0xFE000u) << 10; // 1 + i / 8192
+		float low;
+		std::memcpy(&low, &lowBits, sizeof(low));
+		float const lowRoot = static_cast<float>(Math::sqrt(low)); // in line
+		unsigned lowRootBits;
+		std::memcpy(&lowRootBits, &lowRoot, sizeof(lowRootBits));
+		table.Entry[i] = lowRootBits & 0x7FFFFF;
+		unsigned const highBits = (i | 0x100000u) << 10; // 2 (1 + i / 8192)
+		float high;
+		std::memcpy(&high, &highBits, sizeof(high));
+		float const highRoot = static_cast<float>(Math::sqrt(high));
+		unsigned highRootBits;
+		std::memcpy(&highRootBits, &highRoot, sizeof(highRootBits));
+		table.Entry[0x2000 + i] = highRootBits & 0x7FFFFF;
+	}
+}
+
+// gamemd 0x4CB0E0 Math::Build_Sin_Table() (?)
+void Math::Build_Sin_Table()
+{
+	TrigTables & tables = Mutable_Trig(); // 0x84F084
+	for (int i = 0; i < 0x2801; ++i) {
+		// fild, fmul by 2 pi / 8192 (0x7E8988), fmul by 8192 / pi as a
+		// float (0x8223B0), _ftol.
+		int const scaled = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(i, 0.0007669903939428206), SinScale));
+		int index = Sin_Index(scaled);
+		if ((scaled & 1) != 0 && index < 0x1FFF) {
+			++index;
+		}
+		float const value = tables.Sin[index];
+		if (i < 0x2800) {
+			tables.Sin[i] = value;
+		} else {
+			tables.SinGap[0] = value; // the word after the table (0x859084)
+		}
+	}
+}
+
+// gamemd 0x4CB200 Math::Build_Asin_Table() (?)
+void Math::Build_Asin_Table()
+{
+	TrigTables & tables = Mutable_Trig(); // 0x859094
+	for (int i = 0; i < 0x1001; ++i) {
+		// fild, fmul by 1/2048 (0x7E8990), fsub 1.0 (0x7E1718), then
+		// asinf's fadds 1.0f and fmuls -2048.0f, _ftol; the table read
+		// backwards from its start.
+		double const value = FPU::Chop_Subtract(FPU::Chop_Multiply(i, 0.00048828125), 1.0);
+		int const scaled = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Add(value, 1.0), -2048.0));
+		tables.Asin[i] = tables.Asin[-scaled];
+	}
+}
+
+// gamemd 0x4CB2C0 Math::Build_Tan_Table() (?)
+void Math::Build_Tan_Table()
+{
+	TrigTables & tables = Mutable_Trig(); // 0x85D0A4
+	for (int i = 0; i < 0x1000; ++i) {
+		// fild, fmul by pi / 2048 (0x7E8998), fmul by 2048 / pi
+		// (0x7E8970), _ftol; tan's index logic.
+		int const scaled = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(i, 0.0015339807878856412), TanScale));
+		unsigned index = static_cast<unsigned>(scaled) & 0x80000FFFu;
+		if (static_cast<int>(index) < 0) {
+			unsigned const wrapped = (index - 1) | 0xFFFFF000u;
+			index = wrapped + 1;
+			if (static_cast<int>(index) < 0) {
+				index = wrapped + 0x1001;
+			}
+		}
+		tables.Tan[i] = tables.Tan[index];
+	}
+}
+
+float Math::Sin_Table_Gap()
+{
+	return Trig().SinGap[0];
 }

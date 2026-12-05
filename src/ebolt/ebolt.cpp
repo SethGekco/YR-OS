@@ -145,24 +145,27 @@ unsigned PaletteColor(int index)
 	return static_cast<unsigned short const *>(palette->PaletteData)[index];
 }
 
-// A line of the bolt on DSurface::Composite (0x88731C) through slot 13
-// (+0x34), cut to the view (0x886FA0), from `back` to `front`, each end's
-// depth its lift less the rise of its height, 2 nearer; the depth is not
-// written.
+// A line of the bolt: EBolt::Draw_Line (0x4C1E70), which Draw has in line.
 void DrawBoltLine(CoordStruct const & back, CoordStruct const & front, int backLift, int frontLift, int colorIndex)
 {
-	Point2D backPoint{};
-	Point2D frontPoint{};
-	TacticalClass::Instance->CoordsToClient(&back, &backPoint);   // 0x887324; 0x6D2140
-	TacticalClass::Instance->CoordsToClient(&front, &frontPoint);
-	int const backDepth = backLift - TacticalClass::AdjustForZ(back.Z) - 2; // 0x6D20E0
-	int const frontDepth = frontLift - TacticalClass::AdjustForZ(front.Z) - 2;
-	unsigned const color = PaletteColor(colorIndex);
-	DSurface::Composite->DrawLineColor_AZ(&DSurface::ViewBounds, &backPoint, &frontPoint, color,
-		static_cast<unsigned>(backDepth), static_cast<unsigned>(frontDepth), false);
+	EBolt::Draw_Line(back, front, colorIndex, backLift, frontLift);
 }
 
 } // namespace
+
+// gamemd 0x4C1E70 EBolt::Draw_Line(CoordStruct, CoordStruct, int, int, int) (?)
+void EBolt::Draw_Line(CoordStruct from, CoordStruct to, int colorIndex, int fromLift, int toLift)
+{
+	Point2D fromPoint{};
+	Point2D toPoint{};
+	TacticalClass::Instance->CoordsToClient(&from, &fromPoint); // 0x887324; 0x6D2140
+	TacticalClass::Instance->CoordsToClient(&to, &toPoint);
+	int const fromDepth = fromLift - TacticalClass::AdjustForZ(from.Z) - 2; // 0x6D20E0
+	int const toDepth = toLift - TacticalClass::AdjustForZ(to.Z) - 2;
+	unsigned const color = PaletteColor(colorIndex); // 0x87F6C4
+	DSurface::Composite->DrawLineColor_AZ(&DSurface::ViewBounds, &fromPoint, &toPoint, color, // 0x88731C, slot 13; 0x886FA0
+		static_cast<unsigned>(fromDepth), static_cast<unsigned>(toDepth), false);
+}
 
 // gamemd 0x4C1F20 EBolt::Draw(CoordStruct, CoordStruct, int) (?)
 void EBolt::Draw(CoordStruct from, CoordStruct to, int colorIndex)
@@ -290,6 +293,22 @@ void EBolt::Draw(CoordStruct from, CoordStruct to, int colorIndex)
 	}
 }
 
+// gamemd 0x4C2790 EBolt::Draw_And_Fade() (?)
+void EBolt::Draw_And_Fade()
+{
+	if (Lifetime != 0) { // +0x28
+		Point2D start{};
+		Point2D end{};
+		TacticalClass::Instance->CoordsToClient(&Point1, &start); // 0x887324; 0x6D2140
+		TacticalClass::Instance->CoordsToClient(&Point2, &end);
+		if (Line_In_Bounds(&start, &end, &DSurface::ViewBounds)) { // 0x7BC2B0; 0x886FA0
+			Draw(Point1, Point2, AlternateColor ? 5 : 10); // 0x4C1F20; +0x2C
+		}
+		++Random; // +0x1C
+	}
+	Lifetime >>= 1;
+}
+
 // gamemd 0x4C2830 EBolt::DrawAll()
 void EBolt::DrawAll()
 {
@@ -304,17 +323,7 @@ void EBolt::DrawAll()
 				bolt->Point1 = where;
 			}
 		}
-		if (bolt->Lifetime != 0) { // +0x28
-			Point2D start{};
-			Point2D end{};
-			TacticalClass::Instance->CoordsToClient(&bolt->Point1, &start); // 0x887324; 0x6D2140
-			TacticalClass::Instance->CoordsToClient(&bolt->Point2, &end);
-			if (Line_In_Bounds(&start, &end, &DSurface::ViewBounds)) { // 0x7BC2B0; 0x886FA0
-				bolt->Draw(bolt->Point1, bolt->Point2, bolt->AlternateColor ? 5 : 10); // 0x4C1F20; +0x2C
-			}
-			++bolt->Random; // +0x1C
-		}
-		bolt->Lifetime >>= 1;
+		bolt->Draw_And_Fade(); // 0x4C2790, in line
 		if (bolt->Lifetime == 0) {
 			// RemoveItem in line after FindItemIndex (slot 4), then the
 			// destructor in line (ClearOwner) and the free.

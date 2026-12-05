@@ -345,6 +345,15 @@ bool EventClass::QueueMegaMission(Mission mission, TargetClass const & target, T
 	return OutList.Add(event); // inlined
 }
 
+// gamemd 0x646F70 EventClass::QueueMegaMissionF(Mission, TargetClass const &, TargetClass, TargetClass const &, SpeedType, int) (?)
+bool EventClass::QueueMegaMissionF(Mission mission, TargetClass const & target, TargetClass whom,
+	TargetClass const & destination, int speed, int maxSpeed)
+{
+	EventClass const event(HouseClass::CurrentPlayer->ArrayIndex, whom, static_cast<unsigned char>(mission), target,
+		destination, speed, maxSpeed); // 0xA83D4C, +0x30; 0x4C68E0
+	return OutList.Add(event); // inlined: 0xA802C8, 0xA802D0, 0xA802D4, 0xA83A54
+}
+
 // Wave 18a (foundation pass): DoList and the frame's event steps.
 
 // 0x8B41F8 (see the header); its initializer as OutList's.
@@ -1011,3 +1020,16 @@ void EventClass::Print_CRCs_Current_Player(EventClass * event)
 }
 
 // EventClass::Print_CRCs_All_Players (0x6516F0): event/eventcrcprint.cpp.
+
+int EventClass::SequenceFrame = -1;               // 0x8209D8
+unsigned char EventClass::SequenceCounter = 0;    // 0x8A39FC
+
+// gamemd 0x4C6570 EventClass::Next_Sequence() (?)
+unsigned char EventClass::Next_Sequence()
+{
+	if (Unsorted::CurrentFrame != SequenceFrame) { // 0xA8ED84
+		SequenceCounter = 1;
+		return 0;
+	}
+	return SequenceCounter++;
+}

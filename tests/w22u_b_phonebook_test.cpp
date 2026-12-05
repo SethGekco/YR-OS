@@ -1,4 +1,5 @@
 // VERIFIES 0x631060
+// VERIFIES 0x631C10
 // PhoneBookDialogClass::Fill_List (wave 22u, upper range): the list emptied,
 // the phone book sorted (wide name, then number) only with two or more
 // entries, a row per entry (the name cut to 20 characters, " " for an

@@ -15,6 +15,16 @@ namespace OwnerDraw {
 // (0x624090 is the plain body: the vtable put back, no call reaching it.)
 DialogControl::~DialogControl() = default;
 
+// gamemd 0x6240A0 OwnerDraw::End_Dialog(HWND, int) (?)
+void End_Dialog(void * dialog, int result)
+{
+	(void)result; // not read
+	// The dictionary's lookup inline (0xAC1B00).
+	if (OwnerDrawDialogElement * const element = Dialogs.Find(dialog)) {
+		element->SetUnknown0D4(true); // +0xD4
+	}
+}
+
 // gamemd 0x624110 OwnerDraw::SimpleDialogControl::SimpleDialogControl() (?)
 SimpleDialogControl::SimpleDialogControl()
 	: ResultValue(0), Done(false)

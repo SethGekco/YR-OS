@@ -26,6 +26,11 @@ struct PlayerTiming
 	int RoundTrip = 0;     // +0x0C  (?) the system clock's ticks a FrameSync took to come back (0x64A0C0)
 	unsigned Response = 0; // +0x10  (?) the player's response time: 20 when the queue starts over
 	unsigned LastTime = 0; // +0x14  (?) timeGetTime() when the player was last heard (0x646DF0); 0 when the queue starts over
+
+	// (?) The record's constructor (0x646D00, a __thiscall; the
+	// initializers of Timings and WaitTimings have it in line):
+	// unknown_00 -1, the other five 0. Named by behavior.
+	void Construct();
 };
 static_assert(sizeof(PlayerTiming) == 0x18);
 
@@ -306,6 +311,22 @@ extern PlayerTiming WaitTimings[7]; // 0xAFA278
 // Service_Global_Channel calls it before its port probes. Named by
 // behavior.
 void Route_Off_Online();
+
+// (?) In an internet game (GameMode 4) the global channel's route turned
+// on (IPXManagerClass::Global_Route_On); nothing in any other (0x646D50).
+// No caller in the executable. Named by behavior.
+void Route_On_Online();
+
+// (?) The wait's stall bookkeeping cleared (0x64AE30): unknown_B04884,
+// unknown_B04888, unknown_B0488C, unknown_B0488D and unknown_B04878 all 0.
+// No caller in the executable. Named by behavior.
+void Reset_Stalls();
+
+// (?) A list box's new last line kept in view (0x64AAA0, a __fastcall with
+// the list in ECX; the abort box has it in line): at most 50 lines (the
+// first deleted, LB_DELETESTRING, past that), scrolled so the last shows
+// (LB_SETTOPINDEX to the count less 1). Named by behavior.
+void Scroll_List(void * list);
 
 // (?) The record of connection slot `slot` (in ECX) marked heard:
 // LastTime becomes timeGetTime(). Game::Service_Global_Channel calls it

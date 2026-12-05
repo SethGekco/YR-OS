@@ -1692,3 +1692,22 @@ int FootClass::ValueAgainst(TechnoClass * attacker) const
 	int const value = threat / time;
 	return value <= 1 ? 1 : value;
 }
+
+// gamemd 0x4D4FC0 FootClass::Adjacent_Overpowerable_Building() const (?)
+BuildingClass * FootClass::Adjacent_Overpowerable_Building() const
+{
+	for (unsigned direction = 0; direction < 8; ++direction) {
+		CellStruct here{};
+		CellStruct const * const where = GetMapCoords(&here); // slot 110 (+0x1B8)
+		CellStruct const offset = Unsorted::AdjacentCell[direction & 7]; // 0x89F688
+		CellStruct cell{};
+		cell.X = static_cast<short>(where->X + offset.X);
+		cell.Y = static_cast<short>(where->Y + offset.Y);
+		BuildingClass * const building = static_cast<BuildingClass *>(MapClass::Instance.GetCellAt(cell)->GetBuilding()); // 0x87F7E8, 0x5657A0; 0x47C520
+		if (building != nullptr && building->Type->Overpowerable // +0x520, +0x1575
+			&& building->GetOwningHouse() == GetOwningHouse()) { // slot 15 (+0x3C)
+			return building;
+		}
+	}
+	return nullptr;
+}

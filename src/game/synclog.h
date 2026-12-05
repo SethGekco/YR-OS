@@ -64,9 +64,14 @@ static_assert(sizeof(SyncLogHouse) == 0x5C);
 // stores, the other words are left out of them).
 struct SyncLogFrame
 {
-	// The exit routine of SyncLog (0x646E60, not a ledger function): each
-	// record's buffer freed, the last record first (operator delete
-	// 0x7C8B3D, the pointer not cleared).
+	// (?) The record built (0x646C90, a __thiscall; the initializer of
+	// SyncLog has it in line): the stores of the default member
+	// initializers below. Named by behavior.
+	SyncLogFrame();
+
+	// (?) The record's buffer freed when it has one (0x646CE0; operator
+	// delete 0x7C8B3D, the pointer not cleared). The exit routine of
+	// SyncLog (0x646E60) runs it in line on each record, the last first.
 	~SyncLogFrame();
 
 	unsigned CRC;                // +0x00  EventClass::CurrentFrameCRC

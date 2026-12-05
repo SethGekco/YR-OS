@@ -51,6 +51,13 @@ public:
 	// is answered. Named by behavior.
 	DirStruct * Remaining(DirStruct * result) const;
 
+	// (?) 0x4C95D0: `other` less Current() as 16 bits, written through
+	// `result`, which is answered. Quirk: the word above is the high half
+	// of the stack word that passed `other` (its address); here the high
+	// half of the address's low 32 bits. Nothing calls it. Named by
+	// behavior.
+	DirStruct * Difference(DirStruct * result, DirStruct const & other) const;
+
 	// Sets the rate of turn: `rate` steps of 256 a frame, 127 at most; the
 	// rate's low byte becomes the high byte of ROT (a negative rate so
 	// gives a negative ROT), as in the constructor.

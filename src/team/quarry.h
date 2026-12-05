@@ -20,3 +20,8 @@ extern char const * const QuarryNames[12];
 // first of QuarryNames that matches, 0 (N/A) when none does. A __fastcall
 // (the name in ECX). No caller in the executable. Named by behavior.
 int QuarryFromName(char const * name);
+
+// (?) The name of quarry `quarry`: QuarryNames[quarry], the index not
+// checked. A __fastcall (the quarry in ECX); no caller in the executable.
+// Named by behavior.
+char const * QuarryToName(int quarry);

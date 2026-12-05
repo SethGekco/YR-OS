@@ -2,16 +2,19 @@
 // dialog 0xEE, its loop, the settings written only when the book changed),
 // OK's number check (a known number, an empty one, a new entry named
 // TXT_NONAME), the add and edit buttons around the entry editor (the
-// dialog 0xEF, OK and cancel), and its procedure (0x630C10, not in the
-// ledger: no VERIFIES line), on the stage of tests/w23d_stage.h; the loops
+// dialog 0xEF, OK (1) and cancel (2)), and its procedure (0x630C10, with
+// the selection and delete handlers 0x631300 and 0x631640 in it), on the stage of tests/w23d_stage.h; the loops
 // idle through CallBackProbe::Probe in the lobby. The list's rows are
 // counted by the test's answer (0x184 empties, 0x4CD adds, 0x18B counts).
 // The run that changes the book writes RA2MD.INI, so the test works in
 // w24d_phonebook.d. Expected values by hand from the disassembly.
 // VERIFIES 0x630B90
+// VERIFIES 0x630C10
 // VERIFIES 0x630EA0
 // VERIFIES 0x631380
+// VERIFIES 0x631300
 // VERIFIES 0x631500
+// VERIFIES 0x631640
 #include "w24u_b_standins.h" // the input manager the game always has (FIX UIFocusNoInputManager)
 #include "w19l_callbackprobe.h"
 #include "w20w_strings.h"
@@ -226,7 +229,7 @@ void TestAddEntry()
 	// OK in the editor on the first round.
 	Stage([](int round) {
 		if (round == 0) {
-			W23dStage::Press(0x5E4);
+			W23dStage::Press(1);
 		}
 	});
 	PhoneBookDialogClass dialog;
@@ -252,7 +255,7 @@ void TestAddEntry()
 	// Cancel in the editor: nothing added (the entry freed), shown again.
 	Stage([](int round) {
 		if (round == 0) {
-			W23dStage::Press(0x5E3);
+			W23dStage::Press(2);
 		}
 	});
 	PhoneBookDialogClass other;
@@ -277,7 +280,7 @@ void TestEditEntry()
 	// OK: the copy put back over the selected entry.
 	Stage([](int round) {
 		if (round == 0) {
-			W23dStage::Press(0x5E4);
+			W23dStage::Press(1);
 		}
 	});
 	PhoneEntryType * const bob = Book().Items[1];
@@ -301,7 +304,7 @@ void TestEditEntry()
 	// Cancel: the entry as it was.
 	Stage([](int round) {
 		if (round == 0) {
-			W23dStage::Press(0x5E3);
+			W23dStage::Press(2);
 		}
 	});
 	PhoneEntryType * const ann = Book().Items[0];
@@ -482,7 +485,7 @@ void TestRun()
 		if (round == 2) {
 			W23dStage::Press(0x661);
 		} else if (round == 5) {
-			W23dStage::Press(0x5E4);
+			W23dStage::Press(1);
 		} else if (W23dStage::Destroyed.size() == 1 && !cancelled) {
 			// The first pump once the editor is gone.
 			cancelled = true;

@@ -36,6 +36,16 @@ public:
 	// destructor.
 	~ParticleSystemTypeClass() override;
 
+	// (?) The loading constructor's body (0x644220, YRpp's noinit_t; Load
+	// has it in line): ObjectTypeClass's (0x5F7320), then the four vtable
+	// words (the language's). No caller. Named by behavior.
+	void ConstructNoInit();
+
+	// (?) The ID of the type at `index` in Array, "<none>" for an index
+	// past the end (an unsigned compare: a negative one too). A __fastcall
+	// (the index in ECX); no caller. Named by behavior.
+	static char const * IDOf(int index);
+
 	// (?) The BehavesLike number of a name: "Smoke" 0, "Gas" 1, "Fire" 2,
 	// "Spark" 3, "Railgun" 4 (case-insensitive; the table at 0x836EE0,
 	// whose first two names are the other way round from the particle

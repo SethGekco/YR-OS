@@ -48,3 +48,9 @@ int QuarryFromName(char const * name)
 	}
 	return 0;
 }
+
+// gamemd 0x645BA0 QuarryToName(int) (?)
+char const * QuarryToName(int quarry)
+{
+	return QuarryNames[quarry]; // 0x7F0248, unchecked
+}

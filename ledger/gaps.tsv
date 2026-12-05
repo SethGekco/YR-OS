@@ -184,8 +184,8 @@ start	end	bytes	after	name	status
 0x629e73	0x629e90	20	0x6297f0	ParasiteClass::UpdateSquid()	verified
 0x62cea0	0x62cec0	20	0x62ce40	ParticleClass::UpdateBehavior() (?)	verified
 0x62fe44	0x62fe60	20	0x62fd60	ParticleSystemClass::Update()	verified
-0x64322e	0x643230	2	0x6431c0	FUN_006431c0	pseudocode
-0x64339f	0x6433a0	1	0x6432c0	FUN_006432c0	pseudocode
+0x64322e	0x643230	2	0x6431c0	ProgressScreenClass::GetIconTop(bool) const (?)	verified
+0x64339f	0x6433a0	1	0x6432c0	ProgressScreenClass::GetTextTop(bool) const (?)	verified
 0x645bf8	0x645c30	44	0x645bb0	QuarryToThreat(int) (?)	verified
 0x6475d5	0x6475f0	27	0x647260	Game::Process_Events() (?)	verified
 0x64831b	0x648340	32	0x6475f0	Game::Process_Network_Events() (?)	verified

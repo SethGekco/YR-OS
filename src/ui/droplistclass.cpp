@@ -259,7 +259,7 @@ DropListClass & DropListClass::operator=(DropListClass & other)
 	List.SendTo = other.List.SendTo;         // +0xD8
 	List.TextFlags = other.List.TextFlags;   // +0xDC
 	List.Tabs = other.List.Tabs;             // +0xE0
-	List.List = other.List.List;             // 0x4B5830 (the vector's), then Count and CapacityIncrement
+	List.List = other.List.List;             // 0x4B5830 (VectorClass<unsigned short const *>::operator=), then Count and CapacityIncrement
 	List.LineHeight = other.List.LineHeight; // +0xFC
 	List.LineCount = other.List.LineCount;   // +0x100
 	List.IsScrollActive = other.List.IsScrollActive; // +0x104

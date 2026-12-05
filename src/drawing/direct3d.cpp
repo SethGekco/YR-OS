@@ -303,6 +303,24 @@ int Init()
 	return 0;
 }
 
+// gamemd 0x4C1440 Direct3D::Check_DirectDraw_Caps() (?)
+int Check_DirectDraw_Caps()
+{
+	Platform::DDCaps caps; // 0x4F dwords zeroed
+	caps.Size = 0x13C;
+	int const result = Platform::DirectDraw2->GetCaps(&caps, nullptr); // 0x8A0E00, +0x2C
+	if (result != Platform::DD_OK) {
+		return result;
+	}
+	unsigned const zbufferDepths = caps.Rest[0xC]; // +0x38 dwZBufferBitDepths
+	unsigned const surfaceCaps = caps.Rest2[0x10]; // +0x84 ddsCaps.dwCaps
+	if ((caps.Caps & Platform::DDCAPS_3D) == 0 || (zbufferDepths & Platform::DDBD_16) == 0
+		|| (surfaceCaps & Platform::DDSCAPS_3DDEVICE) == 0 || (surfaceCaps & Platform::DDSCAPS_TEXTURE) == 0) {
+		return -1;
+	}
+	return (surfaceCaps & Platform::DDSCAPS_ZBUFFER) != 0 ? 0 : -1; // neg / sbb / neg / dec
+}
+
 // gamemd 0x4C14D0 Direct3D::Check_Device_Caps() (?)
 int Check_Device_Caps()
 {

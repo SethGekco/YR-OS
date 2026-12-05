@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/basicstructures.h"
+
 class DSurface;
 class Surface;
 class INIClass;
@@ -13,6 +15,14 @@ class PreviewClass
 {
 public:
 	PreviewClass();
+
+	// (?) The column (pixels / 60) and row (pixels / 30) of `cell`'s
+	// centre on the tactical view (TacticalClass::LeptonsToPixels of the
+	// cell's leptons times 256 plus 128), written to `result` (X the
+	// column, Y the row) and returned. Two stack arguments (ret 8), ECX
+	// not read; no caller (the start points have it in line). Named by
+	// behavior.
+	static Point2D * CellToPreviewCell(Point2D * result, CellStruct cell);
 
 	// Deletes the picture (its deleting destructor, vtable slot 0) and
 	// clears the pointer.

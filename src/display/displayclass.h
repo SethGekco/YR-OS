@@ -661,6 +661,31 @@ public:
 	// else only loses its gap. Named by behavior.
 	void RemoveAllSight(bool skipBuildings, bool unused);
 
+	// (?) 0x4ADA30: the map's state packed into `buffer`; answers the bytes
+	// written. The scenario's Theater (+0x1258 of ScenarioClass::Instance,
+	// unchecked), MapRect and VisibleRect (eight words); a word left for
+	// the waypoint count, then each waypoint the scenario defines
+	// (IsDefinedWaypoint, of 0 .. 701): its number and its cell as
+	// X + Y * 1000 (GetWaypointCoords, asked twice); the count. Then a word
+	// left for the cell count and, for every cell of the map (the cell
+	// walk, CellIteratorReset / CellIteratorNext), 21 bytes packed: its
+	// MapCoords, IsoTileTypeIndex, SubTileIndex, Level, SlopeIndex,
+	// OverlayTypeIndex, OverlayData, IsIceGrowthAllowed and its tag's type
+	// (0 without a tag or type); the count. Nothing calls it. Modelling:
+	// the tag type's pointer is kept to its low 32 bits on the 64-bit host
+	// (Unpack_State does not read it back). Named by behavior.
+	int Pack_State(void * buffer) const;
+
+	// (?) 0x4ADBA0: Pack_State's buffer read back: Theater, the two
+	// rectangles, each waypoint (SetWaypoint, its cell split at 1000; the
+	// waypoints not listed keep theirs), then the cells in the walk's order
+	// (their IsoTileTypeIndex, SubTileIndex, Level, SlopeIndex,
+	// OverlayTypeIndex, OverlayData and IsIceGrowthAllowed; the coordinates
+	// and the tag are passed over, and the cell count is not read: the
+	// walk runs to the map's end, reading past the data when the map has
+	// more cells than were packed). Nothing calls it. Named by behavior.
+	void Unpack_State(void const * buffer);
+
 	// One entry of the cursor table (YRpp MouseCursor), 0x1C bytes.
 	struct MouseCursor
 	{
