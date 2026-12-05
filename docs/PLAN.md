@@ -4768,6 +4768,202 @@ stand at 1. The ledger stands at 18,213 converted or verified functions,
   (`re/briefs/w26_batches.py`) so their context stays small; the brief is
   `re/briefs/w26_brief.txt`.
 
+## Decisions of wave 26 (2026-12-05)
+
+Wave 26 (2026-12-04 to 2026-12-05) ran pairs of batch agents, one per half
+(A for the lower half in `build-w26a`, B for the upper in `build-w26b`) or
+per class group (C for large functions, X for merged families, D01 for the
+Dictionary destructors). After each pair the central pass
+`re/briefs/pair.sh` ran decls, the unreadable-marker guard, fixrows,
+initializers, the ledger, both builds' ctest, frontier, gapseeds and
+packets, and the pair became one commit (23 commits, aab1719 to bcec12e).
+At bcec12e every function outside `ledger/library.tsv` is converted or
+verified (14,950 verified, 4,369 converted; the 642 at pseudocode are all
+library rows): 98.0% of code bytes, 1,687 tests passing in both builds, 0
+pending seams, and 75 new rows in `docs/FIXES.md`.
+
+- Batches: `re/briefs/w26_batches.py` cuts batches of about 45 by weight,
+  a part counting with its parent; functions over 1,000 bytes go to C
+  batches of at most 4,500 bytes, one session each. An agent has about 120
+  tool calls; its skips lead its half's next batch, and a function skipped
+  twice gets a no-skip line (0x4B53E0, 0x746100). A function whose callee
+  is still pseudocode, with no call cycle, waits in
+  `re/briefs/w26/deferred.tsv` instead of getting a seam (0x6B3CD0 behind
+  0x6B2F30). Batches of one repeated shape are merged into an X batch and
+  grouped by normalized disassembly from `re/text.dis`, one macro line per
+  marker: w26b08 did the 134 dialog-art functions 0x72B040 to 0x731AA0 in
+  one session.
+- Rules added to `docs/RULES.md`: ten runs of each new test binary,
+  mutation copies compiled outside `src/`, cut-off packets read on in
+  `re/text.dis` (all below). Marker lines hold no apostrophe and no
+  semicolon: `pair.sh` refuses them (a cdtray marker with an apostrophe hid
+  0x479EA0 from the ledger), and comments that look like markers are
+  reworded.
+- Kind (a) includes bodies that answer a constant (`xor al,al; ret`, `mov
+  al,1; ret`): 0x65D8D0, 0x7533A0, and UpperStubs::True4 for the gap pair
+  0x6E0030 and 0x6E0040 (seeded in `re/seeds.tsv`). Kind (b):
+  `tools/trivial.py` learned `mov eax, ecx; ret` (0x769C40); the C runtime
+  pieces (parts of pow, the x87 dispatchers, localeconv, _getche_lk) are
+  library rows.
+- Kind (c): a switch's jump and index tables are decoded from the
+  executable, and the conversion's switch is checked to read them the same
+  way, default included; the central pass makes the row a data row
+  (0x46F510, 0x6A1C70, 0x6E0000, 0x6E0020).
+- Kind (d): seeds inside an instruction (0x4B0E80, 0x6DB6D0, 0x60DF90,
+  0x68E2E0), second entries (0x56AE60) and cut-off tails (0x7C4F30,
+  0x771010) take the part marker and a VERIFIES line. A part of an
+  unconverted parent waits in `re/parts.tsv` (0x615390, 0x68FD40). The data
+  words that seem to name such parts are evenly spaced tables (0x871710,
+  0x872D78, 0x874968), not pointers.
+- Several markers, one definition: byte-identical copies, uncalled
+  out-of-line copies of a body also held in line, and plain destructors
+  beside their deleting ones stack their markers rather than get a
+  forwarder (0x4A65C0, 0x661F30, 0x68BF70, 0x76DF50, 0x77D8D0, 0x5FC4D0).
+- GCC refuses to instantiate a `= default` constructor explicitly, so its
+  marker is a comment above the line where it runs (0x628740), or the
+  element constructor becomes a static placement-new member
+  (Voices::Kind::Make_List 0x7719E0). An initializer with the constructor
+  inlined is not the constructor: 0x54E260 is "Kamikaze::Instance
+  initializer (?)" on the static, 0x54E360 the real one.
+- FIX placement: `fixrows.py` credits a FIX to the last marker above it in
+  the file, so a part marker after its parent takes the credit (0x612860),
+  and a FIX in a helper defined before its function's marker lands on the
+  function above (OptionsNetworkCardsNotIPX on 0x55FC80, moved by hand to
+  0x560480). Declare such helpers before the marked function and define
+  them after it. An agent's fixrows run also writes the other agent's FIXes
+  in progress; those rows are taken out for their owner to add.
+- Why ten runs: w26a11_modem_test crashed in about half its runs under
+  address randomization, because Show_Chat read a font and list rectangle
+  the test never staged (the default build reads them as the game does);
+  the cure is to stage what the path reads.
+- Mutation checks compile a changed copy outside `src/` and link it ahead
+  of `libopenyr.a`, so the other agent's build never sees it; an agent
+  checks its FIX cases the same way with `-DOPENYR_FIXES=1`, and the
+  central pass runs the whole suite in `build-fixes`.
+- Convert from the disassembly when the pseudocode is degraded:
+  `_alloca_probe` frames (0x617250, 0x60D540), lost stack arguments
+  (0x68CD20, 0x61E700, 0x68FBB0), dropped blocks or tables (0x4C1440,
+  0x4CAF20, 0x55FDB0), `unaff_` registers (0x616980). When a packet stops
+  at "... N more instructions", grep its address in `re/text.dis`
+  (`grep -n "^  5fbab6:"`) and read on.
+- An unmarked earlier conversion is checked path by path and marked; the
+  test that already runs it gets a VERIFIES line and a new test covers the
+  rest (0x5FB320, 0x5DDBD0, 0x5DE520, 0x7A29E0). Paints are compared with
+  a twin surface drawn by the same helpers in the executable's order.
+- `Dictionary` and `CountedArray` own their memory (D01), as the global
+  ones are destroyed at exit in the game: `~Dictionary` deletes each node,
+  nulls the buckets, sets Count 0, halves while `TableSize > MinTableSize`
+  and `KeepSize` is clear, and frees the table; copying is deleted;
+  `PCX::~PCX` 0x6B9530 runs on PCX::Instance. A test that stages a global
+  dictionary takes its table out before exit (`tests/w26d01_unstage.h`)
+  and saves fields instead of copying.
+- `WOL::GlobalList<T>` derives from `List<T>` (which stays trivially
+  destructible) and its destructor is the exit routine of every online
+  list; the online dictionaries are the inline `~Dictionary`, so theirs
+  are markers only. A test that stages one with a block of its own leaves
+  Items null and Count 0 at exit.
+- Another area's header stays untouched. A member whose class header
+  belongs to the other half becomes a free function under the member's
+  marker (CounterClass_Reserve 0x49FC80, Scale_Palette_Value 0x538E70, the
+  accelerator functions in `ui/inputmanagerclass`, `cddrive/volumeinfo`),
+  to move into the class when the header is free. A callee declared for a
+  derived file type that the executable hands the base type gets a local
+  adapter sending every slot to the base body, never a cast (0x769550).
+- In-line copies: where the executable holds a converted function's body
+  in line, the C++ calls it (`// inlined: 0xADDR`) when that is a straight
+  swap (Presentation, Input_Name, the art loaders); an identical anonymous
+  helper is deleted for the marked member. A body found only in line whose
+  own copy nothing calls becomes its own member, the in-line sites left
+  alone unless the swap changes nothing. Compiler copies with constants
+  filled in call the general function (0x77F520, 0x77F710). Inexact swaps
+  stay in line (ModMultiply's quotient estimate).
+- A constructor that would end aggregate initialization becomes a member
+  (`TooltipBlitStateStruct::Init` 0x6107E0, `ThemeControl::Construct`
+  0x720440); loading constructors are `ConstructNoInit` members;
+  FirewallHelperClass's constructor is constexpr so Instance keeps constant
+  initialization. A field the executable leaves unwritten may be cleared by
+  a member initializer, with a comment (MovieHandle::State).
+- Platform shims: each new Windows call is a `Platform::` function with a
+  steerable handler, doing nothing or giving a fixed answer without one
+  (WaitForVerticalBlank, Create_DIB_Section, Registry_Delete_Key,
+  Get_Window_Text, Create_Solid_Brush, `platform/gdistate`,
+  `platform/dragimage`, `platform/imestatus`, `platform/commbreak`); what
+  a shim cannot give stays zero ("Modelling:", 0x751DD0).
+- Globals used by one function are defined in that function's file
+  (EditPaintText 0xAC1E04, ButtonSliceVariant 0x833684, OptionsSliderNames
+  0x82A248). OwnerDraw element words that hold pointers on the host become
+  named members (ComboDropWindow +0xF4); others go through `Word` and
+  `SetWord` with named offsets (the Edit words +0xF0 to +0xF8).
+- Calling conventions: a thiscall that never reads ECX is a static member;
+  a fastcall returning a cell through ECX returns CellStruct by value;
+  garbage the executable passes becomes a parameter (`alt` in 0x4ACA90); a
+  procedure calling CallWindowProcA on itself calls itself. On 64 bits a
+  WM_COMMAND notification is the HIWORD of the 32-bit wParam.
+- Overruns the default build keeps are modelled by layout: buffers
+  contiguous in frame order (MillerRabin, the hall-of-fame texts) or room
+  for the next global (ComboBoxText +2 for AltDisabledTextColor), with a
+  FIX that bounds them. Where the excess changes nothing a mod can see,
+  the buffer just grows, with no FIX (XMP stack numbers, PlanNavalYard's
+  10,001 facings). Tables that builders rewrite are mutable statics behind
+  const accessors (the Math tables, `TrigTables::AtanStep`).
+- Quirks kept, INI and math: the CC INI name tables lie end to end (Pip
+  0x81B958 through VHPScan 0x81BABC; ArmorTypeNames into Powerups::Effects)
+  and the writers index them by value unchecked, so pip 1 writes "yellow";
+  Build_Atan_Table reads tan entry 1017, moving the atan step from
+  0.024413355 to 0.022735545; Quaternion::Nearest never negates.
+- Quirks kept, keys: MillerRabin rejects 65537 and passes even numbers;
+  IsPrime calls 2 not prime and takes 2144961253 for a prime; PrimeSieve's
+  constructor never sets Divisible; PKey::Generate skips table primes after
+  a draw's first candidate; a modulus of 9 bits or less hangs PKey::Encrypt.
+- Quirks kept, files and maps: LCWPipe's destructor does not flush, so
+  Write_IsoMapPack drops a tail short of 0x2000 bytes; PCX::UnloadFile does
+  not lowercase its key; RampSouthEast claims its north-east end on row
+  `to->X`, not `to->Y`; BuildCornersAround and ApplyCornersAround use cell
+  coordinates as grid indices.
+- Quirks kept, dialogs: Options Network writes the socket and NetID before
+  the port check; a slider thumb past its names reads the next slider's;
+  a check box click turns 1 into 0 and anything else into 1; the combo drop
+  bar is made as "Scrollbar" and falls through as control type 0xB; a
+  button's click comes from whichever button drew last.
+- Corrected: 0x60C0C0 asks for the control id every time; PhoneEntryDialog
+  OK and cancel are ids 1 and 2; the SessionOptionsClass constructor
+  0x697050 sets SuperWeaponsAllowed and MCVRepacks; the timer destructor
+  calls Time_End_Period(1). Seams closed: SliderClass_Assign, the options
+  procedures 0x55FDB0 and 0x560480, SoundControlsDialog 0x6B6300,
+  Input_Name 0x68FBB0 and PCX::BlitMasked 0x6BA690.
+- Open: XMP ExponentMod does not answer 1 for some small primes (32749,
+  65521; 40009 with base 3), so FermatTest, IsPrime and MillerRabin reject
+  them, and the tests pin that. Check it against the executable with an
+  oracle that runs the game's own XMP functions (a mingw loader mapping the
+  image at 0x400000 under Wine, only while the game is closed).
+- Open: `re/text.dis` is misaligned at 0x6163A0 (it starts the function at
+  0x6163A5; objdump shows `sub esp,0x94` at 0x6163A0). The wave-close audit
+  checks its alignment at every function start, and lists FIX comments in a
+  namespace block before a marker so each row can be checked.
+- Open: library rows to recheck. 0x7D68FB is described as __init_numeric
+  but looks like the __init_monetary lconv fill (_get_lc_lconv) from its
+  caller 0x7D6830; 0x7D7EE0, described as part of __strgtold12, is called
+  by 0x7D86D1 with two TBYTE operands, so it is probably fdiv.asm's FDIV
+  routine.
+- Open: the ledger size of 0x60D540 (7,306 bytes) understates its body,
+  which ends at 0x60F313; so do those of 0x610CA0 (to 0x6128FE) and
+  0x6137D0 (to 0x61418F).
+- Open: the movement zone names table (0x81BA88) sits in an anonymous
+  namespace of `ini/cciniclass.cpp`, so `map/mapclass.cpp` keeps its own
+  copy, MapCheckZoneNames; DiplomacyDialog keeps its own control-id tables
+  (0x8391FC to 0x83925C). Export each once if more callers need it.
+- Open: GetStrayStep 0x436E80 answers 0 for a step of 0 where the
+  executable divides by zero (GetBeamWidth inherits it), a deliberate
+  change outside Fixes: move it under a FIX.
+- Smaller follow-ups: WriteHousesList and WriteIntegerList could take
+  ini-list-join-bound; the 0x734330 instantiation could move to
+  `runtime/vectorclass.cpp` beside its siblings; the `xmp.h` comment on
+  Unused_A8F7F8 should say PrimeSieve writes it; `ui/ownerdraw.h` (about
+  line 256) still calls 0x72CBA0 unconverted; the two modem Send_Chat
+  bounds (Copy_Wide, no FIX) want one review; many A and B conversions are
+  unpinned for want of fixtures, and LargestWaterZone 0x583AD0 needs the
+  W10a zone walk fixed first.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are
