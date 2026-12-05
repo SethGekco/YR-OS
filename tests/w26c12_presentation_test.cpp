@@ -1,8 +1,9 @@
 // Wave 26, batch C12: the old (RA2) score screen, LegacyScoreClass::
 // Presentation (0x68CD20, with its part at 0x68E2E0), run whole twice:
-// a player who ranks (the name asked for through the pending seam of
-// 0x68FBB0) and one who does not (TXT_CLICK_CONTINUE and the wait for a
-// key). Expected values by hand from the disassembly.
+// a player who ranks (the name typed through Input_Name, 0x68FBB0,
+// converted by w26c17: "ACE" and Enter fed to the input queue once its
+// cursor blinks) and one who does not (TXT_CLICK_CONTINUE and the wait
+// for a key). Expected values by hand from the disassembly.
 //
 // The stage: the hidden surface says it is 800 x 600 (GetWidth and
 // GetHeight) but has no area, so the screen's corner is (80, 100) and no
@@ -23,7 +24,6 @@
 #include "platform/sleep.h"
 #include "platform/time.h"
 #include "runtime/fixes.h"
-#include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "score/legacyscore.h"
 #include "score/scoreanimclass.h"
@@ -70,10 +70,15 @@ bool Same(RectangleStruct const & a, RectangleStruct const & b)
 }
 
 // The clock: a Sleep moves it one tick and, while KeysOn, puts a key in
-// the input queue (for Wait_For_Key). A run that never ends stops here.
+// the input queue (for Wait_For_Key); while TypeOn, once the name entry's
+// cursor has blinked (LastCursorX set) and the queue is empty, the next
+// key of Typing (10 and a character, or 13). A run that never ends stops
+// here.
 unsigned Now = 0x100000;
 int Sleeps = 0;
 bool KeysOn = false;
+bool TypeOn = false;
+char const * Typing = "ACE\r";
 
 unsigned Clock()
 {
@@ -89,6 +94,16 @@ void Sleep(unsigned)
 	}
 	if (KeysOn && InputManagerClass::Instance != nullptr) {
 		InputManagerClass::Instance->Put_Key_Message(0x0D, false);
+	}
+	InputManagerClass * const input = InputManagerClass::Instance;
+	if (TypeOn && *Typing != 0 && LegacyScoreClass::LastCursorX != 0 && input != nullptr && input->Is_Buffer_Empty()) {
+		char const next = *Typing++;
+		if (next == '\r') {
+			input->Put_Element(13);
+		} else {
+			input->Put_Element(10);
+			input->Put_Element(static_cast<unsigned char>(next));
+		}
 	}
 }
 
@@ -392,22 +407,15 @@ void Run(bool ranks)
 	ScenarioClass::Instance = scenario;
 	int const fonts = ScoreFontClass::InstanceCount;
 
-	int asked = 0;
-	char * askedName = nullptr;
-	int askedX = 0;
-	int askedY = 0;
-	Pending::Handler name(0x68FBB0, [&](LegacyScoreClass *, char * buffer, int x, int y) {
-		++asked;
-		askedName = buffer;
-		askedX = x;
-		askedY = y;
-		std::strcpy(buffer, "ACE");
-	});
-
 	LegacyScoreClass score;
 	KeysOn = !ranks;
+	TypeOn = ranks;
+	Typing = "ACE\r";
+	LegacyScoreClass::LastCursorX = 0;
 	score.Presentation();
 	KeysOn = false;
+	TypeOn = false;
+	int const asked = *Typing == 0 ? 1 : 0;
 
 	int const efficiency = ranks ? 25 : 0;
 	// Line 1 is the old line 0 (90, mission 1) when the player took line
@@ -421,9 +429,14 @@ void Run(bool ranks)
 		// Default: the stray word (0) is beaten, rank 0. Fixes: the first
 		// line scoring below 25 is line 7 (20).
 		int const rank = Fixes::Enabled ? 7 : 0;
-		CheckIs("ranked: the name asked once", asked, 1);
-		Check("ranked: the name at the rank's line", askedName != nullptr && askedX == 87
-			&& askedY == 100 + rank * 16 + 0xF2);
+		CheckIs("ranked: the name typed whole", asked, 1);
+		// Each character typed out at the cursor on the rank's line (X + 7
+		// on), one pixel apart (a glyph of no width and one), as 16-bit
+		// text of one character; the cursor ends past the third.
+		int const line = 100 + rank * 16 + 0xF2;
+		Check("ranked: the name at the rank's line", Typed(stage.Hidden, 87, line, 1, 21)
+			&& Typed(stage.Hidden, 88, line, 1, 21) && Typed(stage.Hidden, 89, line, 1, 21)
+			&& LegacyScoreClass::LastCursorX == 90);
 		for (int i = 0; i < 9; ++i) {
 			char expected[8];
 			std::snprintf(expected, sizeof(expected), "N%d", i < rank ? i : i - 1);
@@ -439,7 +452,7 @@ void Run(bool ranks)
 	} else {
 		// Rank 9 in both builds: the last line (10) is at least 0, so it
 		// loses its score; nothing else changes.
-		CheckIs("unranked: no name asked", asked, 0);
+		CheckIs("unranked: no name asked", LegacyScoreClass::LastCursorX, 0);
 		for (int i = 0; i < 9; ++i) {
 			char expected[8];
 			std::snprintf(expected, sizeof(expected), "N%d", i);

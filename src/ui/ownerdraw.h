@@ -2308,6 +2308,46 @@ extern ColorStruct ButtonDisabledSideOtherColor; // 0xB0FB19  {0x48, 0, 0}
 // drawn.
 std::intptr_t AutoRadioButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
+// The check box's (type 0, BS_AUTOCHECKBOX; wave 26, w26c17,
+// ui/ownerdrawcheckbox.cpp): 0 for every message to a window not in
+// Dialogs. Its element keeps the check (+0xE8, YRpp CheckState) and two
+// bytes choosing the picture (+0xD9 CheckboxUseExtendedArt, +0xDA
+// CheckboxArtVariant). BM_GETCHECK answers the check; BM_SETCHECK keeps
+// wParam and invalidates the window (not erased), 0. WM_LBUTTONDOWN and
+// WM_LBUTTONDBLCLK inside the 18 by 18 box at the client corner turn a
+// check of 1 into 0 and anything else into 1, invalidate the window, play
+// GUICheckboxSound and send the parent WM_COMMAND (the id low, the new
+// check high, the window as lParam), 0; outside it 0. WM_SETFOCUS and
+// WM_KILLFOCUS invalidate the window first; 0x497 takes the check from
+// the control's own BM_GETCHECK; 0x4E5 sets +0xD9 and 0x4E6 +0xDA from
+// lParam (invalidating the window when the new byte differs from +0xDA:
+// for 0x4E5 a quirk); 0x4E7 answers +0xDA. WM_PAINT (unless
+// NeedsControlImage is set) draws the PCX picture c?e_i.pcx (c checked, u
+// not; with +0xD9 cce_i, cce_il, cce_ir or cue_i by the check and +0xDA)
+// at the display rectangle's corner, 18 by 18 (a missing picture is a
+// fault, see FIX CheckBoxNoPicture), blended DisabledOverlayAlpha dark
+// with WS_DISABLED, the text (TextBuffer, the element's font,
+// DisabledTextColor or PrimaryTextColor, style 4) from 0x1A right of the
+// corner to the rectangle's right and bottom, then validates the window,
+// 0. The rest goes to the control's own procedure (DialogProcs; 0
+// without one), its answer answered.
+std::intptr_t CheckBoxButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// The group box's (type 0, BS_GROUPBOX; wave 26, w26c17,
+// ui/ownerdrawgroupbox.cpp): WM_ERASEBKGND answers 1 and WM_NCPAINT 0;
+// every message but WM_PAINT goes to the control's own procedure
+// (DialogProcs; 0 without one). WM_PAINT (0; nothing for a window not in
+// Dialogs): the title (TextBuffer, the empty string without one) in
+// BitFont::Instance and PrimaryTextColor from 10 right of the display
+// rectangle's corner, then two rings of lines: the top through the middle
+// of the element's font's line (LineHeight halved), left and top in
+// BevelLightColor outside and BevelShadowColor inside, bottom and right
+// the other way round, the top broken from 8 right of the corner to the
+// title's width (GetTextDimension in the element's font) and 12 more
+// right of it, the two corners where they meet in the colours' average;
+// the window validated.
+std::intptr_t GroupBoxButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
 // Win32's TCITEMA (0x1C bytes in the executable), TCM_GETITEMA's lParam
 // as SysTabHandlerProc fills it: Mask 1 (TCIF_TEXT), Text and TextMax
 // set, the rest zero.

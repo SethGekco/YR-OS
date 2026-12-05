@@ -1,10 +1,1 @@
 address	size	name	callers	callee_count	callees_converted	class	callees_pending	seam
-0x68fbb0	400	LegacyScoreClass::Input_Name(char *, int, int) (?)	2	10	9	LegacyScoreClass	0	pending
-0x6ba690	1441	PCX::BlitMasked(RectangleStruct const *, Surface *, BSurface *, BSurface *, BytePalette *, int, int, int) (?)	1	0	0	PCX	0	pending
-0x6163a0	1393	OwnerDraw::CheckBoxButtonHandler	0	6	5	OwnerDraw	0	
-0x61e700	1428	OwnerDraw::GroupBoxButtonHandler	0	5	4	OwnerDraw	0	
-0x657da0	1413	FUN_00657da0	0	9	9		0	
-0x68fd40	660	FUN_0068fd40	0	10	9		0	
-0x6b3cd0	393	FUN_006b3cd0	0	4	3		0	
-0x6b8f00	1100	FUN_006b8f00	0	0	0		0	
-0x6db210	1036	FUN_006db210	0	6	6		0	

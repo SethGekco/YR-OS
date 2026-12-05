@@ -884,6 +884,23 @@ public:
 	// `clip`. Nothing calls it. Named by behavior.
 	static void DrawObjectExtras(ObjectClass * object, RectangleStruct const * clip);
 
+	// (?) 0x6DB210 (wave 26, w26c18; tactical/tacticaloccupation.cpp): the
+	// cells' and objects' occupier links drawn on DSurface::Temp, for
+	// debugging. Over every cell of the map (the cell walk): with a
+	// FirstObject, a yellow (RGB_To_Int 255, 255, 0, in line) 3-by-3
+	// square at the cell's centre on the view (GetCellCoords, CoordsToScreen
+	// less TacticalPos, the square 1 up and left; slot 4 with
+	// DSurface::ViewBounds) and a yellow line (slot 11) from that point to
+	// the object's (slot 18 on it, the same way); with an AltObject, the
+	// same in cyan (0, 255, 255) from the point 60 higher (the bridge).
+	// Then for every object in the fourth notification list
+	// (PointerExpiredNotification::NotifyInvalid_A8E360, the count read
+	// once, last first) with a NextObject, a magenta (255, 0, 255) line
+	// from the object's point to the next one's (CoordsToClient, its answer
+	// dropped). Nothing is cut to the view but by the surface's slots.
+	// Nothing calls it. Named by behavior.
+	void DrawOccupierLinks();
+
 	// (?) 0x6DB620 (wave 26, w26c08; tactical/tacticaloccupation.cpp): a
 	// picture of the cells' occupation, for debugging. Over every cell of
 	// the map (the cell walk) whose tile rectangle (CellClass::GetTileRect)

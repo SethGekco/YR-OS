@@ -526,8 +526,8 @@ void UndoCorners();
 // of it, may not be reshaped with units on it (CanReshapeOccupied, the
 // first that fails ends the test). The four corners of `cell` (its own
 // and those one east, south east and south) get unknown_06, which lets a
-// forced spread move them. Named by behavior; its one caller (0x6B3CD0)
-// is not converted.
+// forced spread move them. Named by behavior; its one caller is
+// MoveCornersAround (0x6B3CD0).
 void BuildCornersAround(bool flag, CellStruct cell);
 // (?) The corner grid laid onto the live map round `cell` (0x6B2F30, a
 // __fastcall: `flag` in CL, handed to CanReshapeOccupied in DL and not
@@ -546,7 +546,8 @@ void BuildCornersAround(bool flag, CellStruct cell);
 // null), the joined rectangle redrawn (quirk: only its Y moved into the
 // view) and every cell one round the radar-told cells' box gets its
 // transitions again (SetupLAT), one that changed redrawn. Always true. Its
-// caller 0x6B3CD0 moves the corners first. Named by behavior.
+// caller MoveCornersAround (0x6B3CD0) moves the corners first. Named by
+// behavior.
 bool ApplyCornersAround(bool flag, CellStruct cell);
 
 // (?) Whether the hills may reshape `cell` (0x6B2520, a thiscall on the
@@ -587,6 +588,16 @@ bool SpreadCorner(int x, int y, int direction, bool force);
 // `direction` in ECX, `force` in DL); a locked corner or a failed spread
 // takes the whole move back (CornerUndo) and gives false.
 bool MoveCorners(CellStruct cell, unsigned mask, int direction, bool force);
+// (?) A one-cell reshape round `cell` (0x6B3CD0, `direction` in ECX,
+// `force` in DL, ret 8; nothing calls it): CornerUndo emptied, the grid
+// made again round the cell (BuildCornersAround), the corners of `cell` in
+// `mask` moved a level up (`direction` 1) or down (-1) as MoveCorners
+// moves them (heights kept within 0 .. 180, each spread) but: a locked
+// corner fails only when not forced (a forced one moves), and a failure
+// frees the grid (Corners null) and gives false without taking the move
+// back. Then the grid laid onto the map round the cell
+// (ApplyCornersAround) and its answer given. Named by behavior.
+bool MoveCornersAround(CellStruct cell, unsigned mask, int direction, bool force);
 // (?) The cells with a changed corner reshaped from the grid (0x6B3850):
 // those whose corners lie within a level (and that may be reshaped) take
 // the lowest corner's level and the matching slope and ramp tile; then the

@@ -282,30 +282,100 @@ void TestGreenFrame()
 
 // ---- 0x621D30
 
-std::vector<std::string> Blits;
+// The border's pieces drawn by the converted PCX::BlitMasked (0x6BA690,
+// w26c18): bits_i.pcx 80 x 12, 8-bit, columns 10k .. 10k + 9 of colour
+// k + 1; bits_a.pcx 80 x 12, every mask byte 255. Each tile {x, y, 10,
+// 12} then shows its column's colour (the palette as Warm_Palette left
+// it, packed 5-6-5) blended at 255: per channel (c * 255) >> 8 kept to the
+// mask (blue not), a small model of the blend.
+unsigned short Blend255(unsigned short color)
+{
+	unsigned const r = ((0xF800u & color) * 255 >> 8) & 0xF800u;
+	unsigned const g = ((0x07E0u & color) * 255 >> 8) & 0x07E0u;
+	unsigned const b = (0x001Fu & color) * 255 >> 8;
+	return static_cast<unsigned short>(r | g | b);
+}
+
+unsigned short Packed565(ColorStruct const & c)
+{
+	return static_cast<unsigned short>(((c.R >> 3) << 11) | ((c.G >> 2) << 5) | (c.B >> 3));
+}
 
 void TestBitsBorder()
 {
-	Pending::Install(0x6BA690, [](PCX *, RectangleStruct const * rect, Surface *, BSurface * image, BSurface * alpha,
-								   BytePalette * palette, int a, int column, int b) -> int {
-		Blits.push_back(Box(rect) + " " + std::to_string(column) + " " + std::to_string(a) + std::to_string(b)
-			+ (image == nullptr && alpha == nullptr && palette != nullptr ? "" : " ?"));
-		return 1;
-	});
+	Set565();
+	unsigned short const savedRed = OwnerDraw::ColorShiftRed;
+	unsigned short const savedGreen = OwnerDraw::ColorShiftGreen;
+	unsigned short const savedBlue = OwnerDraw::ColorShiftBlue;
+	OwnerDraw::ColorShiftRed = 0xF800;
+	OwnerDraw::ColorShiftGreen = 0x07E0;
+	OwnerDraw::ColorShiftBlue = 0x001F;
+	BSurface picture(80, 12, 1, nullptr);
+	BSurface mask(80, 12, 1, nullptr);
+	unsigned char * const pixels = static_cast<unsigned char *>(picture.Lock(0, 0));
+	unsigned char * const weights = static_cast<unsigned char *>(mask.Lock(0, 0));
+	for (int y = 0; y < 12; ++y) {
+		for (int x = 0; x < 80; ++x) {
+			pixels[y * 80 + x] = static_cast<unsigned char>(x / 10 + 1);
+			weights[y * 80 + x] = 255;
+		}
+	}
+	picture.Unlock();
+	mask.Unlock();
+	PCX::Entry image;
+	image.Surface = &picture;
+	for (int k = 0; k < 9; ++k) {
+		image.Palette[k] = ColorStruct{static_cast<unsigned char>(40 + 20 * k), static_cast<unsigned char>(200 - 20 * k),
+			static_cast<unsigned char>(16 * k)};
+	}
+	PCX::Entry alpha;
+	alpha.Surface = &mask;
+	PCX::Instance.Pictures.Insert(Wstring("bits_i.pcx"), image);
+	PCX::Instance.Pictures.Insert(Wstring("bits_a.pcx"), alpha);
+	BytePalette warm = image.Palette;
+	PCX::Warm_Palette(warm);
+
 	CRT_srand(1);
-	LogSurface surface("s");
+	BSurface surface(200, 100);
+	surface.Fill(0);
 	RectangleStruct const rect{100, 50, 75, 40};
 	OwnerDraw::DrawBitsBorder(&rect, &surface);
 	// rand % 8 for 41, 18467, 6334, 26500, 19169, 15724, 11478, 29358,
-	// 26962, 24464, 5705, 28145, 23281, 16827: 1 3 6 4 1 4 6 6 2 0 1 1 1 3.
-	std::vector<std::string> const expected{
-		"100,51,10,12 10 00", "100,74,10,12 30 00", "110,51,10,12 60 00", "110,74,10,12 40 00",
-		"120,51,10,12 10 00", "120,74,10,12 40 00", "130,51,10,12 60 00", "130,74,10,12 60 00",
-		"140,51,10,12 20 00", "140,74,10,12 0 00", "150,51,10,12 10 00", "150,74,10,12 10 00",
-		"170,51,10,12 10 00", "170,74,10,12 30 00",
-	};
-	Check("bits border: seven pairs, a gap after the sixth", Blits == expected);
-	Pending::Remove(0x6BA690);
+	// 26962, 24464, 5705, 28145, 23281, 16827: 1 3 6 4 1 4 6 6 2 0 1 1 1 3;
+	// seven pairs at x 100 .. 150 and 170 (a gap after the sixth), y 51
+	// and 74.
+	int const columns[14] = {1, 3, 6, 4, 1, 4, 6, 6, 2, 0, 1, 1, 1, 3};
+	int const xs[7] = {100, 110, 120, 130, 140, 150, 170};
+	unsigned short const * const bits = static_cast<unsigned short const *>(surface.Lock(0, 0));
+	bool tiles = true;
+	for (int pair = 0; pair < 7; ++pair) {
+		for (int half = 0; half < 2; ++half) {
+			int const y = half == 0 ? 51 : 74;
+			unsigned short const expected = Blend255(Packed565(warm[columns[pair * 2 + half] + 1]));
+			for (int dy = 0; dy < 12; ++dy) {
+				for (int dx = 0; dx < 10; ++dx) {
+					tiles = tiles && bits[(y + dy) * 200 + xs[pair] + dx] == expected;
+				}
+			}
+		}
+	}
+	Check("bits border: fourteen tiles of their columns' colours", tiles);
+	bool gap = true;
+	for (int dy = 0; dy < 40; ++dy) {
+		for (int dx = 0; dx < 10; ++dx) {
+			gap = gap && bits[(50 + dy) * 200 + 160 + dx] == 0;
+		}
+	}
+	Check("bits border: the gap after the sixth pair", gap && bits[50 * 200 + 100] == 0 && bits[63 * 200 + 105] == 0
+		&& bits[86 * 200 + 105] == 0 && bits[60 * 200 + 180] == 0);
+	surface.Unlock();
+
+	PCX::Entry out;
+	PCX::Instance.Pictures.Remove(Wstring("bits_i.pcx"), &out);
+	PCX::Instance.Pictures.Remove(Wstring("bits_a.pcx"), &out);
+	OwnerDraw::ColorShiftRed = savedRed;
+	OwnerDraw::ColorShiftGreen = savedGreen;
+	OwnerDraw::ColorShiftBlue = savedBlue;
 }
 
 // ---- 0x623170

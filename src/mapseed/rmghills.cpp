@@ -523,6 +523,48 @@ bool RMG::SpreadCorner(int x, int y, int direction, bool force)
 	return true;
 }
 
+// gamemd 0x6B3CD0 RMG::MoveCornersAround(CellStruct, unsigned, int, bool) (?)
+bool RMG::MoveCornersAround(CellStruct cell, unsigned mask, int direction, bool force)
+{
+	CornerUndo.Clear(); // in line
+	BuildCornersAround(force, cell); // 0x6B2700, `force` in CL
+	// The mask's corner order (top, right, bottom, left) turned into the
+	// grid's (row by row: top, right, left, bottom), as MoveCorners does.
+	unsigned const rows = ((mask >> 1) & 4) | ((mask & 4) << 1) | (mask & 3);
+	int const left = cell.X - CornerLeft;
+	int const top = cell.Y - CornerTop;
+	unsigned bit = 1;
+	for (int y = top; y < top + 2; ++y) {
+		for (int x = left; x < left + 2; ++x, bit <<= 1) {
+			if ((bit & rows) == 0) {
+				continue;
+			}
+			RMGCornerStruct & corner = CornerAt(x, y);
+			// Unlike MoveCorners: a locked corner fails the move only
+			// when not forced (a forced one is moved too), a failure
+			// frees the grid without taking the move back, and nothing
+			// is listed for Undo here.
+			if (corner.Locked && !force) {
+				delete[] Corners; // 0x7C8B3D
+				Corners = nullptr;
+				return false;
+			}
+			int const height = corner.Height + direction * 15;
+			corner.Height = height;
+			if (height < 0 || height > 180) {
+				corner.Height = height - direction * 15; // out of range: back
+			}
+			corner.Changed = true;
+			if (!SpreadCorner(x, y, direction, force) && !force) { // 0x6B3A80
+				delete[] Corners;
+				Corners = nullptr;
+				return false;
+			}
+		}
+	}
+	return ApplyCornersAround(force, cell); // 0x6B2F30, `force` in CL
+}
+
 // gamemd 0x6B3E60 RMG::MoveCorners(CellStruct, unsigned, int, bool) (?)
 bool RMG::MoveCorners(CellStruct cell, unsigned mask, int direction, bool force)
 {

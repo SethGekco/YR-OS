@@ -73,8 +73,25 @@ public:
 	// Named by behavior.
 	void Presentation();
 
-	// (?) The hall of fame's name entry (0x68FBB0): typed into `name`,
-	// the cursor at (`x`, `y`). Named by behavior.
+	// (?) The hall of fame's name entry (0x68FBB0, with its part at
+	// 0x68FD40): typed into `name` from its start, the cursor from (`x`,
+	// `y`), until a key gives 13 (Enter). Each round: Wait_For_Focus's
+	// work, then when a key waits (InputManagerClass Check, Get,
+	// Key_Character) the game's callback and, with the cursor at x + 0x5A
+	// or beyond, the rest of the queue dropped. Backspace (8): at x + 0x54
+	// or beyond with a character other than a space under the cursor that
+	// character is erased and a space typed in its place; otherwise the
+	// last character is taken back (the cursor moves back its width and
+	// one, its cell erased, the byte cleared, Play_Sound("Back")). A
+	// character from 0x20 on (and that space) is typed while the cursor
+	// plus Font's Width stays within x + 0x5A: what stands under the
+	// cursor erased first when the character's width and one reach x +
+	// 0x54, the byte and a NUL written, a ScorePrintClass of it at the
+	// cursor (the narrow text read as 16-bit characters: quirk kept),
+	// Play_Sound("Type"), and below x + 0x57 the cursor moved on by the
+	// width and one (from there on each character replaces the last). An
+	// erased cell is 16 rows from y + 1, put back from Work on Hidden and
+	// Alternate. Then Blink_Cursor and Delay(1). Named by behavior.
 	void Input_Name(char * name, int x, int y);
 
 	// The bar graph of two counts (the RA2 screen's casualties and

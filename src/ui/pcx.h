@@ -151,13 +151,27 @@ public:
 	// written past it (see FIX PCXBlitBound).
 	bool BlitToSurface(RectangleStruct const * rect, Surface * dest, Surface * source, unsigned short key);
 
-	// (?) A part of `image` drawn at `rect` on `dest` through the mask
-	// `alpha` with `palette` (0x6BA690, a thiscall on PCX::Instance with
-	// eight stack arguments; its one caller, DrawBitsBorder, gives 0, the
-	// part's left column and 0 last). Not converted: a seam (wave 26).
+	// (?) A part of `image` blended at `rect` onto the 16-bit `dest`
+	// through the 8-bit mask `alpha` (0x6BA690, a thiscall on
+	// PCX::Instance with eight stack arguments, `this` not read; its one
+	// caller, DrawBitsBorder, gives 0, the part's left column and 0
+	// last). The part: the picture cut to the rectangle's size (with
+	// `center` centred, the odd pixel cut at the left and top, else cut
+	// at the right and bottom; a smaller picture centred in the
+	// rectangle with `center`), slid to start at `sourceX` / `sourceY`
+	// when those are further on. `dest`, `image` and `alpha` are locked
+	// (slot 23; false when `dest`'s or the picture's lock fails, `dest`
+	// unlocked again for the picture's; the mask's not checked, see FIX
+	// PCXMaskLock) and unlocked (slot 24) after. The picture is 16-bit
+	// without `palette`, else 8-bit through `palette` packed for the
+	// display; its pitch (in pixels) steps the mask as well. Each pixel
+	// whose mask byte w is not 0 becomes, per channel (OwnerDraw's
+	// ColorShift masks), (colour * w + old * (255 - w)) >> 8, red and
+	// green kept to their masks (BlendAlpha and BlendInverse stored).
+	// True after. Unchecked writes and reads: see FIX PCXMaskBound.
 	// Named by behavior.
-	int BlitMasked(RectangleStruct const * rect, Surface * dest, BSurface * image, BSurface * alpha,
-		BytePalette * palette, int unknown1, int sourceX, int unknown2);
+	bool BlitMasked(RectangleStruct const * rect, Surface * dest, BSurface * image, BSurface * alpha,
+		BytePalette * palette, int center, int sourceX, int sourceY);
 
 	// (?) GetSurface's static copy of the entry found (0xB0B948, guarded
 	// by bit 0 of 0xB0B930, its destructor registered with atexit). Named

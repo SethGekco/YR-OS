@@ -172,7 +172,7 @@ start	end	bytes	after	name	status
 0x61538b	0x615390	5	0x614b30	OwnerDraw::NewEditHandler(HWND, UINT, WPARAM, LPARAM)	verified
 0x6153c2	0x6153e0	21	0x615390	OwnerDraw::NewEditHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x614B30)	verified
 0x616301	0x6163a0	159	0x6153e0	OwnerDraw::StaticHandler(HWND, UINT, WPARAM, LPARAM)	verified
-0x616911	0x616980	104	0x6163a0	OwnerDraw::CheckBoxButtonHandler	pseudocode
+0x616911	0x616980	104	0x6163a0	OwnerDraw::CheckBoxButtonHandler(HWND, UINT, WPARAM, LPARAM)	verified
 0x618bb4	0x618d40	393	0x617250	OwnerDraw::ComboBoxHandler(HWND, UINT, WPARAM, LPARAM)	verified
 0x619e7e	0x619e80	2	0x618d40	OwnerDraw::ListBoxHandler(HWND, UINT, WPARAM, LPARAM)	verified
 0x61b52e	0x61b530	2	0x618d40	OwnerDraw::ListBoxHandler(HWND, UINT, WPARAM, LPARAM)	verified

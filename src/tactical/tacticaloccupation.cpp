@@ -9,6 +9,73 @@
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
+#include "object/objectclass.h"
+#include "object/pointerexpirednotification.h"
+
+// gamemd 0x6DB210 TacticalClass::DrawOccupierLinks() (?)
+void TacticalClass::DrawOccupierLinks()
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset(); // 0x578350
+	CellClass * cell = map.CellIteratorNext(); // 0x578290
+	// RGB_To_Int (0x4355D0) in line, three times.
+	unsigned const yellow = Drawing::RGB_To_Int(0xFF, 0xFF, 0);  // 0x8A0DD0 .. 0x8A0DE4
+	unsigned const magenta = Drawing::RGB_To_Int(0xFF, 0, 0xFF);
+	unsigned const cyan = Drawing::RGB_To_Int(0, 0xFF, 0xFF);
+	while (cell != nullptr) {
+		if (ObjectClass * const first = cell->FirstObject) { // +0xE4
+			CoordStruct centre;
+			cell->GetCellCoords(&centre); // 0x480A30
+			Point2D screen;
+			CoordsToScreen(&screen, &centre); // 0x6D1F10
+			Point2D const at{screen.X - TacticalPos.X, screen.Y - TacticalPos.Y}; // +0xB0, +0xB4
+			CoordStruct where;
+			first->GetCoords(&where); // slot 18
+			Point2D objectScreen;
+			CoordsToScreen(&objectScreen, &where);
+			Point2D const object{objectScreen.X - TacticalPos.X, objectScreen.Y - TacticalPos.Y};
+			RectangleStruct const square{at.X - 1, at.Y - 1, 3, 3};
+			DSurface::Temp->FillRectEx(DSurface::ViewBounds, square, yellow); // 0x887314 slot 4; 0x886FA0
+			DSurface::Temp->DrawLineEx(&DSurface::ViewBounds, &at, &object, yellow); // slot 11
+		}
+		if (ObjectClass * const alt = cell->AltObject) { // +0xE8
+			CoordStruct centre;
+			cell->GetCellCoords(&centre);
+			Point2D screen;
+			CoordsToScreen(&screen, &centre);
+			// The bridge's point: 60 pixels up.
+			Point2D const at{screen.X - TacticalPos.X, screen.Y - TacticalPos.Y - 60};
+			CoordStruct where;
+			alt->GetCoords(&where);
+			Point2D object;
+			CoordsToScreen(&object, &where);
+			object -= TacticalPos; // 0x6DC4C0
+			RectangleStruct const square{at.X - 1, at.Y - 1, 3, 3};
+			DSurface::Temp->FillRectEx(DSurface::ViewBounds, square, cyan);
+			DSurface::Temp->DrawLineEx(&DSurface::ViewBounds, &at, &object, cyan);
+		}
+		cell = map.CellIteratorNext();
+	}
+	// Every object's link to the next one on its cell, the list's count
+	// read once and its items each round, from the last.
+	DynamicVectorClass<AbstractClass *> const & objects = PointerExpiredNotification::NotifyInvalid_A8E360.Array; // 0xA8E360
+	for (int i = objects.Count - 1; i >= 0; --i) { // 0xA8E370
+		ObjectClass * const object = static_cast<ObjectClass *>(objects.Items[i]); // 0xA8E364
+		if (object->NextObject == nullptr) { // +0x30
+			continue;
+		}
+		CoordStruct where;
+		object->GetCoords(&where);
+		Point2D at;
+		CoordsToScreen(&at, &where);
+		at -= TacticalPos;
+		CoordStruct nextWhere;
+		object->NextObject->GetCoords(&nextWhere);
+		Point2D next;
+		CoordsToClient(&nextWhere, &next); // 0x6D2140, its answer dropped
+		DSurface::Temp->DrawLineEx(&DSurface::ViewBounds, &at, &next, magenta);
+	}
+}
 
 // gamemd 0x6DB620 TacticalClass::DrawOccupationFlags() (?)
 // gamemd 0x6DB6D0 TacticalClass::DrawOccupationFlags() (?) (no function starts there: part of 0x6DB620)

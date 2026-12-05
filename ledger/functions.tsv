@@ -11077,7 +11077,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x614b30	1953	OwnerDraw::NewEditHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawnewedit.cpp	16	0x6208f0 0x6214b0 0x623880 0x735090 0x775690 0x7781b0 0x7b6ae0 0x7b7040 0x7b7100 0x7b71b0 0x7b72f0 0x7b7600 0x7b78d0 0x7ca405 0x7ca422 0x7ca8c6	
 0x615390	50	OwnerDraw::NewEditHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x614B30)	verified	src/ui/ownerdrawnewedit.cpp	11	0x4068e0 0x43ad00 0x4aed70 0x5c07d0 0x6033f0 0x621040 0x6ba580 0x750920 0x775690 0x7c8b3d 0x7ca405	
 0x6153e0	3873	OwnerDraw::StaticHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawstatic.cpp	11	0x4068e0 0x43ad00 0x4aed70 0x5c07d0 0x6033f0 0x621040 0x6ba580 0x750920 0x775690 0x7c8b3d 0x7ca405	
-0x6163a0	1393	OwnerDraw::CheckBoxButtonHandler	pseudocode		6	0x621040 0x621b80 0x6ba140 0x750920 0x775690 0x7c8ef4	
+0x6163a0	1393	OwnerDraw::CheckBoxButtonHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawcheckbox.cpp	6	0x621040 0x621b80 0x6ba140 0x750920 0x775690 0x7c8ef4	
 0x616980	2254	OwnerDraw::AutoRadioButtonHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawradio.cpp	8	0x43ad00 0x621040 0x621b80 0x6ba140 0x6ba3e0 0x750920 0x775690 0x7c8ef4	
 0x617250	6500	OwnerDraw::ComboBoxHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawcombobox.cpp	32	0x433ed0 0x43ad00 0x53e3c0 0x620720 0x6208f0 0x621040 0x6214b0 0x621b80 0x623340 0x623460 0x6234b0 0x623560 0x624480 0x624ca0 0x624fc0 0x72a9e0 0x735060 0x735090 0x7350c0 0x750920 0x775690 0x7b66c0 0x7b6760 0x7c8b3d 0x7c8d20 0x7ca405 0x7ca422 0x7ca45f 0x7ca489 0x7ca650 0x7dd0f8 0x7dde80	
 0x618d40	10536	OwnerDraw::ListBoxHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawlistbox.cpp	44	0x433cf0 0x53e420 0x60f9a0 0x6208f0 0x6211d0 0x6214b0 0x6217e0 0x6233a0 0x623460 0x623560 0x623610 0x624460 0x6244e0 0x6247d0 0x624810 0x6248a0 0x624c80 0x625070 0x6253b0 0x625440 0x6254d0 0x625560 0x6255f0 0x625780 0x625830 0x625a20 0x6ba580 0x735060 0x735090 0x7350c0 0x750920 0x775690 0x7b66c0 0x7b6760 0x7b7100 0x7c8b3d 0x7ca090 0x7ca405 0x7ca422 0x7ca45f 0x7ca489 0x7ca650 0x7dd0f8 0x7dde80	
@@ -11089,7 +11089,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x61d513	190	OwnerDraw::ScrollBarHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x61C690)	verified	src/ui/ownerdrawscrollbar.cpp	0		
 0x61d6d0	638	OwnerDraw::ProgressHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawprogress.cpp	3	0x43ad00 0x6217e0 0x775690	
 0x61d950	3489	OwnerDraw::TrackBarHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawtrackbar.cpp	9	0x43ad00 0x6208f0 0x621040 0x621b80 0x6ba140 0x6ba3e0 0x750920 0x775690 0x7ca564	
-0x61e700	1428	OwnerDraw::GroupBoxButtonHandler	pseudocode		5	0x433cf0 0x6211d0 0x624760 0x775690 0x7ca405	
+0x61e700	1428	OwnerDraw::GroupBoxButtonHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawgroupbox.cpp	5	0x433cf0 0x6211d0 0x624760 0x775690 0x7ca405	
 0x61eca0	716	OwnerDraw::HotkeyHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawhotkey.cpp	6	0x43ad00 0x61ef70 0x6208f0 0x620f60 0x775690 0x7ca405	
 0x61ef70	535	UI::GetKeyboardKeyString(unsigned short, wchar_t *)	verified	src/ui/ui.cpp	1	0x7ca564	
 0x61f190	118	InitUIColorShifts()	verified	src/ui/ownerdrawpaint.cpp	6	0x4bbc30 0x4bbc40 0x4bbc50 0x4bbc60 0x4bbc70 0x4bbc80	
@@ -12169,7 +12169,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6578f0	225	RadarClass::UpdateTransmission() (?)	verified	src/radar/radarclass.cpp	13	0x406060 0x4060f0 0x408390 0x408410 0x55af40 0x5bf580 0x656cb0 0x750920 0x752370 0x752480 0x7532a0 0x753570 0x753580	
 0x6579e0	764	RadarClass::UpdateMovie() (?)	verified	src/radar/radarpanels.cpp	12	0x406060 0x4060f0 0x4068e0 0x4aed70 0x55af40 0x5bf530 0x656cb0 0x684060 0x684180 0x72f510 0x750920 0x7529e0	
 0x657ce0	178	RadarClass::sub_657CE0()	verified	src/radar/radarclass.cpp	2	0x655c50 0x656150	
-0x657da0	1413	FUN_00657da0	pseudocode		9	0x4e3320 0x4f9a50 0x50b730 0x603db0 0x603dd0 0x622b50 0x658640 0x731840 0x7b7140	
+0x657da0	1413	DiplomacyDialog::Procedure(void *, unsigned, std::uintptr_t, std::intptr_t) (?)	verified	src/ui/specialdialog.cpp	9	0x4e3320 0x4f9a50 0x50b730 0x603db0 0x603dd0 0x622b50 0x658640 0x731840 0x7b7140	
 0x658330	775	RadarClass::Refresh_Diplomacy_Row(void *, int, HouseClass *) (?)	verified	src/radar/radarpanels.cpp	9	0x4e3320 0x4e3560 0x4f9a50 0x517440 0x603d30 0x603dd0 0x68ca50 0x7ca489 0x7ca564	
 0x658640	141	RadarClass::Refresh_Diplomacy_Dialog(void *) (?)	verified	src/radar/radarpanels.cpp	2	0x50b6f0 0x658330	
 0x6586d0	150	DiplomacyDialog::Run() (?)	verified	src/ui/specialdialog.cpp	6	0x4f42f0 0x54f720 0x622650 0x622720 0x622800 0x623120	
@@ -12993,8 +12993,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x68f8a0	270	LegacyScoreClass::Print_Money() (?)	converted	src/score/legacyscore.cpp	3	0x690160 0x6c8c40 0x7c8ef4	
 0x68f9b0	337	LegacyScoreClass::Print_Time(unsigned int) (?)	converted	src/score/legacyscore.cpp	3	0x690160 0x6c8c40 0x7ca564	
 0x68fb10	147	LegacyScoreClass::Print_Number(Surface *, WideChar const *, int, int, int, int) (?)	verified	src/score/legacyscore.cpp	1	0x7ca564	
-0x68fbb0	400	LegacyScoreClass::Input_Name(char *, int, int) (?)	pseudocode	src/score/legacyscore.cpp	10	0x407000 0x48d080 0x54f000 0x54f050 0x54f530 0x5d4d50 0x68ffe0 0x690160 0x6c8c40 0x7c8d20	pending
-0x68fd40	660	FUN_0068fd40	pseudocode		10	0x407000 0x48d080 0x54f000 0x54f050 0x54f530 0x5d4d50 0x68ffe0 0x690160 0x6c8c40 0x7c8d20	
+0x68fbb0	400	LegacyScoreClass::Input_Name(char *, int, int) (?)	verified	src/score/legacyscore.cpp	10	0x407000 0x48d080 0x54f000 0x54f050 0x54f530 0x5d4d50 0x68ffe0 0x690160 0x6c8c40 0x7c8d20	
+0x68fd40	660	LegacyScoreClass::Input_Name(char *, int, int) (?) (no function starts there: part of 0x68FBB0)	verified	src/score/legacyscore.cpp	10	0x407000 0x48d080 0x54f000 0x54f050 0x54f530 0x5d4d50 0x68ffe0 0x690160 0x6c8c40 0x7c8d20	
 0x68ffe0	355	LegacyScoreClass::Blink_Cursor(int, int) (?)	verified	src/score/legacyscore.cpp	2	0x6c8c40 0x7c978a	
 0x690150	1	LegacyScoreClass::Blink_Cursor timer exit routine (?)	verified	src/score/legacyscore.cpp	0		
 0x690160	512	LegacyScoreClass::Delay(int) (?)	verified	src/score/legacyscore.cpp	4	0x48d080 0x5d4d50 0x690360 0x6c8c40	
@@ -13685,7 +13685,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6b2f30	2327	RMG::ApplyCornersAround(bool, CellStruct) (?)	verified	src/mapseed/rmghills.cpp	11	0x47ca80 0x47d2b0 0x47ff80 0x486c50 0x4d0440 0x5657a0 0x588960 0x6551c0 0x6b25c0 0x6d2790 0x7c8b3d	
 0x6b3850	557	RMG::ApplyCorners() (?)	converted	src/mapseed/rmghills.cpp	4	0x578290 0x578350 0x58c2a0 0x7c8b3d	
 0x6b3a80	587	RMG::SpreadCorner(int, int, int, bool) (?)	converted	src/mapseed/rmghills.cpp	0		
-0x6b3cd0	393	FUN_006b3cd0	pseudocode		4	0x6b2700 0x6b2f30 0x6b3a80 0x7c8b3d	
+0x6b3cd0	393	RMG::MoveCornersAround(CellStruct, unsigned, int, bool) (?)	verified	src/mapseed/rmghills.cpp	4	0x6b2700 0x6b2f30 0x6b3a80 0x7c8b3d	
 0x6b3e60	669	RMG::MoveCorners(CellStruct, unsigned, int, bool) (?)	converted	src/mapseed/rmghills.cpp	2	0x6b3a80 0x7c8b3d	
 0x6b4100	306	RMG::CornerBase(CellClass const *) (?)	converted	src/mapseed/rmghills.cpp	1	0x58c2a0	
 0x6b4240	365	RMG::CornerMask(CellClass const *, int) (?)	converted	src/mapseed/rmghills.cpp	0		
@@ -13851,7 +13851,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6b8b30	368	ScenarioFlags::Write(unsigned const &, INIClass &) (?)	verified	src/scenario/readscenario.cpp	1	0x529560	
 0x6b8ca0	574	ScenarioFlags::Read(unsigned &, INIClass &) (?)	verified	src/scenario/readscenario.cpp	2	0x526b00 0x5295f0	
 0x6b8ee0	23	FUN_006b8ee0	converted	src/game/initialvalues.h	0		
-0x6b8f00	1100	FUN_006b8f00	pseudocode		0		
+0x6b8f00	1100	RotatedBlit::Draw(Surface *, RotatedBlit::Image const *, Point2D const *, int, int) (?)	verified	src/graphics/rotatedblit.cpp	0		
 0x6b9350	23	FUN_006b9350	converted	src/game/initialvalues.h	0		
 0x6b9370	112	PCX::Warm_Color(int, int, int) (?)	verified	src/ui/pcx.cpp	0		
 0x6b93e0	101	PCX::Warm_Palette(BytePalette &) (?)	verified	src/ui/pcx.cpp	0		
@@ -13867,7 +13867,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6ba3e0	408	PCX::TileToSurface(RectangleStruct const *, Surface *, Surface *, int, int) (?)	verified	src/ui/pcxbitmap.cpp	0		
 0x6ba580	250	PCX::BlitToSurface(RectangleStruct*, DSurface*, BSurface*, WORD)	verified	src/ui/pcx.cpp	0		
 0x6ba680	5	UpperStubs::False3(int, int, int) (?)	verified	src/runtime/upperstubs.cpp	0		
-0x6ba690	1441	PCX::BlitMasked(RectangleStruct const *, Surface *, BSurface *, BSurface *, BytePalette *, int, int, int) (?)	pseudocode	src/ui/pcx.cpp	0		pending
+0x6ba690	1441	PCX::BlitMasked(RectangleStruct const *, Surface *, BSurface *, BSurface *, BytePalette *, int, int, int) (?)	verified	src/ui/pcx.cpp	0		
 0x6bac40	684	Dictionary<Wstring, PCX::Entry>::Remove(Wstring const &, PCX::Entry *) (?)	verified	src/ui/pcx.cpp	3	0x7b46f0 0x7b4780 0x7c8b3d	
 0x6baef0	174	Dictionary<Wstring, PCX::Entry>::Shrink() (?)	verified	src/ui/pcx.cpp	1	0x7c8b3d	
 0x6bafa0	162	Dictionary<Wstring, PCX::Entry>::Expand() (?)	verified	src/ui/pcx.cpp	1	0x7c8b3d	
@@ -14796,7 +14796,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6da980	70	Drawing::ClearDirtyAreas() (?)	verified	src/drawing/drawing.cpp	0		
 0x6da9d0	910	TacticalClass::DrawRallyPoints(bool) (?)	verified	src/tactical/tacticaldraw.cpp	7	0x565730 0x578080 0x6d1eb0 0x6d1f10 0x6d20e0 0x6dc4c0 0x7bc2b0	
 0x6dad60	1199	TacticalClass::DrawWaypoints(bool) (?)	verified	src/tactical/tacticalrender.cpp	16	0x4a6010 0x4aea20 0x4aed70 0x504740 0x586360 0x5b40b0 0x5be970 0x5be990 0x6d1eb0 0x6d20e0 0x6dc4c0 0x763980 0x763ba0 0x7bc2b0 0x7c5f00 0x7ca564	
-0x6db210	1036	FUN_006db210	pseudocode		6	0x480a30 0x578290 0x578350 0x6d1f10 0x6d2140 0x6dc4c0	
+0x6db210	1036	TacticalClass::DrawOccupierLinks() (?)	verified	src/tactical/tacticaloccupation.cpp	6	0x480a30 0x578290 0x578350 0x6d1f10 0x6d2140 0x6dc4c0	
 0x6db620	173	TacticalClass::DrawOccupationFlags() (?)	verified	src/tactical/tacticaloccupation.cpp	8	0x421b60 0x437f10 0x45a130 0x47ff80 0x480a30 0x578290 0x578350 0x6d1f10	
 0x6db6d0	1156	TacticalClass::DrawOccupationFlags() (?) (no function starts there: part of 0x6DB620)	verified	src/tactical/tacticaloccupation.cpp	7	0x421b60 0x437f10 0x45a130 0x47ff80 0x480a30 0x578290 0x6d1f10	
 0x6dbb60	374	TacticalClass::DrawLineAZ(CoordStruct const *, CoordStruct const *, unsigned, bool) (?)	verified	src/tactical/tacticalclass.cpp	3	0x6d1eb0 0x6d20e0 0x7c5f00	

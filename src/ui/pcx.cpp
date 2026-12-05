@@ -5,8 +5,7 @@
 #include "graphics/readpcx.h"
 #include "runtime/fixes.h"
 #include "graphics/surface.h"
-
-#include "runtime/pending.h"
+#include "ui/ownerdraw.h"
 
 #include <cstring>
 
@@ -511,9 +510,165 @@ void LoadPCXFiles()
 	}
 }
 
-// pending 0x6BA690 PCX::BlitMasked(RectangleStruct const *, Surface *, BSurface *, BSurface *, BytePalette *, int, int, int) (?)
-int PCX::BlitMasked(RectangleStruct const * rect, Surface * dest, BSurface * image, BSurface * alpha,
-	BytePalette * palette, int unknown1, int sourceX, int unknown2)
+// gamemd 0x6BA690 PCX::BlitMasked(RectangleStruct const *, Surface *, BSurface *, BSurface *, BytePalette *, int, int, int) (?)
+bool PCX::BlitMasked(RectangleStruct const * rect, Surface * dest, BSurface * image, BSurface * alpha,
+	BytePalette * palette, int center, int sourceX, int sourceY)
 {
-	return Pending::Call<int>(0x6BA690, this, rect, dest, image, alpha, palette, unknown1, sourceX, unknown2);
+	// The picture's size (slot 30), then the part of it that fits the
+	// rectangle: centred (the odd pixel cut at the left and top) or cut at
+	// the right and bottom; a smaller picture centred in the rectangle
+	// when asked to. Divisions toward zero (cdq, sub, sar).
+	RectangleStruct whole;
+	RectangleStruct const size = *image->GetRect(&whole);
+	int left = 0;      // the part's first column [esp+0x1C]
+	int top = 0;       // its first row [esp+0x20]
+	int cutRight = 0;  // the columns left off at the right [esp+0x18]
+	int cutBottom = 0; // the rows left off at the bottom [esp+0x10]
+	int padX = 0;      // [esp+0x3C]
+	int padY = 0;      // [esp+0x44]
+	if (size.Width > rect->Width) {
+		int const over = size.Width - rect->Width;
+		if (center != 0) {
+			left = (over + 1) / 2;
+			cutRight = over / 2;
+		} else {
+			cutRight = over;
+		}
+	} else if (center != 0) {
+		padX = (rect->Width - size.Width) / 2;
+	}
+	if (size.Height > rect->Height) {
+		int const over = size.Height - rect->Height;
+		if (center != 0) {
+			top = (over + 1) / 2;
+			cutBottom = over / 2;
+		} else {
+			cutBottom = over;
+		}
+	} else if (center != 0) {
+		padY = (rect->Height - size.Height) / 2;
+	}
+	// A later first column or row slides the part along (its end too:
+	// past the picture's edge for one too far, see FIX PCXMaskBound).
+	if (sourceX > left) {
+		cutRight += left - sourceX;
+		left = sourceX;
+	}
+	if (sourceY > top) {
+		cutBottom += top - sourceY;
+		top = sourceY;
+	}
+
+	unsigned short * const to = static_cast<unsigned short *>(dest->Lock(0, 0)); // slot 23
+	if (to == nullptr) {
+		return false;
+	}
+	// The picture: 16-bit without a palette, else 8-bit through it.
+	unsigned short const * picture16 = nullptr; // [esp+0x14]
+	unsigned char const * picture8 = nullptr;   // [esp+0x34]
+	if (palette == nullptr) {
+		picture16 = static_cast<unsigned short const *>(image->Lock(0, 0));
+		if (picture16 == nullptr) {
+			dest->Unlock(); // slot 24
+			return false;
+		}
+	} else {
+		picture8 = static_cast<unsigned char const *>(image->Lock(0, 0));
+		if (picture8 == nullptr) {
+			dest->Unlock();
+			return false;
+		}
+	}
+	unsigned char const * const mask = static_cast<unsigned char const *>(alpha->Lock(0, 0)); // not checked
+	// FIX PCXMaskLock: the executable reads the mask through null when
+	// its lock fails; this gives false then, the other two unlocked.
+	if constexpr (Fixes::Enabled) {
+		if (mask == nullptr) {
+			dest->Unlock();
+			image->Unlock();
+			return false;
+		}
+	}
+
+	// The palette's 256 colours packed for the display (the Drawing
+	// shifts; each byte shifted right in 8 bits, then left, kept to 16).
+	unsigned short colors[256]; // [esp+0x88]
+	if (palette != nullptr) {
+		for (int i = 0; i < 256; ++i) {
+			ColorStruct const & color = palette->Entries[i];
+			unsigned const blue = static_cast<unsigned>(color.B >> (Drawing::BlueShiftRight & 31))
+				<< (Drawing::BlueShiftLeft & 31); // 0x8A0DDC, 0x8A0DD8
+			unsigned const red = static_cast<unsigned>(color.R >> (Drawing::RedShiftRight & 31))
+				<< (Drawing::RedShiftLeft & 31); // 0x8A0DD4, 0x8A0DD0
+			unsigned const green = static_cast<unsigned>(color.G >> (Drawing::GreenShiftRight & 31))
+				<< (Drawing::GreenShiftLeft & 31); // 0x8A0DE4, 0x8A0DE0
+			colors[i] = static_cast<unsigned short>(blue | red | green);
+		}
+	}
+
+	int const destStride = dest->GetPitch() / 2; // slot 29, toward zero
+	// The picture's row in pixels (the pitch halved, unsigned, for 16
+	// bits); quirk kept: the mask is read along the picture's rows too.
+	int stride = image->GetPitch();
+	if (palette == nullptr) {
+		stride = static_cast<int>(static_cast<unsigned>(stride) >> 1);
+	}
+
+	// FIX PCXMaskBound: the executable writes the rectangle's pixels
+	// along `dest`'s pitch unchecked (past `dest` for a rectangle that
+	// does not fit) and reads the picture and the mask past their ends
+	// for a part slid too far or a mask smaller than the picture; this
+	// draws only the pixels inside `dest` whose picture and mask bytes
+	// lie inside their buffers (the sizes asked once).
+	int destWidth = 0;
+	int destHeight = 0;
+	long long maskBytes = 0;
+	long long pictureBytes = 0;
+	if constexpr (Fixes::Enabled) {
+		destWidth = dest->GetWidth();   // slot 31
+		destHeight = dest->GetHeight(); // slot 32
+		maskBytes = static_cast<long long>(alpha->GetPitch()) * alpha->GetHeight();
+		pictureBytes = static_cast<long long>(image->GetPitch()) * image->GetHeight();
+	}
+
+	int const endX = size.Width - cutRight;
+	int const endY = size.Height - cutBottom; // [esp+0x58]
+	int row = stride * top + left; // the picture's and the mask's pixel
+	for (int y = top; y < endY; ++y, row += stride) {
+		int const toRow = (rect->Y - top + y + padY) * destStride + rect->X + padX;
+		for (int n = 0; left + n < endX; ++n) {
+			if constexpr (Fixes::Enabled) {
+				int const toX = rect->X + padX + n;
+				int const toY = rect->Y - top + y + padY;
+				long long const at = static_cast<long long>(row) + n;
+				if (toX < 0 || toX >= destWidth || toY < 0 || toY >= destHeight || at < 0 || at >= maskBytes
+					|| at * (palette == nullptr ? 2 : 1) >= pictureBytes) {
+					continue;
+				}
+			}
+			unsigned const weight = mask[row + n];
+			if (weight == 0) {
+				continue;
+			}
+			unsigned short * const target = to + (toRow + n);
+			unsigned const old = *target;
+			unsigned const color = palette == nullptr ? picture16[row + n] : colors[picture8[row + n]];
+			unsigned const inverse = 0xFF - weight;
+			OwnerDraw::BlendAlpha = static_cast<int>(weight);   // 0xB78834
+			OwnerDraw::BlendInverse = static_cast<int>(inverse); // 0xB78838
+			unsigned const red = OwnerDraw::ColorShiftRed;     // 0xAC48B8
+			unsigned const green = OwnerDraw::ColorShiftGreen; // 0xAC48BA
+			unsigned const blue = OwnerDraw::ColorShiftBlue;   // 0xAC48BC
+			// Each channel weighted and shifted down by 8; red and green
+			// kept to their masks, blue not.
+			unsigned const r = (((red & color) * weight + (red & old) * inverse) >> 8) & red;
+			unsigned const g = (((green & color) * weight + (green & old) * inverse) >> 8) & green;
+			unsigned const b = ((blue & color) * weight + (blue & old) * inverse) >> 8;
+			*target = static_cast<unsigned short>(r | g | b);
+		}
+	}
+	dest->Unlock();
+	image->Unlock();
+	alpha->Unlock();
+	return true;
 }

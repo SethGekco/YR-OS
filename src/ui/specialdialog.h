@@ -164,9 +164,35 @@ namespace DiplomacyDialog {
 // the scenario's and the sidebar redrawn.
 void Run();
 
-// (?) The procedure (0x657DA0, a __stdcall DLGPROC the ledger does not
-// list, about 1,000 bytes): not converted, a pending call without a
-// marker.
+// (?) The procedure (0x657DA0, a __stdcall DLGPROC): UI::StandardWndProc
+// first, its answer when not 0; else 0 for every message, after:
+// - 0x497 (prepare): every row's name and kills emptied (0x4B2 with the
+//   empty string); rows 1 to 7 (the player's own number standing for
+//   house 0) with a Multiplay house (HouseClass::Array, its count read
+//   once): the alliance box hidden when the rules allow no alliances, the
+//   player is the Observer or the session's unknown_0C is 2, else marked
+//   (SendFlag4E5), checked by the player's alliance with the house,
+//   SendFlag4E6 by the house's with the player and disabled for an
+//   observer or a computer house; the chat box hidden for a computer
+//   house, else checked by ChatRecipients (an observer's checked and
+//   disabled); a row without such a house has its flag (ControlEId of the
+//   row's number), name, both boxes and kills disabled and hidden. 0x597
+//   hidden without an alliance box shown, 0x425 without a chat box; the
+//   taunts box 0x730 shown with LANTaunts or WOLTaunts in a LAN (3) or
+//   internet (4) game, else hidden; the map's
+//   RadarClass::Refresh_Diplomacy_Dialog; in those games 0x426 the game
+//   mode's UIName (MPGameMode unchecked); 0x71B the map's description;
+//   timer 0 at 250 ms.
+// - WM_TIMER (any): Refresh_Diplomacy_Dialog and the dialog invalidated
+//   with erasing.
+// - WM_COMMAND from control (lParam) 0x423 with notification 0: timer 0
+//   killed and 0x423 stored through the dialog's value (see FIX
+//   DiplomacyAnswerNull). An alliance box (any of the eight ids, row 0's
+//   -1 too), notification 0 or 1: checked (0) or cleared (1) and
+//   Game::RequestAlly for its row (the player's number for 0). A chat
+//   box, notification 0 or 1: ChatRecipients of its row (likewise) set to
+//   notification 1. 0x730, notification 0 or 1: LANTaunts (mode 3) or
+//   WOLTaunts (mode 4) set to notification 1.
 std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace DiplomacyDialog

@@ -9,23 +9,30 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "game/mainloop.h"
+#include "game/uicommands.h"
 #include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
 #include "lobby/modemdialogs.h"
 #include "map/mapclass.h"
+#include "mpgamemode/mpgamemodeclass.h"
 #include "platform/dialogcontrol.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "platform/wintimer.h"
 #include "platform/wprintf.h"
+#include "radar/radarclass.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/pending.h"
+#include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/netsharelobby.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 #include "theme/themeclass.h"
 #include "ui/abortdialog.h"
+#include "ui/gdlgsupp.h"
 #include "ui/gamecontrolsdialog.h"
 #include "ui/gameoptionsdialog.h"
 #include "ui/inputmanagerclass.h"
@@ -609,12 +616,228 @@ void DiplomacyDialog::Run()
 	Unlock_Input();
 }
 
-// The diplomacy dialog's procedure (0x657DA0) is not in the ledger:
-// pending, without a marker.
+namespace {
+
+// The diplomacy dialog's controls by row (0 to 7; the same tables
+// RadarClass::Refresh_Diplomacy_Row reads, src/radar/radarpanels.cpp):
+// the house's name, its kills, the alliance check box and the chat check
+// box (-1: none in row 0).
+int const DiplomacyNameIds[8] = {0x411, 0x412, 0x413, 0x414, 0x415, 0x416, 0x417, 0x418}; // 0x8391FC
+int const DiplomacyKillIds[8] = {0x419, 0x41A, 0x41B, 0x41C, 0x41D, 0x41E, 0x41F, 0x420}; // 0x83921C
+int const DiplomacyAllyIds[8] = {-1, 0x6CF, 0x6D0, 0x6D1, 0x6D2, 0x6D3, 0x6D4, 0x6D5};    // 0x83923C
+int const DiplomacyChatIds[8] = {-1, 0x6D6, 0x6D7, 0x6D8, 0x6D9, 0x6E2, 0x6E3, 0x6E4};    // 0x83925C
+
+// The empty wide string at 0x887734.
+WideChar const DiplomacyEmptyText[1] = {0};
+
+// The row of `id` in `table` (the eight entries in order, row 0's -1
+// included), -1 when it is not there.
+int DiplomacyRowOf(int const (&table)[8], int id)
+{
+	for (int row = 0; row < 8; ++row) {
+		if (table[row] == id) {
+			return row;
+		}
+	}
+	return -1;
+}
+
+bool DiplomacyHas(int const (&table)[8], int id)
+{
+	return DiplomacyRowOf(table, id) != -1;
+}
+
+} // namespace
+
+// gamemd 0x657DA0 DiplomacyDialog::Procedure(void *, unsigned, std::uintptr_t, std::intptr_t) (?)
 std::intptr_t DiplomacyDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
-	return Pending::Call<std::intptr_t>(0x657DA0, dialog, message, wParam, lParam);
+	std::intptr_t const standard = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
+	if (standard != 0) {
+		return standard;
+	}
+	SessionClass & session = SessionClass::Instance; // 0xA8B238
+	// The notification: the high word of the 32-bit wParam.
+	unsigned const notification = static_cast<unsigned>(wParam) >> 16;
+	void * const control = reinterpret_cast<void *>(lParam);
+
+	switch (message) {
+	case 0x497: {
+		// The texts of every row's name and kills emptied.
+		for (int row = 0; row < 8; ++row) {
+			Platform::Send_Message(Platform::Get_Dialog_Item(dialog, DiplomacyNameIds[row]), 0x4B2, 0, // 0x7E14A8, 0x7E14A4
+				reinterpret_cast<std::intptr_t>(DiplomacyEmptyText));
+			Platform::Send_Message(Platform::Get_Dialog_Item(dialog, DiplomacyKillIds[row]), 0x4B2, 0,
+				reinterpret_cast<std::intptr_t>(DiplomacyEmptyText));
+		}
+		int const count = HouseClass::ArrayCount; // 0xA80238, read once
+		bool anyAlly = false;
+		bool anyChat = false;
+		// Rows 1 to 7: the house of the row's number, the player's own
+		// number standing for house 0 (the player shows in row 0).
+		for (int row = 1; row < 8; ++row) {
+			void * const ally = Platform::Get_Dialog_Item(dialog, DiplomacyAllyIds[row]);
+			void * const chat = Platform::Get_Dialog_Item(dialog, DiplomacyChatIds[row]);
+			int index = row;
+			if (row == HouseClass::CurrentPlayer->ArrayIndex) { // 0xA83D4C; +0x30
+				index = 0;
+			}
+			HouseClass * house = nullptr;
+			if (index < count) {
+				house = HouseClass::ArrayItems[index]; // 0xA8022C
+			}
+			if (house == nullptr || !house->Type->Multiplay) { // +0x34; +0x1A5
+				// No such house: the row's flag (by the row's number, not
+				// the house's), name, check boxes and kills disabled and
+				// hidden.
+				void * const flag = Platform::Get_Dialog_Item(dialog, GDlgSupp::ControlEId(row)); // 0x4E3320
+				Platform::Enable_Window(flag, 0); // 0x7E14A0
+				Platform::Show_Window(flag, 0);   // 0x7E1498; SW_HIDE
+				void * const name = Platform::Get_Dialog_Item(dialog, DiplomacyNameIds[row]);
+				Platform::Enable_Window(name, 0);
+				Platform::Show_Window(name, 0);
+				Platform::Enable_Window(ally, 0);
+				Platform::Show_Window(ally, 0);
+				Platform::Enable_Window(chat, 0);
+				Platform::Show_Window(chat, 0);
+				void * const kills = Platform::Get_Dialog_Item(dialog, DiplomacyKillIds[row]);
+				Platform::Enable_Window(kills, 0);
+				Platform::Show_Window(kills, 0);
+				continue;
+			}
+			if (!RulesClass::Instance->AlliesAllowed || HouseClass::Observer == HouseClass::CurrentPlayer // +0x14B5; 0xAC1198
+				|| session.unknown_0C == 2) { // 0xA8B244
+				Platform::Show_Window(ally, 0);
+			} else {
+				OwnerDraw::SendFlag4E5(ally, true); // 0x603DB0
+				bool const allied = HouseClass::CurrentPlayer->IsAlliedWith(house); // 0x4F9A50
+				Platform::Send_Message(ally, 0xF1, allied ? 1 : 0, 0); // BM_SETCHECK
+				OwnerDraw::SendFlag4E6(ally, house->IsAlliedWith(HouseClass::CurrentPlayer)); // 0x603DD0
+				anyAlly = true;
+				if (session.MultiplayerObserver != 0 || !house->IsControlledByHuman()) { // 0xA8B538; 0x50B730
+					Platform::Enable_Window(ally, 0);
+				}
+			}
+			if (!house->IsControlledByHuman()) {
+				Platform::Show_Window(chat, 0);
+			} else if (session.MultiplayerObserver == 0) {
+				Platform::Send_Message(chat, 0xF1, session.ChatRecipients[index] ? 1 : 0, 0); // 0xA8D108
+				anyChat = true;
+			} else {
+				Platform::Send_Message(chat, 0xF1, 1, 0);
+				Platform::Enable_Window(chat, 0);
+				anyChat = true;
+			}
+		}
+		if (!anyAlly) {
+			Platform::Show_Window(Platform::Get_Dialog_Item(dialog, 0x597), 0);
+		}
+		if (!anyChat) {
+			Platform::Show_Window(Platform::Get_Dialog_Item(dialog, 0x425), 0);
+		}
+		// The taunts check box: shown in a LAN (3) or internet (4) game
+		// with that game's setting, hidden otherwise (the mode read again
+		// after the showing).
+		void * const taunts = Platform::Get_Dialog_Item(dialog, 0x730);
+		if (taunts != nullptr) {
+			if (session.GameMode == 3 || session.GameMode == 4) {
+				Platform::Show_Window(taunts, 5); // SW_SHOW
+				if (session.GameMode == 3) {
+					Platform::Send_Message(taunts, 0xF1, session.LANTaunts ? 1 : 0, 0); // 0xA8D110
+				} else if (session.GameMode == 4) {
+					Platform::Send_Message(taunts, 0xF1, session.WOLTaunts ? 1 : 0, 0); // 0xA8D111
+				}
+			} else {
+				Platform::Show_Window(taunts, 0);
+			}
+		}
+		RadarClass::Instance.Refresh_Diplomacy_Dialog(dialog); // 0x658640 on 0x87F7E8
+		if (session.GameMode == 3 || session.GameMode == 4) {
+			// The game mode's name; the mode read unchecked.
+			void * const mode = Platform::Get_Dialog_Item(dialog, 0x426);
+			WideChar const * const name = session.MPGameMode->UIName.PeekBuffer(); // 0xA8B23C; +0x20; 0x7B7140
+			Platform::Send_Message(mode, 0x4B2, 0, reinterpret_cast<std::intptr_t>(name));
+		}
+		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x71B), 0x4B2, 0,
+			reinterpret_cast<std::intptr_t>(session.Config.MapDescription)); // 0xA8B322
+		Platform::Timer_Set(dialog, 0, 250); // SetTimer 0x7E1494, no procedure
+		return 0;
+	}
+
+	case 0x113: // WM_TIMER, whichever timer
+		RadarClass::Instance.Refresh_Diplomacy_Dialog(dialog);
+		Platform::Invalidate_Rect(dialog, nullptr, 1); // 0x7E149C
+		return 0;
+
+	case 0x111: { // WM_COMMAND
+		int const id = Platform::Get_Dialog_Control_Id(control); // GetDlgCtrlID 0x7E13B4
+		if (id == 0x423) {
+			// Done: the timer killed and 0x423 stored through the
+			// dialog's value (unchecked).
+			if (notification != 0) {
+				return 0;
+			}
+			Platform::Timer_Kill(dialog, 0); // KillTimer 0x7E148C
+			int * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474
+			// FIX DiplomacyAnswerNull: the executable stores through the
+			// dialog's value unchecked, through null for a dialog without
+			// one; this stores nothing then.
+			if (!Fixes::Enabled || answer != nullptr) {
+				*answer = 0x423;
+			}
+			return 0;
+		}
+		if (DiplomacyHas(DiplomacyAllyIds, id)) {
+			// An alliance check box (row 0's -1 among them): its check
+			// flipped by the notification (0 checks it, 1 clears it) and
+			// an alliance asked for with the row's house.
+			if (notification != 1 && notification != 0) {
+				return 0;
+			}
+			int index = DiplomacyRowOf(DiplomacyAllyIds, id); // counted again; -1 cannot be left here
+			if (index == HouseClass::CurrentPlayer->ArrayIndex) {
+				index = 0;
+			}
+			if (notification == 0) {
+				Platform::Send_Message(control, 0xF1, 1, 0);
+			} else if (notification == 1) {
+				Platform::Send_Message(control, 0xF1, 0, 0);
+			}
+			Game::RequestAlly(index); // 0x731840
+			return 0;
+		}
+		if (DiplomacyHas(DiplomacyChatIds, id)) {
+			// A chat check box: the row's house among the chat's
+			// recipients when the notification's low word is 1.
+			if ((notification & 0xFFFF) != 1 && (notification & 0xFFFF) != 0) {
+				return 0;
+			}
+			bool const on = static_cast<unsigned short>(notification) == 1;
+			int index = DiplomacyRowOf(DiplomacyChatIds, id);
+			if (index == HouseClass::CurrentPlayer->ArrayIndex) {
+				index = 0;
+			}
+			session.ChatRecipients[index] = on;
+			return 0;
+		}
+		if (id == 0x730) {
+			// The taunts check box: the game's setting.
+			if (notification != 1 && notification != 0) {
+				return 0;
+			}
+			if (session.GameMode == 3) {
+				session.LANTaunts = notification == 1;
+			} else if (session.GameMode == 4) {
+				session.WOLTaunts = notification == 1;
+			}
+		}
+		return 0;
+	}
+
+	default:
+		return 0;
+	}
 }
 
 // gamemd 0x77D840 ChatDialog::Run() (?)

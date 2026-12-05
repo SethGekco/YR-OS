@@ -16,7 +16,6 @@
 #include "movie/movie.h"
 #include "platform/wprintf.h"
 #include "runtime/fpu.h"
-#include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "platform/sleep.h"
@@ -602,10 +601,92 @@ RectangleStruct LegacyScoreClass::Print_Number(Surface * surface, WideChar const
 	return RectangleStruct{x, top, width, height};
 }
 
-// pending 0x68FBB0 LegacyScoreClass::Input_Name(char *, int, int) (?)
+// gamemd 0x68FBB0 LegacyScoreClass::Input_Name(char *, int, int) (?)
+// gamemd 0x68FD40 LegacyScoreClass::Input_Name(char *, int, int) (?) (no function starts there: part of 0x68FBB0)
 void LegacyScoreClass::Input_Name(char * name, int x, int y)
 {
-	Pending::Call<void>(0x68FBB0, this, name, x, y);
+	// Converted from the disassembly (the pseudocode loses the cursor's
+	// rectangles). The executable's body runs from 0x68FBB0 to 0x68FFD3;
+	// the ledger's 0x68FD40 is the backspace's middle.
+	unsigned key = 0;  // esp+0x14: the character read last (a byte); 13 ends the entry
+	int index = 0;     // esp+0x10: where the next character goes in `name`
+	int cursor = x;    // EBP: the cursor's x
+	// The cell under the cursor (`width` wide, 16 rows from y + 1) put back
+	// from Work on Hidden and Alternate (slot 2 each).
+	auto const erase = [this, y](int left, int width) {
+		RectangleStruct const cell{left, y + 1, width, 0x10};
+		DSurface::Hidden->CopyFromPart(&cell, Work, &cell, false, true);    // 0x88730C; +0x08
+		DSurface::Alternate->CopyFromPart(&cell, Work, &cell, false, true); // 0x887310
+	};
+	do {
+		Wait_For_Focus(); // its body in line (0x6904C0)
+		if (InputManagerClass::Instance->Check() != 0) { // 0x87F770; 0x54F000
+			unsigned short const read = InputManagerClass::Instance->Get(); // 0x54F050
+			key = InputManagerClass::Instance->Key_Character(read);        // 0x54F530; the byte
+			Game::CallBack(); // 0x48D080
+			int const limit = x + 0x5A;
+			if (cursor >= limit) {
+				// At the end of the field: the rest of the queue dropped.
+				while (InputManagerClass::Instance->Check() != 0) {
+					InputManagerClass::Instance->Get();
+				}
+			}
+			bool type = false;
+			if (key == 8) { // backspace
+				if (cursor >= x + 0x54 && name[index] != 0 && name[index] != ' ') {
+					// At the field's end a character stands under the
+					// cursor (the last one, not moved past): it is erased
+					// and a space typed in its place.
+					erase(cursor, Font->GetCharWidth(static_cast<WideChar>(static_cast<signed char>(name[index]))) + 1); // +0x0C, slot 1
+					key = 0x20;
+					type = true;
+				} else if (index != 0) {
+					--index;
+					int const width = Font->GetCharWidth(static_cast<WideChar>(static_cast<signed char>(name[index]))) + 1;
+					cursor -= width;
+					erase(cursor, width);
+					name[index] = 0;
+					Play_Sound("Back"); // its body in line (0x690530); 0x83E3E8
+				}
+			} else if (key != 0xD && static_cast<int>(key) >= 0x20) {
+				type = true;
+			}
+			if (type) {
+				// 0x68FE13: the character fits while the cursor plus the
+				// font's cell width stays within the field.
+				int const width = Font->GetCharWidth(static_cast<WideChar>(key)) + 1;
+				if (cursor + Font->Width <= limit) { // +0x04
+					if (cursor + width >= x + 0x54) {
+						// The field's last places: what stands under the
+						// cursor is erased first.
+						erase(cursor, Font->GetCharWidth(static_cast<WideChar>(static_cast<signed char>(name[index]))) + 1);
+					}
+					name[index] = static_cast<char>(key);
+					name[index + 1] = 0;
+					// A typed line of the character (operator new 0x2C, the
+					// constructor 0x690D10 in line). Modelling: the
+					// executable adds a failed allocation's null to the
+					// list; operator new throws here. Quirk kept: the narrow
+					// text is read as 16-bit characters, the character and
+					// its NUL making the first one; the reading runs on
+					// through the bytes after them (each misaligned at an odd
+					// index).
+					ScoreAnimClass * const print = new ScorePrintClass(reinterpret_cast<WideChar const *>(name + index),
+						cursor, y, Font, false); // 0x7C8E17
+					Animations.AddItem(print); // +0x1C, in line
+					Play_Sound("Type"); // in line; 0x824314
+					if (cursor < x + 0x57) {
+						// Past x + 0x57 the cursor stays: the next
+						// character replaces this one.
+						++index;
+						cursor += Font->GetCharWidth(static_cast<WideChar>(key)) + 1;
+					}
+				}
+			}
+		}
+		Blink_Cursor(cursor, y); // 0x68FFE0
+		Delay(1);                // 0x690160
+	} while (key != 0xD);
 }
 
 // gamemd 0x68CD20 LegacyScoreClass::Presentation() (?)
