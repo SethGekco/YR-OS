@@ -295,6 +295,97 @@ public:
 	// Named by behavior; the rules read [CombatDamage] Incoming with it.
 	int ReadPercent256(char const * section, char const * key, int defaultValue);
 
+	// Wave 26 (w26a03): writers and readers no caller in the executable
+	// reaches, each paired with a reader or writer above. Each answers
+	// WriteString's (or WriteInteger's, WriteDouble's, WriteHex's) answer.
+	// Named by behavior.
+
+	// (?) Leptons written as cells: the value times 1/256 (WriteDouble).
+	bool WriteLeptons(char const * section, char const * key, int value);
+
+	// (?) A turn in 256ths written in degrees: value * 360 / 256 (toward
+	// zero) as "%d".
+	bool WriteFacingDegrees(char const * section, char const * key, int value);
+
+	// (?) Degrees (atoi of up to 31 characters) read as 256ths of a turn:
+	// times 256, divided by 360 toward zero; `defaultValue` without a
+	// value.
+	int ReadFacingDegrees(char const * section, char const * key, int defaultValue);
+
+	// (?) A cell "x,y" (up to 63 characters, "%d,%d"); the default without
+	// a value. Quirk kept: the numbers are scanned into the argument slots
+	// of `key` and `section`, so a number the text does not give is the
+	// low half of that pointer.
+	CellStruct * ReadCell(CellStruct * result, char const * section, char const * key, CellStruct const * defaultValue);
+
+	// (?) A cell written as "%d,%d".
+	bool WriteCell(char const * section, char const * key, CellStruct const * value);
+
+	// (?) 256ths written as a percentage: value * 100 / 256 (toward zero)
+	// through WriteInteger (format 0).
+	bool WritePercent256(char const * section, char const * key, int value);
+
+	// (?) ReadHex's answer stored in `result` (a four-byte value returned
+	// through the caller's storage); answers `result`.
+	int * ReadHexInto(int * result, char const * section, char const * key, int defaultValue);
+
+	// (?) WriteHex of `value` (a forwarder).
+	bool WriteHexValue(char const * section, char const * key, int value);
+
+	// (?) The IDs of the countries whose bit (their ArrayIndex, +0xB8,
+	// masked to five bits) is set in `countries`, joined with "," in
+	// HouseTypeClass's array order (its Items and Count read once);
+	// nothing written (true) when no name was added. The pair of
+	// ReadHouseTypesList.
+	bool WriteHouseTypesList(char const * section, char const * key, unsigned countries);
+
+	// (?) The armor name of armor type `value` (the table at 0x7E5210),
+	// unchecked: 11 and on read the powerup names after it (0x7E523C).
+	bool WriteArmorType(char const * section, char const * key, int value);
+
+	// (?) The ID of side `value` (unchecked), "<none>" for -1.
+	bool WriteSide(char const * section, char const * key, int value);
+
+	// (?) The name of powerup `value` (Powerups::Effects, unchecked).
+	bool WritePowerup(char const * section, char const * key, int value);
+
+	// (?) The building types a value names (up to 127 characters), as bits
+	// of every comma-separated piece (an empty piece ends the list):
+	// POWER 0x80000000, FACTORY 0x40000000, BARRACKS 0x20000000, RADAR
+	// 0x10000000 (case ignored), and 1 << the index (masked to five bits)
+	// of a building type of that ID; `defaultValue` without a value.
+	unsigned ReadBuildingsList(char const * section, char const * key, unsigned defaultValue);
+
+	// (?) The IDs of the first 32 building types whose bit (their index) is
+	// set in `buildings`, joined with ","; written even when empty. Quirk
+	// kept: the reader's POWER, FACTORY, BARRACKS and RADAR bits come back
+	// as the building types 31, 30, 29 and 28.
+	bool WriteBuildingsList(char const * section, char const * key, unsigned buildings);
+
+	// (?) The names of the list's sounds (VocClass::GetName), joined with
+	// ",". The executable takes the list by value (its Count read once)
+	// and frees it; it stays the caller's here.
+	bool WriteSoundList(char const * section, char const * key, DynamicVectorClass<int> const & list);
+
+	// (?) The infantry or vehicle types a value names (up to 511
+	// characters, searched in that order; an empty piece ends the list,
+	// an unknown name is passed over), each kept as a packed target: the
+	// TargetClass of the type, its kind in the top byte and its id in the
+	// low 24 bits; a target of kind 0 is passed over. Without a value, a
+	// copy of `defaults`. As ReadSoundList otherwise.
+	DynamicVectorClass<int> * ReadTargetList(DynamicVectorClass<int> * result, char const * section, char const * key,
+		DynamicVectorClass<int> const & defaults);
+
+	// (?) The IDs of the techno types the list's packed targets name
+	// (TargetClass::As_TechnoType, unchecked), joined with ","; the list's
+	// Items and Count are read again on every pass.
+	bool WriteTargetList(char const * section, char const * key, DynamicVectorClass<int> const & list);
+
+	// (?) The IDs of the countries the list's indices name (unchecked),
+	// joined with ","; the by-value list as in WriteSoundList. The pair of
+	// ReadHouseTypeList.
+	bool WriteHouseTypeList(char const * section, char const * key, DynamicVectorClass<int> const & list);
+
 	// The prerequisites `key` names (YRpp's name; a __fastcall static with
 	// the answer's storage in ECX, the INI in EDX and `defaults` by
 	// value): with a value (127 characters at most), the pieces split at

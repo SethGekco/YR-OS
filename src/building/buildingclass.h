@@ -1573,6 +1573,76 @@ public:
 	// behavior.
 	void RemoveDamageFireAnims();
 
+	// (?) FlushForPlacement of `object`'s type (slot 34, taken as a
+	// building type unchecked) at `cell` for this building's owner; -1
+	// for a null object. No caller in the executable. Named by behavior.
+	int FlushPlacement(ObjectClass * object, CellStruct const * cell) const;
+
+	// (?) The cell 6 across and 5 down from the building's cell (slot 18,
+	// each lepton coordinate divided by 256 toward zero), each step taken
+	// toward the map's middle: negated when the cell's X less
+	// MapCoordBounds.Left is more than half of MapCoordBounds.Right (Y:
+	// Top and Bottom; quirk kept: Right and Bottom are compared, not the
+	// width and height). `which` 0 leaves X, 2 leaves Y as it is. No
+	// caller in the executable. Named by behavior.
+	CellStruct * CellTowardMapMiddle(CellStruct * result, int which) const;
+
+	// (?) The owner's RadarVisibleTo counted again: cleared, then the
+	// DisplayProductionTo of each of the owner's buildings (Count read
+	// once) that is on the map and gives radar; the sidebar redrawn (2).
+	// No caller in the executable (Capture does it in line). Named by
+	// behavior.
+	void RecountOwnerRadarVisibleTo();
+
+	// (?) Each animation (+0x55C) moved to the building's drawing place
+	// (slot 43) plus its type's pixel offset (BuildingAnim[slot].Position)
+	// as TacticalClass::PixelToCoords gives it (slot 109). No caller in
+	// the executable. Named by behavior.
+	void UpdateAnimPositions();
+
+	// (?) The animation of `slot` (all 21 for All) made Invisible. No
+	// other slot value is checked (None would write through the word
+	// before the array). No caller in the executable. Named by behavior.
+	void HideNthAnim(BuildingAnimSlot slot);
+
+	// (?) IsInPsychicDetectionRange for a cell: the distance from the
+	// building (slot 18) to the cell's coordinates (GetCellCoords) within
+	// PsychicDetectionRadius cells. No caller in the executable. Named by
+	// behavior.
+	bool IsInPsychicDetectionRange(CellClass const * cell) const;
+
+	// (?) A laser fence post's fences built outside scenario start-up when
+	// the building is alive and on the map: the four directions 0, 2, 4, 6
+	// (BuildLaserFence) and the end post (CreateEndPost(true)). No caller
+	// in the executable (Capture does it in line). Named by behavior.
+	void BuildLaserFences();
+
+	// (?) A laser fence post's LaserFenceFrame cleared outside scenario
+	// start-up. No caller in the executable. Named by behavior.
+	void ResetLaserFenceFrame();
+
+	// (?) A cloak generator switched on as Capture does in line:
+	// HasCloakingData 1, CloakRadius cleared when it is the type's full
+	// radius, redrawn. No caller in the executable. Named by behavior.
+	void ActivateCloakGenerator();
+
+	// (?) A cloak generator switched off as Capture does in line:
+	// HasCloakingData -1, CloakRadius the type's radius when it was 0,
+	// redrawn. No caller in the executable. Named by behavior.
+	void DeactivateCloakGenerator();
+
+	// (?) The cash production timer started (ProduceCashDelay frames) and,
+	// unless the owner's country is MultiplayPassive, with power, the
+	// type's ProduceCashAmount given to the owner (taken for a negative
+	// or zero amount). No caller in the executable. Named by behavior.
+	void ProduceCashNow();
+
+	// (?) Whether the building keeps base spacing: not an ore gatherer
+	// that undeploys, and not strange (slot 32). No caller in the
+	// executable (Unlimbo and the destructor ask it in line). Named by
+	// behavior.
+	bool KeepsBaseSpacing() const;
+
 	// Switches the animations between the damaged and the undamaged set:
 	// when that changes IsDamaged, every slot that has an animation plays
 	// the other set's name (Damaged or Anim) when the type has one, the

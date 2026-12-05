@@ -54,6 +54,7 @@
 #include "wol/lobbylist.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -82,6 +83,17 @@ char const * const PictureNames[] = {
 constexpr int PictureCount = static_cast<int>(sizeof(PictureNames) / sizeof(PictureNames[0]));
 char PictureMarks[PictureCount] = {}; // each picture's stand-in surface
 
+// The stand-ins taken out again at exit, before PCX's destructor (its exit
+// routine) deletes the surfaces left in the cache.
+void Remove_Pictures()
+{
+	for (char const * const name : PictureNames) {
+		PCX::Entry out;
+		while (PCX::Instance.Pictures.Remove(Wstring(name), &out)) {
+		}
+	}
+}
+
 void Add_Pictures()
 {
 	for (int i = 0; i < PictureCount; ++i) {
@@ -89,6 +101,8 @@ void Add_Pictures()
 		entry.Surface = reinterpret_cast<BSurface *>(&PictureMarks[i]);
 		PCX::Instance.Pictures.Insert(Wstring(PictureNames[i]), entry);
 	}
+	static bool const registered = std::atexit(&Remove_Pictures) == 0;
+	(void)registered;
 }
 
 // The name of the picture `surface` stands for, "" for null, "?" for any

@@ -166,7 +166,9 @@ std::intptr_t OwnerDraw::DefaultHandlerProc(void * window, unsigned message, std
 	// YRpp MessageProcessedGuard: the messages being handled, keyed by the
 	// message and the window (a function-local static at 0xAC1858 built
 	// here on the first call, guard bit 0 of 0xAC461C: 128 buckets,
-	// Hash_Message_Key 0x600670, 0.2 and 0.8; its exit routine 0x612930).
+	// Hash_Message_Key 0x600670, 0.2 and 0.8; its exit routine 0x612930,
+	// the Dictionary destructor inline).
+	// gamemd 0x612930 OwnerDraw::DefaultHandler guard exit routine (?)
 	static Dictionary<MessageKey, bool> guard(0x80, &Hash_Message_Key);
 	MessageKey const key{message, window}; // [esp+0x50]
 
@@ -189,7 +191,9 @@ std::intptr_t OwnerDraw::DefaultHandlerProc(void * window, unsigned message, std
 
 	// YRpp ActiveWindowStack (Count, Capacity, Items): a function-local
 	// static at 0xAC1DE0, all zero on the first call (guard bit 1 of
-	// 0xAC461C; its exit routine 0x612910).
+	// 0xAC461C; its exit routine 0x612910, the CountedArray destructor
+	// inline).
+	// gamemd 0x612910 OwnerDraw::DefaultHandler stack exit routine (?)
 	static CountedArray<void *> stack{0, 0, nullptr};
 	if (stack.Count != 0) {
 		void * top = nullptr;

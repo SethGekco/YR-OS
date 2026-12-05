@@ -19,6 +19,7 @@
 #include "ui/pcx.h"
 #include "ui/ui.h"
 
+#include <memory>
 #include <new>
 
 int NetShare::PlayerListColorColumn = 0; // 0xAC01A0
@@ -289,24 +290,13 @@ void NetShare::Refresh_Player_List(bool full)
 	Platform::Send_Dialog_Item_Message(dialog, 0x53E, 0x49D, 0, 0);
 	Platform::Invalidate_Rect(list, nullptr, 0);
 	Platform::Update_Window(list);
-	// The set's destruction, inline: every node freed and every bucket
-	// emptied, Count 0, then the table halved down to MinTableSize (unless
-	// KeepSize) and freed.
-	for (unsigned b = 0; b < selected.TableSize; ++b) {
-		NameSet::Node * node = selected.Table[b];
-		while (node != nullptr) {
-			NameSet::Node * const next = node->Next;
-			delete node; // 0x7B6760, 0x7C8B3D
-			node = next;
-		}
-		selected.Table[b] = nullptr;
-	}
-	selected.Count = 0;
-	while (static_cast<unsigned>(selected.MinTableSize) < selected.TableSize && !selected.KeepSize) {
-		selected.Shrink();
-	}
-	::operator delete(selected.Table); // 0x7C8B3D
-	selected.Table = nullptr;
+	// The set's destruction, inline (the Dictionary destructor): every
+	// node freed (0x7B6760, 0x7C8B3D) and every bucket emptied, Count 0,
+	// then the table halved down to MinTableSize (unless KeepSize) and
+	// freed. Modelling: run here, before the cell's, as the executable
+	// orders them; an empty set (no table) is left for the end of scope.
+	std::destroy_at(&selected);
+	::new (static_cast<void *>(&selected)) NameSet();
 	cell->~ListCell(); // the two texts (0x7B6760 twice)
 }
 

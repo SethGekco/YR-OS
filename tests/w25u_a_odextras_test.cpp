@@ -135,6 +135,11 @@ int main()
 
 	Platform::SendMessageHandler = nullptr;
 	Platform::DialogControlIdHandler = nullptr;
+	// The staged nodes are the test's own: no table and no size left for
+	// the dictionary's destructor at exit.
+	dialogs.Table = nullptr;
+	dialogs.TableSize = 0;
+	dialogs.Count = 0;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

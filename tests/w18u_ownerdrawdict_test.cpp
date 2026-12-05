@@ -238,15 +238,7 @@ void TestInsert()
 	Check("expand: every node at the head of its new bucket", Bucket(table, 1) == "1,9" && Bucket(table, 5) == "5"
 		&& Bucket(table, 3) == "3,11" && Bucket(table, 7) == "7");
 
-	// The nodes go by hand (removal is not converted).
-	for (unsigned i = 0; i < table.TableSize; ++i) {
-		while (auto * node = table.Table[i]) {
-			table.Table[i] = node->Next;
-			delete node;
-		}
-	}
-	::operator delete(table.Table);
-	table.Table = nullptr;
+	// The nodes and the buckets go with the table's destructor.
 }
 
 } // namespace

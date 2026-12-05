@@ -12,6 +12,7 @@
 #include "platform/windowops.h"
 #include "platform/windowtree.h"
 #include "ui/ownerdraw.h"
+#include "w26d01_unstage.h"
 
 #include <cstdint>
 #include <vector>
@@ -89,6 +90,7 @@ inline void Reset()
 	ParentAsked.clear();
 	DialogDict & dict = OwnerDraw::Dialogs;
 	dict.Table = Bucket;
+	Unstage_Dialogs_At_Exit(); // the staged nodes are not freed at exit
 	dict.TableSize = 1;
 	dict.TableBits = 0;
 	dict.HashFunction = &HashToZero;

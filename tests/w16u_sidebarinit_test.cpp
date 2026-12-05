@@ -342,6 +342,7 @@ struct LadderTable
 	~LadderTable()
 	{
 		Table.Table = nullptr;
+		Table.TableSize = 0;
 		Table.Count = 0;
 		Table.HashFunction = nullptr;
 	}

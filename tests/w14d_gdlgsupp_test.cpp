@@ -706,8 +706,10 @@ int main()
 		delete node->Value.Surface;
 		delete node;
 	}
+	// No table and no size: what PCX's destructor (at exit) can run on.
 	PCX::Instance.Pictures.Table = nullptr;
 	PCX::Instance.Pictures.Count = 0;
+	PCX::Instance.Pictures.TableSize = 0;
 	NodeNameType::OpenObserverSlot = nullptr;
 	for (NodeNameType *& node : SessionClass::Instance.PlayerRowNodes) {
 		node = nullptr;

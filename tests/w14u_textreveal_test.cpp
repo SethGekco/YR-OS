@@ -11,6 +11,7 @@
 // VERIFIES 0x601D20
 #include "platform/dialogcontrol.h"
 #include "ui/ownerdraw.h"
+#include "w26d01_unstage.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -298,7 +299,7 @@ int main()
 	Cross("colour", &GetColorAdjust, ColorOther, 8);
 
 	Platform::DialogControlIdHandler = nullptr;
-	dict = DialogDict{};
+	Unstage_Table(dict); // no table left for the destructor at exit
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

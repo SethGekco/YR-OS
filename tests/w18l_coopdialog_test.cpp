@@ -638,8 +638,10 @@ int main()
 		delete node;
 	}
 	PCX::Instance.Pictures.Table = nullptr;
+	PCX::Instance.Pictures.TableSize = 0;
 	PCX::Instance.Pictures.Count = 0;
 	OwnerDraw::Dialogs.Table = nullptr;
+	OwnerDraw::Dialogs.TableSize = 0;
 	OwnerDraw::Dialogs.Count = 0;
 	NetShare::OpenSlot = nullptr;
 	NetShare::ClosedSlot = nullptr;

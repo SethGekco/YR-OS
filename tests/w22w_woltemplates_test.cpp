@@ -159,7 +159,6 @@ void TestClear()
 	table.KeepSize = false;
 	WOL::Clear_Table(table);
 	Check("clear: an empty table halved", table.TableSize == 4 && table.Count == 0);
-	::operator delete(static_cast<void *>(table.Table));
 
 	Dictionary<Wstring, WOL::TChannel> channels(2, &First);
 	WOL::TChannel channel{};
@@ -185,7 +184,6 @@ void TestClear()
 	channels.Expand();
 	WOL::Clear_Table(channels);
 	Check("channel clear: empty, back to 2", channels.Count == 0 && channels.TableSize == 2 && Empty(channels));
-	::operator delete(static_cast<void *>(channels.Table));
 }
 
 

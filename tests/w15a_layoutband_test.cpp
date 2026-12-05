@@ -11,6 +11,7 @@
 #include "platform/windowtree.h"
 #include "session/sessionclass.h"
 #include "ui/ownerdraw.h"
+#include "w26d01_unstage.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -137,7 +138,7 @@ int main()
 	TestLookups(dict);
 	TestClassify();
 
-	dict = DialogDict{};
+	Unstage_Table(dict); // no table left for the destructor at exit
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

@@ -65,21 +65,8 @@ void Put(Table & table, std::uintptr_t key, int id)
 	table.Insert(Key(key), element);
 }
 
-// Every node freed, then the buckets.
-template <typename Dict>
-void Empty(Dict & table)
-{
-	for (unsigned i = 0; i < table.TableSize; ++i) {
-		while (table.Table[i] != nullptr) {
-			typename Dict::Node * const node = table.Table[i];
-			table.Table[i] = node->Next;
-			delete node;
-		}
-	}
-	::operator delete(table.Table);
-	table.Table = nullptr;
-	table.Count = 0;
-}
+// (Each table's nodes and buckets are freed by its destructor at the end
+// of its scope.)
 
 int Found(Table & table, std::uintptr_t key)
 {
@@ -120,7 +107,6 @@ void TestRemove()
 	Put(table, 3, 13);
 	table.MinTableSize = 2;
 	Check("at the least size", table.Remove(Key(3), &out) && table.TableSize == 2);
-	Empty(table);
 }
 
 void TestShrink()
@@ -145,7 +131,6 @@ void TestShrink()
 	Check("shrink: halved again", table.TableSize == 2 && Found(table, 3) == 13 && Found(table, 4) == 14);
 	OwnerDraw::Shrink_Dialogs(table);
 	Check("shrink: stops at the least size", table.TableSize == 2);
-	Empty(table);
 }
 
 // ---- The window procedure dictionaries.
@@ -184,7 +169,6 @@ void TestWindowProcs()
 	// halves the table (the quirk).
 	Check("procs: missing key shrinks", !procs.Remove(Key(0x2F), &out) && out == 0 && procs.Count == 1
 		&& procs.TableSize == 2 && FoundProc(procs, 0x2B) == 0x61C690);
-	Empty(procs);
 
 	OwnerDraw::WindowProcDict table(8, &OwnerDraw::HashWindow);
 	for (std::uintptr_t key = 1; key <= 4; ++key) {
@@ -204,7 +188,6 @@ void TestWindowProcs()
 	OwnerDraw::Shrink_Window_Procs(table);
 	OwnerDraw::Shrink_Window_Procs(table);
 	Check("procs shrink: stops at the least size", table.TableSize == 2 && FoundProc(table, 0x33) == 0x600003);
-	Empty(table);
 }
 
 // ---- The edit text.

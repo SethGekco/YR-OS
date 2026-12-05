@@ -48,7 +48,12 @@ Dict::Node * Buckets[2];
 int main()
 {
 	Dict & dialogs = OwnerDraw::Dialogs;
-	Dict const saved = dialogs;
+	// The staged fields saved and put back (a dictionary is not copied).
+	Dict::Node ** const savedTable = dialogs.Table;
+	unsigned const savedSize = dialogs.TableSize;
+	unsigned const savedBits = dialogs.TableBits;
+	auto const savedHash = dialogs.HashFunction;
+	unsigned const savedCount = dialogs.Count;
 	dialogs.Table = Buckets;
 	dialogs.TableSize = 2;
 	dialogs.TableBits = 1;
@@ -88,7 +93,11 @@ int main()
 	OwnerDraw::MarkDialog(Window(1));
 	Check("mark: a window not there", !first.Unknown0D4());
 
-	dialogs = saved;
+	dialogs.Table = savedTable;
+	dialogs.TableSize = savedSize;
+	dialogs.TableBits = savedBits;
+	dialogs.HashFunction = savedHash;
+	dialogs.Count = savedCount;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

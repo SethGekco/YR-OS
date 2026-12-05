@@ -1163,8 +1163,9 @@ namespace OwnerDraw {
 
 // YRpp OwnerDraw::Dialogs: what the owner-drawn dialogs keep for each
 // window, keyed by its HWND. Built by its start-up constructor (0x600A50:
-// 128 buckets and HashWindow, declared below); tests put tables of their
-// own in.
+// 128 buckets and HashWindow, declared below) and destroyed by its atexit
+// destructor (0x600AF0); tests put tables of their own in and take them
+// out before exit.
 extern Dictionary<void *, OwnerDrawDialogElement> Dialogs; // 0xAC1B00
 
 // (?) The executable's out-of-line shrink of the dialogs' dictionary
@@ -1776,8 +1777,8 @@ unsigned HashWindow(void * const & window);
 // dialog the owner-draw code subclassed (DialogProcs: what SetWindowLongA
 // answered when DefaultHandler went in) and the owner-draw procedure of
 // each control (SubclassProcs), keyed by window. Each built by its
-// start-up constructor (128 buckets, HashWindow); the atexit destructors
-// are not converted.
+// start-up constructor (128 buckets, HashWindow) and destroyed by its
+// atexit destructor (0x600750, 0x600920: the Dictionary destructor).
 using WindowProcDict = Dictionary<void *, std::uintptr_t>;
 extern WindowProcDict DialogProcs;   // 0xAC1B48
 extern WindowProcDict SubclassProcs; // 0xAC18C0
@@ -2358,13 +2359,23 @@ ListRow * Copy_List_Row(void * self, ListRow const & other);
 // capacity (at least 10), and when that is below Capacity a new block
 // (not zeroed) takes the items, the old one is freed and true is
 // answered; false when it is not below. The list box's ints and rows,
-// DefaultHandler's window stack (0xAC1DE0). Named by behavior.
+// DefaultHandler's window stack (0xAC1DE0). The destructor: Count 0 and
+// the block freed (0x7C8B3D, also when null; no item's destructor, Items
+// and Capacity left as they were), inline in DefaultHandler's exit
+// routine for its window stack (0x612910) and where the list box frees
+// its arrays. Named by behavior.
 template<class T>
 struct CountedArray
 {
 	int Count;    // +0x00
 	int Capacity; // +0x04
 	T * Items;    // +0x08
+
+	~CountedArray()
+	{
+		Count = 0;
+		::operator delete(static_cast<void *>(Items)); // 0x7C8B3D
+	}
 
 	bool Grow();
 	bool Shrink();

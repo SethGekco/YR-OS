@@ -131,6 +131,7 @@ void TestLayoutFlags()
 		&& !OwnerDraw::UpdateMainScreenAnimationFlag(Stranger));
 
 	dict.Table = nullptr;
+	dict.TableSize = 0;
 	dict.Count = 0;
 	dict.HashFunction = nullptr;
 }

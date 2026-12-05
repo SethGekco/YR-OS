@@ -228,9 +228,7 @@ void FreeInts(CountedArray<int> * array)
 	if (array == nullptr) {
 		return;
 	}
-	array->Count = 0;
-	::operator delete(static_cast<void *>(array->Items)); // 0x7C8B3D
-	delete array;
+	delete array; // ~CountedArray inline (Count 0, the block freed, 0x7C8B3D), then 0x7C8B3D
 }
 
 // The int array made `last + 1` long when `last` is at or past its end
@@ -680,9 +678,7 @@ std::intptr_t OwnerDraw::ListBoxHandlerProc(void * window, unsigned message, std
 					cells.Count = 0;
 					::operator delete(static_cast<void *>(cells.Items)); // 0x7C8B3D
 				}
-				columns->Count = 0;
-				::operator delete(static_cast<void *>(columns->Items));
-				delete columns;
+				delete columns; // ~CountedArray inline (Count 0, the block freed), then the array
 			}
 			pointers.Columns = nullptr;
 			break;

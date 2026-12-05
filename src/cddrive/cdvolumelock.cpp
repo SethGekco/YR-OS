@@ -88,8 +88,7 @@ bool CDVolumeLock::Lock_Logical_Volume(void * self, void * vwin32, char drive, c
 	return false;
 }
 
-// 0x47A6B0 (not a ledger function: inside the gap row 0x47A6A3, after
-// 13 bytes of padding), converted without a marker.
+// gamemd 0x47A6B0 CDVolumeLock::Open_VWin32(void *) (?)
 void * CDVolumeLock::Open_VWin32(void * self)
 {
 	(void)self;

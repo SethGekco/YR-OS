@@ -186,6 +186,7 @@ int main()
 
 	// Keep the dictionary from outliving its nodes in the destructor order.
 	dialogs.Table = nullptr;
+	dialogs.TableSize = 0;
 	dialogs.Count = 0;
 	Platform::DialogControlIdHandler = nullptr;
 

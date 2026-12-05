@@ -85,8 +85,38 @@ unsigned CCINIClass::GetCRC()
 	return crc(Digest, 20); // 0x4A1DE0
 }
 
-// (0x476EA0; no function of the ledger, from the disassembly.)
+// gamemd 0x476EA0 CCINIClass::ForgetDigest() (?)
 void CCINIClass::ForgetDigest()
 {
 	Digested = false; // +0x40
+}
+
+// gamemd 0x474540 CCINIClass::WriteCCData(Pipe &, bool) (?)
+int CCINIClass::WriteCCData(Pipe & pipe, bool digest)
+{
+	if (!digest) {
+		return Save(pipe); // 0x526470
+	}
+	Clear("Digest", nullptr); // 0x5257C0; 0x81BFE0
+	{
+		SHAPipe sha; // vtable 0x7E4D78, inlined: no chain, the engine's start state
+		Save(sha);   // its answer dropped
+		sha.Result(Digest); // 0x69E9E0 into +0x41
+		Digested = true;    // +0x40
+		// ~Pipe 0x631C80
+	}
+	WriteUUBlock("Digest", Digest, 20); // 0x526E80
+	int const result = Save(pipe);
+	Clear("Digest", nullptr);
+	return result;
+}
+
+// gamemd 0x476E20 CCINIClass::CalculateDigest() (?)
+void CCINIClass::CalculateDigest()
+{
+	SHAPipe sha; // vtable 0x7E4D78, inlined
+	Save(sha);   // 0x526470, its answer dropped
+	sha.Result(Digest); // 0x69E9E0 into +0x41
+	Digested = true;    // +0x40
+	// ~Pipe 0x631C80
 }

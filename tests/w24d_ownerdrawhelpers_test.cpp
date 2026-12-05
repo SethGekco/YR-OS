@@ -199,7 +199,6 @@ void TestMessageTable()
 	Check("shrink: at MinTableSize, nothing", table.TableSize == 4);
 	table.Remove(MessageKey{3, Window(1)}, &value);
 	table.Remove(MessageKey{2, Window(1)}, &value);
-	::operator delete(table.Table);
 }
 
 // ---- 0x6033F0.
@@ -375,17 +374,13 @@ void TestArrays()
 	ints.Count = 2;
 	Check("int shrink: halved", ints.Shrink() && ints.Capacity == 10 && ints.Items[0] == 1 && ints.Items[1] == 2);
 	Check("int shrink: 10 is not below 10, false", !ints.Shrink() && ints.Capacity == 10);
-	::operator delete(ints.Items);
-	ints.Items = nullptr;
-	ints.Count = 0;
-	ints.Capacity = 0;
+	// The blocks are freed by the arrays' destructors at the end.
 
 	OwnerDraw::CountedArray<void *> windows{0, 0, nullptr};
 	Check("window grow: 10", windows.Grow() && windows.Capacity == 10 && windows.Items[0] == nullptr);
 	windows.Items[0] = Window(0x42);
 	windows.Count = 10;
 	Check("window grow: 20, kept", windows.Grow() && windows.Capacity == 20 && windows.Items[0] == Window(0x42));
-	::operator delete(windows.Items);
 
 	OwnerDraw::CountedArray<OwnerDraw::ListRow> rows{0, 0, nullptr};
 	Check("row grow: 10 zeroed", rows.Grow() && rows.Capacity == 10 && rows.Items[3].Item == 0 && rows.Items[3].Cells.Items == nullptr);
@@ -397,7 +392,6 @@ void TestArrays()
 	rows.Count = 4;
 	rows.Capacity = 11;
 	Check("row shrink: 12 above 11, false", !rows.Shrink());
-	::operator delete(rows.Items);
 }
 
 // ---- 0x6255F0.

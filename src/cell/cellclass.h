@@ -4,6 +4,7 @@
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
+class BuildingClass;
 class BuildingTypeClass;
 class FoggedObjectClass;
 class LightConvertClass;
@@ -392,6 +393,27 @@ public:
 	// The centre of the cell on the ground: the floor height in the middle
 	// of the cell (ramps counted).
 	CoordStruct * GetCellCoords(CoordStruct * result) const;
+
+	// (?) Each unit, infantry and aircraft standing here (FirstObject's
+	// chain, slot 11) told that what senses its cell changed (slot 264,
+	// TechnoClass::Sensed). No caller in the executable. Named by
+	// behavior.
+	void SenseTechnosHere();
+
+	// (?) During a game (Game::IsActive) the first building standing here
+	// (FirstObject's chain, slot 11) when its type is a Gate; null
+	// otherwise. No caller in the executable. Named by behavior.
+	BuildingClass * GetGate() const;
+
+	// (?) Whether the cell is a bridge head (Flags bit 0x100). No caller in
+	// the executable (TeleportLocomotionClass::Clear_Landing names its
+	// address). Named by behavior.
+	bool IsBridgeHead() const;
+
+	// (?) One more use counted on `convert` (RefCount), as the lighting
+	// code does in line; ECX is not read. No caller in the executable.
+	// Named by behavior.
+	static void ReferenceLightConvert(LightConvertClass * convert);
 
 	// (?) The cell's picture on the screen: 60 wide, with its left edge 30
 	// left of the cell centre's client position, its top at that

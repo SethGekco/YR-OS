@@ -16,6 +16,7 @@
 #include "platform/windowops.h"
 #include "platform/windowtree.h"
 #include "ui/ownerdraw.h"
+#include "w26d01_unstage.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -342,7 +343,7 @@ int main()
 	Platform::ParentHandler = nullptr;
 	Platform::WindowVisibleHandler = nullptr;
 	Platform::DialogControlIdHandler = nullptr;
-	dict = DialogDict{};
+	Unstage_Table(dict); // no table left for the destructor at exit
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

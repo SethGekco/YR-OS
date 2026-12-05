@@ -1961,12 +1961,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x44eb10	76	BuildingClass::GetCrew() const	verified	src/building/buildingclass.cpp	2	0x65c7e0 0x707d20	
 0x44eb60	132	BuildingClass::AbandonFactoryProduction(FactoryClass *) (?)	converted	src/building/buildingdisappear.cpp	2	0x4ca160 0x4faa10	
 0x44ebf0	909	BuildingClass::Disappear(bool)	verified	src/building/buildingdisappear.cpp	7	0x4c9ff0 0x4ca160 0x4f9a90 0x4faa10 0x500510 0x5f5280 0x65ad30	
-0x44ef80	46	FUN_0044ef80	pseudocode		1	0x45ee70	
+0x44ef80	46	BuildingClass::FlushPlacement(ObjectClass *, CellStruct const *) const (?)	verified	src/building/buildingsmall26.cpp	1	0x45ee70	
 0x44efb0	1541	BuildingClass::FindExitCell(CellStruct *, TechnoClass *, CellStruct) const (?)	verified	src/building/buildingexit.cpp	4	0x45ec90 0x45eca0 0x5657a0 0x568300	
 0x44f5c0	119	BuildingClass::IsControllable() const	verified	src/building/buildingslots.cpp	1	0x50b730	
 0x44f640	158	BuildingClass::GetExitCoords(CoordStruct *, int) const	converted	src/building/buildingclass.cpp	0		
-0x44f6e0	184	FUN_0044f6e0	pseudocode		0		
-0x44f7a0	116	FUN_0044f7a0	pseudocode		1	0x4f42f0	
+0x44f6e0	184	BuildingClass::CellTowardMapMiddle(CellStruct *, int) const (?)	verified	src/building/buildingsmall26.cpp	0		
+0x44f7a0	116	BuildingClass::RecountOwnerRadarVisibleTo() (?)	verified	src/building/buildingsmall26.cpp	1	0x4f42f0	
 0x44f820	1586	BuildingClass::ReadINI(CCINIClass*)	verified	src/building/buildingini.cpp	23	0x425270 0x436be0 0x43b740 0x452360 0x452480 0x4533a0 0x45e7b0 0x4c93d0 0x509140 0x50b6f0 0x50c170 0x526960 0x526b00 0x526cc0 0x528a10 0x554a60 0x5f5b50 0x6e52a0 0x6e5e70 0x752700 0x7c5f00 0x7c9bfd 0x7c9cc2	
 0x44fe60	82	BuildingClass::WriteINI(CCINIClass*)	verified	src/building/buildingini.cpp	2	0x44fec0 0x5257c0	
 0x44fec0	466	BuildingClass::WriteINILine(CCINIClass*) (?)	verified	src/building/buildingini.cpp	5	0x4c93d0 0x528660 0x5f5c60 0x7c5f00 0x7c8ef4	
@@ -1983,11 +1983,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x451400	645	BuildingClass::AdvanceUpgrade() (?)	verified	src/building/buildinganims.cpp	3	0x451890 0x451e40 0x5f5c60	
 0x451690	179	BuildingClass::RemoveLastUpgrade() (?)	verified	src/building/buildinganims.cpp	2	0x451e40 0x50af10	
 0x451750	122	BuildingClass::PlayAnimOfSlot(BuildingAnimSlot, bool, bool, int) (?)	verified	src/building/buildinganims.cpp	1	0x451890	
-0x4517d0	179	FUN_004517d0	pseudocode		1	0x6d2360	
+0x4517d0	179	BuildingClass::UpdateAnimPositions() (?)	converted	src/building/buildingsmall26.cpp	1	0x6d2360	
 0x451890	678	BuildingClass::PlayAnim(char const *, BuildingAnimSlot, bool, bool, int)	verified	src/building/buildinganims.cpp	6	0x421ea0 0x425260 0x427cb0 0x451750 0x6d2360 0x70e360	
 0x451b40	725	BuildingClass::AnimationExpired(AnimClass *) (?)	verified	src/building/buildingsave.cpp	3	0x451890 0x5f5c60 0x65ae30	
 0x451e40	86	BuildingClass::DestroyNthAnim(BuildingAnimSlot)	verified	src/building/buildingclass.cpp	0		
-0x451ea0	63	FUN_00451ea0	pseudocode		0		
+0x451ea0	63	BuildingClass::HideNthAnim(BuildingAnimSlot) (?)	converted	src/building/buildingsmall26.cpp	0		
 0x451ee0	120	BuildingClass::ToggleDamagedAnims(bool)	verified	src/building/buildinganims.cpp	1	0x451890	
 0x451f60	152	BuildingClass::SetAnimsLight(LightConvertClass *, int) (?)	verified	src/building/buildingsmall.cpp	0		
 0x452000	357	BuildingClass::UpdateAnimLighting() (?)	verified	src/building/buildinglighting.cpp	1	0x70e360	
@@ -2007,15 +2007,15 @@ address	size	name	status	file	callee_count	callees	seam
 0x4527d0	77	BuildingClass::HasTurret() const	verified	src/building/buildingclass.cpp	0		
 0x452820	128	BuildingClass::ListOverpowerer(InfantryClass *) (?)	verified	src/building/buildingsmall.cpp	0		
 0x4528a0	158	BuildingClass::IsInPsychicDetectionRange(AbstractClass const *) const (?)	verified	src/building/buildingprism.cpp	2	0x4cac40 0x7c5f00	
-0x452940	158	FUN_00452940	pseudocode		3	0x480a30 0x4cac40 0x7c5f00	
-0x4529e0	95	FUN_004529e0	pseudocode		2	0x452dc0 0x4533a0	
+0x452940	158	BuildingClass::IsInPsychicDetectionRange(CellClass const *) const (?)	converted	src/building/buildingsmall26.cpp	3	0x480a30 0x4cac40 0x7c5f00	
+0x4529e0	95	BuildingClass::BuildLaserFences() (?)	converted	src/building/buildingsmall26.cpp	2	0x452dc0 0x4533a0	
 0x452a40	362	BuildingClass::RemoveLaserFences(int) (?)	verified	src/building/buildinglaserfence.cpp	4	0x453060 0x47c520 0x4c93d0 0x5657a0	
 0x452bb0	394	BuildingClass::FindLaserFencePost(int, bool, int) (?)	verified	src/building/buildinglaserfence.cpp	3	0x47c520 0x4c93d0 0x5657a0	
 0x452d40	128	BuildingClass::BuildAllLaserFences() (?)	verified	src/building/buildingfences.cpp	2	0x452dc0 0x4533a0	
 0x452dc0	660	BuildingClass::BuildLaserFence(int) (?)	verified	src/building/buildingunlimbo.cpp	7	0x452bb0 0x453060 0x47c520 0x480a80 0x485010 0x486e30 0x5657a0	
 0x453060	475	BuildingClass::RemoveLaserFence(int, bool) (?)	verified	src/building/buildinglaserfence.cpp	4	0x47c520 0x48a620 0x4c93d0 0x5657a0	
 0x453240	296	BuildingClass::RemoveLaserFenceAt(CellStruct const *) (?)	verified	src/building/buildinglaserfence.cpp	4	0x453060 0x47c520 0x4c93d0 0x5657a0	
-0x453370	36	FUN_00453370	pseudocode		0		
+0x453370	36	BuildingClass::ResetLaserFenceFrame() (?)	verified	src/building/buildingsmall26.cpp	0		
 0x4533a0	1151	BuildingClass::CreateEndPost(bool)	verified	src/building/buildinglaserfence.cpp	4	0x452bb0 0x47c520 0x4c93d0 0x5657a0	
 0x453840	550	BuildingClass::GetFLH(CoordStruct *, int, CoordStruct) const	verified	src/building/buildingslots14.cpp	3	0x453bf0 0x6d2070 0x6f3ad0	
 0x453a70	374	BuildingClass::vt_entry_300(CoordStruct *, DWORD) const	verified	src/building/buildingslots.cpp	3	0x453bf0 0x6d2070 0x6f3d60	
@@ -2033,9 +2033,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x454930	128	BuildingClass::ShowPowerOffAnims() (?)	verified	src/building/buildingprism.cpp	3	0x451890 0x451e40 0x5f5c60	
 0x4549b0	807	BuildingClass::UpdatePowerState() (?)	verified	src/building/buildinganims.cpp	9	0x451890 0x451e40 0x4545d0 0x4547c0 0x472140 0x50e010 0x50e0e0 0x5f5c60 0x70fee0	
 0x454ce0	1	FUN_00454ce0	pseudocode		0		
-0x454cf0	54	FUN_00454cf0	pseudocode		0		
-0x454d30	53	FUN_00454d30	pseudocode		0		
-0x454d70	52	FUN_00454d70	pseudocode		0		
+0x454cf0	54	BuildingClass::ActivateCloakGenerator() (?)	verified	src/building/buildingsmall26.cpp	0		
+0x454d30	53	BuildingClass::DeactivateCloakGenerator() (?)	verified	src/building/buildingsmall26.cpp	0		
+0x454d70	52	CellClass::SenseTechnosHere() (?)	converted	src/cell/cellsmall26.cpp	0		
 0x454db0	2076	BuildingClass::UpdateCloak(bool)	verified	src/building/buildingcloak.cpp	8	0x47c520 0x4870b0 0x487110 0x487130 0x565730 0x5657a0 0x62dc50 0x7bb920	
 0x4555d0	244	BuildingClass::IsPowerOnline() const	verified	src/building/buildingclass.cpp	1	0x4fce30	
 0x4556d0	325	BuildingClass::SensorArrayDeactivate(CellStruct)	verified	src/building/buildingclass.cpp	2	0x487160 0x5657a0	
@@ -2077,7 +2077,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x458200	301	BuildingClass::UpdateGarrisonOwner() (?)	verified	src/building/buildingprism.cpp	8	0x457de0 0x458330 0x50b6f0 0x5f5cd0 0x65fa70 0x6a46d0 0x750920 0x752700	
 0x458330	656	BuildingClass::UpdateGarrisonAnims() (?)	verified	src/building/buildingprism.cpp	2	0x451890 0x5f5c60	
 0x4585c0	385	BuildingClass::KillOccupants(TechnoClass*)	verified	src/building/buildingoccupants.cpp	3	0x421ea0 0x6d2070 0x70f6e0	
-0x458750	126	FUN_00458750	pseudocode		2	0x4f9790 0x4f9950	
+0x458750	126	BuildingClass::ProduceCashNow() (?)	verified	src/building/buildingsmall26.cpp	2	0x4f9790 0x4f9950	
 0x4587d0	49	BuildingClass::CreateAndKickOut(ObjectTypeClass *) (?)	verified	src/building/buildingsmall.cpp	0		
 0x458810	432	BuildingClass::GetVoxelBarrelOffsetMatrix(Matrix3D &)	verified	src/building/buildingdraw.cpp	10	0x4c93d0 0x5ae860 0x5ae980 0x5ae9b0 0x5ae9e0 0x5aead0 0x5aeaf0 0x5aeb20 0x5af080 0x5af1a0	
 0x4589c0	60	BuildingClass::GetStorageStage() const (?)	verified	src/building/buildingsmall.cpp	2	0x6c9650 0x7c5f00	
@@ -2095,7 +2095,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x459880	13	BuildingClass::GetAntiArmorValue() const	verified	src/building/buildingclass.cpp	0		
 0x459890	13	BuildingClass::GetAntiInfantryValue() const	verified	src/building/buildingclass.cpp	0		
 0x4598a0	35	BuildingClass::IsAbsorbAllowed() (YRpp: TechnoClass::IsAbsorbAllowed)	converted	src/building/buildingclass.cpp	0		
-0x4598d0	43	FUN_004598d0	pseudocode		0		
+0x4598d0	43	BuildingClass::KeepsBaseSpacing() const (?)	verified	src/building/buildingsmall26.cpp	0		
 0x459900	768	BuildingClass::UpdateRefinerySmokeSystems()	converted	src/building/buildingslots.cpp	3	0x459f60 0x62dc50 0x6301f0	
 0x459c00	29	BuildingClass::CanBeSelectedNow() const	verified	src/building/buildingsmall.cpp	2	0x465d40 0x6fc030	
 0x459c20	127	BuildingClass::VoiceDeploy()	verified	src/building/buildingclick.cpp	1	0x708e00	
@@ -2210,7 +2210,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x45e7b0	65	BuildingTypeClass::FindIndex(char const *)	verified	src/buildingtype/buildingtypeclass.cpp	1	0x7c8d20	
 0x45e800	118	BuildingTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)	verified	src/buildingtype/buildingtypesmall.cpp	1	0x43b740	
 0x45e880	43	BuildingTypeClass::CreateObject(HouseClass *)	verified	src/buildingtype/buildingtypesmall.cpp	1	0x43b740	
-0x45e8b0	49	FUN_0045e8b0	pseudocode		0		
+0x45e8b0	49	BuildingTypeClass::SetAnimFrame(int, int, int, int) (?)	verified	src/buildingtype/buildingtypesmall.cpp	0		
 0x45e8f0	114	BuildingTypeClass::LoadBuildingZShape() (?)	verified	src/buildingtype/buildingtypesmall.cpp	3	0x5b40b0 0x69e740 0x69e7e0	
 0x45e970	594	BuildingTypeClass::Init(TheaterType) (?)	verified	src/buildingtype/buildingtypeinit.cpp	6	0x43ad00 0x45e8f0 0x45f230 0x5b40b0 0x7c8b3d 0x7c9ff0	
 0x45ebd0	76	BuildingTypeClass::vt_entry_78(CoordStruct *) const	verified	src/buildingtype/buildingtypesmall.cpp	1	0x69e7e0	
@@ -2589,23 +2589,23 @@ address	size	name	status	file	callee_count	callees	seam
 0x4741f0	301	CCINIClass::ReadCCFile(FileClass *, bool, bool)	verified	src/ini/ccinifile.cpp	7	0x5257c0 0x525a60 0x526470 0x526fb0 0x631c80 0x69e9e0 0x7ba590	
 0x474320	266	CCINIClass::ReadCCData(Straw&, bool, bool) (?)	verified	src/ini/ccinifile.cpp	6	0x5257c0 0x525a60 0x526470 0x526fb0 0x631c80 0x69e9e0	
 0x474430	258	CCINIClass::WriteCCFile(FileClass *, bool)	verified	src/ini/ccinifile.cpp	6	0x5257c0 0x526470 0x526e80 0x631c80 0x69e9e0 0x7ba420	
-0x474540	223	FUN_00474540	pseudocode		5	0x5257c0 0x526470 0x526e80 0x631c80 0x69e9e0	
+0x474540	223	CCINIClass::WriteCCData(Pipe &, bool) (?)	verified	src/ini/ccinifile.cpp	5	0x5257c0 0x526470 0x526e80 0x631c80 0x69e9e0	
 0x474620	58	INIClass::ReadLeptons(const char*, const char*, int) (?)	verified	src/ini/initypes.cpp	2	0x5283d0 0x7c5f00	
-0x474660	34	FUN_00474660	pseudocode		1	0x5285b0	
-0x474690	79	FUN_00474690	pseudocode		2	0x528660 0x7c8ef4	
-0x4746e0	89	FUN_004746e0	pseudocode		2	0x528a10 0x7c9bfd	
-0x474740	116	FUN_00474740	pseudocode		2	0x528a10 0x7ca530	
-0x4747c0	66	FUN_004747c0	pseudocode		2	0x528660 0x7c8ef4	
+0x474660	34	INIClass::WriteLeptons(char const *, char const *, int) (?)	verified	src/ini/iniwriters26.cpp	1	0x5285b0	
+0x474690	79	INIClass::WriteFacingDegrees(char const *, char const *, int) (?)	verified	src/ini/iniwriters26.cpp	2	0x528660 0x7c8ef4	
+0x4746e0	89	INIClass::ReadFacingDegrees(char const *, char const *, int) (?)	verified	src/ini/iniwriters26.cpp	2	0x528a10 0x7c9bfd	
+0x474740	116	INIClass::ReadCell(CellStruct *, char const *, char const *, CellStruct const *) (?)	verified	src/ini/iniwriters26.cpp	2	0x528a10 0x7ca530	
+0x4747c0	66	INIClass::WriteCell(char const *, char const *, CellStruct const *) (?)	verified	src/ini/iniwriters26.cpp	2	0x528660 0x7c8ef4	
 0x474810	86	INIClass::ReadPercent256(char const *, char const *, int) (?)	verified	src/ini/inilists.cpp	1	0x5276d0	
-0x474870	46	FUN_00474870	pseudocode		1	0x5275c0	
+0x474870	46	INIClass::WritePercent256(char const *, char const *, int) (?)	verified	src/ini/iniwriters26.cpp	1	0x5275c0	
 0x4748a0	106	CCINIClass::ReadPip(const char*, const char*, int)	verified	src/ini/cciniclass.cpp	2	0x528a10 0x7c8d20	
-0x474910	39	FUN_00474910	pseudocode		1	0x528660	
+0x474910	39	CCINIClass::WritePip(char const *, char const *, int) (?)	verified	src/ini/cciniclass.cpp	1	0x528660	
 0x474940	112	CCINIClass::ReadPipScale(const char*, const char*, int)	verified	src/ini/cciniclass.cpp	2	0x528a10 0x7c8d20	
-0x4749b0	39	FUN_004749b0	pseudocode		1	0x528660	
+0x4749b0	39	CCINIClass::WritePipScale(char const *, char const *, int) (?)	verified	src/ini/cciniclass.cpp	1	0x528660	
 0x4749e0	56	INIClass::ReadCategory(const char*, const char*, int)	verified	src/ini/iniwriters.cpp	3	0x473960 0x473980 0x528a10	
 0x474a20	44	INIClass::WriteCategory(const char*, const char*, int) (?)	verified	src/ini/iniwriters.cpp	2	0x473960 0x528660	
-0x474a50	31	FUN_00474a50	pseudocode		1	0x528220	
-0x474a70	23	FUN_00474a70	pseudocode		1	0x528170	
+0x474a50	31	INIClass::ReadHexInto(int *, char const *, char const *, int) (?)	verified	src/ini/iniwriters26.cpp	1	0x528220	
+0x474a70	23	INIClass::WriteHexValue(char const *, char const *, int) (?)	verified	src/ini/iniwriters26.cpp	1	0x528170	
 0x474a90	138	INIClass::ReadColorString(const char*, const char*, int)	verified	src/ini/initypes.cpp	2	0x528a10 0x7c8d20	
 0x474b20	38	INIClass::WriteColorString(const char*, const char*, int) (?)	verified	src/ini/iniwriters.cpp	1	0x528660	
 0x474b50	207	CCINIClass::Read3Bytes(byte*, const char*, const char*, byte*)	verified	src/ini/cciniclass.cpp	3	0x528a10 0x7c8ef4 0x7ca530	
@@ -2613,9 +2613,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x474c70	221	CCINIClass::ReadColor(ColorStruct*, const char*, const char*, ColorStruct const&)	verified	src/ini/cciniclass.cpp	3	0x528a10 0x7c8ef4 0x7ca530	
 0x474d50	74	CCINIClass::WriteColor(const char* const, const char* const, ColorStruct const&)	verified	src/ini/cciniclass.cpp	2	0x528660 0x7c8ef4	
 0x474da0	103	CCINIClass::ReadFoundation(const char*, const char*, int)	verified	src/ini/cciniclass.cpp	2	0x528a10 0x7c8d20	
-0x474e10	40	FUN_00474e10	pseudocode		1	0x528660	
+0x474e10	40	CCINIClass::WriteFoundation(char const *, char const *, int) (?)	verified	src/ini/cciniclass.cpp	1	0x528660	
 0x474e40	99	CCINIClass::ReadMovementZone(const char*, const char*, int)	verified	src/ini/cciniclass.cpp	2	0x528a10 0x7c8d20	
-0x474eb0	40	FUN_00474eb0	pseudocode		1	0x528660	
+0x474eb0	40	CCINIClass::WriteMovementZone(char const *, char const *, int) (?)	verified	src/ini/cciniclass.cpp	1	0x528660	
 0x474ee0	98	CCINIClass::ReadSWAction(const char*, const char*, int)	verified	src/ini/cciniclass.cpp	2	0x528a10 0x7c8d20	
 0x474f50	73	INIClass::ReadSWType(const char*, const char*, int)	verified	src/ini/iniwriters.cpp	2	0x528a10 0x6cee60	
 0x474fa0	73	INIClass::ReadVoxName(const char*, const char*, int)	verified	src/ini/iniwriters.cpp	2	0x528a10 0x753250	
@@ -2624,18 +2624,18 @@ address	size	name	status	file	callee_count	callees	seam
 0x475060	56	INIClass::ReadBuildCat(const char*, const char*, int)	verified	src/ini/iniwriters.cpp	3	0x45dd20 0x45dd50 0x528a10	
 0x4750a0	34	INIClass::WriteBuildCat(const char*, const char*, int) (?)	verified	src/ini/iniwriters.cpp	2	0x45dd20 0x528660	
 0x4750d0	115	INIClass::ReadHouseTypesList(const char*, const char*, int)	verified	src/ini/iniwriters.cpp	3	0x48deb0 0x528a10 0x7c9cc2	
-0x475150	260	FUN_00475150	pseudocode		1	0x528660	
+0x475150	260	INIClass::WriteHouseTypesList(char const *, char const *, unsigned) (?)	verified	src/ini/iniwriters26.cpp	1	0x528660	
 0x475260	124	INIClass::ReadHousesList(const char*, const char*, int)	verified	src/ini/inilists.cpp	3	0x50c170 0x528a10 0x7c9cc2	
 0x4752e0	260	INIClass::WriteHousesList(const char*, const char*, unsigned int) (?)	verified	src/ini/iniwriters.cpp	1	0x528660	
 0x4753f0	67	INIClass::ReadArmorType(const char*, const char*, int)	verified	src/ini/initypes.cpp	2	0x528a10 0x772a50	
-0x475440	30	FUN_00475440	pseudocode		1	0x528660	
+0x475440	30	INIClass::WriteArmorType(char const *, char const *, int) (?)	verified	src/ini/initypes.cpp	1	0x528660	
 0x475460	65	INIClass::WriteSound(const char*, const char*, int) (?)	verified	src/ini/iniwriters.cpp	2	0x528660 0x751590	
 0x4754b0	95	INIClass::ReadLandType(const char*, const char*, int)	verified	src/ini/iniwriters.cpp	3	0x48df80 0x48dfd0 0x528a10	
 0x475510	34	INIClass::WriteLandType(const char*, const char*, int) (?)	verified	src/ini/iniwriters.cpp	2	0x48dfd0 0x528660	
 0x475540	201	INIClass::ReadHouseType(const char*, const char*, int)	verified	src/ini/initypes.cpp	5	0x510f60 0x510fb0 0x5113f0 0x5117d0 0x528a10	
 0x475610	219	INIClass::WriteHouseType(const char*, const char*, int)	verified	src/ini/initypes.cpp	3	0x510e10 0x510f60 0x528660	
 0x4756f0	162	INIClass::ReadSide(const char*, const char*, int)	verified	src/ini/initypes.cpp	3	0x528a10 0x6a4550 0x6a46d0	
-0x4757a0	44	FUN_004757a0	pseudocode		1	0x528660	
+0x4757a0	44	INIClass::WriteSide(char const *, char const *, int) (?)	verified	src/ini/iniwriters26.cpp	1	0x528660	
 0x4757d0	73	INIClass::ReadMovie(const char*, const char*, int)	verified	src/ini/inilists.cpp	2	0x48df30 0x528a10	
 0x475820	65	INIClass::WriteMovie(const char*, const char*, unsigned int) (?)	verified	src/ini/iniwriters.cpp	1	0x528660	
 0x475870	77	CCINIClass::ReadTheater(const char*, const char*, int)	verified	src/ini/cciniclass.cpp	2	0x48dbe0 0x528a10	
@@ -2645,24 +2645,24 @@ address	size	name	status	file	callee_count	callees	seam
 0x475980	77	INIClass::ReadEdge(const char*, const char*, int)	verified	src/ini/iniwriters.cpp	2	0x48db80 0x528a10	
 0x4759d0	30	INIClass::WriteEdge(const char*, const char*, int) (?)	verified	src/ini/iniwriters.cpp	1	0x528660	
 0x4759f0	77	INIClass::ReadPowerup(const char*, const char*, int)	verified	src/ini/inilists.cpp	2	0x48de70 0x528a10	
-0x475a40	30	FUN_00475a40	pseudocode		1	0x528660	
-0x475a60	263	FUN_00475a60	pseudocode		4	0x45e7b0 0x528a10 0x7c8d20 0x7c9cc2	
-0x475b70	251	FUN_00475b70	pseudocode		1	0x528660	
-0x475c70	247	FUN_00475c70	pseudocode		3	0x528660 0x751590 0x7c8b3d	
+0x475a40	30	INIClass::WritePowerup(char const *, char const *, int) (?)	verified	src/ini/iniwriters26.cpp	1	0x528660	
+0x475a60	263	INIClass::ReadBuildingsList(char const *, char const *, unsigned) (?)	verified	src/ini/iniwriters26.cpp	4	0x45e7b0 0x528a10 0x7c8d20 0x7c9cc2	
+0x475b70	251	INIClass::WriteBuildingsList(char const *, char const *, unsigned) (?)	verified	src/ini/iniwriters26.cpp	1	0x528660	
+0x475c70	247	INIClass::WriteSoundList(char const *, char const *, TypeList<int>) (?)	verified	src/ini/iniwriters26.cpp	3	0x528660 0x751590 0x7c8b3d	
 0x475d70	441	INIClass::ReadIntegerList(char const *, char const *, TypeList<int>) (?)	verified	src/ini/inilists.cpp	7	0x477b60 0x477be0 0x478720 0x528a10 0x7c8b3d 0x7c9bfd 0x7c9cc2	
 0x475f30	238	INIClass::WriteIntegerList(const char*, const char*, DynamicVectorClass<int> const &) (?)	verified	src/ini/iniwriters.cpp	2	0x528660 0x7c8ef4	
-0x476020	540	FUN_00476020	pseudocode		9	0x477b60 0x477be0 0x478720 0x523c90 0x528a10 0x6e6ab0 0x747370 0x7c8b3d 0x7c9cc2	
-0x476240	250	FUN_00476240	pseudocode		2	0x528660 0x6e7330	
+0x476020	540	INIClass::ReadTargetList(TypeList<int> *, char const *, char const *, TypeList<int>) (?)	verified	src/ini/iniwriters26.cpp	9	0x477b60 0x477be0 0x478720 0x523c90 0x528a10 0x6e6ab0 0x747370 0x7c8b3d 0x7c9cc2	
+0x476240	250	INIClass::WriteTargetList(char const *, char const *, TypeList<int> const &) (?)	verified	src/ini/iniwriters26.cpp	2	0x528660 0x6e7330	
 0x476340	222	INIClass::Read3Floats(char const *, char const *, float const *) (?)	verified	src/ini/inilists.cpp	3	0x528a10 0x7c9cc2 0x7c9d66	
 0x476420	206	INIClass::ReadCoordinates(CoordStruct*, const char*, const char*, CoordStruct const*) (?)	verified	src/ini/iniwriters.cpp	3	0x528a10 0x7c9bfd 0x7c9cc2	
 0x4764f0	502	INIClass::ReadTechnoTypeList(TypeList<TechnoTypeClass*>*, const char*, const char*, TypeList<TechnoTypeClass*>) (?)	verified	src/ini/inilists.cpp	7	0x477f40 0x478790 0x4787e0 0x528a10 0x7c8b3d 0x7c8d20 0x7c9cc2	
 0x4766f0	207	INIClass::WriteTypeList(const char*, const char*, DynamicVectorClass<T> const &) (?)	verified	src/ini/initypelist.h	1	0x528660	
 0x4767c0	608	INIClass::ReadHouseTypeList(char const *, char const *, TypeList<int>) (?)	verified	src/ini/inilists.cpp	7	0x477b60 0x477be0 0x5117d0 0x528a10 0x6a46d0 0x7c8b3d 0x7c9cc2	
-0x476a20	253	FUN_00476a20	pseudocode		2	0x528660 0x7c8b3d	
+0x476a20	253	INIClass::WriteHouseTypeList(char const *, char const *, TypeList<int>) (?)	verified	src/ini/iniwriters26.cpp	2	0x528660 0x7c8b3d	
 0x476b20	598	INIClass::ReadColorList(TypeList<RGBClass>*, const char*, const char*, TypeList<RGBClass>) (?)	verified	src/ini/inilists.cpp	7	0x478220 0x478850 0x4788e0 0x528a10 0x7c8b3d 0x7c9bfd 0x7c9cc2	
 0x476d80	157	CCINIClass::GetCRC()	verified	src/ini/ccinifile.cpp	4	0x4a1de0 0x526470 0x631c80 0x69e9e0	
-0x476e20	123	FUN_00476e20	pseudocode		3	0x526470 0x631c80 0x69e9e0	
-0x476ea0	5	FUN_00476ea0	pseudocode		0		
+0x476e20	123	CCINIClass::CalculateDigest() (?)	verified	src/ini/ccinifile.cpp	3	0x526470 0x631c80 0x69e9e0	
+0x476ea0	5	CCINIClass::ForgetDigest() (?)	verified	src/ini/ccinifile.cpp	0		
 0x476eb0	186	INIClass::GetTechnoType(const char*, const char*)	verified	src/ini/iniwriters.cpp	5	0x41caa0 0x45e7b0 0x523c90 0x528a10 0x747370	
 0x476f70	67	INIClass::WriteTechnoType(const char*, const char*, TargetClass const &) (?)	verified	src/ini/iniwriters.cpp	2	0x528660 0x6e7330	
 0x476fc0	95	INIClass::ReadSpeedType(const char*, const char*, int)	verified	src/ini/iniwriters.cpp	3	0x48dff0 0x48e030 0x528a10	
@@ -2775,7 +2775,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x47a3f0	366	CDDriveList::Unlock_Media(void *, char) (?)	converted	src/cddrive/cdtray.cpp	1	0x4068e0	
 0x47a560	177	CDDriveList::Lock_Media(void *, char) (?)	converted	src/cddrive/cdtray.cpp	2	0x4068e0 0x47a3f0	
 0x47a620	131	CDDriveList::Eject_Media(void *, char) (?)	converted	src/cddrive/cdtray.cpp	1	0x4068e0	
-0x47a6b0	29	FUN_0047a6b0	pseudocode		0		
+0x47a6b0	29	CDVolumeLock::Open_VWin32(void *) (?)	verified	src/cddrive/cdvolumelock.cpp	0		
 0x47a6d0	19	CDVolumeLock::Close_VWin32(void *, void *) (?)	converted	src/cddrive/cdvolumelock.cpp	0		
 0x47a6f0	346	CDVolumeLock::Lock_Logical_Volume(void *, void *, char, char, short) (?)	converted	src/cddrive/cdvolumelock.cpp	1	0x4068e0	
 0x47a920	161	CDVolumeLock::Unlock_Logical_Volume(void *, void *, char) (?)	verified	src/cddrive/cdvolumelock.cpp	1	0x4068e0	
@@ -2852,7 +2852,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4810a0	132	CellClass::OccupationBitOfPosition(CoordStruct const &) (?)	verified	src/cell/cellclass.cpp	2	0x4cac40 0x7c5f00	
 0x481130	80	CellClass::IsSpotFree(int, bool) const (?)	verified	src/cell/cellclass.cpp	0		
 0x481180	795	CellClass::FindInfantrySubposition(CoordStruct*, const CoordStruct&, bool, bool, bool)	verified	src/cell/cellclass.cpp	7	0x4525f0 0x47c4d0 0x487f20 0x4cac40 0x578080 0x65c7e0 0x7c5f00	
-0x4814a0	69	FUN_004814a0	pseudocode		0		
+0x4814a0	69	CellClass::GetGate() const (?)	verified	src/cell/cellsmall26.cpp	0		
 0x4814f0	377	CellClass::GetTileVariant(int, int) const (?)	verified	src/cell/cellclass.cpp	1	0x65c780	
 0x481670	413	CellClass::ScatterContent(CoordStruct const &, bool, bool, bool)	verified	src/cell/cellclass.cpp	4	0x40ce50 0x40dd70 0x70d0d0 0x750010	
 0x481810	86	CellClass::GetNeighbourCell(FacingType) const	verified	src/cell/cellclass.cpp	1	0x5657a0	
@@ -2864,7 +2864,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x483460	31	CellClass::RemoveFlag() (?)	verified	src/cell/cellclass.cpp	0		
 0x483480	30	CellClass::RevealCellObjects()	verified	src/cell/cellclass.cpp	0		
 0x4834a0	360	CellClass::IsClearToMove(SpeedType, bool, bool, int, MovementZone, int, bool)	verified	src/cell/cellclass.cpp	1	0x56d230	
-0x483610	13	FUN_00483610	pseudocode		0		
+0x483610	13	CellClass::IsBridgeHead() const (?)	verified	src/cell/cellsmall26.cpp	0		
 0x483620	112	CellClass::CanTiberiumGrow() const (?)	verified	src/cell/cellclass.cpp	1	0x5fdd20	
 0x483690	125	CellClass::CanTiberiumSpread() const (?)	verified	src/cell/cellclass.cpp	1	0x5fdd20	
 0x483710	112	CellClass::GrowTiberium() (?)	verified	src/cell/cellclass.cpp	2	0x487190 0x5fdd20	
@@ -2878,7 +2878,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x484180	1272	CellClass::ProcessColourComponents(int *, int *, int *, int *, int *, int *, int *, int *)	verified	src/cell/celllighting.cpp	7	0x47b3a0 0x4cac40 0x53a100 0x53a110 0x53b400 0x5558e0 0x7c5f00	
 0x484680	551	CellClass::UpdateCellLighting()	verified	src/cell/cellclass.cpp	3	0x53a100 0x53a110 0x53b400	
 0x4848b0	456	CellClass::GetCliffDirection(CoordStruct const *) const (?)	verified	src/cell/cellclass.cpp	2	0x565730 0x5657a0	
-0x484a80	13	FUN_00484a80	pseudocode		0		
+0x484a80	13	CellClass::ReferenceLightConvert(LightConvertClass *) (?)	converted	src/cell/cellsmall26.cpp	0		
 0x484a90	22	FUN_00484a90	pseudocode		0		
 0x484ab0	43	CellClass::Tile_Is_Tunnel() const	verified	src/cell/cellclass.cpp	0		
 0x484ae0	625	CellClass::IsAtTunnelMouth() const (?)	verified	src/cell/cellclass.cpp	4	0x42d510 0x484ab0 0x487ea0 0x5657a0	
@@ -10934,18 +10934,18 @@ address	size	name	status	file	callee_count	callees	seam
 0x6004f0	18	FUN_006004f0	converted	src/game/initialvalues.h	0		
 0x600510	26	FUN_00600510	converted	src/game/initialvalues.h	0		
 0x600530	22	PCX::Instance initializer (?)	verified	src/ui/pcx.cpp	2	0x6b9450 0x7c978a	
-0x600550	10	FUN_00600550	pseudocode		1	0x6b9530	
+0x600550	10	PCX::Instance exit routine (?)	verified	src/ui/pcx.cpp	1	0x6b9530	
 0x600560	201	InitCommonDialogStuff()	verified	src/ui/ownerdrawcontrols.cpp	0		
 0x600630	45	OwnerDraw::Construct_List_Cell(NetShare::ListCell *) (?)	verified	src/ui/ownerdrawdialogs.cpp	1	0x7b66c0	
 0x600660	3	OwnerDraw::HashWindow(HWND const &) (?)	verified	src/ui/ownerdrawcontrols.cpp	0		
 0x600670	7	OwnerDraw::Hash_Message_Key(MessageKey const &) (?)	verified	src/ui/ownerdrawhelpers.cpp	0		
 0x600680	34	OwnerDraw::MessageKey::operator==(MessageKey const &) const (?)	verified	src/ui/ownerdrawhelpers.cpp	0		
 0x6006b0	148	OwnerDraw::DialogProcs initializer (?)	verified	src/ui/ownerdrawcontrols.cpp	1	0x7c978a	
-0x600750	291	FUN_00600750	pseudocode		1	0x7c8b3d	
+0x600750	291	OwnerDraw::DialogProcs exit routine (?)	verified	src/ui/ownerdrawcontrols.cpp	1	0x7c8b3d	
 0x600880	148	OwnerDraw::SubclassProcs initializer (?)	verified	src/ui/ownerdrawcontrols.cpp	1	0x7c978a	
-0x600920	291	FUN_00600920	pseudocode		1	0x7c8b3d	
+0x600920	291	OwnerDraw::SubclassProcs exit routine (?)	verified	src/ui/ownerdrawcontrols.cpp	1	0x7c8b3d	
 0x600a50	148	OwnerDraw::Dialogs initializer (?)	verified	src/ui/ownerdrawtooltip.cpp	1	0x7c978a	
-0x600af0	369	FUN_00600af0	pseudocode		3	0x623460 0x624480 0x7c8b3d	
+0x600af0	369	OwnerDraw::Dialogs exit routine (?)	verified	src/ui/ownerdrawtooltip.cpp	3	0x623460 0x624480 0x7c8b3d	
 0x600c70	47	OwnerDraw::Focus_Next_Tab_Item(HWND, bool) (?)	verified	src/ui/ownerdrawhelpers.cpp	0		
 0x600ca0	1718	OwnerDraw::GetTextRevealDelay(HWND, HWND) (?)	verified	src/ui/ownerdrawlayout.cpp	1	0x601360	
 0x601360	632	OwnerDraw::IsListedDialogID(int) (?)	verified	src/ui/ownerdrawlayout.cpp	0		
@@ -11066,8 +11066,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x610bf0	173	FUN_00610bf0	pseudocode		0		
 0x610ca0	7104	OwnerDraw::DefaultHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawdefault.cpp	37	0x53e420 0x600680 0x6040b0 0x608260 0x610950 0x6233a0 0x6249a0 0x624c80 0x624ca0 0x625090 0x6252f0 0x625390 0x6258e0 0x625990 0x72aa10 0x734e60 0x735090 0x774070 0x775690 0x777e00 0x778030 0x778120 0x7b66c0 0x7b66d0 0x7b6720 0x7b6760 0x7b68e0 0x7b7100 0x7b7140 0x7c8b3d 0x7c978a 0x7ca090 0x7ca405 0x7ca422 0x7ca489 0x7ca564 0x7ca5d3	
 0x612860	161	OwnerDraw::DefaultHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x610CA0)	verified	src/ui/ownerdrawdefault.cpp	1	0x610950	
-0x612910	23	FUN_00612910	pseudocode		1	0x7c8b3d	
-0x612930	291	FUN_00612930	pseudocode		1	0x7c8b3d	
+0x612910	23	OwnerDraw::DefaultHandler stack exit routine (?)	verified	src/ui/ownerdrawdefault.cpp	1	0x7c8b3d	
+0x612930	291	OwnerDraw::DefaultHandler guard exit routine (?)	verified	src/ui/ownerdrawdefault.cpp	1	0x7c8b3d	
 0x612a60	264	OwnerDraw::SysListViewHandler(HWND, UINT, WPARAM, LPARAM)	verified	src/ui/ownerdrawlistview.cpp	1	0x775690	
 0x612b70	3127	OwnerDraw::OwnerDrawButtonHandler	pseudocode		14	0x43ad00 0x4aed70 0x621040 0x621b80 0x69bbe0 0x6ba140 0x6ba3e0 0x72a9c0 0x72b050 0x72e2c0 0x72f4b0 0x750920 0x775690 0x7c8ef4	
 0x6137d0	704	OwnerDraw::SysTabHandler	pseudocode		9	0x621040 0x6214b0 0x624c80 0x6ba140 0x6ba3e0 0x6ba580 0x775690 0x7c8ef4 0x7ca564	
@@ -13857,7 +13857,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6b93e0	101	PCX::Warm_Palette(BytePalette &) (?)	verified	src/ui/pcx.cpp	0		
 0x6b9450	137	PCX::PCX() (?)	verified	src/ui/pcx.cpp	0		
 0x6b94e0	68	PCX::HashName(Wstring const &) (?)	verified	src/ui/pcx.cpp	2	0x7b5400 0x7b54b0	
-0x6b9530	526	FUN_006b9530	pseudocode		5	0x6baef0 0x7b4620 0x7b46f0 0x7b4940 0x7c8b3d	
+0x6b9530	526	PCX::~PCX() (?)	verified	src/ui/pcx.cpp	5	0x6baef0 0x7b4620 0x7b46f0 0x7b4940 0x7c8b3d	
 0x6b9740	1460	PCX::Load_Bitmap(char const *, unsigned char *, int, int) (?)	verified	src/ui/pcxbitmap.cpp	9	0x43ad00 0x6baef0 0x7b4620 0x7b4630 0x7b46f0 0x7b4780 0x7b4940 0x7b5b30 0x7c8b3d	
 0x6b9d00	1046	PCX::ForceLoadFile(const char*, int, int)	verified	src/ui/pcx.cpp	13	0x431b80 0x43ad00 0x43ae50 0x4739f0 0x630310 0x6bac40 0x6bafa0 0x7b4620 0x7b4630 0x7b46f0 0x7b4780 0x7b4940 0x7b5b30	
 0x6ba120	17	PCX::LoadRemappedFile(const char*) (?)	verified	src/ui/pcx.cpp	1	0x6b9d00	

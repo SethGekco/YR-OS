@@ -61,6 +61,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <string>
@@ -270,6 +271,17 @@ char const * const PictureNames[] = {
 constexpr int PictureCount = static_cast<int>(sizeof(PictureNames) / sizeof(PictureNames[0]));
 char PictureMarks[PictureCount] = {};
 
+// The stand-ins taken out again at exit, before PCX's destructor (its exit
+// routine) deletes the surfaces left in the cache.
+void Remove_Pictures()
+{
+	for (char const * const name : PictureNames) {
+		PCX::Entry out;
+		while (PCX::Instance.Pictures.Remove(Wstring(name), &out)) {
+		}
+	}
+}
+
 void Add_Pictures()
 {
 	for (int i = 0; i < PictureCount; ++i) {
@@ -277,6 +289,8 @@ void Add_Pictures()
 		entry.Surface = reinterpret_cast<BSurface *>(&PictureMarks[i]);
 		PCX::Instance.Pictures.Insert(Wstring(PictureNames[i]), entry);
 	}
+	static bool const registered = std::atexit(&Remove_Pictures) == 0;
+	(void)registered;
 }
 
 std::string Picture(void const * surface)

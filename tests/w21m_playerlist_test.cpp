@@ -38,6 +38,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <new>
 #include <string>
 #include <vector>
@@ -213,18 +214,12 @@ bool Holds(NetShare::NameSet & set, char16_t const * text)
 	return set.Find(Key(text)) != nullptr;
 }
 
+// The set destroyed (the Dictionary destructor), an empty one (no table)
+// left for the end of its scope.
 void Free(NetShare::NameSet & set)
 {
-	for (unsigned b = 0; b < set.TableSize; ++b) {
-		NetShare::NameSet::Node * node = set.Table[b];
-		while (node != nullptr) {
-			NetShare::NameSet::Node * const next = node->Next;
-			delete node;
-			node = next;
-		}
-	}
-	::operator delete(set.Table);
-	set.Table = nullptr;
+	std::destroy_at(&set);
+	::new (static_cast<void *>(&set)) NetShare::NameSet();
 }
 
 // --- the selection ---------------------------------------------------------------

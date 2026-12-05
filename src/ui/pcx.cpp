@@ -9,6 +9,7 @@
 #include <cstring>
 
 // gamemd 0x600530 PCX::Instance initializer (?)
+// gamemd 0x600550 PCX::Instance exit routine (?)
 PCX PCX::Instance;          // 0xAC4848
 // gamemd 0x6BA220 PCX::LastFound exit routine (?)
 // A bare return, registered by PCX::GetSurface (0x6BA15D) once.
@@ -19,6 +20,49 @@ char const * DialogBackgroundPicture = "dbak6440.pcx"; // 0x833654
 // gamemd 0x6B9450 PCX::PCX() (?)
 PCX::PCX() : Pictures(0x80, &HashName)
 {
+}
+
+// gamemd 0x6B9530 PCX::~PCX() (?)
+PCX::~PCX()
+{
+	Wstring key; // [esp+0x14], 0x7B4620
+	while (Pictures.Count != 0) { // +0x04
+		// The load before the removal, as Remove computes it.
+		float const load = FPU::Chop_To_Float(FPU::Chop_Divide(static_cast<double>(Pictures.Count - 1),
+			static_cast<double>(static_cast<int>(Pictures.TableSize)))); // fild qword, fidiv dword, fstp dword
+		int const size = static_cast<int>(Pictures.TableSize); // +0x08, read once
+		if (size <= 0) { // jle
+			break;
+		}
+		int bucket = 0;
+		while (Pictures.Table[bucket] == nullptr) {
+			++bucket;
+			if (bucket >= size) {
+				break;
+			}
+		}
+		if (bucket >= size) { // the scan ran off the table: no node left
+			break;
+		}
+		// (A test of the index against -1 follows here: never true.)
+		key = Pictures.Table[bucket]->Key; // 0x7B4940
+		Entry const value = Pictures.Table[bucket]->Value; // rep movsd, 0xC1 words
+		Dictionary<Wstring, Entry>::Node * const node = Pictures.Table[bucket]; // read again
+		Dictionary<Wstring, Entry>::Node * const next = node->Next; // +0x308, read before the node's test
+		delete node; // ~Wstring 0x7B46F0, then 0x7C8B3D (tested for null)
+		Pictures.Table[bucket] = next;
+		--Pictures.Count;
+		if (static_cast<double>(load) <= Pictures.ShrinkThreshold // fcomp against the double at +0x20
+			&& Pictures.TableSize > static_cast<unsigned>(Pictures.MinTableSize) // +0x30, jbe
+			&& Pictures.KeepSize != true) { // cmp byte 1 at +0x14
+			Pictures.Shrink(); // inline
+		}
+		delete value.Surface; // slot 0 with 1, when there is one
+	}
+	// ~Wstring (0x7B46F0) on the key at the end of the body, then
+	// Pictures' destructor (the Dictionary destructor inline; its Shrink
+	// is the out-of-line 0x6BAEF0 there, whose second test of the size and
+	// KeepSize changes nothing).
 }
 
 // gamemd 0x6B94E0 PCX::HashName(Wstring const &) (?)

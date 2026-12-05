@@ -1,6 +1,7 @@
 #include "ini/cciniclass.h"
 
 #include "platform/stricmp.h"
+#include "runtime/fixes.h"
 #include "theater/theater.h"
 
 #include <cstdio>
@@ -51,6 +52,42 @@ char const * const SWActionNames[73] = { // 0x7E4C50
 	"AttackSupport", "PlaceBeacon", "SelectBeacon", "AttackMoveNav", "AttackMoveTar", "Demolish", "AmerParaDrop",
 	"PsychicDominator", "SpyPlane", "GeneticConverter", "ForceShield", "NoForceShield", "Airstrike", "PsychicReveal",
 };
+
+// The name tables above lie end to end in the executable: the pips
+// (0x81B958, 11 pairs), the pip scales (0x81B9B0, 5 pairs) and the
+// foundations (0x81B9D8, 22 pairs) as (name, value) pairs, then the
+// movement zone (0x81BA88, 13) and VHPScan (0x81BABC, 3) names as
+// pointers. The word `word` (4 bytes each, counted from 0x81B958) as the
+// writers below read it: a value that indexes past one table takes the
+// next one's name. Null for a word that is no name (a pair's value, or
+// outside 0x81B958 .. 0x81BAC8), which the executable takes as a name
+// pointer (garbage, or a fault).
+char const * Table_Word(long long word)
+{
+	if (word < 0) {
+		return nullptr;
+	}
+	if (word < 22) {
+		return word % 2 == 0 ? PipNames[word / 2].Name : nullptr;
+	}
+	word -= 22;
+	if (word < 10) {
+		return word % 2 == 0 ? PipScaleNames[word / 2].Name : nullptr;
+	}
+	word -= 10;
+	if (word < 44) {
+		return word % 2 == 0 ? FoundationNames[word / 2].Name : nullptr;
+	}
+	word -= 44;
+	if (word < 13) {
+		return MovementZoneNames[word];
+	}
+	word -= 13;
+	if (word < 3) {
+		return VHPScanNames[word];
+	}
+	return nullptr;
+}
 
 // The shared body of the three-byte readers: the defaults printed as
 // "%d,%d,%d" make the default text; a value is parsed with the same format.
@@ -278,3 +315,82 @@ CCINIClass CCINIClass::INI_AI; // 0x887128
 // gamemd 0x40E1C0 CCINIClass::INI_Unused initializer (?)
 // gamemd 0x40E260 CCINIClass::INI_Unused exit routine (?)
 CCINIClass CCINIClass::INI_Unused; // 0x887058
+
+// gamemd 0x474910 CCINIClass::WritePip(char const *, char const *, int) (?)
+bool CCINIClass::WritePip(char const * section, char const * key, int value)
+{
+	if (value == 0) {
+		return false;
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX ini-pip-write-name: the executable indexes the pip names by
+		// the value (pip 1, "green", writes "yellow"; 11 and 12 take the
+		// pip scale names after the table, a value outside the tables
+		// garbage); this writes the name whose value it is, nothing
+		// (false) for a value no pip has.
+		for (NamedValue const & pip : PipNames) {
+			if (pip.Value == value) {
+				return WriteString(section, key, pip.Name);
+			}
+		}
+		return false;
+	}
+	return WriteString(section, key, Table_Word(2LL * value)); // [value * 8 + 0x81B958]; 0x528660
+}
+
+// gamemd 0x4749B0 CCINIClass::WritePipScale(char const *, char const *, int) (?)
+bool CCINIClass::WritePipScale(char const * section, char const * key, int value)
+{
+	if (value == 0) {
+		return false;
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX ini-pipscale-write-name: the executable indexes the pip scale
+		// names by the value (1, Ammo, writes "Tiberium"; 5 takes the first
+		// foundation name, "1x1"); this writes the name whose value it is,
+		// nothing (false) for a value no pip scale has.
+		for (NamedValue const & scale : PipScaleNames) {
+			if (scale.Value == value) {
+				return WriteString(section, key, scale.Name);
+			}
+		}
+		return false;
+	}
+	return WriteString(section, key, Table_Word(22LL + 2LL * value)); // [value * 8 + 0x81B9B0]; 0x528660
+}
+
+// gamemd 0x474E10 CCINIClass::WriteFoundation(char const *, char const *, int) (?)
+bool CCINIClass::WriteFoundation(char const * section, char const * key, int value)
+{
+	if (value == -1) {
+		return false;
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX ini-foundation-write-bound: the executable reads the
+		// foundation names (0x81B9D8, 22) at `value` unchecked, the
+		// movement zone names after them, then garbage; this writes
+		// nothing (false) for a value outside the table.
+		if (value < 0 || value >= 22) {
+			return false;
+		}
+	}
+	return WriteString(section, key, Table_Word(32LL + 2LL * value)); // [value * 8 + 0x81B9D8]; 0x528660
+}
+
+// gamemd 0x474EB0 CCINIClass::WriteMovementZone(char const *, char const *, int) (?)
+bool CCINIClass::WriteMovementZone(char const * section, char const * key, int value)
+{
+	if (value == -1) {
+		return false;
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX ini-movementzone-write-bound: the executable reads the
+		// movement zone names (0x81BA88, 13) at `value` unchecked, the
+		// VHPScan names after them, then garbage; this writes nothing
+		// (false) for a value outside the table.
+		if (value < 0 || value >= 13) {
+			return false;
+		}
+	}
+	return WriteString(section, key, Table_Word(76LL + value)); // [value * 4 + 0x81BA88]; 0x528660
+}

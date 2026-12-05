@@ -37,8 +37,7 @@ bool Lock_Logical_Volume(void * self, void * vwin32, char drive, char level, sho
 
 // The VWIN32 device ("\\.\vwin32", no access or sharing, creation 0,
 // FILE_FLAG_DELETE_ON_CLOSE) opened: CreateFileA's handle (0x47A6B0, a
-// __stdcall member like the two above; `self` not read; inside the
-// ledger's gap row 0x47A6A3, so not a ledger function).
+// __stdcall member like the two above; `self` not read).
 void * Open_VWin32(void * self);
 
 // CloseHandle of `vwin32` (true here: the host's stand-in answers

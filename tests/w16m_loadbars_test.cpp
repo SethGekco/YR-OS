@@ -87,6 +87,7 @@ void TestBars()
 
 	ScenarioClass::Instance = nullptr;
 	dict.Table = nullptr;
+	dict.TableSize = 0;
 	dict.Count = 0;
 	for (PictureDict::Node * node : nodes) {
 		delete node;

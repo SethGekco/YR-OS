@@ -25,12 +25,13 @@ unsigned OwnerDraw::HashWindow(void * const & window)
 	return static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(window));
 }
 
-// The start-up constructors: 128 buckets and HashWindow each (their
-// atexit destructors 0x600750 and 0x600920, the Dictionary destructor
-// inline, are not converted: the template has no destructor).
+// The start-up constructors: 128 buckets and HashWindow each; their
+// atexit destructors are the Dictionary destructor inline.
 // gamemd 0x6006B0 OwnerDraw::DialogProcs initializer (?)
+// gamemd 0x600750 OwnerDraw::DialogProcs exit routine (?)
 OwnerDraw::WindowProcDict OwnerDraw::DialogProcs(0x80, &OwnerDraw::HashWindow);
 // gamemd 0x600880 OwnerDraw::SubclassProcs initializer (?)
+// gamemd 0x600920 OwnerDraw::SubclassProcs exit routine (?)
 OwnerDraw::WindowProcDict OwnerDraw::SubclassProcs(0x80, &OwnerDraw::HashWindow);
 
 // The window procedure dictionaries' out-of-line members.

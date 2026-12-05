@@ -8,7 +8,8 @@
 // The game's hashed dictionary (YRpp Dictionary.h; 0x38 bytes): TableSize
 // buckets of linked nodes, a key's bucket its hash (HashFunction, a
 // __fastcall) masked to TableBits bits. The layout, the lookups, the
-// insertion, the growth, the removal and the shrinking are declared. The executable's own copies for the owner-drawn dialogs'
+// insertion, the growth, the removal, the shrinking and the destructor are
+// declared. The executable's own copies for the owner-drawn dialogs'
 // dictionary are instantiated in ui/ownerdrawtooltip.cpp, those of the
 // window procedure dictionaries in ui/ownerdrawcontrols.cpp.
 template<class K, class V>
@@ -53,6 +54,42 @@ struct Dictionary
 		}
 		HashFunction = hash;
 	}
+
+	// (?) Every node freed (delete: the key's and the value's destructors,
+	// then 0x7C8B3D; the buckets in order, each chain from its head, its
+	// Next read first, the bucket nulled after its chain; TableSize read
+	// each round), Count 0, then the table halved (Shrink, inline; the
+	// size first compared unsigned with MinTableSize, then KeepSize tested
+	// before each halving) while TableSize is above MinTableSize and
+	// KeepSize is clear, and the table freed (0x7C8B3D, also when null).
+	// Inline in the exit routines of the global dictionaries (0x600750,
+	// 0x600920, 0x600AF0, 0x612930) and of PCX (0x6B9530, there with the
+	// out-of-line Shrink 0x6BAEF0), and wherever a local one goes out of
+	// scope. Quirk kept: a table that is null while TableSize is not 0 is
+	// read (the executable faults); a default-constructed dictionary (no
+	// table, size 0) frees nothing. Named by behavior.
+	~Dictionary()
+	{
+		for (unsigned i = 0; i < TableSize; ++i) { // jb
+			Node * node = Table[i];
+			while (node != nullptr) {
+				Node * const next = node->Next;
+				delete node; // 0x7C8B3D; Dialogs: the element's destructor inline
+				node = next;
+			}
+			Table[i] = nullptr;
+		}
+		Count = 0;
+		while (TableSize > static_cast<unsigned>(MinTableSize) && !KeepSize) { // jbe; test byte
+			Shrink();
+		}
+		::operator delete(Table); // 0x7C8B3D
+	}
+
+	// Modelling: a dictionary owns its table and nodes, so C++ copies are
+	// refused (no two objects free one table).
+	Dictionary(Dictionary const &) = delete;
+	Dictionary & operator=(Dictionary const &) = delete;
 
 	// The bucket of `key`: HashFunction(key) & ((1 << TableBits) - 1) (shl
 	// by cl: the count masked to five bits). YRpp's key_hash.

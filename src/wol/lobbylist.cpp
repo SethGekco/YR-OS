@@ -32,6 +32,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
+#include <new>
 #include <string>
 
 Dictionary<Wstring, WOL::TLadder> * WOL::ActiveLadders = nullptr; // 0xB77E0C
@@ -140,23 +142,13 @@ void Send_Cell(void * dialog, int column, int row, NetShare::ListCell * cell)
 // emptied, Count 0, then the table halved down to MinTableSize while
 // KeepSize stays clear (each time the nodes rehashed with the set's hash),
 // and the table freed.
+// That is the Dictionary destructor. Modelling: run here, where the
+// executable runs it (before the cell's); an empty set (no table) is left
+// for the end of scope.
 void Free_Name_Set(NetShare::NameSet & set)
 {
-	for (unsigned b = 0; b < set.TableSize; ++b) {
-		NetShare::NameSet::Node * node = set.Table[b];
-		while (node != nullptr) {
-			NetShare::NameSet::Node * const next = node->Next;
-			delete node;
-			node = next;
-		}
-		set.Table[b] = nullptr;
-	}
-	set.Count = 0;
-	while (static_cast<unsigned>(set.MinTableSize) < set.TableSize && !set.KeepSize) {
-		set.Shrink();
-	}
-	::operator delete(set.Table); // 0x7C8B3D
-	set.Table = nullptr;
+	std::destroy_at(&set);
+	::new (static_cast<void *>(&set)) NetShare::NameSet();
 }
 
 // The runtime's narrow tolower (0x7CAFF4) applied to a wide character, as

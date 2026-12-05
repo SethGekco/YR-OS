@@ -60,6 +60,7 @@
 #include "wol/lists.h"
 #include "wol/lobbylist.h"
 #include "wol/options.h"
+#include "w26d01_unstage.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -242,6 +243,7 @@ void Add_Pictures()
 {
 	PictureDict & dict = PCX::Instance.Pictures;
 	dict.Table = PictureBuckets;
+	Unstage_Pictures_At_Exit(); // the staged nodes are not freed at exit
 	dict.TableSize = 4;
 	dict.TableBits = 2;
 	dict.HashFunction = &HashName;

@@ -244,7 +244,12 @@ void TestProc()
 	entry.Next = nullptr;
 	buckets[0] = &entry;
 	Dict & dialogs = OwnerDraw::Dialogs;
-	Dict const saved = dialogs;
+	// The staged fields saved and put back (a dictionary is not copied).
+	Dict::Node ** const savedTable = dialogs.Table;
+	unsigned const savedSize = dialogs.TableSize;
+	unsigned const savedBits = dialogs.TableBits;
+	auto const savedHash = dialogs.HashFunction;
+	unsigned const savedCount = dialogs.Count;
 	dialogs.Table = buckets;
 	dialogs.TableSize = 1;
 	dialogs.TableBits = 0;
@@ -289,7 +294,11 @@ void TestProc()
 	Check("proc: other ids", Messages.empty());
 	Checked = 0;
 	std::memset(WOL::NodeConnected, 0, sizeof(WOL::NodeConnected));
-	dialogs = saved;
+	dialogs.Table = savedTable;
+	dialogs.TableSize = savedSize;
+	dialogs.TableBits = savedBits;
+	dialogs.HashFunction = savedHash;
+	dialogs.Count = savedCount;
 }
 
 // An interface counting the broadcast addresses forgotten (slot 12) and

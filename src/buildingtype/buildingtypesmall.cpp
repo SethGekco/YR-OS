@@ -356,3 +356,12 @@ int BuildingTypeClass::MaxDrain(DynamicVectorClass<BuildingTypeClass *> const & 
 	}
 	return largest;
 }
+
+// gamemd 0x45E8B0 BuildingTypeClass::SetAnimFrame(int, int, int, int) (?)
+void BuildingTypeClass::SetAnimFrame(int state, int start, int count, int duration)
+{
+	// No bound on `state`.
+	BuildingAnimFrame[state].Start = start;       // +0xF04 + state * 12
+	BuildingAnimFrame[state].Count = count;       // +0xF08
+	BuildingAnimFrame[state].Duration = duration; // +0xF0C
+}

@@ -19,6 +19,7 @@
 // VERIFIES 0x60CEA0
 #include "ui/odextras.h"
 #include "ui/ownerdraw.h"
+#include "w26d01_unstage.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -73,6 +74,7 @@ int main()
 {
 	Dict & dialogs = OwnerDraw::Dialogs;
 	dialogs.Table = Buckets;
+	Unstage_Dialogs_At_Exit(); // the staged nodes are not freed at exit
 	dialogs.TableSize = 4;
 	dialogs.TableBits = 2;
 	dialogs.HashFunction = &Hash;

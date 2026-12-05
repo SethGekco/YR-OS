@@ -28,8 +28,27 @@ public:
 	// 0.8, MinTableSize 128. Named by behavior.
 	PCX();
 
-	// The one cache of pictures, built by its start-up constructor (its
-	// atexit destructor 0x600550, PCX's 0x6B9530, is not converted).
+	// (?) Every picture taken out and its surface deleted, one at a time
+	// while Count is not 0: the first bucket with a node (scanned from 0
+	// while below TableSize, signed; none, or a TableSize of 0 or less,
+	// ends it), its head's name copied into a local Wstring and its entry
+	// into a local one, the head freed (its name's destructor, 0x7C8B3D)
+	// and its Next made the bucket, Count one less; then the table halved
+	// (Shrink, inline) when the load before the removal, (Count - 1) /
+	// TableSize as a float (x87: fild of the count, fidiv by the signed
+	// size, fstp), is at most ShrinkThreshold, TableSize is above
+	// MinTableSize and KeepSize is not 1; then the entry's surface deleted
+	// (slot 0 with 1) when there is one. Then the local Wstring destroyed
+	// and Pictures destroyed (the Dictionary destructor inline, with the
+	// out-of-line Shrink 0x6BAEF0). Named by behavior.
+	~PCX();
+
+	PCX(PCX const &) = delete;
+	PCX & operator=(PCX const &) = delete;
+
+	// The one cache of pictures, built by its start-up constructor and
+	// destroyed by its atexit destructor (0x600550: PCX's destructor on
+	// it).
 	static PCX Instance; // 0xAC4848
 
 	// (?) The hash of a picture's name (a __fastcall, the name in ECX):

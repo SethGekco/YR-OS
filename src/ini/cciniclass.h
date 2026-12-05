@@ -122,9 +122,34 @@ public:
 	unsigned GetCRC();
 
 	// (?) Digested cleared, so that the next GetCRC makes the digest again.
-	// Nothing calls it (0x476EA0, right after GetCRC's code; no function
-	// of the ledger). Named by behavior.
+	// Nothing calls it (0x476EA0, right after GetCRC's code). Named by
+	// behavior.
 	void ForgetDigest();
+
+	// (?) WriteCCFile's body for any pipe: the same steps over `pipe`
+	// (without `digest` its Save alone). No caller in the executable.
+	// Named by behavior.
+	int WriteCCData(Pipe & pipe, bool digest);
+
+	// (?) GetCRC's digest step out of line: everything in the INI hashed
+	// (Save through a SHAPipe, that answer dropped) into Digest, and
+	// Digested set. No caller in the executable. Named by behavior.
+	void CalculateDigest();
+
+	// (?) Writers of the name tables above, no caller in the executable.
+	// Each indexes its table by `value` unchecked (the tables lie end to
+	// end from 0x81B958, so a value past one table's end takes the next
+	// one's name) and answers WriteString's answer. Named by behavior.
+	// Pip: false for 0; quirk kept: the value indexes the table, so pip 1
+	// ("green") writes "yellow".
+	bool WritePip(char const * section, char const * key, int value);
+	// Pip scale: false for 0; quirk kept as for WritePip (1 writes
+	// "Tiberium", 5 the first foundation name "1x1").
+	bool WritePipScale(char const * section, char const * key, int value);
+	// Foundation: false for -1.
+	bool WriteFoundation(char const * section, char const * key, int value);
+	// Movement zone: false for -1.
+	bool WriteMovementZone(char const * section, char const * key, int value);
 
 	bool Digested;                  // +0x40  YRpp: a one-bit field
 	unsigned char Digest[20];       // +0x41  not set by the constructor

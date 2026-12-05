@@ -248,6 +248,7 @@ bool Tray_NT(char drive, bool prevent)
 } // namespace
 
 // gamemd 0x479D60 CDDriveList::Lock_CD_Drive_NT(char) (?)
+// gamemd 0x479EA0 CDDriveList::Lock_CD_Drive_NT(char) (?) (no function starts there: the tail of the one above, Tray_NT's FSCTL_UNLOCK_VOLUME retries, the close and true)
 bool CDDriveList::Lock_CD_Drive_NT(char drive)
 {
 	return Tray_NT(drive, true);

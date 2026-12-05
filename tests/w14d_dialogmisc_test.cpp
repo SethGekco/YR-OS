@@ -350,6 +350,7 @@ void TestProgressScreen(Recorder & hidden)
 	CheckIs("too tall: toward zero", screen.field_6C, -((54 - 19) / 2));
 
 	dict.Table = nullptr;
+	dict.TableSize = 0;
 	dict.Count = 0;
 	dict.HashFunction = nullptr;
 	delete node->Value.Surface;

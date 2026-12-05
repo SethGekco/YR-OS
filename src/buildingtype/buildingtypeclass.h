@@ -587,6 +587,11 @@ public:
 	// when an ally's foot was found in the way, else 0.
 	int FlushForPlacement(CellStruct const * cell, HouseClass * owner) const;
 
+	// (?) BuildingAnimFrame[state] set to `start`, `count` and `duration`
+	// (no bound on `state`). No caller in the executable. Named by
+	// behavior.
+	void SetAnimFrame(int state, int start, int count, int duration);
+
 	// Slot 33 (+0x84): TechnoTypeClass's cost; when this is the first dock
 	// of the first [General] PadAircraft and SeparateAircraft is off, plus
 	// half the sum (truncated) of the costs of the second and the first

@@ -5,9 +5,13 @@
 
 #include <cstring>
 
-// The start-up constructor: 128 buckets and HashWindow (its atexit
-// destructor 0x600AF0 is not converted).
+// The start-up constructor: 128 buckets and HashWindow; its atexit
+// destructor is the Dictionary destructor inline, each node's element
+// destructor inline in it (the text buffer freed and nulled, the list
+// emptied through RemoveListNode 0x623460, the edit text deleted
+// through 0x624480).
 // gamemd 0x600A50 OwnerDraw::Dialogs initializer (?)
+// gamemd 0x600AF0 OwnerDraw::Dialogs exit routine (?)
 Dictionary<void *, OwnerDrawDialogElement> OwnerDraw::Dialogs(0x80, &OwnerDraw::HashWindow); // 0xAC1B00
 
 // The dialogs' dictionary's out-of-line members (wave 15a).
