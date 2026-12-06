@@ -45,6 +45,7 @@
 #include "ui/wwmouseclass.h"
 #include "w13a_lastingrules.h"
 #include "w13s_ddraw.h"
+#include "w27_cdprobe.h"
 
 #include <cstdio>
 #include <cstring>
@@ -177,7 +178,7 @@ void TestStart()
 	OwnerDraw::LowerScreenRect = &none;
 	OwnerDraw::ButtonBackgroundCount = 0;
 	OwnerDraw::FrameLoaded = true;
-	int const cdRequests = Platform::CD_Requests;
+	W27CDProbe cd; // each check for a disc asks the drive once
 
 	// Left undeleted (taken out of Array at the end): its destructor
 	// announces the pointer gone to the rules, which this test does not
@@ -211,7 +212,7 @@ void TestStart()
 		&& std::strcmp(scenario->FileName, "w20aintro.sed") == 0);
 	Check("campaign: a random map", scenario->IsRandom);
 	Check("campaign: the campaign's CD (0 counts as 2), asked for once", Game::RequiredCD == 2
-		&& Platform::CD_LastRequested == 2 && Platform::CD_Requests == cdRequests + 1);
+		&& W27CDProbe::Asks == 1);
 	Check("campaign: Suspended back before the read", session.Suspended == 5);
 	Check("campaign: the cursor hidden, then shown again", mouse.Hides == 1 && mouse.Shows == 1);
 	Check("campaign: no file, no movie", GameOptionsClass::Instance.LastUnlockedSovMovie == -1

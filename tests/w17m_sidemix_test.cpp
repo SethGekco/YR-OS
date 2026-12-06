@@ -21,6 +21,7 @@
 // the single-player bar is read.
 #include "audio/voxclass.h"
 #include "file/rawfileclass.h"
+#include "game/globals.h"
 #include "game/sidemixfiles.h"
 #include "graphics/shpstruct.h"
 #include "ini/cciniclass.h"
@@ -241,6 +242,9 @@ void TestSides()
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	// The archives are read through the Blowfish straw: a cipher class must
 	// be registered (the executable raises without one, 0x437F50).
 	W24lPassCipher::Register();

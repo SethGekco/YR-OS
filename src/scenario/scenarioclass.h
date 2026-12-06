@@ -466,7 +466,7 @@ public:
 	// the session's options, when not -1) first CD unless the disc in the
 	// drive (asked with a timeout of 60) is one of the map's. Then
 	// SessionClass's Suspended goes up and the CD is asked for
-	// (CD::ForceAvailable, platform/cd.h); without it: false, Suspended
+	// (CD::ForceAvailable, cddrive/cd.h); without it: false, Suspended
 	// left raised. With it Suspended goes down again, the mouse is hidden
 	// (slot 3), and a scenario file of that name (CCINIClass over a
 	// CCFileClass) with a [Basic] Intro movie (else Brief) stops the theme

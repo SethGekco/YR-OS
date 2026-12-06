@@ -20,6 +20,7 @@
 #include "convert/bytepalette.h"
 #include "convert/colorscheme.h"
 #include "file/rawfileclass.h"
+#include "game/globals.h"
 #include "mix/mixfileclass.h"
 #include "platform/window.h"
 #include "runtime/pending.h"
@@ -101,6 +102,9 @@ void CloseAll()
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	static ScenarioClass scenario;
 	ScenarioClass * const savedScenario = ScenarioClass::Instance;
 	ScenarioClass::Instance = &scenario;

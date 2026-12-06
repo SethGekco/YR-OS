@@ -37,6 +37,7 @@
 #include "w25f_mapbuffers.h"
 
 #include "runtime/fixes.h"
+#include "game/globals.h"
 #include "theater/theater.h"
 
 #include <csignal>
@@ -211,6 +212,9 @@ void TestGenerate()
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	std::signal(SIGALRM, &Watchdog);
 	alarm(300);
 	std::filesystem::path const home = std::filesystem::current_path();

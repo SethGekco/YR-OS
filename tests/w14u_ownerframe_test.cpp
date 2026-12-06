@@ -19,6 +19,7 @@
 #include "convert/convertclass.h"
 #include "file/rawfileclass.h"
 #include "game/gameoptionsclass.h"
+#include "game/globals.h"
 #include "graphics/blitters.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
@@ -689,6 +690,9 @@ void TestPicture()
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	// A directory of the test's own for the files it writes.
 	std::filesystem::path const home = std::filesystem::current_path();
 	std::filesystem::path const own = home / "w14u_ownerframe.dir";

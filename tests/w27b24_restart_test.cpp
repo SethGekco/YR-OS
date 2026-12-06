@@ -37,6 +37,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "map/mapclass.h"
+#include "pending/seams_media.h"
 #include "platform/ime.h"
 #include "platform/time.h"
 #include "platform/windowops.h"
@@ -317,6 +318,9 @@ void TestRestart()
 
 int main()
 {
+	// The restart asks the CD check for the campaign's disc: the game runs
+	// without CDs here (the -CD switch).
+	Seam::Media_NoCD = true;
 	alarm(60); // a wait that never ends fails instead of hanging
 	mkdir("w27b24_restart_test.d", 0755);
 	if (chdir("w27b24_restart_test.d") != 0) {

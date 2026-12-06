@@ -32,6 +32,7 @@
 
 #include "event/eventclass.h"
 #include "event/netqueue.h"
+#include "game/globals.h"
 #include "rules/rulesclass.h"
 
 #include <csignal>
@@ -151,6 +152,9 @@ void TestSkirmish(W20m::Loader & loader)
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	std::signal(SIGALRM, &Watchdog);
 	alarm(300);
 	std::filesystem::path const home = std::filesystem::current_path();

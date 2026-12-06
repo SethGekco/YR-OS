@@ -2,6 +2,7 @@
 
 #include "session/sendfile.h"
 
+#include "cddrive/cd.h"
 #include "cddrive/cddrivemanagerclass.h"
 #include "file/ccfileclass.h"
 #include "file/rawfileclass.h"
@@ -11,7 +12,6 @@
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/nullmodemclass.h"
-#include "platform/cd.h"
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
@@ -363,9 +363,8 @@ bool Find_Scenario_File(char * fileName, int size, char const * digest, bool unu
 				CDDriveManagerClass::SetRequiredCD(mission->First_Players()); // 0x69ACC0, 0x4790B0
 			}
 			++session.Suspended; // 0xA8DAB4
-			// The CD object on the stack (vtable 0x7E4C30) and its slot 0,
-			// CD::ForceAvailable (0x4790E0): the platform shim.
-			if (!Platform::CD_ForceAvailable(Game::RequiredCD)) { // 0x81C1D0
+			CD check; // on the stack, its vtable (0x7E4C30) alone written
+			if (!check.ForceAvailable(Game::RequiredCD)) { // 0x81C1D0; slot 0 (0x4790E0) called directly
 				--session.Suspended;
 				return false;
 			}

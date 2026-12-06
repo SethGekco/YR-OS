@@ -11,6 +11,7 @@
 #include "convert/bytepalette.h"
 #include "convert/convertclass.h"
 #include "file/rawfileclass.h"
+#include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "mix/mixfileclass.h"
@@ -146,6 +147,9 @@ void Test()
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	Test();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

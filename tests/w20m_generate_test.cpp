@@ -46,6 +46,7 @@
 //
 // A watchdog ends the test should a stage not end (the starts' loop
 // repeats until the starts fit).
+#include "game/globals.h"
 #include "w20m_loader.h"
 #include "w25f_mapbuffers.h"
 
@@ -294,6 +295,9 @@ void TestLargeMap()
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	std::signal(SIGALRM, &Watchdog);
 	alarm(600);
 	std::filesystem::path const home = std::filesystem::current_path();

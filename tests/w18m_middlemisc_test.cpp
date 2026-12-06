@@ -41,6 +41,7 @@
 // VERIFIES 0x4FD9A0
 // VERIFIES 0x4FD500
 #include "w10a_world.h"
+#include "w27_cdprobe.h"
 
 #include "base/baseclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -310,8 +311,7 @@ void TestBootstrap()
 	DynamicVectorClass<MixFileClass *> & array = MixFileClass::Array;
 	int const before = array.Count;
 	Game::RequiredCD = -7;
-	Platform::CD_Requests = 0;
-	Platform::CD_LastRequested = 0;
+	W27CDProbe cd;
 
 	bool const ok = MixFileClass::Bootstrap();
 	Check("bootstrap: true", ok);
@@ -327,8 +327,9 @@ void TestBootstrap()
 		&& named(MixFileClass::RA2, "RA2.MIX") && named(MixFileClass::CACHEMD, "CACHEMD.MIX")
 		&& named(MixFileClass::CACHE, "CACHE.MIX") && named(MixFileClass::LOCALMD, "LOCALMD.MIX")
 		&& named(MixFileClass::LOCAL, "LOCAL.MIX"));
-	// One request per archive at least (the file layer may ask too).
-	Check("bootstrap: every archive asked the CD -2", Platform::CD_Requests >= 8 && Platform::CD_LastRequested == -2);
+	// Each archive asks for the CD -2 (none needed): no drive is asked
+	// (the -7 set before would be asked for).
+	Check("bootstrap: the CD -2 asked for, no drive", W27CDProbe::Asks == 0);
 	CheckIs("bootstrap: the required CD set back", Game::RequiredCD, -7);
 
 	for (int i = array.Count - 1; i >= before; --i) {

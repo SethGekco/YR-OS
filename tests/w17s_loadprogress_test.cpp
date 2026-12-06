@@ -19,6 +19,7 @@
 // bytes written here (byte 0 a tag per file: the palette's entry 0 red is
 // the tag times 4, as in tests/w17s_art_test.cpp). The font has no data,
 // so every text measures 0 by 0 (GetTextDimension's answer without data).
+#include "game/globals.h"
 #include "ui/loadprogressmanager.h"
 
 #include "bitfont/bitfont.h"
@@ -488,6 +489,9 @@ void TestArchives()
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	// Every file the test writes (W17SCUST.PAL, the load screen palettes,
 	// the players' files) goes into a directory of its own, so parallel
 	// runs of other tests do not see them (wave 24a).

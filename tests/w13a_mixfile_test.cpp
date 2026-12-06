@@ -31,6 +31,7 @@
 // public-key cipher (0x632740 / 0x632870, converted in wave 13b) runs for
 // real, its exponentiation (0x5C8500, converted in wave 14a) too, with the
 // key 2^64 + 1 and the exponent 1: each block comes back as it went in.
+#include "game/globals.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "file/filestraw.h"
@@ -528,6 +529,9 @@ void TestArchive()
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 #ifdef _WIN32
 	// The game has OLE running before any of this (WinMain's OleInitialize);
 	// without it the system's CoCreateInstance answers CO_E_NOTINITIALIZED

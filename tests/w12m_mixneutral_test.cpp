@@ -13,6 +13,7 @@
 // the exponent 1, which hands each 8-byte block back as it is, so the
 // zero key block of the archives deciphers to a zero Blowfish key.
 #include "file/rawfileclass.h"
+#include "game/globals.h"
 #include "mix/mixfileclass.h"
 #include "runtime/pkey.h"
 #include "w24l_passcipher.h"
@@ -153,6 +154,9 @@ void TestNeutral()
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	W24lPassCipher::Register();
 	TestDestructor();
 	TestNeutral();

@@ -444,6 +444,9 @@ void TestRoundTrip(ScenarioClass & scenario, HouseClass & player)
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	RulesToTheEnd();
 	VocClass::TrackedList.InitHead(); // the game's startup makes the list empty
 	StringTable::Labels = new CSFLabel[1]{};

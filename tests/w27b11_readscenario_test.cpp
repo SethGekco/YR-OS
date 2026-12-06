@@ -51,6 +51,7 @@
 #include "w13a_lastingrules.h"
 #include "w13s_ddraw.h"
 #include "w19l_callbackprobe.h"
+#include "w27_cdprobe.h"
 
 #include <cstdio>
 #include <cstring>
@@ -225,11 +226,11 @@ void TestRead(ScenarioClass & scenario)
 	// Read_Scenario_INI alone: the CD asked for, the frame counter reset,
 	// no file.
 	Game::RequiredCD = 3;
-	int const cdRequests = Platform::CD_Requests;
+	W27CDProbe cd; // each check for disc 3 (taken as 2) asks the drive once
 	std::strcpy(scenario.FileName, "OLD");
 	Unsorted::CurrentFrame = 55;
 	Check("ini: no file, false", !scenario.Read_Scenario_INI("w27b11none.map", true));
-	Check("ini: the CD asked for once", Platform::CD_Requests == cdRequests + 1 && Platform::CD_LastRequested == 3);
+	Check("ini: the CD asked for once", W27CDProbe::Asks == 1);
 	Check("ini: the frame counter 0", Unsorted::CurrentFrame == 0);
 	Check("ini: FileName left", std::strcmp(scenario.FileName, "OLD") == 0);
 	Check("ini: no box", ClientRects == 0);
@@ -241,7 +242,7 @@ void TestRead(ScenarioClass & scenario)
 	scenario.unknown_3598 = 0xAB00;
 	Check("read: a map file, false", !scenario.Read_Scenario("w27b11none.map"));
 	Check("read: a map file, not random", !scenario.IsRandom);
-	Check("read: the CD asked for again", Platform::CD_Requests == cdRequests + 2);
+	Check("read: the CD asked for again", W27CDProbe::Asks == 2);
 	Check("read: FileName left", std::strcmp(scenario.FileName, "OLD") == 0);
 	Check("read: the frame counter 0", Unsorted::CurrentFrame == 0);
 	Check("read: ScenarioInit back, the loading byte cleared", Unsorted::ScenarioInit == init
@@ -256,12 +257,12 @@ void TestRead(ScenarioClass & scenario)
 	Check("read: a random map, false", !scenario.Read_Scenario("w27b11none.sEd"));
 	Check("read: a random map, random", scenario.IsRandom && generator.Seed == 4321);
 	Check("read: a random map, the name kept", std::strcmp(scenario.FileName, "w27b11none.sEd") == 0);
-	Check("read: a random map, no CD asked", Platform::CD_Requests == cdRequests + 2);
+	Check("read: a random map, no CD asked", W27CDProbe::Asks == 2);
 	Check("read: a random map, ScenarioInit back, the box shown", Unsorted::ScenarioInit == init
 		&& (scenario.unknown_3598 & 0xFF) == 0 && ClientRects == 2);
 	// ".SED" only as the last four characters.
 	Check("read: .SED not at the end, false", !scenario.Read_Scenario("w27b11.sed.map"));
-	Check("read: .SED not at the end, not random", !scenario.IsRandom && Platform::CD_Requests == cdRequests + 3);
+	Check("read: .SED not at the end, not random", !scenario.IsRandom && W27CDProbe::Asks == 3);
 	generator.Seed = savedSeed;
 
 	Game::RequiredCD = savedCD;

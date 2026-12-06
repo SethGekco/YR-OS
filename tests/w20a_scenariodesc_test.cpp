@@ -103,7 +103,6 @@ std::vector<Listing> Listings;
 std::vector<std::string> Asked;
 int Closes = 0;
 int RequiredInYRO = 99;  // Game::RequiredCD while the YRO pass runs
-int RequestedInYRO = 99; // the CD the archive asked for
 
 void * First(char const * pattern, Platform::FindData * data)
 {
@@ -123,7 +122,6 @@ int Next(void * handle, Platform::FindData * data)
 	Listing & listing = *static_cast<Listing *>(handle);
 	if (std::strcmp(listing.Pattern, "*.YRO") == 0) {
 		RequiredInYRO = Game::RequiredCD;
-		RequestedInYRO = Platform::CD_LastRequested;
 	}
 	if (listing.At >= listing.Entries.size()) {
 		return 0;
@@ -248,7 +246,8 @@ void TestRead()
 	Check("finds: the three patterns in order", Asked.size() == 3 && Asked[0] == "*.PKT" && Asked[1] == "*.YRO"
 		&& Asked[2] == "*.YRM");
 	Check("finds: three handles closed", Closes == 3);
-	Check("required CD -2 during the YRO pass", RequiredInYRO == -2 && RequestedInYRO == -2);
+	// The archives ask the CD check for Game::RequiredCD: -2, no disc.
+	Check("required CD -2 during the YRO pass", RequiredInYRO == -2);
 	Check("required CD set back after", Game::RequiredCD == -1);
 
 	DynamicVectorClass<MultiMission *> const & maps = session.MultiMission;

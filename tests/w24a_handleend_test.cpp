@@ -124,6 +124,9 @@ char Bad[] = "W24A";
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	mkdir("w24a_handleend.d", 0755);
 	if (chdir("w24a_handleend.d") != 0) {
 		std::printf("FAIL the test directory\n");

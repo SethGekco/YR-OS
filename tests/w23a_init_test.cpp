@@ -633,6 +633,9 @@ void TestHelp()
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	mkdir("w23a_init.d", 0755);
 	if (chdir("w23a_init.d") != 0) {
 		std::printf("FAIL own directory\n");

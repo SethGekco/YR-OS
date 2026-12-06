@@ -60,6 +60,7 @@
 #include "session/wol.h"
 #include "ui/ui.h"
 #include "w21w_fakes.h"
+#include "w27_cdprobe.h"
 #include "wol/gamestart.h"
 #include "wol/lists.h"
 
@@ -297,10 +298,12 @@ void TestFind()
 	Check("find: no key, a digest asked", !find("PLAIN.MAP", static_cast<int>(Plain.size()), "abcdef", false));
 	Check("find: never RandMap.Sed", !find("randmap.sed", size, "", false));
 	Check("find: not listed", !find("OTHER.MAP", size, "", true));
-	int const requests = Platform::CD_Requests;
+	W27CDProbe cd;
 	int const suspended = session.Suspended;
-	Check("find: missing, no CD asked", !find("GONE.MAP", 0, "", false) && Platform::CD_Requests == requests);
-	Check("find: missing, the CD asked", !find("GONE.MAP", 0, "", true) && Platform::CD_Requests == requests + 1
+	Check("find: missing, no CD asked", !find("GONE.MAP", 0, "", false) && W27CDProbe::Asks == 0);
+	// The drive is asked for its disc (GetCurrentCDNumber), then the CD
+	// check asks it again.
+	Check("find: missing, the CD asked", !find("GONE.MAP", 0, "", true) && W27CDProbe::Asks == 2
 		&& session.Suspended == suspended);
 }
 

@@ -10,6 +10,7 @@
 #include "convert/convertclass.h"
 #include "drawing/drawing.h"
 #include "file/rawfileclass.h"
+#include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "mix/mixfileclass.h"
@@ -192,6 +193,9 @@ void TestFSArt()
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	mkdir("w23u_artload.d", 0755);
 	if (chdir("w23u_artload.d") != 0) {
 		std::printf("FAIL own directory\n");

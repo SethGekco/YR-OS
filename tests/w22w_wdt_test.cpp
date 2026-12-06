@@ -31,6 +31,7 @@
 // VERIFIES 0x76F1B0
 // VERIFIES 0x7B0210
 // VERIFIES 0x788180
+#include "game/globals.h"
 #include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "session/sessionclass.h"
@@ -313,6 +314,9 @@ void TestChooseInTour()
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	TestCursors();
 	TestPointers();
 	TestChooseOutsideTour();

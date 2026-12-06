@@ -5292,10 +5292,16 @@ headers (absent; downloads need the owner's OK).
   both games to the same end at frame 24,066 (the skirmish stops there
   in both) with every sampled value equal on every frame but the global
   generator (sounds and the wall clock).
-- Owed: CD_ForceAvailable callers (mixfileclass, readscenario,
-  startscenario, sendfile) should call CD::ForceAvailable as the
-  executable does; Volume_Label lacks the serial number and file-system
-  name; w23w_flow_init/leaves crash in a Wine DLL under the fake process
+- The CD check's callers (MixFileClass's constructor, Read_Scenario_INI,
+  StartScenario, the scenario transfer's find) make a stack CD and call
+  its ForceAvailable (0x4790E0) as the executable does; the platform
+  stand-in Platform::CD_ForceAvailable is gone. Read_Volume_Info fills
+  the serial number and the file system's name (the real
+  GetVolumeInformationA on Windows). Tests that open archives without a
+  disc ask for CD -2; tests that count the requests use
+  tests/w27_cdprobe.h (drive Q: holding the disc natively; without CDs
+  under Wine).
+- Owed: w23w_flow_init/leaves crash in a Wine DLL under the fake process
   handle; binary COM for WOLAPI and the Application object; the x87 chop
   model.
 - The old deliberate changes (comments saying "Changed:") were audited

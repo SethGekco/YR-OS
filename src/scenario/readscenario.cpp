@@ -1,6 +1,7 @@
 // The scenario reader (Scenario.CPP): Read_Scenario and what it calls.
 
 #include "scenario/scenarioclass.h"
+#include "cddrive/cd.h"
 #include "runtime/fixes.h"
 #include "tube/tubeclass.h"
 
@@ -34,7 +35,6 @@
 #include "messagelist/messagelistclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "overlay/overlayclass.h"
-#include "platform/cd.h"
 #include "platform/wprintf.h"
 #include "radar/radarclass.h"
 #include "radar/radareventclass.h"
@@ -532,9 +532,8 @@ bool ScenarioClass::Wait_For_Players_Loaded()
 // gamemd 0x686730 ScenarioClass::Read_Scenario_INI(char const *, bool) (?)
 bool ScenarioClass::Read_Scenario_INI(char const * name, bool)
 {
-	// The CD object on the stack (vtable 0x7E4C30) and its slot 0,
-	// CD::ForceAvailable (0x4790E0): the platform shim stands in.
-	if (!Platform::CD_ForceAvailable(Game::RequiredCD)) { // 0x81C1D0
+	CD check; // on the stack, its vtable (0x7E4C30) alone written
+	if (!check.ForceAvailable(Game::RequiredCD)) { // 0x81C1D0; slot 0 (0x4790E0) called directly
 		return false;
 	}
 	Unsorted::CurrentFrame = 0; // 0xA8ED84

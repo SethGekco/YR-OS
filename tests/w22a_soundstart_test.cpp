@@ -11,6 +11,7 @@
 #include "audio/audiocontroller.h"
 #include "audio/audioidxdata.h"
 #include "audio/dsounddriver.h"
+#include "game/globals.h"
 #include "mix/mixfileclass.h"
 #include "session/sessionclass.h"
 
@@ -253,6 +254,9 @@ void TestOwnDriver()
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	mkdir("w22a_soundstart.d", 0755);
 	if (chdir("w22a_soundstart.d") != 0) {
 		std::printf("FAIL cannot enter w22a_soundstart.d\n");

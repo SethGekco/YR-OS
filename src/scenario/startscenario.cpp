@@ -1,6 +1,7 @@
 #include "scenario/scenarioclass.h"
 
 #include "campaign/campaignclass.h"
+#include "cddrive/cd.h"
 #include "cddrive/cddrivemanagerclass.h"
 #include "display/displayclass.h"
 #include "file/ccfileclass.h"
@@ -10,7 +11,6 @@
 #include "graphics/surface.h"
 #include "ini/cciniclass.h"
 #include "movie/movie.h"
-#include "platform/cd.h"
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
 #include "runtime/pending.h"
@@ -104,10 +104,8 @@ bool ScenarioClass::StartScenario(char const * name, bool briefing, int campaign
 	}
 
 	++session.Suspended; // 0xA8DAB4
-	// The CD object on the stack (vtable 0x7E4C30) and its slot 0,
-	// CD::ForceAvailable (0x4790E0), for the required CD: the platform
-	// shim stands in for both (platform/cd.h).
-	if (!Platform::CD_ForceAvailable(Game::RequiredCD)) { // 0x81C1D0
+	CD check; // on the stack, its vtable (0x7E4C30) alone written
+	if (!check.ForceAvailable(Game::RequiredCD)) { // 0x81C1D0; slot 0 (0x4790E0) called directly
 		// Quirk kept: Suspended stays raised.
 		Leave();
 		return false;

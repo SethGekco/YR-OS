@@ -522,6 +522,9 @@ void TestSwap()
 
 int main()
 {
+	// The archives' constructors (the stand-ins, SwapToDisk's opens) ask
+	// the CD check for Game::RequiredCD: no disc here.
+	Game::RequiredCD = -2;
 	// The marker and archive files have fixed names: the test works in a
 	// directory of its own.
 	mkdir("w21l_cd.d", 0755);

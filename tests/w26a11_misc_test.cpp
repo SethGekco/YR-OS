@@ -20,6 +20,7 @@
 // VERIFIES 0x5C00C0
 // VERIFIES 0x5CAFB0
 #include "display/displayclass.h"
+#include "game/globals.h"
 #include "graphics/matrix3dmath.h"
 #include "graphics/motlib.h"
 #include "graphics/shpstruct.h"
@@ -263,6 +264,9 @@ void TestGenerator()
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 	mkdir("w26a11_misc.d", 0755);
 	if (chdir("w26a11_misc.d") != 0) {
 		std::printf("FAIL chdir\n");

@@ -8,25 +8,23 @@
 
 namespace Platform {
 
-int CD_Requests = 0;
-int CD_LastRequested = 0;
-
-bool CD_ForceAvailable(int cd)
-{
-	++CD_Requests;
-	CD_LastRequested = cd;
-	return true;
-}
-
 bool (*VolumeLabelHandler)(char const * root, char * label, unsigned size, unsigned * lastError) = nullptr;
 
-bool Volume_Label(char const * root, char * label, unsigned size, unsigned * lastError)
+bool Volume_Label(char const * root, char * label, unsigned size, unsigned * lastError, unsigned * serial,
+	char * fileSystem, unsigned fileSystemSize)
 {
 	if (VolumeLabelHandler != nullptr) {
 		return VolumeLabelHandler(root, label, size, lastError);
 	}
 #ifdef _WIN32
-	if (::GetVolumeInformationA(root, label, size, nullptr, nullptr, nullptr, nullptr, 0)) { // 0x7E121C
+	DWORD longest = 0;
+	DWORD flags = 0;
+	DWORD number = 0;
+	if (::GetVolumeInformationA(root, label, size, serial != nullptr ? &number : nullptr, &longest, &flags,
+			fileSystem, fileSystem != nullptr ? fileSystemSize : 0)) { // 0x7E121C
+		if (serial != nullptr) {
+			*serial = number;
+		}
 		return true;
 	}
 	if (lastError != nullptr) {
@@ -34,6 +32,9 @@ bool Volume_Label(char const * root, char * label, unsigned size, unsigned * las
 	}
 	return false;
 #else
+	(void)serial;
+	(void)fileSystem;
+	(void)fileSystemSize;
 	if (lastError != nullptr) {
 		*lastError = 3; // ERROR_PATH_NOT_FOUND
 	}

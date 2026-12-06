@@ -1,30 +1,21 @@
 #pragma once
 
-// Platform shim, not a conversion: stands in for the executable's CD
-// prompt, CD::ForceAvailable (0x4790E0, vtable 0x7E4C30) and the drive
-// search behind it (0x4A8270: GetVolumeInformationA over the CD drives,
-// then the "insert CD" dialog 0x479110). The original answers true at once
-// for CD -2 and when the game runs without CDs (the byte at 0x89E3A0);
-// there is no CD here, so the answer is always that the data is at hand.
+// Platform shim, not a conversion: the volume label the CD check reads
+// (CD::ForceAvailable 0x4790E0 and the drive search behind it are
+// converted, cddrive/cd.h).
 namespace Platform {
 
-bool CD_ForceAvailable(int cd);
-
-// What the shim was asked, for the tests: how often, and for which CD last.
-extern int CD_Requests;
-extern int CD_LastRequested;
-
-// Stands in for GetVolumeInformationA (0x7E121C) asked for the volume
-// label alone (`size` bytes; no serial number, file system name), with
-// GetLastError (0x7E1200) when it fails. The host has no drive letters:
-// the call goes to the handler a test installs; without one every drive
-// fails with ERROR_PATH_NOT_FOUND (3).
-// Wave 28d: on Windows (_WIN32), without a handler, the real
-// GetVolumeInformationA (`root`, the label into `label`, nothing else
-// asked) and, on failure, the real GetLastError. CD_ForceAvailable stays
-// the stand-in it is everywhere: it stands for converted code
-// (CD::ForceAvailable, cddrive/cd.h), not for a Windows call.
-bool Volume_Label(char const * root, char * label, unsigned size, unsigned * lastError);
+// Stands in for GetVolumeInformationA (0x7E121C): the volume label
+// (`size` bytes) and, when asked (Read_Volume_Info 0x751DD0), the serial
+// number and the file system's name (`fileSystemSize` bytes), with
+// GetLastError (0x7E1200) when it fails. With a handler a test installed
+// the call goes there (the label alone). Otherwise on Windows (_WIN32)
+// the real GetVolumeInformationA (the longest name and the flags asked
+// too, as the executable does, and not kept) and the real GetLastError;
+// another host has no drive letters, and every drive fails with
+// ERROR_PATH_NOT_FOUND (3).
+bool Volume_Label(char const * root, char * label, unsigned size, unsigned * lastError,
+	unsigned * serial = nullptr, char * fileSystem = nullptr, unsigned fileSystemSize = 0);
 extern bool (*VolumeLabelHandler)(char const * root, char * label, unsigned size, unsigned * lastError);
 
 } // namespace Platform

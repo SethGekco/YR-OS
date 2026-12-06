@@ -1199,6 +1199,9 @@ void TestObjectReaderFailing()
 
 int main()
 {
+	// The archives' CD check (CD::ForceAvailable) asks for no disc, as
+	// Bootstrap has it for the game's own archives.
+	Game::RequiredCD = -2;
 #ifdef _WIN32
 	// The game has OLE running before any of this (WinMain's OleInitialize);
 	// without it the system's CoCreateInstance answers CO_E_NOTINITIALIZED

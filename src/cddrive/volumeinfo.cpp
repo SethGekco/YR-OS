@@ -33,10 +33,9 @@ bool Read_Volume_Info(char const * root, VolumeInfo * info)
 	info->TotalBytes = sectorsPerCluster * bytesPerSector * totalClusters; // +0x8C
 	// GetVolumeInformationA (0x7E121C): the label (0x40 bytes), the serial
 	// number, the longest name and the flags (not kept), the file system's
-	// name (0x40 bytes). Modelling: the host's shim answers the label
-	// alone; Serial and FileSystem stay zeroed.
+	// name (0x40 bytes).
 	unsigned lastError = 0;
-	if (!Platform::Volume_Label(root, info->Label, 0x40, &lastError)) {
+	if (!Platform::Volume_Label(root, info->Label, 0x40, &lastError, &info->Serial, info->FileSystem, 0x40)) {
 		// "GetVolumeInformation() - failed: %s\n" (0x8465C4; dropped).
 		return false;
 	}

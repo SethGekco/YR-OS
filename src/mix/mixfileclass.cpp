@@ -1,12 +1,12 @@
 #include "mix/mixfileclass.h"
 
+#include "cddrive/cd.h"
 #include "file/ccfileclass.h"
 #include "file/filestraw.h"
 #include "game/game.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/shpstruct.h"
-#include "platform/cd.h"
 #include "platform/stricmp.h"
 #include "runtime/crc.h"
 #include "runtime/fixes.h"
@@ -74,9 +74,8 @@ MixFileClass::MixFileClass(char const * filename, PKey const * key)
 {
 	// +0x04..+0x24 are cleared by the members' initializers (the links by
 	// GenericNode's constructor).
-	// The original builds a CD object (vtable 0x7E4C30) on the stack and
-	// calls its ForceAvailable (slot 0, 0x4790E0).
-	if (!Platform::CD_ForceAvailable(Game::RequiredCD)) { // 0x81C1D0
+	CD check; // on the stack, its vtable (0x7E4C30) alone written
+	if (!check.ForceAvailable(Game::RequiredCD)) { // 0x81C1D0; slot 0 (0x4790E0) called directly
 		Game::ShutDown(); // 0x6BEC60
 		Game::Exit(1);    // 0x6BEC50
 	}
