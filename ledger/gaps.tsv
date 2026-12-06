@@ -55,7 +55,7 @@ start	end	bytes	after	name	status
 0x48dd10	0x48dd50	60	0x48dcd0	TechnoTypeClass::GetByTypeAndIndex(AbstractType, int)	verified
 0x4a6cdd	0x4a6ce0	3	0x4a6cb0	DiskLaserClass::Array exit routine (?)	verified
 0x4ab799	0x4ab9b0	522	0x4aae90	DisplayClass::ConvertAction(CellStruct const &, bool, ObjectClass *, Action, bool)	verified
-0x4ae9f7	0x4aea20	27	0x4ae9b0	DisplayClass::PlanningAction(Action, CellStruct *) (?)	converted
+0x4ae9f7	0x4aea20	27	0x4ae9b0	DisplayClass::PlanningAction(Action, CellStruct *) (?)	verified
 0x4b0e7c	0x4b0e80	4	0x4b0df0	DriveLocomotionClass::Set_Head_To(CoordStruct const &) (?)	verified
 0x4b2608	0x4b2630	28	0x4b0f20	DriveLocomotionClass::Drive_Along_Track(bool) (?)	verified
 0x4bf6c7	0x4bf750	125	0x4bf650	Drawing::BlendColors(unsigned, unsigned, int) (?)	verified
