@@ -305,8 +305,9 @@ public:
 	static void StopMouseThread();
 
 	// (?) Whether the mouse thread runs (0xB7816C; its start 0x7B84F0, not
-	// converted, sets it), the mouse mutex's handle (0xB78168; null on the
-	// host, where Platform::Mouse_Lock stands for it) and the redraw
+	// converted, sets it), the mouse mutex's handle (0xB78168; every
+	// Platform::Mouse_Lock and Mouse_Unlock waits on and releases it; null
+	// on the host until a test's Create_Mutex answers) and the redraw
 	// flag Update keeps (0xB78170). Named by behavior.
 	static int MouseThreadRunning;
 	static void * MutexHandle;

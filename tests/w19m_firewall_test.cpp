@@ -627,6 +627,8 @@ int main()
 
 	// VERIFIES 0x5D9410
 	TestUserPort();
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	TestLookups();
 	TestNotMangled();
 	TestIncremental();
@@ -637,6 +639,7 @@ int main()
 	TestPattern();
 	// VERIFIES 0x5DA0B0
 	TestNextPort();
+#endif
 
 	Platform::GetHostByNameHandler = nullptr;
 	Fresh();

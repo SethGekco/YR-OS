@@ -6,6 +6,11 @@
 // DiocRegisters block and writes them back. There is no such device on the
 // host: the call goes to the handler a test installs; without one it fails
 // as Windows does for a handle that is no device (0), writing nothing.
+// Wave 28d: on Windows (_WIN32), without a handler, the call is the real
+// DeviceIoControl with the caller's arguments (a register block's EDX
+// then holds the parameter block's real address: pointers are 32 bits
+// there). The VWIN32 device exists only on Windows 95, 98 and ME; on NT
+// (and Wine) its open fails, as it does for the executable.
 namespace Platform {
 
 // The executable's DIOC_REGISTERS: the seven registers INT 21h takes and

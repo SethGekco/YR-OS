@@ -231,6 +231,8 @@ void TestUnregisterServer()
 	};
 	Check("server: the keys in order", deleted == expected);
 
+#ifndef _WIN32
+	// Not on Windows (wave 28d): without a handler the keys are the system's there, not the shim's table.
 	// Without a handler a created key is forgotten.
 	void * key = nullptr;
 	Platform::Registry_Create_Key(Platform::RegistryClassesRoot, "W26B07\\Key", Platform::RegistryAllAccess, &key);
@@ -238,6 +240,7 @@ void TestUnregisterServer()
 		Platform::Registry_Delete_Key(Platform::RegistryClassesRoot, "w26b07\\key") == 0
 			&& !Platform::Registry_Key_Created(Platform::RegistryClassesRoot, "W26B07\\Key"));
 	Check("server: delete a missing key", Platform::Registry_Delete_Key(Platform::RegistryClassesRoot, "W26B07\\Key") == 2);
+#endif
 	Platform::Registry_Clear_Created();
 }
 

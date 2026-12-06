@@ -93,9 +93,12 @@ void TestShutDown()
 
 	Check("state: 1, no window to move it on", Game::ShutdownState == 1);
 	auto const & posted = Platform_PostedMessages();
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	Check("posted: WM_DESTROY to the (absent) window, then WM_QUIT 0", posted.size() == 2
 		&& posted[0].Window == nullptr && posted[0].Id == 2 && posted[0].WParam == 0 && posted[0].LParam == 0
 		&& posted[1].Window == nullptr && posted[1].Id == 0x12 && posted[1].WParam == 0);
+#endif
 	Check("active object revoked, registration -1", !Platform_IsActiveObjectRegistered(registration)
 		&& Game::ActiveObjectRegistration == 0xFFFFFFFFul);
 	Check("application disconnected", Platform_LastDisconnectedObject() == &Game::Application);
@@ -103,7 +106,10 @@ void TestShutDown()
 	Check("mouse released, deleted, then the frees", Log == "released;deleted;network;data;");
 	Check("mouse pointer cleared", WWMouseClass::Instance == nullptr);
 	Check("mouse shape no longer allocated, pointer kept", !Game::MouseShapeAllocated && Game::MouseShape == shape);
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	Check("the frees after WM_QUIT", postedAtNetwork == 2 && postedAtData == 2);
+#endif
 	Check("the network interface pointer cleared", WinsockInterfaceClass::Instance == nullptr);
 	Check("the mutex cleared", Game::AppMutex == nullptr);
 
@@ -125,7 +131,10 @@ void TestShutDown()
 	Check("again: OLE count stays 0", Platform_OleInitializeCount() == 0);
 	Check("again: only the frees", Log == "network;data;" && WWMouseClass::Instance == nullptr);
 	Check("again: the shape untouched", Game::MouseShape == &local && !Game::MouseShapeAllocated);
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	Check("again: the two posts", Platform_PostedMessages().size() == 2);
+#endif
 	Platform_RevokeActiveObject(other, nullptr);
 
 	// Allocated with no shape: only the flag is cleared.

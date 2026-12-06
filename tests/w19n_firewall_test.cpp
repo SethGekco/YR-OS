@@ -423,11 +423,17 @@ int main()
 			OnRound();
 		}
 	}};
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	TestDetect();
+#endif
 	TestRead();
 	TestScores();
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	TestQuery();
 	TestAnswer();
+#endif
 
 	manager.GlobalChannel = nullptr;
 	manager.IPXStatus = 0;

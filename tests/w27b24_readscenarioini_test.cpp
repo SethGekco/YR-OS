@@ -95,13 +95,19 @@ void TestSkirmish(W20m::Loader & loader)
 	ini.WriteString("Map", "Theater", "TEMPERATE");
 	ini.WriteString("Waypoints", "20", "12010"); // y 12, x 10
 	TacticalClass * const oldView = TacticalClass::Instance;
+	// The heap may hand the freed view's block straight back (Windows'
+	// does): a mark in the old view tells a newly built one apart.
+	if (oldView != nullptr) {
+		oldView->LastAIFrame = 0x5A5A;
+	}
 	std::strcpy(ScenarioClass::Instance->GlobalVariables[7].Name, "old");
 
 	Result const result = Read(ini);
 	ScenarioClass const & scenario = *ScenarioClass::Instance;
 	Check("skirmish: false (the side's mix files are missing)", !result.Answer);
 	CheckIs("skirmish: ScenarioInit counted back", result.InitDelta, 0);
-	Check("skirmish: a new tactical view", TacticalClass::Instance != nullptr && TacticalClass::Instance != oldView);
+	Check("skirmish: a new tactical view", TacticalClass::Instance != nullptr
+		&& (TacticalClass::Instance != oldView || TacticalClass::Instance->LastAIFrame == -1));
 	CheckIs("skirmish: Difficulty1 the AI's", scenario.Difficulty1, 2);
 	CheckIs("skirmish: Difficulty2 2 less", scenario.Difficulty2, 0);
 	Check("skirmish: fog of war set in both flags", (scenario.SpecialFlags & 0x1000) != 0

@@ -26,6 +26,16 @@
 //   0, gethostbyname a host with the one address 127.0.0.1, recvfrom -1
 //   with WinsockLastError WSAEWOULDBLOCK (10035, nothing waiting) and
 //   sendto the length given.
+// Wave 28d: on Windows (_WIN32), without a handler, each call is the real
+// WSOCK32 one with the caller's arguments (sockets the system's, carried
+// as numbers; WinsockAddress, WinsockHost and WinsockProtocolInfo are the
+// system's sockaddr_in, hostent and PROTOCOL_INFOA): real networks, where
+// the host's loopback stands in. What is said above of no handler is the
+// host's. Modelling, for the tests: setsockopt's values are kept on
+// Windows too, and on a socket that is no socket of the system
+// (WSAENOTSOCK) setsockopt and getsockopt answer as on the host; a host
+// name or an error a test set (WinsockHostName, a WinsockLastError not
+// 0) answers first; the game sets neither.
 namespace Platform {
 
 int Winsock_CloseSocket(int socket);

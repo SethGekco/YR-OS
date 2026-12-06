@@ -16,6 +16,13 @@
 //   StringFromGUID2 (OLE32, 0x7E15E0): a class id's text, computed.
 //   LoadTypeLib (OLEAUT32 ordinal 161, 0x7E1360): goes to the handler;
 //   without one nothing is loaded.
+// Wave 28d: on Windows (_WIN32), without a handler, RegCreateKeyExA,
+// RegSetValueExA, RegDeleteKeyA (0x7E1020), StringFromGUID2 and
+// LoadTypeLib are the real calls with the executable's arguments (the
+// keys the system's, closed with Registry_Close_Key; the type library in
+// an adapter whose Release releases the system's); Registry_Key_Created
+// answers whether the system's key is there and Registry_Clear_Created
+// does nothing. What is said here and below of no handler is the host's.
 namespace Platform {
 
 // RegCreateKeyExA with no class, options 0 (REG_OPTION_NON_VOLATILE), no

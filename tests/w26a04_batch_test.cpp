@@ -509,7 +509,10 @@ void TestBoxes()
 
 	std::size_t const before = Platform_DefaultMessages().size();
 	Check("default procedure: answer", Default_Window_Proc(nullptr, 0x10, 1, 2) == 0);
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	Check("default procedure: left to Windows", Platform_DefaultMessages().size() == before + 1);
+#endif
 }
 
 bool SameMatrix(Matrix3D const & left, Matrix3D const & right)

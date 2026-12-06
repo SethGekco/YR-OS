@@ -7,6 +7,9 @@
 // no serial ports on the host: without a handler each answers failure
 // (false). A test installs CommBreakHandler to record them (`on` true for
 // SetCommBreak).
+// Wave 28d: on Windows (_WIN32), without a handler, the two are the real
+// calls on the port's handle; what is said above of no handler is the
+// host's (a stand-in: the port's break state is real on Windows).
 namespace Platform {
 
 bool Set_Comm_Break(int handle);

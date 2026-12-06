@@ -22,6 +22,10 @@ extern WideChar ErrorText[256]; // 0xB77AD0
 //   (WAIT_FAILED). Without a handler WAIT_FAILED, as for the null handles
 //   the events are until the internet code (not converted) opens them.
 //   ResetEvent (0x7E1178): without a handler nothing (false).
+// Wave 28d: on Windows (_WIN32), without a handler, both are the real
+// calls (WaitForMultipleObjects for any one of the handles, bWaitAll
+// FALSE, as 0x77F177 pushes); what is said above of no handler is the
+// host's. The definitions are in channellistshim.cpp.
 unsigned Wait_Events(void * const * events, unsigned count, unsigned milliseconds);
 extern unsigned (*WaitEventsHandler)(void * const * events, unsigned count, unsigned milliseconds);
 bool Reset_Event(void * event);

@@ -250,8 +250,14 @@ void TestSockets()
 	Platform::Winsock_Reset();
 
 	char name[16] = {};
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	Check("Get_Host_Name", winsock->Get_Host_Name(name, 16) && std::strcmp(name, "host") == 0);
+#endif
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	Check("Get_Host_Name: too short", !winsock->Get_Host_Name(name, 2) && Platform::WinsockLastError == 10014);
+#endif
 	Platform::Winsock_Reset();
 
 	winsock->Set_Net_Card(6);

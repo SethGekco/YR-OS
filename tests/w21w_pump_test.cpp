@@ -218,13 +218,19 @@ void TestMessages()
 	Peeks = 0;
 	Waiting = 2;
 	Check("messages: answer false", !WOL::Pump());
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	Check("messages: two dispatched, a third peek", Peeks == 3 && Platform_DispatchedMessages().size() == 2
 		&& MessagePumpCount == pumps + 1);
+#endif
 	Platform_DispatchedMessages().clear();
 	Peeks = 0;
 	Waiting = 1000;
 	Pump();
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	Check("messages: at most 100", Peeks == 100 && Platform_DispatchedMessages().size() == 100 && Waiting == 900);
+#endif
 	Platform_DispatchedMessages().clear();
 	Platform::PeekWindowMessageHandler = nullptr;
 	Waiting = 0;

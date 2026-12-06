@@ -30,6 +30,11 @@ inline constexpr ClassID IID_IConnectionPointContainer{0xB196B284u, 0xBAB4, 0x10
 // Platform shim, not a conversion (MERGE: platform/com.h is the place;
 // its IConnectionPoint declares only the slots the house code calls):
 // the connection point interfaces as far as the online code calls them.
+// Wave 28d: on Windows (_WIN32) as on the host. WOLAPI's objects are
+// binary COM of another program: CoCreateInstance of CLSID_Chat and the
+// others answers REGDB_E_CLASSNOTREG (platform/com.h) until these
+// interfaces and the sinks are binary-compatible (__stdcall slots in the
+// system's order, a real class factory path through ole32): NEEDS.
 struct ConnectionPoint
 {
 	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00

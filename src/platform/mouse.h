@@ -9,9 +9,12 @@
 // (Mouse_CursorDisplayCount the count the system answered). Modelling: a
 // count a test writes into Mouse_CursorDisplayCount stands for the system
 // from then on, and a capture window that is no window of the system
-// answers as stored, as a handler would. Mouse_Lock and Mouse_Unlock stay
-// counters everywhere: they do not carry the mouse mutex's handle
-// (0xB78168, WWMouseClass::MutexHandle).
+// answers as stored, as a handler would.
+// Wave 28d: Mouse_Lock and Mouse_Unlock carry the mouse mutex's handle
+// (0xB78168, WWMouseClass::MutexHandle); on Windows they are the real
+// WaitForSingleObject (10 seconds) and ReleaseMutex on it, the counts
+// kept as here. On the host there is one thread and no mutex: they only
+// count.
 namespace Platform {
 
 // ShowCursor(BOOL): the system cursor's display count goes up (show) or
@@ -20,11 +23,16 @@ namespace Platform {
 int Mouse_ShowCursor(bool show);
 extern int Mouse_CursorDisplayCount;
 
-// WaitForSingleObject / ReleaseMutex on the mouse mutex (the handle at
-// 0xB78168): with one thread the wait never times out (the executable only
-// prints a warning when it does), so the pair keeps a nesting depth.
-void Mouse_Lock();
-void Mouse_Unlock();
+// WaitForSingleObject(mutex, 10000) (0x7E11DC) / ReleaseMutex(mutex)
+// (0x7E1198) on the mouse mutex (the handle at 0xB78168): the wait's
+// answer (WAIT_OBJECT_0 0, WAIT_TIMEOUT 0x102, WAIT_FAILED 0xFFFFFFFF for
+// a null or closed handle) and ReleaseMutex's (nonzero when it was given
+// back). The executable only logs a time-out (to the compiled-out log
+// 0x4068E0) and never looks at the release. On the host, with one thread,
+// the wait never times out: 0 and 1, and the pair keeps a nesting depth
+// (on Windows too).
+unsigned Mouse_Lock(void * mutex = nullptr);
+int Mouse_Unlock(void * mutex = nullptr);
 extern int Mouse_LockDepth;
 extern int Mouse_LocksTaken;
 

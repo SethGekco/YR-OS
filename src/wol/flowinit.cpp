@@ -374,7 +374,7 @@ int WOL::Initialize()
 	Reset_State(); // 0x780110
 	AwaitingConnection = true; // 0xB77DC0
 	for (void *& event : Events) {
-		event = Shell_Create_Event(); // 0x7E1190: CreateEventA(null, FALSE, FALSE, null)
+		event = Shell_Create_Event(); // 0x7E1168: CreateEventA(null, FALSE, FALSE, null)
 	}
 	return Create_Objects(nullptr); // 0x785370; ECX as CreateEventA left it
 }

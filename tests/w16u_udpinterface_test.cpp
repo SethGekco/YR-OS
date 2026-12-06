@@ -316,10 +316,13 @@ void TestOpenAndListen()
 	};
 	socketsToMake = {7, 8};
 	Check("open sockets: true", udp->Open_Socket(99));
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	Check("open sockets: set up, the primary, the host looked up, the alternate", udp->WinsockInitialised
 		&& udp->NextSpareSocket == 0 && calls == (std::vector<std::string>{"socket 2 2 0", "bind 7",
 			"gethostbyname host", "socket 2 2 0", "bind 8"}) && boundPorts == (std::vector<unsigned short>{1234, 1236})
 		&& udp->WinsockInterfaceClass::Socket == 7 && udp->AlternateSocket == 8);
+#endif
 	int value = -1;
 	Check("open sockets: the alternate lingers no more, has its sizes", Platform::Winsock_Option(8, 0xFFFF, 0x80, &value)
 		&& value == 0 && Platform::Winsock_Option(8, 0xFFFF, 0x1002, &value) && value == 0x20000);

@@ -274,9 +274,12 @@ void TestModal()
 	int const result = WOL::Run_Modal_Dialog(&waiting, &Service, 0, true, true);
 	Check("modal: the service's close", result == 2 && UI::DialogResult == 2 && UI::DialogCount == 1);
 	Check("modal: two rounds", serviceCalls == 2 && zeroSleeps == 2 && MessagePumpCount == pumps + 2);
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	Check("modal: both messages", Platform_DispatchedMessages().size() == 2
 		&& Platform_DispatchedMessages()[0].Id == 0x100 && Platform_DispatchedMessages()[1].Id == 0x101
 		&& Platform_TranslatedMessages().size() == 2);
+#endif
 	Check("modal: to the front, shown", !foreground.empty() && foreground.front() == &waiting
 		&& !shown.empty() && shown.front() == std::make_pair(static_cast<void *>(&waiting), 1));
 	Check("modal: 0x4A9 on and off", !sent.empty() && sent.front() == Sent{&waiting, 0x4A9, 0, 1, {}}
@@ -307,8 +310,11 @@ void TestModal()
 		return 1;
 	};
 	Check("modal: closed by a message", WOL::Run_Modal_Dialog(&waiting, nullptr, 0, false, false) == 5);
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	Check("modal: one message", Platform_DispatchedMessages().size() == 1 && queue.size() == 1
 		&& zeroSleeps == 1 && sent.size() == 1 && sent[0].Message == 0x4B0);
+#endif
 	Install();
 }
 

@@ -13,6 +13,26 @@
 // off the running-object table and closes the library; it posts two window
 // messages on the way, which live here too (the posted-message queue), as
 // does the one CloseWindow call (DisplayClass::InitGUI).
+//
+// Wave 28d, on Windows (_WIN32): the game's COM classes are this
+// program's own C++ objects, not binary COM, so their creation, loading,
+// saving, running and the running-object table stay in process as
+// described below. The system calls the executable makes are real
+// (platform/comsystem.h): OleInitialize and OleUninitialize (the count
+// kept as well); CoRegisterClassObject (a class object of the shim's own
+// registered, whose CreateInstance makes nothing; the creator registered
+// in process as here, only when the system took the class) and
+// CoRevokeClassObject (the records kept); PostMessageA, PostQuitMessage,
+// CloseWindow, IsDialogMessageA, TranslateAcceleratorA, TranslateMessage,
+// DispatchMessageA and DefWindowProcA for the system's windows and no
+// window (the handlers still first); SysAllocString, SysStringLen and
+// SysFreeString. Modelling: a window a test made up (not null, no window
+// of the system) is answered and recorded as on the host, as a handler
+// would. RegisterActiveObject, RevokeActiveObject and CoDisconnectObject
+// stay in process: the system would call the game's object through
+// binary interfaces it does not have (NEEDS, wave 28d). A class id the
+// game did not register (WOLAPI's, the browser's) answers
+// REGDB_E_CLASSNOTREG as on the host.
 
 // What a registered creator does: makes a new object of its class and
 // answers the interface `interfaceId` of it in `*out` (with one reference),

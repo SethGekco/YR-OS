@@ -2,6 +2,7 @@
 
 #include "abstract/abstractclass.h"
 #include "locomotion/locomotionclass.h"
+#include "platform/comsystem.h"
 
 #include <cstring>
 #include <vector>
@@ -170,6 +171,19 @@ long Platform_OleSaveToStream(AbstractClass * object, IStream * stream)
 
 namespace {
 
+// Modelling (Windows): a window a test made up (not null, no window of
+// the system) is answered and recorded as on the host, as a handler
+// would; the game's windows are the system's.
+[[maybe_unused]] bool Made_Up(void * window)
+{
+#ifdef _WIN32
+	return window != nullptr && !Platform::ComSystem::Is_Window(window);
+#else
+	(void)window;
+	return true;
+#endif
+}
+
 struct ActiveObject
 {
 	unsigned long Registration;
@@ -214,13 +228,25 @@ long Platform_RevokeActiveObject(unsigned long registration, void * /*reserved*/
 }
 
 long Platform_CoRegisterClassObject(ClassID const & classId, void * classObject, Platform_ComCreator creator,
-	unsigned /*context*/, unsigned /*flags*/, unsigned long * registration)
+	unsigned context, unsigned flags, unsigned long * registration)
 {
 	if (classObject == nullptr || registration == nullptr) {
 		return static_cast<long>(0x80070057u); // E_INVALIDARG
 	}
+#ifdef _WIN32
+	// The system registers a class object of the shim's own
+	// (platform/comsystem.h), whose number is the one kept; the game's
+	// objects are still made in process through the creator.
+	long const result = Platform::ComSystem::Register_Class_Object(classId, context, flags, registration);
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+#else
+	(void)context;
+	(void)flags;
 	static unsigned long next = 0;
 	*registration = ++next;
+#endif
 	Platform_RegisterComClass(classId, creator);
 	Platform_RegisteredClassObjects().push_back(Platform_ClassObject{classId, classObject, *registration});
 	return 0;
@@ -235,7 +261,11 @@ std::vector<Platform_ClassObject> & Platform_RegisteredClassObjects()
 long Platform_CoRevokeClassObject(unsigned long registration)
 {
 	Platform_RevokedClassObjects().push_back(registration);
+#ifdef _WIN32
+	return Platform::ComSystem::Revoke_Class_Object(registration);
+#else
 	return 0;
+#endif
 }
 
 std::vector<unsigned long> & Platform_RevokedClassObjects()
@@ -268,13 +298,27 @@ void const * Platform_LastDisconnectedObject()
 	return LastDisconnected;
 }
 
-long Platform_OleInitialize(void * /*reserved*/)
+long Platform_OleInitialize(void * reserved)
 {
+#ifdef _WIN32
+	long const result = Platform::ComSystem::Ole_Initialize(reserved);
+	if (static_cast<int>(result) >= 0) {
+		++OleInitializations;
+	}
+	return result;
+#else
+	(void)reserved;
 	return OleInitializations++ == 0 ? 0 : 1; // S_OK / S_FALSE
+#endif
 }
 
 void Platform_OleUninitialize()
 {
+#ifdef _WIN32
+	// The system's own count; an uninitialization without an
+	// initialization is the system's to answer, as in the executable.
+	Platform::ComSystem::Ole_Uninitialize();
+#endif
 	if (OleInitializations > 0) {
 		--OleInitializations;
 	}
@@ -293,12 +337,21 @@ std::vector<Platform_PostedMessage> & Platform_PostedMessages()
 
 int Platform_PostMessage(void * window, unsigned message, unsigned long wParam, long lParam)
 {
+#ifdef _WIN32
+	if (!Made_Up(window)) {
+		return Platform::ComSystem::Post_Message(window, message, wParam, lParam);
+	}
+#endif
 	Platform_PostedMessages().push_back(Platform_PostedMessage{window, message, wParam, lParam});
 	return 1;
 }
 
 void Platform_PostQuitMessage(int code)
 {
+#ifdef _WIN32
+	Platform::ComSystem::Post_Quit_Message(code);
+	return;
+#endif
 	Platform_PostedMessages().push_back(
 		Platform_PostedMessage{nullptr, 0x12u, static_cast<unsigned long>(static_cast<unsigned>(code)), 0}); // WM_QUIT
 }
@@ -309,6 +362,11 @@ void * LastMinimized = nullptr;
 
 int Platform_CloseWindow(void * window)
 {
+#ifdef _WIN32
+	if (!Made_Up(window)) {
+		return Platform::ComSystem::Close_Window(window);
+	}
+#endif
 	if (window == nullptr) {
 		return 0;
 	}
@@ -326,14 +384,28 @@ int (*Platform_TranslateAcceleratorHandler)(void * window, void * accelerator, P
 
 int Platform_IsDialogMessage(void * dialog, Platform::Message * message)
 {
-	return Platform_IsDialogMessageHandler != nullptr ? Platform_IsDialogMessageHandler(dialog, message) : 0;
+	if (Platform_IsDialogMessageHandler != nullptr) {
+		return Platform_IsDialogMessageHandler(dialog, message);
+	}
+#ifdef _WIN32
+	if (!Made_Up(dialog) && !Made_Up(message->Window)) {
+		return Platform::ComSystem::Is_Dialog_Message(dialog, message);
+	}
+#endif
+	return 0;
 }
 
 int Platform_TranslateAccelerator(void * window, void * accelerator, Platform::Message * message)
 {
-	return Platform_TranslateAcceleratorHandler != nullptr
-		? Platform_TranslateAcceleratorHandler(window, accelerator, message)
-		: 0;
+	if (Platform_TranslateAcceleratorHandler != nullptr) {
+		return Platform_TranslateAcceleratorHandler(window, accelerator, message);
+	}
+#ifdef _WIN32
+	if (!Made_Up(window) && !Made_Up(message->Window)) {
+		return Platform::ComSystem::Translate_Accelerator(window, accelerator, message);
+	}
+#endif
+	return 0;
 }
 
 std::vector<Platform::Message> & Platform_TranslatedMessages()
@@ -350,12 +422,22 @@ std::vector<Platform::Message> & Platform_DispatchedMessages()
 
 int Platform_TranslateMessage(Platform::Message const * message)
 {
+#ifdef _WIN32
+	if (!Made_Up(message->Window)) {
+		return Platform::ComSystem::Translate_Message(message);
+	}
+#endif
 	Platform_TranslatedMessages().push_back(*message);
 	return 0;
 }
 
 long Platform_DispatchMessage(Platform::Message const * message)
 {
+#ifdef _WIN32
+	if (!Made_Up(message->Window)) {
+		return Platform::ComSystem::Dispatch_Message(message);
+	}
+#endif
 	Platform_DispatchedMessages().push_back(*message);
 	return 0;
 }
@@ -368,6 +450,11 @@ std::vector<Platform::Message> & Platform_DefaultMessages()
 
 long Platform_DefWindowProc(void * window, unsigned message, unsigned long wParam, long lParam)
 {
+#ifdef _WIN32
+	if (!Made_Up(window)) {
+		return Platform::ComSystem::Def_Window_Proc(window, message, wParam, lParam);
+	}
+#endif
 	Platform::Message record;
 	record.Window = window;
 	record.Id = message;
@@ -381,6 +468,9 @@ long Platform_DefWindowProc(void * window, unsigned message, unsigned long wPara
 
 WideChar * Platform_SysAllocString(WideChar const * text)
 {
+#ifdef _WIN32
+	return Platform::ComSystem::Sys_Alloc_String(text);
+#endif
 	if (text == nullptr) {
 		return nullptr;
 	}
@@ -403,6 +493,9 @@ WideChar * Platform_SysAllocString(WideChar const * text)
 
 unsigned Platform_SysStringLen(WideChar const * text)
 {
+#ifdef _WIN32
+	return Platform::ComSystem::Sys_String_Len(text);
+#endif
 	if (text == nullptr) {
 		return 0;
 	}
@@ -413,6 +506,10 @@ unsigned Platform_SysStringLen(WideChar const * text)
 
 void Platform_SysFreeString(WideChar * text)
 {
+#ifdef _WIN32
+	Platform::ComSystem::Sys_Free_String(text);
+	return;
+#endif
 	if (text != nullptr) {
 		std::free(reinterpret_cast<unsigned char *>(text) - 4);
 	}

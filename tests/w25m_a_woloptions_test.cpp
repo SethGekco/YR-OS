@@ -42,8 +42,10 @@ int main()
 	Platform::Registry_Clear();
 	Platform::Registry_Clear_Created();
 
-	// No key: made, the value set, then read back.
 	WOLAPIOptions options;
+#ifndef _WIN32
+	// Not on Windows (wave 28d): without a handler the keys are the system's there, not the shim's table. It would write the game's own key.
+	// No key: made, the value set, then read back.
 	options.Options = 77;
 	options.IsRead = false;
 	Check("write: made and set", options.Write(0x15));
@@ -58,6 +60,7 @@ int main()
 		&& stored == 0x15);
 	Platform::Registry_Close_Key(key);
 
+#endif
 	// Neither opened nor made: false, nothing read again.
 	Platform::Registry_Clear();
 	Platform::Registry_Clear_Created();

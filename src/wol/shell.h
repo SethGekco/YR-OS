@@ -41,9 +41,15 @@ void * Shell_Get_Top_Window(void * parent);
 extern void * (*ShellGetTopWindowHandler)(void * parent);
 void * Shell_Get_Foreground_Window();
 extern void * (*ShellGetForegroundWindowHandler)();
-//   CreateEventA (0x7E1190) of an auto-reset event, not signalled, without
-//   a name: without a handler a fresh non-null handle (the online code's
-//   events are only waited on, set and reset through their own shims).
+//   CreateEventA (0x7E1168; flowinit.cpp's comment says 0x7E1190, which is
+//   HeapDestroy) of an auto-reset event, not signalled, without a name:
+//   without a handler a fresh non-null handle (the online code's events
+//   are only waited on, set and reset through their own shims).
+// Wave 28d: on Windows (_WIN32), without a handler, each is the real call
+// with the executable's arguments (the C runtime's tmpnam, FindExecutableA,
+// WaitForInputIdle, GetExitCodeProcess, GetTopWindow, GetForegroundWindow,
+// CreateEventA), so the system's browser really starts; what is said
+// above of no handler is the host's. The definitions are in shellshim.cpp.
 void * Shell_Create_Event();
 extern void * (*ShellCreateEventHandler)();
 

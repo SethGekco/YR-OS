@@ -152,6 +152,8 @@ void Reset_Registry()
 // VERIFIES 0x6BB2E0
 void TestSetKeyValue()
 {
+#ifndef _WIN32
+	// Not on Windows (wave 28d): without a handler the keys are the system's there, not the shim's table.
 	// Without handlers: the key made, its default value the text with its
 	// terminator (REG_SZ); with a subkey after a backslash.
 	Reset_Registry();
@@ -164,6 +166,7 @@ void TestSetKeyValue()
 		&& Platform::Registry_Key_Created(Platform::RegistryClassesRoot, "Gamma\\Delta")
 		&& !Platform::Registry_Has_Value(Platform::RegistryClassesRoot, "Gamma\\Delta", ""));
 
+#endif
 	// Recorded: HKEY_CLASSES_ROOT, KEY_ALL_ACCESS; the size counts the
 	// terminator.
 	Platform::RegistryCreateKeyHandler = OnCreate;
@@ -194,6 +197,8 @@ void TestRegisterServer()
 	Platform::ModuleFileNameHandler = OnModule;
 	Platform::LoadTypeLibHandler = OnLoadTypeLib;
 
+#ifndef _WIN32
+	// Not on Windows (wave 28d): without a handler the keys are the system's there, not the shim's table.
 	// Into the table: the program ids and the application class's keys.
 	Reset_Registry();
 	Check("register: 0", MainWindow::Register_Server() == 0);
@@ -213,6 +218,7 @@ void TestRegisterServer()
 		(classKey + "\\NotInsertable").c_str()) && !Platform::Registry_Has_Value(Platform::RegistryClassesRoot,
 		(classKey + "\\NotInsertable").c_str(), ""));
 
+#endif
 	// Recorded: the eleven keys in order, every write's size with the
 	// terminator; no library: nothing released.
 	Reset_Registry();
@@ -521,8 +527,17 @@ void TestCreate()
 	Fresh_Window();
 	DSurface::WindowedMode = false;
 	MainWindow::Create(Instance, 5, 640, 480);
+#ifdef _WIN32
+	// On Windows the default path is the real call: a real window, which
+	// goes again here.
+	Check("no handlers: a real window", Game::hWnd != nullptr && MainWindow::ShowCommand == 5 && Log.empty());
+	if (Game::hWnd != nullptr) {
+		Platform::Destroy_Window(Game::hWnd);
+	}
+#else
 	Check("no windows", Game::hWnd == nullptr && MainWindow::Icon == nullptr && MainWindow::Cursor == nullptr
 		&& Unsorted::hIMC == nullptr && MainWindow::ShowCommand == 5 && Log.empty());
+#endif
 
 	Game::hWnd = nullptr;
 	Game::hInstance = nullptr;

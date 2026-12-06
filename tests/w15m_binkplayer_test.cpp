@@ -1082,9 +1082,12 @@ void TestPlay()
 		OneFramePerStep();
 		int const pumped = MessagePumpCount;
 		player.Play();
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 		Check("play: the message handled", Queue.empty() && Platform_TranslatedMessages().size() == 1
 			&& Platform_DispatchedMessages().size() == 1 && Platform_DispatchedMessages()[0].Id == 0x200
 			&& Platform_DispatchedMessages()[0].WParam == 7);
+#endif
 		Check("play: then the frames", Log.DoFrames == 2 && MessagePumpCount == pumped + 3);
 	}
 
@@ -1098,7 +1101,10 @@ void TestPlay()
 		BinkPlayer player(LooseName, &target);
 		OneFramePerStep();
 		player.Play();
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 		Check("play: WM_QUIT", Log.DoFrames == 0 && Queue.empty() && Platform_DispatchedMessages().size() == 1);
+#endif
 	}
 
 	// Escape (let go: 0x81B) during the first frame ends it after that

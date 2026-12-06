@@ -418,7 +418,10 @@ int main()
 	TestResetEvents();
 	TestFindNextBuddy();
 	TestStoreNick();
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	TestLaunchBrowser();
+#endif
 
 	WOL::ResetEventHandler = nullptr;
 	Platform::SetEventHandler = nullptr;

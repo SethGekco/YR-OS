@@ -15,6 +15,16 @@
 // implementation on the host: opening a file goes to the handler a test
 // (or a later file layer) installs; the tests make their storages in
 // memory.
+//
+// Wave 28d: on Windows (_WIN32), without a handler, StgOpenStorage,
+// StgCreateDocfile, CoFileTimeNow and WideCharToMultiByte are the real
+// calls (platform/comsystem.h) with the executable's arguments, and the
+// storage, its streams and property sets come back in adapters from the
+// interfaces below to the system's IStorage, IStream, IPropertySetStorage
+// and IPropertyStorage: a game saved on Windows is a real compound file.
+// What is said below of no handler is the host's. A stream's CopyTo to a
+// stream of the game's own (not the system's) reads and writes through
+// it (Modelling).
 
 namespace Platform {
 

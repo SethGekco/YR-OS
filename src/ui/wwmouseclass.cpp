@@ -95,9 +95,9 @@ bool WWMouseClass::unknown_B78160 = false; // 0xB78160
 // own, which no call in the executable reaches.
 void WWMouseClass::EraseCursor()
 {
-	Platform::Mouse_Lock(); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
+	Platform::Mouse_Lock(WWMouseClass::MutexHandle); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
 	RestoreUnderCursor(); // 0x7B9040, inlined there
-	Platform::Mouse_Unlock(); // ReleaseMutex
+	Platform::Mouse_Unlock(WWMouseClass::MutexHandle); // ReleaseMutex
 }
 
 // gamemd 0x7B9040 WWMouseClass::RestoreUnderCursor() (?)
@@ -113,7 +113,7 @@ void WWMouseClass::RestoreUnderCursor()
 // gamemd 0x7B9930 WWMouseClass::HideCursor()
 void WWMouseClass::HideCursor()
 {
-	Platform::Mouse_Lock();
+	Platform::Mouse_Lock(WWMouseClass::MutexHandle);
 	if (RefCount == 0) { // +0x0C
 		if (!IsCaptured()) { // slot 7
 			// The system's cursor: hidden until its display count is
@@ -127,7 +127,7 @@ void WWMouseClass::HideCursor()
 		}
 	}
 	--RefCount;
-	Platform::Mouse_Unlock();
+	Platform::Mouse_Unlock(WWMouseClass::MutexHandle);
 }
 
 ConvertClass * WWMouseClass::MousePalette = nullptr; // 0x87F6C8
@@ -135,13 +135,13 @@ ConvertClass * WWMouseClass::MousePalette = nullptr; // 0x87F6C8
 // gamemd 0x7BA2C0 WWMouseClass::LockMutex() (?)
 void WWMouseClass::LockMutex()
 {
-	Platform::Mouse_Lock(); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
+	Platform::Mouse_Lock(WWMouseClass::MutexHandle); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
 }
 
 // gamemd 0x7BA2F0 WWMouseClass::UnlockMutex() (?)
 void WWMouseClass::UnlockMutex()
 {
-	Platform::Mouse_Unlock(); // ReleaseMutex(0xB78168)
+	Platform::Mouse_Unlock(WWMouseClass::MutexHandle); // ReleaseMutex(0xB78168)
 }
 
 // gamemd 0x7B8C50 WWMouseClass::Has_Image() (?)
@@ -163,7 +163,7 @@ void WWMouseClass::Get_Cursor_Position(int * x, int * y)
 // gamemd 0x7B9E30 WWMouseClass::Move_Cursor(int, int, bool) (?)
 void WWMouseClass::Move_Cursor(int x, int y, bool force)
 {
-	Platform::Mouse_Lock(); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
+	Platform::Mouse_Lock(WWMouseClass::MutexHandle); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
 	if (x != Unknown_14.X || y != Unknown_14.Y || force) { // +0x14, +0x18
 		if (IsCaptured() && !IsRefCountNegative() && DSurface::IsFocused) { // slots 7, 2; 0xA8ED80
 			EraseCursor(); // 0x7B9690's body, in line: RestoreUnderCursor under the mutex
@@ -174,7 +174,7 @@ void WWMouseClass::Move_Cursor(int x, int y, bool force)
 			PlaceCursor(); // 0x7B9530's body, in line: SaveUnderCursor and the draw under the mutex
 		}
 	}
-	Platform::Mouse_Unlock();
+	Platform::Mouse_Unlock(WWMouseClass::MutexHandle);
 }
 
 // gamemd 0x7B8C60 WWMouseClass::AllocateBuffers() (?)
@@ -234,7 +234,7 @@ void WWMouseClass::PlaceCursor()
 	LockMutex(); // inlined
 	SaveUnderCursor(); // 0x7B8F30, inlined there
 	DrawCursorOn(DrawSurface, 0, 0); // 0x7B93F0
-	Platform::Mouse_Unlock();
+	Platform::Mouse_Unlock(WWMouseClass::MutexHandle);
 }
 
 // gamemd 0x7B8F30 WWMouseClass::SaveUnderCursor() (?)
@@ -262,7 +262,7 @@ void WWMouseClass::Update()
 	if (DrawSurface == nullptr) { // +0x24
 		return;
 	}
-	Platform::Mouse_Lock(); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
+	Platform::Mouse_Lock(WWMouseClass::MutexHandle); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
 	int x = 0;
 	int y = 0;
 	if (SessionIpb::Get_Mode() != 0) { // 0x53E720
@@ -283,28 +283,28 @@ void WWMouseClass::Update()
 		Unknown_14.X = x; // +0x14
 		Unknown_14.Y = y; // +0x18
 		NeedsRedraw = true;
-		Platform::Mouse_Unlock(); // ReleaseMutex (0x7E1198)
+		Platform::Mouse_Unlock(WWMouseClass::MutexHandle); // ReleaseMutex (0x7E1198)
 		return;
 	}
-	Platform::Mouse_Lock(); // a second hold
+	Platform::Mouse_Lock(WWMouseClass::MutexHandle); // a second hold
 	if (x != Unknown_14.X || y != Unknown_14.Y || redraw) {
 		if (IsCaptured() && !IsRefCountNegative() && DSurface::IsFocused) { // slots 7, 2; 0xA8ED80
-			Platform::Mouse_Lock();
+			Platform::Mouse_Lock(WWMouseClass::MutexHandle);
 			RestoreUnderCursor(); // 0x7B9040
-			Platform::Mouse_Unlock();
+			Platform::Mouse_Unlock(WWMouseClass::MutexHandle);
 		}
 		Unknown_14.X = x;
 		Unknown_14.Y = y;
 		if (IsCaptured() && !IsRefCountNegative() && DSurface::IsFocused) {
-			Platform::Mouse_Lock();
+			Platform::Mouse_Lock(WWMouseClass::MutexHandle);
 			SaveUnderCursor(); // 0x7B8F30
 			DrawCursorOn(DrawSurface, 0, 0); // 0x7B93F0
-			Platform::Mouse_Unlock();
+			Platform::Mouse_Unlock(WWMouseClass::MutexHandle);
 		}
 	}
-	Platform::Mouse_Unlock();
+	Platform::Mouse_Unlock(WWMouseClass::MutexHandle);
 	NeedsRedraw = false;
-	Platform::Mouse_Unlock();
+	Platform::Mouse_Unlock(WWMouseClass::MutexHandle);
 }
 
 // gamemd 0x7B84D0 WWMouseClass::UpdateActive() (?)
@@ -330,11 +330,11 @@ unsigned WWMouseClass::MouseThreadProc(void * parameter)
 		// timeout (0x102) "Warning: Probable deadlock occurred on
 		// MouseMutex. %s, line %d" (wwmous.cpp, 0x4FD) is logged and the
 		// thread goes on. The host's lock never times out.
-		Platform::Mouse_Lock(); // 0xB78168
+		Platform::Mouse_Lock(WWMouseClass::MutexHandle); // 0xB78168
 		if (ActiveMouse != nullptr) { // 0xB78164
 			ActiveMouse->Update(); // 0x7BA090
 		}
-		Platform::Mouse_Unlock(); // ReleaseMutex
+		Platform::Mouse_Unlock(WWMouseClass::MutexHandle); // ReleaseMutex
 		Platform::Sleep_For(static_cast<unsigned>(thread.Interval)); // 0x7E11F0; the low dword of +0x10
 		++thread.CallCount; // +0x04
 	} while (thread.IsInactive == 0);
@@ -403,7 +403,7 @@ void WWMouseClass::ShowCursor()
 	if (RefCount == 0) { // +0x0C
 		return;
 	}
-	Platform::Mouse_Lock();
+	Platform::Mouse_Lock(WWMouseClass::MutexHandle);
 	++RefCount;
 	if (RefCount == 0) {
 		if (!IsCaptured()) { // slot 7
@@ -418,7 +418,7 @@ void WWMouseClass::ShowCursor()
 	if (RefCount > 0) {
 		RefCount = 0;
 	}
-	Platform::Mouse_Unlock();
+	Platform::Mouse_Unlock(WWMouseClass::MutexHandle);
 }
 
 // gamemd 0x7B9A60 WWMouseClass::CaptureMouse()
@@ -428,13 +428,13 @@ void WWMouseClass::CaptureMouse()
 	if (IsCaptured()) { // slot 7
 		return;
 	}
-	Platform::Mouse_Lock();
+	Platform::Mouse_Lock(WWMouseClass::MutexHandle);
 	Captured = true; // +0x10
 	if (!IsRefCountNegative()) { // slot 2
 		PlaceCursor();
 	}
 	Platform::Mouse_ShowCursor(false);
-	Platform::Mouse_Unlock();
+	Platform::Mouse_Unlock(WWMouseClass::MutexHandle);
 }
 
 // gamemd 0x7B9C30 WWMouseClass::ReleaseMouse()
@@ -444,7 +444,7 @@ void WWMouseClass::ReleaseMouse()
 	if (!IsCaptured()) { // slot 7
 		return;
 	}
-	Platform::Mouse_Lock();
+	Platform::Mouse_Lock(WWMouseClass::MutexHandle);
 	Captured = false; // +0x10
 	if (!IsRefCountNegative()) { // slot 2
 		EraseCursor();
@@ -453,7 +453,7 @@ void WWMouseClass::ReleaseMouse()
 			count = Platform::Mouse_ShowCursor(true);
 		}
 	}
-	Platform::Mouse_Unlock();
+	Platform::Mouse_Unlock(WWMouseClass::MutexHandle);
 }
 
 // gamemd 0x7B9D70 WWMouseClass::func_20(RectangleStruct)
@@ -516,7 +516,7 @@ void WWMouseClass::func_3C(Surface * surface, bool alternate)
 		kept->Width = 0;
 		return;
 	}
-	Platform::Mouse_Lock(); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
+	Platform::Mouse_Lock(WWMouseClass::MutexHandle); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
 	*kept = SavedRect; // +0x48
 	kept->X += shift;
 	RectangleStruct const whole{0, 0, kept->Width, kept->Height};
@@ -530,7 +530,7 @@ void WWMouseClass::func_3C(Surface * surface, bool alternate)
 		SavedBackground->CopyFromPart(&to, surface, kept, false, true);
 	}
 	DrawCursorOn(surface, shift, 0); // 0x7B93F0
-	Platform::Mouse_Unlock(); // ReleaseMutex
+	Platform::Mouse_Unlock(WWMouseClass::MutexHandle); // ReleaseMutex
 }
 
 // gamemd 0x7B92D0 WWMouseClass::func_40(DSurface*, bool)
@@ -554,10 +554,10 @@ void WWMouseClass::func_40(Surface * surface, bool alternate)
 	// (Both buffers were tested above, so the original's second test of
 	// the source never fails.)
 	if (source != nullptr) {
-		Platform::Mouse_Lock();
+		Platform::Mouse_Lock(WWMouseClass::MutexHandle);
 		RectangleStruct const from{0, 0, rect.Width, rect.Height};
 		surface->CopyFromPart(&rect, source, &from, false, true); // slot 2
-		Platform::Mouse_Unlock();
+		Platform::Mouse_Unlock(WWMouseClass::MutexHandle);
 	}
 }
 
@@ -636,7 +636,7 @@ WWMouseClass::WWMouseClass(Surface * surface, void * window)
 	XY2.X = ConfiningRect.Width / 2 + ConfiningRect.X;  // +0x34, +0x2C
 	XY2.Y = ConfiningRect.Height / 2 + ConfiningRect.Y; // +0x38, +0x30
 	ActiveMouse = this; // 0xB78164
-	Platform::Mouse_Unlock(); // ReleaseMutex
+	Platform::Mouse_Unlock(WWMouseClass::MutexHandle); // ReleaseMutex
 	Platform::Mouse_ShowCursor(false); // ShowCursor(FALSE), once
 }
 
@@ -653,7 +653,7 @@ WWMouseClass::~WWMouseClass()
 	if (ActiveMouse == this) { // 0xB78164
 		ActiveMouse = nullptr;
 	}
-	Platform::Mouse_Unlock(); // ReleaseMutex
+	Platform::Mouse_Unlock(WWMouseClass::MutexHandle); // ReleaseMutex
 	// Each through its slot 0 with 1 (the deleting destructor).
 	if (SavedBackground != nullptr) { // +0x44
 		delete SavedBackground;
@@ -690,7 +690,7 @@ void WWMouseClass::SetCursor(Point2D const * hotSpot, SHPStruct * image, int fra
 		XY2 = *hotSpot;         // +0x3C
 		return;
 	}
-	Platform::Mouse_Lock(); // WaitForSingleObject(0xB78168, 10000)
+	Platform::Mouse_Lock(WWMouseClass::MutexHandle); // WaitForSingleObject(0xB78168, 10000)
 	if (!IsRefCountNegative()) { // slot 2
 		EraseCursor(); // inlined, under the mutex again
 	}
@@ -700,7 +700,7 @@ void WWMouseClass::SetCursor(Point2D const * hotSpot, SHPStruct * image, int fra
 	if (!IsRefCountNegative()) {
 		PlaceCursor(); // inlined, the bounds through 0x7B8E80
 	}
-	Platform::Mouse_Unlock();
+	Platform::Mouse_Unlock(WWMouseClass::MutexHandle);
 }
 
 // gamemd 0x7B8E80 WWMouseClass::GetCursorRect(RectangleStruct *) (?)
@@ -718,7 +718,7 @@ RectangleStruct * WWMouseClass::GetCursorRect(RectangleStruct * buffer)
 		height = frame.Height;
 		x = frame.X + (Unknown_14.X - XY2.X); // +0x14, +0x3C
 		y = frame.Y + (Unknown_14.Y - XY2.Y); // +0x18, +0x40
-		Platform::Mouse_Unlock();
+		Platform::Mouse_Unlock(WWMouseClass::MutexHandle);
 	}
 	*buffer = RectangleStruct{x, y, width, height};
 	return buffer;

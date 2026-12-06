@@ -15,6 +15,12 @@
 //   GetCommMask (0x7E1174), EscapeCommFunction (0x7E1110),
 //   GetCommModemStatus (0x7E117C), GetOverlappedResult (0x7E1180),
 //   ReadFile (0x7E111C), WriteFile (0x7E11A0) and GetLastError (0x7E1200).
+// Wave 28d: on Windows (_WIN32) the default device's calls are the real
+// ones with WinModemClass's arguments (the handles the system's, carried
+// as numbers; CommState, CommTimeouts, CommStatus and CommOverlapped are
+// the system's DCB, COMMTIMEOUTS, COMSTAT and OVERLAPPED), so a real port
+// opens; what is said above of the default device is the host's. A
+// device a test installs still answers first.
 namespace Platform {
 
 // A DCB (28 bytes): the port's settings.

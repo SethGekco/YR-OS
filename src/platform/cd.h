@@ -19,6 +19,11 @@ extern int CD_LastRequested;
 // GetLastError (0x7E1200) when it fails. The host has no drive letters:
 // the call goes to the handler a test installs; without one every drive
 // fails with ERROR_PATH_NOT_FOUND (3).
+// Wave 28d: on Windows (_WIN32), without a handler, the real
+// GetVolumeInformationA (`root`, the label into `label`, nothing else
+// asked) and, on failure, the real GetLastError. CD_ForceAvailable stays
+// the stand-in it is everywhere: it stands for converted code
+// (CD::ForceAvailable, cddrive/cd.h), not for a Windows call.
 bool Volume_Label(char const * root, char * label, unsigned size, unsigned * lastError);
 extern bool (*VolumeLabelHandler)(char const * root, char * label, unsigned size, unsigned * lastError);
 

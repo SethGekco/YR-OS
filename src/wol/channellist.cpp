@@ -19,18 +19,8 @@
 
 WideChar WOL::ErrorText[256] = {}; // 0xB77AD0
 
-unsigned (*WOL::WaitEventsHandler)(void * const * events, unsigned count, unsigned milliseconds) = nullptr;
-bool (*WOL::ResetEventHandler)(void * event) = nullptr;
-
-unsigned WOL::Wait_Events(void * const * events, unsigned count, unsigned milliseconds)
-{
-	return WaitEventsHandler != nullptr ? WaitEventsHandler(events, count, milliseconds) : 0xFFFFFFFFu;
-}
-
-bool WOL::Reset_Event(void * event)
-{
-	return ResetEventHandler != nullptr && ResetEventHandler(event);
-}
+// The platform shim's calls (Wait_Events, Reset_Event) are in
+// channellistshim.cpp.
 
 namespace {
 

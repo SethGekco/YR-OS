@@ -20,69 +20,8 @@
 #include <string>
 #include <unistd.h>
 
-char * (*WOL::ShellTemporaryNameHandler)(char * buffer) = nullptr;
-int (*WOL::ShellFindExecutableHandler)(char const * file, char const * directory, char * program) = nullptr;
-unsigned (*WOL::ShellWaitForInputIdleHandler)(void * process, unsigned milliseconds) = nullptr;
-int (*WOL::ShellGetExitCodeHandler)(void * process, unsigned * code) = nullptr;
-void * (*WOL::ShellGetTopWindowHandler)(void * parent) = nullptr;
-void * (*WOL::ShellGetForegroundWindowHandler)() = nullptr;
-void * (*WOL::ShellCreateEventHandler)() = nullptr;
-
-char * WOL::Shell_Temporary_Name(char * buffer)
-{
-	if (ShellTemporaryNameHandler != nullptr) {
-		return ShellTemporaryNameHandler(buffer);
-	}
-	static unsigned count = 0;
-	char const * directory = std::getenv("TMPDIR");
-	if (directory == nullptr || directory[0] == '\0') {
-		directory = "/tmp";
-	}
-	std::snprintf(buffer, 260, "%s/wws%ld_%u", directory, static_cast<long>(getpid()), ++count);
-	return buffer;
-}
-
-int WOL::Shell_Find_Executable(char const * file, char const * directory, char * program)
-{
-	if (ShellFindExecutableHandler != nullptr) {
-		return ShellFindExecutableHandler(file, directory, program);
-	}
-	return 31; // SE_ERR_NOASSOC
-}
-
-unsigned WOL::Shell_Wait_For_Input_Idle(void * process, unsigned milliseconds)
-{
-	return ShellWaitForInputIdleHandler != nullptr ? ShellWaitForInputIdleHandler(process, milliseconds) : 0;
-}
-
-int WOL::Shell_Get_Exit_Code(void * process, unsigned * code)
-{
-	if (ShellGetExitCodeHandler != nullptr) {
-		return ShellGetExitCodeHandler(process, code);
-	}
-	*code = 0;
-	return 1;
-}
-
-void * WOL::Shell_Get_Top_Window(void * parent)
-{
-	return ShellGetTopWindowHandler != nullptr ? ShellGetTopWindowHandler(parent) : nullptr;
-}
-
-void * WOL::Shell_Get_Foreground_Window()
-{
-	return ShellGetForegroundWindowHandler != nullptr ? ShellGetForegroundWindowHandler() : nullptr;
-}
-
-void * WOL::Shell_Create_Event()
-{
-	if (ShellCreateEventHandler != nullptr) {
-		return ShellCreateEventHandler();
-	}
-	static unsigned char handles[256];
-	static unsigned count = 0;
-	return &handles[count++ % sizeof(handles)];
-}
+// The platform shim's calls (Shell_Temporary_Name .. Shell_Create_Event)
+// are in shellshim.cpp.
 
 // gamemd 0x77DC90 WOL::Launch_Browser(char const *, bool) (?)
 void WOL::Launch_Browser(char const * url, bool confirmed)

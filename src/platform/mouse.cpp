@@ -55,15 +55,27 @@ int Mouse_ShowCursor(bool show)
 #endif
 }
 
-void Mouse_Lock()
+unsigned Mouse_Lock(void * mutex)
 {
 	++Mouse_LockDepth;
 	++Mouse_LocksTaken;
+#ifdef _WIN32
+	return ::WaitForSingleObject(static_cast<HANDLE>(mutex), 10000); // 0x7E11DC
+#else
+	(void)mutex;
+	return 0;
+#endif
 }
 
-void Mouse_Unlock()
+int Mouse_Unlock(void * mutex)
 {
 	--Mouse_LockDepth;
+#ifdef _WIN32
+	return ::ReleaseMutex(static_cast<HANDLE>(mutex)); // 0x7E1198
+#else
+	(void)mutex;
+	return 1;
+#endif
 }
 
 void * Mouse_GetCapture()

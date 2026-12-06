@@ -10,6 +10,10 @@
 // devices: the open goes to the handler a test installs; without one it
 // fails as Windows does for a name that is no device
 // (INVALID_HANDLE_VALUE, -1).
+// Wave 28d: on Windows (_WIN32), without a handler, the open is the real
+// CreateFileA with the caller's arguments (no security attributes, no
+// template). DiocParameterBlock is then only read by a test's handler:
+// the real device finds the block through EDX.
 namespace Platform {
 
 // INVALID_HANDLE_VALUE (-1) as a handle.

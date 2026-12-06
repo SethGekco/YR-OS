@@ -640,7 +640,10 @@ int main()
 	TestSettings();
 	TestProfileSetters();
 	TestServerList();
+#ifndef _WIN32
+	// Not on Windows (wave 28d): there the call is the real one (a null window, or real sockets).
 	TestLoginError();
+#endif
 	unlink("wolinfoMD.ini");
 	if (chdir("..") == 0) {
 		rmdir("w23w_flow_init_test.d");
