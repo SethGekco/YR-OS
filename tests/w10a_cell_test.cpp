@@ -899,8 +899,8 @@ void TestWalls()
 		&& RadarClass::Instance.unknown_cells_1224.Items[4].X == 5 && RadarClass::Instance.unknown_cells_1224.Items[4].Y == 5);
 	// The redraw is the cell's tile rectangle (no overlay): for (5, 4)
 	// 60 x 30 with its left edge at 30 * (5 - 4) - 30 and its top at
-	// 15 * (5 + 4 + 1).
-	Check("joins: the first redraw is the northern cell's tile", Same(World::Dirty(0), RectangleStruct{0, 150, 60, 30}));
+	// 15 * (5 + 4) (the cell's corner).
+	Check("joins: the first redraw is the northern cell's tile", Same(World::Dirty(0), RectangleStruct{0, 135, 60, 30}));
 	World::Forget();
 	cell.UpdateWallConnections(true);
 	CheckIs("joins: skipSelf changes nothing visible", World::DirtyCount(), 5);

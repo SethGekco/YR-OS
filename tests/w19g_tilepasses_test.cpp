@@ -11,7 +11,8 @@
 //    (x + y)), and a visible cell's box (as RedrawBuildings has it) is
 //    {30 (x - y) + 290, 15 (x + y) + 20, 60, 30};
 //  - a cell's tile rectangle (GetTileRect, no tile, level 0) is {30 (x -
-//    y) + 290, 15 (x + y) + 35, 60, 30};
+//    y) + 290, 15 (x + y) + 20, 60, 30}: the box a tile is drawn in (the
+//    cell's corner, as the visible cell's box);
 //  - the cells' tile, cliff-shadow and blank-tile drawers (0x480350,
 //    0x4802A0, 0x480180) and the tile type's cell picture they draw
 //    through (0x547CF0) are real since wave 19b. The tiles and blank tiles
@@ -233,37 +234,40 @@ void TestTilesIn()
 	TacticalClass & tactical = world->Tactical;
 	// {282, 160, 28, 20}: corner (-38, 140) on the map's side, (1032,
 	// 1356) in leptons, cell (4, 5); 18 rows of 4 from (2, 5). The legal
-	// cells whose tile rectangles meet it: (3, 4), then (3, 5) and (4, 4)
-	// (row 1), then (4, 5). The clip's corner cuts (3, 4) at its top and
-	// (3, 5) at its left.
+	// cells whose tile rectangles meet it (x - y from -2 to 0, x + y from
+	// 8 to 10): (3, 5) and (4, 4) (row 1), (4, 5) (row 2), (4, 6) and
+	// (5, 5) (row 3). The clip's corner cuts (3, 5) and (4, 6) at their
+	// left.
 	Forget();
 	RectangleStruct const clip{250, 130, 500, 500};
 	tactical.DrawTilesIn(&First, &clip);
 	Collect();
-	Check("tiles in: four cells", tiles.size() == 4);
-	if (tiles.size() == 4) {
-		Check("tiles in: (3, 4)", IsCell(tiles[0], 3, 4, &clip) && tiles[0].Lock.Y == 130);
-		Check("tiles in: (3, 5)", IsCell(tiles[1], 3, 5, &clip) && tiles[1].Lock.X == 250);
-		Check("tiles in: (4, 4)", IsCell(tiles[2], 4, 4, &clip));
-		Check("tiles in: (4, 5)", IsCell(tiles[3], 4, 5, &clip));
-		Check("tiles in: the clear tile's picture", tiles[0].Byte == 7 && tiles[3].Byte == 7);
+	Check("tiles in: five cells", tiles.size() == 5);
+	if (tiles.size() == 5) {
+		Check("tiles in: (3, 5)", IsCell(tiles[0], 3, 5, &clip) && tiles[0].Lock.X == 250);
+		Check("tiles in: (4, 4)", IsCell(tiles[1], 4, 4, &clip));
+		Check("tiles in: (4, 5)", IsCell(tiles[2], 4, 5, &clip));
+		Check("tiles in: (4, 6)", IsCell(tiles[3], 4, 6, &clip) && tiles[3].Lock.X == 250);
+		Check("tiles in: (5, 5)", IsCell(tiles[4], 5, 5, &clip));
+		Check("tiles in: the clear tile's picture", tiles[0].Byte == 7 && tiles[4].Byte == 7);
 	}
 
 	// The whole view: corner (-320, 0), leptons (-1365, 1365): toward zero
-	// cell (-5, 5) (no lower bound); 43 rows of 14 from (-7, 5): 74 cells,
-	// from (1, 4) to (14, 11), every one within the view.
+	// cell (-5, 5) (no lower bound); 43 rows of 14 from (-7, 5): every
+	// legal cell, 77 (x + y from 5 to 26: 11 rows of 4 and 11 of 3), from
+	// (1, 4) to (14, 12), every one within the view.
 	Forget();
 	tactical.DrawTilesIn(&DSurface::ViewBounds, &DSurface::ViewBounds);
 	Collect();
-	Check("tiles in the view: 74 cells", tiles.size() == 74);
-	if (tiles.size() == 74) {
+	Check("tiles in the view: 77 cells", tiles.size() == 77);
+	if (tiles.size() == 77) {
 		Check("tiles in the view: first (1, 4), (2, 3)", IsCell(tiles[0], 1, 4, &DSurface::ViewBounds)
 			&& IsCell(tiles[1], 2, 3, &DSurface::ViewBounds));
-		Check("tiles in the view: last (14, 11)", IsCell(tiles[73], 14, 11, &DSurface::ViewBounds));
+		Check("tiles in the view: last (14, 12)", IsCell(tiles[76], 14, 12, &DSurface::ViewBounds));
 	}
 
 	// A cell whose tile rectangle is empty is passed over: a tile without
-	// a picture at (4, 4) (GetTileRect: its centre, 0 by 0).
+	// a picture at (4, 4) (GetTileRect: its corner, 0 by 0).
 	static IsometricTileTypeClass tileType;
 	tileType.Image = nullptr;
 	IsometricTileTypeClass * items[2] = {&tileType, &clearType};
@@ -277,8 +281,8 @@ void TestTilesIn()
 		world->At(4, 4).IsoTileTypeIndex = 0xFFFF;
 		IsometricTileTypeClass::ClearTile = 0;
 	}
-	Check("tiles in: an empty tile rectangle passed over", tiles.size() == 3 && IsCell(tiles[0], 3, 4, &clip)
-		&& IsCell(tiles[1], 3, 5, &clip) && IsCell(tiles[2], 4, 5, &clip));
+	Check("tiles in: an empty tile rectangle passed over", tiles.size() == 4 && IsCell(tiles[0], 3, 5, &clip)
+		&& IsCell(tiles[1], 4, 5, &clip) && IsCell(tiles[2], 4, 6, &clip) && IsCell(tiles[3], 5, 5, &clip));
 }
 
 void TestExtrasIn()
@@ -400,30 +404,35 @@ void TestPasses()
 	dirtyAreas.Items = dirty.data();
 	dirtyAreas.Count = 1;
 
-	// Tiles, not whole: the first area (4 cells), the second (3: (5, 4),
-	// (6, 4), (6, 5)), the visible cell (5, 5) by itself (its box {290,
+	// Tiles, not whole: the first area (5 cells), the second (3: (6, 4),
+	// (6, 5), (7, 5)), the visible cell (5, 5) by itself (its box {290,
 	// 170, 60, 30} meets the view), the dirty area {300, 170, 20, 20}
-	// (moved down 20): (4, 4), (4, 5), (5, 5); each area its own clip. Of
-	// the eleven, (3, 4), (5, 4) and the dirty area's (4, 4) lie wholly
-	// above their clips (nothing drawn); (3, 5)'s part within the first
-	// area (columns 52 to 59 of rows 20 to 28) misses the diamond.
+	// (moved down 20): (4, 5), (5, 5), (5, 6); each area its own clip.
+	// Each tile rectangle is the box its tile is drawn in, so all twelve
+	// draw; three draw nothing, their part within the area missing the
+	// diamond (row r spans columns 2 |14 - r| to 60 - 2 |14 - r|): the
+	// first area's (3, 5) (columns 52 to 59 of rows 20 to 29) and (4, 6)
+	// (columns 52 to 59 of rows 0 to 9), and the dirty area's (5, 6)
+	// (columns 40 to 59 of rows 0 to 4).
 	Forget();
 	tactical.RedrawTiles(&First, &Second, false);
 	Collect();
-	Check("redraw tiles: 8 drawn", tiles.size() == 8);
-	if (tiles.size() == 8) {
+	Check("redraw tiles: 12 drawn", tiles.size() == 12);
+	if (tiles.size() == 12) {
 		Check("redraw tiles: the first area", IsBlind(tiles[0], 282, 160) && IsCell(tiles[1], 4, 4, &First)
-			&& IsCell(tiles[2], 4, 5, &First));
-		Check("redraw tiles: the second area", IsCell(tiles[3], 6, 4, &Second) && IsCell(tiles[4], 6, 5, &Second));
-		Check("redraw tiles: the visible cell", Is(tiles[5], 5, 5, 290, 150, &DSurface::ViewBounds));
+			&& IsCell(tiles[2], 4, 5, &First) && IsBlind(tiles[3], 282, 170) && IsCell(tiles[4], 5, 5, &First));
+		Check("redraw tiles: the second area", IsCell(tiles[5], 6, 4, &Second) && IsCell(tiles[6], 6, 5, &Second)
+			&& IsCell(tiles[7], 7, 5, &Second));
+		Check("redraw tiles: the visible cell", Is(tiles[8], 5, 5, 290, 150, &DSurface::ViewBounds));
 		RectangleStruct const dirtyClip{300, 170, 20, 20};
-		Check("redraw tiles: the dirty area", IsCell(tiles[6], 4, 5, &dirtyClip) && IsCell(tiles[7], 5, 5, &dirtyClip));
+		Check("redraw tiles: the dirty area", IsCell(tiles[9], 4, 5, &dirtyClip) && IsCell(tiles[10], 5, 5, &dirtyClip)
+			&& IsBlind(tiles[11], 300, 185));
 	}
 	// Empty areas are passed over; whole: the view alone.
 	Forget();
 	tactical.RedrawTiles(&None, &None, true);
 	Collect();
-	Check("redraw tiles whole: the view's 74", tiles.size() == 74 && IsCell(tiles[0], 1, 4, &DSurface::ViewBounds));
+	Check("redraw tiles whole: the view's 77", tiles.size() == 77 && IsCell(tiles[0], 1, 4, &DSurface::ViewBounds));
 
 	// Extras, not whole: 59 + 52 for the areas, 59 for the visible cell's
 	// box cut by the view, 59 for the dirty area (each walk starts as

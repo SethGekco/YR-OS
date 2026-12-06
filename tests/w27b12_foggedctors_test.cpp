@@ -190,10 +190,11 @@ void TestOverlay()
 	Check("overlay: the cell's level", fogged->Level == 2);
 	Check("overlay: the fixed words", fogged->unknown_54 == -1 && fogged->unknown_58 == 0 && fogged->unknown_74);
 	Check("overlay: no draw records", NoRecords(*fogged));
-	// B (35, 257, 7, 8) and A (43, 265, 15, 16): A reaches further right
-	// (58 > 42) and down (281 > 265): width 43 - 35 + 15 + 1 = 24, height
-	// 281 - 257 + 1 = 25. Then + (100, 40) - (0, 16).
-	Check("overlay: the union, moved", Is(fogged->Bounds, 135, 281, 24, 25));
+	// B (35, 242, 7, 8) and A (43, 250, 15, 16) (placed from the cell's
+	// corner): A reaches further right (58 > 42) and down (266 > 250):
+	// width 43 - 35 + 15 + 1 = 24, height 266 - 242 + 1 = 25. Then + (100,
+	// 40) - (0, 16).
+	Check("overlay: the union, moved", Is(fogged->Bounds, 135, 266, 24, 25));
 	Check("overlay: listed", FoggedObjectClass::Array.Count == listed + 1 && LastListed(fogged));
 	Check("overlay: indexed under its key, unsorted", LastIndexed(KeyOverlay12, fogged));
 	Check("overlay: the empty index grew to 10, the archive forgotten", FoggedObjectClass::Index.IndexCount == 1
@@ -203,34 +204,34 @@ void TestOverlay()
 	// The shadow empty: the picture's rectangle.
 	picture.Frames[3].Width = 0;
 	FoggedObjectClass * const noShadow = new FoggedObjectClass(FoggedObjectClass::OverlayTag{}, &where, 0, 0);
-	Check("overlay: no shadow, the picture", Is(noShadow->Bounds, 135, 281, 7, 8));
+	Check("overlay: no shadow, the picture", Is(noShadow->Bounds, 135, 266, 7, 8));
 	delete noShadow;
 	picture.Frames[3].Width = 15;
 	picture.Frames[3].Height = -1;
 	FoggedObjectClass * const flatShadow = new FoggedObjectClass(FoggedObjectClass::OverlayTag{}, &where, 0, 0);
-	Check("overlay: a shadow of negative height, the picture", Is(flatShadow->Bounds, 135, 281, 7, 8));
+	Check("overlay: a shadow of negative height, the picture", Is(flatShadow->Bounds, 135, 266, 7, 8));
 	delete flatShadow;
 	picture.Frames[3].Height = 16;
 	// The picture empty: the shadow's.
 	picture.Frames[1].Height = 0;
 	FoggedObjectClass * const noPicture = new FoggedObjectClass(FoggedObjectClass::OverlayTag{}, &where, 0, 0);
-	Check("overlay: no picture, the shadow", Is(noPicture->Bounds, 143, 289, 15, 16));
+	Check("overlay: no picture, the shadow", Is(noPicture->Bounds, 143, 274, 15, 16));
 	delete noPicture;
-	// The picture reaching further: (35, 257, 40, 30) holds the shadow, no
+	// The picture reaching further: (35, 242, 40, 30) holds the shadow, no
 	// extra pixel (from the shadow it would be 41 by 31).
 	picture.Frames[1].Width = 40;
 	picture.Frames[1].Height = 30;
 	FoggedObjectClass * const wide = new FoggedObjectClass(FoggedObjectClass::OverlayTag{}, &where, 0, 0);
-	Check("overlay: the picture holds the shadow", Is(wide->Bounds, 135, 281, 40, 30));
+	Check("overlay: the picture holds the shadow", Is(wide->Bounds, 135, 266, 40, 30));
 	delete wide;
-	// The shadow further left and up: (43 - 20, 265 - 20) = (23, 245, 15,
-	// 16) against (35, 257, 7, 8): x 23, width 7 + 12 = 19 (right 42 >= 38),
-	// y 245, height 8 + 12 = 20 (bottom 265 >= 261).
+	// The shadow further left and up: (43 - 20, 250 - 20) = (23, 230, 15,
+	// 16) against (35, 242, 7, 8): x 23, width 7 + 12 = 19 (right 42 >= 38),
+	// y 230, height 8 + 12 = 20 (bottom 250 >= 246).
 	Fill(picture, 4);
 	picture.Frames[3].Left = static_cast<short>(13 - 20);
 	picture.Frames[3].Top = static_cast<short>(14 - 20);
 	FoggedObjectClass * const left = new FoggedObjectClass(FoggedObjectClass::OverlayTag{}, &where, 0, 0);
-	Check("overlay: the shadow further left and up", Is(left->Bounds, 123, 269, 19, 20));
+	Check("overlay: the shadow further left and up", Is(left->Bounds, 123, 254, 19, 20));
 	delete left;
 	Fill(picture, 4);
 

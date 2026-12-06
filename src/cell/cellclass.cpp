@@ -1560,12 +1560,13 @@ void CellClass::RecalcPassability()
 // gamemd 0x47FF80 CellClass::GetTileRect(RectangleStruct *) const (?)
 RectangleStruct * CellClass::GetTileRect(RectangleStruct * result) const
 {
-	// From the disassembly. The centre of the cell at height 0; its
-	// coordinates go through the divide-by-256 idiom and back, which
-	// changes nothing for a centre.
-	CoordStruct const centre{MapCoords.X * 256 + 128, MapCoords.Y * 256 + 128, 0};
+	// From the disassembly. The cell's centre at height 0 through the
+	// divide-by-256 idiom and back, which drops the 128: the cell's
+	// corner (the centre would put the rectangle 15 pixels low, and the
+	// strips a scroll uncovers would miss cells along their edges).
+	CoordStruct const corner{(MapCoords.X * 256 + 128) / 256 * 256, (MapCoords.Y * 256 + 128) / 256 * 256, 0};
 	Point2D client;
-	TacticalClass::Instance->CoordsToClient(&centre, &client);
+	TacticalClass::Instance->CoordsToClient(&corner, &client);
 	int const x = client.X - 30;
 	int y = client.Y + DSurface::ViewBounds.Y - static_cast<signed char>(Level) * 15;
 	int height = 30;
@@ -1579,10 +1580,10 @@ RectangleStruct * CellClass::GetTileRect(RectangleStruct * result) const
 			if (file == nullptr) {
 				// The original answers a rectangle it never filled in:
 				// the compiler laid it over the coordinates above, so X
-				// and Y are the centre's leptons, the width is 0 (the Z)
+				// and Y are the corner's leptons, the width is 0 (the Z)
 				// and the height is whatever the stack held. An empty
 				// rectangle at that place here.
-				*result = RectangleStruct{centre.X, centre.Y, 0, 0};
+				*result = RectangleStruct{corner.X, corner.Y, 0, 0};
 				return result;
 			}
 			// The sub-tile (an unsigned byte) is held to the tile's last
@@ -1848,9 +1849,10 @@ RectangleStruct * CellClass::GetContainingRect(RectangleStruct * result)
 			image = type->GetImage();
 		}
 
-		CoordStruct const centre{MapCoords.X * 256 + 128, MapCoords.Y * 256 + 128, 0};
+		// The centre through the divide-by-256 idiom and back: the corner.
+		CoordStruct const corner{(MapCoords.X * 256 + 128) / 256 * 256, (MapCoords.Y * 256 + 128) / 256 * 256, 0};
 		Point2D client;
-		TacticalClass::Instance->CoordsToClient(&centre, &client);
+		TacticalClass::Instance->CoordsToClient(&corner, &client);
 		Point2D offset;
 		GetOverlayDrawOffset(&offset);
 		client.X += offset.X - 30;
@@ -1882,9 +1884,10 @@ RectangleStruct * CellClass::ShapeRect(RectangleStruct * result)
 			int const frame = type->Crate ? 0 : OverlayData;
 			// The picture is not loaded here as GetContainingRect does.
 			int const frames = image->Frames;
-			CoordStruct const centre{MapCoords.X * 256 + 128, MapCoords.Y * 256 + 128, 0};
+			// The centre through the divide-by-256 idiom and back: the corner.
+			CoordStruct const corner{(MapCoords.X * 256 + 128) / 256 * 256, (MapCoords.Y * 256 + 128) / 256 * 256, 0};
 			Point2D client;
-			TacticalClass::Instance->CoordsToClient(&centre, &client);
+			TacticalClass::Instance->CoordsToClient(&corner, &client);
 			Point2D offset;
 			GetOverlayDrawOffset(&offset);
 			int x = client.X + offset.X - 30;

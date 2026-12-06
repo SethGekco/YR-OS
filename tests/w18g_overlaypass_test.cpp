@@ -9,12 +9,12 @@
 //  - every overlay is type 3 (plain: no ore, wall, crate or rubble), a
 //    60 x 30 picture whose two frames (the overlay, then its shadow) are
 //    one pixel at (30, 5): for cell (x, y) the containing rectangle and
-//    ShapeRect are {30 (x - y) + 320, 15 (x + y) + 40, 1, 1} (the centre
-//    on the screen), the pixel drawn is {30 (x - y) + 320, 15 (x + y) +
-//    25} (the corner, moved down by 20 and 15, less the frame's 10), and
-//    the point passed is that pixel 10 lower less the clip's corner;
-//  - cell A (5, 5): rectangle (320, 190), pixel (320, 175), point (320,
-//    185); cell B (7, 6): (350, 235), (350, 220), (350, 230); cell C (1, 1)
+//    ShapeRect are {30 (x - y) + 320, 15 (x + y) + 25, 1, 1}, the pixel
+//    drawn (both from the cell's corner, moved down by 20 and 15, less
+//    the frame's 10), and the point passed is that pixel 10 lower less
+//    the clip's corner;
+//  - cell A (5, 5): rectangle and pixel (320, 175), point (320, 185);
+//    cell B (7, 6): (350, 220), (350, 230); cell C (1, 1)
 //    is off the map's diamond (x + y <= MapRect.Width 4).
 // The pixel transform: the whole view's corner (0, 20) is (-320, 0) on
 // the map's side: (-1365.3, 1365.3), cell (0, 5), so the diamond starts
@@ -129,11 +129,11 @@ void TestArea(World & world)
 	Point2D const corner{296, 170};
 	Drew("A's area", {At(OverA, corner), At(ShadowA, corner)}, corner);
 
-	// The area is cut by the view: {296, 0, 48, 180} becomes {296, 20, 48,
-	// 160}, which ends above A's rectangle (190): nothing. (Its corner
+	// The area is cut by the view: {296, 0, 48, 175} becomes {296, 20, 48,
+	// 155}, which ends above A's rectangle (175): nothing. (Its corner
 	// (-24, -20) on the map's side is (-273.1, -68.3), both raised to 0:
 	// cell (0, 0), so the diamond starts at (-4, -2).)
-	RectangleStruct const above{296, 0, 48, 180};
+	RectangleStruct const above{296, 0, 48, 175};
 	spy->Clear();
 	tactical.DrawOverlaysIn(&above);
 	Check("cut by the view: nothing", spy->Count() == 0);

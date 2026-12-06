@@ -12,8 +12,8 @@
 // The colour is (peak * share + base * (4096 - share)) >> 12, the share
 // the phase's low 12 bits (counted down from 4096 in its second half).
 // For the pass: the view is {0, 20, 640, 400} at TacticalPos {-320, 0};
-// cell (4, 5)'s tile rectangle is {260, 170, 60, 30} (its middle (290,
-// 185)); the pixel is packed 5-6-5 (red << 11, green << 5, blue).
+// cell (4, 5)'s tile rectangle is {260, 155, 60, 30} (its middle (290,
+// 170)); the pixel is packed 5-6-5 (red << 11, green << 5, blue).
 // VERIFIES 0x631D40
 // VERIFIES 0x631E10
 // VERIFIES 0x631E30
@@ -135,7 +135,7 @@ void TestPass()
 	// 172, over within the step)); 1,000 ms: phase 3000, share 3000:
 	// (135 * 3000 + 40 * 1096) >> 12 = 109, 116, (196 * 3000 + 80 * 1096)
 	// >> 12 = 164, packed (109 >> 3) << 11 | (116 >> 2) << 5 | 164 >> 3 =
-	// 0x6BB4 at (290 + 15, 185 - 14).
+	// 0x6BB4 at (290 + 15, 170 - 14).
 	CRT_srand(316);
 	Step();
 	tactical.DrawPixelEffects(&area, &DSurface::ViewBounds);
@@ -143,26 +143,26 @@ void TestPass()
 	Check("pass: a glint made", glint != nullptr && glint->OffsetX == 15 && glint->OffsetY == -14
 		&& glint->Rate == 3 && glint->Peak[0] == 135 && glint->Peak[1] == 145 && glint->Peak[2] == 196);
 	Check("pass: stepped and drawn", glint != nullptr && glint->Phase == 3000 && glint->Delay == 0
-		&& Pixel(surface, 305, 171) == 0x6BB4);
-	Check("pass: only there", Pixel(surface, 304, 171) == 0 && Pixel(surface, 306, 171) == 0);
+		&& Pixel(surface, 305, 156) == 0x6BB4);
+	Check("pass: only there", Pixel(surface, 304, 156) == 0 && Pixel(surface, 306, 156) == 0);
 
 	// Again: phase 6000, share 4096 - 1904 = 2192: 90, 96, 142: 0x5B11.
 	Step();
 	tactical.DrawPixelEffects(&area, &DSurface::ViewBounds);
 	Check("pass: the same glint, falling", cell.PixelFX == glint && glint->Phase == 6000
-		&& Pixel(surface, 305, 171) == 0x5B11);
+		&& Pixel(surface, 305, 156) == 0x5B11);
 	// Held at 0x2000: the base 40, 40, 80: 0x294A.
 	Step();
 	tactical.DrawPixelEffects(&area, &DSurface::ViewBounds);
-	Check("pass: at the end the base", glint->Phase == 0x2000 && Pixel(surface, 305, 171) == 0x294A);
+	Check("pass: at the end the base", glint->Phase == 0x2000 && Pixel(surface, 305, 156) == 0x294A);
 	// Then it starts again (Reset: the next four rands, 24228 (offset 5,
 	// 6), 7459 (peaks 155, 149, 217), 8860 (rate 3), 24770 (wait 194)) and
-	// steps at once: phase 3000: 124, 119, 180: 0x7BB6 at (295, 191). The
+	// steps at once: phase 3000: 124, 119, 180: 0x7BB6 at (295, 176). The
 	// next rand is 18001.
 	Step();
 	tactical.DrawPixelEffects(&area, &DSurface::ViewBounds);
 	Check("pass: reset and stepped", cell.PixelFX == glint && glint->Phase == 3000 && glint->OffsetX == 5
-		&& glint->OffsetY == 6 && Pixel(surface, 295, 191) == 0x7BB6);
+		&& glint->OffsetY == 6 && Pixel(surface, 295, 176) == 0x7BB6);
 	Check("pass: eight rands in all", CRT_rand() == 18001);
 
 	// Outside the clip: stepped by its wait only, not drawn.
@@ -171,13 +171,13 @@ void TestPass()
 	glint->Delay = 0;
 	Step();
 	tactical.DrawPixelEffects(&area, &left);
-	Check("pass: outside the clip", glint->Phase == 3000 && glint->Delay == 0 && Pixel(surface, 295, 191) == 0);
+	Check("pass: outside the clip", glint->Phase == 3000 && glint->Delay == 0 && Pixel(surface, 295, 176) == 0);
 
 	// Waiting: the wait counts down (1,000 of 1,500), nothing drawn.
 	glint->Delay = 1500;
 	Step();
 	tactical.DrawPixelEffects(&area, &DSurface::ViewBounds);
-	Check("pass: waiting", glint->Delay == 500 && glint->Phase == 3000 && Pixel(surface, 295, 191) == 0);
+	Check("pass: waiting", glint->Delay == 500 && glint->Phase == 3000 && Pixel(surface, 295, 176) == 0);
 	glint->Delay = 0;
 
 	// Not for a cell with an object, one under the fog, a shrouded one, one
@@ -185,7 +185,7 @@ void TestPass()
 	auto const untouched = [&](char const * what) {
 		Step();
 		tactical.DrawPixelEffects(&area, &DSurface::ViewBounds);
-		Check(what, glint->Phase == 3000 && Pixel(surface, 295, 191) == 0);
+		Check(what, glint->Phase == 3000 && Pixel(surface, 295, 176) == 0);
 	};
 	ObjectClass * const object = reinterpret_cast<ObjectClass *>(&cell);
 	cell.FirstObject = object;
