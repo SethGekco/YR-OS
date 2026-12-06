@@ -807,8 +807,9 @@ public:
 	// the cell in ECX and never reads it; static here. Quirk kept: when
 	// the drawn rows end below the ring's tail the rows are written
 	// without wrapping and at least one row of at least one pixel is
-	// written even when the clip leaves none. Changed: a missing picture
-	// or a frame without pixels draws nothing (the original faults).
+	// written even when the clip leaves none; a missing picture or a frame
+	// without pixels faults (FIX ShroudNoPicture and ShroudNoPixels draw
+	// nothing).
 	static void BlitShroud(Point2D const & point, RectangleStruct const & clip, int frame);
 
 	// (?) The fog's twin of BlitShroud, always with FOG.SHP (fetched on

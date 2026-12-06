@@ -48,6 +48,7 @@
 #include "w11y_common.h"
 #include "w12u_relit.h"
 #include "w15a_videostage.h"
+#include "w27_shroudstandin.h"
 
 #include "anim/animclass.h"
 #include "audio/vocclass.h"
@@ -955,6 +956,8 @@ void RecordSleep(unsigned milliseconds) { slept += milliseconds; }
 
 void TestZoom()
 {
+	// The screen is drawn: the shroud blit needs its pictures.
+	W27ShroudStandIn shroud;
 	static TActionClass action;
 	void (*const savedSleep)(unsigned) = TActionClass::SystemSleep;
 	TActionClass::SystemSleep = &RecordSleep;

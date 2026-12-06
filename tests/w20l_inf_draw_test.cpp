@@ -528,12 +528,19 @@ void TestDraw()
 	world->At(4, 5).Flags = 0;
 	world->At(5, 4).Flags = 0;
 
-	// The flag at +0x6B4: one pixel higher, the shadow too.
+	// The ripple's pixels at +0x6B4 (a signed byte): that much higher,
+	// the shadow too.
 	Raise(*s, 100);
-	s->unknown_bool_6B4 = true;
+	s->IonRippleBump = 1;
 	Draw(*s);
-	Check("draw: the +0x6B4 flag", Body(*s, Point2D{30, 39}, 320, 0) && Shadow(45));
-	s->unknown_bool_6B4 = false;
+	Check("draw: the +0x6B4 ripple, 1", Body(*s, Point2D{30, 39}, 320, 0) && Shadow(45));
+	s->IonRippleBump = 6;
+	Draw(*s);
+	Check("draw: the +0x6B4 ripple, 6", Body(*s, Point2D{30, 34}, 320, 0) && Shadow(40));
+	s->IonRippleBump = -3;
+	Draw(*s);
+	Check("draw: the +0x6B4 ripple, -3", Body(*s, Point2D{30, 43}, 320, 0) && Shadow(49));
+	s->IonRippleBump = 0;
 	Raise(*s, 0);
 
 	// Berzerk: [ColorAdd] 3 = (1, 1, 2) packed by the colour mode: 0x402

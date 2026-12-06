@@ -378,7 +378,7 @@ void FootClass::ComputeCRC(CRCEngine & crc) const
 	crc(NavQueueLoops);       // +0x6B1
 	crc(unknown_bool_6B2);    // +0x6B2
 	crc(unknown_bool_6B3);    // +0x6B3
-	crc(static_cast<char>(unknown_bool_6B4)); // +0x6B4, through the char overload
+	crc(static_cast<char>(IonRippleBump)); // +0x6B4, through the char overload
 }
 
 void FootClass::Pack_Image(unsigned char * image) const
@@ -458,11 +458,12 @@ void FootClass::Pack_Image(unsigned char * image) const
 	Put32(image, 0x69C, IdOf(ParasiteImUsing));
 	putTimer(0x6A0, ParalysisTimer);
 	bool const flags6AC[13] = {unknown_bool_6AC, IsAttackedByLocomotor, IsLetGoByLocomotor, unknown_bool_6AF,
-		unknown_bool_6B0, NavQueueLoops, unknown_bool_6B2, unknown_bool_6B3, unknown_bool_6B4, IsCrushingSomething,
+		unknown_bool_6B0, NavQueueLoops, unknown_bool_6B2, unknown_bool_6B3, false, IsCrushingSomething,
 		FrozenStill, IsWaitingBlockagePath, unknown_bool_6B8}; // +0x6AC .. +0x6B8
 	for (int i = 0; i < 13; ++i) {
 		image[0x6AC + i] = flags6AC[i] ? 1 : 0;
 	}
+	image[0x6B4] = static_cast<unsigned char>(IonRippleBump); // a byte, not a flag
 }
 
 void FootClass::Unpack_Image(unsigned char const * image)
@@ -540,10 +541,12 @@ void FootClass::Unpack_Image(unsigned char const * image)
 	LastBeParasitedStartFrame = static_cast<int>(Get32(image, 0x698));
 	ParasiteImUsing = FromId<ParasiteClass>(Get32(image, 0x69C));
 	getTimer(0x6A0, ParalysisTimer);
+	bool ignored = false; // +0x6B4 is a byte, read below
 	bool * const flags6AC[13] = {&unknown_bool_6AC, &IsAttackedByLocomotor, &IsLetGoByLocomotor, &unknown_bool_6AF,
-		&unknown_bool_6B0, &NavQueueLoops, &unknown_bool_6B2, &unknown_bool_6B3, &unknown_bool_6B4,
+		&unknown_bool_6B0, &NavQueueLoops, &unknown_bool_6B2, &unknown_bool_6B3, &ignored,
 		&IsCrushingSomething, &FrozenStill, &IsWaitingBlockagePath, &unknown_bool_6B8};
 	for (int i = 0; i < 13; ++i) {
 		*flags6AC[i] = image[0x6AC + i] != 0;
 	}
+	IonRippleBump = static_cast<signed char>(image[0x6B4]);
 }

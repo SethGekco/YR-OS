@@ -451,8 +451,8 @@ int IsMarkerStart(VQAHandle const * handle, int frame);
 // `*last` (when given) the frame before the next group's start, or Frames
 // for the last group. Named by behavior.
 //
-// Changed: with no groups at all the executable reads the word before
-// the table (group -1); nothing is stored here.
+// With no groups at all the word before the table is read (group -1;
+// FIX VqaFrameGroupNoGroups stores nothing).
 void FrameGroup(VQAHandle const * handle, int frame, int * first, int * last);
 
 // (?) Prepares the draw buffer before play (VQA::Play): its size is the
@@ -537,8 +537,8 @@ int ReadGroupInfo(VQAHandle * handle, int size);
 // `*first` the group before's first frame (the group's own for group 0),
 // `*last` the frame before the group's first. Named by behavior.
 //
-// Changed: with no CINF entries the executable reads before the table;
-// nothing is stored here and -1 is answered.
+// With no CINF entries the entries before the table are read (FIX
+// VQACodebookGroupNoTable stores nothing and answers -1).
 int CodebookGroup(VQAHandle const * handle, int frame, int * first, int * last);
 
 // (?) The custom chunks read with `frame` are handed to the event handler
@@ -648,9 +648,9 @@ void ResetAdpcm(unsigned char * state);
 // 16-bit samples (`bits` 16; `channels` 1 or 2) from 4-bit codes, the
 // state carried in `state`.
 //
-// Changed: DecodeWW takes the bytes `source` holds (`available`, not an
-// argument of the executable's), which writes past `size` and reads past
-// the data on a damaged chunk.
+// Modelling: DecodeWW takes the bytes `source` holds (`available`, not an
+// argument of the executable's) for FIX VqaWWBounds; the executable
+// writes past `size` and reads past the data on a damaged chunk.
 int DecodeWW(void const * source, void * destination, int size, int available);
 void DecodeIMA(void const * source, void * destination, int bits, int channels, int size, unsigned char * state);
 

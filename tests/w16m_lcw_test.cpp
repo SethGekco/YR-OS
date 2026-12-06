@@ -171,30 +171,33 @@ void TestUncomp()
 			&& Same(out, "xyzyzyxy."));
 	}
 
-	// Deliberate guards: each stops where it is.
-	{
-		Output out;
-		Check("guard: relative copy before the start", Unpack(Bytes({0x81, 'a', 0x00, 0x05, 0x80}), out) == 1 && Same(out, "a."));
-	}
-	{
-		Output out;
-		Check("guard: literal past the room", Unpack(Bytes({0x81, 'a', 0x83, 'b', 'c', 'd', 0x80}), out, 3) == 1);
-	}
-	{
-		Output out;
-		Check("guard: absolute copy from past the room", Unpack(Bytes({0x81, 'a', 0xC0, 0x10, 0x00, 0x80}), out, 16) == 1);
-	}
-	{
-		Output out;
-		Check("guard: fill past the room", Unpack(Bytes({0xFE, 0x20, 0x00, 'Z', 0x80}), out, 16) == 0 && out.Data[0] == '.');
-	}
-	{
-		Output out;
-		Check("guard: stream without its end", Unpack(Bytes({0x82, 'a', 'b', 0xFE, 0x05}), out) == 2 && Same(out, "ab."));
-	}
-	{
-		Output out;
-		Check("guard: literal cut short", Unpack(Bytes({0x85, 'a', 'b'}), out) == 0);
+	// Damaged streams: with the fixes each stops where it is (the
+	// executable trusts the stream; not run in the default build).
+	if constexpr (Fixes::Enabled) {
+		{
+			Output out;
+			Check("guard: relative copy before the start", Unpack(Bytes({0x81, 'a', 0x00, 0x05, 0x80}), out) == 1 && Same(out, "a."));
+		}
+		{
+			Output out;
+			Check("guard: literal past the room", Unpack(Bytes({0x81, 'a', 0x83, 'b', 'c', 'd', 0x80}), out, 3) == 1);
+		}
+		{
+			Output out;
+			Check("guard: absolute copy from past the room", Unpack(Bytes({0x81, 'a', 0xC0, 0x10, 0x00, 0x80}), out, 16) == 1);
+		}
+		{
+			Output out;
+			Check("guard: fill past the room", Unpack(Bytes({0xFE, 0x20, 0x00, 'Z', 0x80}), out, 16) == 0 && out.Data[0] == '.');
+		}
+		{
+			Output out;
+			Check("guard: stream without its end", Unpack(Bytes({0x82, 'a', 'b', 0xFE, 0x05}), out) == 2 && Same(out, "ab."));
+		}
+		{
+			Output out;
+			Check("guard: literal cut short", Unpack(Bytes({0x85, 'a', 'b'}), out) == 0);
+		}
 	}
 }
 

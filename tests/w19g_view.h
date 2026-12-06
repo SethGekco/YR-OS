@@ -59,6 +59,7 @@
 // taken back and the handlers it installed removed.
 
 #include "w19a_fogprobe.h"
+#include "w27_shroudstandin.h"
 
 #include "convert/bytepalette.h"
 #include "convert/convertclass.h"
@@ -287,6 +288,8 @@ private:
 	bool SavedTileAllocated = false;
 	int SavedClearTile = -1;
 	Stage * SavedActive = nullptr;
+	// SHROUD.SHP and FOG.SHP, which the executable's shroud blit needs.
+	W27ShroudStandIn Shroud;
 
 	// The stage living now (the last made), which SeesLasers tells.
 	static inline Stage * Active = nullptr;

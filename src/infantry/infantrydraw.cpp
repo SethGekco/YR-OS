@@ -298,7 +298,7 @@ void InfantryClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 			ShadowShape = static_cast<SHPStruct *>(MixFileClass::Retrieve("INFSHDW.SHP", false)); // 0x825524
 		}
 		if (ShadowShape != nullptr) {
-			int const bump = unknown_bool_6B4 ? 1 : 0; // +0x6B4, read as a signed byte
+			int const bump = IonRippleBump; // +0x6B4, a signed byte
 			Point2D const shadow{at.X, at.Y + TacticalClass::AdjustForZ(height) - bump}; // 0x6D20E0
 			int const depth = -5 - TacticalClass::AdjustForZ(Location.Z - height);
 			CC_Draw_Shape(DSurface::Temp, ShapeButtonClass::PalettePal, ShadowShape, 1, &shadow, bounds, 0x2601,
@@ -306,9 +306,10 @@ void InfantryClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 		}
 	}
 
-	// The soldier, one pixel higher with the flag at +0x6B4, in front by
-	// 10 (the int at 0x825500, -10, nothing writes it), tinted.
-	int const bump = unknown_bool_6B4 ? 1 : 0;
+	// The soldier, raised by the ripple's pixels at +0x6B4 (a signed
+	// byte), in front by 10 (the int at 0x825500, -10, nothing writes it),
+	// tinted.
+	int const bump = IonRippleBump;
 	Point2D const place{at.X, at.Y - bump};
 	int const frame = DrawFrame(); // 0x518D80
 	self->Draw_A_SHP(image, frame, &place, bounds, 0, 0x100, -10, 2, false, brightness, static_cast<int>(tint), nullptr,

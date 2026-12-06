@@ -29,6 +29,7 @@
 #include "pending/seams_media.h"
 #include "platform/cd.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "theme/themeclass.h"
 
@@ -261,11 +262,14 @@ void TestPlay()
 		theme.IsScoreRepeat = false;
 
 		// An index past the list: the empty name (the buffer is not touched),
-		// and (changed) it does not repeat.
-		theme.QueuedTheme = -1;
-		std::strcpy(ThemeClass::FilenameBuffer, "kept");
-		Check("play 5: current", theme.Play(5) == 5 && theme.LastTheme == 5 && theme.QueuedTheme == -1);
-		Check("play 5: the buffer is not formatted", std::strcmp(ThemeClass::FilenameBuffer, "kept") == 0);
+		// and (FIX ThemeRepeatPastList; the executable reads its Repeat out
+		// of bounds) it does not repeat.
+		if constexpr (Fixes::Enabled) {
+			theme.QueuedTheme = -1;
+			std::strcpy(ThemeClass::FilenameBuffer, "kept");
+			Check("play 5: current", theme.Play(5) == 5 && theme.LastTheme == 5 && theme.QueuedTheme == -1);
+			Check("play 5: the buffer is not formatted", std::strcmp(ThemeClass::FilenameBuffer, "kept") == 0);
+		}
 	}
 
 	// No disc: nothing plays; with nothing queued the index is queued on

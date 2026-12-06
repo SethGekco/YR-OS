@@ -17,24 +17,33 @@ namespace {
 // The executable's loop over a byte-table frame: rows of `across` blocks,
 // each block's code the low byte from the first table and the high byte
 // from the second (`across` x `down` bytes after the first). `block` gets
-// the block row, the block column and the code. Changed: the executable
-// draws one row even when `down` is 0, and counts `across` down from 0
-// (four billion blocks) when it is 0; no blocks here either way.
+// the block row, the block column and the code. Both loops test their
+// counts at the end: one row is drawn even when `down` is 0, and `across`
+// is counted down from 0 (four billion blocks) when it is 0.
 template<typename Block>
 void EachCode(void const * pointers, int across, int down, Block block)
 {
-	if (across <= 0 || down <= 0) {
-		return;
-	}
-	auto const * low = static_cast<unsigned char const *>(pointers);
-	std::size_t const count = static_cast<std::size_t>(across) * static_cast<std::size_t>(down);
-	unsigned char const * high = low + count;
-	std::size_t index = 0;
-	for (int row = 0; row < down; ++row) {
-		for (int column = 0; column < across; ++column, ++index) {
-			block(row, column, static_cast<unsigned>(low[index]) | (static_cast<unsigned>(high[index]) << 8));
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaNoBlocks: the executable draws one row for no rows and
+		// four billion blocks for none across; this draws no blocks.
+		if (across <= 0 || down <= 0) {
+			return;
 		}
 	}
+	auto const * low = static_cast<unsigned char const *>(pointers);
+	std::ptrdiff_t const count = static_cast<std::ptrdiff_t>(across) * static_cast<std::ptrdiff_t>(down);
+	unsigned char const * high = low + count;
+	std::size_t index = 0;
+	int row = 0;
+	do {
+		unsigned columns = static_cast<unsigned>(across);
+		int column = 0;
+		do {
+			block(row, column, static_cast<unsigned>(low[index]) | (static_cast<unsigned>(high[index]) << 8));
+			++column;
+			++index;
+		} while (--columns != 0);
+	} while (++row < down);
 }
 
 // `rows` rows of `bytes` bytes from `source` (rows `step` bytes apart) to
@@ -133,11 +142,13 @@ void DrawWords(void const * codebook, void const * pointers, void * buffer, int 
 	EachCode(pointers, across, down, [&](int row, int column, unsigned code) {
 		unsigned char * const at = out + static_cast<std::size_t>(row) * Height * pitch + static_cast<std::size_t>(column) * 8;
 		if ((code & 0x8000) != 0) {
-			// Changed: without a color table (BuildColorTable never ran)
-			// the executable reads through a null pointer; the block is
-			// left as it was here.
-			if (Kind == Solid::Table && ColorTable == nullptr) {
-				return;
+			if constexpr (Fixes::Enabled) {
+				// FIX VqaNoColorTable: without a color table
+				// (BuildColorTable never ran) the executable reads through
+				// a null pointer; this leaves the block as it was.
+				if (Kind == Solid::Table && ColorTable == nullptr) {
+					return;
+				}
 			}
 			FillRows16(at, pitch * Gap, SolidColor(Kind, code), Rows, 4);
 		} else {
@@ -155,16 +166,18 @@ enum class Clear { Exact, HighBit };
 // rows apart from the entry's rows `Gap` apart. The blocks are drawn row
 // by row until the drawing place reaches the end of the buffer's `down`
 // block rows.
-// Changed: with no blocks across, the executable never finds a row's end
-// and runs on along the buffer; with none down it reads one word. Nothing
-// is drawn here either way. Like the executable, the drawer trusts the
-// stream to hold a word for every block (words of other kinds move
-// nothing).
+// With no blocks across a row's end is never found and the drawing runs
+// on along the buffer. The drawer trusts the stream to hold a word for
+// every block (words of other kinds move nothing).
 template<int Height, int Rows, int Gap, Clear Kind>
 void DrawStream(void const * codebook, void const * pointers, void * buffer, int across, int down, int width)
 {
-	if (across <= 0 || down <= 0) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaNoBlocks: with no blocks across the executable runs on
+		// along the buffer; this draws nothing.
+		if (across <= 0 || down <= 0) {
+			return;
+		}
 	}
 	auto * const out = static_cast<unsigned char *>(buffer);
 	auto const * const book = static_cast<unsigned char const *>(codebook);

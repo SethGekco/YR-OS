@@ -11,7 +11,7 @@
 [[noreturn]] void Fatal(char const * format, ...);
 
 // The text Fatal formats (0x87BF90; 0x540 bytes up to the next global the
-// executable names, 0x87C4D0). Changed: the executable's vsprintf writes
-// a longer text on past it into the globals behind; this one stops at its
-// end.
+// executable names, 0x87C4D0). Modelling: the executable's vsprintf
+// writes a longer text on past it into the globals behind (not laid out
+// as the executable's here); this one stops at its end.
 extern char FatalText[0x540];

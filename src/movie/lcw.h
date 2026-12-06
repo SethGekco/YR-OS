@@ -70,12 +70,13 @@ constexpr int LCW_Worst_Size(int length)
 // before it back to the previous one with the fill byte. Packing in place
 // (the source at the end of `dest`, as LCWStraw does) sees those stores.
 //
-// Changed: the executable's third argument is never read and the game
-// passes 0; its stream is trusted. Here `sourceLength` bytes are the
-// stream and `room` the bytes at `dest`: a command that would read past
-// the stream, write past the room or copy from outside it (before `dest`
-// for a relative copy) stops the decoder there, answering the bytes
-// written so far, and the fill's stores outside the room are dropped.
+// The executable's third argument is never read and the game passes 0;
+// its stream is trusted. With FIX LcwDamagedStream `sourceLength` bytes
+// are the stream and `room` the bytes at `dest`: a command that would
+// read past the stream, write past the room or copy from outside it
+// (before `dest` for a relative copy) stops the decoder there, answering
+// the bytes written so far, and the fill's stores outside the room are
+// dropped.
 int LCW_Uncomp(void const * source, int sourceLength, void * dest, int room);
 
 // (?) A second copy of LCW_Uncomp's code (0x552640, beside LCWStraw's

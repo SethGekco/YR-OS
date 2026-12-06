@@ -32,7 +32,7 @@ VQAClass::VQAClass(char const * name, int flags, LockCallback lock, UnlockCallba
 	VQA::DefaultConfig(&Config); // 0x7BE640
 	Flags = flags; // +0x52C
 	Config.UserData = this;        // +0x1E4
-	// Changed: the original points the configuration's draw buffer (+0x194)
+	// Modelling: the original points the configuration's draw buffer (+0x194)
 	// at a byte of its own stack frame, gone once the constructor returns;
 	// the library draws there when the draw callback gives no buffer and
 	// none was set. Null here: the library makes its own buffer (draw flag

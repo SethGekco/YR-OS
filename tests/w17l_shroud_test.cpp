@@ -17,6 +17,7 @@
 #include "house/houseclass.h"
 #include "mix/mixfileclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 
 #include <cstdint>
 #include <cstring>
@@ -210,17 +211,21 @@ void TestShroud(Shape & shroud, Shape & fog)
 	Check("shroud fog of war: FOG.SHP", alpha.Word(3, 5) == fog.Pixel(0, 0, 0) && alpha.Word(5, 8) == fog.Pixel(0, 2, 3));
 	scenario.SpecialFlags &= ~fogFlag;
 
-	// A frame without pixels, or past the frames: nothing (changed).
-	alpha.Reset();
-	CellClass::BlitShroud(Point2D{3, 12}, View, 4);
-	CellClass::BlitShroud(Point2D{3, 12}, View, 40);
-	Check("shroud: no pixels, nothing", alpha.Written() == 0);
-	// No picture: nothing (changed; the original faults).
-	SHPStruct * const kept = CellClass::ShroudShape;
-	CellClass::ShroudShape = nullptr;
-	CellClass::BlitShroud(Point2D{3, 12}, View, 1);
-	Check("shroud: no picture, nothing", alpha.Written() == 0);
-	CellClass::ShroudShape = kept;
+	// A frame without pixels, or past the frames: nothing (FIX
+	// ShroudNoPixels; the executable faults).
+	if constexpr (Fixes::Enabled) {
+		alpha.Reset();
+		CellClass::BlitShroud(Point2D{3, 12}, View, 4);
+		CellClass::BlitShroud(Point2D{3, 12}, View, 40);
+		Check("shroud: no pixels, nothing", alpha.Written() == 0);
+		// No picture: nothing (FIX ShroudNoPicture; the executable
+		// faults).
+		SHPStruct * const kept = CellClass::ShroudShape;
+		CellClass::ShroudShape = nullptr;
+		CellClass::BlitShroud(Point2D{3, 12}, View, 1);
+		Check("shroud: no picture, nothing", alpha.Written() == 0);
+		CellClass::ShroudShape = kept;
+	}
 }
 
 void TestFog(Shape & fog)
@@ -261,9 +266,12 @@ void TestFog(Shape & fog)
 	Check("fog ring: across the tail", alpha.Word(7, 5) == fog.Pixel(0, 0, 0) && alpha.Word(0, 5) == fog.Pixel(0, 1, 0)
 		&& alpha.Word(1, 8) == fog.Pixel(0, 2, 3) && alpha.Written() == 11);
 
-	alpha.Reset();
-	CellClass::BlitFog(Point2D{3, 12}, View, 4);
-	Check("fog: no pixels, nothing", alpha.Written() == 0);
+	// FIX FogNoPixels (the executable faults).
+	if constexpr (Fixes::Enabled) {
+		alpha.Reset();
+		CellClass::BlitFog(Point2D{3, 12}, View, 4);
+		Check("fog: no pixels, nothing", alpha.Written() == 0);
+	}
 }
 
 void TestDraw(World & world, Shape & shroud, Shape & fog)

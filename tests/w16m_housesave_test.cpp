@@ -559,8 +559,8 @@ void TestLoad()
 		&& loaded.StartingUnits.Items[1]->Cell.Y == 41);
 	// The requests in the order of the disassembly; the null pointers of
 	// the image are not recorded. The base plan's owner comes first (its
-	// load); the first scout entry is null (Changed), the second handed
-	// over once.
+	// load); the first scout entry keeps the saved address (null with FIX
+	// ScoutNodesStaleHouses), the second is handed over once.
 	SwizzleManagerClass const & swizzle = SwizzleManagerClass::Instance;
 	bool const order = Request(0, IdOf(&house), &loaded.Base.Owner) && Request(1, 0x1234, &loaded.Type)
 		&& Request(2, 0x3330, &loaded.Primary_ForShips)
@@ -572,9 +572,11 @@ void TestLoad()
 		&& Request(13, 0x5150, &loaded.StartingUnits.Items[0]->Unit)
 		&& Request(14, 0x5160, &loaded.StartingUnits.Items[1]->Unit);
 	Check("load: the swizzle requests", order && swizzle.Swizzles_Old.Count == 15 && loaded.Base.Owner == nullptr);
-	Check("load: the pointers cleared for the manager, the earlier scout null", loaded.Type == nullptr
-		&& loaded.Supers.Items[1] == nullptr && loaded.ScoutNodes.Items[0].House == nullptr
+	Check("load: the pointers cleared for the manager", loaded.Type == nullptr
+		&& loaded.Supers.Items[1] == nullptr
 		&& loaded.ScoutNodes.Items[1].House == nullptr && loaded.StartingUnits.Items[1]->Unit == nullptr);
+	Check("load: the earlier scout entry", loaded.ScoutNodes.Items[0].House
+		== (Fixes::Enabled ? nullptr : Fake<HouseClass>(0x7780)));
 	Check("load: the house announced under its saved address", swizzle.Swizzles_New.Count == 1
 		&& swizzle.Swizzles_New.Items[0].ID == IdOf(&house) && swizzle.Swizzles_New.Items[0].Pointer == &loaded);
 	Check("load: no outside AI", loaded.AIGeneral == nullptr);

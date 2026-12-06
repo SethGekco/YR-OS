@@ -588,9 +588,10 @@ void TestStartingUnits()
 		tank.Free();
 		rifle.Free();
 	}
-	// Vehicles only: once a third is reached the spending stops (changed:
-	// the executable draws from the empty soldier list).
-	{
+	// Vehicles only: once a third is reached the spending stops (FIX
+	// StartingUnitsNoInfantry; the executable draws from the empty soldier
+	// list and reads its null storage, a fault).
+	if constexpr (Fixes::Enabled) {
 		UnitTypeClass * units[1] = {&tank};
 		LentArray<UnitTypeClass *> lent(UnitTypeClass::Array, units, 1);
 		LentArray<InfantryTypeClass *> lentInfantry(InfantryTypeClass::Array, nullptr, 0);

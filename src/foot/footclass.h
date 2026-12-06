@@ -1393,7 +1393,10 @@ public:
 	bool NavQueueLoops = false;             // +0x6B1  YRpp: unknown_bool_6B1; set when the queue is told to end at the foot itself
 	bool unknown_bool_6B2 = false;          // +0x6B2  YRpp's name
 	bool unknown_bool_6B3 = false;          // +0x6B3  YRpp's name
-	bool unknown_bool_6B4 = false;          // +0x6B4  YRpp's name
+	// +0x6B4 (YRpp's unknown_bool_6B4): the pixels an ion blast's ripple
+	// raises the unit by this frame (twice the ring point's Y, its low
+	// byte); the drawing reads it as a signed byte, Update clears it.
+	signed char IonRippleBump = 0;
 	bool IsCrushingSomething = false;       // +0x6B5
 	bool FrozenStill = true;                // +0x6B6  frozen in place (magnetron, warping); the constructor's value is true
 	bool IsWaitingBlockagePath = false;     // +0x6B7

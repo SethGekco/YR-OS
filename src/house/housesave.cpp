@@ -797,9 +797,9 @@ long HouseClass::Save(IStream * stream, int clearDirty)
 
 	// Whether there is an outside AI (+0x57E0). The original then asks it
 	// for IPersistStream (0x820270) and saves it through OleSaveToStream
-	// (0x7E15F4), answering that. Changed: the model has no such objects
-	// and nothing in the game makes one; a set pointer writes the word
-	// alone.
+	// (0x7E15F4), answering that. Modelling: the model has no such
+	// objects and nothing in the game makes one; a set pointer writes the
+	// word alone.
 	Put32(word, 0, AIGeneral != nullptr ? 1u : 0u);
 	result = stream->Write(word, 4, nullptr);
 	return result;
@@ -938,14 +938,18 @@ long HouseClass::Load(IStream * stream)
 	// Quirk kept: the loop hands the last entry's house over Count times
 	// (it indexes with Count, not with its counter); the manager takes the
 	// first request (it clears the pointer) and passes over the others.
-	// Changed: the entries before the last keep the saving process's
-	// addresses in the original (pointing at nothing of this process);
-	// here they are null.
+	// The entries before the last keep the saving process's addresses
+	// (pointing at nothing of this process).
 	for (int i = 0; i < ScoutNodes.Count; ++i) {
 		Swizzle_One(ScoutNodes.Items[ScoutNodes.Count - 1].House);
 	}
-	for (int i = 0; i + 1 < ScoutNodes.Count; ++i) {
-		ScoutNodes.Items[i].House = nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX ScoutNodesStaleHouses: the executable leaves the entries
+		// before the last with the saving process's addresses; this clears
+		// them.
+		for (int i = 0; i + 1 < ScoutNodes.Count; ++i) {
+			ScoutNodes.Items[i].House = nullptr;
+		}
 	}
 
 	for (DynamicVectorClass<BuildingClass *> * list : buildings) {
@@ -972,16 +976,21 @@ long HouseClass::Load(IStream * stream)
 			result = stream->Read(streamWord, 2, nullptr);
 		}
 		if (static_cast<int>(result) < 0) {
-			// Changed: the entry is freed (the original leaks it).
-			delete start;
+			if constexpr (Fixes::Enabled) {
+				// FIX StartingUnitReadLeak: the executable leaks the entry;
+				// this frees it.
+				delete start;
+			}
 			return result;
 		}
 		start->Unit = FromId<TechnoTypeClass>(Get32(id, 0));
 		start->Cell = CellStruct{static_cast<short>(Get16(item, 0)), static_cast<short>(Get16(streamWord, 0))};
-		// Changed: an entry the list cannot take is freed (the original
-		// leaks it).
 		if (!StartingUnits.AddItem(start)) { // +0x16C
-			delete start;
+			if constexpr (Fixes::Enabled) {
+				// FIX StartingUnitAddLeak: the executable leaks an entry the
+				// list cannot take; this frees it.
+				delete start;
+			}
 		}
 	}
 

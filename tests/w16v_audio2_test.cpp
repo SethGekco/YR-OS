@@ -242,18 +242,31 @@ void TestChannels()
 	effects.Init();
 	music.Volume.Set(0x100);
 	effects.Pan.Set(0x100);
-	AudioLevelsTag * const savedMusic = Audio::MusicLevels;
-	AudioLevelsTag * const savedEffects = Audio::EffectLevels;
+	// The other six sets as the start makes them (the executable reads
+	// all eight unchecked).
+	AudioLevelsTag others[6];
+	AudioLevelsTag ** const pointers[8] = {&Audio::MusicLevels, &Audio::EffectLevels, &Audio::SpeechLevels,
+		&Audio::DeviceLevels, &Audio::MusicLevels2, &SessionClass::PausedLevels, &Audio::SpeechLevels2,
+		&Audio::OtherLevels};
+	AudioLevelsTag * saved[8];
+	for (int i = 0; i < 8; ++i) {
+		saved[i] = *pointers[i];
+	}
 	Audio::MusicLevels = &music;
 	Audio::EffectLevels = &effects;
+	for (int i = 0; i < 6; ++i) {
+		others[i].Init();
+		*pointers[2 + i] = &others[i];
+	}
 	DirectSoundDriver::MixRound(nullptr);
 	Check("mix round: nothing without a device", Mixes == 1 && music.Volume.Current != 0x1000000);
 	DirectSoundDriver::MixRound(&device);
 	Check("mix round: updated before the mix", Mixes == 2 && ChangedAtMix && music.Volume.Current == 0x1000000
 		&& effects.Pan.Current == 0x1000000);
 	Check("mix round: the flags cleared after it", !music.AnyChanged() && !effects.AnyChanged());
-	Audio::MusicLevels = savedMusic;
-	Audio::EffectLevels = savedEffects;
+	for (int i = 0; i < 8; ++i) {
+		*pointers[i] = saved[i];
+	}
 }
 
 int HaltStops = 0;

@@ -899,9 +899,15 @@ void DirectSoundDriver::MixRound(AudioDeviceTag * device)
 		Audio::OtherLevels,          // 0x87E74C
 	};
 	for (AudioLevelsTag * levels : updated) {
-		if (levels != nullptr) {
-			levels->Update(); // 0x401080
+		if constexpr (Fixes::Enabled) {
+			// FIX MixRoundNoLevels: the executable updates the eight sets
+			// unchecked (the start points them at their sets before any
+			// device runs); this passes over a null one.
+			if (levels == nullptr) {
+				continue;
+			}
 		}
+		levels->Update(); // 0x401080
 	}
 	device->CallMix(); // 0x403810
 	AudioLevelsTag * const cleared[8] = {
@@ -909,9 +915,13 @@ void DirectSoundDriver::MixRound(AudioDeviceTag * device)
 		Audio::MusicLevels2, SessionClass::PausedLevels, Audio::SpeechLevels2, Audio::OtherLevels,
 	};
 	for (AudioLevelsTag * levels : cleared) {
-		if (levels != nullptr) {
-			levels->ClearChanged(); // 0x401170
+		if constexpr (Fixes::Enabled) {
+			// FIX MixRoundNoLevels, as above.
+			if (levels == nullptr) {
+				continue;
+			}
 		}
+		levels->ClearChanged(); // 0x401170
 	}
 }
 

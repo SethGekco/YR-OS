@@ -169,8 +169,9 @@ public:
 	// nothing queued the index is queued on Instance (Queue, inlined). A
 	// theme that repeats (IsScoreRepeat or its Repeat) is queued again.
 	//
-	// Changed: the theme's Repeat is read for an index past the list
-	// (out of bounds); such an index counts as not repeating here.
+	// Quirk kept: the theme's Repeat is read for an index past the list
+	// (out of bounds; FIX ThemeRepeatPastList counts it as not
+	// repeating).
 	int Play(int index);
 
 	// (?) Deletes every theme (the first one each time, the rest moved
@@ -188,8 +189,8 @@ public:
 	// made on it (AudioStream::Create, 20,000 ticks), named "Music Stream"
 	// and given the level sets at 0x87E744 and 0x87E754. Named by behavior.
 	//
-	// Changed: a theme the full list cannot take is still read, then
-	// leaked in the executable; it is deleted here.
+	// Quirk kept: a theme the full list cannot take is still read, then
+	// leaked (FIX ThemeListFullLeak deletes it).
 	void Init(CCINIClass & ini);
 
 	// (?) Writes LastTheme, then (when that worked) QueuedTheme, 4 bytes

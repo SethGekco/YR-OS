@@ -984,10 +984,13 @@ bool MPGameModeClass::GenerateStartingUnits(HouseClass * house, int & amountToSp
 		if (amountToSpend > starting / 3 && units.Count != 0) {
 			type = units.Items[ScenarioClass::Instance->Random.RandomRanged(0, units.Count - 1)]; // +0x218; 0x65C7E0
 		} else {
-			if (infantry.Count == 0) {
-				// Changed: the executable draws RandomRanged(0, -1) and reads
-				// the empty list's null storage here; the spending stops.
-				break;
+			if constexpr (Fixes::Enabled) {
+				// FIX StartingUnitsNoInfantry: the executable draws
+				// RandomRanged(0, -1) and reads the empty list's null storage
+				// (a fault); this stops the spending.
+				if (infantry.Count == 0) {
+					break;
+				}
 			}
 			type = infantry.Items[ScenarioClass::Instance->Random.RandomRanged(0, infantry.Count - 1)];
 		}

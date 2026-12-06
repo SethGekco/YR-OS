@@ -638,7 +638,7 @@ void TestFootCrc()
 	foot.TubeFaceIndex = 3;
 	foot.IsInitiated = true;
 	foot.NavQueueLoops = true;
-	foot.unknown_bool_6B4 = true;
+	foot.IonRippleBump = true;
 	foot.HasPassengers = true;
 	foot.NumParadropsLeft = -3;
 	CRCEngine got;

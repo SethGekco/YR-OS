@@ -101,7 +101,7 @@ FootClass::FootClass(HouseClass * owner)
 	NavQueueLoops = false;
 	unknown_bool_6B2 = false;
 	unknown_bool_6B3 = false;
-	unknown_bool_6B4 = false;
+	IonRippleBump = 0;
 	IsCrushingSomething = false;
 	FrozenStill = true;
 	IsWaitingBlockagePath = false;

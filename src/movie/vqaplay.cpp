@@ -255,9 +255,14 @@ int VQA::TargetFrame(VQAHandle * handle, VQAConfig const * config, VQAFrameNode 
 	(void)drawNode;
 	int const rate = config->Unknown30; // +0x30: the frames a second
 	int const frame = node->Frame;
-	// Changed: a rate of 0 divides by zero below in the executable; it
-	// counts as 1 there.
-	int const divisor = rate != 0 ? rate : 1;
+	int divisor = rate;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaTargetNoRate: the executable divides by a rate of 0;
+		// this counts it as 1.
+		if (divisor == 0) {
+			divisor = 1;
+		}
+	}
 	int target = static_cast<int>(static_cast<unsigned>(rate) * now / 60u);
 	if ((handle->DrawFlags2 & 2) != 0) {
 		--target;
@@ -335,9 +340,15 @@ void VQA::UnpackFrame(VQAHandle * handle)
 			room = handle->SharedCodebookSize;
 		} else {
 			target = codebook->Data;
-			// Changed: the executable unpacks up to the shared codebook's
-			// size into the buffer; its own room here.
-			room = handle->CodebookSize + 4 < handle->SharedCodebookSize ? handle->CodebookSize + 4 : handle->SharedCodebookSize;
+			room = handle->SharedCodebookSize;
+			if constexpr (Fixes::Enabled) {
+				// FIX VqaUnpackPastRoom: the executable unpacks up to the
+				// shared codebook's size into the codebook's own buffer;
+				// this stops at the buffer's room.
+				if (handle->CodebookSize + 4 < room) {
+					room = handle->CodebookSize + 4;
+				}
+			}
 		}
 		codebook->Size = LCW_Uncompress(codebook->Data + codebook->Offset, target, room); // 0x7C81DB
 		codebook->Flags &= ~2u;
@@ -355,8 +366,13 @@ void VQA::UnpackFrame(VQAHandle * handle)
 			room = handle->SharedPointerSize;
 		} else {
 			target = node->Data;
-			// Changed: as above, the pointers' own room.
-			room = handle->PointerSize + 4 < handle->SharedPointerSize ? handle->PointerSize + 4 : handle->SharedPointerSize;
+			room = handle->SharedPointerSize;
+			if constexpr (Fixes::Enabled) {
+				// FIX VqaUnpackPastRoom: as above, for the pointers.
+				if (handle->PointerSize + 4 < room) {
+					room = handle->PointerSize + 4;
+				}
+			}
 		}
 		LCW_Uncompress(node->Data + node->PointerOffset, target, room);
 		node->Flags &= ~0x10u;

@@ -274,7 +274,7 @@ void FootClass::Update()
 		}
 	}
 
-	unknown_bool_6B4 = false; // +0x6B4
+	IonRippleBump = 0; // +0x6B4
 	if (!IsWarpingIn()) { // slot 118
 		EnterQueued(); // 0x70D7E0, the answer dropped
 	}

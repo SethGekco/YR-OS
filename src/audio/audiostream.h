@@ -31,10 +31,10 @@ namespace Audio {
 // zero bytes; the word after the 16 format bytes is overwritten with the
 // low word of the chunk's size; the data size is stored before the format
 // tag is looked at.
-// Changed: `dataSize` is written without a null check at the data chunk
-// in the executable, a null one is skipped here; a format chunk whose
-// block cannot be had (malloc is not checked) fails; the block of an
-// earlier "fmt " chunk, which the executable leaks, is freed.
+// Quirks kept: `dataSize` is written without a null check at the data
+// chunk (FIX WavNoDataSize skips a null one); malloc is not checked (FIX
+// WavFormatNoBlock ends the read without a block); the block of an
+// earlier "fmt " chunk is leaked (FIX WavFormatLeak frees it).
 bool ReadWAVFile(FileClass * file, AudioSampleData * sample, int * dataSize);
 
 } // namespace Audio

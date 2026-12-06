@@ -196,7 +196,7 @@ void Arm(Rig & r)
 	u.CloseEnough = true;
 	u.LastSightRange = 0;
 	u.unknown_bool_6B3 = true;
-	u.unknown_bool_6B4 = true;
+	u.IonRippleBump = true;
 
 	u.TargetsSet = 0;
 	u.LastTargetSet = &r.Victim;

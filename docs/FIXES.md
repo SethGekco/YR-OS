@@ -176,6 +176,7 @@ commented at the function as "Modelling:".
 | 0x7359F0 | UnitClass::UpdateTube (UnitTubeNoSteps) | src/unit/unittube.cpp | the executable divides the climb by a step count of 0 (an integer divide fault) | this climbs nothing then. |
 | 0x7359F0 | UnitClass::UpdateTube (UnitTubeNoLocomotor) | src/unit/unittube.cpp | the executable raises a COM error (0x7DC720, E_POINTER) for a foot without a locomotor | this takes such a foot as not moving. |
 | 0x741340 | UnitClass::Fire (UnitFireZeroBurst) | src/unit/unitupdate.cpp | the executable divides by a Burst of 0 (an integer divide fault) | this takes burst index 0. |
+| 0x5D70F0 | MPGameModeClass::GenerateStartingUnits (StartingUnitsNoInfantry) | src/mpgamemode/mpgamemodeclass.cpp | with a third of the money left and no soldier type, draws RandomRanged(0, -1) and reads the empty list's null storage: a fault | stops the spending |
 | 0x5C1DC0 | MPCooperativeClass::vt_entry_18 (MPCoopCampaignItemBound) | src/mpgamemode/mpcooperative.cpp | the executable takes and replaces Campaigns.Items[item] for any item below the INI's count, -1 (none chosen) among them | this changes nothing for one outside the list. |
 | 0x5C1DC0 | MPCooperativeClass::vt_entry_18 (MPCoopNegativeMap) | src/mpgamemode/mpcooperative.cpp | the executable takes the word before the entry's lists of maps for a negative map (a campaign set but not yet at a map) as the map's house list | this takes no list (Map_List, every caller). |
 | 0x5C1DC0 | MPCooperativeClass::vt_entry_18 (MPCoopNoHouseName) | src/mpgamemode/mpcooperative.cpp | the executable reads the first name of a map without houses (past the list's count, its storage maybe none) | this gives -1 (FindHouseIndex of no name, FIX CoopFindHouseNullName). |
@@ -1309,3 +1310,57 @@ commented at the function as "Modelling:".
 | 0x7BE830 | VQA::ChunkEvents (VQAChunkEventsNoHandler) | src/movie/vqaplay.cpp | the executable calls the event handler (+0x48) for each buffer of the frame without checking it (a fault without one) | this hands nothing over then. |
 | 0x489280 | MapClass::DamageArea (BarrelParticleAllocFailed) | src/map/mapclass.cpp | the executable spawns through a failed allocation of the barrel's particle system (a call through null, 0x48A42C) | this spawns nothing then. |
 | 0x489280 | MapClass::DamageArea (WarheadParticleAllocFailed) | src/map/mapclass.cpp | the executable spawns through a failed allocation of the warhead's particle system (a call through null, 0x48A473) | this spawns nothing then. |
+| 0x503040 | HouseClass::Load (ScoutNodesStaleHouses) | src/house/housesave.cpp | hands the last scout entry's house to the swizzle manager Count times; the entries before it keep the saving process's addresses | clears those entries' houses |
+| 0x503040 | HouseClass::Load (StartingUnitReadLeak) | src/house/housesave.cpp | leaks a starting-unit entry whose read fails | frees it |
+| 0x503040 | HouseClass::Load (StartingUnitAddLeak) | src/house/housesave.cpp | leaks a starting-unit entry the list cannot take | frees it |
+| 0x408610 | Audio::ReadWAVFile (WavNoDataSize) | src/audio/audiostream.cpp | writes the data chunk's size through the data-size pointer unchecked: a fault for null | skips the write |
+| 0x408610 | Audio::ReadWAVFile (WavFormatNoBlock) | src/audio/audiostream.cpp | clears the format block malloc gave without checking it: a fault when it gave none | ends the read (a block of 2 GB or more counts as none) |
+| 0x408610 | Audio::ReadWAVFile (WavFormatLeak) | src/audio/audiostream.cpp | leaks the block of an earlier "fmt " chunk | frees it |
+| 0x40A9A0 | DirectSoundDriver::MixRound (MixRoundNoLevels) | src/audio/dsounddriver.cpp | updates and clears the eight level sets unchecked: a fault for a null one | passes over a null set |
+| 0x55C0E0 | LZO::lzo1x_decompress (LzoDamagedStream) | src/runtime/lzo.cpp | trusts the stream: reads and writes as the codes say, past the input, past the room and before the output for a damaged one; never reads the size it is handed (LZOPipe and LZOStraw hand it 4) | stops there and answers -1, the size handed being the room (the pipes hand it their buffers' room) |
+| 0x551FF0, 0x5523E0 | LCWPipe::LCWPipe, LCWStraw::LCWStraw (LcwPackingRoom) | src/runtime/lcwpipe.cpp | makes the packing buffer BlockSize + SafetyMargin bytes, which a block that does not pack overruns | makes it big enough for the worst packed block (and the header) |
+| 0x720BB0 | ThemeClass::Play (ThemeRepeatPastList) | src/theme/themeclass.cpp | reads the Repeat of a theme past the list (out of bounds) | counts such an index as not repeating |
+| 0x720590 | ThemeClass::Init (ThemeListFullLeak) | src/theme/themeclass.cpp | reads and leaks a theme the full list cannot take | deletes it after the read |
+| 0x53CBE0 | IonBlastClass::Update (IonSplashEmptyList) | src/ionblast/ionblastclass.cpp | on water reads the entry before the first of an empty SplashList | makes no splash |
+| 0x53CBE0 | IonBlastClass::Update (IonUpdateNoRipples) | src/ionblast/ionblastclass.cpp | reads the ripple through a null surface when the frames were never made or were freed | reads nothing for that unit |
+| 0x53CBE0 | IonBlastClass::Update (IonUpdateNoType) | src/ionblast/ionblastclass.cpp | reads a missing type's voxel through the null pointer | skips the unit |
+| 0x53D330 | IonBlastClass::Init_Ripples (IonRipplesNoMemory) | src/ionblast/ionblastclass.cpp | goes on through the null surface of a failed allocation | stops there |
+| 0x53D580 | IonBlastClass::Draw (IonDrawNoRipple) | src/ionblast/ionblastclass.cpp | reads past the frame table for a frame past the 80, or through a null surface without its picture | draws nothing then |
+| 0x53D580 | IonBlastClass::Draw (IonDrawOutsideSurface) | src/ionblast/ionblastclass.cpp | gives a pixel whatever lies at its ring point, also outside the surface | keeps the pixel's colour then |
+| 0x47EFE0 | CellClass::BlitShroud (ShroudNoPicture) | src/cell/cellshroud.cpp | asks a missing SHROUD.SHP or FOG.SHP for its frame: a fault | draws nothing |
+| 0x47EFE0 | CellClass::BlitShroud (ShroudNoPixels) | src/cell/cellshroud.cpp | reads a frame without pixels at the null pointer: a fault | draws nothing |
+| 0x47F250 | CellClass::BlitFog (FogNoPicture) | src/cell/cellshroud.cpp | asks a missing FOG.SHP for its frame: a fault | draws nothing |
+| 0x47F250 | CellClass::BlitFog (FogNoPixels) | src/cell/cellshroud.cpp | reads a frame without pixels at the null pointer: a fault | draws nothing |
+| 0x5408F0 | IPXManagerClass::IPXManagerClass (IpxInitNoInterface) | src/ipx/ipxmanagerclass.cpp | runs Init on the null interface of a failed allocation | leaves IPXStatus 0 |
+| 0x540E70 | IPXManagerClass::Create_Multicast_Connection (MulticastNoNode) | src/ipx/ipxmanagerclass.cpp | reads the first node of an empty node list | gives the connection the broadcast address |
+| 0x541680 | IPXManagerClass::Forward_Packet (RouteNoInterface) | src/ipx/ipxmanagerclass.cpp | sends to the route server through a null interface | sends nothing |
+| 0x551C60, 0x552640 | LCW_Uncomp, LCW_Uncomp_Cdecl (LcwDamagedStream) | src/movie/lcw.cpp | the executable trusts the stream (its third argument is never read): a command reads past the stream, writes past the room or copies from outside it as it says. This stops the decoder there, answering the bytes written so far, and drops the fill's stores outside the room. | (see the comment at the function) |
+| 0x7BD2D0 | VQA::CopyAudio (VqaSlotWrap) | src/movie/vqaaudio.cpp | the executable leaves an index past the flags for a chunk longer than the ring | this wraps it. |
+| 0x7C7371 | VQA::DecodeIMA (VqaImaIndexBound) | src/movie/vqaaudio.cpp | an index past the table (a state the decoder did not write) reads past it in the executable | this holds it at the last. |
+| 0x7BD2D0 | VQA::CopyAudio (VqaChunkPastRing) | src/movie/vqaaudio.cpp | a chunk longer than the ring is copied past the ring's end in the executable | this cuts it to the ring. |
+| 0x7C2250 | VQA::ReadSoundWW (VqaSoundShortChunk) | src/movie/vqaaudio.cpp | a chunk shorter than its header underflows the size in the executable | this fails as a read. |
+| 0x7C2250 | VQA::ReadSoundWW (VqaSoundPastRoom) | src/movie/vqaaudio.cpp | the executable writes data or samples that do not fit the ring past it | this fails as a read does. |
+| 0x7C7F20 | VQA::DecodeWW (VqaWWBounds) | src/movie/vqaaudio.cpp | the executable writes a code's whole run past `size` and reads past the data | this stops writes at `size` and reads at `available`. |
+| 0x7C6D40 ... 0x748AF0 | VQA::DrawBlocks*, VQA::DrawWords* (VqaNoBlocks) | src/movie/vqadrawers.cpp | the executable draws one row for no rows and four billion blocks for none across | this draws no blocks. |
+| 0x7C6B70, 0x7C6C79 | VQA::DrawBlocks4x4Table, VQA::DrawBlocks4x4TableInterlaced (VqaNoColorTable) | src/movie/vqadrawers.cpp | without a color table (BuildColorTable never ran) the executable reads through a null pointer | this leaves the block as it was. |
+| 0x7C2180, 0x7C1E10, 0x7C1F30 | VQA::ReadSound, VQA::ReadCodebookPart, VQA::ReadCodebookPartCompressed (VqaReadPastBuffer) | src/movie/vqainternal.h | the executable reads a chunk bigger than the room past the buffer's end | this fails as a read does. |
+| 0x7BEA80, 0x7C2D00, 0x7C30D0 | VQA::AdvanceFrame, VQA::Play, VQA::SeekFrame (VqaFrameTimeNoRate) | src/movie/vqainternal.h | the executable divides by a rate of 0 | this counts it as 1. |
+| 0x7C06B0 | VQA::FrameGroup (VqaFrameGroupNoGroups) | src/movie/vqalibrary.cpp | with no groups the executable reads the word before the table (group -1) | this stores nothing. |
+| 0x7BF740, 0x7C0C80 | VQA::ReadFrame, VQA::ReadFrameChunks (VqaPointersPastRoom) | src/movie/vqaload.cpp | compressed pointers bigger than the room are read before the buffer in the executable | this fails as a read. |
+| 0x7BF740 | VQA::ReadFrame (VqaCustomNoBuffers) | src/movie/vqaload.cpp | a type without buffers (an MFCT interval of 0) is read through a null list in the executable | this skips its chunks. |
+| 0x7BF470 | VQA::LoadFrame (VqaCacheFillPastEnd) | src/movie/vqaload.cpp | the executable writes a fill past the cache's end | this makes none (the frame comes from the file). |
+| 0x7BF470 | VQA::LoadFrame (VqaCacheBeforeStart) | src/movie/vqaload.cpp | a frame placed before the cache (offsets out of order) reads before it in the executable | this reads it from the file. |
+| 0x7C0740 | VQA::SeekPrepare (VqaPreloadNoRate) | src/movie/vqaload.cpp | a frame rate of 0, or less than a byte of sound a frame, divides by zero in the executable | this counts it as 1. |
+| 0x7C1D90 | VQA::ReadCodebookCompressed (VqaCodebookPastRoom) | src/movie/vqaload.cpp | a compressed codebook bigger than the buffer is read before it in the executable | this fails as a read. |
+| 0x7C1E10 | VQA::ReadCodebookPart (VqaCodebookPartsPastEnd) | src/movie/vqaload.cpp | parts past the buffer's end are read there in the executable | this fails as a read. |
+| 0x7C1F30 | VQA::ReadCodebookPartCompressed (VqaCodebookMarkOutside) | src/movie/vqaload.cpp | the executable writes the end mark wherever the sizes put it | this writes it only inside the buffer. |
+| 0x7C20B0 | VQA::ReadPaletteCompressed (VqaPalettePastRoom) | src/movie/vqaload.cpp | a compressed palette bigger than the room is read before it in the executable | this fails as a read. |
+| 0x7BD690 | VQA::AllocBuffers (VqaAllocNoParts) | src/movie/vqaopen.cpp | the executable divides by zero for a movie without codebook parts and CINF | this counts one part. |
+| 0x7BD690 | VQA::AllocBuffers (VqaZeroBlockSize) | src/movie/vqaopen.cpp | a zero block size divides by zero in the executable | this makes no blocks. |
+| 0x7BD690 | VQA::AllocBuffers (VqaZeroSlotSize) | src/movie/vqaopen.cpp | a zero slot size divides by zero in the executable (here and below) | this makes no sound buffer (the -0x12 below). |
+| 0x7BD690 | VQA::AllocBuffers (VqaChunkRoomNoRate) | src/movie/vqaopen.cpp | a header without a frame rate divides by zero in the executable | this counts one frame a second. |
+| 0x7BDF80 | VQA::FreeBuffers (VqaFreeClears) | src/movie/vqaopen.cpp | VQA::Open's failure path frees each block a second time through VQA::Close in the executable | this clears each pointer once its block is freed. |
+| 0x7BDF80 | VQA::FreeBuffers (VqaFreeNoBuffers) | src/movie/vqaopen.cpp | the executable reads the first buffer's data through a type's null list | this passes over the type. |
+| 0x7BDF80 | VQA::FreeBuffers (VqaFreeNoSlots) | src/movie/vqaopen.cpp | the executable walks a null slot list when the count is set | this walks only a list there is. |
+| 0x7BEE20 | VQA::TargetFrame (VqaTargetNoRate) | src/movie/vqaplay.cpp | the executable divides by a rate of 0 | this counts it as 1. |
+| 0x7BEFE0 | VQA::UnpackFrame (VqaUnpackPastRoom) | src/movie/vqaplay.cpp | the executable unpacks up to the shared codebook's size into the codebook's own buffer | this stops at the buffer's room. |

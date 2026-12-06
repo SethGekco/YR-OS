@@ -4,6 +4,7 @@
 
 #include "movie/vqainternal.h"
 #include "movie/vqalibrary.h"
+#include "runtime/fixes.h"
 
 #include <cstring>
 
@@ -16,9 +17,9 @@ int Sound(VQAHandle * handle, int command, void * data, int size)
 	return handle->Config.SoundHandler(handle, command, data, size); // +0x58
 }
 
-// The slot `place` bytes into the ring lies in. Changed: the executable
-// subtracts the slot count once, which leaves an index past the flags for
-// a chunk longer than the ring; it wraps here.
+// The slot `place` bytes into the ring lies in: the slot count subtracted
+// once, which leaves an index past the flags for a chunk longer than the
+// ring (FIX VqaSlotWrap wraps it).
 unsigned SlotOf(VQAHandle const * handle, unsigned place)
 {
 	unsigned const slot = static_cast<unsigned>(handle->Config.Unknown5C); // +0x9C
@@ -26,8 +27,12 @@ unsigned SlotOf(VQAHandle const * handle, unsigned place)
 	if (index >= handle->AudioSlots) {
 		index -= handle->AudioSlots;
 	}
-	if (handle->AudioSlots != 0 && index >= handle->AudioSlots) {
-		index %= handle->AudioSlots;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaSlotWrap: the executable leaves an index past the flags
+		// for a chunk longer than the ring; this wraps it.
+		if (handle->AudioSlots != 0 && index >= handle->AudioSlots) {
+			index %= handle->AudioSlots;
+		}
 	}
 	return index;
 }
@@ -73,11 +78,14 @@ void DecodeChannel(unsigned char const * source, unsigned char * destination, in
 	std::memcpy(&sample, state, 4);
 	unsigned short scaled;
 	std::memcpy(&scaled, state + 4, 2);
-	// Changed: an index past the table (a state the decoder did not
-	// write) reads past it in the executable; it is held at the last.
 	int index = scaled >> 5;
-	if (index > 88) {
-		index = 88;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaImaIndexBound: an index past the table (a state the
+		// decoder did not write) reads past it in the executable; this
+		// holds it at the last.
+		if (index > 88) {
+			index = 88;
+		}
 	}
 	for (int k = 0; k < samples; ++k) {
 		unsigned const byte = source[k >> 1];
@@ -199,10 +207,12 @@ int VQA::CopyAudio(VQAHandle * handle)
 	unsigned bytes = handle->AudioChunkSize - handle->AudioChunkRead;
 	unsigned const write = handle->AudioWrite; // +0x790
 	unsigned const ring = static_cast<unsigned>(handle->Config.Unknown58); // +0x98
-	// Changed: a chunk longer than the ring is copied past the ring's end
-	// in the executable; it is cut to the ring here.
-	if (bytes > ring) {
-		bytes = ring;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaChunkPastRing: a chunk longer than the ring is copied
+		// past the ring's end in the executable; this cuts it to the ring.
+		if (bytes > ring) {
+			bytes = ring;
+		}
 	}
 	unsigned const slotSize = static_cast<unsigned>(handle->Config.Unknown5C); // +0x9C
 	unsigned const first = slotSize != 0 ? write / slotSize : 0; // not wrapped (as in the executable)
@@ -212,10 +222,15 @@ int VQA::CopyAudio(VQAHandle * handle)
 		return -11;
 	}
 	if (first <= last) {
-		// Changed: a copy that would pass the ring's end (the ring full to
-		// its last byte before) is cut there.
-		unsigned const room = write < ring ? ring - write : 0;
-		std::memcpy(handle->AudioBuffer + write, source, bytes < room ? bytes : room);
+		unsigned copied = bytes;
+		if constexpr (Fixes::Enabled) {
+			// FIX VqaChunkPastRing, as above: a copy that would pass the
+			// ring's end (the ring full to its last byte before) is cut
+			// there.
+			unsigned const room = write < ring ? ring - write : 0;
+			copied = bytes < room ? bytes : room;
+		}
+		std::memcpy(handle->AudioBuffer + write, source, copied);
 		handle->AudioChunkSize = 0;
 		handle->AudioChunkRead = 0;
 		handle->AudioWrite = write + bytes;
@@ -373,19 +388,23 @@ int VQA::ReadSoundWW(VQAHandle * handle, int size)
 		return -4;
 	}
 	unsigned const samples = header[0];
-	// Changed: a chunk shorter than its header underflows the size in the
-	// executable; it fails as a read here.
-	if (even < 4) {
-		return -4;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaSoundShortChunk: a chunk shorter than its header
+		// underflows the size in the executable; this fails as a read.
+		if (even < 4) {
+			return -4;
+		}
 	}
 	even -= 4;
 	bool const raw = header[0] == header[1];
 	if (samples > handle->AudioChunkRoom && handle->AudioWrite == 0) {
 		unsigned const ring = static_cast<unsigned>(handle->Config.Unknown58);
-		// Changed: data or samples that do not fit the ring fail as a
-		// read does (the executable writes past it).
-		if (even > ring || samples > ring) {
-			return -4;
+		if constexpr (Fixes::Enabled) {
+			// FIX VqaSoundPastRoom: data or samples that do not fit the
+			// ring fail as a read does (the executable writes past it).
+			if (even > ring || samples > ring) {
+				return -4;
+			}
 		}
 		if (raw) {
 			if (Read(handle, handle->AudioBuffer, even) != 0) {
@@ -404,9 +423,11 @@ int VQA::ReadSoundWW(VQAHandle * handle, int size)
 		return -1;
 	}
 	unsigned const room = handle->AudioChunkRoom; // +0x7B4
-	// Changed: as above, for the chunk buffer.
-	if (even > room || samples > room) {
-		return -4;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaSoundPastRoom, as above, for the chunk buffer.
+		if (even > room || samples > room) {
+			return -4;
+		}
 	}
 	if (raw) {
 		if (Read(handle, handle->AudioChunk, even) != 0) {
@@ -434,10 +455,12 @@ int VQA::ReadSoundIMA(VQAHandle * handle, int size)
 	unsigned const room = handle->AudioChunkRoom; // +0x7B4
 	if (bytes > room && handle->AudioWrite == 0) {
 		unsigned const ring = static_cast<unsigned>(handle->Config.Unknown58);
-		// Changed: data or samples that do not fit the ring fail as a
-		// read does (the executable writes past it).
-		if (even > ring || bytes > ring) {
-			return -4;
+		if constexpr (Fixes::Enabled) {
+			// FIX VqaSoundPastRoom: data or samples that do not fit the
+			// ring fail as a read does (the executable writes past it).
+			if (even > ring || bytes > ring) {
+				return -4;
+			}
 		}
 		unsigned char * const packed = handle->AudioBuffer + ring - even;
 		if (Read(handle, packed, even) != 0) {
@@ -455,9 +478,11 @@ int VQA::ReadSoundIMA(VQAHandle * handle, int size)
 		MarkSlots(handle, kept);
 		return -1;
 	}
-	// Changed: as above, for the chunk buffer.
-	if (even > room || bytes > room) {
-		return -4;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaSoundPastRoom, as above, for the chunk buffer.
+		if (even > room || bytes > room) {
+			return -4;
+		}
 	}
 	unsigned char * const packed = handle->AudioChunk + room - even;
 	if (Read(handle, packed, even) != 0) {
@@ -508,17 +533,18 @@ int VQA::DecodeWW(void const * source, void * destination, int size, int availab
 	int left = size;
 	int written = 0;
 	unsigned char sample = 0x80;
-	// Changed: the executable writes a code's whole run past `size` and
-	// reads past the data; writes stop at `size` and reads at `available`
-	// here.
+	// FIX VqaWWBounds: the executable writes a code's whole run past
+	// `size` and reads past the data; this stops writes at `size` and
+	// reads at `available`.
+	constexpr bool Guarded = Fixes::Enabled;
 	auto const put = [&](unsigned char value) {
-		if (written < size) {
+		if (!Guarded || written < size) {
 			to[written] = value;
 		}
 		++written;
 	};
 	auto const next = [&]() -> int {
-		if (read >= available) {
+		if (Guarded && read >= available) {
 			return -1;
 		}
 		return from[read++];

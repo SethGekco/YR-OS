@@ -235,7 +235,7 @@ void Arm(Rig & r)
 	a.OnBridge = false;
 	a.IsInPlayfield = true;
 	a.unknown_bool_6B3 = true;
-	a.unknown_bool_6B4 = true;
+	a.IonRippleBump = true;
 	a.IsMoveSoundPlaying = false;
 	a.MoveSoundDelay = 0;
 	a.IsFallingDown = false;

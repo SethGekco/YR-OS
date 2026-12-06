@@ -41,7 +41,7 @@ public:
 	// vehicle in the 7 x 7 cells around the impact whose screen distance
 	// from it is under 248 pixels reads this frame's ripple at that
 	// distance: a positive ring number stops it (SetSpeedPercentage 0) and
-	// sets FootClass's unknown_bool_6B4 to twice that ring point's Y; a
+	// sets FootClass's IonRippleBump to twice that ring point's Y; a
 	// number of 0 or more tilts a vehicle with a loaded voxel
 	// (AngleRotatedSideways and AngleRotatedForwards, from the wave's
 	// slope at its distance and its facing). Then one frame older.

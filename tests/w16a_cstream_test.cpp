@@ -41,6 +41,7 @@
 #include "platform/com.h"
 #include "platform/storage.h"
 #include "runtime/classfactories.h"
+#include "runtime/fixes.h"
 #include "runtime/lzo.h"
 #include "saveload/cstreamclass.h"
 #include "w15u_memstorage.h"
@@ -222,14 +223,17 @@ void TestUnpacker()
 	// length); the bytes made are kept.
 	Check("trailing bytes", Unpack({0x16, 'H', 'E', 'L', 'L', 'O', 0x11, 0x00, 0x00, 0x99}, 32, &answer)
 		== (Bytes{'H', 'E', 'L', 'L', 'O'}) && answer == -1);
-	// Deliberate guards: a stream cut short, a match before the start,
-	// and too little room all stop with -1.
-	Unpack({0x16, 'H', 'E'}, 32, &answer);
-	Check("cut short", answer == -1);
-	Unpack({0x14, 'a', 'b', 'c', 0x68, 0x07, 0x11, 0x00, 0x00}, 32, &answer);
-	Check("match before the start", answer == -1);
-	Unpack({0x16, 'H', 'E', 'L', 'L', 'O', 0x11, 0x00, 0x00}, 3, &answer);
-	Check("no room", answer == -1);
+	// FIX LzoDamagedStream: a stream cut short, a match before the start
+	// and too little room all stop with -1 (the executable reads and
+	// writes on: undefined).
+	if constexpr (Fixes::Enabled) {
+		Unpack({0x16, 'H', 'E'}, 32, &answer);
+		Check("cut short", answer == -1);
+		Unpack({0x14, 'a', 'b', 'c', 0x68, 0x07, 0x11, 0x00, 0x00}, 32, &answer);
+		Check("match before the start", answer == -1);
+		Unpack({0x16, 'H', 'E', 'L', 'L', 'O', 0x11, 0x00, 0x00}, 3, &answer);
+		Check("no room", answer == -1);
+	}
 }
 
 // The 8-byte block header: the packed size, then 0x10000.

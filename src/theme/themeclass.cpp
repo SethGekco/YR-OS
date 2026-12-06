@@ -335,6 +335,7 @@ void ThemeClass::Suspend()
 #include "ini/cciniclass.h"
 #include "pending/seams_media.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 
 #include <cstring>
 #include <new>
@@ -436,8 +437,15 @@ int ThemeClass::Play(int index)
 		}
 		// ("Theme::PlaySong(%d) - %s", "Playing" or "Repeating", goes to the
 		// debug log.)
+		bool inList = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX ThemeRepeatPastList: the executable reads the Repeat of
+			// a theme past the list (out of bounds); this counts such an
+			// index as not repeating.
+			inList = static_cast<unsigned>(index) < static_cast<unsigned>(Themes_Count);
+		}
 		bool const repeat = IsScoreRepeat // +0x10
-			|| (static_cast<unsigned>(index) < static_cast<unsigned>(Themes_Count) && Themes_Items[index]->Repeat); // theme +0x289
+			|| (inList && Themes_Items[index]->Repeat); // theme +0x289
 		if (!repeat) {
 			return CurrentTheme;
 		}
@@ -559,9 +567,13 @@ void ThemeClass::Init(CCINIClass & ini)
 			if (added) {
 				Themes_Items[Themes_Count++] = theme;
 			} else {
-				// Changed: the executable reads the theme and leaks it.
+				// The theme is read and leaked.
 				theme->ReadINI(ini);
-				delete theme;
+				if constexpr (Fixes::Enabled) {
+					// FIX ThemeListFullLeak: the executable leaks a theme
+					// the full list cannot take; this deletes it.
+					delete theme;
+				}
 				continue;
 			}
 		}

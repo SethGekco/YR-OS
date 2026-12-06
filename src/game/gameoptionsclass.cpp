@@ -244,9 +244,10 @@ void GameOptionsClass::Set_Network()
 	unsigned value = 0;
 	for (char * token = std::strtok(copy.data(), "."); token != nullptr; token = std::strtok(nullptr, ".")) { // 0x7C9CC2; 0x826598
 		std::sscanf(token, "%x", &value); // 0x7CA530; 0x825BD4
-		// Changed: from the fifth on, the executable writes the bytes on
+		// Modelling: from the fifth on, the executable writes the bytes on
 		// past its four (into the node and the address written below, from
-		// the 25th into its return address); only four are kept here.
+		// the 25th into its return address); the stack frame is not laid
+		// out as the executable's, so only four are kept here.
 		if (count < 4) {
 			network[count] = static_cast<unsigned char>(value);
 		}

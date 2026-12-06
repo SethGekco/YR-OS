@@ -6,6 +6,7 @@
 // and index tables, the Westwood 2- and 4-bit delta tables, codes as the
 // comments say); the sound ring by hand.
 #include "movie/vqalibrary.h"
+#include "runtime/fixes.h"
 #include "w16m_vqafixture.h"
 
 #include <cstdio>
@@ -40,11 +41,22 @@ void TestDrawBlocks4x2()
 	Bytes const expected = {0x11, 0x12, 0x13, 0x14, 0x55, 0x55, 0x55, 0x55, 0xEE, 0xEE,
 		0x15, 0x16, 0x17, 0x18, 0x55, 0x55, 0x55, 0x55, 0xEE, 0xEE};
 	Check("4x2: the blocks", buffer == expected);
-	// No blocks across or down: nothing drawn (the deliberate guard).
+	// No rows: the high bytes start where the low ones do (no blocks
+	// between them), so 0xFF bytes give solid 0xFF blocks.
+	Bytes const solid = {0xFF, 0xFF};
 	Bytes untouched(20, 0xEE);
-	VQA::DrawBlocks4x2(book.data(), pointers.data(), untouched.data(), 0, 1, 10);
-	VQA::DrawBlocks4x2(book.data(), pointers.data(), untouched.data(), 2, 0, 10);
-	Check("4x2: none", untouched == Bytes(20, 0xEE));
+	VQA::DrawBlocks4x2(book.data(), solid.data(), untouched.data(), 2, 0, 10);
+	if constexpr (Fixes::Enabled) {
+		// No blocks across or down: nothing drawn.
+		VQA::DrawBlocks4x2(book.data(), pointers.data(), untouched.data(), 0, 1, 10);
+		Check("4x2: none (fixed)", untouched == Bytes(20, 0xEE));
+	} else {
+		// The executable draws one row for none (none across would draw
+		// four billion blocks, not run here).
+		Bytes const row = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xEE, 0xEE,
+			0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xEE, 0xEE};
+		Check("4x2: no rows draws one", untouched == row);
+	}
 }
 
 void TestDrawBlocks4x4()
@@ -166,11 +178,14 @@ void TestDrawBlocks16()
 	VQA::DrawBlocks4x2Raw(book.data(), pointers.data(), low.data(), 2, 1, 8);
 	Check("4x2 raw: the blocks", low[0] == 0x108 && low[3] == 0x10B && low[8] == 0x10C && low[11] == 0x10F
 		&& low[4] == 0x443 && low[15] == 0x443);
-	// Without a colour table the solid block is left (the deliberate guard).
 	VQA::FreeColorTable();
-	Pixels none(32, 0xEEEE);
-	VQA::DrawBlocks4x4Table(book.data(), pointers.data(), none.data(), 2, 1, 8);
-	Check("4x4 table: no table, the solid block left", none[4] == 0xEEEE && none[0] == 0x110);
+	if constexpr (Fixes::Enabled) {
+		// Without a colour table the solid block is left (the executable
+		// reads through a null pointer; not run in the default build).
+		Pixels none(32, 0xEEEE);
+		VQA::DrawBlocks4x4Table(book.data(), pointers.data(), none.data(), 2, 1, 8);
+		Check("4x4 table: no table, the solid block left (fixed)", none[4] == 0xEEEE && none[0] == 0x110);
+	}
 }
 
 // --- Word-stream drawers ---------------------------------------------------------
@@ -233,9 +248,13 @@ void TestDrawWords()
 		}
 	}
 	Check("words interlaced", ok);
-	Pixels none(32, 0xEEEE);
-	VQA::DrawWords4x4(book.data(), words.data(), none.data(), 0, 1, 8);
-	Check("words: no blocks across, nothing", none == Pixels(32, 0xEEEE));
+	if constexpr (Fixes::Enabled) {
+		// None across: the executable runs on along the buffer (not run
+		// in the default build).
+		Pixels none(32, 0xEEEE);
+		VQA::DrawWords4x4(book.data(), words.data(), none.data(), 0, 1, 8);
+		Check("words: no blocks across, nothing (fixed)", none == Pixels(32, 0xEEEE));
+	}
 }
 
 // --- The ADPCM decoders ----------------------------------------------------------
@@ -294,15 +313,26 @@ void TestDecodeWW()
 	Check("ww: the samples", samples == Bytes({0x10, 0x20, 0x30, 0x40, 0x43, 0x41, 0x49, 0x49, 0x48, 0x3F, 0x3D, 0x3C,
 		0x3C, 0x3D, 0x3D, 0x3D, 0x3D}));
 	// Saturation of the 4-bit deltas at 0, the 5-bit delta wrapping past
-	// 255, and a code whose samples run past the size (cut there).
+	// 255, and a code whose samples run past the size (the executable
+	// writes the whole run; the fix cuts it there).
 	Bytes const second = {0x80, 0x02, 0x40, 0xF0, 0x80, 0xFE, 0xA5, 0x00, 0xFF};
 	Bytes out(10, 0xEE);
 	Check("ww: read all", VQA::DecodeWW(second.data(), out.data(), 8, static_cast<int>(second.size())) == 9);
-	Check("ww: saturated and wrapped", out == Bytes({0x02, 0x00, 0x08, 0xFE, 0x03, 0x04, 0x05, 0x06, 0xEE, 0xEE}));
-	// Reads stop at the data's end (the deliberate bound).
+	unsigned char const ninth = Fixes::Enabled ? 0xEE : 0x07;
+	Check("ww: saturated and wrapped", out == Bytes({0x02, 0x00, 0x08, 0xFE, 0x03, 0x04, 0x05, 0x06, ninth, 0xEE}));
+	if constexpr (Fixes::Enabled) {
+		// Reads stop at the data's end.
+		Bytes cut(8, 0xEE);
+		Check("ww: the data's end (fixed)", VQA::DecodeWW(source.data(), cut.data(), 8, 3) == 3 && cut[0] == 0x10
+			&& cut[1] == 0x20 && cut[2] == 0x00);
+	} else {
+		// The executable reads past the data's end and writes the 4-bit
+		// code's four samples, two past the size.
+		Bytes cut(12, 0xEE);
+		Check("ww: past the data's end", VQA::DecodeWW(source.data(), cut.data(), 8, 3) == 10
+			&& cut == Bytes({0x10, 0x20, 0x30, 0x40, 0x43, 0x41, 0x49, 0x49, 0x48, 0x3F, 0xEE, 0xEE}));
+	}
 	Bytes cut(8, 0xEE);
-	Check("ww: the data's end", VQA::DecodeWW(source.data(), cut.data(), 8, 3) == 3 && cut[0] == 0x10 && cut[1] == 0x20
-		&& cut[2] == 0x00);
 	Check("ww: nothing to do", VQA::DecodeWW(nullptr, cut.data(), 8, 3) == 0 && VQA::DecodeWW(source.data(), cut.data(), 0, 3) == 0);
 }
 

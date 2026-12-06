@@ -29,6 +29,7 @@
 #include "file/ramfileclass.h"
 #include "game/game.h"
 #include "game/globals.h"
+#include "runtime/fixes.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -306,7 +307,12 @@ void TestReadWAVFile()
 		std::vector<unsigned char> bytes = PlainWav(1000, 4);
 		RAMFileClass file(reinterpret_cast<char *>(bytes.data()), static_cast<int>(bytes.size()));
 		file.Open(FileAccessMode::Read);
-		Check("ReadWAVFile: no place for the data size", Audio::ReadWAVFile(&file, &sample, nullptr) && sample.ByteRate == 1000);
+		// FIX WavNoDataSize: the executable writes the size through the
+		// null pointer (a fault).
+		if constexpr (Fixes::Enabled) {
+			Check("ReadWAVFile: no place for the data size", Audio::ReadWAVFile(&file, &sample, nullptr)
+				&& sample.ByteRate == 1000);
+		}
 	}
 }
 

@@ -99,9 +99,13 @@ IPXManagerClass::IPXManagerClass(int glb_maxlen, int pvt_maxlen, int glb_num_pac
 	}
 	// operator new(0x3F310) and the constructor 0x7B0D90.
 	WinsockInterfaceClass::Instance = new (std::nothrow) IPXInterfaceClass();
-	// Changed: a null interface (the allocation failed) leaves IPXStatus 0;
-	// the executable runs Init on it.
-	IPXStatus = WinsockInterfaceClass::Instance != nullptr && WinsockInterfaceClass::Instance->Init() ? 1 : 0; // +0x04; 0x7B1DE0
+	bool made = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX IpxInitNoInterface: the executable runs Init on the null
+		// interface of a failed allocation; this leaves IPXStatus 0.
+		made = WinsockInterfaceClass::Instance != nullptr;
+	}
+	IPXStatus = made && WinsockInterfaceClass::Instance->Init() ? 1 : 0; // +0x04; 0x7B1DE0
 	if (WinsockInterfaceClass::Instance != nullptr) {
 		delete WinsockInterfaceClass::Instance; // slot 0 with 1
 	}
@@ -229,9 +233,15 @@ int IPXManagerClass::Create_Multicast_Connection()
 	if (IPXStatus == 0) { // +0x04
 		return 0;
 	}
-	// Changed: without a node the connection gets the broadcast address
-	// (null); the executable reads the first node unchecked.
-	IPXAddressClass const * const address = NodeNameType::Array.Count > 0 // 0xA8DA84
+	// The first node's address, read unchecked.
+	bool node = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX MulticastNoNode: the executable reads the first node of an
+		// empty list; this gives the connection the broadcast address
+		// (null).
+		node = NodeNameType::Array.Count > 0; // 0xA8DA84
+	}
+	IPXAddressClass const * const address = node
 		? reinterpret_cast<IPXAddressClass const *>(NodeNameType::Array.Items[0]->Address) // 0xA8DA78, +0x28
 		: nullptr;
 	// 0xB8 bytes; 0x53F430. The old multicast connection is not deleted.
@@ -264,9 +274,15 @@ bool IPXManagerClass::Forward_Packet(void * header, void const * buf, int buflen
 		std::memcpy(bytes + 0x08, from->NodeAddress, 4); // +0x04 of the address
 		// "Forwarding packet from %s ; %d to forwarder" (0x53F0E0 of `from`;
 		// the print 0x4068E0 is compiled out).
-		// Changed: nothing is sent without an interface (the executable
-		// calls through it unchecked; Service calls this only with one).
-		if (winsock != nullptr) {
+		// The interface is called unchecked (Service calls this only with
+		// one).
+		bool send = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX RouteNoInterface: the executable calls through a null
+			// interface; this sends nothing.
+			send = winsock != nullptr;
+		}
+		if (send) {
 			winsock->WriteTo(buf, buflen, LoopbackAddress, 12, false, true,
 				static_cast<unsigned short>(RouteServer::Port)); // slot 3
 		}
@@ -301,8 +317,8 @@ bool IPXManagerClass::Forward_Packet(void * header, void const * buf, int buflen
 		return false;
 	}
 	IPXAddressClass to; // the broadcast address, 0x53ECB0
-	// Changed: the node's last two bytes are 0; the executable copies two
-	// stack bytes it never wrote.
+	// Modelling: the node's last two bytes are 0; the executable copies
+	// two stack bytes it never wrote (whatever lay there).
 	unsigned char node[6] = {};
 	std::memcpy(node, &address, 4);
 	to.SetNode(node);   // 0x53EDE0

@@ -3,6 +3,7 @@
 #include "runtime/fixes.h"
 
 #include "movie/lcw.h"
+#include "runtime/fixes.h"
 
 #include <cstring>
 
@@ -10,14 +11,19 @@ namespace {
 
 constexpr unsigned short NoHeader = 0xFFFF;
 
-// Changed: the packed block can be larger than BlockSize + SafetyMargin
-// (a 63rd more for bytes that do not pack, a quarter at worst), and the
-// executable then writes past its heap block. The buffers that take
-// LCW_Comp's output are made big enough for the worst case; the fields
-// keep the executable's sizes.
+// The room for LCW_Comp's output: BlockSize + SafetyMargin, as the
+// executable makes it.
+// FIX LcwPackingRoom: the packed block can be larger (a 63rd more for
+// bytes that do not pack, a quarter at worst), and the executable then
+// writes past its heap block; this makes the buffers big enough for the
+// worst case (the fields keep the executable's sizes).
 unsigned Packing_Room(int blockSize, int safetyMargin, int extra)
 {
 	int const executable = blockSize + safetyMargin;
+	if constexpr (!Fixes::Enabled) {
+		(void)extra;
+		return static_cast<unsigned>(executable);
+	}
 	int const worst = LCW_Worst_Size(blockSize) + extra;
 	return static_cast<unsigned>(executable > worst ? executable : worst);
 }
@@ -180,8 +186,8 @@ LCWStraw::LCWStraw(int control, int blockSize)
 {
 	Buffer = new unsigned char[static_cast<unsigned>(SafetyMargin + BlockSize)];
 	if (Control == 0) {
-		// Changed: room for the header and the worst packed block (see
-		// Packing_Room).
+		// The executable's room (with FIX LcwPackingRoom, the header's
+		// and the worst packed block's; see Packing_Room).
 		Buffer2 = new unsigned char[Packing_Room(BlockSize, SafetyMargin, 4)];
 	}
 	// The executable leaves the header unset; cleared here.

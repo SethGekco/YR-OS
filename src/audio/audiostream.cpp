@@ -5,6 +5,7 @@
 #include "file/rawfileclass.h"
 #include "game/game.h"
 #include "game/globals.h"
+#include "runtime/fixes.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -173,17 +174,26 @@ bool Audio::ReadWAVFile(FileClass * file, AudioSampleData * sample, int * dataSi
 		unsigned const id = Word32(chunk);
 		unsigned const size = Word32(chunk + 4);
 		if (id == 0x20746D66) { // "fmt "
-			// A block from an earlier "fmt " chunk is freed here (the
-			// executable leaks it).
-			if (format != nullptr) {
-				std::free(format);
+			if constexpr (Fixes::Enabled) {
+				// FIX WavFormatLeak: the executable leaks the block of an
+				// earlier "fmt " chunk; this frees it.
+				if (format != nullptr) {
+					std::free(format);
+				}
 			}
-			// malloc is not checked in the executable; a block of 2 GB or
-			// more, which no 32-bit process gets, counts as not had.
 			std::size_t const length = size < 0x12 ? 0x12 : size;
-			format = size > 0x7FFFFFFF ? nullptr : static_cast<unsigned char *>(std::calloc(1, length));
-			if (format == nullptr) {
-				break;
+			if constexpr (Fixes::Enabled) {
+				// FIX WavFormatNoBlock: the executable does not check malloc
+				// and clears a block it did not get through the null pointer
+				// (a fault); this ends the read. A block of 2 GB or more,
+				// which no 32-bit process gets, counts as not had.
+				format = size > 0x7FFFFFFF ? nullptr : static_cast<unsigned char *>(std::calloc(1, length));
+				if (format == nullptr) {
+					break;
+				}
+			} else {
+				format = static_cast<unsigned char *>(std::malloc(length)); // unchecked
+				std::memset(format, 0, length);
 			}
 			file->ReadBytes(format, static_cast<int>(size));
 			// Quirk: the word after the 16 format bytes (the size of the
@@ -191,7 +201,14 @@ bool Audio::ReadWAVFile(FileClass * file, AudioSampleData * sample, int * dataSi
 			format[0x10] = static_cast<unsigned char>(size);
 			format[0x11] = static_cast<unsigned char>(size >> 8);
 		} else if (id == 0x61746164) { // "data"
-			if (dataSize != nullptr) { // not tested in the executable
+			bool place = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX WavNoDataSize: the executable writes the data size
+				// through `dataSize` unchecked (a fault for null; the check
+				// at the start covers only the clearing); this skips it.
+				place = dataSize != nullptr;
+			}
+			if (place) {
 				*dataSize = static_cast<int>(size);
 			}
 			if (format == nullptr) {

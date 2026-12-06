@@ -17,6 +17,7 @@
 #include "graphics/zbuffer.h"
 #include "ionblast/ionblastclass.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 #include "tactical/tacticalclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -221,7 +222,7 @@ struct Unit
 	}
 	bool Untouched() const
 	{
-		return Foot.SpeedPercentage == 1.0 && !Foot.unknown_bool_6B4 && Foot.AngleRotatedSideways == 9.0f
+		return Foot.SpeedPercentage == 1.0 && !Foot.IonRippleBump && Foot.AngleRotatedSideways == 9.0f
 			&& Foot.AngleRotatedForwards == 9.0f;
 	}
 	FakeFoot Foot;
@@ -274,12 +275,12 @@ void TestUpdate()
 	// East: ring 15 stops it and sets the byte (2 * 2, so true); facing
 	// 0x3FFF is angle 0 (sin 0, cos 1); the direction (-1, 0) gives ahead
 	// -1 and side 0; the wave's slope 256 away on frame 5 is -0.06453.
-	Check("update: east stopped", east.Foot.SpeedPercentage == 0.0 && east.Foot.unknown_bool_6B4);
+	Check("update: east stopped", east.Foot.SpeedPercentage == 0.0 && east.Foot.IonRippleBump);
 	Check("update: east tilted forwards", east.Foot.AngleRotatedForwards == -0.4054643511772156f
 		&& east.Foot.AngleRotatedSideways == 0.0f);
 	// South: ring 0 does not stop it; the direction (0, 1) gives ahead 0
 	// and side 1 (no flip); the slope 512 away is 0.034344.
-	Check("update: south not stopped", south.Foot.SpeedPercentage == 1.0 && !south.Foot.unknown_bool_6B4);
+	Check("update: south not stopped", south.Foot.SpeedPercentage == 1.0 && !south.Foot.IonRippleBump);
 	Check("update: south tilted sideways", south.Foot.AngleRotatedSideways == 0.21579138934612274f
 		&& south.Foot.AngleRotatedForwards == 0.0f);
 	// North: the direction (0, -1); the side comes out 1 and turning it
@@ -289,7 +290,7 @@ void TestUpdate()
 	Check("update: 0xFF leaves it alone", corner.Untouched());
 	Check("update: a building kind is skipped", building.Untouched());
 	Check("update: an unread voxel is stopped, not tilted", unreadVoxel.Foot.SpeedPercentage == 0.0
-		&& unreadVoxel.Foot.unknown_bool_6B4 && unreadVoxel.Foot.AngleRotatedSideways == 9.0f
+		&& unreadVoxel.Foot.IonRippleBump && unreadVoxel.Foot.AngleRotatedSideways == 9.0f
 		&& unreadVoxel.Foot.AngleRotatedForwards == 9.0f);
 	Check("update: four cells away is not looked at", far.Untouched());
 	// Each foot within reach locked the frame once (east, unread, south,
@@ -302,10 +303,15 @@ void TestUpdate()
 	blast.Update();
 	Check("update: no beam, only older", blast.Lifetime == 7 && east.Foot.SpeedPercentage == 1.0 && ripple->LockLevel == 5);
 
-	// Changed: no frame, nothing read.
-	blast.DisableIonBeam = 0;
-	blast.Update();
-	Check("update: no frame 7, nothing done", blast.Lifetime == 8 && east.Foot.SpeedPercentage == 1.0);
+	// FIX IonUpdateNoRipples: no frame, nothing read (the executable reads
+	// through the null surface).
+	if constexpr (Fixes::Enabled) {
+		blast.DisableIonBeam = 0;
+		blast.Update();
+		Check("update: no frame 7, nothing done", blast.Lifetime == 8 && east.Foot.SpeedPercentage == 1.0);
+	} else {
+		blast.Lifetime = 8; // one frame older, as the update would leave it
+	}
 
 	// At 0x4F frames the blast goes.
 	int const count = IonBlastClass::Array.Count;
@@ -454,10 +460,14 @@ void TestDraw()
 		blast.Draw();
 		Check("draw: only at detail level 2", Changed(screen.Temp) == 0);
 		GameOptionsClass::Instance.DetailLevel = 2;
-		blast.Lifetime = 4;
-		blast.Draw();
-		Check("draw: no frame, nothing drawn (changed)", Changed(screen.Temp) == 0);
-		blast.Lifetime = 3;
+		// FIX IonDrawNoRipple: no frame, nothing drawn (the executable
+		// reads through the null surface).
+		if constexpr (Fixes::Enabled) {
+			blast.Lifetime = 4;
+			blast.Draw();
+			Check("draw: no frame, nothing drawn", Changed(screen.Temp) == 0);
+			blast.Lifetime = 3;
+		}
 	}
 	{
 		View const view(Point2D{-2000, 100});
@@ -467,15 +477,18 @@ void TestDraw()
 	{
 		// On screen at (300, 100): the top 28 rows of the picture are
 		// clipped off. Picture row 28 is screen row 0, whose ring point
-		// two rows up is off the surface (changed: kept); row 30 is
-		// screen row 2, which reads row 0.
-		View const view(Point2D{-300, 200});
-		Plant(ripple, 100, 50, 0xFF);
-		Plant(ripple, 100, 28, 1);
-		Plant(ripple, 100, 30, 1);
-		blast.Draw();
-		Check("draw: clipped at the top; the ring point above the surface kept",
-			Changed(screen.Temp) == 1 && PixelAt(screen.Temp, 144, 2) == Pattern(145, 0));
+		// two rows up is off the surface (kept with FIX
+		// IonDrawOutsideSurface; the executable reads whatever lies
+		// there); row 30 is screen row 2, which reads row 0.
+		if constexpr (Fixes::Enabled) {
+			View const view(Point2D{-300, 200});
+			Plant(ripple, 100, 50, 0xFF);
+			Plant(ripple, 100, 28, 1);
+			Plant(ripple, 100, 30, 1);
+			blast.Draw();
+			Check("draw: clipped at the top; the ring point above the surface kept",
+				Changed(screen.Temp) == 1 && PixelAt(screen.Temp, 144, 2) == Pattern(145, 0));
+		}
 	}
 	IonBlastClass::Free_Ripples();
 }

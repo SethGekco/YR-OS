@@ -56,9 +56,9 @@ void UnitClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 	// 0xB1CF98; 0x845904).
 	static void * const oreGather = MixFileClass::Retrieve("OREGATH.SHP", false); // 0x5B40B0
 
-	// Two points: `location` raised by +0x6B4 (a bool read as a signed
+	// Two points: `location` raised by +0x6B4 (the ripple, a signed
 	// byte), and the same lowered 14 pixels for a unit on a carryall.
-	Point2D const raised{location->X, location->Y - static_cast<signed char>(unknown_bool_6B4)}; // +0x6B4
+	Point2D const raised{location->X, location->Y - static_cast<signed char>(IonRippleBump)}; // +0x6B4
 	Point2D placed = raised;
 	if (IsOnCarryall) { // +0x424
 		placed.Y += 14;

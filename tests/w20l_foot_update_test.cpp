@@ -268,7 +268,7 @@ void Arm(Rig & r)
 	u.LastSightRange = 0;
 	u.LastSightHeight = 0;
 	u.unknown_bool_6B3 = true;
-	u.unknown_bool_6B4 = true;
+	u.IonRippleBump = true;
 	u.WalkedFramesSoFar = 0;
 	u.IsMoveSoundPlaying = false;
 	u.MoveSoundDelay = 0;
@@ -325,12 +325,12 @@ void TestDeadAfterTechno(Rig & r)
 	r.Unit.IsAlive = false;
 	Run(r);
 	Check("dead after TechnoClass's frame: nothing more (+0x6B3 kept, no Process, +0x6B4 kept)",
-		r.Unit.unknown_bool_6B3 && r.Loco.Processes == 0 && r.Unit.unknown_bool_6B4);
+		r.Unit.unknown_bool_6B3 && r.Loco.Processes == 0 && r.Unit.IonRippleBump);
 
 	Arm(r);
 	Run(r);
 	Check("a quiet frame: +0x6B3 and +0x6B4 cleared, Process once, nothing else",
-		!r.Unit.unknown_bool_6B3 && !r.Unit.unknown_bool_6B4 && r.Loco.Processes == 1 && r.Unit.DamagesReceived == 0
+		!r.Unit.unknown_bool_6B3 && !r.Unit.IonRippleBump && r.Loco.Processes == 1 && r.Unit.DamagesReceived == 0
 			&& r.Unit.Log.empty() && r.Unit.Scatters == 0 && r.Unit.WalkedFramesSoFar == 0 && !r.Unit.IsMoveSoundPlaying
 			&& r.Unit.MoveSoundDelay == 0);
 }
@@ -353,7 +353,7 @@ void TestRadiation(Rig & r)
 		&& r.Unit.LastDamageDistance == 0 && r.Unit.LastDamageWarhead == &r.Warhead
 		&& r.Unit.LastDamageAttacker == nullptr && !r.Unit.LastDamageIgnoredDefenses
 		&& r.Unit.LastDamagePreventedEscape && r.Unit.LastDamageHouse == nullptr);
-	Check("radiation: alive, the frame goes on", r.Loco.Processes == 1 && !r.Unit.unknown_bool_6B4);
+	Check("radiation: alive, the frame goes on", r.Loco.Processes == 1 && !r.Unit.IonRippleBump);
 
 	// The level is capped at RadLevelMax: 100 x 0.25 = 25.
 	Arm(r);
@@ -403,7 +403,7 @@ void TestRadiation(Rig & r)
 	r.Unit.DieOfDamage = true;
 	Run(r);
 	Check("radiation: a death ends the frame (+0x6B3 cleared before, no Process, +0x6B4 kept)",
-		r.Unit.DamagesReceived == 1 && !r.Unit.unknown_bool_6B3 && r.Loco.Processes == 0 && r.Unit.unknown_bool_6B4);
+		r.Unit.DamagesReceived == 1 && !r.Unit.unknown_bool_6B3 && r.Loco.Processes == 0 && r.Unit.IonRippleBump);
 	r.Unit.IsAlive = true;
 	cell.RadLevel = 0.0;
 }
@@ -632,7 +632,7 @@ void TestProcess(Rig & r)
 	Unsorted::CurrentFrame = 99;
 	Run(r);
 	Check("Process: a death ends the frame", r.Loco.Processes == 1 && r.Unit.WalkedFramesSoFar == 0
-		&& r.Unit.unknown_bool_6B4 && !r.Unit.IsMoveSoundPlaying);
+		&& r.Unit.IonRippleBump && !r.Unit.IsMoveSoundPlaying);
 	r.Unit.IsAlive = true;
 	r.Loco.Kill = nullptr;
 }
@@ -1119,7 +1119,7 @@ void TestEnd(Rig & r)
 		Arm(r);
 		r.Unit.ParasiteEatingMe = drone;
 		Run(r);
-		Check("parasite: no own half, nothing", probe->Updates == 1 && !r.Unit.unknown_bool_6B4);
+		Check("parasite: no own half, nothing", probe->Updates == 1 && !r.Unit.IonRippleBump);
 		r.Unit.ParasiteEatingMe = nullptr;
 	}
 }

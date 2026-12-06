@@ -12,6 +12,7 @@
 // VERIFIES 0x7BE4A0
 #include "movie/lcw.h"
 #include "movie/vqalibrary.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <cstring>
@@ -144,10 +145,18 @@ void TestMarkersAndGroups()
 	handle.GroupCount = 1;
 	VQA::FrameGroup(&handle, 3, &first, &last);
 	Check("group: one group", first == 0 && last == 40);
+	// With no groups the executable reads the word before the table.
+	unsigned short padded[4] = {77, 0, 10, 25};
+	handle.GroupStarts = padded + 1;
 	handle.GroupCount = 0;
 	first = -7;
+	last = -7;
 	VQA::FrameGroup(&handle, 3, &first, &last);
-	Check("group: none (changed): nothing stored", first == -7);
+	if constexpr (Fixes::Enabled) {
+		Check("group: none (fixed): nothing stored", first == -7 && last == -7);
+	} else {
+		Check("group: none: the word before, Frames", first == 77 && last == 40);
+	}
 }
 
 void TestDrawBuffer()

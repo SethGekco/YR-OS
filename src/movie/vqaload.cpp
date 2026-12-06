@@ -107,10 +107,13 @@ int ReadPointersCompressed(VQAHandle * handle, unsigned size)
 {
 	VQAFrameNode * const node = handle->FrameLoad;
 	unsigned const even = Even(size);
-	// Changed: compressed pointers bigger than the room are read before
-	// the buffer in the executable; they fail as a read here.
-	if (even > static_cast<unsigned>(handle->PointerSize)) {
-		return -4;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaPointersPastRoom: compressed pointers bigger than the
+		// room are read before the buffer in the executable; this fails
+		// as a read.
+		if (even > static_cast<unsigned>(handle->PointerSize)) {
+			return -4;
+		}
 	}
 	int const offset = handle->PointerSize - static_cast<int>(even); // +0x76C
 	unsigned char * const data = node->Data + offset;
@@ -130,10 +133,13 @@ int ReadPointersCompressed(VQAHandle * handle, unsigned size)
 int ReadCustom(VQAHandle * handle, VQAChunkSlot * slots, VQAChunkType const * types, unsigned index, bool frameTypes, unsigned size)
 {
 	VQAChunkSlot & slot = slots[index];
-	// Changed: a type without buffers (an MFCT interval of 0) is read
-	// through a null list in the executable; its chunks are skipped here.
-	if (slot.Buffers == nullptr || slot.Count <= 0) {
-		return Skip(handle, Even(size)) != 0 ? -6 : -1;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaCustomNoBuffers: a type without buffers (an MFCT
+		// interval of 0) is read through a null list in the executable;
+		// this skips its chunks.
+		if (slot.Buffers == nullptr || slot.Count <= 0) {
+			return Skip(handle, Even(size)) != 0 ? -6 : -1;
+		}
 	}
 	VQAChunkBuffer & buffer = slot.Buffers[slot.Next];
 	buffer.Size = static_cast<int>(size);
@@ -218,9 +224,14 @@ int VQA::LoadFrame(VQAHandle * handle, int flags)
 						bytes = fileSize - place;
 					}
 				}
-				// Changed: a fill past the cache's end (the executable
-				// writes there) is not made; the frame comes from the file.
-				if (known && bytes > 0 && handle->CacheRead >= 0 && handle->CacheRead + bytes <= handle->CacheSize) {
+				bool fits = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX VqaCacheFillPastEnd: the executable writes a fill
+					// past the cache's end; this makes none (the frame
+					// comes from the file).
+					fits = handle->CacheRead >= 0 && handle->CacheRead + bytes <= handle->CacheSize;
+				}
+				if (known && bytes > 0 && fits) {
 					if (handle->Config.StreamHandler != &CacheStream) {
 						SeekTo(handle, place);
 					}
@@ -230,10 +241,14 @@ int VQA::LoadFrame(VQAHandle * handle, int flags)
 					handle->CacheFill += bytes;
 				}
 			}
-			// Changed: a frame placed before the cache (offsets out of
-			// order) reads before it in the executable; it comes from the
-			// file here.
-			if (place >= handle->CacheStart && place < handle->CacheStart + handle->CacheFill) {
+			bool after = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX VqaCacheBeforeStart: a frame placed before the cache
+				// (offsets out of order) reads before it in the
+				// executable; this reads it from the file.
+				after = place >= handle->CacheStart;
+			}
+			if (after && place < handle->CacheStart + handle->CacheFill) {
 				handle->CacheRead = place - handle->CacheStart;
 				cached = true;
 				saved = handle->Config.StreamHandler;
@@ -425,8 +440,9 @@ int VQA::ReadFrame(VQAHandle * handle, int flags)
 					if (even > 12) {
 						return -4;
 					}
-					// Changed: a short chunk leaves stack bytes in the state
-					// in the executable; zeroes here.
+					// Modelling: a short chunk leaves stack bytes in the
+					// state in the executable (whatever lay there); zeroes
+					// here.
 					unsigned char state[12] = {};
 					if (Read(handle, state, even) != 0) {
 						return -4;
@@ -660,12 +676,20 @@ int VQA::SeekPrepare(VQAHandle * handle, int frame, int parts, bool audio, bool 
 	int preload = 0;
 	if ((config.OptionFlags & 1) != 0 && handle->AudioBuffer != nullptr) {
 		int const second = (handle->AudioBits >> 3) * handle->AudioChannels * handle->AudioRate;
-		// Changed: a frame rate of 0, or less than a byte of sound a frame,
-		// divides by zero in the executable; 1 here.
-		int const rate = config.Unknown30 != 0 ? config.Unknown30 : 1; // +0x70
+		int rate = config.Unknown30; // +0x70
+		if constexpr (Fixes::Enabled) {
+			// FIX VqaPreloadNoRate: a frame rate of 0, or less than a byte
+			// of sound a frame, divides by zero in the executable; this
+			// counts it as 1.
+			if (rate == 0) {
+				rate = 1;
+			}
+		}
 		int perFrame = second / rate;
-		if (perFrame == 0) {
-			perFrame = 1;
+		if constexpr (Fixes::Enabled) {
+			if (perFrame == 0) {
+				perFrame = 1;
+			}
 		}
 		preload = static_cast<int>(handle->AudioPreload); // +0x10E
 		if ((handle->HeaderFlags & 8) == 0 && preload == 0) {
@@ -880,10 +904,13 @@ int VQA::ReadCodebookCompressed(VQAHandle * handle, int size)
 {
 	VQACodebookNode * const codebook = handle->CodebookLoad; // +0x164
 	unsigned const even = Even(static_cast<unsigned>(size));
-	// Changed: a compressed codebook bigger than the buffer is read before
-	// it in the executable; it fails as a read here.
-	if (even > static_cast<unsigned>(handle->CodebookSize)) {
-		return -4;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaCodebookPastRoom: a compressed codebook bigger than the
+		// buffer is read before it in the executable; this fails as a
+		// read.
+		if (even > static_cast<unsigned>(handle->CodebookSize)) {
+			return -4;
+		}
 	}
 	int const offset = handle->CodebookSize - static_cast<int>(even); // +0x768: read to the buffer's end
 	unsigned char * const data = codebook->Data + offset;
@@ -910,9 +937,13 @@ int VQA::ReadCodebookPart(VQAHandle * handle, int size)
 	}
 	unsigned const room = static_cast<unsigned>(handle->CodebookSize) + 4;
 	unsigned const read = static_cast<unsigned>(handle->CodebookBytesRead);
-	// Changed: parts past the buffer's end are read there in the
-	// executable; they fail as a read here.
-	if (read > room || ReadInto(handle, codebook->Data + read, room - read, Even(static_cast<unsigned>(size))) != 0) {
+	bool past = false;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaCodebookPartsPastEnd: parts past the buffer's end are
+		// read there in the executable; this fails as a read.
+		past = read > room;
+	}
+	if (past || ReadInto(handle, codebook->Data + read, room - read, Even(static_cast<unsigned>(size))) != 0) {
 		return -4;
 	}
 	handle->CodebookBytesRead += size;
@@ -956,9 +987,13 @@ int VQA::ReadCodebookPartCompressed(VQAHandle * handle, int size)
 	}
 	unsigned const room = static_cast<unsigned>(handle->CodebookSize) + 4;
 	long long const at = static_cast<long long>(codebook->Offset) + handle->CodebookBytesRead;
-	// Changed: parts outside the buffer are read there in the executable;
-	// they fail as a read here.
-	if (at < 0 || at > room || ReadInto(handle, codebook->Data + at, room - static_cast<unsigned>(at), even) != 0) {
+	bool outside = false;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaCodebookPartsPastEnd, as above, for parts outside the
+		// buffer.
+		outside = at < 0 || at > room;
+	}
+	if (outside || ReadInto(handle, codebook->Data + at, room - static_cast<unsigned>(at), even) != 0) {
 		return -4;
 	}
 	handle->CodebookBytesRead += size;
@@ -977,8 +1012,14 @@ int VQA::ReadCodebookPartCompressed(VQAHandle * handle, int size)
 	handle->CodebookLoad = codebook->Next;
 	if (handle->HeaderVersion < 3) {
 		long long const mark = static_cast<long long>(handle->CodebookExpected) + codebook->Offset + 1;
-		// Changed: the end mark is only written inside the buffer.
-		if (mark >= 0 && mark < room) {
+		bool inside = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX VqaCodebookMarkOutside: the executable writes the end
+			// mark wherever the sizes put it; this writes it only inside
+			// the buffer.
+			inside = mark >= 0 && mark < room;
+		}
+		if (inside) {
 			codebook->Data[mark] = 0x80;
 		}
 	}
@@ -990,10 +1031,12 @@ int VQA::ReadPaletteCompressed(VQAHandle * handle, int size)
 {
 	VQAFrameNode * const node = handle->FrameLoad; // +0x170
 	unsigned const even = Even(static_cast<unsigned>(size));
-	// Changed: a compressed palette bigger than the room is read before
-	// it in the executable; it fails as a read here.
-	if (even > static_cast<unsigned>(handle->PaletteRoom)) {
-		return -4;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaPalettePastRoom: a compressed palette bigger than the
+		// room is read before it in the executable; this fails as a read.
+		if (even > static_cast<unsigned>(handle->PaletteRoom)) {
+			return -4;
+		}
 	}
 	int const offset = handle->PaletteRoom - static_cast<int>(even); // +0x770: read to the room's end
 	unsigned char * const data = node->Palette + offset;

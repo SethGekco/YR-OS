@@ -1,5 +1,7 @@
 #include "runtime/lzo.h"
 
+#include "runtime/fixes.h"
+
 #include <cstring>
 
 namespace LZO {
@@ -251,20 +253,25 @@ int lzo1x_decompress(unsigned char const * in, unsigned int length, unsigned cha
 	unsigned char const * ip = in;
 	unsigned char const * const ipEnd = in + length;
 	unsigned char * op = out;
-	unsigned char * const opEnd = out + *outLength; // see the header
+	// FIX LzoDamagedStream: the executable trusts the stream: it reads
+	// and writes as the codes say, past its `length` bytes, past the room
+	// and before `out` for a damaged one (undefined). This stops there and
+	// answers -1, `*outLength` as given being the room (the executable
+	// never reads it).
+	constexpr bool Guarded = Fixes::Enabled;
+	unsigned char * const opEnd = Guarded ? out + *outLength : nullptr;
 	*outLength = 0;
 
-	// The guards the executable does not have: input left to read, and
-	// room for output.
+	// The guards: input left to read, and room for output.
 	bool damaged = false;
 	auto readable = [&](unsigned long count) {
-		if (static_cast<unsigned long>(ipEnd - ip) < count) {
+		if (Guarded && static_cast<unsigned long>(ipEnd - ip) < count) {
 			damaged = true;
 		}
 		return !damaged;
 	};
 	auto writable = [&](unsigned long count) {
-		if (static_cast<unsigned long>(opEnd - op) < count) {
+		if (Guarded && static_cast<unsigned long>(opEnd - op) < count) {
 			damaged = true;
 		}
 		return !damaged;
@@ -289,7 +296,7 @@ int lzo1x_decompress(unsigned char const * in, unsigned int length, unsigned cha
 	// `count` bytes copied from `from` (a match: it may overlap the
 	// output; byte by byte as the executable does).
 	auto copyMatch = [&](unsigned char const * from, unsigned long count) {
-		if (from < out || !writable(count)) {
+		if ((Guarded && from < out) || !writable(count)) {
 			damaged = true;
 			return false;
 		}
@@ -357,7 +364,7 @@ int lzo1x_decompress(unsigned char const * in, unsigned int length, unsigned cha
 				return stop();
 			}
 			unsigned long const back = 0x801 + (t >> 2) + (static_cast<unsigned long>(*ip++) << 2);
-			if (static_cast<unsigned long>(op - out) < back || !copyMatch(op - back, 3)) {
+			if (Guarded && static_cast<unsigned long>(op - out) < back || !copyMatch(op - back, 3)) {
 				return stop();
 			}
 			next = Next::MatchDone;
@@ -372,7 +379,7 @@ int lzo1x_decompress(unsigned char const * in, unsigned int length, unsigned cha
 					return stop();
 				}
 				unsigned long const back = 1 + ((t >> 2) & 7) + (static_cast<unsigned long>(*ip++) << 3);
-				if (static_cast<unsigned long>(op - out) < back) {
+				if (Guarded && static_cast<unsigned long>(op - out) < back) {
 					return stop();
 				}
 				from = op - back;
@@ -388,7 +395,7 @@ int lzo1x_decompress(unsigned char const * in, unsigned int length, unsigned cha
 				}
 				unsigned long const back = 1 + (ip[0] >> 2) + (static_cast<unsigned long>(ip[1]) << 6);
 				ip += 2;
-				if (static_cast<unsigned long>(op - out) < back) {
+				if (Guarded && static_cast<unsigned long>(op - out) < back) {
 					return stop();
 				}
 				from = op - back;
@@ -411,7 +418,7 @@ int lzo1x_decompress(unsigned char const * in, unsigned int length, unsigned cha
 					return ip != ipEnd ? -1 : 0;
 				}
 				back += 0x4000;
-				if (static_cast<unsigned long>(op - out) < back) {
+				if (Guarded && static_cast<unsigned long>(op - out) < back) {
 					return stop();
 				}
 				from = op - back;
@@ -423,7 +430,7 @@ int lzo1x_decompress(unsigned char const * in, unsigned int length, unsigned cha
 					return stop();
 				}
 				unsigned long const back = 1 + (t >> 2) + (static_cast<unsigned long>(*ip++) << 2);
-				if (static_cast<unsigned long>(op - out) < back) {
+				if (Guarded && static_cast<unsigned long>(op - out) < back) {
 					return stop();
 				}
 				from = op - back;

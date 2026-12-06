@@ -295,8 +295,9 @@ int VQA::Open(char const * name, VQAConfig * config, VQAHandle ** result)
 				fileSize = 0;
 			}
 			handle->CacheSize = LargestMarkerSpan(handle, fileSize); // 0x7C3860
-			// Changed: the executable leaves the limit unset for a memory
-			// handler that ignores command 6; no limit (-1) here.
+			// Modelling: the executable leaves the limit unset (whatever
+			// lay on the stack) for a memory handler that ignores command
+			// 6; no limit (-1) here.
 			int limit = -1;
 			own.MemoryHandler(handle, 6, &limit, 0);
 			if (limit < 0) {
@@ -474,10 +475,13 @@ int VQA::AllocBuffers(VQAHandle * handle, int)
 		} else {
 			int count = 0;
 			if (config.Unknown48 > 1) {
-				// Changed: the executable divides by zero for a movie
-				// without codebook parts and CINF; one part here.
-				if (parts == 0) {
-					parts = 1;
+				if constexpr (Fixes::Enabled) {
+					// FIX VqaAllocNoParts: the executable divides by zero
+					// for a movie without codebook parts and CINF; this
+					// counts one part.
+					if (parts == 0) {
+						parts = 1;
+					}
 				}
 				count = (config.Unknown48 - 2) / parts + 1;
 				if ((config.OptionFlags & 0x20) != 0) {
@@ -573,10 +577,10 @@ int VQA::AllocBuffers(VQAHandle * handle, int)
 	handle->CodebookCurrent = handle->CodebookNodes; // +0x168
 	handle->CodebookSize -= 4;
 	handle->PaletteRoom = 0x3FC; // +0x770
-	int const across = handle->BlockWidth != 0 ? handle->ImageWidth / handle->BlockWidth : 0;
-	int const down = handle->BlockHeight != 0 ? handle->ImageHeight / handle->BlockHeight : 0;
-	// Changed: a zero block size divides by zero in the executable; no
-	// blocks here.
+	// FIX VqaZeroBlockSize: a zero block size divides by zero in the
+	// executable; this makes no blocks.
+	int const across = !Fixes::Enabled || handle->BlockWidth != 0 ? handle->ImageWidth / handle->BlockWidth : 0;
+	int const down = !Fixes::Enabled || handle->BlockHeight != 0 ? handle->ImageHeight / handle->BlockHeight : 0;
 	handle->SharedPointerSize = static_cast<int>(static_cast<unsigned>(across * down * 2 + 4) & ~3u); // +0x778
 	unsigned pointers;
 	if (handle->MaxPointerSize == 0) { // +0xFE
@@ -647,13 +651,12 @@ int VQA::AllocBuffers(VQAHandle * handle, int)
 		unsigned const slot = static_cast<unsigned>(config.Unknown5C); // +0x9C
 		if (config.Unknown58 == -1) { // +0x98: a second and a half, whole slots
 			unsigned const second = handle->AudioBytesPerSecond;
-			// Changed: a zero slot size divides by zero in the executable;
-			// no sound buffer here (the -0x12 below).
-			config.Unknown58 = slot != 0 ? static_cast<int>(((second >> 1) + second) / slot * slot) : 0;
+			// FIX VqaZeroSlotSize: a zero slot size divides by zero in
+			// the executable (here and below); this makes no sound buffer
+			// (the -0x12 below).
+			config.Unknown58 = !Fixes::Enabled || slot != 0 ? static_cast<int>(((second >> 1) + second) / slot * slot) : 0;
 		}
-		// Changed: a zero slot size divides by zero below in the
-		// executable; no sound buffer here either.
-		if (config.Unknown58 <= 0 || slot == 0) {
+		if (config.Unknown58 <= 0 || (Fixes::Enabled && slot == 0)) {
 			FreeBuffers(handle);
 			return -0x12;
 		}
@@ -681,9 +684,9 @@ int VQA::AllocBuffers(VQAHandle * handle, int)
 		}
 		std::memset(handle->AudioSlotPlays, 0, handle->AudioSlots * 2);
 		// A frame's sound and some: twice a frame's bytes and 100.
-		// Changed: a header without a frame rate divides by zero in the
-		// executable; one frame a second here.
-		unsigned const rate = handle->HeaderRate != 0 ? handle->HeaderRate : 1;
+		// FIX VqaChunkRoomNoRate: a header without a frame rate divides by
+		// zero in the executable; this counts one frame a second.
+		unsigned const rate = !Fixes::Enabled || handle->HeaderRate != 0 ? handle->HeaderRate : 1;
 		handle->AudioChunkRoom = handle->AudioBytesPerSecond / rate * 2 + 0x64; // +0x7B4
 		handle->AudioChunk = static_cast<unsigned char *>(Allocate(handle, static_cast<int>(handle->AudioChunkRoom), static_cast<int>(handle->AudioChunkRoom))); // +0x7A8
 		if (handle->AudioChunk == nullptr) {
@@ -711,37 +714,54 @@ int VQA::AllocBuffers(VQAHandle * handle, int)
 // gamemd 0x7BDF80 VQA::FreeBuffers(VQAHandle *) (?)
 void VQA::FreeBuffers(VQAHandle * handle)
 {
-	// Changed: each pointer is cleared once its block is freed (the
-	// executable leaves most of them set, and VQA::Open's failure path
-	// frees a second time through VQA::Close).
+	// The blocks are freed and their pointers left set, but for the shared
+	// pointers and codebook.
+	// FIX VqaFreeClears: VQA::Open's failure path frees each block a
+	// second time through VQA::Close in the executable; this clears each
+	// pointer once its block is freed.
+	constexpr bool Clear = Fixes::Enabled;
 	VQAConfig const & config = handle->Config;
 	if (handle->Cache != nullptr) { // +0x6F4
 		Free(handle, handle->Cache, handle->CacheSize);
-		handle->Cache = nullptr;
+		if (Clear) {
+			handle->Cache = nullptr;
+		}
 	}
 	if (handle->FrameOffsets != nullptr) { // +0x764
 		Free(handle, handle->FrameOffsets, static_cast<int>(handle->HeaderFrames) * 4);
-		handle->FrameOffsets = nullptr;
+		if (Clear) {
+			handle->FrameOffsets = nullptr;
+		}
 	}
 	if (config.Unknown54 == nullptr && handle->AudioBuffer != nullptr) { // +0x94, +0x78C
 		Free(handle, handle->AudioBuffer, config.Unknown58);
-		handle->AudioBuffer = nullptr;
+		if (Clear) {
+			handle->AudioBuffer = nullptr;
+		}
 	}
 	if (handle->AudioSlotFull != nullptr) { // +0x794
 		Free(handle, handle->AudioSlotFull, static_cast<int>(handle->AudioSlots));
-		handle->AudioSlotFull = nullptr;
+		if (Clear) {
+			handle->AudioSlotFull = nullptr;
+		}
 	}
 	if (handle->AudioSlotPlays != nullptr) { // +0x798
 		Free(handle, handle->AudioSlotPlays, static_cast<int>(handle->AudioSlots) * 2);
-		handle->AudioSlotPlays = nullptr;
+		if (Clear) {
+			handle->AudioSlotPlays = nullptr;
+		}
 	}
 	if (handle->AudioChunk != nullptr) { // +0x7A8
 		Free(handle, handle->AudioChunk, static_cast<int>(handle->AudioChunkRoom));
-		handle->AudioChunk = nullptr;
+		if (Clear) {
+			handle->AudioChunk = nullptr;
+		}
 	}
 	if (handle->AudioSilence != nullptr) { // +0x7B8
 		Free(handle, handle->AudioSilence, config.Unknown5C);
-		handle->AudioSilence = nullptr;
+		if (Clear) {
+			handle->AudioSilence = nullptr;
+		}
 	}
 	// The ring sizes grow by 4 for every buffer freed (the executable adds
 	// the 4 back inside the loop), so the unlock sizes after the first are
@@ -754,10 +774,12 @@ void VQA::FreeBuffers(VQAHandle * handle)
 		Free(handle, frame, static_cast<int>(sizeof(VQAFrameNode)) + handle->PointerSize + handle->PaletteRoom);
 		frame = next;
 	}
-	handle->FrameNodes = nullptr;
-	handle->FrameLoad = nullptr;
-	handle->DrawNode = nullptr;
-	handle->Presented = nullptr;
+	if (Clear) {
+		handle->FrameNodes = nullptr;
+		handle->FrameLoad = nullptr;
+		handle->DrawNode = nullptr;
+		handle->Presented = nullptr;
+	}
 	if ((handle->AllocFlags & 2) != 0 && handle->SharedPointers != nullptr) { // +0x154, +0x6E8
 		Free(handle, handle->SharedPointers, handle->SharedPointerSize);
 		handle->SharedPointers = nullptr;
@@ -769,21 +791,27 @@ void VQA::FreeBuffers(VQAHandle * handle)
 		Free(handle, codebook, static_cast<int>(sizeof(VQACodebookNode)) + handle->CodebookSize);
 		codebook = next;
 	}
-	handle->CodebookNodes = nullptr;
-	handle->CodebookLoad = nullptr;
-	handle->CodebookCurrent = nullptr;
-	handle->CodebookDrawn = nullptr;
+	if (Clear) {
+		handle->CodebookNodes = nullptr;
+		handle->CodebookLoad = nullptr;
+		handle->CodebookCurrent = nullptr;
+		handle->CodebookDrawn = nullptr;
+	}
 	if ((handle->AllocFlags & 1) != 0 && handle->SharedCodebook != nullptr) { // +0x6F0
 		Free(handle, handle->SharedCodebook, handle->SharedCodebookSize);
 		handle->SharedCodebook = nullptr;
 	}
 	if (handle->GroupStarts != nullptr) { // +0x760
 		Free(handle, handle->GroupStarts, handle->GroupCount * 2);
-		handle->GroupStarts = nullptr;
+		if (Clear) {
+			handle->GroupStarts = nullptr;
+		}
 	}
 	if (handle->CodebookInfo != nullptr) { // +0x754
 		Free(handle, handle->CodebookInfo, handle->CodebookInfoCount * 6);
-		handle->CodebookInfo = nullptr;
+		if (Clear) {
+			handle->CodebookInfo = nullptr;
+		}
 	}
 	// The custom chunk buffers: per type its data (the stride rounded up,
 	// times the buffers) and its buffer list.
@@ -791,8 +819,13 @@ void VQA::FreeBuffers(VQAHandle * handle)
 		for (unsigned i = 0; i < count; ++i) {
 			VQAChunkSlot & slot = slots[i];
 			VQAChunkBuffer * const buffers = slot.Buffers;
-			if (buffers == nullptr) {
-				continue;
+			if constexpr (Fixes::Enabled) {
+				// FIX VqaFreeNoBuffers: the executable reads the first
+				// buffer's data through a type's null list; this passes
+				// over the type.
+				if (buffers == nullptr) {
+					continue;
+				}
 			}
 			if (buffers[0].Data != nullptr) {
 				unsigned const stride = frameTypes ? types[i].Value8 : types[i].Value4;
@@ -802,42 +835,60 @@ void VQA::FreeBuffers(VQAHandle * handle)
 		}
 	};
 	unsigned const streamTypes = handle->StreamTypeCount; // +0x73C
-	if (handle->StreamSlots != nullptr) { // +0x748
+	// The slots are walked for the count unchecked.
+	// FIX VqaFreeNoSlots: the executable walks a null slot list when the
+	// count is set; this walks only a list there is.
+	if (!Fixes::Enabled || handle->StreamSlots != nullptr) {
 		freeSlots(handle->StreamSlots, handle->StreamTypes, streamTypes, false);
+	}
+	if (handle->StreamSlots != nullptr) { // +0x748
 		Free(handle, handle->StreamSlots, static_cast<int>(sizeof(VQAChunkSlot) * streamTypes));
-		handle->StreamSlots = nullptr;
+		if (Clear) {
+			handle->StreamSlots = nullptr;
+		}
 	}
 	if (handle->StreamTypes != nullptr) { // +0x744
 		Free(handle, handle->StreamTypes, static_cast<int>(streamTypes * 16));
-		handle->StreamTypes = nullptr;
+		if (Clear) {
+			handle->StreamTypes = nullptr;
+		}
 	}
 	unsigned const chunkTypes = handle->ChunkTypeCount; // +0x724
-	if (handle->ChunkSlots != nullptr) { // +0x738
+	if (!Fixes::Enabled || handle->ChunkSlots != nullptr) { // FIX VqaFreeNoSlots, as above
 		freeSlots(handle->ChunkSlots, handle->ChunkTypes, chunkTypes, true);
+	}
+	if (handle->ChunkSlots != nullptr) { // +0x738
 		Free(handle, handle->ChunkSlots, static_cast<int>(sizeof(VQAChunkSlot) * chunkTypes));
-		handle->ChunkSlots = nullptr;
+		if (Clear) {
+			handle->ChunkSlots = nullptr;
+		}
 	}
 	if (handle->ChunkTypes != nullptr) { // +0x734
 		Free(handle, handle->ChunkTypes, static_cast<int>(chunkTypes * 16));
-		handle->ChunkTypes = nullptr;
+		if (Clear) {
+			handle->ChunkTypes = nullptr;
+		}
 	}
 	if (handle->ChunkFrames != nullptr) { // +0x730
 		Free(handle, handle->ChunkFrames, static_cast<int>(handle->ChunkFrameCount * 0x18));
-		handle->ChunkFrames = nullptr;
+		if (Clear) {
+			handle->ChunkFrames = nullptr;
+		}
 	}
 	if (handle->Markers != nullptr) { // +0x71C
 		Free(handle, handle->Markers, handle->MarkerCount * 4);
-		handle->Markers = nullptr;
+		if (Clear) {
+			handle->Markers = nullptr;
+		}
 	}
 }
 
 // gamemd 0x7BE670 VQA::SetupBlocks(VQAHandle *) (?)
 int VQA::SetupBlocks(VQAHandle * handle)
 {
-	// Changed: a zero block size divides by zero in the executable; no
-	// blocks here.
-	handle->BlocksAcross = handle->BlockWidth != 0 ? handle->ImageWidth / handle->BlockWidth : 0;   // +0x6C4
-	handle->BlocksDown = handle->BlockHeight != 0 ? handle->ImageHeight / handle->BlockHeight : 0;  // +0x6C8
+	// FIX VqaZeroBlockSize, as in AllocBuffers.
+	handle->BlocksAcross = !Fixes::Enabled || handle->BlockWidth != 0 ? handle->ImageWidth / handle->BlockWidth : 0;   // +0x6C4
+	handle->BlocksDown = !Fixes::Enabled || handle->BlockHeight != 0 ? handle->ImageHeight / handle->BlockHeight : 0;  // +0x6C8
 	handle->BlockCount = handle->BlocksAcross * handle->BlocksDown; // +0x6CC
 	handle->Drawer1 = &NoDrawer; // 0x7BF220
 	handle->Drawer2 = &NoDrawer;

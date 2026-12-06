@@ -290,9 +290,9 @@ short AdpcmStep(unsigned nibble, AdpcmStateTag * state);
 // Changed flags cleared (EffectLevels first, then MusicLevels and the rest
 // in the same order). Named by behavior.
 //
-// Changed: the executable reads the eight pointers unchecked (the start
-// points them at their sets before any device runs); a null one, as here
-// before the unconverted start, is passed over.
+// The eight pointers are read unchecked (the start points them at their
+// sets before any device runs); FIX MixRoundNoLevels passes over a null
+// one.
 void MixRound(AudioDeviceTag * device);
 
 // (?) The sound thread Open starts (`block` is ThreadBlock). Until Close

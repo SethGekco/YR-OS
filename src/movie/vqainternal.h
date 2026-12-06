@@ -5,6 +5,7 @@
 // calls the executable repeats inline everywhere.
 
 #include "movie/vqalibrary.h"
+#include "runtime/fixes.h"
 
 #include <cstring>
 #include <vector>
@@ -55,21 +56,27 @@ inline int SeekTo(VQAHandle * handle, int place)
 	return Stream(handle, 7, nullptr, place);
 }
 
-// A read into a buffer of `room` bytes. Changed: the executable reads
-// whatever the chunk says, past the buffer's end; a chunk bigger than the
-// room fails here as a read does.
+// A read into a buffer of `room` bytes: whatever the chunk says, past the
+// buffer's end.
 inline int ReadInto(VQAHandle * handle, void * buffer, unsigned room, unsigned size)
 {
-	if (size > room) {
-		return 1;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaReadPastBuffer: the executable reads a chunk bigger than
+		// the room past the buffer's end; this fails as a read does.
+		if (size > room) {
+			return 1;
+		}
+	} else {
+		(void)room;
 	}
 	return Read(handle, buffer, size);
 }
 
 // A read into a fixed region of the handle (the LINH, MFCH, MSCH, CINH,
-// PINH and CLIP headers). Changed: the executable reads the whole chunk
-// over the fields that follow the region; the bytes past `room` are read
-// and dropped here (bytes the chunk does not have stay as they were).
+// PINH and CLIP headers). Modelling: the executable reads the whole chunk
+// over the fields that follow the region, which are not laid out as the
+// executable's here; the bytes past `room` are read and dropped (bytes
+// the chunk does not have stay as they were).
 inline int ReadRegion(VQAHandle * handle, void * region, unsigned room, unsigned size)
 {
 	if (size <= room) {
@@ -144,12 +151,18 @@ inline bool StartsMarker(VQAHandle const * handle, int frame)
 }
 
 // The clock time (60ths of a second) at which `frame` shows, at the
-// configuration's clock rate (Config.Unknown34, +0x74). Changed: a rate
-// of 0 (a header without a frame rate) divides by zero in the executable;
-// it counts as 1 here.
+// configuration's clock rate (Config.Unknown34, +0x74); a rate of 0 (a
+// header without a frame rate) divides by zero.
 inline int FrameTime(VQAHandle const * handle, int frame)
 {
-	int const rate = handle->Config.Unknown34 != 0 ? handle->Config.Unknown34 : 1;
+	int rate = handle->Config.Unknown34;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaFrameTimeNoRate: the executable divides by a rate of 0;
+		// this counts it as 1.
+		if (rate == 0) {
+			rate = 1;
+		}
+	}
 	return frame * 60 / rate;
 }
 
@@ -159,9 +172,10 @@ inline void * Event(VQAHandle * handle, int command, void * data, int size)
 }
 
 // `size` bytes of palette become the handle's (+0x1C4, its size +0x1C0),
-// new for the presenters (DrawFlags2 1). Changed: the executable copies
-// whatever size the chunk had over the fields after the palette; at most
-// 0x300 bytes are copied here.
+// new for the presenters (DrawFlags2 1). Modelling: the executable copies
+// whatever size the chunk had over the fields after the palette, which
+// are not laid out as the executable's here; at most 0x300 bytes are
+// copied.
 inline void TakePalette(VQAHandle * handle, unsigned char const * palette, int size)
 {
 	unsigned const bytes = size < 0 ? 0u : static_cast<unsigned>(size);

@@ -5059,10 +5059,10 @@ tests passing in both builds.
   IsRadarVisible's null Owner and CurrentPlayer, RadarTrackingUpdate's
   null radar surface (tests reach Update without one), SlopeDepthShape's
   slope above 4. The VQA readers' bounded chunk reads (`vqainternal.h`
-  ReadInto, ReadRegion, TakePalette, marked "Changed:") stay: an oversized
-  header chunk overruns the 32-bit VQAHandle's fields, which needs a 32-bit
-  image of the handle, and only malformed files reach it; they join the
-  old deliberate changes still to audit.
+  ReadInto, ReadRegion, TakePalette) were audited 12-06: ReadInto's bound
+  is FIX VqaReadPastBuffer; ReadRegion and TakePalette are "Modelling:"
+  (an oversized header chunk overruns the 32-bit VQAHandle's fields,
+  which needs a 32-bit image of the handle).
 - Left as they are: GetItemIndex (vector template) shifts the unsigned
   byte distance, so a pointer below Items answers 0x40000000 - k (no
   caller passes one); Close_Volume (0x4799B0) and Close_VWin32 (0x47A6D0)
@@ -5294,7 +5294,17 @@ headers (absent; downloads need the owner's OK).
   executable does; Volume_Label lacks the serial number and file-system
   name; w23w_flow_init/leaves crash in a Wine DLL under the fake process
   handle; binary COM for WOLAPI and the Application object; the x87 chop
-  model; the 443 old deliberate changes to audit.
+  model.
+- The old deliberate changes (comments saying "Changed:") were audited
+  12-06: each one that a mod or a damaged file could see is now the
+  executable's behavior in the default build (faults, leaks, overruns,
+  divides by zero) with the guard under Fixes (55 new FIXES.md
+  rows: house loading, WAV reading, the sound mixer, LZO and LCW, themes,
+  the ion blast, shroud and fog blits, IPX, the starting units, the VQA
+  player); the rest are commented "Modelling:" (layout or memory no mod
+  can see). The tests check both builds; the cases the executable faults
+  on run only with the fixes. `IonRippleBump` (FootClass +0x6B4, was
+  unknown_bool_6B4) is the ion blast's signed draw offset.
 
 ## Naming
 

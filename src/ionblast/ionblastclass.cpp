@@ -11,6 +11,7 @@
 #include "graphics/zbuffer.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
@@ -54,9 +55,14 @@ void Strike(CoordStruct const & location)
 	MapClass & map = MapClass::Instance; // 0x87F7E8
 	CellClass const * const cell = map.GetTargetCell(Point2D{location.X, location.Y}); // 0x565730
 	if (cell->Land == LandType::Water) { // +0xEC
-		// The last of rules' SplashList (+0xBC0). Changed: an empty list
-		// makes no splash (the original reads the entry before the first).
-		if (rules->SplashList.Count > 0) {
+		// The last of rules' SplashList (+0xBC0).
+		bool splash = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX IonSplashEmptyList: the executable reads the entry
+			// before the first of an empty list; this makes no splash.
+			splash = rules->SplashList.Count > 0;
+		}
+		if (splash) {
 			GameNew<AnimClass>(rules->SplashList.Items[rules->SplashList.Count - 1], raised, 0, 1, 0x600u, 0, false);
 		}
 	} else {
@@ -158,11 +164,14 @@ void Shove(IonBlastClass const & blast, Point2D const & blastClient)
 				if (distance >= 0x100) {
 					continue;
 				}
-				// Changed: without the ripple frames (never made, or freed)
-				// nothing is read; the original reads through a null surface.
 				BSurface * const ripple = IonBlastClass::Ripples[blast.Lifetime];
-				if (ripple == nullptr) {
-					continue;
+				if constexpr (Fixes::Enabled) {
+					// FIX IonUpdateNoRipples: without the ripple frames
+					// (never made, or freed) the executable reads through
+					// a null surface; this reads nothing.
+					if (ripple == nullptr) {
+						continue;
+					}
 				}
 				// Quirk: the frame is locked (slot 23) and never unlocked.
 				auto const * const ring = static_cast<signed char const *>(ripple->Lock(distance + 0x100, 0x80));
@@ -170,16 +179,21 @@ void Shove(IonBlastClass const & blast, Point2D const & blastClient)
 					unit.SetSpeedPercentage(0.0); // slot 337
 					Point2D point;
 					IonBlastClass::RingOffset(&point, *ring);
-					// Changed: the original stores the byte twice the Y; the
-					// field is a bool here, so it holds whether that byte is
-					// not zero (a later CRC sees 1 for it).
-					unit.unknown_bool_6B4 = static_cast<unsigned char>(point.Y << 1) != 0; // +0x6B4
+					// The low byte of twice the Y: the pixels the drawing
+					// raises the unit by.
+					unit.IonRippleBump = static_cast<signed char>(point.Y << 1); // +0x6B4
 				}
 				// A vehicle or soldier with a voxel that was read (VoxLib's
-				// Initialized clear). Changed: a missing type is skipped (the
-				// original reads through it).
+				// Initialized clear).
 				TechnoTypeClass const * const type = unit.GetTechnoType(); // slot 33
-				if (type == nullptr || type->MainVoxel.VXL == nullptr || type->MainVoxel.VXL->Initialized) { // +0xB0
+				if constexpr (Fixes::Enabled) {
+					// FIX IonUpdateNoType: the executable reads a missing
+					// type's voxel through the null pointer; this skips it.
+					if (type == nullptr) {
+						continue;
+					}
+				}
+				if (type->MainVoxel.VXL == nullptr || type->MainVoxel.VXL->Initialized) { // +0xB0
 					continue;
 				}
 				if (*ring < 0) {
@@ -275,12 +289,15 @@ void IonBlastClass::Init_Ripples()
 	for (int frame = 0; frame < 80; ++frame) {
 		// operator new(0x20) and the inline constructor: 512 x 256 pixels
 		// of one byte, a block of its own (Buffer 0x43AD00 with 0x20000
-		// bytes). Changed: a failed allocation stops here (the original
-		// goes on through the null surface).
+		// bytes).
 		BSurface * const picture = new (std::nothrow) BSurface(0x200, 0x100, 1, nullptr);
 		Ripples[frame] = picture;
-		if (picture == nullptr) {
-			return;
+		if constexpr (Fixes::Enabled) {
+			// FIX IonRipplesNoMemory: the executable goes on through the
+			// null surface of a failed allocation; this stops here.
+			if (picture == nullptr) {
+				return;
+			}
 		}
 		picture->Fill(0xFFFFFFFFu);                                                // slot 6
 		auto * const centre = static_cast<unsigned char *>(picture->Lock(0, 0)) + 0x10100; // slot 23; pixel (256, 128)
@@ -334,10 +351,13 @@ void IonBlastClass::Draw()
 	if (!TacticalClass::Instance->CoordsToClient(&Location, &client)) {
 		return;
 	}
-	// Changed: a frame past the 80, or without its picture, draws nothing
-	// (the original reads past the table or through a null surface).
-	if (Lifetime < 0 || Lifetime >= 80 || Ripples[Lifetime] == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX IonDrawNoRipple: the executable reads past the table for a
+		// frame past the 80, or through a null surface without its
+		// picture; this draws nothing then.
+		if (Lifetime < 0 || Lifetime >= 80 || Ripples[Lifetime] == nullptr) {
+			return;
+		}
 	}
 	Surface * const target = DSurface::Temp; // 0x887314
 	BSurface * const ripple = Ripples[Lifetime];
@@ -364,15 +384,19 @@ void IonBlastClass::Draw()
 	auto * depthRow = static_cast<unsigned short *>(depthBuffer.GetBuffer(0, destRect.Y)); // 0x7BD130
 	int const width = sourceRect.Width;
 	int const height = sourceRect.Height;
-	// Changed: a pixel whose ring point lies outside the surface keeps its
-	// colour (the original reads whatever is there). The surface starts
-	// at the clip's corner plus the rectangle's, less its rows and pixels.
+	// A pixel takes the colour at its ring point, wherever that lies.
+	// FIX IonDrawOutsideSurface: the executable reads whatever is there
+	// when the point lies outside the surface; this keeps the pixel's
+	// colour then. The surface starts at the clip's corner plus the
+	// rectangle's, less its rows and pixels.
 	char const * const surfaceStart = static_cast<char *>(destPixels)
 		- static_cast<std::ptrdiff_t>(view.Y + destRect.Y) * pitch - static_cast<std::ptrdiff_t>(view.X + destRect.X) * 2;
-	char const * const surfaceEnd = surfaceStart + static_cast<std::ptrdiff_t>(pitch) * target->GetHeight();
+	char const * const surfaceEnd = Fixes::Enabled
+		? surfaceStart + static_cast<std::ptrdiff_t>(pitch) * target->GetHeight()
+		: nullptr;
 	auto const bend = [&](char * pixel, int number) {
 		char const * const from = pixel + static_cast<std::ptrdiff_t>(PixelOffsets[number]) * 2;
-		if (from >= surfaceStart && from + 2 <= surfaceEnd) {
+		if (!Fixes::Enabled || (from >= surfaceStart && from + 2 <= surfaceEnd)) {
 			*reinterpret_cast<unsigned short *>(pixel) = *reinterpret_cast<unsigned short const *>(from);
 		}
 	};

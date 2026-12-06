@@ -39,10 +39,10 @@ int lzo1x_1_do_compress(unsigned char const * in, unsigned int length, unsigned 
 // exactly at `length` bytes, -1 otherwise. `work` is not used.
 //
 // The executable trusts the stream: it neither reads `*outLength` (it
-// clears it first) nor checks either end. Here `*outLength` as given is
-// the room at `out`, and a stream that would read past its `length` bytes
-// or write past that room stops there and answers -1 (what the original
-// does with a damaged stream is undefined).
+// clears it first) nor checks either end (what it does with a damaged
+// stream is undefined). With FIX LzoDamagedStream `*outLength` as given
+// is the room at `out`, and a stream that would read past its `length`
+// bytes or write past that room stops there and answers -1.
 int lzo1x_decompress(unsigned char const * in, unsigned int length, unsigned char * out, unsigned int * outLength,
 	void * work);
 

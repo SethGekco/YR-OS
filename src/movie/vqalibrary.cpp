@@ -480,8 +480,12 @@ void VQA::FrameGroup(VQAHandle const * handle, int frame, int * first, int * las
 {
 	unsigned short const * const starts = handle->GroupStarts; // +0x760
 	int const count = handle->GroupCount; // +0x758
-	if (count == 0) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX VqaFrameGroupNoGroups: with no groups the executable reads
+		// the word before the table (group -1); this stores nothing.
+		if (count == 0) {
+			return;
+		}
 	}
 	int group = count - 1;
 	for (int i = 0; i + 1 < count; ++i) {

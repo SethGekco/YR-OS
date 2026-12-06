@@ -688,7 +688,7 @@ void ArmDrawIt(Rig & r)
 {
 	Arm(r);
 	r.Unit.RealVoxel = false;
-	r.Unit.unknown_bool_6B4 = false;
+	r.Unit.IonRippleBump = 0;
 	r.Unit.TubeIndex = -1;
 	r.Unit.Deploying = false;
 	r.Unit.Undeploying = false;
@@ -724,10 +724,16 @@ void TestDrawIt(Rig & r)
 
 	ArmDrawIt(r);
 	r.Unit.IsOnCarryall = true;
-	r.Unit.unknown_bool_6B4 = true;
+	r.Unit.IonRippleBump = 1;
 	DrawIt(r);
 	Check("on a carryall, +0x6B4 set: 1 higher, then 14 lower", draws.size() == 1 && draws[0].Location == (Point2D{20, 43})
 		&& TacticalClass::TacticalSelectables[0].Y == 43);
+	ArmDrawIt(r);
+	r.Unit.IsOnCarryall = true;
+	r.Unit.IonRippleBump = 6;
+	DrawIt(r);
+	Check("on a carryall, +0x6B4 6: 6 higher, then 14 lower", draws.size() == 1 && draws[0].Location == (Point2D{20, 38}));
+	r.Unit.IonRippleBump = 1;
 
 	ArmDrawIt(r);
 	r.Type.Voxel = false;

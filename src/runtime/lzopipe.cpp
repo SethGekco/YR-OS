@@ -37,7 +37,7 @@ LZOPipe::~LZOPipe()
 
 int LZOPipe::Put_Block(unsigned char const * data, int length)
 {
-	// Changed: the executable hands the compressor a 0x10000-byte
+	// Modelling: the executable hands the compressor a 0x10000-byte
 	// dictionary from operator new, freed right after; it is LZO::WorkSize
 	// bytes here (host pointers may be wider).
 	unsigned char * work = new unsigned char[LZO::WorkSize];
@@ -99,11 +99,11 @@ int LZOPipe::Put(void const * source, int length)
 			length -= count;
 			from += count;
 			if (Counter == BlockHeader.CompCount) {
-				// Changed: the executable hands the decompressor 4 as the
-				// unpacked size, which it never reads; here it is the room
-				// in Buffer2, the most the decompressor writes. Its answer
-				// is dropped and the header's size is put, as there.
-				unsigned int unpacked = static_cast<unsigned int>(SafetyMargin + BlockSize);
+				// The decompressor is handed 4 as the unpacked size, which
+				// it never reads (with FIX LzoDamagedStream the room in
+				// Buffer2, the most it may write). Its answer is dropped
+				// and the header's size is put.
+				unsigned int unpacked = Fixes::Enabled ? static_cast<unsigned int>(SafetyMargin + BlockSize) : 4u;
 				LZO::lzo1x_decompress(Buffer, BlockHeader.CompCount, Buffer2, &unpacked, nullptr); // 0x55C0E0
 				total += Pipe::Put(Buffer2, BlockHeader.UncompCount);
 				Counter = 0;
@@ -236,10 +236,10 @@ int LZOStraw::Get(void * buffer, int length)
 				delete[] packed;
 				break;
 			}
-			// Changed: the executable hands the decompressor 4 as the
-			// unpacked size, which it never reads; here it is the room in
-			// Buffer. Its answer is dropped and the header's size counts.
-			unsigned int unpacked = static_cast<unsigned int>(BlockSize) * 2;
+			// The decompressor is handed 4 as the unpacked size, which it
+			// never reads (with FIX LzoDamagedStream the room in Buffer).
+			// Its answer is dropped and the header's size counts.
+			unsigned int unpacked = Fixes::Enabled ? static_cast<unsigned int>(BlockSize) * 2 : 4u;
 			LZO::lzo1x_decompress(packed, BlockHeader.CompCount, Buffer, &unpacked, nullptr); // 0x55C0E0
 			delete[] packed;
 			Counter = BlockHeader.UncompCount;
@@ -257,7 +257,7 @@ int LZOStraw::Get(void * buffer, int length)
 			if (BlockHeader.UncompCount == 0) {
 				break;
 			}
-			// Changed: a dictionary of LZO::WorkSize bytes, not 0x10000
+			// Modelling: a dictionary of LZO::WorkSize bytes, not 0x10000
 			// (see LZOPipe::Put_Block).
 			unsigned char * work = new unsigned char[LZO::WorkSize];
 			unsigned int packed = 0;

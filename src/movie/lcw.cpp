@@ -304,6 +304,12 @@ int UncompBody(void const * source, int sourceLength, void * dest, int room)
 {
 	unsigned char const * const in = static_cast<unsigned char const *>(source);
 	unsigned char * const out = static_cast<unsigned char *>(dest);
+	// FIX LcwDamagedStream: the executable trusts the stream (its third
+	// argument is never read): a command reads past the stream, writes
+	// past the room or copies from outside it as it says. This stops the
+	// decoder there, answering the bytes written so far, and drops the
+	// fill's stores outside the room.
+	constexpr bool Guarded = Fixes::Enabled;
 	long const inEnd = sourceLength;
 	long const roomEnd = room;
 	long const align = static_cast<long>(reinterpret_cast<std::uintptr_t>(dest) & 3);
@@ -315,23 +321,23 @@ int UncompBody(void const * source, int sourceLength, void * dest, int room)
 		return value;
 	};
 	auto store = [&](long where, unsigned char value) {
-		if (where >= 0 && where < roomEnd) {
+		if (!Guarded || (where >= 0 && where < roomEnd)) {
 			out[where] = value;
 		}
 	};
 	for (;;) {
-		if (at >= inEnd) {
+		if (Guarded && at >= inEnd) {
 			break;
 		}
 		unsigned const command = in[at++];
 		if ((command & 0x80) == 0) {
 			// Relative: (bits 4 .. 6) + 3 bytes from 12 bits back.
-			if (at >= inEnd) {
+			if (Guarded && at >= inEnd) {
 				break;
 			}
 			long const back = (static_cast<long>(command & 0x0F) << 8) | in[at++];
 			long const count = static_cast<long>(command >> 4) + 3;
-			if (back > pos || pos + count > roomEnd) {
+			if (Guarded && (back > pos || pos + count > roomEnd)) {
 				break;
 			}
 			for (long i = 0; i < count; ++i, ++pos) {
@@ -344,7 +350,7 @@ int UncompBody(void const * source, int sourceLength, void * dest, int room)
 				break;
 			}
 			long const count = command & 0x3F;
-			if (at + count > inEnd || pos + count > roomEnd) {
+			if (Guarded && (at + count > inEnd || pos + count > roomEnd)) {
 				break;
 			}
 			for (long i = 0; i < count; ++i) {
@@ -353,12 +359,12 @@ int UncompBody(void const * source, int sourceLength, void * dest, int room)
 			continue;
 		}
 		if (command == 0xFE) {
-			if (at + 3 > inEnd) {
+			if (Guarded && at + 3 > inEnd) {
 				break;
 			}
 			long const count = word();
 			unsigned char const value = in[at++];
-			if (pos + count > roomEnd) {
+			if (Guarded && pos + count > roomEnd) {
 				break;
 			}
 			// To the next 4-byte address, eight bytes at a time, the rest;
@@ -384,18 +390,18 @@ int UncompBody(void const * source, int sourceLength, void * dest, int room)
 		}
 		long count = 0;
 		if (command == 0xFF) {
-			if (at + 4 > inEnd) {
+			if (Guarded && at + 4 > inEnd) {
 				break;
 			}
 			count = word();
 		} else {
-			if (at + 2 > inEnd) {
+			if (Guarded && at + 2 > inEnd) {
 				break;
 			}
 			count = static_cast<long>(command & 0x3F) + 3;
 		}
 		long const from = word();
-		if (from + count > roomEnd || pos + count > roomEnd) {
+		if (Guarded && (from + count > roomEnd || pos + count > roomEnd)) {
 			break;
 		}
 		for (long i = 0; i < count; ++i) {

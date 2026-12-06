@@ -718,6 +718,19 @@ void TestSoundThread()
 	AudioDeviceTag * const oldMix = MixDevice;
 	Platform::SleepHandler = &SleepStops;
 	Game::AudioGetTimeCallback = &Clock;
+	// A round updates the eight level sets unchecked (the start points
+	// them at their sets before any device runs).
+	static AudioLevelsTag sets[8];
+	AudioLevelsTag ** const places[8] = {&Audio::MusicLevels, &Audio::EffectLevels, &Audio::SpeechLevels,
+		&Audio::DeviceLevels, &Audio::MusicLevels2, &SessionClass::PausedLevels, &Audio::SpeechLevels2,
+		&Audio::OtherLevels};
+	AudioLevelsTag * kept[8];
+	for (int i = 0; i < 8; ++i) {
+		kept[i] = *places[i];
+		if (*places[i] == nullptr) {
+			*places[i] = &sets[i];
+		}
+	}
 
 	// Asked to stop before it starts: no round.
 	ThreadBlock = ThreadBlockTag{};
@@ -829,6 +842,9 @@ void TestSoundThread()
 	MixDevice = oldMix;
 	Platform::SleepHandler = oldSleep;
 	Game::AudioGetTimeCallback = oldClock;
+	for (int i = 0; i < 8; ++i) {
+		*places[i] = kept[i];
+	}
 }
 
 } // namespace

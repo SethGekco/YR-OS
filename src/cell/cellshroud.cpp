@@ -5,6 +5,7 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "mix/mixfileclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 
@@ -102,8 +103,12 @@ void CellClass::BlitShroud(Point2D const & point, RectangleStruct const & clip, 
 	}
 	bool const fogOfWar = (ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::FogOfWar)) != 0;
 	SHPStruct * const shape = fogOfWar ? ShroudFogShape : ShroudShape;
-	if (shape == nullptr) {
-		return; // the original asks the null picture for its frame and faults
+	if constexpr (Fixes::Enabled) {
+		// FIX ShroudNoPicture: the executable asks the null picture for
+		// its frame (a fault); this draws nothing.
+		if (shape == nullptr) {
+			return;
+		}
 	}
 	RectangleStruct bounds;
 	shape->GetFrameBounds(&bounds, frame);
@@ -114,8 +119,12 @@ void CellClass::BlitShroud(Point2D const & point, RectangleStruct const & clip, 
 	unsigned char const * const pixels = shape->GetPixels(frame);
 	ABuffer & alpha = *ABuffer::Instance; // 0x87E8A4
 	auto * target = static_cast<unsigned short *>(alpha.GetBuffer(window.Left, window.Top - DSurface::ViewBounds.Y)); // 0x886FA4
-	if (pixels == nullptr) {
-		return; // the original reads the frame at a null pointer
+	if constexpr (Fixes::Enabled) {
+		// FIX ShroudNoPixels: the executable reads a frame without
+		// pixels at the null pointer (a fault); this draws nothing.
+		if (pixels == nullptr) {
+			return;
+		}
 	}
 	unsigned char const * source = pixels + window.SkipRows * bounds.Width + window.SkipColumns;
 	int const columns = window.EndX - window.Left;
@@ -162,8 +171,12 @@ void CellClass::BlitFog(Point2D const & point, RectangleStruct const & clip, int
 		FogShapeFetched = true;
 		FogShape = static_cast<SHPStruct *>(MixFileClass::Retrieve("FOG.SHP", false)); // 0x81CE10
 	}
-	if (FogShape == nullptr) {
-		return; // the original asks the null picture for its frame and faults
+	if constexpr (Fixes::Enabled) {
+		// FIX FogNoPicture: the executable asks the null picture for its
+		// frame (a fault); this draws nothing.
+		if (FogShape == nullptr) {
+			return;
+		}
 	}
 	RectangleStruct bounds;
 	FogShape->GetFrameBounds(&bounds, frame);
@@ -174,8 +187,12 @@ void CellClass::BlitFog(Point2D const & point, RectangleStruct const & clip, int
 	unsigned char const * const pixels = FogShape->GetPixels(frame);
 	ABuffer & alpha = *ABuffer::Instance; // 0x87E8A4
 	auto * target = static_cast<unsigned short *>(alpha.GetBuffer(window.Left, window.Top - DSurface::ViewBounds.Y)); // 0x886FA4
-	if (pixels == nullptr) {
-		return; // the original reads the frame at a null pointer
+	if constexpr (Fixes::Enabled) {
+		// FIX FogNoPixels: the executable reads a frame without pixels
+		// at the null pointer (a fault); this draws nothing.
+		if (pixels == nullptr) {
+			return;
+		}
 	}
 	unsigned char const * source = pixels + window.SkipRows * bounds.Width + window.SkipColumns;
 	bool const straight = EndsBeforeTail(target, window);
