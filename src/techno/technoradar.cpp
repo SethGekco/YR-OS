@@ -8,9 +8,12 @@
 #include "radar/radarclass.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "types/technotypeclass.h"
+
+#include <csignal>
 
 namespace {
 
@@ -141,9 +144,16 @@ void TechnoClass::RadarTrackingUpdate(bool recompute)
 			left = passed < left ? left - passed : 0;
 		}
 		if (left > 0) {
-			// A FlashFrameTime of 0 divides by zero in the original; no
-			// flash step then.
+			// FIX RadarTrackingFlashZeroTime: the executable divides by a
+			// FlashFrameTime of 0 (idiv, a crash; raised as SIGFPE by
+			// default, since the C++ division would be undefined); this
+			// counts it as no flash step.
 			int const step = RulesClass::Instance->FlashFrameTime; // +0x88
+			if constexpr (!Fixes::Enabled) {
+				if (step == 0) {
+					std::raise(SIGFPE);
+				}
+			}
 			if (step != 0 && left % step == 0) {
 				RadarTrackingFlash(); // slot 295
 			}

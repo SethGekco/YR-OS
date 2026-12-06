@@ -32,6 +32,7 @@
 
 #include "foot/footclass.h"
 #include "radar/radareventclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -493,6 +494,17 @@ void TestRadarTrackingUpdate(World & world)
 		std::string const what = "RadarTrackingUpdate: flash, start " + std::to_string(f.Start) + " left "
 			+ std::to_string(f.Left);
 		Check(what.c_str(), flashed == f.Expected);
+	}
+	// FIX RadarTrackingFlashZeroTime: a FlashFrameTime of 0 is no flash
+	// step (the executable's idiv traps; SIGFPE by default).
+	if constexpr (Fixes::Enabled) {
+		RulesClass::Instance->FlashFrameTime = 0;
+		t.RadarFlashTimer.StartTime = -1;
+		t.RadarFlashTimer.TimeLeft = 14;
+		calls.clear();
+		t.TechnoClass::RadarTrackingUpdate(false);
+		Check("RadarTrackingUpdate: a step of 0 frames does not flash", calls.empty() || calls.back() != "flash");
+		RulesClass::Instance->FlashFrameTime = 7;
 	}
 	t.Owner = &them;
 	t.RadarFlashTimer.StartTime = -1;
