@@ -349,7 +349,7 @@ void WriteStrings(char const * name)
 
 struct FakeCipher : IBlowfish
 {
-	long QueryInterface(ClassID const & interfaceId, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override
 	{
 		++Queries;
 		QueriedUnknown = Platform_SameId(interfaceId, LocomotionClass::IID_IUnknown);
@@ -357,19 +357,19 @@ struct FakeCipher : IBlowfish
 		AddRef();
 		return 0;
 	}
-	unsigned long AddRef() override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override
 	{
 		++AddRefs;
 		return static_cast<unsigned long>(++References);
 	}
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		++Releases;
 		return static_cast<unsigned long>(--References);
 	}
-	long SetKey(int, void const *) override { return 0; }
-	long Encrypt(int, void const *, void *) override { return 0; }
-	long Decrypt(int, void const *, void *) override { return 0; }
+	long OPENYR_SYSTEM_CALL SetKey(int, void const *) override { return 0; }
+	long OPENYR_SYSTEM_CALL Encrypt(int, void const *, void *) override { return 0; }
+	long OPENYR_SYSTEM_CALL Decrypt(int, void const *, void *) override { return 0; }
 
 	int References = 1; // as made
 	int AddRefs = 0;

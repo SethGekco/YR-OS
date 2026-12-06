@@ -34,7 +34,7 @@ struct FakeCipher : IBlowfish
 	int Decrypts = 0;
 	int Encrypts = 0;
 
-	long QueryInterface(ClassID const & id, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & id, void ** out) override
 	{
 		if (Platform_SameId(id, BlowfishEngine::IID_IBlowfish) || Platform_SameId(id, LocomotionClass::IID_IUnknown)) {
 			*out = static_cast<IBlowfish *>(this);
@@ -44,15 +44,15 @@ struct FakeCipher : IBlowfish
 		*out = nullptr;
 		return static_cast<long>(0x80004002u);
 	}
-	unsigned long AddRef() override { return static_cast<unsigned long>(++Refs); }
-	unsigned long Release() override { return static_cast<unsigned long>(--Refs); }
-	long SetKey(int, void const * key) override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return static_cast<unsigned long>(++Refs); }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return static_cast<unsigned long>(--Refs); }
+	long OPENYR_SYSTEM_CALL SetKey(int, void const * key) override
 	{
 		++Keys;
 		Key0 = static_cast<unsigned char const *>(key)[0];
 		return 0;
 	}
-	long Encrypt(int length, void const * source, void * dest) override
+	long OPENYR_SYSTEM_CALL Encrypt(int length, void const * source, void * dest) override
 	{
 		++Encrypts;
 		for (int i = 0; i < length; ++i) {
@@ -60,7 +60,7 @@ struct FakeCipher : IBlowfish
 		}
 		return 0;
 	}
-	long Decrypt(int length, void const * source, void * dest) override
+	long OPENYR_SYSTEM_CALL Decrypt(int length, void const * source, void * dest) override
 	{
 		++Decrypts;
 		for (int i = 0; i < length; ++i) {

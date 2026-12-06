@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "platform/systemcall.h"
 #include "runtime/pipe.h"
 #include "runtime/straw.h"
 
@@ -8,25 +9,31 @@
 // its archives: a COM object of class {1440AD10-6AA8-11D1-B6F9-
 // 00A024DDAFD1} (0x7E9500) asked for the interface {E0113100-6A7C-11D1-
 // B6F9-00A024DDAFD1} (0x818C08). No class of the executable answers that
-// class id: the cipher is an outside component, made here through the
-// platform's class registry (src/platform/com.h) by whatever creator is
-// registered for the class id; nothing registers one yet (MERGE). Named by
-// behavior, like the slots: the game calls slot 3 with a key, 6 and 7 with
-// a block of bytes; slots 4 and 5 are never called and are left out (the
-// executable's offsets stay in the comments).
+// class id: the cipher is an outside component, Blowfish.dll (registered
+// by WinMain when the class is not), made through the platform's class
+// registry (src/platform/com.h): a creator registered there (the tests'),
+// else the system's CoCreateInstance on Windows. The slots are therefore
+// binary COM: the system's calling convention (OPENYR_SYSTEM_CALL) and the
+// component's slot numbers. Named by behavior, like the slots: the game
+// calls slot 3 with a key, 6 and 7 with a block of bytes.
 class IBlowfish
 {
 public:
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // slot 0 (+0x00)
-	virtual unsigned long AddRef() = 0;                                        // slot 1 (+0x04)
-	virtual unsigned long Release() = 0;                                       // slot 2 (+0x08)
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0; // slot 0 (+0x00)
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                        // slot 1 (+0x04)
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                       // slot 2 (+0x08)
 	// Slot 3 (+0x0C): sets the key, `length` bytes at `key`.
-	virtual long SetKey(int length, void const * key) = 0;
+	virtual long OPENYR_SYSTEM_CALL SetKey(int length, void const * key) = 0;
+	// Slots 4 and 5 (+0x10, +0x14): never called by the game; they hold
+	// slots 6 and 7 where the component has them. A stand-in need not
+	// define them: they answer E_NOTIMPL.
+	virtual long OPENYR_SYSTEM_CALL Slot4() { return static_cast<long>(0x80004001u); }
+	virtual long OPENYR_SYSTEM_CALL Slot5() { return static_cast<long>(0x80004001u); }
 	// Slot 6 (+0x18): enciphers `length` bytes from `source` into `dest`
 	// (the game passes the same block for both).
-	virtual long Encrypt(int length, void const * source, void * dest) = 0;
+	virtual long OPENYR_SYSTEM_CALL Encrypt(int length, void const * source, void * dest) = 0;
 	// Slot 7 (+0x1C): deciphers them.
-	virtual long Decrypt(int length, void const * source, void * dest) = 0;
+	virtual long OPENYR_SYSTEM_CALL Decrypt(int length, void const * source, void * dest) = 0;
 
 protected:
 	~IBlowfish() = default;

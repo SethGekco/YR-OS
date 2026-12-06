@@ -74,7 +74,7 @@ struct FakeCipher : IBlowfish
 	int Encrypts = 0;
 	int LastLength = 0;
 
-	long QueryInterface(ClassID const & id, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & id, void ** out) override
 	{
 		if (Platform_SameId(id, BlowfishEngine::IID_IBlowfish) || Platform_SameId(id, LocomotionClass::IID_IUnknown)) {
 			*out = static_cast<IBlowfish *>(this);
@@ -84,16 +84,16 @@ struct FakeCipher : IBlowfish
 		*out = nullptr;
 		return static_cast<long>(0x80004002u);
 	}
-	unsigned long AddRef() override { return static_cast<unsigned long>(++Refs); }
-	unsigned long Release() override { return static_cast<unsigned long>(--Refs); } // leaked, never deleted
-	long SetKey(int length, void const * key) override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return static_cast<unsigned long>(++Refs); }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return static_cast<unsigned long>(--Refs); } // leaked, never deleted
+	long OPENYR_SYSTEM_CALL SetKey(int length, void const * key) override
 	{
 		++Keys;
 		KeyLength = length;
 		Key0 = static_cast<unsigned char const *>(key)[0];
 		return 0;
 	}
-	long Encrypt(int length, void const * source, void * dest) override
+	long OPENYR_SYSTEM_CALL Encrypt(int length, void const * source, void * dest) override
 	{
 		++Encrypts;
 		LastLength = length;
@@ -102,7 +102,7 @@ struct FakeCipher : IBlowfish
 		}
 		return 0;
 	}
-	long Decrypt(int length, void const * source, void * dest) override
+	long OPENYR_SYSTEM_CALL Decrypt(int length, void const * source, void * dest) override
 	{
 		++Decrypts;
 		LastLength = length;
@@ -528,6 +528,12 @@ void TestArchive()
 
 int main()
 {
+#ifdef _WIN32
+	// The game has OLE running before any of this (WinMain's OleInitialize);
+	// without it the system's CoCreateInstance answers CO_E_NOTINITIALIZED
+	// for a class the game does not register.
+	Platform_OleInitialize(nullptr);
+#endif
 	TestEngine();
 	TestRandom();
 	TestBlowStraw();

@@ -22,7 +22,7 @@ struct Cipher : IBlowfish
 	int Refs = 0;
 	int Keys = 0;
 
-	long QueryInterface(ClassID const & id, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & id, void ** out) override
 	{
 		if (Platform_SameId(id, BlowfishEngine::IID_IBlowfish) || Platform_SameId(id, LocomotionClass::IID_IUnknown)) {
 			*out = static_cast<IBlowfish *>(this);
@@ -32,19 +32,19 @@ struct Cipher : IBlowfish
 		*out = nullptr;
 		return static_cast<long>(0x80004002u); // E_NOINTERFACE
 	}
-	unsigned long AddRef() override { return static_cast<unsigned long>(++Refs); }
-	unsigned long Release() override { return static_cast<unsigned long>(--Refs); } // leaked, never deleted
-	long SetKey(int, void const *) override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return static_cast<unsigned long>(++Refs); }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return static_cast<unsigned long>(--Refs); } // leaked, never deleted
+	long OPENYR_SYSTEM_CALL SetKey(int, void const *) override
 	{
 		++Keys;
 		return 0;
 	}
-	long Encrypt(int length, void const * source, void * dest) override
+	long OPENYR_SYSTEM_CALL Encrypt(int length, void const * source, void * dest) override
 	{
 		std::memmove(dest, source, static_cast<std::size_t>(length));
 		return 0;
 	}
-	long Decrypt(int length, void const * source, void * dest) override
+	long OPENYR_SYSTEM_CALL Decrypt(int length, void const * source, void * dest) override
 	{
 		std::memmove(dest, source, static_cast<std::size_t>(length));
 		return 0;
