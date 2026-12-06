@@ -249,12 +249,14 @@ bool Drawing::BitBlitClip(Surface * dest, RectangleStruct const * destClip, Rect
 bool Drawing::BitBlit(Surface * dest, RectangleStruct const * destRect, Surface * source,
 	RectangleStruct const * sourceRect, Blitter * blitter, int zAdjust, int zGradient, int brightness, int tint)
 {
-	RectangleStruct sourceWhole;
-	source->GetRect(&sourceWhole);
-	RectangleStruct destWhole;
-	dest->GetRect(&destWhole);
-	return BitBlitClip(dest, &destWhole, destRect, source, &sourceWhole, sourceRect, blitter, zAdjust, zGradient,
-		brightness, tint, 0);
+	// The slots' answers (EAX) are handed on, not the locals they were
+	// given: the source's pushed, the destination's in EDX.
+	RectangleStruct sourceBuffer;
+	RectangleStruct const * const sourceWhole = source->GetRect(&sourceBuffer); // slot 30
+	RectangleStruct destBuffer;
+	RectangleStruct const * const destWhole = dest->GetRect(&destBuffer);
+	return BitBlitClip(dest, destWhole, destRect, source, sourceWhole, sourceRect, blitter, zAdjust, zGradient,
+		brightness, tint, 0); // 0x4373B0
 }
 
 // gamemd 0x4379A0 Drawing::BitBlitRLEWhole(Surface *, RectangleStruct const *, Surface *, RectangleStruct const *, RLEBlitter *, int, int, int, int) (?)
