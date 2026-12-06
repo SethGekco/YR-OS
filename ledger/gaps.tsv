@@ -87,7 +87,7 @@ start	end	bytes	after	name	status
 0x500763	0x5007a0	60	0x500700	HouseClass::IsFactoryKindFlagged(AbstractType, bool, BuildCat) const (?)	verified
 0x500811	0x500850	63	0x5007a0	HouseClass::SetFactoryKindFlag(AbstractType, bool, BuildCat, bool) (?)	verified
 0x5008c6	0x500910	62	0x500850	HouseClass::SetPrimaryFactory(FactoryClass*, AbstractType, bool, BuildCat)	verified
-0x500965	0x5009b0	63	0x500910	HouseClass::GetFactoryCount(AbstractType, bool) const (?)	converted
+0x500965	0x5009b0	63	0x500910	HouseClass::GetFactoryCount(AbstractType, bool) const (?)	verified
 0x5020e8	0x502100	20	0x501ac0	HouseClass::RandomCellInZone(CellStruct *, int) (?)	verified
 0x502a55	0x502a80	38	0x5025f0	HouseClass::RegisterLoss(TechnoClass*, bool)	verified
 0x502d0c	0x502d30	34	0x502a80	HouseClass::RegisterGain(TechnoClass*, bool)	verified

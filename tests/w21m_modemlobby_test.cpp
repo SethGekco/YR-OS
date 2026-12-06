@@ -58,6 +58,7 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "session/multimission.h"
 #include "session/sessionclass.h"
 #include "wol/options.h"
@@ -547,6 +548,36 @@ void TestHostPackets()
 	Log.clear();
 	host.Send_Chat(nullptr);
 	Check("chat: none", Link->Packets.empty() && Log.empty());
+	// 115 units: the executable's wcscpy runs past the packet, no
+	// terminator in it, its last byte the low byte of unit 112 (FIX
+	// ModemHostChatBound: 111 units and the terminator).
+	{
+		std::u16string longer;
+		for (int i = 0; i < 115; ++i) {
+			longer += static_cast<char16_t>(u'a' + i % 26);
+		}
+		Link->Packets.clear();
+		Log.clear();
+		host.Send_Chat(reinterpret_cast<WideChar const *>(longer.c_str()));
+		bool whole = Link->Packets.size() == 1 && Link->Packets[0].size() == 0xFA;
+		if (whole) {
+			std::vector<unsigned char> const & p = Link->Packets[0];
+			int const units = Fixes::Enabled ? 111 : 112;
+			for (int i = 0; i < units && whole; ++i) {
+				char16_t unit = 0;
+				std::memcpy(&unit, p.data() + 0x19 + 2 * i, 2);
+				whole = unit == longer[i];
+			}
+			if constexpr (Fixes::Enabled) {
+				whole = whole && p[0xF7] == 0 && p[0xF8] == 0 && p[0xF9] == 0;
+			} else {
+				whole = whole && p[0xF9] == 'a' + 112 % 26;
+			}
+		}
+		Check("chat: 115 units, as far as the packet goes", whole);
+		Link->Packets.clear();
+		Log.clear();
+	}
 
 	// Process: nothing due at 1000 (options sent at 980, changed; the
 	// heartbeat at 960: 40 ticks are not more than 40).

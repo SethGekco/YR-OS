@@ -392,17 +392,37 @@ void ModemHost::Send_Chat(WideChar const * text)
 		return;
 	}
 	SessionClass & session = SessionClass::Instance;
-	ModemPacketType packet;
+	ModemPacketType packet = ModemPacketType{}; // 0xFA bytes cleared (rep stos)
 	packet.Command = 0x68;
 	Put_Handle(packet.Name);
-	// The chat line's text (wide, unaligned) at +0x19, after the colour
-	// at +0x18: wcscpy there, bounded here by the packet's end.
-	WideChar line[0x70] = {};
-	Copy_Wide(line, 0x70, text);
-	std::memcpy(reinterpret_cast<unsigned char *>(&packet) + 0x19, line, sizeof(line));
 	packet.Stamp = static_cast<unsigned char>(session.PlayerColor); // 0xA8B394
+	// The packet as it lies on the executable's stack (esp+0x14), 0x2EC
+	// bytes to the end of the locals (sub esp,0x300).
+	alignas(4) unsigned char frame[0x2EC] = {};
+	std::memcpy(frame, &packet, sizeof(packet));
+	// The chat line's text (wide, unaligned) at +0x19, after the colour
+	// at +0x18.
+	if constexpr (Fixes::Enabled) {
+		// FIX ModemHostChatBound: the executable copies the whole text there
+		// (wcscpy 0x7CA489), a text of 112 units or more running on past the
+		// packet's end (no terminator in the packet, its last byte the low
+		// byte of unit 112); this copies 111 units and the terminator.
+		WideChar line[0x70] = {};
+		Copy_Wide(line, 0x70, text);
+		std::memcpy(frame + 0x19, line, sizeof(line));
+	} else {
+		// wcscpy forward, unit by unit, stopped here at the locals' end (a
+		// longer text overwrites the executable's saved registers and
+		// return address; the chat box gives at most 0xFF units).
+		for (std::size_t i = 0, at = 0x19; at + 2 <= sizeof(frame); ++i, at += 2) {
+			std::memcpy(frame + at, &text[i], 2);
+			if (text[i] == 0) {
+				break;
+			}
+		}
+	}
 	NullModemClass & modem = NullModemClass::Instance;
-	modem.Send_Message(&packet, sizeof(packet), 1); // 0x5F1BF0
+	modem.Send_Message(frame, sizeof(packet), 1); // 0x5F1BF0
 	modem.Service(); // 0x5F1C60
 	WideChar const * const name = CharToWideRing(session.Handle); // 0x735120
 	int const color = session.PlayerColor;
@@ -2722,15 +2742,35 @@ void ModemGuest::Send_Chat(WideChar const * text)
 	ModemPacketType packet = ModemPacketType{}; // 0xFA bytes cleared (rep stos)
 	packet.Command = 0x68;
 	Put_Handle(packet.Name);
-	// The line (wide, unaligned) at +0x19, after the colour at +0x18:
-	// wcscpy there, bounded here by the packet's end as ModemHost::
-	// Send_Chat does.
-	WideChar line[0x70] = {};
-	Copy_Wide(line, 0x70, text);
-	std::memcpy(reinterpret_cast<unsigned char *>(&packet) + 0x19, line, sizeof(line));
 	packet.Stamp = static_cast<unsigned char>(session.PlayerColor); // 0xA8B394
+	// The packet as it lies on the executable's stack (esp+0x14): its 0xFA
+	// bytes, two of padding and the 0x200-byte shown line (esp+0x110), 0x2FC
+	// bytes to the end of the locals.
+	alignas(4) unsigned char frame[0x2FC] = {};
+	std::memcpy(frame, &packet, sizeof(packet));
+	// The line (wide, unaligned) at +0x19, after the colour at +0x18.
+	if constexpr (Fixes::Enabled) {
+		// FIX ModemGuestChatBound: the executable copies the whole text there
+		// (wcscpy 0x7CA489), a text of 112 units or more running on past the
+		// packet's end (no terminator in the packet, its last byte the low
+		// byte of unit 112); this copies 111 units and the terminator, as
+		// ModemHost::Send_Chat's conversion does.
+		WideChar line[0x70] = {};
+		Copy_Wide(line, 0x70, text);
+		std::memcpy(frame + 0x19, line, sizeof(line));
+	} else {
+		// wcscpy forward, unit by unit, stopped here at the locals' end (a
+		// longer text overwrites the executable's saved registers and
+		// return address; the chat box gives at most 0xFF units).
+		for (std::size_t i = 0, at = 0x19; at + 2 <= sizeof(frame); ++i, at += 2) {
+			std::memcpy(frame + at, &text[i], 2);
+			if (text[i] == 0) {
+				break;
+			}
+		}
+	}
 	NullModemClass & modem = NullModemClass::Instance;
-	modem.Send_Message(&packet, sizeof(packet), 1); // 0x5F1BF0
+	modem.Send_Message(frame, sizeof(packet), 1); // 0x5F1BF0
 	modem.Service(); // 0x5F1C60
 	WideChar const * const name = CharToWideRing(session.Handle); // 0x735120
 	if (void * const list = Platform::Get_Dialog_Item(Window, 0x53F)) {
