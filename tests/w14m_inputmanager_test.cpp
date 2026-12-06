@@ -329,7 +329,10 @@ void TestToAscii()
 	AsciiCount = 1;
 	Platform::Keyboard_MapVirtualKeyHandler = nullptr;
 	Platform::Keyboard_ToAsciiHandler = nullptr;
+#ifndef _WIN32
+	// On Windows the real ToAscii answers through the keyboard layout.
 	Check("ascii: no layout on the host", input.To_ASCII(0x41) == 0);
+#endif
 }
 
 void TestKeyCharacter()

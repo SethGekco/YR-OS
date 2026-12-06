@@ -9,6 +9,14 @@
 
 #include <cstdint>
 
+// Wave 28b: on Windows (_WIN32), without a handler, each call is the real
+// one with the executable's arguments; what is said below of no handler
+// is the host's. RegisterClassA and CreateDialogParamA are given
+// __stdcall trampolines of the procedures (platform/windowprocedures.h),
+// and CallWindowProcA reaches an owner-draw procedure named by its
+// executable address through its trampoline. The host's defaults (every
+// window enabled, rectangles validated, a steady clock for GetTickCount)
+// are stand-ins.
 namespace Platform {
 
 // GetTickCount (0x7E1138): milliseconds from a monotonic clock, wrapping

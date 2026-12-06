@@ -7,6 +7,11 @@
 // GetCursorPos, ScreenToClient). There is no window or message queue here,
 // so each call keeps the state the game could observe and counts what it was
 // asked, for the tests.
+// Wave 28b: on Windows (_WIN32) SetTimer and KillTimer are made as well
+// (the WM_TIMER comes), and the cursor is GetCursorPos (0x7E13C0) with
+// ScreenToClient (0x7E1458) for the client position. Modelling: a
+// position a test sets (any but the corner) answers first there, as a
+// handler would; the game never sets one.
 namespace Platform {
 
 // SetTimer(window, id, delay, null): the timer `id` of `window` runs (a

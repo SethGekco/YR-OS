@@ -21,7 +21,10 @@ namespace WOL {
 // (0x7E1410) and CheckDlgButton (0x7E1414), which are the button's
 // BM_GETCHECK (0xF0) and BM_SETCHECK (0xF1, wParam the state) sent
 // through SendDlgItemMessage; here they are exactly that, through
-// Platform::Send_Dialog_Item_Message.
+// Platform::Send_Dialog_Item_Message. Wave 28b: on Windows that is
+// SendDlgItemMessageA itself, so the buttons are the real dialog's; the
+// two imports are not called by name (their bodies are in setupprocs.cpp,
+// a conversion this wave does not change).
 unsigned Is_Dlg_Button_Checked(void * dialog, int id);
 int Check_Dlg_Button(void * dialog, int id, unsigned check);
 

@@ -157,11 +157,14 @@ int main()
 	std::u16string const accented = Of(0xE9);
 	Check("high bytes widened", accented.size() == 3 && accented[0] == 0xE9 && accented[1] == u't' && accented[2] == 0xE9);
 
-	// Without a layout (no handlers): empty names, so "Alt+" alone.
+	// Without a layout (no handlers): empty names, so "Alt+" alone. On
+	// Windows the real calls answer through the keyboard layout.
 	Platform::Keyboard_MapVirtualKeyHandler = nullptr;
 	Platform::Keyboard_GetKeyNameTextHandler = nullptr;
+#ifndef _WIN32
 	Check("no layout: plain", Of('A') == u"");
 	Check("no layout: modifiers", Of(0x600 | 'A') == u"++");
+#endif
 
 	if (failures == 0) {
 		std::printf("w19a_keystring: all checks passed\n");

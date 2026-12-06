@@ -10,6 +10,9 @@
 
 #include <cstdint>
 
+// Wave 28b: on Windows (_WIN32), without a handler, each call is the real
+// one with the executable's arguments; what is said below of no handler
+// is the host's. IntersectRect is Windows' own there.
 namespace Platform {
 
 // GetUpdateRect (0x7E139C): the smallest rectangle around `window`'s update

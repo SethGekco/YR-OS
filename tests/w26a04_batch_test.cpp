@@ -439,7 +439,12 @@ void TestDibSection()
 	{
 		DIBSectionClass failed(nullptr, 10, 4, palette);
 		unsigned char const * const info = static_cast<unsigned char const *>(failed.Info);
+#ifdef _WIN32
+		// The real GetDC and CreateDIBSection make the section.
+		Check("dib: a real section", !failed.Failed && failed.Bitmap != nullptr && failed.View != nullptr);
+#else
 		Check("dib: no section, failed", failed.Failed && failed.Bitmap == nullptr && failed.View == nullptr);
+#endif
 		int word = 0;
 		std::memcpy(&word, info + 8, 4);
 		Check("dib: the header", info[0] == 0x28 && info[4] == 10 && word == -4 && info[0x0C] == 1 && info[0x0E] == 8
