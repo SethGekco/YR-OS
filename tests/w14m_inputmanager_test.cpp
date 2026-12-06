@@ -370,7 +370,10 @@ struct Mouse : WWMouseClass
 void TestMessageHandler()
 {
 	InputManagerClass input;
-	void * const window = reinterpret_cast<void *>(0x40);
+	// A handle no window can have, also under Wine, whose handles are
+	// shared by every process of the session (0x40 was a live window
+	// there whenever enough windows had been made before).
+	void * const window = reinterpret_cast<void *>(0xFFF0);
 	auto & defaults = Platform_DefaultMessages();
 	defaults.clear();
 	Check("keydown", input.Message_Handler(window, 0x100, 0x41, 0) && Holds(input, {0x41}));
