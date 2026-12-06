@@ -253,8 +253,8 @@ int GetScreenHeight();
 
 // (?) The animated shapes of four shell controls with their palettes'
 // converts, named by the files their loaders read (wave 17a, shell pass;
-// the loader 0x72D9A0 is LoadFSArt, 0x72CBA0 is not converted; the third is
-// LoadScoreShapes with LoadScoreArt):
+// the loader 0x72D9A0 is LoadFSArt, 0x72CBA0 is Load_Wait_Cyclo in
+// wol/waitdialog.cpp; the third is LoadScoreShapes with LoadScoreArt):
 // FSASM/FSALG.SHP and FSALG.PAL, FSSSM/FSSLG.SHP and FSSLG.PAL, the
 // side's ?SCRA??.SHP (ASCRAMD.SHP and others) and WAITCYLO.SHP with
 // WAITCYLO.PAL. Each getter answers its convert.

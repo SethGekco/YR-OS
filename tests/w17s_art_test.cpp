@@ -57,9 +57,8 @@
 // is the tag times 4, CreateFromFile's six-bit widening), the rest 0. The
 // shape files are 16 bytes: Type 0, Width 7, Height 5, Frames 1. The
 // loaders of WOLOptions and WOLSoundOptions (0x72BAC0, 0x72BB10, 0x72B8E0,
-// 0x72B930) and of the dialogs (0x72B060, 0x72B0D0) are not in the
-// ledger's function list; they are used here to set up their getters and
-// releases.
+// 0x72B930) and of the dialogs (0x72B060, 0x72B0D0), pinned by later
+// waves' tests, are used here to set up their getters and releases.
 #include "ui/ownerdraw.h"
 
 #include "convert/convertclass.h"
