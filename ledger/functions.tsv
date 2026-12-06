@@ -2757,32 +2757,32 @@ address	size	name	status	file	callee_count	callees	seam
 0x479700	1	CDDriveList::Instance exit routine (?)	verified	src/cddrive/cd.cpp	0		
 0x479710	18	CDDriveList::CDDriveList() (?)	verified	src/cddrive/cd.cpp	0		
 0x479730	1	CDDriveList::~CDDriveList() (?)	verified	src/cddrive/cd.cpp	0		
-0x479740	437	CDDriveList::Force_CD_Eject(char) (?)	converted	src/cddrive/cdtray.cpp	3	0x4068e0 0x47a080 0x7c8ef4	
-0x479900	161	CDDriveList::Open_Volume(char) (?)	converted	src/cddrive/cdtray.cpp	2	0x4068e0 0x7c8ef4	
-0x4799b0	19	CDDriveList::Close_Volume(void *) (?)	converted	src/cddrive/cdtray.cpp	0		
-0x4799d0	101	CDDriveList::Lock_Volume(void *) (?)	converted	src/cddrive/cdtray.cpp	1	0x4068e0	
-0x479a40	101	CDDriveList::Unlock_Volume(void *) (?)	converted	src/cddrive/cdtray.cpp	1	0x4068e0	
-0x479ab0	69	CDDriveList::Dismount_Volume(void *) (?)	converted	src/cddrive/cdtray.cpp	1	0x4068e0	
-0x479b00	80	CDDriveList::Prevent_Removal_Of_Volume(void *, bool) (?)	converted	src/cddrive/cdtray.cpp	1	0x4068e0	
-0x479b50	69	CDDriveList::Auto_Eject_Volume(void *) (?)	converted	src/cddrive/cdtray.cpp	1	0x4068e0	
-0x479ba0	446	CDDriveList::Eject_Volume(char) (?)	converted	src/cddrive/cdtray.cpp	2	0x4068e0 0x7c8ef4	
-0x479d60	320	CDDriveList::Lock_CD_Drive_NT(char) (?)	converted	src/cddrive/cdtray.cpp	2	0x4068e0 0x7c8ef4	
-0x479ea0	65	CDDriveList::Lock_CD_Drive_NT(char) (?) (no function starts there: the tail of the one above, the FSCTL_UNLOCK_VOLUME retries as in Tray_NT, the close and true)	converted	src/cddrive/cdtray.cpp	1	0x4068e0	
-0x479ef0	385	CDDriveList::Unlock_CD_Drive_NT(char) (?)	converted	src/cddrive/cdtray.cpp	2	0x4068e0 0x7c8ef4	
-0x47a080	299	CDDriveList::Eject_CD_95(char) (?)	converted	src/cddrive/cdtray.cpp	4	0x4068e0 0x47a3f0 0x47a6f0 0x47a920	
-0x47a1b0	273	CDDriveList::Lock_CD_Drive_95(char)	converted	src/cddrive/cdtray.cpp	4	0x4068e0 0x47a560 0x47a6f0 0x47a920	
-0x47a2d0	273	CDDriveList::Unlock_CD_Drive_95(char)	converted	src/cddrive/cdtray.cpp	4	0x4068e0 0x47a3f0 0x47a6f0 0x47a920	
-0x47a3f0	366	CDDriveList::Unlock_Media(void *, char) (?)	converted	src/cddrive/cdtray.cpp	1	0x4068e0	
-0x47a560	177	CDDriveList::Lock_Media(void *, char) (?)	converted	src/cddrive/cdtray.cpp	2	0x4068e0 0x47a3f0	
-0x47a620	131	CDDriveList::Eject_Media(void *, char) (?)	converted	src/cddrive/cdtray.cpp	1	0x4068e0	
+0x479740	437	CDDriveList::Force_CD_Eject(char) (?)	verified	src/cddrive/cdtray.cpp	3	0x4068e0 0x47a080 0x7c8ef4	
+0x479900	161	CDDriveList::Open_Volume(char) (?)	verified	src/cddrive/cdtray.cpp	2	0x4068e0 0x7c8ef4	
+0x4799b0	19	CDDriveList::Close_Volume(void *) (?)	verified	src/cddrive/cdtray.cpp	0		
+0x4799d0	101	CDDriveList::Lock_Volume(void *) (?)	verified	src/cddrive/cdtray.cpp	1	0x4068e0	
+0x479a40	101	CDDriveList::Unlock_Volume(void *) (?)	verified	src/cddrive/cdtray.cpp	1	0x4068e0	
+0x479ab0	69	CDDriveList::Dismount_Volume(void *) (?)	verified	src/cddrive/cdtray.cpp	1	0x4068e0	
+0x479b00	80	CDDriveList::Prevent_Removal_Of_Volume(void *, bool) (?)	verified	src/cddrive/cdtray.cpp	1	0x4068e0	
+0x479b50	69	CDDriveList::Auto_Eject_Volume(void *) (?)	verified	src/cddrive/cdtray.cpp	1	0x4068e0	
+0x479ba0	446	CDDriveList::Eject_Volume(char) (?)	verified	src/cddrive/cdtray.cpp	2	0x4068e0 0x7c8ef4	
+0x479d60	320	CDDriveList::Lock_CD_Drive_NT(char) (?)	verified	src/cddrive/cdtray.cpp	2	0x4068e0 0x7c8ef4	
+0x479ea0	65	CDDriveList::Lock_CD_Drive_NT(char) (?) (no function starts there: the tail of the one above, the FSCTL_UNLOCK_VOLUME retries as in Tray_NT, the close and true)	verified	src/cddrive/cdtray.cpp	1	0x4068e0	
+0x479ef0	385	CDDriveList::Unlock_CD_Drive_NT(char) (?)	verified	src/cddrive/cdtray.cpp	2	0x4068e0 0x7c8ef4	
+0x47a080	299	CDDriveList::Eject_CD_95(char) (?)	verified	src/cddrive/cdtray.cpp	4	0x4068e0 0x47a3f0 0x47a6f0 0x47a920	
+0x47a1b0	273	CDDriveList::Lock_CD_Drive_95(char)	verified	src/cddrive/cdtray.cpp	4	0x4068e0 0x47a560 0x47a6f0 0x47a920	
+0x47a2d0	273	CDDriveList::Unlock_CD_Drive_95(char)	verified	src/cddrive/cdtray.cpp	4	0x4068e0 0x47a3f0 0x47a6f0 0x47a920	
+0x47a3f0	366	CDDriveList::Unlock_Media(void *, char) (?)	verified	src/cddrive/cdtray.cpp	1	0x4068e0	
+0x47a560	177	CDDriveList::Lock_Media(void *, char) (?)	verified	src/cddrive/cdtray.cpp	2	0x4068e0 0x47a3f0	
+0x47a620	131	CDDriveList::Eject_Media(void *, char) (?)	verified	src/cddrive/cdtray.cpp	1	0x4068e0	
 0x47a6b0	29	CDVolumeLock::Open_VWin32(void *) (?)	verified	src/cddrive/cdvolumelock.cpp	0		
-0x47a6d0	19	CDVolumeLock::Close_VWin32(void *, void *) (?)	converted	src/cddrive/cdvolumelock.cpp	0		
-0x47a6f0	346	CDVolumeLock::Lock_Logical_Volume(void *, void *, char, char, short) (?)	converted	src/cddrive/cdvolumelock.cpp	1	0x4068e0	
+0x47a6d0	19	CDVolumeLock::Close_VWin32(void *, void *) (?)	verified	src/cddrive/cdvolumelock.cpp	0		
+0x47a6f0	346	CDVolumeLock::Lock_Logical_Volume(void *, void *, char, char, short) (?)	verified	src/cddrive/cdvolumelock.cpp	1	0x4068e0	
 0x47a920	161	CDVolumeLock::Unlock_Logical_Volume(void *, void *, char) (?)	verified	src/cddrive/cdvolumelock.cpp	1	0x4068e0	
 0x47a9d0	36	CDFileClass::CDFileClass(const char*) (?)	verified	src/file/cdfileclass.cpp	2	0x431b20 0x47ae10	
 0x47aa00	41	CDFileClass::CDFileClass(Wstring const&) (?)	verified	src/file/cdfileclass.cpp	3	0x431b20 0x47ae10 0x7b5440	
-0x47aa30	22	CDFileClass::CDFileClass()	converted	src/file/cdfileclass.cpp	1	0x431b20	
-0x47aa50	92	CDFileClass::Is_Disk_Inserted(int) (?)	converted	src/file/cdfileclass.cpp	0		
+0x47aa30	22	CDFileClass::CDFileClass()	verified	src/file/cdfileclass.cpp	1	0x431b20	
+0x47aa50	92	CDFileClass::Is_Disk_Inserted(int) (?)	verified	src/file/cdfileclass.cpp	0		
 0x47aab0	13	CDFileClass::Open(FileAccessMode)	verified	src/file/cdfileclass.cpp	1	0x431f70	
 0x47aac0	67	CDFileClass::RefreshSearchPaths() (?)	verified	src/file/cdsearch.cpp	3	0x47ab10 0x7c8b3d 0x7c93e8	
 0x47ab10	562	CDFileClass::SetSearchPaths(char const *) (?)	verified	src/file/cdsearch.cpp	4	0x4a80d0 0x7c93e8 0x7c9cc2 0x7d5408	
@@ -3144,13 +3144,13 @@ address	size	name	status	file	callee_count	callees	seam
 0x48e480	116	FUN_0048e480	verified	src/game/initialvalues.h	0		
 0x48e500	23	FUN_0048e500	verified	src/game/initialvalues.h	0		
 0x48e520	66	ControlClass::ControlClass(unsigned int, int, int, int, int, GadgetFlag, bool)	verified	src/ui/controlclass.cpp	1	0x4e12f0	
-0x48e570	39	ControlClass::ControlClass(ControlClass&)	converted	src/ui/controlclass.cpp	1	0x4e1340	
-0x48e5a0	85	ControlClass::Action(unsigned int, unsigned int *, KeyModifier)	converted	src/ui/controlclass.cpp	1	0x4e1530	
-0x48e600	10	ControlClass::MakePeer(GadgetClass *)	converted	src/ui/controlclass.cpp	0		
-0x48e610	4	ControlClass::GetID()	converted	src/ui/controlclass.h	0		
-0x48e620	33	ControlClass::Draw(bool)	converted	src/ui/controlclass.cpp	1	0x4e1550	
+0x48e570	39	ControlClass::ControlClass(ControlClass&)	verified	src/ui/controlclass.cpp	1	0x4e1340	
+0x48e5a0	85	ControlClass::Action(unsigned int, unsigned int *, KeyModifier)	verified	src/ui/controlclass.cpp	1	0x4e1530	
+0x48e600	10	ControlClass::MakePeer(GadgetClass *)	verified	src/ui/controlclass.cpp	0		
+0x48e610	4	ControlClass::GetID()	verified	src/ui/controlclass.h	0		
+0x48e620	33	ControlClass::Draw(bool)	verified	src/ui/controlclass.cpp	1	0x4e1550	
 0x48e650	3	GadgetClass::PeerToPeer(unsigned int, DWORD*, GadgetClass*)	verified	src/ui/gadgetclass.cpp	0		
-0x48e660	30	ControlClass::~ControlClass()	converted	src/ui/controlclass.cpp	2	0x4e1390 0x7c8b3d	
+0x48e660	30	ControlClass::~ControlClass()	verified	src/ui/controlclass.cpp	2	0x4e1390 0x7c8b3d	
 0x48e680	23	FUN_0048e680	verified	src/game/initialvalues.h	0		
 0x48e6a0	61	ConvertClass::Array initializer (?)	verified	src/convert/convertclass.cpp	1	0x7c978a	
 0x48e6e0	88	ConvertClass::Array exit routine (?)	verified	src/convert/convertclass.cpp	1	0x7c8b3d	
@@ -3935,11 +3935,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x4a52f0	108	TransitionTimer::PercentageDone()	verified	src/timer/transitiontimer.cpp	0		
 0x4a5360	38	TransitionTimer::SetToDone()	verified	src/timer/transitiontimer.cpp	0		
 0x4a5390	23	FUN_004a5390	verified	src/game/initialvalues.h	0		
-0x4a53b0	688	Dial8Class::Dial8Class(unsigned int, int, int, int, int, int) (?)	converted	src/ui/dial8class.cpp	1	0x48e520	
+0x4a53b0	688	Dial8Class::Dial8Class(unsigned int, int, int, int, int, int) (?)	verified	src/ui/dial8class.cpp	1	0x48e520	
 0x4a5660	327	Dial8Class::Action(unsigned int, unsigned int *, KeyModifier) (?)	verified	src/ui/dial8class.cpp	3	0x48e5a0 0x4cae30 0x7c5f00	
 0x4a57b0	413	Dial8Class::Draw(bool) (?)	verified	src/ui/dial8class.cpp	3	0x48e620 0x4a5a50 0x4e12d0	
-0x4a5950	7	Dial8Class::Get_Direction() const (?)	converted	src/ui/dial8class.cpp	0		
-0x4a5960	52	Dial8Class::Set_Direction(int) (?)	converted	src/ui/dial8class.cpp	0		
+0x4a5950	7	Dial8Class::Get_Direction() const (?)	verified	src/ui/dial8class.cpp	0		
+0x4a5960	52	Dial8Class::Set_Direction(int) (?)	verified	src/ui/dial8class.cpp	0		
 0x4a59a0	30	Dial8Class::~Dial8Class() (deleting)	verified	src/ui/dial8class.cpp	2	0x4e1390 0x7c8b3d	
 0x4a59c0	23	FUN_004a59c0	verified	src/game/initialvalues.h	0		
 0x4a59e0	106	Drawing::GetTextDimensions(RectangleStruct*, wchar_t const*, Point2D, WORD, int, int)	verified	src/drawing/drawing.cpp	1	0x433ed0	
@@ -3989,7 +3989,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4a7c10	23	DiskLaserClass::Save(IStream *, int)	verified	src/disklaser/disklaserclass.cpp	1	0x410320	
 0x4a7c30	56	DiskLaserClass::GetClassID(ClassID *) const	verified	src/disklaser/disklaserclass.cpp	0		
 0x4a7c70	6	DiskLaserClass::Size() const	verified	src/disklaser/disklaserclass.h	0		
-0x4a7c80	6	DiskLaserClass::WhatAmI() const	converted	src/disklaser/disklaserclass.h	0		
+0x4a7c80	6	DiskLaserClass::WhatAmI() const	verified	src/disklaser/disklaserclass.h	0		
 0x4a7c90	134	DiskLaserClass::~DiskLaserClass() (deleting)	verified	src/disklaser/disklaserclass.cpp	2	0x4101f0 0x7c8b3d	
 0x4a7d20	42	DynamicVectorClass<DiskLaserClass *>::Clear()	verified	src/disklaser/disklaserclass.cpp	1	0x7c8b3d	
 0x4a7d50	27	VectorClass<DiskLaserClass *>::GetItemIndex(DiskLaserClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/disklaser/disklaserclass.cpp	0		
@@ -6913,8 +6913,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x531680	561	Game::Init_Bulk_Data() (?)	verified	src/game/initgame.cpp	18	0x4068e0 0x41caf0 0x431b80 0x43ae50 0x45e750 0x4739f0 0x48d080 0x4f6eb0 0x53d330 0x5b43f0 0x5bd570 0x5bdf30 0x5f76b0 0x5fa430 0x5ff420 0x697ad0 0x7473e0 0x755cd0	
 0x5318c0	147	Game::Save_Recording_Values(CCFileClass &) (?)	verified	src/game/selectgame.cpp	1	0x4068e0	
 0x531960	147	Game::Load_Recording_Values(CCFileClass &) (?)	verified	src/game/selectgame.cpp	1	0x4068e0	
-0x531a00	555	Game::About_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	converted	src/game/mainmenu.cpp	10	0x4a3c00 0x4e6150 0x622b50 0x734e60 0x74fae0 0x74fdc0 0x777ac0 0x777b30 0x777b60 0x7c8ef4	
-0x531c30	129	Game::About_Dialog() (?)	converted	src/game/mainmenu.cpp	6	0x4f4780 0x52fec0 0x622650 0x622720 0x622800 0x623120	
+0x531a00	555	Game::About_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified	src/game/mainmenu.cpp	10	0x4a3c00 0x4e6150 0x622b50 0x734e60 0x74fae0 0x74fdc0 0x777ac0 0x777b30 0x777b60 0x7c8ef4	
+0x531c30	129	Game::About_Dialog() (?)	verified	src/game/mainmenu.cpp	6	0x4f4780 0x52fec0 0x622650 0x622720 0x622800 0x623120	
 0x531cc0	671	Game::Main_Menu() (?)	verified	src/game/mainmenu.cpp	15	0x4790b0 0x4a4ac0 0x4f4780 0x52fec0 0x54f000 0x54f050 0x622650 0x622720 0x622800 0x623120 0x661850 0x750920 0x777080 0x7c97d3 0x7c9a31	
 0x531f60	415	Game::MainMenuProc(HWND, UINT, WPARAM, LPARAM) (?)	verified	src/game/mainmenu.cpp	5	0x622b50 0x734e60 0x735120 0x74fae0 0x7ca564	
 0x532100	45	Refresh_Dialog_Frame(bool) (?)	verified	src/ui/titlepicture.cpp	2	0x4f4780 0x52fec0	
@@ -6930,7 +6930,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x534e50	330	MixFileClass::LoadNeutral() (?)	verified	src/mix/mixfileclass.cpp	3	0x4068e0 0x4a4ac0 0x5b3c20	
 0x534fa0	1069	Game::Prepare_Side_Mixfiles(int) (?)	verified	src/game/sidemixfiles.cpp	14	0x4068e0 0x431b80 0x43ae50 0x4739f0 0x4741f0 0x4a80d0 0x5b3c20 0x5b43f0 0x674650 0x6d02b0 0x72f350 0x72f440 0x7534e0 0x7c8ef4	
 0x5353d0	483	ObjectClass::SelectedObjectFor(CellStruct const *, ObjectClass *) (?)	verified	src/object/objectselect.cpp	3	0x4cac40 0x6f3970 0x7c5f00	
-0x5355c0	16	Game::Intro_Theme_Index() (?)	converted	src/game/init.cpp	1	0x721210	
+0x5355c0	16	Game::Intro_Theme_Index() (?)	verified	src/game/init.cpp	1	0x721210	
 0x5355d0	1129	Game::Machine_Rating() (?)	verified	src/game/init.cpp	5	0x4068e0 0x4e6190 0x4e62b0 0x5cafc0 0x7c8ef4	
 0x535a60	11	CDFileClass::~CDFileClass()	verified	src/file/cdfileclass.cpp	1	0x431b80	
 0x535a70	39	CCFileClass::~CCFileClass()	verified	src/file/ccfileclass.cpp	2	0x431b80 0x43ae50	
@@ -7275,7 +7275,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5392c0	18	FUN_005392c0	verified	src/game/initialvalues.h	0		
 0x5392e0	26	FUN_005392e0	verified	src/game/initialvalues.h	0		
 0x539300	23	FUN_00539300	verified	src/game/initialvalues.h	0		
-0x539320	36	Game::Play_Intro_Movie() (?)	converted	src/game/initgame.cpp	2	0x48df30 0x5bf260	
+0x539320	36	Game::Play_Intro_Movie() (?)	verified	src/game/initgame.cpp	2	0x48df30 0x5bf260	
 0x539350	40	FUN_00539350	verified	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x539380	19	FUN_00539380	verified	src/game/initialvalues.cpp	0		
 0x5393a0	19	FUN_005393a0	verified	src/game/initialvalues.cpp	0		
@@ -7675,7 +7675,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x54a800	73	DynamicVectorClass<IsometricTileTypeClass::TileInsertType *>::~DynamicVectorClass() (deleting)	verified	src/runtime/lowervectors.cpp	1	0x7c8b3d	
 0x54a850	74	VectorClass<unsigned short *>::VectorClass(int, unsigned short * *)	verified	src/ui/middlevectorctors.cpp	0		
 0x54a8a0	23	FUN_0054a8a0	verified	src/game/initialvalues.h	0		
-0x54a8c0	62	Fatal(char const *, ...) (?)	converted	src/game/fatal.cpp	5	0x5bc450 0x5bd1f0 0x6bec50 0x6bec60 0x7cb302	
+0x54a8c0	62	Fatal(char const *, ...) (?)	verified	src/game/fatal.cpp	5	0x5bc450 0x5bd1f0 0x6bec50 0x6bec60 0x7cb302	
 0x54a900	78	BitArray::Set(void *, int, int) (?)	verified	src/runtime/bitarray.cpp	0		
 0x54a950	50	BitArray::Get(void const *, int) (?)	verified	src/runtime/bitarray.cpp	0		
 0x54a990	73	BitArray::First_Set(void const *) (?)	verified	src/runtime/bitarray.cpp	0		
@@ -8242,7 +8242,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x55cbf0	6	Game::IsInMainLoop() (?)	verified	src/game/mainloop.cpp	0		
 0x55cc00	8	Game::EnterMainLoop() (?)	verified	src/game/mainloop.cpp	0		
 0x55cc10	8	Game::LeaveMainLoop() (?)	verified	src/game/mainloop.cpp	0		
-0x55cc20	742	Game::Capture_Movie_Frame() (?)	converted	src/game/moviecapture.cpp	10	0x431b80 0x43ad00 0x43ae50 0x4739f0 0x4ba5a0 0x4ba6b0 0x7b05c0 0x7bbaf0 0x7c5f00 0x7c8ef4	
+0x55cc20	742	Game::Capture_Movie_Frame() (?)	verified	src/game/moviecapture.cpp	10	0x431b80 0x43ad00 0x43ae50 0x4739f0 0x4ba5a0 0x4ba6b0 0x7b05c0 0x7bbaf0 0x7c5f00 0x7c8ef4	
 0x55cf10	182	Disconnect_Gracefully() (?)	verified	src/ipx/ipxmanagerclass.cpp	6	0x4068e0 0x48d080 0x6523a0 0x664530 0x664610 0x6c8c40	
 0x55cfd0	906	Game::Handle_End() (?)	verified	src/game/mainloop.cpp	19	0x4068e0 0x48d080 0x49f7a0 0x4c66c0 0x6523a0 0x664530 0x664610 0x684240 0x685670 0x685dc0 0x6863e0 0x686570 0x69bab0 0x69bb40 0x6c6f50 0x6c8820 0x6c8c40 0x7241a0 0x72dfb0	
 0x55d360	2940	Game::MainLoop()	verified	src/game/mainloop.cpp	42	0x407000 0x473ae0 0x473b10 0x48d080 0x48dc90 0x4a9840 0x4d2370 0x4f42f0 0x4f4320 0x4f4480 0x53b560 0x540f90 0x542520 0x54f5c0 0x551a30 0x55afb0 0x55dee0 0x55e160 0x55f1e0 0x55f690 0x5d4430 0x5d4d50 0x5d5870 0x5d5880 0x637270 0x637550 0x647260 0x65c7e0 0x67cef0 0x684180 0x684290 0x69a300 0x6c8c40 0x6d6000 0x6d6170 0x6e6ab0 0x6e6ff0 0x720b20 0x720ea0 0x725c70 0x7c5f00 0x7ca564	
@@ -9293,16 +9293,16 @@ address	size	name	status	file	callee_count	callees	seam
 0x5bc160	26	FUN_005bc160	verified	src/game/initialvalues.h	0		
 0x5bc180	382	DebugPages::Init(HINSTANCE, HWND, bool) (?)	verified	src/game/debugpages.cpp	2	0x5bc530 0x5bd490	
 0x5bc300	105	DebugPages::Destroy() (?)	verified	src/game/debugpages.cpp	2	0x53e420 0x7c8b3d	
-0x5bc370	75	DebugPages::Request() (?)	converted	src/game/debugpages.cpp	1	0x5bc530	
+0x5bc370	75	DebugPages::Request() (?)	verified	src/game/debugpages.cpp	1	0x5bc530	
 0x5bc3c0	58	DebugPages::Show() (?)	verified	src/game/debugpages.cpp	1	0x5bc530	
 0x5bc400	32	DebugPages::Hide() (?)	verified	src/game/debugpages.cpp	0		
-0x5bc420	27	DebugPages::Wanted() (?)	converted	src/game/debugpages.cpp	0		
-0x5bc440	6	DebugPages::Current() (?)	converted	src/game/debugpages.cpp	0		
+0x5bc420	27	DebugPages::Wanted() (?)	verified	src/game/debugpages.cpp	0		
+0x5bc440	6	DebugPages::Current() (?)	verified	src/game/debugpages.cpp	0		
 0x5bc450	8	DebugPages::Page(int) (?)	verified	src/game/debugpages.cpp	0		
-0x5bc460	104	DebugPages::Select(int) (?)	converted	src/game/debugpages.cpp	1	0x5bd490	
+0x5bc460	104	DebugPages::Select(int) (?)	verified	src/game/debugpages.cpp	1	0x5bd490	
 0x5bc4d0	92	DebugPages::Clear_All() (?)	verified	src/game/debugpages.cpp	1	0x5bd490	
 0x5bc530	426	DebugPages::Make_Window() (?)	verified	src/game/debugpages.cpp	1	0x53e3c0	
-0x5bc6e0	1004	DebugPages::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	converted	src/game/debugpages.cpp	14	0x405be0 0x405fd0 0x406130 0x406ee0 0x407010 0x407860 0x407a90 0x407b60 0x407f40 0x5bcc90 0x5bd490 0x750920 0x7514d0 0x752480	
+0x5bc6e0	1004	DebugPages::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified	src/game/debugpages.cpp	14	0x405be0 0x405fd0 0x406130 0x406ee0 0x407010 0x407860 0x407a90 0x407b60 0x407f40 0x5bcc90 0x5bd490 0x750920 0x7514d0 0x752480	
 0x5bcc20	1	FUN_005bcc20	pseudocode		0		
 0x5bcc30	7	DebugPage::Get_Index() const (?)	verified	src/game/debugpages.cpp	0		
 0x5bcc40	23	DebugPage::Set_Cursor(int, int) (?)	verified	src/game/debugpages.cpp	0		
@@ -13891,12 +13891,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x6bb390	961	MainWindow::Register_Server() (?)	verified	src/shell/mainwindow.cpp	1	0x6bb2e0	
 0x6bb760	378	MainWindow::Unregister_Server() (?)	verified	src/shell/mainwindow.cpp	0		
 0x6bb8e0	175	DirectDrawWrap::DisposeOfStuff()	verified	src/drawing/videomodeset.cpp	2	0x4a44f0 0x4c19b0	
-0x6bb990	11	Game::Unhandled_Exception_Filter(void const *) (?)	converted	src/game/winmain.cpp	1	0x4c8fe0	
+0x6bb990	11	Game::Unhandled_Exception_Filter(void const *) (?)	verified	src/game/winmain.cpp	1	0x4c8fe0	
 0x6bb9a0	10002	System::WinMain(HINSTANCE, HINSTANCE, LPSTR, int)	verified	src/game/winmain.cpp	193	0x4068e0 0x406d40 0x410ce0 0x410e50 0x43ae50 0x4741f0 0x474430 0x4790b0 0x47ada0 0x47adc0 0x48ccc0 0x48dd50 0x49f5c0 0x49f620 0x49f8b0 0x4a3bf0 0x4a3fd0 0x4a40c0 0x4a4130 0x4a42f0 0x4aecd0 0x4ba770 0x4c1600 0x4c16a0 0x4c19b0 0x4f4780 0x5175f0 0x5176a0 0x5176b0 0x5176c0 0x5256f0 0x5257c0 0x525a10 0x5276d0 0x528a10 0x529560 0x5295f0 0x52a670 0x52cb80 0x52f620 0x533fd0 0x534450 0x5355d0 0x535aa0 0x53d550 0x53de00 0x53e1d0 0x53e4f0 0x53e550 0x53ece0 0x542430 0x54ee60 0x552aa0 0x565b00 0x581090 0x5b3c20 0x5b4310 0x5bc180 0x5bc300 0x5be940 0x5d4d50 0x5d7e50 0x5da720 0x5db6f0 0x5f77f0 0x5ff800 0x60d440 0x626ff0 0x637070 0x6370b0 0x655a90 0x65c250 0x65c2a0 0x65ca80 0x65fd50 0x667a30 0x68c8d0 0x69a1f0 0x69e180 0x69e210 0x69e500 0x6bb390 0x6bb8e0 0x6bec60 0x6bedb0 0x6bee40 0x6befc0 0x6bf140 0x6bf2c0 0x6bf440 0x6bf5c0 0x6bf740 0x6bf8c0 0x6bfa40 0x6bfbc0 0x6bfd40 0x6bfec0 0x6c0040 0x6c01c0 0x6c0340 0x6c04c0 0x6c0640 0x6c07c0 0x6c0940 0x6c0ac0 0x6c0c40 0x6c0dc0 0x6c0f40 0x6c10c0 0x6c1240 0x6c13c0 0x6c1540 0x6c16c0 0x6c1840 0x6c19c0 0x6c1b40 0x6c1cc0 0x6c1e40 0x6c1fc0 0x6c2140 0x6c22c0 0x6c2440 0x6c25c0 0x6c2740 0x6c28c0 0x6c2a40 0x6c2bc0 0x6c2d40 0x6c2ec0 0x6c3040 0x6c31c0 0x6c3340 0x6c34c0 0x6c3640 0x6c37c0 0x6c3940 0x6c3ac0 0x6c3c40 0x6c3dc0 0x6c3f40 0x6c40c0 0x6c4240 0x6c43c0 0x6c4540 0x6c46c0 0x6c4840 0x6c49c0 0x6c4b40 0x6c4cc0 0x6c4e40 0x6c4fc0 0x6c5140 0x6c52c0 0x6c5440 0x6c55c0 0x6c5740 0x6c58c0 0x6c5a40 0x6c5bc0 0x6c5d40 0x6c5ec0 0x6c6040 0x6c61c0 0x6c6400 0x6d0270 0x720770 0x727cf0 0x72ac40 0x730970 0x7346a0 0x734d30 0x734e60 0x734fe0 0x7513f0 0x7531a0 0x777c30 0x7b84f0 0x7b86b0 0x7b8730 0x7bc970 0x7bcae0 0x7c5ee4 0x7c8b3d 0x7c93e8 0x7c978a 0x7c9cc2 0x7c9ff0 0x7ca530 0x7ca564 0x7cb673 0x7cbddc 0x7cbf49 0x7dc720	
 0x6be068	12	Game::WinMain_Exception_Filter(EXCEPTION_POINTERS *) (?)	verified	src/game/winmain.cpp	1	0x4c8fe0	
 0x6be075	257	Game::WinMain_Exception_Handler() (?)	verified	src/game/winmain.cpp	17	0x406d40 0x4f4780 0x552aa0 0x5bc300 0x5be940 0x5d4d50 0x5d7e50 0x5db6f0 0x5f77f0 0x60d440 0x626ff0 0x6370b0 0x65fd50 0x6d0270 0x720770 0x72ac40 0x730970	
 0x6be1c0	2697	Game::FreeGameData() (?)	verified	src/game/game.cpp	42	0x406d40 0x410e50 0x43ae50 0x47adc0 0x49f8b0 0x5257c0 0x534450 0x53d550 0x53e1d0 0x552aa0 0x565b00 0x581090 0x5b4310 0x5bc300 0x5be940 0x5da720 0x5db6f0 0x5f77f0 0x5ff800 0x60d440 0x626ff0 0x6370b0 0x655a90 0x65fd50 0x667a30 0x68c8d0 0x69a1f0 0x69e180 0x69e210 0x69e500 0x6bb8e0 0x6d0270 0x720770 0x72ac40 0x730970 0x734d30 0x7513f0 0x7531a0 0x7b86b0 0x7bcae0 0x7c8b3d 0x7c93e8	
-0x6bec50	16	Game::Exit(int) (?)	converted	src/game/game.cpp	6	0x5d4d50 0x5da720 0x69e500 0x6be1c0 0x7c8b3d 0x7cbddc	
+0x6bec50	16	Game::Exit(int) (?)	verified	src/game/game.cpp	6	0x5d4d50 0x5da720 0x69e500 0x6be1c0 0x7c8b3d 0x7cbddc	
 0x6bec60	239	Game::ShutDown() (?)	verified	src/game/game.cpp	5	0x5d4d50 0x5da720 0x69e500 0x6be1c0 0x7c8b3d	
 0x6bed50	42	DynamicVectorClass<unsigned long>::Clear()	verified	src/runtime/vectorclass.cpp	1	0x7c8b3d	
 0x6bed80	27	VectorClass<unsigned long>::GetItemIndex(unsigned long const *) const (the DynamicVectorClass vtable copy)	verified	src/runtime/vectorclass.cpp	0		
@@ -16737,9 +16737,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x732cc0	58	Game::EndTypeSelect() (?)	verified	src/game/typeselecting.cpp	2	0x4f42f0 0x732950	
 0x732d00	6	Game::IsTypeSelecting()	verified	src/game/typeselecting.cpp	0		
 0x732d10	722	Game::SelectedTypeNames() (?)	verified	src/game/typeselecting.cpp	1	0x7343e0	
-0x732ff0	365	Game::ForEachTypeSelectable(char const *, void (*)(TechnoClass *, int), int) (?)	converted	src/game/typeselecting.cpp	5	0x40bd00 0x413a70 0x6dc420 0x6dc430 0x732770	
+0x732ff0	365	Game::ForEachTypeSelectable(char const *, void (*)(TechnoClass *, int), int) (?)	verified	src/game/typeselecting.cpp	5	0x40bd00 0x413a70 0x6dc420 0x6dc430 0x732770	
 0x733160	74	Game::RemoveFromCommandSelection(ObjectClass *) (?)	verified	src/game/typeselecting.cpp	0		
-0x7331b0	450	Game::RebuildCommandSelection() (?)	converted	src/game/typeselecting.cpp	4	0x40bd00 0x50b6f0 0x6dc420 0x6dc430	
+0x7331b0	450	Game::RebuildCommandSelection() (?)	verified	src/game/typeselecting.cpp	4	0x40bd00 0x50b6f0 0x6dc420 0x6dc430	
 0x733380	614	Game::HealthNav(bool) (?)	verified	src/game/typeselecting.cpp	9	0x413a70 0x5d3ba0 0x5f5dd0 0x6da740 0x731d90 0x731f70 0x732050 0x7342d0 0x734e60	
 0x7335f0	78	Game::IsPlayersLivingUnit(TechnoClass *, int) (?)	verified	src/game/typeselecting.cpp	1	0x50b6f0	
 0x733640	89	Game::HealthLabel(int) (?)	verified	src/game/typeselecting.cpp	1	0x734e60	

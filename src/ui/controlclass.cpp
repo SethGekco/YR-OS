@@ -43,7 +43,9 @@ bool ControlClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
 	if (SendTo != nullptr) {
 		SendTo->PeerToPeer(flags, key, this); // slot 19
 	}
-	return GadgetClass::Action(flags, key, modifier);
+	// The executable hands the base a modifier of 0, not its own (push 0).
+	(void)modifier;
+	return GadgetClass::Action(flags, key, static_cast<KeyModifier>(0));
 }
 
 // gamemd 0x48E600 ControlClass::MakePeer(GadgetClass *)

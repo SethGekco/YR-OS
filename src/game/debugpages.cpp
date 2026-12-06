@@ -302,7 +302,7 @@ std::intptr_t DebugPages::Dialog_Proc(void * window, unsigned message, std::uint
 		if (Sound->GetEvent() != nullptr) { // 0x406130
 			Sound->End(); // 0x405FD0
 		} else {
-			VocClass::PlayGlobal(VocClass::FindIndex("TestEnvelope"), 0x2000, 1.0f, Sound); // 0x82D00C; 0x7514D0, 0x750920
+			VocClass::PlayGlobal(VocClass::FindIndex("TestEnvelopeFShift"), 0x2000, 1.0f, Sound); // 0x82D00C; 0x7514D0, 0x750920
 		}
 		break;
 	case 'T': case 't':

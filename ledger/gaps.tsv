@@ -41,9 +41,9 @@ start	end	bytes	after	name	status
 0x451e15	0x451e40	35	0x451b40	BuildingClass::AnimationExpired(AnimClass *) (?)	verified
 0x45381f	0x453840	28	0x4533a0	BuildingClass::CreateEndPost(bool)	verified
 0x45937c	0x4593a0	24	0x458e50	BuildingClass::UpdateBunker()	verified
-0x46f4d8	0x46f510	56	0x46dfd0	CampaignScoreClass::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	converted
+0x46f4d8	0x46f510	56	0x46dfd0	CampaignScoreClass::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
 0x46f541	0x46f5e0	159	0x46f510	FUN_0046f510	pseudocode
-0x47a84a	0x47a920	202	0x47a6f0	CDVolumeLock::Lock_Logical_Volume(void *, void *, char, char, short) (?)	converted
+0x47a84a	0x47a920	202	0x47a6f0	CDVolumeLock::Lock_Logical_Volume(void *, void *, char, char, short) (?)	verified
 0x481de7	0x482449	1631	0x481a00	CellClass::CollectCrate(FootClass *)	verified
 0x482454	0x482b80	1830	0x481a00	CellClass::CollectCrate(FootClass *)	verified
 0x482b8f	0x4832f0	1885	0x482b80	CellClass::CollectCrate(FootClass *) (no function starts there: part of 0x481A00)	verified
@@ -146,7 +146,7 @@ start	end	bytes	after	name	status
 0x5b7b2d	0x5b7b30	3	0x5b7970	ModemHost::Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
 0x5b81d2	0x5b82f0	281	0x5b7970	ModemHost::Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
 0x5ba622	0x5ba660	53	0x5ba060	ModemHost::Handle_Message(bool) (?)	verified
-0x5bcacc	0x5bcc20	324	0x5bc6e0	DebugPages::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	converted
+0x5bcacc	0x5bcc20	324	0x5bc6e0	DebugPages::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
 0x5c4c69	0x5c4ca0	43	0x5c46e0	MPCooperativeClass::vt_entry_AC()	verified
 0x5c768c	0x5c7690	4	0x5c7520	XMP::SignedDivide(unsigned int *, unsigned int *, unsigned int const *, unsigned int const *, int) (?)	verified
 0x5c7d6e	0x5c7db0	56	0x5c7ba0	XMP::DecodeText(char const *, unsigned int *, int) (?)	verified
@@ -232,13 +232,13 @@ start	end	bytes	after	name	status
 0x6eee83	0x6eeea0	16	0x6eebd0	TeamClass::FindBuilding(BuildingTypeClass *, HouseClass *, TechnoClass *, int, bool) (?)	verified
 0x6ef0f5	0x6ef110	18	0x6eeea0	TeamClass::FindOwnBuilding(BuildingTypeClass *, HouseClass *, TechnoClass *, int, bool) (?)	verified
 0x6f131e	0x6f1320	2	0x6f1090	TeamTypeClass::LoadFromINI(CCINIClass *)	verified
-0x6f3921	0x6f3950	35	0x6f3820	TechnoClass::SelectNavalTargeting(AbstractClass*) const	converted
+0x6f3921	0x6f3950	35	0x6f3820	TechnoClass::SelectNavalTargeting(AbstractClass*) const	verified
 0x6f4e5a	0x6f4eb0	75	0x6f4ab0	TechnoClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)	verified
 0x701896	0x701900	78	0x7014a0	TechnoClass::SetOwningHouse(HouseClass *, bool)	verified
 0x702d22	0x702d40	22	0x701900	TechnoClass::ReceiveDamage(int *, int, WarheadTypeClass *, ObjectClass *, bool, bool, HouseClass *)	verified
 0x7031ff	0x703230	35	0x702d40	TechnoClass::RegisterDestruction(TechnoClass *)	verified
 0x70355d	0x703590	38	0x703230	TechnoClass::RegisterKill(HouseClass *)	verified
-0x70660c	0x706640	40	0x705e00	TechnoClass::DrawObject(SHPStruct *, int, Point2D *, RectangleStruct *, int, int, int, ZGradient, int, int, int, SHPStruct *, int, int, int, int)	converted
+0x70660c	0x706640	40	0x705e00	TechnoClass::DrawObject(SHPStruct *, int, Point2D *, RectangleStruct *, int, int, int, ZGradient, int, int, int, SHPStruct *, int, int, int, int)	verified
 0x706bb7	0x706bd0	20	0x706640	TechnoClass::DrawVoxel(VoxelStruct const &, int, int, IndexClass<VoxelCacheStruct *> &, RectangleStruct &, Point2D &, Matrix3D &, int, int, int)	verified
 0x708d54	0x708d70	20	0x708c30	TechnoClass::GetPipFillLevel() const	verified
 0x70e48b	0x70e4b0	36	0x70e380	TechnoClass::GetInvulnerabilityTintIntensity(int intensity) const	verified

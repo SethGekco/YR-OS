@@ -267,7 +267,7 @@ void Make_Window();
 // (VoxClass::PlayIndex with type 1, 0, 2 and with the priority set; O
 // with -1 and -1), NextAnnouncement starting again at 0 past 16 or the
 // announcement count, then counted on; L ends the sound handle's sound or
-// plays "TestEnvelope" on it (VocClass::PlayGlobal, 0x2000, 1.0); T plays
+// plays "TestEnvelopeFShift" on it (VocClass::PlayGlobal, 0x2000, 1.0); T plays
 // "TestEffect" without a handle; [ starts a stream (Audio::GetDevice,
 // AudioStream::Create of 5000) playing "intro.wav" (destroyed when it does
 // not play), at most five; ] halts and destroys the last; N turns Flag

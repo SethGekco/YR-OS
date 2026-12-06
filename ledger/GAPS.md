@@ -29,7 +29,7 @@ Runs of `.text` inside no function's ranges that hold more than padding, once `t
 | 0x618bb4 to 0x618d3f | 393 | 0x617250 OwnerDraw::ComboBoxHandler(HWND, UINT, WPARAM, LPARAM) (verified) |
 | 0x799b52 to 0x799ccf | 371 | 0x799080 WOL::Information_Proc(HWND, UINT, WPARAM, LPARAM) (?) (verified) |
 | 0x71f218 to 0x71f38f | 367 | 0x71E940 TEventClass::HasOccured(int, HouseClass *, ObjectClass *, CDTimerClass *, bool *, TechnoClass *) (verified) |
-| 0x5bcacc to 0x5bcc1f | 324 | 0x5BC6E0 DebugPages::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?) (converted) |
+| 0x5bcacc to 0x5bcc1f | 324 | 0x5BC6E0 DebugPages::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?) (verified) |
 | 0x7dce86 to 0x7dcfc3 | 316 | 0x7DCE80 KERNEL32.DLL::GetCommandLineA (pseudocode) |
 | 0x6e3c4c to 0x6e3d6f | 284 | 0x6E3B60 TActionClass::GetMode(int actionKind) (verified) |
 | 0x5b81d2 to 0x5b82ef | 281 | 0x5B7970 ModemHost::Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?) (verified) |
@@ -42,7 +42,7 @@ Runs of `.text` inside no function's ranges that hold more than padding, once `t
 | 0x4fa816 to 0x4fa90f | 242 | 0x4FA350 HouseClass::Begin_Production(AbstractType, int, bool, bool) (verified) |
 | 0x500616 to 0x5006ff | 221 | 0x5005B0 HouseClass::FlagFactoryKind(AbstractType, bool, BuildCat) (?) (verified) |
 | 0x79fb34 to 0x79fc0f | 215 | 0x79F140 WOL::Buddy_List_Screen() (?) (verified) |
-| 0x47a84a to 0x47a91f | 202 | 0x47A6F0 CDVolumeLock::Lock_Logical_Volume(void *, void *, char, char, short) (?) (converted) |
+| 0x47a84a to 0x47a91f | 202 | 0x47A6F0 CDVolumeLock::Lock_Logical_Volume(void *, void *, char, char, short) (?) (verified) |
 | 0x418d55 to 0x418e1f | 201 | 0x417FE0 AircraftClass::Mission_Attack() (verified) |
 | 0x7d02be to 0x7d038e | 200 | 0x7CFFC8 FUN_007cffc8 (pseudocode) |
 | 0x7cc1ca to 0x7cc290 | 197 | 0x7CC1B2 FUN_007cc1b2 (pseudocode) |
