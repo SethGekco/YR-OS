@@ -224,6 +224,7 @@ start	end	bytes	after	name	status
 0x6dd87d	0x6dd8b0	51	0x6dd5b0	TActionClass::LoadFromINI()	verified
 0x6dfdea	0x6e0000	533	0x6dd8b0	TActionClass::Execute(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)	verified
 0x6e001f	0x6e0020	1	0x6e0000	FUN_006e0000	pseudocode
+0x6e002f	0x6e0030	1	0x6e0020	FUN_006e0020	pseudocode
 0x6e3c4c	0x6e3d70	284	0x6e3b60	TActionClass::GetMode(int actionKind)	verified
 0x6e3eff	0x6e3fb0	163	0x6e3ee0	TActionClass::GetFlags(int actionKind)	verified
 0x6e9f71	0x6ea080	263	0x6e9140	TeamClass::Update()	verified

@@ -128,3 +128,31 @@ functions in all.
 ```bash
 cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build
 ```
+
+## Checking against the executable
+
+Some tests take their expected values from the executable's own code, run
+under Wine. `tools/oracle/` holds the loaders: each maps
+`re/gamemd-spawn.exe` at its fixed base (0x400000; the loader is linked at
+0x300000 without relocations, with a zeroed array spanning the
+executable's range so nothing Wine allocates can take it), binds its
+imports, never runs its entry point, and calls the functions it is asked
+to, catching faults.
+
+```bash
+tools/oracle/run_xcu.sh      # the static initializers -> tests/w27a_initializers_oracle_test.cpp
+```
+
+`xcu_oracle.c` runs the constant and computed static initializers in the
+`.CRT$XCU` order and dumps what each stores. The x87 control word is
+carried from one to the next as in the executable: 0x27F when `_cinit`
+starts, then 0xE7F (round toward zero) from the first `_ftol` on, because
+the game's `_ftol` (0x7C5F00) loads that word and never restores it. The
+generated test compares every stored value with the C++ definition byte
+for byte. Done 2026-12-05: 6,005 values from 3,629 initializers, all
+equal once `tools/initializers.py` modeled the chop mode.
+
+The scripts use their own Wine prefix, `~/.wine-openyr-re`, with the null
+display driver (Wine 11.23's OpenGL start-up hangs `wineboot` here) and
+`winemenubuilder` disabled, so the desktop's file associations and the
+game's prefixes are left alone. Never run them while the game runs.
