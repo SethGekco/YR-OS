@@ -5299,10 +5299,12 @@ headers (absent; downloads need the owner's OK).
   the serial number and the file system's name (the real
   GetVolumeInformationA on Windows). Tests that open archives without a
   disc ask for CD -2; tests that count the requests use
-  tests/w27_cdprobe.h (drive Q: holding the disc natively; without CDs
-  under Wine).
-- Owed: w23w_flow_init/leaves crash in a Wine DLL under the fake process
-  handle; binary COM for WOLAPI and the Application object; the x87 chop
+  tests/w27_cdprobe.h (drive C: holding the disc, on both hosts).
+  Seed 4242 side by side: both games end at frame 13,448 with every
+  sampled value equal but the global generator.
+- w23w_flow_init/leaves pass under Wine (every check since r9, five runs
+  in a row); the crash noted earlier is gone.
+- Owed: binary COM for WOLAPI and the Application object; the x87 chop
   model.
 - The old deliberate changes (comments saying "Changed:") were audited
   12-06: each one that a mod or a damaged file could see is now the
