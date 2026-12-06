@@ -11,12 +11,7 @@ class ParticleTypeClass;
 // ParticleSystemClass.h): an ObjectClass (0xAC bytes) followed by its
 // particles, 0x100 bytes in all. The vtable (0x7EFB9C) is ObjectClass's
 // 122 slots with fourteen entries of its own: 3, 5, 6, 8, 10 to 13, 17,
-// 23, 30, 34, 62 and 69. Update (slot 23) and DrawIt (slot
-// 69) have bodies since wave 11b but stay pure: other ranges' tests
-// (w11a_damage_test, w11x_execute_test) reach `new ParticleSystemClass`
-// with a null type and count on GameNew answering null for an abstract
-// class. Dropping the two `= 0` makes the class concrete once those tests
-// expect systems to be made. Field names from YRpp.
+// 23, 30, 34, 62 and 69. Field names from YRpp.
 class ParticleSystemClass : public ObjectClass
 {
 public:
@@ -137,7 +132,7 @@ public:
 	// counts down and at 0 the system is told to die (UnInit, slot 62); a
 	// live system told to die whose particles are all gone leaves the map
 	// (Limbo, slot 53), is no longer alive and goes on DestroyedObjects.
-	void Update() override = 0; // pure with a body (see the class comment)
+	void Update() override;
 
 	// (?) Smoke systems. With an owner that is an object other than a
 	// building the system follows it (the owner's coordinates plus
@@ -238,7 +233,7 @@ public:
 	// sized LightSize times the share of ParticleCap that is out (between
 	// 0.4 and 1), moving within SpotlightRadius, drawn and deleted again.
 	// The particles draw themselves.
-	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override = 0; // pure with a body
+	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override;
 
 	// Every particle system (YRpp ParticleSystemClass::Array, 0xA80208):
 	// the generated ParticleSystemClass_Array of game/initialvalues.h.

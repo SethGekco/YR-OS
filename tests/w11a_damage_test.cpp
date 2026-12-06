@@ -21,13 +21,15 @@
 //   bridges, high and low                                 TestBridges
 //   the barrel and the warhead's particles                TestBarrel
 // Not pinned: the group the vector could not take (its AddItem does not
-// fail here); the particle systems the barrel and the warhead make while
-// ParticleSystemClass is abstract (GameNew gives null: the test prints a
-// note; the random draws are pinned); a spread above 11 cells. The
-// barrel's debris piece is made (VoxelAnimClass is concrete since wave
-// 25a).
+// fail here); a spread above 11 cells. The barrel's debris piece is made
+// (VoxelAnimClass is concrete since wave 25a); so are the particle systems
+// of the barrel (BarrelParticle, for nobody) and of the warhead (its
+// Particle, for the source house), 0x62DC50 (concrete since wave 27c2):
+// their types hold no particle type, so SpawnParticle adds none; the game
+// is not running, so they stay in limbo; they are deleted again.
 #include "w10a_world.h"
 #include "w12a_typerules.h"
+#include "w27c2_systems.h"
 
 #include "aircraft/aircrafttrackerclass.h"
 #include "anim/animclass.h"
@@ -954,6 +956,9 @@ void TestBarrel()
 	rules.BarrelExplode = &things.Explosion;
 	rules.AmmoCrateDamage = 77;
 	rules.C4Warhead = &things.C4;
+	ParticleSystemTypeClass * const rising = W27c2::SystemType();
+	rules.BarrelParticle = rising;
+	int const systemsBefore = ParticleSystemClass::Array.Count;
 	Struck witness(AbstractType::Infantry);
 	Place(witness, Centre(5, 5));
 	FakeTechno shooter(AbstractType::Infantry);
@@ -970,9 +975,12 @@ void TestBarrel()
 	Check("barrel: the witness takes the blast, then the barrel's", blows.size() == 2 && blows[0].Damage == 10
 		&& blows[0].Warhead == &warhead && blows[1].Damage == 77 && blows[1].Warhead == &things.C4
 		&& blows[1].Attacker == nullptr && blows[1].House == &things.House);
-	// No debris types: one draw, for the particles.
-	(void)model.RandomRanged(0, 99);
+	// No debris types: one draw, for the particles (below 25: a system of
+	// BarrelParticle at the blast, for nobody).
+	bool const rose = model.RandomRanged(0, 99) < 25;
 	Check("barrel: one draw without debris types", scenario.Random.Random() == model.Random());
+	Check("barrel: the particles by the draw", W27c2::MadeSystems(systemsBefore, rose ? 1 : 0, rising, nullptr, nullptr, nullptr));
+	W27c2::DropSystems(systemsBefore);
 	dropAnims();
 	shooter.Target = nullptr;
 
@@ -996,6 +1004,7 @@ void TestBarrel()
 	LentArray<VoxelAnimTypeClass *> lentDebris(rules.BarrelDebris, debris, 3);
 	int const piecesBefore = VoxelAnimClass::Array.Count;
 	int made = 0;
+	int risen = 0;
 	for (unsigned seed = 1; seed <= 20; ++seed) {
 		blows.clear();
 		cell.OverlayTypeIndex = 0x30;
@@ -1015,8 +1024,12 @@ void TestBarrel()
 				break;
 			}
 		}
-		(void)twin.RandomRanged(0, 99);
+		bool const rises = twin.RandomRanged(0, 99) < 25;
 		Check("barrel: the draws with debris types", scenario.Random.Random() == twin.Random());
+		Check("barrel: the particles by the last draw", W27c2::MadeSystems(systemsBefore, rises ? 1 : 0, rising, nullptr,
+			nullptr, nullptr));
+		risen += rises ? 1 : 0;
+		W27c2::DropSystems(systemsBefore);
 		if (flying == nullptr) {
 			Check("barrel: no debris piece", VoxelAnimClass::Array.Count == piecesBefore);
 		} else {
@@ -1032,9 +1045,7 @@ void TestBarrel()
 		dropAnims();
 	}
 	Check("barrel: some seed makes a piece", made > 0);
-	if (!GameNewWorks<ParticleSystemClass>) {
-		std::printf("note: ParticleSystemClass is still abstract; the barrel's and the warhead's particles are not made\n");
-	}
+	Check("barrel: some seed makes particles", risen > 0);
 	// An overlay that does not explode stays.
 	barrel.Explodes = false;
 	cell.OverlayTypeIndex = 0x30;
@@ -1042,15 +1053,16 @@ void TestBarrel()
 	Check("barrel: an overlay that does not explode stays", cell.OverlayTypeIndex == 0x30 && AnimClass::Array.Count == animsBefore);
 	cell.OverlayTypeIndex = -1;
 
-	// The warhead's own particle system (made once ParticleSystemClass is
-	// concrete); the call goes through either way.
-	static ParticleSystemTypeClass * const noType = nullptr;
-	(void)noType;
-	warhead.Particle = reinterpret_cast<ParticleSystemTypeClass *>(&things.Explosion);
-	if (!GameNewWorks<ParticleSystemClass>) {
-		Check("particles: nothing made yet, the blast goes through", Blast(Centre(5, 5), 10) == DamageAreaResult::Hit);
-	}
+	// The warhead's own particle system at the blast, for the source's
+	// house; the blast goes through.
+	ParticleSystemTypeClass * const puff = W27c2::SystemType();
+	warhead.Particle = puff;
+	Check("particles: the blast goes through", Blast(Centre(5, 5), 10, nullptr, true, &things.House) == DamageAreaResult::Hit);
+	Check("particles: a system of the warhead's Particle, for the house", W27c2::MadeSystems(systemsBefore, 1, puff, nullptr,
+		nullptr, &things.House));
+	W27c2::DropSystems(systemsBefore);
 	warhead.Particle = nullptr;
+	rules.BarrelParticle = nullptr;
 	cell.FirstObject = nullptr;
 	rules.BarrelExplode = nullptr;
 	rules.C4Warhead = nullptr;

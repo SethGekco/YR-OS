@@ -13,8 +13,7 @@
 // draws against a second generator with the same seed. Not pinned: the
 // announcer's line of PlayEVA (the announcer has no stream here, so
 // VoxClass::PlayIndex returns at once), the sounds' own playing (voices
-// are off), and the particle system of a voxel animation
-// (ParticleSystemClass is still abstract, so none is made).
+// are off), and the particle system of a voxel animation.
 #include "w10a_world.h"
 
 #include "anim/animclass.h"

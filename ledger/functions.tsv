@@ -2096,7 +2096,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x459890	13	BuildingClass::GetAntiInfantryValue() const	verified	src/building/buildingclass.cpp	0		
 0x4598a0	35	BuildingClass::IsAbsorbAllowed() (YRpp: TechnoClass::IsAbsorbAllowed)	verified	src/building/buildingclass.cpp	0		
 0x4598d0	43	BuildingClass::KeepsBaseSpacing() const (?)	verified	src/building/buildingsmall26.cpp	0		
-0x459900	768	BuildingClass::UpdateRefinerySmokeSystems()	converted	src/building/buildingslots.cpp	3	0x459f60 0x62dc50 0x6301f0	
+0x459900	768	BuildingClass::UpdateRefinerySmokeSystems()	verified	src/building/buildingslots.cpp	3	0x459f60 0x62dc50 0x6301f0	
 0x459c00	29	BuildingClass::CanBeSelectedNow() const	verified	src/building/buildingsmall.cpp	2	0x465d40 0x6fc030	
 0x459c20	127	BuildingClass::VoiceDeploy()	verified	src/building/buildingclick.cpp	1	0x708e00	
 0x459ca0	211	BuildingClass::HasFreeOutsideCell() const (?)	verified	src/building/buildingsmall.cpp	3	0x4834a0 0x5657a0 0x568300	
@@ -15564,7 +15564,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7099d0	5	TechnoClass::KickOutUnit(TechnoClass *, CellStruct)	verified	src/techno/technoclass.h	0		
 0x7099e0	53	TechnoClass::IsItTimeForIdleActionYet() const	verified	src/techno/technoclass.cpp	0		
 0x709a20	3	TechnoClass::vt_entry_47C(DWORD)	verified	src/techno/technoclass.h	0		
-0x709a30	3	TechnoClass::SetDestination(AbstractClass*, bool)	converted	src/techno/technoclass.cpp	0		
+0x709a30	3	TechnoClass::SetDestination(AbstractClass*, bool)	verified	src/techno/technoclass.cpp	0		
 0x709a40	66	TechnoClass::EnterIdleMode(bool, bool)	verified	src/techno/technoclass.cpp	2	0x6385c0 0x71abc0	
 0x709a90	3834	TechnoClass::DrawPipScalePips(Point2D *, Point2D *, RectangleStruct *) const	verified	src/techno/technohealthbar.cpp	14	0x4598a0 0x4726c0 0x473450 0x473460 0x4a59e0 0x4a66d0 0x4aed70 0x50d9c0 0x50d9d0 0x6b7d50 0x6c9680 0x7c5f00 0x7c8b3d 0x7ca564	
 0x70a990	206	TechnoClass::DrawVeterancyPips(Point2D *, RectangleStruct *) const	verified	src/techno/technohealthbar.cpp	4	0x4aed70 0x74ff90 0x74fff0 0x750010	

@@ -44,9 +44,12 @@
 // table value. The ballistic angles are checked against hand values within
 // the trig tables' resolution. Projectiles come from a recorded class
 // factory (BulletTypeClass::CreateBullet 0x46B050) and their launch (slot
-// 124) is recorded.
+// 124) is recorded. Each bolt makes a spark system of DefaultSparkSystem
+// at its far end (0x62DC50, for nobody, aimed nowhere; in limbo, the game
+// not running), deleted again.
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "w27c2_systems.h"
 
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -587,9 +590,15 @@ void TestEffects(Rig & r)
 	Arm(r);
 	Load();
 	r.Weapon.IsElectricBolt = true;
+	ParticleSystemTypeClass * const sparks = W27c2::SystemType();
+	world->Rules.DefaultSparkSystem = sparks;
+	int const systems = ParticleSystemClass::Array.Count;
 	int const bolts = InitialValues::EBolt_Array.Count;
 	r.Unit.TechnoClass::Fire(&r.Target, 0);
 	Check("bolt: the vehicle owns the bolt", r.Unit.ElectricBolt != nullptr && InitialValues::EBolt_Array.Count == bolts + 1);
+	Check("bolt: a spark system of DefaultSparkSystem, for nobody",
+		W27c2::MadeSystems(systems, 1, sparks, nullptr, nullptr, nullptr));
+	W27c2::DropSystems(systems);
 	if (r.Unit.ElectricBolt != nullptr) {
 		--InitialValues::EBolt_Array.Count;
 		delete r.Unit.ElectricBolt; // forgets the owner's pointer
@@ -611,13 +620,18 @@ void TestEffects(Rig & r)
 		Check("bolt: the other colours", bolt->AlternateColor);
 		Check("bolt: owned by the vehicle, weapon 0", r.Unit.ElectricBolt == bolt && bolt->Owner == &r.Unit
 			&& bolt->WeaponSlot == 0);
+		Check("bolt: its spark system", W27c2::MadeSystems(systems, 1, sparks, nullptr, nullptr, nullptr));
 		EBolt * const other = r.Unit.FireEBolt(&r.Target);
 		Check("bolt: a second is not owned", other != nullptr && other->Owner == nullptr && r.Unit.ElectricBolt == bolt);
+		Check("bolt: a second spark system", W27c2::MadeSystems(systems, 2, sparks, nullptr, nullptr, nullptr));
+		W27c2::DropSystems(systems);
 		InitialValues::EBolt_Array.Count = bolts;
 		delete other;
 		delete bolt;
 	}
 	Check("bolt: the owner forgets it", r.Unit.ElectricBolt == nullptr);
+	CheckIs("bolt: the sparks deleted, Array as it was", ParticleSystemClass::Array.Count, systems);
+	world->Rules.DefaultSparkSystem = nullptr;
 	r.Weapon.IsAlternateColor = false;
 }
 

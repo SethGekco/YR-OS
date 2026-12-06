@@ -314,14 +314,14 @@ void ScenarioClass::Finish_Start()
 	map.MarkBridgeBodies();       // 0x586BF0
 
 	if (Game::ScenarioParticleSystem == nullptr) { // 0xA8ED78
-		if (GameNewWorks<ParticleSystemClass>) {
-			CoordStruct const corner{0xA80, 0xA80, 0};
-			int const index = ParticleSystemTypeClass::FindIndexOrAllocate("GasCloudSys"); // 0x83DA90; 0x644630
-			Game::ScenarioParticleSystem = GameNew<ParticleSystemClass>(ParticleSystemTypeClass::Array.Items[index],
-				corner, nullptr, nullptr, ZeroCoords, nullptr); // 0x7C8E17 (0x100 bytes), 0x62DC50
-		} else {
-			Game::ScenarioParticleSystem = nullptr; // what a failed allocation leaves
-		}
+		// Modelling: the executable looks the type up only after operator
+		// new gave its block (0x684FF7) and leaves 0xA8ED78 null when that
+		// fails; here a failed allocation (out of memory only) comes after
+		// the look-up.
+		CoordStruct const corner{0xA80, 0xA80, 0};
+		int const index = ParticleSystemTypeClass::FindIndexOrAllocate("GasCloudSys"); // 0x83DA90; 0x644630
+		Game::ScenarioParticleSystem = GameNew<ParticleSystemClass>(ParticleSystemTypeClass::Array.Items[index],
+			corner, nullptr, nullptr, ZeroCoords, nullptr); // 0x7C8E17 (0x100 bytes), 0x62DC50
 	}
 
 	if (RulesClass::Instance->OreTwinkle != nullptr) { // 0x8871E0; +0x1870

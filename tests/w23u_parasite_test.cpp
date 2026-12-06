@@ -17,8 +17,11 @@
 // 1.414 each way (well clear of the truncation): from (1920, 1920) the rock
 // starts at (1921, 1918) for side +2 (a draw of 0) or (1918, 1921) for -2;
 // its muzzle direction is ((5 + 1) >> 1) & 7 = 3. A victim facing 0x2100
-// comes out at DirType ((0x42 + 1) >> 1) = 33.
+// comes out at DirType ((0x42 + 1) >> 1) = 33. A vehicle's damage step
+// makes a spark system of DefaultSparkSystem at the victim (0x62DC50, for
+// nobody, aimed nowhere); a scene deletes the systems it made.
 #include "w10a_world.h"
+#include "w27c2_systems.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -134,10 +137,12 @@ struct Scene
 		Parasite->SuppressionTimer.TimeLeft = 50;
 		Owner.ParasiteImUsing = Parasite;
 		Anims = AnimClass::Array.Count;
+		Systems = ParticleSystemClass::Array.Count;
 		Random = ScenarioClass::Instance->Random;
 	}
 	~Scene()
 	{
+		W27c2::DropSystems(Systems);
 		while (AnimClass::Array.Count > Anims) {
 			AnimClass * const anim = AnimClass::Array.Items[AnimClass::Array.Count - 1];
 			--AnimClass::Array.Count;
@@ -171,6 +176,11 @@ struct Scene
 			&& Victim.ParalysisTimer.TimeLeft == 77;
 	}
 	int Made() const { return AnimClass::Array.Count - Anims; }
+	// Whether `count` systems of DefaultSparkSystem were made, for nobody.
+	bool Sparks(int count) const
+	{
+		return W27c2::MadeSystems(Systems, count, RulesClass::Instance->DefaultSparkSystem, nullptr, nullptr, nullptr);
+	}
 	HouseTypeClass Country;
 	HouseClass House;
 	UnitTypeClass DroneType;
@@ -179,6 +189,7 @@ struct Scene
 	FakeFoot Victim;
 	ParasiteClass * Parasite = nullptr;
 	int Anims = 0;
+	int Systems = 0;
 	Randomizer Random{0u}; // the scenario's, copied when the scene begins
 };
 
@@ -452,6 +463,7 @@ void TestUpdate()
 	Fresh();
 	Game::IsActive = true;
 	Unsorted::ScenarioInit = 1;
+	world.Rules.DefaultSparkSystem = W27c2::SystemType();
 
 	// No victim: nothing, not even the weapon.
 	{
@@ -468,7 +480,8 @@ void TestUpdate()
 		scene.Parasite->DamageDeliveryTimer.TimeLeft = 30;
 		scene.Parasite->Update();
 		Check("waiting: weapon 0 asked, nothing done", scene.Owner.WeaponAsks == 1 && scene.Owner.LastWeaponIndex == 0
-			&& scene.Untouched() && scene.Parasite->DamageDeliveryTimer.StartTime == 90 && scene.Made() == 0);
+			&& scene.Untouched() && scene.Parasite->DamageDeliveryTimer.StartTime == 90 && scene.Made() == 0
+			&& scene.Sparks(0));
 	}
 	// An infantry victim takes its whole health, defenses ignored.
 	{
@@ -483,7 +496,7 @@ void TestUpdate()
 			&& scene.Victim.LastDamageWarhead == &scene.Owner.Head && scene.Victim.LastDamageAttacker == &scene.Owner
 			&& scene.Victim.LastDamageIgnoredDefenses && scene.Victim.LastDamagePreventedEscape
 			&& scene.Victim.LastDamageHouse == nullptr);
-		Check("infantry: no rock, no draw", scene.Victim.Rocks == 0 && scene.Made() == 0);
+		Check("infantry: no rock, no draw, no sparks", scene.Victim.Rocks == 0 && scene.Made() == 0 && scene.Sparks(0));
 	}
 	// A vehicle: rocked across its facing and the weapon's damage; the
 	// weapon without muzzle animations.
@@ -502,6 +515,8 @@ void TestUpdate()
 		Check("vehicle: one draw, no animation", scene.Made() == 0
 			&& ScenarioClass::Instance->Random.Next1 == scene.Random.Next1
 			&& ScenarioClass::Instance->Random.Next2 == scene.Random.Next2);
+		Check("vehicle: a spark system of DefaultSparkSystem at the victim", scene.Sparks(1)
+			&& At(ParticleSystemClass::Array.Items[scene.Systems]->Location, 1920, 1920, 0));
 	}
 	// The other side and the muzzle animation for direction 3.
 	{
@@ -525,6 +540,7 @@ void TestUpdate()
 		scene.Parasite->DamageDeliveryTimer.TimeLeft = 0;
 		scene.Parasite->Update();
 		Check("muzzle, none for direction 3: none made", scene.Made() == 1 && scene.Victim.Rocks == 2);
+		Check("muzzle: a spark system each time", scene.Sparks(2));
 	}
 	// Both sides come up over a few frames.
 	{
@@ -549,7 +565,7 @@ void TestUpdate()
 		Check("squid: UpdateSquid's way out", scene.Owner.Unlimbos == 1 && scene.Parasite->Victim == nullptr
 			&& scene.Owner.ParalysisTimer.StartTime == 100 && scene.Owner.ParalysisTimer.TimeLeft == 0);
 		Check("squid: no damage step", scene.Victim.DamagesReceived == 0 && scene.Victim.Rocks == 0
-			&& scene.Parasite->DamageDeliveryTimer.TimeLeft == 0);
+			&& scene.Parasite->DamageDeliveryTimer.TimeLeft == 0 && scene.Sparks(0));
 	}
 	// Naval only, or Organic only: the plain step.
 	{
@@ -562,6 +578,7 @@ void TestUpdate()
 		Check("Naval or Organic alone: damage", naval.Victim.DamagesReceived == 1 && organic.Victim.DamagesReceived == 1
 			&& naval.Owner.Unlimbos == 0 && organic.Owner.Unlimbos == 0);
 	}
+	world.Rules.DefaultSparkSystem = nullptr;
 	Game::IsActive = false;
 	Unsorted::ScenarioInit = 0;
 }

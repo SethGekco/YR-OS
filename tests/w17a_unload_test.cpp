@@ -9,14 +9,15 @@
 // point). The vehicle records its own slots (idle, stop, next mission,
 // first-link send, destination, fire, the way out); the passengers record
 // the cell questions, Unlimbo and the slots they are sent. Not exercised:
-// LeaveTransportSound (no sounds in the test world), the team join, and
-// BuildingClass::UpdateRefinerySmokeSystems making smoke (0x459900:
-// GameNew<ParticleSystemClass> makes nothing while that class is
-// abstract; only that nothing is made is checked).
+// LeaveTransportSound (no sounds in the test world) and the team join.
+// The dump's refinery smoke (BuildingClass::UpdateRefinerySmokeSystems,
+// 0x459900, pinned by w27c2_refinerysmoke_test) is checked as made: one
+// system of the refinery's type, for the refinery, with its lifetime.
 // VERIFIES 0x73D630
 // VERIFIES 0x6301F0
 // VERIFIES 0x41C000
 #include "w12n_common.h"
+#include "w27c2_systems.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -566,16 +567,27 @@ int main()
 	// 15: the load to the refinery's house, 3 x 25 = 75, then the bonus
 	// 1 x 0.25 x 3 = 0.75 x 25 = 18.75: 93; the score 15 then 18.
 	int const systems = ParticleSystemClass::Array.Count;
-	refineryType.RefinerySmokeParticleSystem = reinterpret_cast<ParticleSystemTypeClass *>(&ore); // never read: nothing is made
+	ParticleSystemTypeClass * const smoke = W27c2::SystemType();
+	refineryType.RefinerySmokeParticleSystem = smoke;
 	refineryType.RefinerySmokeOffsetOne = CoordStruct{10, 20, 30};
+	refineryType.RefinerySmokeFrames = 44;
 	unit.Animation.Value = 15;
 	Check("dump: 1", unit.Mission_Unload() == 1);
 	Check("dump: credits with the bonus", other.Balance == 93 && other.PointTotal == 18 && player.Balance == 0);
 	Check("dump: emptied, the count restarted", unit.Tiberium.GetAmount(0) == 0.0f && unit.Animation.Value == 0
 		&& unit.MissionStatus == 3);
-	Check("dump: no smoke while ParticleSystemClass is abstract", !GameNewWorks<ParticleSystemClass>
-		&& ParticleSystemClass::Array.Count == systems);
+	// Offset one only (the other three are zero): one system for the
+	// refinery, living RefinerySmokeFrames, placed (the game runs here) at
+	// the refinery's centre (1152, 1408, 0) plus the offset.
+	Check("dump: the refinery's smoke, one system", W27c2::MadeSystems(systems, 1, smoke, &refinery, refinery.Target, nullptr)
+		&& ParticleSystemClass::Array.Items[systems]->Lifetime == 44);
+	Check("dump: the smoke at the refinery plus offset one", ParticleSystemClass::Array.Count == systems + 1
+		&& ParticleSystemClass::Array.Items[systems]->Location == CoordStruct{1162, 1428, 30}
+		&& !ParticleSystemClass::Array.Items[systems]->InLimbo);
+	W27c2::DropSystems(systems);
 	refineryType.RefinerySmokeParticleSystem = nullptr;
+	refineryType.RefinerySmokeOffsetOne = CoordStruct{0, 0, 0};
+	refineryType.RefinerySmokeFrames = 0;
 	// Nothing left: the refinery's end, status 4.
 	unit.Animation.Value = 15;
 	Check("dump, empty: status 4", unit.Mission_Unload() == 1 && unit.MissionStatus == 4);

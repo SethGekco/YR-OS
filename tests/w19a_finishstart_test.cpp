@@ -14,9 +14,11 @@
 // TypeIndex; FillSilos: money 1000, ore worth 300, IncomeMult 1: three
 // units (1000, 700, 400 are above 300; 100 is not), each crediting 300
 // (HouseClass::GiveTiberium as converted) and 5 points; one twinkle on the
-// world's one ore cell with OreTwinkleChance 1 (RandomRanged(0, 0)); no
-// scenario particle system while ParticleSystemClass is abstract
-// (GameNew); the detail rates from the rules. The sidebar is already shown,
+// world's one ore cell with OreTwinkleChance 1 (RandomRanged(0, 0)); the
+// scenario particle system, made once (0x62DC50) at (0xA80, 0xA80, 0) for
+// nobody, of the type GasCloudSys (FindIndexOrAllocate makes it: the
+// world has no particle system types; it stays, types live on); the
+// detail rates from the rules. The sidebar is already shown,
 // so TabClass::Activate(1) changes nothing (not pinned here).
 #include "w10a_world.h"
 
@@ -29,6 +31,7 @@
 #include "housetype/housetypeclass.h"
 #include "layer/logicclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "particle/particlesystemclass.h"
 #include "particle/particlesystemtypeclass.h"
 #include "runtime/fixes.h"
 #include "session/sessionclass.h"
@@ -41,6 +44,7 @@
 #include "types/tiberiumclass.h"
 
 #include <cstdio>
+#include <cstring>
 
 using W10a::Check;
 
@@ -187,6 +191,7 @@ int main()
 	scenario.FillSilos = true;
 	int const anims = AnimClass::Array.Count;
 	int const systemTypes = ParticleSystemTypeClass::Array.Count;
+	int const particleSystems = ParticleSystemClass::Array.Count;
 	Game::ScenarioParticleSystem = nullptr;
 	Unsorted::ScenarioInit = 0;
 
@@ -214,8 +219,15 @@ int main()
 	// this world leaves it unplaced.)
 	Check("one twinkle on the ore", AnimClass::Array.Count == anims + 1
 		&& AnimClass::Array.Items[anims]->Type == &twinkle);
-	Check("no particle system (abstract), no type made", Game::ScenarioParticleSystem == nullptr
-		&& ParticleSystemTypeClass::Array.Count == systemTypes);
+	ParticleSystemClass * const gas = static_cast<ParticleSystemClass *>(Game::ScenarioParticleSystem);
+	Check("the scenario's particle system, of a new type GasCloudSys", gas != nullptr
+		&& ParticleSystemTypeClass::Array.Count == systemTypes + 1
+		&& gas->Type == ParticleSystemTypeClass::Array.Items[systemTypes]
+		&& std::strcmp(gas->Type->ID, "GasCloudSys") == 0);
+	Check("the scenario's particle system: listed, for nobody, aimed nowhere", gas != nullptr
+		&& ParticleSystemClass::Array.Count == particleSystems + 1 && ParticleSystemClass::Array.Items[particleSystems] == gas
+		&& gas->Owner == nullptr && gas->Target == nullptr && gas->OwnerHouse == nullptr
+		&& gas->TargetCoords == CoordStruct{0, 0, 0});
 	Check("the detail rates", Detail::MinFrameRate == 17 && Detail::BufferZoneWidth == 6);
 
 	// Again: the instances are found (no second tag), each list gets the
@@ -233,6 +245,8 @@ int main()
 	Check("again: no silos filled", rich->Balance == 1900);
 	Check("again: no twinkle without the anim type", AnimClass::Array.Count == anims + 1);
 	Check("again: the buildings asked", builder->Calls == 1);
+	Check("again: the particle system kept, no second", Game::ScenarioParticleSystem == gas
+		&& ParticleSystemClass::Array.Count == particleSystems + 1);
 	EvadeClass::Instance.CarryOverGlobals[0] = 0;
 
 	// Outside a campaign, and in Armageddon mode: the views stay.
@@ -254,6 +268,11 @@ int main()
 		Check("a home outside the table", scenario.View1 == CellStruct{0, 0});
 		scenario.HomeCell = 3;
 	}
+
+	// The scenario's system goes (deleted: it leaves Array).
+	Game::ScenarioParticleSystem = nullptr;
+	delete gas;
+	W10a::CheckIs("the made system deleted, Array as it was", ParticleSystemClass::Array.Count, particleSystems);
 
 	// The particle system already there is kept.
 	AbstractClass * const marker = reinterpret_cast<AbstractClass *>(0x5150);

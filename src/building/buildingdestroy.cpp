@@ -556,14 +556,13 @@ void BuildingClass::Destory(unsigned unused, TechnoClass * killer, bool noSurviv
 	}
 	if (FiringParticleSystem == nullptr && smokes.Count > 0 && GetHeight() > -10) { // +0x320; slot 114
 		CoordStruct const offset = GetTechnoType()->DestroySmokeOffset; // +0x7C0
-		ParticleSystemClass * smoke = nullptr;
-		// The draw follows only a block operator new gave (0x100 bytes).
-		if (GameNewWorks<ParticleSystemClass>) {
-			CoordStruct const at{Location.X + offset.X, Location.Y + offset.Y, Location.Z + offset.Z};
-			int const pick = random.RandomRanged(0, smokes.Count - 1);
-			smoke = GameNew<ParticleSystemClass>(smokes.Items[pick], at, nullptr, this, CoordStruct{0, 0, 0}, nullptr); // 0x62DC50; 0x89C848
-		}
-		FiringParticleSystem = smoke;
+		// Modelling: in the executable the draw follows the block operator
+		// new gave (0x100 bytes) and is skipped when that fails; here a
+		// failed allocation (out of memory only) comes after the draw.
+		CoordStruct const at{Location.X + offset.X, Location.Y + offset.Y, Location.Z + offset.Z};
+		int const pick = random.RandomRanged(0, smokes.Count - 1);
+		FiringParticleSystem = GameNew<ParticleSystemClass>(smokes.Items[pick], at, nullptr, this, CoordStruct{0, 0, 0},
+			nullptr); // 0x62DC50; 0x89C848
 	}
 
 	Health = 0; // +0x6C

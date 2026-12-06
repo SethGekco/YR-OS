@@ -11,10 +11,11 @@
 // body runs. The fakes record slot 315, so the body is called by its
 // qualified name; the building's own answers that are not the subject
 // (foundation list, drawing position, remap palette, crew type and count,
-// slot 291, UpdateCloak) are the test's. InfantryClass and
-// ParticleSystemClass are still abstract here (GameNew answers null, the
-// out-of-memory answer), so no survivor soldier and no smoke system is
-// made: their branches are pinned only up to the allocation.
+// slot 291, UpdateCloak) are the test's. InfantryClass is still abstract
+// here (GameNew answers null, the out-of-memory answer), so no survivor
+// soldier is made: that branch is pinned only up to the allocation. The
+// smoke system is made (ParticleSystemClass is concrete since wave 27c2)
+// and deleted again.
 #include "w10a_world.h"
 #include "w12a_typerules.h"
 
@@ -29,6 +30,7 @@
 #include "mission/missioncontrolclass.h"
 #include "object/pointerexpirednotification.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "particle/particlesystemclass.h"
 #include "particle/particlesystemtypeclass.h"
 #include "runtime/randomizer.h"
 #include "runtime/vectorclass.h"
@@ -741,11 +743,25 @@ void Test_Smoke()
 	gas.BehavesLike = 1;
 	ParticleSystemTypeClass * systems[2] = {&gas, &smoke};
 	LentArray<ParticleSystemTypeClass *> lent(type.DestroyParticleSystems, systems, 2);
-	// The allocation answers null here (ParticleSystemClass is abstract):
-	// no pick is drawn and no system recorded.
-	Randomizer const before = Random();
+	// One smoke type among the two (BehavesLike 0): the pick among it is
+	// drawn (RandomRanged(0, 0)) and a system of it made for the building
+	// (0x62DC50: no target but the building's, no house, aimed at the zero
+	// coordinates), kept as the firing system. The game is not running, so
+	// the system stays in limbo.
+	int const listed = ParticleSystemClass::Array.Count;
+	Randomizer expected = Random();
+	(void)expected.RandomRanged(0, 0);
 	Destroy(building);
-	Check("smoke: nothing drawn without a system", SameRandom(before, Random()) && building.FiringParticleSystem == nullptr);
+	ParticleSystemClass * const made = building.FiringParticleSystem;
+	Check("smoke: the pick drawn", SameRandom(expected, Random()));
+	Check("smoke: a system of the smoke type, the building's", made != nullptr && made->Type == &smoke
+		&& made->Owner == &building && made->Target == building.Target && made->OwnerHouse == nullptr
+		&& made->TargetCoords == CoordStruct{0, 0, 0});
+	Check("smoke: listed", ParticleSystemClass::Array.Count == listed + 1
+		&& ParticleSystemClass::Array.Items[listed] == made);
+	building.FiringParticleSystem = nullptr;
+	delete made;
+	CheckIs("smoke: deleted, Array as it was", ParticleSystemClass::Array.Count, listed);
 	Leave(building);
 }
 

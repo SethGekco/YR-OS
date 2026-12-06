@@ -71,6 +71,7 @@
 // VERIFIES 0x455DA0
 // VERIFIES 0x457620
 // VERIFIES 0x455D50
+// VERIFIES 0x709A30
 // VERIFIES 0x4593A0
 // VERIFIES 0x44EB60
 // VERIFIES 0x43C2A0
@@ -92,6 +93,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -466,6 +468,18 @@ void TestSetDestination()
 		std::snprintf(what, sizeof what, "SetDestination: factory %d yard %d", row.Factory, row.Yard);
 		Check(what, building.ArchiveTarget == (row.Kept ? destination : before) && building.FactoryAsked == 1);
 	}
+
+	// 0x709A30, TechnoClass's own slot-288 body (the one 0x455D50 ends
+	// in): a bare `ret 8`, nothing read or written.
+	std::vector<unsigned char> object(sizeof building);
+	std::vector<unsigned char> kind(sizeof type);
+	std::memcpy(object.data(), static_cast<void const *>(&building), sizeof building);
+	std::memcpy(kind.data(), static_cast<void const *>(&type), sizeof type);
+	building.TechnoClass::SetDestination(destination, true);
+	building.TechnoClass::SetDestination(nullptr, false);
+	Check("TechnoClass::SetDestination: nothing changed",
+		std::memcmp(object.data(), static_cast<void const *>(&building), sizeof building) == 0
+		&& std::memcmp(kind.data(), static_cast<void const *>(&type), sizeof type) == 0);
 	Leave(building);
 }
 

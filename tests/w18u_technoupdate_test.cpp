@@ -474,13 +474,10 @@ void TestSparks(Rig & r)
 	Check("sparks: the chance and the pick drawn",
 		ScenarioClass::Instance->Random.RandomRanged(0, 1 << 20) == expected.RandomRanged(0, 1 << 20));
 	ParticleSystemClass * const made = r.Unit.SparkParticleSystem;
-	if (GameNewWorks<ParticleSystemClass>) {
-		Check("sparks: a system of the spark type, owned by the vehicle", made != nullptr && made->Type == &sparks
-			&& made->Owner == &r.Unit);
-	} else {
-		Check("sparks: (ParticleSystemClass still abstract) none made", made == nullptr);
-	}
+	Check("sparks: a system of the spark type, owned by the vehicle", made != nullptr && made->Type == &sparks
+		&& made->Owner == &r.Unit);
 
+	delete made; // leaves ParticleSystemClass::Array as it was
 	r.Unit.SparkParticleSystem = nullptr;
 	r.Unit.Health = 40; // 0.2: red, never
 	expected = ScenarioClass::Instance->Random;

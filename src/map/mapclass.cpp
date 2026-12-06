@@ -2446,9 +2446,10 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 		if (random.RandomRanged(0, 99) < 25) {
 			ParticleSystemClass * const system = GameNew<ParticleSystemClass>(rules->BarrelParticle, coords, nullptr, nullptr,
 				NoOffset, nullptr); // +0x74; operator new(0x100) and 0x62DC50
-			// The original spawns through a null system when the
-			// allocation failed.
-			if (system != nullptr) {
+			// FIX BarrelParticleAllocFailed: the executable spawns through
+			// a failed allocation of the barrel's particle system (a call
+			// through null, 0x48A42C); this spawns nothing then.
+			if (!Fixes::Enabled || system != nullptr) {
 				system->SpawnParticle(&coords, &coords); // 0x62E380
 			}
 		}
@@ -2457,9 +2458,12 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 	// The warhead's own particle system.
 	if (warhead->Particle != nullptr) { // +0x140
 		ParticleSystemClass * const system = GameNew<ParticleSystemClass>(warhead->Particle, coords, nullptr, nullptr,
-			NoOffset, sourceHouse);
-		if (system != nullptr) {
-			system->SpawnParticle(&coords, &coords);
+			NoOffset, sourceHouse); // operator new(0x100) and 0x62DC50
+		// FIX WarheadParticleAllocFailed: the executable spawns through a
+		// failed allocation of the warhead's particle system (a call
+		// through null, 0x48A473); this spawns nothing then.
+		if (!Fixes::Enabled || system != nullptr) {
+			system->SpawnParticle(&coords, &coords); // 0x62E380
 		}
 	}
 	return anyHit ? DamageAreaResult::Hit : DamageAreaResult::Missed;

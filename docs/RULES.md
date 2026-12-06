@@ -109,7 +109,8 @@ disassembly and the pseudocode. Open the files it points to; grep the rest.
   `w19a_fogprobe.h`, `w19n_fakechat.h`, `w14a_teamprobe.h`,
   `w15a_launchprobe.h`, `w16m_vqafixture.h`, `w17u_closedseams.h`,
   `w22a_cddialog.h`, `w25f_chronosnapshot.h`, `w25f_mapbuffers.h`,
-  `w25w_od_world.h` (OwnerDraw).
+  `w25w_od_world.h` (OwnerDraw), `w27c2_systems.h` (particle systems: a
+  real type, check and delete what was made).
 - What the game always has, tests lend; only a case the game cannot reach or
   that reads garbage runs under Fixes.
 - Known traps (each cost a wave): type destructors need

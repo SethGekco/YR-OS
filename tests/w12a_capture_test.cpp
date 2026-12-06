@@ -8,10 +8,13 @@
 // equal the game's. The callees (LiberateMember, TemporalClass::LetGo,
 // SetTargetForPassengers, Available_Money, GetPowerPercentage,
 // AddMemberForced, QueueMission) are converted and separately verified;
-// slot 91 (ReceiveDamage), 207 and 208 are recorders here. ParticleSystemClass
-// is still abstract, so GameNew makes no spark systems (their random
-// numbers are drawn all the same).
+// slot 91 (ReceiveDamage), 207 and 208 are recorders here. Each overload
+// with damage makes five spark systems of DefaultSparkSystem (0x62DC50)
+// for nobody, aimed nowhere; the game is not running, so they stay in
+// limbo (where they were meant to stand is not pinned); they are deleted
+// again.
 #include "w10a_world.h"
+#include "w27c2_systems.h"
 
 #include "capture/capturemanagerclass.h"
 #include "housetype/housetypeclass.h"
@@ -235,6 +238,14 @@ void TestOverload(World & world)
 	Fill(rules.OverloadDamage, {0, 25, 50});
 	Fill(rules.OverloadFrames, {60, 30, 15});
 	rules.MasterMindOverloadDeathSound = -1;
+	ParticleSystemTypeClass * const sparks = W27c2::SystemType();
+	rules.DefaultSparkSystem = sparks;
+	int const systems = ParticleSystemClass::Array.Count;
+	auto const fiveSparks = [&]() {
+		bool const made = W27c2::MadeSystems(systems, 5, sparks, nullptr, nullptr, nullptr);
+		W27c2::DropSystems(systems);
+		return made;
+	};
 	FakeTechno master(AbstractType::Infantry);
 	master.Location = CoordStruct{1000, 2000, 300};
 	master.IsAlive = true;
@@ -266,6 +277,7 @@ void TestOverload(World & world)
 	manager.HandleOverload();
 	Check("overload: step 0: its frames, no damage", manager.OverloadDamageDelay == 60 && manager.OverloadPipState == 0
 		&& !manager.OverloadDeathSoundPlayed && master.DamagesReceived == 0);
+	CheckIs("overload: step 0: no sparks", ParticleSystemClass::Array.Count, systems);
 
 	// Three held: 3 > 2, not > 4: step 1.
 	manager.OverloadDamageDelay = 0;
@@ -284,6 +296,7 @@ void TestOverload(World & world)
 	Check("overload: the death sound once", manager.OverloadDeathSoundPlayed);
 	Check("overload: rocking 0.015, its sign by the roll", master.RockingSidewaysPerFrame == (sign < 50 ? -0.015f : 0.015f));
 	Check("overload: ten numbers for the sparks and one for the sign", SameRandom(twin));
+	Check("overload: five spark systems of DefaultSparkSystem, for nobody", fiveSparks());
 
 	// Seven held: past the last count: the last step.
 	manager.OverloadDamageDelay = 0;
@@ -297,6 +310,7 @@ void TestOverload(World & world)
 	Check("overload: the last step", manager.OverloadDamageDelay == 15 && master.LastDamage == 50 && master.DamagesReceived == 2);
 	Check("overload: rocking 0.03", master.RockingSidewaysPerFrame == (sign2 < 50 ? -0.03f : 0.03f));
 	Check("overload: the same draws", SameRandom(twin));
+	Check("overload, the last step: five sparks", fiveSparks());
 
 	// A dead master does not rock; step 0 (exactly 2 held) never does.
 	manager.OverloadDamageDelay = 0;
@@ -308,12 +322,14 @@ void TestOverload(World & world)
 		twin.RandomRanged(-200, 200);
 	}
 	Check("overload: a dead master: no rocking, no sign drawn", master.RockingSidewaysPerFrame == 7.0f && SameRandom(twin));
+	Check("overload: a dead master: five sparks", fiveSparks());
 	Fill(rules.OverloadDamage, {10, 25, 50});
 	master.IsAlive = true;
 	manager.OverloadDamageDelay = 0;
 	manager.ControlNodes.Count = 2;
 	manager.HandleOverload();
 	Check("overload: step 0 with damage: no rocking", master.LastDamage == 10 && master.RockingSidewaysPerFrame == 7.0f);
+	Check("overload: step 0 with damage: five sparks", fiveSparks());
 
 	manager.ControlNodes.Count = 0;
 	manager.ControlNodes.SetCapacity(0);
@@ -321,6 +337,7 @@ void TestOverload(World & world)
 	rules.OverloadDamage.Clear();
 	rules.OverloadFrames.Clear();
 	rules.C4Warhead = nullptr;
+	rules.DefaultSparkSystem = nullptr;
 }
 
 } // namespace

@@ -24,8 +24,10 @@
 // 0x58, 0x70) are checked by hand from the disassembly. Not pinned: that an
 // attached object that is no longer alive is passed on as none (no handler
 // reads the object); kinds 0x13 (PlayAudio) and 0x15 (PlayEVA) need a
-// sound device to leave a trace, kind 0x58 a concrete ParticleSystemClass:
-// for those three only "true, and nothing else changes" is checked. Kind
+// sound device to leave a trace: for those two only "true, and nothing
+// else changes" is checked. Kind 0x58 makes a particle system of type
+// Value (0x62DC50, for nobody, aimed nowhere; in limbo, the game not
+// running), deleted again. Kind
 // 0x2B makes a voxel piece (VoxelAnimClass is concrete since wave 25a): its
 // type flies at most 15 leptons a frame across, as the constructor divides
 // by twice that (a type of 0 there is a fault, not run here).
@@ -33,6 +35,7 @@
 #include "w12a_typerules.h"
 #include "w11y_common.h"
 #include "w14a_teamprobe.h"
+#include "w27c2_systems.h"
 
 #include "anim/animclass.h"
 #include "audio/audiocontroller.h"
@@ -1519,12 +1522,25 @@ void TestTable()
 	CheckIs("kind 0x33: the sidebar redrawn", MapClass::Instance.RedrawBitfield, 2);
 	(void)mapWord;
 
-	// 0x58: a particle system at the waypoint; true whether or not one
-	// could be made.
-	setUp(Row{0x58, nullptr, 0, none});
-	Check("kind 0x58 answers true", action.Execute(a, nullptr, nullptr, NoCell));
-	if (!GameNewWorks<ParticleSystemClass>) {
-		Check("kind 0x58: nothing else changes while the class is abstract", stage.Take(true) == untouched);
+	// 0x58: a particle system of type Value (0 here) at the waypoint's
+	// middle on the ground, for nobody, aimed nowhere; true. The stage
+	// lends the systems' Array full and not allocated, where the
+	// constructor's AddItem lists nothing: here it is lent with room for
+	// one more.
+	{
+		setUp(Row{0x58, nullptr, 0, none});
+		ParticleSystemTypeClass * sprays[1] = {W27c2::SystemType()};
+		LentArray<ParticleSystemTypeClass *> lentTypes(ParticleSystemTypeClass::Array, sprays, 1);
+		int const systems = ParticleSystemClass::Array.Count;
+		ParticleSystemClass * room[2] = {ParticleSystemClass::Array.Items[0], nullptr};
+		LentArray<ParticleSystemClass *> lentRoom(ParticleSystemClass::Array, room, systems);
+		ParticleSystemClass::Array.Capacity = 2;
+		Check("kind 0x58 answers true", action.Execute(a, nullptr, nullptr, NoCell));
+		Check("kind 0x58: a system of type 0, for nobody, aimed nowhere",
+			W27c2::MadeSystems(systems, 1, sprays[0], nullptr, nullptr, nullptr)
+			&& ParticleSystemClass::Array.Items[systems]->TargetCoords == CoordStruct{0, 0, 0});
+		W27c2::DropSystems(systems);
+		Check("kind 0x58: nothing else changes", stage.Take(true) == untouched);
 	}
 
 	// 0x70: the view jumps to the waypoint's middle on the ground, a

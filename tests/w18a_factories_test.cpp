@@ -7,8 +7,7 @@
 // 0x138 with 0x62BB20, ParticleSystemClass 0x100 with 0x62DF20,
 // TerrainClass 0xE0 with 0x71BDF0, DiskLaserClass 0x40 with 0x4A7A30). A
 // made object is listed where that constructor lists it and is deleted
-// again; ParticleSystemClass is still abstract here (Update and DrawIt),
-// so its CreateInstance answers out of memory. The queue's destructor
+// again (ParticleSystemClass is concrete since wave 27c2). The queue's destructor
 // frees the slot block (+0x08), then `delete` frees the queue: both
 // pointers reach operator delete, in that order.
 // VERIFIES 0x6C3940
@@ -175,8 +174,16 @@ void TestParticle()
 void TestSystem()
 {
 	int const systems = ParticleSystemClass::Array.Count;
-	Full<ParticleSystemClass>("ParticleSystem", false, [](ParticleSystemClass *) {});
-	Is("ParticleSystem", "nothing listed", ParticleSystemClass::Array.Count == systems);
+	Full<ParticleSystemClass>("ParticleSystem", true, [&](ParticleSystemClass * system) {
+		Is("ParticleSystem", "listed in Array", ParticleSystemClass::Array.Count == systems + 1
+			&& ParticleSystemClass::Array.Items[systems] == system);
+		Is("ParticleSystem", "0x62DF20's fields", system->Type == nullptr && system->Owner == nullptr
+			&& system->Target == nullptr && system->Particles.Count == 0 && system->Particles.CapacityIncrement == 10
+			&& system->Lifetime == 0 && system->SpotlightRadius == 0 && !system->TimeToDie);
+		delete system;
+		Is("ParticleSystem", "deleted, Array as it was", ParticleSystemClass::Array.Count == systems);
+	});
+	Is("ParticleSystem", "the refused one deleted", ParticleSystemClass::Array.Count == systems);
 }
 
 void TestTerrain()
