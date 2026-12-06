@@ -1811,11 +1811,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x439670	26	FUN_00439670	verified	src/game/initialvalues.h	0		
 0x439690	324	BounceClass::InitializeRandom(CoordStruct const &, double, double, double, double) (?)	verified	src/bounce/bouncerandom.cpp	4	0x4397e0 0x4cacb0 0x4cad00 0x65c7e0	
 0x4397e0	441	BounceClass::Initialize(CoordStruct const &, double, double, double, Vector3D<float> const &, double)	verified	src/bounce/bounceclass.cpp	6	0x4cac40 0x5ae860 0x645d20 0x646480 0x646730 0x65c7e0	
-0x4399a0	55	BounceClass::GetCoords(CoordStruct*)	converted	src/bounce/bounceclass.cpp	1	0x7c5f00	
-0x4399e0	40	BounceClass::GetDrawingMatrix(Matrix3D*)	converted	src/bounce/bounceclass.cpp	1	0x646980	
+0x4399a0	55	BounceClass::GetCoords(CoordStruct*)	verified	src/bounce/bounceclass.cpp	1	0x7c5f00	
+0x4399e0	40	BounceClass::GetDrawingMatrix(Matrix3D*)	verified	src/bounce/bounceclass.cpp	1	0x646980	
 0x439a10	231	BounceClass::Energy() const (?)	verified	src/bounce/bounceclass.cpp	4	0x4cac40 0x565730 0x578080 0x7c5f00	
 0x439b00	1451	BounceClass::Update()	verified	src/bounce/bounceclass.cpp	22	0x41c230 0x437090 0x439a10 0x43a0b0 0x43a0d0 0x43a100 0x43a130 0x47c520 0x480510 0x4848b0 0x565730 0x578080 0x5af4d0 0x5afb80 0x5afc20 0x645d00 0x645d20 0x645ed0 0x6d6ad0 0x7559b0 0x755c60 0x7c5f00	
-0x43a0b0	25	Vector3D<int>::Vector3D(int, int, int)	converted	src/core/basicstructures.h	0		
+0x43a0b0	25	Vector3D<int>::Vector3D(int, int, int)	verified	src/core/basicstructures.h	0		
 0x43a0d0	33	Math::Scale(Vector3D<float> &, float) (?)	verified	src/runtime/math.cpp	0		
 0x43a100	33	Math::Add(Vector3D<float> &, Vector3D<float> const &) (?)	verified	src/runtime/math.cpp	0		
 0x43a130	45	Math::Length(Vector3D<float> const &) (?)	verified	src/runtime/math.cpp	1	0x4cac40	
@@ -1848,13 +1848,13 @@ address	size	name	status	file	callee_count	callees	seam
 0x43a9b0	6	NeuronClass::Size() const	verified	src/neuron/neuronclass.h	0		
 0x43a9c0	207	NeuronClass::~NeuronClass() (deleting)	verified	src/neuron/neuronclass.cpp	2	0x4101f0 0x7c8b3d	
 0x43aa90	136	BrainClass::~BrainClass() (deleting)	verified	src/neuron/neuronclass.cpp	1	0x7c8b3d	
-0x43ab20	13	VectorClass<NeuronClass *>::GetItem(int) const	converted	src/neuron/neuronclass.cpp	0		
-0x43ab30	62	VectorClass<NeuronClass *>::operator==(VectorClass<NeuronClass *> const &) const	converted	src/neuron/neuronclass.cpp	0		
-0x43ab70	174	VectorClass<NeuronClass *>::SetCapacity(int, NeuronClass * *)	converted	src/neuron/neuronclass.cpp	1	0x7c8b3d	
-0x43ac20	39	VectorClass<NeuronClass *>::Clear()	converted	src/neuron/neuronclass.cpp	1	0x7c8b3d	
-0x43ac50	51	VectorClass<NeuronClass *>::FindItemIndex(NeuronClass * const &) const	converted	src/neuron/neuronclass.cpp	0		
-0x43ac90	27	VectorClass<NeuronClass *>::GetItemIndex(NeuronClass * const *) const	converted	src/neuron/neuronclass.cpp	0		
-0x43acb0	73	VectorClass<NeuronClass *>::~VectorClass() (deleting)	converted	src/neuron/neuronclass.cpp	1	0x7c8b3d	
+0x43ab20	13	VectorClass<NeuronClass *>::GetItem(int) const	verified	src/neuron/neuronclass.cpp	0		
+0x43ab30	62	VectorClass<NeuronClass *>::operator==(VectorClass<NeuronClass *> const &) const	verified	src/neuron/neuronclass.cpp	0		
+0x43ab70	174	VectorClass<NeuronClass *>::SetCapacity(int, NeuronClass * *)	verified	src/neuron/neuronclass.cpp	1	0x7c8b3d	
+0x43ac20	39	VectorClass<NeuronClass *>::Clear()	verified	src/neuron/neuronclass.cpp	1	0x7c8b3d	
+0x43ac50	51	VectorClass<NeuronClass *>::FindItemIndex(NeuronClass * const &) const	verified	src/neuron/neuronclass.cpp	0		
+0x43ac90	27	VectorClass<NeuronClass *>::GetItemIndex(NeuronClass * const *) const	verified	src/neuron/neuronclass.cpp	0		
+0x43acb0	73	VectorClass<NeuronClass *>::~VectorClass() (deleting)	verified	src/neuron/neuronclass.cpp	1	0x7c8b3d	
 0x43ad00	49	Buffer::Buffer(void *, int) (?)	verified	src/runtime/buffer.cpp	0		
 0x43ad40	49	Buffer::Buffer(void *, int) (?)	verified	src/runtime/buffer.cpp	0		
 0x43ad80	49	Buffer::Buffer(void *, int) (?)	verified	src/runtime/buffer.cpp	0		
@@ -1888,7 +1888,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x43b740	1456	BuildingClass::BuildingClass(BuildingTypeClass *, HouseClass *)	verified	src/building/buildingctor.cpp	8	0x405be0 0x410220 0x410230 0x442c40 0x4c9220 0x65ae60 0x6f2b40 0x7c8b3d	
 0x43bcf0	986	BuildingClass::~BuildingClass()	verified	src/building/buildingdestroy.cpp	17	0x405c00 0x406060 0x410220 0x41c590 0x445880 0x451e40 0x454db0 0x45add0 0x45ae10 0x465af0 0x49fae0 0x4ff550 0x50af10 0x554a80 0x6f4500 0x7258d0 0x7c8b3d	
 0x43c0d0	460	BuildingClass::CreateDamageFireAnims() (?)	verified	src/building/buildingfires.cpp	5	0x421ea0 0x45ec90 0x45eca0 0x65c7e0 0x6d2070	
-0x43c2a0	42	BuildingClass::RemoveDamageFireAnims() (?)	converted	src/building/buildingfires.cpp	0		
+0x43c2a0	42	BuildingClass::RemoveDamageFireAnims() (?)	verified	src/building/buildingfires.cpp	0		
 0x43c2d0	2959	BuildingClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)	verified	src/building/buildingreceive.cpp	16	0x447780 0x451890 0x451e40 0x4722c0 0x4cac40 0x4f9a90 0x565730 0x5657a0 0x5f5c60 0x65ad30 0x65ad50 0x65adf0 0x6f4ab0 0x70fb50 0x7105e0 0x7c5f00	
 0x43cea0	387	BuildingClass::DrawIfVisible(RectangleStruct *, bool, DWORD)	verified	src/building/buildingclass.cpp	2	0x421b60 0x6d2140	
 0x43d030	599	BuildingClass::DrawAgain(Point2D const &, RectangleStruct const &) const	verified	src/building/buildingdraw.cpp	6	0x43ef90 0x4a51d0 0x4ca160 0x5657a0 0x6d20e0 0x705e00	
@@ -1898,8 +1898,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x43e900	52	BuildingClass::GetZAdjustment() const	verified	src/building/buildingclass.cpp	1	0x6d20e0	
 0x43e940	1012	BuildingClass::vt_entry_2C8(DirStruct *, AbstractClass *)	verified	src/building/buildingmissile.cpp	13	0x48a8d0 0x48ab90 0x4c93d0 0x4cac40 0x4cad80 0x4cae30 0x578080 0x5f6360 0x6d2070 0x6fda00 0x70bcb0 0x70d590 0x7c5f00	
 0x43ed40	260	BuildingClass::FireAngleTo(DirStruct *, AbstractClass *) const	verified	src/building/buildingslots.cpp	3	0x4cae30 0x6d2070 0x7c5f00	
-0x43ee50	93	BuildingClass::UpdateTurretAnimFrame() (?)	converted	src/building/buildinganims.cpp	1	0x4c93d0	
-0x43eeb0	215	BuildingClass::SetWallTowerTurret(int) (?)	converted	src/building/buildinganims.cpp	2	0x451890 0x451e40	
+0x43ee50	93	BuildingClass::UpdateTurretAnimFrame() (?)	verified	src/building/buildinganims.cpp	1	0x4c93d0	
+0x43eeb0	215	BuildingClass::SetWallTowerTurret(int) (?)	verified	src/building/buildinganims.cpp	2	0x451890 0x451e40	
 0x43ef90	484	BuildingClass::GetShapeNumber()	verified	src/building/buildingclass.cpp	1	0x5f5c60	
 0x43f180	2443	BuildingClass::Mark(MarkType)	verified	src/building/buildingmark.cpp	14	0x41c230 0x45ec90 0x45eca0 0x47c620 0x4852d0 0x486e70 0x5657a0 0x5678e0 0x5683c0 0x5687f0 0x5fc380 0x6d2360 0x6f4a70 0x70e360	
 0x43fb20	2651	BuildingClass::Update()	verified	src/building/buildingupdate.cpp	29	0x405fd0 0x421ea0 0x43c0d0 0x441f60 0x442d90 0x4500f0 0x4503f0 0x450630 0x4509d0 0x4549b0 0x458200 0x4c9480 0x4f9790 0x4f9950 0x4fce30 0x5657a0 0x574000 0x574c20 0x5f5c60 0x5fb2e0 0x6d2070 0x6f9e50 0x70ddc0 0x70ddd0 0x70ddf0 0x70de40 0x750010 0x7509e0 0x750d40	
@@ -1924,7 +1924,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x447210	808	BuildingClass::MouseOverObject(ObjectClass const *, bool) const	verified	src/building/buildingslots14.cpp	3	0x54f5c0 0x5657a0 0x6ffec0	
 0x447540	568	BuildingClass::MouseOverCell(CellStruct const *, bool, bool) const	verified	src/building/buildingslots14.cpp	5	0x50b6f0 0x54f5c0 0x5657a0 0x586360 0x700600	
 0x447780	822	BuildingClass::BeginMode(BStateType)	verified	src/building/buildingreceive.cpp	3	0x451890 0x5f5c60 0x5fb2e0	
-0x447ac0	84	BuildingClass::GetCoords(CoordStruct *) const	converted	src/building/buildingclass.cpp	2	0x45ec90 0x45eca0	
+0x447ac0	84	BuildingClass::GetCoords(CoordStruct *) const	verified	src/building/buildingclass.cpp	2	0x45ec90 0x45eca0	
 0x447b20	729	BuildingClass::GetDockCoords(CoordStruct *, TechnoClass *) const (?)	verified	src/building/buildingslots14b.cpp	4	0x4cae30 0x5f6c80 0x65ad90 0x7c5f00	
 0x447e00	138	BuildingClass::DistanceToDockingCoord(ObjectClass *) const	verified	src/building/buildingslots.cpp	2	0x4cac40 0x7c5f00	
 0x447e90	121	BuildingClass::GetDestination(CoordStruct *, TechnoClass *) const	verified	src/building/buildingslots.cpp	0		
@@ -1932,7 +1932,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x448070	234	BuildingClass::MakePrimaryFactory(bool) (?)	verified	src/building/buildingpower.cpp	1	0x50db00	
 0x448160	251	BuildingClass::TogglePrimaryFactory()	verified	src/building/buildingslots.cpp	3	0x50b6f0 0x50db00 0x752700	
 0x448260	4518	BuildingClass::SetOwningHouse(HouseClass *, bool)	verified	src/building/buildingcapture.cpp	34	0x41c230 0x41c380 0x425270 0x4389b0 0x448070 0x451690 0x451f60 0x452170 0x452a40 0x452dc0 0x4533a0 0x459f40 0x45ae50 0x4a8bf0 0x4c9ff0 0x4f42f0 0x4f9950 0x4fd150 0x4ff980 0x4ffa50 0x509140 0x50b6f0 0x50b730 0x50bf60 0x554a60 0x65ad30 0x65fa70 0x6e6ab0 0x7014a0 0x70e360 0x749020 0x752480 0x752700 0x7c8b3d	
-0x449410	46	BuildingClass::GetYSort() const	converted	src/building/buildingclass.cpp	1	0x5f6bd0	
+0x449410	46	BuildingClass::GetYSort() const	verified	src/building/buildingclass.cpp	1	0x5f6bd0	
 0x449440	117	BuildingClass::IsCellOccupied(CellClass *, FacingType, int, CellClass *, bool) const	verified	src/building/buildingslots.cpp	2	0x47c620 0x5657a0	
 0x4494c0	122	BuildingClass::CanBeSold() const	verified	src/building/buildingslots.cpp	1	0x70fec0	
 0x449540	357	BuildingClass::ClearFactoryBib() (?)	verified	src/building/buildingbib.cpp	5	0x4068e0 0x47c3d0 0x481670 0x481810 0x5657a0	
@@ -1959,18 +1959,18 @@ address	size	name	status	file	callee_count	callees	seam
 0x44e880	98	BuildingClass::GetPowerDrain()	verified	src/building/buildingclass.cpp	0		
 0x44e8f0	536	BuildingClass::PointerExpired(AbstractClass *, bool)	verified	src/building/buildingsave.cpp	4	0x451890 0x451b40 0x5f5c60 0x7077c0	
 0x44eb10	76	BuildingClass::GetCrew() const	verified	src/building/buildingclass.cpp	2	0x65c7e0 0x707d20	
-0x44eb60	132	BuildingClass::AbandonFactoryProduction(FactoryClass *) (?)	converted	src/building/buildingdisappear.cpp	2	0x4ca160 0x4faa10	
+0x44eb60	132	BuildingClass::AbandonFactoryProduction(FactoryClass *) (?)	verified	src/building/buildingdisappear.cpp	2	0x4ca160 0x4faa10	
 0x44ebf0	909	BuildingClass::Disappear(bool)	verified	src/building/buildingdisappear.cpp	7	0x4c9ff0 0x4ca160 0x4f9a90 0x4faa10 0x500510 0x5f5280 0x65ad30	
 0x44ef80	46	BuildingClass::FlushPlacement(ObjectClass *, CellStruct const *) const (?)	verified	src/building/buildingsmall26.cpp	1	0x45ee70	
 0x44efb0	1541	BuildingClass::FindExitCell(CellStruct *, TechnoClass *, CellStruct) const (?)	verified	src/building/buildingexit.cpp	4	0x45ec90 0x45eca0 0x5657a0 0x568300	
 0x44f5c0	119	BuildingClass::IsControllable() const	verified	src/building/buildingslots.cpp	1	0x50b730	
-0x44f640	158	BuildingClass::GetExitCoords(CoordStruct *, int) const	converted	src/building/buildingclass.cpp	0		
+0x44f640	158	BuildingClass::GetExitCoords(CoordStruct *, int) const	verified	src/building/buildingclass.cpp	0		
 0x44f6e0	184	BuildingClass::CellTowardMapMiddle(CellStruct *, int) const (?)	verified	src/building/buildingsmall26.cpp	0		
 0x44f7a0	116	BuildingClass::RecountOwnerRadarVisibleTo() (?)	verified	src/building/buildingsmall26.cpp	1	0x4f42f0	
 0x44f820	1586	BuildingClass::ReadINI(CCINIClass*)	verified	src/building/buildingini.cpp	23	0x425270 0x436be0 0x43b740 0x452360 0x452480 0x4533a0 0x45e7b0 0x4c93d0 0x509140 0x50b6f0 0x50c170 0x526960 0x526b00 0x526cc0 0x528a10 0x554a60 0x5f5b50 0x6e52a0 0x6e5e70 0x752700 0x7c5f00 0x7c9bfd 0x7c9cc2	
 0x44fe60	82	BuildingClass::WriteINI(CCINIClass*)	verified	src/building/buildingini.cpp	2	0x44fec0 0x5257c0	
 0x44fec0	466	BuildingClass::WriteINILine(CCINIClass*) (?)	verified	src/building/buildingini.cpp	5	0x4c93d0 0x528660 0x5f5c60 0x7c5f00 0x7c8ef4	
-0x4500a0	78	BuildingClass::GetTargetCoords(CoordStruct *) const	converted	src/building/buildingclass.cpp	0		
+0x4500a0	78	BuildingClass::GetTargetCoords(CoordStruct *) const	verified	src/building/buildingclass.cpp	0		
 0x4500f0	737	BuildingClass::UpdateFactory() (?)	verified	src/building/buildingupdate.cpp	12	0x4c98b0 0x4c9c70 0x4c9ea0 0x4c9ff0 0x4ca130 0x4ca160 0x4ca1a0 0x4fb6b0 0x4fbd80 0x4ff540 0x750e20 0x7c5f00	
 0x4503e0	1	EmptyStubs::Nothing() (?)	verified	src/runtime/emptystubs.cpp	0		
 0x4503f0	243	BuildingClass::UpdateDelayedFire() (?)	verified	src/building/buildingprism.cpp	1	0x44abd0	
@@ -1983,11 +1983,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x451400	645	BuildingClass::AdvanceUpgrade() (?)	verified	src/building/buildinganims.cpp	3	0x451890 0x451e40 0x5f5c60	
 0x451690	179	BuildingClass::RemoveLastUpgrade() (?)	verified	src/building/buildinganims.cpp	2	0x451e40 0x50af10	
 0x451750	122	BuildingClass::PlayAnimOfSlot(BuildingAnimSlot, bool, bool, int) (?)	verified	src/building/buildinganims.cpp	1	0x451890	
-0x4517d0	179	BuildingClass::UpdateAnimPositions() (?)	converted	src/building/buildingsmall26.cpp	1	0x6d2360	
+0x4517d0	179	BuildingClass::UpdateAnimPositions() (?)	verified	src/building/buildingsmall26.cpp	1	0x6d2360	
 0x451890	678	BuildingClass::PlayAnim(char const *, BuildingAnimSlot, bool, bool, int)	verified	src/building/buildinganims.cpp	6	0x421ea0 0x425260 0x427cb0 0x451750 0x6d2360 0x70e360	
 0x451b40	725	BuildingClass::AnimationExpired(AnimClass *) (?)	verified	src/building/buildingsave.cpp	3	0x451890 0x5f5c60 0x65ae30	
 0x451e40	86	BuildingClass::DestroyNthAnim(BuildingAnimSlot)	verified	src/building/buildingclass.cpp	0		
-0x451ea0	63	BuildingClass::HideNthAnim(BuildingAnimSlot) (?)	converted	src/building/buildingsmall26.cpp	0		
+0x451ea0	63	BuildingClass::HideNthAnim(BuildingAnimSlot) (?)	verified	src/building/buildingsmall26.cpp	0		
 0x451ee0	120	BuildingClass::ToggleDamagedAnims(bool)	verified	src/building/buildinganims.cpp	1	0x451890	
 0x451f60	152	BuildingClass::SetAnimsLight(LightConvertClass *, int) (?)	verified	src/building/buildingsmall.cpp	0		
 0x452000	357	BuildingClass::UpdateAnimLighting() (?)	verified	src/building/buildinglighting.cpp	1	0x70e360	
@@ -2007,8 +2007,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x4527d0	77	BuildingClass::HasTurret() const	verified	src/building/buildingclass.cpp	0		
 0x452820	128	BuildingClass::ListOverpowerer(InfantryClass *) (?)	verified	src/building/buildingsmall.cpp	0		
 0x4528a0	158	BuildingClass::IsInPsychicDetectionRange(AbstractClass const *) const (?)	verified	src/building/buildingprism.cpp	2	0x4cac40 0x7c5f00	
-0x452940	158	BuildingClass::IsInPsychicDetectionRange(CellClass const *) const (?)	converted	src/building/buildingsmall26.cpp	3	0x480a30 0x4cac40 0x7c5f00	
-0x4529e0	95	BuildingClass::BuildLaserFences() (?)	converted	src/building/buildingsmall26.cpp	2	0x452dc0 0x4533a0	
+0x452940	158	BuildingClass::IsInPsychicDetectionRange(CellClass const *) const (?)	verified	src/building/buildingsmall26.cpp	3	0x480a30 0x4cac40 0x7c5f00	
+0x4529e0	95	BuildingClass::BuildLaserFences() (?)	verified	src/building/buildingsmall26.cpp	2	0x452dc0 0x4533a0	
 0x452a40	362	BuildingClass::RemoveLaserFences(int) (?)	verified	src/building/buildinglaserfence.cpp	4	0x453060 0x47c520 0x4c93d0 0x5657a0	
 0x452bb0	394	BuildingClass::FindLaserFencePost(int, bool, int) (?)	verified	src/building/buildinglaserfence.cpp	3	0x47c520 0x4c93d0 0x5657a0	
 0x452d40	128	BuildingClass::BuildAllLaserFences() (?)	verified	src/building/buildingfences.cpp	2	0x452dc0 0x4533a0	
@@ -2020,11 +2020,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x453840	550	BuildingClass::GetFLH(CoordStruct *, int, CoordStruct) const	verified	src/building/buildingslots14.cpp	3	0x453bf0 0x6d2070 0x6f3ad0	
 0x453a70	374	BuildingClass::vt_entry_300(CoordStruct *, DWORD) const	verified	src/building/buildingslots.cpp	3	0x453bf0 0x6d2070 0x6f3d60	
 0x453bf0	362	BuildingClass::GetBarrelEndCoords(CoordStruct *, int, bool) const (?)	verified	src/building/buildingslots.cpp	4	0x458810 0x5afb80 0x6d2070 0x7c5f00	
-0x453d60	85	BuildingClass::MarkAllOccupationBits(CoordStruct const &)	converted	src/building/buildingclass.cpp	1	0x5657a0	
-0x453dc0	85	BuildingClass::UnmarkAllOccupationBits(CoordStruct const &)	converted	src/building/buildingclass.cpp	1	0x5657a0	
+0x453d60	85	BuildingClass::MarkAllOccupationBits(CoordStruct const &)	verified	src/building/buildingclass.cpp	1	0x5657a0	
+0x453dc0	85	BuildingClass::UnmarkAllOccupationBits(CoordStruct const &)	verified	src/building/buildingclass.cpp	1	0x5657a0	
 0x453e20	870	BuildingClass::Load(IStream *)	verified	src/building/buildingsave.cpp	6	0x405be0 0x41c500 0x41c590 0x43b680 0x6cf240 0x70bf50	
 0x454190	187	BuildingClass::Save(IStream *, BOOL)	verified	src/building/buildingsave.cpp	1	0x70c250	
-0x454250	12	BuildingClass::ReadyToNextMission() const	converted	src/building/buildingclass.h	0		
+0x454250	12	BuildingClass::ReadyToNextMission() const	verified	src/building/buildingclass.h	0		
 0x454260	571	BuildingClass::ComputeCRC(CRCEngine &) const	verified	src/building/buildingsave.cpp	4	0x4a1c10 0x4a1ca0 0x4a1d50 0x70c270	
 0x4544a0	304	BuildingClass::VisualCharacter(VARIANT_BOOL, HouseClass *) const	verified	src/building/buildingslots.cpp	4	0x4870d0 0x4f9a50 0x5657a0 0x703860	
 0x4545d0	337	BuildingClass::PowerUpAnims() (?)	verified	src/building/buildinganims.cpp	4	0x425270 0x451890 0x451e40 0x5f5c60	
@@ -2042,10 +2042,10 @@ address	size	name	status	file	callee_count	callees	seam
 0x455820	344	BuildingClass::SensorArrayActivate(CellStruct)	verified	src/building/buildingclass.cpp	2	0x487150 0x5657a0	
 0x455980	249	BuildingClass::DisguiseDetectorDeactivate(CellStruct)	verified	src/building/buildingclass.cpp	2	0x487180 0x5657a0	
 0x455a80	269	BuildingClass::DisguiseDetectorActivate(CellStruct)	verified	src/building/buildingclass.cpp	2	0x487170 0x5657a0	
-0x455b90	138	BuildingClass::GetFWFlags()	converted	src/building/buildingclass.cpp	3	0x47c520 0x481810 0x565730	
+0x455b90	138	BuildingClass::GetFWFlags()	verified	src/building/buildingclass.cpp	3	0x47c520 0x481810 0x565730	
 0x455c20	302	BuildingClass::GetRenderDimensions(RectangleStruct *)	verified	src/building/buildingdraw.cpp	2	0x465570 0x6d2140	
-0x455d50	71	BuildingClass::SetDestination(AbstractClass *, bool)	converted	src/building/buildingclass.cpp	2	0x709a30 0x70c610	
-0x455da0	48	BuildingClass::IsUnitFactory() const	converted	src/building/buildingclass.cpp	0		
+0x455d50	71	BuildingClass::SetDestination(AbstractClass *, bool)	verified	src/building/buildingclass.cpp	2	0x709a30 0x70c610	
+0x455da0	48	BuildingClass::IsUnitFactory() const	verified	src/building/buildingclass.cpp	0		
 0x455dd0	313	BuildingClass::FindRepairStation(HouseClass *, TechnoClass *) (?)	verified	src/building/buildingrepairstation.cpp	2	0x4cac40 0x7c5f00	
 0x455f10	732	BuildingClass::MarkBaseSpacing(bool) (?)	verified	src/building/buildingunlimbo.cpp	4	0x45ec90 0x45eca0 0x486d90 0x5657a0	
 0x4561f0	904	BuildingClass::UnmarkBaseSpacing() (?)	verified	src/building/buildingunlimbo.cpp	6	0x455f10 0x45ec90 0x45eca0 0x47c520 0x486d90 0x5657a0	
@@ -2062,18 +2062,18 @@ address	size	name	status	file	callee_count	callees	seam
 0x457020	440	BuildingClass::IsRadarVisible(int *) const	verified	src/building/buildingslots14.cpp	6	0x45ec90 0x45eca0 0x4f9a50 0x50b6f0 0x578460 0x586360	
 0x4571e0	965	BuildingClass::Infiltrate(HouseClass *) (?)	verified	src/building/buildinginfiltrate.cpp	9	0x4f9790 0x4f9950 0x50b6f0 0x50bc90 0x50bd10 0x65fa70 0x6ce0b0 0x752700 0x7c5f00	
 0x4575b0	112	BuildingClass::SellUpgradesAndSelf() (?)	verified	src/building/buildingprism.cpp	2	0x451690 0x4f9950	
-0x457620	11	BuildingClass::IsStrange() const	converted	src/building/buildingclass.cpp	1	0x465d40	
+0x457620	11	BuildingClass::IsStrange() const	verified	src/building/buildingclass.cpp	1	0x465d40	
 0x457630	89	BuildingClass::FirstActiveSWIdx()	verified	src/building/buildingclass.cpp	1	0x49fae0	
 0x457690	89	BuildingClass::SecondActiveSWIdx()	verified	src/building/buildingclass.cpp	1	0x49fae0	
 0x4576f0	127	BuildingClass::GotHijacked()	verified	src/building/buildingslots.cpp	2	0x47c520 0x565730	
 0x457770	327	BuildingClass::IsReadyToCloak() const	verified	src/building/buildingclass.cpp	6	0x45ec90 0x45eca0 0x47c3d0 0x47ec40 0x5657a0 0x6fbdc0	
 0x4578c0	327	BuildingClass::ShouldNotBeCloaked() const	verified	src/building/buildingclass.cpp	6	0x45ec90 0x45eca0 0x47c3d0 0x47ec40 0x5657a0 0x6fbc90	
-0x457a10	144	BuildingClass::IsAllFogged()	converted	src/building/buildingclass.cpp	1	0x5657a0	
+0x457a10	144	BuildingClass::IsAllFogged()	verified	src/building/buildingclass.cpp	1	0x5657a0	
 0x457aa0	483	BuildingClass::FreezeInFog(DynamicVectorClass<FoggedObjectClass*>*, CellClass*, bool)	verified	src/building/buildingclass.cpp	2	0x4d0ef0 0x5657a0	
 0x457c90	78	BuildingClass::IronCurtain(int, HouseClass *, bool)	verified	src/building/buildingclass.cpp	1	0x70e2b0	
 0x457ce0	255	BuildingClass::CanBeOccupiedBy(InfantryClass*)	verified	src/building/buildingclass.cpp	4	0x4f9a90 0x5785f0 0x5f5cd0 0x7105e0	
 0x457de0	1029	BuildingClass::EjectOccupants(bool, bool) (?)	verified	src/building/buildingoccupants.cpp	6	0x4585c0 0x45ec90 0x45eca0 0x5657a0 0x6ea870 0x70f6e0	
-0x4581f0	7	BuildingClass::GetOccupantCount() const	converted	src/building/buildingclass.h	0		
+0x4581f0	7	BuildingClass::GetOccupantCount() const	verified	src/building/buildingclass.h	0		
 0x458200	301	BuildingClass::UpdateGarrisonOwner() (?)	verified	src/building/buildingprism.cpp	8	0x457de0 0x458330 0x50b6f0 0x5f5cd0 0x65fa70 0x6a46d0 0x750920 0x752700	
 0x458330	656	BuildingClass::UpdateGarrisonAnims() (?)	verified	src/building/buildingprism.cpp	2	0x451890 0x5f5c60	
 0x4585c0	385	BuildingClass::KillOccupants(TechnoClass*)	verified	src/building/buildingoccupants.cpp	3	0x421ea0 0x6d2070 0x70f6e0	
@@ -2084,17 +2084,17 @@ address	size	name	status	file	callee_count	callees	seam
 0x458a00	121	BuildingClass::BlocksCell(CellClass const *) const (?)	verified	src/building/buildingsmall.cpp	1	0x47c520	
 0x458a80	809	BuildingClass::ForceCreate(CoordStruct &, unsigned)	verified	src/building/buildingforce.cpp	4	0x40bd00 0x5657a0 0x56dc20 0x7c8b3d	
 0x458db0	28	BuildingClass::IsArmed() const	verified	src/building/buildingclass.cpp	1	0x701120	
-0x458dd0	47	BuildingClass::CanOccupyFire() const	converted	src/building/buildingclass.cpp	0		
-0x458e00	74	BuildingClass::GetOccupyRangeBonus() const	converted	src/building/buildingclass.cpp	2	0x45ec90 0x45eca0	
+0x458dd0	47	BuildingClass::CanOccupyFire() const	verified	src/building/buildingclass.cpp	0		
+0x458e00	74	BuildingClass::GetOccupyRangeBonus() const	verified	src/building/buildingclass.cpp	2	0x45ec90 0x45eca0	
 0x458e50	1324	BuildingClass::UpdateBunker()	verified	src/building/buildingbunker.cpp	13	0x451890 0x47c3d0 0x47c520 0x4c9220 0x4c93d0 0x4c9480 0x4cae30 0x5657a0 0x5f5c60 0x65ad30 0x7509e0 0x7c5f00 0x7dc720	
-0x4593a0	208	BuildingClass::UnloadBunker()	converted	src/building/buildingclass.cpp	1	0x7dc720	
+0x4593a0	208	BuildingClass::UnloadBunker()	verified	src/building/buildingclass.cpp	1	0x7dc720	
 0x459470	321	BuildingClass::ClearBunker()	verified	src/building/buildingbunker.cpp	4	0x451890 0x451e40 0x5f5c60 0x7509e0	
 0x4595c0	634	BuildingClass::EmptyBunker()	verified	src/building/buildingbunker.cpp	7	0x451890 0x451e40 0x5657a0 0x56dc20 0x5f5c60 0x7509e0 0x7dc720	
 0x459840	43	BuildingClass::GetSecretProduction() const	verified	src/building/buildingclass.cpp	0		
 0x459870	13	BuildingClass::GetAntiAirValue() const	verified	src/building/buildingclass.cpp	0		
 0x459880	13	BuildingClass::GetAntiArmorValue() const	verified	src/building/buildingclass.cpp	0		
 0x459890	13	BuildingClass::GetAntiInfantryValue() const	verified	src/building/buildingclass.cpp	0		
-0x4598a0	35	BuildingClass::IsAbsorbAllowed() (YRpp: TechnoClass::IsAbsorbAllowed)	converted	src/building/buildingclass.cpp	0		
+0x4598a0	35	BuildingClass::IsAbsorbAllowed() (YRpp: TechnoClass::IsAbsorbAllowed)	verified	src/building/buildingclass.cpp	0		
 0x4598d0	43	BuildingClass::KeepsBaseSpacing() const (?)	verified	src/building/buildingsmall26.cpp	0		
 0x459900	768	BuildingClass::UpdateRefinerySmokeSystems()	converted	src/building/buildingslots.cpp	3	0x459f60 0x62dc50 0x6301f0	
 0x459c00	29	BuildingClass::CanBeSelectedNow() const	verified	src/building/buildingsmall.cpp	2	0x465d40 0x6fc030	
@@ -2117,13 +2117,13 @@ address	size	name	status	file	callee_count	callees	seam
 0x459e60	3	TechnoClass::DrawActionLines(bool, bool)	verified	src/techno/technoclass.h	0		
 0x459e70	6	BuildingClass::Size() const	verified	src/building/buildingclass.h	0		
 0x459e80	56	BuildingClass::GetClassID(ClassID *) const	verified	src/building/buildingclass.cpp	0		
-0x459ec0	6	BuildingClass::WhatAmI() const	converted	src/building/buildingclass.h	0		
-0x459ed0	10	BuildingClass::GetUIName() const	converted	src/building/buildingclass.cpp	0		
-0x459ee0	7	BuildingClass::GetType() const	converted	src/building/buildingclass.cpp	0		
-0x459ef0	43	BuildingClass::GetRenderCoords(CoordStruct *) const	converted	src/building/buildingclass.cpp	0		
+0x459ec0	6	BuildingClass::WhatAmI() const	verified	src/building/buildingclass.h	0		
+0x459ed0	10	BuildingClass::GetUIName() const	verified	src/building/buildingclass.cpp	0		
+0x459ee0	7	BuildingClass::GetType() const	verified	src/building/buildingclass.cpp	0		
+0x459ef0	43	BuildingClass::GetRenderCoords(CoordStruct *) const	verified	src/building/buildingclass.cpp	0		
 0x459f20	30	BuildingClass::~BuildingClass() (deleting)	verified	src/building/buildingdestroy.cpp	2	0x43bcf0 0x7c8b3d	
 0x459f40	31	BuildingClass::Cast(AbstractClass *) (?)	verified	src/building/buildingsmall.cpp	0		
-0x459f60	46	CoordStruct::operator==(CoordStruct const &) const	converted	src/core/basicstructures.cpp	0		
+0x459f60	46	CoordStruct::operator==(CoordStruct const &) const	verified	src/core/basicstructures.cpp	0		
 0x459f90	42	DynamicVectorClass<ParticleSystemTypeClass const *>::Clear()	verified	src/particle/particlesystemtypeclass.cpp	1	0x7c8b3d	
 0x459fc0	27	VectorClass<ParticleSystemTypeClass const *>::GetItemIndex(ParticleSystemTypeClass const * const *) const (the DynamicVectorClass vtable copy)	verified	src/particle/particlesystemtypeclass.cpp	0		
 0x459fe0	13	VectorClass<ParticleSystemTypeClass const *>::GetItem(int) const	verified	src/particle/particlesystemtypeclass.cpp	0		
@@ -2962,7 +2962,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x487e70	6	CellClass::Size() const	verified	src/cell/cellclass.h	0		
 0x487e80	30	CellClass::~CellClass() (deleting)	verified	src/cell/cellclass.cpp	2	0x47bb60 0x7c8b3d	
 0x487ea0	56	Adjacent_Cell(CellStruct *, CellStruct const *, int) (?)	verified	src/cell/cellclass.cpp	0		
-0x487ee0	52	RectangleStruct::operator-(Point2D const &) const	converted	src/core/basicstructures.cpp	0		
+0x487ee0	52	RectangleStruct::operator-(Point2D const &) const	verified	src/core/basicstructures.cpp	0		
 0x487f20	32	Point2D::operator-(Point2D const &) const	verified	src/runtime/structures.cpp	0		
 0x487f40	240	Drawing::Union(RectangleStruct *, RectangleStruct const &, RectangleStruct const &)	verified	src/drawing/drawing.cpp	0		
 0x488030	73	DynamicVectorClass<ObjectClass *>::~DynamicVectorClass() (deleting)	verified	src/object/objectclass.cpp	1	0x7c8b3d	
@@ -4388,7 +4388,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4c1a90	23	DSurface::CopyFromWhole(Surface *, bool, bool)	verified	src/graphics/surface.cpp	1	0x7bbaf0	
 0x4c1ab0	3	DSurface::IsDSurface() const	verified	src/graphics/surface.cpp	0		
 0x4c1ac0	130	DSurface::~DSurface() (deleting)	verified	src/graphics/surface.cpp	1	0x7c8b3d	
-0x4c1b50	38	Point2D::Magnitude() const (?)	converted	src/core/basicstructures.cpp	2	0x4cac40 0x7c5f00	
+0x4c1b50	38	Point2D::Magnitude() const (?)	verified	src/core/basicstructures.cpp	2	0x4cac40 0x7c5f00	
 0x4c1b80	40	FUN_004c1b80	verified	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x4c1bb0	19	FUN_004c1bb0	verified	src/game/initialvalues.cpp	0		
 0x4c1bd0	19	FUN_004c1bd0	verified	src/game/initialvalues.cpp	0		

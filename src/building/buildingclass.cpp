@@ -211,8 +211,8 @@ void BuildingClass::SetDestination(AbstractClass * destination, bool unknown)
 // gamemd 0x4500A0 BuildingClass::GetTargetCoords(CoordStruct *) const
 CoordStruct * BuildingClass::GetTargetCoords(CoordStruct * result) const
 {
-	CoordStruct coords;
-	GetCoords(&coords); // slot 18
+	CoordStruct buffer;
+	CoordStruct const coords = *GetCoords(&buffer); // slot 18, its answer read
 	CoordStruct const & offset = Type->TargetCoordOffset;
 	result->X = offset.X + coords.X;
 	result->Y = offset.Y + coords.Y;
@@ -228,7 +228,11 @@ CoordStruct * BuildingClass::GetExitCoords(CoordStruct * result, int unused) con
 	// the functions that compare with it, so (0, 0, 0).
 	CoordStruct const & exit = Type->ExitCoord;
 	if (exit.X == 0 && exit.Y == 0 && exit.Z == 0) {
-		return GetCoords(result); // slot 18
+		// Slot 18 into a local; the three words its answer points at are
+		// copied out and the argument answered.
+		CoordStruct buffer;
+		*result = *GetCoords(&buffer); // slot 18, its answer read
+		return result;
 	}
 	result->X = exit.X + Location.X;
 	result->Y = exit.Y + Location.Y;
@@ -284,8 +288,8 @@ int BuildingClass::GetPowerOutput() const
 // gamemd 0x457A10 BuildingClass::IsAllFogged()
 bool BuildingClass::IsAllFogged() const
 {
-	CellStruct origin;
-	GetMapCoords(&origin); // slot 110
+	CellStruct buffer;
+	CellStruct const origin = *GetMapCoords(&buffer); // slot 110, its answer read
 	for (CellStruct const * offset = Type->GetFoundationData(false); offset->X != 0x7FFF || offset->Y != 0x7FFF; ++offset) {
 		// 16-bit sums, as CellStruct's operator+ makes them.
 		CellStruct const cell = origin + *offset;
@@ -318,8 +322,8 @@ void BuildingClass::UnloadBunker()
 			ComSupport::Issue_Error(ComSupport::PointerError);
 		}
 		unit->Locomotor->Power_On(); // ILocomotion slot 22
-		CoordStruct coords;
-		GetCoords(&coords); // slot 18
+		CoordStruct buffer;
+		CoordStruct const coords = *GetCoords(&buffer); // slot 18, its answer read
 		if (unit->Locomotor == nullptr) {
 			ComSupport::Issue_Error(ComSupport::PointerError);
 		}

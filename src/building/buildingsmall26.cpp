@@ -72,9 +72,8 @@ void BuildingClass::RecountOwnerRadarVisibleTo()
 // gamemd 0x4517D0 BuildingClass::UpdateAnimPositions() (?)
 void BuildingClass::UpdateAnimPositions()
 {
-	CoordStruct render;
-	GetRenderCoords(&render); // slot 43
-	CoordStruct const base = render;
+	CoordStruct buffer;
+	CoordStruct const base = *GetRenderCoords(&buffer); // slot 43, its answer read once
 	for (int slot = 0; slot < 21; ++slot) {
 		AnimClass * const anim = Anims[slot]; // +0x55C
 		if (anim == nullptr) {
@@ -108,8 +107,8 @@ void BuildingClass::HideNthAnim(BuildingAnimSlot slot)
 // gamemd 0x452940 BuildingClass::IsInPsychicDetectionRange(CellClass const *) const (?)
 bool BuildingClass::IsInPsychicDetectionRange(CellClass const * cell) const
 {
-	CoordStruct here;
-	GetCoords(&here); // slot 18
+	CoordStruct buffer;
+	CoordStruct const here = *GetCoords(&buffer); // slot 18, its answer read
 	CoordStruct there;
 	cell->GetCellCoords(&there); // 0x480A30
 	int const dx = here.X - there.X;
