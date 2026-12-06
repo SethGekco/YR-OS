@@ -30,7 +30,7 @@
 #include <cstdarg>
 
 HouseClass * HouseClass::Observer = nullptr; // 0xAC1198
-bool HouseClass::DefeatClosedThumb = false; // 0x824410
+bool HouseClass::DefeatClosedThumb = true; // 0x824410
 
 namespace {
 

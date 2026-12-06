@@ -21,13 +21,13 @@
 
 int IsometricTileTypeClass::SetStarts[256] = {}; // 0xAA1140
 int IsometricTileTypeClass::SetCount = 0;        // 0xABC558
-int IsometricTileTypeClass::MMRampBase = -1;     // 0xAA109C
-int IsometricTileTypeClass::HeightBase = -1;     // 0xAA0744
-int IsometricTileTypeClass::BlackTile = -1;      // 0xABC2CC
-int IsometricTileTypeClass::MonorailSlopes = -1; // 0xAA1024
-int IsometricTileTypeClass::RoughGround = -1;    // 0xAA0E1C
-int IsometricTileTypeClass::DirtRoadSlopes = -1; // 0xABBEC0
-int IsometricTileTypeClass::Rocks = -1;          // 0xABB10C
+int IsometricTileTypeClass::MMRampBase = 0;      // 0xAA109C
+int IsometricTileTypeClass::HeightBase = 0;      // 0xAA0744
+int IsometricTileTypeClass::BlackTile = 0;       // 0xABC2CC
+int IsometricTileTypeClass::MonorailSlopes = 0;  // 0xAA1024
+int IsometricTileTypeClass::RoughGround = 0;     // 0xAA0E1C
+int IsometricTileTypeClass::DirtRoadSlopes = 0;  // 0xABBEC0
+int IsometricTileTypeClass::Rocks = 0;           // 0xABB10C
 
 namespace {
 

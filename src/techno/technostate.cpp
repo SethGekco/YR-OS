@@ -188,7 +188,7 @@ int TechnoClass::GetWarpPhase() const
 // with no time left; the clock word is not written. Its exit routine
 // (0x6F2AD0) only sets a guard bit.
 CDTimerClass TechnoClass::Timer_B0EA80{Unsorted::CurrentFrame, 0, 0}; // 0xB0EA80
-bool TechnoClass::Flag_843108 = false;  // 0x843108
+bool TechnoClass::Flag_843108 = true;   // 0x843108
 
 // gamemd 0x70D150 TechnoClass::StartTimer_B0EA80() (?)
 void TechnoClass::StartTimer_B0EA80()

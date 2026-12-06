@@ -17,7 +17,7 @@
 namespace Drawing {
 
 int RenderBitsPerPixel = 0;                          // 0x8A00AC
-bool OverlappedBlitsWork = false;                    // 0x8205D5
+bool OverlappedBlitsWork = true;                     // 0x8205D5
 void (*DirectDrawErrorHandler)(int error) = nullptr; // 0x8A00B0
 
 } // namespace Drawing
