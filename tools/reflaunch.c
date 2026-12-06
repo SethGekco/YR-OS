@@ -5,10 +5,17 @@
  * its main thread with a file mapping holding "UIDATA,3DDATA,MAPS" (made
  * inheritable, so the handle is the same in the game).
  *
+ * OPENYR_SEED=n (decimal or 0x hexadecimal, not 0): the game is started
+ * suspended and n written to 0xA8ED98 (the executable's fixed seed, 0 in
+ * its image and written by nothing), which a skirmish or campaign then
+ * takes for its seed instead of the tick count, as openyr.exe does with
+ * the same variable.
+ *
  *   i686-w64-mingw32-gcc -O2 -s -o reflaunch.exe tools/reflaunch.c
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <stdlib.h>
 #include <string.h>
 
 int main(int argc, char ** argv)
@@ -50,8 +57,20 @@ int main(int argc, char ** argv)
 	UnmapViewOfFile(view);
 	memset(&start, 0, sizeof start);
 	start.cb = sizeof start;
-	if (!CreateProcessA(NULL, line, NULL, NULL, TRUE, 0, NULL, NULL, &start, &game)) {
-		return 4;
+	{
+		char const * const seed = getenv("OPENYR_SEED");
+		DWORD const value = seed != NULL ? (DWORD)strtoul(seed, NULL, 0) : 0;
+		if (!CreateProcessA(NULL, line, NULL, NULL, TRUE, value != 0 ? CREATE_SUSPENDED : 0, NULL, NULL, &start, &game)) {
+			return 4;
+		}
+		if (value != 0) {
+			SIZE_T wrote = 0;
+			if (!WriteProcessMemory(game.hProcess, (void *)0xA8ED98, &value, sizeof value, &wrote) || wrote != sizeof value) {
+				TerminateProcess(game.hProcess, 5);
+				return 5;
+			}
+			ResumeThread(game.hThread);
+		}
 	}
 	{
 		HANDLE waits[2] = {event, game.hProcess};

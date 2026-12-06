@@ -17,6 +17,11 @@
 //   checks it at the end of a mission and every 1024 frames).
 // Here the mapping and event are this process's, and a thread posts the
 // message to the game's thread once the event is set.
+//
+// OPENYR_SEED=n (decimal or 0x hexadecimal, not 0) sets Game::FixedSeed,
+// the seed a skirmish or campaign then takes instead of the tick count;
+// tools/reflaunch.c writes the same word (0xA8ED98) into the original, so
+// two runs with no input play the same game (tools/lockstep.sh).
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -25,6 +30,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "game/game.h"
 #include "game/winmain.h"
 #include "runtime/debuglog.h"
 
@@ -65,6 +71,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR commandLine, in
 		if (LogFile != nullptr) {
 			Debug::LogSink = Write_Log;
 		}
+	}
+	if (char const * const seed = std::getenv("OPENYR_SEED")) {
+		Game::FixedSeed = static_cast<unsigned>(std::strtoul(seed, nullptr, 0));
 	}
 	HANDLE const mutex = ::CreateMutexA(nullptr, FALSE, "48BC11BD-C4D7-466b-8A31-C6ABBAD47B3E"); // 0x81F3E0
 
