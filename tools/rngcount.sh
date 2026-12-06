@@ -131,7 +131,8 @@ def plain(name):
     return name.replace(' ', '')
 
 def calls(kind):
-    """(function, draws) per call, the draws from the next call's index."""
+    """(function, draws, kind, arguments, frame) per call, the draws from
+    the next call's index."""
     lines = [l.split() for l in open('%s/rng-%s%s.txt' % (out, kind, suffix)) if l.strip()]
     name = names[kind]
     seq = []
@@ -140,7 +141,7 @@ def calls(kind):
         # Random called from inside RandomRanged (openyr.exe) is that call's.
         if l[0] == 'R' and caller.startswith('Randomizer::RandomRanged'):
             continue
-        seq.append([plain(caller), int(l[2]), l[0], ' '.join(l[4:])])
+        seq.append([plain(caller), int(l[2]), l[0], ' '.join(l[4:]), int(l[1])])
     for i, c in enumerate(seq):
         c[1] = (seq[i + 1][1] - c[1]) % 250 if i + 1 < len(seq) else None
     return seq
@@ -150,7 +151,7 @@ print('calls: reference %d, openyr %d' % (len(ref), len(ours)))
 
 def totals(seq):
     t = {}
-    for f, d, _, _ in seq:
+    for f, d, *_ in seq:
         n, k = t.get(f, (0, 0))
         t[f] = (n + 1, k + (d or 0))
     return t
@@ -163,18 +164,19 @@ for f in sorted(set(tr) | set(to), key=lambda f: -max(tr.get(f, (0, 0))[1], to.g
     print('%-70s %6d/%-6d %6d/%-6d%s' % (f[:70], a[0], a[1], b[0], b[1], mark))
 
 # The first call made with the generator in another state, or of another
-# kind or with other arguments (the callers' names are not compared: the
-# original inlines some functions openyr.exe calls): both start from the
-# same seed, so up to there every call finds the same index.
+# kind, with other arguments or in another frame (the callers' names are
+# not compared: the original inlines some functions openyr.exe calls):
+# both start from the same seed, so up to there every call finds the same
+# index.
 for i, (a, b) in enumerate(zip(ref, ours)):
-    if a[1] != b[1] or a[2] != b[2] or a[3] != b[3]:
-        print('first call that differs: %d (draws, kind or arguments)' % i)
+    if a[1:] != b[1:]:
+        print('first call that differs: %d (draws, kind, arguments or frame)' % i)
         for k in range(max(0, i - 4), min(i + 3, len(ref), len(ours))):
-            print('  %5d ref  %-60s %s %s draws %s' % (k, ref[k][0][:60], ref[k][2], ref[k][3], ref[k][1]))
-            print('  %5d ours %-60s %s %s draws %s' % (k, ours[k][0][:60], ours[k][2], ours[k][3], ours[k][1]))
+            print('  %5d ref  %-60s %s %s draws %s frame %d' % (k, ref[k][0][:60], ref[k][2], ref[k][3], ref[k][1], ref[k][4]))
+            print('  %5d ours %-60s %s %s draws %s frame %d' % (k, ours[k][0][:60], ours[k][2], ours[k][3], ours[k][1], ours[k][4]))
         break
 else:
-    print('the same draws, kinds and arguments in the %d calls both made' % min(len(ref), len(ours)))
+    print('the same draws, kinds, arguments and frames in the %d calls both made' % min(len(ref), len(ours)))
 
 # Where the sequences of calling functions part.
 sm = difflib.SequenceMatcher(None, [c[0] for c in ref], [c[0] for c in ours], autojunk=False)

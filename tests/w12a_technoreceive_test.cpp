@@ -13,6 +13,8 @@
 // (0.5).
 #include "w10a_world.h"
 
+#include "aircraft/aircraftclass.h"
+#include "aircrafttype/aircrafttypeclass.h"
 #include "housetype/housetypeclass.h"
 #include "parasite/parasiteclass.h"
 #include "particle/particlesystemclass.h"
@@ -168,17 +170,26 @@ void TestTethers()
 	Check("alternative untether again: RadioClass's answer",
 		Ask(self, &from, RadioCommand::RequestAlternativeUntether) == Invalid);
 
-	// A unit of a CrateGoodie type leaves RequestTether to RadioClass; of
-	// another type it tethers.
+	// An aircraft of an AirportBound type leaves RequestTether to
+	// RadioClass (0x6F4B23: kind 2, +0x6C4, +0xE0D); of another type it
+	// tethers, as does a unit of a CrateGoodie type (a harvester).
+	static AircraftTypeClass bound;
+	bound.AirportBound = true;
+	FakeAircraft plane;
+	plane.Type = &bound;
+	from.Heard.clear();
+	Check("tether, airport bound: RadioClass's answer", Ask(plane, &from, RadioCommand::RequestTether) == Invalid
+		&& !plane.IsTether && from.Heard.empty());
+	bound.AirportBound = false;
+	Check("tether, another aircraft: tethered", Ask(plane, &from, RadioCommand::RequestTether) == Positive
+		&& plane.IsTether && from.Heard.size() == 1);
+	plane.Type = nullptr;
 	static UnitTypeClass goodie;
 	goodie.CrateGoodie = true;
 	FakeUnit unit;
 	unit.Type = &goodie;
 	from.Heard.clear();
-	Check("tether, crate goodie: RadioClass's answer", Ask(unit, &from, RadioCommand::RequestTether) == Invalid
-		&& !unit.IsTether && from.Heard.empty());
-	goodie.CrateGoodie = false;
-	Check("tether, another unit: tethered", Ask(unit, &from, RadioCommand::RequestTether) == Positive
+	Check("tether, crate goodie unit: tethered", Ask(unit, &from, RadioCommand::RequestTether) == Positive
 		&& unit.IsTether && from.Heard.size() == 1);
 	unit.Type = nullptr;
 }

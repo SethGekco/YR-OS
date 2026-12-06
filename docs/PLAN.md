@@ -5276,6 +5276,19 @@ headers (absent; downloads need the owner's OK).
   NextRoundSound draw the same values in the same order in both, but on
   the wall clock (frames 1, 5, 8 against 1, 4, 6), so where they fall
   among the frames' other draws changes from run to run.
+- Harvester docking: at frame 2867 the original drew for Mission_Unload
+  and openyr.exe did not. `tools/calltrace.sh` (with
+  `tools/calltrace.c`, a debugger that notes each call of one function,
+  its arguments and its object's fields on the way in and out) followed
+  UnitClass::ReceiveCommand in both: the original's harvester was
+  tethered to the refinery, ours never was, so RequestDockRefinery
+  never sent RequestCompleteEnter. TechnoClass::ReceiveCommand
+  (0x6F4AB0) leaves RequestTether to RadioClass for an aircraft of an
+  AirportBound type (kind 2, +0x6C4, +0xE0D); the conversion read it as
+  a unit of a CrateGoodie type, and harvesters are CrateGoodie in the
+  rules. Fixed, the scenario generator's 5,678 calls from frame 2800 to
+  3600 have the same draws, arguments and frames (rngcount.sh now
+  compares frames too).
 - Owed: CD_ForceAvailable callers (mixfileclass, readscenario,
   startscenario, sendfile) should call CD::ForceAvailable as the
   executable does; Volume_Label lacks the serial number and file-system

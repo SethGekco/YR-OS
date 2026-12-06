@@ -2693,6 +2693,7 @@ void TechnoClass::SelectPlanningNodeMembers()
 }
 
 #include "aircraft/aircraftclass.h"
+#include "aircrafttype/aircrafttypeclass.h"
 
 // gamemd 0x70D4A0 AbstractClass::BecomeUntargetable()
 void TechnoClass::BecomeUntargetable(AbstractClass * object)
@@ -3972,10 +3973,10 @@ RadioCommand TechnoClass::ReceiveCommand(TechnoClass * from, RadioCommand comman
 		return SendCommand(RadioCommand::NotifyUnlink, from);
 
 	case static_cast<int>(RadioCommand::RequestTether):
-		// A unit of a CrateGoodie type (+0x6C4; +0xE0D) leaves it to
-		// RadioClass.
-		if (WhatAmI() == AbstractType::Unit // slot 11
-			&& static_cast<UnitClass *>(this)->Type->CrateGoodie) {
+		// An aircraft of an AirportBound type (+0x6C4; +0xE0D) leaves it
+		// to RadioClass.
+		if (WhatAmI() == AbstractType::Aircraft // slot 11
+			&& static_cast<AircraftClass *>(this)->Type->AirportBound) {
 			break;
 		}
 		if (!IsTether) {
