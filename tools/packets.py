@@ -16,7 +16,9 @@ the lines of src and YRpp that name its address; the gap runs that follow it
 (ledger/gaps.tsv); the disassembly; and the pseudocode. re/packets/INDEX.tsv
 lists them all with range, class guess and shape, for batching.
 
-The disassembly of all of .text is cached in re/text.dis (objdump, once).
+The disassembly of all of .text is cached in re/text.dis (objdump, once);
+a function whose start that sweep missed (89 of them, after data or padding)
+is disassembled from its own start instead.
 Output goes to re/packets/ (ignored, like all of re/). Rerun after
 tools/ledger.py: packets of functions converted since are removed.
 """
@@ -178,6 +180,14 @@ def main():
     dis_addrs = sorted(dis)
 
     def disasm(s, e):
+        if s not in dis:
+            # objdump's sweep of all of .text lost step before s (data or
+            # padding in front): disassemble the function from its own start
+            text_ = subprocess.run(['i686-w64-mingw32-objdump', '-d', '--no-show-raw-insn', '-M', 'intel',
+                                    '--start-address=0x%x' % s, '--stop-address=0x%x' % (e + 1), EXE],
+                                   capture_output=True, text=True, check=True).stdout
+            return [(int(m.group(1), 16), m.group(2).strip())
+                    for m in re.finditer(r'^\s+([0-9a-f]+):\t(.*)$', text_, re.M)]
         i = bisect.bisect_left(dis_addrs, s)
         out = []
         while i < len(dis_addrs) and dis_addrs[i] <= e:
