@@ -1,5 +1,130 @@
 #include "platform/file.h"
 
+#ifdef _WIN32
+
+// The executable's own calls (0x65CB50 and its neighbours). A HANDLE is
+// 32 bits here, so it travels as the int the file classes keep;
+// INVALID_HANDLE_VALUE is -1.
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+
+#include <cstdint>
+
+namespace Platform {
+
+namespace {
+
+HANDLE Native(int handle)
+{
+	return reinterpret_cast<HANDLE>(static_cast<std::intptr_t>(handle));
+}
+
+} // namespace
+
+int File_Open(char const * name, FileOpenMode mode)
+{
+	HANDLE handle = INVALID_HANDLE_VALUE;
+	switch (mode) {
+	case FileOpenMode::Read: // 0x65CBA8
+		handle = ::CreateFileA(name, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+			FILE_ATTRIBUTE_NORMAL | FILE_FLAG_RANDOM_ACCESS, nullptr);
+		break;
+	case FileOpenMode::Write: // 0x65CB94
+		handle = ::CreateFileA(name, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+		break;
+	case FileOpenMode::ReadWrite: // 0x65CB80
+		handle = ::CreateFileA(name, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL,
+			nullptr);
+		break;
+	case FileOpenMode::Probe: // 0x65CC46
+		handle = ::CreateFileA(name, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+			nullptr);
+		break;
+	}
+	return handle == INVALID_HANDLE_VALUE ? InvalidFileHandle
+		: static_cast<int>(reinterpret_cast<std::intptr_t>(handle));
+}
+
+bool File_Close(int handle)
+{
+	return ::CloseHandle(Native(handle)) != 0;
+}
+
+bool File_Read(int handle, void * buffer, unsigned count, unsigned & bytesRead)
+{
+	DWORD got = 0;
+	BOOL const ok = ::ReadFile(Native(handle), buffer, count, &got, nullptr);
+	bytesRead = got;
+	return ok != 0;
+}
+
+bool File_Write(int handle, void const * buffer, unsigned count, unsigned & bytesWritten)
+{
+	DWORD put = 0;
+	BOOL const ok = ::WriteFile(Native(handle), buffer, count, &put, nullptr);
+	bytesWritten = put;
+	return ok != 0;
+}
+
+unsigned File_Seek(int handle, int offset, int whence)
+{
+	return ::SetFilePointer(Native(handle), offset, nullptr, static_cast<DWORD>(whence));
+}
+
+unsigned File_Size(int handle)
+{
+	return ::GetFileSize(Native(handle), nullptr);
+}
+
+bool File_Delete(char const * name)
+{
+	return ::DeleteFileA(name) != 0;
+}
+
+unsigned File_LastError()
+{
+	return ::GetLastError();
+}
+
+unsigned File_Time(int handle)
+{
+	BY_HANDLE_FILE_INFORMATION info;
+	if (!::GetFileInformationByHandle(Native(handle), &info)) {
+		return 0;
+	}
+	WORD date = 0;
+	WORD time = 0;
+	if (!::FileTimeToDosDateTime(&info.ftLastWriteTime, &date, &time)) {
+		return 0;
+	}
+	return (static_cast<unsigned>(date) << 16) | time;
+}
+
+bool File_SetTime(int handle, unsigned dosDateTime)
+{
+	FILETIME when;
+	if (!::DosDateTimeToFileTime(static_cast<WORD>(dosDateTime >> 16), static_cast<WORD>(dosDateTime), &when)) {
+		return false;
+	}
+	return ::SetFileTime(Native(handle), nullptr, &when, &when) != 0;
+}
+
+bool File_WriteTime(int handle, unsigned & low, unsigned & high)
+{
+	FILETIME when;
+	if (!::GetFileTime(Native(handle), nullptr, nullptr, &when)) {
+		return false;
+	}
+	low = when.dwLowDateTime;
+	high = when.dwHighDateTime;
+	return true;
+}
+
+} // namespace Platform
+
+#else
+
 #include <cerrno>
 #include <ctime>
 #include <fcntl.h>
@@ -165,3 +290,5 @@ bool File_WriteTime(int handle, unsigned & low, unsigned & high)
 }
 
 } // namespace Platform
+
+#endif

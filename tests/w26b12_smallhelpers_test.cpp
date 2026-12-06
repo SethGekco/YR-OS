@@ -87,7 +87,11 @@ void TestKeys()
 void TestPages()
 {
 	int const size = 0x20000;
+#ifdef _WIN32
+	signed char * const block = static_cast<signed char *>(_aligned_malloc(size, 0x1000));
+#else
 	signed char * const block = static_cast<signed char *>(std::aligned_alloc(0x1000, size));
+#endif
 	std::memset(block, 0, size);
 	for (int page = 0; page < 0x20; ++page) {
 		block[page * 0x1000] = static_cast<signed char>(page);
@@ -103,7 +107,11 @@ void TestPages()
 	// and the size is cut by 0x10.
 	Check("pages: unaligned start", Touch_Pages(block + 0x10, 0x13010) == (116 + 100) + (117 + 101) + (118 + 102));
 	Check("pages: unaligned, size within the offset", Touch_Pages(block + 0x10, 0x10) == 0);
+#ifdef _WIN32
+	_aligned_free(block);
+#else
 	std::free(block);
+#endif
 }
 
 } // namespace

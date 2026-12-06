@@ -14,6 +14,13 @@ if(MSVC)
 else()
     add_compile_options(-frounding-math -ffp-contract=off -fwrapv -Wall -Wextra)
 endif()
+# A 32-bit build (cmake/mingw-i686.cmake) computes with SSE2 like the 64-bit
+# one the tests were checked on; GCC's x87 code keeps excess precision in
+# its own places. The executable's x87 model (53-bit precision, chopped
+# after the first _ftol) is owed to both builds alike.
+if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND NOT MSVC)
+    add_compile_options(-msse2 -mfpmath=sse)
+endif()
 
 # The default build is a carbon copy of the executable; ON builds with the
 # fixes listed in docs/FIXES.md (src/runtime/fixes.h).
@@ -25,3 +32,6 @@ endif()
 enable_testing()
 add_subdirectory(src)
 add_subdirectory(tests)
+if(WIN32)
+    add_subdirectory(app)
+endif()

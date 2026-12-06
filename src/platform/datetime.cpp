@@ -8,6 +8,12 @@
 #include <ctime>
 #include <string>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 namespace Platform {
 
 void (*SystemTimeHandler)(SystemTime * time) = nullptr;
@@ -138,6 +144,16 @@ int File_Time_To_Local_File_Time(unsigned const * fileTime, unsigned * local)
 	if (LocalOffsetHandler != nullptr) {
 		minutes = LocalOffsetHandler(fileTime);
 	} else {
+#ifdef _WIN32
+		FILETIME utc;
+		FILETIME here;
+		utc.dwLowDateTime = fileTime[0];
+		utc.dwHighDateTime = fileTime[1];
+		BOOL const ok = ::FileTimeToLocalFileTime(&utc, &here);
+		local[0] = here.dwLowDateTime;
+		local[1] = here.dwHighDateTime;
+		return ok ? 1 : 0;
+#else
 		long long const seconds =
 			static_cast<long long>(Join(fileTime) / TicksPerSecond) - DaysTo1970 * 86400ll;
 		std::time_t const at = static_cast<std::time_t>(seconds);
@@ -147,6 +163,7 @@ int File_Time_To_Local_File_Time(unsigned const * fileTime, unsigned * local)
 			utc.tm_isdst = here.tm_isdst;
 			minutes = static_cast<long long>(std::difftime(std::mktime(&here), std::mktime(&utc))) / 60;
 		}
+#endif
 	}
 	unsigned long long const shift = static_cast<unsigned long long>(minutes * 60) * TicksPerSecond;
 	Split(Join(fileTime) + shift, local);

@@ -5,7 +5,13 @@
 #include <cctype>
 #include <cstring>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#else
 #include <unistd.h>
+#endif
 
 namespace Platform {
 
@@ -16,6 +22,14 @@ int Get_Computer_Name(char * buffer, unsigned * size)
 	if (ComputerNameHandler != nullptr) {
 		return ComputerNameHandler(buffer, size);
 	}
+#ifdef _WIN32
+	DWORD length = size != nullptr ? *size : 0;
+	BOOL const ok = ::GetComputerNameA(buffer, &length);
+	if (size != nullptr) {
+		*size = length;
+	}
+	return ok ? 1 : 0;
+#else
 	char host[256] = {};
 	if (gethostname(host, sizeof(host) - 1) != 0) {
 		host[0] = 0;
@@ -36,6 +50,7 @@ int Get_Computer_Name(char * buffer, unsigned * size)
 	buffer[length] = 0;
 	*size = static_cast<unsigned>(length);
 	return 1;
+#endif
 }
 
 } // namespace Platform

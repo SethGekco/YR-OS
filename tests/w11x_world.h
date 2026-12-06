@@ -29,6 +29,7 @@
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
 
+#include <climits>
 #include <cstdint>
 #include <cstring>
 #include <initializer_list>
@@ -52,7 +53,9 @@ struct SeamCall
 inline std::vector<SeamCall> calls;
 
 inline std::intptr_t Word(std::intptr_t value) { return value; }
+#if INTPTR_MAX != INT_MAX // one type on a 32-bit build
 inline std::intptr_t Word(int value) { return value; }
+#endif
 inline std::intptr_t Word(bool value) { return value ? 1 : 0; }
 template<class T>
 std::intptr_t Word(T * pointer) { return reinterpret_cast<std::intptr_t>(pointer); }

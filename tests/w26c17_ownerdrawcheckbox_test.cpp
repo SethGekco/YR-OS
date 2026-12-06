@@ -146,7 +146,7 @@ void TestMessages()
 	// Outside the 18 by 18 box (x or y 18, the words unsigned): 0, nothing.
 	element->SetDrawItemState(0);
 	for (std::intptr_t const point : {std::intptr_t{0x12}, std::intptr_t{0x120000}, std::intptr_t{0x110012},
-			 std::intptr_t{0xFFFF0000}, std::intptr_t{0xFFFF}}) {
+			 static_cast<std::intptr_t>(0xFFFF0000u), std::intptr_t{0xFFFF}}) {
 		Check(Send(box, 0x201, 0, point) == 0 && Send(box, 0x203, 0, point) == 0, "outside: 0");
 	}
 	Check(W19a::Log.empty() && element->DrawItemState() == 0, "outside: nothing done");

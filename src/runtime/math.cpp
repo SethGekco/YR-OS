@@ -3,6 +3,7 @@
 #include "runtime/fpu.h"
 
 #include <cmath>
+#include <numbers>
 #include <cstring>
 
 namespace {
@@ -80,7 +81,7 @@ double Half_Pi_Residual(double angle, int k)
 {
 	double const halves = k * 0.5;
 	// angle - halves * pi exactly (fma keeps the full product).
-	double const error = std::fma(-halves, M_PI, angle);
+	double const error = std::fma(-halves, std::numbers::pi, angle);
 	return error - halves * Pi66MinusPi;
 }
 
@@ -95,7 +96,7 @@ struct TrigTables
 	TrigTables()
 	{
 		for (int i = 0; i < 0x2800; ++i) {
-			double const angle = i * (2.0 * M_PI / 8192.0);
+			double const angle = i * (2.0 * std::numbers::pi / 8192.0);
 			double value = std::sin(angle);
 			if (i == 4096 || i == 8192) {
 				// sin(pi) and sin(2 pi) as fsin gives them: sin(m pi + r)
@@ -109,7 +110,7 @@ struct TrigTables
 			Asin[i] = FPU::Chop_To_Float(std::asin(i / 2048.0 - 1.0));
 		}
 		for (int i = 0; i < 0x1000; ++i) {
-			double const angle = i * (M_PI / 2048.0);
+			double const angle = i * (std::numbers::pi / 2048.0);
 			double value = std::tan(angle);
 			if (i == 1024 || i == 2048 || i == 3072) {
 				// tan at pi/2, pi and 3 pi/2 as fptan gives them: at an
@@ -362,7 +363,7 @@ double Math::atan2(double y, double x)
 	}
 	double result = Atan_Lookup(FPU::Chop_Divide(yf, xf));
 	if (xf < 0.0f) {
-		result = FPU::Chop_Subtract(M_PI, result); // the double at 0x7E44D0
+		result = FPU::Chop_Subtract(std::numbers::pi, result); // the double at 0x7E44D0
 	}
 	if (yf < 0.0f) {
 		result = -result;
@@ -384,7 +385,7 @@ double Math::atan2f(float y, float x)
 	// flds y; fdivs x; fdivs AtanStep; _ftol: Atan_Lookup's ratio.
 	double result = Atan_Lookup(FPU::Chop_Divide(y, x));
 	if (x < 0.0f) {
-		result = FPU::Chop_Subtract(M_PI, result);
+		result = FPU::Chop_Subtract(std::numbers::pi, result);
 	}
 	if (y < 0.0f) {
 		result = -result;

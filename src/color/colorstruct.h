@@ -7,6 +7,7 @@
 // functions here because the shared aggregate takes its operations as free
 // functions.
 #include "runtime/structures.h"
+#include "runtime/vectorclass.h"
 
 // Not functions of the executable: the three channels compared, which its
 // vector code for three-byte colours (the instantiations over RGBClass,
@@ -49,6 +50,21 @@ inline bool operator==(HSVColor const & left, HSVColor const & right)
 // VectorClass<HSVClass>'s operator== (0x6281F0, not converted) calls it on
 // each element.
 bool operator!=(HSVColor const & left, HSVColor const & right);
+
+// The colour vectors' searches and resizes are the executable's own, not
+// the templates' (src/convert/schemetable.cpp; why in
+// convert/colorscheme.h). Declared here beside the type too, so that no
+// file using the vectors without that header makes the templates' own
+// (two definitions: the Windows linker refuses them, the ELF one quietly
+// kept one).
+template<>
+int VectorClass<HSVColor>::FindItemIndex(HSVColor const & item) const;
+template<>
+int DynamicVectorClass<HSVColor>::FindItemIndex(HSVColor const & item) const;
+template<>
+bool VectorClass<HSVColor>::SetCapacity(int capacity, HSVColor * items);
+template<>
+bool DynamicVectorClass<HSVColor>::SetCapacity(int capacity, HSVColor * items);
 
 // (?) How far apart two colours are: 2 * |red| + 4 * |green| + 3 * |blue|
 // of the channel differences. Named by behavior.
