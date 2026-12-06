@@ -19,6 +19,7 @@
 #include "layer/logicclass.h"
 #include "platform/com.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 
@@ -231,12 +232,15 @@ void Test_MoveAroundAndStray()
 		CheckIs("stray: inside the near radius", (light.Location = CoordStruct{5000 + 200, 6000, 10}, light.GetStrayStep()), 0);
 		light.Location = CoordStruct{5000 + 900, 6000, 10};
 		CheckIs("stray: past the near radius", light.GetStrayStep(), (distance - 300) / 100);
-		// Radii fewer than ten leptons apart: a step of zero (the
-		// original divides by it).
-		SetRadii(world.Rules, 305, 300);
-		CheckIs("stray: a band under ten leptons answers 0", light.GetStrayStep(), 0);
-	} else {
-		// Both radii 0: the step is zero, which answers 0.
+		if constexpr (Fixes::Enabled) {
+			// Fixed (SpotlightStrayStepZero): radii fewer than ten leptons
+			// apart give a step of zero, which answers 0 (the executable
+			// divides by it).
+			SetRadii(world.Rules, 305, 300);
+			CheckIs("stray: a band under ten leptons answers 0 (fixed)", light.GetStrayStep(), 0);
+		}
+	} else if constexpr (Fixes::Enabled) {
+		// Both radii 0: the step is zero, which answers 0 (fixed).
 		CheckIs("stray: no radii, a step of zero answers 0", light.GetStrayStep(), 0);
 	}
 	light.OwnerObject = nullptr;

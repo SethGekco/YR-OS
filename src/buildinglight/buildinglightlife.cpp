@@ -4,6 +4,7 @@
 #include "layer/logicclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "techno/technoclass.h"
@@ -152,10 +153,13 @@ int BuildingLightClass::GetStrayStep() const
 		return 0;
 	}
 	int const step = (RulesClass::Instance->SpotlightMovementRadius - inner) / 10; // +0x788
-	// The original divides by a step of zero (radii fewer than ten
-	// leptons apart); here that answers 0.
-	if (step == 0) {
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX SpotlightStrayStepZero: the executable divides by a step of
+		// zero (radii fewer than ten leptons apart: idiv, a division
+		// fault); this answers 0 then.
+		if (step == 0) {
+			return 0;
+		}
 	}
 	return (distance - inner) / step;
 }
