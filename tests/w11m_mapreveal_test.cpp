@@ -332,11 +332,16 @@ void TestOverpass()
 	both.Type = &bothType;
 	static TriggerClass upright;
 	upright.Type = &verticalType;
+	// The tag asks its type's chain of trigger types (0x6E5320 calls
+	// TagTypeClass 0x6E6250 on Type; w27b21): each tag a type of its own.
+	static TagTypeClass columnTagType;
+	tagType.FirstTrigger = &bothType;
+	columnTagType.FirstTrigger = &verticalType;
 	static TagClass rowTag;
 	rowTag.Type = &tagType;
 	rowTag.FirstTrigger = &both;
 	static TagClass columnTag;
-	columnTag.Type = &tagType;
+	columnTag.Type = &columnTagType;
 	columnTag.FirstTrigger = &upright;
 
 	// Three animations, the first and the last tile animations.
@@ -480,6 +485,9 @@ void TestOverpass()
 	// static events are unlinked first.
 	bothType.FirstEvent = nullptr;
 	verticalType.FirstEvent = nullptr;
+	// The tag type destructors delete their chains too.
+	tagType.FirstTrigger = nullptr;
+	columnTagType.FirstTrigger = nullptr;
 }
 
 } // namespace

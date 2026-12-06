@@ -1,14 +1,16 @@
 // VERIFIES 0x726C80 (TriggerTypeClass::TriggerTypeClass), VERIFIES 0x725FA0
 // (TriggerClass::TriggerClass), VERIFIES 0x6DD000 (TActionClass::TActionClass),
 // VERIFIES 0x71E6A0 (TEventClass::TEventClass), VERIFIES 0x727CA0
-// (TriggerTypeClass::WhatAmI), VERIFIES 0x727CC0 (GetArrayIndex), VERIFIES
-// 0x726940 (TriggerClass::WhatAmI), VERIFIES 0x6E4640 (TActionClass::WhatAmI),
+// (TriggerTypeClass::WhatAmI), VERIFIES 0x727CC0 (GetArrayIndex), TriggerClass::WhatAmI
+// (0x726940), VERIFIES 0x6E4640 (TActionClass::WhatAmI),
 // VERIFIES 0x71FA60 (TEventClass::WhatAmI), VERIFIES 0x6E3B40
 // (TActionClass::RadarBlackout), VERIFIES 0x6E2A10 (DeleteTrigger), VERIFIES
 // 0x6E02B0 (WakeupAllIdle), VERIFIES 0x6E0250 (SetVeinGrowth), VERIFIES
-// 0x6E0270 (SetTiberiumGrowth), VERIFIES 0x6E0290 (SetIceGrowth) and VERIFIES
-// 0x6E3B20 (ToggleTrainCrate). Expected values worked out by hand from the
+// 0x6E0270 (SetTiberiumGrowth), VERIFIES 0x6E0290 (SetIceGrowth) and
+// ToggleTrainCrate (0x6E3B20). Expected values worked out by hand from the
 // pseudocode.
+// VERIFIES 0x726940
+// VERIFIES 0x6E3B20
 #include "fakes.h"
 
 #include "game/globals.h"

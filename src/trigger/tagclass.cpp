@@ -122,29 +122,31 @@ bool TagClass::IsDestroyed() const
 	return Destroyed; // +0x34
 }
 
+// The four questions below ask the tag's TYPE (TagTypeClass 0x6E6280,
+// 0x6E6250, 0x6E62B0, 0x6E6220: its chain of trigger types), never the
+// tag's own triggers: FirstTrigger is not read.
 // gamemd 0x6E5300 TagClass::HasCrossesVerticalLineEvent()
 bool TagClass::HasCrossesVerticalLineEvent() const
 {
-	// The original tests Type, then calls through FirstTrigger unchecked.
-	return Type != nullptr && FirstTrigger != nullptr && FirstTrigger->HasCrossesVerticalLineEvent();
+	return Type != nullptr && Type->HasCrossesVerticalLineEvent(); // +0x24; 0x6E6280
 }
 
 // gamemd 0x6E5320 TagClass::HasCrossesHorizontalLineEvent()
 bool TagClass::HasCrossesHorizontalLineEvent() const
 {
-	return Type != nullptr && FirstTrigger != nullptr && FirstTrigger->HasCrossesHorizontalLineEvent();
+	return Type != nullptr && Type->HasCrossesHorizontalLineEvent(); // +0x24; 0x6E6250
 }
 
 // gamemd 0x6E5340 TagClass::HasZoneEntryByEvent()
 bool TagClass::HasZoneEntryByEvent() const
 {
-	return Type != nullptr && FirstTrigger != nullptr && FirstTrigger->HasZoneEntryByEvent();
+	return Type != nullptr && Type->HasZoneEntryByEvent(); // +0x24; 0x6E62B0
 }
 
 // gamemd 0x6E5360 TagClass::HasAllowWinAction()
 bool TagClass::HasAllowWinAction() const
 {
-	return Type != nullptr && FirstTrigger != nullptr && FirstTrigger->HasAllowWinAction();
+	return Type != nullptr && Type->HasAllowWinAction(); // +0x24; 0x6E6220
 }
 
 // gamemd 0x6E55A0 TagClass::GlobalChanged(int)

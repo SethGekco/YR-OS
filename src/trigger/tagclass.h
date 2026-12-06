@@ -132,10 +132,9 @@ public:
 	// itself in DestroyedObjects. True when a trigger fired.
 	bool RaiseEvent(int event, ObjectClass * object, CellStruct cell, bool forceFire, TechnoClass * source);
 
-	// Whether the first trigger's chain has the event or action (through
-	// TriggerClass); false without a type (the first trigger itself is not
-	// checked, quirk kept: a tag with a type but no trigger reads through
-	// null in the original, here it answers false).
+	// Whether the tag's type's chain of trigger types has the event or
+	// action (TagTypeClass's question); false without a type. The tag's
+	// own triggers (FirstTrigger) are not read.
 	bool HasCrossesVerticalLineEvent() const;
 	bool HasCrossesHorizontalLineEvent() const;
 	bool HasZoneEntryByEvent() const;

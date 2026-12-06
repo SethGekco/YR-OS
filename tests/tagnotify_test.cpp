@@ -1,12 +1,14 @@
 // VERIFIES 0x6E5300 (TagClass::HasCrossesVerticalLineEvent), VERIFIES
 // 0x6E5320 (HasCrossesHorizontalLineEvent), VERIFIES 0x6E5340
-// (HasZoneEntryByEvent), VERIFIES 0x6E5360 (HasAllowWinAction), VERIFIES
-// 0x6E55A0 (GlobalChanged), VERIFIES 0x6E55B0 (LocalChanged), VERIFIES
-// 0x6E57F0 (NotifyGlobalChanged), VERIFIES 0x6E5820 (NotifyLocalChanged),
+// (HasZoneEntryByEvent), VERIFIES 0x6E5360 (HasAllowWinAction), GlobalChanged
+// (0x6E55A0), VERIFIES 0x6E55B0 (LocalChanged), NotifyGlobalChanged
+// (0x6E57F0), VERIFIES 0x6E5820 (NotifyLocalChanged),
 // VERIFIES 0x6E61F0 (TagTypeClass::GetFlags), VERIFIES 0x6E58A0
 // (TagClass::WhatAmI), VERIFIES 0x6E6490 (TagTypeClass::WhatAmI) and
 // VERIFIES 0x6E64B0 (TagTypeClass::GetArrayIndex). Expected values worked
 // out by hand from the pseudocode and the disassembly.
+// VERIFIES 0x6E55A0
+// VERIFIES 0x6E57F0
 #include "game/globals.h"
 #include "trigger/tactionclass.h"
 #include "trigger/tagclass.h"

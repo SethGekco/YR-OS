@@ -14740,7 +14740,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6d5f30	33	TacticalClass::CopyTilesToView() (?)	verified	src/tactical/tacticalgaps.cpp	0		
 0x6d5f60	157	TacticalClass::SetViewBound(RectangleStruct const *) (?)	verified	src/tactical/tacticalposition.cpp	2	0x6d8640 0x6d8b30	
 0x6d6000	110	TacticalClass::SetTacticalCoord(Point2D const *) (?)	verified	src/tactical/tacticalposition.cpp	2	0x6d8640 0x6d8b30	
-0x6d6070	255	TacticalClass::SetTacticalPosition(CoordStruct*)	converted	src/tactical/tacticalposition.cpp	3	0x6d20e0 0x6d8640 0x6d8b30	
+0x6d6070	255	TacticalClass::SetTacticalPosition(CoordStruct*)	verified	src/tactical/tacticalposition.cpp	3	0x6d20e0 0x6d8640 0x6d8b30	
 0x6d6170	24	TacticalClass::GetTacticalCoord1(Point2D *) const (?)	verified	src/tactical/tacticalclass.cpp	0		
 0x6d6190	42	TacticalClass::GetTacticalCoord1InView(Point2D *) const (?)	verified	src/tactical/tacticalclass.cpp	0		
 0x6d61c0	90	TacticalClass::ProjectLeptonsTo(int, int, int *, int *) (?)	verified	src/tactical/tacticalgaps.cpp	0		
@@ -14753,7 +14753,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6d6a90	51	TacticalClass::GetFloorHeightAt(Point2D const *) const (?)	verified	src/tactical/tacticalgaps.cpp	2	0x47b3a0 0x565730	
 0x6d6ad0	28	TacticalClass::GetSlopeIndexAt(CoordStruct const *) const (?)	verified	src/tactical/tacticalclass.cpp	1	0x565730	
 0x6d6af0	181	ShadowControlClass::Add(int, int, int, int, int, RectangleStruct, int) (?)	verified	src/tactical/shadowcontrolclass.cpp	0		
-0x6d6bb0	337	TacticalClass::FindBridgeOwner(CellStruct const *) (?)	converted	src/tactical/tacticalgaps.cpp	1	0x5657a0	
+0x6d6bb0	337	TacticalClass::FindBridgeOwner(CellStruct const *) (?)	verified	src/tactical/tacticalgaps.cpp	1	0x5657a0	
 0x6d6d10	1232	TacticalClass::DrawOverlaysIn(RectangleStruct const *) (?)	verified	src/tactical/tacticaloverlay.cpp	13	0x41c230 0x421b60 0x47f510 0x47f6a0 0x47fb90 0x47fde0 0x565730 0x5657a0 0x568300 0x5afb80 0x6d1f10 0x6d2140 0x7c5f00	
 0x6d71e0	894	TacticalClass::DrawShroudIn(RectangleStruct const *) (?)	verified	src/tactical/tacticaloverlay.cpp	12	0x41c230 0x421350 0x421b60 0x43a0b0 0x4801f0 0x565730 0x5657a0 0x568300 0x5afb80 0x6d1f10 0x6dc4c0 0x7c5f00	
 0x6d7560	730	TacticalClass::DrawTilesIn(RectangleStruct const *, RectangleStruct const *) (?)	verified	src/tactical/tacticalrender.cpp	9	0x41c230 0x421b60 0x47ff80 0x480350 0x5657a0 0x568300 0x5afb80 0x6d2140 0x7c5f00	
@@ -14764,11 +14764,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x6d84d0	89	TacticalClass::ClampedTacticalPos(Point2D *, Point2D const *) const (?)	verified	src/tactical/tacticalgaps.cpp	1	0x6d8640	
 0x6d8530	254	TacticalClass::ScrollBy(int, int) (?)	verified	src/tactical/tacticalposition.cpp	1	0x7c978a	
 0x6d8630	1	TacticalClass::ScrollBy steps exit routine (?)	verified	src/tactical/tacticalposition.cpp	0		
-0x6d8640	190	TacticalClass::ClampTacticalPos(Point2D *) const (?)	converted	src/tactical/tacticalposition.cpp	0		
+0x6d8640	190	TacticalClass::ClampTacticalPos(Point2D *) const (?)	verified	src/tactical/tacticalposition.cpp	0		
 0x6d8700	989	TacticalClass::GetOcclusion(CellStruct const &, bool) const	verified	src/tactical/tacticalclass.cpp	1	0x5657a0	
 0x6d8ae0	70	TacticalClass::ContainsCell(CellStruct const *) const (?)	verified	src/tactical/tacticalgaps.cpp	0		
-0x6d8b30	289	TacticalClass::UpdateViewOrigin() (?)	converted	src/tactical/tacticalposition.cpp	2	0x5afb80 0x7c5f00	
-0x6d8c60	329	TacticalClass::DrawObjectExtras(ObjectClass *, RectangleStruct const *) (?)	converted	src/tactical/tacticalobjects.cpp	1	0x7c5f00	
+0x6d8b30	289	TacticalClass::UpdateViewOrigin() (?)	verified	src/tactical/tacticalposition.cpp	2	0x5afb80 0x7c5f00	
+0x6d8c60	329	TacticalClass::DrawObjectExtras(ObjectClass *, RectangleStruct const *) (?)	verified	src/tactical/tacticalobjects.cpp	1	0x7c5f00	
 0x6d8db0	2584	TacticalClass::DrawObjects(bool) (?)	verified	src/tactical/tacticalobjects.cpp	9	0x43e7b0 0x5865e0 0x5afb80 0x6d1eb0 0x6d1f10 0x6d20e0 0x6d2140 0x6dc4c0 0x7c5f00	
 0x6d97d0	319	TacticalClass::DrawTerrainIn(bool, RectangleStruct const *, RectangleStruct const *) (?)	verified	src/tactical/tacticalscan.cpp	1	0x421b60	
 0x6d9910	12	TacticalClass::DrawFoggedObjectsIn(RectangleStruct const *) (?)	verified	src/tactical/tacticalgaps.cpp	1	0x4d1890	
@@ -14868,9 +14868,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x6e0110	168	TActionClass::ParticleAnimAtWP(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&) (?)	verified	src/trigger/tactiongaps.cpp	3	0x578080 0x62dc50 0x68bcc0	
 0x6e01c0	139	TActionClass::WakeupAttachedObjects(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	verified	src/trigger/tactionclass.cpp	1	0x6e5380	
 0x6e0250	23	TActionClass::SetVeinGrowth(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	verified	src/trigger/tactionclass.cpp	0		
-0x6e0270	23	TActionClass::SetTiberiumGrowth(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	converted	src/trigger/tactionclass.cpp	0		
+0x6e0270	23	TActionClass::SetTiberiumGrowth(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	verified	src/trigger/tactionclass.cpp	0		
 0x6e0290	23	TActionClass::SetIceGrowth(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	verified	src/trigger/tactionclass.cpp	0		
-0x6e02b0	120	TActionClass::WakeupAllIdle(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	converted	src/trigger/tactionclass.cpp	0		
+0x6e02b0	120	TActionClass::WakeupAllIdle(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	verified	src/trigger/tactionclass.cpp	0		
 0x6e0330	121	TActionClass::WakeupAllHarmless(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	verified	src/trigger/tactionclass.cpp	0		
 0x6e03b0	142	TActionClass::WakeupGroup(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	verified	src/trigger/tactionclass.cpp	0		
 0x6e0440	18	TActionClass::PlayerWin(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	verified	src/trigger/tactionworld.cpp	1	0x4fc9e0	
@@ -14986,7 +14986,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6e3890	30	TActionClass::ChronoInTeam(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	verified	src/trigger/tactionworld.cpp	1	0x65ec30	
 0x6e38b0	49	TActionClass::CrateAtWP(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	verified	src/trigger/tactionworld.cpp	2	0x56bec0 0x68bcc0	
 0x6e38f0	550	TActionClass::ChemLauncherAtWP(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	verified	src/trigger/tactionworld.cpp	9	0x46b050 0x4cacb0 0x4cad00 0x565730 0x5657a0 0x578080 0x586ac0 0x68bcc0 0x773030	
-0x6e3b20	27	TActionClass::ToggleTrainCrate(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	converted	src/trigger/tactionclass.cpp	0		
+0x6e3b20	27	TActionClass::ToggleTrainCrate(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	verified	src/trigger/tactionclass.cpp	0		
 0x6e3b40	32	TActionClass::RadarBlackout(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)	verified	src/trigger/tactionclass.cpp	1	0x50bcd0	
 0x6e3b60	236	TActionClass::GetMode(int actionKind)	verified	src/trigger/tactionclass.cpp	0		
 0x6e3d70	56	TActionClass::GetClassID(ClassID *) const	verified	src/trigger/tactionclass.cpp	0		
@@ -15056,14 +15056,14 @@ address	size	name	status	file	callee_count	callees	seam
 0x6e52a0	67	TagClass::GetInstance(TagTypeClass*)	verified	src/trigger/tagclass.cpp	1	0x6e4de0	
 0x6e52f0	12	TagClass::GetDefaultCoords(CellStruct *) const (?)	verified	src/trigger/tagclass.cpp	0		
 0x6e5300	25	TagClass::HasCrossesVerticalLineEvent()	verified	src/trigger/tagclass.cpp	1	0x6e6280	
-0x6e5320	25	TagClass::HasCrossesHorizontalLineEvent()	converted	src/trigger/tagclass.cpp	1	0x6e6250	
+0x6e5320	25	TagClass::HasCrossesHorizontalLineEvent()	verified	src/trigger/tagclass.cpp	1	0x6e6250	
 0x6e5340	25	TagClass::HasZoneEntryByEvent()	verified	src/trigger/tagclass.cpp	1	0x6e62b0	
 0x6e5360	25	TagClass::HasAllowWinAction()	verified	src/trigger/tagclass.cpp	1	0x6e6220	
 0x6e5380	32	TagClass::ContainsTrigger(TriggerClass const * trigger) const	verified	src/trigger/tagclass.cpp	0		
 0x6e53a0	441	TagClass::RaiseEvent(TriggerEvent, ObjectClass *, CellStruct, bool, TechnoClass *)	verified	src/trigger/tagclass.cpp	7	0x485250 0x5657a0 0x5f5b50 0x7258d0 0x7264c0 0x7265c0 0x726720	
 0x6e5560	10	TagClass::SetDefaultCoords(CellStruct) (?)	verified	src/trigger/tagclass.cpp	0		
 0x6e5570	37	TagClass::DeleteAll()	verified	src/trigger/tagclass.cpp	0		
-0x6e55a0	16	TagClass::GlobalChanged(int)	converted	src/trigger/tagclass.cpp	1	0x7263a0	
+0x6e55a0	16	TagClass::GlobalChanged(int)	verified	src/trigger/tagclass.cpp	1	0x7263a0	
 0x6e55b0	16	TagClass::LocalChanged(int)	verified	src/trigger/tagclass.cpp	1	0x7263d0	
 0x6e55c0	16	TagClass::AddTrigger(TriggerClass *)	verified	src/trigger/tagclass.cpp	0		
 0x6e55d0	59	TagClass::RemoveTrigger(TriggerClass *)	verified	src/trigger/tagclass.cpp	0		
@@ -15073,7 +15073,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6e5730	97	TagClass::Load(IStream *)	verified	src/trigger/tagclass.cpp	3	0x4101c0 0x410380 0x6cf240	
 0x6e57a0	29	TagClass::Save(IStream *, BOOL)	verified	src/trigger/tagclass.cpp	1	0x410320	
 0x6e57c0	33	TagClass::ShouldReplace() const	verified	src/trigger/tagclass.cpp	0		
-0x6e57f0	45	TagClass::NotifyGlobalChanged(int)	converted	src/trigger/tagclass.cpp	1	0x7263a0	
+0x6e57f0	45	TagClass::NotifyGlobalChanged(int)	verified	src/trigger/tagclass.cpp	1	0x7263a0	
 0x6e5820	45	TagClass::NotifyLocalChanged(int)	verified	src/trigger/tagclass.cpp	1	0x7263d0	
 0x6e5850	57	TagClass::IsOnlyInstanceOfType() const	verified	src/trigger/tagclass.cpp	0		
 0x6e5890	6	TagClass::Size() const	verified	src/trigger/tagclass.h	0		
@@ -15931,8 +15931,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x71d560	26	FUN_0071d560	verified	src/game/initialvalues.h	0		
 0x71d580	1277	TerrainTypeClass::Foundations initializer (?)	verified	src/terraintype/terraintypeclass.cpp	2	0x4068f0 0x42d470	
 0x71da80	327	TerrainTypeClass::TerrainTypeClass(char const *)	verified	src/terraintype/terraintypeclass.cpp	2	0x410230 0x5f7090	
-0x71dbd0	46	TerrainTypeClass::TerrainTypeClass(noinit_t)	converted	src/terraintype/terraintypeclass.cpp	1	0x5f7320	
-0x71dc00	152	TerrainTypeClass::~TerrainTypeClass()	converted	src/terraintype/terraintypeclass.cpp	3	0x5f7400 0x7258d0 0x7c8b3d	
+0x71dbd0	46	TerrainTypeClass::TerrainTypeClass(noinit_t)	verified	src/terraintype/terraintypeclass.cpp	1	0x5f7320	
+0x71dc00	152	TerrainTypeClass::~TerrainTypeClass()	verified	src/terraintype/terraintypeclass.cpp	3	0x5f7400 0x7258d0 0x7c8b3d	
 0x71dca0	220	TerrainTypeClass::Init(int) (?)	verified	src/terraintype/terraintypeclass.cpp	6	0x431b80 0x43ae50 0x4739f0 0x4a3890 0x7c8b3d 0x7c9ff0	
 0x71dd80	65	TerrainTypeClass::FindIndex(char const *)	verified	src/terraintype/terraintypeclass.cpp	1	0x7c8d20	
 0x71ddd0	49	TerrainTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)	verified	src/terraintype/terraintypeclass.cpp	1	0x71bb90	
@@ -16082,7 +16082,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x722240	329	TiberiumClass::InitAllSpreadLogic() (?)	verified	src/types/tiberiumclass.cpp	3	0x42b1f0 0x7228b0 0x7c8b3d	
 0x722390	172	TiberiumClass::FreeAllSpreadLogic() (?)	verified	src/types/tiberiumclass.cpp	1	0x7c8b3d	
 0x722440	807	TiberiumClass::SpreadStep() (?)	verified	src/types/tiberiumclass.cpp	10	0x42b1c0 0x42b1f0 0x481810 0x483780 0x4838e0 0x5657a0 0x5ad870 0x65c780 0x7228b0 0x7c5f00	
-0x722770	308	TiberiumClass::InitSpreadLogic() (?)	converted	src/types/tiberiumclass.cpp	3	0x42b1f0 0x7228b0 0x7c8b3d	
+0x722770	308	TiberiumClass::InitSpreadLogic() (?)	verified	src/types/tiberiumclass.cpp	3	0x42b1f0 0x7228b0 0x7c8b3d	
 0x7228b0	359	TiberiumClass::RebuildSpreadQueue() (?)	verified	src/types/tiberiumclass.cpp	6	0x42b1c0 0x42b1f0 0x483690 0x485010 0x578290 0x578350	
 0x722a20	135	TiberiumClass::FreeSpreadLogic() (?)	verified	src/types/tiberiumclass.cpp	1	0x7c8b3d	
 0x722ab0	49	TiberiumClass::ClearSpreadCell(CellStruct const &) (?)	verified	src/types/tiberiumclass.cpp	1	0x42b1c0	
@@ -16091,7 +16091,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x722d00	329	TiberiumClass::InitAllGrowthLogic() (?)	verified	src/types/tiberiumclass.cpp	3	0x42b1f0 0x7233a0 0x7c8b3d	
 0x722e50	172	TiberiumClass::FreeAllGrowthLogic() (?)	verified	src/types/tiberiumclass.cpp	1	0x7c8b3d	
 0x722f00	854	TiberiumClass::GrowthStep() (?)	verified	src/types/tiberiumclass.cpp	10	0x42b1c0 0x42b1f0 0x483710 0x485010 0x5657a0 0x5ad870 0x65c780 0x722af0 0x7233a0 0x7c5f00	
-0x723260	308	TiberiumClass::InitGrowthLogic() (?)	converted	src/types/tiberiumclass.cpp	3	0x42b1f0 0x7233a0 0x7c8b3d	
+0x723260	308	TiberiumClass::InitGrowthLogic() (?)	verified	src/types/tiberiumclass.cpp	3	0x42b1f0 0x7233a0 0x7c8b3d	
 0x7233a0	359	TiberiumClass::RebuildGrowthQueue() (?)	verified	src/types/tiberiumclass.cpp	6	0x42b1c0 0x42b1f0 0x483620 0x485010 0x578290 0x578350	
 0x723510	135	TiberiumClass::FreeGrowthLogic() (?)	verified	src/types/tiberiumclass.cpp	1	0x7c8b3d	
 0x7235a0	298	TiberiumClass::RegisterForGrowth(CellStruct const *)	verified	src/types/tiberiumclass.cpp	5	0x42b1c0 0x42b1f0 0x5657a0 0x65c780 0x7233a0	
@@ -16258,7 +16258,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x726910	4	TriggerClass::GetHouse() const	verified	src/trigger/triggerclass.cpp	0		
 0x726920	10	TriggerClass::SetHouse(HouseClass *) (?)	verified	src/trigger/triggerclass.cpp	0		
 0x726930	6	TriggerClass::Size() const	verified	src/trigger/triggerclass.h	0		
-0x726940	6	TriggerClass::WhatAmI() const	converted	src/trigger/triggerclass.h	0		
+0x726940	6	TriggerClass::WhatAmI() const	verified	src/trigger/triggerclass.h	0		
 0x726950	287	TriggerClass::~TriggerClass() (deleting)	verified	src/trigger/triggerini.cpp	3	0x4101f0 0x7258d0 0x7c8b3d	
 0x726a70	40	FUN_00726a70	verified	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x726aa0	19	FUN_00726aa0	verified	src/game/initialvalues.cpp	0		
@@ -16319,10 +16319,10 @@ address	size	name	status	file	callee_count	callees	seam
 0x727f90	26	FUN_00727f90	verified	src/game/initialvalues.h	0		
 0x727fb0	23	FUN_00727fb0	verified	src/game/initialvalues.h	0		
 0x727fd0	246	TubeClass::TubeClass(CellStruct const *, int)	verified	src/tube/tubeclass.cpp	3	0x410170 0x410230 0x5657a0	
-0x7280d0	194	TubeClass::~TubeClass()	converted	src/tube/tubeclass.cpp	3	0x4101f0 0x5657a0 0x7258d0	
+0x7280d0	194	TubeClass::~TubeClass()	verified	src/tube/tubeclass.cpp	3	0x4101f0 0x5657a0 0x7258d0	
 0x7281a0	64	TubeClass::Load(IStream *)	verified	src/tube/tubeclass.cpp	2	0x410170 0x410380	
 0x7281e0	29	TubeClass::Save(IStream *, BOOL)	verified	src/tube/tubeclass.cpp	1	0x410320	
-0x728200	113	TubeClass::Validate_All() (?)	converted	src/tube/tubeclass.cpp	2	0x484ab0 0x5657a0	
+0x728200	113	TubeClass::Validate_All() (?)	verified	src/tube/tubeclass.cpp	2	0x484ab0 0x5657a0	
 0x728280	320	TubeClass::Write_INI(CCINIClass &) (?)	verified	src/tube/tubeclass.cpp	5	0x484ab0 0x5257c0 0x528660 0x5657a0 0x7c8ef4	
 0x7283c0	380	TubeClass::Read_INI(CCINIClass &) (?)	verified	src/tube/tubeclass.cpp	8	0x526960 0x526b00 0x526cc0 0x528a10 0x5657a0 0x727fd0 0x7c9bfd 0x7c9cc2	
 0x728540	134	TubeClass::StepsAvoid(CellStruct const *) const (?)	verified	src/tube/tubeclass.cpp	0		
@@ -16424,8 +16424,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x72ad20	98	TacticalClass::ViewBounds(RectangleStruct*) (?)	verified	src/tactical/tacticalclass.cpp	0		
 0x72ad90	72	TacticalClass::ScreenViewBounds(RectangleStruct *) (?)	verified	src/tactical/tacticalclass.cpp	0		
 0x72ade0	303	ConvertClass::CreateFromFile(char const *, BytePalette *&, ConvertClass *&)	verified	src/convert/convertclass.cpp	6	0x431b80 0x43ae50 0x4739f0 0x48e740 0x4a3890 0x7c8b3d	
-0x72af10	190	OwnerDraw::LoadDialogArt() (?)	converted	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
-0x72afd0	10	OwnerDraw::ReleaseDialogArt() (?)	converted	src/ui/ownerdrawart.cpp	2	0x72b130 0x72b230	
+0x72af10	190	OwnerDraw::LoadDialogArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x4a38d0 0x72ade0	
+0x72afd0	10	OwnerDraw::ReleaseDialogArt() (?)	verified	src/ui/ownerdrawart.cpp	2	0x72b130 0x72b230	
 0x72afe0	6	OwnerDraw::GetDialogPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
 0x72aff0	6	OwnerDraw::GetDialogConvert() (?)	verified	src/ui/ownerdrawcontrols.cpp	0		
 0x72b000	6	OwnerDraw::GetDialogYPalette() (?)	verified	src/ui/ownerdrawart.cpp	0		
@@ -16810,7 +16810,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x735370	23	FUN_00735370	verified	src/game/initialvalues.h	0		
 0x735390	45	FUN_00735390	verified	src/game/initialvalues.h	0		
 0x7353c0	960	UnitClass::UnitClass(UnitTypeClass*, HouseClass*)	verified	src/unit/unitclass.cpp	13	0x410220 0x410230 0x41c250 0x4c9300 0x4c93d0 0x4c9680 0x4d31e0 0x4ff700 0x6f3f40 0x70dc70 0x750090 0x7c8b3d 0x7dc720	
-0x735780	622	UnitClass::~UnitClass()	converted	src/unit/unitclass.cpp	11	0x410220 0x473430 0x4c2c10 0x4d3590 0x4db260 0x4f7870 0x4fbf60 0x4ff550 0x6ea870 0x7258d0 0x7c8b48	
+0x735780	622	UnitClass::~UnitClass()	verified	src/unit/unitclass.cpp	11	0x410220 0x473430 0x4c2c10 0x4d3590 0x4db260 0x4f7870 0x4fbf60 0x4ff550 0x6ea870 0x7258d0 0x7c8b48	
 0x7359f0	1730	UnitClass::UpdateTube()	verified	src/unit/unitclass.h	15	0x41c230 0x41c380 0x4265b0 0x437160 0x480a30 0x484f20 0x4c9300 0x4cacb0 0x4cad00 0x4d0440 0x565730 0x578080 0x7c5f00 0x7c8b3d 0x7dc720	
 0x7360c0	2249	UnitClass::Update()	verified	src/unit/unitai.cpp	24	0x421ea0 0x455dd0 0x47c520 0x4a51d0 0x4a5240 0x4da530 0x50b730 0x565730 0x5657a0 0x568350 0x62dc50 0x65ae30 0x65c7e0 0x703590 0x70c610 0x70fbd0 0x70fe50 0x7359f0 0x736990 0x736df0 0x737180 0x738680 0x7468c0 0x7dc720	
 0x736990	639	UnitClass::UpdateRotation()	verified	src/unit/unitupdate.cpp	6	0x4c9220 0x4c93d0 0x4c9480 0x5f3db0 0x70e240 0x7dc720	
@@ -16911,7 +16911,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x746de0	56	UnitClass::GetClassID(CLSID *) const	verified	src/unit/unitclass.cpp	0		
 0x746e20	6	UnitClass::WhatAmI() const	verified	src/unit/unitclass.h	0		
 0x746e30	73	UnitClass::TurretFacing(DirStruct *) const	verified	src/unit/unitclass.cpp	1	0x4c93d0	
-0x746e80	30	UnitClass::~UnitClass() (deleting)	converted	src/unit/unitclass.cpp	2	0x735780 0x7c8b3d	
+0x746e80	30	UnitClass::~UnitClass() (deleting)	verified	src/unit/unitclass.cpp	2	0x735780 0x7c8b3d	
 0x746ea0	27	IndexClass<T>::Is_Archive_Same(int const &) const	verified	src/runtime/indexclass.h	0		
 0x746ec0	23	FUN_00746ec0	verified	src/game/initialvalues.h	0		
 0x746ee0	40	FUN_00746ee0	verified	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
@@ -17414,18 +17414,18 @@ address	size	name	status	file	callee_count	callees	seam
 0x75a2f0	67	VQAClass::Memory(VQAHandle *, int, void *, int) (?)	verified	src/movie/vqaclass.cpp	1	0x7c93e8	
 0x75a410	1	UpperStubs::Nothing() (?)	verified	src/runtime/upperstubs.cpp	0		
 0x75a420	1	UpperStubs::Nothing() (?)	verified	src/runtime/upperstubs.cpp	0		
-0x75a430	42	DynamicVectorClass<MovieHandle *>::Clear()	converted	src/movie/moviehandle.cpp	1	0x7c8b3d	
-0x75a460	27	VectorClass<MovieHandle *>::GetItemIndex(MovieHandle * const *) const (the DynamicVectorClass vtable copy)	converted	src/movie/moviehandle.cpp	0		
-0x75a480	13	VectorClass<MovieHandle *>::GetItem(int) const	converted	src/movie/moviehandle.cpp	0		
-0x75a490	62	VectorClass<MovieHandle *>::operator==(VectorClass<MovieHandle *> const &) const	converted	src/movie/moviehandle.cpp	0		
-0x75a4d0	174	VectorClass<MovieHandle *>::SetCapacity(int, MovieHandle * *)	converted	src/movie/moviehandle.cpp	1	0x7c8b3d	
-0x75a580	39	VectorClass<MovieHandle *>::Clear()	converted	src/movie/moviehandle.cpp	1	0x7c8b3d	
-0x75a5b0	51	VectorClass<MovieHandle *>::FindItemIndex(MovieHandle * const &) const	converted	src/movie/moviehandle.cpp	0		
-0x75a5f0	27	VectorClass<MovieHandle *>::GetItemIndex(MovieHandle * const *) const	converted	src/movie/moviehandle.cpp	0		
-0x75a610	176	DynamicVectorClass<MovieHandle *>::SetCapacity(int, MovieHandle * *)	converted	src/movie/moviehandle.cpp	1	0x7c8b3d	
-0x75a6c0	38	DynamicVectorClass<MovieHandle *>::FindItemIndex(MovieHandle * const &) const	converted	src/movie/moviehandle.cpp	0		
-0x75a6f0	73	VectorClass<MovieHandle *>::~VectorClass() (deleting)	converted	src/movie/moviehandle.cpp	1	0x7c8b3d	
-0x75a740	73	DynamicVectorClass<MovieHandle *>::~DynamicVectorClass() (deleting)	converted	src/movie/moviehandle.cpp	1	0x7c8b3d	
+0x75a430	42	DynamicVectorClass<MovieHandle *>::Clear()	verified	src/movie/moviehandle.cpp	1	0x7c8b3d	
+0x75a460	27	VectorClass<MovieHandle *>::GetItemIndex(MovieHandle * const *) const (the DynamicVectorClass vtable copy)	verified	src/movie/moviehandle.cpp	0		
+0x75a480	13	VectorClass<MovieHandle *>::GetItem(int) const	verified	src/movie/moviehandle.cpp	0		
+0x75a490	62	VectorClass<MovieHandle *>::operator==(VectorClass<MovieHandle *> const &) const	verified	src/movie/moviehandle.cpp	0		
+0x75a4d0	174	VectorClass<MovieHandle *>::SetCapacity(int, MovieHandle * *)	verified	src/movie/moviehandle.cpp	1	0x7c8b3d	
+0x75a580	39	VectorClass<MovieHandle *>::Clear()	verified	src/movie/moviehandle.cpp	1	0x7c8b3d	
+0x75a5b0	51	VectorClass<MovieHandle *>::FindItemIndex(MovieHandle * const &) const	verified	src/movie/moviehandle.cpp	0		
+0x75a5f0	27	VectorClass<MovieHandle *>::GetItemIndex(MovieHandle * const *) const	verified	src/movie/moviehandle.cpp	0		
+0x75a610	176	DynamicVectorClass<MovieHandle *>::SetCapacity(int, MovieHandle * *)	verified	src/movie/moviehandle.cpp	1	0x7c8b3d	
+0x75a6c0	38	DynamicVectorClass<MovieHandle *>::FindItemIndex(MovieHandle * const &) const	verified	src/movie/moviehandle.cpp	0		
+0x75a6f0	73	VectorClass<MovieHandle *>::~VectorClass() (deleting)	verified	src/movie/moviehandle.cpp	1	0x7c8b3d	
+0x75a740	73	DynamicVectorClass<MovieHandle *>::~DynamicVectorClass() (deleting)	verified	src/movie/moviehandle.cpp	1	0x7c8b3d	
 0x75a790	53	VQAClass::ClearOptions() (?)	verified	src/movie/vqaclass.cpp	0		
 0x75a7d0	19	VQAClass::SetOption(int) (?)	verified	src/movie/vqaclass.cpp	0		
 0x75a7f0	29	VQAClass::ClearOption(int) (?)	verified	src/movie/vqaclass.cpp	0		
@@ -17656,7 +17656,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7651d0	425	WorldDominationTour::Campaign::Clear_History() (?)	verified	src/wol/wdtcampaign.cpp	16	0x40e320 0x40e340 0x431b80 0x431f10 0x4325c0 0x47aa30 0x47af10 0x5256f0 0x525a10 0x526420 0x527640 0x65d150 0x7af3d0 0x7b4630 0x7b46f0 0x7b4ed0	
 0x765380	129	WorldDominationTour::Campaign::Find_Conflict(int) (?)	verified	src/wol/wdt.cpp	3	0x765700 0x765b40 0x766060	
 0x765410	367	WorldDominationTour::Campaign::Set_Player_Faction(int) (?)	verified	src/wol/wdtcampaign.cpp	14	0x40e320 0x40e340 0x431b80 0x431f10 0x4325c0 0x47aa30 0x47af10 0x5256f0 0x525a10 0x526420 0x527640 0x65d150 0x7b4630 0x7b46f0	
-0x765580	125	WorldDominationTour::Load_History_File(INIClass &) (?)	converted	src/wol/wdtcampaign.cpp	7	0x431b80 0x431f10 0x4325c0 0x47aa30 0x47af10 0x525a10 0x65d150	
+0x765580	125	WorldDominationTour::Load_History_File(INIClass &) (?)	verified	src/wol/wdtcampaign.cpp	7	0x431b80 0x431f10 0x4325c0 0x47aa30 0x47af10 0x525a10 0x65d150	
 0x765600	123	WorldDominationTour::Campaign::~Campaign() (deleting) (?)	verified	src/wol/wdt.cpp	4	0x65d460 0x65d660 0x7b46f0 0x7c8b3d	
 0x765680	43	DynamicVectorClass<rc_ptr<WorldDominationTour::Conflict>>::Clear()	verified	src/wol/wdtvectors.cpp	0		
 0x7656b0	27	VectorClass<rc_ptr<WorldDominationTour::Conflict>>::GetItemIndex(rc_ptr<WorldDominationTour::Conflict> const *) const (the DynamicVectorClass vtable copy)	verified	src/wol/wdt.cpp	0		
@@ -17955,35 +17955,35 @@ address	size	name	status	file	callee_count	callees	seam
 0x76c240	15	FUN_0076c240	verified	src/game/initialvalues.h	0		
 0x76c250	18	FUN_0076c250	verified	src/game/initialvalues.h	0		
 0x76c270	26	FUN_0076c270	verified	src/game/initialvalues.h	0		
-0x76c290	1090	WorldDominationTour::Selection::Selection(rc_ptr<WorldDominationTour::Campaign> const &, int) (?)	converted	src/wol/wdtselection.cpp	36	0x431b80 0x433c70 0x43ae50 0x4739f0 0x5256f0 0x525a10 0x528c00 0x52ace0 0x5cd330 0x5cd3c0 0x5d1aa0 0x5d1c20 0x5d2e00 0x65d430 0x65d480 0x734e60 0x764fc0 0x767fb0 0x7681e0 0x76bfb0 0x76bfc0 0x76bfe0 0x76c970 0x76ca60 0x76cbf0 0x76eeb0 0x76f210 0x76f500 0x770270 0x771800 0x7b4620 0x7b4630 0x7b46f0 0x7b6290 0x7b66d0 0x7b6760	
+0x76c290	1090	WorldDominationTour::Selection::Selection(rc_ptr<WorldDominationTour::Campaign> const &, int) (?)	verified	src/wol/wdtselection.cpp	36	0x431b80 0x433c70 0x43ae50 0x4739f0 0x5256f0 0x525a10 0x528c00 0x52ace0 0x5cd330 0x5cd3c0 0x5d1aa0 0x5d1c20 0x5d2e00 0x65d430 0x65d480 0x734e60 0x764fc0 0x767fb0 0x7681e0 0x76bfb0 0x76bfc0 0x76bfe0 0x76c970 0x76ca60 0x76cbf0 0x76eeb0 0x76f210 0x76f500 0x770270 0x771800 0x7b4620 0x7b4630 0x7b46f0 0x7b6290 0x7b66d0 0x7b6760	
 0x76c6e0	646	WorldDominationTour::Selection::~Selection() (?)	verified	src/wol/wdtselection.cpp	15	0x433c70 0x5d1550 0x5d1b30 0x5d1d80 0x65d460 0x65d480 0x720b20 0x76f070 0x76f0b0 0x76f0c0 0x76f160 0x76ff30 0x770430 0x7b46f0 0x7c8b3d	
 0x76c970	225	WorldDominationTour::Selection::Load_Voices(INIClass &, Wstring &) (?)	verified	src/wol/wdtselection.cpp	4	0x5278f0 0x770550 0x7b4630 0x7b46f0	
 0x76ca60	400	WorldDominationTour::Selection::Load_Sounds(INIClass &, Wstring &) (?)	verified	src/wol/wdtselection.cpp	11	0x526a30 0x526d90 0x528c00 0x5d0470 0x7b4620 0x7b4630 0x7b46f0 0x7b4710 0x7b47f0 0x7b4940 0x7c8b3d	
 0x76cbf0	417	WorldDominationTour::Selection::Load_Layout(INIClass &, Wstring &) (?)	verified	src/wol/wdtselection.cpp	10	0x5278f0 0x528c00 0x5cb590 0x5d0380 0x7af2a0 0x7b4620 0x7b4630 0x7b4690 0x7b46f0 0x7b4da0	
-0x76cda0	991	WorldDominationTour::Selection::Select() (?)	converted	src/wol/wdtselection.cpp	33	0x54f000 0x54f050 0x54f720 0x5d0590 0x5d2410 0x5d2530 0x65d430 0x65d460 0x734e60 0x769330 0x7693a0 0x7693f0 0x769440 0x76a7c0 0x76d180 0x76dad0 0x76e180 0x76ea20 0x76eaf0 0x76ebe0 0x76f000 0x76f020 0x76f030 0x76f060 0x76f080 0x76f0b0 0x77f900 0x7b4630 0x7b46f0 0x7b4780 0x7b47f0 0x7b66d0 0x7b6760	
+0x76cda0	991	WorldDominationTour::Selection::Select() (?)	verified	src/wol/wdtselection.cpp	33	0x54f000 0x54f050 0x54f720 0x5d0590 0x5d2410 0x5d2530 0x65d430 0x65d460 0x734e60 0x769330 0x7693a0 0x7693f0 0x769440 0x76a7c0 0x76d180 0x76dad0 0x76e180 0x76ea20 0x76eaf0 0x76ebe0 0x76f000 0x76f020 0x76f030 0x76f060 0x76f080 0x76f0b0 0x77f900 0x7b4630 0x7b46f0 0x7b4780 0x7b47f0 0x7b66d0 0x7b6760	
 0x76d180	532	WorldDominationTour::Selection::Click(Point2D const *, bool *) (?)	verified	src/wol/wdtselection.cpp	20	0x5d0590 0x734e60 0x769330 0x7693a0 0x7693f0 0x769440 0x76dad0 0x76eaf0 0x76ebe0 0x76f000 0x76f030 0x76f060 0x76f080 0x76f0b0 0x7b4630 0x7b46f0 0x7b4780 0x7b47f0 0x7b66d0 0x7b6760	
 0x76d3a0	193	WorldDominationTour::Selection::Click_Territory(Point2D const *) (?)	verified	src/wol/wdtselection.cpp	8	0x65d430 0x65d460 0x65d480 0x769330 0x76dad0 0x76f000 0x76f060 0x76ff40	
 0x76d470	91	WorldDominationTour::Selection::Hover_Territory(Point2D const *) (?)	verified	src/wol/wdtselection.cpp	4	0x65d460 0x769330 0x76dad0 0x76ff40	
-0x76d4d0	1531	WorldDominationTour::Selection::Show_State(rc_ptr<WorldDominationTour::State> const &, bool, bool) (?)	converted	src/wol/wdtselection.cpp	35	0x431b80 0x43ae50 0x473a30 0x473c50 0x535a60 0x54f000 0x54f050 0x5cb6d0 0x5cb790 0x5cb840 0x5cb860 0x5cbd20 0x5d0590 0x5d1c20 0x5d1d80 0x5d1df0 0x5d2530 0x5d2960 0x65d480 0x76f070 0x76f080 0x76f090 0x76f0c0 0x76f0f0 0x76f1a0 0x76f1c0 0x76f600 0x76fd40 0x76ff20 0x76ff30 0x7b4630 0x7b46f0 0x7b4780 0x7b47f0 0x7c8b3d	
-0x76dad0	1012	WorldDominationTour::Selection::Show_Territory(rc_ptr<WorldDominationTour::Territory> const &) (?)	converted	src/wol/wdtselection.cpp	24	0x5cb790 0x5cb840 0x5cb860 0x65d480 0x734e60 0x765700 0x766060 0x7665d0 0x76bfe0 0x76ea20 0x76eaf0 0x76f020 0x76f600 0x76feb0 0x7712c0 0x7714b0 0x7b66c0 0x7b66d0 0x7b6760 0x7b68e0 0x7b6b60 0x7b6be0 0x7b71b0 0x7b8090	
+0x76d4d0	1531	WorldDominationTour::Selection::Show_State(rc_ptr<WorldDominationTour::State> const &, bool, bool) (?)	verified	src/wol/wdtselection.cpp	35	0x431b80 0x43ae50 0x473a30 0x473c50 0x535a60 0x54f000 0x54f050 0x5cb6d0 0x5cb790 0x5cb840 0x5cb860 0x5cbd20 0x5d0590 0x5d1c20 0x5d1d80 0x5d1df0 0x5d2530 0x5d2960 0x65d480 0x76f070 0x76f080 0x76f090 0x76f0c0 0x76f0f0 0x76f1a0 0x76f1c0 0x76f600 0x76fd40 0x76ff20 0x76ff30 0x7b4630 0x7b46f0 0x7b4780 0x7b47f0 0x7c8b3d	
+0x76dad0	1012	WorldDominationTour::Selection::Show_Territory(rc_ptr<WorldDominationTour::Territory> const &) (?)	verified	src/wol/wdtselection.cpp	24	0x5cb790 0x5cb840 0x5cb860 0x65d480 0x734e60 0x765700 0x766060 0x7665d0 0x76bfe0 0x76ea20 0x76eaf0 0x76f020 0x76f600 0x76feb0 0x7712c0 0x7714b0 0x7b66c0 0x7b66d0 0x7b6760 0x7b68e0 0x7b6b60 0x7b6be0 0x7b71b0 0x7b8090	
 0x76ded0	115	WorldDominationTour::Selection::Remove_Labels() (?)	verified	src/wol/wdtselection.cpp	4	0x5d1d80 0x76f0e0 0x76f180 0x76ff30	
 0x76df50	115	WorldDominationTour::Selection::Remove_Labels() (?)	verified	src/wol/wdtselection.cpp	4	0x5d1d80 0x76f0e0 0x76f180 0x76ff30	
 0x76dfd0	181	WorldDominationTour::Selection::Enter_Map() (?)	verified	src/wol/wdtselection.cpp	7	0x5d0590 0x76f0b0 0x76f160 0x7b4630 0x7b46f0 0x7b4780 0x7b47f0	
 0x76e090	237	WorldDominationTour::Selection::Leave_Map() (?)	verified	src/wol/wdtselection.cpp	9	0x5d0590 0x65d430 0x65d460 0x76dad0 0x76f0b0 0x7b4630 0x7b46f0 0x7b4780 0x7b47f0	
 0x76e180	261	WorldDominationTour::Selection::Hover_Back() (?)	verified	src/wol/wdtselection.cpp	11	0x5d0590 0x734e60 0x7693f0 0x76eaf0 0x76f0b0 0x7b4630 0x7b46f0 0x7b4780 0x7b47f0 0x7b66d0 0x7b6760	
 0x76e290	83	WorldDominationTour::Selection::Leave_Back() (?)	verified	src/wol/wdtselection.cpp	5	0x734e60 0x7693f0 0x76eaf0 0x7b66d0 0x7b6760	
-0x76e2f0	319	WorldDominationTour::Selection::Show_Turn(int) (?)	converted	src/wol/wdtselection.cpp	15	0x54f000 0x54f050 0x5d2530 0x65d460 0x764ff0 0x765000 0x767bb0 0x76bfe0 0x76d4d0 0x76e430 0x76e8b0 0x76ea20 0x7712c0 0x7b66d0 0x7b6760	
+0x76e2f0	319	WorldDominationTour::Selection::Show_Turn(int) (?)	verified	src/wol/wdtselection.cpp	15	0x54f000 0x54f050 0x5d2530 0x65d460 0x764ff0 0x765000 0x767bb0 0x76bfe0 0x76d4d0 0x76e430 0x76e8b0 0x76ea20 0x7712c0 0x7b66d0 0x7b6760	
 0x76e430	191	WorldDominationTour::Selection::Outcome(unsigned, bool *) (?)	verified	src/wol/wdtselection.cpp	3	0x65d460 0x767bb0 0x76f670	
-0x76e4f0	600	WorldDominationTour::Selection::Play_Turns(int, int) (?)	converted	src/wol/wdtselection.cpp	17	0x54f000 0x54f050 0x5d1df0 0x5d2410 0x5d2530 0x65d460 0x734e60 0x767bb0 0x76d4d0 0x76ea20 0x7b66d0 0x7b6760 0x7b6ae0 0x7b6b60 0x7b6cb0 0x7b71b0 0x7b7e40	
-0x76e750	339	WorldDominationTour::Selection::Review_History(int) (?)	converted	src/wol/wdtselection.cpp	15	0x54f000 0x54f050 0x5d2410 0x5d2530 0x65d460 0x7529e0 0x764ff0 0x767bb0 0x76bfe0 0x76e4f0 0x76ea20 0x76f670 0x7712c0 0x7b66d0 0x7b6760	
-0x76e8b0	275	WorldDominationTour::Selection::Replay(int, int) (?)	converted	src/wol/wdtselection.cpp	6	0x65d460 0x767bb0 0x76e430 0x76e4f0 0x76f670 0x7712c0	
+0x76e4f0	600	WorldDominationTour::Selection::Play_Turns(int, int) (?)	verified	src/wol/wdtselection.cpp	17	0x54f000 0x54f050 0x5d1df0 0x5d2410 0x5d2530 0x65d460 0x734e60 0x767bb0 0x76d4d0 0x76ea20 0x7b66d0 0x7b6760 0x7b6ae0 0x7b6b60 0x7b6cb0 0x7b71b0 0x7b7e40	
+0x76e750	339	WorldDominationTour::Selection::Review_History(int) (?)	verified	src/wol/wdtselection.cpp	15	0x54f000 0x54f050 0x5d2410 0x5d2530 0x65d460 0x7529e0 0x764ff0 0x767bb0 0x76bfe0 0x76e4f0 0x76ea20 0x76f670 0x7712c0 0x7b66d0 0x7b6760	
+0x76e8b0	275	WorldDominationTour::Selection::Replay(int, int) (?)	verified	src/wol/wdtselection.cpp	6	0x65d460 0x767bb0 0x76e430 0x76e4f0 0x76f670 0x7712c0	
 0x76e9d0	66	WorldDominationTour::Selection::Poll_Skip() (?)	verified	src/wol/wdtselection.cpp	3	0x54f000 0x54f050 0x5d2530	
 0x76ea20	198	WorldDominationTour::Selection::Set_Name(WideWstring const &, int) (?)	verified	src/wol/wdt.cpp	8	0x5cd330 0x5cd3c0 0x5d1c20 0x5d1d80 0x5d1fd0 0x7b6720 0x7b6760 0x7b71b0	
 0x76eaf0	225	WorldDominationTour::Selection::Set_Hint(WideWstring const &) (?)	verified	src/wol/wdt.cpp	8	0x5cd330 0x5cd3c0 0x5d1c20 0x5d1d80 0x5d1fd0 0x7b6720 0x7b6760 0x7b71b0	
 0x76ebe0	158	WorldDominationTour::Selection::Play_Sound(Wstring const &) (?)	verified	src/wol/wdtselection.cpp	5	0x5d0590 0x76f0b0 0x76f160 0x7b4780 0x7b47f0	
 0x76ec80	80	WorldDominationTour::Selection::Show_Prompt() (?)	verified	src/wol/wdtselection.cpp	5	0x734e60 0x76ea20 0x76eaf0 0x7b66d0 0x7b6760	
-0x76ecd0	62	WorldDominationTour::Selection::Review(rc_ptr<WorldDominationTour::Campaign> const &, int) (?)	converted	src/wol/wdtselection.cpp	4	0x54f720 0x76c290 0x76c6e0 0x76e750	
-0x76ed10	415	WorldDominationTour::Selection::Choose(rc_ptr<WorldDominationTour::Campaign> const &, int) (?)	converted	src/wol/wdtselection.cpp	12	0x65d460 0x734e60 0x76c290 0x76c6e0 0x76cda0 0x76e2f0 0x76ea20 0x76eaf0 0x76f020 0x7b0390 0x7b66d0 0x7b6760	
+0x76ecd0	62	WorldDominationTour::Selection::Review(rc_ptr<WorldDominationTour::Campaign> const &, int) (?)	verified	src/wol/wdtselection.cpp	4	0x54f720 0x76c290 0x76c6e0 0x76e750	
+0x76ed10	415	WorldDominationTour::Selection::Choose(rc_ptr<WorldDominationTour::Campaign> const &, int) (?)	verified	src/wol/wdtselection.cpp	12	0x65d460 0x734e60 0x76c290 0x76c6e0 0x76cda0 0x76e2f0 0x76ea20 0x76eaf0 0x76f020 0x7b0390 0x7b66d0 0x7b6760	
 0x76eeb0	195	WorldDominationTour::Selection::Show() (?)	verified	src/wol/wdtselection.cpp	6	0x54f720 0x720bb0 0x721210 0x7692f0 0x7b47f0 0x7b5400	
 0x76ef80	91	WorldDominationTour::Selection::Clear_Screens() (?)	verified	src/wol/wdtselection.cpp	1	0x720b20	
 0x76efe0	30	WorldDominationTour::Selection::~Selection() (deleting) (?)	verified	src/wol/wdtselection.cpp	2	0x76c6e0 0x7c8b3d	
@@ -18479,7 +18479,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x77d4c0	579	WOL::Shows_Talk_From(TUser const *) (?)	verified	src/wol/chatfilter.cpp	7	0x775940 0x7b4620 0x7b46f0 0x7b4940 0x7b5400 0x7b5440 0x7c8d20	
 0x77d710	5	thunk_FUN_0077f900	pseudocode		23	0x48d080 0x532100 0x53e770 0x5e2700 0x5e32d0 0x734e60 0x775b20 0x77e7a0 0x77f900 0x786270 0x794ba0 0x796710 0x7acd60 0x7b4620 0x7b4630 0x7b46f0 0x7b4780 0x7b4940 0x7b5400 0x7b5b80 0x7c8b3d 0x7ca090 0x7ca67f	
 0x77d720	113	WOL::User_Address(TUser const *) (?)	verified	src/wol/chatfilter.cpp	1	0x53ece0	
-0x77d7a0	119	WOL::Update_Online_Theme(bool) (?)	converted	src/wol/chatfilter.cpp	4	0x720b20 0x720ea0 0x720fd0 0x721210	
+0x77d7a0	119	WOL::Update_Online_Theme(bool) (?)	verified	src/wol/chatfilter.cpp	4	0x720b20 0x720ea0 0x720fd0 0x721210	
 0x77d820	28	ChatDialog::Service() (?)	verified	src/ui/specialdialog.cpp	2	0x5e26c0 0x623120	
 0x77d840	121	ChatDialog::Run() (?)	verified	src/ui/specialdialog.cpp	5	0x4f42f0 0x54f720 0x5e26c0 0x622650 0x7759e0	
 0x77d8c0	10	WOL::Open_Battleclans_Page() (?)	verified	src/wol/browserpages.cpp	1	0x773e90	
@@ -18866,7 +18866,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7af4d0	10	WOL::WDT_Region_Code asia exit routine (?)	verified	src/wol/wdt.cpp	1	0x7b46f0	
 0x7af4e0	10	WOL::WDT_Region_Code europe exit routine (?)	verified	src/wol/wdt.cpp	1	0x7b46f0	
 0x7af4f0	10	WOL::WDT_Region_Code america exit routine (?)	verified	src/wol/wdt.cpp	1	0x7b46f0	
-0x7af500	57	WorldDominationTour::FactionSelectDialogControl::~FactionSelectDialogControl()	converted	src/wol/wdtfaction.cpp	1	0x624130	
+0x7af500	57	WorldDominationTour::FactionSelectDialogControl::~FactionSelectDialogControl()	verified	src/wol/wdtfaction.cpp	1	0x624130	
 0x7af540	244	WorldDominationTour::FactionSelectDialogControl::Hover(HWND, Point2D const *) (?)	verified	src/wol/wdtfaction.cpp	0		
 0x7af640	113	WorldDominationTour::FactionSelectDialogControl::Paint_Picture(HWND) (?)	verified	src/wol/wdtfaction.cpp	0		
 0x7af6c0	547	WorldDominationTour::Faction_Select_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified	src/wol/wdtfaction.cpp	9	0x607fd0 0x6213a0 0x621e90 0x622b50 0x734e60 0x7af540 0x7b66d0 0x7b6760 0x7b68e0	

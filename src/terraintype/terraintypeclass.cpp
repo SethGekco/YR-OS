@@ -206,6 +206,9 @@ TerrainTypeClass::~TerrainTypeClass()
 			Image = nullptr;
 		} else {
 			::operator delete(Image); // 0x7C8B3D
+			// Then +0xA4 nulled, so ObjectTypeClass's destructor (which
+			// frees an image of the type's own) does not free it again.
+			Image = nullptr;
 		}
 	}
 	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
