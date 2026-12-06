@@ -938,7 +938,7 @@ void ParasiteClass::Update()
 	}
 
 	// operator new(0x100) and the constructor; the system lists itself and
-	// is not kept (GameNew: nothing while the class is still abstract).
+	// is not kept.
 	CoordStruct const none = ZeroCoords();
 	GameNew<ParticleSystemClass>(RulesClass::Instance->DefaultSparkSystem, where, nullptr, nullptr, none, nullptr); // +0x1020; 0x62DC50
 	unsigned const raw = Victim->PrimaryFacing.Current().Raw; // +0x388; 0x4C93D0

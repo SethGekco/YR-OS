@@ -14,9 +14,10 @@ struct CDTimerClass;
 // One event of a trigger type: an AbstractClass (0x24 bytes) followed by
 // the chain link, the kind and its argument. Names from YRpp's
 // TEventClass.h; only the fields the converted methods read are declared.
-// Converted from gamemd 0x71F680 / 0x71F950 / 0x71F9C0. The constructor
-// (0x71E6A0) and destructor are not converted yet; TriggerTypeClass::
-// RemoveEvent deletes an event through the virtual destructor.
+// Converted from gamemd 0x71F680 / 0x71F950 / 0x71F9C0; the constructor
+// (0x71E6A0, trigger/teventclass.cpp) and destructor (0x71E830,
+// trigger/triggerini.cpp) too. TriggerTypeClass::RemoveEvent deletes an
+// event through the virtual destructor.
 class TEventClass : public AbstractClass
 {
 public:

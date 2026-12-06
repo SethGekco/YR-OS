@@ -161,10 +161,8 @@ public:
 	// a saved game / writes it to one. AbstractClass's own vtable, like
 	// ObjectClass's and MissionClass's for Save, holds the shared
 	// return-zero stub 0x4C9150 in both; answering 0 is its effect.
-	// Converted overrides: TubeClass, FoggedObjectClass. A class whose own
-	// Load / Save exists in the executable but is not converted yet
-	// inherits this answer meanwhile (not pure: those classes are made by
-	// converted code and all over the tests); MERGE as each is converted.
+	// Each class whose own Load / Save the executable has overrides them
+	// (all converted; about a hundred classes); the others answer this.
 	virtual long Load(IStream * stream)
 	{
 		(void)stream;

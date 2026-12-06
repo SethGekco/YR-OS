@@ -38,7 +38,7 @@
 // Jumpjet's CreateInstance three bytes longer), so they are this one
 // template (the constructor through TClassFactory_Make); every
 // instantiation's address is marked on its body. The other classes'
-// factories are not converted.
+// factories are instantiated in runtime/classfactories.cpp.
 //
 // T's QueryInterface (slot 0 of the object's first vtable: IPersistStream
 // for a locomotor, AbstractClass's for the others) and deleting

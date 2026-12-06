@@ -2742,9 +2742,9 @@ TechnoClass::~TechnoClass()
 		PlanningToken->Destroy();
 		PlanningToken = nullptr;
 	}
-	// The managers are deleted through their own slot 8. (The capture,
-	// spawn and slave managers' destructors are not converted yet: the
-	// compiler's run here.)
+	// The managers are deleted through their own slot 8 (the capture,
+	// spawn and slave managers' deleting destructors 0x4729C0, 0x6B8140
+	// and 0x6B1390).
 	if (CaptureManager != nullptr) {
 		delete CaptureManager;
 		CaptureManager = nullptr;

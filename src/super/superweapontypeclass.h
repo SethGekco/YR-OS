@@ -137,7 +137,7 @@ public:
 	int Type = 0;                     // +0xB4 YRpp SuperWeaponType: which effect the weapon has
 	SHPStruct * SidebarImage = nullptr; // +0xB8
 	int Action = 0;                   // +0xBC YRpp Action: the mouse action its targeting uses
-	int SpecialSound = 0;             // +0xC0 a VocClass index (its reader is not converted yet)
+	int SpecialSound = 0;             // +0xC0 a VocClass index ("SpecialSound", LoadFromINI)
 	int StartSound = 0;               // +0xC4 a VocClass index
 	BuildingTypeClass * AuxBuilding = nullptr; // +0xC8 the building the weapon needs besides its own
 	char SidebarImageFile[0x18] = {}; // +0xCC

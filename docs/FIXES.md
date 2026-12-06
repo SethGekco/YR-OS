@@ -1364,3 +1364,4 @@ commented at the function as "Modelling:".
 | 0x7BDF80 | VQA::FreeBuffers (VqaFreeNoSlots) | src/movie/vqaopen.cpp | the executable walks a null slot list when the count is set | this walks only a list there is. |
 | 0x7BEE20 | VQA::TargetFrame (VqaTargetNoRate) | src/movie/vqaplay.cpp | the executable divides by a rate of 0 | this counts it as 1. |
 | 0x7BEFE0 | VQA::UnpackFrame (VqaUnpackPastRoom) | src/movie/vqaplay.cpp | the executable unpacks up to the shared codebook's size into the codebook's own buffer | this stops at the buffer's room. |
+| 0x457AA0 | BuildingClass::FreezeInFog (FogListNotMade) | src/building/buildingclass.cpp | the executable calls through a cell's fogged-object list whose allocation failed (null): a fault | this skips the cell. |

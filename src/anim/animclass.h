@@ -13,8 +13,7 @@ class LightConvertClass;
 
 // A playing animation (YRpp AnimClass.h): an ObjectClass (0xAC bytes)
 // followed by its stage counter and state, with the original offsets. The
-// class is concrete: the slots its vtable (0x7E3354) overrides with bodies
-// that are not converted yet run ObjectClass's bodies meanwhile (MERGE).
+// class is concrete; its vtable is 0x7E3354.
 class AnimClass : public ObjectClass
 {
 public:

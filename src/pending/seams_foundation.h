@@ -1,15 +1,18 @@
 #pragma once
 
-// Not game functions: the forwarding seams of the foundation pass (wave 13a;
-// AGENTS.md, runtime/pending.h).
+// Not game functions: the forwarding seams of the foundation pass (wave
+// 13a; AGENTS.md, runtime/pending.h).
 //
-// A callee that belongs to another agent's class and is not converted yet
-// is reached through a free function here: Seam::Class_Method(self, args...)
-// whose whole body is Pending::Call<R>(0xADDRESS, self, args...). The call
-// aborts unless a test installed a handler of that exact signature (a
-// reference parameter travels as a pointer). When the owner converts the
-// function, the forwarder's callers call the real member and the forwarder
-// goes.
+// A callee that belongs to another agent's class and was not converted yet
+// was reached through a free function here: Seam::Class_Method(self,
+// args...) whose whole body was Pending::Call<R>(0xADDRESS, self, args...).
+// The call aborted unless a test had installed a handler of that exact
+// signature (a reference parameter travelled as a pointer). When the owner
+// converted the function, the forwarder's callers called the real member
+// and the forwarder went.
+//
+// No forwarder is open here: every callee is converted (the ledger lists no
+// pending seams).
 
 #include "runtime/structures.h"
 
@@ -49,8 +52,8 @@ namespace Seam {
 // GameNew.)
 
 // The scenario's end (0x685670 Do_Win, 0x685DC0 Do_Lose; wave 23a,
-// scenario/scenarioend.cpp): the callees not converted yet, all outside
-// any class this pass declares.
+// scenario/scenarioend.cpp): its callees outside any class this pass
+// declared had forwarders here; all are converted and called directly.
 
 // The network game's leaving (0x648350) is converted in wave 23b:
 // NetQueue::Wait_To_Exit_Game (event/exitwait.h).

@@ -5015,7 +5015,7 @@ tests passing in both builds.
   return pointer), so a conversion that reads its own local behaves as the
   executable. The functions found reading locals were switched to the
   answer where they were being edited anyway (0x436BE0, 0x4379A0, 0x437350
-  and six building slots); 0x457AA0 FreezeInFog still reads its local.
+  and six building slots); 0x457AA0 FreezeInFog too (12-06).
   Fakes in tests that answer their own buffer expose the form.
 - Math::sqrt (0x4CAC40) is a table root of 13 mantissa bits (1400 gives
   1399): expected distances in tests use it.
@@ -5129,8 +5129,10 @@ tests passing in both builds.
   capacity) lists no new system, so lend room.
 - Owed to the next pass: about 28 comments still say "not converted yet"
   or "still abstract" where the code exists; 0x457AA0 FreezeInFog still
-  reads its local; setting the chop mode process-wide (done 12-06); the VQA readers'
-  "Changed:" bounds. Next: order-of-work step 6, the platform layer (the
+  reads its local (done 12-06, and its failed fog list allocation is
+  the executable's fault unless FogListNotMade); setting the chop mode
+  process-wide (done 12-06); the VQA readers' "Changed:" bounds (done in
+  the 12-06 audit). Next: order-of-work step 6, the platform layer (the
   shims in `src/platform/` stay null until a display layer installs an
   object) and a game executable.
 

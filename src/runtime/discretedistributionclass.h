@@ -9,9 +9,10 @@ class CellClass;
 // A weighted pick among items (YRpp DiscreteDistributionClass.h for the
 // names). The executable has it for cells (0x4DD2F0, 0x4E0A00), building
 // types (0x506EF0, 0x510970) and AI trigger types (0x6F0AB0, 0x6F27F0);
-// those users are not converted yet, so only the element and the vectors of
-// it are declared here (YRpp has the class as its item vector at +0x00 and
-// the total weight at +0x18).
+// those users (FootClass::PickTiberiumCell, HouseClass::PlanBaseDefense,
+// TeamTypeClass::SuggestedTeams) keep the pick inline, so only the element
+// and the vectors of it are declared here (YRpp has the class as its item
+// vector at +0x00 and the total weight at +0x18).
 template<class T>
 class DiscreteDistributionClass
 {

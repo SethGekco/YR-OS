@@ -163,7 +163,7 @@ public:
 	DynamicVectorClass<int> AIHateDelays;  // +0x1174
 	// [General] DissolveUnfilledTeamDelay (YRpp's name): frames after
 	// which a multiplayer team that never got a member dissolves
-	// (TeamClass::Update, 0x6E9140). Its reader is not converted yet.
+	// (TeamClass::Update, 0x6E9140), read in [General].
 	int DissolveUnfilledTeamDelay = 5000;  // +0x1190
 
 	// [General] MaxVeinholeGrowth, read at 0x66D530.
@@ -560,8 +560,8 @@ public:
 	int RadLevelDelay = 0;         // +0x1810  frames between two steps down of a site's level
 	// The light a radiation site gives (RadSiteClass::Activate, 0x65B580):
 	// frames between two steps down of its light, the factors on its level
-	// and on its colour (scaled to 0..1000), and the colour. Their reader
-	// is not converted yet.
+	// and on its colour (scaled to 0..1000), and the colour; read with
+	// the other radiation keys (rules/rulesreaders.cpp).
 	int RadLightDelay = 0;         // +0x1814
 	double RadLightFactor = 0.0;   // +0x1820
 	double RadTintFactor = 0.0;    // +0x1828

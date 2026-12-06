@@ -3,12 +3,15 @@
 // Not game functions: the middle range's forwarding seams (AGENTS.md,
 // runtime/pending.h, docs/PLAN.md "Decisions of wave 10a").
 //
-// A callee that belongs to another range's class and is not converted yet
-// is reached through a free function here: Seam::Class_Method(self, args...)
-// whose whole body is Pending::Call<R>(0xADDRESS, self, args...). The call
-// aborts unless a test installed a handler of that exact signature. When
-// the owner converts the function, the forwarder's callers call the real
-// member and the forwarder goes.
+// A callee that belongs to another range's class and was not converted yet
+// was reached through a free function here: Seam::Class_Method(self,
+// args...) whose whole body was Pending::Call<R>(0xADDRESS, self, args...).
+// The call aborted unless a test had installed a handler of that exact
+// signature. When the owner converted the function, the forwarder's callers
+// called the real member and the forwarder went.
+//
+// No forwarder is open here: every callee is converted (the ledger lists no
+// pending seams).
 
 #include "abstract/abstractclass.h"
 #include "core/basicstructures.h"

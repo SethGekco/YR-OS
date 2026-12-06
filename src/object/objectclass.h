@@ -128,9 +128,8 @@ enum class FacingType : char;
 // what the converted functions touch is declared (MERGE: ObjectClass
 // vtable and fields). The main vtable (0x7EF060, 122 slots) continues
 // AbstractClass's 24; the slot offsets are given on each virtual. A slot
-// whose body exists in the executable but is not converted yet is pure here
-// (docs/PLAN.md, wave 4a); a vtable-only slot (no pseudocode) is written
-// from its disassembly without a marker.
+// the executable leaves pure (__purecall) is pure here; a vtable-only slot
+// (no pseudocode) is written from its disassembly without a marker.
 class ObjectClass : public AbstractClass
 {
 public:

@@ -79,8 +79,8 @@ public:
 	// converted now: AnimTypeClass 0x428C30, OverlayTypeClass 0x5FEDE0,
 	// BuildingTypeClass 0x45F040, IsometricTileTypeClass 0x544CB0) and for
 	// the slots 29 to 31 of BuildingTypeClass (0x45ECE0, 0x45EBD0 and
-	// 0x464AF0 converted); AircraftTypeClass's (0x41CBF0) and
-	// InfantryTypeClass's (0x524760) are not converted yet.
+	// 0x464AF0 converted), AircraftTypeClass's (0x41CBF0) and
+	// InfantryTypeClass's (0x524760), all converted now.
 	//
 	// Slot 27 (+0x6C), YRpp vt_entry_6C: the position an object of the
 	// type takes when asked to stand at `source`, written to `dest` and

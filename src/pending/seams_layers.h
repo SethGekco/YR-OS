@@ -1,10 +1,13 @@
 #pragma once
 
 // Not game functions: the map layers' forwarding seams (wave 19g;
-// AGENTS.md, runtime/pending.h). Each is Seam::Name(args...) whose whole
-// body is Pending::Call<R>(0xADDRESS, args...): the call aborts unless a
-// test installed a handler of that exact signature. When the owner
-// converts the function, the forwarder becomes the real call.
+// AGENTS.md, runtime/pending.h). Each was Seam::Name(args...) whose whole
+// body was Pending::Call<R>(0xADDRESS, args...): the call aborted unless a
+// test had installed a handler of that exact signature. When the owner
+// converted the function, the forwarder became the real call.
+//
+// No forwarder is open here: every callee is converted (the ledger lists no
+// pending seams).
 
 #include "core/basicstructures.h"
 

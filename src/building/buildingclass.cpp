@@ -867,8 +867,8 @@ void BuildingClass::FreezeInFog(DynamicVectorClass<FoggedObjectClass *> * list, 
 	// A failed allocation leaves a null entry in the lists, as in the
 	// original.
 	FoggedObjectClass * const fogged = new (std::nothrow) FoggedObjectClass(this, flag);
-	CellStruct origin;
-	GetMapCoords(&origin); // slot 110
+	CellStruct buffer;
+	CellStruct const origin = *GetMapCoords(&buffer); // slot 110: its answer read
 	for (; !(foundation->X == 0x7FFF && foundation->Y == 0x7FFF); ++foundation) {
 		// 16-bit sums.
 		CellStruct const at{static_cast<short>(foundation->X + origin.X), static_cast<short>(foundation->Y + origin.Y)};
@@ -878,11 +878,14 @@ void BuildingClass::FreezeInFog(DynamicVectorClass<FoggedObjectClass *> * list, 
 			continue;
 		}
 		if (here->FoggedObjects == nullptr) { // +0x28
-			// The original calls through the null pointer when this
-			// allocation fails; here the cell is skipped then.
 			here->FoggedObjects = new (std::nothrow) DynamicVectorClass<FoggedObjectClass *>();
-			if (here->FoggedObjects == nullptr) {
-				continue;
+			if constexpr (Fixes::Enabled) {
+				// FIX FogListNotMade: the executable calls through the null
+				// list when this allocation fails (a fault); this skips the
+				// cell.
+				if (here->FoggedObjects == nullptr) {
+					continue;
+				}
 			}
 			here->FoggedObjects->SetCapacity(1, nullptr); // slot 2
 			here->FoggedObjects->CapacityIncrement = 1;    // +0x14

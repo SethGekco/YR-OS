@@ -14,9 +14,8 @@
 // here (OPENYR_SYSTEM_CALL: the library calls them as binary COM on
 // 32-bit Windows), the HRESULTs 32-bit: `long` answers here, the `res`
 // parameters `int` (so that a failure is negative on the host as in the
-// game). An event slot
-// not converted yet is pure (`= 0`); the tests' sinks (tests/w20w_sinks.h)
-// fill them.
+// game). The interfaces' event slots are pure (`= 0`); the sink classes
+// and the tests' sinks (tests/w20w_sinks.h) fill them.
 namespace WOL {
 
 struct THighscore;

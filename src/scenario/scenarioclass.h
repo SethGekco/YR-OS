@@ -264,17 +264,14 @@ public:
 	// Always true.
 	bool ReadStartPoints(INIClass & ini);
 
-	// The scenario's random number generator (trigger delays, ...). Seeded
-	// here with 0 only so the class stays default-constructible; the
-	// constructor that seeds it is not converted yet.
 	// The [SpecialFlags] of the map and the game options folded into them
 	// (YRpp ScenarioFlags, a bit-field struct there); ScenarioFlag names
 	// the bits.
 	unsigned SpecialFlags = 0;            // +0x00
 	char NextScenario[0x104] = {};        // +0x04   YRpp's name; the constructor empties it
 	char AltNextScenario[0x104] = {};     // +0x108  YRpp's name; the constructor empties it
-	int UniqueID = 0;                     // +0x214  YRpp: "defaults to 1,000,000" (by the constructor, not converted); the last number NextUniqueID gave out
-	Randomizer Random{0u};                // +0x218
+	int UniqueID = 0;                     // +0x214  YRpp: "defaults to 1,000,000" (Set_Defaults, run by the constructor); the last number NextUniqueID gave out
+	Randomizer Random{0u};                // +0x218  the scenario's generator (trigger delays, ...), seeded with 0 by the constructor
 	int Difficulty1 = 0;                  // +0x60C  YRpp's name: the difficulty the triggers are filtered by (0 easy, 1 normal, 2 hard)
 	CellStruct Waypoints[WaypointCount];  // +0x632
 	// The map's [Header] (ReadStartPoints): the playable rectangle and the
