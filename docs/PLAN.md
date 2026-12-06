@@ -5131,6 +5131,138 @@ tests passing in both builds.
   shims in `src/platform/` stay null until a display layer installs an
   object) and a game executable.
 
+## Decisions of wave 28 (2026-12-06)
+
+Wave 28 was order-of-work step 6, the platform layer, and the first runs
+of the game executable. Route: 32-bit Windows, the executable's own
+platform, cross-built with the local mingw-w64 (GCC 13, i686, posix
+threads; `cmake/mingw-i686.cmake`, tree `build-win32`) and run under Wine.
+DirectDraw, DirectSound, WinSock and registry headers all come with mingw;
+nothing was downloaded. A native Linux port would need SDL or ALSA
+headers (absent; downloads need the owner's OK).
+
+- Tests run under Wine through `tools/wine-test.sh` (prefix
+  `~/.wine-openyr-re`, null display driver, refused while Syringe runs;
+  stderr to a file, winedbg off). `tests/win32_compat.h` is force-included;
+  OPENYR_POSIX_ONLY_TESTS (fork, wait, prctl) are not built there. The
+  32-bit build computes floats with SSE2 like the 64-bit one the tests were
+  checked on; the executable's x87 model (53-bit, chop after the first
+  `_ftol`) is still owed to both builds.
+- `app/`: openyr.exe (WIN32, the library linked whole so every static
+  initializer runs, large-address-aware like gamemd), gamemd's 113
+  resources copied byte for byte by `tools/rsrc.py`. `app/main.cpp` plays
+  the launcher's part (Ra2md.exe): the mutex 48BC11BD-... that
+  CopyProtection::IsLauncherRunning (0x49F5C0) wants, the event
+  D6E7FC97-... that NotifyLauncher (0x49F620) sets, and message 0xBEEF
+  with a mapping holding "UIDATA,3DDATA,MAPS" (CheckProtectedData,
+  0x49F7A0). OPENYR_LOG=file sends the game's compiled-out debug prints
+  (Debug::Log) to a file through `Debug::LogSink`.
+- Shims: under `_WIN32` each shim in `src/platform/` makes the real call,
+  the host path under `#else`. OPENYR_SYSTEM_CALL is `__stdcall` on 32-bit
+  Windows, on every pointer the system calls back or GetProcAddress hands
+  out, and on binary COM interfaces. Window procedures cross through 256
+  trampoline slots keyed by the game's own procedure address
+  (`windowprocedures.*`). Test-set state (registry overlay, key states,
+  cursor, capture) answers first on Windows. DirectDraw, Direct3D,
+  DirectSound and Bink go through adapters over one real COM reference
+  each; the executable's structs are copied whole.
+- COM: `Platform_CoCreateInstance` asks the game's own registered classes
+  first, then the system's CoCreateInstance on Windows (Blowfish.dll's
+  CLSID {1440AD10-...}, DllRegisterServer'd by the game when missing).
+  IBlowfish has Blowfish.dll's binary layout (two unused slots before
+  Encrypt and Decrypt at 6 and 7). Tests that reach the system's COM call
+  OleInitialize first. Binary COM for WOLAPI and the Application object
+  is still owed.
+- 32-bit findings: VoxelCachePool::Store (0x6C8B10) puts its 12-byte
+  header unaligned (HeaderAlignment 1; the 64-bit build keeps 8,
+  Modelling); glibc's reuse of freed blocks hid use-after-frees in
+  fixtures (on Windows a free is observed with `_heapwalk`); never memcmp
+  padded structs; Windows names ignore case and backslash names are
+  directories.
+- Running the game (`tools/launch.sh`): its own prefix
+  `~/.wine-openyr-run` (made with the null driver, then switched to X11;
+  winemenubuilder off for every Wine call), a run folder of read-only
+  links to the base archives found in OPENYR_DATA (folders searched in
+  order: the snap install lacks MULTI/MULTIMD/THEME/THEMEMD.MIX, taken
+  from the second), and a virtual CD-ROM R: labelled YR1 holding YR1.dsk
+  (CDDriveManagerClass::GetCDNumber). The game runs in a Wine virtual
+  desktop, started through `start /d C:\OpenYR` (explorer looks for the
+  program in the system folders only); Wine makes a display mode there by
+  resizing the game's window. OPENYR_NESTED=1 puts the desktop in Xephyr
+  with Mesa's software OpenGL and UseEGL=N (the NVIDIA libraries were
+  upgraded without a reboot, so new OpenGL programs fail on the real
+  display), and Xephyr's screen follows the game's window. On Xephyr's
+  own modes Wine reached 640x480 by turning Xephyr's 480x640 on its side,
+  for either executable: the game showed turned 90 degrees and the
+  turned window smeared. OPENYR_REFERENCE=1 runs the original gamemd-spawn.exe the same
+  way through `tools/reflaunch.c`, for reference pictures;
+  `tools/peek.c` reads a running game's globals by their `nm` addresses
+  (the executable is relocatable); `tools/xwd2png.py` converts the
+  screenshots. With these the converted game reaches the main menu, the
+  skirmish screen, a skirmish on The Alamo, MCV deploy, unit orders and
+  building production, matching the original's pictures.
+- Statics that are fields: eleven statics stood for bytes of real
+  objects (their addresses inside the map object at 0x87F7E8, the
+  battlefield gadget at 0x8A06F8, GameOptionsClass::Instance at 0xA8EB60
+  and the options' backup at 0xABCE70), so writes to one never reached
+  the other. They are now references to the fields (as `Unsorted::Crates`
+  already was): SidebarClass::CameosChanged = SidebarBackgroundNeedsRedraw
+  (+0x53A7; the sidebar's art and cameos never drew), CCToolTip::
+  SidebarDirty = SidebarNeedsRedraw (+0x53A6), StripClass::HideName =
+  HideObjectNameInTooltip (+0x53A4), DisplayClass::KeepBottomStrip =
+  TabClass's +0x5546 (the command bar never reached the screen),
+  Unsorted::CurrentSWType = DisplayClass::CurrentSWTypeIndex (+0x11B8),
+  Campaign::Difficulty = GameOptionsClass::Difficulty (+0x04; campaign
+  money always took the easy delta), Game::HiResCheat =
+  AllowHiResModes (+0x35), IPXConnClass::NetCard = NetCard (+0x54),
+  Game::ChosenModeWidth/Height = OptionsBackup.ScreenWidth/Height; the
+  seam byte 0x880CF4 is PowerClass::PowerNeedRedraw (+0x150C; the power
+  bar never redrew), and DisplayClass::ViewBoundsCopy (0x8A0704) is the
+  battlefield gadget's X, Y, Width and Height, which Set_View_Dimensions
+  now sets. Found by comparing each address-commented static with the
+  32-bit sizes of the objects around it. Some buffers are declared larger
+  than the executable's (WindowPlacement::KeyBuffer, the IME strings,
+  NetShare's row texts, ComboBoxText): deliberate, so an overrun does not
+  reach the next globals.
+- Starting values: `tools/datacheck.py` compares every address-commented
+  scalar, small struct and array initializer with the executable's .data
+  (.bss as zeros), about 200,000 values. Game::Switch16 started false (1
+  in the executable: TXT_INVALIDMODE at start); OverlappedBlitsWork,
+  HouseClass::DefeatClosedThumb and TechnoClass::Flag_843108 start true;
+  seven IsometricTileTypeClass set indices start 0, not -1. FatalText
+  (0x87BF90) is a known difference: the executable formats into it
+  unbounded, over the C runtime's data from 0x87BF9C.
+- Side by side: OPENYR_SEED=n gives the next skirmish or campaign that
+  seed in either executable (`app/main.cpp` sets Game::FixedSeed,
+  0xA8ED98, which nothing in the executable writes and InitRandom reads;
+  `tools/reflaunch.c` writes it into the suspended original).
+  `tools/watch.c` samples a running game once a frame (the frame counter,
+  both random generators, the first houses' money, the object counts) and
+  `tools/lockstep.sh` plays one skirmish with each executable and prints
+  where the values part. First run (seed 12345, no input after Start; to
+  be repeated, the run may have had input): the scenario generator's index
+  is 8 in openyr.exe against 30 at frame 0 (fewer draws while the
+  scenario is set up); the AI's money is the same to frame 2037, and at
+  2071 the original starts a second production that ours does not;
+  buildings part at 2338, the global generator at 2965, units at 3357.
+- Scroll tearing: CellClass::GetTileRect (0x47FF80) placed the rectangle
+  from the cell's centre, where the executable takes the centre through
+  the divide-by-256 idiom and back, which drops the 128: the corner.
+  Fifteen pixels low, the rectangles of the strips a scroll uncovers
+  missed the cells along their edges; those kept old pixels (half tiles,
+  pieces of units) that the following scrolls carried across the view.
+  Found by redrawing the whole view on every scroll (clean) against
+  refilling the Z buffer on every scroll (still torn). GetContainingRect
+  (0x47FB90) and ShapeRect (0x47FDE0), an overlay's rectangles, had the
+  same centre for the corner; the tests of the tile and overlay passes
+  now expect the corner.
+- Owed: CD_ForceAvailable callers (mixfileclass, readscenario,
+  startscenario, sendfile) should call CD::ForceAvailable as the
+  executable does; Volume_Label lacks the serial number and file-system
+  name; w23w_flow_init/leaves crash in a Wine DLL under the fake process
+  handle; binary COM for WOLAPI and the Application object; the x87 chop
+  model; the 443 old deliberate changes to audit.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

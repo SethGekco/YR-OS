@@ -10,16 +10,18 @@
 # ever opens archives to read), and
 # everything the game writes (RA2MD.INI, saves, logs) stays in that folder.
 #
-# The game draws on a display of its own, so a display mode change never
-# reaches the real screen:
-#   default            a Wine virtual desktop on the real display
-#   OPENYR_NESTED=1    a nested X server (Xephyr, display :17 or
-#                      OPENYR_NESTED_DISPLAY) in a window of its own, with
+# The game draws in a Wine virtual desktop, so a display mode change never
+# reaches the real screen (Wine makes a mode by resizing the game's window):
+#   default            the desktop on the real display
+#   OPENYR_NESTED=1    the desktop on a nested X server (Xephyr, display :17
+#                      or OPENYR_NESTED_DISPLAY) in a window of its own, with
 #                      Mesa's software OpenGL; Wine's desktop and DirectDraw
 #                      need OpenGL, and this works when the GPU's does not
 #                      (the driver's libraries upgraded without a reboot:
-#                      every new OpenGL program on the real display fails)
-#   OPENYR_DESKTOP     the size of either, 1024x768
+#                      every new OpenGL program on the real display fails).
+#                      Xephyr's screen follows the game's window, so its
+#                      window is the size of the game's mode
+#   OPENYR_DESKTOP     the size of the desktop, 1024x768
 #
 #   tools/launch.sh [exe] [-- arguments for the game]
 #   OPENYR_TIMEOUT=60   end the run after so many seconds (its prefix's
@@ -32,6 +34,9 @@
 #                       OPENYR_DATA) instead, in the same set-up, for
 #                       reference pictures; tools/reflaunch.c, built here,
 #                       plays the launcher's part for it
+#   OPENYR_SEED=n       the seed of the next skirmish or campaign, for
+#                       either executable (app/main.cpp, tools/reflaunch.c;
+#                       tools/lockstep.sh plays one game with both)
 #
 # The game asks for its disc (CDDriveManagerClass::GetCDNumber: a CD-ROM
 # drive labelled YR1 holding YR1.dsk) as the executable does; the prefix
@@ -64,6 +69,21 @@ if [ -n "${OPENYR_NESTED:-}" ]; then
 	trap 'kill $nested 2>/dev/null' EXIT
 	for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X${nd#:}" ] && break; sleep 0.1; done
 	export DISPLAY=$nd
+	# Xephyr's screen takes the size of the game's window (the largest of
+	# the executable's), upright. Without the virtual desktop Wine would set
+	# Xephyr's own modes, and it reaches 640x480 by turning Xephyr's 480x640
+	# on its side.
+	(
+		while kill -0 "$nested" 2>/dev/null; do
+			want=$(xwininfo -root -tree 2>/dev/null | grep -E '\("(openyr|gamemd-spawn)\.exe"' \
+				| grep -o ' [0-9]*x[0-9]*+' | tr -d ' +' | awk -Fx '$1 * $2 > best { best = $1 * $2; size = $0 } END { print size }')
+			have=$(xrandr 2>/dev/null | awk '/ connected/ { sub(/\+.*/, "", $3); print $3 ($4 ~ /^\(/ ? "" : " " $4); exit }')
+			if [ -n "$want" ] && [ "$want" != "$have" ]; then
+				xrandr --output default --mode "$want" --rotate normal
+			fi
+			sleep 0.2
+		done
+	) >/dev/null 2>&1 &
 fi
 
 if [ ! -f "$WINEPREFIX/system.reg" ]; then
@@ -129,13 +149,9 @@ fi
 log=$run/wine.log
 cd "$run" || exit 2
 echo "running $run/$game on $DISPLAY; Wine's output in $log"
-if [ -n "$nested" ]; then
-	# shellcheck disable=SC2086 # $game is one or two words
-	WINEDEBUG=${WINEDEBUG:-err+all,fixme-all} "$wine" $game "$@" >"$log" 2>&1 &
-else
-	# shellcheck disable=SC2086
-	WINEDEBUG=${WINEDEBUG:-err+all,fixme-all} "$wine" explorer "/desktop=OpenYR,$size" $game "$@" >"$log" 2>&1 &
-fi
+# start /d: explorer looks for the program in the system folders alone.
+# shellcheck disable=SC2086 # $game is one or two words
+WINEDEBUG=${WINEDEBUG:-err+all,fixme-all} "$wine" explorer "/desktop=OpenYR,$size" start /d 'C:\OpenYR' $game "$@" >"$log" 2>&1 &
 pid=$!
 if [ -n "${OPENYR_TIMEOUT:-}" ]; then
 	end=$((SECONDS + OPENYR_TIMEOUT))
