@@ -1,15 +1,18 @@
 #!/bin/bash
-# Counts the calls of the scenario's random generator from "Start Game" to
-# frame LAST, by the function that called, in the original executable and
+# Counts the calls of the scenario's random generator from "Start Game"
+# (or frame FIRST) to frame LAST, by the function that called, in the original executable and
 # in openyr.exe, from one seed and with no input (tools/rngcount.c attached
 # as a debugger), and sets the two side by side: the calls and draws of
 # each function, then where the two sequences of calls first part.
 #
-#   tools/rngcount.sh [SEED] [LAST]      (seed 12345, to frame 1)
+#   tools/rngcount.sh [SEED] [LAST] [FIRST]   (seed 12345, frames 0 to 1)
 #   RNGCOUNT_ONLY=ref|ours|none   one run only, or none (the comparison
 #                                 of the calls kept)
+#   RNGCOUNT_GENERATOR=global     the global generator (Randomizer::Global,
+#                                 0x886B88) instead of the scenario's
 #
-# The calls go to build-win32/lockstep/rng-{ref,ours}.txt. The original's
+# The calls go to build-win32/lockstep/rng-{ref,ours}.txt (rng-{ref,ours}-
+# global.txt for the global generator). The original's
 # callers are named from ledger/functions.tsv, openyr.exe's from its
 # symbols. As tools/lockstep.sh: the skirmish RA2MD.INI of the run folder
 # sets up, started by clicks on the nested display; never while the game
@@ -18,6 +21,7 @@ set -u
 here=$(cd "$(dirname "$0")/.." && pwd)
 seed=${1:-12345}
 last=${2:-1}
+first=${3:-0}
 out=$here/build-win32/lockstep
 mkdir -p "$out"
 export WINEPREFIX=${OPENYR_RUN_PREFIX:-$HOME/.wine-openyr-run}
@@ -25,6 +29,9 @@ export WINEDLLOVERRIDES="winemenubuilder.exe=d;mscoree=;mshtml=;winedbg.exe=d"
 wine=${WINE:-/opt/wine-staging/bin/wine}
 run=$WINEPREFIX/drive_c/OpenYR
 nd=${OPENYR_NESTED_DISPLAY:-17}
+generator=${RNGCOUNT_GENERATOR:-scenario}
+suffix=
+[ "$generator" = global ] && suffix=-global
 
 if pgrep -f '[S]yringe\.exe' >/dev/null; then echo "the game is running; try later"; exit 125; fi
 mkdir -p "$run"
@@ -58,20 +65,24 @@ play() {
 	click 718 220; sleep 3
 	click 718 304; sleep 6
 	if [ "$kind" = ref ]; then
-		args="65c780 65c7e0 a8b230@+218 a8ed84"
+		object=a8b230@+218
+		[ "$generator" = global ] && object=886b88
+		args="65c780 65c7e0 $object a8ed84"
 	else
+		object=$(symbol ScenarioClass::Instance)@+$(offset 'ScenarioClass, Random')
+		[ "$generator" = global ] && object=$(symbol Randomizer::Global)
 		args="$(symbol 'Randomizer::Random()') $(symbol 'Randomizer::RandomRanged(int, int)')"
-		args="$args $(symbol ScenarioClass::Instance)@+$(offset 'ScenarioClass, Random') $(symbol Unsorted::CurrentFrame)"
+		args="$args $object $(symbol Unsorted::CurrentFrame)"
 	fi
 	# shellcheck disable=SC2086 # the arguments are words
-	(cd "$run" && WINEDEBUG=-all "$wine" rngcount.exe "$name" 240 $args "$last" >"$out/rng-$kind.txt" 2>"$out/rng-$kind.err") &
+	(cd "$run" && WINEDEBUG=-all "$wine" rngcount.exe "$name" 1800 $args "$last" "$first" >"$out/rng-$kind$suffix.txt" 2>"$out/rng-$kind$suffix.err") &
 	local counter=$!
 	sleep 3
 	click 718 262
 	wait "$counter"
 	"$(dirname "$wine")/wineserver" -k
 	wait "$launcher" 2>/dev/null
-	echo "$kind: $(wc -l <"$out/rng-$kind.txt") calls"
+	echo "$kind: $(wc -l <"$out/rng-$kind$suffix.txt") calls"
 }
 
 only=${RNGCOUNT_ONLY:-}
@@ -80,12 +91,12 @@ only=${RNGCOUNT_ONLY:-}
 # PE symbols carry no sizes: a function ends where the next one starts.
 i686-w64-mingw32-nm -C -n --defined-only "$run/openyr.exe" | grep -E '^[0-9a-f]+ [tT] ' >"$out/rng-ours-symbols.txt"
 
-python3 - "$out" "$here/ledger/functions.tsv" <<'EOF'
+python3 - "$out" "$here/ledger/functions.tsv" "$suffix" <<'EOF'
 import bisect
 import difflib
 import sys
 
-out, ledger = sys.argv[1], sys.argv[2]
+out, ledger, suffix = sys.argv[1], sys.argv[2], sys.argv[3]
 
 def table(rows):
     rows.sort()
@@ -121,7 +132,7 @@ def plain(name):
 
 def calls(kind):
     """(function, draws) per call, the draws from the next call's index."""
-    lines = [l.split() for l in open('%s/rng-%s.txt' % (out, kind)) if l.strip()]
+    lines = [l.split() for l in open('%s/rng-%s%s.txt' % (out, kind, suffix)) if l.strip()]
     name = names[kind]
     seq = []
     for l in lines:
@@ -151,15 +162,19 @@ for f in sorted(set(tr) | set(to), key=lambda f: -max(tr.get(f, (0, 0))[1], to.g
     mark = '' if a == b else '  <>'
     print('%-70s %6d/%-6d %6d/%-6d%s' % (f[:70], a[0], a[1], b[0], b[1], mark))
 
-# The first call made with the generator in another state: both start
-# from the same seed, so up to there every call finds the same index.
+# The first call made with the generator in another state, or of another
+# kind or with other arguments (the callers' names are not compared: the
+# original inlines some functions openyr.exe calls): both start from the
+# same seed, so up to there every call finds the same index.
 for i, (a, b) in enumerate(zip(ref, ours)):
-    if a[1] != b[1] or a[0] != b[0]:
-        print('first call that differs: %d (draws or caller)' % i)
+    if a[1] != b[1] or a[2] != b[2] or a[3] != b[3]:
+        print('first call that differs: %d (draws, kind or arguments)' % i)
         for k in range(max(0, i - 4), min(i + 3, len(ref), len(ours))):
             print('  %5d ref  %-60s %s %s draws %s' % (k, ref[k][0][:60], ref[k][2], ref[k][3], ref[k][1]))
             print('  %5d ours %-60s %s %s draws %s' % (k, ours[k][0][:60], ours[k][2], ours[k][3], ours[k][1]))
         break
+else:
+    print('the same draws, kinds and arguments in the %d calls both made' % min(len(ref), len(ours)))
 
 # Where the sequences of calling functions part.
 sm = difflib.SequenceMatcher(None, [c[0] for c in ref], [c[0] for c in ours], autojunk=False)

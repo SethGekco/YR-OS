@@ -41,7 +41,10 @@ specs_ref() {
 		g1=886b88+4 g2=886b88+8 gt=886b88+c#250 \
 		s1=a8b230@+21c s2=a8b230@+220 st=a8b230@+224#250 \
 		houses=a80228+10 m0=a80228+4@@+30c m1=a80228+4@+4@+30c m2=a80228+4@+8@+30c m3=a80228+4@+c@+30c \
-		units=8b4108+10 buildings=a8eb40+10 infantry=a83de8+10 aircraft=a8e390+10
+		units=8b4108+10 buildings=a8eb40+10 infantry=a83de8+10 aircraft=a8e390+10 \
+		flags=a8b230@ \
+		sp0=b0f4ec@@+f4@ sp1=b0f4ec@+4@+f4@ sp2=b0f4ec@+8@+f4@ sp3=b0f4ec@+c@+f4@ \
+		gr0=b0f4ec@@+110@ gr1=b0f4ec@+4@+110@ gr2=b0f4ec@+8@+110@ gr3=b0f4ec@+c@+110@
 }
 
 symbol() {
@@ -50,13 +53,13 @@ symbol() {
 
 offset() {
 	# The 32-bit offset of a member: the number in a compile error.
-	printf '#include <cstddef>\n#include "house/houseclass.h"\n#include "scenario/scenarioclass.h"\ntemplate <int N> struct Off;\nOff<offsetof(%s)> o;\n' "$1" \
+	printf '#include <cstddef>\n#include "house/houseclass.h"\n#include "scenario/scenarioclass.h"\n#include "types/tiberiumclass.h"\ntemplate <int N> struct Off;\nOff<offsetof(%s)> o;\n' "$1" \
 		| i686-w64-mingw32-g++ -std=c++20 -fsyntax-only -Wno-invalid-offsetof -I"$here/src" -x c++ - 2>&1 \
 		| grep -o 'Off<[0-9]*>' | head -1 | tr -dc 0-9 | xargs printf '%x'
 }
 
 specs_ours() {
-	local frame global scenario houses units buildings infantry aircraft random balance
+	local frame global scenario houses units buildings infantry aircraft random balance tiberium spread growth
 	frame=$(symbol Unsorted::CurrentFrame)
 	global=$(symbol Randomizer::Global)
 	scenario=$(symbol ScenarioClass::Instance)
@@ -67,12 +70,19 @@ specs_ours() {
 	aircraft=$(symbol InitialValues::AircraftClass_Array)
 	random=$(offset 'ScenarioClass, Random')
 	balance=$(offset 'HouseClass, Balance')
+	tiberium=$(symbol TiberiumClass::Array)
+	# The logics' queue pointers (each logic's second word).
+	spread=$(printf %x $((16#$(offset 'TiberiumClass, SpreadLogic') + 4)))
+	growth=$(printf %x $((16#$(offset 'TiberiumClass, GrowthLogic') + 4)))
 	local r=$((16#$random))
 	echo frame=$frame \
 		g1=$global+4 g2=$global+8 gt=$global+c#250 \
 		s1=$scenario@+$(printf %x $((r + 4))) s2=$scenario@+$(printf %x $((r + 8))) st=$scenario@+$(printf %x $((r + 12)))#250 \
 		houses=$houses+10 m0=$houses+4@@+$balance m1=$houses+4@+4@+$balance m2=$houses+4@+8@+$balance m3=$houses+4@+c@+$balance \
-		units=$units+10 buildings=$buildings+10 infantry=$infantry+10 aircraft=$aircraft+10
+		units=$units+10 buildings=$buildings+10 infantry=$infantry+10 aircraft=$aircraft+10 \
+		flags=$scenario@ \
+		sp0=$tiberium+4@@+$spread@ sp1=$tiberium+4@+4@+$spread@ sp2=$tiberium+4@+8@+$spread@ sp3=$tiberium+4@+c@+$spread@ \
+		gr0=$tiberium+4@@+$growth@ gr1=$tiberium+4@+4@+$growth@ gr2=$tiberium+4@+8@+$growth@ gr3=$tiberium+4@+c@+$growth@
 }
 
 play() {

@@ -1,12 +1,17 @@
-/* rngcount.exe NAME SECONDS RANDOM RANGED OBJECT FRAME LAST: notes each
- * call of one random generator in the running process NAME (openyr.exe or
- * gamemd-spawn.exe), so the draws of two runs of the game can be set side
- * by side by caller (tools/rngcount.sh). It attaches as a debugger and
- * puts a breakpoint on Randomizer::Random (address RANDOM) and
- * Randomizer::RandomRanged (RANGED); a call counts when the generator it
- * is called on (ECX) is OBJECT's address and the frame counter (FRAME's
- * value) is LAST or less. The addresses are as the executable's own image
- * base places them; OBJECT and FRAME are chains of tools/chain.h
+/* rngcount.exe NAME SECONDS RANDOM RANGED OBJECT FRAME LAST [FIRST]: notes
+ * each call of one random generator in the running process NAME
+ * (openyr.exe or gamemd-spawn.exe), so the draws of two runs of the game
+ * can be set side by side by caller (tools/rngcount.sh). It attaches as a
+ * debugger and puts hardware breakpoints (debug registers 0 and 1) on
+ * Randomizer::Random (address RANDOM) and Randomizer::RandomRanged
+ * (RANGED) in the process's first thread, the one that plays the game:
+ * the generators of the other threads (the sounds') never stop there, and
+ * the code is never patched. A call counts when the generator it is
+ * called on (ECX) is OBJECT's address and the frame counter (FRAME's
+ * value) is LAST or less and FIRST (0) or more. A breakpoint costs the
+ * game time on every call, so they go in only once the frame counter
+ * reads 30 frames before FIRST. The addresses are as the executable's own
+ * image base places them; OBJECT and FRAME are chains of tools/chain.h
  * (OBJECT's address is taken, FRAME's value read).
  *
  *   i686-w64-mingw32-gcc -O2 -s -o rngcount.exe tools/rngcount.c
@@ -24,29 +29,43 @@
 struct Breakpoint
 {
 	unsigned long Address;
-	unsigned char Saved;
 	char Kind;
 };
 
 static struct Breakpoint Points[2];
+static HANDLE MainThread;   /* the process's first thread (its debug event's handle) */
+static DWORD MainId;
 
-static int Poke(unsigned long address, unsigned char byte)
+/* Debug registers 0 and 1 on the two functions, enabled (DR7's L0 and L1:
+ * breaks on execution) or not; with `step`, the trap flag as well, for one
+ * instruction. The thread is stopped: in a debug event, or suspended. */
+static int Set_Hardware(int enable, int step)
 {
-	SIZE_T done = 0;
-	if (!WriteProcessMemory(Process, (void *)address, &byte, 1, &done) || done != 1) {
+	CONTEXT context;
+	context.ContextFlags = CONTEXT_DEBUG_REGISTERS | CONTEXT_CONTROL;
+	if (!GetThreadContext(MainThread, &context)) {
 		return 0;
 	}
-	FlushInstructionCache(Process, (void *)address, 1);
-	return 1;
+	context.Dr0 = Points[0].Address;
+	context.Dr1 = Points[1].Address;
+	context.Dr7 = enable ? 0x5 : 0;
+	if (step) {
+		context.EFlags |= 0x100;
+	}
+	context.ContextFlags = CONTEXT_DEBUG_REGISTERS | CONTEXT_CONTROL;
+	return SetThreadContext(MainThread, &context);
 }
 
-static int Arm(struct Breakpoint * point)
+/* The same outside a debug event: the thread suspended meanwhile. */
+static int Set_Hardware_Running(int enable)
 {
-	SIZE_T done = 0;
-	if (!ReadProcessMemory(Process, (void const *)point->Address, &point->Saved, 1, &done) || done != 1) {
+	int done;
+	if (SuspendThread(MainThread) == (DWORD)-1) {
 		return 0;
 	}
-	return Poke(point->Address, 0xCC);
+	done = Set_Hardware(enable, 0);
+	ResumeThread(MainThread);
+	return done;
 }
 
 int main(int argc, char ** argv)
@@ -54,19 +73,23 @@ int main(int argc, char ** argv)
 	struct Chain object;
 	struct Chain frame;
 	unsigned long last;
+	unsigned long first = 0;
+	int attached = 0;
 	DWORD pid;
 	DWORD end;
-	DWORD stepping = 0;             /* the thread stepping over a breakpoint */
-	struct Breakpoint * rearm = NULL;
+	int stepping = 0;           /* the first thread stepping past a breakpoint */
 	int armed = 0;
 	int stopping = 0;
 	DEBUG_EVENT event;
 
-	if (argc != 8 || !Parse_Chain(argv[5], &object) || !Parse_Chain(argv[6], &frame)) {
-		fprintf(stderr, "rngcount.exe NAME SECONDS RANDOM RANGED OBJECT FRAME LAST\n");
+	if ((argc != 8 && argc != 9) || !Parse_Chain(argv[5], &object) || !Parse_Chain(argv[6], &frame)) {
+		fprintf(stderr, "rngcount.exe NAME SECONDS RANDOM RANGED OBJECT FRAME LAST [FIRST]\n");
 		return 2;
 	}
 	last = strtoul(argv[7], NULL, 10);
+	if (argc == 9) {
+		first = strtoul(argv[8], NULL, 10);
+	}
 	pid = Find_Process(argv[1], &Delta);
 	if (pid == 0) {
 		fprintf(stderr, "no process %s\n", argv[1]);
@@ -76,7 +99,7 @@ int main(int argc, char ** argv)
 	Points[0].Kind = 'R';
 	Points[1].Address = strtoul(argv[4], NULL, 16) + Delta;
 	Points[1].Kind = 'G';
-	Process = OpenProcess(PROCESS_VM_READ | PROCESS_VM_WRITE | PROCESS_VM_OPERATION | PROCESS_QUERY_INFORMATION, FALSE, pid);
+	Process = OpenProcess(PROCESS_VM_READ | PROCESS_QUERY_INFORMATION, FALSE, pid);
 	if (Process == NULL || !DebugActiveProcess(pid)) {
 		fprintf(stderr, "cannot attach to %lu\n", (unsigned long)pid);
 		return 3;
@@ -88,10 +111,20 @@ int main(int argc, char ** argv)
 		if ((long)(end - GetTickCount()) <= 0) {
 			stopping = 1;
 		}
-		if (stopping && stepping == 0) {
+		if (stopping && !stepping) {
 			break;
 		}
-		if (!WaitForDebugEvent(&event, 100)) {
+		if (attached && !armed && !stopping) {
+			unsigned long now;
+			if (Evaluate(&frame, &now) && now + 30 >= first) {
+				armed = Set_Hardware_Running(1);
+				if (!armed) {
+					fprintf(stderr, "cannot set the breakpoints\n");
+					stopping = 1;
+				}
+			}
+		}
+		if (!WaitForDebugEvent(&event, 10)) {
 			continue;
 		}
 		switch (event.dwDebugEventCode) {
@@ -99,6 +132,8 @@ int main(int argc, char ** argv)
 			if (event.u.CreateProcessInfo.hFile != NULL) {
 				CloseHandle(event.u.CreateProcessInfo.hFile);
 			}
+			MainThread = event.u.CreateProcessInfo.hThread;
+			MainId = event.dwThreadId;
 			break;
 		case LOAD_DLL_DEBUG_EVENT:
 			if (event.u.LoadDll.hFile != NULL) {
@@ -113,33 +148,45 @@ int main(int argc, char ** argv)
 			unsigned long const at = (unsigned long)record->ExceptionAddress;
 			struct Breakpoint * point = NULL;
 			int i;
+			if (record->ExceptionCode == EXCEPTION_BREAKPOINT) {
+				/* The attach's own break (or one of the game's): the
+				 * breakpoints go in from here on (above). */
+				attached = MainThread != NULL;
+				break;
+			}
+			if (record->ExceptionCode != EXCEPTION_SINGLE_STEP || event.dwThreadId != MainId) {
+				status = DBG_EXCEPTION_NOT_HANDLED;
+				break;
+			}
+			if (stepping) {
+				/* One instruction past the function's start: the
+				 * breakpoints again (none once stopping). */
+				stepping = 0;
+				armed = armed && !stopping && Set_Hardware(1, 0);
+				if (!armed) {
+					Set_Hardware(0, 0);
+				}
+				break;
+			}
 			for (i = 0; i < 2; ++i) {
 				if (armed && Points[i].Address == at) {
 					point = &Points[i];
 				}
 			}
-			if (record->ExceptionCode == EXCEPTION_BREAKPOINT && point == NULL) {
-				/* The attach's own break (or one of the game's): arm now. */
-				if (!armed && !stopping) {
-					armed = Arm(&Points[0]) && Arm(&Points[1]);
-					if (!armed) {
-						fprintf(stderr, "cannot set the breakpoints\n");
-						stopping = 1;
-					}
-				}
+			if (point == NULL) {
+				status = DBG_EXCEPTION_NOT_HANDLED;
 				break;
 			}
-			if (record->ExceptionCode == EXCEPTION_BREAKPOINT) {
-				HANDLE thread = OpenThread(THREAD_GET_CONTEXT | THREAD_SET_CONTEXT, FALSE, event.dwThreadId);
+			{
 				CONTEXT context;
 				unsigned long target;
 				unsigned long now;
 				context.ContextFlags = CONTEXT_FULL;
-				GetThreadContext(thread, &context);
+				GetThreadContext(MainThread, &context);
 				if (Chain_Address(&object, &target) && context.Ecx == target && Evaluate(&frame, &now)) {
 					if (now > last) {
 						stopping = 1;
-					} else {
+					} else if (now >= first) {
 						unsigned long next = 0;
 						unsigned long caller = 0;
 						Read_Word(target + 4, &next);
@@ -155,33 +202,17 @@ int main(int argc, char ** argv)
 						}
 					}
 				}
-				/* Back to the breakpoint's instruction with the original
-				 * byte; one step, then the breakpoint again (none once
-				 * stopping: every breakpoint comes out). */
-				context.Eip = point->Address;
-				if (stopping) {
-					Poke(Points[0].Address, Points[0].Saved);
-					Poke(Points[1].Address, Points[1].Saved);
-					armed = 0;
-				} else {
-					Poke(point->Address, point->Saved);
-					context.EFlags |= 0x100;
-					stepping = event.dwThreadId;
-					rearm = point;
-				}
-				SetThreadContext(thread, &context);
-				CloseHandle(thread);
-				break;
 			}
-			if (record->ExceptionCode == EXCEPTION_SINGLE_STEP && event.dwThreadId == stepping) {
-				if (armed && rearm != NULL) {
-					Poke(rearm->Address, 0xCC);
-				}
-				stepping = 0;
-				rearm = NULL;
-				break;
+			/* The breakpoint is a fault: the thread stands on the
+			 * function's first instruction. It runs that one with the
+			 * breakpoints off (none at all once stopping). */
+			if (stopping) {
+				Set_Hardware(0, 0);
+				armed = 0;
+			} else {
+				Set_Hardware(0, 1);
+				stepping = 1;
 			}
-			status = DBG_EXCEPTION_NOT_HANDLED;
 			break;
 		}
 		default:
@@ -190,8 +221,7 @@ int main(int argc, char ** argv)
 		ContinueDebugEvent(event.dwProcessId, event.dwThreadId, status);
 	}
 	if (armed) {
-		Poke(Points[0].Address, Points[0].Saved);
-		Poke(Points[1].Address, Points[1].Saved);
+		Set_Hardware_Running(0);
 	}
 	DebugActiveProcessStop(pid);
 	fflush(stdout);
