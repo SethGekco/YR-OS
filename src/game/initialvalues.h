@@ -3063,16 +3063,16 @@ inline constexpr int g_a9ff74 = 0; // gamemd 0x53ca10
 inline constexpr int g_a9ff78 = 0; // gamemd 0x53ca10
 // 0xa9ff7c
 inline constexpr int g_a9ff7c = 0; // gamemd 0x53ca10
-// 0xa9ff80 = 7.112500000000001: bits 0x401c733333333334; from [0x7ec050]=512.0 - [0x7ec020]=0.0 + [0x7ec028]=57.0 * [0x7ec048]=0.0125
-inline constexpr double g_a9ff80 = 0x1.c733333333334p+2; // gamemd 0x53ca30
+// 0xa9ff80 = 7.1125: bits 0x401c733333333333; Ghidra folded 0x401c733333333334; from [0x7ec050]=512.0 - [0x7ec020]=0.0 + [0x7ec028]=57.0 * [0x7ec048]=0.0125
+inline constexpr double g_a9ff80 = 0x1.c733333333333p+2; // gamemd 0x53ca30
 // 0xa9ff88
 inline constexpr short g_a9ff88 = 0; // gamemd 0x53c9c0
 // 0xa9ff8a
 inline constexpr short g_a9ff8a = 0; // gamemd 0x53c9c0
 // 0xa9ff98 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7ec018]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_a9ff98 = 0x1.0c152382d7365p+0; // gamemd 0x53c8b0
-// 0xa9ffa8 = 7.112500000000001: bits 0x401c733333333334; from [0xa9ff80]=7.112500000000001
-inline constexpr double g_a9ffa8 = 0x1.c733333333334p+2; // gamemd 0x53ca50
+// 0xa9ffa8 = 7.1125: bits 0x401c733333333333; from [0xa9ff80]=7.1125
+inline constexpr double g_a9ffa8 = 0x1.c733333333333p+2; // gamemd 0x53ca50
 // 0xa9ffb0
 inline constexpr int g_a9ffb0 = 0; // gamemd 0x53c9d0
 // 0xa9ffb4
@@ -9246,33 +9246,33 @@ extern int g_8a01ac;
 extern int g_8a01b0;
 // 0x8a01b4 = ftol((Math::sin(0.7853981633974483) * 240.0)) (0x4a6cf0)
 extern int g_8a01b4;
-// 0x8a01b8 = ftol((Math::cos(1.1693705988362009) * 240.0)) (0x4a6cf0)
+// 0x8a01b8 = ftol((Math::cos(1.1693705988362006) * 240.0)) (0x4a6cf0)
 extern int g_8a01b8;
-// 0x8a01bc = ftol((Math::sin(1.1693705988362009) * 240.0)) (0x4a6cf0)
+// 0x8a01bc = ftol((Math::sin(1.1693705988362006) * 240.0)) (0x4a6cf0)
 extern int g_8a01bc;
 // 0x8a01c0 = ftol((Math::cos(1.5707963267948966) * 240.0)) (0x4a6cf0)
 extern int g_8a01c0;
 // 0x8a01c4 = ftol((Math::sin(1.5707963267948966) * 240.0)) (0x4a6cf0)
 extern int g_8a01c4;
-// 0x8a01c8 = ftol((Math::cos(1.9547687622336491) * 240.0)) (0x4a6cf0)
+// 0x8a01c8 = ftol((Math::cos(1.954768762233649) * 240.0)) (0x4a6cf0)
 extern int g_8a01c8;
-// 0x8a01cc = ftol((Math::sin(1.9547687622336491) * 240.0)) (0x4a6cf0)
+// 0x8a01cc = ftol((Math::sin(1.954768762233649) * 240.0)) (0x4a6cf0)
 extern int g_8a01cc;
 // 0x8a01d0 = ftol((Math::cos(2.356194490192345) * 240.0)) (0x4a6cf0)
 extern int g_8a01d0;
 // 0x8a01d4 = ftol((Math::sin(2.356194490192345) * 240.0)) (0x4a6cf0)
 extern int g_8a01d4;
-// 0x8a01d8 = ftol((Math::cos(2.7401669256310974) * 240.0)) (0x4a6cf0)
+// 0x8a01d8 = ftol((Math::cos(2.740166925631097) * 240.0)) (0x4a6cf0)
 extern int g_8a01d8;
-// 0x8a01dc = ftol((Math::sin(2.7401669256310974) * 240.0)) (0x4a6cf0)
+// 0x8a01dc = ftol((Math::sin(2.740166925631097) * 240.0)) (0x4a6cf0)
 extern int g_8a01dc;
 // 0x8a01e0 = ftol((Math::cos(3.141592653589793) * 240.0)) (0x4a6cf0)
 extern int g_8a01e0;
 // 0x8a01e4 = ftol((Math::sin(3.141592653589793) * 240.0)) (0x4a6cf0)
 extern int g_8a01e4;
-// 0x8a01e8 = ftol((Math::cos(3.5255650890285457) * 240.0)) (0x4a6cf0)
+// 0x8a01e8 = ftol((Math::cos(3.5255650890285453) * 240.0)) (0x4a6cf0)
 extern int g_8a01e8;
-// 0x8a01ec = ftol((Math::sin(3.5255650890285457) * 240.0)) (0x4a6cf0)
+// 0x8a01ec = ftol((Math::sin(3.5255650890285453) * 240.0)) (0x4a6cf0)
 extern int g_8a01ec;
 // 0x8a01f0 = ftol((Math::cos(4.101523742186674) * 240.0)) (0x4a6cf0)
 extern int g_8a01f0;

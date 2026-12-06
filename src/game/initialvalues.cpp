@@ -43,19 +43,19 @@ double g_87e268 = 0x1p+0 / g_87e280;
 
 // 0x87e288 = ftol(((Math::tan(([0x87e190]=1.5707963267948966 - [0x87e1a8]=1.0471975511965976)) * [0x87e1a0]) * 0.5))
 // gamemd 0x403db0
-int g_87e288 = FPU::Ftol((Math::tan(g_87e190 - g_87e1a8) * g_87e1a0) * 0x1p-1);
+int g_87e288 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(g_87e190 - g_87e1a8), g_87e1a0), 0x1p-1));
 
 // 0x87e1b0 = Math::atan(((double)[0x87e288] * 0.00390625))
 // gamemd 0x403df0
-double g_87e1b0 = Math::atan(static_cast<double>(g_87e288) * 0x1p-8);
+double g_87e1b0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_87e288), 0x1p-8));
 
 // 0x87e248 = Math::atan(((double)([0x87e288] + [0x87e288]) / [0x87e1a0]))
 // gamemd 0x403e20
-double g_87e248 = Math::atan(static_cast<double>(g_87e288 + g_87e288) / g_87e1a0);
+double g_87e248 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_87e288 + g_87e288), g_87e1a0));
 
 // 0x87e27c = ftol(((double)([0x87e288] * 4) + 0.5))
 // gamemd 0x403e50
-int g_87e27c = FPU::Ftol(static_cast<double>(g_87e288 * 4) + 0x1p-1);
+int g_87e27c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_87e288 * 4), 0x1p-1));
 
 // 0x87e448 = Math::sqrt(131072.0)
 // gamemd 0x406920
@@ -63,27 +63,27 @@ double g_87e448 = Math::sqrt(0x1p+17);
 
 // 0x87e698 = ([0x87e448] / 60.0)
 // gamemd 0x406950
-double g_87e698 = g_87e448 / 0x1.ep+5;
+double g_87e698 = FPU::Chop_Divide(g_87e448, 0x1.ep+5);
 
 // 0x87e680 = (1.0 / [0x87e698])
 // gamemd 0x406970
-double g_87e680 = 0x1p+0 / g_87e698;
+double g_87e680 = FPU::Chop_Divide(0x1p+0, g_87e698);
 
 // 0x87e720 = ftol(((Math::tan(([0x87e2b8]=1.5707963267948966 - [0x87e4d0]=1.0471975511965976)) * [0x87e448]) * 0.5))
 // gamemd 0x4069f0
-int g_87e720 = FPU::Ftol((Math::tan(g_87e2b8 - g_87e4d0) * g_87e448) * 0x1p-1);
+int g_87e720 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_87e2b8, g_87e4d0)), g_87e448), 0x1p-1));
 
 // 0x87e4d8 = Math::atan(((double)[0x87e720] * 0.00390625))
 // gamemd 0x406a30
-double g_87e4d8 = Math::atan(static_cast<double>(g_87e720) * 0x1p-8);
+double g_87e4d8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_87e720), 0x1p-8));
 
 // 0x87e570 = Math::atan(((double)([0x87e720] + [0x87e720]) / [0x87e448]))
 // gamemd 0x406a60
-double g_87e570 = Math::atan(static_cast<double>(g_87e720 + g_87e720) / g_87e448);
+double g_87e570 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_87e720 + g_87e720), g_87e448));
 
 // 0x87e694 = ftol(((double)([0x87e720] * 4) + 0.5))
 // gamemd 0x406a90
-int g_87e694 = FPU::Ftol(static_cast<double>(g_87e720 * 4) + 0x1p-1);
+int g_87e694 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_87e720 * 4), 0x1p-1));
 
 // 0x87f550 = Math::sqrt(131072.0)
 // gamemd 0x40ad90
@@ -91,27 +91,27 @@ double g_87f550 = Math::sqrt(0x1p+17);
 
 // 0x87f5a0 = ([0x87f550] / 60.0)
 // gamemd 0x40adc0
-double g_87f5a0 = g_87f550 / 0x1.ep+5;
+double g_87f5a0 = FPU::Chop_Divide(g_87f550, 0x1.ep+5);
 
 // 0x87f588 = (1.0 / [0x87f5a0])
 // gamemd 0x40ade0
-double g_87f588 = 0x1p+0 / g_87f5a0;
+double g_87f588 = FPU::Chop_Divide(0x1p+0, g_87f5a0);
 
 // 0x87f5a8 = ftol(((Math::tan(([0x87e8b0]=1.5707963267948966 - [0x87f558]=1.0471975511965976)) * [0x87f550]) * 0.5))
 // gamemd 0x40ae60
-int g_87f5a8 = FPU::Ftol((Math::tan(g_87e8b0 - g_87f558) * g_87f550) * 0x1p-1);
+int g_87f5a8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_87e8b0, g_87f558)), g_87f550), 0x1p-1));
 
 // 0x87f560 = Math::atan(((double)[0x87f5a8] * 0.00390625))
 // gamemd 0x40aea0
-double g_87f560 = Math::atan(static_cast<double>(g_87f5a8) * 0x1p-8);
+double g_87f560 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_87f5a8), 0x1p-8));
 
 // 0x87f578 = Math::atan(((double)([0x87f5a8] + [0x87f5a8]) / [0x87f550]))
 // gamemd 0x40aed0
-double g_87f578 = Math::atan(static_cast<double>(g_87f5a8 + g_87f5a8) / g_87f550);
+double g_87f578 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_87f5a8 + g_87f5a8), g_87f550));
 
 // 0x87f59c = ftol(((double)([0x87f5a8] * 4) + 0.5))
 // gamemd 0x40af00
-int g_87f59c = FPU::Ftol(static_cast<double>(g_87f5a8 * 4) + 0x1p-1);
+int g_87f59c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_87f5a8 * 4), 0x1p-1));
 
 // 0x87f5c0 = Math::sqrt(131072.0)
 // gamemd 0x40b350
@@ -119,27 +119,27 @@ double g_87f5c0 = Math::sqrt(0x1p+17);
 
 // 0x87f648 = ([0x87f5c0] / 60.0)
 // gamemd 0x40b380
-double g_87f648 = g_87f5c0 / 0x1.ep+5;
+double g_87f648 = FPU::Chop_Divide(g_87f5c0, 0x1.ep+5);
 
 // 0x87f630 = (1.0 / [0x87f648])
 // gamemd 0x40b3a0
-double g_87f630 = 0x1p+0 / g_87f648;
+double g_87f630 = FPU::Chop_Divide(0x1p+0, g_87f648);
 
 // 0x87f650 = ftol(((Math::tan(([0x87f5b0]=1.5707963267948966 - [0x87f5c8]=1.0471975511965976)) * [0x87f5c0]) * 0.5))
 // gamemd 0x40b420
-int g_87f650 = FPU::Ftol((Math::tan(g_87f5b0 - g_87f5c8) * g_87f5c0) * 0x1p-1);
+int g_87f650 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_87f5b0, g_87f5c8)), g_87f5c0), 0x1p-1));
 
 // 0x87f5d0 = Math::atan(((double)[0x87f650] * 0.00390625))
 // gamemd 0x40b460
-double g_87f5d0 = Math::atan(static_cast<double>(g_87f650) * 0x1p-8);
+double g_87f5d0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_87f650), 0x1p-8));
 
 // 0x87f620 = Math::atan(((double)([0x87f650] + [0x87f650]) / [0x87f5c0]))
 // gamemd 0x40b490
-double g_87f620 = Math::atan(static_cast<double>(g_87f650 + g_87f650) / g_87f5c0);
+double g_87f620 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_87f650 + g_87f650), g_87f5c0));
 
 // 0x87f644 = ftol(((double)([0x87f650] * 4) + 0.5))
 // gamemd 0x40b4c0
-int g_87f644 = FPU::Ftol(static_cast<double>(g_87f650 * 4) + 0x1p-1);
+int g_87f644 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_87f650 * 4), 0x1p-1));
 
 // 0x87f6f8 = Math::sqrt(131072.0)
 // gamemd 0x40c590
@@ -147,27 +147,27 @@ double g_87f6f8 = Math::sqrt(0x1p+17);
 
 // 0x87f748 = ([0x87f6f8] / 60.0)
 // gamemd 0x40c5c0
-double g_87f748 = g_87f6f8 / 0x1.ep+5;
+double g_87f748 = FPU::Chop_Divide(g_87f6f8, 0x1.ep+5);
 
 // 0x87f730 = (1.0 / [0x87f748])
 // gamemd 0x40c5e0
-double g_87f730 = 0x1p+0 / g_87f748;
+double g_87f730 = FPU::Chop_Divide(0x1p+0, g_87f748);
 
 // 0x87f768 = ftol(((Math::tan(([0x87f6d8]=1.5707963267948966 - [0x87f700]=1.0471975511965976)) * [0x87f6f8]) * 0.5))
 // gamemd 0x40c660
-int g_87f768 = FPU::Ftol((Math::tan(g_87f6d8 - g_87f700) * g_87f6f8) * 0x1p-1);
+int g_87f768 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_87f6d8, g_87f700)), g_87f6f8), 0x1p-1));
 
 // 0x87f708 = Math::atan(((double)[0x87f768] * 0.00390625))
 // gamemd 0x40c6a0
-double g_87f708 = Math::atan(static_cast<double>(g_87f768) * 0x1p-8);
+double g_87f708 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_87f768), 0x1p-8));
 
 // 0x87f720 = Math::atan(((double)([0x87f768] + [0x87f768]) / [0x87f6f8]))
 // gamemd 0x40c6d0
-double g_87f720 = Math::atan(static_cast<double>(g_87f768 + g_87f768) / g_87f6f8);
+double g_87f720 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_87f768 + g_87f768), g_87f6f8));
 
 // 0x87f744 = ftol(((double)([0x87f768] * 4) + 0.5))
 // gamemd 0x40c700
-int g_87f744 = FPU::Ftol(static_cast<double>(g_87f768 * 4) + 0x1p-1);
+int g_87f744 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_87f768 * 4), 0x1p-1));
 
 // 0x87f7b0 = Math::sqrt(131072.0)
 // gamemd 0x40cfa0
@@ -175,27 +175,27 @@ double g_87f7b0 = Math::sqrt(0x1p+17);
 
 // 0x884d78 = ([0x87f7b0] / 60.0)
 // gamemd 0x40cfd0
-double g_884d78 = g_87f7b0 / 0x1.ep+5;
+double g_884d78 = FPU::Chop_Divide(g_87f7b0, 0x1.ep+5);
 
 // 0x884d60 = (1.0 / [0x884d78])
 // gamemd 0x40cff0
-double g_884d60 = 0x1p+0 / g_884d78;
+double g_884d60 = FPU::Chop_Divide(0x1p+0, g_884d78);
 
 // 0x884d80 = ftol(((Math::tan(([0x87f790]=1.5707963267948966 - [0x87f7c0]=1.0471975511965976)) * [0x87f7b0]) * 0.5))
 // gamemd 0x40d070
-int g_884d80 = FPU::Ftol((Math::tan(g_87f790 - g_87f7c0) * g_87f7b0) * 0x1p-1);
+int g_884d80 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_87f790, g_87f7c0)), g_87f7b0), 0x1p-1));
 
 // 0x87f7c8 = Math::atan(((double)[0x884d80] * 0.00390625))
 // gamemd 0x40d0b0
-double g_87f7c8 = Math::atan(static_cast<double>(g_884d80) * 0x1p-8);
+double g_87f7c8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_884d80), 0x1p-8));
 
 // 0x87f7e0 = Math::atan(((double)([0x884d80] + [0x884d80]) / [0x87f7b0]))
 // gamemd 0x40d0e0
-double g_87f7e0 = Math::atan(static_cast<double>(g_884d80 + g_884d80) / g_87f7b0);
+double g_87f7e0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_884d80 + g_884d80), g_87f7b0));
 
 // 0x884d74 = ftol(((double)([0x884d80] * 4) + 0.5))
 // gamemd 0x40d110
-int g_884d74 = FPU::Ftol(static_cast<double>(g_884d80 * 4) + 0x1p-1);
+int g_884d74 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_884d80 * 4), 0x1p-1));
 
 // 0x884d90 MixFileClass::Array: DynamicVectorClass<MixFileClass *>()
 // gamemd 0x40d340
@@ -223,27 +223,27 @@ double g_886fe0 = Math::sqrt(0x1p+17);
 
 // 0x887030 = ([0x886fe0] / 60.0)
 // gamemd 0x40dad0
-double g_887030 = g_886fe0 / 0x1.ep+5;
+double g_887030 = FPU::Chop_Divide(g_886fe0, 0x1.ep+5);
 
 // 0x887018 = (1.0 / [0x887030])
 // gamemd 0x40daf0
-double g_887018 = 0x1p+0 / g_887030;
+double g_887018 = FPU::Chop_Divide(0x1p+0, g_887030);
 
 // 0x887038 = ftol(((Math::tan(([0x886fc0]=1.5707963267948966 - [0x886fe8]=1.0471975511965976)) * [0x886fe0]) * 0.5))
 // gamemd 0x40db70
-int g_887038 = FPU::Ftol((Math::tan(g_886fc0 - g_886fe8) * g_886fe0) * 0x1p-1);
+int g_887038 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_886fc0, g_886fe8)), g_886fe0), 0x1p-1));
 
 // 0x886ff0 = Math::atan(((double)[0x887038] * 0.00390625))
 // gamemd 0x40dbb0
-double g_886ff0 = Math::atan(static_cast<double>(g_887038) * 0x1p-8);
+double g_886ff0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_887038), 0x1p-8));
 
 // 0x887008 = Math::atan(((double)([0x887038] + [0x887038]) / [0x886fe0]))
 // gamemd 0x40dbe0
-double g_887008 = Math::atan(static_cast<double>(g_887038 + g_887038) / g_886fe0);
+double g_887008 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_887038 + g_887038), g_886fe0));
 
 // 0x88702c = ftol(((double)([0x887038] * 4) + 0.5))
 // gamemd 0x40dc10
-int g_88702c = FPU::Ftol(static_cast<double>(g_887038 * 4) + 0x1p-1);
+int g_88702c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_887038 * 4), 0x1p-1));
 
 // 0x887050 = Math::sqrt(131072.0)
 // gamemd 0x40ddc0
@@ -251,27 +251,27 @@ double g_887050 = Math::sqrt(0x1p+17);
 
 // 0x887268 = ([0x887050] / 60.0)
 // gamemd 0x40ddf0
-double g_887268 = g_887050 / 0x1.ep+5;
+double g_887268 = FPU::Chop_Divide(g_887050, 0x1.ep+5);
 
 // 0x8871f0 = (1.0 / [0x887268])
 // gamemd 0x40de10
-double g_8871f0 = 0x1p+0 / g_887268;
+double g_8871f0 = FPU::Chop_Divide(0x1p+0, g_887268);
 
 // 0x887270 = ftol(((Math::tan(([0x887040]=1.5707963267948966 - [0x8870b0]=1.0471975511965976)) * [0x887050]) * 0.5))
 // gamemd 0x40de90
-int g_887270 = FPU::Ftol((Math::tan(g_887040 - g_8870b0) * g_887050) * 0x1p-1);
+int g_887270 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_887040, g_8870b0)), g_887050), 0x1p-1));
 
 // 0x8870b8 = Math::atan(((double)[0x887270] * 0.00390625))
 // gamemd 0x40ded0
-double g_8870b8 = Math::atan(static_cast<double>(g_887270) * 0x1p-8);
+double g_8870b8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_887270), 0x1p-8));
 
 // 0x8871d8 = Math::atan(((double)([0x887270] + [0x887270]) / [0x887050]))
 // gamemd 0x40df00
-double g_8871d8 = Math::atan(static_cast<double>(g_887270 + g_887270) / g_887050);
+double g_8871d8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_887270 + g_887270), g_887050));
 
 // 0x887260 = ftol(((double)([0x887270] * 4) + 0.5))
 // gamemd 0x40df30
-int g_887260 = FPU::Ftol(static_cast<double>(g_887270 * 4) + 0x1p-1);
+int g_887260 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_887270 * 4), 0x1p-1));
 
 // 0x887288 = Math::sqrt(131072.0)
 // gamemd 0x40e580
@@ -279,27 +279,27 @@ double g_887288 = Math::sqrt(0x1p+17);
 
 // 0x8872f0 = ([0x887288] / 60.0)
 // gamemd 0x40e5b0
-double g_8872f0 = g_887288 / 0x1.ep+5;
+double g_8872f0 = FPU::Chop_Divide(g_887288, 0x1.ep+5);
 
 // 0x8872d8 = (1.0 / [0x8872f0])
 // gamemd 0x40e5d0
-double g_8872d8 = 0x1p+0 / g_8872f0;
+double g_8872d8 = FPU::Chop_Divide(0x1p+0, g_8872f0);
 
 // 0x8872f8 = ftol(((Math::tan(([0x887278]=1.5707963267948966 - [0x887290]=1.0471975511965976)) * [0x887288]) * 0.5))
 // gamemd 0x40e650
-int g_8872f8 = FPU::Ftol((Math::tan(g_887278 - g_887290) * g_887288) * 0x1p-1);
+int g_8872f8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_887278, g_887290)), g_887288), 0x1p-1));
 
 // 0x887298 = Math::atan(((double)[0x8872f8] * 0.00390625))
 // gamemd 0x40e690
-double g_887298 = Math::atan(static_cast<double>(g_8872f8) * 0x1p-8);
+double g_887298 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8872f8), 0x1p-8));
 
 // 0x8872c8 = Math::atan(((double)([0x8872f8] + [0x8872f8]) / [0x887288]))
 // gamemd 0x40e6c0
-double g_8872c8 = Math::atan(static_cast<double>(g_8872f8 + g_8872f8) / g_887288);
+double g_8872c8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8872f8 + g_8872f8), g_887288));
 
 // 0x8872ec = ftol(((double)([0x8872f8] * 4) + 0.5))
 // gamemd 0x40e6f0
-int g_8872ec = FPU::Ftol(static_cast<double>(g_8872f8 * 4) + 0x1p-1);
+int g_8872ec = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8872f8 * 4), 0x1p-1));
 
 // 0x8873a8 = Math::sqrt(131072.0)
 // gamemd 0x40ec30
@@ -307,27 +307,27 @@ double g_8873a8 = Math::sqrt(0x1p+17);
 
 // 0x8873f8 = ([0x8873a8] / 60.0)
 // gamemd 0x40ec60
-double g_8873f8 = g_8873a8 / 0x1.ep+5;
+double g_8873f8 = FPU::Chop_Divide(g_8873a8, 0x1.ep+5);
 
 // 0x8873e0 = (1.0 / [0x8873f8])
 // gamemd 0x40ec80
-double g_8873e0 = 0x1p+0 / g_8873f8;
+double g_8873e0 = FPU::Chop_Divide(0x1p+0, g_8873f8);
 
 // 0x887400 = ftol(((Math::tan(([0x887370]=1.5707963267948966 - [0x8873b0]=1.0471975511965976)) * [0x8873a8]) * 0.5))
 // gamemd 0x40ed00
-int g_887400 = FPU::Ftol((Math::tan(g_887370 - g_8873b0) * g_8873a8) * 0x1p-1);
+int g_887400 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_887370, g_8873b0)), g_8873a8), 0x1p-1));
 
 // 0x8873b8 = Math::atan(((double)[0x887400] * 0.00390625))
 // gamemd 0x40ed40
-double g_8873b8 = Math::atan(static_cast<double>(g_887400) * 0x1p-8);
+double g_8873b8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_887400), 0x1p-8));
 
 // 0x8873d0 = Math::atan(((double)([0x887400] + [0x887400]) / [0x8873a8]))
 // gamemd 0x40ed70
-double g_8873d0 = Math::atan(static_cast<double>(g_887400 + g_887400) / g_8873a8);
+double g_8873d0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_887400 + g_887400), g_8873a8));
 
 // 0x8873f4 = ftol(((double)([0x887400] * 4) + 0.5))
 // gamemd 0x40eda0
-int g_8873f4 = FPU::Ftol(static_cast<double>(g_887400 * 4) + 0x1p-1);
+int g_8873f4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_887400 * 4), 0x1p-1));
 
 // 0x887490 = Math::sqrt(131072.0)
 // gamemd 0x40f2a0
@@ -335,27 +335,27 @@ double g_887490 = Math::sqrt(0x1p+17);
 
 // 0x8874f8 = ([0x887490] / 60.0)
 // gamemd 0x40f2d0
-double g_8874f8 = g_887490 / 0x1.ep+5;
+double g_8874f8 = FPU::Chop_Divide(g_887490, 0x1.ep+5);
 
 // 0x8874e0 = (1.0 / [0x8874f8])
 // gamemd 0x40f2f0
-double g_8874e0 = 0x1p+0 / g_8874f8;
+double g_8874e0 = FPU::Chop_Divide(0x1p+0, g_8874f8);
 
 // 0x887500 = ftol(((Math::tan(([0x887480]=1.5707963267948966 - [0x887498]=1.0471975511965976)) * [0x887490]) * 0.5))
 // gamemd 0x40f370
-int g_887500 = FPU::Ftol((Math::tan(g_887480 - g_887498) * g_887490) * 0x1p-1);
+int g_887500 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_887480, g_887498)), g_887490), 0x1p-1));
 
 // 0x8874a0 = Math::atan(((double)[0x887500] * 0.00390625))
 // gamemd 0x40f3b0
-double g_8874a0 = Math::atan(static_cast<double>(g_887500) * 0x1p-8);
+double g_8874a0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_887500), 0x1p-8));
 
 // 0x8874b8 = Math::atan(((double)([0x887500] + [0x887500]) / [0x887490]))
 // gamemd 0x40f3e0
-double g_8874b8 = Math::atan(static_cast<double>(g_887500 + g_887500) / g_887490);
+double g_8874b8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_887500 + g_887500), g_887490));
 
 // 0x8874f4 = ftol(((double)([0x887500] * 4) + 0.5))
 // gamemd 0x40f410
-int g_8874f4 = FPU::Ftol(static_cast<double>(g_887500 * 4) + 0x1p-1);
+int g_8874f4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_887500 * 4), 0x1p-1));
 
 // 0x887518 = Math::sqrt(131072.0)
 // gamemd 0x40f940
@@ -363,27 +363,27 @@ double g_887518 = Math::sqrt(0x1p+17);
 
 // 0x887588 = ([0x887518] / 60.0)
 // gamemd 0x40f970
-double g_887588 = g_887518 / 0x1.ep+5;
+double g_887588 = FPU::Chop_Divide(g_887518, 0x1.ep+5);
 
 // 0x887550 = (1.0 / [0x887588])
 // gamemd 0x40f990
-double g_887550 = 0x1p+0 / g_887588;
+double g_887550 = FPU::Chop_Divide(0x1p+0, g_887588);
 
 // 0x887590 = ftol(((Math::tan(([0x887508]=1.5707963267948966 - [0x887520]=1.0471975511965976)) * [0x887518]) * 0.5))
 // gamemd 0x40fa10
-int g_887590 = FPU::Ftol((Math::tan(g_887508 - g_887520) * g_887518) * 0x1p-1);
+int g_887590 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_887508, g_887520)), g_887518), 0x1p-1));
 
 // 0x887528 = Math::atan(((double)[0x887590] * 0.00390625))
 // gamemd 0x40fa50
-double g_887528 = Math::atan(static_cast<double>(g_887590) * 0x1p-8);
+double g_887528 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_887590), 0x1p-8));
 
 // 0x887540 = Math::atan(((double)([0x887590] + [0x887590]) / [0x887518]))
 // gamemd 0x40fa80
-double g_887540 = Math::atan(static_cast<double>(g_887590 + g_887590) / g_887518);
+double g_887540 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_887590 + g_887590), g_887518));
 
 // 0x887580 = ftol(((double)([0x887590] * 4) + 0.5))
 // gamemd 0x40fab0
-int g_887580 = FPU::Ftol(static_cast<double>(g_887590 * 4) + 0x1p-1);
+int g_887580 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_887590 * 4), 0x1p-1));
 
 // 0x887568: DynamicVectorClass<WeaponTypeClass *>()
 // gamemd 0x40fb30
@@ -396,27 +396,27 @@ double g_887668 = Math::sqrt(0x1p+17);
 
 // 0x8876b8 = ([0x887668] / 60.0)
 // gamemd 0x40ff90
-double g_8876b8 = g_887668 / 0x1.ep+5;
+double g_8876b8 = FPU::Chop_Divide(g_887668, 0x1.ep+5);
 
 // 0x8876a0 = (1.0 / [0x8876b8])
 // gamemd 0x40ffb0
-double g_8876a0 = 0x1p+0 / g_8876b8;
+double g_8876a0 = FPU::Chop_Divide(0x1p+0, g_8876b8);
 
 // 0x8876c0 = ftol(((Math::tan(([0x887648]=1.5707963267948966 - [0x887670]=1.0471975511965976)) * [0x887668]) * 0.5))
 // gamemd 0x410030
-int g_8876c0 = FPU::Ftol((Math::tan(g_887648 - g_887670) * g_887668) * 0x1p-1);
+int g_8876c0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_887648, g_887670)), g_887668), 0x1p-1));
 
 // 0x887678 = Math::atan(((double)[0x8876c0] * 0.00390625))
 // gamemd 0x410070
-double g_887678 = Math::atan(static_cast<double>(g_8876c0) * 0x1p-8);
+double g_887678 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8876c0), 0x1p-8));
 
 // 0x887690 = Math::atan(((double)([0x8876c0] + [0x8876c0]) / [0x887668]))
 // gamemd 0x4100a0
-double g_887690 = Math::atan(static_cast<double>(g_8876c0 + g_8876c0) / g_887668);
+double g_887690 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8876c0 + g_8876c0), g_887668));
 
 // 0x8876b4 = ftol(((double)([0x8876c0] * 4) + 0.5))
 // gamemd 0x4100d0
-int g_8876b4 = FPU::Ftol(static_cast<double>(g_8876c0 * 4) + 0x1p-1);
+int g_8876b4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8876c0 * 4), 0x1p-1));
 
 // 0x8876d8 = Math::sqrt(131072.0)
 // gamemd 0x410610
@@ -424,27 +424,27 @@ double g_8876d8 = Math::sqrt(0x1p+17);
 
 // 0x887728 = ([0x8876d8] / 60.0)
 // gamemd 0x410640
-double g_887728 = g_8876d8 / 0x1.ep+5;
+double g_887728 = FPU::Chop_Divide(g_8876d8, 0x1.ep+5);
 
 // 0x887710 = (1.0 / [0x887728])
 // gamemd 0x410660
-double g_887710 = 0x1p+0 / g_887728;
+double g_887710 = FPU::Chop_Divide(0x1p+0, g_887728);
 
 // 0x887730 = ftol(((Math::tan(([0x8876c8]=1.5707963267948966 - [0x8876e0]=1.0471975511965976)) * [0x8876d8]) * 0.5))
 // gamemd 0x4106e0
-int g_887730 = FPU::Ftol((Math::tan(g_8876c8 - g_8876e0) * g_8876d8) * 0x1p-1);
+int g_887730 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8876c8, g_8876e0)), g_8876d8), 0x1p-1));
 
 // 0x8876e8 = Math::atan(((double)[0x887730] * 0.00390625))
 // gamemd 0x410720
-double g_8876e8 = Math::atan(static_cast<double>(g_887730) * 0x1p-8);
+double g_8876e8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_887730), 0x1p-8));
 
 // 0x887700 = Math::atan(((double)([0x887730] + [0x887730]) / [0x8876d8]))
 // gamemd 0x410750
-double g_887700 = Math::atan(static_cast<double>(g_887730 + g_887730) / g_8876d8);
+double g_887700 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_887730 + g_887730), g_8876d8));
 
 // 0x887724 = ftol(((double)([0x887730] * 4) + 0.5))
 // gamemd 0x410780
-int g_887724 = FPU::Ftol(static_cast<double>(g_887730 * 4) + 0x1p-1);
+int g_887724 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_887730 * 4), 0x1p-1));
 
 // 0x887858 = Math::sqrt(131072.0)
 // gamemd 0x412660
@@ -452,27 +452,27 @@ double g_887858 = Math::sqrt(0x1p+17);
 
 // 0x889e40 = ([0x887858] / 60.0)
 // gamemd 0x412690
-double g_889e40 = g_887858 / 0x1.ep+5;
+double g_889e40 = FPU::Chop_Divide(g_887858, 0x1.ep+5);
 
 // 0x889e28 = (1.0 / [0x889e40])
 // gamemd 0x4126b0
-double g_889e28 = 0x1p+0 / g_889e40;
+double g_889e28 = FPU::Chop_Divide(0x1p+0, g_889e40);
 
 // 0x889e48 = ftol(((Math::tan(([0x887838]=1.5707963267948966 - [0x887860]=1.0471975511965976)) * [0x887858]) * 0.5))
 // gamemd 0x412730
-int g_889e48 = FPU::Ftol((Math::tan(g_887838 - g_887860) * g_887858) * 0x1p-1);
+int g_889e48 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_887838, g_887860)), g_887858), 0x1p-1));
 
 // 0x887868 = Math::atan(((double)[0x889e48] * 0.00390625))
 // gamemd 0x412770
-double g_887868 = Math::atan(static_cast<double>(g_889e48) * 0x1p-8);
+double g_887868 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_889e48), 0x1p-8));
 
 // 0x887880 = Math::atan(((double)([0x889e48] + [0x889e48]) / [0x887858]))
 // gamemd 0x4127a0
-double g_887880 = Math::atan(static_cast<double>(g_889e48 + g_889e48) / g_887858);
+double g_887880 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_889e48 + g_889e48), g_887858));
 
 // 0x889e3c = ftol(((double)([0x889e48] * 4) + 0.5))
 // gamemd 0x4127d0
-int g_889e3c = FPU::Ftol(static_cast<double>(g_889e48 * 4) + 0x1p-1);
+int g_889e3c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_889e48 * 4), 0x1p-1));
 
 // 0x889e70 = Math::sqrt(131072.0)
 // gamemd 0x413ac0
@@ -480,27 +480,27 @@ double g_889e70 = Math::sqrt(0x1p+17);
 
 // 0x889ec0 = ([0x889e70] / 60.0)
 // gamemd 0x413af0
-double g_889ec0 = g_889e70 / 0x1.ep+5;
+double g_889ec0 = FPU::Chop_Divide(g_889e70, 0x1.ep+5);
 
 // 0x889ea8 = (1.0 / [0x889ec0])
 // gamemd 0x413b10
-double g_889ea8 = 0x1p+0 / g_889ec0;
+double g_889ea8 = FPU::Chop_Divide(0x1p+0, g_889ec0);
 
 // 0x889ec8 = ftol(((Math::tan(([0x889e50]=1.5707963267948966 - [0x889e78]=1.0471975511965976)) * [0x889e70]) * 0.5))
 // gamemd 0x413b90
-int g_889ec8 = FPU::Ftol((Math::tan(g_889e50 - g_889e78) * g_889e70) * 0x1p-1);
+int g_889ec8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_889e50, g_889e78)), g_889e70), 0x1p-1));
 
 // 0x889e80 = Math::atan(((double)[0x889ec8] * 0.00390625))
 // gamemd 0x413bd0
-double g_889e80 = Math::atan(static_cast<double>(g_889ec8) * 0x1p-8);
+double g_889e80 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_889ec8), 0x1p-8));
 
 // 0x889e98 = Math::atan(((double)([0x889ec8] + [0x889ec8]) / [0x889e70]))
 // gamemd 0x413c00
-double g_889e98 = Math::atan(static_cast<double>(g_889ec8 + g_889ec8) / g_889e70);
+double g_889e98 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_889ec8 + g_889ec8), g_889e70));
 
 // 0x889ebc = ftol(((double)([0x889ec8] * 4) + 0.5))
 // gamemd 0x413c30
-int g_889ebc = FPU::Ftol(static_cast<double>(g_889ec8 * 4) + 0x1p-1);
+int g_889ebc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_889ec8 * 4), 0x1p-1));
 
 // 0x889ef0 = Math::sqrt(131072.0)
 // gamemd 0x41c6a0
@@ -508,27 +508,27 @@ double g_889ef0 = Math::sqrt(0x1p+17);
 
 // 0x889f50 = ([0x889ef0] / 60.0)
 // gamemd 0x41c6d0
-double g_889f50 = g_889ef0 / 0x1.ep+5;
+double g_889f50 = FPU::Chop_Divide(g_889ef0, 0x1.ep+5);
 
 // 0x889f30 = (1.0 / [0x889f50])
 // gamemd 0x41c6f0
-double g_889f30 = 0x1p+0 / g_889f50;
+double g_889f30 = FPU::Chop_Divide(0x1p+0, g_889f50);
 
 // 0x889f58 = ftol(((Math::tan(([0x889ed0]=1.5707963267948966 - [0x889ef8]=1.0471975511965976)) * [0x889ef0]) * 0.5))
 // gamemd 0x41c770
-int g_889f58 = FPU::Ftol((Math::tan(g_889ed0 - g_889ef8) * g_889ef0) * 0x1p-1);
+int g_889f58 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_889ed0, g_889ef8)), g_889ef0), 0x1p-1));
 
 // 0x889f00 = Math::atan(((double)[0x889f58] * 0.00390625))
 // gamemd 0x41c7b0
-double g_889f00 = Math::atan(static_cast<double>(g_889f58) * 0x1p-8);
+double g_889f00 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_889f58), 0x1p-8));
 
 // 0x889f18 = Math::atan(((double)([0x889f58] + [0x889f58]) / [0x889ef0]))
 // gamemd 0x41c7e0
-double g_889f18 = Math::atan(static_cast<double>(g_889f58 + g_889f58) / g_889ef0);
+double g_889f18 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_889f58 + g_889f58), g_889ef0));
 
 // 0x889f4c = ftol(((double)([0x889f58] * 4) + 0.5))
 // gamemd 0x41c810
-int g_889f4c = FPU::Ftol(static_cast<double>(g_889f58 * 4) + 0x1p-1);
+int g_889f4c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_889f58 * 4), 0x1p-1));
 
 // 0x889f88 = Math::sqrt(131072.0)
 // gamemd 0x41d070
@@ -536,27 +536,27 @@ double g_889f88 = Math::sqrt(0x1p+17);
 
 // 0x889ff0 = ([0x889f88] / 60.0)
 // gamemd 0x41d0a0
-double g_889ff0 = g_889f88 / 0x1.ep+5;
+double g_889ff0 = FPU::Chop_Divide(g_889f88, 0x1.ep+5);
 
 // 0x889fd8 = (1.0 / [0x889ff0])
 // gamemd 0x41d0c0
-double g_889fd8 = 0x1p+0 / g_889ff0;
+double g_889fd8 = FPU::Chop_Divide(0x1p+0, g_889ff0);
 
 // 0x889ff8 = ftol(((Math::tan(([0x889f68]=1.5707963267948966 - [0x889f90]=1.0471975511965976)) * [0x889f88]) * 0.5))
 // gamemd 0x41d140
-int g_889ff8 = FPU::Ftol((Math::tan(g_889f68 - g_889f90) * g_889f88) * 0x1p-1);
+int g_889ff8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_889f68, g_889f90)), g_889f88), 0x1p-1));
 
 // 0x889f98 = Math::atan(((double)[0x889ff8] * 0.00390625))
 // gamemd 0x41d180
-double g_889f98 = Math::atan(static_cast<double>(g_889ff8) * 0x1p-8);
+double g_889f98 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_889ff8), 0x1p-8));
 
 // 0x889fb0 = Math::atan(((double)([0x889ff8] + [0x889ff8]) / [0x889f88]))
 // gamemd 0x41d1b0
-double g_889fb0 = Math::atan(static_cast<double>(g_889ff8 + g_889ff8) / g_889f88);
+double g_889fb0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_889ff8 + g_889ff8), g_889f88));
 
 // 0x889fec = ftol(((double)([0x889ff8] * 4) + 0.5))
 // gamemd 0x41d1e0
-int g_889fec = FPU::Ftol(static_cast<double>(g_889ff8 * 4) + 0x1p-1);
+int g_889fec = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_889ff8 * 4), 0x1p-1));
 
 // 0x88a020 = Math::sqrt(131072.0)
 // gamemd 0x41e160
@@ -564,27 +564,27 @@ double g_88a020 = Math::sqrt(0x1p+17);
 
 // 0x88a070 = ([0x88a020] / 60.0)
 // gamemd 0x41e190
-double g_88a070 = g_88a020 / 0x1.ep+5;
+double g_88a070 = FPU::Chop_Divide(g_88a020, 0x1.ep+5);
 
 // 0x88a058 = (1.0 / [0x88a070])
 // gamemd 0x41e1b0
-double g_88a058 = 0x1p+0 / g_88a070;
+double g_88a058 = FPU::Chop_Divide(0x1p+0, g_88a070);
 
 // 0x88a078 = ftol(((Math::tan(([0x88a000]=1.5707963267948966 - [0x88a028]=1.0471975511965976)) * [0x88a020]) * 0.5))
 // gamemd 0x41e230
-int g_88a078 = FPU::Ftol((Math::tan(g_88a000 - g_88a028) * g_88a020) * 0x1p-1);
+int g_88a078 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_88a000, g_88a028)), g_88a020), 0x1p-1));
 
 // 0x88a030 = Math::atan(((double)[0x88a078] * 0.00390625))
 // gamemd 0x41e270
-double g_88a030 = Math::atan(static_cast<double>(g_88a078) * 0x1p-8);
+double g_88a030 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_88a078), 0x1p-8));
 
 // 0x88a048 = Math::atan(((double)([0x88a078] + [0x88a078]) / [0x88a020]))
 // gamemd 0x41e2a0
-double g_88a048 = Math::atan(static_cast<double>(g_88a078 + g_88a078) / g_88a020);
+double g_88a048 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_88a078 + g_88a078), g_88a020));
 
 // 0x88a06c = ftol(((double)([0x88a078] * 4) + 0.5))
 // gamemd 0x41e2d0
-int g_88a06c = FPU::Ftol(static_cast<double>(g_88a078 * 4) + 0x1p-1);
+int g_88a06c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_88a078 * 4), 0x1p-1));
 
 // 0x88a0c0 = Math::sqrt(131072.0)
 // gamemd 0x4206f0
@@ -592,27 +592,27 @@ double g_88a0c0 = Math::sqrt(0x1p+17);
 
 // 0x89a128 = ([0x88a0c0] / 60.0)
 // gamemd 0x420720
-double g_89a128 = g_88a0c0 / 0x1.ep+5;
+double g_89a128 = FPU::Chop_Divide(g_88a0c0, 0x1.ep+5);
 
 // 0x88a110 = (1.0 / [0x89a128])
 // gamemd 0x420740
-double g_88a110 = 0x1p+0 / g_89a128;
+double g_88a110 = FPU::Chop_Divide(0x1p+0, g_89a128);
 
 // 0x89a130 = ftol(((Math::tan(([0x88a0a0]=1.5707963267948966 - [0x88a0c8]=1.0471975511965976)) * [0x88a0c0]) * 0.5))
 // gamemd 0x4207c0
-int g_89a130 = FPU::Ftol((Math::tan(g_88a0a0 - g_88a0c8) * g_88a0c0) * 0x1p-1);
+int g_89a130 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_88a0a0, g_88a0c8)), g_88a0c0), 0x1p-1));
 
 // 0x88a0d0 = Math::atan(((double)[0x89a130] * 0.00390625))
 // gamemd 0x420800
-double g_88a0d0 = Math::atan(static_cast<double>(g_89a130) * 0x1p-8);
+double g_88a0d0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89a130), 0x1p-8));
 
 // 0x88a0e8 = Math::atan(((double)([0x89a130] + [0x89a130]) / [0x88a0c0]))
 // gamemd 0x420830
-double g_88a0e8 = Math::atan(static_cast<double>(g_89a130 + g_89a130) / g_88a0c0);
+double g_88a0e8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89a130 + g_89a130), g_88a0c0));
 
 // 0x89a124 = ftol(((double)([0x89a130] * 4) + 0.5))
 // gamemd 0x420860
-int g_89a124 = FPU::Ftol(static_cast<double>(g_89a130 * 4) + 0x1p-1);
+int g_89a124 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89a130 * 4), 0x1p-1));
 
 // 0x89a158 = Math::sqrt(131072.0)
 // gamemd 0x421cb0
@@ -620,27 +620,27 @@ double g_89a158 = Math::sqrt(0x1p+17);
 
 // 0x89a1b8 = ([0x89a158] / 60.0)
 // gamemd 0x421ce0
-double g_89a1b8 = g_89a158 / 0x1.ep+5;
+double g_89a1b8 = FPU::Chop_Divide(g_89a158, 0x1.ep+5);
 
 // 0x89a1a0 = (1.0 / [0x89a1b8])
 // gamemd 0x421d00
-double g_89a1a0 = 0x1p+0 / g_89a1b8;
+double g_89a1a0 = FPU::Chop_Divide(0x1p+0, g_89a1b8);
 
 // 0x89a1c0 = ftol(((Math::tan(([0x89a138]=1.5707963267948966 - [0x89a168]=1.0471975511965976)) * [0x89a158]) * 0.5))
 // gamemd 0x421d80
-int g_89a1c0 = FPU::Ftol((Math::tan(g_89a138 - g_89a168) * g_89a158) * 0x1p-1);
+int g_89a1c0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89a138, g_89a168)), g_89a158), 0x1p-1));
 
 // 0x89a170 = Math::atan(((double)[0x89a1c0] * 0.00390625))
 // gamemd 0x421dc0
-double g_89a170 = Math::atan(static_cast<double>(g_89a1c0) * 0x1p-8);
+double g_89a170 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89a1c0), 0x1p-8));
 
 // 0x89a188 = Math::atan(((double)([0x89a1c0] + [0x89a1c0]) / [0x89a158]))
 // gamemd 0x421df0
-double g_89a188 = Math::atan(static_cast<double>(g_89a1c0 + g_89a1c0) / g_89a158);
+double g_89a188 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89a1c0 + g_89a1c0), g_89a158));
 
 // 0x89a1b4 = ftol(((double)([0x89a1c0] * 4) + 0.5))
 // gamemd 0x421e20
-int g_89a1b4 = FPU::Ftol(static_cast<double>(g_89a1c0 * 4) + 0x1p-1);
+int g_89a1b4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89a1c0 * 4), 0x1p-1));
 
 // 0x89a1f8 = Math::sqrt(131072.0)
 // gamemd 0x427320
@@ -648,27 +648,27 @@ double g_89a1f8 = Math::sqrt(0x1p+17);
 
 // 0x89a248 = ([0x89a1f8] / 60.0)
 // gamemd 0x427350
-double g_89a248 = g_89a1f8 / 0x1.ep+5;
+double g_89a248 = FPU::Chop_Divide(g_89a1f8, 0x1.ep+5);
 
 // 0x89a230 = (1.0 / [0x89a248])
 // gamemd 0x427370
-double g_89a230 = 0x1p+0 / g_89a248;
+double g_89a230 = FPU::Chop_Divide(0x1p+0, g_89a248);
 
 // 0x89a250 = ftol(((Math::tan(([0x89a1d8]=1.5707963267948966 - [0x89a200]=1.0471975511965976)) * [0x89a1f8]) * 0.5))
 // gamemd 0x4273f0
-int g_89a250 = FPU::Ftol((Math::tan(g_89a1d8 - g_89a200) * g_89a1f8) * 0x1p-1);
+int g_89a250 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89a1d8, g_89a200)), g_89a1f8), 0x1p-1));
 
 // 0x89a208 = Math::atan(((double)[0x89a250] * 0.00390625))
 // gamemd 0x427430
-double g_89a208 = Math::atan(static_cast<double>(g_89a250) * 0x1p-8);
+double g_89a208 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89a250), 0x1p-8));
 
 // 0x89a220 = Math::atan(((double)([0x89a250] + [0x89a250]) / [0x89a1f8]))
 // gamemd 0x427460
-double g_89a220 = Math::atan(static_cast<double>(g_89a250 + g_89a250) / g_89a1f8);
+double g_89a220 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89a250 + g_89a250), g_89a1f8));
 
 // 0x89a244 = ftol(((double)([0x89a250] * 4) + 0.5))
 // gamemd 0x427490
-int g_89a244 = FPU::Ftol(static_cast<double>(g_89a250 * 4) + 0x1p-1);
+int g_89a244 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89a250 * 4), 0x1p-1));
 
 // 0x89a278 = Math::sqrt(131072.0)
 // gamemd 0x429010
@@ -676,27 +676,27 @@ double g_89a278 = Math::sqrt(0x1p+17);
 
 // 0x89a2c8 = ([0x89a278] / 60.0)
 // gamemd 0x429040
-double g_89a2c8 = g_89a278 / 0x1.ep+5;
+double g_89a2c8 = FPU::Chop_Divide(g_89a278, 0x1.ep+5);
 
 // 0x89a2b0 = (1.0 / [0x89a2c8])
 // gamemd 0x429060
-double g_89a2b0 = 0x1p+0 / g_89a2c8;
+double g_89a2b0 = FPU::Chop_Divide(0x1p+0, g_89a2c8);
 
 // 0x89a2d0 = ftol(((Math::tan(([0x89a258]=1.5707963267948966 - [0x89a280]=1.0471975511965976)) * [0x89a278]) * 0.5))
 // gamemd 0x4290e0
-int g_89a2d0 = FPU::Ftol((Math::tan(g_89a258 - g_89a280) * g_89a278) * 0x1p-1);
+int g_89a2d0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89a258, g_89a280)), g_89a278), 0x1p-1));
 
 // 0x89a288 = Math::atan(((double)[0x89a2d0] * 0.00390625))
 // gamemd 0x429120
-double g_89a288 = Math::atan(static_cast<double>(g_89a2d0) * 0x1p-8);
+double g_89a288 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89a2d0), 0x1p-8));
 
 // 0x89a2a0 = Math::atan(((double)([0x89a2d0] + [0x89a2d0]) / [0x89a278]))
 // gamemd 0x429150
-double g_89a2a0 = Math::atan(static_cast<double>(g_89a2d0 + g_89a2d0) / g_89a278);
+double g_89a2a0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89a2d0 + g_89a2d0), g_89a278));
 
 // 0x89a2c4 = ftol(((double)([0x89a2d0] * 4) + 0.5))
 // gamemd 0x429180
-int g_89a2c4 = FPU::Ftol(static_cast<double>(g_89a2d0 * 4) + 0x1p-1);
+int g_89a2c4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89a2d0 * 4), 0x1p-1));
 
 // 0x89c280 = Math::sqrt(131072.0)
 // gamemd 0x429590
@@ -704,27 +704,27 @@ double g_89c280 = Math::sqrt(0x1p+17);
 
 // 0x89c2d0 = ([0x89c280] / 60.0)
 // gamemd 0x4295c0
-double g_89c2d0 = g_89c280 / 0x1.ep+5;
+double g_89c2d0 = FPU::Chop_Divide(g_89c280, 0x1.ep+5);
 
 // 0x89c2b8 = (1.0 / [0x89c2d0])
 // gamemd 0x4295e0
-double g_89c2b8 = 0x1p+0 / g_89c2d0;
+double g_89c2b8 = FPU::Chop_Divide(0x1p+0, g_89c2d0);
 
 // 0x89c2d8 = ftol(((Math::tan(([0x89a2f8]=1.5707963267948966 - [0x89c288]=1.0471975511965976)) * [0x89c280]) * 0.5))
 // gamemd 0x429660
-int g_89c2d8 = FPU::Ftol((Math::tan(g_89a2f8 - g_89c288) * g_89c280) * 0x1p-1);
+int g_89c2d8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89a2f8, g_89c288)), g_89c280), 0x1p-1));
 
 // 0x89c290 = Math::atan(((double)[0x89c2d8] * 0.00390625))
 // gamemd 0x4296a0
-double g_89c290 = Math::atan(static_cast<double>(g_89c2d8) * 0x1p-8);
+double g_89c290 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89c2d8), 0x1p-8));
 
 // 0x89c2a8 = Math::atan(((double)([0x89c2d8] + [0x89c2d8]) / [0x89c280]))
 // gamemd 0x4296d0
-double g_89c2a8 = Math::atan(static_cast<double>(g_89c2d8 + g_89c2d8) / g_89c280);
+double g_89c2a8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89c2d8 + g_89c2d8), g_89c280));
 
 // 0x89c2cc = ftol(((double)([0x89c2d8] * 4) + 0.5))
 // gamemd 0x429700
-int g_89c2cc = FPU::Ftol(static_cast<double>(g_89c2d8 * 4) + 0x1p-1);
+int g_89c2cc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89c2d8 * 4), 0x1p-1));
 
 // 0x89c318 = Math::sqrt(131072.0)
 // gamemd 0x42e430
@@ -732,27 +732,27 @@ double g_89c318 = Math::sqrt(0x1p+17);
 
 // 0x89c368 = ([0x89c318] / 60.0)
 // gamemd 0x42e460
-double g_89c368 = g_89c318 / 0x1.ep+5;
+double g_89c368 = FPU::Chop_Divide(g_89c318, 0x1.ep+5);
 
 // 0x89c350 = (1.0 / [0x89c368])
 // gamemd 0x42e480
-double g_89c350 = 0x1p+0 / g_89c368;
+double g_89c350 = FPU::Chop_Divide(0x1p+0, g_89c368);
 
 // 0x89c370 = ftol(((Math::tan(([0x89c2f8]=1.5707963267948966 - [0x89c320]=1.0471975511965976)) * [0x89c318]) * 0.5))
 // gamemd 0x42e500
-int g_89c370 = FPU::Ftol((Math::tan(g_89c2f8 - g_89c320) * g_89c318) * 0x1p-1);
+int g_89c370 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89c2f8, g_89c320)), g_89c318), 0x1p-1));
 
 // 0x89c328 = Math::atan(((double)[0x89c370] * 0.00390625))
 // gamemd 0x42e540
-double g_89c328 = Math::atan(static_cast<double>(g_89c370) * 0x1p-8);
+double g_89c328 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89c370), 0x1p-8));
 
 // 0x89c340 = Math::atan(((double)([0x89c370] + [0x89c370]) / [0x89c318]))
 // gamemd 0x42e570
-double g_89c340 = Math::atan(static_cast<double>(g_89c370 + g_89c370) / g_89c318);
+double g_89c340 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89c370 + g_89c370), g_89c318));
 
 // 0x89c364 = ftol(((double)([0x89c370] * 4) + 0.5))
 // gamemd 0x42e5a0
-int g_89c364 = FPU::Ftol(static_cast<double>(g_89c370 * 4) + 0x1p-1);
+int g_89c364 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89c370 * 4), 0x1p-1));
 
 // 0x89c398 = Math::sqrt(131072.0)
 // gamemd 0x42ffa0
@@ -760,27 +760,27 @@ double g_89c398 = Math::sqrt(0x1p+17);
 
 // 0x89c468 = ([0x89c398] / 60.0)
 // gamemd 0x42ffd0
-double g_89c468 = g_89c398 / 0x1.ep+5;
+double g_89c468 = FPU::Chop_Divide(g_89c398, 0x1.ep+5);
 
 // 0x89c450 = (1.0 / [0x89c468])
 // gamemd 0x42fff0
-double g_89c450 = 0x1p+0 / g_89c468;
+double g_89c450 = FPU::Chop_Divide(0x1p+0, g_89c468);
 
 // 0x89c470 = ftol(((Math::tan(([0x89c378]=1.5707963267948966 - [0x89c3a0]=1.0471975511965976)) * [0x89c398]) * 0.5))
 // gamemd 0x430070
-int g_89c470 = FPU::Ftol((Math::tan(g_89c378 - g_89c3a0) * g_89c398) * 0x1p-1);
+int g_89c470 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89c378, g_89c3a0)), g_89c398), 0x1p-1));
 
 // 0x89c3a8 = Math::atan(((double)[0x89c470] * 0.00390625))
 // gamemd 0x4300b0
-double g_89c3a8 = Math::atan(static_cast<double>(g_89c470) * 0x1p-8);
+double g_89c3a8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89c470), 0x1p-8));
 
 // 0x89c440 = Math::atan(((double)([0x89c470] + [0x89c470]) / [0x89c398]))
 // gamemd 0x4300e0
-double g_89c440 = Math::atan(static_cast<double>(g_89c470 + g_89c470) / g_89c398);
+double g_89c440 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89c470 + g_89c470), g_89c398));
 
 // 0x89c464 = ftol(((double)([0x89c470] * 4) + 0.5))
 // gamemd 0x430110
-int g_89c464 = FPU::Ftol(static_cast<double>(g_89c470 * 4) + 0x1p-1);
+int g_89c464 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89c470 * 4), 0x1p-1));
 
 // 0x89c4f8 = Math::sqrt(131072.0)
 // gamemd 0x435610
@@ -788,27 +788,27 @@ double g_89c4f8 = Math::sqrt(0x1p+17);
 
 // 0x89c548 = ([0x89c4f8] / 60.0)
 // gamemd 0x435640
-double g_89c548 = g_89c4f8 / 0x1.ep+5;
+double g_89c548 = FPU::Chop_Divide(g_89c4f8, 0x1.ep+5);
 
 // 0x89c530 = (1.0 / [0x89c548])
 // gamemd 0x435660
-double g_89c530 = 0x1p+0 / g_89c548;
+double g_89c530 = FPU::Chop_Divide(0x1p+0, g_89c548);
 
 // 0x89c550 = ftol(((Math::tan(([0x89c4d8]=1.5707963267948966 - [0x89c500]=1.0471975511965976)) * [0x89c4f8]) * 0.5))
 // gamemd 0x4356e0
-int g_89c550 = FPU::Ftol((Math::tan(g_89c4d8 - g_89c500) * g_89c4f8) * 0x1p-1);
+int g_89c550 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89c4d8, g_89c500)), g_89c4f8), 0x1p-1));
 
 // 0x89c508 = Math::atan(((double)[0x89c550] * 0.00390625))
 // gamemd 0x435720
-double g_89c508 = Math::atan(static_cast<double>(g_89c550) * 0x1p-8);
+double g_89c508 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89c550), 0x1p-8));
 
 // 0x89c520 = Math::atan(((double)([0x89c550] + [0x89c550]) / [0x89c4f8]))
 // gamemd 0x435750
-double g_89c520 = Math::atan(static_cast<double>(g_89c550 + g_89c550) / g_89c4f8);
+double g_89c520 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89c550 + g_89c550), g_89c4f8));
 
 // 0x89c544 = ftol(((double)([0x89c550] * 4) + 0.5))
 // gamemd 0x435780
-int g_89c544 = FPU::Ftol(static_cast<double>(g_89c550 * 4) + 0x1p-1);
+int g_89c544 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89c550 * 4), 0x1p-1));
 
 // 0x89c6a0 = Math::sqrt(131072.0)
 // gamemd 0x438340
@@ -816,27 +816,27 @@ double g_89c6a0 = Math::sqrt(0x1p+17);
 
 // 0x89c6f0 = ([0x89c6a0] / 60.0)
 // gamemd 0x438370
-double g_89c6f0 = g_89c6a0 / 0x1.ep+5;
+double g_89c6f0 = FPU::Chop_Divide(g_89c6a0, 0x1.ep+5);
 
 // 0x89c6d8 = (1.0 / [0x89c6f0])
 // gamemd 0x438390
-double g_89c6d8 = 0x1p+0 / g_89c6f0;
+double g_89c6d8 = FPU::Chop_Divide(0x1p+0, g_89c6f0);
 
 // 0x89c6f8 = ftol(((Math::tan(([0x89c680]=1.5707963267948966 - [0x89c6a8]=1.0471975511965976)) * [0x89c6a0]) * 0.5))
 // gamemd 0x438410
-int g_89c6f8 = FPU::Ftol((Math::tan(g_89c680 - g_89c6a8) * g_89c6a0) * 0x1p-1);
+int g_89c6f8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89c680, g_89c6a8)), g_89c6a0), 0x1p-1));
 
 // 0x89c6b0 = Math::atan(((double)[0x89c6f8] * 0.00390625))
 // gamemd 0x438450
-double g_89c6b0 = Math::atan(static_cast<double>(g_89c6f8) * 0x1p-8);
+double g_89c6b0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89c6f8), 0x1p-8));
 
 // 0x89c6c8 = Math::atan(((double)([0x89c6f8] + [0x89c6f8]) / [0x89c6a0]))
 // gamemd 0x438480
-double g_89c6c8 = Math::atan(static_cast<double>(g_89c6f8 + g_89c6f8) / g_89c6a0);
+double g_89c6c8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89c6f8 + g_89c6f8), g_89c6a0));
 
 // 0x89c6ec = ftol(((double)([0x89c6f8] * 4) + 0.5))
 // gamemd 0x4384b0
-int g_89c6ec = FPU::Ftol(static_cast<double>(g_89c6f8 * 4) + 0x1p-1);
+int g_89c6ec = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89c6f8 * 4), 0x1p-1));
 
 // 0x89c668: DynamicVectorClass<BombClass *>()
 // gamemd 0x438550
@@ -849,27 +849,27 @@ double g_89c720 = Math::sqrt(0x1p+17);
 
 // 0x89c770 = ([0x89c720] / 60.0)
 // gamemd 0x4394d0
-double g_89c770 = g_89c720 / 0x1.ep+5;
+double g_89c770 = FPU::Chop_Divide(g_89c720, 0x1.ep+5);
 
 // 0x89c758 = (1.0 / [0x89c770])
 // gamemd 0x4394f0
-double g_89c758 = 0x1p+0 / g_89c770;
+double g_89c758 = FPU::Chop_Divide(0x1p+0, g_89c770);
 
 // 0x89c778 = ftol(((Math::tan(([0x89c700]=1.5707963267948966 - [0x89c728]=1.0471975511965976)) * [0x89c720]) * 0.5))
 // gamemd 0x439570
-int g_89c778 = FPU::Ftol((Math::tan(g_89c700 - g_89c728) * g_89c720) * 0x1p-1);
+int g_89c778 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89c700, g_89c728)), g_89c720), 0x1p-1));
 
 // 0x89c730 = Math::atan(((double)[0x89c778] * 0.00390625))
 // gamemd 0x4395b0
-double g_89c730 = Math::atan(static_cast<double>(g_89c778) * 0x1p-8);
+double g_89c730 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89c778), 0x1p-8));
 
 // 0x89c748 = Math::atan(((double)([0x89c778] + [0x89c778]) / [0x89c720]))
 // gamemd 0x4395e0
-double g_89c748 = Math::atan(static_cast<double>(g_89c778 + g_89c778) / g_89c720);
+double g_89c748 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89c778 + g_89c778), g_89c720));
 
 // 0x89c76c = ftol(((double)([0x89c778] * 4) + 0.5))
 // gamemd 0x439610
-int g_89c76c = FPU::Ftol(static_cast<double>(g_89c778 * 4) + 0x1p-1);
+int g_89c76c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89c778 * 4), 0x1p-1));
 
 // 0x89c790 = Math::sqrt(131072.0)
 // gamemd 0x43a160
@@ -877,27 +877,27 @@ double g_89c790 = Math::sqrt(0x1p+17);
 
 // 0x89c7e0 = ([0x89c790] / 60.0)
 // gamemd 0x43a190
-double g_89c7e0 = g_89c790 / 0x1.ep+5;
+double g_89c7e0 = FPU::Chop_Divide(g_89c790, 0x1.ep+5);
 
 // 0x89c7c8 = (1.0 / [0x89c7e0])
 // gamemd 0x43a1b0
-double g_89c7c8 = 0x1p+0 / g_89c7e0;
+double g_89c7c8 = FPU::Chop_Divide(0x1p+0, g_89c7e0);
 
 // 0x89c7e8 = ftol(((Math::tan(([0x89c780]=1.5707963267948966 - [0x89c798]=1.0471975511965976)) * [0x89c790]) * 0.5))
 // gamemd 0x43a230
-int g_89c7e8 = FPU::Ftol((Math::tan(g_89c780 - g_89c798) * g_89c790) * 0x1p-1);
+int g_89c7e8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89c780, g_89c798)), g_89c790), 0x1p-1));
 
 // 0x89c7a0 = Math::atan(((double)[0x89c7e8] * 0.00390625))
 // gamemd 0x43a270
-double g_89c7a0 = Math::atan(static_cast<double>(g_89c7e8) * 0x1p-8);
+double g_89c7a0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89c7e8), 0x1p-8));
 
 // 0x89c7b8 = Math::atan(((double)([0x89c7e8] + [0x89c7e8]) / [0x89c790]))
 // gamemd 0x43a2a0
-double g_89c7b8 = Math::atan(static_cast<double>(g_89c7e8 + g_89c7e8) / g_89c790);
+double g_89c7b8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89c7e8 + g_89c7e8), g_89c790));
 
 // 0x89c7dc = ftol(((double)([0x89c7e8] * 4) + 0.5))
 // gamemd 0x43a2d0
-int g_89c7dc = FPU::Ftol(static_cast<double>(g_89c7e8 * 4) + 0x1p-1);
+int g_89c7dc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89c7e8 * 4), 0x1p-1));
 
 // 0x89c820 = Math::sqrt(131072.0)
 // gamemd 0x43af40
@@ -905,27 +905,27 @@ double g_89c820 = Math::sqrt(0x1p+17);
 
 // 0x89c880 = ([0x89c820] / 60.0)
 // gamemd 0x43af70
-double g_89c880 = g_89c820 / 0x1.ep+5;
+double g_89c880 = FPU::Chop_Divide(g_89c820, 0x1.ep+5);
 
 // 0x89c868 = (1.0 / [0x89c880])
 // gamemd 0x43af90
-double g_89c868 = 0x1p+0 / g_89c880;
+double g_89c868 = FPU::Chop_Divide(0x1p+0, g_89c880);
 
 // 0x89c888 = ftol(((Math::tan(([0x89c7f8]=1.5707963267948966 - [0x89c830]=1.0471975511965976)) * [0x89c820]) * 0.5))
 // gamemd 0x43b010
-int g_89c888 = FPU::Ftol((Math::tan(g_89c7f8 - g_89c830) * g_89c820) * 0x1p-1);
+int g_89c888 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89c7f8, g_89c830)), g_89c820), 0x1p-1));
 
 // 0x89c840 = Math::atan(((double)[0x89c888] * 0.00390625))
 // gamemd 0x43b050
-double g_89c840 = Math::atan(static_cast<double>(g_89c888) * 0x1p-8);
+double g_89c840 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89c888), 0x1p-8));
 
 // 0x89c858 = Math::atan(((double)([0x89c888] + [0x89c888]) / [0x89c820]))
 // gamemd 0x43b080
-double g_89c858 = Math::atan(static_cast<double>(g_89c888 + g_89c888) / g_89c820);
+double g_89c858 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89c888 + g_89c888), g_89c820));
 
 // 0x89c87c = ftol(((double)([0x89c888] * 4) + 0.5))
 // gamemd 0x43b0b0
-int g_89c87c = FPU::Ftol(static_cast<double>(g_89c888 * 4) + 0x1p-1);
+int g_89c87c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89c888 * 4), 0x1p-1));
 
 // 0x89c8b8 = Math::sqrt(131072.0)
 // gamemd 0x45afa0
@@ -933,27 +933,27 @@ double g_89c8b8 = Math::sqrt(0x1p+17);
 
 // 0x89d360 = ([0x89c8b8] / 60.0)
 // gamemd 0x45afd0
-double g_89d360 = g_89c8b8 / 0x1.ep+5;
+double g_89d360 = FPU::Chop_Divide(g_89c8b8, 0x1.ep+5);
 
 // 0x89c8f8 = (1.0 / [0x89d360])
 // gamemd 0x45aff0
-double g_89c8f8 = 0x1p+0 / g_89d360;
+double g_89c8f8 = FPU::Chop_Divide(0x1p+0, g_89d360);
 
 // 0x89ddb8 = ftol(((Math::tan(([0x89c898]=1.5707963267948966 - [0x89c8c0]=1.0471975511965976)) * [0x89c8b8]) * 0.5))
 // gamemd 0x45b070
-int g_89ddb8 = FPU::Ftol((Math::tan(g_89c898 - g_89c8c0) * g_89c8b8) * 0x1p-1);
+int g_89ddb8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89c898, g_89c8c0)), g_89c8b8), 0x1p-1));
 
 // 0x89c8c8 = Math::atan(((double)[0x89ddb8] * 0.00390625))
 // gamemd 0x45b0b0
-double g_89c8c8 = Math::atan(static_cast<double>(g_89ddb8) * 0x1p-8);
+double g_89c8c8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89ddb8), 0x1p-8));
 
 // 0x89c8e0 = Math::atan(((double)([0x89ddb8] + [0x89ddb8]) / [0x89c8b8]))
 // gamemd 0x45b0e0
-double g_89c8e0 = Math::atan(static_cast<double>(g_89ddb8 + g_89ddb8) / g_89c8b8);
+double g_89c8e0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89ddb8 + g_89ddb8), g_89c8b8));
 
 // 0x89d35c = ftol(((double)([0x89ddb8] * 4) + 0.5))
 // gamemd 0x45b110
-int g_89d35c = FPU::Ftol(static_cast<double>(g_89ddb8 * 4) + 0x1p-1);
+int g_89d35c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89ddb8 * 4), 0x1p-1));
 
 // 0x89ddf8 = Math::sqrt(131072.0)
 // gamemd 0x4660d0
@@ -961,27 +961,27 @@ double g_89ddf8 = Math::sqrt(0x1p+17);
 
 // 0x89de68 = ([0x89ddf8] / 60.0)
 // gamemd 0x466100
-double g_89de68 = g_89ddf8 / 0x1.ep+5;
+double g_89de68 = FPU::Chop_Divide(g_89ddf8, 0x1.ep+5);
 
 // 0x89de50 = (1.0 / [0x89de68])
 // gamemd 0x466120
-double g_89de50 = 0x1p+0 / g_89de68;
+double g_89de50 = FPU::Chop_Divide(0x1p+0, g_89de68);
 
 // 0x89de70 = ftol(((Math::tan(([0x89ddd8]=1.5707963267948966 - [0x89de00]=1.0471975511965976)) * [0x89ddf8]) * 0.5))
 // gamemd 0x4661a0
-int g_89de70 = FPU::Ftol((Math::tan(g_89ddd8 - g_89de00) * g_89ddf8) * 0x1p-1);
+int g_89de70 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89ddd8, g_89de00)), g_89ddf8), 0x1p-1));
 
 // 0x89de08 = Math::atan(((double)[0x89de70] * 0.00390625))
 // gamemd 0x4661e0
-double g_89de08 = Math::atan(static_cast<double>(g_89de70) * 0x1p-8);
+double g_89de08 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89de70), 0x1p-8));
 
 // 0x89de40 = Math::atan(((double)([0x89de70] + [0x89de70]) / [0x89ddf8]))
 // gamemd 0x466210
-double g_89de40 = Math::atan(static_cast<double>(g_89de70 + g_89de70) / g_89ddf8);
+double g_89de40 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89de70 + g_89de70), g_89ddf8));
 
 // 0x89de64 = ftol(((double)([0x89de70] * 4) + 0.5))
 // gamemd 0x466240
-int g_89de64 = FPU::Ftol(static_cast<double>(g_89de70 * 4) + 0x1p-1);
+int g_89de64 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89de70 * 4), 0x1p-1));
 
 // 0x89de98 = Math::sqrt(131072.0)
 // gamemd 0x46b9d0
@@ -989,27 +989,27 @@ double g_89de98 = Math::sqrt(0x1p+17);
 
 // 0x89dee8 = ([0x89de98] / 60.0)
 // gamemd 0x46ba00
-double g_89dee8 = g_89de98 / 0x1.ep+5;
+double g_89dee8 = FPU::Chop_Divide(g_89de98, 0x1.ep+5);
 
 // 0x89ded0 = (1.0 / [0x89dee8])
 // gamemd 0x46ba20
-double g_89ded0 = 0x1p+0 / g_89dee8;
+double g_89ded0 = FPU::Chop_Divide(0x1p+0, g_89dee8);
 
 // 0x89def0 = ftol(((Math::tan(([0x89de78]=1.5707963267948966 - [0x89dea0]=1.0471975511965976)) * [0x89de98]) * 0.5))
 // gamemd 0x46baa0
-int g_89def0 = FPU::Ftol((Math::tan(g_89de78 - g_89dea0) * g_89de98) * 0x1p-1);
+int g_89def0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89de78, g_89dea0)), g_89de98), 0x1p-1));
 
 // 0x89dea8 = Math::atan(((double)[0x89def0] * 0.00390625))
 // gamemd 0x46bae0
-double g_89dea8 = Math::atan(static_cast<double>(g_89def0) * 0x1p-8);
+double g_89dea8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89def0), 0x1p-8));
 
 // 0x89dec0 = Math::atan(((double)([0x89def0] + [0x89def0]) / [0x89de98]))
 // gamemd 0x46bb10
-double g_89dec0 = Math::atan(static_cast<double>(g_89def0 + g_89def0) / g_89de98);
+double g_89dec0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89def0 + g_89def0), g_89de98));
 
 // 0x89dee4 = ftol(((double)([0x89def0] * 4) + 0.5))
 // gamemd 0x46bb40
-int g_89dee4 = FPU::Ftol(static_cast<double>(g_89def0 * 4) + 0x1p-1);
+int g_89dee4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89def0 * 4), 0x1p-1));
 
 // 0x89df08 = Math::sqrt(131072.0)
 // gamemd 0x46c970
@@ -1017,27 +1017,27 @@ double g_89df08 = Math::sqrt(0x1p+17);
 
 // 0x89df58 = ([0x89df08] / 60.0)
 // gamemd 0x46c9a0
-double g_89df58 = g_89df08 / 0x1.ep+5;
+double g_89df58 = FPU::Chop_Divide(g_89df08, 0x1.ep+5);
 
 // 0x89df40 = (1.0 / [0x89df58])
 // gamemd 0x46c9c0
-double g_89df40 = 0x1p+0 / g_89df58;
+double g_89df40 = FPU::Chop_Divide(0x1p+0, g_89df58);
 
 // 0x89df60 = ftol(((Math::tan(([0x89def8]=1.5707963267948966 - [0x89df10]=1.0471975511965976)) * [0x89df08]) * 0.5))
 // gamemd 0x46ca40
-int g_89df60 = FPU::Ftol((Math::tan(g_89def8 - g_89df10) * g_89df08) * 0x1p-1);
+int g_89df60 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89def8, g_89df10)), g_89df08), 0x1p-1));
 
 // 0x89df18 = Math::atan(((double)[0x89df60] * 0.00390625))
 // gamemd 0x46ca80
-double g_89df18 = Math::atan(static_cast<double>(g_89df60) * 0x1p-8);
+double g_89df18 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89df60), 0x1p-8));
 
 // 0x89df30 = Math::atan(((double)([0x89df60] + [0x89df60]) / [0x89df08]))
 // gamemd 0x46cab0
-double g_89df30 = Math::atan(static_cast<double>(g_89df60 + g_89df60) / g_89df08);
+double g_89df30 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89df60 + g_89df60), g_89df08));
 
 // 0x89df54 = ftol(((double)([0x89df60] * 4) + 0.5))
 // gamemd 0x46cae0
-int g_89df54 = FPU::Ftol(static_cast<double>(g_89df60 * 4) + 0x1p-1);
+int g_89df54 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89df60 * 4), 0x1p-1));
 
 // 0x89dfa8 = Math::sqrt(131072.0)
 // gamemd 0x46d120
@@ -1045,27 +1045,27 @@ double g_89dfa8 = Math::sqrt(0x1p+17);
 
 // 0x89e040 = ([0x89dfa8] / 60.0)
 // gamemd 0x46d150
-double g_89e040 = g_89dfa8 / 0x1.ep+5;
+double g_89e040 = FPU::Chop_Divide(g_89dfa8, 0x1.ep+5);
 
 // 0x89e018 = (1.0 / [0x89e040])
 // gamemd 0x46d170
-double g_89e018 = 0x1p+0 / g_89e040;
+double g_89e018 = FPU::Chop_Divide(0x1p+0, g_89e040);
 
 // 0x89e048 = ftol(((Math::tan(([0x89df68]=1.5707963267948966 - [0x89dfb0]=1.0471975511965976)) * [0x89dfa8]) * 0.5))
 // gamemd 0x46d1f0
-int g_89e048 = FPU::Ftol((Math::tan(g_89df68 - g_89dfb0) * g_89dfa8) * 0x1p-1);
+int g_89e048 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89df68, g_89dfb0)), g_89dfa8), 0x1p-1));
 
 // 0x89dfb8 = Math::atan(((double)[0x89e048] * 0.00390625))
 // gamemd 0x46d230
-double g_89dfb8 = Math::atan(static_cast<double>(g_89e048) * 0x1p-8);
+double g_89dfb8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89e048), 0x1p-8));
 
 // 0x89dfd8 = Math::atan(((double)([0x89e048] + [0x89e048]) / [0x89dfa8]))
 // gamemd 0x46d260
-double g_89dfd8 = Math::atan(static_cast<double>(g_89e048 + g_89e048) / g_89dfa8);
+double g_89dfd8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89e048 + g_89e048), g_89dfa8));
 
 // 0x89e034 = ftol(((double)([0x89e048] * 4) + 0.5))
 // gamemd 0x46d290
-int g_89e034 = FPU::Ftol(static_cast<double>(g_89e048 * 4) + 0x1p-1);
+int g_89e034 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89e048 * 4), 0x1p-1));
 
 // 0x89e120 = Math::sqrt(131072.0)
 // gamemd 0x471540
@@ -1073,27 +1073,27 @@ double g_89e120 = Math::sqrt(0x1p+17);
 
 // 0x89e170 = ([0x89e120] / 60.0)
 // gamemd 0x471570
-double g_89e170 = g_89e120 / 0x1.ep+5;
+double g_89e170 = FPU::Chop_Divide(g_89e120, 0x1.ep+5);
 
 // 0x89e158 = (1.0 / [0x89e170])
 // gamemd 0x471590
-double g_89e158 = 0x1p+0 / g_89e170;
+double g_89e158 = FPU::Chop_Divide(0x1p+0, g_89e170);
 
 // 0x89e178 = ftol(((Math::tan(([0x89e0e8]=1.5707963267948966 - [0x89e128]=1.0471975511965976)) * [0x89e120]) * 0.5))
 // gamemd 0x471610
-int g_89e178 = FPU::Ftol((Math::tan(g_89e0e8 - g_89e128) * g_89e120) * 0x1p-1);
+int g_89e178 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89e0e8, g_89e128)), g_89e120), 0x1p-1));
 
 // 0x89e130 = Math::atan(((double)[0x89e178] * 0.00390625))
 // gamemd 0x471650
-double g_89e130 = Math::atan(static_cast<double>(g_89e178) * 0x1p-8);
+double g_89e130 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89e178), 0x1p-8));
 
 // 0x89e148 = Math::atan(((double)([0x89e178] + [0x89e178]) / [0x89e120]))
 // gamemd 0x471680
-double g_89e148 = Math::atan(static_cast<double>(g_89e178 + g_89e178) / g_89e120);
+double g_89e148 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89e178 + g_89e178), g_89e120));
 
 // 0x89e16c = ftol(((double)([0x89e178] * 4) + 0.5))
 // gamemd 0x4716b0
-int g_89e16c = FPU::Ftol(static_cast<double>(g_89e178 * 4) + 0x1p-1);
+int g_89e16c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89e178 * 4), 0x1p-1));
 
 // 0x89e1a0 = Math::sqrt(131072.0)
 // gamemd 0x473190
@@ -1101,27 +1101,27 @@ double g_89e1a0 = Math::sqrt(0x1p+17);
 
 // 0x89e1f0 = ([0x89e1a0] / 60.0)
 // gamemd 0x4731c0
-double g_89e1f0 = g_89e1a0 / 0x1.ep+5;
+double g_89e1f0 = FPU::Chop_Divide(g_89e1a0, 0x1.ep+5);
 
 // 0x89e1d8 = (1.0 / [0x89e1f0])
 // gamemd 0x4731e0
-double g_89e1d8 = 0x1p+0 / g_89e1f0;
+double g_89e1d8 = FPU::Chop_Divide(0x1p+0, g_89e1f0);
 
 // 0x89e1f8 = ftol(((Math::tan(([0x89e180]=1.5707963267948966 - [0x89e1a8]=1.0471975511965976)) * [0x89e1a0]) * 0.5))
 // gamemd 0x473260
-int g_89e1f8 = FPU::Ftol((Math::tan(g_89e180 - g_89e1a8) * g_89e1a0) * 0x1p-1);
+int g_89e1f8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89e180, g_89e1a8)), g_89e1a0), 0x1p-1));
 
 // 0x89e1b0 = Math::atan(((double)[0x89e1f8] * 0.00390625))
 // gamemd 0x4732a0
-double g_89e1b0 = Math::atan(static_cast<double>(g_89e1f8) * 0x1p-8);
+double g_89e1b0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89e1f8), 0x1p-8));
 
 // 0x89e1c8 = Math::atan(((double)([0x89e1f8] + [0x89e1f8]) / [0x89e1a0]))
 // gamemd 0x4732d0
-double g_89e1c8 = Math::atan(static_cast<double>(g_89e1f8 + g_89e1f8) / g_89e1a0);
+double g_89e1c8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89e1f8 + g_89e1f8), g_89e1a0));
 
 // 0x89e1ec = ftol(((double)([0x89e1f8] * 4) + 0.5))
 // gamemd 0x473300
-int g_89e1ec = FPU::Ftol(static_cast<double>(g_89e1f8 * 4) + 0x1p-1);
+int g_89e1ec = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89e1f8 * 4), 0x1p-1));
 
 // 0x89e220 = Math::sqrt(131072.0)
 // gamemd 0x473540
@@ -1129,27 +1129,27 @@ double g_89e220 = Math::sqrt(0x1p+17);
 
 // 0x89e270 = ([0x89e220] / 60.0)
 // gamemd 0x473570
-double g_89e270 = g_89e220 / 0x1.ep+5;
+double g_89e270 = FPU::Chop_Divide(g_89e220, 0x1.ep+5);
 
 // 0x89e258 = (1.0 / [0x89e270])
 // gamemd 0x473590
-double g_89e258 = 0x1p+0 / g_89e270;
+double g_89e258 = FPU::Chop_Divide(0x1p+0, g_89e270);
 
 // 0x89e278 = ftol(((Math::tan(([0x89e200]=1.5707963267948966 - [0x89e228]=1.0471975511965976)) * [0x89e220]) * 0.5))
 // gamemd 0x473610
-int g_89e278 = FPU::Ftol((Math::tan(g_89e200 - g_89e228) * g_89e220) * 0x1p-1);
+int g_89e278 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89e200, g_89e228)), g_89e220), 0x1p-1));
 
 // 0x89e230 = Math::atan(((double)[0x89e278] * 0.00390625))
 // gamemd 0x473650
-double g_89e230 = Math::atan(static_cast<double>(g_89e278) * 0x1p-8);
+double g_89e230 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89e278), 0x1p-8));
 
 // 0x89e248 = Math::atan(((double)([0x89e278] + [0x89e278]) / [0x89e220]))
 // gamemd 0x473680
-double g_89e248 = Math::atan(static_cast<double>(g_89e278 + g_89e278) / g_89e220);
+double g_89e248 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89e278 + g_89e278), g_89e220));
 
 // 0x89e26c = ftol(((double)([0x89e278] * 4) + 0.5))
 // gamemd 0x4736b0
-int g_89e26c = FPU::Ftol(static_cast<double>(g_89e278 * 4) + 0x1p-1);
+int g_89e26c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89e278 * 4), 0x1p-1));
 
 // 0x89e2b0 = Math::sqrt(131072.0)
 // gamemd 0x473fe0
@@ -1157,27 +1157,27 @@ double g_89e2b0 = Math::sqrt(0x1p+17);
 
 // 0x89e300 = ([0x89e2b0] / 60.0)
 // gamemd 0x474010
-double g_89e300 = g_89e2b0 / 0x1.ep+5;
+double g_89e300 = FPU::Chop_Divide(g_89e2b0, 0x1.ep+5);
 
 // 0x89e2e8 = (1.0 / [0x89e300])
 // gamemd 0x474030
-double g_89e2e8 = 0x1p+0 / g_89e300;
+double g_89e2e8 = FPU::Chop_Divide(0x1p+0, g_89e300);
 
 // 0x89e308 = ftol(((Math::tan(([0x89e290]=1.5707963267948966 - [0x89e2b8]=1.0471975511965976)) * [0x89e2b0]) * 0.5))
 // gamemd 0x4740b0
-int g_89e308 = FPU::Ftol((Math::tan(g_89e290 - g_89e2b8) * g_89e2b0) * 0x1p-1);
+int g_89e308 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89e290, g_89e2b8)), g_89e2b0), 0x1p-1));
 
 // 0x89e2c0 = Math::atan(((double)[0x89e308] * 0.00390625))
 // gamemd 0x4740f0
-double g_89e2c0 = Math::atan(static_cast<double>(g_89e308) * 0x1p-8);
+double g_89e2c0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89e308), 0x1p-8));
 
 // 0x89e2d8 = Math::atan(((double)([0x89e308] + [0x89e308]) / [0x89e2b0]))
 // gamemd 0x474120
-double g_89e2d8 = Math::atan(static_cast<double>(g_89e308 + g_89e308) / g_89e2b0);
+double g_89e2d8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89e308 + g_89e308), g_89e2b0));
 
 // 0x89e2fc = ftol(((double)([0x89e308] * 4) + 0.5))
 // gamemd 0x474150
-int g_89e2fc = FPU::Ftol(static_cast<double>(g_89e308 * 4) + 0x1p-1);
+int g_89e2fc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89e308 * 4), 0x1p-1));
 
 // 0x89e330 = Math::sqrt(131072.0)
 // gamemd 0x4789b0
@@ -1185,27 +1185,27 @@ double g_89e330 = Math::sqrt(0x1p+17);
 
 // 0x89e380 = ([0x89e330] / 60.0)
 // gamemd 0x4789e0
-double g_89e380 = g_89e330 / 0x1.ep+5;
+double g_89e380 = FPU::Chop_Divide(g_89e330, 0x1.ep+5);
 
 // 0x89e368 = (1.0 / [0x89e380])
 // gamemd 0x478a00
-double g_89e368 = 0x1p+0 / g_89e380;
+double g_89e368 = FPU::Chop_Divide(0x1p+0, g_89e380);
 
 // 0x89e388 = ftol(((Math::tan(([0x89e310]=1.5707963267948966 - [0x89e338]=1.0471975511965976)) * [0x89e330]) * 0.5))
 // gamemd 0x478a80
-int g_89e388 = FPU::Ftol((Math::tan(g_89e310 - g_89e338) * g_89e330) * 0x1p-1);
+int g_89e388 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89e310, g_89e338)), g_89e330), 0x1p-1));
 
 // 0x89e340 = Math::atan(((double)[0x89e388] * 0.00390625))
 // gamemd 0x478ac0
-double g_89e340 = Math::atan(static_cast<double>(g_89e388) * 0x1p-8);
+double g_89e340 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89e388), 0x1p-8));
 
 // 0x89e358 = Math::atan(((double)([0x89e388] + [0x89e388]) / [0x89e330]))
 // gamemd 0x478af0
-double g_89e358 = Math::atan(static_cast<double>(g_89e388 + g_89e388) / g_89e330);
+double g_89e358 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89e388 + g_89e388), g_89e330));
 
 // 0x89e37c = ftol(((double)([0x89e388] * 4) + 0.5))
 // gamemd 0x478b20
-int g_89e37c = FPU::Ftol(static_cast<double>(g_89e388 * 4) + 0x1p-1);
+int g_89e37c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89e388 * 4), 0x1p-1));
 
 // 0x89e750 = Math::sqrt(131072.0)
 // gamemd 0x47b150
@@ -1213,27 +1213,27 @@ double g_89e750 = Math::sqrt(0x1p+17);
 
 // 0x89e7b8 = ([0x89e750] / 60.0)
 // gamemd 0x47b180
-double g_89e7b8 = g_89e750 / 0x1.ep+5;
+double g_89e7b8 = FPU::Chop_Divide(g_89e750, 0x1.ep+5);
 
 // 0x89e7a0 = (1.0 / [0x89e7b8])
 // gamemd 0x47b1a0
-double g_89e7a0 = 0x1p+0 / g_89e7b8;
+double g_89e7a0 = FPU::Chop_Divide(0x1p+0, g_89e7b8);
 
 // 0x89e7c0 = ftol(((Math::tan(([0x89e728]=1.5707963267948966 - [0x89e758]=1.0471975511965976)) * [0x89e750]) * 0.5))
 // gamemd 0x47b220
-int g_89e7c0 = FPU::Ftol((Math::tan(g_89e728 - g_89e758) * g_89e750) * 0x1p-1);
+int g_89e7c0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89e728, g_89e758)), g_89e750), 0x1p-1));
 
 // 0x89e768 = Math::atan(((double)[0x89e7c0] * 0.00390625))
 // gamemd 0x47b260
-double g_89e768 = Math::atan(static_cast<double>(g_89e7c0) * 0x1p-8);
+double g_89e768 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89e7c0), 0x1p-8));
 
 // 0x89e788 = Math::atan(((double)([0x89e7c0] + [0x89e7c0]) / [0x89e750]))
 // gamemd 0x47b290
-double g_89e788 = Math::atan(static_cast<double>(g_89e7c0 + g_89e7c0) / g_89e750);
+double g_89e788 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89e7c0 + g_89e7c0), g_89e750));
 
 // 0x89e7b4 = ftol(((double)([0x89e7c0] * 4) + 0.5))
 // gamemd 0x47b2c0
-int g_89e7b4 = FPU::Ftol(static_cast<double>(g_89e7c0 * 4) + 0x1p-1);
+int g_89e7b4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89e7c0 * 4), 0x1p-1));
 
 // 0x89e818 = Math::sqrt(131072.0)
 // gamemd 0x488f90
@@ -1241,27 +1241,27 @@ double g_89e818 = Math::sqrt(0x1p+17);
 
 // 0x89e868 = ([0x89e818] / 60.0)
 // gamemd 0x488fc0
-double g_89e868 = g_89e818 / 0x1.ep+5;
+double g_89e868 = FPU::Chop_Divide(g_89e818, 0x1.ep+5);
 
 // 0x89e850 = (1.0 / [0x89e868])
 // gamemd 0x488fe0
-double g_89e850 = 0x1p+0 / g_89e868;
+double g_89e850 = FPU::Chop_Divide(0x1p+0, g_89e868);
 
 // 0x89e870 = ftol(((Math::tan(([0x89e7f8]=1.5707963267948966 - [0x89e820]=1.0471975511965976)) * [0x89e818]) * 0.5))
 // gamemd 0x489060
-int g_89e870 = FPU::Ftol((Math::tan(g_89e7f8 - g_89e820) * g_89e818) * 0x1p-1);
+int g_89e870 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89e7f8, g_89e820)), g_89e818), 0x1p-1));
 
 // 0x89e828 = Math::atan(((double)[0x89e870] * 0.00390625))
 // gamemd 0x4890a0
-double g_89e828 = Math::atan(static_cast<double>(g_89e870) * 0x1p-8);
+double g_89e828 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89e870), 0x1p-8));
 
 // 0x89e840 = Math::atan(((double)([0x89e870] + [0x89e870]) / [0x89e818]))
 // gamemd 0x4890d0
-double g_89e840 = Math::atan(static_cast<double>(g_89e870 + g_89e870) / g_89e818);
+double g_89e840 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89e870 + g_89e870), g_89e818));
 
 // 0x89e864 = ftol(((double)([0x89e870] * 4) + 0.5))
 // gamemd 0x489100
-int g_89e864 = FPU::Ftol(static_cast<double>(g_89e870 * 4) + 0x1p-1);
+int g_89e864 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89e870 * 4), 0x1p-1));
 
 // 0x89e8b8 = Math::sqrt(131072.0)
 // gamemd 0x48bc70
@@ -1269,27 +1269,27 @@ double g_89e8b8 = Math::sqrt(0x1p+17);
 
 // 0x89e908 = ([0x89e8b8] / 60.0)
 // gamemd 0x48bca0
-double g_89e908 = g_89e8b8 / 0x1.ep+5;
+double g_89e908 = FPU::Chop_Divide(g_89e8b8, 0x1.ep+5);
 
 // 0x89e8f0 = (1.0 / [0x89e908])
 // gamemd 0x48bcc0
-double g_89e8f0 = 0x1p+0 / g_89e908;
+double g_89e8f0 = FPU::Chop_Divide(0x1p+0, g_89e908);
 
 // 0x89e910 = ftol(((Math::tan(([0x89e898]=1.5707963267948966 - [0x89e8c0]=1.0471975511965976)) * [0x89e8b8]) * 0.5))
 // gamemd 0x48bd40
-int g_89e910 = FPU::Ftol((Math::tan(g_89e898 - g_89e8c0) * g_89e8b8) * 0x1p-1);
+int g_89e910 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89e898, g_89e8c0)), g_89e8b8), 0x1p-1));
 
 // 0x89e8c8 = Math::atan(((double)[0x89e910] * 0.00390625))
 // gamemd 0x48bd80
-double g_89e8c8 = Math::atan(static_cast<double>(g_89e910) * 0x1p-8);
+double g_89e8c8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89e910), 0x1p-8));
 
 // 0x89e8e0 = Math::atan(((double)([0x89e910] + [0x89e910]) / [0x89e8b8]))
 // gamemd 0x48bdb0
-double g_89e8e0 = Math::atan(static_cast<double>(g_89e910 + g_89e910) / g_89e8b8);
+double g_89e8e0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89e910 + g_89e910), g_89e8b8));
 
 // 0x89e904 = ftol(((double)([0x89e910] * 4) + 0.5))
 // gamemd 0x48bde0
-int g_89e904 = FPU::Ftol(static_cast<double>(g_89e910 * 4) + 0x1p-1);
+int g_89e904 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89e910 * 4), 0x1p-1));
 
 // 0x89e948 = Math::sqrt(131072.0)
 // gamemd 0x48c6b0
@@ -1297,27 +1297,27 @@ double g_89e948 = Math::sqrt(0x1p+17);
 
 // 0x89e9a0 = ([0x89e948] / 60.0)
 // gamemd 0x48c6e0
-double g_89e9a0 = g_89e948 / 0x1.ep+5;
+double g_89e9a0 = FPU::Chop_Divide(g_89e948, 0x1.ep+5);
 
 // 0x89e988 = (1.0 / [0x89e9a0])
 // gamemd 0x48c700
-double g_89e988 = 0x1p+0 / g_89e9a0;
+double g_89e988 = FPU::Chop_Divide(0x1p+0, g_89e9a0);
 
 // 0x89e9a8 = ftol(((Math::tan(([0x89e918]=1.5707963267948966 - [0x89e958]=1.0471975511965976)) * [0x89e948]) * 0.5))
 // gamemd 0x48c780
-int g_89e9a8 = FPU::Ftol((Math::tan(g_89e918 - g_89e958) * g_89e948) * 0x1p-1);
+int g_89e9a8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89e918, g_89e958)), g_89e948), 0x1p-1));
 
 // 0x89e960 = Math::atan(((double)[0x89e9a8] * 0.00390625))
 // gamemd 0x48c7c0
-double g_89e960 = Math::atan(static_cast<double>(g_89e9a8) * 0x1p-8);
+double g_89e960 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89e9a8), 0x1p-8));
 
 // 0x89e978 = Math::atan(((double)([0x89e9a8] + [0x89e9a8]) / [0x89e948]))
 // gamemd 0x48c7f0
-double g_89e978 = Math::atan(static_cast<double>(g_89e9a8 + g_89e9a8) / g_89e948);
+double g_89e978 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89e9a8 + g_89e9a8), g_89e948));
 
 // 0x89e99c = ftol(((double)([0x89e9a8] * 4) + 0.5))
 // gamemd 0x48c820
-int g_89e99c = FPU::Ftol(static_cast<double>(g_89e9a8 * 4) + 0x1p-1);
+int g_89e99c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89e9a8 * 4), 0x1p-1));
 
 // 0x89e9d8 = Math::sqrt(131072.0)
 // gamemd 0x48e290
@@ -1325,27 +1325,27 @@ double g_89e9d8 = Math::sqrt(0x1p+17);
 
 // 0x89ec18 = ([0x89e9d8] / 60.0)
 // gamemd 0x48e2c0
-double g_89ec18 = g_89e9d8 / 0x1.ep+5;
+double g_89ec18 = FPU::Chop_Divide(g_89e9d8, 0x1.ep+5);
 
 // 0x89ec00 = (1.0 / [0x89ec18])
 // gamemd 0x48e2e0
-double g_89ec00 = 0x1p+0 / g_89ec18;
+double g_89ec00 = FPU::Chop_Divide(0x1p+0, g_89ec18);
 
 // 0x89ec20 = ftol(((Math::tan(([0x89e9b8]=1.5707963267948966 - [0x89e9e0]=1.0471975511965976)) * [0x89e9d8]) * 0.5))
 // gamemd 0x48e360
-int g_89ec20 = FPU::Ftol((Math::tan(g_89e9b8 - g_89e9e0) * g_89e9d8) * 0x1p-1);
+int g_89ec20 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89e9b8, g_89e9e0)), g_89e9d8), 0x1p-1));
 
 // 0x89e9e8 = Math::atan(((double)[0x89ec20] * 0.00390625))
 // gamemd 0x48e3a0
-double g_89e9e8 = Math::atan(static_cast<double>(g_89ec20) * 0x1p-8);
+double g_89e9e8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89ec20), 0x1p-8));
 
 // 0x89ebf0 = Math::atan(((double)([0x89ec20] + [0x89ec20]) / [0x89e9d8]))
 // gamemd 0x48e3d0
-double g_89ebf0 = Math::atan(static_cast<double>(g_89ec20 + g_89ec20) / g_89e9d8);
+double g_89ebf0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89ec20 + g_89ec20), g_89e9d8));
 
 // 0x89ec14 = ftol(((double)([0x89ec20] * 4) + 0.5))
 // gamemd 0x48e400
-int g_89ec14 = FPU::Ftol(static_cast<double>(g_89ec20 * 4) + 0x1p-1);
+int g_89ec14 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89ec20 * 4), 0x1p-1));
 
 // 0x89f5a0 = Math::sqrt(131072.0)
 // gamemd 0x49b180
@@ -1353,27 +1353,27 @@ double g_89f5a0 = Math::sqrt(0x1p+17);
 
 // 0x89f670 = ([0x89f5a0] / 60.0)
 // gamemd 0x49b1b0
-double g_89f670 = g_89f5a0 / 0x1.ep+5;
+double g_89f670 = FPU::Chop_Divide(g_89f5a0, 0x1.ep+5);
 
 // 0x89f658 = (1.0 / [0x89f670])
 // gamemd 0x49b1d0
-double g_89f658 = 0x1p+0 / g_89f670;
+double g_89f658 = FPU::Chop_Divide(0x1p+0, g_89f670);
 
 // 0x89f678 = ftol(((Math::tan(([0x89f580]=1.5707963267948966 - [0x89f5a8]=1.0471975511965976)) * [0x89f5a0]) * 0.5))
 // gamemd 0x49b250
-int g_89f678 = FPU::Ftol((Math::tan(g_89f580 - g_89f5a8) * g_89f5a0) * 0x1p-1);
+int g_89f678 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89f580, g_89f5a8)), g_89f5a0), 0x1p-1));
 
 // 0x89f5b0 = Math::atan(((double)[0x89f678] * 0.00390625))
 // gamemd 0x49b290
-double g_89f5b0 = Math::atan(static_cast<double>(g_89f678) * 0x1p-8);
+double g_89f5b0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89f678), 0x1p-8));
 
 // 0x89f5c8 = Math::atan(((double)([0x89f678] + [0x89f678]) / [0x89f5a0]))
 // gamemd 0x49b2c0
-double g_89f5c8 = Math::atan(static_cast<double>(g_89f678 + g_89f678) / g_89f5a0);
+double g_89f5c8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89f678 + g_89f678), g_89f5a0));
 
 // 0x89f66c = ftol(((double)([0x89f678] * 4) + 0.5))
 // gamemd 0x49b2f0
-int g_89f66c = FPU::Ftol(static_cast<double>(g_89f678 * 4) + 0x1p-1);
+int g_89f66c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89f678 * 4), 0x1p-1));
 
 // 0x89f6c0 = Math::sqrt(131072.0)
 // gamemd 0x49f0e0
@@ -1381,27 +1381,27 @@ double g_89f6c0 = Math::sqrt(0x1p+17);
 
 // 0x89f750 = ([0x89f6c0] / 60.0)
 // gamemd 0x49f110
-double g_89f750 = g_89f6c0 / 0x1.ep+5;
+double g_89f750 = FPU::Chop_Divide(g_89f6c0, 0x1.ep+5);
 
 // 0x89f738 = (1.0 / [0x89f750])
 // gamemd 0x49f130
-double g_89f738 = 0x1p+0 / g_89f750;
+double g_89f738 = FPU::Chop_Divide(0x1p+0, g_89f750);
 
 // 0x89f758 = ftol(((Math::tan(([0x89f680]=1.5707963267948966 - [0x89f6c8]=1.0471975511965976)) * [0x89f6c0]) * 0.5))
 // gamemd 0x49f1b0
-int g_89f758 = FPU::Ftol((Math::tan(g_89f680 - g_89f6c8) * g_89f6c0) * 0x1p-1);
+int g_89f758 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89f680, g_89f6c8)), g_89f6c0), 0x1p-1));
 
 // 0x89f6d0 = Math::atan(((double)[0x89f758] * 0.00390625))
 // gamemd 0x49f1f0
-double g_89f6d0 = Math::atan(static_cast<double>(g_89f758) * 0x1p-8);
+double g_89f6d0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89f758), 0x1p-8));
 
 // 0x89f728 = Math::atan(((double)([0x89f758] + [0x89f758]) / [0x89f6c0]))
 // gamemd 0x49f220
-double g_89f728 = Math::atan(static_cast<double>(g_89f758 + g_89f758) / g_89f6c0);
+double g_89f728 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89f758 + g_89f758), g_89f6c0));
 
 // 0x89f74c = ftol(((double)([0x89f758] * 4) + 0.5))
 // gamemd 0x49f250
-int g_89f74c = FPU::Ftol(static_cast<double>(g_89f758 * 4) + 0x1p-1);
+int g_89f74c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89f758 * 4), 0x1p-1));
 
 // 0x89f780 = Math::sqrt(131072.0)
 // gamemd 0x49fd50
@@ -1409,27 +1409,27 @@ double g_89f780 = Math::sqrt(0x1p+17);
 
 // 0x89f7d0 = ([0x89f780] / 60.0)
 // gamemd 0x49fd80
-double g_89f7d0 = g_89f780 / 0x1.ep+5;
+double g_89f7d0 = FPU::Chop_Divide(g_89f780, 0x1.ep+5);
 
 // 0x89f7b8 = (1.0 / [0x89f7d0])
 // gamemd 0x49fda0
-double g_89f7b8 = 0x1p+0 / g_89f7d0;
+double g_89f7b8 = FPU::Chop_Divide(0x1p+0, g_89f7d0);
 
 // 0x89f7d8 = ftol(((Math::tan(([0x89f760]=1.5707963267948966 - [0x89f788]=1.0471975511965976)) * [0x89f780]) * 0.5))
 // gamemd 0x49fe20
-int g_89f7d8 = FPU::Ftol((Math::tan(g_89f760 - g_89f788) * g_89f780) * 0x1p-1);
+int g_89f7d8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89f760, g_89f788)), g_89f780), 0x1p-1));
 
 // 0x89f790 = Math::atan(((double)[0x89f7d8] * 0.00390625))
 // gamemd 0x49fe60
-double g_89f790 = Math::atan(static_cast<double>(g_89f7d8) * 0x1p-8);
+double g_89f790 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89f7d8), 0x1p-8));
 
 // 0x89f7a8 = Math::atan(((double)([0x89f7d8] + [0x89f7d8]) / [0x89f780]))
 // gamemd 0x49fe90
-double g_89f7a8 = Math::atan(static_cast<double>(g_89f7d8 + g_89f7d8) / g_89f780);
+double g_89f7a8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89f7d8 + g_89f7d8), g_89f780));
 
 // 0x89f7cc = ftol(((double)([0x89f7d8] * 4) + 0.5))
 // gamemd 0x49fec0
-int g_89f7cc = FPU::Ftol(static_cast<double>(g_89f7d8 * 4) + 0x1p-1);
+int g_89f7cc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89f7d8 * 4), 0x1p-1));
 
 // 0x89f800 = Math::sqrt(131072.0)
 // gamemd 0x4a1560
@@ -1437,27 +1437,27 @@ double g_89f800 = Math::sqrt(0x1p+17);
 
 // 0x89f850 = ([0x89f800] / 60.0)
 // gamemd 0x4a1590
-double g_89f850 = g_89f800 / 0x1.ep+5;
+double g_89f850 = FPU::Chop_Divide(g_89f800, 0x1.ep+5);
 
 // 0x89f838 = (1.0 / [0x89f850])
 // gamemd 0x4a15b0
-double g_89f838 = 0x1p+0 / g_89f850;
+double g_89f838 = FPU::Chop_Divide(0x1p+0, g_89f850);
 
 // 0x89f858 = ftol(((Math::tan(([0x89f7e0]=1.5707963267948966 - [0x89f808]=1.0471975511965976)) * [0x89f800]) * 0.5))
 // gamemd 0x4a1630
-int g_89f858 = FPU::Ftol((Math::tan(g_89f7e0 - g_89f808) * g_89f800) * 0x1p-1);
+int g_89f858 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89f7e0, g_89f808)), g_89f800), 0x1p-1));
 
 // 0x89f810 = Math::atan(((double)[0x89f858] * 0.00390625))
 // gamemd 0x4a1670
-double g_89f810 = Math::atan(static_cast<double>(g_89f858) * 0x1p-8);
+double g_89f810 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89f858), 0x1p-8));
 
 // 0x89f828 = Math::atan(((double)([0x89f858] + [0x89f858]) / [0x89f800]))
 // gamemd 0x4a16a0
-double g_89f828 = Math::atan(static_cast<double>(g_89f858 + g_89f858) / g_89f800);
+double g_89f828 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89f858 + g_89f858), g_89f800));
 
 // 0x89f84c = ftol(((double)([0x89f858] * 4) + 0.5))
 // gamemd 0x4a16d0
-int g_89f84c = FPU::Ftol(static_cast<double>(g_89f858 * 4) + 0x1p-1);
+int g_89f84c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89f858 * 4), 0x1p-1));
 
 // 0x89f900 = Math::sqrt(131072.0)
 // gamemd 0x4a2160
@@ -1465,27 +1465,27 @@ double g_89f900 = Math::sqrt(0x1p+17);
 
 // 0x89f950 = ([0x89f900] / 60.0)
 // gamemd 0x4a2190
-double g_89f950 = g_89f900 / 0x1.ep+5;
+double g_89f950 = FPU::Chop_Divide(g_89f900, 0x1.ep+5);
 
 // 0x89f938 = (1.0 / [0x89f950])
 // gamemd 0x4a21b0
-double g_89f938 = 0x1p+0 / g_89f950;
+double g_89f938 = FPU::Chop_Divide(0x1p+0, g_89f950);
 
 // 0x89f958 = ftol(((Math::tan(([0x89f8e0]=1.5707963267948966 - [0x89f908]=1.0471975511965976)) * [0x89f900]) * 0.5))
 // gamemd 0x4a2230
-int g_89f958 = FPU::Ftol((Math::tan(g_89f8e0 - g_89f908) * g_89f900) * 0x1p-1);
+int g_89f958 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_89f8e0, g_89f908)), g_89f900), 0x1p-1));
 
 // 0x89f910 = Math::atan(((double)[0x89f958] * 0.00390625))
 // gamemd 0x4a2270
-double g_89f910 = Math::atan(static_cast<double>(g_89f958) * 0x1p-8);
+double g_89f910 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_89f958), 0x1p-8));
 
 // 0x89f928 = Math::atan(((double)([0x89f958] + [0x89f958]) / [0x89f900]))
 // gamemd 0x4a22a0
-double g_89f928 = Math::atan(static_cast<double>(g_89f958 + g_89f958) / g_89f900);
+double g_89f928 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_89f958 + g_89f958), g_89f900));
 
 // 0x89f94c = ftol(((double)([0x89f958] * 4) + 0.5))
 // gamemd 0x4a22d0
-int g_89f94c = FPU::Ftol(static_cast<double>(g_89f958 * 4) + 0x1p-1);
+int g_89f94c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_89f958 * 4), 0x1p-1));
 
 // 0x8a00d8 = Math::sqrt(131072.0)
 // gamemd 0x4a4ea0
@@ -1493,27 +1493,27 @@ double g_8a00d8 = Math::sqrt(0x1p+17);
 
 // 0x8a0128 = ([0x8a00d8] / 60.0)
 // gamemd 0x4a4ed0
-double g_8a0128 = g_8a00d8 / 0x1.ep+5;
+double g_8a0128 = FPU::Chop_Divide(g_8a00d8, 0x1.ep+5);
 
 // 0x8a0110 = (1.0 / [0x8a0128])
 // gamemd 0x4a4ef0
-double g_8a0110 = 0x1p+0 / g_8a0128;
+double g_8a0110 = FPU::Chop_Divide(0x1p+0, g_8a0128);
 
 // 0x8a0130 = ftol(((Math::tan(([0x8a00b8]=1.5707963267948966 - [0x8a00e0]=1.0471975511965976)) * [0x8a00d8]) * 0.5))
 // gamemd 0x4a4f70
-int g_8a0130 = FPU::Ftol((Math::tan(g_8a00b8 - g_8a00e0) * g_8a00d8) * 0x1p-1);
+int g_8a0130 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8a00b8, g_8a00e0)), g_8a00d8), 0x1p-1));
 
 // 0x8a00e8 = Math::atan(((double)[0x8a0130] * 0.00390625))
 // gamemd 0x4a4fb0
-double g_8a00e8 = Math::atan(static_cast<double>(g_8a0130) * 0x1p-8);
+double g_8a00e8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8a0130), 0x1p-8));
 
 // 0x8a0100 = Math::atan(((double)([0x8a0130] + [0x8a0130]) / [0x8a00d8]))
 // gamemd 0x4a4fe0
-double g_8a0100 = Math::atan(static_cast<double>(g_8a0130 + g_8a0130) / g_8a00d8);
+double g_8a0100 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8a0130 + g_8a0130), g_8a00d8));
 
 // 0x8a0124 = ftol(((double)([0x8a0130] * 4) + 0.5))
 // gamemd 0x4a5010
-int g_8a0124 = FPU::Ftol(static_cast<double>(g_8a0130 * 4) + 0x1p-1);
+int g_8a0124 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8a0130 * 4), 0x1p-1));
 
 // 0x8a0238 = Math::sqrt(131072.0)
 // gamemd 0x4a6a60
@@ -1521,27 +1521,27 @@ double g_8a0238 = Math::sqrt(0x1p+17);
 
 // 0x8a0288 = ([0x8a0238] / 60.0)
 // gamemd 0x4a6a90
-double g_8a0288 = g_8a0238 / 0x1.ep+5;
+double g_8a0288 = FPU::Chop_Divide(g_8a0238, 0x1.ep+5);
 
 // 0x8a0270 = (1.0 / [0x8a0288])
 // gamemd 0x4a6ab0
-double g_8a0270 = 0x1p+0 / g_8a0288;
+double g_8a0270 = FPU::Chop_Divide(0x1p+0, g_8a0288);
 
 // 0x8a0290 = ftol(((Math::tan(([0x8a0200]=1.5707963267948966 - [0x8a0240]=1.0471975511965976)) * [0x8a0238]) * 0.5))
 // gamemd 0x4a6b30
-int g_8a0290 = FPU::Ftol((Math::tan(g_8a0200 - g_8a0240) * g_8a0238) * 0x1p-1);
+int g_8a0290 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8a0200, g_8a0240)), g_8a0238), 0x1p-1));
 
 // 0x8a0248 = Math::atan(((double)[0x8a0290] * 0.00390625))
 // gamemd 0x4a6b70
-double g_8a0248 = Math::atan(static_cast<double>(g_8a0290) * 0x1p-8);
+double g_8a0248 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8a0290), 0x1p-8));
 
 // 0x8a0260 = Math::atan(((double)([0x8a0290] + [0x8a0290]) / [0x8a0238]))
 // gamemd 0x4a6ba0
-double g_8a0260 = Math::atan(static_cast<double>(g_8a0290 + g_8a0290) / g_8a0238);
+double g_8a0260 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8a0290 + g_8a0290), g_8a0238));
 
 // 0x8a0284 = ftol(((double)([0x8a0290] * 4) + 0.5))
 // gamemd 0x4a6bd0
-int g_8a0284 = FPU::Ftol(static_cast<double>(g_8a0290 * 4) + 0x1p-1);
+int g_8a0284 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8a0290 * 4), 0x1p-1));
 
 // 0x8a0180 DiskLaserClass::DrawCoords = ftol((Math::cos(4.71238898038469) * 240.0))
 // 0x8a0184 = ftol((Math::sin(4.71238898038469) * 240.0))
@@ -1557,57 +1557,57 @@ int g_8a0284 = FPU::Ftol(static_cast<double>(g_8a0290 * 4) + 0x1p-1);
 // 0x8a01ac = ftol((Math::sin(0.3839724354387525) * 240.0))
 // 0x8a01b0 = ftol((Math::cos(0.7853981633974483) * 240.0))
 // 0x8a01b4 = ftol((Math::sin(0.7853981633974483) * 240.0))
-// 0x8a01b8 = ftol((Math::cos(1.1693705988362009) * 240.0))
-// 0x8a01bc = ftol((Math::sin(1.1693705988362009) * 240.0))
+// 0x8a01b8 = ftol((Math::cos(1.1693705988362006) * 240.0))
+// 0x8a01bc = ftol((Math::sin(1.1693705988362006) * 240.0))
 // 0x8a01c0 = ftol((Math::cos(1.5707963267948966) * 240.0))
 // 0x8a01c4 = ftol((Math::sin(1.5707963267948966) * 240.0))
-// 0x8a01c8 = ftol((Math::cos(1.9547687622336491) * 240.0))
-// 0x8a01cc = ftol((Math::sin(1.9547687622336491) * 240.0))
+// 0x8a01c8 = ftol((Math::cos(1.954768762233649) * 240.0))
+// 0x8a01cc = ftol((Math::sin(1.954768762233649) * 240.0))
 // 0x8a01d0 = ftol((Math::cos(2.356194490192345) * 240.0))
 // 0x8a01d4 = ftol((Math::sin(2.356194490192345) * 240.0))
-// 0x8a01d8 = ftol((Math::cos(2.7401669256310974) * 240.0))
-// 0x8a01dc = ftol((Math::sin(2.7401669256310974) * 240.0))
+// 0x8a01d8 = ftol((Math::cos(2.740166925631097) * 240.0))
+// 0x8a01dc = ftol((Math::sin(2.740166925631097) * 240.0))
 // 0x8a01e0 = ftol((Math::cos(3.141592653589793) * 240.0))
 // 0x8a01e4 = ftol((Math::sin(3.141592653589793) * 240.0))
-// 0x8a01e8 = ftol((Math::cos(3.5255650890285457) * 240.0))
-// 0x8a01ec = ftol((Math::sin(3.5255650890285457) * 240.0))
+// 0x8a01e8 = ftol((Math::cos(3.5255650890285453) * 240.0))
+// 0x8a01ec = ftol((Math::sin(3.5255650890285453) * 240.0))
 // 0x8a01f0 = ftol((Math::cos(4.101523742186674) * 240.0))
 // 0x8a01f4 = ftol((Math::sin(4.101523742186674) * 240.0))
 // 0x8a01fc = ftol((Math::sin(4.485496177625427) * 240.0))
 // 0x8a01f8 = ftol((Math::cos(4.485496177625427) * 240.0))
 // gamemd 0x4a6cf0
-int DiskLaserClass_DrawCoords = FPU::Ftol(Math::cos(0x1.2d97c7f3321d2p+2) * 0x1.ep+7);
-int g_8a0184 = FPU::Ftol(Math::sin(0x1.2d97c7f3321d2p+2) * 0x1.ep+7);
-int g_8a0188 = FPU::Ftol(Math::cos(0x1.462ac91263b55p+2) * 0x1.ep+7);
-int g_8a018c = FPU::Ftol(Math::sin(0x1.462ac91263b55p+2) * 0x1.ep+7);
-int g_8a0190 = FPU::Ftol(Math::cos(0x1.5fdbbe9bba775p+2) * 0x1.ep+7);
-int g_8a0194 = FPU::Ftol(Math::sin(0x1.5fdbbe9bba775p+2) * 0x1.ep+7);
-int g_8a0198 = FPU::Ftol(Math::cos(0x1.786ebfbaec0f8p+2) * 0x1.ep+7);
-int g_8a019c = FPU::Ftol(Math::sin(0x1.786ebfbaec0f8p+2) * 0x1.ep+7);
-int g_8a01a0 = FPU::Ftol(Math::cos(0x0p+0) * 0x1.ep+7);
-int g_8a01a4 = FPU::Ftol(Math::sin(0x0p+0) * 0x1.ep+7);
-int g_8a01a8 = FPU::Ftol(Math::cos(0x1.893011f31982ep-2) * 0x1.ep+7);
-int g_8a01ac = FPU::Ftol(Math::sin(0x1.893011f31982ep-2) * 0x1.ep+7);
-int g_8a01b0 = FPU::Ftol(Math::cos(0x1.921fb54442d18p-1) * 0x1.ep+7);
-int g_8a01b4 = FPU::Ftol(Math::sin(0x1.921fb54442d18p-1) * 0x1.ep+7);
-int g_8a01b8 = FPU::Ftol(Math::cos(0x1.2b5bdf1ee7c98p+0) * 0x1.ep+7);
-int g_8a01bc = FPU::Ftol(Math::sin(0x1.2b5bdf1ee7c98p+0) * 0x1.ep+7);
-int g_8a01c0 = FPU::Ftol(Math::cos(0x1.921fb54442d18p+0) * 0x1.ep+7);
-int g_8a01c4 = FPU::Ftol(Math::sin(0x1.921fb54442d18p+0) * 0x1.ep+7);
-int g_8a01c8 = FPU::Ftol(Math::cos(0x1.f46bb9c109324p+0) * 0x1.ep+7);
-int g_8a01cc = FPU::Ftol(Math::sin(0x1.f46bb9c109324p+0) * 0x1.ep+7);
-int g_8a01d0 = FPU::Ftol(Math::cos(0x1.2d97c7f3321d2p+1) * 0x1.ep+7);
-int g_8a01d4 = FPU::Ftol(Math::sin(0x1.2d97c7f3321d2p+1) * 0x1.ep+7);
-int g_8a01d8 = FPU::Ftol(Math::cos(0x1.5ebdca31954d8p+1) * 0x1.ep+7);
-int g_8a01dc = FPU::Ftol(Math::sin(0x1.5ebdca31954d8p+1) * 0x1.ep+7);
-int g_8a01e0 = FPU::Ftol(Math::cos(0x1.921fb54442d18p+1) * 0x1.ep+7);
-int g_8a01e4 = FPU::Ftol(Math::sin(0x1.921fb54442d18p+1) * 0x1.ep+7);
-int g_8a01e8 = FPU::Ftol(Math::cos(0x1.c345b782a601ep+1) * 0x1.ep+7);
-int g_8a01ec = FPU::Ftol(Math::sin(0x1.c345b782a601ep+1) * 0x1.ep+7);
-int g_8a01f0 = FPU::Ftol(Math::cos(0x1.067f5d701d653p+2) * 0x1.ep+7);
-int g_8a01f4 = FPU::Ftol(Math::sin(0x1.067f5d701d653p+2) * 0x1.ep+7);
-int g_8a01fc = FPU::Ftol(Math::sin(0x1.1f125e8f4efd6p+2) * 0x1.ep+7);
-int g_8a01f8 = FPU::Ftol(Math::cos(0x1.1f125e8f4efd6p+2) * 0x1.ep+7);
+int DiskLaserClass_DrawCoords = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x1.2d97c7f3321d2p+2), 0x1.ep+7));
+int g_8a0184 = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x1.2d97c7f3321d2p+2), 0x1.ep+7));
+int g_8a0188 = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x1.462ac91263b55p+2), 0x1.ep+7));
+int g_8a018c = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x1.462ac91263b55p+2), 0x1.ep+7));
+int g_8a0190 = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x1.5fdbbe9bba775p+2), 0x1.ep+7));
+int g_8a0194 = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x1.5fdbbe9bba775p+2), 0x1.ep+7));
+int g_8a0198 = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x1.786ebfbaec0f8p+2), 0x1.ep+7));
+int g_8a019c = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x1.786ebfbaec0f8p+2), 0x1.ep+7));
+int g_8a01a0 = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x0p+0), 0x1.ep+7));
+int g_8a01a4 = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x0p+0), 0x1.ep+7));
+int g_8a01a8 = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x1.893011f31982ep-2), 0x1.ep+7));
+int g_8a01ac = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x1.893011f31982ep-2), 0x1.ep+7));
+int g_8a01b0 = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x1.921fb54442d18p-1), 0x1.ep+7));
+int g_8a01b4 = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x1.921fb54442d18p-1), 0x1.ep+7));
+int g_8a01b8 = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x1.2b5bdf1ee7c97p+0), 0x1.ep+7));
+int g_8a01bc = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x1.2b5bdf1ee7c97p+0), 0x1.ep+7));
+int g_8a01c0 = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x1.921fb54442d18p+0), 0x1.ep+7));
+int g_8a01c4 = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x1.921fb54442d18p+0), 0x1.ep+7));
+int g_8a01c8 = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x1.f46bb9c109323p+0), 0x1.ep+7));
+int g_8a01cc = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x1.f46bb9c109323p+0), 0x1.ep+7));
+int g_8a01d0 = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x1.2d97c7f3321d2p+1), 0x1.ep+7));
+int g_8a01d4 = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x1.2d97c7f3321d2p+1), 0x1.ep+7));
+int g_8a01d8 = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x1.5ebdca31954d7p+1), 0x1.ep+7));
+int g_8a01dc = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x1.5ebdca31954d7p+1), 0x1.ep+7));
+int g_8a01e0 = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x1.921fb54442d18p+1), 0x1.ep+7));
+int g_8a01e4 = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x1.921fb54442d18p+1), 0x1.ep+7));
+int g_8a01e8 = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x1.c345b782a601dp+1), 0x1.ep+7));
+int g_8a01ec = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x1.c345b782a601dp+1), 0x1.ep+7));
+int g_8a01f0 = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x1.067f5d701d653p+2), 0x1.ep+7));
+int g_8a01f4 = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x1.067f5d701d653p+2), 0x1.ep+7));
+int g_8a01fc = FPU::Ftol(FPU::Chop_Multiply(Math::sin(0x1.1f125e8f4efd6p+2), 0x1.ep+7));
+int g_8a01f8 = FPU::Ftol(FPU::Chop_Multiply(Math::cos(0x1.1f125e8f4efd6p+2), 0x1.ep+7));
 
 // 0x8a0400 = Math::sqrt(131072.0)
 // gamemd 0x4a8440
@@ -1615,27 +1615,27 @@ double g_8a0400 = Math::sqrt(0x1p+17);
 
 // 0x8a0738 = ([0x8a0400] / 60.0)
 // gamemd 0x4a8470
-double g_8a0738 = g_8a0400 / 0x1.ep+5;
+double g_8a0738 = FPU::Chop_Divide(g_8a0400, 0x1.ep+5);
 
 // 0x8a0628 = (1.0 / [0x8a0738])
 // gamemd 0x4a8490
-double g_8a0628 = 0x1p+0 / g_8a0738;
+double g_8a0628 = FPU::Chop_Divide(0x1p+0, g_8a0738);
 
 // 0x8a0740 = ftol(((Math::tan(([0x8a03d8]=1.5707963267948966 - [0x8a0408]=1.0471975511965976)) * [0x8a0400]) * 0.5))
 // gamemd 0x4a8510
-int g_8a0740 = FPU::Ftol((Math::tan(g_8a03d8 - g_8a0408) * g_8a0400) * 0x1p-1);
+int g_8a0740 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8a03d8, g_8a0408)), g_8a0400), 0x1p-1));
 
 // 0x8a0410 = Math::atan(((double)[0x8a0740] * 0.00390625))
 // gamemd 0x4a8550
-double g_8a0410 = Math::atan(static_cast<double>(g_8a0740) * 0x1p-8);
+double g_8a0410 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8a0740), 0x1p-8));
 
 // 0x8a0610 = Math::atan(((double)([0x8a0740] + [0x8a0740]) / [0x8a0400]))
 // gamemd 0x4a8580
-double g_8a0610 = Math::atan(static_cast<double>(g_8a0740 + g_8a0740) / g_8a0400);
+double g_8a0610 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8a0740 + g_8a0740), g_8a0400));
 
 // 0x8a0730 = ftol(((double)([0x8a0740] * 4) + 0.5))
 // gamemd 0x4a85b0
-int g_8a0730 = FPU::Ftol(static_cast<double>(g_8a0740 * 4) + 0x1p-1);
+int g_8a0730 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8a0740 * 4), 0x1p-1));
 
 // 0x8a0778 = Math::sqrt(131072.0)
 // gamemd 0x4af330
@@ -1643,27 +1643,27 @@ double g_8a0778 = Math::sqrt(0x1p+17);
 
 // 0x8a07c8 = ([0x8a0778] / 60.0)
 // gamemd 0x4af360
-double g_8a07c8 = g_8a0778 / 0x1.ep+5;
+double g_8a07c8 = FPU::Chop_Divide(g_8a0778, 0x1.ep+5);
 
 // 0x8a07b0 = (1.0 / [0x8a07c8])
 // gamemd 0x4af380
-double g_8a07b0 = 0x1p+0 / g_8a07c8;
+double g_8a07b0 = FPU::Chop_Divide(0x1p+0, g_8a07c8);
 
 // 0x8a07d0 = ftol(((Math::tan(([0x8a0758]=1.5707963267948966 - [0x8a0780]=1.0471975511965976)) * [0x8a0778]) * 0.5))
 // gamemd 0x4af400
-int g_8a07d0 = FPU::Ftol((Math::tan(g_8a0758 - g_8a0780) * g_8a0778) * 0x1p-1);
+int g_8a07d0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8a0758, g_8a0780)), g_8a0778), 0x1p-1));
 
 // 0x8a0788 = Math::atan(((double)[0x8a07d0] * 0.00390625))
 // gamemd 0x4af440
-double g_8a0788 = Math::atan(static_cast<double>(g_8a07d0) * 0x1p-8);
+double g_8a0788 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8a07d0), 0x1p-8));
 
 // 0x8a07a0 = Math::atan(((double)([0x8a07d0] + [0x8a07d0]) / [0x8a0778]))
 // gamemd 0x4af470
-double g_8a07a0 = Math::atan(static_cast<double>(g_8a07d0 + g_8a07d0) / g_8a0778);
+double g_8a07a0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8a07d0 + g_8a07d0), g_8a0778));
 
 // 0x8a07c4 = ftol(((double)([0x8a07d0] * 4) + 0.5))
 // gamemd 0x4af4a0
-int g_8a07c4 = FPU::Ftol(static_cast<double>(g_8a07d0 * 4) + 0x1p-1);
+int g_8a07c4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8a07d0 * 4), 0x1p-1));
 
 // 0x8a0808 = Math::sqrt(131072.0)
 // gamemd 0x4b58a0
@@ -1671,27 +1671,27 @@ double g_8a0808 = Math::sqrt(0x1p+17);
 
 // 0x8a0858 = ([0x8a0808] / 60.0)
 // gamemd 0x4b58d0
-double g_8a0858 = g_8a0808 / 0x1.ep+5;
+double g_8a0858 = FPU::Chop_Divide(g_8a0808, 0x1.ep+5);
 
 // 0x8a0840 = (1.0 / [0x8a0858])
 // gamemd 0x4b58f0
-double g_8a0840 = 0x1p+0 / g_8a0858;
+double g_8a0840 = FPU::Chop_Divide(0x1p+0, g_8a0858);
 
 // 0x8a0860 = ftol(((Math::tan(([0x8a07e8]=1.5707963267948966 - [0x8a0810]=1.0471975511965976)) * [0x8a0808]) * 0.5))
 // gamemd 0x4b5970
-int g_8a0860 = FPU::Ftol((Math::tan(g_8a07e8 - g_8a0810) * g_8a0808) * 0x1p-1);
+int g_8a0860 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8a07e8, g_8a0810)), g_8a0808), 0x1p-1));
 
 // 0x8a0818 = Math::atan(((double)[0x8a0860] * 0.00390625))
 // gamemd 0x4b59b0
-double g_8a0818 = Math::atan(static_cast<double>(g_8a0860) * 0x1p-8);
+double g_8a0818 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8a0860), 0x1p-8));
 
 // 0x8a0830 = Math::atan(((double)([0x8a0860] + [0x8a0860]) / [0x8a0808]))
 // gamemd 0x4b59e0
-double g_8a0830 = Math::atan(static_cast<double>(g_8a0860 + g_8a0860) / g_8a0808);
+double g_8a0830 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8a0860 + g_8a0860), g_8a0808));
 
 // 0x8a0854 = ftol(((double)([0x8a0860] * 4) + 0.5))
 // gamemd 0x4b5a10
-int g_8a0854 = FPU::Ftol(static_cast<double>(g_8a0860 * 4) + 0x1p-1);
+int g_8a0854 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8a0860 * 4), 0x1p-1));
 
 // 0x8a08a8 = Math::sqrt(131072.0)
 // gamemd 0x4b67a0
@@ -1699,27 +1699,27 @@ double g_8a08a8 = Math::sqrt(0x1p+17);
 
 // 0x8a0918 = ([0x8a08a8] / 60.0)
 // gamemd 0x4b67d0
-double g_8a0918 = g_8a08a8 / 0x1.ep+5;
+double g_8a0918 = FPU::Chop_Divide(g_8a08a8, 0x1.ep+5);
 
 // 0x8a0900 = (1.0 / [0x8a0918])
 // gamemd 0x4b67f0
-double g_8a0900 = 0x1p+0 / g_8a0918;
+double g_8a0900 = FPU::Chop_Divide(0x1p+0, g_8a0918);
 
 // 0x8a0920 = ftol(((Math::tan(([0x8a0868]=1.5707963267948966 - [0x8a08b0]=1.0471975511965976)) * [0x8a08a8]) * 0.5))
 // gamemd 0x4b6870
-int g_8a0920 = FPU::Ftol((Math::tan(g_8a0868 - g_8a08b0) * g_8a08a8) * 0x1p-1);
+int g_8a0920 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8a0868, g_8a08b0)), g_8a08a8), 0x1p-1));
 
 // 0x8a08b8 = Math::atan(((double)[0x8a0920] * 0.00390625))
 // gamemd 0x4b68b0
-double g_8a08b8 = Math::atan(static_cast<double>(g_8a0920) * 0x1p-8);
+double g_8a08b8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8a0920), 0x1p-8));
 
 // 0x8a08f0 = Math::atan(((double)([0x8a0920] + [0x8a0920]) / [0x8a08a8]))
 // gamemd 0x4b68e0
-double g_8a08f0 = Math::atan(static_cast<double>(g_8a0920 + g_8a0920) / g_8a08a8);
+double g_8a08f0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8a0920 + g_8a0920), g_8a08a8));
 
 // 0x8a0914 = ftol(((double)([0x8a0920] * 4) + 0.5))
 // gamemd 0x4b6910
-int g_8a0914 = FPU::Ftol(static_cast<double>(g_8a0920 * 4) + 0x1p-1);
+int g_8a0914 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8a0920 * 4), 0x1p-1));
 
 // 0x8a0968 = Math::sqrt(131072.0)
 // gamemd 0x4ba3b0
@@ -1727,27 +1727,27 @@ double g_8a0968 = Math::sqrt(0x1p+17);
 
 // 0x8a0dc0 = ([0x8a0968] / 60.0)
 // gamemd 0x4ba3e0
-double g_8a0dc0 = g_8a0968 / 0x1.ep+5;
+double g_8a0dc0 = FPU::Chop_Divide(g_8a0968, 0x1.ep+5);
 
 // 0x8a0da8 = (1.0 / [0x8a0dc0])
 // gamemd 0x4ba400
-double g_8a0da8 = 0x1p+0 / g_8a0dc0;
+double g_8a0da8 = FPU::Chop_Divide(0x1p+0, g_8a0dc0);
 
 // 0x8a0dc8 = ftol(((Math::tan(([0x8a0928]=1.5707963267948966 - [0x8a0970]=1.0471975511965976)) * [0x8a0968]) * 0.5))
 // gamemd 0x4ba480
-int g_8a0dc8 = FPU::Ftol((Math::tan(g_8a0928 - g_8a0970) * g_8a0968) * 0x1p-1);
+int g_8a0dc8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8a0928, g_8a0970)), g_8a0968), 0x1p-1));
 
 // 0x8a0978 = Math::atan(((double)[0x8a0dc8] * 0.00390625))
 // gamemd 0x4ba4c0
-double g_8a0978 = Math::atan(static_cast<double>(g_8a0dc8) * 0x1p-8);
+double g_8a0978 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8a0dc8), 0x1p-8));
 
 // 0x8a0d98 = Math::atan(((double)([0x8a0dc8] + [0x8a0dc8]) / [0x8a0968]))
 // gamemd 0x4ba4f0
-double g_8a0d98 = Math::atan(static_cast<double>(g_8a0dc8 + g_8a0dc8) / g_8a0968);
+double g_8a0d98 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8a0dc8 + g_8a0dc8), g_8a0968));
 
 // 0x8a0dbc = ftol(((double)([0x8a0dc8] * 4) + 0.5))
 // gamemd 0x4ba520
-int g_8a0dbc = FPU::Ftol(static_cast<double>(g_8a0dc8 * 4) + 0x1p-1);
+int g_8a0dbc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8a0dc8 * 4), 0x1p-1));
 
 // 0x8a0e38 = Math::sqrt(131072.0)
 // gamemd 0x4c1b80
@@ -1755,27 +1755,27 @@ double g_8a0e38 = Math::sqrt(0x1p+17);
 
 // 0x8a0ea8 = ([0x8a0e38] / 60.0)
 // gamemd 0x4c1bb0
-double g_8a0ea8 = g_8a0e38 / 0x1.ep+5;
+double g_8a0ea8 = FPU::Chop_Divide(g_8a0e38, 0x1.ep+5);
 
 // 0x8a0e70 = (1.0 / [0x8a0ea8])
 // gamemd 0x4c1bd0
-double g_8a0e70 = 0x1p+0 / g_8a0ea8;
+double g_8a0e70 = FPU::Chop_Divide(0x1p+0, g_8a0ea8);
 
 // 0x8a0eb0 = ftol(((Math::tan(([0x8a0e18]=1.5707963267948966 - [0x8a0e40]=1.0471975511965976)) * [0x8a0e38]) * 0.5))
 // gamemd 0x4c1c50
-int g_8a0eb0 = FPU::Ftol((Math::tan(g_8a0e18 - g_8a0e40) * g_8a0e38) * 0x1p-1);
+int g_8a0eb0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8a0e18, g_8a0e40)), g_8a0e38), 0x1p-1));
 
 // 0x8a0e48 = Math::atan(((double)[0x8a0eb0] * 0.00390625))
 // gamemd 0x4c1c90
-double g_8a0e48 = Math::atan(static_cast<double>(g_8a0eb0) * 0x1p-8);
+double g_8a0e48 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8a0eb0), 0x1p-8));
 
 // 0x8a0e60 = Math::atan(((double)([0x8a0eb0] + [0x8a0eb0]) / [0x8a0e38]))
 // gamemd 0x4c1cc0
-double g_8a0e60 = Math::atan(static_cast<double>(g_8a0eb0 + g_8a0eb0) / g_8a0e38);
+double g_8a0e60 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8a0eb0 + g_8a0eb0), g_8a0e38));
 
 // 0x8a0ea0 = ftol(((double)([0x8a0eb0] * 4) + 0.5))
 // gamemd 0x4c1cf0
-int g_8a0ea0 = FPU::Ftol(static_cast<double>(g_8a0eb0 * 4) + 0x1p-1);
+int g_8a0ea0 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8a0eb0 * 4), 0x1p-1));
 
 // 0x8a0e88 EBolt::Array: DynamicVectorClass<EBolt *>()
 // gamemd 0x4c1d90
@@ -1788,27 +1788,27 @@ double g_8a0ee8 = Math::sqrt(0x1p+17);
 
 // 0x8a0f38 = ([0x8a0ee8] / 60.0)
 // gamemd 0x4c35d0
-double g_8a0f38 = g_8a0ee8 / 0x1.ep+5;
+double g_8a0f38 = FPU::Chop_Divide(g_8a0ee8, 0x1.ep+5);
 
 // 0x8a0f20 = (1.0 / [0x8a0f38])
 // gamemd 0x4c35f0
-double g_8a0f20 = 0x1p+0 / g_8a0f38;
+double g_8a0f20 = FPU::Chop_Divide(0x1p+0, g_8a0f38);
 
 // 0x8a0f40 = ftol(((Math::tan(([0x8a0ec8]=1.5707963267948966 - [0x8a0ef0]=1.0471975511965976)) * [0x8a0ee8]) * 0.5))
 // gamemd 0x4c3670
-int g_8a0f40 = FPU::Ftol((Math::tan(g_8a0ec8 - g_8a0ef0) * g_8a0ee8) * 0x1p-1);
+int g_8a0f40 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8a0ec8, g_8a0ef0)), g_8a0ee8), 0x1p-1));
 
 // 0x8a0ef8 = Math::atan(((double)[0x8a0f40] * 0.00390625))
 // gamemd 0x4c36b0
-double g_8a0ef8 = Math::atan(static_cast<double>(g_8a0f40) * 0x1p-8);
+double g_8a0ef8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8a0f40), 0x1p-8));
 
 // 0x8a0f10 = Math::atan(((double)([0x8a0f40] + [0x8a0f40]) / [0x8a0ee8]))
 // gamemd 0x4c36e0
-double g_8a0f10 = Math::atan(static_cast<double>(g_8a0f40 + g_8a0f40) / g_8a0ee8);
+double g_8a0f10 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8a0f40 + g_8a0f40), g_8a0ee8));
 
 // 0x8a0f34 = ftol(((double)([0x8a0f40] * 4) + 0.5))
 // gamemd 0x4c3710
-int g_8a0f34 = FPU::Ftol(static_cast<double>(g_8a0f40 * 4) + 0x1p-1);
+int g_8a0f34 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8a0f40 * 4), 0x1p-1));
 
 // 0x8a3798 = Math::sqrt(131072.0)
 // gamemd 0x4c4d00
@@ -1816,27 +1816,27 @@ double g_8a3798 = Math::sqrt(0x1p+17);
 
 // 0x8a3808 = ([0x8a3798] / 60.0)
 // gamemd 0x4c4d30
-double g_8a3808 = g_8a3798 / 0x1.ep+5;
+double g_8a3808 = FPU::Chop_Divide(g_8a3798, 0x1.ep+5);
 
 // 0x8a37f0 = (1.0 / [0x8a3808])
 // gamemd 0x4c4d50
-double g_8a37f0 = 0x1p+0 / g_8a3808;
+double g_8a37f0 = FPU::Chop_Divide(0x1p+0, g_8a3808);
 
 // 0x8a3810 = ftol(((Math::tan(([0x8a3788]=1.5707963267948966 - [0x8a37c0]=1.0471975511965976)) * [0x8a3798]) * 0.5))
 // gamemd 0x4c4dd0
-int g_8a3810 = FPU::Ftol((Math::tan(g_8a3788 - g_8a37c0) * g_8a3798) * 0x1p-1);
+int g_8a3810 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8a3788, g_8a37c0)), g_8a3798), 0x1p-1));
 
 // 0x8a37c8 = Math::atan(((double)[0x8a3810] * 0.00390625))
 // gamemd 0x4c4e10
-double g_8a37c8 = Math::atan(static_cast<double>(g_8a3810) * 0x1p-8);
+double g_8a37c8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8a3810), 0x1p-8));
 
 // 0x8a37e0 = Math::atan(((double)([0x8a3810] + [0x8a3810]) / [0x8a3798]))
 // gamemd 0x4c4e40
-double g_8a37e0 = Math::atan(static_cast<double>(g_8a3810 + g_8a3810) / g_8a3798);
+double g_8a37e0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8a3810 + g_8a3810), g_8a3798));
 
 // 0x8a3804 = ftol(((double)([0x8a3810] * 4) + 0.5))
 // gamemd 0x4c4e70
-int g_8a3804 = FPU::Ftol(static_cast<double>(g_8a3810 * 4) + 0x1p-1);
+int g_8a3804 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8a3810 * 4), 0x1p-1));
 
 // 0x8a3840 = Math::sqrt(131072.0)
 // gamemd 0x4c5000
@@ -1844,27 +1844,27 @@ double g_8a3840 = Math::sqrt(0x1p+17);
 
 // 0x8a38a8 = ([0x8a3840] / 60.0)
 // gamemd 0x4c5030
-double g_8a38a8 = g_8a3840 / 0x1.ep+5;
+double g_8a38a8 = FPU::Chop_Divide(g_8a3840, 0x1.ep+5);
 
 // 0x8a3890 = (1.0 / [0x8a38a8])
 // gamemd 0x4c5050
-double g_8a3890 = 0x1p+0 / g_8a38a8;
+double g_8a3890 = FPU::Chop_Divide(0x1p+0, g_8a38a8);
 
 // 0x8a38b0 = ftol(((Math::tan(([0x8a3820]=1.5707963267948966 - [0x8a3848]=1.0471975511965976)) * [0x8a3840]) * 0.5))
 // gamemd 0x4c50d0
-int g_8a38b0 = FPU::Ftol((Math::tan(g_8a3820 - g_8a3848) * g_8a3840) * 0x1p-1);
+int g_8a38b0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8a3820, g_8a3848)), g_8a3840), 0x1p-1));
 
 // 0x8a3850 = Math::atan(((double)[0x8a38b0] * 0.00390625))
 // gamemd 0x4c5110
-double g_8a3850 = Math::atan(static_cast<double>(g_8a38b0) * 0x1p-8);
+double g_8a3850 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8a38b0), 0x1p-8));
 
 // 0x8a3868 = Math::atan(((double)([0x8a38b0] + [0x8a38b0]) / [0x8a3840]))
 // gamemd 0x4c5140
-double g_8a3868 = Math::atan(static_cast<double>(g_8a38b0 + g_8a38b0) / g_8a3840);
+double g_8a3868 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8a38b0 + g_8a38b0), g_8a3840));
 
 // 0x8a38a4 = ftol(((double)([0x8a38b0] * 4) + 0.5))
 // gamemd 0x4c5170
-int g_8a38a4 = FPU::Ftol(static_cast<double>(g_8a38b0 * 4) + 0x1p-1);
+int g_8a38a4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8a38b0 * 4), 0x1p-1));
 
 // 0x8a38d8 = Math::sqrt(131072.0)
 // gamemd 0x4c5ee0
@@ -1872,27 +1872,27 @@ double g_8a38d8 = Math::sqrt(0x1p+17);
 
 // 0x8a3970 = ([0x8a38d8] / 60.0)
 // gamemd 0x4c5f10
-double g_8a3970 = g_8a38d8 / 0x1.ep+5;
+double g_8a3970 = FPU::Chop_Divide(g_8a38d8, 0x1.ep+5);
 
 // 0x8a3958 = (1.0 / [0x8a3970])
 // gamemd 0x4c5f30
-double g_8a3958 = 0x1p+0 / g_8a3970;
+double g_8a3958 = FPU::Chop_Divide(0x1p+0, g_8a3970);
 
 // 0x8a3978 = ftol(((Math::tan(([0x8a38b8]=1.5707963267948966 - [0x8a3928]=1.0471975511965976)) * [0x8a38d8]) * 0.5))
 // gamemd 0x4c5fb0
-int g_8a3978 = FPU::Ftol((Math::tan(g_8a38b8 - g_8a3928) * g_8a38d8) * 0x1p-1);
+int g_8a3978 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8a38b8, g_8a3928)), g_8a38d8), 0x1p-1));
 
 // 0x8a3930 = Math::atan(((double)[0x8a3978] * 0.00390625))
 // gamemd 0x4c5ff0
-double g_8a3930 = Math::atan(static_cast<double>(g_8a3978) * 0x1p-8);
+double g_8a3930 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8a3978), 0x1p-8));
 
 // 0x8a3948 = Math::atan(((double)([0x8a3978] + [0x8a3978]) / [0x8a38d8]))
 // gamemd 0x4c6020
-double g_8a3948 = Math::atan(static_cast<double>(g_8a3978 + g_8a3978) / g_8a38d8);
+double g_8a3948 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8a3978 + g_8a3978), g_8a38d8));
 
 // 0x8a396c = ftol(((double)([0x8a3978] * 4) + 0.5))
 // gamemd 0x4c6050
-int g_8a396c = FPU::Ftol(static_cast<double>(g_8a3978 * 4) + 0x1p-1);
+int g_8a396c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8a3978 * 4), 0x1p-1));
 
 // 0x8a39a0 = Math::sqrt(131072.0)
 // gamemd 0x4c6360
@@ -1900,27 +1900,27 @@ double g_8a39a0 = Math::sqrt(0x1p+17);
 
 // 0x8a39f0 = ([0x8a39a0] / 60.0)
 // gamemd 0x4c6390
-double g_8a39f0 = g_8a39a0 / 0x1.ep+5;
+double g_8a39f0 = FPU::Chop_Divide(g_8a39a0, 0x1.ep+5);
 
 // 0x8a39d8 = (1.0 / [0x8a39f0])
 // gamemd 0x4c63b0
-double g_8a39d8 = 0x1p+0 / g_8a39f0;
+double g_8a39d8 = FPU::Chop_Divide(0x1p+0, g_8a39f0);
 
 // 0x8a39f8 = ftol(((Math::tan(([0x8a3980]=1.5707963267948966 - [0x8a39a8]=1.0471975511965976)) * [0x8a39a0]) * 0.5))
 // gamemd 0x4c6430
-int g_8a39f8 = FPU::Ftol((Math::tan(g_8a3980 - g_8a39a8) * g_8a39a0) * 0x1p-1);
+int g_8a39f8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8a3980, g_8a39a8)), g_8a39a0), 0x1p-1));
 
 // 0x8a39b0 = Math::atan(((double)[0x8a39f8] * 0.00390625))
 // gamemd 0x4c6470
-double g_8a39b0 = Math::atan(static_cast<double>(g_8a39f8) * 0x1p-8);
+double g_8a39b0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8a39f8), 0x1p-8));
 
 // 0x8a39c8 = Math::atan(((double)([0x8a39f8] + [0x8a39f8]) / [0x8a39a0]))
 // gamemd 0x4c64a0
-double g_8a39c8 = Math::atan(static_cast<double>(g_8a39f8 + g_8a39f8) / g_8a39a0);
+double g_8a39c8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8a39f8 + g_8a39f8), g_8a39a0));
 
 // 0x8a39ec = ftol(((double)([0x8a39f8] * 4) + 0.5))
 // gamemd 0x4c64d0
-int g_8a39ec = FPU::Ftol(static_cast<double>(g_8a39f8 * 4) + 0x1p-1);
+int g_8a39ec = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8a39f8 * 4), 0x1p-1));
 
 // 0x8b3a20 = Math::sqrt(131072.0)
 // gamemd 0x4c81f0
@@ -1928,27 +1928,27 @@ double g_8b3a20 = Math::sqrt(0x1p+17);
 
 // 0x8b3a70 = ([0x8b3a20] / 60.0)
 // gamemd 0x4c8220
-double g_8b3a70 = g_8b3a20 / 0x1.ep+5;
+double g_8b3a70 = FPU::Chop_Divide(g_8b3a20, 0x1.ep+5);
 
 // 0x8b3a58 = (1.0 / [0x8b3a70])
 // gamemd 0x4c8240
-double g_8b3a58 = 0x1p+0 / g_8b3a70;
+double g_8b3a58 = FPU::Chop_Divide(0x1p+0, g_8b3a70);
 
 // 0x8b3a78 = ftol(((Math::tan(([0x8a3a00]=1.5707963267948966 - [0x8b3a28]=1.0471975511965976)) * [0x8b3a20]) * 0.5))
 // gamemd 0x4c82c0
-int g_8b3a78 = FPU::Ftol((Math::tan(g_8a3a00 - g_8b3a28) * g_8b3a20) * 0x1p-1);
+int g_8b3a78 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8a3a00, g_8b3a28)), g_8b3a20), 0x1p-1));
 
 // 0x8b3a30 = Math::atan(((double)[0x8b3a78] * 0.00390625))
 // gamemd 0x4c8300
-double g_8b3a30 = Math::atan(static_cast<double>(g_8b3a78) * 0x1p-8);
+double g_8b3a30 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8b3a78), 0x1p-8));
 
 // 0x8b3a48 = Math::atan(((double)([0x8b3a78] + [0x8b3a78]) / [0x8b3a20]))
 // gamemd 0x4c8330
-double g_8b3a48 = Math::atan(static_cast<double>(g_8b3a78 + g_8b3a78) / g_8b3a20);
+double g_8b3a48 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8b3a78 + g_8b3a78), g_8b3a20));
 
 // 0x8b3a6c = ftol(((double)([0x8b3a78] * 4) + 0.5))
 // gamemd 0x4c8360
-int g_8b3a6c = FPU::Ftol(static_cast<double>(g_8b3a78 * 4) + 0x1p-1);
+int g_8b3a6c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8b3a78 * 4), 0x1p-1));
 
 // 0x8b3ad0 = Math::sqrt(131072.0)
 // gamemd 0x4c96a0
@@ -1956,27 +1956,27 @@ double g_8b3ad0 = Math::sqrt(0x1p+17);
 
 // 0x8b3b20 = ([0x8b3ad0] / 60.0)
 // gamemd 0x4c96d0
-double g_8b3b20 = g_8b3ad0 / 0x1.ep+5;
+double g_8b3b20 = FPU::Chop_Divide(g_8b3ad0, 0x1.ep+5);
 
 // 0x8b3b08 = (1.0 / [0x8b3b20])
 // gamemd 0x4c96f0
-double g_8b3b08 = 0x1p+0 / g_8b3b20;
+double g_8b3b08 = FPU::Chop_Divide(0x1p+0, g_8b3b20);
 
 // 0x8b3b28 = ftol(((Math::tan(([0x8b3ab0]=1.5707963267948966 - [0x8b3ad8]=1.0471975511965976)) * [0x8b3ad0]) * 0.5))
 // gamemd 0x4c9770
-int g_8b3b28 = FPU::Ftol((Math::tan(g_8b3ab0 - g_8b3ad8) * g_8b3ad0) * 0x1p-1);
+int g_8b3b28 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8b3ab0, g_8b3ad8)), g_8b3ad0), 0x1p-1));
 
 // 0x8b3ae0 = Math::atan(((double)[0x8b3b28] * 0.00390625))
 // gamemd 0x4c97b0
-double g_8b3ae0 = Math::atan(static_cast<double>(g_8b3b28) * 0x1p-8);
+double g_8b3ae0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8b3b28), 0x1p-8));
 
 // 0x8b3af8 = Math::atan(((double)([0x8b3b28] + [0x8b3b28]) / [0x8b3ad0]))
 // gamemd 0x4c97e0
-double g_8b3af8 = Math::atan(static_cast<double>(g_8b3b28 + g_8b3b28) / g_8b3ad0);
+double g_8b3af8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8b3b28 + g_8b3b28), g_8b3ad0));
 
 // 0x8b3b1c = ftol(((double)([0x8b3b28] * 4) + 0.5))
 // gamemd 0x4c9810
-int g_8b3b1c = FPU::Ftol(static_cast<double>(g_8b3b28 * 4) + 0x1p-1);
+int g_8b3b1c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8b3b28 * 4), 0x1p-1));
 
 // 0x8b3b50 = Math::sqrt(131072.0)
 // gamemd 0x4cb9b0
@@ -1984,27 +1984,27 @@ double g_8b3b50 = Math::sqrt(0x1p+17);
 
 // 0x8b3ba0 = ([0x8b3b50] / 60.0)
 // gamemd 0x4cb9e0
-double g_8b3ba0 = g_8b3b50 / 0x1.ep+5;
+double g_8b3ba0 = FPU::Chop_Divide(g_8b3b50, 0x1.ep+5);
 
 // 0x8b3b88 = (1.0 / [0x8b3ba0])
 // gamemd 0x4cba00
-double g_8b3b88 = 0x1p+0 / g_8b3ba0;
+double g_8b3b88 = FPU::Chop_Divide(0x1p+0, g_8b3ba0);
 
 // 0x8b3ba8 = ftol(((Math::tan(([0x8b3b30]=1.5707963267948966 - [0x8b3b58]=1.0471975511965976)) * [0x8b3b50]) * 0.5))
 // gamemd 0x4cba80
-int g_8b3ba8 = FPU::Ftol((Math::tan(g_8b3b30 - g_8b3b58) * g_8b3b50) * 0x1p-1);
+int g_8b3ba8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8b3b30, g_8b3b58)), g_8b3b50), 0x1p-1));
 
 // 0x8b3b60 = Math::atan(((double)[0x8b3ba8] * 0.00390625))
 // gamemd 0x4cbac0
-double g_8b3b60 = Math::atan(static_cast<double>(g_8b3ba8) * 0x1p-8);
+double g_8b3b60 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8b3ba8), 0x1p-8));
 
 // 0x8b3b78 = Math::atan(((double)([0x8b3ba8] + [0x8b3ba8]) / [0x8b3b50]))
 // gamemd 0x4cbaf0
-double g_8b3b78 = Math::atan(static_cast<double>(g_8b3ba8 + g_8b3ba8) / g_8b3b50);
+double g_8b3b78 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8b3ba8 + g_8b3ba8), g_8b3b50));
 
 // 0x8b3b9c = ftol(((double)([0x8b3ba8] * 4) + 0.5))
 // gamemd 0x4cbb20
-int g_8b3b9c = FPU::Ftol(static_cast<double>(g_8b3ba8 * 4) + 0x1p-1);
+int g_8b3b9c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8b3ba8 * 4), 0x1p-1));
 
 // 0x8b3bd0 = Math::sqrt(131072.0)
 // gamemd 0x4cbf10
@@ -2012,27 +2012,27 @@ double g_8b3bd0 = Math::sqrt(0x1p+17);
 
 // 0x8b3c20 = ([0x8b3bd0] / 60.0)
 // gamemd 0x4cbf40
-double g_8b3c20 = g_8b3bd0 / 0x1.ep+5;
+double g_8b3c20 = FPU::Chop_Divide(g_8b3bd0, 0x1.ep+5);
 
 // 0x8b3c08 = (1.0 / [0x8b3c20])
 // gamemd 0x4cbf60
-double g_8b3c08 = 0x1p+0 / g_8b3c20;
+double g_8b3c08 = FPU::Chop_Divide(0x1p+0, g_8b3c20);
 
 // 0x8b3c28 = ftol(((Math::tan(([0x8b3bb0]=1.5707963267948966 - [0x8b3bd8]=1.0471975511965976)) * [0x8b3bd0]) * 0.5))
 // gamemd 0x4cbfe0
-int g_8b3c28 = FPU::Ftol((Math::tan(g_8b3bb0 - g_8b3bd8) * g_8b3bd0) * 0x1p-1);
+int g_8b3c28 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8b3bb0, g_8b3bd8)), g_8b3bd0), 0x1p-1));
 
 // 0x8b3be0 = Math::atan(((double)[0x8b3c28] * 0.00390625))
 // gamemd 0x4cc020
-double g_8b3be0 = Math::atan(static_cast<double>(g_8b3c28) * 0x1p-8);
+double g_8b3be0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8b3c28), 0x1p-8));
 
 // 0x8b3bf8 = Math::atan(((double)([0x8b3c28] + [0x8b3c28]) / [0x8b3bd0]))
 // gamemd 0x4cc050
-double g_8b3bf8 = Math::atan(static_cast<double>(g_8b3c28 + g_8b3c28) / g_8b3bd0);
+double g_8b3bf8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8b3c28 + g_8b3c28), g_8b3bd0));
 
 // 0x8b3c1c = ftol(((double)([0x8b3c28] * 4) + 0.5))
 // gamemd 0x4cc080
-int g_8b3c1c = FPU::Ftol(static_cast<double>(g_8b3c28 * 4) + 0x1p-1);
+int g_8b3c1c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8b3c28 * 4), 0x1p-1));
 
 // 0x8b3c60 = Math::sqrt(131072.0)
 // gamemd 0x4cc790
@@ -2040,27 +2040,27 @@ double g_8b3c60 = Math::sqrt(0x1p+17);
 
 // 0x8b3cb0 = ([0x8b3c60] / 60.0)
 // gamemd 0x4cc7c0
-double g_8b3cb0 = g_8b3c60 / 0x1.ep+5;
+double g_8b3cb0 = FPU::Chop_Divide(g_8b3c60, 0x1.ep+5);
 
 // 0x8b3c98 = (1.0 / [0x8b3cb0])
 // gamemd 0x4cc7e0
-double g_8b3c98 = 0x1p+0 / g_8b3cb0;
+double g_8b3c98 = FPU::Chop_Divide(0x1p+0, g_8b3cb0);
 
 // 0x8b3cb8 = ftol(((Math::tan(([0x8b3c40]=1.5707963267948966 - [0x8b3c68]=1.0471975511965976)) * [0x8b3c60]) * 0.5))
 // gamemd 0x4cc860
-int g_8b3cb8 = FPU::Ftol((Math::tan(g_8b3c40 - g_8b3c68) * g_8b3c60) * 0x1p-1);
+int g_8b3cb8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8b3c40, g_8b3c68)), g_8b3c60), 0x1p-1));
 
 // 0x8b3c70 = Math::atan(((double)[0x8b3cb8] * 0.00390625))
 // gamemd 0x4cc8a0
-double g_8b3c70 = Math::atan(static_cast<double>(g_8b3cb8) * 0x1p-8);
+double g_8b3c70 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8b3cb8), 0x1p-8));
 
 // 0x8b3c88 = Math::atan(((double)([0x8b3cb8] + [0x8b3cb8]) / [0x8b3c60]))
 // gamemd 0x4cc8d0
-double g_8b3c88 = Math::atan(static_cast<double>(g_8b3cb8 + g_8b3cb8) / g_8b3c60);
+double g_8b3c88 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8b3cb8 + g_8b3cb8), g_8b3c60));
 
 // 0x8b3cac = ftol(((double)([0x8b3cb8] * 4) + 0.5))
 // gamemd 0x4cc900
-int g_8b3cac = FPU::Ftol(static_cast<double>(g_8b3cb8 * 4) + 0x1p-1);
+int g_8b3cac = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8b3cb8 * 4), 0x1p-1));
 
 // 0x8b3cf8 = Math::sqrt(131072.0)
 // gamemd 0x4d0560
@@ -2068,27 +2068,27 @@ double g_8b3cf8 = Math::sqrt(0x1p+17);
 
 // 0x8b3d60 = ([0x8b3cf8] / 60.0)
 // gamemd 0x4d0590
-double g_8b3d60 = g_8b3cf8 / 0x1.ep+5;
+double g_8b3d60 = FPU::Chop_Divide(g_8b3cf8, 0x1.ep+5);
 
 // 0x8b3d48 = (1.0 / [0x8b3d60])
 // gamemd 0x4d05b0
-double g_8b3d48 = 0x1p+0 / g_8b3d60;
+double g_8b3d48 = FPU::Chop_Divide(0x1p+0, g_8b3d60);
 
 // 0x8b3d68 = ftol(((Math::tan(([0x8b3cd8]=1.5707963267948966 - [0x8b3d00]=1.0471975511965976)) * [0x8b3cf8]) * 0.5))
 // gamemd 0x4d0630
-int g_8b3d68 = FPU::Ftol((Math::tan(g_8b3cd8 - g_8b3d00) * g_8b3cf8) * 0x1p-1);
+int g_8b3d68 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8b3cd8, g_8b3d00)), g_8b3cf8), 0x1p-1));
 
 // 0x8b3d08 = Math::atan(((double)[0x8b3d68] * 0.00390625))
 // gamemd 0x4d0670
-double g_8b3d08 = Math::atan(static_cast<double>(g_8b3d68) * 0x1p-8);
+double g_8b3d08 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8b3d68), 0x1p-8));
 
 // 0x8b3d38 = Math::atan(((double)([0x8b3d68] + [0x8b3d68]) / [0x8b3cf8]))
 // gamemd 0x4d06a0
-double g_8b3d38 = Math::atan(static_cast<double>(g_8b3d68 + g_8b3d68) / g_8b3cf8);
+double g_8b3d38 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8b3d68 + g_8b3d68), g_8b3cf8));
 
 // 0x8b3d5c = ftol(((double)([0x8b3d68] * 4) + 0.5))
 // gamemd 0x4d06d0
-int g_8b3d5c = FPU::Ftol(static_cast<double>(g_8b3d68 * 4) + 0x1p-1);
+int g_8b3d5c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8b3d68 * 4), 0x1p-1));
 
 // 0x8b3d90 = Math::sqrt(131072.0)
 // gamemd 0x4d2f50
@@ -2096,27 +2096,27 @@ double g_8b3d90 = Math::sqrt(0x1p+17);
 
 // 0x8b3df8 = ([0x8b3d90] / 60.0)
 // gamemd 0x4d2f80
-double g_8b3df8 = g_8b3d90 / 0x1.ep+5;
+double g_8b3df8 = FPU::Chop_Divide(g_8b3d90, 0x1.ep+5);
 
 // 0x8b3de0 = (1.0 / [0x8b3df8])
 // gamemd 0x4d2fa0
-double g_8b3de0 = 0x1p+0 / g_8b3df8;
+double g_8b3de0 = FPU::Chop_Divide(0x1p+0, g_8b3df8);
 
 // 0x8b3e00 = ftol(((Math::tan(([0x8b3d70]=1.5707963267948966 - [0x8b3d98]=1.0471975511965976)) * [0x8b3d90]) * 0.5))
 // gamemd 0x4d3020
-int g_8b3e00 = FPU::Ftol((Math::tan(g_8b3d70 - g_8b3d98) * g_8b3d90) * 0x1p-1);
+int g_8b3e00 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8b3d70, g_8b3d98)), g_8b3d90), 0x1p-1));
 
 // 0x8b3da0 = Math::atan(((double)[0x8b3e00] * 0.00390625))
 // gamemd 0x4d3060
-double g_8b3da0 = Math::atan(static_cast<double>(g_8b3e00) * 0x1p-8);
+double g_8b3da0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8b3e00), 0x1p-8));
 
 // 0x8b3db8 = Math::atan(((double)([0x8b3e00] + [0x8b3e00]) / [0x8b3d90]))
 // gamemd 0x4d3090
-double g_8b3db8 = Math::atan(static_cast<double>(g_8b3e00 + g_8b3e00) / g_8b3d90);
+double g_8b3db8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8b3e00 + g_8b3e00), g_8b3d90));
 
 // 0x8b3df4 = ftol(((double)([0x8b3e00] * 4) + 0.5))
 // gamemd 0x4d30c0
-int g_8b3df4 = FPU::Ftol(static_cast<double>(g_8b3e00 * 4) + 0x1p-1);
+int g_8b3df4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8b3e00 * 4), 0x1p-1));
 
 // 0x8b3e18 = Math::sqrt(131072.0)
 // gamemd 0x4e0f10
@@ -2124,27 +2124,27 @@ double g_8b3e18 = Math::sqrt(0x1p+17);
 
 // 0x8b3e68 = ([0x8b3e18] / 60.0)
 // gamemd 0x4e0f40
-double g_8b3e68 = g_8b3e18 / 0x1.ep+5;
+double g_8b3e68 = FPU::Chop_Divide(g_8b3e18, 0x1.ep+5);
 
 // 0x8b3e50 = (1.0 / [0x8b3e68])
 // gamemd 0x4e0f60
-double g_8b3e50 = 0x1p+0 / g_8b3e68;
+double g_8b3e50 = FPU::Chop_Divide(0x1p+0, g_8b3e68);
 
 // 0x8b3e70 = ftol(((Math::tan(([0x8b3e08]=1.5707963267948966 - [0x8b3e20]=1.0471975511965976)) * [0x8b3e18]) * 0.5))
 // gamemd 0x4e0fe0
-int g_8b3e70 = FPU::Ftol((Math::tan(g_8b3e08 - g_8b3e20) * g_8b3e18) * 0x1p-1);
+int g_8b3e70 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8b3e08, g_8b3e20)), g_8b3e18), 0x1p-1));
 
 // 0x8b3e28 = Math::atan(((double)[0x8b3e70] * 0.00390625))
 // gamemd 0x4e1020
-double g_8b3e28 = Math::atan(static_cast<double>(g_8b3e70) * 0x1p-8);
+double g_8b3e28 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8b3e70), 0x1p-8));
 
 // 0x8b3e40 = Math::atan(((double)([0x8b3e70] + [0x8b3e70]) / [0x8b3e18]))
 // gamemd 0x4e1050
-double g_8b3e40 = Math::atan(static_cast<double>(g_8b3e70 + g_8b3e70) / g_8b3e18);
+double g_8b3e40 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8b3e70 + g_8b3e70), g_8b3e18));
 
 // 0x8b3e64 = ftol(((double)([0x8b3e70] * 4) + 0.5))
 // gamemd 0x4e1080
-int g_8b3e64 = FPU::Ftol(static_cast<double>(g_8b3e70 * 4) + 0x1p-1);
+int g_8b3e64 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8b3e70 * 4), 0x1p-1));
 
 // 0x8b3eb8 = Math::sqrt(131072.0)
 // gamemd 0x4e1b10
@@ -2152,27 +2152,27 @@ double g_8b3eb8 = Math::sqrt(0x1p+17);
 
 // 0x8b3f08 = ([0x8b3eb8] / 60.0)
 // gamemd 0x4e1b40
-double g_8b3f08 = g_8b3eb8 / 0x1.ep+5;
+double g_8b3f08 = FPU::Chop_Divide(g_8b3eb8, 0x1.ep+5);
 
 // 0x8b3ef0 = (1.0 / [0x8b3f08])
 // gamemd 0x4e1b60
-double g_8b3ef0 = 0x1p+0 / g_8b3f08;
+double g_8b3ef0 = FPU::Chop_Divide(0x1p+0, g_8b3f08);
 
 // 0x8b3f10 = ftol(((Math::tan(([0x8b3e98]=1.5707963267948966 - [0x8b3ec0]=1.0471975511965976)) * [0x8b3eb8]) * 0.5))
 // gamemd 0x4e1be0
-int g_8b3f10 = FPU::Ftol((Math::tan(g_8b3e98 - g_8b3ec0) * g_8b3eb8) * 0x1p-1);
+int g_8b3f10 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8b3e98, g_8b3ec0)), g_8b3eb8), 0x1p-1));
 
 // 0x8b3ec8 = Math::atan(((double)[0x8b3f10] * 0.00390625))
 // gamemd 0x4e1c20
-double g_8b3ec8 = Math::atan(static_cast<double>(g_8b3f10) * 0x1p-8);
+double g_8b3ec8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8b3f10), 0x1p-8));
 
 // 0x8b3ee0 = Math::atan(((double)([0x8b3f10] + [0x8b3f10]) / [0x8b3eb8]))
 // gamemd 0x4e1c50
-double g_8b3ee0 = Math::atan(static_cast<double>(g_8b3f10 + g_8b3f10) / g_8b3eb8);
+double g_8b3ee0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8b3f10 + g_8b3f10), g_8b3eb8));
 
 // 0x8b3f04 = ftol(((double)([0x8b3f10] * 4) + 0.5))
 // gamemd 0x4e1c80
-int g_8b3f04 = FPU::Ftol(static_cast<double>(g_8b3f10 * 4) + 0x1p-1);
+int g_8b3f04 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8b3f10 * 4), 0x1p-1));
 
 // 0x8b3fa8 = Math::sqrt(131072.0)
 // gamemd 0x4e3130
@@ -2180,27 +2180,27 @@ double g_8b3fa8 = Math::sqrt(0x1p+17);
 
 // 0x8b40b8 = ([0x8b3fa8] / 60.0)
 // gamemd 0x4e3160
-double g_8b40b8 = g_8b3fa8 / 0x1.ep+5;
+double g_8b40b8 = FPU::Chop_Divide(g_8b3fa8, 0x1.ep+5);
 
 // 0x8b40a0 = (1.0 / [0x8b40b8])
 // gamemd 0x4e3180
-double g_8b40a0 = 0x1p+0 / g_8b40b8;
+double g_8b40a0 = FPU::Chop_Divide(0x1p+0, g_8b40b8);
 
 // 0x8b40c0 = ftol(((Math::tan(([0x8b3f28]=1.5707963267948966 - [0x8b3fb0]=1.0471975511965976)) * [0x8b3fa8]) * 0.5))
 // gamemd 0x4e3200
-int g_8b40c0 = FPU::Ftol((Math::tan(g_8b3f28 - g_8b3fb0) * g_8b3fa8) * 0x1p-1);
+int g_8b40c0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8b3f28, g_8b3fb0)), g_8b3fa8), 0x1p-1));
 
 // 0x8b3fb8 = Math::atan(((double)[0x8b40c0] * 0.00390625))
 // gamemd 0x4e3240
-double g_8b3fb8 = Math::atan(static_cast<double>(g_8b40c0) * 0x1p-8);
+double g_8b3fb8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_8b40c0), 0x1p-8));
 
 // 0x8b4030 = Math::atan(((double)([0x8b40c0] + [0x8b40c0]) / [0x8b3fa8]))
 // gamemd 0x4e3270
-double g_8b4030 = Math::atan(static_cast<double>(g_8b40c0 + g_8b40c0) / g_8b3fa8);
+double g_8b4030 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_8b40c0 + g_8b40c0), g_8b3fa8));
 
 // 0x8b40b4 = ftol(((double)([0x8b40c0] * 4) + 0.5))
 // gamemd 0x4e32a0
-int g_8b40b4 = FPU::Ftol(static_cast<double>(g_8b40c0 * 4) + 0x1p-1);
+int g_8b40b4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_8b40c0 * 4), 0x1p-1));
 
 // 0xa83d40 = Math::sqrt(131072.0)
 // gamemd 0x4e62d0
@@ -2208,27 +2208,27 @@ double g_a83d40 = Math::sqrt(0x1p+17);
 
 // 0xa8ec98 = ([0xa83d40] / 60.0)
 // gamemd 0x4e6300
-double g_a8ec98 = g_a83d40 / 0x1.ep+5;
+double g_a8ec98 = FPU::Chop_Divide(g_a83d40, 0x1.ep+5);
 
 // 0xa8eb58 = (1.0 / [0xa8ec98])
 // gamemd 0x4e6320
-double g_a8eb58 = 0x1p+0 / g_a8ec98;
+double g_a8eb58 = FPU::Chop_Divide(0x1p+0, g_a8ec98);
 
 // 0xa8ed58 = ftol(((Math::tan(([0x8b4168]=1.5707963267948966 - [0xa83db0]=1.0471975511965976)) * [0xa83d40]) * 0.5))
 // gamemd 0x4e63a0
-int g_a8ed58 = FPU::Ftol((Math::tan(g_8b4168 - g_a83db0) * g_a83d40) * 0x1p-1);
+int g_a8ed58 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_8b4168, g_a83db0)), g_a83d40), 0x1p-1));
 
 // 0xa83de0 = Math::atan(((double)[0xa8ed58] * 0.00390625))
 // gamemd 0x4e63e0
-double g_a83de0 = Math::atan(static_cast<double>(g_a8ed58) * 0x1p-8);
+double g_a83de0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_a8ed58), 0x1p-8));
 
 // 0xa8e958 = Math::atan(((double)([0xa8ed58] + [0xa8ed58]) / [0xa83d40]))
 // gamemd 0x4e6410
-double g_a8e958 = Math::atan(static_cast<double>(g_a8ed58 + g_a8ed58) / g_a83d40);
+double g_a8e958 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_a8ed58 + g_a8ed58), g_a83d40));
 
 // 0xa8ec94 = ftol(((double)([0xa8ed58] * 4) + 0.5))
 // gamemd 0x4e6440
-int g_a8ec94 = FPU::Ftol(static_cast<double>(g_a8ed58 * 4) + 0x1p-1);
+int g_a8ec94 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_a8ed58 * 4), 0x1p-1));
 
 // 0x8b4190 BuildingLightClass::Array: DynamicVectorClass<BuildingLightClass *>()
 // gamemd 0x4e6660
@@ -2356,27 +2356,27 @@ double g_a8ee00 = Math::sqrt(0x1p+17);
 
 // 0xa8ee70 = ([0xa8ee00] / 60.0)
 // gamemd 0x4f0f20
-double g_a8ee70 = g_a8ee00 / 0x1.ep+5;
+double g_a8ee70 = FPU::Chop_Divide(g_a8ee00, 0x1.ep+5);
 
 // 0xa8ee58 = (1.0 / [0xa8ee70])
 // gamemd 0x4f0f40
-double g_a8ee58 = 0x1p+0 / g_a8ee70;
+double g_a8ee58 = FPU::Chop_Divide(0x1p+0, g_a8ee70);
 
 // 0xa8ee78 = ftol(((Math::tan(([0xa8ede0]=1.5707963267948966 - [0xa8ee08]=1.0471975511965976)) * [0xa8ee00]) * 0.5))
 // gamemd 0x4f0fc0
-int g_a8ee78 = FPU::Ftol((Math::tan(g_a8ede0 - g_a8ee08) * g_a8ee00) * 0x1p-1);
+int g_a8ee78 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_a8ede0, g_a8ee08)), g_a8ee00), 0x1p-1));
 
 // 0xa8ee10 = Math::atan(((double)[0xa8ee78] * 0.00390625))
 // gamemd 0x4f1000
-double g_a8ee10 = Math::atan(static_cast<double>(g_a8ee78) * 0x1p-8);
+double g_a8ee10 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_a8ee78), 0x1p-8));
 
 // 0xa8ee28 = Math::atan(((double)([0xa8ee78] + [0xa8ee78]) / [0xa8ee00]))
 // gamemd 0x4f1030
-double g_a8ee28 = Math::atan(static_cast<double>(g_a8ee78 + g_a8ee78) / g_a8ee00);
+double g_a8ee28 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_a8ee78 + g_a8ee78), g_a8ee00));
 
 // 0xa8ee6c = ftol(((double)([0xa8ee78] * 4) + 0.5))
 // gamemd 0x4f1060
-int g_a8ee6c = FPU::Ftol(static_cast<double>(g_a8ee78 * 4) + 0x1p-1);
+int g_a8ee6c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_a8ee78 * 4), 0x1p-1));
 
 // 0xa8eef8 = Math::sqrt(131072.0)
 // gamemd 0x4f4030
@@ -2384,27 +2384,27 @@ double g_a8eef8 = Math::sqrt(0x1p+17);
 
 // 0xa8ef48 = ([0xa8eef8] / 60.0)
 // gamemd 0x4f4060
-double g_a8ef48 = g_a8eef8 / 0x1.ep+5;
+double g_a8ef48 = FPU::Chop_Divide(g_a8eef8, 0x1.ep+5);
 
 // 0xa8ef30 = (1.0 / [0xa8ef48])
 // gamemd 0x4f4080
-double g_a8ef30 = 0x1p+0 / g_a8ef48;
+double g_a8ef30 = FPU::Chop_Divide(0x1p+0, g_a8ef48);
 
 // 0xa8ef50 = ftol(((Math::tan(([0xa8eed8]=1.5707963267948966 - [0xa8ef00]=1.0471975511965976)) * [0xa8eef8]) * 0.5))
 // gamemd 0x4f4100
-int g_a8ef50 = FPU::Ftol((Math::tan(g_a8eed8 - g_a8ef00) * g_a8eef8) * 0x1p-1);
+int g_a8ef50 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_a8eed8, g_a8ef00)), g_a8eef8), 0x1p-1));
 
 // 0xa8ef08 = Math::atan(((double)[0xa8ef50] * 0.00390625))
 // gamemd 0x4f4140
-double g_a8ef08 = Math::atan(static_cast<double>(g_a8ef50) * 0x1p-8);
+double g_a8ef08 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_a8ef50), 0x1p-8));
 
 // 0xa8ef20 = Math::atan(((double)([0xa8ef50] + [0xa8ef50]) / [0xa8eef8]))
 // gamemd 0x4f4170
-double g_a8ef20 = Math::atan(static_cast<double>(g_a8ef50 + g_a8ef50) / g_a8eef8);
+double g_a8ef20 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_a8ef50 + g_a8ef50), g_a8eef8));
 
 // 0xa8ef44 = ftol(((double)([0xa8ef50] * 4) + 0.5))
 // gamemd 0x4f41a0
-int g_a8ef44 = FPU::Ftol(static_cast<double>(g_a8ef50 * 4) + 0x1p-1);
+int g_a8ef44 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_a8ef50 * 4), 0x1p-1));
 
 // 0xa8efa0 = Math::sqrt(131072.0)
 // gamemd 0x4f4f00
@@ -2412,27 +2412,27 @@ double g_a8efa0 = Math::sqrt(0x1p+17);
 
 // 0xa8f030 = ([0xa8efa0] / 60.0)
 // gamemd 0x4f4f30
-double g_a8f030 = g_a8efa0 / 0x1.ep+5;
+double g_a8f030 = FPU::Chop_Divide(g_a8efa0, 0x1.ep+5);
 
 // 0xa8f018 = (1.0 / [0xa8f030])
 // gamemd 0x4f4f50
-double g_a8f018 = 0x1p+0 / g_a8f030;
+double g_a8f018 = FPU::Chop_Divide(0x1p+0, g_a8f030);
 
 // 0xa8f038 = ftol(((Math::tan(([0xa8ef58]=1.5707963267948966 - [0xa8efe0]=1.0471975511965976)) * [0xa8efa0]) * 0.5))
 // gamemd 0x4f4fd0
-int g_a8f038 = FPU::Ftol((Math::tan(g_a8ef58 - g_a8efe0) * g_a8efa0) * 0x1p-1);
+int g_a8f038 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_a8ef58, g_a8efe0)), g_a8efa0), 0x1p-1));
 
 // 0xa8eff0 = Math::atan(((double)[0xa8f038] * 0.00390625))
 // gamemd 0x4f5010
-double g_a8eff0 = Math::atan(static_cast<double>(g_a8f038) * 0x1p-8);
+double g_a8eff0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_a8f038), 0x1p-8));
 
 // 0xa8f008 = Math::atan(((double)([0xa8f038] + [0xa8f038]) / [0xa8efa0]))
 // gamemd 0x4f5040
-double g_a8f008 = Math::atan(static_cast<double>(g_a8f038 + g_a8f038) / g_a8efa0);
+double g_a8f008 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_a8f038 + g_a8f038), g_a8efa0));
 
 // 0xa8f02c = ftol(((double)([0xa8f038] * 4) + 0.5))
 // gamemd 0x4f5070
-int g_a8f02c = FPU::Ftol(static_cast<double>(g_a8f038 * 4) + 0x1p-1);
+int g_a8f02c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_a8f038 * 4), 0x1p-1));
 
 // 0xa8f068 = Math::sqrt(131072.0)
 // gamemd 0x510b00
@@ -2440,27 +2440,27 @@ double g_a8f068 = Math::sqrt(0x1p+17);
 
 // 0xa8f0b8 = ([0xa8f068] / 60.0)
 // gamemd 0x510b30
-double g_a8f0b8 = g_a8f068 / 0x1.ep+5;
+double g_a8f0b8 = FPU::Chop_Divide(g_a8f068, 0x1.ep+5);
 
 // 0xa8f0a0 = (1.0 / [0xa8f0b8])
 // gamemd 0x510b50
-double g_a8f0a0 = 0x1p+0 / g_a8f0b8;
+double g_a8f0a0 = FPU::Chop_Divide(0x1p+0, g_a8f0b8);
 
 // 0xa8f0c0 = ftol(((Math::tan(([0xa8f048]=1.5707963267948966 - [0xa8f070]=1.0471975511965976)) * [0xa8f068]) * 0.5))
 // gamemd 0x510bd0
-int g_a8f0c0 = FPU::Ftol((Math::tan(g_a8f048 - g_a8f070) * g_a8f068) * 0x1p-1);
+int g_a8f0c0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_a8f048, g_a8f070)), g_a8f068), 0x1p-1));
 
 // 0xa8f078 = Math::atan(((double)[0xa8f0c0] * 0.00390625))
 // gamemd 0x510c10
-double g_a8f078 = Math::atan(static_cast<double>(g_a8f0c0) * 0x1p-8);
+double g_a8f078 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_a8f0c0), 0x1p-8));
 
 // 0xa8f090 = Math::atan(((double)([0xa8f0c0] + [0xa8f0c0]) / [0xa8f068]))
 // gamemd 0x510c40
-double g_a8f090 = Math::atan(static_cast<double>(g_a8f0c0 + g_a8f0c0) / g_a8f068);
+double g_a8f090 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_a8f0c0 + g_a8f0c0), g_a8f068));
 
 // 0xa8f0b4 = ftol(((double)([0xa8f0c0] * 4) + 0.5))
 // gamemd 0x510c70
-int g_a8f0b4 = FPU::Ftol(static_cast<double>(g_a8f0c0 * 4) + 0x1p-1);
+int g_a8f0b4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_a8f0c0 * 4), 0x1p-1));
 
 // 0xa8f0e8 = Math::sqrt(131072.0)
 // gamemd 0x511200
@@ -2468,27 +2468,27 @@ double g_a8f0e8 = Math::sqrt(0x1p+17);
 
 // 0xa8f138 = ([0xa8f0e8] / 60.0)
 // gamemd 0x511230
-double g_a8f138 = g_a8f0e8 / 0x1.ep+5;
+double g_a8f138 = FPU::Chop_Divide(g_a8f0e8, 0x1.ep+5);
 
 // 0xa8f120 = (1.0 / [0xa8f138])
 // gamemd 0x511250
-double g_a8f120 = 0x1p+0 / g_a8f138;
+double g_a8f120 = FPU::Chop_Divide(0x1p+0, g_a8f138);
 
 // 0xa8f140 = ftol(((Math::tan(([0xa8f0c8]=1.5707963267948966 - [0xa8f0f0]=1.0471975511965976)) * [0xa8f0e8]) * 0.5))
 // gamemd 0x5112d0
-int g_a8f140 = FPU::Ftol((Math::tan(g_a8f0c8 - g_a8f0f0) * g_a8f0e8) * 0x1p-1);
+int g_a8f140 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_a8f0c8, g_a8f0f0)), g_a8f0e8), 0x1p-1));
 
 // 0xa8f0f8 = Math::atan(((double)[0xa8f140] * 0.00390625))
 // gamemd 0x511310
-double g_a8f0f8 = Math::atan(static_cast<double>(g_a8f140) * 0x1p-8);
+double g_a8f0f8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_a8f140), 0x1p-8));
 
 // 0xa8f110 = Math::atan(((double)([0xa8f140] + [0xa8f140]) / [0xa8f0e8]))
 // gamemd 0x511340
-double g_a8f110 = Math::atan(static_cast<double>(g_a8f140 + g_a8f140) / g_a8f0e8);
+double g_a8f110 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_a8f140 + g_a8f140), g_a8f0e8));
 
 // 0xa8f134 = ftol(((double)([0xa8f140] * 4) + 0.5))
 // gamemd 0x511370
-int g_a8f134 = FPU::Ftol(static_cast<double>(g_a8f140 * 4) + 0x1p-1);
+int g_a8f134 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_a8f140 * 4), 0x1p-1));
 
 // 0xa8f168 = Math::sqrt(131072.0)
 // gamemd 0x513a10
@@ -2496,27 +2496,27 @@ double g_a8f168 = Math::sqrt(0x1p+17);
 
 // 0xa8f1b8 = ([0xa8f168] / 60.0)
 // gamemd 0x513a40
-double g_a8f1b8 = g_a8f168 / 0x1.ep+5;
+double g_a8f1b8 = FPU::Chop_Divide(g_a8f168, 0x1.ep+5);
 
 // 0xa8f1a0 = (1.0 / [0xa8f1b8])
 // gamemd 0x513a60
-double g_a8f1a0 = 0x1p+0 / g_a8f1b8;
+double g_a8f1a0 = FPU::Chop_Divide(0x1p+0, g_a8f1b8);
 
 // 0xa8f1c0 = ftol(((Math::tan(([0xa8f148]=1.5707963267948966 - [0xa8f170]=1.0471975511965976)) * [0xa8f168]) * 0.5))
 // gamemd 0x513ae0
-int g_a8f1c0 = FPU::Ftol((Math::tan(g_a8f148 - g_a8f170) * g_a8f168) * 0x1p-1);
+int g_a8f1c0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_a8f148, g_a8f170)), g_a8f168), 0x1p-1));
 
 // 0xa8f178 = Math::atan(((double)[0xa8f1c0] * 0.00390625))
 // gamemd 0x513b20
-double g_a8f178 = Math::atan(static_cast<double>(g_a8f1c0) * 0x1p-8);
+double g_a8f178 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_a8f1c0), 0x1p-8));
 
 // 0xa8f190 = Math::atan(((double)([0xa8f1c0] + [0xa8f1c0]) / [0xa8f168]))
 // gamemd 0x513b50
-double g_a8f190 = Math::atan(static_cast<double>(g_a8f1c0 + g_a8f1c0) / g_a8f168);
+double g_a8f190 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_a8f1c0 + g_a8f1c0), g_a8f168));
 
 // 0xa8f1b4 = ftol(((double)([0xa8f1c0] * 4) + 0.5))
 // gamemd 0x513b80
-int g_a8f1b4 = FPU::Ftol(static_cast<double>(g_a8f1c0 * 4) + 0x1p-1);
+int g_a8f1b4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_a8f1c0 * 4), 0x1p-1));
 
 // 0xa8f1e8 = Math::sqrt(131072.0)
 // gamemd 0x517840
@@ -2524,27 +2524,27 @@ double g_a8f1e8 = Math::sqrt(0x1p+17);
 
 // 0xa8f238 = ([0xa8f1e8] / 60.0)
 // gamemd 0x517870
-double g_a8f238 = g_a8f1e8 / 0x1.ep+5;
+double g_a8f238 = FPU::Chop_Divide(g_a8f1e8, 0x1.ep+5);
 
 // 0xa8f220 = (1.0 / [0xa8f238])
 // gamemd 0x517890
-double g_a8f220 = 0x1p+0 / g_a8f238;
+double g_a8f220 = FPU::Chop_Divide(0x1p+0, g_a8f238);
 
 // 0xa8f240 = ftol(((Math::tan(([0xa8f1c8]=1.5707963267948966 - [0xa8f1f0]=1.0471975511965976)) * [0xa8f1e8]) * 0.5))
 // gamemd 0x517910
-int g_a8f240 = FPU::Ftol((Math::tan(g_a8f1c8 - g_a8f1f0) * g_a8f1e8) * 0x1p-1);
+int g_a8f240 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_a8f1c8, g_a8f1f0)), g_a8f1e8), 0x1p-1));
 
 // 0xa8f1f8 = Math::atan(((double)[0xa8f240] * 0.00390625))
 // gamemd 0x517950
-double g_a8f1f8 = Math::atan(static_cast<double>(g_a8f240) * 0x1p-8);
+double g_a8f1f8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_a8f240), 0x1p-8));
 
 // 0xa8f210 = Math::atan(((double)([0xa8f240] + [0xa8f240]) / [0xa8f1e8]))
 // gamemd 0x517980
-double g_a8f210 = Math::atan(static_cast<double>(g_a8f240 + g_a8f240) / g_a8f1e8);
+double g_a8f210 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_a8f240 + g_a8f240), g_a8f1e8));
 
 // 0xa8f234 = ftol(((double)([0xa8f240] * 4) + 0.5))
 // gamemd 0x5179b0
-int g_a8f234 = FPU::Ftol(static_cast<double>(g_a8f240 * 4) + 0x1p-1);
+int g_a8f234 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_a8f240 * 4), 0x1p-1));
 
 // 0xa8f268 = Math::sqrt(131072.0)
 // gamemd 0x523490
@@ -2552,27 +2552,27 @@ double g_a8f268 = Math::sqrt(0x1p+17);
 
 // 0xa8f2c0 = ([0xa8f268] / 60.0)
 // gamemd 0x5234c0
-double g_a8f2c0 = g_a8f268 / 0x1.ep+5;
+double g_a8f2c0 = FPU::Chop_Divide(g_a8f268, 0x1.ep+5);
 
 // 0xa8f2a8 = (1.0 / [0xa8f2c0])
 // gamemd 0x5234e0
-double g_a8f2a8 = 0x1p+0 / g_a8f2c0;
+double g_a8f2a8 = FPU::Chop_Divide(0x1p+0, g_a8f2c0);
 
 // 0xa8f2cc = ftol(((Math::tan(([0xa8f248]=1.5707963267948966 - [0xa8f270]=1.0471975511965976)) * [0xa8f268]) * 0.5))
 // gamemd 0x523560
-int g_a8f2cc = FPU::Ftol((Math::tan(g_a8f248 - g_a8f270) * g_a8f268) * 0x1p-1);
+int g_a8f2cc = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_a8f248, g_a8f270)), g_a8f268), 0x1p-1));
 
 // 0xa8f278 = Math::atan(((double)[0xa8f2cc] * 0.00390625))
 // gamemd 0x5235a0
-double g_a8f278 = Math::atan(static_cast<double>(g_a8f2cc) * 0x1p-8);
+double g_a8f278 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_a8f2cc), 0x1p-8));
 
 // 0xa8f298 = Math::atan(((double)([0xa8f2cc] + [0xa8f2cc]) / [0xa8f268]))
 // gamemd 0x5235d0
-double g_a8f298 = Math::atan(static_cast<double>(g_a8f2cc + g_a8f2cc) / g_a8f268);
+double g_a8f298 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_a8f2cc + g_a8f2cc), g_a8f268));
 
 // 0xa8f2bc = ftol(((double)([0xa8f2cc] * 4) + 0.5))
 // gamemd 0x523600
-int g_a8f2bc = FPU::Ftol(static_cast<double>(g_a8f2cc * 4) + 0x1p-1);
+int g_a8f2bc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_a8f2cc * 4), 0x1p-1));
 
 // 0xa8f418 = Math::sqrt(131072.0)
 // gamemd 0x52b7c0
@@ -2580,27 +2580,27 @@ double g_a8f418 = Math::sqrt(0x1p+17);
 
 // 0xa8f778 = ([0xa8f418] / 60.0)
 // gamemd 0x52b7f0
-double g_a8f778 = g_a8f418 / 0x1.ep+5;
+double g_a8f778 = FPU::Chop_Divide(g_a8f418, 0x1.ep+5);
 
 // 0xa8f760 = (1.0 / [0xa8f778])
 // gamemd 0x52b810
-double g_a8f760 = 0x1p+0 / g_a8f778;
+double g_a8f760 = FPU::Chop_Divide(0x1p+0, g_a8f778);
 
 // 0xa8f780 = ftol(((Math::tan(([0xa8f2e0]=1.5707963267948966 - [0xa8f5a0]=1.0471975511965976)) * [0xa8f418]) * 0.5))
 // gamemd 0x52b890
-int g_a8f780 = FPU::Ftol((Math::tan(g_a8f2e0 - g_a8f5a0) * g_a8f418) * 0x1p-1);
+int g_a8f780 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_a8f2e0, g_a8f5a0)), g_a8f418), 0x1p-1));
 
 // 0xa8f5a8 = Math::atan(((double)[0xa8f780] * 0.00390625))
 // gamemd 0x52b8d0
-double g_a8f5a8 = Math::atan(static_cast<double>(g_a8f780) * 0x1p-8);
+double g_a8f5a8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_a8f780), 0x1p-8));
 
 // 0xa8f648 = Math::atan(((double)([0xa8f780] + [0xa8f780]) / [0xa8f418]))
 // gamemd 0x52b900
-double g_a8f648 = Math::atan(static_cast<double>(g_a8f780 + g_a8f780) / g_a8f418);
+double g_a8f648 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_a8f780 + g_a8f780), g_a8f418));
 
 // 0xa8f774 = ftol(((double)([0xa8f780] * 4) + 0.5))
 // gamemd 0x52b930
-int g_a8f774 = FPU::Ftol(static_cast<double>(g_a8f780 * 4) + 0x1p-1);
+int g_a8f774 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_a8f780 * 4), 0x1p-1));
 
 // 0xa9f948 = Math::sqrt(131072.0)
 // gamemd 0x539110
@@ -2608,27 +2608,27 @@ double g_a9f948 = Math::sqrt(0x1p+17);
 
 // 0xa9f998 = ([0xa9f948] / 60.0)
 // gamemd 0x539140
-double g_a9f998 = g_a9f948 / 0x1.ep+5;
+double g_a9f998 = FPU::Chop_Divide(g_a9f948, 0x1.ep+5);
 
 // 0xa9f980 = (1.0 / [0xa9f998])
 // gamemd 0x539160
-double g_a9f980 = 0x1p+0 / g_a9f998;
+double g_a9f980 = FPU::Chop_Divide(0x1p+0, g_a9f998);
 
 // 0xa9f9a0 = ftol(((Math::tan(([0xa9f928]=1.5707963267948966 - [0xa9f950]=1.0471975511965976)) * [0xa9f948]) * 0.5))
 // gamemd 0x5391e0
-int g_a9f9a0 = FPU::Ftol((Math::tan(g_a9f928 - g_a9f950) * g_a9f948) * 0x1p-1);
+int g_a9f9a0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_a9f928, g_a9f950)), g_a9f948), 0x1p-1));
 
 // 0xa9f958 = Math::atan(((double)[0xa9f9a0] * 0.00390625))
 // gamemd 0x539220
-double g_a9f958 = Math::atan(static_cast<double>(g_a9f9a0) * 0x1p-8);
+double g_a9f958 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_a9f9a0), 0x1p-8));
 
 // 0xa9f970 = Math::atan(((double)([0xa9f9a0] + [0xa9f9a0]) / [0xa9f948]))
 // gamemd 0x539250
-double g_a9f970 = Math::atan(static_cast<double>(g_a9f9a0 + g_a9f9a0) / g_a9f948);
+double g_a9f970 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_a9f9a0 + g_a9f9a0), g_a9f948));
 
 // 0xa9f994 = ftol(((double)([0xa9f9a0] * 4) + 0.5))
 // gamemd 0x539280
-int g_a9f994 = FPU::Ftol(static_cast<double>(g_a9f9a0 * 4) + 0x1p-1);
+int g_a9f994 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_a9f9a0 * 4), 0x1p-1));
 
 // 0xa9fa00 = Math::sqrt(131072.0)
 // gamemd 0x539350
@@ -2636,27 +2636,27 @@ double g_a9fa00 = Math::sqrt(0x1p+17);
 
 // 0xa9fa88 = ([0xa9fa00] / 60.0)
 // gamemd 0x539380
-double g_a9fa88 = g_a9fa00 / 0x1.ep+5;
+double g_a9fa88 = FPU::Chop_Divide(g_a9fa00, 0x1.ep+5);
 
 // 0xa9fa58 = (1.0 / [0xa9fa88])
 // gamemd 0x5393a0
-double g_a9fa58 = 0x1p+0 / g_a9fa88;
+double g_a9fa58 = FPU::Chop_Divide(0x1p+0, g_a9fa88);
 
 // 0xa9fa90 = ftol(((Math::tan(([0xa9f9b0]=1.5707963267948966 - [0xa9fa08]=1.0471975511965976)) * [0xa9fa00]) * 0.5))
 // gamemd 0x539420
-int g_a9fa90 = FPU::Ftol((Math::tan(g_a9f9b0 - g_a9fa08) * g_a9fa00) * 0x1p-1);
+int g_a9fa90 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_a9f9b0, g_a9fa08)), g_a9fa00), 0x1p-1));
 
 // 0xa9fa10 = Math::atan(((double)[0xa9fa90] * 0.00390625))
 // gamemd 0x539460
-double g_a9fa10 = Math::atan(static_cast<double>(g_a9fa90) * 0x1p-8);
+double g_a9fa10 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_a9fa90), 0x1p-8));
 
 // 0xa9fa40 = Math::atan(((double)([0xa9fa90] + [0xa9fa90]) / [0xa9fa00]))
 // gamemd 0x539490
-double g_a9fa40 = Math::atan(static_cast<double>(g_a9fa90 + g_a9fa90) / g_a9fa00);
+double g_a9fa40 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_a9fa90 + g_a9fa90), g_a9fa00));
 
 // 0xa9fa84 = ftol(((double)([0xa9fa90] * 4) + 0.5))
 // gamemd 0x5394c0
-int g_a9fa84 = FPU::Ftol(static_cast<double>(g_a9fa90 * 4) + 0x1p-1);
+int g_a9fa84 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_a9fa90 * 4), 0x1p-1));
 
 // 0xa9fa60 LightningStorm::CloudsManifesting: DynamicVectorClass<AnimClass const *>()
 // gamemd 0x539580
@@ -2679,27 +2679,27 @@ double g_a9ff90 = Math::sqrt(0x1p+17);
 
 // 0xaa0140 = ([0xa9ff90] / 60.0)
 // gamemd 0x53c850
-double g_aa0140 = g_a9ff90 / 0x1.ep+5;
+double g_aa0140 = FPU::Chop_Divide(g_a9ff90, 0x1.ep+5);
 
 // 0xaa0110 = (1.0 / [0xaa0140])
 // gamemd 0x53c870
-double g_aa0110 = 0x1p+0 / g_aa0140;
+double g_aa0110 = FPU::Chop_Divide(0x1p+0, g_aa0140);
 
 // 0xaa0148 = ftol(((Math::tan(([0xa9fae0]=1.5707963267948966 - [0xa9ff98]=1.0471975511965976)) * [0xa9ff90]) * 0.5))
 // gamemd 0x53c8f0
-int g_aa0148 = FPU::Ftol((Math::tan(g_a9fae0 - g_a9ff98) * g_a9ff90) * 0x1p-1);
+int g_aa0148 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_a9fae0, g_a9ff98)), g_a9ff90), 0x1p-1));
 
 // 0xa9ffa0 = Math::atan(((double)[0xaa0148] * 0.00390625))
 // gamemd 0x53c930
-double g_a9ffa0 = Math::atan(static_cast<double>(g_aa0148) * 0x1p-8);
+double g_a9ffa0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_aa0148), 0x1p-8));
 
 // 0xa9ffc0 = Math::atan(((double)([0xaa0148] + [0xaa0148]) / [0xa9ff90]))
 // gamemd 0x53c960
-double g_a9ffc0 = Math::atan(static_cast<double>(g_aa0148 + g_aa0148) / g_a9ff90);
+double g_a9ffc0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_aa0148 + g_aa0148), g_a9ff90));
 
 // 0xaa013c = ftol(((double)([0xaa0148] * 4) + 0.5))
 // gamemd 0x53c990
-int g_aa013c = FPU::Ftol(static_cast<double>(g_aa0148 * 4) + 0x1p-1);
+int g_aa013c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_aa0148 * 4), 0x1p-1));
 
 // 0xaa0528 = Math::sqrt(131072.0)
 // gamemd 0x53f240
@@ -2707,27 +2707,27 @@ double g_aa0528 = Math::sqrt(0x1p+17);
 
 // 0xaa0598 = ([0xaa0528] / 60.0)
 // gamemd 0x53f270
-double g_aa0598 = g_aa0528 / 0x1.ep+5;
+double g_aa0598 = FPU::Chop_Divide(g_aa0528, 0x1.ep+5);
 
 // 0xaa0580 = (1.0 / [0xaa0598])
 // gamemd 0x53f290
-double g_aa0580 = 0x1p+0 / g_aa0598;
+double g_aa0580 = FPU::Chop_Divide(0x1p+0, g_aa0598);
 
 // 0xaa05a0 = ftol(((Math::tan(([0xaa0500]=1.5707963267948966 - [0xaa0538]=1.0471975511965976)) * [0xaa0528]) * 0.5))
 // gamemd 0x53f310
-int g_aa05a0 = FPU::Ftol((Math::tan(g_aa0500 - g_aa0538) * g_aa0528) * 0x1p-1);
+int g_aa05a0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_aa0500, g_aa0538)), g_aa0528), 0x1p-1));
 
 // 0xaa0540 = Math::atan(((double)[0xaa05a0] * 0.00390625))
 // gamemd 0x53f350
-double g_aa0540 = Math::atan(static_cast<double>(g_aa05a0) * 0x1p-8);
+double g_aa0540 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_aa05a0), 0x1p-8));
 
 // 0xaa0560 = Math::atan(((double)([0xaa05a0] + [0xaa05a0]) / [0xaa0528]))
 // gamemd 0x53f380
-double g_aa0560 = Math::atan(static_cast<double>(g_aa05a0 + g_aa05a0) / g_aa0528);
+double g_aa0560 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_aa05a0 + g_aa05a0), g_aa0528));
 
 // 0xaa0594 = ftol(((double)([0xaa05a0] * 4) + 0.5))
 // gamemd 0x53f3b0
-int g_aa0594 = FPU::Ftol(static_cast<double>(g_aa05a0 * 4) + 0x1p-1);
+int g_aa0594 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_aa05a0 * 4), 0x1p-1));
 
 // 0xaa05d0 = Math::sqrt(131072.0)
 // gamemd 0x53f8a0
@@ -2735,27 +2735,27 @@ double g_aa05d0 = Math::sqrt(0x1p+17);
 
 // 0xaa0620 = ([0xaa05d0] / 60.0)
 // gamemd 0x53f8d0
-double g_aa0620 = g_aa05d0 / 0x1.ep+5;
+double g_aa0620 = FPU::Chop_Divide(g_aa05d0, 0x1.ep+5);
 
 // 0xaa0608 = (1.0 / [0xaa0620])
 // gamemd 0x53f8f0
-double g_aa0608 = 0x1p+0 / g_aa0620;
+double g_aa0608 = FPU::Chop_Divide(0x1p+0, g_aa0620);
 
 // 0xaa0628 = ftol(((Math::tan(([0xaa05b0]=1.5707963267948966 - [0xaa05d8]=1.0471975511965976)) * [0xaa05d0]) * 0.5))
 // gamemd 0x53f970
-int g_aa0628 = FPU::Ftol((Math::tan(g_aa05b0 - g_aa05d8) * g_aa05d0) * 0x1p-1);
+int g_aa0628 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_aa05b0, g_aa05d8)), g_aa05d0), 0x1p-1));
 
 // 0xaa05e0 = Math::atan(((double)[0xaa0628] * 0.00390625))
 // gamemd 0x53f9b0
-double g_aa05e0 = Math::atan(static_cast<double>(g_aa0628) * 0x1p-8);
+double g_aa05e0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_aa0628), 0x1p-8));
 
 // 0xaa05f8 = Math::atan(((double)([0xaa0628] + [0xaa0628]) / [0xaa05d0]))
 // gamemd 0x53f9e0
-double g_aa05f8 = Math::atan(static_cast<double>(g_aa0628 + g_aa0628) / g_aa05d0);
+double g_aa05f8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_aa0628 + g_aa0628), g_aa05d0));
 
 // 0xaa061c = ftol(((double)([0xaa0628] * 4) + 0.5))
 // gamemd 0x53fa10
-int g_aa061c = FPU::Ftol(static_cast<double>(g_aa0628 * 4) + 0x1p-1);
+int g_aa061c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_aa0628 * 4), 0x1p-1));
 
 // 0xaa0650 = Math::sqrt(131072.0)
 // gamemd 0x5406e0
@@ -2763,27 +2763,27 @@ double g_aa0650 = Math::sqrt(0x1p+17);
 
 // 0xaa06a0 = ([0xaa0650] / 60.0)
 // gamemd 0x540710
-double g_aa06a0 = g_aa0650 / 0x1.ep+5;
+double g_aa06a0 = FPU::Chop_Divide(g_aa0650, 0x1.ep+5);
 
 // 0xaa0688 = (1.0 / [0xaa06a0])
 // gamemd 0x540730
-double g_aa0688 = 0x1p+0 / g_aa06a0;
+double g_aa0688 = FPU::Chop_Divide(0x1p+0, g_aa06a0);
 
 // 0xaa06a8 = ftol(((Math::tan(([0xaa0630]=1.5707963267948966 - [0xaa0658]=1.0471975511965976)) * [0xaa0650]) * 0.5))
 // gamemd 0x5407b0
-int g_aa06a8 = FPU::Ftol((Math::tan(g_aa0630 - g_aa0658) * g_aa0650) * 0x1p-1);
+int g_aa06a8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_aa0630, g_aa0658)), g_aa0650), 0x1p-1));
 
 // 0xaa0660 = Math::atan(((double)[0xaa06a8] * 0.00390625))
 // gamemd 0x5407f0
-double g_aa0660 = Math::atan(static_cast<double>(g_aa06a8) * 0x1p-8);
+double g_aa0660 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_aa06a8), 0x1p-8));
 
 // 0xaa0678 = Math::atan(((double)([0xaa06a8] + [0xaa06a8]) / [0xaa0650]))
 // gamemd 0x540820
-double g_aa0678 = Math::atan(static_cast<double>(g_aa06a8 + g_aa06a8) / g_aa0650);
+double g_aa0678 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_aa06a8 + g_aa06a8), g_aa0650));
 
 // 0xaa069c = ftol(((double)([0xaa06a8] * 4) + 0.5))
 // gamemd 0x540850
-int g_aa069c = FPU::Ftol(static_cast<double>(g_aa06a8 * 4) + 0x1p-1);
+int g_aa069c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_aa06a8 * 4), 0x1p-1));
 
 // 0xaa06d8 = Math::sqrt(131072.0)
 // gamemd 0x543120
@@ -2791,27 +2791,27 @@ double g_aa06d8 = Math::sqrt(0x1p+17);
 
 // 0xaa0728 = ([0xaa06d8] / 60.0)
 // gamemd 0x543150
-double g_aa0728 = g_aa06d8 / 0x1.ep+5;
+double g_aa0728 = FPU::Chop_Divide(g_aa06d8, 0x1.ep+5);
 
 // 0xaa0710 = (1.0 / [0xaa0728])
 // gamemd 0x543170
-double g_aa0710 = 0x1p+0 / g_aa0728;
+double g_aa0710 = FPU::Chop_Divide(0x1p+0, g_aa0728);
 
 // 0xaa0730 = ftol(((Math::tan(([0xaa06b8]=1.5707963267948966 - [0xaa06e0]=1.0471975511965976)) * [0xaa06d8]) * 0.5))
 // gamemd 0x5431f0
-int g_aa0730 = FPU::Ftol((Math::tan(g_aa06b8 - g_aa06e0) * g_aa06d8) * 0x1p-1);
+int g_aa0730 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_aa06b8, g_aa06e0)), g_aa06d8), 0x1p-1));
 
 // 0xaa06e8 = Math::atan(((double)[0xaa0730] * 0.00390625))
 // gamemd 0x543230
-double g_aa06e8 = Math::atan(static_cast<double>(g_aa0730) * 0x1p-8);
+double g_aa06e8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_aa0730), 0x1p-8));
 
 // 0xaa0700 = Math::atan(((double)([0xaa0730] + [0xaa0730]) / [0xaa06d8]))
 // gamemd 0x543260
-double g_aa0700 = Math::atan(static_cast<double>(g_aa0730 + g_aa0730) / g_aa06d8);
+double g_aa0700 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_aa0730 + g_aa0730), g_aa06d8));
 
 // 0xaa0724 = ftol(((double)([0xaa0730] * 4) + 0.5))
 // gamemd 0x543290
-int g_aa0724 = FPU::Ftol(static_cast<double>(g_aa0730 * 4) + 0x1p-1);
+int g_aa0724 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_aa0730 * 4), 0x1p-1));
 
 // 0xaa1070 = Math::sqrt(131072.0)
 // gamemd 0x543c60
@@ -2819,27 +2819,27 @@ double g_aa1070 = Math::sqrt(0x1p+17);
 
 // 0xabc2c0 = ([0xaa1070] / 60.0)
 // gamemd 0x543c90
-double g_abc2c0 = g_aa1070 / 0x1.ep+5;
+double g_abc2c0 = FPU::Chop_Divide(g_aa1070, 0x1.ep+5);
 
 // 0xabc1f0 = (1.0 / [0xabc2c0])
 // gamemd 0x543cb0
-double g_abc1f0 = 0x1p+0 / g_abc2c0;
+double g_abc1f0 = FPU::Chop_Divide(0x1p+0, g_abc2c0);
 
 // 0xabc550 = ftol(((Math::tan(([0xaa0e30]=1.5707963267948966 - [0xaa1128]=1.0471975511965976)) * [0xaa1070]) * 0.5))
 // gamemd 0x543d30
-int g_abc550 = FPU::Ftol((Math::tan(g_aa0e30 - g_aa1128) * g_aa1070) * 0x1p-1);
+int g_abc550 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_aa0e30, g_aa1128)), g_aa1070), 0x1p-1));
 
 // 0xaa1138 = Math::atan(((double)[0xabc550] * 0.00390625))
 // gamemd 0x543d70
-double g_aa1138 = Math::atan(static_cast<double>(g_abc550) * 0x1p-8);
+double g_aa1138 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abc550), 0x1p-8));
 
 // 0xabb118 = Math::atan(((double)([0xabc550] + [0xabc550]) / [0xaa1070]))
 // gamemd 0x543da0
-double g_abb118 = Math::atan(static_cast<double>(g_abc550 + g_abc550) / g_aa1070);
+double g_abb118 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abc550 + g_abc550), g_aa1070));
 
 // 0xabc2bc = ftol(((double)([0xabc550] * 4) + 0.5))
 // gamemd 0x543dd0
-int g_abc2bc = FPU::Ftol(static_cast<double>(g_abc550 * 4) + 0x1p-1);
+int g_abc2bc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abc550 * 4), 0x1p-1));
 
 // 0xabc590 = Math::sqrt(131072.0)
 // gamemd 0x54aa30
@@ -2847,27 +2847,27 @@ double g_abc590 = Math::sqrt(0x1p+17);
 
 // 0xabc5e0 = ([0xabc590] / 60.0)
 // gamemd 0x54aa60
-double g_abc5e0 = g_abc590 / 0x1.ep+5;
+double g_abc5e0 = FPU::Chop_Divide(g_abc590, 0x1.ep+5);
 
 // 0xabc5c8 = (1.0 / [0xabc5e0])
 // gamemd 0x54aa80
-double g_abc5c8 = 0x1p+0 / g_abc5e0;
+double g_abc5c8 = FPU::Chop_Divide(0x1p+0, g_abc5e0);
 
 // 0xabc5e8 = ftol(((Math::tan(([0xabc570]=1.5707963267948966 - [0xabc598]=1.0471975511965976)) * [0xabc590]) * 0.5))
 // gamemd 0x54ab00
-int g_abc5e8 = FPU::Ftol((Math::tan(g_abc570 - g_abc598) * g_abc590) * 0x1p-1);
+int g_abc5e8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abc570, g_abc598)), g_abc590), 0x1p-1));
 
 // 0xabc5a0 = Math::atan(((double)[0xabc5e8] * 0.00390625))
 // gamemd 0x54ab40
-double g_abc5a0 = Math::atan(static_cast<double>(g_abc5e8) * 0x1p-8);
+double g_abc5a0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abc5e8), 0x1p-8));
 
 // 0xabc5b8 = Math::atan(((double)([0xabc5e8] + [0xabc5e8]) / [0xabc590]))
 // gamemd 0x54ab70
-double g_abc5b8 = Math::atan(static_cast<double>(g_abc5e8 + g_abc5e8) / g_abc590);
+double g_abc5b8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abc5e8 + g_abc5e8), g_abc590));
 
 // 0xabc5dc = ftol(((double)([0xabc5e8] * 4) + 0.5))
 // gamemd 0x54aba0
-int g_abc5dc = FPU::Ftol(static_cast<double>(g_abc5e8 * 4) + 0x1p-1);
+int g_abc5dc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abc5e8 * 4), 0x1p-1));
 
 // 0xabc638 = Math::sqrt(131072.0)
 // gamemd 0x54e050
@@ -2875,27 +2875,27 @@ double g_abc638 = Math::sqrt(0x1p+17);
 
 // 0xabc688 = ([0xabc638] / 60.0)
 // gamemd 0x54e080
-double g_abc688 = g_abc638 / 0x1.ep+5;
+double g_abc688 = FPU::Chop_Divide(g_abc638, 0x1.ep+5);
 
 // 0xabc670 = (1.0 / [0xabc688])
 // gamemd 0x54e0a0
-double g_abc670 = 0x1p+0 / g_abc688;
+double g_abc670 = FPU::Chop_Divide(0x1p+0, g_abc688);
 
 // 0xabc690 = ftol(((Math::tan(([0xabc5f0]=1.5707963267948966 - [0xabc640]=1.0471975511965976)) * [0xabc638]) * 0.5))
 // gamemd 0x54e120
-int g_abc690 = FPU::Ftol((Math::tan(g_abc5f0 - g_abc640) * g_abc638) * 0x1p-1);
+int g_abc690 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abc5f0, g_abc640)), g_abc638), 0x1p-1));
 
 // 0xabc648 = Math::atan(((double)[0xabc690] * 0.00390625))
 // gamemd 0x54e160
-double g_abc648 = Math::atan(static_cast<double>(g_abc690) * 0x1p-8);
+double g_abc648 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abc690), 0x1p-8));
 
 // 0xabc660 = Math::atan(((double)([0xabc690] + [0xabc690]) / [0xabc638]))
 // gamemd 0x54e190
-double g_abc660 = Math::atan(static_cast<double>(g_abc690 + g_abc690) / g_abc638);
+double g_abc660 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abc690 + g_abc690), g_abc638));
 
 // 0xabc684 = ftol(((double)([0xabc690] * 4) + 0.5))
 // gamemd 0x54e1c0
-int g_abc684 = FPU::Ftol(static_cast<double>(g_abc690 * 4) + 0x1p-1);
+int g_abc684 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abc690 * 4), 0x1p-1));
 
 // 0xabc6b8 = Math::sqrt(131072.0)
 // gamemd 0x54ec60
@@ -2903,27 +2903,27 @@ double g_abc6b8 = Math::sqrt(0x1p+17);
 
 // 0xabc708 = ([0xabc6b8] / 60.0)
 // gamemd 0x54ec90
-double g_abc708 = g_abc6b8 / 0x1.ep+5;
+double g_abc708 = FPU::Chop_Divide(g_abc6b8, 0x1.ep+5);
 
 // 0xabc6f0 = (1.0 / [0xabc708])
 // gamemd 0x54ecb0
-double g_abc6f0 = 0x1p+0 / g_abc708;
+double g_abc6f0 = FPU::Chop_Divide(0x1p+0, g_abc708);
 
 // 0xabc710 = ftol(((Math::tan(([0xabc698]=1.5707963267948966 - [0xabc6c0]=1.0471975511965976)) * [0xabc6b8]) * 0.5))
 // gamemd 0x54ed30
-int g_abc710 = FPU::Ftol((Math::tan(g_abc698 - g_abc6c0) * g_abc6b8) * 0x1p-1);
+int g_abc710 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abc698, g_abc6c0)), g_abc6b8), 0x1p-1));
 
 // 0xabc6c8 = Math::atan(((double)[0xabc710] * 0.00390625))
 // gamemd 0x54ed70
-double g_abc6c8 = Math::atan(static_cast<double>(g_abc710) * 0x1p-8);
+double g_abc6c8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abc710), 0x1p-8));
 
 // 0xabc6e0 = Math::atan(((double)([0xabc710] + [0xabc710]) / [0xabc6b8]))
 // gamemd 0x54eda0
-double g_abc6e0 = Math::atan(static_cast<double>(g_abc710 + g_abc710) / g_abc6b8);
+double g_abc6e0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abc710 + g_abc710), g_abc6b8));
 
 // 0xabc704 = ftol(((double)([0xabc710] * 4) + 0.5))
 // gamemd 0x54edd0
-int g_abc704 = FPU::Ftol(static_cast<double>(g_abc710 * 4) + 0x1p-1);
+int g_abc704 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abc710 * 4), 0x1p-1));
 
 // 0xabc7c0 = Math::sqrt(131072.0)
 // gamemd 0x54fbb0
@@ -2931,27 +2931,27 @@ double g_abc7c0 = Math::sqrt(0x1p+17);
 
 // 0xabc8b0 = ([0xabc7c0] / 60.0)
 // gamemd 0x54fbe0
-double g_abc8b0 = g_abc7c0 / 0x1.ep+5;
+double g_abc8b0 = FPU::Chop_Divide(g_abc7c0, 0x1.ep+5);
 
 // 0xabc898 = (1.0 / [0xabc8b0])
 // gamemd 0x54fc00
-double g_abc898 = 0x1p+0 / g_abc8b0;
+double g_abc898 = FPU::Chop_Divide(0x1p+0, g_abc8b0);
 
 // 0xabc8bc = ftol(((Math::tan(([0xabc720]=1.5707963267948966 - [0xabc7d0]=1.0471975511965976)) * [0xabc7c0]) * 0.5))
 // gamemd 0x54fc80
-int g_abc8bc = FPU::Ftol((Math::tan(g_abc720 - g_abc7d0) * g_abc7c0) * 0x1p-1);
+int g_abc8bc = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abc720, g_abc7d0)), g_abc7c0), 0x1p-1));
 
 // 0xabc7d8 = Math::atan(((double)[0xabc8bc] * 0.00390625))
 // gamemd 0x54fcc0
-double g_abc7d8 = Math::atan(static_cast<double>(g_abc8bc) * 0x1p-8);
+double g_abc7d8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abc8bc), 0x1p-8));
 
 // 0xabc7f0 = Math::atan(((double)([0xabc8bc] + [0xabc8bc]) / [0xabc7c0]))
 // gamemd 0x54fcf0
-double g_abc7f0 = Math::atan(static_cast<double>(g_abc8bc + g_abc8bc) / g_abc7c0);
+double g_abc7f0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abc8bc + g_abc8bc), g_abc7c0));
 
 // 0xabc8ac = ftol(((double)([0xabc8bc] * 4) + 0.5))
 // gamemd 0x54fd20
-int g_abc8ac = FPU::Ftol(static_cast<double>(g_abc8bc * 4) + 0x1p-1);
+int g_abc8ac = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abc8bc * 4), 0x1p-1));
 
 // 0xabc8e0 = Math::sqrt(131072.0)
 // gamemd 0x5517a0
@@ -2959,27 +2959,27 @@ double g_abc8e0 = Math::sqrt(0x1p+17);
 
 // 0xabc930 = ([0xabc8e0] / 60.0)
 // gamemd 0x5517d0
-double g_abc930 = g_abc8e0 / 0x1.ep+5;
+double g_abc930 = FPU::Chop_Divide(g_abc8e0, 0x1.ep+5);
 
 // 0xabc918 = (1.0 / [0xabc930])
 // gamemd 0x5517f0
-double g_abc918 = 0x1p+0 / g_abc930;
+double g_abc918 = FPU::Chop_Divide(0x1p+0, g_abc930);
 
 // 0xabc938 = ftol(((Math::tan(([0xabc8c0]=1.5707963267948966 - [0xabc8e8]=1.0471975511965976)) * [0xabc8e0]) * 0.5))
 // gamemd 0x551870
-int g_abc938 = FPU::Ftol((Math::tan(g_abc8c0 - g_abc8e8) * g_abc8e0) * 0x1p-1);
+int g_abc938 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abc8c0, g_abc8e8)), g_abc8e0), 0x1p-1));
 
 // 0xabc8f0 = Math::atan(((double)[0xabc938] * 0.00390625))
 // gamemd 0x5518b0
-double g_abc8f0 = Math::atan(static_cast<double>(g_abc938) * 0x1p-8);
+double g_abc8f0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abc938), 0x1p-8));
 
 // 0xabc908 = Math::atan(((double)([0xabc938] + [0xabc938]) / [0xabc8e0]))
 // gamemd 0x5518e0
-double g_abc908 = Math::atan(static_cast<double>(g_abc938 + g_abc938) / g_abc8e0);
+double g_abc908 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abc938 + g_abc938), g_abc8e0));
 
 // 0xabc92c = ftol(((double)([0xabc938] * 4) + 0.5))
 // gamemd 0x551910
-int g_abc92c = FPU::Ftol(static_cast<double>(g_abc938 * 4) + 0x1p-1);
+int g_abc92c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abc938 * 4), 0x1p-1));
 
 // 0xabc960 = Math::sqrt(131072.0)
 // gamemd 0x552850
@@ -2987,27 +2987,27 @@ double g_abc960 = Math::sqrt(0x1p+17);
 
 // 0xabc9b0 = ([0xabc960] / 60.0)
 // gamemd 0x552880
-double g_abc9b0 = g_abc960 / 0x1.ep+5;
+double g_abc9b0 = FPU::Chop_Divide(g_abc960, 0x1.ep+5);
 
 // 0xabc998 = (1.0 / [0xabc9b0])
 // gamemd 0x5528a0
-double g_abc998 = 0x1p+0 / g_abc9b0;
+double g_abc998 = FPU::Chop_Divide(0x1p+0, g_abc9b0);
 
 // 0xabc9b8 = ftol(((Math::tan(([0xabc940]=1.5707963267948966 - [0xabc968]=1.0471975511965976)) * [0xabc960]) * 0.5))
 // gamemd 0x552920
-int g_abc9b8 = FPU::Ftol((Math::tan(g_abc940 - g_abc968) * g_abc960) * 0x1p-1);
+int g_abc9b8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abc940, g_abc968)), g_abc960), 0x1p-1));
 
 // 0xabc970 = Math::atan(((double)[0xabc9b8] * 0.00390625))
 // gamemd 0x552960
-double g_abc970 = Math::atan(static_cast<double>(g_abc9b8) * 0x1p-8);
+double g_abc970 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abc9b8), 0x1p-8));
 
 // 0xabc988 = Math::atan(((double)([0xabc9b8] + [0xabc9b8]) / [0xabc960]))
 // gamemd 0x552990
-double g_abc988 = Math::atan(static_cast<double>(g_abc9b8 + g_abc9b8) / g_abc960);
+double g_abc988 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abc9b8 + g_abc9b8), g_abc960));
 
 // 0xabc9ac = ftol(((double)([0xabc9b8] * 4) + 0.5))
 // gamemd 0x5529c0
-int g_abc9ac = FPU::Ftol(static_cast<double>(g_abc9b8 * 4) + 0x1p-1);
+int g_abc9ac = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abc9b8 * 4), 0x1p-1));
 
 // 0xabc9e8 = Math::sqrt(131072.0)
 // gamemd 0x554430
@@ -3015,27 +3015,27 @@ double g_abc9e8 = Math::sqrt(0x1p+17);
 
 // 0xabca68 = ([0xabc9e8] / 60.0)
 // gamemd 0x554460
-double g_abca68 = g_abc9e8 / 0x1.ep+5;
+double g_abca68 = FPU::Chop_Divide(g_abc9e8, 0x1.ep+5);
 
 // 0xabca38 = (1.0 / [0xabca68])
 // gamemd 0x554480
-double g_abca38 = 0x1p+0 / g_abca68;
+double g_abca38 = FPU::Chop_Divide(0x1p+0, g_abca68);
 
 // 0xabca70 = ftol(((Math::tan(([0xabc9c8]=1.5707963267948966 - [0xabc9f0]=1.0471975511965976)) * [0xabc9e8]) * 0.5))
 // gamemd 0x554500
-int g_abca70 = FPU::Ftol((Math::tan(g_abc9c8 - g_abc9f0) * g_abc9e8) * 0x1p-1);
+int g_abca70 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abc9c8, g_abc9f0)), g_abc9e8), 0x1p-1));
 
 // 0xabc9f8 = Math::atan(((double)[0xabca70] * 0.00390625))
 // gamemd 0x554540
-double g_abc9f8 = Math::atan(static_cast<double>(g_abca70) * 0x1p-8);
+double g_abc9f8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abca70), 0x1p-8));
 
 // 0xabca28 = Math::atan(((double)([0xabca70] + [0xabca70]) / [0xabc9e8]))
 // gamemd 0x554570
-double g_abca28 = Math::atan(static_cast<double>(g_abca70 + g_abca70) / g_abc9e8);
+double g_abca28 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abca70 + g_abca70), g_abc9e8));
 
 // 0xabca64 = ftol(((double)([0xabca70] * 4) + 0.5))
 // gamemd 0x5545a0
-int g_abca64 = FPU::Ftol(static_cast<double>(g_abca70 * 4) + 0x1p-1);
+int g_abca64 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abca70 * 4), 0x1p-1));
 
 // 0xabcab8 = Math::sqrt(131072.0)
 // gamemd 0x555bb0
@@ -3043,27 +3043,27 @@ double g_abcab8 = Math::sqrt(0x1p+17);
 
 // 0xabcb08 = ([0xabcab8] / 60.0)
 // gamemd 0x555be0
-double g_abcb08 = g_abcab8 / 0x1.ep+5;
+double g_abcb08 = FPU::Chop_Divide(g_abcab8, 0x1.ep+5);
 
 // 0xabcaf0 = (1.0 / [0xabcb08])
 // gamemd 0x555c00
-double g_abcaf0 = 0x1p+0 / g_abcb08;
+double g_abcaf0 = FPU::Chop_Divide(0x1p+0, g_abcb08);
 
 // 0xabcb10 = ftol(((Math::tan(([0xabca98]=1.5707963267948966 - [0xabcac0]=1.0471975511965976)) * [0xabcab8]) * 0.5))
 // gamemd 0x555c80
-int g_abcb10 = FPU::Ftol((Math::tan(g_abca98 - g_abcac0) * g_abcab8) * 0x1p-1);
+int g_abcb10 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abca98, g_abcac0)), g_abcab8), 0x1p-1));
 
 // 0xabcac8 = Math::atan(((double)[0xabcb10] * 0.00390625))
 // gamemd 0x555cc0
-double g_abcac8 = Math::atan(static_cast<double>(g_abcb10) * 0x1p-8);
+double g_abcac8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abcb10), 0x1p-8));
 
 // 0xabcae0 = Math::atan(((double)([0xabcb10] + [0xabcb10]) / [0xabcab8]))
 // gamemd 0x555cf0
-double g_abcae0 = Math::atan(static_cast<double>(g_abcb10 + g_abcb10) / g_abcab8);
+double g_abcae0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abcb10 + g_abcb10), g_abcab8));
 
 // 0xabcb04 = ftol(((double)([0xabcb10] * 4) + 0.5))
 // gamemd 0x555d20
-int g_abcb04 = FPU::Ftol(static_cast<double>(g_abcb10 * 4) + 0x1p-1);
+int g_abcb04 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abcb10 * 4), 0x1p-1));
 
 // 0xabcb38 = Math::sqrt(131072.0)
 // gamemd 0x556790
@@ -3071,27 +3071,27 @@ double g_abcb38 = Math::sqrt(0x1p+17);
 
 // 0xabcba0 = ([0xabcb38] / 60.0)
 // gamemd 0x5567c0
-double g_abcba0 = g_abcb38 / 0x1.ep+5;
+double g_abcba0 = FPU::Chop_Divide(g_abcb38, 0x1.ep+5);
 
 // 0xabcb70 = (1.0 / [0xabcba0])
 // gamemd 0x5567e0
-double g_abcb70 = 0x1p+0 / g_abcba0;
+double g_abcb70 = FPU::Chop_Divide(0x1p+0, g_abcba0);
 
 // 0xabcba8 = ftol(((Math::tan(([0xabcb18]=1.5707963267948966 - [0xabcb40]=1.0471975511965976)) * [0xabcb38]) * 0.5))
 // gamemd 0x556860
-int g_abcba8 = FPU::Ftol((Math::tan(g_abcb18 - g_abcb40) * g_abcb38) * 0x1p-1);
+int g_abcba8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abcb18, g_abcb40)), g_abcb38), 0x1p-1));
 
 // 0xabcb48 = Math::atan(((double)[0xabcba8] * 0.00390625))
 // gamemd 0x5568a0
-double g_abcb48 = Math::atan(static_cast<double>(g_abcba8) * 0x1p-8);
+double g_abcb48 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abcba8), 0x1p-8));
 
 // 0xabcb60 = Math::atan(((double)([0xabcba8] + [0xabcba8]) / [0xabcb38]))
 // gamemd 0x5568d0
-double g_abcb60 = Math::atan(static_cast<double>(g_abcba8 + g_abcba8) / g_abcb38);
+double g_abcb60 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abcba8 + g_abcba8), g_abcb38));
 
 // 0xabcb9c = ftol(((double)([0xabcba8] * 4) + 0.5))
 // gamemd 0x556900
-int g_abcb9c = FPU::Ftol(static_cast<double>(g_abcba8 * 4) + 0x1p-1);
+int g_abcb9c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abcba8 * 4), 0x1p-1));
 
 // 0xabcbe0 = Math::sqrt(131072.0)
 // gamemd 0x558550
@@ -3099,27 +3099,27 @@ double g_abcbe0 = Math::sqrt(0x1p+17);
 
 // 0xabcc30 = ([0xabcbe0] / 60.0)
 // gamemd 0x558580
-double g_abcc30 = g_abcbe0 / 0x1.ep+5;
+double g_abcc30 = FPU::Chop_Divide(g_abcbe0, 0x1.ep+5);
 
 // 0xabcc18 = (1.0 / [0xabcc30])
 // gamemd 0x5585a0
-double g_abcc18 = 0x1p+0 / g_abcc30;
+double g_abcc18 = FPU::Chop_Divide(0x1p+0, g_abcc30);
 
 // 0xabcc38 = ftol(((Math::tan(([0xabcbc0]=1.5707963267948966 - [0xabcbe8]=1.0471975511965976)) * [0xabcbe0]) * 0.5))
 // gamemd 0x558620
-int g_abcc38 = FPU::Ftol((Math::tan(g_abcbc0 - g_abcbe8) * g_abcbe0) * 0x1p-1);
+int g_abcc38 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abcbc0, g_abcbe8)), g_abcbe0), 0x1p-1));
 
 // 0xabcbf0 = Math::atan(((double)[0xabcc38] * 0.00390625))
 // gamemd 0x558660
-double g_abcbf0 = Math::atan(static_cast<double>(g_abcc38) * 0x1p-8);
+double g_abcbf0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abcc38), 0x1p-8));
 
 // 0xabcc08 = Math::atan(((double)([0xabcc38] + [0xabcc38]) / [0xabcbe0]))
 // gamemd 0x558690
-double g_abcc08 = Math::atan(static_cast<double>(g_abcc38 + g_abcc38) / g_abcbe0);
+double g_abcc08 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abcc38 + g_abcc38), g_abcbe0));
 
 // 0xabcc2c = ftol(((double)([0xabcc38] * 4) + 0.5))
 // gamemd 0x5586c0
-int g_abcc2c = FPU::Ftol(static_cast<double>(g_abcc38 * 4) + 0x1p-1);
+int g_abcc2c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abcc38 * 4), 0x1p-1));
 
 // 0xabcc60 = Math::sqrt(131072.0)
 // gamemd 0x55a4d0
@@ -3127,27 +3127,27 @@ double g_abcc60 = Math::sqrt(0x1p+17);
 
 // 0xabccb0 = ([0xabcc60] / 60.0)
 // gamemd 0x55a500
-double g_abccb0 = g_abcc60 / 0x1.ep+5;
+double g_abccb0 = FPU::Chop_Divide(g_abcc60, 0x1.ep+5);
 
 // 0xabcc98 = (1.0 / [0xabccb0])
 // gamemd 0x55a520
-double g_abcc98 = 0x1p+0 / g_abccb0;
+double g_abcc98 = FPU::Chop_Divide(0x1p+0, g_abccb0);
 
 // 0xabccb8 = ftol(((Math::tan(([0xabcc40]=1.5707963267948966 - [0xabcc68]=1.0471975511965976)) * [0xabcc60]) * 0.5))
 // gamemd 0x55a5a0
-int g_abccb8 = FPU::Ftol((Math::tan(g_abcc40 - g_abcc68) * g_abcc60) * 0x1p-1);
+int g_abccb8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abcc40, g_abcc68)), g_abcc60), 0x1p-1));
 
 // 0xabcc70 = Math::atan(((double)[0xabccb8] * 0.00390625))
 // gamemd 0x55a5e0
-double g_abcc70 = Math::atan(static_cast<double>(g_abccb8) * 0x1p-8);
+double g_abcc70 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abccb8), 0x1p-8));
 
 // 0xabcc88 = Math::atan(((double)([0xabccb8] + [0xabccb8]) / [0xabcc60]))
 // gamemd 0x55a610
-double g_abcc88 = Math::atan(static_cast<double>(g_abccb8 + g_abccb8) / g_abcc60);
+double g_abcc88 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abccb8 + g_abccb8), g_abcc60));
 
 // 0xabccac = ftol(((double)([0xabccb8] * 4) + 0.5))
 // gamemd 0x55a640
-int g_abccac = FPU::Ftol(static_cast<double>(g_abccb8 * 4) + 0x1p-1);
+int g_abccac = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abccb8 * 4), 0x1p-1));
 
 // 0xabcce0 = Math::sqrt(131072.0)
 // gamemd 0x55ad50
@@ -3155,27 +3155,27 @@ double g_abcce0 = Math::sqrt(0x1p+17);
 
 // 0xabcd30 = ([0xabcce0] / 60.0)
 // gamemd 0x55ad80
-double g_abcd30 = g_abcce0 / 0x1.ep+5;
+double g_abcd30 = FPU::Chop_Divide(g_abcce0, 0x1.ep+5);
 
 // 0xabcd18 = (1.0 / [0xabcd30])
 // gamemd 0x55ada0
-double g_abcd18 = 0x1p+0 / g_abcd30;
+double g_abcd18 = FPU::Chop_Divide(0x1p+0, g_abcd30);
 
 // 0xabcd38 = ftol(((Math::tan(([0xabccc0]=1.5707963267948966 - [0xabcce8]=1.0471975511965976)) * [0xabcce0]) * 0.5))
 // gamemd 0x55ae20
-int g_abcd38 = FPU::Ftol((Math::tan(g_abccc0 - g_abcce8) * g_abcce0) * 0x1p-1);
+int g_abcd38 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abccc0, g_abcce8)), g_abcce0), 0x1p-1));
 
 // 0xabccf0 = Math::atan(((double)[0xabcd38] * 0.00390625))
 // gamemd 0x55ae60
-double g_abccf0 = Math::atan(static_cast<double>(g_abcd38) * 0x1p-8);
+double g_abccf0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abcd38), 0x1p-8));
 
 // 0xabcd08 = Math::atan(((double)([0xabcd38] + [0xabcd38]) / [0xabcce0]))
 // gamemd 0x55ae90
-double g_abcd08 = Math::atan(static_cast<double>(g_abcd38 + g_abcd38) / g_abcce0);
+double g_abcd08 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abcd38 + g_abcd38), g_abcce0));
 
 // 0xabcd2c = ftol(((double)([0xabcd38] * 4) + 0.5))
 // gamemd 0x55aec0
-int g_abcd2c = FPU::Ftol(static_cast<double>(g_abcd38 * 4) + 0x1p-1);
+int g_abcd2c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abcd38 * 4), 0x1p-1));
 
 // 0xabcd80 = Math::sqrt(131072.0)
 // gamemd 0x55ca00
@@ -3183,27 +3183,27 @@ double g_abcd80 = Math::sqrt(0x1p+17);
 
 // 0xabcdf0 = ([0xabcd80] / 60.0)
 // gamemd 0x55ca30
-double g_abcdf0 = g_abcd80 / 0x1.ep+5;
+double g_abcdf0 = FPU::Chop_Divide(g_abcd80, 0x1.ep+5);
 
 // 0xabcdd0 = (1.0 / [0xabcdf0])
 // gamemd 0x55ca50
-double g_abcdd0 = 0x1p+0 / g_abcdf0;
+double g_abcdd0 = FPU::Chop_Divide(0x1p+0, g_abcdf0);
 
 // 0xabcdf8 = ftol(((Math::tan(([0xabcd60]=1.5707963267948966 - [0xabcd98]=1.0471975511965976)) * [0xabcd80]) * 0.5))
 // gamemd 0x55cad0
-int g_abcdf8 = FPU::Ftol((Math::tan(g_abcd60 - g_abcd98) * g_abcd80) * 0x1p-1);
+int g_abcdf8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abcd60, g_abcd98)), g_abcd80), 0x1p-1));
 
 // 0xabcda0 = Math::atan(((double)[0xabcdf8] * 0.00390625))
 // gamemd 0x55cb10
-double g_abcda0 = Math::atan(static_cast<double>(g_abcdf8) * 0x1p-8);
+double g_abcda0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abcdf8), 0x1p-8));
 
 // 0xabcdc0 = Math::atan(((double)([0xabcdf8] + [0xabcdf8]) / [0xabcd80]))
 // gamemd 0x55cb40
-double g_abcdc0 = Math::atan(static_cast<double>(g_abcdf8 + g_abcdf8) / g_abcd80);
+double g_abcdc0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abcdf8 + g_abcdf8), g_abcd80));
 
 // 0xabcdec = ftol(((double)([0xabcdf8] * 4) + 0.5))
 // gamemd 0x55cb70
-int g_abcdec = FPU::Ftol(static_cast<double>(g_abcdf8 * 4) + 0x1p-1);
+int g_abcdec = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abcdf8 * 4), 0x1p-1));
 
 // 0xabce40 = Math::sqrt(131072.0)
 // gamemd 0x55f780
@@ -3211,27 +3211,27 @@ double g_abce40 = Math::sqrt(0x1p+17);
 
 // 0xabcf48 = ([0xabce40] / 60.0)
 // gamemd 0x55f7b0
-double g_abcf48 = g_abce40 / 0x1.ep+5;
+double g_abcf48 = FPU::Chop_Divide(g_abce40, 0x1.ep+5);
 
 // 0xabcf30 = (1.0 / [0xabcf48])
 // gamemd 0x55f7d0
-double g_abcf30 = 0x1p+0 / g_abcf48;
+double g_abcf30 = FPU::Chop_Divide(0x1p+0, g_abcf48);
 
 // 0xabcf50 = ftol(((Math::tan(([0xabce20]=1.5707963267948966 - [0xabce48]=1.0471975511965976)) * [0xabce40]) * 0.5))
 // gamemd 0x55f850
-int g_abcf50 = FPU::Ftol((Math::tan(g_abce20 - g_abce48) * g_abce40) * 0x1p-1);
+int g_abcf50 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abce20, g_abce48)), g_abce40), 0x1p-1));
 
 // 0xabce50 = Math::atan(((double)[0xabcf50] * 0.00390625))
 // gamemd 0x55f890
-double g_abce50 = Math::atan(static_cast<double>(g_abcf50) * 0x1p-8);
+double g_abce50 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abcf50), 0x1p-8));
 
 // 0xabce68 = Math::atan(((double)([0xabcf50] + [0xabcf50]) / [0xabce40]))
 // gamemd 0x55f8c0
-double g_abce68 = Math::atan(static_cast<double>(g_abcf50 + g_abcf50) / g_abce40);
+double g_abce68 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abcf50 + g_abcf50), g_abce40));
 
 // 0xabcf44 = ftol(((double)([0xabcf50] * 4) + 0.5))
 // gamemd 0x55f8f0
-int g_abcf44 = FPU::Ftol(static_cast<double>(g_abcf50 * 4) + 0x1p-1);
+int g_abcf44 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abcf50 * 4), 0x1p-1));
 
 // 0xabd488 = Math::sqrt(131072.0)
 // gamemd 0x561710
@@ -3239,27 +3239,27 @@ double g_abd488 = Math::sqrt(0x1p+17);
 
 // 0xabdda0 = ([0xabd488] / 60.0)
 // gamemd 0x561740
-double g_abdda0 = g_abd488 / 0x1.ep+5;
+double g_abdda0 = FPU::Chop_Divide(g_abd488, 0x1.ep+5);
 
 // 0xabdc38 = (1.0 / [0xabdda0])
 // gamemd 0x561760
-double g_abdc38 = 0x1p+0 / g_abdda0;
+double g_abdc38 = FPU::Chop_Divide(0x1p+0, g_abdda0);
 
 // 0xabde88 = ftol(((Math::tan(([0xabd458]=1.5707963267948966 - [0xabda58]=1.0471975511965976)) * [0xabd488]) * 0.5))
 // gamemd 0x5617e0
-int g_abde88 = FPU::Ftol((Math::tan(g_abd458 - g_abda58) * g_abd488) * 0x1p-1);
+int g_abde88 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abd458, g_abda58)), g_abd488), 0x1p-1));
 
 // 0xabda60 = Math::atan(((double)[0xabde88] * 0.00390625))
 // gamemd 0x561820
-double g_abda60 = Math::atan(static_cast<double>(g_abde88) * 0x1p-8);
+double g_abda60 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abde88), 0x1p-8));
 
 // 0xabdc20 = Math::atan(((double)([0xabde88] + [0xabde88]) / [0xabd488]))
 // gamemd 0x561850
-double g_abdc20 = Math::atan(static_cast<double>(g_abde88 + g_abde88) / g_abd488);
+double g_abdc20 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abde88 + g_abde88), g_abd488));
 
 // 0xabdd98 = ftol(((double)([0xabde88] * 4) + 0.5))
 // gamemd 0x561880
-int g_abdd98 = FPU::Ftol(static_cast<double>(g_abde88 * 4) + 0x1p-1);
+int g_abdd98 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abde88 * 4), 0x1p-1));
 
 // 0xabdeb0 = Math::sqrt(131072.0)
 // gamemd 0x58b130
@@ -3267,27 +3267,27 @@ double g_abdeb0 = Math::sqrt(0x1p+17);
 
 // 0xabdf00 = ([0xabdeb0] / 60.0)
 // gamemd 0x58b160
-double g_abdf00 = g_abdeb0 / 0x1.ep+5;
+double g_abdf00 = FPU::Chop_Divide(g_abdeb0, 0x1.ep+5);
 
 // 0xabdee8 = (1.0 / [0xabdf00])
 // gamemd 0x58b180
-double g_abdee8 = 0x1p+0 / g_abdf00;
+double g_abdee8 = FPU::Chop_Divide(0x1p+0, g_abdf00);
 
 // 0xabdf08 = ftol(((Math::tan(([0xabde90]=1.5707963267948966 - [0xabdeb8]=1.0471975511965976)) * [0xabdeb0]) * 0.5))
 // gamemd 0x58b200
-int g_abdf08 = FPU::Ftol((Math::tan(g_abde90 - g_abdeb8) * g_abdeb0) * 0x1p-1);
+int g_abdf08 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abde90, g_abdeb8)), g_abdeb0), 0x1p-1));
 
 // 0xabdec0 = Math::atan(((double)[0xabdf08] * 0.00390625))
 // gamemd 0x58b240
-double g_abdec0 = Math::atan(static_cast<double>(g_abdf08) * 0x1p-8);
+double g_abdec0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abdf08), 0x1p-8));
 
 // 0xabded8 = Math::atan(((double)([0xabdf08] + [0xabdf08]) / [0xabdeb0]))
 // gamemd 0x58b270
-double g_abded8 = Math::atan(static_cast<double>(g_abdf08 + g_abdf08) / g_abdeb0);
+double g_abded8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abdf08 + g_abdf08), g_abdeb0));
 
 // 0xabdefc = ftol(((double)([0xabdf08] * 4) + 0.5))
 // gamemd 0x58b2a0
-int g_abdefc = FPU::Ftol(static_cast<double>(g_abdf08 * 4) + 0x1p-1);
+int g_abdefc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abdf08 * 4), 0x1p-1));
 
 // 0xabdf30 = Math::sqrt(131072.0)
 // gamemd 0x58b340
@@ -3295,27 +3295,27 @@ double g_abdf30 = Math::sqrt(0x1p+17);
 
 // 0xabdf80 = ([0xabdf30] / 60.0)
 // gamemd 0x58b370
-double g_abdf80 = g_abdf30 / 0x1.ep+5;
+double g_abdf80 = FPU::Chop_Divide(g_abdf30, 0x1.ep+5);
 
 // 0xabdf68 = (1.0 / [0xabdf80])
 // gamemd 0x58b390
-double g_abdf68 = 0x1p+0 / g_abdf80;
+double g_abdf68 = FPU::Chop_Divide(0x1p+0, g_abdf80);
 
 // 0xabdf88 = ftol(((Math::tan(([0xabdf10]=1.5707963267948966 - [0xabdf38]=1.0471975511965976)) * [0xabdf30]) * 0.5))
 // gamemd 0x58b410
-int g_abdf88 = FPU::Ftol((Math::tan(g_abdf10 - g_abdf38) * g_abdf30) * 0x1p-1);
+int g_abdf88 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abdf10, g_abdf38)), g_abdf30), 0x1p-1));
 
 // 0xabdf40 = Math::atan(((double)[0xabdf88] * 0.00390625))
 // gamemd 0x58b450
-double g_abdf40 = Math::atan(static_cast<double>(g_abdf88) * 0x1p-8);
+double g_abdf40 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abdf88), 0x1p-8));
 
 // 0xabdf58 = Math::atan(((double)([0xabdf88] + [0xabdf88]) / [0xabdf30]))
 // gamemd 0x58b480
-double g_abdf58 = Math::atan(static_cast<double>(g_abdf88 + g_abdf88) / g_abdf30);
+double g_abdf58 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abdf88 + g_abdf88), g_abdf30));
 
 // 0xabdf7c = ftol(((double)([0xabdf88] * 4) + 0.5))
 // gamemd 0x58b4b0
-int g_abdf7c = FPU::Ftol(static_cast<double>(g_abdf88 * 4) + 0x1p-1);
+int g_abdf7c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abdf88 * 4), 0x1p-1));
 
 // 0xabe368 = Math::sqrt(131072.0)
 // gamemd 0x58b530
@@ -3323,27 +3323,27 @@ double g_abe368 = Math::sqrt(0x1p+17);
 
 // 0xabecf8 = ([0xabe368] / 60.0)
 // gamemd 0x58b560
-double g_abecf8 = g_abe368 / 0x1.ep+5;
+double g_abecf8 = FPU::Chop_Divide(g_abe368, 0x1.ep+5);
 
 // 0xabece0 = (1.0 / [0xabecf8])
 // gamemd 0x58b580
-double g_abece0 = 0x1p+0 / g_abecf8;
+double g_abece0 = FPU::Chop_Divide(0x1p+0, g_abecf8);
 
 // 0xabed00 = ftol(((Math::tan(([0xabdfa8]=1.5707963267948966 - [0xabec88]=1.0471975511965976)) * [0xabe368]) * 0.5))
 // gamemd 0x58b600
-int g_abed00 = FPU::Ftol((Math::tan(g_abdfa8 - g_abec88) * g_abe368) * 0x1p-1);
+int g_abed00 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abdfa8, g_abec88)), g_abe368), 0x1p-1));
 
 // 0xabec98 = Math::atan(((double)[0xabed00] * 0.00390625))
 // gamemd 0x58b640
-double g_abec98 = Math::atan(static_cast<double>(g_abed00) * 0x1p-8);
+double g_abec98 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abed00), 0x1p-8));
 
 // 0xabecc8 = Math::atan(((double)([0xabed00] + [0xabed00]) / [0xabe368]))
 // gamemd 0x58b670
-double g_abecc8 = Math::atan(static_cast<double>(g_abed00 + g_abed00) / g_abe368);
+double g_abecc8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abed00 + g_abed00), g_abe368));
 
 // 0xabecf4 = ftol(((double)([0xabed00] * 4) + 0.5))
 // gamemd 0x58b6a0
-int g_abecf4 = FPU::Ftol(static_cast<double>(g_abed00 * 4) + 0x1p-1);
+int g_abecf4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abed00 * 4), 0x1p-1));
 
 // 0xabed78 = Math::sqrt(131072.0)
 // gamemd 0x5adb20
@@ -3351,27 +3351,27 @@ double g_abed78 = Math::sqrt(0x1p+17);
 
 // 0xabedc8 = ([0xabed78] / 60.0)
 // gamemd 0x5adb50
-double g_abedc8 = g_abed78 / 0x1.ep+5;
+double g_abedc8 = FPU::Chop_Divide(g_abed78, 0x1.ep+5);
 
 // 0xabedb0 = (1.0 / [0xabedc8])
 // gamemd 0x5adb70
-double g_abedb0 = 0x1p+0 / g_abedc8;
+double g_abedb0 = FPU::Chop_Divide(0x1p+0, g_abedc8);
 
 // 0xabedd0 = ftol(((Math::tan(([0xabed58]=1.5707963267948966 - [0xabed80]=1.0471975511965976)) * [0xabed78]) * 0.5))
 // gamemd 0x5adbf0
-int g_abedd0 = FPU::Ftol((Math::tan(g_abed58 - g_abed80) * g_abed78) * 0x1p-1);
+int g_abedd0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abed58, g_abed80)), g_abed78), 0x1p-1));
 
 // 0xabed88 = Math::atan(((double)[0xabedd0] * 0.00390625))
 // gamemd 0x5adc30
-double g_abed88 = Math::atan(static_cast<double>(g_abedd0) * 0x1p-8);
+double g_abed88 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abedd0), 0x1p-8));
 
 // 0xabeda0 = Math::atan(((double)([0xabedd0] + [0xabedd0]) / [0xabed78]))
 // gamemd 0x5adc60
-double g_abeda0 = Math::atan(static_cast<double>(g_abedd0 + g_abedd0) / g_abed78);
+double g_abeda0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abedd0 + g_abedd0), g_abed78));
 
 // 0xabedc4 = ftol(((double)([0xabedd0] * 4) + 0.5))
 // gamemd 0x5adc90
-int g_abedc4 = FPU::Ftol(static_cast<double>(g_abedd0 * 4) + 0x1p-1);
+int g_abedc4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abedd0 * 4), 0x1p-1));
 
 // 0xabedf8 = Math::sqrt(131072.0)
 // gamemd 0x5afce0
@@ -3379,27 +3379,27 @@ double g_abedf8 = Math::sqrt(0x1p+17);
 
 // 0xabee48 = ([0xabedf8] / 60.0)
 // gamemd 0x5afd10
-double g_abee48 = g_abedf8 / 0x1.ep+5;
+double g_abee48 = FPU::Chop_Divide(g_abedf8, 0x1.ep+5);
 
 // 0xabee30 = (1.0 / [0xabee48])
 // gamemd 0x5afd30
-double g_abee30 = 0x1p+0 / g_abee48;
+double g_abee30 = FPU::Chop_Divide(0x1p+0, g_abee48);
 
 // 0xabee50 = ftol(((Math::tan(([0xabedd8]=1.5707963267948966 - [0xabee00]=1.0471975511965976)) * [0xabedf8]) * 0.5))
 // gamemd 0x5afdb0
-int g_abee50 = FPU::Ftol((Math::tan(g_abedd8 - g_abee00) * g_abedf8) * 0x1p-1);
+int g_abee50 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abedd8, g_abee00)), g_abedf8), 0x1p-1));
 
 // 0xabee08 = Math::atan(((double)[0xabee50] * 0.00390625))
 // gamemd 0x5afdf0
-double g_abee08 = Math::atan(static_cast<double>(g_abee50) * 0x1p-8);
+double g_abee08 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abee50), 0x1p-8));
 
 // 0xabee20 = Math::atan(((double)([0xabee50] + [0xabee50]) / [0xabedf8]))
 // gamemd 0x5afe20
-double g_abee20 = Math::atan(static_cast<double>(g_abee50 + g_abee50) / g_abedf8);
+double g_abee20 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abee50 + g_abee50), g_abedf8));
 
 // 0xabee44 = ftol(((double)([0xabee50] * 4) + 0.5))
 // gamemd 0x5afe50
-int g_abee44 = FPU::Ftol(static_cast<double>(g_abee50 * 4) + 0x1p-1);
+int g_abee44 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abee50 * 4), 0x1p-1));
 
 // 0xabee78 = Math::sqrt(131072.0)
 // gamemd 0x5b1ba0
@@ -3407,27 +3407,27 @@ double g_abee78 = Math::sqrt(0x1p+17);
 
 // 0xabeec8 = ([0xabee78] / 60.0)
 // gamemd 0x5b1bd0
-double g_abeec8 = g_abee78 / 0x1.ep+5;
+double g_abeec8 = FPU::Chop_Divide(g_abee78, 0x1.ep+5);
 
 // 0xabeeb0 = (1.0 / [0xabeec8])
 // gamemd 0x5b1bf0
-double g_abeeb0 = 0x1p+0 / g_abeec8;
+double g_abeeb0 = FPU::Chop_Divide(0x1p+0, g_abeec8);
 
 // 0xabeed0 = ftol(((Math::tan(([0xabee58]=1.5707963267948966 - [0xabee80]=1.0471975511965976)) * [0xabee78]) * 0.5))
 // gamemd 0x5b1c70
-int g_abeed0 = FPU::Ftol((Math::tan(g_abee58 - g_abee80) * g_abee78) * 0x1p-1);
+int g_abeed0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abee58, g_abee80)), g_abee78), 0x1p-1));
 
 // 0xabee88 = Math::atan(((double)[0xabeed0] * 0.00390625))
 // gamemd 0x5b1cb0
-double g_abee88 = Math::atan(static_cast<double>(g_abeed0) * 0x1p-8);
+double g_abee88 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abeed0), 0x1p-8));
 
 // 0xabeea0 = Math::atan(((double)([0xabeed0] + [0xabeed0]) / [0xabee78]))
 // gamemd 0x5b1ce0
-double g_abeea0 = Math::atan(static_cast<double>(g_abeed0 + g_abeed0) / g_abee78);
+double g_abeea0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abeed0 + g_abeed0), g_abee78));
 
 // 0xabeec4 = ftol(((double)([0xabeed0] * 4) + 0.5))
 // gamemd 0x5b1d10
-int g_abeec4 = FPU::Ftol(static_cast<double>(g_abeed0 * 4) + 0x1p-1);
+int g_abeec4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abeed0 * 4), 0x1p-1));
 
 // 0xabeef8 = Math::sqrt(131072.0)
 // gamemd 0x5b1f00
@@ -3435,27 +3435,27 @@ double g_abeef8 = Math::sqrt(0x1p+17);
 
 // 0xabef48 = ([0xabeef8] / 60.0)
 // gamemd 0x5b1f30
-double g_abef48 = g_abeef8 / 0x1.ep+5;
+double g_abef48 = FPU::Chop_Divide(g_abeef8, 0x1.ep+5);
 
 // 0xabef30 = (1.0 / [0xabef48])
 // gamemd 0x5b1f50
-double g_abef30 = 0x1p+0 / g_abef48;
+double g_abef30 = FPU::Chop_Divide(0x1p+0, g_abef48);
 
 // 0xabef50 = ftol(((Math::tan(([0xabeed8]=1.5707963267948966 - [0xabef00]=1.0471975511965976)) * [0xabeef8]) * 0.5))
 // gamemd 0x5b1fd0
-int g_abef50 = FPU::Ftol((Math::tan(g_abeed8 - g_abef00) * g_abeef8) * 0x1p-1);
+int g_abef50 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abeed8, g_abef00)), g_abeef8), 0x1p-1));
 
 // 0xabef08 = Math::atan(((double)[0xabef50] * 0.00390625))
 // gamemd 0x5b2010
-double g_abef08 = Math::atan(static_cast<double>(g_abef50) * 0x1p-8);
+double g_abef08 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abef50), 0x1p-8));
 
 // 0xabef20 = Math::atan(((double)([0xabef50] + [0xabef50]) / [0xabeef8]))
 // gamemd 0x5b2040
-double g_abef20 = Math::atan(static_cast<double>(g_abef50 + g_abef50) / g_abeef8);
+double g_abef20 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abef50 + g_abef50), g_abeef8));
 
 // 0xabef44 = ftol(((double)([0xabef50] * 4) + 0.5))
 // gamemd 0x5b2070
-int g_abef44 = FPU::Ftol(static_cast<double>(g_abef50 * 4) + 0x1p-1);
+int g_abef44 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abef50 * 4), 0x1p-1));
 
 // 0xabef78 = Math::sqrt(131072.0)
 // gamemd 0x5b2b90
@@ -3463,27 +3463,27 @@ double g_abef78 = Math::sqrt(0x1p+17);
 
 // 0xabefc8 = ([0xabef78] / 60.0)
 // gamemd 0x5b2bc0
-double g_abefc8 = g_abef78 / 0x1.ep+5;
+double g_abefc8 = FPU::Chop_Divide(g_abef78, 0x1.ep+5);
 
 // 0xabefb0 = (1.0 / [0xabefc8])
 // gamemd 0x5b2be0
-double g_abefb0 = 0x1p+0 / g_abefc8;
+double g_abefb0 = FPU::Chop_Divide(0x1p+0, g_abefc8);
 
 // 0xabefd0 = ftol(((Math::tan(([0xabef58]=1.5707963267948966 - [0xabef80]=1.0471975511965976)) * [0xabef78]) * 0.5))
 // gamemd 0x5b2c60
-int g_abefd0 = FPU::Ftol((Math::tan(g_abef58 - g_abef80) * g_abef78) * 0x1p-1);
+int g_abefd0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abef58, g_abef80)), g_abef78), 0x1p-1));
 
 // 0xabef88 = Math::atan(((double)[0xabefd0] * 0.00390625))
 // gamemd 0x5b2ca0
-double g_abef88 = Math::atan(static_cast<double>(g_abefd0) * 0x1p-8);
+double g_abef88 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abefd0), 0x1p-8));
 
 // 0xabefa0 = Math::atan(((double)([0xabefd0] + [0xabefd0]) / [0xabef78]))
 // gamemd 0x5b2cd0
-double g_abefa0 = Math::atan(static_cast<double>(g_abefd0 + g_abefd0) / g_abef78);
+double g_abefa0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abefd0 + g_abefd0), g_abef78));
 
 // 0xabefc4 = ftol(((double)([0xabefd0] * 4) + 0.5))
 // gamemd 0x5b2d00
-int g_abefc4 = FPU::Ftol(static_cast<double>(g_abefd0 * 4) + 0x1p-1);
+int g_abefc4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abefd0 * 4), 0x1p-1));
 
 // 0xabf030 = Math::sqrt(131072.0)
 // gamemd 0x5b47c0
@@ -3491,27 +3491,27 @@ double g_abf030 = Math::sqrt(0x1p+17);
 
 // 0xabf080 = ([0xabf030] / 60.0)
 // gamemd 0x5b47f0
-double g_abf080 = g_abf030 / 0x1.ep+5;
+double g_abf080 = FPU::Chop_Divide(g_abf030, 0x1.ep+5);
 
 // 0xabf068 = (1.0 / [0xabf080])
 // gamemd 0x5b4810
-double g_abf068 = 0x1p+0 / g_abf080;
+double g_abf068 = FPU::Chop_Divide(0x1p+0, g_abf080);
 
 // 0xabf088 = ftol(((Math::tan(([0xabf010]=1.5707963267948966 - [0xabf038]=1.0471975511965976)) * [0xabf030]) * 0.5))
 // gamemd 0x5b4890
-int g_abf088 = FPU::Ftol((Math::tan(g_abf010 - g_abf038) * g_abf030) * 0x1p-1);
+int g_abf088 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abf010, g_abf038)), g_abf030), 0x1p-1));
 
 // 0xabf040 = Math::atan(((double)[0xabf088] * 0.00390625))
 // gamemd 0x5b48d0
-double g_abf040 = Math::atan(static_cast<double>(g_abf088) * 0x1p-8);
+double g_abf040 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abf088), 0x1p-8));
 
 // 0xabf058 = Math::atan(((double)([0xabf088] + [0xabf088]) / [0xabf030]))
 // gamemd 0x5b4900
-double g_abf058 = Math::atan(static_cast<double>(g_abf088 + g_abf088) / g_abf030);
+double g_abf058 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abf088 + g_abf088), g_abf030));
 
 // 0xabf07c = ftol(((double)([0xabf088] * 4) + 0.5))
 // gamemd 0x5b4930
-int g_abf07c = FPU::Ftol(static_cast<double>(g_abf088 * 4) + 0x1p-1);
+int g_abf07c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abf088 * 4), 0x1p-1));
 
 // 0xabf0b0 = Math::sqrt(131072.0)
 // gamemd 0x5b75f0
@@ -3519,27 +3519,27 @@ double g_abf0b0 = Math::sqrt(0x1p+17);
 
 // 0xabf100 = ([0xabf0b0] / 60.0)
 // gamemd 0x5b7620
-double g_abf100 = g_abf0b0 / 0x1.ep+5;
+double g_abf100 = FPU::Chop_Divide(g_abf0b0, 0x1.ep+5);
 
 // 0xabf0e8 = (1.0 / [0xabf100])
 // gamemd 0x5b7640
-double g_abf0e8 = 0x1p+0 / g_abf100;
+double g_abf0e8 = FPU::Chop_Divide(0x1p+0, g_abf100);
 
 // 0xabf108 = ftol(((Math::tan(([0xabf090]=1.5707963267948966 - [0xabf0b8]=1.0471975511965976)) * [0xabf0b0]) * 0.5))
 // gamemd 0x5b76c0
-int g_abf108 = FPU::Ftol((Math::tan(g_abf090 - g_abf0b8) * g_abf0b0) * 0x1p-1);
+int g_abf108 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abf090, g_abf0b8)), g_abf0b0), 0x1p-1));
 
 // 0xabf0c0 = Math::atan(((double)[0xabf108] * 0.00390625))
 // gamemd 0x5b7700
-double g_abf0c0 = Math::atan(static_cast<double>(g_abf108) * 0x1p-8);
+double g_abf0c0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abf108), 0x1p-8));
 
 // 0xabf0d8 = Math::atan(((double)([0xabf108] + [0xabf108]) / [0xabf0b0]))
 // gamemd 0x5b7730
-double g_abf0d8 = Math::atan(static_cast<double>(g_abf108 + g_abf108) / g_abf0b0);
+double g_abf0d8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abf108 + g_abf108), g_abf0b0));
 
 // 0xabf0fc = ftol(((double)([0xabf108] * 4) + 0.5))
 // gamemd 0x5b7760
-int g_abf0fc = FPU::Ftol(static_cast<double>(g_abf108 * 4) + 0x1p-1);
+int g_abf0fc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abf108 * 4), 0x1p-1));
 
 // 0xabf150 = Math::sqrt(131072.0)
 // gamemd 0x5bbf90
@@ -3547,27 +3547,27 @@ double g_abf150 = Math::sqrt(0x1p+17);
 
 // 0xabf210 = ([0xabf150] / 60.0)
 // gamemd 0x5bbfc0
-double g_abf210 = g_abf150 / 0x1.ep+5;
+double g_abf210 = FPU::Chop_Divide(g_abf150, 0x1.ep+5);
 
 // 0xabf1c0 = (1.0 / [0xabf210])
 // gamemd 0x5bbfe0
-double g_abf1c0 = 0x1p+0 / g_abf210;
+double g_abf1c0 = FPU::Chop_Divide(0x1p+0, g_abf210);
 
 // 0xabf218 = ftol(((Math::tan(([0xabf130]=1.5707963267948966 - [0xabf158]=1.0471975511965976)) * [0xabf150]) * 0.5))
 // gamemd 0x5bc060
-int g_abf218 = FPU::Ftol((Math::tan(g_abf130 - g_abf158) * g_abf150) * 0x1p-1);
+int g_abf218 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abf130, g_abf158)), g_abf150), 0x1p-1));
 
 // 0xabf160 = Math::atan(((double)[0xabf218] * 0.00390625))
 // gamemd 0x5bc0a0
-double g_abf160 = Math::atan(static_cast<double>(g_abf218) * 0x1p-8);
+double g_abf160 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abf218), 0x1p-8));
 
 // 0xabf1b0 = Math::atan(((double)([0xabf218] + [0xabf218]) / [0xabf150]))
 // gamemd 0x5bc0d0
-double g_abf1b0 = Math::atan(static_cast<double>(g_abf218 + g_abf218) / g_abf150);
+double g_abf1b0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abf218 + g_abf218), g_abf150));
 
 // 0xabf20c = ftol(((double)([0xabf218] * 4) + 0.5))
 // gamemd 0x5bc100
-int g_abf20c = FPU::Ftol(static_cast<double>(g_abf218 * 4) + 0x1p-1);
+int g_abf20c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abf218 * 4), 0x1p-1));
 
 // 0xabf270 = Math::sqrt(131072.0)
 // gamemd 0x5bd7e0
@@ -3575,27 +3575,27 @@ double g_abf270 = Math::sqrt(0x1p+17);
 
 // 0xabf2d0 = ([0xabf270] / 60.0)
 // gamemd 0x5bd810
-double g_abf2d0 = g_abf270 / 0x1.ep+5;
+double g_abf2d0 = FPU::Chop_Divide(g_abf270, 0x1.ep+5);
 
 // 0xabf2b8 = (1.0 / [0xabf2d0])
 // gamemd 0x5bd830
-double g_abf2b8 = 0x1p+0 / g_abf2d0;
+double g_abf2b8 = FPU::Chop_Divide(0x1p+0, g_abf2d0);
 
 // 0xabf2d8 = ftol(((Math::tan(([0xabf248]=1.5707963267948966 - [0xabf278]=1.0471975511965976)) * [0xabf270]) * 0.5))
 // gamemd 0x5bd8b0
-int g_abf2d8 = FPU::Ftol((Math::tan(g_abf248 - g_abf278) * g_abf270) * 0x1p-1);
+int g_abf2d8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abf248, g_abf278)), g_abf270), 0x1p-1));
 
 // 0xabf280 = Math::atan(((double)[0xabf2d8] * 0.00390625))
 // gamemd 0x5bd8f0
-double g_abf280 = Math::atan(static_cast<double>(g_abf2d8) * 0x1p-8);
+double g_abf280 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abf2d8), 0x1p-8));
 
 // 0xabf298 = Math::atan(((double)([0xabf2d8] + [0xabf2d8]) / [0xabf270]))
 // gamemd 0x5bd920
-double g_abf298 = Math::atan(static_cast<double>(g_abf2d8 + g_abf2d8) / g_abf270);
+double g_abf298 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abf2d8 + g_abf2d8), g_abf270));
 
 // 0xabf2cc = ftol(((double)([0xabf2d8] * 4) + 0.5))
 // gamemd 0x5bd950
-int g_abf2cc = FPU::Ftol(static_cast<double>(g_abf2d8 * 4) + 0x1p-1);
+int g_abf2cc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abf2d8 * 4), 0x1p-1));
 
 // 0xabf300 = Math::sqrt(131072.0)
 // gamemd 0x5bead0
@@ -3603,27 +3603,27 @@ double g_abf300 = Math::sqrt(0x1p+17);
 
 // 0xabf350 = ([0xabf300] / 60.0)
 // gamemd 0x5beb00
-double g_abf350 = g_abf300 / 0x1.ep+5;
+double g_abf350 = FPU::Chop_Divide(g_abf300, 0x1.ep+5);
 
 // 0xabf338 = (1.0 / [0xabf350])
 // gamemd 0x5beb20
-double g_abf338 = 0x1p+0 / g_abf350;
+double g_abf338 = FPU::Chop_Divide(0x1p+0, g_abf350);
 
 // 0xabf358 = ftol(((Math::tan(([0xabf2e0]=1.5707963267948966 - [0xabf308]=1.0471975511965976)) * [0xabf300]) * 0.5))
 // gamemd 0x5beba0
-int g_abf358 = FPU::Ftol((Math::tan(g_abf2e0 - g_abf308) * g_abf300) * 0x1p-1);
+int g_abf358 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abf2e0, g_abf308)), g_abf300), 0x1p-1));
 
 // 0xabf310 = Math::atan(((double)[0xabf358] * 0.00390625))
 // gamemd 0x5bebe0
-double g_abf310 = Math::atan(static_cast<double>(g_abf358) * 0x1p-8);
+double g_abf310 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abf358), 0x1p-8));
 
 // 0xabf328 = Math::atan(((double)([0xabf358] + [0xabf358]) / [0xabf300]))
 // gamemd 0x5bec10
-double g_abf328 = Math::atan(static_cast<double>(g_abf358 + g_abf358) / g_abf300);
+double g_abf328 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abf358 + g_abf358), g_abf300));
 
 // 0xabf34c = ftol(((double)([0xabf358] * 4) + 0.5))
 // gamemd 0x5bec40
-int g_abf34c = FPU::Ftol(static_cast<double>(g_abf358 * 4) + 0x1p-1);
+int g_abf34c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abf358 * 4), 0x1p-1));
 
 // 0xabf380 = Math::sqrt(131072.0)
 // gamemd 0x5bf5e0
@@ -3631,27 +3631,27 @@ double g_abf380 = Math::sqrt(0x1p+17);
 
 // 0xabf3e8 = ([0xabf380] / 60.0)
 // gamemd 0x5bf610
-double g_abf3e8 = g_abf380 / 0x1.ep+5;
+double g_abf3e8 = FPU::Chop_Divide(g_abf380, 0x1.ep+5);
 
 // 0xabf3d0 = (1.0 / [0xabf3e8])
 // gamemd 0x5bf630
-double g_abf3d0 = 0x1p+0 / g_abf3e8;
+double g_abf3d0 = FPU::Chop_Divide(0x1p+0, g_abf3e8);
 
 // 0xabf3f0 = ftol(((Math::tan(([0xabf360]=1.5707963267948966 - [0xabf388]=1.0471975511965976)) * [0xabf380]) * 0.5))
 // gamemd 0x5bf6b0
-int g_abf3f0 = FPU::Ftol((Math::tan(g_abf360 - g_abf388) * g_abf380) * 0x1p-1);
+int g_abf3f0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abf360, g_abf388)), g_abf380), 0x1p-1));
 
 // 0xabf3a8 = Math::atan(((double)[0xabf3f0] * 0.00390625))
 // gamemd 0x5bf6f0
-double g_abf3a8 = Math::atan(static_cast<double>(g_abf3f0) * 0x1p-8);
+double g_abf3a8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abf3f0), 0x1p-8));
 
 // 0xabf3c0 = Math::atan(((double)([0xabf3f0] + [0xabf3f0]) / [0xabf380]))
 // gamemd 0x5bf720
-double g_abf3c0 = Math::atan(static_cast<double>(g_abf3f0 + g_abf3f0) / g_abf380);
+double g_abf3c0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abf3f0 + g_abf3f0), g_abf380));
 
 // 0xabf3e4 = ftol(((double)([0xabf3f0] * 4) + 0.5))
 // gamemd 0x5bf750
-int g_abf3e4 = FPU::Ftol(static_cast<double>(g_abf3f0 * 4) + 0x1p-1);
+int g_abf3e4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abf3f0 * 4), 0x1p-1));
 
 // 0xabf420 = Math::sqrt(131072.0)
 // gamemd 0x5c10f0
@@ -3659,27 +3659,27 @@ double g_abf420 = Math::sqrt(0x1p+17);
 
 // 0xabf490 = ([0xabf420] / 60.0)
 // gamemd 0x5c1120
-double g_abf490 = g_abf420 / 0x1.ep+5;
+double g_abf490 = FPU::Chop_Divide(g_abf420, 0x1.ep+5);
 
 // 0xabf458 = (1.0 / [0xabf490])
 // gamemd 0x5c1140
-double g_abf458 = 0x1p+0 / g_abf490;
+double g_abf458 = FPU::Chop_Divide(0x1p+0, g_abf490);
 
 // 0xabf498 = ftol(((Math::tan(([0xabf400]=1.5707963267948966 - [0xabf428]=1.0471975511965976)) * [0xabf420]) * 0.5))
 // gamemd 0x5c11c0
-int g_abf498 = FPU::Ftol((Math::tan(g_abf400 - g_abf428) * g_abf420) * 0x1p-1);
+int g_abf498 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abf400, g_abf428)), g_abf420), 0x1p-1));
 
 // 0xabf430 = Math::atan(((double)[0xabf498] * 0.00390625))
 // gamemd 0x5c1200
-double g_abf430 = Math::atan(static_cast<double>(g_abf498) * 0x1p-8);
+double g_abf430 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abf498), 0x1p-8));
 
 // 0xabf448 = Math::atan(((double)([0xabf498] + [0xabf498]) / [0xabf420]))
 // gamemd 0x5c1230
-double g_abf448 = Math::atan(static_cast<double>(g_abf498 + g_abf498) / g_abf420);
+double g_abf448 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abf498 + g_abf498), g_abf420));
 
 // 0xabf48c = ftol(((double)([0xabf498] * 4) + 0.5))
 // gamemd 0x5c1260
-int g_abf48c = FPU::Ftol(static_cast<double>(g_abf498 * 4) + 0x1p-1);
+int g_abf48c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abf498 * 4), 0x1p-1));
 
 // 0xabf4c0 = Math::sqrt(131072.0)
 // gamemd 0x5c5af0
@@ -3687,27 +3687,27 @@ double g_abf4c0 = Math::sqrt(0x1p+17);
 
 // 0xabf510 = ([0xabf4c0] / 60.0)
 // gamemd 0x5c5b20
-double g_abf510 = g_abf4c0 / 0x1.ep+5;
+double g_abf510 = FPU::Chop_Divide(g_abf4c0, 0x1.ep+5);
 
 // 0xabf4f8 = (1.0 / [0xabf510])
 // gamemd 0x5c5b40
-double g_abf4f8 = 0x1p+0 / g_abf510;
+double g_abf4f8 = FPU::Chop_Divide(0x1p+0, g_abf510);
 
 // 0xabf518 = ftol(((Math::tan(([0xabf4a0]=1.5707963267948966 - [0xabf4c8]=1.0471975511965976)) * [0xabf4c0]) * 0.5))
 // gamemd 0x5c5bc0
-int g_abf518 = FPU::Ftol((Math::tan(g_abf4a0 - g_abf4c8) * g_abf4c0) * 0x1p-1);
+int g_abf518 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abf4a0, g_abf4c8)), g_abf4c0), 0x1p-1));
 
 // 0xabf4d0 = Math::atan(((double)[0xabf518] * 0.00390625))
 // gamemd 0x5c5c00
-double g_abf4d0 = Math::atan(static_cast<double>(g_abf518) * 0x1p-8);
+double g_abf4d0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abf518), 0x1p-8));
 
 // 0xabf4e8 = Math::atan(((double)([0xabf518] + [0xabf518]) / [0xabf4c0]))
 // gamemd 0x5c5c30
-double g_abf4e8 = Math::atan(static_cast<double>(g_abf518 + g_abf518) / g_abf4c0);
+double g_abf4e8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abf518 + g_abf518), g_abf4c0));
 
 // 0xabf50c = ftol(((double)([0xabf518] * 4) + 0.5))
 // gamemd 0x5c5c60
-int g_abf50c = FPU::Ftol(static_cast<double>(g_abf518 * 4) + 0x1p-1);
+int g_abf50c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abf518 * 4), 0x1p-1));
 
 // 0xabf540 = Math::sqrt(131072.0)
 // gamemd 0x5c5e90
@@ -3715,27 +3715,27 @@ double g_abf540 = Math::sqrt(0x1p+17);
 
 // 0xabf590 = ([0xabf540] / 60.0)
 // gamemd 0x5c5ec0
-double g_abf590 = g_abf540 / 0x1.ep+5;
+double g_abf590 = FPU::Chop_Divide(g_abf540, 0x1.ep+5);
 
 // 0xabf578 = (1.0 / [0xabf590])
 // gamemd 0x5c5ee0
-double g_abf578 = 0x1p+0 / g_abf590;
+double g_abf578 = FPU::Chop_Divide(0x1p+0, g_abf590);
 
 // 0xabf598 = ftol(((Math::tan(([0xabf520]=1.5707963267948966 - [0xabf548]=1.0471975511965976)) * [0xabf540]) * 0.5))
 // gamemd 0x5c5f60
-int g_abf598 = FPU::Ftol((Math::tan(g_abf520 - g_abf548) * g_abf540) * 0x1p-1);
+int g_abf598 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abf520, g_abf548)), g_abf540), 0x1p-1));
 
 // 0xabf550 = Math::atan(((double)[0xabf598] * 0.00390625))
 // gamemd 0x5c5fa0
-double g_abf550 = Math::atan(static_cast<double>(g_abf598) * 0x1p-8);
+double g_abf550 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abf598), 0x1p-8));
 
 // 0xabf568 = Math::atan(((double)([0xabf598] + [0xabf598]) / [0xabf540]))
 // gamemd 0x5c5fd0
-double g_abf568 = Math::atan(static_cast<double>(g_abf598 + g_abf598) / g_abf540);
+double g_abf568 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abf598 + g_abf598), g_abf540));
 
 // 0xabf58c = ftol(((double)([0xabf598] * 4) + 0.5))
 // gamemd 0x5c6000
-int g_abf58c = FPU::Ftol(static_cast<double>(g_abf598 * 4) + 0x1p-1);
+int g_abf58c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abf598 * 4), 0x1p-1));
 
 // 0xabf8f8 = Math::sqrt(131072.0)
 // gamemd 0x5c91f0
@@ -3743,27 +3743,27 @@ double g_abf8f8 = Math::sqrt(0x1p+17);
 
 // 0xabf948 = ([0xabf8f8] / 60.0)
 // gamemd 0x5c9220
-double g_abf948 = g_abf8f8 / 0x1.ep+5;
+double g_abf948 = FPU::Chop_Divide(g_abf8f8, 0x1.ep+5);
 
 // 0xabf930 = (1.0 / [0xabf948])
 // gamemd 0x5c9240
-double g_abf930 = 0x1p+0 / g_abf948;
+double g_abf930 = FPU::Chop_Divide(0x1p+0, g_abf948);
 
 // 0xabf950 = ftol(((Math::tan(([0xabf8d8]=1.5707963267948966 - [0xabf900]=1.0471975511965976)) * [0xabf8f8]) * 0.5))
 // gamemd 0x5c92c0
-int g_abf950 = FPU::Ftol((Math::tan(g_abf8d8 - g_abf900) * g_abf8f8) * 0x1p-1);
+int g_abf950 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abf8d8, g_abf900)), g_abf8f8), 0x1p-1));
 
 // 0xabf908 = Math::atan(((double)[0xabf950] * 0.00390625))
 // gamemd 0x5c9300
-double g_abf908 = Math::atan(static_cast<double>(g_abf950) * 0x1p-8);
+double g_abf908 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abf950), 0x1p-8));
 
 // 0xabf920 = Math::atan(((double)([0xabf950] + [0xabf950]) / [0xabf8f8]))
 // gamemd 0x5c9330
-double g_abf920 = Math::atan(static_cast<double>(g_abf950 + g_abf950) / g_abf8f8);
+double g_abf920 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abf950 + g_abf950), g_abf8f8));
 
 // 0xabf944 = ftol(((double)([0xabf950] * 4) + 0.5))
 // gamemd 0x5c9360
-int g_abf944 = FPU::Ftol(static_cast<double>(g_abf950 * 4) + 0x1p-1);
+int g_abf944 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abf950 * 4), 0x1p-1));
 
 // 0xabf998 = Math::sqrt(131072.0)
 // gamemd 0x5c9510
@@ -3771,27 +3771,27 @@ double g_abf998 = Math::sqrt(0x1p+17);
 
 // 0xabf9e8 = ([0xabf998] / 60.0)
 // gamemd 0x5c9540
-double g_abf9e8 = g_abf998 / 0x1.ep+5;
+double g_abf9e8 = FPU::Chop_Divide(g_abf998, 0x1.ep+5);
 
 // 0xabf9d0 = (1.0 / [0xabf9e8])
 // gamemd 0x5c9560
-double g_abf9d0 = 0x1p+0 / g_abf9e8;
+double g_abf9d0 = FPU::Chop_Divide(0x1p+0, g_abf9e8);
 
 // 0xabf9f0 = ftol(((Math::tan(([0xabf978]=1.5707963267948966 - [0xabf9a0]=1.0471975511965976)) * [0xabf998]) * 0.5))
 // gamemd 0x5c95e0
-int g_abf9f0 = FPU::Ftol((Math::tan(g_abf978 - g_abf9a0) * g_abf998) * 0x1p-1);
+int g_abf9f0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abf978, g_abf9a0)), g_abf998), 0x1p-1));
 
 // 0xabf9a8 = Math::atan(((double)[0xabf9f0] * 0.00390625))
 // gamemd 0x5c9620
-double g_abf9a8 = Math::atan(static_cast<double>(g_abf9f0) * 0x1p-8);
+double g_abf9a8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abf9f0), 0x1p-8));
 
 // 0xabf9c0 = Math::atan(((double)([0xabf9f0] + [0xabf9f0]) / [0xabf998]))
 // gamemd 0x5c9650
-double g_abf9c0 = Math::atan(static_cast<double>(g_abf9f0 + g_abf9f0) / g_abf998);
+double g_abf9c0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abf9f0 + g_abf9f0), g_abf998));
 
 // 0xabf9e4 = ftol(((double)([0xabf9f0] * 4) + 0.5))
 // gamemd 0x5c9680
-int g_abf9e4 = FPU::Ftol(static_cast<double>(g_abf9f0 * 4) + 0x1p-1);
+int g_abf9e4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abf9f0 * 4), 0x1p-1));
 
 // 0xabfa20 = Math::sqrt(131072.0)
 // gamemd 0x5ca420
@@ -3799,27 +3799,27 @@ double g_abfa20 = Math::sqrt(0x1p+17);
 
 // 0xabfa70 = ([0xabfa20] / 60.0)
 // gamemd 0x5ca450
-double g_abfa70 = g_abfa20 / 0x1.ep+5;
+double g_abfa70 = FPU::Chop_Divide(g_abfa20, 0x1.ep+5);
 
 // 0xabfa58 = (1.0 / [0xabfa70])
 // gamemd 0x5ca470
-double g_abfa58 = 0x1p+0 / g_abfa70;
+double g_abfa58 = FPU::Chop_Divide(0x1p+0, g_abfa70);
 
 // 0xabfa78 = ftol(((Math::tan(([0xabfa00]=1.5707963267948966 - [0xabfa28]=1.0471975511965976)) * [0xabfa20]) * 0.5))
 // gamemd 0x5ca4f0
-int g_abfa78 = FPU::Ftol((Math::tan(g_abfa00 - g_abfa28) * g_abfa20) * 0x1p-1);
+int g_abfa78 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abfa00, g_abfa28)), g_abfa20), 0x1p-1));
 
 // 0xabfa30 = Math::atan(((double)[0xabfa78] * 0.00390625))
 // gamemd 0x5ca530
-double g_abfa30 = Math::atan(static_cast<double>(g_abfa78) * 0x1p-8);
+double g_abfa30 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abfa78), 0x1p-8));
 
 // 0xabfa48 = Math::atan(((double)([0xabfa78] + [0xabfa78]) / [0xabfa20]))
 // gamemd 0x5ca560
-double g_abfa48 = Math::atan(static_cast<double>(g_abfa78 + g_abfa78) / g_abfa20);
+double g_abfa48 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abfa78 + g_abfa78), g_abfa20));
 
 // 0xabfa6c = ftol(((double)([0xabfa78] * 4) + 0.5))
 // gamemd 0x5ca590
-int g_abfa6c = FPU::Ftol(static_cast<double>(g_abfa78 * 4) + 0x1p-1);
+int g_abfa6c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abfa78 * 4), 0x1p-1));
 
 // 0xabfaa0 = Math::sqrt(131072.0)
 // gamemd 0x5cac20
@@ -3827,27 +3827,27 @@ double g_abfaa0 = Math::sqrt(0x1p+17);
 
 // 0xabfaf0 = ([0xabfaa0] / 60.0)
 // gamemd 0x5cac50
-double g_abfaf0 = g_abfaa0 / 0x1.ep+5;
+double g_abfaf0 = FPU::Chop_Divide(g_abfaa0, 0x1.ep+5);
 
 // 0xabfad8 = (1.0 / [0xabfaf0])
 // gamemd 0x5cac70
-double g_abfad8 = 0x1p+0 / g_abfaf0;
+double g_abfad8 = FPU::Chop_Divide(0x1p+0, g_abfaf0);
 
 // 0xabfaf8 = ftol(((Math::tan(([0xabfa80]=1.5707963267948966 - [0xabfaa8]=1.0471975511965976)) * [0xabfaa0]) * 0.5))
 // gamemd 0x5cacf0
-int g_abfaf8 = FPU::Ftol((Math::tan(g_abfa80 - g_abfaa8) * g_abfaa0) * 0x1p-1);
+int g_abfaf8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abfa80, g_abfaa8)), g_abfaa0), 0x1p-1));
 
 // 0xabfab0 = Math::atan(((double)[0xabfaf8] * 0.00390625))
 // gamemd 0x5cad30
-double g_abfab0 = Math::atan(static_cast<double>(g_abfaf8) * 0x1p-8);
+double g_abfab0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abfaf8), 0x1p-8));
 
 // 0xabfac8 = Math::atan(((double)([0xabfaf8] + [0xabfaf8]) / [0xabfaa0]))
 // gamemd 0x5cad60
-double g_abfac8 = Math::atan(static_cast<double>(g_abfaf8 + g_abfaf8) / g_abfaa0);
+double g_abfac8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abfaf8 + g_abfaf8), g_abfaa0));
 
 // 0xabfaec = ftol(((double)([0xabfaf8] * 4) + 0.5))
 // gamemd 0x5cad90
-int g_abfaec = FPU::Ftol(static_cast<double>(g_abfaf8 * 4) + 0x1p-1);
+int g_abfaec = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abfaf8 * 4), 0x1p-1));
 
 // 0xabfb28 = Math::sqrt(131072.0)
 // gamemd 0x5cb190
@@ -3855,27 +3855,27 @@ double g_abfb28 = Math::sqrt(0x1p+17);
 
 // 0xabfb78 = ([0xabfb28] / 60.0)
 // gamemd 0x5cb1c0
-double g_abfb78 = g_abfb28 / 0x1.ep+5;
+double g_abfb78 = FPU::Chop_Divide(g_abfb28, 0x1.ep+5);
 
 // 0xabfb60 = (1.0 / [0xabfb78])
 // gamemd 0x5cb1e0
-double g_abfb60 = 0x1p+0 / g_abfb78;
+double g_abfb60 = FPU::Chop_Divide(0x1p+0, g_abfb78);
 
 // 0xabfb80 = ftol(((Math::tan(([0xabfb08]=1.5707963267948966 - [0xabfb30]=1.0471975511965976)) * [0xabfb28]) * 0.5))
 // gamemd 0x5cb260
-int g_abfb80 = FPU::Ftol((Math::tan(g_abfb08 - g_abfb30) * g_abfb28) * 0x1p-1);
+int g_abfb80 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abfb08, g_abfb30)), g_abfb28), 0x1p-1));
 
 // 0xabfb38 = Math::atan(((double)[0xabfb80] * 0.00390625))
 // gamemd 0x5cb2a0
-double g_abfb38 = Math::atan(static_cast<double>(g_abfb80) * 0x1p-8);
+double g_abfb38 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abfb80), 0x1p-8));
 
 // 0xabfb50 = Math::atan(((double)([0xabfb80] + [0xabfb80]) / [0xabfb28]))
 // gamemd 0x5cb2d0
-double g_abfb50 = Math::atan(static_cast<double>(g_abfb80 + g_abfb80) / g_abfb28);
+double g_abfb50 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abfb80 + g_abfb80), g_abfb28));
 
 // 0xabfb74 = ftol(((double)([0xabfb80] * 4) + 0.5))
 // gamemd 0x5cb300
-int g_abfb74 = FPU::Ftol(static_cast<double>(g_abfb80 * 4) + 0x1p-1);
+int g_abfb74 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abfb80 * 4), 0x1p-1));
 
 // 0xabfc30 = Math::sqrt(131072.0)
 // gamemd 0x5d37e0
@@ -3883,27 +3883,27 @@ double g_abfc30 = Math::sqrt(0x1p+17);
 
 // 0xabfc80 = ([0xabfc30] / 60.0)
 // gamemd 0x5d3810
-double g_abfc80 = g_abfc30 / 0x1.ep+5;
+double g_abfc80 = FPU::Chop_Divide(g_abfc30, 0x1.ep+5);
 
 // 0xabfc68 = (1.0 / [0xabfc80])
 // gamemd 0x5d3830
-double g_abfc68 = 0x1p+0 / g_abfc80;
+double g_abfc68 = FPU::Chop_Divide(0x1p+0, g_abfc80);
 
 // 0xabfc88 = ftol(((Math::tan(([0xabfc10]=1.5707963267948966 - [0xabfc38]=1.0471975511965976)) * [0xabfc30]) * 0.5))
 // gamemd 0x5d38b0
-int g_abfc88 = FPU::Ftol((Math::tan(g_abfc10 - g_abfc38) * g_abfc30) * 0x1p-1);
+int g_abfc88 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abfc10, g_abfc38)), g_abfc30), 0x1p-1));
 
 // 0xabfc40 = Math::atan(((double)[0xabfc88] * 0.00390625))
 // gamemd 0x5d38f0
-double g_abfc40 = Math::atan(static_cast<double>(g_abfc88) * 0x1p-8);
+double g_abfc40 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abfc88), 0x1p-8));
 
 // 0xabfc58 = Math::atan(((double)([0xabfc88] + [0xabfc88]) / [0xabfc30]))
 // gamemd 0x5d3920
-double g_abfc58 = Math::atan(static_cast<double>(g_abfc88 + g_abfc88) / g_abfc30);
+double g_abfc58 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abfc88 + g_abfc88), g_abfc30));
 
 // 0xabfc7c = ftol(((double)([0xabfc88] * 4) + 0.5))
 // gamemd 0x5d3950
-int g_abfc7c = FPU::Ftol(static_cast<double>(g_abfc88 * 4) + 0x1p-1);
+int g_abfc7c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abfc88 * 4), 0x1p-1));
 
 // 0xabfd58 = Math::sqrt(131072.0)
 // gamemd 0x5d58b0
@@ -3911,27 +3911,27 @@ double g_abfd58 = Math::sqrt(0x1p+17);
 
 // 0xabfdc8 = ([0xabfd58] / 60.0)
 // gamemd 0x5d58e0
-double g_abfdc8 = g_abfd58 / 0x1.ep+5;
+double g_abfdc8 = FPU::Chop_Divide(g_abfd58, 0x1.ep+5);
 
 // 0xabfd98 = (1.0 / [0xabfdc8])
 // gamemd 0x5d5900
-double g_abfd98 = 0x1p+0 / g_abfdc8;
+double g_abfd98 = FPU::Chop_Divide(0x1p+0, g_abfdc8);
 
 // 0xabfdd0 = ftol(((Math::tan(([0xabfd38]=1.5707963267948966 - [0xabfd60]=1.0471975511965976)) * [0xabfd58]) * 0.5))
 // gamemd 0x5d5980
-int g_abfdd0 = FPU::Ftol((Math::tan(g_abfd38 - g_abfd60) * g_abfd58) * 0x1p-1);
+int g_abfdd0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abfd38, g_abfd60)), g_abfd58), 0x1p-1));
 
 // 0xabfd68 = Math::atan(((double)[0xabfdd0] * 0.00390625))
 // gamemd 0x5d59c0
-double g_abfd68 = Math::atan(static_cast<double>(g_abfdd0) * 0x1p-8);
+double g_abfd68 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abfdd0), 0x1p-8));
 
 // 0xabfd88 = Math::atan(((double)([0xabfdd0] + [0xabfdd0]) / [0xabfd58]))
 // gamemd 0x5d59f0
-double g_abfd88 = Math::atan(static_cast<double>(g_abfdd0 + g_abfdd0) / g_abfd58);
+double g_abfd88 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abfdd0 + g_abfdd0), g_abfd58));
 
 // 0xabfdc4 = ftol(((double)([0xabfdd0] * 4) + 0.5))
 // gamemd 0x5d5a20
-int g_abfdc4 = FPU::Ftol(static_cast<double>(g_abfdd0 * 4) + 0x1p-1);
+int g_abfdc4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abfdd0 * 4), 0x1p-1));
 
 // 0xabfdf8 = Math::sqrt(131072.0)
 // gamemd 0x5d8a60
@@ -3939,27 +3939,27 @@ double g_abfdf8 = Math::sqrt(0x1p+17);
 
 // 0xabfe48 = ([0xabfdf8] / 60.0)
 // gamemd 0x5d8a90
-double g_abfe48 = g_abfdf8 / 0x1.ep+5;
+double g_abfe48 = FPU::Chop_Divide(g_abfdf8, 0x1.ep+5);
 
 // 0xabfe30 = (1.0 / [0xabfe48])
 // gamemd 0x5d8ab0
-double g_abfe30 = 0x1p+0 / g_abfe48;
+double g_abfe30 = FPU::Chop_Divide(0x1p+0, g_abfe48);
 
 // 0xabfe50 = ftol(((Math::tan(([0xabfdd8]=1.5707963267948966 - [0xabfe00]=1.0471975511965976)) * [0xabfdf8]) * 0.5))
 // gamemd 0x5d8b30
-int g_abfe50 = FPU::Ftol((Math::tan(g_abfdd8 - g_abfe00) * g_abfdf8) * 0x1p-1);
+int g_abfe50 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abfdd8, g_abfe00)), g_abfdf8), 0x1p-1));
 
 // 0xabfe08 = Math::atan(((double)[0xabfe50] * 0.00390625))
 // gamemd 0x5d8b70
-double g_abfe08 = Math::atan(static_cast<double>(g_abfe50) * 0x1p-8);
+double g_abfe08 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abfe50), 0x1p-8));
 
 // 0xabfe20 = Math::atan(((double)([0xabfe50] + [0xabfe50]) / [0xabfdf8]))
 // gamemd 0x5d8ba0
-double g_abfe20 = Math::atan(static_cast<double>(g_abfe50 + g_abfe50) / g_abfdf8);
+double g_abfe20 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abfe50 + g_abfe50), g_abfdf8));
 
 // 0xabfe44 = ftol(((double)([0xabfe50] * 4) + 0.5))
 // gamemd 0x5d8bd0
-int g_abfe44 = FPU::Ftol(static_cast<double>(g_abfe50 * 4) + 0x1p-1);
+int g_abfe44 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abfe50 * 4), 0x1p-1));
 
 // 0xabfe78 = Math::sqrt(131072.0)
 // gamemd 0x5d8d80
@@ -3967,27 +3967,27 @@ double g_abfe78 = Math::sqrt(0x1p+17);
 
 // 0xabfee0 = ([0xabfe78] / 60.0)
 // gamemd 0x5d8db0
-double g_abfee0 = g_abfe78 / 0x1.ep+5;
+double g_abfee0 = FPU::Chop_Divide(g_abfe78, 0x1.ep+5);
 
 // 0xabfeb0 = (1.0 / [0xabfee0])
 // gamemd 0x5d8dd0
-double g_abfeb0 = 0x1p+0 / g_abfee0;
+double g_abfeb0 = FPU::Chop_Divide(0x1p+0, g_abfee0);
 
 // 0xabfee8 = ftol(((Math::tan(([0xabfe58]=1.5707963267948966 - [0xabfe80]=1.0471975511965976)) * [0xabfe78]) * 0.5))
 // gamemd 0x5d8e50
-int g_abfee8 = FPU::Ftol((Math::tan(g_abfe58 - g_abfe80) * g_abfe78) * 0x1p-1);
+int g_abfee8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abfe58, g_abfe80)), g_abfe78), 0x1p-1));
 
 // 0xabfe88 = Math::atan(((double)[0xabfee8] * 0.00390625))
 // gamemd 0x5d8e90
-double g_abfe88 = Math::atan(static_cast<double>(g_abfee8) * 0x1p-8);
+double g_abfe88 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abfee8), 0x1p-8));
 
 // 0xabfea0 = Math::atan(((double)([0xabfee8] + [0xabfee8]) / [0xabfe78]))
 // gamemd 0x5d8ec0
-double g_abfea0 = Math::atan(static_cast<double>(g_abfee8 + g_abfee8) / g_abfe78);
+double g_abfea0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abfee8 + g_abfee8), g_abfe78));
 
 // 0xabfedc = ftol(((double)([0xabfee8] * 4) + 0.5))
 // gamemd 0x5d8ef0
-int g_abfedc = FPU::Ftol(static_cast<double>(g_abfee8 * 4) + 0x1p-1);
+int g_abfedc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abfee8 * 4), 0x1p-1));
 
 // 0xabff10 = Math::sqrt(131072.0)
 // gamemd 0x5da4d0
@@ -3995,27 +3995,27 @@ double g_abff10 = Math::sqrt(0x1p+17);
 
 // 0xabff60 = ([0xabff10] / 60.0)
 // gamemd 0x5da500
-double g_abff60 = g_abff10 / 0x1.ep+5;
+double g_abff60 = FPU::Chop_Divide(g_abff10, 0x1.ep+5);
 
 // 0xabff48 = (1.0 / [0xabff60])
 // gamemd 0x5da520
-double g_abff48 = 0x1p+0 / g_abff60;
+double g_abff48 = FPU::Chop_Divide(0x1p+0, g_abff60);
 
 // 0xabff68 = ftol(((Math::tan(([0xabfef0]=1.5707963267948966 - [0xabff18]=1.0471975511965976)) * [0xabff10]) * 0.5))
 // gamemd 0x5da5a0
-int g_abff68 = FPU::Ftol((Math::tan(g_abfef0 - g_abff18) * g_abff10) * 0x1p-1);
+int g_abff68 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_abfef0, g_abff18)), g_abff10), 0x1p-1));
 
 // 0xabff20 = Math::atan(((double)[0xabff68] * 0.00390625))
 // gamemd 0x5da5e0
-double g_abff20 = Math::atan(static_cast<double>(g_abff68) * 0x1p-8);
+double g_abff20 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_abff68), 0x1p-8));
 
 // 0xabff38 = Math::atan(((double)([0xabff68] + [0xabff68]) / [0xabff10]))
 // gamemd 0x5da610
-double g_abff38 = Math::atan(static_cast<double>(g_abff68 + g_abff68) / g_abff10);
+double g_abff38 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_abff68 + g_abff68), g_abff10));
 
 // 0xabff5c = ftol(((double)([0xabff68] * 4) + 0.5))
 // gamemd 0x5da640
-int g_abff5c = FPU::Ftol(static_cast<double>(g_abff68 * 4) + 0x1p-1);
+int g_abff5c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_abff68 * 4), 0x1p-1));
 
 // 0xac01c0 = Math::sqrt(131072.0)
 // gamemd 0x5dacf0
@@ -4023,27 +4023,27 @@ double g_ac01c0 = Math::sqrt(0x1p+17);
 
 // 0xac0250 = ([0xac01c0] / 60.0)
 // gamemd 0x5dad20
-double g_ac0250 = g_ac01c0 / 0x1.ep+5;
+double g_ac0250 = FPU::Chop_Divide(g_ac01c0, 0x1.ep+5);
 
 // 0xac0218 = (1.0 / [0xac0250])
 // gamemd 0x5dad40
-double g_ac0218 = 0x1p+0 / g_ac0250;
+double g_ac0218 = FPU::Chop_Divide(0x1p+0, g_ac0250);
 
 // 0xac0258 = ftol(((Math::tan(([0xac0198]=1.5707963267948966 - [0xac01c8]=1.0471975511965976)) * [0xac01c0]) * 0.5))
 // gamemd 0x5dadc0
-int g_ac0258 = FPU::Ftol((Math::tan(g_ac0198 - g_ac01c8) * g_ac01c0) * 0x1p-1);
+int g_ac0258 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac0198, g_ac01c8)), g_ac01c0), 0x1p-1));
 
 // 0xac01d8 = Math::atan(((double)[0xac0258] * 0.00390625))
 // gamemd 0x5dae00
-double g_ac01d8 = Math::atan(static_cast<double>(g_ac0258) * 0x1p-8);
+double g_ac01d8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac0258), 0x1p-8));
 
 // 0xac01f8 = Math::atan(((double)([0xac0258] + [0xac0258]) / [0xac01c0]))
 // gamemd 0x5dae30
-double g_ac01f8 = Math::atan(static_cast<double>(g_ac0258 + g_ac0258) / g_ac01c0);
+double g_ac01f8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac0258 + g_ac0258), g_ac01c0));
 
 // 0xac024c = ftol(((double)([0xac0258] * 4) + 0.5))
 // gamemd 0x5dae60
-int g_ac024c = FPU::Ftol(static_cast<double>(g_ac0258 * 4) + 0x1p-1);
+int g_ac024c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac0258 * 4), 0x1p-1));
 
 // 0xac0ce8 = Math::sqrt(131072.0)
 // gamemd 0x5e2430
@@ -4051,27 +4051,27 @@ double g_ac0ce8 = Math::sqrt(0x1p+17);
 
 // 0xac1160 = ([0xac0ce8] / 60.0)
 // gamemd 0x5e2460
-double g_ac1160 = g_ac0ce8 / 0x1.ep+5;
+double g_ac1160 = FPU::Chop_Divide(g_ac0ce8, 0x1.ep+5);
 
 // 0xac10e8 = (1.0 / [0xac1160])
 // gamemd 0x5e2480
-double g_ac10e8 = 0x1p+0 / g_ac1160;
+double g_ac10e8 = FPU::Chop_Divide(0x1p+0, g_ac1160);
 
 // 0xac1168 = ftol(((Math::tan(([0xac0ac0]=1.5707963267948966 - [0xac0d28]=1.0471975511965976)) * [0xac0ce8]) * 0.5))
 // gamemd 0x5e2500
-int g_ac1168 = FPU::Ftol((Math::tan(g_ac0ac0 - g_ac0d28) * g_ac0ce8) * 0x1p-1);
+int g_ac1168 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac0ac0, g_ac0d28)), g_ac0ce8), 0x1p-1));
 
 // 0xac0d38 = Math::atan(((double)[0xac1168] * 0.00390625))
 // gamemd 0x5e2540
-double g_ac0d38 = Math::atan(static_cast<double>(g_ac1168) * 0x1p-8);
+double g_ac0d38 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac1168), 0x1p-8));
 
 // 0xac10d0 = Math::atan(((double)([0xac1168] + [0xac1168]) / [0xac0ce8]))
 // gamemd 0x5e2570
-double g_ac10d0 = Math::atan(static_cast<double>(g_ac1168 + g_ac1168) / g_ac0ce8);
+double g_ac10d0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac1168 + g_ac1168), g_ac0ce8));
 
 // 0xac1158 = ftol(((double)([0xac1168] * 4) + 0.5))
 // gamemd 0x5e25a0
-int g_ac1158 = FPU::Ftol(static_cast<double>(g_ac1168 * 4) + 0x1p-1);
+int g_ac1158 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac1168 * 4), 0x1p-1));
 
 // 0xac1210 = Math::sqrt(131072.0)
 // gamemd 0x5ef2f0
@@ -4079,27 +4079,27 @@ double g_ac1210 = Math::sqrt(0x1p+17);
 
 // 0xac1260 = ([0xac1210] / 60.0)
 // gamemd 0x5ef320
-double g_ac1260 = g_ac1210 / 0x1.ep+5;
+double g_ac1260 = FPU::Chop_Divide(g_ac1210, 0x1.ep+5);
 
 // 0xac1248 = (1.0 / [0xac1260])
 // gamemd 0x5ef340
-double g_ac1248 = 0x1p+0 / g_ac1260;
+double g_ac1248 = FPU::Chop_Divide(0x1p+0, g_ac1260);
 
 // 0xac1268 = ftol(((Math::tan(([0xac11d0]=1.5707963267948966 - [0xac1218]=1.0471975511965976)) * [0xac1210]) * 0.5))
 // gamemd 0x5ef3c0
-int g_ac1268 = FPU::Ftol((Math::tan(g_ac11d0 - g_ac1218) * g_ac1210) * 0x1p-1);
+int g_ac1268 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac11d0, g_ac1218)), g_ac1210), 0x1p-1));
 
 // 0xac1220 = Math::atan(((double)[0xac1268] * 0.00390625))
 // gamemd 0x5ef400
-double g_ac1220 = Math::atan(static_cast<double>(g_ac1268) * 0x1p-8);
+double g_ac1220 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac1268), 0x1p-8));
 
 // 0xac1238 = Math::atan(((double)([0xac1268] + [0xac1268]) / [0xac1210]))
 // gamemd 0x5ef430
-double g_ac1238 = Math::atan(static_cast<double>(g_ac1268 + g_ac1268) / g_ac1210);
+double g_ac1238 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac1268 + g_ac1268), g_ac1210));
 
 // 0xac125c = ftol(((double)([0xac1268] * 4) + 0.5))
 // gamemd 0x5ef460
-int g_ac125c = FPU::Ftol(static_cast<double>(g_ac1268 * 4) + 0x1p-1);
+int g_ac125c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac1268 * 4), 0x1p-1));
 
 // 0xac12e0 = Math::sqrt(131072.0)
 // gamemd 0x5f13d0
@@ -4107,27 +4107,27 @@ double g_ac12e0 = Math::sqrt(0x1p+17);
 
 // 0xac1338 = ([0xac12e0] / 60.0)
 // gamemd 0x5f1400
-double g_ac1338 = g_ac12e0 / 0x1.ep+5;
+double g_ac1338 = FPU::Chop_Divide(g_ac12e0, 0x1.ep+5);
 
 // 0xac1320 = (1.0 / [0xac1338])
 // gamemd 0x5f1420
-double g_ac1320 = 0x1p+0 / g_ac1338;
+double g_ac1320 = FPU::Chop_Divide(0x1p+0, g_ac1338);
 
 // 0xac1340 = ftol(((Math::tan(([0xac1270]=1.5707963267948966 - [0xac12f0]=1.0471975511965976)) * [0xac12e0]) * 0.5))
 // gamemd 0x5f14a0
-int g_ac1340 = FPU::Ftol((Math::tan(g_ac1270 - g_ac12f0) * g_ac12e0) * 0x1p-1);
+int g_ac1340 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac1270, g_ac12f0)), g_ac12e0), 0x1p-1));
 
 // 0xac12f8 = Math::atan(((double)[0xac1340] * 0.00390625))
 // gamemd 0x5f14e0
-double g_ac12f8 = Math::atan(static_cast<double>(g_ac1340) * 0x1p-8);
+double g_ac12f8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac1340), 0x1p-8));
 
 // 0xac1310 = Math::atan(((double)([0xac1340] + [0xac1340]) / [0xac12e0]))
 // gamemd 0x5f1510
-double g_ac1310 = Math::atan(static_cast<double>(g_ac1340 + g_ac1340) / g_ac12e0);
+double g_ac1310 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac1340 + g_ac1340), g_ac12e0));
 
 // 0xac1334 = ftol(((double)([0xac1340] * 4) + 0.5))
 // gamemd 0x5f1540
-int g_ac1334 = FPU::Ftol(static_cast<double>(g_ac1340 * 4) + 0x1p-1);
+int g_ac1334 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac1340 * 4), 0x1p-1));
 
 // 0xac1368 = Math::sqrt(131072.0)
 // gamemd 0x5f36f0
@@ -4135,27 +4135,27 @@ double g_ac1368 = Math::sqrt(0x1p+17);
 
 // 0xac13c0 = ([0xac1368] / 60.0)
 // gamemd 0x5f3720
-double g_ac13c0 = g_ac1368 / 0x1.ep+5;
+double g_ac13c0 = FPU::Chop_Divide(g_ac1368, 0x1.ep+5);
 
 // 0xac13a8 = (1.0 / [0xac13c0])
 // gamemd 0x5f3740
-double g_ac13a8 = 0x1p+0 / g_ac13c0;
+double g_ac13a8 = FPU::Chop_Divide(0x1p+0, g_ac13c0);
 
 // 0xac13c8 = ftol(((Math::tan(([0xac1348]=1.5707963267948966 - [0xac1370]=1.0471975511965976)) * [0xac1368]) * 0.5))
 // gamemd 0x5f37c0
-int g_ac13c8 = FPU::Ftol((Math::tan(g_ac1348 - g_ac1370) * g_ac1368) * 0x1p-1);
+int g_ac13c8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac1348, g_ac1370)), g_ac1368), 0x1p-1));
 
 // 0xac1378 = Math::atan(((double)[0xac13c8] * 0.00390625))
 // gamemd 0x5f3800
-double g_ac1378 = Math::atan(static_cast<double>(g_ac13c8) * 0x1p-8);
+double g_ac1378 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac13c8), 0x1p-8));
 
 // 0xac1390 = Math::atan(((double)([0xac13c8] + [0xac13c8]) / [0xac1368]))
 // gamemd 0x5f3830
-double g_ac1390 = Math::atan(static_cast<double>(g_ac13c8 + g_ac13c8) / g_ac1368);
+double g_ac1390 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac13c8 + g_ac13c8), g_ac1368));
 
 // 0xac13bc = ftol(((double)([0xac13c8] * 4) + 0.5))
 // gamemd 0x5f3860
-int g_ac13bc = FPU::Ftol(static_cast<double>(g_ac13c8 * 4) + 0x1p-1);
+int g_ac13bc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac13c8 * 4), 0x1p-1));
 
 // 0xac13f0 = Math::sqrt(131072.0)
 // gamemd 0x5f6de0
@@ -4163,27 +4163,27 @@ double g_ac13f0 = Math::sqrt(0x1p+17);
 
 // 0xac1468 = ([0xac13f0] / 60.0)
 // gamemd 0x5f6e10
-double g_ac1468 = g_ac13f0 / 0x1.ep+5;
+double g_ac1468 = FPU::Chop_Divide(g_ac13f0, 0x1.ep+5);
 
 // 0xac1448 = (1.0 / [0xac1468])
 // gamemd 0x5f6e30
-double g_ac1448 = 0x1p+0 / g_ac1468;
+double g_ac1448 = FPU::Chop_Divide(0x1p+0, g_ac1468);
 
 // 0xac1474 = ftol(((Math::tan(([0xac13d0]=1.5707963267948966 - [0xac13f8]=1.0471975511965976)) * [0xac13f0]) * 0.5))
 // gamemd 0x5f6eb0
-int g_ac1474 = FPU::Ftol((Math::tan(g_ac13d0 - g_ac13f8) * g_ac13f0) * 0x1p-1);
+int g_ac1474 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac13d0, g_ac13f8)), g_ac13f0), 0x1p-1));
 
 // 0xac1400 = Math::atan(((double)[0xac1474] * 0.00390625))
 // gamemd 0x5f6ef0
-double g_ac1400 = Math::atan(static_cast<double>(g_ac1474) * 0x1p-8);
+double g_ac1400 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac1474), 0x1p-8));
 
 // 0xac1430 = Math::atan(((double)([0xac1474] + [0xac1474]) / [0xac13f0]))
 // gamemd 0x5f6f20
-double g_ac1430 = Math::atan(static_cast<double>(g_ac1474 + g_ac1474) / g_ac13f0);
+double g_ac1430 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac1474 + g_ac1474), g_ac13f0));
 
 // 0xac1460 = ftol(((double)([0xac1474] * 4) + 0.5))
 // gamemd 0x5f6f50
-int g_ac1460 = FPU::Ftol(static_cast<double>(g_ac1474 * 4) + 0x1p-1);
+int g_ac1460 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac1474 * 4), 0x1p-1));
 
 // 0xac14b0 = Math::sqrt(131072.0)
 // gamemd 0x5fa0d0
@@ -4191,27 +4191,27 @@ double g_ac14b0 = Math::sqrt(0x1p+17);
 
 // 0xac1500 = ([0xac14b0] / 60.0)
 // gamemd 0x5fa100
-double g_ac1500 = g_ac14b0 / 0x1.ep+5;
+double g_ac1500 = FPU::Chop_Divide(g_ac14b0, 0x1.ep+5);
 
 // 0xac14e8 = (1.0 / [0xac1500])
 // gamemd 0x5fa120
-double g_ac14e8 = 0x1p+0 / g_ac1500;
+double g_ac14e8 = FPU::Chop_Divide(0x1p+0, g_ac1500);
 
 // 0xac1508 = ftol(((Math::tan(([0xac1490]=1.5707963267948966 - [0xac14b8]=1.0471975511965976)) * [0xac14b0]) * 0.5))
 // gamemd 0x5fa1a0
-int g_ac1508 = FPU::Ftol((Math::tan(g_ac1490 - g_ac14b8) * g_ac14b0) * 0x1p-1);
+int g_ac1508 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac1490, g_ac14b8)), g_ac14b0), 0x1p-1));
 
 // 0xac14c0 = Math::atan(((double)[0xac1508] * 0.00390625))
 // gamemd 0x5fa1e0
-double g_ac14c0 = Math::atan(static_cast<double>(g_ac1508) * 0x1p-8);
+double g_ac14c0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac1508), 0x1p-8));
 
 // 0xac14d8 = Math::atan(((double)([0xac1508] + [0xac1508]) / [0xac14b0]))
 // gamemd 0x5fa210
-double g_ac14d8 = Math::atan(static_cast<double>(g_ac1508 + g_ac1508) / g_ac14b0);
+double g_ac14d8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac1508 + g_ac1508), g_ac14b0));
 
 // 0xac14fc = ftol(((double)([0xac1508] * 4) + 0.5))
 // gamemd 0x5fa240
-int g_ac14fc = FPU::Ftol(static_cast<double>(g_ac1508 * 4) + 0x1p-1);
+int g_ac14fc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac1508 * 4), 0x1p-1));
 
 // 0xac1530 = Math::sqrt(131072.0)
 // gamemd 0x5fc170
@@ -4219,27 +4219,27 @@ double g_ac1530 = Math::sqrt(0x1p+17);
 
 // 0xac15d8 = ([0xac1530] / 60.0)
 // gamemd 0x5fc1a0
-double g_ac15d8 = g_ac1530 / 0x1.ep+5;
+double g_ac15d8 = FPU::Chop_Divide(g_ac1530, 0x1.ep+5);
 
 // 0xac15c0 = (1.0 / [0xac15d8])
 // gamemd 0x5fc1c0
-double g_ac15c0 = 0x1p+0 / g_ac15d8;
+double g_ac15c0 = FPU::Chop_Divide(0x1p+0, g_ac15d8);
 
 // 0xac15e0 = ftol(((Math::tan(([0xac1510]=1.5707963267948966 - [0xac1538]=1.0471975511965976)) * [0xac1530]) * 0.5))
 // gamemd 0x5fc240
-int g_ac15e0 = FPU::Ftol((Math::tan(g_ac1510 - g_ac1538) * g_ac1530) * 0x1p-1);
+int g_ac15e0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac1510, g_ac1538)), g_ac1530), 0x1p-1));
 
 // 0xac1540 = Math::atan(((double)[0xac15e0] * 0.00390625))
 // gamemd 0x5fc280
-double g_ac1540 = Math::atan(static_cast<double>(g_ac15e0) * 0x1p-8);
+double g_ac1540 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac15e0), 0x1p-8));
 
 // 0xac1580 = Math::atan(((double)([0xac15e0] + [0xac15e0]) / [0xac1530]))
 // gamemd 0x5fc2b0
-double g_ac1580 = Math::atan(static_cast<double>(g_ac15e0 + g_ac15e0) / g_ac1530);
+double g_ac1580 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac15e0 + g_ac15e0), g_ac1530));
 
 // 0xac15d4 = ftol(((double)([0xac15e0] * 4) + 0.5))
 // gamemd 0x5fc2e0
-int g_ac15d4 = FPU::Ftol(static_cast<double>(g_ac15e0 * 4) + 0x1p-1);
+int g_ac15d4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac15e0 * 4), 0x1p-1));
 
 // 0xac1610 = Math::sqrt(131072.0)
 // gamemd 0x5fe060
@@ -4247,27 +4247,27 @@ double g_ac1610 = Math::sqrt(0x1p+17);
 
 // 0xac1668 = ([0xac1610] / 60.0)
 // gamemd 0x5fe090
-double g_ac1668 = g_ac1610 / 0x1.ep+5;
+double g_ac1668 = FPU::Chop_Divide(g_ac1610, 0x1.ep+5);
 
 // 0xac1650 = (1.0 / [0xac1668])
 // gamemd 0x5fe0b0
-double g_ac1650 = 0x1p+0 / g_ac1668;
+double g_ac1650 = FPU::Chop_Divide(0x1p+0, g_ac1668);
 
 // 0xac1670 = ftol(((Math::tan(([0xac15f0]=1.5707963267948966 - [0xac1618]=1.0471975511965976)) * [0xac1610]) * 0.5))
 // gamemd 0x5fe130
-int g_ac1670 = FPU::Ftol((Math::tan(g_ac15f0 - g_ac1618) * g_ac1610) * 0x1p-1);
+int g_ac1670 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac15f0, g_ac1618)), g_ac1610), 0x1p-1));
 
 // 0xac1620 = Math::atan(((double)[0xac1670] * 0.00390625))
 // gamemd 0x5fe170
-double g_ac1620 = Math::atan(static_cast<double>(g_ac1670) * 0x1p-8);
+double g_ac1620 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac1670), 0x1p-8));
 
 // 0xac1638 = Math::atan(((double)([0xac1670] + [0xac1670]) / [0xac1610]))
 // gamemd 0x5fe1a0
-double g_ac1638 = Math::atan(static_cast<double>(g_ac1670 + g_ac1670) / g_ac1610);
+double g_ac1638 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac1670 + g_ac1670), g_ac1610));
 
 // 0xac1664 = ftol(((double)([0xac1670] * 4) + 0.5))
 // gamemd 0x5fe1d0
-int g_ac1664 = FPU::Ftol(static_cast<double>(g_ac1670 * 4) + 0x1p-1);
+int g_ac1664 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac1670 * 4), 0x1p-1));
 
 // 0xac17d8 = Math::sqrt(131072.0)
 // gamemd 0x5fefc0
@@ -4275,27 +4275,27 @@ double g_ac17d8 = Math::sqrt(0x1p+17);
 
 // 0xac1828 = ([0xac17d8] / 60.0)
 // gamemd 0x5feff0
-double g_ac1828 = g_ac17d8 / 0x1.ep+5;
+double g_ac1828 = FPU::Chop_Divide(g_ac17d8, 0x1.ep+5);
 
 // 0xac1810 = (1.0 / [0xac1828])
 // gamemd 0x5ff010
-double g_ac1810 = 0x1p+0 / g_ac1828;
+double g_ac1810 = FPU::Chop_Divide(0x1p+0, g_ac1828);
 
 // 0xac1830 = ftol(((Math::tan(([0xac1690]=1.5707963267948966 - [0xac17e0]=1.0471975511965976)) * [0xac17d8]) * 0.5))
 // gamemd 0x5ff090
-int g_ac1830 = FPU::Ftol((Math::tan(g_ac1690 - g_ac17e0) * g_ac17d8) * 0x1p-1);
+int g_ac1830 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac1690, g_ac17e0)), g_ac17d8), 0x1p-1));
 
 // 0xac17e8 = Math::atan(((double)[0xac1830] * 0.00390625))
 // gamemd 0x5ff0d0
-double g_ac17e8 = Math::atan(static_cast<double>(g_ac1830) * 0x1p-8);
+double g_ac17e8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac1830), 0x1p-8));
 
 // 0xac1800 = Math::atan(((double)([0xac1830] + [0xac1830]) / [0xac17d8]))
 // gamemd 0x5ff100
-double g_ac1800 = Math::atan(static_cast<double>(g_ac1830 + g_ac1830) / g_ac17d8);
+double g_ac1800 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac1830 + g_ac1830), g_ac17d8));
 
 // 0xac1824 = ftol(((double)([0xac1830] * 4) + 0.5))
 // gamemd 0x5ff130
-int g_ac1824 = FPU::Ftol(static_cast<double>(g_ac1830 * 4) + 0x1p-1);
+int g_ac1824 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac1830 * 4), 0x1p-1));
 
 // 0xac1b40 = Math::sqrt(131072.0)
 // gamemd 0x600340
@@ -4303,27 +4303,27 @@ double g_ac1b40 = Math::sqrt(0x1p+17);
 
 // 0xac48a0 = ([0xac1b40] / 60.0)
 // gamemd 0x600370
-double g_ac48a0 = g_ac1b40 / 0x1.ep+5;
+double g_ac48a0 = FPU::Chop_Divide(g_ac1b40, 0x1.ep+5);
 
 // 0xac4838 = (1.0 / [0xac48a0])
 // gamemd 0x600390
-double g_ac4838 = 0x1p+0 / g_ac48a0;
+double g_ac4838 = FPU::Chop_Divide(0x1p+0, g_ac48a0);
 
 // 0xac48ac = ftol(((Math::tan(([0xac1898]=1.5707963267948966 - [0xac1b88]=1.0471975511965976)) * [0xac1b40]) * 0.5))
 // gamemd 0x600410
-int g_ac48ac = FPU::Ftol((Math::tan(g_ac1898 - g_ac1b88) * g_ac1b40) * 0x1p-1);
+int g_ac48ac = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac1898, g_ac1b88)), g_ac1b40), 0x1p-1));
 
 // 0xac1ca0 = Math::atan(((double)[0xac48ac] * 0.00390625))
 // gamemd 0x600450
-double g_ac1ca0 = Math::atan(static_cast<double>(g_ac48ac) * 0x1p-8);
+double g_ac1ca0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac48ac), 0x1p-8));
 
 // 0xac4610 = Math::atan(((double)([0xac48ac] + [0xac48ac]) / [0xac1b40]))
 // gamemd 0x600480
-double g_ac4610 = Math::atan(static_cast<double>(g_ac48ac + g_ac48ac) / g_ac1b40);
+double g_ac4610 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac48ac + g_ac48ac), g_ac1b40));
 
 // 0xac489c = ftol(((double)([0xac48ac] * 4) + 0.5))
 // gamemd 0x6004b0
-int g_ac489c = FPU::Ftol(static_cast<double>(g_ac48ac * 4) + 0x1p-1);
+int g_ac489c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac48ac * 4), 0x1p-1));
 
 // 0xac4930 = Math::sqrt(131072.0)
 // gamemd 0x628f80
@@ -4331,27 +4331,27 @@ double g_ac4930 = Math::sqrt(0x1p+17);
 
 // 0xac4980 = ([0xac4930] / 60.0)
 // gamemd 0x628fb0
-double g_ac4980 = g_ac4930 / 0x1.ep+5;
+double g_ac4980 = FPU::Chop_Divide(g_ac4930, 0x1.ep+5);
 
 // 0xac4968 = (1.0 / [0xac4980])
 // gamemd 0x628fd0
-double g_ac4968 = 0x1p+0 / g_ac4980;
+double g_ac4968 = FPU::Chop_Divide(0x1p+0, g_ac4980);
 
 // 0xac4988 = ftol(((Math::tan(([0xac48f8]=1.5707963267948966 - [0xac4938]=1.0471975511965976)) * [0xac4930]) * 0.5))
 // gamemd 0x629050
-int g_ac4988 = FPU::Ftol((Math::tan(g_ac48f8 - g_ac4938) * g_ac4930) * 0x1p-1);
+int g_ac4988 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac48f8, g_ac4938)), g_ac4930), 0x1p-1));
 
 // 0xac4940 = Math::atan(((double)[0xac4988] * 0.00390625))
 // gamemd 0x629090
-double g_ac4940 = Math::atan(static_cast<double>(g_ac4988) * 0x1p-8);
+double g_ac4940 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac4988), 0x1p-8));
 
 // 0xac4958 = Math::atan(((double)([0xac4988] + [0xac4988]) / [0xac4930]))
 // gamemd 0x6290c0
-double g_ac4958 = Math::atan(static_cast<double>(g_ac4988 + g_ac4988) / g_ac4930);
+double g_ac4958 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac4988 + g_ac4988), g_ac4930));
 
 // 0xac497c = ftol(((double)([0xac4988] * 4) + 0.5))
 // gamemd 0x6290f0
-int g_ac497c = FPU::Ftol(static_cast<double>(g_ac4988 * 4) + 0x1p-1);
+int g_ac497c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac4988 * 4), 0x1p-1));
 
 // 0xac49b8 = Math::sqrt(131072.0)
 // gamemd 0x62b3d0
@@ -4359,27 +4359,27 @@ double g_ac49b8 = Math::sqrt(0x1p+17);
 
 // 0xac4a10 = ([0xac49b8] / 60.0)
 // gamemd 0x62b400
-double g_ac4a10 = g_ac49b8 / 0x1.ep+5;
+double g_ac4a10 = FPU::Chop_Divide(g_ac49b8, 0x1.ep+5);
 
 // 0xac49f8 = (1.0 / [0xac4a10])
 // gamemd 0x62b420
-double g_ac49f8 = 0x1p+0 / g_ac4a10;
+double g_ac49f8 = FPU::Chop_Divide(0x1p+0, g_ac4a10);
 
 // 0xac4a18 = ftol(((Math::tan(([0xac4990]=1.5707963267948966 - [0xac49c0]=1.0471975511965976)) * [0xac49b8]) * 0.5))
 // gamemd 0x62b4a0
-int g_ac4a18 = FPU::Ftol((Math::tan(g_ac4990 - g_ac49c0) * g_ac49b8) * 0x1p-1);
+int g_ac4a18 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac4990, g_ac49c0)), g_ac49b8), 0x1p-1));
 
 // 0xac49c8 = Math::atan(((double)[0xac4a18] * 0.00390625))
 // gamemd 0x62b4e0
-double g_ac49c8 = Math::atan(static_cast<double>(g_ac4a18) * 0x1p-8);
+double g_ac49c8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac4a18), 0x1p-8));
 
 // 0xac49e8 = Math::atan(((double)([0xac4a18] + [0xac4a18]) / [0xac49b8]))
 // gamemd 0x62b510
-double g_ac49e8 = Math::atan(static_cast<double>(g_ac4a18 + g_ac4a18) / g_ac49b8);
+double g_ac49e8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac4a18 + g_ac4a18), g_ac49b8));
 
 // 0xac4a0c = ftol(((double)([0xac4a18] * 4) + 0.5))
 // gamemd 0x62b540
-int g_ac4a0c = FPU::Ftol(static_cast<double>(g_ac4a18 * 4) + 0x1p-1);
+int g_ac4a0c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac4a18 * 4), 0x1p-1));
 
 // 0xac4a40 = Math::sqrt(131072.0)
 // gamemd 0x62da40
@@ -4387,27 +4387,27 @@ double g_ac4a40 = Math::sqrt(0x1p+17);
 
 // 0xac4a90 = ([0xac4a40] / 60.0)
 // gamemd 0x62da70
-double g_ac4a90 = g_ac4a40 / 0x1.ep+5;
+double g_ac4a90 = FPU::Chop_Divide(g_ac4a40, 0x1.ep+5);
 
 // 0xac4a78 = (1.0 / [0xac4a90])
 // gamemd 0x62da90
-double g_ac4a78 = 0x1p+0 / g_ac4a90;
+double g_ac4a78 = FPU::Chop_Divide(0x1p+0, g_ac4a90);
 
 // 0xac4a98 = ftol(((Math::tan(([0xac4a20]=1.5707963267948966 - [0xac4a48]=1.0471975511965976)) * [0xac4a40]) * 0.5))
 // gamemd 0x62db10
-int g_ac4a98 = FPU::Ftol((Math::tan(g_ac4a20 - g_ac4a48) * g_ac4a40) * 0x1p-1);
+int g_ac4a98 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac4a20, g_ac4a48)), g_ac4a40), 0x1p-1));
 
 // 0xac4a50 = Math::atan(((double)[0xac4a98] * 0.00390625))
 // gamemd 0x62db50
-double g_ac4a50 = Math::atan(static_cast<double>(g_ac4a98) * 0x1p-8);
+double g_ac4a50 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac4a98), 0x1p-8));
 
 // 0xac4a68 = Math::atan(((double)([0xac4a98] + [0xac4a98]) / [0xac4a40]))
 // gamemd 0x62db80
-double g_ac4a68 = Math::atan(static_cast<double>(g_ac4a98 + g_ac4a98) / g_ac4a40);
+double g_ac4a68 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac4a98 + g_ac4a98), g_ac4a40));
 
 // 0xac4a8c = ftol(((double)([0xac4a98] * 4) + 0.5))
 // gamemd 0x62dbb0
-int g_ac4a8c = FPU::Ftol(static_cast<double>(g_ac4a98 * 4) + 0x1p-1);
+int g_ac4a8c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac4a98 * 4), 0x1p-1));
 
 // 0xac4ad0 = Math::sqrt(131072.0)
 // gamemd 0x6309a0
@@ -4415,27 +4415,27 @@ double g_ac4ad0 = Math::sqrt(0x1p+17);
 
 // 0xac4b20 = ([0xac4ad0] / 60.0)
 // gamemd 0x6309d0
-double g_ac4b20 = g_ac4ad0 / 0x1.ep+5;
+double g_ac4b20 = FPU::Chop_Divide(g_ac4ad0, 0x1.ep+5);
 
 // 0xac4b08 = (1.0 / [0xac4b20])
 // gamemd 0x6309f0
-double g_ac4b08 = 0x1p+0 / g_ac4b20;
+double g_ac4b08 = FPU::Chop_Divide(0x1p+0, g_ac4b20);
 
 // 0xac4b28 = ftol(((Math::tan(([0xac4ab0]=1.5707963267948966 - [0xac4ad8]=1.0471975511965976)) * [0xac4ad0]) * 0.5))
 // gamemd 0x630a70
-int g_ac4b28 = FPU::Ftol((Math::tan(g_ac4ab0 - g_ac4ad8) * g_ac4ad0) * 0x1p-1);
+int g_ac4b28 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac4ab0, g_ac4ad8)), g_ac4ad0), 0x1p-1));
 
 // 0xac4ae0 = Math::atan(((double)[0xac4b28] * 0.00390625))
 // gamemd 0x630ab0
-double g_ac4ae0 = Math::atan(static_cast<double>(g_ac4b28) * 0x1p-8);
+double g_ac4ae0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac4b28), 0x1p-8));
 
 // 0xac4af8 = Math::atan(((double)([0xac4b28] + [0xac4b28]) / [0xac4ad0]))
 // gamemd 0x630ae0
-double g_ac4af8 = Math::atan(static_cast<double>(g_ac4b28 + g_ac4b28) / g_ac4ad0);
+double g_ac4af8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac4b28 + g_ac4b28), g_ac4ad0));
 
 // 0xac4b1c = ftol(((double)([0xac4b28] * 4) + 0.5))
 // gamemd 0x630b10
-int g_ac4b1c = FPU::Ftol(static_cast<double>(g_ac4b28 * 4) + 0x1p-1);
+int g_ac4b1c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac4b28 * 4), 0x1p-1));
 
 // 0xac4be8 = Math::sqrt(131072.0)
 // gamemd 0x6333d0
@@ -4443,27 +4443,27 @@ double g_ac4be8 = Math::sqrt(0x1p+17);
 
 // 0xac4ce8 = ([0xac4be8] / 60.0)
 // gamemd 0x633400
-double g_ac4ce8 = g_ac4be8 / 0x1.ep+5;
+double g_ac4ce8 = FPU::Chop_Divide(g_ac4be8, 0x1.ep+5);
 
 // 0xac4cc0 = (1.0 / [0xac4ce8])
 // gamemd 0x633420
-double g_ac4cc0 = 0x1p+0 / g_ac4ce8;
+double g_ac4cc0 = FPU::Chop_Divide(0x1p+0, g_ac4ce8);
 
 // 0xac4cf0 = ftol(((Math::tan(([0xac4b68]=1.5707963267948966 - [0xac4c10]=1.0471975511965976)) * [0xac4be8]) * 0.5))
 // gamemd 0x6334a0
-int g_ac4cf0 = FPU::Ftol((Math::tan(g_ac4b68 - g_ac4c10) * g_ac4be8) * 0x1p-1);
+int g_ac4cf0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac4b68, g_ac4c10)), g_ac4be8), 0x1p-1));
 
 // 0xac4c30 = Math::atan(((double)[0xac4cf0] * 0.00390625))
 // gamemd 0x6334e0
-double g_ac4c30 = Math::atan(static_cast<double>(g_ac4cf0) * 0x1p-8);
+double g_ac4c30 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac4cf0), 0x1p-8));
 
 // 0xac4c70 = Math::atan(((double)([0xac4cf0] + [0xac4cf0]) / [0xac4be8]))
 // gamemd 0x633510
-double g_ac4c70 = Math::atan(static_cast<double>(g_ac4cf0 + g_ac4cf0) / g_ac4be8);
+double g_ac4c70 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac4cf0 + g_ac4cf0), g_ac4be8));
 
 // 0xac4ce4 = ftol(((double)([0xac4cf0] * 4) + 0.5))
 // gamemd 0x633540
-int g_ac4ce4 = FPU::Ftol(static_cast<double>(g_ac4cf0 * 4) + 0x1p-1);
+int g_ac4ce4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac4cf0 * 4), 0x1p-1));
 
 // 0xac4b48: DynamicVectorClass<EventClass *>()
 // gamemd 0x6335e0
@@ -4501,27 +4501,27 @@ double g_ac4d18 = Math::sqrt(0x1p+17);
 
 // 0xac4e68 = ([0xac4d18] / 60.0)
 // gamemd 0x63f4f0
-double g_ac4e68 = g_ac4d18 / 0x1.ep+5;
+double g_ac4e68 = FPU::Chop_Divide(g_ac4d18, 0x1.ep+5);
 
 // 0xac4e50 = (1.0 / [0xac4e68])
 // gamemd 0x63f510
-double g_ac4e50 = 0x1p+0 / g_ac4e68;
+double g_ac4e50 = FPU::Chop_Divide(0x1p+0, g_ac4e68);
 
 // 0xac4e70 = ftol(((Math::tan(([0xac4cf8]=1.5707963267948966 - [0xac4d20]=1.0471975511965976)) * [0xac4d18]) * 0.5))
 // gamemd 0x63f590
-int g_ac4e70 = FPU::Ftol((Math::tan(g_ac4cf8 - g_ac4d20) * g_ac4d18) * 0x1p-1);
+int g_ac4e70 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac4cf8, g_ac4d20)), g_ac4d18), 0x1p-1));
 
 // 0xac4d28 = Math::atan(((double)[0xac4e70] * 0.00390625))
 // gamemd 0x63f5d0
-double g_ac4d28 = Math::atan(static_cast<double>(g_ac4e70) * 0x1p-8);
+double g_ac4d28 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac4e70), 0x1p-8));
 
 // 0xac4e40 = Math::atan(((double)([0xac4e70] + [0xac4e70]) / [0xac4d18]))
 // gamemd 0x63f600
-double g_ac4e40 = Math::atan(static_cast<double>(g_ac4e70 + g_ac4e70) / g_ac4d18);
+double g_ac4e40 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac4e70 + g_ac4e70), g_ac4d18));
 
 // 0xac4e64 = ftol(((double)([0xac4e70] * 4) + 0.5))
 // gamemd 0x63f630
-int g_ac4e64 = FPU::Ftol(static_cast<double>(g_ac4e70 * 4) + 0x1p-1);
+int g_ac4e64 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac4e70 * 4), 0x1p-1));
 
 // 0xac4eb0 = Math::sqrt(131072.0)
 // gamemd 0x6404f0
@@ -4529,27 +4529,27 @@ double g_ac4eb0 = Math::sqrt(0x1p+17);
 
 // 0xac4f00 = ([0xac4eb0] / 60.0)
 // gamemd 0x640520
-double g_ac4f00 = g_ac4eb0 / 0x1.ep+5;
+double g_ac4f00 = FPU::Chop_Divide(g_ac4eb0, 0x1.ep+5);
 
 // 0xac4ee8 = (1.0 / [0xac4f00])
 // gamemd 0x640540
-double g_ac4ee8 = 0x1p+0 / g_ac4f00;
+double g_ac4ee8 = FPU::Chop_Divide(0x1p+0, g_ac4f00);
 
 // 0xac4f08 = ftol(((Math::tan(([0xac4e88]=1.5707963267948966 - [0xac4eb8]=1.0471975511965976)) * [0xac4eb0]) * 0.5))
 // gamemd 0x6405c0
-int g_ac4f08 = FPU::Ftol((Math::tan(g_ac4e88 - g_ac4eb8) * g_ac4eb0) * 0x1p-1);
+int g_ac4f08 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac4e88, g_ac4eb8)), g_ac4eb0), 0x1p-1));
 
 // 0xac4ec0 = Math::atan(((double)[0xac4f08] * 0.00390625))
 // gamemd 0x640600
-double g_ac4ec0 = Math::atan(static_cast<double>(g_ac4f08) * 0x1p-8);
+double g_ac4ec0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac4f08), 0x1p-8));
 
 // 0xac4ed8 = Math::atan(((double)([0xac4f08] + [0xac4f08]) / [0xac4eb0]))
 // gamemd 0x640630
-double g_ac4ed8 = Math::atan(static_cast<double>(g_ac4f08 + g_ac4f08) / g_ac4eb0);
+double g_ac4ed8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac4f08 + g_ac4f08), g_ac4eb0));
 
 // 0xac4efc = ftol(((double)([0xac4f08] * 4) + 0.5))
 // gamemd 0x640660
-int g_ac4efc = FPU::Ftol(static_cast<double>(g_ac4f08 * 4) + 0x1p-1);
+int g_ac4efc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac4f08 * 4), 0x1p-1));
 
 // 0xac4f30 = Math::sqrt(131072.0)
 // gamemd 0x642790
@@ -4557,27 +4557,27 @@ double g_ac4f30 = Math::sqrt(0x1p+17);
 
 // 0xac5008 = ([0xac4f30] / 60.0)
 // gamemd 0x6427c0
-double g_ac5008 = g_ac4f30 / 0x1.ep+5;
+double g_ac5008 = FPU::Chop_Divide(g_ac4f30, 0x1.ep+5);
 
 // 0xac4ff0 = (1.0 / [0xac5008])
 // gamemd 0x6427e0
-double g_ac4ff0 = 0x1p+0 / g_ac5008;
+double g_ac4ff0 = FPU::Chop_Divide(0x1p+0, g_ac5008);
 
 // 0xac5010 = ftol(((Math::tan(([0xac4f10]=1.5707963267948966 - [0xac4f38]=1.0471975511965976)) * [0xac4f30]) * 0.5))
 // gamemd 0x642860
-int g_ac5010 = FPU::Ftol((Math::tan(g_ac4f10 - g_ac4f38) * g_ac4f30) * 0x1p-1);
+int g_ac5010 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac4f10, g_ac4f38)), g_ac4f30), 0x1p-1));
 
 // 0xac4f40 = Math::atan(((double)[0xac5010] * 0.00390625))
 // gamemd 0x6428a0
-double g_ac4f40 = Math::atan(static_cast<double>(g_ac5010) * 0x1p-8);
+double g_ac4f40 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac5010), 0x1p-8));
 
 // 0xac4fe0 = Math::atan(((double)([0xac5010] + [0xac5010]) / [0xac4f30]))
 // gamemd 0x6428d0
-double g_ac4fe0 = Math::atan(static_cast<double>(g_ac5010 + g_ac5010) / g_ac4f30);
+double g_ac4fe0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac5010 + g_ac5010), g_ac4f30));
 
 // 0xac5004 = ftol(((double)([0xac5010] * 4) + 0.5))
 // gamemd 0x642900
-int g_ac5004 = FPU::Ftol(static_cast<double>(g_ac5010 * 4) + 0x1p-1);
+int g_ac5004 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac5010 * 4), 0x1p-1));
 
 // 0xac5028 = Math::sqrt(131072.0)
 // gamemd 0x643eb0
@@ -4585,27 +4585,27 @@ double g_ac5028 = Math::sqrt(0x1p+17);
 
 // 0xac5078 = ([0xac5028] / 60.0)
 // gamemd 0x643ee0
-double g_ac5078 = g_ac5028 / 0x1.ep+5;
+double g_ac5078 = FPU::Chop_Divide(g_ac5028, 0x1.ep+5);
 
 // 0xac5060 = (1.0 / [0xac5078])
 // gamemd 0x643f00
-double g_ac5060 = 0x1p+0 / g_ac5078;
+double g_ac5060 = FPU::Chop_Divide(0x1p+0, g_ac5078);
 
 // 0xac5080 = ftol(((Math::tan(([0xac5018]=1.5707963267948966 - [0xac5030]=1.0471975511965976)) * [0xac5028]) * 0.5))
 // gamemd 0x643f80
-int g_ac5080 = FPU::Ftol((Math::tan(g_ac5018 - g_ac5030) * g_ac5028) * 0x1p-1);
+int g_ac5080 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac5018, g_ac5030)), g_ac5028), 0x1p-1));
 
 // 0xac5038 = Math::atan(((double)[0xac5080] * 0.00390625))
 // gamemd 0x643fc0
-double g_ac5038 = Math::atan(static_cast<double>(g_ac5080) * 0x1p-8);
+double g_ac5038 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac5080), 0x1p-8));
 
 // 0xac5050 = Math::atan(((double)([0xac5080] + [0xac5080]) / [0xac5028]))
 // gamemd 0x643ff0
-double g_ac5050 = Math::atan(static_cast<double>(g_ac5080 + g_ac5080) / g_ac5028);
+double g_ac5050 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac5080 + g_ac5080), g_ac5028));
 
 // 0xac5074 = ftol(((double)([0xac5080] * 4) + 0.5))
 // gamemd 0x644020
-int g_ac5074 = FPU::Ftol(static_cast<double>(g_ac5080 * 4) + 0x1p-1);
+int g_ac5074 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac5080 * 4), 0x1p-1));
 
 // 0xac5098 = Math::sqrt(131072.0)
 // gamemd 0x6449f0
@@ -4613,27 +4613,27 @@ double g_ac5098 = Math::sqrt(0x1p+17);
 
 // 0xac50e8 = ([0xac5098] / 60.0)
 // gamemd 0x644a20
-double g_ac50e8 = g_ac5098 / 0x1.ep+5;
+double g_ac50e8 = FPU::Chop_Divide(g_ac5098, 0x1.ep+5);
 
 // 0xac50d0 = (1.0 / [0xac50e8])
 // gamemd 0x644a40
-double g_ac50d0 = 0x1p+0 / g_ac50e8;
+double g_ac50d0 = FPU::Chop_Divide(0x1p+0, g_ac50e8);
 
 // 0xac50f0 = ftol(((Math::tan(([0xac5088]=1.5707963267948966 - [0xac50a0]=1.0471975511965976)) * [0xac5098]) * 0.5))
 // gamemd 0x644ac0
-int g_ac50f0 = FPU::Ftol((Math::tan(g_ac5088 - g_ac50a0) * g_ac5098) * 0x1p-1);
+int g_ac50f0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac5088, g_ac50a0)), g_ac5098), 0x1p-1));
 
 // 0xac50a8 = Math::atan(((double)[0xac50f0] * 0.00390625))
 // gamemd 0x644b00
-double g_ac50a8 = Math::atan(static_cast<double>(g_ac50f0) * 0x1p-8);
+double g_ac50a8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_ac50f0), 0x1p-8));
 
 // 0xac50c0 = Math::atan(((double)([0xac50f0] + [0xac50f0]) / [0xac5098]))
 // gamemd 0x644b30
-double g_ac50c0 = Math::atan(static_cast<double>(g_ac50f0 + g_ac50f0) / g_ac5098);
+double g_ac50c0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_ac50f0 + g_ac50f0), g_ac5098));
 
 // 0xac50e4 = ftol(((double)([0xac50f0] * 4) + 0.5))
 // gamemd 0x644b60
-int g_ac50e4 = FPU::Ftol(static_cast<double>(g_ac50f0 * 4) + 0x1p-1);
+int g_ac50e4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_ac50f0 * 4), 0x1p-1));
 
 // 0xac6650 = Math::sqrt(131072.0)
 // gamemd 0x646a80
@@ -4641,27 +4641,27 @@ double g_ac6650 = Math::sqrt(0x1p+17);
 
 // 0xafa460 = ([0xac6650] / 60.0)
 // gamemd 0x646ab0
-double g_afa460 = g_ac6650 / 0x1.ep+5;
+double g_afa460 = FPU::Chop_Divide(g_ac6650, 0x1.ep+5);
 
 // 0xafa410 = (1.0 / [0xafa460])
 // gamemd 0x646ad0
-double g_afa410 = 0x1p+0 / g_afa460;
+double g_afa410 = FPU::Chop_Divide(0x1p+0, g_afa460);
 
 // 0xb0446c = ftol(((Math::tan(([0xac5208]=1.5707963267948966 - [0xafa260]=1.0471975511965976)) * [0xac6650]) * 0.5))
 // gamemd 0x646b50
-int g_b0446c = FPU::Ftol((Math::tan(g_ac5208 - g_afa260) * g_ac6650) * 0x1p-1);
+int g_b0446c = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_ac5208, g_afa260)), g_ac6650), 0x1p-1));
 
 // 0xafa270 = Math::atan(((double)[0xb0446c] * 0.00390625))
 // gamemd 0x646b90
-double g_afa270 = Math::atan(static_cast<double>(g_b0446c) * 0x1p-8);
+double g_afa270 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0446c), 0x1p-8));
 
 // 0xafa330 = Math::atan(((double)([0xb0446c] + [0xb0446c]) / [0xac6650]))
 // gamemd 0x646bc0
-double g_afa330 = Math::atan(static_cast<double>(g_b0446c + g_b0446c) / g_ac6650);
+double g_afa330 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0446c + g_b0446c), g_ac6650));
 
 // 0xafa45c = ftol(((double)([0xb0446c] * 4) + 0.5))
 // gamemd 0x646bf0
-int g_afa45c = FPU::Ftol(static_cast<double>(g_b0446c * 4) + 0x1p-1);
+int g_afa45c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0446c * 4), 0x1p-1));
 
 // 0xb048d8 = Math::sqrt(131072.0)
 // gamemd 0x652680
@@ -4669,27 +4669,27 @@ double g_b048d8 = Math::sqrt(0x1p+17);
 
 // 0xb049f8 = ([0xb048d8] / 60.0)
 // gamemd 0x6526b0
-double g_b049f8 = g_b048d8 / 0x1.ep+5;
+double g_b049f8 = FPU::Chop_Divide(g_b048d8, 0x1.ep+5);
 
 // 0xb049e0 = (1.0 / [0xb049f8])
 // gamemd 0x6526d0
-double g_b049e0 = 0x1p+0 / g_b049f8;
+double g_b049e0 = FPU::Chop_Divide(0x1p+0, g_b049f8);
 
 // 0xb04a34 = ftol(((Math::tan(([0xb048a0]=1.5707963267948966 - [0xb048e8]=1.0471975511965976)) * [0xb048d8]) * 0.5))
 // gamemd 0x652750
-int g_b04a34 = FPU::Ftol((Math::tan(g_b048a0 - g_b048e8) * g_b048d8) * 0x1p-1);
+int g_b04a34 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b048a0, g_b048e8)), g_b048d8), 0x1p-1));
 
 // 0xb048f0 = Math::atan(((double)[0xb04a34] * 0.00390625))
 // gamemd 0x652790
-double g_b048f0 = Math::atan(static_cast<double>(g_b04a34) * 0x1p-8);
+double g_b048f0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b04a34), 0x1p-8));
 
 // 0xb04970 = Math::atan(((double)([0xb04a34] + [0xb04a34]) / [0xb048d8]))
 // gamemd 0x6527c0
-double g_b04970 = Math::atan(static_cast<double>(g_b04a34 + g_b04a34) / g_b048d8);
+double g_b04970 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b04a34 + g_b04a34), g_b048d8));
 
 // 0xb049f4 = ftol(((double)([0xb04a34] * 4) + 0.5))
 // gamemd 0x6527f0
-int g_b049f4 = FPU::Ftol(static_cast<double>(g_b04a34 * 4) + 0x1p-1);
+int g_b049f4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b04a34 * 4), 0x1p-1));
 
 // 0xb04978: ShapeButtonClass::ShapeButtonClass()
 // gamemd 0x6528d0
@@ -4707,27 +4707,27 @@ double g_b04a78 = Math::sqrt(0x1p+17);
 
 // 0xb04ac8 = ([0xb04a78] / 60.0)
 // gamemd 0x658eb0
-double g_b04ac8 = g_b04a78 / 0x1.ep+5;
+double g_b04ac8 = FPU::Chop_Divide(g_b04a78, 0x1.ep+5);
 
 // 0xb04ab0 = (1.0 / [0xb04ac8])
 // gamemd 0x658ed0
-double g_b04ab0 = 0x1p+0 / g_b04ac8;
+double g_b04ab0 = FPU::Chop_Divide(0x1p+0, g_b04ac8);
 
 // 0xb04ad0 = ftol(((Math::tan(([0xb04a40]=1.5707963267948966 - [0xb04a80]=1.0471975511965976)) * [0xb04a78]) * 0.5))
 // gamemd 0x658f50
-int g_b04ad0 = FPU::Ftol((Math::tan(g_b04a40 - g_b04a80) * g_b04a78) * 0x1p-1);
+int g_b04ad0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b04a40, g_b04a80)), g_b04a78), 0x1p-1));
 
 // 0xb04a88 = Math::atan(((double)[0xb04ad0] * 0.00390625))
 // gamemd 0x658f90
-double g_b04a88 = Math::atan(static_cast<double>(g_b04ad0) * 0x1p-8);
+double g_b04a88 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b04ad0), 0x1p-8));
 
 // 0xb04aa0 = Math::atan(((double)([0xb04ad0] + [0xb04ad0]) / [0xb04a78]))
 // gamemd 0x658fc0
-double g_b04aa0 = Math::atan(static_cast<double>(g_b04ad0 + g_b04ad0) / g_b04a78);
+double g_b04aa0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b04ad0 + g_b04ad0), g_b04a78));
 
 // 0xb04ac4 = ftol(((double)([0xb04ad0] * 4) + 0.5))
 // gamemd 0x658ff0
-int g_b04ac4 = FPU::Ftol(static_cast<double>(g_b04ad0 * 4) + 0x1p-1);
+int g_b04ac4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b04ad0 * 4), 0x1p-1));
 
 // 0xb04af8 = Math::sqrt(131072.0)
 // gamemd 0x65a540
@@ -4735,27 +4735,27 @@ double g_b04af8 = Math::sqrt(0x1p+17);
 
 // 0xb04b48 = ([0xb04af8] / 60.0)
 // gamemd 0x65a570
-double g_b04b48 = g_b04af8 / 0x1.ep+5;
+double g_b04b48 = FPU::Chop_Divide(g_b04af8, 0x1.ep+5);
 
 // 0xb04b30 = (1.0 / [0xb04b48])
 // gamemd 0x65a590
-double g_b04b30 = 0x1p+0 / g_b04b48;
+double g_b04b30 = FPU::Chop_Divide(0x1p+0, g_b04b48);
 
 // 0xb04b50 = ftol(((Math::tan(([0xb04ad8]=1.5707963267948966 - [0xb04b00]=1.0471975511965976)) * [0xb04af8]) * 0.5))
 // gamemd 0x65a610
-int g_b04b50 = FPU::Ftol((Math::tan(g_b04ad8 - g_b04b00) * g_b04af8) * 0x1p-1);
+int g_b04b50 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b04ad8, g_b04b00)), g_b04af8), 0x1p-1));
 
 // 0xb04b08 = Math::atan(((double)[0xb04b50] * 0.00390625))
 // gamemd 0x65a650
-double g_b04b08 = Math::atan(static_cast<double>(g_b04b50) * 0x1p-8);
+double g_b04b08 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b04b50), 0x1p-8));
 
 // 0xb04b20 = Math::atan(((double)([0xb04b50] + [0xb04b50]) / [0xb04af8]))
 // gamemd 0x65a680
-double g_b04b20 = Math::atan(static_cast<double>(g_b04b50 + g_b04b50) / g_b04af8);
+double g_b04b20 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b04b50 + g_b04b50), g_b04af8));
 
 // 0xb04b44 = ftol(((double)([0xb04b50] * 4) + 0.5))
 // gamemd 0x65a6b0
-int g_b04b44 = FPU::Ftol(static_cast<double>(g_b04b50 * 4) + 0x1p-1);
+int g_b04b44 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b04b50 * 4), 0x1p-1));
 
 // 0xb04b78 = Math::sqrt(131072.0)
 // gamemd 0x65af50
@@ -4763,27 +4763,27 @@ double g_b04b78 = Math::sqrt(0x1p+17);
 
 // 0xb04bc8 = ([0xb04b78] / 60.0)
 // gamemd 0x65af80
-double g_b04bc8 = g_b04b78 / 0x1.ep+5;
+double g_b04bc8 = FPU::Chop_Divide(g_b04b78, 0x1.ep+5);
 
 // 0xb04bb0 = (1.0 / [0xb04bc8])
 // gamemd 0x65afa0
-double g_b04bb0 = 0x1p+0 / g_b04bc8;
+double g_b04bb0 = FPU::Chop_Divide(0x1p+0, g_b04bc8);
 
 // 0xb04be8 = ftol(((Math::tan(([0xb04b58]=1.5707963267948966 - [0xb04b80]=1.0471975511965976)) * [0xb04b78]) * 0.5))
 // gamemd 0x65b020
-int g_b04be8 = FPU::Ftol((Math::tan(g_b04b58 - g_b04b80) * g_b04b78) * 0x1p-1);
+int g_b04be8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b04b58, g_b04b80)), g_b04b78), 0x1p-1));
 
 // 0xb04b88 = Math::atan(((double)[0xb04be8] * 0.00390625))
 // gamemd 0x65b060
-double g_b04b88 = Math::atan(static_cast<double>(g_b04be8) * 0x1p-8);
+double g_b04b88 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b04be8), 0x1p-8));
 
 // 0xb04ba0 = Math::atan(((double)([0xb04be8] + [0xb04be8]) / [0xb04b78]))
 // gamemd 0x65b090
-double g_b04ba0 = Math::atan(static_cast<double>(g_b04be8 + g_b04be8) / g_b04b78);
+double g_b04ba0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b04be8 + g_b04be8), g_b04b78));
 
 // 0xb04bc4 = ftol(((double)([0xb04be8] * 4) + 0.5))
 // gamemd 0x65b0c0
-int g_b04bc4 = FPU::Ftol(static_cast<double>(g_b04be8 * 4) + 0x1p-1);
+int g_b04bc4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b04be8 * 4), 0x1p-1));
 
 // 0xb04c40 = Math::sqrt(131072.0)
 // gamemd 0x65d6c0
@@ -4791,27 +4791,27 @@ double g_b04c40 = Math::sqrt(0x1p+17);
 
 // 0xb04c90 = ([0xb04c40] / 60.0)
 // gamemd 0x65d6f0
-double g_b04c90 = g_b04c40 / 0x1.ep+5;
+double g_b04c90 = FPU::Chop_Divide(g_b04c40, 0x1.ep+5);
 
 // 0xb04c78 = (1.0 / [0xb04c90])
 // gamemd 0x65d710
-double g_b04c78 = 0x1p+0 / g_b04c90;
+double g_b04c78 = FPU::Chop_Divide(0x1p+0, g_b04c90);
 
 // 0xb04c98 = ftol(((Math::tan(([0xb04c20]=1.5707963267948966 - [0xb04c48]=1.0471975511965976)) * [0xb04c40]) * 0.5))
 // gamemd 0x65d790
-int g_b04c98 = FPU::Ftol((Math::tan(g_b04c20 - g_b04c48) * g_b04c40) * 0x1p-1);
+int g_b04c98 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b04c20, g_b04c48)), g_b04c40), 0x1p-1));
 
 // 0xb04c50 = Math::atan(((double)[0xb04c98] * 0.00390625))
 // gamemd 0x65d7d0
-double g_b04c50 = Math::atan(static_cast<double>(g_b04c98) * 0x1p-8);
+double g_b04c50 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b04c98), 0x1p-8));
 
 // 0xb04c68 = Math::atan(((double)([0xb04c98] + [0xb04c98]) / [0xb04c40]))
 // gamemd 0x65d800
-double g_b04c68 = Math::atan(static_cast<double>(g_b04c98 + g_b04c98) / g_b04c40);
+double g_b04c68 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b04c98 + g_b04c98), g_b04c40));
 
 // 0xb04c8c = ftol(((double)([0xb04c98] * 4) + 0.5))
 // gamemd 0x65d830
-int g_b04c8c = FPU::Ftol(static_cast<double>(g_b04c98 * 4) + 0x1p-1);
+int g_b04c8c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b04c98 * 4), 0x1p-1));
 
 // 0xb04cc8 = Math::sqrt(131072.0)
 // gamemd 0x65f330
@@ -4819,27 +4819,27 @@ double g_b04cc8 = Math::sqrt(0x1p+17);
 
 // 0xb04d18 = ([0xb04cc8] / 60.0)
 // gamemd 0x65f360
-double g_b04d18 = g_b04cc8 / 0x1.ep+5;
+double g_b04d18 = FPU::Chop_Divide(g_b04cc8, 0x1.ep+5);
 
 // 0xb04d00 = (1.0 / [0xb04d18])
 // gamemd 0x65f380
-double g_b04d00 = 0x1p+0 / g_b04d18;
+double g_b04d00 = FPU::Chop_Divide(0x1p+0, g_b04d18);
 
 // 0xb04d20 = ftol(((Math::tan(([0xb04ca8]=1.5707963267948966 - [0xb04cd0]=1.0471975511965976)) * [0xb04cc8]) * 0.5))
 // gamemd 0x65f400
-int g_b04d20 = FPU::Ftol((Math::tan(g_b04ca8 - g_b04cd0) * g_b04cc8) * 0x1p-1);
+int g_b04d20 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b04ca8, g_b04cd0)), g_b04cc8), 0x1p-1));
 
 // 0xb04cd8 = Math::atan(((double)[0xb04d20] * 0.00390625))
 // gamemd 0x65f440
-double g_b04cd8 = Math::atan(static_cast<double>(g_b04d20) * 0x1p-8);
+double g_b04cd8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b04d20), 0x1p-8));
 
 // 0xb04cf0 = Math::atan(((double)([0xb04d20] + [0xb04d20]) / [0xb04cc8]))
 // gamemd 0x65f470
-double g_b04cf0 = Math::atan(static_cast<double>(g_b04d20 + g_b04d20) / g_b04cc8);
+double g_b04cf0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b04d20 + g_b04d20), g_b04cc8));
 
 // 0xb04d14 = ftol(((double)([0xb04d20] * 4) + 0.5))
 // gamemd 0x65f4a0
-int g_b04d14 = FPU::Ftol(static_cast<double>(g_b04d20 * 4) + 0x1p-1);
+int g_b04d14 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b04d20 * 4), 0x1p-1));
 
 // 0xb04d70 = Math::sqrt(131072.0)
 // gamemd 0x65f7a0
@@ -4847,27 +4847,27 @@ double g_b04d70 = Math::sqrt(0x1p+17);
 
 // 0xb04df0 = ([0xb04d70] / 60.0)
 // gamemd 0x65f7d0
-double g_b04df0 = g_b04d70 / 0x1.ep+5;
+double g_b04df0 = FPU::Chop_Divide(g_b04d70, 0x1.ep+5);
 
 // 0xb04dd0 = (1.0 / [0xb04df0])
 // gamemd 0x65f7f0
-double g_b04dd0 = 0x1p+0 / g_b04df0;
+double g_b04dd0 = FPU::Chop_Divide(0x1p+0, g_b04df0);
 
 // 0xb04df8 = ftol(((Math::tan(([0xb04d30]=1.5707963267948966 - [0xb04d80]=1.0471975511965976)) * [0xb04d70]) * 0.5))
 // gamemd 0x65f870
-int g_b04df8 = FPU::Ftol((Math::tan(g_b04d30 - g_b04d80) * g_b04d70) * 0x1p-1);
+int g_b04df8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b04d30, g_b04d80)), g_b04d70), 0x1p-1));
 
 // 0xb04d90 = Math::atan(((double)[0xb04df8] * 0.00390625))
 // gamemd 0x65f8b0
-double g_b04d90 = Math::atan(static_cast<double>(g_b04df8) * 0x1p-8);
+double g_b04d90 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b04df8), 0x1p-8));
 
 // 0xb04dc0 = Math::atan(((double)([0xb04df8] + [0xb04df8]) / [0xb04d70]))
 // gamemd 0x65f8e0
-double g_b04dc0 = Math::atan(static_cast<double>(g_b04df8 + g_b04df8) / g_b04d70);
+double g_b04dc0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b04df8 + g_b04df8), g_b04d70));
 
 // 0xb04dec = ftol(((double)([0xb04df8] * 4) + 0.5))
 // gamemd 0x65f910
-int g_b04dec = FPU::Ftol(static_cast<double>(g_b04df8 * 4) + 0x1p-1);
+int g_b04dec = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b04df8 * 4), 0x1p-1));
 
 // 0xb04e20 = Math::sqrt(131072.0)
 // gamemd 0x661cb0
@@ -4875,27 +4875,27 @@ double g_b04e20 = Math::sqrt(0x1p+17);
 
 // 0xb04e70 = ([0xb04e20] / 60.0)
 // gamemd 0x661ce0
-double g_b04e70 = g_b04e20 / 0x1.ep+5;
+double g_b04e70 = FPU::Chop_Divide(g_b04e20, 0x1.ep+5);
 
 // 0xb04e58 = (1.0 / [0xb04e70])
 // gamemd 0x661d00
-double g_b04e58 = 0x1p+0 / g_b04e70;
+double g_b04e58 = FPU::Chop_Divide(0x1p+0, g_b04e70);
 
 // 0xb04e78 = ftol(((Math::tan(([0xb04e00]=1.5707963267948966 - [0xb04e28]=1.0471975511965976)) * [0xb04e20]) * 0.5))
 // gamemd 0x661d80
-int g_b04e78 = FPU::Ftol((Math::tan(g_b04e00 - g_b04e28) * g_b04e20) * 0x1p-1);
+int g_b04e78 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b04e00, g_b04e28)), g_b04e20), 0x1p-1));
 
 // 0xb04e30 = Math::atan(((double)[0xb04e78] * 0.00390625))
 // gamemd 0x661dc0
-double g_b04e30 = Math::atan(static_cast<double>(g_b04e78) * 0x1p-8);
+double g_b04e30 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b04e78), 0x1p-8));
 
 // 0xb04e48 = Math::atan(((double)([0xb04e78] + [0xb04e78]) / [0xb04e20]))
 // gamemd 0x661df0
-double g_b04e48 = Math::atan(static_cast<double>(g_b04e78 + g_b04e78) / g_b04e20);
+double g_b04e48 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b04e78 + g_b04e78), g_b04e20));
 
 // 0xb04e6c = ftol(((double)([0xb04e78] * 4) + 0.5))
 // gamemd 0x661e20
-int g_b04e6c = FPU::Ftol(static_cast<double>(g_b04e78 * 4) + 0x1p-1);
+int g_b04e6c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b04e78 * 4), 0x1p-1));
 
 // 0xb052a0 = Math::sqrt(131072.0)
 // gamemd 0x6635f0
@@ -4903,27 +4903,27 @@ double g_b052a0 = Math::sqrt(0x1p+17);
 
 // 0xb05328 = ([0xb052a0] / 60.0)
 // gamemd 0x663620
-double g_b05328 = g_b052a0 / 0x1.ep+5;
+double g_b05328 = FPU::Chop_Divide(g_b052a0, 0x1.ep+5);
 
 // 0xb05310 = (1.0 / [0xb05328])
 // gamemd 0x663640
-double g_b05310 = 0x1p+0 / g_b05328;
+double g_b05310 = FPU::Chop_Divide(0x1p+0, g_b05328);
 
 // 0xb05330 = ftol(((Math::tan(([0xb04e80]=1.5707963267948966 - [0xb052b0]=1.0471975511965976)) * [0xb052a0]) * 0.5))
 // gamemd 0x6636c0
-int g_b05330 = FPU::Ftol((Math::tan(g_b04e80 - g_b052b0) * g_b052a0) * 0x1p-1);
+int g_b05330 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b04e80, g_b052b0)), g_b052a0), 0x1p-1));
 
 // 0xb052b8 = Math::atan(((double)[0xb05330] * 0.00390625))
 // gamemd 0x663700
-double g_b052b8 = Math::atan(static_cast<double>(g_b05330) * 0x1p-8);
+double g_b052b8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b05330), 0x1p-8));
 
 // 0xb05300 = Math::atan(((double)([0xb05330] + [0xb05330]) / [0xb052a0]))
 // gamemd 0x663730
-double g_b05300 = Math::atan(static_cast<double>(g_b05330 + g_b05330) / g_b052a0);
+double g_b05300 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b05330 + g_b05330), g_b052a0));
 
 // 0xb05324 = ftol(((double)([0xb05330] * 4) + 0.5))
 // gamemd 0x663760
-int g_b05324 = FPU::Ftol(static_cast<double>(g_b05330 * 4) + 0x1p-1);
+int g_b05324 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b05330 * 4), 0x1p-1));
 
 // 0xb05358 = Math::sqrt(131072.0)
 // gamemd 0x664b10
@@ -4931,27 +4931,27 @@ double g_b05358 = Math::sqrt(0x1p+17);
 
 // 0xb053a8 = ([0xb05358] / 60.0)
 // gamemd 0x664b40
-double g_b053a8 = g_b05358 / 0x1.ep+5;
+double g_b053a8 = FPU::Chop_Divide(g_b05358, 0x1.ep+5);
 
 // 0xb05390 = (1.0 / [0xb053a8])
 // gamemd 0x664b60
-double g_b05390 = 0x1p+0 / g_b053a8;
+double g_b05390 = FPU::Chop_Divide(0x1p+0, g_b053a8);
 
 // 0xb053b0 = ftol(((Math::tan(([0xb05338]=1.5707963267948966 - [0xb05360]=1.0471975511965976)) * [0xb05358]) * 0.5))
 // gamemd 0x664be0
-int g_b053b0 = FPU::Ftol((Math::tan(g_b05338 - g_b05360) * g_b05358) * 0x1p-1);
+int g_b053b0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b05338, g_b05360)), g_b05358), 0x1p-1));
 
 // 0xb05368 = Math::atan(((double)[0xb053b0] * 0.00390625))
 // gamemd 0x664c20
-double g_b05368 = Math::atan(static_cast<double>(g_b053b0) * 0x1p-8);
+double g_b05368 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b053b0), 0x1p-8));
 
 // 0xb05380 = Math::atan(((double)([0xb053b0] + [0xb053b0]) / [0xb05358]))
 // gamemd 0x664c50
-double g_b05380 = Math::atan(static_cast<double>(g_b053b0 + g_b053b0) / g_b05358);
+double g_b05380 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b053b0 + g_b053b0), g_b05358));
 
 // 0xb053a4 = ftol(((double)([0xb053b0] * 4) + 0.5))
 // gamemd 0x664c80
-int g_b053a4 = FPU::Ftol(static_cast<double>(g_b053b0 * 4) + 0x1p-1);
+int g_b053a4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b053b0 * 4), 0x1p-1));
 
 // 0xb053e0 = Math::sqrt(131072.0)
 // gamemd 0x67c4a0
@@ -4959,27 +4959,27 @@ double g_b053e0 = Math::sqrt(0x1p+17);
 
 // 0xb05430 = ([0xb053e0] / 60.0)
 // gamemd 0x67c4d0
-double g_b05430 = g_b053e0 / 0x1.ep+5;
+double g_b05430 = FPU::Chop_Divide(g_b053e0, 0x1.ep+5);
 
 // 0xb05418 = (1.0 / [0xb05430])
 // gamemd 0x67c4f0
-double g_b05418 = 0x1p+0 / g_b05430;
+double g_b05418 = FPU::Chop_Divide(0x1p+0, g_b05430);
 
 // 0xb05438 = ftol(((Math::tan(([0xb053c0]=1.5707963267948966 - [0xb053e8]=1.0471975511965976)) * [0xb053e0]) * 0.5))
 // gamemd 0x67c570
-int g_b05438 = FPU::Ftol((Math::tan(g_b053c0 - g_b053e8) * g_b053e0) * 0x1p-1);
+int g_b05438 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b053c0, g_b053e8)), g_b053e0), 0x1p-1));
 
 // 0xb053f0 = Math::atan(((double)[0xb05438] * 0.00390625))
 // gamemd 0x67c5b0
-double g_b053f0 = Math::atan(static_cast<double>(g_b05438) * 0x1p-8);
+double g_b053f0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b05438), 0x1p-8));
 
 // 0xb05408 = Math::atan(((double)([0xb05438] + [0xb05438]) / [0xb053e0]))
 // gamemd 0x67c5e0
-double g_b05408 = Math::atan(static_cast<double>(g_b05438 + g_b05438) / g_b053e0);
+double g_b05408 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b05438 + g_b05438), g_b053e0));
 
 // 0xb0542c = ftol(((double)([0xb05438] * 4) + 0.5))
 // gamemd 0x67c610
-int g_b0542c = FPU::Ftol(static_cast<double>(g_b05438 * 4) + 0x1p-1);
+int g_b0542c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b05438 * 4), 0x1p-1));
 
 // 0xb05460 = Math::sqrt(131072.0)
 // gamemd 0x683070
@@ -4987,27 +4987,27 @@ double g_b05460 = Math::sqrt(0x1p+17);
 
 // 0xb054c0 = ([0xb05460] / 60.0)
 // gamemd 0x6830a0
-double g_b054c0 = g_b05460 / 0x1.ep+5;
+double g_b054c0 = FPU::Chop_Divide(g_b05460, 0x1.ep+5);
 
 // 0xb054a8 = (1.0 / [0xb054c0])
 // gamemd 0x6830c0
-double g_b054a8 = 0x1p+0 / g_b054c0;
+double g_b054a8 = FPU::Chop_Divide(0x1p+0, g_b054c0);
 
 // 0xb054c8 = ftol(((Math::tan(([0xb05440]=1.5707963267948966 - [0xb05468]=1.0471975511965976)) * [0xb05460]) * 0.5))
 // gamemd 0x683140
-int g_b054c8 = FPU::Ftol((Math::tan(g_b05440 - g_b05468) * g_b05460) * 0x1p-1);
+int g_b054c8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b05440, g_b05468)), g_b05460), 0x1p-1));
 
 // 0xb05470 = Math::atan(((double)[0xb054c8] * 0.00390625))
 // gamemd 0x683180
-double g_b05470 = Math::atan(static_cast<double>(g_b054c8) * 0x1p-8);
+double g_b05470 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b054c8), 0x1p-8));
 
 // 0xb05498 = Math::atan(((double)([0xb054c8] + [0xb054c8]) / [0xb05460]))
 // gamemd 0x6831b0
-double g_b05498 = Math::atan(static_cast<double>(g_b054c8 + g_b054c8) / g_b05460);
+double g_b05498 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b054c8 + g_b054c8), g_b05460));
 
 // 0xb054bc = ftol(((double)([0xb054c8] * 4) + 0.5))
 // gamemd 0x6831e0
-int g_b054bc = FPU::Ftol(static_cast<double>(g_b054c8 * 4) + 0x1p-1);
+int g_b054bc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b054c8 * 4), 0x1p-1));
 
 // 0xb05510 = Math::sqrt(131072.0)
 // gamemd 0x68cb30
@@ -5015,27 +5015,27 @@ double g_b05510 = Math::sqrt(0x1p+17);
 
 // 0xb05578 = ([0xb05510] / 60.0)
 // gamemd 0x68cb60
-double g_b05578 = g_b05510 / 0x1.ep+5;
+double g_b05578 = FPU::Chop_Divide(g_b05510, 0x1.ep+5);
 
 // 0xb05558 = (1.0 / [0xb05578])
 // gamemd 0x68cb80
-double g_b05558 = 0x1p+0 / g_b05578;
+double g_b05558 = FPU::Chop_Divide(0x1p+0, g_b05578);
 
 // 0xb05580 = ftol(((Math::tan(([0xb054e8]=1.5707963267948966 - [0xb05518]=1.0471975511965976)) * [0xb05510]) * 0.5))
 // gamemd 0x68cc00
-int g_b05580 = FPU::Ftol((Math::tan(g_b054e8 - g_b05518) * g_b05510) * 0x1p-1);
+int g_b05580 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b054e8, g_b05518)), g_b05510), 0x1p-1));
 
 // 0xb05520 = Math::atan(((double)[0xb05580] * 0.00390625))
 // gamemd 0x68cc40
-double g_b05520 = Math::atan(static_cast<double>(g_b05580) * 0x1p-8);
+double g_b05520 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b05580), 0x1p-8));
 
 // 0xb05548 = Math::atan(((double)([0xb05580] + [0xb05580]) / [0xb05510]))
 // gamemd 0x68cc70
-double g_b05548 = Math::atan(static_cast<double>(g_b05580 + g_b05580) / g_b05510);
+double g_b05548 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b05580 + g_b05580), g_b05510));
 
 // 0xb05574 = ftol(((double)([0xb05580] * 4) + 0.5))
 // gamemd 0x68cca0
-int g_b05574 = FPU::Ftol(static_cast<double>(g_b05580 * 4) + 0x1p-1);
+int g_b05574 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b05580 * 4), 0x1p-1));
 
 // 0xb055c8 = Math::sqrt(131072.0)
 // gamemd 0x6911b0
@@ -5043,27 +5043,27 @@ double g_b055c8 = Math::sqrt(0x1p+17);
 
 // 0xb05618 = ([0xb055c8] / 60.0)
 // gamemd 0x6911e0
-double g_b05618 = g_b055c8 / 0x1.ep+5;
+double g_b05618 = FPU::Chop_Divide(g_b055c8, 0x1.ep+5);
 
 // 0xb05600 = (1.0 / [0xb05618])
 // gamemd 0x691200
-double g_b05600 = 0x1p+0 / g_b05618;
+double g_b05600 = FPU::Chop_Divide(0x1p+0, g_b05618);
 
 // 0xb05620 = ftol(((Math::tan(([0xb055a8]=1.5707963267948966 - [0xb055d0]=1.0471975511965976)) * [0xb055c8]) * 0.5))
 // gamemd 0x691280
-int g_b05620 = FPU::Ftol((Math::tan(g_b055a8 - g_b055d0) * g_b055c8) * 0x1p-1);
+int g_b05620 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b055a8, g_b055d0)), g_b055c8), 0x1p-1));
 
 // 0xb055d8 = Math::atan(((double)[0xb05620] * 0.00390625))
 // gamemd 0x6912c0
-double g_b055d8 = Math::atan(static_cast<double>(g_b05620) * 0x1p-8);
+double g_b055d8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b05620), 0x1p-8));
 
 // 0xb055f0 = Math::atan(((double)([0xb05620] + [0xb05620]) / [0xb055c8]))
 // gamemd 0x6912f0
-double g_b055f0 = Math::atan(static_cast<double>(g_b05620 + g_b05620) / g_b055c8);
+double g_b055f0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b05620 + g_b05620), g_b055c8));
 
 // 0xb05614 = ftol(((double)([0xb05620] * 4) + 0.5))
 // gamemd 0x691320
-int g_b05614 = FPU::Ftol(static_cast<double>(g_b05620 * 4) + 0x1p-1);
+int g_b05614 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b05620 * 4), 0x1p-1));
 
 // 0xb05660 = Math::sqrt(131072.0)
 // gamemd 0x692050
@@ -5071,27 +5071,27 @@ double g_b05660 = Math::sqrt(0x1p+17);
 
 // 0xb056b8 = ([0xb05660] / 60.0)
 // gamemd 0x692080
-double g_b056b8 = g_b05660 / 0x1.ep+5;
+double g_b056b8 = FPU::Chop_Divide(g_b05660, 0x1.ep+5);
 
 // 0xb056a0 = (1.0 / [0xb056b8])
 // gamemd 0x6920a0
-double g_b056a0 = 0x1p+0 / g_b056b8;
+double g_b056a0 = FPU::Chop_Divide(0x1p+0, g_b056b8);
 
 // 0xb056c0 = ftol(((Math::tan(([0xb05630]=1.5707963267948966 - [0xb05668]=1.0471975511965976)) * [0xb05660]) * 0.5))
 // gamemd 0x692120
-int g_b056c0 = FPU::Ftol((Math::tan(g_b05630 - g_b05668) * g_b05660) * 0x1p-1);
+int g_b056c0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b05630, g_b05668)), g_b05660), 0x1p-1));
 
 // 0xb05670 = Math::atan(((double)[0xb056c0] * 0.00390625))
 // gamemd 0x692160
-double g_b05670 = Math::atan(static_cast<double>(g_b056c0) * 0x1p-8);
+double g_b05670 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b056c0), 0x1p-8));
 
 // 0xb05688 = Math::atan(((double)([0xb056c0] + [0xb056c0]) / [0xb05660]))
 // gamemd 0x692190
-double g_b05688 = Math::atan(static_cast<double>(g_b056c0 + g_b056c0) / g_b05660);
+double g_b05688 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b056c0 + g_b056c0), g_b05660));
 
 // 0xb056b4 = ftol(((double)([0xb056c0] * 4) + 0.5))
 // gamemd 0x6921c0
-int g_b056b4 = FPU::Ftol(static_cast<double>(g_b056c0 * 4) + 0x1p-1);
+int g_b056b4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b056c0 * 4), 0x1p-1));
 
 // 0xb056e8 = Math::sqrt(131072.0)
 // gamemd 0x693960
@@ -5099,27 +5099,27 @@ double g_b056e8 = Math::sqrt(0x1p+17);
 
 // 0xb05738 = ([0xb056e8] / 60.0)
 // gamemd 0x693990
-double g_b05738 = g_b056e8 / 0x1.ep+5;
+double g_b05738 = FPU::Chop_Divide(g_b056e8, 0x1.ep+5);
 
 // 0xb05720 = (1.0 / [0xb05738])
 // gamemd 0x6939b0
-double g_b05720 = 0x1p+0 / g_b05738;
+double g_b05720 = FPU::Chop_Divide(0x1p+0, g_b05738);
 
 // 0xb05740 = ftol(((Math::tan(([0xb056c8]=1.5707963267948966 - [0xb056f0]=1.0471975511965976)) * [0xb056e8]) * 0.5))
 // gamemd 0x693a30
-int g_b05740 = FPU::Ftol((Math::tan(g_b056c8 - g_b056f0) * g_b056e8) * 0x1p-1);
+int g_b05740 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b056c8, g_b056f0)), g_b056e8), 0x1p-1));
 
 // 0xb056f8 = Math::atan(((double)[0xb05740] * 0.00390625))
 // gamemd 0x693a70
-double g_b056f8 = Math::atan(static_cast<double>(g_b05740) * 0x1p-8);
+double g_b056f8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b05740), 0x1p-8));
 
 // 0xb05710 = Math::atan(((double)([0xb05740] + [0xb05740]) / [0xb056e8]))
 // gamemd 0x693aa0
-double g_b05710 = Math::atan(static_cast<double>(g_b05740 + g_b05740) / g_b056e8);
+double g_b05710 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b05740 + g_b05740), g_b056e8));
 
 // 0xb05734 = ftol(((double)([0xb05740] * 4) + 0.5))
 // gamemd 0x693ad0
-int g_b05734 = FPU::Ftol(static_cast<double>(g_b05740 * 4) + 0x1p-1);
+int g_b05734 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b05740 * 4), 0x1p-1));
 
 // 0xb05768 = Math::sqrt(131072.0)
 // gamemd 0x6954e0
@@ -5127,27 +5127,27 @@ double g_b05768 = Math::sqrt(0x1p+17);
 
 // 0xb057b8 = ([0xb05768] / 60.0)
 // gamemd 0x695510
-double g_b057b8 = g_b05768 / 0x1.ep+5;
+double g_b057b8 = FPU::Chop_Divide(g_b05768, 0x1.ep+5);
 
 // 0xb057a0 = (1.0 / [0xb057b8])
 // gamemd 0x695530
-double g_b057a0 = 0x1p+0 / g_b057b8;
+double g_b057a0 = FPU::Chop_Divide(0x1p+0, g_b057b8);
 
 // 0xb057c0 = ftol(((Math::tan(([0xb05748]=1.5707963267948966 - [0xb05770]=1.0471975511965976)) * [0xb05768]) * 0.5))
 // gamemd 0x6955b0
-int g_b057c0 = FPU::Ftol((Math::tan(g_b05748 - g_b05770) * g_b05768) * 0x1p-1);
+int g_b057c0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b05748, g_b05770)), g_b05768), 0x1p-1));
 
 // 0xb05778 = Math::atan(((double)[0xb057c0] * 0.00390625))
 // gamemd 0x6955f0
-double g_b05778 = Math::atan(static_cast<double>(g_b057c0) * 0x1p-8);
+double g_b05778 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b057c0), 0x1p-8));
 
 // 0xb05790 = Math::atan(((double)([0xb057c0] + [0xb057c0]) / [0xb05768]))
 // gamemd 0x695620
-double g_b05790 = Math::atan(static_cast<double>(g_b057c0 + g_b057c0) / g_b05768);
+double g_b05790 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b057c0 + g_b057c0), g_b05768));
 
 // 0xb057b4 = ftol(((double)([0xb057c0] * 4) + 0.5))
 // gamemd 0x695650
-int g_b057b4 = FPU::Ftol(static_cast<double>(g_b057c0 * 4) + 0x1p-1);
+int g_b057b4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b057c0 * 4), 0x1p-1));
 
 // 0xb057e8 = Math::sqrt(131072.0)
 // gamemd 0x696d20
@@ -5155,27 +5155,27 @@ double g_b057e8 = Math::sqrt(0x1p+17);
 
 // 0xb07778 = ([0xb057e8] / 60.0)
 // gamemd 0x696d50
-double g_b07778 = g_b057e8 / 0x1.ep+5;
+double g_b07778 = FPU::Chop_Divide(g_b057e8, 0x1.ep+5);
 
 // 0xb07760 = (1.0 / [0xb07778])
 // gamemd 0x696d70
-double g_b07760 = 0x1p+0 / g_b07778;
+double g_b07760 = FPU::Chop_Divide(0x1p+0, g_b07778);
 
 // 0xb07780 = ftol(((Math::tan(([0xb057c8]=1.5707963267948966 - [0xb057f0]=1.0471975511965976)) * [0xb057e8]) * 0.5))
 // gamemd 0x696df0
-int g_b07780 = FPU::Ftol((Math::tan(g_b057c8 - g_b057f0) * g_b057e8) * 0x1p-1);
+int g_b07780 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b057c8, g_b057f0)), g_b057e8), 0x1p-1));
 
 // 0xb057f8 = Math::atan(((double)[0xb07780] * 0.00390625))
 // gamemd 0x696e30
-double g_b057f8 = Math::atan(static_cast<double>(g_b07780) * 0x1p-8);
+double g_b057f8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b07780), 0x1p-8));
 
 // 0xb07750 = Math::atan(((double)([0xb07780] + [0xb07780]) / [0xb057e8]))
 // gamemd 0x696e60
-double g_b07750 = Math::atan(static_cast<double>(g_b07780 + g_b07780) / g_b057e8);
+double g_b07750 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b07780 + g_b07780), g_b057e8));
 
 // 0xb07774 = ftol(((double)([0xb07780] * 4) + 0.5))
 // gamemd 0x696e90
-int g_b07774 = FPU::Ftol(static_cast<double>(g_b07780 * 4) + 0x1p-1);
+int g_b07774 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b07780 * 4), 0x1p-1));
 
 // 0xb077e0 = Math::sqrt(131072.0)
 // gamemd 0x69ea40
@@ -5183,27 +5183,27 @@ double g_b077e0 = Math::sqrt(0x1p+17);
 
 // 0xb07830 = ([0xb077e0] / 60.0)
 // gamemd 0x69ea70
-double g_b07830 = g_b077e0 / 0x1.ep+5;
+double g_b07830 = FPU::Chop_Divide(g_b077e0, 0x1.ep+5);
 
 // 0xb07818 = (1.0 / [0xb07830])
 // gamemd 0x69ea90
-double g_b07818 = 0x1p+0 / g_b07830;
+double g_b07818 = FPU::Chop_Divide(0x1p+0, g_b07830);
 
 // 0xb07838 = ftol(((Math::tan(([0xb077c0]=1.5707963267948966 - [0xb077e8]=1.0471975511965976)) * [0xb077e0]) * 0.5))
 // gamemd 0x69eb10
-int g_b07838 = FPU::Ftol((Math::tan(g_b077c0 - g_b077e8) * g_b077e0) * 0x1p-1);
+int g_b07838 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b077c0, g_b077e8)), g_b077e0), 0x1p-1));
 
 // 0xb077f0 = Math::atan(((double)[0xb07838] * 0.00390625))
 // gamemd 0x69eb50
-double g_b077f0 = Math::atan(static_cast<double>(g_b07838) * 0x1p-8);
+double g_b077f0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b07838), 0x1p-8));
 
 // 0xb07808 = Math::atan(((double)([0xb07838] + [0xb07838]) / [0xb077e0]))
 // gamemd 0x69eb80
-double g_b07808 = Math::atan(static_cast<double>(g_b07838 + g_b07838) / g_b077e0);
+double g_b07808 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b07838 + g_b07838), g_b077e0));
 
 // 0xb0782c = ftol(((double)([0xb07838] * 4) + 0.5))
 // gamemd 0x69ebb0
-int g_b0782c = FPU::Ftol(static_cast<double>(g_b07838 * 4) + 0x1p-1);
+int g_b0782c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b07838 * 4), 0x1p-1));
 
 // 0xb07850 = Math::sqrt(131072.0)
 // gamemd 0x6a4360
@@ -5211,27 +5211,27 @@ double g_b07850 = Math::sqrt(0x1p+17);
 
 // 0xb078a0 = ([0xb07850] / 60.0)
 // gamemd 0x6a4390
-double g_b078a0 = g_b07850 / 0x1.ep+5;
+double g_b078a0 = FPU::Chop_Divide(g_b07850, 0x1.ep+5);
 
 // 0xb07888 = (1.0 / [0xb078a0])
 // gamemd 0x6a43b0
-double g_b07888 = 0x1p+0 / g_b078a0;
+double g_b07888 = FPU::Chop_Divide(0x1p+0, g_b078a0);
 
 // 0xb078a8 = ftol(((Math::tan(([0xb07840]=1.5707963267948966 - [0xb07858]=1.0471975511965976)) * [0xb07850]) * 0.5))
 // gamemd 0x6a4430
-int g_b078a8 = FPU::Ftol((Math::tan(g_b07840 - g_b07858) * g_b07850) * 0x1p-1);
+int g_b078a8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b07840, g_b07858)), g_b07850), 0x1p-1));
 
 // 0xb07860 = Math::atan(((double)[0xb078a8] * 0.00390625))
 // gamemd 0x6a4470
-double g_b07860 = Math::atan(static_cast<double>(g_b078a8) * 0x1p-8);
+double g_b07860 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b078a8), 0x1p-8));
 
 // 0xb07878 = Math::atan(((double)([0xb078a8] + [0xb078a8]) / [0xb07850]))
 // gamemd 0x6a44a0
-double g_b07878 = Math::atan(static_cast<double>(g_b078a8 + g_b078a8) / g_b07850);
+double g_b07878 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b078a8 + g_b078a8), g_b07850));
 
 // 0xb0789c = ftol(((double)([0xb078a8] * 4) + 0.5))
 // gamemd 0x6a44d0
-int g_b0789c = FPU::Ftol(static_cast<double>(g_b078a8 * 4) + 0x1p-1);
+int g_b0789c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b078a8 * 4), 0x1p-1));
 
 // 0xb07de0 = Math::sqrt(131072.0)
 // gamemd 0x6a4a20
@@ -5239,27 +5239,27 @@ double g_b07de0 = Math::sqrt(0x1p+17);
 
 // 0xb0b398 = ([0xb07de0] / 60.0)
 // gamemd 0x6a4a50
-double g_b0b398 = g_b07de0 / 0x1.ep+5;
+double g_b0b398 = FPU::Chop_Divide(g_b07de0, 0x1.ep+5);
 
 // 0xb0b320 = (1.0 / [0xb0b398])
 // gamemd 0x6a4a70
-double g_b0b320 = 0x1p+0 / g_b0b398;
+double g_b0b320 = FPU::Chop_Divide(0x1p+0, g_b0b398);
 
 // 0xb0b400 = ftol(((Math::tan(([0xb07bb8]=1.5707963267948966 - [0xb07de8]=1.0471975511965976)) * [0xb07de0]) * 0.5))
 // gamemd 0x6a4af0
-int g_b0b400 = FPU::Ftol((Math::tan(g_b07bb8 - g_b07de8) * g_b07de0) * 0x1p-1);
+int g_b0b400 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b07bb8, g_b07de8)), g_b07de0), 0x1p-1));
 
 // 0xb07df0 = Math::atan(((double)[0xb0b400] * 0.00390625))
 // gamemd 0x6a4b30
-double g_b07df0 = Math::atan(static_cast<double>(g_b0b400) * 0x1p-8);
+double g_b07df0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0b400), 0x1p-8));
 
 // 0xb0b310 = Math::atan(((double)([0xb0b400] + [0xb0b400]) / [0xb07de0]))
 // gamemd 0x6a4b60
-double g_b0b310 = Math::atan(static_cast<double>(g_b0b400 + g_b0b400) / g_b07de0);
+double g_b0b310 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0b400 + g_b0b400), g_b07de0));
 
 // 0xb0b394 = ftol(((double)([0xb0b400] * 4) + 0.5))
 // gamemd 0x6a4b90
-int g_b0b394 = FPU::Ftol(static_cast<double>(g_b0b400 * 4) + 0x1p-1);
+int g_b0b394 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0b400 * 4), 0x1p-1));
 
 // 0xb07df8: ShapeButtonClass::ShapeButtonClass()
 // gamemd 0x6a4c60
@@ -5287,27 +5287,27 @@ double g_b0b540 = Math::sqrt(0x1p+17);
 
 // 0xb0b590 = ([0xb0b540] / 60.0)
 // gamemd 0x6ac9a0
-double g_b0b590 = g_b0b540 / 0x1.ep+5;
+double g_b0b590 = FPU::Chop_Divide(g_b0b540, 0x1.ep+5);
 
 // 0xb0b578 = (1.0 / [0xb0b590])
 // gamemd 0x6ac9c0
-double g_b0b578 = 0x1p+0 / g_b0b590;
+double g_b0b578 = FPU::Chop_Divide(0x1p+0, g_b0b590);
 
 // 0xb0b598 = ftol(((Math::tan(([0xb0b520]=1.5707963267948966 - [0xb0b548]=1.0471975511965976)) * [0xb0b540]) * 0.5))
 // gamemd 0x6aca40
-int g_b0b598 = FPU::Ftol((Math::tan(g_b0b520 - g_b0b548) * g_b0b540) * 0x1p-1);
+int g_b0b598 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0b520, g_b0b548)), g_b0b540), 0x1p-1));
 
 // 0xb0b550 = Math::atan(((double)[0xb0b598] * 0.00390625))
 // gamemd 0x6aca80
-double g_b0b550 = Math::atan(static_cast<double>(g_b0b598) * 0x1p-8);
+double g_b0b550 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0b598), 0x1p-8));
 
 // 0xb0b568 = Math::atan(((double)([0xb0b598] + [0xb0b598]) / [0xb0b540]))
 // gamemd 0x6acab0
-double g_b0b568 = Math::atan(static_cast<double>(g_b0b598 + g_b0b598) / g_b0b540);
+double g_b0b568 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0b598 + g_b0b598), g_b0b540));
 
 // 0xb0b58c = ftol(((double)([0xb0b598] * 4) + 0.5))
 // gamemd 0x6acae0
-int g_b0b58c = FPU::Ftol(static_cast<double>(g_b0b598 * 4) + 0x1p-1);
+int g_b0b58c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0b598 * 4), 0x1p-1));
 
 // 0xb0b5c0 = Math::sqrt(131072.0)
 // gamemd 0x6aef10
@@ -5315,27 +5315,27 @@ double g_b0b5c0 = Math::sqrt(0x1p+17);
 
 // 0xb0b628 = ([0xb0b5c0] / 60.0)
 // gamemd 0x6aef40
-double g_b0b628 = g_b0b5c0 / 0x1.ep+5;
+double g_b0b628 = FPU::Chop_Divide(g_b0b5c0, 0x1.ep+5);
 
 // 0xb0b610 = (1.0 / [0xb0b628])
 // gamemd 0x6aef60
-double g_b0b610 = 0x1p+0 / g_b0b628;
+double g_b0b610 = FPU::Chop_Divide(0x1p+0, g_b0b628);
 
 // 0xb0b630 = ftol(((Math::tan(([0xb0b5a0]=1.5707963267948966 - [0xb0b5c8]=1.0471975511965976)) * [0xb0b5c0]) * 0.5))
 // gamemd 0x6aefe0
-int g_b0b630 = FPU::Ftol((Math::tan(g_b0b5a0 - g_b0b5c8) * g_b0b5c0) * 0x1p-1);
+int g_b0b630 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0b5a0, g_b0b5c8)), g_b0b5c0), 0x1p-1));
 
 // 0xb0b5d0 = Math::atan(((double)[0xb0b630] * 0.00390625))
 // gamemd 0x6af020
-double g_b0b5d0 = Math::atan(static_cast<double>(g_b0b630) * 0x1p-8);
+double g_b0b5d0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0b630), 0x1p-8));
 
 // 0xb0b5e8 = Math::atan(((double)([0xb0b630] + [0xb0b630]) / [0xb0b5c0]))
 // gamemd 0x6af050
-double g_b0b5e8 = Math::atan(static_cast<double>(g_b0b630 + g_b0b630) / g_b0b5c0);
+double g_b0b5e8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0b630 + g_b0b630), g_b0b5c0));
 
 // 0xb0b624 = ftol(((double)([0xb0b630] * 4) + 0.5))
 // gamemd 0x6af080
-int g_b0b624 = FPU::Ftol(static_cast<double>(g_b0b630 * 4) + 0x1p-1);
+int g_b0b624 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0b630 * 4), 0x1p-1));
 
 // 0xb0b5f0 SlaveManagerClass::Array: DynamicVectorClass<SlaveManagerClass *>()
 // gamemd 0x6af120
@@ -5348,27 +5348,27 @@ double g_b0b680 = Math::sqrt(0x1p+17);
 
 // 0xb0b6d0 = ([0xb0b680] / 60.0)
 // gamemd 0x6b21d0
-double g_b0b6d0 = g_b0b680 / 0x1.ep+5;
+double g_b0b6d0 = FPU::Chop_Divide(g_b0b680, 0x1.ep+5);
 
 // 0xb0b6b8 = (1.0 / [0xb0b6d0])
 // gamemd 0x6b21f0
-double g_b0b6b8 = 0x1p+0 / g_b0b6d0;
+double g_b0b6b8 = FPU::Chop_Divide(0x1p+0, g_b0b6d0);
 
 // 0xb0b6d8 = ftol(((Math::tan(([0xb0b648]=1.5707963267948966 - [0xb0b688]=1.0471975511965976)) * [0xb0b680]) * 0.5))
 // gamemd 0x6b2270
-int g_b0b6d8 = FPU::Ftol((Math::tan(g_b0b648 - g_b0b688) * g_b0b680) * 0x1p-1);
+int g_b0b6d8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0b648, g_b0b688)), g_b0b680), 0x1p-1));
 
 // 0xb0b690 = Math::atan(((double)[0xb0b6d8] * 0.00390625))
 // gamemd 0x6b22b0
-double g_b0b690 = Math::atan(static_cast<double>(g_b0b6d8) * 0x1p-8);
+double g_b0b690 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0b6d8), 0x1p-8));
 
 // 0xb0b6a8 = Math::atan(((double)([0xb0b6d8] + [0xb0b6d8]) / [0xb0b680]))
 // gamemd 0x6b22e0
-double g_b0b6a8 = Math::atan(static_cast<double>(g_b0b6d8 + g_b0b6d8) / g_b0b680);
+double g_b0b6a8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0b6d8 + g_b0b6d8), g_b0b680));
 
 // 0xb0b6cc = ftol(((double)([0xb0b6d8] * 4) + 0.5))
 // gamemd 0x6b2310
-int g_b0b6cc = FPU::Ftol(static_cast<double>(g_b0b6d8 * 4) + 0x1p-1);
+int g_b0b6cc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0b6d8 * 4), 0x1p-1));
 
 // 0xb0b710 = Math::sqrt(131072.0)
 // gamemd 0x6b4840
@@ -5376,27 +5376,27 @@ double g_b0b710 = Math::sqrt(0x1p+17);
 
 // 0xb0b760 = ([0xb0b710] / 60.0)
 // gamemd 0x6b4870
-double g_b0b760 = g_b0b710 / 0x1.ep+5;
+double g_b0b760 = FPU::Chop_Divide(g_b0b710, 0x1.ep+5);
 
 // 0xb0b748 = (1.0 / [0xb0b760])
 // gamemd 0x6b4890
-double g_b0b748 = 0x1p+0 / g_b0b760;
+double g_b0b748 = FPU::Chop_Divide(0x1p+0, g_b0b760);
 
 // 0xb0b768 = ftol(((Math::tan(([0xb0b6f0]=1.5707963267948966 - [0xb0b718]=1.0471975511965976)) * [0xb0b710]) * 0.5))
 // gamemd 0x6b4910
-int g_b0b768 = FPU::Ftol((Math::tan(g_b0b6f0 - g_b0b718) * g_b0b710) * 0x1p-1);
+int g_b0b768 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0b6f0, g_b0b718)), g_b0b710), 0x1p-1));
 
 // 0xb0b720 = Math::atan(((double)[0xb0b768] * 0.00390625))
 // gamemd 0x6b4950
-double g_b0b720 = Math::atan(static_cast<double>(g_b0b768) * 0x1p-8);
+double g_b0b720 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0b768), 0x1p-8));
 
 // 0xb0b738 = Math::atan(((double)([0xb0b768] + [0xb0b768]) / [0xb0b710]))
 // gamemd 0x6b4980
-double g_b0b738 = Math::atan(static_cast<double>(g_b0b768 + g_b0b768) / g_b0b710);
+double g_b0b738 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0b768 + g_b0b768), g_b0b710));
 
 // 0xb0b75c = ftol(((double)([0xb0b768] * 4) + 0.5))
 // gamemd 0x6b49b0
-int g_b0b75c = FPU::Ftol(static_cast<double>(g_b0b768 * 4) + 0x1p-1);
+int g_b0b75c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0b768 * 4), 0x1p-1));
 
 // 0xb0b790 = Math::sqrt(131072.0)
 // gamemd 0x6b5070
@@ -5404,27 +5404,27 @@ double g_b0b790 = Math::sqrt(0x1p+17);
 
 // 0xb0b7e0 = ([0xb0b790] / 60.0)
 // gamemd 0x6b50a0
-double g_b0b7e0 = g_b0b790 / 0x1.ep+5;
+double g_b0b7e0 = FPU::Chop_Divide(g_b0b790, 0x1.ep+5);
 
 // 0xb0b7c8 = (1.0 / [0xb0b7e0])
 // gamemd 0x6b50c0
-double g_b0b7c8 = 0x1p+0 / g_b0b7e0;
+double g_b0b7c8 = FPU::Chop_Divide(0x1p+0, g_b0b7e0);
 
 // 0xb0b7e8 = ftol(((Math::tan(([0xb0b770]=1.5707963267948966 - [0xb0b798]=1.0471975511965976)) * [0xb0b790]) * 0.5))
 // gamemd 0x6b5140
-int g_b0b7e8 = FPU::Ftol((Math::tan(g_b0b770 - g_b0b798) * g_b0b790) * 0x1p-1);
+int g_b0b7e8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0b770, g_b0b798)), g_b0b790), 0x1p-1));
 
 // 0xb0b7a0 = Math::atan(((double)[0xb0b7e8] * 0.00390625))
 // gamemd 0x6b5180
-double g_b0b7a0 = Math::atan(static_cast<double>(g_b0b7e8) * 0x1p-8);
+double g_b0b7a0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0b7e8), 0x1p-8));
 
 // 0xb0b7b8 = Math::atan(((double)([0xb0b7e8] + [0xb0b7e8]) / [0xb0b790]))
 // gamemd 0x6b51b0
-double g_b0b7b8 = Math::atan(static_cast<double>(g_b0b7e8 + g_b0b7e8) / g_b0b790);
+double g_b0b7b8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0b7e8 + g_b0b7e8), g_b0b790));
 
 // 0xb0b7dc = ftol(((double)([0xb0b7e8] * 4) + 0.5))
 // gamemd 0x6b51e0
-int g_b0b7dc = FPU::Ftol(static_cast<double>(g_b0b7e8 * 4) + 0x1p-1);
+int g_b0b7dc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0b7e8 * 4), 0x1p-1));
 
 // 0xb0b828 = Math::sqrt(131072.0)
 // gamemd 0x6b6a00
@@ -5432,27 +5432,27 @@ double g_b0b828 = Math::sqrt(0x1p+17);
 
 // 0xb0b878 = ([0xb0b828] / 60.0)
 // gamemd 0x6b6a30
-double g_b0b878 = g_b0b828 / 0x1.ep+5;
+double g_b0b878 = FPU::Chop_Divide(g_b0b828, 0x1.ep+5);
 
 // 0xb0b860 = (1.0 / [0xb0b878])
 // gamemd 0x6b6a50
-double g_b0b860 = 0x1p+0 / g_b0b878;
+double g_b0b860 = FPU::Chop_Divide(0x1p+0, g_b0b878);
 
 // 0xb0b898 = ftol(((Math::tan(([0xb0b808]=1.5707963267948966 - [0xb0b830]=1.0471975511965976)) * [0xb0b828]) * 0.5))
 // gamemd 0x6b6ad0
-int g_b0b898 = FPU::Ftol((Math::tan(g_b0b808 - g_b0b830) * g_b0b828) * 0x1p-1);
+int g_b0b898 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0b808, g_b0b830)), g_b0b828), 0x1p-1));
 
 // 0xb0b838 = Math::atan(((double)[0xb0b898] * 0.00390625))
 // gamemd 0x6b6b10
-double g_b0b838 = Math::atan(static_cast<double>(g_b0b898) * 0x1p-8);
+double g_b0b838 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0b898), 0x1p-8));
 
 // 0xb0b850 = Math::atan(((double)([0xb0b898] + [0xb0b898]) / [0xb0b828]))
 // gamemd 0x6b6b40
-double g_b0b850 = Math::atan(static_cast<double>(g_b0b898 + g_b0b898) / g_b0b828);
+double g_b0b850 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0b898 + g_b0b898), g_b0b828));
 
 // 0xb0b874 = ftol(((double)([0xb0b898] * 4) + 0.5))
 // gamemd 0x6b6b70
-int g_b0b874 = FPU::Ftol(static_cast<double>(g_b0b898 * 4) + 0x1p-1);
+int g_b0b874 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0b898 * 4), 0x1p-1));
 
 // 0xb0b880 SpawnManagerClass::Array: DynamicVectorClass<SpawnManagerClass *>()
 // gamemd 0x6b6c10
@@ -5465,27 +5465,27 @@ double g_b0b8c0 = Math::sqrt(0x1p+17);
 
 // 0xb0b910 = ([0xb0b8c0] / 60.0)
 // gamemd 0x6b8920
-double g_b0b910 = g_b0b8c0 / 0x1.ep+5;
+double g_b0b910 = FPU::Chop_Divide(g_b0b8c0, 0x1.ep+5);
 
 // 0xb0b8f8 = (1.0 / [0xb0b910])
 // gamemd 0x6b8940
-double g_b0b8f8 = 0x1p+0 / g_b0b910;
+double g_b0b8f8 = FPU::Chop_Divide(0x1p+0, g_b0b910);
 
 // 0xb0b918 = ftol(((Math::tan(([0xb0b8a0]=1.5707963267948966 - [0xb0b8c8]=1.0471975511965976)) * [0xb0b8c0]) * 0.5))
 // gamemd 0x6b89c0
-int g_b0b918 = FPU::Ftol((Math::tan(g_b0b8a0 - g_b0b8c8) * g_b0b8c0) * 0x1p-1);
+int g_b0b918 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0b8a0, g_b0b8c8)), g_b0b8c0), 0x1p-1));
 
 // 0xb0b8d0 = Math::atan(((double)[0xb0b918] * 0.00390625))
 // gamemd 0x6b8a00
-double g_b0b8d0 = Math::atan(static_cast<double>(g_b0b918) * 0x1p-8);
+double g_b0b8d0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0b918), 0x1p-8));
 
 // 0xb0b8e8 = Math::atan(((double)([0xb0b918] + [0xb0b918]) / [0xb0b8c0]))
 // gamemd 0x6b8a30
-double g_b0b8e8 = Math::atan(static_cast<double>(g_b0b918 + g_b0b918) / g_b0b8c0);
+double g_b0b8e8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0b918 + g_b0b918), g_b0b8c0));
 
 // 0xb0b90c = ftol(((double)([0xb0b918] * 4) + 0.5))
 // gamemd 0x6b8a60
-int g_b0b90c = FPU::Ftol(static_cast<double>(g_b0b918 * 4) + 0x1p-1);
+int g_b0b90c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0b918 * 4), 0x1p-1));
 
 // 0xb0bc70 = Math::sqrt(131072.0)
 // gamemd 0x6bb070
@@ -5493,27 +5493,27 @@ double g_b0bc70 = Math::sqrt(0x1p+17);
 
 // 0xb0bcd8 = ([0xb0bc70] / 60.0)
 // gamemd 0x6bb0a0
-double g_b0bcd8 = g_b0bc70 / 0x1.ep+5;
+double g_b0bcd8 = FPU::Chop_Divide(g_b0bc70, 0x1.ep+5);
 
 // 0xb0bcc0 = (1.0 / [0xb0bcd8])
 // gamemd 0x6bb0c0
-double g_b0bcc0 = 0x1p+0 / g_b0bcd8;
+double g_b0bcc0 = FPU::Chop_Divide(0x1p+0, g_b0bcd8);
 
 // 0xb0bce0 = ftol(((Math::tan(([0xb0bc50]=1.5707963267948966 - [0xb0bc78]=1.0471975511965976)) * [0xb0bc70]) * 0.5))
 // gamemd 0x6bb140
-int g_b0bce0 = FPU::Ftol((Math::tan(g_b0bc50 - g_b0bc78) * g_b0bc70) * 0x1p-1);
+int g_b0bce0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0bc50, g_b0bc78)), g_b0bc70), 0x1p-1));
 
 // 0xb0bc80 = Math::atan(((double)[0xb0bce0] * 0.00390625))
 // gamemd 0x6bb180
-double g_b0bc80 = Math::atan(static_cast<double>(g_b0bce0) * 0x1p-8);
+double g_b0bc80 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0bce0), 0x1p-8));
 
 // 0xb0bcb0 = Math::atan(((double)([0xb0bce0] + [0xb0bce0]) / [0xb0bc70]))
 // gamemd 0x6bb1b0
-double g_b0bcb0 = Math::atan(static_cast<double>(g_b0bce0 + g_b0bce0) / g_b0bc70);
+double g_b0bcb0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0bce0 + g_b0bce0), g_b0bc70));
 
 // 0xb0bcd4 = ftol(((double)([0xb0bce0] * 4) + 0.5))
 // gamemd 0x6bb1e0
-int g_b0bcd4 = FPU::Ftol(static_cast<double>(g_b0bce0 * 4) + 0x1p-1);
+int g_b0bcd4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0bce0 * 4), 0x1p-1));
 
 // 0xb0bc88 Game::COMClasses: DynamicVectorClass<unsigned long>()
 // gamemd 0x6bb260
@@ -5526,27 +5526,27 @@ double g_b0bd30 = Math::sqrt(0x1p+17);
 
 // 0xb0bda8 = ([0xb0bd30] / 60.0)
 // gamemd 0x6c68f0
-double g_b0bda8 = g_b0bd30 / 0x1.ep+5;
+double g_b0bda8 = FPU::Chop_Divide(g_b0bd30, 0x1.ep+5);
 
 // 0xb0bd88 = (1.0 / [0xb0bda8])
 // gamemd 0x6c6910
-double g_b0bd88 = 0x1p+0 / g_b0bda8;
+double g_b0bd88 = FPU::Chop_Divide(0x1p+0, g_b0bda8);
 
 // 0xb0bdb0 = ftol(((Math::tan(([0xb0bd08]=1.5707963267948966 - [0xb0bd38]=1.0471975511965976)) * [0xb0bd30]) * 0.5))
 // gamemd 0x6c6990
-int g_b0bdb0 = FPU::Ftol((Math::tan(g_b0bd08 - g_b0bd38) * g_b0bd30) * 0x1p-1);
+int g_b0bdb0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0bd08, g_b0bd38)), g_b0bd30), 0x1p-1));
 
 // 0xb0bd40 = Math::atan(((double)[0xb0bdb0] * 0.00390625))
 // gamemd 0x6c69d0
-double g_b0bd40 = Math::atan(static_cast<double>(g_b0bdb0) * 0x1p-8);
+double g_b0bd40 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0bdb0), 0x1p-8));
 
 // 0xb0bd70 = Math::atan(((double)([0xb0bdb0] + [0xb0bdb0]) / [0xb0bd30]))
 // gamemd 0x6c6a00
-double g_b0bd70 = Math::atan(static_cast<double>(g_b0bdb0 + g_b0bdb0) / g_b0bd30);
+double g_b0bd70 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0bdb0 + g_b0bdb0), g_b0bd30));
 
 // 0xb0bda4 = ftol(((double)([0xb0bdb0] * 4) + 0.5))
 // gamemd 0x6c6a30
-int g_b0bda4 = FPU::Ftol(static_cast<double>(g_b0bdb0 * 4) + 0x1p-1);
+int g_b0bda4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0bdb0 * 4), 0x1p-1));
 
 // 0xb0bef0 = Math::sqrt(131072.0)
 // gamemd 0x6c8c80
@@ -5554,27 +5554,27 @@ double g_b0bef0 = Math::sqrt(0x1p+17);
 
 // 0xb0bf58 = ([0xb0bef0] / 60.0)
 // gamemd 0x6c8cb0
-double g_b0bf58 = g_b0bef0 / 0x1.ep+5;
+double g_b0bf58 = FPU::Chop_Divide(g_b0bef0, 0x1.ep+5);
 
 // 0xb0bf40 = (1.0 / [0xb0bf58])
 // gamemd 0x6c8cd0
-double g_b0bf40 = 0x1p+0 / g_b0bf58;
+double g_b0bf40 = FPU::Chop_Divide(0x1p+0, g_b0bf58);
 
 // 0xb0bf60 = ftol(((Math::tan(([0xb0bed0]=1.5707963267948966 - [0xb0bef8]=1.0471975511965976)) * [0xb0bef0]) * 0.5))
 // gamemd 0x6c8d50
-int g_b0bf60 = FPU::Ftol((Math::tan(g_b0bed0 - g_b0bef8) * g_b0bef0) * 0x1p-1);
+int g_b0bf60 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0bed0, g_b0bef8)), g_b0bef0), 0x1p-1));
 
 // 0xb0bf00 = Math::atan(((double)[0xb0bf60] * 0.00390625))
 // gamemd 0x6c8d90
-double g_b0bf00 = Math::atan(static_cast<double>(g_b0bf60) * 0x1p-8);
+double g_b0bf00 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0bf60), 0x1p-8));
 
 // 0xb0bf18 = Math::atan(((double)([0xb0bf60] + [0xb0bf60]) / [0xb0bef0]))
 // gamemd 0x6c8dc0
-double g_b0bf18 = Math::atan(static_cast<double>(g_b0bf60 + g_b0bf60) / g_b0bef0);
+double g_b0bf18 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0bf60 + g_b0bf60), g_b0bef0));
 
 // 0xb0bf54 = ftol(((double)([0xb0bf60] * 4) + 0.5))
 // gamemd 0x6c8df0
-int g_b0bf54 = FPU::Ftol(static_cast<double>(g_b0bf60 * 4) + 0x1p-1);
+int g_b0bf54 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0bf60 * 4), 0x1p-1));
 
 // 0xb0bf78 = Math::sqrt(131072.0)
 // gamemd 0x6c93f0
@@ -5582,27 +5582,27 @@ double g_b0bf78 = Math::sqrt(0x1p+17);
 
 // 0xb0bfc8 = ([0xb0bf78] / 60.0)
 // gamemd 0x6c9420
-double g_b0bfc8 = g_b0bf78 / 0x1.ep+5;
+double g_b0bfc8 = FPU::Chop_Divide(g_b0bf78, 0x1.ep+5);
 
 // 0xb0bfb0 = (1.0 / [0xb0bfc8])
 // gamemd 0x6c9440
-double g_b0bfb0 = 0x1p+0 / g_b0bfc8;
+double g_b0bfb0 = FPU::Chop_Divide(0x1p+0, g_b0bfc8);
 
 // 0xb0bfd0 = ftol(((Math::tan(([0xb0bf68]=1.5707963267948966 - [0xb0bf80]=1.0471975511965976)) * [0xb0bf78]) * 0.5))
 // gamemd 0x6c94c0
-int g_b0bfd0 = FPU::Ftol((Math::tan(g_b0bf68 - g_b0bf80) * g_b0bf78) * 0x1p-1);
+int g_b0bfd0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0bf68, g_b0bf80)), g_b0bf78), 0x1p-1));
 
 // 0xb0bf88 = Math::atan(((double)[0xb0bfd0] * 0.00390625))
 // gamemd 0x6c9500
-double g_b0bf88 = Math::atan(static_cast<double>(g_b0bfd0) * 0x1p-8);
+double g_b0bf88 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0bfd0), 0x1p-8));
 
 // 0xb0bfa0 = Math::atan(((double)([0xb0bfd0] + [0xb0bfd0]) / [0xb0bf78]))
 // gamemd 0x6c9530
-double g_b0bfa0 = Math::atan(static_cast<double>(g_b0bfd0 + g_b0bfd0) / g_b0bf78);
+double g_b0bfa0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0bfd0 + g_b0bfd0), g_b0bf78));
 
 // 0xb0bfc4 = ftol(((double)([0xb0bfd0] * 4) + 0.5))
 // gamemd 0x6c9560
-int g_b0bfc4 = FPU::Ftol(static_cast<double>(g_b0bfd0 * 4) + 0x1p-1);
+int g_b0bfc4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0bfd0 * 4), 0x1p-1));
 
 // 0xb0c008 = Math::sqrt(131072.0)
 // gamemd 0x6cac10
@@ -5610,27 +5610,27 @@ double g_b0c008 = Math::sqrt(0x1p+17);
 
 // 0xb0c080 = ([0xb0c008] / 60.0)
 // gamemd 0x6cac40
-double g_b0c080 = g_b0c008 / 0x1.ep+5;
+double g_b0c080 = FPU::Chop_Divide(g_b0c008, 0x1.ep+5);
 
 // 0xb0c068 = (1.0 / [0xb0c080])
 // gamemd 0x6cac60
-double g_b0c068 = 0x1p+0 / g_b0c080;
+double g_b0c068 = FPU::Chop_Divide(0x1p+0, g_b0c080);
 
 // 0xb0c088 = ftol(((Math::tan(([0xb0bfe8]=1.5707963267948966 - [0xb0c010]=1.0471975511965976)) * [0xb0c008]) * 0.5))
 // gamemd 0x6cace0
-int g_b0c088 = FPU::Ftol((Math::tan(g_b0bfe8 - g_b0c010) * g_b0c008) * 0x1p-1);
+int g_b0c088 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0bfe8, g_b0c010)), g_b0c008), 0x1p-1));
 
 // 0xb0c018 = Math::atan(((double)[0xb0c088] * 0.00390625))
 // gamemd 0x6cad20
-double g_b0c018 = Math::atan(static_cast<double>(g_b0c088) * 0x1p-8);
+double g_b0c018 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0c088), 0x1p-8));
 
 // 0xb0c030 = Math::atan(((double)([0xb0c088] + [0xb0c088]) / [0xb0c008]))
 // gamemd 0x6cad50
-double g_b0c030 = Math::atan(static_cast<double>(g_b0c088 + g_b0c088) / g_b0c008);
+double g_b0c030 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0c088 + g_b0c088), g_b0c008));
 
 // 0xb0c07c = ftol(((double)([0xb0c088] * 4) + 0.5))
 // gamemd 0x6cad80
-int g_b0c07c = FPU::Ftol(static_cast<double>(g_b0c088 * 4) + 0x1p-1);
+int g_b0c07c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0c088 * 4), 0x1p-1));
 
 // 0xb0c0b0 = Math::sqrt(131072.0)
 // gamemd 0x6ce380
@@ -5638,27 +5638,27 @@ double g_b0c0b0 = Math::sqrt(0x1p+17);
 
 // 0xb0c100 = ([0xb0c0b0] / 60.0)
 // gamemd 0x6ce3b0
-double g_b0c100 = g_b0c0b0 / 0x1.ep+5;
+double g_b0c100 = FPU::Chop_Divide(g_b0c0b0, 0x1.ep+5);
 
 // 0xb0c0e8 = (1.0 / [0xb0c100])
 // gamemd 0x6ce3d0
-double g_b0c0e8 = 0x1p+0 / g_b0c100;
+double g_b0c0e8 = FPU::Chop_Divide(0x1p+0, g_b0c100);
 
 // 0xb0c108 = ftol(((Math::tan(([0xb0c090]=1.5707963267948966 - [0xb0c0b8]=1.0471975511965976)) * [0xb0c0b0]) * 0.5))
 // gamemd 0x6ce450
-int g_b0c108 = FPU::Ftol((Math::tan(g_b0c090 - g_b0c0b8) * g_b0c0b0) * 0x1p-1);
+int g_b0c108 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0c090, g_b0c0b8)), g_b0c0b0), 0x1p-1));
 
 // 0xb0c0c0 = Math::atan(((double)[0xb0c108] * 0.00390625))
 // gamemd 0x6ce490
-double g_b0c0c0 = Math::atan(static_cast<double>(g_b0c108) * 0x1p-8);
+double g_b0c0c0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0c108), 0x1p-8));
 
 // 0xb0c0d8 = Math::atan(((double)([0xb0c108] + [0xb0c108]) / [0xb0c0b0]))
 // gamemd 0x6ce4c0
-double g_b0c0d8 = Math::atan(static_cast<double>(g_b0c108 + g_b0c108) / g_b0c0b0);
+double g_b0c0d8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0c108 + g_b0c108), g_b0c0b0));
 
 // 0xb0c0fc = ftol(((double)([0xb0c108] * 4) + 0.5))
 // gamemd 0x6ce4f0
-int g_b0c0fc = FPU::Ftol(static_cast<double>(g_b0c108 * 4) + 0x1p-1);
+int g_b0c0fc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0c108 * 4), 0x1p-1));
 
 // 0xb0cb48 = Math::sqrt(131072.0)
 // gamemd 0x6cf9b0
@@ -5666,27 +5666,27 @@ double g_b0cb48 = Math::sqrt(0x1p+17);
 
 // 0xb0cd30 = ([0xb0cb48] / 60.0)
 // gamemd 0x6cf9e0
-double g_b0cd30 = g_b0cb48 / 0x1.ep+5;
+double g_b0cd30 = FPU::Chop_Divide(g_b0cb48, 0x1.ep+5);
 
 // 0xb0cca8 = (1.0 / [0xb0cd30])
 // gamemd 0x6cfa00
-double g_b0cca8 = 0x1p+0 / g_b0cd30;
+double g_b0cca8 = FPU::Chop_Divide(0x1p+0, g_b0cd30);
 
 // 0xb0cd3c = ftol(((Math::tan(([0xb0c1b0]=1.5707963267948966 - [0xb0cb60]=1.0471975511965976)) * [0xb0cb48]) * 0.5))
 // gamemd 0x6cfa80
-int g_b0cd3c = FPU::Ftol((Math::tan(g_b0c1b0 - g_b0cb60) * g_b0cb48) * 0x1p-1);
+int g_b0cd3c = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0c1b0, g_b0cb60)), g_b0cb48), 0x1p-1));
 
 // 0xb0cb70 = Math::atan(((double)[0xb0cd3c] * 0.00390625))
 // gamemd 0x6cfac0
-double g_b0cb70 = Math::atan(static_cast<double>(g_b0cd3c) * 0x1p-8);
+double g_b0cb70 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0cd3c), 0x1p-8));
 
 // 0xb0cc30 = Math::atan(((double)([0xb0cd3c] + [0xb0cd3c]) / [0xb0cb48]))
 // gamemd 0x6cfaf0
-double g_b0cc30 = Math::atan(static_cast<double>(g_b0cd3c + g_b0cd3c) / g_b0cb48);
+double g_b0cc30 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0cd3c + g_b0cd3c), g_b0cb48));
 
 // 0xb0cd2c = ftol(((double)([0xb0cd3c] * 4) + 0.5))
 // gamemd 0x6cfb20
-int g_b0cd2c = FPU::Ftol(static_cast<double>(g_b0cd3c * 4) + 0x1p-1);
+int g_b0cd2c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0cd3c * 4), 0x1p-1));
 
 // 0xb0ccb0: ShapeButtonClass::ShapeButtonClass()
 // gamemd 0x6cfc00
@@ -5704,37 +5704,37 @@ double g_b0cd78 = Math::sqrt(0x1p+17);
 
 // 0xb0ceb8 = ([0xb0cd78] / 60.0)
 // gamemd 0x6d1860
-double g_b0ceb8 = g_b0cd78 / 0x1.ep+5;
+double g_b0ceb8 = FPU::Chop_Divide(g_b0cd78, 0x1.ep+5);
 
 // 0xb0cea0 = (1.0 / [0xb0ceb8])
 // gamemd 0x6d1880
-double g_b0cea0 = 0x1p+0 / g_b0ceb8;
+double g_b0cea0 = FPU::Chop_Divide(0x1p+0, g_b0ceb8);
 
 // 0xb0cec0 = ftol(((Math::tan(([0xb0cd50]=1.5707963267948966 - [0xb0cd88]=1.0471975511965976)) * [0xb0cd78]) * 0.5))
 // gamemd 0x6d1900
-int g_b0cec0 = FPU::Ftol((Math::tan(g_b0cd50 - g_b0cd88) * g_b0cd78) * 0x1p-1);
+int g_b0cec0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0cd50, g_b0cd88)), g_b0cd78), 0x1p-1));
 
 // 0xb0cd90 = Math::atan(((double)[0xb0cec0] * 0.00390625))
 // gamemd 0x6d1940
-double g_b0cd90 = Math::atan(static_cast<double>(g_b0cec0) * 0x1p-8);
+double g_b0cd90 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0cec0), 0x1p-8));
 
 // 0xb0ce20 = Math::atan(((double)([0xb0cec0] + [0xb0cec0]) / [0xb0cd78]))
 // gamemd 0x6d1970
-double g_b0ce20 = Math::atan(static_cast<double>(g_b0cec0 + g_b0cec0) / g_b0cd78);
+double g_b0ce20 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0cec0 + g_b0cec0), g_b0cd78));
 
 // 0xb0ceb4 = ftol(((double)([0xb0cec0] * 4) + 0.5))
 // gamemd 0x6d19a0
-int g_b0ceb4 = FPU::Ftol(static_cast<double>(g_b0cec0 * 4) + 0x1p-1);
+int g_b0ceb4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0cec0 * 4), 0x1p-1));
 
 // 0xb0ce18 = (60.0 / [0xb0cd78])
 // 0xb0cd48 = (Math::sin([0xb0cd88]=1.0471975511965976) * (60.0 / [0xb0cd78]))
 // gamemd 0x6d1bb0
-double g_b0ce18 = 0x1.ep+5 / g_b0cd78;
-double g_b0cd48 = Math::sin(g_b0cd88) * (0x1.ep+5 / g_b0cd78);
+double g_b0ce18 = FPU::Chop_Divide(0x1.ep+5, g_b0cd78);
+double g_b0cd48 = FPU::Chop_Multiply(Math::sin(g_b0cd88), FPU::Chop_Divide(0x1.ep+5, g_b0cd78));
 
 // 0xb0cdd8 LightningStorm::CloudHeightFactor = ([0xb0cd78] / (Math::sin([0xb0cd88]=1.0471975511965976) * 60.0))
 // gamemd 0x6d1bf0
-double LightningStorm_CloudHeightFactor = g_b0cd78 / (Math::sin(g_b0cd88) * 0x1.ep+5);
+double LightningStorm_CloudHeightFactor = FPU::Chop_Divide(g_b0cd78, FPU::Chop_Multiply(Math::sin(g_b0cd88), 0x1.ep+5));
 
 // 0xb0e688 = Math::sqrt(131072.0)
 // gamemd 0x6dcd70
@@ -5742,27 +5742,27 @@ double g_b0e688 = Math::sqrt(0x1p+17);
 
 // 0xb0e6d8 = ([0xb0e688] / 60.0)
 // gamemd 0x6dcda0
-double g_b0e6d8 = g_b0e688 / 0x1.ep+5;
+double g_b0e6d8 = FPU::Chop_Divide(g_b0e688, 0x1.ep+5);
 
 // 0xb0e6c0 = (1.0 / [0xb0e6d8])
 // gamemd 0x6dcdc0
-double g_b0e6c0 = 0x1p+0 / g_b0e6d8;
+double g_b0e6c0 = FPU::Chop_Divide(0x1p+0, g_b0e6d8);
 
 // 0xb0e6e0 = ftol(((Math::tan(([0xb0e650]=1.5707963267948966 - [0xb0e690]=1.0471975511965976)) * [0xb0e688]) * 0.5))
 // gamemd 0x6dce40
-int g_b0e6e0 = FPU::Ftol((Math::tan(g_b0e650 - g_b0e690) * g_b0e688) * 0x1p-1);
+int g_b0e6e0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0e650, g_b0e690)), g_b0e688), 0x1p-1));
 
 // 0xb0e698 = Math::atan(((double)[0xb0e6e0] * 0.00390625))
 // gamemd 0x6dce80
-double g_b0e698 = Math::atan(static_cast<double>(g_b0e6e0) * 0x1p-8);
+double g_b0e698 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0e6e0), 0x1p-8));
 
 // 0xb0e6b0 = Math::atan(((double)([0xb0e6e0] + [0xb0e6e0]) / [0xb0e688]))
 // gamemd 0x6dceb0
-double g_b0e6b0 = Math::atan(static_cast<double>(g_b0e6e0 + g_b0e6e0) / g_b0e688);
+double g_b0e6b0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0e6e0 + g_b0e6e0), g_b0e688));
 
 // 0xb0e6d4 = ftol(((double)([0xb0e6e0] * 4) + 0.5))
 // gamemd 0x6dcee0
-int g_b0e6d4 = FPU::Ftol(static_cast<double>(g_b0e6e0 * 4) + 0x1p-1);
+int g_b0e6d4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0e6e0 * 4), 0x1p-1));
 
 // 0xb0e708 = Math::sqrt(131072.0)
 // gamemd 0x6e4b50
@@ -5770,27 +5770,27 @@ double g_b0e708 = Math::sqrt(0x1p+17);
 
 // 0xb0e770 = ([0xb0e708] / 60.0)
 // gamemd 0x6e4b80
-double g_b0e770 = g_b0e708 / 0x1.ep+5;
+double g_b0e770 = FPU::Chop_Divide(g_b0e708, 0x1.ep+5);
 
 // 0xb0e758 = (1.0 / [0xb0e770])
 // gamemd 0x6e4ba0
-double g_b0e758 = 0x1p+0 / g_b0e770;
+double g_b0e758 = FPU::Chop_Divide(0x1p+0, g_b0e770);
 
 // 0xb0e778 = ftol(((Math::tan(([0xb0e6e8]=1.5707963267948966 - [0xb0e710]=1.0471975511965976)) * [0xb0e708]) * 0.5))
 // gamemd 0x6e4c20
-int g_b0e778 = FPU::Ftol((Math::tan(g_b0e6e8 - g_b0e710) * g_b0e708) * 0x1p-1);
+int g_b0e778 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0e6e8, g_b0e710)), g_b0e708), 0x1p-1));
 
 // 0xb0e718 = Math::atan(((double)[0xb0e778] * 0.00390625))
 // gamemd 0x6e4c60
-double g_b0e718 = Math::atan(static_cast<double>(g_b0e778) * 0x1p-8);
+double g_b0e718 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0e778), 0x1p-8));
 
 // 0xb0e748 = Math::atan(((double)([0xb0e778] + [0xb0e778]) / [0xb0e708]))
 // gamemd 0x6e4c90
-double g_b0e748 = Math::atan(static_cast<double>(g_b0e778 + g_b0e778) / g_b0e708);
+double g_b0e748 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0e778 + g_b0e778), g_b0e708));
 
 // 0xb0e76c = ftol(((double)([0xb0e778] * 4) + 0.5))
 // gamemd 0x6e4cc0
-int g_b0e76c = FPU::Ftol(static_cast<double>(g_b0e778 * 4) + 0x1p-1);
+int g_b0e76c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0e778 * 4), 0x1p-1));
 
 // 0xb0e7b8 = Math::sqrt(131072.0)
 // gamemd 0x6e58d0
@@ -5798,27 +5798,27 @@ double g_b0e7b8 = Math::sqrt(0x1p+17);
 
 // 0xb0e808 = ([0xb0e7b8] / 60.0)
 // gamemd 0x6e5900
-double g_b0e808 = g_b0e7b8 / 0x1.ep+5;
+double g_b0e808 = FPU::Chop_Divide(g_b0e7b8, 0x1.ep+5);
 
 // 0xb0e7f0 = (1.0 / [0xb0e808])
 // gamemd 0x6e5920
-double g_b0e7f0 = 0x1p+0 / g_b0e808;
+double g_b0e7f0 = FPU::Chop_Divide(0x1p+0, g_b0e808);
 
 // 0xb0e810 = ftol(((Math::tan(([0xb0e798]=1.5707963267948966 - [0xb0e7c0]=1.0471975511965976)) * [0xb0e7b8]) * 0.5))
 // gamemd 0x6e59a0
-int g_b0e810 = FPU::Ftol((Math::tan(g_b0e798 - g_b0e7c0) * g_b0e7b8) * 0x1p-1);
+int g_b0e810 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0e798, g_b0e7c0)), g_b0e7b8), 0x1p-1));
 
 // 0xb0e7c8 = Math::atan(((double)[0xb0e810] * 0.00390625))
 // gamemd 0x6e59e0
-double g_b0e7c8 = Math::atan(static_cast<double>(g_b0e810) * 0x1p-8);
+double g_b0e7c8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0e810), 0x1p-8));
 
 // 0xb0e7e0 = Math::atan(((double)([0xb0e810] + [0xb0e810]) / [0xb0e7b8]))
 // gamemd 0x6e5a10
-double g_b0e7e0 = Math::atan(static_cast<double>(g_b0e810 + g_b0e810) / g_b0e7b8);
+double g_b0e7e0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0e810 + g_b0e810), g_b0e7b8));
 
 // 0xb0e804 = ftol(((double)([0xb0e810] * 4) + 0.5))
 // gamemd 0x6e5a40
-int g_b0e804 = FPU::Ftol(static_cast<double>(g_b0e810 * 4) + 0x1p-1);
+int g_b0e804 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0e810 * 4), 0x1p-1));
 
 // 0xb0e838 = Math::sqrt(131072.0)
 // gamemd 0x6e6840
@@ -5826,27 +5826,27 @@ double g_b0e838 = Math::sqrt(0x1p+17);
 
 // 0xb0e8a0 = ([0xb0e838] / 60.0)
 // gamemd 0x6e6870
-double g_b0e8a0 = g_b0e838 / 0x1.ep+5;
+double g_b0e8a0 = FPU::Chop_Divide(g_b0e838, 0x1.ep+5);
 
 // 0xb0e888 = (1.0 / [0xb0e8a0])
 // gamemd 0x6e6890
-double g_b0e888 = 0x1p+0 / g_b0e8a0;
+double g_b0e888 = FPU::Chop_Divide(0x1p+0, g_b0e8a0);
 
 // 0xb0e8a8 = ftol(((Math::tan(([0xb0e818]=1.5707963267948966 - [0xb0e858]=1.0471975511965976)) * [0xb0e838]) * 0.5))
 // gamemd 0x6e6910
-int g_b0e8a8 = FPU::Ftol((Math::tan(g_b0e818 - g_b0e858) * g_b0e838) * 0x1p-1);
+int g_b0e8a8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0e818, g_b0e858)), g_b0e838), 0x1p-1));
 
 // 0xb0e860 = Math::atan(((double)[0xb0e8a8] * 0.00390625))
 // gamemd 0x6e6950
-double g_b0e860 = Math::atan(static_cast<double>(g_b0e8a8) * 0x1p-8);
+double g_b0e860 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0e8a8), 0x1p-8));
 
 // 0xb0e878 = Math::atan(((double)([0xb0e8a8] + [0xb0e8a8]) / [0xb0e838]))
 // gamemd 0x6e6980
-double g_b0e878 = Math::atan(static_cast<double>(g_b0e8a8 + g_b0e8a8) / g_b0e838);
+double g_b0e878 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0e8a8 + g_b0e8a8), g_b0e838));
 
 // 0xb0e89c = ftol(((double)([0xb0e8a8] * 4) + 0.5))
 // gamemd 0x6e69b0
-int g_b0e89c = FPU::Ftol(static_cast<double>(g_b0e8a8 * 4) + 0x1p-1);
+int g_b0e89c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0e8a8 * 4), 0x1p-1));
 
 // 0xb0e8d0 = Math::sqrt(131072.0)
 // gamemd 0x6e7c70
@@ -5854,27 +5854,27 @@ double g_b0e8d0 = Math::sqrt(0x1p+17);
 
 // 0xb0e920 = ([0xb0e8d0] / 60.0)
 // gamemd 0x6e7ca0
-double g_b0e920 = g_b0e8d0 / 0x1.ep+5;
+double g_b0e920 = FPU::Chop_Divide(g_b0e8d0, 0x1.ep+5);
 
 // 0xb0e908 = (1.0 / [0xb0e920])
 // gamemd 0x6e7cc0
-double g_b0e908 = 0x1p+0 / g_b0e920;
+double g_b0e908 = FPU::Chop_Divide(0x1p+0, g_b0e920);
 
 // 0xb0e928 = ftol(((Math::tan(([0xb0e8b0]=1.5707963267948966 - [0xb0e8d8]=1.0471975511965976)) * [0xb0e8d0]) * 0.5))
 // gamemd 0x6e7d40
-int g_b0e928 = FPU::Ftol((Math::tan(g_b0e8b0 - g_b0e8d8) * g_b0e8d0) * 0x1p-1);
+int g_b0e928 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0e8b0, g_b0e8d8)), g_b0e8d0), 0x1p-1));
 
 // 0xb0e8e0 = Math::atan(((double)[0xb0e928] * 0.00390625))
 // gamemd 0x6e7d80
-double g_b0e8e0 = Math::atan(static_cast<double>(g_b0e928) * 0x1p-8);
+double g_b0e8e0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0e928), 0x1p-8));
 
 // 0xb0e8f8 = Math::atan(((double)([0xb0e928] + [0xb0e928]) / [0xb0e8d0]))
 // gamemd 0x6e7db0
-double g_b0e8f8 = Math::atan(static_cast<double>(g_b0e928 + g_b0e928) / g_b0e8d0);
+double g_b0e8f8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0e928 + g_b0e928), g_b0e8d0));
 
 // 0xb0e91c = ftol(((double)([0xb0e928] * 4) + 0.5))
 // gamemd 0x6e7de0
-int g_b0e91c = FPU::Ftol(static_cast<double>(g_b0e928 * 4) + 0x1p-1);
+int g_b0e91c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0e928 * 4), 0x1p-1));
 
 // 0xb0e950 = Math::sqrt(131072.0)
 // gamemd 0x6e8880
@@ -5882,27 +5882,27 @@ double g_b0e950 = Math::sqrt(0x1p+17);
 
 // 0xb0e9a0 = ([0xb0e950] / 60.0)
 // gamemd 0x6e88b0
-double g_b0e9a0 = g_b0e950 / 0x1.ep+5;
+double g_b0e9a0 = FPU::Chop_Divide(g_b0e950, 0x1.ep+5);
 
 // 0xb0e988 = (1.0 / [0xb0e9a0])
 // gamemd 0x6e88d0
-double g_b0e988 = 0x1p+0 / g_b0e9a0;
+double g_b0e988 = FPU::Chop_Divide(0x1p+0, g_b0e9a0);
 
 // 0xb0e9a8 = ftol(((Math::tan(([0xb0e930]=1.5707963267948966 - [0xb0e958]=1.0471975511965976)) * [0xb0e950]) * 0.5))
 // gamemd 0x6e8950
-int g_b0e9a8 = FPU::Ftol((Math::tan(g_b0e930 - g_b0e958) * g_b0e950) * 0x1p-1);
+int g_b0e9a8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0e930, g_b0e958)), g_b0e950), 0x1p-1));
 
 // 0xb0e960 = Math::atan(((double)[0xb0e9a8] * 0.00390625))
 // gamemd 0x6e8990
-double g_b0e960 = Math::atan(static_cast<double>(g_b0e9a8) * 0x1p-8);
+double g_b0e960 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0e9a8), 0x1p-8));
 
 // 0xb0e978 = Math::atan(((double)([0xb0e9a8] + [0xb0e9a8]) / [0xb0e950]))
 // gamemd 0x6e89c0
-double g_b0e978 = Math::atan(static_cast<double>(g_b0e9a8 + g_b0e9a8) / g_b0e950);
+double g_b0e978 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0e9a8 + g_b0e9a8), g_b0e950));
 
 // 0xb0e99c = ftol(((double)([0xb0e9a8] * 4) + 0.5))
 // gamemd 0x6e89f0
-int g_b0e99c = FPU::Ftol(static_cast<double>(g_b0e9a8 * 4) + 0x1p-1);
+int g_b0e99c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0e9a8 * 4), 0x1p-1));
 
 // 0xb0e9d0 = Math::sqrt(131072.0)
 // gamemd 0x6f0470
@@ -5910,27 +5910,27 @@ double g_b0e9d0 = Math::sqrt(0x1p+17);
 
 // 0xb0ea20 = ([0xb0e9d0] / 60.0)
 // gamemd 0x6f04a0
-double g_b0ea20 = g_b0e9d0 / 0x1.ep+5;
+double g_b0ea20 = FPU::Chop_Divide(g_b0e9d0, 0x1.ep+5);
 
 // 0xb0ea08 = (1.0 / [0xb0ea20])
 // gamemd 0x6f04c0
-double g_b0ea08 = 0x1p+0 / g_b0ea20;
+double g_b0ea08 = FPU::Chop_Divide(0x1p+0, g_b0ea20);
 
 // 0xb0ea28 = ftol(((Math::tan(([0xb0e9b0]=1.5707963267948966 - [0xb0e9d8]=1.0471975511965976)) * [0xb0e9d0]) * 0.5))
 // gamemd 0x6f0540
-int g_b0ea28 = FPU::Ftol((Math::tan(g_b0e9b0 - g_b0e9d8) * g_b0e9d0) * 0x1p-1);
+int g_b0ea28 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0e9b0, g_b0e9d8)), g_b0e9d0), 0x1p-1));
 
 // 0xb0e9e0 = Math::atan(((double)[0xb0ea28] * 0.00390625))
 // gamemd 0x6f0580
-double g_b0e9e0 = Math::atan(static_cast<double>(g_b0ea28) * 0x1p-8);
+double g_b0e9e0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0ea28), 0x1p-8));
 
 // 0xb0e9f8 = Math::atan(((double)([0xb0ea28] + [0xb0ea28]) / [0xb0e9d0]))
 // gamemd 0x6f05b0
-double g_b0e9f8 = Math::atan(static_cast<double>(g_b0ea28 + g_b0ea28) / g_b0e9d0);
+double g_b0e9f8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0ea28 + g_b0ea28), g_b0e9d0));
 
 // 0xb0ea1c = ftol(((double)([0xb0ea28] * 4) + 0.5))
 // gamemd 0x6f05e0
-int g_b0ea1c = FPU::Ftol(static_cast<double>(g_b0ea28 * 4) + 0x1p-1);
+int g_b0ea1c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0ea28 * 4), 0x1p-1));
 
 // 0xb0ea58 = Math::sqrt(131072.0)
 // gamemd 0x6f28a0
@@ -5938,27 +5938,27 @@ double g_b0ea58 = Math::sqrt(0x1p+17);
 
 // 0xb0eb28 = ([0xb0ea58] / 60.0)
 // gamemd 0x6f28d0
-double g_b0eb28 = g_b0ea58 / 0x1.ep+5;
+double g_b0eb28 = FPU::Chop_Divide(g_b0ea58, 0x1.ep+5);
 
 // 0xb0eb10 = (1.0 / [0xb0eb28])
 // gamemd 0x6f28f0
-double g_b0eb10 = 0x1p+0 / g_b0eb28;
+double g_b0eb10 = FPU::Chop_Divide(0x1p+0, g_b0eb28);
 
 // 0xb0eb34 = ftol(((Math::tan(([0xb0ea30]=1.5707963267948966 - [0xb0ea60]=1.0471975511965976)) * [0xb0ea58]) * 0.5))
 // gamemd 0x6f2970
-int g_b0eb34 = FPU::Ftol((Math::tan(g_b0ea30 - g_b0ea60) * g_b0ea58) * 0x1p-1);
+int g_b0eb34 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0ea30, g_b0ea60)), g_b0ea58), 0x1p-1));
 
 // 0xb0ea68 = Math::atan(((double)[0xb0eb34] * 0.00390625))
 // gamemd 0x6f29b0
-double g_b0ea68 = Math::atan(static_cast<double>(g_b0eb34) * 0x1p-8);
+double g_b0ea68 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0eb34), 0x1p-8));
 
 // 0xb0eaa0 = Math::atan(((double)([0xb0eb34] + [0xb0eb34]) / [0xb0ea58]))
 // gamemd 0x6f29e0
-double g_b0eaa0 = Math::atan(static_cast<double>(g_b0eb34 + g_b0eb34) / g_b0ea58);
+double g_b0eaa0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0eb34 + g_b0eb34), g_b0ea58));
 
 // 0xb0eb24 = ftol(((double)([0xb0eb34] * 4) + 0.5))
 // gamemd 0x6f2a10
-int g_b0eb24 = FPU::Ftol(static_cast<double>(g_b0eb34 * 4) + 0x1p-1);
+int g_b0eb24 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0eb34 * 4), 0x1p-1));
 
 // 0xb0eb60 = Math::sqrt(131072.0)
 // gamemd 0x7108e0
@@ -5966,27 +5966,27 @@ double g_b0eb60 = Math::sqrt(0x1p+17);
 
 // 0xb0ebb0 = ([0xb0eb60] / 60.0)
 // gamemd 0x710910
-double g_b0ebb0 = g_b0eb60 / 0x1.ep+5;
+double g_b0ebb0 = FPU::Chop_Divide(g_b0eb60, 0x1.ep+5);
 
 // 0xb0eb98 = (1.0 / [0xb0ebb0])
 // gamemd 0x710930
-double g_b0eb98 = 0x1p+0 / g_b0ebb0;
+double g_b0eb98 = FPU::Chop_Divide(0x1p+0, g_b0ebb0);
 
 // 0xb0ebb8 = ftol(((Math::tan(([0xb0eb40]=1.5707963267948966 - [0xb0eb68]=1.0471975511965976)) * [0xb0eb60]) * 0.5))
 // gamemd 0x7109b0
-int g_b0ebb8 = FPU::Ftol((Math::tan(g_b0eb40 - g_b0eb68) * g_b0eb60) * 0x1p-1);
+int g_b0ebb8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0eb40, g_b0eb68)), g_b0eb60), 0x1p-1));
 
 // 0xb0eb70 = Math::atan(((double)[0xb0ebb8] * 0.00390625))
 // gamemd 0x7109f0
-double g_b0eb70 = Math::atan(static_cast<double>(g_b0ebb8) * 0x1p-8);
+double g_b0eb70 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0ebb8), 0x1p-8));
 
 // 0xb0eb88 = Math::atan(((double)([0xb0ebb8] + [0xb0ebb8]) / [0xb0eb60]))
 // gamemd 0x710a20
-double g_b0eb88 = Math::atan(static_cast<double>(g_b0ebb8 + g_b0ebb8) / g_b0eb60);
+double g_b0eb88 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0ebb8 + g_b0ebb8), g_b0eb60));
 
 // 0xb0ebac = ftol(((double)([0xb0ebb8] * 4) + 0.5))
 // gamemd 0x710a50
-int g_b0ebac = FPU::Ftol(static_cast<double>(g_b0ebb8 * 4) + 0x1p-1);
+int g_b0ebac = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0ebb8 * 4), 0x1p-1));
 
 // 0xb0ebe0 = Math::sqrt(131072.0)
 // gamemd 0x717df0
@@ -5994,27 +5994,27 @@ double g_b0ebe0 = Math::sqrt(0x1p+17);
 
 // 0xb0ec30 = ([0xb0ebe0] / 60.0)
 // gamemd 0x717e20
-double g_b0ec30 = g_b0ebe0 / 0x1.ep+5;
+double g_b0ec30 = FPU::Chop_Divide(g_b0ebe0, 0x1.ep+5);
 
 // 0xb0ec18 = (1.0 / [0xb0ec30])
 // gamemd 0x717e40
-double g_b0ec18 = 0x1p+0 / g_b0ec30;
+double g_b0ec18 = FPU::Chop_Divide(0x1p+0, g_b0ec30);
 
 // 0xb0ec38 = ftol(((Math::tan(([0xb0ebc0]=1.5707963267948966 - [0xb0ebe8]=1.0471975511965976)) * [0xb0ebe0]) * 0.5))
 // gamemd 0x717ec0
-int g_b0ec38 = FPU::Ftol((Math::tan(g_b0ebc0 - g_b0ebe8) * g_b0ebe0) * 0x1p-1);
+int g_b0ec38 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0ebc0, g_b0ebe8)), g_b0ebe0), 0x1p-1));
 
 // 0xb0ebf0 = Math::atan(((double)[0xb0ec38] * 0.00390625))
 // gamemd 0x717f00
-double g_b0ebf0 = Math::atan(static_cast<double>(g_b0ec38) * 0x1p-8);
+double g_b0ebf0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0ec38), 0x1p-8));
 
 // 0xb0ec08 = Math::atan(((double)([0xb0ec38] + [0xb0ec38]) / [0xb0ebe0]))
 // gamemd 0x717f30
-double g_b0ec08 = Math::atan(static_cast<double>(g_b0ec38 + g_b0ec38) / g_b0ebe0);
+double g_b0ec08 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0ec38 + g_b0ec38), g_b0ebe0));
 
 // 0xb0ec2c = ftol(((double)([0xb0ec38] * 4) + 0.5))
 // gamemd 0x717f60
-int g_b0ec2c = FPU::Ftol(static_cast<double>(g_b0ec38 * 4) + 0x1p-1);
+int g_b0ec2c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0ec38 * 4), 0x1p-1));
 
 // 0xb0ec78 = Math::sqrt(131072.0)
 // gamemd 0x71a1c0
@@ -6022,27 +6022,27 @@ double g_b0ec78 = Math::sqrt(0x1p+17);
 
 // 0xb0ecc8 = ([0xb0ec78] / 60.0)
 // gamemd 0x71a1f0
-double g_b0ecc8 = g_b0ec78 / 0x1.ep+5;
+double g_b0ecc8 = FPU::Chop_Divide(g_b0ec78, 0x1.ep+5);
 
 // 0xb0ecb0 = (1.0 / [0xb0ecc8])
 // gamemd 0x71a210
-double g_b0ecb0 = 0x1p+0 / g_b0ecc8;
+double g_b0ecb0 = FPU::Chop_Divide(0x1p+0, g_b0ecc8);
 
 // 0xb0ecd0 = ftol(((Math::tan(([0xb0ec40]=1.5707963267948966 - [0xb0ec80]=1.0471975511965976)) * [0xb0ec78]) * 0.5))
 // gamemd 0x71a290
-int g_b0ecd0 = FPU::Ftol((Math::tan(g_b0ec40 - g_b0ec80) * g_b0ec78) * 0x1p-1);
+int g_b0ecd0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0ec40, g_b0ec80)), g_b0ec78), 0x1p-1));
 
 // 0xb0ec88 = Math::atan(((double)[0xb0ecd0] * 0.00390625))
 // gamemd 0x71a2d0
-double g_b0ec88 = Math::atan(static_cast<double>(g_b0ecd0) * 0x1p-8);
+double g_b0ec88 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0ecd0), 0x1p-8));
 
 // 0xb0eca0 = Math::atan(((double)([0xb0ecd0] + [0xb0ecd0]) / [0xb0ec78]))
 // gamemd 0x71a300
-double g_b0eca0 = Math::atan(static_cast<double>(g_b0ecd0 + g_b0ecd0) / g_b0ec78);
+double g_b0eca0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0ecd0 + g_b0ecd0), g_b0ec78));
 
 // 0xb0ecc4 = ftol(((double)([0xb0ecd0] * 4) + 0.5))
 // gamemd 0x71a330
-int g_b0ecc4 = FPU::Ftol(static_cast<double>(g_b0ecd0 * 4) + 0x1p-1);
+int g_b0ecc4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0ecd0 * 4), 0x1p-1));
 
 // 0xb0ecf8 = Math::sqrt(131072.0)
 // gamemd 0x71b5a0
@@ -6050,27 +6050,27 @@ double g_b0ecf8 = Math::sqrt(0x1p+17);
 
 // 0xb0ed48 = ([0xb0ecf8] / 60.0)
 // gamemd 0x71b5d0
-double g_b0ed48 = g_b0ecf8 / 0x1.ep+5;
+double g_b0ed48 = FPU::Chop_Divide(g_b0ecf8, 0x1.ep+5);
 
 // 0xb0ed30 = (1.0 / [0xb0ed48])
 // gamemd 0x71b5f0
-double g_b0ed30 = 0x1p+0 / g_b0ed48;
+double g_b0ed30 = FPU::Chop_Divide(0x1p+0, g_b0ed48);
 
 // 0xb0ed50 = ftol(((Math::tan(([0xb0ecd8]=1.5707963267948966 - [0xb0ed00]=1.0471975511965976)) * [0xb0ecf8]) * 0.5))
 // gamemd 0x71b670
-int g_b0ed50 = FPU::Ftol((Math::tan(g_b0ecd8 - g_b0ed00) * g_b0ecf8) * 0x1p-1);
+int g_b0ed50 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0ecd8, g_b0ed00)), g_b0ecf8), 0x1p-1));
 
 // 0xb0ed08 = Math::atan(((double)[0xb0ed50] * 0.00390625))
 // gamemd 0x71b6b0
-double g_b0ed08 = Math::atan(static_cast<double>(g_b0ed50) * 0x1p-8);
+double g_b0ed08 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0ed50), 0x1p-8));
 
 // 0xb0ed20 = Math::atan(((double)([0xb0ed50] + [0xb0ed50]) / [0xb0ecf8]))
 // gamemd 0x71b6e0
-double g_b0ed20 = Math::atan(static_cast<double>(g_b0ed50 + g_b0ed50) / g_b0ecf8);
+double g_b0ed20 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0ed50 + g_b0ed50), g_b0ecf8));
 
 // 0xb0ed44 = ftol(((double)([0xb0ed50] * 4) + 0.5))
 // gamemd 0x71b710
-int g_b0ed44 = FPU::Ftol(static_cast<double>(g_b0ed50 * 4) + 0x1p-1);
+int g_b0ed44 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0ed50 * 4), 0x1p-1));
 
 // 0xb0ed80 = Math::sqrt(131072.0)
 // gamemd 0x71d390
@@ -6078,27 +6078,27 @@ double g_b0ed80 = Math::sqrt(0x1p+17);
 
 // 0xb0f140 = ([0xb0ed80] / 60.0)
 // gamemd 0x71d3c0
-double g_b0f140 = g_b0ed80 / 0x1.ep+5;
+double g_b0f140 = FPU::Chop_Divide(g_b0ed80, 0x1.ep+5);
 
 // 0xb0edb8 = (1.0 / [0xb0f140])
 // gamemd 0x71d3e0
-double g_b0edb8 = 0x1p+0 / g_b0f140;
+double g_b0edb8 = FPU::Chop_Divide(0x1p+0, g_b0f140);
 
 // 0xb0f148 = ftol(((Math::tan(([0xb0ed58]=1.5707963267948966 - [0xb0ed88]=1.0471975511965976)) * [0xb0ed80]) * 0.5))
 // gamemd 0x71d460
-int g_b0f148 = FPU::Ftol((Math::tan(g_b0ed58 - g_b0ed88) * g_b0ed80) * 0x1p-1);
+int g_b0f148 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0ed58, g_b0ed88)), g_b0ed80), 0x1p-1));
 
 // 0xb0ed90 = Math::atan(((double)[0xb0f148] * 0.00390625))
 // gamemd 0x71d4a0
-double g_b0ed90 = Math::atan(static_cast<double>(g_b0f148) * 0x1p-8);
+double g_b0ed90 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0f148), 0x1p-8));
 
 // 0xb0eda8 = Math::atan(((double)([0xb0f148] + [0xb0f148]) / [0xb0ed80]))
 // gamemd 0x71d4d0
-double g_b0eda8 = Math::atan(static_cast<double>(g_b0f148 + g_b0f148) / g_b0ed80);
+double g_b0eda8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0f148 + g_b0f148), g_b0ed80));
 
 // 0xb0f13c = ftol(((double)([0xb0f148] * 4) + 0.5))
 // gamemd 0x71d500
-int g_b0f13c = FPU::Ftol(static_cast<double>(g_b0f148 * 4) + 0x1p-1);
+int g_b0f13c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0f148 * 4), 0x1p-1));
 
 // 0xb0f170 = Math::sqrt(131072.0)
 // gamemd 0x71e410
@@ -6106,27 +6106,27 @@ double g_b0f170 = Math::sqrt(0x1p+17);
 
 // 0xb0f1d8 = ([0xb0f170] / 60.0)
 // gamemd 0x71e440
-double g_b0f1d8 = g_b0f170 / 0x1.ep+5;
+double g_b0f1d8 = FPU::Chop_Divide(g_b0f170, 0x1.ep+5);
 
 // 0xb0f1c0 = (1.0 / [0xb0f1d8])
 // gamemd 0x71e460
-double g_b0f1c0 = 0x1p+0 / g_b0f1d8;
+double g_b0f1c0 = FPU::Chop_Divide(0x1p+0, g_b0f1d8);
 
 // 0xb0f1e0 = ftol(((Math::tan(([0xb0f150]=1.5707963267948966 - [0xb0f178]=1.0471975511965976)) * [0xb0f170]) * 0.5))
 // gamemd 0x71e4e0
-int g_b0f1e0 = FPU::Ftol((Math::tan(g_b0f150 - g_b0f178) * g_b0f170) * 0x1p-1);
+int g_b0f1e0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0f150, g_b0f178)), g_b0f170), 0x1p-1));
 
 // 0xb0f180 = Math::atan(((double)[0xb0f1e0] * 0.00390625))
 // gamemd 0x71e520
-double g_b0f180 = Math::atan(static_cast<double>(g_b0f1e0) * 0x1p-8);
+double g_b0f180 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0f1e0), 0x1p-8));
 
 // 0xb0f198 = Math::atan(((double)([0xb0f1e0] + [0xb0f1e0]) / [0xb0f170]))
 // gamemd 0x71e550
-double g_b0f198 = Math::atan(static_cast<double>(g_b0f1e0 + g_b0f1e0) / g_b0f170);
+double g_b0f198 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0f1e0 + g_b0f1e0), g_b0f170));
 
 // 0xb0f1d4 = ftol(((double)([0xb0f1e0] * 4) + 0.5))
 // gamemd 0x71e580
-int g_b0f1d4 = FPU::Ftol(static_cast<double>(g_b0f1e0 * 4) + 0x1p-1);
+int g_b0f1d4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0f1e0 * 4), 0x1p-1));
 
 // 0xb0f418 = Math::sqrt(131072.0)
 // gamemd 0x720230
@@ -6134,27 +6134,27 @@ double g_b0f418 = Math::sqrt(0x1p+17);
 
 // 0xb0f468 = ([0xb0f418] / 60.0)
 // gamemd 0x720260
-double g_b0f468 = g_b0f418 / 0x1.ep+5;
+double g_b0f468 = FPU::Chop_Divide(g_b0f418, 0x1.ep+5);
 
 // 0xb0f450 = (1.0 / [0xb0f468])
 // gamemd 0x720280
-double g_b0f450 = 0x1p+0 / g_b0f468;
+double g_b0f450 = FPU::Chop_Divide(0x1p+0, g_b0f468);
 
 // 0xb0f470 = ftol(((Math::tan(([0xb0f3f8]=1.5707963267948966 - [0xb0f420]=1.0471975511965976)) * [0xb0f418]) * 0.5))
 // gamemd 0x720300
-int g_b0f470 = FPU::Ftol((Math::tan(g_b0f3f8 - g_b0f420) * g_b0f418) * 0x1p-1);
+int g_b0f470 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0f3f8, g_b0f420)), g_b0f418), 0x1p-1));
 
 // 0xb0f428 = Math::atan(((double)[0xb0f470] * 0.00390625))
 // gamemd 0x720340
-double g_b0f428 = Math::atan(static_cast<double>(g_b0f470) * 0x1p-8);
+double g_b0f428 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0f470), 0x1p-8));
 
 // 0xb0f440 = Math::atan(((double)([0xb0f470] + [0xb0f470]) / [0xb0f418]))
 // gamemd 0x720370
-double g_b0f440 = Math::atan(static_cast<double>(g_b0f470 + g_b0f470) / g_b0f418);
+double g_b0f440 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0f470 + g_b0f470), g_b0f418));
 
 // 0xb0f464 = ftol(((double)([0xb0f470] * 4) + 0.5))
 // gamemd 0x7203a0
-int g_b0f464 = FPU::Ftol(static_cast<double>(g_b0f470 * 4) + 0x1p-1);
+int g_b0f464 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0f470 * 4), 0x1p-1));
 
 // 0xb0f498 = Math::sqrt(131072.0)
 // gamemd 0x721430
@@ -6162,27 +6162,27 @@ double g_b0f498 = Math::sqrt(0x1p+17);
 
 // 0xb0f508 = ([0xb0f498] / 60.0)
 // gamemd 0x721460
-double g_b0f508 = g_b0f498 / 0x1.ep+5;
+double g_b0f508 = FPU::Chop_Divide(g_b0f498, 0x1.ep+5);
 
 // 0xb0f4d0 = (1.0 / [0xb0f508])
 // gamemd 0x721480
-double g_b0f4d0 = 0x1p+0 / g_b0f508;
+double g_b0f4d0 = FPU::Chop_Divide(0x1p+0, g_b0f508);
 
 // 0xb0f510 = ftol(((Math::tan(([0xb0f478]=1.5707963267948966 - [0xb0f4a0]=1.0471975511965976)) * [0xb0f498]) * 0.5))
 // gamemd 0x721500
-int g_b0f510 = FPU::Ftol((Math::tan(g_b0f478 - g_b0f4a0) * g_b0f498) * 0x1p-1);
+int g_b0f510 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0f478, g_b0f4a0)), g_b0f498), 0x1p-1));
 
 // 0xb0f4a8 = Math::atan(((double)[0xb0f510] * 0.00390625))
 // gamemd 0x721540
-double g_b0f4a8 = Math::atan(static_cast<double>(g_b0f510) * 0x1p-8);
+double g_b0f4a8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0f510), 0x1p-8));
 
 // 0xb0f4c0 = Math::atan(((double)([0xb0f510] + [0xb0f510]) / [0xb0f498]))
 // gamemd 0x721570
-double g_b0f4c0 = Math::atan(static_cast<double>(g_b0f510 + g_b0f510) / g_b0f498);
+double g_b0f4c0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0f510 + g_b0f510), g_b0f498));
 
 // 0xb0f500 = ftol(((double)([0xb0f510] * 4) + 0.5))
 // gamemd 0x7215a0
-int g_b0f500 = FPU::Ftol(static_cast<double>(g_b0f510 * 4) + 0x1p-1);
+int g_b0f500 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0f510 * 4), 0x1p-1));
 
 // 0xb0f538 = Math::sqrt(131072.0)
 // gamemd 0x723a90
@@ -6190,27 +6190,27 @@ double g_b0f538 = Math::sqrt(0x1p+17);
 
 // 0xb0f588 = ([0xb0f538] / 60.0)
 // gamemd 0x723ac0
-double g_b0f588 = g_b0f538 / 0x1.ep+5;
+double g_b0f588 = FPU::Chop_Divide(g_b0f538, 0x1.ep+5);
 
 // 0xb0f570 = (1.0 / [0xb0f588])
 // gamemd 0x723ae0
-double g_b0f570 = 0x1p+0 / g_b0f588;
+double g_b0f570 = FPU::Chop_Divide(0x1p+0, g_b0f588);
 
 // 0xb0f590 = ftol(((Math::tan(([0xb0f518]=1.5707963267948966 - [0xb0f540]=1.0471975511965976)) * [0xb0f538]) * 0.5))
 // gamemd 0x723b60
-int g_b0f590 = FPU::Ftol((Math::tan(g_b0f518 - g_b0f540) * g_b0f538) * 0x1p-1);
+int g_b0f590 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0f518, g_b0f540)), g_b0f538), 0x1p-1));
 
 // 0xb0f548 = Math::atan(((double)[0xb0f590] * 0.00390625))
 // gamemd 0x723ba0
-double g_b0f548 = Math::atan(static_cast<double>(g_b0f590) * 0x1p-8);
+double g_b0f548 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0f590), 0x1p-8));
 
 // 0xb0f560 = Math::atan(((double)([0xb0f590] + [0xb0f590]) / [0xb0f538]))
 // gamemd 0x723bd0
-double g_b0f560 = Math::atan(static_cast<double>(g_b0f590 + g_b0f590) / g_b0f538);
+double g_b0f560 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0f590 + g_b0f590), g_b0f538));
 
 // 0xb0f584 = ftol(((double)([0xb0f590] * 4) + 0.5))
 // gamemd 0x723c00
-int g_b0f584 = FPU::Ftol(static_cast<double>(g_b0f590 * 4) + 0x1p-1);
+int g_b0f584 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0f590 * 4), 0x1p-1));
 
 // 0xb0f638 = Math::sqrt(131072.0)
 // gamemd 0x7250c0
@@ -6218,27 +6218,27 @@ double g_b0f638 = Math::sqrt(0x1p+17);
 
 // 0xb0f748 = ([0xb0f638] / 60.0)
 // gamemd 0x7250f0
-double g_b0f748 = g_b0f638 / 0x1.ep+5;
+double g_b0f748 = FPU::Chop_Divide(g_b0f638, 0x1.ep+5);
 
 // 0xb0f6e8 = (1.0 / [0xb0f748])
 // gamemd 0x725110
-double g_b0f6e8 = 0x1p+0 / g_b0f748;
+double g_b0f6e8 = FPU::Chop_Divide(0x1p+0, g_b0f748);
 
 // 0xb0f750 = ftol(((Math::tan(([0xb0f5d0]=1.5707963267948966 - [0xb0f688]=1.0471975511965976)) * [0xb0f638]) * 0.5))
 // gamemd 0x725190
-int g_b0f750 = FPU::Ftol((Math::tan(g_b0f5d0 - g_b0f688) * g_b0f638) * 0x1p-1);
+int g_b0f750 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0f5d0, g_b0f688)), g_b0f638), 0x1p-1));
 
 // 0xb0f690 = Math::atan(((double)[0xb0f750] * 0.00390625))
 // gamemd 0x7251d0
-double g_b0f690 = Math::atan(static_cast<double>(g_b0f750) * 0x1p-8);
+double g_b0f690 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0f750), 0x1p-8));
 
 // 0xb0f6c0 = Math::atan(((double)([0xb0f750] + [0xb0f750]) / [0xb0f638]))
 // gamemd 0x725200
-double g_b0f6c0 = Math::atan(static_cast<double>(g_b0f750 + g_b0f750) / g_b0f638);
+double g_b0f6c0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0f750 + g_b0f750), g_b0f638));
 
 // 0xb0f744 = ftol(((double)([0xb0f750] * 4) + 0.5))
 // gamemd 0x725230
-int g_b0f744 = FPU::Ftol(static_cast<double>(g_b0f750 * 4) + 0x1p-1);
+int g_b0f744 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0f750 * 4), 0x1p-1));
 
 // 0xb0f778 = Math::sqrt(131072.0)
 // gamemd 0x725d90
@@ -6246,27 +6246,27 @@ double g_b0f778 = Math::sqrt(0x1p+17);
 
 // 0xb0f7c8 = ([0xb0f778] / 60.0)
 // gamemd 0x725dc0
-double g_b0f7c8 = g_b0f778 / 0x1.ep+5;
+double g_b0f7c8 = FPU::Chop_Divide(g_b0f778, 0x1.ep+5);
 
 // 0xb0f7b0 = (1.0 / [0xb0f7c8])
 // gamemd 0x725de0
-double g_b0f7b0 = 0x1p+0 / g_b0f7c8;
+double g_b0f7b0 = FPU::Chop_Divide(0x1p+0, g_b0f7c8);
 
 // 0xb0f7d0 = ftol(((Math::tan(([0xb0f758]=1.5707963267948966 - [0xb0f780]=1.0471975511965976)) * [0xb0f778]) * 0.5))
 // gamemd 0x725e60
-int g_b0f7d0 = FPU::Ftol((Math::tan(g_b0f758 - g_b0f780) * g_b0f778) * 0x1p-1);
+int g_b0f7d0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0f758, g_b0f780)), g_b0f778), 0x1p-1));
 
 // 0xb0f788 = Math::atan(((double)[0xb0f7d0] * 0.00390625))
 // gamemd 0x725ea0
-double g_b0f788 = Math::atan(static_cast<double>(g_b0f7d0) * 0x1p-8);
+double g_b0f788 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0f7d0), 0x1p-8));
 
 // 0xb0f7a0 = Math::atan(((double)([0xb0f7d0] + [0xb0f7d0]) / [0xb0f778]))
 // gamemd 0x725ed0
-double g_b0f7a0 = Math::atan(static_cast<double>(g_b0f7d0 + g_b0f7d0) / g_b0f778);
+double g_b0f7a0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0f7d0 + g_b0f7d0), g_b0f778));
 
 // 0xb0f7c4 = ftol(((double)([0xb0f7d0] * 4) + 0.5))
 // gamemd 0x725f00
-int g_b0f7c4 = FPU::Ftol(static_cast<double>(g_b0f7d0 * 4) + 0x1p-1);
+int g_b0f7c4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0f7d0 * 4), 0x1p-1));
 
 // 0xb0f7f8 = Math::sqrt(131072.0)
 // gamemd 0x726a70
@@ -6274,27 +6274,27 @@ double g_b0f7f8 = Math::sqrt(0x1p+17);
 
 // 0xb0f848 = ([0xb0f7f8] / 60.0)
 // gamemd 0x726aa0
-double g_b0f848 = g_b0f7f8 / 0x1.ep+5;
+double g_b0f848 = FPU::Chop_Divide(g_b0f7f8, 0x1.ep+5);
 
 // 0xb0f830 = (1.0 / [0xb0f848])
 // gamemd 0x726ac0
-double g_b0f830 = 0x1p+0 / g_b0f848;
+double g_b0f830 = FPU::Chop_Divide(0x1p+0, g_b0f848);
 
 // 0xb0f850 = ftol(((Math::tan(([0xb0f7d8]=1.5707963267948966 - [0xb0f800]=1.0471975511965976)) * [0xb0f7f8]) * 0.5))
 // gamemd 0x726b40
-int g_b0f850 = FPU::Ftol((Math::tan(g_b0f7d8 - g_b0f800) * g_b0f7f8) * 0x1p-1);
+int g_b0f850 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0f7d8, g_b0f800)), g_b0f7f8), 0x1p-1));
 
 // 0xb0f808 = Math::atan(((double)[0xb0f850] * 0.00390625))
 // gamemd 0x726b80
-double g_b0f808 = Math::atan(static_cast<double>(g_b0f850) * 0x1p-8);
+double g_b0f808 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0f850), 0x1p-8));
 
 // 0xb0f820 = Math::atan(((double)([0xb0f850] + [0xb0f850]) / [0xb0f7f8]))
 // gamemd 0x726bb0
-double g_b0f820 = Math::atan(static_cast<double>(g_b0f850 + g_b0f850) / g_b0f7f8);
+double g_b0f820 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0f850 + g_b0f850), g_b0f7f8));
 
 // 0xb0f844 = ftol(((double)([0xb0f850] * 4) + 0.5))
 // gamemd 0x726be0
-int g_b0f844 = FPU::Ftol(static_cast<double>(g_b0f850 * 4) + 0x1p-1);
+int g_b0f844 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0f850 * 4), 0x1p-1));
 
 // 0xb0f878 = Math::sqrt(131072.0)
 // gamemd 0x727dc0
@@ -6302,27 +6302,27 @@ double g_b0f878 = Math::sqrt(0x1p+17);
 
 // 0xb0f8c8 = ([0xb0f878] / 60.0)
 // gamemd 0x727df0
-double g_b0f8c8 = g_b0f878 / 0x1.ep+5;
+double g_b0f8c8 = FPU::Chop_Divide(g_b0f878, 0x1.ep+5);
 
 // 0xb0f8b0 = (1.0 / [0xb0f8c8])
 // gamemd 0x727e10
-double g_b0f8b0 = 0x1p+0 / g_b0f8c8;
+double g_b0f8b0 = FPU::Chop_Divide(0x1p+0, g_b0f8c8);
 
 // 0xb0f8d0 = ftol(((Math::tan(([0xb0f858]=1.5707963267948966 - [0xb0f880]=1.0471975511965976)) * [0xb0f878]) * 0.5))
 // gamemd 0x727e90
-int g_b0f8d0 = FPU::Ftol((Math::tan(g_b0f858 - g_b0f880) * g_b0f878) * 0x1p-1);
+int g_b0f8d0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0f858, g_b0f880)), g_b0f878), 0x1p-1));
 
 // 0xb0f888 = Math::atan(((double)[0xb0f8d0] * 0.00390625))
 // gamemd 0x727ed0
-double g_b0f888 = Math::atan(static_cast<double>(g_b0f8d0) * 0x1p-8);
+double g_b0f888 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0f8d0), 0x1p-8));
 
 // 0xb0f8a0 = Math::atan(((double)([0xb0f8d0] + [0xb0f8d0]) / [0xb0f878]))
 // gamemd 0x727f00
-double g_b0f8a0 = Math::atan(static_cast<double>(g_b0f8d0 + g_b0f8d0) / g_b0f878);
+double g_b0f8a0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0f8d0 + g_b0f8d0), g_b0f878));
 
 // 0xb0f8c4 = ftol(((double)([0xb0f8d0] * 4) + 0.5))
 // gamemd 0x727f30
-int g_b0f8c4 = FPU::Ftol(static_cast<double>(g_b0f8d0 * 4) + 0x1p-1);
+int g_b0f8c4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0f8d0 * 4), 0x1p-1));
 
 // 0xb0f8f8 = Math::sqrt(131072.0)
 // gamemd 0x7287f0
@@ -6330,27 +6330,27 @@ double g_b0f8f8 = Math::sqrt(0x1p+17);
 
 // 0xb0f948 = ([0xb0f8f8] / 60.0)
 // gamemd 0x728820
-double g_b0f948 = g_b0f8f8 / 0x1.ep+5;
+double g_b0f948 = FPU::Chop_Divide(g_b0f8f8, 0x1.ep+5);
 
 // 0xb0f930 = (1.0 / [0xb0f948])
 // gamemd 0x728840
-double g_b0f930 = 0x1p+0 / g_b0f948;
+double g_b0f930 = FPU::Chop_Divide(0x1p+0, g_b0f948);
 
 // 0xb0f950 = ftol(((Math::tan(([0xb0f8d8]=1.5707963267948966 - [0xb0f900]=1.0471975511965976)) * [0xb0f8f8]) * 0.5))
 // gamemd 0x7288c0
-int g_b0f950 = FPU::Ftol((Math::tan(g_b0f8d8 - g_b0f900) * g_b0f8f8) * 0x1p-1);
+int g_b0f950 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0f8d8, g_b0f900)), g_b0f8f8), 0x1p-1));
 
 // 0xb0f908 = Math::atan(((double)[0xb0f950] * 0.00390625))
 // gamemd 0x728900
-double g_b0f908 = Math::atan(static_cast<double>(g_b0f950) * 0x1p-8);
+double g_b0f908 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0f950), 0x1p-8));
 
 // 0xb0f920 = Math::atan(((double)([0xb0f950] + [0xb0f950]) / [0xb0f8f8]))
 // gamemd 0x728930
-double g_b0f920 = Math::atan(static_cast<double>(g_b0f950 + g_b0f950) / g_b0f8f8);
+double g_b0f920 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0f950 + g_b0f950), g_b0f8f8));
 
 // 0xb0f944 = ftol(((double)([0xb0f950] * 4) + 0.5))
 // gamemd 0x728960
-int g_b0f944 = FPU::Ftol(static_cast<double>(g_b0f950 * 4) + 0x1p-1);
+int g_b0f944 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0f950 * 4), 0x1p-1));
 
 // 0xb0f978 = Math::sqrt(131072.0)
 // gamemd 0x72a250
@@ -6358,27 +6358,27 @@ double g_b0f978 = Math::sqrt(0x1p+17);
 
 // 0xb0f9c8 = ([0xb0f978] / 60.0)
 // gamemd 0x72a280
-double g_b0f9c8 = g_b0f978 / 0x1.ep+5;
+double g_b0f9c8 = FPU::Chop_Divide(g_b0f978, 0x1.ep+5);
 
 // 0xb0f9b0 = (1.0 / [0xb0f9c8])
 // gamemd 0x72a2a0
-double g_b0f9b0 = 0x1p+0 / g_b0f9c8;
+double g_b0f9b0 = FPU::Chop_Divide(0x1p+0, g_b0f9c8);
 
 // 0xb0f9d0 = ftol(((Math::tan(([0xb0f958]=1.5707963267948966 - [0xb0f980]=1.0471975511965976)) * [0xb0f978]) * 0.5))
 // gamemd 0x72a320
-int g_b0f9d0 = FPU::Ftol((Math::tan(g_b0f958 - g_b0f980) * g_b0f978) * 0x1p-1);
+int g_b0f9d0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0f958, g_b0f980)), g_b0f978), 0x1p-1));
 
 // 0xb0f988 = Math::atan(((double)[0xb0f9d0] * 0.00390625))
 // gamemd 0x72a360
-double g_b0f988 = Math::atan(static_cast<double>(g_b0f9d0) * 0x1p-8);
+double g_b0f988 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0f9d0), 0x1p-8));
 
 // 0xb0f9a0 = Math::atan(((double)([0xb0f9d0] + [0xb0f9d0]) / [0xb0f978]))
 // gamemd 0x72a390
-double g_b0f9a0 = Math::atan(static_cast<double>(g_b0f9d0 + g_b0f9d0) / g_b0f978);
+double g_b0f9a0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0f9d0 + g_b0f9d0), g_b0f978));
 
 // 0xb0f9c4 = ftol(((double)([0xb0f9d0] * 4) + 0.5))
 // gamemd 0x72a3c0
-int g_b0f9c4 = FPU::Ftol(static_cast<double>(g_b0f9d0 * 4) + 0x1p-1);
+int g_b0f9c4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0f9d0 * 4), 0x1p-1));
 
 // 0xb0fa28 = Math::sqrt(131072.0)
 // gamemd 0x72a6b0
@@ -6386,27 +6386,27 @@ double g_b0fa28 = Math::sqrt(0x1p+17);
 
 // 0xb0fb40 = ([0xb0fa28] / 60.0)
 // gamemd 0x72a6e0
-double g_b0fb40 = g_b0fa28 / 0x1.ep+5;
+double g_b0fb40 = FPU::Chop_Divide(g_b0fa28, 0x1.ep+5);
 
 // 0xb0faf0 = (1.0 / [0xb0fb40])
 // gamemd 0x72a700
-double g_b0faf0 = 0x1p+0 / g_b0fb40;
+double g_b0faf0 = FPU::Chop_Divide(0x1p+0, g_b0fb40);
 
 // 0xb0fb58 = ftol(((Math::tan(([0xb0f9f0]=1.5707963267948966 - [0xb0fa40]=1.0471975511965976)) * [0xb0fa28]) * 0.5))
 // gamemd 0x72a780
-int g_b0fb58 = FPU::Ftol((Math::tan(g_b0f9f0 - g_b0fa40) * g_b0fa28) * 0x1p-1);
+int g_b0fb58 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0f9f0, g_b0fa40)), g_b0fa28), 0x1p-1));
 
 // 0xb0fa58 = Math::atan(((double)[0xb0fb58] * 0.00390625))
 // gamemd 0x72a7c0
-double g_b0fa58 = Math::atan(static_cast<double>(g_b0fb58) * 0x1p-8);
+double g_b0fa58 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0fb58), 0x1p-8));
 
 // 0xb0fab0 = Math::atan(((double)([0xb0fb58] + [0xb0fb58]) / [0xb0fa28]))
 // gamemd 0x72a7f0
-double g_b0fab0 = Math::atan(static_cast<double>(g_b0fb58 + g_b0fb58) / g_b0fa28);
+double g_b0fab0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0fb58 + g_b0fb58), g_b0fa28));
 
 // 0xb0fb38 = ftol(((double)([0xb0fb58] * 4) + 0.5))
 // gamemd 0x72a820
-int g_b0fb38 = FPU::Ftol(static_cast<double>(g_b0fb58 * 4) + 0x1p-1);
+int g_b0fb38 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0fb58 * 4), 0x1p-1));
 
 // 0xb0fdf8 = Math::sqrt(131072.0)
 // gamemd 0x730780
@@ -6414,27 +6414,27 @@ double g_b0fdf8 = Math::sqrt(0x1p+17);
 
 // 0xb0fe48 = ([0xb0fdf8] / 60.0)
 // gamemd 0x7307b0
-double g_b0fe48 = g_b0fdf8 / 0x1.ep+5;
+double g_b0fe48 = FPU::Chop_Divide(g_b0fdf8, 0x1.ep+5);
 
 // 0xb0fe30 = (1.0 / [0xb0fe48])
 // gamemd 0x7307d0
-double g_b0fe30 = 0x1p+0 / g_b0fe48;
+double g_b0fe30 = FPU::Chop_Divide(0x1p+0, g_b0fe48);
 
 // 0xb0fe50 = ftol(((Math::tan(([0xb0fdd8]=1.5707963267948966 - [0xb0fe00]=1.0471975511965976)) * [0xb0fdf8]) * 0.5))
 // gamemd 0x730850
-int g_b0fe50 = FPU::Ftol((Math::tan(g_b0fdd8 - g_b0fe00) * g_b0fdf8) * 0x1p-1);
+int g_b0fe50 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0fdd8, g_b0fe00)), g_b0fdf8), 0x1p-1));
 
 // 0xb0fe08 = Math::atan(((double)[0xb0fe50] * 0.00390625))
 // gamemd 0x730890
-double g_b0fe08 = Math::atan(static_cast<double>(g_b0fe50) * 0x1p-8);
+double g_b0fe08 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b0fe50), 0x1p-8));
 
 // 0xb0fe20 = Math::atan(((double)([0xb0fe50] + [0xb0fe50]) / [0xb0fdf8]))
 // gamemd 0x7308c0
-double g_b0fe20 = Math::atan(static_cast<double>(g_b0fe50 + g_b0fe50) / g_b0fdf8);
+double g_b0fe20 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b0fe50 + g_b0fe50), g_b0fdf8));
 
 // 0xb0fe44 = ftol(((double)([0xb0fe50] * 4) + 0.5))
 // gamemd 0x7308f0
-int g_b0fe44 = FPU::Ftol(static_cast<double>(g_b0fe50 * 4) + 0x1p-1);
+int g_b0fe44 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b0fe50 * 4), 0x1p-1));
 
 // 0xb11e98 = Math::sqrt(131072.0)
 // gamemd 0x734430
@@ -6442,27 +6442,27 @@ double g_b11e98 = Math::sqrt(0x1p+17);
 
 // 0xb1cf50 = ([0xb11e98] / 60.0)
 // gamemd 0x734460
-double g_b1cf50 = g_b11e98 / 0x1.ep+5;
+double g_b1cf50 = FPU::Chop_Divide(g_b11e98, 0x1.ep+5);
 
 // 0xb1cf38 = (1.0 / [0xb1cf50])
 // gamemd 0x734480
-double g_b1cf38 = 0x1p+0 / g_b1cf50;
+double g_b1cf38 = FPU::Chop_Divide(0x1p+0, g_b1cf50);
 
 // 0xb1cf5c = ftol(((Math::tan(([0xb0fe78]=1.5707963267948966 - [0xb12ea0]=1.0471975511965976)) * [0xb11e98]) * 0.5))
 // gamemd 0x734500
-int g_b1cf5c = FPU::Ftol((Math::tan(g_b0fe78 - g_b12ea0) * g_b11e98) * 0x1p-1);
+int g_b1cf5c = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b0fe78, g_b12ea0)), g_b11e98), 0x1p-1));
 
 // 0xb13ea8 = Math::atan(((double)[0xb1cf5c] * 0.00390625))
 // gamemd 0x734540
-double g_b13ea8 = Math::atan(static_cast<double>(g_b1cf5c) * 0x1p-8);
+double g_b13ea8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b1cf5c), 0x1p-8));
 
 // 0xb1bf28 = Math::atan(((double)([0xb1cf5c] + [0xb1cf5c]) / [0xb11e98]))
 // gamemd 0x734570
-double g_b1bf28 = Math::atan(static_cast<double>(g_b1cf5c + g_b1cf5c) / g_b11e98);
+double g_b1bf28 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b1cf5c + g_b1cf5c), g_b11e98));
 
 // 0xb1cf4c = ftol(((double)([0xb1cf5c] * 4) + 0.5))
 // gamemd 0x7345a0
-int g_b1cf4c = FPU::Ftol(static_cast<double>(g_b1cf5c * 4) + 0x1p-1);
+int g_b1cf4c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b1cf5c * 4), 0x1p-1));
 
 // 0xb1cfd0 = Math::sqrt(131072.0)
 // gamemd 0x735180
@@ -6470,27 +6470,27 @@ double g_b1cfd0 = Math::sqrt(0x1p+17);
 
 // 0xb1d0b0 = ([0xb1cfd0] / 60.0)
 // gamemd 0x7351b0
-double g_b1d0b0 = g_b1cfd0 / 0x1.ep+5;
+double g_b1d0b0 = FPU::Chop_Divide(g_b1cfd0, 0x1.ep+5);
 
 // 0xb1d008 = (1.0 / [0xb1d0b0])
 // gamemd 0x7351d0
-double g_b1d008 = 0x1p+0 / g_b1d0b0;
+double g_b1d008 = FPU::Chop_Divide(0x1p+0, g_b1d0b0);
 
 // 0xb1d0b8 = ftol(((Math::tan(([0xb1cfa0]=1.5707963267948966 - [0xb1cfd8]=1.0471975511965976)) * [0xb1cfd0]) * 0.5))
 // gamemd 0x735250
-int g_b1d0b8 = FPU::Ftol((Math::tan(g_b1cfa0 - g_b1cfd8) * g_b1cfd0) * 0x1p-1);
+int g_b1d0b8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b1cfa0, g_b1cfd8)), g_b1cfd0), 0x1p-1));
 
 // 0xb1cfe0 = Math::atan(((double)[0xb1d0b8] * 0.00390625))
 // gamemd 0x735290
-double g_b1cfe0 = Math::atan(static_cast<double>(g_b1d0b8) * 0x1p-8);
+double g_b1cfe0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b1d0b8), 0x1p-8));
 
 // 0xb1cff8 = Math::atan(((double)([0xb1d0b8] + [0xb1d0b8]) / [0xb1cfd0]))
 // gamemd 0x7352c0
-double g_b1cff8 = Math::atan(static_cast<double>(g_b1d0b8 + g_b1d0b8) / g_b1cfd0);
+double g_b1cff8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b1d0b8 + g_b1d0b8), g_b1cfd0));
 
 // 0xb1d0ac = ftol(((double)([0xb1d0b8] * 4) + 0.5))
 // gamemd 0x7352f0
-int g_b1d0ac = FPU::Ftol(static_cast<double>(g_b1d0b8 * 4) + 0x1p-1);
+int g_b1d0ac = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b1d0b8 * 4), 0x1p-1));
 
 // 0xb1d0e0 = Math::sqrt(131072.0)
 // gamemd 0x746ee0
@@ -6498,27 +6498,27 @@ double g_b1d0e0 = Math::sqrt(0x1p+17);
 
 // 0xb1d130 = ([0xb1d0e0] / 60.0)
 // gamemd 0x746f10
-double g_b1d130 = g_b1d0e0 / 0x1.ep+5;
+double g_b1d130 = FPU::Chop_Divide(g_b1d0e0, 0x1.ep+5);
 
 // 0xb1d118 = (1.0 / [0xb1d130])
 // gamemd 0x746f30
-double g_b1d118 = 0x1p+0 / g_b1d130;
+double g_b1d118 = FPU::Chop_Divide(0x1p+0, g_b1d130);
 
 // 0xb1d138 = ftol(((Math::tan(([0xb1d0c0]=1.5707963267948966 - [0xb1d0e8]=1.0471975511965976)) * [0xb1d0e0]) * 0.5))
 // gamemd 0x746fb0
-int g_b1d138 = FPU::Ftol((Math::tan(g_b1d0c0 - g_b1d0e8) * g_b1d0e0) * 0x1p-1);
+int g_b1d138 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b1d0c0, g_b1d0e8)), g_b1d0e0), 0x1p-1));
 
 // 0xb1d0f0 = Math::atan(((double)[0xb1d138] * 0.00390625))
 // gamemd 0x746ff0
-double g_b1d0f0 = Math::atan(static_cast<double>(g_b1d138) * 0x1p-8);
+double g_b1d0f0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b1d138), 0x1p-8));
 
 // 0xb1d108 = Math::atan(((double)([0xb1d138] + [0xb1d138]) / [0xb1d0e0]))
 // gamemd 0x747020
-double g_b1d108 = Math::atan(static_cast<double>(g_b1d138 + g_b1d138) / g_b1d0e0);
+double g_b1d108 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b1d138 + g_b1d138), g_b1d0e0));
 
 // 0xb1d12c = ftol(((double)([0xb1d138] * 4) + 0.5))
 // gamemd 0x747050
-int g_b1d12c = FPU::Ftol(static_cast<double>(g_b1d138 * 4) + 0x1p-1);
+int g_b1d12c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b1d138 * 4), 0x1p-1));
 
 // 0xb1d170 = Math::sqrt(131072.0)
 // gamemd 0x7491a0
@@ -6526,27 +6526,27 @@ double g_b1d170 = Math::sqrt(0x1p+17);
 
 // 0xb1d1c0 = ([0xb1d170] / 60.0)
 // gamemd 0x7491d0
-double g_b1d1c0 = g_b1d170 / 0x1.ep+5;
+double g_b1d1c0 = FPU::Chop_Divide(g_b1d170, 0x1.ep+5);
 
 // 0xb1d1a8 = (1.0 / [0xb1d1c0])
 // gamemd 0x7491f0
-double g_b1d1a8 = 0x1p+0 / g_b1d1c0;
+double g_b1d1a8 = FPU::Chop_Divide(0x1p+0, g_b1d1c0);
 
 // 0xb1d1c8 = ftol(((Math::tan(([0xb1d150]=1.5707963267948966 - [0xb1d178]=1.0471975511965976)) * [0xb1d170]) * 0.5))
 // gamemd 0x749270
-int g_b1d1c8 = FPU::Ftol((Math::tan(g_b1d150 - g_b1d178) * g_b1d170) * 0x1p-1);
+int g_b1d1c8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b1d150, g_b1d178)), g_b1d170), 0x1p-1));
 
 // 0xb1d180 = Math::atan(((double)[0xb1d1c8] * 0.00390625))
 // gamemd 0x7492b0
-double g_b1d180 = Math::atan(static_cast<double>(g_b1d1c8) * 0x1p-8);
+double g_b1d180 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b1d1c8), 0x1p-8));
 
 // 0xb1d198 = Math::atan(((double)([0xb1d1c8] + [0xb1d1c8]) / [0xb1d170]))
 // gamemd 0x7492e0
-double g_b1d198 = Math::atan(static_cast<double>(g_b1d1c8 + g_b1d1c8) / g_b1d170);
+double g_b1d198 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b1d1c8 + g_b1d1c8), g_b1d170));
 
 // 0xb1d1bc = ftol(((double)([0xb1d1c8] * 4) + 0.5))
 // gamemd 0x749310
-int g_b1d1bc = FPU::Ftol(static_cast<double>(g_b1d1c8 * 4) + 0x1p-1);
+int g_b1d1bc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b1d1c8 * 4), 0x1p-1));
 
 // 0xb1d1f0 = Math::sqrt(131072.0)
 // gamemd 0x74ab70
@@ -6554,27 +6554,27 @@ double g_b1d1f0 = Math::sqrt(0x1p+17);
 
 // 0xb1d240 = ([0xb1d1f0] / 60.0)
 // gamemd 0x74aba0
-double g_b1d240 = g_b1d1f0 / 0x1.ep+5;
+double g_b1d240 = FPU::Chop_Divide(g_b1d1f0, 0x1.ep+5);
 
 // 0xb1d228 = (1.0 / [0xb1d240])
 // gamemd 0x74abc0
-double g_b1d228 = 0x1p+0 / g_b1d240;
+double g_b1d228 = FPU::Chop_Divide(0x1p+0, g_b1d240);
 
 // 0xb1d248 = ftol(((Math::tan(([0xb1d1d0]=1.5707963267948966 - [0xb1d1f8]=1.0471975511965976)) * [0xb1d1f0]) * 0.5))
 // gamemd 0x74ac40
-int g_b1d248 = FPU::Ftol((Math::tan(g_b1d1d0 - g_b1d1f8) * g_b1d1f0) * 0x1p-1);
+int g_b1d248 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b1d1d0, g_b1d1f8)), g_b1d1f0), 0x1p-1));
 
 // 0xb1d200 = Math::atan(((double)[0xb1d248] * 0.00390625))
 // gamemd 0x74ac80
-double g_b1d200 = Math::atan(static_cast<double>(g_b1d248) * 0x1p-8);
+double g_b1d200 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b1d248), 0x1p-8));
 
 // 0xb1d218 = Math::atan(((double)([0xb1d248] + [0xb1d248]) / [0xb1d1f0]))
 // gamemd 0x74acb0
-double g_b1d218 = Math::atan(static_cast<double>(g_b1d248 + g_b1d248) / g_b1d1f0);
+double g_b1d218 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b1d248 + g_b1d248), g_b1d1f0));
 
 // 0xb1d23c = ftol(((double)([0xb1d248] * 4) + 0.5))
 // gamemd 0x74ace0
-int g_b1d23c = FPU::Ftol(static_cast<double>(g_b1d248 * 4) + 0x1p-1);
+int g_b1d23c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b1d248 * 4), 0x1p-1));
 
 // 0xb1d278 = Math::sqrt(131072.0)
 // gamemd 0x74c190
@@ -6582,27 +6582,27 @@ double g_b1d278 = Math::sqrt(0x1p+17);
 
 // 0xb1d2e0 = ([0xb1d278] / 60.0)
 // gamemd 0x74c1c0
-double g_b1d2e0 = g_b1d278 / 0x1.ep+5;
+double g_b1d2e0 = FPU::Chop_Divide(g_b1d278, 0x1.ep+5);
 
 // 0xb1d2c8 = (1.0 / [0xb1d2e0])
 // gamemd 0x74c1e0
-double g_b1d2c8 = 0x1p+0 / g_b1d2e0;
+double g_b1d2c8 = FPU::Chop_Divide(0x1p+0, g_b1d2e0);
 
 // 0xb1d2e8 = ftol(((Math::tan(([0xb1d258]=1.5707963267948966 - [0xb1d280]=1.0471975511965976)) * [0xb1d278]) * 0.5))
 // gamemd 0x74c260
-int g_b1d2e8 = FPU::Ftol((Math::tan(g_b1d258 - g_b1d280) * g_b1d278) * 0x1p-1);
+int g_b1d2e8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b1d258, g_b1d280)), g_b1d278), 0x1p-1));
 
 // 0xb1d288 = Math::atan(((double)[0xb1d2e8] * 0.00390625))
 // gamemd 0x74c2a0
-double g_b1d288 = Math::atan(static_cast<double>(g_b1d2e8) * 0x1p-8);
+double g_b1d288 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b1d2e8), 0x1p-8));
 
 // 0xb1d2b8 = Math::atan(((double)([0xb1d2e8] + [0xb1d2e8]) / [0xb1d278]))
 // gamemd 0x74c2d0
-double g_b1d2b8 = Math::atan(static_cast<double>(g_b1d2e8 + g_b1d2e8) / g_b1d278);
+double g_b1d2b8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b1d2e8 + g_b1d2e8), g_b1d278));
 
 // 0xb1d2dc = ftol(((double)([0xb1d2e8] * 4) + 0.5))
 // gamemd 0x74c300
-int g_b1d2dc = FPU::Ftol(static_cast<double>(g_b1d2e8 * 4) + 0x1p-1);
+int g_b1d2dc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b1d2e8 * 4), 0x1p-1));
 
 // 0xb1d318 = Math::sqrt(131072.0)
 // gamemd 0x750110
@@ -6610,27 +6610,27 @@ double g_b1d318 = Math::sqrt(0x1p+17);
 
 // 0xb1d398 = ([0xb1d318] / 60.0)
 // gamemd 0x750140
-double g_b1d398 = g_b1d318 / 0x1.ep+5;
+double g_b1d398 = FPU::Chop_Divide(g_b1d318, 0x1.ep+5);
 
 // 0xb1d360 = (1.0 / [0xb1d398])
 // gamemd 0x750160
-double g_b1d360 = 0x1p+0 / g_b1d398;
+double g_b1d360 = FPU::Chop_Divide(0x1p+0, g_b1d398);
 
 // 0xb1d3a0 = ftol(((Math::tan(([0xb1d2f8]=1.5707963267948966 - [0xb1d330]=1.0471975511965976)) * [0xb1d318]) * 0.5))
 // gamemd 0x7501e0
-int g_b1d3a0 = FPU::Ftol((Math::tan(g_b1d2f8 - g_b1d330) * g_b1d318) * 0x1p-1);
+int g_b1d3a0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b1d2f8, g_b1d330)), g_b1d318), 0x1p-1));
 
 // 0xb1d338 = Math::atan(((double)[0xb1d3a0] * 0.00390625))
 // gamemd 0x750220
-double g_b1d338 = Math::atan(static_cast<double>(g_b1d3a0) * 0x1p-8);
+double g_b1d338 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b1d3a0), 0x1p-8));
 
 // 0xb1d350 = Math::atan(((double)([0xb1d3a0] + [0xb1d3a0]) / [0xb1d318]))
 // gamemd 0x750250
-double g_b1d350 = Math::atan(static_cast<double>(g_b1d3a0 + g_b1d3a0) / g_b1d318);
+double g_b1d350 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b1d3a0 + g_b1d3a0), g_b1d318));
 
 // 0xb1d390 = ftol(((double)([0xb1d3a0] * 4) + 0.5))
 // gamemd 0x750280
-int g_b1d390 = FPU::Ftol(static_cast<double>(g_b1d3a0 * 4) + 0x1p-1);
+int g_b1d390 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b1d3a0 * 4), 0x1p-1));
 
 // 0xb1d378 VocClass::Array: DynamicVectorClass<VocClass *>()
 // gamemd 0x750300
@@ -6643,27 +6643,27 @@ double g_b1d3e8 = Math::sqrt(0x1p+17);
 
 // 0xb1d490 = ([0xb1d3e8] / 60.0)
 // gamemd 0x752050
-double g_b1d490 = g_b1d3e8 / 0x1.ep+5;
+double g_b1d490 = FPU::Chop_Divide(g_b1d3e8, 0x1.ep+5);
 
 // 0xb1d438 = (1.0 / [0xb1d490])
 // gamemd 0x752070
-double g_b1d438 = 0x1p+0 / g_b1d490;
+double g_b1d438 = FPU::Chop_Divide(0x1p+0, g_b1d490);
 
 // 0xb1d498 = ftol(((Math::tan(([0xb1d3c0]=1.5707963267948966 - [0xb1d400]=1.0471975511965976)) * [0xb1d3e8]) * 0.5))
 // gamemd 0x7520f0
-int g_b1d498 = FPU::Ftol((Math::tan(g_b1d3c0 - g_b1d400) * g_b1d3e8) * 0x1p-1);
+int g_b1d498 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b1d3c0, g_b1d400)), g_b1d3e8), 0x1p-1));
 
 // 0xb1d408 = Math::atan(((double)[0xb1d498] * 0.00390625))
 // gamemd 0x752130
-double g_b1d408 = Math::atan(static_cast<double>(g_b1d498) * 0x1p-8);
+double g_b1d408 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b1d498), 0x1p-8));
 
 // 0xb1d420 = Math::atan(((double)([0xb1d498] + [0xb1d498]) / [0xb1d3e8]))
 // gamemd 0x752160
-double g_b1d420 = Math::atan(static_cast<double>(g_b1d498 + g_b1d498) / g_b1d3e8);
+double g_b1d420 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b1d498 + g_b1d498), g_b1d3e8));
 
 // 0xb1d488 = ftol(((double)([0xb1d498] * 4) + 0.5))
 // gamemd 0x752190
-int g_b1d488 = FPU::Ftol(static_cast<double>(g_b1d498 * 4) + 0x1p-1);
+int g_b1d488 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b1d498 * 4), 0x1p-1));
 
 // 0xb43ef8 = Math::sqrt(131072.0)
 // gamemd 0x754910
@@ -6671,27 +6671,27 @@ double g_b43ef8 = Math::sqrt(0x1p+17);
 
 // 0xb45180 = ([0xb43ef8] / 60.0)
 // gamemd 0x754940
-double g_b45180 = g_b43ef8 / 0x1.ep+5;
+double g_b45180 = FPU::Chop_Divide(g_b43ef8, 0x1.ep+5);
 
 // 0xb450a0 = (1.0 / [0xb45180])
 // gamemd 0x754960
-double g_b450a0 = 0x1p+0 / g_b45180;
+double g_b450a0 = FPU::Chop_Divide(0x1p+0, g_b45180);
 
 // 0xb45578 = ftol(((Math::tan(([0xb43ed8]=1.5707963267948966 - [0xb43f00]=1.0471975511965976)) * [0xb43ef8]) * 0.5))
 // gamemd 0x7549e0
-int g_b45578 = FPU::Ftol((Math::tan(g_b43ed8 - g_b43f00) * g_b43ef8) * 0x1p-1);
+int g_b45578 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b43ed8, g_b43f00)), g_b43ef8), 0x1p-1));
 
 // 0xb43f08 = Math::atan(((double)[0xb45578] * 0.00390625))
 // gamemd 0x754a20
-double g_b43f08 = Math::atan(static_cast<double>(g_b45578) * 0x1p-8);
+double g_b43f08 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b45578), 0x1p-8));
 
 // 0xb44310 = Math::atan(((double)([0xb45578] + [0xb45578]) / [0xb43ef8]))
 // gamemd 0x754a50
-double g_b44310 = Math::atan(static_cast<double>(g_b45578 + g_b45578) / g_b43ef8);
+double g_b44310 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b45578 + g_b45578), g_b43ef8));
 
 // 0xb45178 = ftol(((double)([0xb45578] * 4) + 0.5))
 // gamemd 0x754a80
-int g_b45178 = FPU::Ftol(static_cast<double>(g_b45578 * 4) + 0x1p-1);
+int g_b45178 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b45578 * 4), 0x1p-1));
 
 // 0xb45b30 = Math::sqrt(131072.0)
 // gamemd 0x758f90
@@ -6699,27 +6699,27 @@ double g_b45b30 = Math::sqrt(0x1p+17);
 
 // 0xb45b98 = ([0xb45b30] / 60.0)
 // gamemd 0x758fc0
-double g_b45b98 = g_b45b30 / 0x1.ep+5;
+double g_b45b98 = FPU::Chop_Divide(g_b45b30, 0x1.ep+5);
 
 // 0xb45b80 = (1.0 / [0xb45b98])
 // gamemd 0x758fe0
-double g_b45b80 = 0x1p+0 / g_b45b98;
+double g_b45b80 = FPU::Chop_Divide(0x1p+0, g_b45b98);
 
 // 0xb45ba0 = ftol(((Math::tan(([0xb45b10]=1.5707963267948966 - [0xb45b38]=1.0471975511965976)) * [0xb45b30]) * 0.5))
 // gamemd 0x759060
-int g_b45ba0 = FPU::Ftol((Math::tan(g_b45b10 - g_b45b38) * g_b45b30) * 0x1p-1);
+int g_b45ba0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b45b10, g_b45b38)), g_b45b30), 0x1p-1));
 
 // 0xb45b40 = Math::atan(((double)[0xb45ba0] * 0.00390625))
 // gamemd 0x7590a0
-double g_b45b40 = Math::atan(static_cast<double>(g_b45ba0) * 0x1p-8);
+double g_b45b40 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b45ba0), 0x1p-8));
 
 // 0xb45b70 = Math::atan(((double)([0xb45ba0] + [0xb45ba0]) / [0xb45b30]))
 // gamemd 0x7590d0
-double g_b45b70 = Math::atan(static_cast<double>(g_b45ba0 + g_b45ba0) / g_b45b30);
+double g_b45b70 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b45ba0 + g_b45ba0), g_b45b30));
 
 // 0xb45b94 = ftol(((double)([0xb45ba0] * 4) + 0.5))
 // gamemd 0x759100
-int g_b45b94 = FPU::Ftol(static_cast<double>(g_b45ba0 * 4) + 0x1p-1);
+int g_b45b94 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b45ba0 * 4), 0x1p-1));
 
 // 0xb45b58: DynamicVectorClass<MovieHandle *>()
 // gamemd 0x759180
@@ -6732,27 +6732,27 @@ double g_b45bd0 = Math::sqrt(0x1p+17);
 
 // 0xb45c20 = ([0xb45bd0] / 60.0)
 // gamemd 0x75a8d0
-double g_b45c20 = g_b45bd0 / 0x1.ep+5;
+double g_b45c20 = FPU::Chop_Divide(g_b45bd0, 0x1.ep+5);
 
 // 0xb45c08 = (1.0 / [0xb45c20])
 // gamemd 0x75a8f0
-double g_b45c08 = 0x1p+0 / g_b45c20;
+double g_b45c08 = FPU::Chop_Divide(0x1p+0, g_b45c20);
 
 // 0xb45c28 = ftol(((Math::tan(([0xb45bb0]=1.5707963267948966 - [0xb45bd8]=1.0471975511965976)) * [0xb45bd0]) * 0.5))
 // gamemd 0x75a970
-int g_b45c28 = FPU::Ftol((Math::tan(g_b45bb0 - g_b45bd8) * g_b45bd0) * 0x1p-1);
+int g_b45c28 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b45bb0, g_b45bd8)), g_b45bd0), 0x1p-1));
 
 // 0xb45be0 = Math::atan(((double)[0xb45c28] * 0.00390625))
 // gamemd 0x75a9b0
-double g_b45be0 = Math::atan(static_cast<double>(g_b45c28) * 0x1p-8);
+double g_b45be0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b45c28), 0x1p-8));
 
 // 0xb45bf8 = Math::atan(((double)([0xb45c28] + [0xb45c28]) / [0xb45bd0]))
 // gamemd 0x75a9e0
-double g_b45bf8 = Math::atan(static_cast<double>(g_b45c28 + g_b45c28) / g_b45bd0);
+double g_b45bf8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b45c28 + g_b45c28), g_b45bd0));
 
 // 0xb45c1c = ftol(((double)([0xb45c28] * 4) + 0.5))
 // gamemd 0x75aa10
-int g_b45c1c = FPU::Ftol(static_cast<double>(g_b45c28 * 4) + 0x1p-1);
+int g_b45c1c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b45c28 * 4), 0x1p-1));
 
 // 0xb45c40 = Math::sqrt(131072.0)
 // gamemd 0x75cc90
@@ -6760,27 +6760,27 @@ double g_b45c40 = Math::sqrt(0x1p+17);
 
 // 0xb45c90 = ([0xb45c40] / 60.0)
 // gamemd 0x75ccc0
-double g_b45c90 = g_b45c40 / 0x1.ep+5;
+double g_b45c90 = FPU::Chop_Divide(g_b45c40, 0x1.ep+5);
 
 // 0xb45c78 = (1.0 / [0xb45c90])
 // gamemd 0x75cce0
-double g_b45c78 = 0x1p+0 / g_b45c90;
+double g_b45c78 = FPU::Chop_Divide(0x1p+0, g_b45c90);
 
 // 0xb45c98 = ftol(((Math::tan(([0xb45c30]=1.5707963267948966 - [0xb45c48]=1.0471975511965976)) * [0xb45c40]) * 0.5))
 // gamemd 0x75cd60
-int g_b45c98 = FPU::Ftol((Math::tan(g_b45c30 - g_b45c48) * g_b45c40) * 0x1p-1);
+int g_b45c98 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b45c30, g_b45c48)), g_b45c40), 0x1p-1));
 
 // 0xb45c50 = Math::atan(((double)[0xb45c98] * 0.00390625))
 // gamemd 0x75cda0
-double g_b45c50 = Math::atan(static_cast<double>(g_b45c98) * 0x1p-8);
+double g_b45c50 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b45c98), 0x1p-8));
 
 // 0xb45c68 = Math::atan(((double)([0xb45c98] + [0xb45c98]) / [0xb45c40]))
 // gamemd 0x75cdd0
-double g_b45c68 = Math::atan(static_cast<double>(g_b45c98 + g_b45c98) / g_b45c40);
+double g_b45c68 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b45c98 + g_b45c98), g_b45c40));
 
 // 0xb45c8c = ftol(((double)([0xb45c98] * 4) + 0.5))
 // gamemd 0x75ce00
-int g_b45c8c = FPU::Ftol(static_cast<double>(g_b45c98 * 4) + 0x1p-1);
+int g_b45c8c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b45c98 * 4), 0x1p-1));
 
 // 0xb45d80 = Math::sqrt(131072.0)
 // gamemd 0x75e740
@@ -6788,27 +6788,27 @@ double g_b45d80 = Math::sqrt(0x1p+17);
 
 // 0xb725c0 = ([0xb45d80] / 60.0)
 // gamemd 0x75e770
-double g_b725c0 = g_b45d80 / 0x1.ep+5;
+double g_b725c0 = FPU::Chop_Divide(g_b45d80, 0x1.ep+5);
 
 // 0xb46688 = (1.0 / [0xb725c0])
 // gamemd 0x75e790
-double g_b46688 = 0x1p+0 / g_b725c0;
+double g_b46688 = FPU::Chop_Divide(0x1p+0, g_b725c0);
 
 // 0xb725c8 = ftol(((Math::tan(([0xb45d60]=1.5707963267948966 - [0xb45d90]=1.0471975511965976)) * [0xb45d80]) * 0.5))
 // gamemd 0x75e810
-int g_b725c8 = FPU::Ftol((Math::tan(g_b45d60 - g_b45d90) * g_b45d80) * 0x1p-1);
+int g_b725c8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b45d60, g_b45d90)), g_b45d80), 0x1p-1));
 
 // 0xb45d98 = Math::atan(((double)[0xb725c8] * 0.00390625))
 // gamemd 0x75e850
-double g_b45d98 = Math::atan(static_cast<double>(g_b725c8) * 0x1p-8);
+double g_b45d98 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b725c8), 0x1p-8));
 
 // 0xb46640 = Math::atan(((double)([0xb725c8] + [0xb725c8]) / [0xb45d80]))
 // gamemd 0x75e880
-double g_b46640 = Math::atan(static_cast<double>(g_b725c8 + g_b725c8) / g_b45d80);
+double g_b46640 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b725c8 + g_b725c8), g_b45d80));
 
 // 0xb725bc = ftol(((double)([0xb725c8] * 4) + 0.5))
 // gamemd 0x75e8b0
-int g_b725bc = FPU::Ftol(static_cast<double>(g_b725c8 * 4) + 0x1p-1);
+int g_b725bc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b725c8 * 4), 0x1p-1));
 
 // 0xb725f0 = Math::sqrt(131072.0)
 // gamemd 0x763380
@@ -6816,27 +6816,27 @@ double g_b725f0 = Math::sqrt(0x1p+17);
 
 // 0xb72660 = ([0xb725f0] / 60.0)
 // gamemd 0x7633b0
-double g_b72660 = g_b725f0 / 0x1.ep+5;
+double g_b72660 = FPU::Chop_Divide(g_b725f0, 0x1.ep+5);
 
 // 0xb72640 = (1.0 / [0xb72660])
 // gamemd 0x7633d0
-double g_b72640 = 0x1p+0 / g_b72660;
+double g_b72640 = FPU::Chop_Divide(0x1p+0, g_b72660);
 
 // 0xb72668 = ftol(((Math::tan(([0xb725d0]=1.5707963267948966 - [0xb725f8]=1.0471975511965976)) * [0xb725f0]) * 0.5))
 // gamemd 0x763450
-int g_b72668 = FPU::Ftol((Math::tan(g_b725d0 - g_b725f8) * g_b725f0) * 0x1p-1);
+int g_b72668 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b725d0, g_b725f8)), g_b725f0), 0x1p-1));
 
 // 0xb72600 = Math::atan(((double)[0xb72668] * 0.00390625))
 // gamemd 0x763490
-double g_b72600 = Math::atan(static_cast<double>(g_b72668) * 0x1p-8);
+double g_b72600 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b72668), 0x1p-8));
 
 // 0xb72630 = Math::atan(((double)([0xb72668] + [0xb72668]) / [0xb725f0]))
 // gamemd 0x7634c0
-double g_b72630 = Math::atan(static_cast<double>(g_b72668 + g_b72668) / g_b725f0);
+double g_b72630 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b72668 + g_b72668), g_b725f0));
 
 // 0xb72658 = ftol(((double)([0xb72668] * 4) + 0.5))
 // gamemd 0x7634f0
-int g_b72658 = FPU::Ftol(static_cast<double>(g_b72668 * 4) + 0x1p-1);
+int g_b72658 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b72668 * 4), 0x1p-1));
 
 // 0xb72690 = Math::sqrt(131072.0)
 // gamemd 0x764830
@@ -6844,27 +6844,27 @@ double g_b72690 = Math::sqrt(0x1p+17);
 
 // 0xb726e0 = ([0xb72690] / 60.0)
 // gamemd 0x764860
-double g_b726e0 = g_b72690 / 0x1.ep+5;
+double g_b726e0 = FPU::Chop_Divide(g_b72690, 0x1.ep+5);
 
 // 0xb726c8 = (1.0 / [0xb726e0])
 // gamemd 0x764880
-double g_b726c8 = 0x1p+0 / g_b726e0;
+double g_b726c8 = FPU::Chop_Divide(0x1p+0, g_b726e0);
 
 // 0xb726e8 = ftol(((Math::tan(([0xb72670]=1.5707963267948966 - [0xb72698]=1.0471975511965976)) * [0xb72690]) * 0.5))
 // gamemd 0x764900
-int g_b726e8 = FPU::Ftol((Math::tan(g_b72670 - g_b72698) * g_b72690) * 0x1p-1);
+int g_b726e8 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b72670, g_b72698)), g_b72690), 0x1p-1));
 
 // 0xb726a0 = Math::atan(((double)[0xb726e8] * 0.00390625))
 // gamemd 0x764940
-double g_b726a0 = Math::atan(static_cast<double>(g_b726e8) * 0x1p-8);
+double g_b726a0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b726e8), 0x1p-8));
 
 // 0xb726b8 = Math::atan(((double)([0xb726e8] + [0xb726e8]) / [0xb72690]))
 // gamemd 0x764970
-double g_b726b8 = Math::atan(static_cast<double>(g_b726e8 + g_b726e8) / g_b72690);
+double g_b726b8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b726e8 + g_b726e8), g_b72690));
 
 // 0xb726dc = ftol(((double)([0xb726e8] * 4) + 0.5))
 // gamemd 0x7649a0
-int g_b726dc = FPU::Ftol(static_cast<double>(g_b726e8 * 4) + 0x1p-1);
+int g_b726dc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b726e8 * 4), 0x1p-1));
 
 // 0xb72710 = Math::sqrt(131072.0)
 // gamemd 0x765d70
@@ -6872,27 +6872,27 @@ double g_b72710 = Math::sqrt(0x1p+17);
 
 // 0xb72780 = ([0xb72710] / 60.0)
 // gamemd 0x765da0
-double g_b72780 = g_b72710 / 0x1.ep+5;
+double g_b72780 = FPU::Chop_Divide(g_b72710, 0x1.ep+5);
 
 // 0xb72748 = (1.0 / [0xb72780])
 // gamemd 0x765dc0
-double g_b72748 = 0x1p+0 / g_b72780;
+double g_b72748 = FPU::Chop_Divide(0x1p+0, g_b72780);
 
 // 0xb72788 = ftol(((Math::tan(([0xb726f0]=1.5707963267948966 - [0xb72718]=1.0471975511965976)) * [0xb72710]) * 0.5))
 // gamemd 0x765e40
-int g_b72788 = FPU::Ftol((Math::tan(g_b726f0 - g_b72718) * g_b72710) * 0x1p-1);
+int g_b72788 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b726f0, g_b72718)), g_b72710), 0x1p-1));
 
 // 0xb72720 = Math::atan(((double)[0xb72788] * 0.00390625))
 // gamemd 0x765e80
-double g_b72720 = Math::atan(static_cast<double>(g_b72788) * 0x1p-8);
+double g_b72720 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b72788), 0x1p-8));
 
 // 0xb72738 = Math::atan(((double)([0xb72788] + [0xb72788]) / [0xb72710]))
 // gamemd 0x765eb0
-double g_b72738 = Math::atan(static_cast<double>(g_b72788 + g_b72788) / g_b72710);
+double g_b72738 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b72788 + g_b72788), g_b72710));
 
 // 0xb72778 = ftol(((double)([0xb72788] * 4) + 0.5))
 // gamemd 0x765ee0
-int g_b72778 = FPU::Ftol(static_cast<double>(g_b72788 * 4) + 0x1p-1);
+int g_b72778 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b72788 * 4), 0x1p-1));
 
 // 0xb727b0 = Math::sqrt(131072.0)
 // gamemd 0x767110
@@ -6900,27 +6900,27 @@ double g_b727b0 = Math::sqrt(0x1p+17);
 
 // 0xb72800 = ([0xb727b0] / 60.0)
 // gamemd 0x767140
-double g_b72800 = g_b727b0 / 0x1.ep+5;
+double g_b72800 = FPU::Chop_Divide(g_b727b0, 0x1.ep+5);
 
 // 0xb727e8 = (1.0 / [0xb72800])
 // gamemd 0x767160
-double g_b727e8 = 0x1p+0 / g_b72800;
+double g_b727e8 = FPU::Chop_Divide(0x1p+0, g_b72800);
 
 // 0xb72808 = ftol(((Math::tan(([0xb72790]=1.5707963267948966 - [0xb727b8]=1.0471975511965976)) * [0xb727b0]) * 0.5))
 // gamemd 0x7671e0
-int g_b72808 = FPU::Ftol((Math::tan(g_b72790 - g_b727b8) * g_b727b0) * 0x1p-1);
+int g_b72808 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b72790, g_b727b8)), g_b727b0), 0x1p-1));
 
 // 0xb727c0 = Math::atan(((double)[0xb72808] * 0.00390625))
 // gamemd 0x767220
-double g_b727c0 = Math::atan(static_cast<double>(g_b72808) * 0x1p-8);
+double g_b727c0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b72808), 0x1p-8));
 
 // 0xb727d8 = Math::atan(((double)([0xb72808] + [0xb72808]) / [0xb727b0]))
 // gamemd 0x767250
-double g_b727d8 = Math::atan(static_cast<double>(g_b72808 + g_b72808) / g_b727b0);
+double g_b727d8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b72808 + g_b72808), g_b727b0));
 
 // 0xb727fc = ftol(((double)([0xb72808] * 4) + 0.5))
 // gamemd 0x767280
-int g_b727fc = FPU::Ftol(static_cast<double>(g_b72808 * 4) + 0x1p-1);
+int g_b727fc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b72808 * 4), 0x1p-1));
 
 // 0xb72830 = Math::sqrt(131072.0)
 // gamemd 0x767910
@@ -6928,27 +6928,27 @@ double g_b72830 = Math::sqrt(0x1p+17);
 
 // 0xb72880 = ([0xb72830] / 60.0)
 // gamemd 0x767940
-double g_b72880 = g_b72830 / 0x1.ep+5;
+double g_b72880 = FPU::Chop_Divide(g_b72830, 0x1.ep+5);
 
 // 0xb72868 = (1.0 / [0xb72880])
 // gamemd 0x767960
-double g_b72868 = 0x1p+0 / g_b72880;
+double g_b72868 = FPU::Chop_Divide(0x1p+0, g_b72880);
 
 // 0xb72888 = ftol(((Math::tan(([0xb72810]=1.5707963267948966 - [0xb72838]=1.0471975511965976)) * [0xb72830]) * 0.5))
 // gamemd 0x7679e0
-int g_b72888 = FPU::Ftol((Math::tan(g_b72810 - g_b72838) * g_b72830) * 0x1p-1);
+int g_b72888 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b72810, g_b72838)), g_b72830), 0x1p-1));
 
 // 0xb72840 = Math::atan(((double)[0xb72888] * 0.00390625))
 // gamemd 0x767a20
-double g_b72840 = Math::atan(static_cast<double>(g_b72888) * 0x1p-8);
+double g_b72840 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b72888), 0x1p-8));
 
 // 0xb72858 = Math::atan(((double)([0xb72888] + [0xb72888]) / [0xb72830]))
 // gamemd 0x767a50
-double g_b72858 = Math::atan(static_cast<double>(g_b72888 + g_b72888) / g_b72830);
+double g_b72858 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b72888 + g_b72888), g_b72830));
 
 // 0xb7287c = ftol(((double)([0xb72888] * 4) + 0.5))
 // gamemd 0x767a80
-int g_b7287c = FPU::Ftol(static_cast<double>(g_b72888 * 4) + 0x1p-1);
+int g_b7287c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b72888 * 4), 0x1p-1));
 
 // 0xb728b0 = Math::sqrt(131072.0)
 // gamemd 0x767ca0
@@ -6956,27 +6956,27 @@ double g_b728b0 = Math::sqrt(0x1p+17);
 
 // 0xb72900 = ([0xb728b0] / 60.0)
 // gamemd 0x767cd0
-double g_b72900 = g_b728b0 / 0x1.ep+5;
+double g_b72900 = FPU::Chop_Divide(g_b728b0, 0x1.ep+5);
 
 // 0xb728e8 = (1.0 / [0xb72900])
 // gamemd 0x767cf0
-double g_b728e8 = 0x1p+0 / g_b72900;
+double g_b728e8 = FPU::Chop_Divide(0x1p+0, g_b72900);
 
 // 0xb72908 = ftol(((Math::tan(([0xb72890]=1.5707963267948966 - [0xb728b8]=1.0471975511965976)) * [0xb728b0]) * 0.5))
 // gamemd 0x767d70
-int g_b72908 = FPU::Ftol((Math::tan(g_b72890 - g_b728b8) * g_b728b0) * 0x1p-1);
+int g_b72908 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b72890, g_b728b8)), g_b728b0), 0x1p-1));
 
 // 0xb728c0 = Math::atan(((double)[0xb72908] * 0.00390625))
 // gamemd 0x767db0
-double g_b728c0 = Math::atan(static_cast<double>(g_b72908) * 0x1p-8);
+double g_b728c0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b72908), 0x1p-8));
 
 // 0xb728d8 = Math::atan(((double)([0xb72908] + [0xb72908]) / [0xb728b0]))
 // gamemd 0x767de0
-double g_b728d8 = Math::atan(static_cast<double>(g_b72908 + g_b72908) / g_b728b0);
+double g_b728d8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b72908 + g_b72908), g_b728b0));
 
 // 0xb728fc = ftol(((double)([0xb72908] * 4) + 0.5))
 // gamemd 0x767e10
-int g_b728fc = FPU::Ftol(static_cast<double>(g_b72908 * 4) + 0x1p-1);
+int g_b728fc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b72908 * 4), 0x1p-1));
 
 // 0xb72930 = Math::sqrt(131072.0)
 // gamemd 0x76a8a0
@@ -6984,27 +6984,27 @@ double g_b72930 = Math::sqrt(0x1p+17);
 
 // 0xb72980 = ([0xb72930] / 60.0)
 // gamemd 0x76a8d0
-double g_b72980 = g_b72930 / 0x1.ep+5;
+double g_b72980 = FPU::Chop_Divide(g_b72930, 0x1.ep+5);
 
 // 0xb72968 = (1.0 / [0xb72980])
 // gamemd 0x76a8f0
-double g_b72968 = 0x1p+0 / g_b72980;
+double g_b72968 = FPU::Chop_Divide(0x1p+0, g_b72980);
 
 // 0xb72988 = ftol(((Math::tan(([0xb72910]=1.5707963267948966 - [0xb72938]=1.0471975511965976)) * [0xb72930]) * 0.5))
 // gamemd 0x76a970
-int g_b72988 = FPU::Ftol((Math::tan(g_b72910 - g_b72938) * g_b72930) * 0x1p-1);
+int g_b72988 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b72910, g_b72938)), g_b72930), 0x1p-1));
 
 // 0xb72940 = Math::atan(((double)[0xb72988] * 0.00390625))
 // gamemd 0x76a9b0
-double g_b72940 = Math::atan(static_cast<double>(g_b72988) * 0x1p-8);
+double g_b72940 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b72988), 0x1p-8));
 
 // 0xb72958 = Math::atan(((double)([0xb72988] + [0xb72988]) / [0xb72930]))
 // gamemd 0x76a9e0
-double g_b72958 = Math::atan(static_cast<double>(g_b72988 + g_b72988) / g_b72930);
+double g_b72958 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b72988 + g_b72988), g_b72930));
 
 // 0xb7297c = ftol(((double)([0xb72988] * 4) + 0.5))
 // gamemd 0x76aa10
-int g_b7297c = FPU::Ftol(static_cast<double>(g_b72988 * 4) + 0x1p-1);
+int g_b7297c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b72988 * 4), 0x1p-1));
 
 // 0xb729b0 = Math::sqrt(131072.0)
 // gamemd 0x76bca0
@@ -7012,27 +7012,27 @@ double g_b729b0 = Math::sqrt(0x1p+17);
 
 // 0xb72a00 = ([0xb729b0] / 60.0)
 // gamemd 0x76bcd0
-double g_b72a00 = g_b729b0 / 0x1.ep+5;
+double g_b72a00 = FPU::Chop_Divide(g_b729b0, 0x1.ep+5);
 
 // 0xb729e8 = (1.0 / [0xb72a00])
 // gamemd 0x76bcf0
-double g_b729e8 = 0x1p+0 / g_b72a00;
+double g_b729e8 = FPU::Chop_Divide(0x1p+0, g_b72a00);
 
 // 0xb72a08 = ftol(((Math::tan(([0xb72990]=1.5707963267948966 - [0xb729b8]=1.0471975511965976)) * [0xb729b0]) * 0.5))
 // gamemd 0x76bd70
-int g_b72a08 = FPU::Ftol((Math::tan(g_b72990 - g_b729b8) * g_b729b0) * 0x1p-1);
+int g_b72a08 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b72990, g_b729b8)), g_b729b0), 0x1p-1));
 
 // 0xb729c0 = Math::atan(((double)[0xb72a08] * 0.00390625))
 // gamemd 0x76bdb0
-double g_b729c0 = Math::atan(static_cast<double>(g_b72a08) * 0x1p-8);
+double g_b729c0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b72a08), 0x1p-8));
 
 // 0xb729d8 = Math::atan(((double)([0xb72a08] + [0xb72a08]) / [0xb729b0]))
 // gamemd 0x76bde0
-double g_b729d8 = Math::atan(static_cast<double>(g_b72a08 + g_b72a08) / g_b729b0);
+double g_b729d8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b72a08 + g_b72a08), g_b729b0));
 
 // 0xb729fc = ftol(((double)([0xb72a08] * 4) + 0.5))
 // gamemd 0x76be10
-int g_b729fc = FPU::Ftol(static_cast<double>(g_b72a08 * 4) + 0x1p-1);
+int g_b729fc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b72a08 * 4), 0x1p-1));
 
 // 0xb72a30 = Math::sqrt(131072.0)
 // gamemd 0x76c0a0
@@ -7040,27 +7040,27 @@ double g_b72a30 = Math::sqrt(0x1p+17);
 
 // 0xb72a80 = ([0xb72a30] / 60.0)
 // gamemd 0x76c0d0
-double g_b72a80 = g_b72a30 / 0x1.ep+5;
+double g_b72a80 = FPU::Chop_Divide(g_b72a30, 0x1.ep+5);
 
 // 0xb72a68 = (1.0 / [0xb72a80])
 // gamemd 0x76c0f0
-double g_b72a68 = 0x1p+0 / g_b72a80;
+double g_b72a68 = FPU::Chop_Divide(0x1p+0, g_b72a80);
 
 // 0xb72a88 = ftol(((Math::tan(([0xb72a10]=1.5707963267948966 - [0xb72a38]=1.0471975511965976)) * [0xb72a30]) * 0.5))
 // gamemd 0x76c170
-int g_b72a88 = FPU::Ftol((Math::tan(g_b72a10 - g_b72a38) * g_b72a30) * 0x1p-1);
+int g_b72a88 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b72a10, g_b72a38)), g_b72a30), 0x1p-1));
 
 // 0xb72a40 = Math::atan(((double)[0xb72a88] * 0.00390625))
 // gamemd 0x76c1b0
-double g_b72a40 = Math::atan(static_cast<double>(g_b72a88) * 0x1p-8);
+double g_b72a40 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b72a88), 0x1p-8));
 
 // 0xb72a58 = Math::atan(((double)([0xb72a88] + [0xb72a88]) / [0xb72a30]))
 // gamemd 0x76c1e0
-double g_b72a58 = Math::atan(static_cast<double>(g_b72a88 + g_b72a88) / g_b72a30);
+double g_b72a58 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b72a88 + g_b72a88), g_b72a30));
 
 // 0xb72a7c = ftol(((double)([0xb72a88] * 4) + 0.5))
 // gamemd 0x76c210
-int g_b72a7c = FPU::Ftol(static_cast<double>(g_b72a88 * 4) + 0x1p-1);
+int g_b72a7c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b72a88 * 4), 0x1p-1));
 
 // 0xb72ab0 = Math::sqrt(131072.0)
 // gamemd 0x76f280
@@ -7068,27 +7068,27 @@ double g_b72ab0 = Math::sqrt(0x1p+17);
 
 // 0xb72b00 = ([0xb72ab0] / 60.0)
 // gamemd 0x76f2b0
-double g_b72b00 = g_b72ab0 / 0x1.ep+5;
+double g_b72b00 = FPU::Chop_Divide(g_b72ab0, 0x1.ep+5);
 
 // 0xb72ae8 = (1.0 / [0xb72b00])
 // gamemd 0x76f2d0
-double g_b72ae8 = 0x1p+0 / g_b72b00;
+double g_b72ae8 = FPU::Chop_Divide(0x1p+0, g_b72b00);
 
 // 0xb72b08 = ftol(((Math::tan(([0xb72a90]=1.5707963267948966 - [0xb72ab8]=1.0471975511965976)) * [0xb72ab0]) * 0.5))
 // gamemd 0x76f350
-int g_b72b08 = FPU::Ftol((Math::tan(g_b72a90 - g_b72ab8) * g_b72ab0) * 0x1p-1);
+int g_b72b08 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b72a90, g_b72ab8)), g_b72ab0), 0x1p-1));
 
 // 0xb72ac0 = Math::atan(((double)[0xb72b08] * 0.00390625))
 // gamemd 0x76f390
-double g_b72ac0 = Math::atan(static_cast<double>(g_b72b08) * 0x1p-8);
+double g_b72ac0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b72b08), 0x1p-8));
 
 // 0xb72ad8 = Math::atan(((double)([0xb72b08] + [0xb72b08]) / [0xb72ab0]))
 // gamemd 0x76f3c0
-double g_b72ad8 = Math::atan(static_cast<double>(g_b72b08 + g_b72b08) / g_b72ab0);
+double g_b72ad8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b72b08 + g_b72b08), g_b72ab0));
 
 // 0xb72afc = ftol(((double)([0xb72b08] * 4) + 0.5))
 // gamemd 0x76f3f0
-int g_b72afc = FPU::Ftol(static_cast<double>(g_b72b08 * 4) + 0x1p-1);
+int g_b72afc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b72b08 * 4), 0x1p-1));
 
 // 0xb72b30 = Math::sqrt(131072.0)
 // gamemd 0x76f720
@@ -7096,27 +7096,27 @@ double g_b72b30 = Math::sqrt(0x1p+17);
 
 // 0xb72b80 = ([0xb72b30] / 60.0)
 // gamemd 0x76f750
-double g_b72b80 = g_b72b30 / 0x1.ep+5;
+double g_b72b80 = FPU::Chop_Divide(g_b72b30, 0x1.ep+5);
 
 // 0xb72b68 = (1.0 / [0xb72b80])
 // gamemd 0x76f770
-double g_b72b68 = 0x1p+0 / g_b72b80;
+double g_b72b68 = FPU::Chop_Divide(0x1p+0, g_b72b80);
 
 // 0xb72b88 = ftol(((Math::tan(([0xb72b10]=1.5707963267948966 - [0xb72b38]=1.0471975511965976)) * [0xb72b30]) * 0.5))
 // gamemd 0x76f7f0
-int g_b72b88 = FPU::Ftol((Math::tan(g_b72b10 - g_b72b38) * g_b72b30) * 0x1p-1);
+int g_b72b88 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b72b10, g_b72b38)), g_b72b30), 0x1p-1));
 
 // 0xb72b40 = Math::atan(((double)[0xb72b88] * 0.00390625))
 // gamemd 0x76f830
-double g_b72b40 = Math::atan(static_cast<double>(g_b72b88) * 0x1p-8);
+double g_b72b40 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b72b88), 0x1p-8));
 
 // 0xb72b58 = Math::atan(((double)([0xb72b88] + [0xb72b88]) / [0xb72b30]))
 // gamemd 0x76f860
-double g_b72b58 = Math::atan(static_cast<double>(g_b72b88 + g_b72b88) / g_b72b30);
+double g_b72b58 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b72b88 + g_b72b88), g_b72b30));
 
 // 0xb72b7c = ftol(((double)([0xb72b88] * 4) + 0.5))
 // gamemd 0x76f890
-int g_b72b7c = FPU::Ftol(static_cast<double>(g_b72b88 * 4) + 0x1p-1);
+int g_b72b7c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b72b88 * 4), 0x1p-1));
 
 // 0xb72bb0 = Math::sqrt(131072.0)
 // gamemd 0x770080
@@ -7124,27 +7124,27 @@ double g_b72bb0 = Math::sqrt(0x1p+17);
 
 // 0xb72c00 = ([0xb72bb0] / 60.0)
 // gamemd 0x7700b0
-double g_b72c00 = g_b72bb0 / 0x1.ep+5;
+double g_b72c00 = FPU::Chop_Divide(g_b72bb0, 0x1.ep+5);
 
 // 0xb72be8 = (1.0 / [0xb72c00])
 // gamemd 0x7700d0
-double g_b72be8 = 0x1p+0 / g_b72c00;
+double g_b72be8 = FPU::Chop_Divide(0x1p+0, g_b72c00);
 
 // 0xb72c08 = ftol(((Math::tan(([0xb72b90]=1.5707963267948966 - [0xb72bb8]=1.0471975511965976)) * [0xb72bb0]) * 0.5))
 // gamemd 0x770150
-int g_b72c08 = FPU::Ftol((Math::tan(g_b72b90 - g_b72bb8) * g_b72bb0) * 0x1p-1);
+int g_b72c08 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b72b90, g_b72bb8)), g_b72bb0), 0x1p-1));
 
 // 0xb72bc0 = Math::atan(((double)[0xb72c08] * 0.00390625))
 // gamemd 0x770190
-double g_b72bc0 = Math::atan(static_cast<double>(g_b72c08) * 0x1p-8);
+double g_b72bc0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b72c08), 0x1p-8));
 
 // 0xb72bd8 = Math::atan(((double)([0xb72c08] + [0xb72c08]) / [0xb72bb0]))
 // gamemd 0x7701c0
-double g_b72bd8 = Math::atan(static_cast<double>(g_b72c08 + g_b72c08) / g_b72bb0);
+double g_b72bd8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b72c08 + g_b72c08), g_b72bb0));
 
 // 0xb72bfc = ftol(((double)([0xb72c08] * 4) + 0.5))
 // gamemd 0x7701f0
-int g_b72bfc = FPU::Ftol(static_cast<double>(g_b72c08 * 4) + 0x1p-1);
+int g_b72bfc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b72c08 * 4), 0x1p-1));
 
 // 0xb72c30 = Math::sqrt(131072.0)
 // gamemd 0x771a60
@@ -7152,27 +7152,27 @@ double g_b72c30 = Math::sqrt(0x1p+17);
 
 // 0xb72c80 = ([0xb72c30] / 60.0)
 // gamemd 0x771a90
-double g_b72c80 = g_b72c30 / 0x1.ep+5;
+double g_b72c80 = FPU::Chop_Divide(g_b72c30, 0x1.ep+5);
 
 // 0xb72c68 = (1.0 / [0xb72c80])
 // gamemd 0x771ab0
-double g_b72c68 = 0x1p+0 / g_b72c80;
+double g_b72c68 = FPU::Chop_Divide(0x1p+0, g_b72c80);
 
 // 0xb72c88 = ftol(((Math::tan(([0xb72c10]=1.5707963267948966 - [0xb72c38]=1.0471975511965976)) * [0xb72c30]) * 0.5))
 // gamemd 0x771b30
-int g_b72c88 = FPU::Ftol((Math::tan(g_b72c10 - g_b72c38) * g_b72c30) * 0x1p-1);
+int g_b72c88 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b72c10, g_b72c38)), g_b72c30), 0x1p-1));
 
 // 0xb72c40 = Math::atan(((double)[0xb72c88] * 0.00390625))
 // gamemd 0x771b70
-double g_b72c40 = Math::atan(static_cast<double>(g_b72c88) * 0x1p-8);
+double g_b72c40 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b72c88), 0x1p-8));
 
 // 0xb72c58 = Math::atan(((double)([0xb72c88] + [0xb72c88]) / [0xb72c30]))
 // gamemd 0x771ba0
-double g_b72c58 = Math::atan(static_cast<double>(g_b72c88 + g_b72c88) / g_b72c30);
+double g_b72c58 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b72c88 + g_b72c88), g_b72c30));
 
 // 0xb72c7c = ftol(((double)([0xb72c88] * 4) + 0.5))
 // gamemd 0x771bd0
-int g_b72c7c = FPU::Ftol(static_cast<double>(g_b72c88 * 4) + 0x1p-1);
+int g_b72c7c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b72c88 * 4), 0x1p-1));
 
 // 0xb72cb0 = Math::sqrt(131072.0)
 // gamemd 0x773260
@@ -7180,27 +7180,27 @@ double g_b72cb0 = Math::sqrt(0x1p+17);
 
 // 0xb72d00 = ([0xb72cb0] / 60.0)
 // gamemd 0x773290
-double g_b72d00 = g_b72cb0 / 0x1.ep+5;
+double g_b72d00 = FPU::Chop_Divide(g_b72cb0, 0x1.ep+5);
 
 // 0xb72ce8 = (1.0 / [0xb72d00])
 // gamemd 0x7732b0
-double g_b72ce8 = 0x1p+0 / g_b72d00;
+double g_b72ce8 = FPU::Chop_Divide(0x1p+0, g_b72d00);
 
 // 0xb72d08 = ftol(((Math::tan(([0xb72c90]=1.5707963267948966 - [0xb72cb8]=1.0471975511965976)) * [0xb72cb0]) * 0.5))
 // gamemd 0x773330
-int g_b72d08 = FPU::Ftol((Math::tan(g_b72c90 - g_b72cb8) * g_b72cb0) * 0x1p-1);
+int g_b72d08 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b72c90, g_b72cb8)), g_b72cb0), 0x1p-1));
 
 // 0xb72cc0 = Math::atan(((double)[0xb72d08] * 0.00390625))
 // gamemd 0x773370
-double g_b72cc0 = Math::atan(static_cast<double>(g_b72d08) * 0x1p-8);
+double g_b72cc0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b72d08), 0x1p-8));
 
 // 0xb72cd8 = Math::atan(((double)([0xb72d08] + [0xb72d08]) / [0xb72cb0]))
 // gamemd 0x7733a0
-double g_b72cd8 = Math::atan(static_cast<double>(g_b72d08 + g_b72d08) / g_b72cb0);
+double g_b72cd8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b72d08 + g_b72d08), g_b72cb0));
 
 // 0xb72cfc = ftol(((double)([0xb72d08] * 4) + 0.5))
 // gamemd 0x7733d0
-int g_b72cfc = FPU::Ftol(static_cast<double>(g_b72d08 * 4) + 0x1p-1);
+int g_b72cfc = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b72d08 * 4), 0x1p-1));
 
 // 0xb730d0 = Math::sqrt(131072.0)
 // gamemd 0x7771d0
@@ -7208,27 +7208,27 @@ double g_b730d0 = Math::sqrt(0x1p+17);
 
 // 0xb73538 = ([0xb730d0] / 60.0)
 // gamemd 0x777200
-double g_b73538 = g_b730d0 / 0x1.ep+5;
+double g_b73538 = FPU::Chop_Divide(g_b730d0, 0x1.ep+5);
 
 // 0xb73520 = (1.0 / [0xb73538])
 // gamemd 0x777220
-double g_b73520 = 0x1p+0 / g_b73538;
+double g_b73520 = FPU::Chop_Divide(0x1p+0, g_b73538);
 
 // 0xb73540 = ftol(((Math::tan(([0xb730b0]=1.5707963267948966 - [0xb730d8]=1.0471975511965976)) * [0xb730d0]) * 0.5))
 // gamemd 0x7772a0
-int g_b73540 = FPU::Ftol((Math::tan(g_b730b0 - g_b730d8) * g_b730d0) * 0x1p-1);
+int g_b73540 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b730b0, g_b730d8)), g_b730d0), 0x1p-1));
 
 // 0xb730e0 = Math::atan(((double)[0xb73540] * 0.00390625))
 // gamemd 0x7772e0
-double g_b730e0 = Math::atan(static_cast<double>(g_b73540) * 0x1p-8);
+double g_b730e0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b73540), 0x1p-8));
 
 // 0xb73308 = Math::atan(((double)([0xb73540] + [0xb73540]) / [0xb730d0]))
 // gamemd 0x777310
-double g_b73308 = Math::atan(static_cast<double>(g_b73540 + g_b73540) / g_b730d0);
+double g_b73308 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b73540 + g_b73540), g_b730d0));
 
 // 0xb73534 = ftol(((double)([0xb73540] * 4) + 0.5))
 // gamemd 0x777340
-int g_b73534 = FPU::Ftol(static_cast<double>(g_b73540 * 4) + 0x1p-1);
+int g_b73534 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b73540 * 4), 0x1p-1));
 
 // 0xb73598 = Math::sqrt(131072.0)
 // gamemd 0x7784f0
@@ -7236,27 +7236,27 @@ double g_b73598 = Math::sqrt(0x1p+17);
 
 // 0xb735e8 = ([0xb73598] / 60.0)
 // gamemd 0x778520
-double g_b735e8 = g_b73598 / 0x1.ep+5;
+double g_b735e8 = FPU::Chop_Divide(g_b73598, 0x1.ep+5);
 
 // 0xb735d0 = (1.0 / [0xb735e8])
 // gamemd 0x778540
-double g_b735d0 = 0x1p+0 / g_b735e8;
+double g_b735d0 = FPU::Chop_Divide(0x1p+0, g_b735e8);
 
 // 0xb735f0 = ftol(((Math::tan(([0xb73578]=1.5707963267948966 - [0xb735a0]=1.0471975511965976)) * [0xb73598]) * 0.5))
 // gamemd 0x7785c0
-int g_b735f0 = FPU::Ftol((Math::tan(g_b73578 - g_b735a0) * g_b73598) * 0x1p-1);
+int g_b735f0 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b73578, g_b735a0)), g_b73598), 0x1p-1));
 
 // 0xb735a8 = Math::atan(((double)[0xb735f0] * 0.00390625))
 // gamemd 0x778600
-double g_b735a8 = Math::atan(static_cast<double>(g_b735f0) * 0x1p-8);
+double g_b735a8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b735f0), 0x1p-8));
 
 // 0xb735c0 = Math::atan(((double)([0xb735f0] + [0xb735f0]) / [0xb73598]))
 // gamemd 0x778630
-double g_b735c0 = Math::atan(static_cast<double>(g_b735f0 + g_b735f0) / g_b73598);
+double g_b735c0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b735f0 + g_b735f0), g_b73598));
 
 // 0xb735e4 = ftol(((double)([0xb735f0] * 4) + 0.5))
 // gamemd 0x778660
-int g_b735e4 = FPU::Ftol(static_cast<double>(g_b735f0 * 4) + 0x1p-1);
+int g_b735e4 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b735f0 * 4), 0x1p-1));
 
 // 0xb73590: Wstring::Wstring("_Default_")
 // gamemd 0x7786e0
@@ -7269,27 +7269,27 @@ double g_b73618 = Math::sqrt(0x1p+17);
 
 // 0xb73668 = ([0xb73618] / 60.0)
 // gamemd 0x77b0c0
-double g_b73668 = g_b73618 / 0x1.ep+5;
+double g_b73668 = FPU::Chop_Divide(g_b73618, 0x1.ep+5);
 
 // 0xb73650 = (1.0 / [0xb73668])
 // gamemd 0x77b0e0
-double g_b73650 = 0x1p+0 / g_b73668;
+double g_b73650 = FPU::Chop_Divide(0x1p+0, g_b73668);
 
 // 0xb73670 = ftol(((Math::tan(([0xb735f8]=1.5707963267948966 - [0xb73620]=1.0471975511965976)) * [0xb73618]) * 0.5))
 // gamemd 0x77b160
-int g_b73670 = FPU::Ftol((Math::tan(g_b735f8 - g_b73620) * g_b73618) * 0x1p-1);
+int g_b73670 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b735f8, g_b73620)), g_b73618), 0x1p-1));
 
 // 0xb73628 = Math::atan(((double)[0xb73670] * 0.00390625))
 // gamemd 0x77b1a0
-double g_b73628 = Math::atan(static_cast<double>(g_b73670) * 0x1p-8);
+double g_b73628 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b73670), 0x1p-8));
 
 // 0xb73640 = Math::atan(((double)([0xb73670] + [0xb73670]) / [0xb73618]))
 // gamemd 0x77b1d0
-double g_b73640 = Math::atan(static_cast<double>(g_b73670 + g_b73670) / g_b73618);
+double g_b73640 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b73670 + g_b73670), g_b73618));
 
 // 0xb73664 = ftol(((double)([0xb73670] * 4) + 0.5))
 // gamemd 0x77b200
-int g_b73664 = FPU::Ftol(static_cast<double>(g_b73670 * 4) + 0x1p-1);
+int g_b73664 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b73670 * 4), 0x1p-1));
 
 // 0xb75f60 = Math::sqrt(131072.0)
 // gamemd 0x77b690
@@ -7297,27 +7297,27 @@ double g_b75f60 = Math::sqrt(0x1p+17);
 
 // 0xb77cd8 = ([0xb75f60] / 60.0)
 // gamemd 0x77b6c0
-double g_b77cd8 = g_b75f60 / 0x1.ep+5;
+double g_b77cd8 = FPU::Chop_Divide(g_b75f60, 0x1.ep+5);
 
 // 0xb778e8 = (1.0 / [0xb77cd8])
 // gamemd 0x77b6e0
-double g_b778e8 = 0x1p+0 / g_b77cd8;
+double g_b778e8 = FPU::Chop_Divide(0x1p+0, g_b77cd8);
 
 // 0xb77d74 = ftol(((Math::tan(([0xb73ac0]=1.5707963267948966 - [0xb761a0]=1.0471975511965976)) * [0xb75f60]) * 0.5))
 // gamemd 0x77b760
-int g_b77d74 = FPU::Ftol((Math::tan(g_b73ac0 - g_b761a0) * g_b75f60) * 0x1p-1);
+int g_b77d74 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b73ac0, g_b761a0)), g_b75f60), 0x1p-1));
 
 // 0xb76460 = Math::atan(((double)[0xb77d74] * 0.00390625))
 // gamemd 0x77b7a0
-double g_b76460 = Math::atan(static_cast<double>(g_b77d74) * 0x1p-8);
+double g_b76460 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b77d74), 0x1p-8));
 
 // 0xb76af8 = Math::atan(((double)([0xb77d74] + [0xb77d74]) / [0xb75f60]))
 // gamemd 0x77b7d0
-double g_b76af8 = Math::atan(static_cast<double>(g_b77d74 + g_b77d74) / g_b75f60);
+double g_b76af8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b77d74 + g_b77d74), g_b75f60));
 
 // 0xb77cd0 = ftol(((double)([0xb77d74] * 4) + 0.5))
 // gamemd 0x77b800
-int g_b77cd0 = FPU::Ftol(static_cast<double>(g_b77d74 * 4) + 0x1p-1);
+int g_b77cd0 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b77d74 * 4), 0x1p-1));
 
 // 0xb73ae0: Wstring::Wstring()
 // gamemd 0x77b8d0
@@ -7405,27 +7405,27 @@ double g_b77ee8 = Math::sqrt(0x1p+17);
 
 // 0xb77f88 = ([0xb77ee8] / 60.0)
 // gamemd 0x7af0e0
-double g_b77f88 = g_b77ee8 / 0x1.ep+5;
+double g_b77f88 = FPU::Chop_Divide(g_b77ee8, 0x1.ep+5);
 
 // 0xb77f40 = (1.0 / [0xb77f88])
 // gamemd 0x7af100
-double g_b77f40 = 0x1p+0 / g_b77f88;
+double g_b77f40 = FPU::Chop_Divide(0x1p+0, g_b77f88);
 
 // 0xb77f90 = ftol(((Math::tan(([0xb77eb8]=1.5707963267948966 - [0xb77ef8]=1.0471975511965976)) * [0xb77ee8]) * 0.5))
 // gamemd 0x7af180
-int g_b77f90 = FPU::Ftol((Math::tan(g_b77eb8 - g_b77ef8) * g_b77ee8) * 0x1p-1);
+int g_b77f90 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b77eb8, g_b77ef8)), g_b77ee8), 0x1p-1));
 
 // 0xb77f00 = Math::atan(((double)[0xb77f90] * 0.00390625))
 // gamemd 0x7af1c0
-double g_b77f00 = Math::atan(static_cast<double>(g_b77f90) * 0x1p-8);
+double g_b77f00 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b77f90), 0x1p-8));
 
 // 0xb77f28 = Math::atan(((double)([0xb77f90] + [0xb77f90]) / [0xb77ee8]))
 // gamemd 0x7af1f0
-double g_b77f28 = Math::atan(static_cast<double>(g_b77f90 + g_b77f90) / g_b77ee8);
+double g_b77f28 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b77f90 + g_b77f90), g_b77ee8));
 
 // 0xb77f80 = ftol(((double)([0xb77f90] * 4) + 0.5))
 // gamemd 0x7af220
-int g_b77f80 = FPU::Ftol(static_cast<double>(g_b77f90 * 4) + 0x1p-1);
+int g_b77f80 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b77f90 * 4), 0x1p-1));
 
 // 0xb77fc0 = Math::sqrt(131072.0)
 // gamemd 0x7b0ba0
@@ -7433,27 +7433,27 @@ double g_b77fc0 = Math::sqrt(0x1p+17);
 
 // 0xb78010 = ([0xb77fc0] / 60.0)
 // gamemd 0x7b0bd0
-double g_b78010 = g_b77fc0 / 0x1.ep+5;
+double g_b78010 = FPU::Chop_Divide(g_b77fc0, 0x1.ep+5);
 
 // 0xb77ff8 = (1.0 / [0xb78010])
 // gamemd 0x7b0bf0
-double g_b77ff8 = 0x1p+0 / g_b78010;
+double g_b77ff8 = FPU::Chop_Divide(0x1p+0, g_b78010);
 
 // 0xb78018 = ftol(((Math::tan(([0xb77fb0]=1.5707963267948966 - [0xb77fc8]=1.0471975511965976)) * [0xb77fc0]) * 0.5))
 // gamemd 0x7b0c70
-int g_b78018 = FPU::Ftol((Math::tan(g_b77fb0 - g_b77fc8) * g_b77fc0) * 0x1p-1);
+int g_b78018 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b77fb0, g_b77fc8)), g_b77fc0), 0x1p-1));
 
 // 0xb77fd0 = Math::atan(((double)[0xb78018] * 0.00390625))
 // gamemd 0x7b0cb0
-double g_b77fd0 = Math::atan(static_cast<double>(g_b78018) * 0x1p-8);
+double g_b77fd0 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b78018), 0x1p-8));
 
 // 0xb77fe8 = Math::atan(((double)([0xb78018] + [0xb78018]) / [0xb77fc0]))
 // gamemd 0x7b0ce0
-double g_b77fe8 = Math::atan(static_cast<double>(g_b78018 + g_b78018) / g_b77fc0);
+double g_b77fe8 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b78018 + g_b78018), g_b77fc0));
 
 // 0xb7800c = ftol(((double)([0xb78018] * 4) + 0.5))
 // gamemd 0x7b0d10
-int g_b7800c = FPU::Ftol(static_cast<double>(g_b78018 * 4) + 0x1p-1);
+int g_b7800c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b78018 * 4), 0x1p-1));
 
 // 0xb78040 = Math::sqrt(131072.0)
 // gamemd 0x7b17d0
@@ -7461,27 +7461,27 @@ double g_b78040 = Math::sqrt(0x1p+17);
 
 // 0xb78090 = ([0xb78040] / 60.0)
 // gamemd 0x7b1800
-double g_b78090 = g_b78040 / 0x1.ep+5;
+double g_b78090 = FPU::Chop_Divide(g_b78040, 0x1.ep+5);
 
 // 0xb78078 = (1.0 / [0xb78090])
 // gamemd 0x7b1820
-double g_b78078 = 0x1p+0 / g_b78090;
+double g_b78078 = FPU::Chop_Divide(0x1p+0, g_b78090);
 
 // 0xb78098 = ftol(((Math::tan(([0xb78020]=1.5707963267948966 - [0xb78048]=1.0471975511965976)) * [0xb78040]) * 0.5))
 // gamemd 0x7b18a0
-int g_b78098 = FPU::Ftol((Math::tan(g_b78020 - g_b78048) * g_b78040) * 0x1p-1);
+int g_b78098 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b78020, g_b78048)), g_b78040), 0x1p-1));
 
 // 0xb78050 = Math::atan(((double)[0xb78098] * 0.00390625))
 // gamemd 0x7b18e0
-double g_b78050 = Math::atan(static_cast<double>(g_b78098) * 0x1p-8);
+double g_b78050 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b78098), 0x1p-8));
 
 // 0xb78068 = Math::atan(((double)([0xb78098] + [0xb78098]) / [0xb78040]))
 // gamemd 0x7b1910
-double g_b78068 = Math::atan(static_cast<double>(g_b78098 + g_b78098) / g_b78040);
+double g_b78068 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b78098 + g_b78098), g_b78040));
 
 // 0xb7808c = ftol(((double)([0xb78098] * 4) + 0.5))
 // gamemd 0x7b1940
-int g_b7808c = FPU::Ftol(static_cast<double>(g_b78098 * 4) + 0x1p-1);
+int g_b7808c = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b78098 * 4), 0x1p-1));
 
 // 0xb780c8 = Math::sqrt(131072.0)
 // gamemd 0x7b2ba0
@@ -7489,27 +7489,27 @@ double g_b780c8 = Math::sqrt(0x1p+17);
 
 // 0xb78118 = ([0xb780c8] / 60.0)
 // gamemd 0x7b2bd0
-double g_b78118 = g_b780c8 / 0x1.ep+5;
+double g_b78118 = FPU::Chop_Divide(g_b780c8, 0x1.ep+5);
 
 // 0xb78100 = (1.0 / [0xb78118])
 // gamemd 0x7b2bf0
-double g_b78100 = 0x1p+0 / g_b78118;
+double g_b78100 = FPU::Chop_Divide(0x1p+0, g_b78118);
 
 // 0xb78120 = ftol(((Math::tan(([0xb780a8]=1.5707963267948966 - [0xb780d0]=1.0471975511965976)) * [0xb780c8]) * 0.5))
 // gamemd 0x7b2c70
-int g_b78120 = FPU::Ftol((Math::tan(g_b780a8 - g_b780d0) * g_b780c8) * 0x1p-1);
+int g_b78120 = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Math::tan(FPU::Chop_Subtract(g_b780a8, g_b780d0)), g_b780c8), 0x1p-1));
 
 // 0xb780d8 = Math::atan(((double)[0xb78120] * 0.00390625))
 // gamemd 0x7b2cb0
-double g_b780d8 = Math::atan(static_cast<double>(g_b78120) * 0x1p-8);
+double g_b780d8 = Math::atan(FPU::Chop_Multiply(static_cast<double>(g_b78120), 0x1p-8));
 
 // 0xb780f0 = Math::atan(((double)([0xb78120] + [0xb78120]) / [0xb780c8]))
 // gamemd 0x7b2ce0
-double g_b780f0 = Math::atan(static_cast<double>(g_b78120 + g_b78120) / g_b780c8);
+double g_b780f0 = Math::atan(FPU::Chop_Divide(static_cast<double>(g_b78120 + g_b78120), g_b780c8));
 
 // 0xb78114 = ftol(((double)([0xb78120] * 4) + 0.5))
 // gamemd 0x7b2d10
-int g_b78114 = FPU::Ftol(static_cast<double>(g_b78120 * 4) + 0x1p-1);
+int g_b78114 = FPU::Ftol(FPU::Chop_Add(static_cast<double>(g_b78120 * 4), 0x1p-1));
 
 } // namespace InitialValues
 

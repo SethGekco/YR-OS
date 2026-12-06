@@ -413,7 +413,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 239 initializers register a destructor with atexit; 239 distinct destructor stubs, 0 of them are no function in the ledger (Ghidra made labels of them; a seeded pass can add them). A constructed global defined in C++ gets its destructor run at exit by the language.
 - 12 constructed globals use a 1-slot vtable that tools/vtables.py does not list (it needs runs of two pointers); the class name is read from its RTTI locator here.
 - 0 rows where the pseudocode's stored addresses differ from the disassembly's (noted in the TSV).
-- 0 double constants where Ghidra's folded literal differs from the value computed here.
+- 1 double constants where Ghidra's folded literal differs from the value computed here.
 - 0 4-byte integer constants whose bits also read as a plausible float (noted; typed int unless YRpp says float).
 - 0 constants overwrite a global that has file-backed bytes in .data (the rest are in .bss).
 - 1 constants typed from YRpp's declaration; 14 where YRpp declares a non-scalar or different-size type (kept the store width, noted).

@@ -72,10 +72,15 @@ Names come from ledger/names.tsv (YRpp's DEFINE_REFERENCE globals,
 store width (`fstp QWORD` double, `fstp DWORD` float, 4-byte int, 2-byte
 short, 1-byte bool for 0/1 else unsigned char) unless YRpp declares a scalar
 type for exactly that address. The x87 values are computed in IEEE double
-(the CRT runs initializers under its default control word: 53-bit precision,
-round to nearest; the game sets chop mode later, in WinMain); the computed
-definitions do the same arithmetic in C++ (-frounding-math, no contraction)
-on hex-float literals.
+under the control word the initializers really run with: the CRT starts
+`_cinit` at 53-bit precision, round to nearest, but the game's _ftol
+(0x7C5F00) loads 0xE7F (round toward zero) on its first call and never
+restores it, so every operation after the first conversion (in the list
+order: 0x403DB0's call of Math::tan) chops. The computed definitions do the
+same arithmetic in C++ (-frounding-math, no contraction) on hex-float
+literals, through FPU::Chop_* where the executable chops.
+tools/oracle/xcu_oracle.c runs the executable's own initializers to check
+this (tests/w27a_initializers_oracle_test.cpp).
 
 The output is deterministic: rerunning writes byte-identical files. A run
 takes a few seconds (objdump in parallel).
@@ -83,12 +88,14 @@ takes a few seconds (objdump in parallel).
 import concurrent.futures
 import csv
 import json
+import math
 import os
 import re
 import struct
 import subprocess
 import sys
 from collections import Counter, OrderedDict, defaultdict
+from fractions import Fraction
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -105,6 +112,12 @@ YRPP = os.path.expanduser('~/Claude/DossierExt/YRpp')
 TABLE = 0x812004            # the .CRT$XCU list (System::GlobalConstructorsBegin + 4)
 ATEXIT = 0x7c978a           # CRT atexit (ledger/library.tsv)
 FTOL = 0x7c5f00             # CRT _ftol: pops st0, returns eax
+# The game's math functions that call _ftol (so the chop mode is on after
+# one returns): sin, cos, tan, asin, acos, atan, and atan2's general path.
+CHOP_CALLEES = {0x4cacb0, 0x4cad00, 0x4cad50, 0x4cad80, 0x4cadb0, 0x4cade0, 0x4cae30}
+# Whether the x87 rounds toward zero at this point of the initializers'
+# run (in the list order): off until the first _ftol, then on for good.
+CHOP = {'on': False}
 CIPOW = 0x7c8fb0            # CRT _CIpow: pops st1 (x) and st0 (y), pushes pow(x, y)
 IMAGE_LO = 0x400000
 
@@ -243,11 +256,32 @@ def binop(op, a, b):
     return vexpr('(%s %s %s)' % (a.render(), op, b.render()), a, b, ast=('bin', op, a.ast, b.ast))
 
 
+def chop_double(q):
+    """The exact value q (a Fraction) rounded toward zero to a double."""
+    if q == 0:
+        return 0.0
+    a = abs(q)
+    f = float(a)
+    if Fraction(f) > a:
+        f = math.nextafter(f, 0.0)
+    return f if q > 0 else -f
+
+
 def fbinop(op, a, b):
-    """x87 a op b: IEEE double when both are numbers."""
+    """x87 a op b: IEEE double when both are numbers. An op written with a
+    leading 'c' ('c*') rounds toward zero (the chop mode), else to nearest."""
     if a.kind == 'fp' and b.kind == 'fp':
         x, y = a.val, b.val
         try:
+            if op.startswith('c'):
+                if not all(math.isfinite(t) for t in (x, y)) or (op == 'c/' and y == 0):
+                    raise OverflowError
+                X, Y = Fraction(x), Fraction(y)
+                q = {'c+': X + Y, 'c-': X - Y, 'c*': X * Y, 'c/': X / Y if y else None}[op]
+                r = chop_double(q)
+                if not math.isfinite(r):
+                    raise OverflowError
+                return vfp(r)
             if op == '+':
                 return vfp(x + y)
             if op == '-':
@@ -733,6 +767,8 @@ class Executor:
             if op.endswith('r'):
                 a, b = b, a
                 op = op[0]
+            if CHOP['on']:
+                op = 'c' + op
             self.set_st(dst, fbinop(op, a, b))
             if m.endswith('p'):
                 self.x87.pop()
@@ -792,6 +828,8 @@ class Executor:
         return out
 
     def call(self, target, insn, tail=False, indirect=False):
+        if target in CHOP_CALLEES and not indirect:
+            CHOP['on'] = True            # its _ftol leaves the chop mode on
         slots = self.call_args()
         this = self.regs['ecx']
         # A named callee's signature says how many bytes each argument takes;
@@ -820,6 +858,7 @@ class Executor:
             self.x87.pop()
             self.regs['eax'] = vint(ftol(v.val)) if v.kind == 'fp' else vexpr('ftol(%s)' % v.render(), v, ast=('ftol', v.ast))
             self.calls.append(Call(target, None, [], insn, tail))
+            CHOP['on'] = True
             return
         if target == CIPOW and not indirect:
             y = self.st(0)
@@ -1641,6 +1680,8 @@ class Resolver:
             raise Unresolved('reads 0x%x, stored by the unconverted initializer 0x%x' % (addr, init))
         if k in ('bin', 'fbin'):
             op = ast[1]
+            if k == 'fbin' and op.startswith('c'):
+                self.headers.add(FTOL_CXX[1])
             a, va = self.resolve(ast[2])
             b, vb = self.resolve(ast[3])
             if va is not None and vb is not None:
@@ -1722,7 +1763,7 @@ def describe(node):
     if k == 'data':
         return '[0x%x]=%s' % (node[1], node[2].render())
     if k in ('bin', 'fbin'):
-        return '(%s %s %s)' % (describe(node[2]), node[1], describe(node[3]))
+        return '(%s %s %s)' % (describe(node[2]), node[1].lstrip('c') if k == 'fbin' else node[1], describe(node[3]))
     if k == 'i2f':
         return '(double)%s' % describe(node[1])
     if k == 'neg':
@@ -1772,6 +1813,9 @@ def cxx(node, idents):
             op = '>>'
         return '(%s %s %s)' % (a, op, b)
     if k == 'fbin':
+        if node[1].startswith('c'):
+            fn = {'c+': 'Add', 'c-': 'Subtract', 'c*': 'Multiply', 'c/': 'Divide'}[node[1]]
+            return 'FPU::Chop_%s(%s, %s)' % (fn, strip_parens(cxx(node[2], idents)), strip_parens(cxx(node[3], idents)))
         return '(%s %s %s)' % (cxx(node[2], idents), node[1], cxx(node[3], idents))
     if k == 'i2f':
         return 'static_cast<double>(%s)' % strip_parens(cxx(node[1], idents))
@@ -2471,6 +2515,7 @@ def main(argv):
     pseudo = {a: pseudocode(a) for a in targets}
     rows_of = OrderedDict()
     infos = OrderedDict()
+    CHOP['on'] = False
     for a in targets:
         kind, rs, info = classify(ctx, a, disasm[a], pseudo[a])
         info['kind'] = kind

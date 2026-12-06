@@ -26,8 +26,11 @@
 //   0x77ce30: the same over [0x84a1d8] = 0x9f and [0x84a1d4] = 0x4 -> [0xb73e3c] = 155
 //   0x539560: a1 f8 f9 a9 00  mov eax,[0xa9f9f8];  a3 cc f9 a9 00  mov [0xa9f9cc],eax
 //             0xa9f9f8 was set by 0x5394f0 as two words, 0 and 0 -> 0 (YRpp: LightningStorm::Coords)
-//   0x53ca50: the two dwords of the double at 0xa9ff80 (set by 0x53c9f0: 7.1125,
-//             bits 0x401c733333333334) copied to 0xa9ffa8 -> one double
+//   0x53ca50: the two dwords of the double at 0xa9ff80 (set by 0x53ca30: 7.1125,
+//             bits 0x401c733333333333, computed toward zero: the first _ftol, in
+//             0x403db0, left the x87 rounding toward zero; the executable's own
+//             run in tests/w27a_initializers_oracle_test.cpp stores these bits)
+//             copied to 0xa9ffa8 -> one double
 //
 // Computed values (the .cpp, dynamic initializers), first translation unit:
 //   0x403ce0: fld [0x7e1710]=256.0; fld [0x7e1708]=2.0; call _CIpow -> 65536; fadd st,st -> 131072;
@@ -142,7 +145,7 @@ int main()
     static_assert(g_b73e3c == 155, "0xb73e3c = [0x84a1d8] - [0x84a1d4] - 4 from the file's .data");
     static_assert(LightningStorm_Coords == 0, "0xa9f9cc copies the two zero words at 0xa9f9f8");
     static_assert(sizeof(g_a9ffa8) == 8, "0xa9ffa8 is the double copied from 0xa9ff80");
-    check(bits(g_a9ffa8) == 0x401c733333333334ull, "0xa9ffa8 = 7.1125, the double at 0xa9ff80");
+    check(bits(g_a9ffa8) == 0x401c733333333333ull, "0xa9ffa8 = 7.1125, the double at 0xa9ff80");
 
     // Computed at startup with the game's own math (first translation unit).
     check(bits(g_87e1a0) == 0x4076a09e60000000ull, "0x87e1a0 = Math::sqrt(131072) = 362.0386657714844 (table 0x8650BC)");
