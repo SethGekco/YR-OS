@@ -2,6 +2,8 @@
 """Write one ready-to-read packet per function still at pseudocode.
 
   tools/packets.py [ADDRESS ...]     all open game functions, or the ones named
+  tools/packets.py --converted       the converted ones no test pins yet, in
+                                     re/packets-converted/ (wave 27b)
 
 Everything here is found without a model, so it can run while no agent can:
 an agent converting a function reads re/packets/0x<addr>.md instead of
@@ -132,8 +134,13 @@ def main():
             i -= 1
         return None
 
+    global OUT
+    status = 'pseudocode'
+    if sys.argv[1:2] == ['--converted']:
+        del sys.argv[1]
+        status, OUT = 'converted', OUT + '-converted'
     want = [int(a, 16) for a in sys.argv[1:]] or sorted(
-        a for a, r in funcs.items() if r['status'] == 'pseudocode' and a not in lib)
+        a for a, r in funcs.items() if r['status'] == status and a not in lib)
     wanted = set(want)
 
     # who reaches each wanted address

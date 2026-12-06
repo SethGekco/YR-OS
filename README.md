@@ -141,6 +141,8 @@ to, catching faults.
 
 ```bash
 tools/oracle/run_xcu.sh      # the static initializers -> tests/w27a_initializers_oracle_test.cpp
+tools/oracle/run_xmp.sh      # XMP ExponentMod, FermatTest, IsPrime -> tests/w27a_xmp_oracle_test.cpp
+tools/oracle/run_ctor.sh     # constructor and empty initializers -> tests/w27b_ctors_oracle_test.cpp
 ```
 
 `xcu_oracle.c` runs the constant and computed static initializers in the
@@ -151,6 +153,14 @@ the game's `_ftol` (0x7C5F00) loads that word and never restores it. The
 generated test compares every stored value with the C++ definition byte
 for byte. Done 2026-12-05: 6,005 values from 3,629 initializers, all
 equal once `tools/initializers.py` modeled the chop mode.
+
+`ctor_oracle.c` first runs the executable's `_heap_init`, `_mtinit` and
+`.CRT$XI` initializers, so `atexit` works, then each constructor or empty
+initializer whose global is a plain `Type name;`, and lists every byte of
+the writable sections it changed and the function it registered with
+`atexit`. The generated test checks each C++ global member by member (the
+members found by the headers' `// +0xNN` comments). Done 2026-12-05: 69
+constructors and 18 empty initializers, all equal.
 
 The scripts use their own Wine prefix, `~/.wine-openyr-re`, with the null
 display driver (Wine 11.23's OpenGL start-up hangs `wineboot` here) and
