@@ -8,6 +8,7 @@
 #include "trigger/triggerimage.h"
 #include "ini/cciniclass.h"
 #include "runtime/gamenew.h"
+#include "runtime/fixes.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -165,11 +166,8 @@ void SmudgeClass::Read_INI(CCINIClass & ini)
 		ini.ReadString("Smudge", ini.GetKeyName("Smudge", i), nullptr, line, sizeof(line)); // 0x526CC0, 0x528A10
 		// strtok (0x7C9CC2) over "," (0x817F70); atoi (0x7C9BFD).
 		char const * const name = std::strtok(line, ",");
-		if (name == nullptr) {
-			// An empty entry: the executable looks the null up (a read
-			// through it); skipped here.
-			continue;
-		}
+		// An empty entry: the executable looks the null up, which answers
+		// -1 (FindIndex tests for null), so it is skipped.
 		int const type = SmudgeTypeClass::FindIndex(name); // 0x6B5440
 		if (type == -1) {
 			continue;
@@ -180,12 +178,15 @@ void SmudgeClass::Read_INI(CCINIClass & ini)
 		}
 		short const x = static_cast<short>(std::atoi(xText));
 		char const * const yText = std::strtok(nullptr, ",");
-		if (yText == nullptr) {
-			// The executable hands the null to atoi here (a read through
-			// it); the entry is skipped instead.
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX SmudgeIniMissingY: the executable hands atoi the null of
+			// an entry without a y (a read through it, a fault); this skips
+			// the entry.
+			if (yText == nullptr) {
+				continue;
+			}
 		}
-		short const y = static_cast<short>(std::atoi(yText));
+		short const y = static_cast<short>(std::atoi(yText)); // not tested for null
 		char const * const flag = std::strtok(nullptr, ",");
 		if (flag != nullptr && std::atoi(flag) != 0) {
 			continue;

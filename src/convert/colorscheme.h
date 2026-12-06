@@ -240,6 +240,15 @@ int VectorClass<HSVColor>::FindItemIndex(HSVColor const & item) const;
 template<>
 int DynamicVectorClass<HSVColor>::FindItemIndex(HSVColor const & item) const;
 
+// The colours' resizes (0x6282E0, 0x6284A0; wave 27): the templates' with
+// each element of the new block (the caller's or a new one) made zero
+// first (HSVClass's constructor in line), as the buckets' resizes above
+// make theirs. Declared here, before any use, for the reason above.
+template<>
+bool VectorClass<HSVColor>::SetCapacity(int capacity, HSVColor * items);
+template<>
+bool DynamicVectorClass<HSVColor>::SetCapacity(int capacity, HSVColor * items);
+
 // (?) The table of the extra palettes' schemes, 0x10 bytes, made by the
 // first function that needs it (Instance stays null before). For every
 // colour of the list and every palette asked for, two schemes are made

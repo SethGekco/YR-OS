@@ -5,6 +5,7 @@
 
 #include "mix/mixfileclass.h"
 #include "runtime/fixes.h"
+#include "runtime/vectorbuilt.h"
 #include "theater/theater.h"
 
 #include <cstring>
@@ -656,10 +657,23 @@ template bool VectorClass<HSVColor>::operator==(VectorClass<HSVColor> const &) c
 template int VectorClass<HSVColor>::GetItemIndex(HSVColor const *) const;
 // gamemd 0x627DE0 VectorClass<HSVColor>::GetItem(int) const
 template HSVColor VectorClass<HSVColor>::GetItem(int) const;
+// The colours' resizes: every element of the new block, the caller's
+// buffer or a new one, is made zero (three byte stores each, HSVClass's
+// constructor in line) before the old colours are copied over
+// (runtime/vectorbuilt.h; the template bodies leave the block raw).
 // gamemd 0x6282E0 VectorClass<HSVColor>::SetCapacity(int, HSVColor *)
-template bool VectorClass<HSVColor>::SetCapacity(int, HSVColor *);
+template<>
+bool VectorClass<HSVColor>::SetCapacity(int capacity, HSVColor * items)
+{
+	return Vector_SetCapacityBuilt(*this, capacity, items);
+}
+
 // gamemd 0x6284A0 DynamicVectorClass<HSVColor>::SetCapacity(int, HSVColor *)
-template bool DynamicVectorClass<HSVColor>::SetCapacity(int, HSVColor *);
+template<>
+bool DynamicVectorClass<HSVColor>::SetCapacity(int capacity, HSVColor * items)
+{
+	return DynamicVector_SetCapacityBuilt(*this, capacity, items);
+}
 namespace {
 
 // The colour searches' comparison (0x5175D0, `left` ECX, `right` EDX),

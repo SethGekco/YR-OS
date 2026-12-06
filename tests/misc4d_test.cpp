@@ -6,8 +6,9 @@
 // (ThemeClass::GetRandomIndex), VERIFIES 0x720E10 (ThemeClass::GetFilename),
 // VERIFIES 0x74FC80 (VersionClass::Read_Text_String), VERIFIES 0x74F960
 // (Major_Version), VERIFIES 0x74FA20 (Minor_Version), VERIFIES 0x74F760
-// (Version_Number), VERIFIES 0x65B1E0 (RadSiteClass::RadSiteClass), VERIFIES
-// 0x65B3C0 (RadSiteClass::WhatAmI), VERIFIES 0x7236F0 (TiberiumClass::WhatAmI),
+// (Version_Number), VERIFIES 0x65B1E0 (RadSiteClass::RadSiteClass),
+// VERIFIES 0x65B3C0 (RadSiteClass::WhatAmI)
+// VERIFIES 0x7236F0 (TiberiumClass::WhatAmI),
 // VERIFIES 0x723700 (TiberiumClass::GetArrayIndex), VERIFIES 0x7730E0
 // (WeaponTypeClass::WhatAmI) and VERIFIES 0x75E500 (WarheadTypeClass::WhatAmI).
 // Expected values worked out by hand from the pseudocode (the quaternions

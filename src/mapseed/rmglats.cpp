@@ -96,16 +96,24 @@ PriorityQueueNode * PopTop(PriorityQueueClass & queue)
 
 // A Gaussian deviate (MapSeedGaussian, 0xABDFB8) times `spread` plus
 // `middle`, drawn again until it lies within `low` .. `high` (below `low`
-// first, then above `high`, the in-line loops' order).
+// first, then above `high`, the in-line loops' order). The low test is
+// fcomp's C0, set for a NaN too: a NaN is drawn again.
 double DrawWithin(double spread, double middle, double low, double high)
 {
 	double value;
 	do {
 		do {
 			value = FPU::Chop_Add(FPU::Chop_Multiply(MapSeedGaussian.Next(), spread), middle); // 0x5980C0
-		} while (value < low);
+		} while (!(value >= low));
 	} while (value > high);
 	return value;
+}
+
+// The chance rolls: fcomp of the draw against the chance testing C0
+// ("below"), which a NaN chance sets too: a NaN chance always passes.
+bool RollBelow(double roll, double chance)
+{
+	return !(roll >= chance);
 }
 
 // The size of a LAT patch round a mean of `mean` (20 .. 40 from the
@@ -175,7 +183,8 @@ void MapSeedClass::SetPatchChances()
 	for (; cell != nullptr; cell = map.CellIteratorNext()) {
 		RMGCellDataStruct & record = Record(cell->MapCoords);
 		if (!cell->Tile_Is_Shore()) { // 0x4865B0
-			if (record.unknown_28 == 0.0) {
+			// fcomp against 0.0 (0x7E2800) testing C3: equal, or a NaN.
+			if (record.unknown_28 == 0.0 || record.unknown_28 != record.unknown_28) {
 				record.unknown_28 = 0.005; // 0x7ED7D8
 				record.unknown_18 = FPU::Chop_Multiply(vegetation, 0.02); // 0x7ED7E0
 				record.unknown_20 = 0.005; // 0x7ED7E8
@@ -228,13 +237,13 @@ void MapSeedClass::CreateTemperateLATs()
 		auto const roll = [] {
 			return FPU::Chop_Multiply(static_cast<double>(static_cast<unsigned>(MapSeedRandomizer.Random())), 2.3283064370807974e-10); // 0x65C780, 0x7ED898
 		};
-		if (roll() < record.unknown_18) {
+		if (RollBelow(roll(), record.unknown_18)) {
 			int const size = PatchSize(roughMean);
 			LayTilePatch(cell, IsometricTileTypeClass::RoughTile, size, mark, false); // 0xABC2B8, 0x5A4B60
-		} else if (roll() < record.unknown_28) {
+		} else if (RollBelow(roll(), record.unknown_28)) {
 			int const size = PatchSize(sandMean);
 			LayTilePatch(cell, IsometricTileTypeClass::SandTile, size, mark, false); // 0xABB104
-		} else if (roll() < record.unknown_20) {
+		} else if (RollBelow(roll(), record.unknown_20)) {
 			int const size = PatchSize(greenMean);
 			LayTilePatch(cell, IsometricTileTypeClass::GreenTile, size, mark, false); // 0xAA0E18
 		}
@@ -295,7 +304,7 @@ void MapSeedClass::CreateRockPatches()
 		}
 		int const mark = cell->MapCoords.Y * 512 + cell->MapCoords.X;
 		double const roll = FPU::Chop_Multiply(static_cast<double>(static_cast<unsigned>(MapSeedRandomizer.Random())), 2.3283064370807974e-10); // 0x65C780, 0x7ED898
-		if (roll < record.unknown_28) {
+		if (RollBelow(roll, record.unknown_28)) {
 			double const size = DrawWithin(15.0, 20.0, 4.0, 60.0); // 0x7ECE60, 0x7E44C8, 0x7E3CC8, 0x7E1728
 			LayTilePatch(cell, IsometricTileTypeClass::RoughTile, FPU::Ftol(size), mark, false); // 0xABC2B8, 0x5A4B60
 		}
@@ -340,7 +349,7 @@ int MapSeedClass::PlaceTreePatch(CellClass * start, int count, double density)
 			if (cell->Tile_Is_Blank() && cell->FirstObject == nullptr && cell->OverlayTypeIndex == -1 // 0x486380; +0xE4, +0x44
 				&& cell->Land != LandType::Rock) { // +0xEC
 				double const roll = FPU::Chop_Multiply(static_cast<double>(static_cast<unsigned>(MapSeedRandomizer.Random())), 2.3283064370807974e-10); // 0x65C780, 0x7ED898
-				if (roll < density) {
+				if (RollBelow(roll, density)) {
 					int const kind = MapSeed_DrawScaled(5.8207660927019934e-09, 1.0, 25); // 25 / (2^32 - 1): 1 .. 25, 0x7EDAD8, 0x7E1718
 					char name[24];
 					std::snprintf(name, sizeof(name), "TREE%d%d", kind / 10, kind % 10); // 0x7C8EF4, 0x82C09C

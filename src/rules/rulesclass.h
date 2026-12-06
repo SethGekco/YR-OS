@@ -190,8 +190,9 @@ public:
 	bool Read_Maximums(CCINIClass * ini);
 	// [ColorAdd]: every key of the section, in file order, is three bytes
 	// (CCINIClass::Read3Bytes, default 0,0,0) for the next ColorAdd entry.
-	// The original stores as many entries as the section has keys; here
-	// only the sixteen the table holds.
+	// The original stores as many entries as the section has keys, those
+	// past the sixteen over LaserTargetColor and the fields after it (FIX
+	// ColorAddPastTable keeps only the sixteen).
 	bool Read_ColorAdd(CCINIClass * ini);
 	// [SmudgeTypes]: every value of the list (at most 31 characters) that
 	// is not empty names a smudge type, which is found or made

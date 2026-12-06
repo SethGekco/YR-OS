@@ -1,6 +1,7 @@
 // VERIFIES 0x5FEF00 (OverlayTypeClass::WhatAmI), VERIFIES 0x5FE4C0
-// (GetFoundationData), VERIFIES 0x5FDF50 (OverlayClass::WhatAmI), VERIFIES
-// 0x5FDD20 (OverlayClass::GetTiberiumType) and VERIFIES 0x4CC6D0
+// (GetFoundationData), VERIFIES 0x5FDF50 (OverlayClass::WhatAmI),
+// VERIFIES 0x5FDD20 (OverlayClass::GetTiberiumType)
+// and VERIFIES 0x4CC6D0
 // (TrajectoryHelper::IsWallHit). Expected values worked out by hand from
 // the pseudocode.
 #include "fakes.h"

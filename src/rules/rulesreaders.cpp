@@ -8,6 +8,7 @@
 #include "ini/cciniclass.h"
 #include "platform/stricmp.h"
 #include "rules/powerups.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "bullettype/bullettypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -61,6 +62,43 @@ bool RulesClass::Read_Maximums(CCINIClass * ini)
 	return true;
 }
 
+namespace {
+
+// Read_ColorAdd's entries past the sixteen: the executable stores entry i
+// at +0x1874 + 3 * i, so entries 16 to 23 land in the fields that follow
+// the table in its 0x18C0-byte object (+0x18A4 LaserTargetColor through
+// +0x18B8 FallBackCoefficient, byte by byte); entry 24's bytes fall in
+// the object's last four, which nothing reads, and later ones in the heap
+// behind it, which this layout cannot reproduce (dropped).
+void SpillColorAdd(RulesClass & rules, int index, unsigned char const * rgb)
+{
+	unsigned char tail[0x18];
+	auto put = [&tail](int at, auto const & field) { std::memcpy(tail + at, &field, 4); };
+	auto get = [&tail](int at, auto & field) { std::memcpy(&field, tail + at, 4); };
+	static_assert(sizeof(rules.LaserTargetColor) == 4 && sizeof(rules.DirectRockingCoefficient) == 4
+		&& sizeof(rules.FallBackCoefficient) == 4);
+	put(0x00, rules.LaserTargetColor);         // +0x18A4
+	put(0x04, rules.IronCurtainColor);         // +0x18A8
+	put(0x08, rules.BerserkColor);             // +0x18AC
+	put(0x0C, rules.ForceShieldColor);         // +0x18B0
+	put(0x10, rules.DirectRockingCoefficient); // +0x18B4
+	put(0x14, rules.FallBackCoefficient);      // +0x18B8
+	for (int k = 0; k < 3; ++k) {
+		long const at = 0x1874L + 3L * index + k - 0x18A4L;
+		if (at >= 0 && at < static_cast<long>(sizeof(tail))) {
+			tail[at] = rgb[k];
+		}
+	}
+	get(0x00, rules.LaserTargetColor);
+	get(0x04, rules.IronCurtainColor);
+	get(0x08, rules.BerserkColor);
+	get(0x0C, rules.ForceShieldColor);
+	get(0x10, rules.DirectRockingCoefficient);
+	get(0x14, rules.FallBackCoefficient);
+}
+
+} // namespace
+
 // gamemd 0x66D480 RulesClass::Read_ColorAdd(CCINIClass*)
 bool RulesClass::Read_ColorAdd(CCINIClass * ini)
 {
@@ -74,12 +112,18 @@ bool RulesClass::Read_ColorAdd(CCINIClass * ini)
 		unsigned char const none[3] = {0, 0, 0};
 		unsigned char bytes[3];
 		ini->Read3Bytes(bytes, Section, key, none); // 0x474B50
-		// See the header: entries past the table's sixteen are dropped
-		// (the original writes them behind the table).
 		if (i < 16) {
 			ColorAdd[i].R = bytes[0]; // +0x1874 + i * 3
 			ColorAdd[i].G = bytes[1];
 			ColorAdd[i].B = bytes[2];
+		} else {
+			// FIX ColorAddPastTable: the executable writes the entries past
+			// the sixteen behind the table, over LaserTargetColor and the
+			// fields after it (SpillColorAdd), then into the heap; this
+			// drops them.
+			if constexpr (!Fixes::Enabled) {
+				SpillColorAdd(*this, i, bytes);
+			}
 		}
 	}
 	return true;

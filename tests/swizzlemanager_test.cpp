@@ -1,5 +1,6 @@
-// VERIFIES 0x6CF180 (SwizzleManagerClass::SwizzleManagerClass), VERIFIES
-// 0x6CF430 (QueryInterface), VERIFIES 0x6CF4B0 (AddRef), VERIFIES 0x6CF4C0
+// VERIFIES 0x6CF180 (SwizzleManagerClass::SwizzleManagerClass)
+// VERIFIES 0x6CF430 (QueryInterface)
+// VERIFIES 0x6CF4B0 (AddRef), VERIFIES 0x6CF4C0
 // (Release), VERIFIES 0x6CF230 (Reset), VERIFIES 0x6CF240 (Swizzle),
 // VERIFIES 0x6CF490 (Fetch_Swizzle_ID), VERIFIES 0x6CF2C0 (Here_I_Am),
 // VERIFIES 0x6CF4D0 (Save_Interface), VERIFIES 0x6CF4E0 (Load_Interface),

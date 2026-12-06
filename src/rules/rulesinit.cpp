@@ -120,8 +120,8 @@ void RulesClass::Init(CCINIClass * ini)
 			Read_File(&language);
 		}
 		// Read_ColorAdd's body inlined (0x66D480; the entries past the
-		// sixteen are dropped there, written behind the table in the
-		// executable).
+		// sixteen written behind the table, FIX ColorAddPastTable, see
+		// Read_ColorAdd).
 		Read_ColorAdd(ini);
 		SessionClass const & session = SessionClass::Instance; // 0xA8B238
 		if (session.GameMode != 0 && session.MPGameMode != nullptr) { // 0xA8B23C
