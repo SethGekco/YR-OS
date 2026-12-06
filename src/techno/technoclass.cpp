@@ -2478,7 +2478,11 @@ int TechnoClass::GetElevationBonusDistance() const
 	CellClass const * const cell = MapClass::Instance.GetCellAt(at); // 0x5657A0
 	int const levels = (cell->Level - MapClass::Instance.LowestCellLevel()) / increment; // +0x11B; 0x588990
 	double bonus = FPU::Chop_Multiply(static_cast<double>(levels), step);
-	if (!(bonus < rules.ElevationBonusCap)) { // +0x1848
+	// fcompp sets C0 for "below" and for an unordered pair: the cap
+	// replaces the bonus only when it is ordered and not below (a NaN
+	// bonus, from an infinite ElevationIncrementBonus times zero levels,
+	// is kept).
+	if (bonus >= rules.ElevationBonusCap) { // +0x1848
 		bonus = rules.ElevationBonusCap;
 	}
 	unsigned const height = static_cast<unsigned>(cell->Level * InitialValues::g_b0eb34); // 0xB0EB34
