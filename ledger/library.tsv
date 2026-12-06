@@ -475,7 +475,7 @@ address	size	kind	replacement	evidence
 0x7d6146	846	crt	drop: locale init (__init_monetary)	GetLocaleInfo through __getlocaleinfo 0x7daf28 for the lconv money fields; uncalled
 0x7d6494	400	crt	drop: locale cleanup (free lconv monetary strings)	frees the lconv string fields
 0x7d67f9	55	crt	drop: part of __init_monetary (fix_grouping)	digit/semicolon grouping string rewrite
-0x7d68fb	290	crt	drop: locale init (__init_numeric)	__getlocaleinfo for decimal point / thousands separator; uncalled
+0x7d68fb	290	crt	drop: _get_lc_lconv (initmon.c: fills the monetary fields of a new lconv)	called by __init_monetary 0x7D6830 (at 0x7D6851) with its calloc'd lconv; __getlocaleinfo 0x7DAF28 for LCTYPEs 0x15 0x14 0x16 0x17 0x18, then 0x50 0x51 0x1A 0x19 0x54 (monetary); w26b14 report, rechecked wave 27
 0x7d6a1d	55	crt	drop: part of __init_numeric (fix_grouping)	digit/semicolon grouping string rewrite
 0x7d6a54	78	crt	drop: locale cleanup (free lconv numeric strings)	frees fields unless they point at the static "C" lconv DAT_00b78594
 0x7d6aa2	581	crt	drop: locale init (__init_ctype)	GetCPInfo, __crtGetStringTypeA/W into a new ctype table; uncalled
@@ -522,7 +522,7 @@ address	size	kind	replacement	evidence
 0x7d7dc0	92	crt	part of printf float formatting (_fltout)	__dtold 0x7d7e1c then $I10_OUTPUT 0x7db207 with 17 digits
 0x7d7e1c	182	crt	part of printf float formatting (__dtold)	double -> 12-byte long double, denormal handling
 0x7d7ed2	9	crt	drop: floating-point-not-loaded stub (_fptrap)	_amsg_exit(2) = R6002
-0x7d7ee0	279	crt	part of __strgtold12 (mantissa/exponent normalisation)	x87 register inputs, CARRY4 loop; 279 bytes
+0x7d7ee0	279	crt	drop: Pentium-safe divide helper (fdiv.asm)	divides the two 80-bit operands on its stack; when the divisor's top mantissa bits hit the table at 0x87D3F0 it scales both by the float at 0x87D400 (0x87D404 for a small exponent) under 64-bit precision before fdivp; called 9 times from the _adj_fdiv entries at 0x7D8000-0x7D8113; w26b14 report, rechecked wave 27
 0x7d8496	19	crt	part of __strgtold12 (wrapper)	calls 0x7d7ee0; uncalled
 0x7d8c6b	208	crt	part of math error handling (_handle_exc dispatcher)	maps exception type 1/2/3 to the _87except flow
 0x7d8d3b	41	crt	part of math (_set_exp)	inserts a biased exponent into a double
