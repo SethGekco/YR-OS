@@ -99,6 +99,23 @@ void TestOle()
 	Platform_RevokedClassObjects().clear();
 	Platform_ClearComClasses();
 
+	// A class the game does not register: the system's CoCreateInstance
+	// (the global interface table, a class of OLE32 itself).
+	ClassID const table{0x00000323u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+	ClassID const unknownId{0x00000000u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+	out = nullptr;
+	long const made = Platform_CoCreateInstance(table, nullptr, 1, unknownId, &out);
+	Check("CoCreateInstance: a system class made by the system", made == 0 && out != nullptr);
+	if (out != nullptr) {
+		static_cast<IUnknown *>(out)->Release();
+	}
+	ClassID const nobody{0x0123ABCDu, 0x4567, 0x89EF, {0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF}};
+	out = &Object;
+	void * direct = nullptr;
+	Check("CoCreateInstance: an unknown class, the system's answer", Platform_CoCreateInstance(nobody, nullptr, 1, unknownId, &out)
+		== ::CoCreateInstance(*reinterpret_cast<GUID const *>(&nobody), nullptr, CLSCTX_INPROC_SERVER, IID_IUnknown, &direct)
+			+ Mutate && out == nullptr);
+
 	WideChar * const text = Platform_SysAllocString(u"w28d");
 	Check("SysAllocString: a BSTR", text != nullptr && Platform_SysStringLen(text) == 4u + Mutate
 		&& ::SysStringByteLen(reinterpret_cast<BSTR>(text)) == 8);
@@ -190,6 +207,12 @@ void TestHost()
 	Check("host: made", Platform_CoCreateInstance(TestClass, nullptr, 1, AnyInterface, &out) == 0 && out == &Object
 		&& Made == 1 + Mutate);
 	Check("host: revoked", Platform_CoRevokeClassObject(registration) == 0 && Platform_RevokedClassObjects().back() == registration);
+	ClassID const nobody{0x0123ABCDu, 0x4567, 0x89EF, {0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF}};
+	out = &Object;
+	Check("host: an unknown class, REGDB_E_CLASSNOTREG", Platform_CoCreateInstance(nobody, nullptr, 1, AnyInterface, &out)
+		== static_cast<long>(0x80040154u) && out == nullptr);
+	Check("host: an unknown class with an outer object, CLASS_E_NOAGGREGATION",
+		Platform_CoCreateInstance(nobody, &Object, 1, AnyInterface, &out) == static_cast<long>(0x80040110u));
 	Platform_RegisteredClassObjects().clear();
 	Platform_RevokedClassObjects().clear();
 	Platform_ClearComClasses();

@@ -28,6 +28,10 @@ void Ole_Uninitialize();
 long Register_Class_Object(ClassID const & classId, unsigned context, unsigned flags, unsigned long * registration);
 long Revoke_Class_Object(unsigned long registration);
 
+// CoCreateInstance (0x7E15FC) with the arguments given: an object of a
+// component outside the game (Blowfish.dll's cipher), binary COM.
+long Co_Create_Instance(ClassID const & classId, void * outer, unsigned context, ClassID const & interfaceId, void ** out);
+
 // SysAllocString (OLEAUT32 ordinal 2, 0x7E1368), SysStringLen,
 // SysFreeString.
 WideChar * Sys_Alloc_String(WideChar const * text);

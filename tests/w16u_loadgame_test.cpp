@@ -1199,6 +1199,12 @@ void TestObjectReaderFailing()
 
 int main()
 {
+#ifdef _WIN32
+	// The game has OLE running before any of this (WinMain's OleInitialize);
+	// without it the system's CoCreateInstance answers CO_E_NOTINITIALIZED
+	// for a class the game does not register.
+	Platform_OleInitialize(nullptr);
+#endif
 	RulesToTheEnd();
 	VocClass::TrackedList.InitHead(); // the game's startup makes the list empty
 	StringTable::Labels = new CSFLabel[1]{};

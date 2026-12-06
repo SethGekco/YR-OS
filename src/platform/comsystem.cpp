@@ -103,6 +103,11 @@ void Ole_Uninitialize()
 	::OleUninitialize(); // 0x7E15D0
 }
 
+long Co_Create_Instance(ClassID const & classId, void * outer, unsigned context, ClassID const & interfaceId, void ** out)
+{
+	return ::CoCreateInstance(Native(classId), static_cast<IUnknown *>(outer), context, Native(interfaceId), out); // 0x7E15FC
+}
+
 long Register_Class_Object(ClassID const & classId, unsigned context, unsigned flags, unsigned long * registration)
 {
 	ClassObject * const object = new ClassObject;

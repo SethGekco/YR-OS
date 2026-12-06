@@ -46,14 +46,19 @@ void Platform_RegisterComClass(ClassID const & classId, Platform_ComCreator crea
 void Platform_ClearComClasses();
 
 // CoCreateInstance: 0x80004003 (E_POINTER) for a null `out`; `*out` is
-// cleared first; 0x80040110 (CLASS_E_NOAGGREGATION) with an outer object;
-// 0x80040154 (REGDB_E_CLASSNOTREG) for a class nobody registered; else the
-// creator's answer. `context` (CLSCTX) is not looked at: every class lives
-// in this process.
+// cleared first. A class registered here (the game's own): 0x80040110
+// (CLASS_E_NOAGGREGATION) with an outer object, else the creator's answer;
+// `context` (CLSCTX) is not looked at for those. Any other class: on
+// Windows (_WIN32) the system's CoCreateInstance (0x7E15FC) with the
+// arguments given, an object of a component outside the game (Blowfish.dll's
+// cipher) that is binary COM; on the host CLASS_E_NOAGGREGATION with an
+// outer object, else 0x80040154 (REGDB_E_CLASSNOTREG).
 long Platform_CoCreateInstance(ClassID const & classId, void * outer, unsigned context, ClassID const & interfaceId, void ** out);
 
 // OleRun: an object in this process is always running; 0 (S_OK), or
-// 0x80070057 (E_INVALIDARG) for null.
+// 0x80070057 (E_INVALIDARG) for null. Modelling: also for a system object
+// (the system's OleRun asks it for IRunnableObject and answers S_OK when it
+// has none, as an in-process server's object like the cipher has none).
 long Platform_OleRun(void * unknown);
 
 // Whether two ids are the same 16 bytes.

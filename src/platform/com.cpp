@@ -45,21 +45,31 @@ void Platform_ClearComClasses()
 	Registrations().clear();
 }
 
-long Platform_CoCreateInstance(ClassID const & classId, void * outer, unsigned /*context*/, ClassID const & interfaceId, void ** out)
+long Platform_CoCreateInstance(ClassID const & classId, void * outer, unsigned context, ClassID const & interfaceId, void ** out)
 {
 	if (out == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	*out = nullptr;
-	if (outer != nullptr) {
-		return static_cast<long>(0x80040110u); // CLASS_E_NOAGGREGATION
-	}
 	for (Registration const & entry : Registrations()) {
 		if (Platform_SameId(entry.Id, classId)) {
+			if (outer != nullptr) {
+				return static_cast<long>(0x80040110u); // CLASS_E_NOAGGREGATION
+			}
 			return entry.Creator(interfaceId, out);
 		}
 	}
+#ifdef _WIN32
+	// Not a class of the game: the system's, binary COM (Blowfish.dll's
+	// cipher, once registered).
+	return Platform::ComSystem::Co_Create_Instance(classId, outer, context, interfaceId, out); // 0x7E15FC
+#else
+	(void)context;
+	if (outer != nullptr) {
+		return static_cast<long>(0x80040110u); // CLASS_E_NOAGGREGATION
+	}
 	return static_cast<long>(0x80040154u); // REGDB_E_CLASSNOTREG
+#endif
 }
 
 long Platform_OleRun(void * unknown)
