@@ -8743,12 +8743,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x594190	343	MapRegionClass::Give_Rect(RectangleStruct const *, int) (?)	verified	src/mapseed/mapregionclass.cpp	1	0x5657a0	
 0x5942f0	232	MapRegionClass::Take_Rect(RectangleStruct const *) const (?)	verified	src/mapseed/mapregionclass.cpp	1	0x5657a0	
 0x5943e0	51	RMG::FindRegion(int) (?)	verified	src/mapseed/rmgcells.cpp	0		
-0x594420	726	RMG::GrowZoneRegion(CellClass *, MovementZone, int) (?)	converted	src/mapseed/rmgstarts.cpp	6	0x42f860 0x42fcb0 0x5657a0 0x56d230 0x58bf70 0x7c8b3d	
+0x594420	726	RMG::GrowZoneRegion(CellClass *, MovementZone, int) (?)	verified	src/mapseed/rmgstarts.cpp	6	0x42f860 0x42fcb0 0x5657a0 0x56d230 0x58bf70 0x7c8b3d	
 0x594700	367	RMG::RegrowZoneRegions(MovementZone, int) (?)	verified	src/mapseed/rmgstarts.cpp	7	0x42f7c0 0x56d230 0x578290 0x578350 0x594420 0x5ad790 0x7c8b3d	
-0x594870	736	MapRegionClass::PlaceStarts(int) (?)	converted	src/mapseed/rmgstarts.cpp	10	0x42fcb0 0x5657a0 0x578640 0x594f40 0x5a7250 0x65c780 0x68bcc0 0x68bf50 0x7c5f00 0x7c8b3d	
-0x594b50	998	RMG::CreateStarts() (?)	converted	src/mapseed/rmgstarts.cpp	18	0x56c510 0x56d230 0x578290 0x578350 0x58b820 0x58c070 0x58ce90 0x594420 0x594870 0x595400 0x5ac230 0x5ac790 0x5ad740 0x5ad930 0x65c780 0x7c5f00 0x7c8b3d 0x7c8b48	
-0x594f40	1204	MapRegionClass::SpreadStarts(DynamicVectorClass<CellStruct> const *) (?)	converted	src/mapseed/rmgstarts.cpp	3	0x42fcb0 0x4cac40 0x7c5f00	
-0x595400	628	MapRegionClass::PlaceTechBuilding() (?)	converted	src/mapseed/rmgstarts.cpp	8	0x43b740 0x486380 0x502d30 0x5117d0 0x5657a0 0x578540 0x65c780 0x7c5f00	
+0x594870	736	MapRegionClass::PlaceStarts(int) (?)	verified	src/mapseed/rmgstarts.cpp	10	0x42fcb0 0x5657a0 0x578640 0x594f40 0x5a7250 0x65c780 0x68bcc0 0x68bf50 0x7c5f00 0x7c8b3d	
+0x594b50	998	RMG::CreateStarts() (?)	verified	src/mapseed/rmgstarts.cpp	18	0x56c510 0x56d230 0x578290 0x578350 0x58b820 0x58c070 0x58ce90 0x594420 0x594870 0x595400 0x5ac230 0x5ac790 0x5ad740 0x5ad930 0x65c780 0x7c5f00 0x7c8b3d 0x7c8b48	
+0x594f40	1204	MapRegionClass::SpreadStarts(DynamicVectorClass<CellStruct> const *) (?)	verified	src/mapseed/rmgstarts.cpp	3	0x42fcb0 0x4cac40 0x7c5f00	
+0x595400	628	MapRegionClass::PlaceTechBuilding() (?)	verified	src/mapseed/rmgstarts.cpp	8	0x43b740 0x486380 0x502d30 0x5117d0 0x5657a0 0x578540 0x65c780 0x7c5f00	
 0x595680	140	MapSeedClass::MapSeedClass()	verified	src/mapseed/mapseedclass.cpp	4	0x558740 0x734e60 0x734fd0 0x7ca489	
 0x595710	40	MapSeedClass::LoadDescription() (?)	verified	src/mapseed/mapseedclass.cpp	2	0x734e60 0x7ca489	
 0x595740	404	MapSeedClass::MapSeedClass(GeneratorTag) (?)	verified	src/mapseed/mapseedclass.cpp	5	0x477be0 0x477db0 0x5105a0 0x595680 0x5ac900	
@@ -8773,7 +8773,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x597f80	23	MapSeedClass::GetUIString_Load()	verified	src/mapseed/mapseedclass.cpp	1	0x734e60	
 0x597fa0	23	MapSeedClass::GetUIString_Save()	verified	src/mapseed/mapseedclass.cpp	1	0x734e60	
 0x597fc0	23	MapSeedClass::GetUIString_Delete()	verified	src/mapseed/mapseedclass.cpp	1	0x734e60	
-0x597fe0	23	MapSeedClass::GetUIString_GameSaved()	converted	src/mapseed/mapseedclass.cpp	1	0x734e60	
+0x597fe0	23	MapSeedClass::GetUIString_GameSaved()	verified	src/mapseed/mapseedclass.cpp	1	0x734e60	
 0x598000	39	MapSeed_Uniform() (?)	verified	src/mapseed/mapseedrandom.cpp	1	0x65c780	
 0x598030	97	MapSeed_RandomRanged(int, int) (?)	verified	src/mapseed/mapseedrandom.cpp	2	0x65c780 0x7c5f00	
 0x5980a0	22	GaussianRandom::GaussianRandom(double (*)()) (?)	verified	src/mapseed/mapseedrandom.h	0		
@@ -8782,23 +8782,23 @@ address	size	name	status	file	callee_count	callees	seam
 0x598180	111	MapSeed_Gaussian_Within(double, double, double, double) (?)	verified	src/mapseed/mapseedrandom.cpp	1	0x5980c0	
 0x5981f0	1889	MapSeedClass::ReadGeneratorRules() (?)	verified	src/mapseed/mapseedgenerate.cpp	20	0x4653c0 0x4739f0 0x473ce0 0x4741f0 0x475d70 0x4779e0 0x477d20 0x478720 0x50ea00 0x526b00 0x5276d0 0x528a10 0x535a70 0x535aa0 0x5ac400 0x5ac430 0x5ad660 0x5ad7d0 0x7c8b3d 0x7c9cc2	
 0x598960	3018	MapSeedClass::Generate(bool, HWND) (?)	verified	src/mapseed/mapseedgenerate.cpp	46	0x4068e0 0x42f7c0 0x47d2b0 0x568bb0 0x578290 0x578350 0x578e60 0x58cf90 0x58d010 0x58e740 0x58e9b0 0x58ebc0 0x58ef10 0x594b50 0x5981f0 0x599650 0x59a6c0 0x59b740 0x59c580 0x59c630 0x5a17f0 0x5a19e0 0x5a1fb0 0x5a23a0 0x5a35f0 0x5a38c0 0x5a3ae0 0x5a4280 0x5a95b0 0x5ac290 0x5ad790 0x5e7eb0 0x641140 0x642a60 0x642c20 0x642c80 0x643ae0 0x643c50 0x643e70 0x654490 0x654650 0x65c6d0 0x69ae90 0x722240 0x722d00 0x7c8b3d	
-0x599530	276	MapSeedClass::Cleanup() (?)	converted	src/mapseed/rmgoutofline.cpp	5	0x4068e0 0x568bb0 0x654490 0x654650 0x7c8b3d	
+0x599530	276	MapSeedClass::Cleanup() (?)	verified	src/mapseed/rmgoutofline.cpp	5	0x4068e0 0x568bb0 0x654490 0x654650 0x7c8b3d	
 0x599650	4124	MapSeedClass::InitMap(bool) (?)	verified	src/mapseed/mapseedgenerate.cpp	59	0x427940 0x45e970 0x49e8e0 0x49ea10 0x4f54a0 0x500b40 0x5256f0 0x5257c0 0x5275c0 0x527c10 0x5285b0 0x528660 0x534450 0x5349c0 0x545150 0x546da0 0x547110 0x5657a0 0x56c510 0x56d6e0 0x578290 0x578350 0x581f50 0x5981f0 0x5ad790 0x5bdf50 0x5fe620 0x6406e0 0x643c50 0x653f50 0x653f70 0x654490 0x654650 0x6558d0 0x655a90 0x65c780 0x6686c0 0x683610 0x684c30 0x6851f0 0x686700 0x686b20 0x689880 0x68bcc0 0x68bd00 0x68bd60 0x68bf50 0x69ae90 0x6b5490 0x6d1c20 0x6da980 0x71dca0 0x722390 0x722e50 0x734e60 0x7c5f00 0x7c8b3d 0x7ca405 0x7ca489	
-0x59a670	69	MapSeedClass::ReportProgress(int) (?)	converted	src/mapseed/rmgoutofline.cpp	2	0x643c50 0x69ae90	
+0x59a670	69	MapSeedClass::ReportProgress(int) (?)	verified	src/mapseed/rmgoutofline.cpp	2	0x643c50 0x69ae90	
 0x59a6c0	545	MapSeedClass::SeedWater() (?)	verified	src/mapseed/mapseedgenerate.cpp	10	0x481810 0x486380 0x4865b0 0x578290 0x578350 0x57a0c0 0x59ad10 0x59afa0 0x59b200 0x7c8b3d	
 0x59a8f0	1051	RMG::SplitArea(DynamicVectorClass<RectangleStruct> &, int, RectangleStruct const *) (?)	verified	src/mapseed/rmgwater.cpp	6	0x477be0 0x477e10 0x4cac40 0x65c780 0x7c5f00 0x7c8b3d	
 0x59ad10	645	MapSeedClass::WaterLayout0() (?)	verified	src/mapseed/rmgwater.cpp	8	0x578290 0x578350 0x59a8f0 0x59bbc0 0x5ada40 0x65c780 0x7c5f00 0x7c8b3d	
 0x59afa0	605	MapSeedClass::WaterLayout1() (?)	verified	src/mapseed/rmgwater.cpp	5	0x42b1f0 0x578290 0x578350 0x59bbc0 0x7c5f00	
 0x59b200	1231	MapSeedClass::WaterLayout2() (?)	verified	src/mapseed/rmgwater.cpp	7	0x42b1f0 0x578290 0x578350 0x59bab0 0x59bbc0 0x65c780 0x7c5f00	
-0x59b6d0	99	RMG::GreenShoreSides() (?)	converted	src/mapseed/rmgoutofline.cpp	5	0x481810 0x486380 0x4865b0 0x578290 0x578350	
-0x59b740	505	RMG::SpreadGreen() (?)	converted	src/mapseed/rmgstages.cpp	10	0x481810 0x486380 0x4867b0 0x578290 0x578350 0x5ad010 0x5ad820 0x65c780 0x7c5f00 0x7c8b3d	
+0x59b6d0	99	RMG::GreenShoreSides() (?)	verified	src/mapseed/rmgoutofline.cpp	5	0x481810 0x486380 0x4865b0 0x578290 0x578350	
+0x59b740	505	RMG::SpreadGreen() (?)	verified	src/mapseed/rmgstages.cpp	10	0x481810 0x486380 0x4867b0 0x578290 0x578350 0x5ad010 0x5ad820 0x65c780 0x7c5f00 0x7c8b3d	
 0x59b940	356	RMG::LandCost(CellStruct const *, CellStruct const *, RectangleStruct const *, CellStruct const *, float, float) (?)	verified	src/mapseed/rmgwater.cpp	1	0x4cac40	
 0x59bab0	268	RMG::InLayoutRect(CellStruct const *, RectangleStruct const *, bool, double, double) (?)	verified	src/mapseed/rmgwater.cpp	0		
 0x59bbc0	2415	MapSeedClass::GrowLand(int, RectangleStruct const *, int const *, bool, CellStruct const *, double, bool) (?)	verified	src/mapseed/rmgwater.cpp	13	0x4865d0 0x4cac40 0x5657a0 0x578290 0x578350 0x57a0c0 0x5980c0 0x59b940 0x59bab0 0x5ad870 0x65c780 0x7c5f00 0x7c8b3d	
 0x59c530	16	MapSeedClass::Clear_Shore_Tiles() (?)	verified	src/mapseed/rmgwater.cpp	2	0x578290 0x578350	
 0x59c540	56	MapSeedClass::Clear_Shore_Tiles() (?) (no function starts there: part of 0x59C530)	verified	src/mapseed/rmgwater.cpp	1	0x578290	
 0x59c580	163	MapSeedClass::SeedWaterBodies() (?)	verified	src/mapseed/mapseedgenerate.cpp	2	0x59c920 0x59d510	
-0x59c630	457	RMG::VaryWater() (?)	converted	src/mapseed/rmgstages.cpp	6	0x481810 0x578290 0x578350 0x5a6c10 0x65c780 0x7c5f00	
+0x59c630	457	RMG::VaryWater() (?)	verified	src/mapseed/rmgstages.cpp	6	0x481810 0x578290 0x578350 0x5a6c10 0x65c780 0x7c5f00	
 0x59c800	126	MapSeedClass::Green_Ring(int) (?)	verified	src/mapseed/rmgwater.cpp	2	0x578290 0x578350	
 0x59c880	156	MapSeedClass::Take_Back(int, int, int, int) (?)	verified	src/mapseed/rmgwater.cpp	2	0x578290 0x578350	
 0x59c920	2839	MapSeedClass::SeedLake(CellStruct *) (?)	verified	src/mapseed/rmgwater.cpp	13	0x486380 0x4cac40 0x5657a0 0x578290 0x578350 0x57a0c0 0x5980c0 0x5a0160 0x5a0410 0x5ad870 0x65c780 0x7c5f00 0x7c8b3d	
@@ -8819,20 +8819,20 @@ address	size	name	status	file	callee_count	callees	seam
 0x5a1190	221	RMG::BandKey(CellStruct const *, CellStruct const *, double) (?)	verified	src/mapseed/rmgoutofline.cpp	2	0x4cade0 0x65c780	
 0x5a1270	84	RMG::Clear_Unknown_3C_Of_Map() (?)	verified	src/mapseed/rmgcells.cpp	2	0x578290 0x578350	
 0x5a12d0	114	RMG::Raise_Cells_Outside(char, int) (?)	verified	src/mapseed/rmgcells.cpp	2	0x578290 0x578350	
-0x5a1350	1061	RMG::CliffVariant(int) (?)	converted	src/mapseed/rmgstages.cpp	3	0x598030 0x65c780 0x7c5f00	
-0x5a17f0	483	RMG::VaryCliffs() (?)	converted	src/mapseed/rmgstages.cpp	5	0x481810 0x578290 0x578350 0x5a1350 0x5a6c10	
-0x5a19e0	645	RMG::FixCliffCorners() (?)	converted	src/mapseed/rmgstages.cpp	7	0x481810 0x486380 0x578290 0x578350 0x579b70 0x65c780 0x7c5f00	
-0x5a1c70	415	MapSeedClass::InitRegions() (?)	converted	src/mapseed/rmgoutofline.cpp	8	0x4865d0 0x4867b0 0x5657a0 0x58c070 0x58c800 0x58e740 0x58e9b0 0x7c8b3d	
+0x5a1350	1061	RMG::CliffVariant(int) (?)	verified	src/mapseed/rmgstages.cpp	3	0x598030 0x65c780 0x7c5f00	
+0x5a17f0	483	RMG::VaryCliffs() (?)	verified	src/mapseed/rmgstages.cpp	5	0x481810 0x578290 0x578350 0x5a1350 0x5a6c10	
+0x5a19e0	645	RMG::FixCliffCorners() (?)	verified	src/mapseed/rmgstages.cpp	7	0x481810 0x486380 0x578290 0x578350 0x579b70 0x65c780 0x7c5f00	
+0x5a1c70	415	MapSeedClass::InitRegions() (?)	verified	src/mapseed/rmgoutofline.cpp	8	0x4865d0 0x4867b0 0x5657a0 0x58c070 0x58c800 0x58e740 0x58e9b0 0x7c8b3d	
 0x5a1e10	56	MapSeedClass::MakeCliffRegions() (?)	verified	src/mapseed/mapseedcliffs.cpp	5	0x578e60 0x58ebc0 0x58ef10 0x5a17f0 0x5a19e0	
 0x5a1e50	265	RMG::RectHasRegionCells(RectangleStruct const *, int, int, int) (?)	verified	src/mapseed/rmgconnect.cpp	0		
-0x5a1f60	76	RMG::RaiseCliffGaps() (?)	converted	src/mapseed/rmgoutofline.cpp	4	0x4a8bf0 0x578290 0x578350 0x579010	
-0x5a1fb0	1007	MapSeedClass::ClearStartAreas() (?)	converted	src/mapseed/rmgstarts.cpp	11	0x42d510 0x486380 0x4cac40 0x5657a0 0x578290 0x578350 0x5ac340 0x5ac960 0x5ad870 0x68bcc0 0x7c8b3d	
-0x5a23a0	1278	MapSeedClass::CreateTiberium() (?)	converted	src/mapseed/rmgtiberium.cpp	8	0x4cac40 0x5980c0 0x5a28c0 0x5adab0 0x65c780 0x68bcc0 0x7c5f00 0x7c8b3d	
-0x5a28c0	1547	MapSeedClass::PlaceTiberiumPatch(CellStruct const *, int, int, bool) (?)	converted	src/mapseed/rmgtiberium.cpp	14	0x485010 0x486380 0x4cac40 0x5657a0 0x578290 0x578350 0x578460 0x5ad870 0x65c780 0x71bb90 0x71dd80 0x7c5f00 0x7c8b3d 0x7c8ef4	
+0x5a1f60	76	RMG::RaiseCliffGaps() (?)	verified	src/mapseed/rmgoutofline.cpp	4	0x4a8bf0 0x578290 0x578350 0x579010	
+0x5a1fb0	1007	MapSeedClass::ClearStartAreas() (?)	verified	src/mapseed/rmgstarts.cpp	11	0x42d510 0x486380 0x4cac40 0x5657a0 0x578290 0x578350 0x5ac340 0x5ac960 0x5ad870 0x68bcc0 0x7c8b3d	
+0x5a23a0	1278	MapSeedClass::CreateTiberium() (?)	verified	src/mapseed/rmgtiberium.cpp	8	0x4cac40 0x5980c0 0x5a28c0 0x5adab0 0x65c780 0x68bcc0 0x7c5f00 0x7c8b3d	
+0x5a28c0	1547	MapSeedClass::PlaceTiberiumPatch(CellStruct const *, int, int, bool) (?)	verified	src/mapseed/rmgtiberium.cpp	14	0x485010 0x486380 0x4cac40 0x5657a0 0x578290 0x578350 0x578460 0x5ad870 0x65c780 0x71bb90 0x71dd80 0x7c5f00 0x7c8b3d 0x7c8ef4	
 0x5a2ed0	117	RMG::Tiberium_Patch_Cost(CellStruct const *, CellStruct const *) (?)	verified	src/mapseed/rmgtiberium.cpp	2	0x4cac40 0x65c780	
-0x5a2f50	1184	MapSeedClass::WalkHeights() (?)	converted	src/mapseed/rmghills.cpp	2	0x5980c0 0x7c5f00	
-0x5a33f0	507	MapSeedClass::MarkHillEdges() (?)	converted	src/mapseed/rmghills.cpp	6	0x486380 0x4863d0 0x4865b0 0x5657a0 0x578290 0x578350	
-0x5a35f0	705	MapSeedClass::CreateHills() (?)	converted	src/mapseed/rmghills.cpp	11	0x5657a0 0x578290 0x578350 0x5a2f50 0x5a33f0 0x6b2a70 0x6b3850 0x6b3e60 0x6b4100 0x6b4240 0x7c5f00	
+0x5a2f50	1184	MapSeedClass::WalkHeights() (?)	verified	src/mapseed/rmghills.cpp	2	0x5980c0 0x7c5f00	
+0x5a33f0	507	MapSeedClass::MarkHillEdges() (?)	verified	src/mapseed/rmghills.cpp	6	0x486380 0x4863d0 0x4865b0 0x5657a0 0x578290 0x578350	
+0x5a35f0	705	MapSeedClass::CreateHills() (?)	verified	src/mapseed/rmghills.cpp	11	0x5657a0 0x578290 0x578350 0x5a2f50 0x5a33f0 0x6b2a70 0x6b3850 0x6b3e60 0x6b4100 0x6b4240 0x7c5f00	
 0x5a38c0	401	MapSeedClass::SetPatchChances() (?)	converted	src/mapseed/rmglats.cpp	3	0x4865b0 0x578290 0x578350	
 0x5a3a60	125	RMG::SetCellWeights() (?)	verified	src/mapseed/rmgpave.cpp	2	0x578290 0x578350	
 0x5a3ae0	1951	MapSeedClass::CreateTemperateLATs() (?)	converted	src/mapseed/rmglats.cpp	17	0x42b1f0 0x42d470 0x47ca80 0x47d2b0 0x486380 0x486790 0x4867b0 0x50e470 0x5657a0 0x578290 0x578350 0x598030 0x5980c0 0x5a45e0 0x5a4b60 0x65c780 0x7c5f00	
@@ -8866,7 +8866,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5a89d0	1321	RMG::LayDirtRoad(CellStruct const *) (?)	verified	src/mapseed/rmgtowns.cpp	11	0x42d470 0x5a6c10 0x5a7d00 0x5a7e90 0x5a7fa0 0x5a8f00 0x5a99b0 0x65c780 0x7c5f00 0x7c8b3d 0x7ca650	
 0x5a8f00	734	RMG::FindRoadPiece(int, CellStruct const &, int, int *, CellStruct *, int *) (?)	verified	src/mapseed/rmgpave.cpp	4	0x5980c0 0x5a7d00 0x65c780 0x7c5f00	
 0x5a91e0	974	MapSeedClass::PlaceStartLamps() (?)	verified	src/mapseed/rmgtowns.cpp	10	0x43b740 0x45e7b0 0x4cacb0 0x4cad00 0x502d30 0x5117d0 0x568300 0x65c780 0x68bcc0 0x7c5f00	
-0x5a95b0	870	MapSeedClass::PlaceTechBuildings() (?)	converted	src/mapseed/rmgstarts.cpp	12	0x42d470 0x43b740 0x486380 0x502d30 0x50e470 0x5117d0 0x5657a0 0x578540 0x595400 0x598030 0x65c780 0x7c5f00	
+0x5a95b0	870	MapSeedClass::PlaceTechBuildings() (?)	verified	src/mapseed/rmgstarts.cpp	12	0x42d470 0x43b740 0x486380 0x502d30 0x50e470 0x5117d0 0x5657a0 0x578540 0x595400 0x598030 0x65c780 0x7c5f00	
 0x5a9920	20	RMGRoadJoint::RMGRoadJoint(CellStruct const &, int) (?)	verified	src/mapseed/rmgroads.h	0		
 0x5a9940	21	RMGRoadJoint::RMGRoadJoint() (?)	verified	src/mapseed/rmgroads.h	0		
 0x5a9960	19	RMGRoadJoint::RMGRoadJoint(RMGRoadJoint const &) (?)	verified	src/mapseed/rmgroads.h	0		
@@ -8954,7 +8954,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5ad7d0	80	DynamicVectorClass<BuildingTypeClass const *>::AddItem(BuildingTypeClass const * const &) (as 0x477EC0)	verified	src/buildingtype/buildingtypeclass.cpp	0		
 0x5ad820	74	VectorClass<CellClass *>::VectorClass(int, CellClass * *)	verified	src/mapseed/mapseedvectorctors.cpp	0		
 0x5ad870	184	PriorityQueueClass::SiftDown(int) (?)	verified	src/runtime/priorityqueue.cpp	0		
-0x5ad930	134	IndexClass<MapRegionClass *>::Increase_Table_Size(int)	converted	src/mapseed/rmgstarts.cpp	1	0x7c8b3d	
+0x5ad930	134	IndexClass<MapRegionClass *>::Increase_Table_Size(int)	verified	src/mapseed/rmgstarts.cpp	1	0x7c8b3d	
 0x5ad9c0	34	IndexClass<T>::Compare(void const *, void const *) (?)	verified	src/runtime/indexclass.h	0		
 0x5ad9f0	74	VectorClass<_WIN32_FIND_DATAA *>::VectorClass(int, _WIN32_FIND_DATAA * *)	verified	src/mapseed/mapseedvectorctors.cpp	0		
 0x5ada40	112	VectorClass<RectangleStruct>::VectorClass(int, RectangleStruct *)	verified	src/shell/msenginevectors.cpp	0		
@@ -13678,17 +13678,17 @@ address	size	name	status	file	callee_count	callees	seam
 0x6b23f0	59	RMG::CornerUndo exit routine (?)	verified	src/mapseed/rmghills.cpp	1	0x7c8b3d	
 0x6b2430	111	RMG::RememberCorner(Point2D const &, int) (?)	verified	src/mapseed/rmghills.cpp	0		
 0x6b24a0	122	RMG::UndoCorners() (?)	verified	src/mapseed/rmghills.cpp	1	0x7c8b3d	
-0x6b2520	149	RMG::CanReshape(CellClass const *) (?)	converted	src/mapseed/rmghills.cpp	1	0x58c2a0	
+0x6b2520	149	RMG::CanReshape(CellClass const *) (?)	verified	src/mapseed/rmghills.cpp	1	0x58c2a0	
 0x6b25c0	309	RMG::CanReshapeOccupied(CellClass const *) (?)	verified	src/mapseed/rmghills.cpp	2	0x5657a0 0x568300	
-0x6b2700	866	RMG::BuildCornersAround(bool, CellStruct) (?)	converted	src/mapseed/rmghills.cpp	3	0x5657a0 0x6b25c0 0x7c8b3d	
-0x6b2a70	1209	RMG::BuildCorners() (?)	converted	src/mapseed/rmghills.cpp	6	0x42d510 0x5657a0 0x58c2a0 0x5ac230 0x6b2520 0x7c8b3d	
+0x6b2700	866	RMG::BuildCornersAround(bool, CellStruct) (?)	verified	src/mapseed/rmghills.cpp	3	0x5657a0 0x6b25c0 0x7c8b3d	
+0x6b2a70	1209	RMG::BuildCorners() (?)	verified	src/mapseed/rmghills.cpp	6	0x42d510 0x5657a0 0x58c2a0 0x5ac230 0x6b2520 0x7c8b3d	
 0x6b2f30	2327	RMG::ApplyCornersAround(bool, CellStruct) (?)	verified	src/mapseed/rmghills.cpp	11	0x47ca80 0x47d2b0 0x47ff80 0x486c50 0x4d0440 0x5657a0 0x588960 0x6551c0 0x6b25c0 0x6d2790 0x7c8b3d	
-0x6b3850	557	RMG::ApplyCorners() (?)	converted	src/mapseed/rmghills.cpp	4	0x578290 0x578350 0x58c2a0 0x7c8b3d	
-0x6b3a80	587	RMG::SpreadCorner(int, int, int, bool) (?)	converted	src/mapseed/rmghills.cpp	0		
+0x6b3850	557	RMG::ApplyCorners() (?)	verified	src/mapseed/rmghills.cpp	4	0x578290 0x578350 0x58c2a0 0x7c8b3d	
+0x6b3a80	587	RMG::SpreadCorner(int, int, int, bool) (?)	verified	src/mapseed/rmghills.cpp	0		
 0x6b3cd0	393	RMG::MoveCornersAround(CellStruct, unsigned, int, bool) (?)	verified	src/mapseed/rmghills.cpp	4	0x6b2700 0x6b2f30 0x6b3a80 0x7c8b3d	
-0x6b3e60	669	RMG::MoveCorners(CellStruct, unsigned, int, bool) (?)	converted	src/mapseed/rmghills.cpp	2	0x6b3a80 0x7c8b3d	
-0x6b4100	306	RMG::CornerBase(CellClass const *) (?)	converted	src/mapseed/rmghills.cpp	1	0x58c2a0	
-0x6b4240	365	RMG::CornerMask(CellClass const *, int) (?)	converted	src/mapseed/rmghills.cpp	0		
+0x6b3e60	669	RMG::MoveCorners(CellStruct, unsigned, int, bool) (?)	verified	src/mapseed/rmghills.cpp	2	0x6b3a80 0x7c8b3d	
+0x6b4100	306	RMG::CornerBase(CellClass const *) (?)	verified	src/mapseed/rmghills.cpp	1	0x58c2a0	
+0x6b4240	365	RMG::CornerMask(CellClass const *, int) (?)	verified	src/mapseed/rmghills.cpp	0		
 0x6b43b0	42	DynamicVectorClass<UndoInfoStruct>::Clear()	verified	src/runtime/uppervectors.cpp	1	0x7c8b3d	
 0x6b43e0	36	VectorClass<UndoInfoStruct>::GetItemIndex(UndoInfoStruct const *) const (the DynamicVectorClass vtable copy)	verified	src/runtime/uppervectors.cpp	0		
 0x6b4410	40	VectorClass<UndoInfoStruct>::GetItem(int) const	verified	src/runtime/uppervectors.cpp	0		

@@ -139,8 +139,8 @@ start	end	bytes	after	name	status
 0x596c51	0x596c70	18	0x596300	Random_Map_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
 0x5975b0	0x5975e0	48	0x597430	MapSeedClass::Apply_Ladder_Rules() (?)	verified
 0x5a004d	0x5a0090	59	0x59e740	MapSeedClass::SeaCliff(int, CellStruct *, CellStruct *, int, bool *, double *, double *) (?)	verified
-0x5a1775	0x5a17f0	120	0x5a1350	RMG::CliffVariant(int) (?)	converted
-0x5a289e	0x5a28c0	22	0x5a23a0	MapSeedClass::CreateTiberium() (?)	converted
+0x5a1775	0x5a17f0	120	0x5a1350	RMG::CliffVariant(int) (?)	verified
+0x5a289e	0x5a28c0	22	0x5a23a0	MapSeedClass::CreateTiberium() (?)	verified
 0x5b34e6	0x5b3570	130	0x5b3060	MissionClass::Update()	verified
 0x5b67b9	0x5b67f0	52	0x5b6020	ModemGuest::Handle_Message() (?)	verified
 0x5b7b2d	0x5b7b30	3	0x5b7970	ModemHost::Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)	verified
