@@ -5288,7 +5288,10 @@ headers (absent; downloads need the owner's OK).
   a unit of a CrateGoodie type, and harvesters are CrateGoodie in the
   rules. Fixed, the scenario generator's 5,678 calls from frame 2800 to
   3600 have the same draws, arguments and frames (rngcount.sh now
-  compares frames too).
+  compares frames too). A 30-minute `tools/lockstep.sh 1800 12345` plays
+  both games to the same end at frame 24,066 (the skirmish stops there
+  in both) with every sampled value equal on every frame but the global
+  generator (sounds and the wall clock).
 - Owed: CD_ForceAvailable callers (mixfileclass, readscenario,
   startscenario, sendfile) should call CD::ForceAvailable as the
   executable does; Volume_Label lacks the serial number and file-system
