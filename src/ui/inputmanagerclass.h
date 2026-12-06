@@ -223,6 +223,15 @@ struct AcceleratorTracker
 // Both fields equal (the vector's FindItemIndex compares elements so).
 bool operator==(AcceleratorTracker const & left, AcceleratorTracker const & right);
 
+// The vector's SetCapacity members the executable has for this element
+// (0x5D5410, 0x5D55A0) build every element of the new storage as zeroes,
+// a caller's buffer as well as a new block (the template's body leaves new
+// storage raw). Defined in ui/inputmanagerclass.cpp.
+template<>
+bool VectorClass<AcceleratorTracker>::SetCapacity(int capacity, AcceleratorTracker * items);
+template<>
+bool DynamicVectorClass<AcceleratorTracker>::SetCapacity(int capacity, AcceleratorTracker * items);
+
 // (?) The accelerator tables the message pump offers each message to
 // (TranslateAcceleratorA), after the modeless dialogs. Named by behavior.
 extern DynamicVectorClass<AcceleratorTracker> Accelerators; // 0xABFCB8

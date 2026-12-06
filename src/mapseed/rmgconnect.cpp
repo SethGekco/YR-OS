@@ -13,6 +13,7 @@
 #include "mapseed/mapseedclass.h"
 #include "mapseed/mapseedrandom.h"
 #include "object/objectclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/randomizer.h"
 #include "runtime/vectorclass.h"
@@ -418,17 +419,27 @@ void MapRegionClass::Connect()
 	if (Wet) { // +0x14
 		// Water: a bridge between each pair of its neighbours (each with
 		// more than one neighbour or more than 50 cells), both dry and at
-		// this region's level. A number with no region would be a null
-		// read in the original; it is skipped here.
+		// this region's level. A number with no region is a null read in
+		// the original (FIX RMGConnectNoRegion skips it).
 		for (int i = 0; i < Neighbours->Count - 1; ++i) { // +0x04
 			MapRegionClass * const near = RMG::FindRegion(Neighbours->Items[i]); // in line, as 0x5943E0
-			if (near == nullptr || (near->Neighbours->Count <= 1 && near->NumValidCells <= 50)) {
+			if constexpr (Fixes::Enabled) {
+				// FIX RMGConnectNoRegion: a neighbour number no region has is
+				// passed over (the executable reads its fields through null).
+				if (near == nullptr) {
+					continue;
+				}
+			}
+			if (near->Neighbours->Count <= 1 && near->NumValidCells <= 50) {
 				continue;
 			}
 			for (int j = i + 1; j < Neighbours->Count; ++j) {
 				MapRegionClass * const far = RMG::FindRegion(Neighbours->Items[j]);
-				if (far == nullptr) {
-					continue;
+				if constexpr (Fixes::Enabled) {
+					// FIX RMGConnectNoRegion
+					if (far == nullptr) {
+						continue;
+					}
 				}
 				if ((far->Neighbours->Count > 1 || far->NumValidCells > 50) && !far->Wet && far->Level == near->Level
 					&& near->Level == Level) {
@@ -443,7 +454,13 @@ void MapRegionClass::Connect()
 	// Accessibility; at most 100 tries from the higher region's border.
 	for (int k = 0; k < Neighbours->Count; ++k) {
 		MapRegionClass * const near = RMG::FindRegion(Neighbours->Items[k]); // in line
-		if (near == nullptr || near->ArrayIndex <= ArrayIndex || near->Level == Level) {
+		if constexpr (Fixes::Enabled) {
+			// FIX RMGConnectNoRegion
+			if (near == nullptr) {
+				continue;
+			}
+		}
+		if (near->ArrayIndex <= ArrayIndex || near->Level == Level) {
 			continue;
 		}
 		int placed = 0;

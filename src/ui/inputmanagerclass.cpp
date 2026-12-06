@@ -14,6 +14,7 @@
 #include "platform/windowtext.h"
 #include "platform/wintimer.h"
 #include "super/chronoscreeneffect.h"
+#include "runtime/vectorbuilt.h"
 #include "ui/wwmouseclass.h"
 
 #include <cstdint>
@@ -781,10 +782,21 @@ void Message_Pump()
 template VectorClass<AcceleratorTracker>::~VectorClass();
 // gamemd 0x5D53B0 VectorClass<AcceleratorTracker>::operator==(VectorClass<AcceleratorTracker> const &) const
 template bool VectorClass<AcceleratorTracker>::operator==(VectorClass<AcceleratorTracker> const &) const;
+// SetCapacity is not the template's: every element of the new storage,
+// a caller's buffer included, is built as zeroes (both words) before the
+// old items are copied over (runtime/vectorbuilt.h).
 // gamemd 0x5D5410 VectorClass<AcceleratorTracker>::SetCapacity(int, AcceleratorTracker *)
-template bool VectorClass<AcceleratorTracker>::SetCapacity(int, AcceleratorTracker *);
+template<>
+bool VectorClass<AcceleratorTracker>::SetCapacity(int capacity, AcceleratorTracker * items)
+{
+	return Vector_SetCapacityBuilt(*this, capacity, items);
+}
 // gamemd 0x5D55A0 DynamicVectorClass<AcceleratorTracker>::SetCapacity(int, AcceleratorTracker *)
-template bool DynamicVectorClass<AcceleratorTracker>::SetCapacity(int, AcceleratorTracker *);
+template<>
+bool DynamicVectorClass<AcceleratorTracker>::SetCapacity(int capacity, AcceleratorTracker * items)
+{
+	return DynamicVector_SetCapacityBuilt(*this, capacity, items);
+}
 // gamemd 0x5D5500 VectorClass<AcceleratorTracker>::Clear()
 template void VectorClass<AcceleratorTracker>::Clear();
 // gamemd 0x5D50E0 DynamicVectorClass<AcceleratorTracker>::Clear()
