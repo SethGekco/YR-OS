@@ -263,16 +263,16 @@ bool RulesClass::Read_Powerups(CCINIClass * ini)
 			}
 		}
 		if (char * const argument = std::strtok(nullptr, ",")) {
-			// atof (0x7C9D66) is the host's here; for the numbers rules
-			// files hold both round the decimal correctly. With a '%' the
-			// text is not trimmed (atof skips the leading blanks itself)
-			// and the product is taken on the x87 then stored as a double;
-			// here in double.
+			// atof (0x7C9D66) is the host's here (FPU::Atof); for the
+			// numbers rules files hold both round the decimal correctly.
+			// With a '%' the text is not trimmed (atof skips the leading
+			// blanks itself) and the product is taken on the x87 then
+			// stored as a double; here in double.
 			if (std::strchr(argument, '%') != nullptr) { // 0x7CAF30
-				Powerups::Arguments[i] = std::atof(argument) * 0.01; // 0x7E3808
+				Powerups::Arguments[i] = FPU::Atof(argument) * 0.01; // 0x7E3808
 			} else {
 				strtrim(argument);
-				Powerups::Arguments[i] = std::atof(argument); // 0x89EC28
+				Powerups::Arguments[i] = FPU::Atof(argument); // 0x89EC28
 			}
 		}
 	}

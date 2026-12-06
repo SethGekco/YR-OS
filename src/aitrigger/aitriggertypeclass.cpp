@@ -492,7 +492,7 @@ TeamTypeClass * Team_Field(char const * token)
 // number, a negative one as a number near 2^32.
 double Weight_Field(char const * token)
 {
-	return static_cast<double>(static_cast<unsigned>(FPU::Ftol(std::atof(token))));
+	return static_cast<double>(static_cast<unsigned>(FPU::Ftol(FPU::Atof(token))));
 }
 
 // The task force's highest tech level (0x6E8780) of a team type; the
@@ -768,6 +768,7 @@ bool AITriggerTypeClass::SaveToINI(INIClass * ini)
 	char line[0x200];
 	// The original's sprintf runs past the line for weights printed longer
 	// than the buffer allows; here the line is cut at its end.
+	FPU::Nearest const nearest; // the C runtime's float printing
 	std::snprintf(line, sizeof(line), "%s,%s,%s,%d,%d,%s,%s,%lf,%lf,%lf,%d,%d,%d,%d,%s,%d,%d,%d", // 0x818174
 		Name, team1, house, TechLevel, ConditionType, object, hex,
 		Weight_Current, Weight_Minimum, Weight_Maximum,

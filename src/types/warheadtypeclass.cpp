@@ -660,5 +660,5 @@ double WarheadTypeClass::ReadVerse(char const * piece)
 	if (std::strchr(piece, '%') != nullptr) { // 0x7CAF30
 		return FPU::Chop_Multiply(static_cast<double>(std::atoi(piece)), 0.01); // 0x7C9BFD; 0x7E3808
 	}
-	return std::atof(piece); // 0x7C9D66
+	return FPU::Atof(piece); // 0x7C9D66
 }

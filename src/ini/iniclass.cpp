@@ -4,6 +4,7 @@
 #include "file/filestraw.h"
 #include "runtime/cachestraw.h"
 #include "runtime/crc.h"
+#include "runtime/fpu.h"
 #include "runtime/pipe.h"
 #include "runtime/readline.h"
 #include "runtime/wstring.h"
@@ -550,7 +551,10 @@ double INIClass::ReadDouble(char const * section, char const * key, double defau
 	// not a number gives the section pointer's bits read as a float; that
 	// garbage is 0 here.
 	float single = 0.0f;
-	std::sscanf(entry->Value, "%f", &single);
+	{
+		FPU::Nearest const nearest; // the C runtime's text to float
+		std::sscanf(entry->Value, "%f", &single);
+	}
 	double result = static_cast<double>(single);
 	if (std::strchr(entry->Value, '%') != nullptr) {
 		result = result * 0.01;
@@ -562,7 +566,10 @@ double INIClass::ReadDouble(char const * section, char const * key, double defau
 bool INIClass::WriteDouble(char const * section, char const * key, double value)
 {
 	char buffer[512];
-	std::snprintf(buffer, sizeof(buffer), "%f", value);
+	{
+		FPU::Nearest const nearest; // the C runtime's float to text
+		std::snprintf(buffer, sizeof(buffer), "%f", value);
+	}
 	return WriteString(section, key, buffer);
 }
 
@@ -1596,8 +1603,11 @@ float Float_Bits(std::uintptr_t word)
 bool INIClass::WriteFloatPoint3D(char const * section, char const * key, float const * value)
 {
 	char buffer[56];
-	std::snprintf(buffer, sizeof(buffer), "%f,%f,%f", static_cast<double>(value[0]), static_cast<double>(value[1]),
-		static_cast<double>(value[2])); // 0x825BFC
+	{
+		FPU::Nearest const nearest; // the C runtime's float to text
+		std::snprintf(buffer, sizeof(buffer), "%f,%f,%f", static_cast<double>(value[0]),
+			static_cast<double>(value[1]), static_cast<double>(value[2])); // 0x825BFC
+	}
 	return WriteString(section, key, buffer);
 }
 
@@ -1637,7 +1647,10 @@ float * INIClass::ReadFloatPoint3D(float * result, char const * section, char co
 			float x = Float_Bits(static_cast<unsigned>(NameId(key)));
 			float y = Float_Bits(ySlot);
 			float z = Float_Bits(reinterpret_cast<std::uintptr_t>(defaultValue));
-			std::sscanf(buffer, "%f,%f,%f", &x, &y, &z);
+			{
+				FPU::Nearest const nearest; // the C runtime's text to float
+				std::sscanf(buffer, "%f,%f,%f", &x, &y, &z);
+			}
 			result[0] = x;
 			result[1] = y;
 			result[2] = z;
@@ -1675,7 +1688,10 @@ float * INIClass::ReadFloatPoint3D(float * result, Wstring & section, Wstring & 
 				float x = Float_Bits(reinterpret_cast<std::uintptr_t>(value));
 				float y = Float_Bits(reinterpret_cast<std::uintptr_t>(defaultValue));
 				float z = 0.0f;
-				std::sscanf(buffer, "%f,%f,%f", &x, &y, &z);
+				{
+					FPU::Nearest const nearest; // the C runtime's text to float
+					std::sscanf(buffer, "%f,%f,%f", &x, &y, &z);
+				}
 				result[0] = x;
 				result[1] = y;
 				result[2] = z;

@@ -69,8 +69,11 @@
   two CRC-colliding INI keys a lookup finds matches the executable.
 - x87 arithmetic: `src/runtime/fpu.h` recovers round-toward-zero results and
   `_ftol`'s truncation; converted code uses it wherever the last bit decides a
-  table index, a frame count or a comparison. Setting the chop mode
-  process-wide is still owed.
+  table index, a frame count or a comparison. The game executable runs its
+  main thread in round toward zero (`FPU::Set_Chop_Mode`, app/main.cpp),
+  where the helpers are the plain operations; the C runtime's text and
+  float conversions run inside `FPU::Nearest` (the executable's are
+  integer code, rounding to nearest).
 - The trigonometry tables (sin, asin, tan, atan) and the square-root table are
   generated, not copied, and were checked entry for entry against the
   executable; the generation depends on glibc's libm accuracy.
@@ -4983,8 +4986,8 @@ tests passing in both builds.
   round toward zero) and never restores it. Its first call during `_cinit`
   is in 0x403DB0 (Math::tan), so every later static initializer computes
   chopped. `tools/initializers.py` models it (CHOP, CHOP_CALLEES); three
-  values changed (0xA9FF80, 0xA9FFA8 = 7.1125, 0xB0CDD8). Setting the chop
-  mode process-wide is still owed.
+  values changed (0xA9FF80, 0xA9FFA8 = 7.1125, 0xB0CDD8). The chop mode is
+  set for the game's main thread since 12-06 (see the x87 note above).
 - Executable oracles (`tools/oracle/`): a mingw loader linked at 0x300000
   maps gamemd at 0x400000 (no relocations, a zeroed arena up to 0xB93000),
   binds its imports and calls its code with faults caught, in the prefix
@@ -5126,7 +5129,7 @@ tests passing in both builds.
   capacity) lists no new system, so lend room.
 - Owed to the next pass: about 28 comments still say "not converted yet"
   or "still abstract" where the code exists; 0x457AA0 FreezeInFog still
-  reads its local; setting the chop mode process-wide; the VQA readers'
+  reads its local; setting the chop mode process-wide (done 12-06); the VQA readers'
   "Changed:" bounds. Next: order-of-work step 6, the platform layer (the
   shims in `src/platform/` stay null until a display layer installs an
   object) and a game executable.
@@ -5147,7 +5150,9 @@ headers (absent; downloads need the owner's OK).
   OPENYR_POSIX_ONLY_TESTS (fork, wait, prctl) are not built there. The
   32-bit build computes floats with SSE2 like the 64-bit one the tests were
   checked on; the executable's x87 model (53-bit, chop after the first
-  `_ftol`) is still owed to both builds.
+  `_ftol`) is the main thread's rounding mode in the game executable
+  (FPU::Set_Chop_Mode); the tests run to nearest, with
+  tests/w27_chopmode_test.cpp checking the helpers agree in both modes.
 - `app/`: openyr.exe (WIN32, the library linked whole so every static
   initializer runs, large-address-aware like gamemd), gamemd's 113
   resources copied byte for byte by `tools/rsrc.py`. `app/main.cpp` plays
@@ -5304,8 +5309,14 @@ headers (absent; downloads need the owner's OK).
   sampled value equal but the global generator.
 - w23w_flow_init/leaves pass under Wine (every check since r9, five runs
   in a row); the crash noted earlier is gone.
-- Owed: binary COM for WOLAPI and the Application object; the x87 chop
-  model.
+- The x87 chop model: the game's main thread runs round toward zero
+  (FPU::Set_Chop_Mode before System::WinMain; the sound thread does no
+  float work); atof, sscanf's %f and printf's %f/%g (INIClass, AI
+  triggers, the wide printf) and the trig tables' build run inside
+  FPU::Nearest. Seeds 4242 and 12345 replayed chopped against the
+  reference: every sampled value but the global generator equal to each
+  game's end (frames 13,448 and 24,066).
+- Owed: binary COM for WOLAPI and the Application object.
 - The old deliberate changes (comments saying "Changed:") were audited
   12-06: each one that a mod or a damaged file could see is now the
   executable's behavior in the default build (faults, leaks, overruns,

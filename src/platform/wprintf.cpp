@@ -1,5 +1,7 @@
 #include "platform/wprintf.h"
 
+#include "runtime/fpu.h"
+
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -182,7 +184,11 @@ int Platform_Vswprintf(WideChar * out, std::size_t capacity, WideChar const * fo
 			}
 			spec += static_cast<char>(conversion);
 			char buffer[128];
-			std::snprintf(buffer, sizeof(buffer), spec.c_str(), va_arg(args, double));
+			double const value = va_arg(args, double);
+			{
+				FPU::Nearest const nearest; // the C runtime's float to text
+				std::snprintf(buffer, sizeof(buffer), spec.c_str(), value);
+			}
 			for (char const * s = buffer; *s != '\0'; ++s) {
 				put(static_cast<WideChar>(static_cast<unsigned char>(*s)));
 			}

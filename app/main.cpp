@@ -33,6 +33,7 @@
 #include "game/game.h"
 #include "game/winmain.h"
 #include "runtime/debuglog.h"
+#include "runtime/fpu.h"
 
 namespace {
 
@@ -91,6 +92,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR commandLine, in
 		}
 	}
 
+	// The executable's main thread computes chopped from _cinit on
+	// (runtime/fpu.h); the static initializers here hold its values.
+	FPU::Set_Chop_Mode();
 	int const result = System::WinMain(instance, previous, commandLine, show);
 
 	if (answer != nullptr) {

@@ -95,6 +95,9 @@ struct TrigTables
 
 	TrigTables()
 	{
+		// The tables were matched to the executable's with the host's
+		// libm rounding to nearest (Chop_To_Float does the chop).
+		FPU::Nearest const nearest;
 		for (int i = 0; i < 0x2800; ++i) {
 			double const angle = i * (2.0 * std::numbers::pi / 8192.0);
 			double value = std::sin(angle);

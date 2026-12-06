@@ -16,8 +16,9 @@ else()
 endif()
 # A 32-bit build (cmake/mingw-i686.cmake) computes with SSE2 like the 64-bit
 # one the tests were checked on; GCC's x87 code keeps excess precision in
-# its own places. The executable's x87 model (53-bit precision, chopped
-# after the first _ftol) is owed to both builds alike.
+# its own places. SSE doubles are 53-bit like the executable's x87; its
+# chopping is the thread's rounding mode, set by the game executable
+# (FPU::Set_Chop_Mode in app/main.cpp; -frounding-math keeps it honored).
 if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND NOT MSVC)
     add_compile_options(-msse2 -mfpmath=sse)
 endif()

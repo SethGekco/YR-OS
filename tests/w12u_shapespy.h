@@ -24,6 +24,9 @@
 // pass it: every caller here draws centred (0x200), so the point is the
 // pixel plus half the shape's size, less the frame's corner, relative to
 // the bounds' corner (CC_Draw_Shape's rectangle is relative to the clip).
+//
+// A sprite takes itself off every spy watching it when it goes, so a spy
+// that outlives a test function's sprites never reads them.
 
 #include "convert/convertclass.h"
 #include "graphics/abuffer.h"
@@ -33,6 +36,7 @@
 #include "graphics/zbuffer.h"
 #include "lighting/lightconvertclass.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
 #include <vector>
@@ -40,6 +44,14 @@
 namespace ShapeSpy {
 
 class Palette;
+class Spy;
+
+// The spies alive, for sprites to leave when they go.
+inline std::vector<Spy *> & Spies()
+{
+	static std::vector<Spy *> spies;
+	return spies;
+}
 
 // One run a blitter was handed.
 struct Run
@@ -195,6 +207,7 @@ public:
 			Header(i)->Offset = PixelsAt(i);
 		}
 	}
+	~Sprite();
 	Sprite(Sprite const &) = delete;
 	Sprite & operator=(Sprite const &) = delete;
 
@@ -267,9 +280,11 @@ public:
 		ZBuffer::Instance = &Depth;
 		ABuffer::Instance = nullptr;
 		Runs().clear();
+		Spies().push_back(this);
 	}
 	~Spy()
 	{
+		Spies().erase(std::remove(Spies().begin(), Spies().end(), this), Spies().end());
 		DSurface::Temp = SavedTemp;
 		ZBuffer::Instance = SavedDepth;
 		ABuffer::Instance = SavedAlpha;
@@ -280,6 +295,10 @@ public:
 	Spy & operator=(Spy const &) = delete;
 
 	void Watch(Sprite & sprite) { Sprites.push_back(&sprite); }
+	void Unwatch(Sprite & sprite)
+	{
+		Sprites.erase(std::remove(Sprites.begin(), Sprites.end(), &sprite), Sprites.end());
+	}
 	void Clear() { Runs().clear(); }
 	std::size_t Count() const { return Runs().size(); }
 
@@ -363,5 +382,12 @@ public:
 	ZBuffer * SavedDepth = nullptr;
 	ABuffer * SavedAlpha = nullptr;
 };
+
+inline Sprite::~Sprite()
+{
+	for (Spy * spy : Spies()) {
+		spy->Unwatch(*this);
+	}
+}
 
 } // namespace ShapeSpy

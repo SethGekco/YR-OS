@@ -243,7 +243,7 @@ float * INIClass::Read3Floats(float * result, char const * section, char const *
 				return 0.0;
 			}
 		}
-		return std::atof(piece);
+		return FPU::Atof(piece);
 	};
 	double const x = next(buffer);
 	double const y = next(nullptr);
