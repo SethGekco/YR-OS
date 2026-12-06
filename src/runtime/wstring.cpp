@@ -1301,7 +1301,11 @@ void WideWstring::FromNarrow(Wstring const & narrow)
 	if (narrow.Buffer != nullptr) {
 		CharToWideString(wide, narrow.Buffer, static_cast<int>(length));
 	}
-	delete[] Buffer; // leaked in the original
+	if constexpr (Fixes::Enabled) {
+		// FIX WideWstringFromNarrowLeak: the executable sets the buffer to
+		// null without freeing the old one (a leak each call); this frees it.
+		delete[] Buffer;
+	}
 	Buffer = new WideChar[WideLength(wide) + 1];
 	WideCopy(Buffer, wide);
 	delete[] wide;

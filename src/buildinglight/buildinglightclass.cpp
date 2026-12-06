@@ -17,14 +17,16 @@ void BuildingLightClass::SetBehaviour(SpotlightBehaviour mode)
 		return;
 	}
 	// From the disassembly where the pseudocode loses the cell offsets: the
-	// 3x3 cells around the light's cell, Y outer, X inner, both -1..1.
-	CellStruct centre;
-	GetMapCoords(&centre); // slot 110
+	// 3x3 cells around the light's cell, X outer ([esp+0xC] is added to
+	// the X word), Y inner (EBX to the Y word), both -1..1; among objects
+	// at the same distance the first in this order is kept.
+	CellStruct buffer;
+	CellStruct const centre = *GetMapCoords(&buffer); // slot 110, its answer read
 	HouseClass const * const owner = OwnerObject->Owner;
 	int nearest = 9999999; // 0x98967F
 	ObjectClass * found = nullptr;
-	for (int dy = -1; dy < 2; ++dy) {
-		for (int dx = -1; dx < 2; ++dx) {
+	for (int dx = -1; dx < 2; ++dx) {
+		for (int dy = -1; dy < 2; ++dy) {
 			CellStruct const cell{static_cast<short>(centre.X + dx), static_cast<short>(centre.Y + dy)};
 			for (ObjectClass * object = MapClass::Instance.GetCellAt(cell)->FirstObject; object != nullptr; object = object->NextObject) {
 				if (object->WhatAmI() != AbstractType::Infantry && object->WhatAmI() != AbstractType::Unit) {
@@ -34,15 +36,16 @@ void BuildingLightClass::SetBehaviour(SpotlightBehaviour mode)
 					continue;
 				}
 				// The distance from the light's Location to the object's
-				// GetCoords (slot 18): the table square root of the sum of
-				// squares (Y, then Z, then X), truncated.
-				CoordStruct coords;
-				object->GetCoords(&coords);
+				// GetCoords (slot 18, its answer read): the square root of
+				// the sum of squares (X, then Z, then Y, as the x87 stack
+				// adds them), truncated.
+				CoordStruct coordsBuffer;
+				CoordStruct const coords = *object->GetCoords(&coordsBuffer);
 				double const dyl = static_cast<double>(coords.Y - Location.Y);
 				double const dzl = static_cast<double>(coords.Z - Location.Z);
 				double const dxl = static_cast<double>(coords.X - Location.X);
-				double sum = FPU::Chop_Add(FPU::Chop_Multiply(dyl, dyl), FPU::Chop_Multiply(dzl, dzl));
-				sum = FPU::Chop_Add(sum, FPU::Chop_Multiply(dxl, dxl));
+				double sum = FPU::Chop_Add(FPU::Chop_Multiply(dxl, dxl), FPU::Chop_Multiply(dzl, dzl));
+				sum = FPU::Chop_Add(sum, FPU::Chop_Multiply(dyl, dyl));
 				int const distance = FPU::Ftol(Math::sqrt(sum));
 				if (distance < nearest) {
 					nearest = distance;

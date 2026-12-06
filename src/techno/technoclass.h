@@ -414,6 +414,14 @@ public:
 	// it; tests/fakes.h still answers false.
 	virtual bool vt_entry_2B0() const;
 
+	// Slots 49 and 50 (+0xC4, +0xC8): the Disguised flag, whoever asks.
+	// TechnoClass's entries, which BuildingClass, AircraftClass and
+	// FootClass keep (InfantryClass and UnitClass have their own slot 50).
+	// gamemd 0x41C010 TechnoClass::IsDisguised() const
+	bool IsDisguised() const override { return Disguised; }
+	// gamemd 0x41C020 TechnoClass::IsDisguisedAs(HouseClass *) const
+	bool IsDisguisedAs(HouseClass * target) const override { (void)target; return Disguised; }
+
 	// Slot 53 (+0xD4): an object on the map with a type takes its sight
 	// back (slot 291: for the player at this computer as well when its
 	// type has RevealToAll), the shroud pictures around it are worked out

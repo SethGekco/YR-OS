@@ -334,7 +334,7 @@ public:
 	// otherwise OnBridge as it was on entry.
 	virtual bool IsOnBridge(TechnoClass * docker) const;
 
-	// Slot 49 (+0xC4): no for an ObjectClass. FootClass answers its flag.
+	// Slot 49 (+0xC4): no for an ObjectClass. TechnoClass answers its flag (0x41C010).
 	// gamemd 0x426420 ObjectClass::IsDisguised() const
 	virtual bool IsDisguised() const { return false; }
 

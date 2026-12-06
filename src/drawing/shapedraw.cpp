@@ -261,11 +261,13 @@ bool Drawing::BitBlit(Surface * dest, RectangleStruct const * destRect, Surface 
 bool Drawing::BitBlitRLEWhole(Surface * dest, RectangleStruct const * destRect, Surface * source,
 	RectangleStruct const * sourceRect, RLEBlitter * blitter, int zAdjust, int zGradient, int brightness, int unused)
 {
-	RectangleStruct sourceWhole;
-	source->GetRect(&sourceWhole); // slot 30
-	RectangleStruct destWhole;
-	dest->GetRect(&destWhole);
-	return BitBlitRLE(dest, &destWhole, destRect, source, &sourceWhole, sourceRect, blitter, zAdjust, zGradient,
+	// The slots' answers (EAX) are handed on, not the locals they were
+	// given.
+	RectangleStruct sourceBuffer;
+	RectangleStruct const * const sourceWhole = source->GetRect(&sourceBuffer); // slot 30
+	RectangleStruct destBuffer;
+	RectangleStruct const * const destWhole = dest->GetRect(&destBuffer);
+	return BitBlitRLE(dest, destWhole, destRect, source, sourceWhole, sourceRect, blitter, zAdjust, zGradient,
 		brightness, unused, nullptr, 0, 0, 0); // 0x437A10
 }
 

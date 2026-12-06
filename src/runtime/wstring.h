@@ -276,8 +276,8 @@ public:
 
 	// (?) Replaces the buffer with the wide form of `narrow` (each byte
 	// widened, through CharToWideString); a null narrow string gives u"".
-	// Named by behavior (0x7B7ED0). The original leaks the old buffer; it
-	// is freed here.
+	// Named by behavior (0x7B7ED0). The old buffer is leaked, as in the
+	// original (FIX WideWstringFromNarrowLeak frees it).
 	void FromNarrow(Wstring const & narrow);
 
 	// The wide twins of Wstring's members of the same names (wave 22u):

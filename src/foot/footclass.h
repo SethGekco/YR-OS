@@ -1073,11 +1073,8 @@ public:
 	// src/object/objectclass.h and src/techno/technoclass.h do not declare
 	// yet; plain methods here (MERGE).
 	//
-	// Slots 49 and 50 (+0xC4, +0xC8): the Disguised flag, whoever asks.
-	// gamemd 0x41C010 FootClass::IsDisguised() const
-	bool IsDisguised() const override { return Disguised; }
-	// gamemd 0x41C020 FootClass::IsDisguisedAs(HouseClass *) const
-	bool IsDisguisedAs(HouseClass * target) const override { (void)target; return Disguised; }
+	// Slots 49 and 50 (+0xC4, +0xC8) are TechnoClass's (0x41C010,
+	// 0x41C020), kept.
 	// Slot 107 (+0x1AC): what the locomotor says of entering `destination`
 	// (its Can_Enter_Cell), but only when `alt` is set; 0 otherwise.
 	int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const override;
