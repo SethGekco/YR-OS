@@ -4,6 +4,7 @@
 #include "movie/lcw.h"
 #include "movie/vqainternal.h"
 #include "movie/vqalibrary.h"
+#include "runtime/fixes.h"
 
 #include <cstdint>
 #include <cstring>
@@ -74,11 +75,16 @@ bool StepBack(VQAHandle * handle)
 // gamemd 0x7BE830 VQA::ChunkEvents(VQAHandle *, int) (?)
 void VQA::ChunkEvents(VQAHandle * handle, int frame)
 {
-	// Changed: the executable calls the event handler without checking
-	// it; a movie without one hands nothing over here.
-	if (handle->Config.EventHandler == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		// FIX VQAChunkEventsNoHandler: the executable calls the event
+		// handler (+0x48) for each buffer of the frame without checking
+		// it (a fault without one); this hands nothing over then.
+		if (handle->Config.EventHandler == nullptr) {
+			return;
+		}
 	}
+	// The executable counts each slot's buffers down to 0 as unsigned;
+	// the counts stored are never negative.
 	auto const hand = [handle, frame](VQAChunkSlot const * slots, VQAChunkType const * types, unsigned count) {
 		for (unsigned i = 0; i < count; ++i) {
 			VQAChunkSlot const & slot = slots[i];

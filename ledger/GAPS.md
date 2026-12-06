@@ -37,7 +37,7 @@ Runs of `.text` inside no function's ranges that hold more than padding, once `t
 | 0x724403 to 0x72450f | 262 | 0x724200 ToolTipManager::ProcessMessage(MSG*) (verified) |
 | 0x71f6f8 to 0x71f7ff | 254 | 0x71F680 TEventClass::GetAttachType(int eventKind) (verified) |
 | 0x5092a9 to 0x5093bf | 253 | 0x509140 HouseClass::Update_FactoriesQueues(AbstractType, bool, BuildCat) (verified) |
-| 0x7bf372 to 0x7bf46f | 245 | 0x7BF240 VQA::FileStream(VQAHandle *, int, void *, int) (?) (converted) |
+| 0x7bf372 to 0x7bf46f | 245 | 0x7BF240 VQA::FileStream(VQAHandle *, int, void *, int) (?) (verified) |
 | 0x61d5d1 to 0x61d6cf | 243 | 0x61D513 OwnerDraw::ScrollBarHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x61C690) (verified) |
 | 0x4fa816 to 0x4fa90f | 242 | 0x4FA350 HouseClass::Begin_Production(AbstractType, int, bool, bool) (verified) |
 | 0x500616 to 0x5006ff | 221 | 0x5005B0 HouseClass::FlagFactoryKind(AbstractType, bool, BuildCat) (?) (verified) |

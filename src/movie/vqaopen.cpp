@@ -5,6 +5,7 @@
 #include "movie/vqainternal.h"
 #include "movie/vqalibrary.h"
 #include "platform/crtfile.h"
+#include "runtime/fixes.h"
 
 #include <cstdint>
 #include <cstring>
@@ -28,11 +29,11 @@ unsigned const PINF = Id('P', 'I', 'N', 'F');
 unsigned const PINH = Id('P', 'I', 'N', 'H');
 unsigned const PIND = Id('P', 'I', 'N', 'D');
 unsigned const MFCI = Id('M', 'F', 'C', 'I');
-unsigned const MFHC = Id('M', 'F', 'H', 'C');
+unsigned const MFCH = Id('M', 'F', 'C', 'H'); // 0x4843464D, as 0x7C12DA compares it
 unsigned const MFCD = Id('M', 'F', 'C', 'D');
 unsigned const MFCT = Id('M', 'F', 'C', 'T');
 unsigned const MSCI = Id('M', 'S', 'C', 'I');
-unsigned const MSHC = Id('M', 'S', 'H', 'C');
+unsigned const MSCH = Id('M', 'S', 'C', 'H'); // 0x4843534D, as 0x7C175A compares it
 unsigned const MSCT = Id('M', 'S', 'C', 'T');
 unsigned const CLIP = Id('C', 'L', 'I', 'P');
 
@@ -944,7 +945,7 @@ int VQA::ReadChunkInfo(VQAHandle * handle, int)
 	if (ReadHeader(handle, header) != 0) {
 		return -2;
 	}
-	if (header.Id != MFHC) {
+	if (header.Id != MFCH) {
 		return -4;
 	}
 	unsigned char region[16];
@@ -1044,7 +1045,7 @@ int VQA::ReadStreamInfo(VQAHandle * handle, int)
 	if (ReadHeader(handle, header) != 0) {
 		return -2;
 	}
-	if (header.Id != MSHC) {
+	if (header.Id != MSCH) {
 		return -4;
 	}
 	unsigned char region[8];
@@ -1092,9 +1093,17 @@ int VQA::ReadStreamInfo(VQAHandle * handle, int)
 int VQA::CodebookGroup(VQAHandle const * handle, int frame, int * first, int * last)
 {
 	int const count = handle->CodebookInfoCount; // +0x74C
-	if (count == 0) {
-		return -1;
+	if constexpr (Fixes::Enabled) {
+		// FIX VQACodebookGroupNoTable: without CINF entries the executable
+		// goes on with group -1 and reads the entries before the table
+		// (a null CodebookInfo: a fault) for `first` and `last`; this
+		// answers -1 and leaves them.
+		if (count == 0) {
+			return -1;
+		}
 	}
+	// No entries: -1, and `first` and `last` (when asked) read from the
+	// entries -2 and -1, before the table.
 	int group = count - 1;
 	for (int i = 1; i < count; ++i) {
 		if (frame >= static_cast<int>(CodebookInfoFrame(handle, i - 1)) && frame < static_cast<int>(CodebookInfoFrame(handle, i))) {

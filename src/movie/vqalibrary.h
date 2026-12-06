@@ -289,13 +289,13 @@ struct VQAHandle
 	unsigned short MarkerFlags = 0; // +0x716  (?) bits 0 and 1: the markers start key frames (IsMarkerStart)
 	unsigned char LinhRest[4] = {}; // +0x718
 	VQAMarker * Markers = nullptr;  // +0x71C
-	unsigned ChunkFrameCount = 0;   // +0x720  the MFHC chunk (+0x720 .. +0x72F)
+	unsigned ChunkFrameCount = 0;   // +0x720  the MFCH chunk (+0x720 .. +0x72F)
 	unsigned ChunkTypeCount = 0;    // +0x724
 	unsigned char MfhcRest[8] = {}; // +0x728
 	VQAChunkFrame * ChunkFrames = nullptr; // +0x730
 	VQAChunkType * ChunkTypes = nullptr;   // +0x734
 	VQAChunkSlot * ChunkSlots = nullptr;   // +0x738
-	unsigned StreamTypeCount = 0;   // +0x73C  the MSHC chunk (+0x73C .. +0x743)
+	unsigned StreamTypeCount = 0;   // +0x73C  the MSCH chunk (+0x73C .. +0x743)
 	unsigned char MshcRest[4] = {}; // +0x740
 	VQAChunkType * StreamTypes = nullptr;  // +0x744
 	VQAChunkSlot * StreamSlots = nullptr;  // +0x748

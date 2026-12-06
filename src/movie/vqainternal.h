@@ -66,7 +66,7 @@ inline int ReadInto(VQAHandle * handle, void * buffer, unsigned room, unsigned s
 	return Read(handle, buffer, size);
 }
 
-// A read into a fixed region of the handle (the LINH, MFHC, MSHC, CINH,
+// A read into a fixed region of the handle (the LINH, MFCH, MSCH, CINH,
 // PINH and CLIP headers). Changed: the executable reads the whole chunk
 // over the fields that follow the region; the bytes past `room` are read
 // and dropped here (bytes the chunk does not have stay as they were).

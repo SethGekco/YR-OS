@@ -310,7 +310,7 @@ start	end	bytes	after	name	status
 0x7af8e3	0x7afad0	479	0x7af6c0	WorldDominationTour::Faction_Select_Proc(HWND, UINT, WPARAM, LPARAM) (?)	verified
 0x7b0074	0x7b0090	20	0x7afb90	WOL::WDT_Screen(bool) (?)	verified
 0x7be61e	0x7be640	22	0x7be5d0	VQA::DefaultMemoryHandler(VQAHandle *, int, void *, int) (?)	verified
-0x7bf372	0x7bf470	245	0x7bf240	VQA::FileStream(VQAHandle *, int, void *, int) (?)	converted
+0x7bf372	0x7bf470	245	0x7bf240	VQA::FileStream(VQAHandle *, int, void *, int) (?)	verified
 0x7c5d92	0x7c5db0	20	0x7c5bc0	DeltaSound::Decompress(void const *, void *, int) (?)	verified
 0x7c69be	0x7c69c0	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified
 0x7c69ca	0x7c69cc	2	0x7c6752	IMADecoder::Decode_Fast(IMAStreamTag *, int) (?)	verified

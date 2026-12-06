@@ -12902,12 +12902,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x6851f0	1140	ScenarioClass::Clear_Scenario() (?)	verified	src/scenario/scenariosave.cpp	28	0x4068e0 0x407150 0x413800 0x439110 0x4c5470 0x52cb90 0x534450 0x539760 0x53a090 0x54e6f0 0x5549a0 0x565b00 0x5bdf50 0x62e650 0x6370b0 0x660c50 0x683610 0x6d1c20 0x6da980 0x6e5570 0x6e57f0 0x722390 0x722e50 0x734210 0x734270 0x74d760 0x750fa0 0x7c8b3d	
 0x685670	1870	Do_Win() (?)	verified	src/scenario/scenarioend.cpp	42	0x4068e0 0x406e80 0x407070 0x4070b0 0x407150 0x48d080 0x49f7a0 0x4a3c30 0x4c3e30 0x4c6180 0x4c6210 0x4f4480 0x52fec0 0x540c60 0x540d10 0x5424c0 0x54f720 0x55cf10 0x560bf0 0x5add10 0x5ade20 0x5bda80 0x5bf260 0x5bf450 0x5c9700 0x5c9720 0x5db680 0x648350 0x683ab0 0x697b70 0x6c8c40 0x6c8e70 0x6c8e80 0x7241a0 0x734e60 0x750fa0 0x7529a0 0x7529e0 0x752ca0 0x78abf0 0x7b0d90 0x7b1de0	
 0x685dc0	1557	Do_Lose() (?)	verified	src/scenario/scenarioend.cpp	35	0x4068e0 0x406e80 0x407070 0x4070b0 0x407150 0x48d080 0x4c6210 0x4f4480 0x52fec0 0x540c60 0x540d10 0x5424c0 0x54f720 0x55cf10 0x560bf0 0x5bda80 0x5bf260 0x5bf450 0x5c9700 0x5c9720 0x5d3490 0x5db680 0x648350 0x683ab0 0x697b70 0x6c8c40 0x7241a0 0x734e60 0x750fa0 0x7529a0 0x7529e0 0x752ca0 0x78abf0 0x7b0d90 0x7b1de0	
-0x6863e0	390	Do_Restart() (?)	converted	src/scenario/scenarioend.cpp	17	0x4068e0 0x406e80 0x48d080 0x4c6210 0x4f4480 0x54f720 0x560bf0 0x5bda80 0x5bf450 0x683ab0 0x6c8c40 0x720ea0 0x7241a0 0x72ddb0 0x750fa0 0x7529a0 0x752ca0	
+0x6863e0	390	Do_Restart() (?)	verified	src/scenario/scenarioend.cpp	17	0x4068e0 0x406e80 0x48d080 0x4c6210 0x4f4480 0x54f720 0x560bf0 0x5bda80 0x5bf450 0x683ab0 0x6c8c40 0x720ea0 0x7241a0 0x72ddb0 0x750fa0 0x7529a0 0x752ca0	
 0x686570	392	Do_Abort() (?)	verified	src/scenario/scenarioend.cpp	17	0x4068e0 0x406e80 0x407070 0x4070b0 0x407150 0x48d080 0x54f720 0x560bf0 0x5bda80 0x5bf450 0x6c8c40 0x720ea0 0x750fa0 0x752700 0x7529a0 0x7529e0 0x752ca0	
 0x686700	43	ScenarioClass::SetFileName(char const *) (?)	verified	src/scenario/scenarioclass.cpp	0		
 0x686730	350	ScenarioClass::Read_Scenario_INI(char const *, bool) (?)	verified	src/scenario/readscenario.cpp	10	0x4068e0 0x431b80 0x43ae50 0x4739f0 0x4741f0 0x4790e0 0x49ea10 0x5256f0 0x52ace0 0x686b20	
 0x686890	648	ScenarioClass::Prepare_Houses(bool) (?)	verified	src/scenario/readscenario.cpp	13	0x48d080 0x4ac4f0 0x4f9950 0x4f9b70 0x4fb920 0x502d30 0x5117d0 0x56bd40 0x5d6d80 0x6886b0 0x68c050 0x69ae90 0x7c5f00	
-0x686b20	4532	ScenarioClass::ReadScenarioINI(CCINIClass &, bool) (?)	converted	src/scenario/readscenario.cpp	85	0x4068e0 0x41b110 0x41f2e0 0x4309d0 0x431b80 0x43ae50 0x44f820 0x452d40 0x465cc0 0x473a80 0x473c50 0x473ce0 0x473fc0 0x4741f0 0x475870 0x47d2b0 0x48d080 0x49ea10 0x4ace70 0x4f42f0 0x5009b0 0x50c170 0x51fb00 0x5256f0 0x526960 0x526b10 0x526cc0 0x5276d0 0x527cc0 0x528a10 0x528f00 0x5295f0 0x52ace0 0x5349c0 0x534fa0 0x552a40 0x552d60 0x568bb0 0x578290 0x578350 0x5866c0 0x5ee9d0 0x5fd2e0 0x5fddf0 0x653f50 0x654490 0x654650 0x657ce0 0x660b00 0x6686c0 0x668bf0 0x66d530 0x6722f0 0x674650 0x6851f0 0x686890 0x687f10 0x689d30 0x689e90 0x68bdc0 0x691970 0x69ae90 0x6b4c80 0x6b8b10 0x6cf230 0x6d1c20 0x6d5f60 0x6e5ed0 0x6e8220 0x6f19b0 0x6f2040 0x71ca70 0x722240 0x722d00 0x725c70 0x7275d0 0x7283c0 0x734e60 0x743270 0x74de90 0x7c8ef4 0x7c9bfd 0x7ca422 0x7cb4cc 0x7cb673	
+0x686b20	4532	ScenarioClass::ReadScenarioINI(CCINIClass &, bool) (?)	verified	src/scenario/readscenario.cpp	85	0x4068e0 0x41b110 0x41f2e0 0x4309d0 0x431b80 0x43ae50 0x44f820 0x452d40 0x465cc0 0x473a80 0x473c50 0x473ce0 0x473fc0 0x4741f0 0x475870 0x47d2b0 0x48d080 0x49ea10 0x4ace70 0x4f42f0 0x5009b0 0x50c170 0x51fb00 0x5256f0 0x526960 0x526b10 0x526cc0 0x5276d0 0x527cc0 0x528a10 0x528f00 0x5295f0 0x52ace0 0x5349c0 0x534fa0 0x552a40 0x552d60 0x568bb0 0x578290 0x578350 0x5866c0 0x5ee9d0 0x5fd2e0 0x5fddf0 0x653f50 0x654490 0x654650 0x657ce0 0x660b00 0x6686c0 0x668bf0 0x66d530 0x6722f0 0x674650 0x6851f0 0x686890 0x687f10 0x689d30 0x689e90 0x68bdc0 0x691970 0x69ae90 0x6b4c80 0x6b8b10 0x6cf230 0x6d1c20 0x6d5f60 0x6e5ed0 0x6e8220 0x6f19b0 0x6f2040 0x71ca70 0x722240 0x722d00 0x725c70 0x7275d0 0x7283c0 0x734e60 0x743270 0x74de90 0x7c8ef4 0x7c9bfd 0x7ca422 0x7cb4cc 0x7cb673	
 0x687ce0	552	ScenarioClass::Write_Scenario_INI(char const *, bool) (?)	verified	src/scenario/writescenario.cpp	31	0x41af80 0x41f490 0x431b80 0x43ae50 0x44fe60 0x4739f0 0x4741f0 0x474430 0x49ea10 0x4ad7e0 0x501160 0x51fef0 0x5256f0 0x52ace0 0x5fd6a0 0x6406e0 0x6406f0 0x641140 0x6418b0 0x65ca00 0x65ca80 0x68ad70 0x691b30 0x6b4dd0 0x6e5fe0 0x6e8340 0x6f1ab0 0x71cb90 0x727880 0x728280 0x7436e0	
 0x687f10	1134	ScenarioClass::AssignHouses()	verified	src/scenario/scenarioassign.cpp	18	0x4f54a0 0x4f6ec0 0x4fce00 0x50b840 0x50ba00 0x5117d0 0x68cab0 0x696f50 0x696f90 0x69a310 0x734e60 0x7b46f0 0x7b5400 0x7b66d0 0x7b6760 0x7b7f90 0x7ca422 0x7ca489	
 0x688380	813	ScenarioClass::StartingCells() (?)	verified	src/scenario/scenariostart.cpp	6	0x4068e0 0x42fcb0 0x56dc20 0x65c7e0 0x68c2b0 0x7c8b3d	
@@ -12986,12 +12986,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x68e2e0	2222	LegacyScoreClass::Presentation() (?) (no function starts there: part of 0x68CD20)	verified	src/score/legacyscore.cpp	19	0x431b80 0x43ae50 0x473ae0 0x473b10 0x473c50 0x473ce0 0x473fc0 0x4aed70 0x54f720 0x68ec20 0x68fbb0 0x690160 0x6c8c40 0x720b20 0x720ea0 0x734e60 0x7c8b3d 0x7c8ef4 0x7c93e8	
 0x68eb90	103	LegacyScoreClass::Add_Animation(ScoreAnimClass *) (?)	verified	src/score/legacyscore.cpp	0		
 0x68ec00	23	LegacyScoreClass::Lacks_Animation(ScoreAnimClass *) const (?)	verified	src/score/legacyscore.cpp	0		
-0x68ec20	339	LegacyScoreClass::Wait_For_Key(int) (?)	converted	src/score/legacyscore.cpp	8	0x54f000 0x54f720 0x5f1bf0 0x5f1c30 0x5f1c60 0x5f1ee0 0x690160 0x6c8c40	
+0x68ec20	339	LegacyScoreClass::Wait_For_Key(int) (?)	verified	src/score/legacyscore.cpp	8	0x54f000 0x54f720 0x5f1bf0 0x5f1c30 0x5f1c60 0x5f1ee0 0x690160 0x6c8c40	
 0x68ed80	402	LegacyScoreClass::Efficiency(HouseClass *) (?)	verified	src/score/legacyscore.cpp	4	0x4068e0 0x49fb60 0x4f9a50 0x7c5f00	
-0x68ef20	311	LegacyScoreClass::Draw_Losses() (?)	converted	src/score/legacyscore.cpp	3	0x4068e0 0x4f9a50 0x68f060	
+0x68ef20	311	LegacyScoreClass::Draw_Losses() (?)	verified	src/score/legacyscore.cpp	3	0x4068e0 0x4f9a50 0x68f060	
 0x68f060	2097	LegacyScoreClass::Draw_Bar_Graph(int, int, int) (?)	verified	src/score/legacyscore.cpp	4	0x407000 0x690160 0x7c8d20 0x7ca564	
-0x68f8a0	270	LegacyScoreClass::Print_Money() (?)	converted	src/score/legacyscore.cpp	3	0x690160 0x6c8c40 0x7c8ef4	
-0x68f9b0	337	LegacyScoreClass::Print_Time(unsigned int) (?)	converted	src/score/legacyscore.cpp	3	0x690160 0x6c8c40 0x7ca564	
+0x68f8a0	270	LegacyScoreClass::Print_Money() (?)	verified	src/score/legacyscore.cpp	3	0x690160 0x6c8c40 0x7c8ef4	
+0x68f9b0	337	LegacyScoreClass::Print_Time(unsigned int) (?)	verified	src/score/legacyscore.cpp	3	0x690160 0x6c8c40 0x7ca564	
 0x68fb10	147	LegacyScoreClass::Print_Number(Surface *, WideChar const *, int, int, int, int) (?)	verified	src/score/legacyscore.cpp	1	0x7ca564	
 0x68fbb0	400	LegacyScoreClass::Input_Name(char *, int, int) (?)	verified	src/score/legacyscore.cpp	10	0x407000 0x48d080 0x54f000 0x54f050 0x54f530 0x5d4d50 0x68ffe0 0x690160 0x6c8c40 0x7c8d20	
 0x68fd40	660	LegacyScoreClass::Input_Name(char *, int, int) (?) (no function starts there: part of 0x68FBB0)	verified	src/score/legacyscore.cpp	10	0x407000 0x48d080 0x54f000 0x54f050 0x54f530 0x5d4d50 0x68ffe0 0x690160 0x6c8c40 0x7c8d20	
@@ -18967,18 +18967,18 @@ address	size	name	status	file	callee_count	callees	seam
 0x7b2760	5	WinsockInterfaceClass::Open_Socket(unsigned short) (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
 0x7b2770	8	WinsockInterfaceClass::Slot_16(void *, unsigned, unsigned, long) (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
 0x7b2780	181	WinsockInterfaceClass::~WinsockInterfaceClass()	verified	src/winsock/winsockinterfaceclass.cpp	2	0x7b1c50 0x7c8b3d	
-0x7b2840	42	DynamicVectorClass<WinsockInterfaceClass::WinsockBufferType *>::Clear()	converted	src/winsock/winsockinterfaceclass.cpp	1	0x7c8b3d	
-0x7b2870	27	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::GetItemIndex(WinsockInterfaceClass::WinsockBufferType * const *) const (the DynamicVectorClass vtable copy)	converted	src/winsock/winsockinterfaceclass.cpp	0		
-0x7b2890	13	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::GetItem(int) const	converted	src/winsock/winsockinterfaceclass.cpp	0		
-0x7b28a0	62	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::operator==(VectorClass<WinsockInterfaceClass::WinsockBufferType *> const &) const	converted	src/winsock/winsockinterfaceclass.cpp	0		
-0x7b28e0	174	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::SetCapacity(int, WinsockInterfaceClass::WinsockBufferType * *)	converted	src/winsock/winsockinterfaceclass.cpp	1	0x7c8b3d	
-0x7b2990	39	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::Clear()	converted	src/winsock/winsockinterfaceclass.cpp	1	0x7c8b3d	
-0x7b29c0	51	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::FindItemIndex(WinsockInterfaceClass::WinsockBufferType * const &) const	converted	src/winsock/winsockinterfaceclass.cpp	0		
-0x7b2a00	27	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::GetItemIndex(WinsockInterfaceClass::WinsockBufferType * const *) const	converted	src/winsock/winsockinterfaceclass.cpp	0		
-0x7b2a20	176	DynamicVectorClass<WinsockInterfaceClass::WinsockBufferType *>::SetCapacity(int, WinsockInterfaceClass::WinsockBufferType * *)	converted	src/winsock/winsockinterfaceclass.cpp	1	0x7c8b3d	
-0x7b2ad0	38	DynamicVectorClass<WinsockInterfaceClass::WinsockBufferType *>::FindItemIndex(WinsockInterfaceClass::WinsockBufferType * const &) const	converted	src/winsock/winsockinterfaceclass.cpp	0		
-0x7b2b00	73	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::~VectorClass() (deleting)	converted	src/winsock/winsockinterfaceclass.cpp	1	0x7c8b3d	
-0x7b2b50	73	DynamicVectorClass<WinsockInterfaceClass::WinsockBufferType *>::~DynamicVectorClass() (deleting)	converted	src/winsock/winsockinterfaceclass.cpp	1	0x7c8b3d	
+0x7b2840	42	DynamicVectorClass<WinsockInterfaceClass::WinsockBufferType *>::Clear()	verified	src/winsock/winsockinterfaceclass.cpp	1	0x7c8b3d	
+0x7b2870	27	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::GetItemIndex(WinsockInterfaceClass::WinsockBufferType * const *) const (the DynamicVectorClass vtable copy)	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b2890	13	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::GetItem(int) const	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b28a0	62	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::operator==(VectorClass<WinsockInterfaceClass::WinsockBufferType *> const &) const	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b28e0	174	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::SetCapacity(int, WinsockInterfaceClass::WinsockBufferType * *)	verified	src/winsock/winsockinterfaceclass.cpp	1	0x7c8b3d	
+0x7b2990	39	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::Clear()	verified	src/winsock/winsockinterfaceclass.cpp	1	0x7c8b3d	
+0x7b29c0	51	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::FindItemIndex(WinsockInterfaceClass::WinsockBufferType * const &) const	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b2a00	27	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::GetItemIndex(WinsockInterfaceClass::WinsockBufferType * const *) const	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b2a20	176	DynamicVectorClass<WinsockInterfaceClass::WinsockBufferType *>::SetCapacity(int, WinsockInterfaceClass::WinsockBufferType * *)	verified	src/winsock/winsockinterfaceclass.cpp	1	0x7c8b3d	
+0x7b2ad0	38	DynamicVectorClass<WinsockInterfaceClass::WinsockBufferType *>::FindItemIndex(WinsockInterfaceClass::WinsockBufferType * const &) const	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b2b00	73	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::~VectorClass() (deleting)	verified	src/winsock/winsockinterfaceclass.cpp	1	0x7c8b3d	
+0x7b2b50	73	DynamicVectorClass<WinsockInterfaceClass::WinsockBufferType *>::~DynamicVectorClass() (deleting)	verified	src/winsock/winsockinterfaceclass.cpp	1	0x7c8b3d	
 0x7b2ba0	40	FUN_007b2ba0	verified	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x7b2bd0	19	FUN_007b2bd0	verified	src/game/initialvalues.cpp	0		
 0x7b2bf0	19	FUN_007b2bf0	verified	src/game/initialvalues.cpp	0		
@@ -19149,18 +19149,18 @@ address	size	name	status	file	callee_count	callees	seam
 0x7b89f0	4	WWMouseClass::GetRefCount()	verified	src/ui/wwmouseclass.cpp	0		
 0x7b8a00	583	WWMouseClass::Draw(Point2D const&, SHPStruct const*, int)	verified	src/ui/wwmouseclass.cpp	4	0x4068e0 0x7b8c60 0x7b8e80 0x7b93f0	
 0x7b8c50	9	WWMouseClass::Has_Image() (?)	verified	src/ui/wwmouseclass.cpp	0		
-0x7b8c60	532	WWMouseClass::AllocateBuffers() (?)	converted	src/ui/wwmouseclass.cpp	1	0x43ad00	
+0x7b8c60	532	WWMouseClass::AllocateBuffers() (?)	verified	src/ui/wwmouseclass.cpp	1	0x43ad00	
 0x7b8e80	166	WWMouseClass::GetCursorRect(RectangleStruct *) (?)	verified	src/ui/wwmouseclass.cpp	2	0x4068e0 0x69e7e0	
 0x7b8f30	258	WWMouseClass::SaveUnderCursor() (?)	verified	src/ui/wwmouseclass.cpp	3	0x4068e0 0x69e7e0 0x7b8c60	
 0x7b9040	118	WWMouseClass::RestoreUnderCursor() (?)	verified	src/ui/wwmouseclass.cpp	0		
 0x7b90c0	513	WWMouseClass::func_3C(DSurface*, bool)	verified	src/ui/wwmouseclass.cpp	2	0x4068e0 0x7b93f0	
 0x7b92d0	280	WWMouseClass::func_40(DSurface*, bool)	verified	src/ui/wwmouseclass.cpp	1	0x4068e0	
-0x7b93f0	318	WWMouseClass::DrawCursorOn(Surface *, int, int) (?)	converted	src/ui/wwmouseclass.cpp	4	0x43ad00 0x43ae50 0x4af2a0 0x69e740	
+0x7b93f0	318	WWMouseClass::DrawCursorOn(Surface *, int, int) (?)	verified	src/ui/wwmouseclass.cpp	4	0x43ad00 0x43ae50 0x4af2a0 0x69e740	
 0x7b9530	337	WWMouseClass::PlaceCursor() (?)	verified	src/ui/wwmouseclass.cpp	4	0x4068e0 0x69e7e0 0x7b8c60 0x7b93f0	
 0x7b9690	178	WWMouseClass::EraseCursor() (?)	verified	src/ui/wwmouseclass.cpp	1	0x4068e0	
 0x7b9750	465	WWMouseClass::ShowCursor()	verified	src/ui/wwmouseclass.cpp	5	0x4068e0 0x69e7e0 0x7b8c60 0x7b93f0 0x7ba2c0	
 0x7b9930	293	WWMouseClass::HideCursor()	verified	src/ui/wwmouseclass.cpp	1	0x4068e0	
-0x7b9a60	450	WWMouseClass::CaptureMouse()	converted	src/ui/wwmouseclass.cpp	5	0x4068e0 0x69e7e0 0x7b8c60 0x7b93f0 0x7ba2c0	
+0x7b9a60	450	WWMouseClass::CaptureMouse()	verified	src/ui/wwmouseclass.cpp	5	0x4068e0 0x69e7e0 0x7b8c60 0x7b93f0 0x7ba2c0	
 0x7b9c30	312	WWMouseClass::ReleaseMouse()	verified	src/ui/wwmouseclass.cpp	1	0x4068e0	
 0x7b9d70	8	WWMouseClass::func_20(RectangleStruct)	verified	src/ui/wwmouseclass.cpp	0		
 0x7b9d80	5	WWMouseClass::CallFunc10()	verified	src/ui/wwmouseclass.cpp	0		
@@ -19168,7 +19168,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7b9df0	53	WWMouseClass::Get_Cursor_Position(int *, int *) (?)	verified	src/ui/wwmouseclass.cpp	0		
 0x7b9e30	599	WWMouseClass::Move_Cursor(int, int, bool) (?)	verified	src/ui/wwmouseclass.cpp	4	0x4068e0 0x7b8c60 0x7b8e80 0x7b93f0	
 0x7ba090	551	WWMouseClass::Update() (?)	verified	src/ui/wwmouseclass.cpp	5	0x4068e0 0x53e720 0x7b8f30 0x7b9040 0x7b93f0	
-0x7ba2c0	48	WWMouseClass::LockMutex() (?)	converted	src/ui/wwmouseclass.cpp	1	0x4068e0	
+0x7ba2c0	48	WWMouseClass::LockMutex() (?)	verified	src/ui/wwmouseclass.cpp	1	0x4068e0	
 0x7ba2f0	13	WWMouseClass::UnlockMutex() (?)	verified	src/ui/wwmouseclass.cpp	0		
 0x7ba300	32	MouseBase::~MouseBase() (deleting)	verified	src/ui/wwmouseclass.cpp	1	0x7c8b3d	
 0x7ba320	11	WWMouseClass::IsRefCountNegative()	verified	src/ui/wwmouseclass.cpp	0		
@@ -19263,18 +19263,18 @@ address	size	name	status	file	callee_count	callees	seam
 0x7be640	19	VQA::DefaultConfig(VQAConfig *) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7be660	10	VQA::ClearMark(VQAHandle *) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7be670	447	VQA::SetupBlocks(VQAHandle *) (?)	verified	src/movie/vqaopen.cpp	0		
-0x7be830	269	VQA::ChunkEvents(VQAHandle *, int) (?)	converted	src/movie/vqaplay.cpp	0		
+0x7be830	269	VQA::ChunkEvents(VQAHandle *, int) (?)	verified	src/movie/vqaplay.cpp	0		
 0x7be940	243	VQA::DrawFrame(VQAHandle *, VQAFrameNode *) (?)	verified	src/movie/vqaplay.cpp	0		
 0x7bea40	57	VQA::StepFrame(VQAHandle *) (?)	verified	src/movie/vqaplay.cpp	2	0x7bea80 0x7befe0	
 0x7bea80	921	VQA::AdvanceFrame(VQAHandle *) (?)	verified	src/movie/vqaplay.cpp	5	0x7be830 0x7bee20 0x7c3910 0x7c3960 0x7c81db	
 0x7bee20	436	VQA::TargetFrame(VQAHandle *, const VQAConfig *, VQAFrameNode * *, VQAFrameNode *, unsigned) (?)	verified	src/movie/vqaplay.cpp	2	0x7c3950 0x7c3960	
 0x7befe0	203	VQA::UnpackFrame(VQAHandle *) (?)	verified	src/movie/vqaplay.cpp	1	0x7c81db	
 0x7bf0b0	138	VQA::PresentFrame(VQAHandle *) (?)	verified	src/movie/vqaplay.cpp	1	0x7be940	
-0x7bf140	67	VQA::StepAndDraw(VQAHandle *) (?)	converted	src/movie/vqaplay.cpp	3	0x7be940 0x7bea80 0x7befe0	
-0x7bf190	129	VQA::PresentPalette(VQAHandle *) (?)	converted	src/movie/vqaplay.cpp	0		
+0x7bf140	67	VQA::StepAndDraw(VQAHandle *) (?)	verified	src/movie/vqaplay.cpp	3	0x7be940 0x7bea80 0x7befe0	
+0x7bf190	129	VQA::PresentPalette(VQAHandle *) (?)	verified	src/movie/vqaplay.cpp	0		
 0x7bf220	1	VQA::NoDrawer(void const *, void const *, void *, int, int, int) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7bf230	4	VQA::NoPresenter(VQAHandle *) (?)	verified	src/movie/vqalibrary.cpp	0		
-0x7bf240	306	VQA::FileStream(VQAHandle *, int, void *, int) (?)	converted	src/movie/vqaopen.cpp	5	0x7d07df 0x7d2a74 0x7d5433 0x7d7638 0x7ddf78	
+0x7bf240	306	VQA::FileStream(VQAHandle *, int, void *, int) (?)	verified	src/movie/vqaopen.cpp	5	0x7d07df 0x7d2a74 0x7d5433 0x7d7638 0x7ddf78	
 0x7bf470	706	VQA::LoadFrame(VQAHandle *, int) (?)	verified	src/movie/vqaload.cpp	1	0x7bf740	
 0x7bf740	3397	VQA::ReadFrame(VQAHandle *, int) (?)	verified	src/movie/vqaload.cpp	12	0x7bd2d0 0x7bf470 0x7c0530 0x7c0740 0x7c0c80 0x7c1d90 0x7c1e10 0x7c1f30 0x7c20b0 0x7c2180 0x7c2250 0x7c2410	
 0x7c0490	65	VQA::Preload(VQAHandle *) (?)	verified	src/movie/vqaload.cpp	1	0x7bf470	
@@ -19283,18 +19283,18 @@ address	size	name	status	file	callee_count	callees	seam
 0x7c06b0	139	VQA::FrameGroup(VQAHandle const *, int, int *, int *) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7c0740	1337	VQA::SeekPrepare(VQAHandle *, int, int, bool, bool, bool *) (?)	verified	src/movie/vqaload.cpp	2	0x7bf470 0x7c19f0	
 0x7c0c80	1196	VQA::ReadFrameChunks(VQAHandle *, int, int) (?)	verified	src/movie/vqaload.cpp	4	0x7c1d90 0x7c1e10 0x7c1f30 0x7c20b0	
-0x7c1130	29	VQA::ReadClip(VQAHandle *, int) (?)	converted	src/movie/vqaopen.cpp	0		
-0x7c1150	339	VQA::ReadMarkers(VQAHandle *, int) (?)	converted	src/movie/vqaopen.cpp	0		
-0x7c12b0	1152	VQA::ReadChunkInfo(VQAHandle *, int) (?)	converted	src/movie/vqaopen.cpp	0		
-0x7c1730	697	VQA::ReadStreamInfo(VQAHandle *, int) (?)	converted	src/movie/vqaopen.cpp	0		
-0x7c19f0	125	VQA::CodebookGroup(VQAHandle const *, int, int *, int *) (?)	converted	src/movie/vqaopen.cpp	0		
-0x7c1a70	353	VQA::ReadCodebookInfo(VQAHandle *, int) (?)	converted	src/movie/vqaopen.cpp	0		
-0x7c1be0	338	VQA::ReadGroupInfo(VQAHandle *, int) (?)	converted	src/movie/vqaopen.cpp	0		
+0x7c1130	29	VQA::ReadClip(VQAHandle *, int) (?)	verified	src/movie/vqaopen.cpp	0		
+0x7c1150	339	VQA::ReadMarkers(VQAHandle *, int) (?)	verified	src/movie/vqaopen.cpp	0		
+0x7c12b0	1152	VQA::ReadChunkInfo(VQAHandle *, int) (?)	verified	src/movie/vqaopen.cpp	0		
+0x7c1730	697	VQA::ReadStreamInfo(VQAHandle *, int) (?)	verified	src/movie/vqaopen.cpp	0		
+0x7c19f0	125	VQA::CodebookGroup(VQAHandle const *, int, int *, int *) (?)	verified	src/movie/vqaopen.cpp	0		
+0x7c1a70	353	VQA::ReadCodebookInfo(VQAHandle *, int) (?)	verified	src/movie/vqaopen.cpp	0		
+0x7c1be0	338	VQA::ReadGroupInfo(VQAHandle *, int) (?)	verified	src/movie/vqaopen.cpp	0		
 0x7c1d40	65	VQA::ReadFrameInfo(VQAHandle *, int) (?)	verified	src/movie/vqalibrary.cpp	0		
-0x7c1d90	124	VQA::ReadCodebookCompressed(VQAHandle *, int) (?)	converted	src/movie/vqaload.cpp	0		
-0x7c1e10	279	VQA::ReadCodebookPart(VQAHandle *, int) (?)	converted	src/movie/vqaload.cpp	0		
-0x7c1f30	384	VQA::ReadCodebookPartCompressed(VQAHandle *, int) (?)	converted	src/movie/vqaload.cpp	0		
-0x7c20b0	197	VQA::ReadPaletteCompressed(VQAHandle *, int) (?)	converted	src/movie/vqaload.cpp	1	0x7c81db	
+0x7c1d90	124	VQA::ReadCodebookCompressed(VQAHandle *, int) (?)	verified	src/movie/vqaload.cpp	0		
+0x7c1e10	279	VQA::ReadCodebookPart(VQAHandle *, int) (?)	verified	src/movie/vqaload.cpp	0		
+0x7c1f30	384	VQA::ReadCodebookPartCompressed(VQAHandle *, int) (?)	verified	src/movie/vqaload.cpp	0		
+0x7c20b0	197	VQA::ReadPaletteCompressed(VQAHandle *, int) (?)	verified	src/movie/vqaload.cpp	1	0x7c81db	
 0x7c2180	205	VQA::ReadSound(VQAHandle *, int) (?)	verified	src/movie/vqaaudio.cpp	0		
 0x7c2250	443	VQA::ReadSoundWW(VQAHandle *, int) (?)	verified	src/movie/vqaaudio.cpp	1	0x7c7f20	
 0x7c2410	373	VQA::ReadSoundIMA(VQAHandle *, int) (?)	verified	src/movie/vqaaudio.cpp	1	0x7c7371	
