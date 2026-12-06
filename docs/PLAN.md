@@ -4896,9 +4896,11 @@ pending seams, and 75 new rows in `docs/FIXES.md`.
   `SetWord` with named offsets (the Edit words +0xF0 to +0xF8).
 - Calling conventions: a thiscall that never reads ECX is a static member;
   a fastcall returning a cell through ECX returns CellStruct by value;
-  garbage the executable passes becomes a parameter (`alt` in 0x4ACA90); a
-  procedure calling CallWindowProcA on itself calls itself. On 64 bits a
-  WM_COMMAND notification is the HIWORD of the 32-bit wParam.
+  garbage the executable passes becomes a parameter, but check the
+  callee's `ret N` first (wave 27b: `alt` in 0x4ACA90, once taken for
+  garbage, is its real second argument, `ret 8`); a procedure calling
+  CallWindowProcA on itself calls itself. On 64 bits a WM_COMMAND
+  notification is the HIWORD of the 32-bit wParam.
 - Overruns the default build keeps are modelled by layout: buffers
   contiguous in frame order (MillerRabin, the hall-of-fame texts) or room
   for the next global (ComboBoxText +2 for AltDisabledTextColor), with a

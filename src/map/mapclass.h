@@ -99,6 +99,8 @@ VectorClass<SubzoneConnectionStruct> & VectorClass<SubzoneConnectionStruct>::ope
 	VectorClass<SubzoneConnectionStruct> const & other);
 template<>
 bool DynamicVectorClass<SubzoneConnectionStruct>::SetCapacity(int capacity, SubzoneConnectionStruct * items);
+template<>
+bool VectorClass<SubzoneConnectionStruct>::SetCapacity(int capacity, SubzoneConnectionStruct * items);
 
 // The buckets of the subzone tables (HashTable<unsigned,
 // SubzoneConnectionStruct>): their SetCapacity builds the value of every
@@ -556,14 +558,14 @@ public:
 	// InvalidCell. YRpp's name; it is GetCellAt for coordinates.
 	CellClass * GetTargetCell(Point2D const & leptons) const;
 
-	// (?) Whether the spot of `spot` (CellClass::OccupationBitOfPosition,
-	// 0x4810A0) is free in the cell under `where` (GetTargetCell on
-	// Instance, 0x565730; CellClass::IsSpotFree, 0x481130). Quirk: the
-	// executable hands IsSpotFree, for `alt`, the low byte of its caller's
-	// ESI (the register it saved, left as the second argument); `alt`
-	// stands in for it. A __stdcall (ECX is not read). No caller in the
-	// executable. Named by behavior.
-	static bool IsSpotFreeAt(CoordStruct const & where, CoordStruct const & spot, bool alt);
+	// (?) Whether the spot of `coords` (CellClass::OccupationBitOfPosition,
+	// 0x4810A0, which takes the position in ECX and pops nothing) is free in
+	// the cell under `coords` (GetTargetCell on Instance, 0x565730;
+	// CellClass::IsSpotFree, 0x481130), among the bridge's occupiers when
+	// `alt`. Two arguments (ret 8): `alt` is pushed first and stays on the
+	// stack as IsSpotFree's second argument. A __stdcall (ECX is not read).
+	// No caller in the executable. Named by behavior.
+	static bool IsSpotFreeAt(CoordStruct const & coords, bool alt);
 
 	// Walks every cell of the map diagonal by diagonal: Reset, then Next
 	// until the map is exhausted.

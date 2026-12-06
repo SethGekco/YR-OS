@@ -381,13 +381,13 @@ address	size	name	status	file	callee_count	callees	seam
 0x40afd0	49	Runtime::DestroyArray(void *, unsigned, int, void (*)(void *)) (?)	verified	src/runtime/arrayconstruct.cpp	0		
 0x40b010	94	Delete_Wstrings(Wstring *, unsigned) (?)	verified	src/runtime/lowervectors.cpp	2	0x7b46f0 0x7c8b3d	
 0x40b070	163	SubzoneTrackingStruct::~SubzoneTrackingStruct() (deleting)	verified	src/map/mapzones.cpp	1	0x7c8b3d	
-0x40b120	28	VectorClass<SubzoneConnectionStruct>::GetItem(int) const	converted	src/map/mapclass.cpp	0		
-0x40b140	62	VectorClass<SubzoneConnectionStruct>::operator==(VectorClass<SubzoneConnectionStruct> const &) const	converted	src/map/mapclass.cpp	0		
-0x40b180	240	VectorClass<SubzoneConnectionStruct>::SetCapacity(int, SubzoneConnectionStruct *)	converted	src/map/mapclass.cpp	1	0x7c8b3d	
+0x40b120	28	VectorClass<SubzoneConnectionStruct>::GetItem(int) const	verified	src/map/mapclass.cpp	0		
+0x40b140	62	VectorClass<SubzoneConnectionStruct>::operator==(VectorClass<SubzoneConnectionStruct> const &) const	verified	src/map/mapclass.cpp	0		
+0x40b180	240	VectorClass<SubzoneConnectionStruct>::SetCapacity(int, SubzoneConnectionStruct *)	verified	src/map/mapclass.cpp	1	0x7c8b3d	
 0x40b270	39	VectorClass<SubzoneConnectionStruct>::Clear()	verified	src/runtime/vectorclass.cpp	1	0x7c8b3d	
-0x40b2a0	51	VectorClass<SubzoneConnectionStruct>::FindItemIndex(SubzoneConnectionStruct const &) const	converted	src/map/mapclass.cpp	0		
-0x40b2e0	27	VectorClass<SubzoneConnectionStruct>::GetItemIndex(SubzoneConnectionStruct const *) const	converted	src/map/mapclass.cpp	0		
-0x40b300	73	VectorClass<SubzoneConnectionStruct>::~VectorClass() (deleting)	converted	src/map/mapclass.cpp	1	0x7c8b3d	
+0x40b2a0	51	VectorClass<SubzoneConnectionStruct>::FindItemIndex(SubzoneConnectionStruct const &) const	verified	src/map/mapclass.cpp	0		
+0x40b2e0	27	VectorClass<SubzoneConnectionStruct>::GetItemIndex(SubzoneConnectionStruct const *) const	verified	src/map/mapclass.cpp	0		
+0x40b300	73	VectorClass<SubzoneConnectionStruct>::~VectorClass() (deleting)	verified	src/map/mapclass.cpp	1	0x7c8b3d	
 0x40b350	40	FUN_0040b350	verified	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x40b380	19	FUN_0040b380	verified	src/game/initialvalues.cpp	0		
 0x40b3a0	19	FUN_0040b3a0	verified	src/game/initialvalues.cpp	0		
@@ -767,19 +767,19 @@ address	size	name	status	file	callee_count	callees	seam
 0x410380	90	AbstractClass::Internal_Load(IStream *) (?)	verified	src/abstract/abstractclass.cpp	1	0x6cf2c0	
 0x4103e0	45	AbstractClass::GetSizeMax(ULARGE_INTEGER *) const	verified	src/abstract/abstractclass.h	0		
 0x410410	35	AbstractClass::ComputeCRC(CRCEngine &) const	verified	src/abstract/abstractclass.cpp	2	0x4a1ca0 0x4a1d50	
-0x410440	3	AbstractClass::IsDead() const	converted	src/abstract/abstractclass.h	0		
+0x410440	3	AbstractClass::IsDead() const	verified	src/abstract/abstractclass.h	0		
 0x410450	17	AbstractClass::IsDirty() const	verified	src/abstract/abstractclass.h	0		
-0x410470	1	AbstractClass::Init()	converted	src/abstract/abstractclass.h	0		
-0x410480	3	AbstractClass::PointerExpired(AbstractClass *, bool)	converted	src/abstract/abstractclass.h	0		
-0x410490	4	AbstractClass::GetOwningHouseIndex() const	converted	src/abstract/abstractclass.h	0		
+0x410470	1	AbstractClass::Init()	verified	src/abstract/abstractclass.h	0		
+0x410480	3	AbstractClass::PointerExpired(AbstractClass *, bool)	verified	src/abstract/abstractclass.h	0		
+0x410490	4	AbstractClass::GetOwningHouseIndex() const	verified	src/abstract/abstractclass.h	0		
 0x4104a0	3	AbstractClass::GetOwningHouse() const	verified	src/abstract/abstractclass.h	0		
 0x4104b0	3	AbstractClass::GetArrayIndex() const	verified	src/abstract/abstractclass.h	0		
 0x4104c0	35	AbstractClass::GetCoords(CoordStruct *) const	verified	src/abstract/abstractclass.h	0		
-0x4104f0	45	AbstractClass::GetDestination(CoordStruct *, TechnoClass *) const	converted	src/abstract/abstractclass.cpp	0		
+0x4104f0	45	AbstractClass::GetDestination(CoordStruct *, TechnoClass *) const	verified	src/abstract/abstractclass.cpp	0		
 0x410520	3	AbstractClass::IsOnFloor() const	verified	src/abstract/abstractclass.h	0		
 0x410530	3	AbstractClass::IsInAir() const	verified	src/abstract/abstractclass.h	0		
-0x410540	45	AbstractClass::GetCenterCoords(CoordStruct *) const	converted	src/abstract/abstractclass.cpp	0		
-0x410570	1	AbstractClass::Update()	converted	src/abstract/abstractclass.h	0		
+0x410540	45	AbstractClass::GetCenterCoords(CoordStruct *) const	verified	src/abstract/abstractclass.cpp	0		
+0x410570	1	AbstractClass::Update()	verified	src/abstract/abstractclass.h	0		
 0x410580	5	ObjectClass::Receive_Notice(int, int) (?)	verified	src/object/objectclass.h	0		
 0x410590	3	FUN_00410590	pseudocode		0		
 0x4105a0	53	AbstractClass::~AbstractClass() (deleting)	verified	src/abstract/abstractclass.cpp	1	0x7c8b3d	
@@ -965,7 +965,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x41b870	21	AircraftClass::NextMission()	verified	src/aircraft/aircraftclass.cpp	1	0x5b3570	
 0x41b890	103	AircraftClass::IsLeavingMap() const	verified	src/aircraft/aircraftslots.cpp	1	0x6ec300	
 0x41b900	1	AircraftClass::DecreaseAmmo()	verified	src/aircraft/aircraftclass.h	0		
-0x41b910	5	AircraftClass::IsStrange() const	converted	src/aircraft/aircraftclass.h	0		
+0x41b910	5	AircraftClass::IsStrange() const	verified	src/aircraft/aircraftclass.h	0		
 0x41b920	83	AircraftClass::IsInAir() const	verified	src/aircraft/aircraftslots.cpp	2	0x5f6b90 0x7dc720	
 0x41b980	82	AircraftClass::IsOnFloor() const	verified	src/aircraft/aircraftslots.cpp	2	0x5f6b60 0x7dc720	
 0x41b9e0	7	AircraftClass::IsNotWarpingIn() const	verified	src/aircraft/aircraftclass.h	0		
@@ -1016,11 +1016,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x41c150	15	FootClass::GetLastFlightMapCoords(CellStruct *) const	converted	src/foot/footclass.h	0		
 0x41c160	13	FootClass::SetLastFlightMapCoords(CellStruct)	converted	src/foot/footclass.h	0		
 0x41c170	6	AircraftClass::Size() const	verified	src/aircraft/aircraftclass.h	0		
-0x41c180	6	AircraftClass::WhatAmI() const	converted	src/aircraft/aircraftclass.h	0		
+0x41c180	6	AircraftClass::WhatAmI() const	verified	src/aircraft/aircraftclass.h	0		
 0x41c190	56	AircraftClass::GetClassID(ClassID *) const	verified	src/aircraft/aircraftclass.cpp	0		
-0x41c1d0	10	AircraftClass::GetUIName() const	converted	src/aircraft/aircraftclass.cpp	0		
+0x41c1d0	10	AircraftClass::GetUIName() const	verified	src/aircraft/aircraftclass.cpp	0		
 0x41c1e0	29	AircraftClass::TurretFacing(DirStruct *) const	verified	src/aircraft/aircraftclass.cpp	1	0x4c93d0	
-0x41c200	7	AircraftClass::GetType() const	converted	src/aircraft/aircraftclass.cpp	0		
+0x41c200	7	AircraftClass::GetType() const	verified	src/aircraft/aircraftclass.cpp	0		
 0x41c210	30	AircraftClass::~AircraftClass() (deleting)	verified	src/aircraft/aircraftslots.cpp	2	0x414080 0x7c8b3d	
 0x41c230	25	Vector3D<int>::Vector3D(int, int, int)	verified	src/core/basicstructures.h	0		
 0x41c250	136	LocomotionClass::CreateInstance(ILocomotion**, const CLSID*, LPUNKNOWN, DWORD)	verified	src/locomotion/locomotionclass.cpp	0		
@@ -4069,7 +4069,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4ac8c0	152	DisplayClass::SetRepairMode(int)	verified	src/display/mousecursor.cpp	1	0x48dc90	
 0x4ac960	167	DisplayClass::SetPlaceBeaconMode(int)	verified	src/display/mousecursor.cpp	2	0x430f30 0x48dc90	
 0x4aca10	115	MapClass::PickInfantrySublocation(CoordStruct*, CoordStruct const&, bool)	verified	src/map/mapplaces.cpp	2	0x481180 0x565730	
-0x4aca90	40	MapClass::IsSpotFreeAt(CoordStruct const &, CoordStruct const &, bool) (?)	converted	src/map/mapplaces.cpp	3	0x4810a0 0x481130 0x565730	
+0x4aca90	40	MapClass::IsSpotFreeAt(CoordStruct const &, bool) (?)	verified	src/map/mapplaces.cpp	3	0x4810a0 0x481130 0x565730	
 0x4acac0	242	DisplayClass::GrowShroud() (?)	verified	src/display/displayshroud.cpp	4	0x4acda0 0x4adff0 0x5657a0 0x568300	
 0x4acbc0	142	DisplayClass::GrowFog() (?)	verified	src/display/displayshroud.cpp	4	0x4acc50 0x4adff0 0x578290 0x578350	
 0x4acc50	321	DisplayClass::FogCell(CellStruct const &) (?)	verified	src/display/displayshroud.cpp	5	0x486a70 0x5657a0 0x568300 0x6d8700 0x6da7d0	
@@ -8359,7 +8359,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x56bec0	341	MapClass::PlacePowerupCrate(CellStruct, Powerup)	verified	src/map/mapsearch.cpp	2	0x4a17c0 0x56dc20	
 0x56c020	466	MapClass::RemoveCrate(CellStruct *) (?)	verified	src/map/mapclass.cpp	4	0x47fb90 0x47fde0 0x4a1750 0x6d2790	
 0x56c200	6	MapClass::Always_One() (?)	verified	src/map/mapclass.cpp	0		
-0x56c210	744	MapClass::NearestObject(CoordStruct const &) const (?)	converted	src/map/mapclass.cpp	4	0x41c230 0x41c380 0x437160 0x7c978a	
+0x56c210	744	MapClass::NearestObject(CoordStruct const &) const (?)	verified	src/map/mapclass.cpp	4	0x41c230 0x41c380 0x437160 0x7c978a	
 0x56c500	1	FUN_0056c500	pseudocode		0		
 0x56c510	1646	MapClass::Update_Pathfinding_1()	verified	src/map/mapzones.cpp	2	0x56cb90 0x7c8b3d	
 0x56cb80	16	MapClass::ZoneConnectionHash(unsigned const &) (?)	verified	src/map/mappathinit.cpp	0		
@@ -8499,7 +8499,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x584550	2290	MapClass::RecalculateSubZones(CellStruct const &)	verified	src/map/mapzones.cpp	12	0x42c1c0 0x42dd60 0x56d3f0 0x56d430 0x578460 0x581f90 0x5824a0 0x582d70 0x588c90 0x58abd0 0x58ac70 0x7c8b3d	
 0x584e50	863	MapClass::UnlinkSubzonesAcross(ZoneConnectionClass const *) (?)	verified	src/map/mapzones.cpp	6	0x42d510 0x486750 0x486770 0x56d3f0 0x56d430 0x589290	
 0x5851b0	993	MapClass::RelinkSubzonesAcross(ZoneConnectionClass const *) (?)	verified	src/map/mapzones.cpp	4	0x42d510 0x486750 0x486770 0x56d3f0	
-0x5855a0	270	MapClass::AssignWallOwners() (?)	converted	src/map/mapgridcells.cpp	2	0x578290 0x5f6360	
+0x5855a0	270	MapClass::AssignWallOwners() (?)	verified	src/map/mapgridcells.cpp	2	0x578290 0x5f6360	
 0x5856b0	628	RMG::BuildShoresFrom(MapClass &, CellStruct const *) (?)	verified	src/mapseed/rmggrid.cpp	9	0x4a8bf0 0x578290 0x57a320 0x57a430 0x57acf0 0x585930 0x58bdc0 0x58c2c0 0x7c8b3d	
 0x585930	969	RMG::MarkArea(MapClass &, CellStruct const *, bool) (?)	verified	src/mapseed/rmgarea.cpp	9	0x42d510 0x42f7c0 0x42fcb0 0x486380 0x4865d0 0x568300 0x589c50 0x58c2a0 0x58c2c0	
 0x585d00	477	RMG::BuildCliffsFrom(MapClass &, CellStruct const *) (?)	verified	src/mapseed/rmggrid.cpp	9	0x486380 0x4a8bf0 0x578290 0x579010 0x579620 0x585930 0x58bdc0 0x58c2c0 0x7c8b3d	
@@ -13908,12 +13908,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x6beee0	38	TClassFactory<CStreamClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6bef10	114	TClassFactory<CStreamClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x4a2820	
 0x6bef90	33	TClassFactory<CStreamClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
-0x6befc0	16	TClassFactory<WaveClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6befd0	101	TClassFactory<WaveClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6bf040	17	TClassFactory<WaveClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6bf060	38	TClassFactory<WaveClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6bf090	117	TClassFactory<WaveClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x75ebe0	
-0x6bf110	33	TClassFactory<WaveClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6befc0	16	TClassFactory<WaveClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6befd0	101	TClassFactory<WaveClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6bf040	17	TClassFactory<WaveClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6bf060	38	TClassFactory<WaveClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6bf090	117	TClassFactory<WaveClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x75ebe0	
+0x6bf110	33	TClassFactory<WaveClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6bf140	16	TClassFactory<TerrainTypeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
 0x6bf150	101	TClassFactory<TerrainTypeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
 0x6bf1c0	17	TClassFactory<TerrainTypeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
@@ -13921,29 +13921,29 @@ address	size	name	status	file	callee_count	callees	seam
 0x6bf210	119	TClassFactory<TerrainTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x71da80	
 0x6bf290	33	TClassFactory<TerrainTypeClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6bf2c0	16	TClassFactory<TerrainClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
-0x6bf2d0	101	TClassFactory<TerrainClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6bf340	17	TClassFactory<TerrainClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6bf360	38	TClassFactory<TerrainClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6bf2d0	101	TClassFactory<TerrainClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6bf340	17	TClassFactory<TerrainClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6bf360	38	TClassFactory<TerrainClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6bf390	117	TClassFactory<TerrainClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x71bdf0	
-0x6bf410	33	TClassFactory<TerrainClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
-0x6bf440	16	TClassFactory<SuperWeaponTypeClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6bf450	101	TClassFactory<SuperWeaponTypeClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6bf4c0	17	TClassFactory<SuperWeaponTypeClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6bf4e0	38	TClassFactory<SuperWeaponTypeClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6bf510	119	TClassFactory<SuperWeaponTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x6ce5b0	
-0x6bf590	33	TClassFactory<SuperWeaponTypeClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6bf410	33	TClassFactory<TerrainClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
+0x6bf440	16	TClassFactory<SuperWeaponTypeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6bf450	101	TClassFactory<SuperWeaponTypeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6bf4c0	17	TClassFactory<SuperWeaponTypeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6bf4e0	38	TClassFactory<SuperWeaponTypeClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6bf510	119	TClassFactory<SuperWeaponTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x6ce5b0	
+0x6bf590	33	TClassFactory<SuperWeaponTypeClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6bf5c0	16	TClassFactory<SuperClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
-0x6bf5d0	101	TClassFactory<SuperClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6bf640	17	TClassFactory<SuperClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6bf660	38	TClassFactory<SuperClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6bf5d0	101	TClassFactory<SuperClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6bf640	17	TClassFactory<SuperClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6bf660	38	TClassFactory<SuperClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6bf690	117	TClassFactory<SuperClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x6caec0	
-0x6bf710	33	TClassFactory<SuperClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
-0x6bf740	16	TClassFactory<TacticalClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6bf750	101	TClassFactory<TacticalClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6bf7c0	17	TClassFactory<TacticalClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6bf7e0	38	TClassFactory<TacticalClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6bf810	117	TClassFactory<TacticalClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x6d1c20	
-0x6bf890	33	TClassFactory<TacticalClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6bf710	33	TClassFactory<SuperClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
+0x6bf740	16	TClassFactory<TacticalClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6bf750	101	TClassFactory<TacticalClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6bf7c0	17	TClassFactory<TacticalClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6bf7e0	38	TClassFactory<TacticalClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6bf810	117	TClassFactory<TacticalClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x6d1c20	
+0x6bf890	33	TClassFactory<TacticalClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6bf8c0	16	TClassFactory<CellClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
 0x6bf8d0	101	TClassFactory<CellClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
 0x6bf940	17	TClassFactory<CellClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
@@ -13962,18 +13962,18 @@ address	size	name	status	file	callee_count	callees	seam
 0x6bfc60	38	TClassFactory<LightSourceClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6bfc90	114	TClassFactory<LightSourceClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x554830	
 0x6bfd10	33	TClassFactory<LightSourceClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
-0x6bfd40	16	TClassFactory<SideClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6bfd50	101	TClassFactory<SideClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6bfdc0	17	TClassFactory<SideClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6bfde0	38	TClassFactory<SideClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6bfe10	119	TClassFactory<SideClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x6a4550	
-0x6bfe90	33	TClassFactory<SideClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
-0x6bfec0	16	TClassFactory<TiberiumClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6bfed0	101	TClassFactory<TiberiumClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6bff40	17	TClassFactory<TiberiumClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6bff60	38	TClassFactory<TiberiumClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6bff90	119	TClassFactory<TiberiumClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x7216c0	
-0x6c0010	33	TClassFactory<TiberiumClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6bfd40	16	TClassFactory<SideClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6bfd50	101	TClassFactory<SideClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6bfdc0	17	TClassFactory<SideClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6bfde0	38	TClassFactory<SideClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6bfe10	119	TClassFactory<SideClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x6a4550	
+0x6bfe90	33	TClassFactory<SideClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
+0x6bfec0	16	TClassFactory<TiberiumClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6bfed0	101	TClassFactory<TiberiumClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6bff40	17	TClassFactory<TiberiumClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6bff60	38	TClassFactory<TiberiumClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6bff90	119	TClassFactory<TiberiumClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x7216c0	
+0x6c0010	33	TClassFactory<TiberiumClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6c0040	16	TClassFactory<TubeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
 0x6c0050	101	TClassFactory<TubeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
 0x6c00c0	17	TClassFactory<TubeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
@@ -13999,11 +13999,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x6c0590	114	TClassFactory<WaypointPathClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x763730	
 0x6c0610	33	TClassFactory<WaypointPathClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6c0640	16	TClassFactory<TemporalClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
-0x6c0650	101	TClassFactory<TemporalClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c06c0	17	TClassFactory<TemporalClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c06e0	38	TClassFactory<TemporalClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c0650	101	TClassFactory<TemporalClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c06c0	17	TClassFactory<TemporalClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c06e0	38	TClassFactory<TemporalClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6c0710	114	TClassFactory<TemporalClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x71a450	
-0x6c0790	33	TClassFactory<TemporalClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6c0790	33	TClassFactory<TemporalClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6c07c0	16	TClassFactory<AirstrikeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
 0x6c07d0	101	TClassFactory<AirstrikeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
 0x6c0840	17	TClassFactory<AirstrikeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
@@ -14017,11 +14017,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x6c0a10	114	TClassFactory<SpawnManagerClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/locomotion/classfactory.h	1	0x6b6ea0	
 0x6c0a90	33	TClassFactory<SpawnManagerClass>::LockServer(BOOL)	verified	src/locomotion/classfactory.h	0		
 0x6c0ac0	16	TClassFactory<SlaveManagerClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
-0x6c0ad0	101	TClassFactory<SlaveManagerClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c0b40	17	TClassFactory<SlaveManagerClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c0b60	38	TClassFactory<SlaveManagerClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c0ad0	101	TClassFactory<SlaveManagerClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c0b40	17	TClassFactory<SlaveManagerClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c0b60	38	TClassFactory<SlaveManagerClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6c0b90	114	TClassFactory<SlaveManagerClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x6af360	
-0x6c0c10	33	TClassFactory<SlaveManagerClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6c0c10	33	TClassFactory<SlaveManagerClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6c0c40	16	TClassFactory<CaptureManagerClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
 0x6c0c50	101	TClassFactory<CaptureManagerClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
 0x6c0cc0	17	TClassFactory<CaptureManagerClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
@@ -14046,96 +14046,96 @@ address	size	name	status	file	callee_count	callees	seam
 0x6c1160	38	TClassFactory<BombClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6c1190	114	TClassFactory<BombClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x4385d0	
 0x6c1210	33	TClassFactory<BombClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
-0x6c1240	16	TClassFactory<RadSiteClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6c1250	101	TClassFactory<RadSiteClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c12c0	17	TClassFactory<RadSiteClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c12e0	38	TClassFactory<RadSiteClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6c1310	114	TClassFactory<RadSiteClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x65b1e0	
-0x6c1390	33	TClassFactory<RadSiteClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6c1240	16	TClassFactory<RadSiteClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6c1250	101	TClassFactory<RadSiteClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c12c0	17	TClassFactory<RadSiteClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c12e0	38	TClassFactory<RadSiteClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c1310	114	TClassFactory<RadSiteClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x65b1e0	
+0x6c1390	33	TClassFactory<RadSiteClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6c13c0	16	TClassFactory<TEventClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
 0x6c13d0	101	TClassFactory<TEventClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
 0x6c1440	17	TClassFactory<TEventClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
 0x6c1460	38	TClassFactory<TEventClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6c1490	114	TClassFactory<TEventClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x71e6a0	
 0x6c1510	33	TClassFactory<TEventClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
-0x6c1540	16	TClassFactory<VoxelAnimTypeClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6c1550	101	TClassFactory<VoxelAnimTypeClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c15c0	17	TClassFactory<VoxelAnimTypeClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c15e0	38	TClassFactory<VoxelAnimTypeClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6c1610	119	TClassFactory<VoxelAnimTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x74ad80	
-0x6c1690	33	TClassFactory<VoxelAnimTypeClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6c1540	16	TClassFactory<VoxelAnimTypeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6c1550	101	TClassFactory<VoxelAnimTypeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c15c0	17	TClassFactory<VoxelAnimTypeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c15e0	38	TClassFactory<VoxelAnimTypeClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c1610	119	TClassFactory<VoxelAnimTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x74ad80	
+0x6c1690	33	TClassFactory<VoxelAnimTypeClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6c16c0	16	TClassFactory<VoxelAnimClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
-0x6c16d0	101	TClassFactory<VoxelAnimClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c1740	17	TClassFactory<VoxelAnimClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c1760	38	TClassFactory<VoxelAnimClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c16d0	101	TClassFactory<VoxelAnimClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c1740	17	TClassFactory<VoxelAnimClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c1760	38	TClassFactory<VoxelAnimClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6c1790	117	TClassFactory<VoxelAnimClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x7498d0	
-0x6c1810	33	TClassFactory<VoxelAnimClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6c1810	33	TClassFactory<VoxelAnimClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6c1840	16	TClassFactory<TActionClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
 0x6c1850	101	TClassFactory<TActionClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
 0x6c18c0	17	TClassFactory<TActionClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
 0x6c18e0	38	TClassFactory<TActionClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6c1910	117	TClassFactory<TActionClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x6dd000	
 0x6c1990	33	TClassFactory<TActionClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
-0x6c19c0	16	TClassFactory<TriggerClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6c19d0	101	TClassFactory<TriggerClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c1a40	17	TClassFactory<TriggerClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c1a60	38	TClassFactory<TriggerClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6c1a90	116	TClassFactory<TriggerClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x725fa0	
-0x6c1b10	33	TClassFactory<TriggerClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
-0x6c1b40	16	TClassFactory<TriggerTypeClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6c1b50	101	TClassFactory<TriggerTypeClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c1bc0	17	TClassFactory<TriggerTypeClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c1be0	38	TClassFactory<TriggerTypeClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6c1c10	119	TClassFactory<TriggerTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x726c80	
-0x6c1c90	33	TClassFactory<TriggerTypeClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
-0x6c1cc0	16	TClassFactory<ScriptClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6c1cd0	101	TClassFactory<ScriptClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c1d40	17	TClassFactory<ScriptClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c1d60	38	TClassFactory<ScriptClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6c1d90	116	TClassFactory<ScriptClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x6913c0	
-0x6c1e10	33	TClassFactory<ScriptClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
-0x6c1e40	16	TClassFactory<ScriptTypeClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6c1e50	101	TClassFactory<ScriptTypeClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c1ec0	17	TClassFactory<ScriptTypeClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c1ee0	38	TClassFactory<ScriptTypeClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6c1f10	119	TClassFactory<ScriptTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x6916b0	
-0x6c1f90	33	TClassFactory<ScriptTypeClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
-0x6c1fc0	16	TClassFactory<TagClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6c1fd0	101	TClassFactory<TagClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c2040	17	TClassFactory<TagClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c2060	38	TClassFactory<TagClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6c2090	116	TClassFactory<TagClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x6e4de0	
-0x6c2110	33	TClassFactory<TagClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6c19c0	16	TClassFactory<TriggerClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6c19d0	101	TClassFactory<TriggerClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c1a40	17	TClassFactory<TriggerClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c1a60	38	TClassFactory<TriggerClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c1a90	116	TClassFactory<TriggerClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x725fa0	
+0x6c1b10	33	TClassFactory<TriggerClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
+0x6c1b40	16	TClassFactory<TriggerTypeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6c1b50	101	TClassFactory<TriggerTypeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c1bc0	17	TClassFactory<TriggerTypeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c1be0	38	TClassFactory<TriggerTypeClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c1c10	119	TClassFactory<TriggerTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x726c80	
+0x6c1c90	33	TClassFactory<TriggerTypeClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
+0x6c1cc0	16	TClassFactory<ScriptClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6c1cd0	101	TClassFactory<ScriptClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c1d40	17	TClassFactory<ScriptClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c1d60	38	TClassFactory<ScriptClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c1d90	116	TClassFactory<ScriptClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x6913c0	
+0x6c1e10	33	TClassFactory<ScriptClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
+0x6c1e40	16	TClassFactory<ScriptTypeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6c1e50	101	TClassFactory<ScriptTypeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c1ec0	17	TClassFactory<ScriptTypeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c1ee0	38	TClassFactory<ScriptTypeClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c1f10	119	TClassFactory<ScriptTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x6916b0	
+0x6c1f90	33	TClassFactory<ScriptTypeClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
+0x6c1fc0	16	TClassFactory<TagClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6c1fd0	101	TClassFactory<TagClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c2040	17	TClassFactory<TagClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c2060	38	TClassFactory<TagClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c2090	116	TClassFactory<TagClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x6e4de0	
+0x6c2110	33	TClassFactory<TagClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6c2140	16	TClassFactory<TagTypeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
 0x6c2150	101	TClassFactory<TagTypeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
 0x6c21c0	17	TClassFactory<TagTypeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
 0x6c21e0	38	TClassFactory<TagTypeClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6c2210	119	TClassFactory<TagTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x6e5b60	
 0x6c2290	33	TClassFactory<TagTypeClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
-0x6c22c0	16	TClassFactory<TeamClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6c22d0	101	TClassFactory<TeamClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c2340	17	TClassFactory<TeamClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c2360	38	TClassFactory<TeamClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6c2390	123	TClassFactory<TeamClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x6e8a90	
-0x6c2410	33	TClassFactory<TeamClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
-0x6c2440	16	TClassFactory<TeamTypeClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6c2450	101	TClassFactory<TeamTypeClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c24c0	17	TClassFactory<TeamTypeClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c24e0	38	TClassFactory<TeamTypeClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6c2510	119	TClassFactory<TeamTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x6f06e0	
-0x6c2590	33	TClassFactory<TeamTypeClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6c22c0	16	TClassFactory<TeamClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6c22d0	101	TClassFactory<TeamClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c2340	17	TClassFactory<TeamClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c2360	38	TClassFactory<TeamClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c2390	123	TClassFactory<TeamClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x6e8a90	
+0x6c2410	33	TClassFactory<TeamClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
+0x6c2440	16	TClassFactory<TeamTypeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6c2450	101	TClassFactory<TeamTypeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c24c0	17	TClassFactory<TeamTypeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c24e0	38	TClassFactory<TeamTypeClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c2510	119	TClassFactory<TeamTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x6f06e0	
+0x6c2590	33	TClassFactory<TeamTypeClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6c25c0	16	TClassFactory<TaskForceClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
 0x6c25d0	101	TClassFactory<TaskForceClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
 0x6c2640	17	TClassFactory<TaskForceClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
 0x6c2660	38	TClassFactory<TaskForceClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6c2690	119	TClassFactory<TaskForceClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x6e7e80	
 0x6c2710	33	TClassFactory<TaskForceClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
-0x6c2740	16	TClassFactory<UnitTypeClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6c2750	101	TClassFactory<UnitTypeClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c27c0	17	TClassFactory<UnitTypeClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c27e0	38	TClassFactory<UnitTypeClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6c2810	119	TClassFactory<UnitTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x7470d0	
-0x6c2890	33	TClassFactory<UnitTypeClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6c2740	16	TClassFactory<UnitTypeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6c2750	101	TClassFactory<UnitTypeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c27c0	17	TClassFactory<UnitTypeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c27e0	38	TClassFactory<UnitTypeClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c2810	119	TClassFactory<UnitTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x7470d0	
+0x6c2890	33	TClassFactory<UnitTypeClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6c28c0	16	TClassFactory<BuildingTypeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
 0x6c28d0	101	TClassFactory<BuildingTypeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
 0x6c2940	17	TClassFactory<BuildingTypeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
@@ -14172,17 +14172,17 @@ address	size	name	status	file	callee_count	callees	seam
 0x6c30e0	38	TClassFactory<OverlayTypeClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6c3110	119	TClassFactory<OverlayTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x5fe250	
 0x6c3190	33	TClassFactory<OverlayTypeClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
-0x6c31c0	16	TClassFactory<SmudgeTypeClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6c31d0	101	TClassFactory<SmudgeTypeClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c3240	17	TClassFactory<SmudgeTypeClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c3260	38	TClassFactory<SmudgeTypeClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6c3290	119	TClassFactory<SmudgeTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x6b5260	
-0x6c3310	33	TClassFactory<SmudgeTypeClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6c31c0	16	TClassFactory<SmudgeTypeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6c31d0	101	TClassFactory<SmudgeTypeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c3240	17	TClassFactory<SmudgeTypeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c3260	38	TClassFactory<SmudgeTypeClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c3290	119	TClassFactory<SmudgeTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x6b5260	
+0x6c3310	33	TClassFactory<SmudgeTypeClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6c3340	16	TClassFactory<UnitClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
 0x6c3350	101	TClassFactory<UnitClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
 0x6c33c0	17	TClassFactory<UnitClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
 0x6c33e0	38	TClassFactory<UnitClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6c3410	121	TClassFactory<UnitClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x7353c0	
+0x6c3410	121	TClassFactory<UnitClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x7353c0	
 0x6c3490	33	TClassFactory<UnitClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6c34c0	16	TClassFactory<BuildingClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
 0x6c34d0	101	TClassFactory<BuildingClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
@@ -14310,36 +14310,36 @@ address	size	name	status	file	callee_count	callees	seam
 0x6c5360	38	TClassFactory<WarheadTypeClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6c5390	119	TClassFactory<WarheadTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x75cec0	
 0x6c5410	33	TClassFactory<WarheadTypeClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
-0x6c5440	16	TClassFactory<WeaponTypeClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6c5450	101	TClassFactory<WeaponTypeClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c54c0	17	TClassFactory<WeaponTypeClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c54e0	38	TClassFactory<WeaponTypeClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6c5510	119	TClassFactory<WeaponTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x771c70	
-0x6c5590	33	TClassFactory<WeaponTypeClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6c5440	16	TClassFactory<WeaponTypeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6c5450	101	TClassFactory<WeaponTypeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c54c0	17	TClassFactory<WeaponTypeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c54e0	38	TClassFactory<WeaponTypeClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c5510	119	TClassFactory<WeaponTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x771c70	
+0x6c5590	33	TClassFactory<WeaponTypeClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6c55c0	16	TClassFactory<ParticleClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
-0x6c55d0	101	TClassFactory<ParticleClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c5640	17	TClassFactory<ParticleClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c5660	38	TClassFactory<ParticleClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c55d0	101	TClassFactory<ParticleClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c5640	17	TClassFactory<ParticleClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c5660	38	TClassFactory<ParticleClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6c5690	117	TClassFactory<ParticleClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x62bb20	
-0x6c5710	33	TClassFactory<ParticleClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
-0x6c5740	16	TClassFactory<ParticleTypeClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6c5750	101	TClassFactory<ParticleTypeClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c57c0	17	TClassFactory<ParticleTypeClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c57e0	38	TClassFactory<ParticleTypeClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6c5810	119	TClassFactory<ParticleTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x644be0	
-0x6c5890	33	TClassFactory<ParticleTypeClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6c5710	33	TClassFactory<ParticleClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
+0x6c5740	16	TClassFactory<ParticleTypeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6c5750	101	TClassFactory<ParticleTypeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c57c0	17	TClassFactory<ParticleTypeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c57e0	38	TClassFactory<ParticleTypeClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c5810	119	TClassFactory<ParticleTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x644be0	
+0x6c5890	33	TClassFactory<ParticleTypeClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6c58c0	16	TClassFactory<ParticleSystemClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
-0x6c58d0	101	TClassFactory<ParticleSystemClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c5940	17	TClassFactory<ParticleSystemClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c5960	38	TClassFactory<ParticleSystemClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c58d0	101	TClassFactory<ParticleSystemClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c5940	17	TClassFactory<ParticleSystemClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c5960	38	TClassFactory<ParticleSystemClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
 0x6c5990	117	TClassFactory<ParticleSystemClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x62df20	
-0x6c5a10	33	TClassFactory<ParticleSystemClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
-0x6c5a40	16	TClassFactory<ParticleSystemTypeClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
-0x6c5a50	101	TClassFactory<ParticleSystemTypeClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
-0x6c5ac0	17	TClassFactory<ParticleSystemTypeClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
-0x6c5ae0	38	TClassFactory<ParticleSystemTypeClass>::Release()	converted	src/runtime/classfactories.cpp	1	0x7c8b3d	
-0x6c5b10	119	TClassFactory<ParticleSystemTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	converted	src/runtime/classfactories.cpp	1	0x6440a0	
-0x6c5b90	33	TClassFactory<ParticleSystemTypeClass>::LockServer(BOOL)	converted	src/runtime/classfactories.cpp	0		
+0x6c5a10	33	TClassFactory<ParticleSystemClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
+0x6c5a40	16	TClassFactory<ParticleSystemTypeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6c5a50	101	TClassFactory<ParticleSystemTypeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6c5ac0	17	TClassFactory<ParticleSystemTypeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6c5ae0	38	TClassFactory<ParticleSystemTypeClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6c5b10	119	TClassFactory<ParticleSystemTypeClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x6440a0	
+0x6c5b90	33	TClassFactory<ParticleSystemTypeClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6c5bc0	16	TClassFactory<AITriggerTypeClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
 0x6c5bd0	101	TClassFactory<AITriggerTypeClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
 0x6c5c40	17	TClassFactory<AITriggerTypeClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
@@ -17608,16 +17608,16 @@ address	size	name	status	file	callee_count	callees	seam
 0x763e20	200	WaypointPathClass::~WaypointPathClass() (deleting)	verified	src/map/waypointpathclass.cpp	3	0x4101f0 0x7258d0 0x7c8b3d	
 0x763ef0	53	DynamicVectorClass<WaypointClass>::Clear()	verified	src/runtime/lowervectors.cpp	1	0x7c8b3d	
 0x763f30	36	VectorClass<WaypointClass>::GetItemIndex(WaypointClass const *) const (the DynamicVectorClass vtable copy)	verified	src/map/waypointpathclass.cpp	0		
-0x763f60	40	VectorClass<WaypointClass>::GetItem(int) const	converted	src/map/waypointpathclass.cpp	0		
+0x763f60	40	VectorClass<WaypointClass>::GetItem(int) const	verified	src/map/waypointpathclass.cpp	0		
 0x763f90	42	DynamicVectorClass<WaypointPathClass *>::Clear()	verified	src/map/waypointpathclass.cpp	1	0x7c8b3d	
 0x763fc0	27	VectorClass<WaypointPathClass *>::GetItemIndex(WaypointPathClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/map/waypointpathclass.cpp	0		
 0x763fe0	13	VectorClass<WaypointPathClass *>::GetItem(int) const	verified	src/map/waypointpathclass.cpp	0		
 0x763ff0	84	DynamicVectorClass<WaypointClass>::~DynamicVectorClass() (deleting)	verified	src/runtime/lowervectors.cpp	1	0x7c8b3d	
 0x764050	84	VectorClass<WaypointClass>::~VectorClass() (deleting)	verified	src/runtime/lowervectors.cpp	1	0x7c8b3d	
-0x7640b0	92	VectorClass<WaypointClass>::operator==(VectorClass<WaypointClass> const &) const	converted	src/map/waypointpathclass.cpp	0		
+0x7640b0	92	VectorClass<WaypointClass>::operator==(VectorClass<WaypointClass> const &) const	verified	src/map/waypointpathclass.cpp	0		
 0x764110	270	VectorClass<WaypointClass>::SetCapacity(int, WaypointClass *)	verified	src/map/waypointpathclass.cpp	1	0x7c8b3d	
 0x764220	50	VectorClass<WaypointClass>::Clear()	verified	src/runtime/lowervectors.cpp	1	0x7c8b3d	
-0x764260	80	VectorClass<WaypointClass>::FindItemIndex(WaypointClass const &) const	converted	src/map/waypointpathclass.cpp	0		
+0x764260	80	VectorClass<WaypointClass>::FindItemIndex(WaypointClass const &) const	verified	src/map/waypointpathclass.cpp	0		
 0x7642b0	36	VectorClass<WaypointClass>::GetItemIndex(WaypointClass const *) const	verified	src/map/waypointpathclass.cpp	0		
 0x7642e0	306	DynamicVectorClass<WaypointClass>::SetCapacity(int, WaypointClass *)	verified	src/map/waypointpathclass.cpp	3	0x41c230 0x41c490 0x437090	
 0x764420	64	DynamicVectorClass<WaypointClass>::FindItemIndex(WaypointClass const &) const	verified	src/runtime/lowervectors.cpp	0		

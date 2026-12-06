@@ -1901,8 +1901,50 @@ template int VectorClass<ZoneConnectionClass>::GetItemIndex(ZoneConnectionClass 
 template VectorClass<SubzoneConnectionStruct>::~VectorClass();
 // gamemd 0x40B140 VectorClass<SubzoneConnectionStruct>::operator==(VectorClass<SubzoneConnectionStruct> const &) const
 template bool VectorClass<SubzoneConnectionStruct>::operator==(VectorClass<SubzoneConnectionStruct> const &) const;
+// Not the template's body: like DynamicVectorClass's (0x589190, mapzones.cpp)
+// it builds every element of the block as {0, 0} first, the caller's buffer
+// included, so a caller's elements past the kept ones are zeroed.
 // gamemd 0x40B180 VectorClass<SubzoneConnectionStruct>::SetCapacity(int, SubzoneConnectionStruct *)
-template bool VectorClass<SubzoneConnectionStruct>::SetCapacity(int, SubzoneConnectionStruct *);
+template<>
+bool VectorClass<SubzoneConnectionStruct>::SetCapacity(int capacity, SubzoneConnectionStruct * items)
+{
+	if (capacity == 0) {
+		Clear(); // through the vtable (slot 3)
+		return true;
+	}
+	IsInitialized = false; // +0x0C
+	SubzoneConnectionStruct * block = items;
+	if (items == nullptr) {
+		block = static_cast<SubzoneConnectionStruct *>(
+			::operator new(static_cast<std::size_t>(capacity) * sizeof(SubzoneConnectionStruct), std::nothrow));
+	}
+	if (block != nullptr) {
+		// New block or the caller's: every element is built.
+		for (int i = 0; i < capacity; ++i) {
+			new (&block[i]) SubzoneConnectionStruct{};
+		}
+	}
+	IsInitialized = true;
+	if (block == nullptr) {
+		return false;
+	}
+	if (Items != nullptr) { // +0x04
+		// The items that fit the new block (min of old and new capacity),
+		// all eight bytes of each.
+		int const kept = (capacity < Capacity) ? capacity : Capacity; // +0x08
+		for (int i = 0; i < kept; ++i) {
+			block[i] = Items[i];
+		}
+		if (IsAllocated) { // +0x0D
+			::operator delete(Items);
+			Items = nullptr;
+		}
+	}
+	Items = block;
+	Capacity = capacity;
+	IsAllocated = (items == nullptr);
+	return true;
+}
 // gamemd 0x40B2A0 VectorClass<SubzoneConnectionStruct>::FindItemIndex(SubzoneConnectionStruct const &) const
 template int VectorClass<SubzoneConnectionStruct>::FindItemIndex(SubzoneConnectionStruct const &) const;
 // gamemd 0x40B2E0 VectorClass<SubzoneConnectionStruct>::GetItemIndex(SubzoneConnectionStruct const *) const
