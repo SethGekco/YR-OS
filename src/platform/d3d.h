@@ -17,6 +17,18 @@
 // answer E_NOINTERFACE with a null object: the Direct3D layer fails by
 // default and no Direct3D object is ever made. MERGE: declare them in
 // platform/ddraw.h's interfaces and call them instead.
+//
+// On Windows (wave 28e) the hooks' defaults, on a DirectDraw object or
+// surface the real DirectDraw made (platform/ddraw.h), make the real call,
+// in place of the host's E_NOINTERFACE (the game can tell the two apart):
+// IDirectDraw2 and IDirect3DTexture2 are asked for as the layer asks, and
+// what Direct3D answers (IDirectDraw2, IDirect3D2, the device, viewport
+// and texture) are adapters to the real interfaces of mingw's d3d.h, each
+// holding one reference. Asked for an interface this shim does not
+// declare, the real path answers E_NOINTERFACE without asking (Modelling:
+// the game asks for none). An object that is not real given to a real one
+// answers DDERR_INVALIDOBJECT; the hooks on a test's double answer as the
+// host.
 
 #include "core/basicstructures.h"
 #include "platform/ddraw.h"

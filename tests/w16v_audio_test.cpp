@@ -153,9 +153,12 @@ bool SameFormat(Platform::WaveFormatEx const & f, unsigned short tag, unsigned s
 
 void TestShim()
 {
+#ifndef _WIN32
+	// The host's stand-in (Windows makes the real DirectSound: wave 28e).
 	Platform::IDirectSound * object = reinterpret_cast<Platform::IDirectSound *>(&failures);
 	Check("shim: no driver", Platform::DirectSound_Create(nullptr, &object, nullptr) == Platform::DSERR_NODRIVER
 		&& object == nullptr);
+#endif
 	Check("shim: no sound", Platform::DirectSound == nullptr && Platform::PrimaryBuffer == nullptr);
 	Check("shim: DirectSound()", Audio::DirectSound() == nullptr);
 	FakeSound sound;
@@ -393,8 +396,11 @@ void TestOpenClose()
 	void * const savedWindow = Game::hWnd;
 	Game::hWnd = &device;
 
-	// No DirectSound: Failed, the node untouched.
+#ifndef _WIN32
+	// No DirectSound (the host's stand-in; Windows makes the real one:
+	// wave 28e): Failed, the node untouched.
 	Check("open: no DirectSound", Open(&device) == Failed && device.Opened == 0 && Platform::DirectSound == nullptr);
+#endif
 
 	FakeSound sound;
 	soundToMake = &sound;

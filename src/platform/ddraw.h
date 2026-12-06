@@ -8,6 +8,15 @@
 // are declared, each with its offset in the COM vtable. There is no
 // DirectDraw on the host: `Platform::DirectDraw` stays null until a test
 // or a later display layer installs an object.
+//
+// On Windows (wave 28e) the DirectDraw object DirectDrawCreate's default
+// makes (platform/ddrawmode.h) is the real one of ddraw.dll, and so is
+// every surface and clipper it makes: each is an adapter holding one
+// reference to the real COM object (platform/directxnative.h), whose
+// methods make the real call with the caller's arguments (the structures
+// are the SDK's, word for word, in a 32-bit build) and whose Release
+// lets go of that reference and of the adapter. The DDERR_UNSUPPORTED
+// answers below are then only a test double's.
 
 namespace Platform {
 

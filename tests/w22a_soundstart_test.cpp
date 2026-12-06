@@ -114,6 +114,11 @@ void TestDisabled()
 
 void TestNoDirectSound()
 {
+#ifdef _WIN32
+	// The host's stand-in only: Windows makes the real DirectSound (wave
+	// 28e).
+	return;
+#endif
 	ScribbleAll();
 	Check("no DirectSound: answers 1", Audio::Start(1) == 1);
 	// The mixer started, the driver could not open: no node, no device.

@@ -5,7 +5,8 @@
 // (another range's file). The executable keeps one IDirectDrawPalette for
 // the 8-bit primary surface and a PALETTEENTRY table it fills from the game
 // palette. There is no DirectDraw on the host: the pointers stay null until
-// a test or a later display layer installs objects.
+// a test or a later display layer installs objects. On Windows (wave 28e)
+// the palette CreatePalette's default makes is an adapter to the real one.
 
 #include "platform/ddraw.h"
 
@@ -43,6 +44,10 @@ extern IDirectDrawSurface * PaletteSurface; // 0x8A009C
 // platform/ddraw.h, another range's file, does not declare that method, so
 // the call goes through this hook: by default it answers DD_OK and does
 // nothing (no DirectDraw here); a test or a display layer replaces it.
+// On Windows (wave 28e) the default, on a surface the real DirectDraw made,
+// is the real call, with the real palette CreatePalette made
+// (platform/ddrawmode.h; a palette that is not real answers
+// DDERR_INVALIDOBJECT); on any other surface, as on the host.
 // MERGE: declare `virtual int SetPalette(IDirectDrawPalette * palette) = 0;
 // // +0x7C` in IDirectDrawSurface and call it instead.
 extern int (*SurfaceSetPalette)(IDirectDrawSurface * surface, IDirectDrawPalette * palette);

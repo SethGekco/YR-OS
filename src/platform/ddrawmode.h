@@ -5,6 +5,16 @@
 // platform/ddraw.h (another range's file) as platform/ddrawpalette.h is.
 // There is no DirectDraw on the host: each call goes through a hook a test
 // or a later display layer replaces.
+//
+// On Windows (wave 28e) each default is the real call. DirectDrawCreate is
+// ddraw.dll's, with no GUID and no outer object as the callers (0x4A3FF2,
+// 0x4A4153, 0x4A431E) push, in place of the host's failure (the game can
+// tell the two apart); the object it makes is an adapter to the real one
+// (platform/ddraw.h). The method hooks on such an object call the real
+// method; on any other object (a test's double) they answer as the host's
+// stand-ins below. ReleaseDirectDraw also lets go of the adapter, and
+// EnumDisplayModes reaches the converted callback through a __stdcall
+// trampoline, which hands it a copy of each mode's description.
 
 #include "platform/ddraw.h"
 #include "platform/ddrawpalette.h"

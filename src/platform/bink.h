@@ -8,6 +8,16 @@
 // the game goes on without it. The other calls are only made with a movie
 // a handler opened; without a handler they do nothing and answer 0 (see
 // each one).
+//
+// On Windows (wave 28e), without a handler, each call is binkw32.dll's
+// function of the executable's decorated name (_BinkOpen@8 and the rest),
+// the library loaded by name (LoadLibraryA) the first time a call finds
+// it. Bink_Set_Sound_System hands Bink its own BinkOpenDirectSound for
+// this shim's Bink_Open_Direct_Sound, and the real DirectSound object
+// (platform/dsound.h) for the adapter; Bink_DD_Surface_Type the real
+// surface (platform/ddraw.h; a test's double answers -1). While binkw32.dll
+// cannot be loaded (it is a file of the game, not of the build) each call
+// answers as on the host.
 namespace Platform {
 
 // The head of an open Bink movie (HBINK) as binkw32 lays it out: the

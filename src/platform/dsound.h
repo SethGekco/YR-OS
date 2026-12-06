@@ -9,6 +9,14 @@
 // no DirectSound on the host: DirectSound_Create answers "no driver" until
 // a test installs a handler, and the DirectSound object and the primary
 // buffer stay null, which the sound code reads as "no sound".
+//
+// On Windows (wave 28e) DirectSound_Create's default is the real
+// DirectSoundCreate, dsound.dll's ordinal 1 as the executable imports it,
+// in place of the host's "no driver" (the game can tell the two apart):
+// the object and the buffers it makes are adapters to the real ones (each
+// holding one reference; Release lets go of it and of the adapter), whose
+// methods make the real call with the caller's arguments. The DSERR_GENERIC
+// answers of the not-pure methods are then only a test double's.
 
 namespace Platform {
 
