@@ -6,11 +6,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # The game truncated every float operation (x87 control word 0x0E7F); the
-# compiler must not fold or contract arithmetic against that mode.
+# compiler must not fold or contract arithmetic against that mode. Its
+# 32-bit integer arithmetic wraps on overflow; -fwrapv makes the C++ do the
+# same instead of leaving signed overflow undefined.
 if(MSVC)
     add_compile_options(/fp:strict /utf-8)
 else()
-    add_compile_options(-frounding-math -ffp-contract=off -Wall -Wextra)
+    add_compile_options(-frounding-math -ffp-contract=off -fwrapv -Wall -Wextra)
 endif()
 
 # The default build is a carbon copy of the executable; ON builds with the
