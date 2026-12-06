@@ -2336,7 +2336,8 @@ struct BasePlanningCellContainer
 // hard): the dialogs at 0x4E1DE0 and 0x55FAA0 store it, the scenario start
 // (0x686B20) and HouseClass::Read_INI read it. Named by behavior; declared
 // here with its first converted reader until a menu or scenario header
-// takes it (MERGE). Not in the generated initial values: zero at start.
+// takes it (MERGE). It is the options' Difficulty
+// (GameOptionsClass::Instance, +0x04) by its address.
 namespace Campaign {
-extern int Difficulty; // 0xA8EB64
+extern int & Difficulty; // 0xA8EB64
 } // namespace Campaign

@@ -1,5 +1,6 @@
 #include "ipx/ipxconnclass.h"
 
+#include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "ipx/ipxmanagerclass.h"
 #include "session/nodenametype.h"
@@ -19,7 +20,7 @@ int IPXConnClass::ConfiguredValue56C = 0;          // 0xAA056C
 int IPXConnClass::Configured = 0;                  // 0xAA05A4
 int IPXConnClass::SocketOpened = 0;                // 0xAA05A8
 int IPXConnClass::Listening = 0;                   // 0xAA05AC
-int IPXConnClass::NetCard = 0;                     // 0xA8EBB4
+int & IPXConnClass::NetCard = GameOptionsClass::Instance.NetCard; // 0xA8EBB4, +0x54
 
 namespace RouteServer {
 IPXAddressClass Address; // 0xA8DBA4 (the executable's starts zeroed; the broadcast address here until set)

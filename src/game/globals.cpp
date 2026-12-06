@@ -6,6 +6,7 @@
 #include "runtime/systemtimer.h"
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
+#include "map/mouseclass.h"
 #include "session/sessionclass.h"
 
 namespace Unsorted {
@@ -23,7 +24,7 @@ bool ArmageddonMode = false;
 bool & BuildOffAlly = SessionClass::Instance.Config.BuildOffAlly;
 bool & SWAllowed = SessionClass::Instance.Config.SWAllowed;
 bool & Crates = SessionClass::Instance.Config.Crates;
-int CurrentSWType = 0;
+int & CurrentSWType = MouseClass::Instance.CurrentSWTypeIndex; // 0x8809A0, +0x11B8
 bool & MCVRedeploy = SessionClass::Instance.Config.MCVRedeploy;
 bool VPLRead = false;
 int BarrelTurretFacingBias = 28;

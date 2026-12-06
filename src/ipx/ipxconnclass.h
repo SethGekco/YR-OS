@@ -24,7 +24,7 @@ public:
 	static int Configured;                   // 0xAA05A4  set by Configure
 	static int SocketOpened;                 // 0xAA05A8  (?) the interface's Open_Socket answer (a byte)
 	static int Listening;                    // 0xAA05AC  (?) set when the interface listens
-	static int NetCard;                      // 0xA8EBB4  (?) the network card Open_Socket hands the interface
+	static int & NetCard;                    // 0xA8EBB4  (?) the network card Open_Socket hands the interface: GameOptionsClass::Instance.NetCard (+0x54) by its address
 
 	// Not in the executable: an empty connection, for tests.
 	IPXConnClass() = default;

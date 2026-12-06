@@ -19,7 +19,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
-#include "pending/seams_building.h"
+#include "power/powerclass.h"
 #include "session/sessionclass.h"
 #include "smudge/smudgetypeclass.h"
 #include "trigger/destroyedobjects.h"

@@ -13,7 +13,7 @@
 #include "mission/missioncontrolclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "particle/particlesystemclass.h"
-#include "pending/seams_building.h"
+#include "power/powerclass.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
@@ -279,7 +279,7 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 		DiscoveredBy(Owner); // slot 102
 	}
 	if (IsOwnedByCurrentPlayer) { // +0x41A
-		Seam::MapByte_880CF4 = true;
+		PowerClass::Instance.PowerNeedRedraw = true; // 0x880CF4, the map object's +0x150C
 		MapClass::Instance.RedrawSidebar(0);
 	}
 	// The type's standing particle system (smoke from a chimney).

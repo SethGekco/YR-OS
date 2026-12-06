@@ -3,6 +3,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "map/mouseclass.h"
 #include "platform/sleep.h"
 #include "platform/windowops.h"
 #include "runtime/fpu.h"
@@ -61,7 +62,7 @@ bool DisplayClass::RemoveButton(GadgetClass * gadget)
 	return true;
 }
 
-bool DisplayClass::KeepBottomStrip = false;                // 0x884D2E
+bool & DisplayClass::KeepBottomStrip = MouseClass::Instance.unknown_byte_5546; // 0x884D2E, +0x5546
 RectangleStruct * DisplayClass::BottomStripRect = nullptr; // 0xB0FC58
 
 // gamemd 0x4F4780 GScreenClass::UpdatePrimarySurface(bool, Surface *, RectangleStruct *)

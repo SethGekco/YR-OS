@@ -272,8 +272,8 @@ extern bool PengoCheat; // 0xA8ED90
 // (?) HIRES's flag: with it the options' screen sizes go up to 4096 by
 // 4096 (else 1024 by 768) and the 640-wide check is skipped (code at
 // 0x56017A and 0x56145B, outside the ledger's functions). Named after its
-// word.
-extern bool HiResCheat; // 0xA8EB95
+// word. GameOptionsClass::Instance.AllowHiResModes (+0x35) by its address.
+extern bool & HiResCheat; // 0xA8EB95
 
 // (?) The game's start-up (game/initgame.cpp; log "Init Game"): 0 when
 // it went through, -1 when something failed, 1 when the CD was not

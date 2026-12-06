@@ -78,8 +78,9 @@ extern bool & SWAllowed; // 0xA8B263, one object with SessionClass::Instance.Con
 extern bool & Crates; // 0xA8B261, one object with SessionClass::Instance.Config.Crates (wave 23b)
 
 // YRpp Unsorted::CurrentSWType: the index of the superweapon type the
-// player is aiming, -1 for none (uninitialized storage: 0 until set).
-extern int CurrentSWType; // 0x8809A0
+// player is aiming, -1 for none: the map object's
+// DisplayClass::CurrentSWTypeIndex (+0x11B8) by its address.
+extern int & CurrentSWType; // 0x8809A0
 
 // YRpp Unsorted::UserInputLocked: set while the player may not give orders
 // (the global twin of ScenarioClass::UserInputLocked; the scripted

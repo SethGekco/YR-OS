@@ -2,6 +2,7 @@
 // DisplayClass::Set_View_Dimensions.
 #include "display/displayclass.h"
 
+#include "display/displaytacticalclass.h"
 #include "graphics/abuffer.h"
 #include "graphics/surface.h"
 #include "graphics/zbuffer.h"
@@ -10,8 +11,6 @@
 #include "tactical/tacticalclass.h"
 #include "ui/tooltipmanager.h"
 #include "ui/wwmouseclass.h"
-
-RectangleStruct DisplayClass::ViewBoundsCopy{}; // 0x8A0704
 
 // gamemd 0x4A8960 DisplayClass::Set_View_Dimensions(RectangleStruct *) (?)
 void DisplayClass::Set_View_Dimensions(RectangleStruct * view)
@@ -42,7 +41,14 @@ void DisplayClass::Set_View_Dimensions(RectangleStruct * view)
 		WWMouseClass::Instance->ShowCursor(); // slot 4
 	}
 	TabClass::Instance.SidebarClass::InitGUI(); // 0x6ABD30 on the map object (0x87F7E8)
-	ViewBoundsCopy = bounds; // 0x8A0704
+	// The battlefield gadget's rectangle (GadgetClass +0x0C..+0x18 of
+	// DisplayTacticalClass::Instance, 0x8A06F8): one 16-byte copy to
+	// 0x8A0704.
+	GadgetClass & tactical = DisplayTacticalClass::Instance;
+	tactical.X = bounds.X;
+	tactical.Y = bounds.Y;
+	tactical.Width = bounds.Width;
+	tactical.Height = bounds.Height;
 	if (ToolTipManager::GameInstance != nullptr) { // 0x887368
 		ToolTip tip;
 		tip.GadgetID = 500;    // +0x00

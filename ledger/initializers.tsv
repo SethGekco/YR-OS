@@ -1404,7 +1404,7 @@ initializer	kind	global	type	value	name	notes
 0x4a8610	constant	0x8a0724	int	128	128	one of 3 stores, +0x4 of 0x8a0720
 0x4a8610	constant	0x8a0728	int	0	0	one of 3 stores, +0x8 of 0x8a0720
 0x4a8630	other					unsupported: addressing [eax-0x4]; pseudocode: undefined4 *puVar1; int iVar2; puVar1 = &DAT_008a0368; iVar2 = 5; do { puVar1[-1] = 0; *puVar1 = 0; *(undefined1 *)(puVar1 + 1) = 1; *(undefined1 *)((int)puVar1
-0x4a86e0	constructor	0x8a06f8	DisplayClass::TacticalClass	0x4e12f0 GadgetClass::GadgetClass(0, 0, 0, 0, 0x7f, 1)		vtable 0x7e608c DisplayClass::TacticalClass at +0x0; atexit destructor 0x4a8710 (DisplayTacticalClass::Instance exit routine (?)); not generated: declared in src/display/displaybuttons.cpp, src/display/displayclass.h, src/display/displaytacticalclass.cpp, src/display/displaytacticalclass.h; not redefined (wire the constructor there)
+0x4a86e0	constructor	0x8a06f8	DisplayClass::TacticalClass	0x4e12f0 GadgetClass::GadgetClass(0, 0, 0, 0, 0x7f, 1)		vtable 0x7e608c DisplayClass::TacticalClass at +0x0; atexit destructor 0x4a8710 (DisplayTacticalClass::Instance exit routine (?)); not generated: declared in src/display/displaybuttons.cpp, src/display/displayclass.h, src/display/displaytacticalclass.cpp, src/display/displaytacticalclass.h, src/display/displayview.cpp; not redefined (wire the constructor there)
 0x4aed50	constant	0x8a0748	int	0	0	one of 4 stores, +0x0 of 0x8a0748
 0x4aed50	constant	0x8a074c	int	0	0	one of 4 stores, +0x4 of 0x8a0748
 0x4aed50	constant	0x8a0750	int	0	0	one of 4 stores, +0x8 of 0x8a0748
@@ -2786,7 +2786,7 @@ initializer	kind	global	type	value	name	notes
 0x55f950	constant	0xabcf38	int	128	128	one of 3 stores, +0x0 of 0xabcf38
 0x55f950	constant	0xabcf3c	int	128	128	one of 3 stores, +0x4 of 0xabcf38
 0x55f950	constant	0xabcf40	int	0	0	one of 3 stores, +0x8 of 0xabcf38
-0x55f970	constructor	0xabce70	GameOptionsClass	0x5fa350 GameOptionsClass::GameOptionsClass()		tail call; not generated: declared in src/game/optionsdialog.cpp, src/game/optionsdialog.h, src/pending/seams_foundation.h; not redefined (wire the constructor there)
+0x55f970	constructor	0xabce70	GameOptionsClass	0x5fa350 GameOptionsClass::GameOptionsClass()		tail call; not generated: declared in src/game/optionsdialog.cpp, src/game/optionsdialog.h, src/game/videomode.cpp, src/game/videomode.h, src/pending/seams_foundation.h; not redefined (wire the constructor there)
 0x5616f0	constant	0xabd470	int	0	0	one of 4 stores, +0x0 of 0xabd470
 0x5616f0	constant	0xabd474	int	0	0	one of 4 stores, +0x4 of 0xabd470
 0x5616f0	constant	0xabd478	int	0	0	one of 4 stores, +0x8 of 0xabd470

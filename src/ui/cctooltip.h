@@ -78,8 +78,9 @@ public:
 	// (?) A sidebar flag set when a tip over the sidebar is placed or taken
 	// away (the byte at 0x884B8E, beside SidebarClass::CameosChanged at
 	// 0x884B8F; also set by 0x4571E0, 0x63FEA0 and 0x6A8B30). Named by
-	// behavior. MERGE: SidebarClass's, when its owner declares it.
-	static bool SidebarDirty;
+	// behavior. The map object's SidebarNeedsRedraw (+0x53A6) by its
+	// address, one byte.
+	static bool & SidebarDirty;
 
 	bool FullRedraw = false; // +0x260  YRpp's name
 	int Delay = 0;           // +0x264  YRpp's name; not read here

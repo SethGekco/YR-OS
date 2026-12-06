@@ -26,7 +26,7 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "lighting/lightsourceclass.h"
-#include "pending/seams_building.h"
+#include "power/powerclass.h"
 #include "unittype/unittypeclass.h"
 
 using namespace W11y;

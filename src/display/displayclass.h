@@ -858,8 +858,10 @@ public:
 	static void vt_entry_44();
 
 	// (?) 0x884D2E: when set, UpdatePrimarySurface keeps the bottom strip
-	// on the screen. No converted code sets it. Named by behavior.
-	static bool KeepBottomStrip;
+	// on the screen. Named by behavior. The map object's
+	// TabClass::unknown_byte_5546 (+0x5546, set while TabClass::Draw draws
+	// the command bar) by its address, one byte.
+	static bool & KeepBottomStrip;
 
 	// (?) 0xB0FC58: the rectangle of the strip at the bottom of the screen
 	// (the command bar; {0, height - 32, width - 168, 32}, allocated by
@@ -873,18 +875,15 @@ public:
 	// hidden (slot 3) meanwhile, the depth and alpha buffers are deleted
 	// and made again at its size (ZBuffer's word at +0x24 set to 0x8000
 	// again); the mouse is shown again (slot 4). Then the sidebar is laid
-	// out again (SidebarClass::InitGUI on the map object), the rectangle is
-	// copied to ViewBoundsCopy, the game's tooltips (when there is a
+	// out again (SidebarClass::InitGUI on the map object), the rectangle
+	// becomes the battlefield gadget's (DisplayTacticalClass::Instance's
+	// X, Y, Width and Height), the game's tooltips (when there is a
 	// manager) get tip 500 over it again (removed, then added with no
 	// text), and the message list is set up at its top left (3 pixels in,
 	// 6 messages of 98 characters, 14 high, no typed line, overflow 20 to
 	// 98, 6 pixels narrower) with its width. Reads nothing of `this`; a
 	// thiscall on the map object. The log lines (0x4068E0) are dropped.
 	void Set_View_Dimensions(RectangleStruct * view);
-
-	// (?) 0x8A0704: a copy of the battlefield's rectangle Set_View_Dimensions
-	// keeps; nothing converted reads it. Named by behavior.
-	static RectangleStruct ViewBoundsCopy;
 
 	// GScreenClass slot 9 (+0x24), one body for every layer of the map
 	// object: `x` and `y` become the mouse's position (WWMouseClass slots

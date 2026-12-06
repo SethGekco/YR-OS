@@ -8,6 +8,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "map/mapclass.h"
+#include "map/mouseclass.h"
 #include "platform/mouse.h"
 #include "techno/technoclass.h"
 #include "types/objecttypeclass.h"
@@ -323,11 +324,11 @@ void * SidebarClass::unknown_B0B474 = nullptr;      // 0xB0B474
 void * SidebarClass::unknown_B0B478 = nullptr;      // 0xB0B478
 void * SidebarClass::unknown_B0B47C = nullptr;      // 0xB0B47C
 void * SidebarClass::unknown_B0B480 = nullptr;      // 0xB0B480
-bool SidebarClass::CameosChanged = false;           // 0x884B8F
+bool & SidebarClass::CameosChanged = MouseClass::Instance.SidebarBackgroundNeedsRedraw; // 0x884B8F, +0x53A7
 bool SidebarClass::ActiveStripChanged = false;      // 0xB0B518
 WideChar SidebarClass::TooltipBuffer[0x42] = {};    // 0xB07BC4
 WideChar SidebarClass::DisabledTipBuffer[0x100] = {}; // 0xB079B0
-bool StripClass::HideName = false;                  // 0x884B8C
+bool & StripClass::HideName = MouseClass::Instance.HideObjectNameInTooltip; // 0x884B8C, +0x53A4
 
 // gamemd 0x6A4DC0 SelectClass::Buttons initializer (?)
 // The 240 buttons built in a loop (SelectClass's constructor in line: the

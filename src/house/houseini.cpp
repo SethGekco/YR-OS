@@ -3,6 +3,7 @@
 #include "convert/colorscheme.h"
 #include "convert/convertclass.h"
 #include "drawing/drawing.h"
+#include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
@@ -22,7 +23,7 @@
 #include <cstring>
 #include <new>
 
-int Campaign::Difficulty = 0; // 0xA8EB64
+int & Campaign::Difficulty = GameOptionsClass::Instance.Difficulty; // 0xA8EB64, +0x04
 
 namespace {
 

@@ -370,7 +370,7 @@ void TestFullScreen()
 	Check("full screen: shown", made != nullptr && made->RefCount == 0 && Platform::Mouse_CursorDisplayCount == 0);
 	ToolTip tip;
 	Check("full screen: the view set on the map", Is(DSurface::ViewBounds, 168, 0, 856, 736)
-		&& Is(DisplayClass::ViewBoundsCopy, 168, 0, 856, 736) && stage.Tips.Find(500, &tip)
+		&& Is(W15aVideo::TacticalGadgetRect(), 168, 0, 856, 736) && stage.Tips.Find(500, &tip)
 		&& Is(tip.Bounds, 168, 0, 856, 736));
 	Check("full screen: the tab layer laid out", stage.LaidOut());
 	// SidebarClass::InitGUI ran on the new sidebar surface: the background

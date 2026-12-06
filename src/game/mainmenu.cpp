@@ -33,7 +33,7 @@
 #include <cstring>
 
 bool Game::PengoCheat = false;  // 0xA8ED90
-bool Game::HiResCheat = false;  // 0xA8EB95
+bool & Game::HiResCheat = GameOptionsClass::Instance.AllowHiResModes; // 0xA8EB95, +0x35
 char Game::CheatKeys[0x20] = {}; // 0xA8F7B8
 
 Game::CheatData Game::OriginalCheats[4] = {

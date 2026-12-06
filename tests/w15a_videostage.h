@@ -42,6 +42,23 @@
 
 namespace W15aVideo {
 
+// The battlefield gadget's rectangle (DisplayTacticalClass::Instance's X,
+// Y, Width and Height: 0x8A0704), which Set_View_Dimensions sets.
+inline RectangleStruct TacticalGadgetRect()
+{
+	GadgetClass const & gadget = DisplayTacticalClass::Instance;
+	return RectangleStruct{gadget.X, gadget.Y, gadget.Width, gadget.Height};
+}
+
+inline void SetTacticalGadgetRect(RectangleStruct const & rect)
+{
+	GadgetClass & gadget = DisplayTacticalClass::Instance;
+	gadget.X = rect.X;
+	gadget.Y = rect.Y;
+	gadget.Width = rect.Width;
+	gadget.Height = rect.Height;
+}
+
 // What was asked, in order: the seams by name, the mouse's hides and
 // shows, the window calls.
 inline std::vector<std::string> Order;
@@ -198,7 +215,7 @@ struct Stage
 		SavedMasks[1] = Drawing::QuarterbrightMask;
 		SavedMasks[2] = Drawing::EighthbrightMask;
 		SavedViewBounds = DSurface::ViewBounds;
-		SavedViewCopy = DisplayClass::ViewBoundsCopy;
+		SavedViewCopy = TacticalGadgetRect();
 
 		DSurface::WindowedMode = false;
 		DSurface::WindowBounds = RectangleStruct{0, 0, 800, 600};
@@ -397,7 +414,7 @@ struct Stage
 		Drawing::QuarterbrightMask = SavedMasks[1];
 		Drawing::EighthbrightMask = SavedMasks[2];
 		DSurface::ViewBounds = SavedViewBounds;
-		DisplayClass::ViewBoundsCopy = SavedViewCopy;
+		SetTacticalGadgetRect(SavedViewCopy);
 		Current() = nullptr;
 	}
 

@@ -80,7 +80,7 @@ void TestSetView()
 		&& depth->Surface->GetHeight() == 48);
 	Check("a new alpha buffer of the view's size", alpha != nullptr && alpha->Width == 64 && alpha->Height == 48
 		&& alpha->MaxValue == 0x8000 && alpha->Surface != nullptr);
-	Check("the copy at 0x8A0704", Same(DisplayClass::ViewBoundsCopy, view));
+	Check("the battlefield gadget's rectangle (0x8A0704)", Same(W15aVideo::TacticalGadgetRect(), view));
 	ToolTip tip;
 	Check("the view's tip 500", stage.Tips.Find(500, &tip) && Same(tip.Bounds, view) && tip.Text == nullptr
 		&& !tip.Unknown_18);
@@ -110,7 +110,7 @@ void TestSetView()
 	W15aVideo::Order.clear();
 	RectangleStruct small{4, 6, 40, 30};
 	DisplayClass::Instance.Set_View_Dimensions(&small);
-	Check("no tactical view: the rectangle", Same(DSurface::ViewBounds, small) && Same(DisplayClass::ViewBoundsCopy, small));
+	Check("no tactical view: the rectangle", Same(DSurface::ViewBounds, small) && Same(W15aVideo::TacticalGadgetRect(), small));
 	Check("no tactical view: the buffers kept, the mouse untouched", ZBuffer::Instance == keptDepth
 		&& ABuffer::Instance == keptAlpha && stage.Mouse->Hides == 2 && stage.Mouse->Shows == 2);
 	Check("no tactical view: the tip and the message list", stage.Tips.Find(500, &tip) && Same(tip.Bounds, small)

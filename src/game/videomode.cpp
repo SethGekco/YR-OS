@@ -10,6 +10,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "game/init.h"
+#include "game/optionsdialog.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
@@ -366,8 +367,8 @@ bool Game::Ask_Try_Mode()
 	return answer == 1;
 }
 
-int Game::ChosenModeWidth = 0;          // 0xABCE94
-int Game::ChosenModeHeight = 0;         // 0xABCE98
+int & Game::ChosenModeWidth = OptionsBackup.ScreenWidth;   // 0xABCE94, 0xABCE70 + 0x24
+int & Game::ChosenModeHeight = OptionsBackup.ScreenHeight; // 0xABCE98, 0xABCE70 + 0x28
 int * Game::ModeListModes = nullptr;    // 0xABCF5C
 int Game::ModeListSelection = -1;       // 0x82A284
 int Game::ModeListStartSelection = -1;  // 0x82A288

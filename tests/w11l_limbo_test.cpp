@@ -20,7 +20,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "drawing/drawing.h"
 #include "overlaytype/overlaytypeclass.h"
-#include "pending/seams_building.h"
+#include "power/powerclass.h"
 #include "rules/rulesclass.h"
 
 using namespace W10a;
@@ -241,7 +241,7 @@ void Test_ActiveWallTower()
 	Unsorted::ScenarioInit = 1;
 	world.Rules.WallTower = &site.Type;
 	HouseClass::CurrentPlayer = &site.House;
-	Seam::MapByte_880CF4 = false;
+	PowerClass::Instance.PowerNeedRedraw = false;
 	world.Tactical.Redrawing = false;
 
 	LentArray<OverlayTypeClass *> lent(OverlayTypeClass::Array, WallTypes(), 6);
@@ -290,7 +290,7 @@ void Test_ActiveWallTower()
 	Check("tower: the footprint and its ring block one less", blocked);
 	Check("tower: the building's rectangle is redrawn", Covered(RectangleStruct{100, 80, 30, 20}));
 	Check("tower: the spotlight goes", light.Count == 1);
-	Check("tower: the player's sidebar", Seam::MapByte_880CF4 && world.Tactical.Redrawing);
+	Check("tower: the player's sidebar", PowerClass::Instance.PowerNeedRedraw && world.Tactical.Redrawing);
 
 	for (int y = 4; y <= 8; ++y) {
 		for (int x = 4; x <= 8; ++x) {
@@ -300,7 +300,7 @@ void Test_ActiveWallTower()
 		}
 	}
 	Drawing::DirtyAreas.Count = 0;
-	Seam::MapByte_880CF4 = false;
+	PowerClass::Instance.PowerNeedRedraw = false;
 	world.Rules.WallTower = nullptr;
 }
 

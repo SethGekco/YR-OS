@@ -75,9 +75,12 @@ bool Ask_Try_Mode();
 // (?) The display mode chosen in the options dialogs (0xABCE94, 0xABCE98):
 // Mode_List_Dialog_Proc and the options dialog's procedure (0x55FDB0,
 // Options_Dialog_Procedure) set them from their lists and select the
-// matching entry. Named by behavior.
-extern int ChosenModeWidth;  // 0xABCE94
-extern int ChosenModeHeight; // 0xABCE98
+// matching entry. Named by behavior. They are the options' backup's
+// ScreenWidth and ScreenHeight (OptionsBackup, 0xABCE70, +0x24 and
+// +0x28) by their addresses: the backup copied at the dialog's start
+// sets them too.
+extern int & ChosenModeWidth;  // 0xABCE94
+extern int & ChosenModeHeight; // 0xABCE98
 
 // (?) The list of Mode_List_Dialog_Proc (0xABCF5C): Get_Display_Modes'
 // block, freed (::operator delete) and cleared when the dialog closes.

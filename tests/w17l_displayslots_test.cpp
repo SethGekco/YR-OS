@@ -97,7 +97,7 @@ void TestOneTime()
 	TacticalClass::ViewBounds(&expected);
 	Check("one time: the battlefield is the tactical view's rectangle", DSurface::ViewBounds.X == expected.X
 		&& DSurface::ViewBounds.Y == 0 && DSurface::ViewBounds.Width == 800 - 0xA8
-		&& DSurface::ViewBounds.Height == 600 - 0x20 && DisplayClass::ViewBoundsCopy.Width == 800 - 0xA8);
+		&& DSurface::ViewBounds.Height == 600 - 0x20 && W15aVideo::TacticalGadgetRect().Width == 800 - 0xA8);
 
 	MixFileClass::CacheRoot = savedRoot;
 	DSurface::ViewBounds = savedBounds;

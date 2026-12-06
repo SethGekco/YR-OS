@@ -12,7 +12,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "map/mapclass.h"
-#include "pending/seams_building.h"
+#include "power/powerclass.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/math.h"
@@ -120,7 +120,7 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 				}
 			}
 		}
-		Seam::MapByte_880CF4 = true;
+		PowerClass::Instance.PowerNeedRedraw = true; // 0x880CF4, the map object's +0x150C
 		MapClass::Instance.RedrawSidebar(0);
 	}
 	NeedsRedraw = true; // +0x80

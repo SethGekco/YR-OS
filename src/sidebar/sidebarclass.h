@@ -329,9 +329,10 @@ struct StripClass
 
 	// (YRpp: CCToolTip::HideName, 0x884B8C) Whether cameo tips leave the
 	// name out; Draw then writes it under the cameo (DrawCameoName).
-	// Nothing in the executable sets it. Declared here until the tool tip
-	// code (src/ui) declares it (MERGE).
-	static bool HideName;
+	// Nothing in the executable sets it but a saved game's map object: it
+	// is the map object's HideObjectNameInTooltip (+0x53A4) by its
+	// address, one byte.
+	static bool & HideName;
 
 	StageClass Progress;             // +0x00
 	bool AllowedToDraw = false;      // +0x1C  prevents redrawing while the list is laid out
@@ -813,8 +814,9 @@ public:
 	static void * unknown_B0B480; // 0xB0B480
 
 	// (?) Set when a strip's cameos changed or the mouse entered or left
-	// a select button. Named by behavior.
-	static bool CameosChanged; // 0x884B8F
+	// a select button. Named by behavior. The map object's
+	// SidebarBackgroundNeedsRedraw (+0x53A7) by its address, one byte.
+	static bool & CameosChanged; // 0x884B8F
 
 	// (?) Set when the showing strip changed or the mouse entered or left
 	// a select button. Named by behavior.

@@ -19,7 +19,7 @@
 #include "display/displayclass.h"
 #include "factory/factoryclass.h"
 #include "housetype/housetypeclass.h"
-#include "pending/seams_building.h"
+#include "power/powerclass.h"
 #include "radar/radareventclass.h"
 #include "session/sessionclass.h"
 
@@ -152,7 +152,7 @@ void Fresh()
 		house->RecheckTechTree = false;
 		house->ToCapture = nullptr;
 	}
-	Seam::MapByte_880CF4 = false;
+	PowerClass::Instance.PowerNeedRedraw = false;
 	events.clear();
 }
 
@@ -249,7 +249,7 @@ void TestTraits()
 	Check("traits: the old owner's ToCapture is left on the building, the new owner's cleared",
 		fx.From.ToCapture == &building && fx.To.ToCapture == nullptr);
 	Check("traits: the light from the cell", building.LightDrawn == 777);
-	Check("traits: no speech for computer players", !Seam::MapByte_880CF4);
+	Check("traits: no speech for computer players", !PowerClass::Instance.PowerNeedRedraw);
 
 	// The healing comes off only for a building that was placed; it is
 	// added all the same.
@@ -427,7 +427,7 @@ void TestSpeech()
 	Check("speech: a radar event of kind 10 at the building's cell", event != nullptr && event->Type == 10
 		&& event->MapCoords.X == 5 && event->MapCoords.Y == 5);
 	Check("speech: EVA_BuildingCaptured", waiting(captured) && !waiting(lost) && !waiting(own));
-	Check("speech: the sidebar redrawn", Seam::MapByte_880CF4);
+	Check("speech: the sidebar redrawn", PowerClass::Instance.PowerNeedRedraw);
 	Check("speech: the player's building looks around",
 		events == "unsight target0 dest0 queue5+ destroyed0 place+ sight ");
 	Quiet();
@@ -437,18 +437,18 @@ void TestSpeech()
 	fx.From.IsHumanPlayer = true;
 	building.BuildingClass::SetOwningHouse(&fx.From, false);
 	Check("not announced: no speech", RadarEventClass::Array.Count == events0 + 1 && !waiting(captured)
-		&& Seam::MapByte_880CF4);
+		&& PowerClass::Instance.PowerNeedRedraw);
 	// Taken by a neutral house: no speech.
 	Fresh();
 	fx.From.IsHumanPlayer = true;
 	building.BuildingClass::SetOwningHouse(&fx.Neutral, true);
 	Check("to a neutral house: no speech", RadarEventClass::Array.Count == events0 + 1 && !waiting(captured)
-		&& Seam::MapByte_880CF4);
+		&& PowerClass::Instance.PowerNeedRedraw);
 	// Between two computer players: nothing at all.
 	Fresh();
 	building.BuildingClass::SetOwningHouse(&fx.From, true);
 	Check("computer players: nothing", RadarEventClass::Array.Count == events0 + 1 && !waiting(captured)
-		&& !Seam::MapByte_880CF4);
+		&& !PowerClass::Instance.PowerNeedRedraw);
 
 	// A tech building the player loses: "EVA_TechBuildingLost", no radar
 	// event; it is switched on.

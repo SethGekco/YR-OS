@@ -6,11 +6,12 @@
 #include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
+#include "map/mouseclass.h"
 #include "sidebar/sidebarclass.h"
 #include "ui/wwmouseclass.h"
 
 ColorStruct CCToolTip::ToolTipTextColor = {}; // 0xB0FA1C
-bool CCToolTip::SidebarDirty = false;         // 0x884B8E
+bool & CCToolTip::SidebarDirty = MouseClass::Instance.SidebarNeedsRedraw; // 0x884B8E, +0x53A6
 
 // gamemd 0x7784A0 CCToolTip::~CCToolTip() (deleting)
 CCToolTip::~CCToolTip() = default;
