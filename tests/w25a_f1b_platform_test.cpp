@@ -211,7 +211,15 @@ void TestClearSin()
 	Platform::WriteCodeWordHandler = &Write;
 	Platform::FlushInstructionCacheHandler = &Flush;
 	Patch(0x1C, 1, 1);
+#ifdef _WIN32
+	// Windows' own VirtualQuery finds Math::sin's pages: the rest goes on
+	// through the handlers (nothing is written); each protect gets the real
+	// region, not this fixture's pages, so Protect marks both with '!'.
+	Check("sin: the real query, the rest goes on", memoryLog == "w!sx!f"
+		&& written == reinterpret_cast<void const *>(&Math::sin));
+#else
 	Check("sin: no query, nothing", memoryLog.empty());
+#endif
 
 	Platform::VirtualQueryHandler = &Query;
 	Patch(0, 1, 1);

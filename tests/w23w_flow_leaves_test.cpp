@@ -296,9 +296,13 @@ int On_Find(char const * file, char const *, char * program)
 }
 std::vector<std::string> Started;
 char Process = 0;
-void * On_Create(char const * application, char const * commandLine)
+// The WOL shell's start: no flags, a zeroed start-up information, the
+// thread's handle not asked for ("?" in front otherwise).
+void * On_Create(char const * application, char const * commandLine, unsigned flags, bool ownStartupInfo,
+	void ** thread)
 {
-	Started.push_back(std::string(application) + "|" + commandLine);
+	Started.push_back(std::string(flags == 0 && !ownStartupInfo && thread == nullptr ? "" : "?") + application + "|"
+		+ commandLine);
 	return &Process;
 }
 int ExitChecks = 0;

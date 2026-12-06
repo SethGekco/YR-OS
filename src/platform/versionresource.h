@@ -9,9 +9,13 @@ namespace Platform {
 // Platform shim, not a conversion: the version resource of the game's
 // module as the executable reads it: GetModuleFileNameA of the module
 // (the handle at 0xB732F0), GetFileVersionInfoSizeA and GetFileVersionInfoA
-// on that file (imports), then VerQueryValueA on the data. Without a
-// handler the host has none (the size query answers 0); a test installs a
-// handler to give one.
+// on that file (imports 0x7E151C, 0x7E1520), then VerQueryValueA
+// (0x7E1518) on the data. A test's handler answers first. Without one, on
+// Windows the real calls: the translation as VerQueryValueA answers it,
+// and every string the resource's StringFileInfo holds, each value as
+// VerQueryValueA answers its sub-block (Find then matches the sub-block's
+// text exactly, where VerQueryValueA ignores case). Without a handler the
+// host has none (the size query answers 0).
 struct VersionResource
 {
 	// The module's file name was found and has version data.

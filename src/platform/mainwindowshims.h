@@ -14,6 +14,9 @@
 // GetMenu, AdjustWindowRectEx, MoveWindow, UpdateWindow, SetFocus),
 // platform/window.h's (ShowWindow) and platform/ime.h's
 // (ImmAssociateContext).
+// Wave 28b: on Windows (_WIN32), without a handler, each call is the real
+// one with the executable's arguments; what is said below of no handler
+// is the host's.
 namespace Platform {
 
 // InitCommonControls (COMCTL32 ordinal 17, 0x7E102C): the common controls'

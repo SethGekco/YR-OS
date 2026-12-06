@@ -59,6 +59,16 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+// GetDateFormatA and GetTimeFormatA themselves, declared here (no
+// <windows.h> in a test of the game's headers); a SYSTEMTIME is
+// Platform::SystemTime's 16 bytes.
+extern "C" __declspec(dllimport) int __stdcall GetDateFormatA(unsigned long locale, unsigned long flags,
+	Platform::SystemTime const * time, char const * format, char * out, int size);
+extern "C" __declspec(dllimport) int __stdcall GetTimeFormatA(unsigned long locale, unsigned long flags,
+	Platform::SystemTime const * time, char const * format, char * out, int size);
+#endif
+
 namespace {
 
 int failures = 0;
@@ -865,17 +875,39 @@ void TestDateTime()
 	unsigned long long const shifted = (static_cast<unsigned long long>(local[1]) << 32) | local[0];
 	Check("datetime: an hour east", shifted == value + 36000000000ull);
 	char text[0x80];
-	Check("datetime: short date", Platform::Get_Date_Format(0x400, 1, &time, text, 0x80) == 10
-		&& std::strcmp(text, "2/29/2004") == 0);
-	Check("datetime: long date", Platform::Get_Date_Format(0x400, 0, &time, text, 0x80) == 26
-		&& std::strcmp(text, "Sunday, February 29, 2004") == 0);
-	Check("datetime: time", Platform::Get_Time_Format(0x400, 0, &time, text, 0x80) == 11
-		&& std::strcmp(text, "1:05:09 PM") == 0);
-	Check("datetime: counted only", Platform::Get_Time_Format(0x400, 0, &time, text, 0) == 11);
-	Check("datetime: too small", Platform::Get_Time_Format(0x400, 0, &time, text, 5) == 0);
 	Platform::SystemTime midnight{2004, 2, 0, 29, 0, 0, 0, 0};
-	Check("datetime: midnight", Platform::Get_Time_Format(0x400, 0, &midnight, text, 0x80) == 12
-		&& std::strcmp(text, "12:00:00 AM") == 0);
+#ifdef _WIN32
+	// Windows writes the user's own locale: what the calls answer
+	// directly (the executable's locale 0x400, no format string).
+	char shortDate[0x80] = {};
+	char longDate[0x80] = {};
+	char timeText[0x80] = {};
+	char midnightText[0x80] = {};
+	int const shortLength = GetDateFormatA(0x400, 1, &time, nullptr, shortDate, 0x80);
+	int const longLength = GetDateFormatA(0x400, 0, &time, nullptr, longDate, 0x80);
+	int const timeLength = GetTimeFormatA(0x400, 0, &time, nullptr, timeText, 0x80);
+	int const midnightLength = GetTimeFormatA(0x400, 0, &midnight, nullptr, midnightText, 0x80);
+#else
+	// The host's stand-in: the en-US user locale.
+	char const * const shortDate = "2/29/2004";
+	char const * const longDate = "Sunday, February 29, 2004";
+	char const * const timeText = "1:05:09 PM";
+	char const * const midnightText = "12:00:00 AM";
+	int const shortLength = 10;
+	int const longLength = 26;
+	int const timeLength = 11;
+	int const midnightLength = 12;
+#endif
+	Check("datetime: short date", Platform::Get_Date_Format(0x400, 1, &time, text, 0x80) == shortLength
+		&& shortLength != 0 && std::strcmp(text, shortDate) == 0);
+	Check("datetime: long date", Platform::Get_Date_Format(0x400, 0, &time, text, 0x80) == longLength
+		&& longLength != 0 && std::strcmp(text, longDate) == 0);
+	Check("datetime: time", Platform::Get_Time_Format(0x400, 0, &time, text, 0x80) == timeLength
+		&& timeLength != 0 && std::strcmp(text, timeText) == 0);
+	Check("datetime: counted only", Platform::Get_Time_Format(0x400, 0, &time, text, 0) == timeLength);
+	Check("datetime: too small", Platform::Get_Time_Format(0x400, 0, &time, text, 5) == 0);
+	Check("datetime: midnight", Platform::Get_Time_Format(0x400, 0, &midnight, text, 0x80) == midnightLength
+		&& midnightLength != 0 && std::strcmp(text, midnightText) == 0);
 }
 
 } // namespace

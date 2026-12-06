@@ -38,6 +38,20 @@ namespace {
 
 int failures = 0;
 
+#ifdef _WIN32
+// Whether the runtime's heap walk (_heapwalk) shows `block` in use.
+bool In_Use(void const * block)
+{
+	_HEAPINFO entry{};
+	while (::_heapwalk(&entry) == _HEAPOK) {
+		if (entry._pentry == block) {
+			return entry._useflag == _USEDENTRY;
+		}
+	}
+	return false;
+}
+#endif
+
 void Check(char const * what, bool ok)
 {
 	if (!ok) {
@@ -65,6 +79,12 @@ void TestTeardown()
 	void * const stringStorage = session->InitStrings.Items;
 	void * const textStorage = session->WaitTexts.Items;
 
+#ifdef _WIN32
+	bool textsInUse = true;
+	for (WideChar * text : texts) {
+		textsInUse = textsInUse && In_Use(text);
+	}
+#endif
 	DeletedCount = 0;
 	Recording = true;
 	delete session;
@@ -80,6 +100,16 @@ void TestTeardown()
 		textsGone = textsGone || Deleted[i] == textStorage;
 	}
 	Check("the two vectors' storage freed after them", stringsGone && textsGone);
+#ifdef _WIN32
+	// Windows' heap hands freed blocks out again in no such order: its
+	// walk shows the three texts in use before and free after.
+	int found = 0;
+	for (WideChar * text : texts) {
+		found += In_Use(text) ? 0 : 1;
+	}
+	Check("the texts in use before", textsInUse);
+	Check("the texts freed", found == 3);
+#else
 	// The texts went back with free: glibc hands a freed block of the same
 	// size out again first (its per-thread cache), so the next three
 	// blocks of that size are the three texts.
@@ -97,6 +127,7 @@ void TestTeardown()
 	for (void * block : again) {
 		std::free(block);
 	}
+#endif
 }
 
 void TestEmpty()

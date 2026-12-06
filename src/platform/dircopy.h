@@ -3,7 +3,8 @@
 // Platform shim, not a conversion (wave 23b, middle range): the KERNEL32
 // calls with which the random map's cache (Generate_Random_Map,
 // mapseed/rmgdialog.h) keeps its maps. A test installs handlers; without
-// them the host's file system answers, backslashes taken as separators.
+// them, on Windows the real calls, on the host its file system answers,
+// backslashes taken as separators.
 //   CreateDirectoryA (0x7E1108): the directory `path` made (the security
 //   attributes, always null in the executable, are not passed on);
 //   nonzero on success, 0 when it exists already or cannot be made.

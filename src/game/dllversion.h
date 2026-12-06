@@ -4,6 +4,8 @@
 // (wave 22b, lower range). WinMain (0x6BB9A0) asks it of "comctl32.dll"
 // and complains below 4.70 (0x40046). Name by behavior.
 
+#include "platform/systemcall.h"
+
 // DLLVERSIONINFO as the executable hands it over (0x14 bytes, cbSize
 // first; every other field zero before the call).
 struct DllVersionInfo32
@@ -15,8 +17,9 @@ struct DllVersionInfo32
 	unsigned Platform = 0; // +0x10
 };
 
-// The export's type: an HRESULT, negative on failure.
-using DllGetVersionProc = long (*)(DllVersionInfo32 * info);
+// The export's type: an HRESULT, negative on failure (__stdcall on 32-bit
+// Windows: platform/systemcall.h).
+using DllGetVersionProc = long (OPENYR_SYSTEM_CALL *)(DllVersionInfo32 * info);
 
 // (?) The version of the module `name` (a __fastcall, the name in ECX):
 // (major << 16) | minor, both cut to 16 bits; 0 when the module does not

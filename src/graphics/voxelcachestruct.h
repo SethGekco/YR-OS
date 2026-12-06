@@ -14,5 +14,5 @@ struct VoxelCacheStruct
 	short Y;               // +0x02
 	unsigned short Width;  // +0x04
 	unsigned short Height; // +0x06
-	void * Buffer;         // +0x08  the rows (wider here: the header is 16 bytes on a 64-bit host)
+	void * Buffer;         // +0x08  the rows (wider on a 64-bit host: the header is 16 bytes there, 0xC in a 32-bit build)
 };

@@ -375,7 +375,10 @@ bool OwnerTalkClass::Start_Router(unsigned char const * address)
 		RouteServer::Address = first; // 0xA8DBA4, 12 bytes
 	}
 	// The address's text (AsString) feeds a compiled-out print.
-	void * const process = Platform::Process_Create("mphmd.exe", command); // CreateProcessA 0x7E10DC, 0x8399EC
+	// CreateProcessA 0x7E10DC, 0x8399EC: flags 0x200, GetStartupInfoA's
+	// information (0x7E1264); the thread's handle is never closed.
+	void * const process = Platform::Process_Create("mphmd.exe", command, Platform::CreateNewProcessGroup, true,
+		nullptr);
 	if (process == nullptr) {
 		return false; // GetLastError feeds a compiled-out print
 	}

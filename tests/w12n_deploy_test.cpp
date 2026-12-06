@@ -19,6 +19,7 @@
 
 #include "buildingtype/buildingtypeclass.h"
 #include "convert/colorscheme.h"
+#include "display/displayclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "mission/missioncontrolclass.h"
@@ -128,6 +129,13 @@ void Ready(Things & t)
 void Forget(Things & t, int anims, int destroyed)
 {
 	t.Unit.DeployAnim = nullptr;
+	// SetOwnerObject put each in the ground layer; the game takes an
+	// animation off the display (Limbo) before it is deleted, the test
+	// deletes them directly. A stale entry only held where the next
+	// animation got the same block back (glibc), not on Windows' heap.
+	for (int i = anims; i < AnimClass::Array.Count; ++i) {
+		DisplayClass::Instance.Remove(AnimClass::Array.Items[i]);
+	}
 	DropAnims(anims, destroyed);
 }
 

@@ -340,6 +340,13 @@ unsigned createdStack = 0;
 unsigned createdFlags = 0;
 int threadCreates = 0;
 void * threadResult = nullptr;
+// The system made no thread (CreateThread's null): the host's default,
+// a handler on Windows, where the default makes a real one.
+void * NoThread(unsigned, unsigned (*)(void *), void *, unsigned, unsigned *)
+{
+	return nullptr;
+}
+
 void * CreateThread(unsigned stackSize, unsigned (*routine)(void *), void * parameter, unsigned flags, unsigned * id)
 {
 	++threadCreates;
@@ -392,8 +399,9 @@ void TestOpenClose()
 	FakeSound sound;
 	soundToMake = &sound;
 	Platform::DirectSoundCreateHandler = MakeSound;
-	// No thread made (the platform's answer without a handler): Failed,
-	// though the object stays and the block was set up.
+	// No thread made: Failed, though the object stays and the block was
+	// set up.
+	Platform::ThreadCreateHandler = NoThread;
 	ThreadBlock.Interval = 5;
 	ThreadBlock.Stopped = 9;
 	ThreadUsers = 4;

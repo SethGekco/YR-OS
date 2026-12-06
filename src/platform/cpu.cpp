@@ -21,10 +21,42 @@ namespace {
 
 #if defined(OPENYR_HOST_X86)
 
+#if defined(_WIN32) && defined(__i386__)
+
+// The executable's own test (0x7C5F3D, 0x7C6072): PUSHF, the bits of
+// `mask` flipped, POPF, PUSHF again and compare; the flags pushed first
+// are put back (POPF).
+unsigned Host_FlippableFlags(unsigned mask)
+{
+	unsigned changed = 0;
+	__asm__ volatile(
+		"pushfl\n\t"
+		"popl %%eax\n\t"
+		"movl %%eax, %%ecx\n\t"
+		"xorl %1, %%eax\n\t"
+		"pushl %%eax\n\t"
+		"popfl\n\t"
+		"pushfl\n\t"
+		"popl %%eax\n\t"
+		"pushl %%ecx\n\t"
+		"popfl\n\t"
+		"xorl %%ecx, %%eax\n\t"
+		"andl %1, %%eax\n\t"
+		"movl %%eax, %0"
+		: "=r"(changed)
+		: "r"(mask)
+		: "eax", "ecx", "cc", "memory");
+	return changed;
+}
+
+#else
+
 unsigned Host_FlippableFlags(unsigned mask)
 {
 	return mask & (0x40000u | 0x200000u);
 }
+
+#endif
 
 void Host_Cpuid(unsigned leaf, Platform::CpuidRegisters * out)
 {

@@ -5,6 +5,9 @@
 // call goes to the handler a test installs; without one it answers what
 // Windows answers for a window that does not exist (0), and records
 // nothing.
+// Wave 28b: on Windows (_WIN32), without a handler, each call is the real
+// one with the executable's arguments; what is said below of no handler
+// is the host's.
 namespace Platform {
 
 // RedrawWindow: redraws `rect` (a RECT; the whole client area for null) or

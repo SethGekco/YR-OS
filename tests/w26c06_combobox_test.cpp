@@ -403,7 +403,7 @@ void TestSelection()
 	element->Font = &font;
 	FourItems();
 	W19a::Log.clear();
-	Check(Send(0x497) == 0 && Logged("send w1 0x153 0xFFFFFFFFFFFFFFFF 0xC") && Logged("send w1 0x153 0x0 0x10")
+	Check(Send(0x497) == 0 && Logged("send w1 0x153 " + Hex(static_cast<std::uintptr_t>(-1)) + " 0xC") && Logged("send w1 0x153 0x0 0x10")
 			&& element->ComboHeightsSet == 1,
 		"0x497: the box 12 high, the items 16");
 	Check(element->Word(0xF8) == -1 && element->Word(0x110) == -1 && element->Word(0x110 + 49 * 4) == -1,

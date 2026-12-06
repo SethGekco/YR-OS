@@ -471,8 +471,13 @@ void TestShips()
 	std::memset(raw, 0x5A, sizeof raw);
 	auto * const made = new (raw) DropshipStruct();
 	made->Count = 3;
+	// Every byte compared with what it was before: the last byte is
+	// TotalCost's in the 32-bit layout (0x2C bytes, as the executable's),
+	// padding only in the 64-bit one.
+	unsigned char before[sizeof raw];
+	std::memcpy(before, raw, sizeof raw);
 	made->~DropshipStruct();
-	Check("ship: the destructor writes nothing", made->Count == 3 && raw[sizeof raw - 1] == 0x5A);
+	Check("ship: the destructor writes nothing", made->Count == 3 && std::memcmp(before, raw, sizeof raw) == 0);
 }
 
 void TestLoad()

@@ -7,6 +7,9 @@
 // (0x776230 to 0x776670, wave 26). There are no image lists or windows on
 // the host: each call goes to the handler a test installs; without one it
 // does nothing and answers 0 (or null).
+// Wave 28b: on Windows (_WIN32), without a handler, each call is the real
+// one with the executable's arguments; what is said below of no handler
+// is the host's.
 namespace Platform {
 
 // ImageList_BeginDrag (0x7E1038): a drag of image `index` of `images`

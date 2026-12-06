@@ -5,6 +5,9 @@
 // platform/ime.h. There is no input method on the host: each call goes to
 // the handler a test installs; without one it answers 0 and writes
 // nothing.
+// Wave 28b: on Windows (_WIN32), without a handler, each call is the real
+// one with the executable's arguments; what is said below of no handler
+// is the host's.
 namespace Platform {
 
 // ImmGetCandidateListA (the import thunk 0x7C8A2E): the candidate list

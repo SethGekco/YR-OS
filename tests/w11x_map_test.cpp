@@ -853,6 +853,12 @@ void TestMovies()
 	RectangleStruct const savedWindow = DSurface::WindowBounds;
 	ZBuffer * const savedDepth = ZBuffer::Instance;
 	ABuffer * const savedAlpha = ABuffer::Instance;
+	// Set_View_Dimensions frees the buffers it replaces: it is given copies
+	// to free, and the saved ones (the view stage's own, freed again at
+	// exit) are put back after. Restoring the freed ones only held on
+	// glibc's heap; on Windows' the next allocations took their blocks.
+	ZBuffer::Instance = savedDepth != nullptr ? new ZBuffer(savedDepth->Bounds) : nullptr;
+	ABuffer::Instance = savedAlpha != nullptr ? new ABuffer(savedAlpha->Bounds) : nullptr;
 	RectangleStruct const savedViewBound = TacticalClass::view_bound;
 	W15aVideo::Stage video(true);
 	// Each mode change repacks every palette for the new pixel format

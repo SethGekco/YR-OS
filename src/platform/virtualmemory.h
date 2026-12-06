@@ -6,11 +6,13 @@
 // to write over its own code (wave 25a): VirtualQuery (0x7E1134),
 // VirtualProtect (0x7E10D0) and FlushInstructionCache (0x7E119C), and the
 // store itself (GetCurrentProcess, 0x7E11A4, is platform/crashprobe.h's
-// Current_Process). The host's code
-// is not the executable's bytes and is not written: each call goes to the
-// handler a test installs; without one VirtualQuery and VirtualProtect
-// fail (0) as Windows does for memory that is not there, writing nothing,
-// FlushInstructionCache answers 0 and the store writes nothing.
+// Current_Process). The handler a test installs answers first; without
+// one, on Windows the real calls and the real store (the code written is
+// this program's, at the address the caller names). The host's code is
+// not the executable's bytes and is not written: without a handler
+// VirtualQuery and VirtualProtect fail (0) as Windows does for memory
+// that is not there, writing nothing, FlushInstructionCache answers 0 and
+// the store writes nothing.
 namespace Platform {
 
 // The executable's MEMORY_BASIC_INFORMATION (0x1C bytes there; the

@@ -9,6 +9,10 @@
 // composition (0) and records nothing. The code page conversion widens one
 // byte to one unit, as the other conversions of this port do
 // (text/convert.h), unless a handler is installed.
+// Wave 28b: on Windows (_WIN32), without a handler, each call is the real
+// one with the executable's arguments; what is said below of no handler
+// is the host's. MultiByteToWideChar converts with the system's code page
+// (the host widens byte for byte, a stand-in).
 namespace Platform {
 
 // ImmNotifyIME (the import thunk 0x7C8A28): tells the input method of

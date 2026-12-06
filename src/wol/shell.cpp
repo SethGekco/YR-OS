@@ -121,7 +121,9 @@ void WOL::Launch_Browser(char const * url, bool confirmed)
 	} else {
 		std::sprintf(command, "[open] %s", url); // 0x7C8EF4; 0x829748
 	}
-	void * const process = Platform::Process_Create(program, command); // 0x7E10DC; the start-up info zeroed, cb 0x44
+	// 0x7E10DC: no flags, the start-up info zeroed (cb 0x44); the thread's
+	// handle is never closed.
+	void * const process = Platform::Process_Create(program, command, 0, false, nullptr);
 	if (process == nullptr) {
 		return;
 	}

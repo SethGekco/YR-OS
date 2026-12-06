@@ -187,7 +187,8 @@ int frees = 0;
 std::string asked;
 DllVersionInfo32 seen;
 
-long Get_Version(DllVersionInfo32 * info)
+// __stdcall on 32-bit Windows, as the export (platform/systemcall.h).
+long OPENYR_SYSTEM_CALL Get_Version(DllVersionInfo32 * info)
 {
 	seen = *info;
 	info->Major = major;

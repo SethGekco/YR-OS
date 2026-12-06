@@ -241,8 +241,17 @@ struct BattleFile
 	char const * Name;
 	char const * Id;
 };
+// On Windows file names ignore case: battlemd.ini is BATTLEMD.INI, as in
+// the game, so it is not written apart and reads as MAIN.
+#ifdef _WIN32
+BattleFile const BattleFiles[] = {{"BATTLEMD.INI", "MAIN"}, {"BATTLEMD1.INI", "ONE"}, {"BATTLEMD2.INI", "TWO"},
+	{"BATTLEMDX.INI", "X"}};
+char const * const LowerId = "MAIN";
+#else
 BattleFile const BattleFiles[] = {{"BATTLEMD.INI", "MAIN"}, {"BATTLEMD1.INI", "ONE"}, {"battlemd.ini", "LOWER"},
 	{"BATTLEMD2.INI", "TWO"}, {"BATTLEMDX.INI", "X"}};
+char const * const LowerId = "LOWER";
+#endif
 
 void * FindFirst(char const * pattern, Platform::FindData * data)
 {
@@ -321,7 +330,7 @@ void TestCampaigns()
 	// ones read. One called battlemd.ini (any case): no more.
 	Campaigns({{"BATTLEMD1.INI", 0x80}, {"BATTLEMDH.INI", 0x2}, {"BATTLEMDS.INI", 0x4}, {"BATTLEMDD.INI", 0x10},
 		{"BATTLEMDT.INI", 0x100}, {"battlemd.ini", 0x21}, {"BATTLEMD2.INI", 0x1}});
-	Check("campaigns: the matches", CampaignIds() == V{"ONE", "LOWER", "TWO"} && Closes == 1);
+	Check("campaigns: the matches", CampaignIds() == V{"ONE", LowerId, "TWO"} && Closes == 1);
 
 	// Others only: BATTLEMD.INI after them.
 	Campaigns({{"BATTLEMDX.INI", 0x20}});

@@ -56,7 +56,7 @@ bool View_Html_External(char const * url)
 	} else {
 		std::sprintf(command, "[open] %s", url);
 	}
-	// CreateProcessA (0x7E10DC) with no flags (the shim's documented
-	// 0x200 is the route server's); true when it answers 1.
-	return Platform::Process_Create(program, command) != nullptr;
+	// CreateProcessA (0x7E10DC) with no flags and a zeroed STARTUPINFOA
+	// (cb 0x44); true when it answers 1. Neither handle is closed.
+	return Platform::Process_Create(program, command, 0, false, nullptr) != nullptr;
 }

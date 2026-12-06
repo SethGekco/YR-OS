@@ -190,7 +190,23 @@ int main()
 		std::printf("FAIL cannot enter w26c16_wdtmaptargets.d\n");
 		return 1;
 	}
+#ifdef _WIN32
+	// "..\code\wdtmapMD.ini" is a path on Windows: the test works in a
+	// "run" directory with a "code" beside it, both inside its own.
+	mkdir("code", 0755);
+	mkdir("run", 0755);
+	if (chdir("run") != 0) {
+		std::printf("FAIL cannot enter run\n");
+		return 1;
+	}
+#endif
 	TestTargets();
+#ifdef _WIN32
+	if (chdir("..") == 0) {
+		rmdir("run");
+		rmdir("code");
+	}
+#endif
 	if (chdir("..") == 0) {
 		rmdir("w26c16_wdtmaptargets.d");
 	}

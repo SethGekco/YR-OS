@@ -8,6 +8,9 @@
 // call goes to the handler a test installs; without one it does nothing
 // and answers what GDI answers for a device context that does not exist
 // (0, and no point moved).
+// Wave 28b: on Windows (_WIN32), without a handler, each call is the real
+// one with the executable's arguments; what is said below of no handler
+// is the host's.
 namespace Platform {
 
 // SaveDC (0x7E10A4): the context's state pushed; its level, 0 on failure.

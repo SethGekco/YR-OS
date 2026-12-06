@@ -174,6 +174,19 @@ std::intptr_t Answer(void * window, unsigned message, std::uintptr_t wParam, std
 	}
 }
 
+// The chat outputs keep no texts for a reader: an item's text read
+// (LB_GETTEXTLEN, the owner-draw wide read 0x4B6) is empty. Unanswered,
+// Selected_Pager_Name read its uncleared block as it was (as the
+// executable would), which held a freed line's text on Windows' heap.
+std::intptr_t Boxes_Send(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	if (W20wChat::Find(window) != nullptr && message == 0x4B6) {
+		*reinterpret_cast<WideChar *>(lParam) = 0;
+		return 0;
+	}
+	return W20wChat::Send(window, message, wParam, lParam);
+}
+
 std::vector<std::u16string> Lines(W20wChat::Box const & box)
 {
 	std::vector<std::u16string> lines;
@@ -321,6 +334,7 @@ int main()
 	{
 		W20wChat::Scope boxes;
 		W20wChat::Boxes() = {&OutLobby, &OutGame, &OutPage};
+		Platform::SendMessageHandler = &Boxes_Send;
 		TestPagerName();
 		TestPaged(sink, chat, hidden);
 	}

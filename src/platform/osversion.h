@@ -3,8 +3,10 @@
 namespace Platform {
 
 // Platform shim, not a conversion: GetVersionExA (the import at 0x7E1184) as the
-// game reads it. Without a handler the host answers Windows NT 5.1, build
-// 2600, no service pack (a test installs a handler to answer another).
+// game reads it. Without a handler: on Windows the real call (what the
+// system tells a program without a compatibility manifest; a failed call
+// answers zeros); the host answers Windows NT 5.1, build 2600, no service
+// pack, a stand-in. A test installs a handler to answer another.
 struct OSVersionInfo
 {
 	unsigned Major = 5;

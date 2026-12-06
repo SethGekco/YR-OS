@@ -413,7 +413,8 @@ void TestMessages()
 	LastSetHeight = -1;
 	Check(Send(0x30, 0x4242) == 0 && LastSetHeight == 18 && OwnerDraw::ListBoxPointersOf(List).FontHandle == 0x4242,
 		"WM_SETFONT: the height from the metrics, not forwarded");
-	Check(Forwarded.back() == "0x1A0 0xFFFFFFFFFFFFFFFF", "LB_SETITEMHEIGHT for every item");
+	// wParam -1 as the host's pointer-sized word (0xFFFFFFFF in a 32-bit build).
+	Check(Forwarded.back() == "0x1A0 " + Hex(static_cast<std::uintptr_t>(-1)), "LB_SETITEMHEIGHT for every item");
 
 	// The item rectangles: 15 high from the top item.
 	LTRBStruct rect{};

@@ -11,6 +11,12 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX 1
+#include <windows.h>
+#endif
+
 namespace RegistryKeys {
 
 namespace {
@@ -103,6 +109,62 @@ std::vector<std::string> Parts(char const * path)
 	return parts;
 }
 
+#ifdef _WIN32
+
+// Whether `key` is answered from the tree: one of its handles, or a root
+// the tree holds keys under. Any other handle is the system's.
+bool From_Tree(void * key)
+{
+	if (key == nullptr) {
+		return false;
+	}
+	if (Is_Root(key)) {
+		return Roots().count(static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(key))) != 0;
+	}
+	return Handles().count(static_cast<Handle *>(key)) != 0;
+}
+
+HKEY Native(void * key)
+{
+	return static_cast<HKEY>(key);
+}
+
+// The DWORD in-out words of the calls below, given back when set.
+class Word
+{
+public:
+	explicit Word(unsigned * word) : Shim(word), Value(word != nullptr ? *word : 0) {}
+	~Word()
+	{
+		if (Shim != nullptr) {
+			*Shim = Value;
+		}
+	}
+	Word(Word const &) = delete;
+	Word & operator=(Word const &) = delete;
+	DWORD * operator&() { return Shim != nullptr ? &Value : nullptr; }
+
+private:
+	unsigned * Shim;
+	DWORD Value;
+};
+
+// Whether the tree holds `path` below the root `key`.
+bool Has_Path(void * key, char const * path)
+{
+	Node const * node = Resolve(key);
+	for (std::string const & part : Parts(path)) {
+		if (node == nullptr) {
+			return false;
+		}
+		auto const found = node->Children.find(Upper(part.c_str()));
+		node = found != node->Children.end() ? found->second.get() : nullptr;
+	}
+	return node != nullptr;
+}
+
+#endif
+
 Node * Make(unsigned root, char const * path)
 {
 	Node * node = &Roots()[root];
@@ -130,6 +192,20 @@ long Open_Key(void * key, char const * path, unsigned access, void ** result)
 	if (result != nullptr) {
 		*result = nullptr;
 	}
+#ifdef _WIN32
+	if (!From_Tree(key) || (Is_Root(key) && !Has_Path(key, path))) {
+		HKEY opened = nullptr;
+		LONG const answer = ::RegOpenKeyExA(Native(key), path, 0, access, &opened); // 0x7E100C
+		if (answer == ERROR_SUCCESS) {
+			if (result != nullptr) {
+				*result = opened;
+			} else {
+				::RegCloseKey(opened);
+			}
+		}
+		return answer;
+	}
+#endif
 	Node * node = Resolve(key);
 	if (node == nullptr) {
 		return InvalidHandle;
@@ -152,6 +228,16 @@ long Open_Key(void * key, char const * path, unsigned access, void ** result)
 long Query_Info_Key(void * key, char * className, unsigned * classSize, unsigned * subKeys,
 	unsigned * maxSubKeyLength, unsigned * maxClassLength)
 {
+#ifdef _WIN32
+	if (!From_Tree(key)) {
+		Word classWord(classSize);
+		Word subKeyWord(subKeys);
+		Word longestWord(maxSubKeyLength);
+		Word classLongestWord(maxClassLength);
+		return ::RegQueryInfoKeyA(Native(key), className, &classWord, nullptr, &subKeyWord, &longestWord,
+			&classLongestWord, nullptr, nullptr, nullptr, nullptr, nullptr); // 0x7E1000
+	}
+#endif
 	Node const * const node = Resolve(key);
 	if (node == nullptr) {
 		return InvalidHandle;
@@ -182,6 +268,14 @@ long Query_Info_Key(void * key, char * className, unsigned * classSize, unsigned
 
 long Enum_Key(void * key, unsigned index, char * name, unsigned * nameSize, char * className, unsigned * classSize)
 {
+#ifdef _WIN32
+	if (!From_Tree(key)) {
+		Word nameWord(nameSize);
+		Word classWord(classSize);
+		return ::RegEnumKeyExA(Native(key), index, name, &nameWord, nullptr, className, &classWord,
+			nullptr); // 0x7E101C
+	}
+#endif
 	Node const * const node = Resolve(key);
 	if (node == nullptr) {
 		return InvalidHandle;
@@ -210,6 +304,23 @@ long Enum_Key(void * key, unsigned index, char * name, unsigned * nameSize, char
 
 long Query_Value(void * key, char const * name, unsigned * type, void * data, unsigned * size)
 {
+#ifdef _WIN32
+	if (!From_Tree(key)) {
+		DWORD kind = 0;
+		DWORD length = size != nullptr ? *size : 0;
+		LONG const answer = ::RegQueryValueExA(Native(key), name, nullptr, type != nullptr ? &kind : nullptr,
+			static_cast<BYTE *>(data), size != nullptr ? &length : nullptr); // 0x7E1008
+		if (answer == ERROR_SUCCESS || answer == ERROR_MORE_DATA) {
+			if (type != nullptr) {
+				*type = kind;
+			}
+			if (size != nullptr) {
+				*size = length;
+			}
+		}
+		return answer;
+	}
+#endif
 	Node const * const node = Resolve(key);
 	if (node == nullptr) {
 		return InvalidHandle;
@@ -244,6 +355,11 @@ long Close_Key(void * key)
 	if (key != nullptr && Is_Root(key)) {
 		return Success;
 	}
+#ifdef _WIN32
+	if (!From_Tree(key)) {
+		return ::RegCloseKey(Native(key)); // 0x7E1004
+	}
+#endif
 	Handle * const handle = static_cast<Handle *>(key);
 	if (Handles().erase(handle) == 0) {
 		return InvalidHandle;

@@ -1,0 +1,9 @@
+// The dialog tests/w28a_process_test.cpp runs through Platform::Dialog_Box
+// (32-bit Windows build only): id 0xF7 as the exception dialog's, one
+// static text 0x484.
+247 DIALOG 0, 0, 160, 40
+STYLE 0x80C80000
+CAPTION "w28a"
+BEGIN
+	LTEXT "start", 1156, 4, 4, 150, 10
+END

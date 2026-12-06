@@ -14,6 +14,7 @@
 #include "w24l_standinlocomotor.h"
 
 #include "anim/animclass.h"
+#include "object/pointerexpirednotification.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
@@ -714,6 +715,18 @@ void Test_PackUp()
 int main()
 {
 	RulesToTheEnd();
+	// The building registered as a listener in its constructor (this
+	// file's static initializer); the library's initializer of the list
+	// empties it when it runs later (the native link order) and keeps it
+	// when it ran first (the Windows one). The cases are written for a
+	// building that hears no announcement: it is taken off in both.
+	{
+		DynamicVectorClass<AbstractClass *> & listeners = PointerExpiredNotification::NotifyInvalidObject.Array;
+		int const index = listeners.FindItemIndex(static_cast<AbstractClass *>(&building));
+		if (index != -1) {
+			listeners.RemoveItem(index);
+		}
+	}
 	static World theWorld;
 	world = &theWorld;
 	country.ArrayIndex = 0;

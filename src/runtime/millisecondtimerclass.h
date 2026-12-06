@@ -61,9 +61,11 @@ namespace Platform {
 // Platform shim, not a conversion: stands in for the Win32
 // QueryPerformanceFrequency the executable imports (0x7E11D8). Answers
 // whether there is a counter, and its ticks per second in `frequency`.
-// The host's answer is no counter, so the clocks read timeGetTime (true
-// milliseconds) instead of mixing the host's time stamp with a frequency of
-// another clock; a test sets its own.
+// On Windows the real call (platform/perfcounter.cpp sets it before any
+// static object is made, so the clock at 0x884D88 asks it as the
+// executable's does). The host's answer is no counter, so the clocks read
+// timeGetTime (true milliseconds) instead of mixing the host's time stamp
+// with a frequency of another clock. A test sets its own.
 extern bool (*PerformanceFrequency)(unsigned long long * frequency);
 
 } // namespace Platform

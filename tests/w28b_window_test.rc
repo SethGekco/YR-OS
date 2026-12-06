@@ -1,0 +1,14 @@
+// The resources tests/w28b_window_test.cpp reads and makes windows from
+// (32-bit Windows build only): a data block and a dialog with a check box
+// and a button, both tab stops.
+#include <windows.h>
+
+501 RCDATA { "w28b-resource" }
+
+600 DIALOGEX 0, 0, 160, 80
+STYLE DS_SETFONT | WS_POPUP | WS_VISIBLE
+FONT 8, "MS Shell Dlg"
+BEGIN
+	AUTOCHECKBOX "Check", 1001, 10, 10, 80, 12, WS_TABSTOP
+	PUSHBUTTON "Push", 1002, 10, 30, 60, 14, WS_TABSTOP
+END

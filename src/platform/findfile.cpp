@@ -2,12 +2,19 @@
 
 #include "platform/findfile.h"
 
-#include <chrono>
 #include <cstdint>
 #include <cstring>
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX 1
+#include <windows.h>
+#else
+#include <chrono>
 #include <filesystem>
 #include <string>
 #include <system_error>
+#endif
 
 namespace Platform {
 
@@ -17,8 +24,33 @@ int (*FindCloseHandler)(void * handle) = nullptr;
 
 namespace {
 
+#ifdef _WIN32
+
+// WIN32_FIND_DATAA into the declared fields (the two reserved words are
+// not kept).
+void Copy_Find_Data(WIN32_FIND_DATAA const & found, FindData * data)
+{
+	data->Attributes = found.dwFileAttributes;
+	data->CreationTime[0] = found.ftCreationTime.dwLowDateTime;
+	data->CreationTime[1] = found.ftCreationTime.dwHighDateTime;
+	data->LastAccessTime[0] = found.ftLastAccessTime.dwLowDateTime;
+	data->LastAccessTime[1] = found.ftLastAccessTime.dwHighDateTime;
+	data->LastWriteTime[0] = found.ftLastWriteTime.dwLowDateTime;
+	data->LastWriteTime[1] = found.ftLastWriteTime.dwHighDateTime;
+	data->FileSizeHigh = found.nFileSizeHigh;
+	data->FileSizeLow = found.nFileSizeLow;
+	static_assert(sizeof(data->FileName) == sizeof(found.cFileName));
+	static_assert(sizeof(data->AlternateFileName) == sizeof(found.cAlternateFileName));
+	std::memcpy(data->FileName, found.cFileName, sizeof(data->FileName));
+	std::memcpy(data->AlternateFileName, found.cAlternateFileName, sizeof(data->AlternateFileName));
+}
+
+#else
+
 // The one search the host default keeps open.
 int HostSearch = 0;
+
+#endif
 
 } // namespace
 
@@ -32,6 +64,14 @@ void * Find_First(char const * pattern, FindData * data)
 	if (FindFirstHandler != nullptr) {
 		return FindFirstHandler(pattern, data);
 	}
+#ifdef _WIN32
+	WIN32_FIND_DATAA found;
+	HANDLE const handle = ::FindFirstFileA(pattern, &found); // 0x7E1208
+	if (handle != INVALID_HANDLE_VALUE) {
+		Copy_Find_Data(found, data);
+	}
+	return handle;
+#else
 	std::string path = pattern != nullptr ? pattern : "";
 	for (char & c : path) {
 		if (c == '\\') {
@@ -66,6 +106,7 @@ void * Find_First(char const * pattern, FindData * data)
 	std::strncpy(data->FileName, name.c_str(), sizeof(data->FileName) - 1);
 	data->FileName[sizeof(data->FileName) - 1] = '\0';
 	return &HostSearch;
+#endif
 }
 
 int Find_Next(void * handle, FindData * data)
@@ -73,7 +114,16 @@ int Find_Next(void * handle, FindData * data)
 	if (FindNextHandler != nullptr) {
 		return FindNextHandler(handle, data);
 	}
+#ifdef _WIN32
+	WIN32_FIND_DATAA found;
+	BOOL const ok = ::FindNextFileA(handle, &found); // 0x7E120C
+	if (ok) {
+		Copy_Find_Data(found, data);
+	}
+	return ok;
+#else
 	return 0;
+#endif
 }
 
 int Find_Close(void * handle)
@@ -81,7 +131,11 @@ int Find_Close(void * handle)
 	if (FindCloseHandler != nullptr) {
 		return FindCloseHandler(handle);
 	}
+#ifdef _WIN32
+	return ::FindClose(handle); // 0x7E1300
+#else
 	return handle == &HostSearch ? 1 : 0;
+#endif
 }
 
 } // namespace Platform

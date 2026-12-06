@@ -141,7 +141,8 @@ std::string Hex(unsigned value)
 }
 
 // The calls logged, as "S:id:message:wParam:lParam" (lParam left out for
-// the text messages), "E:id:enable", "W:id:command", "I:id".
+// the text messages), "E:id:enable", "W:id:command", "I:id". wParam is
+// signed as the host's word (-1, not 4294967295, in a 32-bit build).
 std::vector<std::string> Logged()
 {
 	std::vector<std::string> out;
@@ -154,7 +155,7 @@ std::vector<std::string> Logged()
 			}
 			bool const text = call.Message == 0x4B4 || call.Message == 0x4BC || call.Message == 0x4B9
 				|| call.Message == 0x4B5 || call.Message == 0x4BD;
-			out.push_back("S:" + id + ":" + Hex(call.Message) + ":" + std::to_string(static_cast<long long>(call.WParam))
+			out.push_back("S:" + id + ":" + Hex(call.Message) + ":" + std::to_string(static_cast<long long>(static_cast<std::intptr_t>(call.WParam)))
 				+ (text ? std::string() : ":" + std::to_string(static_cast<long long>(call.LParam))));
 			break;
 		}

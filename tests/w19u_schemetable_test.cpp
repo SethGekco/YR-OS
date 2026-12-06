@@ -42,9 +42,13 @@ void Note(void * block)
 	}
 }
 
+// A block watched anew forgets an earlier free at its address (the heap
+// hands freed blocks out again: on Windows' heap the next test's lists
+// get the addresses of the last test's).
 void Watch(void const * block)
 {
 	watched->insert(block);
+	freed->erase(block);
 }
 
 bool Freed(void const * block)

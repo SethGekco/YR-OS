@@ -70,6 +70,9 @@
 #include <cstring>
 #include <string>
 
+#include <sys/stat.h>
+#include <unistd.h>
+
 namespace {
 
 int failures = 0;
@@ -398,6 +401,13 @@ void TestLoadScreen()
 
 int main()
 {
+	// The palettes and shapes have fixed names that other tests write too:
+	// the test works in a directory of its own.
+	mkdir("w17s_art.d", 0755);
+	if (chdir("w17s_art.d") != 0) {
+		std::printf("FAIL cannot enter w17s_art.d\n");
+		return 1;
+	}
 	static FakeSurface alternate;
 	Set565();
 	ScreenSurface::Alternate = &alternate;
@@ -405,6 +415,10 @@ int main()
 	TestDialogArt();
 	TestLoadScreen();
 	ScreenSurface::Alternate = nullptr;
+	if (chdir("..") != 0) {
+		std::printf("FAIL cannot leave w17s_art.d\n");
+		return 1;
+	}
 	if (failures == 0) {
 		std::printf("w17s_art_test: all passed\n");
 	}

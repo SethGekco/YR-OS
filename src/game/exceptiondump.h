@@ -8,6 +8,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "platform/systemcall.h"
+
 namespace Exceptions {
 
 // The parts of the Win32 EXCEPTION_RECORD the dump reads, at their places.
@@ -63,14 +65,16 @@ struct Symbol
 	char Name[0xEC] = {};       // +0x14
 };
 
-// The IMAGEHLP functions the dump calls, as GetProcAddress gives them.
-using SymCleanupProc = int (*)(void * process);
-using SymGetSymFromAddrProc = int (*)(void * process, unsigned address, unsigned * displacement, Symbol * symbol);
-using SymInitializeProc = int (*)(void * process, char const * searchPath, int invadeProcess);
-using SymLoadModuleProc = unsigned (*)(void * process, void * file, char const * imageName, char const * moduleName,
-	unsigned baseOfDll, unsigned sizeOfDll);
-using SymSetOptionsProc = unsigned (*)(unsigned options);
-using SymUnloadModuleProc = int (*)(void * process, unsigned baseOfDll);
+// The IMAGEHLP functions the dump calls, as GetProcAddress gives them
+// (__stdcall on 32-bit Windows: platform/systemcall.h).
+using SymCleanupProc = int (OPENYR_SYSTEM_CALL *)(void * process);
+using SymGetSymFromAddrProc = int (OPENYR_SYSTEM_CALL *)(void * process, unsigned address, unsigned * displacement,
+	Symbol * symbol);
+using SymInitializeProc = int (OPENYR_SYSTEM_CALL *)(void * process, char const * searchPath, int invadeProcess);
+using SymLoadModuleProc = unsigned (OPENYR_SYSTEM_CALL *)(void * process, void * file, char const * imageName,
+	char const * moduleName, unsigned baseOfDll, unsigned sizeOfDll);
+using SymSetOptionsProc = unsigned (OPENYR_SYSTEM_CALL *)(unsigned options);
+using SymUnloadModuleProc = int (OPENYR_SYSTEM_CALL *)(void * process, unsigned baseOfDll);
 
 // (?) The table GetProcAddress fills, in the order of the names at
 // 0x820E64 (the global at 0x8B3A88): SymCleanup, SymGetSymFromAddr,

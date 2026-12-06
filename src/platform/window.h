@@ -4,6 +4,16 @@
 
 // Platform shim, not a conversion: the pieces of the Windows message and
 // shared-memory interfaces the converted code names.
+// Wave 28b: on Windows (_WIN32), without a handler, each call is the real
+// one with the executable's arguments; what is said below of no handler
+// is the host's. There the mutexes and events are the system's named
+// kernel objects (the host's dummy mutex, made by no one before, and its
+// missing events are stand-ins the game can tell apart: a second copy of
+// the game sees ERROR_ALREADY_EXISTS only on Windows); the message boxes
+// are shown and wait for a button (the host answers IDOK); the exception
+// filter reaches the system through a __stdcall trampoline;
+// SendDlgItemMessageA is the call itself unless a handler of either of
+// its two steps is installed.
 namespace Platform {
 
 // The Windows MSG a message pump hands on (0x1C bytes in the executable:

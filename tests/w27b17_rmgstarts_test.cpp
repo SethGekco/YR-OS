@@ -55,9 +55,12 @@ MapClass & Map()
 	return MapClass::Instance;
 }
 
+// Field by field: the three bytes after Disabled are padding, copied from
+// whatever stack temporary was assigned (they differed on Windows).
 bool Same(Randomizer const & a, Randomizer const & b)
 {
-	return std::memcmp(&a, &b, sizeof(Randomizer)) == 0;
+	return a.Disabled == b.Disabled && a.Next1 == b.Next1 && a.Next2 == b.Next2
+		&& std::memcmp(a.Table, b.Table, sizeof(a.Table)) == 0;
 }
 
 bool Is(CellStruct const & cell, int x, int y)

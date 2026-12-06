@@ -255,7 +255,13 @@ int main()
 			&& file.GetFileSize() == 1500);
 		{
 			RawFileClass disk(OutName);
+#ifdef _WIN32
+			// Write opens the file for itself alone (CreateFileA, share 0),
+			// as in the game: a second open is refused meanwhile.
+			Check("only the full buffer is on disk yet: held, a second open refused", !disk.Open(FileAccessMode::Read));
+#else
 			Check("only the full buffer is on disk yet", disk.GetFileSize() == 1024);
+#endif
 		}
 		file.Close();
 		Check("Close writes the rest", !file.IsChanged && file.Handle == -1 && !file.IsOpen);

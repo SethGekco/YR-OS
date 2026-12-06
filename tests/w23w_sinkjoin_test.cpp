@@ -536,6 +536,11 @@ int main()
 		std::printf("FAIL cannot enter w23w_sinkjoin.d\n");
 		return 1;
 	}
+#ifdef _WIN32
+	// "rmcache\" names a directory on Windows (on POSIX the backslash is
+	// part of one file's name): the game's install has it.
+	mkdir("rmcache", 0755);
+#endif
 	W20wStrings::Scope strings({{"TXT_GAME_CLOSED", u"closed"}, {"TXT_CANT_JOINCHAN", u"cannot join %d"},
 		{"TXT_JOINED_S", u"joined %s"}});
 	auto * const savedItems = Platform::DialogItemHandler;

@@ -28,6 +28,21 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+// GetVersionExA itself, declared here (no <windows.h> in a test of the
+// game's headers): OSVERSIONINFOA, 0x94 bytes.
+struct NativeVersionInfo
+{
+	unsigned Size;
+	unsigned Major;
+	unsigned Minor;
+	unsigned Build;
+	unsigned PlatformId;
+	char ServicePack[128];
+};
+extern "C" __declspec(dllimport) int __stdcall GetVersionExA(NativeVersionInfo * info);
+#endif
+
 namespace {
 
 int failures = 0;
@@ -233,8 +248,18 @@ void TestOSVersion()
 	Check("version: Win32s neither", !win32s.IsWin9x && !win32s.IsWinNT);
 	Platform::GetOSVersionHandler = nullptr;
 	OSVersionClass const host;
+#ifdef _WIN32
+	// Windows' own answer.
+	NativeVersionInfo native{};
+	native.Size = sizeof native;
+	Check("version: 0x94 bytes asked", sizeof native == 0x94 && GetVersionExA(&native) != 0);
+	Check("version: GetVersionExA's", host.Major == native.Major && host.Minor == native.Minor
+		&& host.Build == native.Build && host.IsWinNT == (native.PlatformId == 2)
+		&& host.IsWin9x == (native.PlatformId == 1) && std::strcmp(host.ServicePack, native.ServicePack) == 0);
+#else
 	Check("version: the host's default, NT 5.1", host.IsWinNT && host.Major == 5 && host.Minor == 1
 		&& host.Build == 2600 && host.ServicePack[0] == '\0');
+#endif
 }
 
 void TestConstruction()

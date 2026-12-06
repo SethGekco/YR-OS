@@ -1,33 +1,94 @@
 #include "platform/window.h"
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX 1
+#include <windows.h>
+#endif
+
 namespace Platform {
 
 void * (*SharedSectionMapper)(std::intptr_t handle) = nullptr;
 
 void * Map_Shared_Section(std::intptr_t handle)
 {
-	return SharedSectionMapper != nullptr ? SharedSectionMapper(handle) : nullptr;
+	if (SharedSectionMapper != nullptr) {
+		return SharedSectionMapper(handle);
+	}
+#ifdef _WIN32
+	return ::MapViewOfFileEx(reinterpret_cast<HANDLE>(handle), FILE_MAP_ALL_ACCESS, 0, 0, 0, nullptr);
+#else
+	return nullptr;
+#endif
 }
 
 bool (*SharedSectionUnmapper)(void const * address) = nullptr;
 
 bool Unmap_Shared_Section(void const * address)
 {
-	return SharedSectionUnmapper != nullptr && SharedSectionUnmapper(address);
+	if (SharedSectionUnmapper != nullptr) {
+		return SharedSectionUnmapper(address);
+	}
+#ifdef _WIN32
+	return ::UnmapViewOfFile(address) != FALSE; // 0x7E1238
+#else
+	return false;
+#endif
 }
 
 bool (*PeekMessageHandler)(Message * message, unsigned first, unsigned last, bool remove) = nullptr;
 
+#ifdef _WIN32
+namespace {
+
+void From_System(MSG const & from, Message * message)
+{
+	message->Window = from.hwnd;
+	message->Id = from.message;
+	message->WParam = static_cast<std::uintptr_t>(from.wParam);
+	message->LParam = static_cast<std::intptr_t>(from.lParam);
+	message->Time = from.time;
+	message->X = from.pt.x;
+	message->Y = from.pt.y;
+}
+
+} // namespace
+#endif
+
 bool Peek_Message(Message * message, unsigned first, unsigned last, bool remove)
 {
-	return PeekMessageHandler != nullptr && PeekMessageHandler(message, first, last, remove);
+	if (PeekMessageHandler != nullptr) {
+		return PeekMessageHandler(message, first, last, remove);
+	}
+#ifdef _WIN32
+	MSG native{};
+	if (!::PeekMessageA(&native, nullptr, first, last, remove ? PM_REMOVE : PM_NOREMOVE)) { // 0x7E1484
+		return false;
+	}
+	From_System(native, message);
+	return true;
+#else
+	return false;
+#endif
 }
 
 int (*PeekWindowMessageHandler)(Message * message, void * window, unsigned first, unsigned last, unsigned remove) = nullptr;
 
 int Peek_Window_Message(Message * message, void * window, unsigned first, unsigned last, unsigned remove)
 {
-	return PeekWindowMessageHandler != nullptr ? PeekWindowMessageHandler(message, window, first, last, remove) : 0;
+	if (PeekWindowMessageHandler != nullptr) {
+		return PeekWindowMessageHandler(message, window, first, last, remove);
+	}
+#ifdef _WIN32
+	MSG native{};
+	BOOL const got = ::PeekMessageA(&native, static_cast<HWND>(window), first, last, remove); // 0x7E1484
+	if (got) {
+		From_System(native, message);
+	}
+	return got;
+#else
+	return 0;
+#endif
 }
 
 void * (*CreateMutexHandler)(char const * name, unsigned * lastError) = nullptr;
@@ -40,28 +101,55 @@ void * Create_Mutex(char const * name, unsigned * lastError)
 	if (CreateMutexHandler != nullptr) {
 		return CreateMutexHandler(name, lastError);
 	}
+#ifdef _WIN32
+	HANDLE const mutex = ::CreateMutexA(nullptr, FALSE, name); // 0x7E1248
+	DWORD const error = ::GetLastError(); // 0x7E1200
+	if (lastError != nullptr) {
+		*lastError = error;
+	}
+	return mutex;
+#else
 	static char dummy;
 	if (lastError != nullptr) {
 		*lastError = 0;
 	}
 	return &dummy;
+#endif
 }
 
 void * Open_Event(char const * name)
 {
-	return OpenEventHandler != nullptr ? OpenEventHandler(name) : nullptr;
+	if (OpenEventHandler != nullptr) {
+		return OpenEventHandler(name);
+	}
+#ifdef _WIN32
+	return ::OpenEventA(EVENT_MODIFY_STATE, TRUE, name); // 0x7E123C
+#else
+	return nullptr;
+#endif
 }
 
 bool Set_Event(void * event)
 {
-	return SetEventHandler != nullptr && SetEventHandler(event);
+	if (SetEventHandler != nullptr) {
+		return SetEventHandler(event);
+	}
+#ifdef _WIN32
+	return ::SetEvent(event) != FALSE; // 0x7E1234
+#else
+	return false;
+#endif
 }
 
 void Close_Handle(void * handle)
 {
 	if (CloseHandleHandler != nullptr) {
 		CloseHandleHandler(handle);
+		return;
 	}
+#ifdef _WIN32
+	::CloseHandle(handle); // 0x7E11E0
+#endif
 }
 
 void * (*DialogItemHandler)(void * dialog, int id) = nullptr;
@@ -70,22 +158,50 @@ std::intptr_t (*SendMessageHandler)(void * window, unsigned message, std::uintpt
 
 void * Get_Dialog_Item(void * dialog, int id)
 {
-	return DialogItemHandler != nullptr ? DialogItemHandler(dialog, id) : nullptr;
+	if (DialogItemHandler != nullptr) {
+		return DialogItemHandler(dialog, id);
+	}
+#ifdef _WIN32
+	return ::GetDlgItem(static_cast<HWND>(dialog), id); // 0x7E14A8
+#else
+	return nullptr;
+#endif
 }
 
 int Show_Window(void * window, int command)
 {
-	return ShowWindowHandler != nullptr ? ShowWindowHandler(window, command) : 0;
+	if (ShowWindowHandler != nullptr) {
+		return ShowWindowHandler(window, command);
+	}
+#ifdef _WIN32
+	return ::ShowWindow(static_cast<HWND>(window), command); // 0x7E1498
+#else
+	return 0;
+#endif
 }
 
 std::intptr_t Send_Message(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
-	return SendMessageHandler != nullptr ? SendMessageHandler(window, message, wParam, lParam) : 0;
+	if (SendMessageHandler != nullptr) {
+		return SendMessageHandler(window, message, wParam, lParam);
+	}
+#ifdef _WIN32
+	return ::SendMessageA(static_cast<HWND>(window), message, wParam, lParam); // 0x7E14A4
+#else
+	return 0;
+#endif
 }
 
 std::intptr_t Send_Dialog_Item_Message(void * dialog, int id, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
+#ifdef _WIN32
+	// Without handlers the call itself; with either, the two steps it is
+	// made of, so the handlers see them.
+	if (DialogItemHandler == nullptr && SendMessageHandler == nullptr) {
+		return ::SendDlgItemMessageA(static_cast<HWND>(dialog), id, message, wParam, lParam); // 0x7E1490
+	}
+#endif
 	return Send_Message(Get_Dialog_Item(dialog, id), message, wParam, lParam);
 }
 
@@ -93,14 +209,39 @@ int (*MessageBoxHandler)(void * window, char const * text, char const * caption,
 
 int Message_Box(void * window, char const * text, char const * caption, unsigned type)
 {
-	return MessageBoxHandler != nullptr ? MessageBoxHandler(window, text, caption, type) : 1;
+	if (MessageBoxHandler != nullptr) {
+		return MessageBoxHandler(window, text, caption, type);
+	}
+#ifdef _WIN32
+	return ::MessageBoxA(static_cast<HWND>(window), text, caption, type); // 0x7E1460
+#else
+	return 1;
+#endif
 }
 
 int (*MessageBoxIndirectHandler)(MessageBoxParams const * params) = nullptr;
 
 int Message_Box_Indirect(MessageBoxParams const * params)
 {
-	return MessageBoxIndirectHandler != nullptr ? MessageBoxIndirectHandler(params) : 1;
+	if (MessageBoxIndirectHandler != nullptr) {
+		return MessageBoxIndirectHandler(params);
+	}
+#ifdef _WIN32
+	MSGBOXPARAMSA native{};
+	native.cbSize = params->Size;
+	native.hwndOwner = static_cast<HWND>(params->Owner);
+	native.hInstance = static_cast<HINSTANCE>(params->Instance);
+	native.lpszText = params->Text;
+	native.lpszCaption = params->Caption;
+	native.dwStyle = params->Style;
+	native.lpszIcon = params->Icon;
+	native.dwContextHelpId = params->ContextHelpId;
+	native.lpfnMsgBoxCallback = reinterpret_cast<MSGBOXCALLBACK>(params->Callback); // null in the executable
+	native.dwLanguageId = params->LanguageId;
+	return ::MessageBoxIndirectA(&native); // 0x7E1480
+#else
+	return 1;
+#endif
 }
 
 void * (*OpenMutexHandler)(char const * name) = nullptr;
@@ -112,31 +253,72 @@ namespace {
 
 Unhandled_Filter LastFilter = nullptr;
 
+#ifdef _WIN32
+// What the system calls for an exception nobody handled: the converted
+// filter last set, with the EXCEPTION_POINTERS.
+LONG WINAPI Filter_Trampoline(EXCEPTION_POINTERS * pointers)
+{
+	Unhandled_Filter const filter = LastFilter;
+	return filter != nullptr ? filter(pointers) : EXCEPTION_CONTINUE_SEARCH;
+}
+#endif
+
 } // namespace
 
 void * Open_Mutex(char const * name)
 {
-	return OpenMutexHandler != nullptr ? OpenMutexHandler(name) : nullptr;
+	if (OpenMutexHandler != nullptr) {
+		return OpenMutexHandler(name);
+	}
+#ifdef _WIN32
+	return ::OpenMutexA(MUTEX_ALL_ACCESS, FALSE, name); // 0x7E114C
+#else
+	return nullptr;
+#endif
 }
 
 unsigned Wait_For_Object(void * handle, unsigned milliseconds)
 {
-	return WaitForObjectHandler != nullptr ? WaitForObjectHandler(handle, milliseconds) : 0;
+	if (WaitForObjectHandler != nullptr) {
+		return WaitForObjectHandler(handle, milliseconds);
+	}
+#ifdef _WIN32
+	return ::WaitForSingleObject(handle, milliseconds); // 0x7E11DC
+#else
+	return 0;
+#endif
 }
 
 void * Find_Window(char const * className, char const * title)
 {
-	return FindWindowHandler != nullptr ? FindWindowHandler(className, title) : nullptr;
+	if (FindWindowHandler != nullptr) {
+		return FindWindowHandler(className, title);
+	}
+#ifdef _WIN32
+	return ::FindWindowA(className, title); // 0x7E1448
+#else
+	return nullptr;
+#endif
 }
 
 int Set_Current_Directory(char const * path)
 {
-	return SetCurrentDirectoryHandler != nullptr ? SetCurrentDirectoryHandler(path) : 1;
+	if (SetCurrentDirectoryHandler != nullptr) {
+		return SetCurrentDirectoryHandler(path);
+	}
+#ifdef _WIN32
+	return ::SetCurrentDirectoryA(path); // 0x7E1148
+#else
+	return 1;
+#endif
 }
 
 void Set_Unhandled_Exception_Filter(Unhandled_Filter filter)
 {
 	LastFilter = filter;
+#ifdef _WIN32
+	::SetUnhandledExceptionFilter(filter != nullptr ? &Filter_Trampoline : nullptr); // 0x7E1144
+#endif
 }
 
 Unhandled_Filter Exception_Filter()

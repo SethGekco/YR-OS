@@ -545,12 +545,31 @@ int main()
 	WWMouseClass::Instance = &lentMouse;
 	InputManagerClass::Instance = &lentInput;
 
-	TestForceAvailable();
-	TestLastDrive();
-	TestDriveList();
-	TestDialog();
+#ifdef _WIN32
+	// "Q:\YR1.dsk" and the others are drives on Windows: a disc in needs a
+	// writable Q:, R: and A:, which the Wine prefix has not. The cases with
+	// drives are skipped; the volume check needs none.
+	std::FILE * const probe = std::fopen("Q:\\YR1.dsk", "wb");
+	bool const drives = probe != nullptr;
+	if (probe != nullptr) {
+		std::fclose(probe);
+		std::remove("Q:\\YR1.dsk");
+	} else {
+		std::printf("note: no drives Q:, R:, A: to put the disc markers on; the drive cases are skipped\n");
+	}
+#else
+	bool const drives = true;
+#endif
+	if (drives) {
+		TestForceAvailable();
+		TestLastDrive();
+		TestDriveList();
+		TestDialog();
+	}
 	TestVolumeCheck();
-	TestSwap();
+	if (drives) {
+		TestSwap();
+	}
 
 	W22aCD::Remove();
 	WWMouseClass::Instance = savedMouse;

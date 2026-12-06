@@ -4,6 +4,12 @@
 
 #include <cstring>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX 1
+#include <windows.h>
+#endif
+
 namespace Platform {
 
 void (*GetOSVersionHandler)(OSVersionInfo * info) = nullptr;
@@ -14,7 +20,21 @@ void Get_OS_Version(OSVersionInfo * info)
 		GetOSVersionHandler(info);
 		return;
 	}
+#ifdef _WIN32
+	// OSVERSIONINFOA, dwOSVersionInfoSize 0x94 as the executable sets it;
+	// a failed call leaves the zeroed structure.
+	OSVERSIONINFOA version;
+	std::memset(&version, 0, sizeof version);
+	version.dwOSVersionInfoSize = sizeof version;
+	::GetVersionExA(&version); // 0x7E1184
+	info->Major = version.dwMajorVersion;
+	info->Minor = version.dwMinorVersion;
+	info->Build = version.dwBuildNumber;
+	info->PlatformId = version.dwPlatformId;
+	std::memcpy(info->ServicePack, version.szCSDVersion, sizeof info->ServicePack);
+#else
 	*info = OSVersionInfo();
+#endif
 }
 
 } // namespace Platform

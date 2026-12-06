@@ -334,9 +334,13 @@ void TestWait()
 int main()
 {
 	CallBackProbe::Probe audio{[]() { ++Callbacks; }};
-	Platform::CreateProcessHandler = [](char const * application, char const * commandLine) -> void * {
+	// The route server's start: flags 0x200 and the program's own start-up
+	// information; the thread's handle not asked for.
+	Platform::CreateProcessHandler = [](char const * application, char const * commandLine, unsigned flags,
+										 bool ownStartupInfo, void ** thread) -> void * {
 		if (std::strcmp(application, "mphmd.exe") == 0) {
-			Started.emplace_back(commandLine);
+			Started.emplace_back(flags == Platform::CreateNewProcessGroup && ownStartupInfo && thread == nullptr
+					? commandLine : "?");
 		}
 		return NextProcess;
 	};

@@ -2,10 +2,14 @@
 
 // Platform shim, not a conversion: the Win32 performance counter the sound
 // system's clock reads, QueryPerformanceFrequency (the import at 0x7E11D8)
-// and QueryPerformanceCounter (0x7E11D4). Without a handler the host's
-// steady clock stands in, counting nanoseconds (a frequency of
-// 1,000,000,000 a second); a test installs handlers to choose the
-// frequency and the counts, or to have no counter at all.
+// and QueryPerformanceCounter (0x7E11D4). Without a handler: on Windows
+// the real calls; on the host its steady clock stands in, counting
+// nanoseconds (a frequency of 1,000,000,000 a second). A test installs
+// handlers to choose the frequency and the counts, or to have no counter
+// at all.
+// On Windows perfcounter.cpp also points Platform::PerformanceFrequency
+// (runtime/millisecondtimerclass.h) at the real QueryPerformanceFrequency
+// before the static objects are made.
 namespace Platform {
 
 // QueryPerformanceFrequency: counts a second into `*frequency`; false (and

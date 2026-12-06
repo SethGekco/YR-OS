@@ -56,10 +56,19 @@ char const Marker[] = "D:\\YR1.dsk";
 
 void TestSetSearchPaths()
 {
-	Platform::VolumeLabelHandler = Label;
-	if (std::FILE * const file = std::fopen(Marker, "wb")) {
+	std::FILE * const file = std::fopen(Marker, "wb");
+#ifdef _WIN32
+	// D:\ is a drive on Windows: the marker needs a writable D:, which the
+	// Wine prefix has not, and every case here needs the disc.
+	if (file == nullptr) {
+		std::printf("note: no drive D: to put %s on; the search path cases are skipped\n", Marker);
+		return;
+	}
+#endif
+	if (file != nullptr) {
 		std::fclose(file);
 	}
+	Platform::VolumeLabelHandler = Label;
 	CDFileClass::ClearSearchPaths();
 	CDFileClass::RawPath[0] = '\0';
 	int const oldDrive = CDFileClass::CurrentDrive;

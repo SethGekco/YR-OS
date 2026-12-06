@@ -354,9 +354,12 @@ struct ExternalViewer
 			std::strcpy(program, "browser.exe");
 			return 42;
 		};
-		Platform::CreateProcessHandler = [](char const * application, char const * command) -> void * {
+		// No flags, a zeroed start-up information, no thread handle asked.
+		Platform::CreateProcessHandler = [](char const * application, char const * command, unsigned flags,
+											 bool ownStartupInfo, void ** thread) -> void * {
 			std::string const text(command);
-			bool const open = std::string(application) == "browser.exe" && text.rfind("[open] ", 0) == 0;
+			bool const open = std::string(application) == "browser.exe" && text.rfind("[open] ", 0) == 0
+				&& flags == 0 && !ownStartupInfo && thread == nullptr;
 			Viewed->push_back(open ? text.substr(7) : "?" + text);
 			return *Answer ? static_cast<void *>(Viewed) : nullptr;
 		};

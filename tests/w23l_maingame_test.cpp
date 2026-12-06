@@ -57,6 +57,24 @@ std::string ReadFile(char const * name, bool & exists)
 	return text;
 }
 
+// The text as a "wt" file holds it: each line ends in CR LF on Windows (the
+// runtime's text mode, as in the game), in LF alone on POSIX.
+std::string Text(std::string const & lines)
+{
+#ifdef _WIN32
+	std::string out;
+	for (char const c : lines) {
+		if (c == '\n') {
+			out.push_back('\r');
+		}
+		out.push_back(c);
+	}
+	return out;
+#else
+	return lines;
+#endif
+}
+
 // The interface's local addresses: the second is missing (skipped).
 struct Net : WinsockInterfaceClass
 {
@@ -101,7 +119,7 @@ void TestStats()
 	Game::Write_MP_Stats();
 	std::string text = ReadFile("mpstats.txt", exists);
 	Check("stats: the header alone", exists
-		&& text == "Frames: 1234\nAverage FPS: 0\nMax MaxAhead: 18\nLatency setting: 2\nGame speed setting: 1\n");
+		&& text == Text("Frames: 1234\nAverage FPS: 0\nMax MaxAhead: 18\nLatency setting: 2\nGame speed setting: 1\n"));
 
 	// The interface's addresses (asked for the count each round: 4 times
 	// for 3), two named players (slots 0 and 2), the average 900 / 30.
@@ -141,7 +159,7 @@ void TestStats()
 								 "\nName: Gamma\nAddress: 1.2.3.4 ; 12345\nMax avg round trip: 0\n"
 								 "Max round trip: -1\nResends: 0\nFrame sync stalls: 0\nCommand cound stalls: 0\n"
 								 "Lost: 0\nPercent lost: 0\n";
-	Check("stats: the addresses and the named players", text == expected);
+	Check("stats: the addresses and the named players", text == Text(expected));
 	Check("stats: the count asked each round", net.Asked == 4);
 	for (SessionClass::MPStatsType & stats : session.MPStats) {
 		stats = SessionClass::MPStatsType{};

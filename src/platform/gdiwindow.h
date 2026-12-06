@@ -8,6 +8,9 @@
 // installs; without one it answers what Windows answers for a device or
 // window that does not exist (0 or null) and writes nothing. MulDiv is
 // arithmetic and is computed here.
+// Wave 28b: on Windows (_WIN32), without a handler, each call is the real
+// one with the executable's arguments; what is said below of no handler
+// is the host's. MulDiv is Windows' own there.
 namespace Platform {
 
 // A LOGFONTA (0x3C bytes), what CreateFontIndirectA reads.

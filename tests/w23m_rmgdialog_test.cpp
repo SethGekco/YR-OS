@@ -733,6 +733,11 @@ int main()
 		std::printf("FAIL no directory\n");
 		return 1;
 	}
+#ifdef _WIN32
+	// "rmcache\" names a directory on Windows (on POSIX the backslash is
+	// part of one file's name): the game's install has it.
+	mkdir("rmcache", 0755);
+#endif
 	StringTable::IsLoaded = true;
 	StringTable::Labels = new CSFLabel[1]{};
 	StringTable::LabelCount = 0;

@@ -90,7 +90,9 @@ void * LoadLibrary(char const * name)
 	return &module;
 }
 
-int SymCleanup(void * process)
+// The helper's functions are __stdcall on 32-bit Windows
+// (platform/systemcall.h), the stand-ins too.
+int OPENYR_SYSTEM_CALL SymCleanup(void * process)
 {
 	calls.push_back(process == Platform::Current_Process() ? "cleanup" : "cleanup?");
 	return 1;
@@ -98,7 +100,7 @@ int SymCleanup(void * process)
 
 bool initializes = true;
 
-int SymGetSymFromAddr(void *, unsigned address, unsigned * displacement, Exceptions::Symbol * symbol)
+int OPENYR_SYSTEM_CALL SymGetSymFromAddr(void *, unsigned address, unsigned * displacement, Exceptions::Symbol * symbol)
 {
 	calls.push_back("symbol " + std::to_string(address) + " " + std::to_string(symbol->SizeOfStruct) + " "
 		+ std::to_string(symbol->MaxNameLength) + " " + std::to_string(symbol->Address));
@@ -123,7 +125,7 @@ int SymGetSymFromAddr(void *, unsigned address, unsigned * displacement, Excepti
 	return 0;
 }
 
-int SymInitialize(void * process, char const * path, int invade)
+int OPENYR_SYSTEM_CALL SymInitialize(void * process, char const * path, int invade)
 {
 	calls.push_back(std::string("initialize") + (process == Platform::Current_Process() ? "" : "?")
 		+ (path == nullptr ? " null " : " path ") + std::to_string(invade));
@@ -132,20 +134,20 @@ int SymInitialize(void * process, char const * path, int invade)
 
 std::string loadedPath;
 
-unsigned SymLoadModule(void *, void * file, char const * image, char const * name, unsigned base, unsigned size)
+unsigned OPENYR_SYSTEM_CALL SymLoadModule(void *, void * file, char const * image, char const * name, unsigned base, unsigned size)
 {
 	loadedPath = image;
 	calls.push_back(std::string("load module") + (file == nullptr && name == nullptr && base == 0 && size == 0 ? "" : "?"));
 	return 0x400000u;
 }
 
-unsigned SymSetOptions(unsigned options)
+unsigned OPENYR_SYSTEM_CALL SymSetOptions(unsigned options)
 {
 	calls.push_back("options " + std::to_string(options));
 	return options;
 }
 
-int SymUnloadModule(void *, unsigned base)
+int OPENYR_SYSTEM_CALL SymUnloadModule(void *, unsigned base)
 {
 	calls.push_back("unload " + std::to_string(base));
 	return 1;
@@ -244,6 +246,14 @@ std::string const AccessDescription = "Error code: EXCEPTION_ACCESS_VIOLATION\r\
 void TestBare()
 {
 	// No helper and no memory: an access violation (written) at a bad EIP.
+	// The host's answers without handlers; on Windows, where the defaults
+	// are the real calls (IMAGEHLP.DLL loads, this program's memory reads),
+	// handlers stand for a system without either.
+#ifdef _WIN32
+	Platform::LoadLibraryHandler = [](char const *) -> void * { return nullptr; };
+	Platform::ReadProcessMemoryHandler = [](unsigned, void *, unsigned) { return false; };
+	Platform::IsCodeHandler = [](unsigned) { return false; };
+#endif
 	Exceptions::Record32 record;
 	record.Code = 0xC0000005u;
 	record.Information[0] = 1;
@@ -272,6 +282,11 @@ void TestBare()
 	record.Information[0] = 0;
 	Exceptions::Dump_Exception_Info(&pointers);
 	Check("bare: read from", std::strstr(Exceptions::Text, "Access address:00001234 was read from.\r\n") != nullptr);
+#ifdef _WIN32
+	Platform::LoadLibraryHandler = nullptr;
+	Platform::ReadProcessMemoryHandler = nullptr;
+	Platform::IsCodeHandler = nullptr;
+#endif
 }
 
 void TestHelped()

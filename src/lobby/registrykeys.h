@@ -8,8 +8,13 @@
 // for the lobby pass (wave 22a). MERGE into platform/registry (NEEDS: key
 // enumeration, the key information and opens relative to an open key).
 //
-// The host has no registry: the keys live in memory, empty at start; the
-// tests (or a front end) add keys and values. Key names are compared
+// The keys the tree in memory holds (empty at start; the tests, or a
+// front end, add keys and values) answer first, as a test's handler would:
+// a handle of the tree, or a root the tree holds keys under (from it a
+// path the tree holds). Any other key is, on Windows, the real
+// registry's: the real calls with the executable's arguments, handles the
+// system's, the access mask counted, the answers the system's. The host
+// has no registry, so there such a key is not found. Key names are compared
 // without regard to case and enumerated in that order. Classes are not
 // modelled (every key's class is empty). Every open makes a handle that
 // RegCloseKey frees; a root (HKEY_LOCAL_MACHINE, 0x80000002) is its
@@ -59,9 +64,10 @@ void Add_Key(unsigned root, char const * path);
 void Set_Value(unsigned root, char const * path, char const * name, unsigned type, void const * data, unsigned size);
 // A REG_SZ value: `text` and its NUL.
 void Set_String(unsigned root, char const * path, char const * name, char const * text);
-// Every key removed. Handles still open become invalid.
+// Every key removed (from the tree; never from the registry). Handles
+// still open become invalid.
 void Clear();
-// How many handles are open.
+// How many handles of the tree are open.
 int Open_Handles();
 
 } // namespace RegistryKeys

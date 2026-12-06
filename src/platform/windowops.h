@@ -9,6 +9,14 @@
 // pass). There are no Windows windows on the host: each call goes to the
 // handler a test installs; without one it answers what Windows answers for
 // a window that does not exist (0 / false / null), and records nothing.
+// Wave 28b: on Windows (_WIN32), without a handler, each call is the real
+// one with the executable's arguments; what is said below of no handler
+// is the host's. GetDriveTypeA answers for the real drive (the host's
+// DRIVE_NO_ROOT_DIR is a stand-in: no drives, no CD); EnumChildWindows
+// and CreateDialogIndirectParamA are given __stdcall trampolines
+// (platform/windowprocedures.h), and SetWindowLongA and GetWindowLongA at
+// GWL_WNDPROC (-4) translate the procedure both ways; WinHelpA starts
+// Windows Help.
 namespace Platform {
 
 // InvalidateRect (0x7E149C): marks `rect` (the whole client area for null)

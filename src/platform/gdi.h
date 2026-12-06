@@ -4,6 +4,9 @@
 // (game/debugpages.cpp). There is no GDI on the host: each call goes to the
 // handler a test installs; without one GetDC answers no device context
 // (null, so nothing is drawn) and every other call answers 0.
+// Wave 28b: on Windows (_WIN32), without a handler, each call is the real
+// one with the executable's arguments; what is said below of no handler
+// is the host's.
 namespace Platform {
 
 // GetDC (0x7E13A4): the window's device context, null when there is none.

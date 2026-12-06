@@ -31,8 +31,10 @@ struct ProcessorShim
 	unsigned long long (*TimeStamp)();
 };
 
-// The host's processor: real CPUID / RDTSC on an x86 host (where both flags
-// are taken as flippable; every 64-bit x86 can), and on any other host a
+// The host's processor: real CPUID / RDTSC on an x86 host; on 32-bit
+// Windows the flags are tested as the executable tests them (PUSHF /
+// POPF), on a 64-bit x86 both are taken as flippable (every one can, and
+// its flags test would need the 32-bit instructions); on any other host a
 // processor that cannot flip either flag (a "386": no CPUID is asked) with
 // a time stamp counted in nanoseconds of the monotonic clock.
 ProcessorShim HostProcessor();

@@ -6,10 +6,12 @@
 // FileTimeToSystemTime (0x7E10F4), CompareFileTime (0x7E1100),
 // GetDateFormatA (0x7E10F0) and GetTimeFormatA (0x7E10EC). A FILETIME is
 // two unsigned words (low first): 100 ns steps since 1 January 1601 UTC.
-// The conversions between a SYSTEMTIME and a FILETIME are computed here
-// as Windows does them; the clock, the local time zone and the formats
-// come from the host unless a test installs a handler. MERGE: with
-// Platform::File_Time_Now (platform/storage.h).
+// On Windows every call is the real one, unless a test installed a
+// handler. On the host the conversions between a SYSTEMTIME and a
+// FILETIME are computed here as Windows does them; the clock and the
+// local time zone come from the host, the formats are the en-US user
+// locale's (a stand-in: Windows writes the user's own locale). MERGE:
+// with Platform::File_Time_Now (platform/storage.h).
 namespace Platform {
 
 // SYSTEMTIME (16 bytes).
@@ -48,12 +50,14 @@ extern int (*LocalOffsetHandler)(unsigned const * fileTime);
 int Compare_File_Time(unsigned const * first, unsigned const * second);
 
 // GetDateFormatA and GetTimeFormatA with no format string (the locale's
-// own; `locale` is not read): the date of `time` (flags 1, DATE_SHORTDATE:
-// "M/d/yyyy"; anything else the long date "dddd, MMMM d, yyyy") or its
-// time ("h:mm:ss tt", flags not read), as the en-US user locale writes
-// them, into `out` with its terminator: the characters written, 0 when
-// they do not fit (nothing written then); a `size` of 0 only counts. The
-// installed handler formats instead when there is one.
+// own): on Windows the real calls with `locale` and `flags` (the
+// executable passes 0x400, the user's locale). On the host `locale` is not
+// read: the date of `time` (flags 1, DATE_SHORTDATE: "M/d/yyyy"; anything
+// else the long date "dddd, MMMM d, yyyy") or its time ("h:mm:ss tt",
+// flags not read), as the en-US user locale writes them, into `out` with
+// its terminator: the characters written, 0 when they do not fit (nothing
+// written then); a `size` of 0 only counts. The installed handler formats
+// instead when there is one.
 int Get_Date_Format(unsigned locale, unsigned flags, SystemTime const * time, char * out, int size);
 extern int (*DateFormatHandler)(unsigned flags, SystemTime const * time, char * out, int size);
 int Get_Time_Format(unsigned locale, unsigned flags, SystemTime const * time, char * out, int size);

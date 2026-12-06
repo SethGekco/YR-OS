@@ -38,6 +38,7 @@
 #include "platform/com.h"
 #include "platform/crashprobe.h"
 #include "platform/module.h"
+#include "platform/systemcall.h"
 #include "platform/osversion.h"
 #include "platform/sleep.h"
 #include "platform/storage.h"
@@ -657,7 +658,7 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 			if (module == nullptr) {
 				failed = true;
 			} else {
-				using RegisterProc = long (*)();
+				using RegisterProc = long (OPENYR_SYSTEM_CALL *)(); // STDAPI
 				auto const registerServer = reinterpret_cast<RegisterProc>(
 					Platform::Get_Proc_Address(module, "DllRegisterServer")); // 0x7E1250; 0x840DE4
 				if (registerServer == nullptr) {

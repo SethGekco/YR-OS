@@ -57,6 +57,13 @@ void * PriorityThread = nullptr;
 int PriorityAsked = 0;
 int PriorityAnswer = 1;
 
+// The system made no thread (CreateThread's null): the host's default,
+// a handler on Windows, where the default makes a real one.
+void * NoThread(unsigned, unsigned (*)(void *), void *, unsigned, unsigned *)
+{
+	return nullptr;
+}
+
 void * CreateThread(unsigned stackSize, unsigned (*routine)(void *), void * parameter, unsigned flags, unsigned * threadId)
 {
 	CreatedStack = stackSize;
@@ -140,8 +147,8 @@ void TestStartService()
 	AudioStream::ListReady = 0;
 	AudioStream::ServiceRunning = 0;
 
-	// No thread made (no handler): 0, nothing marked ready.
-	Platform::ThreadCreateHandler = nullptr;
+	// No thread made: 0, nothing marked ready.
+	Platform::ThreadCreateHandler = NoThread;
 	Check("start, no thread: 0", AudioStream::StartService() == 0);
 	Check("start, no thread: not ready, not running", AudioStream::ListReady == 0 && AudioStream::ServiceRunning == 0
 		&& AudioStream::ServiceThread == nullptr);

@@ -1,7 +1,8 @@
 // The voxel picture cache's memory (wave 14b, upper range): the zero-run
 // row packing, the pool's construction and its two Store copies. Expected
-// bytes by hand from the disassembly (the pool's header here is 16 bytes,
-// put on an 8-byte boundary; the original's is 12, anywhere).
+// bytes by hand from the disassembly (the original's header is 12 bytes,
+// anywhere, as in a 32-bit build; on a 64-bit host it is 16 bytes, put on
+// an 8-byte boundary).
 // VERIFIES 0x661530
 // VERIFIES 0x661590
 // VERIFIES 0x6C89B0
@@ -136,6 +137,11 @@ bool Bytes(unsigned char const * at, std::initializer_list<int> expected)
 	return true;
 }
 
+// The header: 0xC bytes right at the cursor as in the executable (the
+// 32-bit build); 16 bytes on a 64-bit host, put on its 8-byte alignment.
+constexpr int HeaderBytes = static_cast<int>(sizeof(VoxelCacheStruct));
+constexpr int AfterThree = HeaderBytes == 0xC ? 3 : 8; // where a header goes with the cursor at 3
+
 void TestStore()
 {
 	VoxelCachePool & pool = VoxelCachePool::Instance;
@@ -152,15 +158,15 @@ void TestStore()
 		area.Offset = Point2D{-5, 7};
 		area.Rect = RectangleStruct{2, 1, 3, 2};
 		VoxelCacheStruct * const entry = pool.Store(&picture.surface, area);
-		Check("store: the header at the next boundary", entry == reinterpret_cast<VoxelCacheStruct *>(pool.Block + 8));
+		Check("store: the header at the next boundary", entry == reinterpret_cast<VoxelCacheStruct *>(pool.Block + AfterThree));
 		Check("store: offset and size", entry != nullptr && entry->X == -5 && entry->Y == 7 && entry->Width == 3
 			&& entry->Height == 2);
 		Check("store: the rows right after the header",
-			entry != nullptr && entry->Buffer == pool.Block + 8 + sizeof(VoxelCacheStruct));
-		unsigned char const * const rows = pool.Block + 8 + sizeof(VoxelCacheStruct);
+			entry != nullptr && entry->Buffer == pool.Block + AfterThree + HeaderBytes);
+		unsigned char const * const rows = pool.Block + AfterThree + HeaderBytes;
 		Check("store: row 1", Bytes(rows, {5, 0, 4, 0, 3}));
 		Check("store: row 2", Bytes(rows + 5, {7, 0, 0, 1, 6, 0, 1}));
-		Check("store: the cursor past them", ObjectTypeClass::VoxelCacheLevel == 8 + 16 + 12);
+		Check("store: the cursor past them", ObjectTypeClass::VoxelCacheLevel == AfterThree + HeaderBytes + 12);
 		Check("store: unlocked", picture.surface.LockLevel == 0);
 	}
 
@@ -172,8 +178,8 @@ void TestStore()
 		Check("other copy: the header at the start", entry == reinterpret_cast<VoxelCacheStruct *>(pool.Block));
 		Check("other copy: the offset given", entry != nullptr && entry->X == 300 && entry->Y == -2
 			&& entry->Width == 3 && entry->Height == 2);
-		Check("other copy: the same rows", Bytes(pool.Block + 16, {5, 0, 4, 0, 3, 7, 0, 0, 1, 6, 0, 1}));
-		Check("other copy: the cursor", ObjectTypeClass::VoxelCacheLevel == 28);
+		Check("other copy: the same rows", Bytes(pool.Block + HeaderBytes, {5, 0, 4, 0, 3, 7, 0, 0, 1, 6, 0, 1}));
+		Check("other copy: the cursor", ObjectTypeClass::VoxelCacheLevel == HeaderBytes + 12);
 	}
 
 	// The byte after a row at the surface's right side: the next row's
@@ -185,14 +191,14 @@ void TestStore()
 		picture.pixels[3 * 8 + 0] = 9;
 		ObjectTypeClass::VoxelCacheLevel = 0;
 		pool.Store(&picture.surface, RectangleStruct{5, 2, 3, 1}, 0, 0);
-		Check("right side: the next row's pixel ends the run", Bytes(pool.Block + 16, {5, 0, 7, 0, 2}));
+		Check("right side: the next row's pixel ends the run", Bytes(pool.Block + HeaderBytes, {5, 0, 7, 0, 2}));
 		picture.pixels[3 * 8 + 0] = 0;
 		ObjectTypeClass::VoxelCacheLevel = 0;
 		pool.Store(&picture.surface, RectangleStruct{5, 2, 3, 1}, 0, 0);
-		Check("right side: a zero there lengthens it", Bytes(pool.Block + 16, {5, 0, 7, 0, 3}));
+		Check("right side: a zero there lengthens it", Bytes(pool.Block + HeaderBytes, {5, 0, 7, 0, 3}));
 		ObjectTypeClass::VoxelCacheLevel = 0;
 		pool.Store(&picture.surface, RectangleStruct{5, 3, 3, 1}, 0, 0);
-		Check("last row, right side: nothing after (0)", Bytes(pool.Block + 16, {4, 0, 0, 4}));
+		Check("last row, right side: nothing after (0)", Bytes(pool.Block + HeaderBytes, {4, 0, 0, 4}));
 	}
 
 	// Full: the header does not fit (nothing taken), or a row does not
@@ -201,25 +207,25 @@ void TestStore()
 		Picture picture;
 		VoxelDraw::DrawnArea area{};
 		area.Rect = RectangleStruct{2, 1, 3, 2};
-		pool.Size = 20;
+		pool.Size = 8 + HeaderBytes - 1;
 		ObjectTypeClass::VoxelCacheLevel = 8;
 		Check("full: no header", pool.Store(&picture.surface, area) == nullptr
 			&& ObjectTypeClass::VoxelCacheLevel == 8 && picture.surface.LockLevel == 0);
-		pool.Size = 25;
+		pool.Size = HeaderBytes + 9;
 		ObjectTypeClass::VoxelCacheLevel = 0;
 		Check("full: the second row does not fit", pool.Store(&picture.surface, area) == nullptr);
-		Check("full: the header and first row stay taken", ObjectTypeClass::VoxelCacheLevel == 21);
+		Check("full: the header and first row stay taken", ObjectTypeClass::VoxelCacheLevel == HeaderBytes + 5);
 		Check("full: unlocked", picture.surface.LockLevel == 0);
-		pool.Size = 28;
+		pool.Size = HeaderBytes + 12;
 		ObjectTypeClass::VoxelCacheLevel = 0;
 		Check("full: exactly enough", pool.Store(&picture.surface, area) != nullptr
-			&& ObjectTypeClass::VoxelCacheLevel == 28);
+			&& ObjectTypeClass::VoxelCacheLevel == HeaderBytes + 12);
 		// A buffer at an offset: the end is the buffer's end.
 		ObjectTypeClass::VoxelCacheBaseline = 8;
 		ObjectTypeClass::VoxelCacheLevel = 8;
-		pool.Size = 28;
+		pool.Size = HeaderBytes + 12;
 		Check("full: the end from the buffer", pool.Store(&picture.surface, area) != nullptr
-			&& ObjectTypeClass::VoxelCacheLevel == 36);
+			&& ObjectTypeClass::VoxelCacheLevel == 8 + HeaderBytes + 12);
 		ObjectTypeClass::VoxelCacheBaseline = 0;
 	}
 

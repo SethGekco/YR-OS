@@ -186,6 +186,9 @@ void TestSave()
 	std::ifstream in(dir / "RA2MD.INI", std::ios::binary);
 	std::stringstream text;
 	text << in.rdbuf();
+	// Closed now: Windows refuses to delete a file still open (the clean-up
+	// below).
+	in.close();
 	std::string const file = text.str();
 	Check("save: RA2MD.INI written", file.find("[Options]") != std::string::npos
 		&& file.find("GameSpeed=4") != std::string::npos && file.find("[Network]") != std::string::npos

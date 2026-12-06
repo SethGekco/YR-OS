@@ -626,6 +626,10 @@ void TestTauntsAndDeleteAll()
 {
 	char const * const american = "taunts\\tauam03.wav";
 	char const * const yuri = "taunts\\tauyu08.wav";
+#ifdef _WIN32
+	// "taunts\" names a directory on Windows (one file's name on POSIX).
+	mkdir("taunts", 0755);
+#endif
 	Check("the taunt files are written", WriteWav(american) && WriteWav(yuri));
 
 	AudioStream::Instance = nullptr;
@@ -651,6 +655,9 @@ void TestTauntsAndDeleteAll()
 	VoxClass::ShutdownTauntStream();
 	std::remove(american);
 	std::remove(yuri);
+#ifdef _WIN32
+	rmdir("taunts");
+#endif
 
 	// DeleteAll.
 	Check("the announcer starts", VoxClass::Init());

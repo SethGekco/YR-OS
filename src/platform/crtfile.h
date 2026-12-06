@@ -4,8 +4,10 @@
 // the VQA library's default stream handler (VQA::FileStream, 0x7BF240)
 // makes, the executable's statically linked _open (0x7D5433), _close
 // (0x7D2A74), _read (0x7D07DF), _lseek (0x7D7638) and _filelength
-// (0x7DDF78), over POSIX here. Descriptors are the OS's; -1 is failure,
-// as in the runtime.
+// (0x7DDF78): on Windows the C runtime's own calls with the executable's
+// flags (binary: no text translation, which the runtime's text default
+// would make), over POSIX on the host. Descriptors are the OS's; -1 is
+// failure, as in the runtime.
 namespace Platform {
 
 // _open's flags as the executable passes them: 0x8000 is _O_BINARY (no
@@ -31,8 +33,9 @@ long Crt_FileLength(int fd);
 // The C runtime's _putws (0x7CB12E): `text` then a line feed to the
 // standard output, each 16-bit character as one byte (the runtime's
 // _fputwc in the C locale; a character above 0xFF fails it there and is
-// written as '?' here). 0, or -1 (WEOF) when the output fails. Tests may
-// install PutWideLineHandler to see the lines.
+// written as '?' on the host; on Windows the runtime's _putws itself).
+// 0, or -1 (WEOF) when the output fails. Tests may install
+// PutWideLineHandler to see the lines.
 int Crt_Put_Wide_Line(char16_t const * text);
 extern int (*PutWideLineHandler)(char16_t const * text);
 

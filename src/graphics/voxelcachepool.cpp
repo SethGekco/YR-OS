@@ -70,9 +70,11 @@ std::vector<unsigned char> & RowBuffer()
 	return buffer;
 }
 
-// The executable's 12-byte header goes right at the cursor; the wider
-// header here is put on its own alignment (up to 7 bytes more a picture).
-constexpr int HeaderAlignment = static_cast<int>(alignof(VoxelCacheStruct));
+// The executable's 12-byte header goes right at the cursor, unaligned, and
+// so does the 32-bit build's (the same 12 bytes, read unaligned as the
+// executable reads them). Modelling: the 64-bit build's wider header is
+// put on its own alignment (up to 7 bytes more a picture).
+constexpr int HeaderAlignment = sizeof(VoxelCacheStruct) == 0xC ? 1 : static_cast<int>(alignof(VoxelCacheStruct));
 
 } // namespace
 

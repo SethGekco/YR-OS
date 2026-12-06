@@ -4,6 +4,8 @@
 // (wol/sinkservers.cpp, wave 24w, fork S) bring with them.
 #include <cstdint>
 
+#include "platform/systemcall.h"
+
 class IPXAddressClass;
 
 // (?) One connection of the TCP connection table INETMIB1.DLL lists, as
@@ -68,11 +70,13 @@ struct SnmpOid
 	unsigned * Ids = nullptr; // +0x04 ids
 };
 
-using SnmpExtensionInitProc = int (*)(unsigned uptime, void ** trapEvent, SnmpOid * region);
-using SnmpExtensionQueryProc = int (*)(unsigned char request, SnmpVarBindList * binds, int * errorStatus,
-	int * errorIndex);
-using SnmpUtilMemAllocProc = void * (*)(unsigned size);
-using SnmpUtilMemFreeProc = void (*)(void * memory);
+// The exports as GetProcAddress gives them (__stdcall on 32-bit Windows:
+// platform/systemcall.h).
+using SnmpExtensionInitProc = int (OPENYR_SYSTEM_CALL *)(unsigned uptime, void ** trapEvent, SnmpOid * region);
+using SnmpExtensionQueryProc = int (OPENYR_SYSTEM_CALL *)(unsigned char request, SnmpVarBindList * binds,
+	int * errorStatus, int * errorIndex);
+using SnmpUtilMemAllocProc = void * (OPENYR_SYSTEM_CALL *)(unsigned size);
+using SnmpUtilMemFreeProc = void (OPENYR_SYSTEM_CALL *)(void * memory);
 
 // (?) The four functions Find_Local_Address looks up (GetProcAddress of
 // INETMIB1.DLL's SnmpExtensionInit and SnmpExtensionQuery, SNMPAPI.DLL's

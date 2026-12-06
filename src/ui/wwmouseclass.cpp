@@ -365,7 +365,7 @@ void WWMouseClass::StartMouseThread()
 	MouseThreadRunning = 1;
 	if (Platform::Thread_SetPriority(thread.ThreadHandle, 0xF) == 0) { // 0x7E11FC; THREAD_PRIORITY_TIME_CRITICAL
 		char text[0x400];
-		Platform::Format_Message(Platform::Last_Error(), text, sizeof(text)); // 0x7E11C8, 0x7E1200
+		Platform::Format_Message(Platform::Last_Error(), text, sizeof(text)); // 0x7E1204, 0x7E1200
 		Debug::Log("Unable to change the priority of the mouse thread - %s\n", text); // 0x84E5A4
 		// The thread is asked nothing: it is waited for until it says it
 		// stopped (it only does once IsInactive is set), then for five

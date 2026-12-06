@@ -107,20 +107,22 @@ int QueryAnswerFrom = 1000; // the query refuses from this call on
 int Queries = 0;
 std::vector<std::vector<unsigned>> FirstNames;
 
-void * Mem_Alloc(unsigned size)
+// The exports are __stdcall on 32-bit Windows (platform/systemcall.h),
+// the stand-ins too.
+void * OPENYR_SYSTEM_CALL Mem_Alloc(unsigned size)
 {
 	++Allocs;
 	AllocSizes.push_back(size);
 	return std::calloc(1, size);
 }
 
-void Mem_Free(void * memory)
+void OPENYR_SYSTEM_CALL Mem_Free(void * memory)
 {
 	MemFrees.push_back(memory);
 	std::free(memory);
 }
 
-int Extension_Init(unsigned uptime, void ** trap, WOL::SnmpOid * region)
+int OPENYR_SYSTEM_CALL Extension_Init(unsigned uptime, void ** trap, WOL::SnmpOid * region)
 {
 	InitUptime = uptime;
 	*trap = nullptr;
@@ -141,7 +143,7 @@ unsigned NextIds[10];
 unsigned EndIds[9] = {1, 3, 6, 1, 2, 1, 6, 14, 0};
 unsigned char Stream[4];
 
-int Extension_Query(unsigned char request, WOL::SnmpVarBindList * binds, int * status, int * index)
+int OPENYR_SYSTEM_CALL Extension_Query(unsigned char request, WOL::SnmpVarBindList * binds, int * status, int * index)
 {
 	WOL::SnmpVarBind & bind = binds->List[0];
 	if (Queries == 0) {

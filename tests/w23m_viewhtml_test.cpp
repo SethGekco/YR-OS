@@ -64,9 +64,16 @@ std::string Application;
 std::string Command;
 void * StartAnswer = &Starts;
 
-void * Start(char const * application, char const * commandLine)
+unsigned StartFlags = 99;
+bool StartOwnInfo = true;
+bool StartThreadAsked = true;
+
+void * Start(char const * application, char const * commandLine, unsigned flags, bool ownStartupInfo, void ** thread)
 {
 	++Starts;
+	StartFlags = flags;
+	StartOwnInfo = ownStartupInfo;
+	StartThreadAsked = thread != nullptr;
 	Application = application;
 	Command = commandLine;
 	return StartAnswer;
@@ -102,11 +109,19 @@ int main()
 
 	Check("opened", View_Html_External("http://example.test/page"));
 	std::string const tmp = FoundFile.size() > 5 ? FoundFile.substr(0, FoundFile.size() - 5) + ".tmp" : "";
-	Check("the file: <dir>/WWS<n>.html with the title", Finds == 1 && FoundFile.rfind("./WWS", 0) == 0
+#ifdef _WIN32
+	// GetTempFileNameA joins the directory with a backslash.
+	char const * const tempStart = ".\\WWS";
+#else
+	char const * const tempStart = "./WWS";
+#endif
+	Check("the file: <dir>/WWS<n>.html with the title", Finds == 1 && FoundFile.rfind(tempStart, 0) == 0
 		&& FoundFile.size() > 5 && FoundFile.compare(FoundFile.size() - 5, 5, ".html") == 0
 		&& FoundContents == "<title>ViewHTML</title>");
 	Check("the browser started with [open] and the url", Starts == 1 && Application == "browser.exe"
 		&& Command == "[open] http://example.test/page");
+	Check("no flags, a zeroed start-up information, no thread handle asked", StartFlags == 0 && !StartOwnInfo
+		&& !StartThreadAsked);
 	Check("the .html deleted, the .tmp left", !Exists(FoundFile.c_str()) && Exists(tmp.c_str()));
 	std::remove(tmp.c_str());
 

@@ -5,9 +5,11 @@
 // sound system's index (AudioIDXData::Create) calls to ask whether its
 // path is a directory. Of WIN32_FIND_DATAA the attributes, the times
 // (since wave 22a: the load and save dialog's list reads them), the size
-// and the names are declared. A test installs handlers; without them the
-// pattern is taken as a literal path of the host (no wildcards;
-// backslashes count as separators): one match when it exists, a
+// and the names are declared. A test installs handlers; without them, on
+// Windows the real calls (wildcards, every match, short names: what the
+// host stand-in cannot give); on the host the pattern is taken as a
+// literal path (no wildcards; backslashes count as separators): one match
+// when it exists, a
 // directory's attributes FILE_ATTRIBUTE_DIRECTORY, a file's
 // FILE_ATTRIBUTE_NORMAL, its last write time (each time the host's
 // modification time) and size.

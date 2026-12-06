@@ -3,6 +3,12 @@
 // Platform shim, not a conversion: stands in for the two Win32 calls the
 // key-state code imports. There is no keyboard and no mouse driver here,
 // so each call answers what the tests (or, later, the platform layer) set.
+// Wave 28b: on Windows (_WIN32) the system's key states, button swap,
+// keyboard layout and key names answer (the host's are stand-ins: no key
+// down, no layout). Modelling: a nonzero state a test sets in
+// Keyboard_AsyncStates, Keyboard_SyncStates or Keyboard_SwapButtons
+// answers first there, as a handler would; the game never sets one. A
+// handler still answers first.
 namespace Platform {
 
 // GetAsyncKeyState(int): the state word of virtual key `key` (bit 15: the

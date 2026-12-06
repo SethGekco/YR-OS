@@ -4,6 +4,14 @@
 // code imports. There is no system cursor, no window capture and only one
 // thread here, so each call keeps the state the game could observe and
 // counts what it was asked, for the tests.
+// Wave 28b: on Windows (_WIN32) ShowCursor, GetCapture, SetCapture and
+// ReleaseCapture are the real calls, the counts kept as here
+// (Mouse_CursorDisplayCount the count the system answered). Modelling: a
+// count a test writes into Mouse_CursorDisplayCount stands for the system
+// from then on, and a capture window that is no window of the system
+// answers as stored, as a handler would. Mouse_Lock and Mouse_Unlock stay
+// counters everywhere: they do not carry the mouse mutex's handle
+// (0xB78168, WWMouseClass::MutexHandle).
 namespace Platform {
 
 // ShowCursor(BOOL): the system cursor's display count goes up (show) or

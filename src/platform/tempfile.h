@@ -2,8 +2,9 @@
 
 // Platform shim, not a conversion (wave 23b, middle range): the KERNEL32
 // calls with which View_Html_External (ui/viewhtml.h) makes a temporary
-// file. A test installs handlers; without them the host's temporary
-// directory stands in for Windows' own.
+// file. A test installs handlers; without them, on Windows the real calls
+// (as below with Windows' own directory and names "<prefix><hex>.TMP");
+// on the host its temporary directory stands in for Windows' own.
 //   GetWindowsDirectoryA (0x7E10E8): the directory into `buffer` (`size`
 //   bytes); its length, 0 on failure. Without a handler the host's
 //   temporary directory (TMPDIR, else /tmp).
