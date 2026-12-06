@@ -8725,7 +8725,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x58eea0	105	MapRegionClass::Mark_Interior() (?)	verified	src/mapseed/mapregionclass.cpp	1	0x58d1c0	
 0x58ef10	421	RMG::ConnectRegions() (?)	verified	src/mapseed/rmgconnect.cpp	11	0x4a8bf0 0x5657a0 0x578290 0x578350 0x579010 0x58c070 0x58c800 0x58f0c0 0x5905d0 0x5ac370 0x7c8b3d	
 0x58f0c0	511	MapRegionClass::FindNeighbours() (?)	verified	src/mapseed/rmgconnect.cpp	3	0x477be0 0x58d410 0x7c8b3d	
-0x58f2c0	4095	MapRegionClass::Bridge(MapRegionClass *, MapRegionClass *) (?)	converted	src/mapseed/rmgconnect.cpp	12	0x42d470 0x4863d0 0x50e470 0x5657a0 0x578460 0x5902c0 0x5904b0 0x5a6c10 0x5a7250 0x5a7440 0x65c780 0x7c5f00	
+0x58f2c0	4095	MapRegionClass::Bridge(MapRegionClass *, MapRegionClass *) (?)	verified	src/mapseed/rmgconnect.cpp	12	0x42d470 0x4863d0 0x50e470 0x5657a0 0x578460 0x5902c0 0x5904b0 0x5a6c10 0x5a7250 0x5a7440 0x65c780 0x7c5f00	
 0x5902c0	490	RMG::CanBuildOn(RectangleStruct const *) (?)	verified	src/mapseed/rmgconnect.cpp	3	0x486380 0x4865d0 0x5657a0	
 0x5904b0	276	RMG::PlaceRepairHut(RectangleStruct const *) (?)	verified	src/mapseed/rmgconnect.cpp	6	0x43b740 0x45e7b0 0x486380 0x502d30 0x5117d0 0x5657a0	
 0x5905d0	920	MapRegionClass::Connect() (?)	verified	src/mapseed/rmgconnect.cpp	6	0x578460 0x58d410 0x58f2c0 0x590970 0x65c780 0x7c5f00	
@@ -9378,11 +9378,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x5bec80	18	FUN_005bec80	verified	src/game/initialvalues.h	0		
 0x5beca0	26	FUN_005beca0	verified	src/game/initialvalues.h	0		
 0x5becc0	84	Game::Mirror_Table(unsigned char *) (?)	verified	src/movie/movie.cpp	0		
-0x5bed20	25	Game::PlayMovie(char const *, int, char, char, char) (?)	converted	src/movie/movie.cpp	1	0x5bed40	
+0x5bed20	25	Game::PlayMovie(char const *, int, char, char, char) (?)	verified	src/movie/movie.cpp	1	0x5bed40	
 0x5bed40	1083	Game::PlayMovie(const char*, int, char, char, char, char)	verified	src/movie/movie.cpp	29	0x4068e0 0x406ea0 0x406ec0 0x407170 0x408200 0x408230 0x408270 0x4082f0 0x4083d0 0x40a7c0 0x40a850 0x432690 0x432700 0x432c70 0x4f42f0 0x4f4780 0x54f720 0x5bfaa0 0x5bff00 0x5bff60 0x5c01f0 0x5c0640 0x7535b0 0x753620 0x759f70 0x759f80 0x7c5f00 0x7c8b3d 0x7c8d20	
-0x5bf180	222	Game::PlayMovieInHidden(char const *) (?)	converted	src/movie/movie.cpp	11	0x407170 0x408200 0x408230 0x408270 0x4082f0 0x4083d0 0x4f4780 0x54f720 0x5c07d0 0x7535b0 0x753620	
+0x5bf180	222	Game::PlayMovieInHidden(char const *) (?)	verified	src/movie/movie.cpp	11	0x407170 0x408200 0x408230 0x408270 0x4082f0 0x4083d0 0x4f4780 0x54f720 0x5c07d0 0x7535b0 0x753620	
 0x5bf260	69	Game::PlayMovieByIndex(int, int, char, char, char) (?)	verified	src/movie/movie.cpp	1	0x5bed40	
-0x5bf2b0	163	Game::PlayMovieInSidebar(char const *, bool) (?)	converted	src/movie/movie.cpp	1	0x5c07d0	
+0x5bf2b0	163	Game::PlayMovieInSidebar(char const *, bool) (?)	verified	src/movie/movie.cpp	1	0x5c07d0	
 0x5bf360	36	Game::ShowSubtitleLine(SubTitle const *) (?)	verified	src/movie/movie.cpp	1	0x5d3ba0	
 0x5bf390	189	Game::PlayMovieInSidebar(int, bool) (?)	verified	src/movie/movie.cpp	1	0x5c07d0	
 0x5bf450	168	Game::StopInGameMovies() (?)	verified	src/movie/movie.cpp	6	0x407170 0x408230 0x4082f0 0x4083d0 0x753620 0x7c8b3d	
@@ -9406,10 +9406,10 @@ address	size	name	status	file	callee_count	callees	seam
 0x5bf7b0	26	FUN_005bf7b0	verified	src/game/initialvalues.h	0		
 0x5bf7d0	61	MovieInfo::Array initializer (?)	verified	src/movie/movie.cpp	1	0x7c978a	
 0x5bf810	59	MovieInfo::Array exit routine (?)	verified	src/movie/movie.cpp	1	0x7c8b3d	
-0x5bf850	93	VQAPlayer::LockTarget() (?)	converted	src/movie/vqaplayer.cpp	1	0x759eb0	
-0x5bf8b0	13	VQAPlayer::UnlockTarget() (?)	converted	src/movie/vqaplayer.cpp	0		
-0x5bf8c0	135	VQAPlayer::BlitFrame() (?)	converted	src/movie/vqaplayer.cpp	1	0x75a810	
-0x5bf950	329	VQAPlayer::FlipFrame() (?)	converted	src/movie/vqaplayer.cpp	1	0x75a810	
+0x5bf850	93	VQAPlayer::LockTarget() (?)	verified	src/movie/vqaplayer.cpp	1	0x759eb0	
+0x5bf8b0	13	VQAPlayer::UnlockTarget() (?)	verified	src/movie/vqaplayer.cpp	0		
+0x5bf8c0	135	VQAPlayer::BlitFrame() (?)	verified	src/movie/vqaplayer.cpp	1	0x75a810	
+0x5bf950	329	VQAPlayer::FlipFrame() (?)	verified	src/movie/vqaplayer.cpp	1	0x75a810	
 0x5bfaa0	1107	VQAPlayer::Create(const char *, Surface *, RectangleStruct, RectangleStruct, int, char) (?)	verified	src/movie/vqaplayer.cpp	19	0x407000 0x421b60 0x431b80 0x43ae50 0x4739f0 0x4bbc90 0x5c01f0 0x6c99d0 0x759260 0x7597a0 0x759830 0x759ea0 0x759eb0 0x759f20 0x759f70 0x759f80 0x75a7d0 0x75a810 0x7c8b3d	
 0x5bff00	84	VQAPlayer::Free(VQAPlayer *) (?)	verified	src/movie/vqaplayer.cpp	4	0x6c9ae0 0x759510 0x759e60 0x7c8b3d	
 0x5bff60	274	VQAPlayer::Play(bool, int, bool) (?)	verified	src/movie/vqaplayer.cpp	7	0x720b20 0x759850 0x759880 0x7598d0 0x759940 0x759e80 0x75a810	
@@ -10444,7 +10444,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5e9db0	78	NetShare::TeamComboChanged(HWND, int) (?)	verified	src/ui/netshare.cpp	4	0x4e59a0 0x4e5ed0 0x4e6030 0x697020	
 0x5e9e00	97	NetShare::TeamCombosChanged(HWND) (?)	verified	src/ui/netshare.cpp	5	0x4e5940 0x4e59a0 0x4e5ed0 0x4e6030 0x697020	
 0x5e9e70	593	NetShare::EnableRow(HWND, int, bool) (?)	verified	src/ui/netshare.cpp	11	0x4e37d0 0x4e3f70 0x4e41d0 0x4e49a0 0x4e4e60 0x4e5480 0x4e5940 0x4e5ed0 0x5e6520 0x77d940 0x77d970	
-0x5ea0d0	172	NetShare::Enable_Name_Combos(HWND, int) (?)	converted	src/ui/netshare.cpp	1	0x5e9e70	
+0x5ea0d0	172	NetShare::Enable_Name_Combos(HWND, int) (?)	verified	src/ui/netshare.cpp	1	0x5e9e70	
 0x5ea180	285	NetShare::Enable_Name_Row(HWND, int) (?)	verified	src/lobby/lobbyguest.cpp	1	0x5e9e70	
 0x5ea2a0	313	NetShare::ShowAcceptMarks(HWND) (?)	verified	src/ui/netshare.cpp	3	0x603d30 0x6ba140 0x7ca5d3	
 0x5ea3e0	1277	NetShare::RefreshRows(HWND, bool) (?)	verified	src/ui/netshare.cpp	32	0x4e3320 0x4e3560 0x4e37d0 0x4e3f70 0x4e41d0 0x4e49a0 0x4e4e60 0x4e5480 0x4e5940 0x4e5ed0 0x5e8d40 0x5e8dc0 0x5e93f0 0x5ea8e0 0x5ea920 0x5ea9b0 0x5eaa10 0x5eaa70 0x5eaad0 0x5eab30 0x5eac00 0x5eacd0 0x5eada0 0x5eae40 0x5eaee0 0x5eb060 0x603d30 0x6ba140 0x7a0e50 0x7c8ef4 0x7ca489 0x7ca5d3	
@@ -10468,11 +10468,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x5ebdd0	225	NetShare::Change_Row_Count(HWND, int, int, MPGameModeClass *) (?)	verified	src/ui/netsharerows.cpp	5	0x5eb7b0 0x5eba00 0x5ebc00 0x77d940 0x77d970	
 0x5ebec0	361	NetShare::Open_Rows(HWND, int, int) (?)	verified	src/lobby/lobbyrows.cpp	6	0x5dafe0 0x5e32d0 0x5eb7b0 0x5ec9f0 0x77d940 0x77d970	
 0x5ec030	607	NetShare::Settle_Observer_Rows(HWND) (?)	verified	src/lobby/lobbyrows.cpp	9	0x4e37d0 0x5dafe0 0x5e32d0 0x5e6520 0x5e9b60 0x5eba00 0x5ec9f0 0x77d940 0x77d970	
-0x5ec290	266	NetShare::Reset_Rows_From(HWND, int) (?)	converted	src/lobby/lobbyrows.cpp	7	0x5dafe0 0x5e32d0 0x5ebc00 0x5ec9f0 0x77d940 0x77d970 0x785360	
+0x5ec290	266	NetShare::Reset_Rows_From(HWND, int) (?)	verified	src/lobby/lobbyrows.cpp	7	0x5dafe0 0x5e32d0 0x5ebc00 0x5ec9f0 0x77d940 0x77d970 0x785360	
 0x5ec3a0	1247	NetShare::Fit_Rows_To_Map(HWND, int, int) (?)	verified	src/lobby/lobbyrows.cpp	29	0x4068e0 0x4e37d0 0x4e3b00 0x4e3f70 0x4e41d0 0x4e4770 0x4e49a0 0x5dafe0 0x5e32d0 0x5e3720 0x5e6520 0x5ebc00 0x5ebec0 0x5ec030 0x5ec9f0 0x5edef0 0x77d940 0x77d970 0x785360 0x7b46f0 0x7b66c0 0x7b66d0 0x7b6760 0x7b6880 0x7b68e0 0x7b7100 0x7b7ed0 0x7b7f90 0x7c8ef4	
 0x5ec880	357	NetShare::RowsInUse(HWND, int, bool, bool) (?)	verified	src/ui/netshare.cpp	1	0x696f10	
 0x5ec9f0	2168	NetShare::Row_Node_Changed(HWND, int, NodeNameType *, int) (?)	verified	src/lobby/lobbyrows.cpp	23	0x4e37d0 0x4e3a00 0x4e3b00 0x4e41d0 0x4e4770 0x4e49a0 0x4e4e60 0x4e50c0 0x4e5260 0x4e5940 0x4e5b60 0x5daf30 0x5dafe0 0x5db600 0x5e2700 0x5e32d0 0x5e9e70 0x5ee510 0x734e60 0x77db90 0x785360 0x78f000 0x7a28b0	
-0x5ed270	244	NetShare::Set_Row_Kind(HWND, int, int) (?)	converted	src/lobby/lobbyrows.cpp	1	0x5ec9f0	
+0x5ed270	244	NetShare::Set_Row_Kind(HWND, int, int) (?)	verified	src/lobby/lobbyrows.cpp	1	0x5ec9f0	
 0x5ed370	136	NetShare::Show_Map_Preview(HWND) (?)	verified	src/lobby/lobbyguest.cpp	6	0x5e74e0 0x6406e0 0x6406f0 0x641db0 0x69adf0 0x7c8b3d	
 0x5ed400	409	NetShare::Collect_Session_Options(HWND, SessionOptionsClass *) (?)	verified	src/lobby/lobbyrows.cpp	4	0x4e37d0 0x4e4170 0x4e41d0 0x4e4e20	
 0x5ed5a0	1882	NetShare::Apply_Session_Options(HWND, SessionOptionsClass *) (?)	verified	src/lobby/lobbyrows.cpp	34	0x4e37d0 0x4e3f70 0x4e41d0 0x4e4230 0x4e49a0 0x4e4c20 0x4e4e20 0x4e4e60 0x4e4ec0 0x4e5480 0x4e5700 0x4e5900 0x4e5940 0x4e59a0 0x4e5ed0 0x4e6030 0x58b7d0 0x58bb30 0x5d5e10 0x5d5ed0 0x5d5f30 0x5d63e0 0x5e7bf0 0x5e9b60 0x5ec9f0 0x696f20 0x696f50 0x696fc0 0x696ff0 0x697020 0x69adf0 0x69b7e0 0x77d940 0x77d970	
@@ -14760,7 +14760,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6d7840	954	TacticalClass::DrawPixelEffects(RectangleStruct const *, RectangleStruct const *) (?)	verified	src/tactical/tacticalrender.cpp	12	0x47ff80 0x485020 0x487950 0x55af60 0x5657a0 0x568300 0x5afb80 0x631d40 0x631e30 0x631e50 0x631ee0 0x7c5f00	
 0x6d7c00	785	TacticalClass::DrawTileExtrasIn(RectangleStruct const *, RectangleStruct const *) (?)	verified	src/tactical/tacticalrender.cpp	11	0x41c230 0x42d470 0x437090 0x43a0b0 0x4802a0 0x565730 0x5657a0 0x568300 0x5afb80 0x6d2140 0x7c5f00	
 0x6d7f20	824	TacticalClass::DrawTilesAround(CellStruct const *, RectangleStruct const *) (?)	verified	src/tactical/tacticalrender.cpp	6	0x480350 0x5657a0 0x568300 0x6d1eb0 0x6d1f10 0x6d20e0	
-0x6d8260	619	TacticalClass::DrawTileExtrasClamped(RectangleStruct const *, RectangleStruct const *) (?)	converted	src/tactical/tacticalrender.cpp	8	0x4802a0 0x565730 0x5657a0 0x568300 0x5afb80 0x6d1f10 0x6dc4c0 0x7c5f00	
+0x6d8260	619	TacticalClass::DrawTileExtrasClamped(RectangleStruct const *, RectangleStruct const *) (?)	verified	src/tactical/tacticalrender.cpp	8	0x4802a0 0x565730 0x5657a0 0x568300 0x5afb80 0x6d1f10 0x6dc4c0 0x7c5f00	
 0x6d84d0	89	TacticalClass::ClampedTacticalPos(Point2D *, Point2D const *) const (?)	verified	src/tactical/tacticalgaps.cpp	1	0x6d8640	
 0x6d8530	254	TacticalClass::ScrollBy(int, int) (?)	verified	src/tactical/tacticalposition.cpp	1	0x7c978a	
 0x6d8630	1	TacticalClass::ScrollBy steps exit routine (?)	verified	src/tactical/tacticalposition.cpp	0		
@@ -17394,7 +17394,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7598d0	47	VQAClass::GoToFrame(int) (?)	verified	src/movie/vqaclass.cpp	1	0x7c30d0	
 0x759900	57	VQAClass::RestoreFrame() (?)	verified	src/movie/vqaclass.cpp	1	0x7c30d0	
 0x759940	638	VQAClass::Play(int, bool)	verified	src/movie/vqaclass.cpp	14	0x4068e0 0x4a4780 0x53e730 0x53e770 0x54f000 0x54f050 0x6c9c60 0x748220 0x75a810 0x7c2d00 0x7c3230 0x7c3690 0x7c3710 0x7c3990	
-0x759bc0	101	VQAClass::PlayTo(int) (?)	converted	src/movie/vqaclass.cpp	2	0x759940 0x7c30d0	
+0x759bc0	101	VQAClass::PlayTo(int) (?)	verified	src/movie/vqaclass.cpp	2	0x759940 0x7c30d0	
 0x759c30	473	VQAClass::AdvanceFrame(char *)	verified	src/movie/vqaclass.cpp	9	0x4068e0 0x4a4780 0x6c9c60 0x748220 0x7c2d00 0x7c3230 0x7c3690 0x7c3710 0x7c3990	
 0x759e10	50	VQAClass::Pause() (?)	verified	src/movie/vqaclass.cpp	1	0x7c2d00	
 0x759e50	8	VQAClass::Unpause() (?)	verified	src/movie/vqaclass.cpp	0		
@@ -18271,7 +18271,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7773a0	26	FUN_007773a0	verified	src/game/initialvalues.h	0		
 0x7773c0	85	MainWindow::Focus_Loss() (?)	verified	src/shell/mainwindow.cpp	3	0x4068e0 0x407020 0x5bf500	
 0x777420	412	MainWindow::Focus_Restore() (?)	verified	src/shell/mainwindow.cpp	6	0x4068e0 0x407040 0x4bb000 0x4f42f0 0x5bf500 0x775b10	
-0x7775c0	1213	MainWindow::Main_Window_Procedure(HWND, unsigned, WPARAM, LPARAM)	converted	src/shell/mainwindow.cpp	17	0x4068e0 0x407020 0x4f4780 0x533f50 0x54f790 0x5bf500 0x5c0980 0x5c09a0 0x6930a0 0x6a70e0 0x724000 0x774070 0x776d80 0x777420 0x778030 0x7b8960 0x7ca405	
+0x7775c0	1213	MainWindow::Main_Window_Procedure(HWND, unsigned, WPARAM, LPARAM)	verified	src/shell/mainwindow.cpp	17	0x4068e0 0x407020 0x4f4780 0x533f50 0x54f790 0x5bf500 0x5c0980 0x5c09a0 0x6930a0 0x6a70e0 0x724000 0x774070 0x776d80 0x777420 0x778030 0x7b8960 0x7ca405	
 0x777ac0	109	BuildInfo::Date(char *, int) (?)	verified	src/game/buildinfo.cpp	1	0x7c8ef4	
 0x777b30	27	BuildInfo::Number_Text(char *, int) (?)	verified	src/game/buildinfo.cpp	1	0x7c8ef4	
 0x777b50	6	BuildInfo::Number_Value() (?)	verified	src/game/buildinfo.cpp	0		

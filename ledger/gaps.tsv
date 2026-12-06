@@ -276,7 +276,7 @@ start	end	bytes	after	name	status
 0x76101b	0x7610a0	122	0x760f50	WaveClass::Update()	verified
 0x7697bf	0x7697c0	1	0x769550	WorldDominationTour::Write_Map_Targets(Wstring const &, Wstring const &) (?)	verified
 0x776f6e	0x776f70	2	0x776f40	OSVersionClass::Name() const (?)	verified
-0x777a7d	0x777ac0	48	0x7775c0	MainWindow::Main_Window_Procedure(HWND, unsigned, WPARAM, LPARAM)	converted
+0x777a7d	0x777ac0	48	0x7775c0	MainWindow::Main_Window_Procedure(HWND, unsigned, WPARAM, LPARAM)	verified
 0x778103	0x778120	24	0x778030	OwnerDraw::ServiceIMEMessage(HWND, UINT, WPARAM, LPARAM)	verified
 0x77b5f9	0x77b690	137	0x77b2a0	WOL::Main(bool) (?)	verified
 0x783b57	0x783b80	40	0x783a90	WOL::Rank_Digit_Picture(unsigned) (?)	verified
