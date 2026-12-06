@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "platform/systemcall.h"
 #include "session/wol.h"
 
 // The online service's event sinks (wave 20a, WOL pass): the objects the
@@ -9,9 +10,11 @@
 // tell it what happened. Each is an ATL object (ATL::CComObject<T>, RTTI
 // names): the IUnknown slots are the CComObject's, the events the sink
 // class's. The interfaces' slot order and parameter names are YRpp's
-// (WOLAPIInterfaces.h); the methods are __stdcall in the executable, the
-// HRESULTs 32-bit: `long` answers here, the `res` parameters `int` (so
-// that a failure is negative on the host as in the game). An event slot
+// (WOLAPIInterfaces.h); the methods are __stdcall in the executable and
+// here (OPENYR_SYSTEM_CALL: the library calls them as binary COM on
+// 32-bit Windows), the HRESULTs 32-bit: `long` answers here, the `res`
+// parameters `int` (so that a failure is negative on the host as in the
+// game). An event slot
 // not converted yet is pure (`= 0`); the tests' sinks (tests/w20w_sinks.h)
 // fill them.
 namespace WOL {
@@ -79,54 +82,54 @@ extern int SinkModuleLocks; // 0xB7649C
 // The chat object's events (WOLAPI's IChatEvent): slot 3 + their order.
 struct IChatEvent
 {
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
-	virtual unsigned long AddRef() = 0;                                       // +0x04
-	virtual unsigned long Release() = 0;                                      // +0x08
-	virtual long OnServerList(int res, TServer * servers) = 0;                // +0x0C
-	virtual long OnUpdateList(int res, TUpdate * updates) = 0;                // +0x10
-	virtual long OnServerError(int res, char * ircmsg) = 0;                   // +0x14
-	virtual long OnConnection(int res, char * motd) = 0;                      // +0x18
-	virtual long OnMessageOfTheDay(int res, char * motd) = 0;                 // +0x1C
-	virtual long OnChannelList(int res, TChannel * channels) = 0;             // +0x20
-	virtual long OnChannelCreate(int res, TChannel * Channel) = 0;            // +0x24
-	virtual long OnChannelJoin(int res, TChannel * Channel, TUser * User) = 0; // +0x28
-	virtual long OnChannelLeave(int res, TChannel * Channel, TUser * User) = 0; // +0x2C
-	virtual long OnChannelTopic(int res, TChannel * Channel, char * topic) = 0; // +0x30
-	virtual long OnPrivateAction(int res, TUser * User, char * action) = 0;   // +0x34
-	virtual long OnPublicAction(int res, TChannel * Channel, TUser * User, char * action) = 0; // +0x38
-	virtual long OnUserList(int res, TChannel * Channel, TUser * users) = 0;  // +0x3C
-	virtual long OnPublicMessage(int res, TChannel * Channel, TUser * User, char * message) = 0; // +0x40
-	virtual long OnPrivateMessage(int res, TUser * User, char * message) = 0; // +0x44
-	virtual long OnSystemMessage(int res, char * message) = 0;                // +0x48
-	virtual long OnNetStatus(int res) = 0;                                    // +0x4C
-	virtual long OnLogout(int status, TUser * User) = 0;                      // +0x50
-	virtual long OnPrivateGameOptions(int res, TUser * User, char * options) = 0; // +0x54
-	virtual long OnPublicGameOptions(int res, TChannel * Channel, TUser * User, char * options) = 0; // +0x58
-	virtual long OnGameStart(int res, TChannel * Channel, TUser * users, int gameid) = 0; // +0x5C
-	virtual long OnUserKick(int res, TChannel * Channel, TUser * kicked, TUser * kicker) = 0; // +0x60
-	virtual long OnUserIP(int res, TUser * User) = 0;                         // +0x64
-	virtual long OnFind(int res, TChannel * chan) = 0;                        // +0x68
-	virtual long OnPageSend(int res) = 0;                                     // +0x6C
-	virtual long OnPaged(int res, TUser * User, char * message) = 0;          // +0x70
-	virtual long OnServerBannedYou(int res, int bannedTill) = 0;              // +0x74
-	virtual long OnUserFlags(int res, char * name, unsigned flags, unsigned mask) = 0; // +0x78
-	virtual long OnChannelBan(int res, char * name, int banned) = 0;          // +0x7C
-	virtual long OnSquadInfo(int res, unsigned id, TSquad * Squad) = 0;       // +0x80
-	virtual long OnUserLocale(int res, TUser * users) = 0;                    // +0x84
-	virtual long OnUserTeam(int res, TUser * users) = 0;                      // +0x88
-	virtual long OnSetLocale(int res, int newlocale) = 0;                     // +0x8C  an ELocale
-	virtual long OnSetTeam(int res, int newteam) = 0;                         // +0x90
-	virtual long OnBuddyList(int res, TUser * buddy_list) = 0;                // +0x94
-	virtual long OnBuddyAdd(int res, TUser * buddy_added) = 0;                // +0x98
-	virtual long OnBuddyDelete(int res, TUser * buddy_deleted) = 0;           // +0x9C
-	virtual long OnPublicUnicodeMessage(int res, TChannel * Channel, TUser * User, WideChar * message) = 0; // +0xA0
-	virtual long OnPrivateUnicodeMessage(int res, TUser * User, WideChar * message) = 0; // +0xA4
-	virtual long OnPrivateUnicodeAction(int res, TUser * User, WideChar * action) = 0;  // +0xA8
-	virtual long OnPublicUnicodeAction(int res, TChannel * Channel, TUser * User, WideChar * action) = 0; // +0xAC
-	virtual long OnPagedUnicode(int res, TUser * User, WideChar * message) = 0; // +0xB0
-	virtual long OnServerTime(int res, int stime) = 0;                        // +0xB4
-	virtual long OnInsiderStatus(int res, TUser * users) = 0;                 // +0xB8
-	virtual long OnSetLocalIP(int res, char * message) = 0;                   // +0xBC
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                       // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                      // +0x08
+	virtual long OPENYR_SYSTEM_CALL OnServerList(int res, TServer * servers) = 0;                // +0x0C
+	virtual long OPENYR_SYSTEM_CALL OnUpdateList(int res, TUpdate * updates) = 0;                // +0x10
+	virtual long OPENYR_SYSTEM_CALL OnServerError(int res, char * ircmsg) = 0;                   // +0x14
+	virtual long OPENYR_SYSTEM_CALL OnConnection(int res, char * motd) = 0;                      // +0x18
+	virtual long OPENYR_SYSTEM_CALL OnMessageOfTheDay(int res, char * motd) = 0;                 // +0x1C
+	virtual long OPENYR_SYSTEM_CALL OnChannelList(int res, TChannel * channels) = 0;             // +0x20
+	virtual long OPENYR_SYSTEM_CALL OnChannelCreate(int res, TChannel * Channel) = 0;            // +0x24
+	virtual long OPENYR_SYSTEM_CALL OnChannelJoin(int res, TChannel * Channel, TUser * User) = 0; // +0x28
+	virtual long OPENYR_SYSTEM_CALL OnChannelLeave(int res, TChannel * Channel, TUser * User) = 0; // +0x2C
+	virtual long OPENYR_SYSTEM_CALL OnChannelTopic(int res, TChannel * Channel, char * topic) = 0; // +0x30
+	virtual long OPENYR_SYSTEM_CALL OnPrivateAction(int res, TUser * User, char * action) = 0;   // +0x34
+	virtual long OPENYR_SYSTEM_CALL OnPublicAction(int res, TChannel * Channel, TUser * User, char * action) = 0; // +0x38
+	virtual long OPENYR_SYSTEM_CALL OnUserList(int res, TChannel * Channel, TUser * users) = 0;  // +0x3C
+	virtual long OPENYR_SYSTEM_CALL OnPublicMessage(int res, TChannel * Channel, TUser * User, char * message) = 0; // +0x40
+	virtual long OPENYR_SYSTEM_CALL OnPrivateMessage(int res, TUser * User, char * message) = 0; // +0x44
+	virtual long OPENYR_SYSTEM_CALL OnSystemMessage(int res, char * message) = 0;                // +0x48
+	virtual long OPENYR_SYSTEM_CALL OnNetStatus(int res) = 0;                                    // +0x4C
+	virtual long OPENYR_SYSTEM_CALL OnLogout(int status, TUser * User) = 0;                      // +0x50
+	virtual long OPENYR_SYSTEM_CALL OnPrivateGameOptions(int res, TUser * User, char * options) = 0; // +0x54
+	virtual long OPENYR_SYSTEM_CALL OnPublicGameOptions(int res, TChannel * Channel, TUser * User, char * options) = 0; // +0x58
+	virtual long OPENYR_SYSTEM_CALL OnGameStart(int res, TChannel * Channel, TUser * users, int gameid) = 0; // +0x5C
+	virtual long OPENYR_SYSTEM_CALL OnUserKick(int res, TChannel * Channel, TUser * kicked, TUser * kicker) = 0; // +0x60
+	virtual long OPENYR_SYSTEM_CALL OnUserIP(int res, TUser * User) = 0;                         // +0x64
+	virtual long OPENYR_SYSTEM_CALL OnFind(int res, TChannel * chan) = 0;                        // +0x68
+	virtual long OPENYR_SYSTEM_CALL OnPageSend(int res) = 0;                                     // +0x6C
+	virtual long OPENYR_SYSTEM_CALL OnPaged(int res, TUser * User, char * message) = 0;          // +0x70
+	virtual long OPENYR_SYSTEM_CALL OnServerBannedYou(int res, int bannedTill) = 0;              // +0x74
+	virtual long OPENYR_SYSTEM_CALL OnUserFlags(int res, char * name, unsigned flags, unsigned mask) = 0; // +0x78
+	virtual long OPENYR_SYSTEM_CALL OnChannelBan(int res, char * name, int banned) = 0;          // +0x7C
+	virtual long OPENYR_SYSTEM_CALL OnSquadInfo(int res, unsigned id, TSquad * Squad) = 0;       // +0x80
+	virtual long OPENYR_SYSTEM_CALL OnUserLocale(int res, TUser * users) = 0;                    // +0x84
+	virtual long OPENYR_SYSTEM_CALL OnUserTeam(int res, TUser * users) = 0;                      // +0x88
+	virtual long OPENYR_SYSTEM_CALL OnSetLocale(int res, int newlocale) = 0;                     // +0x8C  an ELocale
+	virtual long OPENYR_SYSTEM_CALL OnSetTeam(int res, int newteam) = 0;                         // +0x90
+	virtual long OPENYR_SYSTEM_CALL OnBuddyList(int res, TUser * buddy_list) = 0;                // +0x94
+	virtual long OPENYR_SYSTEM_CALL OnBuddyAdd(int res, TUser * buddy_added) = 0;                // +0x98
+	virtual long OPENYR_SYSTEM_CALL OnBuddyDelete(int res, TUser * buddy_deleted) = 0;           // +0x9C
+	virtual long OPENYR_SYSTEM_CALL OnPublicUnicodeMessage(int res, TChannel * Channel, TUser * User, WideChar * message) = 0; // +0xA0
+	virtual long OPENYR_SYSTEM_CALL OnPrivateUnicodeMessage(int res, TUser * User, WideChar * message) = 0; // +0xA4
+	virtual long OPENYR_SYSTEM_CALL OnPrivateUnicodeAction(int res, TUser * User, WideChar * action) = 0;  // +0xA8
+	virtual long OPENYR_SYSTEM_CALL OnPublicUnicodeAction(int res, TChannel * Channel, TUser * User, WideChar * action) = 0; // +0xAC
+	virtual long OPENYR_SYSTEM_CALL OnPagedUnicode(int res, TUser * User, WideChar * message) = 0; // +0xB0
+	virtual long OPENYR_SYSTEM_CALL OnServerTime(int res, int stime) = 0;                        // +0xB4
+	virtual long OPENYR_SYSTEM_CALL OnInsiderStatus(int res, TUser * users) = 0;                 // +0xB8
+	virtual long OPENYR_SYSTEM_CALL OnSetLocalIP(int res, char * message) = 0;                   // +0xBC
 
 protected:
 	~IChatEvent() = default;
@@ -135,16 +138,16 @@ protected:
 // The net-util object's events (WOLAPI's INetUtilEvent).
 struct INetUtilEvent
 {
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
-	virtual unsigned long AddRef() = 0;                                       // +0x04
-	virtual unsigned long Release() = 0;                                      // +0x08
-	virtual long OnPing(int res, int time, unsigned ip, int handle) = 0;      // +0x0C
-	virtual long OnLadderList(int res, TLadder * list, int totalCount, int timeStamp, int keyRung) = 0; // +0x10
-	virtual long OnGameresSent(int res) = 0;                                  // +0x14
-	virtual long OnNewNick(int res, char * message, char * nick, char * pass) = 0; // +0x18
-	virtual long OnAgeCheck(int res, int years, int consent) = 0;             // +0x1C
-	virtual long OnWDTState(int res, unsigned char * state, int length) = 0;  // +0x20
-	virtual long OnHighscore(int res, THighscore * list, int totalCount, int timeStamp, int keyRung) = 0; // +0x24
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                       // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                      // +0x08
+	virtual long OPENYR_SYSTEM_CALL OnPing(int res, int time, unsigned ip, int handle) = 0;      // +0x0C
+	virtual long OPENYR_SYSTEM_CALL OnLadderList(int res, TLadder * list, int totalCount, int timeStamp, int keyRung) = 0; // +0x10
+	virtual long OPENYR_SYSTEM_CALL OnGameresSent(int res) = 0;                                  // +0x14
+	virtual long OPENYR_SYSTEM_CALL OnNewNick(int res, char * message, char * nick, char * pass) = 0; // +0x18
+	virtual long OPENYR_SYSTEM_CALL OnAgeCheck(int res, int years, int consent) = 0;             // +0x1C
+	virtual long OPENYR_SYSTEM_CALL OnWDTState(int res, unsigned char * state, int length) = 0;  // +0x20
+	virtual long OPENYR_SYSTEM_CALL OnHighscore(int res, THighscore * list, int totalCount, int timeStamp, int keyRung) = 0; // +0x24
 
 protected:
 	~INetUtilEvent() = default;
@@ -153,14 +156,14 @@ protected:
 // The download object's events (WOLAPI's IDownloadEvent).
 struct IDownloadEvent
 {
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
-	virtual unsigned long AddRef() = 0;                                       // +0x04
-	virtual unsigned long Release() = 0;                                      // +0x08
-	virtual long OnEnd() = 0;                                                 // +0x0C
-	virtual long OnError(int error) = 0;                                      // +0x10
-	virtual long OnProgressUpdate(int bytesread, int totalsize, int timetaken, int timeleft) = 0; // +0x14
-	virtual long OnQueryResume() = 0;                                         // +0x18
-	virtual long OnStatusUpdate(int status) = 0;                              // +0x1C
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                       // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                      // +0x08
+	virtual long OPENYR_SYSTEM_CALL OnEnd() = 0;                                                 // +0x0C
+	virtual long OPENYR_SYSTEM_CALL OnError(int error) = 0;                                      // +0x10
+	virtual long OPENYR_SYSTEM_CALL OnProgressUpdate(int bytesread, int totalsize, int timetaken, int timeleft) = 0; // +0x14
+	virtual long OPENYR_SYSTEM_CALL OnQueryResume() = 0;                                         // +0x18
+	virtual long OPENYR_SYSTEM_CALL OnStatusUpdate(int status) = 0;                              // +0x1C
 
 protected:
 	~IDownloadEvent() = default;
@@ -203,7 +206,7 @@ public:
 	// TXT_DETECTING_FIREWALL_SETTINGS goes to control 0x5B2 of the waiting
 	// dialog (0xC4) when it is up; the firewall's behaviour is found
 	// (Detect_Once) and event 1 set. 0.
-	long OnServerList(int res, TServer * servers) override;
+	long OPENYR_SYSTEM_CALL OnServerList(int res, TServer * servers) override;
 
 	// Slot 4 (wave 24w): with a failure or no patches, EventAbort. Else
 	// ChatHeld 1, bit 4 of AwaitedAnswers answered and TXT_UPGRADEREQUIRED
@@ -215,7 +218,7 @@ public:
 	// and runs modally with the online pump: a cancel (2) is EventAbort and
 	// the end; after the last TXT_GAME_RESTART is shown and event 8 set.
 	// The working directory is put back either way. 0.
-	long OnUpdateList(int res, TUpdate * updates) override;
+	long OPENYR_SYSTEM_CALL OnUpdateList(int res, TUpdate * updates) override;
 
 	// Slot 6 (wave 24w): `res` kept in LoginResult; a failure sets
 	// AwaitingConnection. 0 (connected): the game types' pictures read the
@@ -229,18 +232,18 @@ public:
 	// 0x80040075, TXT_DISABLED, TXT_SERIALDUP, TXT_SERIALUNKNOWN,
 	// TXT_SKUSERIALMISMATCH, else TXT_CANT_CONNECT) copied into ErrorText
 	// and EventAbort set. 0.
-	long OnConnection(int res, char * motd) override;
+	long OPENYR_SYSTEM_CALL OnConnection(int res, char * motd) override;
 
 	// Slot 5: unless ChatMuted, TXT_SERVER_ERROR (wonline.cpp line
 	// 0x1617) printed through "%s" (swprintf into 512 characters) and that
 	// text given to the chat output (colour -1; used as a format there).
 	// `ircmsg` is not read. 0.
-	long OnServerError(int res, char * ircmsg) override;
+	long OPENYR_SYSTEM_CALL OnServerError(int res, char * ircmsg) override;
 
 	// Slot 7: on success (`res` not negative) each line of `motd` (a copy,
 	// strtok on "\n") widened and given to the chat output as the format
 	// (colour -1), then a line of "\n" (an empty line). 0 either way.
-	long OnMessageOfTheDay(int res, char * motd) override;
+	long OPENYR_SYSTEM_CALL OnMessageOfTheDay(int res, char * motd) override;
 
 	// Slot 8 (wave 24w, wol/sinkservers.cpp): unless ChatMuted. 0x4013B
 	// (pings of the games listed): each game channel with a ping (not -1)
@@ -259,7 +262,7 @@ public:
 	// list (dialog 0x116) refreshed and, for type 0, the quick lobby list
 	// (Refresh_Quick_Lobbies) with dialog 0x113's timer 0x55D killed and
 	// control 0x55D enabled, else Refresh_Channel_List. 0.
-	long OnChannelList(int res, TChannel * channels) override;
+	long OPENYR_SYSTEM_CALL OnChannelList(int res, TChannel * channels) override;
 
 	// Slot 9 (wave 21w): on failure (`res` negative) TXT_CHANCREATE_FAILED
 	// to the chat output (colour -1), not hosting, the channel's name
@@ -272,7 +275,7 @@ public:
 	// cut at 40). Either way bit 4 of AwaitedAnswers cleared (the dialog
 	// of value 0xC4 closed when none is left) and the keyboard focus to
 	// control 0x540 of the top dialog. 0.
-	long OnChannelCreate(int res, TChannel * Channel) override;
+	long OPENYR_SYSTEM_CALL OnChannelCreate(int res, TChannel * Channel) override;
 
 	// Slot 10 (wave 23w, wol/sinkjoin.cpp): 0x8004006C does nothing. The
 	// channel's shown name made first (with a channel: widened, a quick
@@ -305,14 +308,14 @@ public:
 	// (or kicks him when the rows are full), sets up a quick match's game,
 	// sends the observer slot, slot list, options and pings; a guest adds
 	// another user's node. Event 4 set and the lobby's lists refreshed. 0.
-	long OnChannelJoin(int res, TChannel * Channel, TUser * User) override;
+	long OPENYR_SYSTEM_CALL OnChannelJoin(int res, TChannel * Channel, TUser * User) override;
 
 	// Slot 11 (wave 20b): on failure (`res` negative) "OnChannelLeave with
 	// error!" logged; otherwise the user has left (User_Left). 0.
-	long OnChannelLeave(int res, TChannel * Channel, TUser * User) override;
+	long OPENYR_SYSTEM_CALL OnChannelLeave(int res, TChannel * Channel, TUser * User) override;
 
 	// Slot 12: nothing. 0.
-	long OnChannelTopic(int res, TChannel * Channel, char * topic) override;
+	long OPENYR_SYSTEM_CALL OnChannelTopic(int res, TChannel * Channel, char * topic) override;
 
 	// Slots 13 and 14 (wave 20b): unless ChatMuted or on failure, an
 	// action of a user shown at all (Talk_Shown: flagged, or the dialog of
@@ -321,8 +324,8 @@ public:
 	// Handle, _stricmp), goes to the chat output as "%hs %s" with the
 	// user's name and the action widened: colour 0xFF00FF private,
 	// 0x3050FF public. 0.
-	long OnPrivateAction(int res, TUser * User, char * action) override;
-	long OnPublicAction(int res, TChannel * Channel, TUser * User, char * action) override;
+	long OPENYR_SYSTEM_CALL OnPrivateAction(int res, TUser * User, char * action) override;
+	long OPENYR_SYSTEM_CALL OnPublicAction(int res, TChannel * Channel, TUser * User, char * action) override;
 
 	// Slot 15 (wave 23w, wol/sinkoptions.cpp): the channel's users. Nothing
 	// while ChatMuted; LadderBatch emptied; nothing more on failure (`res`
@@ -345,7 +348,7 @@ public:
 	// hexadecimal) sent privately to the first user. A quick match's chat
 	// channel whose match cannot be asked for (Request_Match) sets
 	// EventError. The lobby's lists refreshed. `Channel` is not read. 0.
-	long OnUserList(int res, TChannel * Channel, TUser * users) override;
+	long OPENYR_SYSTEM_CALL OnUserList(int res, TChannel * Channel, TUser * users) override;
 
 	// Slots 16 and 17 (wave 21w): unless ChatMuted or on failure. In a
 	// quick match mode (the session's unknown_0C 1, 2 or 3) a flagged
@@ -355,12 +358,12 @@ public:
 	// slots 13 and 14 (a copy made and dropped around the test): a message
 	// goes out as "[%hs] : %s" public (colour 0xF0F0) or "%hs : %s" private
 	// (0xFF8080), a flagged user's in 0xFFFF00. 0.
-	long OnPublicMessage(int res, TChannel * Channel, TUser * User, char * message) override;
-	long OnPrivateMessage(int res, TUser * User, char * message) override;
+	long OPENYR_SYSTEM_CALL OnPublicMessage(int res, TChannel * Channel, TUser * User, char * message) override;
+	long OPENYR_SYSTEM_CALL OnPrivateMessage(int res, TUser * User, char * message) override;
 
 	// Slot 18: unless ChatMuted, on success ">>> " and the (narrow)
 	// message to the chat output (colour -1). 0.
-	long OnSystemMessage(int res, char * message) override;
+	long OPENYR_SYSTEM_CALL OnSystemMessage(int res, char * message) override;
 
 	// Slot 19 (wave 24w): while AwaitingConnection, event 9 set and `res`
 	// kept in ConnectError (nothing more). Otherwise only 0x4012F (the
@@ -374,11 +377,11 @@ public:
 	// format) on the message list (Chat_List_Message), the sidebar redrawn
 	// (RedrawSidebar(0)), Channel and JoiningChannel zeroed, PumpHeld set,
 	// ChannelJoinPending 0, "NetStatus disconnect ingame" logged. 0.
-	long OnNetStatus(int res) override;
+	long OPENYR_SYSTEM_CALL OnNetStatus(int res) override;
 
 	// Slot 20 (wave 20b): unless `status` is negative, the user has left
 	// (User_Left). 0.
-	long OnLogout(int status, TUser * User) override;
+	long OPENYR_SYSTEM_CALL OnLogout(int status, TUser * User) override;
 
 	// Slot 21 (wave 23w, wol/sinkoptions.cpp): a user's private options.
 	// Nothing while ChatMuted, or (but for the 'Z' kind) once GamePhase is
@@ -400,7 +403,7 @@ public:
 	// start (-2 when taken) and team (the mode's slot 11 when slot 13
 	// turns it down) set where they differ, and on any change the options
 	// sent and the lobby's lists refreshed. `res` is not read. 0.
-	long OnPrivateGameOptions(int res, TUser * User, char * options) override;
+	long OPENYR_SYSTEM_CALL OnPrivateGameOptions(int res, TUser * User, char * options) override;
 
 	// Slot 22 (wave 24w, wol/sinkpublic.cpp): PreviewTimer started at the
 	// first call. On success the options decoded (a copy, the sender's
@@ -417,7 +420,7 @@ public:
 	// missing, which also drops the request); dialog 0xC9 on top is
 	// invalidated. A request sends "P<map>" as private options to the first
 	// user, is logged and pokes the host. 0.
-	long OnPublicGameOptions(int res, TChannel * Channel, TUser * User, char * options) override;
+	long OPENYR_SYSTEM_CALL OnPublicGameOptions(int res, TChannel * Channel, TUser * User, char * options) override;
 
 	// Slot 23 (wave 24w, wol/sinkusers.cpp): `res` is not read. PagedTimer
 	// restarted with no time left; nothing more once the start was asked
@@ -434,10 +437,10 @@ public:
 	// 2, the count logged, the first operator (flags bit 0) kept in
 	// FlaggedUser and widened into MasterPlayerName, MasterPlayerID -1 and
 	// the connection pairs built (unknown_2E14). 0.
-	long OnGameStart(int res, TChannel * chan, TUser * users, int gameid) override;
+	long OPENYR_SYSTEM_CALL OnGameStart(int res, TChannel * chan, TUser * users, int gameid) override;
 
 	// Slot 25: nothing. 0.
-	long OnUserIP(int res, TUser * User) override;
+	long OPENYR_SYSTEM_CALL OnUserIP(int res, TUser * User) override;
 
 	// Slot 26 (wave 23w, src/wol/sinkfind.cpp): where a looked-for user is.
 	// While a buddy is being looked for (the Wstring 0xB73ACC not empty):
@@ -455,7 +458,7 @@ public:
 	// 0x5C8 told the channel or the TXT_FINDPAGE_* reason; without it the
 	// TXT_USER_* line to the top dialog's chat output (0x53F, then 0x5B5)
 	// or, in a game frame, the message list, FindName then emptied. 0.
-	long OnFind(int res, TChannel * chan) override;
+	long OPENYR_SYSTEM_CALL OnFind(int res, TChannel * chan) override;
 
 	// Slot 27: `res` 0 (sent): TXT_PAGESENT (line 0x1FFD) to the chat
 	// output of control 0x5B5 (colour -1). Otherwise TXT_PAGEDISABLED
@@ -465,7 +468,7 @@ public:
 	// when it has one, else control 0x5B5; with neither (or no dialog)
 	// to the message list while the in-game frame is up (as the online
 	// command's). 0.
-	long OnPageSend(int res) override;
+	long OPENYR_SYSTEM_CALL OnPageSend(int res) override;
 
 	// Slots 28 and 44 (wave 24w, wol/sinkpages.cpp): a page from `User`.
 	// Failed (`res` negative) or not shown (the sinks' test, then
@@ -479,8 +482,8 @@ public:
 	// then sent message 0x4B4 with Selected_Pager_Name. Away
 	// (IsAway), the away message is paged back; the IncomingMessage sound
 	// plays. 0.
-	long OnPaged(int res, TUser * User, char * message) override;
-	long OnPagedUnicode(int res, TUser * User, WideChar * message) override;
+	long OPENYR_SYSTEM_CALL OnPaged(int res, TUser * User, char * message) override;
+	long OPENYR_SYSTEM_CALL OnPagedUnicode(int res, TUser * User, WideChar * message) override;
 
 	// Slot 24 (wave 21w): unless ChatMuted or failed (`res` negative),
 	// KickedChannelName made (a quick lobby's shown name, else the
@@ -494,24 +497,24 @@ public:
 	// the kicked user's, the channel's and the kicker's names to the chat
 	// output (colour -1) unless the rows are full. Then User_Left of the
 	// kicked user and the lobby's lists and the channel list refreshed. 0.
-	long OnUserKick(int res, TChannel * Channel, TUser * kicked, TUser * kicker) override;
+	long OPENYR_SYSTEM_CALL OnUserKick(int res, TChannel * Channel, TUser * kicked, TUser * kicker) override;
 
 	// Slot 29 (wave 21w): unless ChatMuted, on success (`res` 0)
 	// TXT_BANNEDTILL (line 0x2269) formatted with the time `bannedTill`
 	// as ctime writes it (local time) into 200 characters and shown in
 	// NetShare's message box (kind 0, the online pump as its service). 0.
-	long OnServerBannedYou(int res, int bannedTill) override;
+	long OPENYR_SYSTEM_CALL OnServerBannedYou(int res, int bannedTill) override;
 
 	// Slot 30 (wave 24w, wol/sinkusers.cpp): only for `res` 0. Each entry of
 	// Users named `name` (_stricmp) gets flags (its & `mask`) | `flags`, is
 	// taken out and put back as UserSortMode sorts (the walk going on one
 	// entry further, the executable's); then Refresh_Lobby_Lists(0). 0.
-	long OnUserFlags(int res, char * name, unsigned flags, unsigned mask) override;
+	long OPENYR_SYSTEM_CALL OnUserFlags(int res, char * name, unsigned flags, unsigned mask) override;
 
 	// Slot 31: unless ChatMuted, TXT_CHAN_BAN (line 0x2276) when `banned`,
 	// else TXT_CHAN_UNBAN (line 0x2279), formatted with the widened `name`,
 	// to the chat output (colour -1). 0.
-	long OnChannelBan(int res, char * name, int banned) override;
+	long OPENYR_SYSTEM_CALL OnChannelBan(int res, char * name, int banned) override;
 
 	// Slot 32 (wave 24w, wol/sinkusers.cpp): SquadRequests one less. While
 	// this player's squad is asked for (the word 0xB77DE0), it is cleared,
@@ -521,7 +524,7 @@ public:
 	// OnUserFlags; a squad TournamentLadders has no record of (lowered) is
 	// asked for (RequestLadderList, SKU 0x802100); Refresh_Lobby_Lists(0)
 	// once no squad answer is awaited. 0.
-	long OnSquadInfo(int res, unsigned id, TSquad * Squad) override;
+	long OPENYR_SYSTEM_CALL OnSquadInfo(int res, unsigned id, TSquad * Squad) override;
 
 	// Slot 33 (wave 24w, wol/sinkusers.cpp): failure (`res` negative)
 	// logged. Each user's locale replaces his record in Locales (the name
@@ -529,25 +532,25 @@ public:
 	// player, the profile (the file's or HeldProfile) is given that locale
 	// as verified (state 2), saved when it is the file's, and logged; then
 	// event 14 set. 0.
-	long OnUserLocale(int res, TUser * users) override;
+	long OPENYR_SYSTEM_CALL OnUserLocale(int res, TUser * users) override;
 
 	// Slot 34 (wave 24w, wol/sinkusers.cpp): failure logged. Each user's
 	// team replaces his record in Teams (the name as it is); then
 	// Refresh_Lobby_Lists(0). 0.
-	long OnUserTeam(int res, TUser * users) override;
+	long OPENYR_SYSTEM_CALL OnUserTeam(int res, TUser * users) override;
 
 	// Slot 35: the player's locale kept: the session's handle (copied into
 	// 64 characters, set into a Wstring, lower-cased) keyed in Locales with
 	// `newlocale`, an entry it had removed first (the template's Find,
 	// Remove and Insert inline; the out-of-line Shrink_Table and Expand
 	// copies). `res` is not read. 0.
-	long OnSetLocale(int res, int newlocale) override;
+	long OPENYR_SYSTEM_CALL OnSetLocale(int res, int newlocale) override;
 
 	// Slot 36: on failure (`res` not 0) "OnSetTeam FAILED: %d" logged with
 	// `newteam` (quirk kept: the team, not the result). Otherwise the
 	// session's idxSide set to `newteam` and the team kept in Teams as
 	// OnSetLocale keeps the locale. 0.
-	long OnSetTeam(int res, int newteam) override;
+	long OPENYR_SYSTEM_CALL OnSetTeam(int res, int newteam) override;
 
 	// Slot 37 (wave 24w, wol/sinkusers.cpp): on success each buddy that may
 	// be added (Can_Add_Buddy) appended to Buddies, BuddyFinds and
@@ -556,24 +559,24 @@ public:
 	// queries sent, bit 0x200 of AwaitedAnswers answered, and with the
 	// buddy dialog (0x116) up its list refreshed, timer 0x704 killed and
 	// control 0x704 enabled. 0.
-	long OnBuddyList(int res, TUser * buddy_list) override;
+	long OPENYR_SYSTEM_CALL OnBuddyList(int res, TUser * buddy_list) override;
 
 	// Slots 40 to 43 (wave 20b): as slots 13 and 14 for wide text, shown
 	// at all by DisplayLatin when it is narrowable, else DisplayAsian. A
 	// message goes out as "[%hs] : %s" public (colour 0xF0F0) or "%hs : %s"
 	// private (0xFF8080), a flagged user's in 0xFFFF00; an action as "%hs
 	// %s" (0x3050FF public, 0xFF00FF private). 0.
-	long OnPublicUnicodeMessage(int res, TChannel * Channel, TUser * User, WideChar * message) override;
-	long OnPrivateUnicodeMessage(int res, TUser * User, WideChar * message) override;
-	long OnPrivateUnicodeAction(int res, TUser * User, WideChar * action) override;
-	long OnPublicUnicodeAction(int res, TChannel * Channel, TUser * User, WideChar * action) override;
+	long OPENYR_SYSTEM_CALL OnPublicUnicodeMessage(int res, TChannel * Channel, TUser * User, WideChar * message) override;
+	long OPENYR_SYSTEM_CALL OnPrivateUnicodeMessage(int res, TUser * User, WideChar * message) override;
+	long OPENYR_SYSTEM_CALL OnPrivateUnicodeAction(int res, TUser * User, WideChar * action) override;
+	long OPENYR_SYSTEM_CALL OnPublicUnicodeAction(int res, TChannel * Channel, TUser * User, WideChar * action) override;
 
 	// Slots 38, 39, 45, 46 and 47: nothing. 0.
-	long OnBuddyAdd(int res, TUser * buddy_added) override;
-	long OnBuddyDelete(int res, TUser * buddy_deleted) override;
-	long OnServerTime(int res, int stime) override;
-	long OnInsiderStatus(int res, TUser * users) override;
-	long OnSetLocalIP(int res, char * message) override;
+	long OPENYR_SYSTEM_CALL OnBuddyAdd(int res, TUser * buddy_added) override;
+	long OPENYR_SYSTEM_CALL OnBuddyDelete(int res, TUser * buddy_deleted) override;
+	long OPENYR_SYSTEM_CALL OnServerTime(int res, int stime) override;
+	long OPENYR_SYSTEM_CALL OnInsiderStatus(int res, TUser * users) override;
+	long OPENYR_SYSTEM_CALL OnSetLocalIP(int res, char * message) override;
 
 	long RefCount; // +0x04
 	SinkLock Lock; // +0x08
@@ -595,16 +598,16 @@ public:
 	// 0x80004003 (E_POINTER) without `out`; `*out` cleared; IUnknown or
 	// IChatEvent: one more reference (through the AddRef slot), `*out` this
 	// object, 0; anything else 0x80004002 (E_NOINTERFACE).
-	long QueryInterface(ClassID const & interfaceId, void ** out) override;
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override;
 
 	// Slot 1: one more reference (InterlockedIncrement), the new count.
-	unsigned long AddRef() override;
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override;
 
 	// Slot 2: one reference less (InterlockedDecrement); at none the object
 	// goes (the CComObject destructor inline: the count set to 1, the
 	// module lock count one less, the lock deleted, operator delete without
 	// a destructor call). The new count.
-	unsigned long Release() override;
+	unsigned long OPENYR_SYSTEM_CALL Release() override;
 
 protected:
 	~ChatEventSinkObject() = default;
@@ -628,12 +631,12 @@ public:
 	// while in a channel (its type word not 0) the lobby's lists redrawn
 	// (Refresh_Lobby_Lists 0, false). `time` is read only in the game,
 	// `ip` and `handle` never. 0.
-	long OnPing(int res, int time, unsigned ip, int handle) override;
+	long OPENYR_SYSTEM_CALL OnPing(int res, int time, unsigned ip, int handle) override;
 
 	// Slot 5: logged ("OnGameresSent %d"); a 0 `res` (sent) drops the
 	// first kept results (Game::Drop_First_Results); then the kept
 	// results are sent again (Game::Send_First_Results). 0.
-	long OnGameresSent(int res) override;
+	long OPENYR_SYSTEM_CALL OnGameresSent(int res) override;
 
 	// Slot 7: logged ("OnAgeCheck"); `res` kept in AgeCheckResult, and on 0
 	// `years` and `consent` in AgeCheckYears and AgeCheckConsent. With the
@@ -641,7 +644,7 @@ public:
 	// none left the dialog closed (UI::CloseDialog, result 0). The keyboard
 	// focus then goes to control 0x540 of the top dialog when it has one.
 	// 0.
-	long OnAgeCheck(int res, int years, int consent) override;
+	long OPENYR_SYSTEM_CALL OnAgeCheck(int res, int years, int consent) override;
 
 	// Slot 9: on failure (`res` not 0) "There was a problem with getting a
 	// high score." logged. Otherwise each record of `list` (through next)
@@ -649,7 +652,7 @@ public:
 	// high score, ..." with the key, the points and the rank) and kept in
 	// Highscores, an entry the key had removed first. `totalCount`,
 	// `timeStamp` and `keyRung` are not read. 0.
-	long OnHighscore(int res, THighscore * list, int totalCount, int timeStamp, int keyRung) override;
+	long OPENYR_SYSTEM_CALL OnHighscore(int res, THighscore * list, int totalCount, int timeStamp, int keyRung) override;
 
 	// Slot 8 (wave 24w, wol/sinkwdt.cpp): a failure or an empty packet sets
 	// event 5. Otherwise a state made of the packet (WDTState::Make); with
@@ -657,7 +660,7 @@ public:
 	// becomes the previous one; a current one is logged, NextWDTStateTime
 	// set to now plus its +0x28 word and it becomes the current state.
 	// Then event 11 set and the state released. 0.
-	long OnWDTState(int res, unsigned char * state, int length) override;
+	long OPENYR_SYSTEM_CALL OnWDTState(int res, unsigned char * state, int length) override;
 
 	// Slot 4 (wave 24w, wol/sinknetutil.cpp): a failure drops `list`. In a
 	// game frame (ChatMuted) only the sidebar's byte +0x550C set. The
@@ -672,14 +675,14 @@ public:
 	// profile dialog shows it. Then the list's selection (`keyRung` less
 	// the first rung) or the lobby lists, the ladder queries and the buddy
 	// dialog's ladder. `totalCount` and `timeStamp` are not read. 0.
-	long OnLadderList(int res, TLadder * list, int totalCount, int timeStamp, int keyRung) override;
+	long OPENYR_SYSTEM_CALL OnLadderList(int res, TLadder * list, int totalCount, int timeStamp, int keyRung) override;
 
 	// Slot 6 (wave 24w, wol/sinknetutil.cpp): logged ("OnNewNick"), `res`
 	// kept in NewNickResult. On 0 the nick is stored (with WOLAPI option
 	// bit 1 clear) and shown in the open nick or profile dialog with the
 	// profile. Then the server's message (or "Unknown Status") in a message
 	// box, and bit 0x100 of AwaitedAnswers answered. 0.
-	long OnNewNick(int res, char * message, char * nick, char * pass) override;
+	long OPENYR_SYSTEM_CALL OnNewNick(int res, char * message, char * nick, char * pass) override;
 
 	long RefCount; // +0x04
 	SinkLock Lock; // +0x08
@@ -694,9 +697,9 @@ class NetUtilEventSinkObject : public CNetUtilEventSink
 {
 public:
 	NetUtilEventSinkObject();
-	long QueryInterface(ClassID const & interfaceId, void ** out) override;
-	unsigned long AddRef() override;
-	unsigned long Release() override;
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override;
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override;
+	unsigned long OPENYR_SYSTEM_CALL Release() override;
 
 protected:
 	~NetUtilEventSinkObject() = default;
@@ -715,15 +718,15 @@ public:
 
 	// Slots 0 to 2: as ChatEventSinkObject's, for IDownloadEvent
 	// (interface map 0x7F7638).
-	long QueryInterface(ClassID const & interfaceId, void ** out) override;
-	unsigned long AddRef() override;
-	unsigned long Release() override;
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override;
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override;
+	unsigned long OPENYR_SYSTEM_CALL Release() override;
 
 	// Slot 3: the top dialog sent 0x5F4 (0, 0). 0.
-	long OnEnd() override;
+	long OPENYR_SYSTEM_CALL OnEnd() override;
 
 	// Slot 4: the top dialog sent 0x5F5 (0, `error`). 0.
-	long OnError(int error) override;
+	long OPENYR_SYSTEM_CALL OnError(int error) override;
 
 	// Slot 5: the top dialog's progress bar (0x5C6) set to bytesread * 100
 	// / totalsize (unsigned, 32 bits; PBM_SETPOS); the status text
@@ -733,15 +736,15 @@ public:
 	// (the C runtime's time, seconds) is not LastProgressTime the text goes
 	// to the status line (message 0x4B2) and LastProgressTime is the clock.
 	// 0.
-	long OnProgressUpdate(int bytesread, int totalsize, int timetaken, int timeleft) override;
+	long OPENYR_SYSTEM_CALL OnProgressUpdate(int bytesread, int totalsize, int timetaken, int timeleft) override;
 
 	// Slot 6: nothing. 0.
-	long OnQueryResume() override;
+	long OPENYR_SYSTEM_CALL OnQueryResume() override;
 
 	// Slot 7: the status line (0x5C8) told TXT_CONNECTING (status 2, line
 	// 0x1447) or TXT_FINDING_PATCH (status 4, line 0x144B), each used as a
 	// format; an empty text for any other status. 0.
-	long OnStatusUpdate(int status) override;
+	long OPENYR_SYSTEM_CALL OnStatusUpdate(int status) override;
 
 	long RefCount; // +0x04
 	SinkLock Lock; // +0x08

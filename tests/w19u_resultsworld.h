@@ -50,10 +50,10 @@ public:
 
 	int Sends() const { return Count; }
 
-	long QueryInterface(void const *, void **) override { return 0; }
-	unsigned long AddRef() override { return 1; }
-	unsigned long Release() override { return 1; }
-	long RequestGameresSend(char const *, int, unsigned char *, int length) override
+	long OPENYR_SYSTEM_CALL QueryInterface(void const *, void **) override { return 0; }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return 1; }
+	long OPENYR_SYSTEM_CALL RequestGameresSend(char const *, int, unsigned char *, int length) override
 	{
 		++Count;
 		LastLength = length;
@@ -62,10 +62,10 @@ public:
 		}
 		return 0;
 	}
-	long RequestLadderSearch(char const *, int, char const *, unsigned long, int, int, int, int, int) override { return 0; }
-	long RequestLadderList(char const *, int, char const *, unsigned long, int, int, int) override { return 0; }
-	long RequestPing(char const *, int, int *) override { return 0; }
-	long PumpMessages() override { return 0; }
+	long OPENYR_SYSTEM_CALL RequestLadderSearch(char const *, int, char const *, unsigned long, int, int, int, int, int) override { return 0; }
+	long OPENYR_SYSTEM_CALL RequestLadderList(char const *, int, char const *, unsigned long, int, int, int) override { return 0; }
+	long OPENYR_SYSTEM_CALL RequestPing(char const *, int, int *) override { return 0; }
+	long OPENYR_SYSTEM_CALL PumpMessages() override { return 0; }
 
 	int LastLength = 0;
 

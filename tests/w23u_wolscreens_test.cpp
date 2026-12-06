@@ -227,7 +227,7 @@ void TestOnlineMenu()
 struct ListChat : W21w::Chat
 {
 	std::vector<unsigned long> ListSKUs;
-	long RequestServerList(unsigned long sku, unsigned long, char *, char *, int) override
+	long OPENYR_SYSTEM_CALL RequestServerList(unsigned long sku, unsigned long, char *, char *, int) override
 	{
 		ListSKUs.push_back(sku);
 		return 0;

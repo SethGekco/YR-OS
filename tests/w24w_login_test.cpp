@@ -71,18 +71,18 @@ struct Chat : W21w::Chat
 	std::vector<std::string> Connections;
 	std::vector<unsigned long> Versions;
 	std::vector<int> SetLocales;
-	long RequestConnection(WOL::TServer * server, int timeout, int mangle) override
+	long OPENYR_SYSTEM_CALL RequestConnection(WOL::TServer * server, int timeout, int mangle) override
 	{
 		Connections.push_back(std::string(server->login) + "/" + server->password + "/" + std::to_string(timeout) + "/"
 			+ std::to_string(mangle));
 		return 0;
 	}
-	long SetClientVersion(unsigned long version) override
+	long OPENYR_SYSTEM_CALL SetClientVersion(unsigned long version) override
 	{
 		Versions.push_back(version);
 		return 0;
 	}
-	long RequestSetLocale(int locale) override
+	long OPENYR_SYSTEM_CALL RequestSetLocale(int locale) override
 	{
 		SetLocales.push_back(locale);
 		return 0;

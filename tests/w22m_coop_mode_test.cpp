@@ -589,7 +589,7 @@ std::vector<int> Items(DynamicVectorClass<int> const & list)
 
 struct Chat : W19nFakeChat
 {
-	long RequestPublicGameOptions(char * options) override
+	long OPENYR_SYSTEM_CALL RequestPublicGameOptions(char * options) override
 	{
 		Options.push_back(options);
 		return 0;

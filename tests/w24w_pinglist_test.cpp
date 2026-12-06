@@ -76,7 +76,7 @@ struct Chat : W21w::Chat
 		std::string Text;
 	};
 	std::vector<Message> Messages;
-	long RequestPrivateMessage(WOL::TUser * user, char * text) override
+	long OPENYR_SYSTEM_CALL RequestPrivateMessage(WOL::TUser * user, char * text) override
 	{
 		Messages.push_back(Message{user->name, text});
 		return 0;

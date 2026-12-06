@@ -215,22 +215,22 @@ struct LineChat : W21w::Chat
 		Lines.push_back(std::string(kind) + ":" + names + ":" + Narrow(text));
 		FirstAddresses.push_back(users != nullptr ? users->ipaddr : 0);
 	}
-	long RequestPublicUnicodeMessage(WideChar * text) override
+	long OPENYR_SYSTEM_CALL RequestPublicUnicodeMessage(WideChar * text) override
 	{
 		Lines.push_back("pub msg:" + Narrow(text));
 		return 0;
 	}
-	long RequestPrivateUnicodeMessage(WOL::TUser * users, WideChar * text) override
+	long OPENYR_SYSTEM_CALL RequestPrivateUnicodeMessage(WOL::TUser * users, WideChar * text) override
 	{
 		Private("priv msg", users, text);
 		return 0;
 	}
-	long RequestPublicUnicodeAction(WideChar * text) override
+	long OPENYR_SYSTEM_CALL RequestPublicUnicodeAction(WideChar * text) override
 	{
 		Lines.push_back("pub act:" + Narrow(text));
 		return 0;
 	}
-	long RequestPrivateUnicodeAction(WOL::TUser * users, WideChar * text) override
+	long OPENYR_SYSTEM_CALL RequestPrivateUnicodeAction(WOL::TUser * users, WideChar * text) override
 	{
 		Private("priv act", users, text);
 		return 0;

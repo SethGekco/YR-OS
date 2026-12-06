@@ -127,7 +127,7 @@ void SetNetworkText(char16_t const * text)
 struct LeaveChat : W21w::Chat
 {
 	long Answer = 0;
-	long RequestChannelLeave() override
+	long OPENYR_SYSTEM_CALL RequestChannelLeave() override
 	{
 		++Leaves;
 		return Answer;

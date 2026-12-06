@@ -96,17 +96,17 @@ struct Chat : W19nFakeChat
 	Chat() : Earlier(WOL::Chat) { WOL::Chat = this; }
 	~Chat() { WOL::Chat = Earlier; }
 
-	long RequestChannelList(int type, int autoping) override
+	long OPENYR_SYSTEM_CALL RequestChannelList(int type, int autoping) override
 	{
 		ListAsks.emplace_back(type, autoping);
 		return ListAnswer;
 	}
-	long RequestFind(WOL::TUser * user) override
+	long OPENYR_SYSTEM_CALL RequestFind(WOL::TUser * user) override
 	{
 		Finds.emplace_back(user->name);
 		return 0;
 	}
-	long GetNick(int slot, char ** nick, char ** pass) override
+	long OPENYR_SYSTEM_CALL GetNick(int slot, char ** nick, char ** pass) override
 	{
 		for (int failed : FailedSlots) {
 			if (failed == slot) {
@@ -120,12 +120,12 @@ struct Chat : W19nFakeChat
 		}
 		return 0;
 	}
-	long SetNick(int slot, char * nick, char * pass, int mangle) override
+	long OPENYR_SYSTEM_CALL SetNick(int slot, char * nick, char * pass, int mangle) override
 	{
 		NickSets.push_back(std::to_string(slot) + " " + nick + " " + pass + " " + std::to_string(mangle));
 		return 0;
 	}
-	long SetNickLocale(int slot, int locale) override
+	long OPENYR_SYSTEM_CALL SetNickLocale(int slot, int locale) override
 	{
 		LocaleSets.emplace_back(slot, locale);
 		return 0;

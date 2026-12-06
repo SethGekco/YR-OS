@@ -121,12 +121,12 @@ struct Chat : W21w::Chat
 		asked.Page = false;
 		return asked;
 	}
-	long RequestFind(WOL::TUser * user) override
+	long OPENYR_SYSTEM_CALL RequestFind(WOL::TUser * user) override
 	{
 		Requests.push_back(Of(user));
 		return 0;
 	}
-	long RequestUnicodePage(WOL::TUser * user, WideChar * message) override
+	long OPENYR_SYSTEM_CALL RequestUnicodePage(WOL::TUser * user, WideChar * message) override
 	{
 		Asked asked = Of(user);
 		asked.Message = reinterpret_cast<char16_t const *>(message);

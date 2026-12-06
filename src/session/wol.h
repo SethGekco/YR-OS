@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "platform/systemcall.h"
 #include "runtime/dictionary.h"
 #include "runtime/wstring.h"
 
@@ -178,80 +179,81 @@ extern GameSeat GameSeats[16]; // 0xB76E40
 // library implements, not the executable; YRpp WOLAPIInterfaces.h). The
 // slots up to RequestUnicodePage are declared, in their order, for the
 // converted code calls slots 3, 24 and 62; the methods are __stdcall in
-// the executable (HRESULTs: long here). All pure: the library's code, not
+// the executable and here (OPENYR_SYSTEM_CALL: binary COM on 32-bit
+// Windows, the library's own objects; HRESULTs: long here). All pure: the library's code, not
 // the executable's (tests/w19n_fakechat.h fills them for the tests).
 struct IChat
 {
-	virtual long QueryInterface(void const * interfaceId, void ** out) = 0; // +0x00
-	virtual unsigned long AddRef() = 0;                                    // +0x04
-	virtual unsigned long Release() = 0;                                   // +0x08
-	virtual long PumpMessages() = 0;                                       // +0x0C
-	virtual long RequestServerList(unsigned long SKU, unsigned long current_version, char * loginname,
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(void const * interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                    // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                   // +0x08
+	virtual long OPENYR_SYSTEM_CALL PumpMessages() = 0;                                       // +0x0C
+	virtual long OPENYR_SYSTEM_CALL RequestServerList(unsigned long SKU, unsigned long current_version, char * loginname,
 		char * password, int timeout) = 0;                                 // +0x10
-	virtual long RequestConnection(TServer * Server, int timeout, int domangle) = 0; // +0x14
-	virtual long RequestChannelList(int channelType, int autoping) = 0;    // +0x18
-	virtual long RequestChannelCreate(TChannel * Channel) = 0;             // +0x1C
-	virtual long RequestChannelJoin(TChannel * Channel) = 0;               // +0x20
-	virtual long RequestChannelLeave() = 0;                                // +0x24
-	virtual long RequestUserList() = 0;                                    // +0x28
-	virtual long RequestPublicMessage(char * message) = 0;                 // +0x2C
-	virtual long RequestPrivateMessage(TUser * users, char * message) = 0; // +0x30
-	virtual long RequestLogout() = 0;                                      // +0x34
-	virtual long RequestPrivateGameOptions(TUser * users, char * options) = 0; // +0x38
-	virtual long RequestPublicGameOptions(char * options) = 0;             // +0x3C
-	virtual long RequestPublicAction(char * action) = 0;                   // +0x40
-	virtual long RequestPrivateAction(TUser * users, char * action) = 0;   // +0x44
-	virtual long RequestGameStart(TUser * users) = 0;                      // +0x48
-	virtual long RequestChannelTopic(char * topic) = 0;                    // +0x4C
-	virtual long GetVersion(unsigned long * version) = 0;                  // +0x50
-	virtual long RequestUserKick(TUser * User) = 0;                        // +0x54
-	virtual long RequestUserIP(TUser * User) = 0;                          // +0x58
-	virtual long GetGametypeInfo(unsigned gtype, int icon_size, unsigned char ** bitmap, int * bmp_bytes,
+	virtual long OPENYR_SYSTEM_CALL RequestConnection(TServer * Server, int timeout, int domangle) = 0; // +0x14
+	virtual long OPENYR_SYSTEM_CALL RequestChannelList(int channelType, int autoping) = 0;    // +0x18
+	virtual long OPENYR_SYSTEM_CALL RequestChannelCreate(TChannel * Channel) = 0;             // +0x1C
+	virtual long OPENYR_SYSTEM_CALL RequestChannelJoin(TChannel * Channel) = 0;               // +0x20
+	virtual long OPENYR_SYSTEM_CALL RequestChannelLeave() = 0;                                // +0x24
+	virtual long OPENYR_SYSTEM_CALL RequestUserList() = 0;                                    // +0x28
+	virtual long OPENYR_SYSTEM_CALL RequestPublicMessage(char * message) = 0;                 // +0x2C
+	virtual long OPENYR_SYSTEM_CALL RequestPrivateMessage(TUser * users, char * message) = 0; // +0x30
+	virtual long OPENYR_SYSTEM_CALL RequestLogout() = 0;                                      // +0x34
+	virtual long OPENYR_SYSTEM_CALL RequestPrivateGameOptions(TUser * users, char * options) = 0; // +0x38
+	virtual long OPENYR_SYSTEM_CALL RequestPublicGameOptions(char * options) = 0;             // +0x3C
+	virtual long OPENYR_SYSTEM_CALL RequestPublicAction(char * action) = 0;                   // +0x40
+	virtual long OPENYR_SYSTEM_CALL RequestPrivateAction(TUser * users, char * action) = 0;   // +0x44
+	virtual long OPENYR_SYSTEM_CALL RequestGameStart(TUser * users) = 0;                      // +0x48
+	virtual long OPENYR_SYSTEM_CALL RequestChannelTopic(char * topic) = 0;                    // +0x4C
+	virtual long OPENYR_SYSTEM_CALL GetVersion(unsigned long * version) = 0;                  // +0x50
+	virtual long OPENYR_SYSTEM_CALL RequestUserKick(TUser * User) = 0;                        // +0x54
+	virtual long OPENYR_SYSTEM_CALL RequestUserIP(TUser * User) = 0;                          // +0x58
+	virtual long OPENYR_SYSTEM_CALL GetGametypeInfo(unsigned gtype, int icon_size, unsigned char ** bitmap, int * bmp_bytes,
 		char ** name, char ** URL) = 0;                                    // +0x5C
-	virtual long RequestFind(TUser * User) = 0;                            // +0x60
-	virtual long RequestPage(TUser * User, char * message) = 0;            // +0x64
-	virtual long SetFindPage(int findOn, int pageOn) = 0;                  // +0x68
-	virtual long SetSquelch(TUser * User, int squelch) = 0;                // +0x6C
-	virtual long GetSquelch(TUser * User) = 0;                             // +0x70
-	virtual long SetChannelFilter(int channelType) = 0;                    // +0x74
-	virtual long RequestGameEnd() = 0;                                     // +0x78
-	virtual long SetLangFilter(int onoff) = 0;                             // +0x7C
-	virtual long RequestChannelBan(char * name, int ban) = 0;              // +0x80
-	virtual long GetGametypeList(char ** list) = 0;                        // +0x84
-	virtual long GetHelpURL(char ** URL) = 0;                              // +0x88
-	virtual long SetProductSKU(unsigned long SKU) = 0;                     // +0x8C
-	virtual long GetNick(int num, char ** nick, char ** pass) = 0;         // +0x90
-	virtual long SetNick(int num, char * nick, char * pass, int domangle) = 0; // +0x94
-	virtual long GetLobbyCount(int * count) = 0;                           // +0x98
-	virtual long RequestRawMessage(char * ircmsg) = 0;                     // +0x9C
-	virtual long GetAttributeValue(char * attrib, char ** value) = 0;      // +0xA0
-	virtual long SetAttributeValue(char * attrib, char * value) = 0;       // +0xA4
-	virtual long SetChannelExInfo(char * info) = 0;                        // +0xA8
-	virtual long StopAutoping() = 0;                                       // +0xAC
-	virtual long RequestSquadInfo(unsigned long id) = 0;                   // +0xB0
-	virtual long RequestSetTeam(int team) = 0;                             // +0xB4
-	virtual long RequestSetLocale(int Locale) = 0;                         // +0xB8  an ELocale
-	virtual long RequestUserLocale(TUser * users) = 0;                     // +0xBC
-	virtual long RequestUserTeam(TUser * users) = 0;                       // +0xC0
-	virtual long GetNickLocale(int nicknum, int * Locale) = 0;             // +0xC4
-	virtual long SetNickLocale(int nicknum, int Locale) = 0;               // +0xC8
-	virtual long GetLocaleString(char ** loc_string, int Locale) = 0;      // +0xCC
-	virtual long GetLocaleCount(int * num) = 0;                            // +0xD0
-	virtual long SetClientVersion(unsigned long version) = 0;              // +0xD4
-	virtual long SetCodepageFilter(int filter) = 0;                        // +0xD8
-	virtual long RequestBuddyList() = 0;                                   // +0xDC
-	virtual long RequestBuddyAdd(TUser * newbuddy) = 0;                    // +0xE0
-	virtual long RequestBuddyDelete(TUser * buddy) = 0;                    // +0xE4
-	virtual long RequestPublicUnicodeMessage(WideChar * message) = 0;      // +0xE8
-	virtual long RequestPrivateUnicodeMessage(TUser * users, WideChar * message) = 0; // +0xEC
-	virtual long RequestPublicUnicodeAction(WideChar * action) = 0;        // +0xF0
-	virtual long RequestPrivateUnicodeAction(TUser * users, WideChar * action) = 0; // +0xF4
-	virtual long RequestUnicodePage(TUser * User, WideChar * message) = 0; // +0xF8
+	virtual long OPENYR_SYSTEM_CALL RequestFind(TUser * User) = 0;                            // +0x60
+	virtual long OPENYR_SYSTEM_CALL RequestPage(TUser * User, char * message) = 0;            // +0x64
+	virtual long OPENYR_SYSTEM_CALL SetFindPage(int findOn, int pageOn) = 0;                  // +0x68
+	virtual long OPENYR_SYSTEM_CALL SetSquelch(TUser * User, int squelch) = 0;                // +0x6C
+	virtual long OPENYR_SYSTEM_CALL GetSquelch(TUser * User) = 0;                             // +0x70
+	virtual long OPENYR_SYSTEM_CALL SetChannelFilter(int channelType) = 0;                    // +0x74
+	virtual long OPENYR_SYSTEM_CALL RequestGameEnd() = 0;                                     // +0x78
+	virtual long OPENYR_SYSTEM_CALL SetLangFilter(int onoff) = 0;                             // +0x7C
+	virtual long OPENYR_SYSTEM_CALL RequestChannelBan(char * name, int ban) = 0;              // +0x80
+	virtual long OPENYR_SYSTEM_CALL GetGametypeList(char ** list) = 0;                        // +0x84
+	virtual long OPENYR_SYSTEM_CALL GetHelpURL(char ** URL) = 0;                              // +0x88
+	virtual long OPENYR_SYSTEM_CALL SetProductSKU(unsigned long SKU) = 0;                     // +0x8C
+	virtual long OPENYR_SYSTEM_CALL GetNick(int num, char ** nick, char ** pass) = 0;         // +0x90
+	virtual long OPENYR_SYSTEM_CALL SetNick(int num, char * nick, char * pass, int domangle) = 0; // +0x94
+	virtual long OPENYR_SYSTEM_CALL GetLobbyCount(int * count) = 0;                           // +0x98
+	virtual long OPENYR_SYSTEM_CALL RequestRawMessage(char * ircmsg) = 0;                     // +0x9C
+	virtual long OPENYR_SYSTEM_CALL GetAttributeValue(char * attrib, char ** value) = 0;      // +0xA0
+	virtual long OPENYR_SYSTEM_CALL SetAttributeValue(char * attrib, char * value) = 0;       // +0xA4
+	virtual long OPENYR_SYSTEM_CALL SetChannelExInfo(char * info) = 0;                        // +0xA8
+	virtual long OPENYR_SYSTEM_CALL StopAutoping() = 0;                                       // +0xAC
+	virtual long OPENYR_SYSTEM_CALL RequestSquadInfo(unsigned long id) = 0;                   // +0xB0
+	virtual long OPENYR_SYSTEM_CALL RequestSetTeam(int team) = 0;                             // +0xB4
+	virtual long OPENYR_SYSTEM_CALL RequestSetLocale(int Locale) = 0;                         // +0xB8  an ELocale
+	virtual long OPENYR_SYSTEM_CALL RequestUserLocale(TUser * users) = 0;                     // +0xBC
+	virtual long OPENYR_SYSTEM_CALL RequestUserTeam(TUser * users) = 0;                       // +0xC0
+	virtual long OPENYR_SYSTEM_CALL GetNickLocale(int nicknum, int * Locale) = 0;             // +0xC4
+	virtual long OPENYR_SYSTEM_CALL SetNickLocale(int nicknum, int Locale) = 0;               // +0xC8
+	virtual long OPENYR_SYSTEM_CALL GetLocaleString(char ** loc_string, int Locale) = 0;      // +0xCC
+	virtual long OPENYR_SYSTEM_CALL GetLocaleCount(int * num) = 0;                            // +0xD0
+	virtual long OPENYR_SYSTEM_CALL SetClientVersion(unsigned long version) = 0;              // +0xD4
+	virtual long OPENYR_SYSTEM_CALL SetCodepageFilter(int filter) = 0;                        // +0xD8
+	virtual long OPENYR_SYSTEM_CALL RequestBuddyList() = 0;                                   // +0xDC
+	virtual long OPENYR_SYSTEM_CALL RequestBuddyAdd(TUser * newbuddy) = 0;                    // +0xE0
+	virtual long OPENYR_SYSTEM_CALL RequestBuddyDelete(TUser * buddy) = 0;                    // +0xE4
+	virtual long OPENYR_SYSTEM_CALL RequestPublicUnicodeMessage(WideChar * message) = 0;      // +0xE8
+	virtual long OPENYR_SYSTEM_CALL RequestPrivateUnicodeMessage(TUser * users, WideChar * message) = 0; // +0xEC
+	virtual long OPENYR_SYSTEM_CALL RequestPublicUnicodeAction(WideChar * action) = 0;        // +0xF0
+	virtual long OPENYR_SYSTEM_CALL RequestPrivateUnicodeAction(TUser * users, WideChar * action) = 0; // +0xF4
+	virtual long OPENYR_SYSTEM_CALL RequestUnicodePage(TUser * User, WideChar * message) = 0; // +0xF8
 	// (?) +0xFC: the channel's player count told to the server (a flag, 1
 	// from WOL::Update_Channel_Limit, and the count). Not pure: as the
 	// library does with no server to ask, E_FAIL (0x80004005); the earlier
 	// test fakes implement only the slots above. Named by behavior.
-	virtual long RequestChannelPlayerCount(int flag, int count)
+	virtual long OPENYR_SYSTEM_CALL RequestChannelPlayerCount(int flag, int count)
 	{
 		(void)flag;
 		(void)count;
@@ -265,39 +267,39 @@ struct IChat
 // the earlier test fakes fill only the first eight.
 struct INetUtil
 {
-	virtual long QueryInterface(void const * interfaceId, void ** out) = 0; // +0x00
-	virtual unsigned long AddRef() = 0;                                    // +0x04
-	virtual unsigned long Release() = 0;                                   // +0x08
-	virtual long RequestGameresSend(char const * host, int port, unsigned char * data, int length) = 0; // +0x0C
-	virtual long RequestLadderSearch(char const * host, int port, char const * key, unsigned long sku, int team,
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(void const * interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                    // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                   // +0x08
+	virtual long OPENYR_SYSTEM_CALL RequestGameresSend(char const * host, int port, unsigned char * data, int length) = 0; // +0x0C
+	virtual long OPENYR_SYSTEM_CALL RequestLadderSearch(char const * host, int port, char const * key, unsigned long sku, int team,
 		int cond, int sort, int number, int leading) = 0;                  // +0x10
-	virtual long RequestLadderList(char const * host, int port, char const * keys, unsigned long sku, int team,
+	virtual long OPENYR_SYSTEM_CALL RequestLadderList(char const * host, int port, char const * keys, unsigned long sku, int team,
 		int cond, int sort) = 0;                                           // +0x14
-	virtual long RequestPing(char const * host, int timeout, int * handle) = 0; // +0x18
-	virtual long PumpMessages() = 0;                                       // +0x1C
-	virtual long GetAvgPing(unsigned long ip, int * avg);                  // +0x20
-	virtual long RequestNewNick(char * nick, char * pass, char * email, char * parentEmail, int newsletter,
+	virtual long OPENYR_SYSTEM_CALL RequestPing(char const * host, int timeout, int * handle) = 0; // +0x18
+	virtual long OPENYR_SYSTEM_CALL PumpMessages() = 0;                                       // +0x1C
+	virtual long OPENYR_SYSTEM_CALL GetAvgPing(unsigned long ip, int * avg);                  // +0x20
+	virtual long OPENYR_SYSTEM_CALL RequestNewNick(char * nick, char * pass, char * email, char * parentEmail, int newsletter,
 		int shareinfo);                                                    // +0x24
-	virtual long RequestAgeCheck(int month, int day, int year, char * email); // +0x28
-	virtual long RequestWDTState(char * host, int port, unsigned char request); // +0x2C
-	virtual long RequestLocaleLadderList(char * host, int port, char * keys, unsigned long SKU, int team, int cond,
+	virtual long OPENYR_SYSTEM_CALL RequestAgeCheck(int month, int day, int year, char * email); // +0x28
+	virtual long OPENYR_SYSTEM_CALL RequestWDTState(char * host, int port, unsigned char request); // +0x2C
+	virtual long OPENYR_SYSTEM_CALL RequestLocaleLadderList(char * host, int port, char * keys, unsigned long SKU, int team, int cond,
 		int sort, int Locale);                                             // +0x30
-	virtual long RequestLocaleLadderSearch(char * host, int port, char * key, unsigned long SKU, int team, int cond,
+	virtual long OPENYR_SYSTEM_CALL RequestLocaleLadderSearch(char * host, int port, char * key, unsigned long SKU, int team, int cond,
 		int sort, int number, int leading, int Locale);                    // +0x34
-	virtual long RequestHighscore(char * host, int port, char * keys, unsigned long SKU); // +0x38
+	virtual long OPENYR_SYSTEM_CALL RequestHighscore(char * host, int port, char * keys, unsigned long SKU); // +0x38
 };
 
 // The download object (WOLAPI's IDownload, as IChat; YRpp
 // WOLAPIInterfaces.h): all pure.
 struct IDownload
 {
-	virtual long QueryInterface(void const * interfaceId, void ** out) = 0; // +0x00
-	virtual unsigned long AddRef() = 0;                                    // +0x04
-	virtual unsigned long Release() = 0;                                   // +0x08
-	virtual long DownloadFile(char * server, char * login, char * password, char * file, char * localfile,
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(void const * interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                    // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                   // +0x08
+	virtual long OPENYR_SYSTEM_CALL DownloadFile(char * server, char * login, char * password, char * file, char * localfile,
 		char * regkey) = 0;                                                // +0x0C
-	virtual long Abort() = 0;                                              // +0x10
-	virtual long PumpMessages() = 0;                                       // +0x14
+	virtual long OPENYR_SYSTEM_CALL Abort() = 0;                                              // +0x10
+	virtual long OPENYR_SYSTEM_CALL PumpMessages() = 0;                                       // +0x14
 };
 
 // (?) The online objects (0xAC116C, 0xAC1170): null until the internet

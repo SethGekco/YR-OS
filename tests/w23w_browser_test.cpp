@@ -450,13 +450,13 @@ struct NickChat : W19nFakeChat
 	NickChat(NickChat const &) = delete;
 	NickChat & operator=(NickChat const &) = delete;
 
-	long GetNick(int, char **, char **) override { return 1; } // every slot free
-	long SetNick(int slot, char * nick, char * password, int mangle) override
+	long OPENYR_SYSTEM_CALL GetNick(int, char **, char **) override { return 1; } // every slot free
+	long OPENYR_SYSTEM_CALL SetNick(int slot, char * nick, char * password, int mangle) override
 	{
 		Nicks.push_back(std::to_string(slot) + " " + nick + " " + password + " " + std::to_string(mangle));
 		return 0;
 	}
-	long SetNickLocale(int slot, int locale) override
+	long OPENYR_SYSTEM_CALL SetNickLocale(int slot, int locale) override
 	{
 		Locales.emplace_back(slot, locale);
 		return 0;

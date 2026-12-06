@@ -79,7 +79,7 @@ struct NickChat : W19nFakeChat
 	char Neo[4] = "neo";
 	char Trin[5] = "trin";
 	char Empty[1] = "";
-	long GetNick(int num, char ** nick, char ** pass) override
+	long OPENYR_SYSTEM_CALL GetNick(int num, char ** nick, char ** pass) override
 	{
 		Asked.push_back(num);
 		if (num == 2) {
@@ -98,12 +98,12 @@ struct NickChat : W19nFakeChat
 		}
 		return NotImplemented;
 	}
-	long SetNick(int num, char * nick, char * pass, int mangle) override
+	long OPENYR_SYSTEM_CALL SetNick(int num, char * nick, char * pass, int mangle) override
 	{
 		Sets.push_back(Set{num, nick, pass, mangle});
 		return 0;
 	}
-	long GetLocaleCount(int * count) override
+	long OPENYR_SYSTEM_CALL GetLocaleCount(int * count) override
 	{
 		*count = 0;
 		return 0;

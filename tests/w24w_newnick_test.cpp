@@ -63,7 +63,7 @@ void Check(char const * what, bool ok)
 struct Chat : W21w::Chat
 {
 	std::vector<std::string> ServerLists;
-	long RequestServerList(unsigned long sku, unsigned long version, char * login, char * password, int timeout)
+	long OPENYR_SYSTEM_CALL RequestServerList(unsigned long sku, unsigned long version, char * login, char * password, int timeout)
 		override
 	{
 		ServerLists.push_back(std::to_string(sku) + "/" + std::to_string(version) + "/" + login + "/" + password + "/"
@@ -78,12 +78,12 @@ struct NetUtil : W21w::NetUtil
 	std::vector<std::string> NewNicks;
 	long AgeAnswer = 0;
 	long NickAnswer = 0;
-	long RequestAgeCheck(int month, int day, int year, char * email) override
+	long OPENYR_SYSTEM_CALL RequestAgeCheck(int month, int day, int year, char * email) override
 	{
 		AgeChecks.push_back(std::to_string(month) + "/" + std::to_string(day) + "/" + std::to_string(year) + "/" + email);
 		return AgeAnswer;
 	}
-	long RequestNewNick(char * nick, char * password, char * email, char * parentEmail, int newsletter, int share)
+	long OPENYR_SYSTEM_CALL RequestNewNick(char * nick, char * password, char * email, char * parentEmail, int newsletter, int share)
 		override
 	{
 		NewNicks.push_back(std::string(nick) + "/" + password + "/" + email + "/" + parentEmail + "/"

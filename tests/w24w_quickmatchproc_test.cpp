@@ -44,7 +44,7 @@ int Validations = 0;
 struct PublicChat : W19nFakeChat
 {
 	std::vector<std::string> Said;
-	long RequestPublicMessage(char * text) override
+	long OPENYR_SYSTEM_CALL RequestPublicMessage(char * text) override
 	{
 		Said.emplace_back(text);
 		return 0;

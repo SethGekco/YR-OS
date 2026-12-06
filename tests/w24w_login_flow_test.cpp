@@ -82,24 +82,24 @@ struct Chat : W21w::Chat
 	std::vector<unsigned long> ListAsks;
 	std::vector<std::string> Connections;
 	std::vector<int> SetLocales;
-	long RequestServerList(unsigned long sku, unsigned long, char *, char *, int) override
+	long OPENYR_SYSTEM_CALL RequestServerList(unsigned long sku, unsigned long, char *, char *, int) override
 	{
 		ListAsks.push_back(sku);
 		return 0;
 	}
-	long RequestConnection(WOL::TServer * server, int, int mangle) override
+	long OPENYR_SYSTEM_CALL RequestConnection(WOL::TServer * server, int, int mangle) override
 	{
 		Connections.push_back(std::string(server->name) + "/" + server->login + "/" + server->password + "/"
 			+ std::to_string(mangle));
 		return 0;
 	}
-	long SetClientVersion(unsigned long) override { return 0; }
-	long RequestSetLocale(int locale) override
+	long OPENYR_SYSTEM_CALL SetClientVersion(unsigned long) override { return 0; }
+	long OPENYR_SYSTEM_CALL RequestSetLocale(int locale) override
 	{
 		SetLocales.push_back(locale);
 		return 0;
 	}
-	long GetNick(int slot, char ** nick, char ** password) override
+	long OPENYR_SYSTEM_CALL GetNick(int slot, char ** nick, char ** password) override
 	{
 		if (slot != 3) {
 			return 1;

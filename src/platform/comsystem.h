@@ -20,13 +20,24 @@ unsigned long Release(void * unknown);
 long Ole_Initialize(void * reserved);
 void Ole_Uninitialize();
 
-// CoRegisterClassObject (0x7E15D8): `creator` registered for `classId`
-// through a class object of the shim's own (an IClassFactory whose
-// CreateInstance answers CLASS_E_CLASSNOTAVAILABLE: the game's objects
-// are its own C++ classes, not binary COM, and the game makes them in
-// process through platform/com.h). CoRevokeClassObject (0x7E15CC).
-long Register_Class_Object(ClassID const & classId, unsigned context, unsigned flags, unsigned long * registration);
+// CoRegisterClassObject (0x7E15D8): `object`, a class object that is
+// binary COM (the game's TiberianSunClassFactory), registered for
+// `classId` as it is; with none, a class object of the shim's own (an
+// IClassFactory whose CreateInstance answers CLASS_E_CLASSNOTAVAILABLE:
+// the game's TClassFactory objects and what they make are its own C++
+// classes, not binary COM, and the game makes them in process through
+// platform/com.h). CoRevokeClassObject (0x7E15CC).
+long Register_Class_Object(ClassID const & classId, void * object, unsigned context, unsigned flags,
+	unsigned long * registration);
 long Revoke_Class_Object(unsigned long registration);
+
+// RegisterActiveObject (OLEAUT32 ordinal 33, 0x7E1370), RevokeActiveObject
+// (ordinal 34, 0x7E1384) and CoDisconnectObject (0x7E15DC) with the
+// arguments given; `object` is binary COM (the Application object, the
+// map object's face).
+long Register_Active_Object(void * object, ClassID const & classId, unsigned flags, unsigned long * registration);
+long Revoke_Active_Object(unsigned long registration, void * reserved);
+long Co_Disconnect_Object(void * object, unsigned long reserved);
 
 // CoCreateInstance (0x7E15FC) with the arguments given: an object of a
 // component outside the game (Blowfish.dll's cipher), binary COM.

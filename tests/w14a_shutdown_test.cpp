@@ -117,7 +117,11 @@ void TestShutDown()
 	// survives), no mouse, no shape freed (the pointer now names a local),
 	// OLE not taken below zero.
 	unsigned long other = 0;
-	Platform_RegisterActiveObject(&Game::Application, NoId, 1, &other);
+#ifdef _WIN32
+	// The system's running-object table wants OLE up (ShutDown closed it).
+	Platform_OleInitialize(nullptr);
+#endif
+	Check("again: registered", Platform_RegisterActiveObject(&Game::Application, NoId, 1, &other) == 0);
 	SHPStruct local{};
 	Game::MouseShape = &local;
 	Game::ShutdownState = 0;

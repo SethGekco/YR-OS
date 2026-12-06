@@ -212,48 +212,68 @@ int OleInitializations = 0;
 
 } // namespace
 
-long Platform_RegisterActiveObject(void * object, ClassID const & /*classId*/, unsigned /*flags*/, unsigned long * registration)
+long Platform_RegisterActiveObject(void * object, ClassID const & classId, unsigned flags, unsigned long * registration)
 {
 	if (object == nullptr || registration == nullptr) {
 		return static_cast<long>(0x80070057u); // E_INVALIDARG
 	}
+#ifdef _WIN32
+	// The system's running-object table, the object binary COM.
+	long const result = Platform::ComSystem::Register_Active_Object(object, classId, flags, registration); // ordinal 33
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+#else
+	(void)classId;
+	(void)flags;
 	if (NextRegistration == 0xFFFFFFFFul) {
 		NextRegistration = 1;
 	}
 	*registration = NextRegistration++;
+#endif
 	ActiveObjects().push_back(ActiveObject{*registration, object});
 	return 0;
 }
 
-long Platform_RevokeActiveObject(unsigned long registration, void * /*reserved*/)
+long Platform_RevokeActiveObject(unsigned long registration, void * reserved)
 {
 	auto & list = ActiveObjects();
+	std::size_t const before = list.size();
+	(void)before;
 	for (auto it = list.begin(); it != list.end(); ++it) {
 		if (it->Registration == registration) {
 			list.erase(it);
-			return 0;
+			break;
 		}
 	}
-	return static_cast<long>(0x80070057u); // E_INVALIDARG
+#ifdef _WIN32
+	return Platform::ComSystem::Revoke_Active_Object(registration, reserved); // ordinal 34
+#else
+	(void)reserved;
+	return list.size() < before ? 0 : static_cast<long>(0x80070057u); // S_OK / E_INVALIDARG
+#endif
 }
 
 long Platform_CoRegisterClassObject(ClassID const & classId, void * classObject, Platform_ComCreator creator,
-	unsigned context, unsigned flags, unsigned long * registration)
+	unsigned context, unsigned flags, unsigned long * registration, bool binary)
 {
 	if (classObject == nullptr || registration == nullptr) {
 		return static_cast<long>(0x80070057u); // E_INVALIDARG
 	}
 #ifdef _WIN32
-	// The system registers a class object of the shim's own
-	// (platform/comsystem.h), whose number is the one kept; the game's
-	// objects are still made in process through the creator.
-	long const result = Platform::ComSystem::Register_Class_Object(classId, context, flags, registration);
+	// The system registers the class object itself when it is binary COM,
+	// else a class object of the shim's own (platform/comsystem.h); its
+	// number is the one kept. The game's objects are still made in process
+	// through the creator.
+	long const result = Platform::ComSystem::Register_Class_Object(classId, binary ? classObject : nullptr, context,
+		flags, registration);
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
 #else
 	(void)context;
 	(void)flags;
+	(void)binary;
 	static unsigned long next = 0;
 	*registration = ++next;
 #endif
@@ -294,13 +314,18 @@ bool Platform_IsActiveObjectRegistered(unsigned long registration)
 	return false;
 }
 
-long Platform_CoDisconnectObject(void * object, unsigned long /*reserved*/)
+long Platform_CoDisconnectObject(void * object, unsigned long reserved)
 {
 	if (object == nullptr) {
 		return static_cast<long>(0x80070057u); // E_INVALIDARG
 	}
 	LastDisconnected = object;
+#ifdef _WIN32
+	return Platform::ComSystem::Co_Disconnect_Object(object, reserved); // 0x7E15DC
+#else
+	(void)reserved;
 	return 0;
+#endif
 }
 
 void const * Platform_LastDisconnectedObject()

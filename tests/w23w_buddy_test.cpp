@@ -70,13 +70,13 @@ struct Chat : W21w::Chat
 {
 	std::vector<WOL::TChannel> Creates;
 	long CreateResult = 0;
-	long RequestChannelCreate(WOL::TChannel * channel) override
+	long OPENYR_SYSTEM_CALL RequestChannelCreate(WOL::TChannel * channel) override
 	{
 		Creates.push_back(*channel);
 		return CreateResult;
 	}
 	std::vector<WOL::TChannel> Joins;
-	long RequestChannelJoin(WOL::TChannel * channel) override
+	long OPENYR_SYSTEM_CALL RequestChannelJoin(WOL::TChannel * channel) override
 	{
 		Joins.push_back(*channel);
 		return 0;

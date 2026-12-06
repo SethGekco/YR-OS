@@ -67,12 +67,12 @@ struct Chat : W21w::Chat
 {
 	std::vector<std::string> SetNicks;
 	int ServerLists = 0;
-	long RequestServerList(unsigned long, unsigned long, char *, char *, int) override
+	long OPENYR_SYSTEM_CALL RequestServerList(unsigned long, unsigned long, char *, char *, int) override
 	{
 		++ServerLists;
 		return 0;
 	}
-	long GetNick(int slot, char ** nick, char ** password) override
+	long OPENYR_SYSTEM_CALL GetNick(int slot, char ** nick, char ** password) override
 	{
 		switch (slot) {
 		case 2: *nick = Alpha; *password = AlphaPassword; return 0;
@@ -81,7 +81,7 @@ struct Chat : W21w::Chat
 		default: return 1;
 		}
 	}
-	long SetNick(int slot, char * nick, char * password, int mangle) override
+	long OPENYR_SYSTEM_CALL SetNick(int slot, char * nick, char * password, int mangle) override
 	{
 		SetNicks.push_back(std::to_string(slot) + "/" + nick + "/" + password + "/" + std::to_string(mangle));
 		return 0;

@@ -212,7 +212,7 @@ void Set_Users(std::vector<char const *> const & names)
 struct Chat : W21w::Chat
 {
 	std::vector<std::vector<std::string>> Starts;
-	long RequestGameStart(WOL::TUser * users) override
+	long OPENYR_SYSTEM_CALL RequestGameStart(WOL::TUser * users) override
 	{
 		Starts.push_back(W21w::Names(users));
 		return 0;

@@ -187,7 +187,7 @@ std::vector<Message> PostedMessages;
 struct TalkChat : W21w::Chat
 {
 	std::function<void(int)> OnPump;
-	long PumpMessages() override
+	long OPENYR_SYSTEM_CALL PumpMessages() override
 	{
 		++Pumps;
 		if (OnPump) {

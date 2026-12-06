@@ -1,7 +1,7 @@
 #include "game/applicationclass.h"
 
-#include "display/displayclass.h"
 #include "locomotion/locomotionclass.h"
+#include "map/gamemapface.h"
 #include "platform/com.h"
 #include "platform/ime.h"
 #include "runtime/systemtimer.h"
@@ -20,9 +20,9 @@ long ApplicationClass::QueryInterface(ClassID const & interfaceId, void ** out)
 		return 0;
 	}
 	if (Platform_SameId(interfaceId, IID_IGameMap)) {
-		// 0x87F7E8, no reference added; as the map's own QueryInterface
-		// answers it (its MapClass part).
-		*out = static_cast<MapClass *>(&DisplayClass::Instance);
+		// 0x87F7E8, no reference added. Modelling: the map object's binary
+		// face stands in for it (map/gamemapface.h).
+		*out = &GameMapFace::Instance;
 		return 0;
 	}
 	return static_cast<long>(0x80004002u); // E_NOINTERFACE

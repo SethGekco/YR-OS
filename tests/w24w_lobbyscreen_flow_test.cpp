@@ -94,33 +94,33 @@ struct Chat : W21w::Chat
 	std::vector<unsigned long> Squads;
 	std::vector<int> SetTeams;
 	int BuddyAsks = 0;
-	long RequestServerList(unsigned long sku, unsigned long, char *, char *, int) override
+	long OPENYR_SYSTEM_CALL RequestServerList(unsigned long sku, unsigned long, char *, char *, int) override
 	{
 		ServerLists.push_back(sku);
 		return 0;
 	}
-	long SetClientVersion(unsigned long) override { return 0; }
-	long RequestChannelList(int type, int ping) override
+	long OPENYR_SYSTEM_CALL SetClientVersion(unsigned long) override { return 0; }
+	long OPENYR_SYSTEM_CALL RequestChannelList(int type, int ping) override
 	{
 		ListAsks.push_back(std::to_string(type) + "/" + std::to_string(ping));
 		return ListAnswer;
 	}
-	long RequestChannelJoin(WOL::TChannel * channel) override
+	long OPENYR_SYSTEM_CALL RequestChannelJoin(WOL::TChannel * channel) override
 	{
 		Joins.push_back(std::string(channel->name) + "/" + channel->key);
 		return 0;
 	}
-	long RequestSquadInfo(unsigned long id) override
+	long OPENYR_SYSTEM_CALL RequestSquadInfo(unsigned long id) override
 	{
 		Squads.push_back(id);
 		return 0;
 	}
-	long RequestSetTeam(int team) override
+	long OPENYR_SYSTEM_CALL RequestSetTeam(int team) override
 	{
 		SetTeams.push_back(team);
 		return 0;
 	}
-	long RequestBuddyList() override
+	long OPENYR_SYSTEM_CALL RequestBuddyList() override
 	{
 		++BuddyAsks;
 		return 0;

@@ -5,6 +5,7 @@
 // connected, the events made.
 
 #include "core/basicstructures.h"
+#include "platform/systemcall.h"
 #include "runtime/dictionary.h"
 #include "runtime/wstring.h"
 #include "session/wol.h"
@@ -30,31 +31,32 @@ inline constexpr ClassID IID_IConnectionPointContainer{0xB196B284u, 0xBAB4, 0x10
 // Platform shim, not a conversion (MERGE: platform/com.h is the place;
 // its IConnectionPoint declares only the slots the house code calls):
 // the connection point interfaces as far as the online code calls them.
-// Wave 28d: on Windows (_WIN32) as on the host. WOLAPI's objects are
-// binary COM of another program: CoCreateInstance of CLSID_Chat and the
-// others answers REGDB_E_CLASSNOTREG (platform/com.h) until these
-// interfaces and the sinks are binary-compatible (__stdcall slots in the
-// system's order, a real class factory path through ole32): NEEDS.
+// WOLAPI's objects are binary COM of another program: on Windows
+// (_WIN32) CoCreateInstance of CLSID_Chat and the others is the system's
+// (platform/com.h), REGDB_E_CLASSNOTREG where WOLAPI is not registered;
+// these interfaces, the library's (session/wol.h) and the sinks
+// (wol/eventsinks.h) have the system's __stdcall slots
+// (OPENYR_SYSTEM_CALL), in the executable's order.
 struct ConnectionPoint
 {
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
-	virtual unsigned long AddRef() = 0;                                       // +0x04
-	virtual unsigned long Release() = 0;                                      // +0x08
-	virtual long GetConnectionInterface(ClassID * interfaceId) = 0;          // +0x0C
-	virtual long GetConnectionPointContainer(void ** container) = 0;          // +0x10
-	virtual long Advise(void * sink, unsigned long * cookie) = 0;             // +0x14
-	virtual long Unadvise(unsigned long cookie) = 0;                          // +0x18
-	virtual long EnumConnections(void ** connections) = 0;                    // +0x1C
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                       // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                      // +0x08
+	virtual long OPENYR_SYSTEM_CALL GetConnectionInterface(ClassID * interfaceId) = 0;          // +0x0C
+	virtual long OPENYR_SYSTEM_CALL GetConnectionPointContainer(void ** container) = 0;          // +0x10
+	virtual long OPENYR_SYSTEM_CALL Advise(void * sink, unsigned long * cookie) = 0;             // +0x14
+	virtual long OPENYR_SYSTEM_CALL Unadvise(unsigned long cookie) = 0;                          // +0x18
+	virtual long OPENYR_SYSTEM_CALL EnumConnections(void ** connections) = 0;                    // +0x1C
 protected:
 	~ConnectionPoint() = default;
 };
 struct ConnectionPointContainer
 {
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0;          // +0x00
-	virtual unsigned long AddRef() = 0;                                                // +0x04
-	virtual unsigned long Release() = 0;                                               // +0x08
-	virtual long EnumConnectionPoints(void ** points) = 0;                             // +0x0C
-	virtual long FindConnectionPoint(ClassID const & interfaceId, ConnectionPoint ** point) = 0; // +0x10
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0;          // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                                // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                               // +0x08
+	virtual long OPENYR_SYSTEM_CALL EnumConnectionPoints(void ** points) = 0;                             // +0x0C
+	virtual long OPENYR_SYSTEM_CALL FindConnectionPoint(ClassID const & interfaceId, ConnectionPoint ** point) = 0; // +0x10
 protected:
 	~ConnectionPointContainer() = default;
 };

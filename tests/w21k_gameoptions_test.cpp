@@ -68,7 +68,7 @@ struct Channel : IPXGlobalConnClass
 
 struct Chat : W19nFakeChat
 {
-	long RequestPublicGameOptions(char * options) override
+	long OPENYR_SYSTEM_CALL RequestPublicGameOptions(char * options) override
 	{
 		Texts.push_back(options);
 		return 0;

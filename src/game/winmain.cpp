@@ -31,6 +31,7 @@
 #include "ini/cciniclass.h"
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "map/gamemapface.h"
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -699,7 +700,7 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 
 	unsigned long number = 0;
 	Platform_CoRegisterClassObject(ApplicationClassId, &TiberianSunClassFactory::Instance, &Create_Automation_Object,
-		1, 1, &number); // 0x7E15D8; 0xA8E8C8
+		1, 1, &number, true); // 0x7E15D8; 0xA8E8C8, binary COM
 	Game::COMClasses.AddItem(number); // 0x6C6400 on 0xB0BC88
 	Register_Class<CStreamClass>({0xB48FA168u, 0x646F, 0x11D2, {0x9B, 0x74, 0x00, 0x10, 0x4B, 0x97, 0x2F, 0xE8}}, number); // 0x7E9540; 0x6BEE40
 	Register_Class<WaveClass>({0x0E272DCDu, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}}, number); // 0x7E9720; 0x6BEFC0
@@ -820,7 +821,9 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 		std::exit(1);
 	}
 
-	Platform_RegisterActiveObject(&DisplayClass::Instance, ApplicationClassId, 1, &Game::ActiveObjectRegistration); // ordinal 33; 0x87F7E8, 0x840A74
+	// The map object (0x87F7E8). Modelling: its binary face stands in
+	// (map/gamemapface.h).
+	Platform_RegisterActiveObject(&GameMapFace::Instance, ApplicationClassId, 1, &Game::ActiveObjectRegistration); // ordinal 33; 0x840A74
 
 	// No screen size in the settings: 800 x 600 on Windows NT 4 (the
 	// major version compared signed) or with more than 2 MB of video

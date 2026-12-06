@@ -21,11 +21,11 @@
 // VERIFIES 0x4E8250
 // VERIFIES 0x429270
 // VERIFIES 0x4E8260
-#include "display/displayclass.h"
 #include "game/applicationclass.h"
 #include "game/globals.h"
 #include "game/tiberiansunclassfactory.h"
 #include "locomotion/locomotionclass.h"
+#include "map/gamemapface.h"
 #include "platform/com.h"
 #include "runtime/systemtimer.h"
 #include "scenario/scenarioclass.h"
@@ -76,8 +76,19 @@ void TestApplication()
 	out = nullptr;
 	Check("query: IUnknown", application.QueryInterface(LocomotionClass::IID_IUnknown, &out) == 0 && out == &application);
 	out = nullptr;
-	Check("query: IGameMap is the map", application.QueryInterface(ApplicationClass::IID_IGameMap, &out) == 0
-		&& out == static_cast<MapClass *>(&DisplayClass::Instance));
+	Check("query: IGameMap is the map's face", application.QueryInterface(ApplicationClass::IID_IGameMap, &out) == 0
+		&& out == &GameMapFace::Instance);
+	out = nullptr;
+	Check("face: IGameMap is itself", GameMapFace::Instance.QueryInterface(ApplicationClass::IID_IGameMap, &out) == 0
+		&& out == &GameMapFace::Instance);
+	out = nullptr;
+	Check("face: IUnknown is itself", GameMapFace::Instance.QueryInterface(LocomotionClass::IID_IUnknown, &out) == 0
+		&& out == &GameMapFace::Instance);
+	out = &out;
+	Check("face: another id, out kept", GameMapFace::Instance.QueryInterface(IID_Other, &out) == E_NOINTERFACE_
+		&& out == &out);
+	Check("face: no out", GameMapFace::Instance.QueryInterface(IID_Other, nullptr) == E_POINTER_);
+	Check("face: counts always 1", GameMapFace::Instance.AddRef() == 1 && GameMapFace::Instance.Release() == 1);
 	out = &out;
 	Check("query: another id, out kept", application.QueryInterface(IID_Other, &out) == E_NOINTERFACE_ && out == &out);
 	Check("counts: always 1", application.AddRef() == 1 && application.Release() == 1);
@@ -154,8 +165,8 @@ void TestFactory()
 	Check("create: IUnknown is the application", factory.CreateInstance(nullptr, LocomotionClass::IID_IUnknown, &out) == 0
 		&& out == &Game::Application);
 	out = nullptr;
-	Check("create: the map", factory.CreateInstance(nullptr, ApplicationClass::IID_IGameMap, &out) == 0
-		&& out == static_cast<MapClass *>(&DisplayClass::Instance));
+	Check("create: the map's face", factory.CreateInstance(nullptr, ApplicationClass::IID_IGameMap, &out) == 0
+		&& out == &GameMapFace::Instance);
 	out = &out;
 	Check("create: another id, out cleared", factory.CreateInstance(nullptr, IID_Other, &out) == E_NOINTERFACE_
 		&& out == nullptr);

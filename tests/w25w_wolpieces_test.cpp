@@ -83,7 +83,7 @@ struct Chat : W21w::Chat
 	unsigned AwaitedAtAsk = 0;
 	std::vector<std::pair<std::string, std::string>> Stored;
 	bool EndJoinOnPump = false;
-	long PumpMessages() override
+	long OPENYR_SYSTEM_CALL PumpMessages() override
 	{
 		++Pumps;
 		if (EndJoinOnPump) {
@@ -91,19 +91,19 @@ struct Chat : W21w::Chat
 		}
 		return 0;
 	}
-	long RequestConnection(WOL::TServer * server, int, int) override
+	long OPENYR_SYSTEM_CALL RequestConnection(WOL::TServer * server, int, int) override
 	{
 		Connections.push_back(server);
 		Logins.emplace_back(server->login);
 		return 0;
 	}
-	long RequestServerList(unsigned long sku, unsigned long, char *, char *, int) override
+	long OPENYR_SYSTEM_CALL RequestServerList(unsigned long sku, unsigned long, char *, char *, int) override
 	{
 		ServerAsks.push_back(sku);
 		AwaitedAtAsk = WOL::AwaitedAnswers;
 		return 0;
 	}
-	long GetNick(int slot, char ** nick, char ** password) override
+	long OPENYR_SYSTEM_CALL GetNick(int slot, char ** nick, char ** password) override
 	{
 		if (slot < 1 || slot > static_cast<int>(Stored.size())) {
 			return NotImplemented;

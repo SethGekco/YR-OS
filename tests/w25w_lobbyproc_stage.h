@@ -98,37 +98,37 @@ struct Chat : W21w::Chat
 	std::vector<int> LangFilters;
 	std::vector<std::pair<int, int>> FindPages;
 
-	long RequestPublicUnicodeMessage(WideChar * message) override
+	long OPENYR_SYSTEM_CALL RequestPublicUnicodeMessage(WideChar * message) override
 	{
 		PublicSays.push_back(Wide(message));
 		return 0;
 	}
-	long RequestPrivateUnicodeMessage(WOL::TUser * users, WideChar * message) override
+	long OPENYR_SYSTEM_CALL RequestPrivateUnicodeMessage(WOL::TUser * users, WideChar * message) override
 	{
 		PrivateSays.push_back(Private{W21w::Names(users), Wide(message)});
 		return 0;
 	}
-	long RequestPublicUnicodeAction(WideChar * action) override
+	long OPENYR_SYSTEM_CALL RequestPublicUnicodeAction(WideChar * action) override
 	{
 		PublicActions.push_back(Wide(action));
 		return 0;
 	}
-	long RequestPrivateUnicodeAction(WOL::TUser * users, WideChar * action) override
+	long OPENYR_SYSTEM_CALL RequestPrivateUnicodeAction(WOL::TUser * users, WideChar * action) override
 	{
 		PrivateActions.push_back(Private{W21w::Names(users), Wide(action)});
 		return 0;
 	}
-	long RequestChannelJoin(WOL::TChannel * channel) override
+	long OPENYR_SYSTEM_CALL RequestChannelJoin(WOL::TChannel * channel) override
 	{
 		Joins.emplace_back(channel->name);
 		return JoinAnswer;
 	}
-	long SetLangFilter(int filter) override
+	long OPENYR_SYSTEM_CALL SetLangFilter(int filter) override
 	{
 		LangFilters.push_back(filter);
 		return 0;
 	}
-	long SetFindPage(int find, int page) override
+	long OPENYR_SYSTEM_CALL SetFindPage(int find, int page) override
 	{
 		FindPages.emplace_back(find, page);
 		return 0;

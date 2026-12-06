@@ -253,7 +253,7 @@ std::vector<int> Colors()
 struct HostChat : W21w::Chat
 {
 	std::vector<std::vector<std::string>> Starts;
-	long RequestGameStart(WOL::TUser * users) override
+	long OPENYR_SYSTEM_CALL RequestGameStart(WOL::TUser * users) override
 	{
 		Starts.push_back(W21w::Names(users));
 		return 0;

@@ -86,12 +86,12 @@ struct TalkChat : W21w::Chat
 {
 	std::vector<std::pair<std::string, std::string>> Privates;
 	std::function<void(int)> OnPump;
-	long RequestPrivateGameOptions(WOL::TUser * user, char * options) override
+	long OPENYR_SYSTEM_CALL RequestPrivateGameOptions(WOL::TUser * user, char * options) override
 	{
 		Privates.emplace_back(user->name, options);
 		return 0;
 	}
-	long PumpMessages() override
+	long OPENYR_SYSTEM_CALL PumpMessages() override
 	{
 		++Pumps;
 		if (OnPump) {

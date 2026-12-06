@@ -125,7 +125,7 @@ struct Chat : W21w::Chat
 	std::vector<std::string> Answering;
 	std::vector<std::string> Adds;
 	std::vector<std::string> Deletes;
-	long RequestBuddyList() override
+	long OPENYR_SYSTEM_CALL RequestBuddyList() override
 	{
 		++BuddyLists;
 		for (std::string const & name : Answering) {
@@ -133,12 +133,12 @@ struct Chat : W21w::Chat
 		}
 		return 0;
 	}
-	long RequestBuddyAdd(WOL::TUser * user) override
+	long OPENYR_SYSTEM_CALL RequestBuddyAdd(WOL::TUser * user) override
 	{
 		Adds.emplace_back(user->name);
 		return 0;
 	}
-	long RequestBuddyDelete(WOL::TUser * user) override
+	long OPENYR_SYSTEM_CALL RequestBuddyDelete(WOL::TUser * user) override
 	{
 		Deletes.emplace_back(user->name);
 		return 0;

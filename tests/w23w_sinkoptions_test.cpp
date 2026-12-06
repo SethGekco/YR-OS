@@ -93,17 +93,17 @@ struct Chat : W21w::Chat
 	std::vector<std::string> Privates; // "user|options"
 	std::vector<int> HeldAtPublic;
 
-	long RequestSquadInfo(unsigned long id) override
+	long OPENYR_SYSTEM_CALL RequestSquadInfo(unsigned long id) override
 	{
 		Squads.push_back(id);
 		return 0;
 	}
-	long RequestPrivateGameOptions(WOL::TUser * user, char * options) override
+	long OPENYR_SYSTEM_CALL RequestPrivateGameOptions(WOL::TUser * user, char * options) override
 	{
 		Privates.push_back(std::string(user->name) + "|" + options);
 		return 0;
 	}
-	long RequestPublicGameOptions(char * options) override
+	long OPENYR_SYSTEM_CALL RequestPublicGameOptions(char * options) override
 	{
 		HeldAtPublic.push_back(WOL::ChatHeld);
 		return W21w::Chat::RequestPublicGameOptions(options);

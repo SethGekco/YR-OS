@@ -26,12 +26,12 @@ OLECHAR const * Native(WideChar const * text)
 	return reinterpret_cast<OLECHAR const *>(text);
 }
 
-// The class object CoRegisterClassObject is given in place of the game's
-// (whose methods are C++ member calls, not the system's __stdcall slots).
-// Modelling: CreateInstance makes nothing (CLASS_E_CLASSNOTAVAILABLE): the
-// game's objects are not binary COM, and the game itself makes them in
-// process (Platform_CoCreateInstance); only another component of the
-// process could ask the system for them.
+// The class object CoRegisterClassObject is given in place of a game's
+// TClassFactory (whose methods, and those of the objects it makes, are C++
+// member calls, not the system's __stdcall slots). Modelling:
+// CreateInstance makes nothing (CLASS_E_CLASSNOTAVAILABLE): the game
+// itself makes those objects in process (Platform_CoCreateInstance); only
+// another component of the process could ask the system for them.
 class ClassObject final : public IClassFactory
 {
 public:
@@ -108,16 +108,42 @@ long Co_Create_Instance(ClassID const & classId, void * outer, unsigned context,
 	return ::CoCreateInstance(Native(classId), static_cast<IUnknown *>(outer), context, Native(interfaceId), out); // 0x7E15FC
 }
 
-long Register_Class_Object(ClassID const & classId, unsigned context, unsigned flags, unsigned long * registration)
+long Register_Class_Object(ClassID const & classId, void * object, unsigned context, unsigned flags,
+	unsigned long * registration)
 {
-	ClassObject * const object = new ClassObject;
 	DWORD cookie = 0;
-	HRESULT const result = ::CoRegisterClassObject(Native(classId), object, context, flags, &cookie); // 0x7E15D8
-	object->Release(); // the system holds its own reference when it took the object
+	HRESULT result = S_OK;
+	if (object != nullptr) {
+		result = ::CoRegisterClassObject(Native(classId), static_cast<IUnknown *>(object), context, flags, &cookie); // 0x7E15D8
+	} else {
+		ClassObject * const own = new ClassObject;
+		result = ::CoRegisterClassObject(Native(classId), own, context, flags, &cookie);
+		own->Release(); // the system holds its own reference when it took the object
+	}
 	if (SUCCEEDED(result)) {
 		*registration = cookie;
 	}
 	return result;
+}
+
+long Register_Active_Object(void * object, ClassID const & classId, unsigned flags, unsigned long * registration)
+{
+	DWORD number = 0;
+	HRESULT const result = ::RegisterActiveObject(static_cast<IUnknown *>(object), Native(classId), flags, &number); // ordinal 33
+	if (SUCCEEDED(result)) {
+		*registration = number;
+	}
+	return result;
+}
+
+long Revoke_Active_Object(unsigned long registration, void * reserved)
+{
+	return ::RevokeActiveObject(registration, reserved); // ordinal 34
+}
+
+long Co_Disconnect_Object(void * object, unsigned long reserved)
+{
+	return ::CoDisconnectObject(static_cast<IUnknown *>(object), reserved); // 0x7E15DC
 }
 
 long Revoke_Class_Object(unsigned long registration)

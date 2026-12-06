@@ -5176,8 +5176,9 @@ headers (absent; downloads need the owner's OK).
   CLSID {1440AD10-...}, DllRegisterServer'd by the game when missing).
   IBlowfish has Blowfish.dll's binary layout (two unused slots before
   Encrypt and Decrypt at 6 and 7). Tests that reach the system's COM call
-  OleInitialize first. Binary COM for WOLAPI and the Application object
-  is still owed.
+  OleInitialize first. WOLAPI's interfaces and sinks, the Application
+  object, its class factory and the map object's face are binary COM on
+  32-bit Windows (below).
 - 32-bit findings: VoxelCachePool::Store (0x6C8B10) puts its 12-byte
   header unaligned (HeaderAlignment 1; the 64-bit build keeps 8,
   Modelling); glibc's reuse of freed blocks hid use-after-frees in
@@ -5316,7 +5317,24 @@ headers (absent; downloads need the owner's OK).
   FPU::Nearest. Seeds 4242 and 12345 replayed chopped against the
   reference: every sampled value but the global generator equal to each
   game's end (frames 13,448 and 24,066).
-- Owed: binary COM for WOLAPI and the Application object.
+- Binary COM (32-bit Windows): every slot of WOLAPI's IChat, INetUtil
+  and IDownload, of the three event sinks and of the connection point
+  interfaces is __stdcall (OPENYR_SYSTEM_CALL, as the executable's), and
+  so are ApplicationClass's and TiberianSunClassFactory's; GCC refuses an
+  override in another convention, so every test fake follows. On Windows
+  a class the game did not register (CLSID_Chat and the rest) is the
+  system's to make, the Application class's factory is registered with
+  the system as itself (the TClassFactory objects still through the
+  shim's class object: what they make is not binary), and
+  RegisterActiveObject, RevokeActiveObject and CoDisconnectObject are
+  the system's. Modelling: the map object has no vtable here, so a face
+  with its four IGameMap slots (map/gamemapface.h; Is_Visible is
+  0x5656D0) stands in on the running-object table and in the Application
+  object's and the factory's IGameMap answers. tests/w28e_binarycom_test
+  drives all of it under Wine through ole32 and oleaut32 with
+  independently declared slots (a stand-in WOLAPI chat object whose
+  vtable is an array of __stdcall functions calls the game's sink back
+  through OnNetStatus).
 - The old deliberate changes (comments saying "Changed:") were audited
   12-06: each one that a mod or a damaged file could see is now the
   executable's behavior in the default build (faults, leaks, overruns,

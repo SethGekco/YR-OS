@@ -38,7 +38,7 @@ void Check(char const * what, bool ok)
 
 struct LocaleChat : W21w::Chat
 {
-	long GetLocaleCount(int * count) override
+	long OPENYR_SYSTEM_CALL GetLocaleCount(int * count) override
 	{
 		*count = 3;
 		return 0;

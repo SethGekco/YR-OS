@@ -585,7 +585,7 @@ int Now()
 // bytes; the name cut at 9 characters in the string's own buffer, then
 // strcpy'd) linked in order; the chat object is asked about the chain
 // (`ask`, also with none), the chain freed and the time stamped.
-void ServeQueries(WOL::List<Wstring> & list, int & lastTime, long (WOL::IChat::*ask)(WOL::TUser *))
+void ServeQueries(WOL::List<Wstring> & list, int & lastTime, long (OPENYR_SYSTEM_CALL WOL::IChat::*ask)(WOL::TUser *))
 {
 	if (list.Count > 200) {
 		for (int i = 0; i < list.Count; ++i) {

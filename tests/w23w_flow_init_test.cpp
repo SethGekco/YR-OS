@@ -86,23 +86,23 @@ struct Point : WOL::ConnectionPoint
 	std::vector<void *> Sinks;
 	long AdviseAnswer = 0;
 	int Releases = 0;
-	long QueryInterface(ClassID const &, void **) override { return 0x80004002; }
-	unsigned long AddRef() override { return 1; }
-	unsigned long Release() override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void **) override { return 0x80004002; }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		++Releases;
 		return 0;
 	}
-	long GetConnectionInterface(ClassID *) override { return 0; }
-	long GetConnectionPointContainer(void **) override { return 0; }
-	long Advise(void * sink, unsigned long * cookie) override
+	long OPENYR_SYSTEM_CALL GetConnectionInterface(ClassID *) override { return 0; }
+	long OPENYR_SYSTEM_CALL GetConnectionPointContainer(void **) override { return 0; }
+	long OPENYR_SYSTEM_CALL Advise(void * sink, unsigned long * cookie) override
 	{
 		Sinks.push_back(sink);
 		*cookie = 100 + static_cast<unsigned long>(Sinks.size());
 		return AdviseAnswer;
 	}
-	long Unadvise(unsigned long) override { return 0; }
-	long EnumConnections(void **) override { return 0; }
+	long OPENYR_SYSTEM_CALL Unadvise(unsigned long) override { return 0; }
+	long OPENYR_SYSTEM_CALL EnumConnections(void **) override { return 0; }
 };
 
 struct Container : WOL::ConnectionPointContainer
@@ -111,15 +111,15 @@ struct Container : WOL::ConnectionPointContainer
 	std::vector<ClassID> Asked;
 	long FindAnswer = 0;
 	int Releases = 0;
-	long QueryInterface(ClassID const &, void **) override { return 0x80004002; }
-	unsigned long AddRef() override { return 1; }
-	unsigned long Release() override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void **) override { return 0x80004002; }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		++Releases;
 		return 0;
 	}
-	long EnumConnectionPoints(void **) override { return 0; }
-	long FindConnectionPoint(ClassID const & interfaceId, WOL::ConnectionPoint ** point) override
+	long OPENYR_SYSTEM_CALL EnumConnectionPoints(void **) override { return 0; }
+	long OPENYR_SYSTEM_CALL FindConnectionPoint(ClassID const & interfaceId, WOL::ConnectionPoint ** point) override
 	{
 		Asked.push_back(interfaceId);
 		*point = FindAnswer == 0 ? &Points : nullptr;
@@ -143,26 +143,26 @@ struct Chat : W19nFakeChat
 	std::vector<std::string> Attributes;
 	std::vector<unsigned long> SKUs;
 	std::vector<std::string> ServerAsks;
-	long QueryInterface(void const * interfaceId, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(void const * interfaceId, void ** out) override
 	{
 		return Answer_Container(Points, interfaceId, out);
 	}
-	long GetVersion(unsigned long * version) override
+	long OPENYR_SYSTEM_CALL GetVersion(unsigned long * version) override
 	{
 		*version = Version;
 		return 0;
 	}
-	long SetAttributeValue(char * name, char * value) override
+	long OPENYR_SYSTEM_CALL SetAttributeValue(char * name, char * value) override
 	{
 		Attributes.push_back(std::string(name) + "=" + value);
 		return 0;
 	}
-	long SetProductSKU(unsigned long sku) override
+	long OPENYR_SYSTEM_CALL SetProductSKU(unsigned long sku) override
 	{
 		SKUs.push_back(sku);
 		return 0;
 	}
-	long RequestServerList(unsigned long sku, unsigned long version, char * login, char * password, int timeout) override
+	long OPENYR_SYSTEM_CALL RequestServerList(unsigned long sku, unsigned long version, char * login, char * password, int timeout) override
 	{
 		char line[128];
 		std::snprintf(line, sizeof(line), "%lx %lx %s %s %d", sku, version, login, password, timeout);
@@ -174,7 +174,7 @@ struct Chat : W19nFakeChat
 struct NetUtil : W21w::NetUtil
 {
 	Container Points;
-	long QueryInterface(void const * interfaceId, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(void const * interfaceId, void ** out) override
 	{
 		return Answer_Container(Points, interfaceId, out);
 	}
@@ -183,7 +183,7 @@ struct NetUtil : W21w::NetUtil
 struct Download : W21w::Download
 {
 	Container Points;
-	long QueryInterface(void const * interfaceId, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(void const * interfaceId, void ** out) override
 	{
 		return Answer_Container(Points, interfaceId, out);
 	}

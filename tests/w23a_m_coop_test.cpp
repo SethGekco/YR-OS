@@ -60,7 +60,7 @@ void Check(char const * what, bool ok)
 
 struct Chat : W19nFakeChat
 {
-	long RequestPublicGameOptions(char * options) override
+	long OPENYR_SYSTEM_CALL RequestPublicGameOptions(char * options) override
 	{
 		Sent.emplace_back(options);
 		return 0;

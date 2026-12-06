@@ -14,25 +14,25 @@
 // messages on the way, which live here too (the posted-message queue), as
 // does the one CloseWindow call (DisplayClass::InitGUI).
 //
-// Wave 28d, on Windows (_WIN32): the game's COM classes are this
+// Wave 28d, on Windows (_WIN32): the game's persistent classes are this
 // program's own C++ objects, not binary COM, so their creation, loading,
-// saving, running and the running-object table stay in process as
-// described below. The system calls the executable makes are real
-// (platform/comsystem.h): OleInitialize and OleUninitialize (the count
-// kept as well); CoRegisterClassObject (a class object of the shim's own
-// registered, whose CreateInstance makes nothing; the creator registered
-// in process as here, only when the system took the class) and
-// CoRevokeClassObject (the records kept); PostMessageA, PostQuitMessage,
-// CloseWindow, IsDialogMessageA, TranslateAcceleratorA, TranslateMessage,
-// DispatchMessageA and DefWindowProcA for the system's windows and no
-// window (the handlers still first); SysAllocString, SysStringLen and
-// SysFreeString. Modelling: a window a test made up (not null, no window
-// of the system) is answered and recorded as on the host, as a handler
-// would. RegisterActiveObject, RevokeActiveObject and CoDisconnectObject
-// stay in process: the system would call the game's object through
-// binary interfaces it does not have (NEEDS, wave 28d). A class id the
-// game did not register (WOLAPI's, the browser's) answers
-// REGDB_E_CLASSNOTREG as on the host.
+// saving and running stay in process as described below. The system calls
+// the executable makes are real (platform/comsystem.h): OleInitialize and
+// OleUninitialize (the count kept as well); CoRegisterClassObject (the
+// Application class's factory, binary COM, registered itself; for the
+// others a class object of the shim's own, whose CreateInstance makes
+// nothing; the creator registered in process as here, only when the
+// system took the class) and CoRevokeClassObject (the records kept);
+// RegisterActiveObject, RevokeActiveObject and CoDisconnectObject (the
+// Application object and the map object's face, binary COM; the records
+// kept); PostMessageA, PostQuitMessage, CloseWindow, IsDialogMessageA,
+// TranslateAcceleratorA, TranslateMessage, DispatchMessageA and
+// DefWindowProcA for the system's windows and no window (the handlers
+// still first); SysAllocString, SysStringLen and SysFreeString.
+// Modelling: a window a test made up (not null, no window of the system)
+// is answered and recorded as on the host, as a handler would. A class id
+// the game did not register (WOLAPI's, the browser's) is the system's to
+// make: binary COM of another program (session/wol.h, wol/eventsinks.h).
 
 // What a registered creator does: makes a new object of its class and
 // answers the interface `interfaceId` of it in `*out` (with one reference),
@@ -173,12 +173,15 @@ long Platform_OleSaveToStream(AbstractClass * object, IStream * stream);
 long Platform_OleLoadObjectFromStream(IStream * stream, ClassID const & interfaceId, void ** out);
 
 // RegisterActiveObject (OLEAUT32 ordinal 33, 0x7E1370) and
-// RevokeActiveObject (ordinal 34, 0x7E1384): the running-object table of
-// this process. Register answers 0 (S_OK) with a fresh number in
+// RevokeActiveObject (ordinal 34, 0x7E1384): 0x80070057 (E_INVALIDARG)
+// for a null object or `registration`. On Windows the system's
+// running-object table (`object` binary COM: the Application object, the
+// map object's face), its answers and numbers. On the host this
+// process's: Register answers 0 (S_OK) with a fresh number in
 // `*registration` (counting up from 1; never 0xFFFFFFFF, which the game
-// keeps for "none"), or 0x80070057 (E_INVALIDARG) for a null object or
-// `registration`. `classId` and `flags` are not kept. Revoke answers S_OK
-// and forgets the registration; 0x80070057 for a number not registered.
+// keeps for "none"), `classId` and `flags` not kept; Revoke answers S_OK
+// and forgets the registration, 0x80070057 for a number not registered.
+// Either way the registrations made and not revoked are recorded.
 long Platform_RegisterActiveObject(void * object, ClassID const & classId, unsigned flags, unsigned long * registration);
 long Platform_RevokeActiveObject(unsigned long registration, void * reserved);
 // Whether `registration` is on the table (the tests).
@@ -194,7 +197,10 @@ bool Platform_IsActiveObjectRegistered(unsigned long registration);
 // object is remembered with its number for the tests. Answers 0 (S_OK)
 // with a fresh number in `*registration` (counting up from 1); 0x80070057
 // (E_INVALIDARG) for a null class object or `registration`, nothing
-// registered and `*registration` left as it was.
+// registered and `*registration` left as it was. On Windows the system
+// registers `classObject` itself when `binary` (the Application class's
+// TiberianSunClassFactory, binary COM), else a class object of the
+// shim's own; its number is the one answered.
 struct Platform_ClassObject
 {
 	ClassID Id;
@@ -202,7 +208,7 @@ struct Platform_ClassObject
 	unsigned long Registration;
 };
 long Platform_CoRegisterClassObject(ClassID const & classId, void * classObject, Platform_ComCreator creator,
-	unsigned context, unsigned flags, unsigned long * registration);
+	unsigned context, unsigned flags, unsigned long * registration, bool binary = false);
 // The registrations made, oldest first (the tests read and clear it).
 std::vector<Platform_ClassObject> & Platform_RegisteredClassObjects();
 
@@ -214,9 +220,11 @@ std::vector<Platform_ClassObject> & Platform_RegisteredClassObjects();
 long Platform_CoRevokeClassObject(unsigned long registration);
 std::vector<unsigned long> & Platform_RevokedClassObjects();
 
-// CoDisconnectObject (ole32, 0x7E15DC): no other process ever holds one of
-// this process's objects, so nothing is cut; answers 0 (S_OK), 0x80070057
-// (E_INVALIDARG) for null. The object is remembered for the tests.
+// CoDisconnectObject (ole32, 0x7E15DC): 0x80070057 (E_INVALIDARG) for
+// null; on Windows the system's (`object` binary COM) and its answer; on
+// the host no other process ever holds one of this process's objects, so
+// nothing is cut and the answer is 0 (S_OK). The object is remembered for
+// the tests.
 long Platform_CoDisconnectObject(void * object, unsigned long reserved);
 void const * Platform_LastDisconnectedObject();
 

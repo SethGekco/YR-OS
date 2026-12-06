@@ -115,7 +115,7 @@ struct Chat : W21w::Chat
 		std::string Text;
 	};
 	std::vector<Message> Messages;
-	long RequestPrivateMessage(WOL::TUser * user, char * text) override
+	long OPENYR_SYSTEM_CALL RequestPrivateMessage(WOL::TUser * user, char * text) override
 	{
 		Messages.push_back(Message{user->name, user->next == nullptr, text});
 		return 0;
@@ -127,7 +127,7 @@ struct Chat : W21w::Chat
 struct RefusingNetUtil : W21w::NetUtil
 {
 	bool NegativeHandle = false;
-	long RequestPing(char const * host, int timeout, int * handle) override
+	long OPENYR_SYSTEM_CALL RequestPing(char const * host, int timeout, int * handle) override
 	{
 		Pings.push_back(std::string(host) + "/" + std::to_string(timeout));
 		if (NegativeHandle) {

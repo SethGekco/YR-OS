@@ -34,7 +34,7 @@ void Check(char const * what, bool ok)
 struct Chat : W19nFakeChat
 {
 	std::vector<WOL::TUser> Deletes;
-	long RequestBuddyDelete(WOL::TUser * user) override
+	long OPENYR_SYSTEM_CALL RequestBuddyDelete(WOL::TUser * user) override
 	{
 		Deletes.push_back(*user);
 		return 0;

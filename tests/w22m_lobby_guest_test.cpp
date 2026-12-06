@@ -530,13 +530,13 @@ struct Chat : W19nFakeChat
 	std::vector<std::pair<std::string, std::string>> Private; // (user, options)
 	std::vector<std::string> Public;
 
-	long RequestPrivateGameOptions(WOL::TUser * user, char * options) override
+	long OPENYR_SYSTEM_CALL RequestPrivateGameOptions(WOL::TUser * user, char * options) override
 	{
 		Private.emplace_back(user->name, options);
 		return 0;
 	}
 
-	long RequestPublicGameOptions(char * options) override
+	long OPENYR_SYSTEM_CALL RequestPublicGameOptions(char * options) override
 	{
 		Public.emplace_back(options);
 		return 0;

@@ -103,7 +103,7 @@ struct PageChat : W21w::Chat
 {
 	std::vector<std::pair<std::string, std::u16string>> Replies;
 
-	long RequestPrivateUnicodeMessage(WOL::TUser * users, WideChar * message) override
+	long OPENYR_SYSTEM_CALL RequestPrivateUnicodeMessage(WOL::TUser * users, WideChar * message) override
 	{
 		Replies.emplace_back(users->name, Wide(message));
 		return 0;

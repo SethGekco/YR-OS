@@ -177,17 +177,17 @@ struct OptionsChat : W21w::Chat
 	std::vector<std::pair<int, int>> FindPages;
 	int Logouts = 0;
 	long LogoutAnswer = 0;
-	long SetLangFilter(int filter) override
+	long OPENYR_SYSTEM_CALL SetLangFilter(int filter) override
 	{
 		LangFilters.push_back(filter);
 		return 0;
 	}
-	long SetFindPage(int find, int page) override
+	long OPENYR_SYSTEM_CALL SetFindPage(int find, int page) override
 	{
 		FindPages.emplace_back(find, page);
 		return 0;
 	}
-	long RequestLogout() override
+	long OPENYR_SYSTEM_CALL RequestLogout() override
 	{
 		++Logouts;
 		return LogoutAnswer;
@@ -519,22 +519,22 @@ struct Point : WOL::ConnectionPoint
 {
 	std::vector<unsigned long> Cookies;
 	int Releases = 0;
-	long QueryInterface(ClassID const &, void **) override { return static_cast<long>(0x80004002u); }
-	unsigned long AddRef() override { return 1; }
-	unsigned long Release() override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void **) override { return static_cast<long>(0x80004002u); }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		++Releases;
 		return 0;
 	}
-	long GetConnectionInterface(ClassID *) override { return 0; }
-	long GetConnectionPointContainer(void **) override { return 0; }
-	long Advise(void *, unsigned long *) override { return 0; }
-	long Unadvise(unsigned long cookie) override
+	long OPENYR_SYSTEM_CALL GetConnectionInterface(ClassID *) override { return 0; }
+	long OPENYR_SYSTEM_CALL GetConnectionPointContainer(void **) override { return 0; }
+	long OPENYR_SYSTEM_CALL Advise(void *, unsigned long *) override { return 0; }
+	long OPENYR_SYSTEM_CALL Unadvise(unsigned long cookie) override
 	{
 		Cookies.push_back(cookie);
 		return 0;
 	}
-	long EnumConnections(void **) override { return 0; }
+	long OPENYR_SYSTEM_CALL EnumConnections(void **) override { return 0; }
 };
 
 struct Container : WOL::ConnectionPointContainer
@@ -543,15 +543,15 @@ struct Container : WOL::ConnectionPointContainer
 	std::vector<ClassID> Asked;
 	long FindAnswer = 0;
 	int Releases = 0;
-	long QueryInterface(ClassID const &, void **) override { return static_cast<long>(0x80004002u); }
-	unsigned long AddRef() override { return 1; }
-	unsigned long Release() override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void **) override { return static_cast<long>(0x80004002u); }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		++Releases;
 		return 0;
 	}
-	long EnumConnectionPoints(void **) override { return 0; }
-	long FindConnectionPoint(ClassID const & interfaceId, WOL::ConnectionPoint ** point) override
+	long OPENYR_SYSTEM_CALL EnumConnectionPoints(void **) override { return 0; }
+	long OPENYR_SYSTEM_CALL FindConnectionPoint(ClassID const & interfaceId, WOL::ConnectionPoint ** point) override
 	{
 		Asked.push_back(interfaceId);
 		*point = FindAnswer == 0 ? &Points : nullptr;
@@ -573,11 +573,11 @@ struct ShutChat : W21w::Chat
 	Container Points;
 	bool Refuse = false;
 	int Releases = 0;
-	long QueryInterface(void const * interfaceId, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(void const * interfaceId, void ** out) override
 	{
 		return Answer_Container(Points, Refuse, interfaceId, out);
 	}
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		++Releases;
 		return 0;
@@ -588,11 +588,11 @@ struct ShutNetUtil : W21w::NetUtil
 {
 	Container Points;
 	int Releases = 0;
-	long QueryInterface(void const * interfaceId, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(void const * interfaceId, void ** out) override
 	{
 		return Answer_Container(Points, false, interfaceId, out);
 	}
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		++Releases;
 		return 0;
@@ -603,11 +603,11 @@ struct ShutDownload : W21w::Download
 {
 	Container Points;
 	int Releases = 0;
-	long QueryInterface(void const * interfaceId, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(void const * interfaceId, void ** out) override
 	{
 		return Answer_Container(Points, false, interfaceId, out);
 	}
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		++Releases;
 		return 0;

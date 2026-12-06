@@ -43,45 +43,45 @@ struct Chat : W19nFakeChat
 	Chat(Chat const &) = delete;
 	Chat & operator=(Chat const &) = delete;
 
-	long RequestUserTeam(WOL::TUser * users) override
+	long OPENYR_SYSTEM_CALL RequestUserTeam(WOL::TUser * users) override
 	{
 		TeamAsks.push_back(Names(users));
 		return 0;
 	}
-	long RequestUserLocale(WOL::TUser * users) override
+	long OPENYR_SYSTEM_CALL RequestUserLocale(WOL::TUser * users) override
 	{
 		LocaleAsks.push_back(Names(users));
 		return 0;
 	}
-	long SetChannelExInfo(char * info) override
+	long OPENYR_SYSTEM_CALL SetChannelExInfo(char * info) override
 	{
 		ExInfos.emplace_back(info);
 		return 0;
 	}
-	long SetProductSKU(unsigned long sku) override
+	long OPENYR_SYSTEM_CALL SetProductSKU(unsigned long sku) override
 	{
 		SKUs.push_back(sku);
 		return 0;
 	}
-	long RequestChannelLeave() override
+	long OPENYR_SYSTEM_CALL RequestChannelLeave() override
 	{
 		++Leaves;
 		return 0;
 	}
-	long RequestPublicGameOptions(char * options) override
+	long OPENYR_SYSTEM_CALL RequestPublicGameOptions(char * options) override
 	{
 		PublicOptions.emplace_back(options);
 		return 0;
 	}
 	std::vector<std::string> Kicks;
-	long RequestUserKick(WOL::TUser * user) override
+	long OPENYR_SYSTEM_CALL RequestUserKick(WOL::TUser * user) override
 	{
 		Kicks.emplace_back(user->name);
 		return 0;
 	}
 	std::vector<std::pair<int, int>> ListAsks;
 	long ListResult = 0;
-	long RequestChannelList(int type, int autoping) override
+	long OPENYR_SYSTEM_CALL RequestChannelList(int type, int autoping) override
 	{
 		ListAsks.emplace_back(type, autoping);
 		return ListResult;
@@ -108,11 +108,11 @@ struct NetUtil : WOL::INetUtil
 	NetUtil(NetUtil const &) = delete;
 	NetUtil & operator=(NetUtil const &) = delete;
 
-	long QueryInterface(void const *, void **) override { return 0; }
-	unsigned long AddRef() override { return 1; }
-	unsigned long Release() override { return 1; }
-	long RequestGameresSend(char const *, int, unsigned char *, int) override { return 0; }
-	long RequestLadderSearch(char const *, int, char const *, unsigned long, int, int, int, int, int) override
+	long OPENYR_SYSTEM_CALL QueryInterface(void const *, void **) override { return 0; }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return 1; }
+	long OPENYR_SYSTEM_CALL RequestGameresSend(char const *, int, unsigned char *, int) override { return 0; }
+	long OPENYR_SYSTEM_CALL RequestLadderSearch(char const *, int, char const *, unsigned long, int, int, int, int, int) override
 	{
 		return 0;
 	}
@@ -120,7 +120,7 @@ struct NetUtil : WOL::INetUtil
 	// "host:port keys sku".
 	std::vector<std::string> LadderLists;
 	std::vector<std::string> Highscores;
-	long RequestLadderList(char const * host, int port, char const * keys, unsigned long sku, int team, int cond,
+	long OPENYR_SYSTEM_CALL RequestLadderList(char const * host, int port, char const * keys, unsigned long sku, int team, int cond,
 		int sort) override
 	{
 		LadderLists.push_back(std::string(host) + ":" + std::to_string(port) + " " + keys + " "
@@ -128,12 +128,12 @@ struct NetUtil : WOL::INetUtil
 			+ std::to_string(sort));
 		return 0;
 	}
-	long RequestHighscore(char * host, int port, char * keys, unsigned long sku) override
+	long OPENYR_SYSTEM_CALL RequestHighscore(char * host, int port, char * keys, unsigned long sku) override
 	{
 		Highscores.push_back(std::string(host) + ":" + std::to_string(port) + " " + keys + " " + std::to_string(sku));
 		return 0;
 	}
-	long RequestPing(char const * host, int timeout, int * handle) override
+	long OPENYR_SYSTEM_CALL RequestPing(char const * host, int timeout, int * handle) override
 	{
 		Pings.push_back(std::string(host) + "/" + std::to_string(timeout));
 		if (handle != nullptr) {
@@ -141,12 +141,12 @@ struct NetUtil : WOL::INetUtil
 		}
 		return 0;
 	}
-	long PumpMessages() override
+	long OPENYR_SYSTEM_CALL PumpMessages() override
 	{
 		++Pumps;
 		return 0;
 	}
-	long GetAvgPing(unsigned long ip, int * avg) override
+	long OPENYR_SYSTEM_CALL GetAvgPing(unsigned long ip, int * avg) override
 	{
 		AverageAsks.push_back(ip);
 		auto const found = Averages.find(ip);
@@ -155,7 +155,7 @@ struct NetUtil : WOL::INetUtil
 		}
 		return 0;
 	}
-	long RequestWDTState(char * host, int port, unsigned char request) override
+	long OPENYR_SYSTEM_CALL RequestWDTState(char * host, int port, unsigned char request) override
 	{
 		States.push_back(State{host, port, request});
 		return 0;
@@ -172,12 +172,12 @@ struct Download : WOL::IDownload
 	Download(Download const &) = delete;
 	Download & operator=(Download const &) = delete;
 
-	long QueryInterface(void const *, void **) override { return 0; }
-	unsigned long AddRef() override { return 1; }
-	unsigned long Release() override { return 1; }
-	long DownloadFile(char *, char *, char *, char *, char *, char *) override { return 0; }
-	long Abort() override { return 0; }
-	long PumpMessages() override
+	long OPENYR_SYSTEM_CALL QueryInterface(void const *, void **) override { return 0; }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return 1; }
+	long OPENYR_SYSTEM_CALL DownloadFile(char *, char *, char *, char *, char *, char *) override { return 0; }
+	long OPENYR_SYSTEM_CALL Abort() override { return 0; }
+	long OPENYR_SYSTEM_CALL PumpMessages() override
 	{
 		++Pumps;
 		return 0;

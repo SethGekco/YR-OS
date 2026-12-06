@@ -48,17 +48,17 @@ struct LimitChat : W19nFakeChat
 	std::vector<std::string> Raw;
 	std::vector<std::string> ExInfos;
 	std::vector<std::pair<int, int>> Counts;
-	long RequestRawMessage(char * message) override
+	long OPENYR_SYSTEM_CALL RequestRawMessage(char * message) override
 	{
 		Raw.emplace_back(message);
 		return 0;
 	}
-	long SetChannelExInfo(char * info) override
+	long OPENYR_SYSTEM_CALL SetChannelExInfo(char * info) override
 	{
 		ExInfos.emplace_back(info);
 		return 0;
 	}
-	long RequestChannelPlayerCount(int flag, int count) override
+	long OPENYR_SYSTEM_CALL RequestChannelPlayerCount(int flag, int count) override
 	{
 		Counts.emplace_back(flag, count);
 		return 0;

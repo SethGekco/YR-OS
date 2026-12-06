@@ -54,7 +54,7 @@ void Check(char const * what, bool ok)
 struct Chat : W21w::Chat
 {
 	std::vector<std::pair<std::string, std::string>> Privates;
-	long RequestPrivateGameOptions(WOL::TUser * user, char * options) override
+	long OPENYR_SYSTEM_CALL RequestPrivateGameOptions(WOL::TUser * user, char * options) override
 	{
 		Privates.emplace_back(user->name, options);
 		return 0;

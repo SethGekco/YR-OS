@@ -58,7 +58,7 @@ void Check(char const * what, bool ok)
 struct Chat : W21w::Chat
 {
 	int LocaleCount = 0;
-	long GetLocaleCount(int * count) override
+	long OPENYR_SYSTEM_CALL GetLocaleCount(int * count) override
 	{
 		*count = LocaleCount;
 		return 0;
@@ -68,7 +68,7 @@ struct Chat : W21w::Chat
 struct Download : W21w::Download
 {
 	int Aborts = 0;
-	long Abort() override
+	long OPENYR_SYSTEM_CALL Abort() override
 	{
 		++Aborts;
 		return 0;

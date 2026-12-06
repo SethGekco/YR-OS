@@ -267,7 +267,7 @@ void TestForms()
 struct LeaveChat : W21w::Chat
 {
 	long LeaveAnswer = 0;
-	long RequestChannelLeave() override
+	long OPENYR_SYSTEM_CALL RequestChannelLeave() override
 	{
 		++Leaves;
 		return LeaveAnswer;

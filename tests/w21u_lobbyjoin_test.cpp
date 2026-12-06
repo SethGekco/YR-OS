@@ -69,13 +69,13 @@ struct FakeChat : W19nFakeChat
 	long Answer = 0;
 	int Leaves = 0;
 
-	long RequestChannelJoin(WOL::TChannel * channel) override
+	long OPENYR_SYSTEM_CALL RequestChannelJoin(WOL::TChannel * channel) override
 	{
 		Joins.push_back(std::string(channel->name) + "/" + channel->key);
 		Asked = channel;
 		return Answer;
 	}
-	long RequestChannelLeave() override
+	long OPENYR_SYSTEM_CALL RequestChannelLeave() override
 	{
 		++Leaves;
 		return 0;

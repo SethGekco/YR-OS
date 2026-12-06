@@ -59,7 +59,7 @@ struct BuddyChat : W19nFakeChat
 {
 	std::vector<std::string> Added;
 	bool Keeps = false;
-	long RequestBuddyAdd(WOL::TUser * user) override
+	long OPENYR_SYSTEM_CALL RequestBuddyAdd(WOL::TUser * user) override
 	{
 		Added.emplace_back(user->name);
 		if (Keeps) {

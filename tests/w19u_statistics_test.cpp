@@ -123,10 +123,10 @@ struct Sent
 
 struct NetUtil : WOL::INetUtil
 {
-	long QueryInterface(void const *, void **) override { return 0; }
-	unsigned long AddRef() override { return 1; }
-	unsigned long Release() override { return 1; }
-	long RequestGameresSend(char const * host, int port, unsigned char * data, int length) override
+	long OPENYR_SYSTEM_CALL QueryInterface(void const *, void **) override { return 0; }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return 1; }
+	long OPENYR_SYSTEM_CALL RequestGameresSend(char const * host, int port, unsigned char * data, int length) override
 	{
 		Sent sent;
 		sent.Host = host;
@@ -135,10 +135,10 @@ struct NetUtil : WOL::INetUtil
 		Calls.push_back(sent);
 		return 0;
 	}
-	long RequestLadderSearch(char const *, int, char const *, unsigned long, int, int, int, int, int) override { return 0; }
-	long RequestLadderList(char const *, int, char const *, unsigned long, int, int, int) override { return 0; }
-	long RequestPing(char const *, int, int *) override { return 0; }
-	long PumpMessages() override { return 0; }
+	long OPENYR_SYSTEM_CALL RequestLadderSearch(char const *, int, char const *, unsigned long, int, int, int, int, int) override { return 0; }
+	long OPENYR_SYSTEM_CALL RequestLadderList(char const *, int, char const *, unsigned long, int, int, int) override { return 0; }
+	long OPENYR_SYSTEM_CALL RequestPing(char const *, int, int *) override { return 0; }
+	long OPENYR_SYSTEM_CALL PumpMessages() override { return 0; }
 	std::vector<Sent> Calls;
 };
 

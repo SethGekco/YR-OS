@@ -6,6 +6,7 @@
 // ones. The one factory is TiberianSunClassFactory::Instance (0xA8E8C8).
 
 #include "core/basicstructures.h"
+#include "platform/systemcall.h"
 
 class TiberianSunClassFactory
 {
@@ -17,10 +18,10 @@ public:
 	// (0x7F7CA0) or IUnknown `*out` is this object with one more reference
 	// (slot 1) and 0; any other id 0x80004002 (E_NOINTERFACE), `*out` left
 	// alone.
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out);
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out);
 	// Slots 1 and 2: never counted or freed; both answer 1.
-	virtual unsigned long AddRef();
-	virtual unsigned long Release();
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef();
+	virtual unsigned long OPENYR_SYSTEM_CALL Release();
 	// Slot 3: 0x80070057 (E_INVALIDARG) without `out`; `*out` cleared; an
 	// outer object answers 0x80040110 (CLASS_E_NOAGGREGATION). For
 	// IApplication or IUnknown, Application's QueryInterface (slot 0)
@@ -29,9 +30,9 @@ public:
 	// either QueryInterface the original frees the static object
 	// (operator delete on 0x89A29C or 0x87F7E8); neither fails for the ids
 	// that reach it.
-	virtual long CreateInstance(void * outer, ClassID const & interfaceId, void ** out);
+	virtual long OPENYR_SYSTEM_CALL CreateInstance(void * outer, ClassID const & interfaceId, void ** out);
 	// Slot 4: 0, nothing else.
-	virtual long LockServer(int lock);
+	virtual long OPENYR_SYSTEM_CALL LockServer(int lock);
 
 	// IClassFactory, {00000001-0000-0000-C000-000000000046} (0x7F7CA0).
 	static constexpr ClassID IID_IClassFactory{0x00000001u, 0x0000, 0x0000,
