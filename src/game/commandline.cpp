@@ -30,7 +30,7 @@
 #include <cstring>
 
 int Game::RecordMode = 0;   // 0xA8F784
-bool Game::Switch16 = false; // 0x8175B0
+bool Game::Switch16 = true;  // 0x8175B0, 1 in the executable's data
 
 namespace {
 

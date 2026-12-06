@@ -199,6 +199,9 @@ void TestStringSwitches()
 
 int main()
 {
+	// Before anything sets it: the executable's data byte at 0x8175B0 is 1
+	// (16-bit display modes unless a start-up check says otherwise).
+	Check("Switch16: true at start", Game::Switch16);
 	Platform::PutWideLineHandler = [](char16_t const * text) {
 		std::string line;
 		for (; text != nullptr && *text != 0; ++text) {
