@@ -213,7 +213,7 @@ int Game::Init_Game()
 {
 	Debug::Log("Init Game\n"); // 0x826180
 	// 0x3740 bytes (0x7C8E17); a failed allocation leaves null.
-	ScenarioClass::Instance = new (std::nothrow) ScenarioClass(); // 0x6832C0; 0xA8B230
+	ScenarioClass::Instance = new (std::nothrow) ScenarioClass(ScenarioClass::InitTag{}); // 0x6832C0; 0xA8B230
 	if (ScenarioClass::Instance == nullptr) {
 		Debug::Log("Failed to instantiate Scenario!\n"); // 0x82615C
 		return -1;

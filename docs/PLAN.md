@@ -5256,6 +5256,26 @@ headers (absent; downloads need the owner's OK).
   (0x47FB90) and ShapeRect (0x47FDE0), an overlay's rectangles, had the
   same centre for the corner; the tests of the tile and overlay passes
   now expect the corner.
+- Random calls: `tools/rngcount.sh` (with `tools/rngcount.c`, a small
+  debugger with breakpoints on Random and RandomRanged) lists every call
+  of the scenario's generator from Start Game to frame 1 in both
+  executables, by caller. From the same seed the 7,594 calls of the
+  setup gave the same indices; the first to part was the ore's growth
+  step, which in openyr.exe registered each grown cell for spreading (a
+  draw each) where the original found it registered. The spread queue
+  held 8 cells at frame 0 against 200: Game::Init_Game made the scenario
+  with the empty C++ constructor, not the executable's (0x6832C0), so
+  the flags were 0 (not 0x8088, ore spreads among them) when the map's
+  ore was queued. With the executable's constructor all 7,654 calls to
+  frame 1 have the same draws, kinds and arguments (the callers' names
+  differ where the original inlines: StepCount, PickForTeams). The
+  scenario generator then stays the same to frame 2868 (it parted at
+  frame 0), the AI's money to 2884, the object counts past 3,700. The
+  global generator parts at frame 106 by the sounds alone
+  (`RNGCOUNT_GENERATOR=global`): AudioEventTag::Update and
+  NextRoundSound draw the same values in the same order in both, but on
+  the wall clock (frames 1, 5, 8 against 1, 4, 6), so where they fall
+  among the frames' other draws changes from run to run.
 - Owed: CD_ForceAvailable callers (mixfileclass, readscenario,
   startscenario, sendfile) should call CD::ForceAvailable as the
   executable does; Volume_Label lacks the serial number and file-system

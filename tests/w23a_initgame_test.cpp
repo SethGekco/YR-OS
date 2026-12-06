@@ -343,6 +343,11 @@ void TestCDGivenUp(int & artLoads)
 	int const answer = Game::Init_Game();
 	Check("cd: given up, 1", answer == 1);
 	Check("cd: scenario and rules made", ScenarioClass::Instance != nullptr && RulesClass::Instance != nullptr);
+	// The executable's constructor (0x6832C0): the flags reset (ore
+	// spreads, bits 3 and 15), tech level 1, no campaign.
+	Check("cd: the scenario as 0x6832C0 makes it", ScenarioClass::Instance != nullptr
+		&& ScenarioClass::Instance->SpecialFlags == 0x8088u && ScenarioClass::Instance->TechLevel == 1
+		&& ScenarioClass::Instance->CampaignIndex == -1);
 	Count_Art(artLoads);
 	Check("cd: the frame's art asked once", artLoads == 1);
 	Check("cd: the redraw flag cleared", !MSEngine::RedrawPending);
