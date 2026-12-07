@@ -295,11 +295,30 @@ AudioStream * AudioStream::Create(AudioDeviceTag * device, unsigned long long bu
 	if (bufferTime < 7000) {
 		bufferTime = 7000;
 	}
-	AudioStream * const stream = new AudioStream{}; // operator new(0xF8), zero-filled, not checked
+	// operator new(0xF8), zero-filled, not checked: a failed allocation
+	// is filled and used through null (a fault).
+	AudioStream * const stream = new (std::nothrow) AudioStream{};
+	if constexpr (Fixes::Enabled) {
+		// FIX AudioStreamNoMemory: the executable zero-fills and uses the
+		// null answer of a failed allocation (a fault); this makes no
+		// stream.
+		if (stream == nullptr) {
+			return nullptr;
+		}
+	}
 	stream->InitNode();
 	stream->Device = device;
 	stream->Channel = device->TakeChannel(0x1000);
-	if (stream->Channel != nullptr) { // the executable writes before it tests
+	// The executable clears the channel's four level words before it
+	// tests the channel: without a free channel it writes through null.
+	bool clearLevels = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX AudioStreamNoChannel: the executable clears the level words
+		// of the null channel it got when none was free (a fault); this
+		// leaves them, and the stream fails below.
+		clearLevels = stream->Channel != nullptr;
+	}
+	if (clearLevels) {
 		stream->Channel->unknown_94 = 0;
 		stream->Channel->unknown_90 = 0;
 		stream->Channel->unknown_98 = 0;

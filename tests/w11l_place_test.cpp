@@ -16,6 +16,7 @@
 // (RadarEventClass::Kinds has 6 of the executable's 16 kinds, NEEDS).
 #include "w11y_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -636,6 +637,10 @@ void Test_PlaceFreeUnit(World & world)
 	static UnitTypeClass harvester;
 	harvester.ArrayIndex = 0;
 	harvester.Cost = 300;
+	// The game registers its locomotor classes at start-up; the vehicle's
+	// constructor makes the type's (Drive) and raises a COM error without
+	// one, as the executable does (FIX UnitNewNoLocomotor).
+	Platform_RegisterComClass(harvester.Locomotor, MakeStandInLocomotor);
 	BuildingTypeClass & type = FreshType();
 	type.Cost = 2000;
 	type.FreeUnit = &harvester;

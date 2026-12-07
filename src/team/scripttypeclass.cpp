@@ -3,6 +3,9 @@
 #include "team/teamtypeclass.h"
 
 #include "text/stricmp.h"
+#include "runtime/fixes.h"
+
+#include <new>
 
 // gamemd 0x4E7160 ScriptTypeClass::Array initializer (?)
 // gamemd 0x4E71A0 ScriptTypeClass::Array exit routine (?)
@@ -35,8 +38,8 @@ ScriptTypeClass * ScriptTypeClass::FindOrAllocate(char const * id)
 			return Array.Items[i];
 		}
 	}
-	// Out of memory answers null in the original; new throws here.
-	return new ScriptTypeClass(id);
+	// operator new (0x7C8E17) answers null when it fails, and so does this.
+	return new (std::nothrow) ScriptTypeClass(id);
 }
 
 // gamemd 0x691D50 ScriptTypeClass::GetClassID(ClassID *) const
@@ -139,6 +142,7 @@ void ScriptTypeClass::ComputeCRC(CRCEngine & crc) const
 #include "text/strtrim.h"
 #include "trigger/triggerimage.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 
@@ -148,11 +152,19 @@ void ScriptActionNode::FromString(char const * text)
 	if (text == nullptr) {
 		return;
 	}
-	// sscanf "%d,%d" (0x7CA530, 0x81C000). A number the scan does not
-	// reach is a stale stack value in the original (the text's address
-	// for the action, the node's for the argument); here 0.
-	int action = 0;
-	int argument = 0;
+	// sscanf "%d,%d" (0x7CA530, 0x81C000) into the stack slots of the
+	// executable's arguments: a number the scan does not reach keeps what
+	// the slot held, the text's address for the action and the node's
+	// for the argument (the low 32 bits here).
+	int action = static_cast<int>(reinterpret_cast<std::uintptr_t>(text));
+	int argument = static_cast<int>(reinterpret_cast<std::uintptr_t>(this));
+	if constexpr (Fixes::Enabled) {
+		// FIX ScriptNodeUnreadNumber: the executable keeps the text's and
+		// the node's addresses as the action and the argument a short
+		// line does not give; this makes them 0.
+		action = 0;
+		argument = 0;
+	}
 	std::sscanf(text, "%d,%d", &action, &argument);
 	Action = action;
 	Argument = argument;
@@ -287,14 +299,19 @@ void ScriptTypeClass::LoadFromINIList(INIClass * ini, int global)
 		if (ini->ReadString("ScriptTypes", ini->GetKeyName("ScriptTypes", i), "", id, sizeof(id)) <= 0) {
 			continue;
 		}
-		// FindOrAllocate inlined, the constructor with it. The original
-		// calls slot 25 on the null answer for "<none>" and "none" and
-		// stores into it; skipped here.
+		// FindOrAllocate inlined, the constructor with it; slot 25 is
+		// called on its answer unchecked.
 		ScriptTypeClass * const script = FindOrAllocate(id);
-		if (script != nullptr) {
-			script->LoadFromINI(ini); // slot 25
-			script->IsGlobal = global; // +0x9C
+		if constexpr (Fixes::Enabled) {
+			// FIX ScriptListNoneEntry: the executable calls slot 25 on the
+			// null answer for "<none>" and "none" (or a failed allocation)
+			// and stores into it (a fault); this passes the key over.
+			if (script == nullptr) {
+				continue;
+			}
 		}
+		script->LoadFromINI(ini); // slot 25
+		script->IsGlobal = global; // +0x9C
 	}
 }
 

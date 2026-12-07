@@ -78,6 +78,8 @@ long TaskForceClass::Save(IStream * stream, int clearDirty)
 
 #include "runtime/crc.h"
 
+#include <new>
+
 // gamemd 0x6E8750 TaskForceClass::ComputeCRC(CRCEngine &) const
 void TaskForceClass::ComputeCRC(CRCEngine & crc) const
 {
@@ -274,8 +276,8 @@ TaskForceClass * TaskForceClass::FindOrAllocate(char const * id)
 			return Array.Items[i];
 		}
 	}
-	// Out of memory answers null in the original; new throws here.
-	return new TaskForceClass(id); // 0xD4 bytes; 0x6E7E80
+	// operator new (0x7C8E17) answers null when it fails, and so does this.
+	return new (std::nothrow) TaskForceClass(id); // 0xD4 bytes; 0x6E7E80
 }
 
 // gamemd 0x6E8220 TaskForceClass::LoadFromINIList(CCINIClass *, bool)
@@ -290,12 +292,17 @@ void TaskForceClass::LoadFromINIList(INIClass * ini, int global)
 		// FindOrAllocate inlined.
 		TaskForceClass * const force = FindOrAllocate(id);
 		SwizzleManagerClass::Instance.Here_I_Am(HexIDValue(id), force); // 0x412610; 0x6CF2C0 on 0xB0C110
-		// The original calls slot 25 on the null answer for "<none>" and
-		// "none" and stores into it; skipped here.
-		if (force != nullptr) {
-			force->LoadFromINI(ini); // slot 25
-			force->IsGlobal = global; // +0xA0
+		if constexpr (Fixes::Enabled) {
+			// FIX TaskForceListNoneEntry: the executable calls slot 25 on
+			// the null answer for "<none>" and "none" (or a failed
+			// allocation) and stores into it (a fault); this passes the
+			// key over.
+			if (force == nullptr) {
+				continue;
+			}
 		}
+		force->LoadFromINI(ini); // slot 25, unchecked
+		force->IsGlobal = global; // +0xA0
 	}
 }
 

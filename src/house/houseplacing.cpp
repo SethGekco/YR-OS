@@ -130,9 +130,18 @@ bool HouseClass::Place_Object(AbstractType kind, int index, bool naval, CellStru
 					Point2D point{0, 0};
 					WWMouseClass::Instance->GetCoords(&point); // 0x887640; slot 13
 					// 0x6D2280 on the tactical view (0x887324); its answer is
-					// not read. The original calls it without a null check;
-					// without a view the call is skipped (it changes nothing).
-					if (TacticalClass::Instance != nullptr) {
+					// not read. The executable calls it without a null check:
+					// without a view it reads the null view's bounds (a
+					// fault).
+					bool ask = true;
+					if constexpr (Fixes::Enabled) {
+						// FIX HousePlacingNoView: the executable asks a null
+						// tactical view for the cursor's coordinates (a
+						// fault); this skips the question (its answer is not
+						// read).
+						ask = TacticalClass::Instance != nullptr;
+					}
+					if (ask) {
 						CoordStruct unused;
 						TacticalClass::Instance->ClientToCoords(&unused, point);
 					}

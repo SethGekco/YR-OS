@@ -97,13 +97,29 @@ RectangleStruct * PlanningNodeClass::GetScreenRect(RectangleStruct * result) con
 // gamemd 0x633FA0 PlanningNodeClass::AddMember(TechnoClass *, EventClass const *) (?)
 void PlanningNodeClass::AddMember(TechnoClass * techno, EventClass const * packet)
 {
-	// operator new(0x10) and the member's constructor in line; the packet
-	// copy is operator new(0x6F) with the type byte cleared, then all 0x6F
-	// bytes copied over it. (The executable's null checks on the two
-	// allocations are not kept: an allocation here never answers null.)
-	PlanningMemberClass * const member = new (::operator new(sizeof(PlanningMemberClass))) PlanningMemberClass;
+	// operator new(0x10) (0x7C8E17) and the member's constructor in line;
+	// the packet copy is operator new(0x6F) with the type byte cleared,
+	// then all 0x6F bytes copied over it. A null answer skips only the
+	// constructor (or the clearing of the type byte): the owner and the
+	// bytes are written through it all the same.
+	void * const block = ::operator new(sizeof(PlanningMemberClass), std::nothrow);
+	PlanningMemberClass * const member = block != nullptr ? new (block) PlanningMemberClass : nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX PlanMemberNotMade: the executable writes the owner through a
+		// member, and copies the packet into a block, that operator new
+		// could not make (null: a fault); this adds no member then.
+		if (member == nullptr) {
+			return;
+		}
+	}
 	member->Owner = techno;
-	EventClass * const copy = static_cast<EventClass *>(::operator new(sizeof(EventClass)));
+	EventClass * const copy = static_cast<EventClass *>(::operator new(sizeof(EventClass), std::nothrow));
+	if constexpr (Fixes::Enabled) {
+		if (copy == nullptr) { // FIX PlanMemberNotMade
+			::operator delete(block); // the member, never added
+			return;
+		}
+	}
 	std::memcpy(static_cast<void *>(copy), packet, sizeof(EventClass));
 	member->Packet = copy;
 	// Each add is DynamicVectorClass::AddItem in line; a refusal is quiet.

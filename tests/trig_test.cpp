@@ -7,6 +7,7 @@
 // tables read from the executable; the table spot values are the
 // executable's own entries. Results are exact: every value is a table entry
 // or one chopped operation away from it.
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 
@@ -122,6 +123,12 @@ int main()
 		Check("asin", c.Argument, Math::asin(c.Argument), c.Expected);
 	}
 
+	// Past 1 the index leaves the table: 1.001 makes entry 4098, the gap
+	// after the table (zero) in the executable; FIX AsinIndexBound
+	// clamps it to the last entry.
+	Check("asin past 1", 1.001, Math::asin(1.001), Fixes::Enabled ? 1.570796251296997 : 0.0);
+	Check("acos past 1", 1.001, Math::acos(1.001), Fixes::Enabled ? 7.549789948768648e-08 : 1.5707963267948966);
+
 	Case const arccosines[] = {
 		{-1.0, 3.1415925780918936},
 		{-0.5, 2.094395057359014},
@@ -148,6 +155,13 @@ int main()
 	};
 	for (Case const & c : arctangents) {
 		Check("atan", c.Argument, Math::atan(c.Argument), c.Expected);
+	}
+	// 2^31 steps: _ftol gives 0x80000000, whose magnitude stays negative;
+	// the executable's address wraps to entry 0 (0); FIX AtanHugeRatio
+	// gives pi/2.
+	{
+		double const huge = 2147483648.0 * static_cast<double>(0.024413354694843292f);
+		Check("atan 2^31 steps", huge, Math::atan(huge), Fixes::Enabled ? 1.5707963705062866 : 0.0);
 	}
 
 	struct Atan2Case

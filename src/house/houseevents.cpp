@@ -260,9 +260,17 @@ AnimClass * HouseClass::PsiWarn(HouseClass * house, AbstractClass * target, Bull
 	}
 	CoordStruct coords;
 	target->GetCoords(&coords); // slot 18
-	// The executable takes a null pointer on, unchecked, when the
-	// allocation fails; the allocation does not fail here.
+	// The executable takes the null answer of a failed allocation on,
+	// unchecked: the calls below go through it (a fault).
 	AnimClass * const anim = GameNew<AnimClass>(type, coords, 0, 1, 0x600u, 0, false); // 0x421EA0
+	if constexpr (Fixes::Enabled) {
+		// FIX PsiWarnNoMemory: the executable attaches the bullet and the
+		// house to the null answer of a failed animation allocation (a
+		// fault); this answers null.
+		if (anim == nullptr) {
+			return nullptr;
+		}
+	}
 	anim->SetAttachedBullet(bullet); // 0x424C90
 	anim->SetOwnerHouse(house); // 0x424CA0
 	anim->Invisible = true; // +0x19D

@@ -324,13 +324,25 @@ namespace {
 
 // wcscat (0x7CA45F) of `text` onto a new typed line's text. The executable
 // does not bound it: a long prompt and text run on past EditBuffer into
-// OverflowBuffer, whose first character the caller clears next (the line
-// then reads all 162 characters, unterminated); here it is cut at 161.
+// OverflowBuffer (and its neighbours, laid out as in the executable),
+// whose first character the caller clears next (the line then reads on
+// unterminated).
 void Retype(MessageListClass & list, WideChar const * text)
 {
 	WideChar * const edit = list.GetEditBuffer(); // 0x5D4400
-	if (edit != nullptr) {
+	if (edit == nullptr) {
+		return;
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX MessageInputRetypeBound: the executable's wcscat runs a long
+		// prompt and text on past the 162-character EditBuffer into
+		// OverflowBuffer and the fields after it; this cuts the line at
+		// 161 characters.
 		WideAppend(edit, MessageListClass::BufferLength - list.EditInitialPos, text);
+		return;
+	}
+	WideChar * out = edit + WideLength(edit);
+	while ((*out++ = *text++) != 0) {
 	}
 }
 

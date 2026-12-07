@@ -144,7 +144,8 @@ public:
 	// Tells the first trigger's chain that global (local) variable
 	// `variable` changed (TriggerClass::NotifyGlobalChanged). The
 	// executable passes a null first trigger on, and the chain walk there
-	// stops at once; here the null is tested first, with the same result.
+	// stops at once; the null is tested before the call instead (C++ does
+	// not call through null), which does the same.
 	void GlobalChanged(int variable);
 	void LocalChanged(int variable);
 

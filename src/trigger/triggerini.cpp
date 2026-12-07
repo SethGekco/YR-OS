@@ -29,17 +29,43 @@ namespace {
 // The separator the readers hand strtok (0x817F70).
 char const Separator[] = ",";
 
-// atoi of a field; a missing one (strtok's null, which the original hands
-// atoi) reads as 0.
+// atoi (0x7C9BFD) of a field. A missing one is strtok's null, which the
+// executable hands atoi unchecked.
+// FIX TriggerIniMissingNumber: the executable's atoi reads a missing field
+// of a map's [Events] or [Actions] line (or of a short [Triggers] count)
+// through null (a fault); this reads it as 0.
 int ReadNumber(char const * token)
 {
-	return token != nullptr ? std::atoi(token) : 0; // 0x7C9BFD
+	if constexpr (Fixes::Enabled) {
+		if (token == nullptr) {
+			return 0;
+		}
+	}
+	return std::atoi(token);
+}
+
+// A field as the executable passes it on to a lookup: null when missing.
+// FIX TActionMissingArgument: the executable takes the length of, and
+// looks up, a missing argument through null (a fault; under the fixes its
+// number reads as 0 first); this counts it as an index and looks up an
+// empty name.
+char const * Lookup_Name(char const * token)
+{
+	if constexpr (Fixes::Enabled) {
+		if (token == nullptr) {
+			return "";
+		}
+	}
+	return token;
 }
 
 // The original's copy of a field into a fixed buffer: strncpy of `size`
 // characters into a local buffer whose next byte is cleared, then all
-// size + 1 bytes copied. A missing field clears only the first byte of the
-// local buffer and copies the rest unset; here the rest is zero.
+// size + 1 bytes copied. Modelling: a missing field clears only the first
+// byte of the local buffer and copies the rest (the last byte too) as the
+// stack held them; zero here, since this stack's leftovers would not be
+// the executable's anyway. No mod sees it: the bytes lie after the
+// terminator, where nothing reads them.
 void CopyField(char * target, char const * token, std::size_t size)
 {
 	char buffer[0x31] = {};
@@ -127,8 +153,15 @@ void TActionClass::LoadFromINI()
 	char const * argument = std::strtok(nullptr, Separator);
 	int const number = ReadNumber(argument);
 	// Under three characters the argument is an index into the type array
-	// (strlen; a missing field counts as empty).
-	bool const isIndex = argument == nullptr || std::strlen(argument) < 3;
+	// (strlen, in line in each case that asks).
+	auto const isIndex = [argument]() {
+		if constexpr (Fixes::Enabled) {
+			if (argument == nullptr) { // FIX TActionMissingArgument
+				return true;
+			}
+		}
+		return std::strlen(argument) < 3;
+	};
 	switch (how) {
 	case 0:
 	case 11:
@@ -138,7 +171,7 @@ void TActionClass::LoadFromINI()
 	case 5:
 		if (number == -1) {
 			TeamType = nullptr; // +0x30
-		} else if (isIndex) {
+		} else if (isIndex()) {
 			TeamType = ItemAt(TeamTypeClass::Array.Items, TeamTypeClass::Array.Count, number); // 0xA8ECA4
 		} else {
 			TeamType = TeamTypeClass::FindOrAllocate(argument); // 0x6F1920
@@ -147,7 +180,7 @@ void TActionClass::LoadFromINI()
 	case 2:
 		if (number == -1) {
 			TriggerType = nullptr; // +0x50
-		} else if (isIndex) {
+		} else if (isIndex()) {
 			TriggerType = ItemAt(TriggerTypeClass::ArrayItems, TriggerTypeClass::ArrayCount, number); // 0x8B417C
 		} else {
 			TriggerType = TriggerTypeClass::FindOrAllocate(argument); // 0x727AA0
@@ -156,7 +189,7 @@ void TActionClass::LoadFromINI()
 	case 3:
 		if (number == -1) {
 			TagType = nullptr; // +0x4C
-		} else if (isIndex) {
+		} else if (isIndex()) {
 			TagType = ItemAt(TagTypeClass::ArrayItems, TagTypeClass::ArrayCount, number); // 0xB0E784
 		} else {
 			TagType = TagTypeClass::FindOrAllocate(argument); // 0x6E6310
@@ -182,13 +215,13 @@ void TActionClass::LoadFromINI()
 		}
 		break;
 	case 6:
-		Value = VoxClass::FindIndex(argument != nullptr ? argument : ""); // 0x753250
+		Value = VoxClass::FindIndex(Lookup_Name(argument)); // 0x753250
 		break;
 	case 7:
-		Value = VocClass::FindIndex(argument != nullptr ? argument : ""); // 0x7514D0
+		Value = VocClass::FindIndex(Lookup_Name(argument)); // 0x7514D0
 		break;
 	case 8:
-		Value = ThemeClass::Instance.FindIndex(argument != nullptr ? argument : ""); // 0x721210 on 0xA83D10
+		Value = ThemeClass::Instance.FindIndex(Lookup_Name(argument)); // 0x721210 on 0xA83D10
 		break;
 	case 9:
 	case 10:
@@ -288,20 +321,26 @@ bool TriggerTypeClass::LoadFromINI(INIClass * ini)
 	if (ini->ReadString("Triggers", ID, "", line, sizeof(line)) == 0) { // 0x7F58C8; 0x528A10; 0x889F64
 		return false;
 	}
-	// The house: "<none>" is the first country; a name nothing knows (or
-	// a missing field) reads the entry before the array (index -1; none
-	// under TriggerIniIndexBound).
+	// The house: "<none>" is the first country; a name nothing knows reads
+	// the entry before the array (index -1; none under
+	// TriggerIniIndexBound). A missing field (strtok's null) is compared
+	// unchecked, as is a missing next trigger type below.
+	// FIX TriggerLineMissingField: the executable compares a missing house
+	// or next trigger type field (null) with "<none>" (_stricmp reads
+	// through it: a fault); this reads a missing house as a name nothing
+	// knows and a missing next type as none.
+	bool constexpr guarded = Fixes::Enabled;
 	char const * const house = std::strtok(line, Separator);
-	if (house != nullptr && Platform_Stricmp(house, "<none>") == 0) { // 0x817474
+	if ((!guarded || house != nullptr) && Platform_Stricmp(house, "<none>") == 0) { // 0x817474
 		House = HouseTypeClass::ArrayItems[0]; // 0xA83C9C; +0xA4
 	} else {
-		int const index = house != nullptr ? HouseTypeClass::FindIndexOfName(house) : -1; // 0x5117D0
+		int const index = !guarded || house != nullptr ? HouseTypeClass::FindIndexOfName(house) : -1; // 0x5117D0
 		House = ItemAt(HouseTypeClass::ArrayItems, HouseTypeClass::ArrayCount, index);
 	}
 	// The next trigger type (FindOrAllocate inlined after its own test).
 	char const * const next = std::strtok(nullptr, Separator);
 	NextTrigger = nullptr; // +0xA8
-	if (next != nullptr && Platform_Stricmp(next, "<none>") != 0) {
+	if ((!guarded || next != nullptr) && Platform_Stricmp(next, "<none>") != 0) {
 		NextTrigger = FindOrAllocate(next);
 	}
 	CopyField(Name, std::strtok(nullptr, Separator), 0x30); // +0x64
@@ -317,13 +356,25 @@ bool TriggerTypeClass::LoadFromINI(INIClass * ini)
 		MustTransfer = true; // +0xA0; not cleared otherwise
 	}
 	// The events, each pushed in front of the chain (so the chain is the
-	// line's reversed). A count below 0 makes the original count down
-	// through every int; here it reads nothing.
+	// line's reversed). The count runs down to 0: one below 0 counts down
+	// through every int (the fields run out first: see ReadNumber).
+	// FIX TriggerLineNegativeCount: the executable counts a negative event
+	// or action count down through every int, making an event or action
+	// each time until the line's fields run out (then atoi reads through
+	// null: a fault); this reads none.
+	// FIX TriggerLineEventNotMade: the executable reads an event or action
+	// into the block operator new could not make (null: a fault); this
+	// passes it over.
+	auto const more = [](int count) {
+		return Fixes::Enabled ? count > 0 : count != 0;
+	};
 	if (ini->ReadString("Events", ID, "", line, sizeof(line)) != 0) { // 0x844A2C
-		for (int count = ReadNumber(std::strtok(line, Separator)); count > 0; --count) {
+		for (int count = ReadNumber(std::strtok(line, Separator)); more(count); --count) {
 			TEventClass * const event = GameNew<TEventClass>(); // 0x58 bytes; 0x71E6A0
-			if (event == nullptr) {
-				continue; // the original reads into a null event
+			if constexpr (Fixes::Enabled) {
+				if (event == nullptr) { // FIX TriggerLineEventNotMade
+					continue;
+				}
 			}
 			event->LoadFromINI(); // 0x71F4E0
 			event->NextEvent = FirstEvent; // +0x28; +0xAC
@@ -335,10 +386,12 @@ bool TriggerTypeClass::LoadFromINI(INIClass * ini)
 		int count = ReadNumber(std::strtok(line, Separator));
 		FirstAction = nullptr; // +0xB0
 		TActionClass * previous = nullptr;
-		for (; count > 0; --count) {
+		for (; more(count); --count) {
 			TActionClass * const action = GameNew<TActionClass>(); // 0x94 bytes; 0x6DD000
-			if (action == nullptr) {
-				continue; // the original reads into a null action
+			if constexpr (Fixes::Enabled) {
+				if (action == nullptr) { // FIX TriggerLineEventNotMade
+					continue;
+				}
 			}
 			action->LoadFromINI(); // 0x6DD5B0
 			if (FirstAction == nullptr) {
@@ -358,12 +411,18 @@ void TriggerTypeClass::LoadFromINIList(INIClass * ini)
 	int const count = ini->GetKeyCount("Triggers"); // 0x526960; 0x7F58C8
 	for (int i = 0; i < count; ++i) {
 		char const * const id = ini->GetKeyName("Triggers", i); // 0x526CC0
-		// FindOrAllocate inlined; the original calls slot 25 on the null
-		// answer for "<none>" and "none", skipped here.
+		// FindOrAllocate inlined; slot 25 is called on its answer
+		// unchecked.
 		TriggerTypeClass * const type = FindOrAllocate(id);
-		if (type != nullptr) {
-			type->LoadFromINI(ini); // slot 25
+		if constexpr (Fixes::Enabled) {
+			// FIX TriggerTypeListNoneEntry: the executable calls slot 25
+			// on the null answer for "<none>" and "none" (or a failed
+			// allocation: a fault); this passes the key over.
+			if (type == nullptr) {
+				continue;
+			}
 		}
+		type->LoadFromINI(ini); // slot 25
 	}
 }
 
@@ -422,10 +481,18 @@ bool TagTypeClass::LoadFromINI(INIClass * ini)
 	Persistence = std::atoi(line); // 0x7C9BFD; +0x9C
 	CopyField(Name, std::strtok(nullptr, Separator), 0x30); // +0x64
 	// The first trigger type (0x727AA0 with the token). A missing field
-	// hands the original's FindOrAllocate a null name, which _stricmp reads
-	// through (a crash); here it is no type.
+	// hands FindOrAllocate a null name, which _stricmp reads through.
 	char const * const trigger = std::strtok(nullptr, Separator);
-	FirstTrigger = trigger != nullptr ? TriggerTypeClass::FindOrAllocate(trigger) : nullptr; // +0xA0
+	if constexpr (Fixes::Enabled) {
+		// FIX TagTypeMissingTrigger: the executable looks a missing
+		// trigger type field (null) up (_stricmp reads through it: a
+		// fault); this makes it no type.
+		if (trigger == nullptr) {
+			FirstTrigger = nullptr; // +0xA0
+			return true;
+		}
+	}
+	FirstTrigger = TriggerTypeClass::FindOrAllocate(trigger); // +0xA0
 	return true;
 }
 
@@ -448,11 +515,15 @@ void TagTypeClass::LoadFromINIList(INIClass * ini)
 		// type of 0xA4 bytes).
 		TagTypeClass * const type = FindOrAllocate(id);
 		SwizzleManagerClass::Instance.Here_I_Am(HexIDValue(id), type); // 0x412610; 0x6CF2C0 on 0xB0C110
-		// The original calls slot 25 on the null answer for "<none>" and
-		// "none" (a crash); skipped here.
-		if (type != nullptr) {
-			type->LoadFromINI(ini); // slot 25 (+0x64)
+		if constexpr (Fixes::Enabled) {
+			// FIX TagTypeListNoneEntry: the executable calls slot 25 on
+			// the null answer for "<none>" and "none" (or a failed
+			// allocation: a fault); this passes the key over.
+			if (type == nullptr) {
+				continue;
+			}
 		}
+		type->LoadFromINI(ini); // slot 25 (+0x64)
 	}
 }
 

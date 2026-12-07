@@ -10,6 +10,7 @@
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "session/framecrc.h"
 #include "session/multimission.h"
 #include "session/nodenametype.h"
@@ -79,38 +80,66 @@ void NetShare::Run_Mode_Slot_37()
 	}
 }
 
+namespace {
+
+// The executable's stack frame for the options (0x5C8 bytes, esp+0x00 up):
+// the LAN packet, a byte of padding and the online path's text buffer.
+struct PublicOptionsFrame
+{
+	unsigned char Packet[0x1C7]; // esp+0x00
+	unsigned char Pad;           // esp+0x1C7
+	char Text[0x400];            // esp+0x1C8
+};
+static_assert(sizeof(PublicOptionsFrame) == 0x5C8, "the frame's 0x5C8 bytes");
+
+} // namespace
+
 // gamemd 0x5E3720 NetShare::Send_Public_Game_Options(char const *) (?)
 void NetShare::Send_Public_Game_Options(char const * options)
 {
+	PublicOptionsFrame frame; // not initialized, as the executable's stack
 	if (WOL::Chat != nullptr) { // 0xAC116C
-		// strncpy (0x7C91D0) of at most 0x3FF characters into a 1,024-byte
-		// stack buffer the original leaves uninitialized, so options of
-		// 1,023 characters or more reach the chat object unterminated (its
-		// last byte whatever the stack held); here the buffer is zeroed and
-		// such options end after their first 1,023 characters.
-		char text[0x400] = {};
-		std::strncpy(text, options, 0x3FF);
-		WOL::Chat->RequestPublicGameOptions(text); // slot 15 (+0x3C), __stdcall
+		// strncpy (0x7C91D0) of at most 0x3FF characters into the 1,024
+		// bytes the stack holds: options of 1,023 characters or more reach
+		// the chat object unterminated (the last byte whatever the stack
+		// held, then the bytes past the frame).
+		if constexpr (Fixes::Enabled) {
+			// FIX PublicOptionsUnterminated: the executable hands the chat
+			// object options of 1,023 characters or more without a
+			// terminator (the buffer's last byte is never written); this
+			// ends them after their first 1,023 characters.
+			frame.Text[0x3FF] = '\0';
+		}
+		std::strncpy(frame.Text, options, 0x3FF);
+		WOL::Chat->RequestPublicGameOptions(frame.Text); // slot 15 (+0x3C), __stdcall
 		return;
 	}
 
-	unsigned char packet[0x1C7] = {}; // 0x71 dwords, a word and a byte zeroed
+	unsigned char * const packet = frame.Packet;
+	std::memset(packet, 0, sizeof frame.Packet); // 0x71 dwords, a word and a byte
 	int const command = 0x17;
 	std::memcpy(packet, &command, sizeof command);
 	SessionClass const & session = SessionClass::Instance;
 	std::memcpy(packet + 0x04, session.Handle, std::strlen(session.Handle) + 1); // strcpy of 0xA8B380 (20 bytes)
 	// strcpy (inline) of the options into the packet at +0x2F: the 400
 	// bytes before +0x1BF are theirs. Longer options run on into the next
-	// fields, which the stores below overwrite, and then into the stack
-	// buffer of the online path (unused here); past 1,431 characters they
-	// would overrun the stack. Observable result kept: the first 400 bytes
-	// of the options with their terminator (none for 400 characters or
-	// more).
-	std::size_t length = std::strlen(options) + 1;
-	if (length > 400) {
-		length = 400;
+	// fields, which the stores below overwrite, then the padding byte and
+	// the online path's text buffer (unused here); past 1,432 characters
+	// they run out of the frame.
+	char * const text = reinterpret_cast<char *>(&frame) + 0x2F;
+	if constexpr (Fixes::Enabled) {
+		// FIX PublicOptionsPacketBound: the executable copies options of
+		// any length into the packet's 400 bytes for them (unbounded,
+		// past the frame for more than 1,432 characters); this copies at
+		// most 400 bytes (the same packet).
+		std::size_t length = std::strlen(options) + 1;
+		if (length > 400) {
+			length = 400;
+		}
+		std::memcpy(text, options, length);
+	} else {
+		std::strcpy(text, options);
 	}
-	std::memcpy(packet + 0x2F, options, length);
 	std::memcpy(packet + 0x1BF, &session.PlayerColor, sizeof session.PlayerColor); // 0xA8B394, +0x15C
 	unsigned const crc = Game::Name_CRC(Game::NetworkText);                        // 0x5DAC00; 0xA8D610
 	std::memcpy(packet + 0x1C3, &crc, sizeof crc);

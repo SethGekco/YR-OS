@@ -69,14 +69,15 @@ Point2D * Fancy_Text_Print_Wide(Point2D * result, WideChar const * format, Surfa
 	RectangleStruct const * rect, Point2D const * position, ColorScheme * fore, ColorScheme * back, unsigned style,
 	...)
 {
-	// 1,024 bytes of text in the original, written by an unbounded
-	// vswprintf; here the text is cut at 511 characters.
+	// 1,024 bytes of text on the stack, written by an unbounded vswprintf
+	// (0x7CA858): a longer text runs on past the buffer (FIX
+	// FancyTextPrintBound cuts it at 511 characters).
 	WideChar buffer[512];
 	WideChar const * text = nullptr;
 	if (format != nullptr) {
 		std::va_list args;
 		va_start(args, style);
-		Platform_Vswprintf(buffer, 512, format, args);
+		Platform_Vswprintf(buffer, Fixes::Enabled ? std::size_t{512} : static_cast<std::size_t>(-1) / 2, format, args);
 		va_end(args);
 		text = buffer;
 	}
@@ -119,14 +120,16 @@ Point2D * Scheme_Text_Print_Wide(Point2D * result, WideChar const * text, Surfac
 Point2D * Fancy_Text_Print_Wide(Point2D * result, WideChar const * format, Surface * surface,
 	RectangleStruct const * rect, Point2D const * position, unsigned fore, unsigned back, unsigned style, ...)
 {
-	// 1,024 bytes of text in the original, written by an unbounded
-	// vswprintf (0x7CA858); here the text is cut at 511 characters.
+	// FIX FancyTextPrintBound: the executable formats the text with an
+	// unbounded vswprintf (0x7CA858) into 1,024 bytes on the stack (a
+	// text of 512 characters or more runs on past them); this cuts it at
+	// 511 characters (here and in the overload above).
 	WideChar buffer[512];
 	WideChar const * text = nullptr;
 	if (format != nullptr) {
 		std::va_list args;
 		va_start(args, style);
-		Platform_Vswprintf(buffer, 512, format, args);
+		Platform_Vswprintf(buffer, Fixes::Enabled ? std::size_t{512} : static_cast<std::size_t>(-1) / 2, format, args);
 		va_end(args);
 		text = buffer;
 	}

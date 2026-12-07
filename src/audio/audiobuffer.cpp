@@ -283,7 +283,16 @@ int AudioBufferCursorTag::Commit()
 	Owner->Cursors[other].Limit += pending;
 	AudioBufferItemTag * item = Start;
 	int count = pending;
-	while (item != nullptr) { // not tested in the executable
+	do {
+		if constexpr (Fixes::Enabled) {
+			// FIX AudioBufferCommitNoItem: the executable reads the region
+			// of a missing item (no start, or past the last item of the
+			// ring with bytes still to pass: null, a fault); this stops
+			// there.
+			if (item == nullptr) {
+				break;
+			}
+		}
 		AudioBufferItemTag::Region & region = item->Regions[Which];
 		if (region.Size > count) {
 			region.Data += count;
@@ -297,10 +306,7 @@ int AudioBufferCursorTag::Commit()
 		region.Data = item->Data;
 		region.Size = item->Size;
 		item = Following(item);
-		if (count == 0) {
-			break;
-		}
-	}
+	} while (count != 0);
 	Start = item;
 	Pending = 0;
 	Current = item;

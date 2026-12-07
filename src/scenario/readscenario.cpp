@@ -1385,9 +1385,10 @@ void ScenarioClass::Create_Units(bool official)
 			}
 		}
 
-		// The executable keeps each placed techno in a list (vtable
-		// 0x7E17AC, growth 10) emptied before and after the loop and never
-		// read; it is not kept here.
+		// Modelling: the executable keeps each placed techno in a list
+		// (vtable 0x7E17AC, growth 10) emptied before and after the loop
+		// and never read; it is not kept here. No mod sees it: nothing
+		// reads the list, and a failed growth only leaves an entry out.
 		int spent = 0;
 		while (spent < budget) {
 			// Vehicles for the first two thirds of the budget, infantry for

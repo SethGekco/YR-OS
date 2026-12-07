@@ -475,15 +475,18 @@ void TestDeleteAll(World & w)
 	Check("delete all: the typed tag's two triggers are queued", DestroyedObjects.Count == destroyedBefore + 2);
 	DestroyedObjects.Count = destroyedBefore;
 
-	// A null first entry ends the walk (the original would never return).
-	TagClass::Array.AddItem(nullptr);
-	TagClass * const live = new TagClass(nullptr);
-	TagClass::DeleteAll();
-	Check("delete all: stops at a null first entry", TagClass::Array.Count == 2 && TagClass::Array.Items[0] == nullptr
-		&& TagClass::Array.Items[1] == live && ears.Silent());
-	TagClass::Array.RemoveItem(0);
-	delete live;
-	Check("delete all: cleaned up", TagClass::Array.Count == 0 && ears.Heard(&ears.Tag, 2));
+	// A null first entry ends the walk with the fixes (the executable never
+	// returns: FIX TagDeleteAllNullEntry).
+	if constexpr (Fixes::Enabled) {
+		TagClass::Array.AddItem(nullptr);
+		TagClass * const live = new TagClass(nullptr);
+		TagClass::DeleteAll();
+		Check("delete all: stops at a null first entry", TagClass::Array.Count == 2 && TagClass::Array.Items[0] == nullptr
+			&& TagClass::Array.Items[1] == live && ears.Silent());
+		TagClass::Array.RemoveItem(0);
+		delete live;
+		Check("delete all: cleaned up", TagClass::Array.Count == 0 && ears.Heard(&ears.Tag, 2));
+	}
 }
 
 void TestDeleteTag(World & w)

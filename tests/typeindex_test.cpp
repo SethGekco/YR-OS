@@ -10,6 +10,7 @@
 #include "campaign/campaignclass.h"
 #include "ground/groundtype.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "theater/theater.h"
 
 #include <cstdio>
@@ -92,7 +93,11 @@ int main()
 	Check("land <none>", GroundType::GetLandTypeFromName("<none>") == LandType::None);
 	Check("land <NONE>", GroundType::GetLandTypeFromName("<NONE>") == LandType::None);
 	Check("land unknown", GroundType::GetLandTypeFromName("Lava") == LandType::None);
-	Check("land null", GroundType::GetLandTypeFromName(nullptr) == LandType::None);
+	if constexpr (Fixes::Enabled) {
+		// The executable hands the null to _stricmp (a fault); FIX
+		// GroundTypeNullName answers None.
+		Check("land null (fixed)", GroundType::GetLandTypeFromName(nullptr) == LandType::None);
+	}
 
 	if (failures == 0) {
 		std::printf("ok\n");

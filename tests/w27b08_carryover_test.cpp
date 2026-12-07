@@ -18,6 +18,7 @@
 // needs its locomotor (a COM object the tests do not have).
 // VERIFIES 0x4737F0
 #include "w10a_world.h"
+#include "w24l_standinlocomotor.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -200,6 +201,10 @@ int main()
 {
 	W10a::World world;
 	Types types;
+	// The game registers its locomotor classes at start-up; the vehicle's
+	// constructor makes the type's (Drive) and raises a COM error without
+	// one, as the executable does (FIX UnitNewNoLocomotor).
+	Platform_RegisterComClass(types.Units[0]->Locomotor, MakeStandInLocomotor);
 	TestMade(types);
 	if (W10a::failures != 0) {
 		std::printf("%d failure(s)\n", W10a::failures);

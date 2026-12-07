@@ -132,7 +132,8 @@ void DecodeUnsigned(unsigned int * number, unsigned char const * text, int lengt
 // zero (0x5C6590; the number in ECX, the precision in EDX). The routines
 // above call it where the executable has it in line. With a precision
 // below 1 the executable reads the dwords below the number until one is
-// not zero; here the precision is answered.
+// not zero, answering the count reached (FIX XMPSignificantBelow answers
+// the precision).
 int Significant(unsigned int const * number, int precision);
 
 // (?) One added, the carry running up (0x5C65B0; the number in ECX, the

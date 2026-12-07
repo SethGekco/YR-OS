@@ -36,9 +36,10 @@ static_assert(sizeof(PCXHeader) == 0x80, "the PCX header is 128 bytes");
 
 // The read-ahead: a byte is taken and the cursor moved on; when the cursor
 // reaches the block's end the next 2,048 bytes are read (slot 9) and the
-// cursor goes back to the start. The original's block is uninitialized
-// stack; here it starts zeroed (a file shorter than the block leaves the
-// rest of it as it was in both).
+// cursor goes back to the start. Modelling: the executable's block is
+// uninitialized stack (garbage C++ cannot reproduce); here it starts
+// zeroed (a file shorter than the block leaves the rest of it as it was
+// in both).
 struct ReadAhead
 {
 	explicit ReadAhead(FileClass * file) : File(file), At(Block) { std::memset(Block, 0, sizeof(Block)); }

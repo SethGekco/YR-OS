@@ -573,9 +573,9 @@ public:
 	// (unknown_14AC), the mode put off (unknown_14B4) and the
 	// transmission's stage (unknown_14B8); the sound handle made anew
 	// again; 0. The first failed read is answered at once (a negative
-	// HRESULT). In the executable the vectors are constructed over the
-	// loaded image's stale words; here their own storage is given back
-	// first.
+	// HRESULT). The vectors are constructed over the words they hold, so
+	// the storage they had is dropped, not freed (FIX
+	// RadarLoadVectorLeak frees it).
 	long Load(IStream * stream);
 
 	// Slot 31 (+0x7C; YRpp Save) as RadarClass has it: the display

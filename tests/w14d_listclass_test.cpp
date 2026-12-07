@@ -83,6 +83,7 @@
 #include "w15a_ownedfont.h"
 
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -839,6 +840,9 @@ int main()
 	ShapeButtonClass::PalettePal = convert;
 
 	ColorScheme * const scheme = new ColorScheme();
+	// Named, as every scheme of the game is (the executable hands each
+	// listed name to _stricmp), and not the gadgets' "Grey".
+	scheme->ID = strdup("Plain");
 	ColorScheme * const gadgets = ColorScheme::Array.Items[GadgetClass::GetColorScheme()];
 	gadgets->BaseColor = ColorStruct{0, 0, 255};
 	static unsigned short boxWords[16];

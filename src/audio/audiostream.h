@@ -53,12 +53,13 @@ public:
 	// named "Audio Stream", with a channel taken from the device for group
 	// 0x1000 whose owner, Fill, +0xB8 and +0xBC callbacks are the stream's,
 	// and an empty buffer; it joins the front of `List`. Null without a
-	// device, without a free channel or when the buffer cannot be made (the
-	// half-made stream is destroyed). Named by behavior.
+	// device or when the buffer cannot be made (the half-made stream is
+	// destroyed). Named by behavior.
 	//
 	// The executable clears the four level words of the channel before it
-	// tests the channel for null; here a missing channel is only the
-	// failure.
+	// tests the channel for null, so a missing channel faults there (FIX
+	// AudioStreamNoChannel makes it only the failure), as does a failed
+	// allocation (null with FIX AudioStreamNoMemory).
 	static AudioStream * Create(AudioDeviceTag * device, unsigned long long bufferTime);
 
 	// (?) Ends the stream and frees it (`delete this`): it leaves the ring

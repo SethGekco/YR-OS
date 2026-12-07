@@ -175,9 +175,9 @@ long WaveClass::Load(IStream * stream)
 	// (0x5F3B50: nothing to do here), the two point pointers cleared, the
 	// facing made again (FacingClass(), 0x4C91C0, which does not write the
 	// timer's clock word: kept), Cells made again (DynamicVectorClass(0,
-	// null), 0x7632D0: no storage, growth 10. Modelling: the executable
-	// drops the image's stale pointer; here what the object held is freed,
-	// see SavedLists::Reset), then the four vtable words.
+	// null), 0x7632D0: no storage, growth 10; storage it held before the
+	// load is lost, see FIX SavedListLoadLeak in SavedLists::Reset), then
+	// the four vtable words.
 	PointData_Pointer = nullptr;  // +0x14C
 	PointData2_Pointer = nullptr; // +0x1A8
 	int const clock = Facing.RotationTimer.Clock;

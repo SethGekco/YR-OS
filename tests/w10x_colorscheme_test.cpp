@@ -33,6 +33,7 @@
 #include "runtime/fixes.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace {
@@ -332,6 +333,13 @@ void TestFind()
 	ScreenSurface::Primary = &Screen;
 	int const base = ColorScheme::Array.Count;
 	ColorScheme * const blank = new ColorScheme; // no name: never matches
+	if constexpr (!Fixes::Enabled) {
+		// The executable hands a nameless scheme's null to _stricmp (a
+		// fault): every scheme of the game has a name. FIX
+		// ColorSchemeNullName matches nothing for it.
+		blank->ID = static_cast<char *>(std::malloc(9));
+		std::strcpy(blank->ID, "Nameless");
+	}
 	ColorScheme * const red1 = new ColorScheme("Red", BaseB, P, Q, 1, true);
 	ColorScheme * const red53 = new ColorScheme("Red", BaseB, P, Q, 2, true);
 	ColorScheme * const blue1 = new ColorScheme("Blue", BaseA, P, Q, 1, true);
@@ -345,8 +353,12 @@ void TestFind()
 	Check("find index: by name and shades", ColorScheme::FindIndex("Red", 1) == base + 1
 		&& ColorScheme::FindIndex("red", 2) == base + 2 && ColorScheme::FindIndex("Blue", 1) == base + 3);
 	Check("find index: none", ColorScheme::FindIndex("Blue", 2) == -1 && ColorScheme::FindIndex("Green", 1) == -1);
-	// The original hands null names to _stricmp; they match nothing here.
-	Check("find: null name", ColorScheme::Find(nullptr, 1) == nullptr && ColorScheme::FindIndex(nullptr, 1) == -1);
+	if constexpr (Fixes::Enabled) {
+		// The executable hands null names to _stricmp (a fault); FIX
+		// ColorSchemeNullName matches nothing for them.
+		Check("find: null name (fixed)", ColorScheme::Find(nullptr, 1) == nullptr
+			&& ColorScheme::FindIndex(nullptr, 1) == -1);
+	}
 
 	// FindByName answers the index of a listed scheme and makes nothing.
 	Check("find by name: listed", ColorScheme::FindByName("RED", BaseA, Q, Q, 2) == base + 2
@@ -364,7 +376,8 @@ void TestFind()
 	Check("find by name: found afterwards", ColorScheme::FindByName("blue", BaseB, Q, Q, 2) == made
 		&& ColorScheme::Array.Count == base + 5);
 	if constexpr (Fixes::Enabled) {
-		// A null name: the executable faults and then loops forever; FIX
+		// A null name: the executable faults (FIX ColorSchemeNullName
+		// matches nothing) and then would make schemes forever; FIX
 		// ColorSchemeFindByNameHang answers -1 and leaves nothing behind.
 		int const converts = ConvertClass::Array.Count;
 		Check("find by name: null name (fixed)", ColorScheme::FindByName(nullptr, BaseA, P, Q, 1) == -1

@@ -33,6 +33,7 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <new>
 #include <vector>
 
 static_assert(sizeof(void *) != 4 || sizeof(WOL::TUser) == 0x6C, "TUser is 0x6C bytes");
@@ -107,9 +108,11 @@ WOL::TLadder * WOL::FindLadder(WideChar const * name)
 	Wstring key(WideToCharRing(name)); // 0x7350C0; 0x7B4630
 	key.ToLower(); // 0x7B5B30
 	// operator new (0x7C8E17) of 0x6C bytes, zeroed (rep stosd, 0x1B
-	// words). The executable answers null (after ~Wstring) when the
-	// allocation fails; new throws here instead.
-	TLadder * const copy = new TLadder();
+	// words); null (after ~Wstring) when the allocation fails.
+	TLadder * const copy = new (std::nothrow) TLadder();
+	if (copy == nullptr) {
+		return nullptr;
+	}
 	// The bucket walk is inline (count +0x04, hash function +0x18, the
 	// mask from +0x0C, next node +0x70); keys compare with Wstring::
 	// operator== (0x7B4780).

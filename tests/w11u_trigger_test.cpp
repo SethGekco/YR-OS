@@ -182,7 +182,9 @@ void TestEvents()
 		Check("event line: a number and a text", text.EventKind == 60 && text.Value == 12 && Same(text.String, "Hello"));
 	}
 	static TEventClass shortLine;
-	{
+	if constexpr (Fixes::Enabled) {
+		// The executable's atoi reads the missing fields through null (FIX
+		// TriggerIniMissingNumber).
 		char line[] = "x,4";
 		std::strtok(line, ",");
 		shortLine.Value = 3;
@@ -294,7 +296,9 @@ void TestActions()
 		ReadAction(action, line);
 		Check("action line: an unknown theme", action.Value == -1);
 	}
-	{
+	if constexpr (Fixes::Enabled) {
+		// The executable's atoi reads the missing fields through null (FIX
+		// TriggerIniMissingNumber).
 		TActionClass action;
 		action.Waypoint = 6;
 		action.Value = 8;

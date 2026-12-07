@@ -17,6 +17,7 @@
 // cut positions of TrimMessage counted on the test texts.
 #include "messagelist/messagelistclass.h"
 
+#include "runtime/fixes.h"
 #include "ui/gadgetclass.h"
 #include "ui/textlabelclass.h"
 
@@ -403,15 +404,19 @@ void Trim()
 	Check("trim: a negative minimum does nothing", list.TrimMessage(dest, source, -3, 7, 1) == 0
 		&& WideEquals(source, u"abc def"));
 
-	// A minimum beyond the text (see the definition: the original's copy
-	// runs past the text there): the count asked, the whole text in
-	// `dest`, the source as it was.
+	// A minimum beyond the text: one past it copies the text and its
+	// terminator and moves nothing; further past, the executable moves a
+	// negative count (a fault), and FIX TrimMessagePastText answers as
+	// for one past: the count asked, the whole text in `dest`, the source
+	// as it was.
 	Copy(source, u"abc");
 	Copy(dest, u"????????");
 	Check("trim: a minimum one past the text", list.TrimMessage(dest, source, 4, 10, 0) == 4
 		&& WideEquals(dest, u"abc") && WideEquals(source, u"abc"));
-	Check("trim: a minimum far past the text", list.TrimMessage(dest, source, 6, 10, 1) == 6
-		&& WideEquals(dest, u"abc") && WideEquals(source, u"abc"));
+	if constexpr (Fixes::Enabled) {
+		Check("trim: a minimum far past the text (fixed)", list.TrimMessage(dest, source, 6, 10, 1) == 6
+			&& WideEquals(dest, u"abc") && WideEquals(source, u"abc"));
+	}
 }
 
 } // namespace

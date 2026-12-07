@@ -54,6 +54,7 @@
 // pinned: the stream branches of ThemeClass::Stop and Suspend (the player
 // has no stream here).
 #include "w10a_world.h"
+#include "w24l_standinlocomotor.h"
 
 #include "audio/audiocontroller.h"
 #include "ini/cciniclass.h"
@@ -275,6 +276,10 @@ void TestSaves()
 		static HouseClass house;
 		house.Type = &country;
 		unitType.ArrayIndex = 0;
+		// The game registers its locomotor classes at start-up; the vehicle's
+		// constructor makes the type's (Drive) and raises a COM error without
+		// one, as the executable does (FIX UnitNewNoLocomotor).
+		Platform_RegisterComClass(unitType.Locomotor, MakeStandInLocomotor);
 		Check("UnitTypeClass::WhatAmI", unitType.WhatAmI() == AbstractType::UnitType);
 		ObjectClass * const made = unitType.CreateObject(&house);
 		Check("UnitTypeClass::CreateObject: a vehicle of the type for the house", GameNewWorks<UnitClass> && made != nullptr

@@ -29,6 +29,7 @@
 #include "planning/planningtokenclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "spawn/slavemanagerclass.h"
 #include "spawn/spawnmanagerclass.h"
 #include "target/targetindex.h"
@@ -607,14 +608,16 @@ void TestConstructors()
 		Check("unit: bare", bare.Type == nullptr && bare.Owner == nullptr && bare.Locomotor == nullptr && legsMade == 0
 			&& bare.PlanningToken == nullptr && !bare.CountedAsOwned && bare.ReloadTimer.StartTime == 640);
 		TargetIndex.Remove_Index(bare.Fetch_ID());
-		// A class nobody registered: no locomotor (a COM error in the
-		// original).
-		static UnitTypeClass orphan;
-		orphan.ArrayIndex = 0;
-		orphan.Locomotor = ClassID{9, 9, 9, {9, 9, 9, 9, 9, 9, 9, 9}};
-		FakeUnit legless(&orphan, nullptr);
-		Check("unit: an unknown locomotor class", legless.Locomotor == nullptr && legless.PlanningToken != nullptr);
-		TargetIndex.Remove_Index(legless.Fetch_ID());
+		// A class nobody registered: no locomotor with the fixes (the
+		// executable raises a COM error: FIX UnitNewNoLocomotor).
+		if constexpr (Fixes::Enabled) {
+			static UnitTypeClass orphan;
+			orphan.ArrayIndex = 0;
+			orphan.Locomotor = ClassID{9, 9, 9, {9, 9, 9, 9, 9, 9, 9, 9}};
+			FakeUnit legless(&orphan, nullptr);
+			Check("unit: an unknown locomotor class", legless.Locomotor == nullptr && legless.PlanningToken != nullptr);
+			TargetIndex.Remove_Index(legless.Fetch_ID());
+		}
 	}
 
 	// An aircraft.

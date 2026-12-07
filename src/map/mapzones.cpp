@@ -948,16 +948,39 @@ void MapClass::ResetZones(CellStruct const & cell)
 	if (entry.CellPassability == 7) {
 		return;
 	}
-	// A neighbour outside the array (which the original reads) counts as
-	// OutsideMap, in zone 0.
+	// The neighbours are read unchecked: an entry at the array's edge
+	// reads the memory around it.
 	auto const kindAt = [&](int at) -> int {
-		return at >= 0 && at < ValidMapCellCount ? static_cast<unsigned char>(LevelAndPassability[at].CellPassability) : 7;
+		if constexpr (Fixes::Enabled) {
+			// FIX ResetZonesRingBound: the executable reads the neighbours
+			// of an entry at the edge of the array unchecked (the memory
+			// around it); this counts a neighbour outside it as
+			// OutsideMap, in zone 0.
+			if (at < 0 || at >= ValidMapCellCount) {
+				return 7;
+			}
+		}
+		return static_cast<unsigned char>(LevelAndPassability[at].CellPassability);
 	};
 	auto const zoneAt = [&](int at) -> unsigned {
-		return at >= 0 && at < ValidMapCellCount ? LevelAndPassability[at].ZoneArrayIndex : 0u;
+		if constexpr (Fixes::Enabled) {
+			if (at < 0 || at >= ValidMapCellCount) { // FIX ResetZonesRingBound
+				return 0u;
+			}
+		}
+		return LevelAndPassability[at].ZoneArrayIndex;
 	};
+	// The zone groups are read unchecked (through null before the zones
+	// were first numbered).
 	unsigned short const * const groups = MovementZones[0];
-	for (int i = 0; i < 8 && groups != nullptr; ++i) {
+	bool haveGroups = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX ResetZonesNoGroups: the executable reads the zone groups
+		// through a null MovementZones[0] (a fault); this numbers the zones
+		// anew.
+		haveGroups = groups != nullptr;
+	}
+	for (int i = 0; i < 8 && haveGroups; ++i) {
 		if (kindAt(index + offsets[i]) != 0) {
 			continue;
 		}
@@ -990,15 +1013,38 @@ void MapClass::RecalculateZones(CellStruct const & cell)
 	if (entry.CellPassability == 7) {
 		return;
 	}
+	// The neighbours and the zone groups are read unchecked, as in
+	// ResetZones.
 	auto const kindAt = [&](int at) -> int {
-		return at >= 0 && at < ValidMapCellCount ? static_cast<unsigned char>(LevelAndPassability[at].CellPassability) : 7;
+		if constexpr (Fixes::Enabled) {
+			// FIX RecalculateZonesRingBound: the executable reads the
+			// neighbours of an entry at the edge of the array unchecked
+			// (the memory around it); this counts a neighbour outside it
+			// as OutsideMap, in zone 0.
+			if (at < 0 || at >= ValidMapCellCount) {
+				return 7;
+			}
+		}
+		return static_cast<unsigned char>(LevelAndPassability[at].CellPassability);
 	};
 	auto const zoneAt = [&](int at) -> unsigned {
-		return at >= 0 && at < ValidMapCellCount ? LevelAndPassability[at].ZoneArrayIndex : 0u;
+		if constexpr (Fixes::Enabled) {
+			if (at < 0 || at >= ValidMapCellCount) { // FIX RecalculateZonesRingBound
+				return 0u;
+			}
+		}
+		return LevelAndPassability[at].ZoneArrayIndex;
 	};
 	unsigned short const * const groups = MovementZones[0];
+	bool haveGroups = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX RecalculateZonesNoGroups: the executable reads the zone
+		// groups through a null MovementZones[0] (a fault); this numbers
+		// the zones anew.
+		haveGroups = groups != nullptr;
+	}
 	int const own = static_cast<unsigned char>(entry.CellPassability);
-	for (int i = 0; i < 8 && groups != nullptr; ++i) {
+	for (int i = 0; i < 8 && haveGroups; ++i) {
 		if (kindAt(index + offsets[i]) != own) {
 			continue;
 		}

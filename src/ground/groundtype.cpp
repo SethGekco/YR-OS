@@ -1,6 +1,7 @@
 #include "ground/groundtype.h"
 
 #include "platform/stricmp.h"
+#include "runtime/fixes.h"
 
 namespace GroundType {
 
@@ -16,11 +17,18 @@ Data Array[12];
 // gamemd 0x48DF80 GroundType::GetLandTypeFromName(char const *)
 LandType GroundType::GetLandTypeFromName(char const * name)
 {
-	// The original compares with "<none>" (the string at 0x817474) before
-	// testing the pointer for null, so a null name reaches _stricmp; here
-	// the null test comes first with the same result for every non-null
-	// name.
-	if (name != nullptr && Platform_Stricmp(name, "<none>") != 0) {
+	// The executable compares with "<none>" (the string at 0x817474)
+	// before testing the pointer for null, so a null name reaches
+	// _stricmp (a fault).
+	if constexpr (Fixes::Enabled) {
+		// FIX GroundTypeNullName: the executable hands a null name to
+		// _stricmp before its own null test (a fault); this answers None
+		// for it.
+		if (name == nullptr) {
+			return LandType::None;
+		}
+	}
+	if (Platform_Stricmp(name, "<none>") != 0 && name != nullptr) {
 		for (int i = 0; i < 12; ++i) {
 			if (Platform_Stricmp(name, LandNames[i]) == 0) {
 				return static_cast<LandType>(i);

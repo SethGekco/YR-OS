@@ -43,13 +43,18 @@ char const * const EdgeNames[6] = {"North", "East", "South", "West", "Air", null
 // gamemd 0x474B20 INIClass::WriteColorString(const char*, const char*, int) (?)
 void INIClass::WriteColorString(char const * section, char const * key, int index)
 {
-	// The scheme's ID (+0x304) is read without a bounds check; outside the
-	// array the original reads past it, here the empty text is written.
-	char const * name = EmptyDefault;
-	if (index >= 0 && index < ColorScheme::Array.Count) {
-		name = ColorScheme::Array.Items[index]->ID; // 0xB054D4
+	// The scheme's ID (+0x304) is read without a bounds check: outside the
+	// array the executable reads past it.
+	if constexpr (Fixes::Enabled) {
+		// FIX IniWriteColorBound: the executable reads the scheme of an
+		// index outside ColorScheme::Array unchecked (past the list's
+		// block); this writes the empty text (the key removed) then.
+		if (index < 0 || index >= ColorScheme::Array.Count) {
+			WriteString(section, key, EmptyDefault); // 0x528660
+			return;
+		}
 	}
-	WriteString(section, key, name); // 0x528660
+	WriteString(section, key, ColorScheme::Array.Items[index]->ID); // 0xB054D4; 0x528660
 }
 
 // gamemd 0x474FA0 INIClass::ReadVoxName(const char*, const char*, int)
@@ -66,21 +71,43 @@ int INIClass::ReadVoxName(char const * section, char const * key, int defaultVal
 // gamemd 0x4752E0 INIClass::WriteHousesList(const char*, const char*, unsigned int) (?)
 bool INIClass::WriteHousesList(char const * section, char const * key, unsigned houses)
 {
-	// The original joins the names in a 128-byte buffer with strcat and no
-	// bound; more names than fit run past it. Here the text is kept whole.
-	std::string text;
+	// The executable joins the names in a 128-byte stack buffer with
+	// strcat and no bound: more names than fit run on past it.
+	if constexpr (Fixes::Enabled) {
+		// FIX IniWriteHousesBound: the executable strcat's the house
+		// names into a 128-byte stack buffer unbounded (many or long
+		// names run past it); this keeps the text whole.
+		std::string text;
+		if (houses != 0) {
+			for (int i = 0; i < HouseClass::ArrayCount; ++i) { // 0xA80238
+				HouseClass const * const house = HouseClass::ArrayItems[i]; // 0xA8022C
+				if ((houses & (1u << (house->ArrayIndex & 0x1F))) != 0) { // +0x30
+					if (!text.empty()) {
+						text += Separator;
+					}
+					text += house->PlainName; // +0x15FF4
+				}
+			}
+			if (!text.empty()) {
+				return WriteString(section, key, text.c_str()); // 0x528660
+			}
+		}
+		return true;
+	}
+	char text[128]; // the executable's stack buffer
+	text[0] = '\0';
 	if (houses != 0) {
 		for (int i = 0; i < HouseClass::ArrayCount; ++i) { // 0xA80238
 			HouseClass const * const house = HouseClass::ArrayItems[i]; // 0xA8022C
 			if ((houses & (1u << (house->ArrayIndex & 0x1F))) != 0) { // +0x30
-				if (!text.empty()) {
-					text += Separator;
+				if (text[0] != '\0') {
+					std::strcat(text, Separator);
 				}
-				text += house->PlainName; // +0x15FF4
+				std::strcat(text, house->PlainName); // +0x15FF4
 			}
 		}
-		if (!text.empty()) {
-			return WriteString(section, key, text.c_str()); // 0x528660
+		if (text[0] != '\0') {
+			return WriteString(section, key, text); // 0x528660
 		}
 	}
 	return true;
@@ -99,13 +126,18 @@ void INIClass::WriteMovie(char const * section, char const * key, unsigned index
 // gamemd 0x4758C0 INIClass::WriteTheater(const char*, const char*, int) (?)
 void INIClass::WriteTheater(char const * section, char const * key, int index)
 {
-	// The table entry (0x70 bytes each from 0x7E1B78) is not checked; an
-	// index outside the six theaters writes the empty text here.
-	char const * id = EmptyDefault;
-	if (index >= 0 && index < 6) {
-		id = Theater::Array[index].ID;
+	// The table entry (0x70 bytes each from 0x7E1B78) is not checked: an
+	// index outside the six theaters reads the ID past the table.
+	if constexpr (Fixes::Enabled) {
+		// FIX IniWriteTheaterBound: the executable writes the ID of an
+		// entry outside the six theaters unchecked (the bytes past the
+		// table); this writes the empty text (the key removed) then.
+		if (index < 0 || index >= 6) {
+			WriteString(section, key, EmptyDefault); // 0x528660
+			return;
+		}
 	}
-	WriteString(section, key, id); // 0x528660
+	WriteString(section, key, Theater::Array[index].ID); // 0x528660
 }
 
 // gamemd 0x4758F0 INIClass::ReadTheme(const char*, const char*, int)
@@ -129,29 +161,51 @@ void INIClass::WriteEdge(char const * section, char const * key, int index)
 {
 	// The table is indexed unchecked. Its sixth entry is null, which
 	// WriteString takes as an empty value (the key is removed); an index
-	// outside the table does the same here.
-	char const * name = nullptr;
-	if (index >= 0 && index < 6) {
-		name = EdgeNames[index];
+	// outside the table reads the words around it.
+	if constexpr (Fixes::Enabled) {
+		// FIX IniWriteEdgeBound: the executable reads the name of an
+		// index outside the six-entry table unchecked (the words around
+		// it at 0x7E1B60); this writes the empty value (the key removed)
+		// then.
+		if (index < 0 || index >= 6) {
+			WriteString(section, key, nullptr); // 0x528660
+			return;
+		}
 	}
-	WriteString(section, key, name); // 0x528660
+	WriteString(section, key, EdgeNames[index]); // 0x528660
 }
 
 // gamemd 0x475F30 INIClass::WriteIntegerList(const char*, const char*, DynamicVectorClass<int> const &) (?)
 void INIClass::WriteIntegerList(char const * section, char const * key, DynamicVectorClass<int> const & list)
 {
-	// A 512-byte buffer joined with strcat and no bound in the original;
-	// the text is kept whole here.
-	std::string text;
+	// A 512-byte stack buffer, cleared, joined with strcat and no bound in
+	// the executable: a long list runs on past it.
+	if constexpr (Fixes::Enabled) {
+		// FIX IniWriteIntegerListBound: the executable strcat's the
+		// numbers into a 512-byte stack buffer unbounded (a long list
+		// runs past it); this keeps the text whole.
+		std::string text;
+		for (int i = 0; i < list.Count; ++i) { // +0x10, read again on every pass
+			if (!text.empty()) {
+				text += Separator;
+			}
+			char number[12];
+			std::sprintf(number, "%d", list.Items[i]); // 0x7C8EF4; 0x817F6C
+			text += number;
+		}
+		WriteString(section, key, text.c_str()); // 0x528660
+		return;
+	}
+	char text[512] = {}; // the executable's stack buffer
 	for (int i = 0; i < list.Count; ++i) { // +0x10, read again on every pass
-		if (!text.empty()) {
-			text += Separator;
+		if (text[0] != '\0') {
+			std::strcat(text, Separator);
 		}
 		char number[12];
 		std::sprintf(number, "%d", list.Items[i]); // 0x7C8EF4; 0x817F6C
-		text += number;
+		std::strcat(text, number);
 	}
-	WriteString(section, key, text.c_str()); // 0x528660
+	WriteString(section, key, text); // 0x528660
 }
 
 // gamemd 0x476EB0 INIClass::GetTechnoType(const char*, const char*)
@@ -305,10 +359,19 @@ bool INIClass::WriteCategory(char const * section, char const * key, int value)
 int INIClass::ReadSWType(char const * section, char const * key, int defaultValue)
 {
 	// -1 gives an empty default text; any other index is read from the
-	// array unchecked in the original.
+	// array unchecked in the executable.
 	char const * defaultName = EmptyDefault;
-	if (defaultValue >= 0 && defaultValue < SuperWeaponTypeClass::ArrayCount) {
-		defaultName = SuperWeaponTypeClass::ArrayItems[defaultValue]->ID; // 0xA8E334; +0x24
+	if (defaultValue != -1) {
+		bool read = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX IniReadSWTypeBound: the executable reads the ID of a
+			// default outside the super weapon types unchecked (past the
+			// list's block); this gives the empty default text then.
+			read = defaultValue >= 0 && defaultValue < SuperWeaponTypeClass::ArrayCount;
+		}
+		if (read) {
+			defaultName = SuperWeaponTypeClass::ArrayItems[defaultValue]->ID; // 0xA8E334; +0x24
+		}
 	}
 	char buffer[0x20];
 	ReadString(section, key, defaultName, buffer, sizeof(buffer)); // 0x528A10

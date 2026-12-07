@@ -77,18 +77,26 @@ bool HasArea(RectangleStruct const * rect)
 	return rect->Width > 0 && rect->Height > 0; // +0x08, +0x0C
 }
 
-// operator new(0x24) and the constructor (0x4BA5A0). The original stores
-// a failed allocation (null) and calls slot 6 through it; here new does
-// not answer null.
+// operator new(0x24) and the constructor (0x4BA5A0): a failed allocation
+// is stored as null.
 Surface * MakeSurface(RectangleStruct const * rect, bool system, bool video)
 {
-	return new DSurface(rect->Width, rect->Height, system, video);
+	return new (std::nothrow) DSurface(rect->Width, rect->Height, system, video);
 }
 
-// A new surface filled with 0 (slot 6, +0x18).
+// A new surface filled with 0 (slot 6, +0x18). The executable calls the
+// fill through the null of a failed allocation (a fault).
 Surface * MakeFilledSurface(RectangleStruct const * rect, bool system, bool video)
 {
 	Surface * const surface = MakeSurface(rect, system, video);
+	if constexpr (Fixes::Enabled) {
+		// FIX AllocateSurfacesNoMemory: the executable fills (slot 6) and
+		// reads the memory kind of the null answer of a failed surface
+		// allocation (a fault); this stores the null unfilled.
+		if (surface == nullptr) {
+			return nullptr;
+		}
+	}
 	surface->Fill(0);
 	return surface;
 }

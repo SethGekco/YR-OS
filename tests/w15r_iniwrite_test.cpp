@@ -74,16 +74,19 @@ void TestNames()
 {
 	CCINIClass ini;
 
-	// Colour schemes: the scheme's ID; outside the array the empty text,
-	// which removes the key.
+	// Colour schemes: the scheme's ID; outside the array the executable
+	// reads past it, FIX IniWriteColorBound writes the empty text, which
+	// removes the key.
 	ColorScheme * const scheme = new ColorScheme();
 	scheme->ID = static_cast<char *>(std::malloc(8));
 	std::strcpy(scheme->ID, "W15RCS");
 	int const schemeIndex = ColorScheme::Array.FindItemIndex(scheme);
 	ini.WriteColorString("S", "Color", schemeIndex);
 	Check("colour: the scheme's ID", Value(ini, "S", "Color") == "W15RCS");
-	ini.WriteColorString("S", "Color", ColorScheme::Array.Count);
-	Check("colour: out of range removes the key", !ini.Exists("S", "Color"));
+	if constexpr (Fixes::Enabled) {
+		ini.WriteColorString("S", "Color", ColorScheme::Array.Count);
+		Check("colour: out of range removes the key (fixed)", !ini.Exists("S", "Color"));
+	}
 	delete scheme;
 
 	// Announcements: an empty value gives the default, any other the
@@ -109,13 +112,16 @@ void TestNames()
 	Check("movie: -1 is <none>", Value(ini, "S", "Movie") == "<none>");
 	MovieInfo::Array.RemoveItem(movies);
 
-	// Theaters: the ID; outside the six the empty text (key removed).
+	// Theaters: the ID; outside the six the executable reads past the
+	// table, FIX IniWriteTheaterBound writes the empty text (key removed).
 	ini.WriteTheater("S", "Theater", 0);
 	Check("theater: TEMPERATE", Value(ini, "S", "Theater") == "TEMPERATE");
 	ini.WriteTheater("S", "Theater", 1);
 	Check("theater: SNOW", Value(ini, "S", "Theater") == "SNOW");
-	ini.WriteTheater("S", "Theater", 6);
-	Check("theater: out of range removes the key", !ini.Exists("S", "Theater"));
+	if constexpr (Fixes::Enabled) {
+		ini.WriteTheater("S", "Theater", 6);
+		Check("theater: out of range removes the key (fixed)", !ini.Exists("S", "Theater"));
+	}
 
 	// Themes: two themes in the player's list.
 	static ThemeControl themes[2] = {};

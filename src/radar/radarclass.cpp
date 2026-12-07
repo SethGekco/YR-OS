@@ -1685,13 +1685,19 @@ template DynamicVectorClass<Point2D>::DynamicVectorClass(int, Point2D *);
 namespace {
 
 // A vector as its constructor leaves it (no storage, initialized, growth
-// 10). The executable constructs over the loaded image's stale words; here
-// the vector's own storage is given back first.
+// 10). The executable runs the constructor over the words the vector
+// holds, so the storage it had is dropped, not freed.
 template<class T>
 void MakeEmpty(DynamicVectorClass<T> & vector)
 {
-	if (vector.Items != nullptr && vector.IsAllocated) {
-		::operator delete(vector.Items);
+	if constexpr (Fixes::Enabled) {
+		// FIX RadarLoadVectorLeak: the executable runs the vectors'
+		// constructors over the words they hold, so the storage they had
+		// before the load is never freed (lost on each load); this frees
+		// it first.
+		if (vector.Items != nullptr && vector.IsAllocated) {
+			::operator delete(vector.Items);
+		}
 	}
 	vector.Items = nullptr;
 	vector.Capacity = 0;

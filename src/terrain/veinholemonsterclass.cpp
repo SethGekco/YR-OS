@@ -222,16 +222,22 @@ VeinholeMonsterClass::VeinholeMonsterClass(CellStruct const * cell)
 	PriorityQueueClass * const queue = static_cast<PriorityQueueClass *>(::operator new(sizeof(PriorityQueueClass), std::nothrow));
 	if (queue != nullptr) {
 		// The heap's constructor, inlined: 1-based, so one pointer more
-		// than the capacity, all null.
+		// than the capacity, all null (written without a test of the
+		// block). Below -1 the size is one operator new cannot serve; -1
+		// asks for no bytes, which it serves.
 		queue->Count = 0;
 		queue->Capacity = growth;
-		queue->Nodes = growth >= 0
+		queue->Nodes = (Fixes::Enabled ? growth >= 0 : growth + 1 >= 0) // FIX VeinholeHeapNotMade: no empty block
 			? static_cast<PriorityQueueNode **>(::operator new((static_cast<std::size_t>(growth) + 1) * sizeof(PriorityQueueNode *), std::nothrow))
 			: nullptr;
 		queue->LMost = nullptr;
 		queue->RMost = reinterpret_cast<PriorityQueueNode *>(~std::uintptr_t{0}); // -1: every address is lower
-		// (The original writes the nulls without testing the block.)
-		if (queue->Nodes != nullptr) {
+		// FIX VeinholeHeapNotMade: the executable writes the heap's nulls
+		// into, and clears, a heap or pointer block operator new could not
+		// make (through null: a fault), and for a growth of -1 clears entry
+		// 0 of a block of no bytes; this leaves a missing heap or block
+		// alone and makes no empty block.
+		if (!Fixes::Enabled || queue->Nodes != nullptr) {
 			for (int i = 0; i <= queue->Capacity; ++i) {
 				queue->Nodes[i] = nullptr;
 			}
@@ -239,18 +245,18 @@ VeinholeMonsterClass::VeinholeMonsterClass(CellStruct const * cell)
 	}
 	Queue = queue;
 	// The heap's Clear, inlined: entries 0 .. Count are nulled and the
-	// count reset. (The original does this through a null heap as well;
-	// nothing is written here then.)
-	if (queue != nullptr) {
-		if (queue->Nodes != nullptr) {
+	// count reset (through a null heap as well).
+	if (!Fixes::Enabled || queue != nullptr) { // FIX VeinholeHeapNotMade
+		if (!Fixes::Enabled || queue->Nodes != nullptr) {
 			for (int i = 0; i <= queue->Count; ++i) {
 				queue->Nodes[i] = nullptr;
 			}
 		}
 		queue->Count = 0;
 	}
-	// The two byte maps are raw heap blocks in the original (the growth
-	// code fills them before it reads them); zeroed here.
+	// Modelling: the two byte maps are raw heap blocks in the executable,
+	// zeroed here; the growth code fills them before it reads them, so no
+	// mod sees the difference.
 	if (SharedVeinMap == nullptr) { // 0xB1D2F0
 		std::size_t const size = static_cast<std::size_t>(SurfaceDataCount()); // 0x42B1F0
 		SharedVeinMap = static_cast<unsigned char *>(::operator new(size, std::nothrow));
@@ -1315,30 +1321,32 @@ VeinholeMonsterClass::VeinholeMonsterClass(NoInit tag)
 		: nullptr; // +0xB4
 	PriorityQueueClass * const queue = static_cast<PriorityQueueClass *>(::operator new(sizeof(PriorityQueueClass), std::nothrow));
 	if (queue != nullptr) {
-		// The heap's constructor, inlined.
+		// The heap's constructor, inlined (the nulls written without a
+		// test of the block).
 		queue->LMost = nullptr;
 		queue->RMost = reinterpret_cast<PriorityQueueNode *>(~std::uintptr_t{0});
 		queue->Count = 0;
 		queue->Capacity = growth;
-		queue->Nodes = growth >= 0
+		queue->Nodes = (Fixes::Enabled ? growth >= 0 : growth + 1 >= 0) // FIX VeinholeHeapNotMade: no empty block
 			? static_cast<PriorityQueueNode **>(::operator new((static_cast<std::size_t>(growth) + 1) * sizeof(PriorityQueueNode *), std::nothrow))
 			: nullptr;
-		// (The original writes the nulls without testing the block.)
-		if (queue->Nodes != nullptr) {
+		// FIX VeinholeHeapNotMade (as in the other constructor): a missing
+		// heap or block is left alone.
+		if (!Fixes::Enabled || queue->Nodes != nullptr) {
 			for (int i = 0; i <= queue->Capacity; ++i) {
 				queue->Nodes[i] = nullptr;
 			}
 		}
 	}
 	Queue = queue; // +0xB0
-	// The heap's Clear, inlined (through a null heap as well in the
-	// original; nothing is written here then).
-	if (queue != nullptr && queue->Nodes != nullptr) {
+	// The heap's Clear, inlined (through a null heap as well).
+	if (!Fixes::Enabled || (queue != nullptr && queue->Nodes != nullptr)) { // FIX VeinholeHeapNotMade
 		queue->Clear();
 	}
 	std::size_t const size = static_cast<std::size_t>(SurfaceDataCount()); // 0x42B1F0
-	// The two byte maps are raw blocks in the original (the loading code
-	// reads over them); zeroed here.
+	// Modelling: the two byte maps are raw blocks in the executable,
+	// zeroed here; the loading code reads over them, so no mod sees the
+	// difference.
 	if (SharedVeinMap == nullptr) { // 0xB1D2F0
 		SharedVeinMap = static_cast<unsigned char *>(::operator new(size, std::nothrow));
 		if (SharedVeinMap != nullptr) {
@@ -1358,35 +1366,47 @@ bool Failed(long result)
 	return static_cast<int>(result) < 0;
 }
 
-// The stream reads and writes of a block. The original moves the bytes
-// through the block's address as it is; a block that was not allocated
-// (null) would be read from or written to at address 0. Here a missing
-// block reads into a scratch buffer and writes zeros; a negative size
-// (a negative [General] MaxVeinholeGrowth) moves nothing.
+// The stream reads and writes of a block: the bytes move through the
+// block's address as it is, a block that was not allocated (null) read
+// into or written from at address 0, and a negative size (a negative
+// [General] MaxVeinholeGrowth) passed on as a count of over 4 billion.
 long ReadBlock(IStream * stream, void * block, int size)
 {
-	if (size < 0) {
-		size = 0;
-	}
 	std::vector<unsigned char> scratch;
-	if (block == nullptr) {
-		scratch.resize(static_cast<std::size_t>(size));
-		block = scratch.data();
+	if constexpr (Fixes::Enabled) {
+		// FIX VeinholeBlockNotMade: the executable reads a veinhole block
+		// operator new could not make through null, and a negative size
+		// as a count of over 4 billion past the block (a fault); this
+		// reads a missing block into a scratch buffer and moves nothing
+		// for a negative size.
+		if (size < 0) {
+			size = 0;
+		}
+		if (block == nullptr) {
+			scratch.resize(static_cast<std::size_t>(size));
+			block = scratch.data();
+		}
 	}
-	return stream->Read(block, static_cast<unsigned long>(size), nullptr);
+	return stream->Read(block, static_cast<unsigned long>(static_cast<unsigned>(size)), nullptr);
 }
 
 long WriteBlock(IStream * stream, void const * block, int size)
 {
-	if (size < 0) {
-		size = 0;
-	}
 	std::vector<unsigned char> zeros;
-	if (block == nullptr) {
-		zeros.resize(static_cast<std::size_t>(size));
-		block = zeros.data();
+	if constexpr (Fixes::Enabled) {
+		// FIX VeinholeBlockNotMade: the executable writes a veinhole block
+		// operator new could not make from null, and a negative size as a
+		// count of over 4 billion past the block (a fault); this writes
+		// zeros for a missing block and nothing for a negative size.
+		if (size < 0) {
+			size = 0;
+		}
+		if (block == nullptr) {
+			zeros.resize(static_cast<std::size_t>(size));
+			block = zeros.data();
+		}
 	}
-	return stream->Write(block, static_cast<unsigned long>(size), nullptr);
+	return stream->Write(block, static_cast<unsigned long>(static_cast<unsigned>(size)), nullptr);
 }
 
 long ReadWord(IStream * stream, int & value)
@@ -1490,16 +1510,31 @@ bool VeinholeMonsterClass::LoadVector(IStream * stream)
 		// later save writes it back as an index made from heap addresses
 		// either way; such an entry is null here. Entries past the heap's
 		// block (a saved Capacity above [General] MaxVeinholeGrowth now)
-		// would be written past it into whatever the executable's heap
-		// holds there, which this host's heap does not lay out alike; they
-		// are skipped here.
+		// are written past it, as in the executable (see FIX
+		// VeinholeLoadCapacityBound).
 		for (int k = 0; k < capacity; ++k) {
 			int index = 0;
 			if (Failed(ReadWord(stream, index))) {
 				return false;
 			}
-			if (blockMade && k <= growth) {
+			bool inBlock = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX VeinholeLoadCapacityBound: the executable writes the
+				// entries of a saved Capacity above [General]
+				// MaxVeinholeGrowth past the heap's pointer block (an
+				// overrun) and keeps that capacity; this skips them and
+				// lowers the capacity to the growth.
+				inBlock = k <= growth;
+			}
+			if (blockMade && inBlock) {
 				queue->Nodes[k] = nodes != nullptr && index >= 0 && index < growth ? &nodes[index] : nullptr;
+			}
+		}
+		if constexpr (Fixes::Enabled) {
+			// FIX VeinholeLoadCapacityBound (as above): the heap keeps to
+			// its block, so later inserts and saves stay inside it too.
+			if (capacity > growth) {
+				capacity = growth;
 			}
 		}
 		// IndexClass::Add_Index inlined on the table at 0xB0E840, with the
@@ -1541,12 +1576,17 @@ bool VeinholeMonsterClass::SaveVector(IStream * stream)
 		if (Failed(WriteBlock(stream, nodes, RulesClass::Instance->MaxVeinholeGrowth * 8))) { // 0x8871E0 +0xDC
 			return false;
 		}
-		// From here a failed write moves on to the next monster. (The
-		// original reads the heap without testing it; a missing heap
-		// writes nothing more here.)
+		// From here a failed write moves on to the next monster. The heap
+		// is read without a test.
 		PriorityQueueClass const * const queue = monster->Queue; // +0xB0
-		if (queue == nullptr) {
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX VeinholeHeapNotMade (the save): the executable reads
+			// Count and Capacity through a heap operator new could not
+			// make (null: a fault); this writes nothing more for the
+			// monster then.
+			if (queue == nullptr) {
+				continue;
+			}
 		}
 		if (Failed(WriteWord(stream, static_cast<unsigned>(queue->Count)))
 			|| Failed(WriteWord(stream, static_cast<unsigned>(queue->Capacity)))) {

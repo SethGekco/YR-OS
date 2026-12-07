@@ -15,6 +15,7 @@
 // and SaveToINI, ScriptTypeClass's class id, PointerExpired and Size, and
 // TaskForceClass's class id. Expected values by hand from the pseudocode;
 // the checksum is compared with an engine fed the same values by hand.
+#include "runtime/fixes.h"
 #include "game/globals.h"
 #include "ini/iniclass.h"
 #include "runtime/crc.h"
@@ -141,10 +142,14 @@ int main()
 		tag.PointerExpired(&second, false);
 		Check("TagClass::PointerExpired: the last trigger leaves none", tag.FirstTrigger == nullptr
 			&& !tag.Destroyed && DestroyedObjects.Count == queued);
-		// Nothing dies with a typed tag that has no trigger.
-		tag.PointerExpired(nullptr, true);
-		Check("TagClass::PointerExpired: no object", tag.Type == &type && tag.FirstTrigger == nullptr
-			&& !tag.Destroyed && DestroyedObjects.Count == queued);
+		// Nothing dies with a typed tag that has no trigger (the executable
+		// reads the next link through the null trigger: FIX
+		// TagExpiredNoTrigger).
+		if constexpr (Fixes::Enabled) {
+			tag.PointerExpired(nullptr, true);
+			Check("TagClass::PointerExpired: no object", tag.Type == &type && tag.FirstTrigger == nullptr
+				&& !tag.Destroyed && DestroyedObjects.Count == queued);
+		}
 
 		tag.FirstTrigger = &first;
 		tag.PointerExpired(&type, true);

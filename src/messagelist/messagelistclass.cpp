@@ -1,5 +1,6 @@
 #include "messagelist/messagelistclass.h"
 
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "ui/textlabelclass.h"
 
@@ -275,26 +276,32 @@ int MessageListClass::TrimMessage(WideChar * dest, WideChar * source, int minCha
 		}
 	}
 
-	if (cut > length) {
-		// The minimum is beyond the text. The original copies `cut`
-		// characters all the same (the terminator and what lies behind
-		// it), then moves `length - cut + 1` characters: none for a
-		// minimum one past the text, and a negative count (a move of four
-		// gigabytes) beyond that. Replaced by the result of the first
-		// case for both: `dest` reads as the whole text, the source is
-		// left as it was.
-		if (dest != nullptr) {
-			std::memcpy(dest, source, static_cast<std::size_t>(length + 1) * sizeof(WideChar));
+	// A minimum beyond the text: the executable copies `cut` characters
+	// all the same (the terminator and what lies behind it), then moves
+	// `length - cut + 1` characters: none for a minimum one past the
+	// text, and a negative count (a move of four gigabytes, a fault)
+	// beyond that.
+	if constexpr (Fixes::Enabled) {
+		// FIX TrimMessagePastText: for a minimum more than one past the
+		// text the executable copies what lies behind the terminator and
+		// moves a negative count of characters (four gigabytes, a fault);
+		// this answers as for a minimum one past it: `dest` reads as the
+		// whole text, the source is left as it was.
+		if (cut > length + 1) {
+			if (dest != nullptr) {
+				std::memcpy(dest, source, static_cast<std::size_t>(length + 1) * sizeof(WideChar));
+			}
+			return cut;
 		}
-		return cut;
 	}
 
 	if (dest != nullptr) {
 		std::memcpy(dest, source, static_cast<std::size_t>(cut) * sizeof(WideChar));
 		dest[cut] = 0;
 	}
-	// The rest and its terminator move to the front.
-	std::memmove(source, source + cut, static_cast<std::size_t>(length - cut + 1) * sizeof(WideChar));
+	// The rest and its terminator move to the front (the byte count as the
+	// executable's 32-bit arithmetic forms it).
+	std::memmove(source, source + cut, static_cast<std::size_t>(static_cast<unsigned>((length - cut + 1) * 2)));
 	return cut;
 }
 

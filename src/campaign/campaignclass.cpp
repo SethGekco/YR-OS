@@ -67,13 +67,18 @@ void CampaignClass::CreateFromINIList(INIClass * ini)
 // gamemd 0x46CC90 CampaignClass::FindIndex(char const *)
 int CampaignClass::FindIndex(char const * id)
 {
-	// The original passes a null ID straight to _stricmp (a fault in the
-	// old runtime); it is answered with -1 here, as no match would be.
-	if (id != nullptr) {
-		for (int i = 0; i < Array.Count; ++i) {
-			if (Platform_Stricmp(Array.Items[i]->ID, id) == 0) {
-				return i;
-			}
+	// The executable passes a null ID straight to _stricmp (a fault in the
+	// old runtime) when there is a campaign to compare it with.
+	if constexpr (Fixes::Enabled) {
+		// FIX CampaignFindIndexNullId: the executable compares a null ID
+		// with _stricmp (a fault); this answers -1, as no match would be.
+		if (id == nullptr) {
+			return -1;
+		}
+	}
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Platform_Stricmp(Array.Items[i]->ID, id) == 0) {
+			return i;
 		}
 	}
 	return -1;

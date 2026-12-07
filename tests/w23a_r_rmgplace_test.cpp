@@ -16,6 +16,7 @@
 // VERIFIES 0x5A82E0
 // VERIFIES 0x5A91E0
 #include "w10a_world.h"
+#include "w24l_standinlocomotor.h"
 #include "w20r_common.h"
 
 #include "building/buildingclass.h"
@@ -433,6 +434,10 @@ int main()
 	RMG::MapWidth = 4;
 	RMG::MapLimit = 26;
 	World & types = *new World;
+	// The game registers its locomotor classes at start-up; the vehicle's
+	// constructor makes the type's (Drive) and raises a COM error without
+	// one, as the executable does (FIX UnitNewNoLocomotor).
+	Platform_RegisterComClass(types.Units[0]->Locomotor, MakeStandInLocomotor);
 	MapSeedRandomizer = Randomizer(2468);
 	Game::IsActive = false;
 

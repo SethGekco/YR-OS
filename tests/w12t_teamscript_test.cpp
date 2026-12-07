@@ -284,10 +284,14 @@ void TestChangeScript()
 	Check("change script: of type 1, on no step", team.CurrentScript->Type == second && team.CurrentScript->CurrentMission == -1);
 	Check("change script: the step is not marked done", !team.StepCompleted);
 
-	node.Argument = 2;
-	team.Step_ChangeScript(&node, false);
-	Check("change script: an index past the array gives a script without a type", team.CurrentScript != nullptr
-		&& team.CurrentScript->Type == nullptr && ScriptClass::Array.Count == scripts);
+	if constexpr (Fixes::Enabled) {
+		// The executable reads the type past the array (FIX
+		// TeamChangeScriptGuards).
+		node.Argument = 2;
+		team.Step_ChangeScript(&node, false);
+		Check("change script: an index past the array gives a script without a type", team.CurrentScript != nullptr
+			&& team.CurrentScript->Type == nullptr && ScriptClass::Array.Count == scripts);
+	}
 	delete team.CurrentScript;
 	team.CurrentScript = nullptr;
 }
@@ -1213,15 +1217,18 @@ void TestChangeTeam()
 	}
 	Check("change team: the old team is gone", TeamClass::Array.Count == teams);
 
-	// A type past the array: no team, the members only let go.
-	{
-		TeamClass * const team = new TeamClass;
-		Setup(*team);
-		Link(*team, {&a});
-		ScriptActionNode node = Node(0, 2);
-		team->Step_ChangeTeam(&node, true);
+	// A type past the array: no team, the members only let go (the
+	// executable reads the type past the array: FIX TeamChangeTeamGuards).
+	if constexpr (Fixes::Enabled) {
+		{
+			TeamClass * const team = new TeamClass;
+			Setup(*team);
+			Link(*team, {&a});
+			ScriptActionNode node = Node(0, 2);
+			team->Step_ChangeTeam(&node, true);
+		}
+		Check("change team: no type: no team, the member free", TeamClass::Array.Count == teams && a.Team == nullptr);
 	}
-	Check("change team: no type: no team, the member free", TeamClass::Array.Count == teams && a.Team == nullptr);
 }
 
 // --- 0x6EDB50 ---------------------------------------------------------------

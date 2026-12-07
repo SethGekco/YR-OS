@@ -928,9 +928,9 @@ public:
 	// 63 times that size (the size capped at 1), truncated; otherwise a
 	// quarter of the damage (damage * 64 / 256, an arithmetic shift),
 	// kept within 21..63. A __fastcall free function in the executable
-	// (damage in ECX, warhead in EDX); static as in YRpp. The original
-	// reads a null warhead's CombatLightSize when forced; here that
-	// warhead has none.
+	// (damage in ECX, warhead in EDX); static as in YRpp. The executable
+	// reads a null warhead's CombatLightSize when forced (a fault; FIX
+	// CombatLightNoWarhead gives it none).
 	static void FlashbangWarheadAt(int damage, WarheadTypeClass const * warhead, CoordStruct coords, bool force,
 		unsigned disableFlags);
 
@@ -1103,9 +1103,11 @@ public:
 	// fewer than four times around the ring, counted from group 0xFFFF's
 	// zone 0. In every other case the zones are numbered anew
 	// (Update_Pathfinding_1). The entry is this map's; the neighbours' row
-	// length is the global map's. A neighbour outside the array counts as
-	// OutsideMap; without MovementZones[0] the zones are numbered anew
-	// (the original reads through the null table).
+	// length is the global map's. The executable reads the neighbours
+	// unchecked (an entry at the array's edge reads the memory around it;
+	// FIX ResetZonesRingBound counts such a neighbour as OutsideMap) and
+	// the zone groups through a null MovementZones[0] (a fault; FIX
+	// ResetZonesNoGroups numbers the zones anew).
 	void ResetZones(CellStruct const & cell);
 
 	// Called when what stands at `cell` has changed but not gone. As

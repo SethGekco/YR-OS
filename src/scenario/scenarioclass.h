@@ -347,10 +347,11 @@ public:
 	// then for the first min(keys, 100) keys, the key's number (atoi) the
 	// variable, the value's first comma-separated field its name and the
 	// second, when there is one, its value (atoi, non-zero is true). True.
-	// Guards (the original's are unchecked): a number outside 0..99 skips
-	// the key, a name is cut to 39 characters and an empty value gives an
-	// empty name (the original takes the length of a null pointer there).
-	// Named by behavior.
+	// Unchecked, as in the executable: a number outside 0..99 writes past
+	// the variables, a name of 40 characters or more runs over the next
+	// fields (strcpy) and an empty value's name is read through null (FIX
+	// LocalVariableNameGuards skips, cuts and empties those). Named by
+	// behavior.
 	bool ReadVariableNames(INIClass & ini);
 
 	// (?) The map's [Waypoints]: for each waypoint n (0..701) the integer

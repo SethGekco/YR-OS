@@ -81,10 +81,10 @@ bool INIClass::WriteUUBlock(char const * section, void * buffer, int length)
 PKey INIClass::GetPKey(bool fast)
 {
 	PKey key;
-	// The executable leaves the buffer uninitialized: without a
+	// Modelling: the executable leaves the buffer uninitialized: without a
 	// [PrivateKey] block (and not `fast`) the exponent decodes whatever the
-	// stack held. Here it starts as zeros, which decode to nothing (the tag
-	// is not 2).
+	// stack held (garbage C++ cannot reproduce). Here it starts as zeros,
+	// which decode to nothing (the tag is not 2).
 	unsigned char text[0x200] = {};
 	if (fast) {
 		unsigned int exponent[0x40];

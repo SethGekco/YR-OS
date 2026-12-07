@@ -246,17 +246,26 @@ void TeamClass::Step_ChangeScript(ScriptActionNode * action, bool firstPass)
 {
 	(void)firstPass;
 	delete CurrentScript; // +0x28; slot 8
-	// The index is not checked: the original reads past ScriptTypeClass's
-	// array (0x8B41CC) for one out of range; here that is no type.
+	// The index is not checked: one out of range reads past
+	// ScriptTypeClass's array (0x8B41CC).
 	int const index = action->Argument;
-	ScriptTypeClass * const type = index >= 0 && index < ScriptTypeClass::Array.Count
-		? ScriptTypeClass::Array.Items[index] : nullptr;
-	CurrentScript = GameNew<ScriptClass>(type); // 0x30 bytes; 0x6913C0
-	// A failed allocation leaves a null script, which the original then
-	// clears (writing through null); nothing is cleared here.
-	if (CurrentScript != nullptr) {
-		CurrentScript->ClearMission(); // 0x691590
+	ScriptTypeClass * type = nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX TeamChangeScriptGuards: the executable reads the type of an
+		// index out of range past the array, and clears the mission of a
+		// script operator new could not make (through null: a fault);
+		// this makes such an index no type and clears nothing then.
+		type = index >= 0 && index < ScriptTypeClass::Array.Count ? ScriptTypeClass::Array.Items[index] : nullptr;
+	} else {
+		type = ScriptTypeClass::Array.Items[index];
 	}
+	CurrentScript = GameNew<ScriptClass>(type); // 0x30 bytes; 0x6913C0
+	if constexpr (Fixes::Enabled) {
+		if (CurrentScript == nullptr) { // FIX TeamChangeScriptGuards
+			return;
+		}
+	}
+	CurrentScript->ClearMission(); // 0x691590
 }
 
 // gamemd 0x6ED200 TeamClass::Step_LoadOntoTransport(ScriptActionNode *, bool) (?)
@@ -723,20 +732,31 @@ void TeamClass::Step_AttackWaypointObject(ScriptActionNode * action, bool firstP
 void TeamClass::Step_ChangeTeam(ScriptActionNode * action, bool firstPass)
 {
 	(void)firstPass;
-	// The index is not checked: the original reads past TeamTypeClass's
-	// array (0xA8ECA4) for one out of range and builds a team of whatever
-	// lies there; here no team is built and the members are only let go.
+	// The index is not checked: one out of range reads past
+	// TeamTypeClass's array (0xA8ECA4) and builds a team of whatever lies
+	// there.
 	int const index = action->Argument;
-	TeamTypeClass * const type = index >= 0 && index < TeamTypeClass::Array.Count ? TeamTypeClass::Array.Items[index] : nullptr;
-	TeamClass * const team = type != nullptr ? GameNew<TeamClass>(type, Owner, 0) : nullptr; // 0xA0 bytes; 0x6E8A90; +0x2C
+	TeamClass * team = nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX TeamChangeTeamGuards: the executable builds a team of the
+		// type an index out of range reads past the array, and adds the
+		// members to a team operator new could not make (through null: a
+		// fault); this builds no team for such an index and only lets
+		// the members go then.
+		TeamTypeClass * const type = index >= 0 && index < TeamTypeClass::Array.Count ? TeamTypeClass::Array.Items[index] : nullptr;
+		team = type != nullptr ? GameNew<TeamClass>(type, Owner, 0) : nullptr;
+	} else {
+		team = GameNew<TeamClass>(TeamTypeClass::Array.Items[index], Owner, 0); // 0xA0 bytes; 0x6E8A90; +0x2C
+	}
 	while (FirstUnit != nullptr) { // +0x54
 		FootClass * const member = FirstUnit;
 		LiberateMember(member, -1, false); // 0x6EA870
-		// A failed allocation adds to a null team in the original; here the
-		// member is only let go.
-		if (team != nullptr) {
-			team->AddMember(member, false); // 0x6EA500
+		if constexpr (Fixes::Enabled) {
+			if (team == nullptr) { // FIX TeamChangeTeamGuards
+				continue;
+			}
 		}
+		team->AddMember(member, false); // 0x6EA500
 	}
 	// The team deletes itself (slot 8 with 1); nothing may touch it after.
 	delete this;

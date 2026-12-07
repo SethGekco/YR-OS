@@ -192,9 +192,14 @@ constexpr int FacingOfStep[9] = {7, 0, 1, 6, -1, 2, 5, 4, 3};
 constexpr int CellItemSteps[8] = {-512, -511, 1, 513, 512, 511, -1, -513};
 
 // What a step costs by slot 107's answer (0x81870C), and the tie-break by
-// facing the cell-level search adds (0x81872C).
-constexpr float MoveCost[8] = {1.0f, 1000.0f, 1.0f, 1.0f, 60.0f, 20.0f, 8.0f, 10000.0f};
-constexpr float FacingCost[8] = {0.001f, 0.005f, 0.002f, 0.006f, 0.003f, 0.007f, 0.004f, 0.008f};
+// facing the cell-level search adds (0x81872C), one after the other as in
+// the executable.
+constexpr float CostTables[16] = {
+	1.0f, 1000.0f, 1.0f, 1.0f, 60.0f, 20.0f, 8.0f, 10000.0f,
+	0.001f, 0.005f, 0.002f, 0.006f, 0.003f, 0.007f, 0.004f, 0.008f,
+};
+constexpr float const * MoveCost = CostTables;
+constexpr float const * FacingCost = CostTables + 8;
 
 // The cells to either side of a bridge cell by facing, as steps in
 // MapClass::CellItems: for a bridge without CellFlag::BridgeDir
@@ -898,9 +903,17 @@ double AStarClass::StepCost(CellClass ** fromSlot, CellClass ** toSlot, bool alt
 	(void)foot;
 	CellClass const * const from = *fromSlot;
 	CellClass const * const to = *toSlot;
-	// An answer past the eight reads on into the next table in the
-	// executable; it costs as one of 7 here.
-	float cost = move >= 0 && move < 8 ? MoveCost[move] : MoveCost[7];
+	// The cost table (0x81870C) is indexed with the answer unchecked: an
+	// answer past the eight reads on into the facing tie-break (0x81872C).
+	float cost = 0.0f;
+	if constexpr (Fixes::Enabled) {
+		// FIX AStarStepCostMoveBound: the executable reads the cost of a
+		// move answer outside the eight past its table (into the facing
+		// tie-break and on); this costs it as one of 7.
+		cost = move >= 0 && move < 8 ? MoveCost[move] : MoveCost[7];
+	} else {
+		cost = MoveCost[move];
+	}
 
 	if (move == 2) {
 		if (FindMode == 0) { // +0x3C
@@ -954,21 +967,42 @@ double AStarClass::StepCost(CellClass ** fromSlot, CellClass ** toSlot, bool alt
 		int const dy = static_cast<short>(to->MapCoords.Y - from->MapCoords.Y);
 		int const dx = static_cast<short>(to->MapCoords.X - from->MapCoords.X);
 		int const step = 3 * dy + dx + 4;
-		// Cells that are not neighbours (or one cell) read outside the
-		// table in the executable; the cost is left as it is here.
-		if (step < 0 || step > 8 || FacingOfStep[step] < 0) {
-			return cost;
+		// Cells that are not neighbours (or one cell, facing -1) read
+		// outside the facing table (0x7E3760) and the side tables in the
+		// executable.
+		if constexpr (Fixes::Enabled) {
+			// FIX AStarStepCostBridgeBound: the executable reads the
+			// facing of two cells that are not neighbours (or are one)
+			// outside its table, and the bridge sides with it; this leaves
+			// the cost as it is then.
+			if (step < 0 || step > 8 || FacingOfStep[step] < 0) {
+				return cost;
+			}
 		}
 		int const facing = FacingOfStep[step];
 		int const * const sides = HasFlag(to, CellFlag::BridgeDir) ? BridgeSidesTurned : BridgeSides;
 		CellClass const * const left = *StepSlot(toSlot, sides[facing]);
 		CellClass const * const right = *StepSlot(toSlot, sides[(facing - 4) & 7]);
-		// A side with no cell (read through in the executable) is no
-		// bridge here.
-		if (left == nullptr || !HasFlag(left, CellFlag::BridgeHead)) {
+		// A side with no cell is read through in the executable (a
+		// fault).
+		if constexpr (Fixes::Enabled) {
+			// FIX AStarStepCostNoSide: the executable reads the flags of a
+			// missing side cell (null, a fault); this takes it as no
+			// bridge.
+			if (left == nullptr) {
+				return 10.0 * cost; // 0x7E37B8
+			}
+		}
+		if (!HasFlag(left, CellFlag::BridgeHead)) {
 			return 10.0 * cost; // 0x7E37B8
 		}
-		double const factor = right != nullptr && HasFlag(right, CellFlag::BridgeHead) ? 2.0 : 1.0; // 0x7E37B4, 0x7E2AC8
+		bool bridge = false;
+		if constexpr (Fixes::Enabled) {
+			bridge = right != nullptr && HasFlag(right, CellFlag::BridgeHead); // FIX AStarStepCostNoSide
+		} else {
+			bridge = HasFlag(right, CellFlag::BridgeHead);
+		}
+		double const factor = bridge ? 2.0 : 1.0; // 0x7E37B4, 0x7E2AC8
 		return factor * cost;
 	}
 	return cost;
@@ -1014,27 +1048,34 @@ PathFinderData * AStarClass::BuildPath(AStarPathQueueNode const * end, int * dir
 	AStarPathNode const * child = end->Node;
 	AStarPathNode const * parent = child->Parent;
 	for (int i = end->Depth - 2; i >= 0; --i) {
-		// The executable reads through a missing parent.
-		if (parent == nullptr) {
-			break;
-		}
 		if constexpr (Fixes::Enabled) {
-			// FIX AStarPathLevelsBound: the executable writes the level of
-			// each cell of a path longer than 2,001 on past PathLevels
-			// (0x89C268 and after); this drops the levels past the end.
-			if (i < 2001) {
+			// FIX AStarBuildPathNoParent: the executable steps on to the
+			// parent of a missing parent (null, a path shorter than its
+			// depth: a fault); this ends the walk there.
+			if (parent == nullptr) {
+				break;
+			}
+		}
+		if (parent != nullptr) { // the executable's own check
+			if constexpr (Fixes::Enabled) {
+				// FIX AStarPathLevelsBound: the executable writes the level
+				// of each cell of a path longer than 2,001 on past
+				// PathLevels (0x89C268 and after); this drops the levels
+				// past the end.
+				if (i < 2001) {
+					PathLevels[i] = parent->Level;
+				}
+			} else {
 				PathLevels[i] = parent->Level;
 			}
-		} else {
-			PathLevels[i] = parent->Level;
+			CellStruct const & p = (*parent->CellSlot)->MapCoords;
+			CellStruct const & c = (*child->CellSlot)->MapCoords;
+			int const dy = p.Y - c.Y;
+			int const dx = p.X - c.X;
+			directions[i] = AbsoluteValue(dy) <= 1 && AbsoluteValue(dx) <= 1 ? FacingFromStep[3 * dy + dx + 4] : 8;
 		}
-		CellStruct const & p = (*parent->CellSlot)->MapCoords;
-		CellStruct const & c = (*child->CellSlot)->MapCoords;
-		int const dy = p.Y - c.Y;
-		int const dx = p.X - c.X;
-		directions[i] = AbsoluteValue(dy) <= 1 && AbsoluteValue(dx) <= 1 ? FacingFromStep[3 * dy + dx + 4] : 8;
 		child = child->Parent;
-		parent = parent->Parent;
+		parent = parent->Parent; // through a missing parent in the executable (a fault)
 	}
 	directions[end->Depth - 1] = -1;
 	path.StartCell = (*child->CellSlot)->MapCoords;

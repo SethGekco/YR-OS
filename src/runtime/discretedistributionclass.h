@@ -66,8 +66,9 @@ inline bool operator==(AITriggerTypeDistributionObject const & left, AITriggerTy
 
 // The vector members the executable has of its own for these element types:
 // they build the elements (weight zero) in an array with its count in front
-// and free it as such, here new[] and delete[]; defined in
-// discretedistributionclass.cpp. A vector of these must start empty
+// and free it as such; defined in discretedistributionclass.cpp. Modelling:
+// new[] and delete[] stand in for the counted block (the host's array
+// layout); only these members read the count, so no mod sees it. A vector of these must start empty
 // (capacity 0) and be filled through SetCapacity or AddItem: the
 // constructors are the template's, which do not build elements.
 template<>

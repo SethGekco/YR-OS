@@ -1,4 +1,5 @@
 #include "side/sideclass.h"
+#include "runtime/fixes.h"
 
 #include "game/initialvalues.h"
 #include "text/stricmp.h"
@@ -103,12 +104,22 @@ long SideClass::Load(IStream * stream)
 		return result;
 	}
 	ConstructNoInit(); // 0x410960, then the vtables again
-	// The TypeList is constructed again over the loaded image (twice in
-	// the original: the class's constructor shell and the member's own),
-	// which drops the image's stale pointer without freeing it. Here the
-	// list held nothing loaded; one it held is freed instead.
-	HouseTypes.Clear();
-	HouseTypes.IsInitialized = true;  // +0xA4
+	// The TypeList is constructed again over the words it holds (twice in
+	// the executable: the class's constructor shell and the member's own):
+	// no storage, initialized, growth 10, the storage it had dropped, not
+	// freed.
+	if constexpr (Fixes::Enabled) {
+		// FIX SideLoadListLeak: the executable constructs the house type
+		// list again over the words it holds, so the storage it had before
+		// the load is never freed (lost on each load); this frees it
+		// first.
+		HouseTypes.Clear();
+	}
+	HouseTypes.Items = nullptr;        // +0x9C
+	HouseTypes.Capacity = 0;           // +0xA0
+	HouseTypes.IsInitialized = true;   // +0xA4
+	HouseTypes.IsAllocated = false;    // +0xA5
+	HouseTypes.Count = 0;              // +0xA8
 	HouseTypes.CapacityIncrement = 10; // +0xAC
 	// The executable reads the count into the stream argument's stack slot
 	// and each index into the this argument's, unchecked: a failed read

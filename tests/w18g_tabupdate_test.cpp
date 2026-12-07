@@ -553,9 +553,11 @@ void TestObserverRows()
 	Calm();
 	static char light[] = "LightGrey";
 	static char grey[] = "Grey";
+	static char own[] = "Own"; // every scheme of the game has a name (_stricmp reads it)
 	static ColorScheme * const ownScheme = new ColorScheme; // kept: the array holds them
 	static ColorScheme * const greyScheme = new ColorScheme;
 	static ColorScheme * const lightScheme = new ColorScheme;
+	ownScheme->ID = own;
 	greyScheme->ID = grey;
 	lightScheme->ID = light;
 	static HouseClass * const red = new HouseClass;

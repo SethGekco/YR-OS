@@ -136,8 +136,9 @@ void BulletClass::DrawVoxel(VoxelStruct const & voxel, Matrix3D const * matrix, 
 	MotLib const * const motion = voxel.HVA; // +0x04
 	Drawing::SetupVoxelSingleLighting(body, 0, 0, matrix, &Unsorted::VoxelLightSource); // 0x753C80; 0x887470
 	VoxelDraw::Begin(); // 0x753E00
-	// Without motion data the original multiplies a stack matrix nothing
-	// wrote (uninitialized memory); here it is all zeros.
+	// Modelling: without motion data the executable multiplies a stack
+	// matrix nothing wrote (garbage C++ cannot reproduce); here it is all
+	// zeros.
 	Matrix3D placed{};
 	for (unsigned section = 0; section < body->CountHeaders; ++section) { // +0x04
 		if (motion != nullptr) {

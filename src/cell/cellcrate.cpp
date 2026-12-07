@@ -107,22 +107,32 @@ UnitTypeClass * First_Owned_Unit(HouseClass const * house, DynamicVectorClass<Un
 	return static_cast<UnitTypeClass *>(found);
 }
 
-// The ArrayIndex (+0xDF8) of entry `index` of a rules list, or -1. The
-// executable reads entries 0 and 1 of BuildRefinery and HarvesterUnit
-// without looking at the count (the game's rules list three of each); a
-// shorter list here counts the missing entry as a type nobody owns.
+// The ArrayIndex (+0xDF8) of entry `index` of a rules list. The executable
+// reads entries 0 and 1 of BuildRefinery and HarvesterUnit without looking
+// at the count (the game's rules list three of each).
 template<class Type>
 int Index_Of_Entry(DynamicVectorClass<Type *> const & types, int index)
 {
-	if (index >= types.Count) {
-		return -1;
+	if constexpr (Fixes::Enabled) {
+		// FIX CrateRulesListBound: the executable reads entry 0 or 1 of a
+		// BuildRefinery or HarvesterUnit list shorter than that (past its
+		// items, or through none: a fault); this counts the missing entry
+		// as a type nobody owns (-1).
+		if (index >= types.Count) {
+			return -1;
+		}
 	}
 	return types.Items[index]->ArrayIndex;
 }
 
 int Owned_Count(CounterClass & counter, int index)
 {
-	return index < 0 ? 0 : counter.GetItemCount(index); // 0x49FAE0
+	if constexpr (Fixes::Enabled) {
+		if (index < 0) {
+			return 0; // a missing entry (FIX CrateRulesListBound)
+		}
+	}
+	return counter.GetItemCount(index); // 0x49FAE0
 }
 
 bool Is_Listed(DynamicVectorClass<UnitTypeClass *> const & types, UnitTypeClass const * type)

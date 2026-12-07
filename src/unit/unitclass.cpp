@@ -256,10 +256,15 @@ UnitClass::UnitClass(UnitTypeClass * type, HouseClass * owner)
 	if (Type != nullptr) {
 		// The locomotor holder (+0x674) takes a new locomotor of the
 		// type's class. A failure other than E_NOINTERFACE raises a COM
-		// error in the original, and so does a holder left empty before
-		// the link; here the unit is then left without a locomotor.
+		// error (0x7DC720, the game ends), and so does a holder left empty
+		// before the link (E_POINTER).
 		LocomotionClass * made = nullptr;
-		LocomotionClass::CreateInstance(&made, &Type->Locomotor, nullptr, 7); // 0x41C250; type +0x34C
+		long const created = LocomotionClass::CreateInstance(&made, &Type->Locomotor, nullptr, 7); // 0x41C250; type +0x34C
+		if constexpr (!Fixes::Enabled) {
+			if (static_cast<int>(created) < 0 && created != static_cast<long>(0x80004002u)) { // E_NOINTERFACE
+				ComSupport::Issue_Error(created);
+			}
+		}
 		LocomotionClass * const old = Locomotor;
 		if (old != made) {
 			Locomotor = made;
@@ -273,7 +278,18 @@ UnitClass::UnitClass(UnitTypeClass * type, HouseClass * owner)
 		if (made != nullptr) {
 			made->Release();
 		}
-		if (Locomotor != nullptr) {
+		if constexpr (Fixes::Enabled) {
+			// FIX UnitNewNoLocomotor: the executable raises a COM error
+			// (0x7DC720, the game ends) for a failed creation of the
+			// locomotor other than E_NOINTERFACE and for a holder still
+			// empty at the link; this leaves the unit without one.
+			if (Locomotor != nullptr) {
+				Locomotor->Link_To_Object(this);
+			}
+		} else {
+			if (Locomotor == nullptr) {
+				ComSupport::Issue_Error(ComSupport::PointerError);
+			}
 			Locomotor->Link_To_Object(this); // ILocomotion slot 3
 		}
 	}

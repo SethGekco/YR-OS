@@ -4,6 +4,7 @@
 
 #include "display/displayclass.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 #include "tactical/tacticalclass.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
@@ -36,9 +37,16 @@ bool DisplayTacticalClass::Action(unsigned flags, unsigned * key, KeyModifier mo
 		WWMouseClass::Instance->GetCoords(&point); // slot 13
 	}
 	// 0x6D2280 on the tactical view (0x887324); its answer is not read.
-	// The original calls it without a null check; without a view the
-	// call is skipped (it changes nothing).
-	if (TacticalClass::Instance != nullptr) {
+	// The executable calls it without a null check: without a view it
+	// reads the null view's bounds (a fault).
+	bool ask = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX DisplayTacticalNoView: the executable asks a null tactical
+		// view for the click's coordinates (a fault); this skips the
+		// question (its answer is not read).
+		ask = TacticalClass::Instance != nullptr;
+	}
+	if (ask) {
 		CoordStruct unused;
 		TacticalClass::Instance->ClientToCoords(&unused, point);
 	}

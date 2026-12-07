@@ -10,6 +10,8 @@
 #include "runtime/fixes.h"
 #include "trigger/tagtypeclass.h"
 
+#include <new>
+
 // gamemd 0x6E4D60 TagClass::Array initializer (?)
 // gamemd 0x6E4DA0 TagClass::Array exit routine (?)
 DynamicVectorClass<TagClass *> TagClass::Array;
@@ -208,8 +210,8 @@ TagClass * TagClass::GetInstance(TagTypeClass * type)
 			return ArrayItems[i];
 		}
 	}
-	// The original answers null when the 0x38-byte allocation fails.
-	return new TagClass(type);
+	// operator new (0x7C8E17) of 0x38 bytes: null when it fails.
+	return new (std::nothrow) TagClass(type);
 }
 
 // gamemd 0x6E5610 TagClass::PointerExpired(AbstractClass *, bool)
@@ -220,9 +222,15 @@ void TagClass::PointerExpired(AbstractClass * object, bool removed)
 		Type = nullptr;
 	}
 	// Also for a null object and no trigger: the comparison holds, and the
-	// original then reads the next link through the null trigger; here the
-	// chain stays empty.
-	if (static_cast<AbstractClass *>(FirstTrigger) == object && FirstTrigger != nullptr) {
+	// next link is read through the null trigger.
+	bool expired = static_cast<AbstractClass *>(FirstTrigger) == object;
+	if constexpr (Fixes::Enabled) {
+		// FIX TagExpiredNoTrigger: the executable reads the next link
+		// through a null first trigger when the object is null as well (a
+		// fault); this leaves the empty chain alone.
+		expired = expired && FirstTrigger != nullptr;
+	}
+	if (expired) {
 		FirstTrigger = FirstTrigger->NextTrigger;
 	}
 	if (Type != nullptr) {
@@ -343,12 +351,17 @@ void TagClass::DeleteAll()
 {
 	while (Array.Count > 0) {
 		TagClass * const first = Array.Items[0];
-		if (first == nullptr) {
-			// The original never gets past a null first entry (it tests
-			// the same entry forever); here the walk ends.
-			return;
+		if constexpr (Fixes::Enabled) {
+			// FIX TagDeleteAllNullEntry: the executable never gets past a
+			// null first entry (it tests the same entry forever: a hang);
+			// this ends the walk.
+			if (first == nullptr) {
+				return;
+			}
 		}
-		delete first;
+		if (first != nullptr) {
+			delete first;
+		}
 	}
 }
 

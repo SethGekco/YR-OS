@@ -14,6 +14,7 @@
 // Expected values worked out by hand from the pseudocode; the action
 // field of the [Actions] line is the converted TActionClass writer
 // (0x6DD300, tested on its own) after the count and a comma.
+#include "runtime/fixes.h"
 #include "bitfont/bitfont.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
@@ -178,11 +179,15 @@ void TestTagTypes()
 	TriggerTypeClass * const linked = first->FirstTrigger;
 	Check("tag type: the trigger type made", linked != nullptr && std::strcmp(linked->ID, "01000002") == 0);
 	TagTypeClass * const comma = new TagTypeClass("01000003");
-	comma->Persistence = 5;
-	Check("tag type: a line starting with a comma reads persistence 0", comma->LoadFromINI(&ini) && comma->Persistence == 0
-		&& std::strcmp(comma->Name, "01000002") == 0 && comma->FirstTrigger == nullptr);
 	TagTypeClass * const bare = new TagTypeClass("01000004");
-	Check("tag type: no trigger field", bare->LoadFromINI(&ini) && bare->FirstTrigger == nullptr && bare->Persistence == 1);
+	if constexpr (Fixes::Enabled) {
+		// Both lines lack the trigger type field, which the executable
+		// looks up through null (FIX TagTypeMissingTrigger).
+		comma->Persistence = 5;
+		Check("tag type: a line starting with a comma reads persistence 0", comma->LoadFromINI(&ini) && comma->Persistence == 0
+			&& std::strcmp(comma->Name, "01000002") == 0 && comma->FirstTrigger == nullptr);
+		Check("tag type: no trigger field", bare->LoadFromINI(&ini) && bare->FirstTrigger == nullptr && bare->Persistence == 1);
+	}
 	TagTypeClass * const missing = new TagTypeClass("0100FFFF");
 	Check("tag type: no line", !missing->LoadFromINI(&ini));
 

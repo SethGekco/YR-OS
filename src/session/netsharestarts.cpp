@@ -159,7 +159,10 @@ void NetShare::Assign_Starting_Points(bool official)
 			house->SetBaseSpawnCell(cells.Items[given]); // 0x50E000
 			continue;
 		}
-		CellStruct cell{}; // an unset cell if none is free (the original copies a stale stack word)
+		// The executable's stack cell, never read there: Pick_Starting_Cell
+		// always writes it (with no free cell, the word before the list's
+		// items). Unset (0, 0) only under FIX StartCellNoneFree.
+		CellStruct cell{};
 		house->SetBaseSpawnCell(*Pick_Starting_Cell(&cell, i, &cells, taken, true));
 	}
 
@@ -169,7 +172,7 @@ void NetShare::Assign_Starting_Points(bool official)
 		if (house->Type->MultiplayPassive || house->IsHumanPlayer) {
 			continue;
 		}
-		CellStruct cell{}; // an unset cell if none is free (the original copies a stale stack word)
+		CellStruct cell{}; // as above
 		house->SetBaseSpawnCell(*Pick_Starting_Cell(&cell, i, &cells, taken, false));
 	}
 	// The list's storage is freed by its destructor (vtable 0x7E38D0).

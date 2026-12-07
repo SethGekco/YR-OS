@@ -9,6 +9,8 @@
 #include "trigger/teventclass.h"
 #include "trigger/triggertypeclass.h"
 
+#include <new>
+
 // gamemd 0x726910 TriggerClass::GetHouse() const
 // (?) named by behavior, see the header
 HouseClass * TriggerClass::GetHouse() const
@@ -247,8 +249,8 @@ TriggerClass * TriggerClass::GetInstance(TriggerTypeClass * type)
 			return Array.Items[i];
 		}
 	}
-	// The original answers null when the 0x48-byte allocation fails.
-	return new TriggerClass(type);
+	// operator new (0x7C8E17) of 0x48 bytes: null when it fails.
+	return new (std::nothrow) TriggerClass(type);
 }
 
 #include "runtime/crc.h"

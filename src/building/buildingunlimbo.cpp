@@ -259,9 +259,16 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 			LightSource = new (std::nothrow) LightSourceClass(centre.X, centre.Y, centre.Z, Type->LightVisibility,
 				Type->LightIntensity, Type->LightRedTint, Type->LightGreenTint, Type->LightBlueTint); // +0xE30 .. +0xE40
 		}
-		// The original calls through the null answer of a failed
-		// allocation; here nothing is switched on then.
-		if (LightSource != nullptr) {
+		// The executable calls through the null answer of a failed
+		// allocation: a fault.
+		bool activate = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX BuildingUnlimboLightNoMemory: the executable switches on
+			// the null light of a failed allocation (a fault); this
+			// switches nothing on then.
+			activate = LightSource != nullptr;
+		}
+		if (activate) {
 			LightSource->Activate(false); // 0x554A60
 		}
 	}

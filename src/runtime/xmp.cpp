@@ -435,7 +435,7 @@ int SignificantBits(unsigned int const * number, int precision)
 {
 	// The loop the other routines inline. With a precision below 1 the
 	// executable reads below the number (dwords before it until a non-zero
-	// one); here that is 0.
+	// one), as Significant does here (FIX XMPSignificantBelow: 0).
 	return BitLength(number, precision);
 }
 
@@ -635,8 +635,14 @@ void DecodeUnsigned(unsigned int * number, unsigned char const * text, int lengt
 // gamemd 0x5C6590 XMP::Significant(unsigned int const *, int) (?)
 int Significant(unsigned int const * number, int precision)
 {
-	if (precision < 1) {
-		return precision; // the executable reads below the number here
+	if constexpr (Fixes::Enabled) {
+		// FIX XMPSignificantBelow: with a precision below 1 the executable
+		// reads the dwords below the number until one is not zero (a
+		// fault when it walks off the memory), answering the count it
+		// reached; this answers the precision.
+		if (precision < 1) {
+			return precision;
+		}
 	}
 	int count = precision;
 	while (number[count - 1] == 0) {

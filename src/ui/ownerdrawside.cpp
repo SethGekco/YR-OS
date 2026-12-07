@@ -12,9 +12,12 @@
 #include "game/initialvalues.h"
 #include "graphics/shpstruct.h"
 #include "mix/mixfileclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "sidebar/sidebarclass.h"
 #include "ui/cctooltip.h"
+
+#include <new>
 
 namespace OwnerDraw {
 
@@ -97,12 +100,23 @@ void Free_Palette(BytePalette *& palette, char const * name, ConvertClass *& con
 	}
 }
 
-// operator new(0x10) (0x7C8E17) and the four stores; the executable keeps
-// a null answer and reads through it further on, here the allocation does
-// not fail.
+// operator new(0x10) (0x7C8E17) and the four stores: the executable keeps
+// a null answer, so the stores and the reads further on go through null.
 RectangleStruct * New_Rect(int x, int y, int width, int height)
 {
-	return new RectangleStruct{x, y, width, height};
+	if constexpr (Fixes::Enabled) {
+		// FIX SideRectNotMade: the executable stores into, and later reads
+		// through, a rectangle operator new could not make (null: a
+		// fault); this raises std::bad_alloc, ending the game with the
+		// reason instead.
+		return new RectangleStruct{x, y, width, height};
+	}
+	RectangleStruct * const rect = static_cast<RectangleStruct *>(::operator new(sizeof(RectangleStruct), std::nothrow));
+	rect->X = x;
+	rect->Y = y;
+	rect->Width = width;
+	rect->Height = height;
+	return rect;
 }
 
 // A shape's loader call: the name in ECX, the flag in EDX (0x4A38D0).

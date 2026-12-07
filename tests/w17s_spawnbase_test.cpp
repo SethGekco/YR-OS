@@ -12,6 +12,7 @@
 // its own yard and the base's units are pinned. The placing paths that
 // succeed are not reached.
 #include "w10a_world.h"
+#include "w24l_standinlocomotor.h"
 
 #include "mpgamemode/mpgamemodeclass.h"
 
@@ -183,6 +184,10 @@ int main()
 	owned->ArrayIndex = 0; // so the house can count the unit (HouseClass::AddTracking 0x4FF700)
 	auto * const foreign = new UnitTypeClass;
 	foreign->OwnerFlags = 0x7FFFFFFFu;
+	// The game registers its locomotor classes at start-up; the vehicle's
+	// constructor makes the type's (Drive) and raises a COM error without
+	// one, as the executable does (FIX UnitNewNoLocomotor).
+	Platform_RegisterComClass(owned->Locomotor, MakeStandInLocomotor);
 
 	TestBase(house, owned, foreign);
 	TestUnholy(house, owned);

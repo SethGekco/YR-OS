@@ -1,5 +1,8 @@
 #include "mapseed/rmgroads.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "runtime/fixes.h"
+
+#include <new>
 
 // The road pieces (wave 22b, middle range). The constructors are the
 // game's; the table is the C runtime's start-up list entry 0x5A9C20, which
@@ -137,13 +140,29 @@ RMGRoadPiece::RMGRoadPiece()
 }
 
 // The joint array: operator new (0x7C8E17) of `count` joints, each (0, 0),
-// side -1. The original stores through the null a failed allocation
-// gives; new throws instead.
+// side -1 (only for a block). The constructors store the joints through
+// the null a failed allocation gives: a fault.
 namespace {
 
 RMGRoadJoint * NewJoints(int count)
 {
-	return new RMGRoadJoint[static_cast<unsigned>(count)];
+	return new (std::nothrow) RMGRoadJoint[static_cast<unsigned>(count)];
+}
+
+// Whether the piece got no joints (only under the fix).
+bool NoJoints(RMGRoadPiece & piece)
+{
+	if constexpr (Fixes::Enabled) {
+		// FIX RMGRoadJointsNoMemory: the executable stores a road piece's
+		// joints through the null answer of a failed allocation (a
+		// fault); this leaves the piece without joints (a Count of 0).
+		if (piece.Joints == nullptr) {
+			piece.Count = 0;
+			return true;
+		}
+	}
+	(void)piece;
+	return false;
 }
 
 } // namespace
@@ -154,6 +173,9 @@ RMGRoadPiece::RMGRoadPiece(RMGRoadJoint const & a)
 	TileIndex = 0; // +0x08
 	Count = 1;     // +0x00
 	Joints = NewJoints(1); // +0x04
+	if (NoJoints(*this)) {
+		return;
+	}
 	Joints[0] = a;
 }
 
@@ -163,6 +185,9 @@ RMGRoadPiece::RMGRoadPiece(RMGRoadJoint const & a, RMGRoadJoint const & b)
 	TileIndex = 0;
 	Count = 2;
 	Joints = NewJoints(2);
+	if (NoJoints(*this)) {
+		return;
+	}
 	Joints[0] = a;
 	Joints[1] = b;
 }
@@ -173,6 +198,9 @@ RMGRoadPiece::RMGRoadPiece(RMGRoadJoint const & a, RMGRoadJoint const & b, RMGRo
 	TileIndex = 0;
 	Count = 3;
 	Joints = NewJoints(3);
+	if (NoJoints(*this)) {
+		return;
+	}
 	Joints[0] = a;
 	Joints[1] = b;
 	Joints[2] = c;
@@ -185,6 +213,9 @@ RMGRoadPiece::RMGRoadPiece(RMGRoadJoint const & a, RMGRoadJoint const & b, RMGRo
 	TileIndex = 0;
 	Count = 4;
 	Joints = NewJoints(4);
+	if (NoJoints(*this)) {
+		return;
+	}
 	Joints[0] = a;
 	Joints[1] = b;
 	Joints[2] = c;

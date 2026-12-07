@@ -13,6 +13,7 @@
 // VERIFIES 0x632000
 // VERIFIES 0x526FB0
 // VERIFIES 0x52A670
+#include "runtime/fixes.h"
 #include "file/ramfileclass.h"
 #include "game/game.h"
 #include "ini/iniclass.h"
@@ -69,7 +70,11 @@ void TestBits()
 	Check("bits: the top bit", XMP::SignificantBits(top, 2) == 32);
 	Check("bits: the second dword", XMP::SignificantBits(mixed, 3) == 37);
 	Check("bits: only the precision is looked at", XMP::SignificantBits(high, 2) == 0);
-	Check("bits: no precision", XMP::SignificantBits(one, 0) == 0);
+	if constexpr (Fixes::Enabled) {
+		// The executable reads the dwords below the number here (FIX
+		// XMPSignificantBelow).
+		Check("bits: no precision", XMP::SignificantBits(one, 0) == 0);
+	}
 }
 
 void TestToBytes()

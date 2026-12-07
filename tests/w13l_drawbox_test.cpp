@@ -12,6 +12,7 @@
 #include "ui/gadgetclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -86,6 +87,9 @@ int main()
 	// entries 1 to 5, its LightConvert's table answering 0x300 + i (two
 	// bytes) or 0x40 + i (one byte) for entry i.
 	ColorScheme * const scheme = new ColorScheme();
+	// Named, as every scheme of the game is (the executable hands each
+	// listed name to _stricmp), and not the gadgets' "Grey".
+	scheme->ID = strdup("Plain");
 	Check("the gadgets' scheme is the first", ColorScheme::Array.Items[GadgetClass::GetColorScheme()] == scheme);
 	scheme->unknown_31C = 1;
 	scheme->unknown_320 = 2;

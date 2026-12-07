@@ -4,6 +4,7 @@
 #include "campaign/campaignclass.h"
 
 #include "ini/cciniclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <cstring>
@@ -44,8 +45,12 @@ int main()
 	Check("names loaded", std::strcmp(first->Name, "First") == 0 && std::strcmp(CampaignClass::Array.Items[1]->Name, "Second") == 0);
 	Check("a campaign without a section keeps its id as name", std::strcmp(CampaignClass::Array.Items[2]->ID, "CAMP3") == 0
 		&& std::strcmp(CampaignClass::Array.Items[2]->Name, "CAMP3") == 0);
-	Check("find index", CampaignClass::FindIndex("camp2") == 1 && CampaignClass::FindIndex("CAMP9") == -1
-		&& CampaignClass::FindIndex(nullptr) == -1);
+	Check("find index", CampaignClass::FindIndex("camp2") == 1 && CampaignClass::FindIndex("CAMP9") == -1);
+	if constexpr (Fixes::Enabled) {
+		// The executable hands a null ID to _stricmp (a fault); FIX
+		// CampaignFindIndexNullId answers -1.
+		Check("find index: null (fixed)", CampaignClass::FindIndex(nullptr) == -1);
+	}
 
 	if (failures == 0) {
 		std::printf("ok\n");

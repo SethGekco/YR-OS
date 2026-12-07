@@ -18,7 +18,10 @@
 //    stand-in type: its unit, a stand-in object, is put down on the crate
 //    (Unlimbo answers true), and the answer is false. The stand-in notes
 //    the cell it was put on and the house it was made for (the
-//    collector's).
+//    collector's). Rules that list fewer than two refineries or
+//    harvesters (BuildRefinery, HarvesterUnit) get two stand-in types of
+//    each for the probe's life, as the game's rules always have: the
+//    pick-up reads entries 0 and 1 of both lists unchecked.
 // Either way HasCrate(cell) is false once the crate was picked up. With
 // Kill set, that foot is marked dead while the crate is taken (the crate
 // type's picture is asked for then): a test device for a crate that kills
@@ -39,6 +42,7 @@
 #include "house/houseclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/powerups.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "rules/rulesclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -66,6 +70,8 @@ public:
 		Powerups::Anims[Nothing] = SavedAnim;
 		if (Rules != nullptr) {
 			Rules->UnitCrateType = SavedUnitType;
+			Refineries.Restore(Rules->BuildRefinery);
+			Harvesters.Restore(Rules->HarvesterUnit);
 		}
 		Release();
 		if (Drawing::DirtyAreas.Count > SavedDirty) {
@@ -102,6 +108,8 @@ public:
 			Rules = RulesClass::Instance;
 			SavedUnitType = Rules->UnitCrateType;
 			Rules->UnitCrateType = &StandInType();
+			Refineries.Lend(Rules->BuildRefinery, StandInRefineries());
+			Harvesters.Lend(Rules->HarvesterUnit, StandInHarvesters());
 		}
 	}
 
@@ -171,6 +179,70 @@ private:
 		}
 	};
 
+	// A rules list with fewer than two entries replaced by two stand-ins,
+	// and put back.
+	template<class T>
+	struct LentList
+	{
+		void Lend(DynamicVectorClass<T *> & list, T ** items)
+		{
+			if (list.Count >= 2) {
+				return;
+			}
+			Lent = true;
+			Items = list.Items;
+			Count = list.Count;
+			Capacity = list.Capacity;
+			Allocated = list.IsAllocated;
+			list.Items = items;
+			list.Count = 2;
+			list.Capacity = 2;
+			list.IsAllocated = false;
+		}
+		void Restore(DynamicVectorClass<T *> & list)
+		{
+			if (!Lent) {
+				return;
+			}
+			list.Items = Items;
+			list.Count = Count;
+			list.Capacity = Capacity;
+			list.IsAllocated = Allocated;
+			Lent = false;
+		}
+		bool Lent = false;
+		T ** Items = nullptr;
+		int Count = 0;
+		int Capacity = 0;
+		bool Allocated = false;
+	};
+
+	// The stand-in refineries and harvesters (types 0 and 1 of their
+	// arrays; never added to them).
+	static BuildingTypeClass ** StandInRefineries()
+	{
+		static BuildingTypeClass * items[2] = {};
+		if (items[0] == nullptr) {
+			for (int i = 0; i < 2; ++i) {
+				items[i] = new BuildingTypeClass;
+				items[i]->ArrayIndex = i;
+			}
+		}
+		return items;
+	}
+
+	static UnitTypeClass ** StandInHarvesters()
+	{
+		static UnitTypeClass * items[2] = {};
+		if (items[0] == nullptr) {
+			for (int i = 0; i < 2; ++i) {
+				items[i] = new UnitTypeClass;
+				items[i]->ArrayIndex = i;
+			}
+		}
+		return items;
+	}
+
 	static CrateProbe *& Current()
 	{
 		static CrateProbe * current = nullptr;
@@ -197,6 +269,8 @@ private:
 	int SavedDirty = 0;
 	RulesClass * Rules = nullptr;
 	UnitTypeClass * SavedUnitType = nullptr;
+	LentList<BuildingTypeClass> Refineries;
+	LentList<UnitTypeClass> Harvesters;
 };
 
 } // namespace W14m

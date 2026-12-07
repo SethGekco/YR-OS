@@ -18,6 +18,7 @@
 #include "map/mapclass.h"
 #include "planning/planningtokenclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "ui/tooltipmanager.h"
@@ -147,8 +148,16 @@ void TabClass::Load_Command_Bar()
 		CommandButtonShapeOwned[i] = owned;
 	}
 	SHPStruct const * const first = CommandButtonShapes[0];
-	CommandButtonWidth = first != nullptr ? first->Width : 0;   // 0xB0CD38; +0x02
-	CommandButtonHeight = first != nullptr ? first->Height : 0; // 0xB0CB50; +0x04
+	if constexpr (Fixes::Enabled) {
+		// FIX TabButtonShapeMissing: the executable reads the size of
+		// Button00.SHP through null when the file is missing (a fault);
+		// this takes 0 for both.
+		CommandButtonWidth = first != nullptr ? first->Width : 0;
+		CommandButtonHeight = first != nullptr ? first->Height : 0;
+	} else {
+		CommandButtonWidth = first->Width;   // 0xB0CD38; +0x02
+		CommandButtonHeight = first->Height; // 0xB0CB50; +0x04
+	}
 	RectangleStruct const piece = *unknown_B0FC68; // a copy (0xB0FC68)
 	CommandBarStartX = unknown_B0FC6C->X - CommandBarSlotCount * piece.Width; // 0xB0CC2C; 0xB0FC6C, 0xB0CB54
 	// Quirk kept: the player's side is read (ScenarioClass +0x34B8) into

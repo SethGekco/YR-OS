@@ -805,9 +805,9 @@ bool INIClass::WriteTime(char const * section, char const * key, int value)
 // gamemd 0x528F00 INIClass::ReadUnicodeString(const char *, const char *, const wchar_t *, wchar_t *, size_t)
 int INIClass::ReadUnicodeString(char const * section, char const * key, WideChar const * defaultValue, WideChar * buffer, std::size_t size)
 {
-	// The original parses into a 20,480-byte stack buffer with strncpy and
-	// no terminator; one is forced here (a value that long would not be
-	// terminated there).
+	// The executable parses into a 20,480-byte stack buffer with strncpy
+	// and no terminator: a value that long is not terminated there, and
+	// the trim and the parse read on past the buffer.
 	static std::size_t const TextSize = 0x5000;
 	char * text = nullptr;
 	if (section != nullptr && key != nullptr) {
@@ -817,7 +817,13 @@ int INIClass::ReadUnicodeString(char const * section, char const * key, WideChar
 			if (entry != nullptr && entry->Value != nullptr) {
 				text = new char[TextSize];
 				std::strncpy(text, entry->Value, TextSize);
-				text[TextSize - 1] = '\0';
+				if constexpr (Fixes::Enabled) {
+					// FIX UnicodeStringTextTerminator: the executable leaves
+					// a value of 20,480 characters or more unterminated in
+					// its buffer (the trim and the parse read on past it);
+					// this terminates it at the buffer's last byte.
+					text[TextSize - 1] = '\0';
+				}
 				strtrim(text);
 				if (*text == '\0') {
 					delete[] text;

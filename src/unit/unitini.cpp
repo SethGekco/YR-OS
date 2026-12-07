@@ -65,6 +65,8 @@ void UnitClass::ReadINI(CCINIClass * ini)
 		if (houseIndex == -1) {
 			continue;
 		}
+		// A missing type field is null, which FindIndex answers with -1
+		// (it tests for null itself).
 		int const typeIndex = UnitTypeClass::FindIndex(Next_Token()); // 0x747370
 		HouseClass * const house = HouseClass::ArrayItems[houseIndex]; // 0xA8022C
 		if (typeIndex == -1) {

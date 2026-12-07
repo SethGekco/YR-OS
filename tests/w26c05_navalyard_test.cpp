@@ -18,6 +18,7 @@
 // hand from the disassembly: the way from (40, 40) to (49, 40) is the
 // corridor (nine steps east, facing 2, then the end mark).
 #include "w10a_world.h"
+#include "w24l_standinlocomotor.h"
 
 #include "astar/astarclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -229,6 +230,11 @@ struct Rig
 		Dummies[0]->AIBasePlanningSide = 0;
 		Dummies[1]->AIBasePlanningSide = -1;
 		Units[0]->SpeedType = 0;
+		// The game registers its locomotor classes at start-up; the
+		// harvester's constructor makes the type's (Drive) and raises a
+		// COM error without one, as the executable does (FIX
+		// UnitNewNoLocomotor).
+		Platform_RegisterComClass(Units[0]->Locomotor, MakeStandInLocomotor);
 		DynamicVectorClass<BaseNodeClass> & nodes = House.Base.BaseNodes;
 		nodes.AddItem(BaseNodeClass{7, CellStruct{1, 1}, true, 3});
 		nodes.AddItem(BaseNodeClass{21, CellStruct{0, 0}, false, 0});

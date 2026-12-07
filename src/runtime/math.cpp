@@ -1,5 +1,6 @@
 #include "runtime/math.h"
 
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 
 #include <cmath>
@@ -90,6 +91,7 @@ struct TrigTables
 	float Sin[0x2800];
 	float SinGap[4] = {}; // 0x859084 .. 0x859093, zero in the data
 	float Asin[4097];
+	float AsinGap[3] = {}; // 0x85D098 .. 0x85D0A3, zero in the data
 	float Tan[0x1000];
 	float Atan[0x1001];
 
@@ -291,19 +293,33 @@ namespace {
 
 // The asin table index for `value`: (value + 1) * -2048 truncated, negated
 // (the executable indexes the table backwards from its start with a
-// negative scale). Outside [-1, 1] the original reads the sin table before
-// it or the gap after it; that is memory-unsafe and not reproduced: the
-// index is clamped to the table.
+// negative scale). Outside [-1, 1] the index leaves the table unchecked.
 int Asin_Index(double value)
 {
 	int const scaled = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Add(value, 1.0), -2048.0));
 	int index = -scaled;
-	if (index < 0) {
-		index = 0;
-	} else if (index > 4096) {
-		index = 4096;
+	if constexpr (Fixes::Enabled) {
+		// FIX AsinIndexBound: the executable reads the entry an argument
+		// outside [-1, 1] makes, before the table (the sin table and the
+		// gap at 0x859084) or after it (the gap, then the tan table), and
+		// further out wherever that lands; this clamps it to the table.
+		if (index < 0) {
+			index = 0;
+		} else if (index > 4096) {
+			index = 4096;
+		}
 	}
 	return index;
+}
+
+// The asin table's entry at `index`, read through the start of the table
+// (0x859094) as the executable reads it, whatever the index; the tables
+// lie in the order of the executable's data, so a near miss reads their
+// neighbours.
+float Asin_Entry(int index)
+{
+	float const * const table = Trig().Asin;
+	return table[index];
 }
 
 } // namespace
@@ -311,28 +327,39 @@ int Asin_Index(double value)
 // gamemd 0x4CAD80 Math::asin(double)
 double Math::asin(double value)
 {
-	return Trig().Asin[Asin_Index(value)];
+	return Asin_Entry(Asin_Index(value));
 }
 
 // gamemd 0x4CADB0 Math::acos(double)
 double Math::acos(double value)
 {
 	// pi/2 (the double at 0x7E2820) minus the table's asin, chopped.
-	return FPU::Chop_Subtract(1.5707963267948966, Trig().Asin[Asin_Index(value)]);
+	return FPU::Chop_Subtract(1.5707963267948966, Asin_Entry(Asin_Index(value)));
 }
 
 namespace {
 
 // The atan table lookup both atan functions share: the ratio over the step
-// constant, truncated, its magnitude looked up; beyond the table it is
-// pi/2. The magnitude of 0x80000000 (a huge ratio) stays negative and would
-// index far below the table in the original (memory-unsafe); it gives pi/2
-// here, which is the result for every other large ratio.
+// constant, truncated, its magnitude looked up (a signed compare with
+// 0x1001); beyond the table it is pi/2. The magnitude of 0x80000000 (a
+// ratio too large for _ftol, or not a number) stays negative and passes the
+// compare: the executable's address, 0x8610B4 + 0x80000000 * 4, wraps to
+// the table's start in 32 bits, so it reads entry 0 (atan 0).
 float Atan_Lookup(double ratio)
 {
 	int const scaled = FPU::Ftol(FPU::Chop_Divide(ratio, static_cast<double>(Trig().AtanStep)));
 	int const magnitude = (scaled ^ (scaled >> 31)) - (scaled >> 31);
-	if (magnitude >= 0 && magnitude < 0x1001) {
+	if (magnitude < 0) {
+		if constexpr (Fixes::Enabled) {
+			// FIX AtanHugeRatio: the executable reads the table's entry 0
+			// (0) for the one magnitude that stays negative, a huge ratio;
+			// this gives pi/2, as for every other large ratio.
+			return HalfPiF;
+		}
+		unsigned const offset = static_cast<unsigned>(magnitude) * 4u; // 32 bits: 0x80000000 * 4 wraps to 0
+		return Trig().Atan[offset / 4u];
+	}
+	if (magnitude < 0x1001) {
 		return Trig().Atan[magnitude];
 	}
 	return HalfPiF;
@@ -477,13 +504,13 @@ float Math::sqrtf(float value)
 // gamemd 0x4CB260 Math::asinf(float) (?)
 float Math::asinf(float value)
 {
-	return Trig().Asin[Asin_Index(value)]; // 0x859094 read backwards
+	return Asin_Entry(Asin_Index(value)); // 0x859094 read backwards
 }
 
 // gamemd 0x4CB290 Math::acosf(float) (?)
 double Math::acosf(float value)
 {
-	return FPU::Chop_Subtract(1.5707963267948966, Trig().Asin[Asin_Index(value)]); // 0x7E2820
+	return FPU::Chop_Subtract(1.5707963267948966, Asin_Entry(Asin_Index(value))); // 0x7E2820
 }
 
 // gamemd 0x4CB320 Math::tanf(float) (?)

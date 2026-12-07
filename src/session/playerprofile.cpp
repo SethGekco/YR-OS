@@ -10,6 +10,8 @@
 #include "text/stringtable.h"
 #include "ui/wolapioptions.h"
 
+#include <new>
+
 namespace {
 
 // 0x849F8C, in the game's directory (CDFileClass looks along its paths).
@@ -129,10 +131,10 @@ void PlayerProfile::Default(RefCountPtr & profile)
 			}
 		}
 	}
-	// The executable's operator new may answer null, and the pointer is
-	// then null; here new throws instead.
-	auto * const made = new PlayerProfile(server, locale, false, 0, country, color, -1, -1, -1, -1, -1, true,
-		date, time); // 0x7C8E17, 0x779690
+	// operator new (0x7C8E17) may answer null: the constructor is skipped
+	// and the pointer is then null.
+	auto * const made = new (std::nothrow) PlayerProfile(server, locale, false, 0, country, color, -1, -1, -1, -1, -1,
+		true, date, time); // 0x779690
 	// The executable constructs the result in place (0x65D430, the
 	// rc_ptr<PlayerProfile> vtable 0x7F3F44); here the caller's pointer is
 	// assigned.
@@ -178,7 +180,7 @@ void PlayerProfile::Load(RefCountPtr & profile, Wstring const & name)
 	date.Set(CharToWideRing(text.PeekBuffer()));   // 0x735120, 0x7B7600
 	// +0x18: 1 for a verified locale, 3 for one not (neg, sbb, and ~1,
 	// add 3).
-	auto * const made = new PlayerProfile(server, locale, verified, verified ? 1 : 3, country, color, rank,
+	auto * const made = new (std::nothrow) PlayerProfile(server, locale, verified, verified ? 1 : 3, country, color, rank,
 		points, wins, losses, disconnects, matchByRes, date, time); // see Default
 	profile.Assign(made); // 0x65D430, 0x65D480; see Default
 }

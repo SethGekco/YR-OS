@@ -131,8 +131,10 @@ VoxelCacheStruct * VoxelCachePool::Store(Surface * surface, RectangleStruct cons
 		}
 		// ZeroRun::Encode may read the byte after the row: the next one of
 		// the surface's memory, which is its own unless this is the last
-		// row and the rectangle reaches the surface's right side (then 0
-		// here; the original reads whatever follows the surface).
+		// row and the rectangle reaches the surface's right side.
+		// Modelling: there the executable reads whatever follows the
+		// DirectDraw surface's pixels (memory C++ cannot reproduce); 0
+		// here.
 		long const left = static_cast<long>(surface->GetPitch()) * (surface->GetHeight() - (corner.Y + i))
 			- static_cast<long>(corner.X) * surface->GetBytesPerPixel(); // slots 29, 32, 28
 		unsigned char const * source = row;

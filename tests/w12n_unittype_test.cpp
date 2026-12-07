@@ -14,6 +14,7 @@
 // (their destructor, 0x748190, is not converted) and the list is shortened
 // again.
 #include "w10a_world.h"
+#include "w24l_standinlocomotor.h"
 
 #include "cell/cellclass.h"
 #include "unittype/unittypeclass.h"
@@ -113,6 +114,10 @@ void TestGroundPosition(World & world)
 void TestSpawn()
 {
 	static UnitTypeClass type; // outlives the vehicle made below
+	// The game registers its locomotor classes at start-up; the vehicle's
+	// constructor makes the type's and raises a COM error without one, as
+	// the executable does (FIX UnitNewNoLocomotor).
+	Platform_RegisterComClass(type.Locomotor, MakeStandInLocomotor);
 	CellStruct cell{5, 5};
 	int const units = UnitClass::Array.Count;
 	// The vehicle is made (UnitClass is concrete since wave 21a) and

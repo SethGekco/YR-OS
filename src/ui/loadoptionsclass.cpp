@@ -144,11 +144,15 @@ bool LoadOptionsClass::DeleteMission(char const * name)
 // gamemd 0x559ED0 LoadOptionsClass::GetFileEntry(FileEntryClass &, void const *)
 bool LoadOptionsClass::GetFileEntry(FileEntryClass & entry, void const * findData)
 {
-	// The executable gives up only when both pointers are null and reads
-	// the found file whenever the entry is not; a null `findData` is
-	// answered with false here instead of read.
-	if (findData == nullptr) {
-		return false;
+	// The executable gives up only when both pointers are null (the entry
+	// is a reference here) and reads the found file whenever the entry is
+	// not, a null `findData` included.
+	if constexpr (Fixes::Enabled) {
+		// FIX LoadEntryNoFindData: the executable reads the found file's
+		// name through a null `findData` (a fault); this answers false.
+		if (findData == nullptr) {
+			return false;
+		}
 	}
 	FindFileData const & found = *static_cast<FindFileData const *>(findData);
 	// The network game's save is not listed.
@@ -167,10 +171,19 @@ bool LoadOptionsClass::GetFileEntry(FileEntryClass & entry, void const * findDat
 	entry.CampaignIndex = info.GetCampaign();              // +0x1A8
 	entry.GameMode = info.GetGameType();                   // +0x1B8
 	// The executable copies the whole name (strcpy) into the 0x20 bytes
-	// of Filename, a longer one running over TechLevel and HouseIndex into
-	// HouseName; the copy is cut at 31 characters here.
-	std::strncpy(entry.Filename, found.FileName, sizeof(entry.Filename) - 1); // +0x100
-	entry.Filename[sizeof(entry.Filename) - 1] = 0;
+	// of Filename at +0x100: a longer one runs over TechLevel and
+	// HouseIndex into HouseName (written again below), from 168 characters
+	// over CampaignIndex, and from 188 out of the entry's 0x1BC bytes.
+	if constexpr (Fixes::Enabled) {
+		// FIX LoadEntryFilenameBound: the executable strcpy's a found
+		// file's name of any length (up to 259 characters) into the entry's
+		// 32 bytes for it, over the fields behind and past the entry; this
+		// cuts it at 31 characters.
+		std::strncpy(entry.Filename, found.FileName, sizeof(entry.Filename) - 1); // +0x100
+		entry.Filename[sizeof(entry.Filename) - 1] = 0;
+	} else {
+		std::strcpy(reinterpret_cast<char *>(&entry) + 0x100, found.FileName); // +0x100
+	}
 	WideCopy(entry.HouseName, info.GetPlayerHouse());      // +0x128
 	if (entry.Filename[0] == 0) {
 		std::strcpy(entry.Filename, found.AlternateFileName); // +0x130, at most 14 bytes

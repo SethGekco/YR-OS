@@ -442,15 +442,20 @@ int OwnerTalkClass::Choose_Host()
 			break;
 		}
 	}
-	if (node == nullptr) {
-		// The executable reads the address of a null node here (the host is
-		// this computer's player, whose node the lobby always has); no
-		// router is started instead.
-		return host;
+	if constexpr (Fixes::Enabled) {
+		// FIX RouterHostNoNode: the executable reads the address of a null
+		// node when no node has the host's house (the host is this
+		// computer's player, whose node the lobby always has: a fault);
+		// this starts no router then.
+		if (node == nullptr) {
+			return host;
+		}
 	}
 	unsigned char network[4];
 	unsigned char address[6];
-	reinterpret_cast<IPXAddressClass const *>(node->Address)->Get(network, address); // +0x28; 0x53EDA0
+	// The node's address (+0x28), null when no node was found (ECX 0).
+	IPXAddressClass const * const where = node != nullptr ? reinterpret_cast<IPXAddressClass const *>(node->Address) : nullptr;
+	where->Get(network, address); // 0x53EDA0
 	Start_Router(address);
 	return host;
 }

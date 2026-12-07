@@ -38,11 +38,11 @@ void Write(IStream * stream, DynamicVectorClass<T> const & list)
 
 // A list made again over the loaded image (TypeList's default constructor,
 // or DynamicVectorClass's with 0 and null and then TypeList's vtable): no
-// storage, initialized, growth 10. The executable drops the image's stale
-// pointer; here the entries the object held are freed. The TypeList
-// default constructors the loaders run so are each the same 34 bytes with
-// their own vtable (on a fresh list, DynamicVectorClass's default member
-// initializers):
+// storage, initialized, growth 10. The executable writes over the words the
+// list holds, so storage it had before the load is lost (see FIX
+// SavedListLoadLeak). The TypeList default constructors the loaders run so
+// are each the same 34 bytes with their own vtable (on a fresh list,
+// DynamicVectorClass's default member initializers):
 // gamemd 0x67A390 TypeList<VoxelAnimTypeClass const *>::TypeList()
 // gamemd 0x67A470 TypeList<AnimTypeClass const *>::TypeList()
 // gamemd 0x67A4F0 TypeList<int>::TypeList()
@@ -55,8 +55,17 @@ void Write(IStream * stream, DynamicVectorClass<T> const & list)
 template<class T>
 void Reset(DynamicVectorClass<T> & list)
 {
-	list.Clear();
+	if constexpr (Fixes::Enabled) {
+		// FIX SavedListLoadLeak: the executable constructs the list over
+		// the words it holds, so the storage it had before the load is
+		// never freed (lost on each load); this frees it first.
+		list.Clear();
+	}
+	list.Items = nullptr;
+	list.Capacity = 0;
 	list.IsInitialized = true;
+	list.IsAllocated = false;
+	list.Count = 0;
 	list.CapacityIncrement = 10;
 }
 

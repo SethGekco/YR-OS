@@ -38,6 +38,7 @@
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "spotlight/spotlightclass.h"
 #include "tactical/tacticalclass.h"
@@ -524,10 +525,14 @@ void TestFlashbang()
 		}
 		DropNew();
 	}
-	MapClass::FlashbangWarheadAt(100, nullptr, at, true, 0x30);
-	Check("flash: forced without a warhead goes by damage", SpotlightClass::Array.Count == before + 1
-		&& Last()->Size == 25 && Last()->DisableFlags == 0x30);
-	DropNew();
+	if constexpr (Fixes::Enabled) {
+		// The executable reads the size of the null warhead (a fault); FIX
+		// CombatLightNoWarhead goes by the damage.
+		MapClass::FlashbangWarheadAt(100, nullptr, at, true, 0x30);
+		Check("flash: forced without a warhead goes by damage (fixed)", SpotlightClass::Array.Count == before + 1
+			&& Last()->Size == 25 && Last()->DisableFlags == 0x30);
+		DropNew();
+	}
 
 	// Not forced: only a bright warhead.
 	MapClass::FlashbangWarheadAt(100, nullptr, at, false, 0);

@@ -45,10 +45,13 @@ public:
 	static void MakeTables();
 
 	// The loading path's constructor: ObjectClass's, the fields below
-	// (Type and WaveCount are not written: here they keep their zero
-	// initializers where the original leaves the allocator's bytes), the
-	// facing and an empty cell list of five slots; the wave joins Array
-	// (inlined AddItem) and the tables are made once (MakeTables).
+	// (Type and WaveCount are not written), the facing and an empty cell
+	// list of five slots; the wave joins Array (inlined AddItem) and the
+	// tables are made once (MakeTables). Modelling: Type and WaveCount keep
+	// their zero initializers where the executable leaves the allocator's
+	// bytes; the class factory's Load lays the saved image over both before
+	// anything reads them, and a failed load ends the game's load, so no
+	// mod sees them.
 	WaveClass();
 
 	// A wave from `from` to `to` (TechnoClass::Fire passes its aim and its

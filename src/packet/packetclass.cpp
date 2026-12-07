@@ -5,6 +5,7 @@
 #include "runtime/fixes.h"
 
 #include <cstring>
+#include <new>
 
 namespace {
 
@@ -33,13 +34,30 @@ PacketClass::PacketClass(char const * buffer)
 	Head = nullptr;
 	int left = static_cast<int>(Size) - 4;
 	while (left > 0) {
-		FieldClass * const field = new FieldClass; // operator new(0x10), 0x7C8E17
+		// operator new (0x7C8E17) answers null when it fails; the
+		// executable stores and copies through the answer unchecked.
+		FieldClass * const field = new (std::nothrow) FieldClass; // operator new(0x10)
+		if constexpr (Fixes::Enabled) {
+			// FIX PacketFieldNotMade: the executable writes the header
+			// through a field, and copies the value into a block, that
+			// operator new could not make (null: a fault); this ends the
+			// packet's fields there.
+			if (field == nullptr) {
+				return;
+			}
+		}
 		std::memcpy(field->ID, in, 4);
 		std::memcpy(&field->DataType, in + 4, 2);
 		std::memcpy(&field->Size, in + 6, 2);
 		in += HeaderBytes;
 		unsigned const length = Platform_SwapBytes16(field->Size);
-		field->Data = ::operator new(length);
+		field->Data = ::operator new(length, std::nothrow);
+		if constexpr (Fixes::Enabled) {
+			if (field->Data == nullptr) { // FIX PacketFieldNotMade
+				delete field;
+				return;
+			}
+		}
 		std::memcpy(field->Data, in, length);
 		unsigned const pad = Padding(Platform_SwapBytes16(field->Size));
 		in += length + pad;

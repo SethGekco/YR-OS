@@ -47,6 +47,7 @@
 
 #include <cstdarg>
 #include <cstring>
+#include <new>
 
 int EventClass::TimingFrame = 0;          // 0xA8B1F8
 int EventClass::TimingDeferFrame = 0;     // 0xA8B1DC
@@ -67,14 +68,28 @@ TargetClass Held(EventTarget const & target)
 }
 
 // HouseClass::ArrayItems[index], which the executable reads unchecked: an
-// index outside the houses reads the memory around the vector's block
-// there; null here.
+// index outside the houses reads the memory around the vector's block.
 HouseClass * HouseAt(int index)
 {
-	if (index < 0 || index >= HouseClass::ArrayCount) { // 0xA80238
-		return nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX EventHouseBound: the executable reads the house of an
+		// event's index unchecked (outside the houses: the memory around
+		// the list's block) and calls through it; this takes such an
+		// index as no house, and an event that would call through it does
+		// nothing (Has_House).
+		if (index < 0 || index >= HouseClass::ArrayCount) { // 0xA80238
+			return nullptr;
+		}
 	}
 	return HouseClass::ArrayItems[index]; // 0xA8022C
+}
+
+// Whether an event goes on with the house HouseAt gave: always in the
+// executable, which calls through whatever it read; only with a house
+// under FIX EventHouseBound.
+bool Has_House(HouseClass const * house)
+{
+	return !Fixes::Enabled || house != nullptr;
 }
 
 bool IsFoot(AbstractClass const * object)
@@ -319,7 +334,7 @@ void EventClass::Execute()
 		return;
 	}
 	case EventType::Destruct:
-		if (house != nullptr) { // called through unchecked in the executable
+		if (Has_House(house)) { // called through unchecked in the executable
 			house->MarkGameOver(); // 0x4FC980
 		}
 		return;
@@ -363,7 +378,7 @@ void EventClass::Execute()
 		return;
 	}
 	case EventType::Place:
-		if (house != nullptr) { // called through unchecked in the executable
+		if (Has_House(house)) { // called through unchecked in the executable
 			CellStruct const cell = Place.Location; // +0x13, copied to the stack
 			house->Place_Object(static_cast<AbstractType>(Place.RTTIType), Place.HeapID, Place.IsNaval != 0, &cell); // 0x4FB0E0
 		}
@@ -379,20 +394,20 @@ void EventClass::Execute()
 		Announce_Change(HouseAt(HouseIndex), "TXT_PLAYER_CHANGED_SPEED", 0x593); // 0x820DF0
 		return;
 	case EventType::Produce:
-		if (house != nullptr) {
+		if (Has_House(house)) {
 			house->Begin_Production(static_cast<AbstractType>(Produce.RTTIType), Produce.HeapID, Produce.IsNaval != 0,
 				false); // 0x4FA350
 		}
 		return;
 	case EventType::Suspend:
-		if (house != nullptr) {
+		if (Has_House(house)) {
 			house->Suspend_Production(static_cast<AbstractType>(Produce.RTTIType), Produce.HeapID,
 				Produce.IsNaval != 0); // 0x4FA910
 		}
 		return;
 	case EventType::Abandon:
 	case EventType::AbandonAll:
-		if (house != nullptr) {
+		if (Has_House(house)) {
 			house->AbandonProduction(static_cast<AbstractType>(Produce.RTTIType), Produce.HeapID,
 				Produce.IsNaval != 0, Type == EventType::AbandonAll); // 0x4FAA10
 		}
@@ -406,7 +421,7 @@ void EventClass::Execute()
 		return;
 	}
 	case EventType::SpecialPlace:
-		if (house != nullptr) {
+		if (Has_House(house)) {
 			CellStruct const cell = SpecialPlace.Location; // +0x0B
 			house->Fire_SW(SpecialPlace.ID, cell); // 0x4FAE50
 		}
@@ -426,10 +441,15 @@ void EventClass::Execute()
 		AnimTypeClass * const type = Animation.AnimID == -1
 			? RulesClass::Instance->MoveFlash // +0xBB4
 			: AnimTypeClass::ArrayItems[Animation.AnimID]; // 0x8B4154, unchecked
-		AnimClass * const anim = new AnimClass(type, where, 0, 1, 0x600, 0, false); // 0x1C8 bytes; 0x421EA0
+		// operator new(0x1C8), checked: no animation, and nothing more,
+		// without a block.
+		AnimClass * const anim = new (std::nothrow) AnimClass(type, where, 0, 1, 0x600, 0, false); // 0x421EA0
+		if (anim == nullptr) {
+			return;
+		}
 		if (Animation.HouseID != -1) { // +0x0B
 			HouseClass const * const owner = HouseAt(Animation.HouseID); // unchecked there
-			if (owner != nullptr && !owner->IsControlledByCurrentPlayer()) { // 0x50B6F0
+			if (Has_House(owner) && !owner->IsControlledByCurrentPlayer()) { // 0x50B6F0
 				anim->Invisible = true; // +0x19D
 			}
 		}
@@ -465,13 +485,13 @@ void EventClass::Execute()
 		return;
 	}
 	case EventType::SellCell:
-		if (house != nullptr) {
+		if (Has_House(house)) {
 			CellStruct const cell = SellCell.Location; // +0x07
 			house->SellWall(cell, false); // 0x4FCE80
 		}
 		return;
 	case EventType::Special:
-		if (house != nullptr) {
+		if (Has_House(house)) {
 			SpecialFlags = static_cast<unsigned>(Special.SpecialFlags); // 0xA8E960
 			ScenarioClass::Instance->SpecialFlags = static_cast<unsigned>(Special.SpecialFlags); // 0xA8B230, +0x00
 			WideChar buffer[80]; // esp+0xE0
@@ -581,7 +601,7 @@ void EventClass::Execute()
 		int const id = RemovePlayer.HouseID;
 		HouseClass * const removed = HouseAt(id); // unchecked there
 		SessionClass const & session = SessionClass::Instance;
-		if (removed == nullptr) { // called through in the executable
+		if (!Has_House(removed)) { // called through in the executable
 			return;
 		}
 		if (session.GameMode == 4) {
@@ -632,9 +652,16 @@ void EventClass::Execute()
 						}
 					}
 					// With no node of the host's index the executable reads
-					// the address through null; the route server's address
-					// is left as it is here.
-					if (address != nullptr) {
+					// the address through null (a fault).
+					bool get = true;
+					if constexpr (Fixes::Enabled) {
+						// FIX EventHostNoNode: the executable reads the
+						// address of the new host's node through null when
+						// no node has the host's index (a fault); this
+						// leaves the route server's address as it is.
+						get = address != nullptr;
+					}
+					if (get) {
 						unsigned char network[4];
 						unsigned char node[6];
 						address->Get(network, node);                // 0x53EDA0
@@ -705,7 +732,7 @@ void EventClass::Execute()
 		Planning::ExecuteEvent(this); // 0x637E00
 		return;
 	case EventType::AllCheer:
-		if (house != nullptr) {
+		if (Has_House(house)) {
 			house->Cheer(); // 0x50C8C0
 		}
 		return;

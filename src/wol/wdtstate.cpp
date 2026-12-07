@@ -55,9 +55,17 @@ WDTState::WDTState(char const * packet)
 	// Capacity 0, IsInitialized set, IsAllocated clear, its vtable 0x7F7260,
 	// CapacityIncrement 10, Count 0) and the vtable 0x7F7250: the members'
 	// initializers. The executable's operator new (0x7C8E17, 0x0C bytes)
-	// answers null when it fails and the reads below go through it; here
-	// operator new throws.
-	auto * const fields = new PacketClass(packet); // 0x625AF0
+	// answers null when it fails (the constructor is skipped) and the reads
+	// below go through it.
+	auto * const fields = new (std::nothrow) PacketClass(packet); // 0x625AF0
+	if constexpr (Fixes::Enabled) {
+		// FIX WDTStateNoPacket: the executable reads the fields through a
+		// packet operator new could not make (null: a fault); this leaves
+		// the state as initialized.
+		if (fields == nullptr) {
+			return;
+		}
+	}
 	int sizeWURL = 0;
 	int sizeHSVC = 0;
 	int sizeSDSC = 0;

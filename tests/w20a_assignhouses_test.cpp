@@ -313,8 +313,14 @@ int main()
 	// the executable reads them unchecked (FIX HouseColorSchemeNull).
 	alignas(LightConvertClass) static unsigned char raw[40][sizeof(LightConvertClass)] = {};
 	static unsigned short words[40][4] = {};
+	// Every one named, as every scheme of the game is (the executable hands
+	// each listed name to _stricmp).
 	for (int i = 0; i < 40; ++i) {
 		ColorScheme * const scheme = new ColorScheme();
+		if (i != LightGrey) {
+			scheme->ID = static_cast<char *>(std::malloc(12));
+			std::snprintf(scheme->ID, 12, "Scheme%d", i);
+		}
 		LightConvertClass * const convert = reinterpret_cast<LightConvertClass *>(raw[i]);
 		convert->BytesPerPixel = 2;
 		convert->PaletteData = words[i];

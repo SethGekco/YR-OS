@@ -45,6 +45,7 @@
 #include "platform/storage.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "scenario/savegameinformation.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
@@ -362,20 +363,31 @@ void TestEntries(LoadOptionsClass & dialog)
 	Check("entry, no name: the short name", dialog.GetFileEntry(shortName, &found)
 		&& std::strcmp(shortName.Filename, "SAVE~1.SAV") == 0);
 
-	// A name longer than Filename holds is cut at 31 characters here (the
-	// executable runs over the fields after it).
+	// A name longer than Filename holds: the executable runs over the
+	// fields after it (TechLevel "4567", HouseIndex "89.S"; HouseName is
+	// written again after the copy); cut at 31 characters with the fixes
+	// (FIX LoadEntryFilenameBound).
 	std::strcpy(found.FileName, "A_VERY_LONG_SAVED_GAME_NAME_0123456789.SAV");
 	FileEntryClass longName;
 	longName.HouseIndex = 5;
-	Check("entry, long name: cut", dialog.GetFileEntry(longName, &found)
-		&& std::strcmp(longName.Filename, "A_VERY_LONG_SAVED_GAME_NAME_012") == 0 && longName.TechLevel == 7
-		&& longName.HouseIndex == 5);
+	bool const longRead = dialog.GetFileEntry(longName, &found);
+	if constexpr (Fixes::Enabled) {
+		Check("entry, long name: cut", longRead
+			&& std::strcmp(longName.Filename, "A_VERY_LONG_SAVED_GAME_NAME_012") == 0 && longName.TechLevel == 7
+			&& longName.HouseIndex == 5);
+	} else {
+		Check("entry, long name: over the fields behind", longRead
+			&& std::memcmp(longName.Filename, "A_VERY_LONG_SAVED_GAME_NAME_0123", 32) == 0
+			&& longName.TechLevel == 0x37363534 && longName.HouseIndex == 0x532E3938);
+	}
 
-	// No found file: false (the executable reads it unless the entry is
-	// null too).
-	readCalls = 0;
-	FileEntryClass none;
-	Check("entry, no file: false", !dialog.GetFileEntry(none, nullptr) && readCalls == 0);
+	// No found file: false with the fixes (the executable reads it unless
+	// the entry is null too: FIX LoadEntryNoFindData).
+	if constexpr (Fixes::Enabled) {
+		readCalls = 0;
+		FileEntryClass none;
+		Check("entry, no file: false", !dialog.GetFileEntry(none, nullptr) && readCalls == 0);
+	}
 	Platform::StgOpenStorageHandler = nullptr;
 	readStorage.reset();
 }

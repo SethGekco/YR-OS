@@ -12,6 +12,8 @@
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
 
+#include <new>
+
 // gamemd 0x473750 CarryoverClass::CarryoverClass(TechnoClass *) (?)
 CarryoverClass::CarryoverClass(TechnoClass * techno)
 {
@@ -48,19 +50,22 @@ bool CarryoverClass::Create() const
 {
 	HouseClass * const house = HouseClass::FindByCountryIndex(Country); // 0x502D30
 	TechnoClass * techno = nullptr;
-	// The executable's allocations (0x7C8E17) are checked for null; `new`
-	// throws instead.
+	// The executable's allocations (0x7C8E17) are checked for null: a
+	// failed one makes nothing and answers false.
 	switch (Kind) {
 	case AbstractType::Infantry:
-		techno = new InfantryClass(InfantryTypeClass::Array.Items[TypeIndex], house); // 0x6F0 bytes; 0x517A50
+		techno = new (std::nothrow) InfantryClass(InfantryTypeClass::Array.Items[TypeIndex], house); // 0x6F0 bytes; 0x517A50
 		break;
 	case AbstractType::Building:
-		techno = new BuildingClass(BuildingTypeClass::Array.Items[TypeIndex], house); // 0x720 bytes; 0x43B740
+		techno = new (std::nothrow) BuildingClass(BuildingTypeClass::Array.Items[TypeIndex], house); // 0x720 bytes; 0x43B740
 		break;
 	case AbstractType::Unit:
-		techno = new UnitClass(UnitTypeClass::Array.Items[TypeIndex], house); // 0x8E8 bytes; 0x7353C0
+		techno = new (std::nothrow) UnitClass(UnitTypeClass::Array.Items[TypeIndex], house); // 0x8E8 bytes; 0x7353C0
 		break;
 	default:
+		return false;
+	}
+	if (techno == nullptr) {
 		return false;
 	}
 	techno->Health = Strength; // +0x6C

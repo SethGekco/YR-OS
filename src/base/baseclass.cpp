@@ -362,8 +362,9 @@ void BaseClass::Read_INI(CCINIClass & ini, char const * section)
 		BaseNodeClass node;
 		node.BuildingTypeIndex = type;
 		node.MapCoords = CellStruct{x, y};
-		// Placed and Attempts come from two stack words the function never
-		// writes (stale in the original); false and 0 here.
+		// Modelling: Placed and Attempts come from two stack words the
+		// executable never writes (stale garbage C++ cannot reproduce);
+		// false and 0 here.
 		node.Placed = false;
 		node.Attempts = 0;
 		BaseNodes.AddItem(node); // inlined

@@ -64,8 +64,9 @@ public:
 	// list when below 1) and a list of that many campaigns is made; for
 	// each key that has a name, its value names the campaign's section:
 	// NumberOfCampaignMaps (0 when missing), CampaignName looked up in the
-	// string table (only when the key is there; the copy cut at 0x80
-	// characters, which the executable's wcscpy does not do),
+	// string table (only when the key is there; the executable's wcscpy
+	// into its 0x102-byte block is unbounded, FIX CoopCampaignNameBound
+	// cuts it at 0x80 characters),
 	// CampaignLoadScreen and CampaignLoadScreenPallet (empty when missing),
 	// CampaignAI (default "Easy"), the key's index; a block of that many
 	// maps (none for a negative count), and for each map k from 1:

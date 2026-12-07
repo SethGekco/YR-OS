@@ -192,9 +192,12 @@ void TestHexAndNodes()
 	node.FromString("5,7");
 	Check("node: read", node.Action == 5 && node.Argument == 7);
 	node.FromString("9");
-	Check("node: an unread argument is 0 here", node.Action == 9 && node.Argument == 0);
+	// An unread argument keeps the node's address (its low 32 bits; 0
+	// under FIX ScriptNodeUnreadNumber).
+	int const unread = Fixes::Enabled ? 0 : static_cast<int>(reinterpret_cast<std::uintptr_t>(&node));
+	Check("node: an unread argument", node.Action == 9 && node.Argument == unread);
 	node.FromString(nullptr);
-	Check("node: null changes nothing", node.Action == 9 && node.Argument == 0);
+	Check("node: null changes nothing", node.Action == 9 && node.Argument == unread);
 	char buffer[16];
 	node = ScriptActionNode{12, -3};
 	Check("node: written", node.ToString(buffer) == 5 && std::strcmp(buffer, "12,-3") == 0);
@@ -275,7 +278,11 @@ void TestTaskForce()
 	// LoadFromINIList: each listed force found or made, read, flagged.
 	INIClass list;
 	list.WriteString("TaskForces", "0", "TFLIST");
-	list.WriteString("TaskForces", "1", "<none>");
+	if constexpr (Fixes::Enabled) {
+		// The executable calls slot 25 on the null answer for it (FIX
+		// TaskForceListNoneEntry).
+		list.WriteString("TaskForces", "1", "<none>");
+	}
 	list.WriteString("TFLIST", "0", "5,HTNK");
 	ForgetSwizzles();
 	TaskForceClass::LoadFromINIList(&list, 1);
@@ -351,14 +358,19 @@ void TestScripts()
 
 	INIClass list;
 	list.WriteString("ScriptTypes", "0", "SCLIST");
-	list.WriteString("ScriptTypes", "1", "none");
+	if constexpr (Fixes::Enabled) {
+		// The executable calls slot 25 on the null answer for it (FIX
+		// ScriptListNoneEntry).
+		list.WriteString("ScriptTypes", "1", "none");
+	}
 	list.WriteString("SCLIST", "0", "1,2");
 	ScriptTypeClass::LoadFromINIList(&list, 1);
 	ScriptTypeClass * const listed = ScriptTypeClass::FindByIDOrName("SCLIST");
 	Check("script list: made and read", listed != nullptr && listed->ActionsCount == 1 && listed->IsGlobal == 1);
 	// SaveToINIList is empty: the INI keeps what it had.
 	ScriptTypeClass::SaveToINIList(&list, 1);
-	Check("script list: nothing saved", list.GetKeyCount("ScriptTypes") == 2 && Read(list, "SCLIST", "0") == "1,2");
+	Check("script list: nothing saved", list.GetKeyCount("ScriptTypes") == (Fixes::Enabled ? 2 : 1)
+		&& Read(list, "SCLIST", "0") == "1,2");
 
 	// Load: AbstractTypeClass's part and the no-init constructor.
 	MemStream stream;

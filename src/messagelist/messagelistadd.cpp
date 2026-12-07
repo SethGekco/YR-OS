@@ -11,6 +11,7 @@
 #include "ui/textlabelclass.h"
 
 #include <cstdint>
+#include <new>
 
 namespace {
 
@@ -109,8 +110,17 @@ TextLabelClass * MessageListClass::AddMessage(WideChar const * name, int id, Wid
 	}
 
 	// The executable goes on with a null label when the allocation fails
-	// (and writes through it); `new` throws here.
-	TextLabelClass * const label = new TextLabelClass(line, MessagePos.X, MessagePos.Y, colorSchemeIndex, style | 0x8000);
+	// and writes through it: a fault.
+	TextLabelClass * const label
+		= new (std::nothrow) TextLabelClass(line, MessagePos.X, MessagePos.Y, colorSchemeIndex, style | 0x8000);
+	if constexpr (Fixes::Enabled) {
+		// FIX MessageAddLabelNoMemory: the executable writes the new
+		// line's fields through the null answer of a failed label
+		// allocation (a fault); this drops the line.
+		if (label == nullptr) {
+			return nullptr;
+		}
+	}
 
 	// Whether the line types itself out: never when `silent`; in a LAN
 	// (3) or Internet (4) game only with that game kind's flag.

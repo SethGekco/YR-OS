@@ -44,7 +44,14 @@ inline void WriteShape(char const * name, int width, int height)
 // (a missing shape faults the executable there, FIX RadarButtonNoShape).
 inline char const * const RadarButtons[2] = {"DIPLOBTN.SHP", "OPTBTN.SHP"};
 
-// Every shape `width` by `height`, the radar's buttons too.
+// The command bar's first button, whose size TabClass::Load_Command_Bar
+// (0x6D02B0) reads unchecked (a missing shape faults the executable
+// there, FIX TabButtonShapeMissing); the game's side archives always have
+// it.
+inline char const * const CommandButton = "Button00.SHP";
+
+// Every shape `width` by `height`, the radar's buttons and the command
+// bar's first button too.
 inline void WriteAll(int width, int height)
 {
 	for (char const * name : Names) {
@@ -53,6 +60,7 @@ inline void WriteAll(int width, int height)
 	for (char const * name : RadarButtons) {
 		WriteShape(name, width, height);
 	}
+	WriteShape(CommandButton, width, height);
 }
 
 inline void Forget()
@@ -63,6 +71,7 @@ inline void Forget()
 	for (char const * name : RadarButtons) {
 		MixFileClass::Forget_Cached(name);
 	}
+	MixFileClass::Forget_Cached(CommandButton);
 }
 
 // Wave 18g: TabClass::Load_Command_Bar (0x6D02B0) is real, so the side's
@@ -134,6 +143,10 @@ inline void RemoveAll()
 	}
 	for (char const * name : RadarButtons) {
 		RawFileClass file(name);
+		file.DeleteFile();
+	}
+	{
+		RawFileClass file(CommandButton);
 		file.DeleteFile();
 	}
 	for (char const * name : Palettes) {

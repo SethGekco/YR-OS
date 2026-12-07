@@ -422,6 +422,12 @@ int main()
 			words[2][1] = 0x3333;
 			grey.ID = static_cast<char *>(std::malloc(10));
 			std::strcpy(grey.ID, "LightGrey");
+			// Named, as every scheme of the game is (the executable hands
+			// each listed name to _stricmp).
+			houseScheme.ID = static_cast<char *>(std::malloc(6));
+			std::strcpy(houseScheme.ID, "House");
+			playerScheme.ID = static_cast<char *>(std::malloc(7));
+			std::strcpy(playerScheme.ID, "Player");
 			house.ColorSchemeIndex = houseScheme.ArrayIndex - 1;
 			player.ColorSchemeIndex = playerScheme.ArrayIndex - 1;
 

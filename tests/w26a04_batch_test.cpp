@@ -158,6 +158,10 @@ void TestCheckBox(Recorder & temp, Mouse & mouse)
 	// constructors register the object.
 	alignas(ColorScheme) static unsigned char schemeStorage[sizeof(ColorScheme)];
 	ColorScheme * const scheme = reinterpret_cast<ColorScheme *>(schemeStorage);
+	// Named, as every scheme of the game is (the executable hands each
+	// listed name to _stricmp), and not the gadgets' "Grey".
+	static char plain[] = "Plain";
+	scheme->ID = plain;
 	scheme->LightConvert = reinterpret_cast<decltype(scheme->LightConvert)>(ShapeButtonClass::PalettePal);
 	ColorScheme * lent[1] = {scheme};
 	DynamicVectorClass<ColorScheme *> & schemes = ColorScheme::Array;

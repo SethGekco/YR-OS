@@ -132,13 +132,18 @@ void NoteArrival(TeamTypeClass * type, CellStruct const & cell)
 FootClass * CreateGroup(TeamTypeClass * type)
 {
 	TeamClass * const team = GameNew<TeamClass>(type, type->GetHouse(), 0); // operator new(0xA0), 0x6E8A90; 0x6F2070
-	if (team == nullptr) {
-		// The original goes on with the null team and reads its Owner
-		// (out of memory); here nothing is made.
-		return nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX ReinforceGroupNoTeam: the executable goes on with the null
+		// team operator new could not make and reads through it further
+		// on (a fault); this makes nothing then.
+		if (team == nullptr) {
+			return nullptr;
+		}
 	}
-	team->IsForcedActive = true;   // +0x77
-	team->IsUnderStrength = false; // +0x7A
+	if (team != nullptr) { // the two stores are skipped for a null team
+		team->IsForcedActive = true;   // +0x77
+		team->IsUnderStrength = false; // +0x7A
+	}
 
 	ScriptTypeClass const * const script = type->ScriptType; // +0xE0
 	bool unloads = false;

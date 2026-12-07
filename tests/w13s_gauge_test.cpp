@@ -35,6 +35,7 @@
 #include "ui/wwmouseclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -432,6 +433,9 @@ int main()
 	ShapeButtonClass::PalettePal = convert;
 
 	ColorScheme * const scheme = new ColorScheme();
+	// Named, as every scheme of the game is (the executable hands each
+	// listed name to _stricmp), and not the gadgets' "Grey".
+	scheme->ID = strdup("Plain");
 	ColorScheme * const gadgets = ColorScheme::Array.Items[GadgetClass::GetColorScheme()];
 	gadgets->MainShadeIndex = 9;
 	// The shades Draw_Box reads, and a LightConvert whose table answers

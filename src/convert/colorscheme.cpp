@@ -34,8 +34,8 @@ unsigned char const ColorScheme::RemapTinted[256] = {
 
 namespace {
 
-// _strdup (0x7D5408): a malloc'ed copy. The original's faults on a null
-// name; a null stays null here.
+// _strdup (0x7D5408): a malloc'ed copy, or null for a null name (its own
+// check).
 char * Duplicate(char const * text)
 {
 	if (text == nullptr) {
@@ -81,13 +81,17 @@ void Write_Shades(unsigned char hue, unsigned char saturation, unsigned char val
 }
 
 // Whether a listed scheme is the one asked for: the names compared without
-// case (_stricmp, 0x7C8D20), then the shade counts. The original hands a
-// null name to _stricmp (a fault); a scheme without a name, or a null
-// `id`, matches nothing here.
+// case (_stricmp, 0x7C8D20), then the shade counts. The executable hands a
+// null name (a null `id`, or a scheme without one) to _stricmp.
 bool Is_Scheme(ColorScheme const * scheme, char const * id, int shadeCount)
 {
-	if (id == nullptr || scheme->ID == nullptr) {
-		return false;
+	if constexpr (Fixes::Enabled) {
+		// FIX ColorSchemeNullName: the executable compares a null name (a
+		// null `id`, or a listed scheme without one) with _stricmp (a
+		// fault); this matches nothing then.
+		if (id == nullptr || scheme->ID == nullptr) {
+			return false;
+		}
 	}
 	return Game_stricmp(id, scheme->ID) == 0 && scheme->ShadeCount == shadeCount;
 }
@@ -207,8 +211,8 @@ int ColorScheme::FindByName(char const * id, ColorStruct const & baseColor, Byte
 		// finds it.
 		ColorScheme * const made = new (std::nothrow) ColorScheme(id, baseColor, pal1, pal2, shadeCount, true);
 		// The executable searches and makes schemes forever when the block
-		// cannot be had, when Array did not take the new scheme, or (after
-		// the faults noted at Is_Scheme) for a null name.
+		// cannot be had or when Array did not take the new scheme (a null
+		// name faults in Is_Scheme first).
 		if constexpr (Fixes::Enabled) {
 			// FIX ColorSchemeFindByNameHang: the executable searches and
 			// makes schemes forever (a hang, a scheme leaked each time)

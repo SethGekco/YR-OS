@@ -167,10 +167,15 @@ bool BuildingClass::Limbo()
 	if (threatNode) {
 		Owner->AcquiredThreatNode();
 	}
-	// The original reads Type here even when it is null (a building
-	// without a type in limbo); here nothing more is done then.
-	if (Type == nullptr) {
-		return result;
+	// The executable reads Type here even when it is null (a building
+	// without a type in limbo): a fault.
+	if constexpr (Fixes::Enabled) {
+		// FIX BuildingLimboNoType: the executable reads the factory kind of
+		// a null type (a building without one in limbo, a fault); this
+		// does nothing more then.
+		if (Type == nullptr) {
+			return result;
+		}
 	}
 	if (Type->Factory != AbstractType::None) { // +0xEB8
 		Owner->Update_FactoriesQueues(Type->Factory, Type->Naval, 0); // +0xCCE
@@ -529,8 +534,9 @@ void BuildingClass::Destory(unsigned unused, TechnoClass * killer, bool noSurviv
 
 	// The C4 timer: at once for a building being sold or one that
 	// explodes, whose state animation also stops; otherwise 8 frames.
-	// (The timers' clock word takes an uninitialized stack word in the
-	// original; it is left alone.)
+	// Modelling: the timers' clock word (+0x52C) takes an uninitialized
+	// stack word in the executable (garbage C++ cannot reproduce, read by
+	// nothing: the clock carries no data); it is left alone.
 	if (GetCurrentMission() == Mission::Selling || Type->Explodes) { // slot 97
 		C4Timer.Start(0); // +0x528; 0xA8ED84
 		Animation.Rate = 0; // +0x10C

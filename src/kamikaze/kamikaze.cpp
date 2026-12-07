@@ -255,8 +255,9 @@ long Kamikaze::Save(IStream * stream)
 // gamemd 0x54E7B0 Kamikaze::Load(IStream*)
 long Kamikaze::Load(IStream * stream)
 {
-	// The executable reads into an uninitialised word; a stream that
-	// delivers fewer than 4 bytes leaves the count 0 here.
+	// Modelling: the executable reads into an uninitialised word, so a
+	// stream that delivers fewer than 4 bytes leaves whatever the stack
+	// held (garbage C++ cannot reproduce); the count stays 0 here.
 	int count = 0;
 	long result = stream->Read(&count, 4, nullptr); // slot +0x0C
 	if (static_cast<int>(result) < 0) {

@@ -51,6 +51,7 @@ TeamClass * TeamTypeClass::FindFirstInstance() const
 
 #include "object/pointerexpirednotification.h"
 #include "object/pointerexpirednotification.h"
+#include "runtime/fixes.h"
 
 // gamemd 0x4E70E0 TeamTypeClass::Array initializer (?)
 // gamemd 0x4E7120 TeamTypeClass::Array exit routine (?)
@@ -492,14 +493,20 @@ void TeamTypeClass::LoadFromINIList(INIClass * ini, int global)
 		char id[0x20];
 		// The value is used whether or not it was read.
 		ini->ReadString("TeamTypes", ini->GetKeyName("TeamTypes", i), "", id, sizeof(id)); // 0x526CC0, 0x528A10
-		// FindOrAllocate inlined (0x6F06E0 for a new one). The original
-		// calls slot 25 on the null answer for "<none>" and "none" and
-		// stores into it; skipped here.
+		// FindOrAllocate inlined (0x6F06E0 for a new one); slot 25 is
+		// called on its answer unchecked.
 		TeamTypeClass * const type = FindOrAllocate(id);
-		if (type != nullptr) {
-			type->LoadFromINI(ini); // slot 25
-			type->IsGlobal = global; // +0xE8
+		if constexpr (Fixes::Enabled) {
+			// FIX TeamTypeListNoneEntry: the executable calls slot 25 on
+			// the null answer for "<none>" and "none" (or a failed
+			// allocation) and stores into it (a fault); this passes the
+			// key over.
+			if (type == nullptr) {
+				continue;
+			}
 		}
+		type->LoadFromINI(ini); // slot 25
+		type->IsGlobal = global; // +0xE8
 	}
 }
 

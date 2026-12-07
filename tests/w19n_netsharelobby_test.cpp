@@ -20,6 +20,7 @@
 // VERIFIES 0x5E2F60
 // VERIFIES 0x5E2FA0
 // VERIFIES 0x5E3720
+#include "runtime/fixes.h"
 #include "w19n_fakechat.h"
 #include "w19l_callbackprobe.h"
 
@@ -345,10 +346,16 @@ void TestOptionsOnline()
 	WOL::Chat = &chat;
 	Fresh_Lobby(3);
 	NetShare::Send_Public_Game_Options("GS=1");
-	std::string const longer(1100, 'x');
-	NetShare::Send_Public_Game_Options(longer.c_str());
-	Check("online: through the chat object, cut at 1,023 characters",
-		chat.Options == std::vector<std::string>{"GS=1", std::string(1023, 'x')});
+	if constexpr (Fixes::Enabled) {
+		// The executable hands longer options on without a terminator
+		// (FIX PublicOptionsUnterminated).
+		std::string const longer(1100, 'x');
+		NetShare::Send_Public_Game_Options(longer.c_str());
+		Check("online: through the chat object, cut at 1,023 characters",
+			chat.Options == std::vector<std::string>{"GS=1", std::string(1023, 'x')});
+	} else {
+		Check("online: through the chat object", chat.Options == std::vector<std::string>{"GS=1"});
+	}
 	Check("online: nothing sent on the channel, no callback", channel->Sends.empty() && CallBacks == 0);
 	WOL::Chat = nullptr;
 }

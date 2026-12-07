@@ -22,7 +22,8 @@ public:
 	// and the padding to four bytes skipped, turned back to host order
 	// (FieldClass::NetToHost) and put in front of the list. The original
 	// does not write Current (null here, its initializer). The buffer is
-	// read as far as the size says. Named by behavior.
+	// read as far as the size says, and the two allocations are used
+	// unchecked (FIX PacketFieldNotMade). Named by behavior.
 	explicit PacketClass(char const * buffer);
 
 	// (?) Every field freed (FieldClass's destructor, then the block)

@@ -14,6 +14,7 @@
 #include "mission/missioncontrolclass.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/randomizer.h"
@@ -111,12 +112,22 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 		return result;
 	}
 
-	// The vehicle is dead. A bunker it stood in lets it go. The original
-	// calls ClearBunker on whatever BunkerLinkedItem is, a null pointer
-	// when it is no building; here only a building is asked.
+	// The vehicle is dead. A bunker it stood in lets it go: ClearBunker is
+	// called on BunkerLinkedItem as a building, a null pointer when it is
+	// no building.
 	if (BunkerLinkedItem != nullptr) { // +0x2E4
-		if (BunkerLinkedItem->WhatAmI() == AbstractType::Building) { // slot 11
-			static_cast<BuildingClass *>(BunkerLinkedItem)->ClearBunker(); // 0x459470
+		BuildingClass * const bunker = BunkerLinkedItem->WhatAmI() == AbstractType::Building // slot 11
+			? static_cast<BuildingClass *>(BunkerLinkedItem)
+			: nullptr;
+		bool ask = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX UnitDeathBunkerNotBuilding: the executable calls
+			// ClearBunker through null when the vehicle's bunker link is no
+			// building (a fault); this asks only a building.
+			ask = bunker != nullptr;
+		}
+		if (ask) {
+			bunker->ClearBunker(); // 0x459470
 		}
 	}
 

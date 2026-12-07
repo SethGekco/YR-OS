@@ -20,6 +20,7 @@
 #include "ui/wwmouseclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -299,6 +300,9 @@ int main()
 	ShapeButtonClass::PalettePal = convert;
 
 	ColorScheme * const scheme = new ColorScheme();
+	// Named, as every scheme of the game is (the executable hands each
+	// listed name to _stricmp), and not the gadgets' "Grey".
+	scheme->ID = strdup("Plain");
 	ColorScheme * const gadgets = ColorScheme::Array.Items[GadgetClass::GetColorScheme()];
 	static unsigned short boxWords[16];
 	for (int i = 0; i < 16; ++i) {

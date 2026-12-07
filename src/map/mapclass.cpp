@@ -1799,7 +1799,17 @@ void MapClass::FlashbangWarheadAt(int damage, WarheadTypeClass const * warhead, 
 		return;
 	}
 
-	float const lightSize = warhead != nullptr ? warhead->CombatLightSize : 0.0f; // +0x13C
+	// A forced light reads the warhead's size unchecked (a null warhead
+	// faults there).
+	float lightSize = 0.0f;
+	if constexpr (Fixes::Enabled) {
+		// FIX CombatLightNoWarhead: the executable reads the
+		// CombatLightSize of a null warhead when the light is forced (a
+		// fault); this takes no size (the light then follows the damage).
+		lightSize = warhead != nullptr ? warhead->CombatLightSize : 0.0f;
+	} else {
+		lightSize = warhead->CombatLightSize; // +0x13C
+	}
 	int size;
 	if (lightSize > 0.0f) { // 0x7E1748
 		// At most 1.0 (0x7E2AC8), times 63.0 (0x7E518C), through _ftol.
@@ -1816,12 +1826,18 @@ void MapClass::FlashbangWarheadAt(int damage, WarheadTypeClass const * warhead, 
 		}
 	}
 
-	// The original ORs the flags into a null pointer when the allocation
-	// fails; here nothing is made then.
+	// The executable ORs the flags into the null answer of a failed
+	// allocation: a fault.
 	SpotlightClass * const spot = new (std::nothrow) SpotlightClass(coords, size);
-	if (spot != nullptr) {
-		spot->DisableFlags |= disableFlags; // +0x14
+	if constexpr (Fixes::Enabled) {
+		// FIX CombatLightNoMemory: the executable writes the flags through
+		// the null answer of a failed spotlight allocation (a fault); this
+		// makes nothing then.
+		if (spot == nullptr) {
+			return;
+		}
 	}
+	spot->DisableFlags |= disableFlags; // +0x14
 }
 
 // gamemd 0x5656D0 MapClass::IsCellMapped(CellStruct) const (?)

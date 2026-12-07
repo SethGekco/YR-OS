@@ -329,12 +329,16 @@ void TestCreateAndDestroy()
 	AudioChannelTag & second = channels[1];
 
 	Check("Create: no device", AudioStream::Create(nullptr, 3000) == nullptr);
-	// No free channel: both are of another group.
-	first.Group = 2;
-	second.Group = 2;
-	Check("Create: no channel", AudioStream::Create(&device, 3000) == nullptr && AudioStream::List.Count() == 0);
-	first.Group = 1;
-	second.Group = 1;
+	if constexpr (Fixes::Enabled) {
+		// No free channel: both are of another group. The executable
+		// clears the null channel's level words (a fault); FIX
+		// AudioStreamNoChannel makes it the failure.
+		first.Group = 2;
+		second.Group = 2;
+		Check("Create: no channel (fixed)", AudioStream::Create(&device, 3000) == nullptr && AudioStream::List.Count() == 0);
+		first.Group = 1;
+		second.Group = 1;
+	}
 
 	first.unknown_90 = 1;
 	first.unknown_94 = 2;
@@ -364,7 +368,10 @@ void TestCreateAndDestroy()
 	AudioStream * const other = AudioStream::Create(&device, 9000);
 	Check("Create: a second stream on the next channel, at the front", other != nullptr && other->Channel == &second
 		&& other->BufferTime == 9000 && AudioStream::List.Count() == 2 && AudioListNode::First(&AudioStream::List) == other);
-	Check("Create: both channels are taken now", AudioStream::Create(&device, 3000) == nullptr);
+	if constexpr (Fixes::Enabled) {
+		// FIX AudioStreamNoChannel, as above.
+		Check("Create: both channels are taken now (fixed)", AudioStream::Create(&device, 3000) == nullptr);
+	}
 
 	// The two channel callbacks: the time is noted for a stream that was
 	// playing or paused; flags 1, 2, 4 and the pause count go.

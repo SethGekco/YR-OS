@@ -433,7 +433,15 @@ bool WOL::Find_Local_Address(IPXAddressClass * address)
 		if (column == 1) {
 			// Modelling: the executable leaves the fields no column has set
 			// as operator new gave them; zero here.
-			auto * const connection = new tConnInfoStruct; // 0x7C8E17, 0x14 bytes
+			auto * const connection = new (std::nothrow) tConnInfoStruct; // 0x7C8E17, 0x14 bytes
+			if constexpr (Fixes::Enabled) {
+				// FIX ConnInfoNotMade: the executable stores the state
+				// through a connection operator new could not make (null:
+				// a fault); this leaves the row out.
+				if (connection == nullptr) {
+					continue;
+				}
+			}
 			connection->State = bind->Value.Number;
 			connections.AddItem(connection); // in line; not kept (nor freed) when it cannot grow
 			continue;

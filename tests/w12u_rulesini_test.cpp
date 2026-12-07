@@ -17,6 +17,7 @@
 // ObjectClass::Unlimbo refuses) and is deleted again; its line's follower
 // index is kept, and the link pass over Array runs on whatever Array holds.
 #include "w10a_world.h"
+#include "w24l_standinlocomotor.h"
 
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
@@ -242,6 +243,10 @@ void TestReadUnits(UnitsFixture & fx)
 	HouseClass::ArrayItems = houses;
 	HouseClass::ArrayCount = 2;
 	UnitTypeClass * types[1] = {&fx.mtnk};
+	// The game registers its locomotor classes at start-up; the vehicle's
+	// constructor makes the type's (Drive) and raises a COM error without
+	// one, as the executable does (FIX UnitNewNoLocomotor).
+	Platform_RegisterComClass(fx.mtnk.Locomotor, MakeStandInLocomotor);
 	{
 		LentArray<UnitClass *> lent(UnitClass::Array, items, 3);
 		LentArray<UnitTypeClass *> lentTypes(UnitTypeClass::Array, types, 1);
