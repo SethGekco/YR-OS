@@ -17,6 +17,7 @@
 #include "map/mapclass.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "session/sessionclass.h"
@@ -242,12 +243,21 @@ void HouseClass::ReshroudMap()
 // gamemd 0x43B5E0 HouseClass::PsiWarn(HouseClass *, AbstractClass *, BulletClass *, char const *) (?)
 AnimClass * HouseClass::PsiWarn(HouseClass * house, AbstractClass * target, BulletClass * bullet, char const * animName)
 {
-	// The executable indexes the type array with the name's index
-	// unchecked; an unknown name (-1) would read the word before the
-	// array. Here it gives no type, and an animation without a type takes
-	// itself off at once (AnimClass's constructor).
+	// The type array is indexed with the name's index unchecked: an
+	// unknown name (-1, a mod without PSIWARN) reads the word before the
+	// array as the type.
 	int const index = AnimTypeClass::FindIndex(animName); // 0x427CB0
-	AnimTypeClass * const type = index >= 0 ? AnimTypeClass::ArrayItems[index] : nullptr; // 0x8B4154
+	AnimTypeClass * type = nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX PsiWarnUnknownAnim: the executable indexes the animation
+		// types with the name's index unchecked (an unknown name, -1,
+		// reads the word before the array as a type); this gives no type,
+		// and an animation without a type takes itself off at once
+		// (AnimClass's constructor).
+		type = index >= 0 ? AnimTypeClass::ArrayItems[index] : nullptr;
+	} else {
+		type = AnimTypeClass::ArrayItems[index]; // 0x8B4154
+	}
 	CoordStruct coords;
 	target->GetCoords(&coords); // slot 18
 	// The executable takes a null pointer on, unchecked, when the

@@ -509,11 +509,18 @@ void TestSend(World & world)
 	kit.team.TaskForce = &kit.force;
 
 	// No script: one made, given a Guard action. Nothing made: false, the
-	// team deleted.
+	// team deleted (with the fixes: the executable clears the team's
+	// IsTransient through the missing first object, a fault, so in the
+	// default build the tanks are made, and deleted again by Place).
 	kit.team.ScriptType = nullptr;
-	kit.tank->Fail = true;
-	Check("send: nothing made", !Reinforcements::Send(&kit.team, -1) && kit.tank->Asked == 2
-		&& kit.team.FindFirstInstance() == nullptr);
+	if constexpr (Fixes::Enabled) {
+		kit.tank->Fail = true;
+		Check("send: nothing made", !Reinforcements::Send(&kit.team, -1) && kit.tank->Asked == 2
+			&& kit.team.FindFirstInstance() == nullptr);
+	} else {
+		Reinforcements::Send(&kit.team, -1);
+		DeleteTeams(kit.team);
+	}
 	ScriptTypeClass * const made = kit.team.ScriptType;
 	Check("send: a script made, guarding", made != nullptr && made->ActionsCount == 1 && made->ScriptActions[0].Action == 5
 		&& made->ScriptActions[0].Argument == 0);
@@ -521,6 +528,7 @@ void TestSend(World & world)
 	kit.script.ActionsCount = 0;
 	kit.team.ScriptType = &kit.script;
 	Reinforcements::Send(&kit.team, -1);
+	DeleteTeams(kit.team);
 	Check("send: an empty script given a Guard action", kit.script.ActionsCount == 1 && kit.script.ScriptActions[0].Action == 5);
 	kit.tank->Fail = false;
 
@@ -694,10 +702,14 @@ void TestChronoIn(World & world)
 	kit.team.TaskForce = &empty;
 	Check("chrono: no entries", !Reinforcements::ChronoIn(&kit.team, 4) && kit.tank->Asked == 0);
 	kit.team.TaskForce = &kit.force;
-	kit.tank->Fail = true;
-	Check("chrono: nothing made", !Reinforcements::ChronoIn(&kit.team, 4) && kit.tank->Asked == 2
-		&& kit.team.FindFirstInstance() == nullptr);
-	kit.tank->Fail = false;
+	// Nothing made: the executable clears the team's IsTransient through
+	// the missing first object (a fault), so only with the fixes.
+	if constexpr (Fixes::Enabled) {
+		kit.tank->Fail = true;
+		Check("chrono: nothing made", !Reinforcements::ChronoIn(&kit.team, 4) && kit.tank->Asked == 2
+			&& kit.team.FindFirstInstance() == nullptr);
+		kit.tank->Fail = false;
+	}
 
 	// Two tanks at waypoint 4, (5, 5): each put down on the place
 	// NearByLocation answers for (5, 5), facing north; a teleporter rides
@@ -842,12 +854,15 @@ void TestChronoIn(World & world)
 	DeleteTeams(kit.team);
 	track = savedTrack;
 
-	// None put down: true all the same (the original reads the empty
-	// chain's head through null).
-	jet->Made.clear();
-	jet->FailUnlimbo = true;
-	Check("chrono: none put down", Reinforcements::ChronoIn(&kit.team, 4) && jet->Made.size() == 1 && alive.empty());
-	DeleteTeams(kit.team);
+	// None put down: true all the same (the executable detaches the empty
+	// chain's head through null, a fault, so only with the fixes).
+	if constexpr (Fixes::Enabled) {
+		jet->Made.clear();
+		jet->FailUnlimbo = true;
+		Check("chrono: none put down (fix)", Reinforcements::ChronoIn(&kit.team, 4) && jet->Made.size() == 1
+			&& alive.empty());
+		DeleteTeams(kit.team);
+	}
 	kit.team.TaskForce = &kit.force;
 	Platform_ClearComClasses();
 	HouseClass::CurrentPlayer = nullptr;

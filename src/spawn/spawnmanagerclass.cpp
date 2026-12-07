@@ -782,8 +782,9 @@ long SpawnManagerClass::Load(IStream * stream)
 	UpdateTimer.StartTime = Unsorted::CurrentFrame; // +0x50
 	UpdateTimer.TimeLeft = 0;                       // +0x58
 	SpawnTimer.Start(0);                            // +0x5C
-	// The executable reads into an uninitialised word; a stream that
-	// delivers fewer than 4 bytes leaves the count 0 here.
+	// Modelling: the executable reads into an uninitialised word, so a
+	// stream that delivers fewer than 4 bytes leaves it what the stack
+	// held, which cannot be had; the count is 0 here then.
 	int count = 0;
 	result = stream->Read(&count, 4, nullptr); // slot +0x0C
 	if (static_cast<int>(result) < 0) {
@@ -794,15 +795,19 @@ long SpawnManagerClass::Load(IStream * stream)
 	for (int i = 0; i < count; ++i) {
 		// A new node (0x7C8E17) with its timer started at 0 frames, then
 		// the saved 0x18 bytes read over it: the spawn's old address, the
-		// state, the timer and the missile flag. The executable keeps the
-		// node when the read fails (a leak); here it is freed.
+		// state, the timer and the missile flag. The node is kept when the
+		// read fails (a leak), as in the executable.
 		SpawnControl * const node = new SpawnControl;
 		node->SpawnTimer.StartTime = Unsorted::CurrentFrame; // 0xA8ED84
 		node->SpawnTimer.TimeLeft = 0;
 		unsigned char bytes[0x18] = {};
 		result = stream->Read(bytes, 0x18, nullptr);
 		if (static_cast<int>(result) < 0) {
-			delete node;
+			if constexpr (Fixes::Enabled) {
+				// FIX SpawnLoadNodeLeak: the executable keeps the node when
+				// the read fails (a leak); this frees it.
+				delete node;
+			}
 			return result;
 		}
 		using namespace TriggerImage;
@@ -818,10 +823,19 @@ long SpawnManagerClass::Load(IStream * stream)
 	}
 	// Every node's spawn (the node's first word), then the owner, the spawn
 	// type and both targets, to the swizzle manager (0x6CF240 on
-	// 0xB0C110). The executable walks `count` items unchecked; here only
-	// the nodes the vector holds.
-	for (int i = 0; i < count && i < SpawnedNodes.Count; ++i) {
-		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&SpawnedNodes.Items[i]->Unit));
+	// 0xB0C110). The executable walks `count` items unchecked (past the
+	// nodes the vector holds when it could not take one).
+	for (int i = 0; i < count; ++i) {
+		if constexpr (Fixes::Enabled) {
+			// FIX SpawnLoadSwizzleBound: the executable walks the saved
+			// count, past the nodes the vector holds when it could not take
+			// one (a read past its items); this stops at the vector's
+			// count.
+			if (i >= SpawnedNodes.Count) {
+				break;
+			}
+		}
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(SpawnedNodes.Items[i])); // the node's first word, Unit
 	}
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Owner));     // +0x24
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&SpawnType)); // +0x28

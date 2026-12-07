@@ -10,6 +10,7 @@
 #include "w10a_world.h"
 
 #include "ini/iniclass.h"
+#include "runtime/fixes.h"
 
 #include <cstring>
 
@@ -63,9 +64,13 @@ int main()
 	ini.WriteString("VariableNames", "0", "Gate Open,1");
 	ini.WriteString("VariableNames", "5", "Bridge");
 	ini.WriteString("VariableNames", "99", "Last,0");
-	ini.WriteString("VariableNames", "100", "Over,1");
-	ini.WriteString("VariableNames", "-1", "Negative,1");
-	ini.WriteString("VariableNames", "7", "");
+	if constexpr (Fixes::Enabled) {
+		// The executable writes these two past the array and reads the
+		// empty one's name through null (a fault).
+		ini.WriteString("VariableNames", "100", "Over,1");
+		ini.WriteString("VariableNames", "-1", "Negative,1");
+		ini.WriteString("VariableNames", "7", "");
+	}
 	ini.WriteString("VariableNames", "8", "ThisNameIsWayTooLongForTheFortyByteFieldXYZ,1");
 	Check("names: true", s.ReadVariableNames(ini));
 	Check("names: emptied first", s.LocalVariables[50].Name[0] == '\0' && s.LocalVariables[1].Name[0] == '\0');
@@ -73,11 +78,19 @@ int main()
 	Check("names: no value field keeps the value", std::strcmp(s.LocalVariables[5].Name, "Bridge") == 0
 		&& s.LocalVariables[5].Value);
 	Check("names: 0 is false", std::strcmp(s.LocalVariables[99].Name, "Last") == 0 && !s.LocalVariables[99].Value);
-	Check("names: an empty value, an empty name (guard)", s.LocalVariables[7].Name[0] == '\0' && s.LocalVariables[7].Value);
-	Check("names: cut to 39 characters (guard)", std::strlen(s.LocalVariables[8].Name) == 39
-		&& std::strncmp(s.LocalVariables[8].Name, "ThisNameIsWayTooLongForTheFortyByteFiel", 39) == 0
-		&& s.LocalVariables[8].Value);
-	Check("names: 100 and -1 skipped (guard), the globals untouched", std::strcmp(s.GlobalVariables[3].Name, "Alpha") == 0);
+	if constexpr (Fixes::Enabled) {
+		Check("names: an empty value, an empty name (fix)", s.LocalVariables[7].Name[0] == '\0' && s.LocalVariables[7].Value);
+		Check("names: cut to 39 characters (fix)", std::strlen(s.LocalVariables[8].Name) == 39
+			&& std::strncmp(s.LocalVariables[8].Name, "ThisNameIsWayTooLongForTheFortyByteFiel", 39) == 0
+			&& s.LocalVariables[8].Value);
+		Check("names: 100 and -1 skipped (fix), the globals untouched", std::strcmp(s.GlobalVariables[3].Name, "Alpha") == 0);
+	} else {
+		// The executable's strcpy: the 43 characters run over the value
+		// ('X', then the flag's 1) and into the next entry's name ("YZ").
+		Check("names: a long name runs over the value and the next entry",
+			std::strncmp(s.LocalVariables[8].Name, "ThisNameIsWayTooLongForTheFortyByteField", 40) == 0
+			&& s.LocalVariables[8].Value && std::strcmp(s.LocalVariables[9].Name, "YZ") == 0);
+	}
 	// Only the first hundred keys: a hundred-and-first ("003") is not read.
 	INIClass many;
 	for (int i = 0; i < 100; ++i) {

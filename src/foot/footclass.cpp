@@ -997,21 +997,30 @@ void FootClass::AssignPlanningPath(int pathIndex, signed char waypointIndex)
 		// The path is read from the player's house without a check of the
 		// index or of the path, and the waypoint without a check of what
 		// GetWaypoint answered: a path or waypoint that does not exist is
-		// read through a null pointer in the original. Here it gives the
-		// cell (0, 0).
-		WaypointPathClass const * path = nullptr;
-		if (HouseClass::CurrentPlayer != nullptr && pathIndex >= 0 && pathIndex < 12) {
-			path = HouseClass::CurrentPlayer->PlanningPaths[pathIndex];
+		// read through a null pointer.
+		if constexpr (Fixes::Enabled) {
+			// FIX PlanningPathMissing: the executable reads the player's
+			// planning path `pathIndex` and its waypoint with no check of
+			// the index, the path or the waypoint (a missing one is read
+			// through a null pointer: a fault); this gives the cell (0, 0)
+			// then.
+			WaypointPathClass const * path = nullptr;
+			if (HouseClass::CurrentPlayer != nullptr && pathIndex >= 0 && pathIndex < 12) {
+				path = HouseClass::CurrentPlayer->PlanningPaths[pathIndex];
+			}
+			WaypointClass const * const waypoint = path != nullptr ? path->GetWaypoint(waypointIndex) : nullptr;
+			if (waypoint == nullptr) {
+				WaypointCell = CellStruct{0, 0};
+				WaypointNearbyAccessibleCellDelta = CellStruct{0, 0};
+				return;
+			}
 		}
-		WaypointClass const * const waypoint = path != nullptr ? path->GetWaypoint(waypointIndex) : nullptr;
-		if (waypoint != nullptr) {
-			// Leptons to cells, rounding toward zero (the cdq / and 0xFF /
-			// add / sar 8 sequence).
-			WaypointCell.X = static_cast<short>(waypoint->X / 256);
-			WaypointCell.Y = static_cast<short>(waypoint->Y / 256);
-		} else {
-			WaypointCell = CellStruct{0, 0};
-		}
+		WaypointPathClass const * const path = HouseClass::CurrentPlayer->PlanningPaths[pathIndex]; // 0xA83D4C; +0x210
+		WaypointClass const * const waypoint = path->GetWaypoint(waypointIndex); // 0x763980
+		// Leptons to cells, rounding toward zero (the cdq / and 0xFF /
+		// add / sar 8 sequence).
+		WaypointCell.X = static_cast<short>(waypoint->X / 256);
+		WaypointCell.Y = static_cast<short>(waypoint->Y / 256);
 	}
 	WaypointNearbyAccessibleCellDelta = CellStruct{0, 0};
 }

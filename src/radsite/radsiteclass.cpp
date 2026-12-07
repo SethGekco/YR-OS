@@ -3,6 +3,8 @@
 #include "types/technotypeclass.h"
 
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
+#include "runtime/gamenew.h"
 
 // gamemd 0x65B4C0 RadSiteClass::SetBaseCell(CellStruct const * cell)
 void RadSiteClass::SetBaseCell(CellStruct const * cell)
@@ -189,12 +191,20 @@ void RadSiteClass::Radiate()
 // gamemd 0x65BB50 RadSiteClass::Deactivate()
 // RadTimeLeft / RadLevelDelay is an integer division done once before the
 // loops, also for a site without cells; a zero [Radiation] RadLevelDelay
-// faults in the original (division by zero) and counts as no steps left
-// here.
+// divides by zero, as in the original.
 void RadSiteClass::Deactivate()
 {
 	int const delay = RulesClass::Instance->RadLevelDelay;
-	double const stepsLeft = static_cast<double>((delay != 0 ? RadTimeLeft / delay : 0) + 1);
+	int steps;
+	if constexpr (Fixes::Enabled) {
+		// FIX RadSiteDeactivateZeroDelay: the executable divides RadTimeLeft
+		// by a RadLevelDelay of 0 (a divide fault); this counts no steps
+		// left then.
+		steps = delay != 0 ? RadTimeLeft / delay : 0;
+	} else {
+		steps = RadTimeLeft / delay;
+	}
+	double const stepsLeft = static_cast<double>(steps + 1);
 	int const firstX = BaseCell.X - Spread;
 	int const endX = firstX + 1 + Spread * 2;
 	int const firstY = BaseCell.Y - Spread;
@@ -259,12 +269,11 @@ void RadSiteClass::Add(int amount)
 }
 
 // gamemd 0x65B580 RadSiteClass::Activate()
-// The timers' clock words (+0x2C, +0x38) get an uninitialized stack word
-// in the original, which carries no data; they are left alone here. A
-// zero delay faults in the original (division by zero); here it counts as
-// no steps, and no intensity step. A failed allocation of the light
-// source writes through null in the original; the allocation does not
-// fail here.
+// Modelling: the timers' clock words (+0x2C, +0x38) get an uninitialized
+// stack word in the original; they carry no data and nothing reads them,
+// so they are left alone here. A zero delay (or a RadLightDelay longer
+// than the duration) divides by zero, and a failed allocation of the light
+// source is written through, as in the original.
 void RadSiteClass::Activate()
 {
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
@@ -292,18 +301,38 @@ void RadSiteClass::Activate()
 	Tint[1] = greenLevel; // +0x5C
 	Tint[2] = blueLevel;  // +0x60
 	Intensity = intensity; // +0x54
-	LevelSteps = levelDelay != 0 ? RadDuration / levelDelay : 0; // +0x50; +0x6C
-	IntensitySteps = lightDelay != 0 ? RadDuration / lightDelay : 0; // +0x64
-	IntensityDecrement = IntensitySteps != 0 ? intensity / IntensitySteps : 0; // +0x68
+	if constexpr (Fixes::Enabled) {
+		// FIX RadSiteZeroDelay: the executable divides the duration by
+		// RadLevelDelay and RadLightDelay and the intensity by the second
+		// answer unchecked: a zero delay, or a RadLightDelay longer than the
+		// duration, is a divide fault; this counts no steps and no
+		// intensity step then.
+		LevelSteps = levelDelay != 0 ? RadDuration / levelDelay : 0; // +0x50; +0x6C
+		IntensitySteps = lightDelay != 0 ? RadDuration / lightDelay : 0; // +0x64
+		IntensityDecrement = IntensitySteps != 0 ? intensity / IntensitySteps : 0; // +0x68
+	} else {
+		LevelSteps = RadDuration / levelDelay; // +0x50; +0x6C
+		IntensitySteps = RadDuration / lightDelay; // +0x64
+		IntensityDecrement = intensity / IntensitySteps; // +0x68
+	}
 
 	CoordStruct center;
 	MapClass::Instance.GetCellAt(BaseCell)->GetCoords(&center); // 0x5657A0; slot 18
 	if (LightSource == nullptr) { // +0x24
-		// operator new(0x4C).
-		LightSource = new LightSourceClass(center.X, center.Y, center.Z, SpreadInLeptons, intensity, redLevel,
+		// operator new(0x4C); null when it fails.
+		LightSource = GameNew<LightSourceClass>(center.X, center.Y, center.Z, SpreadInLeptons, intensity, redLevel,
 			greenLevel, blueLevel); // 0x554760; +0x48
-		LightSource->DetailLevel = 0; // +0x34
-		LightSource->Activate(false); // 0x554A60
+		bool made = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX RadSiteLightAllocFailed: the executable writes DetailLevel
+			// through a failed allocation of the light source (address
+			// 0x34, a fault); this sets nothing up then.
+			made = LightSource != nullptr;
+		}
+		if (made) {
+			LightSource->DetailLevel = 0; // +0x34
+			LightSource->Activate(false); // 0x554A60
+		}
 	} else {
 		LightSource->ChangeLevels(intensity, redLevel, greenLevel, blueLevel, false); // 0x554AA0
 	}
@@ -311,13 +340,21 @@ void RadSiteClass::Activate()
 }
 
 // gamemd 0x65BE90 RadSiteClass::DecreaseLight()
-// A zero RadDuration faults in the original (division by zero); here the
-// tint goes to 0.
+// A zero RadDuration divides by zero, as in the original.
 void RadSiteClass::DecreaseLight()
 {
 	int const left = RadTimeLeft; // +0x70
 	int const duration = RadDuration; // +0x6C
-	auto const scaled = [&](int tint) { return duration != 0 ? tint * left / duration : 0; };
+	auto const scaled = [&](int tint) {
+		if constexpr (Fixes::Enabled) {
+			// FIX RadSiteZeroDuration: the executable divides the tints by a
+			// RadDuration of 0 (a divide fault); this takes the tint to 0.
+			if (duration == 0) {
+				return 0;
+			}
+		}
+		return tint * left / duration;
+	};
 	LightSource->ChangeLevels(LightSource->LightIntensity - IntensityDecrement, scaled(Tint[0]), scaled(Tint[1]),
 		scaled(Tint[2]), false); // +0x24; +0x68; 0x554AA0
 }

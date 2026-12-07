@@ -69,6 +69,7 @@
 #include "movie/movie.h"
 #include "platform/com.h"
 #include "radar/radarclass.h"
+#include "runtime/fixes.h"
 #include "smudge/smudgetypeclass.h"
 #include "display/displayclass.h"
 #include "overlay/overlayclass.h"
@@ -956,8 +957,13 @@ void RecordSleep(unsigned milliseconds) { slept += milliseconds; }
 
 void TestZoom()
 {
-	// The screen is drawn: the shroud blit needs its pictures.
+	// The screen is drawn: the shroud blit needs its pictures, and the
+	// radar's picture its surface (asked unchecked, a fault without one in
+	// the executable, see RadarPictureNoSurface): an empty one is lent.
 	W27ShroudStandIn shroud;
+	BSurface radarPicture(0, 0);
+	Surface * const savedRadarPicture = RadarClass::Instance.unknown_121C;
+	RadarClass::Instance.unknown_121C = &radarPicture;
 	static TActionClass action;
 	void (*const savedSleep)(unsigned) = TActionClass::SystemSleep;
 	TActionClass::SystemSleep = &RecordSleep;
@@ -1009,6 +1015,7 @@ void TestZoom()
 	world.Scenario.UserInputLocked = false;
 	Unsorted::UserInputLocked = false;
 	TActionClass::SystemSleep = savedSleep;
+	RadarClass::Instance.unknown_121C = savedRadarPicture;
 
 	// PauseScenarioFor: ScenarioClass::PauseFor with Value.
 	int const savedMode = SessionClass::Instance.GameMode;
@@ -1251,10 +1258,15 @@ void TestWeapons()
 	action.NukeAtWP(nullptr, nullptr, nullptr, NoCell);
 	Check("NukeAtWP: flag 0x100 is one", bullet.Source.Z == 20000 + bridge);
 	target->Flags = 0;
-	// No projectile: false, nothing launched.
-	nextMissile = nullptr;
+	// No projectile: false, nothing launched (with the fixes: the
+	// executable names the weapon through the missing projectile first, a
+	// fault, see NukeBulletNotMade).
 	bullet.Launches = 0;
-	Check("NukeAtWP: false without a projectile", !action.NukeAtWP(nullptr, nullptr, nullptr, NoCell) && bullet.Launches == 0);
+	if constexpr (Fixes::Enabled) {
+		nextMissile = nullptr;
+		Check("NukeAtWP: false without a projectile", !action.NukeAtWP(nullptr, nullptr, nullptr, NoCell)
+			&& bullet.Launches == 0);
+	}
 
 	// ChemLauncherAtWP: the ChemLauncher weapon, speed 20, from the middle
 	// of the launch cell MapClass::PickEdgeCell (converted) names for the

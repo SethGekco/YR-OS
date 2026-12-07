@@ -42,7 +42,9 @@
 
 #include "graphics/matrix3dmath.h"
 #include "graphics/surface.h"
+#include "graphics/voxeltables.h"
 #include "graphics/voxlib.h"
+#include "runtime/fixes.h"
 #include "runtime/math.h"
 
 #include <cstdio>
@@ -240,17 +242,24 @@ void TestBegin()
 		&& Depths[20 * 256 + 14] == 7 && Depths[23 * 256 + 10] == 7);
 
 	// Outside: the pixels whole; the depths by the rectangle, rows 0 to 10
-	// of 301 bytes from -4: bytes 0 to 2856 (cut to the buffer).
+	// of 301 bytes from -4: bytes -4 to 2856. The executable writes the
+	// four before the buffer (the end of IdentityRemap); under Fixes the
+	// clear is cut to the buffer, and only there are the depths cleared
+	// here.
 	std::memset(Pixels, 7, sizeof Pixels);
 	std::memset(Depths, 7, sizeof Depths);
 	DirtyRect = RectangleStruct{-4, 0, 300, 10};
+	UseBuffer = Fixes::Enabled ? 1 : 0;
 	Begin();
+	UseBuffer = 1;
 	cleared = 0;
 	for (int i = 0; i < 0x10000; ++i) {
 		cleared += Pixels[i] == 0;
 	}
 	Check("outside: the pixels whole", cleared == 0x10000);
-	Check("outside: depths 0 to 2856", Depths[0] == 0 && Depths[2856] == 0 && Depths[2857] == 7);
+	if constexpr (Fixes::Enabled) {
+		Check("outside: depths 0 to 2856 (fixed)", Depths[0] == 0 && Depths[2856] == 0 && Depths[2857] == 7);
+	}
 	// A rectangle of negative height clears nothing.
 	std::memset(Pixels, 7, sizeof Pixels);
 	DirtyRect = RectangleStruct{10, 20, 3, -1};
@@ -609,7 +618,14 @@ void TestSpanDrawers()
 {
 	Column column;
 	Shades[0] = 3;
-	Shades[1] = 40; // past the 32 levels: color 0
+	// Past the 32 levels: the executable reads color 12 of shade 40 from the
+	// globals after the table, here byte 0x80C past Remap's end: after the
+	// four header words and VoxelRampQuaternion, in VoxelFacingLight.
+	// Under Fixes color 0.
+	Shades[1] = 40;
+	unsigned char * const past = reinterpret_cast<unsigned char *>(VoxelFacingLight) + 0x80C - 16 - 21 * 16;
+	*past = 0x5A;
+	unsigned char const pastColor = Fixes::Enabled ? 0 : 0x5A;
 	Remap[3][11] = 99;
 
 	// The hand-written drawers: one pixel a voxel.
@@ -627,11 +643,11 @@ void TestSpanDrawers()
 	p = column.Params(false);
 	Fill(0xEE);
 	ShadedSpans(&p);
-	Check("shaded: 99, 0", Row7(99, 0, 0xEE));
+	Check("shaded: 99, the past byte", Row7(99, pastColor, 0xEE));
 	p = column.Params(false);
 	Fill(0xEE);
 	ShadedSpansReversed(&p);
-	Check("shaded reversed: 0, 99", Row7(0, 99, 0xEE));
+	Check("shaded reversed: the past byte, 99", Row7(pastColor, 99, 0xEE));
 	p = column.Params(true);
 	Fill(0xEE);
 	Steps[251] = 0x12345678;
@@ -681,11 +697,11 @@ void TestSpanDrawers()
 	p = column.Params(false);
 	Fill(0xEE);
 	DepthShadedSpans(&p);
-	Check("depth shaded", Row7(99, 0, 0));
+	Check("depth shaded", Row7(99, pastColor, pastColor));
 	p = column.Params(false);
 	Fill(0xEE);
 	DepthShadedSpansReversed(&p);
-	Check("depth shaded reversed", Row7(0, 99, 99));
+	Check("depth shaded reversed", Row7(pastColor, 99, 99));
 	p = column.Params(true);
 	Fill(0xEE);
 	DepthColorSpans(&p);

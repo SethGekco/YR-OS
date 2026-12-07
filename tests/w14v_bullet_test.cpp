@@ -494,6 +494,12 @@ int main()
 	burst->Warhead = disarm;
 	sites = new RadSiteClass[World::Side * World::Side];
 	theWorld.Rules.RadDurationMultiple = 1;
+	// The site divides its duration by both delays and the intensity by
+	// the light steps (a divide fault at 0 in the executable): a level
+	// delay longer than any site's duration (no level steps, as at 0 under
+	// RadSiteZeroDelay) and a light delay of one frame.
+	theWorld.Rules.RadLevelDelay = 1000;
+	theWorld.Rules.RadLightDelay = 1;
 	TestData();
 	TestLifetime();
 	TestLoad();

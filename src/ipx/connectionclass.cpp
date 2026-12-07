@@ -5,6 +5,7 @@
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "messagelist/messagelistclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 
 #include <cstring>
@@ -97,11 +98,16 @@ int ConnectionClass::Send_Packet(void const * buf, int buflen, int ack_req, unsi
 		// "MaxPacketLen = %d", "buflen = %d" (compiled out).
 		return 0;
 	}
-	// The executable copies the data before Queue_Send refuses a packet
-	// longer than MaxPacketLen with its header, writing up to 0x0E bytes
-	// past the buffer; here such a packet is refused before the copy.
-	if (buflen + 0x0E > MaxPacketLen) {
-		return 0;
+	// The data is copied before Queue_Send refuses a packet longer than
+	// MaxPacketLen with its header: up to 0x0E bytes past the buffer.
+	if constexpr (Fixes::Enabled) {
+		// FIX ConnectionSendOverrun: the executable copies the data before
+		// Queue_Send refuses a packet longer than MaxPacketLen with its
+		// header, writing up to 0x0E bytes past the packet buffer; this
+		// refuses such a packet before the copy.
+		if (buflen + 0x0E > MaxPacketLen) {
+			return 0;
+		}
 	}
 	if (buflen > 0) {
 		std::memcpy(PacketBuf + 0x0E, buf, static_cast<std::size_t>(buflen));

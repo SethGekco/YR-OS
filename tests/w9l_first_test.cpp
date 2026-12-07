@@ -51,6 +51,7 @@
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -145,10 +146,14 @@ void TestAStar()
 	CellStruct const onPlain{30, 31};
 	AStarClass::FollowFaces(&result, onPlain, 2, lost);
 	Check("FollowFaces: no tube goes to 0,0 (then east)", result.X == 1 && result.Y == 0);
-	// A tube index the array does not have is no tube either.
-	entrance.TubeIndex = static_cast<short>(TubeClass::Array.Count + 5);
-	AStarClass::FollowFaces(&result, start, 5, through);
-	Check("FollowFaces: an index past the array is no tube", result.X == 0 && result.Y == 1);
+	if constexpr (Fixes::Enabled) {
+		// A tube index the array does not have: read past the array in
+		// the executable (not run in the default build); FIX
+		// AStarFollowFacesTubeBound takes it as no tube.
+		entrance.TubeIndex = static_cast<short>(TubeClass::Array.Count + 5);
+		AStarClass::FollowFaces(&result, start, 5, through);
+		Check("FollowFaces: an index past the array is no tube (fixed)", result.X == 0 && result.Y == 1);
+	}
 	entrance.TubeIndex = -1;
 	delete tube;
 

@@ -97,8 +97,9 @@ public:
 	// points (PointData_Counter 6) go to SonicPoints (PointData_Pointer):
 	// WaveEndSide1, WaveEndMiddle, WaveEndSide2, WaveStartSide2,
 	// WaveStartMiddle, WaveStartSide1. Last, Facing is a copy of the
-	// owner's SecondaryFacing (the original reads Owner unchecked: here a
-	// wave without one keeps its own). Every step chops (runtime/fpu.h).
+	// owner's SecondaryFacing (Owner read unchecked; a wave without one
+	// keeps its own under WaveNoOwnerFacing). Every step chops
+	// (runtime/fpu.h).
 	void Draw_NonMagnetic(CoordStruct const & from, CoordStruct const & to);
 
 	// Moves the wave on a frame (YRpp's name). A sonic wave whose head

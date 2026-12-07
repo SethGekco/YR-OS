@@ -182,8 +182,11 @@ long TagTypeClass::GetClassID(ClassID * id) const
 void TagTypeClass::PointerExpired(AbstractClass * object, bool removed)
 {
 	(void)removed;
-	// A null object with an empty chain also compares equal; the original
-	// then reads the next link through null. Here the chain stays empty.
+	// A null object with an empty chain also compares equal. Modelling:
+	// the executable then reads the next link through null, but the
+	// announcement that calls this asks a null object its kind first
+	// (AbstractClass::AnnounceExpiredPointer) and faults there, so no mod
+	// reaches it; here the chain stays empty.
 	if (static_cast<AbstractClass *>(FirstTrigger) == object && FirstTrigger != nullptr) {
 		FirstTrigger = FirstTrigger->NextTrigger;
 	}

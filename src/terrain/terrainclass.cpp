@@ -50,14 +50,16 @@ void TerrainClass::PointerExpired(AbstractClass * object, bool removed)
 }
 
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 
 // gamemd 0x71CF50 TerrainClass::ComputeCRC(CRCEngine &) const
-// The type is read without a check: a terrain object without a type
-// faults in the original; here its kind and id are left out.
 void TerrainClass::ComputeCRC(CRCEngine & crc) const
 {
 	ObjectClass::ComputeCRC(crc);
-	if (Type != nullptr) {
+	// FIX TerrainCRCNoType: the executable reads the type unchecked, so
+	// a terrain object without a type reads through null (a fault); this
+	// leaves its kind and id out.
+	if (!Fixes::Enabled || Type != nullptr) {
 		crc(static_cast<int>(Type->WhatAmI()));
 		crc(Type->Fetch_ID());
 	}

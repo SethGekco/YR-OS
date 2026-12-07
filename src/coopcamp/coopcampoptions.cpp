@@ -32,18 +32,41 @@ bool HoldsNode(NodeNameType const * node)
 	return node != nullptr && node != NetShare::OpenSlot && node != NetShare::ClosedSlot; // 0xAC119C, 0xAC11A0
 }
 
-// GDlgSupp's taken tests index their tables unchecked; a random choice
-// (-2) or another value outside them reads other words in the original
-// (0x8B4028 for colour -2, 0x8B3F20 for start -2). Here such a choice is
-// not taken.
+// GDlgSupp's taken tests index their tables unchecked: a value outside
+// them reads other words as the owner. Random (-2), the one such value a
+// lobby sends, reads 0x8B4028 for a colour and 0x8B3F20 for a start
+// point, words of two globals the start-up zeroes (0x4E32E0, 0x4E24E0)
+// and nothing writes: an owner of 0, so taken (the node still ends up
+// random, as SetColor and SetStartPoint would make it).
 bool ColorTaken(int color)
 {
-	return color >= 0 && color < 9 && GDlgSupp::ColorTaken(color); // 0x4E4580
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopChoiceTakenBound: the executable tests the colour and
+		// start tables with the packet's choice unchecked, reading other
+		// words as the owner of a choice outside them (random, or a
+		// malformed packet's); this counts such a choice as not taken.
+		if (color < 0 || color >= 9) {
+			return false;
+		}
+	}
+	if (color == -2) {
+		return true; // 0x8B4028: 0, not -1
+	}
+	return GDlgSupp::ColorTaken(color); // 0x4E4580, unchecked
 }
 
 bool StartTaken(int start)
 {
-	return start >= 0 && start < 9 && GDlgSupp::StartTaken(start); // 0x4E50A0
+	if constexpr (Fixes::Enabled) {
+		// FIX CoopChoiceTakenBound (see ColorTaken).
+		if (start < 0 || start >= 9) {
+			return false;
+		}
+	}
+	if (start == -2) {
+		return true; // 0x8B3F20: 0, not -1
+	}
+	return GDlgSupp::StartTaken(start); // 0x4E50A0, unchecked
 }
 
 // Copies `value` into `slot`, noting a change.
@@ -205,8 +228,8 @@ bool CoopCampaignDialog::Decode_Player_Options()
 	std::memcpy(static_cast<void *>(&packet), &session.GlobalReceivePacket, sizeof(packet)); // 0xA8D638
 	// The row whose node is named as the sender (wcscmp 0x7CA5D3 of the
 	// packet's name made wide, CharToWideRing 0x735120, each time). The
-	// node is compared unchecked (its name is its first field); here a row
-	// without a node does not match.
+	// node is compared unchecked (its name is its first field): a row
+	// without a node faults.
 	int row = 0;
 	for (;; ++row) {
 		if (row == 8) {
@@ -214,7 +237,16 @@ bool CoopCampaignDialog::Decode_Player_Options()
 		}
 		WideChar const * const sender = CharToWideRing(session.GlobalReceivePacket.Name); // 0xA8D63C
 		NodeNameType const * const node = session.PlayerRowNodes[row]; // 0xA8DA90
-		if (node != nullptr && std::u16string_view(sender) == std::u16string_view(node->Name)) {
+		if constexpr (Fixes::Enabled) {
+			// FIX CoopPlayerRowNullNode: the executable compares the
+			// sender's name with the name of a row's node unchecked (a
+			// row without a node: a fault); this lets such a row not
+			// match.
+			if (node == nullptr) {
+				continue;
+			}
+		}
+		if (std::u16string_view(sender) == std::u16string_view(node->Name)) {
 			break;
 		}
 	}
@@ -261,7 +293,7 @@ void CoopCampaignDialog::Fill_Score_Table()
 			continue;
 		}
 		if (session.ScoreCount >= 8) {
-			continue; // past the table in the original (see the header)
+			continue; // Modelling: unreachable (see the header)
 		}
 		int const line = session.ScoreCount++;
 		CampaignScoreType & score = session.Scores[line]; // 0xA8D1FC + 0x70 each

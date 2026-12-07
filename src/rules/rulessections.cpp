@@ -161,10 +161,14 @@ bool RulesClass::Read_Movies(CCINIClass * ini)
 		if (copy != nullptr) {
 			std::memcpy(copy, name, size);
 		}
+		// The copy is kept when the list cannot grow (a leak), as in the
+		// original.
 		if (!MovieInfo::Array.AddItem(copy)) {
-			// The original keeps the copy when the list cannot grow (a
-			// leak); here it is freed.
-			std::free(copy);
+			if constexpr (Fixes::Enabled) {
+				// FIX MovieNameLeak: the executable keeps the copy when the
+				// list cannot grow (a leak); this frees it.
+				std::free(copy);
+			}
 		}
 	}
 	return true;

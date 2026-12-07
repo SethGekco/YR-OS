@@ -38,6 +38,7 @@
 #include "ini/iniclass.h"
 
 #include "file/fileclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pipe.h"
 #include "runtime/straw.h"
 #include "runtime/wstring.h"
@@ -452,9 +453,16 @@ int main()
 		WideChar wide[8] = {u'x', u'x', u'x', u'x', u'x', u'x', u'x', u'x'};
 		Check("read unicode", ini.ReadUnicodeString("General", "Wide", u"d", wide, 8) == 2 && wide[0] == u'H' && wide[1] == u'i' && wide[2] == 0);
 		Check("read unicode default", ini.ReadUnicodeString("General", "none", u"xyz", wide, 8) == 3 && wide[2] == u'z' && wide[3] == 0 && wide[7] == 0);
-		// A full buffer: the original terminates one unit past it; here the
-		// last unit becomes the terminator instead.
-		Check("read unicode full buffer", ini.ReadUnicodeString("General", "Wide", u"d", wide, 2) == 1 && wide[0] == u'H' && wide[1] == 0);
+		// A full buffer: the executable terminates one unit past it (inside
+		// the test's eight here); under Fixes the last unit becomes the
+		// terminator instead.
+		if constexpr (Fixes::Enabled) {
+			Check("read unicode full buffer (fixed)", ini.ReadUnicodeString("General", "Wide", u"d", wide, 2) == 1
+				&& wide[0] == u'H' && wide[1] == 0);
+		} else {
+			Check("read unicode full buffer: terminated past it", ini.ReadUnicodeString("General", "Wide", u"d", wide, 2) == 2
+				&& wide[0] == u'H' && wide[1] == u'i' && wide[2] == 0);
+		}
 		WideChar const high[2] = {static_cast<WideChar>(0x8000), 0};
 		ini.WriteUnicodeString("General", "High", high);
 		Check("write unicode sign-extends", Read(ini, "General", "High") == "ffff8000,");

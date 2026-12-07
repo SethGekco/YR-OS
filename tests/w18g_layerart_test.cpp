@@ -48,6 +48,7 @@
 #include "power/powerclass.h"
 #include "radar/radarclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/systemtimer.h"
 #include "scenario/scenarioclass.h"
@@ -448,17 +449,21 @@ void TestArt()
 	// command buttons are gone.
 	Check("house: the whole art disposed first", TabClass::CommandButtonShapes[0] == nullptr);
 
-	// Without the files (and an empty cache): no shapes, the sizes 0.
+	// Without the files (and an empty cache): no shapes, the sizes 0. The
+	// executable reads the missing button shapes' sizes (a fault), so only
+	// with the fixes.
 	MixFileClass::DestroyCache();
 	for (char const * name : {"DIPLOBTN.SHP", "OPTBTN.SHP", "POWERP.SHP", "GCLOCK2.SHP", "SELL.SHP", "TAB02.SHP",
 			 "R-UP.SHP", "SIDE2.SHP", "ADDON.SHP", "OBSYURI.SHP", "YRII.SHP", "Button00.SHP", "Button07.SHP"}) {
 		RawFileClass(name).DeleteFile();
 	}
-	TabClass::Instance.Load_Command_Bar();
-	Check("house: no files", RadarClass::DiplomacyButtonShape == nullptr && RadarClass::DiplomacyButtonSize.X == 0
-		&& RadarClass::OptionsButtonSize.Y == 0 && TabClass::CommandButtonShapes[0] == nullptr
-		&& TabClass::CommandButtonWidth == 0 && TabClass::CommandButtonHeight == 0
-		&& TabClass::unknown_B0CD10 == 40 && TabClass::CommandButtonStep == 40);
+	if constexpr (Fixes::Enabled) {
+		TabClass::Instance.Load_Command_Bar();
+		Check("house: no files", RadarClass::DiplomacyButtonShape == nullptr && RadarClass::DiplomacyButtonSize.X == 0
+			&& RadarClass::OptionsButtonSize.Y == 0 && TabClass::CommandButtonShapes[0] == nullptr
+			&& TabClass::CommandButtonWidth == 0 && TabClass::CommandButtonHeight == 0
+			&& TabClass::unknown_B0CD10 == 40 && TabClass::CommandButtonStep == 40);
+	}
 	if (chdir("..") == 0) {
 		rmdir("w18g_layerart.d");
 	}

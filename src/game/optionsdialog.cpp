@@ -26,6 +26,7 @@
 #include "winsock/ipxinterfaceclass.h"
 #include "winsock/winsockinterfaceclass.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -187,7 +188,9 @@ void Fill_Network_Options(void * dialog)
 
 // Button 1 (OK): the controls checked and taken over, RA2MD.INI written;
 // false (and the dialog left open) after a box naming a bad entry.
-bool Take_Network_Options(void * dialog)
+// `answer` is the procedure's answer word pointer, which a fifth field of
+// the destination overwrites (see below).
+bool Take_Network_Options(void * dialog, int *& answer)
 {
 	// Each text buffer is filled by its control, which writes its
 	// terminator first (the executable's buffers are not cleared before
@@ -212,10 +215,11 @@ bool Take_Network_Options(void * dialog)
 		// Four hexadecimal numbers ("%x", 0x825BD4) separated by "."
 		// (0x826598), each a byte; a missing one stays -1. Quirk kept: the
 		// executable stores every field, four ints on the stack and past
-		// them: the fifth over the answer word's pointer (which the end
-		// then writes through), the next ones over buffers already used.
-		// Here the fields get room for the most 31 characters can hold
-		// (16); the fifth one's write is not reproduced.
+		// them: the fifth over the answer word's pointer (which the OK
+		// button then writes through), the next ones over buffers already
+		// used. Modelling: the fields past the fifth get room here (16,
+		// the most 31 characters hold), as no later read sees those
+		// buffers.
 		unsigned fields[16];
 		for (unsigned & field : fields) {
 			field = 0xFFFFFFFFu;
@@ -232,6 +236,14 @@ bool Take_Network_Options(void * dialog)
 			}
 			std::sscanf(token, "%x", at); // 0x7CA530
 			++at;
+		}
+		if constexpr (!Fixes::Enabled) {
+			// The fifth field is the answer word's pointer from here on:
+			// the OK button writes 2 through the address typed (a fault in
+			// practice).
+			if (at > fields + 4) {
+				answer = reinterpret_cast<int *>(static_cast<std::uintptr_t>(fields[4]));
+			}
 		}
 		for (int i = 0; i < 4; ++i) {
 			if ((fields[i] & 0xFF) != fields[i]) {
@@ -284,12 +296,12 @@ std::intptr_t Options_Network_Dialog_Procedure(void * dialog, unsigned message, 
 	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return handled;
 	}
-	int * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474
+	int * answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474
 	switch (message) {
 	case 0x111: // WM_COMMAND
 		switch (wParam & 0xFFFF) {
 		case 1: // OK
-			if (!Take_Network_Options(dialog)) {
+			if (!Take_Network_Options(dialog, answer)) {
 				return 0;
 			}
 			*answer = 2;

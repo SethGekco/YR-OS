@@ -40,6 +40,7 @@
 #include "housetype/housetypeclass.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -566,8 +567,8 @@ void TestFactoryNoneBuildable()
 	g.Stand(gate, GATE, 7, 5);
 	g.Plan({Node(GATE, 7, 5)});
 	g.Factories();
-	Check("no war factory to build: false", !house.AI_RaiseMoney(0));
-	Check("no war factory to build: nothing sold (deliberate)", gate.Sells == 0 && g.Nodes().Count == 1
+	Check("no war factory to build: false (fixed)", !house.AI_RaiseMoney(0));
+	Check("no war factory to build: nothing sold (fixed)", gate.Sells == 0 && g.Nodes().Count == 1
 		&& g.OwnAlive() && g.ProductionKept() && !house.AllToHunt);
 }
 
@@ -628,7 +629,10 @@ int main()
 	TestRefineryNoRoom();
 	TestRefineryFirstNodeUnbuilt();
 	TestFactoryPrunes();
-	TestFactoryNoneBuildable();
+	if constexpr (Fixes::Enabled) {
+		// The executable asks the cost of the null war factory (a fault).
+		TestFactoryNoneBuildable();
+	}
 	TestEarlyExits();
 
 	Game::IsActive = savedActive;

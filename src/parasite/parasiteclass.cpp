@@ -154,9 +154,9 @@ bool ParasiteClass::CanInfect(FootClass * target) const
 
 // gamemd 0x62AB40 ParasiteClass::CanExistOnVictimCell()
 // The owner's type is read before the owner is checked for null (the check
-// only guards the UnitClass test): a parasite without an owner faults in
-// the original; here it counts as not Naval and not a UnitClass. The cell
-// is asked for anew at every step, as in the original.
+// only guards the UnitClass test): a parasite without an owner faults, as
+// in the original. The cell is asked for anew at every step, as in the
+// original.
 bool ParasiteClass::CanExistOnVictimCell() const
 {
 	if (Victim == nullptr) {
@@ -165,7 +165,15 @@ bool ParasiteClass::CanExistOnVictimCell() const
 	if (Victim->IsInAir()) {
 		return false;
 	}
-	bool const naval = Owner != nullptr && Owner->GetTechnoType()->Naval;
+	bool naval;
+	if constexpr (Fixes::Enabled) {
+		// FIX ParasiteCellNoOwner: the executable reads the owner's type
+		// before it tests the owner (a fault for a parasite without one);
+		// this counts it as not Naval and not a UnitClass.
+		naval = Owner != nullptr && Owner->GetTechnoType()->Naval;
+	} else {
+		naval = Owner->GetTechnoType()->Naval; // +0x24, slot 33: unchecked
+	}
 	if (!naval) {
 		if (Owner != nullptr && Owner->WhatAmI() == AbstractType::Unit) {
 			if (Victim->GetCell()->GetTerrain(false) != nullptr) {

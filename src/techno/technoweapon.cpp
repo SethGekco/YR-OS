@@ -165,10 +165,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 	}
 
 	if (weapon->Spawner) { // +0x131
-		// The original calls into SpawnManager unchecked (a spawner weapon
-		// on a type without Spawns stores through null); here nothing
-		// happens without one.
-		if (SpawnManager != nullptr) {
+		// FIX FireSpawnerNoManager: the executable calls into SpawnManager
+		// unchecked, so a spawner weapon on a type without Spawns reads
+		// through null (a fault); this does nothing without one.
+		if (!Fixes::Enabled || SpawnManager != nullptr) {
 			SpawnManager->SetTarget(target); // +0x2D0; 0x6B7B90
 		}
 		if (!FirerMayBeRevealed(this) || targetObject == nullptr) {
@@ -1067,11 +1067,13 @@ DirStruct * TechnoClass::vt_entry_2C8(DirStruct * result, AbstractClass * target
 	int const dy = aim.Y - launch->Y;
 	int const dz = aim.Z - launch->Z;
 	WeaponTypeClass * const weapon = GetWeapon(weaponIndex)->WeaponType; // slot 254
-	if (weapon == nullptr) {
-		// The executable reads through the missing weapon and faults;
-		// here the default is answered.
-		*result = direction;
-		return result;
+	if constexpr (Fixes::Enabled) {
+		// FIX AimDirectionNoWeapon: the executable reads the projectile
+		// through the missing weapon (a fault); this answers the default.
+		if (weapon == nullptr) {
+			*result = direction;
+			return result;
+		}
 	}
 	double gravity = static_cast<double>(RulesClass::Instance->Gravity); // +0x16B8
 	if (weapon->Projectile != nullptr && weapon->Projectile->Floater) { // +0xA0; +0x295

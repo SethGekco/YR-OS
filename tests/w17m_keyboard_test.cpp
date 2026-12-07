@@ -31,6 +31,7 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "ui/inputmanagerclass.h"
@@ -200,12 +201,15 @@ void TestDispatch()
 
 void TestLocked()
 {
-	// Locked: the left arrow's command has no category (the base's null),
-	// so it does not run and the arrow scrolls.
-	Reset();
-	Unsorted::UserInputLocked = true;
-	Press(0x25);
-	Check("locked: not a debug command", Log == V{"left prevent? 0x25"} && Game::ScrollFlags == 0x100);
+	// Locked: the left arrow's command has no category (the base's null):
+	// the executable compares it with "Debug" through the null; FIX
+	// HotkeyNullCategory does not run it and the arrow scrolls.
+	if constexpr (Fixes::Enabled) {
+		Reset();
+		Unsorted::UserInputLocked = true;
+		Press(0x25);
+		Check("locked: not a debug command (fixed)", Log == V{"left prevent? 0x25"} && Game::ScrollFlags == 0x100);
+	}
 
 	Reset();
 	Unsorted::UserInputLocked = true;

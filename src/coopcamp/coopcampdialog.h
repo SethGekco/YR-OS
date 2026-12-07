@@ -181,8 +181,10 @@ bool Decode_Player_Options();
 // IsControlledByHuman), in house order. Each line: the house's name and
 // colour scheme, Survived 1 for a house not defeated (that line also
 // becomes ScoreSurvivor), Lost, Kills, Built and Score as
-// CampaignScoreType tells. More than eight such houses would write past
-// the table in the original; here the ninth and later are left out.
+// CampaignScoreType tells. Modelling: the executable writes a ninth line
+// past the table (over ScoreCount and the words after it); no game has
+// more than eight players, so no more than eight human houses, and the
+// ninth and later are left out here only to keep the table in bounds.
 void Fill_Score_Table();
 
 } // namespace CoopCampaignDialog

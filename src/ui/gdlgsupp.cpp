@@ -612,8 +612,11 @@ void GDlgSupp::InitStartChoices()
 // gamemd 0x4E4FC0 GDlgSupp::ResetStartChoices(int) (?)
 void GDlgSupp::ResetStartChoices(int open)
 {
-	// The original writes past the nine entries for a count above nine and
-	// before them for a negative one; here only the nine are written.
+	// Modelling: the executable writes past the nine entries for a count
+	// above nine (a map claiming more starts) and before them for a
+	// negative one, into the globals next to 0x8B3F38; those are not laid
+	// out here as there, so what such a write would hit cannot be copied.
+	// Here only the nine are written.
 	for (int i = 0; i < open && i < 9; ++i) {
 		StartChoices[i].Owner = -1;
 	}

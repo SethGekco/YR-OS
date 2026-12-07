@@ -26,6 +26,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "ini/cciniclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "sidebar/sidebarclass.h"
@@ -371,13 +372,25 @@ void TestStartPoints()
 	Check("start points: coop spots read, none", scenario->NumCoopHumanStartSpots == 2
 		&& scenario->NumberStartingPoints == 0 && At(scenario->StartingPoints[0], 0, 0));
 
-	// More than eight: the eight kept, the rest read and dropped.
+	// More than eight: the executable writes the rest past the array, over
+	// HouseIndices (the ninth over its first two words, the tenth's default
+	// the words it lands on); with the fixes they are read and dropped.
 	ini.WriteString("Header", "NumberStartingPoints", "10");
 	ini.WriteString("Header", "Waypoint8", "7,8");
 	ini.WriteString("Header", "Waypoint9", "1,2");
+	for (int i = 0; i < 4; ++i) {
+		scenario->HouseIndices[i] = 50 + i;
+	}
 	Check("start points: ten asked", scenario->ReadStartPoints(ini));
 	Check("start points: the eighth kept, the coop spots unharmed", At(scenario->StartingPoints[7], 7, 8)
 		&& scenario->NumCoopHumanStartSpots == 2 && scenario->NumberStartingPoints == 10);
+	if constexpr (Fixes::Enabled) {
+		Check("start points: past the eighth dropped (fix)", scenario->HouseIndices[0] == 50
+			&& scenario->HouseIndices[1] == 51 && scenario->HouseIndices[2] == 52 && scenario->HouseIndices[3] == 53);
+	} else {
+		Check("start points: the ninth over HouseIndices, the tenth kept", scenario->HouseIndices[0] == 1
+			&& scenario->HouseIndices[1] == 2 && scenario->HouseIndices[2] == 52 && scenario->HouseIndices[3] == 53);
+	}
 	delete scenario;
 }
 

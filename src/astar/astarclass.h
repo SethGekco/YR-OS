@@ -414,7 +414,7 @@ public:
 	// facings (0x89A304), set with MapCellDimension.
 	static int CellIndexOffsets[8];
 	// The levels of the cells of the last path built (0x89A324, up to
-	// 0x89C268), PathFinderData::Levels. A longer path writes past them in
-	// the executable; here the levels past the end are dropped.
+	// 0x89C268), PathFinderData::Levels. A longer path writes past them
+	// (FIX AStarPathLevelsBound drops the levels past the end).
 	static int PathLevels[2001];
 };

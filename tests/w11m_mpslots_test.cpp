@@ -16,6 +16,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -193,10 +194,13 @@ void TestStartingPositions()
 	Check("start positions: start point -2 and the passive house untouched",
 		Same(h[1].BaseSpawnCell, CellStruct{77, 77}) && Same(h[2].BaseSpawnCell, CellStruct{77, 77})
 		&& scenario.HouseIndices[0] == -1);
-	// Deliberate change: a start point past the cells leaves the spawn cell
-	// alone (the executable reads past the vector's count).
-	Check("start positions: past the cells, the spawn cell left alone",
-		Same(h[4].BaseSpawnCell, CellStruct{77, 77}));
+	// With the fixes (StartPointIndexBound) a start point past the cells
+	// leaves the spawn cell alone; the executable reads past the vector's
+	// count (an unset entry, nothing to pin).
+	if constexpr (Fixes::Enabled) {
+		Check("start positions: past the cells, the spawn cell left alone (fix)",
+			Same(h[4].BaseSpawnCell, CellStruct{77, 77}));
+	}
 	for (int k = 0; k < 16; ++k) {
 		scenario.HouseIndices[k] = 0;
 	}
@@ -236,8 +240,12 @@ void TestStartingPositions2()
 	Check("start positions 2: taken = the recorded points, shared between the calls", mode.Calls.size() == 3
 		&& mode.Calls[0].Taken == first && mode.Calls[1].Taken == later && mode.Calls[2].Taken == later);
 	Check("start positions 2: the passive house untouched", Same(h[3].BaseSpawnCell, CellStruct{77, 77}));
-	// Deliberate change: a point past the cells leaves the spawn cell alone.
-	Check("start positions 2: recorded past the cells, left alone", Same(h[6].BaseSpawnCell, CellStruct{77, 77}));
+	// With the fixes (StartPointCellBound) a point past the cells leaves
+	// the spawn cell alone; the executable reads past the vector's count.
+	if constexpr (Fixes::Enabled) {
+		Check("start positions 2: recorded past the cells, left alone (fix)",
+			Same(h[6].BaseSpawnCell, CellStruct{77, 77}));
+	}
 	Check("start positions 2: HouseIndices only read here", scenario.HouseIndices[2] == -1
 		&& scenario.HouseIndices[3] == 2);
 	for (int k = 0; k < 16; ++k) {

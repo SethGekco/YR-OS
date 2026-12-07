@@ -130,8 +130,8 @@ struct AudioBufferCursorTag
 	// Advance(0) only works that out). The bytes moved count as Pending
 	// and are committed at once unless Hold is set. A cursor without a
 	// current item, or one that would have to go on into a ring with no
-	// item, reads through a null pointer in the executable; here it moves
-	// no further.
+	// item, reads through a null pointer (FIX AudioCursorNoItem and
+	// AudioCursorNoNextItem move no further).
 	int Advance(int bytes);
 
 	// Commits the pending bytes and answers how many there were (0 for

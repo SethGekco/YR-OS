@@ -5,8 +5,10 @@
 // frame, pixel and palette); the four buttons are watched through gadgets
 // on their SendTo (ControlClass::Draw draws that first; with no shape of
 // their own the buttons draw nothing more). The picture (DrawPicture,
-// verified in wave 18g) runs without a radar surface, so it draws
-// nothing, on a lent tactical view and an empty cell array. The radar's
+// verified in wave 18g) runs on an empty radar surface (0 x 0: the
+// executable asks the surface unchecked, a fault without one, see
+// RadarPictureNoSurface), so it draws nothing, on a lent tactical view and
+// an empty cell array. The radar's
 // sound handle is idle: EndLooping only forgets its event type.
 // VERIFIES 0x653100
 #include "w12u_shapespy.h"
@@ -94,6 +96,8 @@ int main()
 	TacticalClass::Instance = &view;
 	std::vector<CellClass *> cells(0x40000, nullptr);
 	MapClass::Instance.CellItems = cells.data();
+	BSurface picture(0, 0);
+	radar.unknown_121C = &picture;
 
 	radar.unknown_11E4 = 4;
 	radar.unknown_11E8 = 6;
@@ -298,6 +302,7 @@ int main()
 	InitialValues::SidebarClass_ToggleRepairButton.SendTo = nullptr;
 	InitialValues::g_b07df8.SendTo = nullptr;
 	MapClass::Instance.CellItems = nullptr;
+	radar.unknown_121C = nullptr;
 	TacticalClass::Instance = nullptr;
 	RadarClass::AnimationShape = nullptr;
 	OwnerDraw::SideTopPieceShape = nullptr;

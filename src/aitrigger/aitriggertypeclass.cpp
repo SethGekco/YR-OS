@@ -2,6 +2,7 @@
 
 #include "ini/iniclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "types/technotypeclass.h"  // ClassID
 
@@ -496,12 +497,16 @@ double Weight_Field(char const * token)
 }
 
 // The task force's highest tech level (0x6E8780) of a team type; the
-// executable reads the task force unchecked, here a team without one
-// changes nothing.
+// executable reads the task force unchecked (a team without one faults).
 int Team_Tech_Level(TeamTypeClass const * team, int level)
 {
-	if (team->TaskForce == nullptr) {
-		return level;
+	if constexpr (Fixes::Enabled) {
+		// FIX AITriggerTeamNoTaskForce: the executable asks a team
+		// type's null task force for its tech level (a fault); this
+		// leaves the level as it is.
+		if (team->TaskForce == nullptr) {
+			return level;
+		}
 	}
 	int const forces = team->TaskForce->GetTechLevel();
 	return level <= forces ? forces : level;
@@ -766,14 +771,25 @@ bool AITriggerTypeClass::SaveToINI(INIClass * ini)
 	}
 	hex[0x40] = '\0';
 	char line[0x200];
-	// The original's sprintf runs past the line for weights printed longer
-	// than the buffer allows; here the line is cut at its end.
+	// The executable's sprintf runs past the line for weights printed
+	// longer than the buffer allows.
 	FPU::Nearest const nearest; // the C runtime's float printing
-	std::snprintf(line, sizeof(line), "%s,%s,%s,%d,%d,%s,%s,%lf,%lf,%lf,%d,%d,%d,%d,%s,%d,%d,%d", // 0x818174
-		Name, team1, house, TechLevel, ConditionType, object, hex,
-		Weight_Current, Weight_Minimum, Weight_Maximum,
-		IsForSkirmish ? 1 : 0, 0, SideIndex, IsForBaseDefense ? 1 : 0, team2,
-		Enabled_Easy ? 1 : 0, Enabled_Normal ? 1 : 0, Enabled_Hard ? 1 : 0);
+	if constexpr (Fixes::Enabled) {
+		// FIX AITriggerSaveLineBound: the executable sprintf's the line
+		// unbounded into its 512-byte stack buffer (huge weights print
+		// past it); this cuts the line at the buffer's end.
+		std::snprintf(line, sizeof(line), "%s,%s,%s,%d,%d,%s,%s,%lf,%lf,%lf,%d,%d,%d,%d,%s,%d,%d,%d", // 0x818174
+			Name, team1, house, TechLevel, ConditionType, object, hex,
+			Weight_Current, Weight_Minimum, Weight_Maximum,
+			IsForSkirmish ? 1 : 0, 0, SideIndex, IsForBaseDefense ? 1 : 0, team2,
+			Enabled_Easy ? 1 : 0, Enabled_Normal ? 1 : 0, Enabled_Hard ? 1 : 0);
+	} else {
+		std::sprintf(line, "%s,%s,%s,%d,%d,%s,%s,%lf,%lf,%lf,%d,%d,%d,%d,%s,%d,%d,%d", // 0x7C8EF4, 0x818174
+			Name, team1, house, TechLevel, ConditionType, object, hex,
+			Weight_Current, Weight_Minimum, Weight_Maximum,
+			IsForSkirmish ? 1 : 0, 0, SideIndex, IsForBaseDefense ? 1 : 0, team2,
+			Enabled_Easy ? 1 : 0, Enabled_Normal ? 1 : 0, Enabled_Hard ? 1 : 0);
+	}
 	return ini->WriteString("AITriggerTypes", ID, line); // 0x528660
 }
 

@@ -3353,10 +3353,31 @@ int CellClass::GetCliffDirection(CoordStruct const * from) const
 	int const dx = MapCoords.X - origin.X;
 	int const dy = MapCoords.Y - origin.Y;
 	// The nine words at 0x81CD4C; the code indexes from the middle one
-	// (0x81CD5C) with 3 dy + dx.
-	static int const directions[9] = {7, 0, 1, 6, -1, 2, 5, 4, 3};
+	// (0x81CD5C) with 3 dy + dx, unchecked: a step of more than a cell
+	// reads the words around them, kept here as one block (.data the game
+	// never writes): the eight neighbour steps at 0x81CCE8, the ore frames
+	// at 0x81CD28, the directions, then CellClass's run-time type
+	// descriptor at 0x81CD70 (its vtable 0x7F9594, a zero word and
+	// ".?AVCellClass@@"). Past the block the read goes on into what
+	// follows (C++ cannot reproduce it).
+	static int const words[40] = {
+		-1, -1, 0, -1, 1, -1, -1, 0, 1, 0, -1, 1, 0, 1, 1, 1, // 0x81CCE8
+		0, 1, 3, 4, 6, 7, 8, 10, 11,                         // 0x81CD28
+		7, 0, 1, 6, -1, 2, 5, 4, 3,                          // 0x81CD4C
+		0x007F9594, 0, 0x56413F2E, 0x6C6C6543, 0x73616C43, 0x00404073, // 0x81CD70
+	};
+	int const * const directions = &words[29]; // 0x81CD5C
 	int const index = dy * 3 + dx;
-	int const direction = index >= -4 && index <= 4 ? directions[index + 4] : -1;
+	int direction = 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX CellCliffDirectionBound: the executable reads the direction
+		// table with 3 dy + dx unchecked, past it for a step of more than
+		// a cell (the words next to it: other tables, then a type
+		// descriptor); this answers -1 (no turn) then.
+		direction = index >= -4 && index <= 4 ? directions[index] : -1;
+	} else {
+		direction = directions[index]; // unbounded
+	}
 	if (dx == 0 || dy == 0) {
 		return direction;
 	}

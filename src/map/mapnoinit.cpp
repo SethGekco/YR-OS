@@ -1,6 +1,7 @@
 #include "map/mapclass.h"
 
 #include "cell/cellclass.h"
+#include "runtime/fixes.h"
 
 #include <new>
 
@@ -9,14 +10,19 @@
 namespace {
 
 // A vector member made anew in place by its (0, null) constructor: no
-// storage, no items, a step of 10. The executable runs the constructor
-// over the words the saved image left (a pointer of the saving process),
-// so the storage the vector had before the read is never freed; here the
-// live storage is freed first (Clear, slot 3), the rest as the executable.
+// storage, no items, a step of 10. The constructor runs over the words the
+// vector holds, so the storage it had before the read is dropped, not
+// freed.
 template<class T>
 void RemakeEmpty(DynamicVectorClass<T> & vector)
 {
-	vector.Clear();
+	if constexpr (Fixes::Enabled) {
+		// FIX MapLoadVectorLeak: the executable runs the vector's
+		// constructor over the words it holds, so the storage it had
+		// before the read is never freed (lost on each load); this frees
+		// it first (Clear, slot 3).
+		vector.Clear();
+	}
 	new (&vector) DynamicVectorClass<T>(0, nullptr);
 }
 

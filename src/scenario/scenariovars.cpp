@@ -72,24 +72,32 @@ bool ScenarioClass::ReadVariableNames(INIClass & ini)
 		char value[0x80];
 		ini.ReadString(section, key, nullptr, value, sizeof value); // 0x528A10
 		char const * name = std::strtok(value, ","); // 0x7C9CC2; 0x817F70
-		// Guards: the original indexes the array with the key's number
-		// unchecked, copies the name with strcpy (a name of 40 bytes or
-		// more runs over the value and the next entries) and takes the
-		// length of a missing name (an empty value) through a null
-		// pointer. Here an index outside 0..99 skips the entry, the name
-		// is cut to 39 characters and a missing one is empty.
-		if (index < 0 || index >= LocalVariableCount) {
-			continue;
+		// As in the original: the array is indexed with the key's number
+		// unchecked, the name copied with strcpy (a name of 40 bytes or
+		// more runs over the value and the next entries) and the length of
+		// a missing name (an empty value) taken through a null pointer.
+		ScenarioVariable * const variables = LocalVariables; // +0x248A
+		if constexpr (Fixes::Enabled) {
+			// FIX LocalVariableNameGuards: the executable writes the entry
+			// of a key outside 0 .. 99 past the local variables, copies a
+			// name of 40 bytes or more over the value and the next entries
+			// and reads a missing name through null (a fault); this skips
+			// the entry, cuts the name to 39 characters and takes a missing
+			// one as empty.
+			if (index < 0 || index >= LocalVariableCount) {
+				continue;
+			}
+			if (name == nullptr) {
+				name = "";
+			}
+			std::strncpy(variables[index].Name, name, sizeof variables[index].Name - 1);
+			variables[index].Name[sizeof variables[index].Name - 1] = '\0';
+		} else {
+			std::strcpy(variables[index].Name, name); // repne scasb, rep movs: unchecked
 		}
-		ScenarioVariable & variable = LocalVariables[index];
-		if (name == nullptr) {
-			name = "";
-		}
-		std::strncpy(variable.Name, name, sizeof variable.Name - 1);
-		variable.Name[sizeof variable.Name - 1] = '\0';
 		char const * const flag = std::strtok(nullptr, ",");
 		if (flag != nullptr) {
-			variable.Value = std::atoi(flag) != 0; // +0x24B2
+			variables[index].Value = std::atoi(flag) != 0; // +0x24B2
 		}
 	}
 	return true;

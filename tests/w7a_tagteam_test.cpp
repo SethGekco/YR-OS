@@ -22,6 +22,7 @@
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "team/teamclass.h"
 #include "team/teamtypeclass.h"
@@ -418,12 +419,15 @@ void TestTagDestructor(World & w)
 	Check("allow win: no block to take, the timer still starts", w.Winner.AllowWinBlocks == 0
 		&& w.Winner.BorrowedTime.StartTime == 950 && w.Winner.BorrowedTime.TimeLeft == 60);
 
-	// A country no house is of.
+	// A country no house is of (the executable writes through the null
+	// house it finds, a fault).
 	reset(2);
-	w.WinTrigger.House = &w.Stranger;
-	kill(new TagClass(&w.Win));
-	Check("allow win: no house of that country", untouched(w.Winner, 2) && untouched(w.First, 4));
-	w.WinTrigger.House = &w.Country;
+	if constexpr (Fixes::Enabled) {
+		w.WinTrigger.House = &w.Stranger;
+		kill(new TagClass(&w.Win));
+		Check("allow win: no house of that country (fix)", untouched(w.Winner, 2) && untouched(w.First, 4));
+		w.WinTrigger.House = &w.Country;
+	}
 
 	Game::ScenarioStarted = false;
 	kill(new TagClass(&w.Win));

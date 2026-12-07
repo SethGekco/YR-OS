@@ -7,6 +7,7 @@
 #include "drawing/drawing.h"
 #include "file/filesystem.h"
 #include "graphics/shpstruct.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "sidebar/sidebarclass.h"
 #include "tactical/tacticalclass.h"
@@ -24,11 +25,17 @@ namespace {
 // The sidebar's width: read-only data at 0x7F5BF8.
 constexpr int SidebarWidth = 0xA8;
 
-// A shape's size, (0, 0) without one (read unchecked in the original).
+// A shape's size, read unchecked as in the original (a fault without a
+// shape).
 Point2D ShapeSize(SHPStruct const * shape)
 {
-	if (shape == nullptr) {
-		return Point2D{0, 0};
+	if constexpr (Fixes::Enabled) {
+		// FIX RadarButtonNoShape: the executable reads the size of a
+		// button shape whose file is missing (null): a fault; this gives
+		// 0 x 0.
+		if (shape == nullptr) {
+			return Point2D{0, 0};
+		}
 	}
 	return Point2D{shape->Width, shape->Height}; // +0x02, +0x04
 }

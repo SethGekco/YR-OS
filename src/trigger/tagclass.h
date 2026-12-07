@@ -99,8 +99,9 @@ public:
 	// dereferenced without a null check, as in the original.
 	bool IsOnlyInstanceOfType() const;
 
-	// Pushes `trigger` in front of the chain (the original writes through a
-	// null trigger; here it is ignored).
+	// Pushes `trigger` in front of the chain. Modelling: the executable
+	// writes through a null trigger, but nothing in it calls this, so no
+	// mod reaches the null; here it is ignored.
 	void AddTrigger(TriggerClass * trigger);
 
 	// Unlinks `trigger` from the chain; false when absent or null.
@@ -141,9 +142,9 @@ public:
 	bool HasAllowWinAction() const;
 
 	// Tells the first trigger's chain that global (local) variable
-	// `variable` changed (TriggerClass::NotifyGlobalChanged). The original
-	// calls through a null first trigger; here a tag without one does
-	// nothing.
+	// `variable` changed (TriggerClass::NotifyGlobalChanged). The
+	// executable passes a null first trigger on, and the chain walk there
+	// stops at once; here the null is tested first, with the same result.
 	void GlobalChanged(int variable);
 	void LocalChanged(int variable);
 

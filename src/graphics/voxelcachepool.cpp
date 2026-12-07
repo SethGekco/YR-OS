@@ -5,6 +5,7 @@
 #include "graphics/surface.h"
 #include "graphics/voxelcachestruct.h"
 #include "graphics/voxeldraw.h"
+#include "runtime/fixes.h"
 #include "types/objecttypeclass.h"
 
 #include <cstddef>
@@ -60,10 +61,14 @@ unsigned char * VoxelCachePool::Take(int count)
 
 namespace {
 
-// The packed row before it is copied into the pool (0xB0BDD0 in the
-// executable, 256 bytes, which a row packing to more than that overruns:
-// a row of single zeros between other bytes packs to half as much again
-// as its width). Here it grows to the most a row can pack to.
+// The packed row before it is copied into the pool: 256 bytes at
+// 0xB0BDD0, which a row packing to more than that overruns (a row of
+// single zeros between other bytes packs to half as much again as its
+// width) into the globals after it.
+unsigned char PackedRow[0x100]; // 0xB0BDD0
+
+// The buffer the VoxelCacheRowBound fix packs each row into: it grows to
+// the most a row can pack to.
 std::vector<unsigned char> & RowBuffer()
 {
 	static std::vector<unsigned char> buffer;
@@ -108,12 +113,21 @@ VoxelCacheStruct * VoxelCachePool::Store(Surface * surface, RectangleStruct cons
 		surface->Unlock(); // slot 24
 		return nullptr;
 	}
-	std::vector<unsigned char> & packed = RowBuffer();
 	std::vector<unsigned char> line;
 	for (int i = 0; i < rect.Height; ++i) {
 		int const width = rect.Width;
-		if (packed.size() < static_cast<std::size_t>(2 * width + 4)) {
-			packed.resize(static_cast<std::size_t>(2 * width + 4));
+		unsigned char * packed = PackedRow;
+		if constexpr (Fixes::Enabled) {
+			// FIX VoxelCacheRowBound: the executable packs each row into
+			// its 256-byte buffer unbounded (a row packing to more, as a
+			// wide row of single zeros between other bytes does, writes
+			// over the globals after it); this packs into a buffer that
+			// grows to the most a row can pack to.
+			std::vector<unsigned char> & grown = RowBuffer();
+			if (grown.size() < static_cast<std::size_t>(2 * width + 4)) {
+				grown.resize(static_cast<std::size_t>(2 * width + 4));
+			}
+			packed = grown.data();
 		}
 		// ZeroRun::Encode may read the byte after the row: the next one of
 		// the surface's memory, which is its own unless this is the last
@@ -127,13 +141,13 @@ VoxelCacheStruct * VoxelCachePool::Store(Surface * surface, RectangleStruct cons
 			line.push_back(0);
 			source = line.data();
 		}
-		int const length = ZeroRun::EncodeLine(source, packed.data(), width); // 0x661590
+		int const length = ZeroRun::EncodeLine(source, packed, width); // 0x661590
 		unsigned char * const to = Take(length);
 		if (to == nullptr) {
 			surface->Unlock();
 			return nullptr;
 		}
-		std::memcpy(to, packed.data(), static_cast<std::size_t>(length));
+		std::memcpy(to, packed, static_cast<std::size_t>(length));
 		row += surface->GetPitch();
 	}
 	surface->Unlock();

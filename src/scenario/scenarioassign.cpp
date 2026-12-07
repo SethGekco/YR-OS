@@ -144,13 +144,24 @@ void ScenarioClass::AssignHouses()
 		Set_Plain_Name(house, "Computer"); // 0x824FD8
 		WideChar const * const text = StringTable::LoadString("TXT_COMPUTER", nullptr, "D:\\ra2mdpost\\Scenario.CPP",
 			0xFC0); // 0x734E60; 0x824FC8, 0x83D838
-		// wcscpy (0x7CA489) into UIName: unbounded in the original (the
-		// table's texts are short); bounded to the 21 characters here.
-		int i = 0;
-		for (; i < 20 && text[i] != 0; ++i) {
-			house->UIName[i] = text[i]; // +0x1602A
+		// wcscpy (0x7CA489) into UIName, unbounded as in the original: a
+		// text over 20 characters copies on into ColorSchemeIndex and what
+		// follows.
+		if constexpr (Fixes::Enabled) {
+			// FIX AssignComputerNameUnbounded: the executable copies the
+			// text unbounded, past the 21 units into ColorSchemeIndex and
+			// what follows; this copies at most 20 characters and the
+			// terminator.
+			int i = 0;
+			for (; i < 20 && text[i] != 0; ++i) {
+				house->UIName[i] = text[i]; // +0x1602A
+			}
+			house->UIName[i] = 0;
+		} else {
+			WideChar * const target = house->UIName; // +0x1602A
+			for (int i = 0; (target[i] = text[i]) != 0; ++i) {
+			}
 		}
-		house->UIName[i] = 0;
 		if (session.GameMode != static_cast<int>(GameMode::Campaign)) { // 0xA8B238
 			house->IQLevel2 = RulesClass::Instance->MaxIQLevels; // +0x24C; 0x8871E0 +0x1434
 		}

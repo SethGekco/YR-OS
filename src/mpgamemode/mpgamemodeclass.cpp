@@ -612,15 +612,22 @@ bool MPGameModeClass::StartingPositionsToHouseBaseCells(char unused)
 		if (point == -2) {
 			continue;
 		}
-		// Both indexings are unchecked in the executable; a start point
-		// outside the cells or outside the 16 entries is skipped for that
-		// part here.
-		if (point >= 0 && point < cells.Count) {
-			house->SetBaseSpawnCell(cells.Items[point]);
+		if constexpr (Fixes::Enabled) {
+			// FIX StartPointIndexBound: the executable indexes the starting
+			// cells and the 16 HouseIndices with the start point unchecked
+			// (a read past the list, a write past the array into the
+			// scenario's next fields); this skips each part for a point
+			// outside them.
+			if (point >= 0 && point < cells.Count) {
+				house->SetBaseSpawnCell(cells.Items[point]);
+			}
+			if (point >= 0 && point < 16) {
+				ScenarioClass::Instance->HouseIndices[point] = i; // +0x1180
+			}
+			continue;
 		}
-		if (point >= 0 && point < 16) {
-			ScenarioClass::Instance->HouseIndices[point] = i; // +0x1180
-		}
+		house->SetBaseSpawnCell(cells.Items[point]); // unchecked
+		ScenarioClass::Instance->HouseIndices[point] = i; // +0x1180, unchecked
 	}
 	return true;
 }
@@ -650,11 +657,16 @@ bool MPGameModeClass::StartingPositionsToHouseBaseCells2(bool arg)
 			}
 		}
 		if (found) {
-			// Unchecked in the executable; a point past the cells leaves
-			// the spawn cell alone here.
-			if (point < cells.Count) {
-				house->SetBaseSpawnCell(cells.Items[point]);
+			if constexpr (Fixes::Enabled) {
+				// FIX StartPointCellBound: the executable reads the starting
+				// cell of the recorded point unchecked (past the list for a
+				// map with fewer cells than points); this leaves the spawn
+				// cell alone then.
+				if (point >= cells.Count) {
+					continue;
+				}
 			}
+			house->SetBaseSpawnCell(cells.Items[point]); // unchecked
 		} else {
 			// (The compiled-out debug print 0x4068E0, "Assigning Starting
 			// Points for house %d (%s)".) The executable's result buffer is

@@ -50,6 +50,7 @@
 #include "housetype/housetypeclass.h"
 #include "locomotion/locomotionclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "super/lightningstorm.h"
 #include "team/scriptclass.h"
@@ -300,14 +301,16 @@ void TestCarryingAircraft()
 	carrier->Passengers = 3;
 	TaskForceClass force;
 	force.CountEntries = 3;
-	force.Entries[0] = TaskForceEntryStruct{1, nullptr};
+	// An entry without a type is asked its kind through null in the
+	// executable (a fault): only with the fixes; a vehicle otherwise.
+	force.Entries[0] = TaskForceEntryStruct{1, Fixes::Enabled ? nullptr : fx->transportType};
 	force.Entries[1] = TaskForceEntryStruct{1, plane};
 	force.Entries[2] = TaskForceEntryStruct{1, fx->transportType};
 	TeamTypeClass type;
 	type.TaskForce = &force;
 	TeamClass team;
 	team.Type = &type;
-	Check("carrier: no type, an aircraft without room, a vehicle with room: no", !team.HasCarryingAircraftType());
+	Check("carrier: no type (fix), an aircraft without room, a vehicle with room: no", !team.HasCarryingAircraftType());
 	force.Entries[3] = TaskForceEntryStruct{1, carrier};
 	Check("carrier: an entry past the count is not read", !team.HasCarryingAircraftType());
 	force.CountEntries = 4;
@@ -914,10 +917,14 @@ void TestStructureSteps()
 		team.StepCompleted = false;
 		team.Step_AttackEnemyStructure(&node, false);
 		Check("attack structure: not the first pass: no search, done", team.QueuedFocus == nullptr && team.StepCompleted);
-		team.StepCompleted = false;
-		node.Argument = (1 << 16) | 2;
-		team.Step_AttackEnemyStructure(&node, true);
-		Check("attack structure: a type past the array: none", team.QueuedFocus == nullptr && team.StepCompleted);
+		// A type past the array: the executable reads a stale word there,
+		// so only with the fixes.
+		if constexpr (Fixes::Enabled) {
+			team.StepCompleted = false;
+			node.Argument = (1 << 16) | 2;
+			team.Step_AttackEnemyStructure(&node, true);
+			Check("attack structure: a type past the array: none (fix)", team.QueuedFocus == nullptr && team.StepCompleted);
+		}
 		Unlink(team);
 	}
 
@@ -1067,11 +1074,14 @@ void TestMoveToWaypoint()
 		&& team.IsLeavingMap);
 	team.IsLeavingMap = false;
 
-	// Without members the waypoint's cell stays.
+	// Without members the waypoint's cell stays (the executable asks the
+	// null leader, a fault).
 	Unlink(team);
-	node.Argument = 3;
-	team.Step_MoveToWaypoint(&node, true);
-	Check("waypoint without members: the cell", team.QueuedFocus == &world.At(6, 6));
+	if constexpr (Fixes::Enabled) {
+		node.Argument = 3;
+		team.Step_MoveToWaypoint(&node, true);
+		Check("waypoint without members: the cell (fix)", team.QueuedFocus == &world.At(6, 6));
+	}
 	team.AssignMissionTarget(nullptr);
 	world.Reset();
 }

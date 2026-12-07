@@ -39,6 +39,7 @@
 #include "graphics/surface.h"
 #include "graphics/xlatblitters.h"
 #include "lighting/alphalightingremapclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -787,28 +788,31 @@ void TestCreateFromFile()
 	delete palette;
 	Check("file: unlisted", ConvertClass::Array.Count == listed);
 
-	{
-		// A file of ten bytes: three colours and one component; the rest
-		// stays black (the executable reads on past the block).
-		Byte const file[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
-		std::FILE * const out = std::fopen(name, "wb");
-		if (out != nullptr) {
-			std::fwrite(file, 1, 10, out);
-			std::fclose(out);
+	if constexpr (Fixes::Enabled) {
+		// A file of ten bytes: three colours and one component; the
+		// executable reads on past the block, FIX PaletteFileShort leaves
+		// the rest black.
+		{
+			Byte const file[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+			std::FILE * const out = std::fopen(name, "wb");
+			if (out != nullptr) {
+				std::fwrite(file, 1, 10, out);
+				std::fclose(out);
+			}
 		}
+		palette = nullptr;
+		convert = nullptr;
+		ConvertClass::CreateFromFile(name, palette, convert);
+		Check("short file: both made (fixed)", palette != nullptr && convert != nullptr);
+		if (palette != nullptr) {
+			Check("short file: what there is (fixed)", palette->Entries[0].R == 4 && palette->Entries[2].B == 36
+				&& palette->Entries[3].R == 40);
+			Check("short file: the rest is black (fixed)", palette->Entries[3].G == 0 && palette->Entries[3].B == 0
+				&& palette->Entries[255].R == 0);
+		}
+		delete convert;
+		delete palette;
 	}
-	palette = nullptr;
-	convert = nullptr;
-	ConvertClass::CreateFromFile(name, palette, convert);
-	Check("short file: both made", palette != nullptr && convert != nullptr);
-	if (palette != nullptr) {
-		Check("short file: what there is", palette->Entries[0].R == 4 && palette->Entries[2].B == 36
-			&& palette->Entries[3].R == 40);
-		Check("short file: the rest is black", palette->Entries[3].G == 0 && palette->Entries[3].B == 0
-			&& palette->Entries[255].R == 0);
-	}
-	delete convert;
-	delete palette;
 	std::remove(name);
 
 	// No such file: neither result is touched.

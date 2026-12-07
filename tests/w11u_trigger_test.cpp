@@ -24,6 +24,7 @@
 #include "ini/iniclass.h"
 #include "object/pointerexpirednotification.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "scenario/scenarioclass.h"
 #include "team/teamtypeclass.h"
@@ -229,11 +230,12 @@ void TestActions()
 		ReadAction(action, line);
 		Check("action line: a short number indexes the team types", action.TeamType == TeamTypeClass::Array.Items[0]);
 	}
-	{
+	if constexpr (Fixes::Enabled) {
+		// The executable reads past the array.
 		TActionClass action;
 		char line[] = "x,4,1,99,0,0,0,0,A";
 		ReadAction(action, line);
-		Check("action line: an index past the array is none", action.TeamType == nullptr);
+		Check("action line: an index past the array is none (fix)", action.TeamType == nullptr);
 	}
 	{
 		TActionClass action;

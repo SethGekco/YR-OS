@@ -51,6 +51,7 @@
 #include "display/displayclass.h"
 #include "game/fpscounter.h"
 #include "game/gameoptionsclass.h"
+#include "graphics/surface.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ionblast/ionblastclass.h"
@@ -58,6 +59,7 @@
 #include "overlay/overlayclass.h"
 #include "platform/com.h"
 #include "particle/particlesystemclass.h"
+#include "radar/radarclass.h"
 #include "radar/radareventclass.h"
 #include "runtime/fixes.h"
 #include "runtime/gamenew.h"
@@ -88,6 +90,7 @@
 
 #include <functional>
 #include <map>
+#include <vector>
 
 using namespace W11x;
 using W10a::LentArray;
@@ -1109,7 +1112,7 @@ void TestTable()
 	(void)b;
 	using T = TActionClass;
 	auto none = std::function<void()>();
-	std::vector<Row> const rows = {
+	std::vector<Row> rows = {
 		{0x01, &T::WinnerIs, 5, none},
 		{0x02, &T::LoserIs, 5, none},
 		{0x03, &T::EnableProductionForHouse, 7, none},
@@ -1272,6 +1275,16 @@ void TestTable()
 		{0x90, &T::SetTintBlue, 7, none},
 		{0x91, &T::JumpCameraHome, 7, none},
 	};
+	// Two kinds run only with the fixes. DeleteTag deletes the stage's one
+	// tag of the type, the last in the list: the executable walks up to
+	// the count read before the deletion and so reaches the deleted tag
+	// again in the list's stale last slot (freed memory, a fault;
+	// DeleteTagLiveCount). ChronoInTeam's vehicle is never put down: the
+	// executable detaches the head of the empty chain of arrivals (through
+	// null, a fault; ChronoInNoneArrived).
+	if constexpr (!Fixes::Enabled) {
+		std::erase_if(rows, [](Row const & row) { return row.Kind == 0x46 || row.Kind == 0x6B; });
+	}
 
 	// What each handler leaves when called by name, and the stage's print
 	// when nothing is done.
@@ -1603,12 +1616,19 @@ int main()
 	static FakeDirectDraw directDraw;
 	Platform::IDirectDraw * const savedDirectDraw = Platform::DirectDraw;
 	Platform::DirectDraw = &directDraw;
+	// The screen drawn by ZoomIn and ZoomOut draws the radar's picture,
+	// which asks the radar's surface unchecked (a fault without one in the
+	// executable, see RadarPictureNoSurface): an empty one is lent.
+	BSurface radarPicture(0, 0);
+	Surface * const savedRadarPicture = RadarClass::Instance.unknown_121C;
+	RadarClass::Instance.unknown_121C = &radarPicture;
 	{
 		Stage theStage;
 		stagePointer = &theStage;
 		TestTable();
 		stagePointer = nullptr;
 	}
+	RadarClass::Instance.unknown_121C = savedRadarPicture;
 	Platform::DirectDraw = savedDirectDraw;
 
 	if (W10a::failures != 0) {

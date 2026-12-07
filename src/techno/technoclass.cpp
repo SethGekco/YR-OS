@@ -1192,15 +1192,22 @@ void TechnoClass::ReleaseLocomotor(bool setTarget)
 			return;
 		}
 		LocomotorTarget->SetDestination(nullptr, true);
-		// The original casts the field by its Foot flag once more and
-		// writes the flag through the result even when that is null (a
-		// write to address 0x6AE, a fault). Here the rest is skipped
-		// then; it cannot happen unless SetDestination changed the field.
+		// The field is cast by its Foot flag once more and the flag written
+		// through the result even when that is null (a write to address
+		// 0x6AE, a fault), as in the original; it cannot be null unless
+		// SetDestination changed the field.
 		FootClass * const foot = LocomotorTarget != nullptr
 			&& (LocomotorTarget->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0
 			? LocomotorTarget : nullptr;
-		if (foot != nullptr) {
-			foot->IsLetGoByLocomotor = true;
+		bool reached = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX ReleaseLocomotorNotFoot: the executable writes
+			// IsLetGoByLocomotor through a failed Foot cast of the field
+			// (address 0x6AE, a fault); this skips the rest then.
+			reached = foot != nullptr;
+		}
+		if (reached) {
+			foot->IsLetGoByLocomotor = true; // +0x6AE, unchecked
 			// The destination is cleared a second time.
 			foot->SetDestination(nullptr, true);
 		}
@@ -3453,9 +3460,16 @@ void TechnoClass::Init()
 	}
 	if (GetWeapon(0)->WeaponType != nullptr && GetWeapon(0)->WeaponType->Warhead->Temporal) { // +0x15A
 		TemporalImUsing = new (std::nothrow) TemporalClass(this); // +0x274
-		// The original writes through the null pointer when the
-		// allocation fails; here nothing is stored then.
-		if (TemporalImUsing != nullptr) {
+		// Written through the null pointer when the allocation fails, as
+		// in the original.
+		bool made = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX TemporalAllocFailed: the executable writes WarpPerStep
+			// through a failed allocation of the temporal (address 0x4C, a
+			// fault); this stores nothing then.
+			made = TemporalImUsing != nullptr;
+		}
+		if (made) {
 			TemporalImUsing->WarpPerStep = GetWeapon(0)->WeaponType->Damage; // +0x4C
 		}
 	}
@@ -3947,19 +3961,29 @@ bool TechnoClass::Limbo()
 // The switch (a byte table at 0x6F4E88 over commands 3..31, then a jump
 // table at 0x6F4E5C) as the cases below; everything else is RadioClass's.
 // The sender is read unchecked by NotifyUnlink when this object is
-// tethered; a null sender faults in the original, here it counts as not
-// tethered. In RequestRepair the parasite's timer gets an uninitialized
-// stack word in its clock slot (+0x04), which carries no data; it is left
-// alone here.
+// tethered; a null sender faults, as in the original. Modelling: in
+// RequestRepair the parasite's timer gets an uninitialized stack word in
+// its clock slot (+0x04), which carries no data and nothing reads; it is
+// left alone here.
 RadioCommand TechnoClass::ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data)
 {
 	switch (static_cast<int>(command)) {
-	case static_cast<int>(RadioCommand::NotifyUnlink):
-		if (IsTether && from != nullptr && from->IsTether) { // +0x418
+	case static_cast<int>(RadioCommand::NotifyUnlink): {
+		bool senderTethered;
+		if constexpr (Fixes::Enabled) {
+			// FIX ReceiveUnlinkNoSender: the executable reads a null
+			// sender's IsTether when this object is tethered (a fault);
+			// this counts it as not tethered.
+			senderTethered = IsTether && from != nullptr && from->IsTether;
+		} else {
+			senderTethered = IsTether && from->IsTether; // +0x418, unchecked
+		}
+		if (senderTethered) {
 			SendCommand(RadioCommand::RequestUntether, from); // slot 158
 		}
 		RadioClass::ReceiveCommand(from, command, data); // 0x65A820; the answer is dropped
 		return RadioCommand::AnswerPositive;
+	}
 
 	case static_cast<int>(RadioCommand::NotifyBeginLoad):
 	case static_cast<int>(RadioCommand::RequestUnload):

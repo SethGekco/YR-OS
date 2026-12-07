@@ -37,6 +37,7 @@ long VeinholeMonsterClass::GetClassID(ClassID * id) const
 #include "game/globals.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "terraintype/terraintypeclass.h"
 
 #include <new>
@@ -715,9 +716,25 @@ void VeinholeMonsterClass::RemoveFrom(CellClass * cell)
 			queue->Nodes[position] = last;
 			queue->SiftDown(position); // 0x5AD870
 		}
-		// The original then checks that every node lies between RMost and
-		// LMost and divides by zero when one does not (an assertion, which
-		// the nodes of the monster's own block always pass); left out.
+		// Then every node 1 .. Count is checked against RMost and LMost
+		// (compared unsigned), and one outside divides by zero (an
+		// assertion). The inserts keep the two around every node they
+		// store, but a load leaves the constructor's null and -1 in them
+		// with the saved nodes in the heap, so no node passes.
+		if constexpr (!Fixes::Enabled) {
+			// FIX VeinholeQueueAssert: the executable divides by zero at a
+			// removal after a load while a saved node is still in the heap
+			// (a fault); this leaves the check out.
+			int const nodes = queue->Count;                                               // read once
+			std::uintptr_t const lowest = reinterpret_cast<std::uintptr_t>(queue->RMost); // +0x10, read once
+			for (int k = 1; k <= nodes; ++k) {
+				std::uintptr_t const at = reinterpret_cast<std::uintptr_t>(queue->Nodes[k]);
+				if (at < lowest || at > reinterpret_cast<std::uintptr_t>(queue->LMost)) { // +0x0C
+					int volatile zero = 0;
+					zero = 1 / zero; // idiv
+				}
+			}
+		}
 	}
 	int const overlay = cell->OverlayTypeIndex;
 	int const index = ToSurfaceIndex(cell->MapCoords);
@@ -1426,10 +1443,13 @@ bool VeinholeMonsterClass::LoadVector(IStream * stream)
 		if (Failed(stream->Read(image, sizeof(image), nullptr))) {
 			return false;
 		}
-		if (storage == nullptr) {
-			// The original goes on through the null block (and faults at
-			// the next field it reads); here the load stops.
-			return false;
+		if constexpr (Fixes::Enabled) {
+			// FIX VeinholeLoadAllocFailed: the executable reads the image
+			// into the null block it could not get (a fault); this stops
+			// the load.
+			if (storage == nullptr) {
+				return false;
+			}
 		}
 		// The loading constructor (0x74C420) runs over the image, so its
 		// stores win: VeinTimer starts now with nothing left, and the
@@ -1447,30 +1467,38 @@ bool VeinholeMonsterClass::LoadVector(IStream * stream)
 			return false;
 		}
 		PriorityQueueClass * const queue = monster->Queue; // +0xB0
-		// (The original reads Count and Capacity into the heap without
-		// testing it; a missing heap reads into locals here.)
+		// FIX VeinholeLoadHeapNotMade: the executable reads Count and
+		// Capacity into the heap, and the entries into its block, without
+		// testing either, so a heap or block the loading constructor could
+		// not get is written through null (a fault); this reads them into
+		// locals and drops the entries.
+		bool const heapMade = !Fixes::Enabled || queue != nullptr;
 		int heapCount = 0;
 		int heapCapacity = 0;
-		if (Failed(ReadWord(stream, queue != nullptr ? queue->Count : heapCount))) {
+		if (Failed(ReadWord(stream, heapMade ? queue->Count : heapCount))) {
 			return false;
 		}
-		int & capacity = queue != nullptr ? queue->Capacity : heapCapacity;
+		int & capacity = heapMade ? queue->Capacity : heapCapacity;
 		if (Failed(ReadWord(stream, capacity))) {
 			return false;
 		}
+		bool const blockMade = !Fixes::Enabled || (queue != nullptr && queue->Nodes != nullptr);
 		// Entries 0 .. Capacity - 1 (the capacity read again every step),
-		// each the node at the index read. An index outside the new block
-		// (an entry that was empty when saved: entry 0 and those above
-		// Count) makes an address that is never read in the original; such
-		// an entry is null here. Entries past the heap's block (a saved
-		// Capacity above [General] MaxVeinholeGrowth now) would be written
-		// past it; they are skipped here.
+		// each the node at the index read. Modelling: an index outside the
+		// new block (an entry that was empty when saved: entry 0 and those
+		// above Count) makes an address the executable never reads, and a
+		// later save writes it back as an index made from heap addresses
+		// either way; such an entry is null here. Entries past the heap's
+		// block (a saved Capacity above [General] MaxVeinholeGrowth now)
+		// would be written past it into whatever the executable's heap
+		// holds there, which this host's heap does not lay out alike; they
+		// are skipped here.
 		for (int k = 0; k < capacity; ++k) {
 			int index = 0;
 			if (Failed(ReadWord(stream, index))) {
 				return false;
 			}
-			if (queue != nullptr && queue->Nodes != nullptr && k <= growth) {
+			if (blockMade && k <= growth) {
 				queue->Nodes[k] = nodes != nullptr && index >= 0 && index < growth ? &nodes[index] : nullptr;
 			}
 		}

@@ -1,6 +1,9 @@
 #include "graphics/zbuffer.h"
 
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
+
+#include <new>
 
 // 0x887644
 ZBuffer * ZBuffer::Instance = nullptr;
@@ -12,8 +15,17 @@ ZBuffer::ZBuffer(RectangleStruct bounds)
 	Bounds = bounds;
 	Width = bounds.Width;
 	BufferSize = bounds.Height * bounds.Width * 2;
-	// BSurface's constructor, inline in the original.
-	this->Surface = new BSurface(Width, Height);
+	// BSurface's constructor, inline in the original, after operator new;
+	// a failed allocation (null) is filled through below (a fault).
+	this->Surface = new (std::nothrow) BSurface(Width, Height);
+	if constexpr (Fixes::Enabled) {
+		// FIX ZBufferSurfaceNoMemory: the executable fills, locks and
+		// unlocks the null answer of a failed surface allocation (a
+		// fault); this leaves the buffer without a surface.
+		if (this->Surface == nullptr) {
+			return;
+		}
+	}
 	RectangleStruct const whole(0, 0, Width, Height);
 	this->Surface->FillRect(whole, 0xFFFF); // slot 5
 	BufferHead = this->Surface->Lock(0, 0); // slot 23

@@ -11,6 +11,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
@@ -22,7 +23,8 @@
 namespace {
 
 // The three tables of the original's frame, 100 entries each (one per
-// unit type index).
+// unit type index), one after another: the counts, the earliest frames,
+// the list.
 constexpr int TableSize = 100;
 
 // The part the three production picks share instruction for instruction
@@ -51,13 +53,37 @@ void PickForTeams(HouseClass & house, AbstractType kind, DynamicVectorClass<Obje
 	RulesClass const & rules = *RulesClass::Instance; // 0x8871E0
 
 	// The original's tables have 100 entries and are indexed unchecked: a
-	// type at index 100 or above would be counted into the next table (and
-	// further up, the frame). Here such a type is not counted.
-	int wantedBy[TableSize] = {};
-	int earliest[TableSize];
-	for (int & frame : earliest) {
-		frame = 0x7FFFFFFF;
+	// type at index 100 or above is counted into the next table (the count
+	// of type 100 is the earliest frame of type 0, the earliest frame of
+	// type 100 the list's first entry), and the types are read back the
+	// same way (a type at 100 to 199 reads an earliest frame as its count,
+	// 0x7FFFFFFF when no team wants that type: listed as the most wanted).
+	// Modelling: past the three tables, at the frame's return address and
+	// on, nothing is written and 0 is read (C++ cannot reproduce the
+	// frame); the list starts as zeros (stack words the executable leaves
+	// as they were).
+	int frame[3 * TableSize] = {};
+	int * const wantedBy = frame;
+	int * const earliest = frame + TableSize;
+	int * const list = frame + 2 * TableSize;
+	for (int i = 0; i < TableSize; ++i) {
+		earliest[i] = 0x7FFFFFFF;
 	}
+	// Entry `index` of `table` in the frame; null past it.
+	auto at = [&frame](int * table, long long index) -> int * {
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseTeamPickTableBound: the executable indexes its three
+			// tables of 100 entries by type index unchecked (a type at 100
+			// or above is counted into the next table, read back as wanted
+			// 0x7FFFFFFF and listed, and further up writes over the frame's
+			// return address); this counts no such type.
+			if (index < 0 || index >= TableSize) {
+				return nullptr;
+			}
+		}
+		long long const place = (table - frame) + index;
+		return place >= 0 && place < 3 * TableSize ? frame + place : nullptr;
+	};
 	for (int t = 0; t < TeamClass::Array.Count; ++t) { // 0x8B40EC, 0x8B40F8
 		TeamClass const * const team = TeamClass::Array.Items[t];
 		if (team == nullptr) {
@@ -77,12 +103,11 @@ void PickForTeams(HouseClass & house, AbstractType kind, DynamicVectorClass<Obje
 				continue;
 			}
 			int const index = static_cast<Type *>(type)->ArrayIndex; // +0xDF8
-			if (index < 0 || index >= TableSize) {
-				continue;
+			if (int * const count = at(wantedBy, index)) {
+				++*count;
 			}
-			++wantedBy[index];
-			if (created < earliest[index]) {
-				earliest[index] = created;
+			if (int * const first = at(earliest, index); first != nullptr && created < *first) {
+				*first = created;
 			}
 		}
 	}
@@ -92,21 +117,22 @@ void PickForTeams(HouseClass & house, AbstractType kind, DynamicVectorClass<Obje
 			continue;
 		}
 		int const index = object->Type->ArrayIndex; // +0x6C4 (unit, aircraft) or +0x6C0 (infantry); +0xDF8
-		if (index < 0 || index >= TableSize || wantedBy[index] <= 0) {
+		int * const count = at(wantedBy, index);
+		if (count == nullptr || *count <= 0) {
 			continue;
 		}
 		if (object->CanBeRecruited(&house)) { // 0x4DA230
-			--wantedBy[index];
+			--*count;
 		}
 	}
 
-	int list[TableSize];
 	int listed = 0;
 	int listWanted = -1;
 	int earliestType = -1;
 	int earliestFrame = 0x7FFFFFFF;
 	for (int i = 0; i < types.Count; ++i) {
-		int const wanted = i < TableSize ? wantedBy[i] : 0;
+		int const * const count = at(wantedBy, i);
+		int const wanted = count != nullptr ? *count : 0;
 		if (wanted <= 0) {
 			continue;
 		}
@@ -122,9 +148,14 @@ void PickForTeams(HouseClass & house, AbstractType kind, DynamicVectorClass<Obje
 			listWanted = wanted;
 			listed = 0;
 		}
-		list[listed++] = i;
-		if (earliestType == -1 || earliest[i] < earliestFrame) {
-			earliestFrame = earliest[i];
+		if (int * const entry = at(list, listed)) {
+			*entry = i;
+		}
+		++listed;
+		int const * const first = at(earliest, i);
+		int const frameOfType = first != nullptr ? *first : 0;
+		if (earliestType == -1 || frameOfType < earliestFrame) {
+			earliestFrame = frameOfType;
 			earliestType = i;
 		}
 	}
@@ -141,7 +172,8 @@ void PickForTeams(HouseClass & house, AbstractType kind, DynamicVectorClass<Obje
 		return;
 	}
 	if (listed != 0) {
-		producing = list[random.RandomRanged(0, listed - 1)];
+		int const * const entry = at(list, random.RandomRanged(0, listed - 1));
+		producing = entry != nullptr ? *entry : 0;
 	}
 }
 

@@ -7,6 +7,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "scenario/scenarioclass.h"
@@ -14,6 +15,7 @@
 #include "trigger/tagclass.h"
 #include "trigger/tagtypeclass.h"
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -30,10 +32,17 @@ char * Next_Token()
 }
 
 // atoi (0x7C9BFD) of a token the executable passes unchecked: a line too
-// short for it faults there; here a missing token reads as 0.
+// short for it hands atoi a null and faults.
 int Number(char const * token)
 {
-	return token != nullptr ? std::atoi(token) : 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX BuildingINIMissingToken: the executable hands atoi the null of a
+		// missing token (a fault); this reads it as 0.
+		if (token == nullptr) {
+			return 0;
+		}
+	}
+	return std::atoi(token);
 }
 
 // The turret picture's frame for each of the 32 facings: the table at
@@ -49,18 +58,39 @@ int const TurretFrames[32] = {
 void BuildingClass::ReadINI(CCINIClass * ini)
 {
 	ini->Reset(); // 0x526B00
+	// The frame as the executable lays it out in the loop (from ESP +
+	// 0x44): the three upgrade indices, the building's coordinates, the
+	// coordinates the last upgrade was put down at, then the line's text.
+	// An upgrade count above 3 reads the words after the indices as more
+	// indices. Modelling: the two coordinates start at zero (stack words
+	// the executable never set before the first line that reaches them).
+	struct Frame {
+		int Upgrades[3];           // +0x44
+		CoordStruct Coords;        // +0x50
+		CoordStruct UpgradeCoords; // +0x5C
+		char Line[0x80];           // +0x68
+	} frame{};
+	static_assert(offsetof(Frame, Coords) == 0x0C && offsetof(Frame, UpgradeCoords) == 0x18
+		&& offsetof(Frame, Line) == 0x24);
 	// Quirk kept: the three upgrade indices start at -1 once, before the
 	// first line; a line without an upgrade name keeps the index the
 	// line before left there.
-	int upgrades[3] = {-1, -1, -1};
+	int * const upgrades = frame.Upgrades;
+	upgrades[0] = upgrades[1] = upgrades[2] = -1;
 	int const count = ini->GetKeyCount(Section); // 0x526960
 	for (int line = 0; line < count; ++line) {
-		char buffer[0x80];
-		ini->ReadString(Section, ini->GetKeyName(Section, line), nullptr, buffer, sizeof(buffer)); // 0x526CC0; 0x528A10
+		char * const buffer = frame.Line;
+		ini->ReadString(Section, ini->GetKeyName(Section, line), nullptr, buffer, sizeof(frame.Line)); // 0x526CC0; 0x528A10
 		char const * const houseName = std::strtok(buffer, ",");
-		// The executable looks a null name (an empty line) up and faults;
-		// such a line is skipped here.
-		int const houseIndex = houseName != nullptr ? HouseClass::FindIndexByName(houseName) : -1; // 0x50C170
+		// The executable looks a null name (an empty line) up and faults.
+		if constexpr (Fixes::Enabled) {
+			// FIX BuildingINIEmptyLine: the executable compares a null house
+			// name (a line with no token) and faults; this skips the line.
+			if (houseName == nullptr) {
+				continue;
+			}
+		}
+		int const houseIndex = HouseClass::FindIndexByName(houseName); // 0x50C170
 		if (houseIndex == -1) {
 			continue;
 		}
@@ -110,9 +140,9 @@ void BuildingClass::ReadINI(CCINIClass * ini)
 		if (char const * const token = Next_Token(); token != nullptr) {
 			spotlight = std::atoi(token);
 		}
-		for (int & upgrade : upgrades) {
+		for (int i = 0; i < 3; ++i) {
 			if (char const * const token = Next_Token(); token != nullptr) {
-				upgrade = BuildingTypeClass::FindIndex(token);
+				upgrades[i] = BuildingTypeClass::FindIndex(token);
 			}
 		}
 		bool repairable = false; // AI_REPAIRABLE
@@ -152,8 +182,9 @@ void BuildingClass::ReadINI(CCINIClass * ini)
 			building->Health = type->Strength;
 		}
 		building->EstimatedHealth = building->Health; // +0x70
-		CoordStruct const coords{cell.X * 256 + 0x80, cell.Y * 256 + 0x80, 0};
-		if (!building->Unlimbo(coords, static_cast<DirType>(facing))) { // slot 54
+		frame.Coords = CoordStruct{cell.X * 256 + 0x80, cell.Y * 256 + 0x80, 0};
+		CoordStruct const coords = frame.Coords;
+		if (!building->Unlimbo(frame.Coords, static_cast<DirType>(facing))) { // slot 54
 			delete building; // slot 8 with 1
 			continue;
 		}
@@ -171,20 +202,36 @@ void BuildingClass::ReadINI(CCINIClass * ini)
 		}
 		// Each upgrade the count asks for, at the same place and facing;
 		// one that does not go down is left in limbo (not deleted). The
-		// executable takes `upgradeCount` indices from the three on the
-		// stack and reads the words after them (the coordinates) as more
-		// indices for a count above 3; here at most three are taken. A
-		// null block from operator new is used unchecked there (a fault);
-		// nothing is made here.
-		for (int i = 0; i < upgradeCount && i < 3; ++i) {
-			if (upgrades[i] == -1) {
+		// executable takes `upgradeCount` indices from the three in the
+		// frame and, for a count above 3, the words after them (the
+		// coordinates, then the line's text) as more indices.
+		if constexpr (Fixes::Enabled) {
+			// FIX BuildingINIUpgradeCount: the executable reads the words
+			// after the three upgrade indices (the coordinates, the text)
+			// as more indices for a count above 3, indexing the type array
+			// with them; this takes at most three.
+			if (upgradeCount > 3) {
+				upgradeCount = 3;
+			}
+		}
+		for (int i = 0; i < upgradeCount; ++i) {
+			int index;
+			std::memcpy(&index, reinterpret_cast<char const *>(&frame) + i * 4, sizeof(index)); // past the three: the words after them
+			if (index == -1) {
 				continue;
 			}
-			BuildingTypeClass * const upgradeType = BuildingTypeClass::ArrayItems[upgrades[i]];
+			BuildingTypeClass * const upgradeType = BuildingTypeClass::ArrayItems[index];
 			BuildingClass * const upgrade = GameNew<BuildingClass>(upgradeType, house);
-			if (upgrade != nullptr) {
-				upgrade->Unlimbo(coords, static_cast<DirType>(facing)); // slot 54; the answer is not used
+			if constexpr (Fixes::Enabled) {
+				// FIX BuildingINIUpgradeNoMemory: the executable puts down
+				// the null answer of a failed allocation (a fault); this
+				// makes nothing.
+				if (upgrade == nullptr) {
+					continue;
+				}
 			}
+			frame.UpgradeCoords = coords;
+			upgrade->Unlimbo(frame.UpgradeCoords, static_cast<DirType>(facing)); // slot 54; the answer is not used
 		}
 		// The turret picture stands on the frame of the building's facing
 		// (32 steps) and does not step on its own. HasTurret is asked

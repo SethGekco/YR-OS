@@ -104,8 +104,9 @@ public:
 
 	// Slot 13 (+0x34): ObjectClass's words, then the int at +0x100, the
 	// type's id, the attached system's when there is one, the owner
-	// house's, TimeToDie, Invisible and Duration. The original reads the
-	// type's and the house's id unchecked; a null one is left out here.
+	// house's, TimeToDie, Invisible and Duration. The type's and the
+	// house's id are read unchecked (left out when null under
+	// VoxelAnimCRCNoTypeOrHouse).
 	void ComputeCRC(CRCEngine & crc) const override;
 
 	// Slot 23 (+0x5C). The

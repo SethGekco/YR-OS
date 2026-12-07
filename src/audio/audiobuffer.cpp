@@ -1,6 +1,7 @@
 #include "audio/audiobuffer.h"
 
 #include "file/fileclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdint>
 #include <cstring>
@@ -190,10 +191,13 @@ int AudioBufferCursorTag::Advance(int bytes)
 	}
 	for (;;) {
 		AudioBufferItemTag * const item = Current;
-		if (item == nullptr) {
-			// Read through null in the executable.
-			Run = 0;
-			break;
+		if constexpr (Fixes::Enabled) {
+			// FIX AudioCursorNoItem: the executable reads the region of a
+			// cursor's null current item (a fault); this moves no further.
+			if (item == nullptr) {
+				Run = 0;
+				break;
+			}
 		}
 		if ((Flags & Wrapped) == 0) {
 			// From Position to the end of the item's region.
@@ -215,13 +219,17 @@ int AudioBufferCursorTag::Advance(int bytes)
 			step = Run;
 			AudioBufferItemTag * const next = Following(item);
 			Current = next;
-			if (next == nullptr) {
-				// The executable reads the missing item's block.
-				Position = nullptr;
-				moved += step;
-				left -= step;
-				Run = 0;
-				break;
+			if constexpr (Fixes::Enabled) {
+				// FIX AudioCursorNoNextItem: the executable reads the
+				// block of the missing next item of a ring with none (a
+				// fault); this stops at the piece's end.
+				if (next == nullptr) {
+					Position = nullptr;
+					moved += step;
+					left -= step;
+					Run = 0;
+					break;
+				}
 			}
 			if (next == Start) {
 				Flags |= Wrapped;
@@ -237,11 +245,21 @@ int AudioBufferCursorTag::Advance(int bytes)
 	}
 	Pending += moved;
 	Offset += static_cast<unsigned>(moved);
-	// An unsigned comparison and division; a buffer without bytes, which
-	// divides by zero in the executable, leaves the offset alone.
-	unsigned const total = Owner != nullptr ? static_cast<unsigned>(Owner->TotalSize) : 0u;
-	if (total != 0 && Offset >= total) {
-		Offset %= total;
+	// An unsigned comparison and division: a buffer without bytes divides
+	// by zero.
+	if constexpr (Fixes::Enabled) {
+		// FIX AudioCursorEmptyBuffer: the executable reads the size of the
+		// cursor's buffer unchecked and divides by it, zero for a buffer
+		// without bytes (a divide fault); this leaves the offset alone.
+		unsigned const total = Owner != nullptr ? static_cast<unsigned>(Owner->TotalSize) : 0u;
+		if (total != 0 && Offset >= total) {
+			Offset %= total;
+		}
+	} else {
+		unsigned const total = static_cast<unsigned>(Owner->TotalSize); // +0x00, +0x14
+		if (Offset >= total) {
+			Offset %= total;
+		}
 	}
 	if (Pending != 0 && Hold == 0) {
 		Commit();

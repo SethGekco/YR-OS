@@ -1223,30 +1223,48 @@ void MapClass::DestroyCliff(CellClass * cell)
 
 	// The cliff's cells are lifted: an object of the cliff tile, set at
 	// the tile's first cell and called on the map, is taken off it (Mark
-	// Up) and deleted. The original uses the object unchecked (only the
-	// delete is guarded); without one (CreateObject answers null until
-	// IsometricTileTypeClass's is converted) nothing is lifted here.
-	if (ObjectClass * const lifted = cliff->CreateObject(nullptr)) { // slot 35
+	// Up) and deleted. The object is used unchecked (only the delete is
+	// guarded): through null when its allocation fails (a fault).
+	ObjectClass * const lifted = cliff->CreateObject(nullptr); // slot 35
+	bool made = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX CliffLiftNoObject: the executable uses the cliff tile's new
+		// object unchecked, through null when its allocation fails (a
+		// fault); this lifts nothing then.
+		made = lifted != nullptr;
+	}
+	if (made) {
 		lifted->SetLocation(originCentre); // slot 109
 		lifted->InLimbo = false;           // +0x81
 		lifted->IsOnMap = true;            // +0x74
 		lifted->Mark(MarkType::Up);        // slot 73
-		delete lifted;                     // slot 8 with 1
+		if (lifted != nullptr) {
+			delete lifted; // slot 8 with 1
+		}
 	}
 
 	// The slope that takes its place, two pieces of the SlopeSetPieces set:
 	// for the wide cliff pieces 0 and 1 (the second three cells east), for
 	// the other pieces 3 and 2 (the second three cells south). The pieces
-	// are put down unchecked in the original; without an object nothing is
-	// put down here.
+	// are put down unchecked: through null when an allocation fails (a
+	// fault).
 	int const pieces = IsometricTileTypeClass::SlopeSetPieces; // 0xABC1F8
 	CellStruct const second = across ? CellStruct{static_cast<short>(origin.X + 3), origin.Y}
 		: CellStruct{origin.X, static_cast<short>(origin.Y + 3)};
-	if (ObjectClass * const piece = IsometricTileTypeClass::Array.Items[pieces + (across ? 0 : 3)]->CreateObject(nullptr)) {
-		piece->Unlimbo(originCentre, static_cast<DirType>(0)); // slot 54
+	ObjectClass * const firstPiece = IsometricTileTypeClass::Array.Items[pieces + (across ? 0 : 3)]->CreateObject(nullptr);
+	bool firstMade = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX CliffSlopeNoObject: the executable puts the slope's two new
+		// pieces down unchecked, through null when an allocation fails (a
+		// fault); this puts down only the pieces made.
+		firstMade = firstPiece != nullptr;
 	}
-	if (ObjectClass * const piece = IsometricTileTypeClass::Array.Items[pieces + (across ? 1 : 2)]->CreateObject(nullptr)) {
-		piece->Unlimbo(CoordStruct{second.X * 256 + 128, second.Y * 256 + 128, 0}, static_cast<DirType>(0));
+	if (firstMade) {
+		firstPiece->Unlimbo(originCentre, static_cast<DirType>(0)); // slot 54
+	}
+	ObjectClass * const secondPiece = IsometricTileTypeClass::Array.Items[pieces + (across ? 1 : 2)]->CreateObject(nullptr);
+	if (!Fixes::Enabled || secondPiece != nullptr) {
+		secondPiece->Unlimbo(CoordStruct{second.X * 256 + 128, second.Y * 256 + 128, 0}, static_cast<DirType>(0));
 	}
 	Update_Pathfinding_1(); // 0x56C510
 

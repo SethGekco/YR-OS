@@ -15,6 +15,7 @@
 #include "housetype/housetypeclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
@@ -59,10 +60,17 @@ bool HouseClass::IsEconomyViable()
 	bool conYards = ConYards.Count > 0;                    // +0x60
 
 	// An MCV of the house on the map counts as a construction yard. The
-	// executable reads the found type's ArrayIndex unchecked: a country no
-	// BaseUnit belongs to reads address 0xDF8 (a crash); here it has no MCV.
+	// found type's ArrayIndex is read unchecked: a country no BaseUnit
+	// belongs to reads address 0xDF8 (a fault).
 	UnitTypeClass const * const mcv = FirstOwnedUnit(*this, rules.BaseUnit); // +0xB20
-	if (mcv != nullptr && ActiveUnitTypes.GetItemCount(mcv->ArrayIndex) != 0) { // +0x5564; 0x49FAE0
+	bool owned = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseEconomyNoBaseUnit: the executable reads the ArrayIndex
+		// of the house's BaseUnit unchecked, through null for a country no
+		// BaseUnit belongs to (a fault); this counts no MCV for it.
+		owned = mcv != nullptr;
+	}
+	if (owned && ActiveUnitTypes.GetItemCount(mcv->ArrayIndex) != 0) { // +0x5564; 0x49FAE0
 		conYards = true;
 	}
 	if (refineries && gatherers) {
@@ -74,11 +82,17 @@ bool HouseClass::IsEconomyViable()
 	// The harvester is looked for twice, the same search both times.
 	UnitTypeClass * const harvester = FirstOwnedUnit(*this, rules.HarvesterUnit); // +0xB3C
 	int const harvesterCost = harvester != nullptr ? harvester->GetActualCost(this) : 0x7FFFFFFF; // slot 33
-	// The war factory's cost is asked unconditionally. The executable
-	// calls through a null type when the house may build none of
-	// BuildWeapons (a crash); here such a factory is never affordable.
+	// The war factory's cost is asked unconditionally: through a null type
+	// when the house may build none of BuildWeapons (a fault).
 	BuildingTypeClass * const factory = FirstBuildableFromArray(rules.BuildWeapons); // +0x938
-	bool const factoryKnown = factory != nullptr;
+	bool factoryKnown = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseEconomyNoWarFactory: the executable asks the cost of
+		// the first war factory the house may build unchecked, through
+		// null when it may build none of BuildWeapons (a fault); this
+		// counts such a factory never affordable.
+		factoryKnown = factory != nullptr;
+	}
 	int const factoryCost = factoryKnown ? factory->GetActualCost(this) : 0;
 
 	if (refinery == nullptr && harvester != nullptr) {
@@ -91,11 +105,16 @@ bool HouseClass::IsEconomyViable()
 		}
 		return conYards && factoryKnown && money >= Add32(factoryCost, harvesterCost);
 	}
-	// The executable calls through a null type here when the house has
-	// neither a refinery to build nor a harvester (a crash); here it has
-	// no economy to buy.
-	if (refinery == nullptr) {
-		return false;
+	// The refinery's cost: through a null type when the house has neither
+	// a refinery to build nor a harvester (a fault).
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseEconomyNoRefinery: the executable asks the refinery's
+		// cost unchecked, through null when the house has neither a
+		// refinery to build nor a harvester (a fault); this answers that
+		// it has no economy to buy.
+		if (refinery == nullptr) {
+			return false;
+		}
 	}
 	int const refineryCost = refinery->GetActualCost(this);
 	if (harvester == nullptr) {
@@ -137,19 +156,28 @@ int HouseClass::CheckRaiseMoney()
 		// Not while a refinery (the first two of BuildRefinery) is being
 		// built up. Quirk kept: the buildings walked are the first
 		// Buildings.Count (the house's count, +0x78) of BuildingClass::
-		// Array (0xA8EB44), anybody's. The executable reads past that
-		// array when the house counts more buildings than it holds, and
-		// reads BuildRefinery's first two entries unchecked; here the
-		// walk stops at the array's end and a missing entry matches
-		// nothing.
+		// Array (0xA8EB44), anybody's. BuildRefinery's first two entries
+		// are read unchecked for each: through the storage of an empty
+		// list (null: a fault), past the count of a list of one.
+		// Modelling: the walk also stops at the array's end, which the
+		// executable does not test; a house's buildings are all in the
+		// array, so its count never passes the array's.
 		DynamicVectorClass<BuildingTypeClass *> const & refineryTypes = rules.BuildRefinery; // +0x8E4
-		BuildingTypeClass const * const first = refineryTypes.Count > 0 ? refineryTypes.Items[0] : nullptr;
-		BuildingTypeClass const * const second = refineryTypes.Count > 1 ? refineryTypes.Items[1] : nullptr;
 		for (int i = 0; i < Buildings.Count && i < BuildingClass::Array.Count; ++i) {
 			BuildingClass const * const building = BuildingClass::Array.Items[i];
 			BuildingTypeClass const * const type = building->Type; // +0x520
-			if (((first != nullptr && type == first) || (second != nullptr && type == second))
-				&& building->CurrentMission == Mission::Construction) { // +0xAC
+			bool refinery = false;
+			if constexpr (Fixes::Enabled) {
+				// FIX HouseRaiseMoneyRefineryEntries: the executable reads
+				// BuildRefinery's first two entries unchecked (through null
+				// for an empty list, a fault; past the count of a list of
+				// one); this matches a missing entry with nothing.
+				refinery = (refineryTypes.Count > 0 && type == refineryTypes.Items[0])
+					|| (refineryTypes.Count > 1 && type == refineryTypes.Items[1]);
+			} else {
+				refinery = type == refineryTypes.Items[0] || type == refineryTypes.Items[1];
+			}
+			if (refinery && building->CurrentMission == Mission::Construction) { // +0xAC
 				return 0;
 			}
 		}
@@ -234,11 +262,17 @@ bool HouseClass::AI_RaiseMoney(int urgency)
 		target = FirstBuildableFromArray(rules.BuildRefinery)->GetActualCost(this);
 		break;
 	case Goal::Factory: {
-		// The executable calls through a null type when the house may
-		// build none of BuildWeapons (a crash); here nothing is sold.
+		// Through a null type when the house may build none of
+		// BuildWeapons (a fault).
 		BuildingTypeClass * const factory = FirstBuildableFromArray(rules.BuildWeapons); // +0x938
-		if (factory == nullptr) {
-			return false;
+		if constexpr (Fixes::Enabled) {
+			// FIX HouseRaiseMoneyNoWarFactory: the executable asks the cost
+			// of the war factory to raise money for unchecked, through null
+			// when the house may build none of BuildWeapons (a fault); this
+			// sells nothing.
+			if (factory == nullptr) {
+				return false;
+			}
 		}
 		target = factory->GetActualCost(this);
 		break;
@@ -327,12 +361,19 @@ bool HouseClass::AI_RaiseMoney(int urgency)
 			if (goal == Goal::Factory) {
 				// Quirk kept: later nodes are dropped when their type is
 				// both the first of BuildRefinery and this war factory's
-				// (only one type in both lists ever matches). The
-				// executable reads BuildRefinery's first entry unchecked;
-				// here an empty list matches nothing.
+				// (only one type in both lists ever matches).
+				// BuildRefinery's first entry is read unchecked: through
+				// null for an empty list (a fault).
 				for (int j = nodes.Count - 1; j > place; --j) {
-					if (rules.BuildRefinery.Count > 0
-						&& nodes.Items[j].BuildingTypeIndex == rules.BuildRefinery.Items[0]->ArrayIndex
+					bool listed = true;
+					if constexpr (Fixes::Enabled) {
+						// FIX HouseRaiseMoneyNoRefineryEntry: the executable
+						// reads BuildRefinery's first entry unchecked, through
+						// null for an empty list (a fault); this matches
+						// nothing then.
+						listed = rules.BuildRefinery.Count > 0;
+					}
+					if (listed && nodes.Items[j].BuildingTypeIndex == rules.BuildRefinery.Items[0]->ArrayIndex
 						&& nodes.Items[j].BuildingTypeIndex == typeIndex) {
 						nodes.RemoveItem(j); // inlined
 					}

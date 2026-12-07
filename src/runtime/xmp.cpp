@@ -32,8 +32,9 @@ namespace {
 
 // The inlined helpers every routine repeats.
 
-// The executable's stack numbers are 0x100 bytes (64 dwords); a larger
-// precision runs past them there. Here they grow with the precision.
+// Modelling: the executable's stack numbers are 0x100 bytes (64 dwords),
+// which a precision above 64 would run past; here they grow with the
+// precision. No mod sees the difference: every caller passes 64 (0x40).
 int Room(int precision)
 {
 	return precision > 64 ? precision : 64;

@@ -775,7 +775,7 @@ inline constexpr int g_89a2bc = 128; // gamemd 0x4291e0
 inline constexpr int g_89a2c0 = 0; // gamemd 0x4291e0
 // 0x89a2f8 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7e3708]=0.017453292519943295 * [0x7e1730]=90.0
 inline constexpr double g_89a2f8 = 0x1.921fb54442d18p+0; // gamemd 0x429640
-// 0x89c268: also declared in src/astar/astarclass.h
+// 0x89c268: also declared in src/astar/astarclass.cpp, src/astar/astarclass.h
 inline constexpr int g_89c268 = 0; // gamemd 0x429570
 // 0x89c26c
 inline constexpr int g_89c26c = 0; // gamemd 0x429570
@@ -5987,7 +5987,7 @@ inline constexpr short g_b07dd8 = 0; // gamemd 0x6a4bc0
 inline constexpr short g_b07dda = 0; // gamemd 0x6a4bc0
 // 0xb07de8 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7f2f38]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_b07de8 = 0x1.0c152382d7365p+0; // gamemd 0x6a4ab0
-// 0xb0b300
+// 0xb0b300: also declared in src/sidebar/sidebarclass.cpp, src/sidebar/striprecalc.cpp
 inline constexpr int g_b0b300 = 0; // gamemd 0x6a4bd0
 // 0xb0b304
 inline constexpr int g_b0b304 = 0; // gamemd 0x6a4bd0
@@ -7609,7 +7609,7 @@ inline constexpr int g_b2fb64 = 0; // gamemd 0x753af0
 inline constexpr int g_b2fb68 = 255; // gamemd 0x753af0
 // 0xb2fb6c
 inline constexpr int g_b2fb6c = 255; // gamemd 0x753af0
-// 0xb43ed8 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7f6948]=0.017453292519943295 * [0x7e1730]=90.0
+// 0xb43ed8 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7f6948]=0.017453292519943295 * [0x7e1730]=90.0; also declared in src/graphics/voxeldraw.cpp
 inline constexpr double g_b43ed8 = 0x1.921fb54442d18p+0; // gamemd 0x7549c0
 // 0xb43ee0
 inline constexpr int g_b43ee0 = 0; // gamemd 0x754b00

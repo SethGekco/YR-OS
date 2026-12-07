@@ -17,9 +17,9 @@ public:
 	// width and height, filled with 0xFFFF (the farthest depth) through
 	// the surface's FillRect slot, the ring starting at its first word
 	// (BufferOffset 0) and the word at +0x24 0x8000. The surface is locked
-	// for its address and unlocked again. (The original goes on with a
-	// null surface when the allocation fails and faults at the fill; here
-	// the allocation throws.)
+	// for its address and unlocked again. (A failed surface allocation is
+	// filled through, a fault; FIX ZBufferSurfaceNoMemory leaves the
+	// buffer without a surface.)
 	explicit ZBuffer(RectangleStruct bounds);
 
 	// The tests' own buffers (`ZBuffer buffer{}` is all zero).

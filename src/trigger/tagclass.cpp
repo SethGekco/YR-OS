@@ -7,6 +7,7 @@
 
 #include "object/pointerexpirednotification.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "trigger/tagtypeclass.h"
 
 // gamemd 0x6E4D60 TagClass::Array initializer (?)
@@ -82,7 +83,9 @@ bool TagClass::IsOnlyInstanceOfType() const
 void TagClass::AddTrigger(TriggerClass * trigger)
 {
 	if (trigger == nullptr) {
-		// The original writes the chain head into a null trigger (a crash).
+		// Modelling: the executable writes the chain head into a null
+		// trigger (a fault), but nothing in it calls 0x6E55C0, so no mod
+		// reaches the null; here it is ignored.
 		return;
 	}
 	trigger->NextTrigger = FirstTrigger;
@@ -231,12 +234,13 @@ void TagClass::PointerExpired(AbstractClass * object, bool removed)
 }
 
 // gamemd 0x6E56E0 TagClass::ComputeCRC(CRCEngine &) const
-// The type's id is read without a check: a tag without a type faults in
-// the original; here its id is left out.
 void TagClass::ComputeCRC(CRCEngine & crc) const
 {
 	AbstractClass::ComputeCRC(crc);
-	if (Type != nullptr) {
+	// FIX TagCRCNoType: the executable reads the type's id unchecked, so a
+	// tag without a type reads through null (a fault); this leaves its id
+	// out.
+	if (!Fixes::Enabled || Type != nullptr) {
 		crc(Type->Fetch_ID());
 	}
 	if (FirstTrigger != nullptr) {
@@ -303,14 +307,17 @@ TagClass::~TagClass()
 		if (Game::ScenarioStarted && Type != nullptr && (Type->GetFlags() & 4) != 0) {
 			PullWalkBack(MapClass::MapTagIndex, MapClass::MapTags, this);
 		}
-		// The original asks the tag's type without testing it (a tag
-		// without a type but with a housed trigger reads through null) and
-		// writes through the house it looks up without testing that
-		// either; here both do nothing.
+		// FIX TagDestroyWinBlock: the executable asks the tag's type
+		// without testing it (a tag without a type but with a housed
+		// trigger reads through null) and writes through the house it
+		// looks up without testing that either (a trigger house with no
+		// house of that country in the game), both faults; this does
+		// nothing without either.
 		if (Game::ScenarioStarted && FirstTrigger != nullptr && FirstTrigger->Type != nullptr
-			&& FirstTrigger->Type->House != nullptr && Type != nullptr && Type->HasAllowWinAction()) {
-			HouseClass * const house = HouseClass::FindByCountryIndex(FirstTrigger->Type->House->ArrayIndex);
-			if (house != nullptr) {
+			&& FirstTrigger->Type->House != nullptr && (!Fixes::Enabled || Type != nullptr)
+			&& Type->HasAllowWinAction()) { // 0x6E6220
+			HouseClass * const house = HouseClass::FindByCountryIndex(FirstTrigger->Type->House->ArrayIndex); // 0x502D30
+			if (!Fixes::Enabled || house != nullptr) {
 				if (house->AllowWinBlocks != 0) {
 					--house->AllowWinBlocks;
 				}

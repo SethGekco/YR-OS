@@ -19,6 +19,7 @@
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
@@ -368,13 +369,16 @@ int main()
 		cell.FirstObject = nullptr;
 		droneType.Naval = false;
 
-		// Nobody's parasite: the ground is asked, the trees are not.
-		parasite.Owner = nullptr;
-		Check("CanExistOnVictimCell: no owner, water", !parasite.CanExistOnVictimCell());
-		cell.Land = LandType::Clear;
-		cell.FirstObject = &tree;
-		Check("CanExistOnVictimCell: no owner, a tree", parasite.CanExistOnVictimCell());
-		cell.FirstObject = nullptr;
+		// Nobody's parasite: the executable reads the missing owner's type
+		// (a fault); with the fixes the ground is asked, the trees are not.
+		if constexpr (Fixes::Enabled) {
+			parasite.Owner = nullptr;
+			Check("CanExistOnVictimCell: no owner, water", !parasite.CanExistOnVictimCell());
+			cell.Land = LandType::Clear;
+			cell.FirstObject = &tree;
+			Check("CanExistOnVictimCell: no owner, a tree", parasite.CanExistOnVictimCell());
+			cell.FirstObject = nullptr;
+		}
 		parasite.Victim = nullptr;
 	}
 

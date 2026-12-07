@@ -145,11 +145,18 @@ void NetShare::Assign_Starting_Points(bool official)
 			}
 		}
 		if (given >= 0) {
-			// Unchecked in the executable: a position past the cells reads
-			// beyond the list. Here that house keeps its spawn cell.
-			if (given < cells.Count) {
-				house->SetBaseSpawnCell(cells.Items[given]); // 0x50E000
+			// Unchecked, as in the executable: a position past the cells
+			// reads beyond the list.
+			if constexpr (Fixes::Enabled) {
+				// FIX NetStartPointCellBound: the executable reads the
+				// starting cell of a recorded position past the cells
+				// (beyond the list); this leaves that house's spawn cell
+				// alone.
+				if (given >= cells.Count) {
+					continue;
+				}
 			}
+			house->SetBaseSpawnCell(cells.Items[given]); // 0x50E000
 			continue;
 		}
 		CellStruct cell{}; // an unset cell if none is free (the original copies a stale stack word)

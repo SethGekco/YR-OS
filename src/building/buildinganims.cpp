@@ -59,10 +59,15 @@ void BuildingClass::PlayAnim(char const * animName, BuildingAnimSlot slot, bool 
 	GetRenderCoords(&render); // slot 43
 	CoordStruct const where{render.X + offset.X, render.Y + offset.Y, render.Z + offset.Z};
 	AnimClass * const anim = new (std::nothrow) AnimClass(AnimTypeClass::ArrayItems[typeIndex], where, effectDelay, 1, 0x1600, 0, false); // 0x8B4154
-	// The original goes on to write through the null answer of a failed
-	// allocation; here nothing more happens then.
-	if (anim == nullptr) {
-		return;
+	// The executable goes on to write through the null answer of a failed
+	// allocation.
+	if constexpr (Fixes::Enabled) {
+		// FIX BuildingAnimNoMemory: the executable writes the slot's
+		// settings through the null answer of a failed allocation (a
+		// fault); this does nothing more.
+		if (anim == nullptr) {
+			return;
+		}
 	}
 	anim->ZAdjust = data.ZAdjust;   // +0x100
 	anim->IsBuildingAnim = true;     // +0x118

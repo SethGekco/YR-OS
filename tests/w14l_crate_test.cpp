@@ -27,6 +27,7 @@
 #include "layer/logicclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/powerups.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/randomizer.h"
 #include "session/sessionclass.h"
@@ -51,6 +52,7 @@ HouseClass * mine = nullptr;
 HouseClass * theirs = nullptr;
 WarheadTypeClass * c4 = nullptr;
 WarheadTypeClass * flame = nullptr;
+UnitTypeClass * baseUnit = nullptr;      // the rules' BaseUnit, every country's
 
 int const CellX = 5;
 int const CellY = 5;
@@ -323,6 +325,19 @@ void TestMultiplayer()
 	wet2.CollectCrate(&foot);
 	Check("multiplayer: armor on water when Naval", foot.ArmorMultiplier == 3.0);
 	foot.ArmorMultiplier = 1.0;
+
+	// A country that owns no BaseUnit, money above 1,500: the executable
+	// reads the ArrayIndex of the null (a fault); FIX CrateNoBaseUnit
+	// forces no unit, even with bases on.
+	if constexpr (Fixes::Enabled) {
+		baseUnit->OwnerFlags = 0;
+		SessionClass::Instance.Config.Bases = true;
+		CrateCell(1, 9).CollectCrate(&foot);
+		Check("multiplayer: no BaseUnit owned, bases on: the armor (fixed)", foot.ArmorMultiplier == 3.0);
+		foot.ArmorMultiplier = 1.0;
+		SessionClass::Instance.Config.Bases = false;
+		baseUnit->OwnerFlags = ~0u;
+	}
 
 	// The veteran crate for an elite collector: money.
 	UnitTypeClass trainable;
@@ -656,6 +671,12 @@ int main()
 	flame = new WarheadTypeClass;
 	theWorld.Rules.C4Warhead = c4;
 	theWorld.Rules.FlameDamage = flame;
+	// A multiplayer crate reads the ArrayIndex of the first BaseUnit the
+	// collector's country owns (unchecked in the executable).
+	baseUnit = new UnitTypeClass; // never deleted
+	baseUnit->OwnerFlags = ~0u;
+	baseUnit->ArrayIndex = 0;
+	theWorld.Rules.BaseUnit.AddItem(baseUnit);
 
 	TestRefusals();
 	TestCampaignMoney();

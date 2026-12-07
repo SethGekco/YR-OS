@@ -9,6 +9,7 @@
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "radar/radarclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "session/sessionclass.h"
@@ -583,11 +584,15 @@ void BuildingClass::UpdateRefinerySmokeSystems()
 		// No target, target coordinates the zero coordinate, no house.
 		ParticleSystemClass * const smoke =
 			GameNew<ParticleSystemClass>(system, at, nullptr, this, zero, nullptr); // 0x62DC50
-		// The original calls the setter on whatever operator new answered,
-		// writing through null when there was no memory; here nothing is
-		// set then.
-		if (smoke != nullptr) {
-			smoke->Set_Lifetime(frames); // 0x6301F0
+		// The setter is called on whatever operator new answered.
+		if constexpr (Fixes::Enabled) {
+			// FIX RefinerySmokeNoMemory: the executable sets the lifetime
+			// through the null answer of a failed allocation (a fault);
+			// this sets nothing then.
+			if (smoke == nullptr) {
+				continue;
+			}
 		}
+		smoke->Set_Lifetime(frames); // 0x6301F0
 	}
 }

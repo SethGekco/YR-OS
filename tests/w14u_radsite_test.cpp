@@ -13,6 +13,7 @@
 
 #include "lighting/lightsourceclass.h"
 #include "radsite/radsiteclass.h"
+#include "runtime/fixes.h"
 
 using namespace W10a;
 
@@ -49,12 +50,16 @@ void TestAdd(World & world)
 	Check("the same light at 700", site.LightSource == light && light->LightIntensity == 700);
 	Check("the base cell: what was left taken off, the new level on", world.At(5, 5).RadLevel == 595.4545454545455);
 
-	// What is left is truncated: 7 * 1 / 2 = 3.5 -> 3.
-	site.RadLevel = 7;
-	site.RadTimeLeft = 1;
-	site.RadDuration = 2;
-	site.Add(0);
-	CheckIs("truncated", site.RadLevel, 3);
+	// What is left is truncated: 7 * 1 / 2 = 3.5 -> 3. Its duration, 30
+	// frames, is shorter than RadLightDelay: no intensity steps, which the
+	// executable divides by (a fault), so only with the fixes.
+	if constexpr (Fixes::Enabled) {
+		site.RadLevel = 7;
+		site.RadTimeLeft = 1;
+		site.RadDuration = 2;
+		site.Add(0);
+		CheckIs("truncated (fix)", site.RadLevel, 3);
+	}
 	// No duration: 0 / 0 is NaN on the x87, _ftol's indefinite: 0 left.
 	site.RadTimeLeft = 0;
 	site.RadDuration = 0;

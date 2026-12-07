@@ -18,6 +18,7 @@
 #include "housetype/housetypeclass.h"
 #include "parasite/parasiteclass.h"
 #include "particle/particlesystemclass.h"
+#include "runtime/fixes.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -277,11 +278,12 @@ void TestRepair()
 		bay.Self.Health = 90;
 		Check("repair to full: done", bay.Ask() == Command(33) && bay.Self.Health == 100);
 	}
-	{
-		// No repair step in the rules: 1 credit, and the step taken as 1.
+	if constexpr (Fixes::Enabled) {
+		// No repair step in the rules: 1 credit, and the step taken as 1
+		// (the executable divides by zero for the cost).
 		Repair bay;
 		world.Rules.RepairStep = 0;
-		Check("repair, step 0: positive", bay.Ask() == Positive && bay.House.Balance == 99 && bay.Self.Health == 51);
+		Check("repair, step 0: positive (fix)", bay.Ask() == Positive && bay.House.Balance == 99 && bay.Self.Health == 51);
 	}
 	{
 		// A terror drone inside is shaken out: 50 frames of suppression,

@@ -8,6 +8,7 @@
 
 #include "bitfont/bitfont.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "ui/textlabelclass.h"
 #include "w15a_ownedfont.h"
@@ -217,21 +218,24 @@ void Test()
 	list.IsEdit = false;
 	list.AdjustEdit = false;
 
-	// An over-long name is cut to what the 162-character line holds.
-	list.Init(10, 20, 3, 100, 0, 5, 5, 0, 0, 0, 2000);
-	static WideChar longName[400];
-	for (int i = 0; i < 399; ++i) {
-		longName[i] = u'a';
-	}
-	longName[399] = 0;
-	TextLabelClass * const cut = list.AddMessage(longName, 40, u"b", 0, 0, -1, true);
-	int length = 0;
-	if (cut != nullptr) {
-		while (cut->Text[length] != 0) {
-			++length;
+	// An over-long name is cut to what the 162-character line holds (under
+	// Fixes; the executable's wcscpy runs past the line on its stack).
+	if constexpr (Fixes::Enabled) {
+		list.Init(10, 20, 3, 100, 0, 5, 5, 0, 0, 0, 2000);
+		static WideChar longName[400];
+		for (int i = 0; i < 399; ++i) {
+			longName[i] = u'a';
 		}
+		longName[399] = 0;
+		TextLabelClass * const cut = list.AddMessage(longName, 40, u"b", 0, 0, -1, true);
+		int length = 0;
+		if (cut != nullptr) {
+			while (cut->Text[length] != 0) {
+				++length;
+			}
+		}
+		Check("an over-long name is cut to the buffer (fixed)", cut != nullptr && length == 161 && cut->Text[160] == u':');
 	}
-	Check("an over-long name is cut to the buffer", cut != nullptr && length == 161 && cut->Text[160] == u':');
 
 	list.Init(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 640);
 	BitFont::Instance = savedFont;

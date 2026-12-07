@@ -6,6 +6,7 @@
 #include "mapseed/mapseedclass.h"
 #include "mapseed/mapseedrandom.h"
 #include "mapseed/rmgcells.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/priorityqueue.h"
 #include "runtime/randomizer.h"
@@ -322,9 +323,15 @@ bool MapRegionClass::Split()
 			int const chosen = MapSeed_RandomRanged(0, levels.Count - 1); // in line
 			// An empty list is read all the same: a block left by removed
 			// zeros still holds the 0 that was first in it; without a block
-			// the original reads address 0 and faults, and here the level
-			// stays.
-			if (chosen < levels.Count || levels.Items != nullptr) {
+			// the read is of address 0 (a fault).
+			bool readable = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX RegionSplitNoLevels: the executable reads the chosen
+				// level of an empty list unchecked, through null when the
+				// list has no block (a fault); this keeps the level then.
+				readable = chosen < levels.Count || levels.Items != nullptr;
+			}
+			if (readable) {
 				int const level = levels.Items[chosen];
 				piece->Level = level;
 				MoveLevels(piece->ArrayIndex, level - old);

@@ -65,6 +65,7 @@
 #include "particle/particlesystemclass.h"
 #include "platform/com.h"
 #include "radbeam/radbeam.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
 #include "trajectory/ballistics.h"
@@ -371,11 +372,14 @@ void TestEarlyOuts(Rig & r)
 	r.Weapon.UseFireParticles = false;
 
 	// A spawner weapon launches spawns, not projectiles (no manager here);
-	// at a cell nothing else happens.
-	r.Weapon.Spawner = true;
-	r.Unit.SpawnManager = nullptr;
-	Check("spawner: no projectile", r.Unit.TechnoClass::Fire(&world->At(7, 5), 0) == nullptr && shotsMade == 0);
-	r.Weapon.Spawner = false;
+	// at a cell nothing else happens. The executable calls through the
+	// missing manager (a fault), so only the fix is asked.
+	if constexpr (Fixes::Enabled) {
+		r.Weapon.Spawner = true;
+		r.Unit.SpawnManager = nullptr;
+		Check("spawner: no projectile (fix)", r.Unit.TechnoClass::Fire(&world->At(7, 5), 0) == nullptr && shotsMade == 0);
+		r.Weapon.Spawner = false;
+	}
 
 	// A drain weapon: a cell and a type that cannot be drained are
 	// ignored; a drainable vehicle (not in the firer's cell) is let go.

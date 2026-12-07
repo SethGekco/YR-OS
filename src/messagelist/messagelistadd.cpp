@@ -6,6 +6,7 @@
 #include "bitfont/bitfont.h"
 #include "drawing/drawing.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "ui/textlabelclass.h"
 
@@ -35,14 +36,23 @@ TextLabelClass * MessageListClass::AddMessage(WideChar const * name, int id, Wid
 		return nullptr;
 	}
 
-	// "name:" in front of the text. The original builds the line with
-	// wcscpy, wcscat and wcsncat in this 162-character buffer whatever
-	// the lengths; here whatever would run past its end is cut.
+	// "name:" in front of the text. The line is built with wcscpy, wcscat
+	// and wcsncat in this 162-character buffer whatever the lengths (a name
+	// of 50 characters or more with a long text runs past it).
+	bool bounded = false;
+	if constexpr (Fixes::Enabled) {
+		// FIX MessageLineBound: the executable builds "name:" and the text
+		// in its 162-character line buffer with wcscpy, wcscat and wcsncat
+		// whatever the lengths, and ends it at the text's fitted length
+		// (a long name runs past the buffer); this cuts whatever would run
+		// past its end.
+		bounded = true;
+	}
 	WideChar line[BufferLength];
 	line[0] = 0;
 	int prefix = 0;
 	if (name != nullptr) {
-		while (name[prefix] != 0 && prefix < BufferLength - 2) {
+		while (name[prefix] != 0 && (!bounded || prefix < BufferLength - 2)) {
 			line[prefix] = name[prefix];
 			++prefix;
 		}
@@ -64,13 +74,13 @@ TextLabelClass * MessageListClass::AddMessage(WideChar const * name, int id, Wid
 	// wcsncat: up to `fit` characters, stopping at the text's end.
 	{
 		int copied = 0;
-		while (copied < fit && message[copied] != 0 && prefix + copied < BufferLength - 1) {
+		while (copied < fit && message[copied] != 0 && (!bounded || prefix + copied < BufferLength - 1)) {
 			line[prefix + copied] = message[copied];
 			++copied;
 		}
 		line[prefix + copied] = 0;
 	}
-	if (fit + prefix < BufferLength) {
+	if (!bounded || fit + prefix < BufferLength) {
 		line[fit + prefix] = 0;
 	}
 

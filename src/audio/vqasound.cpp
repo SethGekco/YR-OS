@@ -5,6 +5,7 @@
 #include "movie/vqalibrary.h"
 #include "platform/mmtimer.h"
 #include "runtime/debuglog.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/tickclock.h"
 
@@ -214,18 +215,33 @@ int VQASound::Open(VQAHandle * handle, VQAAudioFormat const * format, int size)
 		stream.Rate = static_cast<unsigned short>(handle->Config.Unknown60);
 	} else if (static_cast<unsigned>(handle->Config.Unknown30) == handle->FrameRate) { // +0x70, +0x0E
 		stream.Rate = format->Rate;
-	} else if (handle->FrameRate != 0) {
-		stream.Rate = static_cast<unsigned short>(format->Rate * static_cast<unsigned>(handle->Config.Unknown30) / handle->FrameRate);
 	} else {
 		// The executable divides by the header's rate unchecked (a fault
-		// for 0); the format's rate here.
-		stream.Rate = format->Rate;
+		// for 0).
+		if constexpr (Fixes::Enabled) {
+			// FIX VQASoundZeroFrameRate: the executable divides by a VQA
+			// header's frame rate of 0 (a divide fault); this takes the
+			// format's rate.
+			if (handle->FrameRate == 0) {
+				stream.Rate = format->Rate;
+			} else {
+				stream.Rate = static_cast<unsigned short>(format->Rate * static_cast<unsigned>(handle->Config.Unknown30) / handle->FrameRate);
+			}
+		} else {
+			stream.Rate = static_cast<unsigned short>(format->Rate * static_cast<unsigned>(handle->Config.Unknown30) / handle->FrameRate);
+		}
 	}
 	Platform::Caps caps{};
 	caps.Size = 0x60;
-	// A device without the DirectSound object faults in the executable;
-	// here no caps are asked (read as a card that is not emulated).
-	if (sound != nullptr) {
+	// A device without the DirectSound object faults here.
+	if constexpr (Fixes::Enabled) {
+		// FIX VQASoundNoDirectSound: the executable asks a null DirectSound
+		// object for its caps (a fault); this asks nothing (read as a card
+		// that is not emulated).
+		if (sound != nullptr) {
+			sound->GetCaps(&caps); // +0x10, its answer not read
+		}
+	} else {
 		sound->GetCaps(&caps); // +0x10, its answer not read
 	}
 	if ((caps.Words[0] & EmulatedDriver) == 0) {

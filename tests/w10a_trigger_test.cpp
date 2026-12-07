@@ -7,7 +7,9 @@
 // disassembly. TActionClass::Execute (0x6DD8B0) is real: the test's
 // actions are of kind 7 (SpawnTeam), whose reinforcements (0x65D8E0,
 // converted in wave 14a) ask the action's team type's probe vehicle type
-// (w14a_teamprobe.h) for a vehicle: the answer is whether one was made.
+// (w14a_teamprobe.h) for a vehicle: the answer is whether one was made
+// (none only with the fixes: the executable faults then, see
+// ReinforceSendNoGroup).
 // Each action has a team type of its own, so the probe knows which action
 // ran, records it and gives the answer. What reaches Execute
 // besides is checked with other kinds: the trigger with kind 6 (all to hunt
@@ -189,9 +191,20 @@ void TestFireActions()
 	Check("fire: a destroyed trigger", !trigger.FireActions(&object, cell) && calls.empty());
 	trigger.Destroyed = false;
 
-	executeAnswer = false;
-	Check("fire: no action did anything", !trigger.FireActions(&object, cell));
-	Check("fire: both actions ran, in chain order", calls.size() == 2 && calls[0].Action == &first && calls[1].Action == &second);
+	// An action whose reinforcements make nothing answers false with the
+	// fixes; the executable faults there (ReinforceSendNoGroup), so the
+	// answers false are asked for only with the fixes.
+	if constexpr (Fixes::Enabled) {
+		executeAnswer = false;
+		Check("fire: no action did anything", !trigger.FireActions(&object, cell));
+		Check("fire: both actions ran, in chain order", calls.size() == 2 && calls[0].Action == &first
+			&& calls[1].Action == &second);
+		executeAnswer = true;
+	} else {
+		Check("fire: an action did something", trigger.FireActions(&object, cell));
+		Check("fire: both actions ran, in chain order", calls.size() == 2 && calls[0].Action == &first
+			&& calls[1].Action == &second);
+	}
 
 	// What reaches Execute. The trigger: an action of kind 6 naming 0x2325
 	// sends the trigger's own house to hunt (HouseClass::All_To_Hunt is
@@ -223,17 +236,20 @@ void TestFireActions()
 	first.ActionKind = 7;
 	first.NextAction = &second;
 
-	// True as soon as one action answers true; the others still run.
-	calls.clear();
-	onExecute = [](Call const & call) { executeAnswer = call.Action == &first; };
-	executeAnswer = true;
-	Check("fire: the first action did something", trigger.FireActions(nullptr, cell) && calls.size() == 2);
-	calls.clear();
-	onExecute = [](Call const & call) { executeAnswer = call.Action != &first; };
-	executeAnswer = false;
-	Check("fire: only the second did", trigger.FireActions(nullptr, cell) && calls.size() == 2);
-	onExecute = nullptr;
-	executeAnswer = true;
+	// True as soon as one action answers true; the others still run (one
+	// answering false only with the fixes, as above).
+	if constexpr (Fixes::Enabled) {
+		calls.clear();
+		onExecute = [](Call const & call) { executeAnswer = call.Action == &first; };
+		executeAnswer = true;
+		Check("fire: the first action did something", trigger.FireActions(nullptr, cell) && calls.size() == 2);
+		calls.clear();
+		onExecute = [](Call const & call) { executeAnswer = call.Action != &first; };
+		executeAnswer = false;
+		Check("fire: only the second did", trigger.FireActions(nullptr, cell) && calls.size() == 2);
+		onExecute = nullptr;
+		executeAnswer = true;
+	}
 
 	// The house of the type's country, by the country's index.
 	static HouseTypeClass country;
@@ -336,11 +352,14 @@ void TestRaiseEvent()
 		calls.clear();
 		Check("persistent: forced, any event fires", tag.RaiseEvent(8, &object, none, true, nullptr) && calls.size() == 1);
 		attacked.Trigger.OccuredEvents = 0;
-		// What an action answers does not matter.
-		executeAnswer = false;
-		Check("persistent: fired even when no action did anything", tag.RaiseEvent(6, &object, none, false, nullptr));
-		executeAnswer = true;
-		attacked.Trigger.OccuredEvents = 0;
+		// What an action answers does not matter (an answer false only
+		// with the fixes: the executable faults there, ReinforceSendNoGroup).
+		if constexpr (Fixes::Enabled) {
+			executeAnswer = false;
+			Check("persistent: fired even when no action did anything", tag.RaiseEvent(6, &object, none, false, nullptr));
+			executeAnswer = true;
+			attacked.Trigger.OccuredEvents = 0;
+		}
 
 		// Two triggers in the chain.
 		attacked.Trigger.NextTrigger = &entered.Trigger;

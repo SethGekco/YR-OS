@@ -9,6 +9,8 @@
 #include "graphics/surface.h"
 #include "graphics/voxlib.h"
 #include "locomotion/locomotionclass.h"
+#include "runtime/comerror.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
@@ -66,32 +68,42 @@ void UnitClass::DrawAsSHP(Point2D location, RectangleStruct bounds, int brightne
 	int frame = facing;
 	if (CurrentFiringFrame >= 0) { // +0x6C0
 		frame = Type->FiringFrames * facing + Type->StartFiringFrame + CurrentFiringFrame / 2; // +0xE5D, +0xE30
-	} else if (!(Locomotor != nullptr && Locomotor->Is_Moving()) && Type->IdleRate == 0) { // +0x674; ILocomotion slot 4; +0x298
-		// The original raises a COM error (0x7DC720 with E_POINTER) for a
-		// unit without a locomotor; here such a unit is not moving.
-		if (DeathFrameCounter >= 0) { // +0x6D8
-			// The original divides by a DeathFrameRate of 0 (a fault);
-			// here the step is 0.
-			int step = Type->DeathFrameRate != 0 ? DeathFrameCounter / Type->DeathFrameRate : 0; // +0xE24
-			int const last = Type->DeathFrames - 1; // +0xE20
-			if (step >= last) {
-				step = last;
-			}
-			frame = Type->StartDeathFrame + step; // +0xE34
-		} else if (!FrozenStill) { // +0x6B6
-			// Quirk kept: the frame is the facing itself, with no start
-			// frame added.
-		} else if (Type->StandingFrames != 0) { // +0xE1C
-			frame = Type->StandingFrames * facing + Type->StartStandFrame; // +0xE28
-		} else {
-			frame = Type->WalkFrames * facing + Type->StartWalkFrame; // +0xE5C, +0xE2C
-		}
 	} else {
-		// The original divides by WalkFrames of 0 (a fault); here the step
-		// is 0.
-		int const walk = Type->WalkFrames;
-		int const step = walk != 0 ? WalkedFramesSoFar % walk : 0; // +0x538
-		frame = step + walk * facing + Type->StartWalkFrame;
+		// FIX UnitShapeNoLocomotor: the executable raises a COM error
+		// (0x7DC720 with E_POINTER) for a unit without a locomotor (one
+		// whose type names no locomotor that can be made), here and for
+		// the barrel below; this takes such a unit as not moving and
+		// draws no barrel.
+		if constexpr (!Fixes::Enabled) {
+			if (Locomotor == nullptr) {
+				ComSupport::Issue_Error(ComSupport::PointerError);
+			}
+		}
+		if (!(Locomotor != nullptr && Locomotor->Is_Moving()) && Type->IdleRate == 0) { // +0x674; ILocomotion slot 4; +0x298
+			if (DeathFrameCounter >= 0) { // +0x6D8
+				// FIX UnitDeathFrameRateZero: the executable divides by a
+				// DeathFrameRate of 0 (a fault); this makes the step 0.
+				int step = !Fixes::Enabled || Type->DeathFrameRate != 0 ? DeathFrameCounter / Type->DeathFrameRate : 0; // +0xE24
+				int const last = Type->DeathFrames - 1; // +0xE20
+				if (step >= last) {
+					step = last;
+				}
+				frame = Type->StartDeathFrame + step; // +0xE34
+			} else if (!FrozenStill) { // +0x6B6
+				// Quirk kept: the frame is the facing itself, with no start
+				// frame added.
+			} else if (Type->StandingFrames != 0) { // +0xE1C
+				frame = Type->StandingFrames * facing + Type->StartStandFrame; // +0xE28
+			} else {
+				frame = Type->WalkFrames * facing + Type->StartWalkFrame; // +0xE5C, +0xE2C
+			}
+		} else {
+			// FIX UnitWalkFramesZero: the executable divides by WalkFrames
+			// of 0 (a fault); this makes the step 0.
+			int const walk = Type->WalkFrames;
+			int const step = !Fixes::Enabled || walk != 0 ? WalkedFramesSoFar % walk : 0; // +0x538
+			frame = step + walk * facing + Type->StartWalkFrame;
+		}
 	}
 
 	if (!Type->Turret) { // +0xCA1
@@ -105,25 +117,29 @@ void UnitClass::DrawAsSHP(Point2D location, RectangleStruct bounds, int brightne
 	}
 
 	// The shadow: the frame in the shape's second half, on the screen, 14
-	// pixels higher on a carryall. The original reads the frame count of
-	// a null shape (a fault); here the half is 0 and CC_Draw_Shape draws
+	// pixels higher on a carryall.
+	// FIX UnitShapeNoImage: the executable reads the frame count of a null
+	// shape (a fault); this makes the half 0, and CC_Draw_Shape draws
 	// nothing for it.
 	Point2D shadow = location;
 	if (IsOnCarryall) { // +0x424
 		shadow.Y -= 14;
 	}
-	int const half = image != nullptr ? image->Frames / 2 : 0; // +0x06
+	int const half = !Fixes::Enabled || image != nullptr ? image->Frames / 2 : 0; // +0x06
 	int const shadowDepth = GetZAdjustment() - 2; // slot 187
 	CC_Draw_Shape(DSurface::Temp, ShapeButtonClass::PalettePal, image, frame + half, &shadow, &bounds, 0x2E01, nullptr,
 		shadowDepth, 0, 1000, 0, nullptr, 0, 0, 0); // 0x4AED70; 0x887314, 0x87F6C4
 
-	// The rest is composed on TerrainPaletteSurface, about its centre. The
-	// original calls the surface unchecked; with none made here the
-	// vehicle stops at its shadow.
+	// The rest is composed on TerrainPaletteSurface, about its centre.
+	// FIX UnitShapeNoTerrainSurface: the executable calls the surface
+	// unchecked (a fault when none was made); this stops the vehicle at
+	// its shadow.
 	Surface * const screen = DSurface::Temp;
 	Surface * const canvas = TerrainPaletteSurface; // 0xB1D13C
-	if (canvas == nullptr) {
-		return;
+	if constexpr (Fixes::Enabled) {
+		if (canvas == nullptr) {
+			return;
+		}
 	}
 	DSurface::Temp = canvas;
 	Point2D const center{128, 128};
@@ -134,14 +150,19 @@ void UnitClass::DrawAsSHP(Point2D location, RectangleStruct bounds, int brightne
 	UnitClass::TerrainPaletteArea = RectangleStruct{InitialValues::g_b1cfa8, InitialValues::g_b1cfac,
 		InitialValues::g_b1cfb0, InitialValues::g_b1cfb4}; // 0xB1CFC0
 
-	// The barrel's matrix and side. The original raises a COM error for a
-	// unit without a locomotor; here such a unit's barrel is not drawn.
+	// The barrel's matrix and side. Without a locomotor the executable
+	// raises a COM error (UnitShapeNoLocomotor above).
 	bool const hasBarrel = Type->BarrelVoxel.VXL != nullptr && Type->BarrelVoxel.HVA != nullptr // +0xC0, +0xC4
-		&& Locomotor != nullptr;
+		&& (!Fixes::Enabled || Locomotor != nullptr);
 	bool barrelAfter = true;
 	Matrix3D barrel{};
 	if (hasBarrel) {
 		VoxelIndexKey key{-1};
+		if constexpr (!Fixes::Enabled) {
+			if (Locomotor == nullptr) {
+				ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720 (UnitShapeNoLocomotor)
+			}
+		}
 		// The locomotor's draw matrix, the turret pushed forward by
 		// TurretOffset / 8 and turned by the turret's facing less the
 		// body's (the products and the difference on the x87 stack).
@@ -174,12 +195,15 @@ void UnitClass::DrawAsSHP(Point2D location, RectangleStruct bounds, int brightne
 		// The barrel's pitch: a copy of BarrelFacing, raised for an Inviso
 		// projectile: the facing as one of 256, then (d - 64) / 3 + 64
 		// from 65 to 128, (64 - d) / 3 + 64 otherwise (both rounded toward
-		// zero), its low byte as the facing's high byte. The original
-		// reads weapon 0's type and projectile unchecked; here a slot
-		// without either leaves the pitch alone.
+		// zero), its low byte as the facing's high byte.
+		// FIX UnitBarrelNoWeapon: the executable reads weapon 0's type and
+		// projectile unchecked, so a barrel on a type without a Primary
+		// (or a weapon without a Projectile) reads through null (a fault);
+		// this leaves the pitch alone.
 		FacingClass pitch = BarrelFacing; // +0x370
 		WeaponTypeClass const * const weaponType = GetWeapon(0)->WeaponType;
-		if (weaponType != nullptr && weaponType->Projectile != nullptr && weaponType->Projectile->Inviso) { // +0xA0; +0x29E
+		if ((!Fixes::Enabled || (weaponType != nullptr && weaponType->Projectile != nullptr))
+			&& weaponType->Projectile->Inviso) { // +0xA0; +0x29E
 			DirStruct const current = pitch.Current();
 			int dir = static_cast<int>((((static_cast<unsigned>(current.Raw) >> 7) + 1) >> 1) & 0xFF);
 			if (dir > 0x40 && dir <= 0x80) {

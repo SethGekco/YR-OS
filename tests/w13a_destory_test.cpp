@@ -32,6 +32,7 @@
 #include "overlaytype/overlaytypeclass.h"
 #include "particle/particlesystemclass.h"
 #include "particle/particlesystemtypeclass.h"
+#include "runtime/fixes.h"
 #include "runtime/randomizer.h"
 #include "runtime/vectorclass.h"
 #include "scenario/scenarioclass.h"
@@ -878,16 +879,20 @@ void Test_Passengers()
 	Check("NoCrew: dies unhelped", first.Unlimbos == 2 && first.Destructions == 1 && first.LastDestroyer == nullptr
 		&& first.UnInits == 1);
 
-	// More passengers than cells: the end of the list is used again.
+	// More passengers than cells: the executable steps on past the list's
+	// end marker (not run in the default build); FIX
+	// BuildingEjectFoundationBound uses the end of the list again.
 	building.NoCrew = false;
 	building.Cells = OneCell;
 	Rider<FakeInfantry> third;
-	third.Owner = &houses.House[0];
-	first.NextObject = &third;
-	building.Passengers.FirstPassenger = &first;
-	building.Passengers.NumPassengers = 2;
-	Destroy(building);
-	Check("past the list: both out", first.Unlimbos == 3 && third.Unlimbos == 1);
+	if constexpr (Fixes::Enabled) {
+		third.Owner = &houses.House[0];
+		first.NextObject = &third;
+		building.Passengers.FirstPassenger = &first;
+		building.Passengers.NumPassengers = 2;
+		Destroy(building);
+		Check("past the list: both out (fixed)", first.Unlimbos == 3 && third.Unlimbos == 1);
+	}
 	type.InfantryAbsorb = false;
 	world->Reset();
 	Leave(building);
@@ -906,8 +911,13 @@ void Test_Survivors()
 	// No crew type: InfantryClass is concrete since wave 20b, and a real
 	// soldier's Init would track it in this test's house, whose counters
 	// are not allocated. The crew is still asked for (GetCrew), as before.
+	// With no soldier made the executable reads its type for a debug
+	// print (a fault): a draw that asks for the crew runs only with FIX
+	// BuildingSurvivorNoSoldier.
 	(void)crew;
 	building.CrewType = nullptr;
+	auto const faults = [](int asked) { return !Fixes::Enabled && asked > 0; };
+	int run = 0;
 
 	// The model: for each cell the survivor roll (weight 2: no planter,
 	// not captured), the crew asked for on a 1, then for a cell clear to
@@ -932,6 +942,10 @@ void Test_Survivors()
 		Random() = Randomizer(seed);
 		int asked = 0;
 		model(2, asked);
+		if (faults(asked)) {
+			continue;
+		}
+		++run;
 		Randomizer const after = Random();
 		Random() = Randomizer(seed);
 		building.CrewAsked = 0;
@@ -939,6 +953,7 @@ void Test_Survivors()
 		Check("survivors: the draws", SameRandom(after, Random()));
 		CheckIs("survivors: the crew asked on each 1", building.CrewAsked, asked);
 	}
+	Check("survivors: a seed run", run > 0);
 
 	// A planter: weight 1; captured: 6 more.
 	FakeInfantry planter;
@@ -947,17 +962,21 @@ void Test_Survivors()
 	int asked = 0;
 	model(1, asked);
 	Randomizer after = Random();
-	Random() = Randomizer(21u);
-	building.EjectSurvivors(&planter);
-	Check("survivors: a planter, weight 1", SameRandom(after, Random()));
+	if (!faults(asked)) {
+		Random() = Randomizer(21u);
+		building.EjectSurvivors(&planter);
+		Check("survivors: a planter, weight 1", SameRandom(after, Random()));
+	}
 	building.HasBeenCaptured = true;
 	Random() = Randomizer(22u);
 	asked = 0;
 	model(7, asked);
 	after = Random();
-	Random() = Randomizer(22u);
-	building.EjectSurvivors(&planter);
-	Check("survivors: captured, weight 7", SameRandom(after, Random()));
+	if (!faults(asked)) {
+		Random() = Randomizer(22u);
+		building.EjectSurvivors(&planter);
+		Check("survivors: captured, weight 7", SameRandom(after, Random()));
+	}
 	building.HasBeenCaptured = false;
 	building.C4AppliedBy = nullptr;
 
@@ -995,9 +1014,11 @@ void Test_Survivors()
 	asked = 0;
 	model(1, asked);
 	after = Random();
-	Random() = Randomizer(25u);
-	Destroy(building);
-	Check("destory: the planter's weight", SameRandom(after, Random()));
+	if (!faults(asked)) {
+		Random() = Randomizer(25u);
+		Destroy(building);
+		Check("destory: the planter's weight", SameRandom(after, Random()));
+	}
 	building.C4AppliedBy = nullptr;
 	Leave(building);
 }

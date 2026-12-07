@@ -15,6 +15,7 @@
 // VERIFIES 0x7610F0
 #include "w12n_common.h"
 
+#include "runtime/fixes.h"
 #include "runtime/math.h"
 #include "runtime/pending.h"
 #include "tactical/tacticalclass.h"
@@ -133,12 +134,14 @@ void TestNonMagnetic()
 		&& Near(wave.WaveStartSide2Coord, 3000 + 44, 3049 - 34, 0));
 	Check("big laser: on the screen", OnScreen(wave));
 
-	// No owner: the facing stays (the original reads it unchecked).
-	FacingClass const before = wave.Facing;
-	wave.Owner = nullptr;
-	owner.SecondaryFacing.SetCurrent(Dir(0x4000));
-	wave.Draw_NonMagnetic(CoordStruct{1000, 1000, 0}, CoordStruct{2000, 1000, 0});
-	Check("no owner: the facing kept", std::memcmp(&wave.Facing, &before, sizeof(FacingClass)) == 0);
+	if constexpr (Fixes::Enabled) {
+		// No owner: the facing stays (the executable reads it unchecked).
+		FacingClass const before = wave.Facing;
+		wave.Owner = nullptr;
+		owner.SecondaryFacing.SetCurrent(Dir(0x4000));
+		wave.Draw_NonMagnetic(CoordStruct{1000, 1000, 0}, CoordStruct{2000, 1000, 0});
+		Check("no owner: the facing kept (fix)", std::memcmp(&wave.Facing, &before, sizeof(FacingClass)) == 0);
+	}
 }
 
 void TestMagnetic()

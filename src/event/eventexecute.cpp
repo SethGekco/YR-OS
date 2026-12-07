@@ -25,6 +25,7 @@
 #include "planning/planningtokenclass.h"
 #include "platform/wprintf.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/systemtimer.h"
 #include "runtime/timer.h"
@@ -145,19 +146,28 @@ void EventClass::Execute()
 		}
 		return;
 	}
-	case EventType::Ally:
-		// The house with the index in the event (unchecked there; a house
-		// outside the list is skipped here, as is a missing own house,
-		// which the executable calls through).
-		if (house == nullptr || HouseAt(Ally.HouseID) == nullptr) {
-			return;
+	case EventType::Ally: {
+		// The event's own house and the house with the index in the event,
+		// both read from HouseClass::ArrayItems unchecked (past the houses:
+		// the memory around the vector's block), and called through.
+		if constexpr (Fixes::Enabled) {
+			// FIX EventAllyHouseBound: the executable reads both houses
+			// of an Ally event with no check of the indexes and calls
+			// through the event's own (outside the houses: the memory
+			// around the list's block, a fault in practice); this skips
+			// such an event.
+			if (house == nullptr || HouseAt(Ally.HouseID) == nullptr) {
+				return;
+			}
 		}
-		if (house->IsAlliedWith(HouseAt(Ally.HouseID))) { // +0x07; 0x4F9A50
-			house->MakeEnemy(Ally.HouseID, true); // 0x4F9F70
+		HouseClass * const own = HouseClass::ArrayItems[houseIndex]; // 0xA8022C
+		if (own->IsAlliedWith(HouseClass::ArrayItems[Ally.HouseID])) { // +0x07; 0x4F9A50
+			own->MakeEnemy(Ally.HouseID, true); // 0x4F9F70
 		} else {
-			house->MakeAlly(Ally.HouseID, true); // 0x4F9B50
+			own->MakeAlly(Ally.HouseID, true); // 0x4F9B50
 		}
 		return;
+	}
 	case EventType::MegaMission:
 	case EventType::MegaMissionF: {
 		// Quirk kept: MegaMissionF is read with MegaMission's layout (its
@@ -528,10 +538,16 @@ void EventClass::Execute()
 			|| Timing.FrameSendRate > static_cast<unsigned>(Game::Network::FrameSendRate)) { // 0xA8B554
 			int const rate = Timing.FrameSendRate;
 			TimingFrame = static_cast<int>(Frame); // 0xA8B1F8
-			// Signed division (quirk kept: a rate of 0 divides by zero in
-			// the executable; here it gives 0).
+			// Signed division: a rate of 0 divides by zero.
 			int const sum = Timing.MaxAhead + rate - 1 + static_cast<int>(Frame);
-			TimingDeferFrame = rate != 0 ? sum / rate * rate : 0; // 0xA8B1DC
+			bool divide = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX EventTimingZeroRate: the executable divides by the
+				// event's FrameSendRate unchecked (0: a divide fault);
+				// this defers to frame 0 then.
+				divide = rate != 0;
+			}
+			TimingDeferFrame = divide ? sum / rate * rate : 0; // 0xA8B1DC
 		} else {
 			TimingDeferFrame = 0;
 			TimingFrame = 0;

@@ -50,16 +50,20 @@ int FilledPips(double health, int most)
 
 // Whether the player sees this techno's pip-scale pips: its owner is
 // allied with the player, or the player's house type has its bit in
-// DisplayProductionTo. The original reads the player's house type
-// unchecked; with no player here nothing is shown.
+// DisplayProductionTo. The player's house type is read unchecked, as in
+// the original.
 bool ShownToPlayer(TechnoClass const & techno)
 {
 	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
 	if (techno.Owner->IsAlliedWith(player)) { // +0x21C; 0x4F9A50
 		return true;
 	}
-	if (player == nullptr) {
-		return false;
+	if constexpr (Fixes::Enabled) {
+		// FIX HealthBarNoPlayer: the executable reads the house type of a
+		// null player (a fault); this shows nothing then.
+		if (player == nullptr) {
+			return false;
+		}
 	}
 	unsigned const bit = 1u << (player->Type->ArrayIndex & 31); // +0x34; +0xB8 (shl takes the low five bits)
 	return (techno.DisplayProductionTo & bit) != 0; // +0x210

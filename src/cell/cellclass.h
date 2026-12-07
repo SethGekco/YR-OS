@@ -320,8 +320,8 @@ public:
 	// kept) (from.X + dy, from.Y) and (from.X, from.Y + dx). Only the first
 	// that high turns the direction back one ((d - 1) & 7), only the second
 	// forward one (d + 1, not wrapped), both or neither leave it. A step of
-	// more than a cell can index past the table, where the original reads
-	// the data next to it; here that is -1.
+	// more than a cell indexes past the table into the data next to it, as
+	// in the executable (FIX CellCliffDirectionBound: -1).
 	int GetCliffDirection(CoordStruct const * from) const;
 
 	// The cell's level as the projectile code compares it: Level, and four

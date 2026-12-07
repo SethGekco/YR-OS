@@ -114,7 +114,7 @@ public:
 	// may be under shroud (MapClass::IsLocationShrouded of the cell's
 	// centre at its ground height), unless the type turns into a tile
 	// (ToTile). Every other case passes. Without a current player the
-	// original reads through a null pointer; here that passes too.
+	// executable reads through the null (FIX ShroudCheckNoPlayer: passes).
 	bool PassesShroudCheck(ObjectTypeClass * type, int houseIndex, CellStruct const * foundation,
 		CellStruct const * center) const;
 

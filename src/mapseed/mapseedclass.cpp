@@ -389,11 +389,21 @@ void MapSeedClass::LoadDescription()
 {
 	WideChar const * const text = StringTable::LoadString("TXT_RANDOM_MAP_DESCRIPTION", nullptr,
 		"D:\\ra2mdpost\\MapGen.cpp", 0xF5E);
-	// wcscpy in the original, which writes past the 128 characters of the
-	// buffer for a longer text; here the copy stops at 127.
+	// wcscpy, which writes past the 128 characters of the buffer for a
+	// longer text (into the fields after it).
 	int i = 0;
-	for (; i < 0x7F && text[i] != 0; ++i) {
-		DescriptionBuffer[i] = text[i];
+	if constexpr (Fixes::Enabled) {
+		// FIX RandomMapDescriptionBound: the executable wcscpy's the
+		// string table's TXT_RANDOM_MAP_DESCRIPTION into the 128
+		// characters of DescriptionBuffer unbounded (a longer text runs on
+		// into the fields after it); this stops the copy at 127.
+		for (; i < 0x7F && text[i] != 0; ++i) {
+			DescriptionBuffer[i] = text[i];
+		}
+	} else {
+		for (; text[i] != 0; ++i) {
+			DescriptionBuffer[i] = text[i];
+		}
 	}
 	DescriptionBuffer[i] = 0;
 }

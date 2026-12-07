@@ -259,9 +259,8 @@ public:
 	// Height and NumberStartingPoints (each -1 when the key is missing),
 	// NumCoopHumanStartSpots (its value kept when missing), and for each
 	// starting point n from 1 the point Waypoint<n> (0,0 when missing).
-	// Only eight points fit: the original writes further ones past the
-	// array (over HouseIndices and on); here they are read and dropped.
-	// Always true.
+	// Only eight points fit: further ones are written past the array
+	// (over HouseIndices and on), as in the original. Always true.
 	bool ReadStartPoints(INIClass & ini);
 
 	// The [SpecialFlags] of the map and the game options folded into them
@@ -443,7 +442,7 @@ public:
 	// house of that country (TechLevel, SetColorSchemeAndCredits(color,
 	// country, Money), the colour's scheme, StartPoint and Team from the
 	// slot; a Team other than -1 sets TeamsPresent), named "Computer" and
-	// TXT_COMPUTER (wcscpy, bounded to 21 here), IQLevel2 the rules'
+	// TXT_COMPUTER (wcscpy, unbounded), IQLevel2 the rules'
 	// MaxIQLevels outside a campaign, AssignHandicap(difficulty), the
 	// difficulty one easier (above 0) with CompEasyBonus when more than one
 	// player is in the lobby. Last the houses "Neutral" and "Special" (the

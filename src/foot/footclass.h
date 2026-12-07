@@ -256,8 +256,8 @@ public:
 	// house from its waypoint `waypointIndex` on: both are stored and the
 	// waypoint's cell becomes WaypointCell; -1 for the path forgets all
 	// three. The nearby-cell delta is cleared either way. The path and the
-	// waypoint are not checked in the original (a missing one is read
-	// through a null pointer); here a missing one gives the cell (0, 0).
+	// waypoint are not checked (a missing one is read through a null
+	// pointer; FIX PlanningPathMissing gives the cell (0, 0)).
 	void AssignPlanningPath(int pathIndex, signed char waypointIndex) override;
 
 	// (?) Carries the foot's order out at a waypoint of the player's

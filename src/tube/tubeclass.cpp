@@ -5,6 +5,7 @@
 #include "map/mapclass.h"
 #include "ini/cciniclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 
 #include <cstdio>
@@ -18,12 +19,19 @@ int & TubeClass::ArrayCount = InitialValues::TubeClass_Array.Count;
 namespace {
 
 // atoi (0x7C9BFD) of the next token (strtok, 0x7C9CC2, over the ","
-// at 0x817F70), passed unchecked by the executable: a value too short
-// faults there; here a missing token reads as 0.
+// at 0x817F70).
+// FIX TubeShortLine: the executable hands atoi strtok's null for a
+// missing token, so a line too short (or faces without the closing -1)
+// faults there; this reads a missing token as 0.
 int Next_Number(char * line)
 {
 	char const * const token = std::strtok(line, ",");
-	return token != nullptr ? std::atoi(token) : 0;
+	if constexpr (Fixes::Enabled) {
+		if (token == nullptr) {
+			return 0;
+		}
+	}
+	return std::atoi(token);
 }
 
 } // namespace
@@ -39,10 +47,13 @@ void TubeClass::Read_INI(CCINIClass & ini)
 		ini.ReadString(section, ini.GetKeyName(section, line), nullptr, buffer, sizeof(buffer)); // 0x526CC0; 0x528A10
 		CellStruct const zero{0, 0};
 		TubeClass * const tube = GameNew<TubeClass>(&zero, 0); // 0x1C4 bytes; 0x727FD0
-		if (tube == nullptr) {
-			// The executable writes through the null pointer (a fault);
-			// here a failed allocation skips the line.
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX TubeAllocFailed: the executable writes the cells through
+			// the null tube a failed allocation gives (a fault); this skips
+			// the line.
+			if (tube == nullptr) {
+				continue;
+			}
 		}
 		tube->EnterCell.X = static_cast<short>(Next_Number(buffer)); // +0x24
 		tube->EnterCell.Y = static_cast<short>(Next_Number(nullptr)); // +0x26

@@ -17,6 +17,7 @@
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "radar/radarclass.h"
+#include "runtime/fixes.h"
 #include "tactical/tacticalclass.h"
 #include "ui/wwmouseclass.h"
 
@@ -90,9 +91,13 @@ void TestShroud(HouseClass & player)
 	Check("shroud: no type passes", map.PassesShroudCheck(nullptr, 0, foundation, &center));
 	InfantryTypeClass soldier;
 	Check("shroud: not a building type passes", map.PassesShroudCheck(&soldier, 0, foundation, &center));
-	HouseClass::CurrentPlayer = nullptr;
-	Check("shroud: no player passes", map.PassesShroudCheck(&type, 0, foundation, &center));
-	HouseClass::CurrentPlayer = &player;
+	if constexpr (Fixes::Enabled) {
+		// No current player: the executable reads its ArrayIndex through
+		// the null; FIX ShroudCheckNoPlayer passes.
+		HouseClass::CurrentPlayer = nullptr;
+		Check("shroud: no player passes (fixed)", map.PassesShroudCheck(&type, 0, foundation, &center));
+		HouseClass::CurrentPlayer = &player;
+	}
 
 	MapAll(true);
 	Unmap(7, 5);

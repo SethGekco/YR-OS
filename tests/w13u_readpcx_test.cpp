@@ -11,6 +11,7 @@
 #include "file/ccfileclass.h"
 #include "graphics/readpcx.h"
 #include "graphics/surface.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <cstring>
@@ -144,10 +145,13 @@ void TestGate()
 void TestWhole()
 {
 	// 4 x 3, one plane, lines of 4 bytes: unpacked as one run of 12
-	// pixels. A run of 0 writes nothing; the last run is cut at the end.
+	// pixels. A run of 0 writes nothing. With the fixes the last run is
+	// cut at the end (FIX PCXUnpackBound); the executable writes its three
+	// bytes past the block, so the default build's run ends at the end.
 	MemFile file;
 	file.Bytes = Header(4, 3, 1, 4);
-	Append(file.Bytes, {7, 0xC3, 9, 0xC0, 0x55, 1, 2, 3, 0xC2, 0x30, 4, 0xC5, 0x66});
+	unsigned char const last = Fixes::Enabled ? 0xC5 : 0xC2;
+	Append(file.Bytes, {7, 0xC3, 9, 0xC0, 0x55, 1, 2, 3, 0xC2, 0x30, 4, last, 0x66});
 	// The 769-byte palette block at the end: the last 768 bytes.
 	std::vector<unsigned char> tail(769, 0);
 	tail[0] = 12;
@@ -219,7 +223,9 @@ void TestPlanes()
 {
 	// Three planes, 2 wide, 2 lines of 2 bytes a plane, 5:6:5 shifts. The
 	// first line: red 0xF8 0xF8, green 0x40 0x80, blue 0x18 0x18. The
-	// second: a run of 0 (256 bytes of 8, cut at the line's 6).
+	// second: with the fixes a run of 0 (256 bytes of 8, cut at the line's
+	// 6 by FIX PCXUnpackBound; the executable writes them past the line's
+	// block), in the default build a run of 6.
 	int const savedShifts[6] = {Drawing::RedShiftLeft, Drawing::RedShiftRight, Drawing::GreenShiftLeft,
 		Drawing::GreenShiftRight, Drawing::BlueShiftLeft, Drawing::BlueShiftRight};
 	Drawing::RedShiftLeft = 11;
@@ -230,7 +236,8 @@ void TestPlanes()
 	Drawing::BlueShiftRight = 3;
 	MemFile file;
 	file.Bytes = Header(2, 2, 3, 2);
-	Append(file.Bytes, {0xC2, 0xF8, 0x40, 0x80, 0xC2, 0x18, 0xC0, 0x08});
+	unsigned char const fill = Fixes::Enabled ? 0xC0 : 0xC6;
+	Append(file.Bytes, {0xC2, 0xF8, 0x40, 0x80, 0xC2, 0x18, fill, 0x08});
 	unsigned char palette[768] = {};
 	palette[0] = 0xAB;
 	Surface * const surface = Read_PCX_File(&file, palette, nullptr, 0);

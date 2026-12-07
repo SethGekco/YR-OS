@@ -149,10 +149,18 @@ void Game::KeyboardProcess(unsigned & input)
 	if (command != nullptr) {
 		// While the input is locked only the debug commands run (_wcsicmp
 		// 0x7DD0F8 against "Debug", 0x8278B4). A null category (the base
-		// class's) is read unchecked there; here it is not "Debug".
+		// class's) is read unchecked there.
 		WideChar const * const category = Unsorted::UserInputLocked ? command->GetUICategory() : nullptr; // slot 3
+		bool named = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX HotkeyNullCategory: while the input is locked the
+			// executable compares the command's category with "Debug"
+			// unchecked (the base class's null: a fault); this counts it
+			// as not "Debug".
+			named = category != nullptr;
+		}
 		bool const allowed = !Unsorted::UserInputLocked // 0xA8ED9C
-			|| (category != nullptr && Platform_Wcsicmp(category, u"Debug") == 0);
+			|| (named && Platform_Wcsicmp(category, u"Debug") == 0);
 		if (allowed) {
 			if (command->ExtraTriggerCondition(input)) { // slot 6
 				command->Execute(input); // slot 8

@@ -118,10 +118,17 @@ void Unsorted::DrawMPDebugInfo()
 		return;
 	}
 	Surface * const surface = DSurface::Composite; // 0x88731C, read once
-	// The mouse is read again to show it; called unchecked in the
-	// original, skipped here without one.
-	if (WWMouseClass::Instance != nullptr) { // 0x887640
-		WWMouseClass::Instance->HideCursor(); // slot 3
+	// The mouse is hidden and shown again through WWMouseClass::Instance
+	// unchecked (through null before it is made).
+	bool haveMouse = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX MPDebugNoMouse: the executable hides and shows the mouse
+		// through WWMouseClass::Instance unchecked (null before it is
+		// made); this skips both without one.
+		haveMouse = WWMouseClass::Instance != nullptr;
+	}
+	if (haveMouse) {
+		WWMouseClass::Instance->HideCursor(); // 0x887640; slot 3
 	}
 	// The panel and its lines are drawn through the surface unchecked.
 	bool haveSurface = true;
@@ -161,8 +168,8 @@ void Unsorted::DrawMPDebugInfo()
 		Line(surface, 0, 382, grey, u"LNFT : %d", Game::FrameDelayLeft); // 0xABCE04
 	}
 	IPXManagerClass::Instance.DrawDebugInfo(); // 0x542620
-	if (WWMouseClass::Instance != nullptr) {
-		WWMouseClass::Instance->ShowCursor(); // slot 4
+	if (haveMouse) {
+		WWMouseClass::Instance->ShowCursor(); // slot 4, the mouse read again
 	}
 }
 

@@ -17,9 +17,8 @@ public:
 	// width and height, filled with 0x7F through the surface's FillRect
 	// slot, the ring starting at its first word (BufferPosition 0) and
 	// MaxValue 0x8000. The surface is locked for its address and unlocked
-	// again. (The original goes on with a null surface when the
-	// allocation fails and faults at the fill; here the allocation
-	// throws.)
+	// again. (A failed surface allocation is filled through, a fault; FIX
+	// ABufferSurfaceNoMemory leaves the buffer without a surface.)
 	explicit ABuffer(RectangleStruct bounds);
 
 	// The loading path and the tests' own buffers: nothing is set.

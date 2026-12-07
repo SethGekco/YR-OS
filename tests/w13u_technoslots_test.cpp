@@ -26,6 +26,7 @@
 #include "display/displayclass.h"
 #include "house/houseclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "trigger/destroyedobjects.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
@@ -91,7 +92,10 @@ void TestWeaponRange(Rig & r)
 	Arm(r);
 	Check("range: weapon 0", r.Unit.GetWeaponRange(0) == 0x500);
 	Check("range: no weapon 1", r.Unit.GetWeaponRange(1) == 0);
-	Check("range: weapon -1 (null slot) is none", r.Unit.GetWeaponRange(-1) == 0);
+	if constexpr (Fixes::Enabled) {
+		// The executable reads the weapon through the null slot (a fault).
+		Check("range: weapon -1 (null slot) is none (fix)", r.Unit.GetWeaponRange(-1) == 0);
+	}
 	// Open-topped: the shorter of its own and the passengers' shortest.
 	r.Type.OpenTopped = true;
 	Check("range: open-topped, empty", r.Unit.GetWeaponRange(0) == 0x500);

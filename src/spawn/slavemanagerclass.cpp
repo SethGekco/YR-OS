@@ -329,11 +329,16 @@ SlaveManagerClass::SlaveManagerClass(TechnoClass * owner, InfantryTypeClass * sl
 	ReloadRate = reloadRate; // +0x34
 	for (int i = 0; i < SlaveCount; ++i) {
 		// A node's own construction: its timer stamped with the frame,
-		// nothing left. The original writes through the null pointer when
-		// the allocation fails; here that node is left out.
+		// nothing left. A failed allocation is written through, as in the
+		// original.
 		SlaveControl * const node = new (std::nothrow) SlaveControl;
-		if (node == nullptr) {
-			continue;
+		if constexpr (Fixes::Enabled) {
+			// FIX SlaveNodeAllocFailed: the executable writes the node's
+			// timer through a failed allocation (address 0x10, a fault);
+			// this leaves that node out.
+			if (node == nullptr) {
+				continue;
+			}
 		}
 		node->RespawnTimer.TimeLeft = 0;                       // +0x10
 		node->RespawnTimer.StartTime = Unsorted::CurrentFrame; // +0x08
@@ -344,8 +349,9 @@ SlaveManagerClass::SlaveManagerClass(TechnoClass * owner, InfantryTypeClass * sl
 			node->Slave->SlaveOwner = Owner; // +0x2DC
 			node->State = SlaveControl::Unknown; // +0x04
 			node->RespawnTimer.StartTime = Unsorted::CurrentFrame;
-			// (The clock word +0x0C takes an uninitialized stack word in
-			// the original; left alone here.)
+			// (Modelling: the clock word +0x0C takes an uninitialized stack
+			// word in the original, which carries no data and nothing
+			// reads; left alone here.)
 			node->RespawnTimer.TimeLeft = 0;
 		}
 		SlaveNodes.AddItem(node); // inlined
@@ -438,8 +444,9 @@ long SlaveManagerClass::Load(IStream * stream)
 	SlaveNodes.Clear();
 	SlaveNodes.CapacityIncrement = 10;
 	RespawnTimer.Start(0);
-	// The executable reads into an uninitialised word; a stream that
-	// delivers fewer than 4 bytes leaves the count 0 here.
+	// Modelling: the executable reads into an uninitialised word, so a
+	// stream that delivers fewer than 4 bytes leaves it what the stack
+	// held, which cannot be had; the count is 0 here then.
 	int count = 0;
 	result = stream->Read(&count, 4, nullptr); // slot +0x0C
 	if (static_cast<int>(result) < 0) {
@@ -450,15 +457,19 @@ long SlaveManagerClass::Load(IStream * stream)
 	for (int i = 0; i < count; ++i) {
 		// A new node (0x7C8E17) with its timer started at 0 frames, then
 		// the saved 0x14 bytes read over it: the slave's old address, the
-		// state and the timer. The executable keeps the node when the read
-		// fails (a leak); here it is freed.
+		// state and the timer. The node is kept when the read fails (a
+		// leak), as in the executable.
 		SlaveControl * const node = new SlaveControl;
 		node->RespawnTimer.StartTime = Unsorted::CurrentFrame; // 0xA8ED84
 		node->RespawnTimer.TimeLeft = 0;
 		unsigned char bytes[0x14] = {};
 		result = stream->Read(bytes, 0x14, nullptr);
 		if (static_cast<int>(result) < 0) {
-			delete node;
+			if constexpr (Fixes::Enabled) {
+				// FIX SlaveLoadNodeLeak: the executable keeps the node when
+				// the read fails (a leak); this frees it.
+				delete node;
+			}
 			return result;
 		}
 		using namespace TriggerImage;
@@ -473,10 +484,19 @@ long SlaveManagerClass::Load(IStream * stream)
 	}
 	// Every node's slave (the node's first word), then the owner and the
 	// slave type, to the swizzle manager (0x6CF240 on 0xB0C110). The
-	// executable walks `count` items unchecked; here only the nodes the
-	// vector holds.
-	for (int i = 0; i < count && i < SlaveNodes.Count; ++i) {
-		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&SlaveNodes.Items[i]->Slave));
+	// executable walks `count` items unchecked (past the nodes the vector
+	// holds when it could not take one).
+	for (int i = 0; i < count; ++i) {
+		if constexpr (Fixes::Enabled) {
+			// FIX SlaveLoadSwizzleBound: the executable walks the saved
+			// count, past the nodes the vector holds when it could not take
+			// one (a read past its items); this stops at the vector's
+			// count.
+			if (i >= SlaveNodes.Count) {
+				break;
+			}
+		}
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(SlaveNodes.Items[i])); // the node's first word, Slave
 	}
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Owner));     // +0x24
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&SlaveType)); // +0x28

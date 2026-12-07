@@ -170,10 +170,18 @@ int BuildingClass::Mission_Missile()
 			MissionStatus = 1;
 			CellClass * const cell = MapClass::Instance.GetCellAt(Owner->NukeTarget); // +0x21C, +0x5784; 0x5657A0
 			HouseClass * const owner = Owner;
-			// The original indexes the array with the answer unchecked;
-			// without a PSIWARN type the animation gets no type here.
+			// The array is indexed with the answer unchecked: without a
+			// PSIWARN type, the word before it.
 			int const index = AnimTypeClass::FindIndex("PSIWARN"); // 0x81907C; 0x427CB0
-			AnimTypeClass * const type = index >= 0 ? AnimTypeClass::ArrayItems[index] : nullptr; // 0x8B4154
+			AnimTypeClass * type;
+			if constexpr (Fixes::Enabled) {
+				// FIX BuildingMissileNoPsiWarn: the executable reads the
+				// word before the animation type array when there is no
+				// PSIWARN type; this gives the animation no type.
+				type = index >= 0 ? AnimTypeClass::ArrayItems[index] : nullptr; // 0x8B4154
+			} else {
+				type = AnimTypeClass::ArrayItems[index]; // 0x8B4154
+			}
 			CoordStruct coordsBuffer;
 			CoordStruct const at = *cell->GetCoords(&coordsBuffer); // slot 18
 			AnimClass * const anim = GameNew<AnimClass>(type, at, 0, 1, 0x600u, 0, false); // operator new(0x1C8), 0x421EA0
@@ -203,16 +211,26 @@ int BuildingClass::Mission_Missile()
 			CoordStruct ours;
 			GetCoords(&ours); // slot 18, its answer unused
 			CellClass * const target = MapClass::Instance.GetCellAt(Owner->NukeTarget);
-			// The original indexes the superweapon types with FiringSWType
-			// unchecked and reads through the weapon and its projectile;
-			// without them no projectile is made here (as when the factory
-			// fails).
+			// The superweapon types are indexed with FiringSWType unchecked,
+			// and the weapon and its projectile read through unchecked.
 			WeaponTypeClass * weapon = nullptr;
-			if (FiringSWType >= 0 && FiringSWType < SuperWeaponTypeClass::Array.Count) { // +0x5F8
-				weapon = SuperWeaponTypeClass::ArrayItems[FiringSWType]->WeaponType; // 0xA8E334; +0x9C
+			BulletClass * bullet = nullptr;
+			if constexpr (Fixes::Enabled) {
+				// FIX BuildingMissileSiloNoWeapon: the executable indexes
+				// the superweapon types with FiringSWType unchecked (-1:
+				// the word before the array) and reads through a missing
+				// weapon or projectile (a fault); this makes no projectile
+				// then (as when the factory fails).
+				if (FiringSWType >= 0 && FiringSWType < SuperWeaponTypeClass::Array.Count) { // +0x5F8
+					weapon = SuperWeaponTypeClass::ArrayItems[FiringSWType]->WeaponType; // 0xA8E334; +0x9C
+				}
+				if (weapon != nullptr && weapon->Projectile != nullptr) {
+					bullet = weapon->Projectile->CreateBullet(target, this, weapon->Damage, weapon->Warhead, 0xFF, true); // +0xA0, +0xA4, +0xAC; 0x46B050
+				}
+			} else {
+				weapon = SuperWeaponTypeClass::ArrayItems[FiringSWType]->WeaponType; // +0x5F8; 0xA8E334; +0x9C
+				bullet = weapon->Projectile->CreateBullet(target, this, weapon->Damage, weapon->Warhead, 0xFF, true); // +0xA0, +0xA4, +0xAC; 0x46B050
 			}
-			BulletClass * const bullet = weapon == nullptr || weapon->Projectile == nullptr ? nullptr
-				: weapon->Projectile->CreateBullet(target, this, weapon->Damage, weapon->Warhead, 0xFF, true); // +0xA0, +0xA4, +0xAC; 0x46B050
 			if (bullet == nullptr) {
 				return 1;
 			}
@@ -289,10 +307,18 @@ int BuildingClass::Mission_Missile()
 			return 1;
 		}
 		case 1: {
-			// The original indexes the array with the answer unchecked;
-			// without a PULSBALL type the animation gets no type here.
+			// The array is indexed with the answer unchecked: without a
+			// PULSBALL type, the word before it.
 			int const index = AnimTypeClass::FindIndexUnlessNone("PULSBALL"); // 0x819070; 0x422B20
-			AnimTypeClass * const type = index >= 0 ? AnimTypeClass::ArrayItems[index] : nullptr;
+			AnimTypeClass * type;
+			if constexpr (Fixes::Enabled) {
+				// FIX BuildingMissileNoPulsBall: the executable reads the
+				// word before the animation type array when there is no
+				// PULSBALL type; this gives the animation no type.
+				type = index >= 0 ? AnimTypeClass::ArrayItems[index] : nullptr;
+			} else {
+				type = AnimTypeClass::ArrayItems[index];
+			}
 			CoordStruct flhBuffer;
 			CoordStruct const flh = *GetFLH(&flhBuffer, 0, CoordStruct{0, 0, 0}); // slot 44
 			GameNew<AnimClass>(type, flh, 0, 1, 0x600u, 0, false);
@@ -319,10 +345,18 @@ int BuildingClass::Mission_Missile()
 			short const heading = FacingOf(static_cast<double>(flh.Y) - static_cast<double>(ty),
 				static_cast<double>(tx) - static_cast<double>(flh.X));
 			int const speed = Ballistics::SpeedForRange(DistanceFrom3D(cell), static_cast<double>(RulesClass::Instance->Gravity)); // 0x5F6360; 0x48AB90
-			// The original reads through a missing weapon or projectile;
-			// here no projectile is made (and the launch fails below).
-			BulletClass * const bullet = weapon == nullptr || weapon->Projectile == nullptr ? nullptr
-				: weapon->Projectile->CreateBullet(cell, this, weapon->Damage, weapon->Warhead, speed * 3 / 4, weapon->Bright); // +0x12F; 0x46B050
+			// A missing weapon or projectile is read through.
+			BulletClass * bullet = nullptr;
+			if constexpr (Fixes::Enabled) {
+				// FIX BuildingMissileEMPNoWeapon: the executable reads
+				// through a missing weapon or projectile (a fault); this
+				// makes no projectile (and the launch fails below).
+				if (weapon != nullptr && weapon->Projectile != nullptr) {
+					bullet = weapon->Projectile->CreateBullet(cell, this, weapon->Damage, weapon->Warhead, speed * 3 / 4, weapon->Bright); // +0x12F; 0x46B050
+				}
+			} else {
+				bullet = weapon->Projectile->CreateBullet(cell, this, weapon->Damage, weapon->Warhead, speed * 3 / 4, weapon->Bright); // +0x12F; 0x46B050
+			}
 
 			// A level velocity of 100 (the square root of 10000.0) along
 			// the heading; Y points the other way from the angle's.
@@ -388,11 +422,23 @@ int BuildingClass::Mission_Missile()
 			velocity.Y = FPU::Chop_Multiply(Math::cos(lift), velocity.Y);
 			velocity.Z = FPU::Chop_Multiply(Math::sin(lift), whole);
 
-			// The original launches without checking the factory's answer;
-			// without a projectile it goes idle here, as a refused launch
-			// does (without the release).
-			if (bullet == nullptr || !bullet->MoveTo(launch, velocity)) { // slot 124
-				if (bullet != nullptr) {
+			// The factory's answer is launched unchecked.
+			bool launched;
+			if constexpr (Fixes::Enabled) {
+				// FIX BuildingMissileNoBullet: the executable launches the
+				// null answer of a projectile that could not be made (a
+				// fault); this goes idle, as a refused launch does
+				// (without the release).
+				launched = bullet != nullptr && bullet->MoveTo(launch, velocity); // slot 124
+			} else {
+				launched = bullet->MoveTo(launch, velocity); // slot 124
+			}
+			if (!launched) {
+				if constexpr (Fixes::Enabled) {
+					if (bullet != nullptr) {
+						bullet->Release(); // IUnknown slot 2
+					}
+				} else {
 					bullet->Release(); // IUnknown slot 2
 				}
 				BeginMode(1);
@@ -406,9 +452,17 @@ int BuildingClass::Mission_Missile()
 			if (!GetTechnoType()->IsGattling) { // +0xCD5
 				unsigned const draw = static_cast<unsigned>(Randomizer::Global.Random()); // 0x886B88; 0x65C780
 				// The draw is divided by the count unchecked (a weapon
-				// without Report sounds faults); here it plays nothing.
-				if (weapon->Report.Count != 0) { // +0xCC
-					int const sound = weapon->Report.Items[draw % static_cast<unsigned>(weapon->Report.Count)]; // +0xC0
+				// without Report sounds faults).
+				bool play = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX BuildingMissileNoReport: the executable divides
+					// the draw by the weapon's Report count, a divide
+					// fault for a weapon without Report sounds; this plays
+					// nothing then.
+					play = weapon->Report.Count != 0; // +0xCC
+				}
+				if (play) {
+					int const sound = weapon->Report.Items[draw % static_cast<unsigned>(weapon->Report.Count)]; // +0xCC; +0xC0
 					CoordStruct soundBuffer;
 					VocClass::PlayAt(sound, *GetFLH(&soundBuffer, 0, CoordStruct{0, 0, 0}), nullptr); // 0x7509E0
 				}

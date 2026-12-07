@@ -86,15 +86,16 @@ unsigned short Pack(unsigned red, unsigned green, unsigned blue)
 
 // gamemd 0x630310 Read_PCX_File(CCFileClass *, void *, void *, int)
 // A __fastcall (`file` in ECX, `palette` in EDX). From the disassembly
-// (the pseudocode lost the stack). The original writes the unpacked bytes
-// without bounds: a run past a line's end, or past the surface's last
-// pixel, wrote beyond the block (and a three-plane picture wider than its
-// planes read past its line); here those bytes are dropped (and read as
-// 0). With `buffer`, the original builds the surface's Buffer from the
-// address of its own temporary Buffer object (a stack address) instead of
-// `buffer`, so the pixels went into its own stack frame; here they go to
-// `buffer` as meant. The game's callers (the MSPCXAnim constructors) pass
-// no buffer.
+// (the pseudocode lost the stack). The unpacked bytes are written without
+// bounds: a run past a three-plane line's end, or past the surface's last
+// pixel of a picture unpacked at once, writes beyond the block (and a
+// three-plane picture wider than its planes reads past its line); FIX
+// PCXUnpackBound drops those bytes and reads them as 0. Modelling: with
+// `buffer`, the executable builds the surface's Buffer from the address
+// of its own temporary Buffer object (a stack address) instead of
+// `buffer`, so the pixels go into its own stack frame; here they go to
+// `buffer` as meant. No mod sees it: the game's callers (the MSPCXAnim
+// constructors) pass no buffer.
 Surface * Read_PCX_File(CCFileClass * file, void * palette, void * buffer, int size)
 {
 	if (!file->Exists(false)) { // slot 5
@@ -131,7 +132,7 @@ Surface * Read_PCX_File(CCFileClass * file, void * palette, void * buffer, int s
 	ReadAhead in(file);
 	unsigned char * const pixels = static_cast<unsigned char *>(surface->Lock(0, 0)); // slot 23
 	if (pixels != nullptr) {
-		// The pixel block's size, for the bounds the original lacks.
+		// The pixel block's size (the line by line path never passes it).
 		long long const product = static_cast<long long>(bytesPerPixel) * height * width;
 		unsigned const capacity = product > 0 ? static_cast<unsigned>(product) : 0u;
 		in.Fill();
@@ -146,6 +147,30 @@ Surface * Read_PCX_File(CCFileClass * file, void * palette, void * buffer, int s
 				delete surface;     // slot 0
 				return nullptr;     // the file stays open
 			}
+			// The line is written and read without bounds.
+			auto put = [&](unsigned index, unsigned char value) {
+				if constexpr (Fixes::Enabled) {
+					// FIX PCXUnpackBound: the executable writes the unpacked
+					// bytes without bounds (a damaged file's run past a
+					// three-plane line's end, or past the last pixel of a
+					// picture unpacked at once, writes past the block) and
+					// reads a line past its end for a picture wider than its
+					// planes; this drops the bytes past the end and reads
+					// them as 0.
+					if (index >= lineBytes) {
+						return;
+					}
+				}
+				line[index] = value;
+			};
+			auto at = [&](unsigned index) -> unsigned {
+				if constexpr (Fixes::Enabled) {
+					if (index >= lineBytes) { // FIX PCXUnpackBound
+						return 0u;
+					}
+				}
+				return line[index];
+			};
 			unsigned written = 0; // bytes of 16-bit pixels written
 			for (unsigned row = rowCount; row != 0; --row) {
 				unsigned x = 0;
@@ -156,21 +181,16 @@ Surface * Read_PCX_File(CCFileClass * file, void * palette, void * buffer, int s
 						// A count of 0 runs 256 times (the byte counter wraps).
 						unsigned char count = static_cast<unsigned char>(byte & 0x3F);
 						do {
-							if (x < lineBytes) {
-								line[x] = value;
-							}
+							put(x, value);
 							++x;
 							--count;
 						} while (count != 0);
 					} else {
-						if (x < lineBytes) {
-							line[x] = byte;
-						}
+						put(x, byte);
 						++x;
 					}
 				} while (x < lineBytes);
 				for (unsigned column = 0; column < columns; ++column) {
-					auto at = [&](unsigned index) -> unsigned { return index < lineBytes ? line[index] : 0u; };
 					unsigned short const pixel = Pack(at(column), at(bytesPerLine + column), at(2 * bytesPerLine + column));
 					if (written + 2 <= capacity) {
 						std::memcpy(pixels + written, &pixel, 2);
@@ -190,15 +210,17 @@ Surface * Read_PCX_File(CCFileClass * file, void * palette, void * buffer, int s
 					unsigned const count = byte & 0x3Fu;
 					unsigned char const value = in.Take();
 					for (unsigned k = 0; k < count; ++k) {
-						if (index + k < capacity) {
-							pixels[index + k] = value;
+						if constexpr (Fixes::Enabled) {
+							if (index + k >= capacity) { // FIX PCXUnpackBound
+								continue;
+							}
 						}
+						pixels[index + k] = value; // past the block for a run past the end
 					}
 					index += count;
 				} else {
-					if (index < capacity) {
-						pixels[index] = byte;
-					}
+					// A literal is never past the end: the loop stops there.
+					pixels[index] = byte;
 					++index;
 				}
 			}

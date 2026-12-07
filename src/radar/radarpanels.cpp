@@ -13,6 +13,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "platform/wprintf.h"
+#include "runtime/fixes.h"
 #include "sidebar/sidebarclass.h"
 #include "text/stringtable.h"
 #include "ui/ownerdraw.h"
@@ -361,14 +362,16 @@ void RadarClass::DrawPicture()
 		// The part of the picture the cells drew: onto the radar's
 		// surface, into the part redrawn on the screen, every pixel drawn
 		// afresh (column by column, the bounds read on every pass), then
-		// forgotten.
-		// The radar's surface (+0x121C) is read unchecked in the original
-		// (a fault before the radar is set up); without it, its uses are
-		// left out here.
+		// forgotten. The radar's surface (+0x121C) is read unchecked, as in
+		// the original (a fault before the radar is set up).
 		Surface * const surface = unknown_121C;
+		// FIX RadarPictureNoSurface: the executable draws onto and asks the
+		// radar's surface unchecked (a fault before the radar is set up);
+		// this leaves the surface's uses out without one.
+		bool const hasSurface = !Fixes::Enabled || surface != nullptr;
 		RectangleStruct & cells = unknown_rect_1248; // +0x1248
 		if (cells.Width > 0 && cells.Height > 0) {
-			if (surface != nullptr) {
+			if (hasSurface) {
 				surface->CopyFromPart(&cells, unknown_1220, &cells, false, true); // +0x1220; slot 2
 			}
 			RectangleStruct const onScreen{cells.X + picture.X, cells.Y + picture.Y, cells.Width, cells.Height};
@@ -390,7 +393,7 @@ void RadarClass::DrawPicture()
 		unknown_points_125C.Clear(); // slot 3 (+0x0C)
 		RadarEventClass::DrawAll(); // 0x660000
 		RectangleStruct whole{0, 0, 0, 0};
-		if (surface != nullptr) {
+		if (hasSurface) { // FIX RadarPictureNoSurface
 			surface->GetRect(&whole); // slot 30
 		}
 		BeaconManagerClass::Instance.DrawRadar(surface, whole); // 0x431700
@@ -404,7 +407,7 @@ void RadarClass::DrawPicture()
 				DrawRadarFrame(*this);
 			}
 			RectangleStruct & dirty = unknown_rect_120C;
-			if (dirty.Width > 0 && dirty.Height > 0 && surface != nullptr) {
+			if (dirty.Width > 0 && dirty.Height > 0 && hasSurface) { // FIX RadarPictureNoSurface
 				RectangleStruct const from{dirty.X - picture.X, dirty.Y - picture.Y, dirty.Width, dirty.Height};
 				sidebar->CopyFromPart(&dirty, surface, &from, false, true); // slot 2
 			}
@@ -425,7 +428,7 @@ void RadarClass::DrawPicture()
 
 	// The queued bits, one per pixel of the radar's surface (the height
 	// asked first), cleared.
-	if (unknown_1274 != nullptr && unknown_121C != nullptr) { // +0x1274
+	if (unknown_1274 != nullptr && (!Fixes::Enabled || unknown_121C != nullptr)) { // +0x1274; FIX RadarPictureNoSurface
 		int const height = unknown_121C->GetHeight(); // slot 32
 		int const pixels = unknown_121C->GetWidth() * height; // slot 31
 		std::size_t const bytes = static_cast<std::size_t>(((pixels + ((pixels >> 31) & 7)) >> 3) + 1);

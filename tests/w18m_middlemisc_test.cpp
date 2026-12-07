@@ -797,77 +797,90 @@ struct Economy
 	int factoryCost = 0;
 };
 
+// The executable reads the house's BaseUnit and asks the first war
+// factory's cost unchecked, faulting without them: by default the MCV
+// (none on the map) and the war factory are listed for every case; under
+// Fixes neither is unless the case lists it.
+bool const always = !Fixes::Enabled;
+
 void TestEconomyViable()
 {
 	Economy e;
 	SessionClass::Instance.GameMode = 0;
-	LentArray<UnitTypeClass *> noBase(world.Rules.BaseUnit, nullptr, 0);
+	UnitTypeClass * baseUnits[1] = {&e.mcv};
+	LentArray<UnitTypeClass *> base(world.Rules.BaseUnit, baseUnits, Fixes::Enabled ? 0 : 1);
 	Check("economy: the costs are not 0", e.harvesterCost > 0 && e.refineryCost > 0 && e.factoryCost > 0);
 	int const h = e.harvesterCost;
 	int const r = e.refineryCost;
 	int const f = e.factoryCost;
 
 	e.Counts(1, 1, 0, 0, 0);
-	Check("economy: refineries and gatherers", e.Viable(false, false, false));
+	Check("economy: refineries and gatherers", e.Viable(false, false, always));
 	e.Counts(0, 0, 0, 0, 1000000);
-	Check("economy: nothing to buy, nothing owned", !e.Viable(false, false, false));
+	if constexpr (Fixes::Enabled) {
+		// The executable asks the cost of the null refinery (a fault).
+		Check("economy: nothing to buy, nothing owned (fixed)", !e.Viable(false, false, false));
+	}
 
 	// A harvester to buy, no refinery.
 	e.Counts(0, 1, 0, 0, 0);
-	Check("harvester only: gatherers", e.Viable(true, false, false));
+	Check("harvester only: gatherers", e.Viable(true, false, always));
 	e.Counts(0, 0, 1, 0, h);
-	Check("harvester only: a war factory and the harvester's cost", e.Viable(true, false, false));
+	Check("harvester only: a war factory and the harvester's cost", e.Viable(true, false, always));
 	e.Counts(0, 0, 1, 0, h - 1);
-	Check("harvester only: a war factory, one short", !e.Viable(true, false, false));
+	Check("harvester only: a war factory, one short", !e.Viable(true, false, always));
 	e.Counts(0, 0, 0, 1, f + h);
 	Check("harvester only: a yard, a factory and a harvester paid", e.Viable(true, false, true));
 	e.Counts(0, 0, 0, 1, f + h - 1);
 	Check("harvester only: a yard, one short", !e.Viable(true, false, true));
-	e.Counts(0, 0, 0, 1, 1000000);
-	Check("harvester only: a yard, no factory to buy", !e.Viable(true, false, false));
+	if constexpr (Fixes::Enabled) {
+		// The executable asks the cost of the null war factory (a fault).
+		e.Counts(0, 0, 0, 1, 1000000);
+		Check("harvester only: a yard, no factory to buy (fixed)", !e.Viable(true, false, false));
+	}
 
 	// A refinery to buy, no harvester.
 	e.Counts(0, 1, 0, 0, 0);
-	Check("refinery only: gatherers", e.Viable(false, true, false));
+	Check("refinery only: gatherers", e.Viable(false, true, always));
 	e.Counts(0, 0, 0, 1, r);
-	Check("refinery only: a yard and its cost", e.Viable(false, true, false));
+	Check("refinery only: a yard and its cost", e.Viable(false, true, always));
 	e.Counts(0, 0, 0, 1, r - 1);
-	Check("refinery only: one short", !e.Viable(false, true, false));
+	Check("refinery only: one short", !e.Viable(false, true, always));
 	e.Counts(0, 0, 0, 0, 1000000);
-	Check("refinery only: no yard", !e.Viable(false, true, false));
+	Check("refinery only: no yard", !e.Viable(false, true, always));
 
 	// Both, with a refinery.
 	e.Counts(1, 0, 1, 0, h);
-	Check("both, a refinery: a war factory and the harvester's cost", e.Viable(true, true, false));
+	Check("both, a refinery: a war factory and the harvester's cost", e.Viable(true, true, always));
 	e.Counts(1, 0, 0, 0, 1000000);
 	Check("both, a refinery: no yard", !e.Viable(true, true, true));
 	e.Counts(1, 0, 0, 1, f + h);
 	Check("both, a refinery: a factory and a harvester paid", e.Viable(true, true, true));
 	e.Counts(1, 0, 0, 1, r);
-	Check("both, a refinery: the refinery's cost", e.Viable(true, true, false));
+	Check("both, a refinery: the refinery's cost", e.Viable(true, true, always));
 	e.Counts(1, 0, 0, 1, r - 1);
-	Check("both, a refinery: one short", !e.Viable(true, true, false));
+	Check("both, a refinery: one short", !e.Viable(true, true, always));
 
 	// Both, no refinery: more than the refinery's cost (quirk kept).
 	e.Counts(0, 0, 0, 1, r);
-	Check("both, no refinery: the cost exactly is not enough", !e.Viable(true, true, false));
+	Check("both, no refinery: the cost exactly is not enough", !e.Viable(true, true, always));
 	e.Counts(0, 0, 0, 1, r + 1);
-	Check("both, no refinery: one more", e.Viable(true, true, false));
+	Check("both, no refinery: one more", e.Viable(true, true, always));
 
 	// The house's MCV on the map counts as a yard.
-	UnitTypeClass * baseUnits[1] = {&e.mcv};
 	LentArray<UnitTypeClass *> lent(world.Rules.BaseUnit, baseUnits, 1);
 	e.Counts(0, 0, 0, 0, r);
-	Check("mcv: none on the map, no yard", !e.Viable(false, true, false));
+	Check("mcv: none on the map, no yard", !e.Viable(false, true, always));
 	e.country.House.ActiveUnitTypes.Increment(3);
-	Check("mcv: one on the map, a yard", e.Viable(false, true, false));
+	Check("mcv: one on the map, a yard", e.Viable(false, true, always));
 }
 
 void TestCheckRaiseMoney()
 {
 	Economy e;
 	SessionClass::Instance.GameMode = 0;
-	LentArray<UnitTypeClass *> noBase(world.Rules.BaseUnit, nullptr, 0);
+	UnitTypeClass * baseUnits[1] = {&e.mcv};
+	LentArray<UnitTypeClass *> base(world.Rules.BaseUnit, baseUnits, Fixes::Enabled ? 0 : 1);
 	int const h = e.harvesterCost;
 	int const r = e.refineryCost;
 
@@ -878,23 +891,26 @@ void TestCheckRaiseMoney()
 	e.country.House.IsHumanPlayer = false;
 	// Viable: 0.
 	e.Counts(1, 1, 0, 0, 0);
-	CheckIs("raise money: viable, 0", e.RaiseMoney(false, false, false), 0);
+	CheckIs("raise money: viable, 0", e.RaiseMoney(false, false, always), 0);
 	// Nothing owned, nothing to build: 1.
-	e.Counts(0, 0, 0, 0, 1000000);
-	CheckIs("raise money: nothing to build, 1", e.RaiseMoney(false, false, false), 1);
+	if constexpr (Fixes::Enabled) {
+		// The executable asks the cost of the null refinery (a fault).
+		e.Counts(0, 0, 0, 0, 1000000);
+		CheckIs("raise money: nothing to build, 1 (fixed)", e.RaiseMoney(false, false, false), 1);
+	}
 	// No refinery, no yard: whether the money buys one.
 	e.Counts(0, 0, 0, 0, r);
-	CheckIs("raise money: the refinery paid, 0", e.RaiseMoney(false, true, false), 0);
+	CheckIs("raise money: the refinery paid, 0", e.RaiseMoney(false, true, always), 0);
 	e.Counts(0, 0, 0, 0, r - 1);
-	CheckIs("raise money: the refinery one short, 1", e.RaiseMoney(false, true, false), 1);
+	CheckIs("raise money: the refinery one short, 1", e.RaiseMoney(false, true, always), 1);
 	// A refinery but no harvester to buy: 1.
 	e.Counts(1, 0, 0, 0, 1000000);
-	CheckIs("raise money: a refinery, no harvester type, 1", e.RaiseMoney(false, true, false), 1);
+	CheckIs("raise money: a refinery, no harvester type, 1", e.RaiseMoney(false, true, always), 1);
 	// A refinery: whether the money buys the harvester.
 	e.Counts(1, 0, 0, 0, h);
-	CheckIs("raise money: the harvester paid, 0", e.RaiseMoney(true, true, false), 0);
+	CheckIs("raise money: the harvester paid, 0", e.RaiseMoney(true, true, always), 0);
 	e.Counts(1, 0, 0, 0, h - 1);
-	CheckIs("raise money: the harvester one short, 1", e.RaiseMoney(true, true, false), 1);
+	CheckIs("raise money: the harvester one short, 1", e.RaiseMoney(true, true, always), 1);
 }
 
 void TestAIThink()

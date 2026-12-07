@@ -70,6 +70,7 @@
 #include "platform/com.h"
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -204,7 +205,10 @@ void TestHexAndNodes()
 	Check("entry: a vehicle type", entry.Amount == 3 && entry.Type == mtnk);
 	entry.FromString("2,NOPE");
 	Check("entry: an unknown type", entry.Amount == 2 && entry.Type == nullptr);
-	Check("entry: written without a type", std::strcmp(entry.ToString(), "2,") == 0);
+	if constexpr (Fixes::Enabled) {
+		// The executable reads the ID of the null type (a fault).
+		Check("entry: written without a type (fix)", std::strcmp(entry.ToString(), "2,") == 0);
+	}
 	entry = TaskForceEntryStruct{4, htnk};
 	Check("entry: written", std::strcmp(entry.ToString(), "4,HTNK") == 0);
 }

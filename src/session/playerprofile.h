@@ -37,8 +37,10 @@ public:
 	// result's slot in ECX and `name` in EDX, returning the slot). The file
 	// is made (empty) when missing; when it still cannot be found, or has
 	// no section for the lowercased name, the defaults (Default) are the
-	// answer. Here `profile` is the caller's empty pointer, assigned (the
-	// executable constructs it in place). Named by behavior.
+	// answer. Named by behavior. Modelling: `profile` is the caller's
+	// empty pointer, assigned, where the executable constructs it in place
+	// in the caller's slot; the same profile ends up there, so no mod sees
+	// the difference.
 	static void Load(RefCountPtr & profile, Wstring const & name);
 
 	// (?) The default profile (0x778710, 781 bytes, the same calling

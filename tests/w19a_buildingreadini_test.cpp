@@ -21,6 +21,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "trigger/destroyedobjects.h"
@@ -129,7 +130,10 @@ int main()
 		ini.WriteString("Structures", "0", "Russians,GAPOWR,128,5,5,64,None,1,0,1,0,2,None,None,None,1,1");
 		ini.WriteString("Structures", "1", "Nobody,GAPOWR,256,6,6,0,None");
 		ini.WriteString("Structures", "2", "Russians,UNKNOWN,256,6,6,0,None");
-		ini.WriteString("Structures", "3", "Americans,NAPOWR,300,7,6");
+		// Line 3 stops after the cell: the facing's atoi gets the null of
+		// the missing token in the executable (a fault); FIX
+		// BuildingINIMissingToken reads it as 0, the facing given below.
+		ini.WriteString("Structures", "3", Fixes::Enabled ? "Americans,NAPOWR,300,7,6" : "Americans,NAPOWR,300,7,6,0");
 		ini.WriteString("Structures", "4", "Russians,NAPOWR,255,6,8,0,None,0,1,0");
 		ini.WriteString("Structures", "5", "Russians,GAPOWR,254,8,6,0,None,0,0,0");
 		ini.WriteString("Structures", "6", "Russians,GALAB,0,6,6,0,None");

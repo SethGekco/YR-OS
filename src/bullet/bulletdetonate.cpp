@@ -27,6 +27,7 @@
 #include "parasite/parasiteclass.h"
 #include "radsite/radsiteclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
@@ -134,8 +135,15 @@ void BulletClass::Detonate(CoordStruct const & coords)
 				CellStruct const none{InitialValues::g_89ddf0, InitialValues::g_89ddf2}; // 0x89DDF0
 				object->AttachedTag->RaiseEvent(6, object, none, false, Owner); // 0x6E53A0
 				// The tag is read again unchecked: one the first event took
-				// away faults in the game; here the second event is skipped.
-				if (object->AttachedTag != nullptr) {
+				// away faults.
+				if constexpr (Fixes::Enabled) {
+					// FIX BulletMindControlTagGone: the executable raises
+					// the second event through the tag the first one took
+					// away (null: a fault); this skips it then.
+					if (object->AttachedTag != nullptr) {
+						object->AttachedTag->RaiseEvent(0x2C, object, none, false, Owner);
+					}
+				} else {
 					object->AttachedTag->RaiseEvent(0x2C, object, none, false, Owner);
 				}
 			}
@@ -143,9 +151,17 @@ void BulletClass::Detonate(CoordStruct const & coords)
 				&& RulesClass::Instance->YuriMindControlSound != -1 // 0x8871E0; +0x214
 				&& (Owner->Owner->IsControlledByCurrentPlayer() || playersTarget)) {
 				// The sound is played at the target taken for an object,
-				// unchecked (a target that is none faults in the game).
-				if (object != nullptr) {
-					VocClass::PlayAt(RulesClass::Instance->YuriMindControlSound, object->Location, nullptr); // 0x7509E0; +0x9C
+				// unchecked (a target that is none faults).
+				if constexpr (Fixes::Enabled) {
+					// FIX BulletMindControlSoundTarget: the executable reads
+					// the target's Location as an object's whatever it is
+					// (none: a fault); this plays the sound only at an
+					// object.
+					if (object != nullptr) {
+						VocClass::PlayAt(RulesClass::Instance->YuriMindControlSound, object->Location, nullptr); // 0x7509E0; +0x9C
+					}
+				} else {
+					VocClass::PlayAt(RulesClass::Instance->YuriMindControlSound, static_cast<ObjectClass *>(Target)->Location, nullptr); // 0x7509E0; +0x9C
 				}
 			}
 		}
@@ -403,10 +419,14 @@ void BulletClass::ApplyRadiationToCell(CellStruct cell, int radius, int amount)
 		return;
 	}
 	RadSiteClass * const made = GameNew<RadSiteClass>(); // operator new(0x74), 0x65B1E0
-	// A failed allocation is used anyway in the game (a null this faults);
-	// here nothing more happens.
-	if (made == nullptr) {
-		return;
+	// A failed allocation is used anyway (a null this faults).
+	if constexpr (Fixes::Enabled) {
+		// FIX BulletRadSiteNoMemory: the executable sets up the null
+		// answer of a failed radiation site allocation (a fault); this
+		// does nothing more.
+		if (made == nullptr) {
+			return;
+		}
 	}
 	made->SetBaseCell(&cell);   // 0x65B4C0
 	made->SetSpread(radius);    // 0x65B4D0
@@ -423,10 +443,14 @@ void BulletClass::NukeMaker()
 	CellStruct const cell = CellOf(*target->GetCoords(&at)); // slot 18
 	CellClass * const where = MapClass::Instance.GetCellAt(cell); // 0x5657A0
 	int const index = WeaponTypeClass::FindIndex("NukePayload"); // 0x81AFA0, 0x773030
-	// No NukePayload weapon: the game reads the word before the array (a
-	// fault); here nothing happens.
-	if (index < 0) {
-		return;
+	// No NukePayload weapon: the word before the array is read (a fault).
+	if constexpr (Fixes::Enabled) {
+		// FIX BulletNukeNoPayload: the executable reads the word before
+		// the weapon type array when there is no NukePayload weapon (a
+		// fault); this does nothing then.
+		if (index < 0) {
+			return;
+		}
 	}
 	WeaponTypeClass * const weapon = WeaponTypeClass::Array.Items[index]; // 0x88756C
 	// BulletTypeClass::CreateBullet (0x46B050), inlined.

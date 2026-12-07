@@ -12,6 +12,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 
@@ -144,18 +145,20 @@ void TestPlain()
 	Check("plain: OutList emptied", EventClass::OutList.Count == 0 && EventClass::OutList.Head == 4);
 
 	// Protocol 2: the frame rounded up to the send rate (60); a rate of 0
-	// gives 0 (the executable divides by zero).
+	// divides by zero in the executable (FIX NetFrameAheadZeroRate: 0).
 	Fresh();
 	SessionClass::Instance.CommProtocol = 2;
 	Fill_Out({ally});
 	Build(500, 1);
 	Check("protocol 2: rounded", done[0].Frame == 60);
-	Fresh();
-	SessionClass::Instance.CommProtocol = 2;
-	Game::Network::FrameSendRate = 0;
-	Fill_Out({ally});
-	Build(500, 1);
-	Check("protocol 2, rate 0", done[0].Frame == 0);
+	if constexpr (Fixes::Enabled) {
+		Fresh();
+		SessionClass::Instance.CommProtocol = 2;
+		Game::Network::FrameSendRate = 0;
+		Fill_Out({ally});
+		Build(500, 1);
+		Check("protocol 2, rate 0 (fixed)", done[0].Frame == 0);
+	}
 
 	// The budget: two of four.
 	Fresh();

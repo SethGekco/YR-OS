@@ -139,14 +139,21 @@ void Wstring::FromInteger(int value)
 // gamemd 0x7B6320 Wstring::FromInteger(int value, int leadingZeros)
 // As above, with the format built first: sprintf(format, "%%0%dd", zeros)
 // then sprintf(buffer, format, value), both into 16-byte stack buffers. A
-// width over 15 overruns the original's buffer; here the text is cut to
-// what fits.
+// width over 15 overruns the text's buffer, as in the original (the format
+// always fits).
 void Wstring::FromInteger(int value, int leadingZeros)
 {
 	char format[16];
-	std::snprintf(format, sizeof(format), "%%0%dd", leadingZeros);
+	std::sprintf(format, "%%0%dd", leadingZeros); // at most 15 bytes
 	char text[16];
-	std::snprintf(text, sizeof(text), format, value);
+	if constexpr (Fixes::Enabled) {
+		// FIX WstringZeroWidthBound: the executable prints a number wider
+		// than 15 characters into its 16-byte stack buffer unbounded (an
+		// overrun); this cuts the text to what fits.
+		std::snprintf(text, sizeof(text), format, value);
+	} else {
+		std::sprintf(text, format, value); // unbounded, as in the executable
+	}
 	Buffer = nullptr;
 	Buffer = Duplicate(text);
 }

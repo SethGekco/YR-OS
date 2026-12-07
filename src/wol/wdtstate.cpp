@@ -10,6 +10,7 @@
 #include "game/initialvalues.h"
 #include "packet/packetclass.h"
 #include "runtime/fixes.h"
+#include "runtime/gamenew.h"
 
 namespace
 {
@@ -145,10 +146,17 @@ bool WDTState::Read_Territories(unsigned char const * data, int length)
 		if (length < at + 0x1C) { // quirk kept: the record is 0x2C bytes
 			return false;
 		}
-		// operator new (0x7C8E17, 0x40 bytes; 0x76AAF0). The executable
-		// writes through its answer unchecked (null when it fails); here
-		// operator new throws.
-		WDTTerritory * const made = new WDTTerritory;
+		// operator new (0x7C8E17, 0x40 bytes; 0x76AAF0), null when it
+		// fails.
+		WDTTerritory * const made = GameNew<WDTTerritory>();
+		if constexpr (Fixes::Enabled) {
+			// FIX WDTTerritoryAllocFailed: the executable writes the
+			// record through the null a failed allocation gives (a fault);
+			// this stops reading the territories.
+			if (made == nullptr) {
+				return false;
+			}
+		}
 		rc_ptr<WDTTerritory> const territory(made); // 0x76B790
 		auto const byte = [data, length, at](int index) {
 			return Record_Byte(data, length, at + index);

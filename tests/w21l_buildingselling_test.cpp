@@ -24,6 +24,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -43,6 +44,11 @@ namespace {
 World * world = nullptr;
 
 CellStruct OneCell[2] = {{0, 0}, {0x7FFF, 0x7FFF}};
+// Two passengers on one cell step past the end marker in the executable
+// (FIX BuildingSellFoundationBound uses it again): without the fixes the
+// two-passenger cases sell a building of two cells.
+CellStruct TwoCells[3] = {{0, 0}, {1, 0}, {0x7FFF, 0x7FFF}};
+CellStruct * const PassengerCells = Fixes::Enabled ? OneCell : TwoCells;
 
 // A building whose answers beside the subject are the test's.
 class Seller : public FakeBuilding
@@ -412,6 +418,7 @@ void Test_Passengers()
 	building.OnBridge = true;
 	building.Passengers.AddPassenger(second);
 	building.Passengers.AddPassenger(first);
+	building.Cells = PassengerCells;
 	building.IsSelected = true;
 	Rider::Deleted = 0;
 	CoordStruct centre;
@@ -436,6 +443,7 @@ void Test_Passengers()
 		&& building.MissionStatus == 2 && !building.IsReadyToCommence);
 	CheckIs("passengers: selected again", building.Selects, 1);
 	CheckIs("passengers: the scenario count back", Unsorted::ScenarioInit, 0);
+	building.Cells = OneCell;
 	CheckIs("passengers: the foundation asked twice (no bib)", building.FoundationAsked, 2);
 	Check("passengers: no bib", !building.LastFoundationBib);
 
@@ -452,8 +460,10 @@ void Test_Passengers()
 	refused->UnlimboResult = false;
 	building.Passengers.AddPassenger(refused);
 	building.Passengers.AddPassenger(placed);
+	building.Cells = PassengerCells;
 	Rider::Deleted = 0;
 	building.BuildingClass::Mission_Selling();
+	building.Cells = OneCell;
 	Check("human: put down, no mission", placed->Unlimbos == 1 && placed->Queued == 0 && placed->Scatters == 1);
 	CheckIs("refused: deleted", Rider::Deleted, 1);
 	delete placed;

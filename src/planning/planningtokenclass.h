@@ -393,8 +393,8 @@ public:
 	// joins nodes `start` to `start + count - 1` of this path: at each the
 	// order of this path's owner, aimed at `techno` (Whom), is added for it
 	// (PlanningNodeClass::AddMember's body in line). A node without this
-	// owner's member is read through null in the original; skipped here.
-	// Named by behavior.
+	// owner's member is read through null, as in the original. Named by
+	// behavior.
 	void ShareNodes(TechnoClass * techno, int start, int count);
 
 	// The token functions nothing calls (wave 25b). Named by behavior.

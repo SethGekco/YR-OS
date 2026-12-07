@@ -1522,9 +1522,16 @@ void MapClass::RecalculateSubZones(CellStruct const & cell)
 			LevelAndPassabilityStruct2 const & entry = entries[GetLevelAndPassabilityIndex(at)];
 			for (int level = 0; level < 2; ++level) {
 				int const number = entry.word_0[level];
-				// A number the vector does not have (which the original
-				// writes through) is skipped.
-				if (number >= 0 && number < SubzoneTracking[level].Capacity) {
+				// The vector's entry of the number is written unchecked.
+				bool held = true;
+				if constexpr (Fixes::Enabled) {
+					// FIX SubzoneTrackingBound: the executable writes the
+					// subzone above into the tracking entry of the cell's
+					// number unchecked (a number the vector does not have
+					// writes past its storage); this skips such a number.
+					held = number >= 0 && number < SubzoneTracking[level].Capacity;
+				}
+				if (held) {
 					SubzoneTracking[level].Items[number].unknown_word_18 = static_cast<unsigned short>(entry.word_0[level + 1]);
 				}
 			}

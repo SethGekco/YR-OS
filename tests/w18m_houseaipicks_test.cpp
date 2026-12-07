@@ -12,6 +12,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "runtime/fixes.h"
 #include "team/taskforceclass.h"
 #include "team/teamclass.h"
 #include "team/teamtypeclass.h"
@@ -396,6 +397,44 @@ void TestAircraft()
 	rules.FillEarliestTeamProbability.Clear();
 }
 
+// --- past the 100 entries of the tables ---------------------------------------
+
+// 102 infantry types, every one buildable and affordable, no team. The
+// executable reads the counts of types 100 and 101 from the earliest
+// frames of types 0 and 1 (0x7FFFFFFF: no team wants them) and lists both;
+// the earliest frame of type 100 is the list's first entry (100), so the
+// earliest team's type is 100. Under Fixes neither is counted: nothing
+// listed, no earliest type.
+void TestInfantryPast100()
+{
+	world.Reset();
+	Country country;
+	HouseClass & house = country.House;
+	RulesClass & rules = world.Rules;
+	static InfantryTypeClass types[102];
+	static InfantryTypeClass * items[102];
+	for (int i = 0; i < 102; ++i) {
+		Buildable(types[i], i);
+		items[i] = &types[i];
+	}
+	LentArray<InfantryTypeClass *> lentTypes(InfantryTypeClass::Array, items, 102);
+	LentArray<InfantryClass *> lentSoldiers(InfantryClass::Array, nullptr, 0);
+	auto pick = [&] {
+		house.ProducingInfantryTypeIndex = -1;
+		int const frames = house.AI_InfantryConstructionUpdate();
+		return frames == 15 ? house.ProducingInfantryTypeIndex : -100;
+	};
+	Fill(rules.FillEarliestTeamProbability, 100);
+	Check("past 100: 100 percent, the earliest", pick() == (Fixes::Enabled ? -1 : 100));
+	Fill(rules.FillEarliestTeamProbability, 0);
+	Randomizer replay = world.Scenario.Random;
+	(void)replay.RandomRanged(0, 0x7FFFFFFE);
+	int const k = Fixes::Enabled ? 0 : replay.RandomRanged(0, 1);
+	Check("past 100: 0 percent, one of the two listed", pick() == (Fixes::Enabled ? -1 : 100 + k));
+	Check("past 100: the draws", replay.Random() == world.Scenario.Random.Random());
+	rules.FillEarliestTeamProbability.Clear();
+}
+
 } // namespace
 
 // VERIFIES 0x4FEEE0
@@ -407,6 +446,7 @@ int main()
 	worldPointer = &theWorld;
 	TestInfantry();
 	TestAircraft();
+	TestInfantryPast100();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

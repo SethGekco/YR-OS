@@ -22,6 +22,7 @@
 #include "platform/com.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/fixes.h"
 #include "session/globalpackettype.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -340,8 +341,12 @@ void TestPlayer(Mode & mode)
 	session.MPGameMode = &mode;
 	NodeNameType & guest = Nodes[1]; // country 11, colour 12, start 13
 
-	Player("nobody", 1, 1, 1);
-	Check("player: no such row", !CoopCampaignDialog::Decode_Player_Options() && guest.Country == 11);
+	if constexpr (Fixes::Enabled) {
+		// The search passes row 3, which holds no node: the executable
+		// reads its name through the null (FIX CoopPlayerRowNullNode).
+		Player("nobody", 1, 1, 1);
+		Check("player: no such row (fixed)", !CoopCampaignDialog::Decode_Player_Options() && guest.Country == 11);
+	}
 
 	// A country the mode takes; the colour and start free.
 	Player("guest", 4, 3, 5);
@@ -395,7 +400,9 @@ void TestPlayer(Mode & mode)
 	Check("player: only the taken start, not counted", !CoopCampaignDialog::Decode_Player_Options()
 		&& guest.StartPoint == -1);
 
-	// Random choices (-2) are never taken.
+	// Random choices (-2): taken in the executable (a zero word read as
+	// the owner), not with FIX CoopChoiceTakenBound; either way the node
+	// ends up random.
 	Free_Choices();
 	Player("guest", -2, 7, -2);
 	Check("player: random", CoopCampaignDialog::Decode_Player_Options() && guest.InitialColor == -2

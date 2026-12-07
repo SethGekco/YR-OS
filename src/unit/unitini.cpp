@@ -5,6 +5,7 @@
 #include "ini/cciniclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "scenario/scenarioclass.h"
@@ -28,11 +29,18 @@ char * Next_Token()
 	return std::strtok(nullptr, ",");
 }
 
-// atoi (0x7C9BFD) of a token the executable passes unchecked: a line too
-// short for it faults there; here a missing token reads as 0.
+// atoi (0x7C9BFD) of a token.
+// FIX UnitIniShortLine: the executable passes strtok's null on for a
+// missing token, so a [Units] line too short faults in atoi; this reads a
+// missing token as 0.
 int Number(char const * token)
 {
-	return token != nullptr ? std::atoi(token) : 0;
+	if constexpr (Fixes::Enabled) {
+		if (token == nullptr) {
+			return 0;
+		}
+	}
+	return std::atoi(token);
 }
 
 } // namespace
@@ -50,9 +58,10 @@ void UnitClass::ReadINI(CCINIClass * ini)
 		char buffer[0x80];
 		ini->ReadString(Section, ini->GetKeyName(Section, line), nullptr, buffer, sizeof(buffer)); // 0x526CC0; 0x528A10
 		char const * const houseName = std::strtok(buffer, ",");
-		// The executable compares a null name (an empty line) and faults;
-		// such a line is skipped here.
-		int const houseIndex = houseName != nullptr ? HouseClass::FindIndexByName(houseName) : -1; // 0x50C170
+		// FIX UnitIniEmptyLine: the executable compares a null name (an
+		// empty line) with the houses' names (a fault); this skips the
+		// line.
+		int const houseIndex = !Fixes::Enabled || houseName != nullptr ? HouseClass::FindIndexByName(houseName) : -1; // 0x50C170
 		if (houseIndex == -1) {
 			continue;
 		}

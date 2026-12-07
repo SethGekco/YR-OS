@@ -41,6 +41,7 @@
 #include "game/initialvalues.h"
 #include "infantry/infantryclass.h"
 #include "locomotion/locomotionclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/pending.h"
@@ -224,8 +225,13 @@ void Test_StepFace()
 	tube->ExitCell = Cell(9, 10);
 	Check("step: the tube's index on the cell", world.At(5, 5).TubeIndex == TubeClass::Array.Count - 1);
 	Check("step: through the tube", Is(*AStarClass::StepFace(&result, Cell(5, 5), 8), 9, 10));
-	result = Cell(1, 1);
-	Check("step: a facing past the eight moves nowhere", Is(*AStarClass::StepFace(&result, Cell(5, 5), 9), 5, 5));
+	if constexpr (Fixes::Enabled) {
+		// A facing past the eight reads past the offsets in the
+		// executable (not run in the default build); FIX
+		// AStarStepFaceBound moves nowhere.
+		result = Cell(1, 1);
+		Check("step: a facing past the eight moves nowhere (fixed)", Is(*AStarClass::StepFace(&result, Cell(5, 5), 9), 5, 5));
+	}
 	Tidy();
 }
 
@@ -270,10 +276,14 @@ void Test_NewNode()
 	AStarPathQueueNode * const under = astar->NewNode(high, &items[5 * 0x200 + 7], &destination, 1.0f);
 	Check("bridge: under to under", astar->NewNode(under, &items[5 * 0x200 + 8], &destination, 1.0f)->Node->Level == 0);
 
-	// A full queue buffer gives no node.
-	astar->PathQueueBuffer->Count = 0x10000;
-	Check("node: none past the buffer", astar->NewNode(root, &items[5 * 0x200 + 6], &destination, 1.0f) == nullptr);
-	astar->PathQueueBuffer->Count = 0;
+	if constexpr (Fixes::Enabled) {
+		// A full queue buffer: the executable writes the entry over the
+		// count and past the block (not run in the default build); FIX
+		// AStarPathBufferFull gives no node.
+		astar->PathQueueBuffer->Count = 0x10000;
+		Check("node: none past the buffer (fixed)", astar->NewNode(root, &items[5 * 0x200 + 6], &destination, 1.0f) == nullptr);
+		astar->PathQueueBuffer->Count = 0;
+	}
 	Tidy();
 }
 

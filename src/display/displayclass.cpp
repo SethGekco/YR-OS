@@ -970,7 +970,15 @@ bool DisplayClass::PassesShroudCheck(ObjectTypeClass * type, int houseIndex, Cel
 	CellStruct const * center) const
 {
 	HouseClass const * const player = HouseClass::CurrentPlayer; // 0xA83D4C
-	if (player == nullptr || houseIndex != player->ArrayIndex) { // +0x30
+	if constexpr (Fixes::Enabled) {
+		// FIX ShroudCheckNoPlayer: the executable reads the current
+		// player's ArrayIndex unchecked (none: a fault); this passes
+		// then.
+		if (player == nullptr) {
+			return true;
+		}
+	}
+	if (houseIndex != player->ArrayIndex) { // +0x30
 		return true;
 	}
 	if (Unsorted::ArmageddonMode || foundation == nullptr || IsZeroCell(*center)) { // 0xA8ED6B

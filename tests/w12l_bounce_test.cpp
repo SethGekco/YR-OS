@@ -22,6 +22,7 @@
 #include "game/initialvalues.h"
 #include "graphics/matrix3d.h"
 #include "graphics/quaternion.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 
@@ -302,9 +303,18 @@ void TestCliffDirection()
 	world.At(5, 5).Level = 0;
 
 	// Further than a cell: the table is still read for 3 dy + dx within
-	// -4 .. 4, -1 outside it.
+	// -4 .. 4; outside it the executable reads the words next to it (FIX
+	// CellCliffDirectionBound: -1).
 	CheckIs("far: (3, 0) reads entry 3", world.At(8, 5).GetCliffDirection(&from), 4);
-	CheckIs("far: (0, 3) is past the table", world.At(5, 8).GetCliffDirection(&from), -1);
+	if constexpr (Fixes::Enabled) {
+		CheckIs("far: (0, 3) is past the table (fixed)", world.At(5, 8).GetCliffDirection(&from), -1);
+		CheckIs("far: (0, -3) is before the table (fixed)", world.At(5, 2).GetCliffDirection(&from), -1);
+	} else {
+		// 0x81CD80: "Clas" of CellClass's type descriptor name.
+		CheckIs("far: (0, 3) is past the table", world.At(5, 8).GetCliffDirection(&from), 0x73616C43);
+		// 0x81CD38: the ore frame for four like neighbours.
+		CheckIs("far: (0, -3) is before the table", world.At(5, 2).GetCliffDirection(&from), 6);
+	}
 }
 
 } // namespace

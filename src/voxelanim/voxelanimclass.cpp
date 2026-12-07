@@ -5,6 +5,7 @@
 #include "object/pointerexpirednotification.h"
 #include "particle/particlesystemclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "voxelanim/voxelanimtypeclass.h"
 
@@ -101,15 +102,17 @@ void VoxelAnimClass::ComputeCRC(CRCEngine & crc) const
 	ObjectClass::ComputeCRC(crc); // 0x5F6250
 	crc(unknown_int_100); // +0x100
 	// The ids come through the IRTTITypeInfo interface at +0x04 of the
-	// other object (its slot 4), which is Fetch_ID here. The type and the
-	// house are not checked in the original.
-	if (Type != nullptr) { // +0x104
+	// other object (its slot 4), which is Fetch_ID here.
+	// FIX VoxelAnimCRCNoTypeOrHouse: the executable reads the type's and
+	// the owner house's id unchecked, so a voxel animation without either
+	// reads through null (a fault); this leaves a missing one out.
+	if (!Fixes::Enabled || Type != nullptr) { // +0x104
 		crc(Type->Fetch_ID());
 	}
 	if (AttachedSystem != nullptr) { // +0x108
 		crc(AttachedSystem->Fetch_ID());
 	}
-	if (OwnerHouse != nullptr) { // +0x10C
+	if (!Fixes::Enabled || OwnerHouse != nullptr) { // +0x10C
 		crc(OwnerHouse->Fetch_ID());
 	}
 	crc(TimeToDie); // +0x110

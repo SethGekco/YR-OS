@@ -35,6 +35,7 @@
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
 #include "super/superweapontypeclass.h"
@@ -441,15 +442,19 @@ void TestSiloNoProjectile()
 	CheckIs("silo 2 no projectile: no firing point asked", b.FlhAsked, 0);
 	b.PsiWarnAnim = nullptr;
 
-	// Deliberate change: an unset superweapon type makes no projectile.
-	Fresh();
-	t.Type.NukeSilo = true;
-	b.MissionStatus = 2;
-	b.FiringSWType = -1;
-	Load();
-	CheckIs("silo 2 no type: answer 1", b.Mission_Missile(), 1);
-	CheckIs("silo 2 no type: the factory not asked", shotsMade, 0);
-	CheckIs("silo 2 no type: status kept", b.MissionStatus, 2);
+	if constexpr (Fixes::Enabled) {
+		// An unset superweapon type: the executable reads the word before
+		// the array (not run in the default build); FIX
+		// BuildingMissileSiloNoWeapon makes no projectile.
+		Fresh();
+		t.Type.NukeSilo = true;
+		b.MissionStatus = 2;
+		b.FiringSWType = -1;
+		Load();
+		CheckIs("silo 2 no type: answer 1 (fixed)", b.Mission_Missile(), 1);
+		CheckIs("silo 2 no type: the factory not asked (fixed)", shotsMade, 0);
+		CheckIs("silo 2 no type: status kept (fixed)", b.MissionStatus, 2);
+	}
 }
 
 void TestSiloRefused()
@@ -624,15 +629,19 @@ void TestEmpRefusals()
 	Check("emp 2 refused: no sound drawn", std::memcmp(&draws, &Randomizer::Global, sizeof draws) == 0);
 	CheckIs("emp 2 refused: status kept", b.MissionStatus, 2);
 
-	// Deliberate change: no projectile from the factory goes idle too.
-	Fresh();
-	t.Type.EMPulseCannon = true;
-	b.FiringSWType = -1;
-	b.MissionStatus = 2;
-	b.PitchScripted = true;
-	CheckIs("emp 2 no projectile: answer 60", b.Mission_Missile(), 60);
-	CheckIs("emp 2 no projectile: the factory asked", shotsMade, 1);
-	Check("emp 2 no projectile: Guard queued", QueuedOnly(b.Queued, Mission::Guard, false));
+	if constexpr (Fixes::Enabled) {
+		// No projectile from the factory: the executable launches the
+		// null (not run in the default build); FIX BuildingMissileNoBullet
+		// goes idle too.
+		Fresh();
+		t.Type.EMPulseCannon = true;
+		b.FiringSWType = -1;
+		b.MissionStatus = 2;
+		b.PitchScripted = true;
+		CheckIs("emp 2 no projectile: answer 60 (fixed)", b.Mission_Missile(), 60);
+		CheckIs("emp 2 no projectile: the factory asked (fixed)", shotsMade, 1);
+		Check("emp 2 no projectile: Guard queued (fixed)", QueuedOnly(b.Queued, Mission::Guard, false));
+	}
 }
 
 // The EMP target due east of the firing point and above the muzzle: the
@@ -705,19 +714,22 @@ void TestEmpFire()
 	Check("emp 2 gattling: no draw", std::memcmp(&kept, &Randomizer::Global, sizeof kept) == 0);
 	CheckIs("emp 2 gattling: no turret, no recoil", b.TurretRecoil.State, 0);
 
-	// No Report sounds: the number is drawn (deliberate change: the
-	// executable divides by the zero count), nothing plays.
-	Fresh();
-	t.Type.EMPulseCannon = true;
-	b.FiringSWType = -1;
-	b.MissionStatus = 2;
-	b.PitchScripted = true;
-	t.Gun.Report.Clear();
-	Load();
-	Randomizer drawn = Randomizer::Global;
-	drawn.Random();
-	CheckIs("emp 2 silent: answer 1", b.Mission_Missile(), 1);
-	Check("emp 2 silent: one draw", std::memcmp(&drawn, &Randomizer::Global, sizeof drawn) == 0);
+	if constexpr (Fixes::Enabled) {
+		// No Report sounds: the executable divides by the zero count (not
+		// run in the default build); with FIX BuildingMissileNoReport the
+		// number is drawn and nothing plays.
+		Fresh();
+		t.Type.EMPulseCannon = true;
+		b.FiringSWType = -1;
+		b.MissionStatus = 2;
+		b.PitchScripted = true;
+		t.Gun.Report.Clear();
+		Load();
+		Randomizer drawn = Randomizer::Global;
+		drawn.Random();
+		CheckIs("emp 2 silent: answer 1 (fixed)", b.Mission_Missile(), 1);
+		Check("emp 2 silent: one draw (fixed)", std::memcmp(&drawn, &Randomizer::Global, sizeof drawn) == 0);
+	}
 }
 
 // No arc at the speed or 10/8 of it: the pitch 0xFA00 (-1536 as a short)

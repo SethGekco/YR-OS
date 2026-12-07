@@ -375,12 +375,18 @@ SHPStruct * FootClass::GetImage() const
 		shown = true;
 	}
 	if (shown) {
-		// The original reads the disguise's Image (+0xA4) unchecked; only a
-		// disguised object gets here, and one without a disguise type
-		// shows its own image instead.
-		if (disguise != nullptr) {
-			return disguise->Image;
+		// The disguise's Image (+0xA4) is read unchecked: a disguised
+		// object without a disguise type reads it through the null.
+		if constexpr (Fixes::Enabled) {
+			// FIX FootDisguiseImageNoType: the executable reads the Image
+			// of the disguise type GetDisguise answers without a check (a
+			// disguised object without one: a fault); this shows the
+			// object's own image then.
+			if (disguise == nullptr) {
+				return ObjectClass::GetImage(); // 0x5F3E30
+			}
 		}
+		return disguise->Image;
 	}
 	return ObjectClass::GetImage(); // 0x5F3E30
 }

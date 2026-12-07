@@ -8,6 +8,7 @@
 // fallbacks.
 #include "ini/cciniclass.h"
 
+#include "runtime/fixes.h"
 #include "theater/theater.h"
 
 #include <cstdio>
@@ -46,6 +47,7 @@ int main()
 	ini.WriteString("S", "VHP", "strong,extra");
 	ini.WriteString("S", "VHPNone", "None");
 	ini.WriteString("S", "BadVHP", "Weak");
+	ini.WriteString("S", "CommaVHP", ",");
 	ini.WriteString("S", "Action", "psychicreveal");
 	ini.WriteString("S", "BadAction", "Dance");
 
@@ -103,6 +105,10 @@ int main()
 	Check("vhp scan: none", ini.ReadVHPScan("S", "VHPNone", 1) == 0);
 	Check("vhp scan missing: default", ini.ReadVHPScan("S", "Missing", 1) == 1);
 	Check("vhp scan unknown: default", ini.ReadVHPScan("S", "BadVHP", 2) == 2);
+	if constexpr (Fixes::Enabled) {
+		// No token: the executable hands strtok's null to _stricmp (a fault).
+		Check("vhp scan, commas only: default (fixed)", ini.ReadVHPScan("S", "CommaVHP", 2) == 2);
+	}
 	// Super weapon action
 	Check("sw action by name", ini.ReadSWAction("S", "Action", 0) == 72);
 	Check("sw action missing: default", ini.ReadSWAction("S", "Missing", 37) == 37);

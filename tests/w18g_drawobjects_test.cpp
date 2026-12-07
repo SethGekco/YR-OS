@@ -26,6 +26,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "layer/layerclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 #include "terrain/terrainclass.h"
@@ -301,7 +302,10 @@ void TestPass(TacticalClass & tactical)
 		thing->Centre = walker.Centre;
 	}
 
-	std::vector<ObjectClass *> layer0{&other1, nullptr}; // a null entry is skipped
+	std::vector<ObjectClass *> layer0{&other1, nullptr}; // a null entry is skipped (with the fixes)
+	if constexpr (!Fixes::Enabled) {
+		layer0.pop_back(); // the executable writes through it (a fault)
+	}
 	std::vector<ObjectClass *> layer1{&walker, &lost, &far};
 	std::vector<ObjectClass *> layer2{tower, ruin, anim, anim2, tree, falling, palm, willow};
 	std::vector<ObjectClass *> layer3{&high, &edgeX, &pastX, &edgeY, &pastY};

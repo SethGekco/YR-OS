@@ -31,6 +31,7 @@
 #include "graphics/surface.h"
 #include "graphics/voxlib.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
@@ -388,20 +389,26 @@ void TestFrames(UnitTypeClass & type)
 	type.IdleRate = 2;
 	Check("idling: the same", FrameDrawn(unit, location, bounds) == 29);
 	type.IdleRate = 0;
-	type.WalkFrames = 0;
-	legs.Moving = true;
-	Check("moving, no walking frames: step 0 (a fault in the original)", FrameDrawn(unit, location, bounds) == 10);
-	type.WalkFrames = 6;
-	legs.Moving = false;
+	if constexpr (Fixes::Enabled) {
+		// The executable divides by zero.
+		type.WalkFrames = 0;
+		legs.Moving = true;
+		Check("moving, no walking frames: step 0 (fix)", FrameDrawn(unit, location, bounds) == 10);
+		type.WalkFrames = 6;
+		legs.Moving = false;
+	}
 
 	// Still: dying, then standing.
 	unit.DeathFrameCounter = 7;
 	Check("dying: 50 + 7 / 2", FrameDrawn(unit, location, bounds) == 53);
 	unit.DeathFrameCounter = 20;
 	Check("dying: capped at the last of 5", FrameDrawn(unit, location, bounds) == 54);
-	type.DeathFrameRate = 0;
-	Check("dying, rate 0: step 0 (a fault in the original)", FrameDrawn(unit, location, bounds) == 50);
-	type.DeathFrameRate = 2;
+	if constexpr (Fixes::Enabled) {
+		// The executable divides by zero.
+		type.DeathFrameRate = 0;
+		Check("dying, rate 0: step 0 (fix)", FrameDrawn(unit, location, bounds) == 50);
+		type.DeathFrameRate = 2;
+	}
 	unit.DeathFrameCounter = -1;
 	unit.FrozenStill = false;
 	Check("not FrozenStill: the facing itself", FrameDrawn(unit, location, bounds) == 3);
@@ -409,14 +416,19 @@ void TestFrames(UnitTypeClass & type)
 	Check("standing: 4 x 3 + 60", FrameDrawn(unit, location, bounds) == 72);
 	type.StandingFrames = 0;
 	Check("no standing frames: 6 x 3 + 10", FrameDrawn(unit, location, bounds) == 28);
-	unit.Locomotor = nullptr;
-	Check("no locomotor: not moving", FrameDrawn(unit, location, bounds) == 28);
+	if constexpr (Fixes::Enabled) {
+		// The executable raises a COM error.
+		unit.Locomotor = nullptr;
+		Check("no locomotor: not moving (fix)", FrameDrawn(unit, location, bounds) == 28);
+	}
 
 	// The turretless draw: the frame at the location, gradient 2 without
-	// a locomotor, the locomotor's with one.
+	// a locomotor (with the fix; the locomotor's 3 otherwise), the
+	// locomotor's with one.
 	Check("turretless: everything handed on", draws.size() == 1 && draws[0].Shape == shape.Shape()
 		&& draws[0].Location == location && SameRect(draws[0].Bounds, bounds) && draws[0].Unknown5 == 0
-		&& draws[0].Unknown6 == 0x100 && draws[0].ZAdjust == 0 && draws[0].ZGradient == 2 && !draws[0].ZWrite
+		&& draws[0].Unknown6 == 0x100 && draws[0].ZAdjust == 0 && draws[0].ZGradient == (Fixes::Enabled ? 2 : 3)
+		&& !draws[0].ZWrite
 		&& draws[0].Brightness == 900 && draws[0].Tint == 0 && draws[0].ZShape == nullptr && draws[0].ZFrame == 0
 		&& draws[0].ZX == 0 && draws[0].ZY == 0 && draws[0].Flags == 0 && unit.DepthsAsked == 0);
 	unit.Locomotor = &legs;
@@ -550,25 +562,27 @@ void TestTurret(UnitTypeClass & type)
 	Check("carryall: the shadow 14 higher", shadows.size() == 1 && shadows[0].X == 20 && shadows[0].Y == 16);
 	unit.IsOnCarryall = false;
 
-	// No composing surface: the shadow only (the original calls the null
-	// surface).
-	UnitClass::TerrainPaletteSurface = nullptr;
-	shadows.clear();
-	draws.clear();
-	unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
-	Check("no canvas: the shadow only", shadows.size() == 1 && draws.empty() && DSurface::Temp == screen
-		&& !unit.TerrainPalette);
-	UnitClass::TerrainPaletteSurface = &canvas;
+	if constexpr (Fixes::Enabled) {
+		// No composing surface: the shadow only (the executable calls the
+		// null surface).
+		UnitClass::TerrainPaletteSurface = nullptr;
+		shadows.clear();
+		draws.clear();
+		unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
+		Check("no canvas: the shadow only (fix)", shadows.size() == 1 && draws.empty() && DSurface::Temp == screen
+			&& !unit.TerrainPalette);
+		UnitClass::TerrainPaletteSurface = &canvas;
 
-	// No image: the shadow's half is 0 and nothing is drawn by it (the
-	// original reads the null shape's frame count).
-	unit.Image = nullptr;
-	shadows.clear();
-	draws.clear();
-	unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
-	Check("no image: no shadow, the rest asked for", shadows.empty() && draws.size() == 3
-		&& draws[0].Shape == nullptr);
-	unit.Image = shape.Shape();
+		// No image: the shadow's half is 0 and nothing is drawn by it (the
+		// executable reads the null shape's frame count).
+		unit.Image = nullptr;
+		shadows.clear();
+		draws.clear();
+		unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
+		Check("no image: no shadow, the rest asked for (fix)", shadows.empty() && draws.size() == 3
+			&& draws[0].Shape == nullptr);
+		unit.Image = shape.Shape();
+	}
 	unit.Locomotor = nullptr;
 	UnitClass::TerrainPaletteSurface = nullptr;
 }
@@ -696,15 +710,18 @@ void TestBarrel(UnitTypeClass & type)
 	Check("Inviso, 129: pitch -3", draws.size() == 4
 		&& SameMatrix(draws[2].Matrix, ExpectedBarrel(legs.Matrix, 28, -4, 0, 84, -20, 0.0f, -3)));
 	Face(unit.BarrelFacing, 0x2000);
-	// A weapon slot without a type: the pitch left alone (the original
-	// reads it unchecked). 0x2000 itself: (8 + 1) / 2 = 4, less 8: -4.
-	unit.Weapon.WeaponType = nullptr;
-	unit.Weapon.FLH = CoordStruct{0, 0, 0};
-	draws.clear();
-	unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
-	Check("no weapon type: pitch as it is", draws.size() == 4
-		&& SameMatrix(draws[2].Matrix, ExpectedBarrel(legs.Matrix, 28, -4, 0, 0, 0, 0.0f, -4)));
-	unit.Weapon.WeaponType = &weapon;
+	if constexpr (Fixes::Enabled) {
+		// A weapon slot without a type: the pitch left alone (the
+		// executable reads it unchecked). 0x2000 itself: (8 + 1) / 2 = 4,
+		// less 8: -4.
+		unit.Weapon.WeaponType = nullptr;
+		unit.Weapon.FLH = CoordStruct{0, 0, 0};
+		draws.clear();
+		unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
+		Check("no weapon type: pitch as it is (fix)", draws.size() == 4
+			&& SameMatrix(draws[2].Matrix, ExpectedBarrel(legs.Matrix, 28, -4, 0, 0, 0, 0.0f, -4)));
+		unit.Weapon.WeaponType = &weapon;
+	}
 	unit.Weapon.FLH = CoordStruct{84, 999, -20};
 	bullet.Inviso = false;
 	Face(unit.BarrelFacing, 0x6000);
@@ -730,13 +747,16 @@ void TestBarrel(UnitTypeClass & type)
 	Check("barrel: the turret's turn less the body's", draws.size() == 4
 		&& SameMatrix(draws[2].Matrix, ExpectedBarrel(legs.Matrix, 28, 8, 0, 84, -20, 0.0f, 4)));
 
-	// Without a locomotor the barrel is not drawn (a COM error in the
-	// original); half a barrel (no motion data) neither.
-	unit.Locomotor = nullptr;
-	draws.clear();
-	unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
-	Check("no locomotor: no barrel", draws.size() == 3 && draws[0].Kind == 'S' && draws[1].Kind == 'S');
-	unit.Locomotor = &legs;
+	if constexpr (Fixes::Enabled) {
+		// Without a locomotor the barrel is not drawn (a COM error in the
+		// executable).
+		unit.Locomotor = nullptr;
+		draws.clear();
+		unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
+		Check("no locomotor: no barrel (fix)", draws.size() == 3 && draws[0].Kind == 'S' && draws[1].Kind == 'S');
+		unit.Locomotor = &legs;
+	}
+	// Half a barrel (no motion data) is not drawn either.
 	type.BarrelVoxel.HVA = nullptr;
 	draws.clear();
 	unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);

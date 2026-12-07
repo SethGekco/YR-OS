@@ -3,6 +3,8 @@
 #include "platform/stricmp.h"
 #include "runtime/fixes.h"
 
+#include <new>
+
 // gamemd 0x4E7560 InfantryTypeClass::Array initializer (?)
 // gamemd 0x4E75A0 InfantryTypeClass::Array exit routine (?)
 DynamicVectorClass<InfantryTypeClass *> InfantryTypeClass::Array;
@@ -70,9 +72,16 @@ InfantryTypeClass::InfantryTypeClass(char const * id)
 	Organic = true;                     // +0xD97
 	ConsideredAircraft = false;         // +0xD96
 	Bunkerable = false;                 // +0xD2E
-	// operator new (0x7C8E17) of 0x5E8 bytes, written unchecked: here a
-	// failed allocation throws (the original writes through null).
-	Sequence = new SequenceStruct;
+	// operator new (0x7C8E17) of 0x5E8 bytes, written unchecked: a failed
+	// allocation is written through null (a fault).
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryTypeSequenceNoMemory: the executable writes the new
+		// sequence block unchecked, through null when the allocation
+		// fails; this throws std::bad_alloc instead.
+		Sequence = new SequenceStruct;
+	} else {
+		Sequence = new (std::nothrow) SequenceStruct;
+	}
 	for (SubSequenceStruct & sequence : Sequence->Sequences) {
 		sequence.StartFrame = 0;
 		sequence.CountFrames = 0;

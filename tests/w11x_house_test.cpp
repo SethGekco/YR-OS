@@ -55,6 +55,7 @@
 #include "locomotion/teleportlocomotionclass.h"
 #include "platform/com.h"
 #include "radar/radareventclass.h"
+#include "runtime/fixes.h"
 #include "w15a_ownedfont.h"
 
 using namespace W11x;
@@ -336,12 +337,18 @@ void TestTeleportAndTeams()
 	Check("SpawnTeam: the reinforcements' answer (true)", action.SpawnTeam(nullptr, nullptr, nullptr, NoCell));
 	Check("SpawnTeam: the team type's vehicle asked for, for its house", probe.Type->Asked == 1
 		&& probe.Type->LastOwner == &houses.HouseB && calls.empty());
-	vehicleMade = false;
-	Check("SpawnTeam: the reinforcements' answer (false)", !action.SpawnTeam(nullptr, nullptr, nullptr, NoCell)
-		&& probe.Type->Asked == 2);
+	// Without a vehicle made the executable faults in Send and ChronoIn
+	// (ReinforceSendNoGroup, ReinforceChronoNoGroup), as with none put down
+	// (ChronoInNoneArrived): those answers only with the fixes.
+	if constexpr (Fixes::Enabled) {
+		vehicleMade = false;
+		Check("SpawnTeam: the reinforcements' answer (false)", !action.SpawnTeam(nullptr, nullptr, nullptr, NoCell)
+			&& probe.Type->Asked == 2);
+		action.Waypoint = 3;
+		Check("SpawnTeamAtWP: the reinforcements' answer (false)", !action.SpawnTeamAtWP(nullptr, nullptr, nullptr, NoCell)
+			&& probe.Type->Asked == 3 && calls.empty());
+	}
 	action.Waypoint = 3;
-	Check("SpawnTeamAtWP: the reinforcements' answer (false)", !action.SpawnTeamAtWP(nullptr, nullptr, nullptr, NoCell)
-		&& probe.Type->Asked == 3 && calls.empty());
 	W14a::DeleteTeams(teamType);
 	// ChronoInTeam: the chronoshifted reinforcements (0x65EC30, converted
 	// in wave 14a and verified in w14a_reinforce_test). Without a vehicle
@@ -349,17 +356,20 @@ void TestTeleportAndTeams()
 	// the arrival at waypoint 3, (6, 7), is noted for the player's own
 	// house (HouseA).
 	teamType.Owner = &houses.HouseA;
-	vehicleMade = false;
-	Check("ChronoInTeam: the reinforcements' answer (false)", !action.ChronoInTeam(nullptr, nullptr, nullptr, NoCell)
-		&& probe.Type->Asked == 4 && probe.Type->LastOwner == &houses.HouseA && calls.empty());
+	if constexpr (Fixes::Enabled) {
+		vehicleMade = false;
+		Check("ChronoInTeam: the reinforcements' answer (false)", !action.ChronoInTeam(nullptr, nullptr, nullptr, NoCell)
+			&& probe.Type->Asked == 4 && probe.Type->LastOwner == &houses.HouseA && calls.empty());
+		vehicleMade = true;
+		probe.Type->PutDown = false;
+		int const events = RadarEventClass::LastEventIndex;
+		Check("ChronoInTeam: the reinforcements' answer (true)", action.ChronoInTeam(nullptr, nullptr, nullptr, NoCell)
+			&& probe.Type->Asked == 5 && calls.empty());
+		Check("ChronoInTeam: the waypoint's cell noted", RadarEventClass::LastEventIndex == (events + 1) % 8
+			&& RadarEventClass::LastEventCells[RadarEventClass::LastEventIndex].X == 6
+			&& RadarEventClass::LastEventCells[RadarEventClass::LastEventIndex].Y == 7);
+	}
 	vehicleMade = true;
-	probe.Type->PutDown = false;
-	int const events = RadarEventClass::LastEventIndex;
-	Check("ChronoInTeam: the reinforcements' answer (true)", action.ChronoInTeam(nullptr, nullptr, nullptr, NoCell)
-		&& probe.Type->Asked == 5 && calls.empty());
-	Check("ChronoInTeam: the waypoint's cell noted", RadarEventClass::LastEventIndex == (events + 1) % 8
-		&& RadarEventClass::LastEventCells[RadarEventClass::LastEventIndex].X == 6
-		&& RadarEventClass::LastEventCells[RadarEventClass::LastEventIndex].Y == 7);
 	probe.Type->PutDown = true;
 	teamType.Owner = nullptr;
 	W14a::DeleteTeams(teamType);

@@ -9,6 +9,7 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "types/technotypeclass.h"
@@ -22,11 +23,18 @@
 int TechnoClass::GetWeaponRange(int weaponIndex) const
 {
 	TechnoClass * const self = const_cast<TechnoClass *>(this);
-	// The original reads the slot's weapon through the answer without a
-	// test, so weapon -1 (a null answer) read address 0; here it is no
-	// weapon.
+	// The slot's weapon is read through the answer without a test, so
+	// weapon -1 (a null answer) reads address 0, as in the original.
 	WeaponStruct const * const slot = self->GetWeapon(weaponIndex); // slot 254
-	if (slot == nullptr || slot->WeaponType == nullptr) {
+	if constexpr (Fixes::Enabled) {
+		// FIX WeaponRangeNoSlot: the executable reads the weapon through a
+		// null slot (weapon -1; address 0, a fault); this answers no
+		// weapon.
+		if (slot == nullptr) {
+			return 0;
+		}
+	}
+	if (slot->WeaponType == nullptr) {
 		return 0;
 	}
 	int const range = slot->WeaponType->Range; // +0xB4
@@ -146,11 +154,11 @@ bool TechnoClass::TriggersCellInset(AbstractClass * target)
 	if (!IsAreaFire()) { // slot 248
 		return false;
 	}
-	// The original reads the warhead through the weapon type without a
-	// test (a deploy slot without a weapon read address 0xAC); here no
-	// weapon answers as no warhead does.
+	// The warhead is read through the weapon type without a test, as in
+	// the original; IsAreaFire has answered false for a deploy slot
+	// without a weapon, so the weapon is there.
 	WeaponTypeClass const * const weapon = GetDeployWeapon()->WeaponType; // slot 252
-	WarheadTypeClass const * const warhead = weapon != nullptr ? weapon->Warhead : nullptr; // +0xAC
+	WarheadTypeClass const * const warhead = weapon->Warhead; // +0xAC, unchecked
 	if (warhead == nullptr) {
 		return false;
 	}

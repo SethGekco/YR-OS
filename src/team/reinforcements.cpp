@@ -387,14 +387,25 @@ bool Send(TeamTypeClass * type, int waypoint)
 	}
 	bool const droppod = type->Droppod; // +0xB0
 	FootClass * const objects = CreateGroup(type); // 0x65DD30
-	// The original clears the team's IsTransient before it looks at the
-	// objects, reading through a null pointer when none was made (or the
-	// first was not taken into the team); here that is checked.
-	if (objects == nullptr) {
-		return false;
-	}
-	if (objects->Team != nullptr) { // +0x5D4
-		objects->Team->IsTransient = false; // +0x74
+	// The team's IsTransient is cleared before the objects are looked at,
+	// through a null pointer when none was made (or the first was not
+	// taken into the team), as in the original.
+	if constexpr (Fixes::Enabled) {
+		// FIX ReinforceSendNoGroup: the executable clears the team's
+		// IsTransient through the first object before it tests for one,
+		// and through its team unchecked (a fault when none was made or
+		// the first was not taken into the team); this tests both first.
+		if (objects == nullptr) {
+			return false;
+		}
+		if (objects->Team != nullptr) { // +0x5D4
+			objects->Team->IsTransient = false; // +0x74
+		}
+	} else {
+		objects->Team->IsTransient = false; // +0x5D4, +0x74: unchecked
+		if (objects == nullptr) {
+			return false;
+		}
 	}
 
 	bool const atWaypoint = waypoint != -1;
@@ -518,14 +529,25 @@ bool ChronoIn(TeamTypeClass * type, int waypoint)
 		return false;
 	}
 	FootClass * object = CreateGroup(type); // 0x65DD30
-	// The original clears the team's IsTransient before it looks at the
-	// objects (through null when none was made, or the first was not
-	// taken into the team); here that is checked.
-	if (object == nullptr) {
-		return false;
-	}
-	if (object->Team != nullptr) { // +0x5D4
-		object->Team->IsTransient = false; // +0x74
+	// The team's IsTransient is cleared before the objects are looked at
+	// (through null when none was made, or the first was not taken into
+	// the team), as in the original.
+	if constexpr (Fixes::Enabled) {
+		// FIX ReinforceChronoNoGroup: the executable clears the team's
+		// IsTransient through the first object before it tests for one,
+		// and through its team unchecked (a fault when none was made or
+		// the first was not taken into the team); this tests both first.
+		if (object == nullptr) {
+			return false;
+		}
+		if (object->Team != nullptr) { // +0x5D4
+			object->Team->IsTransient = false; // +0x74
+		}
+	} else {
+		object->Team->IsTransient = false; // +0x5D4, +0x74: unchecked
+		if (object == nullptr) {
+			return false;
+		}
 	}
 	CellStruct where;
 	type->GetWaypoint(&where); // 0x6F18A0
@@ -634,9 +656,20 @@ bool ChronoIn(TeamTypeClass * type, int waypoint)
 			}
 		}
 		object->ChronoDestCoords = at; // +0x288
-		// (A COM error, E_POINTER, in the original without a locomotor;
-		// here it is not told to move.)
-		if (object->Locomotor != nullptr) {
+		// A COM error, E_POINTER (0x7DC720), without a locomotor, as in
+		// the original.
+		if constexpr (Fixes::Enabled) {
+			// FIX ChronoInNoLocomotor: the executable raises a COM error
+			// (E_POINTER) for an object left without a locomotor (one
+			// whose type names no locomotor that can be made); this does
+			// not tell it to move.
+			if (object->Locomotor != nullptr) {
+				object->Locomotor->Move_To(at); // ILocomotion slot 17
+			}
+		} else {
+			if (object->Locomotor == nullptr) {
+				ComSupport::Issue_Error(ComSupport::PointerError); // 0x80004003
+			}
 			object->Locomotor->Move_To(at); // ILocomotion slot 17
 		}
 		object->WarpingOut = true; // +0x271
@@ -657,14 +690,29 @@ bool ChronoIn(TeamTypeClass * type, int waypoint)
 
 	// Each that came in: off its cells, the teleporter's state 3 to start
 	// from (TeleportLocomotionClass::Process takes it), on to its next
-	// mission. The original reads the chain's head through null when none
-	// came in; here there is nothing to do then.
-	while (arrived != nullptr) {
-		FootClass * const next = Detach(arrived);
-		arrived->Mark(MarkType::Up);  // slot 73
-		arrived->unknown_280 = 3;     // +0x280
-		arrived->NextMission();       // slot 123
-		arrived = next;
+	// mission. The chain's head is detached before it is tested (a read
+	// and a write through null when none came in), as in the original.
+	if constexpr (Fixes::Enabled) {
+		// FIX ChronoInNoneArrived: the executable detaches the head of the
+		// chain of arrivals before it tests it (through null when every
+		// object failed to come in, a fault); this has nothing to do then.
+		if (arrived == nullptr) {
+			NoteArrival(type, where);
+			return true;
+		}
+	}
+	FootClass * next = Detach(arrived); // through null when none came in
+	if (arrived != nullptr) {
+		for (;;) {
+			arrived->Mark(MarkType::Up);  // slot 73
+			arrived->unknown_280 = 3;     // +0x280
+			arrived->NextMission();       // slot 123
+			if (next == nullptr) {
+				break;
+			}
+			arrived = next;
+			next = Detach(arrived);
+		}
 	}
 	NoteArrival(type, where);
 	return true;

@@ -91,6 +91,7 @@ void TaskForceClass::ComputeCRC(CRCEngine & crc) const
 #include "ini/iniclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "object/pointerexpirednotification.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "text/stricmp.h"
@@ -109,13 +110,23 @@ void TaskForceEntryStruct::FromString(char const * text)
 	Amount = 0;
 	Type = nullptr;
 	// sscanf "%d,%s" (0x7CA530, 0x82085C) into the amount and a 64-byte
-	// buffer: a longer type name overruns it in the original, here the
-	// buffer holds the whole text. A field the scan does not reach keeps
-	// the original's stale stack value (the text's address for the
-	// amount, an unset buffer for the name); here 0 and an empty name.
-	char name[0x200] = {};
+	// stack buffer: a longer type name overruns it, as in the original.
+	// Modelling: a field the scan does not reach keeps the original's
+	// stale stack value (the text's address for the amount, an unset
+	// buffer for the name), which cannot be had; here 0 and an empty name.
 	int amount = 0;
-	std::sscanf(text, "%d,%511s", &amount, name);
+	char shortName[0x40] = {}; // the original's stack buffer
+	char longName[0x200] = {};
+	char * name = shortName;
+	if constexpr (Fixes::Enabled) {
+		// FIX TaskForceEntryNameBound: the executable scans a type name of
+		// 64 characters or more into its 64-byte stack buffer unbounded
+		// (an overrun); this takes the whole name in a larger buffer.
+		name = longName;
+		std::sscanf(text, "%d,%511s", &amount, name);
+	} else {
+		std::sscanf(text, "%d,%s", &amount, name); // unbounded, as in the executable
+	}
 	Amount = amount;
 	int index = InfantryTypeClass::FindIndex(name); // 0x523C90
 	if (index != -1) {
@@ -143,9 +154,14 @@ char EntryText[0x80];
 // gamemd 0x4C4F90 TaskForceEntryStruct::ToString() const (?)
 char const * TaskForceEntryStruct::ToString() const
 {
-	// The type is read unchecked: a null one faults in the original;
-	// here its ID is empty.
-	std::sprintf(EntryText, "%d,%s", Amount, Type != nullptr ? Type->ID : ""); // 0x82085C
+	// The type is read unchecked: a null one faults, as in the original.
+	if constexpr (Fixes::Enabled) {
+		// FIX TaskForceEntryNoType: the executable prints the ID of a null
+		// type (read at address 0x24, a fault); this prints an empty one.
+		std::sprintf(EntryText, "%d,%s", Amount, Type != nullptr ? Type->ID : ""); // 0x82085C
+	} else {
+		std::sprintf(EntryText, "%d,%s", Amount, Type->ID); // 0x82085C; +0x24, unchecked
+	}
 	return EntryText;
 }
 

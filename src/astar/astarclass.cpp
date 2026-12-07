@@ -10,6 +10,7 @@
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/structures.h"
@@ -19,6 +20,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdint>
+#include <cstring>
 #include <new>
 #include <utility>
 
@@ -290,17 +292,25 @@ unsigned PairKey(unsigned first, unsigned second)
 }
 
 // One table of `count` zeroed words. operator new of `count * 4` bytes in
-// the executable, then a fill from the last word down: a negative count is
-// a request for gigabytes that fails there, and the fill is skipped for a
-// count of zero or less. A failed allocation gives no table here (the fill
-// would write through null in the executable).
+// the executable, then a fill from the last word down, skipped for a count
+// of zero or less. Modelling: a negative count is a request for gigabytes
+// that a 32-bit process never gets, so it gives no table here without
+// asking the host (which might grant it).
 template <typename T>
 T * New_Zeroed_Table(int count)
 {
-	if (count < 0) {
-		return nullptr;
+	T * const table = count < 0 ? nullptr : new (std::nothrow) T[static_cast<unsigned>(count)];
+	if constexpr (Fixes::Enabled) {
+		// FIX AStarLevelTableNoMemory: the executable fills a table whose
+		// allocation failed (null): a fault; this leaves no table.
+		if (table == nullptr) {
+			return nullptr;
+		}
 	}
-	return new (std::nothrow) T[static_cast<unsigned>(count)]();
+	for (int i = count - 1; i >= 0; --i) {
+		table[i] = T(); // through null when the allocation failed
+	}
+	return table;
 }
 
 } // namespace
@@ -342,21 +352,35 @@ CellStruct * AStarClass::FollowFaces(CellStruct * result, CellStruct const & sta
 		int const face = faces[i];
 		if (face == 8) {
 			// Through the tunnel under the cell: the tube's far end. The
-			// tube index is not checked against the array in the
-			// executable; an index the array does not have is "no tube"
-			// here.
-			int const tube = MapClass::Instance.GetCellAt(cell)->TubeIndex;
-			if (tube != -1 && tube >= 0 && tube < TubeClass::Array.Count) {
+			// tube index is not checked against the array.
+			int tube = MapClass::Instance.GetCellAt(cell)->TubeIndex;
+			if constexpr (Fixes::Enabled) {
+				// FIX AStarFollowFacesTubeBound: the executable reads the
+				// tube array at any index a cell holds (past the tubes the
+				// map has); this takes one the array does not have as no
+				// tube.
+				if (tube < 0 || tube >= TubeClass::Array.Count) {
+					tube = -1;
+				}
+			}
+			if (tube != -1) {
 				cell = TubeClass::Array.Items[tube]->ExitCell;
 			} else {
 				cell = CellStruct{0, 0};
 			}
-		} else if (face >= 0 && face < 8) {
-			cell.X = static_cast<short>(cell.X + Unsorted::AdjacentCell[face].X);
-			cell.Y = static_cast<short>(cell.Y + Unsorted::AdjacentCell[face].Y);
+			continue;
 		}
-		// Any other face reads past the eight offsets (0x89F688) in the
-		// executable; here it moves nowhere.
+		// Any other face reads past the eight offsets (0x89F688).
+		if constexpr (Fixes::Enabled) {
+			// FIX AStarFollowFacesBound: the executable reads the offset
+			// of a face past 8 (or below 0) from the data after (before)
+			// the eight offsets; this moves nowhere for it.
+			if (face < 0 || face >= 8) {
+				continue;
+			}
+		}
+		cell.X = static_cast<short>(cell.X + Unsorted::AdjacentCell[face].X);
+		cell.Y = static_cast<short>(cell.Y + Unsorted::AdjacentCell[face].Y);
 	}
 	*result = cell;
 	return result;
@@ -650,9 +674,14 @@ bool AStarClass::FindHierarchicalPath(CellStruct const * from, CellStruct const 
 					}
 				}
 				// The executable writes past its 10,000 nodes when a
-				// search needs more; here those neighbours are dropped.
-				if (used >= HierarchyBufferNodes) {
-					continue;
+				// search needs more.
+				if constexpr (Fixes::Enabled) {
+					// FIX AStarHierarchyBufferFull: the executable writes
+					// the 10,001st node and on past the hierarchy buffer's
+					// block; this drops those neighbours.
+					if (used >= HierarchyBufferNodes) {
+						continue;
+					}
 				}
 				AStarHierarchicalNode * const node = HierarchyBuffer + used;
 				node->Subzone = next;
@@ -676,12 +705,22 @@ bool AStarClass::FindHierarchicalPath(CellStruct const * from, CellStruct const 
 		PassabilityCounts[level] = depth + 1;
 		AStarHierarchicalNode const * node = current;
 		for (int i = depth; i > 0; --i) {
-			// Past the last level's words the executable writes on into
-			// the counts; that is left out.
+			// A path longer than 500 runs on into the next level's words;
+			// past the last level's the executable writes on into the
+			// counts and past the object.
 			int const at = level * 500 + i;
-			if (at < 3 * 500) {
-				PassabilityData[at] = static_cast<unsigned short>(node->Subzone);
+			if constexpr (Fixes::Enabled) {
+				// FIX AStarPassabilityDataBound: the executable writes the
+				// subzones of a path past the last level's 500 words into
+				// PassabilityCounts and on past the object; this leaves
+				// them out.
+				if (at >= 3 * 500) {
+					node = HierarchyBuffer + node->Parent;
+					continue;
+				}
 			}
+			unsigned short const subzone = static_cast<unsigned short>(node->Subzone);
+			std::memcpy(reinterpret_cast<unsigned char *>(PassabilityData) + at * 2, &subzone, sizeof(subzone));
 			node = HierarchyBuffer + node->Parent;
 		}
 		PassabilityData[level * 500] = static_cast<unsigned short>(node->Subzone);
@@ -763,10 +802,17 @@ CellStruct * AStarClass::StepFace(CellStruct * result, CellStruct const & from, 
 {
 	if (face == 8) {
 		// Through the tunnel under the cell: the tube's far end, or 0,0
-		// (0x42D470) without a tube. An index the array does not have is
-		// "no tube" here (unchecked in the executable).
-		int const tube = MapClass::Instance.GetCellAt(from)->TubeIndex; // +0x116
-		if (tube != -1 && tube >= 0 && tube < TubeClass::Array.Count) {
+		// (0x42D470) without a tube. The index is unchecked.
+		int tube = MapClass::Instance.GetCellAt(from)->TubeIndex; // +0x116
+		if constexpr (Fixes::Enabled) {
+			// FIX AStarStepFaceTubeBound: the executable reads the tube
+			// array at any index a cell holds (past the tubes the map
+			// has); this takes one the array does not have as no tube.
+			if (tube < 0 || tube >= TubeClass::Array.Count) {
+				tube = -1;
+			}
+		}
+		if (tube != -1) {
 			*result = TubeClass::Array.Items[tube]->ExitCell; // +0x28
 		} else {
 			*result = CellStruct{0, 0};
@@ -774,12 +820,18 @@ CellStruct * AStarClass::StepFace(CellStruct * result, CellStruct const & from, 
 		return result;
 	}
 	CellStruct cell = from;
-	if (face >= 0 && face < 8) {
-		cell.X = static_cast<short>(cell.X + Unsorted::AdjacentCell[face].X);
-		cell.Y = static_cast<short>(cell.Y + Unsorted::AdjacentCell[face].Y);
+	// Any other face reads past the eight offsets (0x89F688).
+	if constexpr (Fixes::Enabled) {
+		// FIX AStarStepFaceBound: the executable reads the offset of a
+		// face past 8 (or below 0) from the data after (before) the eight
+		// offsets; this moves nowhere for it.
+		if (face < 0 || face >= 8) {
+			*result = cell;
+			return result;
+		}
 	}
-	// Any other face reads past the eight offsets (0x89F688) in the
-	// executable; here it moves nowhere.
+	cell.X = static_cast<short>(cell.X + Unsorted::AdjacentCell[face].X);
+	cell.Y = static_cast<short>(cell.Y + Unsorted::AdjacentCell[face].Y);
 	*result = cell;
 	return result;
 }
@@ -788,12 +840,17 @@ CellStruct * AStarClass::StepFace(CellStruct * result, CellStruct const & from, 
 AStarPathQueueNode * AStarClass::NewNode(AStarPathQueueNode * parent, CellClass ** cellSlot, CellStruct const * destination,
 	float cost)
 {
-	// The next node of each buffer. The executable takes them unchecked
-	// and writes past a full buffer; here a full buffer gives no node.
+	// The next node of each buffer, taken unchecked: past a full buffer
+	// the executable writes on over the buffer's count and past its block.
 	AStarPathQueueBuffer * const entries = PathQueueBuffer; // +0x10
 	AStarPathNodeBuffer * const nodes = PathNodeBuffer;     // +0x0C
-	if (entries->Count >= 0x10000 || nodes->Count >= 0x20000) {
-		return nullptr;
+	if constexpr (Fixes::Enabled) {
+		// FIX AStarPathBufferFull: the executable takes the entry and node
+		// past a full buffer (0x10000 entries, 0x20000 nodes), writing
+		// over the buffer's count and past its block; this gives no node.
+		if (entries->Count >= 0x10000 || nodes->Count >= 0x20000) {
+			return nullptr;
+		}
 	}
 	AStarPathQueueNode * const entry = &entries->Nodes[entries->Count++];
 	AStarPathNode * const node = &nodes->Nodes[nodes->Count++];
@@ -961,7 +1018,14 @@ PathFinderData * AStarClass::BuildPath(AStarPathQueueNode const * end, int * dir
 		if (parent == nullptr) {
 			break;
 		}
-		if (i < 2001) {
+		if constexpr (Fixes::Enabled) {
+			// FIX AStarPathLevelsBound: the executable writes the level of
+			// each cell of a path longer than 2,001 on past PathLevels
+			// (0x89C268 and after); this drops the levels past the end.
+			if (i < 2001) {
+				PathLevels[i] = parent->Level;
+			}
+		} else {
 			PathLevels[i] = parent->Level;
 		}
 		CellStruct const & p = (*parent->CellSlot)->MapCoords;

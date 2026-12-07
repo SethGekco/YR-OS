@@ -11,6 +11,7 @@
 #include "layer/layerclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
 #include "terrain/terrainclass.h"
@@ -117,12 +118,15 @@ void TacticalClass::DrawObjects(bool force)
 		LayerClass & objects = LayerArray[layer]; // 0x8A0360, 0x18 bytes each
 		for (int i = 0; i < objects.Count; ++i) { // +0x10, read each time
 			ObjectClass * const object = objects.Items[i];
-			// The original clears IsVisible through a null entry and then
-			// calls through it; a null entry is skipped here.
-			if (object == nullptr) {
-				continue;
+			if constexpr (Fixes::Enabled) {
+				// FIX TacticalDrawNullObject: the executable clears
+				// IsVisible through a null entry of a layer and then calls
+				// through it (a fault); this skips the entry.
+				if (object == nullptr) {
+					continue;
+				}
 			}
-			object->IsVisible = false; // +0x99
+			object->IsVisible = false; // +0x99, unchecked
 			unsigned char const flags = object->AbstractFlags; // +0x14
 			if ((flags & FootFlag) != 0) {
 				CoordStruct const at = object->Location; // +0x9C

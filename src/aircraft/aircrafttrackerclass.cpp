@@ -2,6 +2,7 @@
 
 #include "cell/cellclass.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 #include "techno/technoclass.h"
 
 // The 401 vectors empty (VectorClass(0, null) 0x40BD00 on each, Count 0, a
@@ -244,9 +245,19 @@ long AircraftTrackerClass::Load(IStream * stream)
 			list.AddItem(TriggerImage::FromId<TechnoClass>(TriggerImage::Get32(bytes, 0)));
 		}
 		// The first `count` items to the swizzle manager (0x6CF240 on
-		// 0xB0C110). The executable walks them unchecked; here only those
-		// the list holds.
-		for (int i = 0; i < count && i < list.Count; ++i) {
+		// 0xB0C110), unchecked: past the items the list holds when it
+		// could not take them all.
+		int walked = count;
+		if constexpr (Fixes::Enabled) {
+			// FIX AircraftTrackerLoadSwizzleBound: the executable hands the
+			// swizzle manager the first `count` slots whether the list
+			// took that many or not (slots past its storage, written
+			// through later); this hands only those the list holds.
+			if (walked > list.Count) {
+				walked = list.Count;
+			}
+		}
+		for (int i = 0; i < walked; ++i) {
 			SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&list.Items[i]));
 		}
 	}

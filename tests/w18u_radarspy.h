@@ -21,13 +21,17 @@
 // array (all 0x40000 entries null: InvalidCell for every position) are
 // lent while the test has none, and taken back only if still in place.
 // The tactical view is built only when lent (its constructor makes itself
-// TacticalClass::Instance). Without a radar surface (unknown_121C) the
-// picture draws nothing.
+// TacticalClass::Instance). The picture asks the radar's surface
+// (unknown_121C) unchecked (a fault without one, FIX
+// RadarPictureNoSurface): an empty one (0 by 0, so the picture draws
+// nothing) is lent while the radar has none, and taken back only if still
+// in place.
 //
 // Armageddon mode clears the request (Draw returns at once, drawing
 // nothing): Rearm() sets it again for the draws after.
 
 #include "game/initialvalues.h"
+#include "graphics/surface.h"
 #include "map/mapclass.h"
 #include "radar/radarclass.h"
 #include "tactical/tacticalclass.h"
@@ -65,6 +69,10 @@ struct Spy
 			LentCells.assign(0x40000, nullptr);
 			MapClass::Instance.CellItems = LentCells.data();
 		}
+		if (radar.unknown_121C == nullptr) {
+			LentSurface.emplace(0, 0);
+			radar.unknown_121C = &*LentSurface;
+		}
 	}
 
 	~Spy()
@@ -80,6 +88,9 @@ struct Spy
 		}
 		if (!LentCells.empty() && MapClass::Instance.CellItems == LentCells.data()) {
 			MapClass::Instance.CellItems = nullptr;
+		}
+		if (LentSurface && radar.unknown_121C == &*LentSurface) {
+			radar.unknown_121C = nullptr;
 		}
 	}
 
@@ -112,6 +123,7 @@ struct Spy
 	int Draws = 0;
 	std::optional<TacticalClass> LentTactical;
 	std::vector<CellClass *> LentCells;
+	std::optional<BSurface> LentSurface;
 	GadgetClass * SavedSendTo = nullptr;
 	int Saved14AC = 0;
 	int Saved14B0 = 0;

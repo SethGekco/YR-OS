@@ -206,16 +206,22 @@ int ColorScheme::FindByName(char const * id, ColorStruct const & baseColor, Byte
 		// Not listed: one is made and the search starts over, which then
 		// finds it.
 		ColorScheme * const made = new (std::nothrow) ColorScheme(id, baseColor, pal1, pal2, shadeCount, true);
-		// The original searches and makes schemes forever when the block
+		// The executable searches and makes schemes forever when the block
 		// cannot be had, when Array did not take the new scheme, or (after
-		// the faults noted at Is_Scheme) for a null name. Here the scheme
-		// that cannot be found again is freed and the answer is -1.
-		if (made == nullptr) {
-			return -1;
-		}
-		if (id == nullptr || Array.FindItemIndex(made) == -1) {
-			delete made;
-			return -1;
+		// the faults noted at Is_Scheme) for a null name.
+		if constexpr (Fixes::Enabled) {
+			// FIX ColorSchemeFindByNameHang: the executable searches and
+			// makes schemes forever (a hang, a scheme leaked each time)
+			// when the scheme cannot be had, the list does not take it, or
+			// the name is null; this frees a scheme that cannot be found
+			// again and answers -1.
+			if (made == nullptr) {
+				return -1;
+			}
+			if (id == nullptr || Array.FindItemIndex(made) == -1) {
+				delete made;
+				return -1;
+			}
 		}
 	}
 }

@@ -182,16 +182,18 @@ bool TActionClass::DeleteTrigger(HouseClass *, ObjectClass *, TriggerClass *, Ce
 bool TActionClass::DeleteTag(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 {
 	if (TagType != nullptr) {
-		// The original reads the count once and walks up to it although
-		// every deletion shortens the array: past the live count it reads
-		// stale slots, which hold a live tag already examined or one just
-		// deleted (a read of freed memory, then a second delete when the
-		// freed tag still shows the type). Here the walk ends at the live
-		// count, which examines every tag exactly once.
-		for (int i = 0; i < TagClass::Array.Count; ++i) {
+		// The count is read once and walked up to although every deletion
+		// shortens the array: past the live count the stale slots hold a
+		// live tag already examined or one just deleted.
+		// FIX DeleteTagLiveCount: the executable reads a deleted tag's
+		// type from freed memory and deletes it again when it still shows
+		// the type (a fault); this ends the walk at the live count, which
+		// examines every tag exactly once.
+		int const count = TagClass::Array.Count; // 0xB0E730
+		for (int i = 0; i < (Fixes::Enabled ? TagClass::Array.Count : count); ++i) {
 			TagClass * const tag = TagClass::Array.Items[i];
-			if (tag->Type == TagType) {
-				delete tag; // slot 8; takes itself out of Array
+			if (tag->Type == TagType) { // +0x24
+				delete tag; // slot 8 (skipped for null); takes itself out of Array
 				--i;
 			}
 		}

@@ -17,6 +17,7 @@
 #include "w10a_world.h"
 
 #include "game/globals.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/screendirection.h"
@@ -124,11 +125,13 @@ void TestWithEnds()
 	}
 	Check("240: gone from the array", WaveClass::Array.Count == before);
 
-	// A magnetron is drawn by the other drawer.
+	// A magnetron is drawn by the other drawer. Without an owner only under
+	// the fix: the drawer copies the owner's facing, which the executable
+	// reads through null.
 	{
 		CoordStruct const from{0, 0, 0};
 		CoordStruct const to{0, -300, 0};
-		TestWave wave(from, to, nullptr, WaveType::Magnetron, nullptr);
+		TestWave wave(from, to, Fixes::Enabled ? nullptr : &owner, WaveType::Magnetron, nullptr);
 		Check("magnetron: drawn magnetically", wave.PointData_Counter == 4 && wave.PointData_Pointer == wave.MagPoints
 			&& wave.Type == WaveType::Magnetron && wave.LaserEC == 0);
 		Check("magnetron: no target, gone", !wave.IsAlive && DestroyedObjects.Count == destroyed + 1);

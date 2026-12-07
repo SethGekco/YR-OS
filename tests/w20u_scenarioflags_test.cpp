@@ -38,6 +38,7 @@
 #include "fakes.h"
 #include "game/globals.h"
 #include "ini/cciniclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "tube/tubeclass.h"
@@ -233,23 +234,30 @@ void TestTubes(W10a::World & world)
 	CCINIClass ini;
 	ini.WriteString("Tubes", "0", "5,6,2,7,8,0,2,4,-1,6");
 	ini.WriteString("Tubes", "1", "3,4,6,9,9,1,-1");
-	ini.WriteString("Tubes", "2", "10,11,1");
+	if constexpr (Fixes::Enabled) {
+		// The executable hands atoi strtok's null for the missing numbers
+		// (a fault).
+		ini.WriteString("Tubes", "2", "10,11,1");
+	}
+	int const made = Fixes::Enabled ? 3 : 2;
 	TubeClass::Read_INI(ini);
-	Check("tubes: three made", TubeClass::Array.Count == before + 4);
-	if (TubeClass::Array.Count == before + 4) {
+	Check("tubes: each line made one", TubeClass::Array.Count == before + 1 + made);
+	if (TubeClass::Array.Count == before + 1 + made) {
 		TubeClass const & a = *TubeClass::Array.Items[before + 1];
 		TubeClass const & b = *TubeClass::Array.Items[before + 2];
-		TubeClass const & c = *TubeClass::Array.Items[before + 3];
 		Check("tube 0: cells and exit facing", Cell(a.EnterCell, 5, 6) && a.ExitFace == 2 && Cell(a.ExitCell, 7, 8));
 		Check("tube 0: three faces, the -1 kept", a.FaceCount == 3 && a.Faces[0] == 0 && a.Faces[1] == 2
 			&& a.Faces[2] == 4 && a.Faces[3] == -1);
 		Check("tube 1: one face", Cell(b.EnterCell, 3, 4) && b.ExitFace == 6 && Cell(b.ExitCell, 9, 9)
 			&& b.FaceCount == 1 && b.Faces[0] == 1 && b.Faces[1] == -1);
-		Check("tube 2: missing numbers 0, 100 faces", Cell(c.EnterCell, 10, 11) && c.ExitFace == 1
-			&& Cell(c.ExitCell, 0, 0) && c.FaceCount == 99 && c.Faces[0] == 0 && c.Faces[99] == 0);
+		if constexpr (Fixes::Enabled) {
+			TubeClass const & c = *TubeClass::Array.Items[before + 3];
+			Check("tube 2: missing numbers 0, 100 faces (fix)", Cell(c.EnterCell, 10, 11) && c.ExitFace == 1
+				&& Cell(c.ExitCell, 0, 0) && c.FaceCount == 99 && c.Faces[0] == 0 && c.Faces[99] == 0);
+		}
 	}
 	Check("tubes: the entrances take the lines", world.At(5, 6).TubeIndex == 0 && world.At(3, 4).TubeIndex == 1
-		&& world.At(10, 11).TubeIndex == 2);
+		&& (!Fixes::Enabled || world.At(10, 11).TubeIndex == 2));
 	while (TubeClass::Array.Count > before) {
 		delete TubeClass::Array.Items[TubeClass::Array.Count - 1];
 	}

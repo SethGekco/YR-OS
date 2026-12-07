@@ -126,15 +126,20 @@ std::int32_t Get32(unsigned char const * at)
 }
 
 // The frame `ahead` frames on; under CommProtocol 2 rounded up to a
-// multiple of FrameSendRate (unsigned division; a rate of 0 divides by
-// zero in the executable, here it gives 0).
+// multiple of FrameSendRate (unsigned division: a rate of 0 divides by
+// zero).
 unsigned Frame_Ahead(int ahead)
 {
 	unsigned const frame = static_cast<unsigned>(Unsorted::CurrentFrame); // 0xA8ED84
 	if (SessionClass::Instance.CommProtocol == 2) { // 0xA8B24C
 		unsigned const rate = static_cast<unsigned>(Game::Network::FrameSendRate); // 0xA8B554
-		if (rate == 0) {
-			return 0;
+		if constexpr (Fixes::Enabled) {
+			// FIX NetFrameAheadZeroRate: the executable divides by
+			// FrameSendRate unchecked (0: a divide fault); this answers
+			// frame 0 then.
+			if (rate == 0) {
+				return 0;
+			}
 		}
 		return ((rate + static_cast<unsigned>(ahead) + frame - 1) / rate) * rate;
 	}

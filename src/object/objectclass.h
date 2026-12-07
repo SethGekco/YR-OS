@@ -783,9 +783,9 @@ public:
 
 	// (?) The mean of the objects' Locations, written into `result` and
 	// returned; a __fastcall free function of this file in the executable
-	// (result in ECX, the vector in EDX). Named by behavior. The original
-	// divides by the count unguarded (a fault on an empty vector); here an
-	// empty vector gives (0, 0, 0).
+	// (result in ECX, the vector in EDX). Named by behavior. The count is
+	// divided by unguarded, as in the executable (a fault on an empty
+	// vector; ObjectAverageNoObjects in the fixes gives (0, 0, 0)).
 	static CoordStruct * AverageLocation(CoordStruct * result, DynamicVectorClass<ObjectClass *> const & objects);
 
 	// (?) The box of the objects' Locations (X and Y only; 0x5F66A0, no

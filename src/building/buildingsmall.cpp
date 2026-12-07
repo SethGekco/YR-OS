@@ -2,6 +2,7 @@
 
 #include "anim/animclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 
 // gamemd 0x459F40 BuildingClass::Cast(AbstractClass *) (?)
@@ -33,11 +34,16 @@ int BuildingClass::GetStorageStage() const
 	if (stored == 0) {
 		return 0;
 	}
-	// Quarters of the type's Storage (asked again, as the original). A
-	// type that stores nothing divides by zero there; here it is empty.
+	// Quarters of the type's Storage (asked again, as the executable). A
+	// type that stores nothing divides by zero.
 	int const capacity = Type->Storage; // +0x800
-	if (capacity == 0) {
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX StorageStageNoStorage: the executable divides by the type's
+		// Storage, a divide fault for a type that stores nothing holding
+		// ore; this answers 0 (empty).
+		if (capacity == 0) {
+			return 0;
+		}
 	}
 	return (FPU::Ftol(Tiberium.GetTotalAmount()) << 2) / capacity;
 }

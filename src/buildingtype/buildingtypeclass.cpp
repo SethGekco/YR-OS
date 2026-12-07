@@ -2,6 +2,7 @@
 
 #include "game/globals.h"
 #include "platform/stricmp.h"
+#include "runtime/fixes.h"
 #include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x4E7360 BuildingTypeClass::Array initializer (?)
@@ -243,9 +244,16 @@ BuildingTypeClass::BuildingTypeClass(char const * id)
 		RemoveOccupy[i] = Point2D{0xFFFF, 0xFFFF}; // +0x1624
 		AddOccupy[i] = Point2D{0xFFFF, 0xFFFF};    // +0x1664
 	}
-	// The one dock offset is cleared through Items unchecked; here a failed
-	// allocation leaves nothing to clear (the original writes through null).
-	if (DockingOffsets.Items != nullptr) {
+	// The one dock offset is cleared through Items unchecked (through null
+	// when its allocation failed).
+	if constexpr (Fixes::Enabled) {
+		// FIX BuildingTypeDockNoMemory: the executable clears the dock
+		// offset through the null storage of a failed allocation (a
+		// fault); this leaves nothing to clear.
+		if (DockingOffsets.Items != nullptr) {
+			DockingOffsets.Items[0] = CoordStruct{0, 0, 0};
+		}
+	} else {
 		DockingOffsets.Items[0] = CoordStruct{0, 0, 0};
 	}
 	ImmuneToPsionics = true;             // +0xD35

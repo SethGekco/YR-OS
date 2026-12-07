@@ -3,6 +3,7 @@
 #include "graphics/matrix3d.h"
 #include "graphics/matrix3dmath.h"
 #include "runtime/cellcoords.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "tactical/tacticalclass.h"
@@ -156,11 +157,12 @@ void PlaceSides(WaveClass & wave, CoordStruct const (&corners)[4])
 }
 
 // Both drawers end by copying the owner's SecondaryFacing (+0x3A0, six
-// dwords) into Facing. The original reads Owner unchecked; a wave without
-// one keeps its facing here.
+// dwords) into Facing.
+// FIX WaveNoOwnerFacing: the executable reads Owner unchecked, so a wave
+// without one reads through null (a fault); this keeps its facing.
 void TakeOwnerFacing(WaveClass & wave)
 {
-	if (wave.Owner != nullptr) {   // +0x1D4
+	if (!Fixes::Enabled || wave.Owner != nullptr) { // +0x1D4
 		wave.Facing = wave.Owner->SecondaryFacing; // +0x1D8
 	}
 }

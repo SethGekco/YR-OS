@@ -19,6 +19,7 @@
 #include "ipx/connectionclass.h"
 #include "ipx/ipxconnclass.h"
 #include "messagelist/messagelistclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 
 #include <cstdio>
@@ -146,8 +147,11 @@ void TestSendPacket()
 		&& connection.NumSendAck == 2);
 	connection.Queue->UnQueue_Send(nullptr, nullptr, 0, nullptr, nullptr, nullptr);
 	char big[32] = {};
-	Check("Send_Packet: too long with its header", connection.Send_Packet(big, 21, 1, 0) == 0
-		&& connection.NumSendAck == 2 && connection.Queue->SendQueued == 2);
+	if constexpr (Fixes::Enabled) {
+		// The executable copies it first, one byte past the packet buffer.
+		Check("Send_Packet: too long with its header (fixed)", connection.Send_Packet(big, 21, 1, 0) == 0
+			&& connection.NumSendAck == 2 && connection.Queue->SendQueued == 2);
+	}
 	Check("Send_Packet: longer than MaxPacketLen", connection.Send_Packet(big, 35, 0, 0) == 0);
 	Check("Send_Packet: the longest", connection.Send_Packet(big, 20, 0, 0) == 1 && connection.NumSendNoAck == 2);
 	Check("Send_Packet: the queue full", connection.Send_Packet("y", 1, 0, 0) == 0 && connection.NumSendNoAck == 2);

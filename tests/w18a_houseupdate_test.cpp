@@ -933,6 +933,16 @@ void TestDefeat()
 	HouseClass::Observer = house; // no message
 	SessionClass::Instance.SawCompletion = false;
 	SessionClass::Instance.GameMode = 3;
+	// The executable reads BuildRefinery's third entry whatever the list's
+	// Count (through null for a list without storage: a fault), so its
+	// storage holds three refineries throughout, listed (Count 3) only
+	// where the case says so.
+	static BuildingTypeClass * const refineries[3] = {new BuildingTypeClass, new BuildingTypeClass, new BuildingTypeClass}; // kept
+	for (int i = 0; i < 3; ++i) {
+		refineries[i]->ArrayIndex = 20 + i;
+		world.Rules.BuildRefinery.AddItem(refineries[i]);
+	}
+	world.Rules.BuildRefinery.Count = 0;
 	Check("defeat: nothing left", Beaten());
 	Check("defeat: a building left", !Beaten(1));
 	house->ActiveInfantryTypes.Increment(4);
@@ -943,18 +953,14 @@ void TestDefeat()
 	house->ActiveAircraftTypes.Decrement(0);
 
 	// The third BuildRefinery counts while active.
-	static BuildingTypeClass * const refineries[3] = {new BuildingTypeClass, new BuildingTypeClass, new BuildingTypeClass}; // kept
-	for (int i = 0; i < 3; ++i) {
-		refineries[i]->ArrayIndex = 20 + i;
-		world.Rules.BuildRefinery.AddItem(refineries[i]);
-	}
+	world.Rules.BuildRefinery.Count = 3;
 	house->ActiveBuildingTypes.Increment(22);
 	Check("defeat: the third refinery left", !Beaten());
 	house->ActiveBuildingTypes.Decrement(22);
 	house->ActiveBuildingTypes.Increment(21);
 	Check("defeat: the second does not count", Beaten());
 	house->ActiveBuildingTypes.Decrement(21);
-	world.Rules.BuildRefinery.Clear();
+	world.Rules.BuildRefinery.Count = 0;
 
 	// A short game: buildings and the three construction vehicles owned.
 	static UnitTypeClass * const mcvs[3] = {new UnitTypeClass, new UnitTypeClass, new UnitTypeClass}; // kept
@@ -996,6 +1002,7 @@ void TestDefeat()
 	HouseClass::Observer = nullptr;
 	player->IsHumanPlayer = false;
 	player->Defeated = playerDefeated;
+	world.Rules.BuildRefinery.Clear();
 	Campaign();
 }
 

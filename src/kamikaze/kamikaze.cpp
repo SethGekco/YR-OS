@@ -201,9 +201,11 @@ template Kamikaze::KamikazeControl * VectorClass<Kamikaze::KamikazeControl *>::G
 template VectorClass<Kamikaze::KamikazeControl *>::VectorClass(int, Kamikaze::KamikazeControl * *);
 
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "swizzle/swizzlemanagerclass.h"
 
 #include <cstdint>
+#include <new>
 
 namespace {
 
@@ -261,14 +263,28 @@ long Kamikaze::Load(IStream * stream)
 		return result;
 	}
 	for (int i = 0; i < count; ++i) {
-		// The executable reads straight into an unchecked new block of 8
-		// bytes (0x7C8E17) and keeps it when the read fails (a leak); here
-		// the failed node is freed.
-		KamikazeControl * const node = new KamikazeControl{nullptr, nullptr};
+		// The stream is read straight into an unchecked new block of 8
+		// bytes (0x7C8E17), kept when the read fails (a leak). Modelling:
+		// the read goes through a buffer of the two 32-bit words, so a
+		// failed allocation faults at the first store here rather than in
+		// the read.
+		KamikazeControl * node = nullptr;
+		if constexpr (Fixes::Enabled) {
+			// FIX KamikazeLoadNoMemory: the executable reads into the new
+			// node unchecked, through null when the allocation fails (a
+			// fault); this throws std::bad_alloc instead.
+			node = new KamikazeControl{nullptr, nullptr};
+		} else {
+			node = new (std::nothrow) KamikazeControl{nullptr, nullptr};
+		}
 		unsigned char bytes[8] = {};
 		result = stream->Read(bytes, 8, nullptr);
 		if (static_cast<int>(result) < 0) {
-			delete node;
+			if constexpr (Fixes::Enabled) {
+				// FIX KamikazeLoadLeak: the executable keeps the node of a
+				// failed read (8 bytes lost); this frees it.
+				delete node;
+			}
 			return result;
 		}
 		node->Item = GetPointer<AircraftClass>(bytes);

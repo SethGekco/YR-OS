@@ -110,15 +110,14 @@ void TechnoClass::ImbueLocomotor(FootClass * target, ClassID clsid)
 				old->Release();
 			}
 		}
-		// The target cast by its Techno flag: a foot always has it. The
-		// original writes LocomotorSource through the cast even when it is
-		// null (address 0x2B0, a fault); skipped here then.
+		// The target cast by its Techno flag: a foot always has it. As in
+		// the original, LocomotorSource is written through the cast
+		// unchecked (address 0x2B0 were it null; the calls through
+		// LocomotorTarget below would fault next anyway).
 		FootClass * const victim =
 			(target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0 ? target : nullptr;
 		LocomotorTarget = victim;
-		if (victim != nullptr) {
-			victim->LocomotorSource = this;
-		}
+		victim->LocomotorSource = this; // +0x2B0
 		// LocomotorTarget is read again for each call.
 		LocomotorTarget->SetDestination(this, true); // slot 288
 		LocomotorTarget->Deselect();                 // slot 84

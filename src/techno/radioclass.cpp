@@ -1,5 +1,7 @@
 #include "techno/radioclass.h"
 
+#include "runtime/fixes.h"
+
 // gamemd 0x65AD30 RadioClass::GetNthLink(int index) const
 TechnoClass * RadioClass::GetNthLink(int index) const
 {
@@ -67,10 +69,16 @@ void RadioClass::SetLinkCount(int count)
 	int const old = RadioLinks.Capacity;
 	if (old < count) {
 		RadioLinks.SetCapacity(count, nullptr); // through the vector's vtable (slot 2)
-		// The new slots are emptied. The original writes them whether or not
-		// the block was had (a failed allocation writes through null); here
-		// a null block skips the fill.
-		if (RadioLinks.Items != nullptr) {
+		// The new slots are emptied whether or not the block was had (a
+		// failed allocation writes through null), as in the original.
+		bool had = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX RadioLinksNotMade: the executable empties the new slots
+			// through a null block when the allocation failed (a fault);
+			// this skips the fill then.
+			had = RadioLinks.Items != nullptr;
+		}
+		if (had) {
 			for (int i = old; i < count; ++i) {
 				RadioLinks.Items[i] = nullptr;
 			}

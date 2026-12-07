@@ -21,6 +21,7 @@
 #include "mission/missioncontrolclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/pending.h"
 #include "runtime/randomizer.h"
@@ -64,15 +65,22 @@ int SpeechDelay()
 	return GameOptionsClass::Instance.GetAnimSpeed(frames); // 0xA8EB60; 0x5FB2E0
 }
 
-// How many of entry `index` of a type list the counter holds. The
-// executable reads the entry whatever the list's Count (BuildConst and
-// BaseUnit name the three sides'); an entry past the count counts none
-// here instead of the read past the list.
+// How many of entry `index` of a type list the counter holds. The entry
+// is read whatever the list's Count (BuildConst and BaseUnit name the
+// three sides'): past the count a word of the list's storage (garbage, or
+// null: a fault; through null for a list without storage).
 template<class Type>
 int CountOf(CounterClass & counter, DynamicVectorClass<Type *> const & list, int index)
 {
-	if (index >= list.Count) {
-		return 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX HouseUpdateSideEntries: the executable reads entries 0 to 2
+		// of BuildConst (low power) and BaseUnit (a short game's defeat)
+		// whatever the list's Count, past it a word of the list's storage
+		// (garbage, or null: a fault); this counts none for an entry past
+		// the count.
+		if (index >= list.Count) {
+			return 0;
+		}
 	}
 	return counter.GetItemCount(list.Items[index]->ArrayIndex); // +0xDF8; 0x49FAE0
 }
@@ -318,7 +326,17 @@ void HouseClass::Update()
 				+ ActiveAircraftTypes.GetTotal(); // +0x5564, +0x5578, +0x558C; 0x49FB60
 			DynamicVectorClass<BuildingTypeClass *> const & refineries = RulesClass::Instance->BuildRefinery; // +0x8E4
 			// The third entry read whatever the Count (see CountOf).
-			BuildingTypeClass const * const third = refineries.Count > 2 ? refineries.Items[2] : nullptr;
+			BuildingTypeClass const * third = nullptr;
+			if constexpr (Fixes::Enabled) {
+				// FIX HouseUpdateThirdRefinery: the executable reads
+				// BuildRefinery's third entry whatever the list's Count
+				// (past it a word of the list's storage, garbage counted
+				// as a type; through null for a list without storage, a
+				// fault); this counts none past the count.
+				third = refineries.Count > 2 ? refineries.Items[2] : nullptr;
+			} else {
+				third = refineries.Items[2];
+			}
 			if (third != nullptr) {
 				total += ActiveBuildingTypes.GetItemCount(third->ArrayIndex);
 			}

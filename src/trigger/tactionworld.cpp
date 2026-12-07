@@ -29,6 +29,7 @@
 #include "pending/seams_middle.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
@@ -700,12 +701,19 @@ bool TActionClass::NukeAtWP(HouseClass *, ObjectClass *, TriggerClass *, CellStr
 	WeaponTypeClass * const weapon = WeaponTypeClass::Array.Items[WeaponTypeClass::FindIndex("NukePayload")]; // 0x773030
 	BulletClass * const bullet = weapon->Projectile->CreateBullet( // 0x46B050; +0xA0
 		MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}), nullptr, weapon->Damage, weapon->Warhead, 0x32, false);
-	// The executable names the weapon before it looks whether there is a
-	// projectile (a write through null); here no projectile, no write.
+	// FIX NukeBulletNotMade: the executable names the weapon before it
+	// looks whether there is a bullet, so a bullet the projectile could
+	// not make is written through (null, a fault); this returns false
+	// first.
+	if constexpr (Fixes::Enabled) {
+		if (bullet == nullptr) {
+			return false;
+		}
+	}
+	bullet->SetWeaponType(weapon); // 0x46B260
 	if (bullet == nullptr) {
 		return false;
 	}
-	bullet->SetWeaponType(weapon); // 0x46B260
 	// It starts 20000 leptons above the target and comes straight down at
 	// 100 a frame: both angles are the near quarter turn, the speed is -100
 	// (0x7EDA88). X is cos x cos, Y is cos x sin, Z is sin, each times the

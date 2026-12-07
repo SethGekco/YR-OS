@@ -223,16 +223,28 @@ bool AudioIDXData::StartSample(int index)
 	if (PathFound == 0) { // +0x114
 		return result;
 	}
-	// strcpy, strcat, strcat into a stack buffer the executable does not
-	// bound (Path is 260 bytes); a name of all 16 bytes, which runs on
-	// into Offset there, is cut at 16 here.
-	char name[0x104 + sizeof(entry.Name) + 8];
-	std::snprintf(name, sizeof(name), "%s%.*s.wav", Path, static_cast<int>(sizeof(entry.Name)), entry.Name); // 0x815E90
+	// strcpy, strcat, strcat into a 260-byte stack buffer the executable
+	// does not bound (Path is 260 bytes too); a name of all 16 bytes runs
+	// on into the entry's Offset and on to the first zero byte.
+	char name[Fixes::Enabled ? 0x104 + sizeof(entry.Name) + 8 : 0x104];
+	if constexpr (Fixes::Enabled) {
+		// FIX AudioIDXSampleNameBound: the executable strcat's the entry's
+		// name unbounded (a name of all 16 bytes runs on into Offset)
+		// after the path into its 260-byte stack buffer, past it for a
+		// long path; this cuts the name at 16 and has room for the rest.
+		std::snprintf(name, sizeof(name), "%s%.*s.wav", Path, static_cast<int>(sizeof(entry.Name)), entry.Name); // 0x815E90
+	} else {
+		std::strcpy(name, Path);
+		std::strcat(name, entry.Name);
+		std::strcat(name, ".wav"); // 0x815E90
+	}
 	// operator new(0x24), then the constructor (0x65CA80); the executable
-	// uses the answer unchecked. The constructor keeps the pointer to the
-	// stack buffer, which dangles once this returns (only an error report
-	// or a reopen would read it); here the file keeps a copy of the name
-	// (SetFileName: the same fresh position and size).
+	// uses the answer unchecked (C++'s new throws instead: either way the
+	// game stops). Modelling: the constructor keeps the pointer to the
+	// stack buffer, which dangles once this returns; only an error
+	// report or a reopen would read it and neither happens to a sample
+	// file, so the file keeps a copy of the name here (SetFileName: the
+	// same fresh position and size).
 	ExternalFile = new RawFileClass(name);
 	ExternalFile->SetFileName(name);
 	if (ExternalFile->Exists(false) && ExternalFile->Open(FileAccessMode::Read)) { // slots 5 and 7

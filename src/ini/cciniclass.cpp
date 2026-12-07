@@ -223,11 +223,15 @@ int CCINIClass::ReadVHPScan(char const * section, char const * key, int defaultV
 	char value[0x80];
 	ReadString(section, key, VHPScanNames[defaultValue], value, sizeof(value));
 	// strtok(value, ","): the text up to the first comma. An empty value
-	// gives strtok null, which the original hands to _stricmp (a fault);
-	// here it matches nothing and the default answers.
+	// gives strtok null, which is handed to _stricmp (a fault).
 	char const * token = std::strtok(value, ",");
-	if (token == nullptr) {
-		return defaultValue;
+	if constexpr (Fixes::Enabled) {
+		// FIX VHPScanEmptyValue: the executable hands the null strtok
+		// gives for an empty value (or one of commas only) to _stricmp (a
+		// fault); this answers the default.
+		if (token == nullptr) {
+			return defaultValue;
+		}
 	}
 	if (Platform_Stricmp(token, "None") == 0) {
 		return 0;

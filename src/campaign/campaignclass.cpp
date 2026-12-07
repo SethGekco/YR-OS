@@ -47,12 +47,17 @@ void CampaignClass::CreateFromINIList(INIClass * ini)
 			}
 		}
 		if (campaign == nullptr) {
-			// operator new then the constructor, inlined. The original goes
-			// on to call LoadFromINI through a null pointer when the block
-			// could not be had; the entry is skipped here instead.
+			// operator new then the constructor, inlined. A failed
+			// allocation is used anyway: LoadFromINI below is called
+			// through the null answer (a fault).
 			campaign = new (std::nothrow) CampaignClass(id);
-			if (campaign == nullptr) {
-				continue;
+			if constexpr (Fixes::Enabled) {
+				// FIX CampaignNoMemory: the executable calls LoadFromINI
+				// through the null answer of a failed allocation (a
+				// fault); this skips the entry.
+				if (campaign == nullptr) {
+					continue;
+				}
 			}
 		}
 		campaign->LoadFromINI(ini); // vtable slot 25

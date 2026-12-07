@@ -499,9 +499,11 @@ void OwnerDraw::RunPendingFadeOut(void * dialog)
 		Platform::Send_Message(control, 0x4E2, 0, 0); // 0x7E14A4
 	}
 	DrawCampaignMenuTransition(dialog, false); // 0x6071E0, closing
-	// The executable clears the flag through the element it found before
-	// the transition; should the dialog leave Dialogs meanwhile, that is
-	// freed memory. Cleared here only while the element is still the
+	// Modelling: the executable clears the flag through the element it
+	// found before the transition; should the dialog leave Dialogs
+	// meanwhile, that writes a byte into freed memory, which this host's
+	// heap does not lay out as the executable's (what the byte would hit
+	// cannot be copied). Cleared here only while the element is still the
 	// dialog's.
 	if (Dialogs.Find(dialog) == element) {
 		element->SetHasFadeAnimation(false); // +0xBE

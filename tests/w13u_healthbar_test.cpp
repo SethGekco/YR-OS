@@ -31,6 +31,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "tactical/tacticalclass.h"
 #include "ui/shapebuttonclass.h"
@@ -291,9 +292,13 @@ void TestOthers(HouseClass & house, HouseClass & other)
 	unit.TechnoClass::DrawHealthBar(&location, &bounds, false);
 	Check("unit of another: shown the production", marks == 1);
 	unit.DisplayProductionTo = 0;
-	HouseClass::CurrentPlayer = nullptr;
-	unit.TechnoClass::DrawHealthBar(&location, &bounds, false);
-	Check("unit without a player: none", marks == 1);
+	// No player: the executable reads its house type (a fault), so only
+	// with the fixes.
+	if constexpr (Fixes::Enabled) {
+		HouseClass::CurrentPlayer = nullptr;
+		unit.TechnoClass::DrawHealthBar(&location, &bounds, false);
+		Check("unit without a player: none (fix)", marks == 1);
+	}
 	HouseClass::CurrentPlayer = &house;
 
 	// Infantry: 8 pips from (location.X - 5, location.Y + delta - 24);

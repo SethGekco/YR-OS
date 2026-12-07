@@ -11,6 +11,7 @@
 #include "graphics/shpstruct.h"
 #include "house/houseclass.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 #include "runtime/linkclass.h"
 #include "super/superclass.h"
 #include "types/technotypeclass.h"
@@ -19,8 +20,11 @@
 
 namespace {
 
-// The 240 cameo buttons are 60 a strip; a strip taller than 30 rows would
-// run past the array (memory-unsafe in the original): those are left out.
+// The 240 cameo buttons are 60 a strip; a strip taller than 30 rows runs
+// into the next strip's buttons, as in the original. Modelling: past the
+// 240 the executable reaches its globals after 0xB0B300, which the host
+// does not lay out as the executable does (nothing here could have the
+// executable's effect); those buttons are left out.
 SelectClass * CameoButton(int index, int slot)
 {
 	int const which = slot + index * 60; // +0x38
@@ -123,8 +127,9 @@ bool StripClass::Recalc()
 
 	// The cameos showing, copied into an array the original allocates
 	// (operator new, the count in front) with each slot's stage built
-	// (0x6AC870, at +0x14 of each); a slot past the list keeps what the
-	// heap held there, here kind None and index 0 (an empty slot).
+	// (0x6AC870, at +0x14 of each). Modelling: a slot past the list keeps
+	// what the heap held there in the executable, which cannot be had;
+	// here it is kind None and index 0 (an empty slot).
 	std::vector<BuildType> before(static_cast<std::size_t>(shown > 0 ? shown : 0));
 	for (BuildType & slot : before) {
 		slot.ItemIndex = 0;
@@ -160,10 +165,18 @@ bool StripClass::Recalc()
 			continue;
 		}
 		if (cameo.CurrentFactory != nullptr) { // +0x0C
-			// The original reads the type's Naval (+0xCCE) without a type
-			// too (an access violation for a superweapon cameo with a
-			// factory); not naval here.
-			bool const naval = type != nullptr && type->Naval;
+			// The type's Naval (+0xCCE) is read without a type too (an
+			// access violation for a superweapon cameo with a factory), as
+			// in the original.
+			bool naval;
+			if constexpr (Fixes::Enabled) {
+				// FIX RecalcSuperNoType: the executable reads Naval through
+				// the null type of a superweapon cameo with a factory (a
+				// fault); this counts it as not naval.
+				naval = type != nullptr && type->Naval;
+			} else {
+				naval = type->Naval; // +0xCCE, unchecked
+			}
 			EventClass const abandon(player->ArrayIndex, EventType::Abandon, static_cast<int>(cameo.ItemType),
 				cameo.ItemIndex, naval); // +0x30; 0x4C6970
 			EventClass::OutList.Add(abandon); // QueueClass::Add inlined

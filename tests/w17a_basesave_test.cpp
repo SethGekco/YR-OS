@@ -16,6 +16,7 @@
 #include "base/baseclass.h"
 #include "ini/cciniclass.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "runtime/vectorclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 
@@ -290,32 +291,46 @@ void TestBaseNoInit()
 
 void TestBaseReadINI()
 {
+	// A line without its cell (and a missing key: an empty line) hands
+	// atoi the null of a missing token in the executable, a fault; those
+	// two run only with FIX BaseINIMissingToken, which reads 0.
 	CCINIClass ini;
-	ini.WriteString("Plan", "NodeCount", "4");
-	ini.WriteString("Plan", "000", "-3,7,8");
-	ini.WriteString("Plan", "001", "-12");          // no cell: 0, 0 (atoi of a missing token faults in the original)
-	ini.WriteString("Plan", "002", "NOSUCHTYPE,1,70000"); // no building types: -1; 70000 as a short
-	// "003" is missing: an empty string, type -1 (FindIndex of none), cell 0, 0.
+	if constexpr (Fixes::Enabled) {
+		ini.WriteString("Plan", "NodeCount", "4");
+		ini.WriteString("Plan", "000", "-3,7,8");
+		ini.WriteString("Plan", "001", "-12");          // no cell: 0, 0
+		ini.WriteString("Plan", "002", "NOSUCHTYPE,1,70000"); // no building types: -1; 70000 as a short
+		// "003" is missing: an empty string, type -1 (FindIndex of none), cell 0, 0.
+	} else {
+		ini.WriteString("Plan", "NodeCount", "2");
+		ini.WriteString("Plan", "000", "-3,7,8");
+		ini.WriteString("Plan", "001", "NOSUCHTYPE,1,70000"); // no building types: -1; 70000 as a short
+	}
 	BaseClass base;
 	base.PercentBuilt = 33;
 	base.BaseNodes.AddItem(BaseNodeClass{9, CellStruct{1, 1}, true, 4});
 	base.Read_INI(ini, "Plan");
+	int const made = Fixes::Enabled ? 4 : 2;
 	Check("base ini: PercentBuilt's default is the old value", base.PercentBuilt == 33);
-	Check("base ini: appended", base.BaseNodes.Count == 5 && base.BaseNodes.Items[0].BuildingTypeIndex == 9
+	Check("base ini: appended", base.BaseNodes.Count == 1 + made && base.BaseNodes.Items[0].BuildingTypeIndex == 9
 		&& base.BaseNodes.Items[0].Placed);
 	BaseNodeClass const * const nodes = base.BaseNodes.Items;
 	Check("base ini: a number", nodes[1].BuildingTypeIndex == -3 && nodes[1].MapCoords.X == 7 && nodes[1].MapCoords.Y == 8
 		&& !nodes[1].Placed && nodes[1].Attempts == 0);
-	Check("base ini: no cell", nodes[2].BuildingTypeIndex == -12 && nodes[2].MapCoords.X == 0 && nodes[2].MapCoords.Y == 0);
-	Check("base ini: no such type", nodes[3].BuildingTypeIndex == -1 && nodes[3].MapCoords.X == 1
-		&& nodes[3].MapCoords.Y == static_cast<short>(70000));
-	Check("base ini: a missing key", nodes[4].BuildingTypeIndex == -1 && nodes[4].MapCoords.X == 0
-		&& nodes[4].MapCoords.Y == 0);
+	BaseNodeClass const & unknown = nodes[Fixes::Enabled ? 3 : 2];
+	Check("base ini: no such type", unknown.BuildingTypeIndex == -1 && unknown.MapCoords.X == 1
+		&& unknown.MapCoords.Y == static_cast<short>(70000));
+	if constexpr (Fixes::Enabled) {
+		Check("base ini: no cell (fixed)", nodes[2].BuildingTypeIndex == -12 && nodes[2].MapCoords.X == 0
+			&& nodes[2].MapCoords.Y == 0);
+		Check("base ini: a missing key (fixed)", nodes[4].BuildingTypeIndex == -1 && nodes[4].MapCoords.X == 0
+			&& nodes[4].MapCoords.Y == 0);
+	}
 
 	CCINIClass second;
 	second.WriteString("Plan", "PercentBuilt", "75");
 	base.Read_INI(second, "Plan");
-	Check("base ini: PercentBuilt, no nodes", base.PercentBuilt == 75 && base.BaseNodes.Count == 5);
+	Check("base ini: PercentBuilt, no nodes", base.PercentBuilt == 75 && base.BaseNodes.Count == 1 + made);
 }
 
 void TestCounterNoInit()

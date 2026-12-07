@@ -483,11 +483,18 @@ void BuildingClass::Destory(unsigned unused, TechnoClass * killer, bool noSurviv
 			}
 			int const delay = random.RandomRanged(1, 3);
 			int const index = AnimTypeClass::FindIndex("FIRE3"); // 0x818E00; 0x427CB0
-			// The original indexes AnimTypeClass's array with the answer
-			// unchecked; without a FIRE3 type it would read the word before
-			// the array. Here the animation gets no type (the constructor
-			// then removes it at once).
-			AnimTypeClass * const fire = index >= 0 ? AnimTypeClass::ArrayItems[index] : nullptr; // 0x8B4154
+			// AnimTypeClass's array is indexed with the answer unchecked:
+			// without a FIRE3 type, the word before the array.
+			AnimTypeClass * fire;
+			if constexpr (Fixes::Enabled) {
+				// FIX BuildingDestroyNoFire3: the executable reads the word
+				// before the animation type array when there is no FIRE3
+				// type; this gives the animation no type (the constructor
+				// then removes it at once).
+				fire = index >= 0 ? AnimTypeClass::ArrayItems[index] : nullptr; // 0x8B4154
+			} else {
+				fire = AnimTypeClass::ArrayItems[index]; // 0x8B4154
+			}
 			GameNew<AnimClass>(fire, beside, delay + 3, 1, 0x600u, 0, false);
 		}
 	}
@@ -508,9 +515,17 @@ void BuildingClass::Destory(unsigned unused, TechnoClass * killer, bool noSurviv
 
 	// The screen shake: the cost (slot 33 of the type) over [AudioVisual]
 	// ShakeScreen goes to 0x48DED0 when above 0, an empty function in this
-	// build (dropped). With ShakeScreen 0 the game's division faults; the
-	// cost is asked for and nothing divided here.
-	(void)Type->GetActualCost(Owner);
+	// build (dropped). With ShakeScreen 0 the division faults.
+	int const cost = Type->GetActualCost(Owner);
+	if constexpr (Fixes::Enabled) {
+		// FIX BuildingDestroyShakeScreenZero: the executable divides the
+		// cost by [AudioVisual] ShakeScreen, a divide fault for 0; this
+		// divides nothing (the shake is an empty function).
+		(void)cost;
+	} else {
+		int volatile const shake = cost / RulesClass::Instance->ShakeScreen; // idiv +0x5C8 (0x8871E0)
+		(void)shake;
+	}
 
 	// The C4 timer: at once for a building being sold or one that
 	// explodes, whose state animation also stops; otherwise 8 frames.
@@ -533,10 +548,16 @@ void BuildingClass::Destory(unsigned unused, TechnoClass * killer, bool noSurviv
 				CoordStruct buffer;
 				anim = GameNew<AnimClass>(kind, *GetRenderCoords(&buffer), 0, 1, 0x600u, 0, false); // slot 43
 			}
-			// The original writes the palette into the animation unchecked
-			// (a null one when operator new failed); here nothing is written
-			// then.
-			if (GetTechnoType()->Palette != nullptr && anim != nullptr) { // +0xDF0
+			// The palette is written into the animation unchecked (a null
+			// one when operator new failed).
+			bool write = GetTechnoType()->Palette != nullptr; // +0xDF0
+			if constexpr (Fixes::Enabled) {
+				// FIX BuildingDestroyAnimNoMemory: the executable writes the
+				// palette through the null answer of a failed animation
+				// allocation (a fault); this writes nothing then.
+				write = write && anim != nullptr;
+			}
+			if (write) {
 				anim->LightConvert = GetRemapColour(); // slot 121; +0xD4
 				if (Type->PaletteFile[0] != '\0') { // +0xDD0
 					std::strncpy(anim->PaletteName, Type->PaletteFile, 0x20); // +0xDC; 0x7C91D0
@@ -592,12 +613,20 @@ void BuildingClass::EjectSurvivors(TechnoClass * source)
 	if ((Type->UnitAbsorb || Type->InfantryAbsorb) && Passengers.NumPassengers > 0) { // +0x16AE, +0x16AF; +0x114
 		for (FootClass * passenger = Passengers.RemoveFirstPassenger(); passenger != nullptr;
 			 passenger = Passengers.RemoveFirstPassenger()) { // 0x473430
-			// One foundation cell per passenger. The original steps on
-			// past the list's end when there are more passengers than
-			// cells (and the survivors below then read on beyond it); here
-			// the end entry is used again and the survivors find it.
+			// One foundation cell per passenger, stepping on past the
+			// list's end when there are more passengers than cells (the
+			// survivors below then read on beyond it).
 			CellStruct const step = *offset;
-			if (!IsListEnd(step)) {
+			if constexpr (Fixes::Enabled) {
+				// FIX BuildingEjectFoundationBound: the executable steps on
+				// past the foundation's end marker with more passengers
+				// than cells, reading past the list here and in the
+				// survivors' walk; this uses the end entry again, which
+				// the survivors find.
+				if (!IsListEnd(step)) {
+					++offset;
+				}
+			} else {
 				++offset;
 			}
 			CellStruct const at{static_cast<short>(here.X + step.X), static_cast<short>(here.Y + step.Y)};
@@ -654,8 +683,16 @@ void BuildingClass::EjectSurvivors(TechnoClass * source)
 			InfantryTypeClass * const crew = GetCrew(); // slot 195
 			InfantryClass * const soldier = crew != nullptr ? GameNew<InfantryClass>(crew, Owner) : nullptr; // 0x517A50
 			// A debug print (0x4068E0, empty) follows; it reads the
-			// soldier's type unchecked, so the original faults when no
-			// soldier was made. Dropped with the print.
+			// soldier's type unchecked, so the executable faults when no
+			// soldier was made (no crew type, or no memory).
+			if constexpr (Fixes::Enabled) {
+				// FIX BuildingSurvivorNoSoldier: the executable reads the
+				// type of a null soldier for the print (a fault); this
+				// leaves the read out.
+			} else {
+				InfantryTypeClass * volatile const * const type = &soldier->Type; // +0x6C0
+				(void)*type;
+			}
 			if (soldier != nullptr) {
 				if (HasBuildUp && soldier->Type->Nominal) { // +0x6E9; +0x6C0, +0xC9E
 					soldier->Technician = true; // +0x6D9

@@ -4,6 +4,7 @@
 #include "file/filestraw.h"
 #include "runtime/cachestraw.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/pipe.h"
 #include "runtime/readline.h"
@@ -740,7 +741,8 @@ int * INIClass::Read4Integers(int * result, char const * section, char const * k
 		buffer[sizeof(buffer) - 1] = '\0';
 		strtrim(buffer);
 		if (*buffer != '\0') {
-			// Here the scan targets start out as the defaults.
+			// The scan targets start out as the defaults (as the executable
+			// starts them).
 			int values[4] = {defaultValue[0], defaultValue[1], defaultValue[2], defaultValue[3]};
 			std::sscanf(buffer, "%d,%d,%d,%d", &values[0], &values[1], &values[2], &values[3]);
 			for (int i = 0; i < 4; ++i) {
@@ -834,11 +836,15 @@ int INIClass::ReadUnicodeString(char const * section, char const * key, WideChar
 			*out++ = static_cast<WideChar>(unit);
 			token = std::strtok(nullptr, ",");
 		}
-		// The original terminates at out even when all `size` units were
-		// filled, one past the buffer; that write is dropped here and the
-		// last unit is the terminator instead.
-		if (out == buffer + size) {
-			--out;
+		// The terminator goes at out even when all `size` units were
+		// filled: one unit past the buffer.
+		if constexpr (Fixes::Enabled) {
+			// FIX UnicodeStringTerminatorBound: the executable terminates
+			// at out even when all `size` units were filled, one unit past
+			// the buffer; this makes the last unit the terminator instead.
+			if (out == buffer + size) {
+				--out;
+			}
 		}
 		*out = 0;
 		delete[] text;

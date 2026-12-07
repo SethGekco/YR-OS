@@ -4,10 +4,15 @@
 #include "game/initialvalues.h"
 #include "graphics/matrix3dmath.h"
 #include "graphics/surface.h"
+#include "graphics/voxelpalette.h"
+#include "graphics/voxeltables.h"
 #include "graphics/voxlib.h"
+#include "locomotion/locomotionclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 
+#include <cstddef>
 #include <cstring>
 
 namespace VoxelDraw {
@@ -512,12 +517,53 @@ int TableEntry(unsigned char const * table, int index)
 	return value;
 }
 
-// Remap[shade][color]: a shade past the 32 levels reads the globals after
-// the table in the executable (the palette's header copies, UseBuffer,
-// UseShades ...); here it draws color 0.
+// The byte `offset` past the end of Remap (0xB43178 on): the globals after
+// the table in the executable, as far as they are laid out here. They are
+// RemapUnknown, RemapLast, UseBuffer and UseShades (0xB43178), then
+// VoxelRampQuaternion (0xB43188), then VoxelFacingLight (0xB432D8 to
+// 0xB43ED8), so shades 32 to 44 and the first 0x60 colors of 45.
+// Modelling: past 0xB43ED8 the host does not lay out the executable's
+// globals (start-up doubles, the slope matrices and on, to 0xB50F78 for
+// shade 255), so those bytes are 0 here.
+unsigned char PastRemap(unsigned offset)
+{
+	static_assert(sizeof(Quaternion) == 16 && sizeof(Vector3D<float>) == 12, "the executable's sizes");
+	int const header[4] = {RemapUnknown, RemapLast, UseBuffer, UseShades}; // 0xB43178
+	struct Span
+	{
+		void const * Data;
+		unsigned Bytes;
+	};
+	Span const spans[] = {
+		{header, sizeof header},
+		{VoxelRampQuaternion, sizeof VoxelRampQuaternion}, // 0xB43188
+		{VoxelFacingLight, sizeof VoxelFacingLight},       // 0xB432D8
+	};
+	for (Span const & span : spans) {
+		if (offset < span.Bytes) {
+			return static_cast<unsigned char const *>(span.Data)[offset];
+		}
+		offset -= span.Bytes;
+	}
+	return 0;
+}
+
+// Remap[shade][color]. A shade past the 32 levels (DoubleShades reaches 32
+// when the light, the view and a normal line up; a scaled matrix, as a
+// building's VoxelBarrelScale gives, reaches more, the byte wrapping past
+// 255) reads the globals after the table in the executable.
 unsigned char Remapped(unsigned shade, unsigned char color)
 {
-	return shade < 32 ? Remap[shade][color] : 0;
+	if (shade < 32) {
+		return Remap[shade][color];
+	}
+	if constexpr (Fixes::Enabled) {
+		// FIX VoxelShadeBound: the executable reads a shade past the 32
+		// levels from the globals after the shade table (a color from
+		// whatever bytes are there); this draws color 0.
+		return 0;
+	}
+	return PastRemap((shade - 32) * 256 + color);
 }
 
 // (A + 128 - center) * 256, the 8.8 buffer position of a corner's axis.
@@ -535,16 +581,32 @@ unsigned short Stride(float to, float from, double size)
 }
 
 // Clears the original's rectangle of a buffer: rows y to y + height, each
-// width + 1 bytes from row * 256 + x. The original's rep stos writes past
-// the 64 KB when the rectangle does not lie inside it, and a width below
-// -1 makes its byte count wrap to four billion; here the writes are cut to
-// the buffer.
+// width + 1 bytes (a 32-bit count) from row * 256 + x, unbounded as the
+// executable's rep stos is. A rectangle not inside the 64 KB writes before
+// or after it into the globals there: Begin clears the depths by
+// DirtyRect, inside the buffer or not, and a UseBuffer type's voxel drawn
+// more than about 246 pixels wide or tall leaves one that is not. A width
+// below -1 makes the count wrap to four billion (a fault).
 void ClearRows(unsigned char * buffer, int x, int y, int width, int height)
 {
 	int const bottom = Plus(y, height);
 	if (y > bottom) {
 		return;
 	}
+	if constexpr (!Fixes::Enabled) {
+		std::size_t const bytes = static_cast<unsigned>(width) + 1u;
+		unsigned rows = static_cast<unsigned>(bottom) - static_cast<unsigned>(y) + 1u;
+		unsigned char * at = buffer + x + static_cast<std::ptrdiff_t>(y) * 256;
+		do {
+			std::memset(at, 0, bytes);
+			at += 256;
+		} while (--rows != 0);
+		return;
+	}
+	// FIX VoxelClearRowsBound: the executable clears the rows unbounded (a
+	// rectangle not inside the buffer writes the globals before and after
+	// it, a width below -1 four billion bytes); this cuts the writes to
+	// the buffer.
 	long long const count = (static_cast<unsigned>(width) + 1ull) & 0xFFFFFFFFull;
 	if (count == 0) {
 		return;
@@ -1074,7 +1136,8 @@ void Begin()
 			ClearRows(Pixels, x, y, DirtyRect.Width, DirtyRect.Height);
 		}
 		// The depths by the same rectangle, inside the buffer or not (see
-		// ClearRows).
+		// ClearRows: past it as the executable writes, cut to it under
+		// Fixes).
 		if (UseBuffer != 0) {
 			ClearRows(Depths, x, y, DirtyRect.Width, DirtyRect.Height);
 		}

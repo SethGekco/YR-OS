@@ -22,6 +22,7 @@
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/powerups.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
@@ -207,10 +208,18 @@ bool CellClass::CollectCrate(FootClass * foot)
 		HouseClass * const owner = foot->Owner;
 		UnitTypeClass * const base = First_Owned_Unit(owner, rules.BaseUnit); // +0xB20
 		// A house with nothing built, money to spare and no construction
-		// vehicle gets one when bases are on. (The executable reads
-		// base->ArrayIndex unguarded, a fault for a country that owns no
-		// BaseUnit; here that house gets none.)
-		if (owner->OwnedBuildings == 0 && owner->Available_Money() > 1500 && base != nullptr // +0x2F0
+		// vehicle gets one when bases are on. The executable reads
+		// base->ArrayIndex unguarded: a fault for a country that owns no
+		// BaseUnit.
+		bool baseChecked = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX CrateNoBaseUnit: the executable reads the ArrayIndex of
+			// the house's BaseUnit without looking whether it owns one (a
+			// fault for a country that owns none); this gives that house
+			// no construction vehicle.
+			baseChecked = base != nullptr;
+		}
+		if (owner->OwnedBuildings == 0 && owner->Available_Money() > 1500 && baseChecked // +0x2F0
 			&& owner->OwnedUnitTypes.GetItemCount(base->ArrayIndex) == 0 && session.Config.Bases) { // +0x5514; 0xA8B258
 			powerup = Powerup::Unit;
 			forced = true;
@@ -257,9 +266,12 @@ bool CellClass::CollectCrate(FootClass * foot)
 		default:
 			break;
 		}
-		// A draw past the tables (only when every weight is 0) reads past
-		// Naval in the executable; it is left alone here.
-		if (Land == LandType::Water && powerup < Powerups::Count && !Powerups::Naval[powerup]) { // 0x89ECC0
+		// A draw past the tables (half the rolls when every weight is 0:
+		// RandomRanged(1, 0) is 0 or 1) reads the byte after Naval, the
+		// zero at 0x89ECD3 (nothing stores there): on water such a draw
+		// becomes money.
+		bool const naval = powerup < Powerups::Count ? Powerups::Naval[powerup] : false; // 0x89ECC0
+		if (Land == LandType::Water && !naval) {
 			powerup = Powerup::Money;
 		}
 		if (session.GameMode == 4) {
@@ -275,12 +287,22 @@ bool CellClass::CollectCrate(FootClass * foot)
 	if (powerup == Powerup::Squad) {
 		powerup = Powerup::Money;
 	}
-	// A draw past the tables (every weight 0) reads past Arguments and
-	// Anims in the executable; here it does nothing and the answer is true.
-	if (powerup >= Powerups::Count) {
-		return true;
+	// A draw past the tables (every weight 0) reaches the animation below,
+	// read past Anims.
+	if constexpr (Fixes::Enabled) {
+		// FIX CrateDrawPastTables: with every weight 0 the executable's
+		// draw can answer one past the tables; it then reads the word after
+		// Anims ("spec", the start of the string next to it) as an
+		// animation type index (a fault); this does nothing more and the
+		// answer is true.
+		if (powerup >= Powerups::Count) {
+			return true;
+		}
 	}
-	double const argument = Powerups::Arguments[powerup]; // 0x89EC28
+	// Modelling: past the tables the executable reads the first eight
+	// bytes of Naval (0x89ECC0) as the argument; no mod sees it, as the
+	// switch's default reads no argument.
+	double const argument = powerup < Powerups::Count ? Powerups::Arguments[powerup] : 0.0; // 0x89EC28
 	bool played = false;
 
 	switch (powerup) {
@@ -506,13 +528,20 @@ bool CellClass::CollectCrate(FootClass * foot)
 		for (int i = 0; i < owner->Supers.Count; ++i) {
 			if (owner->Supers.Items[i]->Type->Type == 0) { // +0x28; +0xB4
 				// Quirk kept: the super granted is the one at the type's
-				// index, not the one found. (Without such a type the
-				// executable faults; here nothing is granted.)
-				if (type != nullptr) {
-					SuperClass * const super = owner->Supers.Items[type->ArrayIndex]; // +0x98
-					if (super->Grant(true, false, false) && foot->IsOwnedByCurrentPlayer) { // 0x6CB560; +0x41A
-						TabClass::Instance.AddCameo(AbstractType::Special, type->ArrayIndex); // 0x6A6300
+				// index, not the one found. Without such a type the
+				// executable reads the null's ArrayIndex (a fault).
+				if constexpr (Fixes::Enabled) {
+					// FIX CrateICBMNoType: the executable reads the
+					// ArrayIndex of the superweapon type of action 0x14
+					// without looking whether there is one (a fault); this
+					// grants nothing then.
+					if (type == nullptr) {
+						break;
 					}
+				}
+				SuperClass * const super = owner->Supers.Items[type->ArrayIndex]; // +0x98
+				if (super->Grant(true, false, false) && foot->IsOwnedByCurrentPlayer) { // 0x6CB560; +0x41A
+					TabClass::Instance.AddCameo(AbstractType::Special, type->ArrayIndex); // 0x6A6300
 				}
 				break;
 			}
@@ -573,10 +602,13 @@ bool CellClass::CollectCrate(FootClass * foot)
 		break;
 	}
 
-	if (Powerups::Anims[powerup] != -1) { // 0x81DAD8
+	// 0x81DAD8; past the table the word at 0x81DB24, "spec" (the start
+	// of the string "special_2"), an index far past the anim types.
+	int const anim = powerup < Powerups::Count ? Powerups::Anims[powerup] : 0x63657073;
+	if (anim != -1) {
 		CoordStruct above = Floor_Centre(*this);
 		above.Z += 200;
-		GameNew<AnimClass>(AnimTypeClass::Array.Items[Powerups::Anims[powerup]], above, 0, 1, 0x600u, 0, false);
+		GameNew<AnimClass>(AnimTypeClass::Array.Items[anim], above, 0, 1, 0x600u, 0, false);
 	}
 	return true;
 }

@@ -21,6 +21,7 @@
 #include "map/mapclass.h"
 #include "mapseed/mapseedclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "text/stringtable.h"
 #include "trigger/tagclass.h"
@@ -538,8 +539,13 @@ void Description()
 	StringTable::MaxLabelLen = 26;
 	StringTable::IsLoaded = true;
 
-	// The original's wcscpy runs past the 128 characters; the conversion
-	// stops at 127 and ends the text.
+	// The executable's wcscpy runs past the 128 characters (into the
+	// fields after them); under Fixes the copy stops at 127 and ends the
+	// text. By default the text is cut to 127 here, so the copy stays in
+	// the buffer, with the same answer.
+	if constexpr (!Fixes::Enabled) {
+		values[0][0x7F] = 0;
+	}
 	seed.LoadDescription();
 	bool same = true;
 	for (int i = 0; i < 0x7F; ++i) {

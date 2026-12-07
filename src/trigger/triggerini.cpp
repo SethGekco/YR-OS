@@ -15,6 +15,7 @@
 #include "ini/iniclass.h"
 #include "object/pointerexpirednotification.h"
 #include "platform/stricmp.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "team/teamtypeclass.h"
 #include "theme/themeclass.h"
@@ -49,13 +50,22 @@ void CopyField(char * target, char const * token, std::size_t size)
 	std::memcpy(target, buffer, size + 1);
 }
 
-// An index read from a map line into a type array: -1 is none; the
-// original reads any other value unchecked, here one outside the array is
-// none.
+// An index read from a map line into a type array (the callers make -1
+// none where the executable does).
+// FIX TriggerIniIndexBound: the executable reads any other value
+// unchecked, so an index past the array (or the -1 of a house name
+// nothing knows, the entry before it) reads outside the array (a fault);
+// this makes one outside the array none.
 template<class T>
 T * ItemAt(T * const * items, int count, int index)
 {
-	return index >= 0 && index < count ? items[index] : nullptr;
+	if constexpr (Fixes::Enabled) {
+		if (index < 0 || index >= count) {
+			return nullptr;
+		}
+	}
+	(void)count;
+	return items[index];
 }
 
 } // namespace
@@ -279,8 +289,8 @@ bool TriggerTypeClass::LoadFromINI(INIClass * ini)
 		return false;
 	}
 	// The house: "<none>" is the first country; a name nothing knows (or
-	// a missing field) is none here (the original reads the entry before
-	// the array).
+	// a missing field) reads the entry before the array (index -1; none
+	// under TriggerIniIndexBound).
 	char const * const house = std::strtok(line, Separator);
 	if (house != nullptr && Platform_Stricmp(house, "<none>") == 0) { // 0x817474
 		House = HouseTypeClass::ArrayItems[0]; // 0xA83C9C; +0xA4

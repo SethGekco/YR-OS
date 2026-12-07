@@ -15,6 +15,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "mission/missioncontrolclass.h"
 #include "parasite/parasiteclass.h"
+#include "runtime/fixes.h"
 #include "team/teamclass.h"
 #include "team/teamtypeclass.h"
 #include "types/warheadtypeclass.h"
@@ -314,9 +315,12 @@ void TestGetImage(Houses & h)
 	Check("allied: its own", unit.FootClass::GetImage() == own && unit.Asked.empty());
 	unit.Clear = false;
 	Check("allied, not seen clearly: the disguise (true)", unit.FootClass::GetImage() == masked && unit.Asked[0]);
-	// Without a disguise type (the original would read null): its own.
-	unit.Mask = nullptr;
-	Check("no disguise type: its own", unit.FootClass::GetImage() == own);
+	// Without a disguise type the executable reads the Image through the
+	// null; FIX FootDisguiseImageNoType shows its own.
+	if constexpr (Fixes::Enabled) {
+		unit.Mask = nullptr;
+		Check("no disguise type: its own (fixed)", unit.FootClass::GetImage() == own);
+	}
 
 	HouseClass::CurrentPlayer = nullptr;
 	unit.Type = nullptr;

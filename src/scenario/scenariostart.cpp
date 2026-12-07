@@ -81,20 +81,33 @@ bool ScenarioClass::ReadStartPoints(INIClass & ini)
 	Height = ini.ReadInteger("Header", "Height", Height);
 	NumberStartingPoints = ini.ReadInteger("Header", "NumberStartingPoints", NumberStartingPoints);
 	NumCoopHumanStartSpots = ini.ReadInteger("Header", "NumCoopHumanStartSpots", NumCoopHumanStartSpots); // +0x11E4
+	// The default is the point's own (zeroed) value. Past the eighth the
+	// default and the store run on past the array (over HouseIndices and
+	// on), as in the original; the points are reached through the array's
+	// address so that the compiler keeps those writes.
+	Point2D * const points = StartingPoints; // +0x1140
 	for (int i = 0; i < NumberStartingPoints; ++i) {
-		char key[20]; // 12 bytes in the original: room here for any int
-		std::snprintf(key, sizeof key, "Waypoint%d", i + 1); // 0x83DE24; sprintf 0x7C8EF4
-		// The default is the point's own (zeroed) value. Past the eighth
-		// the original's default and store run on past the array (memory
-		// unsafe): the key is still read, its value dropped.
-		if (i < 8) {
+		if constexpr (Fixes::Enabled) {
+			// FIX StartPointsPastEight: the executable reads and writes the
+			// points past the eighth past the array (over HouseIndices and
+			// on), and prints a key past "Waypoint999" into a 12-byte
+			// stack buffer (an overrun); this reads such a key and drops
+			// its value.
+			char key[20];
+			std::snprintf(key, sizeof key, "Waypoint%d", i + 1); // 0x83DE24
 			Point2D result;
-			StartingPoints[i] = ini.ReadPoint2D(result, "Header", key, StartingPoints[i]);
-		} else {
-			Point2D result;
-			Point2D fallback{0, 0};
-			ini.ReadPoint2D(result, "Header", key, fallback);
+			if (i < 8) {
+				points[i] = ini.ReadPoint2D(result, "Header", key, points[i]);
+			} else {
+				Point2D fallback{0, 0};
+				ini.ReadPoint2D(result, "Header", key, fallback);
+			}
+			continue;
 		}
+		char key[12]; // the original's stack buffer
+		std::sprintf(key, "Waypoint%d", i + 1); // 0x83DE24; sprintf 0x7C8EF4, unbounded
+		Point2D result;
+		points[i] = ini.ReadPoint2D(result, "Header", key, points[i]); // past the eighth: past the array
 	}
 	return true;
 }

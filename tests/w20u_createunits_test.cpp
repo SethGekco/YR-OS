@@ -31,6 +31,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "unittype/unittypeclass.h"
@@ -187,15 +188,18 @@ void TestCreate(World & world)
 	Check("the draws: the cell, one per object, the last", scenario.Random.Random() == model.Random());
 	(void)last;
 
-	// Nothing allowed to start: no budget, nothing made, the cells still
-	// handed out.
+	// Nothing allowed to start: the executable divides by the count of 0
+	// (a divide fault); with the fixes no budget, nothing made, the cells
+	// still handed out.
 	for (TechnoTypeClass * type : types) {
 		type->AllowedToStartInMultiplayer = false;
 	}
 	made.clear();
 	scenario.SpecialFlags = 0;
-	ScenarioClass::Create_Units(false);
-	Check("none allowed: nothing made", made.empty());
+	if constexpr (Fixes::Enabled) {
+		ScenarioClass::Create_Units(false);
+		Check("none allowed: nothing made", made.empty());
+	}
 
 	// The units and types are left alive (the types out of the arrays).
 	rules.BaseUnit.Clear();

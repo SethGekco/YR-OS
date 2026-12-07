@@ -2,6 +2,7 @@
 
 #include "game/globals.h"
 #include "runtime/arrayconstruct.h"
+#include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 
 #include <new>
@@ -13,12 +14,18 @@ namespace {
 // A vector member made anew in place by its (0, null) constructor: no
 // storage, no items, a step of 10. The executable runs the constructor
 // over the words the saved image left (a pointer of the saving process),
-// so the storage the vector had before the read is never freed; here the
-// live storage is freed first (Clear, slot 3), the rest as the executable.
+// so the storage the vector had before the read is never freed (a leak);
+// here the image keeps the live pointer, which the constructor drops the
+// same way.
 template<class T>
 void RemakeEmpty(DynamicVectorClass<T> & vector)
 {
-	vector.Clear();
+	if constexpr (Fixes::Enabled) {
+		// FIX SidebarLoadVectorLeak: the executable never frees the storage
+		// the vector had before the saved game was read (a leak); this
+		// frees it first (Clear, slot 3).
+		vector.Clear();
+	}
 	new (&vector) DynamicVectorClass<T>(0, nullptr);
 }
 

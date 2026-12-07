@@ -31,10 +31,17 @@ char * Next_Token()
 }
 
 // atoi (0x7C9BFD) of a token the executable passes unchecked: a line too
-// short for it faults there; here a missing token reads as 0.
+// short for it hands atoi a null and faults.
 int Number(char const * token)
 {
-	return token != nullptr ? std::atoi(token) : 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX InfantryINIMissingToken: the executable hands atoi the null of a
+		// missing token (a fault); this reads it as 0.
+		if (token == nullptr) {
+			return 0;
+		}
+	}
+	return std::atoi(token);
 }
 
 } // namespace
@@ -48,9 +55,15 @@ void InfantryClass::ReadINI(CCINIClass * ini)
 		char buffer[0x80];
 		ini->ReadString(Section, ini->GetKeyName(Section, line), nullptr, buffer, sizeof(buffer)); // 0x526CC0; 0x528A10
 		char const * const houseName = std::strtok(buffer, ",");
-		// The executable looks a null name (an empty line) up and faults;
-		// such a line is skipped here.
-		int const houseIndex = houseName != nullptr ? HouseClass::FindIndexByName(houseName) : -1; // 0x50C170
+		// The executable looks a null name (an empty line) up and faults.
+		if constexpr (Fixes::Enabled) {
+			// FIX InfantryINIEmptyLine: the executable compares a null house
+			// name (a line with no token) and faults; this skips the line.
+			if (houseName == nullptr) {
+				continue;
+			}
+		}
+		int const houseIndex = HouseClass::FindIndexByName(houseName); // 0x50C170
 		if (houseIndex == -1) {
 			continue;
 		}

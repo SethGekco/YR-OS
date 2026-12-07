@@ -30,6 +30,7 @@
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
 #include "lighting/lightconvertclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 #include <cstring>
@@ -362,21 +363,23 @@ void TestFind()
 	}
 	Check("find by name: found afterwards", ColorScheme::FindByName("blue", BaseB, Q, Q, 2) == made
 		&& ColorScheme::Array.Count == base + 5);
-	// A null name: the original faults and then loops forever; -1 and
-	// nothing left behind here.
-	int const converts = ConvertClass::Array.Count;
-	Check("find by name: null name", ColorScheme::FindByName(nullptr, BaseA, P, Q, 1) == -1
-		&& ColorScheme::Array.Count == base + 5 && ConvertClass::Array.Count == converts);
-	// A full list that may not grow: the original makes schemes forever;
-	// -1 and nothing left behind here.
-	int const oldIncrement = ColorScheme::Array.CapacityIncrement;
-	int const oldCapacity = ColorScheme::Array.Capacity;
-	ColorScheme::Array.CapacityIncrement = 0;
-	ColorScheme::Array.Capacity = ColorScheme::Array.Count;
-	Check("find by name: the list cannot take it", ColorScheme::FindByName("Green", BaseA, P, Q, 1) == -1
-		&& ColorScheme::Array.Count == base + 5 && ConvertClass::Array.Count == converts);
-	ColorScheme::Array.CapacityIncrement = oldIncrement;
-	ColorScheme::Array.Capacity = oldCapacity;
+	if constexpr (Fixes::Enabled) {
+		// A null name: the executable faults and then loops forever; FIX
+		// ColorSchemeFindByNameHang answers -1 and leaves nothing behind.
+		int const converts = ConvertClass::Array.Count;
+		Check("find by name: null name (fixed)", ColorScheme::FindByName(nullptr, BaseA, P, Q, 1) == -1
+			&& ColorScheme::Array.Count == base + 5 && ConvertClass::Array.Count == converts);
+		// A full list that may not grow: the executable makes schemes
+		// forever; the fix answers -1 and leaves nothing behind.
+		int const oldIncrement = ColorScheme::Array.CapacityIncrement;
+		int const oldCapacity = ColorScheme::Array.Capacity;
+		ColorScheme::Array.CapacityIncrement = 0;
+		ColorScheme::Array.Capacity = ColorScheme::Array.Count;
+		Check("find by name: the list cannot take it (fixed)", ColorScheme::FindByName("Green", BaseA, P, Q, 1) == -1
+			&& ColorScheme::Array.Count == base + 5 && ConvertClass::Array.Count == converts);
+		ColorScheme::Array.CapacityIncrement = oldIncrement;
+		ColorScheme::Array.Capacity = oldCapacity;
+	}
 
 	delete blue2;
 	delete blue1;

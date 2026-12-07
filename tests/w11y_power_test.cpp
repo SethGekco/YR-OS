@@ -27,6 +27,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "lighting/lightsourceclass.h"
 #include "power/powerclass.h"
+#include "runtime/fixes.h"
 #include "unittype/unittypeclass.h"
 
 using namespace W11y;
@@ -306,8 +307,13 @@ void Test_Small()
 	CheckIs("storage: 99 of 100 is stage 3", building.GetStorageStage(), 3);
 	building.Tiberium.AddAmount(1.0f, 3);
 	CheckIs("storage: full is stage 4", building.GetStorageStage(), 4);
-	type.Storage = 0;
-	CheckIs("storage: a type that stores nothing answers 0", building.GetStorageStage(), 0);
+	if constexpr (Fixes::Enabled) {
+		// A type that stores nothing divides by zero in the executable
+		// (not run in the default build); FIX StorageStageNoStorage
+		// answers 0.
+		type.Storage = 0;
+		CheckIs("storage: a type that stores nothing answers 0 (fixed)", building.GetStorageStage(), 0);
+	}
 
 	// CreateAndKickOut: the type's object for the owner goes to slot 64
 	// with the zero cell.

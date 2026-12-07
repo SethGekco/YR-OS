@@ -810,8 +810,7 @@ bool ScenarioClass::ReadScenarioINI(CCINIClass & ini, bool random)
 	{
 		// The global variables' names from the rules INI (the first 50 of
 		// [VariableNames], each key's atoi the index; not checked, as in
-		// the executable: an index outside 0..49 writes past the array,
-		// skipped here).
+		// the executable: an index outside 0..49 writes past the array).
 		ScenarioClass * const scenario = Instance;
 		CCINIClass & rules = *CCINIClass::INI_Rules;
 		int count = rules.GetKeyCount("VariableNames"); // 0x83D824; 0x526960
@@ -1027,17 +1026,30 @@ bool ScenarioClass::Read_Basic(CCINIClass & ini)
 	Height = ini.ReadInteger("Header", "Height", Height); // +0x1138
 	NumberStartingPoints = ini.ReadInteger("Header", "NumberStartingPoints", NumberStartingPoints); // +0x113C
 	NumCoopHumanStartSpots = ini.ReadInteger("Header", "NumCoopHumanStartSpots", NumCoopHumanStartSpots); // +0x11E4
+	// Past the eighth point the default and the store run on past the
+	// array (over HouseIndices and on), as in the executable; the points
+	// are reached through the array's address so that the compiler keeps
+	// those writes.
+	Point2D * const points = StartingPoints; // +0x1140
 	for (int i = 0; i < NumberStartingPoints; ++i) {
-		// The executable writes past the eight points for a larger count
-		// (into NumCoopHumanStartSpots and on); here the count is read
-		// but only eight points are kept.
-		if (i >= 8) {
-			break;
+		if constexpr (Fixes::Enabled) {
+			// FIX ReadBasicPointsPastEight: the executable reads and writes
+			// the points past the eighth past the array (over HouseIndices
+			// and on), and prints a key past "Waypoint999" into a 12-byte
+			// stack buffer (an overrun); this keeps eight points.
+			if (i >= 8) {
+				break;
+			}
+			char key[16];
+			std::snprintf(key, sizeof(key), "Waypoint%d", i + 1); // 0x83DE24
+			Point2D read;
+			points[i] = ini.ReadPoint2D(read, "Header", key, points[i]); // 0x529880
+			continue;
 		}
-		char key[16];
-		std::snprintf(key, sizeof(key), "Waypoint%d", i + 1); // 0x83DE24; 0x7C8EF4
+		char key[12]; // the executable's stack buffer
+		std::sprintf(key, "Waypoint%d", i + 1); // 0x83DE24; 0x7C8EF4, unbounded
 		Point2D read;
-		StartingPoints[i] = ini.ReadPoint2D(read, "Header", key, StartingPoints[i]); // 0x529880; +0x1140
+		points[i] = ini.ReadPoint2D(read, "Header", key, points[i]); // 0x529880; past the eighth: past the array
 	}
 
 	// [Basic]. The two names default to themselves (the executable passes
@@ -1256,9 +1268,17 @@ void ScenarioClass::Create_Units(bool official)
 			++kinds;
 		}
 	}
-	// The executable divides unchecked (a divide fault without any such
-	// type); here no type means no budget.
-	int const budget = kinds != 0 ? total / kinds * count : 0;
+	// Divided unchecked, as in the executable (a divide fault without any
+	// such type).
+	int budget;
+	if constexpr (Fixes::Enabled) {
+		// FIX StartUnitsNoKinds: the executable divides the cost by a count
+		// of 0 when no type may start in multiplayer (a divide fault); this
+		// gives no budget then.
+		budget = kinds != 0 ? total / kinds * count : 0;
+	} else {
+		budget = total / kinds * count;
+	}
 
 	DynamicVectorClass<CellStruct> cells; // growth 10
 	StartingCells(&cells); // 0x688380
@@ -1342,9 +1362,16 @@ void ScenarioClass::Create_Units(bool official)
 			// The MCV: the house's first BaseUnit type (0x505310), a new
 			// UnitClass (0x8E8 bytes, 0x7353C0).
 			UnitClass * const mcv = GameNew<UnitClass>(First_Owned_Base_Unit(house), house);
-			if (mcv != nullptr) {
-				// The executable calls slot 54 on a failed allocation
-				// (a fault); here nothing is placed then.
+			// Slot 54 is called on a failed allocation (a fault), as in the
+			// executable.
+			bool made = true;
+			if constexpr (Fixes::Enabled) {
+				// FIX StartMcvAllocFailed: the executable calls Unlimbo
+				// (slot 54) through a failed allocation of the MCV (a
+				// fault); this places nothing then.
+				made = mcv != nullptr;
+			}
+			if (made) {
 				CoordStruct const where{cell.X * 0x100 + 0x80, cell.Y * 0x100 + 0x80, 0};
 				if (mcv->Unlimbo(where, static_cast<DirType>(0)) || PlaceNear(mcv, cell, 1)) { // slot 54; 0x688ED0
 					house->OurFlagCarrier = nullptr;                // +0x53DC
@@ -1371,12 +1398,15 @@ void ScenarioClass::Create_Units(bool official)
 			} else if (soldiers.Count > 0) {
 				type = soldiers.Items[Instance->Random.RandomRanged(0, soldiers.Count - 1)];
 			}
-			if (type == nullptr) {
-				// The executable calls slot 35 on the null type (a fault);
-				// here the house gets nothing more.
-				break;
+			if constexpr (Fixes::Enabled) {
+				// FIX StartUnitsNoType: the executable calls CreateObject
+				// (slot 35) on the null type when the house may start with
+				// none (a fault); this gives the house nothing more.
+				if (type == nullptr) {
+					break;
+				}
 			}
-			ObjectClass * const object = type->CreateObject(house); // slot 35
+			ObjectClass * const object = type->CreateObject(house); // slot 35, unchecked
 			TechnoClass * const techno = AbstractClass::AsTechno(object); // 0x40DD70
 			if (!PlaceNear(object, cell, 4)) { // 0x688ED0
 				// Quirk kept: nothing is spent, so a house whose objects

@@ -31,6 +31,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
@@ -238,8 +239,11 @@ int main()
 		building.Strength = 80;
 		// 10 steps; 10000 each; 2500.
 		Check("GetRepairStepCost large", type.GetRepairStepCost() == 2500);
-		building.Strength = 7;
-		Check("GetRepairStepCost weaker than one step (a fault in the game)", type.GetRepairStepCost() == 1);
+		if constexpr (Fixes::Enabled) {
+			// The executable divides by zero.
+			building.Strength = 7;
+			Check("GetRepairStepCost weaker than one step (fix)", type.GetRepairStepCost() == 1);
+		}
 		Check("GetRepairStep", type.GetRepairStep() == 8);
 
 		rules.FlightLevel = 1500;

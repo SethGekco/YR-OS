@@ -98,6 +98,7 @@ template int DynamicVectorClass<BaseNodeClass>::FindItemIndex(BaseNodeClass cons
 
 #include "ini/cciniclass.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/triggerimage.h"
 
@@ -339,18 +340,25 @@ void BaseClass::Read_INI(CCINIClass & ini, char const * section)
 		char buffer[0x80];
 		ini.ReadString(section, key, nullptr, buffer, sizeof(buffer));
 		// strtok (0x7C9CC2) over "," (0x817F70); atoi (0x7C9BFD). A
-		// missing token faults in atoi in the original; here it reads as 0.
+		// missing token faults in atoi.
+		auto const number = [](char const * token) {
+			if constexpr (Fixes::Enabled) {
+				// FIX BaseINIMissingToken: the executable hands atoi the
+				// null of a missing token (a fault); this reads it as 0.
+				if (token == nullptr) {
+					return 0;
+				}
+			}
+			return std::atoi(token);
+		};
 		int type;
 		if (buffer[0] == '-') {
-			char const * const token = std::strtok(buffer, ",");
-			type = token != nullptr ? std::atoi(token) : 0;
+			type = number(std::strtok(buffer, ","));
 		} else {
 			type = BuildingTypeClass::FindIndex(std::strtok(buffer, ","));
 		}
-		char const * token = std::strtok(nullptr, ",");
-		short const x = static_cast<short>(token != nullptr ? std::atoi(token) : 0);
-		token = std::strtok(nullptr, ",");
-		short const y = static_cast<short>(token != nullptr ? std::atoi(token) : 0);
+		short const x = static_cast<short>(number(std::strtok(nullptr, ",")));
+		short const y = static_cast<short>(number(std::strtok(nullptr, ",")));
 		BaseNodeClass node;
 		node.BuildingTypeIndex = type;
 		node.MapCoords = CellStruct{x, y};

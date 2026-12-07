@@ -6,6 +6,7 @@
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 
 #include <cstring>
 
@@ -42,15 +43,22 @@ void RadarClass::DrawQueuedCells()
 		CellClass * const found = MapClass::Instance.GetCellAt(cell); // 0x5657A0 on 0x87F7E8
 		int const index = unknown_1240 * clipped.Y + clipped.X;
 		found->GetRadarColors(&first, &second); // 0x47C060
-		// Three bytes a pixel. The original writes through a null buffer
-		// (and, for a buffer one pixel wide, one pixel past its end); those
-		// writes are left out here.
+		// Three bytes a pixel, written unchecked as in the original:
+		// through a null buffer, and for a buffer one pixel wide one pixel
+		// past its end.
 		int const total = unknown_1240 * unknown_1244;
 		unsigned char * const pixels = unknown_123C; // +0x123C
 		auto put = [pixels, total](int at, ColorStruct const & color) {
-			if (pixels != nullptr && at >= 0 && at < total) {
-				std::memcpy(pixels + at * 3, &color, 3);
+			if constexpr (Fixes::Enabled) {
+				// FIX RadarQueuedPixelBound: the executable writes the
+				// colours through a null pixel buffer (a fault) and, for a
+				// buffer one pixel wide, one pixel past its end; this
+				// leaves those writes out.
+				if (pixels == nullptr || at < 0 || at >= total) {
+					return;
+				}
 			}
+			std::memcpy(pixels + at * 3, &color, 3);
 		};
 		// The test is on the column as moved (0 for -1) and the width as
 		// cut to the buffer.

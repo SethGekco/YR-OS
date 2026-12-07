@@ -5,28 +5,43 @@
 #include "graphics/shpstruct.h"
 #include "pending/seams_lower.h"
 #include "platform/wcsicmp.h"
+#include "runtime/fixes.h"
 
 namespace {
 
-// The shape's frame size, read without a check in the original (a null
-// shape would fault); 0 here.
+// The shape's frame size.
+// FIX DropListNoShape: the executable reads it without a check, so a
+// missing arrow shape reads through null (a fault); this answers 0.
 int Shape_Width(SHPStruct const * shape)
 {
-	return shape != nullptr ? shape->Width : 0; // +0x02
+	if constexpr (Fixes::Enabled) {
+		if (shape == nullptr) {
+			return 0;
+		}
+	}
+	return shape->Width; // +0x02
 }
 
 int Shape_Height(SHPStruct const * shape)
 {
-	return shape != nullptr ? shape->Height : 0; // +0x04
+	if constexpr (Fixes::Enabled) {
+		if (shape == nullptr) {
+			return 0;
+		}
+	}
+	return shape->Height; // +0x04
 }
 
 // wcsncpy (0x7CA422, ledger/library.tsv): up to `count` characters, the
 // rest of the `count` padded with zeros; no terminator when the source is
-// as long. A null source faults in the original; here it copies as empty.
+// as long.
+// FIX DropListNullText: the executable copies from a null source too (an
+// empty list's current item, or a null text added), a fault; this copies
+// it as empty.
 void Wide_Copy_N(WideChar * dest, WideChar const * source, int count)
 {
 	int i = 0;
-	if (source != nullptr) {
+	if (!Fixes::Enabled || source != nullptr) {
 		for (; i < count && source[i] != 0; ++i) {
 			dest[i] = source[i];
 		}

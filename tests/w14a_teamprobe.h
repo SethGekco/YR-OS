@@ -6,11 +6,15 @@
 // force entry of one probe vehicle type, a one-action script and no
 // waypoint (the zero cell). Send makes a team and asks the probe type for
 // its vehicle (CreateObject, slot 35): the probe records the call and makes
-// one when its answer says so. A vehicle made is one the team does not
-// take (no health) and that Place (0x65E010) deletes at once (the zero
-// cell), so Send answers true; none made, Send deletes the team and
-// answers false. ChronoIn (0x65EC30) puts the vehicle down near the
-// waypoint's cell; one that cannot be put down (PutDown false) is deleted.
+// one when its answer says so. A vehicle made is one the team takes
+// (healthy and alive: the executable clears the team's IsTransient through
+// the first object's team unchecked, a fault when the team did not take
+// it, see ReinforceSendNoGroup) and that Place (0x65E010) deletes at once
+// (the zero cell), so Send answers true; none made, the executable faults
+// the same way, and with the fixes Send deletes the team and answers
+// false (a test asks for none only with the fixes). ChronoIn (0x65EC30)
+// puts the vehicle down near the waypoint's cell; one that cannot be put
+// down (PutDown false) is deleted.
 
 #include "fakes.h"
 #include "house/houseclass.h"
@@ -37,6 +41,8 @@ public:
 		FakeUnit * const unit = Make();
 		unit->Type = this;
 		unit->Owner = owner;
+		unit->Health = 100;
+		unit->IsAlive = true;
 		unit->UnlimboResult = PutDown;
 		return unit;
 	}

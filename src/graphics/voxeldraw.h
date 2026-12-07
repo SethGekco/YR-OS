@@ -170,8 +170,9 @@ extern unsigned Steps[256];                     // 0xB45590
 // 255 are always 16).
 extern unsigned char Shades[256];               // 0xB45990
 // The voxel palette (from the .vpl file) and its shade table: per light
-// level 256 palette indices (32 levels; DoubleShades can reach 32, past
-// the table, where the original reads the globals after it).
+// level 256 palette indices (32 levels; DoubleShades can reach 32 and a
+// scaled matrix more, past the table, where the original reads the
+// globals after it, as the drawers here do as far as they are laid out).
 extern unsigned char Palette[256][3];           // 0xB2FB78
 extern unsigned char Remap[32][256];            // 0xB41178
 // The palette in the display's 16-bit format (MakePalette16).
@@ -228,9 +229,12 @@ void ClearAllDepths();
 // (?) 0x754740 (a __fastcall: x in ECX, y in EDX): `width` bytes of rows
 // `y` to `y + height` (both included) of the pixel buffer zeroed; the
 // whole buffer when the rectangle starts before 0 or ends past 255. A
-// negative width writes past the buffer in the executable (here only
-// inside it). 0x754860 the same in the depth buffer, with no test of
-// the rectangle (rows outside the buffer are left out here).
+// negative width writes past the buffer (four billion bytes, a fault;
+// under Fixes only inside it). 0x754860 the same in the depth buffer,
+// with no test of the rectangle (rows outside the buffer written as the
+// executable writes them, left out under Fixes). Modelling: no caller
+// reaches these four, so no mod sees them; Begin's clears are the
+// reachable ones.
 void ClearPixels(int x, int y, int width, int height);
 void ClearDepths(int x, int y, int width, int height);
 // (?) 0x7547C0 and 0x7548B0: Begin's clears of a rectangle (`width + 1`

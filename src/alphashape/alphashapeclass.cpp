@@ -245,12 +245,12 @@ RectangleStruct OnScreen(AlphaShapeClass const & shape)
 }
 
 // Not a game function: one buffer word blended, the table entry of (image
-// byte << 8) + the word, zero-extended back. A word above 0xFF would index
-// past the table's 64K in the executable (the buffer is filled with 0x7F
-// and only ever holds blended bytes); here the index keeps its low 16 bits.
+// byte << 8) + the word, zero-extended back. The index stays inside the
+// table's 64K: the buffer is filled with 0x7F and only ever holds blended
+// bytes (a word above 0xFF would index past it, as in the executable).
 void Blend(unsigned short * word, unsigned char alpha)
 {
-	unsigned const index = ((static_cast<unsigned>(alpha) << 8) + *word) & 0xFFFFu;
+	unsigned const index = (static_cast<unsigned>(alpha) << 8) + *word;
 	*word = AlphaShapeClass::BlendTable[index]; // 0x88A118
 }
 

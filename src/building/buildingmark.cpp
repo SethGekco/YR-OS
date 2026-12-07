@@ -10,6 +10,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
 #include "overlay/overlayclass.h"
+#include "runtime/fixes.h"
 #include "smudge/smudgetypeclass.h"
 #include "tactical/tacticalclass.h"
 
@@ -31,9 +32,17 @@ void ClearSmudgeAt(CellClass const * cell)
 	CellStruct corner = cell->MapCoords; // +0x24
 	int const data = cell->SmudgeData;   // +0x11F
 	int const width = smudge->Width;     // +0x298
-	// A smudge type without width divides by zero in the original; here
-	// its corner is the cell itself (no cell is cleared either way).
-	if (width != 0) {
+	// A smudge type without width divides by zero.
+	if constexpr (Fixes::Enabled) {
+		// FIX BuildingMarkSmudgeNoWidth: the executable divides the
+		// smudge's data by its type's Width, a divide fault for 0; this
+		// takes the cell itself as the corner (no cell is cleared either
+		// way).
+		if (width != 0) {
+			corner.X = static_cast<short>(corner.X - data % width);
+			corner.Y = static_cast<short>(corner.Y - data / width);
+		}
+	} else {
 		corner.X = static_cast<short>(corner.X - data % width);
 		corner.Y = static_cast<short>(corner.Y - data / width);
 	}
@@ -104,9 +113,16 @@ bool BuildingClass::Mark(MarkType mark)
 						ClearSmudgeAt(MapClass::Instance.GetCellAt(at));
 						ObjectClass * const tile = type->ToTile->CreateObject(Owner); // type slot 35
 						CoordStruct const where{at.X * 256 + 128, at.Y * 256 + 128, 0};
-						// The original calls through the answer unchecked;
-						// here a type that makes no object places none.
-						if (tile != nullptr) {
+						// The answer is called through unchecked.
+						if constexpr (Fixes::Enabled) {
+							// FIX BuildingMarkToTileNoObject: the executable
+							// puts down the null answer of a tile that
+							// could not be made (no memory): a fault; this
+							// places none.
+							if (tile != nullptr) {
+								tile->Unlimbo(where, static_cast<DirType>(0)); // slot 54
+							}
+						} else {
 							tile->Unlimbo(where, static_cast<DirType>(0)); // slot 54
 						}
 						if (Owner == HouseClass::CurrentPlayer) { // 0xA83D4C

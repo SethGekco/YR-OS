@@ -33,6 +33,7 @@
 #include "lighting/lightsourceclass.h"
 #include "platform/com.h"
 #include "radsite/radsiteclass.h"
+#include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
@@ -451,8 +452,13 @@ void TestNukeMaker()
 	bullet.Owner = &silo;
 	bullet.Target = &ground;
 
-	bullet.Detonate(bullet.Location);
-	Check("nuke: no NukePayload weapon, nothing made", shots.empty());
+	if constexpr (Fixes::Enabled) {
+		// No NukePayload weapon: the executable reads the word before the
+		// weapon array (not run in the default build); FIX
+		// BulletNukeNoPayload makes nothing.
+		bullet.Detonate(bullet.Location);
+		Check("nuke: no NukePayload weapon, nothing made (fixed)", shots.empty());
+	}
 
 	WarheadTypeClass & blast = *new WarheadTypeClass;
 	BulletTypeClass & payloadShell = *new BulletTypeClass;

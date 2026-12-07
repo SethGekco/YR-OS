@@ -6,6 +6,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "team/taskforceclass.h"
 #include "team/teamtypeclass.h"
@@ -366,15 +367,23 @@ int TeamTimeLeft(CDTimerClass const & timer)
 
 // gamemd 0x6EC5A0 TeamClass::ComputeCRC(CRCEngine &) const
 // The type and the owner are read without a check: a team without one
-// faults in the original; here its id is left out.
+// faults, as in the original.
 void TeamClass::ComputeCRC(CRCEngine & crc) const
 {
 	AbstractClass::ComputeCRC(crc);
-	if (Type != nullptr) {
-		crc(Type->Fetch_ID());
-	}
-	if (Owner != nullptr) {
-		crc(Owner->Fetch_ID());
+	if constexpr (Fixes::Enabled) {
+		// FIX TeamCRCNoTypeOrOwner: the executable asks the id of a team's
+		// type and owner unchecked (a fault for a team without one); this
+		// leaves a missing one's id out.
+		if (Type != nullptr) {
+			crc(Type->Fetch_ID());
+		}
+		if (Owner != nullptr) {
+			crc(Owner->Fetch_ID());
+		}
+	} else {
+		crc(Type->Fetch_ID());  // +0x24, unchecked
+		crc(Owner->Fetch_ID()); // +0x2C, unchecked
 	}
 	if (ClosestMember != nullptr) {
 		crc(ClosestMember->Fetch_ID());

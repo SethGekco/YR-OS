@@ -14,6 +14,7 @@
 #include "map/mapclass.h"
 #include "pending/seams_upper.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "scenario/scenarioclass.h"
 #include "super/lightningstorm.h"
@@ -80,12 +81,19 @@ AbstractClass * Cell_Near_Building(BuildingClass * building, FootClass * mover)
 	return map.GetCellAt(cell); // 0x5657A0
 }
 
-// BuildingTypeClass `index` (Argument & 0xFFFF in the structure steps). The
-// original reads past the array (0xA83C6C) for one out of range; here that
-// is no type, which no building has.
+// BuildingTypeClass `index` (Argument & 0xFFFF in the structure steps),
+// read past the array (0xA83C6C) for one out of range, as in the original.
 BuildingTypeClass * Building_Type_At(int index)
 {
-	return index < BuildingTypeClass::ArrayCount ? BuildingTypeClass::ArrayItems[index] : nullptr; // 0xA83C78
+	if constexpr (Fixes::Enabled) {
+		// FIX ScriptBuildingTypeBound: the executable reads a script
+		// argument's building type past the array (a stale word) for an
+		// index out of range; this answers no type, which no building has.
+		if (index >= BuildingTypeClass::ArrayCount) {
+			return nullptr;
+		}
+	}
+	return BuildingTypeClass::ArrayItems[index]; // 0xA83C78, unchecked
 }
 
 // The house FindBuilding prefers in the enemy-structure steps: the one
@@ -511,8 +519,16 @@ bool TeamClass::HasCarryingAircraftType() const
 	for (int i = 0; i < Type->TaskForce->CountEntries; ++i) { // +0xE4; +0x9C
 		TechnoTypeClass * const type = Type->TaskForce->Entries[i].Type; // +0xA8 + 8 i
 		// An entry without a type (an unknown ID) is asked its kind through
-		// null in the original; here it is no aircraft type.
-		if (type != nullptr && type->WhatAmI() == AbstractType::AircraftType && type->Passengers > 0) {
+		// null, as in the original.
+		if constexpr (Fixes::Enabled) {
+			// FIX TeamCarrierNoType: the executable asks a task force
+			// entry without a type (an unknown ID) its kind through null (a
+			// fault); this counts it as no aircraft type.
+			if (type == nullptr) {
+				continue;
+			}
+		}
+		if (type->WhatAmI() == AbstractType::AircraftType && type->Passengers > 0) { // slot 11, unchecked
 			return true;
 		}
 	}
@@ -619,10 +635,16 @@ void TeamClass::Step_MoveToWaypoint(ScriptActionNode * action, bool firstPass)
 				ask = map.IsWithinUsableArea(asked, true); // 0x578460
 			}
 		}
-		// Without members the original asks through a null leader; here the
-		// waypoint's cell stays.
-		if (ask && leader != nullptr
-			&& leader->IsCellOccupied(map.GetCellAt(asked), static_cast<FacingType>(-1), -1, nullptr, false) != 0) { // slot 107
+		// Without members the null leader is asked, as in the original.
+		if constexpr (Fixes::Enabled) {
+			// FIX MoveToWaypointNoLeader: the executable asks a null leader
+			// (a team without members) whether the cell is taken (a call
+			// through null, a fault); this leaves the waypoint's cell.
+			if (leader == nullptr) {
+				ask = false;
+			}
+		}
+		if (ask && leader->IsCellOccupied(map.GetCellAt(asked), static_cast<FacingType>(-1), -1, nullptr, false) != 0) { // slot 107
 			// Taken: the nearest free cell for the leader's SpeedType, any
 			// zone and MovementZone 0, bridges allowed.
 			CellStruct const zero{0, 0};

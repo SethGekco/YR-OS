@@ -18,6 +18,7 @@
 #include "mission/missioncontrolclass.h"
 #include "object/objectclass.h"
 #include "platform/time.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "rules/rulesclass.h"
@@ -641,8 +642,13 @@ void PlanningTokenClass::ShareNodes(TechnoClass * techno, int start, int count)
 	for (int i = start; i < end; ++i) {
 		PlanningNodeClass * const node = PlanningNodes.Items[i]; // +0x08
 		PlanningMemberClass const * const held = node->FindMember(OwnerUnit); // the search in line
-		if (held == nullptr) {
-			continue; // read through null in the original
+		if constexpr (Fixes::Enabled) {
+			// FIX PlanShareRangeNoMember: the executable copies the order of
+			// a null member (its packet read at address 4, a fault) when the
+			// node lacks this path's owner; this passes the node over.
+			if (held == nullptr) {
+				continue;
+			}
 		}
 		EventClass packet = *held->Packet;
 		TargetClass const whom(techno); // 0x6E6AB0

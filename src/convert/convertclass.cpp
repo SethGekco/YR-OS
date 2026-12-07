@@ -9,6 +9,7 @@
 #include "graphics/xlatblitters.h"
 #include "lighting/alphalightingremapclass.h"
 #include "runtime/color.h"
+#include "runtime/fixes.h"
 
 #include <cstring>
 #include <new>
@@ -665,15 +666,25 @@ void ConvertClass::CreateFromFile(char const * fileName, BytePalette *& palette,
 	CCFileClass file(fileName);
 	unsigned char * const data = static_cast<unsigned char *>(file.ReadWholeFile());
 	if (data != nullptr) {
-		// The executable reads 768 bytes whatever the file's size and
-		// writes through the new palette unchecked: here a file shorter
-		// than that leaves the entries past its end black, and a palette
-		// that cannot be allocated leaves both results alone.
-		int const size = file.GetFileSize();
+		// The executable reads 768 bytes whatever the file's size (past
+		// the end of a shorter file's block) and stores the new palette
+		// and writes through it unchecked (a fault when it cannot be had).
+		int readable = 0x300;
+		if constexpr (Fixes::Enabled) {
+			// FIX PaletteFileShort: the executable reads 768 bytes
+			// whatever the file's size, past the end of a shorter file's
+			// block; this leaves the entries past the file's end black.
+			readable = file.GetFileSize();
+		}
 		BytePalette * const made = new (std::nothrow) BytePalette;
-		if (made == nullptr) {
-			::operator delete(data);
-			return;
+		if constexpr (Fixes::Enabled) {
+			// FIX PaletteFileNoMemory: the executable stores the null
+			// answer of a failed palette allocation and writes the colours
+			// through it (a fault); this leaves both results alone.
+			if (made == nullptr) {
+				::operator delete(data);
+				return;
+			}
 		}
 		palette = made;
 		for (int i = 0; i < 0x100; ++i) {
@@ -681,7 +692,7 @@ void ConvertClass::CreateFromFile(char const * fileName, BytePalette *& palette,
 			// its low eight bits.
 			unsigned char component[3] = {0, 0, 0};
 			for (int c = 0; c < 3; ++c) {
-				if (i * 3 + c < size) {
+				if (i * 3 + c < readable) {
 					component[c] = static_cast<unsigned char>(data[i * 3 + c] << 2);
 				}
 			}

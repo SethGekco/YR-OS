@@ -17,6 +17,7 @@
 #include "map/mapclass.h"
 #include "radsite/radsiteclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "super/superclass.h"
@@ -199,11 +200,14 @@ int main()
 		site.Deactivate();
 		Check("Deactivate: less than one delay is one step", at(10, 3).RadLevel == 400.0);
 
-		// A zero delay divides by zero in the original; here one step.
-		rulesPtr->RadLevelDelay = 0;
-		site.RadTimeLeft = 200;
-		site.Deactivate();
-		Check("Deactivate: a zero delay is one step", at(10, 3).RadLevel == 350.0);
+		// A zero delay divides by zero in the executable; with the fixes,
+		// one step.
+		if constexpr (Fixes::Enabled) {
+			rulesPtr->RadLevelDelay = 0;
+			site.RadTimeLeft = 200;
+			site.Deactivate();
+			Check("Deactivate: a zero delay is one step", at(10, 3).RadLevel == 350.0);
+		}
 	}
 
 	// A site without spread covers its own cell only.

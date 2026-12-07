@@ -467,6 +467,7 @@ TechnoTypeClass * TechnoTypeClass::GetByTypeAndIndex(AbstractType type, int inde
 	}
 }
 
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "tactical/tacticalclass.h"
@@ -549,10 +550,15 @@ int TechnoTypeClass::GetPipMax() const
 	case 4: // Power
 		return 10;
 	case 5: // MindControl
-		// The primary weapon is read without a null check: a type with
-		// PipScale=MindControl and no Primary faults in the executable.
-		// Here it shows no pips.
-		return Weapon[0].WeaponType != nullptr ? Weapon[0].WeaponType->Damage : 0;
+		// FIX PipMaxNoPrimary: the executable reads the primary weapon's
+		// Damage without a null check, so a type with
+		// PipScale=MindControl and no Primary faults; this shows no pips.
+		if constexpr (Fixes::Enabled) {
+			if (Weapon[0].WeaponType == nullptr) {
+				return 0;
+			}
+		}
+		return Weapon[0].WeaponType->Damage; // +0x898; +0xA4
 	default:
 		return 0;
 	}
@@ -588,18 +594,18 @@ SHPStruct * TechnoTypeClass::GetCameo() const
 int TechnoTypeClass::GetRepairStepCost() const
 {
 	// Two integer divisions, then the percentage through the x87:
-	// cost / (Strength / RepairStep). A type weaker than one repair step
-	// (Strength < RepairStep, or RepairStep 0) divides by zero in the
-	// executable; here it pays the minimum, 1.
+	// cost / (Strength / RepairStep).
 	RulesClass const & rules = *RulesClass::Instance;
-	int const cost = GetCost();
-	if (rules.RepairStep == 0) {
-		return 1;
+	int const cost = GetCost(); // slot 43
+	if constexpr (Fixes::Enabled) {
+		// FIX RepairStepCostZero: the executable divides by zero for a
+		// type weaker than one repair step (Strength < RepairStep, or
+		// RepairStep 0); this pays the minimum, 1.
+		if (rules.RepairStep == 0 || Strength / rules.RepairStep == 0) {
+			return 1;
+		}
 	}
-	int const steps = Strength / rules.RepairStep;
-	if (steps == 0) {
-		return 1;
-	}
+	int const steps = Strength / rules.RepairStep; // +0xA0; rules +0x16CC
 	int const perStep = cost / steps;
 	int const result = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(perStep), rules.RepairPercent));
 	return result > 1 ? result : 1;

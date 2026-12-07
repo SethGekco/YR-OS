@@ -33,6 +33,7 @@
 #include "platform/findfile.h"
 #include "platform/stricmp.h"
 #include "radsite/radsiteclass.h"
+#include "runtime/fixes.h"
 #include "side/sideclass.h"
 #include "spawn/spawnmanagerclass.h"
 #include "spotlight/spotlightclass.h"
@@ -47,6 +48,8 @@
 #include "trigger/triggerclass.h"
 #include "tube/tubeclass.h"
 #include "wave/waveclass.h"
+
+#include <new>
 
 namespace {
 
@@ -181,12 +184,20 @@ namespace {
 // One campaign file read into a fresh CCINIClass and handed to
 // CampaignClass::CreateFromINIList, as Init_Campaigns does twice in line.
 // The executable allocates the 0x58-byte object with operator new and, in
-// the loop over the matches, calls ReadCCFile on it unchecked; here the
-// allocation does not fail.
+// the loop over the matches, calls ReadCCFile on it unchecked (on the
+// null answer of a failed allocation: a fault).
 void Read_Campaign_File(char const * name)
 {
 	CCFileClass file(name); // 0x4739F0
-	CCINIClass * ini = new CCINIClass;
+	CCINIClass * ini = new (std::nothrow) CCINIClass;
+	if constexpr (Fixes::Enabled) {
+		// FIX CampaignFileNoMemory: the executable reads the campaign
+		// file into the null answer of a failed CCINIClass allocation (a
+		// fault); this skips the file.
+		if (ini == nullptr) {
+			return;
+		}
+	}
 	ini->ReadCCFile(&file, false, false); // 0x4741F0, its answer dropped
 	CampaignClass::CreateFromINIList(ini); // 0x46CE10
 	delete ini; // slot 0

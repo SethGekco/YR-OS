@@ -504,29 +504,39 @@ void StripClass::AddCameo(AbstractType kind, int index)
 		return;
 	}
 	// The slot just past the old end is asked too (it holds what the
-	// memory held: an empty slot sorts after everything).
+	// memory held: an empty slot sorts after everything). Past the 75th
+	// the slots are read and written past the array (in the next strip or
+	// the sidebar's fields), as in the original; they are reached through
+	// the array's address so that the compiler keeps those accesses.
+	BuildType * const cameos = Cameos; // +0x58
 	int slot = 0;
-	while (!BuildType::SortsBefore(kind, index, Cameos[slot].ItemType, Cameos[slot].ItemIndex)) { // 0x6A8420
+	while (!BuildType::SortsBefore(kind, index, cameos[slot].ItemType, cameos[slot].ItemIndex)) { // 0x6A8420
 		++slot;
 		if (slot >= CameoCount) {
 			// No place found: the count stays up (kept).
 			return;
 		}
-		if (slot >= 75) {
-			// Memory-unsafe in the original (the slot past the 75th, in
-			// the next strip or the sidebar's fields, is read); here the
-			// cameo has no place.
-			return;
+		if constexpr (Fixes::Enabled) {
+			// FIX StripCameoPast75: the executable reads the slot past the
+			// 75th (in the next strip or the sidebar's fields); this gives
+			// the cameo no place.
+			if (slot >= 75) {
+				return;
+			}
 		}
 	}
-	// The slots from `slot` move down one. Memory-unsafe in the original
-	// when the strip held 75 already (the last one is written past the
-	// array); here it is dropped.
-	int const last = CameoCount - 1 < 75 ? CameoCount - 1 : 74;
-	for (int i = last; i > slot; --i) {
-		Cameos[i] = Cameos[i - 1]; // 0x34 bytes
+	// The slots from `slot` move down one; when the strip held 75 already
+	// the last one is written past the array, as in the original.
+	int last = CameoCount - 1;
+	if constexpr (Fixes::Enabled) {
+		// FIX StripCameoPast75: the executable moves the 75th slot past the
+		// array when the strip held 75 already; this drops it.
+		last = last < 75 ? last : 74;
 	}
-	BuildType & cameo = Cameos[slot]; // +0x58 + slot * 0x34
+	for (int i = last; i > slot; --i) {
+		cameos[i] = cameos[i - 1]; // 0x34 bytes
+	}
+	BuildType & cameo = cameos[slot]; // +0x58 + slot * 0x34
 	cameo.ItemType = kind;   // +0x04
 	cameo.ItemIndex = index; // +0x00
 	if (kind == AbstractType::BuildingType) {
@@ -874,10 +884,12 @@ int TabClass::TypeSelectIndex = 0;   // 0xB0CB38
 namespace {
 
 // The command button whose index is `index`: ShapeButtonClass::GetButton
-// (0x6CFD40) as the callers here have it inlined. The original reads
-// ButtonSlots[index] unchecked; the constructor stores -1 for a name it
-// does not find (none is missing from the table), which reads the word
-// before the slots; here an index outside the slots names no button.
+// (0x6CFD40) as the callers here have it inlined. Modelling: the original
+// reads ButtonSlots[index] unchecked, and the constructor stores -1 for a
+// name it does not find, which would read the word before the slots (a
+// global the host does not lay out as the executable does); here an index
+// outside the slots names no button. No mod sees it: the names come from
+// the executable's own table and none is missing from it.
 ShapeButtonClass * CommandButton(int index)
 {
 	if (index < 0 || index >= ShapeButtonClass::SlotCount) {
@@ -2347,9 +2359,12 @@ void StripClass::Init_IO(int index)
 		for (int column = 0; column < 2; ++column) {
 			int const slot = row * 2 + column;
 			int const which = slot + Index * 60;
-			// A strip taller than 30 rows would run into the next strip's
-			// buttons and past the 240; the writes past the array are left
-			// out here.
+			// A strip taller than 30 rows runs into the next strip's
+			// buttons, as in the original. Modelling: past the 240 the
+			// executable writes over its globals after 0xB0B300, which
+			// the host does not lay out as the executable does (no write
+			// here could have the executable's effect); those writes are
+			// left out.
 			if (which < 0 || which >= 240) {
 				continue;
 			}

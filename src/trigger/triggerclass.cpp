@@ -252,14 +252,16 @@ TriggerClass * TriggerClass::GetInstance(TriggerTypeClass * type)
 }
 
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 
 // gamemd 0x726790 TriggerClass::ComputeCRC(CRCEngine &) const
-// The type's id is read without a check: a trigger without a type faults
-// in the original; here its id is left out.
 void TriggerClass::ComputeCRC(CRCEngine & crc) const
 {
 	AbstractClass::ComputeCRC(crc);
-	if (Type != nullptr) {
+	// FIX TriggerCRCNoType: the executable reads the type's id unchecked,
+	// so a trigger without a type reads through null (a fault); this
+	// leaves its id out.
+	if (!Fixes::Enabled || Type != nullptr) {
 		crc(Type->Fetch_ID());
 	}
 	if (NextTrigger != nullptr) {

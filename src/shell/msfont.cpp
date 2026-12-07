@@ -69,9 +69,10 @@ int GlyphOf(unsigned char oem)
 }
 
 // The bounds of frame `frame` of `shape`, read through the font's Shape
-// unchecked. The executable leaves the field of a second font, or of one
-// whose loading failed, as the memory had it (here it starts null: the
-// leftover cannot be had) and reads the frame through that.
+// unchecked, as in the executable. Modelling: the executable leaves the
+// field of a second font, or of one whose loading failed, as the memory
+// had it and reads the frame through that; here it starts null (the
+// heap's leftover cannot be had), which faults as a stale pointer would.
 RectangleStruct BoundsOf(SHPStruct * shape, int frame)
 {
 	RectangleStruct bounds{0, 0, 0, 0};

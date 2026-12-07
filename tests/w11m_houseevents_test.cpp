@@ -23,6 +23,7 @@
 #include "factory/factoryclass.h"
 #include "housetype/housetypeclass.h"
 #include "radar/radareventclass.h"
+#include "runtime/fixes.h"
 #include "team/teamtypeclass.h"
 #include "trigger/destroyedobjects.h"
 #include "trigger/tactionclass.h"
@@ -319,8 +320,12 @@ void TestPsiWarn()
 		&& AnimClass::Array.Items[before] == anim && anim->Type == &warn);
 	Check("psi warn: carrying the bullet, owned, invisible", anim != nullptr && anim->AttachedBullet == bullet
 		&& anim->Owner == &house && anim->Invisible);
-	AnimClass * const unknown = HouseClass::PsiWarn(&house, &world.At(4, 4), bullet, "NOSUCH");
-	Check("psi warn: an unknown name gives a typeless animation", unknown != nullptr && unknown->Type == nullptr);
+	if constexpr (Fixes::Enabled) {
+		// The executable reads the word before the type array for a name
+		// it does not know (FIX PsiWarnUnknownAnim).
+		AnimClass * const unknown = HouseClass::PsiWarn(&house, &world.At(4, 4), bullet, "NOSUCH");
+		Check("psi warn: an unknown name gives a typeless animation", unknown != nullptr && unknown->Type == nullptr);
+	}
 	AnimTypeClass::ArrayItems = savedItems;
 	AnimTypeClass::ArrayCount = savedCount;
 }
@@ -390,9 +395,11 @@ void TestUnderAttack()
 	tag.FirstTrigger = &trigger;
 	static W14a::TeamProbe probe;
 	probe.Wire(team);
+	// A vehicle is made: with none the executable faults in Send
+	// (ReinforceSendNoGroup).
 	probe.Type->Answer = [](W14a::ProbeType *) {
 		teamsAsked.push_back(&team);
-		return false;
+		return true;
 	};
 
 	// A strange building (a vehicle on one cell): nothing at all.
@@ -438,6 +445,7 @@ void TestUnderAttack()
 	Check("attack, multiplayer: another human, nothing", RadarEventClass::Array.Count == events);
 	SessionClass::Instance.GameMode = 0;
 	teamsAsked.clear();
+	W14a::DeleteTeams(team);
 	// The trigger type's destructor (wave 12t) deletes its chains: the
 	// static event and action are unlinked first.
 	triggerType.FirstEvent = nullptr;

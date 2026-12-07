@@ -7,10 +7,13 @@
 #include "graphics/surface.h"
 #include "graphics/zbuffer.h"
 #include "messagelist/messagelistclass.h"
+#include "runtime/fixes.h"
 #include "sidebar/sidebarclass.h"
 #include "tactical/tacticalclass.h"
 #include "ui/tooltipmanager.h"
 #include "ui/wwmouseclass.h"
+
+#include <new>
 
 // gamemd 0x4A8960 DisplayClass::Set_View_Dimensions(RectangleStruct *) (?)
 void DisplayClass::Set_View_Dimensions(RectangleStruct * view)
@@ -26,18 +29,27 @@ void DisplayClass::Set_View_Dimensions(RectangleStruct * view)
 			delete old;
 			ZBuffer::Instance = nullptr;
 		}
-		// operator new(0x30) and the constructor (0x7BC970). The original
-		// stores a failed allocation (null) and faults at the store below;
-		// here new does not answer null.
-		ZBuffer::Instance = new ZBuffer(bounds);
-		ZBuffer::Instance->Unknown24 = 0x8000; // +0x24
+		// operator new(0x30) and the constructor (0x7BC970). A failed
+		// allocation (null) is stored and written through below (a fault).
+		ZBuffer::Instance = new (std::nothrow) ZBuffer(bounds);
+		if constexpr (Fixes::Enabled) {
+			// FIX ViewZBufferNoMemory: the executable stores the null
+			// answer of a failed depth buffer allocation and writes
+			// through it (a fault); this leaves the depth buffer unmade.
+			if (ZBuffer::Instance != nullptr) {
+				ZBuffer::Instance->Unknown24 = 0x8000; // +0x24
+			}
+		} else {
+			ZBuffer::Instance->Unknown24 = 0x8000; // +0x24
+		}
 		if (ABuffer::Instance != nullptr) { // 0x87E8A4
 			ABuffer * const old = ABuffer::Instance;
 			old->ReleaseSurface(); // 0x410E50, then the free
 			delete old;
 			ABuffer::Instance = nullptr;
 		}
-		ABuffer::Instance = new ABuffer(bounds); // operator new(0x30), 0x410CE0
+		// A failed allocation is stored (null) as it is.
+		ABuffer::Instance = new (std::nothrow) ABuffer(bounds); // operator new(0x30), 0x410CE0
 		WWMouseClass::Instance->ShowCursor(); // slot 4
 	}
 	TabClass::Instance.SidebarClass::InitGUI(); // 0x6ABD30 on the map object (0x87F7E8)

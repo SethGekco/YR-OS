@@ -22,8 +22,10 @@
 //   bits of the factor are lost, a negative factor gives 0, and a factor of
 //   0x80000 or more counts as 0x7FFF0.
 // The MMX body also loads eight palette bytes for every colour (five past
-// the end of the palette for colour 255); the extra bytes never reach a
-// pixel, and only the three bytes of the colour are read here.
+// the end of the palette for colour 255). Modelling: only the three bytes
+// of the colour are read here; the extra bytes never reach a pixel, so no
+// mod sees the difference (the five bytes past a palette are other data of
+// its object or heap block, not a page the game could fault on).
 namespace PaletteBlit {
 
 // (?) Set by the processor test at 0x7C5F3D: MMX (CPUID feature bit 23 on

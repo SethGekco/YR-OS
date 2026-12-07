@@ -5,6 +5,7 @@
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "spawn/spawnmanagerclass.h"
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
@@ -37,10 +38,11 @@ int UnitClass::GetFireError(AbstractClass * target, int weaponIndex, bool checkR
 		return error;
 	}
 	if (IsTether) { // +0x418
-		// The original reads the first contact unchecked; here a tethered
-		// unit without one is not tethered to a building.
+		// FIX UnitTetherNoLink: the executable asks the first contact its
+		// kind unchecked, so a tethered unit without one reads through
+		// null (a fault); this takes it as not tethered to a building.
 		TechnoClass * const link = GetNthLink(0); // 0x65AD40
-		if (link != nullptr && link->WhatAmI() == AbstractType::Building) {
+		if ((!Fixes::Enabled || link != nullptr) && link->WhatAmI() == AbstractType::Building) { // slot 11
 			return 6; // CANT
 		}
 	}

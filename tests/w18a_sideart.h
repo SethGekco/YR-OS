@@ -39,10 +39,18 @@ inline void WriteShape(char const * name, int width, int height)
 	file.Close();
 }
 
-// Every shape `width` by `height`.
+// The radar's two buttons, which RadarClass::Init_For_House (0x652E90)
+// loads when the side's mixfiles reach it: it reads their sizes unchecked
+// (a missing shape faults the executable there, FIX RadarButtonNoShape).
+inline char const * const RadarButtons[2] = {"DIPLOBTN.SHP", "OPTBTN.SHP"};
+
+// Every shape `width` by `height`, the radar's buttons too.
 inline void WriteAll(int width, int height)
 {
 	for (char const * name : Names) {
+		WriteShape(name, width, height);
+	}
+	for (char const * name : RadarButtons) {
 		WriteShape(name, width, height);
 	}
 }
@@ -50,6 +58,9 @@ inline void WriteAll(int width, int height)
 inline void Forget()
 {
 	for (char const * name : Names) {
+		MixFileClass::Forget_Cached(name);
+	}
+	for (char const * name : RadarButtons) {
 		MixFileClass::Forget_Cached(name);
 	}
 }
@@ -118,6 +129,10 @@ struct Surfaces
 inline void RemoveAll()
 {
 	for (char const * name : Names) {
+		RawFileClass file(name);
+		file.DeleteFile();
+	}
+	for (char const * name : RadarButtons) {
 		RawFileClass file(name);
 		file.DeleteFile();
 	}

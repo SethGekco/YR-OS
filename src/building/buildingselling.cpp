@@ -15,6 +15,7 @@
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/vectorclass.h"
@@ -129,14 +130,40 @@ int BuildingClass::Mission_Selling()
 			}
 
 			// A bio reactor's passengers come out where the building stands.
-			// The original also asks the building's cell (slot 110) and
-			// works out a place on the next foundation cell for each
-			// passenger (the cell's centre for a vehicle, a free infantry
-			// spot otherwise, running past the list's end with more
-			// passengers than cells) and never uses it; left out.
+			// A place on the next foundation cell is worked out for each
+			// passenger and never used (the cell's centre for a vehicle, a
+			// free infantry spot otherwise, which may draw a random
+			// number), stepping on past the list's end with more
+			// passengers than cells.
+			CellStruct hereBuffer;
+			CellStruct const here = *GetMapCoords(&hereBuffer); // slot 110
+			CellStruct const * offset = foundation;
 			if ((Type->UnitAbsorb || Type->InfantryAbsorb) && Passengers.NumPassengers > 0) { // +0x16AE, +0x16AF; +0x114
 				for (FootClass * passenger = Passengers.RemoveFirstPassenger(); passenger != nullptr; // 0x473430
 					passenger = Passengers.RemoveFirstPassenger()) {
+					CellStruct const step = *offset;
+					if constexpr (Fixes::Enabled) {
+						// FIX BuildingSellFoundationBound: the executable
+						// steps on past the foundation's end marker with
+						// more passengers than cells and reads the place
+						// to work out from past the list; this uses the
+						// end entry again.
+						if (!Is_End(step)) {
+							++offset;
+						}
+					} else {
+						++offset;
+					}
+					CoordStruct spot{(here.X + step.X) * 256 + 0x80, (here.Y + step.Y) * 256 + 0xA4, 0};
+					if (passenger->WhatAmI() == AbstractType::Unit) { // slot 11
+						CoordStruct centre;
+						spot = *MapClass::Instance.GetTargetCell(Point2D{spot.X, spot.Y})->GetCoords(&centre); // 0x565730; cell slot 18
+					} else {
+						CoordStruct free;
+						spot = *MapClass::Instance.GetTargetCell(Point2D{spot.X, spot.Y})
+									->FindInfantrySubposition(&free, spot, false, false, false); // 0x481180
+					}
+					(void)spot;
 					++Unsorted::ScenarioInit; // 0xA8E7AC
 					passenger->OnBridge = OnBridge; // +0x8C
 					CoordStruct where = Location; // +0x9C

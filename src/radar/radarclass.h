@@ -665,8 +665,8 @@ public:
 	// (TabClass::unknown_B0FA68) and unknown_1208 the counter's text colour
 	// (TabClass::unknown_B0FA1C) packed with the Drawing shifts. The
 	// debug-log line (0x4068E0) is not kept.
-	// The shapes' sizes are read unchecked in the original; a missing
-	// file gives 0 x 0 here.
+	// The shapes' sizes are read unchecked, as in the original (a fault
+	// for a missing file).
 	void Init_For_House();
 
 	// (?) What Init_For_House and DisposeOfArt keep: whether each button

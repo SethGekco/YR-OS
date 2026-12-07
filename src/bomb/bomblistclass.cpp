@@ -149,6 +149,7 @@ BombListClass::~BombListClass()
 #include "game/globals.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/triggerimage.h"
@@ -162,10 +163,13 @@ void BombListClass::Plant(TechnoClass * planter, ObjectClass * target)
 	}
 	// operator new(0x5C) and the constructor (0x4385D0), inlined.
 	BombClass * const bomb = GameNew<BombClass>();
-	// A failed allocation is used anyway in the game (a null this
-	// faults); here nothing more happens.
-	if (bomb == nullptr) {
-		return;
+	// A failed allocation is used anyway (a null this faults).
+	if constexpr (Fixes::Enabled) {
+		// FIX BombPlantNoMemory: the executable fills in the null answer
+		// of a failed allocation (a fault); this plants nothing.
+		if (bomb == nullptr) {
+			return;
+		}
 	}
 	bomb->OwnerHouse = planter->GetOwningHouse(); // +0x28; slot 15
 	bomb->Owner = planter;                        // +0x24
@@ -216,11 +220,12 @@ long BombListClass::Save(IStream * stream)
 
 namespace {
 
-// One list of BombListClass::Load: the count (read over the argument's
-// word in the executable; a stream that delivers fewer than 4 bytes
-// leaves 0 here), the ids appended, then the first `count` entries to the
-// swizzle manager (0x6CF240 on 0xB0C110; the executable walks them
-// unchecked, here only those the list holds). The last read's answer.
+// One list of BombListClass::Load: the count, the ids appended, then the
+// first `count` entries to the swizzle manager (0x6CF240 on 0xB0C110),
+// unchecked. The last read's answer. Modelling: the executable reads the
+// count over its argument's word, so a stream that delivers fewer than 4
+// bytes leaves part of the stream's 32-bit address there; a host address
+// is no such number, so the count starts at 0 here.
 template<class T>
 long LoadList(IStream * stream, DynamicVectorClass<T *> & list)
 {
@@ -237,7 +242,17 @@ long LoadList(IStream * stream, DynamicVectorClass<T *> & list)
 		}
 		list.AddItem(TriggerImage::FromId<T>(TriggerImage::Get32(bytes, 0))); // inlined
 	}
-	for (int i = 0; i < count && i < list.Count; ++i) {
+	int walked = count;
+	if constexpr (Fixes::Enabled) {
+		// FIX BombListLoadSwizzleBound: the executable hands the swizzle
+		// manager the first `count` slots whether the list took that many
+		// or not (slots past its storage, written through later); this
+		// hands only those the list holds.
+		if (walked > list.Count) {
+			walked = list.Count;
+		}
+	}
+	for (int i = 0; i < walked; ++i) {
 		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&list.Items[i]));
 	}
 	return result;
