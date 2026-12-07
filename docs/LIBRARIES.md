@@ -70,8 +70,8 @@ rule above; practical ones merge what no mod is known to need apart.
 
 | Family | Releases found | Series | Build first |
 |---|---|---|---|
-| RockPatch (exe patch, 2005-07) | 9: 1.02 to 1.10 (#0036) | RP-A 1.00-1.07b; RP-B 1.08-1.08 SE (high track bridges off); RP-C CE (FourthPowerPlant obsolete); RP-D 1.10 (SovietAdvancedPower dropped). CE and 1.10 builds likely split further | after the corpus |
-| NPatch (exe patch) | four lines: VK 1.00/SE (2007-08), VK AE, NPExt (2011), NPSE 2.0 (active, 2026) | one per line so far; NPSE 2.0 likely splits (tag renames, unconfirmed) | after the corpus |
+| RockPatch (exe patch, 2005-07) | 1.00 to 1.10 #0036 (2007-06); CE is internally 1.09 (builds 0030-0055, 2007), CE74 a branch; releases checked from the installers' own help | 8 from the help files: RP-1 1.00-1.04c; RP-2 1.05-1.05c (Spyplane renamed SpyPlane); RP-3 1.06; RP-4 1.07-1.07b ([SpecialColors] removed); RP-5 1.08 (InfDeath lists removed, Dom* keys renamed); RP-6 1.08 SE; RP-7 CE + CE74 (32 renames); RP-8 1.10 (FourthPowerPlant, SovietAdvancedPower dropped) | after the corpus |
+| NPatch (exe patch) | VK's 1.00 (2007-07), SE #0020-#0022 (2007-09 to 2008-01), AE #0011 (2008-01); NPExt (2011) and NPSE 2.0 (active) are later lines VK's files never mention | VK: NP-1 1.00, NP-2 SE ([MenuColors] deprecated), NP-3 AE (Fourth* keys move to side sections); NPExt, NPSE 2.0: need their manuals | after the corpus |
 | Ares (incl. Antares) | 25: 0.1 (2010) to 3.0p1 (2022) | 12 strict, A1 0.1 to A12 3.0-3.0p1 (11 without the 0.3 parser change, 16 counting behavior-only changes); Antares = A12 with its own changes off by default | A12 (3.0p1): CnCNet's YR client ships it, most current mods target it |
 | Kratos | DP builds (~2022, no notes), Lite v0.1-v0.43 (2022-23), KratosPP v0.1-v0.2.4 (2024-26) | ~19 strict (renames in most releases); practical: Lite v0.43 and KratosPP v0.2.4 | KratosPP v0.2.4 |
 | YR aggressive stance | 2: 2025-01, v1.1 2025-02 | one (v1.1): a hotkey command, no INI tags | small, any time |
@@ -87,8 +87,11 @@ Phobos keys (lower bounds, from each documentation version): 340 at 0.3,
 Detection, beyond the launch settings:
 
 - RockPatch and NPatch change the executable itself and leave no `-i=`;
-  they are found by tag fingerprints, or by a table of the patched
-  executables' hashes (needs their installers: a download).
+  they are found by the executable's hash: their installers carry NSIS
+  VPatch data against the stock gamemd.exe 1.001, applied here by our own
+  applier (nothing downloaded was run, no patched file kept), giving 35
+  distinct hashes for RockPatch 1.02 to 1.10 #0036 and VK's NPatch builds
+  (`re/survey/rp-np-exe-hashes.tsv`). Otherwise by tag fingerprints.
 - Antares logs itself in `syringe.log` as "Applying Ares 3.0p1": only the
   DLL's name (`Antares.dll`, no `.inj`) tells it apart.
 - Phobos names its version in the game's `debug.log`, not in
@@ -193,12 +196,10 @@ Measure before building, so the work goes in order of use.
 ## Open decisions (the owner's)
 
 - Series granularity: Ares 11, 12 or 16; Kratos strict or the two
-  practical libraries; whether a map feature (RockPatch's high track
-  bridges) splits a series; whether NPExt and NPSE 2.0 belong to NPatch.
-- Downloads (each needs the owner's OK): Ares release archives (the 0.2
-  to 2.0 changelogs, `ares.mix` hashes), the Ares documentation's full
-  history, RockPatch and NPatch installers (help files, executable
-  hashes).
+  practical libraries; whether NPExt and NPSE 2.0 belong to NPatch.
+- Whether a value-range change (RockPatch's CellSpread and Sight caps)
+  splits a series, and whether keys the help calls deprecated still work
+  (black-box tests can tell).
 - The naming scheme for the libraries and their files.
 - Which extension and version comes first, after the survey.
 - Whether OpenYR's own new behavior (beyond the extensions) is ever added,
