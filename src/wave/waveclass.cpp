@@ -473,3 +473,128 @@ template int DynamicVectorClass<WaveClass *>::FindItemIndex(WaveClass * const &)
 template int VectorClass<WaveClass *>::GetItemIndex(WaveClass * const *) const;
 // gamemd 0x4E8710 VectorClass<WaveClass *>::GetItem(int) const
 template WaveClass * VectorClass<WaveClass *>::GetItem(int) const;
+
+#include <cstring>
+
+namespace {
+
+static_assert(sizeof(CoordStruct) == 12 && sizeof(Point2D) == 8 && sizeof(double) == 8);
+
+} // namespace
+
+void WaveClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	ObjectClass::Pack_Image(image);
+	Put32(image, 0xAC, IdOf(Target));
+	Put32(image, 0xB0, static_cast<unsigned>(Type));
+	std::memcpy(image + 0xB4, &LimboCoords, sizeof LimboCoords);
+	std::memcpy(image + 0xC0, &Pos0, sizeof Pos0);
+	std::memcpy(image + 0xCC, &WaveStartMiddle, sizeof WaveStartMiddle);
+	std::memcpy(image + 0xD4, &WaveEndMiddle, sizeof WaveEndMiddle);
+	std::memcpy(image + 0xDC, &WaveEndSide1, sizeof WaveEndSide1);
+	std::memcpy(image + 0xE4, &WaveEndSide2, sizeof WaveEndSide2);
+	std::memcpy(image + 0xEC, &WaveStartSide1, sizeof WaveStartSide1);
+	std::memcpy(image + 0xF4, &WaveStartSide2, sizeof WaveStartSide2);
+	std::memcpy(image + 0xFC, &WaveEndSide1Coord, sizeof WaveEndSide1Coord);
+	std::memcpy(image + 0x108, &WaveEndSide2Coord, sizeof WaveEndSide2Coord);
+	std::memcpy(image + 0x114, &WaveStartSide1Coord, sizeof WaveStartSide1Coord);
+	std::memcpy(image + 0x120, &WaveStartSide2Coord, sizeof WaveStartSide2Coord);
+	image[0x12C] = IsTraveling ? 1 : 0;
+	image[0x12D] = ShouldEnd ? 1 : 0;
+	image[0x12E] = field_12E;
+	image[0x12F] = field_12F;
+	Put32(image, 0x130, static_cast<unsigned>(WaveEC));
+	Put32(image, 0x134, static_cast<unsigned>(WaveCount));
+	std::memcpy(image + 0x138, &MatrixScale1, sizeof MatrixScale1);
+	std::memcpy(image + 0x140, &MatrixScale2, sizeof MatrixScale2);
+	Put32(image, 0x148, static_cast<unsigned>(PointData_Counter));
+	Put32(image, 0x14C, IdOf(PointData_Pointer));
+	std::memcpy(image + 0x150, SonicPoints, sizeof SonicPoints);
+	std::memcpy(image + 0x180, MagPoints, sizeof MagPoints);
+	Put32(image, 0x1A0, static_cast<unsigned>(PointData2_X));
+	Put32(image, 0x1A4, static_cast<unsigned>(PointData2_Y));
+	Put32(image, 0x1A8, IdOf(PointData2_Pointer));
+	for (int i = 0; i < 8; ++i) {
+		Put32(image, 0x1AC + 4 * i, static_cast<unsigned>(PitchData[i]));
+	}
+	Put32(image, 0x1CC, static_cast<unsigned>(FacingIndex));
+	Put32(image, 0x1D0, static_cast<unsigned>(LaserEC));
+	Put32(image, 0x1D4, IdOf(Owner));
+	Put16(image, 0x1D8, Facing.DesiredFacing.Raw);
+	Put16(image, 0x1DA, Facing.DesiredFacing.Padding);
+	Put16(image, 0x1DC, Facing.StartFacing.Raw);
+	Put16(image, 0x1DE, Facing.StartFacing.Padding);
+	Put32(image, 0x1E0, static_cast<unsigned>(Facing.RotationTimer.StartTime));
+	Put32(image, 0x1E4, static_cast<unsigned>(Facing.RotationTimer.Clock));
+	Put32(image, 0x1E8, static_cast<unsigned>(Facing.RotationTimer.TimeLeft));
+	Put16(image, 0x1EC, Facing.ROT.Raw);
+	Put16(image, 0x1EE, Facing.ROT.Padding);
+	// The cell list's words (its vtable at +0x1F0 stays zero); Load makes
+	// the list anew, so they are never read back.
+	Put32(image, 0x1F4, IdOf(Cells.Items));
+	Put32(image, 0x1F8, static_cast<unsigned>(Cells.Capacity));
+	image[0x1FC] = Cells.IsInitialized ? 1 : 0;
+	image[0x1FD] = Cells.IsAllocated ? 1 : 0;
+	Put32(image, 0x200, static_cast<unsigned>(Cells.Count));
+	Put32(image, 0x204, static_cast<unsigned>(Cells.CapacityIncrement));
+	for (int i = 0; i < 14; ++i) {
+		Put32(image, 0x208 + 4 * i, static_cast<unsigned>(ColorData[i]));
+	}
+}
+
+void WaveClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	ObjectClass::Unpack_Image(image);
+	Target = FromId<AbstractClass>(Get32(image, 0xAC)); // swizzled by Load
+	Type = static_cast<WaveType>(static_cast<int>(Get32(image, 0xB0)));
+	std::memcpy(&LimboCoords, image + 0xB4, sizeof LimboCoords);
+	std::memcpy(&Pos0, image + 0xC0, sizeof Pos0);
+	std::memcpy(&WaveStartMiddle, image + 0xCC, sizeof WaveStartMiddle);
+	std::memcpy(&WaveEndMiddle, image + 0xD4, sizeof WaveEndMiddle);
+	std::memcpy(&WaveEndSide1, image + 0xDC, sizeof WaveEndSide1);
+	std::memcpy(&WaveEndSide2, image + 0xE4, sizeof WaveEndSide2);
+	std::memcpy(&WaveStartSide1, image + 0xEC, sizeof WaveStartSide1);
+	std::memcpy(&WaveStartSide2, image + 0xF4, sizeof WaveStartSide2);
+	std::memcpy(&WaveEndSide1Coord, image + 0xFC, sizeof WaveEndSide1Coord);
+	std::memcpy(&WaveEndSide2Coord, image + 0x108, sizeof WaveEndSide2Coord);
+	std::memcpy(&WaveStartSide1Coord, image + 0x114, sizeof WaveStartSide1Coord);
+	std::memcpy(&WaveStartSide2Coord, image + 0x120, sizeof WaveStartSide2Coord);
+	IsTraveling = image[0x12C] != 0;
+	ShouldEnd = image[0x12D] != 0;
+	field_12E = image[0x12E];
+	field_12F = image[0x12F];
+	WaveEC = static_cast<int>(Get32(image, 0x130));
+	WaveCount = static_cast<int>(Get32(image, 0x134));
+	std::memcpy(&MatrixScale1, image + 0x138, sizeof MatrixScale1);
+	std::memcpy(&MatrixScale2, image + 0x140, sizeof MatrixScale2);
+	PointData_Counter = static_cast<int>(Get32(image, 0x148));
+	// PointData_Pointer (+0x14C) and PointData2_Pointer (+0x1A8): cleared
+	// by Load, the first set again to SonicPoints or MagPoints.
+	std::memcpy(SonicPoints, image + 0x150, sizeof SonicPoints);
+	std::memcpy(MagPoints, image + 0x180, sizeof MagPoints);
+	PointData2_X = static_cast<int>(Get32(image, 0x1A0));
+	PointData2_Y = static_cast<int>(Get32(image, 0x1A4));
+	for (int i = 0; i < 8; ++i) {
+		PitchData[i] = static_cast<int>(Get32(image, 0x1AC + 4 * i));
+	}
+	FacingIndex = static_cast<int>(Get32(image, 0x1CC));
+	LaserEC = static_cast<int>(Get32(image, 0x1D0));
+	Owner = FromId<TechnoClass>(Get32(image, 0x1D4)); // swizzled by Load
+	// The facing: Load makes it again over the image, keeping the timer's
+	// clock word.
+	Facing.DesiredFacing.Raw = static_cast<unsigned short>(Get16(image, 0x1D8));
+	Facing.DesiredFacing.Padding = static_cast<unsigned short>(Get16(image, 0x1DA));
+	Facing.StartFacing.Raw = static_cast<unsigned short>(Get16(image, 0x1DC));
+	Facing.StartFacing.Padding = static_cast<unsigned short>(Get16(image, 0x1DE));
+	Facing.RotationTimer.StartTime = static_cast<int>(Get32(image, 0x1E0));
+	Facing.RotationTimer.Clock = static_cast<int>(Get32(image, 0x1E4));
+	Facing.RotationTimer.TimeLeft = static_cast<int>(Get32(image, 0x1E8));
+	Facing.ROT.Raw = static_cast<unsigned short>(Get16(image, 0x1EC));
+	Facing.ROT.Padding = static_cast<unsigned short>(Get16(image, 0x1EE));
+	// Cells (+0x1F0 .. +0x207): made anew by Load.
+	for (int i = 0; i < 14; ++i) {
+		ColorData[i] = static_cast<int>(Get32(image, 0x208 + 4 * i));
+	}
+}

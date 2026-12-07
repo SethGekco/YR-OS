@@ -114,6 +114,16 @@ public:
 	// scenario's theater (LoadArt). Otherwise 0.
 	long Load(IStream * stream) override;
 
+	// Not game functions: TechnoTypeClass's image and the building's own
+	// fields at their offsets (see AbstractClass::Pack_Image). Unpack_Image
+	// takes the values back and the pointers Load swizzles as ids
+	// (ToOverlay, FreeUnit, the three secret productions); the foundation
+	// lists, ToTile and the shapes, which Load points, clears, drops or
+	// fetches again, are left as they are, and of DockingOffsets only the
+	// words are written (its offsets travel after the image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// The no-init constructor's body (YRpp's noinit_t), run in place by
 	// Load: TechnoTypeClass's (0x711840), Buildup cleared, DockingOffsets
 	// made again empty (its block dropped, not freed), then the four

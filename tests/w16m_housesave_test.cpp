@@ -123,6 +123,7 @@ HouseClass & Filled()
 	house.Allies = 0x8001u;
 	house.ThreatPosedEstimates[2][3] = 0xABCDEF01u;
 	std::strcpy(house.PlainName, "Americans");
+	std::strcpy(house.UINameString, "Name:W16M");
 	house.UIName[0] = 0x0041;
 	house.UIName[1] = 0x00E9;
 	house.PredictionEnemyAir = 0.5f;
@@ -175,6 +176,7 @@ void TestImage()
 		&& Word(image, 0x5774) == IdOf(&house) && Word(image, 0x5764) == 0 && Word(image, 0x5770) == 11);
 	Check("image: allies, threat", Word(image, 0x5788) == 0x8001u && Word(image, 0x57E4 + 4 * (2 * 130 + 3)) == 0xABCDEF01u);
 	Check("image: the names", std::memcmp(image.data() + 0x15FF4, "Americans", 10) == 0
+		&& std::memcmp(image.data() + 0x16009, "Name:W16M", 10) == 0
 		&& Half(image, 0x1602A) == 0x41 && Half(image, 0x1602C) == 0xE9);
 	Check("image: the vectors' headers", Word(image, 0x254) == 0 && Word(image, 0x258) == IdOf(house.Supers.Items)
 		&& Word(image, 0x264) == 2 && Word(image, 0x268) == 10 && Word(image, 0x78) == 3);
@@ -191,6 +193,7 @@ void TestImage()
 		&& copy.ZoneInfos[4].Infantry == 12 && copy.OwnedUnitTypes.Total == 21 && copy.Color.B == 30
 		&& copy.Base.PercentBuilt == 64 && copy.Base.Center.Y == 60 && IdOf(copy.Base.Owner) == IdOf(&house)
 		&& copy.ThreatPosedEstimates[2][3] == 0xABCDEF01u && std::strcmp(copy.PlainName, "Americans") == 0
+		&& std::strcmp(copy.UINameString, "Name:W16M") == 0
 		&& copy.UIName[1] == 0xE9 && copy.PredictionEnemyAir == 0.5f && copy.TotalOwnedAircraftCost == 1200);
 	Check("unpack: the vectors keep their own", copy.Supers.Count == 0 && copy.Buildings.Count == 0);
 	std::vector<unsigned char> again(0x160B8, 0);

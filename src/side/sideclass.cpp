@@ -162,3 +162,27 @@ long SideClass::GetClassID(ClassID * id) const
 	*id = ClassID{0xC53DD372u, 0x151E, 0x11D2, {0x81, 0x75, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 	return 0;
 }
+
+#include "trigger/triggerimage.h"
+
+void SideClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Pack_Image(image);
+	// The house list's words (its vtable at +0x98 stays zero).
+	Put32(image, 0x9C, IdOf(HouseTypes.Items));
+	Put32(image, 0xA0, static_cast<unsigned>(HouseTypes.Capacity));
+	image[0xA4] = HouseTypes.IsInitialized ? 1 : 0;
+	image[0xA5] = HouseTypes.IsAllocated ? 1 : 0;
+	Put32(image, 0xA8, static_cast<unsigned>(HouseTypes.Count));
+	Put32(image, 0xAC, static_cast<unsigned>(HouseTypes.CapacityIncrement));
+	Put32(image, 0xB0, static_cast<unsigned>(unknown_B0));
+}
+
+void SideClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Unpack_Image(image);
+	// HouseTypes (+0x98 .. +0xAF): made anew by Load.
+	unknown_B0 = static_cast<int>(Get32(image, 0xB0));
+}

@@ -244,3 +244,39 @@ long AircraftTypeClass::Load(IStream * stream)
 	LoadTheaterImage(); // 0x5F9070
 	return 0;
 }
+
+#include "trigger/triggerimage.h"
+
+void AircraftTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	TechnoTypeClass::Pack_Image(image);
+	Put32(image, 0xDF8, static_cast<unsigned>(ArrayIndex));
+	image[0xDFC] = Carryall ? 1 : 0;
+	Put32(image, 0xE00, IdOf(Trailer));
+	Put32(image, 0xE04, static_cast<unsigned>(SpawnDelay));
+	image[0xE08] = Rotors ? 1 : 0;
+	image[0xE09] = CustomRotor ? 1 : 0;
+	image[0xE0A] = Landable ? 1 : 0;
+	image[0xE0B] = FlyBy ? 1 : 0;
+	image[0xE0C] = FlyBack ? 1 : 0;
+	image[0xE0D] = AirportBound ? 1 : 0;
+	image[0xE0E] = Fighter ? 1 : 0;
+}
+
+void AircraftTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	TechnoTypeClass::Unpack_Image(image);
+	ArrayIndex = static_cast<int>(Get32(image, 0xDF8));
+	Carryall = image[0xDFC] != 0;
+	Trailer = FromId<AnimTypeClass>(Get32(image, 0xE00)); // swizzled by Load
+	SpawnDelay = static_cast<int>(Get32(image, 0xE04));
+	Rotors = image[0xE08] != 0;
+	CustomRotor = image[0xE09] != 0;
+	Landable = image[0xE0A] != 0;
+	FlyBy = image[0xE0B] != 0;
+	FlyBack = image[0xE0C] != 0;
+	AirportBound = image[0xE0D] != 0;
+	Fighter = image[0xE0E] != 0;
+}

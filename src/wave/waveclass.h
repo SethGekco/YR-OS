@@ -162,6 +162,14 @@ public:
 	// failed write ends the saving.
 	long Save(IStream * stream, int clearDirty) override;
 
+	// Not game functions: ObjectClass's image and the wave's own fields at
+	// their offsets (see AbstractClass::Pack_Image). Target and Owner
+	// travel as their ids, which Load swizzles; the two point pointers,
+	// which Load clears and sets again, are left as they are; of Cells only
+	// the vector's words are written (its cells travel after the image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Slot 10 (+0x28): ObjectClass's handling, then a dead owner or target
 	// is forgotten.
 	void PointerExpired(AbstractClass * object, bool removed) override;

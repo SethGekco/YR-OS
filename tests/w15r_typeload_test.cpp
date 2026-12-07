@@ -449,10 +449,11 @@ void TestTechnoTypes()
 	// Aircraft types: Trailer to the swizzle manager after the part's.
 	AircraftTypeClass * const plane = GameNew<AircraftTypeClass>("W15RLAIR");
 	EmptyLists(*plane);
+	plane->Trailer = Fake<AnimTypeClass>(0x8000); // in the image as its id (wave 32a)
 	Tape planeTape;
 	plane->Save(&planeTape, 0);
+	plane->Trailer = nullptr;
 	AircraftTypeClass * const flown = GameNew<AircraftTypeClass>();
-	flown->Trailer = Fake<AnimTypeClass>(0x8000);
 	from = SwizzleManagerClass::Instance.Swizzles_Old.Count;
 	Check("aircraft load: 0", flown->Load(&planeTape) == 0);
 	Check("aircraft load: Trailer last", !Requests(from).empty() && Requests(from).back() == 0x8000
@@ -467,11 +468,12 @@ void TestTechnoTypes()
 	soldier->DeathAnims.Clear();
 	soldier->DeathAnims.AddItem(Fake<AnimTypeClass>(0x9000));
 	soldier->Sequence->Sequences[2].CountFrames = 15;
+	soldier->EliteOccupyWeapon.WeaponType = Fake<WeaponTypeClass>(0x9100); // in the image as its id (wave 32a)
 	Tape soldierTape;
 	soldier->Save(&soldierTape, 0);
+	soldier->EliteOccupyWeapon.WeaponType = nullptr;
 	InfantryTypeClass * const trooper = GameNew<InfantryTypeClass>();
 	trooper->Sequence = new SequenceStruct{}; // freed by the load
-	trooper->EliteOccupyWeapon.WeaponType = Fake<WeaponTypeClass>(0x9100);
 	from = SwizzleManagerClass::Instance.Swizzles_Old.Count;
 	Check("infantry load: 0", trooper->Load(&soldierTape) == 0);
 	Check("infantry load: lists", trooper->VoiceComment.Count == 1 && trooper->VoiceComment.Items[0] == 3

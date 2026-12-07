@@ -405,3 +405,118 @@ long InfantryTypeClass::Load(IStream * stream)
 	swizzle.Swizzle(reinterpret_cast<void **>(&EliteOccupyWeapon.WeaponType)); // +0xE20
 	return result;
 }
+
+#include "trigger/triggerimage.h"
+
+#include <cstring>
+
+namespace {
+
+// One occupy weapon, 0x1C bytes: the weapon's id, the FLH, the barrel
+// length and thickness, TurretLocked (then three bytes of padding).
+void PackOccupyWeapon(unsigned char * image, int at, WeaponStruct const & weapon)
+{
+	using namespace TriggerImage;
+	static_assert(sizeof(CoordStruct) == 12);
+	Put32(image, at, IdOf(weapon.WeaponType));
+	std::memcpy(image + at + 0x04, &weapon.FLH, sizeof weapon.FLH);
+	Put32(image, at + 0x10, static_cast<unsigned>(weapon.BarrelLength));
+	Put32(image, at + 0x14, static_cast<unsigned>(weapon.BarrelThickness));
+	image[at + 0x18] = weapon.TurretLocked ? 1 : 0;
+}
+
+void UnpackOccupyWeapon(unsigned char const * image, int at, WeaponStruct & weapon)
+{
+	using namespace TriggerImage;
+	weapon.WeaponType = FromId<WeaponTypeClass>(Get32(image, at)); // swizzled by Load
+	std::memcpy(&weapon.FLH, image + at + 0x04, sizeof weapon.FLH);
+	weapon.BarrelLength = static_cast<int>(Get32(image, at + 0x10));
+	weapon.BarrelThickness = static_cast<int>(Get32(image, at + 0x14));
+	weapon.TurretLocked = image[at + 0x18] != 0;
+}
+
+// A list's vector words (its vtable stays zero; the TypeList's word after
+// the vector, +0x18, is not declared and stays zero too). Load makes the
+// list anew, so they are never read back.
+template<class T>
+void PackListWords(unsigned char * image, int at, DynamicVectorClass<T> const & list)
+{
+	using namespace TriggerImage;
+	Put32(image, at + 0x04, IdOf(list.Items));
+	Put32(image, at + 0x08, static_cast<unsigned>(list.Capacity));
+	image[at + 0x0C] = list.IsInitialized ? 1 : 0;
+	image[at + 0x0D] = list.IsAllocated ? 1 : 0;
+	Put32(image, at + 0x10, static_cast<unsigned>(list.Count));
+	Put32(image, at + 0x14, static_cast<unsigned>(list.CapacityIncrement));
+}
+
+// The 16 flags from +0xEBC (Fearless) to +0xECB (JumpJetTurn).
+constexpr bool InfantryTypeClass::* FlagsEBC[16] = {&InfantryTypeClass::Fearless, &InfantryTypeClass::Crawls,
+	&InfantryTypeClass::Infiltrate, &InfantryTypeClass::Fraidycat, &InfantryTypeClass::TiberiumProof,
+	&InfantryTypeClass::Civilian, &InfantryTypeClass::C4, &InfantryTypeClass::Engineer, &InfantryTypeClass::Agent,
+	&InfantryTypeClass::Thief, &InfantryTypeClass::VehicleThief, &InfantryTypeClass::Doggie,
+	&InfantryTypeClass::Deployer, &InfantryTypeClass::DeployedCrushable, &InfantryTypeClass::UseOwnName,
+	&InfantryTypeClass::JumpJetTurn};
+
+} // namespace
+
+void InfantryTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	TechnoTypeClass::Pack_Image(image);
+	Put32(image, 0xDF8, static_cast<unsigned>(ArrayIndex));
+	Put32(image, 0xDFC, static_cast<unsigned>(Pip));
+	Put32(image, 0xE00, static_cast<unsigned>(OccupyPip));
+	PackOccupyWeapon(image, 0xE04, OccupyWeapon);
+	PackOccupyWeapon(image, 0xE20, EliteOccupyWeapon);
+	Put32(image, 0xE3C, IdOf(Sequence));
+	Put32(image, 0xE40, static_cast<unsigned>(FireUp));
+	Put32(image, 0xE44, static_cast<unsigned>(FireProne));
+	Put32(image, 0xE48, static_cast<unsigned>(SecondaryFire));
+	Put32(image, 0xE4C, static_cast<unsigned>(SecondaryProne));
+	PackListWords(image, 0xE50, DeadBodies);
+	PackListWords(image, 0xE6C, DeathAnims);
+	PackListWords(image, 0xE88, VoiceComment);
+	Put32(image, 0xEA4, static_cast<unsigned>(EnterWaterSound));
+	Put32(image, 0xEA8, static_cast<unsigned>(LeaveWaterSound));
+	image[0xEAC] = Cyborg ? 1 : 0;
+	image[0xEAD] = NotHuman ? 1 : 0;
+	image[0xEAE] = Ivan ? 1 : 0;
+	Put32(image, 0xEB0, static_cast<unsigned>(DirectionDistance));
+	image[0xEB4] = Occupier ? 1 : 0;
+	image[0xEB5] = Assaulter ? 1 : 0;
+	Put32(image, 0xEB8, static_cast<unsigned>(HarvestRate));
+	for (int i = 0; i < 16; ++i) {
+		image[0xEBC + i] = this->*FlagsEBC[i] ? 1 : 0;
+	}
+}
+
+void InfantryTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	TechnoTypeClass::Unpack_Image(image);
+	ArrayIndex = static_cast<int>(Get32(image, 0xDF8));
+	Pip = static_cast<int>(Get32(image, 0xDFC));
+	OccupyPip = static_cast<int>(Get32(image, 0xE00));
+	UnpackOccupyWeapon(image, 0xE04, OccupyWeapon);
+	UnpackOccupyWeapon(image, 0xE20, EliteOccupyWeapon);
+	// Sequence (+0xE3C): freed before and read anew by Load.
+	FireUp = static_cast<int>(Get32(image, 0xE40));
+	FireProne = static_cast<int>(Get32(image, 0xE44));
+	SecondaryFire = static_cast<int>(Get32(image, 0xE48));
+	SecondaryProne = static_cast<int>(Get32(image, 0xE4C));
+	// DeadBodies, DeathAnims and VoiceComment (+0xE50 .. +0xEA3): made
+	// anew by Load.
+	EnterWaterSound = static_cast<int>(Get32(image, 0xEA4));
+	LeaveWaterSound = static_cast<int>(Get32(image, 0xEA8));
+	Cyborg = image[0xEAC] != 0;
+	NotHuman = image[0xEAD] != 0;
+	Ivan = image[0xEAE] != 0;
+	DirectionDistance = static_cast<int>(Get32(image, 0xEB0));
+	Occupier = image[0xEB4] != 0;
+	Assaulter = image[0xEB5] != 0;
+	HarvestRate = static_cast<int>(Get32(image, 0xEB8));
+	for (int i = 0; i < 16; ++i) {
+		this->*FlagsEBC[i] = image[0xEBC + i] != 0;
+	}
+}

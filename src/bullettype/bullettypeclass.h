@@ -97,6 +97,13 @@ public:
 	// is 0.
 	long Save(IStream * stream, int clearDirty) override;
 
+	// Not game functions: ObjectTypeClass's image and the projectile's own
+	// fields at their offsets (see AbstractClass::Pack_Image); Trailer,
+	// AirburstWeapon and ShrapnelWeapon travel as their ids, which Load
+	// swizzles.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Slot 13 (+0x34): AbstractTypeClass's part (not ObjectTypeClass's),
 	// then Airburst, Shadow, Arcing, Dropping, Level, Inviso, Proximity,
 	// Ranged, NoRotate, Inaccurate, FlakScatter, AA, AG, Degenerates,

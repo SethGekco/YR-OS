@@ -512,8 +512,21 @@ void TestLoad()
 	saver.DockingOffsets.SetCapacity(2);
 	saver.DockingOffsets.Items[0] = CoordStruct{1, 2, 3};
 	saver.DockingOffsets.Items[1] = CoordStruct{-4, 5, -6};
+	// Fields the image carries (wave 32a): the shape, and the pointers as
+	// their ids.
+	saver.Shape = Foundation::_3x3Refinery;
+	saver.ToOverlay = Fake<OverlayTypeClass>(0x5100);
+	saver.FreeUnit = Fake<UnitTypeClass>(0x5104);
+	saver.SecretInfantry = Fake<InfantryTypeClass>(0x5108);
+	saver.SecretUnit = Fake<UnitTypeClass>(0x510C);
+	saver.SecretBuilding = Fake<BuildingTypeClass>(0x5110);
 	Tape tape;
 	Check("save: 0", saver.Save(&tape, 0) == 0);
+	saver.ToOverlay = nullptr;
+	saver.FreeUnit = nullptr;
+	saver.SecretInfantry = nullptr;
+	saver.SecretUnit = nullptr;
+	saver.SecretBuilding = nullptr;
 
 	ClearSwizzles();
 	BuildingTypeClass * const loader = new BuildingTypeClass();
@@ -521,14 +534,7 @@ void TestLoad()
 	loader->Buildup = static_cast<SHPStruct *>(::operator new(4)); // freed first
 	loader->BibShape = static_cast<SHPStruct *>(::operator new(4));
 	loader->BibShapeLoaded = true;
-	loader->Shape = Foundation::_3x3Refinery;
 	loader->ToTile = Fake<IsometricTileTypeClass>(0x77);
-	// The fields the image would carry: their saved ids.
-	loader->ToOverlay = Fake<OverlayTypeClass>(0x5100);
-	loader->FreeUnit = Fake<UnitTypeClass>(0x5104);
-	loader->SecretInfantry = Fake<InfantryTypeClass>(0x5108);
-	loader->SecretUnit = Fake<UnitTypeClass>(0x510C);
-	loader->SecretBuilding = Fake<BuildingTypeClass>(0x5110);
 	Check("load: 0", loader->Load(&tape) == 0);
 	int const reads = tape.Reads;
 	Check("load: the docks", loader->DockingOffsets.Capacity == 2 && loader->DockingOffsets.Items[0].X == 1

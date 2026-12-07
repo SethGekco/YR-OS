@@ -228,13 +228,14 @@ void TestLoad()
 	BulletTypeClass & type = *new BulletTypeClass("w14vLoaded");
 	std::strcpy(type.ImageFile, "w14vshell");
 	type.Strength = 77;
+	// The three pointers travel in the image as their ids (wave 32a).
+	type.Trailer = Fake<AnimTypeClass>(0x1000);
+	type.AirburstWeapon = Fake<WeaponTypeClass>(0x2000);
+	type.ShrapnelWeapon = Fake<WeaponTypeClass>(0x3000);
 	ByteStream stream;
 	CheckIs("load: saved first", type.Save(&stream, 1), 0);
 	type.Strength = 5;
 	std::strcpy(type.ImageFile, "w14vother");
-	type.Trailer = Fake<AnimTypeClass>(0x1000);
-	type.AirburstWeapon = Fake<WeaponTypeClass>(0x2000);
-	type.ShrapnelWeapon = Fake<WeaponTypeClass>(0x3000);
 	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance;
 	swizzle.Swizzles_Old.Clear();
 	swizzle.Swizzles_New.Clear();
@@ -268,9 +269,10 @@ void TestLoad()
 	swizzle.Swizzles_Old.Clear();
 	swizzle.Swizzles_New.Clear();
 
-	// Null pointers ask for nothing.
-	stream.Position = 0;
-	CheckIs("load: none to swizzle, 0", type.Load(&stream), 0);
+	// Null pointers ask for nothing: the type saved again with them.
+	ByteStream nulls;
+	CheckIs("load: saved with null pointers", type.Save(&nulls, 1), 0);
+	CheckIs("load: none to swizzle, 0", type.Load(&nulls), 0);
 	CheckIs("load: no requests", swizzle.Swizzles_Old.Count, 0);
 	swizzle.Swizzles_New.Clear();
 	MixFileClass::CacheRoot = savedRoot;

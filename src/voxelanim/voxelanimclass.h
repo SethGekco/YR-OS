@@ -90,9 +90,16 @@ public:
 	long Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
-	// nothing else. (No class of the chain packs fields of its own yet:
-	// MERGE.)
+	// nothing else.
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Not game functions: ObjectClass's image and the animation's own
+	// fields at their offsets (see AbstractClass::Pack_Image). The type,
+	// the attached system and the owner travel as their ids, which Load
+	// swizzles; of each sound handle, which Load makes again over the
+	// image, only the last word (Unused, which it keeps) is taken back.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 11 (+0x2C). 0x74AB20: mov eax, 0x29.
 	// gamemd 0x74AB20 VoxelAnimClass::WhatAmI() const

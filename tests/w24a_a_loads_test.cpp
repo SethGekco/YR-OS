@@ -111,20 +111,27 @@ void TestVoxelAnimLoad()
 {
 	Drop_Requests();
 	TestPiece saved;
+	// The image carries the three pointers as their ids and each sound
+	// handle's last word (wave 32a).
+	saved.Type = Fake<VoxelAnimTypeClass>(0x6100);
+	saved.AttachedSystem = Fake<ParticleSystemClass>(0x6200);
+	saved.OwnerHouse = Fake<HouseClass>(0x6300);
+	saved.Audio3.Unused = 11;
+	saved.Audio4.Unused = 12;
 	ByteStream stream;
 	Check("voxel anim: saved", saved.Save(&stream, 1) == 0 && !stream.Bytes.empty());
+	saved.Type = nullptr;
+	saved.AttachedSystem = nullptr;
+	saved.OwnerHouse = nullptr;
 
 	TestPiece back;
-	back.Type = Fake<VoxelAnimTypeClass>(0x6100);
-	back.AttachedSystem = Fake<ParticleSystemClass>(0x6200);
-	back.OwnerHouse = Fake<HouseClass>(0x6300);
 	back.Audio3.Stamp = 7;
-	back.Audio3.Unused = 11;
+	back.Audio3.Unused = 5;
 	back.Audio4.Stamp = 8;
 	back.Audio4.AudioIndex = nullptr;
-	back.Audio4.Unused = 12;
+	back.Audio4.Unused = 6;
 	Check("voxel anim: loaded, 0", back.Load(&stream) == 0);
-	Check("voxel anim: the sound handles made again, the last word kept", back.Audio3.Event == nullptr
+	Check("voxel anim: the sound handles made again, the image's last word kept", back.Audio3.Event == nullptr
 		&& back.Audio3.Stamp == 0 && back.Audio3.EventType == nullptr && back.Audio3.Unused == 11
 		&& back.Audio4.Stamp == 0 && back.Audio4.AudioIndex == back.Audio3.AudioIndex && back.Audio4.Unused == 12);
 	std::vector<unsigned> const ids = Requests();
@@ -152,20 +159,25 @@ void TestWaveLoad()
 	WaveClass saved;
 	saved.Cells.AddItem(Fake<CellClass>(0x7100));
 	saved.Cells.AddItem(Fake<CellClass>(0x7200));
+	// The image carries the kind, the facing and the two pointers as their
+	// ids (wave 32a).
+	saved.Type = WaveType::Magnetron;
+	saved.Target = Fake<AbstractClass>(0x6400);
+	saved.Owner = Fake<TechnoClass>(0x6500);
+	saved.Facing.DesiredFacing.Raw = 0x4000;
+	saved.Facing.ROT.Raw = 0x0500;
+	saved.Facing.RotationTimer.Clock = 77;
 	ByteStream stream;
 	saved.Save(&stream, 1);
 	saved.Cells.Clear();
+	saved.Target = nullptr;
+	saved.Owner = nullptr;
 	std::size_t const image = stream.Bytes.size() - 12; // the count and two ids at the end
 	Check("wave: saved, the cells at the end", stream.Bytes.size() > 12);
 
 	WaveClass back;
-	back.Type = WaveType::Magnetron;
-	back.Target = Fake<AbstractClass>(0x6400);
-	back.Owner = Fake<TechnoClass>(0x6500);
 	back.PointData2_Pointer = Fake<PolygonSpan>(0x10);
-	back.Facing.DesiredFacing.Raw = 0x4000;
-	back.Facing.ROT.Raw = 0x0500;
-	back.Facing.RotationTimer.Clock = 77;
+	back.Facing.RotationTimer.Clock = 3;
 	back.Cells.AddItem(Fake<CellClass>(0x7300));
 	Check("wave: loaded, the last read's answer", back.Load(&stream) == 0);
 	Check("wave: the magnetron's points", back.PointData_Pointer == back.MagPoints && back.PointData2_Pointer == nullptr);
@@ -178,14 +190,17 @@ void TestWaveLoad()
 	Drop_Requests();
 	SwizzleManagerClass::Instance.Reset();
 
-	// A sonic wave whose first cell read fails: the answer at once, the
-	// cells read so far kept (none), their swizzles not asked.
+	// A wave whose first cell read fails: the answer at once (the image's
+	// magnetron over the sonic kind, its points set), the cells read so
+	// far kept (none), their swizzles not asked: only the target's and
+	// the owner's.
 	WaveClass cut;
 	stream.Position = 0;
 	stream.FailFrom = image + 4;
 	cut.Type = WaveType::Sonic;
 	Check("wave: a failed cell read, its answer", static_cast<unsigned>(cut.Load(&stream)) == 0x80004005u
-		&& cut.PointData_Pointer == cut.SonicPoints && cut.Cells.Count == 0 && Requests().empty());
+		&& cut.PointData_Pointer == cut.MagPoints && cut.Cells.Count == 0 && Requests().size() == 2);
+	Drop_Requests();
 	// The count's read failing: the same.
 	stream.Position = 0;
 	stream.FailFrom = image;

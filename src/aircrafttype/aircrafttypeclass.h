@@ -63,6 +63,12 @@ public:
 	// manager, the voxel and the image loaded. 0.
 	long Load(IStream * stream) override;
 
+	// Not game functions: TechnoTypeClass's image and the aircraft's own
+	// fields at their offsets (see AbstractClass::Pack_Image); Trailer
+	// travels as its id, which Load swizzles.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Slot 25 (+0x64): TechnoTypeClass's part (false when it fails; the
 	// reader's current section forgotten first), then Landable,
 	// AirportBound, Fighter and Carryall of the type's section, Rotors,

@@ -380,3 +380,79 @@ template int DynamicVectorClass<BulletTypeClass *>::FindItemIndex(BulletTypeClas
 template int VectorClass<BulletTypeClass *>::GetItemIndex(BulletTypeClass * const *) const;
 // gamemd 0x4E8FB0 VectorClass<BulletTypeClass *>::GetItem(int) const
 template BulletTypeClass * VectorClass<BulletTypeClass *>::GetItem(int) const;
+
+#include "trigger/triggerimage.h"
+
+#include <cstring>
+
+namespace {
+
+// The 22 flags from +0x294 (Airburst) to +0x2A9 (FirersPalette).
+constexpr bool BulletTypeClass::* Flags294[22] = {&BulletTypeClass::Airburst, &BulletTypeClass::Floater,
+	&BulletTypeClass::SubjectToCliffs, &BulletTypeClass::SubjectToElevation, &BulletTypeClass::SubjectToWalls,
+	&BulletTypeClass::VeryHigh, &BulletTypeClass::Shadow, &BulletTypeClass::Arcing, &BulletTypeClass::Dropping,
+	&BulletTypeClass::Level, &BulletTypeClass::Inviso, &BulletTypeClass::Proximity, &BulletTypeClass::Ranged,
+	&BulletTypeClass::NoRotate, &BulletTypeClass::Inaccurate, &BulletTypeClass::FlakScatter, &BulletTypeClass::AA,
+	&BulletTypeClass::AG, &BulletTypeClass::Degenerates, &BulletTypeClass::Bouncy, &BulletTypeClass::AnimPalette,
+	&BulletTypeClass::FirersPalette};
+
+} // namespace
+
+void BulletTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	static_assert(sizeof(double) == 8);
+	ObjectTypeClass::Pack_Image(image);
+	for (int i = 0; i < 22; ++i) {
+		image[0x294 + i] = this->*Flags294[i] ? 1 : 0;
+	}
+	Put32(image, 0x2AC, static_cast<unsigned>(Cluster));
+	Put32(image, 0x2B0, IdOf(AirburstWeapon));
+	Put32(image, 0x2B4, IdOf(ShrapnelWeapon));
+	Put32(image, 0x2B8, static_cast<unsigned>(ShrapnelCount));
+	Put32(image, 0x2BC, static_cast<unsigned>(DetonationAltitude));
+	image[0x2C0] = Vertical ? 1 : 0;
+	std::memcpy(image + 0x2C8, &Elasticity, sizeof Elasticity);
+	Put32(image, 0x2D0, static_cast<unsigned>(Acceleration));
+	Put32(image, 0x2D4, static_cast<unsigned>(Color));
+	Put32(image, 0x2D8, IdOf(Trailer));
+	Put32(image, 0x2DC, static_cast<unsigned>(ROT));
+	Put32(image, 0x2E0, static_cast<unsigned>(CourseLockDuration));
+	Put32(image, 0x2E4, static_cast<unsigned>(SpawnDelay));
+	Put32(image, 0x2E8, static_cast<unsigned>(ScaledSpawnDelay));
+	image[0x2EC] = Scalable ? 1 : 0;
+	Put32(image, 0x2F0, static_cast<unsigned>(Arm));
+	image[0x2F4] = AnimLow;
+	image[0x2F5] = AnimHigh;
+	image[0x2F6] = AnimRate;
+	image[0x2F7] = Flat ? 1 : 0;
+}
+
+void BulletTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	ObjectTypeClass::Unpack_Image(image);
+	for (int i = 0; i < 22; ++i) {
+		this->*Flags294[i] = image[0x294 + i] != 0;
+	}
+	Cluster = static_cast<int>(Get32(image, 0x2AC));
+	AirburstWeapon = FromId<WeaponTypeClass>(Get32(image, 0x2B0)); // swizzled by Load
+	ShrapnelWeapon = FromId<WeaponTypeClass>(Get32(image, 0x2B4)); // swizzled by Load
+	ShrapnelCount = static_cast<int>(Get32(image, 0x2B8));
+	DetonationAltitude = static_cast<int>(Get32(image, 0x2BC));
+	Vertical = image[0x2C0] != 0;
+	std::memcpy(&Elasticity, image + 0x2C8, sizeof Elasticity);
+	Acceleration = static_cast<int>(Get32(image, 0x2D0));
+	Color = static_cast<int>(Get32(image, 0x2D4));
+	Trailer = FromId<AnimTypeClass>(Get32(image, 0x2D8)); // swizzled by Load
+	ROT = static_cast<int>(Get32(image, 0x2DC));
+	CourseLockDuration = static_cast<int>(Get32(image, 0x2E0));
+	SpawnDelay = static_cast<int>(Get32(image, 0x2E4));
+	ScaledSpawnDelay = static_cast<int>(Get32(image, 0x2E8));
+	Scalable = image[0x2EC] != 0;
+	Arm = static_cast<int>(Get32(image, 0x2F0));
+	AnimLow = image[0x2F4];
+	AnimHigh = image[0x2F5];
+	AnimRate = image[0x2F6];
+	Flat = image[0x2F7] != 0;
+}

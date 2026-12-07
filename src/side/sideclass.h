@@ -54,6 +54,13 @@ public:
 	// four bytes apiece. The writes are not checked; 0 (S_OK).
 	long Save(IStream * stream, int clearDirty) override;
 
+	// Not game functions: AbstractTypeClass's image, the house list's
+	// words (its indices travel after the image, and Load makes the list
+	// anew, so they are never read back) and the word at +0xB0 (see
+	// AbstractClass::Pack_Image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {C53DD372-151E-11D2-8175-006008055BB5}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;

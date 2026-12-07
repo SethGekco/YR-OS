@@ -86,6 +86,16 @@ public:
 	// at); the two occupy weapons' types to the swizzle manager. The
 	// TechnoTypeClass part's answer.
 	long Load(IStream * stream) override;
+
+	// Not game functions: TechnoTypeClass's image and the infantry's own
+	// fields at their offsets (see AbstractClass::Pack_Image). Unpack_Image
+	// takes the values back and the two occupy weapons' types as ids (Load
+	// swizzles them); Sequence, which Load reads anew, is left as it is,
+	// and of the three lists only the vectors' words are written (their
+	// entries travel after the image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// The no-init constructor run in place on a loaded type (wave 22a):
 	// TechnoTypeClass's (0x711840), then the three lists' and the type's
 	// four vtable words, which C++ keeps itself: nothing more.

@@ -457,6 +457,7 @@ void HouseClass::Pack_Image(unsigned char * image) const
 		}
 	}
 	std::memcpy(image + 0x15FF4, PlainName, sizeof PlainName);
+	std::memcpy(image + 0x16009, UINameString, sizeof UINameString);
 	for (int i = 0; i < 21; ++i) {
 		Put16(image, 0x1602A + 2 * i, static_cast<unsigned>(UIName[i]));
 	}
@@ -695,6 +696,7 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 		}
 	}
 	std::memcpy(PlainName, image + 0x15FF4, sizeof PlainName);
+	std::memcpy(UINameString, image + 0x16009, sizeof UINameString);
 	for (int i = 0; i < 21; ++i) {
 		UIName[i] = static_cast<WideChar>(Get16(image, 0x1602A + 2 * i));
 	}

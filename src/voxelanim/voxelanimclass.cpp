@@ -319,3 +319,82 @@ VoxelAnimClass::VoxelAnimClass(VoxelAnimTypeClass * type, CoordStruct const * co
 			static_cast<ObjectClass *>(this), ZeroCoords, static_cast<HouseClass *>(nullptr)); // +0x108
 	}
 }
+
+#include "trigger/triggerimage.h"
+
+#include <cstring>
+
+namespace {
+
+static_assert(sizeof(double) == 8 && sizeof(Vector3D<float>) == 12 && sizeof(Quaternion) == 16);
+
+// The tumble (BounceClass), 0x50 bytes of numbers.
+void PackBounce(unsigned char * image, int at, BounceClass const & bounce)
+{
+	std::memcpy(image + at, &bounce.Elasticity, 8);
+	std::memcpy(image + at + 0x08, &bounce.Gravity, 8);
+	std::memcpy(image + at + 0x10, &bounce.MaxVelocity, 8);
+	std::memcpy(image + at + 0x18, &bounce.Coords, 12);
+	std::memcpy(image + at + 0x24, &bounce.Velocity, 12);
+	std::memcpy(image + at + 0x30, &bounce.CurrentAngle, 16);
+	std::memcpy(image + at + 0x40, &bounce.AngularVelocity, 16);
+}
+
+void UnpackBounce(unsigned char const * image, int at, BounceClass & bounce)
+{
+	std::memcpy(&bounce.Elasticity, image + at, 8);
+	std::memcpy(&bounce.Gravity, image + at + 0x08, 8);
+	std::memcpy(&bounce.MaxVelocity, image + at + 0x10, 8);
+	std::memcpy(&bounce.Coords, image + at + 0x18, 12);
+	std::memcpy(&bounce.Velocity, image + at + 0x24, 12);
+	std::memcpy(&bounce.CurrentAngle, image + at + 0x30, 16);
+	std::memcpy(&bounce.AngularVelocity, image + at + 0x40, 16);
+}
+
+// A sound handle's five words, 0x14 bytes: the event, its stamp, the
+// event's type, the index pointer, Unused.
+void PackHandle(unsigned char * image, int at, AudioController const & handle)
+{
+	using namespace TriggerImage;
+	Put32(image, at, IdOf(handle.Event));
+	Put32(image, at + 0x04, handle.Stamp);
+	Put32(image, at + 0x08, IdOf(handle.EventType));
+	Put32(image, at + 0x0C, IdOf(handle.AudioIndex));
+	Put32(image, at + 0x10, handle.Unused);
+}
+
+} // namespace
+
+void VoxelAnimClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	ObjectClass::Pack_Image(image);
+	PackBounce(image, 0xB0, Bounce);
+	Put32(image, 0x100, static_cast<unsigned>(unknown_int_100));
+	Put32(image, 0x104, IdOf(Type));
+	Put32(image, 0x108, IdOf(AttachedSystem));
+	Put32(image, 0x10C, IdOf(OwnerHouse));
+	image[0x110] = TimeToDie ? 1 : 0;
+	PackHandle(image, 0x114, Audio3);
+	PackHandle(image, 0x128, Audio4);
+	image[0x13C] = Invisible ? 1 : 0;
+	Put32(image, 0x140, static_cast<unsigned>(Duration));
+}
+
+void VoxelAnimClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	ObjectClass::Unpack_Image(image);
+	UnpackBounce(image, 0xB0, Bounce);
+	unknown_int_100 = static_cast<int>(Get32(image, 0x100));
+	Type = FromId<VoxelAnimTypeClass>(Get32(image, 0x104));             // swizzled by Load
+	AttachedSystem = FromId<ParticleSystemClass>(Get32(image, 0x108));  // swizzled by Load
+	OwnerHouse = FromId<HouseClass>(Get32(image, 0x10C));               // swizzled by Load
+	TimeToDie = image[0x110] != 0;
+	// The sound handles' first four words (+0x114, +0x128): Load makes
+	// each handle again over them, keeping only Unused.
+	Audio3.Unused = Get32(image, 0x114 + 0x10);
+	Audio4.Unused = Get32(image, 0x128 + 0x10);
+	Invisible = image[0x13C] != 0;
+	Duration = static_cast<int>(Get32(image, 0x140));
+}
