@@ -1012,10 +1012,18 @@ int main()
 				order += 'R';
 			});
 			TestCounter(side, temp, palette, world);
+			// The game always has a font (the executable measures the
+			// counter text through BitFont::Instance unchecked): an empty
+			// one (no font data, no default glyph) for the rest, so the
+			// counter text measures 0 and draws nothing.
+			BitFont emptyFont;
+			BitFont * const savedFont = BitFont::Instance;
+			BitFont::Instance = &emptyFont;
 			TestTabBar(side, temp, palette, mouse);
 			TestSidebar(side, temp, palette, mouse, primary, world);
 			TestBlit(mouse, primary);
 			DisarmStrips();
+			BitFont::Instance = savedFont;
 		}
 		DSurface::Sidebar = savedSidebar;
 		DSurface::Primary = savedPrimary;

@@ -33,8 +33,8 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <memory>
 #include <new>
-#include <vector>
 
 static_assert(sizeof(void *) != 4 || sizeof(WOL::TUser) == 0x6C, "TUser is 0x6C bytes");
 static_assert(sizeof(void *) != 4 || sizeof(WOL::TChannel) == 0x10C, "TChannel is 0x10C bytes");
@@ -402,10 +402,14 @@ int WOL::Page_Command(WideChar const * text)
 		return 0;
 	}
 	// A copy to work on (operator new 0x7C8E17 of the text's length and
-	// terminator, wcsncpy 0x7CA422): 0 when it cannot be made there;
-	// operator new throws here instead.
-	std::vector<WideChar> copy(text, text + WideLength(text) + 1);
-	WideChar * p = SkipSpaces(copy.data() + length);
+	// terminator, wcsncpy 0x7CA422): 0 when it cannot be made.
+	std::size_t const units = WideLength(text) + 1;
+	std::unique_ptr<WideChar[]> const copy(new (std::nothrow) WideChar[units]);
+	if (copy == nullptr) {
+		return 0;
+	}
+	std::memcpy(copy.get(), text, units * sizeof(WideChar));
+	WideChar * p = SkipSpaces(copy.get() + length);
 	// The name: up to the next space, at most 11 characters (the count is
 	// checked after each one).
 	WideChar name[16] = {};
@@ -443,13 +447,18 @@ int WOL::Reply_Command(WideChar const * text)
 		&& WideCompareN(text, shortCommand, WideLength(shortCommand)) != 0) {
 		return 0;
 	}
-	// The copy (operator new, wcsncpy): 0 when it cannot be made there.
-	std::vector<WideChar> copy(text, text + WideLength(text) + 1);
+	// The copy (operator new, wcsncpy): 0 when it cannot be made.
+	std::size_t const units = WideLength(text) + 1;
+	std::unique_ptr<WideChar[]> const copy(new (std::nothrow) WideChar[units]);
+	if (copy == nullptr) {
+		return 0;
+	}
+	std::memcpy(copy.get(), text, units * sizeof(WideChar));
 	// Quirk kept: the long command's length only when the text starts with
 	// it case sensitively.
 	std::size_t const skip = WideCompareN(text, longCommand, WideLength(longCommand)) == 0
 		? WideLength(longCommand) : WideLength(shortCommand);
-	WideChar * const p = SkipSpaces(copy.data() + skip);
+	WideChar * const p = SkipSpaces(copy.get() + skip);
 	int result = 1;
 	if (ObserverNamesNode(CharToWideRing(LastPagerName))) { // 0x735120; 0xB77E30
 		ListMessage(WolText("TXT_OBSERVER_CANT_PAGE", 0x2F2A)); // 0x84B90C
@@ -606,7 +615,18 @@ void ServeQueries(WOL::List<Wstring> & list, int & lastTime, long (OPENYR_SYSTEM
 	WOL::TUser * head = nullptr;
 	WOL::TUser * tail = nullptr;
 	for (int n = 0; n < 10 && list.Count > 0; ++n) {
-		WOL::TUser * const user = new WOL::TUser(); // 0x7C8E17; rep stosd 0x1B words
+		// operator new (0x7C8E17) null when it fails, cleared unchecked
+		// (rep stosd 0x1B words: through null, a fault).
+		auto * const user = static_cast<WOL::TUser *>(::operator new(sizeof(WOL::TUser), std::nothrow));
+		if constexpr (Fixes::Enabled) {
+			// FIX WolQueryUserNoMemory: the executable clears and fills a
+			// query record operator new could not make (null: a fault);
+			// this asks about the records made so far.
+			if (user == nullptr) {
+				break;
+			}
+		}
+		*user = WOL::TUser{};
 		Wstring name; // 0x7B4620
 		int const index = list.Count - 1;
 		if (index >= 0 && index < list.Count) {

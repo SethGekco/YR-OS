@@ -258,15 +258,19 @@ void TestCounter(ConvertClass * convert)
 	Point2D const point{200, 300};
 	WideChar const label[] = u"Credits: ";
 
-	// Without a font: only the background, 110 by 15 at the point; the
-	// two texts formatted.
-	BitFont::Instance = nullptr;
-	Clear(hidden);
-	Clear(expected);
-	Dropship_DrawCounter(5, 7, &back, &point, label, false, convert, blitter);
-	Copy_Back(expected, convert, back, RectangleStruct{200, 300, 110, 15});
-	Check("counter: the texts", Same(Dropship_CounterText, u"Credits: 5") && Same(Dropship_PreviousText, u"Credits: 7"));
-	Check("counter: 110 by 15 at the point, from the background's same place", Equal(hidden, expected, "counter"));
+	if constexpr (Fixes::Enabled) {
+		// FIX TextPrintNoFont: without a font only the background, 110 by
+		// 15 at the point; the two texts formatted (the executable
+		// measures the text through the null font: a fault).
+		BitFont::Instance = nullptr;
+		Clear(hidden);
+		Clear(expected);
+		Dropship_DrawCounter(5, 7, &back, &point, label, false, convert, blitter);
+		Copy_Back(expected, convert, back, RectangleStruct{200, 300, 110, 15});
+		Check("counter: the texts",
+			Same(Dropship_CounterText, u"Credits: 5") && Same(Dropship_PreviousText, u"Credits: 7"));
+		Check("counter: 110 by 15 at the point, from the background's same place", Equal(hidden, expected, "counter"));
+	}
 
 	BitFont font;
 	Make_Font(font);

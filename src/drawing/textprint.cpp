@@ -21,12 +21,16 @@ Point2D * Simple_Text_Print_Wide(Point2D * result, WideChar const * text, Surfac
 	BitFont * const font = BitFont::Instance; // 0x89C4D0
 	int const y = position->Y + rect->Y;
 	int x = rect->X + position->X;
-	// The executable calls the font unchecked; without one nothing is
-	// measured or drawn here and the answer is the position.
-	if (font == nullptr) {
-		result->X = x;
-		result->Y = y;
-		return result;
+	if constexpr (Fixes::Enabled) {
+		// FIX TextPrintNoFont: the executable measures and draws through
+		// the font unchecked (BitFont::GetTextDimension reads its +0x04
+		// first: through null, a fault); without one this measures and
+		// draws nothing and answers the position.
+		if (font == nullptr) {
+			result->X = x;
+			result->Y = y;
+			return result;
+		}
 	}
 	int width = 0;
 	int height = 0;

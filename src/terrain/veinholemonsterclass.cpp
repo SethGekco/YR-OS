@@ -1504,14 +1504,14 @@ bool VeinholeMonsterClass::LoadVector(IStream * stream)
 		}
 		bool const blockMade = !Fixes::Enabled || (queue != nullptr && queue->Nodes != nullptr);
 		// Entries 0 .. Capacity - 1 (the capacity read again every step),
-		// each the node at the index read. Modelling: an index outside the
-		// new block (an entry that was empty when saved: entry 0 and those
-		// above Count) makes an address the executable never reads, and a
-		// later save writes it back as an index made from heap addresses
-		// either way; such an entry is null here. Entries past the heap's
-		// block (a saved Capacity above [General] MaxVeinholeGrowth now)
-		// are written past it, as in the executable (see FIX
-		// VeinholeLoadCapacityBound).
+		// each the node at the index read, unchecked (`lea [nodes +
+		// index * 8]`): an entry that was empty when saved (entry 0 and
+		// those above Count, saved as an index made from heap addresses)
+		// points outside the new block, where nothing reads it, and a later
+		// save writes the same index back. Entries past the heap's block (a
+		// saved Capacity above [General] MaxVeinholeGrowth now) are written
+		// past it, as in the executable (see FIX VeinholeLoadCapacityBound).
+		bool wildLive = false;
 		for (int k = 0; k < capacity; ++k) {
 			int index = 0;
 			if (Failed(ReadWord(stream, index))) {
@@ -1527,7 +1527,24 @@ bool VeinholeMonsterClass::LoadVector(IStream * stream)
 				inBlock = k <= growth;
 			}
 			if (blockMade && inBlock) {
-				queue->Nodes[k] = nodes != nullptr && index >= 0 && index < growth ? &nodes[index] : nullptr;
+				// nodes + index * 8, the index signed (the executable's
+				// `lea` in 32 bits; the host's addresses here).
+				auto * entry = reinterpret_cast<PriorityQueueNode *>(reinterpret_cast<std::uintptr_t>(nodes)
+					+ static_cast<std::uintptr_t>(static_cast<std::intptr_t>(index) * 8));
+				if constexpr (Fixes::Enabled) {
+					// FIX VeinholeLoadNodeIndexBound: the executable points
+					// an entry at the node of the index read unchecked, so
+					// a live one (1 to Count) of a damaged save whose index
+					// lies outside the nodes points into the heap around
+					// them (read and written as a node once the heap is
+					// used); this makes such an entry null, and empties the
+					// heap when a live one is.
+					if (nodes == nullptr || index < 0 || index >= growth) {
+						entry = nullptr;
+						wildLive = wildLive || (k >= 1 && k <= queue->Count);
+					}
+				}
+				queue->Nodes[k] = entry;
 			}
 		}
 		if constexpr (Fixes::Enabled) {
@@ -1535,6 +1552,10 @@ bool VeinholeMonsterClass::LoadVector(IStream * stream)
 			// its block, so later inserts and saves stay inside it too.
 			if (capacity > growth) {
 				capacity = growth;
+			}
+			// FIX VeinholeLoadNodeIndexBound (as above).
+			if (wildLive) {
+				queue->Count = 0;
 			}
 		}
 		// IndexClass::Add_Index inlined on the table at 0xB0E840, with the

@@ -392,8 +392,9 @@ bool CoopCampaignClass::LoadProgress()
 	}
 	int const count = static_cast<signed char>(campaigns.Entries[index].MapCount);
 	MapCount = count;
-	// Quirk kept: an earlier list is not freed. A negative count asks
-	// operator new for more than there is: no list here.
+	// Quirk kept: an earlier list is not freed. For a negative count the
+	// executable asks operator new for count * 4 bytes in 32 bits (at
+	// least 4 GB less 512), which no heap gives: no list.
 	Maps = count < 0 ? nullptr : new char *[static_cast<std::size_t>(count)]; // 0x7C8E17
 	for (int i = 0; i < count; ++i) {
 		char key[0x20];

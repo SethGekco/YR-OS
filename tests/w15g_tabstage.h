@@ -18,11 +18,15 @@
 // receives (with it shown, with SidebarClass::Draw's).
 // StripClass::Draw (0x6A9540) runs since wave 15b; a strip that may not
 // draw (AllowedToDraw clear) draws nothing.
-// No font is set, so the counter text is measured and drawn by nobody.
+// The game always has a font (the executable measures the counter text
+// through BitFont::Instance unchecked); a test that sets none gets an empty
+// one (no font data, no default glyph), so the counter text measures 0 and
+// draws nothing.
 
 #include "w12u_shapespy.h"
 #include "w18u_radarspy.h"
 
+#include "bitfont/bitfont.h"
 #include "display/displayclass.h"
 #include "graphics/shpstruct.h"
 #include "graphics/sidebarpalette.h"
@@ -67,6 +71,10 @@ struct W15gTabStage
 		if (FileSystem::SIDEBAR_PAL == nullptr) {
 			FileSystem::SIDEBAR_PAL = SidebarPal.Get();
 		}
+		SavedFont = BitFont::Instance;
+		if (BitFont::Instance == nullptr) {
+			BitFont::Instance = &EmptyFont;
+		}
 	}
 
 	~W15gTabStage()
@@ -81,6 +89,9 @@ struct W15gTabStage
 			SidebarClass::GDIShapes[i] = SavedGDI[i];
 		}
 		FileSystem::SIDEBAR_PAL = SavedPal;
+		if (BitFont::Instance == &EmptyFont) {
+			BitFont::Instance = SavedFont;
+		}
 	}
 
 	W15gTabStage(W15gTabStage const &) = delete;
@@ -92,6 +103,8 @@ struct W15gTabStage
 	BSurface SidebarSurface{8, 8};
 	SHPStruct EmptyShape{};
 	ShapeSpy::Palette SidebarPal;
+	BitFont EmptyFont;
+	BitFont * SavedFont = nullptr;
 	void * SavedGDI[3] = {};
 	ConvertClass * SavedPal = nullptr;
 	W18uRadar::Spy Radar;

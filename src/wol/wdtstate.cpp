@@ -5,6 +5,7 @@
 #include "wol/wdt.h"
 
 #include <cstring>
+#include <initializer_list>
 #include <new>
 
 #include "game/initialvalues.h"
@@ -15,11 +16,19 @@
 namespace
 {
 
-// A block of `size` bytes (operator new 0x7C8E17, even for 0), zeroed
-// (`rep stosd`, then `rep stosb`).
+// A block of `size` bytes (operator new 0x7C8E17, even for 0; null when it
+// fails), zeroed unchecked (`rep stosd`, then `rep stosb`: through null, a
+// fault). The sizes are a packet field's, 0xFFFF at most.
 unsigned char * New_Zeroed(int size)
 {
-	auto * const block = static_cast<unsigned char *>(::operator new(static_cast<unsigned>(size)));
+	auto * const block = static_cast<unsigned char *>(::operator new(static_cast<unsigned>(size), std::nothrow));
+	if constexpr (Fixes::Enabled) {
+		// FIX WDTStateBlockNoMemory (see the constructor): no zeroing of a
+		// block not made.
+		if (block == nullptr) {
+			return nullptr;
+		}
+	}
 	std::memset(block, 0, static_cast<unsigned>(size));
 	return block;
 }
@@ -102,6 +111,24 @@ WDTState::WDTState(char const * packet)
 		unsigned char * territories = nullptr;
 		if (!PreviousCycle) {
 			territories = New_Zeroed(sizeMPVC);
+		}
+		if constexpr (Fixes::Enabled) {
+			// FIX WDTStateBlockNoMemory: the executable zeroes the five
+			// blocks and reads the packet's fields into them unchecked, so
+			// one operator new could not make is written through (null: a
+			// fault); this frees the blocks made and leaves the state as
+			// read so far.
+			if (unknown_08 == nullptr || unknown_0C == nullptr || unknown_10 == nullptr || grid == nullptr
+				|| (!PreviousCycle && territories == nullptr)) {
+				for (unsigned char ** const block : {&unknown_08, &unknown_0C, &unknown_10}) {
+					::operator delete(*block);
+					*block = nullptr;
+				}
+				::operator delete(grid);
+				::operator delete(territories);
+				delete fields;
+				return;
+			}
 		}
 		fields->Get_Field("CMID", Europe); // 0x848CB8; 0x625DB0 into +0x14
 		unsigned campaign = static_cast<unsigned>(unknown_18);

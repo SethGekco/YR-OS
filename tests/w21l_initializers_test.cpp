@@ -2,10 +2,10 @@
 // array is an empty DynamicVectorClass (no storage, Count 0, Capacity 0,
 // IsInitialized, not allocated, a growth step of 10); the bomb list's two
 // vectors and its UpdateDelay of 100; the path finder's constructor
-// (0x42A6D0) and the CD drive list's (0x4E6070, no CD drive on the host:
-// none listed); the four palettes zeroed. Read first thing in main, before
-// anything adds to them. Expected values by hand from the disassembly of
-// each initializer.
+// (0x42A6D0) and the CD drive list's (0x4E6070, the host's CD drives:
+// none natively, w31_hostcd.h); the four palettes zeroed. Read first
+// thing in main, before anything adds to them. Expected values by hand
+// from the disassembly of each initializer.
 // VERIFIES 0x40AFA0
 // VERIFIES 0x40B540
 // VERIFIES 0x40C1B0
@@ -44,6 +44,7 @@
 #include "campaign/campaignclass.h"
 #include "capture/capturemanagerclass.h"
 #include "cddrive/cddrivemanagerclass.h"
+#include "w31_hostcd.h"
 #include "convert/bytepalette.h"
 #include "convert/colorscheme.h"
 #include "convert/convertclass.h"
@@ -124,8 +125,8 @@ int main()
 		&& finder.PathQueue != nullptr);
 
 	CDDriveManagerClass const & drives = CDDriveManagerClass::Instance;
-	Check("CDDriveManagerClass::Instance: constructed, no CD drive on the host", drives.Count == 0
-		&& drives.unknown_6C == 0 && drives.Drives[0] == -1 && drives.Drives[5] == -1);
+	Check("CDDriveManagerClass::Instance: constructed, the host's CD drives (none natively)",
+		W31HoldsHostCDDrives(drives) && drives.unknown_6C == 0);
 
 	Check("TEMPERAT_PAL black", Black(FileSystem::TEMPERAT_PAL));
 	Check("UnitPalette black", Black(FileSystem::UnitPalette));

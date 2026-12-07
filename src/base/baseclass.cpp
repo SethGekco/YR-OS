@@ -355,6 +355,8 @@ void BaseClass::Read_INI(CCINIClass & ini, char const * section)
 		if (buffer[0] == '-') {
 			type = number(std::strtok(buffer, ","));
 		} else {
+			// An empty value gives a null token, which FindIndex (0x45E7B0)
+			// answers -1 for by its own test.
 			type = BuildingTypeClass::FindIndex(std::strtok(buffer, ","));
 		}
 		short const x = static_cast<short>(number(std::strtok(nullptr, ",")));

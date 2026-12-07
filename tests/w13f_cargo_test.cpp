@@ -20,6 +20,7 @@
 // ObjectClass::Unlimbo refuses) and is deleted again.
 #include "w13f_common.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -652,6 +653,10 @@ void TestIni(Things & t)
 	HouseClass::ArrayItems = houses;
 	HouseClass::ArrayCount = 1;
 	AircraftTypeClass * types[1] = {&t.Type};
+	// The game registers its locomotor classes at start-up; the aircraft's
+	// constructor makes the type's and raises a COM error without one, as
+	// the executable does (FIX AircraftNewNoLocomotor).
+	Platform_RegisterComClass(t.Type.Locomotor, MakeStandInLocomotor);
 	{
 		AircraftClass * items[1] = {&jet};
 		LentArray<AircraftClass *> lent(AircraftClass::Array, items, 1);

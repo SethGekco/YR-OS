@@ -7,6 +7,7 @@
 #include "text/stricmp.h"
 #include "text/stringtable.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
@@ -181,19 +182,32 @@ void CoopCampaignINIClass::Load()
 		entry.AI = Copy(Buffer);
 		entry.Index = i;
 		entry.MapCount = static_cast<char>(maps);
-		// operator new(maps * 0x30C), not checked: a negative count asks
-		// for more than the heap has and gets null. Modelling: the
-		// executable does not clear the block (garbage C++ cannot
-		// reproduce); zeros here (a map line with fewer than three names
-		// leaves the rest empty).
-		if (maps < 0) {
-			entry.Maps = nullptr;
-		} else {
-			std::size_t const bytes = static_cast<std::size_t>(maps) * sizeof(MapNames);
-			entry.Maps = static_cast<MapNames *>(::operator new(bytes, std::nothrow));
-			if (entry.Maps != nullptr) {
-				std::memset(entry.Maps, 0, bytes);
-			}
+		// operator new(maps * 0x30C), the product in 32 bits and the answer
+		// not checked: a count over 5,506,368 wraps to a block smaller
+		// than its maps need, which the names below are written past; a
+		// negative one (no names read) asks for its wrapped product, 2 GB
+		// or more for one down to -2,753,184. Modelling: a request of 2 GB
+		// or more is null here as in the executable, whose heap never
+		// gives one (large-address aware, its 4 GB of address space hold
+		// no free run that long); and the executable does not clear the
+		// block (garbage C++ cannot reproduce): zeros here (a map line
+		// with fewer than three names leaves the rest empty).
+		std::uint32_t const bytes = static_cast<std::uint32_t>(maps) * 0x30Cu;
+		static_assert(sizeof(MapNames) == 0x30C);
+		bool make = bytes < 0x80000000u;
+		if constexpr (Fixes::Enabled) {
+			// FIX CoopCampaignMapsWrap: the executable sizes the map block
+			// as the count times 0x30C in 32 bits, so a count over
+			// 5,506,368 gets a block that wraps, too small for the names
+			// it then writes past it (a heap overrun), and a negative one
+			// a block of its wrapped product; this makes no block for a
+			// negative count or one whose product leaves 32 bits (then no
+			// names are read: CoopCampaignMapsNoMemory).
+			make = make && maps >= 0 && static_cast<std::uint64_t>(maps) * 0x30Cu <= 0xFFFFFFFFu;
+		}
+		entry.Maps = make ? static_cast<MapNames *>(::operator new(bytes, std::nothrow)) : nullptr; // 0x7C8E17
+		if (entry.Maps != nullptr) {
+			std::memset(entry.Maps, 0, bytes);
 		}
 		for (int k = 1; k < maps + 1; ++k) {
 			char name[0x30];

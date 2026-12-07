@@ -29,6 +29,7 @@
 // "loaded" with no labels, so every text is the MISSING:'label' string; the
 // dialog calls go to a small combo box model keyed by control id.
 #include "cddrive/cddrivemanagerclass.h"
+#include "w31_hostcd.h"
 #include "graphics/surface.h"
 #include "housetype/housetypeclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -659,10 +660,9 @@ unsigned DriveType(char const * root)
 
 void TestCDDrives()
 {
-	// The static instance was made with no handler: no drives.
-	Check("cd: the instance found none", CDDriveManagerClass::Instance.Count == 0
-		&& CDDriveManagerClass::Instance.Drives[0] == -1 && CDDriveManagerClass::Instance.Drives[5] == -1
-		&& CDDriveManagerClass::Instance.Drives[6] == 0xFFFF && CDDriveManagerClass::Instance.Drives[7] == 0);
+	// The static instance was made with no handler: the host's CD drives
+	// (none natively; under Wine the system answers).
+	Check("cd: the instance found the host's", W31HoldsHostCDDrives(CDDriveManagerClass::Instance));
 	Platform::DriveTypeHandler = &DriveType;
 	cdLetters = {'e', 'x'};
 	probed.clear();

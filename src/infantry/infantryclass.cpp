@@ -11,6 +11,7 @@ ObjectTypeClass * InfantryClass::GetType() const
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "map/mapclass.h"
+#include "runtime/comerror.h"
 #include "runtime/fixes.h"
 
 // gamemd 0x5224D0 InfantryClass::IsEngineer() const
@@ -527,11 +528,22 @@ InfantryClass::InfantryClass(InfantryTypeClass * type, HouseClass * owner)
 	if (Type != nullptr) {
 		// LocomotionClass::CreateInstance inlined on the holder (+0x674):
 		// what it held is released, a locomotor of the type's class is
-		// made, run and asked for ILocomotion. An empty holder raises a
-		// COM error (E_POINTER) in the original; here the soldier is then
-		// left without a locomotor.
+		// made, run and asked for ILocomotion (a failure is not tested).
+		// A holder still empty then raises a COM error (E_POINTER,
+		// 0x7DC720: the game ends).
 		LocomotionClass::CreateInstance(&Locomotor, &Type->Locomotor, nullptr, 7); // type +0x34C
-		if (Locomotor != nullptr) {
+		if constexpr (Fixes::Enabled) {
+			// FIX InfantryNewNoLocomotor: the executable raises a COM
+			// error (0x7DC720, the game ends) when the type's locomotor
+			// cannot be made (the holder still empty at the link); this
+			// leaves the soldier without one (as UnitNewNoLocomotor).
+			if (Locomotor != nullptr) {
+				Locomotor->Link_To_Object(this); // ILocomotion slot 3
+			}
+		} else {
+			if (Locomotor == nullptr) {
+				ComSupport::Issue_Error(ComSupport::PointerError);
+			}
 			Locomotor->Link_To_Object(this); // ILocomotion slot 3
 		}
 	}

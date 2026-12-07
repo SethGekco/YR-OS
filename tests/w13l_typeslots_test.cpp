@@ -14,6 +14,7 @@
 // int or a double each), and a field changed afterwards must change it.
 #include "animtype/animtypeclass.h"
 #include "w12a_typerules.h"
+#include "w24l_standinlocomotor.h"
 #include "bomb/bombclass.h"
 #include "fakes.h"
 #include "rules/rulesclass.h"
@@ -186,6 +187,10 @@ void TestInfantryType()
 	// InfantryClass::Array (kept: its destructor needs a running world).
 	// SpawnAtMapCoords is not run here: its placement draws from the
 	// scenario's randomizer, which this test does not set up.
+	// The game registers its locomotor classes at start-up; the soldier's
+	// constructor makes the type's and raises a COM error without one, as
+	// the executable does (FIX InfantryNewNoLocomotor).
+	Platform_RegisterComClass(type.Locomotor, MakeStandInLocomotor);
 	int const before = InfantryClass::Array.Count;
 	auto * const made = static_cast<InfantryClass *>(type.CreateObject(nullptr));
 	Check("create: a soldier of this type, no owner, listed", GameNewWorks<InfantryClass> && made != nullptr

@@ -221,8 +221,9 @@ bool CoopCampaignClass::SetCampaign(int index)
 		}
 		Maps = nullptr;
 		MapCount = 0;
-		// The map count is the entry's signed byte; a negative one asks
-		// operator new for more than there is: no list, no maps (here).
+		// The map count is the entry's signed byte; for a negative one the
+		// executable asks operator new for count * 4 bytes in 32 bits
+		// (at least 4 GB less 512), which no heap gives: no list, no maps.
 		int const count = static_cast<signed char>(entry.MapCount);
 		Maps = count < 0 ? nullptr : new char *[static_cast<std::size_t>(count)]; // 0x7C8E17
 		for (int i = 0; i < count; ++i) {

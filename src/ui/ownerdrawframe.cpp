@@ -51,14 +51,16 @@ namespace {
 // a null answer, so the stores and the reads further on go through null.
 RectangleStruct * New_Rect(int x, int y, int width, int height)
 {
-	if constexpr (Fixes::Enabled) {
-		// FIX FrameRectNotMade: the executable stores into, and later reads
-		// through, a rectangle operator new could not make (null: a
-		// fault); this raises std::bad_alloc, ending the game with the
-		// reason instead.
-		return new RectangleStruct{x, y, width, height};
-	}
 	RectangleStruct * const rect = static_cast<RectangleStruct *>(::operator new(sizeof(RectangleStruct), std::nothrow));
+	if constexpr (Fixes::Enabled) {
+		// FIX FrameRectNotMade: the executable stores the four values into a
+		// frame rectangle operator new could not make (null: a fault);
+		// this skips the stores and answers the null (the reads further on
+		// still go through it).
+		if (rect == nullptr) {
+			return nullptr;
+		}
+	}
 	rect->X = x;
 	rect->Y = y;
 	rect->Width = width;

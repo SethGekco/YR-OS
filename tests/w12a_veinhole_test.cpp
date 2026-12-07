@@ -42,6 +42,7 @@
 #include "object/pointerexpirednotification.h"
 #include "particle/particletypeclass.h"
 #include "platform/com.h"
+#include "runtime/fixes.h"
 #include "runtime/priorityqueue.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "target/targetindex.h"
@@ -978,6 +979,8 @@ void TestSaveLoad()
 	std::size_t const block = veins + 120;
 	std::size_t const heap = block + 32;
 	CheckIs("save: the length", static_cast<long long>(out.Bytes.size()), static_cast<long long>(heap + 8 + 16));
+	// An empty entry is saved as the index of the null address.
+	unsigned const empty = static_cast<unsigned>(static_cast<int>(0u - Low32(nodes)) >> 3);
 	if (out.Bytes.size() == heap + 24) {
 		Check("save: the count and the shared map", out.Word(0) == 1 && out.Bytes[4 + 3] == 1 && out.Bytes[4 + 50] == 1
 			&& out.Bytes[4 + 4] == 0);
@@ -994,7 +997,6 @@ void TestSaveLoad()
 		Check("save: the vein map", out.Bytes[veins + 29] == 1 && out.Bytes[veins + 7] == 1 && out.Bytes[veins + 28] == 0);
 		Check("save: the nodes", out.Word(block) == (6u | 5u << 16) && out.Word(block + 4) == FloatBits(3.0f)
 			&& out.Word(block + 8) == (7u | 6u << 16) && out.Word(block + 12) == FloatBits(1.0f));
-		unsigned const empty = static_cast<unsigned>(static_cast<int>(0u - Low32(nodes)) >> 3);
 		Check("save: the heap, entries 0 to Capacity - 1 as indices", out.Word(heap) == 2 && out.Word(heap + 4) == 4
 			&& out.Word(heap + 8) == empty && out.Word(heap + 12) == 1 && out.Word(heap + 16) == 0
 			&& out.Word(heap + 20) == empty);
@@ -1024,9 +1026,15 @@ void TestSaveLoad()
 		PriorityQueueClass const * const queue = loaded->Queue;
 		Check("load: the nodes", block2 != nullptr && IsCell(&block2[0], 6, 5) && block2[0].Key == 3.0f
 			&& IsCell(&block2[1], 7, 6) && block2[1].Key == 1.0f);
+		// Entries 0 and 3 were empty when saved: the executable points them
+		// at the node of the index read, outside the new block (nothing
+		// reads them); FIX VeinholeLoadNodeIndexBound makes them null.
+		PriorityQueueNode const * unused = Fixes::Enabled ? nullptr
+			: reinterpret_cast<PriorityQueueNode const *>(reinterpret_cast<std::uintptr_t>(block2)
+				+ static_cast<std::uintptr_t>(static_cast<std::intptr_t>(static_cast<int>(empty)) * 8));
 		Check("load: the heap over the new nodes", queue != nullptr && queue->Count == 2 && queue->Capacity == 4
-			&& queue->Nodes[0] == nullptr && queue->Nodes[1] == &block2[1] && queue->Nodes[2] == &block2[0]
-			&& queue->Nodes[3] == nullptr && queue->Nodes[4] == nullptr && queue->LMost == nullptr
+			&& queue->Nodes[0] == unused && queue->Nodes[1] == &block2[1] && queue->Nodes[2] == &block2[0]
+			&& queue->Nodes[3] == unused && queue->Nodes[4] == nullptr && queue->LMost == nullptr
 			&& reinterpret_cast<std::uintptr_t>(queue->RMost) == ~std::uintptr_t{0});
 		Check("load: a new shared map, read", VeinholeMonsterClass::SharedVeinMap != oldShared
 			&& VeinholeMonsterClass::SharedVeinMap[3] == 1 && VeinholeMonsterClass::SharedVeinMap[50] == 1
@@ -1037,6 +1045,40 @@ void TestSaveLoad()
 	// The block of the deleted monster's shared map is not given back.
 	::operator delete(oldShared);
 	SwizzleManagerClass::Instance.Reset();
+
+	// A damaged save: live entry 1 names node 99, outside the 4 nodes. The
+	// executable points it there unchecked (a wild node once the heap is
+	// used); FIX VeinholeLoadNodeIndexBound makes it null and empties the
+	// heap.
+	{
+		MemStream damaged;
+		damaged.Bytes = out.Bytes;
+		if (damaged.Bytes.size() == heap + 24) {
+			damaged.Bytes[heap + 12] = 99;
+			damaged.Bytes[heap + 13] = 0;
+			damaged.Bytes[heap + 14] = 0;
+			damaged.Bytes[heap + 15] = 0;
+		}
+		unsigned char * const shared = VeinholeMonsterClass::SharedVeinMap;
+		bool const done = VeinholeMonsterClass::LoadVector(&damaged);
+		::operator delete(shared);
+		Check("load, a live entry outside the nodes: done", done && VeinholeMonsterClass::Array.Count == 1);
+		if (VeinholeMonsterClass::Array.Count == 1) {
+			VeinholeMonsterClass const * const loaded = VeinholeMonsterClass::Array.Items[0];
+			PriorityQueueNode const * const block3 = loaded->Nodes;
+			PriorityQueueClass const * const queue = loaded->Queue;
+			PriorityQueueNode const * const wild = reinterpret_cast<PriorityQueueNode const *>(
+				reinterpret_cast<std::uintptr_t>(block3) + 99 * 8);
+			if constexpr (Fixes::Enabled) {
+				Check("load, a live entry outside the nodes: null, the heap emptied", queue != nullptr
+					&& queue->Count == 0 && queue->Nodes[1] == nullptr && queue->Nodes[2] == &block3[0]);
+			} else {
+				Check("load, a live entry outside the nodes: pointed past the nodes", queue != nullptr
+					&& queue->Count == 2 && queue->Nodes[1] == wild && queue->Nodes[2] == &block3[0]);
+			}
+		}
+		SwizzleManagerClass::Instance.Reset();
+	}
 
 	// A failed read stops the load there.
 	for (int fail = 1; fail <= 6; ++fail) {

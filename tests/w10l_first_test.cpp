@@ -517,12 +517,15 @@ void Test_TextPrint()
 		Check("Fancy_Text_Print_Wide: no format", canvas.Count() == 0 && fancy.X == 4 && fancy.Y == 3);
 	}
 
-	// Without a font nothing is drawn.
-	BitFont::Instance = nullptr;
-	where = Point2D{-1, -1};
-	canvas.Clear();
-	Simple_Text_Print_Wide(&where, u"AB", &canvas, &rect, &position, 0x0F0F, 0, 0, false);
-	Check("Simple_Text_Print_Wide: no font", where.X == 4 && where.Y == 3 && canvas.Count() == 0);
+	if constexpr (Fixes::Enabled) {
+		// FIX TextPrintNoFont: without a font nothing is drawn (the
+		// executable measures through the null font: a fault).
+		BitFont::Instance = nullptr;
+		where = Point2D{-1, -1};
+		canvas.Clear();
+		Simple_Text_Print_Wide(&where, u"AB", &canvas, &rect, &position, 0x0F0F, 0, 0, false);
+		Check("Simple_Text_Print_Wide: no font", where.X == 4 && where.Y == 3 && canvas.Count() == 0);
+	}
 
 	Drawing::RedShiftLeft = savedShifts[0];
 	Drawing::RedShiftRight = savedShifts[1];

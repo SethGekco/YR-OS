@@ -5347,6 +5347,18 @@ headers (absent; downloads need the owner's OK).
   can see). The tests check both builds; the cases the executable faults
   on run only with the fixes. `IonRippleBump` (FootClass +0x6B4, was
   unknown_bool_6B4) is the ion blast's signed draw offset.
+- Waves 29-31 (12-06) did the same for guards worded otherwise ("here a
+  missing token reads as 0", "is skipped here"): about 270 more sites
+  found by `re/briefs/deviations.py` and a wider scan, now the
+  executable's default with the guard under Fixes (FIXES.md rows merged
+  by `re/briefs/mergerows.py`). Plain `new` where the executable uses or
+  checks operator new's answer became `new (std::nothrow)`. Test worlds
+  get what the game always has instead of fault guards: map bounds of 20
+  (the aircraft tracker divides by a twentieth), stand-in PadAircraft
+  (tests/w29_padaircraft.h), a radar surface, the radar and tab button
+  shapes, a font, the locomotor classes registered. Left: SetCampaign and
+  LoadProgress (coop campaign) and WDT Build_Grid still use a throwing
+  `new` where the executable uses the answer unchecked.
 
 ## Naming
 

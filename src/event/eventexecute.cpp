@@ -97,12 +97,18 @@ bool IsFoot(AbstractClass const * object)
 	return (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0; // +0x14 bit 2
 }
 
-// swprintf (0x7CA564) into `out`, whose size the executable does not pass.
+// swprintf (0x7CA564) into `out`, unbounded: the executable does not pass
+// its size, so a long text (the string table's, with a house's name) runs
+// on past the stack buffer.
 void Format(WideChar * out, std::size_t capacity, WideChar const * format, ...)
 {
+	// FIX EventMessageFormatBound: the executable formats the message
+	// unbounded into its stack buffer (256 characters for a house's
+	// change, 80 for TXT_SPECIAL_WARNING; a longer text runs on over the
+	// frame); this cuts it at `capacity` characters with the terminator.
 	std::va_list args;
 	va_start(args, format);
-	Platform_Vswprintf(out, capacity, format, args);
+	Platform_Vswprintf(out, Fixes::Enabled ? capacity : static_cast<std::size_t>(-1) / 2, format, args);
 	va_end(args);
 }
 
@@ -673,7 +679,16 @@ void EventClass::Execute()
 						IPXManagerClass::Instance.Set_Second_Address(&RouteServer::Address); // 0x543050
 					}
 				}
-				for (int i = 0; i < 21; ++i) { // wcscpy 0x7CA489 to 0xA8E258 (unbounded there)
+				// wcscpy (0x7CA489) to 0xA8E258, unbounded. Modelling: it is
+				// cut at the name's 21 units here; the executable's runs on
+				// only for a name with no terminator in them, which no game
+				// gives its host (a human player, whose 21st unit
+				// AssignHouses 0x687F10 and Make_Computer clear and a saved
+				// game keeps), and would copy on from the house fields after
+				// UIName (ColorSchemeIndex on) into the session's padding
+				// and PortProbeTimes (+0x304A on), fields the model does not
+				// lay out as the executable does.
+				for (int i = 0; i < 21; ++i) {
 					session.MasterPlayerName[i] = hostHouse->UIName[i];
 					if (hostHouse->UIName[i] == 0) {
 						break;

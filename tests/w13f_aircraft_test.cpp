@@ -121,6 +121,10 @@ void TestType()
 	static HouseTypeClass country; // Init reads the owner's country
 	static HouseClass owner;
 	owner.Type = &country;
+	// The game registers its locomotor classes at start-up; the aircraft's
+	// constructor makes the type's and raises a COM error without one, as
+	// the executable does (FIX AircraftNewNoLocomotor).
+	Platform_RegisterComClass(type->Locomotor, MakeStandInLocomotor);
 	ObjectClass * const aircraft = type->CreateObject(&owner);
 	Check("create: an aircraft of the type for the house", GameNewWorks<AircraftClass> && aircraft != nullptr
 		&& aircraft->WhatAmI() == AbstractType::Aircraft && static_cast<AircraftClass *>(aircraft)->Type == type
@@ -707,6 +711,9 @@ void TestDestructor()
 		owner.Type = &country;
 		AircraftTypeClass type;
 		type.ArrayIndex = 0; // the owner's counts are indexed by it
+		// A locomotor class for the type (FIX AircraftNewNoLocomotor, as
+		// in TestType).
+		Platform_RegisterComClass(type.Locomotor, MakeStandInLocomotor);
 		// The constructor lists the aircraft and indexes it.
 		Concrete<AircraftClass> * const jet = new Concrete<AircraftClass>(&type, &owner);
 		int const id = jet->Fetch_ID();
