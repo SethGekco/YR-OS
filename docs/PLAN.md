@@ -5359,6 +5359,11 @@ headers (absent; downloads need the owner's OK).
   shapes, a font, the locomotor classes registered. Left: SetCampaign and
   LoadProgress (coop campaign) and WDT Build_Grid still use a throwing
   `new` where the executable uses the answer unchecked.
+- Mods made for the extension DLLs (loaded through Syringe) cannot attach
+  to a rebuilt executable; the plan for running them through OpenYR's own
+  community libraries, written clean-room from documentation and observed
+  behavior, and the tag survey that comes first, is docs/LIBRARIES.md
+  (design, 12-06).
 
 ## Naming
 
