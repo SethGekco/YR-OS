@@ -19,8 +19,8 @@
 #                      need OpenGL, and this works when the GPU's does not
 #                      (the driver's libraries upgraded without a reboot:
 #                      every new OpenGL program on the real display fails).
-#                      Xephyr's screen follows the game's window, so its
-#                      window is the size of the game's mode
+#                      The window (tools/nestframe.py) follows the size of
+#                      the game's mode; Xephyr's screen stays the desktop's
 #   OPENYR_DESKTOP     the size of the desktop, 1024x768
 #
 #   tools/launch.sh [exe] [-- arguments for the game]
@@ -64,26 +64,17 @@ nested=
 if [ -n "${OPENYR_NESTED:-}" ]; then
 	nd=:${OPENYR_NESTED_DISPLAY:-17}
 	[ -e "/tmp/.X11-unix/X${nd#:}" ] && { echo "display $nd is taken (set OPENYR_NESTED_DISPLAY)"; exit 2; }
-	Xephyr "$nd" -screen "$size" -ac -br -no-host-grab -nolisten tcp -title "OpenYR" >/dev/null 2>&1 &
+	# Xephyr in a window of tools/nestframe.py's, which follows the game's
+	# window and crops Xephyr's screen; the screen stays the desktop's size,
+	# as Wine's virtual desktop offers only the modes that fit the host's
+	# screen (a screen shrunk to 640x480 refuses the menus' 800x600 after a
+	# mission). Without the virtual desktop Wine would set Xephyr's own
+	# modes, and it reaches 640x480 by turning Xephyr's 480x640 on its side.
+	python3 "$here/tools/nestframe.py" "$nd" "$size" OpenYR >/dev/null 2>&1 &
 	nested=$!
 	trap 'kill $nested 2>/dev/null' EXIT
 	for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X${nd#:}" ] && break; sleep 0.1; done
 	export DISPLAY=$nd
-	# Xephyr's screen takes the size of the game's window (the largest of
-	# the executable's), upright. Without the virtual desktop Wine would set
-	# Xephyr's own modes, and it reaches 640x480 by turning Xephyr's 480x640
-	# on its side.
-	(
-		while kill -0 "$nested" 2>/dev/null; do
-			want=$(xwininfo -root -tree 2>/dev/null | grep -E '\("(openyr|gamemd-spawn)\.exe"' \
-				| grep -o ' [0-9]*x[0-9]*+' | tr -d ' +' | awk -Fx '$1 * $2 > best { best = $1 * $2; size = $0 } END { print size }')
-			have=$(xrandr 2>/dev/null | awk '/ connected/ { sub(/\+.*/, "", $3); print $3 ($4 ~ /^\(/ ? "" : " " $4); exit }')
-			if [ -n "$want" ] && [ "$want" != "$have" ]; then
-				xrandr --output default --mode "$want" --rotate normal
-			fi
-			sleep 0.2
-		done
-	) >/dev/null 2>&1 &
 fi
 
 if [ ! -f "$WINEPREFIX/system.reg" ]; then
