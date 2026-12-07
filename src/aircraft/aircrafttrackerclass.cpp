@@ -36,16 +36,24 @@ int AircraftTrackerClass::GetVectorIndex(CellStruct cell) const
 	int const x = cell.X < 0 ? 0 : cell.X;
 	int const y = cell.Y < 0 ? 0 : cell.Y;
 	// The two words at 0x87F914 and 0x87F918 (the global map's, not a
-	// member of the tracker). The executable divides by a twentieth of each
-	// unchecked, a divide fault on a map under 20 cells wide or high; here
-	// such a map has one column or row.
+	// member of the tracker), a twentieth of each divided by unchecked.
 	int const columnWidth = MapClass::Instance.MapCoordBounds.Right / 20;
 	int const rowHeight = MapClass::Instance.MapCoordBounds.Bottom / 20;
-	int column = columnWidth != 0 ? x / columnWidth : 0;
+	if constexpr (Fixes::Enabled) {
+		// FIX AircraftTrackerSmallMap: the executable divides by zero on a
+		// map under 20 cells wide or high (a fault); this gives such a map
+		// one column or row.
+		if (columnWidth == 0 || rowHeight == 0) {
+			int column = columnWidth != 0 ? x / columnWidth : 0;
+			int row = rowHeight != 0 ? y / rowHeight : 0;
+			return (column > 19 ? 19 : column) + (row > 19 ? 19 : row) * 20;
+		}
+	}
+	int column = x / columnWidth;
 	if (column > 19) {
 		column = 19;
 	}
-	int row = rowHeight != 0 ? y / rowHeight : 0;
+	int row = y / rowHeight;
 	if (row > 19) {
 		row = 19;
 	}

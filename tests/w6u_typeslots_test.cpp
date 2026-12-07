@@ -22,6 +22,7 @@
 #include "fakes.h"
 #include "w12a_typerules.h"
 #include "w13a_lastingrules.h"
+#include "w29_padaircraft.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
@@ -69,6 +70,7 @@ int main()
 	RulesClass & rules = *rulesPtr;
 	RulesClass * const savedRules = RulesClass::Instance;
 	RulesClass::Instance = &rules;
+	W29PadAircraft::Fill(rules); // the pad aircraft the building costs read
 	int const savedMode = SessionClass::Instance.GameMode;
 	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
 	int const savedLevel = InitialValues::g_ac1474;

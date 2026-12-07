@@ -292,10 +292,11 @@ void TestFoot(World & world)
 			world.At(x, y).BlockedNeighbours = 2;
 		}
 	}
-	// In the aircraft tracker: its last flight cell is (9, 9).
+	// In the aircraft tracker: its last flight cell is (9, 9), the list of
+	// column 9 and row 9 (the world's bounds give one cell a column).
 	AircraftTrackerClass::Instance.Add(&unit);
 	Check("foot: tracked at (9, 9)", unit.LastFlightMapCoords.X == 9 && unit.LastFlightMapCoords.Y == 9
-		&& AircraftTrackerClass::Instance.TrackerVectors[0][0].Count == 1);
+		&& AircraftTrackerClass::Instance.TrackerVectors[9][9].Count == 1);
 	Game::IsActive = true;
 	order.clear();
 
@@ -312,7 +313,7 @@ void TestFoot(World & world)
 		&& loco.LastMark == static_cast<int>(MarkType::Up));
 	Check("foot: the sensors off at the no-cell value", unit.SensorsRemoved == 1
 		&& unit.LastSensorsCell.X == Jumpjet_NoCell.X && unit.LastSensorsCell.Y == Jumpjet_NoCell.Y);
-	Check("foot: out of the aircraft tracker", AircraftTrackerClass::Instance.TrackerVectors[0][0].Count == 0
+	Check("foot: out of the aircraft tracker", AircraftTrackerClass::Instance.TrackerVectors[9][9].Count == 0
 		&& unit.LastFlightMapCoords.X == 0 && unit.LastFlightMapCoords.Y == 0);
 	Check("foot: TechnoClass's body: in limbo, true", result && unit.InLimbo);
 

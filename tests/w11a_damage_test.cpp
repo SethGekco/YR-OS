@@ -131,8 +131,17 @@ struct Struck : FakeTechno
 	}
 	bool IsIronCurtained() const override { return Curtained; }
 	bool IsInAir() const override { return Flying; }
+	// The cell the aircraft tracker last saw, remembered as a foot does
+	// (Remove finds the list by it).
+	CellStruct * GetLastFlightMapCoords(CellStruct * result) const override
+	{
+		*result = FlightCell;
+		return result;
+	}
+	void SetLastFlightMapCoords(CellStruct cell) override { FlightCell = cell; }
 	bool Curtained = false;
 	bool Flying = false;
+	CellStruct FlightCell{};
 };
 
 CoordStruct Centre(int x, int y, int z = 0)

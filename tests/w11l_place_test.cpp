@@ -681,6 +681,13 @@ void Test_PlaceHoverPad(World & world)
 	pad.ArrayIndex = 0;
 	BuildingTypeClass & type = FreshType();
 	type.HoverPad = true;
+	// The test's pad alone on the list (the world's stand-ins taken off),
+	// with one dock that is no building: the building costs read the first
+	// pad's first dock unchecked (w29_padaircraft.h).
+	world.Rules.PadAircraft.Clear();
+	if (pad.Dock.Count == 0) {
+		pad.Dock.AddItem(nullptr);
+	}
 	world.Rules.PadAircraft.AddItem(&pad);
 	world.Rules.SeparateAircraft = false;
 	int const aircraft = AircraftClass::Array.Count;
@@ -704,6 +711,7 @@ void Test_PlaceHoverPad(World & world)
 		building.BuildingClass::Place(false);
 		CheckIs("hover pad, no pad aircraft: setup mode ended again", Unsorted::ScenarioInit, 0);
 	}
+	W29PadAircraft::Fill(world.Rules);
 }
 
 } // namespace

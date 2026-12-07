@@ -7,6 +7,7 @@
 
 #include "aircraft/aircrafttrackerclass.h"
 #include "map/mapclass.h"
+#include "runtime/fixes.h"
 
 #include <cstdio>
 
@@ -59,11 +60,14 @@ int main()
 	Check("both clamp to 19", tracker.GetVectorIndex(CellStruct{500, 500}) == 399);
 	Check("the column clamps alone", tracker.GetVectorIndex(CellStruct{100, 0}) == 19);
 	Check("the last cell inside", tracker.GetVectorIndex(CellStruct{99, 199}) == 399);
-	MapClass::Instance.MapCoordBounds.Right = 19;
-	MapClass::Instance.MapCoordBounds.Bottom = 7;
-	Check("deliberate change: a map under 20 cells has one list", tracker.GetVectorIndex(CellStruct{12, 5}) == 0);
-	MapClass::Instance.MapCoordBounds.Right = 100;
-	MapClass::Instance.MapCoordBounds.Bottom = 200;
+	if constexpr (Fixes::Enabled) {
+		// The executable divides by zero here (FIX AircraftTrackerSmallMap).
+		MapClass::Instance.MapCoordBounds.Right = 19;
+		MapClass::Instance.MapCoordBounds.Bottom = 7;
+		Check("fix: a map under 20 cells has one list", tracker.GetVectorIndex(CellStruct{12, 5}) == 0);
+		MapClass::Instance.MapCoordBounds.Right = 100;
+		MapClass::Instance.MapCoordBounds.Bottom = 200;
+	}
 
 	// Add: the list of the cell the object is over; the object remembers it.
 	FakeFoot plane(AbstractType::Aircraft);

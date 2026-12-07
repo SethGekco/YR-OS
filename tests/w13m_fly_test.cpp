@@ -178,11 +178,11 @@ void TestFlightStill(Things & t)
 	Flyer & jet = t.Jet;
 	// In a new cell while moving: the tracker told (the cell recorded).
 	loco.CurrentSpeed = 0.5;
+	LTRBStruct const bounds = MapClass::Instance.MapCoordBounds;
 	MapClass::Instance.MapCoordBounds.Right = 40; // 2 cells a tracker column
 	MapClass::Instance.MapCoordBounds.Bottom = 40;
 	loco.Update_Flight();
-	MapClass::Instance.MapCoordBounds.Right = 0;
-	MapClass::Instance.MapCoordBounds.Bottom = 0;
+	MapClass::Instance.MapCoordBounds = bounds;
 	Check("still: new cell recorded", jet.LastFlightMapCoords.X == 5 && jet.LastFlightMapCoords.Y == 5);
 	Check("still: tracked", Tracked(&jet));
 	// Not moving: no Mark, nothing else.
@@ -458,10 +458,11 @@ void TestFlightOffMap(Things & t)
 		loco.HasMoveOrder = true;
 		loco.MovingDestination = Centre(12, 5, 600);
 		loco.CurrentSpeed = 1.0;
+		int const savedRight = MapClass::Instance.MapCoordBounds.Right;
 		MapClass::Instance.MapCoordBounds.Right = right;
 		loco.Update_Flight();
 		t.Type.FlyBy = false;
-		MapClass::Instance.MapCoordBounds.Right = 0;
+		MapClass::Instance.MapCoordBounds.Right = savedRight;
 	};
 	int const stepped = Centre(8, 5).X + 140;
 	// Left of the middle (14 < 40 / 2): 0x80 farther east, still cell 9;

@@ -14,6 +14,7 @@
 // disassembly; the cost products run through floats in the x87's chop mode.
 #include "fakes.h"
 #include "w12a_typerules.h"
+#include "w29_padaircraft.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
@@ -23,6 +24,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fixes.h"
 #include "terraintype/terraintypeclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -61,6 +63,7 @@ int main()
 	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static RulesClass rules;
 	RulesClass::Instance = &rules;
+	W29PadAircraft::Fill(rules); // the pad aircraft the building costs read
 
 	// ObjectTypeClass's own slots (through a concrete animation type).
 	{
@@ -107,7 +110,15 @@ int main()
 		HouseTypeClass country;
 		HouseClass house;
 		house.Type = &country;
-		Check("no pad aircraft: the cost", airfield.GetActualCost(nullptr) == 3000 && airfield.GetCost() == 3000);
+		// The stand-in pads dock at no building.
+		Check("other pad aircraft: the cost", airfield.GetActualCost(nullptr) == 3000 && airfield.GetCost() == 3000);
+		if constexpr (Fixes::Enabled) {
+			// The executable reads an empty list's first entry (FIX
+			// BuildingTypeCostPadAircraftBound).
+			rules.PadAircraft.Clear();
+			Check("no pad aircraft: the cost", airfield.GetActualCost(nullptr) == 3000 && airfield.GetCost() == 3000);
+		}
+		rules.PadAircraft.Clear();
 		rules.PadAircraft.AddItem(&harrier);
 		rules.PadAircraft.AddItem(&mig);
 		// 3000 - (3000 + 1000) / 2.
@@ -154,12 +165,17 @@ int main()
 		factory.Cost = -5000;
 		factory.FreeUnit = nullptr;
 		Check("without a free unit a negative cost stays", factory.GetActualCost(nullptr) == -5000 && factory.GetCost() == -5000);
-		rules.PadAircraft.Clear();
-		rules.PadAircraft.AddItem(&harrier);
-		// 3000 - 3000 / 2, and back.
-		Check("a missing second pad aircraft counts as free", airfield.GetActualCost(nullptr) == 3000 && airfield.GetCost() == 1500);
+		if constexpr (Fixes::Enabled) {
+			// The executable reads the second entry past the list's count
+			// (FIX BuildingTypeCostPadAircraftBound).
+			rules.PadAircraft.Clear();
+			rules.PadAircraft.AddItem(&harrier);
+			// 3000 - 3000 / 2, and back.
+			Check("a missing second pad aircraft counts as free", airfield.GetActualCost(nullptr) == 3000 && airfield.GetCost() == 1500);
+		}
 		rules.PadAircraft.Clear();
 		harrier.Dock.Clear();
+		W29PadAircraft::Fill(rules);
 	}
 
 	// The foundation slots of the other type classes.

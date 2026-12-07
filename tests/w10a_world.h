@@ -5,6 +5,7 @@
 // scenario, a tactical view and the pending-seam helpers. Each test
 // executable builds one World and keeps it for its whole run.
 
+#include "w29_padaircraft.h"
 #include "fakes.h"
 
 #include "cell/cellclass.h"
@@ -94,6 +95,13 @@ struct World
 		// the usable area.
 		map.MapRect = RectangleStruct{0, 0, 4, 11};
 		map.VisibleRect = RectangleStruct{-10, -2, 30, 30};
+		// The bounds' right and bottom words, which the aircraft tracker
+		// (0x412AC0, reached from every explosion through DamageArea)
+		// divides by a twentieth of unchecked: 20, one cell a column and a
+		// row (the executable faults on a map whose bounds are under 20,
+		// FIX AircraftTrackerSmallMap).
+		map.MapCoordBounds.Right = 20;
+		map.MapCoordBounds.Bottom = 20;
 		for (int i = 0; i < Side * Side; ++i) {
 			Entries[i] = CellLevelPassabilityStruct{};
 			Sub[i] = LevelAndPassabilityStruct2{};
@@ -117,6 +125,7 @@ struct World
 		map.unknown_74 = map.unknown_78 = map.unknown_7C = 0;
 
 		RulesClass::Instance = &Rules;
+		W29PadAircraft::Fill(Rules); // the pad aircraft the building costs read
 		// The per-difficulty lists the base planner (0x5054B0) reads at
 		// the house's difficulty: three zeros, no extra refinery or
 		// defence gap; the rules' destructor frees them.

@@ -596,8 +596,9 @@ public:
 	// of the first [General] PadAircraft and SeparateAircraft is off, plus
 	// half the sum (truncated) of the costs of the second and the first
 	// pad aircraft; plus the FreeUnit's cost, the total then held at zero
-	// or more. The original reads the pad aircraft unchecked; here a
-	// missing aircraft or dock skips that addition.
+	// or more. The pad aircraft and the first one's dock are read
+	// unchecked, as in the original (FIX BuildingTypeCostPadAircraftBound
+	// skips the addition without them).
 	int GetActualCost(HouseClass * house) const override;
 
 	// Slot 43 (+0xAC): the Cost key less what GetActualCost adds: half the

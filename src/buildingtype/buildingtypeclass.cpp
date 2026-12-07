@@ -432,13 +432,27 @@ int BuildingTypeClass::GetActualCost(HouseClass * house) const
 {
 	int cost = TechnoTypeClass::GetActualCost(house);
 	RulesClass const & rules = *RulesClass::Instance;
-	// PadAircraft.Items[0] and [1] and the first aircraft's Dock.Items[0]
-	// are read without a count check in the original.
-	AircraftTypeClass const * const first = rules.PadAircraft.Count > 0 ? rules.PadAircraft.Items[0] : nullptr;
-	if (first != nullptr && first->Dock.Count > 0 && first->Dock.Items[0] == this && !rules.SeparateAircraft) {
-		int const second = rules.PadAircraft.Count > 1 ? rules.PadAircraft.Items[1]->GetActualCost(house) : 0;
-		int const firstCost = first->GetActualCost(house);
-		cost += (second + firstCost) / 2; // cdq / sub / sar: toward zero
+	// PadAircraft.Items[0] and [1] and the first aircraft's Dock.Items[0],
+	// read without a count check.
+	if constexpr (Fixes::Enabled) {
+		// FIX BuildingTypeCostPadAircraftBound: the executable reads the
+		// first two [General] PadAircraft and the first one's first Dock
+		// unchecked (a fault, or a stale word called, for shorter lists);
+		// this skips the addition without the first aircraft or its dock
+		// and counts a missing second aircraft as 0.
+		AircraftTypeClass const * const first = rules.PadAircraft.Count > 0 ? rules.PadAircraft.Items[0] : nullptr;
+		if (first != nullptr && first->Dock.Count > 0 && first->Dock.Items[0] == this && !rules.SeparateAircraft) {
+			int const second = rules.PadAircraft.Count > 1 ? rules.PadAircraft.Items[1]->GetActualCost(house) : 0;
+			int const firstCost = first->GetActualCost(house);
+			cost += (second + firstCost) / 2; // cdq / sub / sar: toward zero
+		}
+	} else {
+		AircraftTypeClass const * const first = rules.PadAircraft.Items[0]; // +0xB5C
+		if (first->Dock.Items[0] == this && !rules.SeparateAircraft) {         // +0x3EC; +0x17E8
+			int const second = rules.PadAircraft.Items[1]->GetActualCost(house); // slot 33
+			int const firstCost = first->GetActualCost(house);
+			cost += (second + firstCost) / 2; // cdq / sub / sar: toward zero
+		}
 	}
 	if (FreeUnit != nullptr) {
 		cost += FreeUnit->GetActualCost(house);
@@ -456,11 +470,21 @@ int BuildingTypeClass::GetCost() const
 	RulesClass const & rules = *RulesClass::Instance;
 	// The same unchecked reads as GetActualCost; here the aircraft that
 	// come with the pad are taken off the price, and so is the free unit.
-	AircraftTypeClass const * const first = rules.PadAircraft.Count > 0 ? rules.PadAircraft.Items[0] : nullptr;
-	if (first != nullptr && first->Dock.Count > 0 && first->Dock.Items[0] == this && !rules.SeparateAircraft) {
-		int const second = rules.PadAircraft.Count > 1 ? rules.PadAircraft.Items[1]->GetCost() : 0;
-		int const firstCost = first->GetCost();
-		cost -= (firstCost + second) / 2; // cdq / sub / sar: toward zero
+	if constexpr (Fixes::Enabled) {
+		// FIX BuildingTypeCostPadAircraftBound (as in GetActualCost).
+		AircraftTypeClass const * const first = rules.PadAircraft.Count > 0 ? rules.PadAircraft.Items[0] : nullptr;
+		if (first != nullptr && first->Dock.Count > 0 && first->Dock.Items[0] == this && !rules.SeparateAircraft) {
+			int const second = rules.PadAircraft.Count > 1 ? rules.PadAircraft.Items[1]->GetCost() : 0;
+			int const firstCost = first->GetCost();
+			cost -= (firstCost + second) / 2; // cdq / sub / sar: toward zero
+		}
+	} else {
+		AircraftTypeClass const * const first = rules.PadAircraft.Items[0]; // +0xB5C
+		if (first->Dock.Items[0] == this && !rules.SeparateAircraft) {         // +0x3EC; +0x17E8
+			int const second = rules.PadAircraft.Items[1]->GetCost(); // slot 43
+			int const firstCost = first->GetCost();
+			cost -= (firstCost + second) / 2; // cdq / sub / sar: toward zero
+		}
 	}
 	if (FreeUnit != nullptr) {
 		cost -= FreeUnit->GetCost();
