@@ -1,6 +1,6 @@
 # Community libraries
 
-Status: design, not started (12-06). The owner's idea: mods made for the
+Status: design; version survey done for five families, Phobos under way (12-06). The owner's idea: mods made for the
 community's extensions (the DLLs loaded into gamemd through Syringe) run on
 OpenYR through our own libraries, which read the same INI language and
 behave as those extensions did. None of the extensions' code is in them.
@@ -21,7 +21,11 @@ new tags, changed vanilla behavior, raised limits.
    translating its source, no disassembly of its DLL (REA and Ghidra are
    never pointed at one). Copying or translating it would bring its
    authorship and license into OpenYR. Running the original DLL as a black
-   box to compare behavior is allowed (see Proof).
+   box to compare behavior is allowed (see Proof). Documentation that was
+   itself made from an extension's code is code for this rule: the
+   vera20k project's NPatch and Ares pages (written from disassembly) and
+   ModEnc's "Ares Developer Scrapbook" and "Contributing to Ares" (code
+   excerpts) are not sources.
 2. **The core stays gamemd.** With no library active, OpenYR is the exact
    executable, as now. A library changes nothing unless a mod selects it.
 3. **One library per extension version.** A library reproduces one
@@ -37,6 +41,61 @@ new tags, changed vanilla behavior, raised limits.
    names. The extensions' names appear only in this document and in the
    selection table that says which launch setting picks which library.
    (Naming scheme: the owner's decision, open.)
+
+## Families and series (the owner's list, 12-06)
+
+Extensions changed tags between releases, sometimes for the better, so
+later mods want the newest release and older mods still need the release
+they were made for. Each family is therefore split into **series**: a
+series is a run of releases in which no tag changes meaning or goes away;
+the library for a series reproduces its latest release. A release that
+changes or removes a tag starts the next series. Added tags do not split a
+series (older mods never use them).
+
+- **RockPatch:** all releases, in series as above.
+- **NPatch:** a successor to RockPatch, but its own family.
+- **Ares and Antares:** one family, called Ares for now (their tags are
+  generally the same); split later only if a mod needs it.
+- **Kratos:** its own family.
+- **Phobos:** its own family (often loaded together with Ares).
+- Oddities to remember: the YR aggressive stance DLL, and YR Dynamic Patch
+  (OpenYR may get a patch of its own kind later).
+
+### Survey results (12-06)
+
+From documentation and release notes only (ModEnc, the extensions' own
+manuals, migration guides and release pages). The full notes, with
+sources, are local: `re/survey/` (gitignored). Strict series follow the
+rule above; practical ones merge what no mod is known to need apart.
+
+| Family | Releases found | Series | Build first |
+|---|---|---|---|
+| RockPatch (exe patch, 2005-07) | 9: 1.02 to 1.10 (#0036) | RP-A 1.00-1.07b; RP-B 1.08-1.08 SE (high track bridges off); RP-C CE (FourthPowerPlant obsolete); RP-D 1.10 (SovietAdvancedPower dropped). CE and 1.10 builds likely split further | after the corpus |
+| NPatch (exe patch) | four lines: VK 1.00/SE (2007-08), VK AE, NPExt (2011), NPSE 2.0 (active, 2026) | one per line so far; NPSE 2.0 likely splits (tag renames, unconfirmed) | after the corpus |
+| Ares (incl. Antares) | 25: 0.1 (2010) to 3.0p1 (2022) | 12 strict, A1 0.1 to A12 3.0-3.0p1 (11 without the 0.3 parser change, 16 counting behavior-only changes); Antares = A12 with its own changes off by default | A12 (3.0p1): CnCNet's YR client ships it, most current mods target it |
+| Kratos | DP builds (~2022, no notes), Lite v0.1-v0.43 (2022-23), KratosPP v0.1-v0.2.4 (2024-26) | ~19 strict (renames in most releases); practical: Lite v0.43 and KratosPP v0.2.4 | KratosPP v0.2.4 |
+| YR aggressive stance | 2: 2025-01, v1.1 2025-02 | one (v1.1): a hotkey command, no INI tags | small, any time |
+| YR Dynamic Patch | 3: 1.0 (2021), 2.0 beta, 2.1 alpha (2022) | DP-1 `Script=`, DP-2 `Scripts=` | a mod's behavior is C# it ships, run by the patcher: support means hosting such scripts, our own kind (open) |
+| Phobos | survey under way | | |
+
+Ares tags: 807 names in the 3.0 documentation (194 at 0.1, 407 at 0.2,
+562 at 0.7, 730 at 0.E, 800 at 3.0; lower bounds), 393 ModEnc pages.
+
+Detection, beyond the launch settings:
+
+- RockPatch and NPatch change the executable itself and leave no `-i=`;
+  they are found by tag fingerprints, or by a table of the patched
+  executables' hashes (needs their installers: a download).
+- Antares logs itself in `syringe.log` as "Applying Ares 3.0p1": only the
+  DLL's name (`Antares.dll`, no `.inj`) tells it apart.
+- Tag fingerprints bracket a version: the newest tag a mod uses gives the
+  earliest release, a tag removed later the latest (e.g. Ares
+  `Deliver.Buildups` means 0.C or older, `KeepAlive` 3.0 or newer; Kratos
+  `Destory` means before Lite v0.13). The survey files list them.
+
+After these families: the owner's next step is a new engine of our own.
+OpenYR and its libraries are then left as they are, changed only for a
+bug someone reports or the new engine's testing finds.
 
 ## What a library is
 
@@ -83,7 +142,9 @@ launch settings start Syringe with `-i=<dll>` arguments. OpenYR reads those
 settings and activates the matching libraries in the same order the DLLs
 were loaded (mods often stack two extensions). A small manifest in the mod
 folder overrides the detection where it fails. A table in this document
-maps each DLL name and version to a library.
+maps each DLL name and version to a library. Extensions that patch the
+executable instead (RockPatch, NPatch) appear in no launch setting: the
+mod's tags pick them (see Survey results).
 
 ## Proof
 
@@ -126,6 +187,13 @@ Measure before building, so the work goes in order of use.
 
 ## Open decisions (the owner's)
 
+- Series granularity: Ares 11, 12 or 16; Kratos strict or the two
+  practical libraries; whether a map feature (RockPatch's high track
+  bridges) splits a series; whether NPExt and NPSE 2.0 belong to NPatch.
+- Downloads (each needs the owner's OK): Ares release archives (the 0.2
+  to 2.0 changelogs, `ares.mix` hashes), the Ares documentation's full
+  history, RockPatch and NPatch installers (help files, executable
+  hashes).
 - The naming scheme for the libraries and their files.
 - Which extension and version comes first, after the survey.
 - Whether OpenYR's own new behavior (beyond the extensions) is ever added,
