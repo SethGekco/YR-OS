@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The window OpenYR's nested display shows in (tools/launch.sh, OPENYR_NESTED).
 
-    tools/nestframe.py DISPLAY WxH [TITLE]
+    tools/nestframe.py [--minimized] DISPLAY WxH [TITLE]
 
 Starts Xephyr on DISPLAY (":17") embedded in a window of its own on the
 real display, with a screen of WxH (the Wine desktop's size), and keeps
@@ -15,6 +15,10 @@ modes that fit the host's screen, so a screen shrunk to a mission's
 An embedded Xephyr keeps the screen size it started with when its parent
 window changes size, so the screen stays WxH while the window follows
 the game.
+
+--minimized starts the window minimized (test runs: the game keeps
+running and xwd reads the nested display's own screen, while a pointer
+passing over the window cannot scroll the game's view).
 
 Ends Xephyr when the window closes or on SIGTERM/SIGINT.
 """
@@ -45,10 +49,13 @@ def game_size(display):
 
 
 def main():
-    if len(sys.argv) < 3:
+    args = sys.argv[1:]
+    minimized = "--minimized" in args
+    args = [a for a in args if a != "--minimized"]
+    if len(args) < 2:
         sys.exit(__doc__)
-    display, size = sys.argv[1], sys.argv[2]
-    title = sys.argv[3] if len(sys.argv) > 3 else "OpenYR"
+    display, size = args[0], args[1]
+    title = args[2] if len(args) > 2 else "OpenYR"
     width, height = (int(v) for v in size.split("x"))
 
     root = tk.Tk(className="OpenYR")
@@ -57,6 +64,8 @@ def main():
     root.resizable(False, False)
     frame = tk.Frame(root, width=width, height=height, bg="black")
     frame.pack(fill="both", expand=True)
+    if minimized:
+        root.iconify()
     root.update()
     # Xephyr takes its parent's size when it starts; -screen after
     # -parent embeds the screen in that window.

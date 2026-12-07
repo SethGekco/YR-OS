@@ -21,6 +21,9 @@
 #                      every new OpenGL program on the real display fails).
 #                      The window (tools/nestframe.py) follows the size of
 #                      the game's mode; Xephyr's screen stays the desktop's
+#   OPENYR_NESTED_MINIMIZED=1  that window starts minimized (test runs:
+#                      screenshots come from the nested display itself,
+#                      and a pointer passing over cannot scroll the game)
 #   OPENYR_DESKTOP     the size of the desktop, 1024x768
 #
 #   tools/launch.sh [exe] [-- arguments for the game]
@@ -70,7 +73,7 @@ if [ -n "${OPENYR_NESTED:-}" ]; then
 	# screen (a screen shrunk to 640x480 refuses the menus' 800x600 after a
 	# mission). Without the virtual desktop Wine would set Xephyr's own
 	# modes, and it reaches 640x480 by turning Xephyr's 480x640 on its side.
-	python3 "$here/tools/nestframe.py" "$nd" "$size" OpenYR >/dev/null 2>&1 &
+	python3 "$here/tools/nestframe.py" ${OPENYR_NESTED_MINIMIZED:+--minimized} "$nd" "$size" OpenYR >/dev/null 2>&1 &
 	nested=$!
 	trap 'kill $nested 2>/dev/null' EXIT
 	for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X${nd#:}" ] && break; sleep 0.1; done
