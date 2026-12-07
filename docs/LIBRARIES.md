@@ -72,14 +72,18 @@ rule above; practical ones merge what no mod is known to need apart.
 |---|---|---|---|
 | RockPatch (exe patch, 2005-07) | 1.00 to 1.10 #0036 (2007-06); CE is internally 1.09 (builds 0030-0055, 2007), CE74 a branch; releases checked from the installers' own help | 8 from the help files: RP-1 1.00-1.04c; RP-2 1.05-1.05c (Spyplane renamed SpyPlane); RP-3 1.06; RP-4 1.07-1.07b ([SpecialColors] removed); RP-5 1.08 (InfDeath lists removed, Dom* keys renamed); RP-6 1.08 SE; RP-7 CE + CE74 (32 renames); RP-8 1.10 (FourthPowerPlant, SovietAdvancedPower dropped) | after the corpus |
 | NPatch (exe patch) | VK's 1.00 (2007-07), SE #0020-#0022 (2007-09 to 2008-01), AE #0011 (2008-01); NPExt (2011) and NPSE 2.0 (active) are later lines VK's files never mention | VK: NP-1 1.00, NP-2 SE ([MenuColors] deprecated), NP-3 AE (Fourth* keys move to side sections); NPExt, NPSE 2.0: need their manuals | after the corpus |
-| Ares (incl. Antares) | 25: 0.1 (2010) to 3.0p1 (2022) | 12 strict, A1 0.1 to A12 3.0-3.0p1 (11 without the 0.3 parser change, 16 counting behavior-only changes); Antares = A12 with its own changes off by default | A12 (3.0p1): CnCNet's YR client ships it, most current mods target it |
+| Ares (incl. Antares) | 25: 0.1 (2010) to 3.0p1 (2022), each release's own documentation checked | 12 strict, confirmed release by release: A1 0.1-0.1p1, A2 0.2-0.2p2, A3 0.3, A4 0.4, A5 0.5, A6 0.6-0.8, A7 0.9-0.B, A8 0.C-0.Cp1, A9 0.D-0.Dp1, A10 0.E-1.0p1, A11 2.0-2.0p1, A12 3.0-3.0p1 (11 without the 0.3 parser rewrite; 16 counting the migration guide's behavior-only changes); Antares = A12 with its own changes off by default | A12 (3.0p1): CnCNet's YR client ships it, most current mods target it |
 | Kratos | DP builds (~2022, no notes), Lite v0.1-v0.43 (2022-23), KratosPP v0.1-v0.2.4 (2024-26) | ~19 strict (renames in most releases); practical: Lite v0.43 and KratosPP v0.2.4 | KratosPP v0.2.4 |
 | YR aggressive stance | 2: 2025-01, v1.1 2025-02 | one (v1.1): a hotkey command, no INI tags | small, any time |
 | YR Dynamic Patch | 3: 1.0 (2021), 2.0 beta, 2.1 alpha (2022) | DP-1 `Script=`, DP-2 `Scripts=` | a mod's behavior is C# it ships, run by the patcher: support means hosting such scripts, our own kind (open) |
 | Phobos (Syringe DLL, often with Ares) | 13 stable: 0.1 (2021) to 0.4.0.2 (2026-01); 0.5 in pre-release; 42 numbered dev builds (0.4 came from about build 45, builds 46-48 lead to 0.5) | 7 strict: 0.1.x, 0.2.x, 0.3.x, 0.4-0.4.0.1, 0.4.0.2 (elite units no longer scatter), 0.5, 0.6; practical: 0.3.0.1, 0.4.0.2, 0.5 with switches for the dev builds between | 0.5 set to behave as dev build 48: the owner's install runs build 48, so it can be compared side by side at once |
 
-Ares tags: 807 names in the 3.0 documentation (194 at 0.1, 407 at 0.2,
-562 at 0.7, 730 at 0.E, 800 at 3.0; lower bounds), 393 ModEnc pages.
+Ares tags, exact from each release's documentation (section and key):
+151 at 0.1, 369 at 0.2, 533 at 0.7, 730 at 0.E to 1.0p1, 787 at 2.0, 828
+at 3.0; across the releases 41 removed, 18 renamed, 60 redefined, 49
+defaults changed (`re/survey/ares-tags-by-release.tsv`). The release's
+Ares.dll hash names it exactly (`re/survey/downloads/ares-hashes.tsv`);
+ares.mix is shared by several releases.
 Phobos keys (lower bounds, from each documentation version): 340 at 0.3,
 842 at 0.4, 1,261 at build 48, 1,586 on the 0.5 branch; of 0.4.0.2's 846,
 830 keep their names in 0.5 and 12 more are renames 0.5 still reads.
