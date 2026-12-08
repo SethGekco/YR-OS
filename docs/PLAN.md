@@ -5487,11 +5487,47 @@ executable's on the same inputs under Wine and compares what both leave.
   field values (AI_Think, 11 runs of 800; laid out differently, they land
   on different fields: the scenario generator's indexes, kept in range
   since).
-- Wave 33's last runs (2026-12-08, 300 runs a case): HouseClass, 198
-  cases: 153 match, none differ, 30 never ran, 15 not run; the type
-  classes with TiberiumClass, RulesClass, ScenarioClass and the layout
-  check, 173 cases: 106 match, none differ, 33 never ran, 34 not run.
-  No host stalled.
+- BuildingClass, UnitClass and FactoryClass (285 cases) joined the
+  method cases, and the house cases' scenes gained a building, a unit, a
+  factory and the unit's locomotor. The world grew with them: two
+  weapons on every techno type (a warhead and a projectile each), a
+  512 x 512 cell table with a 4 x 4 block of real cells at the origin,
+  one zone, a map 2 cells wide (the cell iterator walks six cells and
+  ends at a null one; width 0 walked off the table), a radar surface,
+  the colour schemes, Tactical, a pad aircraft that docks at an
+  airfield, a planning token for every techno. Harness lessons: a
+  pointer the executable keeps to a locomotor names its ILocomotion
+  part (the object + 4); a CellStruct reference argument is a short
+  list ending at (0x7FFF, 0x7FFF) (Destory walks foundations); each
+  copy owns its vectors' storage (shared storage kept a run's stale
+  radio links); vectors of plain structs go to the executable item by
+  item and compare field by field (padding); RTTI names follow the
+  executable's (`Cell`, `Tactical`). The world's once-made objects are
+  made before a scene first looks at the globals' vectors: the types
+  suite hung at run 1 because its first scene made the techno types,
+  UnitTypeClass::Array had no storage at that look and kept the scene's
+  freed copies. That hang was a fault in the harness itself, which
+  the loader's handler sent to a stale recovery frame and Wine then
+  handed to its debugger; the loader now takes only faults inside a
+  guarded call, and the host reports any other ("FAULTED in run N
+  outside a call") and starts again after the case. More fields kept
+  in range (each read unchecked): a house's own index (a cell's 24
+  sensor counters), missions (the 32 mission controls), a building's
+  animation state (six frame sets), a techno type's index (the houses'
+  counters grow to it). known.txt's `any` rows name a field in every
+  case: CDTimerClass's clock word, which carries no data and which the
+  executable fills from its stack when it copies a timer.
+  Conversion bugs found: FactoryClass::ComputeCRC skipped the reads the
+  executable makes for its compiled-out log, where a factory without an
+  object or an owner faults (made again; FIX FactoryCRCNoObject leaves
+  them out); ForgetBaseNode read the building's type before testing the
+  plan's count.
+- Wave 33's last runs (2026-12-08, 300 runs a case): BuildingClass,
+  UnitClass and FactoryClass, 285 cases: 277 match, none differ, none
+  never ran, 8 not run; HouseClass, 207 cases: 175 match, none differ,
+  15 never ran, 17 not run; the type classes with TiberiumClass,
+  RulesClass, ScenarioClass and the layout check, 179 cases: 118 match,
+  none differ, 27 never ran, 34 not run. No host stalled.
 - Strings: `tools/check_strings.py` checks every literal tied to an
   address and every code literal the executable nearly holds. It found
   StringTable's fatal text ("initilaized", the executable's spelling), the
