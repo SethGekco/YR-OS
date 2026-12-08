@@ -346,6 +346,8 @@ void HouseClass::CreatePowerOutage(int duration)
 void HouseClass::CreateRadarOutage(int duration)
 {
 	RecheckRadar = true;
+	// Modelling: the clock word is an uninitialized stack slot, as in
+	// CreatePowerOutage; left alone.
 	RadarBlackoutTimer.StartTime = Unsorted::CurrentFrame;
 	RadarBlackoutTimer.TimeLeft = duration;
 }

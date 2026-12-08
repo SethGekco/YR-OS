@@ -222,12 +222,15 @@ int main()
 	house->BorrowedTime.TimeLeft = 6;
 	house->ForceEnd();
 	Check("force end: a timer that runs is left alone", house->BorrowedTime.StartTime == 5 && house->BorrowedTime.TimeLeft == 6);
-	// A game that is over for the house: Win does nothing, the timer is
-	// stamped all the same.
+	// A game that is over for the house: Win does nothing, and ForceEnd
+	// returns after it (0x4FCDDB), the timer left as it was (wave 33,
+	// tools/oracle/match: this once stamped it).
 	fresh();
 	house->IsGameOver = true;
+	int const before = house->BorrowedTime.StartTime;
 	house->ForceEnd();
-	Check("force end: the game over: no winner, the timer stamped", !house->IsWinner && house->BorrowedTime.StartTime == 1003);
+	Check("force end: the game over: no winner, the timer untouched", !house->IsWinner && before != 1003
+		&& house->BorrowedTime.StartTime == before);
 
 	Game::Network::MaxAhead = 0;
 	InputManagerClass::Instance = nullptr;

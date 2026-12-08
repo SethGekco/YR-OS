@@ -1093,9 +1093,10 @@ public:
 	// "TXT_LOST" (frame 3) and, unless the player is the observer,
 	// "EVA_YouHaveLost". Answers IsLoser.
 	bool Lose(bool atOnce);
-	// A house that has neither won nor lost wins (with the timer); a
-	// BorrowedTime that never ran is stamped with the current frame
-	// (YRpp's name).
+	// A house that has neither won nor lost wins (with the timer) and that
+	// is all (a game-over house Win refuses keeps a BorrowedTime that never
+	// ran); otherwise a BorrowedTime that never ran is stamped with the
+	// current frame (YRpp's name).
 	void ForceEnd();
 
 	// The house starts making, or queues, the type of kind `kind` with

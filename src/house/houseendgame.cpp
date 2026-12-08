@@ -336,6 +336,7 @@ void HouseClass::ForceEnd()
 {
 	if (!IsLoser && !IsWinner) {
 		Win(false);
+		return; // the borrowed time is left to Win
 	}
 	if (BorrowedTime.StartTime == -1) {
 		BorrowedTime.StartTime = Unsorted::CurrentFrame;

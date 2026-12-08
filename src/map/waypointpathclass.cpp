@@ -224,10 +224,16 @@ WaypointClass * WaypointPathClass::GetWaypointAfter(WaypointClass const * waypoi
 // gamemd 0x763A50 WaypointPathClass::WaypointExistsAt(WaypointClass const * waypoint)
 bool WaypointPathClass::WaypointExistsAt(WaypointClass const * waypoint)
 {
+	// The count first: an empty path answers false without reading the
+	// waypoint (which may then be null).
+	int const count = Waypoints.Count;
+	if (count <= 0) {
+		return false;
+	}
 	// Leptons to cells: divided by 256 toward zero, compared as shorts.
 	short const x = static_cast<short>(waypoint->X / 256);
 	short const y = static_cast<short>(waypoint->Y / 256);
-	for (int i = 0; i < Waypoints.Count; ++i) {
+	for (int i = 0; i < count; ++i) {
 		WaypointClass const & candidate = Waypoints.Items[i];
 		if (static_cast<short>(candidate.X / 256) == x && static_cast<short>(candidate.Y / 256) == y) {
 			CurrentWaypointIndex = i;
