@@ -75,7 +75,7 @@ void TestTables()
 {
 	using namespace DirectSoundDriver;
 	AudioDeviceDriverTag const & device = DeviceDriver;
-	Check("device driver: name and tag", std::strcmp(device.Name, "Direct Sound Driver") == 0
+	Check("device driver: name and tag", std::strcmp(device.Name, "Direct Sound Driver V2.0") == 0
 		&& device.Tag == 0x6D445541u && device.Flags == 0 && device.State == 0 && device.unknown_04 == 0);
 	Check("device driver: entries", device.Open == &Open && device.StartDevice == &StartDevice
 		&& device.Close != nullptr && device.StopDevice != nullptr && device.ChannelDriver == &ChannelDriver);

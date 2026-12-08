@@ -1816,7 +1816,7 @@ public:
 	// multiplayer game with MCVRedeploy that nobody mind-controls sends its
 	// own cell instead, and that is all. Otherwise, with `playEffect`, the
 	// current player's own factory (neither a construction yard nor a
-	// ResourceDestination) says "EVA_NewRallyPoint".
+	// ResourceDestination) says "EVA_NewRallyPointEstablished".
 	void SetRallypoint(CellStruct const * cell, bool playEffect);
 
 	// (?) `object` as a building: itself when its kind is Building, else

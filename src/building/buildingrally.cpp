@@ -57,6 +57,6 @@ void BuildingClass::SetRallypoint(CellStruct const * cell, bool playEffect)
 
 	if (playEffect && Owner->IsControlledByCurrentPlayer() && !Type->ConstructionYard
 		&& !Type->ResourceDestination) { // +0x5ED
-		VoxClass::Play("EVA_NewRallyPoint", -1, -1); // the string at 0x818E58
+		VoxClass::Play("EVA_NewRallyPointEstablished", -1, -1); // the string at 0x818E58
 	}
 }

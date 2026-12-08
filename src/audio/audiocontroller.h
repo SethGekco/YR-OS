@@ -870,7 +870,7 @@ struct AudioDriverNodeTag;
 // converted functions use are declared, named by behavior.
 struct AudioDeviceDriverTag
 {
-	char const * Name = nullptr; // +0x00 (?) "Direct Sound Driver" (0x8166BC) for DirectSound's
+	char const * Name = nullptr; // +0x00 (?) "Direct Sound Driver V2.0" (0x8166BC) for DirectSound's
 	unsigned unknown_04 = 0;     // +0x04
 	unsigned Tag = 0;            // +0x10 (?) 'AUDm' (the bytes "AUDm") for DirectSound's
 	unsigned Flags = 0; // +0x08 (?) bit 1 (2): Audio::OpenDriver sets Audio::unknown_87DE28

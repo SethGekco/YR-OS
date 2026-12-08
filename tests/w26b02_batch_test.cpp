@@ -239,7 +239,7 @@ void TestTooltip()
 	ShowTooltip(&at, nullptr, nullptr);
 	Check("show: no text: the label's",
 		std::u16string(reinterpret_cast<char16_t const *>(state.Text))
-			== u"***FATAL*** String Manager failed to initilazed properly"
+			== u"***FATAL*** String Manager failed to initilaized properly"
 		&& state.OwnerHwnd == nullptr && state.Active == 1);
 	HideTooltip();
 	state = TooltipBlitStateStruct{};

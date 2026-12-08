@@ -355,7 +355,7 @@ void TestProc()
 	Check("proc: version", Game::MainMenuProc(&Dialog, 0x497, 0, 0) == 0 && Messages.size() == 2
 		&& Messages[0].Window == &Dialog && Messages[0].Message == 0x4A9 && Messages[1].Window == Item(0x71D)
 		&& Messages[1].Message == 0x4B2
-		&& Messages[1].Text == "***FATAL*** String Manager failed to initilazed properly 1.001");
+		&& Messages[1].Text == "***FATAL*** String Manager failed to initilaized properly 1.001");
 	// StandardWndProc's own answer comes first: WM_ERASEBKGND answers 1.
 	Check("proc: the standard procedure first", Game::MainMenuProc(&Dialog, 0x14, 0, 0) == 1);
 	if constexpr (Fixes::Enabled) {

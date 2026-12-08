@@ -92,7 +92,7 @@ AudioDriverTag MakeChannelDriver()
 AudioDeviceDriverTag MakeDeviceDriver()
 {
 	AudioDeviceDriverTag driver;
-	driver.Name = "Direct Sound Driver";                     // +0x00 0x8166BC
+	driver.Name = "Direct Sound Driver V2.0";                // +0x00 0x8166BC
 	driver.unknown_04 = 0;                                   // +0x04
 	driver.Flags = 0;                                        // +0x08
 	driver.State = 0;                                        // +0x0C

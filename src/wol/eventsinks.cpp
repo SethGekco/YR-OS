@@ -769,7 +769,7 @@ long WOL::CNetUtilEventSink::OnPing(int res, int time, unsigned, int)
 // gamemd 0x7A30D0 CNetUtilEventSink::OnGameresSent(HRESULT)
 long WOL::CNetUtilEventSink::OnGameresSent(int res)
 {
-	Debug::Log("OnGameresSent %d", res); // 0x4068E0; 0x84A9E0
+	Debug::Log("OnGameresSent  %d\n", res); // 0x4068E0; 0x84A9E0
 	if (res == 0) {
 		Game::Drop_First_Results(); // 0x6C6D00
 	}
@@ -780,7 +780,7 @@ long WOL::CNetUtilEventSink::OnGameresSent(int res)
 // gamemd 0x7A4070 CNetUtilEventSink::OnAgeCheck(HRESULT, int, int)
 long WOL::CNetUtilEventSink::OnAgeCheck(int res, int years, int consent)
 {
-	Debug::Log("OnAgeCheck"); // 0x84AACC
+	Debug::Log("OnAgeCheck\n"); // 0x84AACC
 	AgeCheckResult = res; // 0xB77DF4
 	if (res == 0) {
 		AgeCheckYears = years;     // 0xB77E60
@@ -957,7 +957,7 @@ long WOL::CChatEventSink::OnSetLocale(int res, int newlocale)
 long WOL::CChatEventSink::OnSetTeam(int res, int newteam)
 {
 	if (res != 0) {
-		Debug::Log("OnSetTeam FAILED: %d", newteam); // 0x84B2E4; quirk kept: the team
+		Debug::Log("OnSetTeam FAILED: %d\n", newteam); // 0x84B2E4; quirk kept: the team
 		return 0;
 	}
 	SessionClass::Instance.idxSide = newteam; // 0xA8B3AC (+0x174)
@@ -972,14 +972,14 @@ long WOL::CNetUtilEventSink::OnHighscore(int res, THighscore * list, int totalCo
 	(void)timeStamp;
 	(void)keyRung;
 	if (res != 0) {
-		Debug::Log("There was a problem with getting a high score."); // 0x84AA08
+		Debug::Log("There was a problem with getting a high score.\n"); // 0x84AA08
 		return 0;
 	}
 	Wstring key(""); // 0x7B4630 with 0x889F64
 	for (THighscore const * record = list; record != nullptr; record = record->next) { // +0x18
 		key.Set(record->login_name); // +0x1C
 		key.ToLower();
-		Debug::Log("Hey, I just got %s's high score, which happens to be %d. Guess what, his all-time highest rank is %d",
+		Debug::Log("Hey, I just got %s's high score, which happens to be %d. Guess what, his all-time highest rank is %d\n",
 			key.PeekBuffer(), record->points, record->rank); // 0x84AA38; +0x0C, +0x10
 		Keep(Highscores, key, *record); // 0xB76640; the 0x44 bytes copied (rep movsd, 0x11 words)
 	}

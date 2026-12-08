@@ -568,7 +568,7 @@ bool CoopCampaignClass::SetCampaignInfo(int index, DynamicVectorClass<int> const
 	// on over the next fields); this cuts the name to 19 characters.
 	DecodeInto(Player1Name, player1, Fixes::Enabled); // +0x00
 	DecodeInto(Player2Name, player2, Fixes::Enabled); // +0x1C
-	Debug::Log("@@@@ SetCampaignInfo saw campaign %d\n", CampaignIndex);
+	Debug::Log("@@@@ SetCampaignInfo saw campaign_type %d\n", CampaignIndex);
 	return IsSet;
 }
 

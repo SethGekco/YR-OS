@@ -10,7 +10,7 @@ bool WOLAPIOptions::Read()
 	// The key's path is copied to a 128-byte buffer first (rep movs of
 	// the string at 0x8254E4); the copy changes nothing.
 	void * key = nullptr;
-	long result = Platform::Registry_Open_Key(Platform::RegistryLocalMachine, "SOFTWARE\\Westwood\\WOLAPI",
+	long result = Platform::Registry_Open_Key(Platform::RegistryLocalMachine, "SOFTWARE\\Westwood\\WOLAPI\\",
 		0xF003F, &key); // RegOpenKeyExA 0x7E100C
 	if (result == 0) {
 		// The value is read into the variable that held the answer of the
@@ -52,8 +52,8 @@ bool WOLAPIOptions::Write(unsigned options)
 	// The key's path is copied to a 128-byte buffer first (rep movs of the
 	// string at 0x8254E4), for each of the two opens.
 	void * key = nullptr;
-	if (Platform::Registry_Open_Key(Platform::RegistryLocalMachine, "SOFTWARE\\Westwood\\WOLAPI", 0xF003F, &key) != 0 // 0x7E100C
-		&& Platform::Registry_Create_Key(Platform::RegistryLocalMachine, "SOFTWARE\\Westwood\\WOLAPI", 0xF003F,
+	if (Platform::Registry_Open_Key(Platform::RegistryLocalMachine, "SOFTWARE\\Westwood\\WOLAPI\\", 0xF003F, &key) != 0 // 0x7E100C
+		&& Platform::Registry_Create_Key(Platform::RegistryLocalMachine, "SOFTWARE\\Westwood\\WOLAPI\\", 0xF003F,
 			&key) != 0) { // RegCreateKeyExA 0x7E1018
 		return false;
 	}
@@ -62,7 +62,7 @@ bool WOLAPIOptions::Write(unsigned options)
 	Platform::Registry_Close_Key(key); // 0x7E1004
 	IsRead = false; // +0x04
 	void * again = nullptr;
-	long result = Platform::Registry_Open_Key(Platform::RegistryLocalMachine, "SOFTWARE\\Westwood\\WOLAPI", 0xF003F, &again);
+	long result = Platform::Registry_Open_Key(Platform::RegistryLocalMachine, "SOFTWARE\\Westwood\\WOLAPI\\", 0xF003F, &again);
 	if (result == 0) {
 		// As Read: the value lands in the variable that held the open's
 		// answer.

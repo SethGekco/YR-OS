@@ -72,7 +72,7 @@ void TestHelp()
 	Args args({"-x", "/?", "-noaudio"});
 	Check("help: false", !args.Parse());
 	Check("help: six lines", Lines.size() == 6
-		&& Lines[0] == "***FATAL*** String Manager failed to initilazed properly");
+		&& Lines[0] == "***FATAL*** String Manager failed to initilaized properly");
 	Check("help: upper-cased in place", std::strcmp(args.Pointers[1], "-X") == 0 && args.Text[0] == "gamemd.exe");
 	Check("help: the rest not read", Audio::SoundAllowed == 1);
 

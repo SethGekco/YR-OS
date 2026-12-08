@@ -529,7 +529,7 @@ void TestRating()
 		&& std::strcmp(Game::RAMText, "RAM reported: 300 Mb") == 0
 		&& std::strcmp(Game::VRAMText, "VRAM reported: 4 Mb") == 0
 		&& std::strcmp(Game::BlitText, "0 blits per second\n") == 0
-		&& std::strcmp(Game::ProfileText, "Profile: 3") == 0);
+		&& std::strcmp(Game::ProfileText, "Profile: 3\n") == 0);
 
 	// DirectDraw with 16 MB (9) and the measurement: the clock moves 100
 	// ms a reading, so after the start (100) the readings 200 .. 1,100

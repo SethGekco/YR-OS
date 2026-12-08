@@ -41,7 +41,7 @@ int AudioStream::StartService()
 		// bytes for "Unable to change the priority of ..." (0x81628C); the
 		// line goes to the debug log, compiled out (0x4068E0). The system's
 		// message text is not reproduced.
-		Debug::Log("Unable to change the priority of the stream thread - %s\n", "");
+		Debug::Log("Unable to change the priority of the Streamer Thread - %s\n", ""); // 0x81628C
 	}
 	ServiceRunning = 1; // 0x87E820
 	ListReady = 1;      // 0x87E81C

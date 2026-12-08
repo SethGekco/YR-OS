@@ -702,6 +702,6 @@ int Game::Machine_Rating()
 	}
 	MachineRating = rating;
 	// "Overall performance profile = %d\n" (0x827E80) is compiled out.
-	std::snprintf(ProfileText, sizeof ProfileText, "Profile: %d", MachineRating); // 0x827E70
+	std::snprintf(ProfileText, sizeof ProfileText, "Profile: %d\n", MachineRating); // 0x827E70
 	return MachineRating;
 }

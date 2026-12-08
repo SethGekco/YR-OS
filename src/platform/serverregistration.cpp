@@ -31,6 +31,9 @@ struct CreatedKey
 	std::string Path;
 };
 
+// A key's path without case and without trailing backslashes (the system
+// takes a path that ends in one as the key without it), as registry.cpp's
+// table holds it.
 std::string Upper(char const * text)
 {
 	std::string result = text;
@@ -38,6 +41,9 @@ std::string Upper(char const * text)
 		if (c >= 'a' && c <= 'z') {
 			c = static_cast<char>(c - 'a' + 'A');
 		}
+	}
+	while (!result.empty() && result.back() == '\\') {
+		result.pop_back();
 	}
 	return result;
 }

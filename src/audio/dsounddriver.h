@@ -307,7 +307,7 @@ void MixRound(AudioDeviceTag * device);
 // Answers 0. The critical section of 0x87E880 is left out (see Open).
 unsigned SoundThread(void * block);
 
-// The device driver's table (0x816358): "Direct Sound Driver", the tag
+// The device driver's table (0x816358): "Direct Sound Driver V2.0", the tag
 // 'AUDm', Open, Close, StartDevice, StopDevice and ChannelDriver; Flags
 // and State start 0. Audio::StartDriver points at it.
 extern AudioDeviceDriverTag DeviceDriver;

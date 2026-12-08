@@ -500,7 +500,7 @@ bool Receive_Remote_File(char const * name, unsigned size, int gameMode, bool sh
 			Debug::Log("Received file chunk %d\n", static_cast<int>(static_cast<short>(chunk->Index))); // 0x83E980
 		} else {
 			Restart(timer, ticks / 2);
-			Debug::Log("Received file chunk %d/%d with %d sec left\n", static_cast<int>(static_cast<short>(chunk->Index)),
+			Debug::Log("Received file chunk %d/%d with %d seconds left\n", static_cast<int>(static_cast<short>(chunk->Index)),
 				static_cast<int>(chunks), Ticks_Left(timer)); // 0x83E998
 		}
 		std::size_t const at = static_cast<std::size_t>(chunk->Index) * 0xC0;
@@ -580,7 +580,7 @@ bool Get_Scenario_From_Host(char * fileName, int gameMode, bool showProgress)
 		}
 	}
 	if (Ticks_Left(timer) == 0) {
-		Debug::Log("Timeout waiting for REQ_SCENARIO\n"); // 0x83E8AC
+		Debug::Log("Timeout waiting for REQ_SCENARIO packet send\n"); // 0x83E8AC
 		return false;
 	}
 
@@ -622,7 +622,7 @@ bool Get_Scenario_From_Host(char * fileName, int gameMode, bool showProgress)
 		Debug::Log("File name is %s\n", fileName); // 0x83E878
 	}
 	if (Ticks_Left(timer) == 0) {
-		Debug::Log("Timeout waiting for host to respond\n"); // 0x83E83C
+		Debug::Log("Timeout waiting for host to respond to file info request\n"); // 0x83E83C
 		return false;
 	}
 
@@ -654,7 +654,7 @@ bool Get_Scenario_From_Host(char * fileName, int gameMode, bool showProgress)
 		}
 	}
 	if (Ticks_Left(timer) == 0) {
-		Debug::Log("Timeout waiting for FILE_INFO_ACK\n"); // 0x83E7F4
+		Debug::Log("Timeout waiting for FILE_INFO_ACK send\n"); // 0x83E7F4
 		return false;
 	}
 	bool const received = Receive_Remote_File(fileName, size, gameMode, showProgress); // 0x6941A0

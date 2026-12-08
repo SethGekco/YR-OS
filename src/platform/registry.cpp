@@ -46,6 +46,18 @@ std::string Upper(char const * text)
 	return result;
 }
 
+// A key's path as the table holds it: without case and without trailing
+// backslashes (the system opens a path that ends in one, as the
+// executable's WOLAPI key does, as the key without it).
+std::string Key_Path(char const * path)
+{
+	std::string result = Upper(path);
+	while (!result.empty() && result.back() == '\\') {
+		result.pop_back();
+	}
+	return result;
+}
+
 constexpr long Success = 0;
 constexpr long NotFound = 2;
 constexpr long MoreData = 234;
@@ -101,7 +113,7 @@ long Query_Native(HKEY key, char const * name, unsigned * type, void * data, uns
 long Registry_Open_Key(unsigned root, char const * path, unsigned access, void ** key)
 {
 	(void)access;
-	auto const found = Values().find({root, Upper(path)});
+	auto const found = Values().find({root, Key_Path(path)});
 	if (found == Values().end()) {
 #ifdef _WIN32
 		HKEY opened = nullptr;
@@ -190,7 +202,7 @@ long Registry_Close_Key(void * key)
 void Registry_Set_Value(unsigned root, char const * path, char const * name, unsigned type, void const * data,
 	unsigned size)
 {
-	Value & value = Values()[{root, Upper(path)}][Upper(name)];
+	Value & value = Values()[{root, Key_Path(path)}][Upper(name)];
 	value.Type = type;
 	unsigned char const * const bytes = static_cast<unsigned char const *>(data);
 	value.Bytes.assign(bytes, bytes + size);
@@ -198,7 +210,7 @@ void Registry_Set_Value(unsigned root, char const * path, char const * name, uns
 
 bool Registry_Has_Value(unsigned root, char const * path, char const * name)
 {
-	auto const found = Values().find({root, Upper(path)});
+	auto const found = Values().find({root, Key_Path(path)});
 	if (found != Values().end() && found->second.count(Upper(name)) != 0) {
 		return true;
 	}

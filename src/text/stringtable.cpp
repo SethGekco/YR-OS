@@ -20,7 +20,7 @@ CSFString * StringTable::LastLoadedString = nullptr;
 void ** StringTable::UnusedChain = nullptr;
 
 WideChar const StringTable::FatalText[] =
-	u"***FATAL*** String Manager failed to initilazed properly";
+	u"***FATAL*** String Manager failed to initilaized properly"; // the executable's spelling (0x84583C)
 WideChar const StringTable::MissingFormat[] = u"MISSING:'%hs'";
 
 namespace {
