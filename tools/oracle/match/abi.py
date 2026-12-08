@@ -50,18 +50,32 @@ REG = {'ecx': ('ecx', 'cx', 'cl', 'ch'), 'edx': ('edx', 'dx', 'dl', 'dh')}
 def guess(address, size):
     code = listing(address, size)
     seen = {}
-    pushes = 0
+    depth = 0  # bytes the function has put on the stack (push, sub esp)
+    frame = None  # the depth at `mov ebp,esp`
     stack_args = set()
     rets = set()
     fp_ret = False
+    at_target = {}  # a jump's target -> the depth the jump leaves (a path
+    # that skipped a callee-cleaned call, whose pops this scan cannot see)
     for line in code:
-        m = re.match(r'\s+[0-9a-f]+:\s+(\S+)\s*(.*)', line)
+        m = re.match(r'\s+([0-9a-f]+):\s+(\S+)\s*(.*)', line)
         if not m:
             continue
-        op, rest = m.group(1), m.group(2)
+        here, op, rest = int(m.group(1), 16), m.group(2), m.group(3)
+        if here in at_target:
+            depth = at_target[here]
+        if op.startswith('j'):
+            t = re.match(r'\s*0x([0-9a-f]+)\s*$', rest)
+            if t:
+                at_target.setdefault(int(t.group(1), 16), depth)
         dst, _, src = rest.partition(',')
         for reg, names in REG.items():
             if reg in seen:
+                continue
+            if op == 'push' and dst.strip() in ('ecx', 'edx') and depth == 0 and not src:
+                continue  # `push ecx` first thing: a stack slot reserved, not a read (VC6)
+            if op == 'cdq' and reg == 'edx':
+                seen[reg] = 'written'  # EAX's sign into EDX
                 continue
             uses_src = any(re.search(r'\b%s\b' % n, src) for n in names)
             uses_dst = any(re.search(r'\b%s\b' % n, dst) for n in names)
@@ -73,14 +87,26 @@ def guess(address, size):
                 seen[reg] = 'written'
             elif op == 'call':
                 seen.setdefault(reg, 'written (call)')
-        if op == 'push':
-            pushes += 1
-        elif op == 'pop':
-            pushes -= 1
+        # the stack arguments: [esp+N] above the return address, less what
+        # the function has put on the stack so far (a frame's locals too);
+        # read before the change an instruction makes
         for off in re.findall(r'\[esp\+0x([0-9a-f]+)\]', rest):
-            arg = int(off, 16) - 4 * pushes
+            arg = int(off, 16) - depth
             if arg >= 4:
                 stack_args.add(arg)
+        if frame is not None:
+            for off in re.findall(r'\[ebp\+0x([0-9a-f]+)\]', rest):
+                arg = int(off, 16) - frame
+                if arg >= 4:
+                    stack_args.add(arg)
+        if op == 'mov' and dst.strip() == 'ebp' and src.strip() == 'esp' and frame is None:
+            frame = depth  # an EBP frame: [ebp+N] is [esp+N] at this point
+        if op == 'push':
+            depth += 4
+        elif op == 'pop':
+            depth -= 4
+        elif op in ('sub', 'add') and dst.strip() == 'esp' and re.match(r'\s*0x[0-9a-f]+\s*$', src):
+            depth += int(src, 16) * (1 if op == 'sub' else -1)
         if op.startswith('ret'):
             rets.add(int(rest, 16) if rest.strip() else 0)
         if op.startswith('fld') or op.startswith('fild'):

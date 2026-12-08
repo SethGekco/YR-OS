@@ -1,0 +1,54 @@
+# Methods the generated cases leave out: ADDRESS<TAB>why. A method that
+# deletes its own object (or may) frees the scene's copy, which is no heap
+# block on either side. From `delete this` in src (12-07).
+# ADDRESS<TAB>+0xN<TAB>why instead runs the method with the executable's
+# `this` N bytes into the object: its function belongs to a part of the
+# object the conversion folds into the class. ADDRESS<TAB>args LO..HI *
+# <TAB>why keeps the number arguments in range (`*` free): a method whose
+# unchecked index would write outside the object, on both sides.
+0x4FB920	HouseClass::SDDTORAllAndTriggers ends in delete this (slot 8, +0x20)
+0x6340B0	PlanningNodeClass::RemoveMember may delete this
+0x636310	PlanningTokenClass::Destroy deletes this
+0x4A0540	ConnectionPointClass::Release may delete this
+0x4A0010	EnumConnectionsClass::Release may delete this
+0x4A09B0	EnumConnectionPointsClass::Release may delete this
+0x4A3240	CStreamClass::Release may delete this
+0x543330	IsometricTileClass::Mark may delete this
+0x4084C0	AudioSoundTag::Destroy deletes this
+0x408E00	AudioBufferItemTag::Free deletes this
+0x408840	AudioBufferTag::Destroy deletes this
+0x402170	AudioChannelTag::Destroy deletes this
+0x402550	AudioChannelTag::Free deletes this
+0x401B00	AudioSampleCacheTag::Destroy deletes this
+0x407A90	AudioStream::Destroy deletes this
+0x46B9A0	BulletClass::Release may delete this
+0x6E9140	TeamClass::Update may delete this
+0x6EA3E0	TeamClass::Recalculate may delete this
+0x6ECFB0	TeamClass::Step_ChangeTeam may delete this
+0x5FF320	SpotlightClass::Update may delete this
+0x65B800	RadSiteClass::Update may delete this
+0x550080	LaserDrawClass::Update may delete this
+0x4D0530	LocomotionClass::Release may delete this
+0x65D670	RefCounted::Release may delete this
+0x53CBE0	IonBlastClass::Update may delete this
+0x410E50	ABuffer::ReleaseSurface may delete this
+0x7BCAE0	ZBuffer::ReleaseSurface may delete this
+0x7740A0	WebBrowser::Destroy deletes this
+0x4F7850	+0x1D0	ResetStartingSettings writes [ecx+0..0x10]: the starting settings at house +0x1D0 (no callers)
+0x4FA2E0	args 131..16768 *	AdjustThreatPosed adjusts the 3x3 block around the index unchecked (FIX HouseThreatPosedBound)
+0x4F6EC0	args 0..2	AssignHandicap indexes Rules' Difficulties[3] and TeamDelays unchecked
+0x4F9610	args * 0..3	GiveTiberium indexes TiberiumClass::Array unchecked
+0x4F9700	args -5..300 0..3	GiveWeed indexes the weed storage by tiberium unchecked
+0x504740	args 0..11	EnsurePlanningPathExists makes PlanningPaths[index] unchecked (twelve paths)
+0x4FA350	args * 0..0	Begin_Production looks the type up by index unchecked (GetByTypeAndIndex 0x48DCD0): only index 0 is in every kind's array
+0x4FD060	args 0..20 *	FindBuildingOfType grows the counter to index + 10 unchecked: a random index asks for a gigabyte, which one heap gives and the other does not
+0x45F230	LoadArt reads the art through the MIX file list (0xABEFE0), which the harness does not set up: the executable faults on it, and a run that gets past it left a heap broken (a later allocation hung)
+0x45E8B0	args 0..5 * * *	SetAnimFrame indexes BuildingAnimFrame[6] by its state unchecked
+0x68BCE0	args 0..701	GetWaypointCell reads Waypoints[702] by its index unchecked
+0x68BD00	args * 0..701	GetWaypointCoords3D reads Waypoints[702] by its index unchecked
+0x68BF30	args 0..701	ClearWaypoint writes Waypoints[702] by its index unchecked
+0x68BF50	args 0..701 *	SetWaypoint writes Waypoints[702] by its index unchecked
+0x717890	args * -1..17	SetTurretWeapon writes TurretWeapon[18] by the weapon unchecked (-1 is IsChargeTurret's word; FIX TurretWeaponBound): a random weapon wrote into the heap and a later case hung
+0x7178B0	args 0..17	GetTurretWeapon reads TurretWeapon[18] by its index unchecked
+0x4FAA10	args * 0..0	AbandonProduction looks the type up by index unchecked (GetByTypeAndIndex 0x48DCD0): only index 0 is in every kind's array
+0x4FB0E0	args * 0..0	Place_Object looks the type up by index unchecked (GetByTypeAndIndex 0x48DCD0): only index 0 is in every kind's array

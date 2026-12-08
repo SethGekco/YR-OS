@@ -1,0 +1,17 @@
+# The classes whose converted methods run against the executable's through
+# the object bridge (methods.py --class): CLASS=CONCRETE,OTHER... where
+# CONCRETE is the prototype the method runs on (a CLASS) and the OTHERs are
+# put in the scene for pointer fields and arguments to name. Every class
+# named here needs a prototype in objects/cases_objects.cpp (objects/prototypes.h).
+HouseClass=HouseClass,HouseTypeClass
+HouseTypeClass=HouseTypeClass
+TiberiumClass=TiberiumClass
+AbstractTypeClass=UnitTypeClass,HouseClass,HouseTypeClass
+ObjectTypeClass=UnitTypeClass,HouseClass,HouseTypeClass
+TechnoTypeClass=UnitTypeClass,BuildingTypeClass,HouseClass,HouseTypeClass
+BuildingTypeClass=BuildingTypeClass,HouseClass,HouseTypeClass
+UnitTypeClass=UnitTypeClass,HouseClass,HouseTypeClass
+InfantryTypeClass=InfantryTypeClass,HouseClass,HouseTypeClass
+AircraftTypeClass=AircraftTypeClass,HouseClass,HouseTypeClass
+RulesClass=RulesClass
+ScenarioClass=ScenarioClass

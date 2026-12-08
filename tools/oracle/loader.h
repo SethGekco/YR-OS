@@ -12,6 +12,10 @@
 static unsigned char *Image;
 static unsigned char Arena[0xB00000] __attribute__((aligned(4096)));
 DWORD SavedEsp;
+/* The thread in call_guarded (its TEB's ClientId.UniqueThread, fs:0x24):
+   a fault on any other thread is not a guarded call's, and SavedEsp is not
+   its stack (12-08: a match host's stall-guard thread, sent there, looped). */
+volatile DWORD GuardedThread;
 static volatile DWORD FaultCode, FaultEip;
 
 int __cdecl call_guarded(void *f);
@@ -21,6 +25,8 @@ __asm__(
 	"_call_guarded:\n"
 	"  push %ebp\n push %ebx\n push %esi\n push %edi\n"
 	"  mov %esp, _SavedEsp\n"
+	"  mov %fs:0x24, %eax\n"
+	"  mov %eax, _GuardedThread\n"
 	"  mov 20(%esp), %eax\n"
 	"  call *%eax\n"
 	"  xor %eax, %eax\n"
@@ -37,6 +43,8 @@ static LONG CALLBACK on_fault(EXCEPTION_POINTERS *e)
 {
 	DWORD code = e->ExceptionRecord->ExceptionCode;
 	if (code == 0x406D1388 || code == DBG_PRINTEXCEPTION_C) /* thread name, OutputDebugString */
+		return EXCEPTION_CONTINUE_SEARCH;
+	if (GuardedThread && GetCurrentThreadId() != GuardedThread)
 		return EXCEPTION_CONTINUE_SEARCH;
 	FaultCode = code;
 	FaultEip = e->ContextRecord->Eip;

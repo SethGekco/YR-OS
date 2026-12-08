@@ -5356,14 +5356,149 @@ headers (absent; downloads need the owner's OK).
   get what the game always has instead of fault guards: map bounds of 20
   (the aircraft tracker divides by a twentieth), stand-in PadAircraft
   (tests/w29_padaircraft.h), a radar surface, the radar and tab button
-  shapes, a font, the locomotor classes registered. Left: SetCampaign and
-  LoadProgress (coop campaign) and WDT Build_Grid still use a throwing
-  `new` where the executable uses the answer unchecked.
+  shapes, a font, the locomotor classes registered. SetCampaign and
+  LoadProgress (coop campaign) and WDT Build_Grid, left with a throwing
+  `new` where the executable uses the answer unchecked, became nothrow in
+  wave 33.
 - Mods made for the extension DLLs (loaded through Syringe) cannot attach
   to a rebuilt executable; the plan for running them through OpenYR's own
   community libraries, written clean-room from documentation and observed
   behavior, and the tag survey that comes first, is docs/LIBRARIES.md
   (design, 12-06).
+
+## Decisions of wave 33 (2026-12-07)
+
+Byte matching waits for the VC6 compiler (the owner has none yet; the
+recipe is in docs, nothing downloaded). Meanwhile wave 33 matches
+behavior: `tools/oracle/match/run.sh` runs a converted function and the
+executable's on the same inputs under Wine and compares what both leave.
+
+- The host (`host.c`, linked at 0x300000) maps gamemd as the oracles do,
+  runs its start-up (`_heap_init`, `_mtinit`, .CRT$XI, every .CRT$XCU) and
+  loads `match.dll`: the cases linked with `build-win32/src/libopenyr.a`.
+  Faults on either side are caught; a call still running after 4 s is cut
+  off by a watchdog thread and counts as a timeout (a case stops after
+  four). The executable runs in its own chop mode (x87 0xE7F); ours in
+  FPU::Set_Chop_Mode, or round to nearest with `--nearest`. `abi.py`
+  guesses a function's convention from re/text.dis. `known.txt` lists the
+  differences that are the executable's garbage (an uninitialized stack
+  word in a timer), by case and field.
+- Plain functions have hand-written cases (`cases_*.cpp`). Methods are
+  generated: `bridge.py` turns the headers' `// +0xNN` notes into a field
+  visitor per class and the `// 0xADDR` notes into one visitor of the
+  executable's globals; `rtti.py` reads gamemd's /GR RTTI for every
+  class's vtables (by name; a member that holds a template's instance,
+  DynamicVectorClass<T>, gets its vtables by matching GCC's name for the
+  type). `methods.py` makes a case of every verified member function of the
+  classes in `objects/methods.txt`: a scene of prototype copies paired
+  with images (the prototype's values, then random ones), Rules and
+  Scenario installed as our singletons, the call on both sides, then the
+  answer, the writable arguments, every scene object and every global
+  compared. Left out: COM entries (`__stdcall`, `this` on the stack: ECX
+  never read) and the methods `objects/skip.txt` lists (those that delete
+  their own object); it also gives a method's `this` offset (a function of
+  a part of the object) and argument ranges (an unchecked index that
+  would write outside the object on both sides).
+- Header layout: `objects/cases_layout.cpp` checks that no two placed
+  globals share a byte. MapClass::FloodSubzoneStack holds 63 pointers
+  (ShoreOffsets follows at 0xABDB64), not 248; WOL::SinkModuleLocks is
+  the ATL module's own lock count (Module +0x14, which the module's set-up
+  0x7A2F30 zeroes), now one word. An array the conversion makes roomier
+  than the executable, for its unbounded copies, is synced and compared
+  only up to the next global.
+- Found and fixed: the atan family's NaN answers (w33a); the CRC engine
+  pads a short word inside its own staging buffer and keeps it (w33c; the
+  value was always the same); WaypointPathClass::WaypointExistsAt reads
+  the count before the waypoint (w33d: a null waypoint on an empty path);
+  HouseClass::ForceEnd returns after Win (w11a had pinned the stamp the
+  executable never makes); in HouseClass's FlagFactoryKind and
+  SetFactoryKindFlag the infantry case has no break and sets the
+  vehicles' (or ships') flag too (w33e; the hand-worked expectations had
+  missed it); CanBuild reads the house's country inside each owner-mask
+  check, after finding the mask set, as the executable does.
+- The world: every type in AbstractTypeClass::Array (four tiberiums, a few
+  building, unit, infantry and aircraft types made once) is adopted into
+  each run, and the type arrays are placed globals, so the executable's
+  arrays name the images. Reference globals (`static T & Name; // 0xADDR`)
+  are bridged too, except where one is a part of an object global at the
+  same distance (ArrayItems: Array.Items), which a second visit would
+  overwrite. A vector's items go to the executable in its own heap
+  (YRMemory::Allocate), since it may free or grow them, and are compared
+  item by item; an object both sides make during a call (a planning path,
+  a starting unit's record) is paired where a field first names it and
+  compared as a pair.
+- One case must not leak into the next: each scene keeps every global
+  vector's items and count and puts them back (a CreateObject's building
+  had stayed in our arrays and shifted every later case). A method case
+  calls our method by its qualified name, as the executable's address is
+  one class's function, not the object's override (AbstractTypeClass's
+  ComputeCRC had run UnitTypeClass's). The executable's allocation for a
+  vector is a guarded call too (a call cut off mid-update can leave its
+  heap locked, and the next allocation spun forever), and our side
+  catches C++ exceptions (a COM error thrown in a WOL method ended the
+  host). `MATCH_TIMEOUT` sets the cut-off in seconds, `MATCH_TRACE` prints
+  each run as it starts, and cases rebuild when a header they include
+  changes. known.txt's `*` rows name a field of any object a call makes
+  that its constructor leaves to the heap: AbstractFlags above the low
+  three bits (0x410170 clears only those), AudioController::Unused. A
+  pointer to text compares by the text (our constant and the executable's
+  at two addresses), a bool by truth (the executable tests its byte for
+  zero and may store any byte: SetTurretWeapon's weapon -1 gives
+  IsChargeTurret the turret's low byte, which the FV reader reaches).
+- Hosts hung now and then, at random, in a later case's allocation. The
+  call watchdog took the age of a call as an unsigned tick difference,
+  and the DLL stores the start tick `| 1`, a hair ahead of the
+  watchdog's own tick at times: an age of 49 days, so a call was cut off
+  as it began, sometimes inside a heap, which stayed half-updated. Ages
+  are signed now. As further guards: the scene's objects and images live
+  in an arena of their own (VirtualAlloc, a guard page at its end), not
+  our heap, so a call that frees a scene object or writes past one
+  cannot break the heap's records; a stall guard in match.dll ends a
+  host that shows no progress for `MATCH_STALL` seconds (180) outside a
+  call, printing the case, the run, the stuck address and the code words
+  on its stack, and run.sh starts the host again after that case
+  (`--after`); `MATCH_HEAPCHECK` validates every heap after each run.
+  The guard itself once hung writing its report: the loader's fault
+  handler (tools/oracle/loader.h) sent every thread's fault to the
+  guarded call's recovery point, on the calling thread's stack. It now
+  takes only the faults of the thread inside `call_guarded`, and the
+  guard writes the report from a thread of its own, 15 s at most. The type classes'
+  scenes hold a house and its type too (a house argument had always been
+  null), and the random fields the code indexes unchecked stay in range:
+  a building's foundation (the size tables), a house's planning path,
+  AI difficulty and enemy, the scenario generator's Next1 and Next2 (a
+  random one had Randomizer::Random write its number into other objects,
+  the "differences" AI_Think, CreateObject and SpawnAtMapCoords showed), a
+  techno type's SpeedType (the ground costs' columns), the rules'
+  SpeakDelay (GameOptionsClass::GetAnimSpeed reads the executable's image
+  far from its table for a negative count, which the conversion models
+  only around the table); unchecked index arguments (waypoints, turret
+  weapons, animation states) stay inside their arrays.
+  AircraftTypeClass::CreateObject never runs on the executable's side:
+  its locomotor is a COM object, and the host registers none of the
+  executable's class factories.
+- HouseClass, first full run (186 cases): 129 match, 12 differ, 30 never
+  ran (the executable faults on every input the scene gives: no units,
+  cells or factories yet), 15 not run (static, or a return type the driver
+  does not take). Of the twelve: two conversion bugs (above), one text
+  (below), three harness gaps (objects made by the call, vectors' items,
+  an unbounded index), three timers started with an uninitialized stack
+  word (known.txt), and out-of-range writes both sides make at random
+  field values (AI_Think, 11 runs of 800; laid out differently, they land
+  on different fields: the scenario generator's indexes, kept in range
+  since).
+- Wave 33's last runs (2026-12-08, 300 runs a case): HouseClass, 198
+  cases: 153 match, none differ, 30 never ran, 15 not run; the type
+  classes with TiberiumClass, RulesClass, ScenarioClass and the layout
+  check, 173 cases: 106 match, none differ, 33 never ran, 34 not run.
+  No host stalled.
+- Strings: `tools/check_strings.py` checks every literal tied to an
+  address and every code literal the executable nearly holds. It found
+  StringTable's fatal text ("initilaized", the executable's spelling), the
+  EVA line EVA_NewRallyPointEstablished (the conversion asked for a voice
+  that does not exist), "Direct Sound Driver V2.0", the WOLAPI registry
+  key's trailing backslash (the registry stand-ins now drop it, as the
+  system does) and ten debug texts cut short or reworded.
 
 ## Naming
 

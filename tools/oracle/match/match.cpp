@@ -8,10 +8,15 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdlib>
+#include <cstring>
+#include <exception>
+#include <string>
 #include <limits>
 #include <vector>
 
 #include "runtime/fpu.h"
+
+#include <windows.h>
 
 namespace Match {
 
@@ -34,6 +39,138 @@ std::vector<Entry> & Registry()
 Host const * TheHost = nullptr;
 std::function<void()> const * Pending = nullptr;
 
+// The stall guard: the time of the last sign of progress (a run started, a
+// guarded call returned). Every call is cut off after MATCH_TIMEOUT, so a
+// long silence is the harness itself stuck between calls (a call wrote
+// through a random index into memory ours then walks forever). The guard
+// thread then reports the case and the differences so far and ends the
+// host (exit 3); run.sh starts it again after that case (`--after`).
+DWORD volatile Heartbeat = 0;
+unsigned volatile Stall_Case = 0;
+char const * volatile Stall_Name = "";
+int volatile Stall_Run = 0;
+std::string const * Stall_Report = nullptr;
+DWORD Stall_Ms = 180000;
+HANDLE Main_Thread = nullptr;
+
+void Write_Out(char const * text)
+{
+	DWORD written = 0;
+	WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), text, static_cast<DWORD>(std::strlen(text)), &written, nullptr);
+}
+
+// Where the stuck thread is: its EIP, then the stack's words that point into
+// match.dll's or the executable's code (callers, and stale words too), for
+// i686-w64-mingw32-nm on match.dll / the ledger.
+void Write_Where()
+{
+	if (!Main_Thread || SuspendThread(Main_Thread) == static_cast<DWORD>(-1))
+		return;
+	CONTEXT context{};
+	context.ContextFlags = CONTEXT_FULL;
+	if (GetThreadContext(Main_Thread, &context)) {
+		HMODULE self = nullptr;
+		GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+			reinterpret_cast<char const *>(&Write_Where), &self);
+		unsigned const base = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(self));
+		MEMORY_BASIC_INFORMATION info{};
+		unsigned end = base;
+		while (VirtualQuery(reinterpret_cast<void const *>(static_cast<std::uintptr_t>(end)), &info, sizeof info)
+			&& info.AllocationBase == self)
+			end = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(info.BaseAddress) + info.RegionSize);
+		char line[160];
+		std::snprintf(line, sizeof line, "  stuck at EIP 0x%08lX (match.dll at 0x%08X..0x%08X); code words on the stack:",
+			static_cast<unsigned long>(context.Eip), base, end);
+		Write_Out(line);
+		unsigned const * sp = reinterpret_cast<unsigned const *>(static_cast<std::uintptr_t>(context.Esp));
+		int shown = 0;
+		for (int i = 0; i < 2048 && shown < 24; ++i) {
+			if (!Readable(static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(sp + i)), 4))
+				break;
+			unsigned const word = sp[i];
+			if ((word >= base && word < end) || (word >= 0x401000u && word < 0x7E0000u)) {
+				std::snprintf(line, sizeof line, " %08X", word);
+				Write_Out(line);
+				++shown;
+			}
+		}
+		Write_Out("\n");
+	}
+}
+
+// A fault on the guard's threads (the loader's handler takes only the
+// guarded calls' thread): the report's writer ends, the guard ends the host
+// as a stall all the same.
+DWORD volatile Guard_Thread = 0, Writer_Thread = 0;
+LONG CALLBACK Guard_Fault(EXCEPTION_POINTERS * e)
+{
+	DWORD const code = e->ExceptionRecord->ExceptionCode;
+	if (code == 0x406D1388 || code == DBG_PRINTEXCEPTION_C)
+		return EXCEPTION_CONTINUE_SEARCH;
+	DWORD const self = GetCurrentThreadId();
+	if (self == Writer_Thread)
+		ExitThread(2);
+	if (self == Guard_Thread) {
+		char line[64];
+		std::snprintf(line, sizeof line, "\n(the stall guard faulted)\nSTALLED 0x%06X\n", Stall_Case);
+		Write_Out(line);
+		TerminateProcess(GetCurrentProcess(), 3);
+	}
+	return EXCEPTION_CONTINUE_SEARCH;
+}
+
+// The differences so far, by their size (the stuck thread may hold the
+// string mid-change): only what is readable is written.
+DWORD WINAPI Write_Stall_Report(void *)
+{
+	Writer_Thread = GetCurrentThreadId();
+	char const * const data = Stall_Report->data();
+	std::size_t const size = Stall_Report->size();
+	Write_Out("\nDifferences:\n");
+	if (size < (64u << 20) && Readable(static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(data)), static_cast<unsigned>(size))) {
+		DWORD written = 0;
+		WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), data, static_cast<DWORD>(size), &written, nullptr);
+	} else {
+		Write_Out("(not readable)\n");
+	}
+	return 0;
+}
+
+DWORD WINAPI Stall_Guard(void *)
+{
+	Guard_Thread = GetCurrentThreadId();
+	AddVectoredExceptionHandler(1, &Guard_Fault);
+	for (;;) {
+		Sleep(1000);
+		DWORD const beat = Heartbeat;
+		// signed: a beat stored as the tick | 1 can be a hair ahead of now
+		if (beat == 0 || static_cast<LONG>(GetTickCount() - beat) < static_cast<LONG>(Stall_Ms))
+			continue;
+		// stdio may be held by the stuck thread: straight to the handle
+		char line[320];
+		std::snprintf(line, sizeof line,
+			"0x%06X  %-48s STALLED in run %d (no progress for %lu s outside a call; the host ends here)\n",
+			Stall_Case, Stall_Name, Stall_Run, static_cast<unsigned long>(Stall_Ms / 1000));
+		Write_Out(line);
+		Write_Where();
+		// The report from a thread of its own, given 15 s: writing it once
+		// spun forever (12-08: the guard looped after "Differences:", the
+		// host never ended). The host ends whatever that thread does.
+		if (Stall_Report && !Stall_Report->empty()) {
+			HANDLE const writer = CreateThread(nullptr, 0, &Write_Stall_Report, nullptr, 0, nullptr);
+			if (writer) {
+				if (WaitForSingleObject(writer, 15000) != WAIT_OBJECT_0)
+					Write_Out("\n(the report's writing did not end)\n");
+				CloseHandle(writer);
+			}
+		}
+		std::snprintf(line, sizeof line, "STALLED 0x%06X\n", Stall_Case);
+		Write_Out(line);
+		TerminateProcess(GetCurrentProcess(), 3);
+		ExitProcess(3);
+	}
+}
+
 void __cdecl Trampoline()
 {
 	(*Pending)();
@@ -55,7 +192,8 @@ FloatState Save_Float()
 
 void Restore_Float(FloatState const & state)
 {
-	__asm__ volatile("fnclex\n fldcw %0" : : "m"(state.X87));
+	// fninit too: a call broken off may leave values on the x87 stack.
+	__asm__ volatile("fninit\n fldcw %0" : : "m"(state.X87));
 	unsigned sse = state.Sse;
 	__asm__ volatile("ldmxcsr %0" : : "m"(sse));
 }
@@ -64,12 +202,20 @@ void Restore_Float(FloatState const & state)
 bool Guarded(std::function<void()> const & call)
 {
 	Pending = &call;
+	*TheHost->CallStart = GetTickCount() | 1;
 	bool const faulted = TheHost->CallGuarded(reinterpret_cast<void *>(&Trampoline)) != 0;
+	*TheHost->CallStart = 0;
 	Pending = nullptr;
+	Heartbeat = GetTickCount() | 1;
 	return !faulted;
 }
 
 } // namespace
+
+bool Guarded_Call(std::function<void()> const & call)
+{
+	return Guarded(call);
+}
 
 std::uint64_t Generator::Next()
 {
@@ -183,20 +329,60 @@ bool Context::Theirs(std::function<void()> const & call)
 	__asm__ volatile("ldmxcsr %0" : : "m"(chop));
 	bool const returned = Guarded(call);
 	Restore_Float(ours);
-	if (!returned)
+	if (!returned) {
 		Skipped = true;
+		Timeouts += *TheHost->FaultCode == Timeout_Code;
+		if (!FirstFault) {
+			FirstFault = *TheHost->FaultCode;
+			FirstFaultEip = *TheHost->FaultEip;
+		}
+	}
 	return returned;
 }
 
 bool Context::Ours(std::function<void()> const & call)
 {
 	FloatState const saved = Save_Float();
-	bool const returned = Guarded(call);
+	// A C++ exception of ours (a ComError where the executable answers an
+	// HRESULT) is caught here, inside our own frames, not left to unwind
+	// through the host's.
+	bool threw = false;
+	std::string what;
+	bool const returned = Guarded([&] {
+		try {
+			call();
+		} catch (std::exception const & e) {
+			threw = true;
+			what = e.what();
+		} catch (...) {
+			threw = true;
+		}
+	});
 	unsigned long const code = *TheHost->FaultCode, eip = *TheHost->FaultEip;
 	Restore_Float(saved);
+	if (returned && threw) {
+		Differ("the call", "returns", what.empty() ? "throws a C++ exception" : "throws a C++ exception: " + what);
+		return false;
+	}
 	if (!returned) {
-		char text[64];
-		std::snprintf(text, sizeof text, "fault 0x%lx at 0x%lx", code, eip);
+		Timeouts += code == Timeout_Code;
+		char text[112];
+		// an address in match.dll also as its offset there (nm: the file's
+		// image base plus it), as the DLL loads at another base each time
+		char where[48] = "";
+		HMODULE module = nullptr;
+		HMODULE self = nullptr;
+		GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+			reinterpret_cast<char const *>(&Restore_Float), &self);
+		if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+				reinterpret_cast<char const *>(static_cast<std::uintptr_t>(eip)), &module)
+			&& module == self)
+			std::snprintf(where, sizeof where, ", match.dll+0x%lx",
+				static_cast<unsigned long>(eip - reinterpret_cast<std::uintptr_t>(self)));
+		if (code == Timeout_Code)
+			std::snprintf(text, sizeof text, "still running after 4 s (at 0x%lx%s)", eip, where);
+		else
+			std::snprintf(text, sizeof text, "fault 0x%lx at 0x%lx%s", code, eip, where);
 		Differ("the call", "returns", text);
 	}
 	return returned;
@@ -224,8 +410,85 @@ void Context::Expect_String(char const * what, char const * theirs, char const *
 		Differ(what, std::string("\"") + theirs + "\"", std::string("\"") + ours + "\"");
 }
 
+namespace {
+// known.txt: ADDRESS<TAB>WHAT<TAB>why — a difference the conversion keeps
+// on purpose (the executable stores garbage there, say). ADDRESS * is a
+// field of any object a call makes (the constructor leaves it to the
+// heap's old bytes, which differ between the two heaps): WHAT is the
+// field's name, the end of the reported one, optionally "& 0xMASK" to
+// compare only the bits the constructor writes.
+struct Known_Row
+{
+	bool Any = false;     // ADDRESS *
+	unsigned Address = 0;
+	std::string What;
+	unsigned long long Mask = 0; // 0: the whole value differs on purpose
+};
+std::vector<Known_Row> & Known_List()
+{
+	static std::vector<Known_Row> list;
+	return list;
+}
+void Load_Known(char const * path)
+{
+	FILE * f = std::fopen(path, "r");
+	if (!f)
+		return;
+	char line[1024];
+	while (std::fgets(line, sizeof line, f)) {
+		if (line[0] != '0' && line[0] != '*')
+			continue;
+		char * tab = std::strchr(line, '\t');
+		if (!tab)
+			continue;
+		char * end = std::strchr(tab + 1, '\t');
+		if (!end)
+			end = tab + 1 + std::strcspn(tab + 1, "\r\n");
+		Known_Row row;
+		row.Any = line[0] == '*';
+		row.Address = row.Any ? 0 : static_cast<unsigned>(std::strtoul(line, nullptr, 16));
+		row.What.assign(tab + 1, end);
+		std::size_t const amp = row.What.find(" & 0x");
+		if (amp != std::string::npos) {
+			row.Mask = std::strtoull(row.What.c_str() + amp + 3, nullptr, 16);
+			row.What.resize(amp);
+		}
+		Known_List().push_back(row);
+	}
+	std::fclose(f);
+}
+bool Is_Known(Known_Row const & k, unsigned address, std::string const & what, std::string const & theirs,
+	std::string const & ours)
+{
+	if (k.Any) {
+		// only inside an object made by the call, and only that field
+		std::string const tail = "> " + k.What;
+		if (what.find("(made by the call) >") == std::string::npos || what.size() < tail.size()
+			|| what.compare(what.size() - tail.size(), tail.size(), tail) != 0)
+			return false;
+	} else if (k.Address != address || k.What != what) {
+		return false;
+	}
+	if (k.Mask == 0)
+		return true;
+	// the values are reported as "N (0xN)"
+	unsigned long long const t = std::strtoull(theirs.c_str(), nullptr, 0);
+	unsigned long long const o = std::strtoull(ours.c_str(), nullptr, 0);
+	return ((t ^ o) & k.Mask) == 0;
+}
+} // namespace
+
 void Context::Differ(char const * what, std::string const & theirs, std::string const & ours)
 {
+	for (auto const & k : Known_List())
+		if (Is_Known(k, Address, what, theirs, ours)) {
+			++Known;
+			return;
+		}
+	if (Run != LastDifferingRun) {
+		LastDifferingRun = Run;
+		++DifferingRuns;
+	}
 	if (Differences++ < 3) {
 		First += "    run " + std::to_string(Run) + ": " + what + ": the executable " + theirs + ", the conversion "
 			+ ours + "\n      inputs: " + (Inputs.empty() ? "(none)" : Inputs) + "\n";
@@ -250,6 +513,46 @@ Registration::Registration(unsigned address, CaseFunction function, char const *
 	Registry().push_back(Entry{address, function, name, runs});
 }
 
+unsigned char * Arena_Reserve(std::size_t bytes)
+{
+	std::size_t const page = 0x1000;
+	std::size_t const size = (bytes + page - 1) & ~(page - 1);
+	void * const base = VirtualAlloc(nullptr, size + page, MEM_RESERVE, PAGE_NOACCESS);
+	if (!base)
+		return nullptr;
+	if (!VirtualAlloc(base, size, MEM_COMMIT, PAGE_READWRITE)) {
+		VirtualFree(base, 0, MEM_RELEASE);
+		return nullptr;
+	}
+	return static_cast<unsigned char *>(base);
+}
+
+void Arena_Free(unsigned char * base)
+{
+	if (base)
+		VirtualFree(base, 0, MEM_RELEASE);
+}
+
+bool Readable(unsigned address, unsigned size)
+{
+	unsigned const end = address + size;
+	if (address < 0x10000 || end < address)
+		return false;
+	while (address < end) {
+		MEMORY_BASIC_INFORMATION info;
+		if (!VirtualQuery(reinterpret_cast<void const *>(static_cast<std::uintptr_t>(address)), &info, sizeof info)
+			|| info.State != MEM_COMMIT || (info.Protect & (PAGE_GUARD | PAGE_NOACCESS))
+			|| !(info.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ
+				| PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)))
+			return false;
+		unsigned const next = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(info.BaseAddress) + info.RegionSize);
+		if (next <= address)
+			return false;
+		address = next;
+	}
+	return true;
+}
+
 } // namespace Match
 
 extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host, int argc, char ** argv)
@@ -260,6 +563,8 @@ extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host
 	int runs = 0;
 	std::uint64_t seed = 1;
 	bool nearest = false, list = false;
+	unsigned after = 0; // --after ADDR: only the cases past it (run.sh after a stall)
+	bool resumed = false;
 	for (int i = 0; i < argc; ++i) {
 		std::string const a = argv[i];
 		if (a == "--runs" && i + 1 < argc)
@@ -270,6 +575,10 @@ extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host
 			nearest = true;
 		else if (a == "--list")
 			list = true;
+		else if (a == "--known" && i + 1 < argc)
+			Load_Known(argv[++i]);
+		else if (a == "--after" && i + 1 < argc)
+			after = static_cast<unsigned>(std::strtoul(argv[++i], nullptr, 16));
 		else
 			filters.push_back(argv[i]);
 	}
@@ -278,9 +587,21 @@ extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host
 
 	std::vector<Entry> cases = Registry();
 	std::stable_sort(cases.begin(), cases.end(), [](Entry const & a, Entry const & b) { return a.Address < b.Address; });
-	int ran = 0, differ = 0, skippedAll = 0;
+	int ran = 0, differ = 0, skippedAll = 0, notRun = 0;
 	std::string report;
+	if (char const * stall = std::getenv("MATCH_STALL"))
+		Stall_Ms = static_cast<DWORD>(std::atoi(stall)) * 1000;
+	if (!list && Stall_Ms > 0) {
+		Stall_Report = &report;
+		DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &Main_Thread,
+			THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT, FALSE, 0);
+		CloseHandle(CreateThread(nullptr, 0, &Stall_Guard, nullptr, 0, nullptr));
+	}
 	for (Entry const & e : cases) {
+		if (after != 0 && e.Address <= after) {
+			resumed = true;
+			continue;
+		}
 		if (!filters.empty()) {
 			bool wanted = false;
 			for (char const * f : filters)
@@ -293,22 +614,59 @@ extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host
 			continue;
 		}
 		Context c(seed * 0x9E3779B97F4A7C15ull ^ e.Address);
+		c.Address = e.Address;
 		int const n = runs > 0 ? runs : e.Runs;
 		int skipped = 0;
-		for (int r = 0; r < n; ++r) {
+		static bool const trace = std::getenv("MATCH_TRACE") != nullptr; // each run, to find a stall
+		static bool const heapcheck = std::getenv("MATCH_HEAPCHECK") != nullptr;
+		for (int r = 0; r < n && !c.Unrunnable; ++r) {
 			c.Run = r;
+			Stall_Case = e.Address;
+			Stall_Name = e.Name;
+			Stall_Run = r;
+			Heartbeat = GetTickCount() | 1;
+			if (trace) {
+				std::fprintf(stderr, "trace: 0x%06X run %d at %lu ms\n", e.Address, r, static_cast<unsigned long>(GetTickCount()));
+				std::fflush(stderr);
+			}
 			c.Inputs.clear();
 			c.Skipped = false;
 			e.Function(c);
 			skipped += c.Skipped;
+			if (heapcheck) {
+				// MATCH_HEAPCHECK: every heap of the process checked after
+				// each run, to find the run that damaged one (a later
+				// allocation then loops: the stall guard's report)
+				HANDLE heaps[64];
+				DWORD const count = GetProcessHeaps(64, heaps);
+				for (DWORD h = 0; h < count && h < 64; ++h)
+					if (!HeapValidate(heaps[h], 0, nullptr)) {
+						std::printf("0x%06X  %-48s heap %p damaged after run %d (inputs: %s)\n", e.Address, e.Name,
+							heaps[h], r, c.Inputs.c_str());
+						std::fflush(stdout);
+						TerminateProcess(GetCurrentProcess(), 4);
+					}
+			}
+			if (c.Timeouts > 3)
+				break; // an endless loop with these inputs; the rest would wait too
+		}
+		if (c.Unrunnable) {
+			std::printf("0x%06X  %-48s not run: %s\n", e.Address, e.Name, c.Unrunnable);
+			++notRun;
+			continue;
 		}
 		++ran;
 		std::printf("0x%06X  %-48s %6d runs  %s", e.Address, e.Name, n,
 			c.Differences ? "DIFFER" : skipped == n ? "ALL SKIPPED" : "match");
+		if (c.Timeouts)
+			std::printf("  [%d timed out]", c.Timeouts);
+		if (c.Known)
+			std::printf("  [%d known differences, known.txt]", c.Known);
 		if (c.Differences)
-			std::printf(" (%d runs)", c.Differences);
+			std::printf(" (%d of the runs)", c.DifferingRuns);
 		if (skipped)
-			std::printf("  [%d skipped: the executable faulted]", skipped);
+			std::printf("  [%d skipped: the executable faulted, first 0x%lx at 0x%lx]", skipped, c.FirstFault,
+				c.FirstFaultEip);
 		std::printf("\n");
 		std::fflush(stdout);
 		if (c.Differences) {
@@ -320,12 +678,15 @@ extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host
 		if (skipped == n)
 			++skippedAll;
 	}
+	Heartbeat = 0; // done: nothing more to guard
 	if (list)
 		return 0;
-	std::printf("\n%d cases: %d match, %d differ, %d never ran (the executable faulted every time); "
+	std::printf("\n%d cases: %d match, %d differ, %d never ran (the executable faulted every time), %d not run; "
 		"the conversion in %s; %d of the executable's start-up initializers faulted\n",
-		ran, ran - differ - skippedAll, differ, skippedAll, nearest ? "round to nearest" : "chop mode",
+		ran + notRun, ran - differ - skippedAll, differ, skippedAll, notRun, nearest ? "round to nearest" : "chop mode",
 		host->StartupFaults);
+	if (resumed)
+		std::printf("(after a stall: the cases from 0x%06X on; the counts before it are above)\n", after + 1);
 	if (!report.empty())
 		std::printf("\nDifferences:\n%s", report.c_str());
 	return differ ? 1 : 0;

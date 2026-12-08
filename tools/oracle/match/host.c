@@ -23,7 +23,46 @@ struct MatchHost {
 	volatile DWORD *FaultCode;
 	volatile DWORD *FaultEip;
 	int StartupFaults;
+	volatile DWORD *CallStart;
 };
+
+/* The watchdog: a call that runs longer than this is broken off as a fault
+   with code TIMEOUT (a random field can make a loop endless). The tick the
+   current guarded call started (0 between calls) is the DLL's to set.
+   MATCH_TIMEOUT (seconds, default 4) sets the limit: build-win32 is
+   unoptimized, and a slow multi-precision call of ours can need more. */
+#define TIMEOUT_CODE 0xC0DE7140
+static volatile DWORD CallStart;
+static DWORD TimeoutMs = 4000;
+static HANDLE MainThread;
+
+static DWORD WINAPI watchdog(void *unused)
+{
+	(void)unused;
+	for (;;) {
+		Sleep(250);
+		DWORD start = CallStart;
+		/* signed: the DLL stores the tick | 1, a hair ahead of ours at
+		   times, which unsigned made an age of 49 days (a call cut off as
+		   it began, maybe inside the heap) */
+		if (!start || (LONG)(GetTickCount() - start) < (LONG)TimeoutMs)
+			continue;
+		if (SuspendThread(MainThread) == (DWORD)-1)
+			continue;
+		CONTEXT c;
+		c.ContextFlags = CONTEXT_CONTROL;
+		if (CallStart == start && GetThreadContext(MainThread, &c)) {
+			FaultCode = TIMEOUT_CODE;
+			FaultEip = c.Eip;
+			c.Eip = (DWORD)recover_point;
+			c.Esp = SavedEsp;
+			SetThreadContext(MainThread, &c);
+			CallStart = 0;
+		}
+		ResumeThread(MainThread);
+	}
+	return 0;
+}
 
 /* Not const: GCC 13 drops a call through a constant address. */
 static int (__cdecl *volatile HeapInit)(int) = (int (__cdecl *)(int))0x7CF6B1;
@@ -37,6 +76,9 @@ int main(int argc, char **argv)
 		fprintf(stderr, "usage: match_host GAMEMD.EXE MATCH.DLL [FILTER...] [--runs N] [--seed N] [--nearest] [--list]\n");
 		return 2;
 	}
+	char const *limit = getenv("MATCH_TIMEOUT");
+	if (limit && atoi(limit) > 0)
+		TimeoutMs = (DWORD)atoi(limit) * 1000;
 	if (!map_image(argv[1]))
 		return 3;
 	set_cw();
@@ -68,6 +110,9 @@ int main(int argc, char **argv)
 	typedef int (__cdecl *MainFn)(const struct MatchHost *, int, char **);
 	MainFn run = (MainFn)GetProcAddress(dll, "Match_Main");
 	if (!run) { fprintf(stderr, "%s has no Match_Main\n", argv[2]); return 5; }
-	struct MatchHost host = { call_guarded, &FaultCode, &FaultEip, faults };
+	DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &MainThread, 0, FALSE,
+	                DUPLICATE_SAME_ACCESS);
+	CreateThread(NULL, 0, watchdog, NULL, 0, NULL);
+	struct MatchHost host = { call_guarded, &FaultCode, &FaultEip, faults, &CallStart };
 	return run(&host, argc - 3, argv + 3);
 }

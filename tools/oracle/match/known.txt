@@ -1,0 +1,33 @@
+# Differences the conversion keeps on purpose: ADDRESS<TAB>WHAT<TAB>why.
+# WHAT is the name a difference is reported under, enclosing fields first.
+# ADDRESS * is a field of any object a call makes that its constructor leaves
+# to the heap (WHAT the field, "& 0xMASK" the bits it does write).
+0x4FC980	HouseClass::BorrowedTime > CDTimerClass::Clock	the executable stores an uninitialized stack word there (houseclass.cpp, Modelling)
+0x4FC9E0	HouseClass::BorrowedTime > CDTimerClass::Clock	the timer started inline takes an uninitialized stack word (houseendgame.cpp Start_Borrowed_Time, Modelling)
+0x4FCBD0	HouseClass::BorrowedTime > CDTimerClass::Clock	the timer started inline takes an uninitialized stack word (houseendgame.cpp Start_Borrowed_Time, Modelling)
+0x4F6EC0	HouseClass::TeamDelayTimer > CDTimerClass::Clock	the timer takes an uninitialized stack word (houseclass.cpp AssignHandicap, Modelling)
+0x50BC90	HouseClass::PowerBlackoutTimer > CDTimerClass::Clock	the timer takes an uninitialized stack word (houseclass.cpp CreatePowerOutage, Modelling)
+0x50BCD0	HouseClass::RadarBlackoutTimer > CDTimerClass::Clock	the timer takes an uninitialized stack word (as CreatePowerOutage)
+0x50A5C0	HouseClass::TeamDelayTimer > CDTimerClass::Clock	AssignHandicap (0x4F6EC0) starts it with an uninitialized stack word
+*	AbstractClass::AbstractFlags & 0x07	the constructor (0x410170) clears only the low three bits (`and 0xF8`); the rest are the heap's old byte (abstractclass.cpp)
+*	AudioController::Unused	the constructor (0x405BE0) does not write it (audiocontroller.h)
+0x4FCDC0	HouseClass::BorrowedTime > CDTimerClass::Clock	ForceEnd ends in Win (0x4FC9E0), whose timer takes an uninitialized stack word
+0x4F8440	HouseClass::TriggerDelayTimer > CDTimerClass::Clock	Update starts it with an uninitialized stack slot ([esp+0x1C]; houseupdate.cpp, Modelling)
+0x4F8440	HouseClass::SpeakMaxedDelayTimer > CDTimerClass::Clock	Update starts it with the same uninitialized stack slot
+0x4F8440	HouseClass::AITimer > CDTimerClass::Clock	Update starts it after AI_Think with the same uninitialized stack slot (0x4F9028)
+0x4FC0B0	scene object 1 (HouseClass) > HouseClass::BorrowedTime > CDTimerClass::Clock	AcceptDefeat can end in the player's Win (0x4FC9E0), whose timer takes an uninitialized stack word
+0x683610	ScenarioClass::ElapsedTimer > CDTimerClass::Clock	Set_Defaults starts it with the uninitialized local at [esp+0x18] (scenarioreset.cpp Start_Empty)
+0x683610	ScenarioClass::PauseTimer > CDTimerClass::Clock	Set_Defaults starts it with the uninitialized local at [esp+0x18] (scenarioreset.cpp Start_Empty)
+0x683610	ScenarioClass::MissionTimer > CDTimerClass::Clock	Set_Defaults starts it with the uninitialized local at [esp+0x18] (scenarioreset.cpp Start_Empty)
+0x683610	ScenarioClass::ShroudRegrowTimer > CDTimerClass::Clock	Set_Defaults starts it with the uninitialized local at [esp+0x18] (scenarioreset.cpp Start_Empty)
+0x683610	ScenarioClass::FogTimer > CDTimerClass::Clock	Set_Defaults starts it with the uninitialized local at [esp+0x18] (scenarioreset.cpp Start_Empty)
+0x683610	ScenarioClass::IceTimer > CDTimerClass::Clock	Set_Defaults starts it with the uninitialized local at [esp+0x18] (scenarioreset.cpp Start_Empty)
+0x683610	ScenarioClass::unknown_timer_123c > CDTimerClass::Clock	Set_Defaults starts it with the uninitialized local at [esp+0x18] (scenarioreset.cpp Start_Empty)
+0x683610	ScenarioClass::AmbientTimer > CDTimerClass::Clock	Set_Defaults starts it with the uninitialized local at [esp+0x18] (scenarioreset.cpp Start_Empty)
+0x683610	ScenarioClass::unknown_timer_34C0 > CDTimerClass::Clock	Set_Defaults starts it with the uninitialized local at [esp+0x18] (scenarioreset.cpp Start_Empty)
+0x50A5C0	HouseClass::unknown_1607C	Become_Computer copies TXT_COMPUTER unbounded (FIX HouseComputerNameUnbounded); with no string table loaded the text is the 58-character FATAL one, which runs past UIName to here, where the layouts differ by 4 bytes
+0x50A5C0	HouseClass::unused_16088	Become_Computer copies TXT_COMPUTER unbounded (FIX HouseComputerNameUnbounded); with no string table loaded the text is the 58-character FATAL one, which runs past UIName to here, where the layouts differ by 4 bytes
+0x50A5C0	HouseClass::unused_16090	Become_Computer copies TXT_COMPUTER unbounded (FIX HouseComputerNameUnbounded); with no string table loaded the text is the 58-character FATAL one, which runs past UIName to here, where the layouts differ by 4 bytes
+0x50A5C0	HouseClass::PredictionEnemyArmor	Become_Computer copies TXT_COMPUTER unbounded (FIX HouseComputerNameUnbounded); with no string table loaded the text is the 58-character FATAL one, which runs past UIName to here, where the layouts differ by 4 bytes
+0x50A5C0	HouseClass::PredictionEnemyAir	Become_Computer copies TXT_COMPUTER unbounded (FIX HouseComputerNameUnbounded); with no string table loaded the text is the 58-character FATAL one, which runs past UIName to here, where the layouts differ by 4 bytes
+0x50A5C0	HouseClass::PredictionEnemyInfantry	Become_Computer copies TXT_COMPUTER unbounded (FIX HouseComputerNameUnbounded); with no string table loaded the text is the 58-character FATAL one, which runs past UIName to here, where the layouts differ by 4 bytes

@@ -41,7 +41,11 @@ struct Host
 	unsigned long volatile * FaultCode;
 	unsigned long volatile * FaultEip;
 	int StartupFaults;
+	unsigned long volatile * CallStart;   // the watchdog's: the tick a call began
 };
+
+// The fault code of a call the host's watchdog broke off.
+constexpr unsigned long Timeout_Code = 0xC0DE7140;
 
 // Inputs: uniform draws, and the values where conversions slip (zero,
 // signs, limits, powers of two, NaN and infinities) a quarter of the time.
@@ -91,14 +95,24 @@ public:
 	void Expect_Bytes(char const * what, void const * theirs, void const * ours, std::size_t count);
 	void Expect_String(char const * what, char const * theirs, char const * ours);
 	void Differ(char const * what, std::string const & theirs, std::string const & ours);
+	// The case cannot run (a static function, a parameter type the driver
+	// does not take): reported apart, not as a difference.
+	void Not_Run(char const * why) { Unrunnable = why; }
 
 	// For the runner.
 	std::string Inputs;
+	unsigned Address = 0;
 	int Differences = 0;
+	int DifferingRuns = 0;    // the runs with at least one difference
+	int LastDifferingRun = -1;
+	int Known = 0;          // differences known.txt explains
 	bool Skipped = false;
+	int Timeouts = 0;
+	unsigned long FirstFault = 0, FirstFaultEip = 0; // the executable's
+	char const * Unrunnable = nullptr;
 	std::string First;
 
-private:
+	// A value as the report prints it.
 	template<class T>
 	static std::string Show(T const & value)
 	{
@@ -171,13 +185,31 @@ R Thiscall(unsigned address, A... arguments)
 	return f(arguments...);
 }
 
+// Whether `size` bytes at `address` of this process are committed and
+// readable (an object the executable made during a call, before it is
+// compared).
+bool Readable(unsigned address, unsigned size);
+
+// Zeroed memory outside our heap (VirtualAlloc), `bytes` long and followed
+// by a page that faults; Arena_Free gives it back. bridge.h's World.
+unsigned char * Arena_Reserve(std::size_t bytes);
+void Arena_Free(unsigned char * base);
+
+// `call` under the fault handler and the watchdog, as a case's call of the
+// executable runs; false when it faulted or was cut off. For the
+// harness's own calls into the executable (its allocator), which a heap
+// left half-updated by a call cut off earlier could hang.
+bool Guarded_Call(std::function<void()> const & call);
+
 } // namespace Match
 
 #define MATCH_JOIN2(a, b) a##b
 #define MATCH_JOIN(a, b) MATCH_JOIN2(a, b)
-// MATCH(address, name) or MATCH(address, name, runs).
-#define MATCH(ADDRESS, ...) \
-	static void MATCH_JOIN(MatchCase_, __LINE__)(Match::Context & c); \
-	static Match::Registration const MATCH_JOIN(MatchRegistration_, __LINE__)( \
-		ADDRESS, MATCH_JOIN(MatchCase_, __LINE__), __VA_ARGS__); \
-	static void MATCH_JOIN(MatchCase_, __LINE__)([[maybe_unused]] Match::Context & c)
+// MATCH(address, name) or MATCH(address, name, runs). Named by a counter
+// (two on one line of a generated file would share a line number).
+#define MATCH_NAMED(N, ADDRESS, ...) \
+	static void MATCH_JOIN(MatchCase_, N)(Match::Context & c); \
+	static Match::Registration const MATCH_JOIN(MatchRegistration_, N)( \
+		ADDRESS, MATCH_JOIN(MatchCase_, N), __VA_ARGS__); \
+	static void MATCH_JOIN(MatchCase_, N)([[maybe_unused]] Match::Context & c)
+#define MATCH(ADDRESS, ...) MATCH_NAMED(__COUNTER__, ADDRESS, __VA_ARGS__)
