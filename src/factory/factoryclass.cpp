@@ -2,6 +2,7 @@
 
 #include "building/buildingclass.h"
 #include "game/globals.h"
+#include "runtime/fixes.h"
 #include "techno/technoclass.h"
 
 namespace {
@@ -513,24 +514,42 @@ void FactoryClass::Update()
 // The original first prints eleven lines (the frame, the queue's count,
 // the object's kind and heap id, the flags, the balances, the special
 // item, the owner's and the factory's ids) through the compiled-out log
-// (0x4068E0, dropped). Its arguments are read before Object is tested:
-// a factory without an object faults there. With the log gone nothing is
-// read here.
+// (0x4068E0, dropped). Its arguments are still read: the object's kind
+// and index (slots 11 and 16) before Object is tested, the owner's id
+// without a test, so a factory without an object or an owner faults
+// there.
 // gamemd 0x4CA430 FactoryClass::ComputeCRC(CRCEngine &) const
 void FactoryClass::ComputeCRC(CRCEngine & crc) const
 {
+	bool read = true;
+	if constexpr (Fixes::Enabled) {
+		// FIX FactoryCRCNoObject: the executable reads a missing object's
+		// kind and index and a missing owner's id for the dropped log (a
+		// fault); without either they are not read, and no owner's id
+		// is added.
+		read = Object != nullptr && Owner != nullptr;
+	}
+	if (read) {
+		(void)Object->WhatAmI();       // +0x58; slot 11
+		(void)Object->GetArrayIndex(); // slot 16
+		(void)Owner->Fetch_ID();       // +0x6C
+		(void)Fetch_ID();
+	}
 	AbstractClass::ComputeCRC(crc); // 0x410410
 	crc(IsSuspended);     // +0x70; 0x4A1CA0
 	crc(IsDifferent);     // +0x5D
 	crc(Balance);         // +0x60; 0x4A1D50
 	crc(OriginalBalance); // +0x64
-	if (Object != nullptr) { // +0x58
+	if (Object != nullptr) { // tested here
 		crc(Object->Fetch_ID());
 	}
 	crc(SpecialItem); // +0x68
-	// The owner's id is read without a test (a factory without an owner
-	// faults in the original); nothing is added for none here.
-	if (Owner != nullptr) { // +0x6C
+	// The owner's id is added without a test.
+	bool owned = true;
+	if constexpr (Fixes::Enabled) {
+		owned = Owner != nullptr; // FIX FactoryCRCNoObject (above)
+	}
+	if (owned) {
 		crc(Owner->Fetch_ID());
 	}
 }

@@ -16,6 +16,7 @@
 #include "factory/factoryclass.h"
 #include "housetype/housetypeclass.h"
 #include "runtime/crc.h"
+#include "runtime/fixes.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -220,23 +221,29 @@ void TestCRC()
 	expected(3);
 	expected(owner.Fetch_ID());
 	Check("crc: the base, the flags, the balances, the ids", got() == expected());
-	factory.Object = nullptr;
-	CRCEngine none;
-	factory.FactoryClass::ComputeCRC(none);
-	CRCEngine noObject;
-	factory.AbstractClass::ComputeCRC(noObject);
-	noObject(true);
-	noObject(false);
-	noObject(700);
-	noObject(900);
-	noObject(3);
-	noObject(owner.Fetch_ID());
-	Check("crc: no object, no id", none() == noObject());
 	factory.Production.Value = 9;
 	factory.IsManual = !factory.IsManual;
 	CRCEngine same;
 	factory.FactoryClass::ComputeCRC(same);
-	Check("crc: the stage and IsManual do not count", same() == none());
+	Check("crc: the stage and IsManual do not count", same() == got());
+	if constexpr (Fixes::Enabled) {
+		// FIX FactoryCRCNoObject: the executable reads a missing object's
+		// kind and index (for its dropped log) before testing it, a fault;
+		// here nothing of it is read and no id is added.
+		factory.Object = nullptr;
+		CRCEngine none;
+		factory.FactoryClass::ComputeCRC(none);
+		CRCEngine noObject;
+		factory.AbstractClass::ComputeCRC(noObject);
+		noObject(true);
+		noObject(false);
+		noObject(700);
+		noObject(900);
+		noObject(3);
+		noObject(owner.Fetch_ID());
+		Check("crc: no object, no id", none() == noObject());
+	}
+	factory.Object = nullptr;
 	factory.Owner = nullptr;
 }
 
