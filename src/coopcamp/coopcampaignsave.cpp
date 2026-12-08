@@ -19,6 +19,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <new>
 #include <string>
 
 char CoopCampaignClass::EncodedName[0x400] = {}; // 0x89ED18
@@ -309,11 +310,11 @@ bool CoopCampaignClass::GetScores(DynamicVectorClass<CoopPlayerScore *> * list, 
 		// records uncleared, so the words GetPlayerScore does not write are
 		// the heap's garbage (C++ cannot reproduce it; the default build
 		// leaves them uninitialized); this zeroes them first.
-		a = new CoopPlayerScore{};
-		b = new CoopPlayerScore{};
+		a = new (std::nothrow) CoopPlayerScore{};
+		b = new (std::nothrow) CoopPlayerScore{};
 	} else {
-		a = static_cast<CoopPlayerScore *>(::operator new(sizeof(CoopPlayerScore))); // uncleared
-		b = static_cast<CoopPlayerScore *>(::operator new(sizeof(CoopPlayerScore)));
+		a = static_cast<CoopPlayerScore *>(::operator new(sizeof(CoopPlayerScore), std::nothrow)); // uncleared
+		b = static_cast<CoopPlayerScore *>(::operator new(sizeof(CoopPlayerScore), std::nothrow));
 	}
 	GetPlayerScore(a, false);
 	GetPlayerScore(b, true);
@@ -395,11 +396,11 @@ bool CoopCampaignClass::LoadProgress()
 	// Quirk kept: an earlier list is not freed. For a negative count the
 	// executable asks operator new for count * 4 bytes in 32 bits (at
 	// least 4 GB less 512), which no heap gives: no list.
-	Maps = count < 0 ? nullptr : new char *[static_cast<std::size_t>(count)]; // 0x7C8E17
+	Maps = count < 0 ? nullptr : new (std::nothrow) char *[static_cast<std::size_t>(count)]; // 0x7C8E17
 	for (int i = 0; i < count; ++i) {
 		char key[0x20];
 		std::snprintf(key, sizeof(key), "Map%d", i + 1); // 0x7C8EF4; 0x81F114
-		Maps[i] = new char[0x104];
+		Maps[i] = new (std::nothrow) char[0x104]; // used unchecked
 		ini.ReadString(section, key, "undefined", Maps[i], 0x104); // 0x528A10
 	}
 	IsSet = true; // +0x6C
@@ -534,9 +535,9 @@ bool CoopCampaignClass::SetCampaignInfo(int index, DynamicVectorClass<int> const
 	}
 	Maps = nullptr;
 	MapCount = 0;
-	Maps = count < 0 ? nullptr : new char *[static_cast<std::size_t>(count)];
+	Maps = count < 0 ? nullptr : new (std::nothrow) char *[static_cast<std::size_t>(count)];
 	for (int i = 0; i < count; ++i) {
-		Maps[i] = new char[0x104];
+		Maps[i] = new (std::nothrow) char[0x104]; // used unchecked
 		// The name at (map x 3 + choice) of the campaign's block: a choice
 		// outside 0 .. 2 reads a neighbouring map's names; one past the
 		// block is read all the same.

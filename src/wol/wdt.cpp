@@ -7,6 +7,8 @@
 #include "runtime/fixes.h"
 #include "shell/msanim.h"
 
+#include <new>
+
 
 // gamemd 0x7B0110 WOL::CurrentWDTState (the static initializer) (?)
 // gamemd 0x7B0130 WOL::CurrentWDTState exit routine (?)
@@ -343,9 +345,9 @@ bool WDTState::Build_Grid(unsigned char const * bits, unsigned length)
 	}
 	// The row table: height * 4 bytes in the executable, a pointer per row
 	// here. The table already there (if any) is not freed (quirk kept).
-	Grid = static_cast<unsigned char **>(::operator new(height * sizeof(unsigned char *))); // 0x7C8E17
+	Grid = static_cast<unsigned char **>(::operator new(height * sizeof(unsigned char *), std::nothrow)); // 0x7C8E17, used unchecked
 	for (unsigned row = 0; row < static_cast<unsigned>(unknown_24); ++row) { // read each round
-		Grid[row] = static_cast<unsigned char *>(::operator new(unknown_20)); // not zeroed
+		Grid[row] = static_cast<unsigned char *>(::operator new(unknown_20, std::nothrow)); // not zeroed
 	}
 	unsigned byte = 0;
 	unsigned phase = 0; // which two bits of the byte, from the low end
