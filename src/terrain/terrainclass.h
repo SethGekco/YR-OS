@@ -19,7 +19,7 @@ class TerrainClass : public ObjectClass
 public:
 	// Every terrain object: the DynamicVectorClass<TerrainClass*> at
 	// 0xA8E988, bound to the generated initial value.
-	static DynamicVectorClass<TerrainClass *> & Array;
+	static DynamicVectorClass<TerrainClass *> & Array; // 0xA8E988
 
 	// The tests' doubles. The executable's argument-free constructor, the
 	// one its class factory makes a saved game's terrain objects with, is

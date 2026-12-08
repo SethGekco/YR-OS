@@ -846,7 +846,7 @@ public:
 	// All vehicles: the DynamicVectorClass<UnitClass*> at 0x8B4108 (Items
 	// at 0x8B410C, Count at 0x8B4118), bound to the generated initial
 	// value.
-	static DynamicVectorClass<UnitClass *> & Array;
+	static DynamicVectorClass<UnitClass *> & Array; // 0x8B4108
 
 	// (?) The palette TerrainPalette vehicles are drawn through: a plain
 	// ConvertClass (One_Time; freed with the scenario); null until then.

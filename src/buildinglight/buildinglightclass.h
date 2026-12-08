@@ -176,7 +176,7 @@ public:
 	// Every spotlight made by the game's constructor (YRpp
 	// BuildingLightClass::Array, 0x8B4190): the generated
 	// BuildingLightClass_Array of game/initialvalues.h.
-	static DynamicVectorClass<BuildingLightClass *> & Array;
+	static DynamicVectorClass<BuildingLightClass *> & Array; // 0x8B4190
 
 	double Speed = 0.0;                                    // +0xB0
 	CoordStruct Origin{0, 0, 0};                           // +0xB8  (?) YRpp field_B8: the far end of the sweep

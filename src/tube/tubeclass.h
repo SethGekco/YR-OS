@@ -21,7 +21,7 @@ public:
 	// game/initialvalues.h). ArrayItems and ArrayCount are references
 	// into it (0x8B413C, 0x8B4148), kept for the code written before the
 	// array existed.
-	static DynamicVectorClass<TubeClass *> & Array;
+	static DynamicVectorClass<TubeClass *> & Array; // 0x8B4138
 	static TubeClass **& ArrayItems;
 	static int & ArrayCount;
 

@@ -158,7 +158,7 @@ public:
 
 	// Every spawn manager: the vector at 0xB0B880 (the generated
 	// SpawnManagerClass_Array of game/initialvalues.h).
-	static DynamicVectorClass<SpawnManagerClass *> & Array;
+	static DynamicVectorClass<SpawnManagerClass *> & Array; // 0xB0B880
 
 	TechnoClass * Owner = nullptr;                 // +0x24 the carrier
 	AircraftTypeClass * SpawnType = nullptr;       // +0x28 what it spawns

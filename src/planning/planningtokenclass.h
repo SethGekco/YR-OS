@@ -457,7 +457,7 @@ public:
 
 	// Every token (YRpp, 0xAC4C78): the generated PlanningTokenClass_Array
 	// of game/initialvalues.h.
-	static DynamicVectorClass<PlanningTokenClass *> & Array;
+	static DynamicVectorClass<PlanningTokenClass *> & Array; // 0xAC4C78
 	// (?) 0xAC4CF5: set while Array is torn down as a whole; a token then
 	// does not take itself out of it.
 	static bool ArrayClearing;

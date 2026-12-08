@@ -2047,7 +2047,7 @@ public:
 
 	// Every building alive (YRpp BuildingClass::Array, 0xA8EB40): the
 	// generated BuildingClass_Array of game/initialvalues.h.
-	static DynamicVectorClass<BuildingClass *> & Array;
+	static DynamicVectorClass<BuildingClass *> & Array; // 0xA8EB40
 
 	// (?) Every building of a SecretLab type (the vector at 0x8B41E0, the
 	// generated g_8b41e0 of game/initialvalues.h). Named by behavior.

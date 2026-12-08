@@ -795,7 +795,7 @@ public:
 
 	// All aircraft: the DynamicVectorClass<AircraftClass*> at 0xA8E390
 	// (the generated AircraftClass_Array of game/initialvalues.h).
-	static DynamicVectorClass<AircraftClass *> & Array;
+	static DynamicVectorClass<AircraftClass *> & Array; // 0xA8E390
 
 	AircraftTypeClass * Type = nullptr;      // +0x6C4
 	bool ShouldLoseAmmo = false;             // +0x6C8

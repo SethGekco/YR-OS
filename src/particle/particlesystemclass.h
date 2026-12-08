@@ -237,7 +237,7 @@ public:
 
 	// Every particle system (YRpp ParticleSystemClass::Array, 0xA80208):
 	// the generated ParticleSystemClass_Array of game/initialvalues.h.
-	static DynamicVectorClass<ParticleSystemClass *> & Array;
+	static DynamicVectorClass<ParticleSystemClass *> & Array; // 0xA80208
 
 	ParticleSystemTypeClass * Type = nullptr;        // +0xAC
 	CoordStruct SpawnDistanceToOwner{};              // +0xB0  where the system stands, relative to its owner

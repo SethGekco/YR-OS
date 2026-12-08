@@ -2638,7 +2638,7 @@ public:
 
 	// Every techno alive, in construction order (YRpp TechnoClass::Array,
 	// 0xA8EC78): the generated TechnoClass_Array of game/initialvalues.h.
-	static DynamicVectorClass<TechnoClass *> & Array;
+	static DynamicVectorClass<TechnoClass *> & Array; // 0xA8EC78
 
 	// The list at 0xB0F6C8 (YRpp: PointerExpiredNotification::
 	// NotifyInvalidHouse) every techno joins and its destructor leaves:

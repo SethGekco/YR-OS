@@ -327,7 +327,7 @@ public:
 	// Every superweapon instance: the DynamicVectorClass<SuperClass*> at
 	// 0xA83CB8 (the Items word a reader loads is 0xA83CBC), bound to the
 	// generated initial value.
-	static DynamicVectorClass<SuperClass *> & Array;
+	static DynamicVectorClass<SuperClass *> & Array; // 0xA83CB8
 
 	int CustomChargeTime;          // +0x24 -1 for the type's
 	SuperWeaponTypeClass * Type;   // +0x28

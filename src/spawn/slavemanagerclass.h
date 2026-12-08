@@ -333,7 +333,7 @@ public:
 
 	// Every slave manager: the vector at 0xB0B5F0 (the generated
 	// SlaveManagerClass_Array of game/initialvalues.h).
-	static DynamicVectorClass<SlaveManagerClass *> & Array;
+	static DynamicVectorClass<SlaveManagerClass *> & Array; // 0xB0B5F0
 
 	TechnoClass * Owner = nullptr;               // +0x24
 	InfantryTypeClass * SlaveType = nullptr;     // +0x28

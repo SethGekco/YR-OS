@@ -192,7 +192,7 @@ public:
 
 	// Every factory (YRpp FactoryClass::Array, 0xA83E30): the generated
 	// FactoryClass_Array of game/initialvalues.h.
-	static DynamicVectorClass<FactoryClass *> & Array;
+	static DynamicVectorClass<FactoryClass *> & Array; // 0xA83E30
 
 	StageClass Production;                               // +0x24
 	DynamicVectorClass<TechnoTypeClass *> QueuedObjects; // +0x40

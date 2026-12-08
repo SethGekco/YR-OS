@@ -17,7 +17,7 @@ class OverlayClass : public ObjectClass
 public:
 	// Every overlay object, in creation order: the
 	// DynamicVectorClass<OverlayClass*> at 0xA8EC50.
-	static DynamicVectorClass<OverlayClass *> & Array;
+	static DynamicVectorClass<OverlayClass *> & Array; // 0xA8EC50
 
 	// (?) The house index the overlay being placed by the constructor is
 	// for, -1 outside it (0x8333BC). Only Mark reads it: any value but -1

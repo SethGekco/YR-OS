@@ -240,7 +240,7 @@ public:
 
 	// Every sound (YRpp VocClass::Array, 0xB1D378): the generated
 	// VocClass_Array of game/initialvalues.h.
-	static DynamicVectorClass<VocClass *> & Array;
+	static DynamicVectorClass<VocClass *> & Array; // 0xB1D378
 
 	// Whether sound effects play at all (YRpp, 0x8464AC); starts true.
 	static bool VoicesEnabled;
