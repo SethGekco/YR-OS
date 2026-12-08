@@ -2,6 +2,8 @@
 # WHAT is the name a difference is reported under, enclosing fields first.
 # ADDRESS * is a field of any object a call makes that its constructor leaves
 # to the heap (WHAT the field, "& 0xMASK" the bits it does write).
+# ADDRESS any is that field in any object of any case.
+any	CDTimerClass::Clock	the timer's clock object, a word with no data of its own (runtime/timer.h): the executable restarts timers by copying a temporary from its stack whose clock word it never sets (the rows below name some of the functions), so the word is whatever its stack held (12-08: return addresses, text)
 0x4FC980	HouseClass::BorrowedTime > CDTimerClass::Clock	the executable stores an uninitialized stack word there (houseclass.cpp, Modelling)
 0x4FC9E0	HouseClass::BorrowedTime > CDTimerClass::Clock	the timer started inline takes an uninitialized stack word (houseendgame.cpp Start_Borrowed_Time, Modelling)
 0x4FCBD0	HouseClass::BorrowedTime > CDTimerClass::Clock	the timer started inline takes an uninitialized stack word (houseendgame.cpp Start_Borrowed_Time, Modelling)
@@ -31,3 +33,30 @@
 0x50A5C0	HouseClass::PredictionEnemyArmor	Become_Computer copies TXT_COMPUTER unbounded (FIX HouseComputerNameUnbounded); with no string table loaded the text is the 58-character FATAL one, which runs past UIName to here, where the layouts differ by 4 bytes
 0x50A5C0	HouseClass::PredictionEnemyAir	Become_Computer copies TXT_COMPUTER unbounded (FIX HouseComputerNameUnbounded); with no string table loaded the text is the 58-character FATAL one, which runs past UIName to here, where the layouts differ by 4 bytes
 0x50A5C0	HouseClass::PredictionEnemyInfantry	Become_Computer copies TXT_COMPUTER unbounded (FIX HouseComputerNameUnbounded); with no string table loaded the text is the 58-character FATAL one, which runs past UIName to here, where the layouts differ by 4 bytes
+0x4C9E60	FactoryClass::Production > StageClass::Timer > CDTimerClass::Clock	Suspend stops the stage with an uninitialized local as the timer's clock word (0x4C9E85)
+0x449A50	TechnoClass::Animation > StageClass::Timer > CDTimerClass::Clock	BeginMode (0x447780) copies a timer built on its stack whose clock word it never set (buildingreceive.cpp)
+0x44D6A0	TechnoClass::Animation > StageClass::Timer > CDTimerClass::Clock	EnterIdleMode's BeginMode (0x447780), as in Mission_Construction
+*	LaserDrawClass::Progress > StageClass::Timer > CDTimerClass::Clock	the constructor (0x54FE60) starts the progress timer with a stack word as its clock (laserdrawclass.cpp)
+*	SpawnManagerClass::UpdateTimer > CDTimerClass::Clock	the constructor (0x6B6C90) writes the timers' start and time left, never their clock words (+0x54, +0x60) (spawnmanagerclass.cpp)
+*	SpawnManagerClass::SpawnTimer > CDTimerClass::Clock	the same constructor
+*	SlaveManagerClass::RespawnTimer > CDTimerClass::Clock	the constructor (0x6AF1A0) never writes the respawn timer's clock word (+0x54) (slavemanagerclass.cpp)
+*	PlanningTokenClass::LastPacket	the constructor (0x635F20) writes only the packet's type byte (+0x1D); the rest is the heap's (planningtokenclass.h)
+*	TiberiumLogic::Nodes (made by the call) > PriorityQueueNode::Unknown00	AllocateLogic (inlined in 0x722770, 0x723260) leaves the node block to the heap; the rebuild writes only the nodes it queues, none in the scene's map (no cell holds ore)
+*	TiberiumLogic::Nodes (made by the call) > PriorityQueueNode::Key	the same block
+0x457C90	TechnoClass::IronCurtainTimer > CDTimerClass::Clock	TechnoClass::IronCurtain (0x70E2B0) starts it with an uninitialized stack word (technoclass.cpp)
+0x457C90	BuildingClass::C4Timer > CDTimerClass::Clock	a planted C4's timer is restarted with an uninitialized stack word (buildingclass.cpp IronCurtain)
+0x458750	BuildingClass::CashProductionTimer > CDTimerClass::Clock	ProduceCashNow restarts it with an uninitialized stack word (buildingsmall26.cpp)
+0x740E80	TechnoClass::UnloadTimer > TransitionTimer::ActionTimer > CDTimerClass::Clock	StartTimer11 (0x4A51F0) stores an uninitialized stack word in the clock (transitiontimer.cpp)
+0x43E940	the answer (made by the call) > DirStruct::Padding	TechnoClass::vt_entry_2C8 (0x6FDA00) stores its default direction as a dword whose high word is an uninitialized stack word (technoweapon.cpp)
+0x43E940	the struct argument afterwards > DirStruct::Padding	the same store, seen through the argument
+0x6FDA00	the answer (made by the call) > DirStruct::Padding	the default direction's high word is an uninitialized stack word (technoweapon.cpp)
+0x6FDA00	the struct argument afterwards > DirStruct::Padding	the same store, seen through the argument
+0x4C9E10	FactoryClass::Production > StageClass::Timer > CDTimerClass::Clock	SetObject starts the stage's timer with an uninitialized stack word as its clock (factoryclass.cpp)
+0x73EFC0	TechnoClass::TargetingTimer > CDTimerClass::Clock	FootClass::Mission_Hunt (0x4D5350) restarts the targeting timer with an uninitialized stack word as its clock (technostate.cpp HurryTargetingTimer)
+0x44ACF0	MissionClass::UpdateTimer > CDTimerClass::Clock	NextMission restarts the update timer with an uninitialized stack word as its clock (missionclass.cpp)
+0x737180	TechnoClass::Animation > StageClass::Timer > CDTimerClass::Clock	the visceroid's animation restarts with a stack word as its clock (unitupdate.cpp)
+0x741970	FootClass::PathDelayTimer > CDTimerClass::Clock	FootClass::SetDestination restarts the path timers with uninitialized stack words as their clocks (footslots.cpp)
+0x741970	FootClass::BlockagePathTimer > CDTimerClass::Clock	the same restart
+0x4C9FF0	FactoryClass::Production > StageClass::Timer > CDTimerClass::Clock	AbandonProduction restarts the stage with an uninitialized stack word as its clock (factoryclass.cpp)
+0x4415F0	BuildingClass::C4Timer > CDTimerClass::Clock	Destory starts the C4 timer with an uninitialized stack word as its clock (buildingdestroy.cpp)
+0x4415F0	TechnoClass::Animation > StageClass::Timer > CDTimerClass::Clock	the same for the state animation of a building sold or exploding

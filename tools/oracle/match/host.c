@@ -24,6 +24,7 @@ struct MatchHost {
 	volatile DWORD *FaultEip;
 	int StartupFaults;
 	volatile DWORD *CallStart;
+	volatile DWORD *FaultContext;
 };
 
 /* The watchdog: a call that runs longer than this is broken off as a fault
@@ -113,6 +114,6 @@ int main(int argc, char **argv)
 	DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &MainThread, 0, FALSE,
 	                DUPLICATE_SAME_ACCESS);
 	CreateThread(NULL, 0, watchdog, NULL, 0, NULL);
-	struct MatchHost host = { call_guarded, &FaultCode, &FaultEip, faults, &CallStart };
+	struct MatchHost host = { call_guarded, &FaultCode, &FaultEip, faults, &CallStart, FaultContext };
 	return run(&host, argc - 3, argv + 3);
 }

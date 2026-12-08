@@ -42,6 +42,7 @@ struct Host
 	unsigned long volatile * FaultEip;
 	int StartupFaults;
 	unsigned long volatile * CallStart;   // the watchdog's: the tick a call began
+	unsigned long volatile * FaultContext; // the last fault's registers and stack (loader.h)
 };
 
 // The fault code of a call the host's watchdog broke off.
@@ -109,6 +110,7 @@ public:
 	bool Skipped = false;
 	int Timeouts = 0;
 	unsigned long FirstFault = 0, FirstFaultEip = 0; // the executable's
+	unsigned long FirstFaultContext[40] = {}; // its registers and stack words (loader.h)
 	char const * Unrunnable = nullptr;
 	std::string First;
 
@@ -189,6 +191,9 @@ R Thiscall(unsigned address, A... arguments)
 // readable (an object the executable made during a call, before it is
 // compared).
 bool Readable(unsigned address, unsigned size);
+
+// MATCH_TRACE: names a step of a run on stderr (where a stall began).
+void Trace_Step(char const * step);
 
 // Zeroed memory outside our heap (VirtualAlloc), `bytes` long and followed
 // by a page that faults; Arena_Free gives it back. bridge.h's World.

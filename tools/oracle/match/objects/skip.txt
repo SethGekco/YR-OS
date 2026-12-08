@@ -51,4 +51,24 @@
 0x717890	args * -1..17	SetTurretWeapon writes TurretWeapon[18] by the weapon unchecked (-1 is IsChargeTurret's word; FIX TurretWeaponBound): a random weapon wrote into the heap and a later case hung
 0x7178B0	args 0..17	GetTurretWeapon reads TurretWeapon[18] by its index unchecked
 0x4FAA10	args * 0..0	AbandonProduction looks the type up by index unchecked (GetByTypeAndIndex 0x48DCD0): only index 0 is in every kind's array
+0x4FA910	args * 0..0 *	Suspend_Production looks the type up by index unchecked (GetByTypeAndIndex 0x48DCD0): only index 0 is in every kind's array
 0x4FB0E0	args * 0..0	Place_Object looks the type up by index unchecked (GetByTypeAndIndex 0x48DCD0): only index 0 is in every kind's array
+0x451750	args 0..20 * * *	PlayAnimOfSlot indexes the type's BuildingAnim[21] and the building's anims by the slot unchecked
+0x451E40	args 0..20	DestroyNthAnim indexes the building's anims by the slot unchecked
+0x451EA0	args 0..20	HideNthAnim indexes the building's anims by the slot unchecked
+0x4526F0	args 0..17	GetWeapon answers the type's &Weapon[index] unchecked (through TechnoClass::GetWeapon): a random index pointed far outside both objects
+0x70E140	args 0..17	GetWeapon answers the type's &Weapon[index] / &EliteWeapon[index] unchecked
+0x7177C0	args 0..17	GetWeapon answers &Weapon[index] unchecked
+0x7177E0	args 0..17	GetEliteWeapon answers &EliteWeapon[index] unchecked
+0x447F10	args * 0..17 *	GetFireError reads the type's Weapon[index] unchecked
+0x740FD0	args * 0..17 *	GetFireError reads the type's Weapon[index] unchecked: past the 18 each side read its own memory
+0x741340	args * 0..17	Fire reads the type's Weapon[index] unchecked
+0x73B140	DrawObject draws onto a surface with the type's art: the harness has neither
+0x73B470	DrawAsVXL draws the unit's voxels: the harness has no surface or art
+0x73C5F0	DrawAsSHP draws the unit's shape: the harness has no surface or art
+0x73CEC0	DrawIt draws the unit: the harness has no surface or art
+0x7359F0	UpdateTube runs only for a unit in a tube (TubeClass::Array[TubeIndex]): the world has no tubes
+0x746100	+0x8	UnitClass::Receive_Notice is the one slot of the interface at +0x08 (a thiscall on the interface pointer)
+0x453BF0	args * 0..17 *	GetBarrelEndCoords reads the type's Weapon[index] unchecked (GetWeapon walks the slots): past the 18 each side read its own memory
+0x44FEC0	WriteINILine writes the building's line into an INI: the world has no INI object (the pointer argument is always null)
+0x746720	ClearDisguise refreshes the unit's radar pixel (RadarClass::RefreshCrd), which reads the radar's queued bits (+0x1274) unchecked: a raw block both sides would share, so none is given

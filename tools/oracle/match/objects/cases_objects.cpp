@@ -1,11 +1,22 @@
 // The prototypes of the method cases (prototypes.h): one object per class,
 // built the conversion's way, as a test would build it. Each run copies it
-// byte for byte, so it is never destroyed and its vectors are shared.
+// byte for byte (the copy gets vectors of its own), so it is never
+// destroyed.
 #include "prototypes.h"
 
+#include "locomotion/classfactory.h"
+#include "mission/missioncontrolclass.h"
+#include "platform/com.h"
+
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <functional>
+#include <vector>
 
 namespace Match {
+
+void Techno_Types();
 
 template<>
 RulesClass * Prototype<RulesClass>()
@@ -15,6 +26,14 @@ RulesClass * Prototype<RulesClass>()
 		// [General] TeamDelays, one per difficulty (AssignHandicap).
 		for (int delay : {1000, 2000, 3000})
 			rules->TeamDelays.AddItem(delay);
+		// [Radiation] RadApplicationDelay (the constructor leaves 0):
+		// FootClass::Update takes the frame modulo it.
+		rules->RadApplicationDelay = 16;
+		// [General] PadAircraft, the world's aircraft types: a building
+		// type's GetCost (0x45ED50) reads the first two unchecked.
+		Techno_Types();
+		for (int i = 0; i < AircraftTypeClass::Array.Count; ++i)
+			rules->PadAircraft.AddItem(AircraftTypeClass::Array.Items[i]);
 		return rules;
 	}();
 	return prototype;
@@ -55,17 +74,188 @@ std::vector<TiberiumClass *> const & Tiberiums()
 // The techno types the world has, made once the conversion's way and kept
 // (each joins its own array, TechnoTypeClass's, ObjectTypeClass's and
 // AbstractTypeClass's): a few of each kind with their constructors'
-// values; the ids are only names.
+// values; the ids are only names. Each is armed with two weapons (each a
+// warhead and a projectile of the world): with none, the code that fires
+// read a null weapon type and the executable faulted every time.
 void Techno_Types()
 {
 	static bool const made = [] {
-		for (char const * id : {"GACNST", "GAPOWR", "GAPILE", "GAWEAP", "NAPOWR"})
-			new BuildingTypeClass(id);
+		WarheadTypeClass * const warhead = new WarheadTypeClass("AP");
+		BulletTypeClass * const bullet = new BulletTypeClass("Cannon");
+		WeaponTypeClass * const cannon = new WeaponTypeClass("105mm");
+		cannon->Warhead = warhead;
+		cannon->Projectile = bullet;
+		cannon->Damage = 65;
+		cannon->ROF = 50;
+		cannon->Range = 5 * 256;
+		WeaponTypeClass * const gun = new WeaponTypeClass("M60");
+		gun->Warhead = new WarheadTypeClass("SA");
+		gun->Projectile = new BulletTypeClass("Invisible");
+		gun->Damage = 15;
+		gun->ROF = 20;
+		gun->Range = 4 * 256;
+		std::vector<TechnoTypeClass *> types;
+		for (char const * id : {"GACNST", "GAPOWR", "GAPILE", "GAWEAP", "NAPOWR", "GAAIRC"})
+			types.push_back(new BuildingTypeClass(id));
+		BuildingTypeClass * const pad = static_cast<BuildingTypeClass *>(types.back());
 		for (char const * id : {"AMCV", "MTNK", "HARV"})
-			new UnitTypeClass(id);
+			types.push_back(new UnitTypeClass(id));
 		for (char const * id : {"E1", "ENGINEER", "DOG"})
-			new InfantryTypeClass(id);
-		new AircraftTypeClass("ORCA");
+			types.push_back(new InfantryTypeClass(id));
+		// Aircraft dock at the pad (Dock: a building type's GetCost reads
+		// the pad aircraft's first dock unchecked).
+		for (char const * id : {"ORCA", "BPLN"}) {
+			AircraftTypeClass * const plane = new AircraftTypeClass(id);
+			plane->Dock.AddItem(pad);
+			types.push_back(plane);
+		}
+		for (TechnoTypeClass * type : types) {
+			type->Weapon[0].WeaponType = cannon;
+			type->EliteWeapon[0].WeaponType = cannon;
+			type->Weapon[1].WeaponType = gun;
+			type->EliteWeapon[1].WeaponType = gun;
+		}
+		return true;
+	}();
+	(void)made;
+}
+
+// Makes a game object the conversion's way and takes back what its
+// constructors list it in (FactoryClass::Array, BuildingClass::Array,
+// TechnoClass::Array, FootClass::Array, the pointer-expiry lists): the
+// runs walk those arrays, where a prototype has no place.
+template<class Make>
+auto Unlisted(Make make)
+{
+	std::vector<std::function<void()>> restores;
+	Fields::Keep_Vectors keep{restores};
+	Fields::Visit_Globals(keep);
+	auto made = make();
+	for (auto i = restores.rbegin(); i != restores.rend(); ++i)
+		(*i)();
+	return made;
+}
+
+// The house the game objects' prototypes are built for: their
+// constructors register them with it (AddTracking), which the house
+// prototype must not count. Each prototype's Owner then names the house
+// prototype, which a scene's house copy stands for.
+// The map: its 512 x 512 cell table (GetCellAt reads it unchecked inside
+// that layout: without one the executable faulted in every method that
+// looks a cell up), empty but for a 4 x 4 block of real cells at the
+// origin, where the prototypes stand (adopted: a CellClass pointer
+// argument names one); elsewhere a lookup answers MapClass::InvalidCell
+// on both sides. And one zone: a single level/passability entry, which
+// GetLevelAndPassabilityIndex's clamp makes every cell's, and zone 1 in
+// every movement zone's table (empty tables faulted the path finder's
+// zone lookups). Set for each scene, the map's own put back when it ends.
+void Install_Map(Scene & s)
+{
+	int constexpr cells = 0x200 * 0x200;
+	int constexpr side = 4;
+	static CellClass ** const table = new CellClass *[cells]();
+	static std::vector<CellClass *> const block = [] {
+		std::vector<CellClass *> made;
+		for (short y = 0; y < side; ++y)
+			for (short x = 0; x < side; ++x) {
+				CellClass * const cell = Unlisted([] { return new CellClass(); });
+				cell->MapCoords = CellStruct{x, y};
+				made.push_back(cell);
+			}
+		return made;
+	}();
+	static CellLevelPassabilityStruct level{};
+	static LevelAndPassabilityStruct2 level2{};
+	static unsigned short zones[13][1] = {{1}, {1}, {1}, {1}, {1}, {1}, {1}, {1}, {1}, {1}, {1}, {1}, {1}};
+	level.ZoneArrayIndex = 0;
+	std::fill(table, table + cells, nullptr);
+	for (int i = 0; i < side * side; ++i) {
+		table[(i / side) * 0x200 + i % side] = block[static_cast<std::size_t>(i)];
+		s.Adopt<CellClass>(block[static_cast<std::size_t>(i)]);
+	}
+	s.Adopt<CellLevelPassabilityStruct>(&level);
+	s.Adopt<LevelAndPassabilityStruct2>(&level2);
+
+	MapClass & map = MapClass::Instance;
+	CellClass ** const items = map.Cells.Items;
+	int const capacity = map.Cells.Capacity;
+	unsigned short * saved[13];
+	std::copy(std::begin(map.MovementZones), std::end(map.MovementZones), saved);
+	CellLevelPassabilityStruct * const levels = map.LevelAndPassability;
+	int const count = map.ValidMapCellCount;
+	LevelAndPassabilityStruct2 * const levels2 = map.LevelAndPassabilityStruct2pointer_70;
+	RectangleStruct const rect = map.MapRect;
+	map.Cells.Items = table;
+	// A map 2 cells wide: the cell iterator (CellIteratorReset/Next) walks
+	// six of the block's cells and ends at a null one inside the table.
+	// Width 0 (none set) walked off the table's start: the conversion read
+	// our heap there and faulted, the executable read zeros (12-08,
+	// TiberiumClass::InitSpreadLogic).
+	map.MapRect = RectangleStruct{0, 0, 2, 2};
+	map.Cells.Capacity = cells;
+	for (int i = 0; i < 13; ++i)
+		map.MovementZones[i] = zones[i];
+	map.LevelAndPassability = &level;
+	map.ValidMapCellCount = 1;
+	map.LevelAndPassabilityStruct2pointer_70 = &level2;
+	s.On_End([&map, items, capacity, saved = std::to_array(saved), levels, count, levels2, rect] {
+		map.MapRect = rect;
+		map.Cells.Items = items;
+		map.Cells.Capacity = capacity;
+		std::copy(saved.begin(), saved.end(), map.MovementZones);
+		map.LevelAndPassability = levels;
+		map.ValidMapCellCount = count;
+		map.LevelAndPassabilityStruct2pointer_70 = levels2;
+	});
+}
+
+// The colour schemes the world has: eight made by the plain constructor
+// (black, no LightConvert), kept in ColorScheme::Array, where GetRemapColour
+// reads a house's scheme (an empty array faulted every remapped draw).
+std::vector<ColorScheme *> const & Color_Schemes()
+{
+	static std::vector<ColorScheme *> const all = [] {
+		std::vector<ColorScheme *> made;
+		for (int i = 0; i < 8; ++i)
+			made.push_back(new ColorScheme());
+		return made;
+	}();
+	return all;
+}
+
+// The radar's surface (RadarClass +0x121C, 0x880A04) for the run: a
+// 256 x 256 buffer surface. TechnoClass::RadarTrackingUpdate asks it its
+// rectangle (slot 30) unchecked: without one the executable faulted in
+// every UnitClass::Update. (RefreshCrd needs the radar's queued bits too,
+// +0x1274, a raw block both sides would share: none is given.)
+void Install_Radar_Surface(Scene & s)
+{
+	Pair<BSurface> const radar = s.Add<BSurface, XSurface, Surface>();
+	if (!radar.Ours)
+		return;
+	Surface * const saved = RadarClass::Instance.unknown_121C;
+	RadarClass::Instance.unknown_121C = radar.Ours;
+	s.On_End([saved] { RadarClass::Instance.unknown_121C = saved; });
+}
+
+// The world's once-made objects, made before any scene looks at the
+// globals' vectors (Scene's Keep_Vectors): each type joins its arrays when
+// made, and one made inside a scene came after that look (12-08: the types
+// suite's first case made the techno types in its first scene; the vectors
+// they filled had no storage at the look, kept no restore, and kept the
+// scene's copies the rebase put there, freed with the scene: run 1 copied
+// garbage and faulted).
+void Prepare_World()
+{
+	static bool const made = [] {
+		(void)Prototype<RulesClass>();
+		(void)Prototype<TacticalClass>();
+		(void)Color_Schemes();
+		(void)Prototype<BSurface>();
+		(void)Prototype<ScenarioClass>();
+		(void)Prototype<HouseClass>();
+		(void)Tiberiums();
+		Techno_Types();
 		return true;
 	}();
 	(void)made;
@@ -73,9 +263,21 @@ void Techno_Types()
 
 void Install_World(Scene & s)
 {
+	Trace_Step("world: rules");
 	s.Install(RulesClass::Instance);
+	Trace_Step("world: tactical");
+	s.Install(TacticalClass::Instance);
+	Trace_Step("world: color schemes");
+	for (ColorScheme * scheme : Color_Schemes())
+		s.Adopt<ColorScheme>(scheme);
+	Trace_Step("world: map");
+	Install_Map(s);
+	Trace_Step("world: radar");
+	Install_Radar_Surface(s);
+	Trace_Step("world: scenario");
 	s.Install(ScenarioClass::Instance);
 	s.Point(HouseClass::CurrentPlayer);
+	Trace_Step("world: types");
 	Tiberiums();
 	Techno_Types();
 	// Every type in AbstractTypeClass::Array, adopted as its kind: the
@@ -99,19 +301,40 @@ void Install_World(Scene & s)
 		case AbstractType::Tiberium:
 			s.Adopt<TiberiumClass, AbstractTypeClass>(static_cast<TiberiumClass *>(type));
 			break;
+		case AbstractType::WeaponType:
+			s.Adopt<WeaponTypeClass, AbstractTypeClass>(static_cast<WeaponTypeClass *>(type));
+			break;
+		case AbstractType::WarheadType:
+			s.Adopt<WarheadTypeClass, AbstractTypeClass>(static_cast<WarheadTypeClass *>(type));
+			break;
+		case AbstractType::BulletType:
+			s.Adopt<BulletTypeClass, ObjectTypeClass, AbstractTypeClass>(static_cast<BulletTypeClass *>(type));
+			break;
 		default:
 			break;
 		}
 	}
+	Trace_Step("world: tokens");
+	// Each techno's planning token (TechnoClass::Init makes one): a copy
+	// in the scene, which the techno's PlanningToken and the token's
+	// OwnerUnit are rebased to (without one the executable got a poison
+	// token and faulted in TryNextPlanningTokenNode and the token's
+	// Destroy).
+	for (TechnoClass * techno : s.Pairs.All<TechnoClass>())
+		if (PlanningTokenClass * const token = techno->PlanningToken; token && !s.Copied(token))
+			s.Add_From<PlanningTokenClass>(token);
 }
 
 // The rules' SpeakDelay (minutes) stays from 0 to 1000: the frames it makes
 // go to GameOptionsClass::GetAnimSpeed, where a negative count (or one
 // Ftol overflows) reads the executable's image far from the table, which
 // the conversion holds only around it (Modelling, gameoptionsclass.cpp).
+// RadApplicationDelay is never 0: FootClass::Update divides by it.
 template<>
 void Sanitize<RulesClass>(RulesClass & rules)
 {
+	if (rules.RadApplicationDelay == 0)
+		rules.RadApplicationDelay = 16; // a divisor (FootClass::Update)
 	double const delay = rules.SpeakDelay;
 	if (!(delay >= 0.0 && delay <= 1000.0))
 		rules.SpeakDelay = delay == delay ? std::fmod(std::fabs(delay), 1000.0) : 2.0;
@@ -157,15 +380,46 @@ void Sanitize<HouseClass>(HouseClass & house)
 	int constexpr paths = static_cast<int>(sizeof house.PlanningPaths / sizeof house.PlanningPaths[0]);
 	if (house.SelectedPathIndex < 0 || house.SelectedPathIndex >= paths)
 		house.SelectedPathIndex = static_cast<int>(static_cast<unsigned>(house.SelectedPathIndex) % paths);
+	// the house colour: one of the world's schemes (GetRemapColour reads
+	// ColorScheme::Array by it unchecked)
+	keep(house.ColorSchemeIndex, ColorScheme::Array.Count);
+	if (house.ColorSchemeIndex < 0)
+		house.ColorSchemeIndex = 0;
+	// its own index: one of the houses', and of a cell's 24 per-house
+	// sensor counters, which Sensors_AddOfHouse / RemOfHouse index by it
+	// unchecked (a random one counted down words of the executable's
+	// globals past InvalidCell: 12-08, SensorArrayDeactivate)
+	keep(house.ArrayIndex, std::min(HouseClass::Array.Count, 24));
+	if (house.ArrayIndex < 0)
+		house.ArrayIndex = 0;
+}
+
+// A mission object's missions (current, suspended, queued) are among the
+// 32 or none: GetMissionControl (0x5B3A00) indexes MissionControlClass::
+// Array by the current one unchecked (a random one read far outside it:
+// the conversion faulted in UnitClass::Mission_Repair, 12-08).
+void Sanitize_Mission(MissionClass & object)
+{
+	for (Mission * mission : {&object.CurrentMission, &object.SuspendedMission, &object.QueuedMission}) {
+		int const value = static_cast<int>(*mission);
+		if (value < -1 || value >= MissionControlClass::Count)
+			*mission = static_cast<Mission>(static_cast<unsigned>(value) % static_cast<unsigned>(MissionControlClass::Count));
+	}
 }
 
 // A techno type's SpeedType is one of the eight the ground costs have a
 // column for (GroundType::Cost[8], read unchecked by CellClass::
-// IsClearToMove).
-void Sanitize_Techno(TechnoTypeClass & type)
+// IsClearToMove). Its ArrayIndex stays small: the houses' counters
+// (OwnedBuildingTypes ...) take it unchecked and grow to it (a random one
+// had the executable allocate 750 MB, where ours failed: 12-08,
+// BuildingTypeClass::SpawnAtMapCoords).
+template<class T>
+void Sanitize_Techno(T & type)
 {
 	if (type.SpeedType < 0 || type.SpeedType > 7)
 		type.SpeedType = static_cast<int>(static_cast<unsigned>(type.SpeedType) % 8u);
+	if (type.ArrayIndex < 0 || type.ArrayIndex > 63)
+		type.ArrayIndex = static_cast<int>(static_cast<unsigned>(type.ArrayIndex) % 64u);
 }
 
 // A building type's foundation is one the parser lists (0 to 21): the
@@ -177,6 +431,32 @@ void Sanitize<BuildingTypeClass>(BuildingTypeClass & type)
 	int const shape = static_cast<int>(type.Shape);
 	if (shape < 0 || shape > static_cast<int>(Foundation::_0x0))
 		type.Shape = static_cast<Foundation>(static_cast<unsigned>(shape) % 22u);
+}
+
+// A building's placed upgrades: GetWeapon walks Upgrades[3] by the count
+// unchecked in the executable (the conversion stops at the three,
+// Modelling). Its firing occupant is checked only against the count:
+// a negative index reads before Occupants' items.
+template<>
+void Sanitize<BuildingClass>(BuildingClass & building)
+{
+	Sanitize_Mission(building);
+	if (building.UpgradeLevel > 3)
+		building.UpgradeLevel = static_cast<unsigned char>(building.UpgradeLevel % 4u);
+	if (building.FiringOccupantIndex < 0)
+		building.FiringOccupantIndex = static_cast<int>(static_cast<unsigned>(building.FiringOccupantIndex) % 8u);
+	// The state animation: none (-1) or one of the type's six frame sets
+	// (BuildingAnimFrame[6], indexed by the state unchecked: a random one
+	// read each side's own memory in UpdateAnimations, 12-08).
+	for (int * state : {&building.BState, &building.QueueBState})
+		if (*state < -1 || *state > 5)
+			*state = static_cast<int>(static_cast<unsigned>(*state) % 6u);
+}
+
+template<>
+void Sanitize<UnitClass>(UnitClass & unit)
+{
+	Sanitize_Mission(unit);
 }
 
 template<>
@@ -250,6 +530,114 @@ HouseClass * Prototype<HouseClass>()
 		return house;
 	}();
 	return prototype;
+}
+
+// The tactical view: made once (its constructor makes it Instance, put
+// back to none); each scene installs a copy.
+template<>
+BSurface * Prototype<BSurface>()
+{
+	static BSurface * const prototype = new BSurface(256, 256);
+	return prototype;
+}
+
+template<>
+TacticalClass * Prototype<TacticalClass>()
+{
+	static TacticalClass * const prototype = [] {
+		TacticalClass * const saved = TacticalClass::Instance;
+		TacticalClass * const view = Unlisted([] { return new TacticalClass(); });
+		TacticalClass::Instance = saved;
+		return view;
+	}();
+	return prototype;
+}
+
+HouseClass * Builder_House()
+{
+	static HouseClass * const house = Unlisted([] {
+		HouseClass * made = new HouseClass();
+		made->Type = Prototype<HouseTypeClass>();
+		return made;
+	});
+	return house;
+}
+
+// The locomotors' classes in our class registry, as WinMain registers
+// them (src/game/winmain.cpp; only in our registry, never the system's,
+// so the executable's CoCreateInstance never makes one of ours): a
+// foot's constructor asks for its type's Locomotor
+// (LocomotionClass::CreateInstance) and raises a ComError without one.
+void Register_Locomotors()
+{
+	static bool const done = [] {
+		Platform_RegisterComClass({0x4A582741u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}}, &TClassFactory<DriveLocomotionClass>::Create_Instance);
+		Platform_RegisterComClass({0x92612C46u, 0xF71F, 0x11D1, {0xAC, 0x9F, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}}, &TClassFactory<JumpjetLocomotionClass>::Create_Instance);
+		Platform_RegisterComClass({0x4A582742u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}}, &TClassFactory<HoverLocomotionClass>::Create_Instance);
+		Platform_RegisterComClass({0xB7B49766u, 0xE576, 0x11D3, {0x9B, 0xD9, 0x00, 0x10, 0x4B, 0x97, 0x2F, 0xE8}}, &TClassFactory<RocketLocomotionClass>::Create_Instance);
+		Platform_RegisterComClass({0x4A582743u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}}, &TClassFactory<TunnelLocomotionClass>::Create_Instance);
+		Platform_RegisterComClass({0x4A582744u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}}, &TClassFactory<WalkLocomotionClass>::Create_Instance);
+		Platform_RegisterComClass({0x4A582745u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}}, &TClassFactory<DropPodLocomotionClass>::Create_Instance);
+		Platform_RegisterComClass({0x4A582746u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}}, &TClassFactory<FlyLocomotionClass>::Create_Instance);
+		Platform_RegisterComClass({0x4A582747u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}}, &TClassFactory<TeleportLocomotionClass>::Create_Instance);
+		Platform_RegisterComClass({0x55D141B8u, 0xDB94, 0x11D1, {0xAC, 0x98, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}}, &TClassFactory<MechLocomotionClass>::Create_Instance);
+		Platform_RegisterComClass({0x2BEA74E1u, 0x7CCA, 0x11D3, {0xBE, 0x14, 0x00, 0x10, 0x4B, 0x62, 0xA1, 0x6C}}, &TClassFactory<ShipLocomotionClass>::Create_Instance);
+		return true;
+	}();
+	(void)done;
+}
+
+template<>
+FactoryClass * Prototype<FactoryClass>()
+{
+	static FactoryClass * const prototype = [] {
+		HouseClass * const owner = Prototype<HouseClass>();
+		FactoryClass * const factory = Unlisted([] { return new FactoryClass(); });
+		factory->Owner = owner;
+		// in production: a vehicle (a scene with the factory has one)
+		factory->Object = Prototype<UnitClass>();
+		return factory;
+	}();
+	return prototype;
+}
+
+template<>
+BuildingClass * Prototype<BuildingClass>()
+{
+	static BuildingClass * const prototype = [] {
+		HouseClass * const owner = Prototype<HouseClass>();
+		BuildingTypeClass * const type = Prototype<BuildingTypeClass>();
+		HouseClass * const builder = Builder_House();
+		BuildingClass * const building = Unlisted([&] { return new BuildingClass(type, builder); });
+		building->Owner = owner;
+		return building;
+	}();
+	return prototype;
+}
+
+template<>
+UnitClass * Prototype<UnitClass>()
+{
+	static UnitClass * const prototype = [] {
+		Register_Locomotors();
+		HouseClass * const owner = Prototype<HouseClass>();
+		UnitTypeClass * const type = Prototype<UnitTypeClass>();
+		HouseClass * const builder = Builder_House();
+		UnitClass * const unit = Unlisted([&] { return new UnitClass(type, builder); });
+		unit->Owner = owner;
+		return unit;
+	}();
+	return prototype;
+}
+
+// The unit prototype's locomotor (its type's Locomotor; the default
+// type's is Teleport's): in the scene, the units' Locomotor names the
+// copy, and the copy's LinkedTo the first unit.
+template<>
+TeleportLocomotionClass * Prototype<TeleportLocomotionClass>()
+{
+	UnitClass * const unit = Prototype<UnitClass>();
+	return unit ? dynamic_cast<TeleportLocomotionClass *>(unit->Locomotor) : nullptr;
 }
 
 } // namespace Match

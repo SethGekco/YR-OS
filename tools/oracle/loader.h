@@ -16,7 +16,15 @@ DWORD SavedEsp;
    a fault on any other thread is not a guarded call's, and SavedEsp is not
    its stack (12-08: a match host's stall-guard thread, sent there, looped). */
 volatile DWORD GuardedThread;
+/* 1 while call_guarded's call runs: a fault outside one (the host's own
+   code between calls) is not sent to recover_point, whose SavedEsp is then
+   a stale frame (12-08: a match host's fault in its own setup came back
+   there and ran on in garbage), but on to the host's unhandled-fault path. */
+volatile DWORD InCall;
 static volatile DWORD FaultCode, FaultEip;
+/* The faulting thread's registers (EAX EBX ECX EDX ESI EDI EBP ESP) and the
+   32 stack words from its ESP up, for a report that asks (MATCH_FAULTREGS). */
+static volatile DWORD FaultContext[40];
 
 int __cdecl call_guarded(void *f);
 void recover_point(void);
@@ -27,6 +35,7 @@ __asm__(
 	"  mov %esp, _SavedEsp\n"
 	"  mov %fs:0x24, %eax\n"
 	"  mov %eax, _GuardedThread\n"
+	"  movl $1, _InCall\n"
 	"  mov 20(%esp), %eax\n"
 	"  call *%eax\n"
 	"  xor %eax, %eax\n"
@@ -36,6 +45,7 @@ __asm__(
 	"  mov _SavedEsp, %esp\n"
 	"  mov $1, %eax\n"
 	"1:\n"
+	"  movl $0, _InCall\n"
 	"  pop %edi\n pop %esi\n pop %ebx\n pop %ebp\n"
 	"  ret\n");
 
@@ -44,10 +54,19 @@ static LONG CALLBACK on_fault(EXCEPTION_POINTERS *e)
 	DWORD code = e->ExceptionRecord->ExceptionCode;
 	if (code == 0x406D1388 || code == DBG_PRINTEXCEPTION_C) /* thread name, OutputDebugString */
 		return EXCEPTION_CONTINUE_SEARCH;
-	if (GuardedThread && GetCurrentThreadId() != GuardedThread)
+	if (!InCall || (GuardedThread && GetCurrentThreadId() != GuardedThread))
 		return EXCEPTION_CONTINUE_SEARCH;
 	FaultCode = code;
 	FaultEip = e->ContextRecord->Eip;
+	{
+		CONTEXT const *r = e->ContextRecord;
+		DWORD const regs[8] = {r->Eax, r->Ebx, r->Ecx, r->Edx, r->Esi, r->Edi, r->Ebp, r->Esp};
+		for (int i = 0; i < 8; ++i)
+			FaultContext[i] = regs[i];
+		/* the faulting thread's own stack: readable */
+		for (int i = 0; i < 32; ++i)
+			FaultContext[8 + i] = ((DWORD const *)r->Esp)[i];
+	}
 	e->ContextRecord->Eip = (DWORD)recover_point;
 	e->ContextRecord->Esp = SavedEsp;
 	return EXCEPTION_CONTINUE_EXECUTION;

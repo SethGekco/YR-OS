@@ -315,6 +315,15 @@ def emit(classes, vtables, out, headers_all=()):
             continue
         rows = ', '.join('{0x%X, 0x%X}' % r for r in sorted(names[k.name]))
         w('template<> struct Exe_Vtables<::%s> { static constexpr bool Known = true; static constexpr Vtable List[] = {%s}; };\n' % (k.qual, rows))
+    # each class's first base, for the scene's pools (bridge.h First_Base)
+    w('\n// Each class\'s first base (Scene::Pair_Bases).\n')
+    for k in keep:
+        if k.tparams or '::' in k.qual or not k.bases:
+            continue
+        b = k.bases[0].strip().lstrip(':')
+        if '<' in b or b not in known:
+            continue
+        w('template<> struct First_Base<::%s> { using type = ::%s; };\n' % (k.qual, b))
     # every vtable by the class's C++ name, for the objects a field holds
     # whose class the headers do not name alike (DynamicVectorClass<T>):
     # matched at run time against the name GCC gives the type

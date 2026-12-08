@@ -8,19 +8,27 @@
 namespace Match {
 
 template<> AircraftTypeClass * Prototype<AircraftTypeClass>();
+template<> BSurface * Prototype<BSurface>();
+template<> BuildingClass * Prototype<BuildingClass>();
 template<> BuildingTypeClass * Prototype<BuildingTypeClass>();
+template<> FactoryClass * Prototype<FactoryClass>();
 template<> HouseClass * Prototype<HouseClass>();
 template<> HouseTypeClass * Prototype<HouseTypeClass>();
 template<> InfantryTypeClass * Prototype<InfantryTypeClass>();
 template<> RulesClass * Prototype<RulesClass>();
 template<> ScenarioClass * Prototype<ScenarioClass>();
+template<> TacticalClass * Prototype<TacticalClass>();
+template<> TeleportLocomotionClass * Prototype<TeleportLocomotionClass>();
 template<> TiberiumClass * Prototype<TiberiumClass>();
+template<> UnitClass * Prototype<UnitClass>();
 template<> UnitTypeClass * Prototype<UnitTypeClass>();
 
 template<> void Sanitize<CRCEngine>(CRCEngine &);
 template<> void Sanitize<RulesClass>(RulesClass &);
 template<> void Sanitize<ScenarioClass>(ScenarioClass &);
 template<> void Sanitize<HouseClass>(HouseClass &);
+template<> void Sanitize<BuildingClass>(BuildingClass &);
+template<> void Sanitize<UnitClass>(UnitClass &);
 template<> void Sanitize<BuildingTypeClass>(BuildingTypeClass &);
 template<> void Sanitize<UnitTypeClass>(UnitTypeClass &);
 template<> void Sanitize<InfantryTypeClass>(InfantryTypeClass &);

@@ -59,43 +59,51 @@ void Write_Out(char const * text)
 	WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), text, static_cast<DWORD>(std::strlen(text)), &written, nullptr);
 }
 
-// Where the stuck thread is: its EIP, then the stack's words that point into
-// match.dll's or the executable's code (callers, and stale words too), for
-// i686-w64-mingw32-nm on match.dll / the ledger.
+// Where the stuck (or faulting) thread is: its EIP, then the stack's words
+// that point into match.dll's or the executable's code (callers, and stale
+// words too), for i686-w64-mingw32-nm on match.dll / the ledger. Words that
+// are two ASCII UTF-16 characters are left out (12-08: an environment
+// block's copy on the stack looked like the executable's code).
+void Write_Where(CONTEXT const & context, char const * what)
+{
+	HMODULE self = nullptr;
+	GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+		reinterpret_cast<char const *>(&Write_Out), &self);
+	unsigned const base = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(self));
+	MEMORY_BASIC_INFORMATION info{};
+	unsigned end = base;
+	while (VirtualQuery(reinterpret_cast<void const *>(static_cast<std::uintptr_t>(end)), &info, sizeof info)
+		&& info.AllocationBase == self)
+		end = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(info.BaseAddress) + info.RegionSize);
+	char line[160];
+	std::snprintf(line, sizeof line, "  %s EIP 0x%08lX (match.dll at 0x%08X..0x%08X); code words on the stack:", what,
+		static_cast<unsigned long>(context.Eip), base, end);
+	Write_Out(line);
+	unsigned const * sp = reinterpret_cast<unsigned const *>(static_cast<std::uintptr_t>(context.Esp));
+	int shown = 0;
+	for (int i = 0; i < 4096 && shown < 24; ++i) {
+		if (!Readable(static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(sp + i)), 4))
+			break;
+		unsigned const word = sp[i];
+		if ((word & 0xFF80FF80u) == 0)
+			continue; // two ASCII UTF-16 characters
+		if ((word >= base && word < end) || (word >= 0x401000u && word < 0x7E0000u)) {
+			std::snprintf(line, sizeof line, " %08X", word);
+			Write_Out(line);
+			++shown;
+		}
+	}
+	Write_Out("\n");
+}
+
 void Write_Where()
 {
 	if (!Main_Thread || SuspendThread(Main_Thread) == static_cast<DWORD>(-1))
 		return;
 	CONTEXT context{};
 	context.ContextFlags = CONTEXT_FULL;
-	if (GetThreadContext(Main_Thread, &context)) {
-		HMODULE self = nullptr;
-		GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-			reinterpret_cast<char const *>(&Write_Where), &self);
-		unsigned const base = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(self));
-		MEMORY_BASIC_INFORMATION info{};
-		unsigned end = base;
-		while (VirtualQuery(reinterpret_cast<void const *>(static_cast<std::uintptr_t>(end)), &info, sizeof info)
-			&& info.AllocationBase == self)
-			end = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(info.BaseAddress) + info.RegionSize);
-		char line[160];
-		std::snprintf(line, sizeof line, "  stuck at EIP 0x%08lX (match.dll at 0x%08X..0x%08X); code words on the stack:",
-			static_cast<unsigned long>(context.Eip), base, end);
-		Write_Out(line);
-		unsigned const * sp = reinterpret_cast<unsigned const *>(static_cast<std::uintptr_t>(context.Esp));
-		int shown = 0;
-		for (int i = 0; i < 2048 && shown < 24; ++i) {
-			if (!Readable(static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(sp + i)), 4))
-				break;
-			unsigned const word = sp[i];
-			if ((word >= base && word < end) || (word >= 0x401000u && word < 0x7E0000u)) {
-				std::snprintf(line, sizeof line, " %08X", word);
-				Write_Out(line);
-				++shown;
-			}
-		}
-		Write_Out("\n");
-	}
+	if (GetThreadContext(Main_Thread, &context))
+		Write_Where(context, "stuck at");
 }
 
 // A fault on the guard's threads (the loader's handler takes only the
@@ -169,6 +177,35 @@ DWORD WINAPI Stall_Guard(void *)
 		TerminateProcess(GetCurrentProcess(), 3);
 		ExitProcess(3);
 	}
+}
+
+// A fault in the host's own code outside any guarded call (the loader's
+// handler takes only those): reported like a stall, and the host ends
+// (run.sh starts it again after that case). Unhandled, Wine started its
+// debugger, and the host hung there (12-08: every types case "stalled" in
+// run 1 with an environment block on the stack).
+LONG WINAPI Outside_Fault(EXCEPTION_POINTERS * e)
+{
+	EXCEPTION_RECORD const & r = *e->ExceptionRecord;
+	char line[320];
+	std::snprintf(line, sizeof line,
+		"0x%06X  %-48s FAULTED in run %d outside a call (exception 0x%08lX, address 0x%08lX; the host ends here)\n",
+		Stall_Case, Stall_Name, Stall_Run, static_cast<unsigned long>(r.ExceptionCode),
+		static_cast<unsigned long>(r.NumberParameters >= 2 ? r.ExceptionInformation[1] : 0));
+	Write_Out(line);
+	Write_Where(*e->ContextRecord, "at");
+	if (Stall_Report && !Stall_Report->empty()) {
+		HANDLE const writer = CreateThread(nullptr, 0, &Write_Stall_Report, nullptr, 0, nullptr);
+		if (writer) {
+			if (WaitForSingleObject(writer, 15000) != WAIT_OBJECT_0)
+				Write_Out("\n(the report's writing did not end)\n");
+			CloseHandle(writer);
+		}
+	}
+	std::snprintf(line, sizeof line, "STALLED 0x%06X\n", Stall_Case);
+	Write_Out(line);
+	TerminateProcess(GetCurrentProcess(), 3);
+	return EXCEPTION_EXECUTE_HANDLER;
 }
 
 void __cdecl Trampoline()
@@ -335,6 +372,8 @@ bool Context::Theirs(std::function<void()> const & call)
 		if (!FirstFault) {
 			FirstFault = *TheHost->FaultCode;
 			FirstFaultEip = *TheHost->FaultEip;
+			for (int i = 0; i < 40; ++i)
+				FirstFaultContext[i] = TheHost->FaultContext[i];
 		}
 	}
 	return returned;
@@ -416,9 +455,12 @@ namespace {
 // field of any object a call makes (the constructor leaves it to the
 // heap's old bytes, which differ between the two heaps): WHAT is the
 // field's name, the end of the reported one, optionally "& 0xMASK" to
-// compare only the bits the constructor writes.
+// compare only the bits the constructor writes. ADDRESS `any` is a field
+// of any object in any case (a word that carries no data: CDTimerClass's
+// clock).
 struct Known_Row
 {
+	bool Every = false;   // ADDRESS any
 	bool Any = false;     // ADDRESS *
 	unsigned Address = 0;
 	std::string What;
@@ -436,7 +478,8 @@ void Load_Known(char const * path)
 		return;
 	char line[1024];
 	while (std::fgets(line, sizeof line, f)) {
-		if (line[0] != '0' && line[0] != '*')
+		bool const every = std::strncmp(line, "any\t", 4) == 0;
+		if (line[0] != '0' && line[0] != '*' && !every)
 			continue;
 		char * tab = std::strchr(line, '\t');
 		if (!tab)
@@ -445,8 +488,9 @@ void Load_Known(char const * path)
 		if (!end)
 			end = tab + 1 + std::strcspn(tab + 1, "\r\n");
 		Known_Row row;
+		row.Every = every;
 		row.Any = line[0] == '*';
-		row.Address = row.Any ? 0 : static_cast<unsigned>(std::strtoul(line, nullptr, 16));
+		row.Address = row.Any || every ? 0 : static_cast<unsigned>(std::strtoul(line, nullptr, 16));
 		row.What.assign(tab + 1, end);
 		std::size_t const amp = row.What.find(" & 0x");
 		if (amp != std::string::npos) {
@@ -460,7 +504,13 @@ void Load_Known(char const * path)
 bool Is_Known(Known_Row const & k, unsigned address, std::string const & what, std::string const & theirs,
 	std::string const & ours)
 {
-	if (k.Any) {
+	if (k.Every) {
+		// that field wherever it is
+		std::string const tail = "> " + k.What;
+		if (what != k.What
+			&& (what.size() < tail.size() || what.compare(what.size() - tail.size(), tail.size(), tail) != 0))
+			return false;
+	} else if (k.Any) {
 		// only inside an object made by the call, and only that field
 		std::string const tail = "> " + k.What;
 		if (what.find("(made by the call) >") == std::string::npos || what.size() < tail.size()
@@ -533,6 +583,15 @@ void Arena_Free(unsigned char * base)
 		VirtualFree(base, 0, MEM_RELEASE);
 }
 
+void Trace_Step(char const * step)
+{
+	static bool const trace = std::getenv("MATCH_TRACE") != nullptr;
+	if (trace) {
+		std::fprintf(stderr, "trace:   %s\n", step);
+		std::fflush(stderr);
+	}
+}
+
 bool Readable(unsigned address, unsigned size)
 {
 	unsigned const end = address + size;
@@ -591,6 +650,8 @@ extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host
 	std::string report;
 	if (char const * stall = std::getenv("MATCH_STALL"))
 		Stall_Ms = static_cast<DWORD>(std::atoi(stall)) * 1000;
+	if (!list)
+		SetUnhandledExceptionFilter(&Outside_Fault);
 	if (!list && Stall_Ms > 0) {
 		Stall_Report = &report;
 		DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &Main_Thread,
@@ -668,6 +729,14 @@ extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host
 			std::printf("  [%d skipped: the executable faulted, first 0x%lx at 0x%lx]", skipped, c.FirstFault,
 				c.FirstFaultEip);
 		std::printf("\n");
+		if (skipped && std::getenv("MATCH_FAULTREGS")) {
+			unsigned long const * const r = c.FirstFaultContext;
+			std::printf("    eax %08lX ebx %08lX ecx %08lX edx %08lX esi %08lX edi %08lX ebp %08lX esp %08lX\n    stack",
+				r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]);
+			for (int i = 8; i < 40; ++i)
+				std::printf(" %08lX", r[i]);
+			std::printf("\n");
+		}
 		std::fflush(stdout);
 		if (c.Differences) {
 			++differ;

@@ -84,6 +84,28 @@ std::string Type_Name()
 	}
 	for (std::size_t k; (k = out.find("char16_t")) != std::string::npos;)
 		out.replace(k, 8, "shortunsignedint");
+	// Types the executable's RTTI names otherwise, as whole words: its
+	// CellStruct (Vector2D<short>) is `Cell` (BaseClass's constructor,
+	// 0x42E6F0, gives its cell lists DynamicVectorClass<Cell>'s vtable
+	// 0x7E3890); TacticalClass is `Tactical` (vtables 0x7F4348, 0x7F432C,
+	// 0x7F4324, 0x7F431C; the unscoped fallback took DisplayClass::TacticalClass, a
+	// gadget, whose slot 10 is GadgetClass::Input).
+	static std::pair<char const *, char const *> const renamed[] = {
+		{"Vector2D<shortint>", "Cell"},
+		{"TacticalClass", "Tactical"},
+	};
+	auto word = [](char ch) { return std::isalnum(static_cast<unsigned char>(ch)) || ch == '_' || ch == ':'; };
+	for (auto const & [ours, theirs] : renamed) {
+		std::size_t const length = std::strlen(ours);
+		for (std::size_t k = 0; (k = out.find(ours, k)) != std::string::npos;) {
+			if ((k > 0 && word(out[k - 1])) || (k + length < out.size() && word(out[k + length]))) {
+				k += length;
+				continue;
+			}
+			out.replace(k, length, theirs);
+			k += std::strlen(theirs);
+		}
+	}
 	return out;
 }
 
@@ -159,14 +181,33 @@ void Write_Vtables(unsigned char * at)
 	}
 }
 
+// How far into the executable's object its pointers to a T point. A
+// locomotor is held by its ILocomotion interface pointer, the object's
+// second vtable 4 bytes in (LocomotionClass's note), where ours name the
+// object itself.
+template<class T>
+constexpr unsigned Exe_Interface_Offset()
+{
+	if constexpr (Complete<std::remove_cv_t<T>> && std::is_base_of_v<::LocomotionClass, std::remove_cv_t<T>>)
+		return 4;
+	else
+		return 0;
+}
+
 template<class P>
 unsigned Pointer_To_Exe(World const & pairs, P pointer)
 {
 	using T = std::remove_pointer_t<P>;
 	if (!pointer)
 		return 0;
-	if constexpr (Pointer_Kind_Of<T>() == Pointer_Kind::Translate)
-		return pairs.Exe(pointer);
+	// All bits set: a sentinel, not an object (a priority queue's RMost
+	// starts at -1), the same on both sides.
+	if (reinterpret_cast<std::uintptr_t>(pointer) == ~std::uintptr_t{0})
+		return ~0u;
+	if constexpr (Pointer_Kind_Of<T>() == Pointer_Kind::Translate) {
+		unsigned const exe = pairs.Exe(pointer);
+		return exe == Poison ? exe : exe + Exe_Interface_Offset<T>();
+	}
 	else if constexpr (Pointer_Kind_Of<T>() == Pointer_Kind::Raw)
 		return static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(pointer));
 	else
@@ -179,8 +220,10 @@ P Pointer_From_Exe(World const & pairs, unsigned value)
 	using T = std::remove_pointer_t<P>;
 	if (!value)
 		return nullptr;
+	if (value == ~0u)
+		return reinterpret_cast<P>(~std::uintptr_t{0}); // a sentinel (Pointer_To_Exe)
 	if constexpr (Pointer_Kind_Of<T>() == Pointer_Kind::Translate)
-		return static_cast<P>(pairs.Ours(value));
+		return static_cast<P>(pairs.Ours(value - Exe_Interface_Offset<T>()));
 	else
 		return reinterpret_cast<P>(static_cast<std::uintptr_t>(value));
 }
@@ -212,7 +255,9 @@ void To_Exe::operator()(unsigned offset, char const * name, F & field)
 				&& !(std::is_class_v<E> && Visitable<To_Exe, E>);
 			if constexpr (std::is_pointer_v<E> || Plain) {
 				if (field.Items && field.Capacity > 0 && field.Capacity < 0x100000) {
-					unsigned char * copy = World::Allocate_Exe(sizeof(E) * field.Capacity);
+					std::size_t const bytes = sizeof(E) * field.Capacity;
+					unsigned char * copy = field.Capacity >= 0x10000 ? World::Exe_Block(field.Items, bytes)
+						: World::Allocate_Exe(bytes);
 					if (!copy) {
 						unsigned const none = 0; // no heap: the executable faults on the vector, skipped
 						std::memcpy(Image + offset + 4, &none, 4);
@@ -229,6 +274,24 @@ void To_Exe::operator()(unsigned offset, char const * name, F & field)
 						std::memcpy(Image + offset + 4, &address, 4);
 					}
 				}
+			} else if constexpr (std::is_class_v<E> && !std::is_polymorphic_v<E> && Visitable<To_Exe, E>) {
+				// Bridged structs (Drawing::DirtyAreas' DirtyAreaStruct):
+				// each item's image in the executable's heap (its Items
+				// were poison: the executable faulted in RegisterDirtyArea).
+				unsigned address = 0;
+				if (field.Items && field.Capacity > 0 && field.Capacity < 0x100000) {
+					std::size_t const bytes = sizeof(E) * field.Capacity;
+					unsigned char * const copy = field.Capacity >= 0x10000 ? World::Exe_Block(field.Items, bytes)
+						: World::Allocate_Exe(bytes);
+					if (copy) {
+						for (int i = 0; i < field.Capacity; ++i) {
+							To_Exe item{copy + sizeof(E) * i, Pairs};
+							Visit(item, field.Items[i], 0u);
+						}
+						address = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(copy));
+					}
+				}
+				std::memcpy(Image + offset + 4, &address, 4);
 			}
 		}
 	} else if constexpr (std::is_trivially_copyable_v<F>) {
@@ -325,9 +388,10 @@ unsigned Compare::Translate(P pointer, unsigned theirs, std::string const & name
 			auto const made = Made.find(pointer);
 			if (made != Made.end()) {
 				ours = made->second;
-			} else if (theirs && theirs != Poison
-				&& Pairs.Ours(theirs) == reinterpret_cast<void *>(static_cast<std::uintptr_t>(Poison))
-				&& Readable(theirs, Exe_Size(*const_cast<T *>(pointer)))) {
+			} else if (unsigned const object = theirs - Exe_Interface_Offset<T>(); theirs && theirs != Poison
+				&& Pairs.Ours(object) == reinterpret_cast<void *>(static_cast<std::uintptr_t>(Poison))
+				&& Readable(static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(pointer)), sizeof(T))
+				&& Readable(object, Exe_Size(*const_cast<T *>(pointer)))) {
 				// An object each side made during the call (a
 				// WaypointPathClass made on demand, a starting unit's
 				// record): compared as a pair, its fields against the
@@ -338,7 +402,7 @@ unsigned Compare::Translate(P pointer, unsigned theirs, std::string const & name
 				unsigned char const * const image = Image;
 				unsigned const items = Items_Offset;
 				Prefix += name + " (made by the call) > ";
-				Image = reinterpret_cast<unsigned char const *>(static_cast<std::uintptr_t>(theirs));
+				Image = reinterpret_cast<unsigned char const *>(static_cast<std::uintptr_t>(object));
 				Items_Offset = ~0u;
 				Visit(*this, *const_cast<T *>(pointer), 0u);
 				Items_Offset = items;
@@ -402,6 +466,25 @@ void Compare::operator()(unsigned offset, char const * name, F & field)
 		if constexpr (std::is_same_v<C, char> || std::is_same_v<C, char16_t> || std::is_same_v<C, wchar_t>) {
 			if (theirs != ours && field && theirs && Same_Text(field, theirs))
 				return;
+		} else if constexpr (std::is_arithmetic_v<C> || std::is_enum_v<C>) {
+			// Each side's own block (a call's allocation: TiberiumLogic's
+			// CellIndexesWithTiberium): compared by what it starts with,
+			// its length unknown here.
+			unsigned const mine = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(field));
+			if (theirs != ours && field && theirs && theirs != ~0u && mine != ~0u && Readable(theirs, sizeof(C))
+				&& Readable(mine, sizeof(C))) {
+				C a, b;
+				std::memcpy(&a, reinterpret_cast<void const *>(static_cast<std::uintptr_t>(theirs)), sizeof a);
+				std::memcpy(&b, static_cast<void const *>(field), sizeof b);
+				bool same;
+				if constexpr (std::is_same_v<C, bool>)
+					same = (*reinterpret_cast<unsigned char const *>(&a) != 0) == (*reinterpret_cast<unsigned char const *>(&b) != 0);
+				else
+					same = std::memcmp(&a, &b, sizeof a) == 0;
+				if (!same)
+					Into.Differ((Prefix + name + " (what it points at)").c_str(), Context::Show(a), Context::Show(b));
+				return;
+			}
 		}
 		if (theirs != ours) {
 			char a[32], b[32];
@@ -468,6 +551,22 @@ void Compare::operator()(unsigned offset, char const * name, F & field)
 						break;
 					}
 				}
+			} else if constexpr (std::is_class_v<E> && Visitable<Compare, E>) {
+				// A bridged struct (DirtyAreaStruct): field by field, so the
+				// padding after a bool (stack garbage on both sides) is not
+				// compared.
+				std::string const saved = Prefix;
+				unsigned char const * const image = Image;
+				unsigned const items = Items_Offset;
+				for (int i = 0; i < n; ++i) {
+					Prefix = saved + name + " item " + std::to_string(i) + " > ";
+					Image = theirs_items + sizeof(E) * i;
+					Items_Offset = ~0u;
+					Visit(*this, field.Items[i], 0u);
+				}
+				Items_Offset = items;
+				Image = image;
+				Prefix = saved;
 			} else if constexpr (std::is_trivially_copyable_v<E>) {
 				for (int i = 0; i < n; ++i) {
 					if (std::memcmp(theirs_items + sizeof(E) * i, &field.Items[i], sizeof(E)) != 0) {
@@ -504,6 +603,43 @@ void Extent::operator()(unsigned offset, char const * name, F & field)
 	}
 }
 
+// Gives a scene copy's vectors storage of their own, the prototype's
+// items copied: a copy is the prototype's bytes, Items included, so a call
+// writing an item wrote the prototype's array, and every later copy held
+// what an earlier scene left there (a unit's radio link to a scene object
+// long gone: poison to the executable, RadioClass::GetNthLink 0x65AD4A).
+// From our heap, as the vectors' own growth allocates (never freed: a
+// copy is never destroyed).
+struct Own_Vectors
+{
+	template<class F>
+	void operator()(unsigned offset, char const * name, F & field)
+	{
+		if constexpr (std::is_class_v<F> && !Complete<F>) {
+			(void)offset;
+			(void)name;
+		} else if constexpr (std::is_array_v<F>) {
+			using E = std::remove_all_extents_t<F>;
+			if constexpr (std::is_class_v<E> && Visitable<Own_Vectors, E>)
+				for (std::size_t i = 0; i < std::extent_v<F>; ++i)
+					(*this)(static_cast<unsigned>(offset + i * sizeof field[0]), name, field[i]);
+		} else if constexpr (Container<F>) {
+			using E = std::remove_cv_t<std::remove_pointer_t<decltype(field.Items)>>;
+			if constexpr (std::is_trivially_copyable_v<E>) {
+				if (field.Items && field.Capacity > 0 && field.Capacity < 0x10000) {
+					std::size_t const bytes = sizeof(E) * field.Capacity;
+					void * const items = ::operator new(bytes);
+					std::memcpy(items, static_cast<void const *>(field.Items), bytes);
+					field.Items = static_cast<decltype(field.Items)>(items);
+					field.IsAllocated = true;
+				}
+			}
+		} else if constexpr (std::is_class_v<F> && Visitable<Own_Vectors, F>) {
+			Visit(*this, field, offset);
+		}
+	}
+};
+
 // Points the copies at each other: a pointer field naming a prototype is
 // made to name that prototype's copy in the scene.
 struct Rebase
@@ -523,6 +659,50 @@ struct Rebase
 			for (std::size_t i = 0; i < std::extent_v<F>; ++i)
 				(*this)(static_cast<unsigned>(offset + i * sizeof field[0]), name, field[i]);
 		} else if constexpr (std::is_class_v<F> && !Container<F> && Visitable<Rebase, F>) {
+			Visit(*this, field, offset);
+		}
+	}
+};
+
+// The globals' vectors, items naming a prototype made to name its copy
+// for the run: HouseClass::Array and the pointer-expiry lists hold the
+// house prototype (made outside any scene), which the executable got as a
+// poison pointer and faulted walking the list. Keep_Vectors puts the
+// items back when the scene ends. (A scene object's vectors are left:
+// their storage is the prototype's.)
+struct Rebase_Vectors
+{
+	std::map<void const *, void *> const & Copies;
+	template<class F>
+	void operator()(unsigned offset, char const * name, F & field)
+	{
+		if constexpr (std::is_class_v<F> && !Complete<F>) {
+			(void)offset;
+			(void)name;
+		} else if constexpr (std::is_array_v<F>) {
+			using E = std::remove_all_extents_t<F>;
+			if constexpr (std::is_class_v<E> && Visitable<Rebase_Vectors, E>)
+				for (std::size_t i = 0; i < std::extent_v<F>; ++i)
+					(*this)(static_cast<unsigned>(offset + i * sizeof field[0]), name, field[i]);
+		} else if constexpr (Container<F>) {
+			using E = std::remove_cv_t<std::remove_pointer_t<decltype(field.Items)>>;
+			if constexpr (std::is_pointer_v<E>) {
+				if constexpr (Pointer_Kind_Of<std::remove_cv_t<std::remove_pointer_t<E>>>() == Pointer_Kind::Translate) {
+					int count = field.Capacity;
+					if constexpr (requires { field.Count; })
+						count = field.Count;
+					if (!field.Items || count < 0 || count >= 0x100000 || count > field.Capacity)
+						return;
+					for (int i = 0; i < count; ++i) {
+						if (!field.Items[i])
+							continue;
+						auto const copy = Copies.find(static_cast<void const *>(field.Items[i]));
+						if (copy != Copies.end())
+							const_cast<std::remove_cv_t<E> &>(field.Items[i]) = static_cast<E>(copy->second);
+					}
+				}
+			}
+		} else if constexpr (Visitable<Rebase_Vectors, F>) {
 			Visit(*this, field, offset);
 		}
 	}
@@ -620,8 +800,26 @@ struct Keep_Vectors
 				int count = field.Capacity;
 				if constexpr (requires { field.Count; })
 					count = field.Count;
+				if constexpr (requires { field.Count; }) {
+					// No storage yet: emptied again (12-08: UnitTypeClass::Array,
+					// first filled inside a scene, kept the scene's freed copies
+					// the rebase had put there).
+					if (!field.Items) {
+						Restores.push_back([&field] {
+							if (field.Items)
+								field.Count = 0;
+						});
+						return;
+					}
+				}
 				if (!field.Items || count < 0 || count >= 0x100000 || count > field.Capacity)
 					return;
+				if (count > 0 && !Readable(static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(field.Items)),
+						static_cast<unsigned>(sizeof(E) * count))) {
+					std::fprintf(stderr, "Keep_Vectors: %s's items unreadable (0x%08x, %d)\n", name,
+						static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(field.Items)), count);
+					return;
+				}
 				std::vector<unsigned char> copy(sizeof(E) * static_cast<std::size_t>(count));
 				if (count > 0)
 					std::memcpy(copy.data(), static_cast<void const *>(field.Items), copy.size());
@@ -696,6 +894,10 @@ struct Pair
 	unsigned Size = 0;
 };
 
+// The world's once-made objects (cases_objects.cpp), made before a scene
+// first looks at the globals' vectors: a type joins its arrays when made.
+void Prepare_World();
+
 // The objects of one run: per type, copies of its prototype paired with
 // images, then filled; every pointer field may name one of them.
 class Scene
@@ -703,6 +905,7 @@ class Scene
 public:
 	explicit Scene(Context & c) : Into(c)
 	{
+		Prepare_World();
 		// the global vectors as they are, put back when the scene ends
 		// (Restores run last to first: this one last)
 		Fields::Keep_Vectors keep{Restores};
@@ -712,25 +915,37 @@ public:
 	Scene & operator=(Scene const &) = delete;
 	~Scene()
 	{
+		Trace_Step("scene end");
 		for (auto i = Restores.rbegin(); i != Restores.rend(); ++i)
 			(*i)();
+		Trace_Step("scene ended");
 	}
 
 	template<class T, class... Bases>
 	Pair<T> Add()
 	{
+		return Add_From<T, Bases...>(Prototype<T>());
+	}
+	// A copy of `prototype` (T's prototype, or an object one of them made:
+	// a techno's planning token) paired with an image; the first copy is
+	// what a pointer to `prototype` is rebased to.
+	template<class T, class... Bases>
+	Pair<T> Add_From(T * prototype)
+	{
 		Pair<T> pair;
-		T * prototype = Prototype<T>();
 		if (!prototype)
 			return pair;
 		unsigned char * storage = Pairs.Allocate(sizeof(T) + 16);
 		std::memcpy(storage, static_cast<void const *>(prototype), sizeof(T));
 		pair.Ours = reinterpret_cast<T *>(storage);
+		Fields::Own_Vectors own;
+		Fields::Visit(own, *pair.Ours, 0u);
 		pair.Size = Fields::Exe_Size(*pair.Ours);
 		pair.Image = Pairs.Allocate(pair.Size + 0x400);
 		Fields::Write_Vtables<T>(pair.Image);
 		Pairs.Pair(pair.Ours, pair.Image, std::type_index(typeid(T)));
 		(Pairs.Pair(pair.Ours, pair.Image, std::type_index(typeid(Bases))), ...);
+		Pair_Bases<T>(pair.Ours, pair.Image);
 		Copies.emplace(static_cast<void const *>(prototype), static_cast<void *>(pair.Ours));
 		std::string const label = "scene object " + std::to_string(Checks.size()) + " (" + Fields::Type_Name<T>() + ") > ";
 		Checks.push_back([this, pair, label] {
@@ -750,6 +965,27 @@ public:
 		});
 		return pair;
 	}
+	// Pools `ours` under each base of T its pointer converts to without
+	// moving (the first base, its first base ...), so a pointer argument
+	// of a base type can name it; a base at another offset ends the walk.
+	template<class T>
+	void Pair_Bases(T * ours, unsigned char * image)
+	{
+		if constexpr (requires { typename Fields::First_Base<T>::type; }) {
+			using B = typename Fields::First_Base<T>::type;
+			if constexpr (std::is_base_of_v<B, T>) {
+				B * const base = ours;
+				if (static_cast<void *>(base) == static_cast<void *>(ours)) {
+					Pairs.Pair(base, image, std::type_index(typeid(B)));
+					Pair_Bases<B>(base, image);
+				}
+			}
+		}
+	}
+	// Whether the scene has a copy of `prototype` already.
+	bool Copied(void const * prototype) const { return Copies.count(prototype) != 0; }
+	// `restore` run when the scene ends (before the vectors are put back).
+	void On_End(std::function<void()> restore) { Restores.push_back(std::move(restore)); }
 	// An object of ours that lives on (a type its class's array holds): an
 	// image its fields are copied into at Fill, never drawn at random, and
 	// compared afterwards. The globals sync then names the image wherever
@@ -766,6 +1002,7 @@ public:
 		Fields::Write_Vtables<T>(pair.Image);
 		Pairs.Pair(object, pair.Image, std::type_index(typeid(T)));
 		(Pairs.Pair(object, pair.Image, std::type_index(typeid(Bases))), ...);
+		Pair_Bases<T>(object, pair.Image);
 		std::string const label = "world object " + std::to_string(Checks.size()) + " (" + Fields::Type_Name<T>() + ") > ";
 		Checks.push_back([this, pair, label] {
 			Fields::Compare compare{pair.Image, Pairs, Into, label};
@@ -816,6 +1053,8 @@ public:
 		for (auto & f : Fills)
 			f();
 		if (Globals) {
+			Fields::Rebase_Vectors r{Copies};
+			Fields::Visit_Globals(r);
 			Fields::To_Exe g{nullptr, Pairs};
 			Fields::Visit_Globals(g);
 		}
@@ -910,11 +1149,12 @@ struct Argument<A, std::enable_if_t<std::is_arithmetic_v<A> || std::is_enum_v<A>
 	std::string Text() const { return Context::Show(Value); }
 };
 
-// A pointer or reference to a bridged object: one of the scene's (null for
-// a pointer now and then).
+// A pointer or reference to a bridged object (one with a vtable): one of
+// the scene's (null for a pointer now and then).
 template<class A>
 struct Argument<A, std::enable_if_t<(std::is_pointer_v<A> || std::is_reference_v<A>)
-	&& Fields::Bridged<std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>>>>
+	&& Fields::Bridged<std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>>
+	&& std::is_polymorphic_v<std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>>>>
 {
 	using T = std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>;
 	static constexpr bool Supported = true;
@@ -933,7 +1173,7 @@ struct Argument<A, std::enable_if_t<(std::is_pointer_v<A> || std::is_reference_v
 			return *Value;
 	}
 	unsigned Exe() { return s_Exe; }
-	void Translate(Scene & s) { s_Exe = s.Pairs.Exe(Value); }
+	void Translate(Scene & s) { s_Exe = Fields::Pointer_To_Exe(s.Pairs, Value); }
 	void Check(Scene &) {}
 	std::string Text() const
 	{
@@ -944,8 +1184,52 @@ struct Argument<A, std::enable_if_t<(std::is_pointer_v<A> || std::is_reference_v
 	unsigned s_Exe = 0;
 };
 
-// A pointer or reference to plain data (a struct both sides lay out alike,
-// or a bridged struct): a random value; the executable gets its own copy.
+// A pointer or reference to a bridged struct without a vtable (DirStruct,
+// a stage): a value of its own, never a scene object (there were none:
+// the argument was always null). Its fields random; the executable gets an
+// image of it, compared with ours afterwards.
+template<class A>
+struct Argument<A, std::enable_if_t<(std::is_pointer_v<A> || std::is_reference_v<A>)
+	&& Fields::Bridged<std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>>
+	&& !std::is_polymorphic_v<std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>>>>
+{
+	using T = std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>;
+	static constexpr bool Supported = true;
+	static constexpr bool Writable = !std::is_const_v<std::remove_pointer_t<std::remove_reference_t<A>>>;
+	T Value{};
+	unsigned char * Image = nullptr;
+	void Make(Scene & s)
+	{
+		Fields::Randomize r{s.Into.Random, s.Pairs, 100};
+		Fields::Visit(r, Value, 0u);
+		Sanitize<T>(Value);
+	}
+	A Ours()
+	{
+		if constexpr (std::is_pointer_v<A>)
+			return &Value;
+		else
+			return Value;
+	}
+	void Translate(Scene & s)
+	{
+		Image = s.Pairs.Allocate(Fields::Exe_Size(Value) + 0x40);
+		Fields::To_Exe t{Image, s.Pairs};
+		Fields::Visit(t, Value, 0u);
+	}
+	unsigned Exe() { return static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(Image)); }
+	void Check(Scene & s)
+	{
+		if constexpr (Writable) {
+			Fields::Compare compare{Image, s.Pairs, s.Into, "the struct argument afterwards > "};
+			Fields::Visit(compare, Value, 0u);
+		}
+	}
+	std::string Text() const { return Context::Hex(&Value, sizeof Value); }
+};
+
+// A pointer or reference to plain data (a struct both sides lay out
+// alike): a random value; the executable gets its own copy.
 template<class A>
 struct Argument<A, std::enable_if_t<(std::is_pointer_v<A> || std::is_reference_v<A>)
 	&& !Fields::Bridged<std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>>
@@ -955,37 +1239,50 @@ struct Argument<A, std::enable_if_t<(std::is_pointer_v<A> || std::is_reference_v
 	using T = std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>;
 	static constexpr bool Supported = true;
 	static constexpr bool Writable = !std::is_const_v<std::remove_pointer_t<std::remove_reference_t<A>>>;
-	T Value{};
-	T Copy{};
+	// A cell may be the first of a list ending in (0x7FFF, 0x7FFF): the
+	// game hands a foundation (GetFoundationData) through the same
+	// CellStruct const & (BuildingClass::Destory walks it; one cell then
+	// ran both sides off into the stack). So a cell is followed by up to
+	// three more and the list's end; a caller of one cell reads the first.
+	static constexpr bool Cell_List = std::is_same_v<T, ::CellStruct>;
+	static constexpr std::size_t Count = Cell_List ? 5 : 1;
+	T Value[Count]{};
+	T Copy[Count]{};
 	bool Usable = true;
 	void Make(Scene & s)
 	{
-		s.Into.Random.Fill(&Value, sizeof Value);
+		s.Into.Random.Fill(&Value[0], sizeof(T));
 		// Small values most of the time: coordinates, cells, counts.
 		if (s.Into.Random.Chance(75) && sizeof(T) % 4 == 0)
 			for (std::size_t i = 0; i < sizeof(T) / 4; ++i) {
 				int const small = s.Into.Random.Range(-300, 300);
-				std::memcpy(reinterpret_cast<unsigned char *>(&Value) + 4 * i, &small, 4);
+				std::memcpy(reinterpret_cast<unsigned char *>(&Value[0]) + 4 * i, &small, 4);
 			}
-		Sanitize<T>(Value);
-		Copy = Value;
+		Sanitize<T>(Value[0]);
+		if constexpr (Cell_List) {
+			int const more = s.Into.Random.Range(0, 3);
+			for (int i = 1; i <= more; ++i)
+				Value[i] = T{static_cast<short>(s.Into.Random.Range(-3, 3)), static_cast<short>(s.Into.Random.Range(-3, 3))};
+			Value[more + 1] = T{0x7FFF, 0x7FFF};
+		}
+		std::memcpy(Copy, Value, sizeof Value);
 	}
 	A Ours()
 	{
 		if constexpr (std::is_pointer_v<A>)
-			return &Value;
+			return &Value[0];
 		else
-			return Value;
+			return Value[0];
 	}
-	unsigned Exe() { return static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(&Copy)); }
+	unsigned Exe() { return static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(&Copy[0])); }
 	void Translate(Scene &) {}
 	void Check(Scene & s)
 	{
 		if constexpr (Writable)
-			if (std::memcmp(&Copy, &Value, sizeof Value) != 0)
-				s.Into.Differ("the struct argument afterwards", Context::Hex(&Copy, sizeof Copy), Context::Hex(&Value, sizeof Value));
+			if (std::memcmp(Copy, Value, sizeof Value) != 0)
+				s.Into.Differ("the struct argument afterwards", Context::Hex(Copy, sizeof Copy), Context::Hex(Value, sizeof Value));
 	}
-	std::string Text() const { return Context::Hex(&Value, sizeof Value); }
+	std::string Text() const { return Context::Hex(Value, sizeof Value); }
 };
 
 // A struct by value both sides lay out alike (CellStruct, CoordStruct).
@@ -1082,18 +1379,28 @@ void Run_Method(Context & c, unsigned address, M method, int runs, unsigned this
 			c.Not_Run("a parameter type the driver does not take");
 			return;
 		}
+		// The prototypes before the scene's look at the globals' vectors
+		// (a type prototype joins its arrays when made).
+		(void)Prototype<Concrete>();
+		((void)Prototype<Others>(), ...);
+		Trace_Step("scene");
 		Scene s(c);
+		Trace_Step("self");
 		Pair<Concrete> self = s.Add<Concrete, typename Traits::Class>();
 		Pair<Concrete> other = s.Add<Concrete, typename Traits::Class>();
 		(void)other;
+		Trace_Step("others");
 		(s.template Add<Others>(), ...);
+		Trace_Step("world");
 		Install_World(s);
 		if (!self.Ours) {
 			c.Not_Run("no prototype");
 			return;
 		}
 		int const percent = c.Run < runs / 4 ? 0 : 2 + (c.Run * 37) % 30;
+		Trace_Step("fill");
 		s.Fill(percent);
+		Trace_Step("arguments");
 		auto args = [&]<std::size_t... I>(std::index_sequence<I...>) {
 			return std::tuple<Argument<std::tuple_element_t<I, Args>>...>{};
 		}(std::make_index_sequence<N>{});
@@ -1131,6 +1438,7 @@ void Run_Method(Context & c, unsigned address, M method, int runs, unsigned this
 		}, args);
 		if (!usable)
 			return;
+		Trace_Step("call");
 
 		typename Traits::Class * const ours = self.Ours;
 		auto invoke = [&](auto &&... x) -> decltype(auto) {

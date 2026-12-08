@@ -67,19 +67,23 @@ cap i686-w64-mingw32-g++-posix -shared -static -o "$out/match.dll" "${objs[@]}" 
   -lwinmm -lversion -lgdi32 -lcomctl32 -limm32 -lddraw -lwsock32 -lole32 -loleaut32 -luuid -lshell32
 win() { echo "Z:$(realpath "$1" | tr / '\\')"; }
 # A host that stalls between calls (match.cpp's stall guard, MATCH_STALL
-# seconds, default 180) reports the case and ends with 3; it is started
-# again after that case, the report appended.
+# seconds, default 180) or faults outside a call (Outside_Fault) reports
+# the case and ends with 3; it is started again after that case, the
+# report appended. Only a STALLED line this
+# attempt printed counts: an abort (an uncaught C++ exception) also ends
+# with 3, and an earlier attempt's line would start the same run again.
 : > "$out/report.txt"
 : > "$out/stderr.txt"
 after=()
 for attempt in $(seq 1 20); do
+  lines=$(wc -l < "$out/report.txt")
   set +e
   "$WINE" "$out/match_host.exe" "$(win re/gamemd-spawn.exe)" "$(win "$out/match.dll")" \
     --known "$(win tools/oracle/match/known.txt)" "$@" "${after[@]}" 2>>"$out/stderr.txt" \
     | tee -a "$out/report.txt"
   status=${PIPESTATUS[0]}
   set -e
-  stalled=$(grep -o '^STALLED 0x[0-9A-F]*' "$out/report.txt" | tail -1 | cut -d' ' -f2)
+  stalled=$(tail -n +$((lines + 1)) "$out/report.txt" | grep -o '^STALLED 0x[0-9A-F]*' | tail -1 | cut -d' ' -f2)
   [ "$status" = 3 ] && [ -n "$stalled" ] || break
   echo "(the host stalled in $stalled; starting it again after that case)"
   after=(--after "$stalled")

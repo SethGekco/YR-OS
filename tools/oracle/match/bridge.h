@@ -9,6 +9,7 @@
 
 #include "match.h"
 
+#include <algorithm>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -34,6 +35,15 @@ struct Exe_Vtables
 	static constexpr Vtable List[1] = {{0, 0}};
 };
 
+// A class's first base (bridge.py, from the headers): a scene object
+// joins the pools of every base its pointer converts to without moving
+// (Scene::Pair_Bases), so a pointer argument of a base type
+// (AbstractClass *, TechnoClass *) can name it.
+template<class T>
+struct First_Base
+{
+};
+
 // One vtable of the executable's RTTI: the class's C++ name as GCC prints
 // it, spaces left out ("DynamicVectorClass<HouseClass*>"), the vtable's
 // offset in the object and its address.
@@ -57,7 +67,9 @@ public:
 	{
 		ToExe[ours] = image;
 		ToOurs[reinterpret_cast<std::uintptr_t>(image)] = const_cast<void *>(ours);
-		Pools[type].push_back(const_cast<void *>(ours));
+		std::vector<void *> & pool = Pools[type];
+		if (std::find(pool.begin(), pool.end(), ours) == pool.end())
+			pool.push_back(const_cast<void *>(ours));
 	}
 	unsigned Exe(void const * ours) const
 	{
@@ -72,6 +84,17 @@ public:
 			return nullptr;
 		auto const i = ToOurs.find(exe);
 		return i == ToOurs.end() ? reinterpret_cast<void *>(static_cast<std::uintptr_t>(Poison)) : i->second;
+	}
+	// Every object a pointer to T may name (the scene's and the world's).
+	template<class T>
+	std::vector<T *> All() const
+	{
+		std::vector<T *> out;
+		auto const i = Pools.find(std::type_index(typeid(T)));
+		if (i != Pools.end())
+			for (void * object : i->second)
+				out.push_back(static_cast<T *>(object));
+		return out;
 	}
 	template<class T>
 	T * Pick(Generator & random) const
@@ -119,6 +142,20 @@ public:
 		if (block)
 			std::memset(block, 0, bytes);
 		return static_cast<unsigned char *>(block);
+	}
+	// A big vector's copy (the map's 512 x 512 cells): one block per vector
+	// of ours and size, made once and zeroed at each sync; a new block each
+	// run, never freed, would leave a megabyte of the executable's heap
+	// behind per run. No method under test frees the map's table.
+	static unsigned char * Exe_Block(void const * items, std::size_t bytes)
+	{
+		static std::map<std::pair<void const *, std::size_t>, unsigned char *> blocks;
+		unsigned char *& block = blocks[{items, bytes}];
+		if (!block)
+			block = Allocate_Exe(bytes);
+		else
+			std::memset(block, 0, bytes);
+		return block;
 	}
 	void Clear()
 	{
