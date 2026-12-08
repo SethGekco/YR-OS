@@ -264,9 +264,10 @@ bool BuildingClass::BlocksCell(CellClass const * cell) const
 // (Ghidra's FUN_004526F0; slot 254 of BuildingClass's vtable.)
 WeaponStruct * BuildingClass::GetWeapon(int index)
 {
-	// An upgrade that has the weapon comes first. (The count is a signed
-	// byte and nothing keeps the original inside the three slots; here the
-	// walk ends with the array.)
+	// An upgrade that has the weapon comes first. The count is a signed
+	// byte the executable walks unchecked. Modelling: the walk also ends
+	// with the three slots (+0x5EC to +0x5F8), which the executable does
+	// not test.
 	int const count = static_cast<signed char>(UpgradeLevel); // +0x702
 	for (int i = 0; i < count && i < 3; ++i) {
 		if (Upgrades[i] != nullptr) { // +0x5EC
