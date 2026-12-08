@@ -2,6 +2,7 @@
 // pass).
 
 #include "wol/eventsinks.h"
+#include "wol/flowinit.h"
 
 #include "game/gametime.h"
 #include "game/initialvalues.h"
@@ -35,7 +36,7 @@
 #include <new>
 #include <string>
 
-int WOL::SinkModuleLocks = 0;  // 0xB7649C
+int & WOL::SinkModuleLocks = WOL::Module.LockCount; // 0xB7649C
 bool WOL::ChatMuted = false;   // 0xB77DC1
 unsigned WOL::AwaitedAnswers = 0; // 0xB77DC8
 int WOL::AgeCheckResult = 0;   // 0xB77DF4

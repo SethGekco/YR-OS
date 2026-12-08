@@ -75,8 +75,9 @@ inline constexpr ClassID IID_IUnknown{0x00000000u, 0x0000, 0x0000, {0xC0, 0x00, 
 // more for each sink made (InterlockedIncrement; for the chat and net-util
 // sinks in 0x785370, not converted, for the download sink in its
 // constructor), one less as each is freed. No threads here: plain
-// arithmetic. Named by behavior.
-extern int SinkModuleLocks; // 0xB7649C
+// arithmetic. It is the module's own count (Module +0x14), which the
+// module's set-up (0x7A2F30) zeroes. Named by behavior.
+extern int & SinkModuleLocks; // 0xB7649C, Module.LockCount
 
 // The chat object's events (WOLAPI's IChatEvent): slot 3 + their order.
 struct IChatEvent

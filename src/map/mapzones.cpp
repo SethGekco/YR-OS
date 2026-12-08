@@ -1944,7 +1944,7 @@ bool MapClass::ConnectBridgeAt(CellStruct const * cell)
 // The path finder's questions about one subzone.
 
 unsigned char MapClass::FloodSubzoneReached[8][8] = {}; // 0xABDE48
-CellClass * MapClass::FloodSubzoneStack[248] = {};      // 0xABDA68
+CellClass * MapClass::FloodSubzoneStack[63] = {};       // 0xABDA68; at most 63 cells wait (8 x 8 less the first)
 
 // The static initializer 0x585EE0 stores the four corners as dwords (X in
 // the low word).

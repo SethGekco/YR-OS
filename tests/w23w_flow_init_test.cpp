@@ -256,14 +256,14 @@ void TestHelpers()
 {
 	Check("module: none", WOL::Init_Sink_Module(nullptr, nullptr, nullptr) == 0);
 	WOL::SinkModule module;
-	module.Words14[0] = 9;
+	module.LockCount = 9;
 	module.Word68 = 9;
 	module.Words74[3] = 9;
 	module.Word64 = 0x300;
 	char instance = 0;
 	Check("module: set up", WOL::Init_Sink_Module(&module, nullptr, &instance) == 0 && module.Instance == &instance
 		&& module.ResourceInstance == &instance && module.TypeLibInstance == &instance && module.ObjectMap == nullptr
-		&& module.Words14[0] == 0 && module.Word68 == 0 && module.Byte6C == 1 && module.Words74[3] == 0
+		&& module.LockCount == 0 && module.Word68 == 0 && module.Byte6C == 1 && module.Words74[3] == 0
 		&& module.Word64 == 0x300);
 
 	WOL::ConnectionPoint * none = nullptr;

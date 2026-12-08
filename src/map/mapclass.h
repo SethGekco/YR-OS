@@ -1163,7 +1163,7 @@ public:
 	// flood pushes a cell only once it is marked, so 64 at most). Named
 	// by behavior.
 	static unsigned char FloodSubzoneReached[8][8]; // 0xABDE48
-	static CellClass * FloodSubzoneStack[248];     // 0xABDA68
+	static CellClass * FloodSubzoneStack[63];      // 0xABDA68 (0xFC bytes: ShoreOffsets is at 0xABDB64)
 
 	// (?) The threat `house` meets stepping from subzone `from` to subzone
 	// `to` of path-finder level `level`: 0 at level 0 (and any other); at

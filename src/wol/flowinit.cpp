@@ -129,8 +129,8 @@ long WOL::Init_Sink_Module(SinkModule * module, void const * map, void * instanc
 	module->ResourceInstance = instance;
 	module->TypeLibInstance = instance;
 	module->Instance = instance;
-	module->Words14[0] = 0;
-	module->Words14[1] = 0;
+	module->LockCount = 0; // the sinks' lock count, SinkModuleLocks
+	module->Word18 = 0;
 	// InitializeCriticalSection (0x7E1260) of +0x1C, +0x34 and +0x4C:
 	// left out, no threads.
 	module->Word68 = 0;

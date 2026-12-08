@@ -74,7 +74,8 @@ struct SinkModule
 	void * ResourceInstance = nullptr; // +0x08
 	void * TypeLibInstance = nullptr;  // +0x0C
 	void const * ObjectMap = nullptr;  // +0x10
-	unsigned Words14[2] = {};        // +0x14
+	int LockCount = 0;               // +0x14  ATL's lock count: WOL::SinkModuleLocks (0xB7649C)
+	unsigned Word18 = 0;             // +0x18
 	unsigned char Locks[0x48] = {};  // +0x1C  three CRITICAL_SECTIONs
 	unsigned Word64 = 0;             // +0x64
 	unsigned Word68 = 0;             // +0x68

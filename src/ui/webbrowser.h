@@ -199,14 +199,16 @@ public:
 
 	// (?) The URL of `topic` (0x7738A0; no caller): Show_Topic's lookup,
 	// the value named `topic` (with "X" when there is no component; see
-	// FIX WebBrowserTopicBound) of HKEY_LOCAL_MACHINE\Software\Westwood\
-	// Yuri's Revenge\URL read into `value` (`size` bytes, not zeroed).
+	// FIX WebBrowserTopicBound) of the key
+	// HKEY_LOCAL_MACHINE\Software\Westwood\Yuri's Revenge\URL read into
+	// `value` (`size` bytes, not zeroed).
 	// Whether the key opened and the value was read. Wave 26 (w26b11);
 	// named by behavior.
 	bool Topic_Url(char const * topic, char * value, unsigned size) const;
 
-	// (?) The HTMLPath value of HKEY_LOCAL_MACHINE\Software\Westwood\
-	// Yuri's Revenge read into `path` (`size` bytes, not zeroed), with a
+	// (?) The HTMLPath value of the key
+	// HKEY_LOCAL_MACHINE\Software\Westwood\Yuri's Revenge read into `path`
+	// (`size` bytes, not zeroed), with a
 	// backslash added (strcat) unless its last backslash is its last
 	// character (0x773970; Show_Topic's and Show's path). False when the
 	// key or the value cannot be read. A value that fills `size` is not

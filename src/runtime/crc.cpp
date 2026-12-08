@@ -84,16 +84,13 @@ unsigned CRCEngine::operator()(void const * buffer, int length)
 
 	if (Index != 0) {
 		// The game's padding of a short word: the count, then the first
-		// staged byte repeated. Computed on a copy; the state is untouched
-		// (the original writes the padding into its own buffer, which later
-		// bytes overwrite, so the effect is the same).
-		unsigned char padded[4];
-		std::memcpy(padded, Staging, sizeof(padded));
-		padded[Index] = static_cast<unsigned char>(Index);
+		// staged byte repeated, written into the staging buffer itself (the
+		// engine keeps it; later bytes overwrite it).
+		Staging[Index] = static_cast<unsigned char>(Index);
 		for (unsigned i = Index + 1; i < 4; ++i) {
-			padded[i] = Staging[0];
+			Staging[i] = Staging[0];
 		}
-		return Crc32_Words(CRC, padded, 4);
+		return Crc32_Words(CRC, Staging, 4);
 	}
 	return CRC;
 }
