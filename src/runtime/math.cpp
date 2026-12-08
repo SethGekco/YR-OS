@@ -158,6 +158,22 @@ double const SinScale = 2607.594482421875;   // 0x4522F983 as a float
 double const TanScale = 651.8986469044033;   // 0x7E8970
 float const HalfPiF = 1.5707963705062866f;    // 0x7E897C; negated at 0x7E8980
 
+// The executable's sign and zero tests are x87 compares (fcomp, fnstsw,
+// test ah): C0 answers "below", C3 "equal", and a NaN sets both
+// (unordered). C++'s < and == answer false for a NaN instead.
+bool X87_Below(float value, float limit)
+{
+	return !(value >= limit); // test ah, 0x01: below or unordered
+}
+bool X87_Equal(float value, float limit)
+{
+	return !(value < limit) && !(value > limit); // test ah, 0x40: equal or unordered
+}
+bool X87_Below_Or_Equal(float value, float limit)
+{
+	return !(value > limit); // test ah, 0x41
+}
+
 // The index logic sin and cos share: the scaled angle truncated to an
 // integer, halved toward zero, kept to 13 bits plus its sign, and a
 // negative result wrapped into the table. The low bit of the truncated
@@ -371,8 +387,9 @@ float Atan_Lookup(double ratio)
 double Math::atan(double value)
 {
 	float const result = Atan_Lookup(value);
-	// The sign test is made on the argument stored to a float (fst DWORD).
-	if (FPU::Chop_To_Float(value) < 0.0f) {
+	// The sign test is made on the argument stored to a float (fst DWORD);
+	// a NaN counts as below zero (-0 back).
+	if (X87_Below(FPU::Chop_To_Float(value), 0.0f)) {
 		return -result;
 	}
 	return result;
@@ -383,19 +400,21 @@ double Math::atan2(double y, double x)
 {
 	// Both arguments are stored to floats first; all tests and the ratio
 	// use the float copies.
+	// A NaN takes the x87's paths: x NaN as x zero (+-pi/2, or 0 when y
+	// is zero or NaN too), y NaN as below zero.
 	float const yf = FPU::Chop_To_Float(y);
 	float const xf = FPU::Chop_To_Float(x);
-	if (xf == 0.0f) {
-		if (yf == 0.0f) {
+	if (X87_Equal(xf, 0.0f)) {
+		if (X87_Equal(yf, 0.0f)) {
 			return 0.0;
 		}
-		return (yf > 0.0f) ? HalfPiF : -HalfPiF;
+		return X87_Below_Or_Equal(yf, 0.0f) ? -HalfPiF : HalfPiF;
 	}
 	double result = Atan_Lookup(FPU::Chop_Divide(yf, xf));
-	if (xf < 0.0f) {
+	if (X87_Below(xf, 0.0f)) {
 		result = FPU::Chop_Subtract(std::numbers::pi, result); // the double at 0x7E44D0
 	}
-	if (yf < 0.0f) {
+	if (X87_Below(yf, 0.0f)) {
 		result = -result;
 	}
 	return result;
@@ -406,18 +425,19 @@ double Math::atan2f(float y, float x)
 {
 	// The constants: 0.0f (0x7E1748), +-pi/2 as floats (0x7E897C,
 	// 0x7E8980), pi as a double (0x7E44D0).
-	if (x == 0.0f) {
-		if (y == 0.0f) {
+	// NaNs as in atan2 (0x4CAE30).
+	if (X87_Equal(x, 0.0f)) {
+		if (X87_Equal(y, 0.0f)) {
 			return 0.0;
 		}
-		return (y > 0.0f) ? HalfPiF : -HalfPiF;
+		return X87_Below_Or_Equal(y, 0.0f) ? -HalfPiF : HalfPiF;
 	}
 	// flds y; fdivs x; fdivs AtanStep; _ftol: Atan_Lookup's ratio.
 	double result = Atan_Lookup(FPU::Chop_Divide(y, x));
-	if (x < 0.0f) {
+	if (X87_Below(x, 0.0f)) {
 		result = FPU::Chop_Subtract(std::numbers::pi, result);
 	}
-	if (y < 0.0f) {
+	if (X87_Below(y, 0.0f)) {
 		result = -result;
 	}
 	return result;
@@ -523,7 +543,7 @@ float Math::tanf(float radians)
 float Math::atanf(float value)
 {
 	float const result = Atan_Lookup(value); // 0x8650B8, 0x8610B4, 0x7E897C
-	if (value < 0.0f) { // fcomp 0.0f (0x7E1748), C0
+	if (X87_Below(value, 0.0f)) { // fcomp 0.0f (0x7E1748), C0: a NaN too
 		return -result;
 	}
 	return result;
