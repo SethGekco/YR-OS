@@ -971,6 +971,12 @@ bool HouseClass::AllPrerequisitesAvailable(TechnoTypeClass const * item, Dynamic
 void HouseClass::FlagFactoryKind(AbstractType type, bool naval, int buildCat)
 {
 	switch (static_cast<int>(type)) {
+	case 0xF:  // Infantry
+	case 0x10: // InfantryType
+		InfantryType_53D1 = 1;
+		// No break in the original (0x5005CC): infantry goes on to flag
+		// the vehicles (or, naval, the ships) too.
+		[[fallthrough]];
 	case 1:    // Unit
 	case 0x28: // UnitType
 		if (naval) {
@@ -990,10 +996,6 @@ void HouseClass::FlagFactoryKind(AbstractType type, bool naval, int buildCat)
 		} else {
 			BuildingType_53D4 = 1;
 		}
-		break;
-	case 0xF:  // Infantry
-	case 0x10: // InfantryType
-		InfantryType_53D1 = 1;
 		break;
 	default:
 		break;
@@ -1026,6 +1028,11 @@ void HouseClass::SetFactoryKindFlag(AbstractType type, bool naval, int buildCat,
 {
 	unsigned char const flag = value ? 1 : 0;
 	switch (static_cast<int>(type)) {
+	case 0xF:
+	case 0x10:
+		InfantryType_53D1 = flag;
+		// No break in the original (0x5007BE), as in FlagFactoryKind.
+		[[fallthrough]];
 	case 1:
 	case 0x28:
 		if (naval) {
@@ -1045,10 +1052,6 @@ void HouseClass::SetFactoryKindFlag(AbstractType type, bool naval, int buildCat,
 		} else {
 			BuildingType_53D4 = flag;
 		}
-		break;
-	case 0xF:
-	case 0x10:
-		InfantryType_53D1 = flag;
 		break;
 	default:
 		break;
@@ -1493,10 +1496,12 @@ CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimi
 			}
 
 			// shl by cl: only the low five bits of the country's index
-			// count, so the 33rd country shares the first one's bit.
-			unsigned const ownBit = 1u << (static_cast<unsigned>(Type->ArrayIndex) & 31u);
+			// count, so the 33rd country shares the first one's bit. The
+			// country is read in each check, after its mask is found set
+			// (0x4F79F3, 0x4F7A82).
+			auto const ownBit = [this] { return 1u << (static_cast<unsigned>(Type->ArrayIndex) & 31u); };
 			unsigned const required = type->RequiredHouses;
-			if (required != 0xFFFFFFFFu && (required & ownBit) == 0) {
+			if (required != 0xFFFFFFFFu && (required & ownBit()) == 0) {
 				// The four ...AltOwner masks let another country's
 				// bit through for one kind of object each.
 				bool const alternate =
@@ -1508,7 +1513,7 @@ CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimi
 					return CanBuildResult::Unbuildable;
 				}
 			}
-			if (type->ForbiddenHouses != 0xFFFFFFFFu && (type->ForbiddenHouses & ownBit) != 0) {
+			if (type->ForbiddenHouses != 0xFFFFFFFFu && (type->ForbiddenHouses & ownBit()) != 0) {
 				return CanBuildResult::Unbuildable;
 			}
 
