@@ -18,7 +18,7 @@ public:
 	// Every type ever constructed, in construction order: the
 	// DynamicVectorClass<AbstractTypeClass*> at 0xA8E968. The constructor
 	// appends to it.
-	static DynamicVectorClass<AbstractTypeClass *> Array;
+	static DynamicVectorClass<AbstractTypeClass *> Array; // 0xA8E968
 
 	// A type named `id` (null: its own address as eight hex digits). Name
 	// starts as a copy of the ID; the type is appended to Array.

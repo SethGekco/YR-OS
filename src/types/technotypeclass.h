@@ -95,7 +95,7 @@ public:
 	// Every type built by the INI constructor, in creation order: the
 	// executable's TechnoTypeClass::Array at 0xA8EB00 (the object is the
 	// generated TechnoTypeClass_Array of game/initialvalues).
-	static DynamicVectorClass<TechnoTypeClass *> & Array;
+	static DynamicVectorClass<TechnoTypeClass *> & Array; // 0xA8EB00
 
 	// (?) Every type with a PaletteFile gets its Palette made from it
 	// (ColorScheme::GeneratePalette, null when it cannot be had); the

@@ -181,5 +181,5 @@ public:
 	char AltImageFile[0x19] = {};           // +0xE5E
 
 	// All vehicle types: the DynamicVectorClass<UnitTypeClass*> at 0xA83CE0.
-	static DynamicVectorClass<UnitTypeClass *> Array;
+	static DynamicVectorClass<UnitTypeClass *> Array; // 0xA83CE0
 };

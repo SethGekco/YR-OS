@@ -24,7 +24,7 @@ class ObjectTypeClass : public AbstractTypeClass
 public:
 	// Every object type ever constructed: the
 	// DynamicVectorClass<ObjectTypeClass*> at 0xAC1418.
-	static DynamicVectorClass<ObjectTypeClass *> Array;
+	static DynamicVectorClass<ObjectTypeClass *> Array; // 0xAC1418
 
 	// (?) The type in Array whose ID is `id` (_stricmp, so without case),
 	// the first one; null when none is (0x5F9990, a __fastcall with `id`

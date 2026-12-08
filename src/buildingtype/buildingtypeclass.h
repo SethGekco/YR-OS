@@ -643,7 +643,7 @@ public:
 	// All building types: the DynamicVectorClass<BuildingTypeClass*> at
 	// 0xA83C68. ArrayItems and ArrayCount are references into it, kept for
 	// the code written against the pair.
-	static DynamicVectorClass<BuildingTypeClass *> Array;
+	static DynamicVectorClass<BuildingTypeClass *> Array; // 0xA83C68
 	static BuildingTypeClass **& ArrayItems; // 0xA83C6C
 	static int & ArrayCount;                 // 0xA83C78
 };

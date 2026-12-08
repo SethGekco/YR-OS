@@ -253,7 +253,9 @@ void HouseClass::Update()
 		if (OwnedBuildings == 0 && DisplayClass::Instance.SellMode) { // +0x2F0; 0x880999
 			DisplayClass::Instance.SetSellMode(0); // 0x4AC660
 		}
-		// Too little money with a factory to spend it in.
+		// Too little money with a factory to spend it in. (Modelling: the
+		// executable stores this timer's clock word, +0x57D8, from an
+		// uninitialized stack slot, [esp+0x1C], in both starts below.)
 		if (SpeakMaxedDelayTimer.GetTimeLeft() == 0 && Available_Money() < 100 // +0x57D4; IHouse slot 6
 			&& NumShipyards + NumConYards + NumWarFactories + NumBarracks > 0) { // +0x5388, +0x5384, +0x5380, +0x537C
 			VoxClass::Play("EVA_InsufficientFunds"); // 0x819044; 0x752700
@@ -297,6 +299,8 @@ void HouseClass::Update()
 	}
 
 	if (TriggerDelayTimer.GetTimeLeft() == 0 || IsBuiltSomething) { // +0x57A4, +0x246
+		// Modelling: the executable stores the timer's clock word (+0x57A8)
+		// from an uninitialized stack slot ([esp+0x1C]); it carries no data.
 		TriggerDelayTimer.Start(0x5A);
 		IsBuiltSomething = false;
 	}
@@ -357,6 +361,8 @@ void HouseClass::Update()
 	}
 
 	if (AITimer.GetTimeLeft() == 0 && !IsControlledByHuman() && !Type->MultiplayPassive) { // +0x5634
+		// Modelling: the executable stores the timer's clock word (+0x5638)
+		// from the same uninitialized stack slot ([esp+0x1C], 0x4F9028).
 		AITimer.Start(AI_Think()); // 0x4FD500
 	}
 

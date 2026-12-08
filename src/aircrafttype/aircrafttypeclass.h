@@ -132,7 +132,7 @@ public:
 
 	// All aircraft types: the DynamicVectorClass<AircraftTypeClass*> at
 	// 0xA8B218.
-	static DynamicVectorClass<AircraftTypeClass *> Array;
+	static DynamicVectorClass<AircraftTypeClass *> Array; // 0xA8B218
 
 	// The rotor shapes Load_Rotors loads (null until then).
 	static void * LeftRotor;  // 0x889F5C

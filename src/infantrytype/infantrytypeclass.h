@@ -157,7 +157,7 @@ public:
 
 	// All infantry types: the DynamicVectorClass<InfantryTypeClass*> at
 	// 0xA8E348.
-	static DynamicVectorClass<InfantryTypeClass *> Array;
+	static DynamicVectorClass<InfantryTypeClass *> Array; // 0xA8E348
 
 	// The index in Array of the type whose ID is `name` (compared without
 	// case), or -1. The names "<none>" and "none" (any case) answer -1
