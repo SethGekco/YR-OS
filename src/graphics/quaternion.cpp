@@ -1,61 +1,80 @@
 #include "graphics/quaternion.h"
 
+#include "runtime/fpu.h"
 #include "runtime/math.h"
+
+namespace {
+
+double Mul(double a, double b) { return FPU::Chop_Multiply(a, b); }
+double Add(double a, double b) { return FPU::Chop_Add(a, b); }
+double Sub(double a, double b) { return FPU::Chop_Subtract(a, b); }
+double Div(double a, double b) { return FPU::Chop_Divide(a, b); }
+float Store(double value) { return FPU::Chop_To_Float(value); }
+
+} // namespace
 
 // gamemd 0x646480 Quaternion::FromAxis(Quaternion*, const Vector3D<float>&, float)
 Quaternion * Quaternion::FromAxis(Quaternion * result, Vector3D<float> const & axis, float angle)
 {
-	double x = axis.X;
-	double y = axis.Y;
-	double z = axis.Z;
-	// The squared length is summed in float before the square root.
-	float const squared = axis.X * axis.X + axis.Y * axis.Y + axis.Z * axis.Z;
-	double const length = Math::sqrt(static_cast<double>(squared));
-	if (length != 0.0) {
-		x = static_cast<float>(x / length);
-		y = static_cast<float>(y / length);
-		z = static_cast<float>(z / length);
+	float x = axis.X;
+	float y = axis.Y;
+	float z = axis.Z;
+	// The squared length on the x87, Z Z + Y Y then + X X (each product of
+	// two floats exact), passed as a double: a float axis whose square
+	// underflows a float is still measured.
+	double const length = Math::sqrt(Add(Add(Mul(z, z), Mul(y, y)), Mul(x, x))); // 0x4CAC40
+	// fcom 0.0 (0x7E2800) / test ah, 0x40: equal, or unordered, keeps the
+	// axis as it is.
+	if (!(length == 0.0 || length != length)) {
+		x = Store(Div(axis.X, length));
+		y = Store(Div(axis.Y, length));
+		z = Store(Div(axis.Z, length));
 	}
-	double const half = static_cast<double>(angle * 0.5f);
-	double const s = Math::sin(half);
-	double const c = Math::cos(half);
-	result->X = static_cast<float>(x * s);
-	result->Y = static_cast<float>(y * s);
-	result->Z = static_cast<float>(z * s);
-	result->W = static_cast<float>(c);
+	// angle * 0.5f (0x7E5168), exact on the x87, stored as a double.
+	double const half = Mul(angle, 0.5);
+	double const s = Math::sin(half); // 0x4CACB0
+	result->X = Store(Mul(x, s));
+	result->Y = Store(Mul(y, s));
+	result->Z = Store(Mul(z, s));
+	result->W = Store(Math::cos(half)); // 0x4CAD00
 	return result;
 }
 
 // gamemd 0x646590 Quaternion::Slerp(Quaternion*, const Quaternion&, const Quaternion&, float)
 Quaternion * Quaternion::Slerp(Quaternion * result, Quaternion const & a, Quaternion const & b, float t)
 {
+	// pi/2 as the executable keeps it (0x7F0288, 0x3FF921FB54442D11: seven
+	// ulps short of the double nearest pi/2).
+	static constexpr double QuarterTurn = 0x1.921fb54442d11p+0;
 	float out[4] = {0.0f, 0.0f, 0.0f, 1.0f};
 	float const * const from = &a.X;
 	float const * const to = &b.X;
-	// The dot product is summed in float.
-	float const dot = a.X * b.X + a.Y * b.Y + a.Z * b.Z + a.W * b.W;
-	if (dot + 1.0f <= 1e-05f) {
+	// The dot product on the x87, W first, kept as a double (each product
+	// of two floats exact).
+	double const dot = Add(Add(Add(Mul(a.W, b.W), Mul(a.Z, b.Z)), Mul(a.Y, b.Y)), Mul(a.X, b.X));
+	double weightA;
+	double weightB;
+	// fcomp 1e-05 (0x7E3810) / test ah, 0x41: below, equal, or unordered (a
+	// NaN dot product comes here too).
+	if (!(Add(dot, 1.0) > 1e-05)) {
 		// Opposite rotations: blended by the sines of the quarter turn.
-		double const weightA = Math::sin(static_cast<double>((1.0f - t) * 1.5707964f));
-		double const weightB = Math::sin(static_cast<double>(t * 1.5707964f));
-		for (int i = 0; i < 4; ++i) {
-			out[i] = static_cast<float>(from[i] * weightA + to[i] * weightB);
-		}
+		weightA = Math::sin(Mul(Sub(1.0, t), QuarterTurn));
+		weightB = Math::sin(Mul(t, QuarterTurn));
+	} else if (!(Sub(1.0, dot) > 1e-05)) {
+		// (Nearly) the same rotation: a linear blend.
+		weightA = Sub(1.0, t);
+		weightB = t;
 	} else {
-		double weightA;
-		double weightB;
-		if (1.0 - static_cast<double>(dot) <= 1e-05) {
-			weightA = 1.0f - t;
-			weightB = t;
-		} else {
-			double const theta = Math::acos(static_cast<double>(dot));
-			double const sine = Math::sin(theta);
-			weightA = static_cast<float>(Math::sin(static_cast<double>((1.0f - t) * static_cast<float>(theta))) / sine);
-			weightB = Math::sin(static_cast<double>(t * static_cast<float>(theta))) / sine;
-		}
-		for (int i = 0; i < 4; ++i) {
-			out[i] = static_cast<float>(from[i] * weightA + to[i] * weightB);
-		}
+		// The weights stay doubles: sin((1 - t) theta) / sin(theta) and
+		// sin(t theta) / sin(theta).
+		double const theta = Math::acos(dot);   // 0x4CADB0
+		double const sine = Math::sin(theta);   // 0x4CACB0
+		weightA = Div(Math::sin(Mul(Sub(1.0, t), theta)), sine);
+		weightB = Div(Math::sin(Mul(t, theta)), sine);
+	}
+	// b[i] wB + a[i] wA, stored as a float.
+	for (int i = 0; i < 4; ++i) {
+		out[i] = Store(Add(Mul(to[i], weightB), Mul(from[i], weightA)));
 	}
 	result->X = out[0];
 	result->Y = out[1];
@@ -75,24 +94,12 @@ Quaternion * Quaternion::Assign(Quaternion * result, Quaternion const & other)
 	return result;
 }
 
-#include "runtime/fpu.h"
-
 // gamemd 0x645D00 Quaternion::Component(int) (?)
 float * Quaternion::Component(int index)
 {
 	// lea eax, [ecx + index * 4]: no bound.
 	return reinterpret_cast<float *>(this) + index;
 }
-
-namespace {
-
-double Mul(double a, double b) { return FPU::Chop_Multiply(a, b); }
-double Add(double a, double b) { return FPU::Chop_Add(a, b); }
-double Sub(double a, double b) { return FPU::Chop_Subtract(a, b); }
-double Div(double a, double b) { return FPU::Chop_Divide(a, b); }
-float Store(double value) { return FPU::Chop_To_Float(value); }
-
-} // namespace
 
 // gamemd 0x645ED0 Quaternion::Multiply(Quaternion *, Quaternion const *, Quaternion const *) (?)
 Quaternion * Quaternion::Multiply(Quaternion * result, Quaternion const * a, Quaternion const * b)

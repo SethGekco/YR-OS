@@ -5,9 +5,10 @@
 
 // Matrix3D's own operations from the executable. They are members in YRpp;
 // graphics/matrix3d.h is shared, so they are free functions here. Every
-// product and sum runs on the x87 stack in the original and is stored once
-// per element; long double stands in for that, and the original's order of
-// the terms is kept where it differs between rows.
+// product and sum runs on the x87 stack in the original (53-bit, round
+// toward zero) and is stored as a float once per element; the FPU::Chop_*
+// helpers stand in for each operation, in the original's order of the
+// terms, which differs between rows and functions.
 
 // Sets `matrix` to the identity transform.
 void Matrix3D_MakeIdentity(Matrix3D * matrix);
@@ -29,7 +30,8 @@ Matrix3D * Matrix3D_Copy(Matrix3D * matrix, Matrix3D const * other);
 void Matrix3D_Translate(Matrix3D * matrix, float x, float y, float z);
 
 // The same for a vector, applied one axis at a time (each partial sum is
-// stored as a float before the next axis is added).
+// stored as a float before the next axis is added; the last row's sum also
+// stays on the x87 from one axis to the next).
 void Matrix3D_TranslateVector(Matrix3D * matrix, Vector3D<float> const * offset);
 void Matrix3D_TranslateX(Matrix3D * matrix, float x);
 void Matrix3D_TranslateY(Matrix3D * matrix, float y);
@@ -46,13 +48,14 @@ void Matrix3D_ScaleZ(Matrix3D * matrix, float factor);
 void Matrix3D_RotateX(Matrix3D * matrix, float sine, float cosine);
 void Matrix3D_RotateY(Matrix3D * matrix, float sine, float cosine);
 
-// result = rotation part of matrix * vector (no translation). YRpp's
-// __RotateVector.
-void Matrix3D_RotateVector(Vector3D<float> * result, Matrix3D const * matrix, Vector3D<float> const * vector);
+// result = rotation part of matrix * vector (no translation), answering
+// `result`. YRpp's __RotateVector. Computed into locals first, so `result`
+// may be `vector`.
+Vector3D<float> * Matrix3D_RotateVector(Vector3D<float> * result, Matrix3D const * matrix, Vector3D<float> const * vector);
 
-// result = matrix * vector (rotation, then translation). The original
-// returns nothing; YRpp declares it returning `result`.
-void Matrix3D_MatrixApply(Vector3D<float> * result, Matrix3D const * matrix, Vector3D<float> const * vector);
+// result = matrix * vector (rotation, then translation), answering
+// `result` (mov eax, ecx at 0x5AFB94). Into locals first as well.
+Vector3D<float> * Matrix3D_MatrixApply(Vector3D<float> * result, Matrix3D const * matrix, Vector3D<float> const * vector);
 
 // result = a * b, the transform that applies b first and then a. Computed
 // into a temporary, so `result` may be `a` or `b`.

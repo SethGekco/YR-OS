@@ -228,24 +228,27 @@ int main()
 	Check("rotate z turns x into y", byAngle.row[0][0] == static_cast<float>(static_cast<long double>(rt.row[0][0]) * cosine + static_cast<long double>(rt.row[0][1]) * sine));
 
 	// The pre-rotations act on the rows, translation included: a pure
-	// translation turned about Z.
+	// translation turned about Z. The turned translations are the
+	// executable's answers (tools/oracle/match, wave 33b): its x87 chops,
+	// so each is the exact sum rounded toward zero, one ulp under the
+	// nearest float for three of them.
 	Matrix3D_MakeIdentity(&frame);
 	Matrix3D_Translate(&frame, 10.0f, 20.0f, 30.0f);
 	Matrix3D_PreRotateZ(&frame, angle);
 	long double const lc = Math::cos(angle);
-	Check("pre-rotate z", frame.row[0][3] == static_cast<float>(10.0L * lc + 20.0L * -static_cast<long double>(sine))
-		&& frame.row[1][3] == static_cast<float>(10.0L * sine + 20.0L * lc) && frame.row[2][3] == 30.0f
+	Check("pre-rotate z", frame.row[0][3] == -0x1.a0fbf8p-1f
+		&& frame.row[1][3] == 0x1.65889p+4f && frame.row[2][3] == 30.0f
 		&& frame.row[0][0] == static_cast<float>(lc) && frame.row[0][1] == -sine && frame.row[1][0] == sine);
 	Matrix3D_MakeIdentity(&frame);
 	Matrix3D_Translate(&frame, 10.0f, 20.0f, 30.0f);
 	Matrix3D_PreRotateX(&frame, angle);
-	Check("pre-rotate x", frame.row[0][3] == 10.0f && frame.row[1][3] == static_cast<float>(20.0L * lc + 30.0L * -static_cast<long double>(sine))
-		&& frame.row[2][3] == static_cast<float>(20.0L * sine + 30.0L * lc));
+	Check("pre-rotate x", frame.row[0][3] == 10.0f && frame.row[1][3] == 0x1.954286p+1f
+		&& frame.row[2][3] == 0x1.1f547p+5f);
 	Matrix3D_MakeIdentity(&frame);
 	Matrix3D_Translate(&frame, 10.0f, 20.0f, 30.0f);
 	Matrix3D_PreRotateY(&frame, angle);
-	Check("pre-rotate y", frame.row[0][3] == static_cast<float>(10.0L * lc + 30.0L * sine) && frame.row[1][3] == 20.0f
-		&& frame.row[2][3] == static_cast<float>(30.0L * lc + 10.0L * -static_cast<long double>(sine)));
+	Check("pre-rotate y", frame.row[0][3] == 0x1.72907p+4f && frame.row[1][3] == 20.0f
+		&& frame.row[2][3] == 0x1.5880b2p+4f);
 
 	// Matrix3D(float, float): Z, X, -Z in that order.
 	Matrix3D zxz;

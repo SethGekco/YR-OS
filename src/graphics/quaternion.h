@@ -19,17 +19,23 @@ struct Quaternion
 	Quaternion(float x, float y, float z, float w) : X(x), Y(y), Z(z), W(w) {}
 
 	// The rotation of `angle` radians about `axis` (normalized first; a
-	// zero axis is used as it is): (axis sin(angle/2), cos(angle/2)),
-	// written to `result`. Float policy: the x87 works in 80 bits and
-	// rounds each store to float; computed in double here and stored as
-	// float.
+	// zero axis, or one whose length is unordered, is used as it is):
+	// (axis sin(angle/2), cos(angle/2)), written to `result`. A __fastcall
+	// (`result` in ECX, `axis` in EDX). The x87 arithmetic is followed
+	// (fpu.h: each step chopped to double, each store to float); the
+	// squared length is a double, so an axis too short to square in a
+	// float is still normalized.
 	static Quaternion * FromAxis(Quaternion * result, Vector3D<float> const & axis, float angle);
 
 	// The spherical interpolation from `a` to `b` by `t`, written to
-	// `result`: a linear blend when the two are (nearly) equal, a blend by
-	// sin((1 - t) pi/2) and sin(t pi/2) when they are (nearly) opposite,
-	// else the usual sines over the angle between them. Float policy as
-	// FromAxis.
+	// `result`: the dot product (a double) decides. Its sum with 1 at or
+	// below 1e-05, or unordered (a NaN part): (nearly) opposite, blended
+	// by sin((1 - t) pi/2) and sin(t pi/2) (pi/2 as the executable's
+	// double, 7 ulps short). 1 less it at or below 1e-05 (or unordered):
+	// (nearly) the same, a linear blend. Else the sines over the angle
+	// between them, kept as doubles. Each part is b wB + a wA stored as a
+	// float. A __fastcall (`result` in ECX, `a` in EDX). The x87
+	// arithmetic is followed as in FromAxis.
 	static Quaternion * Slerp(Quaternion * result, Quaternion const & a, Quaternion const & b, float t);
 
 	// (?) The assignment that answers by value: this quaternion becomes

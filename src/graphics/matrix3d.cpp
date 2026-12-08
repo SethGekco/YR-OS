@@ -53,46 +53,47 @@ double Mul(double a, double b) { return FPU::Chop_Multiply(a, b); }
 double Add(double a, double b) { return FPU::Chop_Add(a, b); }
 double Sub(double a, double b) { return FPU::Chop_Subtract(a, b); }
 float Store(double value) { return FPU::Chop_To_Float(value); }
+// fadd st(0), st: exact but for overflow.
+double Twice(double value) { return Add(value, value); }
 
 } // namespace
 
 // gamemd 0x646980 Matrix3D::FromQuaternion(Matrix3D*, const Quaternion*)
 void Matrix3D::FromQuaternion(Matrix3D * out, Quaternion const * quaternion)
 {
-	double const x = quaternion->X;
-	double const y = quaternion->Y;
-	double const z = quaternion->Z;
-	double const w = quaternion->W;
+	float const x = quaternion->X;
+	float const y = quaternion->Y;
+	float const z = quaternion->Z;
+	float const w = quaternion->W;
 
-	// The squares are stored as floats and reused across the diagonal.
-	float const zz = Store(Mul(z, z));
+	// In the original's order. Z Z stays on the x87 through the first two
+	// diagonal elements; Y Y, X X, W Y and X Z are stored as floats (X Z
+	// is used unstored once first); the other products stay on the x87.
+	// Each element is doubled on the x87 before its store.
+	double const zz = Mul(z, z);
 	float const yy = Store(Mul(y, y));
-	float sum = Store(Add(yy, zz));
-	float cross;
-
 	Matrix3D result;
-	result.row[0][0] = Store(Sub(1.0, Add(sum, sum)));
-	cross = Store(Sub(Mul(y, x), Mul(w, z)));
-	result.row[0][1] = Store(Add(cross, cross));
-	cross = Store(Add(Mul(x, z), Mul(w, y)));
-	result.row[0][2] = Store(Add(cross, cross));
+	result.row[0][0] = Store(Sub(1.0, Twice(Add(yy, zz))));
+	double const yx = Mul(y, x);
+	double const wz = Mul(w, z);
+	result.row[0][1] = Store(Twice(Sub(yx, wz)));
+	float const wy = Store(Mul(w, y));
+	double const xzWide = Mul(x, z);
+	float const xz = Store(xzWide);
+	result.row[0][2] = Store(Twice(Add(xzWide, wy)));
 	result.row[0][3] = 0.0f;
 
-	cross = Store(Add(Mul(w, z), Mul(y, x)));
-	result.row[1][0] = Store(Add(cross, cross));
+	result.row[1][0] = Store(Twice(Add(wz, yx)));
 	float const xx = Store(Mul(x, x));
-	sum = Store(Add(xx, zz));
-	result.row[1][1] = Store(Sub(1.0, Add(sum, sum)));
-	cross = Store(Sub(Mul(y, z), Mul(w, x)));
-	result.row[1][2] = Store(Add(cross, cross));
+	result.row[1][1] = Store(Sub(1.0, Twice(Add(xx, zz))));
+	double const yz = Mul(y, z);
+	double const wx = Mul(w, x);
+	result.row[1][2] = Store(Twice(Sub(yz, wx)));
 	result.row[1][3] = 0.0f;
 
-	cross = Store(Sub(Mul(x, z), Mul(w, y)));
-	result.row[2][0] = Store(Add(cross, cross));
-	cross = Store(Add(Mul(w, x), Mul(y, z)));
-	result.row[2][1] = Store(Add(cross, cross));
-	sum = Store(Add(xx, yy));
-	result.row[2][2] = Store(Sub(1.0, Add(sum, sum)));
+	result.row[2][0] = Store(Twice(Sub(xz, wy))); // the two stored floats
+	result.row[2][1] = Store(Twice(Add(wx, yz)));
+	result.row[2][2] = Store(Sub(1.0, Twice(Add(xx, yy))));
 	result.row[2][3] = 0.0f;
 
 	// Twelve dword copies from the stack temporary.
@@ -106,11 +107,12 @@ Quaternion * Matrix3D::ToQuaternion(Quaternion * out, Matrix3D const * matrix)
 	float const * m = &matrix->row[0][0];
 	float q[4] = {0.0f, 0.0f, 0.0f, 1.0f};
 
-	// (m22 + m11) + m00, stored as a float before the tests.
-	float const trace = Store(Add(Add(m[10], m[5]), m[0]));
-	if (trace == 0.0f) {
-		// Quirk: a zero trace is answered with the identity quaternion
-		// before the diagonal is looked at.
+	// (m22 + m11) + m00, kept on the x87.
+	double const trace = Add(Add(m[10], m[5]), m[0]);
+	// fcom 0.0 (0x7E2800) / test ah, 0x40: zero, or unordered (a NaN
+	// element), answers the identity quaternion. Quirk: a zero trace is
+	// answered so before the diagonal is looked at.
+	if (trace == 0.0 || trace != trace) {
 		out->X = 0.0f;
 		out->Y = 0.0f;
 		out->Z = 0.0f;
@@ -119,12 +121,15 @@ Quaternion * Matrix3D::ToQuaternion(Quaternion * out, Matrix3D const * matrix)
 	}
 
 	double w;
-	if (trace <= 0.0f) {
+	// test ah, 0x41 on the same compare: below (or equal) takes the
+	// diagonal.
+	if (!(trace > 0.0)) {
 		// The largest diagonal element decides the axis; the other two
-		// follow cyclically.
+		// follow cyclically. fcompp / test ah, 1: below, or unordered, moves
+		// on.
 		int const diagonal[3] = {0, 5, 10};
-		int i = (m[0] < m[5]) ? 1 : 0;
-		if (m[diagonal[i]] < m[10]) {
+		int i = !(m[0] >= m[5]) ? 1 : 0;
+		if (!(m[diagonal[i]] >= m[10])) {
 			i = 2;
 		}
 		int j;

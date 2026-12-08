@@ -12,13 +12,17 @@ struct Matrix3D
 
 	// The rotation matrix of a unit quaternion, with a zero translation,
 	// written into `out` (__fastcall: out in ECX, the quaternion in EDX).
-	// Every intermediate is stored as a float, as the x87 code does.
+	// The x87 arithmetic is followed (fpu.h): which products are stored as
+	// floats and which stay on the x87 is the original's (see the
+	// definition).
 	static void FromQuaternion(Matrix3D * out, Quaternion const * quaternion);
 
 	// The unit quaternion of the rotation part of `matrix`, written into
-	// `out` and returned. Quirk kept: a zero trace gives the identity
-	// quaternion outright; a negative one goes through the largest
-	// diagonal element.
+	// `out` and returned (__fastcall: out in ECX, the matrix in EDX). The
+	// trace stays a double. Quirk kept: a zero trace, or an unordered one
+	// (a NaN element), gives the identity quaternion outright; a negative
+	// one goes through the largest diagonal element (an unordered compare
+	// moves on to the next).
 	static Quaternion * ToQuaternion(Quaternion * out, Matrix3D const * matrix);
 };
 static_assert(sizeof(Matrix3D) == 0x30);
