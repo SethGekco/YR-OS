@@ -72,3 +72,9 @@
 0x453BF0	args * 0..17 *	GetBarrelEndCoords reads the type's Weapon[index] unchecked (GetWeapon walks the slots): past the 18 each side read its own memory
 0x44FEC0	WriteINILine writes the building's line into an INI: the world has no INI object (the pointer argument is always null)
 0x746720	ClearDisguise refreshes the unit's radar pixel (RadarClass::RefreshCrd), which reads the radar's queued bits (+0x1274) unchecked: a raw block both sides would share, so none is given
+0x415EE0	args * 0..17	AircraftClass::Fire reads the type's Weapon[index] unchecked (as UnitClass::Fire)
+0x523250	args * -5..17 *	InfantryClass::GetFLH reads the weapon's FLH by index unchecked (TechnoClass::GetFLH 0x6F3AD0 through GetWeapon; -1 to -5 are AlternativeFLH)
+0x522A60	+0x8	InfantryClass::Receive_Notice is the one slot of the interface at +0x08 (as UnitClass's)
+0x41A9E0	args * 0..17 *	AircraftClass::GetFireError reads the type's Weapon[index] unchecked
+0x51C8B0	args * 0..17 *	InfantryClass::GetFireError reads the type's Weapon[index] unchecked
+0x51DF60	args * 0..17	InfantryClass::Fire reads the type's Weapon[index] unchecked

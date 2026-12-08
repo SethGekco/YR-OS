@@ -3,7 +3,7 @@
 # CONCRETE is the prototype the method runs on (a CLASS) and the OTHERs are
 # put in the scene for pointer fields and arguments to name. Every class
 # named here needs a prototype in objects/cases_objects.cpp (objects/prototypes.h).
-HouseClass=HouseClass,HouseTypeClass,BuildingClass,UnitClass,FactoryClass,TeleportLocomotionClass
+HouseClass=HouseClass,HouseTypeClass,BuildingClass,UnitClass,FactoryClass,TeleportLocomotionClass,InfantryClass,WalkLocomotionClass,AircraftClass,FlyLocomotionClass
 HouseTypeClass=HouseTypeClass
 TiberiumClass=TiberiumClass
 AbstractTypeClass=UnitTypeClass,HouseClass,HouseTypeClass
@@ -15,6 +15,8 @@ InfantryTypeClass=InfantryTypeClass,HouseClass,HouseTypeClass
 AircraftTypeClass=AircraftTypeClass,HouseClass,HouseTypeClass
 RulesClass=RulesClass
 ScenarioClass=ScenarioClass
-FactoryClass=FactoryClass,HouseClass,HouseTypeClass,BuildingClass,UnitClass,TeleportLocomotionClass
-BuildingClass=BuildingClass,HouseClass,HouseTypeClass,UnitClass,TeleportLocomotionClass
-UnitClass=UnitClass,HouseClass,HouseTypeClass,BuildingClass,TeleportLocomotionClass
+FactoryClass=FactoryClass,HouseClass,HouseTypeClass,BuildingClass,UnitClass,TeleportLocomotionClass,InfantryClass,WalkLocomotionClass,AircraftClass,FlyLocomotionClass
+BuildingClass=BuildingClass,HouseClass,HouseTypeClass,UnitClass,TeleportLocomotionClass,InfantryClass,WalkLocomotionClass,AircraftClass,FlyLocomotionClass
+UnitClass=UnitClass,HouseClass,HouseTypeClass,BuildingClass,TeleportLocomotionClass,InfantryClass,WalkLocomotionClass,AircraftClass,FlyLocomotionClass
+InfantryClass=InfantryClass,HouseClass,HouseTypeClass,BuildingClass,UnitClass,WalkLocomotionClass,TeleportLocomotionClass,AircraftClass,FlyLocomotionClass
+AircraftClass=AircraftClass,HouseClass,HouseTypeClass,BuildingClass,UnitClass,FlyLocomotionClass,TeleportLocomotionClass,InfantryClass,WalkLocomotionClass

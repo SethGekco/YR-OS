@@ -34,6 +34,10 @@ RulesClass * Prototype<RulesClass>()
 		Techno_Types();
 		for (int i = 0; i < AircraftTypeClass::Array.Count; ++i)
 			rules->PadAircraft.AddItem(AircraftTypeClass::Array.Items[i]);
+		// [CombatDamage] C4Warhead, the world's first warhead: the
+		// infantry's IronCurtain deals damage with it unchecked.
+		if (WarheadTypeClass::Array.Count > 0)
+			rules->C4Warhead = WarheadTypeClass::Array.Items[0];
 		return rules;
 	}();
 	return prototype;
@@ -100,12 +104,21 @@ void Techno_Types()
 		BuildingTypeClass * const pad = static_cast<BuildingTypeClass *>(types.back());
 		for (char const * id : {"AMCV", "MTNK", "HARV"})
 			types.push_back(new UnitTypeClass(id));
-		for (char const * id : {"E1", "ENGINEER", "DOG"})
-			types.push_back(new InfantryTypeClass(id));
+		// Infantry walk and aircraft fly (the constructor stores
+		// Teleport's class id, which the vehicles keep): each foot
+		// class's prototype has a locomotor class of its own in a scene.
+		ClassID const walk{0x4A582744u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+		ClassID const fly{0x4A582746u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+		for (char const * id : {"E1", "ENGINEER", "DOG"}) {
+			InfantryTypeClass * const soldier = new InfantryTypeClass(id);
+			soldier->Locomotor = walk;
+			types.push_back(soldier);
+		}
 		// Aircraft dock at the pad (Dock: a building type's GetCost reads
 		// the pad aircraft's first dock unchecked).
 		for (char const * id : {"ORCA", "BPLN"}) {
 			AircraftTypeClass * const plane = new AircraftTypeClass(id);
+			plane->Locomotor = fly;
 			plane->Dock.AddItem(pad);
 			types.push_back(plane);
 		}
@@ -394,16 +407,23 @@ void Sanitize<HouseClass>(HouseClass & house)
 		house.ArrayIndex = 0;
 }
 
-// A mission object's missions (current, suspended, queued) are among the
-// 32 or none: GetMissionControl (0x5B3A00) indexes MissionControlClass::
-// Array by the current one unchecked (a random one read far outside it:
-// the conversion faulted in UnitClass::Mission_Repair, 12-08).
+// A mission object's missions: the current one among the 32, the
+// suspended and queued ones too or none. GetMissionControl (0x5B3A00)
+// indexes MissionControlClass::Array by the current one unchecked: a
+// random one read far outside it (the conversion faulted in
+// UnitClass::Mission_Repair, 12-08), and None (a prototype's, in limbo)
+// the entry before it, each side its own memory (AircraftClass::Scatter
+// read the executable's scatter flag set there). An object on the map
+// always has a mission: None becomes Guard.
 void Sanitize_Mission(MissionClass & object)
 {
+	unsigned constexpr count = static_cast<unsigned>(MissionControlClass::Count);
+	if (object.CurrentMission == Mission::None)
+		object.CurrentMission = Mission::Guard;
 	for (Mission * mission : {&object.CurrentMission, &object.SuspendedMission, &object.QueuedMission}) {
 		int const value = static_cast<int>(*mission);
 		if (value < -1 || value >= MissionControlClass::Count)
-			*mission = static_cast<Mission>(static_cast<unsigned>(value) % static_cast<unsigned>(MissionControlClass::Count));
+			*mission = static_cast<Mission>(static_cast<unsigned>(value) % count);
 	}
 }
 
@@ -457,6 +477,18 @@ template<>
 void Sanitize<UnitClass>(UnitClass & unit)
 {
 	Sanitize_Mission(unit);
+}
+
+template<>
+void Sanitize<InfantryClass>(InfantryClass & soldier)
+{
+	Sanitize_Mission(soldier);
+}
+
+template<>
+void Sanitize<AircraftClass>(AircraftClass & plane)
+{
+	Sanitize_Mission(plane);
 }
 
 template<>
@@ -630,14 +662,72 @@ UnitClass * Prototype<UnitClass>()
 	return prototype;
 }
 
-// The unit prototype's locomotor (its type's Locomotor; the default
-// type's is Teleport's): in the scene, the units' Locomotor names the
-// copy, and the copy's LinkedTo the first unit.
+// Runs a constructor with the rules prototype as RulesClass::Instance
+// (a scene installs a copy; outside one there are none):
+// AircraftClass::Init reads the rules' flight level.
+template<class Make>
+auto With_Rules(Make make)
+{
+	RulesClass * const saved = RulesClass::Instance;
+	RulesClass::Instance = Prototype<RulesClass>();
+	auto made = make();
+	RulesClass::Instance = saved;
+	return made;
+}
+
+template<>
+InfantryClass * Prototype<InfantryClass>()
+{
+	static InfantryClass * const prototype = [] {
+		Register_Locomotors();
+		HouseClass * const owner = Prototype<HouseClass>();
+		InfantryTypeClass * const type = Prototype<InfantryTypeClass>();
+		HouseClass * const builder = Builder_House();
+		InfantryClass * const soldier = Unlisted([&] { return With_Rules([&] { return new InfantryClass(type, builder); }); });
+		soldier->Owner = owner;
+		return soldier;
+	}();
+	return prototype;
+}
+
+template<>
+AircraftClass * Prototype<AircraftClass>()
+{
+	static AircraftClass * const prototype = [] {
+		Register_Locomotors();
+		HouseClass * const owner = Prototype<HouseClass>();
+		AircraftTypeClass * const type = Prototype<AircraftTypeClass>();
+		HouseClass * const builder = Builder_House();
+		AircraftClass * const plane = Unlisted([&] { return With_Rules([&] { return new AircraftClass(type, builder); }); });
+		plane->Owner = owner;
+		return plane;
+	}();
+	return prototype;
+}
+
+// Each foot prototype's locomotor (its type's Locomotor: the vehicle's
+// Teleport, the soldier's Walk, the aircraft's Fly): in the scene, the
+// foot's Locomotor names the copy, and the copy's LinkedTo the first foot
+// of that class.
 template<>
 TeleportLocomotionClass * Prototype<TeleportLocomotionClass>()
 {
 	UnitClass * const unit = Prototype<UnitClass>();
 	return unit ? dynamic_cast<TeleportLocomotionClass *>(unit->Locomotor) : nullptr;
+}
+
+template<>
+WalkLocomotionClass * Prototype<WalkLocomotionClass>()
+{
+	InfantryClass * const soldier = Prototype<InfantryClass>();
+	return soldier ? dynamic_cast<WalkLocomotionClass *>(soldier->Locomotor) : nullptr;
+}
+
+template<>
+FlyLocomotionClass * Prototype<FlyLocomotionClass>()
+{
+	AircraftClass * const plane = Prototype<AircraftClass>();
+	return plane ? dynamic_cast<FlyLocomotionClass *>(plane->Locomotor) : nullptr;
 }
 
 } // namespace Match
