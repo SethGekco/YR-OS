@@ -113,6 +113,14 @@ void Test()
 	Unsorted::ArmageddonMode = savedArmageddon;
 	SessionClass::Instance.GameMode = savedMode;
 	house.Base.BaseNodes.Clear();
+
+	// An empty plan: the building's type is not read (the original tests
+	// the count first; tools/oracle/match, 2026-12-08, found the
+	// conversion reading it before).
+	building.Type = nullptr;
+	house.ForgetBaseNode(&building);
+	Check("empty plan: nothing read, nothing added", house.Base.BaseNodes.Count == 0);
+	building.Type = &type;
 	Retire(building);
 }
 

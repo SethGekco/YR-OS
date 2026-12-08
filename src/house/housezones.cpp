@@ -278,8 +278,13 @@ void HouseClass::ForgetBaseNode(BuildingClass * building)
 	// zero, cut to a word.
 	short const x = static_cast<short>((building->Location.X + ((building->Location.X >> 31) & 0xFF)) >> 8); // +0x9C
 	short const y = static_cast<short>((building->Location.Y + ((building->Location.Y >> 31) & 0xFF)) >> 8); // +0xA0
+	int const count = nodes.Count; // +0x5714
+	if (count <= 0) {
+		return;
+	}
+	// The type is read only once there are nodes (a building without a
+	// type faults only then, as in the original).
 	int const type = building->Type->ArrayIndex; // +0x520; +0xDF8
-	int const count = nodes.Count;
 	for (int i = 0; i < count; ++i) {
 		BaseNodeClass & node = nodes.Items[i];
 		if (node.BuildingTypeIndex != type || node.MapCoords.X != x || node.MapCoords.Y != y) {
