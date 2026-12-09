@@ -229,12 +229,28 @@ void Probes_Arm(bool on)
 
 void Write_Where()
 {
-	if (!Main_Thread || SuspendThread(Main_Thread) == static_cast<DWORD>(-1))
+	char line[96];
+	if (!Main_Thread) {
+		Write_Out("  (the main thread is not known)\n");
 		return;
+	}
+	if (SuspendThread(Main_Thread) == static_cast<DWORD>(-1)) {
+		DWORD const error = GetLastError();
+		DWORD code = 0;
+		GetExitCodeThread(Main_Thread, &code);
+		std::snprintf(line, sizeof line, "  (the main thread could not be suspended: error %lu; its exit code 0x%lX%s)\n",
+			error, code, code == STILL_ACTIVE ? ", still running" : ", it has ended");
+		Write_Out(line);
+		return;
+	}
 	CONTEXT context{};
 	context.ContextFlags = CONTEXT_FULL;
-	if (GetThreadContext(Main_Thread, &context))
+	if (GetThreadContext(Main_Thread, &context)) {
 		Write_Where(context, "stuck at");
+	} else {
+		std::snprintf(line, sizeof line, "  (the main thread's context could not be read: error %lu)\n", GetLastError());
+		Write_Out(line);
+	}
 }
 
 // A fault on the guard's threads (the loader's handler takes only the
@@ -366,6 +382,28 @@ void Restore_Float(FloatState const & state)
 	__asm__ volatile("ldmxcsr %0" : : "m"(sse));
 }
 
+// Room kept below the stack's guard page for the handler of a stack
+// overflow (an endless recursion from a random field) and the way back to
+// recover_point.
+ULONG constexpr Stack_Guarantee = 0x10000;
+
+// After a stack overflow the main thread's stack has no guard page left
+// (Wine turns the guaranteed pages plain, as Windows does): the next
+// overflow ran into the last page with no room to raise it, and Wine ended
+// the thread (12-09: AircraftClass::SetDestination "stalled" in run 217,
+// the host's main thread gone, exit code 0). A guard again at the top of
+// the guaranteed pages, as _resetstkoflw puts one back.
+void Reset_Stack_Guard()
+{
+	char const * const teb = reinterpret_cast<char const *>(NtCurrentTeb());
+	char * const bottom = *reinterpret_cast<char * const *>(teb + 0xE0C); // DeallocationStack
+	ULONG guarantee = 0; // 0 asks for the current one and changes nothing
+	SetThreadStackGuarantee(&guarantee);
+	ULONG constexpr page = 0x1000;
+	DWORD old = 0;
+	VirtualProtect(bottom + page + (guarantee > page ? guarantee : page), page, PAGE_READWRITE | PAGE_GUARD, &old);
+}
+
 // One guarded call; true when it returned.
 bool Guarded(std::function<void()> const & call)
 {
@@ -375,6 +413,14 @@ bool Guarded(std::function<void()> const & call)
 	*TheHost->CallStart = 0;
 	Pending = nullptr;
 	Heartbeat = GetTickCount() | 1;
+	if (faulted && *TheHost->FaultCode == STATUS_STACK_OVERFLOW)
+		Reset_Stack_Guard();
+	static bool const trace = std::getenv("MATCH_TRACE") != nullptr;
+	if (faulted && trace) {
+		std::fprintf(stderr, "trace:   fault 0x%08lX at 0x%08lX\n", static_cast<unsigned long>(*TheHost->FaultCode),
+			static_cast<unsigned long>(*TheHost->FaultEip));
+		std::fflush(stderr);
+	}
 	return !faulted;
 }
 
@@ -794,6 +840,10 @@ extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host
 {
 	using namespace Match;
 	TheHost = host;
+	{
+		ULONG guarantee = Stack_Guarantee;
+		SetThreadStackGuarantee(&guarantee);
+	}
 	std::vector<char const *> filters;
 	int runs = 0;
 	std::uint64_t seed = 1;
@@ -832,8 +882,11 @@ extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host
 		Probes_Read();
 	if (!list && Stall_Ms > 0) {
 		Stall_Report = &report;
-		DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &Main_Thread,
-			THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT, FALSE, 0);
+		// the pseudo handle's own (full) access: Wine refused SuspendThread
+		// on a handle asked for THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT
+		// (error 5), so no stall report had said where the host was stuck
+		DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &Main_Thread, 0, FALSE,
+			DUPLICATE_SAME_ACCESS);
 		CloseHandle(CreateThread(nullptr, 0, &Stall_Guard, nullptr, 0, nullptr));
 	}
 	for (Entry const & e : cases) {

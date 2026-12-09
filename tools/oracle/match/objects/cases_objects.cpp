@@ -464,10 +464,23 @@ void Sanitize<BuildingTypeClass>(BuildingTypeClass & type)
 // unchecked in the executable (the conversion stops at the three,
 // Modelling). Its firing occupant is checked only against the count:
 // a negative index reads before Occupants' items.
+// A techno's current weapon: one of its type's 18 (GetWeapon, slot 254,
+// indexes Weapon[] by it unchecked: a random one read past the array, each
+// side its own memory, and the conversion faulted in ReceiveDamage's
+// Suicide test after the cases before had left other words there, 12-09
+// InfantryClass::IronCurtain run 255).
+void Sanitize_Weapon(TechnoClass & techno)
+{
+	int constexpr weapons = TechnoTypeClass::MaxWeapons;
+	if (techno.CurrentWeaponNumber < 0 || techno.CurrentWeaponNumber >= weapons)
+		techno.CurrentWeaponNumber = static_cast<int>(static_cast<unsigned>(techno.CurrentWeaponNumber) % weapons);
+}
+
 template<>
 void Sanitize<BuildingClass>(BuildingClass & building)
 {
 	Sanitize_Mission(building);
+	Sanitize_Weapon(building);
 	if (building.UpgradeLevel > 3)
 		building.UpgradeLevel = static_cast<unsigned char>(building.UpgradeLevel % 4u);
 	if (building.FiringOccupantIndex < 0)
@@ -487,6 +500,7 @@ void Sanitize<BuildingClass>(BuildingClass & building)
 void Sanitize_Foot(FootClass & foot)
 {
 	Sanitize_Mission(foot);
+	Sanitize_Weapon(foot);
 	int constexpr paths = static_cast<int>(sizeof HouseClass::PlanningPaths / sizeof HouseClass::PlanningPaths[0]);
 	if (foot.PlanningPathIdx < -1 || foot.PlanningPathIdx >= paths)
 		foot.PlanningPathIdx = static_cast<int>(static_cast<unsigned>(foot.PlanningPathIdx) % paths);
