@@ -178,6 +178,13 @@ public:
 	// agree.
 	CoordStruct * GetCoords(CoordStruct * result) const override;
 
+	// Slot 20 (+0x50): a cell is "on the floor" unless its tile is water.
+	// The executable's slot is Tile_Is_NotWater (0x4867E0) itself; without
+	// this override a cell asked through AbstractClass answered false
+	// (AbstractClass's), and TechnoClass::InRange left out the ground's
+	// height for a cell target (12-09, the match tool).
+	bool IsOnFloor() const override { return Tile_Is_NotWater(); }
+
 	// Slot 22 (+0x58): the centre of the cell, raised by the bridge height
 	// (Unsorted::BridgeHeight) when the cell is a bridge head.
 	CoordStruct * GetCenterCoords(CoordStruct * result) const override;

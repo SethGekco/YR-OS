@@ -452,6 +452,17 @@ int main()
 	Check("not water: dry tile", Tile(99, &CellClass::Tile_Is_NotWater));
 	Check("not water: water tile", !Tile(113, &CellClass::Tile_Is_NotWater));
 	Check("not water: past the set", Tile(114, &CellClass::Tile_Is_NotWater));
+	// Slot 20 of a cell is 0x4867E0: asked through AbstractClass (as
+	// TechnoClass::InRange asks its target), a dry cell is on the floor and
+	// a water cell is not.
+	{
+		CellClass cell;
+		AbstractClass const & abstract = cell;
+		cell.IsoTileTypeIndex = 99;
+		Check("on the floor: dry cell through AbstractClass", abstract.IsOnFloor());
+		cell.IsoTileTypeIndex = 113;
+		Check("on the floor: water cell through AbstractClass", !abstract.IsOnFloor());
+	}
 
 	// GetTunnel
 	{
