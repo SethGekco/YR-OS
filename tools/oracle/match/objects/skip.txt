@@ -80,3 +80,16 @@
 0x51DF60	args * 0..17	InfantryClass::Fire reads the type's Weapon[index] unchecked
 0x51D6F0	args -1..41 * *	PlayAnim reads the type's Sequences[42] by the sequence unchecked (-1 answers false first)
 0x41BC30	+0x8	AircraftClass::Receive_Notice is the one slot of the interface at +0x08 (as UnitClass's and InfantryClass's)
+0x4DC810	args -1..11 *	AssignPlanningPath reads the current player's PlanningPaths[12] by the index unchecked (-1 clears)
+0x6F3AD0	args * -5..17 *	GetFLH reads the type's Weapon[18] by the index unchecked, AlternativeFLH[5] by a negative one
+0x6F77B0	args * 0..17	IsCloseEnough reads the type's Weapon[18] by the index unchecked (GetWeapon)
+0x6F7970	args * 0..17	IsCloseEnough3D reads the type's Weapon[18] by the index unchecked (GetWeapon)
+0x6FC090	args * 0..17	GetFireErrorWithoutRange reads the type's Weapon[18] by the index unchecked (GetWeapon)
+0x6FC0B0	args * 0..17 *	GetFireError reads the type's Weapon[18] by the index unchecked (GetWeapon)
+0x6FCFA0	args 0..17	GetROF reads the type's Weapon[18] by the index unchecked (GetWeapon)
+0x6FDD50	args * 0..17	TechnoClass::Fire reads the type's Weapon[18] by the index unchecked (GetWeapon)
+0x7012C0	args 0..17	GetWeaponRange reads the type's Weapon[18] by the index unchecked (GetWeapon)
+0x70D590	args 0..17	UseHighArc reads the type's Weapon[18] by the index unchecked (GetWeapon)
+0x70E140	args 0..17	GetWeapon answers the type's Weapon[index] unchecked: past 18 an address in each side's own layout
+0x6FD210	args * -5..17 * *	CreateLaser hands the weapon index to GetFLH (Weapon[18], AlternativeFLH[5]) unchecked
+0x65AE60	args -8..64	SetLinkCount grows the link vector to any count (a random one, hundreds of megabytes)

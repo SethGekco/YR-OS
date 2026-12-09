@@ -60,3 +60,22 @@ any	CDTimerClass::Clock	the timer's clock object, a word with no data of its own
 0x4C9FF0	FactoryClass::Production > StageClass::Timer > CDTimerClass::Clock	AbandonProduction restarts the stage with an uninitialized stack word as its clock (factoryclass.cpp)
 0x4415F0	BuildingClass::C4Timer > CDTimerClass::Clock	Destory starts the C4 timer with an uninitialized stack word as its clock (buildingdestroy.cpp)
 0x4415F0	TechnoClass::Animation > StageClass::Timer > CDTimerClass::Clock	the same for the state animation of a building sold or exploding
+*	RadBeam::unknown_14	the constructor (0x6593F0) writes +0x00 to +0x58, +0x7C and +0xC0 to +0xC2 only; the rest is the heap's old bytes (radbeam.cpp)
+*	RadBeam::unknown_5C	the same constructor
+*	RadBeam::unknown_60	the same constructor
+*	RadBeam::unknown_64	the same constructor
+*	RadBeam::unknown_68	the same constructor
+*	RadBeam::AnotherLocation	the same constructor
+*	RadBeam::unknown_80	the same constructor
+*	RadBeam::unknown_88	the same constructor
+*	RadBeam::unknown_8C	the same constructor
+*	RadBeam::AndAnotherLocation	the same constructor
+*	RadBeam::unknown_9C	the same constructor
+*	RadBeam::unknown_A0	the same constructor
+*	RadBeam::unknown_A4	the same constructor
+*	RadBeam::unknown_A8	the same constructor
+*	RadBeam::unknown_AC	the same constructor
+*	RadBeam::unknown_B0	the same constructor
+*	RadBeam::unknown_B4	the same constructor
+*	RadBeam::unknown_B8	the same constructor
+*	RadBeam::unknown_C4	the same constructor

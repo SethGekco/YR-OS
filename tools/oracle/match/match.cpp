@@ -780,6 +780,29 @@ std::string Context::Hex(void const * bytes, std::size_t count)
 	return text;
 }
 
+// The address space left to the host: the free regions' sum (the
+// largest into `largest`). A call the executable faults in leaks what it
+// allocated (12-09: DrawCachedVoxel's buffers took 1.8 GB in 300 runs, and
+// the cases after it got null from the executable's allocator, their
+// vectors' images null: differences of no case's making).
+std::size_t Free_Address_Space(std::size_t & largest)
+{
+	std::size_t free = 0;
+	largest = 0;
+	MEMORY_BASIC_INFORMATION m;
+	for (char * at = nullptr; VirtualQuery(at, &m, sizeof m) == sizeof m;) {
+		if (m.State == MEM_FREE) {
+			free += m.RegionSize;
+			largest = m.RegionSize > largest ? m.RegionSize : largest;
+		}
+		char * const next = static_cast<char *>(m.BaseAddress) + m.RegionSize;
+		if (next <= at)
+			break;
+		at = next;
+	}
+	return free;
+}
+
 Registration::Registration(unsigned address, CaseFunction function, char const * name, int runs)
 {
 	Registry().push_back(Entry{address, function, name, runs});
@@ -907,8 +930,9 @@ extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host
 		}
 		Context c(seed * 0x9E3779B97F4A7C15ull ^ e.Address);
 		c.Address = e.Address;
-		int const n = runs > 0 ? runs : e.Runs;
+		int n = runs > 0 ? runs : e.Runs;
 		int skipped = 0;
+		std::size_t lowSpace = 0; // the MB left when the address space ran low
 		static bool const trace = std::getenv("MATCH_TRACE") != nullptr; // each run, to find a stall
 		static bool const heapcheck = std::getenv("MATCH_HEAPCHECK") != nullptr;
 		for (int r = 0; r < n && !c.Unrunnable; ++r) {
@@ -918,7 +942,13 @@ extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host
 			Stall_Run = r;
 			Heartbeat = GetTickCount() | 1;
 			if (trace) {
-				std::fprintf(stderr, "trace: 0x%06X run %d at %lu ms\n", e.Address, r, static_cast<unsigned long>(GetTickCount()));
+				// the address space left (free regions, the largest), to
+				// see a leak run the process out of it
+				std::size_t largest = 0;
+				std::size_t const free = Free_Address_Space(largest);
+				std::fprintf(stderr, "trace: 0x%06X run %d at %lu ms (%lu MB free, %lu MB the largest)\n", e.Address, r,
+					static_cast<unsigned long>(GetTickCount()), static_cast<unsigned long>(free >> 20),
+					static_cast<unsigned long>(largest >> 20));
 				std::fflush(stderr);
 			}
 			c.Inputs.clear();
@@ -950,6 +980,17 @@ extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host
 			}
 			if (c.Timeouts > 3)
 				break; // an endless loop with these inputs; the rest would wait too
+			// Below 512 MB of address space the executable's allocator is
+			// near its end: the runs so far stand, the rest are left out,
+			// and the host starts again after this case (run.sh).
+			if (r % 8 == 7 || r == n - 1) {
+				std::size_t largest = 0;
+				if (std::size_t const free = Free_Address_Space(largest); free < (512u << 20)) {
+					lowSpace = (free >> 20) | 1;
+					n = r + 1;
+					break;
+				}
+			}
 		}
 		if (c.Unrunnable) {
 			std::printf("0x%06X  %-48s not run: %s\n", e.Address, e.Name, c.Unrunnable);
@@ -986,6 +1027,16 @@ extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host
 		}
 		if (skipped == n)
 			++skippedAll;
+		if (lowSpace) {
+			std::printf("    (the address space ran low after run %d, %lu MB left: these calls leak; the host ends here"
+				" and starts again after this case)\n", n - 1, static_cast<unsigned long>(lowSpace));
+			if (!report.empty())
+				std::printf("\nDifferences:\n%s", report.c_str());
+			std::printf("STALLED 0x%06X\n", e.Address);
+			std::fflush(stdout);
+			TerminateProcess(GetCurrentProcess(), 3);
+			ExitProcess(3);
+		}
 	}
 	Heartbeat = 0; // done: nothing more to guard
 	if (list)

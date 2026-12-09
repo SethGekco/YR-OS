@@ -204,6 +204,11 @@ unsigned Pointer_To_Exe(World const & pairs, P pointer)
 	// starts at -1), the same on both sides.
 	if (reinterpret_cast<std::uintptr_t>(pointer) == ~std::uintptr_t{0})
 		return ~0u;
+	// Below 64 KB nothing is mapped: a field's offset from a null object
+	// (GetWeapon on a null type answers 0x898 on both sides), the same
+	// number on each side rather than an object to name.
+	if (reinterpret_cast<std::uintptr_t>(pointer) < 0x10000)
+		return static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(pointer));
 	if constexpr (Pointer_Kind_Of<T>() == Pointer_Kind::Translate) {
 		unsigned const exe = pairs.Exe(pointer);
 		return exe == Poison ? exe : exe + Exe_Interface_Offset<T>();
@@ -873,6 +878,23 @@ void Reference(V & v, unsigned limit, unsigned address, char const * name, F & f
 
 namespace Match {
 
+// AbstractFlags tell what an object is (a techno, an object, a foot), and
+// the code casts by them unchecked: a random techno bit on a house made
+// TechnoClass::SetTarget read the house's "bunker", each side through its
+// own layout (12-09, Override_Mission run 278). They follow the object's
+// class; the other bits stay as they are.
+inline void Kind_Flags(::AbstractClass & object)
+{
+	unsigned char flags = 0;
+	if (dynamic_cast<::TechnoClass *>(&object) != nullptr)
+		flags |= static_cast<unsigned char>(::AbstractFlag::Techno);
+	if (dynamic_cast<::ObjectClass *>(&object) != nullptr)
+		flags |= static_cast<unsigned char>(::AbstractFlag::Object);
+	if (dynamic_cast<::FootClass *>(&object) != nullptr)
+		flags |= static_cast<unsigned char>(::AbstractFlag::Foot);
+	object.AbstractFlags = static_cast<unsigned char>((object.AbstractFlags & ~0x07) | flags);
+}
+
 // Keeps a random value in the range the code takes (a CRCEngine's staging
 // index 0 to 3); specialized in cases_objects.cpp, declared in
 // prototypes.h. Runs on every scene object after its fields are drawn and
@@ -963,6 +985,8 @@ public:
 				Fields::Randomize r{Into.Random, Pairs, Percent};
 				Fields::Visit(r, *pair.Ours, 0u);
 			}
+			if constexpr (std::is_base_of_v<::AbstractClass, T>)
+				Kind_Flags(*pair.Ours);
 			Sanitize<T>(*pair.Ours);
 			Fields::To_Exe t{pair.Image, Pairs};
 			Fields::Visit(t, *pair.Ours, 0u);
@@ -1141,6 +1165,55 @@ struct Argument
 	static constexpr bool Supported = false;
 };
 
+// A reference to a pointer (`AbstractClass *&`): the method's way to
+// hand a pointer back (RadioClass::Transmit_Message's answer).
+template<class A>
+constexpr bool Pointer_Reference = std::is_reference_v<A> && std::is_pointer_v<std::remove_reference_t<A>>;
+
+// A reference to a pointer to a bridged object: ours a pointer variable,
+// the executable's a word of its own holding the same object's address
+// (or null); after the call both name the same object, or both none.
+template<class A>
+struct Argument<A, std::enable_if_t<Pointer_Reference<A>
+	&& Fields::Bridged<std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>>
+	&& std::is_polymorphic_v<std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>>>>
+{
+	using P = std::remove_reference_t<A>;
+	using T = std::remove_cv_t<std::remove_pointer_t<P>>;
+	static constexpr bool Supported = true;
+	std::remove_cv_t<P> Value = nullptr;
+	unsigned char * Image = nullptr;
+	void Make(Scene & s) { Value = s.Into.Random.Chance(25) ? nullptr : s.Pairs.Pick<T>(s.Into.Random); }
+	A Ours() { return Value; }
+	void Translate(Scene & s)
+	{
+		Image = s.Pairs.Allocate(4);
+		unsigned const value = Fields::Pointer_To_Exe(s.Pairs, Value);
+		std::memcpy(Image, &value, 4);
+	}
+	unsigned Exe() { return static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(Image)); }
+	void Check(Scene & s)
+	{
+		if constexpr (!std::is_const_v<P>) {
+			unsigned theirs = 0;
+			std::memcpy(&theirs, Image, 4);
+			unsigned const ours = Fields::Pointer_To_Exe(s.Pairs, Value);
+			// an object made in the call has no pair: then only null or not
+			auto const pair = Fields::Pointer_From_Exe<std::remove_cv_t<P>>(s.Pairs, theirs);
+			bool const known = ours != Fields::Poison
+				&& reinterpret_cast<std::uintptr_t>(pair) != std::uintptr_t{Fields::Poison};
+			if (known ? ours != theirs : (ours == 0) != (theirs == 0))
+				s.Into.Differ("the pointer argument afterwards", Context::Hex(&theirs, 4), Context::Hex(&ours, 4));
+		}
+	}
+	std::string Text() const
+	{
+		char text[48];
+		std::snprintf(text, sizeof text, "%s *& %p", typeid(T).name(), static_cast<void *>(Value));
+		return text;
+	}
+};
+
 template<class A>
 struct Argument<A, std::enable_if_t<std::is_arithmetic_v<A> || std::is_enum_v<A>>>
 {
@@ -1156,7 +1229,7 @@ struct Argument<A, std::enable_if_t<std::is_arithmetic_v<A> || std::is_enum_v<A>
 // A pointer or reference to a bridged object (one with a vtable): one of
 // the scene's (null for a pointer now and then).
 template<class A>
-struct Argument<A, std::enable_if_t<(std::is_pointer_v<A> || std::is_reference_v<A>)
+struct Argument<A, std::enable_if_t<(std::is_pointer_v<A> || std::is_reference_v<A>) && !Pointer_Reference<A>
 	&& Fields::Bridged<std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>>
 	&& std::is_polymorphic_v<std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>>>>
 {
@@ -1181,8 +1254,10 @@ struct Argument<A, std::enable_if_t<(std::is_pointer_v<A> || std::is_reference_v
 	void Check(Scene &) {}
 	std::string Text() const
 	{
-		char text[48];
-		std::snprintf(text, sizeof text, "%s %p", typeid(T).name(), static_cast<void *>(Value));
+		// the object's own class (a house handed as an AbstractClass *)
+		char text[64];
+		std::snprintf(text, sizeof text, "%s %p", Value != nullptr ? typeid(*Value).name() : typeid(T).name(),
+			static_cast<void *>(Value));
 		return text;
 	}
 	unsigned s_Exe = 0;
@@ -1193,7 +1268,7 @@ struct Argument<A, std::enable_if_t<(std::is_pointer_v<A> || std::is_reference_v
 // the argument was always null). Its fields random; the executable gets an
 // image of it, compared with ours afterwards.
 template<class A>
-struct Argument<A, std::enable_if_t<(std::is_pointer_v<A> || std::is_reference_v<A>)
+struct Argument<A, std::enable_if_t<(std::is_pointer_v<A> || std::is_reference_v<A>) && !Pointer_Reference<A>
 	&& Fields::Bridged<std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>>
 	&& !std::is_polymorphic_v<std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>>>>
 {
@@ -1235,7 +1310,7 @@ struct Argument<A, std::enable_if_t<(std::is_pointer_v<A> || std::is_reference_v
 // A pointer or reference to plain data (a struct both sides lay out
 // alike): a random value; the executable gets its own copy.
 template<class A>
-struct Argument<A, std::enable_if_t<(std::is_pointer_v<A> || std::is_reference_v<A>)
+struct Argument<A, std::enable_if_t<(std::is_pointer_v<A> || std::is_reference_v<A>) && !Pointer_Reference<A>
 	&& !Fields::Bridged<std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>>
 	&& std::is_class_v<std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>>
 	&& std::is_trivially_copyable_v<std::remove_cv_t<std::remove_pointer_t<std::remove_reference_t<A>>>>>>
@@ -1383,6 +1458,20 @@ void Run_Method(Context & c, unsigned address, M method, int runs, unsigned this
 			c.Not_Run("a parameter type the driver does not take");
 			return;
 		}
+		// Through the member pointer a virtual method runs as the
+		// prototype's override, not as the function at `address` (12-09:
+		// RadioClass::ReceiveCommand, its qualified call dropped, ran as
+		// UnitClass's and "differed"). GCC's member pointer holds a virtual
+		// function's vtable offset plus one (odd), any other function's
+		// address (functions are aligned to 2 for it).
+		if constexpr (std::is_same_v<D, std::nullptr_t>) {
+			std::uintptr_t word = 0;
+			std::memcpy(&word, &method, sizeof word);
+			if ((word & 1) != 0) {
+				c.Not_Run("a virtual method without its qualified call (the member pointer runs the override)");
+				return;
+			}
+		}
 		// The prototypes before the scene's look at the globals' vectors
 		// (a type prototype joins its arrays when made).
 		(void)Prototype<Concrete>();
@@ -1488,7 +1577,14 @@ void Run_Method(Context & c, unsigned address, M method, int runs, unsigned this
 			if constexpr (Fields::Pointer_Kind_Of<T>() == Fields::Pointer_Kind::Translate) {
 				// an object each side made (CreateObject) is compared as a pair
 				Fields::Compare made{nullptr, s.Pairs, c};
-				c.Expect("the answer (as the executable's pointer)", theirs, made.Translate(mine, theirs, "the answer"));
+				std::uintptr_t const raw = reinterpret_cast<std::uintptr_t>(mine);
+				if (theirs != 0 && theirs < 0x10000 && raw != 0 && raw < 0x10000) {
+					// A field of a null object on each side (GetWeapon on a
+					// null type): its offset is each layout's own, 0x898
+					// there and ours elsewhere; that both are is the match.
+				} else {
+					c.Expect("the answer (as the executable's pointer)", theirs, made.Translate(mine, theirs, "the answer"));
+				}
 			} else {
 				// Into each side's own memory: only whether there is one.
 				c.Expect("the answer is null", theirs == 0, mine == nullptr);

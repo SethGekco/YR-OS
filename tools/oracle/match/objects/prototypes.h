@@ -30,6 +30,7 @@ template<> WalkLocomotionClass * Prototype<WalkLocomotionClass>();
 template<> void Sanitize<CRCEngine>(CRCEngine &);
 template<> void Sanitize<RulesClass>(RulesClass &);
 template<> void Sanitize<ScenarioClass>(ScenarioClass &);
+template<> void Sanitize<TacticalClass>(TacticalClass &);
 template<> void Sanitize<HouseClass>(HouseClass &);
 template<> void Sanitize<BuildingClass>(BuildingClass &);
 template<> void Sanitize<UnitClass>(UnitClass &);

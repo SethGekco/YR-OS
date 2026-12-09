@@ -372,6 +372,17 @@ void Sanitize<ScenarioClass>(ScenarioClass & scenario)
 			*index = static_cast<int>(static_cast<unsigned>(*index) % static_cast<unsigned>(words));
 }
 
+// The tactical view's selectables: at most 500 (AddSelectable writes
+// TacticalSelectables[SelectableCount] once the count is not 500, so a
+// random count wrote past the array, each side elsewhere: ours faulted in
+// ObjectClass::DrawAgain, 12-09).
+template<>
+void Sanitize<TacticalClass>(TacticalClass & view)
+{
+	if (view.SelectableCount < 0 || view.SelectableCount > 500)
+		view.SelectableCount = static_cast<int>(static_cast<unsigned>(view.SelectableCount) % 501u);
+}
+
 // A house's indexes into the type arrays name a type there or none (-1),
 // and its planning path index one of its paths: the code reads them
 // unchecked.
@@ -474,6 +485,11 @@ void Sanitize_Weapon(TechnoClass & techno)
 	int constexpr weapons = TechnoTypeClass::MaxWeapons;
 	if (techno.CurrentWeaponNumber < 0 || techno.CurrentWeaponNumber >= weapons)
 		techno.CurrentWeaponNumber = static_cast<int>(static_cast<unsigned>(techno.CurrentWeaponNumber) % weapons);
+	// A gattling stage's weapons are the pair 2 * stage and 2 * stage + 1
+	// (GattlingRateDown asks GetWeapon(stage * 2) unchecked: stage 58 read
+	// past the array, 12-09).
+	if (techno.CurrentGattlingStage < 0 || techno.CurrentGattlingStage >= weapons / 2)
+		techno.CurrentGattlingStage = static_cast<int>(static_cast<unsigned>(techno.CurrentGattlingStage) % (weapons / 2));
 }
 
 template<>

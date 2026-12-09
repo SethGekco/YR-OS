@@ -5595,6 +5595,51 @@ executable's on the same inputs under Wine and compares what both leave.
   now). The host keeps 64 KB for the handler (SetThreadStackGuarantee),
   and a guarded call that overflowed puts the guard page back, as
   _resetstkoflw does; MATCH_TRACE prints each guarded call's fault.
+- The base classes (2026-12-09): ObjectClass, MissionClass, RadioClass,
+  TechnoClass and FootClass run on the unit prototype (methods.txt), 426
+  cases. The generated cases are compiled in eight parts, four at a time
+  under the build lock once (`MATCH_PARTS`, `MATCH_JOBS`; one file of
+  every class's cases took over 18 minutes with them). A reference to a
+  pointer (`AbstractClass *&`, RadioClass::ReceiveCommand's answer) is a
+  pointer variable on our side and a word of the executable's, compared
+  after the call. A case whose qualified call the compiler rejected runs
+  through the member pointer; for a virtual method that is the
+  prototype's override (ReceiveCommand ran as UnitClass's and "differed"),
+  so such a case is not run now (GCC's member pointer to a virtual
+  function is odd). The 50-run pass: 391 match, 12 differ. Ten were
+  index arguments the harness gave unchecked: a weapon's (GetROF,
+  GetWeaponRange, Fire, GetFireError, IsCloseEnough, UseHighArc ...;
+  0..17 in skip.txt, GetFLH -5..17 for AlternativeFLH) and a planning
+  path's (AssignPlanningPath, -1..11). Conversion bug, from
+  IsCloseEnoughToAttackCoords (the executable's InvalidCell written once
+  more, by GetZPos in InRange): CellClass did not override IsOnFloor
+  (slot 20, which the executable fills with Tile_Is_NotWater, 0x4867E0),
+  so a cell target asked through AbstractClass answered false and
+  TechnoClass::InRange measured to it without the ground's height
+  (force-fire and artillery at the ground). `tools/oracle/match/
+  vtaudit.py` then compared the vtables of all 265 classes both sides
+  have, slot by slot by method name and owning class: no other missing
+  or extra override (AircraftClass::Limbo forwards to FootClass's).
+  The 300-run pass found the rest in the harness, none in the
+  conversion: the tactical view's SelectableCount kept in 0..500
+  (AddSelectable wrote past its array: DrawAgain); AbstractFlags' kind
+  bits follow the object's class (a random techno bit on a house made
+  SetTarget read the house's "bunker" through each side's layout:
+  Override_Mission); an answer that is a field of a null object on both
+  sides (GetWeapon on a null type, 0x898 there) is a match, its offset
+  each layout's own; the RadBeam constructor (0x6593F0) leaves +0x14 and
+  +0x5C on to the heap (known.txt: FireRadBeam). The last cluster
+  (KillPassengers and GetCrew differing only after the voxel draws) was
+  the address space: DrawCachedVoxel faults in the executable each run
+  (no convert in the scene) and leaks its buffers, 1.8 GB in 300 runs,
+  and every later case got null from the executable's allocator for its
+  vectors' images. The host now checks every eight runs and, below
+  512 MB, reports the runs done and ends (run.sh starts it again after
+  that case); MATCH_TRACE prints the space left each run. The 300-run
+  pass then: 428 cases, 410 match, 0 differ; 9 never ran (the voxel
+  draws, the electric bolts, radar tracking, GetZAdjustment and
+  RideDropPod: the executable faults on what the scene lacks) and 9 are
+  static functions, not run.
 - Strings: `tools/check_strings.py` checks every literal tied to an
   address and every code literal the executable nearly holds. It found
   StringTable's fatal text ("initilaized", the executable's spelling), the
