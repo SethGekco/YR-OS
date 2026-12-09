@@ -25,6 +25,8 @@ struct MatchHost {
 	int StartupFaults;
 	volatile DWORD *CallStart;
 	volatile DWORD *FaultContext;
+	volatile DWORD *FaultStack;
+	volatile DWORD *FaultStackCount;
 };
 
 /* The watchdog: a call that runs longer than this is broken off as a fault
@@ -55,6 +57,7 @@ static DWORD WINAPI watchdog(void *unused)
 		if (CallStart == start && GetThreadContext(MainThread, &c)) {
 			FaultCode = TIMEOUT_CODE;
 			FaultEip = c.Eip;
+			save_stack(c.Esp);
 			c.Eip = (DWORD)recover_point;
 			c.Esp = SavedEsp;
 			SetThreadContext(MainThread, &c);
@@ -114,6 +117,6 @@ int main(int argc, char **argv)
 	DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &MainThread, 0, FALSE,
 	                DUPLICATE_SAME_ACCESS);
 	CreateThread(NULL, 0, watchdog, NULL, 0, NULL);
-	struct MatchHost host = { call_guarded, &FaultCode, &FaultEip, faults, &CallStart, FaultContext };
+	struct MatchHost host = { call_guarded, &FaultCode, &FaultEip, faults, &CallStart, FaultContext, FaultStack, &FaultStackCount };
 	return run(&host, argc - 3, argv + 3);
 }

@@ -43,6 +43,8 @@ struct Host
 	int StartupFaults;
 	unsigned long volatile * CallStart;   // the watchdog's: the tick a call began
 	unsigned long volatile * FaultContext; // the last fault's registers and stack (loader.h)
+	unsigned long volatile * FaultStack;      // its stack words from ESP up (loader.h save_stack)
+	unsigned long volatile * FaultStackCount; // how many
 };
 
 // The fault code of a call the host's watchdog broke off.

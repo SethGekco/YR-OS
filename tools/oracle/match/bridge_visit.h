@@ -487,10 +487,14 @@ void Compare::operator()(unsigned offset, char const * name, F & field)
 			}
 		}
 		if (theirs != ours) {
-			char a[32], b[32];
-			std::snprintf(a, sizeof a, "0x%08x", theirs);
-			std::snprintf(b, sizeof b, "0x%08x (as the executable's)", ours);
-			Into.Differ((Prefix + name).c_str(), a, b);
+			// each named as a paired object's image where it is one
+			auto const show = [&](unsigned value, char const * as) {
+				char text[48];
+				std::snprintf(text, sizeof text, "0x%08x%s", value, as);
+				std::string const object = Pairs.Describe(value);
+				return object.empty() ? std::string(text) : std::string(text) + " (" + object + ")";
+			};
+			Into.Differ((Prefix + name).c_str(), show(theirs, ""), show(ours, " as the executable's"));
 		}
 	} else if constexpr (std::is_same_v<F, bool>) {
 		// by truth: the executable tests a bool's byte for zero, and may

@@ -39,5 +39,8 @@ template<> void Sanitize<BuildingTypeClass>(BuildingTypeClass &);
 template<> void Sanitize<UnitTypeClass>(UnitTypeClass &);
 template<> void Sanitize<InfantryTypeClass>(InfantryTypeClass &);
 template<> void Sanitize<AircraftTypeClass>(AircraftTypeClass &);
+template<> void Sanitize<TeleportLocomotionClass>(TeleportLocomotionClass &);
+template<> void Sanitize<WalkLocomotionClass>(WalkLocomotionClass &);
+template<> void Sanitize<FlyLocomotionClass>(FlyLocomotionClass &);
 
 } // namespace Match

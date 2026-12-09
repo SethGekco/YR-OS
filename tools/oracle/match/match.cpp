@@ -96,6 +96,137 @@ void Write_Where(CONTEXT const & context, char const * what)
 	Write_Out("\n");
 }
 
+// MATCH_PROBE=ADDR[,ADDR...] with MATCH_PROBE_RUN=N: an int3 at each
+// address (the executable's, or +0xOFF in match.dll as nm shows it less the
+// image base) while run N of each case runs; each hit prints the registers,
+// ST(0) and 8 stack words (200 hits a run at most). Both sides' paths
+// through one input, to find the branch where they part (12-09).
+struct Probe
+{
+	unsigned Address;
+	unsigned char Saved;
+};
+std::vector<Probe> Probes;
+unsigned volatile Probe_Pending = 0; // a probe to put back after one step
+int Probe_Hits = 0;
+int Probe_Run = -1;
+// MATCH_WATCH=ADDR: a write watch (DR0, 4 bytes) set at the run's first
+// probe hit; each write while armed prints where it happened (the
+// instruction after the write) and the word's new value.
+unsigned Watch_Address = 0;
+bool volatile Watch_Set = false;
+bool volatile Probes_On = false;
+
+void Probe_Write(unsigned address, unsigned char byte)
+{
+	void * const at = reinterpret_cast<void *>(static_cast<std::uintptr_t>(address));
+	DWORD old = 0;
+	VirtualProtect(at, 1, PAGE_EXECUTE_READWRITE, &old);
+	*static_cast<unsigned char volatile *>(at) = byte;
+	VirtualProtect(at, 1, old, &old);
+	FlushInstructionCache(GetCurrentProcess(), at, 1);
+}
+
+LONG CALLBACK Probe_Fault(EXCEPTION_POINTERS * e)
+{
+	DWORD const code = e->ExceptionRecord->ExceptionCode;
+	CONTEXT * const r = e->ContextRecord;
+	if (code == EXCEPTION_SINGLE_STEP && Watch_Address && (r->Dr6 & 1)) {
+		r->Dr6 = 0;
+		if (Probes_On && Probe_Hits++ < 200) {
+			std::printf("    watch 0x%08X written before 0x%08lX: now 0x%08X; esp %08lX stack", Watch_Address, r->Eip,
+				*reinterpret_cast<unsigned const *>(static_cast<std::uintptr_t>(Watch_Address)), r->Esp);
+			for (int i = 0; i < 12; ++i)
+				if (Readable(static_cast<unsigned>(r->Esp) + 4 * i, 4))
+					std::printf(" %08X", reinterpret_cast<unsigned const *>(static_cast<std::uintptr_t>(r->Esp))[i]);
+			std::printf("\n");
+			std::fflush(stdout);
+		}
+		if (!Probe_Pending)
+			return EXCEPTION_CONTINUE_EXECUTION;
+	}
+	if (code == EXCEPTION_SINGLE_STEP && Probe_Pending) {
+		Probe_Write(Probe_Pending, 0xCC);
+		Probe_Pending = 0;
+		return EXCEPTION_CONTINUE_EXECUTION;
+	}
+	if (code != EXCEPTION_BREAKPOINT)
+		return EXCEPTION_CONTINUE_SEARCH;
+	unsigned const at = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(e->ExceptionRecord->ExceptionAddress));
+	for (Probe const & p : Probes) {
+		if (p.Address != at && p.Address + 1 != at)
+			continue;
+		if (Probe_Hits++ < 200) {
+			long double st0 = 0;
+			std::memcpy(&st0, r->FloatSave.RegisterArea, 10);
+			std::printf("    probe 0x%08X: eax %08lX ebx %08lX ecx %08lX edx %08lX esi %08lX edi %08lX ebp %08lX "
+				"esp %08lX st0 %.17Lg stack", p.Address, r->Eax, r->Ebx, r->Ecx, r->Edx, r->Esi, r->Edi, r->Ebp, r->Esp,
+				st0);
+			for (int i = 0; i < 8; ++i)
+				if (Readable(static_cast<unsigned>(r->Esp) + 4 * i, 4))
+					std::printf(" %08X", reinterpret_cast<unsigned const *>(static_cast<std::uintptr_t>(r->Esp))[i]);
+			std::printf("\n");
+			std::fflush(stdout);
+		}
+		if (Watch_Address && !Watch_Set) {
+			r->Dr0 = Watch_Address;
+			r->Dr7 = (r->Dr7 & ~0xF0003u) | 0x1u | (1u << 16) | (3u << 18); // L0, on writes, 4 bytes
+			Watch_Set = true;
+		}
+		Probe_Write(p.Address, p.Saved);
+		r->Eip = p.Address;
+		r->EFlags |= 0x100; // one step, then the probe goes back
+		Probe_Pending = p.Address;
+		return EXCEPTION_CONTINUE_EXECUTION;
+	}
+	return EXCEPTION_CONTINUE_SEARCH;
+}
+
+void Probes_Read()
+{
+	char const * const list = std::getenv("MATCH_PROBE");
+	char const * const run = std::getenv("MATCH_PROBE_RUN");
+	if (!list || !run)
+		return;
+	Probe_Run = std::atoi(run);
+	if (char const * const watch = std::getenv("MATCH_WATCH"))
+		Watch_Address = static_cast<unsigned>(std::strtoul(watch, nullptr, 16));
+	HMODULE self = nullptr;
+	GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+		reinterpret_cast<char const *>(&Probe_Write), &self);
+	unsigned const base = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(self));
+	for (char const * p = list; *p;) {
+		bool const relative = *p == '+';
+		char * end = nullptr;
+		unsigned long const value = std::strtoul(p + relative, &end, 16);
+		if (end == p + relative)
+			break;
+		Probes.push_back(Probe{relative ? base + static_cast<unsigned>(value) : static_cast<unsigned>(value), 0});
+		p = *end == ',' ? end + 1 : end;
+	}
+	AddVectoredExceptionHandler(1, &Probe_Fault);
+	std::printf("probes for run %d:", Probe_Run);
+	for (Probe const & p : Probes)
+		std::printf(" 0x%08X", p.Address);
+	std::printf("\n");
+}
+
+void Probes_Arm(bool on)
+{
+	for (Probe & p : Probes) {
+		unsigned char volatile * const at = reinterpret_cast<unsigned char volatile *>(static_cast<std::uintptr_t>(p.Address));
+		if (on) {
+			p.Saved = *at;
+			Probe_Write(p.Address, 0xCC);
+		} else {
+			Probe_Write(p.Address, p.Saved);
+		}
+	}
+	Probe_Pending = 0;
+	Probe_Hits = 0;
+	Probes_On = on;
+}
+
 void Write_Where()
 {
 	if (!Main_Thread || SuspendThread(Main_Thread) == static_cast<DWORD>(-1))
@@ -423,6 +554,30 @@ bool Context::Ours(std::function<void()> const & call)
 		else
 			std::snprintf(text, sizeof text, "fault 0x%lx at 0x%lx%s", code, eip, where);
 		Differ("the call", "returns", text);
+		static bool const regs = std::getenv("MATCH_FAULTREGS") != nullptr;
+		if (regs && self) {
+			// The conversion's callers: the stack's words in match.dll (as
+			// offsets, for nm) or the executable's code, up from the fault.
+			MEMORY_BASIC_INFORMATION info{};
+			std::uintptr_t const base = reinterpret_cast<std::uintptr_t>(self);
+			std::uintptr_t end = base;
+			while (VirtualQuery(reinterpret_cast<void const *>(end), &info, sizeof info) && info.AllocationBase == self)
+				end = reinterpret_cast<std::uintptr_t>(info.BaseAddress) + info.RegionSize;
+			std::printf("    run %d, the conversion's stack:", Run);
+			unsigned long const count = *TheHost->FaultStackCount;
+			int shown = 0;
+			for (unsigned long i = 0; i < count && shown < 48; ++i) {
+				unsigned long const word = TheHost->FaultStack[i];
+				if (word >= base && word < end) {
+					std::printf(" +%lx", static_cast<unsigned long>(word - base));
+					++shown;
+				} else if (word >= 0x401000u && word < 0x7E0000u && (word & 0xFF80FF80u) != 0) {
+					std::printf(" %06lx", word);
+					++shown;
+				}
+			}
+			std::printf("\n");
+		}
 	}
 	return returned;
 }
@@ -542,6 +697,27 @@ void Context::Differ(char const * what, std::string const & theirs, std::string 
 	if (Differences++ < 3) {
 		First += "    run " + std::to_string(Run) + ": " + what + ": the executable " + theirs + ", the conversion "
 			+ ours + "\n      inputs: " + (Inputs.empty() ? "(none)" : Inputs) + "\n";
+		// MATCH_PEEK=0xADDR[,0xADDR...]: the executable's words there at
+		// a difference (its data the headers do not place, which a stray
+		// write may have changed)
+		if (char const * const peek = std::getenv("MATCH_PEEK")) {
+			std::string words = "      the executable's words:";
+			for (char const * p = peek; *p;) {
+				char * end = nullptr;
+				unsigned long const at = std::strtoul(p, &end, 0);
+				if (end == p)
+					break;
+				char text[40];
+				if (Readable(static_cast<unsigned>(at), 4))
+					std::snprintf(text, sizeof text, " [0x%lX] 0x%08X", at,
+						*reinterpret_cast<unsigned const *>(static_cast<std::uintptr_t>(at)));
+				else
+					std::snprintf(text, sizeof text, " [0x%lX] unreadable", at);
+				words += text;
+				p = *end == ',' ? end + 1 : end;
+			}
+			First += words + "\n";
+		}
 	}
 }
 
@@ -652,6 +828,8 @@ extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host
 		Stall_Ms = static_cast<DWORD>(std::atoi(stall)) * 1000;
 	if (!list)
 		SetUnhandledExceptionFilter(&Outside_Fault);
+	if (!list)
+		Probes_Read();
 	if (!list && Stall_Ms > 0) {
 		Stall_Report = &report;
 		DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &Main_Thread,
@@ -692,7 +870,16 @@ extern "C" __declspec(dllexport) int __cdecl Match_Main(Match::Host const * host
 			}
 			c.Inputs.clear();
 			c.Skipped = false;
+			bool const probing = r == Probe_Run && !Probes.empty();
+			if (probing) {
+				std::printf("0x%06X run %d, probes armed\n", e.Address, r);
+				Probes_Arm(true);
+			}
 			e.Function(c);
+			if (probing) {
+				Probes_Arm(false);
+				std::printf("0x%06X run %d, probes off (inputs: %s)\n", e.Address, r, c.Inputs.c_str());
+			}
 			skipped += c.Skipped;
 			if (heapcheck) {
 				// MATCH_HEAPCHECK: every heap of the process checked after

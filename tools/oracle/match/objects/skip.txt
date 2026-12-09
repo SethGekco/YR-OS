@@ -78,3 +78,5 @@
 0x41A9E0	args * 0..17 *	AircraftClass::GetFireError reads the type's Weapon[index] unchecked
 0x51C8B0	args * 0..17 *	InfantryClass::GetFireError reads the type's Weapon[index] unchecked
 0x51DF60	args * 0..17	InfantryClass::Fire reads the type's Weapon[index] unchecked
+0x51D6F0	args -1..41 * *	PlayAnim reads the type's Sequences[42] by the sequence unchecked (-1 answers false first)
+0x41BC30	+0x8	AircraftClass::Receive_Notice is the one slot of the interface at +0x08 (as UnitClass's and InfantryClass's)

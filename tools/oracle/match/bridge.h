@@ -67,6 +67,7 @@ public:
 	{
 		ToExe[ours] = image;
 		ToOurs[reinterpret_cast<std::uintptr_t>(image)] = const_cast<void *>(ours);
+		Names.emplace(reinterpret_cast<std::uintptr_t>(image), type.name()); // the first pairing's type
 		std::vector<void *> & pool = Pools[type];
 		if (std::find(pool.begin(), pool.end(), ours) == pool.end())
 			pool.push_back(const_cast<void *>(ours));
@@ -84,6 +85,23 @@ public:
 			return nullptr;
 		auto const i = ToOurs.find(exe);
 		return i == ToOurs.end() ? reinterpret_cast<void *>(static_cast<std::uintptr_t>(Poison)) : i->second;
+	}
+	// An executable address as a paired object's image (its type, as the
+	// first pairing named it, and the offset into it), for a report; empty
+	// for none within 64 KB.
+	std::string Describe(unsigned exe) const
+	{
+		auto i = Names.upper_bound(exe);
+		if (exe == 0 || exe == Poison || i == Names.begin())
+			return {};
+		--i;
+		unsigned const offset = exe - static_cast<unsigned>(i->first);
+		if (offset >= 0x10000)
+			return {};
+		char text[24] = "";
+		if (offset)
+			std::snprintf(text, sizeof text, " +0x%X", offset);
+		return i->second + text;
 	}
 	// Every object a pointer to T may name (the scene's and the world's).
 	template<class T>
@@ -161,6 +179,7 @@ public:
 	{
 		ToExe.clear();
 		ToOurs.clear();
+		Names.clear();
 		Pools.clear();
 		Release();
 	}
@@ -168,6 +187,7 @@ public:
 private:
 	std::map<void const *, unsigned char *> ToExe;
 	std::map<std::uintptr_t, void *> ToOurs;
+	std::map<std::uintptr_t, std::string> Names;
 	std::map<std::type_index, std::vector<void *>> Pools;
 	struct Region
 	{

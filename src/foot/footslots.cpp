@@ -149,7 +149,10 @@ void FootClass::SetDestination(AbstractClass * destination, bool unknown)
 		}
 		// The executable asks the locomotor for IPersist (0x45AEA0) and
 		// its class id (slot 3), releasing the interface at the end; here
-		// the id is asked of the locomotor itself.
+		// the id is asked of the locomotor itself. The AddRef and Release
+		// cancel out on any locomotor a foot holds (a count of 1 or more);
+		// only from a count of 0, which the game never has, would the
+		// executable's Release delete it.
 		if (held()) {
 			ClassID id{};
 			Locomotor->GetClassID(&id);

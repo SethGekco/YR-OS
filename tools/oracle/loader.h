@@ -25,6 +25,24 @@ static volatile DWORD FaultCode, FaultEip;
 /* The faulting thread's registers (EAX EBX ECX EDX ESI EDI EBP ESP) and the
    32 stack words from its ESP up, for a report that asks (MATCH_FAULTREGS). */
 static volatile DWORD FaultContext[40];
+/* The faulting (or, for the match host's watchdog, broken off) thread's
+   stack from its ESP up, as far as its region goes and at most 2048 words:
+   the callers of a fault deep inside a conversion (MATCH_FAULTREGS). */
+static volatile DWORD FaultStack[2048];
+static volatile DWORD FaultStackCount;
+static void save_stack(DWORD esp)
+{
+	MEMORY_BASIC_INFORMATION info;
+	DWORD n = 0;
+	if (VirtualQuery((void const *)esp, &info, sizeof info) && info.State == MEM_COMMIT) {
+		n = ((DWORD)info.BaseAddress + info.RegionSize - esp) / 4;
+		if (n > 2048)
+			n = 2048;
+		for (DWORD i = 0; i < n; ++i)
+			FaultStack[i] = ((DWORD const *)esp)[i];
+	}
+	FaultStackCount = n;
+}
 
 int __cdecl call_guarded(void *f);
 void recover_point(void);
@@ -66,6 +84,7 @@ static LONG CALLBACK on_fault(EXCEPTION_POINTERS *e)
 		/* the faulting thread's own stack: readable */
 		for (int i = 0; i < 32; ++i)
 			FaultContext[8 + i] = ((DWORD const *)r->Esp)[i];
+		save_stack(r->Esp);
 	}
 	e->ContextRecord->Eip = (DWORD)recover_point;
 	e->ContextRecord->Esp = SavedEsp;

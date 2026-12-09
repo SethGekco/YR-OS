@@ -351,6 +351,13 @@ void Sanitize<RulesClass>(RulesClass & rules)
 	double const delay = rules.SpeakDelay;
 	if (!(delay >= 0.0 && delay <= 1000.0))
 		rules.SpeakDelay = delay == delay ? std::fmod(std::fabs(delay), 1000.0) : 2.0;
+	// AircraftClass::Good_Landing_Spot (0x418E20) searches LandingSearchRange
+	// / 256 rings of 8 cells: a random range made millions of rings, which
+	// the unoptimized conversion could not finish in the watchdog's 4 s
+	// (12-09 night: Good_Landing_Spot and Mission_Move_Carryall timed out
+	// and matched with 60 s). At most 256 rings.
+	if (rules.LandingSearchRange > 0x10000)
+		rules.LandingSearchRange %= 0x10001;
 }
 
 // The scenario's random generator walks its 250 words by Next1 and Next2,
@@ -473,22 +480,79 @@ void Sanitize<BuildingClass>(BuildingClass & building)
 			*state = static_cast<int>(static_cast<unsigned>(*state) % 6u);
 }
 
+// A foot object's planning path: one of the current player's 12 or none
+// (-1). FootClass::UpdatePosition reads PlanningPaths by it unchecked: a
+// random one read each side's own word past the array (12-09: the
+// conversion faulted in WaypointPathClass::GetWaypoint, UnitClass run 298).
+void Sanitize_Foot(FootClass & foot)
+{
+	Sanitize_Mission(foot);
+	int constexpr paths = static_cast<int>(sizeof HouseClass::PlanningPaths / sizeof HouseClass::PlanningPaths[0]);
+	if (foot.PlanningPathIdx < -1 || foot.PlanningPathIdx >= paths)
+		foot.PlanningPathIdx = static_cast<int>(static_cast<unsigned>(foot.PlanningPathIdx) % paths);
+}
+
+// A locomotor holds a reference for the foot it moves: RefCount 1 at
+// least. The executable takes and lets go of interfaces on it (FootClass::
+// SetDestination's IPersist pointer, 0x45AEA0 ... 0x4D966D), which the
+// conversion asks of the locomotor itself; from a random count of 0 that
+// pair deleted the executable's locomotor alone (12-09: Mission_Hunt run
+// 222, the fly locomotor's LinkedTo cleared by its destructor), a count the
+// game never has.
+// Owner and LinkedTo name the foot it moves (Link_To_Object): a random one
+// of another kind (a building) had each side read its own layout's byte
+// through it (WalkLocomotionClass::Is_Ok_To_End reads LinkedTo's
+// IsAttackedByLocomotor, +0x6AD, unchecked: 12-09 InfantryClass::
+// Mission_Move run 233 ended a piggyback on one side only). One that is no
+// foot becomes the other if that one is, else none.
+void Sanitize_Locomotor(LocomotionClass & locomotor)
+{
+	if (locomotor.RefCount < 1)
+		locomotor.RefCount = 1 + static_cast<int>(static_cast<unsigned>(locomotor.RefCount) % 4);
+	auto const foot = [](ObjectClass * object) {
+		return object != nullptr && reinterpret_cast<std::uintptr_t>(object) != ~std::uintptr_t{0}
+			&& dynamic_cast<FootClass *>(object) != nullptr;
+	};
+	if (!foot(locomotor.LinkedTo))
+		locomotor.LinkedTo = foot(locomotor.Owner) ? locomotor.Owner : nullptr;
+	if (!foot(locomotor.Owner))
+		locomotor.Owner = locomotor.LinkedTo;
+}
+
+template<>
+void Sanitize<TeleportLocomotionClass>(TeleportLocomotionClass & locomotor)
+{
+	Sanitize_Locomotor(locomotor);
+}
+
+template<>
+void Sanitize<WalkLocomotionClass>(WalkLocomotionClass & locomotor)
+{
+	Sanitize_Locomotor(locomotor);
+}
+
+template<>
+void Sanitize<FlyLocomotionClass>(FlyLocomotionClass & locomotor)
+{
+	Sanitize_Locomotor(locomotor);
+}
+
 template<>
 void Sanitize<UnitClass>(UnitClass & unit)
 {
-	Sanitize_Mission(unit);
+	Sanitize_Foot(unit);
 }
 
 template<>
 void Sanitize<InfantryClass>(InfantryClass & soldier)
 {
-	Sanitize_Mission(soldier);
+	Sanitize_Foot(soldier);
 }
 
 template<>
 void Sanitize<AircraftClass>(AircraftClass & plane)
 {
-	Sanitize_Mission(plane);
+	Sanitize_Foot(plane);
 }
 
 template<>
