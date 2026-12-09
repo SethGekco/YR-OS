@@ -62,6 +62,12 @@ for root, _, files in os.walk(src):
         shutil.copy2(path, target)
 PY
 cp -f "$work/sp3/msvcep.dll" "$dest/VC98/BIN/C2.DLL"
+# Six headers of the library are on the disc under 8.3 names; the
+# installer gave them their long ones (<exception> includes them so).
+for pair in ALGRITHM:ALGORITHM FCTIONAL:FUNCTIONAL STDXCEPT:STDEXCEPT STREAMBF:STREAMBUF STRSTREM:STRSTREAM \
+	XCEPTION:EXCEPTION; do
+	cp -p "$dest/VC98/INCLUDE/${pair%%:*}" "$dest/VC98/INCLUDE/${pair##*:}"
+done
 if [ ! -d "$prefix" ]; then
 	WINEPREFIX=$prefix WINEDLLOVERRIDES="winemenubuilder.exe=d;mscoree=;mshtml=" WINEDEBUG=-all wineboot -i >/dev/null 2>&1
 	WINEPREFIX=$prefix wineserver -w
