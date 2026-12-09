@@ -5543,6 +5543,58 @@ executable's on the same inputs under Wine and compares what both leave.
   15 never ran, 17 not run; the type classes with TiberiumClass,
   RulesClass, ScenarioClass and the layout check, 179 cases: 118 match,
   none differ, 27 never ran, 34 not run. No host stalled.
+- InfantryClass and AircraftClass (2026-12-08 and 09, 107 cases; every
+  object scene holds a unit, a soldier and an aircraft with their
+  locomotors). The night's 300-run suites left nine cases differing, each
+  in one or two runs of 300. Triage tools: `MATCH_FAULTREGS` also prints
+  the conversion's stack at a fault or a timeout (the loader copies the
+  faulting thread's stack, the watchdog the stuck one's); a pointer
+  difference names the paired object it points into; `MATCH_PEEK=ADDR,...`
+  prints executable words at each difference; `MATCH_PROBE=ADDR,+OFF,...`
+  with `MATCH_PROBE_RUN=N` puts int3 probes at executable addresses and
+  match.dll offsets (nm's, less the image base) for that one run,
+  printing the registers, ST(0) and the stack at each hit, and
+  `MATCH_WATCH=ADDR` adds a write watch (DR0) on an executable word from
+  the run's first hit. A case's runs replay alone (its seed is its
+  address's), so one input can be probed again and again.
+  Conversion bug, found by probing both sides of run 219:
+  AircraftClass::Fire, Mission_ParaDropOverfly, Mission_Unload (twice)
+  and UnitClass's destructor tested the passenger count (+0x114) where the
+  executable tests the list's head (+0x118); FIX AircraftUnloadNoPassenger
+  and FIX UnitPassengerCountHang guarded a null and an endless loop the
+  executable never reaches and are gone. Harness gaps: a foot's
+  PlanningPathIdx indexes the current player's 12 paths unchecked
+  (UpdatePosition read past them, each side its own word); the rules'
+  LandingSearchRange made millions of landing rings (Good_Landing_Spot and
+  Mission_Move_Carryall timed out at 4 s and match at 60 s; at most 256
+  rings now); a locomotor's RefCount of 0 let the executable's IPersist
+  release in FootClass::SetDestination delete it (the conversion asks the
+  locomotor itself; a count the game never has: 1 at least now); a
+  locomotor's Owner and LinkedTo named a building, through which
+  WalkLocomotionClass::Is_Ok_To_End reads IsAttackedByLocomotor unchecked
+  (each side its own layout's byte; they name a foot or none now).
+  skip.txt: PlayAnim's sequence argument stays in -1..41, and
+  AircraftClass::Receive_Notice runs on its interface at +0x8. The
+  replays of all nine match, 300 runs each. The suites again (12-09
+  morning, 300 runs a case): InfantryClass and AircraftClass, 137 cases:
+  130 match, none differ, 3 never ran, 4 not run; BuildingClass,
+  UnitClass and FactoryClass, 286: 278 match, none differ, 8 not run;
+  HouseClass, 209: 177 match, none differ, 15 never ran, 17 not run; the
+  types, 179: 118 match, none differ, 27 never ran, 34 not run. No host
+  stalled. (The night's "107 cases" for the foot suite counted only the
+  cases after its last restart.) Two more harness gaps first. A techno's CurrentWeaponNumber indexes its type's 18
+  weapons unchecked (GetWeapon), and a random one read past them, each
+  side its own memory (InfantryClass::IronCurtain run 255 faulted in
+  ReceiveDamage's Suicide test, only after the house suite's earlier cases):
+  in 0..17 now. AircraftClass::Scatter and SetDestination "stalled": the
+  host's main thread had ended. A recursion in the executable (0x418E58,
+  0x4D94B3, 0x486863) overflowed the stack, which was handled, but Wine
+  leaves no guard page after one, and the next overflow, with no room
+  left to raise it, ended the thread. The stall guard could not say so (a
+  dead thread cannot be suspended; it reports that and the exit code
+  now). The host keeps 64 KB for the handler (SetThreadStackGuarantee),
+  and a guarded call that overflowed puts the guard page back, as
+  _resetstkoflw does; MATCH_TRACE prints each guarded call's fault.
 - Strings: `tools/check_strings.py` checks every literal tied to an
   address and every code literal the executable nearly holds. It found
   StringTable's fatal text ("initilaized", the executable's spelling), the
