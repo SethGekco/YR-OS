@@ -5381,6 +5381,70 @@ check: HouseClass::Clamp_To_Rect (0x506CD0), as src has it, compiles to
 gamemd's 128 bytes with `/O2 /Gr`. How byte matching goes on from here is
 the owner's decision.
 
+## Byte matching (2026-12-09)
+
+The owner started it: `tools/vc6/bytematch.py run [PATH...]` compiles src
+with VC6 and compares every function it defines with gamemd's
+(`show ADDRESS` lists both side by side; `recompare` after an index
+changes; output in build-vc6/, git-ignored). src is C++20 and VC6 is
+C++98, so `tools/vc6/translate.py` writes a copy VC6 takes; src stays the
+one source. The translation:
+
+- Enum classes become their integer type plus a struct of the
+  enumerators (`E::X` is written `E_::X`); `static int const X = v;`
+  members become enumerators; `>>` closing two templates becomes `> >`;
+  hex floats, digit separators, `nullptr`, `std::` integer types, `u""`
+  literals and `= {}` are spelled the C++98 way.
+- Default member initializers move into every constructor's initializer
+  list (a class with none gets the default constructor C++ would make):
+  the executable's constructors set those members, so without this every
+  such constructor would differ and reference members would not compile.
+- `if constexpr (Fixes::Enabled)` keeps its carbon-copy branch.
+- C++20's rewritten `a != b` gets an operator!= beside each operator==;
+  a covariant override returns the type of the base that declares the
+  function (VC6 has no covariant returns, so the original did the same
+  and its callers cast).
+- `new (std::nothrow)` and GameNew<T>(...) become plain `new`, which in
+  VC6 answers null as the game's does; operator new and delete compare
+  as the game's allocator (0x7C8E17, 0x7C8B3D).
+- What VC6 cannot take (lambdas, `auto`, range-for, variadic templates,
+  braced values, structured bindings) leaves that unit out: a header's
+  inline function becomes its declaration. A unit VC6 rejects goes to
+  build-vc6/drops.tsv and the file is compiled again, up to eight rounds.
+
+A function's address comes from its `// gamemd` marker; a call, a global
+(its `// 0xADDR`), a vtable (RTTI), an import, a string or a floating
+constant compares by what it names. A function with identical copies
+matches when one copy does.
+
+First results, src/runtime (68 sources, all compiling): 444 of the
+executable's functions match byte for byte, 18 match but for a symbol no
+index has yet (vtables with no RTTI entry of that name in gamemd: eight
+VectorClass instantiations, TClassFactory<TacticalClass>, RefCounted,
+RefCountPtr; the unmarked destructors of SHAPipe, Base64Pipe and
+Base64Straw; strncpy; EmptyNarrow and EmptyWide), 795 differ.
+bullet, disklaser and radbeam: 69 match, 49 differ. `/Ob2` in place of
+`/O2`'s `/Ob1` changes nothing (one function gained, one lost), so
+gamemd's options stand as found.
+
+What the differences say so far (sources for later waves, not the tool):
+
+- VectorClass<T> and DynamicVectorClass<T> are most of it (349 rows).
+  SetCapacity allocates with `new T[n]` and constructs the elements in
+  gamemd, raw memory in ours; GetItemIndex divides unsigned (`shr`, so
+  the original subtracted addresses as unsigned numbers), ours signed;
+  ~VectorClass is inline in gamemd (the deleting destructors carry its
+  body) and out of line in ours; AddItem differs after SetCapacity.
+  Fixing those few members matches about 230 functions at once.
+- Some EmptyStubs end in `ret 8`: the original took two stack arguments
+  (`__stdcall` or a member), ours are `__fastcall` free functions.
+- CRCEngine and other functions converted from pseudocode compile to a
+  different shape, as expected.
+
+Next: translate the remaining folders (the whole tree is 1,077 sources,
+about an hour at four jobs, after 01:00), then fix the vector templates'
+shape and let the matcher confirm each change.
+
 ## Decisions of wave 33 (2026-12-07)
 
 Byte matching waits for the VC6 compiler (the owner has none yet; the
