@@ -5366,6 +5366,21 @@ headers (absent; downloads need the owner's OK).
   behavior, and the tag survey that comes first, is docs/LIBRARIES.md
   (design, 12-06).
 
+## The VC6 toolchain (2026-12-08)
+
+The owner supplied the two discs of the recipe (Visual Studio 6.0
+Enterprise disc 1; TechNet August 1999, for SP3). `tools/vc6/setup.sh`
+assembles the compiler from them without running an installer (into
+~/toolchains/vc6-8447, Wine prefix ~/.wine-vc6) and `tools/vc6/run.sh cl
+...` runs it; nothing of Microsoft's is in the repo. gamemd's Rich header
+fits: 513 C++ objects and one C object of build 8447 (SP3's back end,
+C2.DLL 12.00.8447, shipped as msvcep.dll; its front ends are 12.00.8472),
+and the C runtime's 189 C, 12 C++ (8168) and 48 MASM 6.13.7299 objects,
+the builds a test program linked with SP3's LIBCMT also gets. First byte
+check: HouseClass::Clamp_To_Rect (0x506CD0), as src has it, compiles to
+gamemd's 128 bytes with `/O2 /Gr`. How byte matching goes on from here is
+the owner's decision.
+
 ## Decisions of wave 33 (2026-12-07)
 
 Byte matching waits for the VC6 compiler (the owner has none yet; the
