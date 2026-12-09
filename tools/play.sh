@@ -1,11 +1,22 @@
 #!/bin/bash
 # Starts a game for play-testing, from a desktop shortcut or a terminal:
 #
-#   tools/play.sh yros        YR OS: this tree's frozen test build,
-#                             dist/yros/openyr.exe (tools/play.sh freeze
-#                             copies the current build there)
+#   tools/play.sh yros        YR OS, brought up to the newest committed code
+#                             first (see update below), from dist/yros
 #   tools/play.sh original    the original executable, for comparison
+#   tools/play.sh update      bring dist/yros up to date without playing,
+#                             full rebuild allowed (the night runs call it)
 #   tools/play.sh freeze      copy build-win32/app/openyr.exe to dist/yros
+#                             as it is (uncommitted work included)
+#
+# Update: when src, app and cmake have no uncommitted changes, builds
+# build-win32's openyr.exe (only what changed since its last build, under the
+# build lock every build takes) and copies it to dist/yros, with the commit
+# in dist/yros/VERSION. The last good copy is played instead, with a
+# notification saying why, when the code has uncommitted changes (work in
+# progress), another build holds the lock, the tree needs a full rebuild (no
+# ninja log, or ninja changed since the last update: that runs overnight), or
+# the build fails (its output: dist/yros/build.log).
 #
 # Every engine runs in the same game folder (tools/launch.sh's run folder),
 # so the saves and settings are shared: a problem seen in one can be loaded
@@ -27,31 +38,93 @@ say() {
 	[ -t 1 ] || notify-send -a "YR OS" "YR OS" "$1" 2>/dev/null
 }
 
+dist=$here/dist/yros
+late=
+
+# update FULL: brings dist/yros up to the newest committed code (above);
+# FULL=1 allows a full rebuild. Sets late to the reason when it could not.
+update() {
+	local full=$1 version tools pid status
+	mkdir -p "$dist"
+	version=$(git -C "$here" log -1 --format='%h %cd' --date=format:'%Y-%m-%d %H:%M') || { late="no git history"; return; }
+	if [ -n "$(git -C "$here" status --porcelain -- src app cmake CMakeLists.txt)" ]; then
+		late="the newest code is still being edited"
+		return
+	fi
+	tools=$(ninja --version)
+	if [ "$full" != 1 ] && [ -f "$dist/VERSION" ] && [ "$(cat "$dist/VERSION")" = "$version" ] \
+		&& [ "$(cat "$dist/NINJA" 2>/dev/null)" = "$tools" ]; then
+		return
+	fi
+	if [ "$full" != 1 ] && { [ ! -f "$here/build-win32/.ninja_log" ] || [ "$(cat "$dist/NINJA" 2>/dev/null)" != "$tools" ]; }; then
+		late="the build needs a full rebuild, which runs overnight"
+		return
+	fi
+	exec 9>"${XDG_RUNTIME_DIR:-/tmp}/openyr-re-build.lock"
+	if ! flock -n 9; then
+		exec 9>&-
+		late="another build is running"
+		return
+	fi
+	systemd-run --user --scope --quiet -p MemoryMax=10G ninja -C "$here/build-win32" -j6 app/openyr.exe >"$dist/build.log" 2>&1 &
+	pid=$!
+	sleep 3
+	if kill -0 $pid 2>/dev/null; then
+		if [ "$full" = 1 ]; then echo "updating to ${version%% *}"; else say "Updating YR OS to ${version%% *}..."; fi
+	fi
+	wait $pid
+	status=$?
+	exec 9>&-
+	if [ $status -ne 0 ]; then
+		late="the newest build failed (dist/yros/build.log)"
+		return
+	fi
+	cmp -s "$here/build-win32/app/openyr.exe" "$dist/openyr.exe" || cp -pf "$here/build-win32/app/openyr.exe" "$dist/openyr.exe" || { late="could not copy the build"; return; }
+	echo "$version" >"$dist/VERSION"
+	echo "$tools" >"$dist/NINJA"
+}
+
+# Nothing starts (or builds) while a game is open.
+ready() {
+	if pgrep -f '[S]yringe\.exe' >/dev/null; then say "The modded game is running; close it first."; exit 125; fi
+	if [ -e /tmp/.X11-unix/X17 ]; then say "A game is already open (display :17); close it first."; exit 2; fi
+}
+
 case $engine in
 freeze)
 	mkdir -p "$here/dist/yros"
 	cp -pf "$here/build-win32/app/openyr.exe" "$here/dist/yros/openyr.exe" || exit 2
+	echo "$(git -C "$here" log -1 --format='%h %cd' --date=format:'%Y-%m-%d %H:%M') + build-win32 as it is" >"$dist/VERSION"
 	echo "frozen: $(date -r "$here/dist/yros/openyr.exe" '+%Y-%m-%d %H:%M') build in dist/yros"
 	exit 0
 	;;
+update)
+	if pgrep -f '[S]yringe\.exe' >/dev/null; then echo "not updated: the modded game is running"; exit 125; fi
+	update 1
+	[ -n "$late" ] && { echo "not updated: $late"; exit 1; }
+	echo "dist/yros is $(cat "$dist/VERSION")"
+	exit 0
+	;;
 yros)
-	exe=$here/dist/yros/openyr.exe
-	[ -f "$exe" ] || { say "No frozen YR OS build yet: run tools/play.sh freeze"; exit 2; }
+	ready
+	update 0
+	exe=$dist/openyr.exe
+	[ -f "$exe" ] || { say "No YR OS build yet: $late"; exit 2; }
+	[ -n "$late" ] && say "Playing YR OS $(cat "$dist/VERSION" 2>/dev/null) for now: $late."
 	set -- "$exe"
 	export OPENYR_LOG=debug-yros.log
 	;;
 original)
+	ready
 	export OPENYR_REFERENCE=1
 	set --
 	;;
 *)
-	echo "usage: tools/play.sh yros|original|freeze"
+	echo "usage: tools/play.sh yros|original|update|freeze"
 	exit 2
 	;;
 esac
 
-if pgrep -f '[S]yringe\.exe' >/dev/null; then say "The modded game is running; close it first."; exit 125; fi
-if [ -e /tmp/.X11-unix/X17 ]; then say "A game is already open (display :17); close it first."; exit 2; fi
 export OPENYR_NESTED=1
 "$here/tools/launch.sh" "$@" >"$run/play-$engine.txt" 2>&1
 status=$?
