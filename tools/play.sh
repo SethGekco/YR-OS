@@ -12,11 +12,11 @@
 # Update: when src, app and cmake have no uncommitted changes, builds
 # build-win32's openyr.exe (only what changed since its last build, under the
 # build lock every build takes) and copies it to dist/yros, with the commit
-# in dist/yros/VERSION. The last good copy is played instead, with a
-# notification saying why, when the code has uncommitted changes (work in
-# progress), another build holds the lock, the tree needs a full rebuild (no
-# ninja log, or ninja changed since the last update: that runs overnight), or
-# the build fails (its output: dist/yros/build.log).
+# in dist/yros/VERSION (the last commit that changed them). The last good
+# copy is played instead, with a notification saying why, when the code has
+# uncommitted changes (work in progress), another build holds the lock, the
+# tree needs a full rebuild (no ninja log, or ninja changed since the last
+# update: that runs overnight), or the build fails (dist/yros/build.log).
 #
 # Every engine runs in the same game folder (tools/launch.sh's run folder),
 # so the saves and settings are shared: a problem seen in one can be loaded
@@ -46,7 +46,7 @@ late=
 update() {
 	local full=$1 version tools pid status
 	mkdir -p "$dist"
-	version=$(git -C "$here" log -1 --format='%h %cd' --date=format:'%Y-%m-%d %H:%M') || { late="no git history"; return; }
+	version=$(git -C "$here" log -1 --format='%h %cd' --date=format:'%Y-%m-%d %H:%M' -- src app cmake CMakeLists.txt) || { late="no git history"; return; }
 	if [ -n "$(git -C "$here" status --porcelain -- src app cmake CMakeLists.txt)" ]; then
 		late="the newest code is still being edited"
 		return
@@ -94,7 +94,7 @@ case $engine in
 freeze)
 	mkdir -p "$here/dist/yros"
 	cp -pf "$here/build-win32/app/openyr.exe" "$here/dist/yros/openyr.exe" || exit 2
-	echo "$(git -C "$here" log -1 --format='%h %cd' --date=format:'%Y-%m-%d %H:%M') + build-win32 as it is" >"$dist/VERSION"
+	echo "$(git -C "$here" log -1 --format='%h %cd' --date=format:'%Y-%m-%d %H:%M' -- src app cmake CMakeLists.txt) + build-win32 as it is" >"$dist/VERSION"
 	echo "frozen: $(date -r "$here/dist/yros/openyr.exe" '+%Y-%m-%d %H:%M') build in dist/yros"
 	exit 0
 	;;
