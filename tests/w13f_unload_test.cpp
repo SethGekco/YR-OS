@@ -429,21 +429,17 @@ void TestPutDown()
 	// Nobody on board: idle.
 	jet.AircraftClass::Mission_Unload();
 	Check("3, empty: idle (false, true)", jet.EnterIdles == 1 && !jet.LastEnterIdleInitial && jet.LastEnterIdleUnused);
-	// A Carryall: lifted off its cells around the drop (FIX
-	// AircraftCargoNone: no cargo in the list here, so the drop does
-	// nothing; the executable writes through the null cargo). FIX
-	// AircraftUnloadNoPassenger: a count without a list: nothing (the
-	// executable kicks out the null).
-	if constexpr (Fixes::Enabled) {
-		t.Type.Carryall = true;
-		jet.Passengers.NumPassengers = 1;
-		jet.AircraftClass::Mission_Unload();
-		Check("3, Carryall: Up, the drop, Down", jet.Marks.size() == 2 && jet.Marks[0] == MarkType::Up
-			&& jet.Marks[1] == MarkType::Down && jet.Kicked.empty() && jet.EnterIdles == 1);
-		t.Type.Carryall = false;
-		jet.AircraftClass::Mission_Unload();
-		Check("3, count without a list: nothing", jet.Kicked.empty() && jet.EnterIdles == 1 && jet.Marks.size() == 2);
-	}
+	// The list (+0x118) is asked, not the count (+0x114): a count without
+	// a list is an empty aircraft, idle, a Carryall too (no drop). (12-09:
+	// the conversion had asked the count; FIX AircraftUnloadNoPassenger
+	// guarded a null the executable never reaches.)
+	t.Type.Carryall = true;
+	jet.Passengers.NumPassengers = 1;
+	jet.AircraftClass::Mission_Unload();
+	Check("3, count without a list: idle, no drop", jet.EnterIdles == 2 && jet.Marks.empty() && jet.Kicked.empty());
+	t.Type.Carryall = false;
+	jet.Passengers.NumPassengers = 0;
+	jet.EnterIdles = 1;
 
 	// One passenger let out: off its cell meanwhile, back after; no team.
 	t.Board(false);

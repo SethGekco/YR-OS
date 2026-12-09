@@ -176,7 +176,7 @@ AbstractClass * AircraftClass::FindFireLocation(AbstractClass * target)
 // gamemd 0x415EE0 AircraftClass::Fire(AbstractClass *, int)
 BulletClass * AircraftClass::Fire(AbstractClass * target, int weaponIndex)
 {
-	if (Passengers.NumPassengers != 0) { // +0x118
+	if (Passengers.FirstPassenger != nullptr) { // +0x118 (the list, not the count at +0x114)
 		// A paratrooper drop: no shot, and a kamikaze stays.
 		Drop_Paratrooper(); // 0x415C60
 		return nullptr;

@@ -356,18 +356,12 @@ UnitClass::~UnitClass()
 		Owner->RemoveTracking(this); // 0x4FF550
 		// Outside a scenario's setup the passengers are deleted with it.
 		if (Unsorted::ScenarioInit == 0) { // 0xA8E7AC
-			while (Passengers.NumPassengers != 0) { // +0x118
+			// While the list (+0x118) has a head, not the count (+0x114).
+			while (Passengers.FirstPassenger != nullptr) { // +0x118
 				FootClass * const passenger = Passengers.RemoveFirstPassenger(); // +0x114; 0x473430
-				if (passenger == nullptr) {
-					if constexpr (Fixes::Enabled) {
-						// FIX UnitPassengerCountHang: the executable loops
-						// forever on a count without a list (never in the
-						// game); this stops.
-						break;
-					}
-					continue; // the count read again: the same, forever
+				if (passenger != nullptr) { // tested, though never null here
+					delete passenger; // slot 8 with 1
 				}
-				delete passenger; // slot 8 with 1
 			}
 		}
 		// FootClass::Limbo called directly (not UnitClass::Limbo); the flag

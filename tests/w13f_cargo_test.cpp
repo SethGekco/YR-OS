@@ -460,6 +460,15 @@ void TestOverfly(Things & t)
 	jet.QueuedMission = Mission::None;
 	jet.Mission_ParaDropOverfly();
 	Check("overfly without passengers: Retreat", jet.QueuedMission == Mission::Retreat && jet.Target == nullptr);
+	// A count without a list: the list (+0x118) is asked, not the count
+	// (+0x114): Retreat too (12-09: the conversion had asked the count).
+	jet.Target = &world->At(6, 5);
+	jet.Passengers.NumPassengers = 1;
+	jet.QueuedMission = Mission::None;
+	jet.Mission_ParaDropOverfly();
+	Check("overfly with a count but no list: Retreat", jet.QueuedMission == Mission::Retreat && jet.Target == nullptr
+		&& !jet.IsLocked);
+	jet.Passengers.NumPassengers = 0;
 	// Far from the target with paradrops left: approach again.
 	jet.Passengers.AddPassenger(&trooper);
 	jet.Target = &world->At(12, 12); // (7 cells off in X and Y) beyond the default 0x400

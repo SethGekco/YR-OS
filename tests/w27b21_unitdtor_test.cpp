@@ -155,12 +155,15 @@ int main()
 	u3->Passengers.AddPassenger(new Passenger(1));
 	u3->Passengers.AddPassenger(new Passenger(2));
 	int const order0 = u3->Passengers.FirstPassenger != nullptr ? static_cast<Passenger *>(u3->Passengers.FirstPassenger)->Tag : 0;
+	// The list (+0x118) is followed, not the count (+0x114), which is
+	// left wrong here (12-09: the conversion had followed the count).
+	u3->Passengers.NumPassengers = 0;
 	owner.RecheckTechTree = false;
 	listener.Watched = u3;
 	listener.Heard = 0;
 	delete u3;
 	Check("game: the owner counts it down", owner.OwnedUnits == 4 && !owner.RecheckTechTree);
-	Check("game: both passengers deleted, first first", deletedPassengers == 2 && deletionOrder[0] == order0
+	Check("game: both passengers deleted, first first, the count aside", deletedPassengers == 2 && deletionOrder[0] == order0
 		&& deletionOrder[1] == 3 - order0);
 	Check("game: announced and gone", listener.Heard == 1 && UnitClass::Array.Count == before + 1
 		&& !TargetIndex.Is_Present(0x7003));

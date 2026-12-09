@@ -335,6 +335,16 @@ void TestParatrooper(Things & t)
 	Check("paratrooper: a kamikaze stays", t.Jet.UnInits == 0);
 	t.Jet.Passengers.RemoveFirstPassenger();
 	t.Cargo.NextObject = nullptr;
+	// The list (+0x118) is asked, not the count (+0x114): a count without
+	// a list fires (12-09: the conversion had asked the count).
+	t.Jet.IsKamikaze = false;
+	t.Jet.Passengers.NumPassengers = 1;
+	int const shots = shotsMade;
+	t.Cargo.Asked.clear();
+	t.Jet.Fire(&t.Target, 0);
+	Check("paratrooper: a count without a list fires, no drop", shotsMade == shots + 1 && t.Cargo.Asked.empty()
+		&& t.Jet.Passengers.NumPassengers == 1);
+	t.Jet.Passengers.NumPassengers = 0;
 }
 
 void TestKamikaze(Things & t)

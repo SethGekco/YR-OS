@@ -349,7 +349,7 @@ int AircraftClass::Mission_ParaDropApproach()
 int AircraftClass::Mission_ParaDropOverfly()
 {
 	IsLocked = true; // +0x6D2
-	if (Target != nullptr && Passengers.NumPassengers != 0) { // +0x2B4; +0x118
+	if (Target != nullptr && Passengers.FirstPassenger != nullptr) { // +0x2B4; +0x118 (the list)
 		if (DistanceFrom(Target) <= RulesClass::Instance->ParadropRadius) { // 0x5F6440; +0x54C
 			CoordStruct const here = Location; // +0x9C
 			if (MapClass::Instance.IsWithinUsableArea(here)) { // 0x5785F0
@@ -535,7 +535,7 @@ int AircraftClass::Mission_Unload()
 		if (IsTether) { // +0x418
 			break;
 		}
-		if (Passengers.NumPassengers == 0) { // +0x118
+		if (Passengers.FirstPassenger == nullptr) { // +0x118 (the list, not the count)
 			EnterIdleMode(false, true); // slot 289
 			break;
 		}
@@ -545,16 +545,8 @@ int AircraftClass::Mission_Unload()
 			Mark(MarkType::Down);
 			break;
 		}
-		FootClass * const passenger = Passengers.RemoveFirstPassenger(); // 0x473430, unchecked
-		if constexpr (Fixes::Enabled) {
-			// FIX AircraftUnloadNoPassenger: with a count but no list (never
-			// in the game) the executable hands the null to KickOutUnit and
-			// reads and writes through it (a fault); this does nothing more
-			// this time.
-			if (passenger == nullptr) {
-				break;
-			}
-		}
+		// Never null: the list was found above.
+		FootClass * const passenger = Passengers.RemoveFirstPassenger(); // 0x473430
 		CellStruct cell;
 		MapClass::Instance.RemoveContentAt(GetMapCoords(&cell), this); // slot 110; 0x5687F0
 		CellStruct const none{InitialValues::g_889e68, InitialValues::g_889e6a}; // 0x889E68
@@ -575,7 +567,7 @@ int AircraftClass::Mission_Unload()
 				Team->AddMember(passenger, false); // 0x6EA500
 			}
 		}
-		if (Passengers.NumPassengers == 0) {
+		if (Passengers.FirstPassenger == nullptr) { // +0x118
 			EnterIdleMode(false, true);
 		}
 		break;
