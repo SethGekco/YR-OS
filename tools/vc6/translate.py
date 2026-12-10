@@ -83,8 +83,21 @@ template<class T> inline T const & vc6_min(T const & a, T const & b) { return b 
 template<class T> inline T const & vc6_max(T const & a, T const & b) { return a < b ? b : a; }
 template<class T> inline T vc6_clamp(T const & v, T const & lo, T const & hi) { return v < lo ? lo : hi < v ? hi : v; }
 template<class T> inline void vc6_swap(T & a, T & b) { T t = a; a = b; b = t; }
+// the imports SYSTEM_IMPORTS's shims stand for (as VC6's winbase.h has them)
+extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long *);
+extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long *);
 #endif
 '''
+
+
+# A platform shim that stands for one of the executable's imports: its calls
+# become the import's (declared in the PRELUDE), its own definition is left
+# out.
+SYSTEM_IMPORTS = {
+    'Platform_InterlockedIncrement': 'InterlockedIncrement',
+    'Platform_InterlockedDecrement': 'InterlockedDecrement',
+}
+SYSTEM_RE = re.compile(r'\b(%s)\b' % '|'.join(SYSTEM_IMPORTS))
 
 
 class Untranslatable(Exception):
@@ -199,6 +212,7 @@ class Rewriter:
                    lambda mm: repr(float.fromhex(mm.group(0).rstrip('fFlL'))) + ('f' if mm.group(0)[-1] in 'fF' else ''), s)
         s = template_closes(s)
         s = re.sub(r'=\s*\{\s*\}', '= {0}', s)
+        s = SYSTEM_RE.sub(lambda mm: SYSTEM_IMPORTS[mm.group(1)], s)
         if self.scoped_re:
             s = self.scoped_re.sub(r'\1_\2', s)
         if self.typed_re:
@@ -455,6 +469,8 @@ class FileTranslator:
                 if decl:
                     self.emit(decl, u)
             return
+        if u.kind == 'function' and SYSTEM_RE.search(strip_comments(text).split('{')[0]):
+            return  # a shim of SYSTEM_IMPORTS: the import is declared instead
         try:
             if u.kind == 'enum':
                 self.emit(translate_enum(text, self.rw), u)
