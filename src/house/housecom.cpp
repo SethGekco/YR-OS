@@ -105,7 +105,7 @@ bool HouseClass::Is_Power_Satisfied() const
 }
 
 // gamemd 0x5024F0 HouseClass::EnumConnectionPoints(IEnumConnectionPoints **)
-long HouseClass::EnumConnectionPoints(IEnumConnectionPoints ** out) const
+long OPENYR_SYSTEM_CALL HouseClass::EnumConnectionPoints(IEnumConnectionPoints ** out) const
 {
 	if (out == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -122,7 +122,7 @@ long HouseClass::EnumConnectionPoints(IEnumConnectionPoints ** out) const
 }
 
 // gamemd 0x502550 HouseClass::FindConnectionPoint(REFIID, IConnectionPoint **)
-long HouseClass::FindConnectionPoint(ClassID const & interfaceId, IConnectionPoint ** out) const
+long OPENYR_SYSTEM_CALL HouseClass::FindConnectionPoint(ClassID const & interfaceId, IConnectionPoint ** out) const
 {
 	if (out == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "platform/systemcall.h"
 #include "platform/window.h"
 
 #include <cstring>
@@ -91,13 +92,15 @@ protected:
 // +0x0C), which names the event interface it connects. The game's own is
 // ConnectionPointClass (house/connectionpointclass.h), which declares the
 // interface's other four slots; a house makes one (HouseClass::
-// WaypointPath holds them).
+// WaypointPath holds them). Like every COM method in the executable, each
+// slot of these interfaces is __stdcall, `this` on the stack
+// (OPENYR_SYSTEM_CALL).
 struct IConnectionPoint
 {
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
-	virtual unsigned long AddRef() = 0;                                       // +0x04
-	virtual unsigned long Release() = 0;                                      // +0x08
-	virtual long GetConnectionInterface(ClassID * interfaceId) = 0;          // +0x0C
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                       // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                      // +0x08
+	virtual long OPENYR_SYSTEM_CALL GetConnectionInterface(ClassID * interfaceId) = 0;          // +0x0C
 
 protected:
 	~IConnectionPoint() = default;
@@ -112,13 +115,13 @@ struct ConnectionData;
 // EnumConnectionsClass (house/connectionpointclass.h).
 struct IEnumConnections
 {
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0;                    // +0x00
-	virtual unsigned long AddRef() = 0;                                                          // +0x04
-	virtual unsigned long Release() = 0;                                                         // +0x08
-	virtual long Next(unsigned long count, ConnectionData * connections, unsigned long * fetched) = 0; // +0x0C
-	virtual long Skip(unsigned long count) = 0;                                                  // +0x10
-	virtual long Reset() = 0;                                                                    // +0x14
-	virtual long Clone(IEnumConnections ** out) = 0;                                             // +0x18
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0;                    // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                                          // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                                         // +0x08
+	virtual long OPENYR_SYSTEM_CALL Next(unsigned long count, ConnectionData * connections, unsigned long * fetched) = 0; // +0x0C
+	virtual long OPENYR_SYSTEM_CALL Skip(unsigned long count) = 0;                                                  // +0x10
+	virtual long OPENYR_SYSTEM_CALL Reset() = 0;                                                                    // +0x14
+	virtual long OPENYR_SYSTEM_CALL Clone(IEnumConnections ** out) = 0;                                             // +0x18
 
 protected:
 	~IEnumConnections() = default;
@@ -130,13 +133,13 @@ protected:
 // EnumConnectionPointsClass (house/enumconnectionpointsclass.h).
 struct IEnumConnectionPoints
 {
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0;                       // +0x00
-	virtual unsigned long AddRef() = 0;                                                             // +0x04
-	virtual unsigned long Release() = 0;                                                            // +0x08
-	virtual long Next(unsigned long count, IConnectionPoint ** points, unsigned long * fetched) = 0; // +0x0C
-	virtual long Skip(unsigned long count) = 0;                                                     // +0x10
-	virtual long Reset() = 0;                                                                       // +0x14
-	virtual long Clone(IEnumConnectionPoints ** out) = 0;                                           // +0x18
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0;                       // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                                             // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                                            // +0x08
+	virtual long OPENYR_SYSTEM_CALL Next(unsigned long count, IConnectionPoint ** points, unsigned long * fetched) = 0; // +0x0C
+	virtual long OPENYR_SYSTEM_CALL Skip(unsigned long count) = 0;                                                     // +0x10
+	virtual long OPENYR_SYSTEM_CALL Reset() = 0;                                                                       // +0x14
+	virtual long OPENYR_SYSTEM_CALL Clone(IEnumConnectionPoints ** out) = 0;                                           // +0x18
 
 protected:
 	~IEnumConnectionPoints() = default;

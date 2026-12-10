@@ -45,7 +45,7 @@ ConnectionPointClass::~ConnectionPointClass()
 }
 
 // gamemd 0x4A04B0 ConnectionPointClass::QueryInterface(IID const &, void **)
-long ConnectionPointClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL ConnectionPointClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	if (out == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -63,14 +63,14 @@ long ConnectionPointClass::QueryInterface(ClassID const & interfaceId, void ** o
 }
 
 // gamemd 0x4A0520 ConnectionPointClass::AddRef()
-unsigned long ConnectionPointClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL ConnectionPointClass::AddRef()
 {
 	++LocomotionClass::LocomotorCount; // 0xABCD3C
 	return static_cast<unsigned long>(++RefCount); // InterlockedIncrement, +0x14
 }
 
 // gamemd 0x4A0540 ConnectionPointClass::Release()
-unsigned long ConnectionPointClass::Release()
+unsigned long OPENYR_SYSTEM_CALL ConnectionPointClass::Release()
 {
 	--LocomotionClass::LocomotorCount; // 0xABCD3C
 	long const left = --RefCount;     // InterlockedDecrement, +0x14
@@ -81,7 +81,7 @@ unsigned long ConnectionPointClass::Release()
 }
 
 // gamemd 0x4A05D0 ConnectionPointClass::GetConnectionInterface(IID *)
-long ConnectionPointClass::GetConnectionInterface(ClassID * interfaceId)
+long OPENYR_SYSTEM_CALL ConnectionPointClass::GetConnectionInterface(ClassID * interfaceId)
 {
 	if (interfaceId == nullptr) {
 		return static_cast<long>(0x80004003u);
@@ -91,13 +91,13 @@ long ConnectionPointClass::GetConnectionInterface(ClassID * interfaceId)
 }
 
 // gamemd 0x4A0610 ConnectionPointClass::GetConnectionPointContainer(IConnectionPointContainer **)
-long ConnectionPointClass::GetConnectionPointContainer(void ** out)
+long OPENYR_SYSTEM_CALL ConnectionPointClass::GetConnectionPointContainer(void ** out)
 {
 	return Container->QueryInterface(ConnectionPointContainerId, out); // +0x18, slot 0
 }
 
 // gamemd 0x4A0630 ConnectionPointClass::Advise(IUnknown *, unsigned long *)
-long ConnectionPointClass::Advise(AbstractClass * sink, unsigned long * cookie)
+long OPENYR_SYSTEM_CALL ConnectionPointClass::Advise(AbstractClass * sink, unsigned long * cookie)
 {
 	if (sink == nullptr || cookie == nullptr) {
 		return static_cast<long>(0x80004003u);
@@ -121,7 +121,7 @@ long ConnectionPointClass::Advise(AbstractClass * sink, unsigned long * cookie)
 }
 
 // gamemd 0x4A0700 ConnectionPointClass::Unadvise(unsigned long)
-long ConnectionPointClass::Unadvise(unsigned long cookie)
+long OPENYR_SYSTEM_CALL ConnectionPointClass::Unadvise(unsigned long cookie)
 {
 	for (int i = 0; i < Sinks.Count; ++i) { // +0x2C
 		if (Sinks.Items[i].Cookie == cookie) { // +0x20
@@ -133,7 +133,7 @@ long ConnectionPointClass::Unadvise(unsigned long cookie)
 }
 
 // gamemd 0x4A0760 ConnectionPointClass::EnumConnections(IEnumConnections **)
-long ConnectionPointClass::EnumConnections(IEnumConnections ** out)
+long OPENYR_SYSTEM_CALL ConnectionPointClass::EnumConnections(IEnumConnections ** out)
 {
 	if (out == nullptr) {
 		return static_cast<long>(0x80004003u);
@@ -187,7 +187,7 @@ EnumConnectionsClass::~EnumConnectionsClass()
 }
 
 // gamemd 0x49FF80 EnumConnectionsClass::QueryInterface(IID const &, void **)
-long EnumConnectionsClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL EnumConnectionsClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	if (out == nullptr) {
 		return static_cast<long>(0x80004003u);
@@ -207,14 +207,14 @@ long EnumConnectionsClass::QueryInterface(ClassID const & interfaceId, void ** o
 }
 
 // gamemd 0x49FFF0 EnumConnectionsClass::AddRef()
-unsigned long EnumConnectionsClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL EnumConnectionsClass::AddRef()
 {
 	++LocomotionClass::LocomotorCount; // 0xABCD3C
 	return static_cast<unsigned long>(++RefCount); // InterlockedIncrement, +0x20
 }
 
 // gamemd 0x4A0010 EnumConnectionsClass::Release()
-unsigned long EnumConnectionsClass::Release()
+unsigned long OPENYR_SYSTEM_CALL EnumConnectionsClass::Release()
 {
 	--LocomotionClass::LocomotorCount; // 0xABCD3C
 	long const left = --RefCount;     // InterlockedDecrement, +0x20
@@ -225,7 +225,7 @@ unsigned long EnumConnectionsClass::Release()
 }
 
 // gamemd 0x4A00B0 EnumConnectionsClass::Next(unsigned long, CONNECTDATA *, unsigned long *)
-long EnumConnectionsClass::Next(unsigned long count, ConnectionData * connections, unsigned long * fetched)
+long OPENYR_SYSTEM_CALL EnumConnectionsClass::Next(unsigned long count, ConnectionData * connections, unsigned long * fetched)
 {
 	if (connections == nullptr) {
 		return static_cast<long>(0x80004003u);
@@ -251,21 +251,21 @@ long EnumConnectionsClass::Next(unsigned long count, ConnectionData * connection
 }
 
 // gamemd 0x4A0160 EnumConnectionsClass::Skip(unsigned long)
-long EnumConnectionsClass::Skip(unsigned long count)
+long OPENYR_SYSTEM_CALL EnumConnectionsClass::Skip(unsigned long count)
 {
 	Index += static_cast<int>(count);
 	return 0;
 }
 
 // gamemd 0x4A0180 EnumConnectionsClass::Reset()
-long EnumConnectionsClass::Reset()
+long OPENYR_SYSTEM_CALL EnumConnectionsClass::Reset()
 {
 	Index = 0;
 	return 0;
 }
 
 // gamemd 0x4A0190 EnumConnectionsClass::Clone(IEnumConnections **)
-long EnumConnectionsClass::Clone(IEnumConnections ** out)
+long OPENYR_SYSTEM_CALL EnumConnectionsClass::Clone(IEnumConnections ** out)
 {
 	if (out == nullptr) {
 		return static_cast<long>(0x80004003u);

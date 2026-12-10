@@ -50,7 +50,7 @@ EnumConnectionPointsClass::~EnumConnectionPointsClass()
 }
 
 // gamemd 0x4A0920 EnumConnectionPointsClass::QueryInterface(IID const &, void **)
-long EnumConnectionPointsClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL EnumConnectionPointsClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	if (out == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -68,14 +68,14 @@ long EnumConnectionPointsClass::QueryInterface(ClassID const & interfaceId, void
 }
 
 // gamemd 0x4A0990 EnumConnectionPointsClass::AddRef()
-unsigned long EnumConnectionPointsClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL EnumConnectionPointsClass::AddRef()
 {
 	++LocomotionClass::LocomotorCount; // 0xABCD3C
 	return static_cast<unsigned long>(++RefCount); // InterlockedIncrement
 }
 
 // gamemd 0x4A09B0 EnumConnectionPointsClass::Release()
-unsigned long EnumConnectionPointsClass::Release()
+unsigned long OPENYR_SYSTEM_CALL EnumConnectionPointsClass::Release()
 {
 	--LocomotionClass::LocomotorCount; // 0xABCD3C
 	long const left = --RefCount;     // InterlockedDecrement
@@ -86,7 +86,7 @@ unsigned long EnumConnectionPointsClass::Release()
 }
 
 // gamemd 0x4A0A50 EnumConnectionPointsClass::Next(unsigned long, IConnectionPoint **, unsigned long *)
-long EnumConnectionPointsClass::Next(unsigned long count, IConnectionPoint ** points, unsigned long * fetched)
+long OPENYR_SYSTEM_CALL EnumConnectionPointsClass::Next(unsigned long count, IConnectionPoint ** points, unsigned long * fetched)
 {
 	if (points == nullptr) {
 		return static_cast<long>(0x80004003u);
@@ -112,21 +112,21 @@ long EnumConnectionPointsClass::Next(unsigned long count, IConnectionPoint ** po
 }
 
 // gamemd 0x4A0AF0 EnumConnectionPointsClass::Skip(unsigned long)
-long EnumConnectionPointsClass::Skip(unsigned long count)
+long OPENYR_SYSTEM_CALL EnumConnectionPointsClass::Skip(unsigned long count)
 {
 	Index += static_cast<int>(count);
 	return 0;
 }
 
 // gamemd 0x4A0B10 EnumConnectionPointsClass::Reset()
-long EnumConnectionPointsClass::Reset()
+long OPENYR_SYSTEM_CALL EnumConnectionPointsClass::Reset()
 {
 	Index = 0;
 	return 0;
 }
 
 // gamemd 0x4A0B20 EnumConnectionPointsClass::Clone(IEnumConnectionPoints **)
-long EnumConnectionPointsClass::Clone(IEnumConnectionPoints ** out)
+long OPENYR_SYSTEM_CALL EnumConnectionPointsClass::Clone(IEnumConnectionPoints ** out)
 {
 	if (out == nullptr) {
 		return static_cast<long>(0x80004003u);

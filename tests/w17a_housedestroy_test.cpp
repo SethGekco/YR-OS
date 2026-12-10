@@ -87,19 +87,19 @@ struct OutsideAI : IAIHouse
 // A connection point holding `References` references.
 struct Point : IConnectionPoint
 {
-	long QueryInterface(ClassID const &, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void ** out) override
 	{
 		*out = nullptr;
 		return static_cast<long>(0x80004002u);
 	}
-	unsigned long AddRef() override { return ++References; }
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return ++References; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		Order += 'c';
 		++Releases;
 		return References > 0 ? --References : 0;
 	}
-	long GetConnectionInterface(ClassID *) override { return 0; }
+	long OPENYR_SYSTEM_CALL GetConnectionInterface(ClassID *) override { return 0; }
 	unsigned long References = 1;
 	int Releases = 0;
 };

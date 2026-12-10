@@ -29,26 +29,26 @@ public:
 	// IConnectionPoint {B196B286-...} (0x7F7CC0) and IUnknown (0x7F7C90),
 	// 0; otherwise `*out` null and 0x80004002 (E_NOINTERFACE). 0x80004003
 	// (E_POINTER) without `out`.
-	long QueryInterface(ClassID const & interfaceId, void ** out) override;
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override;
 
 	// Slot 1: the game's count of COM objects (LocomotionClass::
 	// LocomotorCount, 0xABCD3C) and RefCount go up (InterlockedIncrement);
 	// answers the new RefCount.
-	unsigned long AddRef() override;
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override;
 
 	// Slot 2: both counts go down; at no references left the container is
 	// released (its slot 2), the sink list cleared (its slot 3) and freed,
 	// and the object deleted. Quirk kept: the sinks themselves are not
 	// released. Answers the RefCount left.
-	unsigned long Release() override;
+	unsigned long OPENYR_SYSTEM_CALL Release() override;
 
 	// Slot 3: the interface id the point was made for; 0, or 0x80004003
 	// (E_POINTER) without `interfaceId`.
-	long GetConnectionInterface(ClassID * interfaceId) override;
+	long OPENYR_SYSTEM_CALL GetConnectionInterface(ClassID * interfaceId) override;
 
 	// Slot 4: what the container answers when asked for
 	// IConnectionPointContainer ({B196B284-...}, 0x7F7CD0) into `out`.
-	virtual long GetConnectionPointContainer(void ** out);
+	virtual long OPENYR_SYSTEM_CALL GetConnectionPointContainer(void ** out);
 
 	// Slot 5: a cookie drawn first (ScenarioClass::NextUniqueID; 0 without
 	// a scenario, as AbstractClass::Create_ID), then the sink asked for
@@ -57,19 +57,19 @@ public:
 	// out, 0. A list that cannot take it answers 0x80040201
 	// (CONNECT_E_ADVISELIMIT); quirk kept: the interface's reference is
 	// then kept. 0x80004003 (E_POINTER) without `sink` or `cookie`.
-	virtual long Advise(AbstractClass * sink, unsigned long * cookie);
+	virtual long OPENYR_SYSTEM_CALL Advise(AbstractClass * sink, unsigned long * cookie);
 
 	// Slot 6: the first sink advised under `cookie` taken out of the list,
 	// 0; 0x80040200 (CONNECT_E_NOCONNECTION) when none was. Quirk kept: the
 	// sink is not released.
-	virtual long Unadvise(unsigned long cookie);
+	virtual long OPENYR_SYSTEM_CALL Unadvise(unsigned long cookie);
 
 	// Slot 7: a new enumerator of the sinks (operator new(0x24), its
 	// constructor in line: a copy of the list, each sink given a
 	// reference, at its start), asked for IEnumConnections into `out`
 	// (which gives it its reference); 0x80004003 (E_POINTER) without `out`,
 	// 0x8007000E (E_OUTOFMEMORY) without memory.
-	virtual long EnumConnections(IEnumConnections ** out);
+	virtual long OPENYR_SYSTEM_CALL EnumConnections(IEnumConnections ** out);
 
 	ClassID InterfaceId;                        // +0x04 (?) the interface the point connects
 	long RefCount = 0;                          // +0x14 (?)
@@ -95,16 +95,16 @@ public:
 	// through the vtable) for IUnknown (0x7F7C90) and IEnumConnections
 	// {B196B287-...} (0x7F7CB0), 0; otherwise 0x80004002 (E_NOINTERFACE).
 	// 0x80004003 (E_POINTER) without `out`.
-	long QueryInterface(ClassID const & interfaceId, void ** out) override;
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override;
 
 	// Slot 1: the game's count of COM objects (0xABCD3C) and RefCount go
 	// up; answers the new RefCount.
-	unsigned long AddRef() override;
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override;
 
 	// Slot 2: both counts go down; at no references left every sink is
 	// released (slot 2 of each), the list cleared (its slot 3) and freed,
 	// and the object deleted. Answers the RefCount left.
-	unsigned long Release() override;
+	unsigned long OPENYR_SYSTEM_CALL Release() override;
 
 	// Slot 3: up to `count` records from the position on into
 	// `connections`, each sink given a reference, moving the position;
@@ -113,19 +113,19 @@ public:
 	// `fetched` when `count` is 2 or more. Quirk kept: 0 (S_OK) when any
 	// record was given, else 0x80004005 (E_FAIL), not S_FALSE, also when
 	// fewer than `count` were.
-	long Next(unsigned long count, ConnectionData * connections, unsigned long * fetched) override;
+	long OPENYR_SYSTEM_CALL Next(unsigned long count, ConnectionData * connections, unsigned long * fetched) override;
 
 	// Slot 4: the position moves on by `count`, unchecked; 0.
-	long Skip(unsigned long count) override;
+	long OPENYR_SYSTEM_CALL Skip(unsigned long count) override;
 
 	// Slot 5: the position back to 0; 0.
-	long Reset() override;
+	long OPENYR_SYSTEM_CALL Reset() override;
 
 	// Slot 6: a new enumerator (operator new(0x24), in line) with this
 	// one's position and a copy of its sinks (each given a reference),
 	// handed out with one reference, 0; 0x80004003 (E_POINTER) without
 	// `out`, 0x8007000E (E_OUTOFMEMORY) without memory.
-	long Clone(IEnumConnections ** out) override;
+	long OPENYR_SYSTEM_CALL Clone(IEnumConnections ** out) override;
 
 	DynamicVectorClass<ConnectionData> Sinks; // +0x04 (?) the copy
 	int Index = 0;                            // +0x1C (?) the position of the next record

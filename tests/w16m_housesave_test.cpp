@@ -353,22 +353,22 @@ int CountedSuper::Deleted = 0;
 // A connection point: references counted, the interface it names.
 struct Point : IConnectionPoint
 {
-	long QueryInterface(ClassID const &, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void ** out) override
 	{
 		*out = nullptr;
 		return static_cast<long>(0x80004002u);
 	}
-	unsigned long AddRef() override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override
 	{
 		++AddRefs;
 		return ++References;
 	}
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		++Releases;
 		return References > 0 ? --References : 0;
 	}
-	long GetConnectionInterface(ClassID * id) override
+	long OPENYR_SYSTEM_CALL GetConnectionInterface(ClassID * id) override
 	{
 		++Asked;
 		if (Writes) {

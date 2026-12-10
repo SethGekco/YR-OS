@@ -1399,13 +1399,13 @@ public:
 	// bytes), handed out with one more reference (slot 1), answering 0;
 	// 0x80040202 (CONNECT_E_NOCONNECTION) when none does, E_POINTER
 	// without `out`. `*out` is cleared first.
-	long FindConnectionPoint(ClassID const & interfaceId, IConnectionPoint ** out) const;
+	long OPENYR_SYSTEM_CALL FindConnectionPoint(ClassID const & interfaceId, IConnectionPoint ** out) const;
 
 	// IConnectionPointContainer::EnumConnectionPoints (slot 3 of the
 	// interface at +0x2C): a new EnumConnectionPointsClass over
 	// WaypointPath, handed out with one reference (slot 1), answering 0;
 	// E_POINTER without `out`, 0x8007000E (E_OUTOFMEMORY) without memory.
-	long EnumConnectionPoints(IEnumConnectionPoints ** out) const;
+	long OPENYR_SYSTEM_CALL EnumConnectionPoints(IEnumConnectionPoints ** out) const;
 
 	// IHouse::Available_Storage (slot 7 of the interface at +0x24): the
 	// ore capacity left: TotalStorage less the ore held (truncated).

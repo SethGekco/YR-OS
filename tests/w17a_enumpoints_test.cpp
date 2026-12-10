@@ -33,14 +33,14 @@ void Check(char const * what, bool ok)
 
 struct Point : IConnectionPoint
 {
-	long QueryInterface(ClassID const &, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void ** out) override
 	{
 		*out = nullptr;
 		return static_cast<long>(0x80004002u);
 	}
-	unsigned long AddRef() override { return static_cast<unsigned long>(++References); }
-	unsigned long Release() override { return static_cast<unsigned long>(--References); }
-	long GetConnectionInterface(ClassID *) override { return 0; }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return static_cast<unsigned long>(++References); }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return static_cast<unsigned long>(--References); }
+	long OPENYR_SYSTEM_CALL GetConnectionInterface(ClassID *) override { return 0; }
 	int References = 1;
 };
 
