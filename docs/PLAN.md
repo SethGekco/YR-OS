@@ -5424,26 +5424,40 @@ VectorClass instantiations, TClassFactory<TacticalClass>, RefCounted,
 RefCountPtr; the unmarked destructors of SHAPipe, Base64Pipe and
 Base64Straw; strncpy; EmptyNarrow and EmptyWide), 795 differ.
 bullet, disklaser and radbeam: 69 match, 49 differ. `/Ob2` in place of
-`/O2`'s `/Ob1` changes nothing (one function gained, one lost), so
-gamemd's options stand as found.
+`/O2`'s `/Ob1` changes nothing (one function gained, one lost).
+
+gamemd was built without `/GX`: only 15 of its functions install an
+`fs:[0]` exception frame (a cluster at 0x6BB000-0x6BE000 and the CRT),
+and with `/GX` VC6 will not inline a derived destructor into its scalar
+deleting destructor, which gamemd does (0x42DB60). The matcher's options
+are `/O2 /Gr /GR` (`run --options` tries others). That alone took
+src/runtime from 444 matches to 565.
 
 What the differences say so far (sources for later waves, not the tool):
 
-- VectorClass<T> and DynamicVectorClass<T> are most of it (349 rows).
-  SetCapacity allocates with `new T[n]` and constructs the elements in
-  gamemd, raw memory in ours; GetItemIndex divides unsigned (`shr`, so
-  the original subtracted addresses as unsigned numbers), ours signed;
-  ~VectorClass is inline in gamemd (the deleting destructors carry its
-  body) and out of line in ours; AddItem differs after SetCapacity.
-  Fixing those few members matches about 230 functions at once.
+- VectorClass<T> and DynamicVectorClass<T> were most of it (349 rows).
+  Fixed the same day (src/runtime/vectorclass.h, each shape checked
+  with VC6 first): storage is `new T[n]` / `delete[]`; ~VectorClass,
+  VectorClass::SetCapacity and operator= are inline (the deleting
+  destructors, DynamicVectorClass::SetCapacity and the copy constructors
+  carry their bodies); GetItemIndex divides the unsigned byte distance;
+  `if (capacity != 0)` and `if (Capacity == other.Capacity)` put the
+  taken branch first; AddItem counts up before it stores; RemoveItem
+  tests `index < Count` around the loop; DynamicVectorClass has one
+  constructor with default arguments and assigns its members in the
+  body. src/runtime now matches 692 functions (from 444). Left: element
+  types with constructors or destructors (WaypointClass's array cookie
+  needs placement `new (items) T[n]` for a caller's block and a
+  destructor on the element), DistributionObject, ConnectionData,
+  Vector2D<short>, and the Delete_* helpers.
 - Some EmptyStubs end in `ret 8`: the original took two stack arguments
   (`__stdcall` or a member), ours are `__fastcall` free functions.
 - CRCEngine and other functions converted from pseudocode compile to a
   different shape, as expected.
 
 Next: translate the remaining folders (the whole tree is 1,077 sources,
-about an hour at four jobs, after 01:00), then fix the vector templates'
-shape and let the matcher confirm each change.
+about an hour at four jobs, after 01:00; build-vc6-night queues it), then
+the element types above and the next most common shapes.
 
 ## Decisions of wave 33 (2026-12-07)
 
