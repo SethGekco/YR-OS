@@ -203,6 +203,9 @@ class Rewriter:
     def code(self, s):
         """Rewrites inside a run of code (no comments, no literals)."""
         s = re.sub(r'\bnullptr\b', '0', s)
+        # VC6 takes near and far as (obsolete) keywords, so a name `near`
+        # is renamed
+        s = re.sub(r'\b(near|far)\b', r'\1_', s)
         # VC6's operator new answers null when out of memory, as the game's
         s = re.sub(r'\bnew\s*\(\s*std\s*::\s*nothrow\s*\)\s*', 'new ', s)
         s = re.sub(r'\bGameNew\s*<\s*((?:[^<>]|<[^<>]*>)+?)\s*>\s*\(', r'new \1(', s)
