@@ -18,7 +18,9 @@ WideChar const EmptyWide[1] = {0};
 // The C runtime's wide string functions (wcslen 0x7CA405, wcscpy 0x7CA489,
 // wcscat 0x7CA45F, wcscmp 0x7CA5D3, wcschr 0x7CA8C6, wcsncpy 0x7CA422 in
 // ledger/library.tsv) on the game's 16-bit characters; replacements, not
-// game functions.
+// game functions. Each is marked `// crt NAME` for tools/vc6/translate.py,
+// which calls the runtime's in the VC6 copy.
+// crt wcslen
 std::size_t WideLength(WideChar const * text)
 {
 	std::size_t n = 0;
@@ -28,6 +30,7 @@ std::size_t WideLength(WideChar const * text)
 	return n;
 }
 
+// crt wcscpy
 WideChar * WideCopy(WideChar * dest, WideChar const * source)
 {
 	WideChar * out = dest;
@@ -36,12 +39,14 @@ WideChar * WideCopy(WideChar * dest, WideChar const * source)
 	return dest;
 }
 
+// crt wcscat
 WideChar * WideConcat(WideChar * dest, WideChar const * source)
 {
 	WideCopy(dest + WideLength(dest), source);
 	return dest;
 }
 
+// crt wcscmp
 int WideCompare(WideChar const * a, WideChar const * b)
 {
 	while (*a == *b) {
@@ -54,6 +59,7 @@ int WideCompare(WideChar const * a, WideChar const * b)
 	return *a < *b ? -1 : 1;
 }
 
+// crt wcschr
 WideChar const * WideFind(WideChar const * text, WideChar ch)
 {
 	for (;; ++text) {
@@ -67,6 +73,7 @@ WideChar const * WideFind(WideChar const * text, WideChar ch)
 }
 
 // wcsncpy: up to `count` characters, zero-padded.
+// crt wcsncpy
 void WideCopyN(WideChar * dest, WideChar const * source, std::size_t count)
 {
 	std::size_t i = 0;
@@ -2108,6 +2115,7 @@ namespace {
 
 // wcscspn (0x7CD7CE): the length of the run of `text` with no character
 // of `characters`.
+// crt wcscspn
 std::size_t WideSpanExcluding(WideChar const * text, WideChar const * characters)
 {
 	std::size_t n = 0;
