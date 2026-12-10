@@ -15,6 +15,7 @@
 
 #include "mapseed/mapseedclass.h"
 #include "runtime/fpu.h"
+#include "runtime/uppervectors.h" // UndoInfoStruct: CornerUndo.Clear deletes its items
 #include "runtime/vectorclass.h"
 
 #include <cstdio>
