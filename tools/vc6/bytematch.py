@@ -50,7 +50,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 EXE = os.path.join(ROOT, 're', 'gamemd-spawn.exe')
 VC6 = os.path.join(ROOT, 'tools', 'vc6', 'run.sh')
 TRANSLATE = os.path.join(ROOT, 'tools', 'vc6', 'translate.py')
-OPTIONS = ['/nologo', '/c', '/O2', '/Gr', '/Gy', '/GR', '/GX', '/I.', '/FIvc6prelude.h']
+# gamemd's code generation (the --options default); /Gy and the rest are the
+# matcher's own. No /GX: of gamemd's functions only 15 set up an exception
+# frame (fs:[0]), a cluster at 0x6BB000-0x6BE000 and the C runtime's, where
+# /GX gives one to every function with a local that has a destructor; and
+# without it VC6 inlines a derived class's destructor into its deleting
+# destructor, as gamemd's vectors show (0x42DB60).
+CODEGEN = '/O2 /Gr /GR'
+OPTIONS = ['/nologo', '/c', '/Gy', '/I.', '/FIvc6prelude.h'] + CODEGEN.split()
 
 REL32, DIR32 = 0x14, 0x06
 
@@ -357,7 +364,8 @@ class Index:
         if not found:
             return None
         want = self.params(params)
-        for test in (lambda p, c: True, lambda p, c: p == want and c == const, lambda p, c: p == want,
+        for test in (lambda p, c: len(split_params(p)) == len(split_params(want)), lambda p, c: p == want and c == const,
+                     lambda p, c: p == want,
                      lambda p, c: len(split_params(p)) == len(split_params(want)) and c == const):
             hits = {a for a, p, c in found if test(p, c)}
             # one signature (its copies included) is the answer
@@ -551,6 +559,8 @@ def unit_line(lines, rel, out_line):
 
 
 def run(args):
+    global OPTIONS
+    OPTIONS = [o for o in OPTIONS if o not in CODEGEN.split()] + args.options.split()
     out = os.path.abspath(args.out)
     os.makedirs(out, exist_ok=True)
     drops_path = os.path.join(out, 'drops.tsv')
@@ -688,6 +698,7 @@ def main():
     r = sub.add_parser('run')
     r.add_argument('paths', nargs='*')
     r.add_argument('--jobs', type=int, default=4)
+    r.add_argument('--options', default=CODEGEN, help='code generation options (default: %(default)s)')
     r.add_argument('--rounds', type=int, default=8)
     r.add_argument('--out', default=os.path.join(ROOT, 'build-vc6'))
     c = sub.add_parser('compare')
