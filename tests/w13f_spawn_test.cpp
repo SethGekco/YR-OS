@@ -435,14 +435,14 @@ void TestFactory()
 // A stream whose reads and writes fail after a count.
 struct Stream : ByteStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		if (FailRead-- == 0) {
 			return static_cast<long>(0x80004005u);
 		}
 		return ByteStream::Read(buffer, count, read);
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		if (FailWrite-- == 0) {
 			return static_cast<long>(0x80004005u);

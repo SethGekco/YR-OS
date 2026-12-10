@@ -82,7 +82,7 @@ long const Fail = static_cast<long>(static_cast<int>(0x80004005u));
 // calls that may still succeed.
 struct Tape final : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		if (ReadsLeft == 0 || Position + count > Data.size()) {
 			return Fail;
@@ -99,7 +99,7 @@ struct Tape final : IStream
 		}
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		++Writes;
 		if (WritesLeft == 0) {

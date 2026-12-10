@@ -256,7 +256,7 @@ void TestLoad()
 		// A failed read answers the failure, nothing more.
 		struct Failing : ByteStream
 		{
-			long Read(void *, unsigned long, unsigned long *) override { return static_cast<long>(0x80004005u); }
+			long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override { return static_cast<long>(0x80004005u); }
 		} failing;
 		Check("load: a failed read answered", static_cast<int>(bullet.Load(&failing)) < 0
 			&& SwizzleManagerClass::Instance.Swizzles_Old.Count == 0

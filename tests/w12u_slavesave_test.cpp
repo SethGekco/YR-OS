@@ -24,7 +24,7 @@ namespace {
 
 struct Stream : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		if (FailRead == 0) {
 			return static_cast<long>(0x80004005u);
@@ -41,7 +41,7 @@ struct Stream : IStream
 		}
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long *) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long *) override
 	{
 		if (FailWrite == 0) {
 			return static_cast<long>(0x80004005u);

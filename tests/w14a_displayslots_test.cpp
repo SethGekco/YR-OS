@@ -35,7 +35,7 @@ long const E_FAIL_ = static_cast<long>(0x80004005u);
 // counted from 1) fails with E_FAIL and moves nothing.
 struct MemStream : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		if (++Calls == FailAt) {
 			return E_FAIL_;
@@ -51,7 +51,7 @@ struct MemStream : IStream
 		}
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		if (++Calls == FailAt) {
 			return E_FAIL_;

@@ -71,7 +71,7 @@ void Check(char const * what, bool ok)
 class Tape : public IStream
 {
 public:
-	long Read(void * buffer, unsigned long count, unsigned long * done) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * done) override
 	{
 		ReadSizes.push_back(count);
 		if (static_cast<int>(ReadSizes.size()) == FailRead) {
@@ -84,7 +84,7 @@ public:
 		DoneGiven = done != nullptr;
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * done) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * done) override
 	{
 		WriteSizes.push_back(count);
 		if (static_cast<int>(WriteSizes.size()) == FailWrite) {

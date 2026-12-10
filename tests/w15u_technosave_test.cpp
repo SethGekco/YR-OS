@@ -42,7 +42,7 @@ W10a::World * world = nullptr;
 
 struct Tape : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		std::size_t const left = Bytes.size() - Position;
 		std::size_t const take = count < left ? count : left;
@@ -55,7 +55,7 @@ struct Tape : IStream
 		}
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		if (FailWrites) {
 			return static_cast<long>(0x80004005u);

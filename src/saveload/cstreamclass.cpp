@@ -91,7 +91,7 @@ CStreamClass::~CStreamClass()
 
 // gamemd 0x4A2990 CStreamClass::QueryInterface(REFIID, void **)
 // gamemd 0x4A3220 CStreamClass::QueryInterface(REFIID, void **) (the ILinkStream thunk: the stacked pointer less 4, then 0x4A2990)
-long CStreamClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL CStreamClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	if (out == nullptr) {
 		return Pointer;
@@ -115,7 +115,7 @@ long CStreamClass::QueryInterface(ClassID const & interfaceId, void ** out)
 
 // gamemd 0x4A2930 CStreamClass::AddRef()
 // gamemd 0x4A3230 CStreamClass::AddRef() (the ILinkStream thunk into 0x4A2930)
-unsigned long CStreamClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL CStreamClass::AddRef()
 {
 	++LocomotionClass::LocomotorCount; // 0xABCD3C
 	return static_cast<unsigned long>(++RefCount); // InterlockedIncrement (0x7E11C8); one thread here
@@ -123,7 +123,7 @@ unsigned long CStreamClass::AddRef()
 
 // gamemd 0x4A2950 CStreamClass::Release()
 // gamemd 0x4A3240 CStreamClass::Release() (the ILinkStream thunk into 0x4A2950)
-unsigned long CStreamClass::Release()
+unsigned long OPENYR_SYSTEM_CALL CStreamClass::Release()
 {
 	--LocomotionClass::LocomotorCount;
 	long const left = --RefCount; // InterlockedDecrement (0x7E11CC)
@@ -134,7 +134,7 @@ unsigned long CStreamClass::Release()
 }
 
 // gamemd 0x4A2A20 CStreamClass::Link_Stream(IUnknown *)
-long CStreamClass::Link_Stream(Platform::StorageUnknown * stream)
+long OPENYR_SYSTEM_CALL CStreamClass::Link_Stream(Platform::StorageUnknown * stream)
 {
 	if (stream == nullptr) {
 		return Pointer;
@@ -159,7 +159,7 @@ long CStreamClass::Link_Stream(Platform::StorageUnknown * stream)
 }
 
 // gamemd 0x4A2AB0 CStreamClass::Unlink_Stream(IUnknown **)
-long CStreamClass::Unlink_Stream(Platform::StorageStream ** stream)
+long OPENYR_SYSTEM_CALL CStreamClass::Unlink_Stream(Platform::StorageStream ** stream)
 {
 	if (Writing && Available > 0 && Stream != nullptr) {
 		Flush_Block(Buffer, Available); // 0x4A3020; its answer dropped, Available kept
@@ -181,7 +181,7 @@ long CStreamClass::Unlink_Stream(Platform::StorageStream ** stream)
 }
 
 // gamemd 0x4A2B60 CStreamClass::Read(void *, ULONG, ULONG *)
-long CStreamClass::Read(void * buffer, unsigned long count, unsigned long * read)
+long OPENYR_SYSTEM_CALL CStreamClass::Read(void * buffer, unsigned long count, unsigned long * read)
 {
 	int const wanted = static_cast<int>(count);
 	if (buffer == nullptr) {
@@ -255,7 +255,7 @@ long CStreamClass::Read(void * buffer, unsigned long count, unsigned long * read
 }
 
 // gamemd 0x4A2CD0 CStreamClass::Write(void const *, ULONG, ULONG *)
-long CStreamClass::Write(void const * buffer, unsigned long count, unsigned long * written)
+long OPENYR_SYSTEM_CALL CStreamClass::Write(void const * buffer, unsigned long count, unsigned long * written)
 {
 	int const given = static_cast<int>(count);
 	if (buffer == nullptr) {
@@ -313,7 +313,7 @@ long CStreamClass::Write(void const * buffer, unsigned long count, unsigned long
 // _com_issue_error) when no stream is linked; here that is answered.
 
 // gamemd 0x4A2E00 CStreamClass::Seek(LARGE_INTEGER, DWORD, ULARGE_INTEGER *)
-long CStreamClass::Seek(long long move, unsigned long origin, unsigned long long * position)
+long OPENYR_SYSTEM_CALL CStreamClass::Seek(long long move, unsigned long origin, unsigned long long * position)
 {
 	if (Reading || Writing) {
 		return Fail;
@@ -325,7 +325,7 @@ long CStreamClass::Seek(long long move, unsigned long origin, unsigned long long
 }
 
 // gamemd 0x4A2E50 CStreamClass::SetSize(ULARGE_INTEGER)
-long CStreamClass::SetSize(unsigned long long size)
+long OPENYR_SYSTEM_CALL CStreamClass::SetSize(unsigned long long size)
 {
 	if (Reading || Writing) {
 		return Fail;
@@ -337,7 +337,7 @@ long CStreamClass::SetSize(unsigned long long size)
 }
 
 // gamemd 0x4A2EA0 CStreamClass::CopyTo(IStream *, ULARGE_INTEGER, ULARGE_INTEGER *, ULARGE_INTEGER *)
-long CStreamClass::CopyTo(Platform::StorageStream * target, unsigned long long count, unsigned long long * read,
+long OPENYR_SYSTEM_CALL CStreamClass::CopyTo(Platform::StorageStream * target, unsigned long long count, unsigned long long * read,
 	unsigned long long * written)
 {
 	if (Stream == nullptr) {
@@ -347,7 +347,7 @@ long CStreamClass::CopyTo(Platform::StorageStream * target, unsigned long long c
 }
 
 // gamemd 0x4A2EE0 CStreamClass::Commit(DWORD)
-long CStreamClass::Commit(unsigned long flags)
+long OPENYR_SYSTEM_CALL CStreamClass::Commit(unsigned long flags)
 {
 	if (Stream == nullptr) {
 		return Pointer;
@@ -356,7 +356,7 @@ long CStreamClass::Commit(unsigned long flags)
 }
 
 // gamemd 0x4A2F10 CStreamClass::Revert()
-long CStreamClass::Revert()
+long OPENYR_SYSTEM_CALL CStreamClass::Revert()
 {
 	if (Stream == nullptr) {
 		return Pointer;
@@ -365,7 +365,7 @@ long CStreamClass::Revert()
 }
 
 // gamemd 0x4A2F40 CStreamClass::LockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD)
-long CStreamClass::LockRegion(unsigned long long offset, unsigned long long count, unsigned long kind)
+long OPENYR_SYSTEM_CALL CStreamClass::LockRegion(unsigned long long offset, unsigned long long count, unsigned long kind)
 {
 	if (Stream == nullptr) {
 		return Pointer;
@@ -374,7 +374,7 @@ long CStreamClass::LockRegion(unsigned long long offset, unsigned long long coun
 }
 
 // gamemd 0x4A2F80 CStreamClass::UnlockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD)
-long CStreamClass::UnlockRegion(unsigned long long offset, unsigned long long count, unsigned long kind)
+long OPENYR_SYSTEM_CALL CStreamClass::UnlockRegion(unsigned long long offset, unsigned long long count, unsigned long kind)
 {
 	if (Stream == nullptr) {
 		return Pointer;
@@ -383,7 +383,7 @@ long CStreamClass::UnlockRegion(unsigned long long offset, unsigned long long co
 }
 
 // gamemd 0x4A2FC0 CStreamClass::Stat(STATSTG *, DWORD)
-long CStreamClass::Stat(void * statistics, unsigned long flags)
+long OPENYR_SYSTEM_CALL CStreamClass::Stat(void * statistics, unsigned long flags)
 {
 	if (Stream == nullptr) {
 		return Pointer;
@@ -392,7 +392,7 @@ long CStreamClass::Stat(void * statistics, unsigned long flags)
 }
 
 // gamemd 0x4A2FF0 CStreamClass::Clone(IStream **)
-long CStreamClass::Clone(Platform::StorageStream ** out)
+long OPENYR_SYSTEM_CALL CStreamClass::Clone(Platform::StorageStream ** out)
 {
 	if (Stream == nullptr) {
 		return Pointer;

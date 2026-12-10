@@ -503,7 +503,7 @@ struct FakeStream : IStream
 	int FailRead = 0;
 	int Reads = 0;
 
-	long Read(void * buffer, unsigned long count, unsigned long *) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long *) override
 	{
 		++Reads;
 		if (Reads == FailRead || At + count > Bytes.size()) {
@@ -513,7 +513,7 @@ struct FakeStream : IStream
 		At += count;
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long *) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long *) override
 	{
 		++Writes;
 		if (Writes == FailWrite) {

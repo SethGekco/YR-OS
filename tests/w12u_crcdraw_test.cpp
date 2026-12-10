@@ -726,7 +726,7 @@ void TestToggleAction()
 
 struct Stream : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		if (Fail) {
 			return static_cast<long>(0x80004005u);
@@ -742,7 +742,7 @@ struct Stream : IStream
 		}
 		return 0;
 	}
-	long Write(void const *, unsigned long, unsigned long *) override { return 0; }
+	long OPENYR_SYSTEM_CALL Write(void const *, unsigned long, unsigned long *) override { return 0; }
 	void Word(unsigned value)
 	{
 		for (int i = 0; i < 4; ++i) {

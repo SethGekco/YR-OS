@@ -188,7 +188,7 @@ void TestAction()
 // Reads from bytes; read number `FailAt` (from 1) fails.
 struct ReadStream : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		++Reads;
 		if (Reads >= FailAt) {
@@ -203,7 +203,7 @@ struct ReadStream : IStream
 		}
 		return moved < count ? 1 : 0; // S_FALSE for a short read
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long *) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long *) override
 	{
 		auto const * const bytes = static_cast<unsigned char const *>(buffer);
 		Bytes.insert(Bytes.end(), bytes, bytes + count);

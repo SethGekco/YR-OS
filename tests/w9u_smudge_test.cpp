@@ -153,7 +153,7 @@ World & TheWorld()
 // A stream over a byte vector.
 struct MemStream : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		(void)buffer;
 		(void)count;
@@ -162,7 +162,7 @@ struct MemStream : IStream
 		}
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		if (Fail) {
 			return static_cast<long>(0x80004005u);

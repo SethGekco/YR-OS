@@ -96,7 +96,7 @@ struct Tape
 // A stream whose reads and writes fail once `Left` bytes have moved.
 struct Failing : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		if (count > Left) {
 			return static_cast<long>(0x80030003u);
@@ -110,7 +110,7 @@ struct Failing : IStream
 		}
 		return 0;
 	}
-	long Write(void const *, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const *, unsigned long count, unsigned long * written) override
 	{
 		if (count > Left) {
 			return static_cast<long>(0x80004005u);

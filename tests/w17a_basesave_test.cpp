@@ -63,8 +63,8 @@ constexpr long ReadFault = static_cast<long>(0x8003001Eu);  // STG_E_READFAULT
 // after it fail. `Answer` is what a write that works answers.
 struct WriteStream : IStream
 {
-	long Read(void *, unsigned long, unsigned long *) override { return 0; }
-	long Write(void const * buffer, unsigned long count, unsigned long *) override
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override { return 0; }
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long *) override
 	{
 		++Writes;
 		if (Writes >= FailAt) {
@@ -84,7 +84,7 @@ struct WriteStream : IStream
 // after it fail.
 struct ReadStream : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		++Reads;
 		if (Reads >= FailAt) {
@@ -99,7 +99,7 @@ struct ReadStream : IStream
 		}
 		return 0;
 	}
-	long Write(void const *, unsigned long, unsigned long *) override { return 0; }
+	long OPENYR_SYSTEM_CALL Write(void const *, unsigned long, unsigned long *) override { return 0; }
 	std::vector<unsigned char> Bytes;
 	unsigned long Position = 0;
 	int FailAt = 1 << 30;

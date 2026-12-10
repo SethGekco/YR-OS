@@ -73,7 +73,7 @@ bool ListensForTypes(AbstractClass * object)
 // A stream over a byte vector (for Save).
 struct ByteStream : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		(void)buffer;
 		(void)count;
@@ -82,7 +82,7 @@ struct ByteStream : IStream
 		}
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		unsigned char const * const bytes = static_cast<unsigned char const *>(buffer);
 		Bytes.insert(Bytes.end(), bytes, bytes + count);

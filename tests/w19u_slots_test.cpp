@@ -84,8 +84,8 @@ long LoadFrom(T & object, Tape & tape)
 // A stream whose every read fails.
 struct Failing : IStream
 {
-	long Read(void *, unsigned long, unsigned long *) override { return static_cast<long>(0x80030003u); }
-	long Write(void const *, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override { return static_cast<long>(0x80030003u); }
+	long OPENYR_SYSTEM_CALL Write(void const *, unsigned long count, unsigned long * written) override
 	{
 		if (written != nullptr) {
 			*written = count;

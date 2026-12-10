@@ -125,7 +125,7 @@ long const E_FAIL_ = static_cast<long>(static_cast<int>(0x80004005u));
 // and the writes after the first `WritesAllowed` fail with E_FAIL.
 struct Tape final : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		++Reads;
 		if (Reads > ReadsAllowed) {
@@ -140,7 +140,7 @@ struct Tape final : IStream
 		}
 		return taken == count ? 0 : 1;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		++Writes;
 		if (Writes > WritesAllowed) {

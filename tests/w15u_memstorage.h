@@ -34,15 +34,15 @@ struct Property
 class MemoryProperties final : public Platform::PropertyStorage
 {
 public:
-	long QueryInterface(ClassID const &, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void ** out) override
 	{
 		*out = nullptr;
 		return Platform::StorageNoInterface;
 	}
-	unsigned long AddRef() override { return ++References; }
-	unsigned long Release() override { return --References; }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return ++References; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return --References; }
 
-	long ReadMultiple(unsigned long count, Platform::PropertySpec const * specs, Platform::PropertyVariant * values) override
+	long OPENYR_SYSTEM_CALL ReadMultiple(unsigned long count, Platform::PropertySpec const * specs, Platform::PropertyVariant * values) override
 	{
 		bool any = false;
 		for (unsigned long i = 0; i < count; ++i) {
@@ -67,7 +67,7 @@ public:
 		return any ? Platform::StorageOk : Platform::StorageFalse;
 	}
 
-	long WriteMultiple(unsigned long count, Platform::PropertySpec const * specs, Platform::PropertyVariant const * values,
+	long OPENYR_SYSTEM_CALL WriteMultiple(unsigned long count, Platform::PropertySpec const * specs, Platform::PropertyVariant const * values,
 		unsigned long firstId) override
 	{
 		LastFirstId = firstId;
@@ -111,7 +111,7 @@ public:
 	}
 	// IUnknown and IStream answer the stream itself (one reference more);
 	// nothing else.
-	long QueryInterface(ClassID const & interfaceId, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override
 	{
 		*out = nullptr;
 		if (SameId(interfaceId, Platform::UnknownId)) {
@@ -126,8 +126,8 @@ public:
 		}
 		return Platform::StorageNoInterface;
 	}
-	unsigned long AddRef() override { return ++References; }
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return ++References; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		unsigned long const left = --References;
 		if (left == 0) {
@@ -136,7 +136,7 @@ public:
 		}
 		return left;
 	}
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		unsigned long const left = static_cast<unsigned long>(Bytes.size()) - Position;
 		unsigned long const moved = count < left ? count : left;
@@ -149,7 +149,7 @@ public:
 		}
 		return Platform::StorageOk;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		if (Bytes.size() < Position + count) {
 			Bytes.resize(Position + count);
@@ -161,7 +161,7 @@ public:
 		}
 		return Platform::StorageOk;
 	}
-	long Seek(long long move, unsigned long origin, unsigned long long * position) override
+	long OPENYR_SYSTEM_CALL Seek(long long move, unsigned long origin, unsigned long long * position) override
 	{
 		long long base = 0;
 		if (origin == 1) {
@@ -181,12 +181,12 @@ public:
 		++Seeks;
 		return Platform::StorageOk;
 	}
-	long SetSize(unsigned long long size) override
+	long OPENYR_SYSTEM_CALL SetSize(unsigned long long size) override
 	{
 		Bytes.resize(static_cast<std::size_t>(size));
 		return Platform::StorageOk;
 	}
-	long CopyTo(Platform::StorageStream * target, unsigned long long count, unsigned long long * read,
+	long OPENYR_SYSTEM_CALL CopyTo(Platform::StorageStream * target, unsigned long long count, unsigned long long * read,
 		unsigned long long * written) override
 	{
 		unsigned long const left = static_cast<unsigned long>(Bytes.size()) - Position;
@@ -202,22 +202,22 @@ public:
 		}
 		return result;
 	}
-	long Commit(unsigned long) override
+	long OPENYR_SYSTEM_CALL Commit(unsigned long) override
 	{
 		++Commits;
 		return CommitAnswer;
 	}
-	long Revert() override { return Platform::StorageOk; }
-	long LockRegion(unsigned long long, unsigned long long, unsigned long) override
+	long OPENYR_SYSTEM_CALL Revert() override { return Platform::StorageOk; }
+	long OPENYR_SYSTEM_CALL LockRegion(unsigned long long, unsigned long long, unsigned long) override
 	{
 		return Platform::StorageInvalidFunction;
 	}
-	long UnlockRegion(unsigned long long, unsigned long long, unsigned long) override
+	long OPENYR_SYSTEM_CALL UnlockRegion(unsigned long long, unsigned long long, unsigned long) override
 	{
 		return Platform::StorageInvalidFunction;
 	}
-	long Stat(void *, unsigned long) override { return Platform::StorageInvalidFunction; }
-	long Clone(Platform::StorageStream ** out) override
+	long OPENYR_SYSTEM_CALL Stat(void *, unsigned long) override { return Platform::StorageInvalidFunction; }
+	long OPENYR_SYSTEM_CALL Clone(Platform::StorageStream ** out) override
 	{
 		MemoryStream * const copy = new MemoryStream(Bytes, Live, Commits);
 		copy->Position = Position;
@@ -241,7 +241,7 @@ private:
 class MemoryStorage final : public Platform::Storage, public Platform::PropertySetStorage
 {
 public:
-	long QueryInterface(ClassID const & interfaceId, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override
 	{
 		*out = nullptr;
 		if (HasPropertySets && SameId(interfaceId, Platform::PropertySetStorageId)) {
@@ -251,10 +251,10 @@ public:
 		}
 		return Platform::StorageNoInterface;
 	}
-	unsigned long AddRef() override { return ++References; }
-	unsigned long Release() override { return --References; }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return ++References; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return --References; }
 
-	long CreateStream(WideChar const * name, unsigned long mode, unsigned long, unsigned long,
+	long OPENYR_SYSTEM_CALL CreateStream(WideChar const * name, unsigned long mode, unsigned long, unsigned long,
 		Platform::StorageStream ** out) override
 	{
 		*out = nullptr;
@@ -275,7 +275,7 @@ public:
 		*out = new MemoryStream(Streams[key], LiveStreams, Commits);
 		return Platform::StorageOk;
 	}
-	long OpenStream(WideChar const * name, void *, unsigned long mode, unsigned long, Platform::StorageStream ** out) override
+	long OPENYR_SYSTEM_CALL OpenStream(WideChar const * name, void *, unsigned long mode, unsigned long, Platform::StorageStream ** out) override
 	{
 		*out = nullptr;
 		if (name == nullptr) {
@@ -291,14 +291,14 @@ public:
 		*out = new MemoryStream(found->second, LiveStreams, Commits);
 		return Platform::StorageOk;
 	}
-	long Commit(unsigned long flags) override
+	long OPENYR_SYSTEM_CALL Commit(unsigned long flags) override
 	{
 		++StorageCommits;
 		LastCommitFlags = flags;
 		return CommitAnswer;
 	}
 
-	long Create(ClassID const & formatId, ClassID const * classId, unsigned long flags, unsigned long mode,
+	long OPENYR_SYSTEM_CALL Create(ClassID const & formatId, ClassID const * classId, unsigned long flags, unsigned long mode,
 		Platform::PropertyStorage ** out) override
 	{
 		++SetsCreated;
@@ -318,7 +318,7 @@ public:
 		*out = &Summary;
 		return Platform::StorageOk;
 	}
-	long Open(ClassID const & formatId, unsigned long mode, Platform::PropertyStorage ** out) override
+	long OPENYR_SYSTEM_CALL Open(ClassID const & formatId, unsigned long mode, Platform::PropertyStorage ** out) override
 	{
 		++SetsOpened;
 		OpenMode = mode;

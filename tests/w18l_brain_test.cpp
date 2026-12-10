@@ -28,7 +28,7 @@ struct Counted : NeuronClass
 // A stream whose n-th write (from 1) fails with E_FAIL.
 struct FailingWrite : ByteStream
 {
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		++Writes;
 		if (Writes == FailAt) {

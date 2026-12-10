@@ -175,7 +175,7 @@ void TestComputeCRC()
 // An in-memory stream; `Fail` answers every call with STG_E_READFAULT.
 struct ByteStream : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		if (Fail) {
 			return static_cast<long>(static_cast<int>(0x8003001Eu));
@@ -191,7 +191,7 @@ struct ByteStream : IStream
 		}
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		if (Fail) {
 			return static_cast<long>(static_cast<int>(0x8003001Eu));

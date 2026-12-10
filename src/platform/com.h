@@ -77,11 +77,12 @@ inline bool Platform_SameId(ClassID const & left, ClassID const & right)
 // HRESULT (negative as a 32-bit value on failure) and store the number of
 // bytes moved in the last argument when it is given (the game always
 // passes null). The game never keeps or releases a stream it is handed, so
-// the IUnknown part is left out.
+// the IUnknown part is left out (which puts Read at +0x00 here). Both are
+// __stdcall, as every COM method is (OPENYR_SYSTEM_CALL).
 struct IStream
 {
-	virtual long Read(void * buffer, unsigned long count, unsigned long * read) = 0;                  // +0x0C
-	virtual long Write(void const * buffer, unsigned long count, unsigned long * written) = 0;        // +0x10
+	virtual long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) = 0;                  // +0x0C
+	virtual long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) = 0;        // +0x10
 
 protected:
 	~IStream() = default;

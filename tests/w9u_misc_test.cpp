@@ -682,14 +682,14 @@ void TestPlanning()
 
 struct CountingStream : IStream
 {
-	long Read(void *, unsigned long, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long * read) override
 	{
 		if (read != nullptr) {
 			*read = 0;
 		}
 		return 0;
 	}
-	long Write(void const *, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const *, unsigned long count, unsigned long * written) override
 	{
 		Total += count;
 		if (written != nullptr) {

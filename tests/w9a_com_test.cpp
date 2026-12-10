@@ -37,8 +37,8 @@ bool Is(long result, unsigned expected)
 class Tape : public IStream
 {
 public:
-	long Read(void *, unsigned long, unsigned long *) override { return 0; }
-	long Write(void const * buffer, unsigned long count, unsigned long *) override
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override { return 0; }
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long *) override
 	{
 		Sizes.push_back(count);
 		unsigned char const * const bytes = static_cast<unsigned char const *>(buffer);

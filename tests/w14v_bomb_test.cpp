@@ -127,7 +127,7 @@ T * Fake(std::uintptr_t id)
 
 struct FailingWrite : ByteStream
 {
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		if (++Writes == FailAt) {
 			return static_cast<long>(0x80004005u);

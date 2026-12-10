@@ -58,7 +58,7 @@ World * worldPointer = nullptr;
 
 struct FailingStream : ByteStream
 {
-	long Read(void *, unsigned long, unsigned long *) override
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override
 	{
 		return static_cast<long>(static_cast<int>(0x80004005u));
 	}

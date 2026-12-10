@@ -60,7 +60,7 @@ bool Is(ColorStruct const & color, int r, int g, int b)
 // read or write numbered `failAt` (from 1) and every later one fail.
 struct Tape : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		if (++Reads >= FailReadAt && FailReadAt != 0) {
 			return static_cast<long>(0x80004005u);
@@ -76,7 +76,7 @@ struct Tape : IStream
 		}
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		if (++Writes >= FailWriteAt && FailWriteAt != 0) {
 			return static_cast<long>(0x80004005u);

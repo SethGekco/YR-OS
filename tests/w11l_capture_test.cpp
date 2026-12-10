@@ -450,7 +450,7 @@ void Test_DrawLinks()
 // A stream over a byte vector: written at the end, read from the start.
 struct MemStream : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		if (Cursor + count > Bytes.size()) {
 			return static_cast<long>(0x80004005u);
@@ -462,7 +462,7 @@ struct MemStream : IStream
 		}
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		unsigned char const * const bytes = static_cast<unsigned char const *>(buffer);
 		Bytes.insert(Bytes.end(), bytes, bytes + count);

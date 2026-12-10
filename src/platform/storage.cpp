@@ -36,7 +36,7 @@ class SystemStream final : public StorageStream
 public:
 	explicit SystemStream(void * stream) : Stream(stream) {}
 
-	long QueryInterface(ClassID const & id, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & id, void ** out) override
 	{
 		if (out == nullptr) {
 			return StoragePointer;
@@ -51,12 +51,12 @@ public:
 		return StorageNoInterface;
 	}
 
-	unsigned long AddRef() override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override
 	{
 		return ++References;
 	}
 
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		unsigned long const left = --References;
 		if (left == 0) {
@@ -66,27 +66,27 @@ public:
 		return left;
 	}
 
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		return ComSystem::Stream_Read(Stream, buffer, count, read);
 	}
 
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		return ComSystem::Stream_Write(Stream, buffer, count, written);
 	}
 
-	long Seek(long long move, unsigned long origin, unsigned long long * position) override
+	long OPENYR_SYSTEM_CALL Seek(long long move, unsigned long origin, unsigned long long * position) override
 	{
 		return ComSystem::Stream_Seek(Stream, move, origin, position);
 	}
 
-	long SetSize(unsigned long long size) override
+	long OPENYR_SYSTEM_CALL SetSize(unsigned long long size) override
 	{
 		return ComSystem::Stream_Set_Size(Stream, size);
 	}
 
-	long CopyTo(StorageStream * target, unsigned long long count, unsigned long long * read,
+	long OPENYR_SYSTEM_CALL CopyTo(StorageStream * target, unsigned long long count, unsigned long long * read,
 		unsigned long long * written) override
 	{
 		if (SystemStream * const system = dynamic_cast<SystemStream *>(target)) {
@@ -122,32 +122,32 @@ public:
 		return Storage_Failed(result) ? result : StorageOk;
 	}
 
-	long Commit(unsigned long flags) override
+	long OPENYR_SYSTEM_CALL Commit(unsigned long flags) override
 	{
 		return ComSystem::Stream_Commit(Stream, flags);
 	}
 
-	long Revert() override
+	long OPENYR_SYSTEM_CALL Revert() override
 	{
 		return ComSystem::Stream_Revert(Stream);
 	}
 
-	long LockRegion(unsigned long long offset, unsigned long long count, unsigned long kind) override
+	long OPENYR_SYSTEM_CALL LockRegion(unsigned long long offset, unsigned long long count, unsigned long kind) override
 	{
 		return ComSystem::Stream_Lock_Region(Stream, offset, count, kind);
 	}
 
-	long UnlockRegion(unsigned long long offset, unsigned long long count, unsigned long kind) override
+	long OPENYR_SYSTEM_CALL UnlockRegion(unsigned long long offset, unsigned long long count, unsigned long kind) override
 	{
 		return ComSystem::Stream_Unlock_Region(Stream, offset, count, kind);
 	}
 
-	long Stat(void * statistics, unsigned long flags) override
+	long OPENYR_SYSTEM_CALL Stat(void * statistics, unsigned long flags) override
 	{
 		return ComSystem::Stream_Stat(Stream, statistics, flags);
 	}
 
-	long Clone(StorageStream ** out) override
+	long OPENYR_SYSTEM_CALL Clone(StorageStream ** out) override
 	{
 		void * clone = nullptr;
 		long const result = ComSystem::Stream_Clone(Stream, &clone);
@@ -169,7 +169,7 @@ class SystemProperties final : public PropertyStorage
 public:
 	explicit SystemProperties(void * properties) : Properties(properties) {}
 
-	long QueryInterface(ClassID const & id, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & id, void ** out) override
 	{
 		if (out == nullptr) {
 			return StoragePointer;
@@ -181,12 +181,12 @@ public:
 		return StorageNoInterface;
 	}
 
-	unsigned long AddRef() override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override
 	{
 		return ++References;
 	}
 
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		unsigned long const left = --References;
 		if (left == 0) {
@@ -198,12 +198,12 @@ public:
 
 	// A text read back is the system's copy, never freed (the original
 	// leaks it too).
-	long ReadMultiple(unsigned long count, PropertySpec const * specs, PropertyVariant * values) override
+	long OPENYR_SYSTEM_CALL ReadMultiple(unsigned long count, PropertySpec const * specs, PropertyVariant * values) override
 	{
 		return ComSystem::Properties_Read(Properties, count, specs, values);
 	}
 
-	long WriteMultiple(unsigned long count, PropertySpec const * specs, PropertyVariant const * values,
+	long OPENYR_SYSTEM_CALL WriteMultiple(unsigned long count, PropertySpec const * specs, PropertyVariant const * values,
 		unsigned long firstId) override
 	{
 		return ComSystem::Properties_Write(Properties, count, specs, values, firstId);
@@ -219,7 +219,7 @@ class SystemPropertySets final : public PropertySetStorage
 public:
 	explicit SystemPropertySets(void * sets) : Sets(sets) {}
 
-	long QueryInterface(ClassID const & id, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & id, void ** out) override
 	{
 		if (out == nullptr) {
 			return StoragePointer;
@@ -234,12 +234,12 @@ public:
 		return StorageNoInterface;
 	}
 
-	unsigned long AddRef() override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override
 	{
 		return ++References;
 	}
 
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		unsigned long const left = --References;
 		if (left == 0) {
@@ -249,7 +249,7 @@ public:
 		return left;
 	}
 
-	long Create(ClassID const & formatId, ClassID const * classId, unsigned long flags, unsigned long mode,
+	long OPENYR_SYSTEM_CALL Create(ClassID const & formatId, ClassID const * classId, unsigned long flags, unsigned long mode,
 		PropertyStorage ** out) override
 	{
 		void * made = nullptr;
@@ -258,7 +258,7 @@ public:
 		return result;
 	}
 
-	long Open(ClassID const & formatId, unsigned long mode, PropertyStorage ** out) override
+	long OPENYR_SYSTEM_CALL Open(ClassID const & formatId, unsigned long mode, PropertyStorage ** out) override
 	{
 		void * opened = nullptr;
 		long const result = ComSystem::Property_Sets_Open(Sets, formatId, mode, &opened);
@@ -276,7 +276,7 @@ class SystemStorage final : public Storage
 public:
 	explicit SystemStorage(void * storage) : Store(storage) {}
 
-	long QueryInterface(ClassID const & id, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & id, void ** out) override
 	{
 		if (out == nullptr) {
 			return StoragePointer;
@@ -296,12 +296,12 @@ public:
 		return StorageNoInterface;
 	}
 
-	unsigned long AddRef() override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override
 	{
 		return ++References;
 	}
 
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		unsigned long const left = --References;
 		if (left == 0) {
@@ -311,7 +311,7 @@ public:
 		return left;
 	}
 
-	long CreateStream(WideChar const * name, unsigned long mode, unsigned long reserved1, unsigned long reserved2,
+	long OPENYR_SYSTEM_CALL CreateStream(WideChar const * name, unsigned long mode, unsigned long reserved1, unsigned long reserved2,
 		StorageStream ** out) override
 	{
 		void * made = nullptr;
@@ -320,7 +320,7 @@ public:
 		return result;
 	}
 
-	long OpenStream(WideChar const * name, void * reserved1, unsigned long mode, unsigned long reserved2,
+	long OPENYR_SYSTEM_CALL OpenStream(WideChar const * name, void * reserved1, unsigned long mode, unsigned long reserved2,
 		StorageStream ** out) override
 	{
 		void * opened = nullptr;
@@ -329,7 +329,7 @@ public:
 		return result;
 	}
 
-	long Commit(unsigned long flags) override
+	long OPENYR_SYSTEM_CALL Commit(unsigned long flags) override
 	{
 		return ComSystem::Storage_Commit(Store, flags);
 	}

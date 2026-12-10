@@ -62,8 +62,8 @@ struct Tape
 // A stream whose reads fail.
 struct Failing : IStream
 {
-	long Read(void *, unsigned long, unsigned long *) override { return static_cast<long>(0x80030003u); }
-	long Write(void const *, unsigned long, unsigned long *) override { return static_cast<long>(0x80004005u); }
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override { return static_cast<long>(0x80030003u); }
+	long OPENYR_SYSTEM_CALL Write(void const *, unsigned long, unsigned long *) override { return static_cast<long>(0x80004005u); }
 };
 
 std::vector<unsigned> Requests()

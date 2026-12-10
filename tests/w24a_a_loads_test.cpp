@@ -44,7 +44,7 @@ void Check(char const * what, bool ok)
 // fail (E_FAIL), nothing moved.
 struct ByteStream : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		if (Position >= FailFrom) {
 			return static_cast<long>(static_cast<int>(0x80004005u));
@@ -60,7 +60,7 @@ struct ByteStream : IStream
 		}
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		auto const * const bytes = static_cast<unsigned char const *>(buffer);
 		Bytes.insert(Bytes.end(), bytes, bytes + count);

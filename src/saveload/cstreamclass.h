@@ -46,9 +46,9 @@ public:
 	// (0xABCD3C, the count of the game's COM objects) and in RefCount
 	// (interlocked); Release deletes the object at none. Both answer the
 	// new count.
-	long QueryInterface(ClassID const & interfaceId, void ** out) override;
-	unsigned long AddRef() override;
-	unsigned long Release() override;
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override;
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override;
+	unsigned long OPENYR_SYSTEM_CALL Release() override;
 
 	// Slot 3 (+0x0C): `count` bytes into `buffer`, unpacking blocks of
 	// the linked stream as needed. 0x80004003 (E_POINTER) without
@@ -62,7 +62,7 @@ public:
 	// 0x10000 in what Flush_Block writes, so after a shorter last block
 	// the reader is handed whatever the buffer held after it; the game
 	// never reads that far).
-	long Read(void * buffer, unsigned long count, unsigned long * read) override;
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override;
 
 	// Slot 4 (+0x10): `count` bytes from `buffer`. The same failures as
 	// Read (E_FAIL while reading); writing starts here (Writing). No bytes:
@@ -70,29 +70,29 @@ public:
 	// the bytes fill the buffered block (flushed when full), whole blocks
 	// go out straight from `buffer`, the rest is buffered. A failed flush
 	// answers its HRESULT. `*written` is `count` at the end.
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override;
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override;
 
 	// Slots 5 and 6 (+0x14, +0x18): passed on to the linked stream, but
 	// 0x80004005 (E_FAIL) once reading or writing began.
-	long Seek(long long move, unsigned long origin, unsigned long long * position) override;
-	long SetSize(unsigned long long size) override;
+	long OPENYR_SYSTEM_CALL Seek(long long move, unsigned long origin, unsigned long long * position) override;
+	long OPENYR_SYSTEM_CALL SetSize(unsigned long long size) override;
 
 	// Slots 7 to 13 (+0x1C .. +0x34): passed on to the linked stream as
 	// they come.
-	long CopyTo(Platform::StorageStream * target, unsigned long long count, unsigned long long * read,
+	long OPENYR_SYSTEM_CALL CopyTo(Platform::StorageStream * target, unsigned long long count, unsigned long long * read,
 		unsigned long long * written) override;
-	long Commit(unsigned long flags) override;
-	long Revert() override;
-	long LockRegion(unsigned long long offset, unsigned long long count, unsigned long kind) override;
-	long UnlockRegion(unsigned long long offset, unsigned long long count, unsigned long kind) override;
-	long Stat(void * statistics, unsigned long flags) override;
-	long Clone(Platform::StorageStream ** out) override;
+	long OPENYR_SYSTEM_CALL Commit(unsigned long flags) override;
+	long OPENYR_SYSTEM_CALL Revert() override;
+	long OPENYR_SYSTEM_CALL LockRegion(unsigned long long offset, unsigned long long count, unsigned long kind) override;
+	long OPENYR_SYSTEM_CALL UnlockRegion(unsigned long long offset, unsigned long long count, unsigned long kind) override;
+	long OPENYR_SYSTEM_CALL Stat(void * statistics, unsigned long flags) override;
+	long OPENYR_SYSTEM_CALL Clone(Platform::StorageStream ** out) override;
 
 	// ILinkStream slot 3 (+0x0C): 0x80004003 (E_POINTER) for null,
 	// 0x80004005 (E_FAIL) when a stream is linked already. Otherwise the
 	// IStream of `stream` is asked for and kept (one reference); 0 (S_OK)
 	// even when `stream` has none (quirk kept: no stream is then linked).
-	long Link_Stream(Platform::StorageUnknown * stream) override;
+	long OPENYR_SYSTEM_CALL Link_Stream(Platform::StorageUnknown * stream) override;
 
 	// ILinkStream slot 4 (+0x10): a block still buffered for writing is
 	// flushed first (its answer dropped; quirk kept: Available stays, so a
@@ -100,7 +100,7 @@ public:
 	// (E_FAIL) without a stream. `*stream` (when given) gets it with one
 	// more reference. The stream is committed: a failure is answered and
 	// the stream stays linked; otherwise it is released and forgotten, 0.
-	long Unlink_Stream(Platform::StorageStream ** stream) override;
+	long OPENYR_SYSTEM_CALL Unlink_Stream(Platform::StorageStream ** stream) override;
 
 	// (?) A block out: `length` bytes of `data` packed into Packed, the
 	// header set (the packed size, and quirk kept: 0x10000 as the block's

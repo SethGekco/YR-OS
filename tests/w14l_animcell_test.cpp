@@ -249,7 +249,7 @@ void TestAnimExtras()
 // write on (0 for never).
 struct Recording : ByteStream
 {
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		++Writes;
 		if (FailAt != 0 && Writes >= FailAt) {

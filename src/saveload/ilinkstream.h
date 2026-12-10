@@ -12,8 +12,8 @@
 // back in `*stream` with one more reference when `stream` is given.
 struct ILinkStream : Platform::StorageUnknown
 {
-	virtual long Link_Stream(Platform::StorageUnknown * stream) = 0;  // +0x0C
-	virtual long Unlink_Stream(Platform::StorageStream ** stream) = 0; // +0x10
+	virtual long OPENYR_SYSTEM_CALL Link_Stream(Platform::StorageUnknown * stream) = 0;  // +0x0C
+	virtual long OPENYR_SYSTEM_CALL Unlink_Stream(Platform::StorageStream ** stream) = 0; // +0x10
 
 	// The interface id, read from the executable's data at 0x7E9530 (the
 	// one CStreamClass::QueryInterface compares) and again at 0x83D598

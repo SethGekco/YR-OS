@@ -30,8 +30,8 @@ long const Failed = static_cast<long>(0x80004005u);
 
 struct MemStream : IStream
 {
-	long Read(void *, unsigned long, unsigned long *) override { return Failed; }
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override { return Failed; }
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		++Writes;
 		if (Fail) {

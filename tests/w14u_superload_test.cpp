@@ -32,7 +32,7 @@ void Check(char const * what, bool ok)
 // A stream over a byte vector.
 struct ByteStream : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		std::size_t const left = Bytes.size() - Position;
 		std::size_t const take = count < left ? count : left;
@@ -45,7 +45,7 @@ struct ByteStream : IStream
 		}
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		unsigned char const * const bytes = static_cast<unsigned char const *>(buffer);
 		Bytes.insert(Bytes.end(), bytes, bytes + count);
@@ -66,7 +66,7 @@ struct ByteStream : IStream
 // A stream whose reads fail.
 struct FailingStream : ByteStream
 {
-	long Read(void *, unsigned long, unsigned long *) override { return static_cast<long>(static_cast<int>(0x80004005u)); }
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override { return static_cast<long>(static_cast<int>(0x80004005u)); }
 };
 
 template<class T>

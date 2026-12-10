@@ -136,8 +136,8 @@ struct Recorder : BSurface
 // A stream that keeps the byte count and answers `Answer` for each write.
 struct CountingStream : IStream
 {
-	long Read(void *, unsigned long, unsigned long *) override { return 0; }
-	long Write(void const *, unsigned long count, unsigned long *) override
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override { return 0; }
+	long OPENYR_SYSTEM_CALL Write(void const *, unsigned long count, unsigned long *) override
 	{
 		Bytes += count;
 		++Writes;

@@ -127,14 +127,14 @@ int Listed(DynamicVectorClass<AbstractClass *> const & list, std::uintptr_t addr
 
 struct MemStream : IStream
 {
-	long Read(void *, unsigned long, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long * read) override
 	{
 		if (read != nullptr) {
 			*read = 0;
 		}
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		if (++Calls == FailAt) {
 			return static_cast<long>(0x80004005u);

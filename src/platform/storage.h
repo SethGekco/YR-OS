@@ -68,9 +68,9 @@ constexpr unsigned short PropertyFileTime = 0x40;  // VT_FILETIME
 // at 0.
 struct StorageUnknown
 {
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
-	virtual unsigned long AddRef() = 0;                                         // +0x04
-	virtual unsigned long Release() = 0;                                        // +0x08
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                         // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                        // +0x08
 
 protected:
 	~StorageUnknown() = default;
@@ -95,16 +95,16 @@ protected:
 // LARGE_INTEGER / ULARGE_INTEGER.
 struct StorageStream : StorageUnknown, IStream
 {
-	virtual long Seek(long long move, unsigned long origin, unsigned long long * position) = 0;               // +0x14
-	virtual long SetSize(unsigned long long size) = 0;                                                         // +0x18
-	virtual long CopyTo(StorageStream * target, unsigned long long count, unsigned long long * read,
+	virtual long OPENYR_SYSTEM_CALL Seek(long long move, unsigned long origin, unsigned long long * position) = 0;               // +0x14
+	virtual long OPENYR_SYSTEM_CALL SetSize(unsigned long long size) = 0;                                                         // +0x18
+	virtual long OPENYR_SYSTEM_CALL CopyTo(StorageStream * target, unsigned long long count, unsigned long long * read,
 		unsigned long long * written) = 0;                                                                     // +0x1C
-	virtual long Commit(unsigned long flags) = 0;                                                              // +0x20
-	virtual long Revert() = 0;                                                                                 // +0x24
-	virtual long LockRegion(unsigned long long offset, unsigned long long count, unsigned long kind) = 0;      // +0x28
-	virtual long UnlockRegion(unsigned long long offset, unsigned long long count, unsigned long kind) = 0;    // +0x2C
-	virtual long Stat(void * statistics, unsigned long flags) = 0;                                             // +0x30
-	virtual long Clone(StorageStream ** out) = 0;                                                              // +0x34
+	virtual long OPENYR_SYSTEM_CALL Commit(unsigned long flags) = 0;                                                              // +0x20
+	virtual long OPENYR_SYSTEM_CALL Revert() = 0;                                                                                 // +0x24
+	virtual long OPENYR_SYSTEM_CALL LockRegion(unsigned long long offset, unsigned long long count, unsigned long kind) = 0;      // +0x28
+	virtual long OPENYR_SYSTEM_CALL UnlockRegion(unsigned long long offset, unsigned long long count, unsigned long kind) = 0;    // +0x2C
+	virtual long OPENYR_SYSTEM_CALL Stat(void * statistics, unsigned long flags) = 0;                                             // +0x30
+	virtual long OPENYR_SYSTEM_CALL Clone(StorageStream ** out) = 0;                                                              // +0x34
 
 protected:
 	~StorageStream() = default;
@@ -117,13 +117,13 @@ protected:
 // the new stream (one reference) in `*out`, null on failure.
 struct Storage : StorageUnknown
 {
-	virtual long CreateStream(WideChar const * name, unsigned long mode, unsigned long reserved1, unsigned long reserved2,
+	virtual long OPENYR_SYSTEM_CALL CreateStream(WideChar const * name, unsigned long mode, unsigned long reserved1, unsigned long reserved2,
 		StorageStream ** out) = 0; // +0x0C
-	virtual long OpenStream(WideChar const * name, void * reserved1, unsigned long mode, unsigned long reserved2,
+	virtual long OPENYR_SYSTEM_CALL OpenStream(WideChar const * name, void * reserved1, unsigned long mode, unsigned long reserved2,
 		StorageStream ** out) = 0; // +0x10
 	// Commit (+0x24): what was written to the storage made lasting
 	// (`flags` STGC); the game passes 0.
-	virtual long Commit(unsigned long flags) = 0; // +0x24
+	virtual long OPENYR_SYSTEM_CALL Commit(unsigned long flags) = 0; // +0x24
 
 protected:
 	~Storage() = default;
@@ -160,8 +160,8 @@ struct PropertyVariant
 // here).
 struct PropertyStorage : StorageUnknown
 {
-	virtual long ReadMultiple(unsigned long count, PropertySpec const * specs, PropertyVariant * values) = 0; // +0x0C
-	virtual long WriteMultiple(unsigned long count, PropertySpec const * specs, PropertyVariant const * values,
+	virtual long OPENYR_SYSTEM_CALL ReadMultiple(unsigned long count, PropertySpec const * specs, PropertyVariant * values) = 0; // +0x0C
+	virtual long OPENYR_SYSTEM_CALL WriteMultiple(unsigned long count, PropertySpec const * specs, PropertyVariant const * values,
 		unsigned long firstId) = 0; // +0x10
 
 protected:
@@ -173,9 +173,9 @@ protected:
 // fails with STG_E_FILENOTFOUND for a set that is not there.
 struct PropertySetStorage : StorageUnknown
 {
-	virtual long Create(ClassID const & formatId, ClassID const * classId, unsigned long flags, unsigned long mode,
+	virtual long OPENYR_SYSTEM_CALL Create(ClassID const & formatId, ClassID const * classId, unsigned long flags, unsigned long mode,
 		PropertyStorage ** out) = 0; // +0x0C
-	virtual long Open(ClassID const & formatId, unsigned long mode, PropertyStorage ** out) = 0; // +0x10
+	virtual long OPENYR_SYSTEM_CALL Open(ClassID const & formatId, unsigned long mode, PropertyStorage ** out) = 0; // +0x10
 
 protected:
 	~PropertySetStorage() = default;

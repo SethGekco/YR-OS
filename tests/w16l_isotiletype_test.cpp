@@ -68,8 +68,8 @@ struct Tape
 // A stream whose every read and write fails.
 struct Failing : IStream
 {
-	long Read(void *, unsigned long, unsigned long *) override { return static_cast<long>(0x80030003u); }
-	long Write(void const *, unsigned long, unsigned long *) override { return static_cast<long>(0x80004005u); }
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override { return static_cast<long>(0x80030003u); }
+	long OPENYR_SYSTEM_CALL Write(void const *, unsigned long, unsigned long *) override { return static_cast<long>(0x80004005u); }
 };
 
 void TestSmallSlots()

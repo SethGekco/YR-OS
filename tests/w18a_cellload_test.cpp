@@ -51,7 +51,7 @@ struct Counted : CellClass
 // A stream that fails from its `failAt`-th read on (0 for never).
 struct Failing : ByteStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		++Reads;
 		if (FailAt != 0 && Reads >= FailAt) {

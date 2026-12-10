@@ -45,14 +45,14 @@ void Check(char const * what, bool ok)
 // Counts what a save writes.
 struct CountingStream : IStream
 {
-	long Read(void *, unsigned long, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long * read) override
 	{
 		if (read != nullptr) {
 			*read = 0;
 		}
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		if (Bytes == 0 && count >= 4) {
 			unsigned char const * const b = static_cast<unsigned char const *>(buffer);

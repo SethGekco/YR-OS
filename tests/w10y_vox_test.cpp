@@ -485,7 +485,7 @@ void TestPlaying()
 		std::size_t Position = 0;
 		int FailWriteAt = -1;
 		int Writes = 0;
-		long Read(void * buffer, unsigned long count, unsigned long *) override
+		long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long *) override
 		{
 			if (Position + count > Bytes.size()) {
 				return static_cast<long>(static_cast<int>(0x8003001Eu));
@@ -494,7 +494,7 @@ void TestPlaying()
 			Position += count;
 			return 0;
 		}
-		long Write(void const * buffer, unsigned long count, unsigned long *) override
+		long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long *) override
 		{
 			if (Writes++ == FailWriteAt) {
 				return static_cast<long>(static_cast<int>(0x80030070u));
@@ -757,8 +757,8 @@ void TestSaveTracked()
 		std::vector<int> Words;
 		int FailAt = -1;
 		int Writes = 0;
-		long Read(void *, unsigned long, unsigned long *) override { return 0; }
-		long Write(void const * buffer, unsigned long count, unsigned long *) override
+		long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override { return 0; }
+		long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long *) override
 		{
 			if (Writes++ == FailAt) {
 				return static_cast<long>(static_cast<int>(0x80030070u));

@@ -62,8 +62,8 @@ T * Fake(std::uintptr_t id)
 // and every one after it with 0x80030070 (STG_E_MEDIUMFULL).
 struct FailingStream : IStream
 {
-	long Read(void *, unsigned long, unsigned long *) override { return 0; }
-	long Write(void const * buffer, unsigned long count, unsigned long *) override
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override { return 0; }
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long *) override
 	{
 		++Writes;
 		if (Writes >= FailAt) {
@@ -316,7 +316,7 @@ void TestSave()
 // after it fail with 0x8003001E (STG_E_READFAULT).
 struct ReadFailing : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		++Reads;
 		if (Reads >= FailAt) {
@@ -331,7 +331,7 @@ struct ReadFailing : IStream
 		}
 		return 0;
 	}
-	long Write(void const *, unsigned long, unsigned long *) override { return 0; }
+	long OPENYR_SYSTEM_CALL Write(void const *, unsigned long, unsigned long *) override { return 0; }
 	std::vector<unsigned char> Bytes;
 	unsigned long Position = 0;
 	int FailAt = 1 << 30;

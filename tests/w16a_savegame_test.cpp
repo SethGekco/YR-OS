@@ -141,8 +141,8 @@ void Check(std::string const & what, bool ok)
 // numbered `FailOnly` (from 1; 0 for none).
 struct Sink final : IStream
 {
-	long Read(void *, unsigned long, unsigned long *) override { return static_cast<long>(static_cast<int>(0x80004005u)); }
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override { return static_cast<long>(static_cast<int>(0x80004005u)); }
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		++Writes;
 		if (Writes > Allowed || Writes == FailOnly) {
@@ -855,20 +855,20 @@ void TestComPointers()
 	// A COM object that counts its releases and answers a fixed QI.
 	struct Counted final : ILinkStream
 	{
-		long QueryInterface(ClassID const & id, void ** out) override
+		long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & id, void ** out) override
 		{
 			Asked = id;
 			*out = Answer;
 			return Result;
 		}
-		unsigned long AddRef() override { return ++References; }
-		unsigned long Release() override
+		unsigned long OPENYR_SYSTEM_CALL AddRef() override { return ++References; }
+		unsigned long OPENYR_SYSTEM_CALL Release() override
 		{
 			++Releases;
 			return --References;
 		}
-		long Link_Stream(Platform::StorageUnknown *) override { return 0; }
-		long Unlink_Stream(Platform::StorageStream **) override { return 0; }
+		long OPENYR_SYSTEM_CALL Link_Stream(Platform::StorageUnknown *) override { return 0; }
+		long OPENYR_SYSTEM_CALL Unlink_Stream(Platform::StorageStream **) override { return 0; }
 		ClassID Asked{};
 		void * Answer = nullptr;
 		long Result = 0;

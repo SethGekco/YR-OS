@@ -18,8 +18,8 @@ namespace W19gMap {
 // A stream that keeps what is written; reads fail.
 struct Tape final : IStream
 {
-	long Read(void *, unsigned long, unsigned long *) override { return static_cast<long>(static_cast<int>(0x80004005u)); }
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override { return static_cast<long>(static_cast<int>(0x80004005u)); }
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		unsigned char const * const at = static_cast<unsigned char const *>(buffer);
 		Data.insert(Data.end(), at, at + count);

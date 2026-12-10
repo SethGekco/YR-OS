@@ -173,7 +173,7 @@ bool Loaded(VoxelStruct const & part)
 // (from 1) and every later one fail.
 struct Tape : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		if (FailReadAt != 0 && ++Reads >= FailReadAt) {
 			return static_cast<long>(0x80004005u);
@@ -192,7 +192,7 @@ struct Tape : IStream
 		}
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		unsigned char const * const bytes = static_cast<unsigned char const *>(buffer);
 		Bytes.insert(Bytes.end(), bytes, bytes + count);

@@ -30,7 +30,7 @@ void Check(char const * what, bool ok)
 // `FailAt` (from 1) and every one after it fail.
 struct Tape : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long *) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long *) override
 	{
 		++Reads;
 		if (Reads >= FailAt) {
@@ -40,7 +40,7 @@ struct Tape : IStream
 		Position += count / 4;
 		return count == 4 ? 0 : 1;
 	}
-	long Write(void const *, unsigned long, unsigned long *) override { return 0; }
+	long OPENYR_SYSTEM_CALL Write(void const *, unsigned long, unsigned long *) override { return 0; }
 	std::vector<int> Words;
 	std::size_t Position = 0;
 	int FailAt = 1 << 30;

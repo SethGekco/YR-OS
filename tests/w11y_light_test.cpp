@@ -52,8 +52,8 @@ bool SetRadii(Rules & rules, int movement, int location)
 class Sink : public IStream
 {
 public:
-	long Read(void *, unsigned long, unsigned long *) override { return 1; }
-	long Write(void const *, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override { return 1; }
+	long OPENYR_SYSTEM_CALL Write(void const *, unsigned long count, unsigned long * written) override
 	{
 		Bytes += count;
 		++Writes;

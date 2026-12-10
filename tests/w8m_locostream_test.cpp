@@ -118,7 +118,7 @@ struct TechnoArrayGuard
 // writes from 1) fails with E_FAIL and moves nothing.
 struct MemStream : IStream
 {
-	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	long OPENYR_SYSTEM_CALL Read(void * buffer, unsigned long count, unsigned long * read) override
 	{
 		if (++Calls == FailAt) {
 			return static_cast<long>(0x80004005u);
@@ -134,7 +134,7 @@ struct MemStream : IStream
 		}
 		return 0;
 	}
-	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Write(void const * buffer, unsigned long count, unsigned long * written) override
 	{
 		if (++Calls == FailAt) {
 			return static_cast<long>(0x80004005u);

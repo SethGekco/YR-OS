@@ -118,8 +118,8 @@ public:
 // A stream that counts what it is given and answers `Answer`.
 struct CountingStream : IStream
 {
-	long Read(void *, unsigned long, unsigned long *) override { return 0; }
-	long Write(void const *, unsigned long count, unsigned long * written) override
+	long OPENYR_SYSTEM_CALL Read(void *, unsigned long, unsigned long *) override { return 0; }
+	long OPENYR_SYSTEM_CALL Write(void const *, unsigned long count, unsigned long * written) override
 	{
 		Bytes += count;
 		if (written != nullptr) {
