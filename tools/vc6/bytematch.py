@@ -280,11 +280,32 @@ class Index:
                 address, name, _ = line.rstrip('\n').split('\t')
                 self.globals.setdefault(name, set()).add(int(address, 16))
         self.vtables = {}
+        self.base_vtables = {}  # (class, base) -> the class's vtable for that base
         sys.path.insert(0, os.path.join(ROOT, 'tools', 'oracle', 'match'))
         import rtti
-        for decorated, offset, vtable, _ in rtti.vtables(rtti.Image(EXE), raw=True):
+        image = rtti.Image(EXE)
+        at_offset = {}
+        for decorated, offset, vtable, _ in rtti.vtables(image, raw=True):
+            name = decorated[4:] if decorated.startswith(('.?AV', '.?AU')) else decorated
             if offset == 0:
-                self.vtables[decorated[4:] if decorated.startswith(('.?AV', '.?AU')) else decorated] = vtable
+                self.vtables[name] = vtable
+            at_offset[(name, offset)] = vtable
+        # A class with more than one vtable names each by a base
+        # (`??_7C@@6BB@@@`, C's `vftable'{for `B'}), the first one too: the
+        # one at B's offset in C, which C's class hierarchy descriptor gives
+        # (the first base of that name).
+        for name, vtable in self.vtables.items():
+            try:
+                hierarchy = image.word(image.word(vtable - 4) + 16)
+                count, bases = image.word(hierarchy + 8), image.word(hierarchy + 12)
+                for i in range(1, count):
+                    descriptor = image.word(bases + 4 * i)
+                    base = image.cstr(image.word(descriptor) + 8)[4:]
+                    displacement = image.word(descriptor + 8)
+                    if (name, displacement) in at_offset:
+                        self.base_vtables.setdefault((name, base), at_offset[(name, displacement)])
+            except (TypeError, ValueError):
+                continue
         for folder, _, files in os.walk(os.path.join(ROOT, 'src')):
             for f in files:
                 if not f.endswith(('.cpp', '.h')):
@@ -347,6 +368,12 @@ class Index:
         v = re.match(r'^\?\?_7(.+@)6B@$', decorated)
         if v:
             return self.vtables.get(v.group(1))
+        v = re.match(r'^\?\?_7(.+?@)6B(.+?@@)@$', decorated)
+        if v:
+            # src's own COM interfaces are in a namespace (abstract/
+            # abstractclass.h); the executable's are global.
+            klass, base = v.group(1), v.group(2)
+            return self.base_vtables.get((klass, base)) or self.base_vtables.get((klass, base.replace('@COM@@', '@@')))
         if decorated.startswith('?') and undecorated == decorated:
             return None
         name = undecorated.split()[-1] if not decorated.startswith('_') or undecorated != decorated \
