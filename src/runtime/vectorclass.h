@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/arraynew.h"
 #include "runtime/fixes.h"
 #include <cstddef>
 #include <new>
@@ -198,14 +199,14 @@ VectorClass<T>::VectorClass(int capacity, T * items)
 		if (items != nullptr) {
 			// The elements are built in the caller's block (an element type
 			// with a constructor gets it run there; VC6 also puts its count
-			// in front for one with a destructor, which GCC's placement
-			// array new does not).
-			Items = new (items) T[capacity];
+			// in front for one with a destructor, which the native build
+			// does not).
+			Items = Platform_PlaceArray<T>(items, capacity);
 		} else {
 			// `new T[n]`: for the word-sized types the allocator's
 			// capacity * 4 bytes and nothing more. The block counts as owned
 			// even when the allocator returned null.
-			Items = new (std::nothrow) T[capacity];
+			Items = Platform_NewArray<T>(capacity);
 			IsAllocated = true;
 		}
 	}
@@ -295,7 +296,7 @@ template<class T>
 inline VectorClass<T>::~VectorClass()
 {
 	if (Items != nullptr && IsAllocated) {
-		delete[] Items;
+		Platform_DeleteArray(Items, Capacity);
 		Items = nullptr;
 	}
 	IsAllocated = false;
@@ -372,9 +373,9 @@ inline bool VectorClass<T>::SetCapacity(int capacity, T * items)
 		IsInitialized = false;
 		T * block;
 		if (items == nullptr) {
-			block = new (std::nothrow) T[capacity];
+			block = Platform_NewArray<T>(capacity);
 		} else {
-			block = new (items) T[capacity]; // built in the caller's block
+			block = Platform_PlaceArray<T>(items, capacity); // built in the caller's block
 		}
 		IsInitialized = true;
 		if (block == nullptr) {
@@ -388,7 +389,7 @@ inline bool VectorClass<T>::SetCapacity(int capacity, T * items)
 				block[i] = Items[i];
 			}
 			if (IsAllocated) {
-				delete[] Items;
+				Platform_DeleteArray(Items, Capacity);
 				Items = nullptr;
 			}
 		}
@@ -409,7 +410,7 @@ template<class T>
 void VectorClass<T>::Clear()
 {
 	if (Items != nullptr && IsAllocated) {
-		delete[] Items;
+		Platform_DeleteArray(Items, Capacity);
 		Items = nullptr;
 	}
 	// Quirk: a caller-supplied block stays in Items with Capacity 0.
@@ -426,7 +427,7 @@ inline VectorClass<T> & VectorClass<T>::operator=(VectorClass<T> const & other)
 		Clear(); // through the vtable: a DynamicVectorClass also drops its Count
 		Capacity = other.Capacity;
 		if (Capacity != 0) {
-			Items = new (std::nothrow) T[Capacity];
+			Items = Platform_NewArray<T>(Capacity);
 			if (Items != nullptr) {
 				IsAllocated = true;
 				for (int i = 0; i < Capacity; ++i) {
@@ -468,7 +469,7 @@ void DynamicVectorClass<T>::Clear()
 	this->Count = 0;
 	// VectorClass::Clear inlined.
 	if (this->Items != nullptr && this->IsAllocated) {
-		delete[] this->Items;
+		Platform_DeleteArray(this->Items, this->Capacity);
 		this->Items = nullptr;
 	}
 	this->IsAllocated = false;
