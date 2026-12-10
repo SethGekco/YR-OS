@@ -5445,11 +5445,20 @@ What the differences say so far (sources for later waves, not the tool):
   taken branch first; AddItem counts up before it stores; RemoveItem
   tests `index < Count` around the loop; DynamicVectorClass has one
   constructor with default arguments and assigns its members in the
-  body. src/runtime now matches 692 functions (from 444). Left: element
-  types with constructors or destructors (WaypointClass's array cookie
-  needs placement `new (items) T[n]` for a caller's block and a
-  destructor on the element), DistributionObject, ConnectionData,
-  Vector2D<short>, and the Delete_* helpers.
+  body; a caller's block gets its elements built in it (`new (items)
+  T[n]`). SubzoneConnectionStruct and DistributionObject copy member by
+  member with constructors of their own (GetItem copies through one
+  address). The translator had turned `operator= = default` into an
+  empty body (four types assigned nothing); it now leaves the implicit
+  one. src/runtime matches 704 functions (from 444). Left: WaypointClass
+  (gamemd's placement array new puts the count in front of a caller's
+  buffer; waypointpathclass.cpp models that natively, which the generic
+  shape cannot, since GCC adds no count to a placement array new),
+  ConnectionData (default member initializers where gamemd's struct has
+  no constructor), the specializations written before the shapes were
+  known (UndoInfoStruct, Centroid, Wstring, DistributionObject's
+  DynamicVectorClass::SetCapacity, whose element destructor gamemd calls
+  out of line), and the Delete_* helpers.
 - Some EmptyStubs end in `ret 8`: the original took two stack arguments
   (`__stdcall` or a member), ours are `__fastcall` free functions.
 - CRCEngine and other functions converted from pseudocode compile to a
