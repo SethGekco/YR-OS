@@ -43,7 +43,7 @@ long OPENYR_SYSTEM_CALL AircraftClass::QueryInterface(ClassID const & interfaceI
 		}
 		// The interface at +0x6C0; a null `this` (no caller has one) would
 		// clear `*out` and fall into the quirk below.
-		*out = this;
+		*out = static_cast<IFlyControl *>(this);
 		AddRef(); // slot 1
 		return 0;
 	}

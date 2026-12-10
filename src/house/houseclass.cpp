@@ -435,7 +435,7 @@ double HouseClass::GetArmorMultiplier(TechnoTypeClass const * type) const
 
 // The four entries below it are the same function reached through the
 // interface vtables at +0x04, +0x24, +0x28 and +0x2C (`this` moved back,
-// then a jump); one object stands for all of them here.
+// then a jump: the compiler's thunks here).
 // gamemd 0x4F6830 HouseClass::QueryInterface(REFIID, void **)
 // gamemd 0x510A20 HouseClass::QueryInterface(REFIID, void **)
 // gamemd 0x510A50 HouseClass::QueryInterface(REFIID, void **)
@@ -456,21 +456,21 @@ long OPENYR_SYSTEM_CALL HouseClass::QueryInterface(ClassID const & interfaceId, 
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	*out = nullptr;
-	// All six are compared, in this order, each as four dwords. The
-	// original answers the object, then the interfaces at +0x24, +0x28 and
-	// +0x2C (null for a null `this`, which no caller has), then the object
-	// twice more; the same object here.
+	// All six are compared, in this order, each as four dwords: the
+	// object, then the interfaces at +0x24, +0x28 and +0x2C (null for a
+	// null `this`, which no caller has: the conversions' test), then the
+	// object twice more.
 	if (Platform_SameId(interfaceId, IUnknownId)) {
 		*out = this;
 	}
 	if (Platform_SameId(interfaceId, IHouseId)) {
-		*out = this;
+		*out = static_cast<IHouse *>(this);
 	}
 	if (Platform_SameId(interfaceId, IPublicHouseId)) {
-		*out = this;
+		*out = static_cast<IPublicHouse *>(this);
 	}
 	if (Platform_SameId(interfaceId, IConnectionPointContainerId)) {
-		*out = this;
+		*out = static_cast<COM::IConnectionPointContainer *>(this);
 	}
 	if (Platform_SameId(interfaceId, IPersistId)) {
 		*out = this;

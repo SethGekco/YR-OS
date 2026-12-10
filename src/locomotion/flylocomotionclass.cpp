@@ -397,11 +397,11 @@ bool NonZero(double value)
 ClassID const IFlyControlId{0x820F501Cu, 0x4F39, 0x11D2, {0x9B, 0x70, 0x00, 0x10, 0x4B, 0x97, 0x2F, 0xE8}};
 
 // The executable keeps the object's IFlyControl in a COM smart pointer
-// (_com_ptr_t<IFlyControl>, YRpp IFlyControlPtr): one word. The interface
-// is the aircraft itself here (AircraftClass::QueryInterface).
+// (_com_ptr_t<IFlyControl>, YRpp IFlyControlPtr): one word, the interface
+// (AircraftClass's at +0x6C0).
 struct FlyControlPtr
 {
-	AircraftClass * Pointer = nullptr;
+	IFlyControl * Pointer = nullptr;
 };
 
 // gamemd 0x4D0430 _com_ptr_t<IFlyControl>::_Release() (?)
@@ -430,7 +430,7 @@ bool Is_Null_Fly(FlyControlPtr const & pointer, int null)
 long Query_Fly(FlyControlPtr & pointer, AbstractClass * object)
 {
 	if (object == nullptr) {
-		AircraftClass * const old = pointer.Pointer;
+		IFlyControl * const old = pointer.Pointer;
 		if (old != nullptr) {
 			pointer.Pointer = nullptr;
 			old->Release();
@@ -445,7 +445,7 @@ long Query_Fly(FlyControlPtr & pointer, AbstractClass * object)
 		return result;
 	}
 	Release_Fly(pointer);
-	pointer.Pointer = static_cast<AircraftClass *>(found);
+	pointer.Pointer = static_cast<IFlyControl *>(found);
 	return result;
 }
 
@@ -539,7 +539,7 @@ Point2D OPENYR_SYSTEM_CALL FlyLocomotionClass::Draw_Point()
 		void * found = nullptr;
 		long const result = techno->QueryInterface(IFlyControlId, &found); // slot 0
 		Release_Fly(fly);
-		fly.Pointer = static_cast<int>(result) < 0 ? nullptr : static_cast<AircraftClass *>(found);
+		fly.Pointer = static_cast<int>(result) < 0 ? nullptr : static_cast<IFlyControl *>(found);
 	}
 	int const altitude = fly.Pointer != nullptr ? fly.Pointer->Landing_Altitude() : 0; // IFlyControl slot 3
 	int bob = 0;

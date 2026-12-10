@@ -14,9 +14,8 @@
 #include <new>
 
 // The automation interfaces IHouse (+0x24) and IPublicHouse (+0x28): the
-// entries the other house files have not converted. Each executable entry
-// takes the interface pointer and subtracts its offset; here `this` is the
-// house.
+// entries the other house files have not converted. Each takes the
+// interface pointer and subtracts its offset (the compiler's adjustment).
 
 // gamemd 0x4F6E60 HouseClass::ID_Number() const
 // gamemd 0x510AB0 HouseClass::ID_Number() const (the IPublicHouse thunk: the stacked pointer less 4, then 0x4F6E60)
@@ -53,52 +52,88 @@ ApplicationClass * OPENYR_SYSTEM_CALL HouseClass::Get_Application() const
 	return static_cast<ApplicationClass *>(application);
 }
 
-// gamemd 0x4F6A20 HouseClass::Category_Quantity(int) const
-// gamemd 0x4F6A80 HouseClass::Category_Quantity(int) const (the IPublicHouse copy)
-long OPENYR_SYSTEM_CALL HouseClass::Category_Quantity(int category) const
+namespace {
+
+// The bodies IHouse's and IPublicHouse's entries both hold (each compiled
+// in line into both).
+inline long Count_Category(HouseClass const * house, int category)
 {
 	long count = 0;
 	for (int i = 0; i < TechnoClass::Array.Count; ++i) { // 0xA8EC88, items 0xA8EC7C
 		TechnoClass const * const techno = TechnoClass::Array.Items[i];
-		if (techno->Owner == this && techno->GetTechnoType()->Category == category) { // +0x21C; slot 33, +0x3BC
+		if (techno->Owner == house && techno->GetTechnoType()->Category == category) { // +0x21C; slot 33, +0x3BC
 			++count;
 		}
 	}
 	return count;
 }
 
-// gamemd 0x4F6AE0 HouseClass::Category_Power(int) const
-// gamemd 0x4F6B50 HouseClass::Category_Power(int) const (the IPublicHouse copy)
-long OPENYR_SYSTEM_CALL HouseClass::Category_Power(int category) const
+inline long Category_Strength(HouseClass const * house, int category)
 {
 	long power = 0;
 	for (int i = 0; i < TechnoClass::Array.Count; ++i) {
 		TechnoClass const * const techno = TechnoClass::Array.Items[i];
 		// Here the type is asked of every techno, before the owner test.
 		TechnoTypeClass const * const type = techno->GetTechnoType(); // slot 33
-		if (techno->Owner == this && type->Category == category) { // +0x21C, +0x3BC
+		if (techno->Owner == house && type->Category == category) { // +0x21C, +0x3BC
 			power += type->Points + type->ThreatPosed; // +0x674, +0x670
 		}
 	}
 	return power;
 }
 
-// gamemd 0x4F6BC0 HouseClass::Base_Center(CellStruct *) const
-// gamemd 0x4F6D10 HouseClass::Base_Center(CellStruct *) const (the IPublicHouse copy)
-CellStruct * OPENYR_SYSTEM_CALL HouseClass::Base_Center(CellStruct * result) const
+inline CellStruct * Base_Cell(HouseClass const * house, CellStruct * result)
 {
 	// GetBaseCenterCoords inlined twice, once for each coordinate (the
 	// same cell both times).
 	CoordStruct coords;
-	GetBaseCenterCoords(&coords);
+	house->GetBaseCenterCoords(&coords);
 	result->X = static_cast<short>(coords.X / 256);
-	GetBaseCenterCoords(&coords);
+	house->GetBaseCenterCoords(&coords);
 	result->Y = static_cast<short>(coords.Y / 256);
 	return result;
 }
 
+} // namespace
+
+// gamemd 0x4F6A20 HouseClass::Category_Quantity(int) const
+long OPENYR_SYSTEM_CALL HouseClass::Category_Quantity(int category) const
+{
+	return Count_Category(this, category);
+}
+
+// gamemd 0x4F6A80 HouseClass::Public_Category_Quantity(int) const
+long OPENYR_SYSTEM_CALL HouseClass::Public_Category_Quantity(int category) const
+{
+	return Count_Category(this, category);
+}
+
+// gamemd 0x4F6AE0 HouseClass::Category_Power(int) const
+long OPENYR_SYSTEM_CALL HouseClass::Category_Power(int category) const
+{
+	return Category_Strength(this, category);
+}
+
+// gamemd 0x4F6B50 HouseClass::Public_Category_Power(int) const
+long OPENYR_SYSTEM_CALL HouseClass::Public_Category_Power(int category) const
+{
+	return Category_Strength(this, category);
+}
+
+// gamemd 0x4F6BC0 HouseClass::Base_Center(CellStruct *) const
+CellStruct * OPENYR_SYSTEM_CALL HouseClass::Base_Center(CellStruct * result) const
+{
+	return Base_Cell(this, result);
+}
+
+// gamemd 0x4F6D10 HouseClass::Public_Base_Center(CellStruct *) const
+CellStruct * OPENYR_SYSTEM_CALL HouseClass::Public_Base_Center(CellStruct * result) const
+{
+	return Base_Cell(this, result);
+}
+
 // gamemd 0x4F6910 HouseClass::Is_Power_Satisfied() const (?)
-bool HouseClass::Is_Power_Satisfied() const
+bool OPENYR_SYSTEM_CALL HouseClass::Is_Power_Satisfied() const
 {
 	// Only AL is set: the rest of EAX keeps the interface pointer.
 	return PowerOutput >= PowerDrain; // +0x53A4, +0x53A8

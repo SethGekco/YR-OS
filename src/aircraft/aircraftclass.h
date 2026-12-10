@@ -5,13 +5,26 @@
 class AircraftTypeClass;
 class CCINIClass;
 
-// An aircraft (YRpp AircraftClass.h): a FootClass (0x6C0 bytes) followed by
-// the flight state. The vtable at 0x7E22A4 has FootClass's 341 slots; the
-// interfaces at +0x4 (IPersist), +0x8, +0xC and +0x6C0 (IFlyControl) are
-// this one object here (as in LocomotionClass), their entries the methods
-// below. Slots whose bodies are not converted are pure (docs/PLAN.md, wave
-// 4a) or, when no base declares them yet, listed in docs/PLAN.md.
-class AircraftClass : public FootClass
+// IFlyControl ({820F501C-4F39-11D2-9B70-00104B972FE8}), what the aircraft
+// locomotor asks the aircraft: AircraftClass's base at +0x6C0 (vtable
+// 0x7E2250). Every slot is __stdcall with the interface pointer for `this`
+// (OPENYR_SYSTEM_CALL); YRpp's names.
+struct IFlyControl : public COM::IUnknown
+{
+	virtual int OPENYR_SYSTEM_CALL Landing_Altitude() = 0;  // +0x0C
+	virtual int OPENYR_SYSTEM_CALL Landing_Direction() = 0; // +0x10
+	virtual long OPENYR_SYSTEM_CALL Is_Loaded() = 0;        // +0x14
+	virtual long OPENYR_SYSTEM_CALL Is_Strafe() = 0;        // +0x18
+	virtual long OPENYR_SYSTEM_CALL Is_Fighter() = 0;       // +0x1C
+	virtual long OPENYR_SYSTEM_CALL Is_Locked() = 0;        // +0x20
+};
+
+// An aircraft (YRpp AircraftClass.h): a FootClass (0x6C0 bytes), the
+// IFlyControl interface at +0x6C0, then the flight state. The vtable at
+// 0x7E22A4 has FootClass's 341 slots. Slots whose bodies are not converted
+// are pure (docs/PLAN.md, wave 4a) or, when no base declares them yet,
+// listed in docs/PLAN.md.
+class AircraftClass : public FootClass, public IFlyControl
 {
 public:
 	// 0x41C180: mov eax, 2.
@@ -24,8 +37,8 @@ public:
 	int Size() const override { return 0x6D8; }
 
 	// Slot 0 (+0x00), IUnknown: AbstractClass's answer when that succeeds;
-	// otherwise the object for IFlyControl (the interface at +0x6C0; the
-	// same object here) with one more reference. Quirk kept: any other id
+	// otherwise the interface at +0x6C0 for IFlyControl with one more
+	// reference. Quirk kept: any other id
 	// the base refused still counts a reference and answers 0 (S_OK) with
 	// `*out` null. Without `out` the original writes through null when
 	// asked for IFlyControl; E_POINTER here, and the quirk's counted S_OK
@@ -194,29 +207,28 @@ public:
 	bool ClickedMission(Mission mission, AbstractClass * target, AbstractClass * targetCell, AbstractClass * nearestCell) override;
 
 	// IFlyControl (the interface at +0x6C0, vtable 0x7E2250; reached through
-	// QueryInterface, which answers this object): what the aircraft
-	// locomotor asks the aircraft. YRpp's names. Plain members here, but
-	// __stdcall as the interface's slots are (OPENYR_SYSTEM_CALL).
+	// QueryInterface): what the aircraft locomotor asks the aircraft. The
+	// aircraft's own calls go through the interface's vtable too.
 	//
 	// Slot 3: 100 for a Carryall that carries something or is in radio
 	// contact, else 0; but 0 for an empty Carryall entering (Enter) the
 	// building it is in contact with when that is a UnitRepair or Helipad
 	// building.
-	int OPENYR_SYSTEM_CALL Landing_Altitude();
+	int OPENYR_SYSTEM_CALL Landing_Altitude() override;
 	// Slot 4: the facing to land at, one of eight (the direction word's
 	// top three bits, rounded): the first radio contact's PrimaryFacing,
 	// else (carrying someone) the aircraft's own SecondaryFacing, else the
 	// rules' PoseDir as it stands.
-	int OPENYR_SYSTEM_CALL Landing_Direction();
+	int OPENYR_SYSTEM_CALL Landing_Direction() override;
 	// Slot 5: carrying someone.
-	long OPENYR_SYSTEM_CALL Is_Loaded();
+	long OPENYR_SYSTEM_CALL Is_Loaded() override;
 	// Slot 6: weapon 0 exists and its projectile turns at most 1 (ROT) and
 	// is not Inviso.
-	long OPENYR_SYSTEM_CALL Is_Strafe();
+	long OPENYR_SYSTEM_CALL Is_Strafe() override;
 	// Slot 7: the type's Fighter.
-	long OPENYR_SYSTEM_CALL Is_Fighter();
+	long OPENYR_SYSTEM_CALL Is_Fighter() override;
 	// Slot 8: IsLocked (the byte as it stands).
-	long OPENYR_SYSTEM_CALL Is_Locked();
+	long OPENYR_SYSTEM_CALL Is_Locked() override;
 
 	// (?) Slot 311 (+0x4DC), YRpp FootClass::IsLeavingMap: an aircraft
 	// without a target, or on SpyplaneOverfly, that is in the playfield and

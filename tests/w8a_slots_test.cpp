@@ -246,8 +246,14 @@ void TestHouseQuery()
 			&IPersistId, &IPersistStreamId}) {
 		out = &failures;
 		house.Refs = 0;
-		Check("house: a known interface", base.QueryInterface(*id, &out) == Ok
-			&& out == static_cast<AbstractClass *>(&house) && house.Refs == 1);
+		// The interfaces at +0x24, +0x28 and +0x2C for their ids, the object
+		// for the others.
+		void * const expected = id == &IHouseId ? static_cast<void *>(static_cast<IHouse *>(&house))
+			: id == &IPublicHouseId ? static_cast<void *>(static_cast<IPublicHouse *>(&house))
+			: id == &IConnectionPointContainerId ? static_cast<void *>(static_cast<COM::IConnectionPointContainer *>(&house))
+			: static_cast<void *>(static_cast<AbstractClass *>(&house));
+		Check("house: a known interface", base.QueryInterface(*id, &out) == Ok && out == expected
+			&& house.Refs == 1);
 	}
 	// Quirk of the class: it does not go to AbstractClass, and its own
 	// list has no IRTTITypeInfo.
@@ -283,8 +289,8 @@ void TestAircraftQuery()
 	// Its own interface.
 	out = &failures;
 	plane.Refs = 0;
-	Check("aircraft: IFlyControl", base.QueryInterface(IFlyControlId, &out) == Ok
-		&& out == static_cast<AbstractClass *>(&plane) && plane.Refs == 1);
+	Check("aircraft: IFlyControl, the interface at +0x6C0", base.QueryInterface(IFlyControlId, &out) == Ok
+		&& out == static_cast<IFlyControl *>(&plane) && plane.Refs == 1);
 	// Quirk: an id nobody knows still counts a reference and answers S_OK,
 	// with the place cleared.
 	for (ClassID const * const id : {&IHouseId, &NobodysId}) {

@@ -3,17 +3,18 @@
 // VERIFIES 0x4F6950 (HouseClass::Name)
 // VERIFIES 0x510AC0 (HouseClass::Name, the IPublicHouse thunk)
 // VERIFIES 0x4F6A20 (HouseClass::Category_Quantity)
-// VERIFIES 0x4F6A80 (HouseClass::Category_Quantity, the IPublicHouse copy)
+// VERIFIES 0x4F6A80 (HouseClass::Public_Category_Quantity, the IPublicHouse copy)
 // VERIFIES 0x4F6AE0 (HouseClass::Category_Power)
-// VERIFIES 0x4F6B50 (HouseClass::Category_Power, the IPublicHouse copy)
+// VERIFIES 0x4F6B50 (HouseClass::Public_Category_Power, the IPublicHouse copy)
 // VERIFIES 0x4F6BC0 (HouseClass::Base_Center)
-// VERIFIES 0x4F6D10 (HouseClass::Base_Center, the IPublicHouse copy)
+// VERIFIES 0x4F6D10 (HouseClass::Public_Base_Center, the IPublicHouse copy)
 // VERIFIES 0x4F6910 (HouseClass::Is_Power_Satisfied (?))
 //
 // Wave 14b, middle range: the house's automation entries. Expected values
 // by hand from the pseudocode and the disassembly. The IPublicHouse
-// entries are the same bodies (or thunks into them) reached through the
-// other interface pointer: one body here, checked once.
+// entries are copies of IHouse's bodies (or thunks into them): each is
+// called through its interface pointer too, the way the system calls them
+// (the house's bases at +0x24 and +0x28).
 #include "w10a_world.h"
 
 #include "housetype/housetypeclass.h"
@@ -50,6 +51,9 @@ void TestIdAndName()
 	house.Type = &country;
 	house.ArrayIndex = 7;
 	Check("id: the array index", house.ID_Number() == 7);
+	IHouse const & face = house;
+	IPublicHouse const & open = house;
+	Check("id: through either interface", face.ID_Number() == 7 && open.ID_Number() == 7);
 
 	std::strcpy(country.Name, "Americans");
 	WideChar * const name = house.Name();
@@ -105,6 +109,14 @@ void TestCategories()
 	Check("power: nothing of another category", house.Category_Power(3) == 0);
 	Check("power: the other house's", other.Category_Power(2) == 13);
 
+	// Through the interfaces: IHouse's entries and IPublicHouse's copies.
+	IHouse const & face = house;
+	IPublicHouse const & open = house;
+	Check("quantity: through IHouse", face.Category_Quantity(2) == 2 && face.Category_Power(5) == 21);
+	Check("quantity: IPublicHouse's copies", house.Public_Category_Quantity(2) == 2
+		&& open.Public_Category_Quantity(5) == 1 && open.Public_Category_Power(2) == 26
+		&& other.Public_Category_Power(2) == 13);
+
 	LentArray<TechnoClass *> empty(TechnoClass::Array, technos, 0);
 	Check("no technos: 0 and 0", house.Category_Quantity(2) == 0 && house.Category_Power(2) == 0);
 }
@@ -125,6 +137,12 @@ void TestBaseCenter(World & world)
 	house.BaseCenter = CellStruct{7, 4};
 	house.Base_Center(&result);
 	Check("base: the centre first", result.X == 7 && result.Y == 4);
+	CellStruct copy{9, 9};
+	IPublicHouse const & open = house;
+	Check("base: IPublicHouse's copy", open.Public_Base_Center(&copy) == &copy && copy.X == 7 && copy.Y == 4);
+	CellStruct through{9, 9};
+	IHouse const & face = house;
+	Check("base: through IHouse", face.Base_Center(&through) == &through && through.X == 7 && through.Y == 4);
 	house.BaseCenter = CellStruct{0, 0};
 	house.BaseSpawnCell = CellStruct{0, 0};
 }
@@ -142,6 +160,8 @@ void TestPower()
 	Check("power: equal, satisfied", house.Is_Power_Satisfied());
 	house.PowerDrain = 101;
 	Check("power: more drain, not", !house.Is_Power_Satisfied());
+	IPublicHouse const & open = house;
+	Check("power: through IPublicHouse", !open.Is_Power_Satisfied());
 	house.PowerDrain = 0;
 	house.PowerOutput = 0;
 }
