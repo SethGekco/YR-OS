@@ -230,7 +230,7 @@ void BaseClass::ConstructNoInit()
 }
 
 // gamemd 0x42EE30 BaseClass::Load(IStream *)
-long BaseClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL BaseClass::Load(IStream * stream)
 {
 	// The object's own bytes first. A failed read leaves the fields as
 	// they were here (the original's raw read may have written part of
@@ -281,7 +281,7 @@ long BaseClass::Load(IStream * stream)
 }
 
 // gamemd 0x42F070 BaseClass::Save(IStream *)
-long BaseClass::Save(IStream * stream)
+long OPENYR_SYSTEM_CALL BaseClass::Save(IStream * stream)
 {
 	unsigned char image[0x78] = {};
 	Pack_Image(image);

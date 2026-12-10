@@ -14,7 +14,7 @@
 // Init_Clear. See map/mapclass.h.
 
 // gamemd 0x4F4240 GScreenClass::QueryInterface(REFIID, void **)
-long MapClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL MapClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	// The ids at 0x7F7C90 and 0x7EA6E8.
 	static ClassID const IUnknownId{0x00000000u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
@@ -33,13 +33,13 @@ long MapClass::QueryInterface(ClassID const & interfaceId, void ** out)
 }
 
 // gamemd 0x40D230 GScreenClass::AddRef()
-unsigned long MapClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL MapClass::AddRef()
 {
 	return 1;
 }
 
 // gamemd 0x40D240 GScreenClass::Release()
-unsigned long MapClass::Release()
+unsigned long OPENYR_SYSTEM_CALL MapClass::Release()
 {
 	return 1;
 }

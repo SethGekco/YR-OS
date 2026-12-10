@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "platform/systemcall.h"
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
@@ -63,7 +64,8 @@ inline bool operator!=(BaseNodeClass const & left, BaseNodeClass const & right)
 // The AI's base plan: the nodes to build and where (YRpp HouseClass.h,
 // class BaseClass), 0x78 bytes at HouseClass +0x5700. The vtable (0x7E3880)
 // has three slots: Load, Save and ComputeCRC (the first two __stdcall in
-// the executable, `this` on the stack). The fields carry YRpp's names.
+// the executable, `this` on the stack: OPENYR_SYSTEM_CALL). The fields
+// carry YRpp's names.
 class BaseClass
 {
 public:
@@ -78,11 +80,11 @@ public:
 	// each), the cells of Cells_24 and of Cells_38 (a count, 4 bytes each)
 	// appended, and Owner handed to the swizzle manager. Quirk kept: the
 	// answer is 0 whatever failed; a failed read only stops the reading.
-	virtual long Load(IStream * stream);
+	virtual long OPENYR_SYSTEM_CALL Load(IStream * stream);
 	// Slot 1 (+0x04): the object's 0x78 bytes (see Pack_Image), then the
 	// nodes and the two cell lists as Load reads them. Quirk kept: a failed
 	// write answers 0 (S_OK); success answers the last write's HRESULT.
-	virtual long Save(IStream * stream);
+	virtual long OPENYR_SYSTEM_CALL Save(IStream * stream);
 	// Slot 2 (+0x08): the node count, then each node's type index and
 	// cell (X, Y); Placed and Attempts are left out.
 	virtual void ComputeCRC(CRCEngine & crc) const;

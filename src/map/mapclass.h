@@ -364,13 +364,14 @@ public:
 	// 0x7EA6E8) `*out` is this object, with one more reference (slot 1),
 	// and the answer 0 (S_OK); any other id answers 0x80004002
 	// (E_NOINTERFACE) and leaves `*out` as it was; a null `out` answers
-	// 0x80004003 (E_POINTER).
-	long QueryInterface(ClassID const & interfaceId, void ** out);
+	// 0x80004003 (E_POINTER). The three IUnknown slots are __stdcall as
+	// in the executable (OPENYR_SYSTEM_CALL), `this` on the stack.
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out);
 	// Slots 1 and 2 (AddRef, Release): the map is never counted or freed
 	// through them; both answer 1. (The executable's two stubs, shared by
 	// eight other vtables.)
-	unsigned long AddRef();
-	unsigned long Release();
+	unsigned long OPENYR_SYSTEM_CALL AddRef();
+	unsigned long OPENYR_SYSTEM_CALL Release();
 	// Slot 5 (One_Time) and slot 8 (Init_IO): the screen's button list
 	// (DisplayClass::Buttons) is forgotten (not freed).
 	void GScreenOneTime();
