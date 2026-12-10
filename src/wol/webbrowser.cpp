@@ -192,7 +192,7 @@ WebBrowser::~WebBrowser()
 }
 
 // gamemd 0x773A40 WebBrowser::QueryInterface(IID const &, void **)
-long WebBrowser::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL WebBrowser::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	*out = nullptr;
 	if (!Platform_SameId(interfaceId, WebBrowserIds::Unknown) && !Platform_SameId(interfaceId, WebBrowserIds::Events)) { // 0x7F7C90, 0x7F7C20: repe cmpsd
@@ -204,13 +204,13 @@ long WebBrowser::QueryInterface(ClassID const & interfaceId, void ** out)
 }
 
 // gamemd 0x773AA0 WebBrowser::AddRef()
-unsigned long WebBrowser::AddRef()
+unsigned long OPENYR_SYSTEM_CALL WebBrowser::AddRef()
 {
 	return static_cast<unsigned long>(++RefCount); // +0x04
 }
 
 // gamemd 0x773AB0 WebBrowser::Release()
-unsigned long WebBrowser::Release()
+unsigned long OPENYR_SYSTEM_CALL WebBrowser::Release()
 {
 	int const count = --RefCount; // +0x04
 	if (count != 0) {
@@ -222,7 +222,7 @@ unsigned long WebBrowser::Release()
 }
 
 // gamemd 0x773AD0 WebBrowser::On_Quit() (?)
-long WebBrowser::On_Quit()
+long OPENYR_SYSTEM_CALL WebBrowser::On_Quit()
 {
 	if (Window != nullptr) { // +0x410
 		int * const quit = reinterpret_cast<int *>(Platform::Get_Window_Long(Window, 8)); // 0x7E1474; DWL_USER
@@ -241,7 +241,7 @@ long WebBrowser::On_Quit()
 }
 
 // gamemd 0x773B00 WebBrowser::On_Event_4(int, int) (?)
-long WebBrowser::On_Event_4(int first, int second)
+long OPENYR_SYSTEM_CALL WebBrowser::On_Event_4(int first, int second)
 {
 	(void)first;
 	(void)second;
@@ -249,7 +249,7 @@ long WebBrowser::On_Event_4(int first, int second)
 }
 
 // gamemd 0x773B10 WebBrowser::On_Frame_Ready(int, int) (?)
-long WebBrowser::On_Frame_Ready(int first, int ready)
+long OPENYR_SYSTEM_CALL WebBrowser::On_Frame_Ready(int first, int ready)
 {
 	(void)first;
 	bool haveComponent = true;
@@ -266,13 +266,13 @@ long WebBrowser::On_Frame_Ready(int first, int ready)
 }
 
 // gamemd 0x773B40 WebBrowser::On_Event_6() (?)
-long WebBrowser::On_Event_6()
+long OPENYR_SYSTEM_CALL WebBrowser::On_Event_6()
 {
 	return 0;
 }
 
 // gamemd 0x773B50 WebBrowser::On_Event_7(int, int) (?)
-long WebBrowser::On_Event_7(int first, int second)
+long OPENYR_SYSTEM_CALL WebBrowser::On_Event_7(int first, int second)
 {
 	(void)first;
 	(void)second;
@@ -280,40 +280,40 @@ long WebBrowser::On_Event_7(int first, int second)
 }
 
 // gamemd 0x773B60 WebBrowser::On_Event_8() (?)
-long WebBrowser::On_Event_8()
+long OPENYR_SYSTEM_CALL WebBrowser::On_Event_8()
 {
 	return 0;
 }
 
 // gamemd 0x773B70 WebBrowser::On_Event_9(int) (?)
-long WebBrowser::On_Event_9(int value)
+long OPENYR_SYSTEM_CALL WebBrowser::On_Event_9(int value)
 {
 	(void)value;
 	return 0;
 }
 
 // gamemd 0x773B80 WebBrowser::On_Event_10(int) (?)
-long WebBrowser::On_Event_10(int value)
+long OPENYR_SYSTEM_CALL WebBrowser::On_Event_10(int value)
 {
 	(void)value;
 	return 0;
 }
 
 // gamemd 0x773B90 WebBrowser::On_Event_11(int) (?)
-long WebBrowser::On_Event_11(int value)
+long OPENYR_SYSTEM_CALL WebBrowser::On_Event_11(int value)
 {
 	(void)value;
 	return 0;
 }
 
 // gamemd 0x773BA0 WebBrowser::On_Event_12() (?)
-long WebBrowser::On_Event_12()
+long OPENYR_SYSTEM_CALL WebBrowser::On_Event_12()
 {
 	return static_cast<long>(0x80004005u); // E_FAIL
 }
 
 // gamemd 0x773BB0 WebBrowser::On_Event_13(int, int, int, int) (?)
-long WebBrowser::On_Event_13(int first, int second, int third, int fourth)
+long OPENYR_SYSTEM_CALL WebBrowser::On_Event_13(int first, int second, int third, int fourth)
 {
 	(void)first;
 	(void)second;
@@ -323,7 +323,7 @@ long WebBrowser::On_Event_13(int first, int second, int third, int fourth)
 }
 
 // gamemd 0x773BC0 WebBrowser::On_Page_Failed_Certification() (?)
-long WebBrowser::On_Page_Failed_Certification()
+long OPENYR_SYSTEM_CALL WebBrowser::On_Page_Failed_Certification()
 {
 	Debug::Log("!!!!! PAGE FAILED CERTIFICATION !!!!!\n"); // 0x8496DC
 	// FIX WebBrowserHtmlPathBound: the executable reads the HTMLPath value
@@ -355,14 +355,14 @@ long WebBrowser::On_Page_Failed_Certification()
 }
 
 // gamemd 0x773D20 WebBrowser::On_Error_Message(WideChar const *) (?)
-long WebBrowser::On_Error_Message(WideChar const * message)
+long OPENYR_SYSTEM_CALL WebBrowser::On_Error_Message(WideChar const * message)
 {
 	Debug::Log("OnErrorMsg- %S\n", message); // 0x849704
 	return 0;
 }
 
 // gamemd 0x773D40 WebBrowser::On_Login(WideChar const *, WideChar const *) (?)
-long WebBrowser::On_Login(WideChar const * login, WideChar const * password)
+long OPENYR_SYSTEM_CALL WebBrowser::On_Login(WideChar const * login, WideChar const * password)
 {
 	// wcstombs into 64 bytes each, not zeroed.
 	char name[Fixes::Enabled ? 0x40 + 1 : 0x40];

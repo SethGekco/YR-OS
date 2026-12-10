@@ -5,6 +5,7 @@
 // (?), which are named by behavior.
 
 #include "core/basicstructures.h"
+#include "platform/systemcall.h"
 
 class AbstractClass;
 class ApplicationClass;
@@ -136,9 +137,9 @@ extern void * Unknown_87F7B8; // 0x87F7B8
 // it: IUnknown's three slots. Named by behavior.
 struct Unknown87F7B8Interface
 {
-	virtual long QueryInterface(void const * interfaceId, void ** out) = 0; // +0x00
-	virtual unsigned long AddRef() = 0;                                    // +0x04
-	virtual unsigned long Release() = 0;                                   // +0x08
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(void const * interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                    // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                   // +0x08
 
 protected:
 	~Unknown87F7B8Interface() = default;

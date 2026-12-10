@@ -70,7 +70,7 @@ class SystemTypeLib final : public Platform::ITypeLib
 public:
 	explicit SystemTypeLib(void * library) : Library(library) {}
 
-	long QueryInterface(ClassID const &, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void ** out) override
 	{
 		if (out != nullptr) {
 			*out = nullptr;
@@ -78,12 +78,12 @@ public:
 		return static_cast<long>(0x80004002u); // E_NOINTERFACE
 	}
 
-	unsigned long AddRef() override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override
 	{
 		return ++References;
 	}
 
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		unsigned long const left = --References;
 		if (left == 0) {

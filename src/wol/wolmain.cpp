@@ -246,9 +246,9 @@ long WOL::Term_Sink_Module(SinkModule * module)
 	// 0. Only a null map is ever given; an entry here is a triple.
 	struct Unknown
 	{
-		virtual long QueryInterface(void const *, void **) = 0;
-		virtual unsigned long AddRef() = 0;
-		virtual unsigned long Release() = 0;
+		virtual long OPENYR_SYSTEM_CALL QueryInterface(void const *, void **) = 0;
+		virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;
+		virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;
 	protected:
 		~Unknown() = default;
 	};

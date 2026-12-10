@@ -104,9 +104,9 @@ long OnWrite(void * key, char const * name, unsigned type, void const * data, un
 
 struct Library_Stand_In : Platform::ITypeLib
 {
-	long QueryInterface(ClassID const &, void **) override { return static_cast<long>(0x80004002u); }
-	unsigned long AddRef() override { return 2; }
-	unsigned long Release() override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void **) override { return static_cast<long>(0x80004002u); }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 2; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		Log.push_back("release library");
 		return 0;

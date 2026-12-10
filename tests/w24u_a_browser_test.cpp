@@ -40,57 +40,57 @@ struct FakeBrowser final : IWOLBrowser
 	LTRBStruct StartRect{0, 0, 0, 0};
 	int Refs = 1;
 
-	long QueryInterface(ClassID const &, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void ** out) override
 	{
 		*out = nullptr;
 		return Hr(0x80004002u);
 	}
-	unsigned long AddRef() override { return static_cast<unsigned long>(++Refs); }
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return static_cast<unsigned long>(++Refs); }
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		Log.push_back("release");
 		return static_cast<unsigned long>(--Refs);
 	}
-	long Startup(void * window, LTRBStruct const * rect) override
+	long OPENYR_SYSTEM_CALL Startup(void * window, LTRBStruct const * rect) override
 	{
 		Log.push_back("startup");
 		StartWindow = window;
 		StartRect = *rect;
 		return Hr(0x80004005u); // a failure: dropped
 	}
-	long Shutdown() override
+	long OPENYR_SYSTEM_CALL Shutdown() override
 	{
 		Log.push_back("shutdown");
 		return 0;
 	}
-	long Set_Event_Sink(void * sink) override
+	long OPENYR_SYSTEM_CALL Set_Event_Sink(void * sink) override
 	{
 		Log.push_back("sink");
 		Sink = sink;
 		return Hr(0x80004005u);
 	}
-	long Remove_Event_Sink(void * sink) override
+	long OPENYR_SYSTEM_CALL Remove_Event_Sink(void * sink) override
 	{
 		Log.push_back("unsink");
 		Removed = sink;
 		return 0;
 	}
-	long Show() override
+	long OPENYR_SYSTEM_CALL Show() override
 	{
 		Log.push_back("show");
 		return Hr(0x80004005u);
 	}
-	long Hide() override
+	long OPENYR_SYSTEM_CALL Hide() override
 	{
 		Log.push_back("hide");
 		return Hr(0x80004005u);
 	}
-	long Set_Option(int value) override
+	long OPENYR_SYSTEM_CALL Set_Option(int value) override
 	{
 		Log.push_back("option " + std::to_string(value));
 		return 0;
 	}
-	long Navigate(WideChar const *, int, WideChar const *) override
+	long OPENYR_SYSTEM_CALL Navigate(WideChar const *, int, WideChar const *) override
 	{
 		Log.push_back("navigate");
 		return 0;

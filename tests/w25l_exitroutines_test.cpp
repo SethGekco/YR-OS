@@ -586,9 +586,9 @@ void TestBeacons()
 // An interface that counts its releases.
 struct CountedInterface : Unsorted::Unknown87F7B8Interface
 {
-	long QueryInterface(void const *, void **) override { return 0; }
-	unsigned long AddRef() override { return 1; }
-	unsigned long Release() override { return static_cast<unsigned long>(++Releases); }
+	long OPENYR_SYSTEM_CALL QueryInterface(void const *, void **) override { return 0; }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return static_cast<unsigned long>(++Releases); }
 	int Releases = 0;
 };
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "platform/systemcall.h"
 
 // Platform shim, not a conversion (wave 23b, for the automation server's
 // registration 0x6BB390): the registry writes, the class id's text and the
@@ -60,9 +61,9 @@ int String_From_GUID(ClassID const & id, WideChar * out, int capacity);
 // the library it loaded).
 struct ITypeLib
 {
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
-	virtual unsigned long AddRef() = 0;                                       // +0x04
-	virtual unsigned long Release() = 0;                                      // +0x08
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                       // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                      // +0x08
 
 protected:
 	~ITypeLib() = default;

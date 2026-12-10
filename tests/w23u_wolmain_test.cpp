@@ -285,11 +285,13 @@ void TestApplyOptions()
 	ThemeClass::Instance.Stream = nullptr;
 }
 
+// A class object of the module's map: a COM object, its slots __stdcall
+// as the sink module's calls expect (OPENYR_SYSTEM_CALL).
 struct Counted
 {
-	virtual long QueryInterface(void const *, void **) { return 0; }
-	virtual unsigned long AddRef() { return 1; }
-	virtual unsigned long Release()
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(void const *, void **) { return 0; }
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() { return 1; }
+	virtual unsigned long OPENYR_SYSTEM_CALL Release()
 	{
 		++Releases;
 		return 0;
