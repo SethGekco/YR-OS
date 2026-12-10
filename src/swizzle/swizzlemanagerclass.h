@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "runtime/vectorclass.h"
 
 #include <cstdint>
@@ -66,26 +67,26 @@ public:
 	// Slot 0: answers this object for IID_IUnknown and the game's own
 	// ISwizzle id (the GUIDs at 0x7F7C90 and 0x7E9B20), after an AddRef;
 	// E_NOINTERFACE otherwise, E_POINTER for a null result pointer.
-	virtual int QueryInterface(unsigned char const iid[16], void ** result);
+	virtual int OPENYR_SYSTEM_CALL QueryInterface(unsigned char const iid[16], void ** result);
 	// Slots 1 and 2: the reference count is not kept; both answer 1.
-	virtual unsigned long AddRef();
-	virtual unsigned long Release();
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef();
+	virtual unsigned long OPENYR_SYSTEM_CALL Release();
 	// Slot 3: resolves every registered pointer (see ResolvePointers) and
 	// empties both lists.
-	virtual int Reset();
+	virtual int OPENYR_SYSTEM_CALL Reset();
 	// Slot 4: records `*pointer` (the saved value) and where to write the
 	// new one, then clears it; a null saved value is nothing to do.
 	// E_POINTER for a null `pointer`.
-	virtual int Swizzle(void ** pointer);
+	virtual int OPENYR_SYSTEM_CALL Swizzle(void ** pointer);
 	// Slot 5: the id of an object is its address.
-	virtual int Fetch_Swizzle_ID(void * pointer, long * id) const;
+	virtual int OPENYR_SYSTEM_CALL Fetch_Swizzle_ID(void * pointer, long * id) const;
 	// Slot 6: records that `pointer` is the object that was at `id`.
-	virtual int Here_I_Am(long id, void * pointer);
+	virtual int OPENYR_SYSTEM_CALL Here_I_Am(long id, void * pointer);
 	// Slots 7 and 8: not implemented in the executable either.
-	virtual int Save_Interface(void * stream, void * pointer);
-	virtual int Load_Interface(void * stream, void * riid, void ** pointer);
+	virtual int OPENYR_SYSTEM_CALL Save_Interface(void * stream, void * pointer);
+	virtual int OPENYR_SYSTEM_CALL Load_Interface(void * stream, void * riid, void ** pointer);
 	// Slot 9: the saved size of a pointer is 4 bytes.
-	virtual int Get_Save_Size(int * size) const;
+	virtual int OPENYR_SYSTEM_CALL Get_Save_Size(int * size) const;
 
 	// The merge behind Reset (Ghidra's FUN_006CF350, named by behavior (?)):
 	// both lists sorted by id with the C runtime's qsort, then each old

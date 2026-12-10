@@ -53,7 +53,7 @@ SwizzleManagerClass::~SwizzleManagerClass()
 }
 
 // gamemd 0x6CF430 SwizzleManagerClass::QueryInterface(REFIID, void**)
-int SwizzleManagerClass::QueryInterface(unsigned char const iid[16], void ** result)
+int OPENYR_SYSTEM_CALL SwizzleManagerClass::QueryInterface(unsigned char const iid[16], void ** result)
 {
 	if (result == nullptr) {
 		return E_POINTER_;
@@ -67,26 +67,26 @@ int SwizzleManagerClass::QueryInterface(unsigned char const iid[16], void ** res
 }
 
 // gamemd 0x6CF4B0 SwizzleManagerClass::AddRef()
-unsigned long SwizzleManagerClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL SwizzleManagerClass::AddRef()
 {
 	return 1;
 }
 
 // gamemd 0x6CF4C0 SwizzleManagerClass::Release()
-unsigned long SwizzleManagerClass::Release()
+unsigned long OPENYR_SYSTEM_CALL SwizzleManagerClass::Release()
 {
 	return 1;
 }
 
 // gamemd 0x6CF230 SwizzleManagerClass::Reset()
-int SwizzleManagerClass::Reset()
+int OPENYR_SYSTEM_CALL SwizzleManagerClass::Reset()
 {
 	ResolvePointers();
 	return S_OK_;
 }
 
 // gamemd 0x6CF240 SwizzleManagerClass::Swizzle(void**)
-int SwizzleManagerClass::Swizzle(void ** pointer)
+int OPENYR_SYSTEM_CALL SwizzleManagerClass::Swizzle(void ** pointer)
 {
 	if (pointer == nullptr) {
 		return E_POINTER_;
@@ -103,7 +103,7 @@ int SwizzleManagerClass::Swizzle(void ** pointer)
 }
 
 // gamemd 0x6CF490 SwizzleManagerClass::Fetch_Swizzle_ID(void*, long*) const
-int SwizzleManagerClass::Fetch_Swizzle_ID(void * pointer, long * id) const
+int OPENYR_SYSTEM_CALL SwizzleManagerClass::Fetch_Swizzle_ID(void * pointer, long * id) const
 {
 	if (pointer == nullptr || id == nullptr) {
 		return E_POINTER_;
@@ -113,7 +113,7 @@ int SwizzleManagerClass::Fetch_Swizzle_ID(void * pointer, long * id) const
 }
 
 // gamemd 0x6CF2C0 SwizzleManagerClass::Here_I_Am(long, void*)
-int SwizzleManagerClass::Here_I_Am(long id, void * pointer)
+int OPENYR_SYSTEM_CALL SwizzleManagerClass::Here_I_Am(long id, void * pointer)
 {
 	// AddItem inlined, as in Swizzle. A null id or pointer is recorded like
 	// any other.
@@ -122,19 +122,19 @@ int SwizzleManagerClass::Here_I_Am(long id, void * pointer)
 }
 
 // gamemd 0x6CF4D0 SwizzleManagerClass::Save_Interface(IStream*, IUnknown*)
-int SwizzleManagerClass::Save_Interface(void *, void *)
+int OPENYR_SYSTEM_CALL SwizzleManagerClass::Save_Interface(void *, void *)
 {
 	return E_NOTIMPL_;
 }
 
 // gamemd 0x6CF4E0 SwizzleManagerClass::Load_Interface(IStream*, GUID*, void**)
-int SwizzleManagerClass::Load_Interface(void *, void *, void **)
+int OPENYR_SYSTEM_CALL SwizzleManagerClass::Load_Interface(void *, void *, void **)
 {
 	return E_NOTIMPL_;
 }
 
 // gamemd 0x6CF410 SwizzleManagerClass::Get_Save_Size(int*) const
-int SwizzleManagerClass::Get_Save_Size(int * size) const
+int OPENYR_SYSTEM_CALL SwizzleManagerClass::Get_Save_Size(int * size) const
 {
 	if (size == nullptr) {
 		return E_POINTER_;
