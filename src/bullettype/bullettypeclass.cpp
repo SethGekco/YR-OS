@@ -278,7 +278,7 @@ BulletTypeClass::~BulletTypeClass()
 }
 
 // gamemd 0x46C750 BulletTypeClass::GetClassID(ClassID *) const
-long BulletTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL BulletTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -291,7 +291,7 @@ long BulletTypeClass::GetClassID(ClassID * id) const
 #include "swizzle/swizzlemanagerclass.h"
 
 // gamemd 0x46C6A0 BulletTypeClass::Load(IStream *)
-long BulletTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL BulletTypeClass::Load(IStream * stream)
 {
 	long const result = ObjectTypeClass::Load(stream); // 0x5F9720
 	if (static_cast<int>(result) < 0) {
@@ -312,7 +312,7 @@ long BulletTypeClass::Load(IStream * stream)
 }
 
 // gamemd 0x46C730 BulletTypeClass::Save(IStream *, BOOL)
-long BulletTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL BulletTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
 	if (static_cast<int>(result) >= 0) {

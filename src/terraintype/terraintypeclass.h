@@ -56,16 +56,16 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {5AF2CE7B-0634-11D2-ACA4-006008055BB5}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14): ObjectTypeClass::Load; on success the voxels and the
 	// theater shape are loaded again (LoadVoxel, LoadTheaterImage) and
 	// FoundationData points at the entry of Foundations the loaded
 	// Foundation names. 0, or the failed read's answer.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): ObjectTypeClass::Save; any success is 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 11 (+0x2C): 0x71E330 returns 0x25.
 	// gamemd 0x71E330 TerrainTypeClass::WhatAmI() const

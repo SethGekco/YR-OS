@@ -80,16 +80,16 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {F73125BA-1054-11D2-8172-006008055BB5} (0x7E9850); E_POINTER
 	// without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14): AbstractClass's part (a failure is answered as it
 	// is), then the count and the waypoints, twelve bytes each, appended
 	// to a fresh vector; a failed read is answered as it is. 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part, then the count and the
 	// waypoints, twelve bytes each; the first failure is answered, else 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 11 (+0x2C); AbstractType::Waypoint is 51.
 	// gamemd 0x763E10 WaypointPathClass::WhatAmI() const

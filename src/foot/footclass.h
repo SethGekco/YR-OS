@@ -1282,14 +1282,14 @@ public:
 	// ParasiteImUsing), the move sound's handle made again and its flag
 	// and delay cleared, and every list entry swizzled (NavQueue first).
 	// A failed read answers its HRESULT at once.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): TechnoClass's Save; unknown_abstract_array_588 and
 	// NavQueue as a count and their words; then the locomotor asked for
 	// IPersistStream and saved with OleSaveToStream (whose answer is
 	// dropped; nothing is written without a locomotor). A failed write
 	// answers its HRESULT; otherwise 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 10 (+0x28): TechnoClass's body; then the foot forgets `object`
 	// wherever it holds it: the team; the parasite inside it (when that

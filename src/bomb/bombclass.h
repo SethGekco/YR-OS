@@ -41,17 +41,17 @@ public:
 	void ComputeCRC(CRCEngine & crc) const override;
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14), IPersistStream: AbstractClass's part (the image,
 	// then the no-init constructor and the vtables again); a successful
 	// read then gets a fresh ticking-sound controller, its
 	// ShouldPlayTickingSound cleared and its house, planter and target
 	// swizzled (in that order).
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part, nothing of its own.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// The bomb's fields in the saved image (see AbstractClass::Pack_Image);
 	// the sound controller's words are not kept (Load makes a fresh one).

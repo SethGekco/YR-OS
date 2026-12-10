@@ -80,18 +80,18 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {0E272DC1-9C0F-11D1-B709-00A024DDAFD1}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14): ObjectClass's part (ObjectClass::Load), whose
 	// failure is the answer; then both sound handles made again over the
 	// loaded image (AudioController's constructor, nothing stopped) and the
 	// type, the attached system and the owner handed to the swizzle
 	// manager. ObjectClass's answer, a success as it was.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
 	// nothing else.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: ObjectClass's image and the animation's own
 	// fields at their offsets (see AbstractClass::Pack_Image). The type,

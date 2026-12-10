@@ -126,7 +126,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 44 (+0xB0): where weapon `weaponIndex` fires from. A passenger
 	// of an open-topped transport fires from the transport's FLH for its
@@ -985,10 +985,10 @@ public:
 	// Type, Disguise and DisguisedAsHouse go to the swizzle manager (the
 	// last two a second time: TechnoClass's Load handed them over
 	// already).
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): FootClass's Save.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 10 (+0x28): FootClass's body; then Type is forgotten when it
 	// is `object`.

@@ -222,7 +222,7 @@ TerrainTypeClass::~TerrainTypeClass()
 }
 
 // gamemd 0x71E260 TerrainTypeClass::GetClassID(CLSID *) const
-long TerrainTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL TerrainTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -233,7 +233,7 @@ long TerrainTypeClass::GetClassID(ClassID * id) const
 }
 
 // gamemd 0x71E1D0 TerrainTypeClass::Load(IStream *)
-long TerrainTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TerrainTypeClass::Load(IStream * stream)
 {
 	long const result = ObjectTypeClass::Load(stream); // 0x5F9720
 	if (static_cast<int>(result) < 0) {
@@ -264,7 +264,7 @@ long TerrainTypeClass::Load(IStream * stream)
 }
 
 // gamemd 0x71E240 TerrainTypeClass::Save(IStream *, BOOL)
-long TerrainTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TerrainTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
 	if (static_cast<int>(result) >= 0) {

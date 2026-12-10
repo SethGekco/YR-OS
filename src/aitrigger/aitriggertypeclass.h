@@ -36,17 +36,17 @@ public:
 	int Size() const override { return 0x110; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14): AbstractClass's part (Internal_Load); then
 	// AbstractTypeClass's no-init constructor runs in place (0x410960, a
 	// seam: it resolves the UI name again) and ConditionObject, Team1 and
 	// Team2 go to the swizzle manager.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
 	// that is not a failure becomes 0 (S_OK).
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 8 (+0x20): the trigger leaves Array (no announcement: the
 	// executable's destructor tells no one), then AbstractTypeClass's part.

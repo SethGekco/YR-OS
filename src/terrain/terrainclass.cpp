@@ -30,7 +30,7 @@ void TerrainClass::UnmarkAllOccupationBits(CoordStruct const & coords)
 }
 
 // gamemd 0x71D310 TerrainClass::GetClassID(ClassID *) const
-long TerrainClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL TerrainClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -340,7 +340,7 @@ bool TerrainClass::DrawIfVisible(RectangleStruct * bounds, bool force, unsigned 
 }
 
 // gamemd 0x71CF30 TerrainClass::Save(IStream *, BOOL)
-long TerrainClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TerrainClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
 }

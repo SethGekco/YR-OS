@@ -84,18 +84,18 @@ public:
 	int Size() const override { return 0x2F8; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14), IPersistStream: ObjectTypeClass's Load; a failure is
 	// answered as it is. Then the loading constructor runs in place
 	// (ObjectTypeClass's, then this class's vtables), the voxel body and
 	// the theater image are fetched again, and Trailer, AirburstWeapon and
 	// ShrapnelWeapon are swizzled. 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18), IPersistStream: ObjectTypeClass's Save; any success
 	// is 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: ObjectTypeClass's image and the projectile's own
 	// fields at their offsets (see AbstractClass::Pack_Image); Trailer,

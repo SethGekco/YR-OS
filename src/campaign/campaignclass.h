@@ -37,10 +37,10 @@ public:
 	// (Internal_Load); after a good read the no-init constructor runs on
 	// the loaded campaign (ConstructNoInit and the vtables) and the answer
 	// is 0; a failed read's answer as it is.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); 0 after a good
 	// write, a failure as it is.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: the campaign's fields at their offsets in the
 	// saved image (AbstractClass::Pack_Image), after AbstractTypeClass's.
@@ -56,7 +56,7 @@ public:
 	int Size() const override { return 0x3A0; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 25 (+0x64): the INI's section cache forgotten (INIClass::Reset),
 	// AbstractTypeClass's part, then from the campaign's own section CD,

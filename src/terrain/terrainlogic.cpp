@@ -199,7 +199,7 @@ void TerrainClass::Write_INI(CCINIClass & ini)
 }
 
 // gamemd 0x71CDA0 TerrainClass::Load(IStream *)
-long TerrainClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TerrainClass::Load(IStream * stream)
 {
 	// IndexClass::Remove_Index inlined on TargetIndex (0xB0E840) under the
 	// id the object has before the load.

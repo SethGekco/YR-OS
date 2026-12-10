@@ -335,7 +335,7 @@ void FoggedObjectClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x4D24A0 FoggedObjectClass::Save(IStream *, int)
-long FoggedObjectClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL FoggedObjectClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty);
 	if (static_cast<int>(result) < 0) {
@@ -365,7 +365,7 @@ long FoggedObjectClass::Save(IStream * stream, int clearDirty)
 }
 
 // gamemd 0x4D2510 FoggedObjectClass::Load(IStream *)
-long FoggedObjectClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL FoggedObjectClass::Load(IStream * stream)
 {
 	long result = Internal_Load(stream);
 	if (static_cast<int>(result) < 0) {
@@ -420,7 +420,7 @@ long FoggedObjectClass::Load(IStream * stream)
 }
 
 // gamemd 0x4D27D0 FoggedObjectClass::GetClassID(CLSID *) const
-long FoggedObjectClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL FoggedObjectClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER

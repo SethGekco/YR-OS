@@ -76,7 +76,7 @@ ScriptClass::ScriptClass(ScriptTypeClass * type)
 }
 
 // gamemd 0x6915F0 ScriptClass::GetClassID(ClassID *) const
-long ScriptClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL ScriptClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -123,7 +123,7 @@ template int VectorClass<ScriptClass *>::GetItemIndex(ScriptClass * const *) con
 template ScriptClass * VectorClass<ScriptClass *>::GetItem(int) const;
 
 // gamemd 0x691690 ScriptClass::Save(IStream *, BOOL)
-long ScriptClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL ScriptClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) >= 0) {
@@ -136,7 +136,7 @@ long ScriptClass::Save(IStream * stream, int clearDirty)
 #include "trigger/triggerimage.h"
 
 // gamemd 0x691630 ScriptClass::Load(IStream *)
-long ScriptClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL ScriptClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

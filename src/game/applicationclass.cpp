@@ -9,7 +9,7 @@
 #include "swizzle/swizzlemanagerclass.h"
 
 // gamemd 0x429360 ApplicationClass::QueryInterface(ClassID const &, void **)
-long ApplicationClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL ApplicationClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	if (out == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -29,13 +29,13 @@ long ApplicationClass::QueryInterface(ClassID const & interfaceId, void ** out)
 }
 
 // gamemd 0x4293E0 ApplicationClass::AddRef()
-unsigned long ApplicationClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL ApplicationClass::AddRef()
 {
 	return 1;
 }
 
 // gamemd 0x4293F0 ApplicationClass::Release()
-unsigned long ApplicationClass::Release()
+unsigned long OPENYR_SYSTEM_CALL ApplicationClass::Release()
 {
 	return 1;
 }

@@ -14,7 +14,7 @@
 #include "trigger/triggerimage.h"
 
 // gamemd 0x521960 InfantryClass::Load(IStream *)
-long InfantryClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL InfantryClass::Load(IStream * stream)
 {
 	// IndexClass::Remove_Index inlined on TargetIndex (0xB0E840; the
 	// search 0x41C590) under the id the object has before the load.
@@ -55,7 +55,7 @@ long InfantryClass::Load(IStream * stream)
 }
 
 // gamemd 0x521B00 InfantryClass::Save(IStream *, BOOL)
-long InfantryClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL InfantryClass::Save(IStream * stream, int clearDirty)
 {
 	return FootClass::Save(stream, clearDirty); // 0x4DB690
 }

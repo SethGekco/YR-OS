@@ -137,7 +137,7 @@ HouseTypeClass * HouseTypeClass::FindOrAllocate(char const * name)
 // back four bytes, then a jump).
 // gamemd 0x5125A0 HouseTypeClass::QueryInterface(REFIID, void **)
 // gamemd 0x5139E0 HouseTypeClass::QueryInterface(REFIID, void **)
-long HouseTypeClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL HouseTypeClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	// The ids at 0x7F7C90, 0x7F7C70, 0x7F7C80 and 0x7E9AE0.
 	static ClassID const IUnknownId{0x00000000u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
@@ -172,7 +172,7 @@ long HouseTypeClass::QueryInterface(ClassID const & interfaceId, void ** out)
 }
 
 // gamemd 0x512640 HouseTypeClass::GetClassID(CLSID *) const
-long HouseTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL HouseTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -200,7 +200,7 @@ void Save_List(IStream * stream, DynamicVectorClass<T *> const & list)
 } // namespace
 
 // gamemd 0x512480 HouseTypeClass::Save(IStream *, BOOL)
-long HouseTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL HouseTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) < 0) {
@@ -213,7 +213,7 @@ long HouseTypeClass::Save(IStream * stream, int clearDirty)
 }
 
 // gamemd 0x512570 HouseTypeClass::GetSizeMax(ULARGE_INTEGER *) const
-long HouseTypeClass::GetSizeMax(unsigned long long * size) const
+long OPENYR_SYSTEM_CALL HouseTypeClass::GetSizeMax(unsigned long long * size) const
 {
 	if (size == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -327,7 +327,7 @@ void HouseTypeClass::ConstructNoInit()
 }
 
 // gamemd 0x512290 HouseTypeClass::Load(IStream *)
-long HouseTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL HouseTypeClass::Load(IStream * stream)
 {
 	VeteranInfantry.Clear(); // +0x14C, through the vtable (+0x0C)
 	VeteranUnits.Clear();    // +0x168

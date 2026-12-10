@@ -171,7 +171,7 @@ public:
 	// over whatever was there, as a loading constructor does) and
 	// LineTrailer is cleared. 0. The derived classes' Load begins with this
 	// one; one whose own Load is not converted inherits it.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Not game functions: ObjectClass's fields in the object image, at
 	// their offsets (see AbstractClass::Pack_Image), for an image of at

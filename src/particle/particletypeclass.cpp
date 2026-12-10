@@ -100,7 +100,7 @@ ParticleTypeClass::~ParticleTypeClass()
 }
 
 // gamemd 0x645620 ParticleTypeClass::GetClassID(CLSID *) const
-long ParticleTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL ParticleTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -368,7 +368,7 @@ template ColorStruct VectorClass<ColorStruct>::GetItem(int) const;
 #include <cstring>
 
 // gamemd 0x645660 ParticleTypeClass::Load(IStream *)
-long ParticleTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL ParticleTypeClass::Load(IStream * stream)
 {
 	long result = ObjectTypeClass::Load(stream); // 0x5F9720
 	if (static_cast<int>(result) < 0) {
@@ -404,7 +404,7 @@ long ParticleTypeClass::Load(IStream * stream)
 }
 
 // gamemd 0x6457A0 ParticleTypeClass::Save(IStream *, BOOL)
-long ParticleTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL ParticleTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
 	if (static_cast<int>(result) < 0) {

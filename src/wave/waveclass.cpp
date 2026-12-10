@@ -149,7 +149,7 @@ WaveClass::~WaveClass()
 }
 
 // gamemd 0x75F840 WaveClass::GetClassID(CLSID *) const
-long WaveClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL WaveClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -165,7 +165,7 @@ long WaveClass::GetClassID(ClassID * id) const
 template DynamicVectorClass<CellClass *>::DynamicVectorClass(int, CellClass * *);
 
 // gamemd 0x75F650 WaveClass::Load(IStream *)
-long WaveClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL WaveClass::Load(IStream * stream)
 {
 	long result = ObjectClass::Load(stream); // 0x5F5E80
 	if (static_cast<int>(result) < 0) {
@@ -221,7 +221,7 @@ long WaveClass::Load(IStream * stream)
 }
 
 // gamemd 0x75F7D0 WaveClass::Save(IStream *, BOOL)
-long WaveClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL WaveClass::Save(IStream * stream, int clearDirty)
 {
 	Internal_Save(stream, clearDirty); // 0x410320; the answer is dropped
 	// The count, then every cell pointer: four bytes each (a pointer

@@ -49,8 +49,8 @@ public:
 	// the node count and each node's original owner and unit as saved
 	// pointers. Load makes the nodes anew (their link timers restarted and
 	// run out) and has every pointer swizzled.
-	long Load(IStream * stream) override;
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Takes `target` over (a techno CanCapture allows): a one-unit
 	// controller first frees what it holds; the target changes hands to
@@ -144,7 +144,7 @@ public:
 	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Whether an infinite controller holds more than its nominal maximum;
 	// `pipState` then receives whether the overload pip is showing.

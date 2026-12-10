@@ -111,7 +111,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {1C470B0E-69D7-11D2-B8F2-006008C809ED}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14), IPersistStream: AbstractClass's part (the object's
 	// image), the owner's pointer handed to the swizzle manager, then the
@@ -126,13 +126,13 @@ public:
 	// an empty vector the word before the block); FIX
 	// FoggedLoadRefusedRecord in the body swizzles only a record that was
 	// added.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18), IPersistStream: AbstractClass's part, the number of
 	// pictures, each record. A failed first or second write is answered
 	// as it is; quirk kept: a record that fails to write ends the writing
 	// and the answer is still 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 11 (+0x2C). 0x4D27B0: mov eax, 0x3D.
 	// gamemd 0x4D27B0 FoggedObjectClass::WhatAmI() const

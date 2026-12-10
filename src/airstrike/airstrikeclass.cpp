@@ -69,7 +69,7 @@ AirstrikeClass::~AirstrikeClass()
 }
 
 // gamemd 0x41D7A0 AirstrikeClass::GetClassID(ClassID *) const
-long AirstrikeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL AirstrikeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -80,7 +80,7 @@ long AirstrikeClass::GetClassID(ClassID * id) const
 }
 
 // gamemd 0x41D6F0 AirstrikeClass::Load(IStream *)
-long AirstrikeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL AirstrikeClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) >= 0) {
@@ -96,7 +96,7 @@ long AirstrikeClass::Load(IStream * stream)
 }
 
 // gamemd 0x41D780 AirstrikeClass::Save(IStream *, BOOL)
-long AirstrikeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL AirstrikeClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320, a tail call
 }

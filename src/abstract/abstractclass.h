@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "runtime/structures.h"
 
 class CRCEngine;
@@ -119,6 +120,12 @@ public:
 	// Slot 8 (+0x20): nothing but the vtables (see the definition).
 	virtual ~AbstractClass();
 
+	// Slots 0 to 7 are the COM interface's (IUnknown, IPersist,
+	// IPersistStream): __stdcall in the executable, `this` on the stack and
+	// the arguments popped by the callee (OPENYR_SYSTEM_CALL), as are
+	// Fetch_ID and What_Am_I and the non-virtual Create_ID, Internal_Load
+	// and Internal_Save below. Every override is declared the same way.
+	//
 	// Slot 0 (+0x00), IUnknown: 0x80004003 (E_POINTER) without `out`;
 	// `*out` is cleared, then set to the object for IUnknown,
 	// IPersistStream, IPersist or IRTTITypeInfo (the interface at +0x04;
@@ -126,7 +133,7 @@ public:
 	// (through the AddRef slot), answering 0; any other id answers
 	// 0x80004002 (E_NOINTERFACE) and leaves `*out` null. HouseClass,
 	// HouseTypeClass and AircraftClass have their own bodies.
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out);
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out);
 
 	// Slots 1 and 2 (+0x04, +0x08), IUnknown: game objects are not reference
 	// counted through COM; both answer 1 and change nothing. (BulletClass
@@ -135,10 +142,10 @@ public:
 	// then a jump); one object stands for both pointers here.
 	// gamemd 0x410300 AbstractClass::AddRef()
 	// gamemd 0x4105F0 AbstractClass::AddRef()
-	virtual unsigned long AddRef() { return 1; }
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() { return 1; }
 	// gamemd 0x410310 AbstractClass::Release()
 	// gamemd 0x410600 AbstractClass::Release()
-	virtual unsigned long Release() { return 1; }
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() { return 1; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
@@ -146,7 +153,7 @@ public:
 	// shared return-zero stub 0x4C9150 here, which nothing can call (it
 	// does not pop the argument): answering 0 and leaving `id` alone is its
 	// effect.
-	virtual long GetClassID(ClassID * id) const
+	virtual long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const
 	{
 		(void)id;
 		return 0;
@@ -155,7 +162,7 @@ public:
 	// Slot 4 (+0x10), IPersistStream: 0 (S_OK) when the object changed
 	// since it was saved, 1 (S_FALSE) when not.
 	// gamemd 0x410450 AbstractClass::IsDirty() const
-	virtual long IsDirty() const { return Dirty ? 0 : 1; }
+	virtual long OPENYR_SYSTEM_CALL IsDirty() const { return Dirty ? 0 : 1; }
 
 	// Slots 5 and 6 (+0x14, +0x18), IPersistStream: reads the object from
 	// a saved game / writes it to one. AbstractClass's own vtable, like
@@ -163,12 +170,12 @@ public:
 	// return-zero stub 0x4C9150 in both; answering 0 is its effect.
 	// Each class whose own Load / Save the executable has overrides them
 	// (all converted; about a hundred classes); the others answer this.
-	virtual long Load(IStream * stream)
+	virtual long OPENYR_SYSTEM_CALL Load(IStream * stream)
 	{
 		(void)stream;
 		return 0;
 	}
-	virtual long Save(IStream * stream, int clearDirty)
+	virtual long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty)
 	{
 		(void)stream;
 		(void)clearDirty;
@@ -180,7 +187,7 @@ public:
 	// wraps as a 32-bit integer; the high half is always 0). 0x80004003
 	// (E_POINTER) for null.
 	// gamemd 0x4103E0 AbstractClass::GetSizeMax(ULARGE_INTEGER *) const
-	virtual long GetSizeMax(unsigned long long * size) const
+	virtual long OPENYR_SYSTEM_CALL GetSizeMax(unsigned long long * size) const
 	{
 		if (size == nullptr) {
 			return static_cast<long>(0x80004003u);
@@ -220,21 +227,22 @@ public:
 
 	// The id that saving and targeting use. In the executable this is slot 4
 	// (+0x10) of the IRTTITypeInfo interface vtable at +0x04, a __stdcall
-	// that receives the interface pointer; here it is a plain virtual.
-	virtual int Fetch_ID() const;
+	// that receives the interface pointer; here a virtual of the main
+	// vtable with the same convention.
+	virtual int OPENYR_SYSTEM_CALL Fetch_ID() const;
 
 	// Slot 3 (+0x0C) of the same interface vtable (YRpp What_Am_I), a
 	// __stdcall that receives the interface pointer: the object's kind
 	// through the main vtable (WhatAmI, slot 11). CellClass answers its kind
-	// itself. A plain virtual here, like Fetch_ID.
+	// itself. A virtual of the main vtable here, like Fetch_ID.
 	// gamemd 0x410210 AbstractClass::What_Am_I() const
-	virtual AbstractType What_Am_I() const { return WhatAmI(); }
+	virtual AbstractType OPENYR_SYSTEM_CALL What_Am_I() const { return WhatAmI(); }
 
 	// Slot 5 (+0x14) of the same interface vtable: gives the object a new
 	// id, the scenario's next number (0 while there is no scenario). Every
-	// class's interface vtable holds this one function, so it is a plain
-	// method here.
-	void Create_ID();
+	// class's interface vtable holds this one function, so it is a
+	// non-virtual method here (still __stdcall).
+	void OPENYR_SYSTEM_CALL Create_ID();
 
 	// Slot 15 (+0x3C): the house that owns the object. AbstractClass's own
 	// entry is `xor eax, eax; ret`: no house. TechnoClass answers its Owner.
@@ -298,7 +306,7 @@ public:
 	// executable's layout (a 64-bit build), so the image is read into a
 	// block and handed to Unpack_Image, which takes the fields it knows
 	// out of it; after a failed read the object keeps its fields.
-	long Internal_Load(IStream * stream);
+	long OPENYR_SYSTEM_CALL Internal_Load(IStream * stream);
 
 	// (?) The part every class's Save (slot 6) starts with, likewise not
 	// a slot: 0x80004003 without a stream; writes four bytes, the
@@ -307,7 +315,7 @@ public:
 	//
 	// Modelling, as in Internal_Load (the layout differs): the image
 	// written is the block Pack_Image fills, not the object's memory.
-	long Internal_Save(IStream * stream, int clearDirty);
+	long OPENYR_SYSTEM_CALL Internal_Save(IStream * stream, int clearDirty);
 
 	// Not game functions: the object as the executable has it in memory,
 	// `Size()` bytes, for Internal_Save and Internal_Load (the same pair

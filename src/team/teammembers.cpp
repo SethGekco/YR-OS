@@ -363,7 +363,7 @@ void TeamClass::SuspendTeams(int priority, HouseClass * house)
 }
 
 // gamemd 0x6EC450 TeamClass::Load(IStream *)
-long TeamClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TeamClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

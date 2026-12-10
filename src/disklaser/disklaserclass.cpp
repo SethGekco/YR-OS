@@ -76,7 +76,7 @@ void DiskLaserClass::Fire(TechnoClass * owner, AbstractClass * target, WeaponTyp
 }
 
 // gamemd 0x4A7C30 DiskLaserClass::GetClassID(ClassID *) const
-long DiskLaserClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL DiskLaserClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -116,7 +116,7 @@ DiskLaserClass::~DiskLaserClass()
 }
 
 // gamemd 0x4A7B90 DiskLaserClass::Load(IStream *)
-long DiskLaserClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL DiskLaserClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {
@@ -130,7 +130,7 @@ long DiskLaserClass::Load(IStream * stream)
 }
 
 // gamemd 0x4A7C10 DiskLaserClass::Save(IStream *, int)
-long DiskLaserClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL DiskLaserClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
 }

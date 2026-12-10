@@ -44,11 +44,11 @@ public:
 	// Slot 5 (+0x14), IPersistStream: ObjectClass's part (ObjectClass::
 	// Load); on success Type is handed to the swizzle manager. The answer
 	// is ObjectClass's.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass::Internal_Save and its answer
 	// unchanged.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: ObjectClass's image and Type at +0xAC as the
 	// four bytes a saved game holds (see AbstractClass::Pack_Image).
@@ -94,7 +94,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {0E272DC7-9C0F-11D1-B709-00A024DDAFD1}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// gamemd 0x5FDF50 OverlayClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Overlay; }

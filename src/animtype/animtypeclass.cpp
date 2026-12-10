@@ -188,7 +188,7 @@ AnimTypeClass * AnimTypeClass::FindOrAllocateIn(char const * name, DynamicVector
 }
 
 // gamemd 0x428970 AnimTypeClass::Save(IStream *, BOOL)
-long AnimTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL AnimTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
 	if (static_cast<int>(result) >= 0) {
@@ -240,7 +240,7 @@ int AnimTypeClass::FindIndexUnlessNone(char const * id)
 }
 
 // gamemd 0x428990 AnimTypeClass::GetClassID(ClassID *) const
-long AnimTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL AnimTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -523,7 +523,7 @@ void AnimTypeClass::LoadTheaterSpecificArt(int theater)
 }
 
 // gamemd 0x428800 AnimTypeClass::Load(IStream *)
-long AnimTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL AnimTypeClass::Load(IStream * stream)
 {
 	long const result = ObjectTypeClass::Load(stream); // 0x5F9720
 	if (static_cast<int>(result) < 0) {

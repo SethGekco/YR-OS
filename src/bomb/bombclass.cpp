@@ -47,7 +47,7 @@ int BombClass::GetCurrentFlickerFrame() const
 }
 
 // gamemd 0x438B00 BombClass::GetClassID(ClassID *) const
-long BombClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL BombClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -218,7 +218,7 @@ void BombClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x438B40 BombClass::Load(IStream *)
-long BombClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL BombClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {
@@ -236,7 +236,7 @@ long BombClass::Load(IStream * stream)
 }
 
 // gamemd 0x438BD0 BombClass::Save(IStream *, int)
-long BombClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL BombClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
 }

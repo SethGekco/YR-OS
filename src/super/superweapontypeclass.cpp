@@ -65,7 +65,7 @@ SuperWeaponTypeClass * SuperWeaponTypeClass::FindFirstOfAction(int action)
 }
 
 // gamemd 0x6CE7C0 SuperWeaponTypeClass::GetClassID(ClassID *) const
-long SuperWeaponTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL SuperWeaponTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -105,7 +105,7 @@ template int VectorClass<SuperWeaponTypeClass *>::GetItemIndex(SuperWeaponTypeCl
 template SuperWeaponTypeClass * VectorClass<SuperWeaponTypeClass *>::GetItem(int) const;
 
 // gamemd 0x6CE8D0 SuperWeaponTypeClass::Save(IStream *, BOOL)
-long SuperWeaponTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL SuperWeaponTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) >= 0) {
@@ -229,7 +229,7 @@ SHPStruct * Sidebar_Shape(char const (&file)[0x18])
 } // namespace
 
 // gamemd 0x6CE800 SuperWeaponTypeClass::Load(IStream *)
-long SuperWeaponTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL SuperWeaponTypeClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

@@ -42,17 +42,17 @@ public:
 	void ConstructNoInit();
 
 	// Slot 3 (+0x0C), IPersist.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14): AbstractClass's part (Internal_Load); on success the
 	// owner, the target, the two aircraft types and the flight's first
 	// aircraft are handed to the swizzle manager. Answers the read's result
 	// either way.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save), its answer
 	// passed on.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: the fields at +0x24 .. +0x5C for Internal_Save
 	// and Internal_Load (AbstractClass::Pack_Image).

@@ -27,7 +27,7 @@ TaskForceClass::TaskForceClass(char const * id)
 }
 
 // gamemd 0x6E8710 TaskForceClass::GetClassID(ClassID *) const
-long TaskForceClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL TaskForceClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -67,7 +67,7 @@ template int VectorClass<TaskForceClass *>::GetItemIndex(TaskForceClass * const 
 template TaskForceClass * VectorClass<TaskForceClass *>::GetItem(int) const;
 
 // gamemd 0x6E8680 TaskForceClass::Save(IStream *, BOOL)
-long TaskForceClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TaskForceClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) >= 0) {
@@ -378,7 +378,7 @@ bool TaskForceClass::SaveToINI(INIClass * ini)
 }
 
 // gamemd 0x6E86A0 TaskForceClass::Load(IStream *)
-long TaskForceClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TaskForceClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

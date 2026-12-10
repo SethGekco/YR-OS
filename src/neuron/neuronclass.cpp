@@ -36,7 +36,7 @@ NeuronClass::~NeuronClass()
 }
 
 // gamemd 0x43A500 NeuronClass::GetClassID(ClassID *) const
-long NeuronClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL NeuronClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -48,7 +48,7 @@ long NeuronClass::GetClassID(ClassID * id) const
 }
 
 // gamemd 0x43A540 NeuronClass::Load(IStream *)
-long NeuronClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL NeuronClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {
@@ -62,7 +62,7 @@ long NeuronClass::Load(IStream * stream)
 }
 
 // gamemd 0x43A5B0 NeuronClass::Save(IStream *, int)
-long NeuronClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL NeuronClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = Internal_Save(stream, clearDirty); // 0x410320
 	return static_cast<int>(result) < 0 ? result : 0;

@@ -68,7 +68,7 @@ void TiberiumClass::ComputeCRC(CRCEngine & crc) const
 }
 
 // gamemd 0x721E40 TiberiumClass::GetClassID(ClassID *) const
-long TiberiumClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL TiberiumClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -79,7 +79,7 @@ long TiberiumClass::GetClassID(ClassID * id) const
 }
 
 // gamemd 0x7220A0 TiberiumClass::GetSizeMax(ULARGE_INTEGER *) const
-long TiberiumClass::GetSizeMax(unsigned long long * size) const
+long OPENYR_SYSTEM_CALL TiberiumClass::GetSizeMax(unsigned long long * size) const
 {
 	long const result = AbstractClass::GetSizeMax(size);
 	// The answer is a 32-bit HRESULT: negative (E_POINTER) leaves `size`
@@ -406,7 +406,7 @@ void TiberiumClass::FreeAllGrowthLogic()
 #include <cstring>
 
 // gamemd 0x721E80 TiberiumClass::Load(IStream *)
-long TiberiumClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TiberiumClass::Load(IStream * stream)
 {
 	// Before anything is read: both cell processes' blocks are freed and
 	// nulled and their counts zeroed (the freeing half inlined twice), and
@@ -468,7 +468,7 @@ long TiberiumClass::Load(IStream * stream)
 }
 
 // gamemd 0x7220D0 TiberiumClass::Save(IStream *, BOOL)
-long TiberiumClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TiberiumClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) < 0) {

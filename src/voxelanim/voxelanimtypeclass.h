@@ -88,17 +88,17 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {2EBB6D66-0D4D-11D2-8172-006008055BB5}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14): ObjectTypeClass's part (whose failure is the
 	// answer), the six pointers handed to the swizzle manager (Warhead,
 	// BounceAnim, ExpireAnim, TrailerAnim, Spawns, AttachedSystem, in that
 	// order), the voxel loaded (ObjectTypeClass::LoadVoxel). 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): ObjectTypeClass's part; a failure is the answer,
 	// anything else 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// The saved image of the fields from +0x294 (see
 	// AbstractClass::Pack_Image): the pointers as their 32-bit ids, the

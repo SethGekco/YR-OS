@@ -60,7 +60,7 @@ void BuildingLightClass::SetBehaviour(SpotlightBehaviour mode)
 }
 
 // gamemd 0x436910 BuildingLightClass::GetClassID(ClassID *) const
-long BuildingLightClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL BuildingLightClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER

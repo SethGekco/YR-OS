@@ -128,7 +128,7 @@ void AITriggerTypeClass::RegisterFailure()
 }
 
 // gamemd 0x41E500 AITriggerTypeClass::GetClassID(ClassID *) const
-long AITriggerTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL AITriggerTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -515,7 +515,7 @@ int Team_Tech_Level(TeamTypeClass const * team, int level)
 } // namespace
 
 // gamemd 0x41E540 AITriggerTypeClass::Load(IStream *)
-long AITriggerTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL AITriggerTypeClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {
@@ -531,7 +531,7 @@ long AITriggerTypeClass::Load(IStream * stream)
 }
 
 // gamemd 0x41E5C0 AITriggerTypeClass::Save(IStream *, BOOL)
-long AITriggerTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL AITriggerTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) >= 0) {

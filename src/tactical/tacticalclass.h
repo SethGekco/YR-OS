@@ -64,7 +64,7 @@ class TacticalClass : public AbstractClass
 public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14), IPersistStream: AbstractClass::Internal_Load (a
 	// failure answered as it is, nothing more done), then the loading
@@ -72,11 +72,11 @@ public:
 	// VisibleCellCount saved cells handed to the swizzle manager; the view
 	// moved to TacticalCoord1 as SetTacticalCoord does (clamped unless in
 	// Armageddon mode; both coordinates, UpdateViewOrigin, Redrawing); 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18), IPersistStream: AbstractClass::Internal_Save, a
 	// success answered as 0 and a failure as it is.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// (?) Slot 24 (+0x60), the class's own: a line from `from` to `to` on
 	// DSurface::Temp through the depth buffer (DrawLineColor_AZ, slot 13,

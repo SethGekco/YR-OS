@@ -36,8 +36,8 @@ public:
 	// 0x40-byte image (AbstractClass::Internal_Load / Internal_Save),
 	// answered as they answer; after a load the firer, the target and the
 	// weapon are swizzled.
-	long Load(IStream * stream) override;
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 	void Pack_Image(unsigned char * image) const override;
 	void Unpack_Image(unsigned char const * image) override;
 
@@ -54,7 +54,7 @@ public:
 	void ComputeCRC(CRCEngine & crc) const override;
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Starts the laser: `owner` fires `weapon` at `target` for `damage`.
 	// The firer, damage, target and weapon are kept, the effect starts

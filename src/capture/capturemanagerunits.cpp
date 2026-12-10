@@ -479,7 +479,7 @@ void CaptureManagerClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x4728E0 CaptureManagerClass::Save(IStream *, int)
-long CaptureManagerClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL CaptureManagerClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = Internal_Save(stream, clearDirty);
 	if (static_cast<int>(result) < 0) {
@@ -508,7 +508,7 @@ long CaptureManagerClass::Save(IStream * stream, int clearDirty)
 }
 
 // gamemd 0x472720 CaptureManagerClass::Load(IStream *)
-long CaptureManagerClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL CaptureManagerClass::Load(IStream * stream)
 {
 	long result = Internal_Load(stream);
 	if (static_cast<int>(result) < 0) {

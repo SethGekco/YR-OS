@@ -132,7 +132,7 @@ bool CampaignClass::LoadFromINI(INIClass * ini)
 }
 
 // gamemd 0x46CF80 CampaignClass::GetClassID(ClassID *) const
-long CampaignClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL CampaignClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -170,7 +170,7 @@ void CampaignClass::ComputeCRC(CRCEngine & crc) const
 }
 
 // gamemd 0x46D000 CampaignClass::Load(IStream *)
-long CampaignClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL CampaignClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {
@@ -183,7 +183,7 @@ long CampaignClass::Load(IStream * stream)
 }
 
 // gamemd 0x46D050 CampaignClass::Save(IStream *, int)
-long CampaignClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL CampaignClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = Internal_Save(stream, clearDirty); // 0x410320
 	return static_cast<int>(result) < 0 ? result : 0;

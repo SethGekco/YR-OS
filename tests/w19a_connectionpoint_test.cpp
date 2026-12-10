@@ -65,7 +65,7 @@ struct Fake : AbstractClass
 	AbstractType WhatAmI() const override { return AbstractType::None; }
 	int GetArrayIndex() const override { return 0; }
 
-	long QueryInterface(ClassID const & interfaceId, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override
 	{
 		Asked = interfaceId;
 		++Questions;
@@ -77,8 +77,8 @@ struct Fake : AbstractClass
 		*out = nullptr;
 		return NoInterface;
 	}
-	unsigned long AddRef() override { return static_cast<unsigned long>(++References); }
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return static_cast<unsigned long>(++References); }
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		++Releases;
 		return static_cast<unsigned long>(--References);

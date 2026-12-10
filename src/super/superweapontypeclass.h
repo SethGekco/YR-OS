@@ -21,14 +21,14 @@ class SuperWeaponTypeClass : public AbstractTypeClass
 public:
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
 	// that is not a failure becomes 0 (S_OK).
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 5 (+0x14): AbstractClass::Internal_Load (whose failure is the
 	// answer); the UI name resolved again and SidebarImage cleared (the
 	// no-init constructor); WeaponType and AuxBuilding handed to the
 	// swizzle manager; SidebarImage the shape SidebarImageFile names with
 	// ".SHP" (MixFileClass::Retrieve), or XXICON.SHP when there is none. 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// The saved image of the fields from +0x98 (see
 	// AbstractClass::Pack_Image): the pointers as their 32-bit ids, the
@@ -42,7 +42,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// gamemd 0x6CE8F0 SuperWeaponTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::SuperWeaponType; }

@@ -345,7 +345,7 @@ void WeaponTypeClass::ComputeCRC(CRCEngine & crc) const
 }
 
 // gamemd 0x772C90 WeaponTypeClass::GetClassID(ClassID *) const
-long WeaponTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL WeaponTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -447,7 +447,7 @@ void WeaponTypeClass::ConstructNoInit()
 }
 
 // gamemd 0x772CD0 WeaponTypeClass::Load(IStream *)
-long WeaponTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL WeaponTypeClass::Load(IStream * stream)
 {
 	Report.Clear();     // +0xBC, through the vtable (+0x0C)
 	DownReport.Clear(); // +0xD8
@@ -477,7 +477,7 @@ long WeaponTypeClass::Load(IStream * stream)
 }
 
 // gamemd 0x772EB0 WeaponTypeClass::Save(IStream *, BOOL)
-long WeaponTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL WeaponTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) < 0) {

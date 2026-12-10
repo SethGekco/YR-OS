@@ -190,12 +190,12 @@ class Recorder final : public AbstractClass
 {
 public:
 	explicit Recorder(unsigned char tag) : Tag(tag) {}
-	long GetClassID(ClassID * id) const override
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override
 	{
 		*id = ClassID{0x11111111u, 0x2222, 0x3333, {1, 2, 3, 4, 5, 6, 7, 8}};
 		return 0;
 	}
-	long Save(IStream * stream, int clearDirty) override
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override
 	{
 		++Saves;
 		LastClear = clearDirty;
@@ -203,7 +203,7 @@ public:
 		stream->Write(bytes, 4, nullptr);
 		return SaveAnswer;
 	}
-	unsigned long Release() override { return ReleaseAnswer; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return ReleaseAnswer; }
 	AbstractType WhatAmI() const override { return AbstractType::None; }
 	int Size() const override { return 0x24; }
 	unsigned char Tag;

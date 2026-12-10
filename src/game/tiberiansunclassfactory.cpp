@@ -10,7 +10,7 @@
 TiberianSunClassFactory TiberianSunClassFactory::Instance; // 0xA8E8C8
 
 // gamemd 0x429210 TiberianSunClassFactory::QueryInterface(ClassID const &, void **)
-long TiberianSunClassFactory::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL TiberianSunClassFactory::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	if (out == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -24,13 +24,13 @@ long TiberianSunClassFactory::QueryInterface(ClassID const & interfaceId, void *
 }
 
 // gamemd 0x4E8240 TiberianSunClassFactory::AddRef()
-unsigned long TiberianSunClassFactory::AddRef()
+unsigned long OPENYR_SYSTEM_CALL TiberianSunClassFactory::AddRef()
 {
 	return 1;
 }
 
 // gamemd 0x4E8250 TiberianSunClassFactory::Release()
-unsigned long TiberianSunClassFactory::Release()
+unsigned long OPENYR_SYSTEM_CALL TiberianSunClassFactory::Release()
 {
 	return 1;
 }

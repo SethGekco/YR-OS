@@ -121,7 +121,7 @@ void TeamTypeClass::PointerExpired(AbstractClass * object, bool removed)
 }
 
 // gamemd 0x6F1C40 TeamTypeClass::GetClassID(ClassID *) const
-long TeamTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL TeamTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -259,7 +259,7 @@ HouseClass * TeamTypeClass::GetHouse() const
 }
 
 // gamemd 0x6F1B90 TeamTypeClass::Save(IStream *, BOOL)
-long TeamTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TeamTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) >= 0) {
@@ -533,7 +533,7 @@ void TeamTypeClass::SaveToINIList(INIClass * ini, int global)
 }
 
 // gamemd 0x6F1BB0 TeamTypeClass::Load(IStream *)
-long TeamTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TeamTypeClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

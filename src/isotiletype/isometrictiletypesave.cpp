@@ -14,7 +14,7 @@
 #include <cstring>
 
 // gamemd 0x549D90 IsometricTileTypeClass::GetClassID(ClassID *) const
-long IsometricTileTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL IsometricTileTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -41,7 +41,7 @@ void IsometricTileTypeClass::ConstructNoInit()
 }
 
 // gamemd 0x549C80 IsometricTileTypeClass::Load(IStream *)
-long IsometricTileTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL IsometricTileTypeClass::Load(IStream * stream)
 {
 	DynamicVectorClass<LightConvertClass *> & converts = LightConvertClass::Array; // 0x87F698
 	for (int i = 0; i < converts.Count; ++i) {
@@ -65,7 +65,7 @@ long IsometricTileTypeClass::Load(IStream * stream)
 }
 
 // gamemd 0x549D70 IsometricTileTypeClass::Save(IStream *, BOOL)
-long IsometricTileTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL IsometricTileTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
 	if (static_cast<int>(result) >= 0) {

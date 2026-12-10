@@ -152,7 +152,7 @@ bool CaptureManagerClass::NeedsToDrawLinks() const
 }
 
 // gamemd 0x472960 CaptureManagerClass::GetClassID(ClassID *) const
-long CaptureManagerClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL CaptureManagerClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER

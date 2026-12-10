@@ -34,11 +34,11 @@ public:
 	// script, owner, tag, first member, closest member, focus, spawn cell,
 	// queued focus, target house and the word at +0x44) go to the swizzle
 	// manager.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
 	// that is not a failure becomes 0 (S_OK).
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: the saved-game image of the fields (see
 	// AbstractClass::Pack_Image).
@@ -51,7 +51,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 10 (+0x28): `object` has died. Whichever of the tag, the owner,
 	// the script, the focus, the queued focus, the spawn cell, the type,

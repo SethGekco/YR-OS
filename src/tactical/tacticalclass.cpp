@@ -353,7 +353,7 @@ void TacticalClass::PointerExpired(AbstractClass * object, bool removed)
 }
 
 // gamemd 0x6DBCE0 TacticalClass::GetClassID(ClassID*) const
-long TacticalClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL TacticalClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -364,7 +364,7 @@ long TacticalClass::GetClassID(ClassID * id) const
 }
 
 // gamemd 0x6DBE00 TacticalClass::Save(IStream*, BOOL)
-long TacticalClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TacticalClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = Internal_Save(stream, clearDirty); // 0x410320
 	return result < 0 ? result : 0;
@@ -390,7 +390,7 @@ TacticalClass::~TacticalClass()
 }
 
 // gamemd 0x6DBD20 TacticalClass::Load(IStream*)
-long TacticalClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TacticalClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

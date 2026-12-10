@@ -190,7 +190,7 @@ void TagClass::NotifyLocalChanged(int variable)
 }
 
 // gamemd 0x6E56A0 TagClass::GetClassID(ClassID *) const
-long TagClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL TagClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -462,7 +462,7 @@ bool TagClass::RaiseEvent(int event, ObjectClass * object, CellStruct cell, bool
 }
 
 // gamemd 0x6E57A0 TagClass::Save(IStream *, BOOL)
-long TagClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TagClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) >= 0) {
@@ -501,7 +501,7 @@ void TagClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x6E5730 TagClass::Load(IStream *)
-long TagClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TagClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

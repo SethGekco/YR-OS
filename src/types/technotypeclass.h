@@ -131,7 +131,7 @@ public:
 	// Explosion, DestroyAnim, DebrisMaximums, Prerequisite,
 	// PrerequisiteOverride, DamageParticleSystems and DestroyParticleSystems
 	// (through 0x67A520, 0x67A4A0 and 0x717B20). 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 5 (+0x14): eighteen lists emptied (all but the two particle
 	// system lists), ObjectTypeClass's part (whose failure is the
@@ -145,7 +145,7 @@ public:
 	// names; PaletteFile from Palette=, and Palette made from it when it
 	// is not empty. 0. Not a complete load: the derived types' Load slots
 	// run the no-init constructor (ConstructNoInit) after it.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Not game functions: the type's fields at their offsets in the saved
 	// image (see AbstractClass::Pack_Image). Unpack_Image takes the values
@@ -162,7 +162,7 @@ public:
 	// DebrisAnims, Dock, DebrisMaximums and the two particle system
 	// lists), added to the low 32 bits only (they wrap; the high half is
 	// left as it is). 0.
-	long GetSizeMax(unsigned long long * size) const override;
+	long OPENYR_SYSTEM_CALL GetSizeMax(unsigned long long * size) const override;
 
 	// Slot 25 (+0x64): ObjectTypeClass's part first (its failure is the
 	// answer), then some 250 keys of the type's section in the rules INI,

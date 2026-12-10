@@ -20,7 +20,7 @@ void Swizzle(void * field)
 } // namespace
 
 // gamemd 0x4839F0 CellClass::Load(IStream *)
-long CellClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL CellClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

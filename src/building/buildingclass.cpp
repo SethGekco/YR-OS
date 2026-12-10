@@ -387,7 +387,7 @@ bool BuildingClass::IsArmed() const
 }
 
 // gamemd 0x459E80 BuildingClass::GetClassID(ClassID *) const
-long BuildingClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL BuildingClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER

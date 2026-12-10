@@ -81,11 +81,11 @@ public:
 	// lost); a bullet with a follow-up animation joins the animation
 	// listeners; type, firer, warhead, target, weapon and follow-up
 	// animation go to the swizzle manager. ObjectClass's answer.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18), IPersistStream: AbstractClass's part
 	// (Internal_Save) and nothing more.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slots 1 and 2 (+0x04, +0x08), IUnknown: bullets, unlike every other
 	// game object, are reference counted for real (the projectile
@@ -93,15 +93,15 @@ public:
 	// count at 0xABCD3C that the locomotors keep
 	// (LocomotionClass::LocomotorCount: it counts live references to
 	// bullets too). Release deletes the bullet when the count reaches 0.
-	unsigned long AddRef() override;
-	unsigned long Release() override;
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override;
+	unsigned long OPENYR_SYSTEM_CALL Release() override;
 
 	// (?) Whether the type turns toward its target (its ROT above 0). The
 	// type is read unchecked. No caller in the executable.
 	bool IsHoming() const;
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 73 (+0x124): ObjectClass's Mark.
 	bool Mark(MarkType mark) override;

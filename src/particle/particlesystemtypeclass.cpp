@@ -1,7 +1,7 @@
 #include "particle/particlesystemtypeclass.h"
 
 // gamemd 0x6447A0 ParticleSystemTypeClass::GetClassID(CLSID *) const
-long ParticleSystemTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL ParticleSystemTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -16,7 +16,7 @@ long ParticleSystemTypeClass::GetClassID(ClassID * id) const
 #include <cstring>
 
 // gamemd 0x6447E0 ParticleSystemTypeClass::Load(IStream *)
-long ParticleSystemTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL ParticleSystemTypeClass::Load(IStream * stream)
 {
 	long const result = ObjectTypeClass::Load(stream); // 0x5F9720
 	if (static_cast<int>(result) >= 0) {
@@ -30,7 +30,7 @@ long ParticleSystemTypeClass::Load(IStream * stream)
 }
 
 // gamemd 0x644830 ParticleSystemTypeClass::Save(IStream *, BOOL)
-long ParticleSystemTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL ParticleSystemTypeClass::Save(IStream * stream, int clearDirty)
 {
 	// Quirk kept: ObjectTypeClass's answer is not looked at; always 0.
 	ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950

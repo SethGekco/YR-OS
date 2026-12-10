@@ -51,7 +51,7 @@ AbstractClass::~AbstractClass() = default;
 // back four bytes, then a jump).
 // gamemd 0x410260 AbstractClass::QueryInterface(REFIID, void **)
 // gamemd 0x4105E0 AbstractClass::QueryInterface(REFIID, void **)
-long AbstractClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL AbstractClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	// The ids at 0x7F7C90, 0x7F7C80, 0x7F7C70 and 0x7E9AE0.
 	static ClassID const IUnknownId{0x00000000u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
@@ -86,7 +86,7 @@ long AbstractClass::QueryInterface(ClassID const & interfaceId, void ** out)
 }
 
 // gamemd 0x410220 AbstractClass::Fetch_ID() const
-int AbstractClass::Fetch_ID() const
+int OPENYR_SYSTEM_CALL AbstractClass::Fetch_ID() const
 {
 	// The original reads the dword at +0x0C from the IRTTITypeInfo interface
 	// pointer it is called through (the object's +0x04), so the object's +0x10.
@@ -94,7 +94,7 @@ int AbstractClass::Fetch_ID() const
 }
 
 // gamemd 0x410230 AbstractClass::Create_ID()
-void AbstractClass::Create_ID()
+void OPENYR_SYSTEM_CALL AbstractClass::Create_ID()
 {
 	// Called through the interface pointer like Fetch_ID: the dword at +0x0C
 	// from it is the object's +0x10.
@@ -470,7 +470,7 @@ void AbstractClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x410380 AbstractClass::Internal_Load(IStream *) (?)
-long AbstractClass::Internal_Load(IStream * stream)
+long OPENYR_SYSTEM_CALL AbstractClass::Internal_Load(IStream * stream)
 {
 	if (stream == nullptr) {
 		return static_cast<long>(static_cast<int>(0x80004003u));
@@ -495,7 +495,7 @@ long AbstractClass::Internal_Load(IStream * stream)
 }
 
 // gamemd 0x410320 AbstractClass::Internal_Save(IStream *, int) (?)
-long AbstractClass::Internal_Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL AbstractClass::Internal_Save(IStream * stream, int clearDirty)
 {
 	if (stream == nullptr) {
 		return static_cast<long>(static_cast<int>(0x80004003u));

@@ -71,7 +71,7 @@ ParasiteClass::ParasiteClass(BareNoInit)
 }
 
 // gamemd 0x6296D0 ParasiteClass::GetClassID(ClassID *) const
-long ParasiteClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL ParasiteClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -653,7 +653,7 @@ template int VectorClass<ParasiteClass *>::GetItemIndex(ParasiteClass * const *)
 template ParasiteClass * VectorClass<ParasiteClass *>::GetItem(int) const;
 
 // gamemd 0x6295B0 ParasiteClass::Load(IStream *)
-long ParasiteClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL ParasiteClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {
@@ -715,7 +715,7 @@ void ParasiteClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x6296B0 ParasiteClass::Save(IStream *, BOOL)
-long ParasiteClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL ParasiteClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
 }

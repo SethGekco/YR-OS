@@ -206,7 +206,7 @@ int ArmorType_FindIndex(char const * name)
 }
 
 // gamemd 0x75E080 WarheadTypeClass::GetClassID(ClassID *) const
-long WarheadTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL WarheadTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -481,7 +481,7 @@ void WarheadTypeClass::ConstructNoInit()
 }
 
 // gamemd 0x75E0C0 WarheadTypeClass::Load(IStream *)
-long WarheadTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL WarheadTypeClass::Load(IStream * stream)
 {
 	DebrisTypes.Clear();    // +0x18C, through the vtable (+0x0C)
 	DebrisMaximums.Clear(); // +0x1A8
@@ -533,7 +533,7 @@ void WarheadTypeClass::PointerExpired(AbstractClass * object, bool removed)
 }
 
 // gamemd 0x75E2C0 WarheadTypeClass::Save(IStream *, BOOL)
-long WarheadTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL WarheadTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) < 0) {

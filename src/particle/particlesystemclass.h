@@ -86,19 +86,19 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14): ObjectClass::Load (a failure is answered as it is);
 	// the particle vector made anew; Type, Target and Owner swizzled; the
 	// count and the particles' addresses read (a failed read is answered
 	// as it is), appended, and each entry swizzled. 0.
 	// Quirk kept: OwnerHouse (+0xFC) is not swizzled; see Unpack_Image.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part only (Internal_Save, not
 	// ObjectClass's Save), then the count and each particle's address;
 	// the first failure is answered, else the last write's answer.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: the fields at their offsets in the saved image
 	// (see AbstractClass::Pack_Image). The particle vector's words are

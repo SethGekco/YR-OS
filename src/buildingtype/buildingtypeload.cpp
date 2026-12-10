@@ -337,7 +337,7 @@ void BuildingTypeClass::LoadArt(int theater)
 }
 
 // gamemd 0x465010 BuildingTypeClass::Load(IStream *)
-long BuildingTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL BuildingTypeClass::Load(IStream * stream)
 {
 	// The build-up shape when it may be freed (FreeBuildup, +0x1762: not
 	// BuildupLoaded), then the six owned shapes.

@@ -48,7 +48,7 @@ VoxelAnimClass::~VoxelAnimClass()
 }
 
 // gamemd 0x74AAD0 VoxelAnimClass::GetClassID(CLSID *) const
-long VoxelAnimClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL VoxelAnimClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -59,13 +59,13 @@ long VoxelAnimClass::GetClassID(ClassID * id) const
 }
 
 // gamemd 0x74AA10 VoxelAnimClass::Save(IStream *, BOOL)
-long VoxelAnimClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL VoxelAnimClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
 }
 
 // gamemd 0x74A970 VoxelAnimClass::Load(IStream *)
-long VoxelAnimClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL VoxelAnimClass::Load(IStream * stream)
 {
 	long const result = ObjectClass::Load(stream); // 0x5F5E80
 	if (static_cast<int>(result) < 0) {

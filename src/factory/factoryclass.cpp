@@ -202,7 +202,7 @@ bool FactoryClass::AbandonProduction()
 }
 
 // gamemd 0x4CA230 FactoryClass::GetClassID(ClassID *) const
-long FactoryClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL FactoryClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -555,7 +555,7 @@ void FactoryClass::ComputeCRC(CRCEngine & crc) const
 }
 
 // gamemd 0x4CA3C0 FactoryClass::Save(IStream *, int)
-long FactoryClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL FactoryClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) < 0) {
@@ -580,7 +580,7 @@ long FactoryClass::Save(IStream * stream, int clearDirty)
 }
 
 // gamemd 0x4CA270 FactoryClass::Load(IStream *)
-long FactoryClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL FactoryClass::Load(IStream * stream)
 {
 	long result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

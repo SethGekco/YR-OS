@@ -97,7 +97,7 @@ template SideClass * VectorClass<SideClass *>::GetItem(int) const;
 #include "platform/com.h"
 
 // gamemd 0x6A4780 SideClass::Load(IStream *)
-long SideClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL SideClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {
@@ -136,7 +136,7 @@ long SideClass::Load(IStream * stream)
 }
 
 // gamemd 0x6A48A0 SideClass::Save(IStream *, BOOL)
-long SideClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL SideClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) < 0) {
@@ -153,7 +153,7 @@ long SideClass::Save(IStream * stream, int clearDirty)
 }
 
 // gamemd 0x6A4740 SideClass::GetClassID(CLSID *) const
-long SideClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL SideClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER

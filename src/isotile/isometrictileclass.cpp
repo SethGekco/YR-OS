@@ -204,7 +204,7 @@ bool IsometricTileClass::Mark(MarkType mark)
 }
 
 // gamemd 0x543AB0 IsometricTileClass::GetClassID(ClassID *) const
-long IsometricTileClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL IsometricTileClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -215,7 +215,7 @@ long IsometricTileClass::GetClassID(ClassID * id) const
 }
 
 // gamemd 0x543990 IsometricTileClass::Load(IStream *)
-long IsometricTileClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL IsometricTileClass::Load(IStream * stream)
 {
 	long const result = ObjectClass::Load(stream); // 0x5F5E80
 	if (static_cast<int>(result) >= 0) {
@@ -227,7 +227,7 @@ long IsometricTileClass::Load(IStream * stream)
 }
 
 // gamemd 0x5439F0 IsometricTileClass::Save(IStream *, BOOL)
-long IsometricTileClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL IsometricTileClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) >= 0) {

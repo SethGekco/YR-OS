@@ -32,14 +32,14 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by; E_POINTER for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slots 5 and 6 (+0x14, +0x18), IPersistStream: the address and the
 	// 0x38-byte image (AbstractClass::Internal_Load / Internal_Save), both
 	// answering 0 for any success; after a load the three pointers are
 	// swizzled (+0x28 first).
-	long Load(IStream * stream) override;
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 	void Pack_Image(unsigned char * image) const override;
 	void Unpack_Image(unsigned char const * image) override;
 

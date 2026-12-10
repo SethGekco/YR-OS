@@ -11,7 +11,7 @@
 #include "runtime/crc.h"
 
 // gamemd 0x6B1130 SlaveManagerClass::GetClassID(ClassID *) const (?)
-long SlaveManagerClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL SlaveManagerClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -429,7 +429,7 @@ SlaveManagerClass::~SlaveManagerClass()
 #include "trigger/triggerimage.h"
 
 // gamemd 0x6B1170 SlaveManagerClass::Load(IStream *)
-long SlaveManagerClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL SlaveManagerClass::Load(IStream * stream)
 {
 	long result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {
@@ -504,7 +504,7 @@ long SlaveManagerClass::Load(IStream * stream)
 }
 
 // gamemd 0x6B1300 SlaveManagerClass::Save(IStream *, BOOL)
-long SlaveManagerClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL SlaveManagerClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) < 0) {

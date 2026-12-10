@@ -154,7 +154,7 @@ TEventClass::TEventClass()
 }
 
 // gamemd 0x71F880 TEventClass::GetClassID(ClassID *) const
-long TEventClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL TEventClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -637,7 +637,7 @@ template int VectorClass<TEventClass *>::GetItemIndex(TEventClass * const *) con
 template TEventClass * VectorClass<TEventClass *>::GetItem(int) const;
 
 // gamemd 0x71F930 TEventClass::Save(IStream *, BOOL)
-long TEventClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TEventClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) >= 0) {
@@ -676,7 +676,7 @@ void TEventClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x71F8C0 TEventClass::Load(IStream *)
-long TEventClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TEventClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

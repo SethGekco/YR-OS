@@ -56,32 +56,32 @@ public:
 	// IPersistStream and IRTTITypeInfo (the interface at +0x04; one object
 	// stands for both pointers here) and counts it (AddRef through the
 	// vtable); E_POINTER without `out`, E_NOINTERFACE for any other id.
-	long QueryInterface(ClassID const & interfaceId, void ** out) override;
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override;
 
 	// Slots 1 and 2 (+0x04, +0x08), IUnknown: a country is never counted.
 	// The second address of each is the entry of the interface at +0x04
 	// (`this` moved back four bytes, then a jump).
 	// gamemd 0x512740 HouseTypeClass::AddRef()
 	// gamemd 0x5139F0 HouseTypeClass::AddRef()
-	unsigned long AddRef() override { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 1; }
 	// gamemd 0x512750 HouseTypeClass::Release()
 	// gamemd 0x513A00 HouseTypeClass::Release()
-	unsigned long Release() override { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return 1; }
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {1DD43928-046B-11D2-ACA4-006008055BB5}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 4 (+0x10), IPersistStream: always 0 (S_OK, "changed").
 	// gamemd 0x512280 HouseTypeClass::IsDirty() const
-	long IsDirty() const override { return 0; }
+	long OPENYR_SYSTEM_CALL IsDirty() const override { return 0; }
 
 	// Slot 6 (+0x18), IPersistStream: AbstractClass's part
 	// (Internal_Save; its failure answered as it is), then the three
 	// veteran lists, each as its count and its entries (four bytes each,
 	// the pointers: TriggerImage ids here). The results of those writes are
 	// not looked at; the answer is 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 5 (+0x14), IPersistStream: the three veteran lists emptied,
 	// then AbstractClass::Internal_Load (whose failure is the answer); the
@@ -89,7 +89,7 @@ public:
 	// again and read back, each its count and its entries (no read's
 	// answer is looked at: a failed read leaves the stack word it reads
 	// into as it was), then every entry handed to the swizzle manager. 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// The loading constructor (YRpp's noinit_t; 0x511650), run in place by
 	// Load: AbstractTypeClass's (0x410960: the UI name resolved again from
@@ -106,7 +106,7 @@ public:
 
 	// Slot 7 (+0x1C), IPersistStream: 0x1B4 bytes (the object and the
 	// stream's four-byte prefix); E_POINTER without `size`.
-	long GetSizeMax(unsigned long long * size) const override;
+	long OPENYR_SYSTEM_CALL GetSizeMax(unsigned long long * size) const override;
 
 	// Slot 11 (+0x2C): mov eax, 0xE.
 	// gamemd 0x512710 HouseTypeClass::WhatAmI() const

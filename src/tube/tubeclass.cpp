@@ -156,7 +156,7 @@ TubeClass::~TubeClass()
 }
 
 // gamemd 0x7286D0 TubeClass::GetClassID(CLSID *) const
-long TubeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL TubeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -228,7 +228,7 @@ void TubeClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x7281A0 TubeClass::Load(IStream *)
-long TubeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TubeClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {
@@ -245,7 +245,7 @@ long TubeClass::Load(IStream * stream)
 }
 
 // gamemd 0x7281E0 TubeClass::Save(IStream *, BOOL)
-long TubeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TubeClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) < 0) {

@@ -147,7 +147,7 @@ void FootClass::ConstructNoInit()
 }
 
 // gamemd 0x4DB3C0 FootClass::Load(IStream *)
-long FootClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL FootClass::Load(IStream * stream)
 {
 	if (Locomotor != nullptr) { // +0x674
 		Locomotor->Release(); // slot 2
@@ -204,7 +204,7 @@ long FootClass::Load(IStream * stream)
 }
 
 // gamemd 0x4DB690 FootClass::Save(IStream *, BOOL)
-long FootClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL FootClass::Save(IStream * stream, int clearDirty)
 {
 	long result = TechnoClass::Save(stream, clearDirty); // 0x70C250
 	if (static_cast<int>(result) < 0) {

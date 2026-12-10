@@ -96,7 +96,7 @@ bool BuildingLightClass::Limbo()
 
 // gamemd 0x4369C0 BuildingLightClass::Save(IStream *, BOOL)
 // (Ghidra's FUN_004369C0; slot 6 of BuildingLightClass's vtable.)
-long BuildingLightClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL BuildingLightClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
 }
@@ -178,7 +178,7 @@ int BuildingLightClass::GetBeamWidth() const
 #include <cstring>
 
 // gamemd 0x436950 BuildingLightClass::Load(IStream *)
-long BuildingLightClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL BuildingLightClass::Load(IStream * stream)
 {
 	long const result = ObjectClass::Load(stream); // 0x5F5E80
 	if (static_cast<int>(result) >= 0) {

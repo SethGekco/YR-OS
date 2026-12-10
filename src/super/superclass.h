@@ -81,11 +81,11 @@ public:
 	// constructor), a weapon saved with an animation joins the animation
 	// notification list again, the type, owner and animation are
 	// swizzled and the blink timer is cleared. 0 (S_OK).
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
 	// that is not a failure becomes 0 (S_OK).
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: the weapon's fields in the saved image (see
 	// AbstractClass::Pack_Image), pointers as their saved ids. UIName
@@ -104,7 +104,7 @@ public:
 	// the class's own copy: 0x39 directly, not through WhatAmI (0x6CE1F0:
 	// mov eax, 0x39; ret 4).
 	// gamemd 0x6CE1F0 SuperClass::What_Am_I() const
-	AbstractType What_Am_I() const override { return AbstractType::Super; }
+	AbstractType OPENYR_SYSTEM_CALL What_Am_I() const override { return AbstractType::Super; }
 
 	// Slot 10 (+0x28): `object` has died. A dead owner or type is forgotten;
 	// a dead Animation is forgotten and AnimationGotInvalid set. `removed`
@@ -117,7 +117,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 13 (+0x34): the base's words, then IsPresent, IsOneTime,
 	// IsReady, CameoChargeState, ChargeDrainState, CanHold and

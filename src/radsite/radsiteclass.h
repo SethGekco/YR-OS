@@ -16,13 +16,13 @@ class RadSiteClass : public AbstractClass
 public:
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
 	// nothing else.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 5 (+0x14): AbstractClass's part (a failure is answered as it
 	// is); the no-init constructor: both timers restarted on the current
 	// frame with nothing left (so both run out at the next Update); the
 	// light source swizzled. Its answer.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Not game functions: the fields at their offsets in the saved image
 	// (see AbstractClass::Pack_Image).
@@ -46,7 +46,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Every radiation site: the DynamicVectorClass<RadSiteClass*> at
 	// 0xB04BD0.

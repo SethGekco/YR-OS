@@ -13,7 +13,7 @@
 #include "unittype/unittypeclass.h"
 
 // gamemd 0x744470 UnitClass::Load(IStream *)
-long UnitClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL UnitClass::Load(IStream * stream)
 {
 	// IndexClass::Remove_Index inlined on TargetIndex (0xB0E840; the
 	// search 0x41C590) under the id the object has before the load.
@@ -55,7 +55,7 @@ released:
 }
 
 // gamemd 0x744600 UnitClass::Save(IStream *, BOOL)
-long UnitClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL UnitClass::Save(IStream * stream, int clearDirty)
 {
 	if (ElectricBolt != nullptr) { // +0x6DC
 		// EBolt's destructor body (0x4C2C10) is run on the bolt, which is

@@ -62,12 +62,12 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 7 (+0x1C), IPersistStream: AbstractClass's answer plus four
 	// bytes for each debris animation and four for their count. The sum is
 	// added to the low half of `size` only (no carry into the high half).
-	long GetSizeMax(unsigned long long * size) const override;
+	long OPENYR_SYSTEM_CALL GetSizeMax(unsigned long long * size) const override;
 
 	// Slot 5 (+0x14): both cell processes' blocks are freed and the
 	// debris list emptied before the read; AbstractClass's part (a
@@ -75,11 +75,11 @@ public:
 	// restarted with nothing left); Image swizzled; the count and the
 	// debris types' addresses read unchecked, appended and swizzled; the
 	// six block pointers nulled. 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (a failure is answered), then
 	// the count and each debris type's address, unchecked. 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: the fields at their offsets in the saved image
 	// (see AbstractClass::Pack_Image). The debris list's words and the

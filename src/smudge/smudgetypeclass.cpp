@@ -83,7 +83,7 @@ SmudgeTypeClass::~SmudgeTypeClass()
 }
 
 // gamemd 0x6B58D0 SmudgeTypeClass::GetClassID(CLSID *) const
-long SmudgeTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL SmudgeTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -94,7 +94,7 @@ long SmudgeTypeClass::GetClassID(ClassID * id) const
 }
 
 // gamemd 0x6B5850 SmudgeTypeClass::Load(IStream *)
-long SmudgeTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL SmudgeTypeClass::Load(IStream * stream)
 {
 	long const result = ObjectTypeClass::Load(stream); // 0x5F9720
 	if (static_cast<int>(result) < 0) {
@@ -109,7 +109,7 @@ long SmudgeTypeClass::Load(IStream * stream)
 }
 
 // gamemd 0x6B58B0 SmudgeTypeClass::Save(IStream *, BOOL)
-long SmudgeTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL SmudgeTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
 	if (static_cast<int>(result) >= 0) {

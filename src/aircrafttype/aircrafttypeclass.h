@@ -52,16 +52,16 @@ public:
 	int Size() const override { return 0xE10; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 6 (+0x18): TechnoTypeClass's part; a failure is the answer,
 	// anything else 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 5 (+0x14): TechnoTypeClass's part (whose failure is the
 	// answer), its no-init constructor, Trailer handed to the swizzle
 	// manager, the voxel and the image loaded. 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Not game functions: TechnoTypeClass's image and the aircraft's own
 	// fields at their offsets (see AbstractClass::Pack_Image); Trailer

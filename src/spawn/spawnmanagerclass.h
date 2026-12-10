@@ -55,7 +55,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 13 (+0x34): the base's words, then the status, the ids of the
 	// queued and the current target, what is left on the spawn and the
@@ -149,8 +149,8 @@ public:
 	// node count and each node's 0x18 bytes; Load makes the nodes anew and
 	// has every spawn, the owner, the spawn type and both targets
 	// swizzled.
-	long Load(IStream * stream) override;
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: the saved-game image (AbstractClass).
 	void Pack_Image(unsigned char * image) const override;

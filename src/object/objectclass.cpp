@@ -1765,7 +1765,7 @@ bool ObjectClass::SpawnParachuted(CoordStruct const & coords)
 #include <new>
 
 // gamemd 0x5F5E80 ObjectClass::Load(IStream *)
-long ObjectClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL ObjectClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

@@ -441,7 +441,7 @@ double HouseClass::GetArmorMultiplier(TechnoTypeClass const * type) const
 // gamemd 0x510A50 HouseClass::QueryInterface(REFIID, void **)
 // gamemd 0x510A80 HouseClass::QueryInterface(REFIID, void **)
 // gamemd 0x510AD0 HouseClass::QueryInterface(REFIID, void **)
-long HouseClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL HouseClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	// The ids at 0x7F7C90, 0x7EA768, 0x7E9B00, 0x7F7CD0, 0x7F7C70 and
 	// 0x7F7C80.
@@ -491,7 +491,7 @@ long HouseClass::QueryInterface(ClassID const & interfaceId, void ** out)
 // gamemd 0x510A60 HouseClass::AddRef()
 // gamemd 0x510A90 HouseClass::AddRef()
 // gamemd 0x510AE0 HouseClass::AddRef()
-unsigned long HouseClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL HouseClass::AddRef()
 {
 	return 1;
 }
@@ -501,7 +501,7 @@ unsigned long HouseClass::AddRef()
 // gamemd 0x510A70 HouseClass::Release()
 // gamemd 0x510AA0 HouseClass::Release()
 // gamemd 0x510AF0 HouseClass::Release()
-unsigned long HouseClass::Release()
+unsigned long OPENYR_SYSTEM_CALL HouseClass::Release()
 {
 	return 1;
 }
@@ -1311,7 +1311,7 @@ void HouseClass::SDDTORAllAndTriggers()
 }
 
 // gamemd 0x5046F0 HouseClass::GetClassID(CLSID *) const
-long HouseClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL HouseClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER

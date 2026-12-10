@@ -141,7 +141,7 @@ void BuildingClass::ConstructNoInit()
 }
 
 // gamemd 0x453E20 BuildingClass::Load(IStream *)
-long BuildingClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL BuildingClass::Load(IStream * stream)
 {
 	// IndexClass::Remove_Index inlined on TargetIndex (0xB0E840; the
 	// search 0x41C590) under the id the object has before the load. The
@@ -235,7 +235,7 @@ long Read_List(IStream * stream, DynamicVectorClass<InfantryClass *> & list, uns
 } // namespace
 
 // gamemd 0x454190 BuildingClass::Save(IStream *, BOOL)
-long BuildingClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL BuildingClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = TechnoClass::Save(stream, clearDirty); // 0x70C250
 	if (static_cast<int>(result) < 0) {

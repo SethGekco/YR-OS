@@ -13,7 +13,7 @@
 #include "trigger/triggerimage.h"
 
 // gamemd 0x41B430 AircraftClass::Load(IStream *)
-long AircraftClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL AircraftClass::Load(IStream * stream)
 {
 	// IndexClass::Remove_Index inlined on TargetIndex (0xB0E840; the
 	// search 0x41C590) under the id the object has before the load.
@@ -59,7 +59,7 @@ long AircraftClass::Load(IStream * stream)
 }
 
 // gamemd 0x41B5C0 AircraftClass::Save(IStream *, BOOL)
-long AircraftClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL AircraftClass::Save(IStream * stream, int clearDirty)
 {
 	return FootClass::Save(stream, clearDirty); // 0x4DB690
 }

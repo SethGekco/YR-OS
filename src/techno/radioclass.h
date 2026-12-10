@@ -34,12 +34,12 @@ public:
 	// its capacity read (4 bytes) and set, that many links read (4 bytes
 	// each, the saving process's addresses) and handed to the swizzle
 	// manager; 0. A failed read is the answer.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass::Internal_Save, then the link
 	// vector's capacity and each link's address (4 bytes each); 0. The
 	// first failed write is the answer.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 10 (+0x28): ObjectClass's body, then every link that is
 	// `object` is dropped when `removed` is set.

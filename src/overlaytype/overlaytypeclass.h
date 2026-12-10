@@ -38,7 +38,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {5AF2CE79-0634-11D2-ACA4-006008055BB5}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// gamemd 0x5FEF00 OverlayTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::OverlayType; }
@@ -182,10 +182,10 @@ public:
 	// the theater's extension for a Theater type, otherwise ImageFile +
 	// ".SHP" with the theater's letter (ImageName_SetTheaterLetter). 0 on
 	// success, else ObjectTypeClass's failure.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): ObjectTypeClass::Save; any success is 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: ObjectTypeClass's image and the keys from +0x294
 	// to +0x2B8 at their offsets, CellAnim as the four bytes a saved game

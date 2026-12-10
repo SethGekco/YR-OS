@@ -27,12 +27,12 @@ public:
 	// AbstractTypeClass's no-init constructor runs in place (0x410960, a
 	// seam) and the owner, the tag, the script and the task force go to
 	// the swizzle manager.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
 	// that is not a failure becomes 0 (S_OK). (AbstractTypeClass packs no
 	// fields of its own yet: MERGE.)
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 8 (+0x20): announced as expired, out of Array and
 	// NotifyInvalidType, then AbstractTypeClass's part.
@@ -107,7 +107,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// gamemd 0x6F20A0 TeamTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::TeamType; }

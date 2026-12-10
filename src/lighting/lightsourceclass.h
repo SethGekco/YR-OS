@@ -52,7 +52,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 11 (+0x2C).
 	// gamemd 0x555140 LightSourceClass::WhatAmI() const
@@ -68,11 +68,11 @@ public:
 	// Slot 5 (+0x14): the image (AbstractClass::Internal_Load), then the
 	// loading constructor (AbstractClass's, nothing to do, and the
 	// vtables); 0, or the read's HRESULT.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): the image (AbstractClass::Internal_Save); 0, or the
 	// write's HRESULT.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// The save image: the light's fields at their offsets.
 	void Pack_Image(unsigned char * image) const override;

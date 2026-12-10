@@ -200,7 +200,7 @@ bool ObjectTypeClass::LoadFromINI(INIClass * ini)
 }
 
 // gamemd 0x5F9720 ObjectTypeClass::Load(IStream *)
-long ObjectTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL ObjectTypeClass::Load(IStream * stream)
 {
 	// The first cache's Clear is inlined, the other three call 0x5F9B60.
 	VoxelMainCache.Clear();         // +0x244
@@ -241,7 +241,7 @@ long ObjectTypeClass::Load(IStream * stream)
 }
 
 // gamemd 0x5F9950 ObjectTypeClass::Save(IStream *, BOOL)
-long ObjectTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL ObjectTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) >= 0) {
@@ -251,7 +251,7 @@ long ObjectTypeClass::Save(IStream * stream, int clearDirty)
 }
 
 // gamemd 0x5F9970 ObjectTypeClass::GetSizeMax(ULARGE_INTEGER *) const
-long ObjectTypeClass::GetSizeMax(unsigned long long * size) const
+long OPENYR_SYSTEM_CALL ObjectTypeClass::GetSizeMax(unsigned long long * size) const
 {
 	long result = AbstractClass::GetSizeMax(size); // 0x4103E0, called directly
 	if (static_cast<int>(result) >= 0) {

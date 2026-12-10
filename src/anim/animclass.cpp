@@ -241,7 +241,7 @@ AnimClass::~AnimClass()
 }
 
 // gamemd 0x426540 AnimClass::GetClassID(ClassID *) const
-long AnimClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL AnimClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -812,7 +812,7 @@ bool AnimClass::DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unk
 #include "runtime/crc.h"
 
 // gamemd 0x4253B0 AnimClass::Save(IStream *, int)
-long AnimClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL AnimClass::Save(IStream * stream, int clearDirty)
 {
 	LightConvertIndex = -1; // +0xD8
 	if (LightConvert != nullptr) { // +0xD4

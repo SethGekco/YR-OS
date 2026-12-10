@@ -999,7 +999,7 @@ BulletClass * InfantryClass::Fire(AbstractClass * target, int weaponIndex)
 #include "text/stringtable.h"
 
 // gamemd 0x523300 InfantryClass::GetClassID(ClassID *) const
-long InfantryClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL InfantryClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER

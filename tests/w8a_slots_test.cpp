@@ -178,7 +178,7 @@ template<class Base>
 struct Counted : Base
 {
 	using Base::Base;
-	unsigned long AddRef() override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override
 	{
 		++Refs;
 		return 1;

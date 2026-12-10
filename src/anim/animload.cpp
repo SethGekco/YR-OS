@@ -13,7 +13,7 @@
 #include <new>
 
 // gamemd 0x425280 AnimClass::Load(IStream *)
-long AnimClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL AnimClass::Load(IStream * stream)
 {
 	long const result = ObjectClass::Load(stream); // 0x5F5E80
 	if (static_cast<int>(result) < 0) {

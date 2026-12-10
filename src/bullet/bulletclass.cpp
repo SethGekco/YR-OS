@@ -139,7 +139,7 @@ BulletClass::~BulletClass()
 }
 
 // gamemd 0x46AE70 BulletClass::Load(IStream *)
-long BulletClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL BulletClass::Load(IStream * stream)
 {
 	long const result = ObjectClass::Load(stream); // 0x5F5E80
 	if (static_cast<int>(result) < 0) {
@@ -308,7 +308,7 @@ bool BulletClass::Mark(MarkType mark)
 }
 
 // gamemd 0x46B560 BulletClass::GetClassID(ClassID *) const
-long BulletClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL BulletClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -322,7 +322,7 @@ long BulletClass::GetClassID(ClassID * id) const
 // four bytes and jump here.
 // gamemd 0x46AFD0 BulletClass::AddRef()
 // gamemd 0x46B990 BulletClass::AddRef()
-unsigned long BulletClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL BulletClass::AddRef()
 {
 	// InterlockedIncrement in the executable; the game calls it from one
 	// thread.
@@ -332,7 +332,7 @@ unsigned long BulletClass::AddRef()
 
 // gamemd 0x46AFF0 BulletClass::Release()
 // gamemd 0x46B9A0 BulletClass::Release()
-unsigned long BulletClass::Release()
+unsigned long OPENYR_SYSTEM_CALL BulletClass::Release()
 {
 	--LocomotionClass::LocomotorCount;
 	int const count = --RefCount;
@@ -396,7 +396,7 @@ template BulletClass * VectorClass<BulletClass *>::GetItem(int) const;
 
 // gamemd 0x46AFB0 BulletClass::Save(IStream *, int)
 // (Ghidra's FUN_0046AFB0; slot 6 of BulletClass's vtable.)
-long BulletClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL BulletClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty);
 }

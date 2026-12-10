@@ -211,7 +211,7 @@ TriggerClass::TriggerClass(TriggerTypeClass * type)
 }
 
 // gamemd 0x726820 TriggerClass::GetClassID(ClassID *) const
-long TriggerClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL TriggerClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -391,7 +391,7 @@ bool TriggerClass::FireActions(ObjectClass * object, CellStruct cell)
 }
 
 // gamemd 0x7268D0 TriggerClass::Save(IStream *, BOOL)
-long TriggerClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TriggerClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) >= 0) {
@@ -434,7 +434,7 @@ void TriggerClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x726860 TriggerClass::Load(IStream *)
-long TriggerClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TriggerClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

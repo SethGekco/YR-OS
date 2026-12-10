@@ -1,7 +1,7 @@
 #include "particle/particleclass.h"
 
 // gamemd 0x62D930 ParticleClass::GetClassID(CLSID *) const
-long ParticleClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL ParticleClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -233,7 +233,7 @@ int Half_Manhattan(Point2D const & point)
 }
 
 // gamemd 0x62D810 ParticleClass::Save(IStream *, BOOL)
-long ParticleClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL ParticleClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = Internal_Save(stream, clearDirty); // 0x410320
 	unknown_130 = 1; // +0x130

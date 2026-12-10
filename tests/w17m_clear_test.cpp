@@ -83,7 +83,7 @@ class Corpse : public AbstractClass
 public:
 	AbstractType WhatAmI() const override { return AbstractType::Abstract; }
 	bool IsDead() const override { return true; }
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		Log.push_back("inactive");
 		return 0;

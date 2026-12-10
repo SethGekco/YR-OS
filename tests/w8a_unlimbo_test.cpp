@@ -166,7 +166,7 @@ public:
 		return FakeObject::Mark(mark);
 	}
 	Layer InWhichLayer() const override { return NoLayer ? Layer::None : FakeObject::InWhichLayer(); }
-	int Fetch_ID() const override { return Id; }
+	int OPENYR_SYSTEM_CALL Fetch_ID() const override { return Id; }
 
 	mutable int Asked = 0;
 	mutable CellClass * AskedCell = nullptr;

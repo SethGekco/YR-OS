@@ -243,7 +243,7 @@ bool TActionClass::ToggleTrainCrate(HouseClass *, ObjectClass *, TriggerClass *,
 }
 
 // gamemd 0x6E3D70 TActionClass::GetClassID(ClassID *) const
-long TActionClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL TActionClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -1260,7 +1260,7 @@ bool TActionClass::RadarEventAdd(HouseClass *, ObjectClass *, TriggerClass *, Ce
 }
 
 // gamemd 0x6E3E30 TActionClass::Save(IStream *, BOOL)
-long TActionClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TActionClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) >= 0) {
@@ -1315,7 +1315,7 @@ void TActionClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x6E3DB0 TActionClass::Load(IStream *)
-long TActionClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TActionClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

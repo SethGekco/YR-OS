@@ -23,7 +23,7 @@ VeinholeMonsterClass * VeinholeMonsterClass::GetVeinholeMonsterFrom(CellStruct c
 }
 
 // gamemd 0x74F2D0 VeinholeMonsterClass::GetClassID(ClassID *) const
-long VeinholeMonsterClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL VeinholeMonsterClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -364,7 +364,7 @@ template VeinholeMonsterClass * VectorClass<VeinholeMonsterClass *>::GetItem(int
 template bool DynamicVectorClass<VeinholeMonsterClass *>::RemoveItem(int);
 
 // gamemd 0x74EEE0 VeinholeMonsterClass::Save(IStream*, BOOL)
-long VeinholeMonsterClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL VeinholeMonsterClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
 }

@@ -49,7 +49,7 @@ public:
 	int Size() const override { return 0xE8; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 53 (+0xD4): ObjectClass's body; a light that went into limbo
 	// then leaves the logic list (LogicClass::RemoveObject).
@@ -57,12 +57,12 @@ public:
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save), whose answer
 	// is handed on.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 5 (+0x14), IPersistStream: ObjectClass's Load, whose answer is
 	// handed on; after a good one the owner and the followed object go to
 	// the swizzle manager.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Not game functions: ObjectClass's saved-game image (see
 	// AbstractClass::Pack_Image) with the motion at its offsets (+0xB0 ..

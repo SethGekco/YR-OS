@@ -86,7 +86,7 @@ CellStruct * OverlayTypeClass::GetFoundationData(bool includeBib) const
 }
 
 // gamemd 0x5FEC30 OverlayTypeClass::GetClassID(CLSID *) const
-long OverlayTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL OverlayTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -284,7 +284,7 @@ void OverlayTypeClass::Init(int theater)
 #include "trigger/triggerimage.h"
 
 // gamemd 0x5FEAF0 OverlayTypeClass::Load(IStream *)
-long OverlayTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL OverlayTypeClass::Load(IStream * stream)
 {
 	long const result = ObjectTypeClass::Load(stream); // 0x5F9720
 	if (static_cast<int>(result) < 0) {
@@ -325,7 +325,7 @@ long OverlayTypeClass::Load(IStream * stream)
 }
 
 // gamemd 0x5FEC10 OverlayTypeClass::Save(IStream *, BOOL)
-long OverlayTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL OverlayTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
 	if (static_cast<int>(result) >= 0) {

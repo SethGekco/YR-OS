@@ -54,7 +54,7 @@ Point2D * OverlayClass::GetDrawOffset(Point2D * result, int overlayIndex)
 }
 
 // gamemd 0x5FDF10 OverlayClass::GetClassID(CLSID *) const
-long OverlayClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL OverlayClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -116,7 +116,7 @@ OverlayClass::~OverlayClass()
 }
 
 // gamemd 0x5FD8F0 OverlayClass::Load(IStream *)
-long OverlayClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL OverlayClass::Load(IStream * stream)
 {
 	long const result = ObjectClass::Load(stream); // 0x5F5E80
 	if (static_cast<int>(result) >= 0) {
@@ -128,7 +128,7 @@ long OverlayClass::Load(IStream * stream)
 }
 
 // gamemd 0x5FD950 OverlayClass::Save(IStream *, BOOL)
-long OverlayClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL OverlayClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
 }

@@ -36,12 +36,12 @@ public:
 	// Slot 5 (+0x14): AbstractClass's part (Internal_Load); then
 	// AbstractTypeClass's no-init constructor runs in place (0x410960, a
 	// seam).
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
 	// that is not a failure becomes 0 (S_OK). (AbstractTypeClass packs no
 	// fields of its own yet: MERGE.)
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 8 (+0x20): announced as expired, out of Array, then
 	// AbstractTypeClass's part.
@@ -82,7 +82,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 10 (+0x28): a team type has died. Every action 18 holds an index
 	// into TeamTypeClass::Array as its argument: indexes above the dead

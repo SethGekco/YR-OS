@@ -291,7 +291,7 @@ void TeamClass::GetTaskForceMissingMemberTypes(DynamicVectorClass<TechnoTypeClas
 }
 
 // gamemd 0x6EC560 TeamClass::GetClassID(ClassID *) const
-long TeamClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL TeamClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -510,7 +510,7 @@ template int VectorClass<TeamClass *>::GetItemIndex(TeamClass * const *) const;
 template TeamClass * VectorClass<TeamClass *>::GetItem(int) const;
 
 // gamemd 0x6EC540 TeamClass::Save(IStream *, BOOL)
-long TeamClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TeamClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) >= 0) {

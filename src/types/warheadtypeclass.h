@@ -55,7 +55,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14): DebrisTypes and DebrisMaximums emptied, then
 	// AbstractClass::Internal_Load (whose failure is the answer); the UI
@@ -63,12 +63,12 @@ public:
 	// and DebrisMaximums made again and read back (see SavedLists::Reader:
 	// no read's answer is looked at); the animations', the debris types'
 	// and Particle's pointers handed to the swizzle manager. 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass::Internal_Save (whose failure is the
 	// answer), then AnimList, DebrisTypes and DebrisMaximums, each its
 	// count and 4 bytes per entry, the write answers not looked at. 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 10 (+0x28): `object` going away: Particle forgotten when it is
 	// that, and the first entry of AnimList that is it taken out (the

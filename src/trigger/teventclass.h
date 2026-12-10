@@ -24,12 +24,12 @@ public:
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
 	// that is not a failure becomes 0 (S_OK). (No class of the chain
 	// packs fields of its own yet: MERGE.)
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 5 (+0x14): AbstractClass's part (Internal_Load); on success the
 	// three pointers (next event, team type, house) are handed to the
 	// swizzle manager; 0 then.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Appends the event's part of a map line to `buffer` (YRpp's name):
 	// "kind,1,team type's ID" with a team type; else "kind,2,Value,String"
@@ -59,7 +59,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// gamemd 0x71FA60 TEventClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Event; }

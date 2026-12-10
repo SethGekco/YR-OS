@@ -113,7 +113,7 @@ RadSiteClass::~RadSiteClass()
 }
 
 // gamemd 0x65B470 RadSiteClass::GetClassID(ClassID *) const
-long RadSiteClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL RadSiteClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -389,7 +389,7 @@ template int VectorClass<RadSiteClass *>::GetItemIndex(RadSiteClass * const *) c
 template RadSiteClass * VectorClass<RadSiteClass *>::GetItem(int) const;
 
 // gamemd 0x65B450 RadSiteClass::Save(IStream *, BOOL)
-long RadSiteClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL RadSiteClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
 }
@@ -400,7 +400,7 @@ long RadSiteClass::Save(IStream * stream, int clearDirty)
 #include "trigger/triggerimage.h"
 
 // gamemd 0x65B3D0 RadSiteClass::Load(IStream *)
-long RadSiteClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL RadSiteClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

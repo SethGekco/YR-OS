@@ -908,7 +908,7 @@ void TechnoTypeClass::SaveParticleSystemList(IStream * stream, DynamicVectorClas
 }
 
 // gamemd 0x716DC0 TechnoTypeClass::Save(IStream *, BOOL)
-long TechnoTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TechnoTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
 	if (static_cast<int>(result) < 0) {
@@ -938,7 +938,7 @@ long TechnoTypeClass::Save(IStream * stream, int clearDirty)
 }
 
 // gamemd 0x7170A0 TechnoTypeClass::GetSizeMax(ULARGE_INTEGER *) const
-long TechnoTypeClass::GetSizeMax(unsigned long long * size) const
+long OPENYR_SYSTEM_CALL TechnoTypeClass::GetSizeMax(unsigned long long * size) const
 {
 	long const result = ObjectTypeClass::GetSizeMax(size); // 0x5F9970
 	if (static_cast<int>(result) < 0) {
@@ -997,7 +997,7 @@ void ShapeFileName(char (&result)[0x104], char const * name)
 } // namespace
 
 // gamemd 0x7162F0 TechnoTypeClass::Load(IStream *)
-long TechnoTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TechnoTypeClass::Load(IStream * stream)
 {
 	// Through each list's vtable (+0x0C); the particle system lists are not
 	// emptied here.

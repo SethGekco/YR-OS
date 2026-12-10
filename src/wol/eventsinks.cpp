@@ -713,19 +713,19 @@ WOL::ChatEventSinkObject::ChatEventSinkObject()
 }
 
 // gamemd 0x7AC700 ATL::CComObject<CChatEventSink>::QueryInterface(IID const &, void * *)
-long WOL::ChatEventSinkObject::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL WOL::ChatEventSinkObject::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	return Query(this, IID_IChatEvent, interfaceId, out); // the map at 0x7F7698
 }
 
 // gamemd 0x7AC690 ATL::CComObject<CChatEventSink>::AddRef()
-unsigned long WOL::ChatEventSinkObject::AddRef()
+unsigned long OPENYR_SYSTEM_CALL WOL::ChatEventSinkObject::AddRef()
 {
 	return static_cast<unsigned long>(++RefCount); // InterlockedIncrement 0x7E11C8
 }
 
 // gamemd 0x7AC6B0 ATL::CComObject<CChatEventSink>::Release()
-unsigned long WOL::ChatEventSinkObject::Release()
+unsigned long OPENYR_SYSTEM_CALL WOL::ChatEventSinkObject::Release()
 {
 	return Drop(this); // InterlockedDecrement 0x7E11CC
 }
@@ -806,19 +806,19 @@ WOL::NetUtilEventSinkObject::NetUtilEventSinkObject()
 }
 
 // gamemd 0x7AC870 ATL::CComObject<CNetUtilEventSink>::QueryInterface(IID const &, void * *)
-long WOL::NetUtilEventSinkObject::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL WOL::NetUtilEventSinkObject::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	return Query(this, IID_INetUtilEvent, interfaceId, out); // the map at 0x7F7650
 }
 
 // gamemd 0x7AC800 ATL::CComObject<CNetUtilEventSink>::AddRef()
-unsigned long WOL::NetUtilEventSinkObject::AddRef()
+unsigned long OPENYR_SYSTEM_CALL WOL::NetUtilEventSinkObject::AddRef()
 {
 	return static_cast<unsigned long>(++RefCount);
 }
 
 // gamemd 0x7AC820 ATL::CComObject<CNetUtilEventSink>::Release()
-unsigned long WOL::NetUtilEventSinkObject::Release()
+unsigned long OPENYR_SYSTEM_CALL WOL::NetUtilEventSinkObject::Release()
 {
 	return Drop(this);
 }
@@ -834,19 +834,19 @@ WOL::DownloadEventSinkObject::DownloadEventSinkObject() :
 }
 
 // gamemd 0x7AD690 ATL::CComObject<CDownloadEventSink>::QueryInterface(IID const &, void * *)
-long WOL::DownloadEventSinkObject::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL WOL::DownloadEventSinkObject::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	return Query(this, IID_IDownloadEvent, interfaceId, out); // the map at 0x7F7638
 }
 
 // gamemd 0x7AD620 ATL::CComObject<CDownloadEventSink>::AddRef()
-unsigned long WOL::DownloadEventSinkObject::AddRef()
+unsigned long OPENYR_SYSTEM_CALL WOL::DownloadEventSinkObject::AddRef()
 {
 	return static_cast<unsigned long>(++RefCount);
 }
 
 // gamemd 0x7AD640 ATL::CComObject<CDownloadEventSink>::Release()
-unsigned long WOL::DownloadEventSinkObject::Release()
+unsigned long OPENYR_SYSTEM_CALL WOL::DownloadEventSinkObject::Release()
 {
 	return Drop(this);
 }

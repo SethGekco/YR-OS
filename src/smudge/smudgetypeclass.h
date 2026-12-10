@@ -44,15 +44,15 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {5AF2CE78-0634-11D2-ACA4-006008055BB5}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14): ObjectTypeClass::Load; a failure is answered as it
 	// is. Then the no-init constructor in place, the voxels and the
 	// theater shape loaded again (LoadVoxel, LoadTheaterImage); 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): ObjectTypeClass::Save; any success is 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: the five fields at their offsets in the saved
 	// image (see AbstractClass::Pack_Image).

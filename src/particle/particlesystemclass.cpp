@@ -8,7 +8,7 @@
 #include "runtime/fixes.h"
 
 // gamemd 0x6301A0 ParticleSystemClass::GetClassID(ClassID *) const
-long ParticleSystemClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL ParticleSystemClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -25,7 +25,7 @@ long ParticleSystemClass::GetClassID(ClassID * id) const
 #include <cstring>
 
 // gamemd 0x62FF20 ParticleSystemClass::Load(IStream *)
-long ParticleSystemClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL ParticleSystemClass::Load(IStream * stream)
 {
 	// FIX ParticleLoadStaleOwnerHouse: the executable takes back OwnerHouse
 	// (+0xFC) as the saving game wrote it (it is not handed to the swizzle
@@ -74,7 +74,7 @@ long ParticleSystemClass::Load(IStream * stream)
 }
 
 // gamemd 0x630090 ParticleSystemClass::Save(IStream *, BOOL)
-long ParticleSystemClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL ParticleSystemClass::Save(IStream * stream, int clearDirty)
 {
 	// AbstractClass's part straight away: ObjectClass's Save is skipped.
 	long result = Internal_Save(stream, clearDirty); // 0x410320

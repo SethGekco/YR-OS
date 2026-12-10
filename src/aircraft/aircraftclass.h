@@ -30,15 +30,15 @@ public:
 	// `*out` null. Without `out` the original writes through null when
 	// asked for IFlyControl; E_POINTER here, and the quirk's counted S_OK
 	// for the other ids.
-	long QueryInterface(ClassID const & interfaceId, void ** out) override;
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override;
 
 	// Slots 1 and 2 (+0x04, +0x08), IUnknown: AircraftClass's own entries
 	// forward to AbstractClass's (which count nothing and answer 1).
-	unsigned long AddRef() override;
-	unsigned long Release() override;
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override;
+	unsigned long OPENYR_SYSTEM_CALL Release() override;
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 23 (+0x5C): one logic frame of an aircraft. The lock drops
 	// outside Attack, ParadropOverfly and the spy plane missions; the
@@ -726,10 +726,10 @@ public:
 	// id; Type and DockNowHeadingTo go to the swizzle manager. A failed
 	// FootClass Load answers at once (the aircraft stays out of the
 	// index).
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): FootClass's Save.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 10 (+0x28): FootClass's body; then DockNowHeadingTo and Type
 	// are forgotten when they are `object`.

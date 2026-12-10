@@ -176,7 +176,7 @@ void TemporalClass::ReleaseTarget()
 }
 
 // gamemd 0x71A720 TemporalClass::GetClassID(ClassID *) const
-long TemporalClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL TemporalClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -366,7 +366,7 @@ template int VectorClass<TemporalClass *>::GetItemIndex(TemporalClass * const *)
 template TemporalClass * VectorClass<TemporalClass *>::GetItem(int) const;
 
 // gamemd 0x71A660 TemporalClass::Load(IStream *)
-long TemporalClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TemporalClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {
@@ -420,7 +420,7 @@ void TemporalClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x71A700 TemporalClass::Save(IStream *, BOOL)
-long TemporalClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TemporalClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
 }

@@ -33,8 +33,8 @@ public:
 	// after a load the attached object is swizzled and the image pointer
 	// dropped (fetched again from the type). Both answer Internal_*'s
 	// result, a failure as it is (Save turns any success into 0).
-	long Load(IStream * stream) override;
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 	void Pack_Image(unsigned char * image) const override;
 	void Unpack_Image(unsigned char const * image) override;
 
@@ -50,7 +50,7 @@ public:
 	void ComputeCRC(CRCEngine & crc) const override;
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 10 (+0x28): the attached object going away marks the shape as
 	// orphaned.

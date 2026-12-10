@@ -292,7 +292,7 @@ void TestStorageAndCounts()
 class CountedCountry : public HouseTypeClass
 {
 public:
-	unsigned long AddRef() override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override
 	{
 		++Refs;
 		return HouseTypeClass::AddRef();

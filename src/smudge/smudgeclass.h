@@ -45,16 +45,16 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {0E272DC5-9C0F-11D1-B709-00A024DDAFD1}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14): ObjectClass::Load, a failure answered as it is;
 	// then the no-init constructor in place and the type's id handed to
 	// the swizzle manager. ObjectClass::Load's answer.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
 	// nothing else.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// (?) The map's smudges written into `ini` (a static, the INI in ECX;
 	// wave 23b): [Smudge] emptied, then the cells of the 512 by 512 layout

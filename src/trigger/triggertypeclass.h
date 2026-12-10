@@ -23,11 +23,11 @@ public:
 	// AbstractTypeClass's no-init constructor runs in place (0x410960, a
 	// seam) and NextTrigger, FirstEvent, FirstAction and House go to the
 	// swizzle manager.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
 	// that is not a failure becomes 0 (S_OK).
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 8 (+0x20): the death is announced, the type leaves Array, every
 	// action and then every event is deleted (each one's announcement
@@ -68,7 +68,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// gamemd 0x727CA0 TriggerTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::TriggerType; }

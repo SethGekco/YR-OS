@@ -7,7 +7,7 @@
 
 GameMapFace GameMapFace::Instance;
 
-long GameMapFace::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL GameMapFace::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	MapClass & map = DisplayClass::Instance; // 0x87F7E8
 	long const result = map.QueryInterface(interfaceId, out); // 0x4F4240
@@ -17,13 +17,13 @@ long GameMapFace::QueryInterface(ClassID const & interfaceId, void ** out)
 	return result;
 }
 
-unsigned long GameMapFace::AddRef()
+unsigned long OPENYR_SYSTEM_CALL GameMapFace::AddRef()
 {
 	MapClass & map = DisplayClass::Instance;
 	return map.AddRef(); // 0x40D230
 }
 
-unsigned long GameMapFace::Release()
+unsigned long OPENYR_SYSTEM_CALL GameMapFace::Release()
 {
 	MapClass & map = DisplayClass::Instance;
 	return map.Release();

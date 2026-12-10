@@ -496,7 +496,7 @@ int BuildingTypeClass::GetCost() const
 }
 
 // gamemd 0x465380 BuildingTypeClass::GetClassID(ClassID *) const
-long BuildingTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL BuildingTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -774,7 +774,7 @@ template class DynamicVectorClass<BuildingTypeClass const *>;
 #include "platform/com.h"
 
 // gamemd 0x465300 BuildingTypeClass::Save(IStream *, BOOL)
-long BuildingTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL BuildingTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long result = TechnoTypeClass::Save(stream, clearDirty); // 0x716DC0
 	if (static_cast<int>(result) < 0) {

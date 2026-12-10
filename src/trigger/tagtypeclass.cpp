@@ -168,7 +168,7 @@ unsigned TagTypeClass::GetFlags() const
 }
 
 // gamemd 0x6E63A0 TagTypeClass::GetClassID(ClassID *) const
-long TagTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL TagTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -235,7 +235,7 @@ template int VectorClass<TagTypeClass *>::GetItemIndex(TagTypeClass * const *) c
 template TagTypeClass * VectorClass<TagTypeClass *>::GetItem(int) const;
 
 // gamemd 0x6E6470 TagTypeClass::Save(IStream *, BOOL)
-long TagTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TagTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) >= 0) {
@@ -278,7 +278,7 @@ void TagTypeClass::SaveToINIList(INIClass * ini)
 #include "trigger/triggerimage.h"
 
 // gamemd 0x6E6410 TagTypeClass::Load(IStream *)
-long TagTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TagTypeClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

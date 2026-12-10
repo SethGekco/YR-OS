@@ -34,7 +34,7 @@ public:
 	~Thing() override { ++Log.Deleted; }
 	AbstractType WhatAmI() const override { return AbstractType::Abstract; }
 	bool IsDead() const override { return Dead; }
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		++Log.Releases;
 		return Answer;

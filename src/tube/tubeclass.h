@@ -86,7 +86,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {0B4CA41C-B3A7-11D1-B457-006097C6A979}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// 0x7286C0: mov eax, 0x35.
 	// gamemd 0x7286C0 TubeClass::WhatAmI() const
@@ -106,11 +106,11 @@ public:
 	// runs over the object (the default one, not the loading one), so the
 	// tube ends up with UniqueID -1, Unknown18 and RefCount 0, Dirty clear
 	// and the low three AbstractFlags bits clear, whatever was saved.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); a success of
 	// any value answers 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// The memory image (see AbstractClass): the base's part and the
 	// fields below.

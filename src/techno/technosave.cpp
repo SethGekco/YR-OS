@@ -18,7 +18,7 @@
 #include <type_traits>
 
 // gamemd 0x70BF50 TechnoClass::Load(IStream *)
-long TechnoClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TechnoClass::Load(IStream * stream)
 {
 	long const result = RadioClass::Load(stream); // 0x65AB80
 	if (static_cast<int>(result) < 0) {
@@ -95,7 +95,7 @@ long TechnoClass::Load(IStream * stream)
 }
 
 // gamemd 0x70C250 TechnoClass::Save(IStream *, BOOL)
-long TechnoClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TechnoClass::Save(IStream * stream, int clearDirty)
 {
 	RadioClass::Save(stream, clearDirty); // 0x65AC40; its answer is dropped
 	return 0;

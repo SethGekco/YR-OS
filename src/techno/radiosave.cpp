@@ -67,7 +67,7 @@ void RadioClass::ComputeCRC(CRCEngine & crc) const
 }
 
 // gamemd 0x65AB80 RadioClass::Load(IStream *)
-long RadioClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL RadioClass::Load(IStream * stream)
 {
 	long result = ObjectClass::Load(stream); // 0x5F5E80
 	if (static_cast<int>(result) < 0) {
@@ -102,7 +102,7 @@ long RadioClass::Load(IStream * stream)
 }
 
 // gamemd 0x65AC40 RadioClass::Save(IStream *, BOOL)
-long RadioClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL RadioClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) < 0) {

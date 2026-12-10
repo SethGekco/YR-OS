@@ -134,7 +134,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {D9D4A910-87C6-11D1-B707-00A024DDAFD1}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Not a game function: a blank house, every field its initializer (the
 	// tests' houses).
@@ -169,7 +169,7 @@ public:
 	// answering 0; E_NOINTERFACE for any other id. One object stands for
 	// every interface pointer here. Quirk kept: a house does not answer
 	// IRTTITypeInfo, which AbstractClass's body does.
-	long QueryInterface(ClassID const & interfaceId, void ** out) override;
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override;
 
 	// Slot 8's body (house/housedestructor.cpp): the death announced
 	// (AbstractClass::AnnounceExpiredPointer, removed) and Type cleared;
@@ -184,8 +184,8 @@ public:
 
 	// Slots 1 and 2 (+0x04, +0x08): the IUnknown reference count of the
 	// main vtable; a house is never counted, both answer 1.
-	unsigned long AddRef() override;
-	unsigned long Release() override;
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override;
+	unsigned long OPENYR_SYSTEM_CALL Release() override;
 
 	// Slot 12 (+0x30): the object's size for saving, 0x160B8 bytes.
 	// AbstractClass does not declare the slot yet.
@@ -200,7 +200,7 @@ public:
 	// cell's X and Y as 2 bytes each); a failed write ends it with its
 	// answer. Last a word that says whether AIGeneral is set, whose answer
 	// is the result.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 5 (+0x14), IPersistStream: what the house holds is let go first
 	// (the eleven building lists cleared, the starting units freed, each
@@ -214,7 +214,7 @@ public:
 	// word that says whether an outside AI was saved: when it is not 0 the
 	// AI is made from the stream (OleLoadFromStream for IAIHouse) and its
 	// answer is the result; otherwise the word's read is.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// 0x4F5190, the loading constructor run over a loaded house: every list
 	// (RelatedTags, the eleven building lists, StartingUnits, Supers,

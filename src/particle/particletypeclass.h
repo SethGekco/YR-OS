@@ -86,7 +86,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {703E044B-0FB1-11D2-8172-006008055BB5}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 10 (+0x28): a dead warhead is forgotten. `removed` is not
 	// read, and nothing of the base classes is called.
@@ -98,12 +98,12 @@ public:
 	// that many three-byte colours from `stream`, each appended (an error
 	// of a read answered); last the theater shape (LoadTheaterImage, no
 	// voxels). 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): ObjectTypeClass::Save (its error answered), the
 	// colour count (its error answered) and each colour's three bytes (a
 	// failed write ends the loop). 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 25 (+0x64): the INI's lookup state is reset, ObjectTypeClass's
 	// keys (false when they answer false), then the type's section:

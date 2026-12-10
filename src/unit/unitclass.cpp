@@ -439,7 +439,7 @@ bool UnitClass::DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unk
 }
 
 // gamemd 0x746DE0 UnitClass::GetClassID(CLSID *) const
-long UnitClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL UnitClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER

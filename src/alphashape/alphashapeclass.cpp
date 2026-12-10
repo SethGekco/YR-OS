@@ -82,7 +82,7 @@ AlphaShapeClass::AlphaShapeClass()
 }
 
 // gamemd 0x420D40 AlphaShapeClass::GetClassID(ClassID *) const
-long AlphaShapeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL AlphaShapeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -131,7 +131,7 @@ AlphaShapeClass::~AlphaShapeClass()
 }
 
 // gamemd 0x420DE0 AlphaShapeClass::Load(IStream *)
-long AlphaShapeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL AlphaShapeClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {
@@ -144,7 +144,7 @@ long AlphaShapeClass::Load(IStream * stream)
 }
 
 // gamemd 0x420E40 AlphaShapeClass::Save(IStream *, int)
-long AlphaShapeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL AlphaShapeClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = Internal_Save(stream, clearDirty); // 0x410320
 	return static_cast<int>(result) < 0 ? result : 0;

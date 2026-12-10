@@ -152,7 +152,7 @@ AircraftTypeClass * AircraftTypeClass::FindOrAllocate(char const * name)
 }
 
 // gamemd 0x41CEB0 AircraftTypeClass::GetClassID(ClassID *) const
-long AircraftTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL AircraftTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -223,7 +223,7 @@ template DynamicVectorClass<AircraftTypeClass const *> & DynamicVectorClass<Airc
 #include "platform/com.h"
 
 // gamemd 0x41CE90 AircraftTypeClass::Save(IStream *, BOOL)
-long AircraftTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL AircraftTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = TechnoTypeClass::Save(stream, clearDirty); // 0x716DC0
 	return static_cast<int>(result) < 0 ? result : 0;
@@ -232,7 +232,7 @@ long AircraftTypeClass::Save(IStream * stream, int clearDirty)
 #include "swizzle/swizzlemanagerclass.h"
 
 // gamemd 0x41CE20 AircraftTypeClass::Load(IStream *)
-long AircraftTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL AircraftTypeClass::Load(IStream * stream)
 {
 	long const result = TechnoTypeClass::Load(stream); // 0x7162F0
 	if (static_cast<int>(result) < 0) {

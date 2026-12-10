@@ -83,7 +83,7 @@ int UnitTypeClass::FindIndex(char const * name)
 }
 
 // gamemd 0x747F30 UnitTypeClass::GetClassID(CLSID *) const
-long UnitTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL UnitTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -291,7 +291,7 @@ template DynamicVectorClass<UnitTypeClass const *> & DynamicVectorClass<UnitType
 #include "platform/com.h"
 
 // gamemd 0x7480B0 UnitTypeClass::Save(IStream *, BOOL)
-long UnitTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL UnitTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = TechnoTypeClass::Save(stream, clearDirty); // 0x716DC0
 	return static_cast<int>(result) < 0 ? result : 0;
@@ -308,7 +308,7 @@ void UnitTypeClass::ConstructNoInit()
 }
 
 // gamemd 0x748010 UnitTypeClass::Load(IStream *)
-long UnitTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL UnitTypeClass::Load(IStream * stream)
 {
 	long const result = TechnoTypeClass::Load(stream); // 0x7162F0
 	if (static_cast<int>(result) < 0) {

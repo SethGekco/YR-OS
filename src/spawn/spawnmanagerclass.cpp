@@ -71,7 +71,7 @@ int SpawnManagerClass::CountLaunchingSpawns() const
 }
 
 // gamemd 0x6B7ED0 SpawnManagerClass::GetClassID(ClassID *) const
-long SpawnManagerClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL SpawnManagerClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -768,7 +768,7 @@ void ConstructNodes(DynamicVectorClass<SpawnControl *> & nodes, int capacity, Sp
 } // namespace
 
 // gamemd 0x6B7F10 SpawnManagerClass::Load(IStream *)
-long SpawnManagerClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL SpawnManagerClass::Load(IStream * stream)
 {
 	long result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {
@@ -845,7 +845,7 @@ long SpawnManagerClass::Load(IStream * stream)
 }
 
 // gamemd 0x6B80B0 SpawnManagerClass::Save(IStream *, BOOL)
-long SpawnManagerClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL SpawnManagerClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) < 0) {

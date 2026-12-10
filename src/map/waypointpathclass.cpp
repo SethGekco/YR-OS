@@ -282,7 +282,7 @@ WaypointPathClass::~WaypointPathClass()
 }
 
 // gamemd 0x763C30 WaypointPathClass::GetClassID(CLSID *) const
-long WaypointPathClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL WaypointPathClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -293,7 +293,7 @@ long WaypointPathClass::GetClassID(ClassID * id) const
 }
 
 // gamemd 0x763C70 WaypointPathClass::Load(IStream *)
-long WaypointPathClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL WaypointPathClass::Load(IStream * stream)
 {
 	long result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {
@@ -334,7 +334,7 @@ long WaypointPathClass::Load(IStream * stream)
 }
 
 // gamemd 0x763D90 WaypointPathClass::Save(IStream *, BOOL)
-long WaypointPathClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL WaypointPathClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) < 0) {

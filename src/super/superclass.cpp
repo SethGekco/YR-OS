@@ -182,7 +182,7 @@ WideChar const * SuperClass::NameReadiness() const
 }
 
 // gamemd 0x6CDEB0 SuperClass::GetClassID(ClassID *) const
-long SuperClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL SuperClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -590,7 +590,7 @@ void SuperClass::SetCharged(bool announce)
 }
 
 // gamemd 0x6CDFD0 SuperClass::Save(IStream *, BOOL)
-long SuperClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL SuperClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) >= 0) {
@@ -603,7 +603,7 @@ long SuperClass::Save(IStream * stream, int clearDirty)
 #include "trigger/triggerimage.h"
 
 // gamemd 0x6CDEF0 SuperClass::Load(IStream *)
-long SuperClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL SuperClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

@@ -42,7 +42,7 @@ public:
 	int Size() const override { return 0x74; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 10 (+0x28): the object in production is forgotten when it goes.
 	void PointerExpired(AbstractClass * object, bool removed) override;
@@ -151,12 +151,12 @@ public:
 	// cannot be appended is left out). The ids, the owner and the object
 	// in production go to the swizzle manager. A failed read is answered
 	// at once.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save), then the queue:
 	// its count and each order's type id (the pointer's four bytes); a
 	// failed item write ends the list. 0 after the count was written.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 13 (+0x34): AbstractClass's part, IsSuspended, IsDifferent,
 	// Balance, OriginalBalance, the object's id when there is one,

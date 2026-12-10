@@ -134,7 +134,7 @@ public:
 	// Slot 3 (+0x0C) of the IRTTITypeInfo interface vtable at +0x04: the
 	// kind itself (11), not through WhatAmI as AbstractClass's entry does.
 	// gamemd 0x487E50 CellClass::What_Am_I() const
-	AbstractType What_Am_I() const override { return AbstractType::Cell; }
+	AbstractType OPENYR_SYSTEM_CALL What_Am_I() const override { return AbstractType::Cell; }
 
 	// Slot 12 (+0x30): the object's size in the executable, which the save
 	// code writes that many bytes of (0x148).
@@ -154,7 +154,7 @@ public:
 	// bridge owner cell, +0x30, the tag, the jumpjet, both object lists,
 	// the radiation site and the rubble handed to the swizzle manager;
 	// overlay 0xB3 or 0xF2 becomes none (-1, OverlayData 0). Answers 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// The save image (AbstractClass::Pack_Image): AbstractClass's part,
 	// then every field above at its offset (pointers as their four-byte
@@ -167,10 +167,10 @@ public:
 	// one's pointer (four bytes, the saved address); a failed count write
 	// answers its error, a failed pointer write ends the list early but
 	// still answers 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 18 (+0x48): the centre of the cell on the ground. The height is
 	// asked for with the whole lepton coordinates where GetCellCoords passes

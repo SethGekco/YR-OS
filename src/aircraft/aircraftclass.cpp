@@ -26,7 +26,7 @@ WideChar const * AircraftClass::GetUIName() const
 // gamemd 0x414290 AircraftClass::QueryInterface(REFIID, void **)
 // gamemd 0x41C640 AircraftClass::QueryInterface(REFIID, void **)
 // gamemd 0x41C670 AircraftClass::QueryInterface(REFIID, void **)
-long AircraftClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL AircraftClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	// The id at 0x7E9B40.
 	static ClassID const IFlyControlId{0x820F501Cu, 0x4F39, 0x11D2, {0x9B, 0x70, 0x00, 0x10, 0x4B, 0x97, 0x2F, 0xE8}};
@@ -55,7 +55,7 @@ long AircraftClass::QueryInterface(ClassID const & interfaceId, void ** out)
 }
 
 // gamemd 0x41C190 AircraftClass::GetClassID(ClassID *) const
-long AircraftClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL AircraftClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -298,7 +298,7 @@ int AircraftClass::GetPoseDir()
 // gamemd 0x4142F0 AircraftClass::AddRef()
 // gamemd 0x41C650 AircraftClass::AddRef()
 // gamemd 0x41C680 AircraftClass::AddRef()
-unsigned long AircraftClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL AircraftClass::AddRef()
 {
 	return AbstractClass::AddRef();
 }
@@ -306,7 +306,7 @@ unsigned long AircraftClass::AddRef()
 // gamemd 0x414300 AircraftClass::Release()
 // gamemd 0x41C660 AircraftClass::Release()
 // gamemd 0x41C690 AircraftClass::Release()
-unsigned long AircraftClass::Release()
+unsigned long OPENYR_SYSTEM_CALL AircraftClass::Release()
 {
 	return AbstractClass::Release();
 }

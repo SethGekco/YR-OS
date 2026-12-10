@@ -35,11 +35,11 @@ public:
 	void ConstructNoInit();
 
 	// Slot 3 (+0x0C), IPersist.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 	// Slots 5 and 6 (+0x14, +0x18): AbstractClass's parts and nothing
 	// more (no pointers to swizzle).
-	long Load(IStream * stream) override;
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 	// Slot 11 (+0x2C).
 	AbstractType WhatAmI() const override;
 	// Slot 12 (+0x30).

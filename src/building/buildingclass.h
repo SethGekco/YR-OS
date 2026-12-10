@@ -112,7 +112,7 @@ public:
 	int Size() const override { return 0x720; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 18 (+0x48): the centre of the footprint: Location plus half a
 	// cell for every cell of the foundation beyond the first, in X by its
@@ -1460,11 +1460,11 @@ public:
 	// words, appended, each swizzled); then the 21 animation slots, the
 	// three upgrades and the eight damage fires are swizzled and the
 	// light source forgotten. A failed read answers its HRESULT at once.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): TechnoClass's Save, then Overpowerers and Occupants
 	// as a count and their words. A failed write answers its HRESULT.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 10 (+0x28): TechnoClass's body; then the building forgets
 	// `object`: C4AppliedBy, FirestormAnim, Factory, Spotlight and

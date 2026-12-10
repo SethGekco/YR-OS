@@ -29,18 +29,18 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {0E272DCA-9C0F-11D1-B709-00A024DDAFD1}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14): the unit leaves TargetIndex under the id it had;
 	// FootClass's Load (a failure is answered at once, the unit out of the
 	// index); the loading constructor and the loaded locomotor put back;
 	// the unit enters TargetIndex under its loaded id; Type and
 	// FollowerCar go to the swizzle manager; ElectricBolt is cleared.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): a bolt the unit owns lets go of it first (EBolt's
 	// destructor body, the bolt not freed); then FootClass's Save.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 10 (+0x28): FootClass's part, then a dead FollowerCar or Type
 	// is forgotten.

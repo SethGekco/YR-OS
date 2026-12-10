@@ -223,13 +223,13 @@ public:
 	// brought (shapes, voxels, cache tables) are cleared without being
 	// freed and AlphaImage is fetched again from AlphaImageFile. 0, or the
 	// failed read's answer.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass::Internal_Save; any success is 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 7 (+0x1C): AbstractClass's GetSizeMax; any success is 0.
-	long GetSizeMax(unsigned long long * size) const override;
+	long OPENYR_SYSTEM_CALL GetSizeMax(unsigned long long * size) const override;
 
 	// Not game functions: the type's fields at their offsets in the saved
 	// image (see AbstractClass::Pack_Image). Unpack_Image takes back the

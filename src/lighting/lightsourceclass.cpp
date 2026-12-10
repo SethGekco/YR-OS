@@ -270,7 +270,7 @@ void LightSourceClass::UpdateLightConverts(int budget, bool force)
 }
 
 // gamemd 0x555080 LightSourceClass::GetClassID(ClassID *) const
-long LightSourceClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL LightSourceClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -287,7 +287,7 @@ void LightSourceClass::ComputeCRC(CRCEngine & crc) const
 }
 
 // gamemd 0x5550C0 LightSourceClass::Load(IStream *)
-long LightSourceClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL LightSourceClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {
@@ -300,7 +300,7 @@ long LightSourceClass::Load(IStream * stream)
 }
 
 // gamemd 0x555110 LightSourceClass::Save(IStream *, BOOL)
-long LightSourceClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL LightSourceClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) < 0) {

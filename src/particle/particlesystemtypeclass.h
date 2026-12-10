@@ -67,14 +67,14 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {703E044A-0FB1-11D2-8172-006008055BB5}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14): ObjectTypeClass::Load, then on success the no-init
 	// constructor in place. Always 0, a failed load included.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): ObjectTypeClass::Save; always 0, a failure included.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: the fields at their offsets in the saved image
 	// (see AbstractClass::Pack_Image).

@@ -69,7 +69,7 @@ public:
 
 	// Slot 6 (+0x18): ObjectTypeClass's Save; any success is answered 0
 	// (S_OK), a failure as it is.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 5 (+0x14), IPersistStream: ObjectTypeClass's Load, whose failure
 	// is answered; then the voxels (ObjectTypeClass::LoadVoxel) and the
@@ -80,7 +80,7 @@ public:
 	// theater's extension>" from the mixes as its picture, and a
 	// NewTheater one runs Load2DArt (slot 40) for the scenario's theater.
 	// 0 after that.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 24 (+0x60): the art of `theater`, unless it is the one already
 	// loaded (Theater::LastTheater) outside ArmageddonMode. A Theater type
@@ -105,7 +105,7 @@ public:
 	int Size() const override { return 0x378; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 16 (+0x40).
 	// gamemd 0x428E60 AnimTypeClass::GetArrayIndex() const

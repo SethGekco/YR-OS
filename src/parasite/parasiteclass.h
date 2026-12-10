@@ -29,11 +29,11 @@ public:
 	// manager. Internal_Load's answer. The no-init constructor's own
 	// AddItem to Array is not made here (the loading constructor of the
 	// class factory adds the object).
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
 	// nothing else.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: the fields at their offsets in the saved image
 	// (see AbstractClass::Pack_Image), pointers as the saving process's
@@ -76,7 +76,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// (?) 0x629530: the grapple state, frame and delay zeroed, a grapple
 	// animation destroyed (UnInit, slot 62) and cleared, and a parasite

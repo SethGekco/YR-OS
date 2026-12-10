@@ -222,7 +222,7 @@ public:
 
 	// Slot 3 (+0x0C): {5AF2CE7A-0634-11D2-ACA4-006008055BB5} (0x7E95F0);
 	// 0x80004003 (E_POINTER) for a null `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14), wave 16b. Every LightConvertClass in
 	// LightConvertClass::Array is deleted and its place nulled (the count
@@ -232,10 +232,10 @@ public:
 	// colours are built again from the image (BuildCellColors: Image is
 	// null after ObjectTypeClass::Load, so they stay empty here). 0, or
 	// the failure.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): ObjectTypeClass::Save; 0 for any success.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 10 (+0x28): NextVariant is cleared when it is `object`, and
 	// TileAnimIndex becomes -1 when it names `object` in

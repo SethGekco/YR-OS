@@ -719,7 +719,7 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x504080 HouseClass::Save(IStream *, BOOL)
-long HouseClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL HouseClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) < 0) {
@@ -808,7 +808,7 @@ long HouseClass::Save(IStream * stream, int clearDirty)
 }
 
 // gamemd 0x503040 HouseClass::Load(IStream *)
-long HouseClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL HouseClass::Load(IStream * stream)
 {
 	DynamicVectorClass<BuildingClass *> * const buildings[11] = {&ConYards, &Buildings, &UnitRepairStations,
 		&Grinders, &Absorbers, &Bunkers, &Occupiables, &CloningVats, &SecretLabs, &PsychicDetectionBuildings,

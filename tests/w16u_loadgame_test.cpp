@@ -558,12 +558,12 @@ ClassID const ProbeId{0x16B16B16u, 0x1234, 0x5678, {1, 2, 3, 4, 5, 6, 7, 8}};
 struct Probe final : AbstractClass
 {
 	AbstractType WhatAmI() const override { return AbstractType::None; }
-	long GetClassID(ClassID * id) const override
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override
 	{
 		*id = ProbeId;
 		return 0;
 	}
-	long Load(IStream * stream) override
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override
 	{
 		unsigned char word[4] = {};
 		long const result = stream->Read(word, 4, nullptr);

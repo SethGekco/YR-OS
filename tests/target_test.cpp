@@ -57,7 +57,7 @@ class FakeCell : public CellClass
 {
 public:
 	explicit FakeCell(short x, short y) { MapCoords = CellStruct{x, y}; }
-	int Fetch_ID() const override { return -999; }
+	int OPENYR_SYSTEM_CALL Fetch_ID() const override { return -999; }
 };
 
 class IdObject : public AbstractClass
@@ -65,7 +65,7 @@ class IdObject : public AbstractClass
 public:
 	explicit IdObject(int id) : ID(id) {}
 	AbstractType WhatAmI() const override { return static_cast<AbstractType>(15); }  // Infantry
-	int Fetch_ID() const override { return ID; }
+	int OPENYR_SYSTEM_CALL Fetch_ID() const override { return ID; }
 	int ID;
 };
 

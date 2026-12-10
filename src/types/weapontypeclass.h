@@ -37,7 +37,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14): Report and DownReport emptied, then
 	// AbstractClass::Internal_Load (whose failure is the answer); the UI
@@ -46,7 +46,7 @@ public:
 	// read's answer is looked at); Warhead, Projectile,
 	// AttachedParticleSystem, AssaultAnim, OccupantAnim, OpenToppedAnim and
 	// the muzzle animations handed to the swizzle manager. 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// The loading constructor (YRpp's noinit_t), run in place by Load:
 	// AbstractTypeClass's (0x410960, UIName resolved again), then the
@@ -57,7 +57,7 @@ public:
 	// Slot 6 (+0x18): AbstractClass::Internal_Save (whose failure is the
 	// answer), then Anim, Report and DownReport, each its count and 4
 	// bytes per entry, the write answers not looked at. 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// The saved image of the fields from +0x98 (see
 	// AbstractClass::Pack_Image): the pointers as their 32-bit ids, the

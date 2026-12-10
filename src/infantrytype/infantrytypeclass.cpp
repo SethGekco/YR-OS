@@ -219,7 +219,7 @@ int InfantryTypeClass::GetRepairStep() const
 }
 
 // gamemd 0x524C70 InfantryTypeClass::GetClassID(ClassID *) const
-long InfantryTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL InfantryTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -330,7 +330,7 @@ template DynamicVectorClass<InfantryTypeClass const *> & DynamicVectorClass<Infa
 #include "types/savedlists.h"
 
 // gamemd 0x524B60 InfantryTypeClass::Save(IStream *, BOOL)
-long InfantryTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL InfantryTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = TechnoTypeClass::Save(stream, clearDirty); // 0x716DC0
 	if (static_cast<int>(result) < 0) {
@@ -369,7 +369,7 @@ void InfantryTypeClass::ConstructNoInit()
 }
 
 // gamemd 0x524960 InfantryTypeClass::Load(IStream *)
-long InfantryTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL InfantryTypeClass::Load(IStream * stream)
 {
 	if (Sequence != nullptr) { // +0xE3C
 		delete Sequence; // 0x7C8B3D

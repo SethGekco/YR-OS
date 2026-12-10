@@ -45,13 +45,13 @@ public:
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
 	// nothing else.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 5 (+0x14): the object leaves TargetIndex under the id it has
 	// before the read; ObjectClass's Load (a failure is answered as it
 	// is); it joins TargetIndex under the loaded id and its type is
 	// swizzled. ObjectClass's answer.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Not game functions: the fields at their offsets in the saved image
 	// (see AbstractClass::Pack_Image).
@@ -96,7 +96,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// 0x71D300: mov eax, 0x24.
 	// gamemd 0x71D300 TerrainClass::WhatAmI() const

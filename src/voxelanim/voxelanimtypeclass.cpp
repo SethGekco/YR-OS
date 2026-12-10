@@ -84,7 +84,7 @@ VoxelAnimTypeClass::~VoxelAnimTypeClass()
 }
 
 // gamemd 0x74B7D0 VoxelAnimTypeClass::GetClassID(CLSID *) const
-long VoxelAnimTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL VoxelAnimTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -95,7 +95,7 @@ long VoxelAnimTypeClass::GetClassID(ClassID * id) const
 }
 
 // gamemd 0x74B810 VoxelAnimTypeClass::Load(IStream *)
-long VoxelAnimTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL VoxelAnimTypeClass::Load(IStream * stream)
 {
 	long const result = ObjectTypeClass::Load(stream); // 0x5F9720
 	if (static_cast<int>(result) < 0) {
@@ -117,7 +117,7 @@ long VoxelAnimTypeClass::Load(IStream * stream)
 }
 
 // gamemd 0x74B8D0 VoxelAnimTypeClass::Save(IStream *, BOOL)
-long VoxelAnimTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL VoxelAnimTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
 	return static_cast<int>(result) < 0 ? result : 0;

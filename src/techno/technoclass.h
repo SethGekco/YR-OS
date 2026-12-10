@@ -120,10 +120,10 @@ public:
 	// targets, the managers, the teams, the passengers' first, the
 	// animations ...); the four sound handles made again and their flags
 	// reset, the queued voice none (-1); 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): RadioClass's Save; its answer is dropped, 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// 0x6F4300, the loading (no-init) constructor run over a loaded object
 	// by FootClass's (0x4D3540) and BuildingClass's (0x43B680): the radio

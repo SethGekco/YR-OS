@@ -20,11 +20,11 @@ public:
 	// Slot 5 (+0x14): AbstractClass's part (Internal_Load); then
 	// AbstractTypeClass's no-init constructor runs in place (0x410960, a
 	// seam) and FirstTrigger goes to the swizzle manager.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
 	// that is not a failure becomes 0 (S_OK).
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 8 (+0x20): the death is announced; every chained trigger type
 	// is unlinked and deleted, then every tag of this type; the type leaves
@@ -92,7 +92,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 10 (+0x28): a dead first trigger type hands the chain to the
 	// next one. `removed` is not read.

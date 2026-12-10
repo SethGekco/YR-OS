@@ -15,11 +15,11 @@ class ScriptClass : public AbstractClass
 public:
 	// Slot 5 (+0x14): AbstractClass's part (Internal_Load), then the
 	// type goes to the swizzle manager.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
 	// that is not a failure becomes 0 (S_OK).
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 8 (+0x20): announced as expired, out of Array, then
 	// AbstractClass's part.
@@ -39,7 +39,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// gamemd 0x691EC0 ScriptClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Script; }

@@ -80,7 +80,7 @@ public:
 		LastAnim = anim;
 		FakeObject::AnimPointerExpired(anim);
 	}
-	int Fetch_ID() const override { return 0x1234; }
+	int OPENYR_SYSTEM_CALL Fetch_ID() const override { return 0x1234; }
 	int Told = 0;
 	AnimClass * LastAnim = nullptr;
 };

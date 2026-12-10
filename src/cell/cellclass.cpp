@@ -1240,7 +1240,7 @@ int CellClass::OccupationBitOfPosition(CoordStruct const & coords)
 }
 
 // gamemd 0x485200 CellClass::GetClassID(ClassID *) const
-long CellClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL CellClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -3437,7 +3437,7 @@ bool CellClass::IsSpotFree(int spot, bool alt) const
 #include <cstdint>
 
 // gamemd 0x483C10 CellClass::Save(IStream *, int)
-long CellClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL CellClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) < 0) {

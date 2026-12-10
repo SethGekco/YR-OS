@@ -69,14 +69,14 @@ public:
 	int Size() const override { return 0xED0; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 6 (+0x18): TechnoTypeClass's part (a failure is the answer),
 	// then VoiceComment, DeadBodies and DeathAnims, each its count and 4
 	// bytes per entry (a pointer as its 32-bit id), and the 0x5E8 bytes of
 	// the sequences; those writes' answers are not looked at. The
 	// TechnoTypeClass part's answer.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 5 (+0x14): the sequences freed; TechnoTypeClass's part (whose
 	// failure is the answer); its no-init constructor; the voxel and the
@@ -85,7 +85,7 @@ public:
 	// manager; new sequences read whole (0x5E8 bytes, the answer not looked
 	// at); the two occupy weapons' types to the swizzle manager. The
 	// TechnoTypeClass part's answer.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Not game functions: TechnoTypeClass's image and the infantry's own
 	// fields at their offsets (see AbstractClass::Pack_Image). Unpack_Image

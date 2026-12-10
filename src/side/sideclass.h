@@ -47,12 +47,12 @@ public:
 	// place, an empty house list (increment 10), then a count and that
 	// many house type indices from `stream`, each appended. The reads are
 	// not checked; 0 (S_OK).
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18), IPersistStream: AbstractClass's part (Internal_Save;
 	// its error answered), then the number of house types and each index,
 	// four bytes apiece. The writes are not checked; 0 (S_OK).
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: AbstractTypeClass's image, the house list's
 	// words (its indices travel after the image, and Load makes the list
@@ -63,7 +63,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {C53DD372-151E-11D2-8175-006008055BB5}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	DynamicVectorClass<int> HouseTypes; // +0x98  YRpp TypeList: indices of the side's house types
 	int unknown_B0 = 0;                 // +0xB0  the word after the TypeList's vector

@@ -26,13 +26,13 @@ public:
 	int Size() const override { return 0x1C8; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 6 (+0x18), IPersistStream: notes in LightConvertIndex which
 	// ColorScheme (searched from the last) has the animation's palette as
 	// its LightConvert, -1 for none (or no palette), then
 	// AbstractClass::Internal_Save.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 5 (+0x14), IPersistStream: ObjectClass's Load (a failure is
 	// answered as it is); both sound handles start afresh; the type, the
@@ -41,7 +41,7 @@ public:
 	// index past the list leaves LightConvert as read), or for a negative
 	// index the first scheme of the palette PaletteName names
 	// (ColorScheme::GeneratePalette), else none.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Not game functions: the fields at their offsets in the saved image
 	// (see AbstractClass::Pack_Image); the sound handles are not written.

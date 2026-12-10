@@ -27,11 +27,11 @@ class ParticleClass : public ObjectClass
 public:
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer;
 	// the byte at +0x130 is set afterwards, whatever the answer.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 5 (+0x14): ObjectClass's Load (a failure is answered as it
 	// is); the type and the particle system are swizzled. 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Not game functions: the fields at their offsets in the saved image
 	// (see AbstractClass::Pack_Image).
@@ -99,7 +99,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {0E272DCC-9C0F-11D1-B709-00A024DDAFD1}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 11 (+0x2C). 0x62D980: mov eax, 0x16.
 	// gamemd 0x62D980 ParticleClass::WhatAmI() const

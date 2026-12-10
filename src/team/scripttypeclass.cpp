@@ -43,7 +43,7 @@ ScriptTypeClass * ScriptTypeClass::FindOrAllocate(char const * id)
 }
 
 // gamemd 0x691D50 ScriptTypeClass::GetClassID(ClassID *) const
-long ScriptTypeClass::GetClassID(ClassID * id) const
+long OPENYR_SYSTEM_CALL ScriptTypeClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u);  // E_POINTER
@@ -120,7 +120,7 @@ template int VectorClass<ScriptTypeClass *>::GetItemIndex(ScriptTypeClass * cons
 template ScriptTypeClass * VectorClass<ScriptTypeClass *>::GetItem(int) const;
 
 // gamemd 0x691DE0 ScriptTypeClass::Save(IStream *, BOOL)
-long ScriptTypeClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL ScriptTypeClass::Save(IStream * stream, int clearDirty)
 {
 	long result = Internal_Save(stream, clearDirty); // 0x410320
 	if (static_cast<int>(result) >= 0) {
@@ -351,7 +351,7 @@ ScriptTypeClass * ScriptTypeClass::FindByName(char const * name)
 }
 
 // gamemd 0x691D90 ScriptTypeClass::Load(IStream *)
-long ScriptTypeClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL ScriptTypeClass::Load(IStream * stream)
 {
 	long const result = Internal_Load(stream); // 0x410380
 	if (static_cast<int>(result) < 0) {

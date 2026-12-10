@@ -144,7 +144,7 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {0E272DCD-9C0F-11D1-B709-00A024DDAFD1}; E_POINTER without `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14): ObjectClass's part (ObjectClass::Load), whose
 	// failure is the answer; then the no-init constructor's work over the
@@ -154,13 +154,13 @@ public:
 	// manager, the number of cells and each cell's 32-bit id read back
 	// into Cells and handed to the swizzle manager. The last read's
 	// answer; a failed read is the answer at once.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save, whose answer is
 	// not looked at), then the number of cells and each cell's pointer,
 	// four bytes each. The answer is that of the last write made: a
 	// failed write ends the saving.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: ObjectClass's image and the wave's own fields at
 	// their offsets (see AbstractClass::Pack_Image). Target and Owner

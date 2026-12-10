@@ -62,18 +62,18 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14), IPersistStream: Internal_Load, then the loading
 	// constructor (the node vector emptied, the respawn timer restarted
 	// at 0 frames), the node count and each node's 0x14 bytes read into a
 	// new node; then every node's slave, the owner and the slave type go
 	// to the swizzle manager. The last read's result.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): Internal_Save, the node count and each node's 0x14
 	// bytes; stops at the first failed write. The last write's result.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 13 (+0x34): AbstractClass's, then the manager's state and every
 	// node's, last node first.

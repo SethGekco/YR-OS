@@ -95,17 +95,17 @@ public:
 
 	// Slot 3 (+0x0C): {0E272DC0-9C0F-11D1-B709-00A024DDAFD1}; 0x80004003
 	// (E_POINTER) for a null `id`.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 5 (+0x14): ObjectClass::Load; on success the loading
 	// constructor runs in place (ObjectClass's, 0x5F3B50: the vtables
 	// only) and Type is swizzled. The result of ObjectClass::Load either
 	// way.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's Internal_Save, called directly; 0
 	// for any success.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Not game functions: ObjectClass's image, then Type as an id (an id
 	// until swizzled on the way back).

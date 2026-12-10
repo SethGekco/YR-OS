@@ -93,12 +93,12 @@ public:
 	int Size() const override { return 0x1798; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
-	long GetClassID(ClassID * id) const override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// Slot 6 (+0x18): TechnoTypeClass's part, then DockingOffsets as its
 	// capacity (not a count: the plain vector has none) and 12 bytes per
 	// offset; the first failure is the answer, otherwise 0.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// Slot 5 (+0x14): the shapes the type loaded itself are freed first
 	// (each whose Loaded flag is set: Buildup only when FreeBuildup); then
@@ -112,7 +112,7 @@ public:
 	// productions to the swizzle manager; the voxels again; the seven
 	// shapes and their flags cleared without freeing; the art for the
 	// scenario's theater (LoadArt). Otherwise 0.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// Not game functions: TechnoTypeClass's image and the building's own
 	// fields at their offsets (see AbstractClass::Pack_Image). Unpack_Image
