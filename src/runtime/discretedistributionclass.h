@@ -36,7 +36,10 @@ public:
 		// gamemd 0x50FF40 DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>::~DistributionObject()
 		// gamemd 0x6F26E0 DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>::~DistributionObject() (deleting)
 		~DistributionObject() {}
-		DistributionObject(DistributionObject const &) = default;
+		// A copy constructor of its own, member by member: the vectors'
+		// GetItem copies through one address (VC6's implicit copy would
+		// index the storage twice).
+		DistributionObject(DistributionObject const & other) : Value(other.Value), Weight(other.Weight) {}
 		DistributionObject & operator=(DistributionObject const &) = default;
 
 		U Value;              // +0x00 (left as it was: not set by the constructor)

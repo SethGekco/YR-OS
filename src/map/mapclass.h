@@ -79,6 +79,22 @@ enum class PassabilityType : unsigned
 // alone (0x5892D0, 0x40B140, 0x40B2A0).
 struct SubzoneConnectionStruct
 {
+	SubzoneConnectionStruct() = default;
+	SubzoneConnectionStruct(unsigned subzone, unsigned char outside)
+		: unknown_dword_0(subzone)
+		, unknown_byte_4(outside)
+	{
+	}
+	// A copy constructor of its own, member by member: VectorClass's GetItem
+	// (0x40B120) copies the word and the byte through one address, where
+	// the language's copy would move both words.
+	SubzoneConnectionStruct(SubzoneConnectionStruct const & other)
+		: unknown_dword_0(other.unknown_dword_0)
+		, unknown_byte_4(other.unknown_byte_4)
+	{
+	}
+	SubzoneConnectionStruct & operator=(SubzoneConnectionStruct const &) = default;
+
 	unsigned unknown_dword_0 = 0;     // +0x00  the neighbouring subzone
 	unsigned char unknown_byte_4 = 0; // +0x04  set when the two meet outside the block being rebuilt (0x5824A0)
 };
