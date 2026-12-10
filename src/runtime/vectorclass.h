@@ -196,7 +196,11 @@ VectorClass<T>::VectorClass(int capacity, T * items)
 {
 	if (capacity != 0) {
 		if (items != nullptr) {
-			Items = items;
+			// The elements are built in the caller's block (an element type
+			// with a constructor gets it run there; VC6 also puts its count
+			// in front for one with a destructor, which GCC's placement
+			// array new does not).
+			Items = new (items) T[capacity];
 		} else {
 			// `new T[n]`: for the word-sized types the allocator's
 			// capacity * 4 bytes and nothing more. The block counts as owned
@@ -370,7 +374,7 @@ inline bool VectorClass<T>::SetCapacity(int capacity, T * items)
 		if (items == nullptr) {
 			block = new (std::nothrow) T[capacity];
 		} else {
-			block = items;
+			block = new (items) T[capacity]; // built in the caller's block
 		}
 		IsInitialized = true;
 		if (block == nullptr) {
