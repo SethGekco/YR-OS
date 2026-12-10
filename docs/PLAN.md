@@ -5481,6 +5481,18 @@ What the differences say so far (sources for later waves, not the tool):
   src/runtime matches 952 functions. CreateInstance waits for its T's
   headers to translate and for T::QueryInterface to be `__stdcall`.
 
+- C runtime calls: the matcher resolves a call to a C function by
+  ledger/library.tsv's crt names (125 of them; strncpy, wcslen, tolower
+  ...). A file's own stand-in for one (the wide string helpers in
+  wstring.cpp, since the native wchar_t is 4 bytes) is marked `// crt
+  NAME` on the line above its definition; the translator calls NAME there
+  in the VC6 copy and leaves the stand-in out. Only wstring.cpp is marked:
+  WideCopy in wol.cpp and mainloop.cpp is a bounded copy and netsharechat's
+  WideFind never finds the terminator, so a name alone does not say which
+  function a helper is. The ledger lists 0x7CD7CE (wcscspn in wstring.cpp,
+  called by WideWstring::Contains) as an unnamed runtime internal.
+  src/runtime: 958 matches; bullet, disklaser and radbeam: 85 (from 69).
+
 The same convention holds for every COM method in gamemd (ObjectClass::Load
 0x5F5E80 ends `ret 8`, AbstractClass::QueryInterface 0x410260 `ret 0xC`):
 IUnknown and IPersistStream on AbstractClass and every override (about 700
