@@ -99,6 +99,12 @@ SYSTEM_IMPORTS = {
 }
 SYSTEM_RE = re.compile(r'\b(%s)\b' % '|'.join(SYSTEM_IMPORTS))
 
+# A file's stand-in for a C runtime function (one the native build cannot
+# call, as for the game's 16-bit characters) is marked `// crt NAME` on a
+# line just above its definition: in that file its calls become NAME's and
+# its definition is left out.
+CRT_MARK = re.compile(r'^[ \t]*//[ \t]*crt[ \t]+(\w+)[ \t]*\n(?:[ \t]*//[^\n]*\n)*[^\n(;{}]*?\b(\w+)[ \t]*\(', re.M)
+
 
 class Untranslatable(Exception):
     pass
@@ -178,6 +184,8 @@ def template_closes(s):
 class Rewriter:
     def __init__(self, names):
         self.names = names
+        self.local = {}      # the current file's CRT stand-ins (CRT_MARK)
+        self.local_re = None
         scoped = sorted(set(names.scoped) - names.scopes, key=len, reverse=True)
         self.scoped_re = re.compile(r'\b(%s)(\s*::)' % '|'.join(map(re.escape, scoped))) if scoped else None
         typed = sorted(set(names.typed_plain) - names.scopes, key=len, reverse=True)
@@ -213,6 +221,8 @@ class Rewriter:
         s = template_closes(s)
         s = re.sub(r'=\s*\{\s*\}', '= {0}', s)
         s = SYSTEM_RE.sub(lambda mm: SYSTEM_IMPORTS[mm.group(1)], s)
+        if self.local_re:
+            s = self.local_re.sub(lambda mm: self.local[mm.group(1)], s)
         if self.scoped_re:
             s = self.scoped_re.sub(r'\1_\2', s)
         if self.typed_re:
@@ -413,6 +423,7 @@ class FileTranslator:
         self.line_map = []   # (output line, source line) at each unit start
         self.instantiated = set()
         self.globals = globals_ if globals_ is not None else []
+        self.crt_re = None   # set by run(): this file's `// crt NAME` stand-ins
 
     def line_of(self, pos):
         return self.text.count('\n', 0, pos) + 1
@@ -428,7 +439,14 @@ class FileTranslator:
         self.out.append(s)
 
     def run(self):
-        self.scope(cxxscan.units(self.m, 0, len(self.m)), [], 0, None)
+        crt = {helper: name for name, helper in CRT_MARK.findall(self.text)}
+        self.crt_re = re.compile(r'\b(%s)\s*\(' % '|'.join(crt)) if crt else None
+        self.rw.local = crt
+        self.rw.local_re = re.compile(r'\b(%s)\b(?=\s*\()' % '|'.join(crt)) if crt else None
+        try:
+            self.scope(cxxscan.units(self.m, 0, len(self.m)), [], 0, None)
+        finally:
+            self.rw.local, self.rw.local_re = {}, None
         return ''.join(self.out)
 
     def scope(self, us, names, floor, klass):
@@ -471,6 +489,8 @@ class FileTranslator:
             return
         if u.kind == 'function' and SYSTEM_RE.search(strip_comments(text).split('{')[0]):
             return  # a shim of SYSTEM_IMPORTS: the import is declared instead
+        if u.kind == 'function' and self.crt_re and self.crt_re.search(strip_comments(text).split('{')[0]):
+            return  # a stand-in marked `// crt NAME`: the runtime's is called
         try:
             if u.kind == 'enum':
                 self.emit(translate_enum(text, self.rw), u)
