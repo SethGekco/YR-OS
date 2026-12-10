@@ -5464,9 +5464,37 @@ What the differences say so far (sources for later waves, not the tool):
 - CRCEngine and other functions converted from pseudocode compile to a
   different shape, as expected.
 
+- TClassFactory (186 rows, 62 instantiations in runtime, 14 in
+  locomotion): COM methods are `__stdcall` in gamemd (`this` on the
+  stack, `ret 4`/`ret 0xC`), so its five methods carry
+  OPENYR_SYSTEM_CALL (platform/systemcall.h: `__stdcall` on 32-bit
+  Windows and in the VC6 copy, nothing elsewhere), as the WOL interfaces
+  already did. AddRef and Release count through
+  Platform_InterlockedIncrement/Decrement (platform/interlocked.h, a plain
+  step natively); the translator's SYSTEM_IMPORTS turns such shims into
+  the imports they stand for (InterlockedIncrement 0x7E11C8,
+  InterlockedDecrement 0x7E11CC). QueryInterface compares ids with
+  Platform_SameId, now one inline memcmp of the 16 bytes (IsEqualGUID:
+  `repe cmpsd` in gamemd), against LocomotionClass::IID_IClassFactory
+  (0x7F7CA0, one constant; the factory's own name for it is an alias).
+  All 76 QueryInterface, AddRef, Release and LockServer bodies match;
+  src/runtime matches 952 functions. CreateInstance waits for its T's
+  headers to translate and for T::QueryInterface to be `__stdcall`.
+
+The same convention holds for every COM method in gamemd (ObjectClass::Load
+0x5F5E80 ends `ret 8`, AbstractClass::QueryInterface 0x410260 `ret 0xC`):
+IUnknown and IPersistStream on AbstractClass and every override (about 700
+marked bodies), ILocomotion and IPiggyback, HouseClass's IHouse, the
+connection points, CStreamClass, the swizzle manager. On 32-bit Windows GCC
+rejects an override whose convention differs from its base's ("conflicting
+type attributes"), so a hierarchy changes in one commit, test stand-ins
+included; a definition outside the class takes the declaration's
+convention, so only the declarations change. Natively nothing changes.
+
 Next: translate the remaining folders (the whole tree is 1,077 sources,
-about an hour at four jobs, after 01:00; build-vc6-night queues it), then
-the element types above and the next most common shapes.
+about an hour at four jobs, after 01:00; build-vc6-night queues it), the
+COM convention above (one hierarchy per commit, checked with the win32
+compiler), then the element types above and the next most common shapes.
 
 ## Decisions of wave 33 (2026-12-07)
 
