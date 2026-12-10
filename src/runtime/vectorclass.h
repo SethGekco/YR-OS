@@ -10,7 +10,9 @@ struct IStream;
 // vtable slots are declared. Each template function below is converted from
 // one of its instantiations in the executable (the element types are all
 // 4 bytes wide there); further markers on one definition are other
-// instantiations with the same bytes (but for the call offsets).
+// instantiations with the same bytes (but for the call offsets). The
+// shapes (which branch comes first, what is inline, `new T[n]`) are the
+// ones VC6 compiles to the executable's bytes (tools/vc6/bytematch.py).
 
 template<class T>
 class VectorClass
@@ -65,11 +67,11 @@ template<class T>
 class DynamicVectorClass : public VectorClass<T>
 {
 public:
-	DynamicVectorClass() = default;
-
-	// VectorClass's (capacity, items) constructor, then no items counted
-	// and a growth of 10.
-	DynamicVectorClass(int capacity, T * items);
+	// VectorClass's (capacity, items) constructor, then a growth of 10 and
+	// no items counted. One constructor with default arguments: `new T[n]`
+	// of a vector type calls it through a default constructor closure
+	// (0x628740).
+	DynamicVectorClass(int capacity = 0, T * items = nullptr);
 
 	// (?) The no-init constructor (YRpp's noinit_t), run in place on a
 	// loaded list: the vtable stored and every loaded word kept, which is
@@ -118,8 +120,8 @@ public:
 	// the body writes nothing and answers false for it.
 	bool InsertAfter(T const & item, int after);
 
-	int Count = 0;              // +0x10
-	int CapacityIncrement = 10; // +0x14
+	int Count;             // +0x10
+	int CapacityIncrement; // +0x14
 };
 
 // Counts by index with their sum (YRpp ArrayClasses.h, CounterClass), 0x14
@@ -196,20 +198,19 @@ VectorClass<T>::VectorClass(int capacity, T * items)
 		if (items != nullptr) {
 			Items = items;
 		} else {
-			// The original asks its allocator for capacity * 4 raw bytes (no
-			// element constructors) and records the block as owned even when
-			// the allocator returned null.
-			Items = static_cast<T *>(::operator new(static_cast<std::size_t>(capacity) * sizeof(T), std::nothrow));
+			// `new T[n]`: for the word-sized types the allocator's
+			// capacity * 4 bytes and nothing more. The block counts as owned
+			// even when the allocator returned null.
+			Items = new (std::nothrow) T[capacity];
 			IsAllocated = true;
 		}
 	}
 }
 
 // VectorClass's copy constructor as 0x4779E0 has it inlined and the int
-// instantiation has it as a function: an empty vector first, then the
-// assignment operator's body (0x478720). The Clear that body starts with
-// is a direct call of VectorClass's (0x477D20), which finds nothing to
-// free in the empty vector and is left out here.
+// instantiation has it as a function: an empty vector, then the assignment
+// operator in line (0x478720's body, its Clear through the vtable
+// included: VectorClass's, which finds nothing to free).
 // gamemd 0x477B60 VectorClass<T>::VectorClass(VectorClass<T> const &)
 template<class T>
 VectorClass<T>::VectorClass(VectorClass<T> const & other)
@@ -218,25 +219,12 @@ VectorClass<T>::VectorClass(VectorClass<T> const & other)
 	, IsInitialized(true)
 	, IsAllocated(false)
 {
-	if (this != &other) {
-		Capacity = other.Capacity;
-		if (Capacity != 0) {
-			Items = static_cast<T *>(::operator new(static_cast<std::size_t>(Capacity) * sizeof(T), std::nothrow));
-			if (Items != nullptr) {
-				IsAllocated = true;
-				for (int i = 0; i < Capacity; ++i) {
-					Items[i] = other.Items[i];
-				}
-			}
-			// Quirk, as in the assignment: with no memory, Capacity keeps
-			// the other's value over a null, unowned Items.
-		}
-	}
+	*this = other;
 }
 
 // The int instantiation's: VectorClass's constructor in line (the given
-// items, or a new block of `capacity` that counts as owned), then Count 0
-// and CapacityIncrement 10.
+// items, or a new block of `capacity` that counts as owned), then
+// CapacityIncrement 10 and Count 0.
 // (BaseClass's loading code builds its two cell lists with the
 // CellStruct instantiation, 0x42F670: the same body.)
 // gamemd 0x477DB0 DynamicVectorClass<T>::DynamicVectorClass(int, T *)
@@ -244,9 +232,10 @@ VectorClass<T>::VectorClass(VectorClass<T> const & other)
 template<class T>
 DynamicVectorClass<T>::DynamicVectorClass(int capacity, T * items)
 	: VectorClass<T>(capacity, items)
-	, Count(0)
-	, CapacityIncrement(10)
 {
+	// Assigned after the vtable is stored, the increment first.
+	CapacityIncrement = 10;
+	Count = 0;
 }
 
 // gamemd 0x717BC0 DynamicVectorClass<T>::DynamicVectorClass(noinit_t)
@@ -297,11 +286,12 @@ DynamicVectorClass<T>::DynamicVectorClass(DynamicVectorClass<T> const & other)
 // (0x49F9D0 is VectorClass<int>'s, called by HouseClass's destructor for
 // each of its twelve counters: the same body, no deletion.)
 // gamemd 0x49F9D0 VectorClass<T>::~VectorClass()
+// Inline: the derived classes' deleting destructors carry the body.
 template<class T>
-VectorClass<T>::~VectorClass()
+inline VectorClass<T>::~VectorClass()
 {
 	if (Items != nullptr && IsAllocated) {
-		::operator delete(Items);
+		delete[] Items;
 		Items = nullptr;
 	}
 	IsAllocated = false;
@@ -313,15 +303,15 @@ VectorClass<T>::~VectorClass()
 template<class T>
 bool VectorClass<T>::operator==(VectorClass<T> const & other) const
 {
-	if (Capacity != other.Capacity) {
-		return false;
-	}
-	for (int i = 0; i < Capacity; ++i) {
-		if (Items[i] != other.Items[i]) {
-			return false;
+	if (Capacity == other.Capacity) {
+		for (int i = 0; i < Capacity; ++i) {
+			if (Items[i] != other.Items[i]) {
+				return false;
+			}
 		}
+		return true;
 	}
-	return true;
+	return false;
 }
 
 // gamemd 0x40BA80 VectorClass<T>::FindItemIndex(T const &) const
@@ -340,9 +330,9 @@ int VectorClass<T>::FindItemIndex(T const & item) const
 	return -1;
 }
 
-// The original shifts the unsigned byte distance from `Items` right by two
-// (4-byte elements); for a pointer into the storage, the only kind with a
-// meaning, that is the element index. 0x40B6D0 is the entry in
+// The unsigned byte distance from `Items` divided by the element size (a
+// shift right in the executable); for a pointer into the storage, the only
+// kind with a meaning, that is the element index. 0x40B6D0 is the entry in
 // DynamicVectorClass's vtable (0x7E17AC), 0x477D90 the one of
 // VectorClass<int>.
 // gamemd 0x40BAC0 VectorClass<T>::GetItemIndex(T const *) const
@@ -354,7 +344,8 @@ int VectorClass<T>::GetItemIndex(T const * item) const
 	if (!IsInitialized) {
 		return 0;
 	}
-	return static_cast<int>(item - Items);
+	return static_cast<int>(static_cast<unsigned>(reinterpret_cast<char const *>(item) - reinterpret_cast<char const *>(Items))
+		/ sizeof(T));
 }
 
 // gamemd 0x40B6F0 VectorClass<T>::GetItem(int) const
@@ -368,38 +359,41 @@ T VectorClass<T>::GetItem(int index) const
 // gamemd 0x40B9A0 VectorClass<T>::SetCapacity(int, T *)
 // gamemd 0x477C70 VectorClass<T>::SetCapacity(int, T *)
 // (the first is the instantiation behind RadioClass::RadioLinks' vtable at
-// 0x7E180C, the second VectorClass<int>'s)
+// 0x7E180C, the second VectorClass<int>'s.) Inline: DynamicVectorClass's
+// has it in line.
 template<class T>
-bool VectorClass<T>::SetCapacity(int capacity, T * items)
+inline bool VectorClass<T>::SetCapacity(int capacity, T * items)
 {
-	if (capacity == 0) {
+	if (capacity != 0) {
+		IsInitialized = false;
+		T * block;
+		if (items == nullptr) {
+			block = new (std::nothrow) T[capacity];
+		} else {
+			block = items;
+		}
+		IsInitialized = true;
+		if (block == nullptr) {
+			return false;
+		}
+		if (Items != nullptr) {
+			// The items that fit the new block (min of old and new capacity)
+			// are copied over.
+			int const kept = (capacity < Capacity) ? capacity : Capacity;
+			for (int i = 0; i < kept; ++i) {
+				block[i] = Items[i];
+			}
+			if (IsAllocated) {
+				delete[] Items;
+				Items = nullptr;
+			}
+		}
+		Items = block;
+		Capacity = capacity;
+		IsAllocated = (Items != nullptr && items == nullptr);
+	} else {
 		Clear(); // through the vtable
-		return true;
 	}
-	IsInitialized = false;
-	T * block = items;
-	if (items == nullptr) {
-		block = static_cast<T *>(::operator new(static_cast<std::size_t>(capacity) * sizeof(T), std::nothrow));
-	}
-	IsInitialized = true;
-	if (block == nullptr) {
-		return false;
-	}
-	if (Items != nullptr) {
-		// The items that fit the new block (min of old and new capacity)
-		// are copied over.
-		int const kept = (capacity < Capacity) ? capacity : Capacity;
-		for (int i = 0; i < kept; ++i) {
-			block[i] = Items[i];
-		}
-		if (IsAllocated) {
-			::operator delete(Items);
-			Items = nullptr;
-		}
-	}
-	Items = block;
-	Capacity = capacity;
-	IsAllocated = (items == nullptr);
 	return true;
 }
 
@@ -411,7 +405,7 @@ template<class T>
 void VectorClass<T>::Clear()
 {
 	if (Items != nullptr && IsAllocated) {
-		::operator delete(Items);
+		delete[] Items;
 		Items = nullptr;
 	}
 	// Quirk: a caller-supplied block stays in Items with Capacity 0.
@@ -420,17 +414,15 @@ void VectorClass<T>::Clear()
 }
 
 // gamemd 0x478720 VectorClass<T>::operator=(VectorClass<T> const &)
+// Inline: the copy constructors have it in line.
 template<class T>
-VectorClass<T> & VectorClass<T>::operator=(VectorClass<T> const & other)
+inline VectorClass<T> & VectorClass<T>::operator=(VectorClass<T> const & other)
 {
 	if (this != &other) {
 		Clear(); // through the vtable: a DynamicVectorClass also drops its Count
 		Capacity = other.Capacity;
-		if (Capacity == 0) {
-			Items = nullptr;
-			IsAllocated = false;
-		} else {
-			Items = static_cast<T *>(::operator new(static_cast<std::size_t>(Capacity) * sizeof(T), std::nothrow));
+		if (Capacity != 0) {
+			Items = new (std::nothrow) T[Capacity];
 			if (Items != nullptr) {
 				IsAllocated = true;
 				for (int i = 0; i < Capacity; ++i) {
@@ -439,6 +431,9 @@ VectorClass<T> & VectorClass<T>::operator=(VectorClass<T> const & other)
 			}
 			// Quirk: with no memory, Capacity keeps the other's value over a
 			// null, unowned Items.
+		} else {
+			Items = nullptr;
+			IsAllocated = false;
 		}
 	}
 	// The pseudocode shows no return value; the register still holds `this`.
@@ -447,41 +442,18 @@ VectorClass<T> & VectorClass<T>::operator=(VectorClass<T> const & other)
 
 // gamemd 0x477E10 DynamicVectorClass<T>::SetCapacity(int, T *)
 // gamemd 0x40BAE0 DynamicVectorClass<T>::SetCapacity(int, T *)
+// VectorClass's in line (its false answer is the shared tail), then the
+// Count cut to the capacity (Clear has made it 0 for a capacity of 0).
 template<class T>
 bool DynamicVectorClass<T>::SetCapacity(int capacity, T * items)
 {
-	if (capacity == 0) {
-		Clear(); // through the vtable
-	} else {
-		this->IsInitialized = false;
-		T * block = items;
-		if (items == nullptr) {
-			block = static_cast<T *>(::operator new(static_cast<std::size_t>(capacity) * sizeof(T), std::nothrow));
+	if (VectorClass<T>::SetCapacity(capacity, items)) {
+		if (this->Capacity < this->Count) {
+			this->Count = this->Capacity;
 		}
-		this->IsInitialized = true;
-		if (block == nullptr) {
-			return false;
-		}
-		if (this->Items != nullptr) {
-			// The items that fit the new block (min of old and new capacity,
-			// not Count) are copied over.
-			int const kept = (capacity < this->Capacity) ? capacity : this->Capacity;
-			for (int i = 0; i < kept; ++i) {
-				block[i] = this->Items[i];
-			}
-			if (this->IsAllocated) {
-				::operator delete(this->Items);
-				this->Items = nullptr;
-			}
-		}
-		this->Items = block;
-		this->Capacity = capacity;
-		this->IsAllocated = (items == nullptr);
+		return true;
 	}
-	if (this->Capacity < this->Count) {
-		this->Count = this->Capacity;
-	}
-	return true;
+	return false;
 }
 
 // gamemd 0x40B640 DynamicVectorClass<T>::Clear()
@@ -492,7 +464,7 @@ void DynamicVectorClass<T>::Clear()
 	this->Count = 0;
 	// VectorClass::Clear inlined.
 	if (this->Items != nullptr && this->IsAllocated) {
-		::operator delete(this->Items);
+		delete[] this->Items;
 		this->Items = nullptr;
 	}
 	this->IsAllocated = false;
@@ -520,17 +492,20 @@ int DynamicVectorClass<T>::FindItemIndex(T const & item) const
 template<class T>
 bool DynamicVectorClass<T>::AddItem(T const & item)
 {
-	if (this->Capacity <= this->Count) {
+	if (this->Count >= this->Capacity) {
 		// A full vector grows only when its storage is its own (or it has
 		// none yet) and it has an increment.
-		if ((!this->IsAllocated && this->Capacity != 0) || this->CapacityIncrement <= 0) {
-			return false;
-		}
-		if (!SetCapacity(this->Capacity + this->CapacityIncrement, nullptr)) { // through the vtable
+		if ((this->IsAllocated || this->Capacity == 0) && this->CapacityIncrement > 0) {
+			if (!SetCapacity(this->Capacity + this->CapacityIncrement, nullptr)) { // through the vtable
+				return false;
+			}
+		} else {
 			return false;
 		}
 	}
-	this->Items[this->Count++] = item;
+	// The Count is counted up before the item is stored.
+	int const index = this->Count++;
+	this->Items[index] = item;
 	return true;
 }
 
@@ -577,14 +552,14 @@ bool DynamicVectorClass<T>::RemoveItem(int index)
 {
 	// Only the upper bound is checked: a negative index passes and the loop
 	// below would then write before the array, in the original as well.
-	if (this->Count <= index) {
-		return false;
+	if (index < this->Count) {
+		--this->Count;
+		for (int i = index; i < this->Count; ++i) {
+			this->Items[i] = this->Items[i + 1];
+		}
+		return true;
 	}
-	--this->Count;
-	for (int i = index + 1; i <= this->Count; ++i) {
-		this->Items[i - 1] = this->Items[i];
-	}
-	return true;
+	return false;
 }
 
 class CounterClass;
