@@ -3,6 +3,8 @@
 #include "core/basicstructures.h"
 #include "locomotion/locomotionclass.h"
 #include "platform/com.h"
+#include "platform/interlocked.h"
+#include "platform/systemcall.h"
 #include "runtime/gamenew.h"
 
 // The COM class object of a class the game makes by class id (its RTTI
@@ -93,27 +95,26 @@ public:
 	// then set to this object for IUnknown (0x7F7C90) or IClassFactory
 	// (0x7F7CA0), with one more reference through the AddRef slot,
 	// answering 0; any other id answers 0x80004002 (E_NOINTERFACE).
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out);
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out);
 	// Slot 1: one more reference (InterlockedIncrement), the new count.
-	virtual unsigned long AddRef();
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef();
 	// Slot 2: one reference less (InterlockedDecrement); at none the
 	// memory is freed (operator delete, no destructor). The new count.
-	virtual unsigned long Release();
+	virtual unsigned long OPENYR_SYSTEM_CALL Release();
 	// Slot 3: 0x80070057 (E_INVALIDARG) without `out`; `*out` is cleared;
 	// an outer object answers 0x80040110 (CLASS_E_NOAGGREGATION). A new T
 	// (operator new and its constructor) is asked for `interfaceId`; no
 	// memory answers 0x8007000E (E_OUTOFMEMORY). An object that does not
 	// have the interface is deleted (its slot 8 with 1) and the failure
 	// answered; otherwise its answer.
-	virtual long CreateInstance(void * outer, ClassID const & interfaceId, void ** out);
+	virtual long OPENYR_SYSTEM_CALL CreateInstance(void * outer, ClassID const & interfaceId, void ** out);
 	// Slot 4: the count goes up for a lock, down otherwise (not
 	// interlocked); 0.
-	virtual long LockServer(int lock);
+	virtual long OPENYR_SYSTEM_CALL LockServer(int lock);
 
-	// IID_IClassFactory, {00000001-0000-0000-C000-000000000046} (read from
-	// the executable's data at 0x7F7CA0).
-	static constexpr ClassID IID_IClassFactory{0x00000001u, 0x0000, 0x0000,
-		{0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+	// IID_IClassFactory (0x7F7CA0, one constant for every instantiation),
+	// under the factory's name as well.
+	static constexpr ClassID const & IID_IClassFactory = LocomotionClass::IID_IClassFactory;
 
 	// Not a game function: what the platform's class registry runs for T
 	// (a Platform_ComCreator): CoCreateInstance asks the class object of a
@@ -144,14 +145,14 @@ public:
 // gamemd 0x6C2A50 TClassFactory<AircraftTypeClass>::QueryInterface(REFIID, void **)
 // gamemd 0x6C3650 TClassFactory<AircraftClass>::QueryInterface(REFIID, void **)
 template<class T>
-long TClassFactory<T>::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL TClassFactory<T>::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	if (out == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	*out = nullptr;
 	if (Platform_SameId(interfaceId, LocomotionClass::IID_IUnknown) // 0x7F7C90
-		|| Platform_SameId(interfaceId, IID_IClassFactory)) {       // 0x7F7CA0
+		|| Platform_SameId(interfaceId, LocomotionClass::IID_IClassFactory)) { // 0x7F7CA0
 		*out = this;
 	}
 	if (*out == nullptr) {
@@ -176,10 +177,9 @@ long TClassFactory<T>::QueryInterface(ClassID const & interfaceId, void ** out)
 // gamemd 0x6C2AC0 TClassFactory<AircraftTypeClass>::AddRef()
 // gamemd 0x6C36C0 TClassFactory<AircraftClass>::AddRef()
 template<class T>
-unsigned long TClassFactory<T>::AddRef()
+unsigned long OPENYR_SYSTEM_CALL TClassFactory<T>::AddRef()
 {
-	// InterlockedIncrement (the import at 0x7E11C8); one thread here.
-	return static_cast<unsigned long>(++RefCount);
+	return static_cast<unsigned long>(Platform_InterlockedIncrement(&RefCount)); // 0x7E11C8
 }
 
 // gamemd 0x6C3FE0 TClassFactory<DriveLocomotionClass>::Release()
@@ -197,12 +197,11 @@ unsigned long TClassFactory<T>::AddRef()
 // gamemd 0x6C2AE0 TClassFactory<AircraftTypeClass>::Release()
 // gamemd 0x6C36E0 TClassFactory<AircraftClass>::Release()
 template<class T>
-unsigned long TClassFactory<T>::Release()
+unsigned long OPENYR_SYSTEM_CALL TClassFactory<T>::Release()
 {
-	// InterlockedDecrement (0x7E11CC); the object has no destructor of
-	// its own, so its memory goes straight back (operator delete,
-	// 0x7C8B3D).
-	long const count = --RefCount;
+	// The object has no destructor of its own, so its memory goes
+	// straight back (operator delete, 0x7C8B3D).
+	long const count = Platform_InterlockedDecrement(&RefCount); // 0x7E11CC
 	if (count == 0) {
 		delete this;
 	}
@@ -224,7 +223,7 @@ unsigned long TClassFactory<T>::Release()
 // gamemd 0x6C2B10 TClassFactory<AircraftTypeClass>::CreateInstance(IUnknown *, REFIID, void **)
 // gamemd 0x6C3710 TClassFactory<AircraftClass>::CreateInstance(IUnknown *, REFIID, void **)
 template<class T>
-long TClassFactory<T>::CreateInstance(void * outer, ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL TClassFactory<T>::CreateInstance(void * outer, ClassID const & interfaceId, void ** out)
 {
 	if (out == nullptr) {
 		return static_cast<long>(0x80070057u); // E_INVALIDARG
@@ -259,7 +258,7 @@ long TClassFactory<T>::CreateInstance(void * outer, ClassID const & interfaceId,
 // gamemd 0x6C2B90 TClassFactory<AircraftTypeClass>::LockServer(BOOL)
 // gamemd 0x6C3790 TClassFactory<AircraftClass>::LockServer(BOOL)
 template<class T>
-long TClassFactory<T>::LockServer(int lock)
+long OPENYR_SYSTEM_CALL TClassFactory<T>::LockServer(int lock)
 {
 	if (lock != 0) {
 		++RefCount;

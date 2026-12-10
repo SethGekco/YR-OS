@@ -82,9 +82,10 @@ public:
 	// LinkedTo cleared (0x55A6F0), then the memory.
 	virtual ~LocomotionClass();
 
-	// The interface ids QueryInterface knows, and the one TryPiggyback asks
-	// for (read from the executable's data).
+	// The interface ids QueryInterface knows, the one TryPiggyback asks
+	// for, and the class factories' (read from the executable's data).
 	static ClassID const IID_IUnknown;        // 0x7F7C90 (and 0x817BC0)
+	static ClassID const IID_IClassFactory;   // 0x7F7CA0
 	static ClassID const IID_IPersistStream;  // 0x7F7C80
 	static ClassID const IID_ILocomotion;     // 0x7ED358 (and 0x817BB0)
 	static ClassID const IID_IPersist;        // 0x7F7C70
