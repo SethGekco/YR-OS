@@ -613,8 +613,13 @@ def run(args):
                 continue
             failed[rel] = text
             hit = False
+            # Once VC6 has lost its way in one header, every header after
+            # it reports errors of its own: only the file of the first
+            # error and the source itself are at fault this round (the
+            # next round reaches the next header if it is at fault too).
+            first = next((e[0] for e in errors if not e[3]), None)
             for path, line, _, instantiating in errors:
-                if instantiating:
+                if instantiating or path not in (first, rel):
                     continue
                 at = unit_line(lines, path, line)
                 if at is not None:
