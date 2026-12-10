@@ -248,6 +248,16 @@ def split_params(text):
     return out
 
 
+def crt_functions():
+    """ledger/library.tsv's C runtime rows: name -> addresses."""
+    found = {}
+    for line in open(os.path.join(ROOT, 'ledger', 'library.tsv')):
+        cols = line.rstrip('\n').split('\t')
+        if len(cols) > 3 and cols[2] == 'crt' and re.fullmatch(r'\w+', cols[3]):
+            found.setdefault(cols[3], set()).add(int(cols[0], 16))
+    return found
+
+
 class Index:
     """Executable addresses of functions by name: from src's named markers
     and from the translator's index of marked definitions."""
@@ -256,6 +266,9 @@ class Index:
 
     # the executable's allocator for VC6's operator new and delete
     SPECIAL = {'operator new(unsigned int)': 0x7C8E17, 'operator delete(void *)': 0x7C8B3D}
+    # The C runtime functions the ledger names (kind crt), by name: a call to
+    # one from a C symbol (_strncpy, _wcslen) compares as a call to it.
+    CRT = crt_functions()
 
     def __init__(self, translated=None, globals_=None):
         self.by_name = {}
@@ -349,6 +362,9 @@ class Index:
         for text, address in self.SPECIAL.items():
             if undecorated.endswith(text):
                 return {address}
+        plain = re.fullmatch(r'_?(\w+)', undecorated)
+        if plain and plain.group(1) in self.CRT:
+            return set(self.CRT[plain.group(1)])
         m = re.search(r'__(?:thiscall|fastcall|cdecl|stdcall) (.+)$', undecorated)
         if not m:
             return None
