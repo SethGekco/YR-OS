@@ -68,13 +68,19 @@ std::vector<BuildingClass *> Made(int before)
 }
 
 // Gone: the real destructor takes each off the map first (BuildingClass::
-// Limbo: the cells, the display layer, the logic list, the owner's lists).
-void Remove(std::vector<BuildingClass *> const & made, HouseClass & house)
+// Limbo: the cells, the display layer, the logic list, the owner's
+// counts). The houses' building lists are emptied before, as the game's
+// announcement of a deleted object would empty them: Limbo has the owner
+// recount its center (RecalcCenter), which reads every building on its
+// list, and a building deleted earlier in the loop would be read freed.
+void Remove(std::vector<BuildingClass *> const & made)
 {
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
+		HouseClass::ArrayItems[i]->Buildings.Clear();
+	}
 	for (BuildingClass * building : made) {
 		delete building;
 	}
-	house.Buildings.Clear();
 	world->Reset();
 }
 
@@ -167,7 +173,7 @@ int main()
 			Check("line 6: health 0 stays 0", e.Health == 0);
 			Check("line 6: needing an engineer, disabled", e.Type == lab && e.HasPower && !e.StuffEnabled);
 		}
-		Remove(made, house);
+		Remove(made);
 	}
 
 	// The old format: one packed number; a multiplayer game leaves out the
@@ -186,7 +192,7 @@ int main()
 		if (made.size() == 1) {
 			Check("old format: cell (5, 8)", made[0]->Owner == &house && At(made[0], 5, 8) && made[0]->Health == 400);
 		}
-		Remove(made, house);
+		Remove(made);
 		HouseClass::CurrentPlayer = nullptr;
 		SessionClass::Instance.GameMode = 0;
 		ScenarioClass::NewINIFormat = 4;
@@ -219,7 +225,7 @@ int main()
 		}
 		Check("upgrades: the two upgrade objects destroyed", DestroyedObjects.Count == destroyed + 2);
 		DestroyedObjects.Count = destroyed;
-		Remove(made, house);
+		Remove(made);
 	}
 
 	HouseClass::ArrayItems = nullptr;
