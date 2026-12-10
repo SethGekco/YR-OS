@@ -5565,9 +5565,59 @@ rc_ptr has no `!=`), and single files (platform code, std::conditional_t,
 file-local helpers the translator leaves out, such as aircraftmove.cpp's
 CellOf with its `CellStruct{x, y}`).
 
-Next: the AbstractClass layout in the VC6 copy (the three interface
-pointers), the Load shape, EventClass's union, then the next most common
-first differences of the whole-tree report.
+- The interface layout (2026-12-10). AbstractClass has the executable's
+  four bases (RTTI): COM::IPersistStream (IPersist, IUnknown) at +0x00,
+  IRTTITypeInfo at +0x04 (What_Am_I, Fetch_ID, Create_ID), INoticeSink at
+  +0x08 (Receive_Notice, 0x410580, Aircraft/Unit/Infantry override it) and
+  INoticeSource at +0x0C (0x410590, `ret 4`) (5526677). HouseClass adds
+  IHouse, IPublicHouse and COM::IConnectionPointContainer at +0x24, +0x28
+  and +0x2C, AircraftClass IFlyControl at +0x6C0 (d82b39b); they are the
+  only classes with more (rtti scan). IUnknown, IPersist, IPersistStream
+  and IConnectionPointContainer live in namespace COM because the
+  system's headers have the names (w28e_binarycom includes both). Every
+  QueryInterface answers the interface pointer, so a null `this` answers
+  null as the original's does; IPublicHouse's ID_Number and Name are
+  IHouse's (the compiler's thunks are the executable's 0x510AB0 and
+  0x510AC0), its three copies are Public_Category_Quantity,
+  Public_Category_Power and Public_Base_Center sharing an inline body;
+  Is_Power_Satisfied is __stdcall (it reads the house from the stack).
+  VC6 offsets now are the executable's: sizeof(AbstractClass) 0x24,
+  UniqueID 0x10, AbstractTypeClass::ID 0x24, BuildingClass::Type 0x520,
+  HouseClass::Buildings 0x68, sizeof(FootClass) 0x6C0,
+  sizeof(AircraftClass) 0x6D8. The matcher resolves a class's
+  `vftable'{for `B'} (the first one too, and B with its COM namespace
+  dropped) from the class hierarchy descriptor (bff660e). Whole tree:
+  3,315 -> 3,543 -> 3,569 executable functions match, 4,291 -> 4,033
+  differ, none lost. The stage showed a test fault: w19a deleted
+  buildings still on their houses' lists, and Limbo's RecalcCenter read
+  them freed (the game's announcement takes them off; bb58b55).
+- The layout check (tools/vc6/layout.py, 4df8e6c): every member with a
+  `// +0xNNN` comment measured with VC6 offsetof in the translated tree;
+  it prints where the shift changes (the gap is before that member) and
+  the classes not declared in the executable's order. 14 classes are not
+  (RulesClass 52 of 721 members out of order, SessionClass 18 of 133,
+  ScenarioClass 6 of 118, BuildingTypeClass 5 of 195, OwnerDrawDialog-
+  Element, IsometricTileTypeClass, ThemeClass, WarheadTypeClass,
+  UnitClass, TacticalClass, RadarClass, LightSourceClass and two more);
+  about 280 shift changes in the rest. HouseClass's six gaps: a byte at
+  +0x243, a dword at +0x2E4, a dword at +0x324 (after OwnedWeed), three
+  bytes at +0x53D5, an int at +0x16080 (the double after it aligns to
+  +0x16088) and a dword at +0x16098; the constructor (0x4F54A0) zeroes
+  +0x243, +0x2E4, +0x53D5-7 and +0x16080. TechnoTypeClass loses 4 bytes
+  at each list its comments call a YRpp TypeList: TypeList<T> is the
+  executable's own template (14 instantiations with their own vtables,
+  0x7E4DD8 for int), a DynamicVectorClass with one more dword (0x1C), and
+  src declares those members DynamicVectorClass.
+- Globals by reference: 74 class statics are declared `T & Name; //
+  0xADDR`, bound to InitialValues storage, so every use in the VC6 copy
+  loads a pointer first where the executable addresses the object (the
+  first difference of HouseClass::Category_Quantity: TechnoClass::Array's
+  Count is 0xA8EC88 in the executable).
+
+Next (heavy runs from 01:00): HouseClass's gaps, TypeList<T> and the
+members that are one, the rest of layout.py's list, the classes not in
+the executable's order, the globals by reference, then the Load shape and
+EventClass's union.
 
 ## Decisions of wave 33 (2026-12-07)
 
