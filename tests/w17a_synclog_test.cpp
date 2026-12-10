@@ -113,9 +113,9 @@ struct Mark : FakeObject
 // A locomotor whose track answers are given.
 struct Track : FakeLocomotion
 {
-	int Get_Track_Number() override { return 7; }
-	int Get_Track_Index() override { return 3; }
-	int Get_Speed_Accum() override { return 0x12345; }
+	int OPENYR_SYSTEM_CALL Get_Track_Number() override { return 7; }
+	int OPENYR_SYSTEM_CALL Get_Track_Index() override { return 3; }
+	int OPENYR_SYSTEM_CALL Get_Speed_Accum() override { return 0x12345; }
 };
 
 DirStruct Dir(unsigned short raw)

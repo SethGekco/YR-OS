@@ -63,7 +63,7 @@ TeleportLocomotionClass::~TeleportLocomotionClass()
 // The second and third addresses are the entries on the ILocomotion and
 // IPiggyback interfaces (`this` moved back 4 or 0x18 bytes, then a jump to
 // the first).
-long TeleportLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL TeleportLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	long result = LocomotionClass::QueryInterface(interfaceId, out); // 0x55A9B0
 	if (static_cast<int>(result) == static_cast<int>(0x80004002u)) { // E_NOINTERFACE
@@ -82,7 +82,7 @@ long TeleportLocomotionClass::QueryInterface(ClassID const & interfaceId, void *
 // gamemd 0x71A0E0 TeleportLocomotionClass::AddRef()
 // gamemd 0x71A170 TeleportLocomotionClass::AddRef()
 // gamemd 0x71A1A0 TeleportLocomotionClass::AddRef()
-unsigned long TeleportLocomotionClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL TeleportLocomotionClass::AddRef()
 {
 	return LocomotionClass::AddRef(); // 0x55A950
 }
@@ -90,13 +90,13 @@ unsigned long TeleportLocomotionClass::AddRef()
 // gamemd 0x71A0F0 TeleportLocomotionClass::Release()
 // gamemd 0x71A180 TeleportLocomotionClass::Release()
 // gamemd 0x71A1B0 TeleportLocomotionClass::Release()
-unsigned long TeleportLocomotionClass::Release()
+unsigned long OPENYR_SYSTEM_CALL TeleportLocomotionClass::Release()
 {
 	return LocomotionClass::Release(); // 0x55A970
 }
 
 // gamemd 0x719C60 TeleportLocomotionClass::GetClassID(CLSID *)
-long TeleportLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL TeleportLocomotionClass::GetClassID(ClassID * id)
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -113,14 +113,14 @@ bool TeleportLocomotionClass::IsStill()
 }
 
 // gamemd 0x718080 TeleportLocomotionClass::Is_Moving()
-bool TeleportLocomotionClass::Is_Moving()
+bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Is_Moving()
 {
 	// The byte is compared with 1 (a flag that only ever holds 0 or 1).
 	return Moving; // +0x34
 }
 
 // gamemd 0x7180A0 TeleportLocomotionClass::Destination()
-CoordStruct TeleportLocomotionClass::Destination()
+CoordStruct OPENYR_SYSTEM_CALL TeleportLocomotionClass::Destination()
 {
 	if (Is_Moving()) { // slot 4
 		return MovingDestination; // +0x1C
@@ -129,7 +129,7 @@ CoordStruct TeleportLocomotionClass::Destination()
 }
 
 // gamemd 0x718230 TeleportLocomotionClass::Stop_Moving()
-void TeleportLocomotionClass::Stop_Moving()
+void OPENYR_SYSTEM_CALL TeleportLocomotionClass::Stop_Moving()
 {
 	MovingDestination = ZeroCoord; // +0x1C
 	Moving = false;                // +0x34
@@ -137,7 +137,7 @@ void TeleportLocomotionClass::Stop_Moving()
 }
 
 // gamemd 0x718100 TeleportLocomotionClass::Move_To(CoordStruct)
-void TeleportLocomotionClass::Move_To(CoordStruct to)
+void OPENYR_SYSTEM_CALL TeleportLocomotionClass::Move_To(CoordStruct to)
 {
 	FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
 	// Slots 223, 224, 117 and 118.
@@ -586,7 +586,7 @@ void TeleportLocomotionClass::Settle_At(CoordStruct coords)
 // gamemd 0x7192F0 TeleportLocomotionClass::Process()
 // (From the disassembly. The timer's clock word, +0x40, gets whatever stack
 // word the executable had at hand; this timer has no use for it.)
-bool TeleportLocomotionClass::Process()
+bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Process()
 {
 	FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
 	ChronoRules const chrono = ChronoRulesOf(RulesClass::Instance); // 0x8871E0
@@ -750,13 +750,13 @@ bool TeleportLocomotionClass::Process()
 }
 
 // gamemd 0x7192C0 TeleportLocomotionClass::Do_Turn(DirStruct)
-void TeleportLocomotionClass::Do_Turn(DirStruct facing)
+void OPENYR_SYSTEM_CALL TeleportLocomotionClass::Do_Turn(DirStruct facing)
 {
 	static_cast<TechnoClass *>(LinkedTo)->PrimaryFacing.SetDesired(facing); // +0x388; 0x4C9220
 }
 
 // gamemd 0x71A090 TeleportLocomotionClass::Mark_All_Occupation_Bits(MarkType)
-void TeleportLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
+void OPENYR_SYSTEM_CALL TeleportLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
 {
 	if (mark == MarkType::Up) {
 		CoordStruct const head = Head_To_Coord(); // slot 6
@@ -765,7 +765,7 @@ void TeleportLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
 }
 
 // gamemd 0x719E90 TeleportLocomotionClass::Begin_Piggyback(ILocomotion *)
-long TeleportLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
+long OPENYR_SYSTEM_CALL TeleportLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -779,7 +779,7 @@ long TeleportLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
 }
 
 // gamemd 0x719EE0 TeleportLocomotionClass::End_Piggyback(ILocomotion **)
-long TeleportLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
+long OPENYR_SYSTEM_CALL TeleportLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -799,7 +799,7 @@ long TeleportLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
 }
 
 // gamemd 0x719F30 TeleportLocomotionClass::Is_Ok_To_End()
-bool TeleportLocomotionClass::Is_Ok_To_End()
+bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Is_Ok_To_End()
 {
 	if (Is_Moving() || Piggybackee == nullptr) { // slot 4
 		return false;
@@ -814,13 +814,13 @@ bool TeleportLocomotionClass::Is_Ok_To_End()
 }
 
 // gamemd 0x71A100 TeleportLocomotionClass::Is_Piggybacking()
-bool TeleportLocomotionClass::Is_Piggybacking()
+bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Is_Piggybacking()
 {
 	return Piggybackee != nullptr;
 }
 
 // gamemd 0x719CA0 TeleportLocomotionClass::Load(IStream *)
-long TeleportLocomotionClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TeleportLocomotionClass::Load(IStream * stream)
 {
 	long const result = Load_Image(stream); // 0x55AAC0
 	if (static_cast<int>(result) < 0) {
@@ -878,13 +878,13 @@ void TeleportLocomotionClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x719D40 TeleportLocomotionClass::Save(IStream *, BOOL)
-long TeleportLocomotionClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL TeleportLocomotionClass::Save(IStream * stream, int clearDirty)
 {
 	return Save_With_Piggybackee(stream, clearDirty, Piggybackee); // +0x48
 }
 
 // gamemd 0x719F80 TeleportLocomotionClass::Piggyback_CLSID(CLSID *)
-long TeleportLocomotionClass::Piggyback_CLSID(ClassID * classId)
+long OPENYR_SYSTEM_CALL TeleportLocomotionClass::Piggyback_CLSID(ClassID * classId)
 {
 	return Piggyback_CLSID_Of(classId, &Piggybackee); // +0x48
 }

@@ -176,22 +176,22 @@ struct SizedLoco : LocomotionClass
 
 struct TestMech : MechLocomotionClass
 {
-	bool Process() override { return true; }
+	bool OPENYR_SYSTEM_CALL Process() override { return true; }
 };
 
 struct TestHover : HoverLocomotionClass
 {
-	bool Process() override { return true; }
-	void Move_To(CoordStruct) override {}
+	bool OPENYR_SYSTEM_CALL Process() override { return true; }
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct) override {}
 };
 
 struct TestJump : JumpjetLocomotionClass
 {
-	bool Process() override { return true; }
-	void Move_To(CoordStruct) override {}
-	void Stop_Moving() override {}
-	long Save(IStream *, int) override { return 0; }
-	long Piggyback_CLSID(ClassID *) override { return 0; }
+	bool OPENYR_SYSTEM_CALL Process() override { return true; }
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct) override {}
+	void OPENYR_SYSTEM_CALL Stop_Moving() override {}
+	long OPENYR_SYSTEM_CALL Save(IStream *, int) override { return 0; }
+	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID *) override { return 0; }
 };
 
 void TestBaseStream()

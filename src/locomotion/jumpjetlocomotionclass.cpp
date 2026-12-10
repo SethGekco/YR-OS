@@ -79,7 +79,7 @@ JumpjetLocomotionClass::~JumpjetLocomotionClass()
 // The second and third addresses are the entries on the ILocomotion and
 // IPiggyback interfaces (`this` moved back 4 or 0x18 bytes, then a jump to
 // the first).
-long JumpjetLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	long result = LocomotionClass::QueryInterface(interfaceId, out); // 0x55A9B0
 	if (static_cast<int>(result) == static_cast<int>(0x80004002u)) { // E_NOINTERFACE
@@ -98,7 +98,7 @@ long JumpjetLocomotionClass::QueryInterface(ClassID const & interfaceId, void **
 // gamemd 0x54DF50 JumpjetLocomotionClass::AddRef()
 // gamemd 0x54E000 JumpjetLocomotionClass::AddRef()
 // gamemd 0x54E030 JumpjetLocomotionClass::AddRef()
-unsigned long JumpjetLocomotionClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::AddRef()
 {
 	return LocomotionClass::AddRef(); // 0x55A950
 }
@@ -106,13 +106,13 @@ unsigned long JumpjetLocomotionClass::AddRef()
 // gamemd 0x54DF60 JumpjetLocomotionClass::Release()
 // gamemd 0x54E010 JumpjetLocomotionClass::Release()
 // gamemd 0x54E040 JumpjetLocomotionClass::Release()
-unsigned long JumpjetLocomotionClass::Release()
+unsigned long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Release()
 {
 	return LocomotionClass::Release(); // 0x55A970
 }
 
 // gamemd 0x54B710 JumpjetLocomotionClass::GetClassID(CLSID *)
-long JumpjetLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::GetClassID(ClassID * id)
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -123,7 +123,7 @@ long JumpjetLocomotionClass::GetClassID(ClassID * id)
 }
 
 // gamemd 0x54AD30 JumpjetLocomotionClass::Link_To_Object(void *)
-int JumpjetLocomotionClass::Link_To_Object(void * object)
+int OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Link_To_Object(void * object)
 {
 	// The object's type through its slot 33, asked again for every field;
 	// no null test.
@@ -149,7 +149,7 @@ int JumpjetLocomotionClass::Link_To_Object(void * object)
 }
 
 // gamemd 0x54AE60 JumpjetLocomotionClass::Destination()
-CoordStruct JumpjetLocomotionClass::Destination()
+CoordStruct OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Destination()
 {
 	if (Is_Moving()) { // slot 4
 		return DestinationCoords;
@@ -158,7 +158,7 @@ CoordStruct JumpjetLocomotionClass::Destination()
 }
 
 // gamemd 0x54D9B0 JumpjetLocomotionClass::Head_To_Coord()
-CoordStruct JumpjetLocomotionClass::Head_To_Coord()
+CoordStruct OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Head_To_Coord()
 {
 	if (State == Grounded) {
 		return LinkedTo->Location; // +0x9C
@@ -167,7 +167,7 @@ CoordStruct JumpjetLocomotionClass::Head_To_Coord()
 }
 
 // gamemd 0x54DCC0 JumpjetLocomotionClass::Draw_Matrix(VoxelIndexKey *)
-Matrix3D JumpjetLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
+Matrix3D OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 {
 	TechnoClass const * const techno = static_cast<TechnoClass const *>(LinkedTo);
 	// Each angle as a float against the double 0.005 (0x7E44E8); the
@@ -181,7 +181,7 @@ Matrix3D JumpjetLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 }
 
 // gamemd 0x54B4D0 JumpjetLocomotionClass::Stop_Moving()
-void JumpjetLocomotionClass::Stop_Moving()
+void OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Stop_Moving()
 {
 	if (Unsorted::ScenarioInit != 0 || !IsMoving) { // 0xA8E7AC; +0x4C
 		return;
@@ -1066,7 +1066,7 @@ void JumpjetLocomotionClass::Process_Crashing()
 }
 
 // gamemd 0x54AEC0 JumpjetLocomotionClass::Process()
-bool JumpjetLocomotionClass::Process()
+bool OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Process()
 {
 	Layer const before = In_Which_Layer(); // slot 29
 	if (Is_Moving() || Is_Moving_Now()) { // slots 4 and 32
@@ -1146,13 +1146,13 @@ bool JumpjetLocomotionClass::Process()
 }
 
 // gamemd 0x54B6E0 JumpjetLocomotionClass::Do_Turn(DirStruct)
-void JumpjetLocomotionClass::Do_Turn(DirStruct facing)
+void OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Do_Turn(DirStruct facing)
 {
 	static_cast<TechnoClass *>(LinkedTo)->PrimaryFacing.SetCurrent(facing); // +0x388
 }
 
 // gamemd 0x54B8D0 JumpjetLocomotionClass::In_Which_Layer()
-Layer JumpjetLocomotionClass::In_Which_Layer()
+Layer OPENYR_SYSTEM_CALL JumpjetLocomotionClass::In_Which_Layer()
 {
 	int height = LinkedTo->GetHeight(); // slot 114
 	if (!LinkedTo->OnBridge) { // +0x8C
@@ -1178,13 +1178,13 @@ void JumpjetLocomotionClass::Empty()
 }
 
 // gamemd 0x54D0D0 JumpjetLocomotionClass::Is_Moving_Now()
-bool JumpjetLocomotionClass::Is_Moving_Now()
+bool OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Is_Moving_Now()
 {
 	return State != Grounded && State != Hovering;
 }
 
 // gamemd 0x54D930 JumpjetLocomotionClass::Mark_All_Occupation_Bits(MarkType)
-void JumpjetLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
+void OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
 {
 	if (mark == MarkType::Up) {
 		CoordStruct const head = Head_To_Coord(); // slot 6
@@ -1196,7 +1196,7 @@ void JumpjetLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
 }
 
 // gamemd 0x54DA00 JumpjetLocomotionClass::Begin_Piggyback(ILocomotion *)
-long JumpjetLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
+long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -1210,7 +1210,7 @@ long JumpjetLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
 }
 
 // gamemd 0x54DA50 JumpjetLocomotionClass::End_Piggyback(ILocomotion **)
-long JumpjetLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
+long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -1239,7 +1239,7 @@ long JumpjetLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
 }
 
 // gamemd 0x54DB00 JumpjetLocomotionClass::Is_Ok_To_End()
-bool JumpjetLocomotionClass::Is_Ok_To_End()
+bool OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Is_Ok_To_End()
 {
 	if (Is_Moving() || Piggybackee == nullptr) { // slot 4
 		return false;
@@ -1252,13 +1252,13 @@ bool JumpjetLocomotionClass::Is_Ok_To_End()
 }
 
 // gamemd 0x54DF70 JumpjetLocomotionClass::Is_Piggybacking()
-bool JumpjetLocomotionClass::Is_Piggybacking()
+bool OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Is_Piggybacking()
 {
 	return Piggybackee != nullptr;
 }
 
 // gamemd 0x54B750 JumpjetLocomotionClass::Load(IStream *)
-long JumpjetLocomotionClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Load(IStream * stream)
 {
 	long const result = Load_Image(stream); // 0x55AAC0
 	if (static_cast<int>(result) < 0) {
@@ -1335,19 +1335,19 @@ void JumpjetLocomotionClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x54B7E0 JumpjetLocomotionClass::Save(IStream *, BOOL)
-long JumpjetLocomotionClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Save(IStream * stream, int clearDirty)
 {
 	return Save_With_Piggybackee(stream, clearDirty, Piggybackee); // +0x94
 }
 
 // gamemd 0x54DB50 JumpjetLocomotionClass::Piggyback_CLSID(CLSID *)
-long JumpjetLocomotionClass::Piggyback_CLSID(ClassID * classId)
+long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Piggyback_CLSID(ClassID * classId)
 {
 	return Piggyback_CLSID_Of(classId, &Piggybackee); // +0x94
 }
 
 // gamemd 0x54B1C0 JumpjetLocomotionClass::Move_To(CoordStruct)
-void JumpjetLocomotionClass::Move_To(CoordStruct to)
+void OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Move_To(CoordStruct to)
 {
 	ObjectClass * const object = LinkedTo; // +0x0C
 	if (!Same(DestinationCoords, ZeroCoord) && State != Grounded && DestinationReached) { // +0x40, +0x50, +0x90

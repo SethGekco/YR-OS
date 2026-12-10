@@ -67,11 +67,11 @@ public:
 class RecordingLocomotor : public FakeLocomotion
 {
 public:
-	void Move_To(CoordStruct to) override { Moved = to; ++Moves; }
-	bool Is_Moving() override { return Moving; }
-	void Stop_Moving() override { ++Stops; }
-	int Can_Enter_Cell(CellStruct cell) override { Asked = cell; return 7; }
-	int Z_Gradient() override { return 5; }
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override { Moved = to; ++Moves; }
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return Moving; }
+	void OPENYR_SYSTEM_CALL Stop_Moving() override { ++Stops; }
+	int OPENYR_SYSTEM_CALL Can_Enter_Cell(CellStruct cell) override { Asked = cell; return 7; }
+	int OPENYR_SYSTEM_CALL Z_Gradient() override { return 5; }
 	CoordStruct Moved{};
 	int Moves = 0;
 	bool Moving = false;

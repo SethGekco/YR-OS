@@ -94,7 +94,7 @@ void TestFindIndex()
 
 struct Motor : FakeLocomotion
 {
-	CoordStruct Head_To_Coord() override
+	CoordStruct OPENYR_SYSTEM_CALL Head_To_Coord() override
 	{
 		++Asked;
 		return Heading;

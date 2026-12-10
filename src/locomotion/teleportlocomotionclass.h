@@ -26,24 +26,24 @@ public:
 	// IUnknown slot 0: the base's answer; an id the base does not know
 	// answers this object's IPiggyback part for IPiggyback, with one more
 	// reference, and 0x80004002 (E_NOINTERFACE) otherwise.
-	long QueryInterface(ClassID const & interfaceId, void ** out) override;
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override;
 	// Slots 1 and 2: the base's count.
-	unsigned long AddRef() override;
-	unsigned long Release() override;
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override;
+	unsigned long OPENYR_SYSTEM_CALL Release() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	long GetClassID(ClassID * id) override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override;
 	// IPersistStream slot 5: the base's worker (Load_Image); after a load
 	// that succeeded the timer is made anew (stamped with the current
 	// frame, no time: what was saved is lost) and no locomotor is held;
 	// then one byte is read, and when it is not 0 the locomotor saved after
 	// it is made and loaded (Platform_OleLoadFromStream), whose HRESULT is
 	// the answer then.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 	// IPersistStream slot 6: the base's Save, one byte saying whether a
 	// locomotor is underneath, and that locomotor
 	// (LocomotionClass::Save_With_Piggybackee).
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 	// IPersistStream slot 9.
 	// gamemd 0x71A120 TeleportLocomotionClass::Size()
 	int Size() override { return 0x4C; }
@@ -59,10 +59,10 @@ public:
 	virtual bool IsStill();
 
 	// Slot 4: Moving is exactly 1.
-	bool Is_Moving() override;
+	bool OPENYR_SYSTEM_CALL Is_Moving() override;
 	// Slot 5: MovingDestination while moving (slot 4), else where the
 	// linked object is.
-	CoordStruct Destination() override;
+	CoordStruct OPENYR_SYSTEM_CALL Destination() override;
 	// Slot 17: an object under EMP, paralyzed, being warped out or warping
 	// in only forgets its Destination (FootClass +0x5A4, written directly).
 	// Otherwise an infantry being unlimboed first has the content of the
@@ -70,7 +70,7 @@ public:
 	// coordinate); then the spot is searched (Find_Destination, into
 	// LastCoords). None found: the object's destination is cleared (slot
 	// 288 with none, true); else it is moving toward that spot.
-	void Move_To(CoordStruct to) override;
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override;
 	// Slot 16: always false. An object phasing in (WarpingOut) at State 0
 	// with no pending state (TechnoClass +0x280) waits for its timer
 	// (Warp_Timer_AI); with one, State takes it. An immobilized object (held
@@ -101,39 +101,39 @@ public:
 	// pending) and, when it survives, stops it, forgets who warped it, its
 	// archive target and destination, starts ChronoLockRemaining on the
 	// timer and plays WarpOut; 7 ends it (State 0, not moving).
-	bool Process() override;
+	bool OPENYR_SYSTEM_CALL Process() override;
 	// Slot 18: no destination (the zero coordinate), not moving, and
 	// unknown_bool_36 cleared.
-	void Stop_Moving() override;
+	void OPENYR_SYSTEM_CALL Stop_Moving() override;
 	// Slot 19: the linked object's body (PrimaryFacing) is told to turn
 	// toward `facing` (FacingClass::SetDesired).
-	void Do_Turn(DirStruct facing) override;
+	void OPENYR_SYSTEM_CALL Do_Turn(DirStruct facing) override;
 	// Slot 29: 2 (Layer::Ground).
 	// gamemd 0x719E20 TeleportLocomotionClass::In_Which_Layer()
-	Layer In_Which_Layer() override { return Layer::Ground; }
+	Layer OPENYR_SYSTEM_CALL In_Which_Layer() override { return Layer::Ground; }
 	// Slot 39: taking the object off the map (MarkType::Up) clears the
 	// occupation bits at Head_To_Coord (the object's slot 61); any other
 	// mark does nothing.
-	void Mark_All_Occupation_Bits(MarkType mark) override;
+	void OPENYR_SYSTEM_CALL Mark_All_Occupation_Bits(MarkType mark) override;
 
 	// IPiggyback slot 3: 0x80004003 without `pointer`; 0x80004005 (E_FAIL)
 	// when a locomotor is already underneath; else that locomotor is kept,
 	// with one more reference, answering 0.
-	long Begin_Piggyback(LocomotionClass * pointer) override;
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass * pointer) override;
 	// IPiggyback slot 4: 0x80004003 without `pointer`. The linked object,
 	// when there is one, loses BeingManipulatedBy and ChronoWarpedByHouse.
 	// Then the locomotor underneath is handed over in `*pointer` (its
 	// reference with it) answering 0, or 1 (S_FALSE) when there is none.
-	long End_Piggyback(LocomotionClass ** pointer) override;
+	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass ** pointer) override;
 	// IPiggyback slot 5: at rest (slot 4), riding on a locomotor,
 	// unknown_bool_35 clear, the linked object not immobilized, State 0
 	// and the object not held by a locomotor (IsAttackedByLocomotor).
-	bool Is_Ok_To_End() override;
+	bool OPENYR_SYSTEM_CALL Is_Ok_To_End() override;
 	// IPiggyback slot 6: the class id of the locomotor underneath, or this
 	// one's own without one (LocomotionClass::Piggyback_CLSID_Of).
-	long Piggyback_CLSID(ClassID * classId) override;
+	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID * classId) override;
 	// IPiggyback slot 7.
-	bool Is_Piggybacking() override;
+	bool OPENYR_SYSTEM_CALL Is_Piggybacking() override;
 
 	// (?) Where the warp ends for `to`, kept in LastCoords. The occupation
 	// marked at LastCoords (or where the object stands) is lifted first;

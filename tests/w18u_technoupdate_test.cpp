@@ -43,7 +43,7 @@ struct Subject : Vehicle
 // A locomotor that counts being powered on (slot 22).
 struct Switch : FakeLocomotion
 {
-	bool Power_On() override
+	bool OPENYR_SYSTEM_CALL Power_On() override
 	{
 		++PowerOns;
 		return LocomotionClass::Power_On();

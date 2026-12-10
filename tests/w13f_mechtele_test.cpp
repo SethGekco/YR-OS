@@ -84,7 +84,7 @@ struct Walkee : Vehicle
 
 struct Walker : ConcreteLocomotion<MechLocomotionClass>
 {
-	long Load(IStream *) override { return 0; }
+	long OPENYR_SYSTEM_CALL Load(IStream *) override { return 0; }
 };
 
 bool Same(CoordStruct const & a, CoordStruct const & b)

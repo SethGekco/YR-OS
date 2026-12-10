@@ -31,7 +31,7 @@ World * world = nullptr;
 
 struct Legs : FakeLocomotion
 {
-	void Stop_Movement_Animation() override { ++Stops; }
+	void OPENYR_SYSTEM_CALL Stop_Movement_Animation() override { ++Stops; }
 	int Stops = 0;
 };
 

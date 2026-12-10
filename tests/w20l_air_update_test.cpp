@@ -108,7 +108,7 @@ struct Mark : Vehicle
 // A locomotor that counts Process and can kill the object it moves.
 struct Legs : Motor
 {
-	bool Process() override
+	bool OPENYR_SYSTEM_CALL Process() override
 	{
 		++Processes;
 		if (Kill != nullptr) {

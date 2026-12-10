@@ -316,7 +316,7 @@ void TestVectorAdd()
 // A locomotor underneath whose releases are counted.
 struct Underneath : FakeLocomotion
 {
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		++Releases;
 		return 0;

@@ -29,13 +29,13 @@ World * world = nullptr;
 
 struct Legs : FakeLocomotion
 {
-	long GetClassID(ClassID * id) override
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override
 	{
 		*id = Class;
 		return 0;
 	}
-	bool Is_Moving_Now() override { return Moving; }
-	int Can_Fire() override { return Answer; }
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override { return Moving; }
+	int OPENYR_SYSTEM_CALL Can_Fire() override { return Answer; }
 	ClassID Class{0x51C8B0u, 1, 2, {3, 4, 5, 6, 7, 8, 9, 10}};
 	bool Moving = false;
 	int Answer = 0;

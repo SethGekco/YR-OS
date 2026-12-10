@@ -39,69 +39,69 @@ public:
 	~TunnelLocomotionClass() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	long GetClassID(ClassID * id) override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override;
 	// IPersistStream slot 5: the base's worker (Load_Image), whose answer
 	// it gives. After a load that succeeded the timer is made anew (stamped
 	// with the current frame, no time) and the rate cleared: what was saved
 	// of them is lost.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 	// IPersistStream slot 9.
 	// gamemd 0x72A200 TunnelLocomotionClass::Size()
 	int Size() override { return 0x3C; }
 
 	// Slot 4: any state but Idle.
-	bool Is_Moving() override;
+	bool OPENYR_SYSTEM_CALL Is_Moving() override;
 	// Slot 5: Coords while moving (slot 4), else where the linked object
 	// is.
-	CoordStruct Destination() override;
+	CoordStruct OPENYR_SYSTEM_CALL Destination() override;
 	// Slot 7: 7 (YRpp Move::No) for a cell the unit cannot burrow in
 	// (CellClass::CanBurrowHere), unless Armageddon mode is on; 0
 	// otherwise.
-	int Can_Enter_Cell(CellStruct cell) override;
+	int OPENYR_SYSTEM_CALL Can_Enter_Cell(CellStruct cell) override;
 	// Slot 8: a shadow while idle, starting, going down, coming up or done
 	// (states 0, 1, 2, 6, 7).
-	bool Is_To_Have_Shadow() override;
+	bool OPENYR_SYSTEM_CALL Is_To_Have_Shadow() override;
 	// Slot 9: idle, the body sits on the slope of its cell (the cell's
 	// ramp matrix times the base's matrix; the key gets six bits of slope);
 	// otherwise the base's matrix is pitched about Y: a quarter turn down
 	// while dug in, up while coming out, along the dig timer while going
 	// down (2) or up (6, 7), level while digging. The moving states void
 	// the key; the others give it six bits of the pitch (32 per radian).
-	Matrix3D Draw_Matrix(VoxelIndexKey * key) override;
+	Matrix3D OPENYR_SYSTEM_CALL Draw_Matrix(VoxelIndexKey * key) override;
 	// Slot 13: underground (Digging), 4 or (with `raw`) 5; 0 otherwise.
-	int Visual_Character(bool raw) override;
+	int OPENYR_SYSTEM_CALL Visual_Character(bool raw) override;
 	// Slot 14: how far, in pixels, the body is drawn below its position
 	// on the screen while it is in the ground (see the body).
-	int Z_Adjust() override;
+	int OPENYR_SYSTEM_CALL Z_Adjust() override;
 	// Slot 15: 2 (YRpp ZGradient::Ground) in states 2, 3, 5, 6, 7, the
 	// base's answer otherwise.
-	int Z_Gradient() override;
+	int OPENYR_SYSTEM_CALL Z_Gradient() override;
 	// Slot 16: nothing when not moving (false). Else one step of the
 	// state's work, the shroud check on a selected unit and the damage
 	// smoke; true.
-	bool Process() override;
+	bool OPENYR_SYSTEM_CALL Process() override;
 	// Slot 17: nothing for a unit under EMP, paralyzed, being warped out
 	// or warping in. Otherwise Coords becomes `to` raised to the ground
 	// (the type's slot 27); a real destination for a unit below the ground
 	// in no state of the dig takes it off the map (Mark Up) and sets
 	// Digging; an idle unit starts (PreDigIn).
-	void Move_To(CoordStruct to) override;
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override;
 	// Slot 18: digging far (over sqrt(131072) leptons) from Coords, the
 	// unit comes up at the nearest burrowable place (see the body); the
 	// other states turn round or forget the destination.
-	void Stop_Moving() override;
+	void OPENYR_SYSTEM_CALL Stop_Moving() override;
 	// Slot 19: the linked object's body (PrimaryFacing) is told to turn
 	// toward `facing`.
-	void Do_Turn(DirStruct facing) override;
+	void OPENYR_SYSTEM_CALL Do_Turn(DirStruct facing) override;
 	// Slot 29: Underground (0) while digging, Ground (2) otherwise.
-	Layer In_Which_Layer() override;
+	Layer OPENYR_SYSTEM_CALL In_Which_Layer() override;
 	// Slot 32: moving (slot 4) and not about to start (PreDigIn).
-	bool Is_Moving_Now() override;
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override;
 	// Slot 35: the base's answer, or 7 (YRpp FireError::CANT) when that is
 	// 0 and the unit is not idle.
-	int Can_Fire() override;
+	int OPENYR_SYSTEM_CALL Can_Fire() override;
 	// Slot 38: coming up (PreDigOut, DiggingOut).
-	bool Is_Surfacing() override;
+	bool OPENYR_SYSTEM_CALL Is_Surfacing() override;
 
 	// The states' work (YRpp's names; each a function of the executable;
 	// YRpp declares them bool, but the bodies leave no answer). Process

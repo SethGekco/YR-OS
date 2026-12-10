@@ -535,7 +535,7 @@ void TestHouseCRC()
 class LayerLocomotor : public FakeLocomotion
 {
 public:
-	Layer In_Which_Layer() override
+	Layer OPENYR_SYSTEM_CALL In_Which_Layer() override
 	{
 		++Asked;
 		return Answer;

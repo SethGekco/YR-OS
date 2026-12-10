@@ -168,13 +168,13 @@ struct Car : Vehicle
 // A motor whose power switches are counted.
 struct DepotMotor : Motor
 {
-	bool Power_On() override
+	bool OPENYR_SYSTEM_CALL Power_On() override
 	{
 		++Ons;
 		Powered = true;
 		return true;
 	}
-	bool Power_Off() override
+	bool OPENYR_SYSTEM_CALL Power_Off() override
 	{
 		++Offs;
 		Powered = false;

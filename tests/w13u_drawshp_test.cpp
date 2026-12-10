@@ -190,13 +190,13 @@ std::vector<Asked> draws;
 // A locomotor whose motion, gradient and draw matrix the test sets.
 struct Legs : FakeLocomotion
 {
-	bool Is_Moving() override
+	bool OPENYR_SYSTEM_CALL Is_Moving() override
 	{
 		++MovingAsked;
 		return Moving;
 	}
-	int Z_Gradient() override { return Gradient; }
-	Matrix3D Draw_Matrix(VoxelIndexKey * key) override
+	int OPENYR_SYSTEM_CALL Z_Gradient() override { return Gradient; }
+	Matrix3D OPENYR_SYSTEM_CALL Draw_Matrix(VoxelIndexKey * key) override
 	{
 		++MatricesAsked;
 		LastKey = key != nullptr ? key->Value : 99;

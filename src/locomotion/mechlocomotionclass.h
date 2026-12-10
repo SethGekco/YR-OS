@@ -19,12 +19,12 @@ public:
 	~MechLocomotionClass() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	long GetClassID(ClassID * id) override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override;
 
 	// IPersistStream slot 5: the base's worker (Load_Image), whose answer
 	// it gives; the executable stores the two vtables again after a load
 	// that succeeded.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// IPersistStream slot 9.
 	// gamemd 0x5B1B40 MechLocomotionClass::Size()
@@ -32,43 +32,43 @@ public:
 
 	// Slot 4: the IsMoving flag.
 	// gamemd 0x5AFF70 MechLocomotionClass::Is_Moving()
-	bool Is_Moving() override { return IsMoving; }
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return IsMoving; }
 	// Slot 5: MovingDestination while moving (slot 4), else the zero
 	// coordinate at 0xABEE10.
-	CoordStruct Destination() override;
+	CoordStruct OPENYR_SYSTEM_CALL Destination() override;
 	// Slot 6: HeadToCoord, or where the linked object is when it is unset.
-	CoordStruct Head_To_Coord() override;
+	CoordStruct OPENYR_SYSTEM_CALL Head_To_Coord() override;
 	// Slot 16: one step of the walk (Movement_AI(true)); the answer is
 	// Is_Moving (slot 4).
-	bool Process() override;
+	bool OPENYR_SYSTEM_CALL Process() override;
 	// Slot 17: takes `to` as MovingDestination and starts moving, unless
 	// the linked object is under EMP, paralyzed, being warped out or
 	// warping in. A destination whose cell is a bridge head is raised by
 	// the height of 60 pixels (TacticalClass::HeightFromPixels).
-	void Move_To(CoordStruct to) override;
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override;
 	// Slot 18: forgets MovingDestination; with no HeadToCoord either the
 	// walker is no longer moving. A walker in mid-step keeps IsMoving until
 	// it arrives.
-	void Stop_Moving() override;
+	void OPENYR_SYSTEM_CALL Stop_Moving() override;
 	// Slot 19: turns the linked object's body (PrimaryFacing) toward
 	// `facing`.
-	void Do_Turn(DirStruct facing) override;
+	void OPENYR_SYSTEM_CALL Do_Turn(DirStruct facing) override;
 	// Slot 29: mov eax, 2.
 	// gamemd 0x5B19D0 MechLocomotionClass::In_Which_Layer()
-	Layer In_Which_Layer() override { return static_cast<Layer>(2); } // Layer::Ground
+	Layer OPENYR_SYSTEM_CALL In_Which_Layer() override { return static_cast<Layer>(2); } // Layer::Ground
 	// Slot 30: HeadToCoord becomes `coord`; nothing else changes.
-	void Force_Immediate_Destination(CoordStruct coord) override;
+	void OPENYR_SYSTEM_CALL Force_Immediate_Destination(CoordStruct coord) override;
 	// Slot 32: the body is still turning, or the walker is moving (slot 4)
 	// toward a set HeadToCoord at a speed over 0 (the linked object's
 	// GetCurrentSpeed).
-	bool Is_Moving_Now() override;
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override;
 	// Slot 39: taking the object off the map (MarkType::Up) clears the
 	// occupation bit at Head_To_Coord (the object's slot 61); any other
 	// mark does nothing.
-	void Mark_All_Occupation_Bits(MarkType mark) override;
+	void OPENYR_SYSTEM_CALL Mark_All_Occupation_Bits(MarkType mark) override;
 	// Slot 40: whether `to` is in the cell Head_To_Coord is in (as 16-bit
 	// cell numbers) and no further than a level's height above or below.
-	bool Is_Moving_Here(CoordStruct to) override;
+	bool OPENYR_SYSTEM_CALL Is_Moving_Here(CoordStruct to) override;
 
 	// (?) The walk step itself (5,602 bytes; `retry` is true from Process).
 	// Nothing while the body turns. Heading for a cell: arrived (closer

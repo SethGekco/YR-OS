@@ -57,12 +57,12 @@ struct TechnoArrayGuard
 
 struct TestDrive : DriveLocomotionClass
 {
-	bool Process() override { return true; }
+	bool OPENYR_SYSTEM_CALL Process() override { return true; }
 };
 
 struct TestShip : ShipLocomotionClass
 {
-	bool Process() override { return true; }
+	bool OPENYR_SYSTEM_CALL Process() override { return true; }
 };
 
 bool SameMatrix(Matrix3D const & left, Matrix3D const & right)

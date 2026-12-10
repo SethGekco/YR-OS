@@ -52,7 +52,7 @@ public:
 // A locomotor that does not answer for IPersist or IPersistStream.
 struct Mute : FakeLocomotion
 {
-	long QueryInterface(ClassID const & interfaceId, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override
 	{
 		if (Platform_SameId(interfaceId, IID_IPersist) || Platform_SameId(interfaceId, IID_IPersistStream)) {
 			*out = nullptr;

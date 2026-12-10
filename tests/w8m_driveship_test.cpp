@@ -185,15 +185,15 @@ struct MemStream : IStream
 template <class Base>
 struct Concrete : Base
 {
-	long Save(IStream *, int) override { return 0; }
-	Matrix3D Draw_Matrix(VoxelIndexKey * key) override { return LocomotionClass::Draw_Matrix(key); }
-	bool Process() override { return true; }
-	void Stop_Moving() override {}
-	void Force_Track(int, CoordStruct) override {}
-	void Mark_All_Occupation_Bits(MarkType) override {}
-	bool Is_Moving_Here(CoordStruct) override { return false; }
-	bool Will_Jump_Tracks() override { return false; }
-	long Piggyback_CLSID(ClassID *) override { return 0; }
+	long OPENYR_SYSTEM_CALL Save(IStream *, int) override { return 0; }
+	Matrix3D OPENYR_SYSTEM_CALL Draw_Matrix(VoxelIndexKey * key) override { return LocomotionClass::Draw_Matrix(key); }
+	bool OPENYR_SYSTEM_CALL Process() override { return true; }
+	void OPENYR_SYSTEM_CALL Stop_Moving() override {}
+	void OPENYR_SYSTEM_CALL Force_Track(int, CoordStruct) override {}
+	void OPENYR_SYSTEM_CALL Mark_All_Occupation_Bits(MarkType) override {}
+	bool OPENYR_SYSTEM_CALL Is_Moving_Here(CoordStruct) override { return false; }
+	bool OPENYR_SYSTEM_CALL Will_Jump_Tracks() override { return false; }
+	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID *) override { return 0; }
 };
 
 struct SizedLoco : LocomotionClass
@@ -203,7 +203,7 @@ struct SizedLoco : LocomotionClass
 
 struct TestMech : MechLocomotionClass
 {
-	bool Process() override { return true; }
+	bool OPENYR_SYSTEM_CALL Process() override { return true; }
 };
 
 long MakeMech(ClassID const & interfaceId, void ** out)

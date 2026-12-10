@@ -487,12 +487,12 @@ void TestSetDestination()
 class Loco : public FakeLocomotion
 {
 public:
-	bool Power_On() override
+	bool OPENYR_SYSTEM_CALL Power_On() override
 	{
 		calls.push_back("power on");
 		return true;
 	}
-	void Force_Track(int track, CoordStruct coord) override
+	void OPENYR_SYSTEM_CALL Force_Track(int track, CoordStruct coord) override
 	{
 		calls.push_back("track " + std::to_string(track));
 		Track = coord;

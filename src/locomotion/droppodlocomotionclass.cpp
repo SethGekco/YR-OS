@@ -59,7 +59,7 @@ DropPodLocomotionClass::~DropPodLocomotionClass()
 // The second and third addresses are the entries on the ILocomotion and
 // IPiggyback interfaces (`this` moved back 4 or 0x18 bytes, then a jump to
 // the first).
-long DropPodLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL DropPodLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	long result = LocomotionClass::QueryInterface(interfaceId, out); // 0x55A9B0
 	if (static_cast<int>(result) == static_cast<int>(0x80004002u)) { // E_NOINTERFACE
@@ -78,7 +78,7 @@ long DropPodLocomotionClass::QueryInterface(ClassID const & interfaceId, void **
 // gamemd 0x4B66A0 DropPodLocomotionClass::AddRef()
 // gamemd 0x4B6750 DropPodLocomotionClass::AddRef()
 // gamemd 0x4B6780 DropPodLocomotionClass::AddRef()
-unsigned long DropPodLocomotionClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL DropPodLocomotionClass::AddRef()
 {
 	return LocomotionClass::AddRef(); // 0x55A950
 }
@@ -86,13 +86,13 @@ unsigned long DropPodLocomotionClass::AddRef()
 // gamemd 0x4B66B0 DropPodLocomotionClass::Release()
 // gamemd 0x4B6760 DropPodLocomotionClass::Release()
 // gamemd 0x4B6790 DropPodLocomotionClass::Release()
-unsigned long DropPodLocomotionClass::Release()
+unsigned long OPENYR_SYSTEM_CALL DropPodLocomotionClass::Release()
 {
 	return LocomotionClass::Release(); // 0x55A970
 }
 
 // gamemd 0x4B6200 DropPodLocomotionClass::GetClassID(CLSID *)
-long DropPodLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL DropPodLocomotionClass::GetClassID(ClassID * id)
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -103,19 +103,19 @@ long DropPodLocomotionClass::GetClassID(ClassID * id)
 }
 
 // gamemd 0x4B5B40 DropPodLocomotionClass::Destination()
-CoordStruct DropPodLocomotionClass::Destination()
+CoordStruct OPENYR_SYSTEM_CALL DropPodLocomotionClass::Destination()
 {
 	return DestinationCoords; // +0x20
 }
 
 // gamemd 0x4B65F0 DropPodLocomotionClass::Drawing_Code()
-int DropPodLocomotionClass::Drawing_Code()
+int OPENYR_SYSTEM_CALL DropPodLocomotionClass::Drawing_Code()
 {
 	return OutOfMap ? 1 : 0; // +0x1C
 }
 
 // gamemd 0x4B63B0 DropPodLocomotionClass::Begin_Piggyback(ILocomotion *)
-long DropPodLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
+long OPENYR_SYSTEM_CALL DropPodLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -129,7 +129,7 @@ long DropPodLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
 }
 
 // gamemd 0x4B6400 DropPodLocomotionClass::End_Piggyback(ILocomotion **)
-long DropPodLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
+long OPENYR_SYSTEM_CALL DropPodLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -143,19 +143,19 @@ long DropPodLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
 }
 
 // gamemd 0x4B6440 DropPodLocomotionClass::Is_Ok_To_End()
-bool DropPodLocomotionClass::Is_Ok_To_End()
+bool OPENYR_SYSTEM_CALL DropPodLocomotionClass::Is_Ok_To_End()
 {
 	return !Is_Moving() && Piggybackee != nullptr; // slot 4
 }
 
 // gamemd 0x4B66C0 DropPodLocomotionClass::Is_Piggybacking()
-bool DropPodLocomotionClass::Is_Piggybacking()
+bool OPENYR_SYSTEM_CALL DropPodLocomotionClass::Is_Piggybacking()
 {
 	return Piggybackee != nullptr;
 }
 
 // gamemd 0x4B6240 DropPodLocomotionClass::Load(IStream *)
-long DropPodLocomotionClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL DropPodLocomotionClass::Load(IStream * stream)
 {
 	long const result = Load_Image(stream); // 0x55AAC0
 	if (static_cast<int>(result) < 0) {
@@ -196,19 +196,19 @@ void DropPodLocomotionClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x4B62C0 DropPodLocomotionClass::Save(IStream *, BOOL)
-long DropPodLocomotionClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL DropPodLocomotionClass::Save(IStream * stream, int clearDirty)
 {
 	return Save_With_Piggybackee(stream, clearDirty, Piggybackee); // +0x2C
 }
 
 // gamemd 0x4B64E0 DropPodLocomotionClass::Piggyback_CLSID(CLSID *)
-long DropPodLocomotionClass::Piggyback_CLSID(ClassID * classId)
+long OPENYR_SYSTEM_CALL DropPodLocomotionClass::Piggyback_CLSID(ClassID * classId)
 {
 	return Piggyback_CLSID_Of(classId, &Piggybackee); // +0x2C
 }
 
 // gamemd 0x4B5B70 DropPodLocomotionClass::Process()
-bool DropPodLocomotionClass::Process()
+bool OPENYR_SYSTEM_CALL DropPodLocomotionClass::Process()
 {
 	ObjectClass * const object = LinkedTo; // +0x0C
 	TechnoClass * const techno = static_cast<TechnoClass *>(object);
@@ -304,7 +304,7 @@ bool DropPodLocomotionClass::Process()
 }
 
 // gamemd 0x4B6040 DropPodLocomotionClass::Move_To(CoordStruct)
-void DropPodLocomotionClass::Move_To(CoordStruct to)
+void OPENYR_SYSTEM_CALL DropPodLocomotionClass::Move_To(CoordStruct to)
 {
 	// Only the first destination counts.
 	if (!Same(DestinationCoords, ZeroCoord)) { // +0x20

@@ -219,16 +219,16 @@ struct Soldier : FakeInfantry
 // sets; Drawing_Code counts.
 struct Legs : FakeLocomotion
 {
-	long GetClassID(ClassID * id) override
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override
 	{
 		*id = Class;
 		return 0;
 	}
-	Point2D Shadow_Point() override { return ShadowAt; }
+	Point2D OPENYR_SYSTEM_CALL Shadow_Point() override { return ShadowAt; }
 	// Heading for the soldier's own cell (FootClass::GetDestination, under
 	// slot 112, asks it).
-	CoordStruct Head_To_Coord() override { return Centre(5, 5); }
-	int Drawing_Code() override
+	CoordStruct OPENYR_SYSTEM_CALL Head_To_Coord() override { return Centre(5, 5); }
+	int OPENYR_SYSTEM_CALL Drawing_Code() override
 	{
 		++Codes;
 		return Code;

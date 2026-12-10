@@ -55,7 +55,7 @@ class Loco : public FakeLocomotion
 public:
 	~Loco() override { ++destroyed; }
 	int Size() override { return 0x70; }
-	bool Is_Moving() override { return Moving; }
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return Moving; }
 	bool Moving = false;
 };
 
@@ -63,7 +63,7 @@ public:
 class NowLoco : public Loco
 {
 public:
-	bool Is_Moving_Now() override { return Now; }
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override { return Now; }
 	bool Now = false;
 };
 
@@ -71,7 +71,7 @@ public:
 class PiggyLoco : public Loco, public IPiggyback
 {
 public:
-	long QueryInterface(ClassID const & interfaceId, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override
 	{
 		if (out != nullptr && Platform_SameId(interfaceId, IID_IPiggyback)) {
 			*out = static_cast<IPiggyback *>(this);
@@ -80,26 +80,26 @@ public:
 		}
 		return LocomotionClass::QueryInterface(interfaceId, out);
 	}
-	unsigned long AddRef() override { return LocomotionClass::AddRef(); }
-	unsigned long Release() override { return LocomotionClass::Release(); }
-	long Begin_Piggyback(LocomotionClass *) override { return 0; }
-	long End_Piggyback(LocomotionClass **) override { return 0; }
-	bool Is_Ok_To_End() override { return false; }
-	long Piggyback_CLSID(ClassID *) override { return 0; }
-	bool Is_Piggybacking() override { return false; }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return LocomotionClass::AddRef(); }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return LocomotionClass::Release(); }
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass *) override { return 0; }
+	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass **) override { return 0; }
+	bool OPENYR_SYSTEM_CALL Is_Ok_To_End() override { return false; }
+	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID *) override { return 0; }
+	bool OPENYR_SYSTEM_CALL Is_Piggybacking() override { return false; }
 };
 
 // A piggyback interface that only counts its releases.
 struct CountedPiggy : IPiggyback
 {
-	long QueryInterface(ClassID const &, void **) override { return 0; }
-	unsigned long AddRef() override { return 1; }
-	unsigned long Release() override { return static_cast<unsigned long>(++Releases); }
-	long Begin_Piggyback(LocomotionClass *) override { return 0; }
-	long End_Piggyback(LocomotionClass **) override { return 0; }
-	bool Is_Ok_To_End() override { return false; }
-	long Piggyback_CLSID(ClassID *) override { return 0; }
-	bool Is_Piggybacking() override { return false; }
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void **) override { return 0; }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return static_cast<unsigned long>(++Releases); }
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass *) override { return 0; }
+	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass **) override { return 0; }
+	bool OPENYR_SYSTEM_CALL Is_Ok_To_End() override { return false; }
+	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID *) override { return 0; }
+	bool OPENYR_SYSTEM_CALL Is_Piggybacking() override { return false; }
 	int Releases = 0;
 };
 

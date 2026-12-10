@@ -129,8 +129,8 @@ class TestHover : public FakeHover
 {
 public:
 	~TestHover() override { ++destroyed; }
-	void Stop_Moving() override { ++Stops; }
-	bool Push(DirStruct) override
+	void OPENYR_SYSTEM_CALL Stop_Moving() override { ++Stops; }
+	bool OPENYR_SYSTEM_CALL Push(DirStruct) override
 	{
 		++Pushes;
 		return PushResult;

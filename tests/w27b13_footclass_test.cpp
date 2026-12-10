@@ -156,34 +156,34 @@ class Loco : public FakeLocomotion
 {
 public:
 	explicit Loco(char const * name) : Name(name) {}
-	void Move_To(CoordStruct to) override { events.push_back(Text("move to %ld %ld %ld", to.X, to.Y, to.Z)); }
-	bool Is_Moving() override
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override { events.push_back(Text("move to %ld %ld %ld", to.X, to.Y, to.Z)); }
+	bool OPENYR_SYSTEM_CALL Is_Moving() override
 	{
 		events.push_back("is moving");
 		return Moving;
 	}
-	void Stop_Moving() override { events.push_back("stop moving"); }
-	int Can_Enter_Cell(CellStruct cell) override
+	void OPENYR_SYSTEM_CALL Stop_Moving() override { events.push_back("stop moving"); }
+	int OPENYR_SYSTEM_CALL Can_Enter_Cell(CellStruct cell) override
 	{
 		events.push_back(Text("can enter %ld %ld", cell.X, cell.Y));
 		return EnterAnswer;
 	}
-	int Z_Gradient() override
+	int OPENYR_SYSTEM_CALL Z_Gradient() override
 	{
 		events.push_back("z gradient");
 		return Gradient;
 	}
-	unsigned long AddRef() override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override
 	{
 		events.push_back(Name + " addref");
 		return static_cast<unsigned long>(++References);
 	}
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		events.push_back(Name + " release");
 		return static_cast<unsigned long>(--References);
 	}
-	int Link_To_Object(void * object) override
+	int OPENYR_SYSTEM_CALL Link_To_Object(void * object) override
 	{
 		events.push_back(Name + " linked to " + NameOf(object));
 		return 0;
@@ -200,7 +200,7 @@ class Pod : public Loco, public IPiggyback
 {
 public:
 	Pod() : Loco("pod") {}
-	long QueryInterface(ClassID const & interfaceId, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override
 	{
 		if (Platform_SameId(interfaceId, LocomotionClass::IID_IPiggyback)) {
 			events.push_back("pod asked for IPiggyback");
@@ -210,17 +210,17 @@ public:
 		}
 		return LocomotionClass::QueryInterface(interfaceId, out);
 	}
-	unsigned long AddRef() override { return Loco::AddRef(); }
-	unsigned long Release() override { return Loco::Release(); }
-	long Begin_Piggyback(LocomotionClass * pointer) override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return Loco::AddRef(); }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return Loco::Release(); }
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass * pointer) override
 	{
 		events.push_back("piggyback on " + NameOf(pointer));
 		return 0;
 	}
-	long End_Piggyback(LocomotionClass **) override { return 0; }
-	bool Is_Ok_To_End() override { return false; }
-	long Piggyback_CLSID(ClassID *) override { return 0; }
-	bool Is_Piggybacking() override { return false; }
+	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass **) override { return 0; }
+	bool OPENYR_SYSTEM_CALL Is_Ok_To_End() override { return false; }
+	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID *) override { return 0; }
+	bool OPENYR_SYSTEM_CALL Is_Piggybacking() override { return false; }
 };
 
 Foot * TheFoot = nullptr;

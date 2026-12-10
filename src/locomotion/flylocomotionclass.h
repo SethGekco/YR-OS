@@ -21,11 +21,11 @@ public:
 	~FlyLocomotionClass() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	long GetClassID(ClassID * id) override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override;
 	// IPersistStream slot 5: the base's worker (Load_Image), whose answer
 	// it gives; the executable stores the two vtables again after a load
 	// that succeeded.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 	// IPersistStream slot 9.
 	// gamemd 0x4D0390 FlyLocomotionClass::Size()
 	int Size() override { return 0x60; }
@@ -33,13 +33,13 @@ public:
 	// Slot 3: the base's link; when that succeeds, AirportBound is the
 	// object's (an aircraft whose type is AirportBound), false for any
 	// other object or none.
-	int Link_To_Object(void * object) override;
+	int OPENYR_SYSTEM_CALL Link_To_Object(void * object) override;
 	// Slot 4: told to move, or the linked object pitched up (PitchAngle
 	// over 0).
-	bool Is_Moving() override;
+	bool OPENYR_SYSTEM_CALL Is_Moving() override;
 	// Slot 5: MovingDestination while moving (slot 4), else the zero
 	// coordinate.
-	CoordStruct Destination() override;
+	CoordStruct OPENYR_SYSTEM_CALL Destination() override;
 	// Slot 9: the body turned about Z to the turret facing (one of 32;
 	// the key takes that direction above its low three bits). In the air
 	// a crashing aircraft also leans by its sideways angle and pitches by
@@ -48,18 +48,18 @@ public:
 	// bit 2) and rolls by RollAngle toward the way the turret turns (bit
 	// 0 clockwise, bit 1 counterclockwise), both only when faster than
 	// PitchSpeed.
-	Matrix3D Draw_Matrix(VoxelIndexKey * key) override;
+	Matrix3D OPENYR_SYSTEM_CALL Draw_Matrix(VoxelIndexKey * key) override;
 	// Slot 10: the ramp of the cell under the object (flat for a
 	// Dropship type) turned to the turret facing; the key, unless -1,
 	// takes the ramp and the direction as LocomotionClass's does.
-	Matrix3D Shadow_Matrix(VoxelIndexKey * key) override;
+	Matrix3D OPENYR_SYSTEM_CALL Shadow_Matrix(VoxelIndexKey * key) override;
 	// Slot 11: (0, the bob): an aircraft above its landing altitude
 	// (IFlyControl), neither landing nor taking off and not a Dropship
 	// bobs by the sine of a twentieth of a turn per frame, truncated (so
 	// up one frame in 20, down one).
-	Point2D Draw_Point() override;
+	Point2D OPENYR_SYSTEM_CALL Draw_Point() override;
 	// Slot 12: (0, 0): the shadow is drawn right below the body.
-	Point2D Shadow_Point() override;
+	Point2D OPENYR_SYSTEM_CALL Shadow_Point() override;
 	// Slot 16: once moving at full speed (TargetSpeed 1 or more), neither
 	// landing nor taking off, the flight level is the type's when it was
 	// 0; an object with health, neither landing nor taking off, starts its
@@ -69,7 +69,7 @@ public:
 	// it has one, is in the air and neither lands nor takes off, then
 	// takes off or lands (Process_Landing_Takeoff); last the map's edge is
 	// minded (Check_Off_Map). The answer is then Is_Moving (slot 4).
-	bool Process() override;
+	bool OPENYR_SYSTEM_CALL Process() override;
 	// Slot 17: nothing for an object already landing on that cell, under
 	// EMP, paralyzed, warping, or without power. To the zero coordinate:
 	// an aircraft above its landing altitude (IFlyControl) or taking off
@@ -80,7 +80,7 @@ public:
 	// takes off; it climbs when the destination is over 0x78 leptons
 	// above its ground, when attacking with ammo or when locked, and
 	// always when it is an aircraft that cannot land.
-	void Move_To(CoordStruct to) override;
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override;
 	// Slot 18: nothing while not moving (slot 4). The cell under the
 	// object, moved to the visible area's edge (MapClass::PickEdgeCell)
 	// when it lies outside the usable area and the object is neither
@@ -92,7 +92,7 @@ public:
 	// for a free cell near it (NearByLocation, flying zone), told twice
 	// unless landing; with none it destroys itself while it has health,
 	// and then has no destination.
-	void Stop_Moving() override;
+	void OPENYR_SYSTEM_CALL Stop_Moving() override;
 	// Slot 37: an object without a target picks one at random among the
 	// living, selectable, visible legal targets that are not its own
 	// house's allies (in a multiplayer game against the computer's chosen
@@ -100,26 +100,26 @@ public:
 	// HarvesterImmune. Units, buildings, infantry and aircraft
 	// of non-passive houses come first when the owner is a human player
 	// in a multiplayer game.
-	void Acquire_Hunter_Seeker_Target() override;
+	void OPENYR_SYSTEM_CALL Acquire_Hunter_Seeker_Target() override;
 	// Slot 19: the linked object's turret facing (SecondaryFacing) is set
 	// to `facing` at once (FacingClass::SetCurrent).
-	void Do_Turn(DirStruct facing) override;
+	void OPENYR_SYSTEM_CALL Do_Turn(DirStruct facing) override;
 	// Slot 23: an aircraft in flight (slot 4) starts to drift (a turn of
 	// 20 to 30 a frame either way, see Drift) and stops (slot 18); then
 	// the base's Power_Off, whose answer it gives.
-	bool Power_Off() override;
+	bool OPENYR_SYSTEM_CALL Power_Off() override;
 	// Slot 24: the base's answer.
-	bool Is_Powered() override;
+	bool OPENYR_SYSTEM_CALL Is_Powered() override;
 	// Slot 25: anything but a HunterSeeker.
-	bool Is_Ion_Sensitive() override;
+	bool OPENYR_SYSTEM_CALL Is_Ion_Sensitive() override;
 	// Slot 29: Top (4) above the ground, Ground (2) on it.
-	Layer In_Which_Layer() override;
+	Layer OPENYR_SYSTEM_CALL In_Which_Layer() override;
 	// Slot 32: a CurrentSpeed other than 0 (NaN counts as 0).
-	bool Is_Moving_Now() override;
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override;
 	// Slot 33: the type's Speed times CurrentSpeed, truncated.
-	int Apparent_Speed() override;
+	int OPENYR_SYSTEM_CALL Apparent_Speed() override;
 	// Slot 36: 1 landing, 0 taking off, 2 flying (slot 4), 3 otherwise.
-	int Get_Status() override;
+	int OPENYR_SYSTEM_CALL Get_Status() override;
 
 	// (?) Not landing, and (taking off) at least half way up to the
 	// flight level. Named by behavior; nothing in the executable calls it.

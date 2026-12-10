@@ -80,7 +80,7 @@ struct Patroller : Plane
 // A locomotor that notes where it was told to move.
 struct Mover : Motor
 {
-	void Move_To(CoordStruct to) override
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override
 	{
 		++Moves;
 		LastMove = to;

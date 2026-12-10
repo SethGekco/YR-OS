@@ -120,8 +120,8 @@ template<class Base>
 class Tracked : public ConcreteLocomotion<Base>
 {
 public:
-	Matrix3D Draw_Matrix(VoxelIndexKey * key) override { return LocomotionClass::Draw_Matrix(key); }
-	bool Process() override { return false; }
+	Matrix3D OPENYR_SYSTEM_CALL Draw_Matrix(VoxelIndexKey * key) override { return LocomotionClass::Draw_Matrix(key); }
+	bool OPENYR_SYSTEM_CALL Process() override { return false; }
 };
 
 template<class Base>

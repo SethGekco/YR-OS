@@ -183,7 +183,7 @@ using Soldier = Probe<FakeInfantry>;
 // A locomotor that records the occupation marks.
 struct Wheels : Motor
 {
-	void Mark_All_Occupation_Bits(MarkType mark) override { Log += mark == MarkType::Up ? 'U' : 'D'; }
+	void OPENYR_SYSTEM_CALL Mark_All_Occupation_Bits(MarkType mark) override { Log += mark == MarkType::Up ? 'U' : 'D'; }
 	std::string Log;
 };
 

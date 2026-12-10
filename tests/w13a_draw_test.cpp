@@ -51,14 +51,14 @@ World * world = nullptr;
 // A locomotor whose draw point and visual character the test sets.
 struct Legs : FakeLocomotion
 {
-	Point2D Draw_Point() override { return Point; }
-	int Visual_Character(bool raw) override
+	Point2D OPENYR_SYSTEM_CALL Draw_Point() override { return Point; }
+	int OPENYR_SYSTEM_CALL Visual_Character(bool raw) override
 	{
 		++Asked;
 		LastRaw = raw;
 		return Character;
 	}
-	int Z_Gradient() override { return Gradient; }
+	int OPENYR_SYSTEM_CALL Z_Gradient() override { return Gradient; }
 	Point2D Point{0, 0};
 	int Character = 0;
 	int Asked = 0;

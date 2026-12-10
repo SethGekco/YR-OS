@@ -115,8 +115,8 @@ public:
 class Loco : public FakeLocomotion
 {
 public:
-	bool Is_Moving() override { return Moving; }
-	void Do_Turn(DirStruct facing) override
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return Moving; }
+	void OPENYR_SYSTEM_CALL Do_Turn(DirStruct facing) override
 	{
 		++Turns;
 		LastTurn = facing;

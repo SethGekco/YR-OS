@@ -139,9 +139,9 @@ struct Lent
 // The track figures of the vehicle's locomotor (ILocomotion slots 47 to 49).
 struct Tracks : FakeLocomotion
 {
-	int Get_Track_Number() override { return 5; }
-	int Get_Track_Index() override { return 9; }
-	int Get_Speed_Accum() override { return 11; }
+	int OPENYR_SYSTEM_CALL Get_Track_Number() override { return 5; }
+	int OPENYR_SYSTEM_CALL Get_Track_Index() override { return 9; }
+	int OPENYR_SYSTEM_CALL Get_Speed_Accum() override { return 11; }
 };
 
 // A table as the dump writes it: the heading, the two heading lines, and

@@ -154,7 +154,7 @@ struct Attacker : Plane
 // A locomotor whose "moving now" (slot 32) the test sets.
 struct Mover : Motor
 {
-	bool Is_Moving_Now() override { return MovingNow; }
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override { return MovingNow; }
 	bool MovingNow = true;
 };
 

@@ -105,7 +105,7 @@ void TestTraversable(World & world, char const * name)
 class PacedFly : public FlyLocomotionClass
 {
 public:
-	int Apparent_Speed() override
+	int OPENYR_SYSTEM_CALL Apparent_Speed() override
 	{
 		++SpeedAsked;
 		return Speed;

@@ -50,7 +50,7 @@ public:
 class Stubborn : public FakeLocomotion
 {
 public:
-	bool Is_Powered() override { return !Powered; }
+	bool OPENYR_SYSTEM_CALL Is_Powered() override { return !Powered; }
 };
 
 // Counts destructions for the Release test.

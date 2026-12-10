@@ -66,7 +66,7 @@ public:
 class Jumpjet : public JumpjetLocomotionClass
 {
 public:
-	bool Process() override { return false; }
+	bool OPENYR_SYSTEM_CALL Process() override { return false; }
 };
 
 struct Rig

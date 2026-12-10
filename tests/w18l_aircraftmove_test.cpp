@@ -74,12 +74,12 @@ struct Carrier : Plane
 // A locomotor that notes where it was told to move and answers a status.
 struct Mover : Motor
 {
-	void Move_To(CoordStruct to) override
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override
 	{
 		++Moves;
 		LastMove = to;
 	}
-	int Get_Status() override { return Status; }
+	int OPENYR_SYSTEM_CALL Get_Status() override { return Status; }
 	int Moves = 0;
 	CoordStruct LastMove{};
 	int Status = 0;

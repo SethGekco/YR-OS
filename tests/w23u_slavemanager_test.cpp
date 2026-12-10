@@ -152,10 +152,10 @@ public:
 // A vehicle miner's locomotor: standing still; its turns are counted.
 struct Wheels : FakeLocomotion
 {
-	bool Is_Moving() override { return false; }
-	bool Is_Moving_Now() override { return false; }
-	void Do_Turn(DirStruct) override { ++Turns; }
-	void Mark_All_Occupation_Bits(MarkType) override {}
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return false; }
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override { return false; }
+	void OPENYR_SYSTEM_CALL Do_Turn(DirStruct) override { ++Turns; }
+	void OPENYR_SYSTEM_CALL Mark_All_Occupation_Bits(MarkType) override {}
 	int Turns = 0;
 };
 

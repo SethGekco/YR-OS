@@ -108,7 +108,7 @@ RectangleStruct const grown{10, 20, 30, 40};
 // shadow point and motion the test sets.
 struct Legs : FakeLocomotion
 {
-	Matrix3D Draw_Matrix(VoxelIndexKey * key) override
+	Matrix3D OPENYR_SYSTEM_CALL Draw_Matrix(VoxelIndexKey * key) override
 	{
 		KeysIn.push_back(key->Value);
 		if (KeyOut != -2) {
@@ -116,18 +116,18 @@ struct Legs : FakeLocomotion
 		}
 		return Matrix;
 	}
-	Matrix3D Shadow_Matrix(VoxelIndexKey * key) override
+	Matrix3D OPENYR_SYSTEM_CALL Shadow_Matrix(VoxelIndexKey * key) override
 	{
 		ShadowKeys.push_back(key->Value);
 		return Shadow;
 	}
-	Point2D Shadow_Point() override
+	Point2D OPENYR_SYSTEM_CALL Shadow_Point() override
 	{
 		++ShadowPoints;
 		return ShadowAt;
 	}
-	bool Is_To_Have_Shadow() override { return false; }
-	bool Is_Moving_Now() override
+	bool OPENYR_SYSTEM_CALL Is_To_Have_Shadow() override { return false; }
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override
 	{
 		++MovingAsked;
 		return Moving;

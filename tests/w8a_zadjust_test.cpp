@@ -497,7 +497,7 @@ void TestTechno(Board & board)
 
 struct Lifted : FakeLocomotion
 {
-	int Z_Adjust() override { return Lift; }
+	int OPENYR_SYSTEM_CALL Z_Adjust() override { return Lift; }
 	int Lift = 0;
 };
 

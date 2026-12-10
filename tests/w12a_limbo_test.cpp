@@ -70,13 +70,13 @@ public:
 class Loco : public FakeLocomotion
 {
 public:
-	void Mark_All_Occupation_Bits(MarkType mark) override
+	void OPENYR_SYSTEM_CALL Mark_All_Occupation_Bits(MarkType mark) override
 	{
 		order += 'O';
 		LastMark = static_cast<int>(mark);
 	}
-	void Stop_Movement_Animation() override { order += 'A'; }
-	void Limbo() override { order += 'L'; }
+	void OPENYR_SYSTEM_CALL Stop_Movement_Animation() override { order += 'A'; }
+	void OPENYR_SYSTEM_CALL Limbo() override { order += 'L'; }
 	int LastMark = -1;
 };
 

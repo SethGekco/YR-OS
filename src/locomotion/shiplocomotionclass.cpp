@@ -81,7 +81,7 @@ ShipLocomotionClass::~ShipLocomotionClass()
 // The second and third addresses are the entries on the ILocomotion and
 // IPiggyback interfaces (`this` moved back 4 or 0x18 bytes, then a jump to
 // the first).
-long ShipLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL ShipLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	long result = LocomotionClass::QueryInterface(interfaceId, out); // 0x55A9B0
 	if (static_cast<int>(result) == static_cast<int>(0x80004002u)) { // E_NOINTERFACE
@@ -100,7 +100,7 @@ long ShipLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** ou
 // gamemd 0x6A4260 ShipLocomotionClass::AddRef()
 // gamemd 0x6A4310 ShipLocomotionClass::AddRef()
 // gamemd 0x6A4340 ShipLocomotionClass::AddRef()
-unsigned long ShipLocomotionClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL ShipLocomotionClass::AddRef()
 {
 	return LocomotionClass::AddRef(); // 0x55A950
 }
@@ -108,13 +108,13 @@ unsigned long ShipLocomotionClass::AddRef()
 // gamemd 0x6A4270 ShipLocomotionClass::Release()
 // gamemd 0x6A4320 ShipLocomotionClass::Release()
 // gamemd 0x6A4350 ShipLocomotionClass::Release()
-unsigned long ShipLocomotionClass::Release()
+unsigned long OPENYR_SYSTEM_CALL ShipLocomotionClass::Release()
 {
 	return LocomotionClass::Release(); // 0x55A970
 }
 
 // gamemd 0x6A3E60 ShipLocomotionClass::GetClassID(CLSID *)
-long ShipLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL ShipLocomotionClass::GetClassID(ClassID * id)
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -125,7 +125,7 @@ long ShipLocomotionClass::GetClassID(ClassID * id)
 }
 
 // gamemd 0x69EE90 ShipLocomotionClass::Load(IStream *)
-long ShipLocomotionClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL ShipLocomotionClass::Load(IStream * stream)
 {
 	long const result = Load_Image(stream); // 0x55AAC0
 	if (static_cast<int>(result) < 0) {
@@ -151,7 +151,7 @@ long ShipLocomotionClass::Load(IStream * stream)
 }
 
 // gamemd 0x69F290 ShipLocomotionClass::Is_Moving()
-bool ShipLocomotionClass::Is_Moving()
+bool OPENYR_SYSTEM_CALL ShipLocomotionClass::Is_Moving()
 {
 	if (!Same(MovingDestination, ZeroCoord)) { // +0x34
 		return true;
@@ -167,13 +167,13 @@ bool ShipLocomotionClass::Is_Moving()
 }
 
 // gamemd 0x69F3A0 ShipLocomotionClass::Destination()
-CoordStruct ShipLocomotionClass::Destination()
+CoordStruct OPENYR_SYSTEM_CALL ShipLocomotionClass::Destination()
 {
 	return MovingDestination;
 }
 
 // gamemd 0x69F3D0 ShipLocomotionClass::Head_To_Coord()
-CoordStruct ShipLocomotionClass::Head_To_Coord()
+CoordStruct OPENYR_SYSTEM_CALL ShipLocomotionClass::Head_To_Coord()
 {
 	if (Same(HeadToCoord, ZeroCoord)) {
 		return LinkedTo->Location;
@@ -182,7 +182,7 @@ CoordStruct ShipLocomotionClass::Head_To_Coord()
 }
 
 // gamemd 0x69FB20 ShipLocomotionClass::Shadow_Matrix(VoxelIndexKey *)
-Matrix3D ShipLocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
+Matrix3D OPENYR_SYSTEM_CALL ShipLocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
 {
 	// How far the body has tipped onto the new slope: 1 with no rate;
 	// else (rate - frames left) / rate, the frames left as CDTimerClass
@@ -207,13 +207,13 @@ Matrix3D ShipLocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
 }
 
 // gamemd 0x6A3EB0 ShipLocomotionClass::Z_Gradient()
-int ShipLocomotionClass::Z_Gradient()
+int OPENYR_SYSTEM_CALL ShipLocomotionClass::Z_Gradient()
 {
 	return LocomotionClass::Z_Gradient(); // 0x55ABB0
 }
 
 // gamemd 0x69F450 ShipLocomotionClass::Move_To(CoordStruct)
-void ShipLocomotionClass::Move_To(CoordStruct to)
+void OPENYR_SYSTEM_CALL ShipLocomotionClass::Move_To(CoordStruct to)
 {
 	// Slots 223, 224, 117 and 118 of the linked object (a FootClass).
 	TechnoClass * const linked = static_cast<TechnoClass *>(LinkedTo); // +0x0C
@@ -229,20 +229,20 @@ void ShipLocomotionClass::Move_To(CoordStruct to)
 }
 
 // gamemd 0x6A05C0 ShipLocomotionClass::Do_Turn(DirStruct)
-void ShipLocomotionClass::Do_Turn(DirStruct facing)
+void OPENYR_SYSTEM_CALL ShipLocomotionClass::Do_Turn(DirStruct facing)
 {
 	static_cast<TechnoClass *>(LinkedTo)->PrimaryFacing.SetDesired(facing); // +0x388
 }
 
 // gamemd 0x69FBE0 ShipLocomotionClass::Unlimbo()
-void ShipLocomotionClass::Unlimbo()
+void OPENYR_SYSTEM_CALL ShipLocomotionClass::Unlimbo()
 {
 	CellClass const * const cell = LinkedTo->GetCell(); // slot 111
 	Force_New_Slope(cell->SlopeIndex);                  // slot 31; +0x11C, a byte widened
 }
 
 // gamemd 0x69F250 ShipLocomotionClass::Force_New_Slope(int)
-void ShipLocomotionClass::Force_New_Slope(int ramp)
+void OPENYR_SYSTEM_CALL ShipLocomotionClass::Force_New_Slope(int ramp)
 {
 	PreviousRamp = ramp; // +0x20
 	CurrentRamp = ramp;  // +0x1C
@@ -254,7 +254,7 @@ void ShipLocomotionClass::Force_New_Slope(int ramp)
 }
 
 // gamemd 0x69F330 ShipLocomotionClass::Is_Moving_Now()
-bool ShipLocomotionClass::Is_Moving_Now()
+bool OPENYR_SYSTEM_CALL ShipLocomotionClass::Is_Moving_Now()
 {
 	FootClass * const foot = static_cast<FootClass *>(LinkedTo);
 	if (foot->PrimaryFacing.IsRotating()) { // +0x388
@@ -269,37 +269,37 @@ bool ShipLocomotionClass::Is_Moving_Now()
 }
 
 // gamemd 0x6A4210 ShipLocomotionClass::Lock()
-void ShipLocomotionClass::Lock()
+void OPENYR_SYSTEM_CALL ShipLocomotionClass::Lock()
 {
 	UnLocked = false; // +0x65
 }
 
 // gamemd 0x6A4220 ShipLocomotionClass::Unlock()
-void ShipLocomotionClass::Unlock()
+void OPENYR_SYSTEM_CALL ShipLocomotionClass::Unlock()
 {
 	UnLocked = true; // +0x65
 }
 
 // gamemd 0x6A4230 ShipLocomotionClass::Get_Track_Number()
-int ShipLocomotionClass::Get_Track_Number()
+int OPENYR_SYSTEM_CALL ShipLocomotionClass::Get_Track_Number()
 {
 	return TrackNumber; // +0x58
 }
 
 // gamemd 0x6A4240 ShipLocomotionClass::Get_Track_Index()
-int ShipLocomotionClass::Get_Track_Index()
+int OPENYR_SYSTEM_CALL ShipLocomotionClass::Get_Track_Index()
 {
 	return TrackIndex; // +0x5C
 }
 
 // gamemd 0x6A4250 ShipLocomotionClass::Get_Speed_Accum()
-int ShipLocomotionClass::Get_Speed_Accum()
+int OPENYR_SYSTEM_CALL ShipLocomotionClass::Get_Speed_Accum()
 {
 	return SpeedAccum; // +0x4C
 }
 
 // gamemd 0x69EFF0 ShipLocomotionClass::Begin_Piggyback(ILocomotion *)
-long ShipLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
+long OPENYR_SYSTEM_CALL ShipLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -313,7 +313,7 @@ long ShipLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
 }
 
 // gamemd 0x69F040 ShipLocomotionClass::End_Piggyback(ILocomotion **)
-long ShipLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
+long OPENYR_SYSTEM_CALL ShipLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -327,7 +327,7 @@ long ShipLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
 }
 
 // gamemd 0x69F080 ShipLocomotionClass::Is_Ok_To_End()
-bool ShipLocomotionClass::Is_Ok_To_End()
+bool OPENYR_SYSTEM_CALL ShipLocomotionClass::Is_Ok_To_End()
 {
 	if (Is_Moving() || Piggybackee == nullptr) { // slot 4
 		return false;
@@ -339,7 +339,7 @@ bool ShipLocomotionClass::Is_Ok_To_End()
 }
 
 // gamemd 0x6A4280 ShipLocomotionClass::Is_Piggybacking()
-bool ShipLocomotionClass::Is_Piggybacking()
+bool OPENYR_SYSTEM_CALL ShipLocomotionClass::Is_Piggybacking()
 {
 	return Piggybackee != nullptr;
 }
@@ -394,43 +394,43 @@ void ShipLocomotionClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x69EF10 ShipLocomotionClass::Save(IStream *, BOOL)
-long ShipLocomotionClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL ShipLocomotionClass::Save(IStream * stream, int clearDirty)
 {
 	return Save_With_Piggybackee(stream, clearDirty, Piggybackee); // +0x68
 }
 
 // gamemd 0x69ED20 ShipLocomotionClass::Piggyback_CLSID(CLSID *)
-long ShipLocomotionClass::Piggyback_CLSID(ClassID * classId)
+long OPENYR_SYSTEM_CALL ShipLocomotionClass::Piggyback_CLSID(ClassID * classId)
 {
 	return Piggyback_CLSID_Of(classId, &Piggybackee); // +0x68
 }
 
 // gamemd 0x69F510 ShipLocomotionClass::Stop_Moving()
-void ShipLocomotionClass::Stop_Moving()
+void OPENYR_SYSTEM_CALL ShipLocomotionClass::Stop_Moving()
 {
 	DriveTrack::Stop_Moving(*this, ZeroCoord, SpeedLimit);
 }
 
 // gamemd 0x6A0310 ShipLocomotionClass::Force_Track(int, CoordStruct)
-void ShipLocomotionClass::Force_Track(int track, CoordStruct coord)
+void OPENYR_SYSTEM_CALL ShipLocomotionClass::Force_Track(int track, CoordStruct coord)
 {
 	DriveTrack::Force_Track(*this, track, coord, ZeroCoord);
 }
 
 // gamemd 0x6A3F00 ShipLocomotionClass::Mark_All_Occupation_Bits(MarkType)
-void ShipLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
+void OPENYR_SYSTEM_CALL ShipLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
 {
 	DriveTrack::Mark_All_Occupation_Bits(*this, mark, ZeroCoord);
 }
 
 // gamemd 0x6A3F50 ShipLocomotionClass::Is_Moving_Here(CoordStruct)
-bool ShipLocomotionClass::Is_Moving_Here(CoordStruct to)
+bool OPENYR_SYSTEM_CALL ShipLocomotionClass::Is_Moving_Here(CoordStruct to)
 {
 	return DriveTrack::Is_Moving_Here(*this, to, ZeroCoord, LevelHeightCopy);
 }
 
 // gamemd 0x6A4130 ShipLocomotionClass::Will_Jump_Tracks()
-bool ShipLocomotionClass::Will_Jump_Tracks()
+bool OPENYR_SYSTEM_CALL ShipLocomotionClass::Will_Jump_Tracks()
 {
 	return DriveTrack::Will_Jump_Tracks(*this);
 }
@@ -448,7 +448,7 @@ void ShipLocomotionClass::Mark_Track_Occupation(CoordStruct const & coord, MarkT
 }
 
 // gamemd 0x69FC10 ShipLocomotionClass::Process()
-bool ShipLocomotionClass::Process()
+bool OPENYR_SYSTEM_CALL ShipLocomotionClass::Process()
 {
 	return DriveTrack::Process<DriveTrack::Hull::Ship>(*this, Globals);
 }
@@ -472,7 +472,7 @@ bool ShipLocomotionClass::Give_Up_Move()
 }
 
 // gamemd 0x69F670 ShipLocomotionClass::Draw_Matrix(VoxelIndexKey *)
-Matrix3D ShipLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
+Matrix3D OPENYR_SYSTEM_CALL ShipLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 {
 	return Sloped_Draw_Matrix(key, CurrentRamp, PreviousRamp, SlopeTimer, SlopeRate); // +0x1C, +0x20, +0x24, +0x30
 }

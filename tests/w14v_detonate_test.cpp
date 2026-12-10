@@ -409,7 +409,7 @@ void TestLocomotor()
 	// (FootClass::InWhichLayer asks it).
 	struct GroundMotor : FakeLocomotion
 	{
-		Layer In_Which_Layer() override { return Layer::Ground; }
+		Layer OPENYR_SYSTEM_CALL In_Which_Layer() override { return Layer::Ground; }
 	};
 	GroundMotor * const motor = new GroundMotor;
 	motor->RefCount = 1; // the plane's reference

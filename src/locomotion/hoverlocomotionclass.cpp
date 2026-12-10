@@ -137,7 +137,7 @@ HoverLocomotionClass::HoverLocomotionClass()
 }
 
 // gamemd 0x513CB0 HoverLocomotionClass::Link_To_Object(void *)
-int HoverLocomotionClass::Link_To_Object(void * object)
+int OPENYR_SYSTEM_CALL HoverLocomotionClass::Link_To_Object(void * object)
 {
 	int const result = LocomotionClass::Link_To_Object(object); // 0x55A710
 	// The linked object's type through its slot 33; no null test. The
@@ -156,7 +156,7 @@ HoverLocomotionClass::~HoverLocomotionClass()
 }
 
 // gamemd 0x517070 HoverLocomotionClass::GetClassID(CLSID *)
-long HoverLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL HoverLocomotionClass::GetClassID(ClassID * id)
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -167,13 +167,13 @@ long HoverLocomotionClass::GetClassID(ClassID * id)
 }
 
 // gamemd 0x514C30 HoverLocomotionClass::Is_Moving()
-bool HoverLocomotionClass::Is_Moving()
+bool OPENYR_SYSTEM_CALL HoverLocomotionClass::Is_Moving()
 {
 	return !(Same(MovingDestination, ZeroCoord) && Same(HeadToCoord, ZeroCoord));
 }
 
 // gamemd 0x514CB0 HoverLocomotionClass::Destination()
-CoordStruct HoverLocomotionClass::Destination()
+CoordStruct OPENYR_SYSTEM_CALL HoverLocomotionClass::Destination()
 {
 	if (Same(MovingDestination, ZeroCoord)) {
 		return ZeroCoord;
@@ -182,7 +182,7 @@ CoordStruct HoverLocomotionClass::Destination()
 }
 
 // gamemd 0x514D10 HoverLocomotionClass::Head_To_Coord()
-CoordStruct HoverLocomotionClass::Head_To_Coord()
+CoordStruct OPENYR_SYSTEM_CALL HoverLocomotionClass::Head_To_Coord()
 {
 	if (Same(HeadToCoord, ZeroCoord)) {
 		return LinkedTo->Location;
@@ -191,7 +191,7 @@ CoordStruct HoverLocomotionClass::Head_To_Coord()
 }
 
 // gamemd 0x5142A0 HoverLocomotionClass::Shadow_Matrix(VoxelIndexKey*)
-Matrix3D HoverLocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
+Matrix3D OPENYR_SYSTEM_CALL HoverLocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
 {
 	TechnoClass const * const techno = static_cast<TechnoClass const *>(LinkedTo);
 	// Each angle as a float against the double 0.005 (0x7E44E8); the
@@ -205,13 +205,13 @@ Matrix3D HoverLocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
 }
 
 // gamemd 0x516370 HoverLocomotionClass::Do_Turn(DirStruct)
-void HoverLocomotionClass::Do_Turn(DirStruct facing)
+void OPENYR_SYSTEM_CALL HoverLocomotionClass::Do_Turn(DirStruct facing)
 {
 	static_cast<TechnoClass *>(LinkedTo)->PrimaryFacing.SetDesired(facing);
 }
 
 // gamemd 0x516320 HoverLocomotionClass::Stop_Moving()
-void HoverLocomotionClass::Stop_Moving()
+void OPENYR_SYSTEM_CALL HoverLocomotionClass::Stop_Moving()
 {
 	// HeadToCoord is left as it is either way.
 	if (!Same(MovingDestination, HeadToCoord)) {
@@ -221,7 +221,7 @@ void HoverLocomotionClass::Stop_Moving()
 }
 
 // gamemd 0x516BF0 HoverLocomotionClass::Power_Off()
-bool HoverLocomotionClass::Power_Off()
+bool OPENYR_SYSTEM_CALL HoverLocomotionClass::Power_Off()
 {
 	if (Is_Powered()) { // slot 24
 		Mission const mission = static_cast<FootClass const *>(LinkedTo)->CurrentMission;
@@ -236,7 +236,7 @@ bool HoverLocomotionClass::Power_Off()
 }
 
 // gamemd 0x516C70 HoverLocomotionClass::Is_Powered()
-bool HoverLocomotionClass::Is_Powered()
+bool OPENYR_SYSTEM_CALL HoverLocomotionClass::Is_Powered()
 {
 	if (!LocomotionClass::Is_Powered()) { // 0x55A930, not through the vtable
 		if (LinkedTo->GetHeight() <= 0) { // slot 114
@@ -247,7 +247,7 @@ bool HoverLocomotionClass::Is_Powered()
 }
 
 // gamemd 0x516CA0 HoverLocomotionClass::Is_Ion_Sensitive()
-bool HoverLocomotionClass::Is_Ion_Sensitive()
+bool OPENYR_SYSTEM_CALL HoverLocomotionClass::Is_Ion_Sensitive()
 {
 	TechnoClass * const linked = static_cast<TechnoClass *>(LinkedTo);
 	if (linked->HasAnyLink()) {
@@ -277,7 +277,7 @@ bool HoverLocomotionClass::Is_Ion_Sensitive()
 }
 
 // gamemd 0x516E10 HoverLocomotionClass::Push(DirStruct)
-bool HoverLocomotionClass::Push(DirStruct direction)
+bool OPENYR_SYSTEM_CALL HoverLocomotionClass::Push(DirStruct direction)
 {
 	if (!Is_Powered() || unknown_bool_70) { // slot 24
 		return false;
@@ -316,7 +316,7 @@ bool HoverLocomotionClass::Push(DirStruct direction)
 }
 
 // gamemd 0x516FC0 HoverLocomotionClass::Shove(DirStruct)
-bool HoverLocomotionClass::Shove(DirStruct direction)
+bool OPENYR_SYSTEM_CALL HoverLocomotionClass::Shove(DirStruct direction)
 {
 	if (Push(direction)) { // slot 26
 		Kick();
@@ -326,7 +326,7 @@ bool HoverLocomotionClass::Shove(DirStruct direction)
 }
 
 // gamemd 0x514D90 HoverLocomotionClass::Move_To(CoordStruct)
-void HoverLocomotionClass::Move_To(CoordStruct to)
+void OPENYR_SYSTEM_CALL HoverLocomotionClass::Move_To(CoordStruct to)
 {
 	MovingDestination = to; // +0x18
 	FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
@@ -908,7 +908,7 @@ void HoverLocomotionClass::Steer()
 
 // gamemd 0x514310 HoverLocomotionClass::Process()
 // (From the disassembly; the pseudocode loses the stack slots.)
-bool HoverLocomotionClass::Process()
+bool OPENYR_SYSTEM_CALL HoverLocomotionClass::Process()
 {
 	FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
 	MapClass & map = MapClass::Instance; // 0x87F7E8
@@ -1078,13 +1078,13 @@ bool HoverLocomotionClass::Process()
 }
 
 // gamemd 0x514C80 HoverLocomotionClass::Is_Moving_Now()
-bool HoverLocomotionClass::Is_Moving_Now()
+bool OPENYR_SYSTEM_CALL HoverLocomotionClass::Is_Moving_Now()
 {
 	return Is_Moving() && MaxSpeed != 0.0; // slot 4
 }
 
 // gamemd 0x5171C0 HoverLocomotionClass::Mark_All_Occupation_Bits(MarkType)
-void HoverLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
+void OPENYR_SYSTEM_CALL HoverLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
 {
 	if (mark == MarkType::Up) {
 		CoordStruct const head = Head_To_Coord(); // slot 6
@@ -1093,7 +1093,7 @@ void HoverLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
 }
 
 // gamemd 0x517210 HoverLocomotionClass::Is_Moving_Here(CoordStruct)
-bool HoverLocomotionClass::Is_Moving_Here(CoordStruct to)
+bool OPENYR_SYSTEM_CALL HoverLocomotionClass::Is_Moving_Here(CoordStruct to)
 {
 	CoordStruct const head = Head_To_Coord(); // slot 6
 	// Leptons to cells, dividing toward zero; the cell numbers are compared
@@ -1111,7 +1111,7 @@ bool HoverLocomotionClass::Is_Moving_Here(CoordStruct to)
 }
 
 // gamemd 0x513F40 HoverLocomotionClass::Draw_Matrix(VoxelIndexKey *)
-Matrix3D HoverLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
+Matrix3D OPENYR_SYSTEM_CALL HoverLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 {
 	TechnoClass const * const techno = static_cast<TechnoClass const *>(LinkedTo);
 	// Each angle as a float against the double 0.005 (0x7E44E8); the
@@ -1131,7 +1131,7 @@ Matrix3D HoverLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 }
 
 // gamemd 0x5170B0 HoverLocomotionClass::Load(IStream *)
-long HoverLocomotionClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL HoverLocomotionClass::Load(IStream * stream)
 {
 	long const result = Load_Image(stream); // 0x55AAC0
 	if (static_cast<int>(result) >= 0) {

@@ -136,8 +136,8 @@ struct Craft : Vehicle
 
 struct Hover : FakeHover
 {
-	bool Is_Moving() override { return Moving; }
-	bool Is_Powered() override { return Powered; }
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return Moving; }
+	bool OPENYR_SYSTEM_CALL Is_Powered() override { return Powered; }
 	bool Moving = true;
 	bool Powered = true;
 };

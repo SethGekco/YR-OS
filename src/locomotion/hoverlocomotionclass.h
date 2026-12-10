@@ -19,20 +19,20 @@ public:
 	// Slot 3: the base's link, then LocomotionFacing becomes a fresh
 	// facing turning at twice the linked object's type's ROT. Answers what
 	// the base answers.
-	int Link_To_Object(void * object) override;
+	int OPENYR_SYSTEM_CALL Link_To_Object(void * object) override;
 
 	// IPersistStream slot 8, the deleting destructor: the vtables, the
 	// base's part (0x55A6F0), then the memory.
 	~HoverLocomotionClass() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	long GetClassID(ClassID * id) override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override;
 
 	// IPersistStream slot 5: the base's worker (Load_Image), whose answer
 	// it gives. Quirk kept: after a load that succeeded LocomotionFacing
 	// is constructed afresh (FacingClass's default constructor 0x4C91C0),
 	// so the facing that was saved is lost.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// IPersistStream slot 9.
 	// gamemd 0x5172B0 HoverLocomotionClass::Size()
@@ -40,12 +40,12 @@ public:
 
 	// Slot 4: whether either coordinate is set (not the zero coordinate at
 	// 0xA8F180).
-	bool Is_Moving() override;
+	bool OPENYR_SYSTEM_CALL Is_Moving() override;
 	// Slot 5: MovingDestination (the original tests it against the zero
 	// coordinate and answers that one when equal: the same value).
-	CoordStruct Destination() override;
+	CoordStruct OPENYR_SYSTEM_CALL Destination() override;
 	// Slot 6: HeadToCoord, or where the linked object is when it is unset.
-	CoordStruct Head_To_Coord() override;
+	CoordStruct OPENYR_SYSTEM_CALL Head_To_Coord() override;
 	// Slot 9: a tilted craft (either angle at least 0.005 radians either
 	// way) gets the tilted matrix (LocomotionClass::Tilted_Draw_Matrix,
 	// the key voided); an upright one with power (slot 24) the base's
@@ -53,10 +53,10 @@ public:
 	// matrix of the cell under it turned to its facing, the key shifted
 	// up six bits for the slope and five for the direction (the body of
 	// the base's Shadow_Matrix, inlined in the executable).
-	Matrix3D Draw_Matrix(VoxelIndexKey * key) override;
+	Matrix3D OPENYR_SYSTEM_CALL Draw_Matrix(VoxelIndexKey * key) override;
 	// Slot 10: the base's matrix; a tilted object (either angle at least
 	// 0.005 radians either way) first voids the cache key.
-	Matrix3D Shadow_Matrix(VoxelIndexKey * key) override;
+	Matrix3D OPENYR_SYSTEM_CALL Shadow_Matrix(VoxelIndexKey * key) override;
 	// Slot 16: a frame. Moving (slot 4, asked twice): it steers (Steer);
 	// a dead object answers false there. Its speed this frame is the
 	// object's current speed (FootClass slot 334) times CurrentSpeed,
@@ -87,7 +87,7 @@ public:
 	// without power), and the frame it ends the cell's veins wake and, over
 	// water less than a level above the ground, the object drops (slot
 	// 59). Answers Is_Moving.
-	bool Process() override;
+	bool OPENYR_SYSTEM_CALL Process() override;
 	// Slot 17: `to` becomes MovingDestination. A paralyzed object stops
 	// there. A powered, ion-sensitive craft whose house has its
 	// ion-sensitive units offline powers off (slot 23). The destination
@@ -97,51 +97,51 @@ public:
 	// percentage 1.0), a path step (Path_Step) and its next cell
 	// (Head_To_Next_Cell); a moving one does the same, with MaxSpeed 1.0,
 	// only while it heads nowhere (HeadToCoord the zero coordinate).
-	void Move_To(CoordStruct to) override;
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override;
 	// Slot 18: a craft whose destination is not the coordinate it is
 	// heading to gives the destination up (the zero coordinate) and
 	// forgets the linked object's path (FootClass::PathDirections[0] = -1);
 	// one already heading to its destination keeps both.
-	void Stop_Moving() override;
+	void OPENYR_SYSTEM_CALL Stop_Moving() override;
 	// Slot 19: turns the linked object's body (PrimaryFacing) toward
 	// `facing`.
-	void Do_Turn(DirStruct facing) override;
+	void OPENYR_SYSTEM_CALL Do_Turn(DirStruct facing) override;
 	// Slot 23: a powered craft doing anything but sleeping or entering
 	// gets a kick (see Shove); a moving one is stopped (slot 18); then the
 	// base's Power_Off.
-	bool Power_Off() override;
+	bool OPENYR_SYSTEM_CALL Power_Off() override;
 	// Slot 24: powered, or still in the air (the linked object's GetHeight
 	// over 0).
-	bool Is_Powered() override;
+	bool OPENYR_SYSTEM_CALL Is_Powered() override;
 	// Slot 25: false for a craft in radio contact with a weapons factory
 	// (its first link), or standing in one of three cells of the weapons
 	// factory under it: the building's own column, or two or three columns
 	// east of it, one row south of the building's cell. True otherwise.
-	bool Is_Ion_Sensitive() override;
+	bool OPENYR_SYSTEM_CALL Is_Ion_Sensitive() override;
 	// Slot 26: pushes a powered craft one cell in the direction (as one of
 	// eight), once: false when it has no power, was pushed before
 	// (unknown_bool_70) or the linked object may not enter that cell. A
 	// craft on its way gets the cell's center as the coordinate it heads
 	// to (the occupation bit moved along, the path forgotten); a resting
 	// one is told to move there (slot 17).
-	bool Push(DirStruct direction) override;
+	bool OPENYR_SYSTEM_CALL Push(DirStruct direction) override;
 	// Slot 27: asks Push (slot 26); when that takes it, the craft gets a
 	// kick: unknown_bool_68 set and unknown_int_6C drawn from 20..30 with
 	// an even chance of the opposite sign (two draws from the scenario's
 	// random numbers).
-	bool Shove(DirStruct direction) override;
+	bool OPENYR_SYSTEM_CALL Shove(DirStruct direction) override;
 	// Slot 29: mov eax, 2.
 	// gamemd 0x517100 HoverLocomotionClass::In_Which_Layer()
-	Layer In_Which_Layer() override { return static_cast<Layer>(2); } // Layer::Ground
+	Layer OPENYR_SYSTEM_CALL In_Which_Layer() override { return static_cast<Layer>(2); } // Layer::Ground
 	// Slot 32: moving (slot 4) with a nonzero MaxSpeed.
-	bool Is_Moving_Now() override;
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override;
 	// Slot 39: taking the object off the map (MarkType::Up) clears the
 	// occupation bit at Head_To_Coord (the object's slot 61); any other
 	// mark does nothing.
-	void Mark_All_Occupation_Bits(MarkType mark) override;
+	void OPENYR_SYSTEM_CALL Mark_All_Occupation_Bits(MarkType mark) override;
 	// Slot 40: whether `to` is in the cell Head_To_Coord is in (as 16-bit
 	// cell numbers) and no further than a level's height above or below.
-	bool Is_Moving_Here(CoordStruct to) override;
+	bool OPENYR_SYSTEM_CALL Is_Moving_Here(CoordStruct to) override;
 
 	// (?) Cuts the linked object's path short when the craft is as good
 	// as there; true when it did. Only for a moving craft (slot 4) with a

@@ -40,8 +40,8 @@ HouseClass * houses[2] = {};
 // A locomotor whose motion the test sets; Stop_Moving counts.
 struct Legs : FakeLocomotion
 {
-	bool Is_Moving() override { return Moving; }
-	void Stop_Moving() override { ++Stops; }
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return Moving; }
+	void OPENYR_SYSTEM_CALL Stop_Moving() override { ++Stops; }
 	bool Moving = false;
 	int Stops = 0;
 };

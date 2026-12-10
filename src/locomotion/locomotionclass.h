@@ -2,6 +2,7 @@
 
 #include "core/basicstructures.h"
 #include "graphics/matrix3d.h"
+#include "platform/systemcall.h"
 #include "runtime/structures.h"
 
 class FacingClass;
@@ -19,23 +20,23 @@ class LocomotionClass;
 // derives from both classes and answers this interface from
 // QueryInterface; its one QueryInterface, AddRef and Release serve both
 // bases (the executable's entries on this interface move `this` back and
-// jump to the main ones).
+// jump to the main ones). Every slot is __stdcall (OPENYR_SYSTEM_CALL).
 class IPiggyback
 {
 public:
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // slot 0
-	virtual unsigned long AddRef() = 0;                                        // slot 1
-	virtual unsigned long Release() = 0;                                       // slot 2
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0; // slot 0
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                        // slot 1
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                       // slot 2
 	// Slot 3: takes `pointer` as the locomotor to hand control back to.
-	virtual long Begin_Piggyback(LocomotionClass * pointer) = 0;
+	virtual long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass * pointer) = 0;
 	// Slot 4: gives that locomotor back in `*pointer`.
-	virtual long End_Piggyback(LocomotionClass ** pointer) = 0;
+	virtual long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass ** pointer) = 0;
 	// Slot 5: whether the ride may end now.
-	virtual bool Is_Ok_To_End() = 0;
+	virtual bool OPENYR_SYSTEM_CALL Is_Ok_To_End() = 0;
 	// Slot 6: the class id of the locomotor underneath.
-	virtual long Piggyback_CLSID(ClassID * classId) = 0;
+	virtual long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID * classId) = 0;
 	// Slot 7: whether a locomotor is held underneath.
-	virtual bool Is_Piggybacking() = 0;
+	virtual bool OPENYR_SYSTEM_CALL Is_Piggybacking() = 0;
 
 protected:
 	~IPiggyback() = default;
@@ -91,23 +92,28 @@ public:
 	static ClassID const IID_IPersist;        // 0x7F7C70
 	static ClassID const IID_IPiggyback;      // 0x819088
 
+	// Every slot of the COM interfaces below (IUnknown, IPersist,
+	// IPersistStream, ILocomotion) is __stdcall in the executable, `this`
+	// on the stack (OPENYR_SYSTEM_CALL), as IPiggyback's are; the
+	// destructor, Size and the class's own methods are not.
+	//
 	// IUnknown slot 0: 0x80004003 (E_POINTER) without `out`; `*out` is
 	// cleared, then set to the object for IUnknown, IPersistStream,
 	// ILocomotion or IPersist, with one more reference (through the AddRef
 	// slot), answering 0; any other id answers 0x80004002 (E_NOINTERFACE)
 	// and leaves `*out` null.
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out);
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out);
 
 	// IUnknown on the IPersistStream interface: the object's reference
 	// count, mirrored in a global count of live locomotors; Release
 	// deletes the object when the count reaches zero.
-	virtual unsigned long AddRef();
-	virtual unsigned long Release();
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef();
+	virtual unsigned long OPENYR_SYSTEM_CALL Release();
 
 	// IPersist slot 3: the class id. LocomotionClass's entry is the shared
 	// stub 0x4C9150 (xor eax, eax); every derived locomotor answers its
 	// own id.
-	virtual long GetClassID(ClassID * id)
+	virtual long OPENYR_SYSTEM_CALL GetClassID(ClassID * id)
 	{
 		(void)id;
 		return 0;
@@ -115,12 +121,12 @@ public:
 
 	// IPersistStream slot 4: 0 (S_OK) while Dirty is set, 1 (S_FALSE) when
 	// it is clear.
-	virtual long IsDirty();
+	virtual long OPENYR_SYSTEM_CALL IsDirty();
 
 	// IPersistStream slot 5. LocomotionClass's entry is the shared stub
 	// 0x4C9150 as well; each derived locomotor's entry calls the base's
 	// worker 0x55AAC0 (Load_Image below) and stores its own vtables again.
-	virtual long Load(IStream * stream)
+	virtual long OPENYR_SYSTEM_CALL Load(IStream * stream)
 	{
 		(void)stream;
 		return 0;
@@ -143,11 +149,11 @@ public:
 	// then its memory image (Size() bytes), and clears Dirty when both
 	// writes succeeded and `clearDirty` is set. Answers the HRESULT of the
 	// last write made.
-	virtual long Save(IStream * stream, int clearDirty);
+	virtual long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty);
 
 	// IPersistStream slot 7: the most bytes Save writes: Size() plus the
 	// four-byte prefix, as a 64-bit count; 0x80004003 without `size`.
-	virtual long GetSizeMax(unsigned long long * size);
+	virtual long OPENYR_SYSTEM_CALL GetSizeMax(unsigned long long * size);
 
 	// IPersistStream slot 9: the object's size in bytes. LocomotionClass's
 	// entry is the shared stub 0x4C9150 (xor eax, eax); every derived
@@ -156,43 +162,43 @@ public:
 
 	// ILocomotion, in the interface's order (slot 3 onward; the first three
 	// are IUnknown).
-	virtual int Link_To_Object(void * object);        // slot 3:  both Owner and LinkedTo; answers S_OK
-	virtual bool Is_Moving();                         // slot 4:  false
-	virtual CoordStruct Destination();                // slot 5:  DefaultDestination
-	virtual CoordStruct Head_To_Coord();              // slot 6:  the linked object's Location
-	virtual int Can_Enter_Cell(CellStruct cell);      // slot 7:  0 (YRpp Move::OK)
-	virtual bool Is_To_Have_Shadow();                 // slot 8:  true
+	virtual int OPENYR_SYSTEM_CALL Link_To_Object(void * object);        // slot 3:  both Owner and LinkedTo; answers S_OK
+	virtual bool OPENYR_SYSTEM_CALL Is_Moving();                         // slot 4:  false
+	virtual CoordStruct OPENYR_SYSTEM_CALL Destination();                // slot 5:  DefaultDestination
+	virtual CoordStruct OPENYR_SYSTEM_CALL Head_To_Coord();              // slot 6:  the linked object's Location
+	virtual int OPENYR_SYSTEM_CALL Can_Enter_Cell(CellStruct cell);      // slot 7:  0 (YRpp Move::OK)
+	virtual bool OPENYR_SYSTEM_CALL Is_To_Have_Shadow();                 // slot 8:  true
 
 	// Slot 9: the transform the owner's voxel body is drawn with: turned
 	// about Z to its PrimaryFacing, taken as one of 32 directions (the
 	// nearest), a sixteenth of a half turn each, none for direction 8
 	// (east). A key that is given and is not -1 is shifted up five bits
 	// and gets the direction in them.
-	virtual Matrix3D Draw_Matrix(VoxelIndexKey * key);
+	virtual Matrix3D OPENYR_SYSTEM_CALL Draw_Matrix(VoxelIndexKey * key);
 
 	// Slot 10: the same for the shadow, starting from the slope matrix of
 	// the cell under the owner (VoxelRampMatrix by its SlopeIndex). The key
 	// is shifted up six bits for the slope first, then five for the
 	// direction.
-	virtual Matrix3D Shadow_Matrix(VoxelIndexKey * key);
+	virtual Matrix3D OPENYR_SYSTEM_CALL Shadow_Matrix(VoxelIndexKey * key);
 
-	virtual Point2D Draw_Point();                     // slot 11: (0, 0)
-	virtual int Visual_Character(bool raw);           // slot 13: 0 (YRpp VisualType::Normal)
-	virtual int Z_Adjust();                           // slot 14: 0
-	virtual int Z_Gradient();                         // slot 15: 2 (YRpp ZGradient::Ground)
-	virtual bool Process();                           // slot 16: true
-	virtual void Move_To(CoordStruct to);             // slot 17: nothing
-	virtual void Stop_Moving();                       // slot 18: nothing
-	virtual void Do_Turn(DirStruct facing);           // slot 19: nothing
-	virtual void Unlimbo();                           // slot 20: nothing
-	virtual void Tilt_Pitch_AI();                     // slot 21: nothing
-	virtual bool Power_On();                          // slot 22: sets Powered, answers Is_Powered
-	virtual bool Power_Off();                         // slot 23: clears Powered, answers Is_Powered
-	virtual bool Is_Powered();                        // slot 24
-	virtual bool Is_Ion_Sensitive();                  // slot 25: false
-	virtual bool Push(DirStruct direction);           // slot 26: false
-	virtual bool Shove(DirStruct direction);          // slot 27: false
-	virtual void Force_Track(int track, CoordStruct coord); // slot 28: nothing
+	virtual Point2D OPENYR_SYSTEM_CALL Draw_Point();                     // slot 11: (0, 0)
+	virtual int OPENYR_SYSTEM_CALL Visual_Character(bool raw);           // slot 13: 0 (YRpp VisualType::Normal)
+	virtual int OPENYR_SYSTEM_CALL Z_Adjust();                           // slot 14: 0
+	virtual int OPENYR_SYSTEM_CALL Z_Gradient();                         // slot 15: 2 (YRpp ZGradient::Ground)
+	virtual bool OPENYR_SYSTEM_CALL Process();                           // slot 16: true
+	virtual void OPENYR_SYSTEM_CALL Move_To(CoordStruct to);             // slot 17: nothing
+	virtual void OPENYR_SYSTEM_CALL Stop_Moving();                       // slot 18: nothing
+	virtual void OPENYR_SYSTEM_CALL Do_Turn(DirStruct facing);           // slot 19: nothing
+	virtual void OPENYR_SYSTEM_CALL Unlimbo();                           // slot 20: nothing
+	virtual void OPENYR_SYSTEM_CALL Tilt_Pitch_AI();                     // slot 21: nothing
+	virtual bool OPENYR_SYSTEM_CALL Power_On();                          // slot 22: sets Powered, answers Is_Powered
+	virtual bool OPENYR_SYSTEM_CALL Power_Off();                         // slot 23: clears Powered, answers Is_Powered
+	virtual bool OPENYR_SYSTEM_CALL Is_Powered();                        // slot 24
+	virtual bool OPENYR_SYSTEM_CALL Is_Ion_Sensitive();                  // slot 25: false
+	virtual bool OPENYR_SYSTEM_CALL Push(DirStruct direction);           // slot 26: false
+	virtual bool OPENYR_SYSTEM_CALL Shove(DirStruct direction);          // slot 27: false
+	virtual void OPENYR_SYSTEM_CALL Force_Track(int track, CoordStruct coord); // slot 28: nothing
 
 	// Slot 29 (+0x74 of the ILocomotion vtable): the layer the linked
 	// object is drawn and sorted in. LocomotionClass's entry is the shared
@@ -202,35 +208,35 @@ public:
 	// Rocket 0x663460, Ship 0x6A3E50, Teleport 0x719E20, Tunnel 0x72A1A0,
 	// Walk 0x75C7E0); the ones of the classes that exist under
 	// src/locomotion/ are converted there.
-	virtual Layer In_Which_Layer() { return static_cast<Layer>(0); }
+	virtual Layer OPENYR_SYSTEM_CALL In_Which_Layer() { return static_cast<Layer>(0); }
 
-	virtual void Force_Immediate_Destination(CoordStruct coord); // slot 30: nothing
-	virtual void Force_New_Slope(int ramp);           // slot 31: nothing
-	virtual bool Is_Moving_Now();                     // slot 32: what Is_Moving (slot 4) answers
-	virtual int Drawing_Code();                       // slot 34: 0
-	virtual int Can_Fire();                           // slot 35: 0 (YRpp FireError::OK)
-	virtual int Get_Status();                         // slot 36: 0
-	virtual void Acquire_Hunter_Seeker_Target();      // slot 37: nothing
-	virtual bool Is_Surfacing();                      // slot 38: false
-	virtual void Mark_All_Occupation_Bits(MarkType mark); // slot 39: nothing
-	virtual bool Is_Moving_Here(CoordStruct to);      // slot 40: false
-	virtual bool Will_Jump_Tracks();                  // slot 41: false
-	virtual bool Is_Really_Moving_Now();              // slot 42: what Is_Moving_Now (slot 32) answers
-	virtual void Stop_Movement_Animation();           // slot 43: nothing
-	virtual void Limbo();                             // slot 44: nothing
-	virtual void Lock();                              // slot 45: nothing
-	virtual void Unlock();                            // slot 46: nothing
-	virtual int Get_Track_Number();                   // slot 47: -1
-	virtual int Get_Track_Index();                    // slot 48: -1
-	virtual int Get_Speed_Accum();                    // slot 49: -1
+	virtual void OPENYR_SYSTEM_CALL Force_Immediate_Destination(CoordStruct coord); // slot 30: nothing
+	virtual void OPENYR_SYSTEM_CALL Force_New_Slope(int ramp);           // slot 31: nothing
+	virtual bool OPENYR_SYSTEM_CALL Is_Moving_Now();                     // slot 32: what Is_Moving (slot 4) answers
+	virtual int OPENYR_SYSTEM_CALL Drawing_Code();                       // slot 34: 0
+	virtual int OPENYR_SYSTEM_CALL Can_Fire();                           // slot 35: 0 (YRpp FireError::OK)
+	virtual int OPENYR_SYSTEM_CALL Get_Status();                         // slot 36: 0
+	virtual void OPENYR_SYSTEM_CALL Acquire_Hunter_Seeker_Target();      // slot 37: nothing
+	virtual bool OPENYR_SYSTEM_CALL Is_Surfacing();                      // slot 38: false
+	virtual void OPENYR_SYSTEM_CALL Mark_All_Occupation_Bits(MarkType mark); // slot 39: nothing
+	virtual bool OPENYR_SYSTEM_CALL Is_Moving_Here(CoordStruct to);      // slot 40: false
+	virtual bool OPENYR_SYSTEM_CALL Will_Jump_Tracks();                  // slot 41: false
+	virtual bool OPENYR_SYSTEM_CALL Is_Really_Moving_Now();              // slot 42: what Is_Moving_Now (slot 32) answers
+	virtual void OPENYR_SYSTEM_CALL Stop_Movement_Animation();           // slot 43: nothing
+	virtual void OPENYR_SYSTEM_CALL Limbo();                             // slot 44: nothing
+	virtual void OPENYR_SYSTEM_CALL Lock();                              // slot 45: nothing
+	virtual void OPENYR_SYSTEM_CALL Unlock();                            // slot 46: nothing
+	virtual int OPENYR_SYSTEM_CALL Get_Track_Number();                   // slot 47: -1
+	virtual int OPENYR_SYSTEM_CALL Get_Track_Index();                    // slot 48: -1
+	virtual int OPENYR_SYSTEM_CALL Get_Speed_Accum();                    // slot 49: -1
 
 	// Slot 12: where the shadow is drawn relative to the body: straight
 	// below, by the owner's height adjusted for the view (TacticalClass::
 	// AdjustForZ).
-	virtual Point2D Shadow_Point();
+	virtual Point2D OPENYR_SYSTEM_CALL Shadow_Point();
 
 	// Slot 33: the owner's current speed (its FootClass::GetCurrentSpeed).
-	virtual int Apparent_Speed();
+	virtual int OPENYR_SYSTEM_CALL Apparent_Speed();
 
 	// Makes a locomotor of class `classId` and puts it in `*holder`
 	// (YRpp's ILocomotionPtr, this-call on the holder), through the

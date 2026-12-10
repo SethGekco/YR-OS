@@ -44,8 +44,8 @@ World * world = nullptr;
 
 struct Wheels : FakeLocomotion
 {
-	bool Is_Moving() override { return Moving; }
-	void Do_Turn(DirStruct facing) override { Turns.push_back(facing.Raw); }
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return Moving; }
+	void OPENYR_SYSTEM_CALL Do_Turn(DirStruct facing) override { Turns.push_back(facing.Raw); }
 	bool Moving = false;
 	std::vector<unsigned> Turns;
 };

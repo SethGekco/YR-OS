@@ -27,12 +27,12 @@ World * world = nullptr;
 
 struct Legs : FakeLocomotion
 {
-	void Move_To(CoordStruct to) override
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override
 	{
 		++Moves;
 		Moved = to;
 	}
-	bool Is_Moving() override { return Moving; }
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return Moving; }
 	int Moves = 0;
 	CoordStruct Moved{};
 	bool Moving = true;

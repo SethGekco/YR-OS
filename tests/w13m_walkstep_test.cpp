@@ -177,12 +177,12 @@ public:
 class Legs : public WalkLocomotionClass
 {
 public:
-	void Stop_Moving() override
+	void OPENYR_SYSTEM_CALL Stop_Moving() override
 	{
 		++Stops;
 		WalkLocomotionClass::Stop_Moving();
 	}
-	void Do_Turn(DirStruct facing) override
+	void OPENYR_SYSTEM_CALL Do_Turn(DirStruct facing) override
 	{
 		++Turns;
 		LastTurn = facing.Raw;

@@ -30,13 +30,13 @@ void Check(char const * what, bool ok)
 class Loco : public FakeLocomotion
 {
 public:
-	long GetClassID(ClassID * id) override
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override
 	{
 		*id = Hover ? ClassID{0x4A582742u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}}
 					: ClassID{0x4A582741u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 		return 0;
 	}
-	void Move_To(CoordStruct to) override
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override
 	{
 		++Moves;
 		MovedTo = to;
@@ -44,7 +44,7 @@ public:
 			DelayWhenMoved = Owner->PathDelayTimer.TimeLeft;
 		}
 	}
-	void Stop_Moving() override { ++Stops; }
+	void OPENYR_SYSTEM_CALL Stop_Moving() override { ++Stops; }
 	bool Hover = false;
 	FootClass * Owner = nullptr;
 	int Moves = 0;

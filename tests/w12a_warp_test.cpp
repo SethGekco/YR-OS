@@ -43,9 +43,9 @@ bool Events(std::vector<std::string> const & expected) { return events == expect
 // The locomotor the object had: records the three calls the warp makes on it.
 struct Old : FakeLocomotion
 {
-	void Mark_All_Occupation_Bits(MarkType mark) override { Log("mark %d", static_cast<int>(mark)); }
-	void Force_Track(int track, CoordStruct coord) override { Log("track %d %d %d %d", track, coord.X, coord.Y, coord.Z); }
-	void Force_Immediate_Destination(CoordStruct coord) override { Log("now %d %d %d", coord.X, coord.Y, coord.Z); }
+	void OPENYR_SYSTEM_CALL Mark_All_Occupation_Bits(MarkType mark) override { Log("mark %d", static_cast<int>(mark)); }
+	void OPENYR_SYSTEM_CALL Force_Track(int track, CoordStruct coord) override { Log("track %d %d %d %d", track, coord.X, coord.Y, coord.Z); }
+	void OPENYR_SYSTEM_CALL Force_Immediate_Destination(CoordStruct coord) override { Log("now %d %d %d", coord.X, coord.Y, coord.Z); }
 };
 
 // Records the object's own calls in the same list.

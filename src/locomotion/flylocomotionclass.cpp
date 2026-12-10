@@ -84,7 +84,7 @@ FlyLocomotionClass::~FlyLocomotionClass()
 }
 
 // gamemd 0x4CFC80 FlyLocomotionClass::GetClassID(CLSID *)
-long FlyLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL FlyLocomotionClass::GetClassID(ClassID * id)
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -95,7 +95,7 @@ long FlyLocomotionClass::GetClassID(ClassID * id)
 }
 
 // gamemd 0x4CFCC0 FlyLocomotionClass::Load(IStream *)
-long FlyLocomotionClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL FlyLocomotionClass::Load(IStream * stream)
 {
 	// The executable stores the two vtables again after a load that
 	// succeeded; nothing else.
@@ -103,7 +103,7 @@ long FlyLocomotionClass::Load(IStream * stream)
 }
 
 // gamemd 0x4CCA20 FlyLocomotionClass::Link_To_Object(void *)
-int FlyLocomotionClass::Link_To_Object(void * object)
+int OPENYR_SYSTEM_CALL FlyLocomotionClass::Link_To_Object(void * object)
 {
 	int const result = LocomotionClass::Link_To_Object(object); // 0x55A710
 	if (result == 0) {
@@ -119,21 +119,21 @@ int FlyLocomotionClass::Link_To_Object(void * object)
 }
 
 // gamemd 0x4CCA90 FlyLocomotionClass::Is_Moving()
-bool FlyLocomotionClass::Is_Moving()
+bool OPENYR_SYSTEM_CALL FlyLocomotionClass::Is_Moving()
 {
 	// PitchAngle over 0.0f (0x7E1748); a NaN is not.
 	return HasMoveOrder || Techno(LinkedTo)->PitchAngle > 0.0f; // +0x2E8
 }
 
 // gamemd 0x4CCAC0 FlyLocomotionClass::Is_Moving_Now()
-bool FlyLocomotionClass::Is_Moving_Now()
+bool OPENYR_SYSTEM_CALL FlyLocomotionClass::Is_Moving_Now()
 {
 	// Compared with 0.0 (0x7E2800); unordered counts as equal.
 	return !(CurrentSpeed == 0.0 || CurrentSpeed != CurrentSpeed);
 }
 
 // gamemd 0x4CCAE0 FlyLocomotionClass::Destination()
-CoordStruct FlyLocomotionClass::Destination()
+CoordStruct OPENYR_SYSTEM_CALL FlyLocomotionClass::Destination()
 {
 	if (Is_Moving()) { // slot 4
 		return MovingDestination;
@@ -171,7 +171,7 @@ void FlyLocomotionClass::Drift()
 }
 
 // gamemd 0x4CF940 FlyLocomotionClass::Shadow_Point()
-Point2D FlyLocomotionClass::Shadow_Point()
+Point2D OPENYR_SYSTEM_CALL FlyLocomotionClass::Shadow_Point()
 {
 	return Point2D{0, 0};
 }
@@ -222,7 +222,7 @@ void FlyLocomotionClass::Land()
 }
 
 // gamemd 0x4CFC10 FlyLocomotionClass::Do_Turn(DirStruct)
-void FlyLocomotionClass::Do_Turn(DirStruct facing)
+void OPENYR_SYSTEM_CALL FlyLocomotionClass::Do_Turn(DirStruct facing)
 {
 	Techno(LinkedTo)->SecondaryFacing.SetCurrent(facing); // +0x3A0; 0x4C9300
 }
@@ -240,13 +240,13 @@ bool FlyLocomotionClass::Is_Clear_Of_Ground() const
 }
 
 // gamemd 0x4CFCF0 FlyLocomotionClass::In_Which_Layer()
-Layer FlyLocomotionClass::In_Which_Layer()
+Layer OPENYR_SYSTEM_CALL FlyLocomotionClass::In_Which_Layer()
 {
 	return LinkedTo->GetHeight() > 0 ? Layer::Top : Layer::Ground; // slot 114
 }
 
 // gamemd 0x4CFD20 FlyLocomotionClass::Power_Off()
-bool FlyLocomotionClass::Power_Off()
+bool OPENYR_SYSTEM_CALL FlyLocomotionClass::Power_Off()
 {
 	if (Is_Moving()) { // slot 4
 		unknown_bool_53 = true;
@@ -258,13 +258,13 @@ bool FlyLocomotionClass::Power_Off()
 }
 
 // gamemd 0x4CFD90 FlyLocomotionClass::Is_Powered()
-bool FlyLocomotionClass::Is_Powered()
+bool OPENYR_SYSTEM_CALL FlyLocomotionClass::Is_Powered()
 {
 	return LocomotionClass::Is_Powered(); // 0x55A930
 }
 
 // gamemd 0x4CFDA0 FlyLocomotionClass::Is_Ion_Sensitive()
-bool FlyLocomotionClass::Is_Ion_Sensitive()
+bool OPENYR_SYSTEM_CALL FlyLocomotionClass::Is_Ion_Sensitive()
 {
 	return !LinkedTo->GetTechnoType()->HunterSeeker; // slot 33; +0xD27
 }
@@ -277,13 +277,13 @@ void FlyLocomotionClass::Start_Drift()
 }
 
 // gamemd 0x4CFE20 FlyLocomotionClass::Apparent_Speed()
-int FlyLocomotionClass::Apparent_Speed()
+int OPENYR_SYSTEM_CALL FlyLocomotionClass::Apparent_Speed()
 {
 	return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(LinkedTo->GetTechnoType()->Speed), CurrentSpeed)); // +0x678
 }
 
 // gamemd 0x4CFE50 FlyLocomotionClass::Get_Status()
-int FlyLocomotionClass::Get_Status()
+int OPENYR_SYSTEM_CALL FlyLocomotionClass::Get_Status()
 {
 	if (IsLanding) {
 		return 1;
@@ -453,7 +453,7 @@ long Query_Fly(FlyControlPtr & pointer, AbstractClass * object)
 
 // gamemd 0x4CF610 FlyLocomotionClass::Draw_Matrix(VoxelIndexKey *)
 // (The angles and the comparisons are from the disassembly.)
-Matrix3D FlyLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
+Matrix3D OPENYR_SYSTEM_CALL FlyLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 {
 	TechnoClass * const techno = Techno(LinkedTo); // +0x0C
 	Matrix3D matrix;
@@ -508,7 +508,7 @@ Matrix3D FlyLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 }
 
 // gamemd 0x4CFB00 FlyLocomotionClass::Shadow_Matrix(VoxelIndexKey *)
-Matrix3D FlyLocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
+Matrix3D OPENYR_SYSTEM_CALL FlyLocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
 {
 	TechnoClass * const techno = Techno(LinkedTo);
 	CoordStruct const where = techno->Location; // +0x9C
@@ -528,7 +528,7 @@ Matrix3D FlyLocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
 }
 
 // gamemd 0x4CF830 FlyLocomotionClass::Draw_Point()
-Point2D FlyLocomotionClass::Draw_Point()
+Point2D OPENYR_SYSTEM_CALL FlyLocomotionClass::Draw_Point()
 {
 	TechnoClass * const techno = Techno(LinkedTo);
 	// The IFlyControl, queried inline. A failure other than E_NOINTERFACE
@@ -561,7 +561,7 @@ template VectorClass<ObjectClass *>::VectorClass(int, ObjectClass **);
 
 // gamemd 0x4CFE80 FlyLocomotionClass::Acquire_Hunter_Seeker_Target()
 // (From the disassembly; the pseudocode loses the two lists.)
-void FlyLocomotionClass::Acquire_Hunter_Seeker_Target()
+void OPENYR_SYSTEM_CALL FlyLocomotionClass::Acquire_Hunter_Seeker_Target()
 {
 	TechnoClass * const self = Techno(LinkedTo);
 	if (self->Target != nullptr) { // +0x2B4
@@ -646,7 +646,7 @@ void Ask_Fly(FlyControlPtr & fly, ObjectClass * object)
 
 // gamemd 0x4CCC80 FlyLocomotionClass::Move_To(CoordStruct)
 // (From the disassembly; the pseudocode loses several blocks.)
-void FlyLocomotionClass::Move_To(CoordStruct to)
+void OPENYR_SYSTEM_CALL FlyLocomotionClass::Move_To(CoordStruct to)
 {
 	// Already landing on that cell: nothing.
 	if (SameCell(to, MovingDestination) && IsLanding) { // +0x1C; +0x51
@@ -718,7 +718,7 @@ void FlyLocomotionClass::Move_To(CoordStruct to)
 }
 
 // gamemd 0x4CCB40 FlyLocomotionClass::Process()
-bool FlyLocomotionClass::Process()
+bool OPENYR_SYSTEM_CALL FlyLocomotionClass::Process()
 {
 	TechnoClass * const techno = Techno(LinkedTo); // +0x0C
 	// At full speed (TargetSpeed against 1.0 at 0x7E1718 on the x87 stack:
@@ -1352,7 +1352,7 @@ void Destroy(TechnoClass * techno)
 
 // gamemd 0x4CCFD0 FlyLocomotionClass::Stop_Moving()
 // (From the disassembly; the pseudocode loses the arguments.)
-void FlyLocomotionClass::Stop_Moving()
+void OPENYR_SYSTEM_CALL FlyLocomotionClass::Stop_Moving()
 {
 	if (!Is_Moving()) { // slot 4
 		return;

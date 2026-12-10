@@ -71,7 +71,7 @@ LocomotionClass::~LocomotionClass()
 // gamemd 0x4D0510 LocomotionClass::QueryInterface(REFIID, void**)
 // The second address is the ILocomotion-side entry (`this` moved back four
 // bytes, then a jump to the first).
-long LocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL LocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	if (out == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -100,13 +100,13 @@ long LocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
 }
 
 // gamemd 0x4B4C30 LocomotionClass::IsDirty()
-long LocomotionClass::IsDirty()
+long OPENYR_SYSTEM_CALL LocomotionClass::IsDirty()
 {
 	return Dirty ? 0 : 1; // S_OK / S_FALSE
 }
 
 // gamemd 0x55AB40 LocomotionClass::GetSizeMax(ULARGE_INTEGER*)
-long LocomotionClass::GetSizeMax(unsigned long long * size)
+long OPENYR_SYSTEM_CALL LocomotionClass::GetSizeMax(unsigned long long * size)
 {
 	if (size == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -209,7 +209,7 @@ void LocomotionClass::AddRef1(LocomotionClass ** locomotor)
 // gamemd 0x55A950 LocomotionClass::AddRef()
 // gamemd 0x4D0520 LocomotionClass::AddRef()
 // The second address is the ILocomotion-side entry, as for QueryInterface.
-unsigned long LocomotionClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL LocomotionClass::AddRef()
 {
 	// InterlockedIncrement in the original; the result is not returned
 	// there (the function falls off with the increment's value in EAX).
@@ -220,7 +220,7 @@ unsigned long LocomotionClass::AddRef()
 // gamemd 0x55A970 LocomotionClass::Release()
 // gamemd 0x4D0530 LocomotionClass::Release()
 // The second address is the ILocomotion-side entry, as for QueryInterface.
-unsigned long LocomotionClass::Release()
+unsigned long OPENYR_SYSTEM_CALL LocomotionClass::Release()
 {
 	--LocomotorCount;
 	int const count = --RefCount;
@@ -231,7 +231,7 @@ unsigned long LocomotionClass::Release()
 }
 
 // gamemd 0x55A710 LocomotionClass::Link_To_Object(void*)
-int LocomotionClass::Link_To_Object(void * object)
+int OPENYR_SYSTEM_CALL LocomotionClass::Link_To_Object(void * object)
 {
 	Owner = static_cast<ObjectClass *>(object);
 	LinkedTo = static_cast<ObjectClass *>(object);
@@ -239,92 +239,92 @@ int LocomotionClass::Link_To_Object(void * object)
 }
 
 // gamemd 0x55ACD0 LocomotionClass::Is_Moving()
-bool LocomotionClass::Is_Moving()
+bool OPENYR_SYSTEM_CALL LocomotionClass::Is_Moving()
 {
 	return false;
 }
 
 // gamemd 0x55AC70 LocomotionClass::Destination()
-CoordStruct LocomotionClass::Destination()
+CoordStruct OPENYR_SYSTEM_CALL LocomotionClass::Destination()
 {
 	return DefaultDestination;
 }
 
 // gamemd 0x55ACA0 LocomotionClass::Head_To_Coord()
-CoordStruct LocomotionClass::Head_To_Coord()
+CoordStruct OPENYR_SYSTEM_CALL LocomotionClass::Head_To_Coord()
 {
 	return LinkedTo->Location;
 }
 
 // gamemd 0x55ABF0 LocomotionClass::Can_Enter_Cell(CellStruct)
-int LocomotionClass::Can_Enter_Cell(CellStruct)
+int OPENYR_SYSTEM_CALL LocomotionClass::Can_Enter_Cell(CellStruct)
 {
 	return 0;
 }
 
 // gamemd 0x55ABE0 LocomotionClass::Is_To_Have_Shadow()
-bool LocomotionClass::Is_To_Have_Shadow()
+bool OPENYR_SYSTEM_CALL LocomotionClass::Is_To_Have_Shadow()
 {
 	return true;
 }
 
 // gamemd 0x55ABD0 LocomotionClass::Draw_Point()
-Point2D LocomotionClass::Draw_Point()
+Point2D OPENYR_SYSTEM_CALL LocomotionClass::Draw_Point()
 {
 	return Point2D{0, 0};
 }
 
 // gamemd 0x55ABC0 LocomotionClass::Visual_Character(bool)
-int LocomotionClass::Visual_Character(bool)
+int OPENYR_SYSTEM_CALL LocomotionClass::Visual_Character(bool)
 {
 	return 0;
 }
 
 // gamemd 0x55ABA0 LocomotionClass::Z_Adjust()
-int LocomotionClass::Z_Adjust()
+int OPENYR_SYSTEM_CALL LocomotionClass::Z_Adjust()
 {
 	return 0;
 }
 
 // gamemd 0x55ABB0 LocomotionClass::Z_Gradient()
-int LocomotionClass::Z_Gradient()
+int OPENYR_SYSTEM_CALL LocomotionClass::Z_Gradient()
 {
 	return 2;
 }
 
 // gamemd 0x55AC60 LocomotionClass::Process()
-bool LocomotionClass::Process()
+bool OPENYR_SYSTEM_CALL LocomotionClass::Process()
 {
 	return true;
 }
 
 // gamemd 0x55AC50 LocomotionClass::Move_To(CoordStruct)
-void LocomotionClass::Move_To(CoordStruct)
+void OPENYR_SYSTEM_CALL LocomotionClass::Move_To(CoordStruct)
 {
 }
 
 // gamemd 0x55AC40 LocomotionClass::Stop_Moving()
-void LocomotionClass::Stop_Moving()
+void OPENYR_SYSTEM_CALL LocomotionClass::Stop_Moving()
 {
 }
 
 // gamemd 0x55AC30 LocomotionClass::Do_Turn(DirStruct)
-void LocomotionClass::Do_Turn(DirStruct)
+void OPENYR_SYSTEM_CALL LocomotionClass::Do_Turn(DirStruct)
 {
 }
 
 // gamemd 0x55AC20 LocomotionClass::Unlimbo()
-void LocomotionClass::Unlimbo()
+void OPENYR_SYSTEM_CALL LocomotionClass::Unlimbo()
 {
 }
 
 // gamemd 0x55AB90 LocomotionClass::Tilt_Pitch_AI()
-void LocomotionClass::Tilt_Pitch_AI()
+void OPENYR_SYSTEM_CALL LocomotionClass::Tilt_Pitch_AI()
 {
 }
 
 // gamemd 0x55A8F0 LocomotionClass::Power_On()
-bool LocomotionClass::Power_On()
+bool OPENYR_SYSTEM_CALL LocomotionClass::Power_On()
 {
 	Powered = true;
 	// Through the vtable (slot 24 of ILocomotion), so a derived locomotor
@@ -333,65 +333,65 @@ bool LocomotionClass::Power_On()
 }
 
 // gamemd 0x55A910 LocomotionClass::Power_Off()
-bool LocomotionClass::Power_Off()
+bool OPENYR_SYSTEM_CALL LocomotionClass::Power_Off()
 {
 	Powered = false;
 	return Is_Powered();
 }
 
 // gamemd 0x55A930 LocomotionClass::Is_Powered()
-bool LocomotionClass::Is_Powered()
+bool OPENYR_SYSTEM_CALL LocomotionClass::Is_Powered()
 {
 	return Powered;
 }
 
 // gamemd 0x55A940 LocomotionClass::Is_Ion_Sensitive()
-bool LocomotionClass::Is_Ion_Sensitive()
+bool OPENYR_SYSTEM_CALL LocomotionClass::Is_Ion_Sensitive()
 {
 	return false;
 }
 
 // gamemd 0x55AB70 LocomotionClass::Push(DirStruct)
-bool LocomotionClass::Push(DirStruct)
+bool OPENYR_SYSTEM_CALL LocomotionClass::Push(DirStruct)
 {
 	return false;
 }
 
 // gamemd 0x55AB80 LocomotionClass::Shove(DirStruct)
-bool LocomotionClass::Shove(DirStruct)
+bool OPENYR_SYSTEM_CALL LocomotionClass::Shove(DirStruct)
 {
 	return false;
 }
 
 // gamemd 0x55AC10 LocomotionClass::Force_Track(int, CoordStruct)
-void LocomotionClass::Force_Track(int, CoordStruct)
+void OPENYR_SYSTEM_CALL LocomotionClass::Force_Track(int, CoordStruct)
 {
 }
 
 // gamemd 0x55AC00 LocomotionClass::Force_Immediate_Destination(CoordStruct)
-void LocomotionClass::Force_Immediate_Destination(CoordStruct)
+void OPENYR_SYSTEM_CALL LocomotionClass::Force_Immediate_Destination(CoordStruct)
 {
 }
 
 // gamemd 0x55ACE0 LocomotionClass::Force_New_Slope(int)
-void LocomotionClass::Force_New_Slope(int)
+void OPENYR_SYSTEM_CALL LocomotionClass::Force_New_Slope(int)
 {
 }
 
 // gamemd 0x55ACF0 LocomotionClass::Drawing_Code()
-int LocomotionClass::Drawing_Code()
+int OPENYR_SYSTEM_CALL LocomotionClass::Drawing_Code()
 {
 	return 0;
 }
 
 // gamemd 0x55AD00 LocomotionClass::Can_Fire()
-int LocomotionClass::Can_Fire()
+int OPENYR_SYSTEM_CALL LocomotionClass::Can_Fire()
 {
 	return 0;
 }
 
 // gamemd 0x55A8C0 LocomotionClass::Shadow_Point()
-Point2D LocomotionClass::Shadow_Point()
+Point2D OPENYR_SYSTEM_CALL LocomotionClass::Shadow_Point()
 {
 	// The owner's height (slot 114) through the view adjustment; X is 0.
 	int const adjusted = TacticalClass::AdjustForZ(LinkedTo->GetHeight());
@@ -399,7 +399,7 @@ Point2D LocomotionClass::Shadow_Point()
 }
 
 // gamemd 0x55AD10 LocomotionClass::Apparent_Speed()
-int LocomotionClass::Apparent_Speed()
+int OPENYR_SYSTEM_CALL LocomotionClass::Apparent_Speed()
 {
 	// Slot 334 (+0x538) of the owner, a FootClass in the game.
 	return static_cast<FootClass *>(LinkedTo)->GetCurrentSpeed();
@@ -431,7 +431,7 @@ float FacingAngle(int direction)
 // +0x08), LinkedTo.
 
 // gamemd 0x55A730 LocomotionClass::Draw_Matrix(VoxelIndexKey*)
-Matrix3D LocomotionClass::Draw_Matrix(VoxelIndexKey * key)
+Matrix3D OPENYR_SYSTEM_CALL LocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 {
 	Matrix3D matrix;
 	Matrix3D_MakeIdentity(&matrix);
@@ -445,7 +445,7 @@ Matrix3D LocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 }
 
 // gamemd 0x55A7D0 LocomotionClass::Shadow_Matrix(VoxelIndexKey*)
-Matrix3D LocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
+Matrix3D OPENYR_SYSTEM_CALL LocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
 {
 	CoordStruct const where = LinkedTo->Location;
 	CellClass const * const cell = MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y});
@@ -596,85 +596,85 @@ Matrix3D LocomotionClass::Sloped_Draw_Matrix(VoxelIndexKey * key, int currentRam
 }
 
 // gamemd 0x4B6610 LocomotionClass::Is_Moving_Now()
-bool LocomotionClass::Is_Moving_Now()
+bool OPENYR_SYSTEM_CALL LocomotionClass::Is_Moving_Now()
 {
 	return Is_Moving(); // ILocomotion slot 4, through the vtable
 }
 
 // gamemd 0x4B4C60 LocomotionClass::Get_Status()
-int LocomotionClass::Get_Status()
+int OPENYR_SYSTEM_CALL LocomotionClass::Get_Status()
 {
 	return 0;
 }
 
 // gamemd 0x4B4C70 LocomotionClass::Acquire_Hunter_Seeker_Target()
-void LocomotionClass::Acquire_Hunter_Seeker_Target()
+void OPENYR_SYSTEM_CALL LocomotionClass::Acquire_Hunter_Seeker_Target()
 {
 }
 
 // gamemd 0x4B4C80 LocomotionClass::Is_Surfacing()
-bool LocomotionClass::Is_Surfacing()
+bool OPENYR_SYSTEM_CALL LocomotionClass::Is_Surfacing()
 {
 	return false;
 }
 
 // gamemd 0x4B6620 LocomotionClass::Mark_All_Occupation_Bits(MarkType)
-void LocomotionClass::Mark_All_Occupation_Bits(MarkType /*mark*/)
+void OPENYR_SYSTEM_CALL LocomotionClass::Mark_All_Occupation_Bits(MarkType /*mark*/)
 {
 }
 
 // gamemd 0x4B6630 LocomotionClass::Is_Moving_Here(CoordStruct)
-bool LocomotionClass::Is_Moving_Here(CoordStruct /*to*/)
+bool OPENYR_SYSTEM_CALL LocomotionClass::Is_Moving_Here(CoordStruct /*to*/)
 {
 	return false;
 }
 
 // gamemd 0x4B6640 LocomotionClass::Will_Jump_Tracks()
-bool LocomotionClass::Will_Jump_Tracks()
+bool OPENYR_SYSTEM_CALL LocomotionClass::Will_Jump_Tracks()
 {
 	return false;
 }
 
 // gamemd 0x4B4C50 LocomotionClass::Is_Really_Moving_Now()
-bool LocomotionClass::Is_Really_Moving_Now()
+bool OPENYR_SYSTEM_CALL LocomotionClass::Is_Really_Moving_Now()
 {
 	return Is_Moving_Now(); // ILocomotion slot 32, through the vtable
 }
 
 // gamemd 0x4B4C90 LocomotionClass::Stop_Movement_Animation()
-void LocomotionClass::Stop_Movement_Animation()
+void OPENYR_SYSTEM_CALL LocomotionClass::Stop_Movement_Animation()
 {
 }
 
 // gamemd 0x4B4CA0 LocomotionClass::Limbo()
-void LocomotionClass::Limbo()
+void OPENYR_SYSTEM_CALL LocomotionClass::Limbo()
 {
 }
 
 // gamemd 0x4B6650 LocomotionClass::Lock()
-void LocomotionClass::Lock()
+void OPENYR_SYSTEM_CALL LocomotionClass::Lock()
 {
 }
 
 // gamemd 0x4B6660 LocomotionClass::Unlock()
-void LocomotionClass::Unlock()
+void OPENYR_SYSTEM_CALL LocomotionClass::Unlock()
 {
 }
 
 // gamemd 0x4B6670 LocomotionClass::Get_Track_Number()
-int LocomotionClass::Get_Track_Number()
+int OPENYR_SYSTEM_CALL LocomotionClass::Get_Track_Number()
 {
 	return -1;
 }
 
 // gamemd 0x4B6680 LocomotionClass::Get_Track_Index()
-int LocomotionClass::Get_Track_Index()
+int OPENYR_SYSTEM_CALL LocomotionClass::Get_Track_Index()
 {
 	return -1;
 }
 
 // gamemd 0x4B6690 LocomotionClass::Get_Speed_Accum()
-int LocomotionClass::Get_Speed_Accum()
+int OPENYR_SYSTEM_CALL LocomotionClass::Get_Speed_Accum()
 {
 	return -1;
 }
@@ -789,7 +789,7 @@ void LocomotionClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x55AA60 LocomotionClass::Save(IStream*, BOOL)
-long LocomotionClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL LocomotionClass::Save(IStream * stream, int clearDirty)
 {
 	if (stream == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER

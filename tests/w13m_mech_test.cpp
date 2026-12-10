@@ -164,13 +164,13 @@ public:
 class Legs : public ConcreteLocomotion<MechLocomotionClass>
 {
 public:
-	long Load(IStream *) override { return 0; }
-	void Stop_Moving() override
+	long OPENYR_SYSTEM_CALL Load(IStream *) override { return 0; }
+	void OPENYR_SYSTEM_CALL Stop_Moving() override
 	{
 		++Stops;
 		MechLocomotionClass::Stop_Moving();
 	}
-	void Do_Turn(DirStruct facing) override
+	void OPENYR_SYSTEM_CALL Do_Turn(DirStruct facing) override
 	{
 		++Turns;
 		LastTurn = facing.Raw;

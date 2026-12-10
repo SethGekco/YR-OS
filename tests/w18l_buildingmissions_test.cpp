@@ -133,7 +133,7 @@ struct Car : Vehicle
 // A locomotor of a given class id that records the tracks forced on it.
 struct Track : Motor
 {
-	void Force_Track(int track, CoordStruct coord) override
+	void OPENYR_SYSTEM_CALL Force_Track(int track, CoordStruct coord) override
 	{
 		++Forced;
 		LastTrack = track;

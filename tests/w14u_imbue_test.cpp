@@ -59,8 +59,8 @@ std::string Force(Mission mission)
 // The locomotor the victim had: records the calls made on it.
 struct Old : FakeLocomotion
 {
-	void Mark_All_Occupation_Bits(MarkType mark) override { Log("mark %d", static_cast<int>(mark)); }
-	void Force_Track(int track, CoordStruct coord) override { Log("track %d %d %d %d", track, coord.X, coord.Y, coord.Z); }
+	void OPENYR_SYSTEM_CALL Mark_All_Occupation_Bits(MarkType mark) override { Log("mark %d", static_cast<int>(mark)); }
+	void OPENYR_SYSTEM_CALL Force_Track(int track, CoordStruct coord) override { Log("track %d %d %d %d", track, coord.X, coord.Y, coord.Z); }
 };
 
 // Records the victim's own calls in the same list.
@@ -103,7 +103,7 @@ int gone = 0;
 struct Tele : TeleportLocomotionClass
 {
 	~Tele() override { ++gone; }
-	void Stop_Moving() override { Log("stop"); }
+	void OPENYR_SYSTEM_CALL Stop_Moving() override { Log("stop"); }
 };
 
 long MakeTele(ClassID const & interfaceId, void ** out)

@@ -49,7 +49,7 @@ public:
 class Airborne : public FakeLocomotion
 {
 public:
-	Layer In_Which_Layer() override { return Layer::Air; }
+	Layer OPENYR_SYSTEM_CALL In_Which_Layer() override { return Layer::Air; }
 };
 
 // An aircraft that records how it was sent idle (slot 289).

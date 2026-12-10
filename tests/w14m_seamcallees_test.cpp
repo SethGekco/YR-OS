@@ -93,24 +93,24 @@ std::string events;
 struct Rider final : IPiggyback
 {
 	explicit Rider(char name) : Name(name) {}
-	long QueryInterface(ClassID const &, void **) override { return 0; }
-	unsigned long AddRef() override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void **) override { return 0; }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override
 	{
 		events += '+';
 		events += Name;
 		return static_cast<unsigned long>(++References);
 	}
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		events += '-';
 		events += Name;
 		return static_cast<unsigned long>(--References);
 	}
-	long Begin_Piggyback(LocomotionClass *) override { return 0; }
-	long End_Piggyback(LocomotionClass **) override { return 0; }
-	bool Is_Ok_To_End() override { return true; }
-	long Piggyback_CLSID(ClassID *) override { return 0; }
-	bool Is_Piggybacking() override { return false; }
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass *) override { return 0; }
+	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass **) override { return 0; }
+	bool OPENYR_SYSTEM_CALL Is_Ok_To_End() override { return true; }
+	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID *) override { return 0; }
+	bool OPENYR_SYSTEM_CALL Is_Piggybacking() override { return false; }
 	char Name;
 	int References = 1;
 };

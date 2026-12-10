@@ -96,19 +96,19 @@ RocketLocomotionClass::~RocketLocomotionClass()
 }
 
 // gamemd 0x661F50 RocketLocomotionClass::Is_Moving()
-bool RocketLocomotionClass::Is_Moving()
+bool OPENYR_SYSTEM_CALL RocketLocomotionClass::Is_Moving()
 {
 	return !IsZero(MovingDestination);
 }
 
 // gamemd 0x661F90 RocketLocomotionClass::Is_Moving_Now()
-bool RocketLocomotionClass::Is_Moving_Now()
+bool OPENYR_SYSTEM_CALL RocketLocomotionClass::Is_Moving_Now()
 {
 	return MissionState > 2 && MissionState < 6;
 }
 
 // gamemd 0x661FB0 RocketLocomotionClass::Destination()
-CoordStruct RocketLocomotionClass::Destination()
+CoordStruct OPENYR_SYSTEM_CALL RocketLocomotionClass::Destination()
 {
 	return MovingDestination;
 }
@@ -217,7 +217,7 @@ void RocketLocomotionClass::Explode()
 }
 
 // gamemd 0x6632E0 RocketLocomotionClass::Move_To(CoordStruct)
-void RocketLocomotionClass::Move_To(CoordStruct to)
+void OPENYR_SYSTEM_CALL RocketLocomotionClass::Move_To(CoordStruct to)
 {
 	RocketStruct const & rocket = Rocket();
 	if (!IsZero(MovingDestination)) {
@@ -243,7 +243,7 @@ void RocketLocomotionClass::Move_To(CoordStruct to)
 }
 
 // gamemd 0x663470 RocketLocomotionClass::Draw_Matrix(VoxelIndexKey*)
-Matrix3D RocketLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
+Matrix3D OPENYR_SYSTEM_CALL RocketLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 {
 	Matrix3D matrix;
 	Matrix3D_MakeIdentity(&matrix); // 0x5AE860
@@ -341,7 +341,7 @@ bool SpawnerElite(TechnoClass const * techno)
 // gamemd 0x6622C0 RocketLocomotionClass::Process()
 // (From the disassembly: the pseudocode mixes up the float and double
 // arithmetic and loses stack arguments.)
-bool RocketLocomotionClass::Process()
+bool OPENYR_SYSTEM_CALL RocketLocomotionClass::Process()
 {
 	RocketStruct const & rocket = Rocket();
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
@@ -571,7 +571,7 @@ bool RocketLocomotionClass::Process()
 }
 
 // gamemd 0x6633D0 RocketLocomotionClass::GetClassID(CLSID *)
-long RocketLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL RocketLocomotionClass::GetClassID(ClassID * id)
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -582,7 +582,7 @@ long RocketLocomotionClass::GetClassID(ClassID * id)
 }
 
 // gamemd 0x663410 RocketLocomotionClass::Load(IStream *)
-long RocketLocomotionClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL RocketLocomotionClass::Load(IStream * stream)
 {
 	long const result = Load_Image(stream); // 0x55AAC0
 	if (static_cast<int>(result) >= 0) {
@@ -594,7 +594,7 @@ long RocketLocomotionClass::Load(IStream * stream)
 }
 
 // gamemd 0x663460 RocketLocomotionClass::In_Which_Layer()
-Layer RocketLocomotionClass::In_Which_Layer()
+Layer OPENYR_SYSTEM_CALL RocketLocomotionClass::In_Which_Layer()
 {
 	return Layer::Air;
 }

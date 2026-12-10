@@ -61,12 +61,12 @@ struct FallingFoot : FakeFoot
 // A locomotor that says whether it moves and records the occupation call.
 struct Mover : FakeLocomotion
 {
-	bool Is_Moving() override
+	bool OPENYR_SYSTEM_CALL Is_Moving() override
 	{
 		++Asked;
 		return Moving;
 	}
-	void Mark_All_Occupation_Bits(MarkType mark) override
+	void OPENYR_SYSTEM_CALL Mark_All_Occupation_Bits(MarkType mark) override
 	{
 		++Marked;
 		LastMark = mark;

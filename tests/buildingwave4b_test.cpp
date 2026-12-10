@@ -34,12 +34,12 @@ void Check(char const * what, bool ok)
 class RecordingLocomotor : public FakeLocomotion
 {
 public:
-	bool Power_On() override
+	bool OPENYR_SYSTEM_CALL Power_On() override
 	{
 		++PowerOns;
 		return LocomotionClass::Power_On();
 	}
-	void Force_Track(int track, CoordStruct coord) override
+	void OPENYR_SYSTEM_CALL Force_Track(int track, CoordStruct coord) override
 	{
 		Track = track;
 		Forced = coord;

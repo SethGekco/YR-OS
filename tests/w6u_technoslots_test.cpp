@@ -109,7 +109,7 @@ public:
 class ShiftLocomotor : public FakeLocomotion
 {
 public:
-	Matrix3D Draw_Matrix(VoxelIndexKey * key) override
+	Matrix3D OPENYR_SYSTEM_CALL Draw_Matrix(VoxelIndexKey * key) override
 	{
 		LastKey = key;
 		++Asked;

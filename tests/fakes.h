@@ -768,7 +768,7 @@ class ConcreteLocomotion : public Base
 {
 public:
 	using Base::Base;
-	long Save(IStream *, int) override
+	long OPENYR_SYSTEM_CALL Save(IStream *, int) override
 	{
 		++Saves;
 		return 0;
@@ -781,14 +781,14 @@ using FakeLocomotion = ConcreteLocomotion<LocomotionClass>;
 class FakeHover : public ConcreteLocomotion<HoverLocomotionClass>
 {
 public:
-	long Load(IStream *) override { return 0; }
-	Matrix3D Draw_Matrix(VoxelIndexKey * key) override { return LocomotionClass::Draw_Matrix(key); }
-	bool Process() override
+	long OPENYR_SYSTEM_CALL Load(IStream *) override { return 0; }
+	Matrix3D OPENYR_SYSTEM_CALL Draw_Matrix(VoxelIndexKey * key) override { return LocomotionClass::Draw_Matrix(key); }
+	bool OPENYR_SYSTEM_CALL Process() override
 	{
 		++Processes;
 		return true;
 	}
-	void Move_To(CoordStruct to) override
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override
 	{
 		++Moves;
 		MovedTo = to;
@@ -801,13 +801,13 @@ public:
 class FakeMech : public ConcreteLocomotion<MechLocomotionClass>
 {
 public:
-	long Load(IStream *) override { return 0; }
-	bool Process() override
+	long OPENYR_SYSTEM_CALL Load(IStream *) override { return 0; }
+	bool OPENYR_SYSTEM_CALL Process() override
 	{
 		++Processes;
 		return true;
 	}
-	void Move_To(CoordStruct to) override
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override
 	{
 		++Moves;
 		MovedTo = to;
@@ -824,18 +824,18 @@ public:
 class FakeJumpjet : public ConcreteLocomotion<JumpjetLocomotionClass>
 {
 public:
-	bool Process() override
+	bool OPENYR_SYSTEM_CALL Process() override
 	{
 		++Processes;
 		return true;
 	}
-	void Move_To(CoordStruct to) override
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override
 	{
 		++Moves;
 		MovedTo = to;
 	}
-	void Stop_Moving() override { ++Stops; }
-	long Piggyback_CLSID(ClassID *) override
+	void OPENYR_SYSTEM_CALL Stop_Moving() override { ++Stops; }
+	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID *) override
 	{
 		++ClsidAsked;
 		return 0;
@@ -856,31 +856,31 @@ template<class Base>
 class FakeTracked : public ConcreteLocomotion<Base>
 {
 public:
-	Matrix3D Draw_Matrix(VoxelIndexKey * key) override { return LocomotionClass::Draw_Matrix(key); }
-	bool Process() override
+	Matrix3D OPENYR_SYSTEM_CALL Draw_Matrix(VoxelIndexKey * key) override { return LocomotionClass::Draw_Matrix(key); }
+	bool OPENYR_SYSTEM_CALL Process() override
 	{
 		++Processes;
 		return true;
 	}
-	void Stop_Moving() override { ++Stops; }
-	void Force_Track(int track, CoordStruct coord) override
+	void OPENYR_SYSTEM_CALL Stop_Moving() override { ++Stops; }
+	void OPENYR_SYSTEM_CALL Force_Track(int track, CoordStruct coord) override
 	{
 		++TracksForced;
 		LastForcedTrack = track;
 		LastForcedCoord = coord;
 	}
-	void Mark_All_Occupation_Bits(MarkType mark) override
+	void OPENYR_SYSTEM_CALL Mark_All_Occupation_Bits(MarkType mark) override
 	{
 		++OccupationMarks;
 		LastOccupationMark = mark;
 	}
-	bool Is_Moving_Here(CoordStruct to) override
+	bool OPENYR_SYSTEM_CALL Is_Moving_Here(CoordStruct to) override
 	{
 		LastMovingHereAsked = to;
 		return MovingHere;
 	}
-	bool Will_Jump_Tracks() override { return JumpsTracks; }
-	long Piggyback_CLSID(ClassID *) override
+	bool OPENYR_SYSTEM_CALL Will_Jump_Tracks() override { return JumpsTracks; }
+	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID *) override
 	{
 		++ClsidAsked;
 		return 0;

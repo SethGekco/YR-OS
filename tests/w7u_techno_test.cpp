@@ -1022,7 +1022,7 @@ void TestEdgeOfWorld()
 
 struct MovingLocomotor : FakeLocomotion
 {
-	bool Is_Moving() override { return Moving; }
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return Moving; }
 	bool Moving = false;
 };
 

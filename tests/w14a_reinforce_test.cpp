@@ -659,7 +659,7 @@ int telesMade = 0;
 
 struct Tele : TeleportLocomotionClass
 {
-	void Move_To(CoordStruct to) override
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override
 	{
 		++Moves;
 		MovedTo = to;

@@ -134,7 +134,7 @@ void TestTurretPoint()
 	// 20, 30; the matrix's Y is the map's -Y).
 	struct Shift : FakeLocomotion
 	{
-		Matrix3D Draw_Matrix(VoxelIndexKey * key) override
+		Matrix3D OPENYR_SYSTEM_CALL Draw_Matrix(VoxelIndexKey * key) override
 		{
 			LastKey = key;
 			Matrix3D matrix;

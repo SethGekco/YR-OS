@@ -28,7 +28,7 @@ void Check(char const * what, bool ok)
 // Answers every query with `Failure` and nothing.
 struct Refuser : FakeLocomotion
 {
-	long QueryInterface(ClassID const & interfaceId, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override
 	{
 		(void)interfaceId;
 		++Queries;

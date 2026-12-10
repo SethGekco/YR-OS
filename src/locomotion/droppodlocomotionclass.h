@@ -24,32 +24,32 @@ public:
 	// IUnknown slot 0: the base's answer; an id the base does not know
 	// answers this object's IPiggyback part for IPiggyback, with one more
 	// reference, and 0x80004002 (E_NOINTERFACE) otherwise.
-	long QueryInterface(ClassID const & interfaceId, void ** out) override;
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override;
 	// Slots 1 and 2: the base's count.
-	unsigned long AddRef() override;
-	unsigned long Release() override;
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override;
+	unsigned long OPENYR_SYSTEM_CALL Release() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	long GetClassID(ClassID * id) override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override;
 	// IPersistStream slot 5: the base's worker (Load_Image), then, after a
 	// load that succeeded, the locomotor underneath: none is held, one
 	// byte is read, and when it is not 0 the locomotor saved after it is
 	// made and loaded (Platform_OleLoadFromStream), whose HRESULT is the
 	// answer then.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 	// IPersistStream slot 6: the base's Save, one byte saying whether a
 	// locomotor is underneath, and that locomotor
 	// (LocomotionClass::Save_With_Piggybackee).
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 	// IPersistStream slot 9.
 	// gamemd 0x4B66E0 DropPodLocomotionClass::Size()
 	int Size() override { return 0x30; }
 
 	// Slot 4: always moving.
 	// gamemd 0x4B5B30 DropPodLocomotionClass::Is_Moving()
-	bool Is_Moving() override { return true; }
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return true; }
 	// Slot 5: DestinationCoords.
-	CoordStruct Destination() override;
+	CoordStruct OPENYR_SYSTEM_CALL Destination() override;
 	// Slot 16: the fall, a frame of it. Falling (the object's height over
 	// 0): the object moves down along DropPodAngle (toward the destination
 	// along X) by a tenth of its height plus 2 leptons, at least
@@ -62,37 +62,37 @@ public:
 	// with DropPodPuff and the DropPod animation (the second when it came
 	// from outside the map), marked down, idle and scattering; with no room
 	// it blows up instead (100 of C4Warhead). Always true.
-	bool Process() override;
+	bool OPENYR_SYSTEM_CALL Process() override;
 	// Slot 17: the first destination only: the pod starts DropPodHeight
 	// over the ground there, back along DropPodAngle (east, or west when
 	// east is outside the usable area: OutOfMap), facing south-east, with
 	// an AtmosphereEntry animation.
-	void Move_To(CoordStruct to) override;
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override;
 	// Slot 18: nothing.
 	// gamemd 0x4B63A0 DropPodLocomotionClass::Stop_Moving()
-	void Stop_Moving() override {}
+	void OPENYR_SYSTEM_CALL Stop_Moving() override {}
 	// Slot 29: 3 (Layer::Air).
 	// gamemd 0x4B64D0 DropPodLocomotionClass::In_Which_Layer()
-	Layer In_Which_Layer() override { return Layer::Air; }
+	Layer OPENYR_SYSTEM_CALL In_Which_Layer() override { return Layer::Air; }
 	// Slot 34: 1 while OutOfMap, else 0.
-	int Drawing_Code() override;
+	int OPENYR_SYSTEM_CALL Drawing_Code() override;
 
 	// IPiggyback slot 3: 0x80004003 without `pointer`; 0x80004005 (E_FAIL)
 	// when a locomotor is already underneath; else that locomotor is kept,
 	// with one more reference, answering 0.
-	long Begin_Piggyback(LocomotionClass * pointer) override;
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass * pointer) override;
 	// IPiggyback slot 4: 0x80004003 without `pointer`; the locomotor
 	// underneath is handed over in `*pointer` (its reference with it)
 	// answering 0, or 1 (S_FALSE) when there is none.
-	long End_Piggyback(LocomotionClass ** pointer) override;
+	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass ** pointer) override;
 	// IPiggyback slot 5: at rest (slot 4, which never is) and riding on a
 	// locomotor.
-	bool Is_Ok_To_End() override;
+	bool OPENYR_SYSTEM_CALL Is_Ok_To_End() override;
 	// IPiggyback slot 6: the class id of the locomotor underneath, or this
 	// one's own without one (LocomotionClass::Piggyback_CLSID_Of).
-	long Piggyback_CLSID(ClassID * classId) override;
+	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID * classId) override;
 	// IPiggyback slot 7.
-	bool Is_Piggybacking() override;
+	bool OPENYR_SYSTEM_CALL Is_Piggybacking() override;
 
 	// YRpp's names.
 	bool OutOfMap = false;                   // +0x1C

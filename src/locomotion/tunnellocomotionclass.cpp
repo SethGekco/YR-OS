@@ -165,7 +165,7 @@ TunnelLocomotionClass::~TunnelLocomotionClass()
 }
 
 // gamemd 0x72A110 TunnelLocomotionClass::GetClassID(CLSID *)
-long TunnelLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL TunnelLocomotionClass::GetClassID(ClassID * id)
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -176,7 +176,7 @@ long TunnelLocomotionClass::GetClassID(ClassID * id)
 }
 
 // gamemd 0x72A150 TunnelLocomotionClass::Load(IStream *)
-long TunnelLocomotionClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL TunnelLocomotionClass::Load(IStream * stream)
 {
 	long const result = Load_Image(stream); // 0x55AAC0
 	if (static_cast<int>(result) >= 0) {
@@ -190,19 +190,19 @@ long TunnelLocomotionClass::Load(IStream * stream)
 }
 
 // gamemd 0x728A50 TunnelLocomotionClass::Is_Moving()
-bool TunnelLocomotionClass::Is_Moving()
+bool OPENYR_SYSTEM_CALL TunnelLocomotionClass::Is_Moving()
 {
 	return State != Dig::Idle;
 }
 
 // gamemd 0x728A60 TunnelLocomotionClass::Is_Moving_Now()
-bool TunnelLocomotionClass::Is_Moving_Now()
+bool OPENYR_SYSTEM_CALL TunnelLocomotionClass::Is_Moving_Now()
 {
 	return Is_Moving() && State != Dig::PreDigIn; // slot 4
 }
 
 // gamemd 0x728A90 TunnelLocomotionClass::Destination()
-CoordStruct TunnelLocomotionClass::Destination()
+CoordStruct OPENYR_SYSTEM_CALL TunnelLocomotionClass::Destination()
 {
 	if (Is_Moving()) { // slot 4
 		return Coords;
@@ -211,7 +211,7 @@ CoordStruct TunnelLocomotionClass::Destination()
 }
 
 // gamemd 0x728AF0 TunnelLocomotionClass::Move_To(CoordStruct)
-void TunnelLocomotionClass::Move_To(CoordStruct to)
+void OPENYR_SYSTEM_CALL TunnelLocomotionClass::Move_To(CoordStruct to)
 {
 	TechnoClass * const techno = Techno(LinkedTo);
 	if (techno->IsUnderEMP() || techno->IsParalyzed() || techno->IsBeingWarpedOut() || techno->IsWarpingIn()) { // slots 223, 224, 117, 118
@@ -237,7 +237,7 @@ void TunnelLocomotionClass::Move_To(CoordStruct to)
 }
 
 // gamemd 0x728C00 TunnelLocomotionClass::Stop_Moving()
-void TunnelLocomotionClass::Stop_Moving()
+void OPENYR_SYSTEM_CALL TunnelLocomotionClass::Stop_Moving()
 {
 	switch (State) {
 	case Dig::PreDigIn:
@@ -279,7 +279,7 @@ void TunnelLocomotionClass::Stop_Moving()
 }
 
 // gamemd 0x728E30 TunnelLocomotionClass::Process()
-bool TunnelLocomotionClass::Process()
+bool OPENYR_SYSTEM_CALL TunnelLocomotionClass::Process()
 {
 	if (!Is_Moving()) { // slot 4
 		return false;
@@ -343,7 +343,7 @@ bool TunnelLocomotionClass::Process()
 }
 
 // gamemd 0x7291D0 TunnelLocomotionClass::Visual_Character(bool)
-int TunnelLocomotionClass::Visual_Character(bool raw)
+int OPENYR_SYSTEM_CALL TunnelLocomotionClass::Visual_Character(bool raw)
 {
 	if (State == Dig::Digging) {
 		return 4 + (raw ? 1 : 0);
@@ -506,7 +506,7 @@ void TunnelLocomotionClass::ProcessDiggingOut()
 }
 
 // gamemd 0x729B40 TunnelLocomotionClass::Draw_Matrix(VoxelIndexKey*)
-Matrix3D TunnelLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
+Matrix3D OPENYR_SYSTEM_CALL TunnelLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 {
 	if (State == Dig::Idle) {
 		CoordStruct const where = LinkedTo->Location; // +0x9C
@@ -569,7 +569,7 @@ Matrix3D TunnelLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 }
 
 // gamemd 0x729E50 TunnelLocomotionClass::Z_Adjust()
-int TunnelLocomotionClass::Z_Adjust()
+int OPENYR_SYSTEM_CALL TunnelLocomotionClass::Z_Adjust()
 {
 	// How much lower on the screen the object is than the ground under it
 	// (CoordsToClient of its position, then of the same point raised to the
@@ -611,7 +611,7 @@ int TunnelLocomotionClass::Z_Adjust()
 }
 
 // gamemd 0x72A020 TunnelLocomotionClass::Z_Gradient()
-int TunnelLocomotionClass::Z_Gradient()
+int OPENYR_SYSTEM_CALL TunnelLocomotionClass::Z_Gradient()
 {
 	if (State == Dig::DugIn || State == Dig::DiggingIn || State == Dig::DugOut
 		|| State == Dig::DiggingOut || State == Dig::PreDigOut) {
@@ -621,14 +621,14 @@ int TunnelLocomotionClass::Z_Gradient()
 }
 
 // gamemd 0x72A060 TunnelLocomotionClass::Is_To_Have_Shadow()
-bool TunnelLocomotionClass::Is_To_Have_Shadow()
+bool OPENYR_SYSTEM_CALL TunnelLocomotionClass::Is_To_Have_Shadow()
 {
 	return State == Dig::Idle || State == Dig::PreDigIn || State == Dig::DugOut
 		|| State == Dig::DiggingIn || State == Dig::DiggingOut;
 }
 
 // gamemd 0x72A090 TunnelLocomotionClass::Can_Enter_Cell(CellStruct)
-int TunnelLocomotionClass::Can_Enter_Cell(CellStruct cell)
+int OPENYR_SYSTEM_CALL TunnelLocomotionClass::Can_Enter_Cell(CellStruct cell)
 {
 	if (!Unsorted::ArmageddonMode) { // 0xA8ED6B
 		if (!MapClass::Instance.GetCellAt(cell)->CanBurrowHere()) { // 0x5657A0, 0x486FF0
@@ -639,19 +639,19 @@ int TunnelLocomotionClass::Can_Enter_Cell(CellStruct cell)
 }
 
 // gamemd 0x72A0E0 TunnelLocomotionClass::Do_Turn(DirStruct)
-void TunnelLocomotionClass::Do_Turn(DirStruct facing)
+void OPENYR_SYSTEM_CALL TunnelLocomotionClass::Do_Turn(DirStruct facing)
 {
 	Techno(LinkedTo)->PrimaryFacing.SetDesired(facing); // +0x388; 0x4C9220
 }
 
 // gamemd 0x72A1A0 TunnelLocomotionClass::In_Which_Layer()
-Layer TunnelLocomotionClass::In_Which_Layer()
+Layer OPENYR_SYSTEM_CALL TunnelLocomotionClass::In_Which_Layer()
 {
 	return State != Dig::Digging ? Layer::Ground : Layer::Underground;
 }
 
 // gamemd 0x72A1C0 TunnelLocomotionClass::Can_Fire()
-int TunnelLocomotionClass::Can_Fire()
+int OPENYR_SYSTEM_CALL TunnelLocomotionClass::Can_Fire()
 {
 	int const result = LocomotionClass::Can_Fire(); // 0x55AD00
 	if (result == 0 && State != Dig::Idle) {
@@ -661,7 +661,7 @@ int TunnelLocomotionClass::Can_Fire()
 }
 
 // gamemd 0x72A1E0 TunnelLocomotionClass::Is_Surfacing()
-bool TunnelLocomotionClass::Is_Surfacing()
+bool OPENYR_SYSTEM_CALL TunnelLocomotionClass::Is_Surfacing()
 {
 	return State == Dig::PreDigOut || State == Dig::DiggingOut;
 }

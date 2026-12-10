@@ -81,7 +81,7 @@ DriveLocomotionClass::~DriveLocomotionClass()
 // The second and third addresses are the entries on the ILocomotion and
 // IPiggyback interfaces (`this` moved back 4 or 0x18 bytes, then a jump to
 // the first).
-long DriveLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL DriveLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	long result = LocomotionClass::QueryInterface(interfaceId, out); // 0x55A9B0
 	if (static_cast<int>(result) == static_cast<int>(0x80004002u)) { // E_NOINTERFACE
@@ -100,7 +100,7 @@ long DriveLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** o
 // gamemd 0x4B4CB0 DriveLocomotionClass::AddRef()
 // gamemd 0x4B4DA0 DriveLocomotionClass::AddRef()
 // gamemd 0x4B4DD0 DriveLocomotionClass::AddRef()
-unsigned long DriveLocomotionClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL DriveLocomotionClass::AddRef()
 {
 	return LocomotionClass::AddRef(); // 0x55A950
 }
@@ -108,13 +108,13 @@ unsigned long DriveLocomotionClass::AddRef()
 // gamemd 0x4B4CC0 DriveLocomotionClass::Release()
 // gamemd 0x4B4DB0 DriveLocomotionClass::Release()
 // gamemd 0x4B4DE0 DriveLocomotionClass::Release()
-unsigned long DriveLocomotionClass::Release()
+unsigned long OPENYR_SYSTEM_CALL DriveLocomotionClass::Release()
 {
 	return LocomotionClass::Release(); // 0x55A970
 }
 
 // gamemd 0x4B4830 DriveLocomotionClass::GetClassID(CLSID *)
-long DriveLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL DriveLocomotionClass::GetClassID(ClassID * id)
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -125,7 +125,7 @@ long DriveLocomotionClass::GetClassID(ClassID * id)
 }
 
 // gamemd 0x4AF780 DriveLocomotionClass::Load(IStream *)
-long DriveLocomotionClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL DriveLocomotionClass::Load(IStream * stream)
 {
 	long const result = Load_Image(stream); // 0x55AAC0
 	if (static_cast<int>(result) < 0) {
@@ -151,7 +151,7 @@ long DriveLocomotionClass::Load(IStream * stream)
 }
 
 // gamemd 0x4AFB80 DriveLocomotionClass::Is_Moving()
-bool DriveLocomotionClass::Is_Moving()
+bool OPENYR_SYSTEM_CALL DriveLocomotionClass::Is_Moving()
 {
 	if (!Same(MovingDestination, ZeroCoord)) { // +0x34
 		return true;
@@ -167,13 +167,13 @@ bool DriveLocomotionClass::Is_Moving()
 }
 
 // gamemd 0x4AFC90 DriveLocomotionClass::Destination()
-CoordStruct DriveLocomotionClass::Destination()
+CoordStruct OPENYR_SYSTEM_CALL DriveLocomotionClass::Destination()
 {
 	return MovingDestination;
 }
 
 // gamemd 0x4AFCC0 DriveLocomotionClass::Head_To_Coord()
-CoordStruct DriveLocomotionClass::Head_To_Coord()
+CoordStruct OPENYR_SYSTEM_CALL DriveLocomotionClass::Head_To_Coord()
 {
 	if (Same(HeadToCoord, ZeroCoord)) {
 		return LinkedTo->Location;
@@ -182,7 +182,7 @@ CoordStruct DriveLocomotionClass::Head_To_Coord()
 }
 
 // gamemd 0x4B0410 DriveLocomotionClass::Shadow_Matrix(VoxelIndexKey *)
-Matrix3D DriveLocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
+Matrix3D OPENYR_SYSTEM_CALL DriveLocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
 {
 	// How far the body has tipped onto the new slope: 1 with no rate;
 	// else (rate - frames left) / rate, the frames left as CDTimerClass
@@ -207,13 +207,13 @@ Matrix3D DriveLocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
 }
 
 // gamemd 0x4B4880 DriveLocomotionClass::Z_Gradient()
-int DriveLocomotionClass::Z_Gradient()
+int OPENYR_SYSTEM_CALL DriveLocomotionClass::Z_Gradient()
 {
 	return LocomotionClass::Z_Gradient(); // 0x55ABB0
 }
 
 // gamemd 0x4AFD40 DriveLocomotionClass::Move_To(CoordStruct)
-void DriveLocomotionClass::Move_To(CoordStruct to)
+void OPENYR_SYSTEM_CALL DriveLocomotionClass::Move_To(CoordStruct to)
 {
 	// Slots 223, 224, 117 and 118 of the linked object (a FootClass).
 	TechnoClass * const linked = static_cast<TechnoClass *>(LinkedTo); // +0x0C
@@ -229,20 +229,20 @@ void DriveLocomotionClass::Move_To(CoordStruct to)
 }
 
 // gamemd 0x4B0EF0 DriveLocomotionClass::Do_Turn(DirStruct)
-void DriveLocomotionClass::Do_Turn(DirStruct facing)
+void OPENYR_SYSTEM_CALL DriveLocomotionClass::Do_Turn(DirStruct facing)
 {
 	static_cast<TechnoClass *>(LinkedTo)->PrimaryFacing.SetDesired(facing); // +0x388
 }
 
 // gamemd 0x4B04D0 DriveLocomotionClass::Unlimbo()
-void DriveLocomotionClass::Unlimbo()
+void OPENYR_SYSTEM_CALL DriveLocomotionClass::Unlimbo()
 {
 	CellClass const * const cell = LinkedTo->GetCell(); // slot 111
 	Force_New_Slope(cell->SlopeIndex);                  // slot 31; +0x11C, a byte widened
 }
 
 // gamemd 0x4AFB40 DriveLocomotionClass::Force_New_Slope(int)
-void DriveLocomotionClass::Force_New_Slope(int ramp)
+void OPENYR_SYSTEM_CALL DriveLocomotionClass::Force_New_Slope(int ramp)
 {
 	PreviousRamp = ramp; // +0x20
 	CurrentRamp = ramp;  // +0x1C
@@ -254,7 +254,7 @@ void DriveLocomotionClass::Force_New_Slope(int ramp)
 }
 
 // gamemd 0x4AFC20 DriveLocomotionClass::Is_Moving_Now()
-bool DriveLocomotionClass::Is_Moving_Now()
+bool OPENYR_SYSTEM_CALL DriveLocomotionClass::Is_Moving_Now()
 {
 	FootClass * const foot = static_cast<FootClass *>(LinkedTo);
 	if (foot->PrimaryFacing.IsRotating()) { // +0x388
@@ -269,37 +269,37 @@ bool DriveLocomotionClass::Is_Moving_Now()
 }
 
 // gamemd 0x4B4BE0 DriveLocomotionClass::Lock()
-void DriveLocomotionClass::Lock()
+void OPENYR_SYSTEM_CALL DriveLocomotionClass::Lock()
 {
 	UnLocked = false; // +0x65
 }
 
 // gamemd 0x4B4BF0 DriveLocomotionClass::Unlock()
-void DriveLocomotionClass::Unlock()
+void OPENYR_SYSTEM_CALL DriveLocomotionClass::Unlock()
 {
 	UnLocked = true; // +0x65
 }
 
 // gamemd 0x4B4C00 DriveLocomotionClass::Get_Track_Number()
-int DriveLocomotionClass::Get_Track_Number()
+int OPENYR_SYSTEM_CALL DriveLocomotionClass::Get_Track_Number()
 {
 	return TrackNumber; // +0x58
 }
 
 // gamemd 0x4B4C10 DriveLocomotionClass::Get_Track_Index()
-int DriveLocomotionClass::Get_Track_Index()
+int OPENYR_SYSTEM_CALL DriveLocomotionClass::Get_Track_Index()
 {
 	return TrackIndex; // +0x5C
 }
 
 // gamemd 0x4B4C20 DriveLocomotionClass::Get_Speed_Accum()
-int DriveLocomotionClass::Get_Speed_Accum()
+int OPENYR_SYSTEM_CALL DriveLocomotionClass::Get_Speed_Accum()
 {
 	return SpeedAccum; // +0x4C
 }
 
 // gamemd 0x4AF8E0 DriveLocomotionClass::Begin_Piggyback(ILocomotion *)
-long DriveLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
+long OPENYR_SYSTEM_CALL DriveLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -313,7 +313,7 @@ long DriveLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
 }
 
 // gamemd 0x4AF930 DriveLocomotionClass::End_Piggyback(ILocomotion **)
-long DriveLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
+long OPENYR_SYSTEM_CALL DriveLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -327,7 +327,7 @@ long DriveLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
 }
 
 // gamemd 0x4AF970 DriveLocomotionClass::Is_Ok_To_End()
-bool DriveLocomotionClass::Is_Ok_To_End()
+bool OPENYR_SYSTEM_CALL DriveLocomotionClass::Is_Ok_To_End()
 {
 	if (Is_Moving() || Piggybackee == nullptr) { // slot 4
 		return false;
@@ -339,7 +339,7 @@ bool DriveLocomotionClass::Is_Ok_To_End()
 }
 
 // gamemd 0x4B4CD0 DriveLocomotionClass::Is_Piggybacking()
-bool DriveLocomotionClass::Is_Piggybacking()
+bool OPENYR_SYSTEM_CALL DriveLocomotionClass::Is_Piggybacking()
 {
 	return Piggybackee != nullptr;
 }
@@ -394,43 +394,43 @@ void DriveLocomotionClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x4AF800 DriveLocomotionClass::Save(IStream *, BOOL)
-long DriveLocomotionClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL DriveLocomotionClass::Save(IStream * stream, int clearDirty)
 {
 	return Save_With_Piggybackee(stream, clearDirty, Piggybackee); // +0x68
 }
 
 // gamemd 0x4AF610 DriveLocomotionClass::Piggyback_CLSID(CLSID *)
-long DriveLocomotionClass::Piggyback_CLSID(ClassID * classId)
+long OPENYR_SYSTEM_CALL DriveLocomotionClass::Piggyback_CLSID(ClassID * classId)
 {
 	return Piggyback_CLSID_Of(classId, &Piggybackee); // +0x68
 }
 
 // gamemd 0x4AFE00 DriveLocomotionClass::Stop_Moving()
-void DriveLocomotionClass::Stop_Moving()
+void OPENYR_SYSTEM_CALL DriveLocomotionClass::Stop_Moving()
 {
 	DriveTrack::Stop_Moving(*this, ZeroCoord, SpeedLimit);
 }
 
 // gamemd 0x4B0C40 DriveLocomotionClass::Force_Track(int, CoordStruct)
-void DriveLocomotionClass::Force_Track(int track, CoordStruct coord)
+void OPENYR_SYSTEM_CALL DriveLocomotionClass::Force_Track(int track, CoordStruct coord)
 {
 	DriveTrack::Force_Track(*this, track, coord, ZeroCoord);
 }
 
 // gamemd 0x4B48D0 DriveLocomotionClass::Mark_All_Occupation_Bits(MarkType)
-void DriveLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
+void OPENYR_SYSTEM_CALL DriveLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
 {
 	DriveTrack::Mark_All_Occupation_Bits(*this, mark, ZeroCoord);
 }
 
 // gamemd 0x4B4920 DriveLocomotionClass::Is_Moving_Here(CoordStruct)
-bool DriveLocomotionClass::Is_Moving_Here(CoordStruct to)
+bool OPENYR_SYSTEM_CALL DriveLocomotionClass::Is_Moving_Here(CoordStruct to)
 {
 	return DriveTrack::Is_Moving_Here(*this, to, ZeroCoord, LevelHeightCopy);
 }
 
 // gamemd 0x4B4B00 DriveLocomotionClass::Will_Jump_Tracks()
-bool DriveLocomotionClass::Will_Jump_Tracks()
+bool OPENYR_SYSTEM_CALL DriveLocomotionClass::Will_Jump_Tracks()
 {
 	return DriveTrack::Will_Jump_Tracks(*this);
 }
@@ -454,7 +454,7 @@ void DriveLocomotionClass::Mark_Track_Occupation(CoordStruct const & coord, Mark
 }
 
 // gamemd 0x4B0500 DriveLocomotionClass::Process()
-bool DriveLocomotionClass::Process()
+bool OPENYR_SYSTEM_CALL DriveLocomotionClass::Process()
 {
 	return DriveTrack::Process<DriveTrack::Hull::Drive>(*this, Globals);
 }
@@ -478,7 +478,7 @@ bool DriveLocomotionClass::Give_Up_Move()
 }
 
 // gamemd 0x4AFF60 DriveLocomotionClass::Draw_Matrix(VoxelIndexKey *)
-Matrix3D DriveLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
+Matrix3D OPENYR_SYSTEM_CALL DriveLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 {
 	return Sloped_Draw_Matrix(key, CurrentRamp, PreviousRamp, SlopeTimer, SlopeRate); // +0x1C, +0x20, +0x24, +0x30
 }

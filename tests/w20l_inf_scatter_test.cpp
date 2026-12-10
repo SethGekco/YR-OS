@@ -72,7 +72,7 @@ struct Soldier : FakeInfantry
 // says; Process counts.
 struct Legs : Motor
 {
-	bool Process() override
+	bool OPENYR_SYSTEM_CALL Process() override
 	{
 		++Processes;
 		return true;

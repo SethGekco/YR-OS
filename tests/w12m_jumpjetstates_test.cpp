@@ -129,8 +129,8 @@ public:
 class Jumpjet : public JumpjetLocomotionClass
 {
 public:
-	bool Process() override { return false; }
-	void Stop_Moving() override { ++Stops; }
+	bool OPENYR_SYSTEM_CALL Process() override { return false; }
+	void OPENYR_SYSTEM_CALL Stop_Moving() override { ++Stops; }
 	int Stops = 0;
 };
 

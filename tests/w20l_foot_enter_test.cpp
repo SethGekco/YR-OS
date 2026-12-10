@@ -67,7 +67,7 @@ int ridesGone = 0;
 struct Ride : FakeLocomotion, IPiggyback
 {
 	~Ride() override { ++ridesGone; }
-	long QueryInterface(ClassID const & interfaceId, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override
 	{
 		if (out != nullptr && Platform_SameId(interfaceId, LocomotionClass::IID_IPiggyback)) {
 			*out = static_cast<IPiggyback *>(this);
@@ -76,31 +76,31 @@ struct Ride : FakeLocomotion, IPiggyback
 		}
 		return FakeLocomotion::QueryInterface(interfaceId, out);
 	}
-	unsigned long AddRef() override { return LocomotionClass::AddRef(); }
-	unsigned long Release() override { return LocomotionClass::Release(); }
-	long Begin_Piggyback(LocomotionClass * pointer) override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return LocomotionClass::AddRef(); }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return LocomotionClass::Release(); }
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass * pointer) override
 	{
 		Under = pointer;
 		return 0;
 	}
-	long End_Piggyback(LocomotionClass ** pointer) override
+	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass ** pointer) override
 	{
 		++Ends;
 		*pointer = Under;
 		Under = nullptr;
 		return 0;
 	}
-	bool Is_Ok_To_End() override
+	bool OPENYR_SYSTEM_CALL Is_Ok_To_End() override
 	{
 		++OkAsked;
 		return OkToEnd;
 	}
-	long Piggyback_CLSID(ClassID * classId) override
+	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID * classId) override
 	{
 		(void)classId;
 		return 0;
 	}
-	bool Is_Piggybacking() override { return Under != nullptr; }
+	bool OPENYR_SYSTEM_CALL Is_Piggybacking() override { return Under != nullptr; }
 	LocomotionClass * Under = nullptr;
 	bool OkToEnd = false;
 	int OkAsked = 0;

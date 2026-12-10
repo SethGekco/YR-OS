@@ -50,10 +50,10 @@ struct Yard : BuildingTypeClass
 // recorded.
 struct Wheels : FakeLocomotion
 {
-	bool Is_Moving() override { return Moving; }
-	bool Is_Moving_Now() override { return MovingNow; }
-	void Do_Turn(DirStruct facing) override { Turns.push_back(facing.Raw); }
-	void Mark_All_Occupation_Bits(MarkType mark) override { (*Log) += mark == MarkType::Up ? 'u' : 'd'; }
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return Moving; }
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override { return MovingNow; }
+	void OPENYR_SYSTEM_CALL Do_Turn(DirStruct facing) override { Turns.push_back(facing.Raw); }
+	void OPENYR_SYSTEM_CALL Mark_All_Occupation_Bits(MarkType mark) override { (*Log) += mark == MarkType::Up ? 'u' : 'd'; }
 	bool Moving = false;
 	bool MovingNow = false;
 	std::vector<unsigned> Turns;

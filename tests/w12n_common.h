@@ -68,16 +68,16 @@ struct Vehicle : FakeUnit
 // A locomotor that is moving, and powered, when the test says so.
 struct Motor : FakeLocomotion
 {
-	bool Is_Moving() override { return Moving; }
-	bool Is_Powered() override { return Powered; }
-	long GetClassID(ClassID * id) override
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return Moving; }
+	bool OPENYR_SYSTEM_CALL Is_Powered() override { return Powered; }
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override
 	{
 		*id = Id;
 		return 0;
 	}
 	// Where the unit is heading (slot 6): Heading when HeadScripted, else
 	// the base's answer (the linked object's Location). Counted.
-	CoordStruct Head_To_Coord() override
+	CoordStruct OPENYR_SYSTEM_CALL Head_To_Coord() override
 	{
 		++HeadAsked;
 		return HeadScripted ? Heading : LocomotionClass::Head_To_Coord();

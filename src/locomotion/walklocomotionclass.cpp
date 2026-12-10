@@ -65,7 +65,7 @@ WalkLocomotionClass::~WalkLocomotionClass()
 // The second and third addresses are the entries on the ILocomotion and
 // IPiggyback interfaces (`this` moved back 4 or 0x18 bytes, then a jump to
 // the first).
-long WalkLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
+long OPENYR_SYSTEM_CALL WalkLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	long result = LocomotionClass::QueryInterface(interfaceId, out); // 0x55A9B0
 	if (static_cast<int>(result) == static_cast<int>(0x80004002u)) { // E_NOINTERFACE
@@ -84,7 +84,7 @@ long WalkLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** ou
 // gamemd 0x75CB80 WalkLocomotionClass::AddRef()
 // gamemd 0x75CC40 WalkLocomotionClass::AddRef()
 // gamemd 0x75CC70 WalkLocomotionClass::AddRef()
-unsigned long WalkLocomotionClass::AddRef()
+unsigned long OPENYR_SYSTEM_CALL WalkLocomotionClass::AddRef()
 {
 	return LocomotionClass::AddRef(); // 0x55A950
 }
@@ -92,13 +92,13 @@ unsigned long WalkLocomotionClass::AddRef()
 // gamemd 0x75CB90 WalkLocomotionClass::Release()
 // gamemd 0x75CC50 WalkLocomotionClass::Release()
 // gamemd 0x75CC80 WalkLocomotionClass::Release()
-unsigned long WalkLocomotionClass::Release()
+unsigned long OPENYR_SYSTEM_CALL WalkLocomotionClass::Release()
 {
 	return LocomotionClass::Release(); // 0x55A970
 }
 
 // gamemd 0x75C640 WalkLocomotionClass::GetClassID(CLSID *)
-long WalkLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL WalkLocomotionClass::GetClassID(ClassID * id)
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -109,7 +109,7 @@ long WalkLocomotionClass::GetClassID(ClassID * id)
 }
 
 // gamemd 0x75ABA0 WalkLocomotionClass::Destination()
-CoordStruct WalkLocomotionClass::Destination()
+CoordStruct OPENYR_SYSTEM_CALL WalkLocomotionClass::Destination()
 {
 	if (Is_Moving()) { // slot 4
 		return MovingDestination; // +0x1C
@@ -118,7 +118,7 @@ CoordStruct WalkLocomotionClass::Destination()
 }
 
 // gamemd 0x75AC00 WalkLocomotionClass::Head_To_Coord()
-CoordStruct WalkLocomotionClass::Head_To_Coord()
+CoordStruct OPENYR_SYSTEM_CALL WalkLocomotionClass::Head_To_Coord()
 {
 	if (Same(HeadToCoord, ZeroCoord)) { // +0x28
 		return LinkedTo->Location; // +0x9C
@@ -127,7 +127,7 @@ CoordStruct WalkLocomotionClass::Head_To_Coord()
 }
 
 // gamemd 0x75ADA0 WalkLocomotionClass::Stop_Moving()
-void WalkLocomotionClass::Stop_Moving()
+void OPENYR_SYSTEM_CALL WalkLocomotionClass::Stop_Moving()
 {
 	MovingDestination = ZeroCoord; // +0x1C
 	if (Same(HeadToCoord, ZeroCoord)) { // +0x28
@@ -140,13 +140,13 @@ void WalkLocomotionClass::Stop_Moving()
 }
 
 // gamemd 0x75AE00 WalkLocomotionClass::Do_Turn(DirStruct)
-void WalkLocomotionClass::Do_Turn(DirStruct facing)
+void OPENYR_SYSTEM_CALL WalkLocomotionClass::Do_Turn(DirStruct facing)
 {
 	static_cast<TechnoClass *>(LinkedTo)->PrimaryFacing.SetCurrent(facing); // +0x388; 0x4C9300
 }
 
 // gamemd 0x75AB40 WalkLocomotionClass::Is_Moving_Now()
-bool WalkLocomotionClass::Is_Moving_Now()
+bool OPENYR_SYSTEM_CALL WalkLocomotionClass::Is_Moving_Now()
 {
 	if (!Is_Moving()) { // slot 4
 		return false;
@@ -159,7 +159,7 @@ bool WalkLocomotionClass::Is_Moving_Now()
 }
 
 // gamemd 0x75CA30 WalkLocomotionClass::Mark_All_Occupation_Bits(MarkType)
-void WalkLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
+void OPENYR_SYSTEM_CALL WalkLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
 {
 	if (mark == MarkType::Up) {
 		CoordStruct const head = Head_To_Coord(); // slot 6
@@ -168,14 +168,14 @@ void WalkLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
 }
 
 // gamemd 0x75CB30 WalkLocomotionClass::Limbo()
-void WalkLocomotionClass::Limbo()
+void OPENYR_SYSTEM_CALL WalkLocomotionClass::Limbo()
 {
 	MovingDestination = ZeroCoord; // +0x1C
 	HeadToCoord = ZeroCoord;       // +0x28
 }
 
 // gamemd 0x75C850 WalkLocomotionClass::Begin_Piggyback(ILocomotion *)
-long WalkLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
+long OPENYR_SYSTEM_CALL WalkLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -189,7 +189,7 @@ long WalkLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
 }
 
 // gamemd 0x75C8A0 WalkLocomotionClass::End_Piggyback(ILocomotion **)
-long WalkLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
+long OPENYR_SYSTEM_CALL WalkLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -203,7 +203,7 @@ long WalkLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
 }
 
 // gamemd 0x75C8E0 WalkLocomotionClass::Is_Ok_To_End()
-bool WalkLocomotionClass::Is_Ok_To_End()
+bool OPENYR_SYSTEM_CALL WalkLocomotionClass::Is_Ok_To_End()
 {
 	if (Is_Moving() || Piggybackee == nullptr) { // slot 4
 		return false;
@@ -215,13 +215,13 @@ bool WalkLocomotionClass::Is_Ok_To_End()
 }
 
 // gamemd 0x75CBA0 WalkLocomotionClass::Is_Piggybacking()
-bool WalkLocomotionClass::Is_Piggybacking()
+bool OPENYR_SYSTEM_CALL WalkLocomotionClass::Is_Piggybacking()
 {
 	return Piggybackee != nullptr;
 }
 
 // gamemd 0x75C680 WalkLocomotionClass::Load(IStream *)
-long WalkLocomotionClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL WalkLocomotionClass::Load(IStream * stream)
 {
 	long const result = Load_Image(stream); // 0x55AAC0
 	if (static_cast<int>(result) < 0) {
@@ -268,19 +268,19 @@ void WalkLocomotionClass::Unpack_Image(unsigned char const * image)
 }
 
 // gamemd 0x75C700 WalkLocomotionClass::Save(IStream *, BOOL)
-long WalkLocomotionClass::Save(IStream * stream, int clearDirty)
+long OPENYR_SYSTEM_CALL WalkLocomotionClass::Save(IStream * stream, int clearDirty)
 {
 	return Save_With_Piggybackee(stream, clearDirty, Piggybackee); // +0x38
 }
 
 // gamemd 0x75C920 WalkLocomotionClass::Piggyback_CLSID(CLSID *)
-long WalkLocomotionClass::Piggyback_CLSID(ClassID * classId)
+long OPENYR_SYSTEM_CALL WalkLocomotionClass::Piggyback_CLSID(ClassID * classId)
 {
 	return Piggyback_CLSID_Of(classId, &Piggybackee); // +0x38
 }
 
 // gamemd 0x75AC80 WalkLocomotionClass::Process()
-bool WalkLocomotionClass::Process()
+bool OPENYR_SYSTEM_CALL WalkLocomotionClass::Process()
 {
 	InProcessing = true; // +0x35
 	Movement_AI(true);   // 0x75AEC0
@@ -289,7 +289,7 @@ bool WalkLocomotionClass::Process()
 }
 
 // gamemd 0x75ACB0 WalkLocomotionClass::Move_To(CoordStruct)
-void WalkLocomotionClass::Move_To(CoordStruct to)
+void OPENYR_SYSTEM_CALL WalkLocomotionClass::Move_To(CoordStruct to)
 {
 	// Slots 223, 117 and 118 of the linked object (a FootClass; not slot
 	// 224, unlike the other locomotors).
@@ -315,7 +315,7 @@ void WalkLocomotionClass::Move_To(CoordStruct to)
 }
 
 // gamemd 0x75AE30 WalkLocomotionClass::Force_Immediate_Destination(CoordStruct)
-void WalkLocomotionClass::Force_Immediate_Destination(CoordStruct coord)
+void OPENYR_SYSTEM_CALL WalkLocomotionClass::Force_Immediate_Destination(CoordStruct coord)
 {
 	bool const wasMoving = IsMoving; // +0x34
 	Set_Head_To_Coord(coord);        // 0x75C240, its answer not read
@@ -328,7 +328,7 @@ void WalkLocomotionClass::Force_Immediate_Destination(CoordStruct coord)
 }
 
 // gamemd 0x75CA80 WalkLocomotionClass::Is_Moving_Here(CoordStruct)
-bool WalkLocomotionClass::Is_Moving_Here(CoordStruct to)
+bool OPENYR_SYSTEM_CALL WalkLocomotionClass::Is_Moving_Here(CoordStruct to)
 {
 	CoordStruct const head = Head_To_Coord(); // slot 6
 	// Leptons to cells, dividing toward zero; the cell numbers are compared

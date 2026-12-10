@@ -26,7 +26,7 @@ World * world = nullptr;
 
 struct Engine : FakeLocomotion
 {
-	int Get_Status() override { return Status; }
+	int OPENYR_SYSTEM_CALL Get_Status() override { return Status; }
 	int Status = 0;
 };
 

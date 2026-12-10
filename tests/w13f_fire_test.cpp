@@ -35,7 +35,7 @@ World * world = nullptr;
 // A locomotor whose apparent speed (slot 33) the test sets.
 struct Engine : Motor
 {
-	int Apparent_Speed() override { return Speed; }
+	int OPENYR_SYSTEM_CALL Apparent_Speed() override { return Speed; }
 	int Speed = 40;
 };
 

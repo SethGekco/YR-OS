@@ -49,7 +49,7 @@ MechLocomotionClass::~MechLocomotionClass()
 }
 
 // gamemd 0x5B1960 MechLocomotionClass::GetClassID(CLSID *)
-long MechLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL MechLocomotionClass::GetClassID(ClassID * id)
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -60,7 +60,7 @@ long MechLocomotionClass::GetClassID(ClassID * id)
 }
 
 // gamemd 0x5AFF80 MechLocomotionClass::Destination()
-CoordStruct MechLocomotionClass::Destination()
+CoordStruct OPENYR_SYSTEM_CALL MechLocomotionClass::Destination()
 {
 	if (Is_Moving()) { // slot 4
 		return MovingDestination;
@@ -69,7 +69,7 @@ CoordStruct MechLocomotionClass::Destination()
 }
 
 // gamemd 0x5AFFE0 MechLocomotionClass::Head_To_Coord()
-CoordStruct MechLocomotionClass::Head_To_Coord()
+CoordStruct OPENYR_SYSTEM_CALL MechLocomotionClass::Head_To_Coord()
 {
 	if (Same(HeadToCoord, ZeroCoord)) {
 		return LinkedTo->Location;
@@ -78,7 +78,7 @@ CoordStruct MechLocomotionClass::Head_To_Coord()
 }
 
 // gamemd 0x5B0120 MechLocomotionClass::Stop_Moving()
-void MechLocomotionClass::Stop_Moving()
+void OPENYR_SYSTEM_CALL MechLocomotionClass::Stop_Moving()
 {
 	MovingDestination = ZeroCoord;
 	if (Same(HeadToCoord, ZeroCoord)) {
@@ -87,19 +87,19 @@ void MechLocomotionClass::Stop_Moving()
 }
 
 // gamemd 0x5B0170 MechLocomotionClass::Do_Turn(DirStruct)
-void MechLocomotionClass::Do_Turn(DirStruct facing)
+void OPENYR_SYSTEM_CALL MechLocomotionClass::Do_Turn(DirStruct facing)
 {
 	static_cast<TechnoClass *>(LinkedTo)->PrimaryFacing.SetDesired(facing);
 }
 
 // gamemd 0x5B01A0 MechLocomotionClass::Force_Immediate_Destination(CoordStruct)
-void MechLocomotionClass::Force_Immediate_Destination(CoordStruct coord)
+void OPENYR_SYSTEM_CALL MechLocomotionClass::Force_Immediate_Destination(CoordStruct coord)
 {
 	HeadToCoord = coord;
 }
 
 // gamemd 0x5B19E0 MechLocomotionClass::Is_Moving_Now()
-bool MechLocomotionClass::Is_Moving_Now()
+bool OPENYR_SYSTEM_CALL MechLocomotionClass::Is_Moving_Now()
 {
 	FootClass * const foot = static_cast<FootClass *>(LinkedTo);
 	if (foot->PrimaryFacing.IsRotating()) {
@@ -114,7 +114,7 @@ bool MechLocomotionClass::Is_Moving_Now()
 }
 
 // gamemd 0x5B1A50 MechLocomotionClass::Mark_All_Occupation_Bits(MarkType)
-void MechLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
+void OPENYR_SYSTEM_CALL MechLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
 {
 	if (mark == MarkType::Up) {
 		CoordStruct const head = Head_To_Coord(); // slot 6
@@ -123,7 +123,7 @@ void MechLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
 }
 
 // gamemd 0x5B1AA0 MechLocomotionClass::Is_Moving_Here(CoordStruct)
-bool MechLocomotionClass::Is_Moving_Here(CoordStruct to)
+bool OPENYR_SYSTEM_CALL MechLocomotionClass::Is_Moving_Here(CoordStruct to)
 {
 	CoordStruct const head = Head_To_Coord(); // slot 6
 	// Leptons to cells, dividing toward zero; the cell numbers are compared
@@ -141,7 +141,7 @@ bool MechLocomotionClass::Is_Moving_Here(CoordStruct to)
 }
 
 // gamemd 0x5B0080 MechLocomotionClass::Move_To(CoordStruct)
-void MechLocomotionClass::Move_To(CoordStruct to)
+void OPENYR_SYSTEM_CALL MechLocomotionClass::Move_To(CoordStruct to)
 {
 	// Slots 223, 224, 117 and 118 of the linked object (a FootClass).
 	TechnoClass * const linked = static_cast<TechnoClass *>(LinkedTo); // +0x0C
@@ -156,7 +156,7 @@ void MechLocomotionClass::Move_To(CoordStruct to)
 }
 
 // gamemd 0x5B0060 MechLocomotionClass::Process()
-bool MechLocomotionClass::Process()
+bool OPENYR_SYSTEM_CALL MechLocomotionClass::Process()
 {
 	Movement_AI(true); // 0x5B01C0, on the object (the interface pointer less 4)
 	return Is_Moving(); // slot 4
@@ -686,7 +686,7 @@ bool MechLocomotionClass::Set_Head_To_Coord(CoordStruct const & to)
 }
 
 // gamemd 0x5B19A0 MechLocomotionClass::Load(IStream *)
-long MechLocomotionClass::Load(IStream * stream)
+long OPENYR_SYSTEM_CALL MechLocomotionClass::Load(IStream * stream)
 {
 	// The vtables (0x7EDC38, 0x7EDB6C) stored again after a successful
 	// load are the language's part here: the image never replaces them.

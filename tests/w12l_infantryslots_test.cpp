@@ -48,9 +48,9 @@ World * world = nullptr;
 
 struct Legs : FakeLocomotion
 {
-	bool Is_Moving() override { return Moving; }
-	bool Is_Moving_Now() override { return MovingNow; }
-	long GetClassID(ClassID * id) override
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return Moving; }
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override { return MovingNow; }
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override
 	{
 		++ClassIdsAsked;
 		return FakeLocomotion::GetClassID(id);

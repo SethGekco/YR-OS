@@ -64,7 +64,7 @@ struct Subject : Vehicle
 // moves when the test says so.
 struct Legs : Motor
 {
-	bool Process() override
+	bool OPENYR_SYSTEM_CALL Process() override
 	{
 		++Processes;
 		if (Kill != nullptr) {

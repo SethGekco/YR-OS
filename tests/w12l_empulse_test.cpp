@@ -43,7 +43,7 @@ World * world = nullptr;
 
 struct StopMotor : Motor
 {
-	void Stop_Moving() override { ++Stops; }
+	void OPENYR_SYSTEM_CALL Stop_Moving() override { ++Stops; }
 	int Stops = 0;
 };
 

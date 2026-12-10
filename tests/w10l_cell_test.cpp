@@ -80,7 +80,7 @@ public:
 class MovingHere : public FakeLocomotion
 {
 public:
-	bool Is_Moving_Here(CoordStruct to) override
+	bool OPENYR_SYSTEM_CALL Is_Moving_Here(CoordStruct to) override
 	{
 		++Asked;
 		LastTo = to;

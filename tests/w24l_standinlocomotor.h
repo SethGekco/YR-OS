@@ -28,17 +28,17 @@
 struct StandInLocomotor : FakeLocomotion
 {
 	StandInLocomotor() { RefCount = 1 << 20; }
-	CoordStruct Head_To_Coord() override
+	CoordStruct OPENYR_SYSTEM_CALL Head_To_Coord() override
 	{
 		return CoordStruct{InitialValues::g_8b3da8, InitialValues::g_8b3dac, InitialValues::g_8b3db0};
 	}
-	CoordStruct Destination() override
+	CoordStruct OPENYR_SYSTEM_CALL Destination() override
 	{
 		return CoordStruct{InitialValues::g_a8f200, InitialValues::g_a8f204, InitialValues::g_a8f208};
 	}
-	Layer In_Which_Layer() override { return Layer::Ground; }
-	bool Is_To_Have_Shadow() override { return false; }
-	long GetClassID(ClassID * id) override
+	Layer OPENYR_SYSTEM_CALL In_Which_Layer() override { return Layer::Ground; }
+	bool OPENYR_SYSTEM_CALL Is_To_Have_Shadow() override { return false; }
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override
 	{
 		*id = ClassID{};
 		return 0;

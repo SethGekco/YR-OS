@@ -94,18 +94,18 @@ bool Listed(DynamicVectorClass<AbstractClass *> const & list, AbstractClass cons
 class Legs : public FakeLocomotion
 {
 public:
-	void Unlimbo() override { Calls += 'U'; }
-	bool Power_On() override
+	void OPENYR_SYSTEM_CALL Unlimbo() override { Calls += 'U'; }
+	bool OPENYR_SYSTEM_CALL Power_On() override
 	{
 		Calls += '1';
 		return FakeLocomotion::Power_On();
 	}
-	bool Power_Off() override
+	bool OPENYR_SYSTEM_CALL Power_Off() override
 	{
 		Calls += '0';
 		return FakeLocomotion::Power_Off();
 	}
-	bool Is_Ion_Sensitive() override
+	bool OPENYR_SYSTEM_CALL Is_Ion_Sensitive() override
 	{
 		Calls += '?';
 		return true;

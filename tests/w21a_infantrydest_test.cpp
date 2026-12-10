@@ -53,7 +53,7 @@ int gone = 0;
 struct Walker : WalkLocomotionClass
 {
 	~Walker() override { ++gone; }
-	void Move_To(CoordStruct to) override
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override
 	{
 		++Moves;
 		Last = to;

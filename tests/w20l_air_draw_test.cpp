@@ -117,15 +117,15 @@ struct Cargo : FakeUnit
 // matrix notes whether its aircraft stood still then.
 struct Legs : FakeLocomotion
 {
-	CoordStruct Head_To_Coord() override
+	CoordStruct OPENYR_SYSTEM_CALL Head_To_Coord() override
 	{
 		++Headings;
 		return Heading;
 	}
-	bool Is_To_Have_Shadow() override { return HasShadow; }
-	Point2D Draw_Point() override { return DrawAt; }
-	Point2D Shadow_Point() override { return ShadowAt; }
-	Matrix3D Shadow_Matrix(VoxelIndexKey * key) override
+	bool OPENYR_SYSTEM_CALL Is_To_Have_Shadow() override { return HasShadow; }
+	Point2D OPENYR_SYSTEM_CALL Draw_Point() override { return DrawAt; }
+	Point2D OPENYR_SYSTEM_CALL Shadow_Point() override { return ShadowAt; }
+	Matrix3D OPENYR_SYSTEM_CALL Shadow_Matrix(VoxelIndexKey * key) override
 	{
 		order += "S;";
 		ShadowKeyIn = key->Value;
@@ -135,7 +135,7 @@ struct Legs : FakeLocomotion
 		StillThen = Craft != nullptr && Craft->FrozenStill;
 		return Filled(1.0f);
 	}
-	Matrix3D Draw_Matrix(VoxelIndexKey * key) override
+	Matrix3D OPENYR_SYSTEM_CALL Draw_Matrix(VoxelIndexKey * key) override
 	{
 		order += "M;";
 		BodyKeyIn = key->Value;

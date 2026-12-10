@@ -43,7 +43,7 @@ CellClass & At(int x, int y)
 struct Legs : FakeLocomotion
 {
 	Legs() { RefCount = 2; } // a member: never deleted by a release
-	long GetClassID(ClassID * id) override
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override
 	{
 		*id = ClassID{};
 		return 0;

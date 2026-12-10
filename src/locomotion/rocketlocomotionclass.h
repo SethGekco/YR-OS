@@ -32,24 +32,24 @@ public:
 	~RocketLocomotionClass() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	long GetClassID(ClassID * id) override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override;
 	// IPersistStream slot 5: the base's worker (Load_Image), whose answer
 	// it gives. After a load that succeeded the trailer timer is made
 	// anew (stamped with the current frame, no time).
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 	// IPersistStream slot 9.
 	// gamemd 0x6635B0 RocketLocomotionClass::Size()
 	int Size() override { return 0x60; }
 
 	// Slot 4: a destination is set.
-	bool Is_Moving() override;
+	bool OPENYR_SYSTEM_CALL Is_Moving() override;
 	// Slot 5: MovingDestination, set or not.
-	CoordStruct Destination() override;
+	CoordStruct OPENYR_SYSTEM_CALL Destination() override;
 	// Slot 9: the facing's turn about Z, then the pitch's (negated) about
 	// Y. With a key: a pitched rocket marks it 0x20 at the struct's initial
 	// pitch, 0x40 at its final one, and spoils it (-1) in between; the
 	// facing (of 32) is then ORed in, also into a spoiled key.
-	Matrix3D Draw_Matrix(VoxelIndexKey * key) override;
+	Matrix3D OPENYR_SYSTEM_CALL Draw_Matrix(VoxelIndexKey * key) override;
 	// Slot 16: one frame of the flight, by MissionState. 1, the pause: no
 	// speed, the spawner's veterancy noted (SpawnerIsElite); a Dreadnought
 	// missile (the CMisl's type) smokes (V3TAKOFF) every 24 frames and is
@@ -78,19 +78,19 @@ public:
 	// speed truncated) where the cell is legal, a live rocket's cell change
 	// told to the tracker, and one with no Health left explodes. The
 	// answer is Is_Moving (slot 4).
-	bool Process() override;
+	bool OPENYR_SYSTEM_CALL Process() override;
 	// Slot 17: a rocket without a destination takes `to` and starts: the
 	// pause (state 1, PauseFrames) or, with no pause, the tilt (state 2,
 	// TiltFrames) on the mission timer, at the struct's initial pitch. A
 	// rocket under way ignores it.
-	void Move_To(CoordStruct to) override;
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override;
 	// Slot 18: nothing (a rocket cannot be stopped).
 	// gamemd 0x6633C0 RocketLocomotionClass::Stop_Moving()
-	void Stop_Moving() override {}
+	void OPENYR_SYSTEM_CALL Stop_Moving() override {}
 	// Slot 29: Air (3).
-	Layer In_Which_Layer() override;
+	Layer OPENYR_SYSTEM_CALL In_Which_Layer() override;
 	// Slot 32: accelerating, flying or diving (states 3 to 5).
-	bool Is_Moving_Now() override;
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override;
 
 	// (?) Where the rocket will be after `distance` leptons along its
 	// heading (the linked object's PrimaryFacing) and pitch: the distance

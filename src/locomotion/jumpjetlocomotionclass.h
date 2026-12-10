@@ -42,27 +42,27 @@ public:
 	// IUnknown slot 0: the base's answer; an id the base does not know
 	// answers this object's IPiggyback part for IPiggyback, with one more
 	// reference, and 0x80004002 (E_NOINTERFACE) otherwise.
-	long QueryInterface(ClassID const & interfaceId, void ** out) override;
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override;
 	// Slots 1 and 2: the base's count.
-	unsigned long AddRef() override;
-	unsigned long Release() override;
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override;
+	unsigned long OPENYR_SYSTEM_CALL Release() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	long GetClassID(ClassID * id) override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override;
 
 	// IPersistStream slot 5: the base's worker (Load_Image), then, after a
 	// load that succeeded, the locomotor underneath: none is held, one
 	// byte is read, and when it is not 0 the locomotor saved after it is
 	// made and loaded (Platform_OleLoadFromStream, asked for ILocomotion),
 	// whose HRESULT is the answer then.
-	long Load(IStream * stream) override;
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 
 	// IPersistStream slot 6: the base's Save, whose failure is the answer;
 	// then one byte saying whether a locomotor is underneath, and that
 	// locomotor through Platform_OleSaveToStream (its class id, then its
 	// own Save), whose HRESULT is the answer then. Without one the answer
 	// is the base's.
-	long Save(IStream * stream, int clearDirty) override;
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 
 	// IPersistStream slot 9.
 	// gamemd 0x54DF90 JumpjetLocomotionClass::Size()
@@ -74,16 +74,16 @@ public:
 	// (twice the level height this file computes at 0xABC5E8); the facing
 	// becomes a fresh one turning at TurnRate that looks east; then the
 	// base's link, whose answer it gives.
-	int Link_To_Object(void * object) override;
+	int OPENYR_SYSTEM_CALL Link_To_Object(void * object) override;
 	// Slot 4: the IsMoving flag.
 	// gamemd 0x54AE50 JumpjetLocomotionClass::Is_Moving()
-	bool Is_Moving() override { return IsMoving; }
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return IsMoving; }
 	// Slot 5: DestinationCoords while moving (slot 4), else the zero
 	// coordinate at 0xABC5A8.
-	CoordStruct Destination() override;
+	CoordStruct OPENYR_SYSTEM_CALL Destination() override;
 	// Slot 6: where the linked object is while on the ground (State 0),
 	// else DestinationCoords.
-	CoordStruct Head_To_Coord() override;
+	CoordStruct OPENYR_SYSTEM_CALL Head_To_Coord() override;
 	// Slot 9: the base's matrix, unless the linked object's type is
 	// TiltCrashJumpjet and the object is tilted (either angle at least
 	// 0.005 radians either way). Then the cache key is voided and the
@@ -93,7 +93,7 @@ public:
 	// product and difference truncated; the sign follows the angle) and
 	// turns it about X by the sideways angle and about Y by the forward
 	// one.
-	Matrix3D Draw_Matrix(VoxelIndexKey * key) override;
+	Matrix3D OPENYR_SYSTEM_CALL Draw_Matrix(VoxelIndexKey * key) override;
 	// Slot 16: nothing but the layer check unless moving (slot 4 or 32).
 	// Then the flight step (Movement_AI); a dead object stops there. When
 	// its owner's ion-sensitive units are offline an object in the air
@@ -107,7 +107,7 @@ public:
 	// under the shroud is discovered by the player (slot 102). Last, a live
 	// object whose layer (slot 29) changed is submitted to the display
 	// again. Always false.
-	bool Process() override;
+	bool OPENYR_SYSTEM_CALL Process() override;
 	// Slot 17: a destination held while airborne and reached gives up its
 	// cell first (the linked object's slot 61). The zero coordinate: not
 	// moving. Otherwise the free cell nearest `to` for a flier
@@ -121,7 +121,7 @@ public:
 	// coming down climbs again (Ascending, back at Height, InAir cleared);
 	// one unloading is told to guard and, when ready, starts its next
 	// mission.
-	void Move_To(CoordStruct to) override;
+	void OPENYR_SYSTEM_CALL Move_To(CoordStruct to) override;
 	// (?) Where the jumpjet would come down at `coord`: the middle of its
 	// cell for a vehicle (CellClass::GetCoords), an infantry spot there for
 	// anything else (MapClass::PickInfantrySublocation); on the floor, plus
@@ -139,7 +139,7 @@ public:
 	// is found a living object takes its own health in damage from
 	// [CombatDamage] C4Warhead (defenses ignored, passengers kept in) and
 	// the destination is cleared.
-	void Stop_Moving() override;
+	void OPENYR_SYSTEM_CALL Stop_Moving() override;
 
 	// (?) The Grounded step of Process (state 0): nothing unless the jumpjet
 	// is moving (slot 4). Then the object's speed goes to 100% (its slot
@@ -258,15 +258,15 @@ public:
 	void Movement_AI();
 	// Slot 19: the linked object's body (PrimaryFacing) looks toward
 	// `facing` at once (FacingClass::SetCurrent).
-	void Do_Turn(DirStruct facing) override;
+	void OPENYR_SYSTEM_CALL Do_Turn(DirStruct facing) override;
 	// Slot 29: Ground for an object that is not in the air (its slot 21)
 	// or at height 0; else Top at JumpjetHeight or above and Air below it.
 	// Over a bridge head the bridge's height (four levels, 0xABC5DC) is
 	// taken off first, unless the object is on the bridge, is falling, or
 	// is lower than that.
-	Layer In_Which_Layer() override;
+	Layer OPENYR_SYSTEM_CALL In_Which_Layer() override;
 	// Slot 32: any state but Grounded and Hovering.
-	bool Is_Moving_Now() override;
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override;
 	// (?) 0x54D0C0: an empty function (a lone `ret`, no caller, between
 	// Process_Crashing and Is_Moving_Now). Named by behavior.
 	static void Empty();
@@ -274,12 +274,12 @@ public:
 	// occupation bit at Head_To_Coord (the object's slot 61) when that is
 	// a set coordinate and the jumpjet is on the ground or has arrived;
 	// DestinationReached is cleared with it. Any other mark does nothing.
-	void Mark_All_Occupation_Bits(MarkType mark) override;
+	void OPENYR_SYSTEM_CALL Mark_All_Occupation_Bits(MarkType mark) override;
 
 	// IPiggyback slot 3: 0x80004003 without `pointer`; 0x80004005 (E_FAIL)
 	// when a locomotor is already underneath; else that locomotor is kept,
 	// with one more reference, answering 0.
-	long Begin_Piggyback(LocomotionClass * pointer) override;
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass * pointer) override;
 	// IPiggyback slot 4: 0x80004003 without `pointer`. The linked object,
 	// when there is one, is let go first: a held or dropped one
 	// (IsAttackedByLocomotor, IsLetGoByLocomotor) loses both flags and,
@@ -288,18 +288,18 @@ public:
 	// are cleared. Then the locomotor underneath is handed over in
 	// `*pointer` (its reference with it) answering 0, or 1 (S_FALSE) when
 	// there is none.
-	long End_Piggyback(LocomotionClass ** pointer) override;
+	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass ** pointer) override;
 	// IPiggyback slot 5: at rest (slot 4), riding on a locomotor, the
 	// byte at +0x91 clear, and the linked object not held or already
 	// dropped (IsAttackedByLocomotor clear or IsLetGoByLocomotor set).
-	bool Is_Ok_To_End() override;
+	bool OPENYR_SYSTEM_CALL Is_Ok_To_End() override;
 	// IPiggyback slot 6: the class id of the locomotor underneath, or this
 	// one's own without one, asked through IPersist; 0x80004003
 	// (E_POINTER) without `classId`, 0x80004005 (E_FAIL) when the object
 	// asked does not answer for IPersist.
-	long Piggyback_CLSID(ClassID * classId) override;
+	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID * classId) override;
 	// IPiggyback slot 7.
-	bool Is_Piggybacking() override;
+	bool OPENYR_SYSTEM_CALL Is_Piggybacking() override;
 
 	// YRpp's names.
 	int TurnRate = 0;                       // +0x1C

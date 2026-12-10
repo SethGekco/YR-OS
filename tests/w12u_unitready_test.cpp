@@ -21,7 +21,7 @@ namespace {
 
 struct Legs : FakeLocomotion
 {
-	bool Is_Moving_Now() override { return Moving; }
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override { return Moving; }
 	bool Moving = false;
 };
 

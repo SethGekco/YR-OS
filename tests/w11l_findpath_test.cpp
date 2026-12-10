@@ -150,7 +150,7 @@ void Prepare(Walker & unit, int x, int y)
 class Arriving : public FakeLocomotion
 {
 public:
-	bool Is_Moving_Here(CoordStruct to) override
+	bool OPENYR_SYSTEM_CALL Is_Moving_Here(CoordStruct to) override
 	{
 		Asked.push_back(to);
 		return Answer;

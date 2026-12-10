@@ -166,8 +166,8 @@ public:
 class Craft : public FakeHover
 {
 public:
-	void Stop_Moving() override { ++Stops; }
-	bool Is_Moving() override { return MovingScripted ? Moving : HoverLocomotionClass::Is_Moving(); }
+	void OPENYR_SYSTEM_CALL Stop_Moving() override { ++Stops; }
+	bool OPENYR_SYSTEM_CALL Is_Moving() override { return MovingScripted ? Moving : HoverLocomotionClass::Is_Moving(); }
 	int Stops = 0;
 	bool MovingScripted = false;
 	bool Moving = false;

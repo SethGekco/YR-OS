@@ -77,7 +77,7 @@ void Revive(T & object)
 
 struct StoppingLocomotor : FakeLocomotion
 {
-	void Stop_Moving() override { ++Stops; }
+	void OPENYR_SYSTEM_CALL Stop_Moving() override { ++Stops; }
 	int Stops = 0;
 };
 

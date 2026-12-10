@@ -105,7 +105,7 @@ struct Bus : FakeUnit
 // A motor whose turns are recorded.
 struct Turner : Motor
 {
-	void Do_Turn(DirStruct facing) override
+	void OPENYR_SYSTEM_CALL Do_Turn(DirStruct facing) override
 	{
 		++Turns;
 		LastTurn = facing.Raw;

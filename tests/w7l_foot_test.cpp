@@ -46,7 +46,7 @@ public:
 class Mover : public FakeLocomotion
 {
 public:
-	bool Is_Moving_Now() override
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override
 	{
 		++Asked;
 		return Moving;

@@ -82,7 +82,7 @@ int RleEntryFor(ShapeSpy::Palette & palette, unsigned flags)
 
 struct Legs : FakeLocomotion
 {
-	int Z_Gradient() override { return 3; }
+	int OPENYR_SYSTEM_CALL Z_Gradient() override { return 3; }
 };
 
 // A vehicle whose look, disguise, warping, Iron Curtain, flashing and

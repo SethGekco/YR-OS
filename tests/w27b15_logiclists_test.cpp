@@ -55,7 +55,7 @@ std::vector<std::string> Log;
 struct LogMotor : FakeLocomotion
 {
 	explicit LogMotor(char const * name) : Name(name) { RefCount = 1 << 20; }
-	bool Process() override
+	bool OPENYR_SYSTEM_CALL Process() override
 	{
 		Log.push_back(Name);
 		if (CutTo >= 0) {

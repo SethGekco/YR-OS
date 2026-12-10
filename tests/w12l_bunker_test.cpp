@@ -127,13 +127,13 @@ struct Car : Vehicle
 // (slot 22).
 struct TrackMotor : Motor
 {
-	void Force_Track(int track, CoordStruct coord) override
+	void OPENYR_SYSTEM_CALL Force_Track(int track, CoordStruct coord) override
 	{
 		++Tracks;
 		LastTrack = track;
 		LastCoord = coord;
 	}
-	bool Power_On() override
+	bool OPENYR_SYSTEM_CALL Power_On() override
 	{
 		++PowerOns;
 		return Motor::Power_On();
