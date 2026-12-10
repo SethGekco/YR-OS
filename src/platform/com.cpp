@@ -23,12 +23,6 @@ std::vector<Registration> & Registrations()
 
 } // namespace
 
-bool Platform_SameId(ClassID const & left, ClassID const & right)
-{
-	return left.Data1 == right.Data1 && left.Data2 == right.Data2 && left.Data3 == right.Data3
-		&& std::memcmp(left.Data4, right.Data4, sizeof left.Data4) == 0;
-}
-
 void Platform_RegisterComClass(ClassID const & classId, Platform_ComCreator creator)
 {
 	for (Registration & entry : Registrations()) {

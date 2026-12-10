@@ -3,6 +3,7 @@
 #include "core/basicstructures.h"
 #include "platform/window.h"
 
+#include <cstring>
 #include <vector>
 
 // Platform shim, not a conversion: stands in for the COM library calls the
@@ -61,8 +62,12 @@ long Platform_CoCreateInstance(ClassID const & classId, void * outer, unsigned c
 // has none, as an in-process server's object like the cipher has none).
 long Platform_OleRun(void * unknown);
 
-// Whether two ids are the same 16 bytes.
-bool Platform_SameId(ClassID const & left, ClassID const & right);
+// Whether two ids are the same 16 bytes: IsEqualGUID, a memcmp of the
+// whole id (in line in the executable, `repe cmpsd` over four words).
+inline bool Platform_SameId(ClassID const & left, ClassID const & right)
+{
+	return std::memcmp(&left, &right, sizeof(ClassID)) == 0;
+}
 
 // The stream the save-game code reads and writes objects through (the
 // platform's IStream, {0000000C-0000-0000-C000-000000000046}). Only the two
