@@ -99,6 +99,15 @@ SYSTEM_IMPORTS = {
 }
 SYSTEM_RE = re.compile(r'\b(%s)\b' % '|'.join(SYSTEM_IMPORTS))
 
+# platform/arraynew.h's stand-ins for VC6's array new and delete: the VC6
+# copy writes the expressions they stand for, and leaves the stand-ins out.
+ARRAY_SHIMS = [
+    (re.compile(r'\bPlatform_NewArray\s*<\s*([^<>()]+?)\s*>\s*\(([^()]*)\)'), r'new \1[\2]'),
+    (re.compile(r'\bPlatform_PlaceArray\s*<\s*([^<>()]+?)\s*>\s*\(([^(),]*),\s*([^()]*)\)'), r'new (\2) \1[\3]'),
+    (re.compile(r'\bPlatform_DeleteArray\s*\(([^(),]*),[^()]*\)'), r'delete[] \1'),
+]
+ARRAY_SHIM_RE = re.compile(r'\bPlatform_(?:New|Place|Delete)Array\b')
+
 # A file's stand-in for a C runtime function (one the native build cannot
 # call, as for the game's 16-bit characters) is marked `// crt NAME` on a
 # line just above its definition: in that file its calls become NAME's and
@@ -221,6 +230,8 @@ class Rewriter:
         s = template_closes(s)
         s = re.sub(r'=\s*\{\s*\}', '= {0}', s)
         s = SYSTEM_RE.sub(lambda mm: SYSTEM_IMPORTS[mm.group(1)], s)
+        for pattern, replacement in ARRAY_SHIMS:
+            s = pattern.sub(replacement, s)
         if self.local_re:
             s = self.local_re.sub(lambda mm: self.local[mm.group(1)], s)
         if self.scoped_re:
@@ -489,6 +500,8 @@ class FileTranslator:
             return
         if u.kind == 'function' and SYSTEM_RE.search(strip_comments(text).split('{')[0]):
             return  # a shim of SYSTEM_IMPORTS: the import is declared instead
+        if u.kind == 'function' and ARRAY_SHIM_RE.search(strip_comments(text).split('{')[0]):
+            return  # an array shim: the VC6 copy has the expression instead
         if u.kind == 'function' and self.crt_re and self.crt_re.search(strip_comments(text).split('{')[0]):
             return  # a stand-in marked `// crt NAME`: the runtime's is called
         try:
