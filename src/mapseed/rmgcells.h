@@ -1,12 +1,13 @@
 #pragma once
 
 #include "core/basicstructures.h"
+// UndoInfoStruct whole, not declared: VC6 builds DynamicVectorClass's
+// virtual members wherever CornerUndo's declaration meets the template.
+#include "runtime/uppervectors.h"
 
 class CellClass;
 class MapClass;
 class MapRegionClass;
-struct UndoInfoStruct; // runtime/uppervectors.h
-template<class T> class DynamicVectorClass; // runtime/vectorclass.h
 
 // The random-map generator's view of the map (wave 17b, middle range): a
 // grid of RMGCellDataStruct records over the map's cells, the map's size as
