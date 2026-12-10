@@ -148,7 +148,8 @@ class Obj:
 def demangled_names(obj_path):
     """Decorated name -> undecorated, from dumpbin /symbols."""
     folder, name = os.path.split(os.path.abspath(obj_path))
-    out = subprocess.run([VC6, 'dumpbin', '/symbols', name], cwd=folder, capture_output=True, text=True).stdout
+    out = subprocess.run([VC6, 'dumpbin', '/symbols', name], cwd=folder, capture_output=True, text=True,
+                         encoding='cp1252', errors='replace').stdout
     names = {}
     for line in out.splitlines():
         m = re.search(r'\| (\S+) \((.*)\)$', line)
@@ -536,7 +537,8 @@ def compile_one(out, rel):
     os.makedirs(os.path.dirname(obj), exist_ok=True)
     win = 'Z:' + os.path.abspath(obj).replace('/', '\\')
     r = subprocess.run([VC6, 'cl'] + OPTIONS + ['/Fo' + win, rel.replace('/', '\\')],
-                       cwd=os.path.join(out, 'src'), capture_output=True, text=True)
+                       cwd=os.path.join(out, 'src'), capture_output=True, text=True,
+                       encoding='cp1252', errors='replace')  # the compiler's code page
     with open(os.path.join(out, 'errors.log'), 'a') as log:
         log.write('== %s\n%s\n' % (rel, r.stdout))
     errors = []
