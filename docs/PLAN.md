@@ -5493,20 +5493,81 @@ What the differences say so far (sources for later waves, not the tool):
   called by WideWstring::Contains) as an unnamed runtime internal.
   src/runtime: 958 matches; bullet, disklaser and radbeam: 85 (from 69).
 
-The same convention holds for every COM method in gamemd (ObjectClass::Load
-0x5F5E80 ends `ret 8`, AbstractClass::QueryInterface 0x410260 `ret 0xC`):
-IUnknown and IPersistStream on AbstractClass and every override (about 700
-marked bodies), ILocomotion and IPiggyback, HouseClass's IHouse, the
-connection points, CStreamClass, the swizzle manager. On 32-bit Windows GCC
-rejects an override whose convention differs from its base's ("conflicting
-type attributes"), so a hierarchy changes in one commit, test stand-ins
-included; a definition outside the class takes the declaration's
-convention, so only the declarations change. Natively nothing changes.
+- The COM convention (2026-12-10): every COM method is `__stdcall` in
+  gamemd (ObjectClass::Load 0x5F5E80 ends `ret 8`, AbstractClass::
+  QueryInterface 0x410260 `ret 0xC`), so every one is declared with
+  OPENYR_SYSTEM_CALL: IUnknown and IPersistStream on AbstractClass and
+  every override (Fetch_ID, What_Am_I, Create_ID, Internal_Load and
+  Internal_Save too), ILocomotion and IPiggyback in every locomotor, the
+  connection point interfaces, IStream and the storage interfaces with
+  CStreamClass, the swizzle manager, HouseClass's IHouse and IAIHouse,
+  AircraftClass's IFlyControl, the WOL browser and its event sink,
+  ITypeLib and the IUnknowns the exit code releases, MapClass's IUnknown
+  (the IGameMap face calls it) and BaseClass's Load and Save. On 32-bit
+  Windows GCC rejects an override whose convention differs from its
+  base's ("conflicting type attributes", at the override), so a hierarchy
+  changes in one commit, test stand-ins included; a definition outside
+  the class takes its declaration's convention. Natively nothing changes.
+  Seven commits by hierarchy (c32500f to 1e054b5) and a63dfc0; both test
+  suites pass (1,849 native, 1,845 win32). The evidence was abi.py's
+  (ECX never read, `ret` 4 x (arguments + 1)); its false positives are a
+  `double` counted as one word (CRCEngine::operator()(double), RMG's
+  CutCost, BandKey and InLayoutRect, PlaceTreePatch) and a by-value
+  return's hidden pointer (the WDT options' Text). Left: the DirectX
+  stand-ins (platform/d3d.h, ddraw.h, ddrawpalette.h, dsound.h) put the
+  destructor first and leave slots out, and com.h's IStream declares only
+  Read and Write (Read at +0x00, not +0x0C), so their callers need the
+  system's slot layout first; INoticeSink is thiscall in gamemd (left
+  alone); FootClass::Jumpjet_LocationClear may be `__stdcall`; for
+  IsCellMapped, Read3Floats and IPXManagerClass::Idle (all "(?)") the
+  `ret` takes one word more than our signatures, so the signatures are
+  to check. Of the 1,062 functions with the evidence, 173 compile with
+  an address in the whole-tree run: 49 match, 123 differ in their
+  bodies. The common one is Load: gamemd builds the loading constructor
+  in place (`new (this) T(NoInit)`, null-checked) and inlines it, four
+  vtable pointers stored; ours calls ConstructNoInit. And AbstractClass
+  has one vtable pointer here where gamemd's has four (+0x00 .. +0x0C:
+  the main one, IRTTITypeInfo and two more; "one object stands for both
+  pointers", Pack_Image keeps the saves exact), so in the VC6 copy every
+  field of an AbstractClass descendant sits 0x10 lower than gamemd's
+  (AITriggerTypeClass::Load swizzles +0xC8 where gamemd does +0xD8):
+  the largest single cause of DIFFER left in the game classes.
 
-Next: translate the remaining folders (the whole tree is 1,077 sources,
-about an hour at four jobs, after 01:00; build-vc6-night queues it), the
-COM convention above (one hierarchy per commit, checked with the win32
-compiler), then the element types above and the next most common shapes.
+The whole tree (2026-12-10): 1,077 sources; 1,010 compile in VC6 (twelve
+rounds, six minutes at four jobs), 3,315 of gamemd's functions match, 4,291
+differ, 192 unresolved. The first whole-tree runs had stopped early, for
+reasons the subset runs never met: the compiler's output is not UTF-8
+(bytematch reads it as cp1252, c17b82c); `near` and `far` are keywords to
+VC6 (the translator renames them, f4e1765); and the retry rounds dropped
+units of shared headers for errors not theirs, which removed VectorClass
+and DynamicVectorClass themselves and failed every file using a vector.
+Two rules now: an error VC6 met while instantiating a template (the
+"while compiling class-template member function" note under it) drops
+nothing, since the type argument is at fault and the note's location is
+often nowhere near the use (c823738); and only the file of a unit's first
+error and the source itself lose units in a round, since once VC6 has
+lost its way in one header every header after it reports errors (80a905f;
+runtime/pending.h's variadic templates had taken out audiolist.h, the
+vector header and more). VC6 also instantiates every virtual member of a
+class template where the class is instantiated, even at an extern
+declaration, so an element type must be complete there and have what
+operator== uses (`!=`): rmgcells.h includes UndoInfoStruct whole
+(dbd85f0), uppervectors.cpp CellStruct's operators, and the translator
+writes the `!=` of a friend `==` too. Scoped enums over int stay enums in
+the VC6 copy (a namespace of enumerators and a typedef; VC6 takes an
+opaque `enum type;`), so overloads that differ in one stay apart
+(fbc2520). Left of the 67 failing sources: EventClass (38 files: its data
+union holds structs with a CellStruct, which has constructors, and a
+C++98 union member may not; the original must have kept a cell type
+without one there), the WDT vectors of rc_ptr (18: the class is
+instantiated before wdt.h declares its operator== specializations, and
+rc_ptr has no `!=`), and single files (platform code, std::conditional_t,
+file-local helpers the translator leaves out, such as aircraftmove.cpp's
+CellOf with its `CellStruct{x, y}`).
+
+Next: the AbstractClass layout in the VC6 copy (the three interface
+pointers), the Load shape, EventClass's union, then the next most common
+first differences of the whole-tree report.
 
 ## Decisions of wave 33 (2026-12-07)
 
