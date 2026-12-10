@@ -532,8 +532,13 @@ class FileTranslator:
             params = cxxscan.mask(s)[paren + 1:].split(')')[0].strip() if parts else ''
             special = parts and (parts[-1].startswith('~') or (len(parts) >= 1 and klass is not None and parts[-1] == klass)
                                  or (len(parts) >= 2 and parts[-1] == parts[-2]))
-            if parts and parts[-1] == 'operator' or (special and params not in ('', 'void') and not parts[-1].startswith('~')):
-                return  # a defaulted copy: VC6's implicit one is the same
+            if (parts and parts[-1] == 'operator' or re.search(r'\boperator\s*=\s*\(', cxxscan.mask(s))
+                    or (special and params not in ('', 'void') and not parts[-1].startswith('~'))):
+                # A defaulted copy or assignment: VC6's implicit one is the
+                # same (declarator() finds no name in an operator's
+                # declaration, so `operator=` is looked for itself; an empty
+                # body in its place would assign nothing).
+                return
             if special and parts[-1].startswith('~') and not re.search(r'\bvirtual\b', s):
                 return  # a trivial destructor stays trivial
             s = re.sub(r'=\s*default\s*;\s*$', '{}', s)
