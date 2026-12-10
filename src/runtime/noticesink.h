@@ -11,8 +11,9 @@
 //
 // YRpp declares the slot __stdcall with one argument; the executable calls
 // it as a __thiscall with two (the callee returns 8 bytes) and the answer
-// is a bool. The slot's name is YRpp's; the parameters are named by
-// behavior.
+// is a bool. Named by behavior. Every game object has one too: it is
+// AbstractClass's base at +0x08 (abstract/abstractclass.h), and Aircraft,
+// Unit and Infantry answer codes 0x117B and 0x117C through it.
 class INoticeSink
 {
 public:
@@ -24,7 +25,7 @@ public:
 	};
 
 	// Slot 0: whether the notice was taken (the base answers false).
-	virtual bool INoticeSink_Unknown(int notice, int param)
+	virtual bool Receive_Notice(int notice, int param)
 	{
 		(void)notice;
 		(void)param;
@@ -33,4 +34,17 @@ public:
 
 protected:
 	~INoticeSink() = default;
+};
+
+// The other notice interface (.?AVINoticeSource@@, vtable 0x7E1FB4, its
+// one slot the shared stub 0x4C9150): every game object has one, its base
+// at +0x0C (AbstractClass's slot is a thiscall with one argument that does
+// nothing). Named after the interface (YRpp's name).
+class INoticeSource
+{
+public:
+	virtual void INoticeSource_Unknown(int value) = 0;
+
+protected:
+	~INoticeSource() = default;
 };

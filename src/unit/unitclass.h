@@ -534,7 +534,7 @@ public:
 	bool SetOwningHouse(HouseClass * house, bool announce) override;
 
 	// (?) The one slot of the interface at +0x08 (a thiscall on the
-	// interface pointer, ret 8; ObjectClass::Receive_Notice). Code 0x117B
+	// interface pointer, ret 8; INoticeSink::Receive_Notice). Code 0x117B
 	// for a BalloonHover or JumpJet type (+0xD6A, +0xD94) while the vehicle
 	// has a radio link: the first link is told NotifyUnloaded (slot 157);
 	// then the vehicle heads for its ArchiveTarget (slot 288, true) when it

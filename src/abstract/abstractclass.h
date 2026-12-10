@@ -1,6 +1,7 @@
 #pragma once
 
 #include "platform/systemcall.h"
+#include "runtime/noticesink.h"
 #include "runtime/structures.h"
 
 class CRCEngine;
@@ -101,13 +102,56 @@ enum class AbstractFlag : unsigned char
 	Foot = 0x4,
 };
 
+// The COM interfaces a game object has, as the executable's RTTI names
+// them (AbstractClass's class hierarchy: IPersistStream, IPersist and
+// IUnknown at +0x00, IRTTITypeInfo and IUnknown at +0x04, INoticeSink at
+// +0x08, INoticeSource at +0x0C; the last two in runtime/noticesink.h).
+// Every slot here is __stdcall, `this` on the stack (OPENYR_SYSTEM_CALL),
+// and pure: the executable's abstract classes hold the shared return-zero
+// stub 0x4C9150 there. The first three are in a namespace of their own, so
+// that a file can have the system's as well (the binary COM test does);
+// no symbol the byte match reads names them.
+namespace COM {
+
+struct IUnknown
+{
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                       // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                      // +0x08
+};
+
+struct IPersist : public IUnknown
+{
+	virtual long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const = 0; // +0x0C
+};
+
+struct IPersistStream : public IPersist
+{
+	virtual long OPENYR_SYSTEM_CALL IsDirty() const = 0;                             // +0x10
+	virtual long OPENYR_SYSTEM_CALL Load(IStream * stream) = 0;                      // +0x14
+	virtual long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) = 0;      // +0x18
+	virtual long OPENYR_SYSTEM_CALL GetSizeMax(unsigned long long * size) const = 0; // +0x1C
+};
+
+} // namespace COM
+
+// {170DAC82-12E4-11D2-8175-006008055BB5} (0x7E9AE0): an object's kind and
+// its id. YRpp's slot names.
+struct IRTTITypeInfo : public COM::IUnknown
+{
+	virtual AbstractType OPENYR_SYSTEM_CALL What_Am_I() const = 0; // +0x0C
+	virtual int OPENYR_SYSTEM_CALL Fetch_ID() const = 0;           // +0x10
+	virtual void OPENYR_SYSTEM_CALL Create_ID() = 0;               // +0x14
+};
+
 // The root of the game object hierarchy, 0x24 bytes in the executable: the
-// main vtable at +0x00, three COM interface vtables (IRTTITypeInfo at +0x04,
-// then +0x08, +0x0C), then the fields the constructor at 0x410170 sets. The
-// main vtable has 24 slots (0x7E1F50). The slots declared here are the ones converted code calls; a
-// slot whose function has no pseudocode (vtable-only) is written from its
-// disassembly without a marker.
-class AbstractClass
+// main vtable at +0x00 (IPersistStream's slots, then AbstractClass's own:
+// 24 in all, 0x7E1F50), the three other interfaces' vtables at +0x04,
+// +0x08 and +0x0C (bases here, so the layout is the executable's), then
+// the fields the constructor at 0x410170 sets. The slots declared here are
+// the ones converted code calls; a slot whose function has no pseudocode
+// (vtable-only) is written from its disassembly without a marker.
+class AbstractClass : public COM::IPersistStream, public IRTTITypeInfo, public INoticeSink, public INoticeSource
 {
 public:
 	// Tag for the constructor that sets nothing but the vtables (YRpp's
@@ -123,29 +167,31 @@ public:
 	// Slots 0 to 7 are the COM interface's (IUnknown, IPersist,
 	// IPersistStream): __stdcall in the executable, `this` on the stack and
 	// the arguments popped by the callee (OPENYR_SYSTEM_CALL), as are
-	// Fetch_ID and What_Am_I and the non-virtual Create_ID, Internal_Load
-	// and Internal_Save below. Every override is declared the same way.
+	// IRTTITypeInfo's Fetch_ID, What_Am_I and Create_ID and the non-virtual
+	// Internal_Load and Internal_Save below. Every override is declared the
+	// same way. QueryInterface, AddRef and Release fill both IUnknowns' slots
+	// (the compiler's thunks move `this` back from +0x04).
 	//
 	// Slot 0 (+0x00), IUnknown: 0x80004003 (E_POINTER) without `out`;
 	// `*out` is cleared, then set to the object for IUnknown,
-	// IPersistStream, IPersist or IRTTITypeInfo (the interface at +0x04;
-	// one object stands for both pointers here), with one more reference
-	// (through the AddRef slot), answering 0; any other id answers
-	// 0x80004002 (E_NOINTERFACE) and leaves `*out` null. HouseClass,
-	// HouseTypeClass and AircraftClass have their own bodies.
-	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out);
+	// IPersistStream or IPersist and to the interface at +0x04 for
+	// IRTTITypeInfo, with one more reference (through the AddRef slot),
+	// answering 0; any other id answers 0x80004002 (E_NOINTERFACE) and
+	// leaves `*out` null. HouseClass, HouseTypeClass and AircraftClass have
+	// their own bodies.
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) override;
 
 	// Slots 1 and 2 (+0x04, +0x08), IUnknown: game objects are not reference
 	// counted through COM; both answer 1 and change nothing. (BulletClass
 	// counts, HouseClass repeats the 1.) The second address of each is its
 	// entry through the interface at +0x04 (`this` moved back four bytes,
-	// then a jump); one object stands for both pointers here.
+	// then a jump: the compiler's thunk here).
 	// gamemd 0x410300 AbstractClass::AddRef()
 	// gamemd 0x4105F0 AbstractClass::AddRef()
-	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 1; }
 	// gamemd 0x410310 AbstractClass::Release()
 	// gamemd 0x410600 AbstractClass::Release()
-	virtual unsigned long OPENYR_SYSTEM_CALL Release() { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return 1; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
@@ -153,7 +199,7 @@ public:
 	// shared return-zero stub 0x4C9150 here, which nothing can call (it
 	// does not pop the argument): answering 0 and leaving `id` alone is its
 	// effect.
-	virtual long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override
 	{
 		(void)id;
 		return 0;
@@ -162,7 +208,7 @@ public:
 	// Slot 4 (+0x10), IPersistStream: 0 (S_OK) when the object changed
 	// since it was saved, 1 (S_FALSE) when not.
 	// gamemd 0x410450 AbstractClass::IsDirty() const
-	virtual long OPENYR_SYSTEM_CALL IsDirty() const { return Dirty ? 0 : 1; }
+	long OPENYR_SYSTEM_CALL IsDirty() const override { return Dirty ? 0 : 1; }
 
 	// Slots 5 and 6 (+0x14, +0x18), IPersistStream: reads the object from
 	// a saved game / writes it to one. AbstractClass's own vtable, like
@@ -170,12 +216,12 @@ public:
 	// return-zero stub 0x4C9150 in both; answering 0 is its effect.
 	// Each class whose own Load / Save the executable has overrides them
 	// (all converted; about a hundred classes); the others answer this.
-	virtual long OPENYR_SYSTEM_CALL Load(IStream * stream)
+	long OPENYR_SYSTEM_CALL Load(IStream * stream) override
 	{
 		(void)stream;
 		return 0;
 	}
-	virtual long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty)
+	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override
 	{
 		(void)stream;
 		(void)clearDirty;
@@ -187,7 +233,7 @@ public:
 	// wraps as a 32-bit integer; the high half is always 0). 0x80004003
 	// (E_POINTER) for null.
 	// gamemd 0x4103E0 AbstractClass::GetSizeMax(ULARGE_INTEGER *) const
-	virtual long OPENYR_SYSTEM_CALL GetSizeMax(unsigned long long * size) const
+	long OPENYR_SYSTEM_CALL GetSizeMax(unsigned long long * size) const override
 	{
 		if (size == nullptr) {
 			return static_cast<long>(0x80004003u);
@@ -225,24 +271,33 @@ public:
 	// gamemd 0x410490 AbstractClass::GetOwningHouseIndex() const
 	virtual int GetOwningHouseIndex() const { return -1; }
 
-	// The id that saving and targeting use. In the executable this is slot 4
-	// (+0x10) of the IRTTITypeInfo interface vtable at +0x04, a __stdcall
-	// that receives the interface pointer; here a virtual of the main
-	// vtable with the same convention.
-	virtual int OPENYR_SYSTEM_CALL Fetch_ID() const;
+	// IRTTITypeInfo's slot 4 (+0x10), the interface at +0x04: the id that
+	// saving and targeting use. A __stdcall that receives the interface
+	// pointer.
+	int OPENYR_SYSTEM_CALL Fetch_ID() const override;
 
-	// Slot 3 (+0x0C) of the same interface vtable (YRpp What_Am_I), a
-	// __stdcall that receives the interface pointer: the object's kind
-	// through the main vtable (WhatAmI, slot 11). CellClass answers its kind
-	// itself. A virtual of the main vtable here, like Fetch_ID.
+	// IRTTITypeInfo's slot 3 (+0x0C), a __stdcall that receives the
+	// interface pointer: the object's kind through the main vtable
+	// (WhatAmI, slot 11). CellClass answers its kind itself.
 	// gamemd 0x410210 AbstractClass::What_Am_I() const
-	virtual AbstractType OPENYR_SYSTEM_CALL What_Am_I() const { return WhatAmI(); }
+	AbstractType OPENYR_SYSTEM_CALL What_Am_I() const override { return WhatAmI(); }
 
-	// Slot 5 (+0x14) of the same interface vtable: gives the object a new
-	// id, the scenario's next number (0 while there is no scenario). Every
-	// class's interface vtable holds this one function, so it is a
-	// non-virtual method here (still __stdcall).
-	void OPENYR_SYSTEM_CALL Create_ID();
+	// IRTTITypeInfo's slot 5 (+0x14): gives the object a new id, the
+	// scenario's next number (0 while there is no scenario). Every class's
+	// interface vtable holds this one function.
+	void OPENYR_SYSTEM_CALL Create_ID() override;
+
+	// INoticeSink's slot (the interface at +0x08, vtable 0x7E1F2C), a
+	// thiscall on that interface pointer: AbstractClass's entry is `xor al,
+	// al`: false, nothing done. AircraftClass, UnitClass and InfantryClass
+	// have their own.
+	bool Receive_Notice(int code, int value) override;
+
+	// INoticeSource's slot (the interface at +0x0C, vtable 0x7E1F24), a
+	// thiscall on that interface pointer with one argument (ret 4): nothing.
+	// Every class's vtable there holds this one. Nothing is known to call
+	// it.
+	void INoticeSource_Unknown(int value) override;
 
 	// Slot 15 (+0x3C): the house that owns the object. AbstractClass's own
 	// entry is `xor eax, eax; ret`: no house. TechnoClass answers its Owner.

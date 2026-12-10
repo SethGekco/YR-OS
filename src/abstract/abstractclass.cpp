@@ -64,8 +64,7 @@ long OPENYR_SYSTEM_CALL AbstractClass::QueryInterface(ClassID const & interfaceI
 	}
 	*out = nullptr;
 	// All four are compared, in this order, each as four dwords; the first
-	// three answer the object, the fourth the interface at +0x04 (the same
-	// object here).
+	// three answer the object, the fourth the interface at +0x04.
 	if (Platform_SameId(interfaceId, IUnknownId)) {
 		*out = this;
 	}
@@ -76,13 +75,27 @@ long OPENYR_SYSTEM_CALL AbstractClass::QueryInterface(ClassID const & interfaceI
 		*out = this;
 	}
 	if (Platform_SameId(interfaceId, IRTTITypeInfoId)) {
-		*out = this;
+		*out = static_cast<IRTTITypeInfo *>(this);
 	}
 	if (*out == nullptr) {
 		return static_cast<long>(0x80004002u); // E_NOINTERFACE
 	}
 	AddRef(); // slot 1, through the vtable
 	return 0; // S_OK
+}
+
+// gamemd 0x410580 AbstractClass::Receive_Notice(int, int)
+bool AbstractClass::Receive_Notice(int code, int value)
+{
+	(void)code;
+	(void)value;
+	return false;
+}
+
+// gamemd 0x410590 AbstractClass::INoticeSource_Unknown(int)
+void AbstractClass::INoticeSource_Unknown(int value)
+{
+	(void)value;
 }
 
 // gamemd 0x410220 AbstractClass::Fetch_ID() const

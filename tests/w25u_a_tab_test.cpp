@@ -228,15 +228,15 @@ void TestLastMouseAndNotices()
 	ShapeButtonClass::ButtonSlots[1] = 4;
 	ShapeButtonClass & button = ShapeButtonClass::Buttons[4];
 	button.IsOn = false;
-	Check("notice: planning started, taken", tab.INoticeSink_Unknown(INoticeSink::PlanningModeStarted, 0));
+	Check("notice: planning started, taken", tab.Receive_Notice(INoticeSink::PlanningModeStarted, 0));
 	Check("notice: the button turned on", button.IsOn);
-	Check("notice: started again, still on", tab.INoticeSink_Unknown(INoticeSink::PlanningModeStarted, 9) && button.IsOn);
-	Check("notice: planning ended, taken, off", tab.INoticeSink_Unknown(INoticeSink::PlanningModeEnded, 0) && !button.IsOn);
-	Check("notice: ended again, still off", tab.INoticeSink_Unknown(INoticeSink::PlanningModeEnded, 0) && !button.IsOn);
-	Check("notice: another notice, not taken", !tab.INoticeSink_Unknown(0x11C9, 0) && !button.IsOn);
+	Check("notice: started again, still on", tab.Receive_Notice(INoticeSink::PlanningModeStarted, 9) && button.IsOn);
+	Check("notice: planning ended, taken, off", tab.Receive_Notice(INoticeSink::PlanningModeEnded, 0) && !button.IsOn);
+	Check("notice: ended again, still off", tab.Receive_Notice(INoticeSink::PlanningModeEnded, 0) && !button.IsOn);
+	Check("notice: another notice, not taken", !tab.Receive_Notice(0x11C9, 0) && !button.IsOn);
 	// No button for the index (a slot out of range): still taken.
 	ShapeButtonClass::ButtonSlots[1] = 30;
-	Check("notice: no button, taken", tab.INoticeSink_Unknown(INoticeSink::PlanningModeStarted, 0));
+	Check("notice: no button, taken", tab.Receive_Notice(INoticeSink::PlanningModeStarted, 0));
 	ShapeButtonClass::ButtonSlots[1] = savedSlot;
 	TabClass::PlanningModeIndex = savedIndex;
 }

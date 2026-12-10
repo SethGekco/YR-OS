@@ -199,8 +199,10 @@ void TestAbstractQuery()
 		out = stale;
 		object.Refs = 0;
 		Check("abstract: a known interface answers S_OK", base.QueryInterface(*id, &out) == Ok);
-		Check("abstract: the object, with one more reference", out == static_cast<AbstractClass *>(&object)
-			&& object.Refs == 1);
+		// IRTTITypeInfo is the interface at +0x04, the others the object.
+		void * const expected = id == &IRTTITypeInfoId ? static_cast<void *>(static_cast<IRTTITypeInfo *>(&object))
+			: static_cast<void *>(static_cast<AbstractClass *>(&object));
+		Check("abstract: the object, with one more reference", out == expected && object.Refs == 1);
 	}
 	for (ClassID const * const id : {&IHouseId, &IFlyControlId, &NobodysId}) {
 		out = stale;
@@ -222,8 +224,10 @@ void TestHouseTypeQuery()
 	for (ClassID const * const id : {&IUnknownId, &IPersistId, &IPersistStreamId, &IRTTITypeInfoId}) {
 		out = &failures;
 		country.Refs = 0;
-		Check("house type: a known interface", base.QueryInterface(*id, &out) == Ok
-			&& out == static_cast<AbstractClass *>(&country) && country.Refs == 1);
+		void * const expected = id == &IRTTITypeInfoId ? static_cast<void *>(static_cast<IRTTITypeInfo *>(&country))
+			: static_cast<void *>(static_cast<AbstractClass *>(&country));
+		Check("house type: a known interface", base.QueryInterface(*id, &out) == Ok && out == expected
+			&& country.Refs == 1);
 	}
 	out = &failures;
 	country.Refs = 0;
@@ -271,8 +275,10 @@ void TestAircraftQuery()
 	for (ClassID const * const id : {&IUnknownId, &IPersistStreamId, &IPersistId, &IRTTITypeInfoId}) {
 		out = &failures;
 		plane.Refs = 0;
-		Check("aircraft: the base's interfaces", base.QueryInterface(*id, &out) == Ok
-			&& out == static_cast<AbstractClass *>(&plane) && plane.Refs == 1);
+		void * const expected = id == &IRTTITypeInfoId ? static_cast<void *>(static_cast<IRTTITypeInfo *>(&plane))
+			: static_cast<void *>(static_cast<AbstractClass *>(&plane));
+		Check("aircraft: the base's interfaces", base.QueryInterface(*id, &out) == Ok && out == expected
+			&& plane.Refs == 1);
 	}
 	// Its own interface.
 	out = &failures;

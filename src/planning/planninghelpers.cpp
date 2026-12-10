@@ -740,7 +740,7 @@ void Start_Mode()
 	PlanningNodeClass::PlanningModeActive = true;
 	VocClass::PlayGlobal(RulesClass::Instance->StartPlanningModeSound, 0x2000, 1.0f, nullptr); // 0x8871E0 +0x1D4; 0x750920
 	if (unknown_AC4B80 != nullptr) { // 0xAC4B80
-		unknown_AC4B80->INoticeSink_Unknown(INoticeSink::PlanningModeStarted, 0); // slot 0, its answer dropped
+		unknown_AC4B80->Receive_Notice(INoticeSink::PlanningModeStarted, 0); // slot 0, its answer dropped
 	}
 }
 
@@ -758,7 +758,7 @@ void End_Mode()
 	PlanningNodeClass::PlanningModeActive = false;
 	VocClass::PlayGlobal(RulesClass::Instance->EndPlanningModeSound, 0x2000, 1.0f, nullptr); // +0x1E0; 0x750920
 	if (unknown_AC4B80 != nullptr) {
-		unknown_AC4B80->INoticeSink_Unknown(INoticeSink::PlanningModeEnded, 0); // slot 0, its answer dropped
+		unknown_AC4B80->Receive_Notice(INoticeSink::PlanningModeEnded, 0); // slot 0, its answer dropped
 	}
 }
 

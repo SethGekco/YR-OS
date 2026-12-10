@@ -319,7 +319,8 @@ void TestCountryInterfaces()
 	out = nullptr;
 	Check("QueryInterface: IPersistStream", country.QueryInterface(stream, &out) == 0 && out == &country && country.Refs == 3);
 	out = nullptr;
-	Check("QueryInterface: IRTTITypeInfo", country.QueryInterface(rtti, &out) == 0 && out == &country && country.Refs == 4);
+	Check("QueryInterface: IRTTITypeInfo, the interface at +0x04", country.QueryInterface(rtti, &out) == 0
+		&& out == static_cast<IRTTITypeInfo *>(&country) && country.Refs == 4);
 	out = &country;
 	Check("QueryInterface: an interface it does not have", country.QueryInterface(locomotion, &out) == static_cast<long>(0x80004002u)
 		&& out == nullptr && country.Refs == 4);

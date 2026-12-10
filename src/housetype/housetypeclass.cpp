@@ -150,8 +150,7 @@ long OPENYR_SYSTEM_CALL HouseTypeClass::QueryInterface(ClassID const & interface
 	}
 	*out = nullptr;
 	// All four are compared, in this order, each as four dwords; the first
-	// three answer the object, the fourth the interface at +0x04 (the same
-	// object here).
+	// three answer the object, the fourth the interface at +0x04.
 	if (Platform_SameId(interfaceId, IUnknownId)) {
 		*out = this;
 	}
@@ -162,7 +161,7 @@ long OPENYR_SYSTEM_CALL HouseTypeClass::QueryInterface(ClassID const & interface
 		*out = this;
 	}
 	if (Platform_SameId(interfaceId, IRTTITypeInfoId)) {
-		*out = this;
+		*out = static_cast<IRTTITypeInfo *>(this);
 	}
 	if (*out == nullptr) {
 		return static_cast<long>(0x80004002u); // E_NOINTERFACE

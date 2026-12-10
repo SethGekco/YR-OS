@@ -118,7 +118,7 @@ struct Lines
 // The notice sink: records each notice, takes it.
 struct Sink : INoticeSink
 {
-	bool INoticeSink_Unknown(int notice, int param) override
+	bool Receive_Notice(int notice, int param) override
 	{
 		Told.emplace_back(notice, param);
 		return true;

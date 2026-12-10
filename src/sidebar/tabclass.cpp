@@ -73,10 +73,10 @@ TabClass::~TabClass()
 	// members' and bases' own (empty) destructors run after this body.
 }
 
-// gamemd 0x6D1770 TabClass::INoticeSink_Unknown(int, int)
+// gamemd 0x6D1770 TabClass::Receive_Notice(int, int)
 // INoticeSink slot 0 of the map object (the vtables 0x7EDFAC, 0x7E195C and
 // 0x7F108C name it).
-bool TabClass::INoticeSink_Unknown(int notice, int param)
+bool TabClass::Receive_Notice(int notice, int param)
 {
 	(void)param; // the second word, not read
 	if (notice == PlanningModeStarted) {

@@ -675,7 +675,7 @@ public:
 	bool Limbo() override { return FootClass::Limbo(); }
 
 	// (?) The one slot of the interface at +0x08 (vtable 0x7E2280, a
-	// thiscall on the interface pointer, ret 8; ObjectClass::Receive_Notice).
+	// thiscall on the interface pointer, ret 8; INoticeSink::Receive_Notice).
 	// Neither argument is read. Unless a magnetron holds the aircraft
 	// (IsAttackedByLocomotor, +0x6AD), false and nothing done. Otherwise
 	// it crashes: the damage is its health (CurrentStrengthDamage, Rules

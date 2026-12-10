@@ -1066,7 +1066,7 @@ public:
 	// it is turned off (TurnOff) when it is on; either way true. False for
 	// any other notice. `param` is not read. A ledger function since wave
 	// 25b (the vtables 0x7E195C and 0x7F108C name it too).
-	bool INoticeSink_Unknown(int notice, int param) override;
+	bool Receive_Notice(int notice, int param) override;
 
 	// Slot 5 (+0x14) as TabClass and ScrollClass have it (0x6D0260): a jump
 	// to SidebarClass::One_Time.
