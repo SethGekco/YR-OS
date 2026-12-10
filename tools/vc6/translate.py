@@ -876,6 +876,8 @@ def ne_companion(head, klass, file_text):
     trailer = ' const' if re.match(r'^\s*const\b', m[close + 1:]) else ''
     if klass is not None and len(params) == 1:
         return '%soperator!=(%s)%s { return !(*this == %s); }\n' % (prefix, params[0], trailer, names[0])
+    if klass is not None and len(params) == 2 and re.search(r'\bfriend\b', prefix):
+        return '%soperator!=(%s, %s) { return !(%s == %s); }\n' % (prefix, params[0], params[1], names[0], names[1])
     if klass is None and len(params) == 2:
         if not re.search(r'\binline\b', prefix):
             prefix = re.sub(r'^(\s*(?:template\s*<[^>]*>\s*)?)', r'\1inline ', prefix)
