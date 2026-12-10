@@ -14,8 +14,9 @@ reason is recorded. OUT/index.tsv lists every definition with its
 marker's address (address, scope, head, the marker's label, file),
 OUT/globals.tsv every variable declared with the executable's address
 after it (`// 0xADDR`), OUT/lines.tsv where each unit's output starts.
-Enum classes become their integer type and a struct of the enumerators
-(E::X is written E_::X); `new (std::nothrow)` and GameNew<T>(...) plain
+Enum classes over int become enums whose enumerators are a namespace's
+(E::X is written E_::X), others their integer type and a struct of the
+enumerators; `new (std::nothrow)` and GameNew<T>(...) plain
 `new`, which in VC6 answers null as the game's does.
 
 The drops file (one `path<TAB>line` per line, kept between runs: the
@@ -393,8 +394,19 @@ def _statement(m, i):
 
 # --- declarations -----------------------------------------------------------
 
-def translate_enum(text, rw):
-    """An enum unit."""
+# A scoped enum over int is an enum in the VC6 copy too (VC6's enums are
+# int), a type of its own, so overloads that differ in it stay apart (as
+# EventClass's constructors with an AbstractType or an int do). Its
+# enumerators are a namespace's (a class's when it is a member) and the
+# name a typedef: E::X is written E_::X, and `enum class E : int;` becomes
+# the namespace's opaque enum (VC6 takes one) and the typedef. Over other
+# types it stays that integer type: VC6 has no enums of another size, and
+# an unsigned one would compare as signed.
+SIGNED_INT = {'int', 'signed', 'signed int', 'int32_t', 'std::int32_t'}
+
+
+def translate_enum(text, rw, member=False):
+    """An enum unit (`member`: in a class)."""
     t = strip_comments(text)
     e = re.match(r'^\s*(typedef\s+)?enum\s+(class\s+|struct\s+)?(\w+)?\s*(?::\s*([\w\s:]+?))?\s*\{(.*)\}\s*(\w*)\s*;\s*$',
                  t, re.S)
@@ -403,6 +415,9 @@ def translate_enum(text, rw):
     scoped, name, base, body = bool(e.group(2)), e.group(3), (e.group(4) or '').strip(), e.group(5)
     body = rw.code(body)
     base_t = rw.code(base) if base else 'int'
+    if scoped and (not base or base in SIGNED_INT):
+        scope = 'struct %s_ { enum type {%s}; };' if member else 'namespace %s_ { enum type {%s}; }'
+        return (scope + '\ntypedef %s_::type %s;\n') % (name, body, name, name)
     if scoped:
         # the type is its integer type (an opaque declaration says the
         # same), the enumerators a struct's: E::X is written E_::X
@@ -418,6 +433,8 @@ def translate_opaque_enum(text, rw):
     if not e:
         return None
     base = rw.code(e.group(3).strip()) if e.group(3) else 'int'
+    if e.group(1) and (not e.group(3) or e.group(3).strip() in SIGNED_INT):
+        return 'namespace %s_ { enum type; }\ntypedef %s_::type %s;\n' % ((e.group(2),) * 3)
     if e.group(1) or e.group(3):
         return 'typedef %s %s;\n' % (base, e.group(2))
     return ''
@@ -509,7 +526,7 @@ class FileTranslator:
             return  # a stand-in marked `// crt NAME`: the runtime's is called
         try:
             if u.kind == 'enum':
-                self.emit(translate_enum(text, self.rw), u)
+                self.emit(translate_enum(text, self.rw, member=klass is not None), u)
             elif u.kind == 'class':
                 self.klass(u, names, klass)
             elif u.kind == 'function':
