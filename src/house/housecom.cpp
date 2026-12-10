@@ -20,14 +20,14 @@
 
 // gamemd 0x4F6E60 HouseClass::ID_Number() const
 // gamemd 0x510AB0 HouseClass::ID_Number() const (the IPublicHouse thunk: the stacked pointer less 4, then 0x4F6E60)
-long HouseClass::ID_Number() const
+long OPENYR_SYSTEM_CALL HouseClass::ID_Number() const
 {
 	return ArrayIndex; // +0x30 (+0x0C from the interface)
 }
 
 // gamemd 0x4F6950 HouseClass::Name() const
 // gamemd 0x510AC0 HouseClass::Name() const (the IPublicHouse thunk into 0x4F6950)
-WideChar * HouseClass::Name() const
+WideChar * OPENYR_SYSTEM_CALL HouseClass::Name() const
 {
 	// MultiByteToWideChar (0x7E11C4) with MB_PRECOMPOSED into 32 units on
 	// the stack, then SysAllocString (0x7E1368). A name of 32 bytes or
@@ -46,7 +46,7 @@ WideChar * HouseClass::Name() const
 }
 
 // gamemd 0x4F6930 HouseClass::Get_Application() const
-ApplicationClass * HouseClass::Get_Application() const
+ApplicationClass * OPENYR_SYSTEM_CALL HouseClass::Get_Application() const
 {
 	void * application; // uninitialized: written by the QueryInterface
 	Game::Application.ApplicationClass::QueryInterface(ApplicationClass::IID_IApplication, &application); // 0x429360 on 0x89A29C; 0x7E36C0
@@ -55,7 +55,7 @@ ApplicationClass * HouseClass::Get_Application() const
 
 // gamemd 0x4F6A20 HouseClass::Category_Quantity(int) const
 // gamemd 0x4F6A80 HouseClass::Category_Quantity(int) const (the IPublicHouse copy)
-long HouseClass::Category_Quantity(int category) const
+long OPENYR_SYSTEM_CALL HouseClass::Category_Quantity(int category) const
 {
 	long count = 0;
 	for (int i = 0; i < TechnoClass::Array.Count; ++i) { // 0xA8EC88, items 0xA8EC7C
@@ -69,7 +69,7 @@ long HouseClass::Category_Quantity(int category) const
 
 // gamemd 0x4F6AE0 HouseClass::Category_Power(int) const
 // gamemd 0x4F6B50 HouseClass::Category_Power(int) const (the IPublicHouse copy)
-long HouseClass::Category_Power(int category) const
+long OPENYR_SYSTEM_CALL HouseClass::Category_Power(int category) const
 {
 	long power = 0;
 	for (int i = 0; i < TechnoClass::Array.Count; ++i) {
@@ -85,7 +85,7 @@ long HouseClass::Category_Power(int category) const
 
 // gamemd 0x4F6BC0 HouseClass::Base_Center(CellStruct *) const
 // gamemd 0x4F6D10 HouseClass::Base_Center(CellStruct *) const (the IPublicHouse copy)
-CellStruct * HouseClass::Base_Center(CellStruct * result) const
+CellStruct * OPENYR_SYSTEM_CALL HouseClass::Base_Center(CellStruct * result) const
 {
 	// GetBaseCenterCoords inlined twice, once for each coordinate (the
 	// same cell both times).

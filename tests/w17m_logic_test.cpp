@@ -68,15 +68,15 @@ ProbeTactical * view = nullptr;
 // An outside AI whose AI slot logs: HouseClass::Update calls it.
 struct HouseAI : IAIHouse
 {
-	long QueryInterface(ClassID const &, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void ** out) override
 	{
 		*out = nullptr;
 		return static_cast<long>(0x80004002u);
 	}
-	unsigned long AddRef() override { return 1; }
-	unsigned long Release() override { return 1; }
-	void Link_House(void *) const override {}
-	void AI(int * result) override { Log.push_back(*result == 0 ? "house" : "house, not zeroed"); }
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return 1; }
+	void OPENYR_SYSTEM_CALL Link_House(void *) const override {}
+	void OPENYR_SYSTEM_CALL AI(int * result) override { Log.push_back(*result == 0 ? "house" : "house, not zeroed"); }
 };
 
 class ProbeObject : public FakeObject

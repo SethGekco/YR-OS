@@ -283,7 +283,7 @@ void HouseClass::MakeAlly(HouseClass * other, bool announce)
 }
 
 // gamemd 0x501400 HouseClass::All_To_Hunt()
-long HouseClass::All_To_Hunt()
+long OPENYR_SYSTEM_CALL HouseClass::All_To_Hunt()
 {
 	for (int i = TechnoClass::Array.Count - 1; i >= 0; --i) { // 0xA8EC88
 		TechnoClass * const techno = TechnoClass::Array.Items[i]; // 0xA8EC7C

@@ -189,7 +189,7 @@ bool AircraftClass::IsInAir() const
 }
 
 // gamemd 0x41B6A0 AircraftClass::Landing_Altitude()
-int AircraftClass::Landing_Altitude()
+int OPENYR_SYSTEM_CALL AircraftClass::Landing_Altitude()
 {
 	if (Type->Carryall && Passengers.FirstPassenger == nullptr) { // +0x6C4, +0xDFC; +0x118
 		if (HasAnyLink()) { // 0x65AE30
@@ -210,7 +210,7 @@ int AircraftClass::Landing_Altitude()
 }
 
 // gamemd 0x41B760 AircraftClass::Landing_Direction()
-int AircraftClass::Landing_Direction()
+int OPENYR_SYSTEM_CALL AircraftClass::Landing_Direction()
 {
 	DirStruct facing;
 	if (HasAnyLink()) { // 0x65AE30
@@ -227,13 +227,13 @@ int AircraftClass::Landing_Direction()
 }
 
 // gamemd 0x41B7D0 AircraftClass::Is_Loaded()
-long AircraftClass::Is_Loaded()
+long OPENYR_SYSTEM_CALL AircraftClass::Is_Loaded()
 {
 	return Passengers.FirstPassenger != nullptr ? 1 : 0; // +0x118
 }
 
 // gamemd 0x41B7F0 AircraftClass::Is_Strafe()
-long AircraftClass::Is_Strafe()
+long OPENYR_SYSTEM_CALL AircraftClass::Is_Strafe()
 {
 	WeaponStruct const * const weapon = GetWeapon(0); // slot 254
 	if (weapon == nullptr || weapon->WeaponType == nullptr) {
@@ -247,13 +247,13 @@ long AircraftClass::Is_Strafe()
 }
 
 // gamemd 0x41B840 AircraftClass::Is_Fighter()
-long AircraftClass::Is_Fighter()
+long OPENYR_SYSTEM_CALL AircraftClass::Is_Fighter()
 {
 	return Type->Fighter ? 1 : 0; // +0x6C4; +0xE0E
 }
 
 // gamemd 0x41B860 AircraftClass::Is_Locked()
-long AircraftClass::Is_Locked()
+long OPENYR_SYSTEM_CALL AircraftClass::Is_Locked()
 {
 	return IsLocked; // +0x6D2
 }

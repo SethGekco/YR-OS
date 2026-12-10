@@ -34,13 +34,14 @@ struct IEnumConnectionPoints;
 // 00A024DDAFD1}) as far as the game calls it: IUnknown's three slots (the
 // destructor releases it through slot 2) and YRpp's two of its own
 // (HouseClass::Update calls AI every frame). Nothing in the game makes one.
+// Each slot is __stdcall, as every COM method is (OPENYR_SYSTEM_CALL).
 struct IAIHouse
 {
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
-	virtual unsigned long AddRef() = 0;                                       // +0x04
-	virtual unsigned long Release() = 0;                                      // +0x08
-	virtual void Link_House(void * house) const = 0;                          // +0x0C  YRpp's name
-	virtual void AI(int * result) = 0;                                        // +0x10  YRpp's name; Update passes a zeroed int
+	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                       // +0x04
+	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                      // +0x08
+	virtual void OPENYR_SYSTEM_CALL Link_House(void * house) const = 0;                          // +0x0C  YRpp's name
+	virtual void OPENYR_SYSTEM_CALL AI(int * result) = 0;                                        // +0x10  YRpp's name; Update passes a zeroed int
 
 protected:
 	~IAIHouse() = default;
@@ -901,12 +902,16 @@ public:
 	// IHouse::Available_Money (slot 6 of the interface at +0x24, whose
 	// vtable is at 0x7EA834): the credits the house can spend: the value
 	// of the ore it stores times its country's IncomeMult, plus Balance.
-	long Available_Money() const;
+	// The IHouse and IConnectionPointContainer methods here are plain
+	// members, but __stdcall as in the executable (OPENYR_SYSTEM_CALL),
+	// whose `this` is the interface (IHouse at +0x24, the container at
+	// +0x2C).
+	long OPENYR_SYSTEM_CALL Available_Money() const;
 
 	// IHouse::Fire_Sale (slot 13 of the interface at +0x24): sells every
 	// building that is on the map and alive and answers 0 (S_OK); a house
 	// with no buildings counted answers 1 (S_FALSE) and sells nothing.
-	long Fire_Sale();
+	long OPENYR_SYSTEM_CALL Fire_Sale();
 
 	// (?) How many teams of `type` the house owns. Named by behavior.
 	int CountTeamsOfType(TeamTypeClass const * type) const;
@@ -1409,12 +1414,12 @@ public:
 
 	// IHouse::Available_Storage (slot 7 of the interface at +0x24): the
 	// ore capacity left: TotalStorage less the ore held (truncated).
-	long Available_Storage() const;
+	long OPENYR_SYSTEM_CALL Available_Storage() const;
 
 	// IHouse::Power_Output and IHouse::Power_Drain (slots 8 and 9 of the
 	// interface at +0x24): PowerOutput and PowerDrain.
-	long Power_Output() const;
-	long Power_Drain() const;
+	long OPENYR_SYSTEM_CALL Power_Output() const;
+	long OPENYR_SYSTEM_CALL Power_Drain() const;
 
 	// The rest of the automation interfaces IHouse (+0x24, vtable 0x7EA834)
 	// and IPublicHouse (+0x28, vtable 0x7EA80C). Each is a __stdcall entry
@@ -1422,26 +1427,26 @@ public:
 	// copies of IHouse's bodies (or thunks into them) with the other
 	// adjustment, so one body here stands for both.
 	// ID_Number (IHouse slot 3, IPublicHouse slot 3): ArrayIndex.
-	long ID_Number() const;
+	long OPENYR_SYSTEM_CALL ID_Number() const;
 	// Name (IHouse slot 4, IPublicHouse slot 4): a new BSTR
 	// (Platform_SysAllocString) of the country's Name (+0x64), widened.
-	WideChar * Name() const;
+	WideChar * OPENYR_SYSTEM_CALL Name() const;
 	// Get_Application (IHouse slot 5): Game::Application through its
 	// QueryInterface for IApplication (0x429360, called directly), which
 	// adds a reference; the pointer it wrote. YRpp: IHouse::Get_Application.
-	ApplicationClass * Get_Application() const;
+	ApplicationClass * OPENYR_SYSTEM_CALL Get_Application() const;
 	// Category_Quantity (IHouse slot 10, IPublicHouse slot 5): how many
 	// technos (TechnoClass::Array) the house owns whose type's Category
 	// (+0x3BC) is `category`.
-	long Category_Quantity(int category) const;
+	long OPENYR_SYSTEM_CALL Category_Quantity(int category) const;
 	// Category_Power (IHouse slot 11, IPublicHouse slot 6): over the same
 	// technos, the sum of their types' ThreatPosed and Points (+0x670,
 	// +0x674).
-	long Category_Power(int category) const;
+	long OPENYR_SYSTEM_CALL Category_Power(int category) const;
 	// Base_Center (IHouse slot 12, IPublicHouse slot 7): the cell of
 	// GetBaseCenterCoords (each coordinate divided by 256 toward zero);
 	// (0, 0) with no base centre or spawn cell.
-	CellStruct * Base_Center(CellStruct * result) const;
+	CellStruct * OPENYR_SYSTEM_CALL Base_Center(CellStruct * result) const;
 	// (?) IPublicHouse slot 8: whether the power plants cover the drain
 	// (PowerOutput >= PowerDrain). Named by behavior.
 	bool Is_Power_Satisfied() const;
@@ -1914,7 +1919,7 @@ public:
 	// them out (0x457DE0). An Insignificant object held under a unit's
 	// mind control is destroyed instead when no human plays the house.
 	// AllToHunt is set; answers 0 (S_OK).
-	long All_To_Hunt();
+	long OPENYR_SYSTEM_CALL All_To_Hunt();
 
 	// Kills everything whose original owner (TechnoClass::
 	// GetOriginalOwner) is this house, each with its own health as damage

@@ -67,20 +67,20 @@ struct Tag : TagClass
 
 struct OutsideAI : IAIHouse
 {
-	long QueryInterface(ClassID const &, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void ** out) override
 	{
 		*out = nullptr;
 		return static_cast<long>(0x80004002u);
 	}
-	unsigned long AddRef() override { return 2; }
-	unsigned long Release() override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 2; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override
 	{
 		Order += 'a';
 		++Releases;
 		return 0;
 	}
-	void Link_House(void *) const override {}
-	void AI(int *) override {}
+	void OPENYR_SYSTEM_CALL Link_House(void *) const override {}
+	void OPENYR_SYSTEM_CALL AI(int *) override {}
 	int Releases = 0;
 };
 

@@ -190,15 +190,15 @@ void TestAnger()
 
 struct OutsideAI : IAIHouse
 {
-	long QueryInterface(ClassID const &, void ** out) override
+	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void ** out) override
 	{
 		*out = nullptr;
 		return static_cast<long>(0x80004002u);
 	}
-	unsigned long AddRef() override { return 1; }
-	unsigned long Release() override { return 1; }
-	void Link_House(void *) const override { ++Links; }
-	void AI(int * result) override
+	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 1; }
+	unsigned long OPENYR_SYSTEM_CALL Release() override { return 1; }
+	void OPENYR_SYSTEM_CALL Link_House(void *) const override { ++Links; }
+	void OPENYR_SYSTEM_CALL AI(int * result) override
 	{
 		++Calls;
 		Zeroed = *result == 0;

@@ -195,27 +195,28 @@ public:
 
 	// IFlyControl (the interface at +0x6C0, vtable 0x7E2250; reached through
 	// QueryInterface, which answers this object): what the aircraft
-	// locomotor asks the aircraft. YRpp's names.
+	// locomotor asks the aircraft. YRpp's names. Plain members here, but
+	// __stdcall as the interface's slots are (OPENYR_SYSTEM_CALL).
 	//
 	// Slot 3: 100 for a Carryall that carries something or is in radio
 	// contact, else 0; but 0 for an empty Carryall entering (Enter) the
 	// building it is in contact with when that is a UnitRepair or Helipad
 	// building.
-	int Landing_Altitude();
+	int OPENYR_SYSTEM_CALL Landing_Altitude();
 	// Slot 4: the facing to land at, one of eight (the direction word's
 	// top three bits, rounded): the first radio contact's PrimaryFacing,
 	// else (carrying someone) the aircraft's own SecondaryFacing, else the
 	// rules' PoseDir as it stands.
-	int Landing_Direction();
+	int OPENYR_SYSTEM_CALL Landing_Direction();
 	// Slot 5: carrying someone.
-	long Is_Loaded();
+	long OPENYR_SYSTEM_CALL Is_Loaded();
 	// Slot 6: weapon 0 exists and its projectile turns at most 1 (ROT) and
 	// is not Inviso.
-	long Is_Strafe();
+	long OPENYR_SYSTEM_CALL Is_Strafe();
 	// Slot 7: the type's Fighter.
-	long Is_Fighter();
+	long OPENYR_SYSTEM_CALL Is_Fighter();
 	// Slot 8: IsLocked (the byte as it stands).
-	long Is_Locked();
+	long OPENYR_SYSTEM_CALL Is_Locked();
 
 	// (?) Slot 311 (+0x4DC), YRpp FootClass::IsLeavingMap: an aircraft
 	// without a target, or on SpyplaneOverfly, that is in the playfield and

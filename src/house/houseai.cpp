@@ -24,13 +24,13 @@
 // executable reads +0x5380 and +0x5384 from it, the house's +0x53A4 and
 // +0x53A8.
 // gamemd 0x4F6A00 HouseClass::Power_Output() const
-long HouseClass::Power_Output() const
+long OPENYR_SYSTEM_CALL HouseClass::Power_Output() const
 {
 	return PowerOutput; // +0x53A4
 }
 
 // gamemd 0x4F6A10 HouseClass::Power_Drain() const
-long HouseClass::Power_Drain() const
+long OPENYR_SYSTEM_CALL HouseClass::Power_Drain() const
 {
 	return PowerDrain; // +0x53A8
 }

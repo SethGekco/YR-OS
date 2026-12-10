@@ -1343,7 +1343,7 @@ void HouseClass::RecordStartingForces()
 // The stored ore's value (an integer already) times the country's
 // IncomeMult, a float, plus Balance, truncated toward zero. Type is read
 // unchecked, as in the original.
-long HouseClass::Available_Money() const
+long OPENYR_SYSTEM_CALL HouseClass::Available_Money() const
 {
 	double const value = FPU::Chop_Multiply(static_cast<double>(OwnedTiberium.GetTotalValue()),
 		static_cast<double>(Type->IncomeMult));
@@ -1351,7 +1351,7 @@ long HouseClass::Available_Money() const
 }
 
 // gamemd 0x5013A0 HouseClass::Fire_Sale()
-long HouseClass::Fire_Sale()
+long OPENYR_SYSTEM_CALL HouseClass::Fire_Sale()
 {
 	if (OwnedBuildings <= 0) {
 		return 1; // S_FALSE
@@ -1995,7 +1995,7 @@ void HouseClass::RespawnStartingForces()
 // gamemd 0x4F69D0 HouseClass::Available_Storage() const
 // The ore held is a float sum, truncated toward zero before the
 // subtraction.
-long HouseClass::Available_Storage() const
+long OPENYR_SYSTEM_CALL HouseClass::Available_Storage() const
 {
 	return TotalStorage - FPU::Ftol(static_cast<double>(OwnedTiberium.GetTotalAmount()));
 }
