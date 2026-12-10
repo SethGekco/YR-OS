@@ -9,6 +9,10 @@
 // are specializations below.
 #include "runtime/uppervectors.h"
 
+// CellStruct's operators: VC6 instantiates all of VectorClass<CellStruct>
+// for the explicit instantiation below, operator== included.
+#include "runtime/structures.h"
+
 #include <cstddef>
 #include <new>
 
