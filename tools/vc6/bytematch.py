@@ -549,8 +549,19 @@ def compile_one(out, rel):
             path = re.sub(r'^(?:\./)+', '', path)
             if 'src/' in path and os.path.isabs(path.replace('Z:', '')):
                 path = path.split('src/', 1)[1]
-            errors.append((path, int(m.group(2)), line))
+            errors.append([path, int(m.group(2)), line, False])
+        elif errors and INSTANTIATION_NOTE.search(line):
+            errors[-1][3] = True
     return r.returncode == 0 and os.path.exists(obj), errors, r.stdout
+
+
+# The note VC6 puts under an error it met while instantiating a template:
+# the template's text is not at fault, the type it was given is (and the
+# note's location is often nowhere near the use), so such an error drops
+# nothing. Dropping a shared template's units for one file's argument
+# would fail every file that uses the template.
+INSTANTIATION_NOTE = re.compile(r'while compiling class-template member function|'
+                                r'see reference to (?:class|function) template instantiation')
 
 
 def load_lines(out):
@@ -602,7 +613,9 @@ def run(args):
                 continue
             failed[rel] = text
             hit = False
-            for path, line, _ in errors:
+            for path, line, _, instantiating in errors:
+                if instantiating:
+                    continue
                 at = unit_line(lines, path, line)
                 if at is not None:
                     new_drops.add((path, at))
