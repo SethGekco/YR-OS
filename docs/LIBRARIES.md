@@ -233,8 +233,12 @@ extensions' names stay in this document and the selection table only.
 - Reading: `Library::Read_General` after RulesClass::Read_General; each
   chosen library reads its own keys from the same INI.
 - Checked 12-12: with the extension points the VC6 copy of the hooked
-  functions is unchanged (no verdict moved); tests/library_test and the
-  side archive test cover selection and LoadSpecialYuriUI.
+  functions is unchanged. Every function the whole-tree run compared in a
+  hooked file is compared again with the same verdict (build-vc6-lib8);
+  check_body had refused `if constexpr (Library::Points)` before
+  resolve_fixes saw it, dropping four functions silently, until it was
+  taught the name. tests/library_test and each hooked function's own
+  test cover the library.
 
 ### Alpha 1 (RockPatch 1.00 to 1.04c)
 
@@ -257,7 +261,7 @@ are not part of it.
 | `[General] Spyplane`, `SpyplanesNum` (this spelling until 1.05) (1.04) | tags | built 12-12: the spy plane superweapon sends SpyplanesNum planes (default: one per Allied paradrop entry, as gamemd) of type Spyplane (default SPYP); gamemd's checks (a cell on the map, the Allied paradrop counts equal) kept. INI keys are case-sensitive (CRC of the bytes; tested), so the 1.05 spelling is not read. Open for the black-box check: whether the paradrop-count check still applies with SpyplanesNum set |
 | `[MenuColors]`, `[Colors] ThirdLoad` (1.04) | tags | [MenuColors] built 12-12: `1=` to `8=` "r,g,b" rewrite the first eight of gamemd's colour table 0x8316A8 (data the executable can write: VC6 puts string constants there, the strings at 0x830990 lie below it), which the skirmish, LAN, modem and WOL colour boxes and player lists all read (our four copies of it merged into GDlgSupp::ColorValues for this). ThirdLoad built 12-12: gamemd already makes a scheme of every [Colors] key, so ThirdLoad= needs no reading; for side 2 the loading screen's text (GetSideScheme, GetLocalScheme, the draw's inline copy) takes the one-shade "ThirdLoad" scheme where gamemd takes SovietLoad, and SovietLoad without one (modelled) |
 | `Type=NewParaDrop` with `ParaDropInf`, `ParaDropNum`, `ParaDropPlane` (1.04b) | tags | |
-| Building theater images with any first letter (1.04b) | vanilla change | |
+| Building theater images with any first letter (1.04b) | vanilla change | built 12-12: in ImageName_SetTheaterLetter (0x5F96B0, the buildings', animations' and overlays' shared rename) any first character passes; the second letter must still be A or T. Open for the black-box check: whether animations and overlays change too (modelled: yes, the shared function) and whether ObjectTypeClass's inlined copy does (modelled: no) |
 
 ## Open decisions (the owner's)
 

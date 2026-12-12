@@ -1,4 +1,5 @@
 #include "object/imagename.h"
+#include "library/library.h"
 #include "theater/theater.h"
 
 // gamemd 0x5F96B0 ImageName_SetTheaterLetter(char *, int) (?)
@@ -16,6 +17,13 @@ void ImageName_SetTheaterLetter(char * name, int theater)
 	}
 	if (second > '@' && second < '[') {
 		second = static_cast<char>(second + ' ');
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha1 (1.04b): any first letter takes the theater's
+		// letter (RACNST), not only G, N, C and Y.
+		if (Library::Active(Library::Id::Alpha1)) {
+			first = 'g';
+		}
 	}
 	if ((first == 'g' || first == 'n' || first == 'c' || first == 'y') && (second == 'a' || second == 't')) {
 		// The original indexes the theater table with whatever index it

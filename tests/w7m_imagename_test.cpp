@@ -1,6 +1,7 @@
 // The art-name helpers of the image loaders. Expected values by hand from
 // the disassembly at 0x5F96B0 / 0x5F9710 and the theater table's letter
 // bytes (0x7E1BCE + 0x70 * n: T, A, U, D, N, L).
+#include "library/library.h"
 #include "object/imagename.h"
 
 #include <cstdio>
@@ -46,6 +47,17 @@ int main()
 	Check("'@' and '[' are not letters", Becomes("@APOWR", 0, "@APOWR") && Becomes("G[POWR", 0, "G[POWR"));
 	Check("a theater outside the table changes nothing", Becomes("GAPOWR", 6, "GAPOWR") && Becomes("GAPOWR", -2, "GAPOWR"));
 	Check("a one-letter name", Becomes("G", 0, "G"));
+	// Library Alpha 1 (RockPatch 1.04b): any first letter; the second
+	// letter's test and the theaters stay.
+	Library::Select(Library::Id::Alpha1);
+	Check("alpha1: RA in temperate", Becomes("RACNST", 0, "RTCNST"));
+	Check("alpha1: TA in desert", Becomes("TAPOWR", 3, "TDPOWR"));
+	Check("alpha1: GA as before", Becomes("GAPOWR", 2, "GUPOWR"));
+	Check("alpha1: another second letter: unchanged", Becomes("RGCNST", 0, "RGCNST"));
+	Check("alpha1: no theater: unchanged", Becomes("RACNST", -1, "RACNST"));
+	Check("alpha1: a one-letter name", Becomes("R", 0, "R"));
+	Library::Clear();
+	Check("no library again: RA unchanged", Becomes("RACNST", 0, "RACNST"));
 
 	// VERIFIES 0x5F9710
 	char name[16] = "GAPOWR";

@@ -564,7 +564,8 @@ def check_body(m):
                  'std::popcount', 'std::countl_zero', 'std::countr_zero', 'std::bit_width', 'std::has_single_bit'):
         if word in m:
             raise Untranslatable(word.rstrip('(').strip())
-    if re.search(r'\bif\s+constexpr\s*\(', m) and re.search(r'\bif\s+constexpr\s*\((?!\s*!?\s*Fixes\s*::\s*Enabled\s*\))', m):
+    if re.search(r'\bif\s+constexpr\s*\(', m) and re.search(
+            r'\bif\s+constexpr\s*\((?!\s*!?\s*(?:Fixes\s*::\s*Enabled|Library\s*::\s*Points)\s*\))', m):
         raise Untranslatable('if constexpr')
     for f in re.finditer(r'\b(?:if|switch)\s*\(', m):
         close = cxxscan.match_close(m, f.end() - 1)
