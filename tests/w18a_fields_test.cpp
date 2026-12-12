@@ -251,10 +251,10 @@ void TestViews()
 	HouseClass * const house = reinterpret_cast<HouseClass *>(houseRaw);
 	HouseClass::CurrentPlayer = house;
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	CellClass ** const savedCells = MapClass::Instance.CellItems;
-	int const savedCapacity = MapClass::Instance.CellCapacity;
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	CellClass ** const savedCells = MapClass::Instance.Cells.Items;
+	int const savedCapacity = MapClass::Instance.Cells.Capacity;
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	house->BaseCenter = CellStruct{3, 4};
 	ScenarioClass::Center_Views();
 	// The cell's centre: 896, 1152 -> 3, 4.
@@ -267,8 +267,8 @@ void TestViews()
 	house->BaseSpawnCell = CellStruct{7, 9};
 	ScenarioClass::Center_Views();
 	Check("Center_Views: no technos, the spawn cell", SameCell(scenario.View2, 7, 9));
-	MapClass::Instance.CellItems = savedCells;
-	MapClass::Instance.CellCapacity = savedCapacity;
+	MapClass::Instance.Cells.Items = savedCells;
+	MapClass::Instance.Cells.Capacity = savedCapacity;
 
 	technos.Items = savedItems;
 	technos.Count = savedCount;

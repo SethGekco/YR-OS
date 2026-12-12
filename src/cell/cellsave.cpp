@@ -66,7 +66,7 @@ long OPENYR_SYSTEM_CALL CellClass::Load(IStream * stream)
 		}
 	}
 	PixelFX = nullptr; // +0xFC
-	CellClass *& slot = MapClass::Instance.CellItems[MapCoords.Y * 0x200 + MapCoords.X]; // 0x87F924; +0x26, +0x24
+	CellClass *& slot = MapClass::Instance.Cells.Items[MapCoords.Y * 0x200 + MapCoords.X]; // 0x87F924; +0x26, +0x24
 	if (slot != nullptr) {
 		delete slot; // slot 8 with 1
 		slot = nullptr;

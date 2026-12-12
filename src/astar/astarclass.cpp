@@ -187,7 +187,7 @@ int AbsoluteValue(int value)
 constexpr int FacingFromStep[9] = {3, 4, 5, 2, -1, 6, 1, 0, 7};
 constexpr int FacingOfStep[9] = {7, 0, 1, 6, -1, 2, 5, 4, 3};
 
-// The step in MapClass::CellItems to each of the eight neighbours, from
+// The step in MapClass::Cells.Items to each of the eight neighbours, from
 // north clockwise (0x7E3774).
 constexpr int CellItemSteps[8] = {-512, -511, 1, 513, 512, 511, -1, -513};
 
@@ -202,7 +202,7 @@ constexpr float const * MoveCost = CostTables;
 constexpr float const * FacingCost = CostTables + 8;
 
 // The cells to either side of a bridge cell by facing, as steps in
-// MapClass::CellItems: for a bridge without CellFlag::BridgeDir
+// MapClass::Cells.Items: for a bridge without CellFlag::BridgeDir
 // (0x7E3710) and with it (0x7E3730).
 constexpr int BridgeSides[8] = {-2, -2, 0, 1, 1, 1, 0, -2};
 constexpr int BridgeSidesTurned[8] = {0, -1024, -1024, -1024, 0, 512, 512, 512};
@@ -228,16 +228,16 @@ bool IsFoot(ObjectClass const * object)
 	return (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0;
 }
 
-// (Not game functions.) The entry of MapClass::CellItems at `index`, or
+// (Not game functions.) The entry of MapClass::Cells.Items at `index`, or
 // the empty slot (NoCellThere) for an index outside the vector, which the
 // executable reads past ...
 CellClass ** CellSlotAt(int index)
 {
 	MapClass & map = MapClass::Instance;
-	if (map.CellItems == nullptr || index < 0 || index >= map.CellCapacity) {
+	if (map.Cells.Items == nullptr || index < 0 || index >= map.Cells.Capacity) {
 		return &NoCellThere;
 	}
-	return &map.CellItems[index];
+	return &map.Cells.Items[index];
 }
 
 // ... the entry `step` entries from `slot` ...
@@ -246,7 +246,7 @@ CellClass ** StepSlot(CellClass ** slot, int step)
 	if (slot == &NoCellThere) {
 		return &NoCellThere;
 	}
-	return CellSlotAt(static_cast<int>(slot - MapClass::Instance.CellItems) + step);
+	return CellSlotAt(static_cast<int>(slot - MapClass::Instance.Cells.Items) + step);
 }
 
 // ... the entry of a cell position ...

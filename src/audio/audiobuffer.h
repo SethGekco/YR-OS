@@ -65,6 +65,7 @@ struct AudioSoundTag
 	AudioListNode Fragments;              // +0x08  a ring head (Init makes it one)
 	AudioSampleData * Format = nullptr;   // +0x14
 	int unknown_18 = 0;                   // +0x18
+	int unknown_1C = 0;                   // +0x1C  (?) Create's zero fill; nothing converted reads it
 };
 
 // (?) One block of memory of a stream's buffer, 0x3C bytes from the heap:
@@ -102,6 +103,7 @@ struct AudioBufferItemTag : AudioListNode // +0x00
 	// (0x408E50). Named by behavior.
 	AudioBufferItemTag * NextInRing();
 
+	int unknown_0C = 0;               // +0x0C  (?) nothing converted reads it
 	void * Block = nullptr;           // +0x10  what operator new gave
 	int Shift = 0;                    // +0x14
 	char * Data = nullptr;            // +0x18  the aligned start inside Block

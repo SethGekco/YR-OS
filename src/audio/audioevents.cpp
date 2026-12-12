@@ -50,12 +50,27 @@ int Random(int low, int high)
 	return Randomizer::Global.RandomRanged(low, high);
 }
 
-// The event of a node of a description's Playing ring (the node's address
-// less 0x0C in the executable).
+// The objects of the second list nodes, as the executable finds them: the
+// node's address less its offset (0x0C in an event, 0xA4 in an event's
+// description). Neither type is standard-layout (fields in the node base
+// and in the type), where offsetof is conditionally supported; both
+// compilers support it.
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Winvalid-offsetof"
+#endif
 AudioEventTag * EventOf(AudioListNode * node)
 {
-	return static_cast<AudioOwnedNode<AudioEventTag> *>(node)->Of;
+	return reinterpret_cast<AudioEventTag *>(reinterpret_cast<char *>(node) - offsetof(AudioEventTag, PlayingNode));
 }
+
+AudioEventClassTag * DescriptionOf(AudioListNode * node)
+{
+	return reinterpret_cast<AudioEventClassTag *>(reinterpret_cast<char *>(node) - offsetof(AudioEventClassTag, CullNode));
+}
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
 
 } // namespace
 
@@ -144,7 +159,7 @@ AudioEventClassTag * AudioEventClassTag::FindCull(int priority)
 		for (int ring = 0; ring < 10; ++ring) {
 			AudioListNode * const first = AudioListNode::First(&CullTable[row * 10 + ring]); // 0x4073C0
 			if (first != nullptr) {
-				return static_cast<AudioOwnedNode<AudioEventClassTag> *>(first)->Of; // the address less 0xA4
+				return DescriptionOf(first); // the address less 0xA4
 			}
 		}
 	}
@@ -506,7 +521,6 @@ void AudioEventTag::ServiceAll()
 			} while (before != &type->Playing);
 		}
 		event->PlayingNode.InitNode(); // +0x0C; 0x4072D0
-		event->PlayingNode.Of = event;
 		before->AddTail(&event->PlayingNode); // in front of `before`; 0x407420
 		int const count = ++type->PlayingCount;
 		if (type->Limit != 0 && count > type->Limit) { // +0x48
@@ -536,7 +550,6 @@ void AudioEventTag::ServiceAll()
 				return;
 			}
 		}
-		type->CullNode.Of = type;
 		AudioEventClassTag::CullTable[ring].AddTail(&type->CullNode); // 0x407420
 	};
 	unsigned sum = 0;

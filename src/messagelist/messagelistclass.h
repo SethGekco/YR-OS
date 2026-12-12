@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "runtime/systemtimer.h"
 
 class TextLabelClass;
 
@@ -12,7 +13,7 @@ class TextLabelClass;
 struct TickStopwatch
 {
 	int Started = -1;     // +0x00  the system timer when it was last started; -1 while it stands
-	// +0x04: the (empty) system timer object the reading is asked of
+	SystemTimer Timer;    // +0x04  the (empty) system timer object the reading is asked of
 	int Accumulated = 0;  // +0x08  the ticks gathered before `Started`
 
 	// The reading (0x5F1390; most users inline it): the gathered ticks,

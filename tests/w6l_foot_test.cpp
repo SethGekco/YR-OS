@@ -30,8 +30,8 @@ int main()
 	// IsOnBridge. No cells: the ground is InvalidCell's everywhere (flat,
 	// level 0), so ObjectClass's answer is OnBridge as it stands.
 	{
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 		MapClass::InvalidCell.Level = 0;
 		MapClass::InvalidCell.SlopeIndex = 0;
 

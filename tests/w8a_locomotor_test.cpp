@@ -219,8 +219,8 @@ void TestMechMove()
 	bridge.Flags = 0x100;
 	cells[10 * 0x200 + 10] = &plain;
 	cells[10 * 0x200 + 12] = &bridge;
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	double const saved = TacticalClass::PixelToHeightFactor;
 	TacticalClass::PixelToHeightFactor = 4.0; // 60 pixels are 238 leptons
 	int const frame = Unsorted::CurrentFrame;
@@ -268,8 +268,8 @@ void TestMechMove()
 
 	Unsorted::CurrentFrame = frame;
 	TacticalClass::PixelToHeightFactor = saved;
-	MapClass::Instance.CellItems = nullptr;
-	MapClass::Instance.CellCapacity = 0;
+	MapClass::Instance.Cells.Items = nullptr;
+	MapClass::Instance.Cells.Capacity = 0;
 }
 
 } // namespace

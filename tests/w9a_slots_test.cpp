@@ -208,8 +208,8 @@ void TestFog()
 	View view;
 	bool const savedActive = Game::IsActive;
 	Game::IsActive = true;
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	static CellClass home, east, south;
 	home.MapCoords = CellStruct{20, 22};
 	east.MapCoords = CellStruct{21, 22};
@@ -350,15 +350,15 @@ void TestFog()
 	cells[22 * 0x200 + 20] = nullptr;
 	cells[22 * 0x200 + 21] = nullptr;
 	cells[23 * 0x200 + 20] = nullptr;
-	MapClass::Instance.CellItems = nullptr;
-	MapClass::Instance.CellCapacity = 0;
+	MapClass::Instance.Cells.Items = nullptr;
+	MapClass::Instance.Cells.Capacity = 0;
 	Game::IsActive = savedActive;
 }
 
 void TestCloak()
 {
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	RulesClass * const savedRules = RulesClass::Instance;
 	static RulesClass rules;
 	RulesClass::Instance = &rules;
@@ -583,8 +583,8 @@ void TestCloak()
 	Unsorted::CurrentFrame = savedFrame;
 	RulesClass::Instance = savedRules;
 	cells[31 * 0x200 + 30] = nullptr;
-	MapClass::Instance.CellItems = nullptr;
-	MapClass::Instance.CellCapacity = 0;
+	MapClass::Instance.Cells.Items = nullptr;
+	MapClass::Instance.Cells.Capacity = 0;
 }
 
 // A unit that counts being told.
@@ -599,8 +599,8 @@ void TestSensors()
 	bool const savedActive = Game::IsActive;
 	Game::IsActive = true;
 	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	// A 7 x 7 block of cells around (50, 60).
 	static CellClass block[7][7];
 	for (int y = 0; y < 7; ++y) {
@@ -723,8 +723,8 @@ void TestSensors()
 			cells[(57 + y) * 0x200 + 47 + x] = nullptr;
 		}
 	}
-	MapClass::Instance.CellItems = nullptr;
-	MapClass::Instance.CellCapacity = 0;
+	MapClass::Instance.Cells.Items = nullptr;
+	MapClass::Instance.Cells.Capacity = 0;
 	HouseClass::CurrentPlayer = savedPlayer;
 	Game::IsActive = savedActive;
 }

@@ -129,8 +129,8 @@ int main()
 
 	// The cell under the position, and its level (plus four on a bridge).
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	CellClass cell;
 	cell.MapCoords = CellStruct{3, 9};
 	cell.Level = 3;
@@ -145,8 +145,8 @@ int main()
 		&& MapClass::InvalidCell.MapCoords == CellStruct{0, 0});
 	MapClass::InvalidCell.Level = 0;
 	Check("off the map: level 0", thing.GetCellLevel() == 0);
-	MapClass::Instance.CellItems = nullptr;
-	MapClass::Instance.CellCapacity = 0;
+	MapClass::Instance.Cells.Items = nullptr;
+	MapClass::Instance.Cells.Capacity = 0;
 
 	if (failures == 0) {
 		std::printf("ok\n");

@@ -45,8 +45,8 @@ int main()
 {
 	RulesToTheEnd(); // the types die announcing themselves to the rules
 	static CellClass * cellTable[0x40000] = {};
-	MapClass::Instance.CellItems = cellTable;
-	MapClass::Instance.CellCapacity = 0x40000;
+	MapClass::Instance.Cells.Items = cellTable;
+	MapClass::Instance.Cells.Capacity = 0x40000;
 
 	AircraftTypeClass harrier;
 	AircraftTypeClass kirov;

@@ -85,8 +85,8 @@ struct Board
 	Board(int cx, int cy, int width = 100) : Cells(0x40000, nullptr), Storage(81)
 	{
 		World & world = TheWorld();
-		MapClass::Instance.CellItems = Cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(Cells.size());
+		MapClass::Instance.Cells.Items = Cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(Cells.size());
 		SavedRedraw = MapClass::Instance.RedrawBitfield;
 		MapClass::Instance.RedrawBitfield = 0;
 		SavedRect = MapClass::Instance.MapRect;
@@ -114,8 +114,8 @@ struct Board
 	}
 	~Board()
 	{
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 		MapClass::Instance.RedrawBitfield = SavedRedraw;
 		MapClass::Instance.MapRect = SavedRect;
 		MapClass::InvalidCell = CellClass{};

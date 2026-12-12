@@ -125,12 +125,12 @@ int main()
 			storage[i].MapCoords = CellStruct{short(i % 512), short(i / 512)};
 			cells[i] = &storage[i];
 		}
-		CellClass ** const savedItems = MapClass::Instance.CellItems;
-		int const savedCapacity = MapClass::Instance.CellCapacity;
+		CellClass ** const savedItems = MapClass::Instance.Cells.Items;
+		int const savedCapacity = MapClass::Instance.Cells.Capacity;
 		bool const savedActive = Game::IsActive;
 		int const savedFrame = Unsorted::CurrentFrame;
-		MapClass::Instance.CellItems = cells.data();
-		MapClass::Instance.CellCapacity = int(cells.size());
+		MapClass::Instance.Cells.Items = cells.data();
+		MapClass::Instance.Cells.Capacity = int(cells.size());
 		Game::IsActive = true;
 		Unsorted::CurrentFrame = 1000;
 
@@ -201,8 +201,8 @@ int main()
 		cell.FirstObject = nullptr;
 		tank.RadioLinks.Items = nullptr;
 		tank.RadioLinks.Capacity = 0;
-		MapClass::Instance.CellItems = savedItems;
-		MapClass::Instance.CellCapacity = savedCapacity;
+		MapClass::Instance.Cells.Items = savedItems;
+		MapClass::Instance.Cells.Capacity = savedCapacity;
 		Game::IsActive = savedActive;
 		Unsorted::CurrentFrame = savedFrame;
 	}

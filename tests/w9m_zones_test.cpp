@@ -95,8 +95,8 @@ struct Land
 	Land() : Cells(0x40000, nullptr), Storage(16)
 	{
 		MapClass & map = MapClass::Instance;
-		map.CellItems = Cells.data();
-		map.CellCapacity = static_cast<int>(Cells.size());
+		map.Cells.Items = Cells.data();
+		map.Cells.Capacity = static_cast<int>(Cells.size());
 		map.MapRect = RectangleStruct{0, 0, 4, 3};
 		// Every cell with x + y above 0 is within the usable area.
 		map.VisibleRect = RectangleStruct{-10, -2, 20, 20};
@@ -125,8 +125,8 @@ struct Land
 	~Land()
 	{
 		MapClass & map = MapClass::Instance;
-		map.CellItems = nullptr;
-		map.CellCapacity = 0;
+		map.Cells.Items = nullptr;
+		map.Cells.Capacity = 0;
 		map.LevelAndPassability = nullptr;
 		map.ValidMapCellCount = 0;
 		map.LevelAndPassabilityStruct2pointer_70 = nullptr;

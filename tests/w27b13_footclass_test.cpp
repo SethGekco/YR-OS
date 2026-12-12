@@ -276,14 +276,14 @@ std::vector<CellClass *> Cells(0x40000, nullptr);
 
 void UseMap()
 {
-	MapClass::Instance.CellItems = Cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(Cells.size());
+	MapClass::Instance.Cells.Items = Cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(Cells.size());
 }
 
 void DropMap()
 {
-	MapClass::Instance.CellItems = nullptr;
-	MapClass::Instance.CellCapacity = 0;
+	MapClass::Instance.Cells.Items = nullptr;
+	MapClass::Instance.Cells.Capacity = 0;
 }
 
 // 0x4D3710: fld [arg]; fcomp 1.0 (0x7E1718); C0 clear (not below, ordered)

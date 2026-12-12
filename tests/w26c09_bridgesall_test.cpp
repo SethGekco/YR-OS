@@ -294,10 +294,10 @@ void TestAll()
 	Clear();
 	Head(5, 6, Tile(ConcreteSet, 15), 8);
 	Head(8, 6, Tile(ConcreteSet, 13), 4);
-	CellClass * const kept = map.CellItems[6 * 0x200 + 5];
-	map.CellItems[6 * 0x200 + 5] = nullptr;
+	CellClass * const kept = map.Cells.Items[6 * 0x200 + 5];
+	map.Cells.Items[6 * 0x200 + 5] = nullptr;
 	RepairAll();
-	map.CellItems[6 * 0x200 + 5] = kept;
+	map.Cells.Items[6 * 0x200 + 5] = kept;
 	Check("a cell missing from the map", HasFlag2000(8, 6));
 	CheckOverlays("a cell missing from the map", {});
 

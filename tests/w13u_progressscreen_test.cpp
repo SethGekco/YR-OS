@@ -29,6 +29,7 @@
 #include "graphics/surface.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
+#include "ui/loadprogressmanager.h"
 
 #include <cmath>
 #include <cstdio>
@@ -96,7 +97,7 @@ void TestConstruction()
 	// The one virtual, through the class's own pointer.
 	ProgressScreenClass * const base = screen;
 	LoadProgressManager * const manager = reinterpret_cast<LoadProgressManager *>(&storage[1]);
-	base->SetLoadManager(manager);
+	base->Attach_Sink(manager);
 	Check("slot 0: the load manager", screen->LoadManager == manager);
 
 	// An owned shape is freed (the flag cleared); one not owned is only

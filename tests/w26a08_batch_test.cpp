@@ -190,8 +190,8 @@ void Test_Load_Screen()
 	LoadProgressManager manager;
 	Check("load screen: zeroed", manager.field_4 == nullptr && manager.LoadMessage == nullptr && manager.LoadBarSHP == nullptr
 		&& !manager.TitleBarSHP_loaded && manager.field_5C == 0 && manager.ProgressSurface == nullptr);
-	Check("load screen: other messages", !manager.vt_entry_00(0x11AF, 0));
-	Check("load screen: 0x11AE without a surface", manager.vt_entry_00(0x11AE, 0));
+	Check("load screen: other messages", !manager.Receive_Notice(0x11AF, 0));
+	Check("load screen: 0x11AE without a surface", manager.Receive_Notice(0x11AE, 0));
 	manager.CopyTo(nullptr); // no surface: the target is not touched
 	Check("load screen: copy without a surface", manager.ProgressSurface == nullptr);
 }
@@ -353,11 +353,11 @@ void Test_Map()
 {
 	MapClass & map = MapClass::Instance;
 	std::vector<CellClass *> pointers(0x40000, nullptr);
-	CellClass ** const savedItems = map.CellItems;
-	int const savedCapacity = map.CellCapacity;
+	CellClass ** const savedItems = map.Cells.Items;
+	int const savedCapacity = map.Cells.Capacity;
 	RectangleStruct const savedRect = map.MapRect;
-	map.CellItems = pointers.data();
-	map.CellCapacity = static_cast<int>(pointers.size());
+	map.Cells.Items = pointers.data();
+	map.Cells.Capacity = static_cast<int>(pointers.size());
 	map.MapRect = RectangleStruct{0, 0, 10, 10};
 
 	CellClass a;
@@ -406,7 +406,7 @@ void Test_Map()
 	// The first format: three planes over the vector, null cells as
 	// InvalidCell. Four cells make no full block: nothing reaches the sink
 	// (the pipe is never flushed).
-	map.CellCapacity = 4;
+	map.Cells.Capacity = 4;
 	pointers[1] = &a;
 	MapClass::InvalidCell.IsoTileTypeIndex = 0xFFFF;
 	MapClass::InvalidCell.SubTileIndex = 0;
@@ -414,7 +414,7 @@ void Test_Map()
 	Sink lost;
 	Check("pack: a short tail is lost", map.Write_IsoMapPack(&lost) == 0 && lost.Data.empty());
 	// 0x1000 cells: 0x2000 bytes of tile indices, then 0x1000 + 0x1000.
-	map.CellCapacity = 0x1000;
+	map.Cells.Capacity = 0x1000;
 	Sink planes;
 	int const planesAnswer = map.Write_IsoMapPack(&planes);
 	Bytes const flat = Unpack<LCWStraw>(planes.Data, 0x5000);
@@ -422,7 +422,7 @@ void Test_Map()
 	Check("pack: planes", flat.size() == 0x4000 && flat[0] == 0xFF && flat[1] == 0xFF && flat[2] == 0x23 && flat[3] == 0x01
 		&& flat[4] == 0xFF && flat[0x2000] == 0 && flat[0x2001] == 2 && flat[0x3001] == 0);
 	pointers[1] = nullptr;
-	map.CellCapacity = static_cast<int>(pointers.size());
+	map.Cells.Capacity = static_cast<int>(pointers.size());
 
 	CellStruct where{};
 	Check("threat cell", MapClass::ThreatPosedIndexToCell(&where, 0x83) == &where && where.X == 2 && where.Y == 2);
@@ -449,8 +449,8 @@ void Test_Map()
 	Check("house zone: outside", !map.FindHouseZone(CellStruct{1, 1}, &type, &zone) && zone == -5);
 	Check("house zone: no houses", HouseClass::ArrayCount != 0 || (!map.FindHouseZone(CellStruct{6, 5}, &type, &zone) && zone == -5));
 
-	map.CellItems = savedItems;
-	map.CellCapacity = savedCapacity;
+	map.Cells.Items = savedItems;
+	map.Cells.Capacity = savedCapacity;
 	map.MapRect = savedRect;
 }
 

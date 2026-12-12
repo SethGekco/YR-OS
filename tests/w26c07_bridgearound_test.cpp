@@ -309,10 +309,10 @@ void TestAround()
 		// A cell missing from this map's cell array is passed over.
 		begin("a cell missing from the map");
 		Head(5, 6, Tile(kind.Set, 15), 8);
-		CellClass * const kept = map.CellItems[6 * 0x200 + 5];
-		map.CellItems[6 * 0x200 + 5] = nullptr;
+		CellClass * const kept = map.Cells.Items[6 * 0x200 + 5];
+		map.Cells.Items[6 * 0x200 + 5] = nullptr;
 		around(7, 7);
-		map.CellItems[6 * 0x200 + 5] = kept;
+		map.Cells.Items[6 * 0x200 + 5] = kept;
 		Check(what, HasFlag2000(5, 6));
 	}
 	map.MapCoordBounds = oldBounds;

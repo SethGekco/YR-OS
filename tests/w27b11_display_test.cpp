@@ -162,8 +162,8 @@ struct Board
 {
 	Board() : Pointers(0x40000, nullptr)
 	{
-		MapClass::Instance.CellItems = Pointers.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(Pointers.size());
+		MapClass::Instance.Cells.Items = Pointers.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(Pointers.size());
 	}
 	~Board()
 	{
@@ -171,8 +171,8 @@ struct Board
 			cell->AttachedTag = nullptr;
 			delete cell;
 		}
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 	}
 	CellClass * Put(int x, int y)
 	{

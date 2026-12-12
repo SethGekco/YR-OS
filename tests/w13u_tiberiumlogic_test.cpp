@@ -110,8 +110,8 @@ int main()
 			cells[static_cast<std::size_t>(y * 0x200 + x)] = &cell;
 		}
 	}
-	map.CellItems = cells.data();
-	map.CellCapacity = static_cast<int>(cells.size());
+	map.Cells.Items = cells.data();
+	map.Cells.Capacity = static_cast<int>(cells.size());
 	map.MapRect = RectangleStruct{0, 0, 4, 4};
 	CheckIs("the map's cell bytes", SurfaceDataCount(), 64);
 
@@ -227,8 +227,8 @@ int main()
 	}
 	TiberiumClass::Array.Items = nullptr;
 	TiberiumClass::Array.Count = 0;
-	map.CellItems = nullptr;
-	map.CellCapacity = 0;
+	map.Cells.Items = nullptr;
+	map.Cells.Capacity = 0;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

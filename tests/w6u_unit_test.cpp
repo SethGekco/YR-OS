@@ -74,8 +74,8 @@ int main()
 	int const savedMode = SessionClass::Instance.GameMode;
 	int const savedFrame = Unsorted::CurrentFrame;
 	RulesClass * const savedRules = RulesClass::Instance;
-	CellClass ** const savedCells = MapClass::Instance.CellItems;
-	int const savedCapacity = MapClass::Instance.CellCapacity;
+	CellClass ** const savedCells = MapClass::Instance.Cells.Items;
+	int const savedCapacity = MapClass::Instance.Cells.Capacity;
 
 	auto rulesPtr = std::make_unique<RulesClass>();
 	RulesClass & rules = *rulesPtr;
@@ -88,8 +88,8 @@ int main()
 		storage[i].MapCoords = CellStruct{static_cast<short>(i % 512), static_cast<short>(i / 512)};
 		cells[i] = &storage[i];
 	}
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	auto at = [&](int x, int y) -> CellClass & { return storage[static_cast<std::size_t>(y * 512 + x)]; };
 
 	static HouseClass own;
@@ -288,8 +288,8 @@ int main()
 		HouseClass::ArrayCount = savedHouseCount;
 	}
 
-	MapClass::Instance.CellItems = savedCells;
-	MapClass::Instance.CellCapacity = savedCapacity;
+	MapClass::Instance.Cells.Items = savedCells;
+	MapClass::Instance.Cells.Capacity = savedCapacity;
 	RulesClass::Instance = savedRules;
 	Unsorted::CurrentFrame = savedFrame;
 	SessionClass::Instance.GameMode = savedMode;

@@ -12,6 +12,7 @@
 #include "session/sessionclass.h"
 #include "tactical/tacticalclass.h"
 #include "text/convert.h"
+#include "ui/loadprogressmanager.h"
 #include "ui/gdlgsupp.h"
 #include "ui/titlepicture.h"
 
@@ -55,10 +56,10 @@ ProgressScreenClass::~ProgressScreenClass()
 	someSHP = nullptr;
 }
 
-// gamemd 0x643E80 ProgressScreenClass::SetLoadManager(LoadProgressManager *) (?)
-void ProgressScreenClass::SetLoadManager(LoadProgressManager * manager)
+// gamemd 0x643E80 ProgressScreenClass::Attach_Sink(INoticeSink *) (?)
+void ProgressScreenClass::Attach_Sink(INoticeSink * sink)
 {
-	LoadManager = manager; // +0x04
+	LoadManager = static_cast<LoadProgressManager *>(sink); // +0x04
 }
 
 // gamemd 0x642A60 ProgressScreenClass::Start(double, char, HWND) (?)

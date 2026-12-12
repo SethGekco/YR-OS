@@ -247,10 +247,10 @@ int main()
 	CheckIs("level height copy", InitialValues::g_abef50, 104);
 	CheckIs("bridge height copy", InitialValues::g_abef44, 416);
 	MapClass & map = MapClass::Instance;
-	CellClass ** const savedItems = map.CellItems;
-	int const savedCapacity = map.CellCapacity;
-	map.CellItems = nullptr;
-	map.CellCapacity = 0;
+	CellClass ** const savedItems = map.Cells.Items;
+	int const savedCapacity = map.Cells.Capacity;
+	map.Cells.Items = nullptr;
+	map.Cells.Capacity = 0;
 
 	TestDirHelpers();
 	TestSetPitch();
@@ -258,8 +258,8 @@ int main()
 	TestDirect();
 	TestHeightKeeping();
 
-	map.CellItems = savedItems;
-	map.CellCapacity = savedCapacity;
+	map.Cells.Items = savedItems;
+	map.Cells.Capacity = savedCapacity;
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

@@ -225,6 +225,7 @@ public:
 	unsigned char * DefaultGlyph = nullptr;   // +0x08  glyph used for characters the table lacks (?) YRpp: Pointer_8
 	short * pGraphBuffer = nullptr;           // +0x0C  the locked surface's pixels
 	int PitchDiv2 = 0;                        // +0x10  its pitch in 16-bit pixels
+	int unknown_14 = 0;                       // +0x14  (?) nothing converted reads it
 	int GlyphRowBytes = 0;                    // +0x18  (?) YRpp: field_18; bytes in one row of a glyph
 	int LineHeight = 0;                       // +0x1C  (?) YRpp: field_1C
 	int field_20 = 0;                         // +0x20  YRpp's name

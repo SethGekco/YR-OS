@@ -436,18 +436,18 @@ int main()
 	RulesClass::Instance = &rules;
 	static ScenarioClass scenario;
 	ScenarioClass::Instance = &scenario;
-	CellClass ** const savedItems = MapClass::Instance.CellItems;
-	int const savedCapacity = MapClass::Instance.CellCapacity;
-	MapClass::Instance.CellItems = Cells().data();
-	MapClass::Instance.CellCapacity = static_cast<int>(Cells().size());
+	CellClass ** const savedItems = MapClass::Instance.Cells.Items;
+	int const savedCapacity = MapClass::Instance.Cells.Capacity;
+	MapClass::Instance.Cells.Items = Cells().data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(Cells().size());
 
 	TestInfantryInit();
 	TestBuildingInit();
 	TestBuildingCloak();
 	TestSmallSlots();
 
-	MapClass::Instance.CellItems = savedItems;
-	MapClass::Instance.CellCapacity = savedCapacity;
+	MapClass::Instance.Cells.Items = savedItems;
+	MapClass::Instance.Cells.Capacity = savedCapacity;
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

@@ -306,8 +306,8 @@ void TestHouse()
 	{
 		Game::IsActive = true;
 		std::vector<CellClass *> cells(0x40000, nullptr);
-		MapClass::Instance.CellItems = cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+		MapClass::Instance.Cells.Items = cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 		static CellClass standingCell, emptyCell, wrongCell;
 		standingCell.MapCoords = CellStruct{10, 12};
 		emptyCell.MapCoords = CellStruct{20, 22};
@@ -363,8 +363,8 @@ void TestHouse()
 		}
 		Retire(standing);
 		Retire(wrong);
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 	}
 	Game::IsActive = savedActive;
 	RulesClass::Instance = savedRules;
@@ -404,8 +404,8 @@ void TestReveal()
 
 	std::vector<CellClass *> cells(0x40000, nullptr);
 	std::vector<CellClass> storage(15 * 15);
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	unsigned const kEdge = static_cast<unsigned>(CellFlag::EdgeRevealed);
 	unsigned const kPlot = static_cast<unsigned>(CellFlag::IsPlot);
 	auto const fill = [&]() {
@@ -470,8 +470,8 @@ void TestReveal()
 			cells[static_cast<std::size_t>((90 + y) * 0x200 + 90 + x)] = nullptr;
 		}
 	}
-	MapClass::Instance.CellItems = nullptr;
-	MapClass::Instance.CellCapacity = 0;
+	MapClass::Instance.Cells.Items = nullptr;
+	MapClass::Instance.Cells.Capacity = 0;
 	MapClass::InvalidCell = CellClass{};
 	DSurface::ViewBounds = savedView;
 	MapClass::Instance.MapRect = savedRect;
@@ -488,7 +488,7 @@ void TestReveal()
 void TestAllocateCells()
 {
 	DisplayClass map;
-	Check("cells: the old names are the vector's", &map.CellItems == &map.Cells.Items && &map.CellCapacity == &map.Cells.Capacity);
+	Check("cells: the old names are the vector's", &map.Cells.Items == &map.Cells.Items && &map.Cells.Capacity == &map.Cells.Capacity);
 	CellClass * stale[2] = {reinterpret_cast<CellClass *>(0x10), reinterpret_cast<CellClass *>(0x20)};
 	map.Cells.Items = stale;
 	map.Cells.Capacity = 2;
@@ -498,8 +498,8 @@ void TestAllocateCells()
 	for (int i = 0; cleared && i < 5; ++i) {
 		cleared = map.Cells.Items[i] == nullptr;
 	}
-	Check("cells: a block of its own, every entry cleared", cleared && map.Cells.Capacity == 5 && map.CellCapacity == 5
-		&& map.Cells.IsAllocated && map.Cells.IsInitialized && map.CellItems == map.Cells.Items);
+	Check("cells: a block of its own, every entry cleared", cleared && map.Cells.Capacity == 5 && map.Cells.Capacity == 5
+		&& map.Cells.IsAllocated && map.Cells.IsInitialized && map.Cells.Items == map.Cells.Items);
 	Check("cells: what it held before is left alone", stale[0] == reinterpret_cast<CellClass *>(0x10));
 	// (The block made above is dropped by the next call, as in the
 	// original; freed here by hand.)

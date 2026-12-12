@@ -142,12 +142,12 @@ int main()
 
 	static AudioChannelTag fading;
 	stream.Channel = &fading;
-	fading.Volume.Flags = VolumeStruct::Immediate;
-	fading.Volume.Current = 0x1000;
-	fading.Volume.Target = 0x2000;
+	fading.Levels.Volume.Flags = VolumeStruct::Immediate;
+	fading.Levels.Volume.Current = 0x1000;
+	fading.Levels.Volume.Target = 0x2000;
 	stream.FadeIn();
-	Check("stream: fading in to 0x4000", fading.Volume.Target == 0x40000000
-		&& (fading.Volume.Flags & VolumeStruct::Immediate) == 0);
+	Check("stream: fading in to 0x4000", fading.Levels.Volume.Target == 0x40000000
+		&& (fading.Levels.Volume.Flags & VolumeStruct::Immediate) == 0);
 	stream.Channel = nullptr;
 
 	stream.Busy = 0;

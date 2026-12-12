@@ -220,8 +220,8 @@ LoadProgressManager::~LoadProgressManager()
 }
 
 // Slot 0 of vtable 0x7ECF64.
-// gamemd 0x554400 LoadProgressManager::vt_entry_00(int, int)
-bool LoadProgressManager::vt_entry_00(int message, int)
+// gamemd 0x554400 LoadProgressManager::Receive_Notice(int, int)
+bool LoadProgressManager::Receive_Notice(int message, int)
 {
 	if (message != 0x11AE) {
 		return false;

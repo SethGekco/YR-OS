@@ -129,7 +129,7 @@ int main()
 	static CellClass spawn;
 	scenario.Waypoints[9] = CellStruct{5, 7};
 	cells[7 * 0x200 + 5] = &spawn;
-	MapClass::Instance.CellItems = cells.data();
+	MapClass::Instance.Cells.Items = cells.data();
 	type.IsBaseDefense = true;
 	type.Waypoint = 9;
 	type.Tag = &tagType;
@@ -148,7 +148,7 @@ int main()
 	static TeamClass nowhere(&type, &house, 0);
 	Check("zero waypoint: no spawn cell", nowhere.SpawnCell == nullptr);
 
-	MapClass::Instance.CellItems = nullptr;
+	MapClass::Instance.Cells.Items = nullptr;
 	ScenarioClass::Instance = nullptr;
 	// The tag type's destructor (wave 12t) deletes its chain: the static
 	// trigger types are unlinked first.

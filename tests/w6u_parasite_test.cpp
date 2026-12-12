@@ -67,10 +67,10 @@ int main()
 		storage[i].MapCoords = CellStruct{short(i % 512), short(i / 512)};
 		cells[i] = &storage[i];
 	}
-	CellClass ** const savedItems = MapClass::Instance.CellItems;
-	int const savedCapacity = MapClass::Instance.CellCapacity;
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = int(cells.size());
+	CellClass ** const savedItems = MapClass::Instance.Cells.Items;
+	int const savedCapacity = MapClass::Instance.Cells.Capacity;
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = int(cells.size());
 	int const savedParasites = ParasiteClass::Array.Count;
 
 	// 0x6292B0: every field is written, and the parasite is listed.
@@ -383,8 +383,8 @@ int main()
 	}
 
 	ParasiteClass::Array.Count = savedParasites;
-	MapClass::Instance.CellItems = savedItems;
-	MapClass::Instance.CellCapacity = savedCapacity;
+	MapClass::Instance.Cells.Items = savedItems;
+	MapClass::Instance.Cells.Capacity = savedCapacity;
 	IsometricTileTypeClass::WaterSet = savedWater;
 	Game::IsActive = savedActive;
 	Unsorted::CurrentFrame = savedFrame;

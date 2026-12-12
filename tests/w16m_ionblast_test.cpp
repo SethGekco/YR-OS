@@ -142,10 +142,10 @@ struct Board
 {
 	Board(int cx, int cy, int spread) : Cells(0x40000, nullptr), Storage(static_cast<std::size_t>((2 * spread + 1) * (2 * spread + 1)))
 	{
-		SavedItems = MapClass::Instance.CellItems;
-		SavedCapacity = MapClass::Instance.CellCapacity;
-		MapClass::Instance.CellItems = Cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(Cells.size());
+		SavedItems = MapClass::Instance.Cells.Items;
+		SavedCapacity = MapClass::Instance.Cells.Capacity;
+		MapClass::Instance.Cells.Items = Cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(Cells.size());
 		int used = 0;
 		for (int y = cy - spread; y <= cy + spread; ++y) {
 			for (int x = cx - spread; x <= cx + spread; ++x) {
@@ -160,8 +160,8 @@ struct Board
 		for (CellClass & cell : Storage) {
 			cell.FirstObject = nullptr;
 		}
-		MapClass::Instance.CellItems = SavedItems;
-		MapClass::Instance.CellCapacity = SavedCapacity;
+		MapClass::Instance.Cells.Items = SavedItems;
+		MapClass::Instance.Cells.Capacity = SavedCapacity;
 	}
 	// Puts `object` at the head of its cell's list.
 	void Place(ObjectClass & object, int x, int y)

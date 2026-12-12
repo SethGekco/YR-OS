@@ -70,10 +70,10 @@ int main()
 		storage[i].MapCoords = CellStruct{short(i % 512), short(i / 512)};
 		cells[i] = &storage[i];
 	}
-	CellClass ** const savedItems = MapClass::Instance.CellItems;
-	int const savedCapacity = MapClass::Instance.CellCapacity;
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = int(cells.size());
+	CellClass ** const savedItems = MapClass::Instance.Cells.Items;
+	int const savedCapacity = MapClass::Instance.Cells.Capacity;
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = int(cells.size());
 	auto at = [&](int x, int y) -> CellClass & { return storage[y * 512 + x]; };
 	auto clear = [&]() {
 		for (CellClass & cell : storage) {
@@ -299,8 +299,8 @@ int main()
 	}
 
 	sitePtr.reset();
-	MapClass::Instance.CellItems = savedItems;
-	MapClass::Instance.CellCapacity = savedCapacity;
+	MapClass::Instance.Cells.Items = savedItems;
+	MapClass::Instance.Cells.Capacity = savedCapacity;
 	RulesClass::Instance = savedRules;
 	Unsorted::CurrentFrame = savedFrame;
 	if (failures == 0) {

@@ -89,14 +89,14 @@ struct Board
 {
 	Board() : Cells(0x40000, nullptr), Storage(256)
 	{
-		MapClass::Instance.CellItems = Cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(Cells.size());
+		MapClass::Instance.Cells.Items = Cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(Cells.size());
 		MapClass::InvalidCell = CellClass{};
 	}
 	~Board()
 	{
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 		MapClass::InvalidCell = CellClass{};
 	}
 	CellClass & At(int x, int y)

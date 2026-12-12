@@ -92,10 +92,10 @@ bool AbstractClass::Receive_Notice(int code, int value)
 	return false;
 }
 
-// gamemd 0x410590 AbstractClass::INoticeSource_Unknown(int)
-void AbstractClass::INoticeSource_Unknown(int value)
+// gamemd 0x410590 AbstractClass::Attach_Sink(INoticeSink *)
+void AbstractClass::Attach_Sink(INoticeSink * sink)
 {
-	(void)value;
+	(void)sink;
 }
 
 // gamemd 0x410220 AbstractClass::Fetch_ID() const

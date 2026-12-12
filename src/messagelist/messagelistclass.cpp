@@ -11,7 +11,7 @@
 // gamemd 0x40EC00 TickStopwatch::Instance exit routine (?)
 // Running from the start of the program with nothing gathered; the clock
 // word is not written. Its exit routine (0x40EC00) is a lone ret.
-TickStopwatch TickStopwatch::Instance = {static_cast<int>(SystemTimer::GetTime()), 0};
+TickStopwatch TickStopwatch::Instance = {static_cast<int>(SystemTimer::GetTime()), {}, 0};
 
 // gamemd 0x5F1390 TickStopwatch::Value() const (?)
 int TickStopwatch::Value() const

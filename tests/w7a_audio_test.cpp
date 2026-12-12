@@ -58,7 +58,16 @@ void ChannelDone(AudioChannelTag * channel)
 	lastChannel = channel;
 }
 
-AudioDriverTag driver{DriverStop, DriverLock, DriverUnlock};
+AudioDriverTag MakeDriver()
+{
+	AudioDriverTag made;
+	made.Stop = DriverStop;
+	made.Lock = DriverLock;
+	made.Unlock = DriverUnlock;
+	return made;
+}
+
+AudioDriverTag driver = MakeDriver();
 
 AudioEventClassTag * Sound(std::uintptr_t which)
 {

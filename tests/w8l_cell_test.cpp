@@ -573,10 +573,10 @@ void TestVectorConstructor(char const * what)
 int main()
 {
 	RulesToTheEnd(); // the overlay types' destructors tell the rules (w12a_typerules.h)
-	CellClass ** const oldCells = MapClass::Instance.CellItems;
-	int const oldCapacity = MapClass::Instance.CellCapacity;
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	CellClass ** const oldCells = MapClass::Instance.Cells.Items;
+	int const oldCapacity = MapClass::Instance.Cells.Capacity;
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 
 	TestSetupLAT();
 	TestTiberium();
@@ -587,8 +587,8 @@ int main()
 	TestVectorConstructor<DamageGroup *>("VectorClass<DamageGroup *>(int, T *)");
 	TestVectorConstructor<unsigned short>("VectorClass<unsigned short>(int, T *)");
 
-	MapClass::Instance.CellItems = oldCells;
-	MapClass::Instance.CellCapacity = oldCapacity;
+	MapClass::Instance.Cells.Items = oldCells;
+	MapClass::Instance.Cells.Capacity = oldCapacity;
 
 	if (failures == 0) {
 		std::printf("ok\n");

@@ -35,7 +35,7 @@ int main()
 	// The monsters' destructors look at the 5 x 5 cells around them: a map
 	// of empty cells (each the map's InvalidCell), kept until they are gone.
 	static std::vector<CellClass *> noCells(0x40000, nullptr);
-	MapClass::Instance.CellItems = noCells.data();
+	MapClass::Instance.Cells.Items = noCells.data();
 	FakeVeinhole a;
 	FakeVeinhole b;
 	FakeVeinhole c;

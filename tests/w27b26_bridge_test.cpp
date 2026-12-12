@@ -103,8 +103,8 @@ struct World
 	World() : Pointers(0x40000, nullptr), Storage(Side * Side)
 	{
 		MapClass & map = MapClass::Instance;
-		SavedItems = map.CellItems;
-		SavedCapacity = map.CellCapacity;
+		SavedItems = map.Cells.Items;
+		SavedCapacity = map.Cells.Capacity;
 		SavedMapRect = map.MapRect;
 		SavedVisible = map.VisibleRect;
 		for (int y = 0; y < Side; ++y) {
@@ -114,8 +114,8 @@ struct World
 				Pointers[static_cast<std::size_t>(y * 0x200 + x)] = &cell;
 			}
 		}
-		map.CellItems = Pointers.data();
-		map.CellCapacity = static_cast<int>(Pointers.size());
+		map.Cells.Items = Pointers.data();
+		map.Cells.Capacity = static_cast<int>(Pointers.size());
 		map.MapRect = RectangleStruct{0, 0, 4, 11};
 		map.VisibleRect = RectangleStruct{-20, -2, 60, 60};
 		SavedDimension = AStarClass::MapCellDimension;
@@ -131,8 +131,8 @@ struct World
 	~World()
 	{
 		MapClass & map = MapClass::Instance;
-		map.CellItems = SavedItems;
-		map.CellCapacity = SavedCapacity;
+		map.Cells.Items = SavedItems;
+		map.Cells.Capacity = SavedCapacity;
 		map.MapRect = SavedMapRect;
 		map.VisibleRect = SavedVisible;
 		RMG::Cells = SavedCells;

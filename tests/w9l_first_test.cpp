@@ -872,14 +872,14 @@ void TestAudio()
 	Check("IsPlaying: flag 1 set", stream.IsPlaying() == 1);
 
 	// IsFading / FadeOut.
-	channel.Volume = VolumeStruct{};
-	channel.Volume.Current = 0x4000 << 16;
-	channel.Volume.Target = 0x4000 << 16;
+	channel.Levels.Volume = VolumeStruct{};
+	channel.Levels.Volume.Current = 0x4000 << 16;
+	channel.Levels.Volume.Target = 0x4000 << 16;
 	stream.Flags = 1;
 	Check("IsFading: at rest", stream.IsFading() == 0);
 	stream.FadeOut();
-	Check("FadeOut: the channel's level is to fade to 0", channel.Volume.Target == 0 && channel.Volume.Current == (0x4000 << 16)
-		&& (channel.Volume.Flags & VolumeStruct::Immediate) == 0);
+	Check("FadeOut: the channel's level is to fade to 0", channel.Levels.Volume.Target == 0 && channel.Levels.Volume.Current == (0x4000 << 16)
+		&& (channel.Levels.Volume.Flags & VolumeStruct::Immediate) == 0);
 	Check("IsFading: on its way", stream.IsFading() == 1);
 	stream.Flags = 2;
 	Check("IsFading: not for a stream that is not playing", stream.IsFading() == 0);
@@ -915,10 +915,10 @@ int main()
 	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	RulesClass::Instance = &TheRules();
 	ScenarioClass::Instance = &TheScenario();
-	CellClass ** const savedItems = MapClass::Instance.CellItems;
-	int const savedCapacity = MapClass::Instance.CellCapacity;
-	MapClass::Instance.CellItems = Cells().data();
-	MapClass::Instance.CellCapacity = static_cast<int>(Cells().size());
+	CellClass ** const savedItems = MapClass::Instance.Cells.Items;
+	int const savedCapacity = MapClass::Instance.Cells.Capacity;
+	MapClass::Instance.Cells.Items = Cells().data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(Cells().size());
 
 	TestAStar();
 	TestVectorClear();
@@ -928,8 +928,8 @@ int main()
 	TestFont();
 	TestAudio();
 
-	MapClass::Instance.CellItems = savedItems;
-	MapClass::Instance.CellCapacity = savedCapacity;
+	MapClass::Instance.Cells.Items = savedItems;
+	MapClass::Instance.Cells.Capacity = savedCapacity;
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

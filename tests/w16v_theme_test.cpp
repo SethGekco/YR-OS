@@ -114,10 +114,10 @@ void TestSmall()
 	stream.Channel = &channel;
 	theme.Stream = &stream;
 	theme.IsFading = false;
-	channel.Volume.Current = 0x40000000;
-	channel.Volume.Target = 0x40000000;
+	channel.Levels.Volume.Current = 0x40000000;
+	channel.Levels.Volume.Target = 0x40000000;
 	theme.FadeOut();
-	Check("fade out: the stream's level fades to 0", theme.IsFading && channel.Volume.Target == 0);
+	Check("fade out: the stream's level fades to 0", theme.IsFading && channel.Levels.Volume.Target == 0);
 
 	stream.Flags = 0;
 	Stops = 0;
@@ -131,7 +131,7 @@ void TestSmall()
 	// is asked to stop a channel with flag 1); no halt callback clears the
 	// stream's flag here, so it still counts as playing.
 	channel.Flags = 1;
-	channel.Volume.Current = 0;
+	channel.Levels.Volume.Current = 0;
 	Check("is playing: a finished fade halts the stream", theme.IsPlaying() && Locks == 2 && Stops == 1);
 	theme.IsFading = false;
 	Check("is playing: no halt without a fade asked for", theme.IsPlaying() && Locks == 2);
@@ -223,10 +223,10 @@ void TestPlay()
 	// The fade asked for is still on its way, so the check halts nothing.
 	Locks = 0;
 	theme.IsFading = true;
-	channel.Volume.Current = 1;
+	channel.Levels.Volume.Current = 1;
 	Check("play -1: stopped", theme.Play(-1) == -1 && theme.LastTheme == -1 && theme.QueuedTheme == -1
 		&& !theme.IsFading && Locks == 1);
-	channel.Volume.Current = 0;
+	channel.Levels.Volume.Current = 0;
 	// -3 likewise (nothing plays now, so no halt).
 	Check("play -3: nothing queued", theme.Play(-3) == -1 && theme.QueuedTheme == -1 && Locks == 1);
 	// -2 is only queued.
@@ -373,9 +373,9 @@ void TestClearAndWait()
 	AudioStream stream;
 	stream.Channel = &channel;
 	stream.Flags = 1;
-	channel.Volume.Current = 5;
-	channel.Volume.Target = 0;
-	channel.Volume.Duration = 100;
+	channel.Levels.Volume.Current = 5;
+	channel.Levels.Volume.Target = 0;
+	channel.Levels.Volume.Duration = 100;
 	auto * const savedClock = Game::AudioGetTimeCallback;
 	Game::AudioGetTimeCallback = TestClock;
 	WaitChannel = &channel;
@@ -386,14 +386,14 @@ void TestClearAndWait()
 			++CallBacks;
 			Clock += 10;
 			if (CallBacks == 3) {
-				WaitChannel->Volume.Current = 0;
+				WaitChannel->Levels.Volume.Current = 0;
 			}
 		}};
 		stream.WaitForFade();
 		Check("wait: until the level arrives", CallBacks == 3);
 	}
 	// ... or the level's Duration has passed (1000 + 100: ten rounds).
-	channel.Volume.Current = 5;
+	channel.Levels.Volume.Current = 5;
 	CallBacks = 0;
 	Clock = 1000;
 	{
@@ -411,7 +411,7 @@ void TestClearAndWait()
 		// A 64-bit deadline: the high word decides first.
 		stream.Flags = 1;
 		Clock = 0xFFFFFFF0ull;
-		channel.Volume.Duration = 0x20;
+		channel.Levels.Volume.Duration = 0x20;
 		stream.WaitForFade();
 		Check("wait: the deadline past 32 bits", CallBacks == 4 && Clock == 0x100000018ull);
 	}
@@ -434,13 +434,13 @@ void TestClearAndWait()
 	owned->InitNode();
 	owned->Channel = &channel;
 	owned->Flags = 0;
-	channel.Volume.Target = 0x10000;
+	channel.Levels.Volume.Target = 0x10000;
 	channel.Flags = 1;
 	Stops = 0;
 	theme.Stream = owned;
 	theme.Clear();
 	// Halted twice: by Clear and by Destroy.
-	Check("clear: the stream faded, halted and destroyed", theme.Stream == nullptr && channel.Volume.Target == 0
+	Check("clear: the stream faded, halted and destroyed", theme.Stream == nullptr && channel.Levels.Volume.Target == 0
 		&& Stops == 2);
 }
 

@@ -39,11 +39,13 @@ protected:
 // The other notice interface (.?AVINoticeSource@@, vtable 0x7E1FB4, its
 // one slot the shared stub 0x4C9150): every game object has one, its base
 // at +0x0C (AbstractClass's slot is a thiscall with one argument that does
-// nothing). Named after the interface (YRpp's name).
+// nothing), and the loading screen (ProgressScreenClass) is one at +0x00,
+// whose slot keeps the sink it is given (the loading manager, an
+// INoticeSink). Named by that behavior (?).
 class INoticeSource
 {
 public:
-	virtual void INoticeSource_Unknown(int value) = 0;
+	virtual void Attach_Sink(INoticeSink * sink) = 0;
 
 protected:
 	~INoticeSource() = default;

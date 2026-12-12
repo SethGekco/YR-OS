@@ -31,8 +31,8 @@ int main()
 {
 	RulesToTheEnd(); // unit types die announcing themselves to the rules (0x748190)
 	static CellClass * cellTable[0x40000] = {};
-	MapClass::Instance.CellItems = cellTable;
-	MapClass::Instance.CellCapacity = 0x40000;
+	MapClass::Instance.Cells.Items = cellTable;
+	MapClass::Instance.Cells.Capacity = 0x40000;
 	CellClass cellA;
 	cellA.MapCoords = CellStruct{3, 4};
 	cellTable[4 * 0x200 + 3] = &cellA;

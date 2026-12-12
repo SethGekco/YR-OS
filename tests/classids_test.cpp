@@ -175,7 +175,7 @@ int main()
 		// The monster's destructor looks at the 5 x 5 cells around it: a map
 		// of empty cells (each the map's InvalidCell).
 		std::vector<CellClass *> noCells(0x40000, nullptr);
-		MapClass::Instance.CellItems = noCells.data();
+		MapClass::Instance.Cells.Items = noCells.data();
 		{
 			FakeVeinhole object;
 			ClassID id{};
@@ -184,7 +184,7 @@ int main()
 			Check("VeinholeMonsterClass null", object.GetClassID(nullptr) == static_cast<long>(0x80004003u));
 			Check("VeinholeMonsterClass size", object.Size() == 0x108);
 		}
-		MapClass::Instance.CellItems = nullptr;
+		MapClass::Instance.Cells.Items = nullptr;
 	}
 	{
 		static WarheadTypeClass object;

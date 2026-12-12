@@ -271,7 +271,9 @@ public:
 	AudioSampleData Format;              // +0x5C  (?) the file's format
 	FileClass * File = nullptr;          // +0x7C
 	int PauseCount = 0;                  // +0x80  (?)
+	int unknown_84 = 0;                  // +0x84  (?) nothing converted reads it
 	int Busy = 0;                        // +0x88  (?) Halt and PlayWAV do nothing while it is not 0
+	int unknown_8C = 0;                  // +0x8C  (?) nothing converted reads it
 	int ChunkSize = 0;                   // +0x90  (?) the bytes the channel was handed last
 	int DataSize = 0;                    // +0x94  (?) the file's data bytes
 	int DataStart = 0;                   // +0x98  (?) where they start in the file

@@ -47,13 +47,13 @@ struct Board
 {
 	Board() : Cells(0x40000, nullptr), Storage(64)
 	{
-		MapClass::Instance.CellItems = Cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(Cells.size());
+		MapClass::Instance.Cells.Items = Cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(Cells.size());
 	}
 	~Board()
 	{
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 	}
 	CellClass & Put(short x, short y)
 	{
@@ -119,10 +119,10 @@ void WalkChecks()
 			Check("no object: nothing", here.FirstObject == &building);
 
 			// A capacity that ends before the cell: skipped.
-			MapClass::Instance.CellCapacity = 7 * 0x200 + 3;
+			MapClass::Instance.Cells.Capacity = 7 * 0x200 + 3;
 			MapClass::Instance.RemoveContentAt(&at, &building);
 			Check("a cell past the capacity is skipped", here.FirstObject == &building);
-			MapClass::Instance.CellCapacity = 0x40000;
+			MapClass::Instance.Cells.Capacity = 0x40000;
 			MapClass::Instance.RemoveContentAt(&at, &building);
 			Check("and taken once it is inside", here.FirstObject == nullptr);
 		}

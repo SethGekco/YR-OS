@@ -357,7 +357,7 @@ bool ScenarioClass::Read_Scenario(char const * scenarioName)
 		LoadProgressManager::Make_Instance(); // 0x552A40 answers the manager
 		manager = LoadProgressManager::Instance;
 		manager->Layout(); // 0x552B10
-		screen.SetLoadManager(manager); // 0x643E80
+		screen.Attach_Sink(manager); // 0x643E80
 		int const side = Player_Side(Instance->CampaignIndex); // +0x34CC
 		Instance->PlayerSideIndex = side; // +0x34B8
 		screen.SetSide(side); // 0x642B10
@@ -416,7 +416,7 @@ bool ScenarioClass::Read_Scenario(char const * scenarioName)
 		--Unsorted::ScenarioInit;
 		Set_Loading_Byte(Instance, false);
 		if (manager != nullptr) {
-			ProgressScreenClass::Instance.SetLoadManager(nullptr);
+			ProgressScreenClass::Instance.Attach_Sink(nullptr);
 			LoadProgressManager::Delete_Instance(); // 0x552AA0
 		}
 		return false;
@@ -453,7 +453,7 @@ bool ScenarioClass::Read_Scenario(char const * scenarioName)
 	Set_Loading_Byte(Instance, false);
 	ProgressScreenClass::Instance.Stop(); // 0x642AD0
 	if (manager != nullptr) {
-		ProgressScreenClass::Instance.SetLoadManager(nullptr);
+		ProgressScreenClass::Instance.Attach_Sink(nullptr);
 		// Quirk kept: here the manager's destructor body alone runs
 		// (0x554370): the object is neither freed nor forgotten, so
 		// LoadProgressManager::Instance keeps naming it, its pictures and

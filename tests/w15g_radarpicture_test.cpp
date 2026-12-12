@@ -304,10 +304,10 @@ int main()
 		cells[i].MapCoords = places[i];
 		pointers[static_cast<std::size_t>(places[i].Y * 0x200 + places[i].X)] = &cells[i];
 	}
-	CellClass ** const savedCells = map.CellItems;
+	CellClass ** const savedCells = map.Cells.Items;
 	RectangleStruct const savedMapRect = map.MapRect;
 	RectangleStruct const savedVisible = map.VisibleRect;
-	map.CellItems = pointers.data();
+	map.Cells.Items = pointers.data();
 	map.MapRect = RectangleStruct{0, 0, 3, 8};
 	map.VisibleRect = RectangleStruct{0, 0, 3, 3};
 	// Each cell on a tile of its own colour (GetRadarColors, 0x47C060,
@@ -329,7 +329,7 @@ int main()
 	TestPoint(radar);
 	ScenarioClass::Instance = savedScenario;
 
-	map.CellItems = savedCells;
+	map.Cells.Items = savedCells;
 	map.MapRect = savedMapRect;
 	map.VisibleRect = savedVisible;
 	Drawing::RedShiftLeft = savedShifts[0];

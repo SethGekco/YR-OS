@@ -180,10 +180,10 @@ int main()
 		cells[i].MapCoords = places[i];
 		pointers[static_cast<std::size_t>(places[i].Y * 0x200 + places[i].X)] = &cells[i];
 	}
-	CellClass ** const savedCells = map.CellItems;
+	CellClass ** const savedCells = map.Cells.Items;
 	RectangleStruct const savedMapRect = map.MapRect;
 	RectangleStruct const savedVisible = map.VisibleRect;
-	map.CellItems = pointers.data();
+	map.Cells.Items = pointers.data();
 	map.MapRect = RectangleStruct{0, 0, 3, 8};
 	map.VisibleRect = RectangleStruct{0, 0, 3, 3};
 	ScenarioClass scenario;
@@ -218,7 +218,7 @@ int main()
 	radar.unknown_1220 = nullptr;
 	radar.unknown_cells_1224.Clear();
 	ScenarioClass::Instance = savedScenario;
-	map.CellItems = savedCells;
+	map.Cells.Items = savedCells;
 	map.MapRect = savedMapRect;
 	map.VisibleRect = savedVisible;
 	if (failures != 0) {

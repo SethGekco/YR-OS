@@ -80,8 +80,8 @@ int MapClass::Write_IsoMapPack5(Pipe * sink) const
 	LZOPipe pack(0, 0x2000); // 0x55C2B0
 	pack.Pipe::Put_To(sink); // 0x631CC0, a direct call
 	int total = 0;
-	for (int i = 0; i < CellCapacity; ++i) { // +0x140, read each time round
-		CellClass * const cell = CellItems[i]; // +0x13C
+	for (int i = 0; i < Cells.Capacity; ++i) { // +0x140, read each time round
+		CellClass * const cell = Cells.Items[i]; // +0x13C
 		// Index 0 is passed over (kept: the cell at 0,0 would fail the test
 		// of the zero cell anyway).
 		if (i == 0 || cell == nullptr) {
@@ -141,16 +141,16 @@ int MapClass::Write_IsoMapPack(Pipe * sink) const
 	pack.Pipe::Put_To(sink);  // 0x631CC0, a direct call
 	int total = 0;
 	// Three passes over the whole vector, null cells as InvalidCell.
-	for (int i = 0; i < CellCapacity; ++i) { // +0x140, read each time round
-		CellClass const * const cell = CellItems[i] != nullptr ? CellItems[i] : &InvalidCell; // +0x13C; 0xABDC50
+	for (int i = 0; i < Cells.Capacity; ++i) { // +0x140, read each time round
+		CellClass const * const cell = Cells.Items[i] != nullptr ? Cells.Items[i] : &InvalidCell; // +0x13C; 0xABDC50
 		total += pack.LCWPipe::Put(&cell->IsoTileTypeIndex, 2); // +0x38 (0xABDC88); 0x5520A0
 	}
-	for (int i = 0; i < CellCapacity; ++i) {
-		CellClass const * const cell = CellItems[i] != nullptr ? CellItems[i] : &InvalidCell;
+	for (int i = 0; i < Cells.Capacity; ++i) {
+		CellClass const * const cell = Cells.Items[i] != nullptr ? Cells.Items[i] : &InvalidCell;
 		total += pack.LCWPipe::Put(&cell->SubTileIndex, 1); // +0x11A (0xABDD6A)
 	}
-	for (int i = 0; i < CellCapacity; ++i) {
-		CellClass const * const cell = CellItems[i] != nullptr ? CellItems[i] : &InvalidCell;
+	for (int i = 0; i < Cells.Capacity; ++i) {
+		CellClass const * const cell = Cells.Items[i] != nullptr ? Cells.Items[i] : &InvalidCell;
 		total += pack.LCWPipe::Put(&cell->Level, 1); // +0x11B (0xABDD6B)
 	}
 	return total;
@@ -165,8 +165,8 @@ int MapClass::Write_IsoMapPack2(Pipe * sink) const
 	LCWPipe pack(0, 0x2000); // 0x551FF0
 	pack.Pipe::Put_To(sink); // 0x631CC0
 	int total = 0;
-	for (int i = 0; i < CellCapacity; ++i) { // +0x140
-		CellClass * const cell = CellItems[i]; // +0x13C
+	for (int i = 0; i < Cells.Capacity; ++i) { // +0x140
+		CellClass * const cell = Cells.Items[i]; // +0x13C
 		if (!WrittenInList(*this, i, cell)) {
 			continue;
 		}
@@ -192,8 +192,8 @@ int MapClass::Write_IsoMapPack2(Pipe * sink) const
 int MapClass::Write_IsoMapPack3(Pipe * sink) const
 {
 	int total = 0;
-	for (int i = 0; i < CellCapacity; ++i) { // +0x140
-		CellClass * const cell = CellItems[i]; // +0x13C
+	for (int i = 0; i < Cells.Capacity; ++i) { // +0x140
+		CellClass * const cell = Cells.Items[i]; // +0x13C
 		if (!WrittenInList(*this, i, cell)) {
 			continue;
 		}
@@ -214,8 +214,8 @@ int MapClass::Write_IsoMapPack4(Pipe * sink) const
 	LZOPipe pack(0, 0x2000); // 0x55C2B0
 	pack.Pipe::Put_To(sink); // 0x631CC0
 	int total = 0;
-	for (int i = 0; i < CellCapacity; ++i) { // +0x140
-		CellClass * const cell = CellItems[i]; // +0x13C
+	for (int i = 0; i < Cells.Capacity; ++i) { // +0x140
+		CellClass * const cell = Cells.Items[i]; // +0x13C
 		if (!WrittenInList(*this, i, cell)) {
 			continue;
 		}

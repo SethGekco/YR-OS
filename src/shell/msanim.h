@@ -441,6 +441,7 @@ struct MSTypingAnim
 	// reach the surface's height (slot 32). Named by behavior.
 	void Draw(Surface * surface, RectangleStruct const * clip);
 
+	int unknown_00 = 0;                   // +0x00  not read (MSAnim's vtable word)
 	int X = 0;                            // +0x04
 	int Y = 0;                            // +0x08  read by Draw only
 	bool Visible = false;                 // +0x0C
@@ -448,10 +449,12 @@ struct MSTypingAnim
 	WideWstring Text;                     // +0x1C
 	unsigned Index = 0;                   // +0x20  the first character of the line typed
 	unsigned CursorStep = 0;              // +0x24  0 to 2; the frame offset drawn with
+	int unknown_28 = 0;                   // +0x28  not read
 	int Delay = 0;                        // +0x2C  timer units between updates
 	bool Cursor = false;                  // +0x30
 	MSFont * Font = nullptr;              // +0x34
 	RectangleStruct Rect{0, 0, 0, 0};     // +0x38
+	bool unknown_48 = false;              // +0x48  not read
 	bool Centred = false;                 // +0x49
 	int CentreOffset = 0;                 // +0x4C  added to X when Centred (not computed here)
 	int LineTop = 0;                      // +0x50

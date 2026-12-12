@@ -340,12 +340,12 @@ void TestTilesAndCells()
 	// CanBurrowHere on a 50-wide map whose usable area is 56 < x + y <=
 	// 178, x - y < 34, y - x < 46.
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	CellClass ** const oldCells = MapClass::Instance.CellItems;
-	int const oldCapacity = MapClass::Instance.CellCapacity;
+	CellClass ** const oldCells = MapClass::Instance.Cells.Items;
+	int const oldCapacity = MapClass::Instance.Cells.Capacity;
 	RectangleStruct const savedMapRect = MapClass::Instance.MapRect;
 	RectangleStruct const savedVisible = MapClass::Instance.VisibleRect;
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	MapClass::Instance.MapRect.Width = 50;
 	MapClass::Instance.VisibleRect = RectangleStruct{2, 3, 40, 60};
 	bool const savedActive = Game::IsActive;
@@ -421,8 +421,8 @@ void TestTilesAndCells()
 	Game::IsActive = savedActive;
 	MapClass::Instance.MapRect = savedMapRect;
 	MapClass::Instance.VisibleRect = savedVisible;
-	MapClass::Instance.CellItems = oldCells;
-	MapClass::Instance.CellCapacity = oldCapacity;
+	MapClass::Instance.Cells.Items = oldCells;
+	MapClass::Instance.Cells.Capacity = oldCapacity;
 }
 
 void TestFoot()
@@ -490,10 +490,10 @@ void TestInfantry()
 	GameOptionsClass::Instance.GameSpeed = 0;
 
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	CellClass ** const oldCells = MapClass::Instance.CellItems;
-	int const oldCapacity = MapClass::Instance.CellCapacity;
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	CellClass ** const oldCells = MapClass::Instance.Cells.Items;
+	int const oldCapacity = MapClass::Instance.Cells.Capacity;
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	static CellClass ground;
 	ground.MapCoords = CellStruct{20, 30};
 	ground.Level = 2;
@@ -784,8 +784,8 @@ void TestInfantry()
 	}
 
 	ScenarioClass::Instance = oldScenario;
-	MapClass::Instance.CellItems = oldCells;
-	MapClass::Instance.CellCapacity = oldCapacity;
+	MapClass::Instance.Cells.Items = oldCells;
+	MapClass::Instance.Cells.Capacity = oldCapacity;
 	GameOptionsClass::Instance.GameSpeed = savedSpeed;
 	Unsorted::CurrentFrame = savedFrame;
 	Unsorted::LevelHeight = savedLevelHeight;

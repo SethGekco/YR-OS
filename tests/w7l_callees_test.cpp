@@ -240,8 +240,8 @@ int main()
 				cells[y * 0x200 + x] = &cell;
 			}
 		}
-		MapClass::Instance.CellItems = cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+		MapClass::Instance.Cells.Items = cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 		auto At = [&](int x, int y) -> CellClass * { return cells[y * 0x200 + x]; };
 
 		OverlayTypeClass overlays[2];
@@ -394,8 +394,8 @@ int main()
 
 		HouseClass::ArrayItems = oldHouses;
 		OverlayTypeClass::Array.Clear();
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 		Unsorted::LevelHeight = oldLevelHeight;
 		RulesClass::Instance = oldRules;
 	}

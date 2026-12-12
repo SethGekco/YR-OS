@@ -717,7 +717,7 @@ void DestroyBridgeAt(MapClass * map, bool concrete, CellStruct const & cell)
 		int const index = cursor.Y * 512 + cursor.X;
 		// (The map's own cell list, +0x13C, read without a range check in
 		// the original; the bounds keep it in range.)
-		if (index >= 0 && index < 0x40000 && map->CellItems[index] != nullptr) {
+		if (index >= 0 && index < 0x40000 && map->Cells.Items[index] != nullptr) {
 			CellClass const * const there = MapClass::Instance.GetCellAt(cursor);
 			if (MapClass::IsBridgeStartCell(there->IsoTileTypeIndex - set + 1, there)) { // +0x38; 0x5746C0
 				started = true;

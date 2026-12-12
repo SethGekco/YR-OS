@@ -175,8 +175,8 @@ int main()
 	// BuildingLightClass::SetBehaviour
 	{
 		std::vector<CellClass *> cells(0x40000, nullptr);
-		MapClass::Instance.CellItems = cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+		MapClass::Instance.Cells.Items = cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 		CellClass centre, corner, far;
 		centre.MapCoords = CellStruct{10, 10};
 		corner.MapCoords = CellStruct{11, 11};
@@ -222,8 +222,8 @@ int main()
 		Check("nobody in range keeps the old object", light.FollowingObject == &enemyTank);
 		Check("the other slots", light.WhatAmI() == AbstractType::BuildingLight && light.GetType() == nullptr
 			&& light.InWhichLayer() == Layer::Air);
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 	}
 
 	// BounceClass

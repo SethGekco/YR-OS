@@ -86,8 +86,8 @@ struct GlobalMap
 		for (int zone = 0; zone < 13; ++zone) {
 			SavedZones[zone] = map.MovementZones[zone];
 		}
-		map.CellItems = Cells.data();
-		map.CellCapacity = static_cast<int>(Cells.size());
+		map.Cells.Items = Cells.data();
+		map.Cells.Capacity = static_cast<int>(Cells.size());
 		map.MapRect = RectangleStruct{0, 0, 10, 20};
 		map.VisibleRect = RectangleStruct{1, 2, 8, 14};
 		MapClass::InvalidCell = CellClass{};
@@ -95,8 +95,8 @@ struct GlobalMap
 	~GlobalMap()
 	{
 		MapClass & map = MapClass::Instance;
-		map.CellItems = nullptr;
-		map.CellCapacity = 0;
+		map.Cells.Items = nullptr;
+		map.Cells.Capacity = 0;
 		map.MapRect = SavedRect;
 		map.VisibleRect = SavedVisible;
 		map.LevelAndPassability = SavedEntries;

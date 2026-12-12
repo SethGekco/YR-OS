@@ -792,8 +792,8 @@ bool InSquare(int x, int y, int left, int top)
 void Test_DrawMap()
 {
 	MapClass & map = MapClass::Instance;
-	CellClass ** const savedItems = map.CellItems;
-	int const savedCapacity = map.CellCapacity;
+	CellClass ** const savedItems = map.Cells.Items;
+	int const savedCapacity = map.Cells.Capacity;
 	RectangleStruct const savedMapRect = map.MapRect;
 	RectangleStruct const savedVisible = map.VisibleRect;
 
@@ -809,8 +809,8 @@ void Test_DrawMap()
 			pointers[static_cast<std::size_t>(y * 0x200 + x)] = &cell;
 		}
 	}
-	map.CellItems = pointers.data();
-	map.CellCapacity = static_cast<int>(pointers.size());
+	map.Cells.Items = pointers.data();
+	map.Cells.Capacity = static_cast<int>(pointers.size());
 	map.MapRect = RectangleStruct{0, 0, 4, 11};
 	map.VisibleRect = RectangleStruct{1, 2, 30, 30};
 	static TacticalClass tactical;
@@ -1007,8 +1007,8 @@ void Test_DrawMap()
 	HouseClass::ArrayCount = savedHouseCount;
 	ScenarioClass::Instance = nullptr;
 	TacticalClass::Instance = nullptr;
-	map.CellItems = savedItems;
-	map.CellCapacity = savedCapacity;
+	map.Cells.Items = savedItems;
+	map.Cells.Capacity = savedCapacity;
 	map.MapRect = savedMapRect;
 	map.VisibleRect = savedVisible;
 }

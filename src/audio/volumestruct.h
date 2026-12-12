@@ -115,4 +115,8 @@ struct AudioLevelsTag
 	VolumeStruct Volume;     // +0x00  0 .. 0x4000
 	VolumeStruct unknown_28; // +0x28  starts at 100
 	VolumeStruct Pan;        // +0x50  0 (left) .. 0x4000 (right)
+	// (?) Eight bytes more: the levels are 0x80 bytes in a channel and an
+	// event; nothing converted reads them.
+	int unknown_78 = 0;      // +0x78
+	int unknown_7C = 0;      // +0x7C
 };

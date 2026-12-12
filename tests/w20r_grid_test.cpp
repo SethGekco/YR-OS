@@ -208,10 +208,10 @@ void TestShoreMask(W10a::World & world)
 	grid(6, 6).unknown_bool_4A = true;
 	// A missing neighbour counts as the cell's own water.
 	Cell(6, 6)->IsoTileTypeIndex = 21;
-	CellClass * const saved = Map().CellItems[5 * 0x200 + 5];
-	Map().CellItems[5 * 0x200 + 5] = nullptr;
+	CellClass * const saved = Map().Cells.Items[5 * 0x200 + 5];
+	Map().Cells.Items[5 * 0x200 + 5] = nullptr;
 	CheckIs("ShoreMask: a missing neighbour, the cell wet", RMG::ShoreMask(Map(), Cell(6, 6), 2), 0xC2);
-	Map().CellItems[5 * 0x200 + 5] = saved;
+	Map().Cells.Items[5 * 0x200 + 5] = saved;
 	world.Reset();
 }
 

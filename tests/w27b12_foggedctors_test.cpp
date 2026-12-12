@@ -160,8 +160,8 @@ void SetUp()
 	sunken.OverlayTypeIndex = -1;
 	cells[7 * 0x200 + 12] = &home;
 	cells[7 * 0x200 + 13] = &sunken;
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 
 	Fill(picture, 4);
 	plainType = new OverlayTypeClass(); // type objects are never deleted

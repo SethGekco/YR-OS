@@ -86,8 +86,8 @@ struct World
 				Pointers[static_cast<std::size_t>(y * 0x200 + x)] = &cell;
 			}
 		}
-		map.CellItems = Pointers.data();
-		map.CellCapacity = static_cast<int>(Pointers.size());
+		map.Cells.Items = Pointers.data();
+		map.Cells.Capacity = static_cast<int>(Pointers.size());
 		// 16 entries a row (Width + 1 + Height). The legal cells
 		// (MapClass::CoordinatesLegal, the surface indices) are those with
 		// 4 < x + y <= 26 and x and y less than 4 apart: the tests work

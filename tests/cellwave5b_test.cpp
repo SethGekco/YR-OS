@@ -75,8 +75,8 @@ int main()
 	Unsorted::LevelHeight = 104;
 
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 
 	static HouseClass player;
 	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
@@ -413,8 +413,8 @@ int main()
 
 	SessionClass::Instance.GameMode = savedMode;
 	HouseClass::CurrentPlayer = savedPlayer;
-	MapClass::Instance.CellItems = nullptr;
-	MapClass::Instance.CellCapacity = 0;
+	MapClass::Instance.Cells.Items = nullptr;
+	MapClass::Instance.Cells.Capacity = 0;
 	Unsorted::LevelHeight = savedLevelHeight;
 
 	if (failures != 0) {

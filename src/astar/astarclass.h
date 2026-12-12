@@ -42,7 +42,7 @@ struct AStarHierarchicalQueue
 // behind them. The names are by behavior (YRpp declares the buffers only).
 struct AStarPathNode
 {
-	CellClass ** CellSlot;  // +0x00  the cell's entry in MapClass::CellItems
+	CellClass ** CellSlot;  // +0x00  the cell's entry in MapClass::Cells.Items
 	int Level;              // +0x04  the cell's level, plus 4 on the bridge over it
 	AStarPathNode * Parent; // +0x08  the node it was reached from; null for the start
 };

@@ -41,8 +41,8 @@ int main()
 {
 	MapClass & map = MapClass::Instance;
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	map.CellItems = cells.data();
-	map.CellCapacity = static_cast<int>(cells.size());
+	map.Cells.Items = cells.data();
+	map.Cells.Capacity = static_cast<int>(cells.size());
 
 	// GetCellAt / GetTargetCell
 	CellClass c;
@@ -176,8 +176,8 @@ int main()
 		&& MapClass::InvalidCell.MapCoords == CellStruct{300, 13});
 	Check("threat: negative coordinates divide toward zero", map.GetThreatPosed(CellStruct{-3, -3}, &house) == 9);
 
-	map.CellItems = nullptr;
-	map.CellCapacity = 0;
+	map.Cells.Items = nullptr;
+	map.Cells.Capacity = 0;
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

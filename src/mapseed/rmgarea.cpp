@@ -18,7 +18,7 @@ CellClass * CellOrInvalid(CellStruct const & at)
 	int const index = at.Y * 0x200 + at.X;
 	CellClass * cell = nullptr;
 	if (index >= 0 && index < 0x40000) {
-		cell = MapClass::Instance.CellItems[index]; // 0x87F924
+		cell = MapClass::Instance.Cells.Items[index]; // 0x87F924
 	}
 	if (cell == nullptr) {
 		MapClass::InvalidCell.MapCoords = at; // 0xABDC74

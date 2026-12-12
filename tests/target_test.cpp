@@ -93,8 +93,8 @@ int main()
 	// The map's cell table: empty, so every cell lookup answers InvalidCell
 	// with the coordinates asked for.
 	static CellClass * cellTable[0x40000] = {};
-	MapClass::Instance.CellItems = cellTable;
-	MapClass::Instance.CellCapacity = 0x40000;
+	MapClass::Instance.Cells.Items = cellTable;
+	MapClass::Instance.Cells.Capacity = 0x40000;
 
 	Check("5 bytes", sizeof(TargetClass) == 5);
 

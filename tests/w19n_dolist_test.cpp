@@ -305,8 +305,8 @@ void TestMegaMissions()
 	std::vector<CellClass *> cells(0x40000, nullptr);
 	cells[5 * 0x200 + 5] = &here;
 	cells[5 * 0x200 + 6] = &there;
-	CellClass ** const savedCells = MapClass::Instance.CellItems;
-	MapClass::Instance.CellItems = cells.data();
+	CellClass ** const savedCells = MapClass::Instance.Cells.Items;
+	MapClass::Instance.Cells.Items = cells.data();
 	Soldier soldiers[6];
 	for (int i = 0; i < 6; ++i) {
 		soldiers[i].Number = i;
@@ -356,7 +356,7 @@ void TestMegaMissions()
 		TargetIndex.Remove_Index(soldiers[i].UniqueID);
 		Soldiers[i] = nullptr;
 	}
-	MapClass::Instance.CellItems = savedCells;
+	MapClass::Instance.Cells.Items = savedCells;
 }
 
 void TestFrameInfo()

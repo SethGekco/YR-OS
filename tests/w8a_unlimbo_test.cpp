@@ -71,10 +71,10 @@ struct Board
 {
 	Board() : Cells(0x40000, nullptr), Storage(16)
 	{
-		OldItems = MapClass::Instance.CellItems;
-		OldCapacity = MapClass::Instance.CellCapacity;
-		MapClass::Instance.CellItems = Cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(Cells.size());
+		OldItems = MapClass::Instance.Cells.Items;
+		OldCapacity = MapClass::Instance.Cells.Capacity;
+		MapClass::Instance.Cells.Items = Cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(Cells.size());
 		// The path finder's two arrays the executable makes with the map
 		// ((Width + 1 + Height) squared entries: one for this empty
 		// MapRect), which CellClass::RecalcAttributes writes unchecked.
@@ -88,8 +88,8 @@ struct Board
 	}
 	~Board()
 	{
-		MapClass::Instance.CellItems = OldItems;
-		MapClass::Instance.CellCapacity = OldCapacity;
+		MapClass::Instance.Cells.Items = OldItems;
+		MapClass::Instance.Cells.Capacity = OldCapacity;
 		MapClass::Instance.LevelAndPassability = OldLevels;
 		MapClass::Instance.LevelAndPassabilityStruct2pointer_70 = OldLevels2;
 		MapClass::Instance.ValidMapCellCount = OldValid;

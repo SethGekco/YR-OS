@@ -535,7 +535,7 @@ void CollapseNear(MapClass * map, bool concrete, CellStruct const * cell)
 		}
 		int const index = y * 0x200 + x;
 		// This map's own cell array, unchecked in the original.
-		if (index >= 0 && index < map->CellCapacity && map->CellItems != nullptr && map->CellItems[index] != nullptr) { // +0x13C
+		if (index >= 0 && index < map->Cells.Capacity && map->Cells.Items != nullptr && map->Cells.Items[index] != nullptr) { // +0x13C
 			CellClass const * const here = MapClass::Instance.GetCellAt(at);
 			int const offset = here->IsoTileTypeIndex - set + 1; // +0x38
 			unsigned char const tileCell = static_cast<unsigned char>(here->SubTileIndex); // +0x11A
@@ -1139,7 +1139,7 @@ void RepairAt(MapClass * map, bool concrete, CellStruct const & cell)
 		}
 		int const index = y * 0x200 + x;
 		// This map's own cell array, unchecked in the original.
-		if (!(index >= 0 && index < map->CellCapacity && map->CellItems != nullptr && map->CellItems[index] != nullptr)) { // +0x13C
+		if (!(index >= 0 && index < map->Cells.Capacity && map->Cells.Items != nullptr && map->Cells.Items[index] != nullptr)) { // +0x13C
 			continue;
 		}
 		CellClass const * const here = MapClass::Instance.GetCellAt(at);
@@ -1251,7 +1251,7 @@ void RepairAround(MapClass * map, bool concrete, CellStruct const * cell)
 				if (x < bounds.Left || x > bounds.Left + bounds.Right || y < bounds.Top || y > bounds.Top + bounds.Bottom) {
 					continue;
 				}
-				if (map->CellItems[y * 0x200 + x] == nullptr) { // this map's own array (+0x13C), unchecked
+				if (map->Cells.Items[y * 0x200 + x] == nullptr) { // this map's own array (+0x13C), unchecked
 					continue;
 				}
 				CellClass * const here = MapClass::Instance.GetCellAt(at); // in line, the global map's (0x87F924)
@@ -1344,7 +1344,7 @@ void MapClass::RepairAllBridges()
 	for (int y = MapCoordBounds.Top; y < MapCoordBounds.Top + MapCoordBounds.Bottom; ++y) {
 		for (int x = MapCoordBounds.Left; x < MapCoordBounds.Left + MapCoordBounds.Right; ++x) {
 			CellStruct const at{static_cast<short>(x), static_cast<short>(y)};
-			if (CellItems[at.Y * 0x200 + at.X] == nullptr) { // this map's own array (+0x13C), unchecked
+			if (Cells.Items[at.Y * 0x200 + at.X] == nullptr) { // this map's own array (+0x13C), unchecked
 				continue;
 			}
 			CellClass * const here = Instance.GetCellAt(at); // in line, the global map's (0x87F924)

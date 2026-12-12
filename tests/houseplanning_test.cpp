@@ -133,8 +133,8 @@ int main()
 
 	// Base cells.
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	house.SetBaseSpawnCell(CellStruct{10, 20});
 	CellStruct center;
 	Check("GetBaseCenter falls back to the spawn cell", house.GetBaseCenter(&center) == &center && center == CellStruct{10, 20});

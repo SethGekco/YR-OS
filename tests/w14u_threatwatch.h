@@ -169,7 +169,7 @@ struct Field
 		for (TechnoClass * t : All()) {
 			t->LastLayer = Layer::None;
 			CellStruct const cell{static_cast<short>(t->Location.X / 256), static_cast<short>(t->Location.Y / 256)};
-			if (MapClass::Instance.CellItems != nullptr && MapClass::Instance.GetCellAt(cell)->FirstObject == t) {
+			if (MapClass::Instance.Cells.Items != nullptr && MapClass::Instance.GetCellAt(cell)->FirstObject == t) {
 				MapClass::Instance.GetCellAt(cell)->FirstObject = nullptr;
 			}
 		}

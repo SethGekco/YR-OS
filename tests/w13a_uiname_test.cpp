@@ -104,8 +104,8 @@ void TestUIName()
 	// the disguise sensors of the cell under the unit, so the map gets a
 	// cell table (all empty: MapClass::InvalidCell, no sensors).
 	static std::vector<CellClass *> cells(0x40000, nullptr);
-	CellClass ** const savedCells = MapClass::Instance.CellItems;
-	MapClass::Instance.CellItems = cells.data();
+	CellClass ** const savedCells = MapClass::Instance.Cells.Items;
+	MapClass::Instance.Cells.Items = cells.data();
 	// Two different houses (two houses of index -1 count as allied).
 	house.ArrayIndex = 0;
 	other.ArrayIndex = 1;
@@ -121,7 +121,7 @@ void TestUIName()
 	unit.Disguise = nullptr;
 	Check("disguised as nothing: the type's name", unit.UnitClass::GetUIName() == typeName);
 	unit.Disguised = false;
-	MapClass::Instance.CellItems = savedCells;
+	MapClass::Instance.Cells.Items = savedCells;
 
 	// Several turrets, but no turret tooltips: the type's name.
 	type.TurretCount = 4;

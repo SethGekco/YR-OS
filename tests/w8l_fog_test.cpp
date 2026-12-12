@@ -193,10 +193,10 @@ void TestObject()
 
 	// The destructor's index entry, the building's marks and the dirty
 	// rectangle.
-	CellClass ** const oldCells = MapClass::Instance.CellItems;
-	int const oldCapacity = MapClass::Instance.CellCapacity;
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	CellClass ** const oldCells = MapClass::Instance.Cells.Items;
+	int const oldCapacity = MapClass::Instance.Cells.Capacity;
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	bool const savedActive = Game::IsActive;
 	Game::IsActive = true;
 	static CellClass under;
@@ -271,8 +271,8 @@ void TestObject()
 	TacticalClass::view_bound = savedView;
 	TacticalClass::Instance = savedTactical;
 	Game::IsActive = savedActive;
-	MapClass::Instance.CellItems = oldCells;
-	MapClass::Instance.CellCapacity = oldCapacity;
+	MapClass::Instance.Cells.Items = oldCells;
+	MapClass::Instance.Cells.Capacity = oldCapacity;
 }
 
 void TestPersistence()

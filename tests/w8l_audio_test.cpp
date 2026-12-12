@@ -649,10 +649,10 @@ void TestVoc()
 	// Shroud: silent on cell 0,0 and on a cell neither mapped nor
 	// unfogged.
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	CellClass ** const oldCells = MapClass::Instance.CellItems;
-	int const oldCapacity = MapClass::Instance.CellCapacity;
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	CellClass ** const oldCells = MapClass::Instance.Cells.Items;
+	int const oldCapacity = MapClass::Instance.Cells.Capacity;
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	static CellClass under;
 	under.MapCoords = CellStruct{12, 1};
 	cells[1 * 0x200 + 12] = &under;
@@ -670,8 +670,8 @@ void TestVoc()
 	// (-1, -255) rounds toward zero to cell 0,0, which never sounds.
 	volume = VocClass::VolumeAt(CoordStruct{-1, -255, 0}, &pan, type);
 	Check("VolumeAt: the zero cell", volume == 0.0f && pan == 0);
-	MapClass::Instance.CellItems = oldCells;
-	MapClass::Instance.CellCapacity = oldCapacity;
+	MapClass::Instance.Cells.Items = oldCells;
+	MapClass::Instance.Cells.Capacity = oldCapacity;
 	type->Type = AudioEventClassTag::TypeLocal;
 
 	// PlayGlobal.

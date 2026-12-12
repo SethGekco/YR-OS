@@ -55,8 +55,8 @@ int main()
 	Unsorted::BridgeHeight = 416;
 
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 
 	// PointerGotInvalid
 	{
@@ -489,8 +489,8 @@ int main()
 		MapClass::Instance.VisibleRect = savedVisible;
 	}
 
-	MapClass::Instance.CellItems = nullptr;
-	MapClass::Instance.CellCapacity = 0;
+	MapClass::Instance.Cells.Items = nullptr;
+	MapClass::Instance.Cells.Capacity = 0;
 	Unsorted::LevelHeight = savedLevelHeight;
 	Unsorted::BridgeHeight = savedBridgeHeight;
 

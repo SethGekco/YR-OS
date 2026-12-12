@@ -39,8 +39,8 @@ int main()
 {
 	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	std::vector<CellClass *> cells(0x40000);
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	MapClass::Instance.MapRect = RectangleStruct{0, 0, 50, 0};
 	MapClass::Instance.VisibleRect = RectangleStruct{2, 3, 40, 60};
 
@@ -219,8 +219,8 @@ int main()
 	}
 
 	RulesClass::Instance = savedRules;
-	MapClass::Instance.CellItems = nullptr;
-	MapClass::Instance.CellCapacity = 0;
+	MapClass::Instance.Cells.Items = nullptr;
+	MapClass::Instance.Cells.Capacity = 0;
 
 	if (failures == 0) {
 		std::printf("ok\n");

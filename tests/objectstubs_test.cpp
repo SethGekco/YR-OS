@@ -83,8 +83,8 @@ int main()
 		storage[i].MapCoords = CellStruct{static_cast<short>(i % 512), static_cast<short>(i / 512)};
 		cells[i] = &storage[i];
 	}
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	auto at = [&](int x, int y) -> CellClass & { return storage[static_cast<std::size_t>(y * 512 + x)]; };
 	auto middle = [](int x, int y, int z) { return CoordStruct{x * 256 + 128, y * 256 + 128, z}; };
 

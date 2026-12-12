@@ -65,9 +65,9 @@ struct Spy
 			LentTactical.emplace(); // sets TacticalClass::Instance
 			TacticalClass::Instance = &*LentTactical;
 		}
-		if (MapClass::Instance.CellItems == nullptr) {
+		if (MapClass::Instance.Cells.Items == nullptr) {
 			LentCells.assign(0x40000, nullptr);
-			MapClass::Instance.CellItems = LentCells.data();
+			MapClass::Instance.Cells.Items = LentCells.data();
 		}
 		if (radar.unknown_121C == nullptr) {
 			LentSurface.emplace(0, 0);
@@ -86,8 +86,8 @@ struct Spy
 		if (LentTactical && TacticalClass::Instance == &*LentTactical) {
 			TacticalClass::Instance = nullptr;
 		}
-		if (!LentCells.empty() && MapClass::Instance.CellItems == LentCells.data()) {
-			MapClass::Instance.CellItems = nullptr;
+		if (!LentCells.empty() && MapClass::Instance.Cells.Items == LentCells.data()) {
+			MapClass::Instance.Cells.Items = nullptr;
 		}
 		if (LentSurface && radar.unknown_121C == &*LentSurface) {
 			radar.unknown_121C = nullptr;

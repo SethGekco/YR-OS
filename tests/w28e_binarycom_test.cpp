@@ -80,16 +80,16 @@ struct Cells
 	Cells() : Pointers(0x40000, nullptr)
 	{
 		MapClass & map = MapClass::Instance;
-		Saved = map.CellItems;
+		Saved = map.Cells.Items;
 		Mapped.MapCoords = CellStruct{3, 4};
 		Mapped.AltFlags = 0x8;
 		Plain.MapCoords = CellStruct{2, 2};
 		Plain.AltFlags = 0x7 | 0x10;
 		Pointers[4 * 0x200 + 3] = &Mapped;
 		Pointers[2 * 0x200 + 2] = &Plain;
-		map.CellItems = Pointers.data();
+		map.Cells.Items = Pointers.data();
 	}
-	~Cells() { MapClass::Instance.CellItems = Saved; }
+	~Cells() { MapClass::Instance.Cells.Items = Saved; }
 	Cells(Cells const &) = delete;
 	Cells & operator=(Cells const &) = delete;
 

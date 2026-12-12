@@ -122,12 +122,12 @@ void Offsets()
 void Cells()
 {
 	MapClass & map = MapClass::Instance;
-	CellClass ** const savedItems = map.CellItems;
+	CellClass ** const savedItems = map.Cells.Items;
 	std::vector<CellClass *> items(0x40000, nullptr);
 	static char places[2];
 	CellClass * const first = reinterpret_cast<CellClass *>(&places[0]);
 	items[5 * 0x200 + 3] = first;
-	map.CellItems = items.data();
+	map.Cells.Items = items.data();
 	{
 		TestWave wave;
 		wave.AddCell(CellStruct{3, 5});
@@ -152,7 +152,7 @@ void Cells()
 		wave.Cells.Capacity = 0;
 		wave.Cells.Count = 0;
 	}
-	map.CellItems = savedItems;
+	map.Cells.Items = savedItems;
 }
 
 void Lerp()

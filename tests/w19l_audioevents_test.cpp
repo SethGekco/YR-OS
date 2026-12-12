@@ -204,8 +204,6 @@ void TestFindCull()
 	}
 	AudioEventClassTag a{};
 	AudioEventClassTag b{};
-	a.CullNode.Of = &a;
-	b.CullNode.Of = &b;
 	AudioEventClassTag::CullTable[2 * 10 + 3].AddTail(&a.CullNode);
 	AudioEventClassTag::CullTable[0 * 10 + 9].AddTail(&b.CullNode);
 	Check("cull: none below 0", AudioEventClassTag::FindCull(0) == nullptr);

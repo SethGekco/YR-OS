@@ -80,8 +80,8 @@ int main()
 	{
 		std::vector<CellClass *> cells(0x40000, nullptr);
 		std::vector<CellClass> storage(4);
-		MapClass::Instance.CellItems = cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+		MapClass::Instance.Cells.Items = cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 		MapClass::Instance.MapRect = RectangleStruct{0, 0, 10, 10};
 		CellStruct const places[] = {{8, 8}, {9, 8}, {8, 9}, {2, 2}};
 		for (int i = 0; i < 4; ++i) {
@@ -223,8 +223,8 @@ int main()
 		HouseClass::CurrentPlayer = nullptr;
 		HouseClass::ArrayItems = nullptr;
 		HouseClass::ArrayCount = 0;
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 	}
 
 	if (failures == 0) {

@@ -171,7 +171,10 @@ struct VQAChunkSlot
 // An open movie (0x7DC bytes in the executable, made by VQA::Open through
 // the configuration's memory handler, which is asked for this build's size
 // while MemoryUsed counts the executable's). The fields in address order;
-// the gaps are not read by the executable.
+// the gaps are not read by the executable. Packed to two bytes, as the
+// executable's is (the header's MaxCodebookSize and AudioPreload sit at
+// +0x10A and +0x10E).
+#pragma pack(push, 2)
 struct VQAHandle
 {
 	unsigned short Version = 0;   // +0x00  the header's version
@@ -234,6 +237,7 @@ struct VQAHandle
 	int Unknown140 = 0;           // +0x140  (?) the range the clock plays: its end
 	int Unknown144 = 0;           // +0x144  (?) and its start
 	unsigned TimeBase = 0;        // +0x148  added to the clock (VQA::GetTime)
+	unsigned unknown_14C = 0;     // +0x14C  (?) nothing converted reads it
 	unsigned Flags = 0;           // +0x150  1 sound waits, 2 drawing done, 4 loading done, 8 playing, 0x10 a draw buffer is set, 0x20 the library made it (MakeDrawBuffer), 0x40 paused, 0x80 a range looped, 0x100 a queued range, 0x200 / 0x400 (?) sound held, 0x800 (?) ahead of the clock
 	unsigned AllocFlags = 0;      // +0x154  1 the shared codebook, 2 the shared pointers, 4 the cache were made
 	void * OwnBuffer = nullptr;   // +0x158  the draw buffer MakeDrawBuffer made
@@ -335,6 +339,7 @@ struct VQAHandle
 	unsigned AudioBytesPerSecond = 0; // +0x7CC
 	unsigned char AdpcmState[12] = {}; // +0x7D0  the IMA decoder's state: per channel a dword sample and a word step index
 };
+#pragma pack(pop)
 
 namespace VQA {
 

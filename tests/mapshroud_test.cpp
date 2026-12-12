@@ -35,8 +35,8 @@ int main()
 {
 	MapClass & map = MapClass::Instance;
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	map.CellItems = cells.data();
-	map.CellCapacity = static_cast<int>(cells.size());
+	map.Cells.Items = cells.data();
+	map.Cells.Capacity = static_cast<int>(cells.size());
 	map.MapRect = RectangleStruct{0, 0, 50, 20};
 	map.VisibleRect = RectangleStruct{2, 4, 40, 10};
 
@@ -111,7 +111,7 @@ int main()
 
 	// IsCellAllocated.
 	Check("IsCellAllocated", map.IsCellAllocated(CellStruct{5, 7}) && !map.IsCellAllocated(CellStruct{5, 8}));
-	// Off the grid the executable reads outside CellItems; FIX
+	// Off the grid the executable reads outside Cells.Items; FIX
 	// MapCellAllocatedBound answers false.
 	if constexpr (Fixes::Enabled) {
 		Check("IsCellAllocated: off the grid (fix)", !map.IsCellAllocated(CellStruct{0, -1}));
@@ -133,8 +133,8 @@ int main()
 		&& MapClass::InvalidCell.MapCoords == CellStruct{200, 200});
 	c57.Level = 0;
 
-	map.CellItems = nullptr;
-	map.CellCapacity = 0;
+	map.Cells.Items = nullptr;
+	map.Cells.Capacity = 0;
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

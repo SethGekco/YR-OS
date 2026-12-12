@@ -306,12 +306,12 @@ void MapClass::CreateEmptyMap(RectangleStruct const & rect, bool reuse, char lev
 		static_cast<ObjectClass *>(objects.Items[i])->Mark(MarkType::Up); // slot 73
 	}
 
-	for (int i = 0; i < CellCapacity; ++i) { // +0x140
+	for (int i = 0; i < Cells.Capacity; ++i) { // +0x140
 		// The executable's signed remainder and quotient by 512.
 		int const x = static_cast<short>(i % 0x200);
 		int const y = static_cast<short>(i / 0x200);
-		if (!within(x, y) && CellItems[i] != nullptr) { // +0x13C
-			CellItems[i]->Level = level; // +0x11B
+		if (!within(x, y) && Cells.Items[i] != nullptr) { // +0x13C
+			Cells.Items[i]->Level = level; // +0x11B
 		}
 	}
 
@@ -375,7 +375,7 @@ void MapClass::CreateEmptyMap(RectangleStruct const & rect, bool reuse, char lev
 			if (!within(at.X, at.Y)) {
 				continue;
 			}
-			CellClass *& slot = CellItems[y * 0x200 + x];
+			CellClass *& slot = Cells.Items[y * 0x200 + x];
 			if (slot == nullptr) {
 				// operator new (0x7C8E17) and the constructor (0x47BBF0);
 				// the executable stores null when the allocation fails.
@@ -438,7 +438,7 @@ void MapClass::CreateEmptyMap(RectangleStruct const & rect, bool reuse, char lev
 			if (!edge) {
 				continue;
 			}
-			CellClass *& slot = CellItems[y * 0x200 + x];
+			CellClass *& slot = Cells.Items[y * 0x200 + x];
 			if (slot != nullptr) {
 				delete slot; // slot 8 with 1
 			}
@@ -523,8 +523,8 @@ void MapClass::CreateEmptyMap(RectangleStruct const & rect, bool reuse, char lev
 		}
 		--Unsorted::ScenarioInit;
 
-		for (int i = 0; i < CellCapacity; ++i) {
-			CellClass *& slot = CellItems[i];
+		for (int i = 0; i < Cells.Capacity; ++i) {
+			CellClass *& slot = Cells.Items[i];
 			CellClass * const cell = slot;
 			if (cell == nullptr) {
 				continue;

@@ -126,8 +126,8 @@ int main()
 	// MoveToTiberium
 	{
 		std::vector<CellClass *> cells(0x40000, nullptr);
-		MapClass::Instance.CellItems = cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+		MapClass::Instance.Cells.Items = cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 		CellClass ore;
 		ore.MapCoords = CellStruct{5, 6};
 		cells[6 * 0x200 + 5] = &ore;
@@ -143,8 +143,8 @@ int main()
 		foot.Ore = CellStruct{5, 6};
 		foot.Destination = &ore;
 		Check("a foot with a destination answers false", !foot.MoveToTiberium(3, false) && foot.DestinationsSet == 1);
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 	}
 
 	// vt_entry_4F4, the locomotor slots, FindNearestDockBuilding

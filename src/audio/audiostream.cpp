@@ -34,19 +34,19 @@ unsigned AudioStream::IsPlaying() const
 // gamemd 0x4080B0 AudioStream::FadeIn() (?)
 void AudioStream::FadeIn()
 {
-	Channel->Volume.Fade(0x4000); // +0x14, +0x10; a tail jump
+	Channel->Levels.Volume.Fade(0x4000); // +0x14, +0x10; a tail jump
 }
 
 // gamemd 0x4080C0 AudioStream::FadeOut() (?)
 void AudioStream::FadeOut()
 {
-	Channel->Volume.Fade(0);
+	Channel->Levels.Volume.Fade(0);
 }
 
 // gamemd 0x4080D0 AudioStream::IsFading() const (?)
 int AudioStream::IsFading() const
 {
-	if ((Flags & 1) != 0 && Channel->Volume.Current != Channel->Volume.Target) {
+	if ((Flags & 1) != 0 && Channel->Levels.Volume.Current != Channel->Levels.Volume.Target) {
 		return 1;
 	}
 	return 0;
@@ -57,8 +57,8 @@ void AudioStream::WaitForFade()
 {
 	// The deadline: the clock now plus the level's Duration (+0x20 of the
 	// channel), a 64-bit sum.
-	unsigned long long const deadline = Game::AudioGetTime() + Channel->Volume.Duration; // 0x4093B0
-	while ((Flags & 1) != 0 && Channel->Volume.Current != Channel->Volume.Target) { // +0x0C; channel +0x14, +0x18
+	unsigned long long const deadline = Game::AudioGetTime() + Channel->Levels.Volume.Duration; // 0x4093B0
+	while ((Flags & 1) != 0 && Channel->Levels.Volume.Current != Channel->Levels.Volume.Target) { // +0x0C; channel +0x14, +0x18
 		if (Game::AudioGetTime() >= deadline) {
 			return;
 		}

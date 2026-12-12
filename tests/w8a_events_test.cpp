@@ -378,8 +378,8 @@ void TestWaypoint()
 	cell.MapCoords = CellStruct{10, 10};
 	cell.IsoTileTypeIndex = 0xFFFF;
 	cells[10 * 0x200 + 10] = &cell;
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	world.Scenario.Waypoints[7] = CellStruct{10, 10};
 
 	// The waypoint's cell centre is (2688, 2688, 0); 0x500 = 1280 leptons.
@@ -403,8 +403,8 @@ void TestWaypoint()
 	Check("waypoint: another event", !Ask(near, 8, nullptr, &walker).Result);
 	Check("waypoint: the flag is not set", !Ask(near, 0x22, nullptr, &walker).Persistent);
 
-	MapClass::Instance.CellItems = nullptr;
-	MapClass::Instance.CellCapacity = 0;
+	MapClass::Instance.Cells.Items = nullptr;
+	MapClass::Instance.Cells.Capacity = 0;
 }
 
 void TestHouseKinds()

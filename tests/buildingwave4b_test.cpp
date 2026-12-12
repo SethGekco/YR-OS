@@ -169,8 +169,8 @@ int main()
 	// IsAllFogged, Mark/UnmarkAllOccupationBits, GetFWFlags: a map.
 	{
 		std::vector<CellClass *> cells(0x40000, nullptr);
-		MapClass::Instance.CellItems = cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+		MapClass::Instance.Cells.Items = cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 		CellClass here, east, south;
 		here.MapCoords = CellStruct{3, 7};
 		east.MapCoords = CellStruct{4, 7};
@@ -215,8 +215,8 @@ int main()
 		Check("a dead one neither", building.GetFWFlags() == 0);
 		Retire(eastWall); // the destructor is real (tests/fakes.h)
 		Retire(southWall);
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 	}
 
 	// SetDestination

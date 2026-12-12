@@ -33,6 +33,7 @@ class VoxClass;
 struct VoxQueueNode : AudioListNode // +0x00
 {
 	VoxClass * Vox = nullptr; // +0x0C
+	int unknown_10 = 0;       // +0x10  (?) nothing converted reads it
 	int Priority = 0;         // +0x14  VoxPriority
 	int Type = 0;             // +0x18  VoxType
 	int Serial = 0;           // +0x1C  the request counter modulo 100

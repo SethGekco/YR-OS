@@ -35,7 +35,7 @@ CellClass * MapClass::GetCellAt(CellStruct const & cell) const
 	// The bound is the fixed 512 x 512 layout, not Cells.Capacity (compare
 	// GetTargetCell).
 	if (index >= 0 && index <= 0x3FFFF) {
-		found = CellItems[index];
+		found = Cells.Items[index];
 	}
 	if (found == nullptr) {
 		InvalidCell.MapCoords = cell;
@@ -52,8 +52,8 @@ CellClass * MapClass::GetTargetCell(Point2D const & leptons) const
 	int const x = (leptons.X + ((leptons.X >> 31) & 0xFF)) >> 8;
 	int const y = (leptons.Y + ((leptons.Y >> 31) & 0xFF)) >> 8;
 	int const index = y * 0x200 + x;
-	if (index >= 0 && index < CellCapacity) {
-		CellClass * found = CellItems[index];
+	if (index >= 0 && index < Cells.Capacity) {
+		CellClass * found = Cells.Items[index];
 		if (found != nullptr) {
 			return found;
 		}
@@ -69,7 +69,7 @@ void MapClass::CellIteratorReset()
 	CellIterator_NextX = 1;
 	CellIterator_NextY = width;
 	CellIterator_CurrentY = width - 1;
-	CellIterator_NextCell = CellItems + (width * 0x200 + 1);
+	CellIterator_NextCell = Cells.Items + (width * 0x200 + 1);
 }
 
 // gamemd 0x578290 MapClass::CellIteratorNext()
@@ -102,7 +102,7 @@ CellClass * MapClass::CellIteratorNext()
 		CellIterator_NextY = y + 1;
 	}
 	CellIterator_CurrentY = left;
-	CellIterator_NextCell = CellItems + (CellIterator_NextY * 0x200 + CellIterator_NextX);
+	CellIterator_NextCell = Cells.Items + (CellIterator_NextY * 0x200 + CellIterator_NextX);
 	// The cell under the old pointer is returned without a bounds check,
 	// as in the original.
 	return *at;
@@ -122,7 +122,7 @@ bool MapClass::IsWithinUsableArea(CellStruct const & cell, bool checkLevel) cons
 		int const index = y * 0x200 + x;
 		CellClass * found = nullptr;
 		if (index >= 0 && index <= 0x3FFFF) {
-			found = Instance.CellItems[index];
+			found = Instance.Cells.Items[index];
 		}
 		if (found == nullptr) {
 			InvalidCell.MapCoords = cell;
@@ -151,7 +151,7 @@ bool MapClass::IsWithinRect(RectangleStruct const & rect, CellStruct const & cel
 		int const index = y * 0x200 + x;
 		CellClass * found = nullptr;
 		if (index >= 0 && index < 0x40000) {
-			found = Instance.CellItems[index];
+			found = Instance.Cells.Items[index];
 		}
 		if (found == nullptr) {
 			InvalidCell.MapCoords = cell;
@@ -532,7 +532,7 @@ bool MapClass::IsAllWater(RectangleStruct const & rect)
 			int const index = at.Y * 0x200 + at.X;
 			CellClass * cell = nullptr;
 			if (index >= 0 && index < 0x40000) {
-				cell = Instance.CellItems[index];
+				cell = Instance.Cells.Items[index];
 			}
 			if (cell == nullptr) {
 				InvalidCell.MapCoords = at;
@@ -556,7 +556,7 @@ bool MapClass::AnyObjectNear(CellStruct const & center, int radius)
 			int const index = at.Y * 0x200 + at.X;
 			CellClass * cell = nullptr;
 			if (index >= 0 && index < 0x40000) {
-				cell = Instance.CellItems[index];
+				cell = Instance.Cells.Items[index];
 			}
 			if (cell == nullptr) {
 				InvalidCell.MapCoords = at;
@@ -575,14 +575,14 @@ bool MapClass::IsCellAllocated(CellStruct const & cell) const
 {
 	int const index = cell.Y * 0x200 + cell.X;
 	if constexpr (Fixes::Enabled) {
-		// FIX MapCellAllocatedBound: the executable reads CellItems at any
+		// FIX MapCellAllocatedBound: the executable reads Cells.Items at any
 		// index (outside the array for a cell off the 512 x 512 grid); this
 		// answers false outside it.
 		if (index < 0 || index > 0x3FFFF) {
 			return false;
 		}
 	}
-	return CellItems[index] != nullptr; // +0x13C, unchecked
+	return Cells.Items[index] != nullptr; // +0x13C, unchecked
 }
 
 // gamemd 0x578850 MapClass::ZoneIteratorReset() (?)
@@ -766,7 +766,7 @@ void MapClass::AddContentAt(CellStruct const * cell, ObjectClass * object)
 		return;
 	}
 	// Read once, before the virtual calls.
-	int const capacity = CellCapacity;
+	int const capacity = Cells.Capacity;
 	if (!object->GetType()->AllowCellContent) {
 		return;
 	}
@@ -776,7 +776,7 @@ void MapClass::AddContentAt(CellStruct const * cell, ObjectClass * object)
 	// The cell test made before every lookup below.
 	auto const exists = [this, capacity](CellStruct position) {
 		int const index = position.Y * 0x200 + position.X;
-		return index >= 0 && index < capacity && CellItems[index] != nullptr;
+		return index >= 0 && index < capacity && Cells.Items[index] != nullptr;
 	};
 
 	// The first 32 cells of the foundation. (The original leaves the
@@ -872,7 +872,7 @@ void MapClass::RemoveContentAt(CellStruct const * cell, ObjectClass * object)
 		return;
 	}
 	// Read once, before the virtual calls.
-	int const capacity = CellCapacity;
+	int const capacity = Cells.Capacity;
 	if (!object->GetType()->AllowCellContent) {
 		return;
 	}
@@ -881,7 +881,7 @@ void MapClass::RemoveContentAt(CellStruct const * cell, ObjectClass * object)
 	}
 	auto const exists = [this, capacity](CellStruct position) {
 		int const index = position.Y * 0x200 + position.X;
-		return index >= 0 && index < capacity && CellItems[index] != nullptr;
+		return index >= 0 && index < capacity && Cells.Items[index] != nullptr;
 	};
 
 	// As in AddContentAt.
@@ -2546,7 +2546,7 @@ CellStruct * MapClass::NearestTileCell(CellStruct * result, CellStruct const & c
 	CellClass const * where = nullptr;
 	int const index = cell.Y * 0x200 + cell.X;
 	if (index >= 0 && index < 0x40000) {
-		where = Instance.CellItems[index];
+		where = Instance.Cells.Items[index];
 	}
 	if (where == nullptr) {
 		InvalidCell.MapCoords = cell;
@@ -2618,7 +2618,7 @@ bool MapClass::RemoveCrate(CellStruct const & cell)
 	CellClass * where = nullptr;
 	int const index = cell.Y * 0x200 + cell.X;
 	if (index >= 0 && index < 0x40000) {
-		where = CellItems[index];
+		where = Cells.Items[index];
 	}
 	if (where == nullptr) {
 		InvalidCell.MapCoords = cell;
@@ -2655,8 +2655,8 @@ namespace {
 CellClass * GlobalCellAt(CellStruct const & cell)
 {
 	int const index = cell.Y * 0x200 + cell.X;
-	if (index >= 0 && index < 0x40000 && MapClass::Instance.CellItems[index] != nullptr) {
-		return MapClass::Instance.CellItems[index];
+	if (index >= 0 && index < 0x40000 && MapClass::Instance.Cells.Items[index] != nullptr) {
+		return MapClass::Instance.Cells.Items[index];
 	}
 	MapClass::InvalidCell.MapCoords = cell;
 	return &MapClass::InvalidCell;
@@ -2715,7 +2715,7 @@ int MapClass::LowestCellLevel()
 	}
 	int const count = Cells.Capacity; // +0x140, read once
 	for (int i = 0; i < count; ++i) {
-		CellClass const * const cell = CellItems[i]; // +0x13C
+		CellClass const * const cell = Cells.Items[i]; // +0x13C
 		if (cell == nullptr) {
 			continue;
 		}

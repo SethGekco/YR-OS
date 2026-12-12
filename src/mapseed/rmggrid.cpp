@@ -198,7 +198,7 @@ unsigned RMG::ShoreMask(MapClass const & map, CellClass const * cell, int mode)
 	}
 	// The neighbours straight from the map's cell array (512 a row; the
 	// cell is inside the map, so they all lie in it).
-	CellClass * const * const items = map.CellItems; // +0x13C
+	CellClass * const * const items = map.Cells.Items; // +0x13C
 	int const index = at.Y * 0x200 + at.X;
 	auto const water = [&](int offset) {
 		CellClass const * const other = items[index + offset];

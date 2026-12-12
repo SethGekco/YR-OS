@@ -480,7 +480,7 @@ void ProgressScreenClass::SetPlayerProgress(int player, double percent, int x, i
 	if (LoadManager != nullptr && field_60) {
 		// The second argument is the address of the two percentages, which
 		// slot 0 does not read; 0 here.
-		LoadManager->vt_entry_00(0x11AE, 0); // slot 0
+		LoadManager->Receive_Notice(0x11AE, 0); // slot 0
 	}
 	(void)percents;
 	if (hWnd != nullptr) {
@@ -514,7 +514,7 @@ void ProgressScreenClass::AddPlayerProgress(int player, double percent, int x, i
 	if (LoadManager != nullptr) {
 		// The second argument is the address of the two percentages, which
 		// slot 0 does not read; 0 here.
-		LoadManager->vt_entry_00(0x11AE, 0); // slot 0
+		LoadManager->Receive_Notice(0x11AE, 0); // slot 0
 	}
 	(void)percents;
 }

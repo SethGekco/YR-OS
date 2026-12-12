@@ -175,8 +175,8 @@ int main()
 	static W10a::World world;
 	MapClass & map = MapClass::Instance;
 	ScenarioClass & scenario = world.Scenario;
-	map.CellItems = Table.data();
-	map.CellCapacity = 0x40000;
+	map.Cells.Items = Table.data();
+	map.Cells.Capacity = 0x40000;
 
 	// A: a 3 x 3 map made over a 2 x 2 one, reuse set.
 	map.MapRect = RectangleStruct{0, 0, 2, 2};

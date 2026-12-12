@@ -90,8 +90,8 @@ void TestTiberium()
 	unsigned const savedFlags = scenario.SpecialFlags;
 	int const savedFrame = Unsorted::CurrentFrame;
 	MapClass & map = MapClass::Instance;
-	CellClass ** const savedCells = map.CellItems;
-	int const savedCapacity = map.CellCapacity;
+	CellClass ** const savedCells = map.Cells.Items;
+	int const savedCapacity = map.Cells.Capacity;
 	RectangleStruct const savedRect = map.MapRect;
 
 	// A map 4 wide and 4 high (SurfaceDataCount 64) with cells for every
@@ -105,8 +105,8 @@ void TestTiberium()
 			cells[static_cast<std::size_t>(y * 0x200 + x)] = &cell;
 		}
 	}
-	map.CellItems = cells.data();
-	map.CellCapacity = static_cast<int>(cells.size());
+	map.Cells.Items = cells.data();
+	map.Cells.Capacity = static_cast<int>(cells.size());
 	map.MapRect = RectangleStruct{0, 0, 4, 4};
 	CheckIs("the map's cell bytes", SurfaceDataCount(), 64);
 
@@ -277,8 +277,8 @@ void TestTiberium()
 	}
 	TiberiumClass::Array.Items = savedItems;
 	TiberiumClass::Array.Count = savedCount;
-	map.CellItems = savedCells;
-	map.CellCapacity = savedCapacity;
+	map.Cells.Items = savedCells;
+	map.Cells.Capacity = savedCapacity;
 	map.MapRect = savedRect;
 	scenario.SpecialFlags = savedFlags;
 	Unsorted::CurrentFrame = savedFrame;
@@ -337,10 +337,10 @@ void TestTheme()
 	stream.Flags = 1;
 	stream.Busy = 0;
 	channel.Flags = 1;
-	channel.Volume.Current = 0x40000000;
-	channel.Volume.Target = 0x40000000;
+	channel.Levels.Volume.Current = 0x40000000;
+	channel.Levels.Volume.Target = 0x40000000;
 	theme.Queue(6);
-	Check("queue: a playing stream fades out", theme.QueuedTheme == 6 && theme.IsFading && channel.Volume.Target == 0
+	Check("queue: a playing stream fades out", theme.QueuedTheme == 6 && theme.IsFading && channel.Levels.Volume.Target == 0
 		&& Stops == 0);
 	// Still fading: not halted, told to fade again.
 	theme.Queue(7);
@@ -348,7 +348,7 @@ void TestTheme()
 	// The fade is done (the level reached its target): the stream is
 	// halted first. It still counts as playing here, so the fade is asked
 	// for again.
-	channel.Volume.Current = 0;
+	channel.Levels.Volume.Current = 0;
 	theme.Queue(8);
 	Check("queue: a finished fade halts the stream", Stops == 1 && Locks == 1 && Unlocks == 1 && theme.IsFading);
 	// -1, -2 and the last theme only note the number.
@@ -364,9 +364,9 @@ void TestTheme()
 	// A stream that does not play: nothing is faded, the flag is left.
 	theme.IsFading = false;
 	stream.Flags = 0;
-	channel.Volume.Target = 0x1234;
+	channel.Levels.Volume.Target = 0x1234;
 	theme.Queue(9);
-	Check("queue: a silent stream", theme.QueuedTheme == 9 && !theme.IsFading && channel.Volume.Target == 0x1234);
+	Check("queue: a silent stream", theme.QueuedTheme == 9 && !theme.IsFading && channel.Levels.Volume.Target == 0x1234);
 
 	Audio::Device = savedDevice;
 	ThemeClass::ScoresPresent = savedScores;
@@ -773,7 +773,7 @@ void TestSmall()
 		// The destructor looks at the 5 x 5 cells around the monster: a
 		// map of empty cells (each the map's InvalidCell).
 		std::vector<CellClass *> noCells(0x40000, nullptr);
-		MapClass::Instance.CellItems = noCells.data();
+		MapClass::Instance.Cells.Items = noCells.data();
 		{
 			VeinholeMonsterClass monster;
 			CountingStream stream;
@@ -782,7 +782,7 @@ void TestSmall()
 			CheckIs("veinhole save: four bytes and the image", static_cast<long long>(stream.Total), 4 + 0x108);
 			Check("veinhole save: without a stream", static_cast<int>(monster.Save(nullptr, 0)) == static_cast<int>(0x80004003u));
 		}
-		MapClass::Instance.CellItems = nullptr;
+		MapClass::Instance.Cells.Items = nullptr;
 	}
 }
 

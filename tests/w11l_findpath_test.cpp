@@ -240,7 +240,7 @@ void Test_NewNode()
 	Tidy();
 	AStarClass * const astar = NewFinder();
 	astar->ResetSearch();
-	CellClass ** const items = Map().CellItems;
+	CellClass ** const items = Map().Cells.Items;
 	CellStruct const destination = Cell(8, 9);
 	astar->StartLevel = 2;
 	AStarPathQueueNode * const root = astar->NewNode(nullptr, &items[5 * 0x200 + 5], &destination, 7.0f);
@@ -291,7 +291,7 @@ void Test_StepCost()
 {
 	Tidy();
 	AStarClass * const astar = NewFinder();
-	CellClass ** const items = Map().CellItems;
+	CellClass ** const items = Map().Cells.Items;
 	CellClass ** const from = &items[5 * 0x200 + 5];
 	CellClass ** const east = &items[5 * 0x200 + 6];
 	Walker unit;
@@ -367,7 +367,7 @@ void Test_BuildPath()
 	Tidy();
 	AStarClass * const astar = NewFinder();
 	astar->ResetSearch();
-	CellClass ** const items = Map().CellItems;
+	CellClass ** const items = Map().Cells.Items;
 	CellStruct const destination = Cell(10, 9);
 	astar->StartLevel = 0;
 	world.At(4, 8).Level = 1;

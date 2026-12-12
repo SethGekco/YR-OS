@@ -306,12 +306,9 @@ public:
 	LTRBStruct MapCoordBounds{};                 // +0x124
 	// (?) Cleared by InitCells; nothing else converted reads or writes it.
 	int unknown_134 = 0;                         // +0x134
-	// The map's cells (YRpp: Cells), indexed y * 512 + x. CellItems and
-	// CellCapacity are its Items and Capacity, kept as references for the
-	// code and the tests written before the vector was declared.
+	// The map's cells (YRpp: Cells), indexed y * 512 + x (Items +0x13C,
+	// Capacity +0x140).
 	VectorClass<CellClass *> Cells;              // +0x138
-	CellClass **& CellItems = Cells.Items;       // +0x13C
-	int & CellCapacity = Cells.Capacity;         // +0x140
 	// (?) The lowest cell level on the map, worked out by LowestCellLevel
 	// when this is 13 or more; Init_Clear sets 13, "not known".
 	int LowestLevel = 13;                        // +0x148

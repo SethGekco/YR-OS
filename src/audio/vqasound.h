@@ -35,12 +35,14 @@ struct VQASoundStream
 	unsigned short Rate = 0;      // +0x08  the samples a second the buffer plays
 	unsigned char Channels = 0;   // +0x0A
 	unsigned char Bits = 0;       // +0x0B
+	int unknown_0C[2] = {};       // +0x0C  (?) nothing converted reads them
 	unsigned LastBytes = 0;       // +0x14  the bytes played at the clock's last position
 	unsigned LastTicks = 0;       // +0x18  the play ticks then
 	unsigned StartTicks = 0;      // +0x1C  TickClock::Ticks less the play ticks
 	unsigned Time = 0;            // +0x20  the clock's last answer
 	int Unknown24 = 0;            // +0x24  the audio format's +0x04
 	unsigned Flags = 0;           // +0x28  1: paused
+	int unknown_2C[5] = {};       // +0x2C  (?) nothing converted reads them
 	int QueueSlot = 0;            // +0x40  the slot the next queued sound takes
 	int PlaySlot = 0;             // +0x44  the slot playing
 	int SlotFull[2] = {};         // +0x48
@@ -54,6 +56,7 @@ struct VQASoundStream
 	unsigned SlotsPlayed = 0;     // +0x94
 	unsigned LastWrite = 0;       // +0x98  where the last slot was written
 	unsigned WritePos = 0;        // +0x9C  where the next one goes
+	int unknown_A0[6] = {};       // +0xA0  (?) nothing converted reads them
 	int Busy = 0;                 // +0xB8  the timer's re-entry guard
 };
 

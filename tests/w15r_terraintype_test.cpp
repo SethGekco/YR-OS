@@ -164,10 +164,10 @@ void TestSlots()
 	// Slot 27 with no cells: InvalidCell, a flat cell two levels up.
 	int const savedHeight = Unsorted::LevelHeight;
 	Unsorted::LevelHeight = 104;
-	CellClass ** const savedItems = MapClass::Instance.CellItems;
-	int const savedCapacity = MapClass::Instance.CellCapacity;
-	MapClass::Instance.CellItems = nullptr;
-	MapClass::Instance.CellCapacity = 0;
+	CellClass ** const savedItems = MapClass::Instance.Cells.Items;
+	int const savedCapacity = MapClass::Instance.Cells.Capacity;
+	MapClass::Instance.Cells.Items = nullptr;
+	MapClass::Instance.Cells.Capacity = 0;
 	MapClass::InvalidCell.Level = 2;
 	MapClass::InvalidCell.SlopeIndex = 0;
 	ObjectTypeClass const & slots = type;
@@ -182,8 +182,8 @@ void TestSlots()
 	slots.vt_entry_6C(&dest, &source);
 	Check("terrain slot 27: below the floor is the floor", dest.X == 300 && dest.Y == 700 && dest.Z == 208);
 	MapClass::InvalidCell.Level = 0;
-	MapClass::Instance.CellItems = savedItems;
-	MapClass::Instance.CellCapacity = savedCapacity;
+	MapClass::Instance.Cells.Items = savedItems;
+	MapClass::Instance.Cells.Capacity = savedCapacity;
 	Unsorted::LevelHeight = savedHeight;
 
 	// Slots 32 and 35 make terrain objects; TerrainClass is abstract here

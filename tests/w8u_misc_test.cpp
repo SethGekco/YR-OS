@@ -58,13 +58,13 @@ struct Board
 {
 	Board() : Cells(0x40000, nullptr), Storage(8)
 	{
-		MapClass::Instance.CellItems = Cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(Cells.size());
+		MapClass::Instance.Cells.Items = Cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(Cells.size());
 	}
 	~Board()
 	{
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 	}
 	CellClass & At(int x, int y)
 	{
@@ -290,7 +290,7 @@ void TestVeinholes()
 	// monster: a map of empty cells (each the map's InvalidCell) and no
 	// surface (both byte maps are left alone).
 	std::vector<CellClass *> noCells(0x40000, nullptr);
-	MapClass::Instance.CellItems = noCells.data();
+	MapClass::Instance.Cells.Items = noCells.data();
 	int gone = 0;
 
 	// DestroyAll: dead with an empty queue goes (and leaves the array, by
@@ -349,7 +349,7 @@ void TestVeinholes()
 	VeinholeMonsterClass::DeleteAll();
 	Check("delete all: nothing to delete", gone == 5);
 
-	MapClass::Instance.CellItems = nullptr;
+	MapClass::Instance.Cells.Items = nullptr;
 	VeinholeMonsterClass::ArrayItems = savedItems;
 	VeinholeMonsterClass::ArrayCount = savedCount;
 }

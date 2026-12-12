@@ -285,8 +285,8 @@ struct Loader
 		MapClass & map = MapClass::Instance;
 		// The cells on the heap (the reader's Clear_Scenario deletes them),
 		// the path finder's arrays made by CreateEmptyMap.
-		map.CellItems = Table.data();
-		map.CellCapacity = 0x40000;
+		map.Cells.Items = Table.data();
+		map.Cells.Capacity = 0x40000;
 		map.LevelAndPassability = nullptr;
 		map.LevelAndPassabilityStruct2pointer_70 = nullptr;
 		TacticalClass::Instance = new TacticalClass; // deleted by Clear_Scenario

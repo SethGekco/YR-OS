@@ -31,7 +31,7 @@ void TestMainLoopFlag()
 
 void TestStopwatch()
 {
-	TickStopwatch watch{-1, 42};
+	TickStopwatch watch{-1, {}, 42};
 	Check("Value: standing, the gathered ticks", watch.Value() == 42);
 	watch.Started = static_cast<int>(SystemTimer::GetTime());
 	int const running = watch.Value() - 42;

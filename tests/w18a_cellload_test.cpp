@@ -214,8 +214,8 @@ void TestImage()
 void TestLoad()
 {
 	MapClass & map = MapClass::Instance;
-	map.CellItems = pointers.data();
-	map.CellCapacity = static_cast<int>(pointers.size());
+	map.Cells.Items = pointers.data();
+	map.Cells.Capacity = static_cast<int>(pointers.size());
 
 	CellClass source;
 	Fill(source);
@@ -331,8 +331,8 @@ int main()
 	TestImage();
 	TestLoad();
 	TestFailures();
-	MapClass::Instance.CellItems = nullptr;
-	MapClass::Instance.CellCapacity = 0;
+	MapClass::Instance.Cells.Items = nullptr;
+	MapClass::Instance.Cells.Capacity = 0;
 	if (failures != 0) {
 		std::printf("%d failures\n", failures);
 		return 1;

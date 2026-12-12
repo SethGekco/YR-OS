@@ -154,8 +154,8 @@ int main()
 	// GetNeighbourCell: a 512-wide cell array with a few cells placed
 	{
 		std::vector<CellClass *> cells(0x40000, nullptr);
-		MapClass::Instance.CellItems = cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+		MapClass::Instance.Cells.Items = cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 		CellClass centre;
 		centre.MapCoords = CellStruct{10, 10};
 		CellClass north;
@@ -171,8 +171,8 @@ int main()
 			&& MapClass::InvalidCell.MapCoords == CellStruct{11, 10});
 		Check("quirk: facing 8 gives the cell itself", centre.GetNeighbourCell(FacingType::Count) == &centre);
 		Check("quirk: facing None gives the cell itself", centre.GetNeighbourCell(FacingType::None) == &centre);
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 	}
 
 	// AsTechno

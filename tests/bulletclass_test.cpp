@@ -48,8 +48,8 @@ public:
 int main()
 {
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	CellClass cell;
 	cell.MapCoords = CellStruct{3, 4};
 	cells[4 * 0x200 + 3] = &cell;
@@ -80,8 +80,8 @@ int main()
 	Check("during scenario setup the target is dropped", bullet.Target == nullptr);
 	Unsorted::ScenarioInit = 0;
 
-	MapClass::Instance.CellItems = nullptr;
-	MapClass::Instance.CellCapacity = 0;
+	MapClass::Instance.Cells.Items = nullptr;
+	MapClass::Instance.Cells.Capacity = 0;
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

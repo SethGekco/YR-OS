@@ -154,8 +154,8 @@ struct Map
 		, Storage(256)
 	{
 		MapClass & map = MapClass::Instance;
-		SavedItems = map.CellItems;
-		SavedCapacity = map.CellCapacity;
+		SavedItems = map.Cells.Items;
+		SavedCapacity = map.Cells.Capacity;
 		SavedMapRect = map.MapRect;
 		SavedVisible = map.VisibleRect;
 		for (int y = 0; y < 16; ++y) {
@@ -168,8 +168,8 @@ struct Map
 				Pointers[static_cast<std::size_t>(y * 0x200 + x)] = &cell;
 			}
 		}
-		map.CellItems = Pointers.data();
-		map.CellCapacity = static_cast<int>(Pointers.size());
+		map.Cells.Items = Pointers.data();
+		map.Cells.Capacity = static_cast<int>(Pointers.size());
 		map.MapRect = RectangleStruct{0, 0, 4, 11};
 		map.VisibleRect = RectangleStruct{1, 2, 30, 30};
 		TacticalClass::Instance = &Tactical;
@@ -244,8 +244,8 @@ struct Map
 		At(8, 8).FirstObject = nullptr;
 		Tree.Type = nullptr;
 		MapClass & map = MapClass::Instance;
-		map.CellItems = SavedItems;
-		map.CellCapacity = SavedCapacity;
+		map.Cells.Items = SavedItems;
+		map.Cells.Capacity = SavedCapacity;
 		map.MapRect = SavedMapRect;
 		map.VisibleRect = SavedVisible;
 		Tile.CellColors.Items = nullptr;

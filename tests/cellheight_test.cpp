@@ -125,8 +125,8 @@ int main()
 	// it changes cells, so a map exists; the cells themselves are missing).
 	{
 		std::vector<CellClass *> cells(0x40000, nullptr);
-		MapClass::Instance.CellItems = cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+		MapClass::Instance.Cells.Items = cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 		CellClass cell;
 		cell.MapCoords = CellStruct{20, 30};
 		FakeFoot jet;
@@ -148,8 +148,8 @@ int main()
 		// (A foot's destructor, 0x4D3590, looks the cell it occupies up on
 		// the map, which is gone by then: this one occupies none.)
 		notFlaggedAsFoot.CurrentJumpjetMapCoords = CellStruct{0, 0};
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 	}
 
 	if (failures == 0) {

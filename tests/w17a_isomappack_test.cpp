@@ -113,11 +113,11 @@ void Int(Bytes & out, int value)
 struct World
 {
 	World()
-		: Pointers(0x40000, nullptr), SavedItems(MapClass::Instance.CellItems),
-		  SavedCapacity(MapClass::Instance.CellCapacity), SavedRect(MapClass::Instance.MapRect)
+		: Pointers(0x40000, nullptr), SavedItems(MapClass::Instance.Cells.Items),
+		  SavedCapacity(MapClass::Instance.Cells.Capacity), SavedRect(MapClass::Instance.MapRect)
 	{
-		MapClass::Instance.CellItems = Pointers.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(Pointers.size());
+		MapClass::Instance.Cells.Items = Pointers.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(Pointers.size());
 		MapClass::Instance.MapRect = RectangleStruct{0, 0, 10, 10};
 	}
 
@@ -126,8 +126,8 @@ struct World
 		for (CellClass * cell : Made) {
 			delete cell;
 		}
-		MapClass::Instance.CellItems = SavedItems;
-		MapClass::Instance.CellCapacity = SavedCapacity;
+		MapClass::Instance.Cells.Items = SavedItems;
+		MapClass::Instance.Cells.Capacity = SavedCapacity;
 		MapClass::Instance.MapRect = SavedRect;
 	}
 

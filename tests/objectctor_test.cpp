@@ -129,8 +129,8 @@ int main()
 	CoordStruct dock;
 	Check("GetDockCoords is the position", flyer.GetDockCoords(&dock, nullptr) == &dock && dock == CoordStruct{1000, 2000, 30});
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	CellClass cell;
 	cells[7 * 512 + 3] = &cell;
 	Check("GetCell finds the cell under the position", flyer.GetCell() == &cell);

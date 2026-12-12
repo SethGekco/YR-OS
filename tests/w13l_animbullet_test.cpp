@@ -328,10 +328,10 @@ void TestBulletFrame()
 void TestBulletPointerExpired()
 {
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	CellClass ** const oldItems = MapClass::Instance.CellItems;
-	int const oldCapacity = MapClass::Instance.CellCapacity;
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	CellClass ** const oldItems = MapClass::Instance.Cells.Items;
+	int const oldCapacity = MapClass::Instance.Cells.Capacity;
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	CellClass cell;
 	cell.MapCoords = CellStruct{3, 4};
 	cells[4 * 0x200 + 3] = &cell;
@@ -410,8 +410,8 @@ void TestBulletPointerExpired()
 		BulletClass::ScalableBullets.Clear();
 	}
 
-	MapClass::Instance.CellItems = oldItems;
-	MapClass::Instance.CellCapacity = oldCapacity;
+	MapClass::Instance.Cells.Items = oldItems;
+	MapClass::Instance.Cells.Capacity = oldCapacity;
 }
 
 } // namespace

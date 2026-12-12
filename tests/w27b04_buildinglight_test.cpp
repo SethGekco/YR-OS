@@ -98,8 +98,8 @@ struct Map
 {
 	Map() : Cells(0x40000, nullptr)
 	{
-		MapClass::Instance.CellItems = Cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(Cells.size());
+		MapClass::Instance.Cells.Items = Cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(Cells.size());
 		for (int y = 8; y <= 12; ++y) {
 			for (int x = 8; x <= 12; ++x) {
 				CellClass & cell = Owned[(y - 8) * 5 + (x - 8)];
@@ -113,8 +113,8 @@ struct Map
 		for (CellClass & cell : Owned) {
 			cell.FirstObject = nullptr;
 		}
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 	}
 	CellClass & At(int x, int y) { return Owned[(y - 8) * 5 + (x - 8)]; }
 	// The objects of a cell, in chain order.

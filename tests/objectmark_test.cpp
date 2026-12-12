@@ -106,8 +106,8 @@ int main()
 		storage[i].MapCoords = CellStruct{static_cast<short>(i % 512), static_cast<short>(i / 512)};
 		cells[i] = &storage[i];
 	}
-	MapClass::Instance.CellItems = cells.data();
-	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	MapClass::Instance.Cells.Items = cells.data();
+	MapClass::Instance.Cells.Capacity = static_cast<int>(cells.size());
 	static RulesClass rules;
 	RulesClass * const previousRules = RulesClass::Instance; // put back at the end, never null (w12a_typerules.h)
 	RulesClass::Instance = &rules;
@@ -422,8 +422,8 @@ int main()
 		ScenarioClass::Instance = nullptr;
 	}
 
-	MapClass::Instance.CellItems = nullptr;
-	MapClass::Instance.CellCapacity = 0;
+	MapClass::Instance.Cells.Items = nullptr;
+	MapClass::Instance.Cells.Capacity = 0;
 	TacticalClass::Instance = nullptr;
 	RulesClass::Instance = previousRules;
 	if (failures == 0) {

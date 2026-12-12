@@ -108,8 +108,8 @@ int main()
 	MPGameModeClass::ModeList()->AddItem(&first);
 	MPGameModeClass::ModeList()->AddItem(&sixth);
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	CellClass ** const savedCells = MapClass::Instance.CellItems;
-	MapClass::Instance.CellItems = cells.data();
+	CellClass ** const savedCells = MapClass::Instance.Cells.Items;
+	MapClass::Instance.Cells.Items = cells.data();
 
 	// The old lists: one init string, a null phone entry and a real one.
 	session.InitStrings.AddItem(static_cast<char *>(::operator new(0x29)));
@@ -240,7 +240,7 @@ int main()
 	session.unknown_30CC = nullptr;
 	Unsorted::RecordingFlag = 0;
 	Randomizer::Global.Disabled = false;
-	MapClass::Instance.CellItems = savedCells;
+	MapClass::Instance.Cells.Items = savedCells;
 	MPGameModeClass::ModeList()->Clear();
 	CCINIClass::INI_Rules = nullptr;
 	RulesClass::Instance = nullptr;

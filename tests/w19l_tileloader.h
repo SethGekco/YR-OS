@@ -172,16 +172,16 @@ class NoCells
 {
 public:
 	NoCells()
-		: Nulls(0x400, nullptr), SavedItems(MapClass::Instance.CellItems), SavedRect(MapClass::Instance.MapRect)
+		: Nulls(0x400, nullptr), SavedItems(MapClass::Instance.Cells.Items), SavedRect(MapClass::Instance.MapRect)
 	{
 		// Width 1: the walk's first step reads entry 0x201, a null.
-		MapClass::Instance.CellItems = Nulls.data();
+		MapClass::Instance.Cells.Items = Nulls.data();
 		MapClass::Instance.MapRect = RectangleStruct{0, 0, 1, 1};
 	}
 
 	~NoCells()
 	{
-		MapClass::Instance.CellItems = SavedItems;
+		MapClass::Instance.Cells.Items = SavedItems;
 		MapClass::Instance.MapRect = SavedRect;
 	}
 

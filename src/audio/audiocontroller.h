@@ -18,25 +18,23 @@ struct AudioChannelTag;
 // converted functions call are declared, named by behavior.
 struct AudioDriverTag
 {
-	void (*Stop)(AudioChannelTag * channel) = nullptr;   // +0x10  (?) called for a channel with flag 1 or 4
-	void (*Lock)(AudioChannelTag * channel) = nullptr;   // +0x28  (?) called before the channel is changed
-	void (*Unlock)(AudioChannelTag * channel) = nullptr; // +0x2C  (?) and after
-	// (Declared after the three above, out of offset order, so that code
-	// which fills those three in order keeps working.)
-	int (*Start)(AudioChannelTag * channel) = nullptr;   // +0x0C  (?) 0 when the device took the channel
-	void (*Pause)(AudioChannelTag * channel) = nullptr;  // +0x14  (?) called for a channel with flag 1
-	void (*Resume)(AudioChannelTag * channel) = nullptr; // +0x18  (?) called for a channel with flag 4
-	void (*Again)(AudioChannelTag * channel) = nullptr;  // +0x24  (?) called when a channel's sound ended and starts over or goes on
+	unsigned unknown_00 = 0;                               // +0x00  0 in DirectSound's table
 	int (*Open)(AudioChannelTag * channel) = nullptr;    // +0x04  (?) a new channel's own state made; 0 when that worked
 	int (*Close)(AudioChannelTag * channel) = nullptr;   // +0x08  (?) and freed
+	int (*Start)(AudioChannelTag * channel) = nullptr;   // +0x0C  (?) 0 when the device took the channel
+	void (*Stop)(AudioChannelTag * channel) = nullptr;   // +0x10  (?) called for a channel with flag 1 or 4
+	void (*Pause)(AudioChannelTag * channel) = nullptr;  // +0x14  (?) called for a channel with flag 1
+	void (*Resume)(AudioChannelTag * channel) = nullptr; // +0x18  (?) called for a channel with flag 4
+	// (?) Whether the channel's device still plays it (DirectSound:
+	// IsChannelPlaying 0x40A6A0). No converted code calls it.
+	int (*IsPlaying)(AudioChannelTag * channel) = nullptr; // +0x1C
 	// (?) The channel's mixed levels handed to the device (DirectSound:
 	// SetChannelLevels 0x40A6D0); the device's mix routine calls it for a
 	// playing channel whose levels changed.
 	int (*SetLevels)(AudioChannelTag * channel) = nullptr; // +0x20
-	// (?) Whether the channel's device still plays it (DirectSound:
-	// IsChannelPlaying 0x40A6A0). No converted code calls it.
-	int (*IsPlaying)(AudioChannelTag * channel) = nullptr; // +0x1C
-	unsigned unknown_00 = 0;                               // +0x00  0 in DirectSound's table
+	void (*Again)(AudioChannelTag * channel) = nullptr;  // +0x24  (?) called when a channel's sound ended and starts over or goes on
+	void (*Lock)(AudioChannelTag * channel) = nullptr;   // +0x28  (?) called before the channel is changed
+	void (*Unlock)(AudioChannelTag * channel) = nullptr; // +0x2C  (?) and after
 };
 
 struct AudioEventTag;
@@ -198,7 +196,6 @@ struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 
 	int Group = 0;                                          // +0x0C  (?) 1 on a free channel; a stream takes its channel with 0x1000
 	AudioLevelsTag Levels;                                  // +0x10  (?) the channel's own levels
-	VolumeStruct & Volume = Levels.Volume;                  // +0x10  (the stream fades it)
 	std::intptr_t unknown_90 = 0;                           // +0x90  an AudioLevelsTag *
 	std::intptr_t unknown_94 = 0;                           // +0x94  an AudioLevelsTag *
 	std::intptr_t unknown_98 = 0;                           // +0x98  an AudioLevelsTag *
@@ -216,6 +213,7 @@ struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 	std::intptr_t unknown_B8 = 0;                           // +0xB8  a callback Finished calls
 	void (*Callback)(AudioChannelTag * channel) = nullptr;  // +0xBC  (?) called by Halt, channel in ECX
 	AudioListNode * Event = nullptr;                        // +0xC0  (?) what plays through it: an AudioEventTag, or an AudioStream
+	int unknown_C4[4] = {};                                 // +0xC4  (?) nothing converted reads them
 	AudioDriverTag * Driver = nullptr;                      // +0xD4
 	AudioLevelsTag Mixed;                                   // +0xD8  (?) what MixLevels worked out
 	void * DriverData = nullptr;                            // +0x158 (?) the driver's own state (DirectSound: a DirectSoundChannelTag, audio/dsounddriver.h)
@@ -235,16 +233,6 @@ struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 };
 
 struct AudioSampleCacheTag;
-
-// Not in the executable: a second list node of an object, which knows the
-// object. The executable finds the object by taking the node's offset
-// off its address (0x0C in an event, 0xA4 in an event's description);
-// the host's node keeps a pointer, set when the node is linked.
-template<class Owner>
-struct AudioOwnedNode : AudioListNode
-{
-	Owner * Of = nullptr;
-};
 
 // (?) A loaded sample an event refers to (the pointers at +0x28 of the
 // event): a node of its cache's ring, 0x64 bytes from the cache's sample
@@ -273,6 +261,7 @@ struct AudioSampleTag : AudioListNode // +0x00  the cache's ring (AudioSampleCac
 	void Free();
 
 	int UseCount = 0;    // +0x0C (?)
+	int unknown_10 = 0;  // +0x10 (?) nothing converted reads it
 	int ID = 0;          // +0x14 (?) the index's entry it was read from (Fetch)
 	int Loaded = 0;      // +0x18 (?) 1 once all of it was read (Fetch)
 	AudioSoundTag Sound; // +0x1C (?)
@@ -502,7 +491,7 @@ struct AudioEventClassTag : AudioListNode // +0x00  the ring's node
 	unsigned PlayingRound = 0; // +0x98
 	unsigned CullPass = 0;    // +0x9C
 	int CullPriority = 0;     // +0xA0
-	AudioOwnedNode<AudioEventClassTag> CullNode; // +0xA4  a node of CullTable
+	AudioListNode CullNode;                // +0xA4  a node of CullTable (the description is its address less the offset)
 	unsigned CullLoudness = 0; // +0xB0  the volume's whole part / 0x666: 0 .. 10
 	int SampleIndex[0x20] = {}; // +0xB4  indexes into the sound system's index
 	int NumSamples = 0;       // +0x134
@@ -822,7 +811,7 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	// event. The channel is not checked for null. Named by behavior.
 	int PlayNextSound();
 
-	AudioOwnedNode<AudioEventTag> PlayingNode; // +0x0C (?) its place in its description's Playing ring (ServiceAll)
+	AudioListNode PlayingNode;             // +0x0C (?) its place in its description's Playing ring (ServiceAll; the event is its address less the offset)
 	unsigned Flags = 0;                    // +0x18   (?) 1: stopped, 2: its channel is halted on Stop, 8: started, 0x10: the decay sample was taken, 0x20|0x40: ending, 0x80: its block came from the heap
 	int State = 0;                         // +0x1C   (?) 0: new, 1: to play, 2: waiting, 3: playing, 4: stopped
 	int NextState = 0;                     // +0x20   (?) the state a wait (state 2) ends in
@@ -850,6 +839,7 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	static int IsEnabled();
 
 	int PauseCount = 0;                    // +0x158  (?)
+	int unknown_15C = 0;                   // +0x15C  (?) nothing converted reads it
 	int Order[32] = {};                    // +0x160  (?) the places in Samples a round has left (StartRound)
 	int unknown_1E0 = 0;                   // +0x1E0  (?) how many of Order are left
 	int LoopRounds = 0;                    // +0x1E4  (?) the rounds a looping sound made (NextRoundSound)

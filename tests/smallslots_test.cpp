@@ -201,13 +201,13 @@ int main()
 		// Its destructor looks at the 5 x 5 cells around it: a map of
 		// empty cells (each the map's InvalidCell).
 		std::vector<CellClass *> noCells(0x40000, nullptr);
-		MapClass::Instance.CellItems = noCells.data();
+		MapClass::Instance.Cells.Items = noCells.data();
 		{
 			FakeVeinhole monster;
 			ObjectClass const & object = monster;
 			Check("VeinholeMonsterClass layer", object.InWhichLayer() == Layer::None);
 		}
-		MapClass::Instance.CellItems = nullptr;
+		MapClass::Instance.Cells.Items = nullptr;
 	}
 
 	// SpawnManagerClass / SuperClass.

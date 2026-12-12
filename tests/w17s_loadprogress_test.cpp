@@ -394,11 +394,11 @@ void TestInstance()
 	Target hidden;
 	Surface * const savedHidden = DSurface::Hidden;
 	DSurface::Hidden = &hidden;
-	Check("slot 0: no surface", made->vt_entry_00(0x11AE, 7) && hidden.Copies == 0);
+	Check("slot 0: no surface", made->Receive_Notice(0x11AE, 7) && hidden.Copies == 0);
 	auto * const progress = new Counted;
 	made->ProgressSurface = progress;
-	Check("slot 0: another message", !made->vt_entry_00(0x11AF, 0) && hidden.Copies == 0);
-	Check("slot 0: copied", made->vt_entry_00(0x11AE, 0) && hidden.Copies == 1 && hidden.Source == progress
+	Check("slot 0: another message", !made->Receive_Notice(0x11AF, 0) && hidden.Copies == 0);
+	Check("slot 0: copied", made->Receive_Notice(0x11AE, 0) && hidden.Copies == 1 && hidden.Source == progress
 		&& hidden.Flags == 1);
 	DSurface::Hidden = savedHidden;
 

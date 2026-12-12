@@ -203,7 +203,7 @@ void HouseClass::Update()
 			int const width = map.MapRect.Width;   // +0xF4, 0x87F8DC
 			int const height = map.MapRect.Height; // +0xF8, 0x87F8E0
 			int const index = BurnCorner != 0 ? width * 0x200 + 0x160D : (height + width) * 0x200 + height - 0x1DF3;
-			CellClass const * const cell = index >= 0 && index < map.CellCapacity ? map.CellItems[index] : nullptr; // +0x13C
+			CellClass const * const cell = index >= 0 && index < map.Cells.Capacity ? map.Cells.Items[index] : nullptr; // +0x13C
 			if (cell != nullptr
 				&& (cell->ShroudCounter != 1 // +0x130
 					|| (cell->AltFlags & (static_cast<unsigned>(AltCellFlag::Mapped) | static_cast<unsigned>(AltCellFlag::NoFog))) != 0)) { // +0x12C, 0x18

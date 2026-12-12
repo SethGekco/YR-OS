@@ -108,8 +108,8 @@ struct World
 		Tiles[1] = &Hard;
 		IsometricTileTypeClass::Array.Items = Tiles;
 		IsometricTileTypeClass::Array.Count = 2;
-		MapClass::Instance.CellItems = Cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(Cells.size());
+		MapClass::Instance.Cells.Items = Cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(Cells.size());
 		MapClass::Instance.MapRect = RectangleStruct{0, 0, 10, 20};
 		for (int y = 4; y < 12; ++y) {
 			for (int x = 4; x < 12; ++x) {
@@ -121,8 +121,8 @@ struct World
 	{
 		IsometricTileTypeClass::Array.Items = nullptr;
 		IsometricTileTypeClass::Array.Count = 0;
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 		TacticalClass::Instance = nullptr;
 	}
 	CellClass & At(int x, int y)

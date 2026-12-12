@@ -95,7 +95,7 @@ int main()
 	TacticalClass view{};
 	TacticalClass::Instance = &view;
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	MapClass::Instance.CellItems = cells.data();
+	MapClass::Instance.Cells.Items = cells.data();
 	BSurface picture(0, 0);
 	radar.unknown_121C = &picture;
 
@@ -301,7 +301,7 @@ int main()
 	InitialValues::g_b04910.SendTo = nullptr;
 	InitialValues::SidebarClass_ToggleRepairButton.SendTo = nullptr;
 	InitialValues::g_b07df8.SendTo = nullptr;
-	MapClass::Instance.CellItems = nullptr;
+	MapClass::Instance.Cells.Items = nullptr;
 	radar.unknown_121C = nullptr;
 	TacticalClass::Instance = nullptr;
 	RadarClass::AnimationShape = nullptr;

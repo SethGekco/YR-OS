@@ -17,17 +17,17 @@ namespace W15aMap {
 struct NoCells
 {
 	NoCells()
-		: Pointers(0x40000, nullptr), SavedItems(MapClass::Instance.CellItems),
-		  SavedCapacity(MapClass::Instance.CellCapacity)
+		: Pointers(0x40000, nullptr), SavedItems(MapClass::Instance.Cells.Items),
+		  SavedCapacity(MapClass::Instance.Cells.Capacity)
 	{
-		MapClass::Instance.CellItems = Pointers.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(Pointers.size());
+		MapClass::Instance.Cells.Items = Pointers.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(Pointers.size());
 	}
 
 	~NoCells()
 	{
-		MapClass::Instance.CellItems = SavedItems;
-		MapClass::Instance.CellCapacity = SavedCapacity;
+		MapClass::Instance.Cells.Items = SavedItems;
+		MapClass::Instance.Cells.Capacity = SavedCapacity;
 	}
 
 	NoCells(NoCells const &) = delete;

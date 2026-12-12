@@ -38,15 +38,15 @@ struct Board
 {
 	Board() : Cells(0x40000, nullptr), Storage(4)
 	{
-		OldItems = MapClass::Instance.CellItems;
-		OldCapacity = MapClass::Instance.CellCapacity;
-		MapClass::Instance.CellItems = Cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(Cells.size());
+		OldItems = MapClass::Instance.Cells.Items;
+		OldCapacity = MapClass::Instance.Cells.Capacity;
+		MapClass::Instance.Cells.Items = Cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(Cells.size());
 	}
 	~Board()
 	{
-		MapClass::Instance.CellItems = OldItems;
-		MapClass::Instance.CellCapacity = OldCapacity;
+		MapClass::Instance.Cells.Items = OldItems;
+		MapClass::Instance.Cells.Capacity = OldCapacity;
 	}
 	CellClass & Put(short x, short y)
 	{

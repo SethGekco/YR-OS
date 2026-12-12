@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "core/basicstructures.h"
+#include "runtime/noticesink.h"
 
 class ColorScheme;
 class LoadProgressManager;
@@ -14,7 +15,7 @@ struct SHPStruct;
 // field_0 is the vtable (0x7F0064, one slot). The constructor, destructor,
 // accessors, progress questions, the shape loading (0x642C20) and the
 // layout (0x642C80) are converted.
-class ProgressScreenClass
+class ProgressScreenClass : public INoticeSource
 {
 public:
 	// The global instance, made by the initializer 0x642980 (the
@@ -34,9 +35,9 @@ public:
 	ProgressScreenClass(ProgressScreenClass const &) = delete;
 	ProgressScreenClass & operator=(ProgressScreenClass const &) = delete;
 
-	// Slot 0 (+0x00), the vtable's only entry: stores `manager` in
-	// LoadManager. Named by behavior (?).
-	virtual void SetLoadManager(LoadProgressManager * manager);
+	// INoticeSource's slot (+0x00), the vtable's only entry: keeps `sink`
+	// (the loading manager, or null) as LoadManager.
+	void Attach_Sink(INoticeSink * sink) override;
 
 	// (?) Starts a loading display: `total` is the value that counts as
 	// done (MainProgress), `players` the number of players (TotalPlayers),

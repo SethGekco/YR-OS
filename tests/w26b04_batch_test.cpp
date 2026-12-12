@@ -168,15 +168,15 @@ void TestRadar()
 	// The usable area (the level check on an empty cell array: the
 	// invalid cell, level 0). Width 50, visible (0, 0, 50, 50).
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	CellClass ** const savedCells = map.CellItems;
-	map.CellItems = cells.data();
+	CellClass ** const savedCells = map.Cells.Items;
+	map.Cells.Items = cells.data();
 	map.MapRect = RectangleStruct{0, 0, 50, 50};
 	map.VisibleRect = RectangleStruct{0, 0, 50, 50};
 	CellStruct inside{30, 30};
 	CellStruct before{10, 10};
 	Check("usable: inside", radar.Is_Cell_Usable(&inside));
 	Check("usable: before the edge", !radar.Is_Cell_Usable(&before));
-	map.CellItems = savedCells;
+	map.Cells.Items = savedCells;
 	map.MapRect = savedMap;
 	map.VisibleRect = savedVisible;
 }
@@ -188,10 +188,10 @@ void TestRadSite()
 	// The destructor clears its base cell's site: an empty cell array (the
 	// invalid cell) for the site's life.
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	CellClass ** const savedCells = MapClass::Instance.CellItems;
-	MapClass::Instance.CellItems = cells.data();
+	CellClass ** const savedCells = MapClass::Instance.Cells.Items;
+	MapClass::Instance.Cells.Items = cells.data();
 	TestRadSiteBody();
-	MapClass::Instance.CellItems = savedCells;
+	MapClass::Instance.Cells.Items = savedCells;
 }
 
 void TestRadSiteBody()
@@ -393,12 +393,12 @@ void TestScenario()
 	scenario.Waypoints[5] = CellStruct{6, 9};
 	std::vector<CellClass *> cells(0x40000, nullptr);
 	MapClass & map = MapClass::Instance;
-	CellClass ** const savedCells = map.CellItems;
-	map.CellItems = cells.data();
+	CellClass ** const savedCells = map.Cells.Items;
+	map.Cells.Items = cells.data();
 	CellClass * const cell = scenario.GetWaypointCell(5);
 	Check("waypoint cell: the invalid cell at it", cell == &MapClass::InvalidCell
 		&& cell->MapCoords.X == 6 && cell->MapCoords.Y == 9);
-	map.CellItems = savedCells;
+	map.Cells.Items = savedCells;
 	for (CellStruct & waypoint : scenario.Waypoints) {
 		waypoint = UndefinedWaypointCell;
 	}

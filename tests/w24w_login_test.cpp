@@ -240,8 +240,8 @@ int main()
 	MPGameModeClass::ModeList()->Clear();
 	MPGameModeClass::ModeList()->AddItem(&first);
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	CellClass ** const savedCells = MapClass::Instance.CellItems;
-	MapClass::Instance.CellItems = cells.data();
+	CellClass ** const savedCells = MapClass::Instance.Cells.Items;
+	MapClass::Instance.Cells.Items = cells.data();
 
 	W20wStrings::Scope strings({{"TXT_CANT_CONNECT", u"no connect"}, {"TXT_CONNECTING_SERVER", u"connecting"},
 		{"TXT_WDT_NET_ERR", u"net error"}});
@@ -262,7 +262,7 @@ int main()
 	for (void *& event : WOL::Events) {
 		event = nullptr;
 	}
-	MapClass::Instance.CellItems = savedCells;
+	MapClass::Instance.Cells.Items = savedCells;
 	MPGameModeClass::ModeList()->Clear();
 	CCINIClass::INI_Rules = nullptr;
 	RulesClass::Instance = nullptr;

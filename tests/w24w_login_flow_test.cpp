@@ -412,8 +412,8 @@ int main()
 	MPGameModeClass::ModeList()->Clear();
 	MPGameModeClass::ModeList()->AddItem(&first);
 	std::vector<CellClass *> cells(0x40000, nullptr);
-	CellClass ** const savedCells = MapClass::Instance.CellItems;
-	MapClass::Instance.CellItems = cells.data();
+	CellClass ** const savedCells = MapClass::Instance.Cells.Items;
+	MapClass::Instance.Cells.Items = cells.data();
 
 	std::strcpy(Records[0].name, "Ladder:ladder.example");
 	std::strcpy(Records[1].name, "EU:west.example");
@@ -448,7 +448,7 @@ int main()
 	Platform::Registry_Clear();
 	Platform::ClientRectHandler = nullptr;
 	DSurface::Hidden = nullptr;
-	MapClass::Instance.CellItems = savedCells;
+	MapClass::Instance.Cells.Items = savedCells;
 	MPGameModeClass::ModeList()->Clear();
 	CCINIClass::INI_Rules = nullptr;
 	RulesClass::Instance = nullptr;

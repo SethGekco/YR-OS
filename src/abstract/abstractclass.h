@@ -297,7 +297,7 @@ public:
 	// thiscall on that interface pointer with one argument (ret 4): nothing.
 	// Every class's vtable there holds this one. Nothing is known to call
 	// it.
-	void INoticeSource_Unknown(int value) override;
+	void Attach_Sink(INoticeSink * sink) override;
 
 	// Slot 15 (+0x3C): the house that owns the object. AbstractClass's own
 	// entry is `xor eax, eax; ret`: no house. TechnoClass answers its Owner.

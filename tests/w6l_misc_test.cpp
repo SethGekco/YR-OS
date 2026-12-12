@@ -356,8 +356,8 @@ int main()
 		// levels up here, 2 * 104 = 208 leptons.
 		int const savedHeight = Unsorted::LevelHeight;
 		Unsorted::LevelHeight = 104;
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 		MapClass::InvalidCell.Level = 2;
 		MapClass::InvalidCell.SlopeIndex = 0;
 		ObjectTypeClass const & slots = type;

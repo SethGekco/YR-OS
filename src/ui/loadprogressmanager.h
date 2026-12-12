@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "runtime/noticesink.h"
 
 class MixFileClass;
 class Surface;
@@ -11,7 +12,7 @@ struct SHPStruct;
 // drawn by Draw (wave 18a). The executable makes and frees the one
 // instance with the two statics below (YRpp names them the constructor
 // and the destructor).
-class LoadProgressManager final
+class LoadProgressManager final : public INoticeSink
 {
 public:
 	// The instance (YRpp's name), null without one.
@@ -41,14 +42,14 @@ public:
 	LoadProgressManager(LoadProgressManager const &) = delete;
 	LoadProgressManager & operator=(LoadProgressManager const &) = delete;
 
-	// Slot 0 (+0x00): message 0x11AE copies the progress surface (when
-	// there is one) whole onto DSurface::Hidden (CopyFromWhole, false,
-	// true) and answers true; any other answers false. `unused` is not
-	// read. Named by behavior (YRpp: the destructor).
-	virtual bool vt_entry_00(int message, int unused);
+	// INoticeSink's slot (+0x00): message 0x11AE copies the progress
+	// surface (when there is one) whole onto DSurface::Hidden
+	// (CopyFromWhole, false, true) and answers true; any other answers
+	// false. `unused` is not read.
+	bool Receive_Notice(int message, int unused) override;
 
 	// (?) The progress surface (when there is one) copied whole onto
-	// `target` (CopyFromWhole, false, true): what vt_entry_00 does for
+	// `target` (CopyFromWhole, false, true): what Receive_Notice does for
 	// DSurface::Hidden. `target` is not checked. No caller in the
 	// executable. Named by behavior.
 	void CopyTo(Surface * target);

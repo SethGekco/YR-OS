@@ -104,8 +104,8 @@ struct World
 	{
 		ScenarioClass::Instance = &Scenario;
 		RulesClass::Instance = &Rules;
-		MapClass::Instance.CellItems = Cells.data();
-		MapClass::Instance.CellCapacity = static_cast<int>(Cells.size());
+		MapClass::Instance.Cells.Items = Cells.data();
+		MapClass::Instance.Cells.Capacity = static_cast<int>(Cells.size());
 		for (int y = 0; y < 16; ++y) {
 			for (int x = 0; x < 16; ++x) {
 				At(x, y);
@@ -114,8 +114,8 @@ struct World
 	}
 	~World()
 	{
-		MapClass::Instance.CellItems = nullptr;
-		MapClass::Instance.CellCapacity = 0;
+		MapClass::Instance.Cells.Items = nullptr;
+		MapClass::Instance.Cells.Capacity = 0;
 	}
 	CellClass & At(int x, int y)
 	{
