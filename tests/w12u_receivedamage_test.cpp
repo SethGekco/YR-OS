@@ -18,6 +18,12 @@
 #include "w10a_world.h"
 #include "w12a_typerules.h"
 
+#include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/alpha5.h"
+#include "library/library.h"
+
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "bomb/bombclass.h"
@@ -40,6 +46,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 using namespace W10a;
@@ -789,6 +796,100 @@ void TestBaseCall()
 
 } // namespace
 
+// Library Alpha 5 (RockPatch 1.08, docs/LIBRARIES.md): a warhead whose
+// ImmunityType the unit is immune to at its rank does nothing; a
+// destroyer that gets bounties earns its owner the victim's bounty.
+void TestLibraryImmunityAndBounty()
+{
+	char tankID[sizeof(fx->tank->ID)];
+	char warheadID[sizeof(fx->warhead->ID)];
+	std::memcpy(tankID, fx->tank->ID, sizeof(tankID));
+	std::memcpy(warheadID, fx->warhead->ID, sizeof(warheadID));
+	std::strcpy(fx->tank->ID, "W12UA5TANK");
+	std::strcpy(fx->warhead->ID, "W12UA5WH");
+	static AnimTypeClass bountyAnim("W12UBOUNTY");
+	CCINIClass ini;
+	ini.WriteString("ImmunityTypes", "0", "Fire");
+	ini.WriteString("ImmunityTypes", "1", "Ice");
+	ini.WriteString("W12UA5WH", "ImmunityType", "Fire");
+	ini.WriteString("W12UA5TANK", "ImmuneTo", "Fire, Shock");
+	ini.WriteString("W12UA5TANK", "EliteImmuneTo", "Ice");
+	ini.WriteString("W12UA5TANK", "GetsBounty", "yes");
+	ini.WriteString("W12UA5TANK", "EliteGetsBounty", "no");
+	ini.WriteString("W12UA5TANK", "VeteranBounty", "77");
+	ini.WriteString("CombatDamage", "BountyCostMult", "0.25");
+	ini.WriteString("CombatDamage", "EliteBountyCostMult", "0.5");
+	ini.WriteString("CombatDamage", "BountyAnim", "W12UBOUNTY");
+
+	Tank victim;
+	Ready(victim, 200);
+	FakeUnit enemy;
+	Ready(enemy, &fx->them);
+	Library::Select(Library::Id::Alpha4);
+	Library::Read_General(&ini);
+	Library::Read_Warhead_Type(fx->warhead, &ini);
+	Library::Read_Techno_Type(fx->tank, &ini);
+	int damage = 50;
+	Hit(victim, damage, false, &enemy);
+	Check("alpha4: no immunity", victim.Health == 175);
+	Library::Clear();
+
+	Library::Select(Library::Id::Alpha5);
+	Library::Read_General(&ini);
+	Library::Read_Warhead_Type(fx->warhead, &ini);
+	Library::Read_Techno_Type(fx->tank, &ini);
+	victim.Health = 200;
+	damage = 50;
+	DamageState state = Hit(victim, damage, false, &enemy);
+	Check("alpha5 immune: nothing", state == DamageState::Unaffected && damage == 0 && victim.Health == 200);
+	damage = 50;
+	Hit(victim, damage, true, &enemy);
+	Check("alpha5 immune: not with the defenses ignored", victim.Health == 150);
+	victim.Health = 200;
+	victim.Veterancy.Veterancy = 1.0f;
+	damage = 50;
+	Hit(victim, damage, false, &enemy);
+	Check("alpha5 veteran: the rookie's list kept", victim.Health == 200);
+	victim.Veterancy.Veterancy = 2.0f;
+	damage = 50;
+	Hit(victim, damage, false, &enemy);
+	Check("alpha5 elite: its own list, Fire no longer", victim.Health < 200);
+	victim.Veterancy.Veterancy = 0.0f;
+	fx->me.EnemyHouseIndex = -1;
+
+	// Bounty: the enemy (a rookie of the same type) gets a quarter of the
+	// victim's cost; a veteran victim its own 77; an elite killer none.
+	int const cost = fx->tank->GetActualCost(&fx->me);
+	int const anims = AnimClass::Array.Count;
+	int balance = fx->them.Balance;
+	Library::Alpha5::Give_Bounty(&victim, &enemy, cost);
+	Check("bounty: a quarter of the cost", fx->them.Balance == balance + cost / 4);
+	Check("bounty: its animation", AnimClass::Array.Count == anims + 1
+		&& AnimClass::Array.Items[anims]->Type == &bountyAnim);
+	balance = fx->them.Balance;
+	victim.Veterancy.Veterancy = 1.0f;
+	Library::Alpha5::Give_Bounty(&victim, &enemy, cost);
+	Check("bounty: a veteran victim's own", fx->them.Balance == balance + 77);
+	victim.Veterancy.Veterancy = 0.0f;
+	enemy.Veterancy.Veterancy = 2.0f;
+	balance = fx->them.Balance;
+	Library::Alpha5::Give_Bounty(&victim, &enemy, cost);
+	Check("bounty: an elite killer gets none (EliteGetsBounty=no)", fx->them.Balance == balance);
+	enemy.Veterancy.Veterancy = 0.0f;
+	FakeUnit twin;
+	Ready(twin, &fx->me);
+	balance = fx->me.Balance;
+	Library::Alpha5::Give_Bounty(&victim, &twin, cost);
+	Check("bounty: none for one's own", fx->me.Balance == balance);
+	Library::Clear();
+	balance = fx->them.Balance;
+	Library::Alpha5::Give_Bounty(&victim, &enemy, cost);
+	Check("no library: no bounty", fx->them.Balance == balance);
+
+	std::memcpy(fx->tank->ID, tankID, sizeof(tankID));
+	std::memcpy(fx->warhead->ID, warheadID, sizeof(warheadID));
+}
+
 int main()
 {
 	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
@@ -807,6 +908,7 @@ int main()
 	TestRetaliate();
 	TestScatter();
 	TestBaseCall();
+	TestLibraryImmunityAndBounty();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

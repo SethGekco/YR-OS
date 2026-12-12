@@ -13,6 +13,8 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/alpha5.h"
+#include "library/library.h"
 #include "radar/radarclass.h"
 #include "trigger/tagclass.h"
 #include "types/technotypeclass.h"
@@ -182,6 +184,10 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 		}
 	}
 	int cost = type->GetActualCost(Owner); // slot 33 of the type; +0x21C
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha5 Bounty (1.08): money for the kill.
+		Library::Alpha5::Give_Bounty(this, destroyer, cost);
+	}
 	Raise_Death_Events(this, destroyer != nullptr);
 	if (GetTechnoType()->DontScore) { // +0xC9F
 		return;

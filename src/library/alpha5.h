@@ -10,6 +10,7 @@
 class AnimTypeClass;
 class CCINIClass;
 class INIClass;
+class TechnoClass;
 class TechnoTypeClass;
 class WarheadTypeClass;
 
@@ -46,6 +47,33 @@ AnimTypeClass * Inf_Death_Anim(WarheadTypeClass const * warhead, int death);
 // no radar event when the unit dies (FootClass::Destroyed).
 void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini);
 bool Dont_Say_Unit_Lost(TechnoTypeClass const * type);
+
+// The Immunity logic (Immunity.htm): [ImmunityTypes] declares names (a
+// list section, read with [General]; the help: "up to 200 should work
+// flawlessly", no limit here), warhead ImmunityType= takes one, techno
+// ImmuneTo=, VeteranImmuneTo= and EliteImmuneTo= lists of them, each
+// rank's own ("When it gets elite, it will be immune to Fire and Shock,
+// but not to ice anymore"). Immune, in TechnoClass::ReceiveDamage where
+// gamemd's TypeImmune leaves an object alone (not for healing, nor for
+// damage that ignores defences): a unit hit by a warhead it is immune to
+// at its rank takes nothing ("nothing will happen"). Modelled: a rank
+// without a list of its own keeps the rank below's; a name [ImmunityTypes]
+// lacks is no immunity.
+bool Immune(TechnoClass * techno, WarheadTypeClass const * warhead);
+
+// The Bounty logic (Bounty.htm), "money for kills": [CombatDamage]
+// BountyCostMult=, VeteranBountyCostMult=, EliteBountyCostMult= (0) and
+// BountyAnim=; techno GetsBounty=, VeteranGetsBounty=, EliteGetsBounty=
+// (no; GetsBounty=yes sets the other two) and the killed unit's
+// overrides Bounty=, VeteranBounty=, EliteBounty=. Give_Bounty, in
+// TechnoClass::RegisterDestruction with the victim's cost as gamemd
+// prices it there: a destroyer whose type gets a bounty at its rank earns
+// its owner the victim's bounty at the victim's rank (the override when
+// given, else the cost times the rank's multiplier, truncated), and
+// BountyAnim plays over the destroyer. Modelled: nothing for one's own or
+// an ally's unit, nor a bounty of 0 or less; a rank's own GetsBounty key
+// wins over GetsBounty's.
+void Give_Bounty(TechnoClass * victim, TechnoClass * destroyer, int cost);
 
 // [General] ScreenshotFileName= (Changing_the_screenshot_file_names.htm):
 // the screenshot command's file name, a printf form taking the picture's

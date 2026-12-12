@@ -12,6 +12,8 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/alpha5.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -107,6 +109,14 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		// Its own kind of its own house leaves a TypeImmune object alone.
 		if (attacker != nullptr && GetTechnoType()->TypeImmune) { // +0xC8C
 			if (attacker->GetTechnoType() == GetTechnoType() && Owner == static_cast<TechnoClass *>(attacker)->Owner) { // +0x21C
+				return DamageState::Unaffected;
+			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha5 Immunity (1.08): a warhead the unit is immune
+			// to at its rank does nothing.
+			if (Library::Alpha5::Immune(this, warhead)) {
+				*damage = 0;
 				return DamageState::Unaffected;
 			}
 		}
