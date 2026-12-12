@@ -25,6 +25,7 @@ char const * const Names[] = {
 	"Alpha1",
 	"Alpha2",
 	"Alpha3",
+	"Alpha4",
 };
 
 // The family of a library (its Greek letter): one series each at a time.
@@ -34,6 +35,7 @@ int Family(Id id)
 	case Id::Alpha1:
 	case Id::Alpha2:
 	case Id::Alpha3:
+	case Id::Alpha4:
 		return 0;
 	case Id::Count:
 		break;
@@ -89,6 +91,9 @@ void Select(Id id)
 
 int Alpha_Series()
 {
+	if (Active(Id::Alpha4)) {
+		return 4;
+	}
 	if (Active(Id::Alpha3)) {
 		return 3;
 	}
@@ -196,6 +201,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 			Alpha2::Read_Super_Weapon_Type(type, ini);
 			break;
 		case Id::Alpha3:
+		case Id::Alpha4:
 			Alpha1::Read_Super_Weapon_Type(type, ini);
 			Alpha2::Read_Super_Weapon_Type(type, ini);
 			Alpha3::Read_Super_Weapon_Type(type, ini);
@@ -215,6 +221,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		case Id::Alpha3:
 			Alpha1::Read_Weapon_Type(weapon, ini);
 			break;
+		case Id::Alpha4: // UseSpecialColor removed (1.07)
 		case Id::Count:
 			break;
 		}
@@ -227,6 +234,7 @@ void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini)
 		switch (Chosen[index]) {
 		case Id::Alpha2:
 		case Id::Alpha3:
+		case Id::Alpha4:
 			Alpha2::Read_Infantry_Type(type, ini);
 			break;
 		case Id::Alpha1:
@@ -242,6 +250,7 @@ void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
 		switch (Chosen[index]) {
 		case Id::Alpha2:
 		case Id::Alpha3:
+		case Id::Alpha4:
 			Alpha2::Read_Unit_Type(type, ini);
 			break;
 		case Id::Alpha1:
@@ -258,6 +267,7 @@ void Start_Up(int argc, char const * const * argv)
 		case Id::Alpha1:
 		case Id::Alpha2:
 		case Id::Alpha3:
+		case Id::Alpha4:
 			Alpha1::Start_Up(argc, argv);
 			break;
 		case Id::Count:
@@ -278,6 +288,7 @@ void Read_General(CCINIClass * ini)
 			Alpha2::Read_General(ini);
 			break;
 		case Id::Alpha3:
+		case Id::Alpha4:
 			Alpha1::Read_General(ini);
 			Alpha2::Read_General(ini);
 			Alpha3::Read_General(ini);

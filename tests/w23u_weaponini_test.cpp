@@ -174,6 +174,17 @@ void TestLoad()
 			&& Library::Alpha1::Special_Color(&w, &color) && color.R == 1);
 		ini.WriteString("W23UGUN", "UseSpecialColor", "0");
 		Check("alpha1: 0 again, the executable's", w.LoadFromINI(&ini) && !Library::Alpha1::Special_Color(&w, &color));
+		ini.WriteString("W23UGUN", "UseSpecialColor", "3");
+		Library::Select(Library::Id::Alpha3);
+		Check("alpha3: still read", w.LoadFromINI(&ini) && Library::Alpha1::Special_Color(&w, &color) && color.R == 1);
+		Library::Clear();
+
+		// Alpha 4 (1.07) removed [SpecialColors] and UseSpecialColor:
+		// neither read, the executable's colour.
+		Library::Select(Library::Id::Alpha4);
+		Library::Read_General(&ini);
+		color = ColorStruct{9, 9, 9};
+		Check("alpha4: removed", w.LoadFromINI(&ini) && !Library::Alpha1::Special_Color(&w, &color) && color.R == 9);
 		Library::Clear();
 	}
 

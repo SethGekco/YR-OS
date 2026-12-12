@@ -102,7 +102,8 @@ ParaDropClone const * Para_Drop_Clone(SuperWeaponTypeClass const * type);
 
 // The colour of a RadBeam a weapon fires (IsRadBeam=yes): its
 // [SpecialColors] colour. False (the executable's colour) without the
-// library, for UseSpecialColor 0 or a number the list does not have.
+// library or in series 4 (1.07 removed the system and its keys), for
+// UseSpecialColor 0 or a number the list does not have.
 bool Special_Color(WeaponTypeClass const * weapon, ColorStruct * color);
 
 // More playable countries (1.02). With the library chosen, a country past

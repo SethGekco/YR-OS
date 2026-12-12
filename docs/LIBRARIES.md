@@ -212,8 +212,8 @@ Greek letter per family in that order, and the series number.
 | Phobos (2021) | Delta | Delta 1 = 0.1.x |
 | Kratos (2022) | Epsilon | Epsilon 1 |
 
-In code: `Library::Id::Alpha1` (and on: Alpha2, Alpha3), sources
-`src/library/alpha1*.cpp` (alpha2*, alpha3*). The
+In code: `Library::Id::Alpha1` (and on: Alpha2, Alpha3, Alpha4), sources
+`src/library/alpha1*.cpp` (alpha2*, alpha3*, alpha4*). The
 extensions' names stay in this document and the selection table only.
 
 ### The engine side as built
@@ -257,7 +257,7 @@ are not part of it.
 | `-LOG`: the debug log written to DEBUG.txt (1.04) | command line | built 12-12: with the library chosen, an argument holding `-LOG` (any case) makes DEBUG.txt in the game folder (new each run) and installs it as Debug::LogSink, so the game's own debug prints (gamemd's lone-ret 0x4068E0, 575 calls kept in src) are written; a tool's OPENYR_LOG sink wins. Which prints a converted function dropped is the tree's open gap, not the library's |
 | Desert and Urban random maps (1.01) | vanilla change | built 12-12: the random map dialog's theater list (Init_Dialog 0x596E50) offers the first four theaters, temperate, snow, urban and desert, where gamemd offers two; the help names no tag for 1.01 (PlaceUrbanAreas is 1.07). Generation needs no change: gamemd's off-temperate path (the snow ambient lists, the rock patches, the town names from 0) already takes any theater past 0. Open for the black-box check: whether 1.04c's Random settings draw urban and desert (modelled: no, gamemd's 0 or 1), its own ambient light for them (modelled: snow's), and whether the stock urbanmd.ini and desertmd.ini give every tile set the generator reads |
 | `[General] NewPlayableCountries`, more than 80 playable countries (1.02) | tag, limit | built 12-12: countries past index 9 (Multiplay=yes, a UIName) are offered (FillSideCombo) and kept (SelectedSide, up to the country count); Random draws 0 to 9 + NewPlayableCountries (0 at least; SetSide and Random_Side); the new country's status text STT:Countryn, flag cn_flag.pcx (loaded on first use), loading screen cn_ls.shp with cn_ls.pal, and texts Name:Countryn, Name:CountrynSW, LoadBrief:Countryn. Not done: the WOL lobby list (gamemd's own shows only 0 to 8). 1.05's taunts: Alpha 2. Open: how 1.04c treated a negative count (1.07 fixed it) |
-| `[SpecialColors]`, weapon `UseSpecialColor` (radiation beam colours) (1.03) | tags | built 12-12: `n=r,g,b`; a weapon's UseSpecialColor=n (read at the end of LoadFromINI, kept by the weapon's ID) recolours the RadBeam its IsRadBeam fire makes; 0 or a number the list lacks keeps gamemd's colour. Open: 1.04c's chrono beams were green (RockPatch's own bug, fixed in 1.05), condition unknown, not reproduced |
+| `[SpecialColors]`, weapon `UseSpecialColor` (radiation beam colours) (1.03) | tags | built 12-12: `n=r,g,b`; a weapon's UseSpecialColor=n (read at the end of LoadFromINI, kept by the weapon's ID) recolours the RadBeam its IsRadBeam fire makes; 0 or a number the list lacks keeps gamemd's colour. Open: 1.04c's chrono beams were green (RockPatch's own bug, fixed in 1.05), condition unknown, not reproduced Series 1 to 3 only: 1.07 removed it (Alpha 4) |
 | Extra palettes without a limit (buildings, infantry, animations) (1.03) | limit | |
 | `[General] Spyplane`, `SpyplanesNum` (this spelling until 1.05) (1.04) | tags | built 12-12: the spy plane superweapon sends SpyplanesNum planes (default: one per Allied paradrop entry, as gamemd) of type Spyplane (default SPYP); gamemd's checks (a cell on the map, the Allied paradrop counts equal) kept. INI keys are case-sensitive (CRC of the bytes; tested), so the 1.05 spelling is not read. Open for the black-box check: whether the paradrop-count check still applies with SpyplanesNum set |
 | `[MenuColors]`, `[Colors] ThirdLoad` (1.04) | tags | [MenuColors] built 12-12: `1=` to `8=` "r,g,b" rewrite the first eight of gamemd's colour table 0x8316A8 (data the executable can write: VC6 puts string constants there, the strings at 0x830990 lie below it), which the skirmish, LAN, modem and WOL colour boxes and player lists all read (our four copies of it merged into GDlgSupp::ColorValues for this). ThirdLoad built 12-12: gamemd already makes a scheme of every [Colors] key, so ThirdLoad= needs no reading; for side 2 the loading screen's text (GetSideScheme, GetLocalScheme, the draw's inline copy) takes the one-shade "ThirdLoad" scheme where gamemd takes SovietLoad, and SovietLoad without one (modelled) |
@@ -312,6 +312,36 @@ working custom action) ask for series 2 only.
 | A third campaign button, `thirdbutton.shp` and `thirdbutton.pal` (1.06, 3rdbutton.htm) | art, vanilla change | built 12-12: gamemd's campaign menu (dialog 0x94 of its resources) has the Allied (0x6EA) and Soviet (0x6EC) buttons only, but its code still serves RA2's Boot Camp button (0x6EB: animated, lit with its BootCampSelect sound on hover, the campaign TUT1 when clicked) and its art slot is empty. In series 3 the menu's buttons are moved ("the buttons on the campaign selection screen have been moved"): UI::GetResource gives a rewritten template (a screen under 800 wide) and OwnerDraw::GetFixedControlRect other fixed places (800 or more). When THIRDBUTTON.SHP is found (on disk or in a mix) the third button is added (the Allied button's control, id 0x6EB), drawn with THIRDBUTTON.PAL (gamemd's shell drawer without it). Clicked, it starts the campaign TUT1 (battlemd.ini); without one the menu goes back to the main menu, gamemd's handling of a campaign not found. Its animation loops, as the help says (the menu is told of the Allied and Soviet buttons' frames only). Modelled: the layout (the help gives none): the three buttons one above the other at gamemd's x (Allied, Soviet, the third), the two labels under their buttons, the difficulty slider and its labels at the bottom; one picture for both screen sizes. Seen in a run 12-12 (800x600, a plain test shape, removed after): the buttons stacked, the third under the Soviet one; stock with the file present unchanged. Open for the black-box check: 1.06's layout, and whether it moved the buttons without the picture |
 | The AI fires custom superweapons; `AITargetingType` 1, 6, 8, 10 (1.06) | tags | built 12-12: gamemd's AI (HouseClass::AI_TryFireSW) switches on the kind, so a clone (kind none) is never fired. In series 3 a ready clone of any series (NewParaDrop, NewDominator, NewNuke, NewSpyPlane, Fire, Animation) is fired as AI_TryFireSW fires the kind of the stock [SuperWeaponTypes] entry AITargetingType= numbers ("a number from 1 to 13", 1 by default; the kind is the number less one): 1 the nuclear missile's way (an enemy, the preferred cell or the picked target), 6 the paradrop's, 8 the Psychic Dominator's, 10 the Genetic Mutator's. The help: the numbers it does not list "either have no functionality at all or the same as a number already listed"; modelled as the switch's other cases: 3 the storm's way, 7, 9 and 12 the paradrop's, 11 the force shield's, and nothing for 2, 4, 5 and 13 (the switch does not fire those kinds); outside 1 to 13, never. Open for the black-box check: 11 and 3 (whether 1.06 had those ways) |
 | RockPatch's own bugs fixed in 1.06: RadBeam and ChronoBeam colours, the Psychic Dominator clone code | none | nothing to do: gamemd never had them |
+
+### Alpha 4 (RockPatch 1.07 to 1.07b)
+
+Alpha 4 keeps Alpha 3's changes but one (below) and adds 1.07's, from
+the 1.07 help (help version 1.03, October 2005: feat.htm gives each
+change's version; pdrops.htm, radiation.htm, specialcolors.htm,
+moneysw.htm, rmgimprovements.htm, newcountries.htm and the tags pages
+the keys). 1.07b documents nothing of its own. `Library::Alpha_Series()`
+answers 4. 1.07 removed `[SpecialColors]` and `UseSpecialColor`
+(Alpha 1's, 1.03; specialcolors.htm: "does not work anymore"): they ask
+for series 1 to 3.
+
+| Change | Kind | State |
+|---|---|---|
+| `EMEffect` warheads work again, "restored from Tiberian Sun" (1.07, tags_whs.htm) | tag, vanilla change | planned: gamemd keeps EMPulseClass (its pulse, its save and CRC) but nothing makes one from a warhead |
+| `ParaDropUnits`, `ParaDropUnitsNum` on Type=NewParaDrop clones (1.07, pdrops.htm) | tags | planned |
+| Animation `Palette=` (1.07, tags_anims.htm) | tag | planned |
+| Per-weapon radiation: `RadDurationMultiple`, `RadApplicationDelay`, `RadLevelMax`, `RadLevelDelay`, `RadLightDelay`, `RadLevelFactor`, `RadLightFactor`, `RadTintFactor`, `RadColor`, `RadSiteWarhead` (1.07, radiation.htm); `[Radiation]` gives the defaults | tags | planned |
+| `UseRadColor` with `RadColor` for RadBeams and Rad Eruptions (1.07, specialcolors.htm) | tags | planned |
+| The Archipelago random map type (1.07, rmgimprovements.htm) | vanilla change | planned |
+| rmgmd `PlaceUrbanAreas` (1.07): urban areas on inland maps as in TS, civilian units and buildings hard-coded | tag | planned (the hard-coded list: open) |
+| Urban random maps no longer offered (1.07) | vanilla change | planned |
+| `DisableLoadScreenText` (1.07, tags_general.htm): no texts on skirmish load screens | tag | planned |
+| `Type=Money` with `Money=` (1.07, moneysw.htm) | tags | planned |
+| `Type=SpySat`, RA1's map reveal (1.07) | tags | planned |
+| `AutoFire=yes`: a superweapon fires once charged (1.07, tags_swtypes.htm) | tag | planned |
+| `CellSpread` up to 100 (1.07, tags_whs.htm; Alpha 1 keeps 11) | limit | planned |
+| SuperAnims for custom superweapons; Owner= with about 50 owners; EvaDetected for clones; FourthCrew and FourthSurvivorDivisor; NewPlayableCountries with negative numbers; any first letter for theater images (1.07 fixes) | fixes | planned |
+| Loading a saved game no longer an Internal Error (1.07) | fix | planned (what failed: to find) |
+| `[SpecialColors]` and weapon `UseSpecialColor` removed (1.07, specialcolors.htm) | removal | built 12-12: series 4 reads neither; a RadBeam keeps gamemd's colour (UseRadColor, below, takes over) |
 
 ## Open decisions (the owner's)
 

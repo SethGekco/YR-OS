@@ -229,7 +229,10 @@ void Read_General(CCINIClass * ini)
 	NewInfDeaths.Read(ini, "NewInfDeaths");
 	NewInfMutations.Read(ini, "NewInfMutations");
 	Read_Menu_Colors(ini);
-	Read_Special_Colors(ini);
+	// Removed in 1.07 (specialcolors.htm: "does not work anymore").
+	if (Alpha_Series() < 4) {
+		Read_Special_Colors(ini);
+	}
 }
 
 void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
@@ -324,7 +327,7 @@ ParaDropClone const * Para_Drop_Clone(SuperWeaponTypeClass const * type)
 
 bool Special_Color(WeaponTypeClass const * weapon, ColorStruct * color)
 {
-	if (!In_Series()) {
+	if (!In_Series() || Alpha_Series() >= 4) { // removed in 1.07
 		return false;
 	}
 	ColoredWeapon const * const entry = Colored_Weapon(weapon->ID);
