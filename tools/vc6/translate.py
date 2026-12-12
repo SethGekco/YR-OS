@@ -211,6 +211,10 @@ class Rewriter:
     def code(self, s):
         """Rewrites inside a run of code (no comments, no literals)."""
         s = re.sub(r'\bnullptr\b', '0', s)
+        # an elaborated `enum E` of an enum the copy makes a typedef (VC6
+        # would declare a new enum E): the typedef's type
+        s = re.sub(r'\benum\s+(?:class\s+|struct\s+)?(\w+)\s+(?=[A-Za-z_])',
+                   lambda mm: self.elaborated_enum(mm.group(1)) or mm.group(0), s)
         # VC6 takes near and far as (obsolete) keywords, so a name `near`
         # is renamed
         s = re.sub(r'\b(near|far)\b', r'\1_', s)
@@ -250,6 +254,15 @@ class Rewriter:
         if self.typed_re:
             s = self.typed_re.sub('', s)
         return s
+
+    def elaborated_enum(self, name):
+        """What `enum NAME` is written as in the copy, or None to keep it."""
+        if name in self.names.scoped:
+            base = self.names.scoped[name]
+            return '%s_::type ' % name if not base or base in SIGNED_INT else '%s ' % name
+        if name in self.names.typed_plain and self.names.typed_plain[name] not in INT_TYPES:
+            return '%s ' % name
+        return None
 
     def text(self, text):
         """Rewrites a piece of source: comments dropped, literals kept
@@ -401,6 +414,93 @@ def debrace(text, m, ctor_types, names):
         if ok:
             out[b.start()] = '('
             out[close] = ')'
+    return ''.join(out)
+
+
+DECL_BRACES = re.compile(
+    r'(?:(?<=[;{}])|^)(\s*(?:\b(?:static|const|constexpr|inline|extern)\s+)*)'
+    r'((?:\w+\s*::\s*)*\w+(?:\s*<[^;{}()]*>)?)((?:\s+const\b)?\s*)'
+    r'((?:\w+\s*::\s*)*\w+)(\s*(?:\[[^\]]*\]\s*)*)(=\s*)?\{')
+
+
+def ctor_braces(text, ctor_types, names, local=False):
+    """Braced initializers of objects whose class has a declared
+    constructor (VC6 initializes only aggregates from braces): `T x{a, b}`
+    and `T x = {a, b}` become `T x(a, b)`; the elements of an array of T,
+    `{a, b}` each, become `T(a, b)`. `local`: in a function body, where an
+    object's empty braces stay (its value-initialization)."""
+    m = cxxscan.mask(text)
+    edits = []  # (start, end, replacement)
+
+    def split_top(a, b):
+        out, depth, at = [], 0, a
+        for j in range(a, b):
+            c = m[j]
+            if c in '([{':
+                depth += 1
+            elif c in ')]}':
+                depth -= 1
+            elif c == ',' and depth == 0:
+                out.append((at, j))
+                at = j + 1
+        if m[at:b].strip():
+            out.append((at, b))
+        return out
+
+    def elements(a, b, depth, type_text):
+        for x, y in split_top(a, b):
+            k = x
+            while k < y and m[k] in ' \t\r\n':
+                k += 1
+            if k >= y or m[k] != '{':
+                continue
+            close = cxxscan.match_close(m, k)
+            if depth > 1:
+                elements(k + 1, close, depth - 1, type_text)
+            else:
+                edits.append((k, k + 1, type_text + '('))
+                edits.append((close, close + 1, ')'))
+
+    for d in DECL_BRACES.finditer(m):
+        type_text, name = d.group(2), d.group(4)
+        if type_text in ('return', 'else', 'new', 'case', 'goto', 'delete', 'throw', 'struct', 'class', 'union',
+                         'enum', 'namespace', 'typedef', 'using', 'operator'):
+            continue
+        plain = re.split(r'\s*::\s*', re.sub(r'\s*<.*$', '', type_text, flags=re.S))[-1]
+        if plain not in ctor_types and names.aliases.get(plain) not in ctor_types:
+            continue
+        brace = d.end() - 1
+        try:
+            close = cxxscan.match_close(m, brace)
+        except ValueError:
+            continue
+        if not re.match(r'\s*;', m[close + 1:]):
+            continue
+        dims = len(re.findall(r'\[', d.group(5)))
+        written = re.sub(r'\s+', ' ', text[d.start(2):d.end(2)])
+        if dims:
+            if not d.group(6):
+                edits.append((brace, brace, '= '))
+            elements(brace + 1, close, dims, written)
+        else:
+            inner = m[brace + 1:close]
+            if not inner.strip():
+                if local:
+                    continue
+                edits.append((d.start(6) if d.group(6) else brace, close + 1, ''))
+                continue
+            if d.group(6):
+                edits.append((d.start(6), d.end(6), ''))
+            edits.append((brace, brace + 1, '('))
+            edits.append((close, close + 1, ')'))
+    if not edits:
+        return text
+    out, at = [], 0
+    for a, b, r in sorted(edits, key=lambda e: (e[0], e[1])):
+        out.append(text[at:a])
+        out.append(r)
+        at = b
+    out.append(text[at:])
     return ''.join(out)
 
 
@@ -721,6 +821,14 @@ class FileTranslator:
             raise Untranslatable('alias template')
         if re.search(r'\b(?:typename|class)\s*\.\.\.', m):
             raise Untranslatable('variadic template')
+        member_using = re.match(r'^\s*using\s+(\w+)\s*::\s*(\w+)\s*;', m)
+        if member_using and klass is not None and member_using.group(1) != member_using.group(2):
+            # VC6 takes a using-declaration of a direct base's member only:
+            # an indirect base's is named through the direct base
+            direct = self.rw.bases.get(klass)
+            if direct and direct != member_using.group(1):
+                self.emit('using %s::%s;\n' % (direct, member_using.group(2)), u)
+                return
         if re.match(r'^\s*using\s+namespace\b', m) or re.match(r'^\s*using\s+[\w:]+::\w+\s*;', m):
             self.emit(self.rw.text(text).strip() + '\n', u)
             return
@@ -818,7 +926,11 @@ class FileTranslator:
 
     def namespace_object(self, s):
         """A namespace-scope declaration: braced initializers of simple
-        objects become `= {...}`."""
+        objects become `= {...}` (those of classes with constructors
+        constructor calls)."""
+        t = ctor_braces(s, self.rw.ctor_types, self.rw.names)
+        if t != s:
+            return t
         m = cxxscan.mask(s)
         b = re.match(r'^(.*?\b\w+(?:\s*\[[^\]]*\])*)\s*\{(.*)\}\s*;\s*$', m, re.S)
         if b and '(' not in b.group(1) and '=' not in b.group(1):
@@ -870,7 +982,8 @@ class FileTranslator:
         whole = self.m[u.start:u.end]
         offset = u.body[0] - u.start
         text = text[:offset] + debrace(text[offset:], whole[offset:], self.rw.ctor_types, self.rw.names)
-        body = cxxscan.mask(text)[offset:u.body[1] + 1 - u.start]
+        text = text[:offset] + ctor_braces(text[offset:], self.rw.ctor_types, self.rw.names, local=True)
+        body = cxxscan.mask(text)[offset:]
         check_body(body)
         head_m = self.m[u.start:u.body[0]]
         if re.search(r'\bauto\b', head_m) and not re.search(r'\)\s*->', head_m):
