@@ -3,6 +3,7 @@
 
 #include "ui/skirmishdialog.h"
 #include "library/alpha5.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 
 #include "platform/wprintf.h"
@@ -618,6 +619,8 @@ std::intptr_t SkirmishDialog::Prepare(void * dialog, std::uintptr_t wParam, std:
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha5 ShowTechLevelSlider (1.08): the tech level's.
 		Library::Alpha5::Prepare_Tech_Slider(dialog);
+		// Alpha7 ShowMultiEngineerBox (CE): the box as last kept.
+		Library::Alpha7::Prepare_Engineer_Box(dialog);
 	}
 
 	// The check boxes.
@@ -899,6 +902,10 @@ void Start_Or_Back(void * dialog, int id, int * answer)
 	config.BridgeDestruction = true;  // 0xA8B260
 	config.HarvesterTruce = false;    // 0xA8B31D
 	config.MultiEngineer = false;     // 0xA8B26C
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha7 ShowMultiEngineerBox (CE): the box's choice.
+		Library::Alpha7::Apply_Engineer_Box(dialog, config.MultiEngineer);
+	}
 	if (PreviewClass * const preview = ModemLobby::Preview) { // 0xAC1154
 		delete preview; // 0x6406F0, operator delete 0x7C8B3D
 		ModemLobby::Preview = nullptr;

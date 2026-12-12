@@ -7,6 +7,8 @@
 #include "file/filesystem.h"
 #include "core/basicstructures.h"
 #include "graphics/shpstruct.h"
+#include "ini/cciniclass.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 
 #include <cstring>
@@ -15,9 +17,17 @@ namespace Library::Alpha3 {
 
 namespace {
 
-bool In_Series()
+// [General] ThirdCampaignButton= (1.08, Adding_a_third_Campaign_Button.htm:
+// "put ThirdCampaignButton=yes into the [General] section"; CE's
+// [UISettings] ShowThirdButton=).
+bool ThirdKey = false;
+
+// 1.06 and 1.07 change the menu always (the help: "the buttons ... have
+// been moved"); from 1.08 on only with the key.
+bool Menu_On()
 {
-	return Alpha_Series() >= 3;
+	int const series = Alpha_Series();
+	return series >= 3 && (series < 5 || ThirdKey);
 }
 
 // The third button's art, loaded once a campaign menu asks for it (kept
@@ -148,7 +158,7 @@ unsigned char Built[0x1000];
 
 void const * Dialog_Template(int id, void const * original)
 {
-	if (id != CampaignDialog || original == nullptr || !In_Series()) {
+	if (id != CampaignDialog || original == nullptr || !Menu_On()) {
 		return nullptr;
 	}
 	Load_Third_Button();
@@ -266,7 +276,7 @@ void const * Dialog_Template(int id, void const * original)
 
 bool Campaign_Control_Rect(int dialog, int id, int renderWidth, RectangleStruct * rect)
 {
-	if (dialog != CampaignDialog || renderWidth < 800 || !In_Series()) {
+	if (dialog != CampaignDialog || renderWidth < 800 || !Menu_On()) {
 		return false;
 	}
 	Place const * const place = Find_Place(Pixels, id);
@@ -279,17 +289,24 @@ bool Campaign_Control_Rect(int dialog, int id, int renderWidth, RectangleStruct 
 
 SHPStruct * Third_Button_Shape(int dialog, int id)
 {
-	return dialog == CampaignDialog && id == ThirdButton && In_Series() ? ThirdShape : nullptr;
+	return dialog == CampaignDialog && id == ThirdButton && Menu_On() ? ThirdShape : nullptr;
 }
 
 ConvertClass * Third_Button_Drawer(int dialog, int id)
 {
-	return dialog == CampaignDialog && id == ThirdButton && In_Series() && ThirdShape != nullptr ? ThirdConvert
+	return dialog == CampaignDialog && id == ThirdButton && Menu_On() && ThirdShape != nullptr ? ThirdConvert
 		: nullptr;
+}
+
+void Read_Campaign_Menu(CCINIClass * ini)
+{
+	ThirdKey = Alpha7::Renamed() ? ini->ReadBool("UISettings", "ShowThirdButton", ThirdKey)
+		: ini->ReadBool("General", "ThirdCampaignButton", ThirdKey);
 }
 
 void Reset_Campaign_Menu()
 {
+	ThirdKey = false;
 	if (ThirdShapeAllocated && ThirdShape != nullptr) {
 		ThirdShape->~SHPStruct();
 		::operator delete(ThirdShape);

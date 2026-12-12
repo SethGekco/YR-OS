@@ -2,6 +2,7 @@
 
 #include "library/alpha1.h"
 #include "library/alpha5.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 
@@ -1036,6 +1037,8 @@ void SessionOptionsClass::Write(INIClass * ini, char const * section) const
 		// LIBRARY Alpha5 ShowTechLevelSlider (1.08): the slider's kept
 		// position.
 		Library::Alpha5::Write_Tech_Level(ini, section);
+		// Alpha7 ShowMultiEngineerBox (CE): the box's state.
+		Library::Alpha7::Write_Engineer_Box(ini, section);
 	}
 }
 
@@ -1085,6 +1088,8 @@ void SessionOptionsClass::Read(INIClass * ini, char const * section, int slotDef
 		// LIBRARY Alpha5 ShowTechLevelSlider (1.08): the slider's kept
 		// position.
 		Library::Alpha5::Read_Tech_Level(ini, section);
+		// Alpha7 ShowMultiEngineerBox (CE): the box's state.
+		Library::Alpha7::Read_Engineer_Box(ini, section);
 	}
 }
 

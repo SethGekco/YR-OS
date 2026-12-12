@@ -3,6 +3,7 @@
 #include "game/globals.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 #include "platform/window.h"
 #include "rules/rulesclass.h"
@@ -29,7 +30,7 @@ int const UnitsLabel = 0x69C;
 int const TechSlider = 0x7F0;     // the new row's, ids the menu does not use
 int const TechLabel = 0x7F1;
 
-// [General] ShowTechLevelSlider= (the rules').
+// [General] ShowTechLevelSlider= (the rules'; CE: [UISettings]).
 bool ShowSlider = false;
 // RA2MD.INI [Skirmish] TechLevel=, -1 when not there.
 int SavedLevel = -1;
@@ -106,7 +107,7 @@ bool Append(unsigned & out, void const * bytes, unsigned size)
 
 void Read_Slider(CCINIClass * ini)
 {
-	ShowSlider = ini->ReadBool("General", "ShowTechLevelSlider", ShowSlider);
+	ShowSlider = ini->ReadBool(Alpha7::Key("General", "UISettings"), "ShowTechLevelSlider", ShowSlider);
 }
 
 bool Slider_Shown()

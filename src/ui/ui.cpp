@@ -6,6 +6,7 @@
 #include "graphics/surface.h"
 #include "library/alpha3.h"
 #include "library/alpha5.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 #include "platform/keyboard.h"
 #include "platform/window.h"
@@ -58,12 +59,18 @@ void * UI::GetResource(char const * name, char const * type)
 		// (a dialog template, RT_DIALOG).
 		if (reinterpret_cast<std::uintptr_t>(type) == 5) {
 			int const dialog = static_cast<int>(reinterpret_cast<std::uintptr_t>(id));
-			if (void const * const own = Library::Alpha3::Dialog_Template(dialog, locked)) {
-				return const_cast<void *>(own);
-			}
+			void const * own = Library::Alpha3::Dialog_Template(dialog, locked);
 			// Alpha5 ShowTechLevelSlider (1.08): the skirmish menu with its
 			// tech level row.
-			if (void const * const own = Library::Alpha5::Dialog_Template(dialog, locked)) {
+			if (own == nullptr) {
+				own = Library::Alpha5::Dialog_Template(dialog, locked);
+			}
+			// Alpha7 [UISettings] (CE): the multi-engineer box, the hidden
+			// buttons, on the template so far.
+			if (void const * const later = Library::Alpha7::Dialog_Template(dialog, own != nullptr ? own : locked)) {
+				own = later;
+			}
+			if (own != nullptr) {
 				return const_cast<void *>(own);
 			}
 		}

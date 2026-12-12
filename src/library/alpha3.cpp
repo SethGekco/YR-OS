@@ -128,6 +128,7 @@ bool Is_Zero(CellStruct const & cell)
 
 void Read_General(CCINIClass * ini)
 {
+	Read_Campaign_Menu(ini);
 	char value[ListLength];
 	if (ini->ReadString("General", "FourthBaseDefenseCounts", "", value, sizeof(value)) != 0) {
 		CountCount = 0;

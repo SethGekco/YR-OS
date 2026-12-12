@@ -424,12 +424,19 @@ void Read_General(CCINIClass * ini)
 			break;
 		case Id::Alpha5:
 		case Id::Alpha6:
+			Alpha1::Read_General(ini);
+			Alpha2::Read_General(ini);
+			Alpha3::Read_General(ini);
+			Alpha4::Read_General(ini);
+			Alpha5::Read_General(ini);
+			break;
 		case Id::Alpha7:
 			Alpha1::Read_General(ini);
 			Alpha2::Read_General(ini);
 			Alpha3::Read_General(ini);
 			Alpha4::Read_General(ini);
 			Alpha5::Read_General(ini);
+			Alpha7::Read_General(ini);
 			break;
 		case Id::Count:
 			break;

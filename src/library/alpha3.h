@@ -131,6 +131,9 @@ void const * Dialog_Template(int id, void const * original);
 bool Campaign_Control_Rect(int dialog, int id, int renderWidth, RectangleStruct * rect);
 SHPStruct * Third_Button_Shape(int dialog, int id);
 ConvertClass * Third_Button_Drawer(int dialog, int id);
+// [General] ThirdCampaignButton= (1.08) or, in series 7, [UISettings]
+// ShowThirdButton=: from 1.08 on the campaign menu changes only with it.
+void Read_Campaign_Menu(CCINIClass * ini);
 void Reset_Campaign_Menu();
 
 // The library's state back to none (Library::Clear).
