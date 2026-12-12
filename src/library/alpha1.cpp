@@ -3,9 +3,12 @@
 #include "animtype/animtypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/library.h"
+#include "runtime/debuglog.h"
 #include "runtime/vectorclass.h"
 
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 // Not game functions: library Alpha 1 (alpha1.h).
 
@@ -69,6 +72,42 @@ struct NumberedAnims
 NumberedAnims NewInfDeaths;
 NumberedAnims NewInfMutations;
 
+// DEBUG.txt while -LOG writes it.
+std::FILE * LogFile = nullptr;
+
+void Write_Log(char const * text)
+{
+	if (LogFile != nullptr) {
+		std::fputs(text, LogFile);
+		std::fflush(LogFile);
+	}
+}
+
+void Close_Log()
+{
+	if (LogFile == nullptr) {
+		return;
+	}
+	if (Debug::LogSink == Write_Log) {
+		Debug::LogSink = nullptr;
+	}
+	std::fclose(LogFile);
+	LogFile = nullptr;
+}
+
+// Whether `arg` holds `-LOG` in any letter case.
+bool Has_Log_Switch(char const * arg)
+{
+	char upper[256];
+	std::size_t length = 0;
+	for (; arg[length] != '\0' && length + 1 < sizeof(upper); ++length) {
+		char const c = arg[length];
+		upper[length] = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+	}
+	upper[length] = '\0';
+	return std::strstr(upper, "-LOG") != nullptr;
+}
+
 } // namespace
 
 void Read_General(CCINIClass * ini)
@@ -77,6 +116,27 @@ void Read_General(CCINIClass * ini)
 	General.LoadSpecialYuriUI = ini->ReadBool("General", "LoadSpecialYuriUI", General.LoadSpecialYuriUI);
 	NewInfDeaths.Read(ini, "NewInfDeaths");
 	NewInfMutations.Read(ini, "NewInfMutations");
+}
+
+void Start_Up(int argc, char const * const * argv)
+{
+	if (!Active(Id::Alpha1) || LogFile != nullptr || Debug::LogSink != nullptr) {
+		return;
+	}
+	for (int index = 1; index < argc; ++index) {
+		if (argv[index] != nullptr && Has_Log_Switch(argv[index])) {
+			LogFile = std::fopen("DEBUG.txt", "w");
+			if (LogFile != nullptr) {
+				Debug::LogSink = Write_Log;
+			}
+			return;
+		}
+	}
+}
+
+bool Logging()
+{
+	return LogFile != nullptr;
 }
 
 AnimTypeClass * New_Infantry_Death(int infDeath)
@@ -105,6 +165,7 @@ void Reset()
 	General = GeneralSettings();
 	NewInfDeaths.Clear();
 	NewInfMutations.Clear();
+	Close_Log();
 }
 
 } // namespace Alpha1

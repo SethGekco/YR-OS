@@ -596,6 +596,7 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 		// command line choose (docs/LIBRARIES.md); none unless named.
 		Library::Select_From_Manifest(Library::ManifestName);
 		Library::Select_From_Command_Line(argc, argv);
+		Library::Start_Up(argc, argv);
 	}
 	if (!Game::Parse_Command_Line(argc, argv)) { // 0x52F620
 		Free_Start_Up();

@@ -43,7 +43,17 @@ AnimTypeClass * New_Infantry_Mutation(int infDeath);
 // library is chosen and LoadSpecialYuriUI is on.
 bool Special_Yuri_UI();
 
-// Back to the defaults (a new game, a test).
+// The command line (1.04): `-LOG` (any letter case, anywhere in an
+// argument, as the game reads its later switches) writes the game's debug
+// prints to DEBUG.txt in the game folder, made new each run; the release
+// executable prints nothing. A log a tool already installed
+// (Debug::LogSink, OPENYR_LOG) is left.
+void Start_Up(int argc, char const * const * argv);
+
+// Whether this library's DEBUG.txt is being written.
+bool Logging();
+
+// Back to the defaults (a new game, a test); the log closed.
 void Reset();
 
 } // namespace Alpha1

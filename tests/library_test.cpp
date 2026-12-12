@@ -5,6 +5,7 @@
 #include "ini/cciniclass.h"
 #include "library/alpha1.h"
 #include "library/library.h"
+#include "runtime/debuglog.h"
 #include "runtime/straw.h"
 
 #include <cstdio>
@@ -100,12 +101,59 @@ void TestAlpha1General()
 		&& !Library::Alpha1::Special_Yuri_UI());
 }
 
+// Alpha 1's -LOG: DEBUG.txt with the game's debug prints, only with the
+// library chosen and the switch given.
+void TestAlpha1Log()
+{
+	auto const read = []() {
+		std::string text;
+		if (std::FILE * const file = std::fopen("DEBUG.txt", "r")) {
+			char line[256];
+			while (std::fgets(line, sizeof(line), file) != nullptr) {
+				text += line;
+			}
+			std::fclose(file);
+		}
+		return text;
+	};
+	std::remove("DEBUG.txt");
+	Library::Clear();
+	char const * const args[] = {"gamemd.exe", "-SPEEDCONTROL", "-log"};
+	Library::Start_Up(3, args);
+	Check("log: no library, no log", !Library::Alpha1::Logging() && Debug::LogSink == nullptr);
+
+	Library::Select(Library::Id::Alpha1);
+	char const * const quiet[] = {"gamemd.exe", "-SPEEDCONTROL"};
+	Library::Start_Up(2, quiet);
+	Check("log: no switch, no log", !Library::Alpha1::Logging() && Debug::LogSink == nullptr);
+
+	Library::Start_Up(3, args);
+	Check("log: -log opens DEBUG.txt", Library::Alpha1::Logging() && Debug::LogSink != nullptr);
+	Debug::Log("Theme::Queue_Song(%d)\n", 7);
+	Debug::Log("Dropping off cargo\n");
+	Library::Clear();
+	Check("log: closed with the library", !Library::Alpha1::Logging() && Debug::LogSink == nullptr);
+	Check("log: the lines written", read() == "Theme::Queue_Song(7)\nDropping off cargo\n");
+
+	// A sink a tool installed stays.
+	auto const tool = [](char const *) {};
+	Debug::LogSink = tool;
+	Library::Select(Library::Id::Alpha1);
+	Library::Start_Up(3, args);
+	Check("log: a tool's sink kept", !Library::Alpha1::Logging() && Debug::LogSink == tool);
+	Library::Clear();
+	Check("log: a tool's sink kept after", Debug::LogSink == tool);
+	Debug::LogSink = nullptr;
+	std::remove("DEBUG.txt");
+}
+
 } // namespace
 
 int main()
 {
 	TestSelection();
 	TestAlpha1General();
+	TestAlpha1Log();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

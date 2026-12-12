@@ -74,4 +74,8 @@ inline constexpr char const * ManifestName = "openyr-libraries.ini";
 // [General] keys from the same INI.
 void Read_General(CCINIClass * ini);
 
+// At start-up, after the libraries are chosen (the game folder is the
+// current one): every chosen library's own command-line switches.
+void Start_Up(int argc, char const * const * argv);
+
 } // namespace Library

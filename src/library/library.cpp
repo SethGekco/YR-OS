@@ -145,6 +145,19 @@ bool Select_From_Manifest(char const * path)
 	return true;
 }
 
+void Start_Up(int argc, char const * const * argv)
+{
+	for (int index = 0; index < ChosenCount; ++index) {
+		switch (Chosen[index]) {
+		case Id::Alpha1:
+			Alpha1::Start_Up(argc, argv);
+			break;
+		case Id::Count:
+			break;
+		}
+	}
+}
+
 void Read_General(CCINIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
