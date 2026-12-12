@@ -8,6 +8,8 @@
 #include "animtype/animtypeclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/alpha6.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -97,7 +99,15 @@ void AircraftClass::Update()
 	// whose sensors do not see its cell (slot 203).
 	if (Target != nullptr) {
 		if (Target->IsInAir()) {
-			SetTarget(nullptr);
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha6 AACombat (1.08 SE): an air-to-air fighter
+				// keeps it.
+				if (!Library::Alpha6::Air_To_Air(this)) {
+					SetTarget(nullptr);
+				}
+			} else {
+				SetTarget(nullptr);
+			}
 		} else if ((Target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) { // +0x14
 			TechnoClass * const techno = static_cast<TechnoClass *>(Target);
 			if (!Owner->CanOverpower(techno) && techno->CloakState == 2 // +0x21C; 0x4F9AF0; +0x220

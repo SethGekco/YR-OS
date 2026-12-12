@@ -27,7 +27,11 @@
 #include "display/displayclass.h"
 #include "game/globals.h"
 #include "animtype/animtypeclass.h"
+#include "bullettype/bullettypeclass.h"
 #include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
+#include "types/weapontypeclass.h"
 #include "housetype/housetypeclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
@@ -447,6 +451,44 @@ void TestWarp(Rig & r)
 
 // ---- Targets, FootClass's frame -----------------------------------------
 
+// Library Alpha 6 (RockPatch 1.08 SE): an AACombat=yes Fighter type
+// with an AA projectile keeps a target in the air; without either, or in
+// Alpha 5 (which does not read the key), it is dropped as gamemd does.
+void TestAirToAir(Rig & r)
+{
+	BulletTypeClass * const flak = new BulletTypeClass("W20LFLAK"); // never deleted
+	WeaponTypeClass * const gun = new WeaponTypeClass("W20LGUN");   // never deleted
+	gun->Projectile = flak;
+	char const savedID[] = "W20LJET";
+	std::strcpy(r.Type.ID, savedID);
+	r.Type.Weapon[0].WeaponType = gun;
+	CCINIClass ini;
+	ini.WriteString("W20LJET", "AACombat", "yes");
+	auto const kept = [&](Library::Id id, bool fighter, bool aa) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Techno_Type(&r.Type, &ini);
+		r.Type.Fighter = fighter;
+		flak->AA = aa;
+		Arm(r);
+		r.Air.Target = &r.Victim;
+		r.Victim.Air = true;
+		Run(r);
+		bool const result = r.Air.Target == &r.Victim;
+		Library::Clear();
+		return result;
+	};
+	Check("alpha6 AACombat, Fighter, AA: the target in the air kept", kept(Library::Id::Alpha6, true, true));
+	Check("alpha6 AACombat without Fighter: dropped", !kept(Library::Id::Alpha6, false, true));
+	Check("alpha6 AACombat without an AA projectile: dropped", !kept(Library::Id::Alpha6, true, false));
+	Check("alpha5 does not read AACombat: dropped", !kept(Library::Id::Alpha5, true, true));
+	r.Type.Fighter = false;
+	r.Type.Weapon[0].WeaponType = nullptr;
+	r.Type.ID[0] = '\0';
+	r.Air.Target = nullptr;
+	r.Victim.Air = false;
+}
+
 void TestTargets(Rig & r)
 {
 	// A target in the air is dropped before FootClass's frame.
@@ -771,6 +813,7 @@ int main()
 	TestLock(rig);
 	TestWarp(rig);
 	TestTargets(rig);
+	TestAirToAir(rig);
 	TestSinking(rig);
 	TestTrailer(rig);
 	TestLeaving(rig);

@@ -212,8 +212,8 @@ Greek letter per family in that order, and the series number.
 | Phobos (2021) | Delta | Delta 1 = 0.1.x |
 | Kratos (2022) | Epsilon | Epsilon 1 |
 
-In code: `Library::Id::Alpha1` (and on: Alpha2 to Alpha5), sources
-`src/library/alpha1*.cpp` (alpha2* to alpha5*). The
+In code: `Library::Id::Alpha1` (and on: Alpha2 to Alpha6), sources
+`src/library/alpha1*.cpp` (alpha2* to alpha6*). The
 extensions' names stay in this document and the selection table only.
 
 ### The engine side as built
@@ -371,6 +371,23 @@ renames, one page per feature the keys). Keys the reference gives as
 | Aircraft `IsCustomMissile` with `MissileAcceleration`, `MissileAltitude`, `MissileBodyLength`, `MissileDamage`, `MissileEliteDamage`, `MissileWarhead`, `MissileEliteWarhead` (1.08) | tag | built 12-12: a custom missile flies (RocketLocomotionClass) with the rocket gamemd uses for its type (`[V3Rocket]`, `[CMisl]`, else `[DMisl]`) with the keys given over it, and explodes with its own warhead (the elite one for an elite spawner), else gamemd's for the type. Modelled: an elite spawner's missile without `MissileEliteWarhead=` takes `MissileWarhead=`; the rocket keys the help does not list (pause, tilt, pitch, turn and raise rates, LazyCurve) stay the base rocket's |
 | `Cloakable=` for any techno, buildings and aircraft too (1.08 fix) | fix | built 12-12: gamemd copies the type's Cloakable into the object only in the vehicle's and the soldier's constructors; in series 5 the aircraft's and the building's copy it too. Modelled: only the flag; gamemd's own cloaking (TechnoClass's cloak states, each kind's drawing) takes it from there |
 | `[General] ShowTechLevelSlider=` (1.08): the skirmish tech level slider back, 1 to `[MultiplayerDialogSettings] TechLevel`, kept in RA2MD.INI | tag | built 12-12: the skirmish menu's template (Resource 0x102, which has no such control) gets a row under the check boxes, the stock CSF's `GUI:TechLevel` label and a slider made as the units slider (the game's skin gives it the value box), with the stock `STT:SkirmishSliderTech` tooltip; the level chosen is the game's (Unsorted::TechLevel, given to every house) and is kept in RA2MD.INI `[Skirmish] TechLevel=`. Modelled: the row's place and ids are this library's; the rules' level comes back at the main menu, so a later network game keeps the level every player shares |
+
+### Alpha 6 (RockPatch 1.08 SE)
+
+Alpha 6 keeps Alpha 5's changes and adds 1.08 SE's ("Second Edition"),
+from the same 1.08 help: the reference's rows marked "Required patch
+version: 1.08 SE", RockPatch_Docs_Important_Changes.htm's v1.08 SE
+section and the pages it points to. `Library::Alpha_Series()` is 6;
+sources `src/library/alpha6*.cpp`.
+
+| Change | Kind | State |
+|---|---|---|
+| Psychic Dominator clones: `DomActivateSound` deprecated, `ActivateSound` instead (1.08 SE) | rename | built 12-12: series 6 reads `ActivateSound` only for a Dominator clone (Alpha 2's reader). Modelled: "deprecated" read as no longer read, as 1.08's renames |
+| Dominator clone `DomCaptureAll=` (ImmuneToPsionics units too) and `DomCaptureBuildings=` (buildings too) (1.08 SE) | tag | built 12-12: the clone's run (PsyDom::Fire's capture) takes them; the iron curtain, BalloonHover and the air still keep a techno out. Modelled: a building on several cells in range is caught once (one ring) |
+| `[MenuColors]`: "you must list all 8" (1.08 SE, an "incomplete version of Extra colours") | change | built 12-12: in series 6 an entry left out is black. Modelled: the help says only that one entry no longer changes one colour |
+| AircraftType `AACombat=yes` with `Fighter=yes` and an `AA=yes` projectile: air-to-air targets (1.08 SE) | tag | built 12-12: read with the aircraft type; AircraftClass::Update keeps a target in the air (gamemd drops it every frame) for such a fighter with an AA weapon. Gamemd's mouse already offers Attack over a flyer to an AA weapon. Modelled: the computer's own target picking is unchanged (the help speaks of the player's mouse) |
+| Warhead `IsPermaControlled=true` with `MindControl=yes`: permanent control, no link line (1.08 SE) | tag | planned |
+| `UseNewUpgradeSystem=yes` with `NextStage=` (a type of the same kind): the promoted object becomes that type (1.08 SE) | tag | planned |
 
 ## Open decisions (the owner's)
 

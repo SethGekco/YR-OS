@@ -14,6 +14,7 @@
 #include "library/alpha3.h"
 #include "library/alpha4.h"
 #include "library/alpha5.h"
+#include "library/alpha6.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -240,7 +241,8 @@ void Read_Dominator(SuperWeaponTypeClass const * type, INIClass * ini)
 	number("DomCaptureRange", clone.CaptureRange);
 	number("DomDamage", clone.Damage);
 	// As the rules' sounds: a name that is no sound keeps the value.
-	if (given("DomActivateSound")) {
+	// Renamed ActivateSound in 1.08 SE (Alpha 6).
+	if (given(Alpha6::Sound_Renamed() ? "ActivateSound" : "DomActivateSound")) {
 		int const sound = VocClass::FindIndex(value);
 		if (sound != -1) {
 			clone.ActivateSound.Value = sound;
@@ -628,6 +630,8 @@ bool Is_Dominator_Clone(SuperWeaponTypeClass const * type)
 
 void Start_Dominator(SuperWeaponTypeClass const * type)
 {
+	// Alpha 6's keys for the same run.
+	Alpha6::Note_Dominator(type);
 	DominatorClone const * const clone = Dominator_Of(type);
 	RulesClass const * const rules = RulesClass::Instance;
 	ScenarioClass const * const scenario = ScenarioClass::Instance;

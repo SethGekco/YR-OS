@@ -324,6 +324,81 @@ void TestCloneCapture()
 	Check("alpha2 does not read DomCapture: caught", older.Caught && older.Blasted);
 }
 
+// Library Alpha 6 (RockPatch 1.08 SE): DomCaptureAll=yes catches an
+// ImmuneToPsionics unit, DomCaptureBuildings=yes a building; without the
+// keys, or in Alpha 5 (which does not read them), neither is caught.
+void TestCloneCaptureAll()
+{
+	static HouseTypeClass country;
+	static HouseClass dominator;
+	dominator.Type = &country;
+	dominator.IsHumanPlayer = true;
+	static UnitTypeClass immune;
+	immune.ImmuneToPsionics = true;
+	static UnitTypeClass plain;
+	static AnimTypeClass ring;
+	SuperWeaponTypeClass * const type = new SuperWeaponTypeClass("W12ADOMA"); // kept
+	struct Outcome
+	{
+		bool Immune = false;
+		bool Building = false;
+	};
+	auto const fire = [&](Library::Id id, char const * all, char const * buildings) {
+		world.Reset();
+		world.Rules.DominatorCaptureRange = 1;
+		world.Rules.PermaControlledAnimationType = &ring;
+		PsyDom::Owner = &dominator;
+		PsyDom::Coords = CellStruct{5, 5};
+		Library::Clear();
+		Library::Select(id);
+		CCINIClass ini;
+		ini.WriteString("W12ADOMA", "Type", "NewDominator");
+		if (all != nullptr) {
+			ini.WriteString("W12ADOMA", "DomCaptureAll", all);
+		}
+		if (buildings != nullptr) {
+			ini.WriteString("W12ADOMA", "DomCaptureBuildings", buildings);
+		}
+		Library::Read_Super_Weapon_Type(type, &ini);
+		Library::Alpha2::Start_Dominator(type);
+		FakeTechno unit(AbstractType::Unit);
+		Put(unit, immune, 5, 5, 128, 128);
+		FakeTechno building(AbstractType::Building);
+		Put(building, plain, 6, 5, 128, 128);
+		Chain(world.At(5, 5), {&unit});
+		Chain(world.At(6, 5), {&building});
+		Game::IsActive = true;
+		Unsorted::ScenarioInit = 1;
+		Outcome outcome;
+		{
+			Cleanup cleanup;
+			PsyDom::Fire();
+			outcome.Immune = Caught(unit, &dominator, &ring, 0);
+			outcome.Building = Caught(building, &dominator, &ring, 0);
+			unit.MindControlRingAnim = nullptr;
+			building.MindControlRingAnim = nullptr;
+		}
+		Game::IsActive = false;
+		Unsorted::ScenarioInit = 0;
+		Library::Alpha2::Start_Dominator(nullptr);
+		Library::Clear();
+		world.Reset();
+		world.Rules.DominatorCaptureRange = 0;
+		world.Rules.PermaControlledAnimationType = nullptr;
+		PsyDom::Owner = nullptr;
+		PsyDom::Coords = CellStruct{0, 0};
+		return outcome;
+	};
+	Outcome const both = fire(Library::Id::Alpha6, "yes", "yes");
+	Check("alpha6 DomCaptureAll and DomCaptureBuildings: both caught", both.Immune && both.Building);
+	Outcome const all = fire(Library::Id::Alpha6, "yes", nullptr);
+	Check("alpha6 DomCaptureAll alone: the immune unit only", all.Immune && !all.Building);
+	Outcome const none = fire(Library::Id::Alpha6, nullptr, nullptr);
+	Check("alpha6 without the keys: neither", !none.Immune && !none.Building);
+	Outcome const older = fire(Library::Id::Alpha5, "yes", "yes");
+	Check("alpha5 does not read them: neither", !older.Immune && !older.Building);
+}
+
 } // namespace
 
 int main()
@@ -333,6 +408,7 @@ int main()
 	TestFire(false);
 	TestFire(true);
 	TestCloneCapture();
+	TestCloneCaptureAll();
 	if constexpr (Fixes::Enabled) {
 		// A negative range reads the word before the count table in the
 		// executable (garbage): only the fix catches nothing (FIX

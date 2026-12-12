@@ -1,6 +1,7 @@
 #include "super/chronoscreeneffect.h"
 #include "library/alpha2.h"
 #include "library/alpha5.h"
+#include "library/alpha6.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "super/lightningstorm.h"
@@ -735,11 +736,17 @@ void PsyDom::Fire()
 		ObjectClass * object = map.GetCellAt(cell)->FindTechnoNearestTo(Point2D{0, 0}, false, nullptr); // 0x47C3D0
 		while (object != nullptr) {
 			TechnoClass * const techno = static_cast<TechnoClass *>(object);
-			if (techno->WhatAmI() != AbstractType::Building                         // slot 11
+			bool catchable = techno->WhatAmI() != AbstractType::Building           // slot 11
 				&& !techno->GetTechnoType()->ImmuneToPsionics                        // slot 33; +0xD35
 				&& !techno->IsIronCurtained()                                        // slot 88
 				&& !techno->GetTechnoType()->BalloonHover                            // +0xD6A
-				&& !techno->IsInAir()) {                                             // slot 21
+				&& !techno->IsInAir();                                               // slot 21
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha6 DomCaptureAll, DomCaptureBuildings (1.08 SE):
+				// a clone's catch takes the psionic-immune and buildings.
+				catchable = Library::Alpha6::Dominator_Catchable(techno, catchable);
+			}
+			if (catchable) {
 				if (techno->MindControlledBy != nullptr) { // +0x2C0
 					// The controller's capture manager lets it go.
 					CaptureManagerClass * const manager = techno->MindControlledBy->CaptureManager; // +0x2BC

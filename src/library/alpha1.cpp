@@ -4,6 +4,7 @@
 #include "animtype/animtypeclass.h"
 #include "convert/colorscheme.h"
 #include "ini/cciniclass.h"
+#include "library/alpha6.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/debuglog.h"
@@ -158,7 +159,9 @@ void Read_Menu_Colors(CCINIClass * ini)
 	}
 	for (int index = 0; index < 8; ++index) {
 		char key[2] = {static_cast<char>('1' + index), '\0'};
-		int const value = GDlgSupp::ColorValues[index]; // a COLORREF: red low
+		// A COLORREF (red low); from 1.08 SE (Alpha 6) an entry left out
+		// is no longer the colour it was.
+		int const value = Alpha6::Menu_Color_Default(GDlgSupp::ColorValues[index]);
 		ColorStruct const current{static_cast<unsigned char>(value), static_cast<unsigned char>(value >> 8),
 			static_cast<unsigned char>(value >> 16)};
 		ColorStruct color;
