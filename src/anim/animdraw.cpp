@@ -10,6 +10,8 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/alpha4.h"
+#include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
 #include "particle/particleclass.h"
@@ -161,6 +163,12 @@ void AnimClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 		convert = ParticleClass::AnimPalette; // 0x87F6C0 (ANIM.PAL; MERGE: a FileSystem name)
 		if (Type->AltPalette) { // +0x361
 			convert = ColorScheme::Array.Items[0]->LightConvert;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha4 Palette (1.07): the animation's own palette.
+			if (ConvertClass * const own = Library::Alpha4::Anim_Palette(Type)) {
+				convert = own;
+			}
 		}
 		if (!Type->UseNormalLight) {
 			CoordStruct render{};

@@ -1390,6 +1390,8 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 			if (target != nullptr && clone->Infantry.Count == clone->Numbers.Count) {
 				DropFrom(Owner, plane, target, clone->Infantry, clone->Numbers);
 			}
+			// LIBRARY Alpha4 ParaDropUnits (1.07): then its vehicles.
+			Library::Alpha4::Drop_Units(Owner, plane, target, Type);
 			if (isPlayer) {
 				Unready(Library::Alpha2::Eva_Ready(Type, "EVA_ReinforcementsReady"));
 			}

@@ -4,6 +4,7 @@
 
 #include "audio/vocclass.h"
 #include "ini/cciniclass.h"
+#include "library/library.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "particle/particletypeclass.h"
 #include "types/warheadtypeclass.h"
@@ -171,6 +172,10 @@ bool AnimTypeClass::LoadFromINI(INIClass * ini)
 	}
 	if (RandomRateMin > RandomRateMax) {
 		RandomRateMin = RandomRateMax;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 Palette (1.07): the library's keys.
+		Library::Read_Anim_Type(this, ini);
 	}
 	return true;
 }

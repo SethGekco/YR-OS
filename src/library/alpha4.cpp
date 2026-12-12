@@ -1,13 +1,28 @@
 #include "library/alpha4.h"
 
+#include "aircraft/aircraftclass.h"
+#include "animtype/animtypeclass.h"
+#include "cell/cellclass.h"
+#include "convert/convertclass.h"
+#include "file/ccfileclass.h"
+#include "foot/footclass.h"
+#include "convert/bytepalette.h"
+#include "drawing/drawing.h"
+#include "graphics/surface.h"
+#include "ini/cciniclass.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
+#include "library/alpha1.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/vectorclass.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
+#include "team/reinforcements.h"
+#include "unittype/unittypeclass.h"
 
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 // Not game functions: library Alpha 4 (alpha4.h).
@@ -39,7 +54,32 @@ struct SuperKeys
 	Clone Kind = Clone::None;
 	int Money = 0;         // Money=
 	bool AutoFire = false; // AutoFire=
+	DynamicVectorClass<UnitTypeClass *> Units; // ParaDropUnits=
+	DynamicVectorClass<int> UnitNumbers;       // ParaDropUnitsNum=
 };
+
+// Set while Drop_Units sends its planes.
+bool DroppingUnits = false;
+
+// An animation's Palette=, by its ID.
+struct AnimKeys
+{
+	Name ID = "";
+	char Palette[0x20] = "";
+};
+DynamicVectorClass<AnimKeys *> Anims;
+
+// A palette file read once: its name with .PAL, the palette and drawer
+// made from it (none when it could not be read).
+struct Palette
+{
+	char File[0x28] = "";
+	BytePalette * Colors = nullptr;
+	ConvertClass * Drawer = nullptr;
+};
+DynamicVectorClass<Palette *> Palettes;
+
+bool LoadScreenTextOff = false;
 DynamicVectorClass<SuperKeys *> Supers;
 
 SuperKeys * Keys_Of(char const * id)
@@ -96,6 +136,143 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini)
 	if (ini->ReadString(section, "AutoFire", "", value, sizeof(value)) != 0) {
 		made()->AutoFire = ini->ReadBool(section, "AutoFire", false);
 	}
+	if (ini->ReadString(section, "ParaDropUnits", "", value, sizeof(value)) != 0) {
+		SuperKeys * const to = made();
+		to->Units.Clear();
+		for (char * token = std::strtok(value, ","); token != nullptr && *token != '\0'; token = std::strtok(nullptr, ",")) {
+			if (UnitTypeClass * const unit = UnitTypeClass::FindOrAllocate(token)) {
+				to->Units.AddItem(unit);
+			}
+		}
+	}
+	if (ini->ReadString(section, "ParaDropUnitsNum", "", value, sizeof(value)) != 0) {
+		SuperKeys * const to = made();
+		to->UnitNumbers.Clear();
+		for (char * token = std::strtok(value, ","); token != nullptr && *token != '\0'; token = std::strtok(nullptr, ",")) {
+			to->UnitNumbers.AddItem(std::atoi(token));
+		}
+	}
+}
+
+void Drop_Units(HouseClass * house, int plane, CellClass * target, SuperWeaponTypeClass const * type)
+{
+	SuperKeys const * const keys = Series_Keys_Of(type);
+	if (keys == nullptr || Alpha1::Para_Drop_Clone(type) == nullptr || plane == -1 || target == nullptr
+		|| keys->Units.Count != keys->UnitNumbers.Count) {
+		return;
+	}
+	DroppingUnits = true;
+	for (int i = 0; i < keys->Units.Count; ++i) {
+		int const kind = keys->Units.Items[i]->ArrayIndex;
+		if (kind == -1) {
+			continue;
+		}
+		Reinforcements::Create_Paradrop(house, plane, 1, Mission::ParadropApproach, target, nullptr, kind,
+			keys->UnitNumbers.Items[i]);
+	}
+	DroppingUnits = false;
+}
+
+bool Board_Units(TechnoClass * plane, HouseClass * house, int kind, int count)
+{
+	if (!DroppingUnits) {
+		return false;
+	}
+	if (plane->WhatAmI() != AbstractType::Aircraft || kind == -1 || count == 0) {
+		return true;
+	}
+	AircraftClass * const aircraft = static_cast<AircraftClass *>(plane);
+	aircraft->HasPassengers = true;
+	UnitTypeClass * const type = UnitTypeClass::Array.Items[kind];
+	if (type == nullptr) {
+		return true;
+	}
+	for (int made = 0; made < count; ++made) {
+		FootClass * const passenger = static_cast<FootClass *>(type->CreateObject(house));
+		if (passenger != nullptr) {
+			passenger->Limbo();
+			aircraft->Passengers.AddPassenger(passenger);
+		}
+	}
+	return true;
+}
+
+void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini)
+{
+	char value[0x20];
+	if (ini->ReadString(type->ID, "Palette", "", value, sizeof(value)) == 0) {
+		return;
+	}
+	AnimKeys * keys = nullptr;
+	for (int index = 0; index < Anims.Count; ++index) {
+		if (std::strcmp(Anims.Items[index]->ID, type->ID) == 0) {
+			keys = Anims.Items[index];
+		}
+	}
+	if (keys == nullptr) {
+		keys = new AnimKeys;
+		std::strncpy(keys->ID, type->ID, sizeof(keys->ID) - 1);
+		Anims.AddItem(keys);
+	}
+	std::strncpy(keys->Palette, value, sizeof(keys->Palette) - 1);
+	keys->Palette[sizeof(keys->Palette) - 1] = '\0';
+}
+
+ConvertClass * Anim_Palette(AnimTypeClass const * type)
+{
+	if (type == nullptr || !In_Series()) {
+		return nullptr;
+	}
+	AnimKeys const * keys = nullptr;
+	for (int index = 0; index < Anims.Count && keys == nullptr; ++index) {
+		if (std::strcmp(Anims.Items[index]->ID, type->ID) == 0) {
+			keys = Anims.Items[index];
+		}
+	}
+	if (keys == nullptr || keys->Palette[0] == '\0') {
+		return nullptr;
+	}
+	char file[0x28];
+	std::snprintf(file, sizeof(file), "%s.PAL", keys->Palette);
+	for (int index = 0; index < Palettes.Count; ++index) {
+		if (Platform_Stricmp(Palettes.Items[index]->File, file) == 0) {
+			return Palettes.Items[index]->Drawer;
+		}
+	}
+	Palette * const made = new Palette;
+	std::strncpy(made->File, file, sizeof(made->File) - 1);
+	Palettes.AddItem(made);
+	CCFileClass source(file);
+	unsigned char * const data = static_cast<unsigned char *>(source.ReadWholeFile());
+	if (data == nullptr) {
+		return nullptr;
+	}
+	int const size = source.GetFileSize();
+	made->Colors = new BytePalette;
+	for (int i = 0; i < 0x100; ++i) {
+		unsigned char component[3] = {0, 0, 0};
+		for (int c = 0; c < 3; ++c) {
+			if (i * 3 + c < size) {
+				component[c] = static_cast<unsigned char>(data[i * 3 + c] << 2);
+			}
+		}
+		ColorStruct color;
+		Drawing::MakeColor(&color, component[0], component[1], component[2]);
+		made->Colors->Entries[i] = color;
+	}
+	::operator delete(data);
+	made->Drawer = new ConvertClass(*made->Colors, FileSystem::TEMPERAT_PAL, DSurface::Primary, 0x35, false);
+	return made->Drawer;
+}
+
+void Read_General(CCINIClass * ini)
+{
+	LoadScreenTextOff = ini->ReadBool("General", "DisableLoadScreenText", LoadScreenTextOff);
+}
+
+bool Load_Screen_Text_Disabled()
+{
+	return In_Series() && LoadScreenTextOff;
 }
 
 bool Is_Clone(SuperWeaponTypeClass const * type)
@@ -149,6 +326,17 @@ void Reset()
 		delete Supers.Items[index];
 	}
 	Supers.Clear();
+	for (int index = 0; index < Anims.Count; ++index) {
+		delete Anims.Items[index];
+	}
+	Anims.Clear();
+	for (int index = 0; index < Palettes.Count; ++index) {
+		delete Palettes.Items[index]->Drawer;
+		delete Palettes.Items[index]->Colors;
+		delete Palettes.Items[index];
+	}
+	Palettes.Clear();
+	LoadScreenTextOff = false;
 }
 
 } // namespace Alpha4

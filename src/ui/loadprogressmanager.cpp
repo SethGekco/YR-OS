@@ -16,6 +16,7 @@
 #include "graphics/surface.h"
 #include "ini/cciniclass.h"
 #include "library/alpha1.h"
+#include "library/alpha4.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -543,6 +544,12 @@ void LoadProgressManager::Draw()
 	if (previewed) { // FIX LoadScreenPreviewNull
 		preview->DrawMap(*ProgressSurface); // 0x640A40
 		delete preview; // 0x6406F0, 0x7C8B3D
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 DisableLoadScreenText (1.07): no texts.
+		if (Library::Alpha4::Load_Screen_Text_Disabled()) {
+			return;
+		}
 	}
 
 	// The country's name, right-aligned in a box of 200 by 20.

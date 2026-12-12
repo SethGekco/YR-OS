@@ -641,6 +641,38 @@ void TestDrops(World & world)
 			&& Library::Alpha1::Para_Drop_Clone(&weapon.Type) == nullptr);
 	}
 
+	// Library Alpha 4 (RockPatch 1.07): the clone's ParaDropUnits= come
+	// after its infantry, a plane per entry with an index.
+	{
+		static UnitTypeClass * tank = new UnitTypeClass;
+		static UnitTypeClass * none = new UnitTypeClass; // ArrayIndex -1: no plane
+		std::strcpy(tank->ID, "W15ADROPTANK");
+		std::strcpy(none->ID, "W15ADROPNONE");
+		tank->ArrayIndex = 0;
+		none->ArrayIndex = -1;
+		UnitTypeClass * units[2] = {tank, none}; // both found by name, none allocated
+		LentArray<UnitTypeClass *> lentUnits(UnitTypeClass::Array, units, 2);
+		Weapon weapon(house, -1);
+		std::strcpy(weapon.Type.ID, "W15AMIXED");
+		CCINIClass ini;
+		ini.WriteString("W15AMIXED", "Type", "NewParaDrop");
+		ini.WriteString("W15AMIXED", "ParaDropUnits", "W15ADROPTANK,W15ADROPNONE,W15ADROPTANK");
+		ini.WriteString("W15AMIXED", "ParaDropUnitsNum", "2,1,1");
+		Library::Select(Library::Id::Alpha4);
+		Library::Read_Super_Weapon_Type(&weapon.Type, &ini);
+		auto * const clone = const_cast<Library::Alpha1::ParaDropClone *>(Library::Alpha1::Para_Drop_Clone(&weapon.Type));
+		Check("alpha4 clone made", clone != nullptr);
+		if (clone != nullptr) {
+			clone->Infantry.AddItem(trooper);
+			clone->Numbers.AddItem(2);
+			W15aLaunch::Planes().clear();
+			weapon.Super.Launch(CellStruct{6, 6}, false);
+			Check("alpha4 clone: its infantry and its vehicles, a plane per entry", W15aLaunch::Fleet::SentTo("PDPLANE", 6, 6, &house) == 3
+				&& W15aLaunch::Planes().size() == 3);
+		}
+		Library::Clear();
+	}
+
 	// The spy plane: one for each entry of the Allied paradrop list (three,
 	// the one without an index too), whatever the side.
 	house.SideIndex = 1;
@@ -946,6 +978,19 @@ struct ManType final : InfantryTypeClass
 	std::vector<FakeInfantry *> Made;
 };
 
+struct TankType final : UnitTypeClass
+{
+	ObjectClass * CreateObject(HouseClass * owner) override
+	{
+		FakeUnit * const tank = new FakeUnit;
+		tank->Owner = owner;
+		tank->AbstractFlags = FootFlags;
+		Made.push_back(tank);
+		return tank;
+	}
+	std::vector<FakeUnit *> Made;
+};
+
 void TestCreateParadrop(World & world)
 {
 	world.Reset();
@@ -1030,6 +1075,60 @@ void TestCreateParadrop(World & world)
 	Check("drop: none made: 0", Reinforcements::Create_Paradrop(&house, 0, 2, Mission::Guard, target, nullptr, 0, 1) == 0
 		&& craftType->Asked == 1 && Unsorted::ScenarioInit == 0);
 	reset();
+
+	// Library Alpha 4 (RockPatch 1.07): a Type=NewParaDrop clone's
+	// ParaDropUnits= drop from its plane, ParaDropUnitsNum= of each aboard
+	// one plane; the infantry path untouched otherwise.
+	{
+		static TankType * tankType = new TankType;
+		std::strcpy(tankType->ID, "W15ATANK");
+		tankType->ArrayIndex = 0;
+		UnitTypeClass * tanks[1] = {tankType};
+		LentArray<UnitTypeClass *> lentTanks(UnitTypeClass::Array, tanks, 1);
+		SuperWeaponTypeClass type;
+		std::strcpy(type.ID, "W15AVEHICLES");
+		CCINIClass ini;
+		ini.WriteString("W15AVEHICLES", "Type", "NewParaDrop");
+		ini.WriteString("W15AVEHICLES", "ParaDropUnits", "W15ATANK,W15ATANK");
+		ini.WriteString("W15AVEHICLES", "ParaDropUnitsNum", "2,1");
+		Library::Select(Library::Id::Alpha4);
+		Library::Read_Super_Weapon_Type(&type, &ini);
+		reset();
+		tankType->Made.clear();
+		Library::Alpha4::Drop_Units(&house, 0, target, &type);
+		bool aboard = craftType->Made.size() == 2 && manType->Made.empty() && tankType->Made.size() == 3;
+		for (std::size_t i = 0; aboard && i < 2; ++i) {
+			Craft const * const craft = craftType->Made[i];
+			aboard = craft->HasPassengers && craft->Passengers.NumPassengers == (i == 0 ? 2 : 1)
+				&& craft->CurrentMission == Mission::ParadropApproach && craft->LastTargetSet == target;
+		}
+		for (FakeUnit * tank : tankType->Made) {
+			aboard = aboard && tank->Owner == &house && tank->Limbos == 2;
+		}
+		Check("alpha4 vehicles: one plane per entry, its number aboard, no infantry", aboard);
+		forget();
+		for (FakeUnit * tank : tankType->Made) {
+			delete tank;
+		}
+		reset();
+		tankType->Made.clear();
+		Check("alpha4: outside the vehicle drop, infantry as before",
+			Reinforcements::Create_Paradrop(&house, 0, 1, Mission::Guard, target, nullptr, 0, 2) == 1
+			&& manType->Made.size() == 2 && tankType->Made.empty());
+		forget();
+		reset();
+		ini.WriteString("W15AVEHICLES", "ParaDropUnitsNum", "2");
+		Library::Read_Super_Weapon_Type(&type, &ini);
+		Library::Alpha4::Drop_Units(&house, 0, target, &type);
+		Check("alpha4 vehicles: counts short: none", craftType->Made.empty() && tankType->Made.empty());
+		ini.WriteString("W15AVEHICLES", "ParaDropUnitsNum", "2,1");
+		Library::Read_Super_Weapon_Type(&type, &ini);
+		Library::Select(Library::Id::Alpha3);
+		Library::Alpha4::Drop_Units(&house, 0, target, &type);
+		Check("alpha4 vehicles, alpha3: none", craftType->Made.empty() && tankType->Made.empty());
+		Library::Clear();
+		reset();
+	}
 }
 
 } // namespace

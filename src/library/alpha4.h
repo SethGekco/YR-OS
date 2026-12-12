@@ -6,10 +6,15 @@
 // from RockPatch's own 1.07 help pages (feat.htm lists the version of each
 // change).
 
+class AnimTypeClass;
+class CCINIClass;
+class CellClass;
+class ConvertClass;
 class HouseClass;
 class INIClass;
 class SuperClass;
 class SuperWeaponTypeClass;
+class TechnoClass;
 
 namespace Library {
 namespace Alpha4 {
@@ -36,6 +41,28 @@ namespace Alpha4 {
 // ends the clone; a key not given keeps its value.
 void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini);
 
+// ParaDropUnits= (vehicle types) and ParaDropUnitsNum= (their numbers) on
+// Alpha 1's Type=NewParaDrop clones (1.07, pdrops.htm: "YES, you can even
+// have UnitTypes and InfantryTypes in one paradrop at the same time"),
+// read with the other keys above; as ParaDropInf=, a name that makes no
+// type is passed over and an empty piece ends the list.
+//
+// Drop_Units: after the clone's infantry planes, one plane (the clone's
+// ParaDropPlane=) for each listed vehicle type that has an index,
+// carrying its number of them (Reinforcements::Create_Paradrop with
+// vehicles, Dropping_Units); lists of unequal length drop none, as the
+// infantry lists. The planes drop the vehicles as gamemd's paradrop drops
+// infantry (AircraftClass::Drop_Paratrooper; the help: ships dropped over
+// land fall "beneath the next coast", not modelled apart).
+void Drop_Units(HouseClass * house, int plane, CellClass * target, SuperWeaponTypeClass const * type);
+// In Reinforcements::Create_Paradrop, for each plane put down: while
+// Drop_Units sends its planes, `count` vehicles of type `kind` (an index
+// of UnitTypeClass::Array) are made and put aboard an aircraft (as the
+// infantry are: made, taken off the map, added as passengers; a count of
+// 0 none), and true is answered, so gamemd's infantry passengers are not
+// made. False otherwise.
+bool Board_Units(TechnoClass * plane, HouseClass * house, int kind, int count);
+
 // Whether a superweapon is a 1.07 clone (series 4 or later), and which.
 bool Is_Clone(SuperWeaponTypeClass const * type);
 bool Is_Money_Clone(SuperWeaponTypeClass const * type);
@@ -50,6 +77,30 @@ bool Auto_Fires(SuperWeaponTypeClass const * type);
 // not on hold is fired (HouseClass::Fire_SW, its index in the house's
 // list) at the base centre. Answers whether it fired.
 bool Auto_Fire(HouseClass * house, SuperClass * super);
+
+// An animation's Palette= (1.07, tags_anims.htm: "Palette=test would
+// load test.pal for the animation"), read from the art INI at the end of
+// AnimTypeClass::LoadFromINI and kept by the animation's ID (a later read
+// without the key keeps it). Anim_Palette: the drawer for an animation
+// drawn with the animation palette (AnimClass::Draw's last case, ANIM.PAL
+// or with AltPalette the first colour scheme's): the named file (on disk
+// or in a mix) made a drawer as gamemd makes ANIM.PAL's (six-bit colours
+// scaled, 0x35 shades, to the temperate palette on the primary surface),
+// read when first asked and kept until Reset; null without the key, when
+// the file cannot be read or outside series 4. Modelled: the key wins
+// over AltPalette; animations drawn with a house's, a cell's or the
+// veins' colours keep them.
+void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini);
+ConvertClass * Anim_Palette(AnimTypeClass const * type);
+
+// [General] DisableLoadScreenText=yes (1.07, tags_general.htm: "turn off
+// the texts on Skirmish loadscreens"), read from the rules after
+// RulesClass::Read_General (a later read without the key keeps it).
+// Answers it for the series. Modelled: every text gamemd draws on a
+// skirmish (not campaign) load screen is left out: the country's name,
+// its unit, its briefing and "Loading".
+void Read_General(CCINIClass * ini);
+bool Load_Screen_Text_Disabled();
 
 // Forgets the keys (Library::Clear).
 void Reset();

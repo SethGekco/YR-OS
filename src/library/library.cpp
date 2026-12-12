@@ -267,6 +267,22 @@ void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
 	}
 }
 
+void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
+{
+	for (int index = 0; index < ChosenCount; ++index) {
+		switch (Chosen[index]) {
+		case Id::Alpha4:
+			Alpha4::Read_Anim_Type(type, ini);
+			break;
+		case Id::Alpha1:
+		case Id::Alpha2:
+		case Id::Alpha3:
+		case Id::Count:
+			break;
+		}
+	}
+}
+
 void Start_Up(int argc, char const * const * argv)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
@@ -295,10 +311,15 @@ void Read_General(CCINIClass * ini)
 			Alpha2::Read_General(ini);
 			break;
 		case Id::Alpha3:
+			Alpha1::Read_General(ini);
+			Alpha2::Read_General(ini);
+			Alpha3::Read_General(ini);
+			break;
 		case Id::Alpha4:
 			Alpha1::Read_General(ini);
 			Alpha2::Read_General(ini);
 			Alpha3::Read_General(ini);
+			Alpha4::Read_General(ini);
 			break;
 		case Id::Count:
 			break;

@@ -24,6 +24,7 @@
 #define OPENYR_LIBRARIES 1
 #endif
 
+class AnimTypeClass;
 class CCINIClass;
 class INIClass;
 class InfantryTypeClass;
@@ -105,6 +106,9 @@ void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini);
 // chosen library reads its own keys of that vehicle type.
 void Read_Unit_Type(UnitTypeClass * type, INIClass * ini);
 
+// At the end of AnimTypeClass::LoadFromINI (the art INI): every chosen
+// library reads its own keys of that animation.
+void Read_Anim_Type(AnimTypeClass * type, INIClass * ini);
 // At start-up, after the libraries are chosen (the game folder is the
 // current one): every chosen library's own command-line switches.
 void Start_Up(int argc, char const * const * argv);

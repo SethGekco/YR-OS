@@ -8,6 +8,8 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/alpha4.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -837,6 +839,12 @@ int Reinforcements::Create_Paradrop(HouseClass * house, int aircraftType, int co
 			delete plane; // slot 8
 			// Quirk kept: one less than the number made before it.
 			return made - 1;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha4 ParaDropUnits (1.07): vehicles aboard instead.
+			if (Library::Alpha4::Board_Units(plane, house, passengerType, passengerCount)) {
+				passengerType = -1;
+			}
 		}
 		if (plane->WhatAmI() == AbstractType::Aircraft && passengerType != -1 && passengerCount != 0) { // slot 11
 			AircraftClass * const aircraft = static_cast<AircraftClass *>(plane);
