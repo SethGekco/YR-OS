@@ -4,6 +4,8 @@
 #include "game/globals.h"
 #include "game/mainloop.h"
 #include "graphics/surface.h"
+#include "library/alpha3.h"
+#include "library/library.h"
 #include "platform/keyboard.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -49,7 +51,18 @@ void * UI::GetResource(char const * name, char const * type)
 	if (loaded == nullptr) {
 		return nullptr;
 	}
-	return Platform::Lock_Resource(loaded); // 0x7E1228
+	void * const locked = Platform::Lock_Resource(loaded); // 0x7E1228
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha3 (1.06): the campaign menu with its third button
+		// (a dialog template, RT_DIALOG).
+		if (reinterpret_cast<std::uintptr_t>(type) == 5) {
+			int const dialog = static_cast<int>(reinterpret_cast<std::uintptr_t>(id));
+			if (void const * const own = Library::Alpha3::Dialog_Template(dialog, locked)) {
+				return const_cast<void *>(own);
+			}
+		}
+	}
+	return locked;
 }
 
 // gamemd 0x622800 UI::FocusOnWindow(HWND)

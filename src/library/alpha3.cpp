@@ -390,6 +390,7 @@ void Reset()
 	}
 	Supers.Clear();
 	Strikes.Clear();
+	Reset_Campaign_Menu();
 }
 
 } // namespace Alpha3

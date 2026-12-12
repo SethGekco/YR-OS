@@ -9,11 +9,14 @@ class AircraftClass;
 class AnimTypeClass;
 class BuildingTypeClass;
 class CCINIClass;
+class ConvertClass;
 class HouseClass;
 class INIClass;
 class InfantryTypeClass;
 class SuperClass;
 class SuperWeaponTypeClass;
+struct RectangleStruct;
+struct SHPStruct;
 
 namespace Library {
 namespace Alpha3 {
@@ -104,6 +107,31 @@ void AI_Fire_As(HouseClass * house, SuperClass * super, int kind);
 void Tag_Airstrike(AircraftClass const * plane);
 bool Airstrike_Strike(AircraftClass * plane);
 void Untag_Airstrike(AircraftClass const * plane);
+
+// The campaign menu (3rdbutton.htm, 1.06): "the buttons on the campaign
+// selection screen have been moved", and with THIRDBUTTON.SHP found (on
+// disk or in a mix; its palette THIRDBUTTON.PAL) a third button is shown:
+// the Boot Camp button gamemd's menu code still serves (id 0x6EB: lit and
+// its BootCampSelect sound on hover, the campaign TUT1 when clicked; not
+// told of its frames, so its animation loops, as the help says), which
+// gamemd's menu (dialog 0x94) no longer has. Modelled layout (dialog
+// units on a screen under 800 wide, gamemd's fixed pixel places on one
+// 800 wide or more; the help gives none): the three buttons one above the
+// other (Allied, Soviet, the third) at gamemd's x, the two labels under
+// their buttons, the difficulty slider and its labels at the bottom; one
+// picture for both screen sizes. The art is read when the menu is first opened and
+// kept until Reset.
+// Dialog_Template: the template UI::GetResource gives for dialog `id`
+// instead of `original` (null: the original), in series 3 for the
+// campaign menu only. Third_Button_Shape/Drawer: the third button's
+// picture and drawer for the owner-drawn control (null: gamemd's answer).
+void const * Dialog_Template(int id, void const * original);
+// The menu's fixed place of control `id` on a screen `renderWidth` wide
+// (OwnerDraw::GetFixedControlRect, 800 or more), false: gamemd's answer.
+bool Campaign_Control_Rect(int dialog, int id, int renderWidth, RectangleStruct * rect);
+SHPStruct * Third_Button_Shape(int dialog, int id);
+ConvertClass * Third_Button_Drawer(int dialog, int id);
+void Reset_Campaign_Menu();
 
 // The library's state back to none (Library::Clear).
 void Reset();

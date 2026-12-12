@@ -9,6 +9,8 @@
 #include "game/game.h"
 #include "game/mainloop.h"
 #include "graphics/shpstruct.h"
+#include "library/alpha3.h"
+#include "library/library.h"
 #include "platform/dialogcontrol.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -215,6 +217,12 @@ ConvertClass * OwnerDraw::GetAnimationDrawer(void * dialog, void * control)
 		if (id == 0x6EC) {
 			return GetFSSConvert(); // 0x72DAD0
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha3 (1.06): the third button's THIRDBUTTON.PAL.
+			if (ConvertClass * const third = Library::Alpha3::Third_Button_Drawer(dialogID, id)) {
+				return third;
+			}
+		}
 	} else if (dialogID == 0x103 || dialogID == 0xBC7) {
 		if (id == 0x72B) {
 			return GetScreenAnimConvert(); // 0x72D450
@@ -239,6 +247,12 @@ SHPStruct * OwnerDraw::GetAnimationShape(void * dialog, void * control, bool * a
 		}
 		if (id == 0x6EC) {
 			return FSSShape; // 0xB0FB10
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha3 (1.06): the third button's THIRDBUTTON.SHP.
+			if (SHPStruct * const third = Library::Alpha3::Third_Button_Shape(dialogID, id)) {
+				return third;
+			}
 		}
 	} else if (dialogID == 0x103 || dialogID == 0xBC7) {
 		if (id == 0x72B) {
