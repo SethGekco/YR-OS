@@ -4,6 +4,7 @@
 #include "graphics/shpstruct.h"
 #include "mix/mixfileclass.h"
 #include "scenario/scenarioclass.h"
+#include "library/library.h"
 #include "theater/theater.h"
 
 #include <cstdio>
@@ -275,6 +276,13 @@ void ObjectTypeClass::LoadTheaterImage()
 		}
 		if (second > '@' && second < '[') {
 			second = static_cast<char>(second + ' ');
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha4 (1.07): building images too take any first
+			// letter (1.04b changed the shared copy only).
+			if (Library::Alpha_Series() >= 4) {
+				first = 'g';
+			}
 		}
 		if ((first == 'g' || first == 'n' || first == 'c' || first == 'y') && (second == 'a' || second == 't')) {
 			if (theater >= 0 && theater < 6) {

@@ -10,6 +10,8 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "particle/particlesystemclass.h"
+#include "library/alpha4.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
@@ -570,7 +572,14 @@ void BuildingClass::UpdateAnimations()
 			// +0xB4) is compared with the type's SuperWeapon, an index into
 			// the superweapon types.
 			if (super->Type->Type != Type->SuperWeapon) { // +0x28
-				continue;
+				if constexpr (Library::Points) {
+					// LIBRARY Alpha4 SuperAnims (1.07): a clone by its index.
+					if (!Library::Alpha4::Super_Anim_Match(super->Type, Type->SuperWeapon)) {
+						continue;
+					}
+				} else {
+					continue;
+				}
 			}
 			int const left = super->RechargeTimer.GetTimeLeft(); // +0x30; inlined
 			double const minutes = FPU::Chop_Multiply(left, static_cast<double>(0x1.234568p-10f)); // 0x7E44C0

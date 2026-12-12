@@ -15,6 +15,8 @@
 #include "ini/cciniclass.h"
 #include "mix/mixfileclass.h"
 #include "particle/particlesystemtypeclass.h"
+#include "library/alpha4.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "types/weapontypeclass.h"
@@ -534,7 +536,14 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 	Points2 = ini->ReadInteger(section, "Points", Points2); // +0x728
 	Points = Points2; // +0x674
 	ThreatPosed = ini->ReadInteger(section, "ThreatPosed", ThreatPosed); // +0x670
-	OwnerFlags = ini->ReadHouseTypesList(section, "Owner", OwnerFlags); // +0x6CC
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 Owner (1.07): room for about 50 owners.
+		if (!Library::Alpha4::Read_Owners(ini, section, &OwnerFlags)) {
+			OwnerFlags = ini->ReadHouseTypesList(section, "Owner", OwnerFlags);
+		}
+	} else {
+		OwnerFlags = ini->ReadHouseTypesList(section, "Owner", OwnerFlags); // +0x6CC
+	}
 	AIBasePlanningSide = ini->ReadInteger(section, "AIBasePlanningSide", AIBasePlanningSide); // +0x6D0
 	Trainable = ini->ReadBool(section, "Trainable", Trainable); // +0xC8E
 	Crewed = ini->ReadBool(section, "Crewed", Crewed); // +0xCCD

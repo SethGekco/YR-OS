@@ -1,4 +1,5 @@
 #include "library/alpha1.h"
+#include "library/alpha4.h"
 #include "library/library.h"
 #include "mapseed/mapseedclass.h"
 
@@ -86,6 +87,12 @@ void MapSeedClass::Init_Dialog(void * dialog)
 	// The types from the continent on (the archipelago is not offered).
 	list = Platform::Get_Dialog_Item(dialog, 0x405);
 	Empty(list);
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 Archipelago (1.07): the archipelago too.
+		if (Library::Alpha4::Archipelago_Offered()) {
+			Add(list, MapTypeLabels[0], 0, 0x1332);
+		}
+	}
 	for (int i = 1; i < 5; ++i) {
 		Add(list, MapTypeLabels[i], i, 0x1332);
 	}
@@ -101,7 +108,19 @@ void MapSeedClass::Init_Dialog(void * dialog)
 		theaters = Library::Alpha1::Random_Map_Theaters();
 	}
 	for (int i = 0; i < theaters; ++i) {
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha4 (1.07): urban random maps withdrawn.
+			if (i == 2 && Library::Alpha4::Urban_Withdrawn()) {
+				continue;
+			}
+		}
 		Add(list, ::Theater::Array[i].UIName, i, 0x1342); // 0x7E1B88 + 0x70 * i
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 (1.07): a kept urban choice shows as temperate.
+		if (Theater == 2 && Library::Alpha4::Urban_Withdrawn()) {
+			Theater = 0;
+		}
 	}
 	Select(list, ::Theater::Array[Theater].UIName, 0x1346); // +0x38
 

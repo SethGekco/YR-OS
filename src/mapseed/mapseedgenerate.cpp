@@ -23,6 +23,8 @@
 #include "overlaytype/overlaytypeclass.h"
 #include "platform/window.h"
 #include "radar/radarclass.h"
+#include "library/alpha4.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
@@ -117,6 +119,10 @@ void MapSeedClass::ReadGeneratorRules()
 	MaxTrees = ini->ReadInteger(General, "MaxTrees", MaxTrees); // +0x2FC
 	ReadLamps(ini, "TemperateOrePatchLamps", TemperateOrePatchLamps);
 	ReadLamps(ini, "SnowOrePatchLamps", SnowOrePatchLamps);
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 PlaceUrbanAreas (1.07): the library's keys.
+		Library::Alpha4::Read_Generator_Rules(ini);
+	}
 	delete ini; // slot 0, flag 1
 	file.Close(); // 0x473CE0; the file's destructor 0x535A70 at the end
 }
@@ -711,6 +717,13 @@ void MapSeedClass::Generate(bool preview, void * dialog)
 	Redraw(preview, dialog);
 	Breathe();
 	Progress(0xB8, 85.0);
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 PlaceUrbanAreas (1.07): Tiberian Sun's urban
+		// areas at this empty step.
+		if (Library::Alpha4::Place_Urban_Areas(MapType)) { // +0x3C
+			CreateTowns(); // 0x5A5020
+		}
+	}
 	Breathe();
 	Redraw(preview, dialog);
 	Breathe();

@@ -12,6 +12,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/alpha2.h"
+#include "library/alpha4.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -130,7 +131,14 @@ void BuildingClass::Place(bool captured)
 				// Quirk kept: the building's superweapon (a type index) is
 				// compared with the kind of each super's type.
 				if (super->Type->Type != Type->SuperWeapon) { // +0x28; +0xB4
-					continue;
+					if constexpr (Library::Points) {
+						// LIBRARY Alpha4 SuperAnims (1.07): a clone by its index.
+						if (!Library::Alpha4::Super_Anim_Match(super->Type, Type->SuperWeapon)) {
+							continue;
+						}
+					} else {
+						continue;
+					}
 				}
 				int const left = super->RechargeTimer.GetTimeLeft(); // +0x30, inlined
 				bool const damaged = Damaged(this);

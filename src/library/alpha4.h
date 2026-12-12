@@ -189,6 +189,48 @@ bool Pulse(WarheadTypeClass const * warhead, CoordStruct const & coords, int dam
 // on each side, and one cell twice). False otherwise (gamemd's table).
 bool Spread_Cells(int ring, int * count, CellStruct const ** cells);
 
+// The 1.07 fixes (feat.htm) the series makes (alpha4fixes.cpp); the
+// others are what the earlier series already model (docs/LIBRARIES.md).
+//
+// "SuperAnims now work for custom SWs": gamemd's building animations
+// match a building's SuperWeapon (a type index) against each
+// superweapon's kind (SuperWeaponTypeClass::Type), which a clone has as
+// -1, so a clone's building never plays SuperAnim to SuperAnimFour.
+// Super_Anim_Match: in series 4 a clone (any series' kind) matches by
+// its index too.
+bool Super_Anim_Match(SuperWeaponTypeClass const * type, int superWeapon);
+
+// "Owner tag allows much more entries now (about 50 owners are possible
+// now)": gamemd reads Owner= into 0x80 bytes (about 12 names). Read_Owners,
+// in TechnoTypeClass::LoadFromINI in place of ReadHouseTypesList: in
+// series 4 the same reading with 0x200 bytes, true (a missing key keeps
+// the value); false otherwise. Modelled: the room (the help gives only
+// "about 50"); RequiredHouses, ForbiddenHouses and SecretHouses keep
+// gamemd's room.
+bool Read_Owners(INIClass * ini, char const * section, unsigned * owners);
+
+// The random map changes (rmgimprovements.htm, tags_rmg.htm):
+// - Archipelago_Offered: in series 4 the dialog offers map type 0 (the
+//   Archipelago, "formerly disabled") before gamemd's 1 to 4. Random
+//   settings still draw 1 to 4 (modelled).
+// - Urban_Withdrawn: "RMG does not allow Urban random maps anymore": in
+//   series 4 the dialog offers temperate, snow and desert (Alpha 1 added
+//   urban and desert); a kept urban choice shows as temperate. Modelled:
+//   only the dialog (a settings file can still name urban).
+// - Read_Generator_Rules (the end of MapSeedClass::ReadGeneratorRules):
+//   rmgmd [General] PlaceUrbanAreas=. Place_Urban_Areas: in series 4 with
+//   it on an inland map (map type 3; the help: "available only for inland
+//   maps"), the generator runs gamemd's own town code
+//   (MapSeedClass::CreateTowns, Tiberian Sun's, kept with nothing calling
+//   it) at its empty 85% step, between the Tiberium and the hills.
+//   Modelled: where it runs, and the civilians: gamemd's own lists (CITY01
+//   to CITY18, CIV1 to CIV3, PICK, WINI, BUS, CAR), names the rules lack
+//   passed over (1.07 had a list of its own, not published).
+bool Archipelago_Offered();
+bool Urban_Withdrawn();
+void Read_Generator_Rules(CCINIClass * ini);
+bool Place_Urban_Areas(int mapType);
+
 // Forgets the radiation keys and kinds (Reset; alpha4radiation.cpp).
 void Reset_Radiation();
 

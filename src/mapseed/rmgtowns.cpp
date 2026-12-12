@@ -10,6 +10,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mapseed/mapseedclass.h"
 #include "mapseed/mapseedrandom.h"
@@ -133,12 +134,26 @@ TechnoClass * MakeCivilian(int kind, char const * name, HouseClass * owner)
 				return nullptr; // FIX MapSeedTownUnknownType (entry -1 read)
 			}
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha4 PlaceUrbanAreas (1.07): a name the rules lack
+			// makes nothing.
+			if (index < 0) {
+				return nullptr;
+			}
+		}
 		return new InfantryClass(InfantryTypeClass::Array.Items[index], owner); // 0xA8E34C, unchecked
 	}
 	int const index = UnitTypeClass::FindIndex(name); // 0x747370
 	if constexpr (Fixes::Enabled) {
 		if (index < 0) {
 			return nullptr; // FIX MapSeedTownUnknownType (entry -1 read)
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 PlaceUrbanAreas (1.07): a name the rules lack
+		// makes nothing.
+		if (index < 0) {
+			return nullptr;
 		}
 	}
 	return new UnitClass(UnitTypeClass::Array.Items[index], owner); // 0xA83CE4, unchecked
@@ -558,6 +573,13 @@ void RMG::PlaceTownBuildings(DynamicVectorClass<CellStruct> const & cells)
 			// -1 (a read before the list: garbage as the type; the same in
 			// MakeCivilian for PlaceTownPeople and PlaceRoadPeople); this
 			// makes nothing for it.
+			if (index < 0) {
+				continue;
+			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha4 PlaceUrbanAreas (1.07): a name the rules lack
+			// makes nothing.
 			if (index < 0) {
 				continue;
 			}

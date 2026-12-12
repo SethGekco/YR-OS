@@ -55,6 +55,7 @@ for the community libraries where an extension raised a limit
 | Limit | Value | Where | Impact | Raising touches |
 |---|---|---|---|---|
 | `Owner=`, `RequiredHouses=`, `ForbiddenHouses=` | 32-bit country masks: country #32 and later alias #0.. (97 countries: #96 = #0) | `types/technotypeclass.h` (`OwnerFlags` +0x6CC, `RequiredHouses` +0xDA0, `ForbiddenHouses` +0xDA4) | high: mods with many countries; RockPatch added 80+ | layout, logic |
+| `Owner=`, `RequiredHouses=`, `ForbiddenHouses=`, `SecretHouses=` lists | 127 characters (`INIClass::ReadHouseTypesList`'s 0x80 buffer: about 12 names) | `ini/iniwriters.cpp` | high: RockPatch 1.07 raised `Owner=` to about 50 names (library Alpha 4: 0x200, `library/alpha4fixes.cpp`) | buffer |
 | Kills per house tracked | 20 houses (`KilledUnitsOfHouses[20]`, `KilledBuildingsOfHouses[20]`) | `house/houseclass.h` (+0x53E4, +0x5438) | medium: maps with more houses | layout, save |
 | Sensor counts per cell | 24 houses (`SensorsOfHouses[0x18]`, disguise sensors too) | `cell/cellclass.h` (+0x7C, +0xAC) | medium | layout, save |
 | Players in a game | 8 (`ScenarioMaxPlayers`, sync log houses, `PlayerFrames[8]`) | `lobby/`, `game/globals.h`, `game/synclog.h` | high: the most asked-for multiplayer limit | format (lobby, network, maps) |
@@ -116,5 +117,6 @@ letter for theater images (1.04b), a third high bridge kind and a fourth
 side (1.05), its AI keys and any number of custom mouse pointers (1.06), superweapon
 clones beyond the 12 kinds (paradrop 1.04b, Dominator and nuke 1.05b,
 spy plane or airstrike, Fire and Animation 1.06) and the AI firing them
-(1.06). Add the other families' raised limits
-here as their libraries are built.
+(1.06); Money and SpySat clones, `CellSpread=` to 100, about 50
+`Owner=` names and per-weapon radiation (1.07). Add the other families'
+raised limits here as their libraries are built.
