@@ -19,6 +19,8 @@
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "particle/particlesystemclass.h"
 #include "particle/particlesystemtypeclass.h"
 #include "rules/rulesclass.h"
@@ -215,6 +217,48 @@ void TestPromotion(Rig & r)
 	Run(r);
 	Check("promotion: from no rank, no flash", r.Unit.Flashing.DurationRemaining == 0 && r.Unit.CurrentRanking == 0);
 	RulesClass::Instance->EliteFlashTimer = 100;
+}
+
+// Library Alpha 6 (RockPatch 1.08 SE): a promotion of a
+// UseNewUpgradeSystem=yes type makes the unit its NextStage type (the
+// health kept up to the new Strength, the tech tree rechecked); without
+// the key, in Alpha 5, or from no rank, the type stays.
+void TestNewUpgrade(Rig & r)
+{
+	UnitTypeClass * const rookie = new UnitTypeClass("W18URK");   // never deleted
+	UnitTypeClass * const veteran = new UnitTypeClass("W18UVET"); // never deleted
+	for (UnitTypeClass * type : {rookie, veteran}) {
+		type->Organic = false;
+		type->ResourceDestination = false;
+		type->DamageSparks = false;
+	}
+	rookie->Strength = 200;
+	veteran->Strength = 150;
+	CCINIClass ini;
+	ini.WriteString("W18URK", "UseNewUpgradeSystem", "yes");
+	ini.WriteString("W18URK", "NextStage", "W18UVET");
+	auto const promote = [&](Library::Id id, int ranking) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Techno_Type(rookie, &ini);
+		Arm(r);
+		r.Unit.Type = rookie;
+		r.Unit.CurrentRanking = ranking;
+		r.Unit.Veterancy.Veterancy = 1.0f;
+		r.House.RecheckTechTree = false;
+		Run(r);
+		bool const changed = r.Unit.Type == veteran;
+		Library::Clear();
+		return changed;
+	};
+	Check("alpha6: a veteran now, of the NextStage type", promote(Library::Id::Alpha6, 2));
+	Check("alpha6: the health kept up to the new Strength, the tech tree rechecked", r.Unit.Health == 150
+		&& r.House.RecheckTechTree);
+	Check("alpha6: from no rank, the type kept", !promote(Library::Id::Alpha6, -1));
+	Check("alpha5 does not read the keys: the type kept", !promote(Library::Id::Alpha5, 2));
+	ini.WriteString("W18URK", "UseNewUpgradeSystem", "no");
+	Check("alpha6 UseNewUpgradeSystem=no: the type kept", !promote(Library::Id::Alpha6, 2));
+	r.Unit.Type = &r.Type;
 }
 
 void TestDrain(Rig & r)
@@ -549,6 +593,7 @@ int main()
 	TestBerzerk(rig);
 	TestEstimatedHealth(rig);
 	TestPromotion(rig);
+	TestNewUpgrade(rig);
 	TestDrain(rig);
 	TestTimers(rig);
 	TestTargets(rig);

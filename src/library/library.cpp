@@ -330,8 +330,11 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 	for (int index = 0; index < ChosenCount; ++index) {
 		switch (Chosen[index]) {
 		case Id::Alpha5:
+			Alpha5::Read_Warhead_Type(warhead, ini);
+			break;
 		case Id::Alpha6:
 			Alpha5::Read_Warhead_Type(warhead, ini);
+			Alpha6::Read_Warhead_Type(warhead, ini);
 			break;
 		case Id::Alpha1:
 		case Id::Alpha2:

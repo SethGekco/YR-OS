@@ -25,6 +25,7 @@
 #include "infantry/infantryclass.h"
 #include "library/alpha2.h"
 #include "library/alpha4.h"
+#include "library/alpha6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
@@ -156,6 +157,11 @@ void BulletClass::Detonate(CoordStruct const & coords)
 				} else {
 					object->AttachedTag->RaiseEvent(0x2C, object, none, false, Owner);
 				}
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha6 IsPermaControlled (1.08 SE): the capture
+				// below is for good.
+				Library::Alpha6::Arm_Perma(warhead);
 			}
 			if (Owner->CaptureManager->CaptureUnit(Target) // 0x471D40
 				&& RulesClass::Instance->YuriMindControlSound != -1 // 0x8871E0; +0x214

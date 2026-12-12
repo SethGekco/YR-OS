@@ -29,6 +29,10 @@
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/alpha6.h"
+#include "library/library.h"
+#include "types/warheadtypeclass.h"
 #include "mission/missioncontrolclass.h"
 #include "object/pointerexpirednotification.h"
 #include "platform/com.h"
@@ -375,6 +379,82 @@ void Test_Capture(World & world)
 	world.Rules.ControlledAnimationType = nullptr;
 }
 
+// Library Alpha 6 (RockPatch 1.08 SE): a capture armed by an
+// IsPermaControlled=true MindControl warhead takes the target for good, as
+// the Psychic Dominator: no node and no controller, MindControlledByAUnit,
+// the PermaControlledAnimationType ring; a one-unit controller keeps its
+// linked unit. Unarmed (Alpha 5, or no MindControl), nothing changes.
+void Test_PermaCapture(World & world)
+{
+	Cleanup cleanup;
+	HouseClass houseA;
+	HouseClass houseB;
+	UnitTypeClass type;
+	type.MindControlRingOffset = 100;
+	type.MindClearedSound = -1;
+	AnimTypeClass ringType;
+	std::strcpy(ringType.ID, "PERMANIM");
+	ringType.End = 10;
+	ringType.LoopEnd = 8;
+	ringType.Rate = 1;
+	world.Rules.PermaControlledAnimationType = &ringType;
+	FakeTechno controller(AbstractType::Infantry);
+	controller.Owner = &houseA;
+	FakeTechno target(AbstractType::Infantry);
+	target.Owner = &houseB;
+	target.TypePtr = &type;
+	target.Location = CoordStruct{5 * 256 + 128, 5 * 256 + 128, 0};
+	target.QueuedMission = Mission::None;
+	FakeTechno earlier(AbstractType::Unit);
+	earlier.Owner = &houseA;
+	earlier.TypePtr = &type;
+	earlier.QueuedMission = Mission::None;
+	HuntTables hunt(houseA);
+
+	CaptureManagerClass manager;
+	manager.Owner = &controller;
+	manager.MaxControlNodes = 1;
+	manager.ControlNodes.AddItem(Node(&earlier, &houseB));
+
+	WarheadTypeClass * const warhead = new WarheadTypeClass("W11LPERM"); // never deleted
+	CCINIClass ini;
+	ini.WriteString("W11LPERM", "IsPermaControlled", "true");
+	Library::Clear();
+	Library::Select(Library::Id::Alpha5);
+	Library::Read_Warhead_Type(warhead, &ini);
+	warhead->MindControl = true;
+	Library::Alpha6::Arm_Perma(warhead);
+	Check("perma: alpha5 does not read the key", !Library::Alpha6::Perma_Armed());
+	Library::Clear();
+	Library::Select(Library::Id::Alpha6);
+	Library::Read_Warhead_Type(warhead, &ini);
+	warhead->MindControl = false;
+	Library::Alpha6::Arm_Perma(warhead);
+	Check("perma: not without MindControl", !Library::Alpha6::Perma_Armed());
+	warhead->MindControl = true;
+	Library::Alpha6::Arm_Perma(warhead);
+	Check("perma: armed", Library::Alpha6::Perma_Armed());
+	Check("perma: taken", manager.CaptureUnit(&target));
+	Check("perma: one capture only", !Library::Alpha6::Perma_Armed());
+	Check("perma: to the controller's house, announced", target.LastOwningHouseSet == &houseA
+		&& target.LastOwningHouseAnnounce);
+	Check("perma: no node, no controller; the linked unit kept", manager.ControlNodes.Count == 1
+		&& manager.ControlNodes.Items[0]->Unit == &earlier && target.MindControlledBy == nullptr
+		&& target.MindControlledByAUnit);
+	Check("perma: stopped (Guard), the fate decided", target.CurrentMission == Mission::Guard && Decided(target));
+	AnimClass * const ring = target.MindControlRingAnim;
+	Check("perma: the permanent ring follows it", ring != nullptr && ring->Type == &ringType
+		&& ring->OwnerObject == &target && ring->ZAdjust == 0);
+
+	for (int i = manager.ControlNodes.Count - 1; i >= 0; --i) {
+		delete manager.ControlNodes.Items[i];
+	}
+	manager.ControlNodes.Count = 0;
+	target.MindControlRingAnim = nullptr;
+	world.Rules.PermaControlledAnimationType = nullptr;
+	Library::Clear();
+}
+
 void Test_DrawLinks()
 {
 	HouseClass houseA;
@@ -573,6 +653,7 @@ int main()
 	Test_Free();
 	Test_Civilian();
 	Test_Capture(world);
+	Test_PermaCapture(world);
 	Test_DrawLinks();
 	Test_SaveLoad();
 	if (failures == 0) {

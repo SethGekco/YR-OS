@@ -5,11 +5,14 @@
 // Every change of Alpha 5 stays; docs/LIBRARIES.md lists what each
 // reproduces and how. Not game functions.
 
+class AbstractClass;
 class AircraftClass;
+class CaptureManagerClass;
 class INIClass;
 class SuperWeaponTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
+class WarheadTypeClass;
 
 namespace Library {
 namespace Alpha6 {
@@ -51,6 +54,40 @@ int Menu_Color_Default(int current);
 void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini);
 bool Air_To_Air(AircraftClass * aircraft);
 void Reset_Air();
+
+// Using_IsPermaControlled_tag.htm: a MindControl=yes warhead with
+// IsPermaControlled=true controls "permanent", like the Psychic Dominator,
+// with no line from the controller. Arm_Perma (BulletClass::Detonate,
+// right before its CaptureUnit) arms the one capture that follows for
+// such a warhead in series 6; CaptureManagerClass::CaptureUnit then hands
+// it to Perma_Capture: CanCapture's tests (the controller's room
+// included), the house change announced, MindControlledByAUnit with no
+// node and no controller (the controller's death frees nothing),
+// CaptureUnit's stop and DecideUnitFate, and the
+// PermaControlledAnimationType ring placed as CaptureUnit places its own.
+// Modelled: a one-unit controller keeps its linked unit (no node is
+// taken). Sources: alpha6control.cpp.
+void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini);
+void Arm_Perma(WarheadTypeClass const * warhead);
+bool Perma_Armed();
+bool Perma_Capture(CaptureManagerClass * manager, AbstractClass * target);
+
+// Using_the_new_Upgrade_System.htm: UseNewUpgradeSystem=yes and
+// NextStage= (a type of the same kind) on a TechnoType: "when E1 will be
+// promoted" it becomes the NextStage type (its weapons; "you can not
+// change all parameters", the locomotor for one). Read_Upgrade_Type takes
+// the keys (Read_Techno_Type calls it); Promoted is told of a rank change
+// in TechnoClass::Update (`was` and `now` remaining levels: rookie 2,
+// veteran 1, elite 0) and, in series 6, on a promotion swaps the type:
+// the owner's counts move as an owner change moves them (RegisterLoss,
+// RemoveTracking, then AddTracking, RegisterGain), the tech tree is
+// rechecked, the health kept up to the new Strength. Modelled: each
+// promotion follows the current type's NextStage (a veteran stage may
+// name an elite one); a NextStage of another kind or unknown changes
+// nothing; an object made with a rank (no promotion seen) keeps its type.
+void Read_Upgrade_Type(TechnoTypeClass const * type, INIClass * ini);
+void Promoted(TechnoClass * techno, int was, int now);
+void Reset_Control();
 
 // Forgets the keys read (Library::Clear).
 void Reset();

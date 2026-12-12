@@ -121,6 +121,7 @@ void Reset()
 	Dominators.Clear();
 	Forget_Run();
 	Reset_Air();
+	Reset_Control();
 }
 
 } // namespace Alpha6

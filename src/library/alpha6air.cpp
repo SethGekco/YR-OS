@@ -46,6 +46,7 @@ AirKeys * Air_Keys_Of(char const * id)
 
 void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 {
+	Read_Upgrade_Type(type, ini);
 	if (type->WhatAmI() != AbstractType::AircraftType) {
 		return;
 	}

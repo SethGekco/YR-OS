@@ -7,6 +7,8 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/alpha6.h"
+#include "library/library.h"
 #include "housetype/housetypeclass.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
@@ -357,6 +359,13 @@ void CaptureManagerClass::HandleOverload()
 // gamemd 0x471D40 CaptureManagerClass::CaptureUnit(AbstractClass *)
 bool CaptureManagerClass::CaptureUnit(AbstractClass * target)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha6 IsPermaControlled (1.08 SE): an armed capture is
+		// the Psychic Dominator's kind.
+		if (Library::Alpha6::Perma_Armed()) {
+			return Library::Alpha6::Perma_Capture(this, target);
+		}
+	}
 	if (target == nullptr) {
 		return false;
 	}

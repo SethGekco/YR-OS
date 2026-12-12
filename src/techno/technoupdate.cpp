@@ -14,6 +14,8 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/alpha6.h"
+#include "library/library.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "locomotion/locomotionclass.h"
@@ -161,6 +163,11 @@ void TechnoClass::Update()
 					VocClass::PlayAt(RulesClass::Instance->UpgradeVeteranSound, where, nullptr); // +0x228
 					VoxClass::Play("EVA_UnitPromoted", -1, -1);
 				}
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha6 UseNewUpgradeSystem, NextStage (1.08 SE):
+				// the promoted object takes its next stage's type.
+				Library::Alpha6::Promoted(this, ranking, Veterancy.GetRemainingLevel());
 			}
 			CurrentRanking = Veterancy.GetRemainingLevel();
 		}
