@@ -10,6 +10,8 @@
 #include "cell/cellclass.h"
 #include "core/basicstructures.h"
 #include "housetype/housetypeclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/discretedistributionclass.h"
@@ -940,6 +942,12 @@ int HouseClass::AI_BaseConstructionUpdate()
 					&& AllPrerequisitesAvailable(rules.NodAdvancedPower, owned, owned.Count) // 0x505360
 				? rules.NodAdvancedPower // +0x8A4
 				: rules.NodRegularPower; // +0x8A0
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha2 FourthPowerPlant (1.05): the fourth side's.
+			if (BuildingTypeClass * const fourth = Library::Alpha2::Fourth_Power_Plant(SideIndex)) {
+				plant = fourth;
+			}
 		}
 		if constexpr (Fixes::Enabled) {
 			// FIX HouseNoPowerPlantType: the executable reads a null plant

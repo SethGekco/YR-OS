@@ -4,6 +4,8 @@
 #include "audio/audiostream.h"
 #include "game/game.h"
 #include "ini/iniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "platform/com.h"
 #include "platform/stricmp.h"
 #include "runtime/fpu.h"
@@ -531,6 +533,13 @@ bool VoxClass::PlayTaunt(int code)
 		"taunts\\tauyu%02i.wav", // 0x846698
 	};
 	unsigned const country = static_cast<unsigned>(code >> 4) & 0xF;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 taunts (1.05): a new country's, tauCCXX.wav.
+		char custom[20];
+		if (Library::Alpha2::Taunt_Name(country, number, custom)) {
+			return AudioStream::Instance->PlayWAV(custom, false);
+		}
+	}
 	if (country > 9) {
 		return false;
 	}

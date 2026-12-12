@@ -9,6 +9,7 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "library/alpha1.h"
+#include "library/alpha2.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "platform/window.h"
@@ -450,6 +451,10 @@ void ProgressScreenClass::Draw(int x, int y)
 				// LIBRARY Alpha1 ThirdLoad: Yuri's side's own text colour.
 				if (ColorScheme * const third = Library::Alpha1::Third_Load_Scheme(PlayerSide)) {
 					scheme = third;
+				}
+				// Alpha2 FourthLoad (1.05): the fourth side's.
+				if (ColorScheme * const fourth = Library::Alpha2::Fourth_Load_Scheme(PlayerSide)) {
+					scheme = fourth;
 				}
 			}
 		} else {

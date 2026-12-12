@@ -28,6 +28,7 @@
 #include "convert/colorscheme.h"
 #include "graphics/surface.h"
 #include "library/alpha1.h"
+#include "library/alpha2.h"
 #include "library/library.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -218,6 +219,20 @@ void TestSchemes()
 	Library::Clear();
 	screen->SetSide(2);
 	Check("no library, ThirdLoad there: soviet", screen->GetSideScheme() == soviet);
+	// Library Alpha 2 (RockPatch 1.05): side 3 takes the FourthLoad scheme
+	// when there is one; side 2 keeps ThirdLoad.
+	screen->SetSide(3);
+	Library::Select(Library::Id::Alpha2);
+	Check("alpha2, no FourthLoad: soviet", screen->GetSideScheme() == soviet);
+	ColorScheme * const fourth = Make("FourthLoad", 1);
+	Check("alpha2: side 3 is FourthLoad", screen->GetSideScheme() == fourth);
+	screen->SetSide(2);
+	Check("alpha2: side 2 is ThirdLoad", screen->GetSideScheme() == third);
+	Library::Select(Library::Id::Alpha1);
+	screen->SetSide(3);
+	Check("alpha1: side 3 is soviet", screen->GetSideScheme() == soviet);
+	Library::Clear();
+	screen->SetSide(2);
 
 	SessionClass & session = SessionClass::Instance;
 	int const savedMode = session.GameMode;

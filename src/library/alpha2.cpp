@@ -3,6 +3,8 @@
 #include "abstract/abstractclass.h"
 #include "animtype/animtypeclass.h"
 #include "audio/vocclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "convert/colorscheme.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "infantrytype/infantrytypeclass.h"
@@ -18,6 +20,7 @@
 #include "types/warheadtypeclass.h"
 #include "unittype/unittypeclass.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -320,7 +323,12 @@ int Usable_Pointers()
 
 } // namespace
 
-void Read_General(CCINIClass * ini)
+namespace {
+
+// [General] FourthPowerPlant=, a building type's name.
+char FourthPowerPlant[0x18 + 1] = "";
+
+void Read_Pointers(CCINIClass * ini)
 {
 	char const * const section = "MousePointers";
 	if (ini->GetSection(section) == nullptr) {
@@ -343,6 +351,44 @@ void Read_General(CCINIClass * ini)
 		pointer.Cursor = DisplayClass::MouseCursor{first != nullptr ? std::atoi(first) : 0, 1, 0, -1, -1, 0x3039, 0x3039};
 		Pointers.AddItem(pointer);
 	}
+}
+
+} // namespace
+
+void Read_General(CCINIClass * ini)
+{
+	Read_Pointers(ini);
+	// A later read without the key keeps it.
+	char plant[sizeof(FourthPowerPlant)];
+	if (ini->ReadString("General", "FourthPowerPlant", "", plant, sizeof(plant)) != 0) {
+		std::memcpy(FourthPowerPlant, plant, sizeof(plant));
+	}
+}
+
+BuildingTypeClass * Fourth_Power_Plant(int side)
+{
+	if (!In_Series() || side != 3 || FourthPowerPlant[0] == '\0') {
+		return nullptr;
+	}
+	int const index = BuildingTypeClass::FindIndex(FourthPowerPlant);
+	return index != -1 ? BuildingTypeClass::Array.Items[index] : nullptr;
+}
+
+ColorScheme * Fourth_Load_Scheme(int side)
+{
+	if (!In_Series() || side != 3) {
+		return nullptr;
+	}
+	return ColorScheme::Find("FourthLoad", 1);
+}
+
+bool Taunt_Name(unsigned country, int number, char * name)
+{
+	if (!In_Series() || country < 10 || country > 15) {
+		return false;
+	}
+	std::snprintf(name, 20, "taunts\\tau%02u%02i.wav", country, number);
+	return true;
 }
 
 bool Has_Custom_Actions()
@@ -594,6 +640,7 @@ void Reset()
 	Keys.Clear();
 	Supers.Clear();
 	Pointers.Clear();
+	FourthPowerPlant[0] = '\0';
 	Restore_Rules();
 	Running = DominatorRun{};
 	for (int index = 0; index < Dominators.Count; ++index) {

@@ -5,7 +5,9 @@
 // (src/library/alpha1.h, which it kept). Written from RockPatch's own help
 // pages (the 1.06 help, the earliest; the 1.05 changes as it gives them).
 
+class BuildingTypeClass;
 class CCINIClass;
+class ColorScheme;
 class INIClass;
 class ObjectTypeClass;
 class SuperWeaponTypeClass;
@@ -83,8 +85,25 @@ char const * Eva_Ready(SuperWeaponTypeClass const * type, char const * line);
 char const * Eva_Activated(SuperWeaponTypeClass const * type, char const * line);
 char const * Eva_Detected(SuperWeaponTypeClass const * type, char const * line);
 
-// What the series reads from the rules' own sections: [MousePointers].
+// What the series reads from the rules' own sections: [MousePointers] and
+// [General] FourthPowerPlant=.
 void Read_General(CCINIClass * ini);
+
+// A fourth side (1.05): a fourth [Sides] entry (FourthSide= in the help)
+// is side 3, and gamemd already loads its SIDEC04.MIX by number. The
+// series adds the AI's power plant for it, [General] FourthPowerPlant=
+// (null when not given, or for another side: gamemd's choice then, the
+// Soviet one), and its loading screen's text colour, [Colors] FourthLoad=
+// (null when there is none, or for another side).
+BuildingTypeClass * Fourth_Power_Plant(int side);
+ColorScheme * Fourth_Load_Scheme(int side);
+
+// A new country's taunts (1.05): taunts\tauCCXX.wav, CC the country's
+// number and XX the taunt's. `name` (20 bytes) is given the file's name
+// for a country past the executable's ten (10 to 15: the taunt's code
+// holds four bits of it); false without the series or for another
+// country.
+bool Taunt_Name(unsigned country, int number, char * name);
 
 // [MousePointers] (1.05): custom actions for a superweapon's Action=, each
 // with its own cursor, `name=StartFrame,Frames,Interval,MiniFrame,

@@ -29,6 +29,8 @@
 #include "game/game.h"
 #include "game/globals.h"
 #include "ini/iniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "platform/com.h"
 #include "runtime/straw.h"
 #include "theme/themeclass.h"
@@ -652,6 +654,19 @@ void TestTauntsAndDeleteAll()
 	Check("PlayTaunt: a file that is not there", !VoxClass::PlayTaunt(0x04) && starts == 1 && taunts->IsPlaying() == 0);
 	Check("PlayTaunt: country 9, taunt 8", VoxClass::PlayTaunt(0x98) && starts == 2);
 	Check("PlayTaunt: only the low eight bits count", VoxClass::PlayTaunt(0x7703) && starts == 3);
+	// Library Alpha 2 (RockPatch 1.05): countries 10 to 15 take
+	// tauCCXX.wav.
+	char const * const newCountry = "taunts\\tau1203.wav";
+	Check("the new country's taunt is written", WriteWav(newCountry));
+	Check("PlayTaunt: country 12 without the library", !VoxClass::PlayTaunt(0xC3) && starts == 3);
+	Library::Select(Library::Id::Alpha2);
+	Check("alpha2 PlayTaunt: country 12, taunt 3", VoxClass::PlayTaunt(0xC3) && starts == 4);
+	Check("alpha2 PlayTaunt: country 13, no file", !VoxClass::PlayTaunt(0xD3) && starts == 4);
+	Check("alpha2 PlayTaunt: country 9 as before", VoxClass::PlayTaunt(0x98) && starts == 5);
+	Library::Select(Library::Id::Alpha1);
+	Check("alpha1 PlayTaunt: country 12", !VoxClass::PlayTaunt(0xC3) && starts == 5);
+	Library::Clear();
+	std::remove(newCountry);
 	VoxClass::ShutdownTauntStream();
 	std::remove(american);
 	std::remove(yuri);

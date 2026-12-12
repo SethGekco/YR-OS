@@ -8,6 +8,7 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "library/alpha1.h"
+#include "library/alpha2.h"
 #include "library/library.h"
 #include "runtime/fpu.h"
 #include "session/nodenametype.h"
@@ -120,6 +121,10 @@ ColorScheme * ProgressScreenClass::GetSideScheme() const
 		if (ColorScheme * const third = Library::Alpha1::Third_Load_Scheme(PlayerSide)) {
 			return third;
 		}
+		// Alpha2 FourthLoad (1.05): the fourth side's.
+		if (ColorScheme * const fourth = Library::Alpha2::Fourth_Load_Scheme(PlayerSide)) {
+			return fourth;
+		}
 	}
 	return ColorScheme::Find(PlayerSide == 0 ? "AlliedLoad" : "SovietLoad", 1); // 0x836EC0, 0x836EB4
 }
@@ -135,6 +140,10 @@ ColorScheme * ProgressScreenClass::GetLocalScheme() const
 		// LIBRARY Alpha1 ThirdLoad: Yuri's side's own text colour.
 		if (ColorScheme * const third = Library::Alpha1::Third_Load_Scheme(PlayerSide)) {
 			return third;
+		}
+		// Alpha2 FourthLoad (1.05): the fourth side's.
+		if (ColorScheme * const fourth = Library::Alpha2::Fourth_Load_Scheme(PlayerSide)) {
+			return fourth;
 		}
 	}
 	return ColorScheme::Find(PlayerSide == 0 ? "AlliedLoad" : "SovietLoad", 1);

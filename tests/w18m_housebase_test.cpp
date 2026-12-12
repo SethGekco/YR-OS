@@ -21,6 +21,9 @@
 // VERIFIES 0x50C340
 // VERIFIES 0x4FE3E0
 #include "w10a_world.h"
+#include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "w12a_typerules.h"
 
 #include "base/baseclass.h"
@@ -783,6 +786,29 @@ void TestBuildingPick()
 	plan({{3, C(0, 0), false, 0}});
 	Check("side 1, the advanced plant needs nothing: it", house.AI_BaseConstructionUpdate() == 1
 		&& NodeIs(house.Base.BaseNodes.Items[0], 2, 0, 0));
+	// Library Alpha 2 (RockPatch 1.05): side 3 takes [General]
+	// FourthPowerPlant= when given; the Soviet choice without it, for
+	// another side, or without the library.
+	std::strcpy(thirdPlant->ID, "W18MFOUR");
+	house.SideIndex = 3;
+	plan({{3, C(0, 0), false, 0}});
+	Check("side 3: the Soviet choice", house.AI_BaseConstructionUpdate() == 1 && NodeIs(house.Base.BaseNodes.Items[0], 2, 0, 0));
+	{
+		CCINIClass ini;
+		ini.WriteString("General", "FourthPowerPlant", "W18MFOUR");
+		Library::Select(Library::Id::Alpha2);
+		Library::Alpha2::Read_General(&ini);
+		plan({{3, C(0, 0), false, 0}});
+		Check("alpha2 side 3: FourthPowerPlant", house.AI_BaseConstructionUpdate() == 1
+			&& NodeIs(house.Base.BaseNodes.Items[0], 6, 0, 0));
+		house.SideIndex = 1;
+		plan({{3, C(0, 0), false, 0}});
+		Check("alpha2 side 1: the Soviet choice", house.AI_BaseConstructionUpdate() == 1
+			&& NodeIs(house.Base.BaseNodes.Items[0], 2, 0, 0));
+		Library::Clear();
+	}
+	thirdPlant->ID[0] = '\0';
+	house.SideIndex = 1;
 	// The advanced plant needs the factory, which the house has up. Quirk:
 	// the list checked holds the buildings, not their types, so the regular
 	// plant (a type list would have met it).
