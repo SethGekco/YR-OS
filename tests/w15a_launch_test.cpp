@@ -25,6 +25,7 @@
 #include "library/alpha1.h"
 #include "library/alpha2.h"
 #include "library/alpha3.h"
+#include "library/alpha4.h"
 #include "library/library.h"
 #include "super/psydom.h"
 #include "super/superweapontypeclass.h"
@@ -811,6 +812,90 @@ void TestFireAndAnimationClones(World & world)
 	Unsorted::CurrentSWType = -1;
 }
 
+// Library Alpha 4 (RockPatch 1.07): Type=Money gives Money= credits,
+// Type=SpySat uncovers the map for its owner, AutoFire=yes fires a charged
+// weapon from the house's update (moneysw.htm, tags_swtypes.htm).
+void TestMoneyAndSpySatClones(World & world)
+{
+	world.Reset();
+	Houses houses;
+	HouseClass & house = houses.House[0];
+	Library::Clear();
+	{
+		Weapon money(house, -1);
+		std::strcpy(money.Type.ID, "W15AMONEY");
+		CCINIClass ini;
+		ini.WriteString("W15AMONEY", "Type", "money");
+		ini.WriteString("W15AMONEY", "Money", "2000");
+		Library::Select(Library::Id::Alpha3);
+		Library::Read_Super_Weapon_Type(&money.Type, &ini);
+		Check("alpha3: no money clone", !Library::Alpha4::Is_Money_Clone(&money.Type));
+		Library::Clear();
+		Library::Select(Library::Id::Alpha4);
+		Library::Read_Super_Weapon_Type(&money.Type, &ini);
+		Check("alpha4 money clone made", Library::Alpha4::Is_Money_Clone(&money.Type)
+			&& Library::Alpha4::Money(&money.Type) == 2000 && money.Type.Type == -1
+			&& !Library::Alpha4::Auto_Fires(&money.Type));
+		house.Balance = 100;
+		Unsorted::CurrentSWType = 99;
+		money.Super.Launch(CellStruct{8, 6}, true);
+		Check("alpha4 money clone: Money= given", house.Balance == 2100 && Unsorted::CurrentSWType == -1);
+		money.Super.IsReady = false;
+		money.Super.Launch(CellStruct{8, 6}, false);
+		Check("alpha4 money clone: not ready: nothing", house.Balance == 2100);
+		money.Super.IsReady = true;
+
+		// AutoFire=yes: fired from the house's list once charged, then
+		// recharging; not while on hold, not charged or not the house's.
+		CCINIClass later;
+		later.WriteString("W15AMONEY", "AutoFire", "yes");
+		Library::Read_Super_Weapon_Type(&money.Type, &later);
+		Check("alpha4 AutoFire read, the clone kept", Library::Alpha4::Auto_Fires(&money.Type)
+			&& Library::Alpha4::Money(&money.Type) == 2000);
+		Check("alpha4 AutoFire: not in the house's list: not fired",
+			!Library::Alpha4::Auto_Fire(&house, &money.Super) && house.Balance == 2100);
+		house.Supers.AddItem(&money.Super);
+		money.Super.RechargeTimer.StartTime = Unsorted::CurrentFrame;
+		money.Super.RechargeTimer.TimeLeft = 0;
+		money.Super.IsSuspended = true;
+		Check("alpha4 AutoFire: on hold: not fired", !Library::Alpha4::Auto_Fire(&house, &money.Super)
+			&& house.Balance == 2100);
+		money.Super.IsSuspended = false;
+		Check("alpha4 AutoFire: charged: fired", Library::Alpha4::Auto_Fire(&house, &money.Super)
+			&& house.Balance == 4100 && !money.Super.IsReady && money.Super.RechargeTimer.TimeLeft == 900);
+		Check("alpha4 AutoFire: recharging: not fired again", !Library::Alpha4::Auto_Fire(&house, &money.Super)
+			&& house.Balance == 4100);
+		house.Supers.RemoveItem(house.Supers.FindItemIndex(&money.Super));
+
+		// Another Type= ends the clone; AutoFire stays the type's.
+		CCINIClass stock;
+		stock.WriteString("W15AMONEY", "Type", "Nuke");
+		Library::Read_Super_Weapon_Type(&money.Type, &stock);
+		Check("alpha4: Type=Nuke ends the clone", !Library::Alpha4::Is_Clone(&money.Type)
+			&& Library::Alpha4::Money(&money.Type) == 0 && Library::Alpha4::Auto_Fires(&money.Type));
+	}
+	{
+		Weapon sat(house, -1);
+		std::strcpy(sat.Type.ID, "W15ASPYSAT");
+		CCINIClass ini;
+		ini.WriteString("W15ASPYSAT", "Type", "SpySat");
+		Library::Read_Super_Weapon_Type(&sat.Type, &ini);
+		Check("alpha4 spy satellite clone made", Library::Alpha4::Is_Spy_Sat_Clone(&sat.Type)
+			&& !Library::Alpha4::Is_Money_Clone(&sat.Type) && Library::Alpha3::AI_Kind(&sat.Type) == 0);
+		house.MapIsClear = false;
+		Unsorted::CurrentSWType = 99;
+		sat.Super.Launch(CellStruct{8, 6}, true);
+		Check("alpha4 spy satellite clone: the map uncovered for its owner", house.MapIsClear
+			&& Unsorted::CurrentSWType == -1);
+		house.MapIsClear = false;
+		sat.Super.IsReady = false;
+		sat.Super.Launch(CellStruct{8, 6}, false);
+		Check("alpha4 spy satellite clone: not ready: nothing", !house.MapIsClear);
+	}
+	Library::Clear();
+	Unsorted::CurrentSWType = -1;
+}
+
 // --- 0x65E660 ---------------------------------------------------------------
 
 // An aircraft that notes ScenarioInit when it is put down.
@@ -964,6 +1049,7 @@ int main()
 	TestForceShield(theWorld);
 	TestDrops(theWorld);
 	TestFireAndAnimationClones(theWorld);
+	TestMoneyAndSpySatClones(theWorld);
 	TestCreateParadrop(theWorld);
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

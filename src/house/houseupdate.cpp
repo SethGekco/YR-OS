@@ -16,6 +16,7 @@
 #include "game/mainloop.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/alpha4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -312,6 +313,10 @@ void HouseClass::Update()
 		if (super->HasChargeProgressed(this == CurrentPlayer) && this == CurrentPlayer) { // 0x6CBCA0
 			int const index = super->Type->GetArrayIndex(); // +0x28; slot 16
 			TabClass::Instance.RepaintSidebar(SidebarClass::GetObjectTabIdx(AbstractType::Super, index, 0)); // 0x6ABC60, 0x6A60A0
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha4 AutoFire (1.07): a charged weapon fires itself.
+			Library::Alpha4::Auto_Fire(this, super);
 		}
 	}
 

@@ -2,6 +2,7 @@
 
 #include "library/alpha2.h"
 #include "library/alpha3.h"
+#include "library/alpha4.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
@@ -1548,6 +1549,29 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 				}
 				new AnimClass(anim, where, 0, 1, 0x600, 0, false);
 			}
+			if (isPlayer) {
+				Unready(Library::Alpha2::Eva_Ready(Type, ""));
+			}
+			return;
+		}
+		// LIBRARY Alpha4 Type=Money (1.07): the clone's Money= credits.
+		if (Library::Alpha4::Is_Money_Clone(Type)) {
+			if (!IsReady) {
+				return;
+			}
+			Owner->GiveMoney(Library::Alpha4::Money(Type));
+			if (isPlayer) {
+				Unready(Library::Alpha2::Eva_Ready(Type, ""));
+			}
+			return;
+		}
+		// LIBRARY Alpha4 Type=SpySat (1.07): the whole map uncovered for
+		// the owner, as the spy satellite uplink does.
+		if (Library::Alpha4::Is_Spy_Sat_Clone(Type)) {
+			if (!IsReady) {
+				return;
+			}
+			map.Reveal(Owner);
 			if (isPlayer) {
 				Unready(Library::Alpha2::Eva_Ready(Type, ""));
 			}

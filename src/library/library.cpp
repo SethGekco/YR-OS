@@ -4,6 +4,7 @@
 #include "library/alpha1.h"
 #include "library/alpha2.h"
 #include "library/alpha3.h"
+#include "library/alpha4.h"
 #include "platform/stricmp.h"
 #include "unittype/unittypeclass.h"
 
@@ -109,6 +110,7 @@ void Clear()
 	Alpha1::Reset();
 	Alpha2::Reset();
 	Alpha3::Reset();
+	Alpha4::Reset();
 }
 
 Id Find(char const * name)
@@ -201,10 +203,15 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 			Alpha2::Read_Super_Weapon_Type(type, ini);
 			break;
 		case Id::Alpha3:
+			Alpha1::Read_Super_Weapon_Type(type, ini);
+			Alpha2::Read_Super_Weapon_Type(type, ini);
+			Alpha3::Read_Super_Weapon_Type(type, ini);
+			break;
 		case Id::Alpha4:
 			Alpha1::Read_Super_Weapon_Type(type, ini);
 			Alpha2::Read_Super_Weapon_Type(type, ini);
 			Alpha3::Read_Super_Weapon_Type(type, ini);
+			Alpha4::Read_Super_Weapon_Type(type, ini);
 			break;
 		case Id::Count:
 			break;
