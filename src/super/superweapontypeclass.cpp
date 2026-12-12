@@ -1,3 +1,4 @@
+#include "library/library.h"
 #include "super/superweapontypeclass.h"
 
 #include "platform/stricmp.h"
@@ -426,6 +427,10 @@ bool SuperWeaponTypeClass::LoadFromINI(INIClass * ini)
 	std::memcpy(SidebarImageFile, file, sizeof SidebarImageFile); // +0xCC
 	zero_E4 = static_cast<unsigned char>(file[0x18]);             // +0xE4
 	SidebarImage = Sidebar_Shape(SidebarImageFile); // +0xB8
+	if constexpr (Library::Points) {
+		// LIBRARY: the chosen libraries' own keys of this superweapon.
+		Library::Read_Super_Weapon_Type(this, ini);
+	}
 	return true;
 }
 

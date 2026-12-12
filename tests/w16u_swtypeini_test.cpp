@@ -11,7 +11,10 @@
 // VERIFIES 0x6CEA20
 #include "audio/vocclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "super/superweapontypeclass.h"
 #include "types/weapontypeclass.h"
@@ -134,6 +137,39 @@ int main()
 	Check("third read: true", type->LoadFromINI(&third));
 	Check("SidebarImage missing: the name kept, the picture found again", std::strcmp(type->SidebarImageFile, "W16USWIC") == 0
 		&& type->SidebarImage == picture);
+
+	// Library Alpha 1 (RockPatch 1.04b): Type=NewParaDrop and its lists,
+	// read at the end; the executable's Type stays as it was.
+	{
+		SuperWeaponTypeClass * const drop = new SuperWeaponTypeClass("W16UDROP");
+		InfantryTypeClass * const trooper = new InfantryTypeClass("W16UINF");
+		CCINIClass clone;
+		clone.WriteString("W16UDROP", "Type", "newparadrop");
+		clone.WriteString("W16UDROP", "ParaDropInf", "W16UINF,none,W16UINF");
+		clone.WriteString("W16UDROP", "ParaDropNum", "3,2");
+		Check("no library: read, no clone", drop->LoadFromINI(&clone) && drop->Type == -1
+			&& Library::Alpha1::Para_Drop_Clone(drop) == nullptr);
+		Library::Select(Library::Id::Alpha1);
+		Check("alpha1: read", drop->LoadFromINI(&clone) && drop->Type == -1);
+		Library::Alpha1::ParaDropClone const * made = Library::Alpha1::Para_Drop_Clone(drop);
+		Check("alpha1: the clone, case ignored; none passed over; PDPLANE by default", made != nullptr
+			&& made->Infantry.Count == 2 && made->Infantry.Items[0] == trooper && made->Infantry.Items[1] == trooper
+			&& made->Numbers.Count == 2 && made->Numbers.Items[0] == 3 && made->Numbers.Items[1] == 2
+			&& std::strcmp(made->Plane, "PDPLANE") == 0);
+		CCINIClass later;
+		later.WriteString("W16UDROP", "ParaDropPlane", "W16UPLANE");
+		later.WriteString("W16UDROP", "ParaDropNum", "5");
+		Check("alpha1: a later read", drop->LoadFromINI(&later));
+		made = Library::Alpha1::Para_Drop_Clone(drop);
+		Check("alpha1: missing keys keep their values", made != nullptr && made->Infantry.Count == 2
+			&& made->Numbers.Count == 1 && made->Numbers.Items[0] == 5 && std::strcmp(made->Plane, "W16UPLANE") == 0);
+		Check("alpha1: another superweapon is no clone", Library::Alpha1::Para_Drop_Clone(type) == nullptr);
+		CCINIClass other;
+		other.WriteString("W16UDROP", "Type", "AmerParaDrop");
+		Check("alpha1: Type= of a kind ends the clone", drop->LoadFromINI(&other) && drop->Type == 6
+			&& Library::Alpha1::Para_Drop_Clone(drop) == nullptr);
+		Library::Clear();
+	}
 
 	std::remove(IconName);
 	if (failures == 0) {

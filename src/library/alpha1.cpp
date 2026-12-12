@@ -1,12 +1,15 @@
+#include "infantrytype/infantrytypeclass.h"
 #include "library/alpha1.h"
 
 #include "animtype/animtypeclass.h"
 #include "convert/colorscheme.h"
 #include "ini/cciniclass.h"
 #include "library/library.h"
+#include "platform/stricmp.h"
 #include "runtime/debuglog.h"
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
+#include "super/superweapontypeclass.h"
 #include "types/weapontypeclass.h"
 #include "ui/gdlgsupp.h"
 #include "ui/pcx.h"
@@ -221,8 +224,10 @@ void Read_General(CCINIClass * ini)
 
 void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 {
-	int const number = ini->ReadInteger(weapon->ID, "UseSpecialColor", 0);
-	if (ColoredWeapon * const entry = Colored_Weapon(weapon->ID)) {
+	ColoredWeapon * const entry = Colored_Weapon(weapon->ID);
+	// A later INI without the key keeps the number.
+	int const number = ini->ReadInteger(weapon->ID, "UseSpecialColor", entry != nullptr ? entry->Number : 0);
+	if (entry != nullptr) {
 		entry->Number = number;
 		return;
 	}
@@ -233,6 +238,78 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		entry.Number = number;
 		ColoredWeapons.AddItem(entry);
 	}
+}
+
+// The paradrop clones, by ID.
+DynamicVectorClass<ParaDropClone *> ParaDropClones;
+
+int Para_Drop_Clone_Index(char const * id)
+{
+	for (int index = 0; index < ParaDropClones.Count; ++index) {
+		if (std::strcmp(ParaDropClones.Items[index]->ID, id) == 0) {
+			return index;
+		}
+	}
+	return -1;
+}
+
+void Copy_Name(char (&to)[0x18 + 1], char const * from)
+{
+	std::strncpy(to, from, sizeof(to) - 1);
+	to[sizeof(to) - 1] = '\0';
+}
+
+void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
+{
+	char const * const section = type->ID;
+	char value[0x80];
+	int index = Para_Drop_Clone_Index(section);
+	if (ini->ReadString(section, "Type", "", value, sizeof(value)) != 0) {
+		bool const clone = Platform_Stricmp(value, "NewParaDrop") == 0;
+		if (clone && index == -1) {
+			ParaDropClone * const made = new ParaDropClone;
+			Copy_Name(made->ID, section);
+			Copy_Name(made->Plane, "PDPLANE");
+			ParaDropClones.AddItem(made);
+			index = ParaDropClones.Count - 1;
+		} else if (!clone && index != -1) {
+			delete ParaDropClones.Items[index];
+			ParaDropClones.RemoveItem(index);
+			index = -1;
+		}
+	}
+	if (index == -1) {
+		return;
+	}
+	ParaDropClone & clone = *ParaDropClones.Items[index];
+	if (ini->ReadString(section, "ParaDropInf", "", value, sizeof(value)) != 0) {
+		// As the executable's lists: a name that makes no type is passed
+		// over, an empty piece ends the list.
+		clone.Infantry.Clear();
+		for (char * token = std::strtok(value, ","); token != nullptr && *token != '\0'; token = std::strtok(nullptr, ",")) {
+			if (InfantryTypeClass * const infantry = InfantryTypeClass::FindOrAllocate(token)) {
+				clone.Infantry.AddItem(infantry);
+			}
+		}
+	}
+	if (ini->ReadString(section, "ParaDropNum", "", value, sizeof(value)) != 0) {
+		clone.Numbers.Clear();
+		for (char * token = std::strtok(value, ","); token != nullptr && *token != '\0'; token = std::strtok(nullptr, ",")) {
+			clone.Numbers.AddItem(std::atoi(token));
+		}
+	}
+	if (ini->ReadString(section, "ParaDropPlane", "", value, sizeof(value)) != 0) {
+		Copy_Name(clone.Plane, value);
+	}
+}
+
+ParaDropClone const * Para_Drop_Clone(SuperWeaponTypeClass const * type)
+{
+	if (!Active(Id::Alpha1)) {
+		return nullptr;
+	}
+	int const index = Para_Drop_Clone_Index(type->ID);
+	return index == -1 ? nullptr : ParaDropClones.Items[index];
 }
 
 bool Special_Color(WeaponTypeClass const * weapon, ColorStruct * color)
@@ -347,6 +424,10 @@ void Reset()
 	SpecialColorNumbers.Clear();
 	SpecialColors.Clear();
 	ColoredWeapons.Clear();
+	for (int index = 0; index < ParaDropClones.Count; ++index) {
+		delete ParaDropClones.Items[index];
+	}
+	ParaDropClones.Clear();
 }
 
 } // namespace Alpha1

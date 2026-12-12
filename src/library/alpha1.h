@@ -1,5 +1,7 @@
 #pragma once
 
+#include "runtime/vectorclass.h"
+
 // Not a game function: library Alpha 1, RockPatch 1.00 to 1.04c (series
 // RP-1; docs/LIBRARIES.md). Written from RockPatch's own help pages.
 
@@ -8,6 +10,8 @@ class BSurface;
 class CCINIClass;
 class ColorScheme;
 class INIClass;
+class InfantryTypeClass;
+class SuperWeaponTypeClass;
 class WeaponTypeClass;
 struct ColorStruct;
 
@@ -71,6 +75,28 @@ bool Special_Yuri_UI();
 // [SpecialColors], 0 (the default) for the executable's; kept by the
 // weapon's ID.
 void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini);
+
+// Type=NewParaDrop (1.04b): a superweapon that drops its own infantry
+// (ParaDropInf=, ParaDropNum=, the two lists of one length) from its own
+// plane (ParaDropPlane=, PDPLANE by default) as the American paradrop
+// does, with its ready line. The executable reads the type as none (-1),
+// so its AI never fires one (the help's AI targeting is 1.06), and the
+// click fires the first superweapon of its Action= as for any other.
+struct ParaDropClone
+{
+	char ID[0x18 + 1];
+	DynamicVectorClass<InfantryTypeClass *> Infantry;
+	DynamicVectorClass<int> Numbers;
+	char Plane[0x18 + 1];
+};
+
+// The superweapon's Type=NewParaDrop and its lists, kept by its ID (a
+// later INI's Type= of another kind ends the clone; a key missing keeps
+// its value).
+void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini);
+
+// The superweapon's clone: null without the library or for another type.
+ParaDropClone const * Para_Drop_Clone(SuperWeaponTypeClass const * type);
 
 // The colour of a RadBeam a weapon fires (IsRadBeam=yes): its
 // [SpecialColors] colour. False (the executable's colour) without the

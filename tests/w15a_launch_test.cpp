@@ -9,6 +9,7 @@
 // back) and nothing is heard. What each kind leaves is listed in
 // w15a_launchprobe.h.
 #include "w10a_world.h"
+#include "ini/cciniclass.h"
 #include "runtime/fixes.h"
 #include "w12a_typerules.h"
 #include "w15a_launchprobe.h"
@@ -520,6 +521,48 @@ void TestDrops(World & world)
 		Unsorted::CurrentSWType = 99;
 		weapon.Super.Launch(CellStruct{600, 600}, true);
 		Check("paradrop: off the map: none", W15aLaunch::Planes().empty() && Unsorted::CurrentSWType == -1);
+	}
+
+	// Library Alpha 1 (RockPatch 1.04b): a Type=NewParaDrop clone (the
+	// executable's kind none, -1) drops its own lists from its own plane;
+	// lists of two lengths drop none; not ready, nothing.
+	{
+		Weapon weapon(house, -1);
+		std::strcpy(weapon.Type.ID, "W15ACLONE");
+		CCINIClass ini;
+		ini.WriteString("W15ACLONE", "Type", "NewParaDrop");
+		ini.WriteString("W15ACLONE", "ParaDropPlane", "SPYP");
+		Library::Select(Library::Id::Alpha1);
+		Library::Read_Super_Weapon_Type(&weapon.Type, &ini);
+		auto * const clone = const_cast<Library::Alpha1::ParaDropClone *>(Library::Alpha1::Para_Drop_Clone(&weapon.Type));
+		Check("alpha1 clone made", clone != nullptr && weapon.Type.Type == -1);
+		if (clone != nullptr) {
+			clone->Infantry.AddItem(trooper);
+			clone->Infantry.AddItem(nobody);
+			clone->Infantry.AddItem(trooper);
+			for (int i = 0; i < 3; ++i) {
+				clone->Numbers.AddItem(2);
+			}
+			W15aLaunch::Planes().clear();
+			Unsorted::CurrentSWType = 99;
+			weapon.Super.Launch(CellStruct{6, 6}, true);
+			Check("alpha1 clone: its list from its plane, the player's line", W15aLaunch::Fleet::SentTo("SPYP", 6, 6, &house) == 2
+				&& W15aLaunch::Planes().size() == 2 && Unsorted::CurrentSWType == -1);
+			clone->Numbers.RemoveItem(2);
+			W15aLaunch::Planes().clear();
+			weapon.Super.Launch(CellStruct{6, 6}, false);
+			Check("alpha1 clone: the counts short: none", W15aLaunch::Planes().empty());
+			clone->Numbers.AddItem(2);
+			weapon.Super.IsReady = false;
+			weapon.Super.Launch(CellStruct{6, 6}, false);
+			Check("alpha1 clone: not ready: none", W15aLaunch::Planes().empty());
+			weapon.Super.IsReady = true;
+		}
+		Library::Clear();
+		W15aLaunch::Planes().clear();
+		weapon.Super.Launch(CellStruct{6, 6}, false);
+		Check("clone without the library: kind -1, nothing", W15aLaunch::Planes().empty()
+			&& Library::Alpha1::Para_Drop_Clone(&weapon.Type) == nullptr);
 	}
 
 	// The spy plane: one for each entry of the Allied paradrop list (three,

@@ -438,6 +438,8 @@ template bool DynamicVectorClass<SuperClass *>::RemoveItem(int);
 #include "audio/voxclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "runtime/fpu.h"
 
 // gamemd 0x6CB560 SuperClass::Grant(bool, bool, bool)
@@ -579,7 +581,13 @@ void SuperClass::SetCharged(bool announce)
 	RechargeTimer.TimeLeft = left; // +0x38
 	if (announce) {
 		// The jump table at 0x6CC1A4.
-		char const * const line = Ready_Line(Type->Type); // type +0xB4
+		char const * line = Ready_Line(Type->Type); // type +0xB4
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha1 NewParaDrop (1.04b): the American paradrop's.
+			if (Library::Alpha1::Para_Drop_Clone(Type) != nullptr) {
+				line = "EVA_ReinforcementsReady";
+			}
+		}
 		if (line != nullptr) {
 			VoxClass::Play(line, -1, -1); // 0x752700
 		}
@@ -812,7 +820,13 @@ bool SuperClass::HasChargeProgressed(bool isPlayer)
 	IsReady = true;
 	if (isPlayer) {
 		// The jump table at 0x6CBEA8.
-		char const * const line = Ready_Line(Type->Type); // type +0xB4
+		char const * line = Ready_Line(Type->Type); // type +0xB4
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha1 NewParaDrop (1.04b): the American paradrop's.
+			if (Library::Alpha1::Para_Drop_Clone(Type) != nullptr) {
+				line = "EVA_ReinforcementsReady";
+			}
+		}
 		if (line != nullptr) {
 			VoxClass::Play(line, -1, -1); // 0x752700
 		}
@@ -842,8 +856,6 @@ void SuperClass::CreateChronoAnim(CoordStruct coords)
 #include "cell/cellclass.h"
 #include "foot/footclass.h"
 #include "infantrytype/infantrytypeclass.h"
-#include "library/alpha1.h"
-#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
@@ -1334,6 +1346,24 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 	MapClass & map = MapClass::Instance; // 0x87F7E8
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 	int const kind = Type->Type; // type +0xB4; the jump table at 0x6CDE44
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha1 NewParaDrop (1.04b): the clone's own infantry and
+		// plane, as the American paradrop drops (its kind is none, -1).
+		if (Library::Alpha1::ParaDropClone const * const clone = Library::Alpha1::Para_Drop_Clone(Type)) {
+			if (!IsReady) {
+				return;
+			}
+			int const plane = AircraftTypeClass::FindIndex(clone->Plane);
+			CellClass * const target = DropCell(cell);
+			if (target != nullptr && clone->Infantry.Count == clone->Numbers.Count) {
+				DropFrom(Owner, plane, target, clone->Infantry, clone->Numbers);
+			}
+			if (isPlayer) {
+				Unready("EVA_ReinforcementsReady");
+			}
+			return;
+		}
+	}
 	// Every kind but the chronosphere's warp wants a ready weapon.
 	if (kind < 0 || kind > 11 || (kind != 4 && !IsReady)) { // +0x6F
 		return;

@@ -26,6 +26,7 @@
 
 class CCINIClass;
 class INIClass;
+class SuperWeaponTypeClass;
 class WeaponTypeClass;
 
 namespace Library {
@@ -79,6 +80,10 @@ void Read_General(CCINIClass * ini);
 // At the end of WeaponTypeClass::LoadFromINI: every chosen library reads
 // its own keys of that weapon.
 void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini);
+
+// At the end of SuperWeaponTypeClass::LoadFromINI: every chosen library
+// reads its own keys of that superweapon.
+void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini);
 
 // At start-up, after the libraries are chosen (the game folder is the
 // current one): every chosen library's own command-line switches.

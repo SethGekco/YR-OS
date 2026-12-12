@@ -167,6 +167,11 @@ void TestLoad()
 		Library::Read_General(&ini);
 		Check("alpha1: read", w.LoadFromINI(&ini) && Library::Alpha1::Special_Color(&w, &color) && color.R == 1
 			&& color.G == 2 && color.B == 3);
+		CCINIClass later;
+		later.WriteString("W23UGUN", "Damage", "17");
+		color = ColorStruct{9, 9, 9};
+		Check("alpha1: a later read without the key keeps it", w.LoadFromINI(&later)
+			&& Library::Alpha1::Special_Color(&w, &color) && color.R == 1);
 		ini.WriteString("W23UGUN", "UseSpecialColor", "0");
 		Check("alpha1: 0 again, the executable's", w.LoadFromINI(&ini) && !Library::Alpha1::Special_Color(&w, &color));
 		Library::Clear();
