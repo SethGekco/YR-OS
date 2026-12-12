@@ -25,6 +25,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/mainloop.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "messagelist/messagelistclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "session/sessionclass.h"
@@ -976,6 +977,16 @@ void TestDefeat()
 	Check("short game: a construction vehicle left", !Beaten());
 	house->OwnedUnitTypes.Decrement(31);
 	Check("short game: a building left", !Beaten(1));
+	// Library Alpha 2 (RockPatch 1.05): a fourth entry counts.
+	static UnitTypeClass * const fourth = new UnitTypeClass; // kept
+	fourth->ArrayIndex = 33;
+	world.Rules.BaseUnit.AddItem(fourth);
+	house->OwnedUnitTypes.Increment(33);
+	Check("short game: a fourth construction vehicle does not count", Beaten());
+	Library::Select(Library::Id::Alpha2);
+	Check("alpha2 short game: a fourth construction vehicle left", !Beaten());
+	Library::Clear();
+	house->OwnedUnitTypes.Decrement(33);
 	world.Rules.BaseUnit.Count = 1;
 	Check("short game: a list of one, nothing left", Beaten());
 	world.Rules.BaseUnit.Clear();

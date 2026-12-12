@@ -8,6 +8,8 @@
 // AltImage shape fetched as "<name>.SHP" even for no name, and the FV
 // turret pairs in their order (the last -1 weapon decides IsChargeTurret
 // through TurretWeapon[-1]).
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "unittype/unittypeclass.h"
 
 #include "ini/cciniclass.h"
@@ -182,6 +184,26 @@ int main()
 		Check("FV: pairs", fv.TurretWeapon[0] == 9 && fv.TurretWeapon[1] == 0 && fv.TurretWeapon[2] == 1
 			&& fv.TurretWeapon[3] == 7 && fv.TurretWeapon[4] == 9);
 		Check("FV: the last -1 weapon", fv.IsChargeTurret);
+	}
+
+	// Library Alpha 2 (RockPatch 1.05): IsIFV= reads another type's turret
+	// keys as the IFV's; without the series they are not read.
+	ini.WriteString("W23PIFV", "IsIFV", "yes");
+	ini.WriteString("W23PIFV", "NormalTurretWeapon", "1");
+	for (int series = 0; series < 2; ++series) {
+		UnitTypeClass ifv;
+		Name(ifv, "W23PIFV");
+		for (int & turret : ifv.TurretWeapon) {
+			turret = 9;
+		}
+		if (series == 1) {
+			Library::Select(Library::Id::Alpha2);
+		}
+		Check("IsIFV: true", ifv.LoadFromINI(&ini));
+		Check(series == 1 ? "alpha2 IsIFV: Normal (0, 1) read" : "no library: the turret keys not read",
+			ifv.TurretWeapon[1] == (series == 1 ? 0 : 9) && Library::Alpha2::Is_IFV(&ifv) == (series == 1)
+			&& Library::Alpha2::IFV_Repair_Voice(&ifv, 5) == 5);
+		Library::Clear();
 	}
 
 	// No section: TechnoTypeClass's false, nothing of the vehicle's read.

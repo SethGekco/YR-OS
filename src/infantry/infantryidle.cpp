@@ -7,6 +7,8 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
@@ -111,7 +113,12 @@ int InfantryClass::Mission_Unload()
 		PlayAnim(Sequence::Deploy, true, false);
 		WeaponStruct * const weapon = GetDeployWeapon(); // slot 252
 		if (IsWeaponSlotFilled(weapon) && weapon->WeaponType->AreaFire) { // 0x70E240; +0x150
-			if (IsTypeNamed("DESO")) { // 0x5F3E50; the string at 0x82557C
+			bool desolator = IsTypeNamed("DESO"); // 0x5F3E50; the string at 0x82557C
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha2 IsDesolator (1.05).
+				desolator = desolator || Library::Alpha2::Is_Desolator(Type);
+			}
+			if (desolator) {
 				delay = Type->Sequence->Sequences[static_cast<int>(Sequence::Deploy)].CountFrames + 1; // +0xE3C, +0x3D0
 			} else {
 				CellStruct cell;
@@ -192,7 +199,11 @@ bool InfantryClass::UpdateIdleAction()
 
 	// One of eleven idle actions; a cow wanders off half the time.
 	int pick = random.RandomRanged(0, 10);
-	bool const cow = IsTypeNamed("COW"); // 0x5F3E50; 0x82554C
+	bool cow = IsTypeNamed("COW"); // 0x5F3E50; 0x82554C
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 IsCow (1.05).
+		cow = cow || Library::Alpha2::Is_Cow(Type);
+	}
 	if (cow && random.RandomRanged(0, 10) < 5) {
 		pick = 8;
 	}

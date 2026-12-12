@@ -19,12 +19,16 @@
 
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
+#include "audio/vocclass.h"
 #include "event/eventclass.h"
 #include "game/gameoptionsclass.h"
 #include "game/typeselecting.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "planning/planningtokenclass.h"
 #include "platform/keyboard.h"
 #include "runtime/fixes.h"
@@ -317,6 +321,27 @@ void TestVoiceAttack(World & world, Probe & probe, TechnoTypeClass & type)
 	CheckIs("attack voice: a repair weapon of another type", say(0), 71);
 	std::strcpy(type.ID, "fv");
 	CheckIs("attack voice: the IFV repairing", say(0), 75);
+	// Library Alpha 2 (RockPatch 1.05): IsIFV= makes another type the
+	// IFV, VoiceIFVRepair= gives it its own repair voice.
+	std::strcpy(type.ID, "W15AIFV");
+	CheckIs("attack voice: another type repairing", say(0), 71);
+	{
+		VocClass * const sound = new VocClass("W15AIFVSND");
+		char const * const soundName = VocClass::FindIndex("W15AIFVSND") != -1 ? "W15AIFVSND" : "Invalid Voc";
+		int const own = VocClass::FindIndex(soundName);
+		CCINIClass ini;
+		ini.WriteString("W15AIFV", "IsIFV", "yes");
+		Library::Select(Library::Id::Alpha2);
+		Library::Alpha2::Read_Unit_Type(&type, &ini);
+		CheckIs("alpha2 IsIFV: the rules' repair voice", say(0), 75);
+		ini.WriteString("W15AIFV", "VoiceIFVRepair", soundName);
+		Library::Alpha2::Read_Unit_Type(&type, &ini);
+		CheckIs("alpha2 VoiceIFVRepair: its own", say(0), own);
+		Library::Select(Library::Id::Alpha1);
+		CheckIs("alpha1: no IsIFV", say(0), 71);
+		Library::Clear();
+		delete sound;
+	}
 	type.Weapon[0].WeaponType = nullptr;
 	CheckIs("attack voice: no weapon, the primary voice", say(0), 71);
 	type.Weapon[0].WeaponType = &gun;

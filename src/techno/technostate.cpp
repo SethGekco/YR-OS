@@ -6,6 +6,7 @@
 #include "anim/animclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "runtime/fpu.h"
@@ -140,6 +141,13 @@ bool TechnoClass::CanEnterBunker() const
 	}
 	if (GetTechnoType()->SpeedType == 3) { // type +0x67C
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 (1.05): a PoweredUnit stays out (1.06 let it in
+		// again).
+		if (Library::Alpha_Series() == 2 && GetTechnoType()->PoweredUnit) { // type +0x410
+			return false;
+		}
 	}
 	if ((AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0
 		&& static_cast<FootClass const *>(this)->ParasiteEatingMe != nullptr) { // +0x694

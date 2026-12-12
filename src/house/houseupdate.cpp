@@ -16,6 +16,7 @@
 #include "game/mainloop.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
 #include "mission/missioncontrolclass.h"
@@ -322,8 +323,18 @@ void HouseClass::Update()
 		bool beaten = false;
 		if (session.Config.ShortGame) { // 0xA8B262
 			DynamicVectorClass<UnitTypeClass *> const & mcvs = RulesClass::Instance->BaseUnit; // +0xB20
-			int const vehicles = CountOf(OwnedUnitTypes, mcvs, 1) + CountOf(OwnedUnitTypes, mcvs, 2)
+			int vehicles = CountOf(OwnedUnitTypes, mcvs, 1) + CountOf(OwnedUnitTypes, mcvs, 2)
 				+ CountOf(OwnedUnitTypes, mcvs, 0); // +0x5514
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha2 BaseUnit (1.05): every entry counts, past
+				// the three sides' too.
+				if (Library::Alpha_Series() >= 2) {
+					vehicles = 0;
+					for (int index = 0; index < mcvs.Count; ++index) {
+						vehicles += CountOf(OwnedUnitTypes, mcvs, index);
+					}
+				}
+			}
 			beaten = OwnedBuildings < 1 && vehicles < 1;
 		} else {
 			int total = OwnedBuildings + ActiveUnitTypes.GetTotal() + ActiveInfantryTypes.GetTotal()

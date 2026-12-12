@@ -2,6 +2,8 @@
 #include "unittype/unittypeclass.h"
 
 #include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "mix/mixfileclass.h"
 
 #include <cstdio>
@@ -161,7 +163,14 @@ bool UnitTypeClass::LoadFromINI(INIClass * ini)
 	AltImage = static_cast<SHPStruct *>(MixFileClass::Retrieve(shape, false)); // +0xE58
 
 	// The IFV's turrets, read for the type named FV only (0x84314C).
-	if (IsNamed("FV")) { // 0x410A40
+	bool ifv = IsNamed("FV"); // 0x410A40
+	if constexpr (Library::Points) {
+		// LIBRARY: the chosen libraries' own keys of this vehicle type;
+		// Alpha2 IsIFV (1.05): its turret keys as the IFV's.
+		Library::Read_Unit_Type(this, ini);
+		ifv = ifv || Library::Alpha2::Is_IFV(this);
+	}
+	if (ifv) {
 		for (TurretKeys const & keys : FVTurrets) {
 			int const turret = ini->ReadInteger(section, keys.index, keys.defaultIndex);
 			int const weapon = ini->ReadInteger(section, keys.weapon, -1);

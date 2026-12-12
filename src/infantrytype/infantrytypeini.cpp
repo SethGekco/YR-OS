@@ -5,6 +5,7 @@
 #include "animtype/animtypeclass.h"
 #include "audio/vocclass.h"
 #include "ini/cciniclass.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "types/weapontypeclass.h"
 
@@ -229,5 +230,9 @@ bool InfantryTypeClass::LoadFromINI(INIClass * ini)
 	SecondaryFire = art.ReadInteger(ImageFile, "SecondaryFire", SecondaryFire);    // +0xE48
 	SecondaryProne = art.ReadInteger(ImageFile, "SecondaryProne", SecondaryProne); // +0xE4C
 	ReadSequences(); // 0x523D00
+	if constexpr (Library::Points) {
+		// LIBRARY: the chosen libraries' own keys of this infantry type.
+		Library::Read_Infantry_Type(this, ini);
+	}
 	return true;
 }

@@ -17,6 +17,9 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
@@ -288,6 +291,25 @@ void TestRunning()
 	Ready(cow);
 	cow->InfantryClass::UpdateIdleAction();
 	Check("a cow that stays: its own action (Idle2)", cow->Scatters == 0 && cow->Anims == "10;");
+
+	// Library Alpha 2 (RockPatch 1.05): IsCow= gives another type the
+	// cow's ways (the same draws as the cow's above).
+	std::strcpy(cow->Type->ID, "W20ACALF");
+	CCINIClass ini;
+	ini.WriteString("W20ACALF", "IsCow", "yes");
+	Library::Select(Library::Id::Alpha2);
+	Library::Alpha2::Read_Infantry_Type(cow->Type, &ini);
+	ScenarioClass::Instance->Random = Randomizer(wanders);
+	twin = ScenarioClass::Instance->Random;
+	Ready(cow);
+	cow->InfantryClass::UpdateIdleAction();
+	twin.RandomRanged(0, 0x7FFFFFFE);
+	twin.RandomRanged(0, 10);
+	twin.RandomRanged(0, 10);
+	twin.RandomRanged(0, 7);
+	Check("alpha2 IsCow: wanders as the cow", cow->Scatters == 1 && Same(twin, ScenarioClass::Instance->Random));
+	Library::Clear();
+	std::strcpy(cow->Type->ID, "cow");
 }
 
 // The chopped span and the facing's padding words, at a frequency of 0.3.

@@ -3,6 +3,8 @@
 
 #include "techno/technoclass.h"
 
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "cell/cellclass.h"
 #include "event/eventclass.h"
@@ -69,8 +71,16 @@ void TechnoClass::VoiceAttack(AbstractClass * target)
 		weaponType = weapon->WeaponType;
 	}
 	int voice;
-	if (weaponType != nullptr && weaponType->Damage < 0 && IsTypeNamed("FV")) { // +0xA4; 0x5F3E50, the string at 0x84314C
-		voice = RulesClass::Instance->VoiceIFVRepair; // 0x8871E0, +0x230
+	bool ifv = IsTypeNamed("FV"); // 0x5F3E50, the string at 0x84314C
+	int repair = RulesClass::Instance->VoiceIFVRepair; // 0x8871E0, +0x230
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 IsIFV, VoiceIFVRepair (1.05): an IsIFV type is the
+		// IFV, with its own repair voice.
+		ifv = ifv || Library::Alpha2::Is_IFV(GetType());
+		repair = Library::Alpha2::IFV_Repair_Voice(GetType(), repair);
+	}
+	if (weaponType != nullptr && weaponType->Damage < 0 && ifv) { // +0xA4
+		voice = repair;
 	} else if (Veterancy.IsElite()) { // +0x150; 0x750010
 		voice = weaponIndex == 0 ? GetTechnoType()->VoicePrimaryEliteWeaponAttack     // +0x584
 		                         : GetTechnoType()->VoiceSecondaryEliteWeaponAttack;  // +0x58C

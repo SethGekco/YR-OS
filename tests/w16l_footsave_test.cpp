@@ -47,6 +47,9 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "locomotion/walklocomotionclass.h"
 #include "map/waypointpathclass.h"
@@ -1383,6 +1386,35 @@ void TestInfantryMissionUnload()
 		&& desolator.TargetsSet == 0);
 	deso.UndeployDelay = 4;
 	Check("unload: DESO, the UndeployDelay wins", unload(desolator, deso, Sequence::Ready) == 4);
+	// Library Alpha 2 (RockPatch 1.05): IsDesolator= gives another type
+	// the Desolator's deploy; without the series it targets its cell.
+	{
+		InfantryTypeClass rad("W16LRAD");
+		rad.Sequence = &sequences;
+		rad.Deployer = true;
+		rad.UndeployDelay = -1;
+		CCINIClass ini;
+		ini.WriteString("W16LRAD", "IsDesolator", "yes");
+		Library::Select(Library::Id::Alpha2);
+		Library::Alpha2::Read_Infantry_Type(&rad, &ini);
+		DeployProbe other;
+		other.Weapon = &areaSlot;
+		Check("alpha2 IsDesolator: waits the Deploy frames plus one", unload(other, rad, Sequence::Ready) == 13
+			&& other.TargetsSet == 0);
+		Library::Select(Library::Id::Alpha1);
+		DeployProbe older;
+		older.Weapon = &areaSlot;
+		older.IsAlive = true;
+		older.Location = CoordStruct{5 * 256 + 100, 6 * 256 + 20, 0};
+		Check("alpha1: no IsDesolator, its own cell targeted", unload(older, rad, Sequence::Ready) == 450
+			&& older.TargetsSet == 1);
+		Library::Clear();
+		for (DeployProbe * probe : {&other, &older}) {
+			probe->Owner = nullptr;
+			probe->Type = nullptr;
+		}
+		rad.Sequence = nullptr;
+	}
 	DeployProbe gunner;
 	gunner.Weapon = &areaSlot;
 	gunner.IsAlive = true;

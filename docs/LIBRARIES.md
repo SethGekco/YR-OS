@@ -263,6 +263,30 @@ are not part of it.
 | `Type=NewParaDrop` with `ParaDropInf`, `ParaDropNum`, `ParaDropPlane` (1.04b) | tags | built 12-12: a superweapon with Type=NewParaDrop (any case; read at the end of LoadFromINI, kept by its ID; a later Type= of a kind ends it, a missing key keeps its value) drops its own infantry list (names that make no type passed over) with its numbers from its own plane (PDPLANE by default) as gamemd's American paradrop does: the dry cell near a water target, nothing when the lists' lengths differ, the American paradrop's ready line and the player's Unready. gamemd reads the type as none (-1), so its AI never fires one (AITargetingType is 1.06) and a click fires the first superweapon with the clone's Action=, as for any superweapon. Open for the black-box check: which Action 1.04b gave a clone (custom actions such as NewPara are 1.05), and whether its AI fired one. Also 12-12: a later INI without UseSpecialColor= keeps the weapon's number (it had reset it to 0) |
 | Building theater images with any first letter (1.04b) | vanilla change | built 12-12: in ImageName_SetTheaterLetter (0x5F96B0, the buildings', animations' and overlays' shared rename) any first character passes; the second letter must still be A or T. Open for the black-box check: whether animations and overlays change too (modelled: yes, the shared function) and whether ObjectTypeClass's inlined copy does (modelled: no) |
 
+### Alpha 2 (RockPatch 1.05 to 1.05c)
+
+Alpha 2 keeps every change of Alpha 1 (the table above) and adds the
+series' own, from the 1.06 help (the earliest; its feature list names
+the version of each change). One RockPatch series is chosen at a time:
+`Library::Alpha_Series()` answers 1 or 2, and each change asks for the
+series it lived in (choosing Alpha2 replaces Alpha1 where it stood).
+
+| Change | Kind | State |
+|---|---|---|
+| `[General] SpyPlane`, `SpyPlanesNum`, Alpha 1's keys respelt (1.05) | tags | built 12-12: Alpha 2 reads the new spelling only (the keys are case-sensitive) |
+| InfantryType `IsCow`, `IsDesolator`; UnitType `IsIFV`, `VoiceIFVRepair` (1.05) | tags | built 12-12: each stands beside gamemd's check of the type's name (COW: wanders off half the time; DESO: an AreaFire deploy weapon waits the Deploy frames plus one; FV: the turret keys NormalTurretIndex= and the rest, the repair voice); a type's VoiceIFVRepair is its own repair voice, the rules' without one. Kept by kind and ID. Open for the black-box check: whether the named types (COW, DESO, FV) keep their ways without the keys (modelled: yes) |
+| Superweapon `EvaReady`, `EvaActivated` (Dominator clones only), `EvaDetected` (1.05) | tags | |
+| `[MousePointers]` and custom `Action=` names (1.05; one working custom action until 1.06) | tags | |
+| `Type=NewDominator` with the 14 `Dom*` keys (1.05) | tags | |
+| `Type=NewNuke` with `ActivateSound`, `TakeOff`, `Projectile`, `FirstAnim`, `Payload`, `PsiWarning`, `ScreenFlash`, `Warhead` (1.05b) | tags | |
+| `[Sides] FourthSide`, `[General] FourthPowerPlant`, `[Colors] FourthLoad`, sidec04.mix (1.05) | tags | |
+| `BaseUnit` with more than three entries (1.05) | vanilla change | built 12-12: the short game's defeat count (a house with no buildings left loses unless it has a unit of the list) counts every entry, gamemd the first three; gamemd's other uses already walk the whole list |
+| `TrainBridgeSet` works like BridgeSet (1.05) | vanilla change | open: a third bridge kind through the high-bridge code (maphighbridges.cpp and its callers), left for its own wave |
+| PoweredUnit units kept out of tank bunkers (1.05; 1.06 undid it) | vanilla change | built 12-12: CanEnterBunker refuses a PoweredUnit type in series 2 only |
+| New countries' taunts tauCCXX.wav (1.05) | vanilla change | |
+| The paradrop cursor animates (1.05) | vanilla change | |
+| RockPatch's own bugs fixed in the series: green chrono beams (1.05), the tank bunker, the Genetic Mutator crash and sidec03.mix (1.05b), the nuke's Internal Error (1.05c) | none | nothing to do: gamemd never had them |
+
 ## Open decisions (the owner's)
 
 - Series granularity: Ares 11, 12 or 16; Kratos strict or the two

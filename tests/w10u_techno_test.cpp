@@ -28,6 +28,7 @@
 
 #include "audio/vocclass.h"
 #include "convert/colorscheme.h"
+#include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
@@ -206,6 +207,15 @@ int main()
 		type.SpeedType = 3;
 		Check("bunker: speed type 3", !techno.CanEnterBunker());
 		type.SpeedType = 0;
+		// Library Alpha 2 (RockPatch 1.05): a PoweredUnit stays out.
+		type.PoweredUnit = true;
+		Check("bunker: a PoweredUnit", techno.CanEnterBunker());
+		Library::Select(Library::Id::Alpha2);
+		Check("alpha2 bunker: a PoweredUnit stays out", !techno.CanEnterBunker());
+		Library::Select(Library::Id::Alpha1);
+		Check("alpha1 bunker: a PoweredUnit", techno.CanEnterBunker());
+		Library::Clear();
+		type.PoweredUnit = false;
 
 		// StopDraining.
 		static HouseClass victimHouse;

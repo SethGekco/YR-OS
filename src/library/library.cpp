@@ -1,7 +1,10 @@
 #include "library/library.h"
 
+#include "infantrytype/infantrytypeclass.h"
 #include "library/alpha1.h"
+#include "library/alpha2.h"
 #include "platform/stricmp.h"
+#include "unittype/unittypeclass.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -93,6 +96,7 @@ void Clear()
 {
 	ChosenCount = 0;
 	Alpha1::Reset();
+	Alpha2::Reset();
 }
 
 Id Find(char const * name)
@@ -195,6 +199,34 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		case Id::Alpha2:
 			Alpha1::Read_Weapon_Type(weapon, ini);
 			break;
+		case Id::Count:
+			break;
+		}
+	}
+}
+
+void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini)
+{
+	for (int index = 0; index < ChosenCount; ++index) {
+		switch (Chosen[index]) {
+		case Id::Alpha2:
+			Alpha2::Read_Infantry_Type(type, ini);
+			break;
+		case Id::Alpha1:
+		case Id::Count:
+			break;
+		}
+	}
+}
+
+void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
+{
+	for (int index = 0; index < ChosenCount; ++index) {
+		switch (Chosen[index]) {
+		case Id::Alpha2:
+			Alpha2::Read_Unit_Type(type, ini);
+			break;
+		case Id::Alpha1:
 		case Id::Count:
 			break;
 		}
