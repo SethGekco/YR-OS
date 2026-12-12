@@ -140,8 +140,8 @@ int main()
 	std::strcpy(themes[1].Sound, "bigfoot");
 	ThemeControl * themeItems[3] = {&themes[0], &themes[1], &themes[2]};
 	ThemeClass music{};
-	music.Themes_Items = themeItems;
-	music.Themes_Count = 3;
+	music.Themes.Items = themeItems;
+	music.Themes.Count = 3;
 	SessionClass::Instance.GameMode = 5; // GameMode::Skirmish: not the campaign
 	Check("file name", std::strcmp(music.GetFilename(1), "bigfoot.WAV") == 0 && std::strcmp(music.GetFilename(3), "") == 0);
 	Check("next theme", music.GetRandomIndex(0) == 1 && music.GetRandomIndex(2) == 0 && music.GetRandomIndex(-1) == 0);

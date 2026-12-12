@@ -88,8 +88,8 @@ void TestOnlineTheme()
 	int const savedQueued = theme.QueuedTheme;
 	bool const savedFading = theme.IsFading;
 	AudioStream * const savedStream = theme.Stream;
-	ThemeControl ** const savedItems = theme.Themes_Items;
-	int const savedCount = theme.Themes_Count;
+	ThemeControl ** const savedItems = theme.Themes.Items;
+	int const savedCount = theme.Themes.Count;
 	bool const scores = ThemeClass::ScoresPresent;
 	bool const off = ThemeClass::MusicOff;
 	AudioDeviceTag * const device = Audio::Device;
@@ -103,8 +103,8 @@ void TestOnlineTheme()
 	std::strcpy(score.ID, "SCORE");
 	std::strcpy(intro.ID, "INTRO");
 	ThemeControl * items[2] = {&score, &intro};
-	theme.Themes_Items = items;
-	theme.Themes_Count = 2;
+	theme.Themes.Items = items;
+	theme.Themes.Count = 2;
 
 	Driver.Lock = CountLock;
 	Driver.Unlock = Nothing;
@@ -168,8 +168,8 @@ void TestOnlineTheme()
 	theme.QueuedTheme = savedQueued;
 	theme.IsFading = savedFading;
 	theme.Stream = savedStream;
-	theme.Themes_Items = savedItems;
-	theme.Themes_Count = savedCount;
+	theme.Themes.Items = savedItems;
+	theme.Themes.Count = savedCount;
 	ThemeClass::ScoresPresent = scores;
 	ThemeClass::MusicOff = off;
 	Audio::Device = device;

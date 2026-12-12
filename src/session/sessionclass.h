@@ -418,7 +418,19 @@ public:
 	MPGameModeClass * MPGameMode; // +0x04    the multiplayer game mode being played, null without one
 	int unknown_08 = 0;           // +0x08
 	int unknown_0C = 0;           // +0x0C    (?) the owner-drawn match dialog's back button says WOL:WDTMatchBack at 3
+	// The fields only the constructor (0x6970A0) is known to write; names
+	// from YRpp where it has them, otherwise after their offsets (YRpp's
+	// style). The constructor's values are on each.
+	// (?) unknown_10: the online screen to go back to; WOL::Main (wol/wolmain.h)
+	// takes it as unknown_0C when the ladder screen (5) ends and clears it
+	// when the online code ends.
+	int unknown_10 = 0;               // +0x10    0
+	// YRpp's name (CommProtocolType): the main loop paces a LAN or Internet
+	// game by FrameDelayTimer only while it is 2.
+	int CommProtocol = 0;          // +0x14   0xA8B24C
 	GameOptionsType Config;       // +0x18
+	int UniqueID = 0;                 // +0x144   0 (YRpp)
+	char Handle[20] = {};             // +0x148  YRpp's name: the player's name
 	int PlayerColor = 0;          // +0x15C
 	int unknown_160 = 0;          // +0x160  the colour's mark (Color2 copied)
 	int unknown_164 = 0;          // +0x164  (?) read by GetChosen_164 only
@@ -429,70 +441,31 @@ public:
 	int Color2 = 0;               // +0x180  -2 for a random colour, -1 for a chosen one
 	int Side = 0;                 // +0x184
 	int Side2 = 0;                // +0x188  -2 for a random side, -1 for a chosen one
+	SessionOptionsClass Skirmish;     // +0x18C  (YRpp)
+	SessionOptionsClass LAN;          // +0x208  (YRpp)
+	SessionOptionsClass WOL;          // +0x284  (YRpp)
+	// YRpp's name: the player at this computer watches the game (a BOOL;
+	// RadarClass::SetMode keeps a defeated observer's radar on).
+	int MultiplayerObserver = 0;  // +0x300  0xA8B538
+	int Unknown_304 = 0;              // +0x304   0 (YRpp)
+	bool WOLLimitResolution = false;  // +0x308  (YRpp)
+	int LastNickSlot = 0;             // +0x30C  (YRpp)
 	// YRpp's name: the most players the game takes; the game's setup
 	// (0x52BA60) copies RulesClass::Players ([Maximums]) into it, and
 	// MPGameModeClass::CreateMPTeams makes one team per player.
 	int MPlayerMax = 0;           // +0x310  0xA8B548
-	// YRpp's name: the player at this computer watches the game (a BOOL;
-	// RadarClass::SetMode keeps a defeated observer's radar on).
-	int MultiplayerObserver = 0;  // +0x300  0xA8B538
-	// YRpp's name: the multiplayer maps the session offers (vtable 0x7F11F4,
-	// DynamicVectorClass<MultiMission *>; Items 0xA8B8CC, Count 0xA8B8D8).
-	// The member has its class's name, so within SessionClass the class is
-	// ::MultiMission (wave 18a).
-	DynamicVectorClass< ::MultiMission *> MultiMission; // +0x690  0xA8B8C8
-	char ScenarioFilename[0x202] = {}; // +0x6A8  0xA8B8E0 (YRpp)
-	// (?) A name of 0x21 bytes just after ScenarioFilename, where YRpp's
-	// unknown_8AA run begins: the lobby's code copies it with
-	// strncpy(0x21) (0x5E50E0) and compares the names it sent with it
-	// (wave 21a, for the lobby pass's NetShare code).
-	char unknown_8AA[0x21] = {};       // +0x8AA  0xA8BAE2
-	// (?) Whether a new chat line types itself out in a LAN game
-	// (GameMode 3) and in an Internet game (4): two bytes YRpp does not
-	// name (inside its unknown_8AA), read by MessageListClass::AddMessage.
-	// Named by behavior.
-	bool AnimateLanMessages;      // +0x1FC0  0xA8D1F8
-	bool AnimateInternetMessages; // +0x1FC1  0xA8D1F9
-	// (?) The player node shown in each of the eight player rows of the
-	// multiplayer setup dialog (one of NodeNameType::Array's, or a
-	// placeholder such as NodeNameType::OpenObserverSlot); the dialog
-	// support code (GDlgSupp) reads it unchecked by row. Inside YRpp's
-	// unknown_2854 run. Named by behavior.
-	NodeNameType * PlayerRowNodes[8] = {}; // +0x2858  0xA8DA90
-	// (?) The player row of this computer's player in the multiplayer
-	// setup (NetShare::SetOwnRow puts the first node of
-	// NodeNameType::Array there), -1 for none (NetShare::ResetRowsAndAI);
-	// the combo handlers compare a combo's row with it. The word just
-	// before PlayerRowNodes, in YRpp's unknown_2854 run. Named by behavior
-	// (wave 18a).
-	int OwnRow = 0;               // +0x2854  0xA8DA8C
-	// (?) The most players the chosen scenario takes: the executable's
-	// debug text calls it Session.ScenarioMaxPlayers (in YRpp's
-	// unknown_8AA). Named after that text (wave 18a).
-	int ScenarioMaxPlayers = 0;   // +0x8D4   0xA8BB0C
-	// (?) The players a file goes to when it is not sent to every other
-	// node (Send_Remote_File, 0x694760, wave 21b): their places in
-	// NodeNameType::Array (a signed byte each) and how many. Nothing
-	// converted fills them yet. Named after their offsets.
-	signed char unknown_8D8[8] = {}; // +0x8D8  0xA8BB10
-	int unknown_8E0 = 0;            // +0x8E0  0xA8BB18
-	DynamicVectorClass<WideChar *> WaitTexts; // +0x292C (?) malloc'd; the destructor frees them with free
-	// YRpp's names: two lists of lobby nodes (vtable 0x7EE370,
-	// DynamicVectorClass<NodeNameType *>; the third, YRpp's StartSpots at
-	// +0x283C, is NodeNameType::Array here). Nothing converted fills them
-	// yet.
-	DynamicVectorClass<NodeNameType *> unknown_vector_280C; // +0x280C  0xA8DA44
-	DynamicVectorClass<NodeNameType *> unknown_vector_2824; // +0x2824  0xA8DA5C
-	// Three more lists the constructor makes and the destructor frees, in
-	// YRpp's unknown runs (named after their offsets, YRpp's style): the
-	// global packets (vtable 0x7F11D4), the phone entries (0x7F11B4) and
-	// strings whose entries the destructor deletes (0x7E5BC4,
-	// DynamicVectorClass<char *>). Nothing converted fills them yet.
-	// (PhoneBook and InitStrings, below, are the other two.)
-	DynamicVectorClass<GlobalPacketType *> unknown_vector_8F0; // +0x8F0   0xA8BB28
-	WideChar MasterPlayerName[21]; // +0x3020  the host's name
-	bool InGameFrameActive;       // +0x30D8
-	int MasterPlayerID;           // +0x3074  the host's house index, -1 when none
+	int MPlayerCount = 0;             // +0x314   0 (YRpp)
+	// YRpp's names: the main loop's frame bookkeeping. ProcessTimer is
+	// timeGetTime() as a frame starts; ProcessTicks sums each frame's
+	// milliseconds (at most 1000 a frame), ProcessFrames counts them.
+	unsigned ProcessTimer = 0;     // +0x324  0xA8B55C
+	int ProcessTicks = 0;          // +0x328  0xA8B560
+	int ProcessFrames = 0;         // +0x32C  0xA8B564
+	// YRpp's name (wave 18a): the highest MaxAhead of the game, which the
+	// sync files print ("Max MaxAhead"); its writers are not converted.
+	int MaxMaxAhead = 0;           // +0x330  0xA8B568
+	int PrecalcMaxAhead = 0;          // +0x334   0 (YRpp)
+	int PrecalcDesiredFrameRate = 0;  // +0x338   0 (YRpp)
 
 	// One connection's network statistics (YRpp's MPStats entry; 0x68
 	// bytes), filled by IPXManagerClass::Update_Stats.
@@ -510,10 +483,10 @@ public:
 	};
 	MPStatsType MPStats[8];          // +0x33C  0xA8B574, by connection slot
 
-	// (?) A port per node, by the node's place in NodeNameType::Array:
-	// where a message to that player goes (IPXManagerClass's
-	// Send_Named_Message, Port_Of_House). Named by behavior.
-	unsigned short Ports[8] = {};    // +0x307A  0xA8E2B2
+	// YRpp's names (wave 18a): the network game's load and save requests
+	// (a full event list clears both, 0x652230), set when the game's end
+	// was seen, and the out-of-sync mark (YRpp Game::Network::OutOfSync).
+	int LoadGame = 0;              // +0x680  0xA8B8B8
 
 	// (?) The port (Ports) of the node whose HouseIndex is `house`; 0 when
 	// no node has it. Named by behavior.
@@ -628,61 +601,8 @@ public:
 	// Wave 17a (network pass): the fields the main loop and the network
 	// service read.
 
-	// YRpp's name (CommProtocolType): the main loop paces a LAN or Internet
-	// game by FrameDelayTimer only while it is 2.
-	int CommProtocol = 0;          // +0x14   0xA8B24C
-	// YRpp's names: the main loop's frame bookkeeping. ProcessTimer is
-	// timeGetTime() as a frame starts; ProcessTicks sums each frame's
-	// milliseconds (at most 1000 a frame), ProcessFrames counts them.
-	unsigned ProcessTimer = 0;     // +0x324  0xA8B55C
-	int ProcessTicks = 0;          // +0x328  0xA8B560
-	int ProcessFrames = 0;         // +0x32C  0xA8B564
-	// YRpp's name (wave 18a): the highest MaxAhead of the game, which the
-	// sync files print ("Max MaxAhead"); its writers are not converted.
-	int MaxMaxAhead = 0;           // +0x330  0xA8B568
-	// (?) The route server's address as this computer knows it (in
-	// YRpp's unknown_8AA): IPXManagerClass::Service writes the address a
-	// packet came from when the route server has moved (NAT). Named by
-	// behavior.
-	IPXAddressClass RouterAddress; // +0x8E4   0xA8BB1C
-	// YRpp's name: the file a recorded game is written to and played back
-	// from (the main loop's view and selection records).
-	CCFileClass RecordFile;        // +0x2354  0xA8D58C
-	// (?) The command line's -DESTNET (0x52F620): when it names a network
-	// number of four bytes, the flag is set and the number is kept as an
-	// address (node FF FF FF FF FF FF, socket 0); Game::Network::Init
-	// (0x5DA6C0) then turns the global channel's translation off. In
-	// YRpp's unknown_23C4. Named by behavior.
-	int HasDestNet = 0;            // +0x23C4  0xA8D5FC
-	IPXAddressClass DestNet;       // +0x23C8  0xA8D600
-	// (?) Set while the multiplayer set-up runs (the WOL lobby 0x52D9A0,
-	// the LAN lobby 0x5DC350; in YRpp's unknown_23C4): the network service
-	// then does not follow a player's new port, and the fade dialog keeps
-	// the game's callback running. Named by behavior.
-	bool InLobby = false;          // +0x23D6  0xA8D60E
-	// (?) The internet game may go through the route server: cleared by
-	// the command line's -NOROUTER (0x52F620); MaxAhead is 20 frames more
-	// with it (0x794BA0) and the network service watches for players whose
-	// port the NAT changed (in YRpp's unknown_2854). Named by behavior.
-	bool UseRouter = false;        // +0x3090  0xA8E2C8
-	// (?) Set while a fallback host is being chosen (the FALLBACKHOST
-	// handling 0x4C6CB0, Destroy_Connection 0x5DA750): the network service
-	// then leaves the route server's messages (OwnerTalkClass::Service)
-	// alone. Named by behavior.
-	bool ChoosingHost = false;     // +0x3098  0xA8E2D0
-	// (?) The main loop compares the frame with it before an empty
-	// function of this class (0x69A300, dropped). Named by behavior.
-	int unknown_30AC = 0;          // +0x30AC  0xA8E2E4
-	// (?) The frame from which a recording's playback prints the CRCs and
-	// quits (Process_Events, 0x647260): RA2MD.INI's [SyncBug] PrintCRC=,
-	// 0x7FFFFFFF without it (0x6980C0 reads it); the constructor (0x6970A0)
-	// sets 0. Named by behavior (wave 18a).
-	int PrintCRCFrame = 0;         // +0x30D4  0xA8E30C
-	// YRpp's names (wave 18a): the network game's load and save requests
-	// (a full event list clears both, 0x652230), set when the game's end
-	// was seen, and the out-of-sync mark (YRpp Game::Network::OutOfSync).
-	int LoadGame = 0;              // +0x680  0xA8B8B8
 	int SaveGame = 0;              // +0x684  0xA8B8BC
+	bool field_688 = false;           // +0x688   0 (YRpp); set once the squads are allied (Ally_Tournament_Squads)
 	bool SawCompletion = false;    // +0x689  0xA8B8C1
 	bool OutOfSync = false;        // +0x68A  0xA8B8C2
 	// YRpp's name (wave 22u): the version the network game is played at.
@@ -691,21 +611,53 @@ public:
 	// the constructor (0x6970A0) does not write it (0 in the executable's
 	// BSS).
 	int GameVersion = 0;           // +0x68C  0xA8B8C4
-	// (?) While it is not 0 the main loop sets Game::unknown_A8ED72.
-	int unknown_30D0 = 0;          // +0x30D0  0xA8E308
-	// (?) Bit 0: the callback (0x48D080) serves the serial port in a modem
-	// game (GameMode 1) only while it is set; the modem's commands
-	// (NullModemClass::Hangup_Modem, the modem dialogs) clear it while they
-	// talk to the modem. In YRpp's unknown_2854 run. Named by behavior.
-	unsigned ModemFlags = 0;       // +0x2880  0xA8DAB8
-	// YRpp's name (an int there): set while the session is suspended; the
-	// owner-draw fade (0x608070) then keeps the game's callback running
-	// instead of the main loop. In YRpp's unknown_2854 run.
-	int Suspended = 0;             // +0x287C  0xA8DAB4
+	// YRpp's name: the multiplayer maps the session offers (vtable 0x7F11F4,
+	// DynamicVectorClass<MultiMission *>; Items 0xA8B8CC, Count 0xA8B8D8).
+	// The member has its class's name, so within SessionClass the class is
+	// ::MultiMission (wave 18a).
+	DynamicVectorClass< ::MultiMission *> MultiMission; // +0x690  0xA8B8C8
+	char ScenarioFilename[0x202] = {}; // +0x6A8  0xA8B8E0 (YRpp)
+	// (?) A name of 0x21 bytes just after ScenarioFilename, where YRpp's
+	// unknown_8AA run begins: the lobby's code copies it with
+	// strncpy(0x21) (0x5E50E0) and compares the names it sent with it
+	// (wave 21a, for the lobby pass's NetShare code).
+	char unknown_8AA[0x21] = {};       // +0x8AA  0xA8BAE2
+	int unknown_8CC = 0;              // +0x8CC   0
+	bool unknown_8D0 = false;         // +0x8D0   0
+	// (?) The most players the chosen scenario takes: the executable's
+	// debug text calls it Session.ScenarioMaxPlayers (in YRpp's
+	// unknown_8AA). Named after that text (wave 18a).
+	int ScenarioMaxPlayers = 0;   // +0x8D4   0xA8BB0C
+	// (?) The players a file goes to when it is not sent to every other
+	// node (Send_Remote_File, 0x694760, wave 21b): their places in
+	// NodeNameType::Array (a signed byte each) and how many. Nothing
+	// converted fills them yet. Named after their offsets.
+	signed char unknown_8D8[8] = {}; // +0x8D8  0xA8BB10
+	int unknown_8E0 = 0;            // +0x8E0  0xA8BB18
+	// (?) The route server's address as this computer knows it (in
+	// YRpp's unknown_8AA): IPXManagerClass::Service writes the address a
+	// packet came from when the route server has moved (NAT). Named by
+	// behavior.
+	IPXAddressClass RouterAddress; // +0x8E4   0xA8BB1C
+	// Three more lists the constructor makes and the destructor frees, in
+	// YRpp's unknown runs (named after their offsets, YRpp's style): the
+	// global packets (vtable 0x7F11D4), the phone entries (0x7F11B4) and
+	// strings whose entries the destructor deletes (0x7E5BC4,
+	// DynamicVectorClass<char *>). Nothing converted fills them yet.
+	// (PhoneBook and InitStrings, below, are the other two.)
+	DynamicVectorClass<GlobalPacketType *> unknown_vector_8F0; // +0x8F0   0xA8BB28
+	int unknown_908[8] = {};          // +0x908   0 each
+	int unknown_928[64] = {};         // +0x928   -1 each
+	IPXAddressClass unknown_1EC4;     // +0x1EC4  the broadcast address
 	// (?) The players a chat to chosen players goes to (Game::ChatAudience
 	// 1), by HouseClass::Array index; the lobby's code (not converted)
 	// sets them. Named by behavior.
 	bool ChatRecipients[8] = {};   // +0x1ED0  0xA8D108
+	// (?) Whether the taunts are on in a LAN game and in an Internet game
+	// (in YRpp's unknown_8AA), by their RA2MD.INI keys LANTaunts and
+	// WOLTaunts. Named by behavior.
+	bool LANTaunts = false;        // +0x1ED8  0xA8D110
+	bool WOLTaunts = false;        // +0x1ED9  0xA8D111
 	// (?) The text of the last chat sent (the chat line copies each one
 	// here); the room up to unknown_1FBC (113 characters; the longest text
 	// copied in is a packet's 112). Named by behavior.
@@ -713,11 +665,12 @@ public:
 	// (?) A word of flags after LastMessage whose bit 0 the constructor
 	// clears; nothing converted reads it. Named after its offset.
 	unsigned unknown_1FBC = 0;     // +0x1FBC  0xA8D1F4
-	// The global channel's packet buffer (YRpp: SessionClass::
-	// GlobalReceivePacket, a static reference there): the received packet
-	// (IPXManagerClass::Get_Global_Message, not converted) and the chat line's
-	// outgoing chat (Game::Message_Input).
-	GlobalPacketType GlobalReceivePacket; // +0x2400  0xA8D638
+	// (?) Whether a new chat line types itself out in a LAN game
+	// (GameMode 3) and in an Internet game (4): two bytes YRpp does not
+	// name (inside its unknown_8AA), read by MessageListClass::AddMessage.
+	// Named by behavior.
+	bool AnimateLanMessages;      // +0x1FC0  0xA8D1F8
+	bool AnimateInternetMessages; // +0x1FC1  0xA8D1F9
 	// (?) The co-operative campaign's score table (0x70 bytes a line; the
 	// pseudocode steps 0x38 two-byte words), how many lines it holds and
 	// the last line whose house was not defeated (left as it was when
@@ -735,23 +688,30 @@ public:
 	// menu (0x52D9A0) and MPCooperativeClass slot 40 set that column of
 	// the first four lines' Kills to -1. Named by behavior.
 	int ScoreColumn = 0;           // +0x2350  0xA8D588
-	// (?) Whether the taunts are on in a LAN game and in an Internet game
-	// (in YRpp's unknown_8AA), by their RA2MD.INI keys LANTaunts and
-	// WOLTaunts. Named by behavior.
-	bool LANTaunts = false;        // +0x1ED8  0xA8D110
-	bool WOLTaunts = false;        // +0x1ED9  0xA8D111
-	// (?) A serial game's side (in YRpp's unknown_2854 run): its low byte
-	// goes into the progress packets (SetProgress); the callback (0x48D080)
-	// ignores packets carrying its own.
-	int unknown_28F8 = 0;          // +0x28F8  0xA8DB30
-	// Wave 21b (middle range): the tables the internet game's network
-	// set-up (NetShare::Init_Network, 0x52F3F0) resets; the constructor
-	// does not write them (0 in the executable's BSS). Their readers are
-	// the WOL code (unknown_2FF8: wol/options.cpp, a word per player row).
-	// Named after their offsets.
-	int unknown_2A14[0x80] = {};   // +0x2A14  0xA8DC4C  0 each
-	int unknown_2C14[0x80] = {};   // +0x2C14  0xA8DE4C  -1 each (0 before the first set-up)
-	int unknown_2E14 = 0;          // +0x2E14  0xA8E04C  0
+	// YRpp's name: the file a recorded game is written to and played back
+	// from (the main loop's view and selection records).
+	CCFileClass RecordFile;        // +0x2354  0xA8D58C
+	// (?) The command line's -DESTNET (0x52F620): when it names a network
+	// number of four bytes, the flag is set and the number is kept as an
+	// address (node FF FF FF FF FF FF, socket 0); Game::Network::Init
+	// (0x5DA6C0) then turns the global channel's translation off. In
+	// YRpp's unknown_23C4. Named by behavior.
+	int HasDestNet = 0;            // +0x23C4  0xA8D5FC
+	IPXAddressClass DestNet;       // +0x23C8  0xA8D600
+	bool unknown_23D4 = false;        // +0x23D4  0
+	// Game::Service_Global_Channel takes a chat or a taunt only with the
+	// CRC of Game::NetworkText while this is set.
+	bool unknown_23D5 = false;        // +0x23D5  1
+	// (?) Set while the multiplayer set-up runs (the WOL lobby 0x52D9A0,
+	// the LAN lobby 0x5DC350; in YRpp's unknown_23C4): the network service
+	// then does not follow a player's new port, and the fade dialog keeps
+	// the game's callback running. Named by behavior.
+	bool InLobby = false;          // +0x23D6  0xA8D60E
+	// The global channel's packet buffer (YRpp: SessionClass::
+	// GlobalReceivePacket, a static reference there): the received packet
+	// (IPXManagerClass::Get_Global_Message, not converted) and the chat line's
+	// outgoing chat (Game::Message_Input).
+	GlobalPacketType GlobalReceivePacket; // +0x2400  0xA8D638
 	// (?) Per player row the port to send that row's player to (wave 22u:
 	// eight words; WOL::Set_Player_Send_Port and Start_Talking_To write
 	// it, Start_Game_Now reads it). The int view is the one
@@ -762,12 +722,13 @@ public:
 		int unknown_2E18[4] = {};      // +0x2E18  0xA8E050  0 each
 		unsigned short SendPorts[8];   // +0x2E18  0xA8E050  a word per row
 	};
-	// (?) Wave 22u: the names (narrowed, 0x24 bytes each) of the players
-	// Allocate_Ports found behind the same NAT as this player, from the
-	// first slot on, the rest zero; WOL::Start_Talking_To (0x793D20)
-	// talks to them by the local address. Named by behavior.
-	char SameNatNames[8][0x24] = {}; // +0x2E28  0xA8E060
-	int unknown_2FF8[8] = {};      // +0x2FF8  0xA8E230  0 each
+	// (?) The length of the packet in GlobalReceivePacket (0xA8D800; the
+	// constructor does not write it): CampaignScoreClass::Show receives
+	// into it. Named by behavior.
+	int GlobalReceiveLength = 0;      // +0x25C8
+	// YRpp's name (a static reference there, 0xA8D804): where the packet in
+	// GlobalReceivePacket came from.
+	IPXAddressClass GlobalReceiveAddress; // +0x25CC  the broadcast address
 
 	// YRpp's Game::SetProgress (0x69AE90 with ECX the session; "actually is
 	// SessionClass::Callback", YRpp says). The loading screen's own share
@@ -898,49 +859,6 @@ public:
 	// behavior; SetColor draws the same way inline.
 	int Random_Color() const;
 
-	char Handle[20] = {};             // +0x148  YRpp's name: the player's name
-	SessionOptionsClass Skirmish;     // +0x18C  (YRpp)
-	SessionOptionsClass LAN;          // +0x208  (YRpp)
-	SessionOptionsClass WOL;          // +0x284  (YRpp)
-	bool WOLLimitResolution = false;  // +0x308  (YRpp)
-	int LastNickSlot = 0;             // +0x30C  (YRpp)
-	int PhoneIndex = 0;               // +0x2884 (?) by its INI key
-	SerialSettingsType SerialDefaults; // +0x2888 (?) by its INI section
-	// The executable's vector is DynamicVectorClass<PhoneEntryClass *> (its
-	// RTTI name); the entries are PhoneEntryType here (MERGE: one name).
-	DynamicVectorClass<PhoneEntryType *> PhoneBook; // +0x28FC  0xA8DB34 (?) vtable 0x7F11B4
-	// The destructor frees each entry with operator delete.
-	DynamicVectorClass<char *> InitStrings;          // +0x2914  0xA8DB4C (?) vtable 0x7E5BC4
-
-	// The fields only the constructor (0x6970A0) is known to write; names
-	// from YRpp where it has them, otherwise after their offsets (YRpp's
-	// style). The constructor's values are on each.
-	// (?) unknown_10: the online screen to go back to; WOL::Main (wol/wolmain.h)
-	// takes it as unknown_0C when the ladder screen (5) ends and clears it
-	// when the online code ends.
-	int unknown_10 = 0;               // +0x10    0
-	int UniqueID = 0;                 // +0x144   0 (YRpp)
-	int Unknown_304 = 0;              // +0x304   0 (YRpp)
-	int MPlayerCount = 0;             // +0x314   0 (YRpp)
-	int PrecalcMaxAhead = 0;          // +0x334   0 (YRpp)
-	int PrecalcDesiredFrameRate = 0;  // +0x338   0 (YRpp)
-	bool field_688 = false;           // +0x688   0 (YRpp); set once the squads are allied (Ally_Tournament_Squads)
-	int unknown_8CC = 0;              // +0x8CC   0
-	bool unknown_8D0 = false;         // +0x8D0   0
-	int unknown_908[8] = {};          // +0x908   0 each
-	int unknown_928[64] = {};         // +0x928   -1 each
-	IPXAddressClass unknown_1EC4;     // +0x1EC4  the broadcast address
-	bool unknown_23D4 = false;        // +0x23D4  0
-	// Game::Service_Global_Channel takes a chat or a taunt only with the
-	// CRC of Game::NetworkText while this is set.
-	bool unknown_23D5 = false;        // +0x23D5  1
-	// (?) The length of the packet in GlobalReceivePacket (0xA8D800; the
-	// constructor does not write it): CampaignScoreClass::Show receives
-	// into it. Named by behavior.
-	int GlobalReceiveLength = 0;      // +0x25C8
-	// YRpp's name (a static reference there, 0xA8D804): where the packet in
-	// GlobalReceivePacket came from.
-	IPXAddressClass GlobalReceiveAddress; // +0x25CC  the broadcast address
 	// (?) The product id the packet in GlobalReceivePacket came with
 	// (0xA8D810; 0xAA04 for this game's): CampaignScoreClass::Show reads
 	// it. Named by behavior.
@@ -951,12 +869,66 @@ public:
 	// behavior.
 	char PacketBuffer[0x22E] = {};    // +0x25DA
 	int PacketBufferLength = 0;       // +0x2808  0x22E
+	// YRpp's names: two lists of lobby nodes (vtable 0x7EE370,
+	// DynamicVectorClass<NodeNameType *>; the third, YRpp's StartSpots at
+	// +0x283C, is NodeNameType::Array here). Nothing converted fills them
+	// yet.
+	DynamicVectorClass<NodeNameType *> unknown_vector_280C; // +0x280C  0xA8DA44
+	DynamicVectorClass<NodeNameType *> unknown_vector_2824; // +0x2824  0xA8DA5C
+	// (?) The player row of this computer's player in the multiplayer
+	// setup (NetShare::SetOwnRow puts the first node of
+	// NodeNameType::Array there), -1 for none (NetShare::ResetRowsAndAI);
+	// the combo handlers compare a combo's row with it. The word just
+	// before PlayerRowNodes, in YRpp's unknown_2854 run. Named by behavior
+	// (wave 18a).
+	int OwnRow = 0;               // +0x2854  0xA8DA8C
+	// (?) The player node shown in each of the eight player rows of the
+	// multiplayer setup dialog (one of NodeNameType::Array's, or a
+	// placeholder such as NodeNameType::OpenObserverSlot); the dialog
+	// support code (GDlgSupp) reads it unchecked by row. Inside YRpp's
+	// unknown_2854 run. Named by behavior.
+	NodeNameType * PlayerRowNodes[8] = {}; // +0x2858  0xA8DA90
 	bool unknown_2878 = false;        // +0x2878  0
+	// YRpp's name (an int there): set while the session is suspended; the
+	// owner-draw fade (0x608070) then keeps the game's callback running
+	// instead of the main loop. In YRpp's unknown_2854 run.
+	int Suspended = 0;             // +0x287C  0xA8DAB4
+	// (?) Bit 0: the callback (0x48D080) serves the serial port in a modem
+	// game (GameMode 1) only while it is set; the modem's commands
+	// (NullModemClass::Hangup_Modem, the modem dialogs) clear it while they
+	// talk to the modem. In YRpp's unknown_2854 run. Named by behavior.
+	unsigned ModemFlags = 0;       // +0x2880  0xA8DAB8
+
+	int PhoneIndex = 0;               // +0x2884 (?) by its INI key
+	SerialSettingsType SerialDefaults; // +0x2888 (?) by its INI section
+	// (?) A serial game's side (in YRpp's unknown_2854 run): its low byte
+	// goes into the progress packets (SetProgress); the callback (0x48D080)
+	// ignores packets carrying its own.
+	int unknown_28F8 = 0;          // +0x28F8  0xA8DB30
+	// The executable's vector is DynamicVectorClass<PhoneEntryClass *> (its
+	// RTTI name); the entries are PhoneEntryType here (MERGE: one name).
+	DynamicVectorClass<PhoneEntryType *> PhoneBook; // +0x28FC  0xA8DB34 (?) vtable 0x7F11B4
+	// The destructor frees each entry with operator delete.
+	DynamicVectorClass<char *> InitStrings;          // +0x2914  0xA8DB4C (?) vtable 0x7E5BC4
+	DynamicVectorClass<WideChar *> WaitTexts; // +0x292C (?) malloc'd; the destructor frees them with free
 	IPXAddressClass unknown_2988;     // +0x2988  the broadcast address
 	IPXAddressClass unknown_2994[8];  // +0x2994  the broadcast address each (0xC apart)
 	// (?) Per player row the firewall behaviour the player reported
 	// (FirewallHelperClass's bit flags; 0 not known). Named by behavior.
 	unsigned PlayerFirewall[8] = {};  // +0x29F4  0xA8DC2C
+	// Wave 21b (middle range): the tables the internet game's network
+	// set-up (NetShare::Init_Network, 0x52F3F0) resets; the constructor
+	// does not write them (0 in the executable's BSS). Their readers are
+	// the WOL code (unknown_2FF8: wol/options.cpp, a word per player row).
+	// Named after their offsets.
+	int unknown_2A14[0x80] = {};   // +0x2A14  0xA8DC4C  0 each
+	int unknown_2C14[0x80] = {};   // +0x2C14  0xA8DE4C  -1 each (0 before the first set-up)
+	int unknown_2E14 = 0;          // +0x2E14  0xA8E04C  0
+	// (?) Wave 22u: the names (narrowed, 0x24 bytes each) of the players
+	// Allocate_Ports found behind the same NAT as this player, from the
+	// first slot on, the rest zero; WOL::Start_Talking_To (0x793D20)
+	// talks to them by the local address. Named by behavior.
+	char SameNatNames[8][0x24] = {}; // +0x2E28  0xA8E060
 	bool unknown_2F48 = false;        // +0x2F48  0
 	// (?) Wave 22u: the internet game's connection set-up (WOL::
 	// Verify_Connection_Paths clears them; WOL::Start_Talking_To fills
@@ -974,33 +946,61 @@ public:
 	int unknown_2FEC = 0;             // +0x2FEC  0xA8E224  (see unknown_2F4C)
 	int unknown_2FF0 = 0;             // +0x2FF0  0x4E2 (1250)
 	int unknown_2FF4 = 0;             // +0x2FF4  0
+	int unknown_2FF8[8] = {};      // +0x2FF8  0xA8E230  0 each
 	bool unknown_3018 = false;        // +0x3018  1
 	int unknown_301C = 0;             // +0x301C  0
-	// Game::Service_Global_Channel probes the ports at its next run while
-	// this is set (and clears it then), the countdown run out or not.
-	bool unknown_306C = false;        // +0x306C  0
+	WideChar MasterPlayerName[21]; // +0x3020  the host's name
 	// (?) Per player row (PlayerRowNodes) the time of the row's player's
 	// last port probe (command 0x29), on TickStopwatch (Game::
 	// Service_Global_Channel); not written by the constructor. Named by
 	// behavior.
 	int PortProbeTimes[8] = {};       // +0x304C  0xA8E284
+	// Game::Service_Global_Channel probes the ports at its next run while
+	// this is set (and clears it then), the countdown run out or not.
+	bool unknown_306C = false;        // +0x306C  0
 	unsigned short unknown_306E = 0;  // +0x306E  0
 	unsigned short unknown_3070 = 0;  // +0x3070  0
+	int MasterPlayerID;           // +0x3074  the host's house index, -1 when none
 	bool unknown_3078 = false;        // +0x3078  0
+	// (?) A port per node, by the node's place in NodeNameType::Array:
+	// where a message to that player goes (IPXManagerClass's
+	// Send_Named_Message, Port_Of_House). Named by behavior.
+	unsigned short Ports[8] = {};    // +0x307A  0xA8E2B2
 	int unknown_308C = 0;             // +0x308C  0
+	// (?) The internet game may go through the route server: cleared by
+	// the command line's -NOROUTER (0x52F620); MaxAhead is 20 frames more
+	// with it (0x794BA0) and the network service watches for players whose
+	// port the NAT changed (in YRpp's unknown_2854). Named by behavior.
+	bool UseRouter = false;        // +0x3090  0xA8E2C8
 	int unknown_3094 = 0;             // +0x3094  -1
+	// (?) Set while a fallback host is being chosen (the FALLBACKHOST
+	// handling 0x4C6CB0, Destroy_Connection 0x5DA750): the network service
+	// then leaves the route server's messages (OwnerTalkClass::Service)
+	// alone. Named by behavior.
+	bool ChoosingHost = false;     // +0x3098  0xA8E2D0
 	int unknown_30A0 = 0;             // +0x30A0  0
 	int unknown_30A4 = 0;             // +0x30A4  0
 	int unknown_30A8 = 0;             // +0x30A8  -1
+	// (?) The main loop compares the frame with it before an empty
+	// function of this class (0x69A300, dropped). Named by behavior.
+	int unknown_30AC = 0;          // +0x30AC  0xA8E2E4
 	int unknown_30B0 = 0;             // +0x30B0  0
 	int unknown_30B4 = 0;             // +0x30B4  0
 	int unknown_30B8[3] = {};         // +0x30B8  copied from the three words at 0xB07740 (0 each)
-	signed char unknown_30C8 = 0;     // +0x30C8  0 (a byte; a bool before wave 22u)
 	// (?) Wave 22u: a played-back recording's [SyncBug] Target (Read_Settings):
 	// the low 24 bits here, the top byte (shifted down, signed) in
 	// unknown_30C8; [SyncBug] Cell's cell in unknown_30CC (an int before
 	// wave 22u, now the pointer it holds). The constructor does not write
 	// unknown_30C4. Named after its offset.
 	int unknown_30C4 = 0;             // +0x30C4  0xA8E2FC
+	signed char unknown_30C8 = 0;     // +0x30C8  0 (a byte; a bool before wave 22u)
 	CellClass * unknown_30CC = nullptr; // +0x30CC  0
+	// (?) While it is not 0 the main loop sets Game::unknown_A8ED72.
+	int unknown_30D0 = 0;          // +0x30D0  0xA8E308
+	// (?) The frame from which a recording's playback prints the CRCs and
+	// quits (Process_Events, 0x647260): RA2MD.INI's [SyncBug] PrintCRC=,
+	// 0x7FFFFFFF without it (0x6980C0 reads it); the constructor (0x6970A0)
+	// sets 0. Named by behavior (wave 18a).
+	int PrintCRCFrame = 0;         // +0x30D4  0xA8E30C
+	bool InGameFrameActive;       // +0x30D8
 };

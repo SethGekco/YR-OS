@@ -128,18 +128,18 @@ void TestNames()
 	std::strcpy(themes[0].ID, "W15RTA");
 	std::strcpy(themes[1].ID, "W15RTB");
 	ThemeControl * items[2] = {&themes[0], &themes[1]};
-	ThemeControl ** const savedItems = ThemeClass::Instance.Themes_Items;
-	int const savedCount = ThemeClass::Instance.Themes_Count;
-	ThemeClass::Instance.Themes_Items = items;
-	ThemeClass::Instance.Themes_Count = 2;
+	ThemeControl ** const savedItems = ThemeClass::Instance.Themes.Items;
+	int const savedCount = ThemeClass::Instance.Themes.Count;
+	ThemeClass::Instance.Themes.Items = items;
+	ThemeClass::Instance.Themes.Count = 2;
 	ini.WriteTheme("S", "Theme", 1);
 	Check("theme: written", Value(ini, "S", "Theme") == "W15RTB");
 	Check("theme: read back", ini.ReadTheme("S", "Theme", 9) == 1);
 	ini.WriteString("S", "Theme", "nothing");
 	Check("theme: unknown is -1", ini.ReadTheme("S", "Theme", 9) == -1);
 	Check("theme: missing is the default", ini.ReadTheme("S", "NoTheme", 9) == 9);
-	ThemeClass::Instance.Themes_Items = savedItems;
-	ThemeClass::Instance.Themes_Count = savedCount;
+	ThemeClass::Instance.Themes.Items = savedItems;
+	ThemeClass::Instance.Themes.Count = savedCount;
 
 	// Edges: the five names; the sixth entry is null and removes the key.
 	char const * const edges[5] = {"North", "East", "South", "West", "Air"};

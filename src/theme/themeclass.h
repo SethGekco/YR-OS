@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "runtime/vectorclass.h"
 
 class CCINIClass;
 struct IStream;
@@ -214,23 +215,15 @@ public:
 	// Named by behavior.
 	static bool MusicOff;
 
-	bool IsScoreRepeat;            // +0x10 the current theme repeats
-	bool IsScoreShuffle;           // +0x12 themes play in random order
-	ThemeControl ** Themes_Items;  // +0x18 DynamicVectorClass::Items
-	int Themes_Count;              // +0x24 DynamicVectorClass::Count
-	// (Declared after the older members so that the tests' aggregate
-	// initializers keep their meaning; the offsets are the executable's.)
 	int CurrentTheme = 0;          // +0x00 the theme playing, -1 for none
 	int LastTheme = 0;             // +0x04 YRpp: the theme that cannot be selected randomly
 	int QueuedTheme = 0;           // +0x08 the next theme to be played
-	bool IsFading = false;         // +0x11 a fade-out of the stream has been asked for
-	AudioStream * Stream = nullptr; // +0x2C
 	int Volume = 0;                // +0x0C (YRpp)
-	// (The rest of the embedded DynamicVectorClass<ThemeControl *> at
-	// +0x14, which Init grows; the constructor 0x720960 sets the
-	// increment to 10.)
-	int Themes_Capacity = 0;            // +0x1C VectorClass::Capacity
-	bool Themes_IsInitialized = true;   // +0x20 VectorClass::IsInitialized
-	bool Themes_IsAllocated = false;    // +0x21 VectorClass::IsAllocated
-	int Themes_CapacityIncrement = 10;  // +0x28 DynamicVectorClass::CapacityIncrement
+	bool IsScoreRepeat;            // +0x10 the current theme repeats
+	bool IsFading = false;         // +0x11 a fade-out of the stream has been asked for
+	bool IsScoreShuffle;           // +0x12 themes play in random order
+	// The themes (YRpp's name), which Init grows: empty, with a growth
+	// step of 10, from the constructor (0x720960; its vtable 0x7F568C).
+	DynamicVectorClass<ThemeControl *> Themes; // +0x14 (Items +0x18, Count +0x24)
+	AudioStream * Stream = nullptr; // +0x2C
 };

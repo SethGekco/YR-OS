@@ -544,10 +544,10 @@ void TestTheme()
 {
 	// 0x4E7E50: the theme list's destructor in line.
 	ThemeClass * const theme = new ThemeClass;
-	theme->Themes_Items = static_cast<decltype(theme->Themes_Items)>(::operator new(16));
-	theme->Themes_IsAllocated = true;
-	theme->Themes_Capacity = 4;
-	void * const items = theme->Themes_Items;
+	theme->Themes.Items = static_cast<decltype(theme->Themes.Items)>(::operator new(16));
+	theme->Themes.IsAllocated = true;
+	theme->Themes.Capacity = 4;
+	void * const items = theme->Themes.Items;
 	FreedCount = 0;
 	Watching = true;
 	delete theme;

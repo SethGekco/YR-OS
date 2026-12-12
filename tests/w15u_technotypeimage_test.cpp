@@ -77,7 +77,7 @@ int main()
 	from.Weapon[1].BarrelLength = 9;
 	from.Weapon[1].TurretLocked = true;
 	from.EliteWeapon[17].WeaponType = Id<WeaponTypeClass>(0x5555);
-	from.TurretAnimData = TurretControl{4, 5, 6, 7};
+	from.TurretAnimData = TurretControl{4, 5, 6, 7, false};
 	from.GapRadiusInCells = -3;
 	std::strcpy(from.CameoFile, "W15UICON");
 	std::strcpy(from.PaletteFile, "W15UPAL");

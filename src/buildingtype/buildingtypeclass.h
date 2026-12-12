@@ -224,14 +224,6 @@ public:
 
 	SHPStruct * Buildup = nullptr;       // +0xE00  the build-up animation's shape
 	bool BuildupLoaded = false;          // +0xE04
-	char BuildupFile[0x10] = {};         // +0xE5C  the build-up shape's file name, without ".SHP"
-	int BuildupSound = -1;               // +0xE6C  played while the building builds up (-1: the rules' Construction sound)
-	int PackupSound = -1;                // +0xE70  YRpp's names: sound indices, -1 for none
-	int CreateUnitSound = -1;            // +0xE74
-	int UnitEnterSound = -1;             // +0xE78
-	int UnitExitSound = -1;              // +0xE7C
-	int WorkingSound = -1;               // +0xE80
-	int NotWorkingSound = -1;            // +0xE84
 	int BuildCat = 0;                    // +0xE08  YRpp BuildCat: 5 is Combat (a defense)
 	CoordStruct HalfDamageSmokeLocation1{}; // +0xE0C  YRpp's name
 	CoordStruct HalfDamageSmokeLocation2{}; // +0xE18  YRpp's name
@@ -247,8 +239,16 @@ public:
 	Point2D SecondaryFirePixelOffset{0xFFFF, 0xFFFF}; // +0xE4C
 	OverlayTypeClass * ToOverlay = nullptr; // +0xE54  the overlay the building turns into (a wall)
 	IsometricTileTypeClass * ToTile = nullptr; // +0xE58  the tile the building turns into
-	UnitTypeClass * FreeUnit = nullptr;  // +0xEA0  the vehicle that comes with the building
+	char BuildupFile[0x10] = {};         // +0xE5C  the build-up shape's file name, without ".SHP"
+	int BuildupSound = -1;               // +0xE6C  played while the building builds up (-1: the rules' Construction sound)
+	int PackupSound = -1;                // +0xE70  YRpp's names: sound indices, -1 for none
+	int CreateUnitSound = -1;            // +0xE74
+	int UnitEnterSound = -1;             // +0xE78
+	int UnitExitSound = -1;              // +0xE7C
+	int WorkingSound = -1;               // +0xE80
+	int NotWorkingSound = -1;            // +0xE84
 	char PowersUpBuilding[0x18] = {};    // +0xE88  the ID of the building this one is an upgrade of (the PowersUpBuilding key, read at 0x45FE50); empty for an ordinary building
+	UnitTypeClass * FreeUnit = nullptr;  // +0xEA0  the vehicle that comes with the building
 	InfantryTypeClass * SecretInfantry = nullptr; // +0xEA4  what a secret lab of this type gives (BuildingClass::GetSecretProduction): an infantry,
 	UnitTypeClass * SecretUnit = nullptr;         // +0xEA8  else a vehicle,
 	BuildingTypeClass * SecretBuilding = nullptr; // +0xEAC  else a building
@@ -298,13 +298,13 @@ public:
 	bool HasSpotlight = false;           // +0x154B
 	bool IsTemple = false;               // +0x154C
 	bool IsPlug = false;                 // +0x154D
+	bool HoverPad = false;               // +0x154E a pad that comes with an aircraft ([General] PadAircraft)
 	bool BaseNormal = false;             // +0x154F other buildings may be placed next to it
 	bool EligibileForAllyBuilding = false; // +0x1550 YRpp's spelling; allies may build next to it
 	bool EligibleForDelayKill = false;   // +0x1551 a delay-kill (C4-style) warhead leaves it at 1 strength with C4Timer running (TechnoClass::ReceiveDamage)
 	bool NeedsEngineer = false;          // +0x1552 dead until an engineer walks in (BuildingClass::HasEngineer)
 	int CaptureEvaEvent = -1;            // +0x1554 the announcement played to the player who takes it (-1: none)
 	int ProduceCashStartup = 0;          // +0x1558 the cash its first owner after a neutral one is paid
-	bool HoverPad = false;               // +0x154E a pad that comes with an aircraft ([General] PadAircraft)
 	int ProduceCashAmount = 0;           // +0x155C YRpp's name
 	int ProduceCashDelay = 0;            // +0x1560 frames between the cash it produces (0: none)
 	int InfantryGainSelfHeal = 0;        // +0x1564 the steps of self-healing the owner's infantry gains
@@ -399,17 +399,17 @@ public:
 	unsigned char CloakRadiusInCells = 0; // +0x1707  BuildingClass::SensorArrayDeactivate reads it sign-extended as its radius
 	bool ConcentricRadialIndicator = false; // +0x1708  the range ring pulses (BuildingClass::DrawRadialIndicator)
 	int PsychicDetectionRadius = 0;      // +0x170C
-	// (?) The factor the voxel barrel is scaled by
-	// (GetVoxelBarrelOffsetMatrix); named by behavior.
-	double VoxelBarrelScale = 0.0;       // +0x1728
+	int BarrelStartPitch = 0;            // +0x1710  its low byte is the high byte of the barrel's first facing
 	// YRpp gives the file 0x1C bytes, over the scale above; the checksum
 	// reads the scale as a double at +0x1728, so 0x14 here.
 	char VoxelBarrelFile[0x14] = {};     // +0x1714
+	// (?) The factor the voxel barrel is scaled by
+	// (GetVoxelBarrelOffsetMatrix); named by behavior.
+	double VoxelBarrelScale = 0.0;       // +0x1728
 	CoordStruct VoxelBarrelOffsetToPitchPivotPoint{};    // +0x1730
 	CoordStruct VoxelBarrelOffsetToRotatePivotPoint{};   // +0x173C
 	CoordStruct VoxelBarrelOffsetToBuildingPivotPoint{}; // +0x1748
 	CoordStruct VoxelBarrelOffsetToBarrelEnd{};          // +0x1754  where a shot leaves the barrel (BuildingClass::GetBarrelEndCoords)
-	int BarrelStartPitch = 0;            // +0x1710  its low byte is the high byte of the barrel's first facing
 	bool DemandLoad = false;             // +0x1760 the shape is read from its file when first asked for
 	bool DemandLoadBuildup = false;      // +0x1761 the build-up shape likewise
 	bool FreeBuildup = false;            // +0x1762 the build-up shape may be freed after use

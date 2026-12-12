@@ -72,15 +72,15 @@ void TestIntroThemeIndex()
 	std::strcpy(intro.ID, "intro"); // compared without case
 	ThemeControl * items[3] = {&first, &second, &intro};
 	ThemeClass & theme = ThemeClass::Instance;
-	ThemeControl ** const savedItems = theme.Themes_Items;
-	int const savedCount = theme.Themes_Count;
-	theme.Themes_Items = items;
-	theme.Themes_Count = 3;
+	ThemeControl ** const savedItems = theme.Themes.Items;
+	int const savedCount = theme.Themes.Count;
+	theme.Themes.Items = items;
+	theme.Themes.Count = 3;
 	Check("intro theme: its index", Game::Intro_Theme_Index() == 2);
-	theme.Themes_Count = 2;
+	theme.Themes.Count = 2;
 	Check("intro theme: none, -1", Game::Intro_Theme_Index() == -1);
-	theme.Themes_Items = savedItems;
-	theme.Themes_Count = savedCount;
+	theme.Themes.Items = savedItems;
+	theme.Themes.Count = savedCount;
 }
 
 void TestPlayIntroMovie()

@@ -395,7 +395,7 @@ void TestTechnoTypes()
 	ClearSwizzles();
 
 	// The no-init constructor on its own.
-	part->TurretAnimData = TurretControl{9, 9, 9, 9};
+	part->TurretAnimData = TurretControl{9, 9, 9, 9, false};
 	part->BarrelAnimData.unknown_10 = true;
 	part->unknown_3C0 = 5;
 	std::strcpy(part->CameoFile, "CAMEO");

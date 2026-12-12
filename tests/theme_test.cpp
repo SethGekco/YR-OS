@@ -37,8 +37,8 @@ int main()
 	controls[1].Length = 123.9f;
 	ThemeControl * items[2] = {&controls[0], &controls[1]};
 	ThemeClass theme{};
-	theme.Themes_Items = items;
-	theme.Themes_Count = 2;
+	theme.Themes.Items = items;
+	theme.Themes.Count = 2;
 
 	Check("GetName 1", theme.GetName(1) == controls[1].ID);
 	Check("GetName out of range", std::strcmp(theme.GetName(2), "No theme") == 0);
@@ -54,7 +54,7 @@ int main()
 	Check("FindIndex unknown", theme.FindIndex("NOPE") == -1);
 	Check("FindIndex empty", theme.FindIndex("") == -1);
 	Check("FindIndex null", theme.FindIndex(nullptr) == -1);
-	theme.Themes_Count = 0;
+	theme.Themes.Count = 0;
 	Check("FindIndex in an empty list", theme.FindIndex("INTRO") == -1);
 	Check("GetName in an empty list", std::strcmp(theme.GetName(0), "No theme") == 0);
 

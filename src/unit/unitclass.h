@@ -953,6 +953,7 @@ public:
 	bool TerrainPalette = false;     // +0x6D3
 	int unknown_int_6D4 = -1;        // +0x6D4  YRpp's name
 	int DeathFrameCounter = -1;      // +0x6D8
+	EBolt * ElectricBolt = nullptr;  // +0x6DC  the tesla bolt this unit owns
 	bool Deployed = false;           // +0x6E0
 	bool Deploying = false;          // +0x6E1
 	bool Undeploying = false;        // +0x6E2
@@ -960,5 +961,4 @@ public:
 	// YRpp's name: the turret tooltip GetUIName formats (slot 36, a const
 	// slot that writes it).
 	mutable WideChar ToolTipText[0x100] = {}; // +0x6E8
-	EBolt * ElectricBolt = nullptr;  // +0x6DC  the tesla bolt this unit owns
 };

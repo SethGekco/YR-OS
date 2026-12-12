@@ -60,9 +60,9 @@ bool Empty(DynamicVectorClass<T> const & list)
 bool FreshTheme(ThemeClass const & theme)
 {
 	return theme.CurrentTheme == -1 && theme.LastTheme == -1 && theme.QueuedTheme == -1 && theme.Volume == 0xFF
-		&& !theme.IsScoreRepeat && !theme.IsFading && !theme.IsScoreShuffle && theme.Themes_Items == nullptr
-		&& theme.Themes_Capacity == 0 && theme.Themes_Count == 0 && theme.Themes_IsInitialized
-		&& !theme.Themes_IsAllocated && theme.Themes_CapacityIncrement == 10 && theme.Stream == nullptr;
+		&& !theme.IsScoreRepeat && !theme.IsFading && !theme.IsScoreShuffle && theme.Themes.Items == nullptr
+		&& theme.Themes.Capacity == 0 && theme.Themes.Count == 0 && theme.Themes.IsInitialized
+		&& !theme.Themes.IsAllocated && theme.Themes.CapacityIncrement == 10 && theme.Stream == nullptr;
 }
 
 void TestAtStart()
@@ -132,12 +132,12 @@ void TestThemeObject()
 	}
 	ThemeClass * const theme = new (storage) ThemeClass();
 	Check("theme constructor", FreshTheme(*theme));
-	theme->Themes_Items = static_cast<ThemeControl **>(::operator new(4 * sizeof(ThemeControl *)));
-	theme->Themes_Capacity = 4;
-	theme->Themes_IsAllocated = true;
+	theme->Themes.Items = static_cast<ThemeControl **>(::operator new(4 * sizeof(ThemeControl *)));
+	theme->Themes.Capacity = 4;
+	theme->Themes.IsAllocated = true;
 	theme->~ThemeClass();
-	Check("theme destructor: storage freed", theme->Themes_Items == nullptr && !theme->Themes_IsAllocated
-		&& theme->Themes_Capacity == 0);
+	Check("theme destructor: storage freed", theme->Themes.Items == nullptr && !theme->Themes.IsAllocated
+		&& theme->Themes.Capacity == 0);
 }
 
 void TestShadowAdd()

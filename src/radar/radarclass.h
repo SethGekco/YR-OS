@@ -726,14 +726,14 @@ public:
 	int unknown_1204 = 0;                              // +0x1204  the radar gadget's height: 0x6C
 	unsigned unknown_1208 = 0;                         // +0x1208  a packed colour: the counter's text colour
 	RectangleStruct unknown_rect_120C{};               // +0x120C  YRpp's name: the part of the radar picture drawn afresh, on the screen (?)
-	Surface * unknown_1220 = nullptr;                  // +0x1220  the terrain picture (?): the pixels under the objects
-	TrackTable * unknown_1258 = nullptr;               // +0x1258  the tracked objects
 	Surface * unknown_121C = nullptr;                  // +0x121C  the radar's surface (?): asked its width and height
+	Surface * unknown_1220 = nullptr;                  // +0x1220  the terrain picture (?): the pixels under the objects
 	DynamicVectorClass<CellStruct> unknown_cells_1224; // +0x1224  the cells waiting for a redraw (YRpp misnames it unknown_cells_1124)
 	unsigned char * unknown_123C = nullptr;            // +0x123C  the picture's pixels, three bytes each (operator new)
 	int unknown_1240 = 0;                              // +0x1240  width (?) of the radar's rectangle in its own coordinates
 	int unknown_1244 = 0;                              // +0x1244  height (?) of that rectangle
 	RectangleStruct unknown_rect_1248{};               // +0x1248  (YRpp: unknown_1248 .. unknown_1254) the picture pixels the queued cells last drew (DrawQueuedCells)
+	TrackTable * unknown_1258 = nullptr;               // +0x1258  the tracked objects
 	DynamicVectorClass<Pixel> unknown_points_125C;     // +0x125C  the pixels waiting for a redraw
 	unsigned char * unknown_1274 = nullptr;            // +0x1274  one bit per radar pixel: already queued
 	DynamicVectorClass<Point2D> FoundationTypePixels[22]; // +0x1278  YRpp's name: per foundation shape, the radar pixels it covers

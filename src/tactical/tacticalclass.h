@@ -962,12 +962,12 @@ public:
 	int field_D70 = 0;            // +0xD70 YRpp's name
 	Point2D TacticalCoord2{};     // +0xD74  YRpp's name: SetTacticalPosition stores the same point here
 	bool field_D7C = true;        // +0xD7C YRpp's name
+	bool Redrawing = false;       // +0xD7D set while redrawing (MapClass::RedrawSidebar sets it)
 	RectangleStruct ContainingMapCoords{}; // +0xD80  YRpp's name: the corner cell of the view and its size in cells (UpdateViewOrigin)
 	LTRBStruct Band{};            // +0xD90 the selection band's corners
 	int MouseFrameIndex = 0;      // +0xDA0 counts up once each WaypointAnimationSpeed system ticks (Update)
 	CDTimerClass StartTime;       // +0xDA4 YRpp's name: a countdown on SystemTimer's clock
 	int SelectableCount = 0;      // +0xDB0 entries of TacticalSelectables in use
-	bool Redrawing = false;       // +0xD7D set while redrawing (MapClass::RedrawSidebar sets it)
 	Matrix3D Unused_Matrix3D;     // +0xDB4 YRpp's name: made by the constructor, read nowhere
 	Matrix3D IsoTransformMatrix;  // +0xDE4 pixels to leptons
 	int field_E14 = 0;            // +0xE14 YRpp's name

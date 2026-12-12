@@ -263,14 +263,14 @@ void TestPrepare()
 
 	// No themes: line 0 selected.
 	Fresh();
-	int const count = player.Themes_Count;
-	player.Themes_Count = 0;
+	int const count = player.Themes.Count;
+	player.Themes.Count = 0;
 	Send(0x497, 0, 0);
 	std::vector<W23dStage::Call> const empty = W23dStage::Calls('S');
 	Check("prepare: no themes, reset and line 0", Lines.empty() && empty.size() >= 3
 		&& empty[empty.size() - 3].Message == 0x184 && empty[empty.size() - 2].Message == 0x186
 		&& empty[empty.size() - 2].WParam == 0);
-	player.Themes_Count = count;
+	player.Themes.Count = count;
 	W23dStage::Remove();
 
 	// No controls at all: the standard procedure's message only, Prepared
@@ -520,10 +520,10 @@ int main()
 	Theme(5, u"Quiet", 0.0f);
 	Theme(6, u"Backward", -61.0f);
 	ThemeClass & player = ThemeClass::Instance;
-	ThemeControl ** const savedItems = player.Themes_Items;
-	int const savedCount = player.Themes_Count;
-	player.Themes_Items = ThemeItems;
-	player.Themes_Count = 7;
+	ThemeControl ** const savedItems = player.Themes.Items;
+	int const savedCount = player.Themes.Count;
+	player.Themes.Items = ThemeItems;
+	player.Themes.Count = 7;
 	ThemeClass::ScoresPresent = true;
 	ThemeClass::MusicOff = false;
 	static int device = 0;
@@ -538,8 +538,8 @@ int main()
 
 	Audio::Device = nullptr;
 	ThemeClass::ScoresPresent = false;
-	player.Themes_Items = savedItems;
-	player.Themes_Count = savedCount;
+	player.Themes.Items = savedItems;
+	player.Themes.Count = savedCount;
 	SessionClass::Instance.GameMode = 0;
 	return Failures == 0 ? 0 : 1;
 }

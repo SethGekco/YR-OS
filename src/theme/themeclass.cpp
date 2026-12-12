@@ -15,8 +15,8 @@ char const EmptyText[1] = {0};
 // gamemd 0x720940 ThemeClass::GetName(unsigned index) const
 char const * ThemeClass::GetName(unsigned index) const
 {
-	if (index < static_cast<unsigned>(Themes_Count)) {
-		return Themes_Items[index]->ID;
+	if (index < static_cast<unsigned>(Themes.Count)) {
+		return Themes.Items[index]->ID;
 	}
 	return NoThemeText;
 }
@@ -24,8 +24,8 @@ char const * ThemeClass::GetName(unsigned index) const
 // gamemd 0x721270 ThemeClass::GetID(int index) const
 char const * ThemeClass::GetID(int index) const
 {
-	if (index >= 0 && index < Themes_Count) {
-		return Themes_Items[index]->ID;
+	if (index >= 0 && index < Themes.Count) {
+		return Themes.Items[index]->ID;
 	}
 	return NoneText;
 }
@@ -33,8 +33,8 @@ char const * ThemeClass::GetID(int index) const
 // gamemd 0x7209B0 ThemeClass::GetUIName(unsigned index) const
 WideChar const * ThemeClass::GetUIName(unsigned index) const
 {
-	if (index < static_cast<unsigned>(Themes_Count)) {
-		return Themes_Items[index]->UIName;
+	if (index < static_cast<unsigned>(Themes.Count)) {
+		return Themes.Items[index]->UIName;
 	}
 	return nullptr;
 }
@@ -42,9 +42,9 @@ WideChar const * ThemeClass::GetUIName(unsigned index) const
 // gamemd 0x720E50 ThemeClass::GetLength(unsigned index) const
 int ThemeClass::GetLength(unsigned index) const
 {
-	if (index < static_cast<unsigned>(Themes_Count)) {
+	if (index < static_cast<unsigned>(Themes.Count)) {
 		// The float truncated toward zero (the _ftol at 0x7C5F00).
-		return static_cast<int>(Themes_Items[index]->Length);
+		return static_cast<int>(Themes.Items[index]->Length);
 	}
 	return 0;
 }
@@ -53,8 +53,8 @@ int ThemeClass::GetLength(unsigned index) const
 int ThemeClass::FindIndex(char const * id) const
 {
 	if (id != nullptr && id[0] != 0) {
-		for (int i = 0; i < Themes_Count; ++i) {
-			if (Game_stricmp(Themes_Items[i]->ID, id) == 0) {
+		for (int i = 0; i < Themes.Count; ++i) {
+			if (Game_stricmp(Themes.Items[i]->ID, id) == 0) {
 				return i;
 			}
 		}
@@ -75,10 +75,10 @@ bool ThemeClass::IsAvailable(int index) const
 	if (index == -3 || index == -2) {
 		return true;
 	}
-	if (static_cast<unsigned>(Themes_Count) <= static_cast<unsigned>(index)) {
+	if (static_cast<unsigned>(Themes.Count) <= static_cast<unsigned>(index)) {
 		return false;
 	}
-	ThemeControl const * theme = Themes_Items[index];
+	ThemeControl const * theme = Themes.Items[index];
 	if (!theme->Exists) {
 		return false;
 	}
@@ -100,8 +100,8 @@ bool ThemeClass::IsAvailable(int index) const
 // gamemd 0x7211E0 ThemeClass::IsNormal(int)
 bool ThemeClass::IsNormal(int index) const
 {
-	if (index != -3 && index != -2 && static_cast<unsigned>(index) < static_cast<unsigned>(Themes_Count)) {
-		return Themes_Items[index]->Normal;
+	if (index != -3 && index != -2 && static_cast<unsigned>(index) < static_cast<unsigned>(Themes.Count)) {
+		return Themes.Items[index]->Normal;
 	}
 	return false;
 }
@@ -115,13 +115,13 @@ char ThemeClass::FilenameBuffer[260] = {};
 // gamemd 0x720A80 ThemeClass::GetRandomIndex(unsigned int)
 int ThemeClass::GetRandomIndex(int lastTheme)
 {
-	if ((lastTheme >= 0 && !Themes_Items[lastTheme]->Repeat && !IsScoreRepeat) || lastTheme < 0) {
+	if ((lastTheme >= 0 && !Themes.Items[lastTheme]->Repeat && !IsScoreRepeat) || lastTheme < 0) {
 		if (IsScoreShuffle) {
 			int draws = 0;
 			int pick;
 			do {
 				// The global randomizer at 0x886B88, inclusive range.
-				pick = Randomizer::Global.RandomRanged(0, Themes_Count - 1);
+				pick = Randomizer::Global.RandomRanged(0, Themes.Count - 1);
 				++draws;
 				if (draws > 999) {
 					break;
@@ -132,10 +132,10 @@ int ThemeClass::GetRandomIndex(int lastTheme)
 			}
 			return pick;
 		}
-		int left = Themes_Count + 1;
+		int left = Themes.Count + 1;
 		do {
 			++lastTheme;
-			if (Themes_Count <= lastTheme) {
+			if (Themes.Count <= lastTheme) {
 				lastTheme = 0;
 			}
 			if (--left == 0) {
@@ -149,10 +149,10 @@ int ThemeClass::GetRandomIndex(int lastTheme)
 // gamemd 0x720E10 ThemeClass::GetFilename(unsigned int)
 char const * ThemeClass::GetFilename(unsigned index) const
 {
-	if (index < static_cast<unsigned>(Themes_Count)) {
+	if (index < static_cast<unsigned>(Themes.Count)) {
 		// _makepath(buffer, null, null, Sound, ".WAV"): the name, a dot
 		// and the extension; a dot the extension carries is not doubled.
-		std::snprintf(FilenameBuffer, sizeof(FilenameBuffer), "%s.WAV", Themes_Items[index]->Sound);
+		std::snprintf(FilenameBuffer, sizeof(FilenameBuffer), "%s.WAV", Themes.Items[index]->Sound);
 		return FilenameBuffer;
 	}
 	return EmptyText;
@@ -227,26 +227,15 @@ ThemeClass::ThemeClass()
 	IsScoreRepeat = false; // +0x10
 	IsFading = false;     // +0x11
 	IsScoreShuffle = false; // +0x12
-	// The list at +0x14 (its vtable 0x7F568C): no storage, initialized,
-	// not allocated, a growth step of 10, empty.
-	Themes_Items = nullptr;
-	Themes_Capacity = 0;
-	Themes_IsInitialized = true;
-	Themes_IsAllocated = false;
-	Themes_CapacityIncrement = 10;
-	Themes_Count = 0;
+	// The list at +0x14 is the member's own construction: no storage,
+	// initialized, not allocated, a growth step of 10, empty.
 	Stream = nullptr;     // +0x2C
 }
 
 ThemeClass::~ThemeClass()
 {
-	// The exit routine 0x4E7E50 (the vector's vtable 0x7EA584 put back).
-	if (Themes_Items != nullptr && Themes_IsAllocated) {
-		::operator delete(Themes_Items); // 0x7C8B3D
-		Themes_Items = nullptr;
-	}
-	Themes_IsAllocated = false;
-	Themes_Capacity = 0;
+	// The exit routine 0x4E7E50: the list's destructor (its storage freed
+	// when it owns it, the vtable 0x7EA584 put back).
 }
 
 // gamemd 0x4E7E30 ThemeClass::Instance initializer (?)
@@ -262,13 +251,13 @@ void ThemeClass::Scan()
 	if (!ScoresPresent || !Audio::HasDevice() || MusicOff) { // 0xA8EC74; 0x407000; 0xA8ED64
 		return;
 	}
-	for (int i = 0; i < Themes_Count; ++i) { // +0x24
+	for (int i = 0; i < Themes.Count; ++i) { // +0x24
 		// _makepath(buffer, null, null, Sound, ".WAV") into 512 bytes.
 		char name[512];
-		std::snprintf(name, sizeof(name), "%s.WAV", Themes_Items[i]->Sound); // +0x18; theme +0x100
+		std::snprintf(name, sizeof(name), "%s.WAV", Themes.Items[i]->Sound); // +0x18; theme +0x100
 		CCFileClass file(name); // 0x4739F0
-		Themes_Items[i]->Exists = file.Exists(false); // theme +0x28A; 0x473C50
-		if (Themes_Items[i]->Exists) {
+		Themes.Items[i]->Exists = file.Exists(false); // theme +0x28A; 0x473C50
+		if (Themes.Items[i]->Exists) {
 			AudioSampleData sample;
 			sample.Clear(); // 0x4085A0
 			file.Open(FileAccessMode::Read); // 0x473D10
@@ -277,7 +266,7 @@ void ThemeClass::Scan()
 				// The time in milliseconds (64 bits) over 1000, its low
 				// dword as a whole number of seconds.
 				unsigned long long const milliseconds = sample.TimeForBytes(dataSize); // 0x408560
-				Themes_Items[i]->Length = static_cast<float>(static_cast<int>(milliseconds / 1000)); // theme +0x284
+				Themes.Items[i]->Length = static_cast<float>(static_cast<int>(milliseconds / 1000)); // theme +0x284
 			}
 		}
 		// (The file object is destroyed here.)
@@ -419,9 +408,9 @@ int ThemeClass::Play(int index)
 		LastTheme = index;
 		int const cd = Seam::Media_NoCD ? 0 : Seam::Media_CurrentCDNumber(0); // 0x89E3A0; 0x4790A0
 		if (Stream != nullptr && cd >= 0) {
-			if (static_cast<unsigned>(index) < static_cast<unsigned>(Themes_Count)) {
+			if (static_cast<unsigned>(index) < static_cast<unsigned>(Themes.Count)) {
 				// _makepath(FilenameBuffer, null, null, Sound, ".WAV") (0x7C9FF0, 0xB0F1F8).
-				std::snprintf(FilenameBuffer, sizeof(FilenameBuffer), "%s.WAV", Themes_Items[index]->Sound);
+				std::snprintf(FilenameBuffer, sizeof(FilenameBuffer), "%s.WAV", Themes.Items[index]->Sound);
 				Stream->PlayWAV(FilenameBuffer, true); // 0x407B60
 			} else {
 				Stream->PlayWAV(EmptyText, true); // 0x889F64
@@ -442,10 +431,10 @@ int ThemeClass::Play(int index)
 			// FIX ThemeRepeatPastList: the executable reads the Repeat of
 			// a theme past the list (out of bounds); this counts such an
 			// index as not repeating.
-			inList = static_cast<unsigned>(index) < static_cast<unsigned>(Themes_Count);
+			inList = static_cast<unsigned>(index) < static_cast<unsigned>(Themes.Count);
 		}
 		bool const repeat = IsScoreRepeat // +0x10
-			|| (inList && Themes_Items[index]->Repeat); // theme +0x289
+			|| (inList && Themes.Items[index]->Repeat); // theme +0x289
 		if (!repeat) {
 			return CurrentTheme;
 		}
@@ -457,12 +446,12 @@ int ThemeClass::Play(int index)
 // gamemd 0x720770 ThemeClass::Clear() (?)
 void ThemeClass::Clear()
 {
-	while (Themes_Count > 0) {
-		delete Themes_Items[0]; // 0x7C8B3D
+	while (Themes.Count > 0) {
+		delete Themes.Items[0]; // 0x7C8B3D
 		// DynamicVectorClass::RemoveItem(0), inlined.
-		--Themes_Count;
-		for (int i = 0; i < Themes_Count; ++i) {
-			Themes_Items[i] = Themes_Items[i + 1];
+		--Themes.Count;
+		for (int i = 0; i < Themes.Count; ++i) {
+			Themes.Items[i] = Themes.Items[i + 1];
 		}
 	}
 	if (Stream != nullptr) {
@@ -524,9 +513,9 @@ void ThemeClass::Init(CCINIClass & ini)
 		}
 		ThemeControl * theme = nullptr;
 		if (id[0] != 0) {
-			for (int j = 0; j < Themes_Count; ++j) {
-				if (Game_stricmp(Themes_Items[j]->ID, id) == 0) { // 0x7C8D20
-					theme = Themes_Items[j];
+			for (int j = 0; j < Themes.Count; ++j) {
+				if (Game_stricmp(Themes.Items[j]->ID, id) == 0) { // 0x7C8D20
+					theme = Themes.Items[j];
 					break;
 				}
 			}
@@ -546,26 +535,26 @@ void ThemeClass::Init(CCINIClass & ini)
 			// its increment (SetCapacity through the vtable, 0x721300)
 			// when the storage is its own or there is none.
 			bool added = false;
-			if (Themes_Count < Themes_Capacity) {
+			if (Themes.Count < Themes.Capacity) {
 				added = true;
-			} else if ((Themes_IsAllocated || Themes_Capacity == 0) && Themes_CapacityIncrement > 0) {
-				int const capacity = Themes_Capacity + Themes_CapacityIncrement;
+			} else if ((Themes.IsAllocated || Themes.Capacity == 0) && Themes.CapacityIncrement > 0) {
+				int const capacity = Themes.Capacity + Themes.CapacityIncrement;
 				auto ** block = static_cast<ThemeControl **>(::operator new(static_cast<std::size_t>(capacity) * sizeof(ThemeControl *), std::nothrow));
 				if (block != nullptr) {
-					for (int k = 0; k < Themes_Capacity && Themes_Items != nullptr; ++k) {
-						block[k] = Themes_Items[k];
+					for (int k = 0; k < Themes.Capacity && Themes.Items != nullptr; ++k) {
+						block[k] = Themes.Items[k];
 					}
-					if (Themes_IsAllocated && Themes_Items != nullptr) {
-						::operator delete(Themes_Items);
+					if (Themes.IsAllocated && Themes.Items != nullptr) {
+						::operator delete(Themes.Items);
 					}
-					Themes_Items = block;
-					Themes_Capacity = capacity;
-					Themes_IsAllocated = true;
+					Themes.Items = block;
+					Themes.Capacity = capacity;
+					Themes.IsAllocated = true;
 					added = true;
 				}
 			}
 			if (added) {
-				Themes_Items[Themes_Count++] = theme;
+				Themes.Items[Themes.Count++] = theme;
 			} else {
 				// The theme is read and leaked.
 				theme->ReadINI(ini);

@@ -451,7 +451,7 @@ std::intptr_t SoundControlsDialog::Procedure(void * dialog, unsigned message, st
 				// among the available ones from 1, its UIName and its
 				// length in minutes and seconds (signed divisions by 60).
 				// The number goes up even when the list refuses the line.
-				for (int index = 0; index < theme.Themes_Count; ++index) {
+				for (int index = 0; index < theme.Themes.Count; ++index) {
 					if (!theme.IsAvailable(index)) { // 0x721140
 						continue;
 					}

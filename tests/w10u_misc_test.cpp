@@ -616,8 +616,8 @@ void TestTheme()
 		missing.Exists = true;
 		ThemeControl * themes[2] = {&there, &missing};
 		ThemeClass list{};
-		list.Themes_Items = themes;
-		list.Themes_Count = 2;
+		list.Themes.Items = themes;
+		list.Themes.Count = 2;
 		ThemeClass::MusicOff = true;
 		list.Scan();
 		Check("scan: nothing while the music is off", !there.Exists && missing.Exists && there.Length == 99.0f);

@@ -862,15 +862,15 @@ struct AudioDeviceDriverTag
 {
 	char const * Name = nullptr; // +0x00 (?) "Direct Sound Driver V2.0" (0x8166BC) for DirectSound's
 	unsigned unknown_04 = 0;     // +0x04
-	unsigned Tag = 0;            // +0x10 (?) 'AUDm' (the bytes "AUDm") for DirectSound's
 	unsigned Flags = 0; // +0x08 (?) bit 1 (2): Audio::OpenDriver sets Audio::unknown_87DE28
 	unsigned State = 0; // +0x0C (?) bit 0 while a node holds it open
+	unsigned Tag = 0;            // +0x10 (?) 'AUDm' (the bytes "AUDm") for DirectSound's
 	int (*Open)(AudioDriverNodeTag * node) = nullptr;       // +0x14 0 when it opened
 	void (*Close)(AudioDriverNodeTag * node) = nullptr;     // +0x18
-	void (*StopDevice)(AudioDeviceTag * device) = nullptr;  // +0x20
 	// (?) The device started (in ECX): 0 when it was (DirectSound:
 	// StartDevice 0x40A090). The device's creation (0x402C70) calls it.
 	int (*StartDevice)(AudioDeviceTag * device) = nullptr;  // +0x1C
+	void (*StopDevice)(AudioDeviceTag * device) = nullptr;  // +0x20
 	// (?) The channel driver a device made on it gives its channels
 	// (DirectSound's table at 0x816328).
 	AudioDriverTag * ChannelDriver = nullptr;               // +0x24
@@ -1046,6 +1046,9 @@ struct AudioDeviceTag : AudioListNode // +0x00  its place in Audio::Devices
 	int unknown_F4 = 0;                    // +0xF4  (?) the most channels (AddNewChannel); 100 once DirectSoundDriver::StartDevice ran
 	AudioListNode Channels;                // +0xF8  a ring head
 	int unknown_104 = 0;                   // +0x104 (?) busy: counted up while the ring changes; while set the sound thread only sleeps (5 ms a round)
+	// (?) The routine that mixes the device's channels (MixChannels,
+	// 0x402F60; the device's creation 0x402C70 puts it here).
+	int (*Mix)(AudioDeviceTag * device) = nullptr; // +0x10C
 	// (?) The timing of the mix routine's rounds (Create: 0x21 ticks a
 	// round, threshold and peak limit 0xA5; MixChannels skips a call that
 	// comes before Expected ticks have passed).
@@ -1053,15 +1056,12 @@ struct AudioDeviceTag : AudioListNode // +0x00  its place in Audio::Devices
 	// (?) The timing of the sound thread's rounds (StartDevice: 0x21 ticks
 	// a round, threshold 0x420, peak limit 0xC60).
 	SessionIpb::ThreadTimingType Timing;   // +0x170
-	int unknown_1D8 = 0;                   // +0x1D8 (?) StartDevice: 4
-	int unknown_1DC = 0;                   // +0x1DC (?) StartDevice: 8
-	int unknown_1E0 = 0;                   // +0x1E0 (?) StartDevice: 0
-	// (?) The routine that mixes the device's channels (MixChannels,
-	// 0x402F60; the device's creation 0x402C70 puts it here).
-	int (*Mix)(AudioDeviceTag * device) = nullptr; // +0x10C
 	// (?) The channel driver every new channel gets (the DirectSound
 	// one's table is at 0x816328).
 	AudioDriverTag * ChannelDriver = nullptr;       // +0x1D0
+	int unknown_1D8 = 0;                   // +0x1D8 (?) StartDevice: 4
+	int unknown_1DC = 0;                   // +0x1DC (?) StartDevice: 8
+	int unknown_1E0 = 0;                   // +0x1E0 (?) StartDevice: 0
 };
 
 // The sound system as a whole (YRpp's Audio.h has a class Audio of static

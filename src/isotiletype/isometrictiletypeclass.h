@@ -311,6 +311,16 @@ public:
 	// by behavior; the building types' ToTile= goes through it.
 	static int FindIndex(char const * name);
 
+	// The tile's index in Array (YRpp's name; the constructor's first
+	// argument).
+	int ArrayIndex = -1; // +0x294
+
+	// YRpp's names (unk_ for the words it does not name); converted code
+	// only saves them and counts them in the CRC.
+	int MarbleMadnessTile = 0;    // +0x298
+
+	int NonMarbleMadnessTile = 0; // +0x29C
+	int unknown_2A0 = 0;          // +0x2A0
 	// (?) For each cell of the tile file, in the file's order, a block of
 	// 26 pixel values: the cell's two colours in 13 steps of brightness,
 	// from the colours themselves to 1.4 times them (first colour, second
@@ -319,27 +329,12 @@ public:
 	// GeneratePreviewImage through CellClass 0x47BDB0 and GetCellColors).
 	// YRpp unk_2A4 (a vector of Color16Struct pointers). Named by behavior.
 	DynamicVectorClass<unsigned short *> CellColors; // +0x2A4
-
-	// The tile's index in Array (YRpp's name; the constructor's first
-	// argument).
-	int ArrayIndex = -1; // +0x294
-
-	// YRpp's names (unk_ for the words it does not name); converted code
-	// only saves them and counts them in the CRC.
-	int MarbleMadnessTile = 0;    // +0x298
-	int NonMarbleMadnessTile = 0; // +0x29C
-	int unknown_2A0 = 0;          // +0x2A0
+	// (?) The next tile of a chain of look-alikes that starts at this tile
+	// (YRpp unk_2BC), and how many tiles the chain has (YRpp unk_2F0,
+	// "default 1"). Named by behavior: GetVariant walks the chain.
+	IsometricTileTypeClass * NextVariant = nullptr; // +0x2BC
 	int ToSnowTheater = 0;        // +0x2C0
 	int ToTemperateTheater = 0;   // +0x2C4
-	int unknown_2DC = 0;          // +0x2DC
-	bool AllowToPlace = false;    // +0x2E2 YRpp: "default true"
-	bool RequiredByRMG = false;   // +0x2E3
-	int unknown_2EC = 0;          // +0x2EC
-	// (?) How many cells of the map show this tile (YRpp unk_308):
-	// LoadMapTiles counts them and frees the files of tiles no cell
-	// shows; ClearUseCounts empties the counts.
-	int unknown_308 = 0;          // +0x308
-
 	// The animation that plays on the tile (the tile set's Tile%02dAnim
 	// keys; YRpp's names): the animation type's index in
 	// AnimTypeClass::Array (-1 for none), its offset on the screen in
@@ -350,25 +345,25 @@ public:
 	int TileAttachesTo = -1; // +0x2D4
 	int TileZAdjust = 0;     // +0x2D8
 
-	// (?) The next tile of a chain of look-alikes that starts at this tile
-	// (YRpp unk_2BC), and how many tiles the chain has (YRpp unk_2F0,
-	// "default 1"). Named by behavior: GetVariant walks the chain.
-	IsometricTileTypeClass * NextVariant = nullptr; // +0x2BC
-	int VariantCount = 0;                           // +0x2F0
-
+	int unknown_2DC = 0;          // +0x2DC
 	// Whether the tile may be replaced by another (the tile set's Morphable
 	// key): a building that turns into a tile (ToTile) goes only on such.
 	bool Morphable = false; // +0x2E0
-
 	// Whether the tile darkens what flies over the cells behind it (the
 	// tile set's ShadowCaster key; YRpp's name).
 	bool ShadowCaster = false; // +0x2E1
+	bool AllowToPlace = false;    // +0x2E2 YRpp: "default true"
 
+	bool RequiredByRMG = false;   // +0x2E3
 	// (?) The low byte of the tile file's two cell counts, as the loader
 	// last read them (YRpp unk_2E4, unk_2E8). Named by behavior.
 	int CellsAcross = 0; // +0x2E4
+
 	int CellsDown = 0;   // +0x2E8
 
+	int unknown_2EC = 0;          // +0x2EC
+
+	int VariantCount = 0;                           // +0x2F0
 	// (?) Whether the tile file is read when it is first asked for (YRpp
 	// unk_2F4, "like always true"; the constructor clears it). Named by
 	// behavior, after BuildingTypeClass's field of the same use.
@@ -387,6 +382,11 @@ public:
 	// key). YRpp's name; its layout puts the field at +0x304, the
 	// executable reads +0x306 (CellClass::CanTiberiumGerminate).
 	bool AllowTiberium = false; // +0x306
+
+	// (?) How many cells of the map show this tile (YRpp unk_308):
+	// LoadMapTiles counts them and frees the files of tiles no cell
+	// shows; ClearUseCounts empties the counts.
+	int unknown_308 = 0;          // +0x308
 
 	// Slot 39 (+0x9C): the tile file, Image (+0xA4). Without one, a type
 	// that loads on demand reads its file first (LoadTileFile). The

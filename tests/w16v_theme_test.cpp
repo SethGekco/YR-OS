@@ -196,8 +196,8 @@ void TestPlay()
 	stream.Channel = &channel;
 
 	ThemeClass theme{};
-	theme.Themes_Items = items;
-	theme.Themes_Count = 2;
+	theme.Themes.Items = items;
+	theme.Themes.Count = 2;
 	theme.Volume = 0xFF;
 	theme.CurrentTheme = 7;
 	theme.LastTheme = 7;
@@ -310,8 +310,8 @@ void TestAI()
 	std::strcpy(only.Sound, "W16VAI");
 	ThemeControl * items[1] = {&only};
 	ThemeClass theme{};
-	theme.Themes_Items = items;
-	theme.Themes_Count = 1;
+	theme.Themes.Items = items;
+	theme.Themes.Count = 1;
 	theme.Volume = 0;
 	theme.QueuedTheme = 0;
 	theme.CurrentTheme = -1;
@@ -424,10 +424,10 @@ void TestClearAndWait()
 	storage[1] = new ThemeControl{};
 	storage[2] = new ThemeControl{};
 	ThemeClass theme{};
-	theme.Themes_Items = storage;
-	theme.Themes_Count = 3;
+	theme.Themes.Items = storage;
+	theme.Themes.Count = 3;
 	theme.Clear();
-	Check("clear: the list is empty, its storage kept", theme.Themes_Count == 0 && theme.Themes_Items == storage);
+	Check("clear: the list is empty, its storage kept", theme.Themes.Count == 0 && theme.Themes.Items == storage);
 	delete[] storage;
 
 	AudioStream * const owned = new AudioStream;
@@ -459,12 +459,12 @@ void TestINI()
 	Audio::Device = nullptr;
 	ThemeClass theme{};
 	theme.Init(ini);
-	Check("init: two themes (the third entry names the first)", theme.Themes_Count == 2);
-	Check("init: the list grew by its increment", theme.Themes_Capacity == 10 && theme.Themes_IsAllocated);
+	Check("init: two themes (the third entry names the first)", theme.Themes.Count == 2);
+	Check("init: the list grew by its increment", theme.Themes.Capacity == 10 && theme.Themes.IsAllocated);
 	Check("init: no stream without a device", theme.Stream == nullptr);
-	if (theme.Themes_Count == 2) {
-		ThemeControl const & a = *theme.Themes_Items[0];
-		ThemeControl const & b = *theme.Themes_Items[1];
+	if (theme.Themes.Count == 2) {
+		ThemeControl const & a = *theme.Themes.Items[0];
+		ThemeControl const & b = *theme.Themes.Items[1];
 		Check("init: the IDs", std::strcmp(a.ID, "W16VA") == 0 && std::strcmp(b.ID, "w16vb") == 0);
 		Check("read: Sound without its $ and #", std::strcmp(a.Sound, "W16VSND") == 0);
 		Check("read: Scenario, Normal, Repeat, Side", a.Scenario == 4 && !a.Normal && a.Repeat && a.Side == -1);
@@ -472,8 +472,8 @@ void TestINI()
 			&& b.Scenario == 0 && b.UIName[0] == 0 && !b.Exists);
 	}
 	// ReadINI answers whether the section is there.
-	Check("read: the section is there", theme.Themes_Items[0]->ReadINI(ini));
-	Check("read: no section", !theme.Themes_Items[1]->ReadINI(ini));
+	Check("read: the section is there", theme.Themes.Items[0]->ReadINI(ini));
+	Check("read: no section", !theme.Themes.Items[1]->ReadINI(ini));
 
 	// A full list that may not grow (storage not its own): the new theme
 	// is not taken.
@@ -481,11 +481,11 @@ void TestINI()
 	ThemeControl kept{};
 	std::strcpy(kept.ID, "OTHER");
 	ThemeControl * one[1] = {&kept};
-	full.Themes_Items = one;
-	full.Themes_Count = 1;
-	full.Themes_Capacity = 1;
+	full.Themes.Items = one;
+	full.Themes.Count = 1;
+	full.Themes.Capacity = 1;
 	full.Init(ini);
-	Check("init: a full list keeps its themes", full.Themes_Count == 1 && full.Themes_Items == one);
+	Check("init: a full list keeps its themes", full.Themes.Count == 1 && full.Themes.Items == one);
 
 	// Clear empties the list and keeps its storage; the destructor (the
 	// exit routine's work) frees it.

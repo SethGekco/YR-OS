@@ -34,8 +34,8 @@ int main()
 	controls[1].Side = -1;
 	ThemeControl * items[2] = {&controls[0], &controls[1]};
 	ThemeClass theme{};
-	theme.Themes_Items = items;
-	theme.Themes_Count = 2;
+	theme.Themes.Items = items;
+	theme.Themes.Count = 2;
 	static ScenarioClass scenario;
 	ScenarioClass::Instance = &scenario;
 	SessionClass::Instance.GameMode = static_cast<int>(GameMode::Skirmish);
@@ -79,7 +79,7 @@ int main()
 	// IsNormal.
 	Check("IsNormal", theme.IsNormal(0) && !theme.IsNormal(1));
 	Check("IsNormal out of range", !theme.IsNormal(-1) && !theme.IsNormal(2) && !theme.IsNormal(-2) && !theme.IsNormal(-3));
-	theme.Themes_Count = 0;
+	theme.Themes.Count = 0;
 	Check("IsNormal of an empty list", !theme.IsNormal(0));
 	Check("IsAvailable of an empty list", !theme.IsAvailable(0) && theme.IsAvailable(-2));
 

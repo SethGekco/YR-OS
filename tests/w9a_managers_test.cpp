@@ -321,8 +321,8 @@ void TestInit()
 	weapon.Warhead = &warhead;
 	weapon.Damage = 3;
 	static UnitTypeClass type;
-	type.TurretAnimData = TurretControl{11, 12, 13, 14};
-	type.BarrelAnimData = TurretControl{21, 22, 23, 24};
+	type.TurretAnimData = TurretControl{11, 12, 13, 14, false};
+	type.BarrelAnimData = TurretControl{21, 22, 23, 24, false};
 
 	// The turret numbers by weapon.
 	for (int i = 0; i < 18; ++i) {

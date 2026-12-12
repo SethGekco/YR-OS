@@ -474,8 +474,8 @@ struct Music
 		Audio::Device = reinterpret_cast<AudioDeviceTag *>(&Storage);
 		std::strcpy(Intro.ID, "INTRO");
 		std::strcpy(Other.ID, "GRINDER");
-		ThemeClass::Instance.Themes_Items = Items;
-		ThemeClass::Instance.Themes_Count = 2;
+		ThemeClass::Instance.Themes.Items = Items;
+		ThemeClass::Instance.Themes.Count = 2;
 		ThemeClass::Instance.Stream = nullptr;
 		ThemeClass::Instance.IsFading = false;
 	}

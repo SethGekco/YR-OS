@@ -269,9 +269,16 @@ public:
 	unsigned SpecialFlags = 0;            // +0x00
 	char NextScenario[0x104] = {};        // +0x04   YRpp's name; the constructor empties it
 	char AltNextScenario[0x104] = {};     // +0x108  YRpp's name; the constructor empties it
+	int HomeCell = 0;                    // +0x20C  YRpp: "CellStruct?"
+	int AltHomeCell = 0;                  // +0x210
 	int UniqueID = 0;                     // +0x214  YRpp: "defaults to 1,000,000" (Set_Defaults, run by the constructor); the last number NextUniqueID gave out
 	Randomizer Random{0u};                // +0x218  the scenario's generator (trigger delays, ...), seeded with 0 by the constructor
 	int Difficulty1 = 0;                  // +0x60C  YRpp's name: the difficulty the triggers are filtered by (0 easy, 1 normal, 2 hard)
+	int Difficulty2 = 0;                  // +0x610  YRpp: 2 - Difficulty1
+	CDTimerClass ElapsedTimer;            // +0x614  on the SystemTimer clock: StartTime -1 while stopped, TimeLeft the ticks gathered so far
+	CDTimerClass PauseTimer;              // +0x620  on the SystemTimer clock
+	int PauseCount = 0;                   // +0x62C  YRpp unknown_62C: pauses outstanding (PauseFor / EndPause)
+	bool IsGamePaused = false;            // +0x630
 	CellStruct Waypoints[WaypointCount];  // +0x632
 	// The map's [Header] (ReadStartPoints): the playable rectangle and the
 	// multiplayer starting points.
@@ -286,15 +293,6 @@ public:
 	// YRpp's name: the map's houses are played in teams (multiplayer
 	// alliances are then left alone, HouseClass::AllyAIHouses).
 	bool TeamsPresent = false;            // +0x11E0
-	int NumCoopHumanStartSpots = 0;       // +0x11E4  YRpp's name
-	CDTimerClass MissionTimer;            // +0x11E8  the countdown shown on screen (StartTime +0x11E8, TimeLeft +0x11F0)
-	WideChar const * MissionTimerTextCSF = nullptr; // +0x11F4  the timer's caption as shown (the string table's value)
-	char MissionTimerText[0x20] = {};     // +0x11F8  the caption's label
-	// YRpp's name: the countdown of the ambient light's steps toward
-	// AmbientTarget (the screen effects restart it with one frame left).
-	CDTimerClass AmbientTimer;            // +0x1248
-	int TechLevel = 0;                    // +0x1254  the campaign mission's number, which themes are gated by
-	int Theater = 0;                      // +0x1258  YRpp TheaterType: 0 temperate, 1 snow, 2 urban, 3 desert, 4 new urban, 5 lunar
 	// (?) Waypoint helpers, named by behavior: the map's cell at waypoint
 	// `index`; waypoint `index` set to `cell`; every waypoint set to
 	// UndefinedWaypointCell. The index is not checked.
@@ -864,12 +862,44 @@ public:
 	// (Game::Load_All) after a campaign game loads.
 	static bool WasGameSaved; // 0xABCE08
 
-	CDTimerClass ElapsedTimer;            // +0x614  on the SystemTimer clock: StartTime -1 while stopped, TimeLeft the ticks gathered so far
-	CDTimerClass PauseTimer;              // +0x620  on the SystemTimer clock
-	int PauseCount = 0;                   // +0x62C  YRpp unknown_62C: pauses outstanding (PauseFor / EndPause)
-	bool IsGamePaused = false;            // +0x630
-	bool UserInputLocked = false;         // +0x35A2
+	int NumCoopHumanStartSpots = 0;       // +0x11E4  YRpp's name
+	CDTimerClass MissionTimer;            // +0x11E8  the countdown shown on screen (StartTime +0x11E8, TimeLeft +0x11F0)
+	WideChar const * MissionTimerTextCSF = nullptr; // +0x11F4  the timer's caption as shown (the string table's value)
+	char MissionTimerText[0x20] = {};     // +0x11F8  the caption's label
+	CDTimerClass ShroudRegrowTimer;       // +0x1218
+	CDTimerClass FogTimer;                // +0x1224
+	CDTimerClass IceTimer;                // +0x1230
+	CDTimerClass unknown_timer_123c;      // +0x123C
+	// YRpp's name: the countdown of the ambient light's steps toward
+	// AmbientTarget (the screen effects restart it with one frame left).
+	CDTimerClass AmbientTimer;            // +0x1248
+	int TechLevel = 0;                    // +0x1254  the campaign mission's number, which themes are gated by
+	int Theater = 0;                      // +0x1258  YRpp TheaterType: 0 temperate, 1 snow, 2 urban, 3 desert, 4 new urban, 5 lunar
 	char FileName[0x104] = {};            // +0x125C
+	WideChar Name[0x2D] = {};             // +0x1360  the scenario's shown name
+	char UIName[0x20] = {};               // +0x13BA  YRpp's name: the name's string table label
+	WideChar UINameLoaded[0x2D] = {};     // +0x13DA  YRpp's name: UIName looked up in the string table (the constructor 0x6832C0 empties it)
+	// The mission's movies: YRpp's Intro, Brief, Win, Lose, Action,
+	// PostScore and PreMapSelect, typed const char * there; -1 (none) after
+	// Set_Defaults, so kept as words here. Suffixed to stay clear of the
+	// Action type.
+	int IntroMovie = 0;                   // +0x1434
+	int BriefMovie = 0;                   // +0x1438
+	int WinMovie = 0;                     // +0x143C
+	int LoseMovie = 0;                    // +0x1440
+	int ActionMovie = 0;                  // +0x1444
+	int PostScoreMovie = 0;               // +0x1448
+	int PreMapSelectMovie = 0;            // +0x144C
+	WideChar Briefing[0x400] = {};        // +0x1450  YRpp's name: the briefing text
+	char BriefingCSF[0x20] = {};          // +0x1C50  YRpp's name: the briefing's string table label
+	int ThemeIndex = 0;                   // +0x1C70
+	int HumanPlayerHouseTypeIndex = 0;    // +0x1C74
+	// The campaign's carry-over of money (YRpp's names): the share of the
+	// last mission's money the next one starts with, and its cap (-1 for
+	// none).
+	double CarryOverMoney = 0.0;          // +0x1C78
+	int CarryOverCap = 0;                 // +0x1C80
+	int Percent = 0;                      // +0x1C84
 	ScenarioVariable GlobalVariables[GlobalVariableCount];  // +0x1C88
 	ScenarioVariable LocalVariables[LocalVariableCount];    // +0x248A
 	// YRpp's names: four views of the map (Center_Views sets all four to
@@ -878,39 +908,12 @@ public:
 	CellStruct View2{};                   // +0x3492
 	CellStruct View3{};                   // +0x3496
 	CellStruct View4{};                   // +0x349A
+	int unknown_34A0 = 0;                 // +0x34A0
+	bool FreeRadar = false;               // +0x34A4
 	bool TrainCrate = false;              // +0x34A5
 	bool TiberiumGrowthEnabled = false;   // +0x34A6
 	bool VeinGrowthEnabled = false;       // +0x34A7
 	bool IceGrowthEnabled = false;        // +0x34A8
-	bool VariablesChanged = false;        // +0x34AA  a global or local variable was changed
-	bool TimerInherit = false;            // +0x34AD  YRpp's name: the mission timer carries over to the next mission (EvadeClass::Do)
-	bool TruckCrate = false;              // +0x34B1  YRpp's name: a destroyed CarriesCrate vehicle (not a train) leaves a crate
-	bool IgnoreGlobalAITriggers = false;  // +0x34B4  YRpp's name: [Basic] IgnoreGlobalAITriggers (read at 0x689E90)
-	int PlayerSideIndex = 0;              // +0x34B8  YRpp's name: the player's side (0 Allied, 1 Soviet, 2 Yuri); picks sidebar layout and message colour
-	bool PickedUpAnyCrate = false;        // +0x34BE  YRpp's name: set by a crate whose overlay type has CrateTrigger
-	int CampaignIndex = 0;                // +0x34CC  YRpp's name: the campaign being played (SaveGame writes it)
-	// YRpp's names.
-	TypeList<TechnoTypeClass *> AllowableUnits; // +0x34D4
-	TypeList<int> AllowableUnitMaximums;        // +0x34F0
-	TypeList<int> DropshipUnitCounts;           // +0x350C
-	// The campaign's carry-over of money (YRpp's names): the share of the
-	// last mission's money the next one starts with, and its cap (-1 for
-	// none).
-	double CarryOverMoney = 0.0;          // +0x1C78
-	int CarryOverCap = 0;                 // +0x1C80
-	short Stage = 0;                      // +0x35A0  YRpp's name
-	int AmbientOriginal = 0;              // +0x3528  the map's ambient light; map action SetAmbientLevel changes it
-	int AmbientCurrent = 0;               // +0x352C  the ambient light right now
-	int AmbientTarget = 0;                // +0x3530  the level the current ambient light moves toward
-	LightingStruct NormalLighting;        // +0x3534
-	int IonAmbient = 0;                   // +0x3548  the ambient light during a lightning storm
-	LightingStruct IonLighting;           // +0x354C
-	int NukeAmbient = 0;                  // +0x3560  during a nuke flash
-	LightingStruct NukeLighting;          // +0x3564
-	int NukeAmbientChangeRate = 0;        // +0x3578
-	int DominatorAmbient = 0;             // +0x357C  during a psychic dominator
-	LightingStruct DominatorLighting;     // +0x3580
-	int DominatorAmbientChangeRate = 0;   // +0x3594
 
 	// (?) The scenario's fields set back to their defaults before a map is
 	// read (callers: the constructor 0x6832C0, Clear_Scenario 0x6851F0 and
@@ -961,51 +964,48 @@ public:
 	// Named by behavior.
 	void Compute_CRC(CRCEngine & crc) const;
 
-	int HomeCell = 0;                    // +0x20C  YRpp: "CellStruct?"
-	int AltHomeCell = 0;                  // +0x210
-	int Difficulty2 = 0;                  // +0x610  YRpp: 2 - Difficulty1
-	CDTimerClass ShroudRegrowTimer;       // +0x1218
-	CDTimerClass FogTimer;                // +0x1224
-	CDTimerClass IceTimer;                // +0x1230
-	CDTimerClass unknown_timer_123c;      // +0x123C
-	WideChar Name[0x2D] = {};             // +0x1360  the scenario's shown name
-	char UIName[0x20] = {};               // +0x13BA  YRpp's name: the name's string table label
-	WideChar UINameLoaded[0x2D] = {};     // +0x13DA  YRpp's name: UIName looked up in the string table (the constructor 0x6832C0 empties it)
-	// The mission's movies: YRpp's Intro, Brief, Win, Lose, Action,
-	// PostScore and PreMapSelect, typed const char * there; -1 (none) after
-	// Set_Defaults, so kept as words here. Suffixed to stay clear of the
-	// Action type.
-	int IntroMovie = 0;                   // +0x1434
-	int BriefMovie = 0;                   // +0x1438
-	int WinMovie = 0;                     // +0x143C
-	int LoseMovie = 0;                    // +0x1440
-	int ActionMovie = 0;                  // +0x1444
-	int PostScoreMovie = 0;               // +0x1448
-	int PreMapSelectMovie = 0;            // +0x144C
-	WideChar Briefing[0x400] = {};        // +0x1450  YRpp's name: the briefing text
-	char BriefingCSF[0x20] = {};          // +0x1C50  YRpp's name: the briefing's string table label
-	int ThemeIndex = 0;                   // +0x1C70
-	int HumanPlayerHouseTypeIndex = 0;    // +0x1C74
-	int Percent = 0;                      // +0x1C84
-	int unknown_34A0 = 0;                 // +0x34A0
-	bool FreeRadar = false;               // +0x34A4
 	bool BridgeDestroyed = false;         // +0x34A9  YRpp: an RA1 leftover
+	bool VariablesChanged = false;        // +0x34AA  a global or local variable was changed
 	bool AmbientChanged = false;          // +0x34AB
 	bool EndOfGame = false;               // +0x34AC
+	bool TimerInherit = false;            // +0x34AD  YRpp's name: the mission timer carries over to the next mission (EvadeClass::Do)
 	bool SkipScore = false;               // +0x34AE
 	bool OneTimeOnly = false;             // +0x34AF
 	bool SkipMapSelect = false;           // +0x34B0
+	bool TruckCrate = false;              // +0x34B1  YRpp's name: a destroyed CarriesCrate vehicle (not a train) leaves a crate
 	bool FillSilos = false;               // +0x34B2
 	bool TiberiumDeathToVisceroid = false; // +0x34B3
+	bool IgnoreGlobalAITriggers = false;  // +0x34B4  YRpp's name: [Basic] IgnoreGlobalAITriggers (read at 0x689E90)
+	int PlayerSideIndex = 0;              // +0x34B8  YRpp's name: the player's side (0 Allied, 1 Soviet, 2 Yuri); picks sidebar layout and message colour
 	bool MultiplayerOnly = false;         // +0x34BC
 	bool IsRandom = false;                // +0x34BD  YRpp's name: a generated (random) map; the constructor clears it, Set_Defaults leaves it
+	bool PickedUpAnyCrate = false;        // +0x34BE  YRpp's name: set by a crate whose overlay type has CrateTrigger
+	CDTimerClass unknown_timer_34C0;      // +0x34C0
+	int CampaignIndex = 0;                // +0x34CC  YRpp's name: the campaign being played (SaveGame writes it)
+	int StartingDropships = 0;            // +0x34D0
+	// YRpp's names.
+	TypeList<TechnoTypeClass *> AllowableUnits; // +0x34D4
+	TypeList<int> AllowableUnitMaximums;        // +0x34F0
+	TypeList<int> DropshipUnitCounts;           // +0x350C
+	int AmbientOriginal = 0;              // +0x3528  the map's ambient light; map action SetAmbientLevel changes it
+	int AmbientCurrent = 0;               // +0x352C  the ambient light right now
+	int AmbientTarget = 0;                // +0x3530  the level the current ambient light moves toward
+	LightingStruct NormalLighting;        // +0x3534
+	int IonAmbient = 0;                   // +0x3548  the ambient light during a lightning storm
+	LightingStruct IonLighting;           // +0x354C
+	int NukeAmbient = 0;                  // +0x3560  during a nuke flash
+	LightingStruct NukeLighting;          // +0x3564
+	int NukeAmbientChangeRate = 0;        // +0x3578
+	int DominatorAmbient = 0;             // +0x357C  during a psychic dominator
+	LightingStruct DominatorLighting;     // +0x3580
+	int DominatorAmbientChangeRate = 0;   // +0x3594
 	// YRpp unknown_3598 (a DWORD): its low byte is set while a modem
 	// game's loading screen is up (Game::CallBack's modem part reads it,
 	// game/game.cpp); the constructor clears that byte only.
 	int unknown_3598 = 0;                 // +0x3598
-	CDTimerClass unknown_timer_34C0;      // +0x34C0
-	int StartingDropships = 0;            // +0x34D0
 	int InitTime = 0;                     // +0x359C
+	short Stage = 0;                      // +0x35A0  YRpp's name
+	bool UserInputLocked = false;         // +0x35A2
 	int ParTimeEasy = 0;                  // +0x35A4
 	int ParTimeMedium = 0;                // +0x35A8
 	int ParTimeDifficult = 0;             // +0x35AC

@@ -143,8 +143,8 @@ public:
 	bool Sparky = false;       // +0x14A YRpp's name: a hit on a building throws sparks (BuildingClass::ReceiveDamage)
 	bool Sonic = false;        // +0x14B
 	bool Fire = false;         // +0x14C
-	bool Rocker = false;       // +0x14E the blast rocks the vehicles around it
 	bool Conventional = false; // +0x14D
+	bool Rocker = false;       // +0x14E the blast rocks the vehicles around it
 	bool DirectRocker = false; // +0x14F
 	bool Bright = false;       // +0x150 the blast lights the ground up
 	bool CLDisableRed = false;   // +0x151
