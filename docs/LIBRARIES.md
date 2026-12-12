@@ -1,6 +1,6 @@
 # Community libraries
 
-Status: started 12-12 (Alpha 1, RockPatch 1.00 to 1.04c: selection and the first tag); version survey done for all six families and Phobos (12-06). The owner's idea: mods made for the
+Status: Alpha 1 (RockPatch 1.00 to 1.04c) built 12-12, every change its help documents (the 1.03 palettes, undocumented, stay open; the black-box questions are in its table); version survey done for all six families and Phobos (12-06). The owner's idea: mods made for the
 community's extensions (the DLLs loaded into gamemd through Syringe) run on
 OpenYR through our own libraries, which read the same INI language and
 behave as those extensions did. None of the extensions' code is in them.
