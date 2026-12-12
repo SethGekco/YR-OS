@@ -572,7 +572,7 @@ bool OPENYR_SYSTEM_CALL RocketLocomotionClass::Process()
 }
 
 // gamemd 0x6633D0 RocketLocomotionClass::GetClassID(CLSID *)
-long OPENYR_SYSTEM_CALL RocketLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL RocketLocomotionClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER

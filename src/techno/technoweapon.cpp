@@ -308,7 +308,7 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 		if (IsFoot(this)) {
 			// A missing locomotor is _com_issue_error(E_POINTER) (0x7DC720)
 			// in the original; here it counts as not moving.
-			LocomotionClass * const locomotor = static_cast<FootClass *>(this)->Locomotor; // +0x674
+			ILocomotion * const locomotor = static_cast<FootClass *>(this)->Locomotor; // +0x674
 			if (locomotor != nullptr && locomotor->Is_Moving() && !GetTechnoType()->JumpJet) { // +0xD94
 				bullet->unknown_B4 = true; // +0xB4
 			}

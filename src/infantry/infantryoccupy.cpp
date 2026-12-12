@@ -309,7 +309,7 @@ int InfantryClass::IsCellOccupied(CellClass * destination, FacingType facing, in
 			// FIX InfantryNullLocomotor, such a unit counts as standing and
 			// as not jumping tracks.
 			FootClass const * const unit = static_cast<FootClass const *>(object);
-			LocomotionClass * const locomotor = unit->Locomotor;
+			ILocomotion * const locomotor = unit->Locomotor;
 			bool const held = !Fixes::Enabled || locomotor != nullptr;
 			bool const moving = held && locomotor->Is_Moving(); // ILocomotion slot 4
 			if (!moving && unit->Destination == nullptr) { // +0x5A4
@@ -329,7 +329,7 @@ int InfantryClass::IsCellOccupied(CellClass * destination, FacingType facing, in
 		case AbstractType::Infantry: {
 			// As for a unit (FIX InfantryNullLocomotor: no locomotor is
 			// standing).
-			LocomotionClass * const locomotor = static_cast<FootClass const *>(object)->Locomotor;
+			ILocomotion * const locomotor = static_cast<FootClass const *>(object)->Locomotor;
 			if ((Fixes::Enabled && locomotor == nullptr) || !locomotor->Is_Moving()) {
 				++standing;
 			}

@@ -1864,10 +1864,10 @@ PathFinderData * AStarClass::FindPath(CellStruct * start, CellStruct * end, Foot
 		// The locomotor's class id through IPersist, thrown away. The
 		// executable raises a COM error when there is no answer; nothing
 		// is asked or raised here then.
-		if (LocomotionClass * const locomotor = foot->Locomotor) {
+		if (ILocomotion * const locomotor = foot->Locomotor) {
 			void * answer = nullptr;
 			long const result = locomotor->QueryInterface(LocomotionClass::IID_IPersist, &answer); // 0x818858
-			LocomotionClass * const persist = result < 0 ? nullptr : static_cast<LocomotionClass *>(answer);
+			COM::IPersist * const persist = result < 0 ? nullptr : static_cast<COM::IPersist *>(answer);
 			if (persist != nullptr) {
 				ClassID id;
 				persist->GetClassID(&id);

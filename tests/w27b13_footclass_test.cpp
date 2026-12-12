@@ -212,12 +212,12 @@ public:
 	}
 	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return Loco::AddRef(); }
 	unsigned long OPENYR_SYSTEM_CALL Release() override { return Loco::Release(); }
-	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass * pointer) override
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(ILocomotion * pointer) override
 	{
 		events.push_back("piggyback on " + NameOf(pointer));
 		return 0;
 	}
-	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass **) override { return 0; }
+	long OPENYR_SYSTEM_CALL End_Piggyback(ILocomotion **) override { return 0; }
 	bool OPENYR_SYSTEM_CALL Is_Ok_To_End() override { return false; }
 	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID *) override { return 0; }
 	bool OPENYR_SYSTEM_CALL Is_Piggybacking() override { return false; }
@@ -243,10 +243,10 @@ std::string NameOf(void const * object)
 	if (object == Far) {
 		return "far";
 	}
-	if (object == Old || object == static_cast<LocomotionClass const *>(Old)) {
+	if (object == Old || object == static_cast<LocomotionClass const *>(Old) || object == static_cast<ILocomotion const *>(Old)) {
 		return "old";
 	}
-	if (object == static_cast<LocomotionClass const *>(ThePod)) {
+	if (object == static_cast<LocomotionClass const *>(ThePod) || object == static_cast<ILocomotion const *>(ThePod)) {
 		return "pod";
 	}
 	if (object == &MapClass::InvalidCell) {

@@ -26,7 +26,7 @@ public:
 	~HoverLocomotionClass() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// IPersistStream slot 5: the base's worker (Load_Image), whose answer
 	// it gives. Quirk kept: after a load that succeeded LocomotionFacing
@@ -36,7 +36,7 @@ public:
 
 	// IPersistStream slot 9.
 	// gamemd 0x5172B0 HoverLocomotionClass::Size()
-	int Size() override { return 0x78; }
+	int Size() const override { return 0x78; }
 
 	// Slot 4: whether either coordinate is set (not the zero coordinate at
 	// 0xA8F180).

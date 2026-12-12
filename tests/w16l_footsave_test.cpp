@@ -289,8 +289,8 @@ void TestAircraftSaveLoad()
 		W15uStorage::MemoryStream * more = after.Open();
 		void * persist = nullptr;
 		walker->QueryInterface(LocomotionClass::IID_IPersistStream, &persist);
-		Platform_OleSaveToStream(static_cast<LocomotionClass *>(persist), more);
-		static_cast<LocomotionClass *>(persist)->Release();
+		Platform_OleSaveToStream(static_cast<COM::IPersistStream *>(persist), more);
+		static_cast<COM::IPersistStream *>(persist)->Release();
 		more->Release();
 		walker->Release();
 		tape.Bytes.insert(tape.Bytes.end(), after.Bytes.begin(), after.Bytes.end());
@@ -304,7 +304,7 @@ void TestAircraftSaveLoad()
 	if constexpr (Fixes::Enabled) {
 		Check("aircraft load: the held locomotor released, none saved", stale.RefCount == 2 && loaded.Locomotor == nullptr);
 	} else {
-		LocomotionClass * const made = loaded.Locomotor;
+		ILocomotion * const made = loaded.Locomotor;
 		Check("aircraft load: the held locomotor released, the saved one held once", stale.RefCount == 2
 			&& walksMade == 1 && made != nullptr && made->AddRef() == 2);
 		if (made != nullptr) {
@@ -436,8 +436,8 @@ void TestInfantrySaveLoad()
 		W15uStorage::MemoryStream * more = after.Open();
 		void * persist = nullptr;
 		walker->QueryInterface(LocomotionClass::IID_IPersistStream, &persist);
-		Platform_OleSaveToStream(static_cast<LocomotionClass *>(persist), more);
-		static_cast<LocomotionClass *>(persist)->Release();
+		Platform_OleSaveToStream(static_cast<COM::IPersistStream *>(persist), more);
+		static_cast<COM::IPersistStream *>(persist)->Release();
 		more->Release();
 		walker->Release();
 		tape.Bytes.insert(tape.Bytes.end(), after.Bytes.begin(), after.Bytes.end());
@@ -451,7 +451,7 @@ void TestInfantrySaveLoad()
 	if constexpr (Fixes::Enabled) {
 		Check("infantry load: none saved, none held (fix)", loaded.Locomotor == nullptr);
 	} else {
-		LocomotionClass * const made = loaded.Locomotor;
+		ILocomotion * const made = loaded.Locomotor;
 		Check("infantry load: the saved locomotor held once", walksMade == 1 && made != nullptr && made->AddRef() == 2);
 		if (made != nullptr) {
 			made->Release();

@@ -171,7 +171,7 @@ void ClearSwizzles()
 // A base locomotor with a size, so it has an image.
 struct SizedLoco : LocomotionClass
 {
-	int Size() override { return 0x18; }
+	int Size() const override { return 0x18; }
 };
 
 struct TestMech : MechLocomotionClass
@@ -678,7 +678,7 @@ void TestJumpjet()
 	// this class's own answer.
 	void * out = nullptr;
 	Check("query: ILocomotion is the base's answer", Is(jump->QueryInterface(LocomotionClass::IID_ILocomotion, &out), 0)
-		&& out == static_cast<LocomotionClass *>(jump) && jump->RefCount == 1);
+		&& out == static_cast<ILocomotion *>(jump) && jump->RefCount == 1);
 	out = nullptr;
 	Check("query: IPiggyback", Is(jump->QueryInterface(LocomotionClass::IID_IPiggyback, &out), 0)
 		&& out == static_cast<IPiggyback *>(jump) && jump->RefCount == 2);
@@ -691,7 +691,7 @@ void TestJumpjet()
 	// The entries on the other interfaces are the same functions.
 	out = nullptr;
 	Check("query: through the piggyback interface", Is(piggy->QueryInterface(LocomotionClass::IID_IPersist, &out), 0)
-		&& out == static_cast<LocomotionClass *>(jump) && jump->RefCount == 3);
+		&& out == static_cast<COM::IPersist *>(jump) && jump->RefCount == 3);
 	CheckIs("addref: counts", static_cast<long long>(jump->AddRef()), 4);
 	CheckIs("addref: through the piggyback interface", static_cast<long long>(piggy->AddRef()), 5);
 	CheckIs("release: counts down", static_cast<long long>(piggy->Release()), 4);
@@ -861,7 +861,7 @@ void TestJumpjet()
 	auto house = std::make_unique<HouseClass>();
 	house->Type = &country;
 	unit.Owner = house.get();
-	LocomotionClass * given = nullptr;
+	ILocomotion * given = nullptr;
 	Check("end: no pointer", Is(jump->End_Piggyback(nullptr), 0x80004003u) && jump->Piggybackee == under);
 	unit.IsAttackedByLocomotor = true;
 	unit.BeingManipulatedBy = &unit;
@@ -935,7 +935,7 @@ void TestJumpjet()
 		&& stream.Bytes.size() == 4 + 0x98);
 	Check("load: the three vtables in the image", stream.Word(4) == 0x7ECE34u && stream.Word(8) == 0x7ECD68u
 		&& stream.Word(4 + 0x18) == 0x7ECD44u);
-	Check("load: the saved pointer in the image", stream.Word(4 + 0x94) == Id(&pretend));
+	Check("load: the saved pointer in the image", stream.Word(4 + 0x94) == Id(static_cast<ILocomotion *>(&pretend)));
 	saved.Piggybackee = nullptr;
 	stream.Bytes.push_back(0); // nothing underneath
 	TestJump loaded;

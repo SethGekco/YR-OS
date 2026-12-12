@@ -51,17 +51,18 @@ bool IsNowhere(CoordStruct const & coords)
 // The soldier's locomotor through the executable's interface holder
 // (+0x674): an empty one raises _com_issue_error(E_POINTER) (0x7DC720,
 // runtime/comerror) before the call, as ComHolder's operator-> does.
-LocomotionClass * Held(LocomotionClass * locomotor)
+template<class T>
+T * Held(T * held)
 {
-	if (locomotor == nullptr) {
+	if (held == nullptr) {
 		ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
 	}
-	return locomotor;
+	return held;
 }
 
 // Whether the locomotor moves (ILocomotion slot 4). A missing locomotor
 // is _com_issue_error(E_POINTER) (0x7DC720) in the executable.
-bool LocomotorMoves(LocomotionClass * locomotor)
+bool LocomotorMoves(ILocomotion * locomotor)
 {
 	if constexpr (Fixes::Enabled) {
 		// FIX InfantryNullLocomotor, the executable raises a COM error
@@ -93,9 +94,9 @@ short CellOf(int leptons)
 // locomotor held; released by 0x4B4D50) compared with `id`. The executable
 // raises a COM error: E_POINTER when there is no locomotor or no answer,
 // else the failed query's result unless E_NOINTERFACE.
-bool LocomotorIs(LocomotionClass * const & locomotor, ClassID const & id)
+bool LocomotorIs(ILocomotion * const & locomotor, ClassID const & id)
 {
-	LocomotionClass * persist = nullptr;
+	COM::IPersist * persist = nullptr;
 	long result = 0;
 	if (locomotor != nullptr) {
 		result = LocomotionClass::AssignPersist(&persist, &locomotor);
@@ -262,7 +263,7 @@ void InfantryClass::UpdateTube()
 			}
 			// A foot without a locomotor is a COM error in the executable
 			// (FIX InfantryNullLocomotor: not moving).
-			LocomotionClass * const locomotor = static_cast<FootClass *>(object)->Locomotor; // +0x674
+			ILocomotion * const locomotor = static_cast<FootClass *>(object)->Locomotor; // +0x674
 			if (!LocomotorMoves(locomotor)) { // ILocomotion slot 4
 				object->Scatter(CoordStruct{0, 0, 0}, true, true); // slot 93
 			}

@@ -55,12 +55,12 @@ bool TurnWithin(DirStruct const & limit, DirStruct const & turn)
 // interface holder raises E_POINTER (0x7DC720) through its operator-> for
 // a missing one; under FIX UnitDestinationNoLocomotor (SetDestination) the
 // step is skipped instead.
-bool Have(LocomotionClass * locomotor)
+bool Have(void const * held)
 {
 	if constexpr (Fixes::Enabled) {
-		return locomotor != nullptr;
+		return held != nullptr;
 	}
-	if (locomotor == nullptr) {
+	if (held == nullptr) {
 		ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
 	}
 	return true;
@@ -71,9 +71,9 @@ bool Have(LocomotionClass * locomotor)
 // 0x4B4D50: the same answer), the interface released after. Without a
 // locomotor or an IPersist the executable raises E_POINTER (0x7DC720);
 // false under FIX UnitDestinationNoLocomotor.
-bool LocomotorClassId(LocomotionClass ** holder, ClassID * id)
+bool LocomotorClassId(ILocomotion ** holder, ClassID * id)
 {
-	LocomotionClass * persist = nullptr;
+	COM::IPersist * persist = nullptr;
 	if (*holder != nullptr) {
 		LocomotionClass::AssignPersist(&persist, holder); // 0x45AEA0
 	}
@@ -89,7 +89,7 @@ bool LocomotorClassId(LocomotionClass ** holder, ClassID * id)
 // assignment: QueryInterface with 0x819088 through 0x45A050; a failure
 // stores null). The original raises a COM error (0x7DC720) for a failure
 // other than E_NOINTERFACE; no locomotor of the game fails so.
-IPiggyback * PiggybackOf(LocomotionClass * locomotor)
+IPiggyback * PiggybackOf(ILocomotion * locomotor)
 {
 	if (locomotor == nullptr) {
 		return nullptr;
@@ -103,7 +103,7 @@ IPiggyback * PiggybackOf(LocomotionClass * locomotor)
 // underneath takes its place (IPiggyback slots 7, 5 and 4). `askOk`: only
 // when the ride may end now (Is_Ok_To_End); the tunnel step does not ask.
 // Answers whether it ended.
-bool EndRide(LocomotionClass ** holder, IPiggyback * piggy, bool askOk)
+bool EndRide(ILocomotion ** holder, IPiggyback * piggy, bool askOk)
 {
 	if (piggy == nullptr || !piggy->Is_Piggybacking()) { // slot 7
 		return false;
@@ -128,7 +128,7 @@ bool EndRide(LocomotionClass ** holder, IPiggyback * piggy, bool askOk)
 // FIX UnitDestinationNoLocomotor the unit keeps its locomotor instead.
 void RideOnDrive(UnitClass & unit, IPiggyback *& piggy, bool slope)
 {
-	LocomotionClass * made = nullptr;
+	ILocomotion * made = nullptr;
 	long const result = LocomotionClass::CreateInstance(&made, &ClassIds::DriveLocomotion, nullptr, 7); // 0x41C250
 	if (static_cast<int>(result) < 0) {
 		if constexpr (Fixes::Enabled) {
@@ -156,7 +156,7 @@ void RideOnDrive(UnitClass & unit, IPiggyback *& piggy, bool slope)
 	}
 	if (piggy != nullptr) {
 		piggy->Begin_Piggyback(unit.Locomotor); // IPiggyback slot 3, the own locomotor
-		LocomotionClass * const old = unit.Locomotor;
+		ILocomotion * const old = unit.Locomotor;
 		if (old != made) {
 			unit.Locomotor = made;
 			made->AddRef();

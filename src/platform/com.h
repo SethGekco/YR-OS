@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "platform/cominterfaces.h"
 #include "platform/systemcall.h"
 #include "platform/window.h"
 
@@ -152,27 +153,19 @@ protected:
 // `interfaceId`), and has it load itself from the stream. `*out` gets the
 // interface, with one reference, also when the load failed; the load's
 // HRESULT is the answer. 0x80070057 (E_INVALIDARG) without a stream or
-// `out`. Every class of this registry is a locomotor, one object standing
-// for all its interfaces, so the new object is loaded as a
-// LocomotionClass.
+// `out`. The object is loaded through its IPersistStream (asked of it,
+// used and released); when it has none, it is released, `*out` emptied,
+// and that HRESULT is the answer.
 long Platform_OleLoadFromStream(IStream * stream, ClassID const & interfaceId, void ** out);
-
-class LocomotionClass;
 
 // OleSaveToStream: writes the class id the object names (its GetClassID,
 // 16 bytes) and has the object save itself to the stream with the dirty
 // flag cleared (Save(stream, TRUE)). 0x80070057 (E_INVALIDARG) without an
 // object or a stream; a failed GetClassID or write is the answer as it
-// comes; otherwise the Save's HRESULT. Like Platform_OleLoadFromStream it
-// takes every object for a locomotor.
-long Platform_OleSaveToStream(LocomotionClass * object, IStream * stream);
-
-// The same for a game object (the IPersistStream an AbstractClass answers
-// for itself): its GetClassID's 16 bytes, then its Save(stream, TRUE). The
-// saved game's object writer (Game::Save_All) passes every object through
-// it.
-class AbstractClass;
-long Platform_OleSaveToStream(AbstractClass * object, IStream * stream);
+// comes; otherwise the Save's HRESULT. A locomotor's IPersistStream or a
+// game object's (the one an AbstractClass answers for itself): the saved
+// game's object writer (Game::Save_All) passes every object through it.
+long Platform_OleSaveToStream(COM::IPersistStream * object, IStream * stream);
 
 // The same load for a game object: the saved game's object reader
 // (Game::Load_All) makes every object through it, its factory answering

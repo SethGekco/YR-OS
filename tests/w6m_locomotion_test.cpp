@@ -54,7 +54,7 @@ class Loco : public FakeLocomotion
 {
 public:
 	~Loco() override { ++destroyed; }
-	int Size() override { return 0x70; }
+	int Size() const override { return 0x70; }
 	bool OPENYR_SYSTEM_CALL Is_Moving() override { return Moving; }
 	bool Moving = false;
 };
@@ -82,8 +82,8 @@ public:
 	}
 	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return LocomotionClass::AddRef(); }
 	unsigned long OPENYR_SYSTEM_CALL Release() override { return LocomotionClass::Release(); }
-	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass *) override { return 0; }
-	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass **) override { return 0; }
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(ILocomotion *) override { return 0; }
+	long OPENYR_SYSTEM_CALL End_Piggyback(ILocomotion **) override { return 0; }
 	bool OPENYR_SYSTEM_CALL Is_Ok_To_End() override { return false; }
 	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID *) override { return 0; }
 	bool OPENYR_SYSTEM_CALL Is_Piggybacking() override { return false; }
@@ -95,8 +95,8 @@ struct CountedPiggy : IPiggyback
 	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const &, void **) override { return 0; }
 	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return 1; }
 	unsigned long OPENYR_SYSTEM_CALL Release() override { return static_cast<unsigned long>(++Releases); }
-	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass *) override { return 0; }
-	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass **) override { return 0; }
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(ILocomotion *) override { return 0; }
+	long OPENYR_SYSTEM_CALL End_Piggyback(ILocomotion **) override { return 0; }
 	bool OPENYR_SYSTEM_CALL Is_Ok_To_End() override { return false; }
 	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID *) override { return 0; }
 	bool OPENYR_SYSTEM_CALL Is_Piggybacking() override { return false; }
@@ -141,16 +141,20 @@ void Unknown()
 	void * out = loco;
 	Check("no place for the answer", Is(loco->QueryInterface(LocomotionClass::IID_IUnknown, nullptr), 0x80004003u));
 	Check("no reference was taken", loco->RefCount == 0);
-	Check("IUnknown", Is(loco->QueryInterface(LocomotionClass::IID_IUnknown, &out), 0) && out == loco
+	Check("IUnknown: the ILocomotion pointer", Is(loco->QueryInterface(LocomotionClass::IID_IUnknown, &out), 0)
+		&& out == static_cast<ILocomotion *>(loco) && out != static_cast<void *>(loco)
 		&& loco->RefCount == 1);
 	out = nullptr;
-	Check("IPersistStream", Is(loco->QueryInterface(LocomotionClass::IID_IPersistStream, &out), 0) && out == loco
+	Check("IPersistStream: the object", Is(loco->QueryInterface(LocomotionClass::IID_IPersistStream, &out), 0)
+		&& out == static_cast<COM::IPersistStream *>(loco) && out == static_cast<void *>(loco)
 		&& loco->RefCount == 2);
 	out = nullptr;
-	Check("ILocomotion", Is(loco->QueryInterface(LocomotionClass::IID_ILocomotion, &out), 0) && out == loco
+	Check("ILocomotion", Is(loco->QueryInterface(LocomotionClass::IID_ILocomotion, &out), 0)
+		&& out == static_cast<ILocomotion *>(loco)
 		&& loco->RefCount == 3);
 	out = nullptr;
-	Check("IPersist", Is(loco->QueryInterface(LocomotionClass::IID_IPersist, &out), 0) && out == loco
+	Check("IPersist: the object", Is(loco->QueryInterface(LocomotionClass::IID_IPersist, &out), 0)
+		&& out == static_cast<COM::IPersist *>(loco)
 		&& loco->RefCount == 4);
 	out = loco;
 	Check("IPiggyback is not the base's", Is(loco->QueryInterface(LocomotionClass::IID_IPiggyback, &out), 0x80004002u)
@@ -191,16 +195,16 @@ void Creation()
 	created = 0;
 	destroyed = 0;
 
-	LocomotionClass * holder = nullptr;
+	ILocomotion * holder = nullptr;
 	Check("in-process creation", Is(LocomotionClass::CreateInstance(&holder, &LocoClass, nullptr, 1), 0)
 		&& holder != nullptr && created == 1);
-	Check("one reference, held by the holder", holder->RefCount == 1 && LocomotionClass::LocomotorCount == live + 1);
-	LocomotionClass * const first = holder;
+	Check("one reference, held by the holder", LocomotionClass::Of(holder)->RefCount == 1 && LocomotionClass::LocomotorCount == live + 1);
+	ILocomotion * const first = holder;
 
 	// The holder's locomotor is released first.
 	Check("a second creation", Is(LocomotionClass::CreateInstance(&holder, &LocoClass, nullptr, 1), 0)
 		&& created == 2 && destroyed == 1);
-	Check("the holder has the new one", holder != nullptr && holder->RefCount == 1
+	Check("the holder has the new one", holder != nullptr && LocomotionClass::Of(holder)->RefCount == 1
 		&& LocomotionClass::LocomotorCount == live + 1);
 	(void)first;
 
@@ -218,12 +222,12 @@ void Creation()
 	// reference is dropped again.
 	Check("local server", Is(LocomotionClass::CreateInstance(&holder, &LocoClass, nullptr, 4), 0) && holder != nullptr
 		&& created == 3);
-	Check("one reference after the exchange", holder->RefCount == 1 && LocomotionClass::LocomotorCount == live + 1);
+	Check("one reference after the exchange", LocomotionClass::Of(holder)->RefCount == 1 && LocomotionClass::LocomotorCount == live + 1);
 	Check("remote server", Is(LocomotionClass::CreateInstance(&holder, &LocoClass, nullptr, 0x10), 0)
-		&& holder != nullptr && created == 4 && destroyed == 3 && holder->RefCount == 1);
+		&& holder != nullptr && created == 4 && destroyed == 3 && LocomotionClass::Of(holder)->RefCount == 1);
 	// The holder keeps the released pointer (stale) in the executable; FIX
 	// LocomotorCreateStaleHolder empties it.
-	LocomotionClass * const released = holder;
+	ILocomotion * const released = holder;
 	bool const failed = Is(LocomotionClass::CreateInstance(&holder, &Other, nullptr, 0x14), 0x80040154u) && destroyed == 4;
 	if constexpr (Fixes::Enabled) {
 		Check("server context, unregistered: the holder emptied (fix)", failed && holder == nullptr);
@@ -247,7 +251,7 @@ void Piggyback()
 	// No locomotor: the holder is emptied.
 	CountedPiggy old;
 	IPiggyback * piggy = &old;
-	LocomotionClass * locomotor = nullptr;
+	ILocomotion * locomotor = nullptr;
 	Check("no locomotor", Is(LocomotionClass::TryPiggyback(&piggy, &locomotor), 0x80004002u) && piggy == nullptr
 		&& old.Releases == 1);
 	Check("no locomotor, empty holder", Is(LocomotionClass::TryPiggyback(&piggy, &locomotor), 0x80004002u)
@@ -276,7 +280,7 @@ void Piggyback()
 		&& carrier->RefCount == 2);
 
 	// AddRef1: the copy of a holder.
-	LocomotionClass * empty = nullptr;
+	ILocomotion * empty = nullptr;
 	LocomotionClass::AddRef1(&empty);
 	Check("an empty holder", empty == nullptr && LocomotionClass::LocomotorCount == live + 3);
 	LocomotionClass::AddRef1(&locomotor);

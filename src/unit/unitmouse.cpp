@@ -274,7 +274,7 @@ int UnitClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) con
 		if (object != this && type != nullptr && type->Passengers > 0) {
 			bool moving = false;
 			if (object != nullptr && (object->AbstractFlags & static_cast<unsigned>(AbstractFlag::Foot)) != 0) {
-				LocomotionClass * const locomotor = static_cast<FootClass const *>(object)->Locomotor; // +0x674
+				ILocomotion * const locomotor = static_cast<FootClass const *>(object)->Locomotor; // +0x674
 				if constexpr (Fixes::Enabled) {
 					moving = locomotor != nullptr && locomotor->Is_Moving(); // FIX UnitMouseNoLocomotor (as above)
 				} else {

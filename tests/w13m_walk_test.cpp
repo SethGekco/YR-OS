@@ -194,7 +194,7 @@ void TestAddRef()
 {
 	WalkLocomotionClass loco;
 	int const before = loco.RefCount;
-	LocomotionClass * holder = &loco;
+	ILocomotion * holder = &loco;
 	LocomotionClass::AddRef1(&holder);
 	Check("addref: one more reference", loco.RefCount == before + 1);
 	holder = nullptr;

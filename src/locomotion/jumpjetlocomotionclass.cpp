@@ -113,7 +113,7 @@ unsigned long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Release()
 }
 
 // gamemd 0x54B710 JumpjetLocomotionClass::GetClassID(CLSID *)
-long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -1197,7 +1197,7 @@ void OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Mark_All_Occupation_Bits(MarkTyp
 }
 
 // gamemd 0x54DA00 JumpjetLocomotionClass::Begin_Piggyback(ILocomotion *)
-long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
+long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Begin_Piggyback(ILocomotion * pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -1211,7 +1211,7 @@ long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Begin_Piggyback(LocomotionClass 
 }
 
 // gamemd 0x54DA50 JumpjetLocomotionClass::End_Piggyback(ILocomotion **)
-long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
+long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::End_Piggyback(ILocomotion ** pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -1278,7 +1278,7 @@ long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Load(IStream * stream)
 		// The holder is released and cleared first (it is null already).
 		void * loaded = nullptr;
 		long const loadResult = Platform_OleLoadFromStream(stream, IID_ILocomotion, &loaded); // 0x7ED358
-		Piggybackee = static_cast<LocomotionClass *>(loaded);
+		Piggybackee = static_cast<ILocomotion *>(loaded);
 		return loadResult;
 	}
 	return result;
@@ -1332,7 +1332,7 @@ void JumpjetLocomotionClass::Unpack_Image(unsigned char const * image)
 	CurrentWobbles = GetDouble(image, 0x88);
 	DestinationReached = image[0x90] != 0;
 	unknown_bool_91 = image[0x91] != 0;
-	Piggybackee = reinterpret_cast<LocomotionClass *>(static_cast<std::uintptr_t>(Get32(image, 0x94)));
+	Piggybackee = reinterpret_cast<ILocomotion *>(static_cast<std::uintptr_t>(Get32(image, 0x94)));
 }
 
 // gamemd 0x54B7E0 JumpjetLocomotionClass::Save(IStream *, BOOL)

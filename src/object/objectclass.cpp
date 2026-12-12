@@ -1692,7 +1692,7 @@ void ObjectClass::DropAsBomb()
 	if ((AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) { // +0x14, bit 2
 		return;
 	}
-	LocomotionClass * const locomotor = static_cast<FootClass *>(this)->Locomotor; // +0x674
+	ILocomotion * const locomotor = static_cast<FootClass *>(this)->Locomotor; // +0x674
 	// FIX ObjectBombNoLocomotor: the executable raises a COM error
 	// (0x7DC720 with E_POINTER: a C++ exception nothing in the game
 	// catches) for a foot without a locomotor; this counts such a foot as

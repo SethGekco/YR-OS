@@ -130,7 +130,7 @@ int UnitClass::Mission_Harvest()
 			// a locomotor or its IPersist.
 			// FIX UnitHarvestNoPersist: the executable raises those COM
 			// errors; this counts them as no teleport locomotor.
-			LocomotionClass * persist = nullptr;
+			COM::IPersist * persist = nullptr;
 			if constexpr (!Fixes::Enabled) {
 				if (Locomotor == nullptr) { // +0x674
 					ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
@@ -140,7 +140,7 @@ int UnitClass::Mission_Harvest()
 				void * answer = nullptr;
 				long const result = ComHolder::Get(&Locomotor)->QueryInterface(LocomotionClass::IID_IPersist, &answer);
 				if (result >= 0) {
-					persist = static_cast<LocomotionClass *>(answer);
+					persist = static_cast<COM::IPersist *>(answer);
 				} else if (!Fixes::Enabled && result != static_cast<long>(0x80004002u)) { // E_NOINTERFACE let pass
 					ComSupport::Issue_Error(result);
 				}

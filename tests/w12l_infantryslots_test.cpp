@@ -50,14 +50,14 @@ struct Legs : FakeLocomotion
 {
 	bool OPENYR_SYSTEM_CALL Is_Moving() override { return Moving; }
 	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override { return MovingNow; }
-	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override
 	{
 		++ClassIdsAsked;
 		return FakeLocomotion::GetClassID(id);
 	}
 	bool Moving = false;
 	bool MovingNow = false;
-	int ClassIdsAsked = 0;
+	mutable int ClassIdsAsked = 0;
 };
 
 // A transport whose FLH records what it was asked.

@@ -245,8 +245,17 @@ void UnitClass::Scatter(CoordStruct const & coords, bool ignoreMission, bool ign
 	if (Locomotor == nullptr) {
 		ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
 	}
+	COM::IPersist * persist = nullptr;
+	long const asked = LocomotionClass::AssignPersist(&persist, &Locomotor); // 0x45AEA0
+	if (static_cast<int>(asked) < 0 && asked != static_cast<long>(0x80004002u)) { // E_NOINTERFACE
+		ComSupport::Issue_Error(asked); // 0x7DC720
+	}
+	if (persist == nullptr) {
+		ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
+	}
 	ClassID id;
-	Locomotor->GetClassID(&id); // IPersist slot 3
+	persist->GetClassID(&id); // IPersist slot 3
+	LocomotionClass::ReleaseHolder(&persist); // 0x4B4D50
 	if (Platform_SameId(id, ClassIds::TeleportLocomotion)) {
 		return;
 	}

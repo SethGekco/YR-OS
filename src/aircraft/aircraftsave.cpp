@@ -22,7 +22,7 @@ long OPENYR_SYSTEM_CALL AircraftClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	LocomotionClass * const loaded = Locomotor; // +0x674
+	ILocomotion * const loaded = Locomotor; // +0x674
 	// The loading constructor: FootClass's (0x4D3540), then AircraftClass's
 	// vtables (0x7E22A4, 0x7E2288, 0x7E2280, 0x7E2278 and IFlyControl's
 	// 0x7E2250 at +0x6C0), the language's part.
@@ -31,7 +31,7 @@ long OPENYR_SYSTEM_CALL AircraftClass::Load(IStream * stream)
 	// loaded locomotor back (AddRef) and the copy is released: one
 	// reference, as loaded. The copy is released unchecked: a null loaded
 	// locomotor is released through null.
-	LocomotionClass * const held = Locomotor;
+	ILocomotion * const held = Locomotor;
 	if (held != loaded) {
 		Locomotor = loaded;
 		if (loaded != nullptr) {

@@ -48,7 +48,7 @@ public:
 	unsigned long OPENYR_SYSTEM_CALL Release() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// IPersistStream slot 5: the base's worker (Load_Image), then, after a
 	// load that succeeded, the locomotor underneath: none is held, one
@@ -66,7 +66,7 @@ public:
 
 	// IPersistStream slot 9.
 	// gamemd 0x54DF90 JumpjetLocomotionClass::Size()
-	int Size() override { return 0x98; }
+	int Size() const override { return 0x98; }
 
 	// Slot 3: the jumpjet settings of the linked object's type (its slot
 	// 33) are copied: TurnRate, Speed, Climb, Crash, Accel, Wobbles,
@@ -279,7 +279,7 @@ public:
 	// IPiggyback slot 3: 0x80004003 without `pointer`; 0x80004005 (E_FAIL)
 	// when a locomotor is already underneath; else that locomotor is kept,
 	// with one more reference, answering 0.
-	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass * pointer) override;
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(ILocomotion * pointer) override;
 	// IPiggyback slot 4: 0x80004003 without `pointer`. The linked object,
 	// when there is one, is let go first: a held or dropped one
 	// (IsAttackedByLocomotor, IsLetGoByLocomotor) loses both flags and,
@@ -288,7 +288,7 @@ public:
 	// are cleared. Then the locomotor underneath is handed over in
 	// `*pointer` (its reference with it) answering 0, or 1 (S_FALSE) when
 	// there is none.
-	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass ** pointer) override;
+	long OPENYR_SYSTEM_CALL End_Piggyback(ILocomotion ** pointer) override;
 	// IPiggyback slot 5: at rest (slot 4), riding on a locomotor, the
 	// byte at +0x91 clear, and the linked object not held or already
 	// dropped (IsAttackedByLocomotor clear or IsLetGoByLocomotor set).
@@ -321,7 +321,7 @@ public:
 	double CurrentWobbles = 0.0;            // +0x88
 	bool DestinationReached = false;        // +0x90
 	bool unknown_bool_91 = false;           // +0x91  blocks Is_Ok_To_End while set
-	LocomotionClass * Piggybackee = nullptr; // +0x94 the locomotor underneath (an ILocomotion pointer)
+	ILocomotion * Piggybackee = nullptr; // +0x94 the locomotor underneath (an ILocomotion pointer)
 
 	// The memory image (see LocomotionClass): the base's part, the
 	// IPiggyback vtable at +0x18 and the fields above.

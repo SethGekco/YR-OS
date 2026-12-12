@@ -99,7 +99,7 @@ unsigned long OPENYR_SYSTEM_CALL WalkLocomotionClass::Release()
 }
 
 // gamemd 0x75C640 WalkLocomotionClass::GetClassID(CLSID *)
-long OPENYR_SYSTEM_CALL WalkLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL WalkLocomotionClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -176,7 +176,7 @@ void OPENYR_SYSTEM_CALL WalkLocomotionClass::Limbo()
 }
 
 // gamemd 0x75C850 WalkLocomotionClass::Begin_Piggyback(ILocomotion *)
-long OPENYR_SYSTEM_CALL WalkLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
+long OPENYR_SYSTEM_CALL WalkLocomotionClass::Begin_Piggyback(ILocomotion * pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -190,7 +190,7 @@ long OPENYR_SYSTEM_CALL WalkLocomotionClass::Begin_Piggyback(LocomotionClass * p
 }
 
 // gamemd 0x75C8A0 WalkLocomotionClass::End_Piggyback(ILocomotion **)
-long OPENYR_SYSTEM_CALL WalkLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
+long OPENYR_SYSTEM_CALL WalkLocomotionClass::End_Piggyback(ILocomotion ** pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -239,7 +239,7 @@ long OPENYR_SYSTEM_CALL WalkLocomotionClass::Load(IStream * stream)
 	if (present != 0) {
 		void * loaded = nullptr;
 		long const loadResult = Platform_OleLoadFromStream(stream, IID_ILocomotion, &loaded); // 0x7ED358
-		Piggybackee = static_cast<LocomotionClass *>(loaded);
+		Piggybackee = static_cast<ILocomotion *>(loaded);
 		return loadResult;
 	}
 	return result;
@@ -265,7 +265,7 @@ void WalkLocomotionClass::Unpack_Image(unsigned char const * image)
 	IsMoving = image[0x34] != 0;
 	InProcessing = image[0x35] != 0;
 	IsReallyMoving = image[0x36] != 0;
-	Piggybackee = reinterpret_cast<LocomotionClass *>(static_cast<std::uintptr_t>(Get32(image, 0x38)));
+	Piggybackee = reinterpret_cast<ILocomotion *>(static_cast<std::uintptr_t>(Get32(image, 0x38)));
 }
 
 // gamemd 0x75C700 WalkLocomotionClass::Save(IStream *, BOOL)

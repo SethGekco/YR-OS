@@ -144,15 +144,20 @@ void FootClass::SetDestination(AbstractClass * destination, bool unknown)
 			FireParticleSystem->UnInit(); // slot 62
 			FireParticleSystem = nullptr;
 		}
-		// The executable asks the locomotor for IPersist (0x45AEA0) and
-		// its class id (slot 3), releasing the interface at the end; here
-		// the id is asked of the locomotor itself. The AddRef and Release
-		// cancel out on any locomotor a foot holds (a count of 1 or more);
-		// only from a count of 0, which the game never has, would the
-		// executable's Release delete it.
+		// The locomotor is asked for IPersist (0x45AEA0) and its class id
+		// (slot 3), the interface released at the end (0x4B4D50).
 		if (held()) {
+			COM::IPersist * persist = nullptr;
+			LocomotionClass::AssignPersist(&persist, &Locomotor); // 0x45AEA0
 			ClassID id{};
-			Locomotor->GetClassID(&id);
+			if (persist != nullptr) {
+				persist->GetClassID(&id); // IPersist slot 3
+			} else if (!Fixes::Enabled) {
+				// No locomotor of the game fails the query; the executable
+				// raises E_POINTER here (FIX FootDestinationNoLocomotor).
+				ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
+			}
+			LocomotionClass::ReleaseHolder(&persist); // 0x4B4D50
 			if (Platform_SameId(id, ClassIds::HoverLocomotion) && PathDelayTimer.GetTimeLeft() == 0) { // 0x7E9A40; +0x640
 				// The clock word gets whatever the stack held. The restart at
 				// the end overwrites all of it: only Move_To below sees it.

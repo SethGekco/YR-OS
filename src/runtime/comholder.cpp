@@ -7,8 +7,8 @@
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 
-// gamemd 0x45A050 ComHolder::Get(LocomotionClass * const *) (?)
-LocomotionClass * ComHolder::Get(LocomotionClass * const * holder)
+// gamemd 0x45A050 ComHolder::Get(ILocomotion * const *) (?)
+ILocomotion * ComHolder::Get(ILocomotion * const * holder)
 {
 	if (*holder == nullptr) {
 		ComSupport::Issue_Error(ComSupport::PointerError); // 0x7DC720
@@ -16,20 +16,20 @@ LocomotionClass * ComHolder::Get(LocomotionClass * const * holder)
 	return *holder;
 }
 
-// gamemd 0x45A160 ComHolder::Release(LocomotionClass **) (?)
-// gamemd 0x4E02C0 ComHolder::Release(LocomotionClass **) (?)
-void ComHolder::Release(LocomotionClass ** holder)
+// gamemd 0x45A160 ComHolder::Release(ILocomotion **) (?)
+// gamemd 0x4E02C0 ComHolder::Release(ILocomotion **) (?)
+void ComHolder::Release(ILocomotion ** holder)
 {
 	if (*holder != nullptr) {
 		(*holder)->Release(); // +0x08
 	}
 }
 
-// gamemd 0x5233D0 ComHolder::Construct_Persist(LocomotionClass **, LocomotionClass * const *) (?)
-LocomotionClass ** ComHolder::Construct_Persist(LocomotionClass ** holder, LocomotionClass * const * source)
+// gamemd 0x5233D0 ComHolder::Construct_Persist(IPersist **, ILocomotion * const *) (?)
+COM::IPersist ** ComHolder::Construct_Persist(COM::IPersist ** holder, ILocomotion * const * source)
 {
 	*holder = nullptr;
-	LocomotionClass * const from = *source;
+	ILocomotion * const from = *source;
 	if (from == nullptr) {
 		return holder;
 	}
@@ -40,7 +40,7 @@ LocomotionClass ** ComHolder::Construct_Persist(LocomotionClass ** holder, Locom
 	if (*holder != nullptr) {
 		(*holder)->Release();
 	}
-	*holder = static_cast<int>(result) < 0 ? nullptr : static_cast<LocomotionClass *>(got);
+	*holder = static_cast<int>(result) < 0 ? nullptr : static_cast<COM::IPersist *>(got);
 	if (static_cast<int>(result) < 0 && result != static_cast<long>(0x80004002u)) { // E_NOINTERFACE
 		if constexpr (Fixes::Enabled) {
 			// FIX ComPersistQueryRaise: the executable raises a failure other
@@ -54,10 +54,10 @@ LocomotionClass ** ComHolder::Construct_Persist(LocomotionClass ** holder, Locom
 	return holder;
 }
 
-// gamemd 0x523370 ComHolder::Assign(LocomotionClass **, LocomotionClass *) (?)
-LocomotionClass ** ComHolder::Assign(LocomotionClass ** holder, LocomotionClass * value)
+// gamemd 0x523370 ComHolder::Assign(ILocomotion **, ILocomotion *) (?)
+ILocomotion ** ComHolder::Assign(ILocomotion ** holder, ILocomotion * value)
 {
-	LocomotionClass * const old = *holder;
+	ILocomotion * const old = *holder;
 	if (old != value) {
 		*holder = value;
 		if (value != nullptr) {

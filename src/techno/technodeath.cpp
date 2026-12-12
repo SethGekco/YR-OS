@@ -470,7 +470,7 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 	if (foot && GetMissionControl()->Scatter && !IsTether) { // 0x5B3A00, +0x09; +0x418
 		// The original raises a COM error (0x7DC720 with E_POINTER) for a
 		// foot without a locomotor; here such a foot is not moving.
-		LocomotionClass * const locomotor = static_cast<FootClass *>(this)->Locomotor; // +0x674
+		ILocomotion * const locomotor = static_cast<FootClass *>(this)->Locomotor; // +0x674
 		bool const moving = locomotor != nullptr && locomotor->Is_Moving(); // ILocomotion slot 4
 		if (!moving && Target == nullptr && static_cast<FootClass *>(this)->Destination == nullptr
 			&& WhatAmI() != AbstractType::Aircraft) {

@@ -219,7 +219,7 @@ struct Soldier : FakeInfantry
 // sets; Drawing_Code counts.
 struct Legs : FakeLocomotion
 {
-	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override
 	{
 		*id = Class;
 		return 0;

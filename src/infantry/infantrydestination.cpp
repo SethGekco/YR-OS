@@ -31,9 +31,9 @@ CellStruct CellOf(CoordStruct const & coords)
 // (`construct`: the holder made by 0x5233D0; else assigned by 0x45AEA0),
 // compared with `id`. The executable raises E_POINTER (0x7DC720) without a
 // locomotor or its IPersist.
-bool LocomotorIs(LocomotionClass ** holder, ClassID const & id, bool construct)
+bool LocomotorIs(ILocomotion ** holder, ClassID const & id, bool construct)
 {
-	LocomotionClass * persist = nullptr;
+	COM::IPersist * persist = nullptr;
 	if (construct) {
 		ComHolder::Construct_Persist(&persist, holder); // 0x5233D0
 	} else if (*holder != nullptr) {
@@ -60,7 +60,7 @@ bool LocomotorIs(LocomotionClass ** holder, ClassID const & id, bool construct)
 
 // Whether the locomotor is moving (ILocomotion slot 4). The executable
 // raises E_POINTER without one (FIX InfantryNullLocomotor: not moving).
-bool LocomotorMoving(LocomotionClass * locomotor)
+bool LocomotorMoving(ILocomotion * locomotor)
 {
 	if constexpr (Fixes::Enabled) {
 		if (locomotor == nullptr) { // FIX InfantryNullLocomotor
@@ -73,7 +73,7 @@ bool LocomotorMoving(LocomotionClass * locomotor)
 // A locomotor carrying another that may let it go now hands it back: the
 // holder's locomotor is released and the one underneath takes its place
 // (IPiggyback slots 7, 5 and 4).
-void EndRide(LocomotionClass ** holder, IPiggyback * piggy)
+void EndRide(ILocomotion ** holder, IPiggyback * piggy)
 {
 	if (piggy == nullptr || !piggy->Is_Piggybacking() || !piggy->Is_Ok_To_End()) {
 		return;
@@ -253,7 +253,7 @@ void InfantryClass::SetDestination(AbstractClass * destination, bool unknown)
 				// The game registers the walking locomotor; the executable
 				// raises a COM error for a failed creation (FIX
 				// InfantryLandNoWalker: the soldier keeps its locomotor).
-				LocomotionClass * walker = nullptr;
+				ILocomotion * walker = nullptr;
 				LocomotionClass::CreateInstance(&walker, &ClassIds::WalkLocomotion, nullptr, 7); // 0x41C250
 				bool made = true;
 				if constexpr (Fixes::Enabled) {

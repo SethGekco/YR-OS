@@ -47,7 +47,7 @@ int main()
 	held.RefCount = 5;
 
 	// VERIFIES 0x45A050
-	LocomotionClass * holder = &held;
+	ILocomotion * holder = &held;
 	Check("Get: what the holder holds", ComHolder::Get(&holder) == &held);
 	holder = nullptr;
 	// An empty holder raises E_POINTER (0x7DC720): the throw is caught here.
@@ -74,8 +74,8 @@ int main()
 	// reference more; the holder, emptied first (not released), takes it.
 	FakeLocomotion & old = *new FakeLocomotion; // never deleted
 	old.RefCount = 3;
-	LocomotionClass * made = &old;
-	LocomotionClass * source = &held;
+	COM::IPersist * made = &old;
+	ILocomotion * source = &held;
 	Check("Construct: answers the holder", ComHolder::Construct_Persist(&made, &source) == &made);
 	Check("Construct: holds the source's object with a reference more", made == &held && held.RefCount == 5);
 	Check("Construct: what the holder had is not released", old.RefCount == 3);
@@ -119,7 +119,7 @@ int main()
 	FakeLocomotion & second = *new FakeLocomotion; // never deleted
 	first.RefCount = 2;
 	second.RefCount = 1;
-	LocomotionClass * slot = &first;
+	ILocomotion * slot = &first;
 	Check("Assign: answers the holder", ComHolder::Assign(&slot, &second) == &slot);
 	Check("Assign: the new one held and referenced, the old one released", slot == &second && second.RefCount == 2
 		&& first.RefCount == 1);

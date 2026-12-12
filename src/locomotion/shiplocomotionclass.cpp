@@ -115,7 +115,7 @@ unsigned long OPENYR_SYSTEM_CALL ShipLocomotionClass::Release()
 }
 
 // gamemd 0x6A3E60 ShipLocomotionClass::GetClassID(CLSID *)
-long OPENYR_SYSTEM_CALL ShipLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL ShipLocomotionClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -145,7 +145,7 @@ long OPENYR_SYSTEM_CALL ShipLocomotionClass::Load(IStream * stream)
 		// The holder is released and cleared first (it is null already).
 		void * loaded = nullptr;
 		long const loadResult = Platform_OleLoadFromStream(stream, IID_ILocomotion, &loaded); // 0x7ED358
-		Piggybackee = static_cast<LocomotionClass *>(loaded);
+		Piggybackee = static_cast<ILocomotion *>(loaded);
 		return loadResult;
 	}
 	return result;
@@ -300,7 +300,7 @@ int OPENYR_SYSTEM_CALL ShipLocomotionClass::Get_Speed_Accum()
 }
 
 // gamemd 0x69EFF0 ShipLocomotionClass::Begin_Piggyback(ILocomotion *)
-long OPENYR_SYSTEM_CALL ShipLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
+long OPENYR_SYSTEM_CALL ShipLocomotionClass::Begin_Piggyback(ILocomotion * pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -314,7 +314,7 @@ long OPENYR_SYSTEM_CALL ShipLocomotionClass::Begin_Piggyback(LocomotionClass * p
 }
 
 // gamemd 0x69F040 ShipLocomotionClass::End_Piggyback(ILocomotion **)
-long OPENYR_SYSTEM_CALL ShipLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
+long OPENYR_SYSTEM_CALL ShipLocomotionClass::End_Piggyback(ILocomotion ** pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -391,7 +391,7 @@ void ShipLocomotionClass::Unpack_Image(unsigned char const * image)
 	IsDriving = image[0x63] != 0;
 	IsRocking = image[0x64] != 0;
 	UnLocked = image[0x65] != 0;
-	Piggybackee = reinterpret_cast<LocomotionClass *>(static_cast<std::uintptr_t>(Get32(image, 0x68)));
+	Piggybackee = reinterpret_cast<ILocomotion *>(static_cast<std::uintptr_t>(Get32(image, 0x68)));
 }
 
 // gamemd 0x69EF10 ShipLocomotionClass::Save(IStream *, BOOL)

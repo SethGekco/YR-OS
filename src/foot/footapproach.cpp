@@ -519,8 +519,8 @@ bool HasJumpjetLocomotor(FootClass const & foot)
 	} else if (foot.Locomotor == nullptr) {
 		ComSupport::Issue_Error(ComSupport::PointerError);
 	}
-	LocomotionClass * persist = nullptr;
-	LocomotionClass * holder = foot.Locomotor;
+	COM::IPersist * persist = nullptr;
+	ILocomotion * holder = foot.Locomotor;
 	long const asked = LocomotionClass::AssignPersist(&persist, &holder);
 	if constexpr (!Fixes::Enabled) {
 		if (static_cast<int>(asked) < 0 && asked != static_cast<long>(0x80004002u)) { // E_NOINTERFACE

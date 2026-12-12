@@ -735,7 +735,7 @@ void TestChronoIn(World & world)
 			Check("chrono: put down there, facing north", tank->Unlimbos == 1 && Same(tank->LastUnlimboCoords, there)
 				&& tank->LastUnlimboFacing == static_cast<DirType>(0));
 			Check("chrono: the teleporter rides on the own locomotor", tele != nullptr && tele->LinkedTo == tank
-				&& tele->Piggybackee != nullptr && tele->Piggybackee->RefCount == 1 && tele->RefCount == 1);
+				&& tele->Piggybackee != nullptr && LocomotionClass::Of(tele->Piggybackee)->RefCount == 1 && tele->RefCount == 1);
 			Check("chrono: told to move there", tele != nullptr && tele->Moves == 1 && Same(tele->MovedTo, there)
 				&& Same(tank->ChronoDestCoords, there));
 			Check("chrono: warping in, locked", tank->WarpingOut && tank->ChronoLockRemaining == 77 && tank->Ammo == 4);
@@ -796,7 +796,7 @@ void TestChronoIn(World & world)
 		if (kit.tank->Made.size() == 1) {
 			Vehicle * const tank = kit.tank->Made[0];
 			Check("chrono, no teleporter: its own locomotor", dynamic_cast<Tele *>(tank->Locomotor) == nullptr
-				&& tank->Locomotor != nullptr && tank->Locomotor->RefCount == 1 && tank->WarpingOut
+				&& tank->Locomotor != nullptr && LocomotionClass::Of(tank->Locomotor)->RefCount == 1 && tank->WarpingOut
 				&& Same(tank->ChronoDestCoords, there));
 		}
 		DeleteAlive();

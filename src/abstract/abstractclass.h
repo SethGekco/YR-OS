@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/cominterfaces.h"
 #include "platform/systemcall.h"
 #include "runtime/noticesink.h"
 #include "runtime/structures.h"
@@ -102,38 +103,10 @@ enum class AbstractFlag : unsigned char
 	Foot = 0x4,
 };
 
-// The COM interfaces a game object has, as the executable's RTTI names
-// them (AbstractClass's class hierarchy: IPersistStream, IPersist and
-// IUnknown at +0x00, IRTTITypeInfo and IUnknown at +0x04, INoticeSink at
-// +0x08, INoticeSource at +0x0C; the last two in runtime/noticesink.h).
-// Every slot here is __stdcall, `this` on the stack (OPENYR_SYSTEM_CALL),
-// and pure: the executable's abstract classes hold the shared return-zero
-// stub 0x4C9150 there. The first three are in a namespace of their own, so
-// that a file can have the system's as well (the binary COM test does);
-// no symbol the byte match reads names them.
-namespace COM {
-
-struct IUnknown
-{
-	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
-	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                       // +0x04
-	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                      // +0x08
-};
-
-struct IPersist : public IUnknown
-{
-	virtual long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const = 0; // +0x0C
-};
-
-struct IPersistStream : public IPersist
-{
-	virtual long OPENYR_SYSTEM_CALL IsDirty() const = 0;                             // +0x10
-	virtual long OPENYR_SYSTEM_CALL Load(IStream * stream) = 0;                      // +0x14
-	virtual long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) = 0;      // +0x18
-	virtual long OPENYR_SYSTEM_CALL GetSizeMax(unsigned long long * size) const = 0; // +0x1C
-};
-
-} // namespace COM
+// The COM interfaces a game object has (AbstractClass's class hierarchy:
+// IPersistStream, IPersist and IUnknown at +0x00, platform/cominterfaces.h;
+// IRTTITypeInfo and IUnknown at +0x04; INoticeSink at +0x08, INoticeSource
+// at +0x0C, runtime/noticesink.h).
 
 // {170DAC82-12E4-11D2-8175-006008055BB5} (0x7E9AE0): an object's kind and
 // its id. YRpp's slot names.

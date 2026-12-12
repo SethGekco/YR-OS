@@ -126,12 +126,12 @@ struct Ride : Legs, IPiggyback
 	}
 	unsigned long OPENYR_SYSTEM_CALL AddRef() override { return LocomotionClass::AddRef(); }
 	unsigned long OPENYR_SYSTEM_CALL Release() override { return LocomotionClass::Release(); }
-	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass * pointer) override
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(ILocomotion * pointer) override
 	{
 		Under = pointer;
 		return 0;
 	}
-	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass ** pointer) override
+	long OPENYR_SYSTEM_CALL End_Piggyback(ILocomotion ** pointer) override
 	{
 		++Ends;
 		*pointer = Under;
@@ -149,7 +149,7 @@ struct Ride : Legs, IPiggyback
 		return 0;
 	}
 	bool OPENYR_SYSTEM_CALL Is_Piggybacking() override { return Under != nullptr; }
-	LocomotionClass * Under = nullptr;
+	ILocomotion * Under = nullptr;
 	bool OkToEnd = false;
 	int OkAsked = 0;
 	int Ends = 0;

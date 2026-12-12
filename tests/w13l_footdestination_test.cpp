@@ -30,7 +30,8 @@ void Check(char const * what, bool ok)
 class Loco : public FakeLocomotion
 {
 public:
-	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override
+	Loco() { RefCount = 1; } // the holder's reference
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override
 	{
 		*id = Hover ? ClassID{0x4A582742u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}}
 					: ClassID{0x4A582741u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};

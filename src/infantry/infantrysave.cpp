@@ -23,7 +23,7 @@ long OPENYR_SYSTEM_CALL InfantryClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	LocomotionClass * const loaded = Locomotor; // +0x674
+	ILocomotion * const loaded = Locomotor; // +0x674
 	// The loading constructor: FootClass's (0x4D3540), then InfantryClass's
 	// vtables (0x7EB058, 0x7EB03C, 0x7EB034, 0x7EB02C), the language's
 	// part.

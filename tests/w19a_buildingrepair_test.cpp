@@ -165,9 +165,10 @@ struct Car : Vehicle
 	int NextWaypoints = 0;
 };
 
-// A motor whose power switches are counted.
+// A motor whose power switches are counted, with its holder's reference.
 struct DepotMotor : Motor
 {
+	DepotMotor() { RefCount = 1; }
 	bool OPENYR_SYSTEM_CALL Power_On() override
 	{
 		++Ons;

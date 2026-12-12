@@ -311,7 +311,7 @@ void TestDropOff(Things & t)
 	// (The old one is freed before the new one is made: the new one may
 	// take its memory, so the count tells them apart, not the address.)
 	Check("drop off: a new one of the type's class, linked", locomotorsMade == made + 1 && cargo.Locomotor != nullptr
-		&& cargo.Locomotor->LinkedTo == &cargo && cargo.Locomotor->RefCount == 1);
+		&& LocomotionClass::Of(cargo.Locomotor)->LinkedTo == &cargo && LocomotionClass::Of(cargo.Locomotor)->RefCount == 1);
 	Check("drop off: unlimboed on the ground under the aircraft, facing north", cargo.Unlimbos == 1
 		&& cargo.LastUnlimboCoords.X == jet.Location.X && cargo.LastUnlimboCoords.Y == jet.Location.Y
 		&& cargo.LastUnlimboCoords.Z == MapClass::Instance.GetZPos(jet.Location)

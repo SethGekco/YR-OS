@@ -171,7 +171,7 @@ long OPENYR_SYSTEM_CALL FootClass::Load(IStream * stream)
 	Locomotor = nullptr;
 	void * loaded = nullptr;
 	Platform_OleLoadFromStream(stream, LocomotionClass::IID_ILocomotion, &loaded); // 0x7E15F8; 0x7ED358
-	Locomotor = static_cast<LocomotionClass *>(loaded);
+	Locomotor = static_cast<ILocomotion *>(loaded);
 	unknown_5A0 = nullptr; // +0x5A0
 	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110
 	auto here = [&swizzle](auto *& pointer) {
@@ -223,12 +223,12 @@ long OPENYR_SYSTEM_CALL FootClass::Save(IStream * stream, int clearDirty)
 	// failure other than E_NOINTERFACE raises a COM error in the original
 	// (0x7DC720); here the holder just stays empty. Without a locomotor
 	// OleSaveToStream gets null and writes nothing; its answer is dropped.
-	LocomotionClass * persist = nullptr;
+	COM::IPersistStream * persist = nullptr;
 	if (Locomotor != nullptr) {
 		void * got = nullptr;
 		long const asked = Locomotor->QueryInterface(LocomotionClass::IID_IPersistStream, &got); // slot 0
 		if (static_cast<int>(asked) >= 0) {
-			persist = static_cast<LocomotionClass *>(got);
+			persist = static_cast<COM::IPersistStream *>(got);
 		}
 	}
 	Platform_OleSaveToStream(persist, stream); // 0x7E15F4

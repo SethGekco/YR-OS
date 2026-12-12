@@ -151,7 +151,7 @@ void UnitClass::UpdateTube()
 			if (kind != AbstractType::Unit && kind != AbstractType::Infantry) {
 				continue;
 			}
-			LocomotionClass * const locomotor = static_cast<FootClass *>(object)->Locomotor; // +0x674
+			ILocomotion * const locomotor = static_cast<FootClass *>(object)->Locomotor; // +0x674
 			if constexpr (Fixes::Enabled) {
 				// FIX UnitTubeNoLocomotor: the executable raises a COM error
 				// (0x7DC720, E_POINTER) for a foot without a locomotor; this

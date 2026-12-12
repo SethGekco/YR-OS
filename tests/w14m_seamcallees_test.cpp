@@ -106,8 +106,8 @@ struct Rider final : IPiggyback
 		events += Name;
 		return static_cast<unsigned long>(--References);
 	}
-	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass *) override { return 0; }
-	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass **) override { return 0; }
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(ILocomotion *) override { return 0; }
+	long OPENYR_SYSTEM_CALL End_Piggyback(ILocomotion **) override { return 0; }
 	bool OPENYR_SYSTEM_CALL Is_Ok_To_End() override { return true; }
 	long OPENYR_SYSTEM_CALL Piggyback_CLSID(ClassID *) override { return 0; }
 	bool OPENYR_SYSTEM_CALL Is_Piggybacking() override { return false; }

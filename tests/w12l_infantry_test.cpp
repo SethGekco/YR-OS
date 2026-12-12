@@ -119,7 +119,7 @@ void TestInfantry()
 		&& soldier->Ammo == 3 && soldier->Cloakable);
 	Check("make: the owner counts it", house.OwnedInfantryTypes.GetItemCount(0) == 1);
 	Check("make: a locomotor of the type's class, linked, one reference", legsMade == 1 && soldier->Locomotor != nullptr
-		&& soldier->Locomotor->LinkedTo == soldier && soldier->Locomotor->RefCount == 1);
+		&& LocomotionClass::Of(soldier->Locomotor)->LinkedTo == soldier && LocomotionClass::Of(soldier->Locomotor)->RefCount == 1);
 	Check("make: the body turns at 127", soldier->PrimaryFacing.ROT.Raw == 0x7F00);
 
 	// Without a type: no locomotor, nothing from Init (Health stays the

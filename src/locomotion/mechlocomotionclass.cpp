@@ -50,7 +50,7 @@ MechLocomotionClass::~MechLocomotionClass()
 }
 
 // gamemd 0x5B1960 MechLocomotionClass::GetClassID(CLSID *)
-long OPENYR_SYSTEM_CALL MechLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL MechLocomotionClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER

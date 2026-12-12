@@ -79,18 +79,18 @@ long OPENYR_SYSTEM_CALL LocomotionClass::QueryInterface(ClassID const & interfac
 	*out = nullptr;
 	// The four ids are compared in this order, each as four dwords; the
 	// first and third answer the ILocomotion pointer, the second and fourth
-	// the IPersistStream one. One object stands for both here.
+	// the IPersistStream one (the object).
 	if (Platform_SameId(interfaceId, IID_IUnknown)) {
-		*out = this;
+		*out = static_cast<ILocomotion *>(this);
 	}
 	if (Platform_SameId(interfaceId, IID_IPersistStream)) {
-		*out = this;
+		*out = static_cast<COM::IPersistStream *>(this);
 	}
 	if (Platform_SameId(interfaceId, IID_ILocomotion)) {
-		*out = this;
+		*out = static_cast<ILocomotion *>(this);
 	}
 	if (Platform_SameId(interfaceId, IID_IPersist)) {
-		*out = this;
+		*out = static_cast<COM::IPersist *>(this);
 	}
 	if (*out == nullptr) {
 		return static_cast<long>(0x80004002u); // E_NOINTERFACE
@@ -100,13 +100,13 @@ long OPENYR_SYSTEM_CALL LocomotionClass::QueryInterface(ClassID const & interfac
 }
 
 // gamemd 0x4B4C30 LocomotionClass::IsDirty()
-long OPENYR_SYSTEM_CALL LocomotionClass::IsDirty()
+long OPENYR_SYSTEM_CALL LocomotionClass::IsDirty() const
 {
 	return Dirty ? 0 : 1; // S_OK / S_FALSE
 }
 
 // gamemd 0x55AB40 LocomotionClass::GetSizeMax(ULARGE_INTEGER*)
-long OPENYR_SYSTEM_CALL LocomotionClass::GetSizeMax(unsigned long long * size)
+long OPENYR_SYSTEM_CALL LocomotionClass::GetSizeMax(unsigned long long * size) const
 {
 	if (size == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -117,7 +117,7 @@ long OPENYR_SYSTEM_CALL LocomotionClass::GetSizeMax(unsigned long long * size)
 }
 
 // gamemd 0x41C250 LocomotionClass::CreateInstance(ILocomotion**, const CLSID*, LPUNKNOWN, DWORD)
-long LocomotionClass::CreateInstance(LocomotionClass ** holder, ClassID const * classId, void * outer, unsigned context)
+long LocomotionClass::CreateInstance(ILocomotion ** holder, ClassID const * classId, void * outer, unsigned context)
 {
 	if (*holder != nullptr) {
 		(*holder)->Release();
@@ -125,7 +125,7 @@ long LocomotionClass::CreateInstance(LocomotionClass ** holder, ClassID const * 
 	if ((context & 0x14) == 0) {
 		void * made = nullptr;
 		long const result = Platform_CoCreateInstance(*classId, outer, context, IID_ILocomotion, &made);
-		*holder = static_cast<LocomotionClass *>(made);
+		*holder = static_cast<ILocomotion *>(made);
 		return result;
 	}
 	// A server context: the object as IUnknown first (the original reuses
@@ -143,14 +143,12 @@ long LocomotionClass::CreateInstance(LocomotionClass ** holder, ClassID const * 
 	void * made = nullptr;
 	long result = Platform_CoCreateInstance(*classId, outer, context, IID_IUnknown, &made);
 	if (static_cast<int>(result) >= 0) {
-		// Every class the registry makes is a locomotor, whose IUnknown is
-		// the object itself in this model.
-		LocomotionClass * const unknown = static_cast<LocomotionClass *>(made);
+		COM::IUnknown * const unknown = static_cast<COM::IUnknown *>(made);
 		result = Platform_OleRun(unknown);
 		if (static_cast<int>(result) >= 0) {
 			void * locomotion = nullptr;
 			result = unknown->QueryInterface(IID_ILocomotion, &locomotion);
-			*holder = static_cast<LocomotionClass *>(locomotion);
+			*holder = static_cast<ILocomotion *>(locomotion);
 		}
 		unknown->Release();
 	}
@@ -158,9 +156,9 @@ long LocomotionClass::CreateInstance(LocomotionClass ** holder, ClassID const * 
 }
 
 // gamemd 0x45AF20 LocomotionClass::TryPiggyback(IPiggyback**, ILocomotion**)
-long LocomotionClass::TryPiggyback(IPiggyback ** piggy, LocomotionClass ** locomotor)
+long LocomotionClass::TryPiggyback(IPiggyback ** piggy, ILocomotion ** locomotor)
 {
-	LocomotionClass * const source = *locomotor;
+	ILocomotion * const source = *locomotor;
 	if (source == nullptr) {
 		IPiggyback * const held = *piggy;
 		if (held != nullptr) {
@@ -196,10 +194,10 @@ IPiggyback ** LocomotionClass::AssignPiggyback(IPiggyback ** holder, IPiggyback 
 	return holder;
 }
 
-// gamemd 0x45A170 LocomotionClass::AddRef1(LocomotionClass**)
+// gamemd 0x45A170 LocomotionClass::AddRef1(ILocomotion**)
 // gamemd 0x6CE270 LocomotionClass::AddRef2(LocomotionClass**)
 // (The executable has the body twice, for two holder types.)
-void LocomotionClass::AddRef1(LocomotionClass ** locomotor)
+void LocomotionClass::AddRef1(ILocomotion ** locomotor)
 {
 	if (*locomotor != nullptr) {
 		(*locomotor)->AddRef();
@@ -843,21 +841,28 @@ long LocomotionClass::Load_Image(IStream * stream)
 	return result;
 }
 
-// gamemd 0x4B4D50 LocomotionClass::ReleaseHolder(LocomotionClass **) (?)
-// gamemd 0x4B4D60 LocomotionClass::ReleaseHolder(LocomotionClass **) (?)
-void LocomotionClass::ReleaseHolder(LocomotionClass ** holder)
+// gamemd 0x4B4D50 LocomotionClass::ReleaseHolder(IPersist **) (?)
+void LocomotionClass::ReleaseHolder(COM::IPersist ** holder)
 {
 	if (*holder != nullptr) {
 		(*holder)->Release(); // +0x08
 	}
 }
 
-// gamemd 0x45AEA0 LocomotionClass::AssignPersist(LocomotionClass **, LocomotionClass * const *) (?)
-long LocomotionClass::AssignPersist(LocomotionClass ** holder, LocomotionClass * const * source)
+// gamemd 0x4B4D60 LocomotionClass::ReleaseHolder(IPersistStream **) (?)
+void LocomotionClass::ReleaseHolder(COM::IPersistStream ** holder)
 {
-	LocomotionClass * const from = *source;
+	if (*holder != nullptr) {
+		(*holder)->Release(); // +0x08
+	}
+}
+
+// gamemd 0x45AEA0 LocomotionClass::AssignPersist(IPersist **, ILocomotion * const *) (?)
+long LocomotionClass::AssignPersist(COM::IPersist ** holder, ILocomotion * const * source)
+{
+	ILocomotion * const from = *source;
 	if (from == nullptr) {
-		LocomotionClass * const old = *holder;
+		COM::IPersist * const old = *holder;
 		if (old != nullptr) {
 			*holder = nullptr;
 			old->Release();
@@ -876,11 +881,11 @@ long LocomotionClass::AssignPersist(LocomotionClass ** holder, LocomotionClass *
 	if (*holder != nullptr) {
 		(*holder)->Release();
 	}
-	*holder = static_cast<LocomotionClass *>(got);
+	*holder = static_cast<COM::IPersist *>(got);
 	return result;
 }
 
-long LocomotionClass::Save_With_Piggybackee(IStream * stream, int clearDirty, LocomotionClass * piggybackee)
+long LocomotionClass::Save_With_Piggybackee(IStream * stream, int clearDirty, ILocomotion * piggybackee)
 {
 	long const result = LocomotionClass::Save(stream, clearDirty); // 0x55AA60
 	if (static_cast<int>(result) < 0) {
@@ -898,14 +903,14 @@ long LocomotionClass::Save_With_Piggybackee(IStream * stream, int clearDirty, Lo
 	// ({00000109-0000-0000-C000-000000000046}, the id at 0x820270). A
 	// failure other than E_NOINTERFACE raises a COM error in the
 	// original; here the holder just stays empty.
-	LocomotionClass * persist = nullptr;
+	COM::IPersistStream * persist = nullptr;
 	void * got = nullptr;
 	long const asked = piggybackee->QueryInterface(IID_IPersistStream, &got);
 	if (static_cast<int>(asked) < 0) {
 		ReleaseHolder(&persist); // 0x4B4D60
 		persist = nullptr;
 	} else {
-		persist = static_cast<LocomotionClass *>(got);
+		persist = static_cast<COM::IPersistStream *>(got);
 	}
 	long const saved = Platform_OleSaveToStream(persist, stream); // the import at 0x7E15F4
 	if (persist != nullptr) {
@@ -914,7 +919,7 @@ long LocomotionClass::Save_With_Piggybackee(IStream * stream, int clearDirty, Lo
 	return saved;
 }
 
-long LocomotionClass::Piggyback_CLSID_Of(ClassID * classId, LocomotionClass * const * piggybackee)
+long LocomotionClass::Piggyback_CLSID_Of(ClassID * classId, ILocomotion * const * piggybackee)
 {
 	if (classId == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -922,14 +927,14 @@ long LocomotionClass::Piggyback_CLSID_Of(ClassID * classId, LocomotionClass * co
 	// An IPersist holder: of the locomotor underneath when there is one,
 	// else of this object itself. A failed query other than E_NOINTERFACE
 	// raises a COM error in the original; here the holder stays empty.
-	LocomotionClass * persist = nullptr;
+	COM::IPersist * persist = nullptr;
 	if (*piggybackee != nullptr) {
 		AssignPersist(&persist, piggybackee); // 0x45AEA0
 	} else {
 		void * got = nullptr;
 		long const asked = QueryInterface(IID_IPersist, &got); // 0x818858
 		ReleaseHolder(&persist); // 0x4B4D50, on the empty holder
-		persist = static_cast<int>(asked) < 0 ? nullptr : static_cast<LocomotionClass *>(got);
+		persist = static_cast<int>(asked) < 0 ? nullptr : static_cast<COM::IPersist *>(got);
 	}
 	if (persist == nullptr) {
 		return static_cast<long>(0x80004005u); // E_FAIL

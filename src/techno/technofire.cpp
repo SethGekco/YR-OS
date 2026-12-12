@@ -155,7 +155,7 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 	if (warhead != nullptr && warhead->IsLocomotor
 		&& (target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0
 		&& static_cast<TechnoClass *>(target)->GetTechnoType()->JumpJet) { // +0xD94
-		LocomotionClass * const locomotor = static_cast<FootClass *>(target)->Locomotor; // +0x674
+		ILocomotion * const locomotor = static_cast<FootClass *>(target)->Locomotor; // +0x674
 		// The original raises a COM error (0x7DC720 with E_POINTER) for a
 		// foot without a locomotor; here such a foot is not moving.
 		if (locomotor != nullptr && locomotor->Is_Moving_Now()) { // ILocomotion slot 32

@@ -93,7 +93,7 @@ unsigned long OPENYR_SYSTEM_CALL DropPodLocomotionClass::Release()
 }
 
 // gamemd 0x4B6200 DropPodLocomotionClass::GetClassID(CLSID *)
-long OPENYR_SYSTEM_CALL DropPodLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL DropPodLocomotionClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -116,7 +116,7 @@ int OPENYR_SYSTEM_CALL DropPodLocomotionClass::Drawing_Code()
 }
 
 // gamemd 0x4B63B0 DropPodLocomotionClass::Begin_Piggyback(ILocomotion *)
-long OPENYR_SYSTEM_CALL DropPodLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
+long OPENYR_SYSTEM_CALL DropPodLocomotionClass::Begin_Piggyback(ILocomotion * pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -130,7 +130,7 @@ long OPENYR_SYSTEM_CALL DropPodLocomotionClass::Begin_Piggyback(LocomotionClass 
 }
 
 // gamemd 0x4B6400 DropPodLocomotionClass::End_Piggyback(ILocomotion **)
-long OPENYR_SYSTEM_CALL DropPodLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
+long OPENYR_SYSTEM_CALL DropPodLocomotionClass::End_Piggyback(ILocomotion ** pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -173,7 +173,7 @@ long OPENYR_SYSTEM_CALL DropPodLocomotionClass::Load(IStream * stream)
 	if (present != 0) {
 		void * loaded = nullptr;
 		long const loadResult = Platform_OleLoadFromStream(stream, IID_ILocomotion, &loaded); // 0x7ED358
-		Piggybackee = static_cast<LocomotionClass *>(loaded);
+		Piggybackee = static_cast<ILocomotion *>(loaded);
 		return loadResult;
 	}
 	return result;
@@ -193,7 +193,7 @@ void DropPodLocomotionClass::Unpack_Image(unsigned char const * image)
 	LocomotionClass::Unpack_Image(image);
 	OutOfMap = image[0x1C] != 0;
 	DestinationCoords = GetCoord(image, 0x20);
-	Piggybackee = reinterpret_cast<LocomotionClass *>(static_cast<std::uintptr_t>(Get32(image, 0x2C)));
+	Piggybackee = reinterpret_cast<ILocomotion *>(static_cast<std::uintptr_t>(Get32(image, 0x2C)));
 }
 
 // gamemd 0x4B62C0 DropPodLocomotionClass::Save(IStream *, BOOL)

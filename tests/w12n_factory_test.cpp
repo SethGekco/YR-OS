@@ -144,7 +144,7 @@ void Script(char const * name)
 	if constexpr (GameNewWorks<T>) {
 		Check(name, "create: a new locomotor", made == Ok && out != nullptr);
 		if (out != nullptr) {
-			LocomotionClass * const loco = static_cast<LocomotionClass *>(out);
+			LocomotionClass * const loco = LocomotionClass::Of(static_cast<ILocomotion *>(out));
 			Check(name, "create: of the class, one reference", dynamic_cast<T *>(loco) != nullptr && loco->RefCount == 1);
 			Check(name, "create: released again", loco->Release() == 0);
 		}
@@ -166,7 +166,7 @@ void Script(char const * name)
 	if constexpr (GameNewWorks<T>) {
 		Check(name, "creator: made", created == Ok && out != nullptr);
 		if (out != nullptr) {
-			static_cast<LocomotionClass *>(out)->Release();
+			static_cast<COM::IUnknown *>(out)->Release();
 		}
 	} else {
 		Check(name, "creator: abstract", created == OutOfMemory && out == nullptr);

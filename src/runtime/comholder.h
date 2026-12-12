@@ -3,12 +3,15 @@
 // (?) Three bodies of the COM support templates' interface holders
 // (_com_ptr_t, YRpp's ILocomotionPtr and its kin: a holder is one pointer
 // to the interface held) that the executable keeps as functions of their
-// own, each a __thiscall on the holder. LocomotionClass stands for the
-// interfaces, as in locomotion/locomotionclass.h, whose ReleaseHolder
+// own, each a __thiscall on the holder (locomotion/locomotionclass.h has
+// the interfaces), as LocomotionClass's ReleaseHolder
 // (0x4B4D50) and AssignPersist (0x45AEA0) are copies of the same templates.
 // Named by behavior.
 
-class LocomotionClass;
+struct ILocomotion;
+namespace COM {
+struct IPersist;
+}
 
 namespace ComHolder {
 
@@ -16,11 +19,11 @@ namespace ComHolder {
 // E_POINTER (0x80004003) through the COM error handler (0x7DC720,
 // ComSupport::Issue_Error in runtime/comerror.h); its callers call through
 // the answer at once.
-LocomotionClass * Get(LocomotionClass * const * holder);
+ILocomotion * Get(ILocomotion * const * holder);
 
 // (?) What the holder holds is released (slot 2); the pointer itself is
 // left as it is (the body of 0x4B4D50 again).
-void Release(LocomotionClass ** holder);
+void Release(ILocomotion ** holder);
 
 // (?) A holder made from another holder by QueryInterface: `holder` is
 // emptied first (not released: it is being constructed); then, when
@@ -30,14 +33,14 @@ void Release(LocomotionClass ** holder);
 // A failure other than E_NOINTERFACE (0x80004002) is then raised through
 // the COM error handler (0x7DC720), the holder left empty; FIX
 // ComPersistQueryRaise in the body carries on with the empty holder.
-LocomotionClass ** Construct_Persist(LocomotionClass ** holder, LocomotionClass * const * source);
+COM::IPersist ** Construct_Persist(COM::IPersist ** holder, ILocomotion * const * source);
 
 // (?) The holder's assignment of an interface (the body of
 // _com_ptr_t<IPiggyback>::operator=, 0x5233A0, for the locomotor's
 // holder): when `value` is not what the holder holds it is stored, gets a
 // reference (slot 1), and the old one, if any, is released (slot 2).
 // Answers `holder`.
-LocomotionClass ** Assign(LocomotionClass ** holder, LocomotionClass * value);
+ILocomotion ** Assign(ILocomotion ** holder, ILocomotion * value);
 
 // (?) The holder compared with a null pointer constant
 // (_com_ptr_t<IStream>::operator==(int), 0x4A31F0, CStreamClass's

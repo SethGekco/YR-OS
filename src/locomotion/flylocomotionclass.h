@@ -21,14 +21,14 @@ public:
 	~FlyLocomotionClass() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 	// IPersistStream slot 5: the base's worker (Load_Image), whose answer
 	// it gives; the executable stores the two vtables again after a load
 	// that succeeded.
 	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 	// IPersistStream slot 9.
 	// gamemd 0x4D0390 FlyLocomotionClass::Size()
-	int Size() override { return 0x60; }
+	int Size() const override { return 0x60; }
 
 	// Slot 3: the base's link; when that succeeds, AirportBound is the
 	// object's (an aircraft whose type is AirportBound), false for any

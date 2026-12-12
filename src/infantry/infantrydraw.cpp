@@ -47,9 +47,9 @@ int Eighth(DirStruct const & facing)
 // locomotor held; released by 0x4B4D50) compared with `id`. The executable
 // raises a COM error (with E_POINTER when there is no locomotor or no
 // answer, else the failed query's result unless E_NOINTERFACE).
-bool LocomotorIs(LocomotionClass * const & locomotor, ClassID const & id)
+bool LocomotorIs(ILocomotion * const & locomotor, ClassID const & id)
 {
-	LocomotionClass * persist = nullptr;
+	COM::IPersist * persist = nullptr;
 	if (locomotor != nullptr) {
 		LocomotionClass::AssignPersist(&persist, &locomotor);
 	}

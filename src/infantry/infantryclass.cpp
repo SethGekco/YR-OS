@@ -363,7 +363,7 @@ bool InfantryClass::ChronoWarpTo(CoordStruct coords)
 	SetDestination(MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}), true); // 0x565730; slot 288
 	Locomotor->Force_Immediate_Destination(coords);    // ILocomotion slot 30
 	// A teleport locomotor (CLSCTX 7) and its IPiggyback.
-	LocomotionClass * teleport = nullptr;
+	ILocomotion * teleport = nullptr;
 	LocomotionClass::CreateInstance(&teleport, &ClassIds::TeleportLocomotion, nullptr, 7); // 0x41C250
 	IPiggyback * piggy = nullptr;
 	if (teleport != nullptr) {
@@ -395,7 +395,7 @@ bool InfantryClass::ChronoWarpTo(CoordStruct coords)
 	}
 	teleport->Link_To_Object(static_cast<ObjectClass *>(this)); // ILocomotion slot 3
 	piggy->Begin_Piggyback(Locomotor);                           // IPiggyback slot 3, the old locomotor
-	LocomotionClass * const old = Locomotor;
+	ILocomotion * const old = Locomotor;
 	if (old != teleport) {
 		Locomotor = teleport;
 		teleport->AddRef();
@@ -639,7 +639,7 @@ int InfantryClass::GetFireError(AbstractClass * target, int weaponIndex, bool ch
 		// executable raises a COM error for a failed query other than
 		// E_NOINTERFACE, and E_POINTER for no answer (no locomotor
 		// either).
-		LocomotionClass * persist = nullptr;
+		COM::IPersist * persist = nullptr;
 		if (Locomotor != nullptr) { // +0x674
 			LocomotionClass::AssignPersist(&persist, &Locomotor);
 		}
@@ -1225,7 +1225,7 @@ void InfantryClass::vt_entry_4F4()
 	// than E_NOINTERFACE raises a COM error there) is asked its class id,
 	// which nothing reads, and released. The executable raises E_POINTER
 	// (0x7DC720) without a locomotor (+0x674) or its IPersist.
-	LocomotionClass * persist = nullptr;
+	COM::IPersist * persist = nullptr;
 	if (Locomotor != nullptr) {
 		LocomotionClass::AssignPersist(&persist, &Locomotor);
 	}
@@ -1281,7 +1281,7 @@ bool InfantryClass::vt_entry_4F8()
 	// The locomotor's class id through IPersist (0x5233D0, then IPersist
 	// slot 3, the holder let go through 0x4B4D50). The executable raises
 	// E_POINTER (0x7DC720) without a locomotor or its IPersist.
-	LocomotionClass * persist = nullptr;
+	COM::IPersist * persist = nullptr;
 	ComHolder::Construct_Persist(&persist, &Locomotor); // +0x674
 	bool jumpjet = false;
 	bool asked = true;
@@ -1313,7 +1313,7 @@ bool InfantryClass::vt_entry_4F8()
 	// the jumpjet rides on it. The game registers the walking locomotor,
 	// which has IPiggyback, so the walker is never missing there; the swap
 	// is given up (false) when the walker has no IPiggyback.
-	LocomotionClass * walker = nullptr;
+	ILocomotion * walker = nullptr;
 	LocomotionClass::CreateInstance(&walker, &ClassIds::WalkLocomotion, nullptr, 7); // 0x41C250
 	if constexpr (Fixes::Enabled) {
 		// FIX InfantryLandNoWalker: the executable raises a COM error

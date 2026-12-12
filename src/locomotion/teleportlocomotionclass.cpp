@@ -97,7 +97,7 @@ unsigned long OPENYR_SYSTEM_CALL TeleportLocomotionClass::Release()
 }
 
 // gamemd 0x719C60 TeleportLocomotionClass::GetClassID(CLSID *)
-long OPENYR_SYSTEM_CALL TeleportLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL TeleportLocomotionClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -766,7 +766,7 @@ void OPENYR_SYSTEM_CALL TeleportLocomotionClass::Mark_All_Occupation_Bits(MarkTy
 }
 
 // gamemd 0x719E90 TeleportLocomotionClass::Begin_Piggyback(ILocomotion *)
-long OPENYR_SYSTEM_CALL TeleportLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
+long OPENYR_SYSTEM_CALL TeleportLocomotionClass::Begin_Piggyback(ILocomotion * pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -780,7 +780,7 @@ long OPENYR_SYSTEM_CALL TeleportLocomotionClass::Begin_Piggyback(LocomotionClass
 }
 
 // gamemd 0x719EE0 TeleportLocomotionClass::End_Piggyback(ILocomotion **)
-long OPENYR_SYSTEM_CALL TeleportLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
+long OPENYR_SYSTEM_CALL TeleportLocomotionClass::End_Piggyback(ILocomotion ** pointer)
 {
 	if (pointer == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -841,7 +841,7 @@ long OPENYR_SYSTEM_CALL TeleportLocomotionClass::Load(IStream * stream)
 	if (present != 0) {
 		void * loaded = nullptr;
 		long const loadResult = Platform_OleLoadFromStream(stream, IID_ILocomotion, &loaded); // 0x7ED358
-		Piggybackee = static_cast<LocomotionClass *>(loaded);
+		Piggybackee = static_cast<ILocomotion *>(loaded);
 		return loadResult;
 	}
 	return result;
@@ -875,7 +875,7 @@ void TeleportLocomotionClass::Unpack_Image(unsigned char const * image)
 	Timer.StartTime = static_cast<int>(Get32(image, 0x3C));
 	Timer.Clock = static_cast<int>(Get32(image, 0x40));
 	Timer.TimeLeft = static_cast<int>(Get32(image, 0x44));
-	Piggybackee = reinterpret_cast<LocomotionClass *>(static_cast<std::uintptr_t>(Get32(image, 0x48)));
+	Piggybackee = reinterpret_cast<ILocomotion *>(static_cast<std::uintptr_t>(Get32(image, 0x48)));
 }
 
 // gamemd 0x719D40 TeleportLocomotionClass::Save(IStream *, BOOL)

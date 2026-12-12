@@ -558,7 +558,7 @@ void TestConstructors()
 		Check("unit: the owner", unit.Owner == &house);
 		Check("unit: listed last", UnitClass::Array.Count == units + 1 && UnitClass::Array.Items[units] == &unit);
 		Check("unit: a locomotor of the type's class, linked, one reference", legsMade == 1 && unit.Locomotor != nullptr
-			&& unit.Locomotor->LinkedTo == &unit && unit.Locomotor->RefCount == 1);
+			&& LocomotionClass::Of(unit.Locomotor)->LinkedTo == &unit && LocomotionClass::Of(unit.Locomotor)->RefCount == 1);
 		Check("unit: both facings turn at the type's ROT", unit.PrimaryFacing.ROT.Raw == 0x0500
 			&& unit.SecondaryFacing.ROT.Raw == 0x0500);
 		Check("unit: ammo is the type's Ammo when InitialAmmo is -1", unit.Ammo == 7);
@@ -640,7 +640,7 @@ void TestConstructors()
 			&& plane.IsReturningFromAttackRun);
 		Check("aircraft: listed last", AircraftClass::Array.Count == planes + 1 && AircraftClass::Array.Items[planes] == &plane);
 		Check("aircraft: a locomotor, linked, one reference", legsMade == 1 && plane.Locomotor != nullptr
-			&& plane.Locomotor->LinkedTo == &plane && plane.Locomotor->RefCount == 1);
+			&& LocomotionClass::Of(plane.Locomotor)->LinkedTo == &plane && LocomotionClass::Of(plane.Locomotor)->RefCount == 1);
 		Check("aircraft: Init ran", plane.PlanningToken != nullptr && plane.PrimaryFacing.ROT.Raw == 0x0300
 			&& plane.SecondaryFacing.ROT.Raw == 0x0300 && plane.Ammo == 6 && plane.Health == 150
 			&& plane.EstimatedHealth == 150 && plane.CountedAsOwned && !plane.Veterancy.IsVeteran());

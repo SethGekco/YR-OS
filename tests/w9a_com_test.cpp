@@ -64,7 +64,7 @@ struct Mute : FakeLocomotion
 
 void TestHolders()
 {
-	LocomotionClass * holder = nullptr;
+	COM::IPersist * holder = nullptr;
 	LocomotionClass::ReleaseHolder(&holder);
 	Check("release: an empty holder", holder == nullptr);
 	FakeLocomotion held;
@@ -76,7 +76,7 @@ void TestHolders()
 	// Assignment by asking for IPersist.
 	FakeLocomotion source;
 	source.RefCount = 4;
-	LocomotionClass * from = &source;
+	ILocomotion * from = &source;
 	Check("assign: the answer of the query", Is(LocomotionClass::AssignPersist(&holder, &from), 0));
 	Check("assign: the old one is released, the new one referenced", held.RefCount == 1 && holder == &source
 		&& source.RefCount == 5);

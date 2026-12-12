@@ -19,7 +19,7 @@ public:
 	~MechLocomotionClass() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
 	// IPersistStream slot 5: the base's worker (Load_Image), whose answer
 	// it gives; the executable stores the two vtables again after a load
@@ -28,7 +28,7 @@ public:
 
 	// IPersistStream slot 9.
 	// gamemd 0x5B1B40 MechLocomotionClass::Size()
-	int Size() override { return 0x34; }
+	int Size() const override { return 0x34; }
 
 	// Slot 4: the IsMoving flag.
 	// gamemd 0x5AFF70 MechLocomotionClass::Is_Moving()

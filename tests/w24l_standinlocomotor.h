@@ -38,7 +38,7 @@ struct StandInLocomotor : FakeLocomotion
 	}
 	Layer OPENYR_SYSTEM_CALL In_Which_Layer() override { return Layer::Ground; }
 	bool OPENYR_SYSTEM_CALL Is_To_Have_Shadow() override { return false; }
-	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override
 	{
 		*id = ClassID{};
 		return 0;

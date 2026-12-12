@@ -119,7 +119,7 @@ void TestRefused(InfantryTypeClass & jumper, InfantryTypeClass & walkerType, Cel
 		// A walking soldier (its locomotor is no jumpjet): false.
 		FakeInfantry soldier;
 		soldier.Type = &jumper;
-		LocomotionClass * walker = nullptr;
+		ILocomotion * walker = nullptr;
 		LocomotionClass::CreateInstance(&walker, &WalkID, nullptr, 7);
 		soldier.Locomotor = walker;
 		soldier.Destination = &cell;

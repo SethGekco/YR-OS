@@ -70,7 +70,7 @@ struct Motor : FakeLocomotion
 {
 	bool OPENYR_SYSTEM_CALL Is_Moving() override { return Moving; }
 	bool OPENYR_SYSTEM_CALL Is_Powered() override { return Powered; }
-	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override
 	{
 		*id = Id;
 		return 0;

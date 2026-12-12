@@ -103,11 +103,22 @@ long Create_From_Stream(IStream * stream, ClassID const & interfaceId, void ** o
 
 long Platform_OleLoadFromStream(IStream * stream, ClassID const & interfaceId, void ** out)
 {
-	long const result = Create_From_Stream(stream, interfaceId, out);
+	long result = Create_From_Stream(stream, interfaceId, out);
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	return static_cast<LocomotionClass *>(*out)->Load(stream);
+	COM::IUnknown * const object = static_cast<COM::IUnknown *>(*out);
+	void * persist = nullptr;
+	result = object->QueryInterface(LocomotionClass::IID_IPersistStream, &persist);
+	if (static_cast<int>(result) < 0) {
+		object->Release();
+		*out = nullptr;
+		return result;
+	}
+	COM::IPersistStream * const loader = static_cast<COM::IPersistStream *>(persist);
+	result = loader->Load(stream);
+	loader->Release();
+	return result;
 }
 
 long Platform_OleLoadObjectFromStream(IStream * stream, ClassID const & interfaceId, void ** out)
@@ -139,24 +150,7 @@ long Write_Class_Id(ClassID const & id, IStream * stream)
 
 } // namespace
 
-long Platform_OleSaveToStream(LocomotionClass * object, IStream * stream)
-{
-	if (object == nullptr || stream == nullptr) {
-		return static_cast<long>(0x80070057u); // E_INVALIDARG
-	}
-	ClassID id{};
-	long result = object->GetClassID(&id);
-	if (static_cast<int>(result) < 0) {
-		return result;
-	}
-	result = Write_Class_Id(id, stream);
-	if (static_cast<int>(result) < 0) {
-		return result;
-	}
-	return object->Save(stream, 1);
-}
-
-long Platform_OleSaveToStream(AbstractClass * object, IStream * stream)
+long Platform_OleSaveToStream(COM::IPersistStream * object, IStream * stream)
 {
 	if (object == nullptr || stream == nullptr) {
 		return static_cast<long>(0x80070057u); // E_INVALIDARG

@@ -115,9 +115,9 @@ FootClass * AsFoot(TechnoClass * techno)
 // E_POINTER (0x7DC720) when it is null. Whether its motor is on, and
 // switching it on. (Defined after Mission_Repair, the function their fix
 // is listed under.)
-LocomotionClass * LocomotorOf(TechnoClass * techno);
-bool IsPowered(LocomotionClass * locomotor);
-void PowerOn(LocomotionClass * locomotor);
+ILocomotion * LocomotorOf(TechnoClass * techno);
+bool IsPowered(ILocomotion * locomotor);
+void PowerOn(ILocomotion * locomotor);
 
 // The cell a repaired unit leaves the depot for: the building's exit cell
 // for it (slot 309, none preferred) or, when the building keeps an archive
@@ -305,12 +305,18 @@ int BuildingClass::Mission_Repair()
 		}
 		IsReadyToCommence = false;
 		int reach = 100;
-		LocomotionClass * const locomotor = LocomotorOf(GetNthLink(0));
+		ILocomotion * const locomotor = LocomotorOf(GetNthLink(0));
 		if (locomotor != nullptr) {
-			// Through an IPersist smart pointer (0x45AEA0, IPersist slot 3);
-			// the locomotor is one object here.
+			// Through an IPersist smart pointer (0x45AEA0, IPersist slot 3,
+			// released by 0x4B4D50).
+			COM::IPersist * persist = nullptr;
+			ILocomotion * const held = locomotor;
+			LocomotionClass::AssignPersist(&persist, &held); // 0x45AEA0
 			ClassID id{};
-			locomotor->GetClassID(&id);
+			if (persist != nullptr) {
+				persist->GetClassID(&id);
+			}
+			LocomotionClass::ReleaseHolder(&persist); // 0x4B4D50
 			if (Platform_SameId(id, ClassIds::HoverLocomotion) || Platform_SameId(id, ClassIds::ShipLocomotion)) {
 				reach = 200;
 			}
@@ -348,7 +354,7 @@ int BuildingClass::Mission_Repair()
 		if (DistanceToDockingCoord(GetNthLink(0)) < 200) {
 			// On the pad: a powered locomotor at rest is switched off and
 			// that is all for now.
-			LocomotionClass * const locomotor = LocomotorOf(unit);
+			ILocomotion * const locomotor = LocomotorOf(unit);
 			if (IsPowered(locomotor)) {
 				if (!locomotor->Is_Moving()) { // ILocomotion slot 4
 					locomotor->Power_Off(); // slot 23
@@ -491,7 +497,7 @@ int BuildingClass::Mission_Repair()
 
 namespace {
 
-LocomotionClass * LocomotorOf(TechnoClass * techno)
+ILocomotion * LocomotorOf(TechnoClass * techno)
 {
 	if constexpr (Fixes::Enabled) {
 		// FIX RepairLinkNoLocomotor: the executable reads +0x674 of the
@@ -503,14 +509,14 @@ LocomotionClass * LocomotorOf(TechnoClass * techno)
 		FootClass * const foot = AsFoot(techno);
 		return foot == nullptr ? nullptr : foot->Locomotor;
 	}
-	LocomotionClass * const locomotor = static_cast<FootClass *>(techno)->Locomotor; // +0x674
+	ILocomotion * const locomotor = static_cast<FootClass *>(techno)->Locomotor; // +0x674
 	if (locomotor == nullptr) {
 		ComSupport::Issue_Error(ComSupport::PointerError);
 	}
 	return locomotor;
 }
 
-bool IsPowered(LocomotionClass * locomotor)
+bool IsPowered(ILocomotion * locomotor)
 {
 	if constexpr (Fixes::Enabled) {
 		// FIX RepairLinkNoLocomotor (as above)
@@ -521,7 +527,7 @@ bool IsPowered(LocomotionClass * locomotor)
 	return locomotor->Is_Powered(); // ILocomotion slot 24
 }
 
-void PowerOn(LocomotionClass * locomotor)
+void PowerOn(ILocomotion * locomotor)
 {
 	if constexpr (Fixes::Enabled) {
 		// FIX RepairLinkNoLocomotor (as above)

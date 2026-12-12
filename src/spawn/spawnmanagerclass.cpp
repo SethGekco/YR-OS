@@ -493,7 +493,7 @@ void SpawnManagerClass::Update()
 				// The carrier's locomotor is read as a foot's (+0x674). The
 				// original raises a COM error (0x7DC720 with E_POINTER)
 				// for none; here no locomotor is not moving.
-				LocomotionClass * const locomotor = static_cast<FootClass *>(Owner)->Locomotor;
+				ILocomotion * const locomotor = static_cast<FootClass *>(Owner)->Locomotor;
 				if (locomotor != nullptr && (locomotor->Is_Moving() || locomotor->Is_Moving_Now())) { // slots 4, 32
 					break;
 				}

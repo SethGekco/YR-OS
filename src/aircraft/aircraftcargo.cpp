@@ -59,14 +59,14 @@ void AircraftClass::Drop_Off_Cargo()
 		cargo->Locomotor->Release(); // slot 2
 	}
 	cargo->Locomotor = nullptr;
-	LocomotionClass * made = nullptr;
+	ILocomotion * made = nullptr;
 	long const created = LocomotionClass::CreateInstance(&made, &cargo->GetTechnoType()->Locomotor, nullptr, 7); // slot 33; +0x34C
 	if constexpr (!Fixes::Enabled) {
 		if (static_cast<int>(created) < 0 && created != static_cast<long>(0x80004002u)) { // E_NOINTERFACE
 			ComSupport::Issue_Error(created);
 		}
 	}
-	LocomotionClass * const old = cargo->Locomotor;
+	ILocomotion * const old = cargo->Locomotor;
 	if (old != made) {
 		cargo->Locomotor = made;
 		if (made != nullptr) {

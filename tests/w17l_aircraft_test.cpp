@@ -64,6 +64,12 @@ struct Jet : Plane
 	std::vector<AbstractClass *> Destinations;
 };
 
+// A locomotor with the one reference its holder (the aircraft) has.
+struct HeldLocomotion : FakeLocomotion
+{
+	HeldLocomotion() { RefCount = 1; }
+};
+
 struct Scene
 {
 	HouseTypeClass Country;
@@ -72,7 +78,7 @@ struct Scene
 	BuildingTypeClass DockType;
 	WeaponTypeClass Gun;
 	Jet Air;
-	FakeLocomotion Engine;
+	HeldLocomotion Engine;
 	TechnoClass * Links[1] = {nullptr};
 	TechnoClass ** SavedItems = nullptr;
 	int SavedCapacity = 0;

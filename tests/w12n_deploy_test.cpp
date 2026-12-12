@@ -91,6 +91,7 @@ void Ready(Things & t)
 	t.Unit.Type = &t.Type;
 	t.Unit.Owner = &t.House;
 	t.Unit.Locomotor = &t.Loco;
+	t.Loco.RefCount = 1; // the holder's reference
 	t.Unit.Height = 0;
 	t.Unit.InAir = false;
 	t.Unit.Deployed = false;

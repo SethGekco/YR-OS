@@ -25,7 +25,7 @@ namespace {
 // circle it faces (the table at 0x8458B0).
 constexpr int VisceroidAttackFrame[8] = {100, 105, 110, 115, 120, 125, 90, 95};
 
-bool LocomotorIsMoving(LocomotionClass * locomotor)
+bool LocomotorIsMoving(ILocomotion * locomotor)
 {
 	// The original raises a COM error (0x7DC720 with E_POINTER) for a foot
 	// without a locomotor; here such a foot is not moving.

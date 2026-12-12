@@ -22,7 +22,7 @@ long OPENYR_SYSTEM_CALL UnitClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	LocomotionClass * const loaded = Locomotor; // +0x674
+	ILocomotion * const loaded = Locomotor; // +0x674
 	// The loading constructor: FootClass's (0x4D3540, which clears the
 	// locomotor holder), then UnitClass's vtables (0x7F5C70, 0x7F5C54,
 	// 0x7F5C4C, 0x7F5C44), the language's part.

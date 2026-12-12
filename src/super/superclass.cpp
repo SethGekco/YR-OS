@@ -1134,7 +1134,7 @@ void Warp(SuperClass & super, ObjectClass * object, CellStruct const & offset, C
 	if (foot->Locomotor != nullptr) { // +0x674
 		LocomotionClass::TryPiggyback(&piggy, &foot->Locomotor); // 0x45AF20
 	}
-	LocomotionClass * teleport = nullptr;
+	ILocomotion * teleport = nullptr;
 	long const made = LocomotionClass::CreateInstance(&teleport, &ClassIds::TeleportLocomotion, nullptr, 7); // 0x41C250
 	bool const isUnit = foot->WhatAmI() == AbstractType::Unit;
 	// A failed creation (other than E_NOINTERFACE) raises a COM error
@@ -1190,7 +1190,7 @@ void Warp(SuperClass & super, ObjectClass * object, CellStruct const & offset, C
 	piggy = carrier;
 	if (piggy != nullptr) {
 		piggy->Begin_Piggyback(foot->Locomotor); // IPiggyback slot 3, the own locomotor
-		LocomotionClass * const old = foot->Locomotor;
+		ILocomotion * const old = foot->Locomotor;
 		if (old != teleport) {
 			foot->Locomotor = teleport;
 			teleport->AddRef(); // 0x6CE270

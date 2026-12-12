@@ -200,7 +200,7 @@ void Shared(char const * name, unsigned firstWord, int size)
 		&& out == static_cast<IPiggyback *>(&loco) && loco.RefCount == 11);
 	out = &loco;
 	check("ILocomotion is the base's answer", Is(loco.QueryInterface(LocomotionClass::IID_ILocomotion, &out), 0)
-		&& out == static_cast<LocomotionClass *>(&loco) && loco.RefCount == 12);
+		&& out == static_cast<ILocomotion *>(&loco) && loco.RefCount == 12);
 	ClassID const unknown{0x12345678u, 1, 2, {1, 2, 3, 4, 5, 6, 7, 8}};
 	out = &loco;
 	check("an unknown interface", Is(loco.QueryInterface(unknown, &out), 0x80004002u) && out == nullptr && loco.RefCount == 12);
@@ -228,7 +228,7 @@ void Shared(char const * name, unsigned firstWord, int size)
 	under.GetClassID(&below);
 	check("the id underneath", Is(loco.Piggyback_CLSID(&answer), 0) && Platform_SameId(answer, below) && under.RefCount == 6);
 	check("the id needs somewhere to go", Is(loco.Piggyback_CLSID(nullptr), 0x80004003u));
-	LocomotionClass * handed = nullptr;
+	ILocomotion * handed = nullptr;
 	check("ending needs somewhere to go", Is(loco.End_Piggyback(nullptr), 0x80004003u) && loco.Piggybackee == &under);
 	check("ending hands the locomotor over with its reference", Is(loco.End_Piggyback(&handed), 0) && handed == &under
 		&& loco.Piggybackee == nullptr && under.RefCount == 6 && !loco.Is_Piggybacking());
@@ -408,7 +408,7 @@ void Teleport()
 	HouseClass * const house = reinterpret_cast<HouseClass *>(static_cast<std::uintptr_t>(0x1234));
 	foot.BeingManipulatedBy = &holder;
 	foot.ChronoWarpedByHouse = house;
-	LocomotionClass * handed = nullptr;
+	ILocomotion * handed = nullptr;
 	Check("teleport: ending clears who holds the object", Is(loco.End_Piggyback(&handed), 0) && handed == &under
 		&& foot.BeingManipulatedBy == nullptr && foot.ChronoWarpedByHouse == nullptr);
 	foot.BeingManipulatedBy = &holder;

@@ -259,14 +259,14 @@ UnitClass::UnitClass(UnitTypeClass * type, HouseClass * owner)
 		// type's class. A failure other than E_NOINTERFACE raises a COM
 		// error (0x7DC720, the game ends), and so does a holder left empty
 		// before the link (E_POINTER).
-		LocomotionClass * made = nullptr;
+		ILocomotion * made = nullptr;
 		long const created = LocomotionClass::CreateInstance(&made, &Type->Locomotor, nullptr, 7); // 0x41C250; type +0x34C
 		if constexpr (!Fixes::Enabled) {
 			if (static_cast<int>(created) < 0 && created != static_cast<long>(0x80004002u)) { // E_NOINTERFACE
 				ComSupport::Issue_Error(created);
 			}
 		}
-		LocomotionClass * const old = Locomotor;
+		ILocomotion * const old = Locomotor;
 		if (old != made) {
 			Locomotor = made;
 			if (made != nullptr) {

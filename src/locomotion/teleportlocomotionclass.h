@@ -32,7 +32,7 @@ public:
 	unsigned long OPENYR_SYSTEM_CALL Release() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 	// IPersistStream slot 5: the base's worker (Load_Image); after a load
 	// that succeeded the timer is made anew (stamped with the current
 	// frame, no time: what was saved is lost) and no locomotor is held;
@@ -46,7 +46,7 @@ public:
 	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 	// IPersistStream slot 9.
 	// gamemd 0x71A120 TeleportLocomotionClass::Size()
-	int Size() override { return 0x4C; }
+	int Size() const override { return 0x4C; }
 	// (?) The class's own slot 10 of the first vtable (YRpp vt_entry_28;
 	// Process calls it): once the timer has run out the object is no
 	// longer warping out; one without a target hurries its targeting
@@ -119,12 +119,12 @@ public:
 	// IPiggyback slot 3: 0x80004003 without `pointer`; 0x80004005 (E_FAIL)
 	// when a locomotor is already underneath; else that locomotor is kept,
 	// with one more reference, answering 0.
-	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass * pointer) override;
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(ILocomotion * pointer) override;
 	// IPiggyback slot 4: 0x80004003 without `pointer`. The linked object,
 	// when there is one, loses BeingManipulatedBy and ChronoWarpedByHouse.
 	// Then the locomotor underneath is handed over in `*pointer` (its
 	// reference with it) answering 0, or 1 (S_FALSE) when there is none.
-	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass ** pointer) override;
+	long OPENYR_SYSTEM_CALL End_Piggyback(ILocomotion ** pointer) override;
 	// IPiggyback slot 5: at rest (slot 4), riding on a locomotor,
 	// unknown_bool_35 clear, the linked object not immobilized, State 0
 	// and the object not held by a locomotor (IsAttackedByLocomotor).
@@ -186,7 +186,7 @@ public:
 	bool unknown_bool_36 = false;            // +0x36
 	int State = 0;                           // +0x38
 	CDTimerClass Timer;                      // +0x3C
-	LocomotionClass * Piggybackee = nullptr; // +0x48 the locomotor underneath (an ILocomotion pointer)
+	ILocomotion * Piggybackee = nullptr; // +0x48 the locomotor underneath (an ILocomotion pointer)
 
 	// The memory image (see LocomotionClass): the base's part, the
 	// IPiggyback vtable at +0x18 and the fields above.

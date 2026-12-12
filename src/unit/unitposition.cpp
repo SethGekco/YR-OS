@@ -79,9 +79,9 @@ void PlayRandomOf(DynamicVectorClass<int> const & sounds, CoordStruct const & wh
 // (slot 3), compared with 0x7E9A40. Without a locomotor or an IPersist
 // the executable raises E_POINTER (0x7DC720); false under FIX
 // UnitPositionNoLocomotor (UpdatePosition).
-bool LocomotorIsHover(LocomotionClass ** holder)
+bool LocomotorIsHover(ILocomotion ** holder)
 {
-	LocomotionClass * persist = nullptr;
+	COM::IPersist * persist = nullptr;
 	if (*holder != nullptr) {
 		LocomotionClass::AssignPersist(&persist, holder); // 0x45AEA0's steps, in line
 	}

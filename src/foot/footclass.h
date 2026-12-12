@@ -11,6 +11,7 @@ class BuildingClass;
 class BuildingTypeClass;
 template<class T> class IndexClass;
 class LocomotionClass;
+struct ILocomotion;
 struct Matrix3D;
 struct SHPStruct;
 struct VoxelCacheStruct;
@@ -1365,7 +1366,7 @@ public:
 	CDTimerClass unknown_timer_650;         // +0x650  YRpp's name
 	CDTimerClass SightTimer;                // +0x65C
 	CDTimerClass BlockagePathTimer;         // +0x668
-	LocomotionClass * Locomotor = nullptr;  // +0x674  YRpp: ILocomotionPtr
+	ILocomotion * Locomotor = nullptr;      // +0x674  YRpp: ILocomotionPtr
 	CoordStruct unknown_point3d_678{};      // +0x678  YRpp's name
 	signed char TubeIndex = -1;             // +0x684  the tunnel the foot is in; -1 (the constructor's value, 0x4D338F) for none
 	signed char TubeFaceIndex = 0;          // +0x685

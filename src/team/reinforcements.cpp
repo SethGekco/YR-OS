@@ -72,7 +72,7 @@ CoordStruct Centre(CellStruct const & cell)
 // A locomotor's IPiggyback, or null (the executable's smart-pointer
 // assignment: QueryInterface, 0x819088, through 0x45A050, the pointer's
 // operator->; a failure stores null).
-IPiggyback * PiggybackOf(LocomotionClass * locomotor)
+IPiggyback * PiggybackOf(ILocomotion * locomotor)
 {
 	if (locomotor == nullptr) {
 		return nullptr;
@@ -618,7 +618,7 @@ bool ChronoIn(TeamTypeClass * type, int waypoint)
 		// for first and let go again for the teleporter's; only reference
 		// counts move.
 		IPiggyback * const own = PiggybackOf(object->Locomotor); // +0x674
-		LocomotionClass * teleport = nullptr;
+		ILocomotion * teleport = nullptr;
 		long const made = LocomotionClass::CreateInstance(&teleport, &ClassIds::TeleportLocomotion, nullptr, 7); // 0x41C250
 		// FIX ChronoInNoTeleporter: the executable raises a COM error
 		// (0x7DC720) for a failed creation other than E_NOINTERFACE and, with
@@ -644,7 +644,7 @@ bool ChronoIn(TeamTypeClass * type, int waypoint)
 		}
 		if (piggy != nullptr) {
 			piggy->Begin_Piggyback(object->Locomotor); // IPiggyback slot 3, the own locomotor
-			LocomotionClass * const old = object->Locomotor;
+			ILocomotion * const old = object->Locomotor;
 			if (old != teleport) {
 				object->Locomotor = teleport;
 				teleport->AddRef();

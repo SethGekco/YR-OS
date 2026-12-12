@@ -85,7 +85,7 @@ FlyLocomotionClass::~FlyLocomotionClass()
 }
 
 // gamemd 0x4CFC80 FlyLocomotionClass::GetClassID(CLSID *)
-long OPENYR_SYSTEM_CALL FlyLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL FlyLocomotionClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER

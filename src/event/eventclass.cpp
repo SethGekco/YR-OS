@@ -815,7 +815,7 @@ void EventClass::Print_CRCs_Current_Player(EventClass * event)
 			Aim const navigation = Aim_Of(unit->Destination);
 			// The locomotor (+0x674) through its holder: a missing one raises
 			// a COM error (0x7DC720 with E_POINTER) at the first read.
-			LocomotionClass * const locomotor = unit->Locomotor;
+			ILocomotion * const locomotor = unit->Locomotor;
 			if constexpr (Fixes::Enabled) {
 				// FIX SyncUnitNoLocomotor: the executable raises E_POINTER
 				// (0x7DC720) for a unit without a locomotor, which ends the

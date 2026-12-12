@@ -157,7 +157,7 @@ HoverLocomotionClass::~HoverLocomotionClass()
 }
 
 // gamemd 0x517070 HoverLocomotionClass::GetClassID(CLSID *)
-long OPENYR_SYSTEM_CALL HoverLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL HoverLocomotionClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER

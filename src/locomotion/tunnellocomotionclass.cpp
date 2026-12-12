@@ -166,7 +166,7 @@ TunnelLocomotionClass::~TunnelLocomotionClass()
 }
 
 // gamemd 0x72A110 TunnelLocomotionClass::GetClassID(CLSID *)
-long OPENYR_SYSTEM_CALL TunnelLocomotionClass::GetClassID(ClassID * id)
+long OPENYR_SYSTEM_CALL TunnelLocomotionClass::GetClassID(ClassID * id) const
 {
 	if (id == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER

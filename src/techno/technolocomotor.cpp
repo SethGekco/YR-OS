@@ -74,7 +74,7 @@ void TechnoClass::ImbueLocomotor(FootClass * target, ClassID clsid)
 	}
 	// The new locomotor's holder is the target argument's stack slot in
 	// the original.
-	LocomotionClass * made = nullptr;
+	ILocomotion * made = nullptr;
 	LocomotionClass::CreateInstance(&made, &clsid, nullptr, 7); // 0x41C250
 	if (made == nullptr) {
 		// The failed creation (or E_POINTER) raised in the original.
@@ -102,7 +102,7 @@ void TechnoClass::ImbueLocomotor(FootClass * target, ClassID clsid)
 			target->ReleaseLocomotor(true);
 		}
 		piggy->Begin_Piggyback(target->Locomotor); // IPiggyback slot 3
-		LocomotionClass * const old = target->Locomotor;
+		ILocomotion * const old = target->Locomotor;
 		if (old != made) {
 			target->Locomotor = made;
 			LocomotionClass::AddRef1(&target->Locomotor); // 0x6CE270

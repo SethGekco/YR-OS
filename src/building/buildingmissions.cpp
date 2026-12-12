@@ -62,7 +62,7 @@ bool RaisedFailure(long result)
 // A locomotor's IPiggyback, or null (the executable's smart-pointer
 // assignment: QueryInterface with 0x819088 through 0x45A050; a failure
 // stores null).
-IPiggyback * PiggybackOf(LocomotionClass * locomotor)
+IPiggyback * PiggybackOf(ILocomotion * locomotor)
 {
 	void * found = nullptr;
 	long const result = locomotor->QueryInterface(LocomotionClass::IID_IPiggyback, &found); // slot 0
@@ -364,8 +364,8 @@ int BuildingClass::Mission_Unload()
 		// The linked object is the vehicle inside (a foot; its locomotor is
 		// read at +0x674).
 		FootClass * const vehicle = static_cast<FootClass *>(link);
-		LocomotionClass ** const holder = &vehicle->Locomotor;
-		LocomotionClass * persist = nullptr;
+		ILocomotion ** const holder = &vehicle->Locomotor;
+		COM::IPersist * persist = nullptr;
 		if constexpr (Fixes::Enabled) {
 			// FIX UnloadVehicleNoPersist: the executable raises a COM error
 			// (0x7DC720, an exception nothing catches: the game ends) for a
@@ -407,7 +407,7 @@ int BuildingClass::Mission_Unload()
 				*holder = nullptr;
 				riding->End_Piggyback(holder); // slot 4
 			}
-			LocomotionClass * made = nullptr;
+			ILocomotion * made = nullptr;
 			long const created = LocomotionClass::CreateInstance(&made, &ClassIds::DriveLocomotion, nullptr, 7); // 0x41C250
 			if constexpr (Fixes::Enabled) {
 				// FIX UnloadDriveNotMade: the executable raises a COM error
@@ -437,7 +437,7 @@ int BuildingClass::Mission_Unload()
 			}
 			if (riding != nullptr) {
 				riding->Begin_Piggyback(*holder); // IPiggyback slot 3
-				LocomotionClass * const old = *holder;
+				ILocomotion * const old = *holder;
 				if (old != made) {
 					*holder = made;
 					made->AddRef();

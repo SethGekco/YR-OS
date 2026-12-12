@@ -30,7 +30,7 @@ public:
 	unsigned long OPENYR_SYSTEM_CALL Release() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 	// IPersistStream slot 5: the base's worker (Load_Image), then, after a
 	// load that succeeded, the locomotor underneath: none is held, one
 	// byte is read, and when it is not 0 the locomotor saved after it is
@@ -43,7 +43,7 @@ public:
 	long OPENYR_SYSTEM_CALL Save(IStream * stream, int clearDirty) override;
 	// IPersistStream slot 9.
 	// gamemd 0x4B66E0 DropPodLocomotionClass::Size()
-	int Size() override { return 0x30; }
+	int Size() const override { return 0x30; }
 
 	// Slot 4: always moving.
 	// gamemd 0x4B5B30 DropPodLocomotionClass::Is_Moving()
@@ -80,11 +80,11 @@ public:
 	// IPiggyback slot 3: 0x80004003 without `pointer`; 0x80004005 (E_FAIL)
 	// when a locomotor is already underneath; else that locomotor is kept,
 	// with one more reference, answering 0.
-	long OPENYR_SYSTEM_CALL Begin_Piggyback(LocomotionClass * pointer) override;
+	long OPENYR_SYSTEM_CALL Begin_Piggyback(ILocomotion * pointer) override;
 	// IPiggyback slot 4: 0x80004003 without `pointer`; the locomotor
 	// underneath is handed over in `*pointer` (its reference with it)
 	// answering 0, or 1 (S_FALSE) when there is none.
-	long OPENYR_SYSTEM_CALL End_Piggyback(LocomotionClass ** pointer) override;
+	long OPENYR_SYSTEM_CALL End_Piggyback(ILocomotion ** pointer) override;
 	// IPiggyback slot 5: at rest (slot 4, which never is) and riding on a
 	// locomotor.
 	bool OPENYR_SYSTEM_CALL Is_Ok_To_End() override;
@@ -97,7 +97,7 @@ public:
 	// YRpp's names.
 	bool OutOfMap = false;                   // +0x1C
 	CoordStruct DestinationCoords{0, 0, 0};  // +0x20
-	LocomotionClass * Piggybackee = nullptr; // +0x2C the locomotor underneath (an ILocomotion pointer)
+	ILocomotion * Piggybackee = nullptr; // +0x2C the locomotor underneath (an ILocomotion pointer)
 
 	// The memory image (see LocomotionClass): the base's part, the
 	// IPiggyback vtable at +0x18 and the fields above.

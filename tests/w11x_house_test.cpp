@@ -301,7 +301,7 @@ void TestTeleportAndTeams()
 			locomotor->RefCount = 1;
 			foot->Locomotor = locomotor;
 		}
-		LocomotionClass * const otherLocomotor = other.Locomotor;
+		ILocomotion * const otherLocomotor = other.Locomotor;
 		FootClass * feet[2] = {&mine, &other};
 		LentArray<FootClass *> lent(FootClass::Array, feet, 2);
 		calls.clear();
@@ -309,7 +309,7 @@ void TestTeleportAndTeams()
 		Check("TeleportAllHouseObjectTo answers true", action.TeleportAllHouseObjectTo(&houses.HouseB, nullptr, nullptr, NoCell));
 		Check("Teleport: the acting house's vehicle to the waypoint's cell", mine.IsImmobilized
 			&& mine.ChronoDestCoords.X == 6 * 256 + 128 && mine.ChronoDestCoords.Y == 7 * 256 + 128
-			&& mine.Locomotor != nullptr && mine.Locomotor->LinkedTo == &mine);
+			&& mine.Locomotor != nullptr && LocomotionClass::Of(mine.Locomotor)->LinkedTo == &mine);
 		Check("Teleport: another house's vehicle stays", !other.IsImmobilized && other.Locomotor == otherLocomotor);
 		Platform_ClearComClasses();
 	}

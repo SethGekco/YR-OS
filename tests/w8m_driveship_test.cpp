@@ -198,7 +198,7 @@ struct Concrete : Base
 
 struct SizedLoco : LocomotionClass
 {
-	int Size() override { return 0x18; }
+	int Size() const override { return 0x18; }
 };
 
 struct TestMech : MechLocomotionClass
@@ -289,7 +289,7 @@ void TestClass(Facts const & facts)
 	// QueryInterface, AddRef, Release.
 	void * out = nullptr;
 	Check("query: ILocomotion is the base's answer", Is(loco->QueryInterface(LocomotionClass::IID_ILocomotion, &out), 0)
-		&& out == static_cast<LocomotionClass *>(loco) && loco->RefCount == 1);
+		&& out == static_cast<ILocomotion *>(loco) && loco->RefCount == 1);
 	out = nullptr;
 	Check("query: IPiggyback", Is(loco->QueryInterface(LocomotionClass::IID_IPiggyback, &out), 0)
 		&& out == static_cast<IPiggyback *>(loco) && loco->RefCount == 2);
@@ -300,7 +300,7 @@ void TestClass(Facts const & facts)
 	Check("query: no out pointer", Is(loco->QueryInterface(LocomotionClass::IID_IPiggyback, nullptr), 0x80004003u));
 	out = nullptr;
 	Check("query: through the piggyback interface", Is(piggy->QueryInterface(LocomotionClass::IID_IUnknown, &out), 0)
-		&& out == static_cast<LocomotionClass *>(loco) && loco->RefCount == 3);
+		&& out == static_cast<ILocomotion *>(loco) && loco->RefCount == 3);
 	CheckIs("addref", static_cast<long long>(loco->AddRef()), 4);
 	CheckIs("addref: through the piggyback interface", static_cast<long long>(piggy->AddRef()), 5);
 	CheckIs("release", static_cast<long long>(piggy->Release()), 4);
@@ -477,7 +477,7 @@ void TestClass(Facts const & facts)
 	// Piggybacking.
 	SizedLoco * const under = new SizedLoco;
 	under->AddRef();
-	LocomotionClass * given = &*under;
+	ILocomotion * given = &*under;
 	Check("piggy: not riding", !loco->Is_Piggybacking());
 	Check("piggy: end with nothing underneath", Is(loco->End_Piggyback(&given), 1) && given == under);
 	Check("piggy: begin without a locomotor", Is(loco->Begin_Piggyback(nullptr), 0x80004003u));
@@ -536,7 +536,7 @@ void TestClass(Facts const & facts)
 		&& stream.Word(4 + 0x2C) == 6 && stream.Word(4 + 0x30) == 9 && stream.Word(4 + 0x34) == 10 && stream.Word(4 + 0x48) == 60
 		&& stream.Word(4 + 0x4C) == 33 && stream.Word(4 + 0x54) == 0x3FD00000u && stream.Word(4 + 0x58) == 11
 		&& stream.Word(4 + 0x5C) == 22 && stream.Bytes[4 + 0x60] == 1 && stream.Bytes[4 + 0x64] == 1 && stream.Bytes[4 + 0x65] == 0
-		&& stream.Word(4 + 0x68) == static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(under)));
+		&& stream.Word(4 + 0x68) == static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(static_cast<ILocomotion *>(under))));
 	stream.Bytes.push_back(0);
 	Concrete<Loco> loaded;
 	loaded.RefCount = 2;

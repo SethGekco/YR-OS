@@ -1076,11 +1076,11 @@ bool FootClass::vt_entry_4E0() const
 void FootClass::RideDropPod()
 {
 	long constexpr NoInterface = static_cast<long>(0x80004002u); // E_NOINTERFACE
-	LocomotionClass * const old = Locomotor; // +0x674, a holder copy
+	ILocomotion * const old = Locomotor; // +0x674, a holder copy
 	if (old != nullptr) {
 		old->AddRef(); // slot 1
 	}
-	LocomotionClass * made = nullptr;
+	ILocomotion * made = nullptr;
 	long const created = LocomotionClass::CreateInstance(&made, &ClassIds::DropPodLocomotion, nullptr, 7); // 0x41C250
 	if (static_cast<int>(created) < 0 && created != NoInterface) {
 		ComSupport::Issue_Error(created); // 0x7DC720
@@ -1099,7 +1099,7 @@ void FootClass::RideDropPod()
 		ComSupport::Issue_Error(ComSupport::PointerError);
 	}
 	piggy->Begin_Piggyback(old); // IPiggyback slot 3
-	LocomotionClass * const current = Locomotor;
+	ILocomotion * const current = Locomotor;
 	if (current != made) {
 		Locomotor = made; // the holder's assignment in line
 		if (made != nullptr) {
@@ -1142,7 +1142,7 @@ bool FootClass::ChronoWarpTo(CoordStruct coords)
 		return false;
 	}
 	// A teleport locomotor (CLSCTX 7) and its IPiggyback.
-	LocomotionClass * teleport = nullptr;
+	ILocomotion * teleport = nullptr;
 	long const created = LocomotionClass::CreateInstance(&teleport, &ClassIds::TeleportLocomotion, nullptr, 7); // 0x41C250
 	if constexpr (!Fixes::Enabled) {
 		if (static_cast<int>(created) < 0 && created != static_cast<long>(0x80004002u)) { // E_NOINTERFACE
@@ -1206,7 +1206,7 @@ bool FootClass::ChronoWarpTo(CoordStruct coords)
 		ComSupport::Issue_Error(ComSupport::PointerError);
 	}
 	piggy->Begin_Piggyback(Locomotor);                           // IPiggyback slot 3, the old locomotor
-	LocomotionClass * const old = Locomotor;
+	ILocomotion * const old = Locomotor;
 	if (old != teleport) {
 		Locomotor = teleport;
 		teleport->AddRef();

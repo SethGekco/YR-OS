@@ -32,14 +32,14 @@ public:
 	~RocketLocomotionClass() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) override;
+	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 	// IPersistStream slot 5: the base's worker (Load_Image), whose answer
 	// it gives. After a load that succeeded the trailer timer is made
 	// anew (stamped with the current frame, no time).
 	long OPENYR_SYSTEM_CALL Load(IStream * stream) override;
 	// IPersistStream slot 9.
 	// gamemd 0x6635B0 RocketLocomotionClass::Size()
-	int Size() override { return 0x60; }
+	int Size() const override { return 0x60; }
 
 	// Slot 4: a destination is set.
 	bool OPENYR_SYSTEM_CALL Is_Moving() override;
