@@ -18,6 +18,7 @@
 #include "text/convert.h"
 #include "text/stricmp.h"
 #include "text/stringtable.h"
+#include "ui/gdlgsupp.h"
 #include "ui/netshare.h"
 #include "ui/ownerdraw.h"
 #include "ui/pcx.h"
@@ -59,18 +60,12 @@ char const WonlineFile[] = "D:\\ra2mdpost\\wonline.cpp"; // 0x84A430
 // The empty wide string at 0x887734.
 WideChar const Empty[1] = {0};
 
-// The COLORREFs of GDlgSupp's colour table (0x8316A8), private to
-// ui/gdlgsupp.cpp. MERGE: read GDlgSupp's table once it is exposed.
-int const ColorValues[9] = {
-	0x0DE2DD, 0x1919FF, 0xE2742A, 0x2ED13E, 0x19A0FF, 0xE6D732, 0xBD2895, 0xEB9AFF, 0x606060,
-};
-
-// A colour of that table, indexed unchecked as the executable does (a
+// A colour of GDlgSupp's table (0x8316A8), indexed unchecked as the executable does (a
 // seat's colour, a team): the words around the table for an index outside
 // 0 to 8 (see FIX WOLLobbyTeamColorBound and FIX WOLLobbySeatColorBound).
 int Color_Of(int index)
 {
-	return ColorValues[index];
+	return GDlgSupp::ColorValues[index];
 }
 
 // swprintf (0x7CA564) into `out` (`capacity` characters; unbounded in the

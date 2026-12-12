@@ -60,6 +60,12 @@ extern Choice TeamChoices[5];
 // (?) The nine colours, gold to gray (0x8B4038).
 extern Choice ColorChoices[9];
 
+// The colours' COLORREFs (0x8316A8): gold, red, blue, green, orange, sky
+// blue, purple, pink, gray. Data the executable can write (the section of
+// its string constants), read by every player list and colour box;
+// library Alpha 1's [MenuColors] rewrites the first eight.
+extern int ColorValues[9];
+
 // The dialog functions take the dialog window (ECX) and a control id
 // (EDX); the combo fillers empty the control first (CB_RESETCONTENT),
 // hide it meanwhile and show it again when it was visible. The

@@ -347,12 +347,6 @@ WideChar const Digit6[] = u"6";
 WideChar const Digit7[] = u"7";
 WideChar const Digit8[] = u"8";
 
-// The colours' COLORREFs (the table at 0x8316A8): gold, red, blue, green,
-// orange, sky blue, purple, pink, gray.
-int const ColorValues[9] = {
-	0x0DE2DD, 0x1919FF, 0xE2742A, 0x2ED13E, 0x19A0FF, 0xE6D732, 0xBD2895, 0xEB9AFF, 0x606060,
-};
-
 // The text of a colour swatch item (0x822B78: the bytes "ab").
 char const SwatchText[] = "ab";
 
@@ -361,6 +355,7 @@ char const SwatchText[] = "ab";
 GDlgSupp::Choice GDlgSupp::StartChoices[9]; // 0x8B3F30
 GDlgSupp::Choice GDlgSupp::TeamChoices[5]; // 0x8B3FC0
 GDlgSupp::Choice GDlgSupp::ColorChoices[9]; // 0x8B4038
+int GDlgSupp::ColorValues[9] = {0x0DE2DD, 0x1919FF, 0xE2742A, 0x2ED13E, 0x19A0FF, 0xE6D732, 0xBD2895, 0xEB9AFF, 0x606060}; // 0x8316A8
 
 // gamemd 0x4E38A0 GDlgSupp::SideName(int) (?)
 WideChar const * GDlgSupp::SideName(int side)

@@ -51,6 +51,7 @@
 #include "runtime/bufferstraw.h"
 #include "runtime/crtrand.h"
 #include "runtime/randomizer.h"
+#include "ui/gdlgsupp.h"
 #include "ui/titlepicture.h"
 
 #include <algorithm>
@@ -64,15 +65,13 @@
 
 namespace {
 
-// The colours' COLORREFs (GDlgSupp's table at 0x8316A8; private to
-// gdlgsupp.cpp, MERGE: read GDlgSupp's once it is exposed) and the one
-// for a colour outside 0..7 (the constant at 0x7EEF44).
-int const ColorValues[8] = {0x0DE2DD, 0x1919FF, 0xE2742A, 0x2ED13E, 0x19A0FF, 0xE6D732, 0xBD2895, 0xEB9AFF};
+// The COLORREF for a colour outside 0..7 (the constant at 0x7EEF44);
+// the others are GDlgSupp's table (0x8316A8).
 int const NoColorValue = 0x40FFFF;
 
 int Color_Value(int color)
 {
-	return color >= 0 && color < 8 ? ColorValues[color] : NoColorValue;
+	return color >= 0 && color < 8 ? GDlgSupp::ColorValues[color] : NoColorValue;
 }
 
 // swprintf (0x7CA564) into a caller's buffer; bounded here (the original
@@ -1397,7 +1396,7 @@ void ModemGuest::InitDialog()
 			Platform::Send_Message(combo, 0x4C1, static_cast<std::uintptr_t>(-1), reinterpret_cast<std::intptr_t>(name));
 		}
 		for (int i = 0; i < 8; ++i) {
-			Platform::Send_Message(combo, 0x498, static_cast<std::uintptr_t>(i), ColorValues[i]); // the swatches, 0x8316A8
+			Platform::Send_Message(combo, 0x498, static_cast<std::uintptr_t>(i), GDlgSupp::ColorValues[i]); // the swatches, 0x8316A8
 		}
 		session.PlayerColor = session.Color; // 0xA8B394 = 0xA8B3B4
 		Platform::Send_Message(combo, 0x14E, static_cast<std::uintptr_t>(session.PlayerColor), 0); // CB_SETCURSEL
@@ -2368,7 +2367,7 @@ void ModemHost::InitDialog()
 			Platform::Send_Message(combo, 0x4C1, static_cast<std::uintptr_t>(-1), reinterpret_cast<std::intptr_t>(name));
 		}
 		for (int i = 0; i < 8; ++i) {
-			Platform::Send_Message(combo, 0x498, static_cast<std::uintptr_t>(i), ColorValues[i]); // the swatches, 0x8316A8
+			Platform::Send_Message(combo, 0x498, static_cast<std::uintptr_t>(i), GDlgSupp::ColorValues[i]); // the swatches, 0x8316A8
 		}
 		session.PlayerColor = session.Color; // 0xA8B394 = 0xA8B3B4
 		Platform::Send_Message(combo, 0x14E, static_cast<std::uintptr_t>(session.PlayerColor), 0); // CB_SETCURSEL

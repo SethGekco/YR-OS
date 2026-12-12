@@ -216,12 +216,7 @@ void NetShare::Refresh_Player_List(bool full)
 				reinterpret_cast<std::intptr_t>(session.unknown_vector_280C.Items[i])); // 0xA8DA48: the node, its name at +0x00
 		}
 	} else {
-		// The ColorValues of GDlgSupp (the COLORREF table at 0x8316A8),
-		// private to gdlgsupp.cpp. MERGE: read GDlgSupp's table once it is
-		// exposed.
-		static int const colors[9] = {
-			0x0DE2DD, 0x1919FF, 0xE2742A, 0x2ED13E, 0x19A0FF, 0xE6D732, 0xBD2895, 0xEB9AFF, 0x606060,
-		};
+		int const * const colors = GDlgSupp::ColorValues; // 0x8316A8
 		WideChar name[0x80];
 		WideChar side[0x80]; // not set before the first row in the executable
 		if constexpr (Fixes::Enabled) {
