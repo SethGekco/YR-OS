@@ -13,6 +13,8 @@
 #include "game/initialvalues.h"
 #include "graphics/matrix3dmath.h"
 #include "map/mapclass.h"
+#include "library/alpha5.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
@@ -61,6 +63,12 @@ RocketStruct const & RocketLocomotionClass::Rocket() const
 {
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 	AircraftTypeClass const * const type = static_cast<AircraftClass const *>(LinkedTo)->Type; // +0x6C4
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha5 IsCustomMissile (1.08): the type's own values.
+		if (RocketStruct const * const own = Library::Alpha5::Custom_Rocket(type)) {
+			return *own;
+		}
+	}
 	if (type == rules->V3Rocket.Type) { // +0x4E0
 		return rules->V3Rocket;           // +0x4B0
 	}
@@ -199,6 +207,13 @@ void RocketLocomotionClass::Explode()
 		warhead = SpawnerIsElite ? rules->CMislEliteWarhead : rules->CMislWarhead; // +0xFC4, +0xFC0
 	} else {
 		warhead = SpawnerIsElite ? rules->DMislEliteWarhead : rules->DMislWarhead; // +0xFBC, +0xFB4
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha5 IsCustomMissile (1.08): the type's own warheads.
+		AircraftTypeClass const * const type = static_cast<AircraftClass const *>(LinkedTo)->Type; // +0x6C4
+		if (WarheadTypeClass * const own = Library::Alpha5::Missile_Warhead(type, SpawnerIsElite)) {
+			warhead = own;
+		}
 	}
 	// The nose, BodyLength ahead along the heading and pitch: the
 	// arithmetic of Position_After, which the executable has in line.

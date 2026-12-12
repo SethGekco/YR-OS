@@ -8,6 +8,7 @@
 #include "house/houseclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
@@ -3334,6 +3335,12 @@ void CellClass::UpdateCellLighting()
 	LightingStruct const * lighting;
 	if (LightningStorm::IsActive()) { // 0x53A100
 		lighting = &scenario->IonLighting; // +0x354C
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha5 NewLightningStorm (1.08): a clone's own lighting.
+			if (LightingStruct const * const clone = Library::Alpha5::Storm_Lighting()) {
+				lighting = clone;
+			}
+		}
 	} else if (PsyDom::Active()) { // 0x53B400
 		lighting = &scenario->DominatorLighting; // +0x3580
 		if constexpr (Library::Points) {

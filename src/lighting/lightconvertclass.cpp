@@ -3,6 +3,7 @@
 #include "drawing/drawing.h"
 #include "graphics/paletteblitters.h"
 #include "library/alpha2.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
@@ -53,6 +54,12 @@ void Effect_Tint(ScenarioClass const * scenario, ScreenEffect effect, int tint[3
 	switch (effect) {
 	case ScreenEffect::LightningStorm:
 		source = &scenario->IonLighting.Tint; // +0x354C, +0x3550, +0x3554
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha5 NewLightningStorm (1.08): a clone's own lighting.
+			if (LightingStruct const * const clone = Library::Alpha5::Storm_Lighting()) {
+				source = &clone->Tint;
+			}
+		}
 		break;
 	case ScreenEffect::NukeFlash:
 		source = &scenario->NukeLighting.Tint; // +0x3564, +0x3568, +0x356C

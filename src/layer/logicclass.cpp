@@ -15,6 +15,7 @@
 #include "kamikaze/kamikaze.h"
 #include "laserdraw/laserdrawclass.h"
 #include "library/alpha2.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -271,7 +272,15 @@ void LogicClass::Update()
 	}
 	SpotlightClass::UpdateAll();  // 0x5FF390
 	LaserDrawClass::UpdateAll();  // 0x550150
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha5 NewLightningStorm (1.08): a clone's values in the
+		// rules' place while its storm steps.
+		Library::Alpha5::Swap_Storm_Rules(true);
+	}
 	LightningStorm::Update();     // 0x53A6C0
+	if constexpr (Library::Points) {
+		Library::Alpha5::Swap_Storm_Rules(false);
+	}
 	for (int index = RadSiteClass::Array.Count - 1; index >= 0; --index) { // 0xB04BE0
 		RadSiteClass::Array.Items[index]->Update();
 	}

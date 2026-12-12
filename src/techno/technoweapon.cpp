@@ -2,6 +2,7 @@
 
 #include "library/alpha1.h"
 #include "library/alpha4.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
@@ -788,6 +789,10 @@ EBolt * TechnoClass::CreateEBolt(AbstractClass * target, WeaponTypeClass * weapo
 		: *target->GetCenterCoords(&buffer);                          // slot 22
 	if (weapon != nullptr) {
 		bolt->AlternateColor = weapon->IsAlternateColor; // +0x2C; +0x153
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha5 EBoltColor (1.08): the weapon's own colours.
+			Library::Alpha5::Color_Bolt(bolt, weapon);
+		}
 	}
 	bolt->Fire(from, to, zAdjust); // 0x4C2A60
 	return bolt;

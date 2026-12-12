@@ -1,5 +1,6 @@
 #include "super/chronoscreeneffect.h"
 #include "library/alpha2.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "super/lightningstorm.h"
@@ -306,7 +307,15 @@ void LightningStorm::Start(int duration, int deferment, CellStruct cell, HouseCl
 	if (RulesClass::Instance->LightningPrintText) { // +0x17B0
 		int const color = HouseClass::CurrentPlayer != nullptr ? HouseClass::CurrentPlayer->ColorSchemeIndex : 3; // +0x16054
 		VocClass::PlayGlobal(RulesClass::Instance->StormSound, 0x2000, 1.0f, nullptr); // +0x730; 0x750920
-		WideChar const * const text = StringTable::LoadString("TXT_LIGHTNING_STORM", nullptr, "D:\\ra2mdpost\\Ion.cpp", 0x213); // 0x734E60
+		WideChar const * text;
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha5 NewLightningStorm (1.08): a clone's
+			// LightningText=.
+			text = StringTable::LoadString(Library::Alpha5::Storm_Text("TXT_LIGHTNING_STORM"), nullptr,
+				"D:\\ra2mdpost\\Ion.cpp", 0x213);
+		} else {
+			text = StringTable::LoadString("TXT_LIGHTNING_STORM", nullptr, "D:\\ra2mdpost\\Ion.cpp", 0x213); // 0x734E60
+		}
 		MessageListClass::Instance.AddMessage(nullptr, 0, text, color, 0x4046, 0x96, false); // 0x5D3BA0 on 0xA8BC60
 	}
 	MapClass::Instance.RedrawSidebar(1); // 0x4F42F0

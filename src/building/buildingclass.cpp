@@ -8,6 +8,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha3.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -998,6 +999,12 @@ void BuildingClass::Init()
 	if (BuildingTypeClass const * const type = Type) {
 		Health = type->Strength;
 		EstimatedHealth = type->Strength;
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha5 Cloakable (1.08): buildings too.
+			if (Library::Alpha5::Cloakable_Any()) {
+				Cloakable = type->Cloakable;
+			}
+		}
 		Ammo = type->InitialAmmo == -1 ? type->Ammo : type->InitialAmmo;
 		PrimaryFacing.SetROT(type->ROT);
 		if (Type->LoadBuildup() == nullptr) { // slot 48

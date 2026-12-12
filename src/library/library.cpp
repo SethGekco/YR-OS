@@ -215,11 +215,17 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 			Alpha3::Read_Super_Weapon_Type(type, ini);
 			break;
 		case Id::Alpha4:
+			Alpha1::Read_Super_Weapon_Type(type, ini);
+			Alpha2::Read_Super_Weapon_Type(type, ini);
+			Alpha3::Read_Super_Weapon_Type(type, ini);
+			Alpha4::Read_Super_Weapon_Type(type, ini);
+			break;
 		case Id::Alpha5:
 			Alpha1::Read_Super_Weapon_Type(type, ini);
 			Alpha2::Read_Super_Weapon_Type(type, ini);
 			Alpha3::Read_Super_Weapon_Type(type, ini);
 			Alpha4::Read_Super_Weapon_Type(type, ini);
+			Alpha5::Read_Storm_Type(type, ini);
 			break;
 		case Id::Count:
 			break;
@@ -237,8 +243,11 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 			Alpha1::Read_Weapon_Type(weapon, ini);
 			break;
 		case Id::Alpha4: // UseSpecialColor removed (1.07)
+			Alpha4::Read_Weapon_Type(weapon, ini);
+			break;
 		case Id::Alpha5:
 			Alpha4::Read_Weapon_Type(weapon, ini);
+			Alpha5::Read_Weapon_Type(weapon, ini);
 			break;
 		case Id::Count:
 			break;

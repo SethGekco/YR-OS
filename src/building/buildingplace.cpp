@@ -12,6 +12,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/alpha2.h"
+#include "library/alpha5.h"
 #include "library/alpha4.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
@@ -277,6 +278,11 @@ void BuildingClass::Place(bool captured)
 					// Alpha2 NewNuke (1.05b): a nuke clone's, the silo's.
 					if (Library::Alpha2::Is_Nuke_Clone(super)) {
 						speech = "EVA_NuclearSiloDetected";
+					}
+					// Alpha5 NewLightningStorm (1.08): a storm clone's, the
+					// weather device's.
+					if (Library::Alpha5::Is_Storm_Clone(super)) {
+						speech = "EVA_WeatherDeviceReady";
 					}
 					speech = Library::Alpha2::Eva_Detected(super, speech);
 				}

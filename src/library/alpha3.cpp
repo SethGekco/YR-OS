@@ -11,6 +11,7 @@
 #include "library/alpha1.h"
 #include "library/alpha2.h"
 #include "library/alpha4.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -285,7 +286,7 @@ int AI_Kind(SuperWeaponTypeClass const * type)
 		return -1;
 	}
 	bool const clone = Is_Clone(type) || Alpha1::Para_Drop_Clone(type) != nullptr || Alpha2::Is_Dominator_Clone(type)
-		|| Alpha2::Is_Nuke_Clone(type) || Alpha4::Is_Clone(type);
+		|| Alpha2::Is_Nuke_Clone(type) || Alpha4::Is_Clone(type) || Alpha5::Is_Clone(type);
 	if (!clone) {
 		return -1;
 	}

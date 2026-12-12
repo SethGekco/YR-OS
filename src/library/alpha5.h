@@ -7,12 +7,18 @@
 // ModEnc RockPatch pages it shipped: RockPatch_Docs_Reference.htm gives
 // each key's version, RockPatch_Docs_Important_Changes.htm the renames).
 
+class AircraftTypeClass;
 class AnimTypeClass;
 class CCINIClass;
+class EBolt;
 class INIClass;
 class TechnoClass;
 class TechnoTypeClass;
 class WarheadTypeClass;
+class SuperWeaponTypeClass;
+struct LightingStruct;
+class WeaponTypeClass;
+struct RocketStruct;
 
 namespace Library {
 namespace Alpha5 {
@@ -85,6 +91,76 @@ void Give_Bounty(TechnoClass * victim, TechnoClass * destroyer, int cost);
 // this").
 void Read_General(CCINIClass * ini);
 bool Screenshot_Name(char * name, int size, int number);
+
+// Weapon EBoltColor1=, EBoltColor2= and EBoltColor3= (R,G,B) with
+// IsCustomColor=yes (Coloring_ElectricBolts.htm), read with the weapon:
+// an electric bolt the weapon fires (TechnoClass::CreateEBolt, a unit's
+// own and a shrapnel's) draws its first side line in EBoltColor1
+// (gamemd's blue, yellow with IsAlternateColor), its middle line in
+// EBoltColor2 (white) and its second side line in EBoltColor3.
+// Color_Bolt records a bolt's colours as it is fired; Bolt_Color gives
+// line `line`'s (0 the first side line, 1 the middle, 2 the second side
+// line) as the surface's pixel value; Forget_Bolt drops them with the
+// bolt. Modelled: a colour not given keeps gamemd's for its line.
+void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini);
+void Color_Bolt(EBolt const * bolt, WeaponTypeClass const * weapon);
+bool Bolt_Color(EBolt const * bolt, int line, unsigned * color);
+void Forget_Bolt(EBolt const * bolt);
+
+// Cloakable= "fixed to work with any TechnoType (buildings and aircraft,
+// too)" (Reference.htm): gamemd copies the type's Cloakable into the
+// object in the vehicle's and the soldier's constructors only;
+// Cloakable_Any has the aircraft's and the building's take it too in
+// series 5. Modelled: only the flag; gamemd's own cloaking takes it from
+// there for those kinds.
+bool Cloakable_Any();
+
+// Aircraft IsCustomMissile= (Reference.htm) with MissileAcceleration=,
+// MissileAltitude=, MissileBodyLength=, MissileDamage=,
+// MissileEliteDamage=, MissileWarhead= and MissileEliteWarhead=, read with
+// the type. Custom_Rocket, in RocketLocomotionClass's choice among the
+// rules' V3Rocket, CMisl and DMisl: a custom missile's own flight values,
+// the rocket gamemd uses for the type with the keys given over it;
+// Missile_Warhead, in RocketLocomotionClass::Explode: its warhead (the
+// elite one for an elite spawner), the key given, else gamemd's for the
+// type. Null for another type or outside series 5. Modelled: an elite
+// spawner's missile without MissileEliteWarhead= takes MissileWarhead=.
+RocketStruct const * Custom_Rocket(AircraftTypeClass const * type);
+WarheadTypeClass * Missile_Warhead(AircraftTypeClass const * type, bool elite);
+
+// Lightning Storm clones (Adding_a_new_Lightning_Storm.htm): a super
+// weapon with Type=NewLightningStorm launches the lightning storm with
+// its own LightningDeferment=, LightningDamage=, LightningStormDuration=,
+// LightningHitDelay=, LightningScatterDelay=, LightningCellSpread=,
+// LightningSeparation=, LightningPrintText=, LightningWarhead=,
+// LightningSounds=, WeatherConClouds=, WeatherConBolts=,
+// WeatherConBoltExplosion= and ActivateSound= (the page's StormSound=),
+// the rules' for a key not given, prints LightningText= (a CSF label) in
+// TXT_LIGHTNING_STORM's place, and lights the map with LightAmbient=,
+// LightRed=, LightGreen=, LightBlue=, LightGround= and LightLevel= (the
+// map's storm lighting for a key not given; Lighting=no leaves the map's
+// own light). Is_Storm_Clone is true for one in series 5. Start_Storm
+// takes a clone's values for its launch unless a storm rages or is
+// booked (that storm keeps its own); Swap_Storm_Rules puts them in the
+// rules' place (in) and back (out) around the launch and the storm's
+// step, the run ending when the storm is over. Storm_Text gives the
+// clone's label, else `label`. Storm_Lit is false while a clone's storm
+// lights nothing; Storm_Lighting gives a running clone's lighting (the
+// one the readers take after the storm's when it lights nothing), else
+// null; Storm_Ambient its LightAmbient=, else `ambient`. Modelled: the
+// run's values are not saved with a game (a loaded storm runs with the
+// rules'); LightAmbientChangeRate= does not apply (the reference: "Does
+// not work on LightningStorm clones").
+void Read_Storm_Type(SuperWeaponTypeClass const * type, INIClass * ini);
+bool Is_Storm_Clone(SuperWeaponTypeClass const * type);
+bool Is_Clone(SuperWeaponTypeClass const * type);
+void Start_Storm(SuperWeaponTypeClass const * type);
+void Swap_Storm_Rules(bool in);
+char const * Storm_Text(char const * label);
+bool Storm_Lit();
+LightingStruct const * Storm_Lighting();
+int Storm_Ambient(int ambient);
+void Reset_Storms();
 
 // Forgets the keys read (Library::Clear).
 void Reset();

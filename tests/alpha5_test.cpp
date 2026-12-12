@@ -5,7 +5,10 @@
 // w20l_inf_damage_test.
 #include "w10a_world.h"
 
+#include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
+#include "drawing/drawing.h"
+#include "ebolt/ebolt.h"
 #include "ini/cciniclass.h"
 #include "library/alpha1.h"
 #include "library/alpha2.h"
@@ -14,6 +17,8 @@
 #include "library/library.h"
 #include "runtime/gamenew.h"
 #include "scenario/scenarioclass.h"
+#include "rules/rulesclass.h"
+#include "super/lightningstorm.h"
 #include "super/superweapontypeclass.h"
 #include "types/technotypeclass.h"
 #include "types/warheadtypeclass.h"
@@ -178,6 +183,171 @@ void TestScreenshots()
 	Library::Clear();
 }
 
+void TestBolts()
+{
+	WeaponTypeClass * const zap = new WeaponTypeClass; // never deleted
+	WeaponTypeClass * const plain = new WeaponTypeClass;
+	std::strcpy(zap->ID, "A5ZAP");
+	std::strcpy(plain->ID, "A5PLAINZAP");
+	CCINIClass ini;
+	ini.WriteString("A5ZAP", "IsElectricBolt", "yes");
+	ini.WriteString("A5ZAP", "IsCustomColor", "yes");
+	ini.WriteString("A5ZAP", "EBoltColor1", "0,0,0");
+	ini.WriteString("A5ZAP", "EBoltColor2", "221,0,0");
+	ini.WriteString("A5PLAINZAP", "EBoltColor1", "1,2,3");
+	alignas(EBolt) unsigned char storage[2][sizeof(EBolt)];
+	EBolt const * const bolt = reinterpret_cast<EBolt const *>(storage[0]);
+	EBolt const * const other = reinterpret_cast<EBolt const *>(storage[1]);
+	unsigned color = 7;
+	Library::Clear();
+	Library::Select(Library::Id::Alpha4);
+	Library::Read_Weapon_Type(zap, &ini);
+	Library::Alpha5::Color_Bolt(bolt, zap);
+	Check("alpha4: gamemd's colours", !Library::Alpha5::Bolt_Color(bolt, 0, &color) && color == 7);
+	Library::Clear();
+	Library::Select(Library::Id::Alpha5);
+	Library::Read_Weapon_Type(zap, &ini);
+	Library::Read_Weapon_Type(plain, &ini);
+	Library::Alpha5::Color_Bolt(bolt, zap);
+	Library::Alpha5::Color_Bolt(other, plain);
+	Check("alpha5: the first side line black", Library::Alpha5::Bolt_Color(bolt, 0, &color)
+		&& color == Drawing::RGB_To_Int(0, 0, 0));
+	Check("alpha5: the middle line red", Library::Alpha5::Bolt_Color(bolt, 1, &color)
+		&& color == Drawing::RGB_To_Int(221, 0, 0));
+	Check("alpha5: a colour not given keeps gamemd's", !Library::Alpha5::Bolt_Color(bolt, 2, &color));
+	Check("alpha5: no IsCustomColor, gamemd's", !Library::Alpha5::Bolt_Color(other, 0, &color));
+	Library::Alpha5::Forget_Bolt(bolt);
+	Check("alpha5: forgotten with the bolt", !Library::Alpha5::Bolt_Color(bolt, 0, &color));
+	Check("cloakable: every kind in series 5", Library::Alpha5::Cloakable_Any());
+	Library::Clear();
+	Check("cloakable: gamemd's kinds otherwise", !Library::Alpha5::Cloakable_Any());
+}
+
+void TestMissiles()
+{
+	RulesClass & rules = *RulesClass::Instance;
+	RocketStruct const savedV3 = rules.V3Rocket;
+	RocketStruct const savedD = rules.DMisl;
+	WarheadTypeClass * const savedWarheads[2] = {rules.DMislWarhead, rules.DMislEliteWarhead};
+	AircraftTypeClass * const custom = new AircraftTypeClass("A5MISL"); // never deleted
+	AircraftTypeClass * const v3 = new AircraftTypeClass("A5V3");
+	AircraftTypeClass * const plain = new AircraftTypeClass("A5PLAINMISL");
+	rules.V3Rocket.Type = v3;
+	rules.V3Rocket.Altitude = 5000;
+	rules.V3Rocket.TurnRate = 0.5f;
+	rules.DMisl.Altitude = 2000;
+	rules.DMisl.TurnRate = 0.25f;
+	rules.DMisl.Damage = 300;
+	rules.DMislWarhead = WarheadTypeClass::FindOrAllocate("A5DMISLWH");
+	rules.DMislEliteWarhead = WarheadTypeClass::FindOrAllocate("A5DMISLEWH");
+	CCINIClass ini;
+	ini.WriteString("A5MISL", "IsCustomMissile", "yes");
+	ini.WriteString("A5MISL", "MissileAltitude", "3000");
+	ini.WriteString("A5MISL", "MissileAcceleration", "1.5");
+	ini.WriteString("A5MISL", "MissileWarhead", "A5MISLWH");
+	ini.WriteString("A5V3", "IsCustomMissile", "yes");
+	ini.WriteString("A5V3", "MissileDamage", "900");
+	ini.WriteString("A5PLAINMISL", "MissileAltitude", "3000");
+	Library::Clear();
+	Library::Select(Library::Id::Alpha5);
+	Library::Read_Techno_Type(custom, &ini);
+	Library::Read_Techno_Type(v3, &ini);
+	Library::Read_Techno_Type(plain, &ini);
+	RocketStruct const * const own = Library::Alpha5::Custom_Rocket(custom);
+	Check("custom: DMisl's values with its own over them", own != nullptr && own->Altitude == 3000
+		&& own->Acceleration == 1.5f && own->TurnRate == 0.25f && own->Damage == 300);
+	RocketStruct const * const ownV3 = Library::Alpha5::Custom_Rocket(v3);
+	Check("custom V3: V3Rocket's values with its own", ownV3 != nullptr && ownV3->Altitude == 5000
+		&& ownV3->TurnRate == 0.5f && ownV3->Damage == 900);
+	Check("no IsCustomMissile: gamemd's", Library::Alpha5::Custom_Rocket(plain) == nullptr
+		&& Library::Alpha5::Missile_Warhead(plain, false) == nullptr);
+	Check("warhead: its own, for an elite spawner too",
+		Library::Alpha5::Missile_Warhead(custom, false) == WarheadTypeClass::FindOrAllocate("A5MISLWH")
+		&& Library::Alpha5::Missile_Warhead(custom, true) == WarheadTypeClass::FindOrAllocate("A5MISLWH"));
+	Check("warhead not given: gamemd's for the type", Library::Alpha5::Missile_Warhead(v3, false) == rules.V3Warhead
+		&& Library::Alpha5::Missile_Warhead(v3, true) == rules.V3EliteWarhead);
+	Library::Clear();
+	Library::Select(Library::Id::Alpha4);
+	Library::Read_Techno_Type(custom, &ini);
+	Check("alpha4: gamemd's", Library::Alpha5::Custom_Rocket(custom) == nullptr);
+	Library::Clear();
+	rules.V3Rocket = savedV3;
+	rules.DMisl = savedD;
+	rules.DMislWarhead = savedWarheads[0];
+	rules.DMislEliteWarhead = savedWarheads[1];
+}
+
+void TestStorms()
+{
+	RulesClass & rules = *RulesClass::Instance;
+	ScenarioClass & scenario = *ScenarioClass::Instance;
+	int const savedDamage = rules.LightningDamage;
+	int const savedDuration = rules.LightningStormDuration;
+	int const savedDeferment = rules.LightningDeferment;
+	LightingTint const savedTint = scenario.IonLighting.Tint;
+	rules.LightningDamage = 200;
+	rules.LightningStormDuration = 900;
+	rules.LightningDeferment = 250;
+	scenario.IonLighting.Tint.Red = 50;
+	scenario.IonLighting.Tint.Green = 60;
+	int const clouds = rules.WeatherConClouds.Count;
+	SuperWeaponTypeClass * const storm = new SuperWeaponTypeClass("A5STORM"); // never deleted
+	SuperWeaponTypeClass * const dark = new SuperWeaponTypeClass("A5DARKSTORM");
+	CCINIClass ini;
+	ini.WriteString("A5STORM", "Type", "NewLightningStorm");
+	ini.WriteString("A5STORM", "LightningDamage", "250");
+	ini.WriteString("A5STORM", "LightningDeferment", "77");
+	ini.WriteString("A5STORM", "LightningStormDuration", "333");
+	ini.WriteString("A5STORM", "LightningText", "TXT_A5_STORM");
+	ini.WriteString("A5STORM", "WeatherConClouds", "A5CLOUD1, A5CLOUD2");
+	ini.WriteString("A5STORM", "LightRed", "100");
+	ini.WriteString("A5DARKSTORM", "Type", "NewLightningStorm");
+	ini.WriteString("A5DARKSTORM", "Lighting", "no");
+	LightningStorm::Clear();
+	Library::Clear();
+	Library::Select(Library::Id::Alpha4);
+	Library::Read_Super_Weapon_Type(storm, &ini);
+	Check("alpha4: no storm clones", !Library::Alpha5::Is_Storm_Clone(storm));
+	Library::Clear();
+	Library::Select(Library::Id::Alpha5);
+	Library::Read_Super_Weapon_Type(storm, &ini);
+	Library::Read_Super_Weapon_Type(dark, &ini);
+	Check("alpha5: storm clones", Library::Alpha5::Is_Storm_Clone(storm) && Library::Alpha5::Is_Storm_Clone(dark));
+
+	// The launch: booked with the clone's deferment and duration.
+	Library::Alpha5::Start_Storm(storm);
+	Library::Alpha5::Swap_Storm_Rules(true);
+	bool const swapped = rules.LightningDamage == 250 && rules.LightningStormDuration == 333
+		&& rules.WeatherConClouds.Count == 2
+		&& rules.WeatherConClouds.Items[0] == AnimTypeClass::FindOrAllocate("A5CLOUD1")
+		&& rules.WeatherConClouds.Items[1] == AnimTypeClass::FindOrAllocate("A5CLOUD2");
+	LightningStorm::Start(rules.LightningStormDuration, rules.LightningDeferment, CellStruct{10, 10}, nullptr);
+	Library::Alpha5::Swap_Storm_Rules(false);
+	Check("the clone's keys in the rules' place", swapped);
+	Check("the rules' own back", rules.LightningDamage == 200 && rules.LightningStormDuration == 900
+		&& rules.WeatherConClouds.Count == clouds);
+	Check("booked with the clone's values", LightningStorm::Deferment == 77 && LightningStorm::Duration == 333);
+	Check("its text while booked", std::strcmp(Library::Alpha5::Storm_Text("TXT_LIGHTNING_STORM"), "TXT_A5_STORM") == 0);
+	Library::Alpha5::Start_Storm(dark);
+	LightingStruct const * const light = Library::Alpha5::Storm_Lighting();
+	Check("a booked storm keeps its values; its lighting over the map's storm lighting",
+		light != nullptr && light->Tint.Red == 100 && light->Tint.Green == 60 && Library::Alpha5::Storm_Lit());
+	LightningStorm::Clear();
+	Library::Alpha5::Swap_Storm_Rules(false);
+	Check("the run ends with the storm", Library::Alpha5::Storm_Lighting() == nullptr
+		&& std::strcmp(Library::Alpha5::Storm_Text("TXT_LIGHTNING_STORM"), "TXT_LIGHTNING_STORM") == 0);
+	Library::Alpha5::Start_Storm(dark);
+	Check("Lighting=no: the map's own light", !Library::Alpha5::Storm_Lit()
+		&& Library::Alpha5::Storm_Lighting() == &scenario.NormalLighting);
+	Library::Alpha5::Swap_Storm_Rules(false);
+	Library::Clear();
+	Check("cleared: no clones", !Library::Alpha5::Is_Storm_Clone(storm) && Library::Alpha5::Storm_Lit());
+	rules.LightningDamage = savedDamage;
+	rules.LightningStormDuration = savedDuration;
+	rules.LightningDeferment = savedDeferment;
+	scenario.IonLighting.Tint = savedTint;
+}
+
 } // namespace
 
 int main()
@@ -188,6 +358,9 @@ int main()
 	TestInfDeathAnim();
 	TestUnitLost();
 	TestScreenshots();
+	TestBolts();
+	TestMissiles();
+	TestStorms();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

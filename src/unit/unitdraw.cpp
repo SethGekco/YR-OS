@@ -4,6 +4,7 @@
 #include "unit/unitclass.h"
 
 #include "library/alpha2.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -99,6 +100,12 @@ void UnitClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 		int level;
 		if (LightningStorm::IsActive()) { // 0x53A100
 			level = scenario->IonLighting.Level; // +0x355C
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha5 NewLightningStorm (1.08): a clone's own lighting.
+				if (LightingStruct const * const clone = Library::Alpha5::Storm_Lighting()) {
+					level = clone->Level;
+				}
+			}
 		} else if (PsyDom::Active()) { // 0x53B400
 			level = scenario->DominatorLighting.Level; // +0x3590
 			if constexpr (Library::Points) {

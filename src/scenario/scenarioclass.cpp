@@ -1,6 +1,7 @@
 #include "scenario/scenarioclass.h"
 
 #include "library/alpha2.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "trigger/tagclass.h"
 
@@ -156,6 +157,20 @@ void ScenarioClass::UpdateLighting()
 	if (NukeFlash::Status == 1 || ChronoScreenEffect::Status != 0) { // 0xA9FABC, 0xA9FAB0
 		towards(scenario->NukeAmbient, scenario->NukeLighting); // +0x3560, +0x3564
 	} else if (LightningStorm::Active) { // 0xA9FAB4
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha5 NewLightningStorm (1.08): a clone's storm that
+			// lights nothing leaves the map's own light.
+			if (!Library::Alpha5::Storm_Lit()) {
+				scenario->AmbientTarget = scenario->AmbientOriginal;
+				RecalcLighting(-1, -1, -1, false);
+				return;
+			}
+			// A clone's own lighting.
+			if (LightingStruct const * const clone = Library::Alpha5::Storm_Lighting()) {
+				towards(Library::Alpha5::Storm_Ambient(scenario->IonAmbient), *clone);
+				return;
+			}
+		}
 		towards(scenario->IonAmbient, scenario->IonLighting); // +0x3548, +0x354C
 	} else if (PsyDom::Status != 0 && PsyDom::Status != 5) { // 0xA9FAC0
 		if constexpr (Library::Points) {

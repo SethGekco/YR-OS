@@ -132,7 +132,7 @@ SuperKeys * Super_Keys_Of(SuperWeaponTypeClass const * type)
 bool Is_Clone(SuperWeaponTypeClass const * type)
 {
 	return Alpha1::Para_Drop_Clone(type) != nullptr || Is_Dominator_Clone(type) || Is_Nuke_Clone(type)
-		|| Alpha3::Is_Clone(type) || Alpha4::Is_Clone(type);
+		|| Alpha3::Is_Clone(type) || Alpha4::Is_Clone(type) || Alpha5::Is_Clone(type);
 }
 
 // A key's value and whether it was given.

@@ -1,6 +1,7 @@
 #include "super/superclass.h"
 
 #include "library/alpha2.h"
+#include "library/alpha5.h"
 #include "library/alpha3.h"
 #include "library/alpha4.h"
 #include "runtime/comerror.h"
@@ -603,6 +604,10 @@ void SuperClass::SetCharged(bool announce)
 			if (Library::Alpha3::Is_Spy_Plane_Clone(Type)) {
 				line = "EVA_SpyPlaneReady";
 			}
+			// Alpha5 NewLightningStorm (1.08): the lightning storm's.
+			if (Library::Alpha5::Is_Storm_Clone(Type)) {
+				line = "EVA_LightningStormReady";
+			}
 			line = Library::Alpha2::Eva_Ready(Type, line);
 		}
 		if (line != nullptr) {
@@ -855,6 +860,10 @@ bool SuperClass::HasChargeProgressed(bool isPlayer)
 			// Alpha3 NewSpyPlane (1.06): the spy plane's.
 			if (Library::Alpha3::Is_Spy_Plane_Clone(Type)) {
 				line = "EVA_SpyPlaneReady";
+			}
+			// Alpha5 NewLightningStorm (1.08): the lightning storm's.
+			if (Library::Alpha5::Is_Storm_Clone(Type)) {
+				line = "EVA_LightningStormReady";
 			}
 			line = Library::Alpha2::Eva_Ready(Type, line);
 		}
@@ -1417,6 +1426,23 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 			}
 			return;
 		}
+		// LIBRARY Alpha5 NewLightningStorm (1.08): the lightning storm's
+		// launch (case 2 below) with the clone's own keys (its kind is
+		// none, -1).
+		if (Library::Alpha5::Is_Storm_Clone(Type)) {
+			if (!IsReady) {
+				return;
+			}
+			Library::Alpha5::Start_Storm(Type);
+			Library::Alpha5::Swap_Storm_Rules(true);
+			LightningStorm::Start(rules->LightningStormDuration, rules->LightningDeferment, cell, Owner);
+			Library::Alpha5::Swap_Storm_Rules(false);
+			Announce("EVA_LightningStormCreated");
+			if (isPlayer) {
+				Unready(Library::Alpha2::Eva_Ready(Type, "EVA_LightningStormReady"));
+			}
+			return;
+		}
 		// LIBRARY Alpha2 NewNuke (1.05b): the nuclear missile's launch
 		// (case 0 below) with the clone's own keys; its silo is told the
 		// clone's index (gamemd tells it the kind, none for a clone).
@@ -1768,6 +1794,14 @@ bool SuperClass::ClickFire(bool isPlayer, CellStruct const & cell)
 		return false;
 	}
 	if constexpr (Library::Points) {
+		// LIBRARY Alpha5 NewLightningStorm (1.08): a clone waits out a
+		// booked storm, as the original.
+		if (Library::Alpha5::Is_Storm_Clone(Type) && LightningStorm::HasDeferment()) {
+			if (isPlayer) {
+				LightningStorm::PrintMessage();
+			}
+			return false;
+		}
 		// LIBRARY Alpha2 NewDominator (1.05): a clone waits out a
 		// Dominator's run, as the original.
 		if (Library::Alpha2::Is_Dominator_Clone(Type) && PsyDom::Active()) {

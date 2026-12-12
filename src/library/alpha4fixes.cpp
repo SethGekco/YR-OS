@@ -5,6 +5,7 @@
 #include "library/alpha1.h"
 #include "library/alpha2.h"
 #include "library/alpha3.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "rules/nametables.h"
 #include "super/superweapontypeclass.h"
@@ -36,7 +37,7 @@ bool Super_Anim_Match(SuperWeaponTypeClass const * type, int superWeapon)
 	}
 	// A clone of any series (gamemd's kinds keep gamemd's match).
 	return Alpha1::Para_Drop_Clone(type) != nullptr || Alpha2::Is_Dominator_Clone(type) || Alpha2::Is_Nuke_Clone(type)
-		|| Alpha3::Is_Clone(type) || Is_Clone(type);
+		|| Alpha3::Is_Clone(type) || Is_Clone(type) || Alpha5::Is_Clone(type);
 }
 
 bool Read_Owners(INIClass * ini, char const * section, unsigned * owners)

@@ -15,6 +15,8 @@ EBolt::EBolt()
 
 #include "game/initialvalues.h"
 #include "particle/particlesystemclass.h"
+#include "library/alpha5.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/gamenew.h"
 #include "runtime/randomizer.h"
@@ -59,6 +61,10 @@ void EBolt::ClearOwner()
 // gamemd 0x4C2C10 EBolt::~EBolt()
 EBolt::~EBolt()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha5 EBoltColor (1.08): its colours go with it.
+		Library::Alpha5::Forget_Bolt(this);
+	}
 	if (Owner != nullptr) {
 		Owner->ElectricBolt = nullptr;
 		Owner = nullptr;
@@ -167,6 +173,35 @@ void EBolt::Draw_Line(CoordStruct from, CoordStruct to, int colorIndex, int from
 		static_cast<unsigned>(fromDepth), static_cast<unsigned>(toDepth), false);
 }
 
+namespace {
+
+// LIBRARY Alpha5 EBoltColor (1.08): a line of `bolt` (0 the first side
+// line, 1 the middle, 2 the second side line) in its weapon's colour for
+// it, as Draw_Line draws; else Draw_Line in `colorIndex`.
+void DrawBoltLineOf(EBolt const * bolt, int line, CoordStruct const & back, CoordStruct const & front, int backLift,
+	int frontLift, int colorIndex)
+{
+	if constexpr (Library::Points) {
+		unsigned color = 0;
+		if (Library::Alpha5::Bolt_Color(bolt, line, &color)) {
+			CoordStruct from = back;
+			CoordStruct to = front;
+			Point2D fromPoint{};
+			Point2D toPoint{};
+			TacticalClass::Instance->CoordsToClient(&from, &fromPoint);
+			TacticalClass::Instance->CoordsToClient(&to, &toPoint);
+			int const fromDepth = backLift - TacticalClass::AdjustForZ(from.Z) - 2;
+			int const toDepth = frontLift - TacticalClass::AdjustForZ(to.Z) - 2;
+			DSurface::Composite->DrawLineColor_AZ(&DSurface::ViewBounds, &fromPoint, &toPoint, color,
+				static_cast<unsigned>(fromDepth), static_cast<unsigned>(toDepth), false);
+			return;
+		}
+	}
+	EBolt::Draw_Line(back, front, colorIndex, backLift, frontLift);
+}
+
+} // namespace
+
 // gamemd 0x4C1F20 EBolt::Draw(CoordStruct, CoordStruct, int) (?)
 void EBolt::Draw(CoordStruct from, CoordStruct to, int colorIndex)
 {
@@ -274,9 +309,16 @@ void EBolt::Draw(CoordStruct from, CoordStruct to, int colorIndex)
 
 		// The two side lines in the colour asked for, then the middle line
 		// in colour 15.
-		DrawBoltLine(back[1], front[1], backLift, frontLift, colorIndex);
-		DrawBoltLine(back[2], front[2], backLift, frontLift, colorIndex);
-		DrawBoltLine(back[0], front[0], backLift, frontLift, 15);
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha5 EBoltColor (1.08): the weapon's own colours.
+			DrawBoltLineOf(this, 0, back[1], front[1], backLift, frontLift, colorIndex);
+			DrawBoltLineOf(this, 2, back[2], front[2], backLift, frontLift, colorIndex);
+			DrawBoltLineOf(this, 1, back[0], front[0], backLift, frontLift, 15);
+		} else {
+			DrawBoltLine(back[1], front[1], backLift, frontLift, colorIndex);
+			DrawBoltLine(back[2], front[2], backLift, frontLift, colorIndex);
+			DrawBoltLine(back[0], front[0], backLift, frontLift, 15);
+		}
 
 		if (--keptCount < 0) {
 			return;

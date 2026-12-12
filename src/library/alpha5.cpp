@@ -1,17 +1,22 @@
 #include "library/alpha5.h"
 
+#include "aircrafttype/aircrafttypeclass.h"
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
+#include "core/basicstructures.h"
+#include "drawing/drawing.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
+#include "rules/rulesclass.h"
 #include "runtime/gamenew.h"
 #include "runtime/vectorclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 #include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -38,6 +43,46 @@ struct WarheadKeys
 
 DynamicVectorClass<WarheadKeys *> Warheads;
 
+// A weapon's bolt colours, by its ID.
+struct WeaponKeys
+{
+	char ID[0x18 + 1] = "";
+	bool CustomColor = false;
+	bool Given[3] = {};
+	ColorStruct Color[3] = {};
+};
+
+DynamicVectorClass<WeaponKeys *> Weapons;
+
+// A bolt's colours (pixel values) for its lines, while it lasts.
+struct BoltColors
+{
+	EBolt const * Bolt = nullptr;
+	bool Given[3] = {};
+	unsigned Color[3] = {};
+};
+
+DynamicVectorClass<BoltColors *> Bolts;
+
+// An aircraft type's custom missile keys (in TechnoKeys).
+struct MissileKeys
+{
+	bool Custom = false;
+	bool AccelerationGiven = false;
+	float Acceleration = 0.0f;
+	bool AltitudeGiven = false;
+	int Altitude = 0;
+	bool BodyLengthGiven = false;
+	int BodyLength = 0;
+	bool DamageGiven = false;
+	int Damage = 0;
+	bool EliteDamageGiven = false;
+	int EliteDamage = 0;
+	WarheadTypeClass * Warhead = nullptr;
+	WarheadTypeClass * EliteWarhead = nullptr;
+	RocketStruct Rocket; // the values last given out
+};
+
 // A techno type's keys, by its ID.
 struct TechnoKeys
 {
@@ -52,6 +97,7 @@ struct TechnoKeys
 	bool GetsGiven[3] = {};
 	int Bounty[3] = {};
 	bool BountyGiven[3] = {};
+	MissileKeys Missile;
 };
 
 // [ImmunityTypes], in the list's order.
@@ -153,6 +199,34 @@ bool Gets_Bounty(TechnoKeys const * keys, int rank)
 	return keys->GetsGiven[0] && keys->GetsBounty[0];
 }
 
+int Bolt_Index(EBolt const * bolt)
+{
+	for (int index = 0; index < Bolts.Count; ++index) {
+		if (Bolts.Items[index]->Bolt == bolt) {
+			return index;
+		}
+	}
+	return -1;
+}
+
+void Forget_Bolts()
+{
+	for (int index = 0; index < Bolts.Count; ++index) {
+		delete Bolts.Items[index];
+	}
+	Bolts.Clear();
+}
+
+// A custom missile's keys, null for another type.
+MissileKeys * Missile_Of(AircraftTypeClass const * type)
+{
+	if (type == nullptr || !In_Series()) {
+		return nullptr;
+	}
+	TechnoKeys * const keys = Keys_Of(Technos, type->ID);
+	return keys != nullptr && keys->Missile.Custom ? &keys->Missile : nullptr;
+}
+
 // Whether a screenshot form has exactly one number: %d with flags and a
 // width at most, %% for a percent sign, nothing else after a %.
 bool Usable_Form(char const * form)
@@ -244,6 +318,157 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 			keys->Bounty[rank] = ini->ReadInteger(section, BountyKeys[rank], keys->Bounty[rank]);
 		}
 	}
+	// Custom missiles (aircraft; read for any type, used for aircraft).
+	auto const missile = [&]() -> MissileKeys & {
+		return Made(Technos, section)->Missile;
+	};
+	if (has("IsCustomMissile")) {
+		missile().Custom = ini->ReadBool(section, "IsCustomMissile", missile().Custom);
+	}
+	if (has("MissileAcceleration")) {
+		missile().AccelerationGiven = true;
+		missile().Acceleration = static_cast<float>(ini->ReadDouble(section, "MissileAcceleration", 0.0));
+	}
+	auto const number = [&](char const * key, bool MissileKeys::*given, int MissileKeys::*field) {
+		if (has(key)) {
+			missile().*given = true;
+			missile().*field = ini->ReadInteger(section, key, missile().*field);
+		}
+	};
+	number("MissileAltitude", &MissileKeys::AltitudeGiven, &MissileKeys::Altitude);
+	number("MissileBodyLength", &MissileKeys::BodyLengthGiven, &MissileKeys::BodyLength);
+	number("MissileDamage", &MissileKeys::DamageGiven, &MissileKeys::Damage);
+	number("MissileEliteDamage", &MissileKeys::EliteDamageGiven, &MissileKeys::EliteDamage);
+	if (has("MissileWarhead")) {
+		missile().Warhead = WarheadTypeClass::FindOrAllocate(Trim(value));
+	}
+	if (has("MissileEliteWarhead")) {
+		missile().EliteWarhead = WarheadTypeClass::FindOrAllocate(Trim(value));
+	}
+}
+
+void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini)
+{
+	char const * const section = weapon->ID;
+	char value[0x80];
+	if (ini->ReadString(section, "IsCustomColor", "", value, sizeof(value)) != 0) {
+		WeaponKeys * const keys = Made(Weapons, section);
+		keys->CustomColor = ini->ReadBool(section, "IsCustomColor", keys->CustomColor);
+	}
+	static char const * const ColorKeys[3] = {"EBoltColor1", "EBoltColor2", "EBoltColor3"};
+	for (int line = 0; line < 3; ++line) {
+		if (ini->ReadString(section, ColorKeys[line], "", value, sizeof(value)) == 0) {
+			continue;
+		}
+		// Three numbers as the rules' Read3Bytes takes them (missing ones 0).
+		int red = 0;
+		int green = 0;
+		int blue = 0;
+		std::sscanf(value, "%d,%d,%d", &red, &green, &blue);
+		WeaponKeys * const keys = Made(Weapons, section);
+		keys->Given[line] = true;
+		keys->Color[line].R = static_cast<unsigned char>(red);
+		keys->Color[line].G = static_cast<unsigned char>(green);
+		keys->Color[line].B = static_cast<unsigned char>(blue);
+	}
+}
+
+void Color_Bolt(EBolt const * bolt, WeaponTypeClass const * weapon)
+{
+	if (bolt == nullptr || weapon == nullptr || !In_Series()) {
+		return;
+	}
+	WeaponKeys const * const keys = Keys_Of(Weapons, weapon->ID);
+	if (keys == nullptr || !keys->CustomColor || !(keys->Given[0] || keys->Given[1] || keys->Given[2])) {
+		return;
+	}
+	int index = Bolt_Index(bolt);
+	if (index == -1) {
+		Bolts.AddItem(new BoltColors);
+		index = Bolts.Count - 1;
+	}
+	BoltColors & colors = *Bolts.Items[index];
+	colors.Bolt = bolt;
+	for (int line = 0; line < 3; ++line) {
+		colors.Given[line] = keys->Given[line];
+		ColorStruct const & color = keys->Color[line];
+		colors.Color[line] = Drawing::RGB_To_Int(color.R, color.G, color.B);
+	}
+}
+
+bool Bolt_Color(EBolt const * bolt, int line, unsigned * color)
+{
+	if (Bolts.Count == 0 || line < 0 || line > 2) {
+		return false;
+	}
+	int const index = Bolt_Index(bolt);
+	if (index == -1 || !Bolts.Items[index]->Given[line]) {
+		return false;
+	}
+	*color = Bolts.Items[index]->Color[line];
+	return true;
+}
+
+void Forget_Bolt(EBolt const * bolt)
+{
+	int const index = Bolts.Count != 0 ? Bolt_Index(bolt) : -1;
+	if (index != -1) {
+		delete Bolts.Items[index];
+		Bolts.RemoveItem(index);
+	}
+}
+
+bool Cloakable_Any()
+{
+	return In_Series();
+}
+
+RocketStruct const * Custom_Rocket(AircraftTypeClass const * type)
+{
+	MissileKeys * const keys = Missile_Of(type);
+	if (keys == nullptr) {
+		return nullptr;
+	}
+	RulesClass const * const rules = RulesClass::Instance;
+	keys->Rocket = type == rules->V3Rocket.Type ? rules->V3Rocket : type == rules->CMisl.Type ? rules->CMisl : rules->DMisl;
+	if (keys->AccelerationGiven) {
+		keys->Rocket.Acceleration = keys->Acceleration;
+	}
+	if (keys->AltitudeGiven) {
+		keys->Rocket.Altitude = keys->Altitude;
+	}
+	if (keys->BodyLengthGiven) {
+		keys->Rocket.BodyLength = keys->BodyLength;
+	}
+	if (keys->DamageGiven) {
+		keys->Rocket.Damage = keys->Damage;
+	}
+	if (keys->EliteDamageGiven) {
+		keys->Rocket.EliteDamage = keys->EliteDamage;
+	}
+	return &keys->Rocket;
+}
+
+WarheadTypeClass * Missile_Warhead(AircraftTypeClass const * type, bool elite)
+{
+	MissileKeys const * const keys = Missile_Of(type);
+	if (keys == nullptr) {
+		return nullptr;
+	}
+	if (elite && keys->EliteWarhead != nullptr) {
+		return keys->EliteWarhead;
+	}
+	if (keys->Warhead != nullptr) {
+		return keys->Warhead;
+	}
+	RulesClass const * const rules = RulesClass::Instance;
+	if (type == rules->V3Rocket.Type) {
+		return elite ? rules->V3EliteWarhead : rules->V3Warhead;
+	}
+	if (type == rules->CMisl.Type) {
+		return elite ? rules->CMislEliteWarhead : rules->CMislWarhead;
+	}
+	return elite ? rules->DMislEliteWarhead : rules->DMislWarhead;
 }
 
 bool Immune(TechnoClass * techno, WarheadTypeClass const * warhead)
@@ -359,12 +584,15 @@ void Reset()
 {
 	Forget(Warheads);
 	Forget(Technos);
+	Forget(Weapons);
+	Forget_Bolts();
 	Forget_Immunity_Names();
 	for (double & mult : BountyCostMult) {
 		mult = 0.0;
 	}
 	BountyAnim = nullptr;
 	ScreenshotForm[0] = '\0';
+	Reset_Storms();
 }
 
 } // namespace Alpha5

@@ -9,6 +9,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "library/alpha2.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "lighting/lightsourceclass.h"
@@ -50,7 +51,15 @@ void CellClass::ProcessColourComponents(int * scale, int * lights, int * ambient
 	}
 	ScenarioClass const * const scenario = ScenarioClass::Instance; // 0xA8B230
 	LightingStruct const & normalLight = scenario->NormalLighting;     // +0x3534
-	LightingStruct const & ionLight = scenario->IonLighting;           // +0x354C
+	LightingStruct const * ionAt = nullptr;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha5 NewLightningStorm (1.08): a clone's own lighting.
+		ionAt = Library::Alpha5::Storm_Lighting();
+	}
+	if (ionAt == nullptr) {
+		ionAt = &scenario->IonLighting; // +0x354C
+	}
+	LightingStruct const & ionLight = *ionAt;
 	LightingStruct const & nukeLight = scenario->NukeLighting;         // +0x3564
 	LightingStruct const * dominatorAt = nullptr;
 	if constexpr (Library::Points) {

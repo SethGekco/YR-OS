@@ -5,6 +5,8 @@
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
 #include "runtime/comerror.h"
+#include "library/alpha5.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
 #include "types/technotypeclass.h"  // ClassID
@@ -235,6 +237,12 @@ void AircraftClass::Init()
 		Ammo = Type->InitialAmmo == -1 ? Type->Ammo : Type->InitialAmmo; // +0x2FC; type +0x680, +0x684
 		Health = Type->Strength;          // +0x6C; type +0xA0
 		EstimatedHealth = Type->Strength; // +0x70
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha5 Cloakable (1.08): aircraft too.
+			if (Library::Alpha5::Cloakable_Any()) {
+				Cloakable = Type->Cloakable;
+			}
+		}
 	}
 	if (Owner != nullptr) {
 		Owner->AddTracking(this); // 0x4FF700

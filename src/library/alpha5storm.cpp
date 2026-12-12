@@ -1,0 +1,372 @@
+#include "library/alpha5.h"
+
+#include "animtype/animtypeclass.h"
+#include "audio/vocclass.h"
+#include "ini/iniclass.h"
+#include "library/library.h"
+#include "platform/stricmp.h"
+#include "rules/rulesclass.h"
+#include "runtime/vectorclass.h"
+#include "scenario/scenarioclass.h"
+#include "super/lightningstorm.h"
+#include "super/nukeflash.h"
+#include "super/superweapontypeclass.h"
+#include "types/warheadtypeclass.h"
+
+#include <cstring>
+#include <utility>
+
+// Not game functions: library Alpha 5's lightning storm clones (alpha5.h).
+
+namespace Library {
+namespace Alpha5 {
+
+namespace {
+
+bool In_Series()
+{
+	return Alpha_Series() >= 5;
+}
+
+// A key's value and whether it was given.
+template <class T>
+struct Given
+{
+	T Value{};
+	bool Set = false;
+	T Or(T other) const { return Set ? Value : other; }
+};
+
+// A lightning storm clone's keys (Type=NewLightningStorm), by its ID.
+struct StormClone
+{
+	char ID[0x18 + 1] = "";
+	Given<int> Deferment;
+	Given<int> Damage;
+	Given<int> Duration;
+	Given<int> HitDelay;
+	Given<int> ScatterDelay;
+	Given<int> CellSpread;
+	Given<int> Separation;
+	Given<bool> PrintText;
+	char Text[0x20] = ""; // LightningText=, empty for gamemd's
+	Given<WarheadTypeClass *> Warhead;
+	Given<int> Sound; // ActivateSound= (the page's StormSound=)
+	bool SoundsGiven = false;
+	TypeList<int> Sounds;
+	bool CloudsGiven = false;
+	TypeList<AnimTypeClass *> Clouds;
+	bool BoltsGiven = false;
+	TypeList<AnimTypeClass *> Bolts;
+	Given<AnimTypeClass *> BoltExplosion;
+	Given<bool> Lighting;
+	Given<int> Ambient;
+	Given<int> Red;
+	Given<int> Green;
+	Given<int> Blue;
+	Given<int> Ground;
+	Given<int> Level;
+};
+
+DynamicVectorClass<StormClone *> Storms;
+
+// The storm in force: a clone's values, the rules' and the map's where it
+// gives none.
+struct StormRun
+{
+	bool Active = false;
+	char Text[0x20] = "";
+	int Deferment = 0;
+	int Damage = 0;
+	int Duration = 0;
+	int HitDelay = 0;
+	int ScatterDelay = 0;
+	int CellSpread = 0;
+	int Separation = 0;
+	bool PrintText = false;
+	WarheadTypeClass * Warhead = nullptr;
+	int Sound = -1;
+	TypeList<int> Sounds;
+	TypeList<AnimTypeClass *> Clouds;
+	TypeList<AnimTypeClass *> Bolts;
+	AnimTypeClass * BoltExplosion = nullptr;
+	bool Light = false;
+	int Ambient = 0;
+	LightingStruct Lighting{};
+};
+
+StormRun Running;
+bool Swapped = false;
+
+StormClone * Storm_Of(SuperWeaponTypeClass const * type)
+{
+	if (type == nullptr) {
+		return nullptr;
+	}
+	for (int index = 0; index < Storms.Count; ++index) {
+		if (std::strcmp(Storms.Items[index]->ID, type->ID) == 0) {
+			return Storms.Items[index];
+		}
+	}
+	return nullptr;
+}
+
+template <class T>
+void Swap_List(TypeList<T> & a, TypeList<T> & b)
+{
+	std::swap(a.Items, b.Items);
+	std::swap(a.Capacity, b.Capacity);
+	std::swap(a.IsInitialized, b.IsInitialized);
+	std::swap(a.IsAllocated, b.IsAllocated);
+	std::swap(a.Count, b.Count);
+	std::swap(a.CapacityIncrement, b.CapacityIncrement);
+	std::swap(a.unknown_18, b.unknown_18);
+}
+
+// Swaps the run's values with the rules' (in, and out again).
+void Swap_Values(RulesClass * rules)
+{
+	std::swap(rules->LightningDeferment, Running.Deferment);
+	std::swap(rules->LightningDamage, Running.Damage);
+	std::swap(rules->LightningStormDuration, Running.Duration);
+	std::swap(rules->LightningHitDelay, Running.HitDelay);
+	std::swap(rules->LightningScatterDelay, Running.ScatterDelay);
+	std::swap(rules->LightningCellSpread, Running.CellSpread);
+	std::swap(rules->LightningSeparation, Running.Separation);
+	std::swap(rules->LightningPrintText, Running.PrintText);
+	std::swap(rules->LightningWarhead, Running.Warhead);
+	std::swap(rules->StormSound, Running.Sound);
+	Swap_List(rules->LightningSounds, Running.Sounds);
+	Swap_List(rules->WeatherConClouds, Running.Clouds);
+	Swap_List(rules->WeatherConBolts, Running.Bolts);
+	std::swap(rules->WeatherConBoltExplosion, Running.BoltExplosion);
+}
+
+// A comma list of animation types (FindOrAllocate, as the rules read
+// them).
+void Read_Anims(char * value, TypeList<AnimTypeClass *> & list)
+{
+	list.Clear();
+	for (char * piece = std::strtok(value, ","); piece != nullptr; piece = std::strtok(nullptr, ",")) {
+		while (*piece == ' ') {
+			++piece;
+		}
+		if (*piece != '\0') {
+			list.AddItem(AnimTypeClass::FindOrAllocate(piece));
+		}
+	}
+}
+
+} // namespace
+
+void Read_Storm_Type(SuperWeaponTypeClass const * type, INIClass * ini)
+{
+	char const * const section = type->ID;
+	char value[0x200];
+	StormClone * clone = Storm_Of(type);
+	if (ini->ReadString(section, "Type", "", value, sizeof(value)) != 0) {
+		bool const wanted = Platform_Stricmp(value, "NewLightningStorm") == 0;
+		if (wanted && clone == nullptr) {
+			clone = new StormClone;
+			std::strncpy(clone->ID, section, sizeof(clone->ID) - 1);
+			Storms.AddItem(clone);
+		} else if (!wanted && clone != nullptr) {
+			Storms.RemoveItem(Storms.FindItemIndex(clone));
+			delete clone;
+			clone = nullptr;
+		}
+	}
+	if (clone == nullptr) {
+		return;
+	}
+	auto const given = [&](char const * key) {
+		return ini->ReadString(section, key, "", value, sizeof(value)) != 0;
+	};
+	auto const number = [&](char const * key, Given<int> & field) {
+		if (given(key)) {
+			field.Value = ini->ReadInteger(section, key, field.Value);
+			field.Set = true;
+		}
+	};
+	auto const yes = [&](char const * key, Given<bool> & field) {
+		if (given(key)) {
+			field.Value = ini->ReadBool(section, key, field.Value);
+			field.Set = true;
+		}
+	};
+	// As the rules' sounds: a name that is no sound keeps the value.
+	auto const sound = [&](char const * key) {
+		if (given(key)) {
+			int const index = VocClass::FindIndex(value);
+			if (index != -1) {
+				clone->Sound.Value = index;
+				clone->Sound.Set = true;
+			}
+		}
+	};
+	number("LightningDeferment", clone->Deferment);
+	number("LightningDamage", clone->Damage);
+	number("LightningStormDuration", clone->Duration);
+	number("LightningHitDelay", clone->HitDelay);
+	number("LightningScatterDelay", clone->ScatterDelay);
+	number("LightningCellSpread", clone->CellSpread);
+	number("LightningSeparation", clone->Separation);
+	yes("LightningPrintText", clone->PrintText);
+	if (given("LightningText")) {
+		std::strncpy(clone->Text, value, sizeof(clone->Text) - 1);
+	}
+	if (given("LightningWarhead")) {
+		clone->Warhead.Value = WarheadTypeClass::FindOrAllocate(value);
+		clone->Warhead.Set = true;
+	}
+	sound("StormSound");
+	sound("ActivateSound");
+	if (given("LightningSounds")) {
+		clone->SoundsGiven = true;
+		clone->Sounds.Clear();
+		for (char * piece = std::strtok(value, ","); piece != nullptr; piece = std::strtok(nullptr, ",")) {
+			while (*piece == ' ') {
+				++piece;
+			}
+			int const index = VocClass::FindIndex(piece);
+			if (index != -1) {
+				clone->Sounds.AddItem(index);
+			}
+		}
+	}
+	if (given("WeatherConClouds")) {
+		clone->CloudsGiven = true;
+		Read_Anims(value, clone->Clouds);
+	}
+	if (given("WeatherConBolts")) {
+		clone->BoltsGiven = true;
+		Read_Anims(value, clone->Bolts);
+	}
+	if (given("WeatherConBoltExplosion")) {
+		clone->BoltExplosion.Value = AnimTypeClass::FindOrAllocate(value);
+		clone->BoltExplosion.Set = true;
+	}
+	yes("Lighting", clone->Lighting);
+	number("LightAmbient", clone->Ambient);
+	number("LightRed", clone->Red);
+	number("LightGreen", clone->Green);
+	number("LightBlue", clone->Blue);
+	number("LightGround", clone->Ground);
+	number("LightLevel", clone->Level);
+}
+
+bool Is_Storm_Clone(SuperWeaponTypeClass const * type)
+{
+	return In_Series() && Storm_Of(type) != nullptr;
+}
+
+void Start_Storm(SuperWeaponTypeClass const * type)
+{
+	// A storm raging or booked keeps its own values (gamemd's Start leaves
+	// it so).
+	if (LightningStorm::Active || LightningStorm::Deferment > 0) {
+		return;
+	}
+	StormClone const * const clone = In_Series() ? Storm_Of(type) : nullptr;
+	RulesClass const * const rules = RulesClass::Instance;
+	ScenarioClass const * const scenario = ScenarioClass::Instance;
+	if (clone == nullptr || rules == nullptr || scenario == nullptr) {
+		Running.Active = false;
+		return;
+	}
+	Running.Active = true;
+	std::strcpy(Running.Text, clone->Text);
+	Running.Deferment = clone->Deferment.Or(rules->LightningDeferment);
+	Running.Damage = clone->Damage.Or(rules->LightningDamage);
+	Running.Duration = clone->Duration.Or(rules->LightningStormDuration);
+	Running.HitDelay = clone->HitDelay.Or(rules->LightningHitDelay);
+	Running.ScatterDelay = clone->ScatterDelay.Or(rules->LightningScatterDelay);
+	Running.CellSpread = clone->CellSpread.Or(rules->LightningCellSpread);
+	Running.Separation = clone->Separation.Or(rules->LightningSeparation);
+	Running.PrintText = clone->PrintText.Or(rules->LightningPrintText);
+	Running.Warhead = clone->Warhead.Or(rules->LightningWarhead);
+	Running.Sound = clone->Sound.Or(rules->StormSound);
+	Running.Sounds = clone->SoundsGiven ? clone->Sounds : rules->LightningSounds;
+	Running.Clouds = clone->CloudsGiven ? clone->Clouds : rules->WeatherConClouds;
+	Running.Bolts = clone->BoltsGiven ? clone->Bolts : rules->WeatherConBolts;
+	Running.BoltExplosion = clone->BoltExplosion.Or(rules->WeatherConBoltExplosion);
+	// Lighting= on unless the key says no (as a Dominator clone's).
+	Running.Light = clone->Lighting.Or(true);
+	Running.Ambient = clone->Ambient.Or(scenario->IonAmbient);
+	Running.Lighting.Tint.Red = clone->Red.Or(scenario->IonLighting.Tint.Red);
+	Running.Lighting.Tint.Green = clone->Green.Or(scenario->IonLighting.Tint.Green);
+	Running.Lighting.Tint.Blue = clone->Blue.Or(scenario->IonLighting.Tint.Blue);
+	Running.Lighting.Ground = clone->Ground.Or(0);
+	Running.Lighting.Level = clone->Level.Or(0);
+}
+
+void Swap_Storm_Rules(bool in)
+{
+	RulesClass * const rules = RulesClass::Instance;
+	if (in) {
+		if (Running.Active && !Swapped && rules != nullptr && In_Series()) {
+			Swap_Values(rules);
+			Swapped = true;
+		}
+		return;
+	}
+	if (Swapped && rules != nullptr) {
+		Swap_Values(rules);
+		Swapped = false;
+	}
+	// The storm over (neither raging nor booked): the run ends.
+	if (!LightningStorm::Active && LightningStorm::Deferment <= 0) {
+		Running.Active = false;
+	}
+}
+
+char const * Storm_Text(char const * label)
+{
+	return Running.Active && In_Series() && Running.Text[0] != '\0' ? Running.Text : label;
+}
+
+bool Storm_Lit()
+{
+	return !Running.Active || !In_Series() || Running.Light;
+}
+
+LightingStruct const * Storm_Lighting()
+{
+	if (!Running.Active || !In_Series()) {
+		return nullptr;
+	}
+	if (!Running.Light) {
+		// The lighting the readers take after the storm's: the nuclear
+		// flash's while it fades in, else the map's own.
+		ScenarioClass * const scenario = ScenarioClass::Instance;
+		return NukeFlash::IsFadingIn() ? &scenario->NukeLighting : &scenario->NormalLighting;
+	}
+	return &Running.Lighting;
+}
+
+int Storm_Ambient(int ambient)
+{
+	return Running.Active && Running.Light && In_Series() ? Running.Ambient : ambient;
+}
+
+bool Is_Clone(SuperWeaponTypeClass const * type)
+{
+	return Storm_Of(type) != nullptr;
+}
+
+void Reset_Storms()
+{
+	RulesClass * const rules = RulesClass::Instance;
+	if (Swapped && rules != nullptr) {
+		Swap_Values(rules);
+	}
+	Swapped = false;
+	Running.Active = false;
+	for (int index = 0; index < Storms.Count; ++index) {
+		delete Storms.Items[index];
+	}
+	Storms.Clear();
+}
+
+} // namespace Alpha5
+} // namespace Library
