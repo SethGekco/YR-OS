@@ -1,4 +1,5 @@
 #include "spawn/slavemanagerclass.h"
+#include "saveload/classids.h"
 
 #include "runtime/fixes.h"
 #include "cell/cellclass.h"
@@ -17,7 +18,7 @@ long OPENYR_SYSTEM_CALL SlaveManagerClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x335AAFE4, 0x11D52DA6, 0x100022BE, 0x6CA1624B.
-	*id = ClassID{0x335AAFE4, 0x2DA6, 0x11D5, {0xBE, 0x22, 0x00, 0x10, 0x4B, 0x62, 0xA1, 0x6C}};
+	*id = ClassIds::SlaveManager;
 	return 0;
 }
 

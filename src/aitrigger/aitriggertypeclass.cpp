@@ -4,6 +4,7 @@
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x4E64E0 AITriggerTypeClass::Array initializer (?)
@@ -134,7 +135,7 @@ long OPENYR_SYSTEM_CALL AITriggerTypeClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0xBA093524, 0x11D24CF4, 0x100026BC, 0x4DB08F4B.
-	*id = ClassID{0xBA093524, 0x4CF4, 0x11D2, {0xBC, 0x26, 0x00, 0x10, 0x4B, 0x8F, 0xB0, 0x4D}};
+	*id = ClassIds::AITriggerType;
 	return 0;
 }
 

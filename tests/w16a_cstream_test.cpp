@@ -43,6 +43,7 @@
 #include "runtime/classfactories.h"
 #include "runtime/fixes.h"
 #include "runtime/lzo.h"
+#include "saveload/classids.h"
 #include "saveload/cstreamclass.h"
 #include "w15u_memstorage.h"
 
@@ -452,10 +453,10 @@ void TestStream()
 void TestFactory()
 {
 	Platform_ClearComClasses();
-	Platform_RegisterComClass(CStreamClass::CLSID, TClassFactory<CStreamClass>::Create_Instance);
+	Platform_RegisterComClass(ClassIds::CStream, TClassFactory<CStreamClass>::Create_Instance);
 	int const objects = LocomotionClass::LocomotorCount;
 	void * made = nullptr;
-	Check("CoCreateInstance", Platform_CoCreateInstance(CStreamClass::CLSID, nullptr, 7, Platform::UnknownId, &made) == 0
+	Check("CoCreateInstance", Platform_CoCreateInstance(ClassIds::CStream, nullptr, 7, Platform::UnknownId, &made) == 0
 		&& made != nullptr);
 	auto * const unknown = static_cast<Platform::StorageUnknown *>(made);
 	void * link = nullptr;

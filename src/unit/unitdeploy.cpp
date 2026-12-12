@@ -18,6 +18,7 @@
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
+#include "saveload/classids.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/technotypeclass.h"
@@ -77,10 +78,6 @@ void StartDeployAnimation(UnitClass * unit, bool reverse)
 	// original; left alone here.)
 	unit->Animation.Timer.TimeLeft = rate; // +0x108
 }
-
-// The id of TeleportLocomotionClass, {4A582747-9839-11D1-B709-
-// 00A024DDAFD1} (0x7E9A90).
-ClassID const TeleportClassID{0x4A582747u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 
 } // namespace
 
@@ -250,7 +247,7 @@ void UnitClass::Scatter(CoordStruct const & coords, bool ignoreMission, bool ign
 	}
 	ClassID id;
 	Locomotor->GetClassID(&id); // IPersist slot 3
-	if (Platform_SameId(id, TeleportClassID)) {
+	if (Platform_SameId(id, ClassIds::TeleportLocomotion)) {
 		return;
 	}
 	if (!GetMissionControl()->Scatter && !ignoreMission) { // 0x5B3A00; +0x09

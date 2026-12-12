@@ -18,6 +18,7 @@
 #include "runtime/comholder.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "saveload/classids.h"
 #include "scenario/scenarioclass.h"
 #include "spawn/slavemanagerclass.h"
 #include "unittype/unittypeclass.h"
@@ -25,10 +26,6 @@
 #include <cmath>
 
 namespace {
-
-// The id of TeleportLocomotionClass, {4A582747-9839-11D1-B709-
-// 00A024DDAFD1} (0x7E9A90).
-ClassID const TeleportClassID{0x4A582747u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 
 // NearByLocation's "nothing found" as this function tests it: the
 // file-static zero cell at 0xB1CFB8 (X, then Y at 0xB1CFBA).
@@ -157,7 +154,7 @@ int UnitClass::Mission_Harvest()
 			if (persist != nullptr) {
 				ClassID id{};
 				persist->GetClassID(&id); // IPersist slot 3
-				teleport = Platform_SameId(id, TeleportClassID);
+				teleport = Platform_SameId(id, ClassIds::TeleportLocomotion);
 			}
 			// A chrono miner with somewhere to go stops heading there.
 			if (teleport && Destination != nullptr) { // +0x5A4

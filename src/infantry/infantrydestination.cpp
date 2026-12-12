@@ -12,16 +12,11 @@
 #include "platform/com.h"
 #include "runtime/comholder.h"
 #include "runtime/fixes.h"
+#include "saveload/classids.h"
 
 #include <algorithm>
 
 namespace {
-
-// The jumpjet locomotor's class id, {92612C46-F71F-11D1-AC9F-006008055BB5}
-// (0x7E9AC0), and the walking one's, {4A582744-9839-11D1-B709-
-// 00A024DDAFD1} (0x7E9A60).
-ClassID const JumpjetLocomotorID{0x92612C46u, 0xF71F, 0x11D1, {0xAC, 0x9F, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
-ClassID const WalkLocomotorID{0x4A582744u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 
 // The cell of a position, each coordinate divided by 256 toward zero
 // (cdq; and edx, 0xFF; add; sar 8), through CellStruct's constructor
@@ -229,7 +224,7 @@ void InfantryClass::SetDestination(AbstractClass * destination, bool unknown)
 	// place puts it first in its NavQueue and is sent to its own cell
 	// instead (none on a bridge head).
 	if (destination != nullptr && Type->JumpJet && LocomotorMoving(Locomotor)
-		&& LocomotorIs(&Locomotor, WalkLocomotorID, false)) { // dword compare of the 16 bytes
+		&& LocomotorIs(&Locomotor, ClassIds::WalkLocomotion, false)) { // dword compare of the 16 bytes
 		NavQueue.InsertAfter(destination, -1); // +0x5AC, inserted at the head (in line)
 		CellClass * const cell = GetCell(); // slot 113
 		destination = cell != nullptr && (cell->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) == 0 ? cell : nullptr;
@@ -241,7 +236,7 @@ void InfantryClass::SetDestination(AbstractClass * destination, bool unknown)
 		CoordStruct going;
 		CellStruct from = CellOf(*GetDestination(&going, nullptr)); // slot 19
 		bool fly = JumpjetShouldFly(&from, &to);
-		bool const jumpjet = Type->JumpJet && LocomotorIs(&Locomotor, JumpjetLocomotorID, true); // byte compare
+		bool const jumpjet = Type->JumpJet && LocomotorIs(&Locomotor, ClassIds::JumpjetLocomotion, true); // byte compare
 		if (Type->HoverAttack) { // +0x390
 			fly = true;
 		}
@@ -259,7 +254,7 @@ void InfantryClass::SetDestination(AbstractClass * destination, bool unknown)
 				// raises a COM error for a failed creation (FIX
 				// InfantryLandNoWalker: the soldier keeps its locomotor).
 				LocomotionClass * walker = nullptr;
-				LocomotionClass::CreateInstance(&walker, &WalkLocomotorID, nullptr, 7); // 0x41C250
+				LocomotionClass::CreateInstance(&walker, &ClassIds::WalkLocomotion, nullptr, 7); // 0x41C250
 				bool made = true;
 				if constexpr (Fixes::Enabled) {
 					made = walker != nullptr; // FIX InfantryLandNoWalker

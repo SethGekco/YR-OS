@@ -14,6 +14,7 @@
 #include "runtime/crc.h"
 #include "runtime/fixes.h"
 #include "runtime/math.h"
+#include "saveload/classids.h"
 #include "scenario/scenarioclass.h"
 #include "trigger/triggerimage.h"
 #include "types/technotypeclass.h" // ClassID
@@ -81,7 +82,7 @@ long OPENYR_SYSTEM_CALL EMPulseClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords 0xB825CB22, 0x11D2200E, 0x6000A99F, 0x58D49A08.
-	*id = ClassID{0xB825CB22, 0x200E, 0x11D2, {0x9F, 0xA9, 0x00, 0x60, 0x08, 0x9A, 0xD4, 0x58}};
+	*id = ClassIds::EMPulse;
 	return 0;
 }
 

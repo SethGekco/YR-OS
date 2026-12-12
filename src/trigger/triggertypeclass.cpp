@@ -1,5 +1,6 @@
 #include "trigger/triggertypeclass.h"
 
+#include "saveload/classids.h"
 #include "trigger/tactionclass.h"
 #include "trigger/teventclass.h"
 
@@ -209,7 +210,7 @@ long OPENYR_SYSTEM_CALL TriggerTypeClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0xC02D1591, 0x11D20A2A, 0x6000A7AC, 0xB55B0508.
-	*id = ClassID{0xC02D1591, 0x0A2A, 0x11D2, {0xAC, 0xA7, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::TriggerType;
 	return 0;
 }
 

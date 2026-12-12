@@ -21,6 +21,7 @@
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/vectorclass.h"
+#include "saveload/classids.h"
 #include "team/teamclass.h"
 #include "team/teamtypeclass.h"
 #include "types/technotypeclass.h"
@@ -41,10 +42,6 @@ void PutBack(DynamicVectorClass<ObjectClass *> const & taken)
 		}
 	}
 }
-
-// The hover locomotor's class id, {4A582742-9839-11D1-B709-00A024DDAFD1}
-// (0x7E9A40).
-ClassID const HoverLocomotorID{0x4A582742u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 
 } // namespace
 
@@ -156,7 +153,7 @@ void FootClass::SetDestination(AbstractClass * destination, bool unknown)
 		if (held()) {
 			ClassID id{};
 			Locomotor->GetClassID(&id);
-			if (Platform_SameId(id, HoverLocomotorID) && PathDelayTimer.GetTimeLeft() == 0) { // 0x7E9A40; +0x640
+			if (Platform_SameId(id, ClassIds::HoverLocomotion) && PathDelayTimer.GetTimeLeft() == 0) { // 0x7E9A40; +0x640
 				// The clock word gets whatever the stack held. The restart at
 				// the end overwrites all of it: only Move_To below sees it.
 				PathDelayTimer.Start(1);

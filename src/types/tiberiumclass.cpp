@@ -3,6 +3,7 @@
 #include "runtime/fixes.h"
 #include "map/mapclass.h"
 
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"
 
 // gamemd 0x721640 TiberiumClass::Array initializer (?)
@@ -74,7 +75,7 @@ long OPENYR_SYSTEM_CALL TiberiumClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0xC53DD373, 0x11D2151E, 0x60007581, 0xB55B0508.
-	*id = ClassID{0xC53DD373, 0x151E, 0x11D2, {0x81, 0x75, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::Tiberium;
 	return 0;
 }
 

@@ -3,6 +3,7 @@
 #include "building/buildingclass.h"
 #include "game/globals.h"
 #include "runtime/fixes.h"
+#include "saveload/classids.h"
 #include "techno/technoclass.h"
 
 namespace {
@@ -208,7 +209,7 @@ long OPENYR_SYSTEM_CALL FactoryClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x34ECD9A8, 0x11D20AB0, 0x6000A7AC, 0xB55B0508.
-	*id = ClassID{0x34ECD9A8, 0x0AB0, 0x11D2, {0xAC, 0xA7, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::Factory;
 	return 0;
 }
 

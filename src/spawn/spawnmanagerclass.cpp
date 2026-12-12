@@ -46,6 +46,7 @@ bool SpawnManagerClass::UpdateTarget()
 
 #include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"
 
 // gamemd 0x6B7D80 SpawnManagerClass::CountLaunchingSpawns()
@@ -77,7 +78,7 @@ long OPENYR_SYSTEM_CALL SpawnManagerClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x0679E981, 0x11D3AD9D, 0x100016BE, 0x6CA1624B.
-	*id = ClassID{0x0679E981, 0xAD9D, 0x11D3, {0xBE, 0x16, 0x00, 0x10, 0x4B, 0x62, 0xA1, 0x6C}};
+	*id = ClassIds::SpawnManager;
 	return 0;
 }
 

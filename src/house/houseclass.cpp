@@ -16,6 +16,7 @@
 #include "runtime/crc.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
+#include "saveload/classids.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
 #include "team/teamclass.h"
@@ -447,7 +448,6 @@ long OPENYR_SYSTEM_CALL HouseClass::QueryInterface(ClassID const & interfaceId, 
 	// 0x7F7C80.
 	static ClassID const IUnknownId{0x00000000u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 	static ClassID const IHouseId{0x941582E0u, 0x86DA, 0x11D1, {0xB7, 0x06, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
-	static ClassID const IPublicHouseId{0xCAACF210u, 0x86E3, 0x11D1, {0xB7, 0x06, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 	static ClassID const IConnectionPointContainerId{0xB196B284u, 0xBAB4, 0x101A, {0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07}};
 	static ClassID const IPersistId{0x0000010Cu, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 	static ClassID const IPersistStreamId{0x00000109u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
@@ -466,7 +466,7 @@ long OPENYR_SYSTEM_CALL HouseClass::QueryInterface(ClassID const & interfaceId, 
 	if (Platform_SameId(interfaceId, IHouseId)) {
 		*out = static_cast<IHouse *>(this);
 	}
-	if (Platform_SameId(interfaceId, IPublicHouseId)) {
+	if (Platform_SameId(interfaceId, ClassIds::IPublicHouse)) {
 		*out = static_cast<IPublicHouse *>(this);
 	}
 	if (Platform_SameId(interfaceId, IConnectionPointContainerId)) {
@@ -1318,7 +1318,7 @@ long OPENYR_SYSTEM_CALL HouseClass::GetClassID(ClassID * id) const
 	}
 	// The four dwords at 0x7EA940.. are D9D4A910, 11D187C6, A00007B7,
 	// D1AFDD24.
-	*id = ClassID{0xD9D4A910u, 0x87C6, 0x11D1, {0xB7, 0x07, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	*id = ClassIds::House;
 	return 0;
 }
 

@@ -18,6 +18,7 @@
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
+#include "saveload/classids.h"
 #include "scenario/scenarioclass.h"
 #include "team/scripttypeclass.h"
 #include "team/taskforceclass.h"
@@ -67,14 +68,6 @@ CoordStruct Centre(CellStruct const & cell)
 {
 	return CoordStruct{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
 }
-
-// The Tunnel locomotor's id, {4A582743-9839-11D1-B709-00A024DDAFD1}
-// (the 16 bytes at 0x7E9A50).
-ClassID const TunnelClassID{0x4A582743u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
-
-// The Teleport locomotor's id, {4A582747-9839-11D1-B709-00A024DDAFD1}
-// (0x7E9A90).
-ClassID const TeleportClassID{0x4A582747u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 
 // A locomotor's IPiggyback, or null (the executable's smart-pointer
 // assignment: QueryInterface, 0x819088, through 0x45A050, the pointer's
@@ -235,7 +228,7 @@ bool Place(TeamTypeClass * type, FootClass * objects, CellStruct const & cell, b
 	bool const droppod = type->Droppod; // +0xB0
 	bool tunnel = true;
 	for (FootClass const * object = objects; object != nullptr; object = Next(object)) {
-		if (!Platform_SameId(object->GetTechnoType()->Locomotor, TunnelClassID)) { // slot 33; +0x34C
+		if (!Platform_SameId(object->GetTechnoType()->Locomotor, ClassIds::TunnelLocomotion)) { // slot 33; +0x34C
 			tunnel = false;
 			break;
 		}
@@ -626,7 +619,7 @@ bool ChronoIn(TeamTypeClass * type, int waypoint)
 		// counts move.
 		IPiggyback * const own = PiggybackOf(object->Locomotor); // +0x674
 		LocomotionClass * teleport = nullptr;
-		long const made = LocomotionClass::CreateInstance(&teleport, &TeleportClassID, nullptr, 7); // 0x41C250
+		long const made = LocomotionClass::CreateInstance(&teleport, &ClassIds::TeleportLocomotion, nullptr, 7); // 0x41C250
 		// FIX ChronoInNoTeleporter: the executable raises a COM error
 		// (0x7DC720) for a failed creation other than E_NOINTERFACE and, with
 		// E_POINTER, without a teleporter, ending the reinforcement there;

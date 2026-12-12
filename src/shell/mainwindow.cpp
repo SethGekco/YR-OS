@@ -19,6 +19,7 @@
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
 #include "runtime/structures.h"
+#include "saveload/classids.h"
 #include "shell/gamewindow.h"
 #include "shell/msengine.h"
 #include "sidebar/sidebarclass.h"
@@ -43,11 +44,6 @@ bool MainWindow::WheelBusy = false;
 bool MainWindow::Minimized = false;
 
 namespace {
-
-// The application class, {B45A4A81-86DA-11D1-B706-00A024DDAFD1} (0x7E9520),
-// and the type library, {B45A4A80-86DA-11D1-B706-00A024DDAFD1} (0x7E9510).
-ClassID const ApplicationId{0xB45A4A81u, 0x86DA, 0x11D1, {0xB7, 0x06, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
-ClassID const TypeLibraryId{0xB45A4A80u, 0x86DA, 0x11D1, {0xB7, 0x06, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 
 char const ProductName[] = "Tiberian Sun";            // 0x840B4C
 char const VersionedProgId[] = "WW.TiberianSun.1";    // 0x840B5C
@@ -173,8 +169,8 @@ int MainWindow::Register_Server()
 	Platform::Module_File_Name(module, 0x104); // GetModuleFileNameA 0x7E11A8 of Game::hInstance (0xB732F0)
 	char application[0x28] = {}; // esp+0x18
 	char library[0x28] = {};     // esp+0x174
-	Class_Id_Text(ApplicationId, application);
-	Class_Id_Text(TypeLibraryId, library);
+	Class_Id_Text(ClassIds::Application, application);
+	Class_Id_Text(ClassIds::TypeLibrary, library);
 	char classKey[0x30]; // esp+0x40: "CLSID\" (0x840B70) and the class id
 	std::snprintf(classKey, sizeof(classKey), "CLSID\\%s", application);
 
@@ -212,7 +208,7 @@ int MainWindow::Unregister_Server()
 	// WideCharToMultiByte with flags 0x20 (WC_SEPCHARS, which changes
 	// nothing for the id's ASCII text).
 	char application[0x28] = {}; // esp+0x48
-	Class_Id_Text(ApplicationId, application);
+	Class_Id_Text(ClassIds::Application, application);
 	char classKey[0x48]; // esp+0x00: lstrcpyA "CLSID\\" (0x840B70), lstrcatA the id
 	std::strcpy(classKey, "CLSID\\");
 	std::strcat(classKey, application);

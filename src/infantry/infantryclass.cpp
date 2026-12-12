@@ -126,6 +126,7 @@ void InfantryClass::SetTarget(AbstractClass * target)
 #include "audio/vocclass.h"
 #include "game/gameoptionsclass.h"
 #include "ground/groundtype.h"
+#include "saveload/classids.h"
 #include "scenario/scenarioclass.h"
 
 // 0x7EAF7C, read from the executable: one row per Sequence.
@@ -339,14 +340,6 @@ void InfantryClass::StopMoving()
 
 #include "locomotion/locomotionclass.h"
 
-namespace {
-
-// The id of TeleportLocomotionClass, {4A582747-9839-11D1-B709-
-// 00A024DDAFD1} (0x7E9A90).
-ClassID const TeleportID{0x4A582747u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
-
-} // namespace
-
 // gamemd 0x522FE0 InfantryClass::ChronoWarpTo(CoordStruct)
 bool InfantryClass::ChronoWarpTo(CoordStruct coords)
 {
@@ -371,7 +364,7 @@ bool InfantryClass::ChronoWarpTo(CoordStruct coords)
 	Locomotor->Force_Immediate_Destination(coords);    // ILocomotion slot 30
 	// A teleport locomotor (CLSCTX 7) and its IPiggyback.
 	LocomotionClass * teleport = nullptr;
-	LocomotionClass::CreateInstance(&teleport, &TeleportID, nullptr, 7); // 0x41C250
+	LocomotionClass::CreateInstance(&teleport, &ClassIds::TeleportLocomotion, nullptr, 7); // 0x41C250
 	IPiggyback * piggy = nullptr;
 	if (teleport != nullptr) {
 		LocomotionClass::TryPiggyback(&piggy, &teleport); // 0x45AF20
@@ -658,8 +651,7 @@ int InfantryClass::GetFireError(AbstractClass * target, int weaponIndex, bool ch
 		if (asked) {
 			ClassID id;
 			persist->GetClassID(&id); // IPersist slot 3
-			ClassID const jumpjetClass{0x92612C46u, 0xF71F, 0x11D1, {0xAC, 0x9F, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
-			jumpjet = Platform_SameId(id, jumpjetClass);
+			jumpjet = Platform_SameId(id, ClassIds::JumpjetLocomotion);
 		}
 		LocomotionClass::ReleaseHolder(&persist);
 		if (jumpjet && Type->JumpJetTurn && Locomotor->Is_Moving_Now()) { // +0xECB; ILocomotion slot 32
@@ -1005,7 +997,7 @@ long OPENYR_SYSTEM_CALL InfantryClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords 0x0E272DC4, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24.
-	*id = ClassID{0x0E272DC4u, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	*id = ClassIds::Infantry;
 	return 0;
 }
 
@@ -1265,16 +1257,6 @@ int InfantryClass::GetCurrentSpeed() const
 
 #include "runtime/comholder.h"
 
-namespace {
-
-// The jumpjet locomotor's class id, {92612C46-F71F-11D1-AC9F-006008055BB5}
-// (0x7E9AC0), and the walking one's, {4A582744-9839-11D1-B709-
-// 00A024DDAFD1} (0x7E9A60).
-ClassID const JumpjetID{0x92612C46u, 0xF71F, 0x11D1, {0xAC, 0x9F, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
-ClassID const WalkID{0x4A582744u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
-
-} // namespace
-
 // gamemd 0x521EB0 InfantryClass::vt_entry_4F8()
 bool InfantryClass::vt_entry_4F8()
 {
@@ -1309,7 +1291,7 @@ bool InfantryClass::vt_entry_4F8()
 	if (asked) {
 		ClassID id;
 		persist->GetClassID(&id);
-		jumpjet = Platform_SameId(id, JumpjetID); // repe cmpsb over the 16 bytes
+		jumpjet = Platform_SameId(id, ClassIds::JumpjetLocomotion); // repe cmpsb over the 16 bytes
 	}
 	LocomotionClass::ReleaseHolder(&persist);
 	if (!jumpjet || Locomotor == nullptr) {
@@ -1332,7 +1314,7 @@ bool InfantryClass::vt_entry_4F8()
 	// which has IPiggyback, so the walker is never missing there; the swap
 	// is given up (false) when the walker has no IPiggyback.
 	LocomotionClass * walker = nullptr;
-	LocomotionClass::CreateInstance(&walker, &WalkID, nullptr, 7); // 0x41C250
+	LocomotionClass::CreateInstance(&walker, &ClassIds::WalkLocomotion, nullptr, 7); // 0x41C250
 	if constexpr (Fixes::Enabled) {
 		// FIX InfantryLandNoWalker: the executable raises a COM error
 		// (0x7DC720) for a failed creation other than E_NOINTERFACE and

@@ -1,5 +1,6 @@
 #include "terrain/terrainclass.h"
 
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"
 
 #include "cell/cellclass.h"
@@ -36,7 +37,7 @@ long OPENYR_SYSTEM_CALL TerrainClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x0E272DCE, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24.
-	*id = ClassID{0x0E272DCE, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	*id = ClassIds::Terrain;
 	return 0;
 }
 

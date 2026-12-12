@@ -12,6 +12,7 @@
 #include "object/pointerexpirednotification.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "saveload/classids.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
@@ -57,7 +58,6 @@ long OPENYR_SYSTEM_CALL AbstractClass::QueryInterface(ClassID const & interfaceI
 	static ClassID const IUnknownId{0x00000000u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 	static ClassID const IPersistStreamId{0x00000109u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 	static ClassID const IPersistId{0x0000010Cu, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-	static ClassID const IRTTITypeInfoId{0x170DAC82u, 0x12E4, 0x11D2, {0x81, 0x75, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 
 	if (out == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -74,7 +74,7 @@ long OPENYR_SYSTEM_CALL AbstractClass::QueryInterface(ClassID const & interfaceI
 	if (Platform_SameId(interfaceId, IPersistId)) {
 		*out = this;
 	}
-	if (Platform_SameId(interfaceId, IRTTITypeInfoId)) {
+	if (Platform_SameId(interfaceId, ClassIds::IRTTITypeInfo)) {
 		*out = static_cast<IRTTITypeInfo *>(this);
 	}
 	if (*out == nullptr) {

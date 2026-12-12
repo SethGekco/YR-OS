@@ -4,6 +4,7 @@
 #include "ini/iniclass.h"
 #include "platform/stricmp.h"
 #include "runtime/fixes.h"
+#include "saveload/classids.h"
 #include "text/convert.h"
 #include "types/technotypeclass.h"  // ClassID
 
@@ -138,7 +139,7 @@ long OPENYR_SYSTEM_CALL CampaignClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0xFFDAC848, 0x11D21517, 0x60007581, 0xB55B0508.
-	*id = ClassID{0xFFDAC848, 0x1517, 0x11D2, {0x81, 0x75, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::Campaign;
 	return 0;
 }
 

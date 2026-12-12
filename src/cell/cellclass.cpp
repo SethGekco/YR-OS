@@ -16,6 +16,7 @@
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "saveload/classids.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "tactical/pixelfxclass.h"
@@ -1246,7 +1247,7 @@ long OPENYR_SYSTEM_CALL CellClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0xC1BF99CE, 0x11D21A8C, 0x60007581, 0xB55B0508.
-	*id = ClassID{0xC1BF99CE, 0x1A8C, 0x11D2, {0x81, 0x75, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::Cell;
 	return 0;
 }
 

@@ -3,6 +3,7 @@
 #include "cell/cellclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "runtime/fixes.h"
+#include "saveload/classids.h"
 #include "types/tiberiumclass.h"
 #include "types/technotypeclass.h"
 
@@ -60,7 +61,7 @@ long OPENYR_SYSTEM_CALL OverlayClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: 0E272DC7, 11D19C0F, A00009B7, D1AFDD24.
-	*id = ClassID{0x0E272DC7u, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	*id = ClassIds::Overlay;
 	return 0;
 }
 

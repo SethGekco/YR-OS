@@ -38,6 +38,7 @@
 #include "runtime/fixes.h"
 #include "runtime/gamenew.h"
 #include "runtime/systemtimer.h"
+#include "saveload/classids.h"
 #include "saveload/cstreamclass.h"
 #include "saveload/gamesave.h"
 #include "saveload/ilinkstream.h"
@@ -363,7 +364,7 @@ bool ScenarioClass::SaveGame(char const * name, WideChar const * description, bo
 	// 0x817BC0), run, and asked for its ILinkStream (0x83D598).
 	Game::Release_Link(held.Link); // 0x67FDE0 (nothing held yet)
 	void * created = nullptr;
-	if (static_cast<int>(Platform_CoCreateInstance(CStreamClass::CLSID, nullptr, 7, Platform::UnknownId, &created)) >= 0) { // 0x7E15FC; 0x7E9540
+	if (static_cast<int>(Platform_CoCreateInstance(ClassIds::CStream, nullptr, 7, Platform::UnknownId, &created)) >= 0) { // 0x7E15FC; 0x7E9540
 		Platform::StorageUnknown * const unknown = static_cast<Platform::StorageUnknown *>(created);
 		if (static_cast<int>(Platform_OleRun(unknown)) >= 0) { // 0x7E1600
 			void * link = nullptr;
@@ -950,7 +951,7 @@ bool ScenarioClass::LoadGame(char const * name)
 	// goes into the summary file's pointer.
 	Game::Release_Link(held.Link); // 0x67FDE0 (nothing held yet)
 	void * created = nullptr;
-	if (static_cast<int>(Platform_CoCreateInstance(CStreamClass::CLSID, nullptr, 7, Platform::UnknownId, &created)) >= 0) { // 0x7E15FC; 0x7E9540
+	if (static_cast<int>(Platform_CoCreateInstance(ClassIds::CStream, nullptr, 7, Platform::UnknownId, &created)) >= 0) { // 0x7E15FC; 0x7E9540
 		Platform::StorageUnknown * const unknown = static_cast<Platform::StorageUnknown *>(created);
 		if (static_cast<int>(Platform_OleRun(unknown)) >= 0) { // 0x7E1600
 			void * link = nullptr;

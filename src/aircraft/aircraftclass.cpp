@@ -6,6 +6,7 @@
 #include "platform/com.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x41C200 AircraftClass::GetType() const
@@ -61,7 +62,7 @@ long OPENYR_SYSTEM_CALL AircraftClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x0E272DC2, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24.
-	*id = ClassID{0x0E272DC2, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	*id = ClassIds::Aircraft;
 	return 0;
 }
 

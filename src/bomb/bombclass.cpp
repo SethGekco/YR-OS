@@ -5,6 +5,7 @@
 #include "house/houseclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
+#include "saveload/classids.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"  // ClassID
 
@@ -53,7 +54,7 @@ long OPENYR_SYSTEM_CALL BombClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x0679E983, 0x11D3AD9D, 0x100016BE, 0x6CA1624B.
-	*id = ClassID{0x0679E983, 0xAD9D, 0x11D3, {0xBE, 0x16, 0x00, 0x10, 0x4B, 0x62, 0xA1, 0x6C}};
+	*id = ClassIds::Bomb;
 	return 0;
 }
 

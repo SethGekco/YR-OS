@@ -245,6 +245,7 @@ bool WaypointPathClass::WaypointExistsAt(WaypointClass const * waypoint)
 
 #include "platform/com.h"
 #include "runtime/crc.h"
+#include "saveload/classids.h"
 #include "trigger/triggerimage.h"
 
 // gamemd 0x763BE0 WaypointPathClass::Clear() (?)
@@ -288,7 +289,7 @@ long OPENYR_SYSTEM_CALL WaypointPathClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords at 0x7E9850: F73125BA, 11D21054, 60007281, B55B0508.
-	*id = ClassID{0xF73125BAu, 0x1054, 0x11D2, {0x81, 0x72, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::WaypointPath;
 	return 0;
 }
 

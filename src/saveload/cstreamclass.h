@@ -116,9 +116,6 @@ public:
 	// executable (its users have the steps in line). Named by behavior.
 	long Flush_Buffer();
 
-	// The class id the class object is registered under (0x7E9540).
-	static constexpr ClassID CLSID{0xB48FA168u, 0x646F, 0x11D2, {0x9B, 0x74, 0x00, 0x10, 0x4B, 0x97, 0x2F, 0xE8}};
-
 	Platform::StorageStream * Stream; // +0x08  the linked stream (a _com_ptr_t<IStream>)
 	long RefCount;                    // +0x0C
 	bool Reading;                     // +0x10

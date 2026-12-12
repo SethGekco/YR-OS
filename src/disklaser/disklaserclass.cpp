@@ -1,5 +1,6 @@
 #include "disklaser/disklaserclass.h"
 
+#include "saveload/classids.h"
 #include "trigger/destroyedobjects.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -82,7 +83,7 @@ long OPENYR_SYSTEM_CALL DiskLaserClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x5230C9A8, 0x47EC846A, 0x957EA2BD, 0x491D5E44.
-	*id = ClassID{0x5230C9A8, 0x846A, 0x47EC, {0xBD, 0xA2, 0x7E, 0x95, 0x44, 0x5E, 0x1D, 0x49}};
+	*id = ClassIds::DiskLaser;
 	return 0;
 }
 

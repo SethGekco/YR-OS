@@ -2,6 +2,7 @@
 
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
+#include "saveload/classids.h"
 #include "unittype/unittypeclass.h"
 
 // gamemd 0x741490 UnitClass::GetType() const
@@ -445,7 +446,7 @@ long OPENYR_SYSTEM_CALL UnitClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: 0E272DCA, 11D19C0F, A00009B7, D1AFDD24.
-	*id = ClassID{0x0E272DCAu, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	*id = ClassIds::Unit;
 	return 0;
 }
 

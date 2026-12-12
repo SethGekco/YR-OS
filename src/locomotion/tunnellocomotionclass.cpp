@@ -15,6 +15,7 @@
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
+#include "saveload/classids.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
@@ -171,7 +172,7 @@ long OPENYR_SYSTEM_CALL TunnelLocomotionClass::GetClassID(ClassID * id)
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: 4A582743, 11D19839, A00009B7, D1AFDD24.
-	*id = ClassID{0x4A582743u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	*id = ClassIds::TunnelLocomotion;
 	return 0;
 }
 

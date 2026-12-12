@@ -3,6 +3,7 @@
 #include "game/globals.h"
 #include "platform/stricmp.h"
 #include "runtime/fixes.h"
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x4E7360 BuildingTypeClass::Array initializer (?)
@@ -502,7 +503,7 @@ long OPENYR_SYSTEM_CALL BuildingTypeClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0xAE8B33DB, 0x11D2061C, 0x6000A4AC, 0xB55B0508.
-	*id = ClassID{0xAE8B33DB, 0x061C, 0x11D2, {0xAC, 0xA4, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::BuildingType;
 	return 0;
 }
 

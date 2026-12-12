@@ -15,6 +15,7 @@
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
+#include "saveload/classids.h"
 #include "techno/technoclass.h"
 #include "types/weapontypeclass.h"
 
@@ -98,7 +99,7 @@ long OPENYR_SYSTEM_CALL DropPodLocomotionClass::GetClassID(ClassID * id)
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: 4A582745, 11D19839, A00009B7, D1AFDD24.
-	*id = ClassID{0x4A582745u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	*id = ClassIds::DropPodLocomotion;
 	return 0;
 }
 

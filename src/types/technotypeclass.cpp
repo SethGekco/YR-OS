@@ -1,4 +1,5 @@
 #include "types/technotypeclass.h"
+#include "saveload/classids.h"
 
 #include "game/initialvalues.h"
 #include "object/pointerexpirednotification.h"
@@ -40,7 +41,7 @@ TechnoTypeClass::TechnoTypeClass(char const * id, int speedType)
 	// {4A582747-9839-11D1-B709-00A024DDAFD1}, stored as the four dwords
 	// 0x4A582747, 0x11D19839, 0xA00009B7, 0xD1AFDD24: the class id YRpp's
 	// TeleportLocomotionClass.h gives for the Teleport locomotor.
-	Locomotor = ClassID{0x4A582747, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	Locomotor = ClassIds::TeleportLocomotion;
 	VoxelScaleX = 0.0;
 	VoxelScaleY = 0.0;
 	Weight = 1.0;

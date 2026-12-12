@@ -2,6 +2,7 @@
 
 #include "game/globals.h"
 #include "runtime/fixes.h"
+#include "saveload/classids.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "techno/technoclass.h"
 #include "trigger/triggerimage.h"
@@ -182,7 +183,7 @@ long OPENYR_SYSTEM_CALL TemporalClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x94112424, 0x11D3E403, 0x50006E8E, 0xFBB2AA04.
-	*id = ClassID{0x94112424, 0xE403, 0x11D3, {0x8E, 0x6E, 0x00, 0x50, 0x04, 0xAA, 0xB2, 0xFB}};
+	*id = ClassIds::Temporal;
 	return 0;
 }
 

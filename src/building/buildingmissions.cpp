@@ -18,6 +18,7 @@
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "saveload/classids.h"
 #include "scenario/scenarioclass.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
@@ -47,13 +48,6 @@ int Distance(CoordStruct const & from, CoordStruct const & to)
 	double const z = static_cast<double>(to.Z - from.Z);
 	return FPU::Ftol(Math::sqrt(x * x + z * z + y * y));
 }
-
-// The locomotors a weapons factory looks for on the vehicle it lets out:
-// Drive {4A582741-...} (0x7E9A30), Tunnel {4A582743-...} (0x7E9A50) and
-// Teleport {4A582747-...} (0x7E9A90), all -9839-11D1-B709-00A024DDAFD1.
-ClassID const DriveClassID{0x4A582741u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
-ClassID const TunnelClassID{0x4A582743u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
-ClassID const TeleportClassID{0x4A582747u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 
 // The track a vehicle drives out of a weapons factory on.
 int const FactoryExitTrack = 0x42;
@@ -398,7 +392,7 @@ int BuildingClass::Mission_Unload()
 		}
 		ClassID id{};
 		persist->GetClassID(&id); // IPersist slot 3
-		if (Platform_SameId(id, TunnelClassID) || Platform_SameId(id, TeleportClassID)) {
+		if (Platform_SameId(id, ClassIds::TunnelLocomotion) || Platform_SameId(id, ClassIds::TeleportLocomotion)) {
 			// A tunneling or teleporting vehicle drives out on a Drive
 			// locomotor that carries its own one piggyback; a ride already
 			// under way ends first.
@@ -414,7 +408,7 @@ int BuildingClass::Mission_Unload()
 				riding->End_Piggyback(holder); // slot 4
 			}
 			LocomotionClass * made = nullptr;
-			long const created = LocomotionClass::CreateInstance(&made, &DriveClassID, nullptr, 7); // 0x41C250
+			long const created = LocomotionClass::CreateInstance(&made, &ClassIds::DriveLocomotion, nullptr, 7); // 0x41C250
 			if constexpr (Fixes::Enabled) {
 				// FIX UnloadDriveNotMade: the executable raises a COM error
 				// (the failure when it is not E_NOINTERFACE, then E_POINTER
@@ -462,7 +456,7 @@ int BuildingClass::Mission_Unload()
 			if (riding != nullptr) {
 				riding->Release();
 			}
-		} else if (Platform_SameId(id, DriveClassID)) {
+		} else if (Platform_SameId(id, ClassIds::DriveLocomotion)) {
 			(*holder)->Force_Track(FactoryExitTrack, exit);
 		} else {
 			// Any other locomotor heads for the cell four right and one down

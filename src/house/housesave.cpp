@@ -6,6 +6,7 @@
 #include "game/globals.h"
 #include "platform/com.h"
 #include "runtime/fixes.h"
+#include "saveload/classids.h"
 #include "super/superclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/triggerimage.h"
@@ -1031,8 +1032,7 @@ long OPENYR_SYSTEM_CALL HouseClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0 || Get32(flag, 0) == 0) {
 		return result;
 	}
-	static ClassID const IAIHouseId{0x96F02EC4u, 0x6FE8, 0x11D1, {0xB6, 0xFD, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
-	return Platform_OleLoadFromStream(stream, IAIHouseId, reinterpret_cast<void **>(&AIGeneral));
+	return Platform_OleLoadFromStream(stream, ClassIds::IAIHouse, reinterpret_cast<void **>(&AIGeneral));
 }
 
 // gamemd 0x4F5190 HouseClass::HouseClass(NoInit)

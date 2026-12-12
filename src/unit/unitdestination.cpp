@@ -20,17 +20,11 @@
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "saveload/classids.h"
 #include "unittype/unittypeclass.h"
 
 
 namespace {
-
-// The locomotors SetDestination asks about, all
-// {4A58274x-9839-11D1-B709-00A024DDAFD1}: Drive (0x7E9A30), Tunnel
-// (0x7E9A50) and Teleport (0x7E9A90).
-ClassID const DriveClassID{0x4A582741u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
-ClassID const TunnelClassID{0x4A582743u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
-ClassID const TeleportClassID{0x4A582747u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 
 // The cell of a position, each coordinate divided by 256 toward zero
 // (cdq; and edx, 0xFF; add; sar 8), as 16-bit words.
@@ -135,7 +129,7 @@ bool EndRide(LocomotionClass ** holder, IPiggyback * piggy, bool askOk)
 void RideOnDrive(UnitClass & unit, IPiggyback *& piggy, bool slope)
 {
 	LocomotionClass * made = nullptr;
-	long const result = LocomotionClass::CreateInstance(&made, &DriveClassID, nullptr, 7); // 0x41C250
+	long const result = LocomotionClass::CreateInstance(&made, &ClassIds::DriveLocomotion, nullptr, 7); // 0x41C250
 	if (static_cast<int>(result) < 0) {
 		if constexpr (Fixes::Enabled) {
 			return;
@@ -351,7 +345,7 @@ void UnitClass::SetDestination(AbstractClass * destination, bool unknown)
 	if (destination != nullptr && Type->IsSubterranean // +0xD2C
 		&& Have(Locomotor) && Locomotor->Is_Moving()) { // +0x674; ILocomotion slot 4
 		ClassID id{};
-		if (LocomotorClassId(&Locomotor, &id) && Platform_SameId(id, DriveClassID)) {
+		if (LocomotorClassId(&Locomotor, &id) && Platform_SameId(id, ClassIds::DriveLocomotion)) {
 			// The executable inserts at the front in line: the steps of
 			// InsertAfter(-1) (a full vector grows by its increment, else
 			// nothing is put).
@@ -463,7 +457,7 @@ void UnitClass::SetDestination(AbstractClass * destination, bool unknown)
 					: nullptr;
 				if (dock->Type->DockUnload && cell != nullptr && cell->GetUnit(false) == nullptr) { // 0x47EBA0
 					drive = false;
-					if (!Platform_SameId(id, TeleportClassID)) {
+					if (!Platform_SameId(id, ClassIds::TeleportLocomotion)) {
 						IPiggyback * const piggy = PiggybackOf(Locomotor); // 0x45AF20
 						if (!EndRide(&Locomotor, piggy, true)) {
 							Locomotor->Stop_Moving(); // slot 18
@@ -478,7 +472,7 @@ void UnitClass::SetDestination(AbstractClass * destination, bool unknown)
 					}
 				}
 			}
-			if (drive && !Platform_SameId(id, DriveClassID)) {
+			if (drive && !Platform_SameId(id, ClassIds::DriveLocomotion)) {
 				IPiggyback * piggy = PiggybackOf(Locomotor); // 0x45AF20
 				EndRide(&Locomotor, piggy, true);
 				RideOnDrive(*this, piggy, false);
@@ -494,7 +488,7 @@ void UnitClass::SetDestination(AbstractClass * destination, bool unknown)
 	// and a path search is worth it (AStarAttempt): then it digs.
 	if (destination != nullptr && Have(Locomotor) && !Locomotor->Is_Moving()) {
 		ClassID id{};
-		if (LocomotorClassId(&Locomotor, &id) && Platform_SameId(id, TunnelClassID) && GetHeight() == 0) {
+		if (LocomotorClassId(&Locomotor, &id) && Platform_SameId(id, ClassIds::TunnelLocomotion) && GetHeight() == 0) {
 			// The target's coordinates raised to the ground under them are
 			// worked out and never used.
 			CoordStruct there;

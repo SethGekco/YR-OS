@@ -1,6 +1,7 @@
 #include "smudge/smudgeclass.h"
 
 #include "game/globals.h"
+#include "saveload/classids.h"
 #include "smudge/smudgetypeclass.h"
 #include "cell/cellclass.h"
 #include "map/mapclass.h"
@@ -64,7 +65,7 @@ long OPENYR_SYSTEM_CALL SmudgeClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: 0E272DC5, 11D19C0F, A00009B7, D1AFDD24.
-	*id = ClassID{0x0E272DC5u, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	*id = ClassIds::Smudge;
 	return 0;
 }
 

@@ -1,5 +1,6 @@
 #include "trigger/triggerclass.h"
 
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"
 
 #include "game/globals.h"
@@ -217,7 +218,7 @@ long OPENYR_SYSTEM_CALL TriggerClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0xC02D1590, 0x11D20A2A, 0x6000A7AC, 0xB55B0508.
-	*id = ClassID{0xC02D1590, 0x0A2A, 0x11D2, {0xAC, 0xA7, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::Trigger;
 	return 0;
 }
 

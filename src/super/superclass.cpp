@@ -2,6 +2,7 @@
 
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"
 
 #include "game/globals.h"
@@ -188,7 +189,7 @@ long OPENYR_SYSTEM_CALL SuperClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0xD7F754C6, 0x11D2391C, 0x1000649B, 0xE82F974B.
-	*id = ClassID{0xD7F754C6, 0x391C, 0x11D2, {0x9B, 0x64, 0x00, 0x10, 0x4B, 0x97, 0x2F, 0xE8}};
+	*id = ClassIds::Super;
 	return 0;
 }
 
@@ -1070,10 +1071,6 @@ void LaunchIronCurtain(SuperClass & super, CellStruct const & cell, bool isPlaye
 	}
 }
 
-// The Teleport locomotor's id, {4A582747-9839-11D1-B709-00A024DDAFD1}
-// (0x7E9A90).
-ClassID const TeleportClassID{0x4A582747u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
-
 // Whether `unit` is still in the weapons factory it is linked to: its
 // first link is a building whose type is a WeaponsFactory, and that
 // building is what stands on the unit's cell.
@@ -1138,7 +1135,7 @@ void Warp(SuperClass & super, ObjectClass * object, CellStruct const & offset, C
 		LocomotionClass::TryPiggyback(&piggy, &foot->Locomotor); // 0x45AF20
 	}
 	LocomotionClass * teleport = nullptr;
-	long const made = LocomotionClass::CreateInstance(&teleport, &TeleportClassID, nullptr, 7); // 0x41C250
+	long const made = LocomotionClass::CreateInstance(&teleport, &ClassIds::TeleportLocomotion, nullptr, 7); // 0x41C250
 	bool const isUnit = foot->WhatAmI() == AbstractType::Unit;
 	// A failed creation (other than E_NOINTERFACE) raises a COM error
 	// (0x7DC720), and E_POINTER is raised for a missing teleporter or (for

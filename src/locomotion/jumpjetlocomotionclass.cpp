@@ -14,6 +14,7 @@
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "saveload/classids.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 #include "unit/unitclass.h"
@@ -118,7 +119,7 @@ long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::GetClassID(ClassID * id)
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: 92612C46, 11D1F71F, 60009FAC, B55B0508.
-	*id = ClassID{0x92612C46u, 0xF71F, 0x11D1, {0xAC, 0x9F, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::JumpjetLocomotion;
 	return 0;
 }
 

@@ -6,6 +6,7 @@
 #include "platform/stricmp.h"
 #include "runtime/crc.h"
 #include "runtime/gamenew.h"
+#include "saveload/classids.h"
 #include "types/warheadtypeclass.h"
 #include "platform/com.h"
 #include "swizzle/swizzlemanagerclass.h"
@@ -90,7 +91,7 @@ long OPENYR_SYSTEM_CALL VoxelAnimTypeClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: 2EBB6D66, 11D20D4D, 60007281, B55B0508.
-	*id = ClassID{0x2EBB6D66u, 0x0D4D, 0x11D2, {0x81, 0x72, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::VoxelAnimType;
 	return 0;
 }
 

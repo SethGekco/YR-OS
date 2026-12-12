@@ -94,6 +94,7 @@
 #include "runtime/pending.h"
 #include "runtime/structures.h"
 #include "runtime/systemtimer.h"
+#include "saveload/classids.h"
 #include "saveload/cstreamclass.h"
 #include "saveload/gamesave.h"
 #include "saveload/ilinkstream.h"
@@ -686,7 +687,7 @@ void TestSaveGame(ScenarioClass & scenario, RulesClass & rules, HouseTypeClass *
 {
 	Platform::StgCreateDocfileHandler = &MakeStorage;
 	Platform::FileTimeNowHandler = &FixedTime;
-	Platform_RegisterComClass(CStreamClass::CLSID, TClassFactory<CStreamClass>::Create_Instance);
+	Platform_RegisterComClass(ClassIds::CStream, TClassFactory<CStreamClass>::Create_Instance);
 	SessionClass::Instance.GameMode = 0;
 	int const objects = LocomotionClass::LocomotorCount;
 

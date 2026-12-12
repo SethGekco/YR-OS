@@ -1,5 +1,6 @@
 #include "radsite/radsiteclass.h"
 
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"
 
 #include "rules/rulesclass.h"
@@ -119,7 +120,7 @@ long OPENYR_SYSTEM_CALL RadSiteClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x4104D740, 0x11D3D507, 0xA000388C, 0x44BE33C9.
-	*id = ClassID{0x4104D740, 0xD507, 0x11D3, {0x8C, 0x38, 0x00, 0xA0, 0xC9, 0x33, 0xBE, 0x44}};
+	*id = ClassIds::RadSite;
 	return 0;
 }
 

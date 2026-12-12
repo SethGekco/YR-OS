@@ -9,6 +9,7 @@
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "saveload/classids.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "tactical/screendirection.h"
 #include "techno/technoclass.h"
@@ -155,7 +156,7 @@ long OPENYR_SYSTEM_CALL WaveClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: 0E272DCD, 11D19C0F, A00009B7, D1AFDD24.
-	*id = ClassID{0x0E272DCDu, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	*id = ClassIds::Wave;
 	return 0;
 }
 

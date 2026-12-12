@@ -17,6 +17,7 @@
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
+#include "saveload/classids.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
@@ -577,7 +578,7 @@ long OPENYR_SYSTEM_CALL RocketLocomotionClass::GetClassID(ClassID * id)
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: B7B49766, 11D3E576, 1000D99B, E82F974B.
-	*id = ClassID{0xB7B49766u, 0xE576, 0x11D3, {0x9B, 0xD9, 0x00, 0x10, 0x4B, 0x97, 0x2F, 0xE8}};
+	*id = ClassIds::RocketLocomotion;
 	return 0;
 }
 

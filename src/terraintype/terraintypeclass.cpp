@@ -167,6 +167,7 @@ template DynamicVectorClass<TerrainTypeClass const *> & DynamicVectorClass<Terra
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
 #include "runtime/fpu.h"
+#include "saveload/classids.h"
 #include "terrain/terrainclass.h"
 #include "trigger/triggerimage.h"
 
@@ -228,7 +229,7 @@ long OPENYR_SYSTEM_CALL TerrainTypeClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: 5AF2CE7B, 11D20634, 6000A4AC, B55B0508.
-	*id = ClassID{0x5AF2CE7Bu, 0x0634, 0x11D2, {0xAC, 0xA4, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::TerrainType;
 	return 0;
 }
 

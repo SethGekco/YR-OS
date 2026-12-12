@@ -9,6 +9,7 @@
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/millisecondtimerclass.h"
+#include "saveload/classids.h"
 #include "trigger/triggerimage.h"
 
 // gamemd 0x554640 LightSourceClass::Array initializer (?)
@@ -276,7 +277,7 @@ long OPENYR_SYSTEM_CALL LightSourceClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords 0x6F9C48F0, 0x11D21207, 0x60007481, 0xB55B0508.
-	*id = ClassID{0x6F9C48F0, 0x1207, 0x11D2, {0x81, 0x74, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::LightSource;
 	return 0;
 }
 

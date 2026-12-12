@@ -7,6 +7,7 @@
 #include "platform/com.h"
 #include "runtime/crc.h"
 #include "runtime/fixes.h"
+#include "saveload/classids.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/objecttypeclass.h"
@@ -426,7 +427,7 @@ long OPENYR_SYSTEM_CALL FoggedObjectClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: 1C470B0E, 11D269D7, 6000F2B8, ED09C808.
-	*id = ClassID{0x1C470B0Eu, 0x69D7, 0x11D2, {0xB8, 0xF2, 0x00, 0x60, 0x08, 0xC8, 0x09, 0xED}};
+	*id = ClassIds::FoggedObject;
 	return 0;
 }
 

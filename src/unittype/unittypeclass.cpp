@@ -1,4 +1,5 @@
 #include "unittype/unittypeclass.h"
+#include "saveload/classids.h"
 
 #include "cell/cellclass.h"
 #include "platform/stricmp.h"
@@ -89,7 +90,7 @@ long OPENYR_SYSTEM_CALL UnitTypeClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: DCBD42EA, 11D20546, 6000A4AC, B55B0508.
-	*id = ClassID{0xDCBD42EAu, 0x0546, 0x11D2, {0xAC, 0xA4, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::UnitType;
 	return 0;
 }
 

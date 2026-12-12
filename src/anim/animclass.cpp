@@ -8,6 +8,7 @@
 #include "game/initialvalues.h"
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"  // ClassID
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
@@ -247,7 +248,7 @@ long OPENYR_SYSTEM_CALL AnimClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x0E272DC3, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24.
-	*id = ClassID{0x0E272DC3, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	*id = ClassIds::Anim;
 	return 0;
 }
 

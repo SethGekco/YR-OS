@@ -11,6 +11,7 @@
 #include "object/objectclass.h"
 #include "platform/com.h"
 #include "runtime/fpu.h"
+#include "saveload/classids.h"
 #include "techno/technoclass.h"
 
 #include <cmath>
@@ -120,7 +121,7 @@ long OPENYR_SYSTEM_CALL ShipLocomotionClass::GetClassID(ClassID * id)
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: 2BEA74E1, 11D37CCA, 100014BE, 6CA1624B.
-	*id = ClassID{0x2BEA74E1u, 0x7CCA, 0x11D3, {0xBE, 0x14, 0x00, 0x10, 0x4B, 0x62, 0xA1, 0x6C}};
+	*id = ClassIds::ShipLocomotion;
 	return 0;
 }
 

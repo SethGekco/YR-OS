@@ -5,6 +5,7 @@
 #include "locomotion/locomotionclass.h"
 #include "platform/com.h"
 #include "map/mapclass.h"
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"  // ClassID
 
 #include "game/initialvalues.h"
@@ -228,9 +229,8 @@ BulletClass * BulletTypeClass::CreateBullet(AbstractClass * target, TechnoClass 
 {
 	// CoCreateInstance(0x7E96E0, null, CLSCTX 7, IID_IUnknown 0x7F7C90):
 	// the class id is the one BulletClass::GetClassID answers.
-	ClassID const bulletClass{0x0E272DC9, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 	void * made = nullptr;
-	long const result = Platform_CoCreateInstance(bulletClass, nullptr, 7, LocomotionClass::IID_IUnknown, &made);
+	long const result = Platform_CoCreateInstance(ClassIds::Bullet, nullptr, 7, LocomotionClass::IID_IUnknown, &made);
 	if (static_cast<int>(result) < 0) {
 		return nullptr;
 	}
@@ -284,7 +284,7 @@ long OPENYR_SYSTEM_CALL BulletTypeClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x5AF2CE77, 0x11D20634, 0x6000A4AC, 0xB55B0508.
-	*id = ClassID{0x5AF2CE77, 0x0634, 0x11D2, {0xAC, 0xA4, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::BulletType;
 	return 0;
 }
 

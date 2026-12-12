@@ -2,6 +2,7 @@
 
 #include "cell/cellclass.h"
 #include "map/mapclass.h"
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -1071,14 +1072,6 @@ bool FootClass::vt_entry_4E0() const
 	return GetTechnoType()->Speed <= 13;
 }
 
-namespace {
-
-// {4A582745-9839-11D1-B709-00A024DDAFD1} at 0x7E9A70, the drop pod
-// locomotor's.
-ClassID const DropPodLocomotorId{0x4A582745u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
-
-} // namespace
-
 // gamemd 0x4DB8A0 FootClass::RideDropPod() (?)
 void FootClass::RideDropPod()
 {
@@ -1088,7 +1081,7 @@ void FootClass::RideDropPod()
 		old->AddRef(); // slot 1
 	}
 	LocomotionClass * made = nullptr;
-	long const created = LocomotionClass::CreateInstance(&made, &DropPodLocomotorId, nullptr, 7); // 0x41C250
+	long const created = LocomotionClass::CreateInstance(&made, &ClassIds::DropPodLocomotion, nullptr, 7); // 0x41C250
 	if (static_cast<int>(created) < 0 && created != NoInterface) {
 		ComSupport::Issue_Error(created); // 0x7DC720
 	}
@@ -1142,14 +1135,6 @@ bool FootClass::TryEnterIdle()
 	return EnterIdleMode(false, !atRepairDock);
 }
 
-namespace {
-
-// The id of TeleportLocomotionClass, {4A582747-9839-11D1-B709-
-// 00A024DDAFD1} (0x7E9A90).
-ClassID const TeleportID{0x4A582747u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
-
-} // namespace
-
 // gamemd 0x4DF7F0 FootClass::ChronoWarpTo(CoordStruct)
 bool FootClass::ChronoWarpTo(CoordStruct coords)
 {
@@ -1158,7 +1143,7 @@ bool FootClass::ChronoWarpTo(CoordStruct coords)
 	}
 	// A teleport locomotor (CLSCTX 7) and its IPiggyback.
 	LocomotionClass * teleport = nullptr;
-	long const created = LocomotionClass::CreateInstance(&teleport, &TeleportID, nullptr, 7); // 0x41C250
+	long const created = LocomotionClass::CreateInstance(&teleport, &ClassIds::TeleportLocomotion, nullptr, 7); // 0x41C250
 	if constexpr (!Fixes::Enabled) {
 		if (static_cast<int>(created) < 0 && created != static_cast<long>(0x80004002u)) { // E_NOINTERFACE
 			ComSupport::Issue_Error(created);

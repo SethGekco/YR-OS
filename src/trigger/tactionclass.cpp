@@ -1,6 +1,7 @@
 #include "trigger/tactionclass.h"
 
 #include "runtime/fixes.h"
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"
 
 // gamemd 0x6E3B60 TActionClass::GetMode(int actionKind)
@@ -249,7 +250,7 @@ long OPENYR_SYSTEM_CALL TActionClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x4F0EC392, 0x11D20A55, 0x6000A7AC, 0xB55B0508.
-	*id = ClassID{0x4F0EC392, 0x0A55, 0x11D2, {0xAC, 0xA7, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::TAction;
 	return 0;
 }
 

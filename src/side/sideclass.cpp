@@ -2,6 +2,7 @@
 #include "runtime/fixes.h"
 
 #include "game/initialvalues.h"
+#include "saveload/classids.h"
 #include "text/stricmp.h"
 
 DynamicVectorClass<SideClass *> & SideClass::Array = InitialValues::g_8b4120;
@@ -159,7 +160,7 @@ long OPENYR_SYSTEM_CALL SideClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: C53DD372, 11D2151E, 60007581, B55B0508.
-	*id = ClassID{0xC53DD372u, 0x151E, 0x11D2, {0x81, 0x75, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::Side;
 	return 0;
 }
 

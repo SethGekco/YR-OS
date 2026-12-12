@@ -5,6 +5,7 @@
 #include "map/mapclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "saveload/classids.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"  // ClassID
 
@@ -66,7 +67,7 @@ long OPENYR_SYSTEM_CALL BuildingLightClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x54822258, 0x11D1D8A8, 0x600062B4, 0x79A9C697.
-	*id = ClassID{0x54822258, 0xD8A8, 0x11D1, {0xB4, 0x62, 0x00, 0x60, 0x97, 0xC6, 0xA9, 0x79}};
+	*id = ClassIds::BuildingLight;
 	return 0;
 }
 

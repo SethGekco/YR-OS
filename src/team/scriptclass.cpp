@@ -1,6 +1,7 @@
 #include "team/scriptclass.h"
 
 #include "runtime/crc.h"
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"
 
 // gamemd 0x691500 ScriptClass::GetCurrentAction(ScriptActionNode * buffer) const
@@ -82,7 +83,7 @@ long OPENYR_SYSTEM_CALL ScriptClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x42F3A646, 0x11D20789, 0x6000A5AC, 0xB55B0508.
-	*id = ClassID{0x42F3A646, 0x0789, 0x11D2, {0xAC, 0xA5, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::Script;
 	return 0;
 }
 

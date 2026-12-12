@@ -6,6 +6,7 @@
 #include "runtime/fixes.h"
 #include "runtime/crc.h"
 #include "runtime/gamenew.h"
+#include "saveload/classids.h"
 #include "text/stricmp.h"
 #include "trigger/triggerimage.h"
 #include "types/technotypeclass.h"
@@ -143,7 +144,6 @@ long OPENYR_SYSTEM_CALL HouseTypeClass::QueryInterface(ClassID const & interface
 	static ClassID const IUnknownId{0x00000000u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 	static ClassID const IPersistId{0x0000010Cu, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 	static ClassID const IPersistStreamId{0x00000109u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-	static ClassID const IRTTITypeInfoId{0x170DAC82u, 0x12E4, 0x11D2, {0x81, 0x75, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 
 	if (out == nullptr) {
 		return static_cast<long>(0x80004003u); // E_POINTER
@@ -160,7 +160,7 @@ long OPENYR_SYSTEM_CALL HouseTypeClass::QueryInterface(ClassID const & interface
 	if (Platform_SameId(interfaceId, IPersistStreamId)) {
 		*out = this;
 	}
-	if (Platform_SameId(interfaceId, IRTTITypeInfoId)) {
+	if (Platform_SameId(interfaceId, ClassIds::IRTTITypeInfo)) {
 		*out = static_cast<IRTTITypeInfo *>(this);
 	}
 	if (*out == nullptr) {
@@ -177,7 +177,7 @@ long OPENYR_SYSTEM_CALL HouseTypeClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: 1DD43928, 11D2046B, 6000A4AC, B55B0508.
-	*id = ClassID{0x1DD43928u, 0x046B, 0x11D2, {0xAC, 0xA4, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::HouseType;
 	return 0;
 }
 

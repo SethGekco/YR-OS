@@ -67,6 +67,7 @@
 #include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "runtime/randomizer.h"
+#include "saveload/classids.h"
 #include "saveload/cstreamclass.h"
 #include "saveload/gamesave.h"
 #include "scenario/savegameinformation.h"
@@ -967,7 +968,7 @@ void TestLoadMission(ScenarioClass & scenario, HouseClass & player)
 	SessionClass::PausedLevels = &levels;
 	Platform::StgCreateDocfileHandler = &MakeStorage;
 	Platform::StgOpenStorageHandler = &OpenStorage;
-	Platform_RegisterComClass(CStreamClass::CLSID, TClassFactory<CStreamClass>::Create_Instance);
+	Platform_RegisterComClass(ClassIds::CStream, TClassFactory<CStreamClass>::Create_Instance);
 	// The side archives are read through the Blowfish straw: a cipher class
 	// must be registered (the executable raises without one, 0x437F50).
 	W24lPassCipher::Register();

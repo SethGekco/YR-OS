@@ -8,6 +8,7 @@
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "map/mapclass.h"
+#include "saveload/classids.h"
 #include "team/reinforcements.h"
 #include "rules/rulesclass.h"
 #include "swizzle/swizzlemanagerclass.h"
@@ -75,7 +76,7 @@ long OPENYR_SYSTEM_CALL AirstrikeClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x70DE3921, 0x11D51E26, 0xA000958F, 0x9C4B8324.
-	*id = ClassID{0x70DE3921, 0x1E26, 0x11D5, {0x8F, 0x95, 0x00, 0xA0, 0x24, 0x83, 0x4B, 0x9C}};
+	*id = ClassIds::Airstrike;
 	return 0;
 }
 

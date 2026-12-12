@@ -2,6 +2,7 @@
 
 #include "object/pointerexpirednotification.h"
 #include "platform/stricmp.h"
+#include "saveload/classids.h"
 #include "types/savedlists.h"
 #include "types/warheadtypeclass.h"
 #include "runtime/crc.h"
@@ -106,7 +107,7 @@ long OPENYR_SYSTEM_CALL ParticleTypeClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: 703E044B, 11D20FB1, 60007281, B55B0508.
-	*id = ClassID{0x703E044Bu, 0x0FB1, 0x11D2, {0x81, 0x72, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::ParticleType;
 	return 0;
 }
 

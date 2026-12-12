@@ -4,6 +4,7 @@
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/systemtimer.h"
+#include "saveload/classids.h"
 #include "wave/waveclass.h"
 
 #include "cell/cellclass.h"
@@ -359,7 +360,7 @@ long OPENYR_SYSTEM_CALL TacticalClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords 0xCF56B38A, 0x11D2240D, 0x60007C81, 0xB55B0508.
-	*id = ClassID{0xCF56B38A, 0x240D, 0x11D2, {0x81, 0x7C, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::Tactical;
 	return 0;
 }
 

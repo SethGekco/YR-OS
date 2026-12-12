@@ -18,6 +18,7 @@
 #include "platform/com.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
+#include "saveload/classids.h"
 #include "scenario/scenarioclass.h"
 #include "super/lightningstorm.h"
 #include "super/nukeflash.h"
@@ -71,12 +72,6 @@ bool LocomotorIs(LocomotionClass * const & locomotor, ClassID const & id)
 	return same;
 }
 
-// {92612C46-F71F-11D1-AC9F-006008055BB5} at 0x7E9AC0, the jumpjet
-// locomotor's, and {4A582745-9839-11D1-B709-00A024DDAFD1} at 0x7E9A70,
-// the drop pod's.
-ClassID const JumpjetClass{0x92612C46u, 0xF71F, 0x11D1, {0xAC, 0x9F, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
-ClassID const DropPodClass{0x4A582745u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
-
 // The colour word for entry `index` of [ColorAdd] (BuildingClass::DrawIt
 // packs it the same way). The switch on the screen's colour mode has no
 // breaks: mode 2 ors three packings together, mode 1 the last two, any
@@ -127,7 +122,7 @@ bool InfantryClass::FliesAsJumpjet() const
 	}
 	// The IPersist query (0x818858) and the holder's release (0x4B4D50) in
 	// line; the class id compared with 0x7E9AC0 (repe cmpsd).
-	return LocomotorIs(Locomotor, JumpjetClass); // +0x674
+	return LocomotorIs(Locomotor, ClassIds::JumpjetLocomotion); // +0x674
 }
 
 // gamemd 0x518D80 InfantryClass::DrawFrame() const (?)
@@ -171,7 +166,7 @@ int InfantryClass::DrawFrame() const
 	// faces the target unless the own type has JumpJetTurn.
 	bool towardTarget = false;
 	if (Type->JumpJet) { // +0xD94
-		towardTarget = LocomotorIs(Locomotor, JumpjetClass) && Target != nullptr // +0x674; +0x2B4
+		towardTarget = LocomotorIs(Locomotor, ClassIds::JumpjetLocomotion) && Target != nullptr // +0x674; +0x2B4
 			&& !Type->JumpJetTurn; // +0xECB
 	}
 	if (part.FacingMultiplier > 0) {
@@ -217,7 +212,7 @@ void InfantryClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 		return;
 	}
 
-	bool const dropPod = LocomotorIs(Locomotor, DropPodClass);
+	bool const dropPod = LocomotorIs(Locomotor, ClassIds::DropPodLocomotion);
 	if (GetHeight() > 0 && dropPod) { // slot 114
 		// Coming down in a drop pod: the pod's shadow at the locomotor's
 		// shadow point, tinted, then the pod. (The executable looks up the

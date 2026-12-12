@@ -6,6 +6,7 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "runtime/crc.h"
+#include "saveload/classids.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/triggerimage.h"
 #include "types/technotypeclass.h"
@@ -77,7 +78,7 @@ long OPENYR_SYSTEM_CALL ParasiteClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x1D016B81, 0x11D3B24B, 0x100016BE, 0x6CA1624B.
-	*id = ClassID{0x1D016B81, 0xB24B, 0x11D3, {0xBE, 0x16, 0x00, 0x10, 0x4B, 0x62, 0xA1, 0x6C}};
+	*id = ClassIds::Parasite;
 	return 0;
 }
 

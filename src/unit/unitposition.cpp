@@ -25,15 +25,13 @@
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/randomizer.h"
+#include "saveload/classids.h"
 #include "spawn/slavemanagerclass.h"
 #include "team/teamclass.h"
 #include "trigger/tagclass.h"
 #include "unittype/unittypeclass.h"
 
 namespace {
-
-// Hover's class id {4A582742-9839-11D1-B709-00A024DDAFD1} (0x7E9A40).
-ClassID const HoverClassID{0x4A582742u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 
 // The zero position Scatter is given (0xB1CFE8).
 CoordStruct ZeroCoords()
@@ -96,7 +94,7 @@ bool LocomotorIsHover(LocomotionClass ** holder)
 	ClassID id{};
 	persist->GetClassID(&id); // IPersist slot 3
 	persist->Release();
-	return Platform_SameId(id, HoverClassID);
+	return Platform_SameId(id, ClassIds::HoverLocomotion);
 }
 
 // Slot 229 (+0x394), YRpp AddPassenger, which no header declares as a

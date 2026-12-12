@@ -12,6 +12,7 @@
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "saveload/classids.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
 #include "tube/tubeclass.h"
@@ -55,7 +56,7 @@ long OPENYR_SYSTEM_CALL MechLocomotionClass::GetClassID(ClassID * id)
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: 55D141B8, 11D1DB94, 600098AC, B55B0508.
-	*id = ClassID{0x55D141B8u, 0xDB94, 0x11D1, {0xAC, 0x98, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::MechLocomotion;
 	return 0;
 }
 

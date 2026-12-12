@@ -1,5 +1,6 @@
 #include "team/teamtypeclass.h"
 
+#include "saveload/classids.h"
 #include "scenario/scenarioclass.h"
 #include "team/taskforceclass.h"
 #include "team/teamclass.h"
@@ -127,7 +128,7 @@ long OPENYR_SYSTEM_CALL TeamTypeClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0xD1DBA64E, 0x11D20778, 0x6000A5AC, 0xB55B0508.
-	*id = ClassID{0xD1DBA64E, 0x0778, 0x11D2, {0xAC, 0xA5, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	*id = ClassIds::TeamType;
 	return 0;
 }
 

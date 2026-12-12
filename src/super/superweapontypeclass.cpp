@@ -2,6 +2,7 @@
 
 #include "platform/stricmp.h"
 #include "runtime/gamenew.h"
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"
 
 // gamemd 0x4E7860 SuperWeaponTypeClass::Array initializer (?)
@@ -71,7 +72,7 @@ long OPENYR_SYSTEM_CALL SuperWeaponTypeClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x0CF2BCE7, 0x11D236E4, 0x6000D8B8, 0xED09C808.
-	*id = ClassID{0x0CF2BCE7, 0x36E4, 0x11D2, {0xB8, 0xD8, 0x00, 0x60, 0x08, 0xC8, 0x09, 0xED}};
+	*id = ClassIds::SuperWeaponType;
 	return 0;
 }
 

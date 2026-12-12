@@ -21,6 +21,7 @@
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unit/unitclass.h"
@@ -533,8 +534,7 @@ bool HasJumpjetLocomotor(FootClass const & foot)
 	if (persist != nullptr) {
 		ClassID id;
 		persist->GetClassID(&id); // IPersist slot 3
-		ClassID const jumpjetClass{0x92612C46u, 0xF71F, 0x11D1, {0xAC, 0x9F, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
-		jumpjet = Platform_SameId(id, jumpjetClass);
+		jumpjet = Platform_SameId(id, ClassIds::JumpjetLocomotion);
 	}
 	LocomotionClass::ReleaseHolder(&persist);
 	return jumpjet;

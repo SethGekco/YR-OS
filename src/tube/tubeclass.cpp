@@ -1,4 +1,5 @@
 #include "tube/tubeclass.h"
+#include "saveload/classids.h"
 
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
@@ -162,7 +163,7 @@ long OPENYR_SYSTEM_CALL TubeClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u); // E_POINTER
 	}
 	// The four dwords: 0B4CA41C, 11D1B3A7, 600057B4, 79A9C697.
-	*id = ClassID{0x0B4CA41Cu, 0xB3A7, 0x11D1, {0xB4, 0x57, 0x00, 0x60, 0x97, 0xC6, 0xA9, 0x79}};
+	*id = ClassIds::Tube;
 	return 0;
 }
 

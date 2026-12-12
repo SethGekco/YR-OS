@@ -7,6 +7,7 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "runtime/fixes.h"
+#include "saveload/classids.h"
 #include "scenario/scenarioclass.h"
 #include "team/taskforceclass.h"
 #include "team/teamtypeclass.h"
@@ -297,7 +298,7 @@ long OPENYR_SYSTEM_CALL TeamClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x0E272DCF, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24.
-	*id = ClassID{0x0E272DCF, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	*id = ClassIds::Team;
 	return 0;
 }
 

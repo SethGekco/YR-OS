@@ -19,6 +19,7 @@
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"
 
 namespace {
@@ -32,12 +33,6 @@ int Frames(double minutes)
 // The zero cell (0x89C818, storage nothing initializes): "none" for
 // FindExitCell and KickOutUnit.
 CellStruct const NoCell{0, 0};
-
-// The hover and ship locomotors' class ids, {4A582742-9839-11D1-B709-
-// 00A024DDAFD1} (0x7E9A40) and {2BEA74E1-7CCA-11D3-BE14-00104B62A16C}
-// (0x7E9AB0): their units are let in from twice as far.
-ClassID const HoverLocomotorID{0x4A582742u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
-ClassID const ShipLocomotorID{0x2BEA74E1u, 0x7CCA, 0x11D3, {0xBE, 0x14, 0x00, 0x10, 0x4B, 0x62, 0xA1, 0x6C}};
 
 // The building's animation of `slot` for its health: the Damaged name at
 // or below ConditionYellow (and for an unordered health), else the plain
@@ -316,7 +311,7 @@ int BuildingClass::Mission_Repair()
 			// the locomotor is one object here.
 			ClassID id{};
 			locomotor->GetClassID(&id);
-			if (Platform_SameId(id, HoverLocomotorID) || Platform_SameId(id, ShipLocomotorID)) {
+			if (Platform_SameId(id, ClassIds::HoverLocomotion) || Platform_SameId(id, ClassIds::ShipLocomotion)) {
 				reach = 200;
 			}
 		}

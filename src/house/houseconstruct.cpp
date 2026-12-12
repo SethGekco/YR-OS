@@ -14,6 +14,7 @@
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
+#include "saveload/classids.h"
 #include "scenario/scenarioclass.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
@@ -27,9 +28,6 @@ bool & HouseClass::ArrayAllocated = HouseClass::Array.IsAllocated; // 0xA80235
 
 namespace {
 
-// The interface of the house's connection point,
-// {56272740-89BB-11D1-B707-00A024DDAFD1} (0x7E9550).
-ClassID const HousePointId{0x56272740u, 0x89BB, 0x11D1, {0xB7, 0x07, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 // IID_IConnectionPoint, {B196B286-BAB4-101A-B69C-00AA00341D07} (0x7F7CC0).
 ClassID const ConnectionPointId{0xB196B286u, 0xBAB4, 0x101A, {0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07}};
 
@@ -413,7 +411,7 @@ HouseClass::HouseClass(HouseTypeClass * type)
 	void * unknown = nullptr;
 	HouseClass::QueryInterface(Platform::UnknownId, &unknown);
 	auto * const container = static_cast<AbstractClass *>(unknown);
-	ConnectionPointClass * const point = new (std::nothrow) ConnectionPointClass(HousePointId, container);
+	ConnectionPointClass * const point = new (std::nothrow) ConnectionPointClass(ClassIds::HouseConnectionPoint, container);
 	unknown_1607C = point;
 	bool made = true;
 	if constexpr (Fixes::Enabled) {

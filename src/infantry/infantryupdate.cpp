@@ -21,6 +21,7 @@
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/structures.h"
+#include "saveload/classids.h"
 #include "scenario/scenarioclass.h"
 #include "spawn/slavemanagerclass.h"
 #include "team/teamclass.h"
@@ -87,10 +88,6 @@ short CellOf(int leptons)
 {
 	return static_cast<short>((leptons + (leptons < 0 ? 0xFF : 0)) >> 8);
 }
-
-// The jumpjet locomotor's class id, {92612C46-F71F-11D1-AC9F-006008055BB5}
-// (0x7E9AC0).
-ClassID const JumpjetClass{0x92612C46u, 0xF71F, 0x11D1, {0xAC, 0x9F, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 
 // The locomotor's class id through IPersist (0x45AEA0, asked only of a
 // locomotor held; released by 0x4B4D50) compared with `id`. The executable
@@ -450,7 +447,7 @@ void InfantryClass::UpdateFiring()
 	if (!IsFiring) {
 		int const error = GetFireError(Target, weapon, true); // slot 240
 		if (error == 0) { // OK: the firing sequence starts
-			if (Type->JumpJet && LocomotorIs(Locomotor, JumpjetClass)) { // +0xD94; +0x674
+			if (Type->JumpJet && LocomotorIs(Locomotor, ClassIds::JumpjetLocomotion)) { // +0xD94; +0x674
 				PlayAnim(Sequence::FireFly, false, false); // slot 342
 			} else if (IsInDeploySequence()) { // +0x6C4: 27..30, inlined
 				PlayAnim(Sequence::DeployedFire, false, false);
@@ -773,7 +770,7 @@ void InfantryClass::UpdateMovement()
 	// Moving: a jumpjet soldier on its jumpjet locomotor (IPersist through
 	// the IID at 0x818858) flies above 0.8 of its speed (0x7EB5C8) and
 	// hovers otherwise, not while firing; anyone else crawls or walks.
-	if (Type->JumpJet && LocomotorIs(Locomotor, JumpjetClass)) { // +0xD94
+	if (Type->JumpJet && LocomotorIs(Locomotor, ClassIds::JumpjetLocomotion)) { // +0xD94
 		if (IsFiring) { // +0x68D
 			return;
 		}

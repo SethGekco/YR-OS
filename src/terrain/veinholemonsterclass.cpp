@@ -1,5 +1,6 @@
 #include "terrain/veinholemonsterclass.h"
 
+#include "saveload/classids.h"
 #include "types/technotypeclass.h"
 
 // gamemd 0x74C380 VeinholeMonsterClass::Array initializer (?)
@@ -29,7 +30,7 @@ long OPENYR_SYSTEM_CALL VeinholeMonsterClass::GetClassID(ClassID * id) const
 		return static_cast<long>(0x80004003u);  // E_POINTER
 	}
 	// The four dwords 0x5192D06A, 0x11D2C632, 0x60000BB9, 0xED09C808.
-	*id = ClassID{0x5192D06A, 0xC632, 0x11D2, {0xB9, 0x0B, 0x00, 0x60, 0x08, 0xC8, 0x09, 0xED}};
+	*id = ClassIds::VeinholeMonster;
 	return 0;
 }
 
