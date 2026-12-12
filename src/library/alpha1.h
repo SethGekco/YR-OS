@@ -3,7 +3,9 @@
 #include "runtime/vectorclass.h"
 
 // Not a game function: library Alpha 1, RockPatch 1.00 to 1.04c (series
-// RP-1; docs/LIBRARIES.md). Written from RockPatch's own help pages.
+// RP-1; docs/LIBRARIES.md). Written from RockPatch's own help pages. Its
+// changes are the later series' too while they kept them (Alpha 2 kept
+// all, the spy plane's keys respelt): each asks Library::Alpha_Series().
 
 class AnimTypeClass;
 class BSurface;
@@ -29,8 +31,8 @@ struct GeneralSettings
 	// executable already loads for Yuri.
 	bool LoadSpecialYuriUI = false;
 
-	// Spyplane= and SpyplanesNum= (1.04; the spelling of this series,
-	// SpyPlane and SpyPlanesNum from 1.05): the spy plane superweapon's
+	// Spyplane= and SpyplanesNum= (1.04; Alpha 2 reads SpyPlane= and
+	// SpyPlanesNum=, the 1.05 spelling): the spy plane superweapon's
 	// aircraft type (the executable's SPYP) and how many come (-1, the
 	// default: the executable's one for each entry of the Allied paradrop
 	// list).

@@ -78,6 +78,19 @@ void TestSelection()
 	Check("manifest: another section, none chosen", Library::Select_From_Manifest(path) && !Library::Any());
 	std::remove(path);
 	Check("manifest: no file", !Library::Select_From_Manifest(path) && !Library::Any());
+
+	// One series per family: Alpha2 replaces Alpha1 and back.
+	Check("no series", Library::Alpha_Series() == 0);
+	Library::Select(Library::Id::Alpha1);
+	Check("series 1", Library::Alpha_Series() == 1);
+	Library::Select(Library::Id::Alpha2);
+	Check("Alpha2 replaces Alpha1: series 2", Library::Alpha_Series() == 2 && !Library::Active(Library::Id::Alpha1)
+		&& Library::Active(Library::Id::Alpha2));
+	Library::Select(Library::Id::Alpha1);
+	Check("Alpha1 again: series 1", Library::Alpha_Series() == 1 && !Library::Active(Library::Id::Alpha2));
+	Check("name and find Alpha2", std::strcmp(Library::Name(Library::Id::Alpha2), "Alpha2") == 0
+		&& Library::Find("alpha2") == Library::Id::Alpha2);
+	Library::Clear();
 }
 
 void TestAlpha1General()
@@ -143,6 +156,18 @@ void TestAlpha1General()
 	Library::Clear();
 	Check("spy plane cleared", std::strcmp(Library::Alpha1::General.Spyplane, "SPYP") == 0
 		&& Library::Alpha1::General.SpyplanesNum == -1);
+
+	// Alpha 2 (RockPatch 1.05): SpyPlane= and SpyPlanesNum=; the old
+	// spelling is another key. RP-1's changes stay.
+	Library::Select(Library::Id::Alpha2);
+	Library::Read_General(&spy);
+	Check("alpha2: the 1.04 spelling not read", std::strcmp(Library::Alpha1::General.Spyplane, "SPYP") == 0
+		&& Library::Alpha1::General.SpyplanesNum == -1 && Library::Alpha1::General.NewPlayableCountries == 3
+		&& Library::Alpha1::More_Countries());
+	Library::Read_General(&later);
+	Check("alpha2: SpyPlane= and SpyPlanesNum= read", std::strcmp(Library::Alpha1::General.Spyplane, "BPLN") == 0
+		&& Library::Alpha1::General.SpyplanesNum == 4);
+	Library::Clear();
 }
 
 // Alpha 1's -LOG: DEBUG.txt with the game's debug prints, only with the

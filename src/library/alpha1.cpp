@@ -27,6 +27,12 @@ GeneralSettings General;
 
 namespace {
 
+// Whether a RockPatch series is chosen: RP-1's changes live on in RP-2.
+bool In_Series()
+{
+	return Alpha_Series() >= 1;
+}
+
 // A numbered list of animation types: the numbers as written (any order,
 // any size), the types beside them.
 struct NumberedAnims
@@ -211,10 +217,14 @@ void Read_General(CCINIClass * ini)
 {
 	// The help's value is `yes`; read as the game reads its own booleans.
 	General.LoadSpecialYuriUI = ini->ReadBool("General", "LoadSpecialYuriUI", General.LoadSpecialYuriUI);
+	// The spy plane's keys as the series spells them (1.05 made them
+	// SpyPlane and SpyPlanesNum; the game's keys are case-sensitive).
+	bool const firstSpelling = Alpha_Series() == 1;
 	char plane[sizeof(General.Spyplane)];
-	ini->ReadString("General", "Spyplane", General.Spyplane, plane, sizeof(plane));
+	ini->ReadString("General", firstSpelling ? "Spyplane" : "SpyPlane", General.Spyplane, plane, sizeof(plane));
 	std::memcpy(General.Spyplane, plane, sizeof(plane));
-	General.SpyplanesNum = ini->ReadInteger("General", "SpyplanesNum", General.SpyplanesNum);
+	General.SpyplanesNum = ini->ReadInteger("General", firstSpelling ? "SpyplanesNum" : "SpyPlanesNum",
+		General.SpyplanesNum);
 	General.NewPlayableCountries = ini->ReadInteger("General", "NewPlayableCountries", General.NewPlayableCountries);
 	NewInfDeaths.Read(ini, "NewInfDeaths");
 	NewInfMutations.Read(ini, "NewInfMutations");
@@ -305,7 +315,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 
 ParaDropClone const * Para_Drop_Clone(SuperWeaponTypeClass const * type)
 {
-	if (!Active(Id::Alpha1)) {
+	if (!In_Series()) {
 		return nullptr;
 	}
 	int const index = Para_Drop_Clone_Index(type->ID);
@@ -314,7 +324,7 @@ ParaDropClone const * Para_Drop_Clone(SuperWeaponTypeClass const * type)
 
 bool Special_Color(WeaponTypeClass const * weapon, ColorStruct * color)
 {
-	if (!Active(Id::Alpha1)) {
+	if (!In_Series()) {
 		return false;
 	}
 	ColoredWeapon const * const entry = Colored_Weapon(weapon->ID);
@@ -336,7 +346,7 @@ bool Special_Color(WeaponTypeClass const * weapon, ColorStruct * color)
 
 void Start_Up(int argc, char const * const * argv)
 {
-	if (!Active(Id::Alpha1) || LogFile != nullptr || Debug::LogSink != nullptr) {
+	if (!In_Series() || LogFile != nullptr || Debug::LogSink != nullptr) {
 		return;
 	}
 	for (int index = 1; index < argc; ++index) {
@@ -352,12 +362,12 @@ void Start_Up(int argc, char const * const * argv)
 
 bool More_Countries()
 {
-	return Active(Id::Alpha1);
+	return In_Series();
 }
 
 int Last_Random_Country()
 {
-	if (!Active(Id::Alpha1)) {
+	if (!In_Series()) {
 		return 9;
 	}
 	int const last = 9 + General.NewPlayableCountries;
@@ -377,12 +387,12 @@ BSurface * Country_Flag(int country)
 
 int Random_Map_Theaters()
 {
-	return Active(Id::Alpha1) ? 4 : 2;
+	return In_Series() ? 4 : 2;
 }
 
 ColorScheme * Third_Load_Scheme(int side)
 {
-	if (!Active(Id::Alpha1) || side != 2) {
+	if (!In_Series() || side != 2) {
 		return nullptr;
 	}
 	return ColorScheme::Find("ThirdLoad", 1);
@@ -395,7 +405,7 @@ bool Logging()
 
 AnimTypeClass * New_Infantry_Death(int infDeath)
 {
-	if (!Active(Id::Alpha1) || infDeath < 100) {
+	if (!In_Series() || infDeath < 100) {
 		return nullptr;
 	}
 	return NewInfDeaths.Find(infDeath - 100);
@@ -403,7 +413,7 @@ AnimTypeClass * New_Infantry_Death(int infDeath)
 
 AnimTypeClass * New_Infantry_Mutation(int infDeath)
 {
-	if (!Active(Id::Alpha1) || infDeath < 11 || infDeath > 99) {
+	if (!In_Series() || infDeath < 11 || infDeath > 99) {
 		return nullptr;
 	}
 	return NewInfMutations.Find(infDeath - 10);
@@ -411,7 +421,7 @@ AnimTypeClass * New_Infantry_Mutation(int infDeath)
 
 bool Special_Yuri_UI()
 {
-	return Active(Id::Alpha1) && General.LoadSpecialYuriUI;
+	return In_Series() && General.LoadSpecialYuriUI;
 }
 
 void Reset()

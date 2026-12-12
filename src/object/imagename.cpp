@@ -21,7 +21,7 @@ void ImageName_SetTheaterLetter(char * name, int theater)
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha1 (1.04b): any first letter takes the theater's
 		// letter (RACNST), not only G, N, C and Y.
-		if (Library::Active(Library::Id::Alpha1)) {
+		if (Library::Alpha_Series() >= 1) {
 			first = 'g';
 		}
 	}

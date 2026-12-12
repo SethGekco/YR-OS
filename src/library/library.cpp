@@ -19,7 +19,21 @@ int ChosenCount = 0;
 
 char const * const Names[] = {
 	"Alpha1",
+	"Alpha2",
 };
+
+// The family of a library (its Greek letter): one series each at a time.
+int Family(Id id)
+{
+	switch (id) {
+	case Id::Alpha1:
+	case Id::Alpha2:
+		return 0;
+	case Id::Count:
+		break;
+	}
+	return -1;
+}
 static_assert(sizeof(Names) / sizeof(Names[0]) == static_cast<int>(Id::Count));
 
 // A line with its ends trimmed of blanks.
@@ -58,7 +72,21 @@ void Select(Id id)
 	if (id == Id::Count || Active(id)) {
 		return;
 	}
+	for (int index = 0; index < ChosenCount; ++index) {
+		if (Family(Chosen[index]) == Family(id)) {
+			Chosen[index] = id;
+			return;
+		}
+	}
 	Chosen[ChosenCount++] = id;
+}
+
+int Alpha_Series()
+{
+	if (Active(Id::Alpha2)) {
+		return 2;
+	}
+	return Active(Id::Alpha1) ? 1 : 0;
 }
 
 void Clear()
@@ -150,6 +178,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 	for (int index = 0; index < ChosenCount; ++index) {
 		switch (Chosen[index]) {
 		case Id::Alpha1:
+		case Id::Alpha2:
 			Alpha1::Read_Super_Weapon_Type(type, ini);
 			break;
 		case Id::Count:
@@ -163,6 +192,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 	for (int index = 0; index < ChosenCount; ++index) {
 		switch (Chosen[index]) {
 		case Id::Alpha1:
+		case Id::Alpha2:
 			Alpha1::Read_Weapon_Type(weapon, ini);
 			break;
 		case Id::Count:
@@ -176,6 +206,7 @@ void Start_Up(int argc, char const * const * argv)
 	for (int index = 0; index < ChosenCount; ++index) {
 		switch (Chosen[index]) {
 		case Id::Alpha1:
+		case Id::Alpha2:
 			Alpha1::Start_Up(argc, argv);
 			break;
 		case Id::Count:
@@ -189,6 +220,7 @@ void Read_General(CCINIClass * ini)
 	for (int index = 0; index < ChosenCount; ++index) {
 		switch (Chosen[index]) {
 		case Id::Alpha1:
+		case Id::Alpha2:
 			Alpha1::Read_General(ini);
 			break;
 		case Id::Count:

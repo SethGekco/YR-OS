@@ -38,6 +38,7 @@ inline constexpr bool Points = OPENYR_LIBRARIES != 0;
 // each to the extension releases it reproduces.
 enum class Id : int {
 	Alpha1, // RockPatch 1.00 to 1.04c (RP-1)
+	Alpha2, // RockPatch 1.05 to 1.05c (RP-2)
 	Count
 };
 
@@ -48,8 +49,15 @@ bool Active(Id id);
 bool Any();
 
 // Chooses `id` (again: no change). The order of choosing is kept: a later
-// library's change wins where two change the same thing.
+// library's change wins where two change the same thing. A family has one
+// series at a time: choosing another series of a family chosen replaces
+// it where it stood.
 void Select(Id id);
+
+// The RockPatch series chosen (1 for Alpha1, 2 for Alpha2), 0 for none. A
+// series has every change of the series before it that it kept; each
+// change asks for the series it lived in.
+int Alpha_Series();
 
 // Chooses none (the executable's behavior throughout).
 void Clear();

@@ -1441,7 +1441,7 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha1 Spyplane, SpyplanesNum (1.04): the plane's
 			// type, and how many come; the executable's checks kept.
-			if (Library::Active(Library::Id::Alpha1)) {
+			if (Library::Alpha_Series() >= 1) {
 				int const type = AircraftTypeClass::FindIndex(Library::Alpha1::General.Spyplane);
 				int const count = Library::Alpha1::General.SpyplanesNum >= 0 ? Library::Alpha1::General.SpyplanesNum
 					: rules->AllyParaDropInf.Count;
