@@ -212,8 +212,8 @@ Greek letter per family in that order, and the series number.
 | Phobos (2021) | Delta | Delta 1 = 0.1.x |
 | Kratos (2022) | Epsilon | Epsilon 1 |
 
-In code: `Library::Id::Alpha1` (and on: Alpha2 to Alpha6), sources
-`src/library/alpha1*.cpp` (alpha2* to alpha6*). The
+In code: `Library::Id::Alpha1` (and on: Alpha2 to Alpha7), sources
+`src/library/alpha1*.cpp` (alpha2* to alpha7*). The
 extensions' names stay in this document and the selection table only.
 
 ### The engine side as built
@@ -388,6 +388,31 @@ sources `src/library/alpha6*.cpp`.
 | AircraftType `AACombat=yes` with `Fighter=yes` and an `AA=yes` projectile: air-to-air targets (1.08 SE) | tag | built 12-12: read with the aircraft type; AircraftClass::Update keeps a target in the air (gamemd drops it every frame) for such a fighter with an AA weapon. Gamemd's mouse already offers Attack over a flyer to an AA weapon. Modelled: the computer's own target picking is unchanged (the help speaks of the player's mouse) |
 | Warhead `IsPermaControlled=true` with `MindControl=yes`: permanent control, no link line (1.08 SE) | tag | built 12-12: read with the warhead; the bullet's capture (BulletClass::Detonate's CaptureUnit) is the Psychic Dominator's kind: CanCapture's tests, the house change, no node and no controller (no link line; the controller's death frees nothing), the stop and the computer's fate as CaptureUnit, the PermaControlledAnimationType ring. Modelled: a one-unit controller keeps the unit it already links |
 | `UseNewUpgradeSystem=yes` with `NextStage=` (a type of the same kind): the promoted object becomes that type (1.08 SE) | tag | built 12-12: read with the type; on a promotion (TechnoClass::Update's rank change) the object's type becomes NextStage's (units, infantry, aircraft, buildings): the owner's counts move as in an owner change, the tech tree rechecked, the health kept up to the new Strength; the locomotor and the rest the object made stay ("you can not change all parameters"). Modelled: every promotion follows the current type's NextStage; an object made with a rank keeps its type; the 1.08 SE note that infantry upgrade "is not working properly" in its revision 0027 is not reproduced |
+
+### Alpha 7 (RockPatch CE)
+
+Alpha 7 is RockPatch CE ("Celebration Edition", internally 1.09, builds
+#0030 to #0055) with its CE74 branch (#0100 to #0106: the "74 unit bug"
+fixed and a new memory allocation, no tag changes). It keeps Alpha 6's
+changes but the keys CE renamed and the one it dropped, from the CE help
+(RockPatch_CE_Help: RockPatch_Docs_Important_Changes.htm's "Celebration
+Edition" section and the pages it points to). `Library::Alpha_Series()` is
+7; sources `src/library/alpha7*.cpp`.
+
+| Change | Kind | State |
+|---|---|---|
+| Clone types take the executable's own names: `Type=LightningStorm` (was `NewLightningStorm`), `MultiMissile` (`NewNuke`), `PsychicDominator` (`NewDominator`), `SpyPlane` (`NewSpyPlane`); `NewParaDrop` stays | rename | built 12-12: in series 7 every superweapon of such a Type is a clone (CE's model: the original's own section included, whose clone has no keys and so runs on the rules' values); the old names make no clone. A clone with none of its keys is the original: the rules' values, gamemd's lines where gamemd has one (the Detected line by list place), the map's lighting ground and level (the clone keys' own default 0 kept for series 2-6), the AI's handling of its type (AITargetingType 0) |
+| Lightning storm keys renamed `LStorm*` (`LStormDeferment`, `LStormDamage`, `LStormDuration`, `LStormHitDelay`, `LStormScatterDelay`, `LStormCellSpread`, `LStormSeparation`, `LStormPrintText`, `LStormText`, `LStormSound`, `LStormSounds`, `LStormClouds`, `LStormBolts`, `LStormBoltExplosion`), the warhead `Warhead` | rename | built 12-12: series 7 reads the CE names only (Alpha 5's reader) |
+| Nuke keys renamed `NukeTakeOff`, `NukeProjectile`, `NukeFirstAnim`, `NukePayload`, `NukePsiWarning`; `ScreenFlash` gone from the help | rename, withdrawal | built 12-12: series 7 reads the CE names only and no `ScreenFlash` (Alpha 2's reader) |
+| Dominator `DomWarhead` renamed `Warhead` | rename | built 12-12 (Alpha 2's reader) |
+| `ParaDropInf`, `ParaDropNum`, `ParaDropUnits`, `ParaDropUnitsNum` renamed `DropInf`, `DropInfNum`, `DropUnits`, `DropUnitsNum` | rename | built 12-12 (Alpha 1's and Alpha 4's readers) |
+| `[UISettings]`: `ShowTechLevelSlider`, `ShowThirdButton` (from `[General] ThirdCampaignButton`), `ShowMultiEngineerBox`, `HideCampaignButton`, `HideSelectCampaignsBtn`; the slider position and the box kept in RA2MD.INI | tags, rename | planned |
+| `[MousePointers]` replaced by `[MouseCursors]` (all seven values, `HotSpotX`/`HotSpotY` 0, 12345, 54321); WeaponTypes `Cursor=` | rename, tag | planned |
+| `AITargetingType`: default 0, "no action at all" (1.08: 1, the nuke's); the paradrops' target 5 (1.08: 6); NewParaDrop's default 5 | change | built 12-12: with 0 the AI's handling of the clone's own type runs (CE's clone types are the executable's), so a clone without the key is fired as its kind; 5 and 6 both aim as the paradrops |
+| `[MenuColors]` up to 16 entries (9 = observer); artmd `Palette=` names the file with `.PAL` | changes | planned |
+| `Type=IonCannon` ("works like the same trigger action"); `NukeDamage` (default `[CombatDamage] AtomDamage`); `LStormText2`; `LStormDisableUnits` ("only for testing") | tags | planned |
+| `[General] SovietAdvancedPower`, `FourthDisguise`, `FthParaDropNum`, `FthParaDropInf`; evamd.ini `Fourth`; keyboard `MapSnapshot`; `-OUTMISSINGSTRS` | tags | planned |
+| ROCKPATCH.MIX required, strtbl*.csf loaded, playable countries must total 32 | vanilla changes | planned |
 
 ## Open decisions (the owner's)
 

@@ -12,6 +12,7 @@
 #include "library/alpha2.h"
 #include "library/alpha4.h"
 #include "library/alpha5.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -204,7 +205,8 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini)
 	};
 	if (ini->ReadString(section, "Type", "", value, sizeof(value)) != 0) {
 		Clone kind = Clone::None;
-		if (Platform_Stricmp(value, "NewSpyPlane") == 0) {
+		// CE (Alpha 7): the executable's own type name.
+		if (Platform_Stricmp(value, Alpha7::Key("NewSpyPlane", "SpyPlane")) == 0) {
 			kind = Clone::SpyPlane;
 		} else if (Platform_Stricmp(value, "Fire") == 0) {
 			kind = Clone::Fire;
@@ -291,7 +293,19 @@ int AI_Kind(SuperWeaponTypeClass const * type)
 		return -1;
 	}
 	SuperKeys const * const keys = Keys_Of(type->ID);
-	int const number = keys != nullptr && keys->Targeting != 0 ? keys->Targeting : 1;
+	int number = keys != nullptr && keys->Targeting != 0 ? keys->Targeting : 1;
+	if (Alpha7::Renamed()) {
+		// CE (Alpha 7, Making_the_AI_use_custom_SuperWeapons.htm): 0 "No
+		// action at all (default for most of SW)", a NewParaDrop clone's
+		// default 5; the paradrops' target is 5 (1.08: 6). With no action
+		// a clone of the executable's own type (CE's clone types) is left
+		// to the AI's handling of that type.
+		number = keys != nullptr && keys->Targeting != 0 ? keys->Targeting
+			: (Alpha1::Para_Drop_Clone(type) != nullptr ? 5 : 0);
+		if (number == 5) {
+			number = 6;
+		}
+	}
 	return number >= 1 && number <= 13 ? number - 1 : -1;
 }
 

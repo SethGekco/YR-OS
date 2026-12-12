@@ -5,6 +5,7 @@
 #include "convert/colorscheme.h"
 #include "ini/cciniclass.h"
 #include "library/alpha6.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/debuglog.h"
@@ -298,7 +299,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		return;
 	}
 	ParaDropClone & clone = *ParaDropClones.Items[index];
-	if (ini->ReadString(section, "ParaDropInf", "", value, sizeof(value)) != 0) {
+	if (ini->ReadString(section, Alpha7::Key("ParaDropInf", "DropInf"), "", value, sizeof(value)) != 0) {
 		// As the executable's lists: a name that makes no type is passed
 		// over, an empty piece ends the list.
 		clone.Infantry.Clear();
@@ -308,7 +309,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 			}
 		}
 	}
-	if (ini->ReadString(section, "ParaDropNum", "", value, sizeof(value)) != 0) {
+	if (ini->ReadString(section, Alpha7::Key("ParaDropNum", "DropInfNum"), "", value, sizeof(value)) != 0) {
 		clone.Numbers.Clear();
 		for (char * token = std::strtok(value, ","); token != nullptr && *token != '\0'; token = std::strtok(nullptr, ",")) {
 			clone.Numbers.AddItem(std::atoi(token));

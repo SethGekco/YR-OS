@@ -3,6 +3,7 @@
 #include "animtype/animtypeclass.h"
 #include "audio/vocclass.h"
 #include "ini/iniclass.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -165,7 +166,8 @@ void Read_Storm_Type(SuperWeaponTypeClass const * type, INIClass * ini)
 	char value[0x200];
 	StormClone * clone = Storm_Of(type);
 	if (ini->ReadString(section, "Type", "", value, sizeof(value)) != 0) {
-		bool const wanted = Platform_Stricmp(value, "NewLightningStorm") == 0;
+		// CE (Alpha 7): the executable's own type name.
+		bool const wanted = Platform_Stricmp(value, Alpha7::Key("NewLightningStorm", "LightningStorm")) == 0;
 		if (wanted && clone == nullptr) {
 			clone = new StormClone;
 			std::strncpy(clone->ID, section, sizeof(clone->ID) - 1);
@@ -204,24 +206,25 @@ void Read_Storm_Type(SuperWeaponTypeClass const * type, INIClass * ini)
 			}
 		}
 	};
-	number("LightningDeferment", clone->Deferment);
-	number("LightningDamage", clone->Damage);
-	number("LightningStormDuration", clone->Duration);
-	number("LightningHitDelay", clone->HitDelay);
-	number("LightningScatterDelay", clone->ScatterDelay);
-	number("LightningCellSpread", clone->CellSpread);
-	number("LightningSeparation", clone->Separation);
-	yes("LightningPrintText", clone->PrintText);
-	if (given("LightningText")) {
+	// CE (Alpha 7) renamed these LStorm* (and the warhead Warhead).
+	number(Alpha7::Key("LightningDeferment", "LStormDeferment"), clone->Deferment);
+	number(Alpha7::Key("LightningDamage", "LStormDamage"), clone->Damage);
+	number(Alpha7::Key("LightningStormDuration", "LStormDuration"), clone->Duration);
+	number(Alpha7::Key("LightningHitDelay", "LStormHitDelay"), clone->HitDelay);
+	number(Alpha7::Key("LightningScatterDelay", "LStormScatterDelay"), clone->ScatterDelay);
+	number(Alpha7::Key("LightningCellSpread", "LStormCellSpread"), clone->CellSpread);
+	number(Alpha7::Key("LightningSeparation", "LStormSeparation"), clone->Separation);
+	yes(Alpha7::Key("LightningPrintText", "LStormPrintText"), clone->PrintText);
+	if (given(Alpha7::Key("LightningText", "LStormText"))) {
 		std::strncpy(clone->Text, value, sizeof(clone->Text) - 1);
 	}
-	if (given("LightningWarhead")) {
+	if (given(Alpha7::Key("LightningWarhead", "Warhead"))) {
 		clone->Warhead.Value = WarheadTypeClass::FindOrAllocate(value);
 		clone->Warhead.Set = true;
 	}
-	sound("StormSound");
+	sound(Alpha7::Key("StormSound", "LStormSound"));
 	sound("ActivateSound");
-	if (given("LightningSounds")) {
+	if (given(Alpha7::Key("LightningSounds", "LStormSounds"))) {
 		clone->SoundsGiven = true;
 		clone->Sounds.Clear();
 		for (char * piece = std::strtok(value, ","); piece != nullptr; piece = std::strtok(nullptr, ",")) {
@@ -234,15 +237,15 @@ void Read_Storm_Type(SuperWeaponTypeClass const * type, INIClass * ini)
 			}
 		}
 	}
-	if (given("WeatherConClouds")) {
+	if (given(Alpha7::Key("WeatherConClouds", "LStormClouds"))) {
 		clone->CloudsGiven = true;
 		Read_Anims(value, clone->Clouds);
 	}
-	if (given("WeatherConBolts")) {
+	if (given(Alpha7::Key("WeatherConBolts", "LStormBolts"))) {
 		clone->BoltsGiven = true;
 		Read_Anims(value, clone->Bolts);
 	}
-	if (given("WeatherConBoltExplosion")) {
+	if (given(Alpha7::Key("WeatherConBoltExplosion", "LStormBoltExplosion"))) {
 		clone->BoltExplosion.Value = AnimTypeClass::FindOrAllocate(value);
 		clone->BoltExplosion.Set = true;
 	}
@@ -296,8 +299,11 @@ void Start_Storm(SuperWeaponTypeClass const * type)
 	Running.Lighting.Tint.Red = clone->Red.Or(scenario->IonLighting.Tint.Red);
 	Running.Lighting.Tint.Green = clone->Green.Or(scenario->IonLighting.Tint.Green);
 	Running.Lighting.Tint.Blue = clone->Blue.Or(scenario->IonLighting.Tint.Blue);
-	Running.Lighting.Ground = clone->Ground.Or(0);
-	Running.Lighting.Level = clone->Level.Or(0);
+	// 0 (as a Dominator clone's); in series 7 (CE: the storm's own type is
+	// the clone) the map's, so a clone without the keys lights as gamemd.
+	bool const own = Alpha7::Renamed();
+	Running.Lighting.Ground = clone->Ground.Or(own ? scenario->IonLighting.Ground : 0);
+	Running.Lighting.Level = clone->Level.Or(own ? scenario->IonLighting.Level : 0);
 }
 
 void Swap_Storm_Rules(bool in)

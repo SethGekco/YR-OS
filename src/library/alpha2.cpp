@@ -15,6 +15,7 @@
 #include "library/alpha4.h"
 #include "library/alpha5.h"
 #include "library/alpha6.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -200,7 +201,8 @@ void Read_Dominator(SuperWeaponTypeClass const * type, INIClass * ini)
 	char value[0x80];
 	int index = Dominator_Index(section);
 	if (ini->ReadString(section, "Type", "", value, sizeof(value)) != 0) {
-		bool const clone = Platform_Stricmp(value, "NewDominator") == 0;
+		// CE (Alpha 7): the executable's own type name.
+		bool const clone = Platform_Stricmp(value, Alpha7::Key("NewDominator", "PsychicDominator")) == 0;
 		if (clone && index == -1) {
 			DominatorClone * const made = new DominatorClone{};
 			std::strncpy(made->ID, section, sizeof(made->ID) - 1);
@@ -231,7 +233,7 @@ void Read_Dominator(SuperWeaponTypeClass const * type, INIClass * ini)
 			field.Set = true;
 		}
 	};
-	if (given("DomWarhead")) {
+	if (given(Alpha7::Key("DomWarhead", "Warhead"))) {
 		clone.Warhead.Value = WarheadTypeClass::FindOrAllocate(value);
 		clone.Warhead.Set = true;
 	}
@@ -320,7 +322,8 @@ void Read_Nuke(SuperWeaponTypeClass const * type, INIClass * ini)
 	char value[0x80];
 	int index = Nuke_Index(section);
 	if (ini->ReadString(section, "Type", "", value, sizeof(value)) != 0) {
-		bool const clone = Platform_Stricmp(value, "NewNuke") == 0;
+		// CE (Alpha 7): the executable's own type name.
+		bool const clone = Platform_Stricmp(value, Alpha7::Key("NewNuke", "MultiMissile")) == 0;
 		if (clone && index == -1) {
 			NukeClone * const made = new NukeClone{};
 			std::strncpy(made->ID, section, sizeof(made->ID) - 1);
@@ -353,8 +356,9 @@ void Read_Nuke(SuperWeaponTypeClass const * type, INIClass * ini)
 			clone.ActivateSound.Set = true;
 		}
 	}
-	anim("TakeOff", clone.TakeOff);
-	if (given("Projectile")) {
+	// CE (Alpha 7) renamed these Nuke*.
+	anim(Alpha7::Key("TakeOff", "NukeTakeOff"), clone.TakeOff);
+	if (given(Alpha7::Key("Projectile", "NukeProjectile"))) {
 		clone.Projectile.Value = BulletTypeClass::FindOrAllocate(value);
 		clone.Projectile.Set = true;
 	}
@@ -362,13 +366,14 @@ void Read_Nuke(SuperWeaponTypeClass const * type, INIClass * ini)
 		clone.Warhead.Value = WarheadTypeClass::FindOrAllocate(value);
 		clone.Warhead.Set = true;
 	}
-	anim("FirstAnim", clone.FirstAnim);
-	if (given("Payload")) {
+	anim(Alpha7::Key("FirstAnim", "NukeFirstAnim"), clone.FirstAnim);
+	if (given(Alpha7::Key("Payload", "NukePayload"))) {
 		clone.Payload.Value = WeaponTypeClass::FindOrAllocate(value);
 		clone.Payload.Set = true;
 	}
-	anim("PsiWarning", clone.PsiWarning);
-	if (given("ScreenFlash")) {
+	anim(Alpha7::Key("PsiWarning", "NukePsiWarning"), clone.PsiWarning);
+	// Gone from CE's help (Alpha 7): not read there.
+	if (!Alpha7::Renamed() && given("ScreenFlash")) {
 		clone.ScreenFlash.Value = ini->ReadBool(section, "ScreenFlash", true);
 		clone.ScreenFlash.Set = true;
 	}
@@ -650,8 +655,11 @@ void Start_Dominator(SuperWeaponTypeClass const * type)
 	Running.Lighting.Tint.Red = clone->Red.Or(scenario->DominatorLighting.Tint.Red);
 	Running.Lighting.Tint.Green = clone->Green.Or(scenario->DominatorLighting.Tint.Green);
 	Running.Lighting.Tint.Blue = clone->Blue.Or(scenario->DominatorLighting.Tint.Blue);
-	Running.Lighting.Ground = clone->Ground.Or(0);
-	Running.Lighting.Level = clone->Level.Or(0);
+	// The help's 0; in series 7 (CE: the Psychic Dominator's own type is
+	// the clone) the map's, so a clone without the keys lights as gamemd.
+	bool const own = Alpha7::Renamed();
+	Running.Lighting.Ground = clone->Ground.Or(own ? scenario->DominatorLighting.Ground : 0);
+	Running.Lighting.Level = clone->Level.Or(own ? scenario->DominatorLighting.Level : 0);
 	Running.ChangeRate = clone->ChangeRate.Or(scenario->DominatorAmbientChangeRate);
 	// Series 3 (1.06): both on unless the keys say no.
 	bool const later = Alpha_Series() >= 3;

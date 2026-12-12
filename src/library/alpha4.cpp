@@ -13,6 +13,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/alpha1.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/vectorclass.h"
@@ -136,7 +137,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini)
 	if (ini->ReadString(section, "AutoFire", "", value, sizeof(value)) != 0) {
 		made()->AutoFire = ini->ReadBool(section, "AutoFire", false);
 	}
-	if (ini->ReadString(section, "ParaDropUnits", "", value, sizeof(value)) != 0) {
+	if (ini->ReadString(section, Alpha7::Key("ParaDropUnits", "DropUnits"), "", value, sizeof(value)) != 0) {
 		SuperKeys * const to = made();
 		to->Units.Clear();
 		for (char * token = std::strtok(value, ","); token != nullptr && *token != '\0'; token = std::strtok(nullptr, ",")) {
@@ -145,7 +146,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini)
 			}
 		}
 	}
-	if (ini->ReadString(section, "ParaDropUnitsNum", "", value, sizeof(value)) != 0) {
+	if (ini->ReadString(section, Alpha7::Key("ParaDropUnitsNum", "DropUnitsNum"), "", value, sizeof(value)) != 0) {
 		SuperKeys * const to = made();
 		to->UnitNumbers.Clear();
 		for (char * token = std::strtok(value, ","); token != nullptr && *token != '\0'; token = std::strtok(nullptr, ",")) {

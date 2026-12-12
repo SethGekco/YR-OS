@@ -14,6 +14,7 @@
 #include "library/alpha2.h"
 #include "library/alpha5.h"
 #include "library/alpha4.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -272,16 +273,20 @@ void BuildingClass::Place(bool captured)
 				// Psychic Dominator's.
 				if (index >= 0 && index < SuperWeaponTypeClass::ArrayCount) {
 					SuperWeaponTypeClass const * const super = SuperWeaponTypeClass::ArrayItems[index];
-					if (Library::Alpha2::Is_Dominator_Clone(super)) {
+					// Alpha7 (CE): the executable's own types are clones;
+					// where gamemd has a line (the six places it names) it is
+					// kept unless the Eva keys say others.
+					bool const kind = speech == nullptr || !Library::Alpha7::Renamed();
+					if (kind && Library::Alpha2::Is_Dominator_Clone(super)) {
 						speech = "EVA_PsychicDominatorDetected";
 					}
 					// Alpha2 NewNuke (1.05b): a nuke clone's, the silo's.
-					if (Library::Alpha2::Is_Nuke_Clone(super)) {
+					if (kind && Library::Alpha2::Is_Nuke_Clone(super)) {
 						speech = "EVA_NuclearSiloDetected";
 					}
 					// Alpha5 NewLightningStorm (1.08): a storm clone's, the
 					// weather device's.
-					if (Library::Alpha5::Is_Storm_Clone(super)) {
+					if (kind && Library::Alpha5::Is_Storm_Clone(super)) {
 						speech = "EVA_WeatherDeviceReady";
 					}
 					speech = Library::Alpha2::Eva_Detected(super, speech);
