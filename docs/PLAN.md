@@ -145,8 +145,11 @@
   lies in another range (`ObjectClass::GetRenderCoords` 0x41BE00).
 - The base-class rule extends to parameters: a `TechnoClass *` of which only
   `ObjectClass` members are read is typed `ObjectClass const *`.
-- `LocomotionClass`: the two COM vtables are not reproduced; `ILocomotion`
-  methods are plain virtuals in interface order, `IPersistStream` undeclared.
+- `LocomotionClass` derives from `COM::IPersistStream` (+0x00) and
+  `ILocomotion` (+0x04) as gamemd does (12-12); holders (`FootClass::Locomotor`
+  +0x674, the riders' `Piggybackee`) are `ILocomotion *`, persistence goes
+  through `COM::IPersist`/`IPersistStream` asked by QueryInterface, and
+  `LocomotionClass::Of` reaches the object's fields from an interface.
 - The id registry behind `TargetClass::As_*` is `IndexClass<AbstractClass *>
   TargetIndex` in `src/target/`; `__RTDynamicCast` becomes `dynamic_cast`.
 - `CCINIClass` has its own header deriving from `INIClass`; the executable's
@@ -571,8 +574,9 @@ one pinned in `tests/w6l_*`, `tests/w6m_*` or `tests/w6u_*`.
 - Table blitters (`graphics/xlatblitters.h`): one template per class, one
   marker per instantiation; 115 functions are 23 distinct bodies. The 31
   ZRead/ZReadWrite/ZReadWarp classes wait for `ZBuffer::Instance` 0x887644.
-- Locomotors use a single-object COM model; the interface thunks are stacked
-  markers on one definition. `src/platform/com` is a small class registry
+- Locomotors' ILocomotion-side entries (QueryInterface/AddRef/Release at
+  0x4D0510..0x4D0530) are the language's thunks, stacked markers on one
+  definition. `src/platform/com` is a small class registry
   standing in for the system COM calls. `long` is 64-bit on the host: an
   HRESULT's sign is tested through `int`.
 - `LogicTags`/`MapTags` are references bound to generated globals; MapClass
