@@ -17,6 +17,7 @@
 
 #include "buildinglight/buildinglightclass.h"
 #include "layer/logicclass.h"
+#include "library/library.h"
 #include "platform/com.h"
 #include "runtime/crc.h"
 #include "runtime/fixes.h"
@@ -127,6 +128,11 @@ void Test_Constructor()
 
 void Test_LimboAndDestructor()
 {
+	// A light leaving limbo in a game reaches ObjectClass::Unlimbo's read
+	// of its missing type, a fault in the executable (FIX
+	// ObjectUnlimboNoType); library Alpha 3 (RockPatch 1.06, "spotlights
+	// work again") passes it, as the fix does.
+	Library::Select(Library::Id::Alpha3);
 	bool const oldActive = Game::IsActive;
 	int const oldMode = SessionClass::Instance.GameMode;
 	Game::IsActive = true;
@@ -151,9 +157,23 @@ void Test_LimboAndDestructor()
 		Check("dtor: a placed light leaves the logic list and Array", LogicClass::Instance.Count == logicBefore
 			&& BuildingLightClass::Array.Count == listed - 1);
 	}
+	{
+		// A building's light, made in a game (as BuildingClass::Unlimbo
+		// makes it for HasSpotlight=yes): out of limbo, on the logic list,
+		// sweeping.
+		FakeTechno owner(AbstractType::Building);
+		owner.Location = CoordStruct{5 * 256 + 128, 5 * 256 + 128, 0};
+		BuildingLightClass * const light = new BuildingLightClass(&owner);
+		Check("spotlight in a game: placed", !light->InLimbo && light->IsOnMap && light->IsInLogic
+			&& LogicClass::Instance.Count == logicBefore + 1 && light->BehaviourMode == SpotlightBehaviour::Sweep
+			&& light->LineTrailer == nullptr);
+		delete light;
+		Check("spotlight in a game: gone again", LogicClass::Instance.Count == logicBefore);
+	}
 	Game::IsActive = oldActive;
 	SessionClass::Instance.GameMode = oldMode;
 	World::Forget();
+	Library::Clear();
 }
 
 void Test_SaveAndCRC()

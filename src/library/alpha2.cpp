@@ -11,6 +11,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha1.h"
 #include "library/alpha2cursor.h"
+#include "library/alpha3.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -128,7 +129,8 @@ SuperKeys * Super_Keys_Of(SuperWeaponTypeClass const * type)
 // Whether a superweapon is a clone of the series' kinds.
 bool Is_Clone(SuperWeaponTypeClass const * type)
 {
-	return Alpha1::Para_Drop_Clone(type) != nullptr || Is_Dominator_Clone(type) || Is_Nuke_Clone(type);
+	return Alpha1::Para_Drop_Clone(type) != nullptr || Is_Dominator_Clone(type) || Is_Nuke_Clone(type)
+		|| Alpha3::Is_Clone(type);
 }
 
 // A key's value and whether it was given.

@@ -21,6 +21,7 @@
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "layer/logicclass.h"
+#include "library/library.h"
 #include "linetrail/linetrail.h"
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
@@ -212,6 +213,11 @@ void Withdraw(ObjectClass & object)
 
 void TestObjectUnlimbo(TacticalClass & tactical)
 {
+	// Placed, an object without a type reaches the executable's read of
+	// its trail flag, a fault (FIX ObjectUnlimboNoType); library Alpha 3
+	// passes it, as the fix does, so the typeless objects here are placed
+	// with it chosen. (Objects with a type are not affected.)
+	Library::Select(Library::Id::Alpha3);
 	TheWorld();
 	Globals globals;
 	Board board;
@@ -451,6 +457,7 @@ void TestObjectUnlimbo(TacticalClass & tactical)
 		rules.LineTrailColorOverride = oldForced;
 	}
 	Check("unlimbo: the layers are as before", ground.Count == oldGround && LogicClass::Instance.Count == logicBefore);
+	Library::Clear();
 }
 
 void TestBuildingLight()
@@ -466,6 +473,9 @@ void TestBuildingLight()
 	Unsorted::ScenarioInit = 0;
 	SessionClass::Instance.GameMode = 3;
 	{
+		// (The typeless light passes the executable's trail read, a fault,
+		// with library Alpha 3: RockPatch 1.06's "spotlights work again".)
+		Library::Select(Library::Id::Alpha3);
 		static FakeBuildingLight light;
 		ObjectClass & slot = light;
 		Check("light: refused with ObjectClass's answer", !slot.Unlimbo(CoordStruct{0, 0, 0}, DirType::North)
@@ -479,6 +489,7 @@ void TestBuildingLight()
 		Withdraw(light);
 		light.InLimbo = true;
 		light.IsOnMap = false;
+		Library::Clear();
 	}
 	Check("light: the layers are as before", air.Count == oldAir && LogicClass::Instance.Count == logicBefore);
 }

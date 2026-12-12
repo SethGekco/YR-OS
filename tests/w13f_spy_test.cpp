@@ -17,6 +17,7 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "housetype/housetypeclass.h"
+#include "library/alpha3.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "runtime/fixes.h"
@@ -25,6 +26,7 @@
 #include "types/weapontypeclass.h"
 
 #include <cstdio>
+#include <new>
 #include <vector>
 
 using namespace W13f;
@@ -58,6 +60,14 @@ struct Spy : Plane
 		QueuedStart = QueuedStart || start;
 		Plane::QueueMission(mission, start);
 	}
+	BulletClass * Fire(AbstractClass * target, int weaponIndex) override
+	{
+		Fired.push_back(weaponIndex);
+		FiredAt = target;
+		return nullptr;
+	}
+	std::vector<int> Fired;
+	AbstractClass * FiredAt = nullptr;
 	std::vector<int> Sight;
 	int SightFlags = 0;
 	std::vector<int> WeaponsAsked;
@@ -350,6 +360,60 @@ void TestOverfly()
 	}
 }
 
+// Library Alpha 3 IsAirstrike (RockPatch 1.06): a plane an airstrike sent
+// fires its first weapon at its target once where the spy plane takes its
+// picture, and takes none; its tag goes with it.
+void TestAirstrike()
+{
+	FakeObject site;
+	{
+		Things t;
+		Spy & jet = t.Jet;
+		Place(jet, Centre(2, 2, 1500));
+		Place(site, Centre(6, 2));
+		jet.Target = &site;
+		jet.Destination = &site;
+		Library::Alpha3::Tag_Airstrike(&jet);
+		jet.AircraftClass::Mission_SpyPlaneApproach();
+		Check("airstrike, in range: fires once at the target, no picture", jet.Fired.size() == 1 && jet.Fired[0] == 0
+			&& jet.FiredAt == &site && jet.Sight.empty() && jet.Queued.empty());
+		t.Reset();
+		jet.AircraftClass::Mission_SpyPlaneApproach();
+		Check("airstrike, again: no second shot, no picture", jet.Fired.size() == 1 && jet.Sight.empty());
+		t.Reset();
+		jet.Destination = nullptr;
+		jet.AircraftClass::Mission_SpyPlaneOverfly();
+		Check("airstrike, overfly: no shot, no picture", jet.Fired.size() == 1 && jet.Sight.empty()
+			&& jet.DestinationsSet == 1);
+		// Over (3 cells): the spy plane's way out after the shot.
+		t.Reset();
+		jet.Fired.clear();
+		Library::Alpha3::Untag_Airstrike(&jet);
+		Library::Alpha3::Tag_Airstrike(&jet);
+		jet.Destination = &site;
+		Place(site, Centre(5, 2));
+		jet.AircraftClass::Mission_SpyPlaneApproach();
+		Check("airstrike, over: the shot, then overfly, locked", jet.Fired.size() == 1 && jet.Sight.empty()
+			&& jet.Queued.size() == 1 && jet.Queued[0] == Mission::SpyplaneOverfly && jet.IsLocked);
+		// Untagged: the spy plane's picture again.
+		Library::Alpha3::Untag_Airstrike(&jet);
+		t.Reset();
+		Place(site, Centre(6, 2));
+		jet.AircraftClass::Mission_SpyPlaneApproach();
+		Check("airstrike, untagged: the picture", jet.Fired.size() == 1 && jet.Sight.size() == 2);
+		// Tagged again (and fired) when the plane goes: the destructor
+		// untags it.
+		Library::Alpha3::Tag_Airstrike(&jet);
+		Check("airstrike: a tagged plane strikes", Library::Alpha3::Airstrike_Strike(&jet) && jet.Fired.size() == 2);
+		jet.Target = nullptr;
+		jet.Destination = nullptr;
+		AircraftClass * const gone = &jet;
+		t.~Things();
+		new (&t) Things;
+		Check("airstrike: the tag goes with the plane", !Library::Alpha3::Airstrike_Strike(gone));
+	}
+}
+
 } // namespace
 
 int main()
@@ -361,6 +425,7 @@ int main()
 	TestRetreat();
 	TestApproach();
 	TestOverfly();
+	TestAirstrike();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

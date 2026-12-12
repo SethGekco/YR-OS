@@ -14,6 +14,8 @@
 #include "game/initialvalues.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/alpha3.h"
+#include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -321,6 +323,16 @@ void HouseClass::AI_TryFireSW()
 		SuperClass * const super = Supers.Items[i]; // +0x258
 		if (super == nullptr || !super->IsReady) { // +0x6F
 			continue;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha3 AITargetingType (1.06): the AI fires a clone as
+			// it fires the kind its AITargetingType names (gamemd: never, its
+			// kind is none).
+			int const kind = Library::Alpha3::AI_Kind(super->Type);
+			if (kind != -1) {
+				Library::Alpha3::AI_Fire_As(this, super, kind);
+				continue;
+			}
 		}
 		switch (super->Type->Type) { // +0x28, +0xB4
 		case 0: { // Nuke

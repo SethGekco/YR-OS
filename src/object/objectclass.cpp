@@ -9,6 +9,7 @@
 #include "display/displayclass.h"
 #include "graphics/shpstruct.h"
 #include "layer/logicclass.h"
+#include "library/library.h"
 #include "linetrail/linetrail.h"
 #include "runtime/fixes.h"
 #include "tactical/tacticalclass.h"
@@ -1147,11 +1148,23 @@ bool ObjectClass::Unlimbo(CoordStruct const & coords, DirType facing)
 		}
 	}
 	// The executable asks the type again here without checking it: an
-	// object without a type (a BuildingLightClass) reads +0x23A of a null
-	// pointer there, which on the original's first page is a fault. Such
-	// an object has no trail here.
+	// object without a type (a BuildingLightClass: the light of a
+	// HasSpotlight building, made as the building is put down) reads
+	// +0x23A of a null pointer there, which on the original's first page
+	// is a fault.
 	ObjectTypeClass * const trailType = GetType();
-	if (trailType != nullptr && trailType->UseLineTrail) {
+	bool typeless = false;
+	if constexpr (Fixes::Enabled) {
+		// FIX ObjectUnlimboNoType: the executable reads the missing type's
+		// UseLineTrail (a fault); this gives such an object no trail.
+		typeless = trailType == nullptr;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha3 HasSpotlight (1.06): spotlights work again (the
+		// light gets no trail).
+		typeless = typeless || (trailType == nullptr && Library::Alpha_Series() >= 3);
+	}
+	if (!typeless && trailType->UseLineTrail) {
 		LineTrailer = new LineTrail();
 		// [General] LineTrailColorOverride when it is not black, else the
 		// type's own color.

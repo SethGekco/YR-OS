@@ -11,6 +11,8 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/alpha3.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -401,9 +403,19 @@ int AircraftClass::Mission_SpyPlaneApproach()
 	} else if (Destination == nullptr) { // +0x5A4
 		SetDestination(Target, true);
 	} else if (InCameraRange(this, distance)) {
-		TakePicture(this);
-		CoordStruct const here = Location; // +0x9C
-		VocClass::PlayAt(RulesClass::Instance->SpyPlaneCamera, here, nullptr); // 0x7509E0; +0x280
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha3 IsAirstrike (1.06): an airstrike's plane fires
+			// once in the picture's place.
+			if (!Library::Alpha3::Airstrike_Strike(this)) {
+				TakePicture(this);
+				CoordStruct const here = Location;
+				VocClass::PlayAt(RulesClass::Instance->SpyPlaneCamera, here, nullptr);
+			}
+		} else {
+			TakePicture(this);
+			CoordStruct const here = Location; // +0x9C
+			VocClass::PlayAt(RulesClass::Instance->SpyPlaneCamera, here, nullptr); // 0x7509E0; +0x280
+		}
 	}
 	if (distance <= 0x300) {
 		QueueMission(Mission::SpyplaneOverfly, false);
@@ -437,7 +449,15 @@ int AircraftClass::Mission_SpyPlaneOverfly()
 	// 0 without a target (0x5F6440).
 	int const distance = DistanceFrom(Target); // +0x2B4
 	if (InCameraRange(this, distance)) {
-		TakePicture(this);
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha3 IsAirstrike (1.06): an airstrike's plane fires
+			// once in the picture's place.
+			if (!Library::Alpha3::Airstrike_Strike(this)) {
+				TakePicture(this);
+			}
+		} else {
+			TakePicture(this);
+		}
 	}
 	if (Destination == nullptr) { // +0x5A4
 		HeadForEdge(this, Owner->GetOppositeEdge()); // +0x21C; 0x50DAC0
@@ -702,6 +722,11 @@ int AircraftClass::GetFireError(AbstractClass * target, int weaponIndex, bool ch
 // gamemd 0x41C210 AircraftClass::~AircraftClass() (deleting)
 AircraftClass::~AircraftClass()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha3 IsAirstrike (1.06): an airstrike's tag goes with
+		// its plane.
+		Library::Alpha3::Untag_Airstrike(this);
+	}
 	if (Game::IsActive && Type != nullptr) { // 0xA8E9A0; +0x6C4
 		// The owner is not checked for null here.
 		if (Owner->CanBuild(Type, false, false) == CanBuildResult::TemporarilyUnbuildable) { // +0x21C; 0x4F7870

@@ -27,6 +27,9 @@
 #include "factory/factoryclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/alpha3.h"
+#include "library/library.h"
 #include "session/sessionclass.h"
 #include "super/lightningstorm.h"
 #include "super/psydom.h"
@@ -867,6 +870,90 @@ void TestTryFire()
 	house.Supers.Clear();
 }
 
+// Library Alpha 3 (RockPatch 1.06): the AI fires a clone (gamemd's kind
+// none, -1: never) as it fires the kind its AITargetingType less one
+// names (1 by default, the nuclear missile's way); before series 3,
+// never.
+void TestTryFireClones()
+{
+	world.Reset();
+	Houses houses;
+	HouseClass & house = houses.House[0];
+	W15aLaunch::Anims anims;
+	W15aLaunch::Fleet fleet(world.Rules);
+	SuperWeaponTypeClass & type = *new SuperWeaponTypeClass;
+	type.RechargeTime = 900;
+	type.Type = -1;
+	type.StartSound = -1;
+	std::strcpy(type.ID, "W14MSPY");
+	SuperClass super{};
+	super.Type = &type;
+	super.Owner = &house;
+	super.CustomChargeTime = -1;
+	house.Supers.AddItem(&super);
+	house.EnemyHouseIndex = 1;
+	house.PreferredTargetCell = CellStruct{4, 9};
+	auto fire = [&](char const * targeting, Library::Id library) {
+		Library::Clear();
+		Library::Select(library);
+		CCINIClass ini;
+		ini.WriteString("W14MSPY", "Type", "NewSpyPlane");
+		if (targeting != nullptr) {
+			ini.WriteString("W14MSPY", "AITargetingType", targeting);
+		}
+		Library::Read_Super_Weapon_Type(&type, &ini);
+		W15aLaunch::Planes().clear();
+		Charge(super);
+		house.AI_TryFireSW();
+		return W15aLaunch::Spent(super) ? W15aLaunch::Fleet::SentTo("SPYP", 4, 9, &house) : -1;
+	};
+	// The Allied list (one trooper): one plane.
+	Check("try clone: the nuke's way by default", fire(nullptr, Library::Id::Alpha3) == 1
+		&& Library::Alpha3::AI_Kind(&type) == 0);
+	Check("try clone: AITargetingType=6, the paradrop's way", fire("6", Library::Id::Alpha3) == 1
+		&& Library::Alpha3::AI_Kind(&type) == 5);
+	fire("8", Library::Id::Alpha3);
+	Check("try clone: AITargetingType=8, the dominator's way", Library::Alpha3::AI_Kind(&type) == 7);
+	fire("10", Library::Id::Alpha3);
+	Check("try clone: AITargetingType=10, the mutator's way", Library::Alpha3::AI_Kind(&type) == 9);
+	// The numbers the help does not list: the switch's own cases (9, the
+	// spy plane's: the paradrop's way), nothing for a kind it does not fire
+	// (2, the iron curtain), never outside 1 to 13.
+	Check("try clone: AITargetingType=9, the spy plane's (paradrop's) way", fire("9", Library::Id::Alpha3) == 1
+		&& Library::Alpha3::AI_Kind(&type) == 8);
+	Check("try clone: AITargetingType=2, the iron curtain's: nothing", fire("2", Library::Id::Alpha3) == -1
+		&& Library::Alpha3::AI_Kind(&type) == 1);
+	Check("try clone: AITargetingType=14, never", fire("14", Library::Id::Alpha3) == -1
+		&& Library::Alpha3::AI_Kind(&type) == -1);
+	// No enemy: the nuke's way waits, the paradrop's goes.
+	house.EnemyHouseIndex = -1;
+	Check("try clone: no enemy, the nuke's way waits", fire(nullptr, Library::Id::Alpha3) == -1);
+	Check("try clone: no enemy, the paradrop's way goes", fire("6", Library::Id::Alpha3) == 1);
+	house.EnemyHouseIndex = 1;
+	// Alpha 2's nuke clone in series 2: never (in series 3 the AI fires
+	// it, the default way).
+	{
+		Library::Clear();
+		Library::Select(Library::Id::Alpha2);
+		CCINIClass ini;
+		ini.WriteString("W14MSPY", "Type", "NewNuke");
+		Library::Read_Super_Weapon_Type(&type, &ini);
+		Check("try clone: alpha2's nuke clone, series 2: never", Library::Alpha3::AI_Kind(&type) == -1);
+		Library::Clear();
+		Library::Select(Library::Id::Alpha3);
+		Library::Read_Super_Weapon_Type(&type, &ini);
+		Check("try clone: alpha2's nuke clone, series 3: the nuke's way", Library::Alpha3::AI_Kind(&type) == 0
+			&& !Library::Alpha3::Is_Clone(&type));
+	}
+	// Without the library the clone is none: never fired.
+	Library::Clear();
+	W15aLaunch::Planes().clear();
+	Charge(super);
+	house.AI_TryFireSW();
+	Check("try clone: no library, never", !W15aLaunch::Spent(super) && W15aLaunch::Planes().empty());
+	house.Supers.Clear();
+}
+
 } // namespace
 
 int main()
@@ -881,6 +968,7 @@ int main()
 	TestParaDrop();
 	TestLightningStorm();
 	TestTryFire();
+	TestTryFireClones();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

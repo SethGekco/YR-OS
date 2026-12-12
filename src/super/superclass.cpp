@@ -1,6 +1,7 @@
 #include "super/superclass.h"
 
 #include "library/alpha2.h"
+#include "library/alpha3.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
@@ -597,6 +598,10 @@ void SuperClass::SetCharged(bool announce)
 			if (Library::Alpha2::Is_Nuke_Clone(Type)) {
 				line = "EVA_NuclearMissileReady";
 			}
+			// Alpha3 NewSpyPlane (1.06): the spy plane's.
+			if (Library::Alpha3::Is_Spy_Plane_Clone(Type)) {
+				line = "EVA_SpyPlaneReady";
+			}
 			line = Library::Alpha2::Eva_Ready(Type, line);
 		}
 		if (line != nullptr) {
@@ -846,6 +851,10 @@ bool SuperClass::HasChargeProgressed(bool isPlayer)
 			if (Library::Alpha2::Is_Nuke_Clone(Type)) {
 				line = "EVA_NuclearMissileReady";
 			}
+			// Alpha3 NewSpyPlane (1.06): the spy plane's.
+			if (Library::Alpha3::Is_Spy_Plane_Clone(Type)) {
+				line = "EVA_SpyPlaneReady";
+			}
 			line = Library::Alpha2::Eva_Ready(Type, line);
 		}
 		if (line != nullptr) {
@@ -868,6 +877,7 @@ void SuperClass::CreateChronoAnim(CoordStruct coords)
 	PointerExpiredNotification::NotifyInvalidAnim.Array.AddItem(this); // 0xB0F5B8, inlined
 }
 
+#include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
 #include "audio/vocclass.h"
 #include "building/buildingclass.h"
@@ -1468,6 +1478,79 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 				Unready(Library::Alpha2::Eva_Ready(Type, "EVA_NuclearMissileReady"));
 			}
 			Owner->RecheckTechTree = true;
+			return;
+		}
+		// LIBRARY Alpha3 NewSpyPlane (1.06): the spy plane's launch (case 8
+		// below) with the clone's plane and number; an airstrike's planes
+		// are tagged (they fire once in the picture's place).
+		if (Library::Alpha3::Is_Spy_Plane_Clone(Type)) {
+			if (!IsReady) {
+				return;
+			}
+			int const plane = Library::Alpha3::Spy_Plane_Type(Type);
+			int const original = Library::Alpha1::General.SpyplanesNum >= 0 ? Library::Alpha1::General.SpyplanesNum
+				: rules->AllyParaDropInf.Count;
+			int const count = Library::Alpha3::Spy_Planes_Num(Type, original);
+			bool const strike = Library::Alpha3::Is_Airstrike(Type);
+			CellClass * const at = map.GetCellAt(cell);
+			if (at != nullptr && at != &MapClass::InvalidCell
+				&& rules->AllyParaDropInf.Count == rules->AllyParaDropNum.Count && plane != -1) {
+				for (int i = 0; i < count; ++i) {
+					int const slot = AircraftClass::Array.Count;
+					if (Owner->SendSpyPlanes(plane, 1, Mission::SpyplaneApproach, at, nullptr) == 1 && strike
+						&& AircraftClass::Array.Count > slot) {
+						Library::Alpha3::Tag_Airstrike(AircraftClass::Array.Items[slot]);
+					}
+				}
+			}
+			if (isPlayer) {
+				Unready(Library::Alpha2::Eva_Ready(Type, "EVA_SpyPlaneReady"));
+			}
+			return;
+		}
+		// LIBRARY Alpha3 Type=Fire (1.06): the house's pulse cannon for
+		// the clone (the first building type with EMPulseCannon=yes and the
+		// clone as its SuperWeapon or SuperWeapon2) fires at the cell, as
+		// gamemd's pulse cannon does (Mission_Missile at EMPTarget).
+		if (Library::Alpha3::Is_Fire_Clone(Type)) {
+			if (!IsReady) {
+				return;
+			}
+			int const self = Type->ArrayIndex;
+			for (int i = 0; i < BuildingTypeClass::Array.Count; ++i) {
+				BuildingTypeClass const * const type = BuildingTypeClass::Array.Items[i];
+				if (!type->EMPulseCannon || (type->SuperWeapon != self && type->SuperWeapon2 != self)) {
+					continue;
+				}
+				if (BuildingClass * const cannon = Owner->FindBuildingOfType(i, -1)) {
+					Owner->EMPTarget = cell;
+					cannon->QueueMission(Mission::Missile, false);
+					cannon->NextMission();
+				}
+				break;
+			}
+			if (isPlayer) {
+				Unready(Library::Alpha2::Eva_Ready(Type, ""));
+			}
+			return;
+		}
+		// LIBRARY Alpha3 Type=Animation (1.06): its Animation= at the cell,
+		// on the ground (a bridge's top on a bridge).
+		if (Library::Alpha3::Is_Animation_Clone(Type)) {
+			if (!IsReady) {
+				return;
+			}
+			if (AnimTypeClass * const anim = Library::Alpha3::Clone_Animation(Type)) {
+				CoordStruct where{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+				where.Z = map.GetZPos(where);
+				if (OnBridge(map.GetCellAt(cell))) {
+					where.Z += Unsorted::BridgeHeight;
+				}
+				new AnimClass(anim, where, 0, 1, 0x600, 0, false);
+			}
+			if (isPlayer) {
+				Unready(Library::Alpha2::Eva_Ready(Type, ""));
+			}
 			return;
 		}
 	}

@@ -5,9 +5,15 @@
 // (src/library/alpha2.h, which it kept). Written from RockPatch's own 1.06
 // help pages (feat.htm lists the version of each change).
 
+class AircraftClass;
+class AnimTypeClass;
 class BuildingTypeClass;
 class CCINIClass;
+class HouseClass;
+class INIClass;
 class InfantryTypeClass;
+class SuperClass;
+class SuperWeaponTypeClass;
 
 namespace Library {
 namespace Alpha3 {
@@ -39,6 +45,65 @@ InfantryTypeClass * Fourth_Crew(int side);
 int Fourth_Survivors(int side);
 int Fourth_Base_Defenses(int side);
 BuildingTypeClass * Fourth_Base_Defense(int index);
+
+// The superweapons' own keys (1.06), read at the end of LoadFromINI and
+// kept by the type's ID (a later read without a key keeps it; a later
+// Type= of another kind ends a clone). A clone's kind is none (-1), as
+// Alpha 1's and Alpha 2's.
+// - Type=NewSpyPlane (airstrike.htm): a clone of the spy plane. SpyPlane=
+//   names its plane (the original's without it: [General] SpyPlane=, else
+//   SPYP), SpyPlanesNum= how many come (the 1.06 page's example spells it
+//   SptPlanesNum, the 1.07 help SpyPlanesNum; the original's number
+//   without it). IsAirstrike=yes (no by default): "an airstrike plane can
+//   only attack once, then it flies out"; modelled: each plane flies the
+//   spy plane's way and, where the spy plane takes its picture (its first
+//   weapon's Range from the target), fires its first weapon at the target
+//   once instead, then flies out as the spy plane does (the help: with a
+//   weapon Range below 2 the plane may fly out backwards).
+// - Type=Fire (firesw.htm): "the building with EMPulseCannon=yes" fires
+//   its Primary weapon at the target, any range. Modelled as the nuclear
+//   missile finds its silo: the first building type with EMPulseCannon=yes
+//   that has the clone as its SuperWeapon= or SuperWeapon2=; the house's
+//   building of that type is told the target (the house's EMPTarget) and
+//   fires as gamemd's pulse cannon does (Mission_Missile).
+// - Type=Animation (animsw.htm): Animation= is played at the target (on
+//   the ground, a bridge's top on a bridge; modelled).
+// - AITargetingType= (aitargeting.htm: "a number from 1 to 13", an entry
+//   of the stock [SuperWeaponTypes] list; 1 by default): the AI fires a
+//   clone of any series (paradrops, Dominators and nuclear missiles too)
+//   as HouseClass::AI_TryFireSW fires the kind of that number less one
+//   (1 the nuclear missile's way, 6 the paradrop's, 8 the Psychic
+//   Dominator's, 10 the Genetic Mutator's; the help: the numbers it does
+//   not list do nothing or act as a listed one, as the switch's other
+//   cases do: 3 the storm's way, 7, 9 and 12 the paradrop's, 11 the force
+//   shield's; 2, 4, 5 and 13 nothing).
+void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini);
+bool Is_Clone(SuperWeaponTypeClass const * type);
+bool Is_Spy_Plane_Clone(SuperWeaponTypeClass const * type);
+bool Is_Fire_Clone(SuperWeaponTypeClass const * type);
+bool Is_Animation_Clone(SuperWeaponTypeClass const * type);
+// A spy plane clone's plane (an aircraft type's index, -1 for none), its
+// number of planes (`original` without the key) and whether they strike.
+int Spy_Plane_Type(SuperWeaponTypeClass const * type);
+int Spy_Planes_Num(SuperWeaponTypeClass const * type, int original);
+bool Is_Airstrike(SuperWeaponTypeClass const * type);
+// An animation clone's Animation= (null: none).
+AnimTypeClass * Clone_Animation(SuperWeaponTypeClass const * type);
+// The kind the AI fires `type` as (0 to 12), -1 when it does not fire it
+// this way (not a clone, before series 3, or a number outside 1 to 13).
+int AI_Kind(SuperWeaponTypeClass const * type);
+// `house` fires `super` as HouseClass::AI_TryFireSW fires a ready
+// superweapon of the kind `kind` (its switch; nothing for a kind it does
+// not fire).
+void AI_Fire_As(HouseClass * house, SuperClass * super, int kind);
+
+// An airstrike's planes, tagged when sent until the plane is gone (not
+// saved with a game: open). Airstrike_Strike: a tagged plane that has not
+// fired fires its first weapon at its target; true for any tagged plane
+// (it takes no picture).
+void Tag_Airstrike(AircraftClass const * plane);
+bool Airstrike_Strike(AircraftClass * plane);
+void Untag_Airstrike(AircraftClass const * plane);
 
 // The library's state back to none (Library::Clear).
 void Reset();

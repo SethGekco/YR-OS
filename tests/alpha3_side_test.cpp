@@ -13,6 +13,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha2.h"
+#include "super/superweapontypeclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -127,10 +128,57 @@ void TestInherited()
 
 } // namespace
 
+// The superweapons' 1.06 keys (airstrike.htm, firesw.htm, animsw.htm,
+// aitargeting.htm): kept by the type's ID; a later read without a key
+// keeps it; a later Type= of another kind ends the clone.
+void TestSupers()
+{
+	SuperWeaponTypeClass & type = *new SuperWeaponTypeClass;
+	std::strcpy(type.ID, "A3SPY");
+	CCINIClass ini;
+	ini.WriteString("A3SPY", "Type", "newspyplane");
+	ini.WriteString("A3SPY", "SpyPlanesNum", "4");
+	ini.WriteString("A3SPY", "IsAirstrike", "yes");
+	ini.WriteString("A3SPY", "EvaReady", "EVA_A3Ready");
+	ini.WriteString("A3SPY", "AITargetingType", "6");
+	Library::Clear();
+	Library::Select(Library::Id::Alpha2);
+	Library::Read_Super_Weapon_Type(&type, &ini);
+	Check("supers, alpha2: no 1.06 clone", !Library::Alpha3::Is_Clone(&type)
+		&& Library::Alpha3::AI_Kind(&type) == -1
+		&& std::strcmp(Library::Alpha2::Eva_Ready(&type, "x"), "x") == 0);
+	Library::Clear();
+	Library::Select(Library::Id::Alpha3);
+	Library::Read_Super_Weapon_Type(&type, &ini);
+	Check("supers: a spy plane clone (any case)", Library::Alpha3::Is_Spy_Plane_Clone(&type)
+		&& !Library::Alpha3::Is_Fire_Clone(&type) && !Library::Alpha3::Is_Animation_Clone(&type));
+	Check("supers: its number, an airstrike, the AI's paradrop way", Library::Alpha3::Spy_Planes_Num(&type, 3) == 4
+		&& Library::Alpha3::Is_Airstrike(&type) && Library::Alpha3::AI_Kind(&type) == 5);
+	Check("supers: Alpha 2's EvaReady applies to the clone",
+		std::strcmp(Library::Alpha2::Eva_Ready(&type, "x"), "EVA_A3Ready") == 0);
+	CCINIClass later;
+	later.WriteString("A3SPY", "Name", "Later");
+	Library::Read_Super_Weapon_Type(&type, &later);
+	Check("supers: a later read without the keys keeps them", Library::Alpha3::Is_Spy_Plane_Clone(&type)
+		&& Library::Alpha3::Spy_Planes_Num(&type, 3) == 4 && Library::Alpha3::Is_Airstrike(&type));
+	later.WriteString("A3SPY", "Type", "Fire");
+	Library::Read_Super_Weapon_Type(&type, &later);
+	Check("supers: Type=Fire turns it to a fire clone", Library::Alpha3::Is_Fire_Clone(&type)
+		&& !Library::Alpha3::Is_Spy_Plane_Clone(&type) && Library::Alpha3::Spy_Planes_Num(&type, 3) == 3
+		&& !Library::Alpha3::Is_Airstrike(&type));
+	later.WriteString("A3SPY", "Type", "MultiMissile");
+	Library::Read_Super_Weapon_Type(&type, &later);
+	Check("supers: a stock Type= ends the clone", !Library::Alpha3::Is_Clone(&type)
+		&& Library::Alpha3::AI_Kind(&type) == -1);
+	Library::Clear();
+	Check("supers: cleared", !Library::Alpha3::Is_Clone(&type));
+}
+
 int main()
 {
 	TestRead();
 	TestInherited();
+	TestSupers();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

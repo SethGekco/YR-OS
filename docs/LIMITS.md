@@ -77,6 +77,7 @@ for the community libraries where an extension raised a limit
 | Task force entries | 6 per task force (`Entries[6]`, team `CountObjects[6]`) | `team/taskforceclass.h`, `team/teamclass.h` | high: AI teams with more unit kinds | layout, save, format (map AI sections) |
 | AI trigger conditions | the fixed condition block (`Conditions[8]`) | `aitrigger/aitriggertypeclass.h` | low | layout |
 | Path segment | 24 directions per path (`PathDirections[24]`) | `foot/footclass.h` (+0x5E0) | medium: long detours re-path often | layout, save |
+| Superweapon kinds | 12 fixed kinds (`Type=` 0 to 11); any other `Type=` is none (-1): SuperClass::Launch does nothing with it and the AI (AI_TryFireSW) fires only kinds 0, 2 and 5 to 11 | `super/superclass.cpp` (Launch), `house/housesupertargets.cpp` (AI_TryFireSW), `library/alpha*.cpp` | high: new superweapons are among the most asked-for features (RockPatch clones 1.04b to 1.06) | logic, format (rules keys) |
 
 ## Map
 
@@ -112,5 +113,8 @@ From their documentation (docs/LIBRARIES.md, re/survey/): RockPatch
 removed the `CellSpread=` cap (1.01), allowed any number of extra
 palettes (1.03), more than 80 playable countries (1.02), any first
 letter for theater images (1.04b), a third high bridge kind and a fourth
-side (1.05), its AI keys and any number of custom mouse pointers (1.06). Add the other families' raised limits
+side (1.05), its AI keys and any number of custom mouse pointers (1.06), superweapon
+clones beyond the 12 kinds (paradrop 1.04b, Dominator and nuke 1.05b,
+spy plane or airstrike, Fire and Animation 1.06) and the AI firing them
+(1.06). Add the other families' raised limits
 here as their libraries are built.

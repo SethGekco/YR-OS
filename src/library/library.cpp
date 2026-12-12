@@ -192,9 +192,13 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 			Alpha1::Read_Super_Weapon_Type(type, ini);
 			break;
 		case Id::Alpha2:
+			Alpha1::Read_Super_Weapon_Type(type, ini);
+			Alpha2::Read_Super_Weapon_Type(type, ini);
+			break;
 		case Id::Alpha3:
 			Alpha1::Read_Super_Weapon_Type(type, ini);
 			Alpha2::Read_Super_Weapon_Type(type, ini);
+			Alpha3::Read_Super_Weapon_Type(type, ini);
 			break;
 		case Id::Count:
 			break;

@@ -14,6 +14,8 @@
 #include "w12a_typerules.h"
 #include "w15a_launchprobe.h"
 
+#include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "core/basicstructures.h"
@@ -22,6 +24,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha1.h"
 #include "library/alpha2.h"
+#include "library/alpha3.h"
 #include "library/library.h"
 #include "super/psydom.h"
 #include "super/superweapontypeclass.h"
@@ -665,6 +668,43 @@ void TestDrops(World & world)
 		weapon.Super.Launch(CellStruct{7, 5}, true);
 		Check("alpha1 spy plane, an unknown type: none, the player's line", W15aLaunch::Planes().empty()
 			&& Unsorted::CurrentSWType == -1);
+		// Library Alpha 3 (RockPatch 1.06): a Type=NewSpyPlane clone (the
+		// executable's kind none) sends SpyPlane= SpyPlanesNum= times; the
+		// spy plane's own type and count without them; not ready, none.
+		{
+			Library::Clear();
+			Library::Select(Library::Id::Alpha3);
+			Weapon clone(house, -1);
+			std::strcpy(clone.Type.ID, "W15ASPY");
+			CCINIClass ini;
+			ini.WriteString("W15ASPY", "Type", "NewSpyPlane");
+			Library::Read_Super_Weapon_Type(&clone.Type, &ini);
+			Check("alpha3 spy plane clone made", Library::Alpha3::Is_Spy_Plane_Clone(&clone.Type)
+				&& clone.Type.Type == -1 && !Library::Alpha3::Is_Airstrike(&clone.Type));
+			W15aLaunch::Planes().clear();
+			Unsorted::CurrentSWType = 99;
+			clone.Super.Launch(CellStruct{7, 5}, true);
+			Check("alpha3 spy plane clone, no keys: the spy plane's", W15aLaunch::Fleet::SentTo("SPYP", 7, 5, &house) == 3
+				&& W15aLaunch::Planes().size() == 3 && Unsorted::CurrentSWType == -1);
+			ini.WriteString("W15ASPY", "SpyPlane", "PDPLANE");
+			ini.WriteString("W15ASPY", "SpyPlanesNum", "2");
+			ini.WriteString("W15ASPY", "IsAirstrike", "yes");
+			Library::Read_Super_Weapon_Type(&clone.Type, &ini);
+			W15aLaunch::Planes().clear();
+			clone.Super.Launch(CellStruct{7, 5}, false);
+			Check("alpha3 spy plane clone: SpyPlane=, SpyPlanesNum=", W15aLaunch::Fleet::SentTo("PDPLANE", 7, 5, &house) == 2
+				&& W15aLaunch::Planes().size() == 2 && Library::Alpha3::Is_Airstrike(&clone.Type));
+			clone.Super.IsReady = false;
+			W15aLaunch::Planes().clear();
+			clone.Super.Launch(CellStruct{7, 5}, false);
+			Check("alpha3 spy plane clone: not ready: none", W15aLaunch::Planes().empty());
+			clone.Super.IsReady = true;
+			Library::Clear();
+			Library::Select(Library::Id::Alpha2);
+			clone.Super.Launch(CellStruct{7, 5}, false);
+			Check("alpha3 spy plane clone, alpha2: none", W15aLaunch::Planes().empty()
+				&& !Library::Alpha3::Is_Spy_Plane_Clone(&clone.Type));
+		}
 		Library::Clear();
 		rules.AllyParaDropNum.RemoveItem(0);
 		W15aLaunch::Planes().clear();
@@ -674,6 +714,101 @@ void TestDrops(World & world)
 			&& Unsorted::CurrentSWType == -1);
 	}
 	house.SideIndex = 0;
+}
+
+// Library Alpha 3 (RockPatch 1.06): Type=Fire, the house's pulse cannon
+// for the clone fires at the cell (told the house's EMPTarget, its
+// Mission_Missile); Type=Animation, Animation= at the cell.
+void TestFireAndAnimationClones(World & world)
+{
+	world.Reset();
+	Houses houses;
+	HouseClass & house = houses.House[0];
+	W15aLaunch::Anims anims;
+	// 0 a pulse cannon for another weapon, 1 not a pulse cannon, 2 a pulse
+	// cannon for the clone (index 4) by its second weapon.
+	static BuildingTypeClass * types[3] = {new BuildingTypeClass, new BuildingTypeClass, new BuildingTypeClass};
+	types[0]->EMPulseCannon = true;
+	types[0]->SuperWeapon = 5;
+	types[1]->SuperWeapon = 4;
+	types[2]->EMPulseCannon = true;
+	types[2]->SuperWeapon = 7;
+	types[2]->SuperWeapon2 = 4;
+	LentArray<BuildingTypeClass *> lent(BuildingTypeClass::Array, types, 3);
+	FakeBuilding other;
+	FakeBuilding cannon;
+	for (int i = 0; i < 2; ++i) {
+		FakeBuilding & building = i == 0 ? other : cannon;
+		Place(building, &house, 3 + i, 3, BuildingFlags);
+		building.Type = types[1 + i];
+		building.CurrentMission = Mission::Guard;
+		building.QueuedMission = Mission::None;
+		house.Buildings.AddItem(&building);
+		house.OwnedBuildingTypes.Increment(1 + i);
+	}
+	Library::Clear();
+	Library::Select(Library::Id::Alpha3);
+	{
+		Weapon fire(house, -1);
+		fire.Type.ArrayIndex = 4;
+		std::strcpy(fire.Type.ID, "W15AFIRE");
+		CCINIClass ini;
+		ini.WriteString("W15AFIRE", "Type", "Fire");
+		Library::Read_Super_Weapon_Type(&fire.Type, &ini);
+		Check("alpha3 fire clone made", Library::Alpha3::Is_Fire_Clone(&fire.Type) && fire.Type.Type == -1);
+		house.EMPTarget = CellStruct{-9, -9};
+		Unsorted::CurrentSWType = 99;
+		fire.Super.Launch(CellStruct{8, 6}, true);
+		Check("alpha3 fire clone: its pulse cannon told the cell", Is(house.EMPTarget, 8, 6)
+			&& cannon.CurrentMission == Mission::Missile && other.CurrentMission == Mission::Guard
+			&& Unsorted::CurrentSWType == -1);
+		cannon.CurrentMission = Mission::Guard;
+		house.EMPTarget = CellStruct{-9, -9};
+		fire.Super.IsReady = false;
+		fire.Super.Launch(CellStruct{8, 6}, false);
+		Check("alpha3 fire clone: not ready: nothing", Is(house.EMPTarget, -9, -9)
+			&& cannon.CurrentMission == Mission::Guard);
+		fire.Super.IsReady = true;
+		// No building of the cannon's type: nothing.
+		house.Buildings.RemoveItem(house.Buildings.FindItemIndex(&cannon));
+		house.OwnedBuildingTypes.Decrement(2);
+		fire.Super.Launch(CellStruct{8, 6}, false);
+		Check("alpha3 fire clone: no cannon: nothing", Is(house.EMPTarget, -9, -9));
+	}
+	{
+		static AnimTypeClass * const flash = new AnimTypeClass;
+		std::strcpy(flash->ID, "W15AFLASH");
+		AnimTypeClass * animTypes[1] = {flash};
+		LentArray<AnimTypeClass *> lentAnims(AnimTypeClass::Array, animTypes, 1);
+		Weapon show(house, -1);
+		std::strcpy(show.Type.ID, "W15ASHOW");
+		CCINIClass ini;
+		ini.WriteString("W15ASHOW", "Type", "Animation");
+		ini.WriteString("W15ASHOW", "Animation", "W15AFLASH");
+		Library::Read_Super_Weapon_Type(&show.Type, &ini);
+		Check("alpha3 animation clone made", Library::Alpha3::Is_Animation_Clone(&show.Type)
+			&& Library::Alpha3::Clone_Animation(&show.Type) == flash);
+		int const before = AnimClass::Array.Count;
+		Unsorted::CurrentSWType = 99;
+		// (The animation is put down only in a game.)
+		bool const active = Game::IsActive;
+		Game::IsActive = true;
+		show.Super.Launch(CellStruct{6, 7}, true);
+		Game::IsActive = active;
+		AnimClass const * const made = AnimClass::Array.Count == before + 1 ? AnimClass::Array.Items[before] : nullptr;
+		Check("alpha3 animation clone: Animation= at the cell's centre", made != nullptr && made->Type == flash
+			&& made->Location.X == 6 * 256 + 128 && made->Location.Y == 7 * 256 + 128
+			&& Unsorted::CurrentSWType == -1);
+		show.Super.IsReady = false;
+		show.Super.Launch(CellStruct{6, 7}, false);
+		Check("alpha3 animation clone: not ready: none", AnimClass::Array.Count == before + 1);
+	}
+	Library::Clear();
+	house.Buildings.RemoveItem(house.Buildings.FindItemIndex(&other));
+	house.OwnedBuildingTypes.Decrement(1);
+	Retire(other);
+	Retire(cannon);
+	Unsorted::CurrentSWType = -1;
 }
 
 // --- 0x65E660 ---------------------------------------------------------------
@@ -828,6 +963,7 @@ int main()
 	TestMutator(theWorld);
 	TestForceShield(theWorld);
 	TestDrops(theWorld);
+	TestFireAndAnimationClones(theWorld);
 	TestCreateParadrop(theWorld);
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
