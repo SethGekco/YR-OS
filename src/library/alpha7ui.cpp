@@ -122,6 +122,7 @@ void Read_General(CCINIClass * ini)
 	EngineerBox = ini->ReadBool("UISettings", "ShowMultiEngineerBox", EngineerBox);
 	HideCampaign = ini->ReadBool("UISettings", "HideCampaignButton", HideCampaign);
 	HideCampaigns = ini->ReadBool("UISettings", "HideSelectCampaignsBtn", HideCampaigns);
+	Read_Menu_Colors(ini);
 }
 
 void const * Dialog_Template(int id, void const * source)

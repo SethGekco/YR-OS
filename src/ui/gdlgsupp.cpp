@@ -277,6 +277,7 @@ int GDlgSupp::RowOfControlD(int id)
 
 #include "housetype/housetypeclass.h"
 #include "library/alpha1.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
@@ -479,6 +480,11 @@ int GDlgSupp::SelectedSide(void * dialog, int id, int index)
 // gamemd 0x4E42A0 GDlgSupp::ColorName(int) (?)
 WideChar const * GDlgSupp::ColorName(int color)
 {
+	if constexpr (Library::Points) {
+		if (color >= 9) {
+			return Library::Alpha7::Color_Name(color, nullptr);
+		}
+	}
 	switch (color) {
 	case -2:
 		return Text("STT:PlayerColorRandom", 0x1C1);
@@ -521,11 +527,20 @@ void GDlgSupp::InitColorChoices()
 		ColorChoices[i].Value = ColorValues[i];
 		ColorChoices[i].Owner = -1;
 	}
+	if constexpr (Library::Points) {
+		Library::Alpha7::Init_Color_Choices();
+	}
 }
 
 // gamemd 0x4E4580 GDlgSupp::ColorTaken(int) (?)
 bool GDlgSupp::ColorTaken(int index)
 {
+	if constexpr (Library::Points) {
+		bool taken = false;
+		if (Library::Alpha7::Color_Taken(index, &taken)) {
+			return taken;
+		}
+	}
 	return ColorChoices[index].Owner != -1; // unchecked index
 }
 
@@ -538,7 +553,11 @@ int GDlgSupp::RowColorChoice(int id)
 			return i;
 		}
 	}
-	return -1;
+	if constexpr (Library::Points) {
+		return Library::Alpha7::Row_Color_Choice(row, -1);
+	} else {
+		return -1;
+	}
 }
 
 // gamemd 0x4E5A10 GDlgSupp::ColorTip(int) (?)
@@ -586,6 +605,9 @@ void GDlgSupp::FillColorCombo(void * dialog, int id)
 				selected = item;
 			}
 		}
+	}
+	if constexpr (Library::Points) {
+		selected = Library::Alpha7::Fill_Extra_Colors(combo, row, SwatchText, selected);
 	}
 	Send(combo, 0x14E, static_cast<std::uintptr_t>(selected), 0);
 	Send(combo, 0x4F1, 0, 0);
@@ -1054,6 +1076,12 @@ void GDlgSupp::SelectPlayerColor(void * dialog, int row)
 void GDlgSupp::SelectColor(void * dialog, int id, int color)
 {
 	// FIX GDlgHoldChoiceBound: the executable makes the row the owner of a selected value outside the nine choices unchecked (before or past the table; C++ cannot reproduce which globals that lands on, the default writes past this table); this writes nothing. (The same in SelectStart.)
+	if constexpr (Library::Points) {
+		if (Library::Alpha7::Select_Color(dialog, id, color, RowOfControlB(id))) {
+			FillColorCombos(dialog);
+			return;
+		}
+	}
 	SelectAndHold(dialog, id, color, ColorChoices, RowOfControlB(id)); // 0x8B4040, inline
 	FillColorCombos(dialog); // inline
 }
@@ -1062,6 +1090,12 @@ void GDlgSupp::SelectColor(void * dialog, int id, int color)
 void GDlgSupp::TakeSelectedColor(void * dialog, int id)
 {
 	// FIX GDlgTakeChoiceBound: the executable makes the row the owner of the selected item's data unchecked, CB_ERR (-1, nothing selected) included (before or past the table; C++ cannot reproduce which globals that lands on, the default writes past this table); this writes nothing for data outside the nine choices. (The same in TakeSelectedStart.)
+	if constexpr (Library::Points) {
+		if (Library::Alpha7::Take_Selected_Color(dialog, id, RowOfControlB(id))) {
+			FillColorCombos(dialog);
+			return;
+		}
+	}
 	TakeSelected(dialog, id, ColorChoices, RowOfControlB(id));
 	FillColorCombos(dialog); // inline
 }

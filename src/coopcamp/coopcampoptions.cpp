@@ -7,6 +7,8 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "library/alpha7.h"
+#include "library/library.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/com.h"
 #include "platform/window.h"
@@ -46,6 +48,12 @@ bool ColorTaken(int color)
 		// words as the owner of a choice outside them (random, or a
 		// malformed packet's); this counts such a choice as not taken.
 		if (color < 0 || color >= 9) {
+			if constexpr (Library::Points) {
+				bool taken = false;
+				if (Library::Alpha7::Color_Taken(color, &taken)) {
+					return taken;
+				}
+			}
 			return false;
 		}
 	}

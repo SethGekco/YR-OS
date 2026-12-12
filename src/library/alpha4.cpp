@@ -234,7 +234,10 @@ ConvertClass * Anim_Palette(AnimTypeClass const * type)
 		return nullptr;
 	}
 	char file[0x28];
-	std::snprintf(file, sizeof(file), "%s.PAL", keys->Palette);
+	// From CE (Alpha 7) the key names the file, extension and all
+	// (Anims_Palettes.htm: "Filename with *.PAL extension", "Palette=
+	// MYANIM.PAL").
+	std::snprintf(file, sizeof(file), Alpha7::Renamed() ? "%s" : "%s.PAL", keys->Palette);
 	for (int index = 0; index < Palettes.Count; ++index) {
 		if (Platform_Stricmp(Palettes.Items[index]->File, file) == 0) {
 			return Palettes.Items[index]->Drawer;

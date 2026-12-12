@@ -1,5 +1,8 @@
 #include "color/colorscheme.h"
 
+#include "library/alpha7.h"
+#include "library/library.h"
+
 // The executable's bytes at 0x83ED14.
 unsigned char const PlayerColorToColorSchemeLUT[9] = {3, 11, 21, 29, 13, 25, 17, 15, 5};
 
@@ -7,6 +10,12 @@ unsigned char const PlayerColorToColorSchemeLUT[9] = {3, 11, 21, 29, 13, 25, 17,
 // (?) named by behavior, see the header
 int PlayerColorToColorScheme(int playerColor)
 {
+	if constexpr (Library::Points) {
+		int scheme = 0;
+		if (Library::Alpha7::Color_Scheme(playerColor, &scheme)) {
+			return scheme;
+		}
+	}
 	if (playerColor == -2) {
 		return PlayerColorToColorSchemeLUT[8];
 	}

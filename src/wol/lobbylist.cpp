@@ -7,6 +7,8 @@
 #include "game/buildinfo.h"
 #include "game/initialvalues.h"
 #include "housetype/housetypeclass.h"
+#include "library/alpha7.h"
+#include "library/library.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -65,6 +67,12 @@ WideChar const Empty[1] = {0};
 // 0 to 8 (see FIX WOLLobbyTeamColorBound and FIX WOLLobbySeatColorBound).
 int Color_Of(int index)
 {
+	if constexpr (Library::Points) {
+		int value = 0;
+		if (Library::Alpha7::Extra_Color_Value(index, &value)) {
+			return value;
+		}
+	}
 	return GDlgSupp::ColorValues[index];
 }
 

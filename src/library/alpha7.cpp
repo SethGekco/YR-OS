@@ -22,6 +22,7 @@ void Reset()
 	Reset_UI();
 	Reset_Cursors();
 	Reset_Supers();
+	Reset_Colors();
 }
 
 } // namespace Alpha7
