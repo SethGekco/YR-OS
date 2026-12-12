@@ -195,11 +195,9 @@ public:
 	int FireProne = 0;         // +0xE44
 	int SecondaryFire = 0;     // +0xE48  YRpp's name; the sequence of firing the secondary weapon
 	int SecondaryProne = 0;    // +0xE4C  YRpp's name; and of firing it prone
-	// YRpp TypeList (a DynamicVectorClass and one more int, 0x1C bytes):
-	// only the vectors are kept here.
-	DynamicVectorClass<AnimTypeClass *> DeadBodies;  // +0xE50  (Count +0xE60)
-	DynamicVectorClass<AnimTypeClass *> DeathAnims;  // +0xE6C  (Count +0xE7C)
-	DynamicVectorClass<int> VoiceComment;            // +0xE88  (Count +0xE98)
+	TypeList<AnimTypeClass *> DeadBodies;  // +0xE50  (Count +0xE60)
+	TypeList<AnimTypeClass *> DeathAnims;  // +0xE6C  (Count +0xE7C)
+	TypeList<int> VoiceComment;            // +0xE88  (Count +0xE98)
 	int EnterWaterSound = 0;   // +0xEA4  VocClass index, played when an amphibious infantry starts to swim
 	int LeaveWaterSound = 0;   // +0xEA8  and when it is back on land
 	bool Cyborg = false;       // +0xEAC  survives a killing hit once, legless (ObjectClass::ReceiveDamage)

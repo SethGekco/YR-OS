@@ -467,8 +467,9 @@ namespace {
 // the types named (strtok over ",", T::FindOrAllocate, the unknown ones
 // passed over, an empty name ends it) copied in; without one, a copy of
 // the list itself assigned back. Either copy goes through the TypeList's
-// copy constructor and VectorClass's operator=, then the counts. Not
-// modelled: the TypeList's word at +0x18, copied from the temporary's.
+// copy constructor and VectorClass's operator=, then the counts. The
+// TypeList's word at +0x18, copied from the temporary's (never set),
+// stays zero here.
 template<class T>
 void ReadVeterans(INIClass * ini, char const * section, char const * key, DynamicVectorClass<T *> & list)
 {

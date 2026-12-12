@@ -284,7 +284,7 @@ void TestInfantryType()
 			{0xE1D, 0xE20}, // the occupy weapon's padding
 			{0xE39, 0xE40}, // the elite one's padding, Sequence (read anew by Load)
 			{0xE50, 0xEA4}, // DeadBodies, DeathAnims, VoiceComment: made anew by Load (each with
-			                // the TypeList's word at +0x18, not declared)
+			                // the TypeList's word at +0x18)
 			{0xEAF, 0xEB0}, // padding
 			{0xEB6, 0xEB8}, // padding
 			{0xECC, 0xED0}, // padding
@@ -350,7 +350,7 @@ void TestBulletType()
 void TestSide()
 {
 	SideClass & side = *new SideClass();
-	side.unknown_B0 = 0x3241;
+	side.HouseTypes.unknown_18 = 0x3241;
 	side.HouseTypes.AddItem(4);
 	side.HouseTypes.AddItem(6);
 	Image image(0xB4, 0);
@@ -360,7 +360,7 @@ void TestSide()
 		&& Word(image, 0xA8) == 2 && Word(image, 0xAC) == 10);
 	SideClass & back = *new SideClass();
 	back.Unpack_Image(image.data());
-	Check("side: back", back.unknown_B0 == 0x3241 && back.HouseTypes.Count == 0);
+	Check("side: back", back.HouseTypes.unknown_18 == 0x3241 && back.HouseTypes.Count == 0);
 	side.HouseTypes.Clear();
 
 	Cover<AbstractTypeClass>("side", *new SideClass(), 0x98, 0xB4,

@@ -139,9 +139,9 @@ public:
 	int ROF = 0;                           // +0xB0   YRpp's name: frames between salvos
 	int Range = 0;                         // +0xB4   in leptons (256 times the INI value); -512 (Range=-2) reaches everything
 	int MinimumRange = 0;                  // +0xB8   in leptons; 0 is none
-	DynamicVectorClass<int> Report;        // +0xBC   YRpp TypeList<int>: the firing sounds (Items +0xC0, Count +0xCC)
-	DynamicVectorClass<int> DownReport;    // +0xD8   YRpp TypeList<int>: the sounds of a shot downwards (Count +0xE8)
-	DynamicVectorClass<AnimTypeClass *> Anim; // +0xF4  YRpp TypeList: the muzzle animations by facing (Count +0x104)
+	TypeList<int> Report;        // +0xBC   YRpp TypeList<int>: the firing sounds (Items +0xC0, Count +0xCC)
+	TypeList<int> DownReport;    // +0xD8   YRpp TypeList<int>: the sounds of a shot downwards (Count +0xE8)
+	TypeList<AnimTypeClass *> Anim; // +0xF4  YRpp TypeList: the muzzle animations by facing (Count +0x104)
 	AnimTypeClass * OccupantAnim = nullptr; // +0x110  YRpp's name: the muzzle animation of a shot from a garrisoned building
 	AnimTypeClass * AssaultAnim = nullptr; // +0x114  YRpp's name: the animation an assaulting occupant's weapon shows
 	AnimTypeClass * OpenToppedAnim = nullptr; // +0x118  YRpp's name: the muzzle animation of a shot from an open-topped transport

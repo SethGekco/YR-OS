@@ -243,8 +243,8 @@ bool INIClass::WriteSoundList(char const * section, char const * key, DynamicVec
 }
 
 // gamemd 0x476020 INIClass::ReadTargetList(TypeList<int> *, char const *, char const *, TypeList<int>) (?)
-DynamicVectorClass<int> * INIClass::ReadTargetList(DynamicVectorClass<int> * result, char const * section,
-	char const * key, DynamicVectorClass<int> const & defaults)
+TypeList<int> * INIClass::ReadTargetList(TypeList<int> * result, char const * section,
+	char const * key, TypeList<int> const & defaults)
 {
 	char buffer[0x200];
 	if (ReadString(section, key, EmptyDefault, buffer, sizeof(buffer)) == 0) { // 0x528A10

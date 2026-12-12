@@ -240,7 +240,7 @@ public:
 	int Value = 0;  // +0xB8 credits per unit of ore
 	int Power = 0;  // +0xBC
 	int Color = 0;  // +0xC0
-	DynamicVectorClass<AnimTypeClass *> Debris;  // +0xC4  YRpp TypeList (Items +0xC8, Count +0xD4)
+	TypeList<AnimTypeClass *> Debris;  // +0xC4  YRpp TypeList (Items +0xC8, Count +0xD4)
 	OverlayTypeClass * Image = nullptr;  // +0xE0  the first of the ore's overlay types
 	int NumFrames = 0;                   // +0xE4
 	int NumImages = 0;                   // +0xE8  overlay types from Image on that are this ore

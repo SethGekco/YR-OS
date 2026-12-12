@@ -439,8 +439,8 @@ bool ParticleTypeClass::LoadFromINI(INIClass * ini)
 		// empties the colour list. The answer is assigned (0x4788E0, then
 		// Count, CapacityIncrement and the TypeList's word) and freed
 		// (0x478440).
-		DynamicVectorClass<ColorStruct> const defaults(0, nullptr);
-		DynamicVectorClass<ColorStruct> colors;
+		TypeList<ColorStruct> const defaults;
+		TypeList<ColorStruct> colors;
 		ini->ReadColorList(&colors, section, "ColorList", defaults); // 0x476B20
 		ColorList = colors; // +0x2B8
 	}

@@ -40,7 +40,7 @@ constexpr std::size_t NameSize = 0x80;
 // new list (0x525250 with 0 and null; AddItem 0x5253B0) the field is
 // assigned from (a copy, 0x5255F0, then the assignment); an empty piece
 // ends the list; without a value the field is assigned a copy of itself.
-// The TypeList's word at +0x18 is not modelled.
+// The TypeList's word at +0x18 (the temporary's, never set) stays zero.
 void ReadAnimList(INIClass * ini, char const * section, char const * key, DynamicVectorClass<AnimTypeClass *> & field)
 {
 	char value[NameSize];
@@ -179,8 +179,8 @@ bool InfantryTypeClass::LoadFromINI(INIClass * ini)
 	// field (0x4779E0) as the default, assigned back (0x478720 and the
 	// counts).
 	{
-		DynamicVectorClass<int> const defaults(VoiceComment); // +0xE88
-		DynamicVectorClass<int> list;
+		TypeList<int> const defaults(VoiceComment); // +0xE88
+		TypeList<int> list;
 		VoiceComment = *ini->ReadSoundList(&list, section, "VoiceComment", defaults);
 	}
 	ReadAnimList(ini, section, "DeadBodies", DeadBodies); // +0xE50

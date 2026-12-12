@@ -90,9 +90,9 @@ bool RulesClass::Read_Sides(CCINIClass * ini)
 		// The house types: the reader (0x4767C0) with a copy of the side's
 		// list as its default (0x477B60), assigned back (0x478720, Count,
 		// CapacityIncrement and the TypeList's word +0xB0 from the answer,
-		// which the reader leaves unset: not modelled).
-		DynamicVectorClass<int> const defaults(side->HouseTypes); // +0x98
-		DynamicVectorClass<int> list;
+		// which the reader leaves unset: zero here).
+		TypeList<int> const defaults(side->HouseTypes); // +0x98
+		TypeList<int> list;
 		side->HouseTypes = *ini->ReadHouseTypeList(&list, Section, key, defaults);
 		for (int n = 0; n < side->HouseTypes.Count; ++n) { // +0xA8
 			// The side's place in SideClass::Array, searched for each house
@@ -188,8 +188,8 @@ namespace {
 // an empty piece ends it, an unknown name, FindOrAllocate's null, is
 // passed over), or the field itself when `found` is false; either way the
 // copy is assigned back (VectorClass's assignment, then Count,
-// CapacityIncrement and the TypeList's word +0x18, which is not
-// modelled). The shape of each Scorches and SplashList read below.
+// CapacityIncrement and the TypeList's word +0x18, never set, zero
+// here). The shape of each Scorches and SplashList read below.
 template <typename T>
 void ReadTypeList(bool found, char * value, DynamicVectorClass<T *> & field, T * (*find)(char const *))
 {
@@ -252,9 +252,9 @@ bool RulesClass::Read_CombatDamage(CCINIClass * ini)
 	};
 	// The integer lists: the reader (0x475D70) with a copy of the field
 	// as its default (0x4779E0), assigned back (0x478720 and the counts).
-	auto const intList = [&](char const * key, DynamicVectorClass<int> & field) {
-		DynamicVectorClass<int> const defaults(field);
-		DynamicVectorClass<int> list;
+	auto const intList = [&](char const * key, TypeList<int> & field) {
+		TypeList<int> const defaults(field);
+		TypeList<int> list;
 		field = *ini->ReadIntegerList(&list, Section, key, defaults);
 	};
 
@@ -400,14 +400,15 @@ namespace {
 // empty piece ends it; a name that makes no type, T::FindOrAllocate's
 // null, is passed over; growth 10, AddItem in line) copied into the
 // answer (VectorClass's assignment, then Count and CapacityIncrement);
-// without one, a copy of `defaults` the same way. Named by behavior. Not
-// modelled: the TypeList's word at +0x18, which the answer leaves unset.
+// without one, a copy of `defaults` the same way. Named by behavior. The
+// answer's TypeList word at +0x18, which the executable leaves unset, is
+// zero here.
 template<class T>
-DynamicVectorClass<T *> ReadTypeListFrom(INIClass & ini, char const * section, char const * key,
-	DynamicVectorClass<T *> const & defaults)
+TypeList<T *> ReadTypeListFrom(INIClass & ini, char const * section, char const * key,
+	TypeList<T *> const & defaults)
 {
 	char value[0x80];
-	DynamicVectorClass<T *> result;
+	TypeList<T *> result;
 	if (ini.ReadString(section, key, "", value, sizeof(value)) == 0) { // 0x889F64; 0x528A10
 		result = defaults;
 		return result;
@@ -484,8 +485,8 @@ bool RulesClass::Read_AI(CCINIClass * ini)
 	{
 		// The integer-list reader (0x475D70) with a copy of the list as
 		// its default (0x4779E0), assigned back (0x67A570).
-		DynamicVectorClass<int> const defaults(AIForcePredictionFudge); // +0x9A8
-		DynamicVectorClass<int> list;
+		TypeList<int> const defaults(AIForcePredictionFudge); // +0x9A8
+		TypeList<int> list;
 		AIForcePredictionFudge = *ini->ReadIntegerList(&list, Section, "AIForcePredictionFudge", defaults);
 	}
 	buildings("BuildDefense", BuildDefense);   // +0x9C4
@@ -650,16 +651,16 @@ bool RulesClass::Read_General(CCINIClass * ini)
 	};
 	// A prerequisite list: the reader (0x4770E0) with a copy of the field
 	// (0x477B60) as its default, assigned back (0x478720 and the counts).
-	auto const prerequisites = [&](char const * key, DynamicVectorClass<int> & field) {
-		DynamicVectorClass<int> list;
-		field = *INIClass::GetPrerequisites(&list, ini, Section, key, DynamicVectorClass<int>(field));
+	auto const prerequisites = [&](char const * key, TypeList<int> & field) {
+		TypeList<int> list;
+		field = *INIClass::GetPrerequisites(&list, ini, Section, key, TypeList<int>(field));
 	};
 	// The integer lists: the reader (0x475D70) with a copy of the field as
 	// its default (0x4777B0), assigned back (0x67A090), the copy freed
 	// (0x679F70).
-	auto const intList = [&](char const * key, DynamicVectorClass<int> & field) {
-		DynamicVectorClass<int> const defaults(field);
-		DynamicVectorClass<int> list;
+	auto const intList = [&](char const * key, TypeList<int> & field) {
+		TypeList<int> const defaults(field);
+		TypeList<int> list;
 		field = *ini->ReadIntegerList(&list, Section, key, defaults);
 	};
 

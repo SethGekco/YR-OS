@@ -69,8 +69,8 @@ T * ReadTypeName(INIClass * ini, char const * section, char const * key, T * cur
 // A list of types: every comma-separated name (strtok 0x7C9CC2, the
 // delimiters at 0x817F70) that gives a type, in order, into a new list
 // the field is assigned from; an empty value assigns the field a copy of
-// itself. The TypeList's word at +0x18 is not modelled (the copy brings
-// the uninitialized one of the list).
+// itself. The TypeList's word at +0x18, which the copy brings from the
+// list's (never set), stays zero here.
 template<class T>
 void ReadTypeList(INIClass * ini, char const * section, char const * key, DynamicVectorClass<T *> & field)
 {
@@ -93,19 +93,19 @@ void ReadTypeList(INIClass * ini, char const * section, char const * key, Dynami
 // A list of sounds: INIClass::ReadSoundList (0x525430) with a copy of the
 // field (0x4779E0) as the default, assigned back (0x478720 and the
 // counts).
-void ReadSounds(INIClass * ini, char const * section, char const * key, DynamicVectorClass<int> & field)
+void ReadSounds(INIClass * ini, char const * section, char const * key, TypeList<int> & field)
 {
-	DynamicVectorClass<int> const defaults(field);
-	DynamicVectorClass<int> list;
+	TypeList<int> const defaults(field);
+	TypeList<int> list;
 	field = *ini->ReadSoundList(&list, section, key, defaults);
 }
 
 // A prerequisite list (INIClass::GetPrerequisites, 0x4770E0) read the
 // same way.
-void ReadPrerequisites(INIClass * ini, char const * section, char const * key, DynamicVectorClass<int> & field)
+void ReadPrerequisites(INIClass * ini, char const * section, char const * key, TypeList<int> & field)
 {
-	DynamicVectorClass<int> const defaults(field);
-	DynamicVectorClass<int> list;
+	TypeList<int> const defaults(field);
+	TypeList<int> list;
 	field = *INIClass::GetPrerequisites(&list, ini, section, key, defaults);
 }
 
@@ -266,8 +266,8 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 	{
 		// The integer-list reader (0x475D70) with a copy of the field
 		// (0x4779E0) as its default, assigned back.
-		DynamicVectorClass<int> const defaults(DebrisMaximums);
-		DynamicVectorClass<int> list;
+		TypeList<int> const defaults(DebrisMaximums);
+		TypeList<int> list;
 		DebrisMaximums = *ini->ReadIntegerList(&list, section, "DebrisMaximums", defaults); // +0x330
 	}
 	ReadTypeList(ini, section, "DebrisAnims", DebrisAnims); // +0x5C4; 0x428B80
@@ -613,7 +613,6 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 	TurretAnimData.SetHoldFrames(ini->ReadInteger(section, "TurretHoldFrames", TurretAnimData.GetHoldFrames()));
 	TurretAnimData.SetRecoverFrames(ini->ReadInteger(section, "TurretRecoverFrames", TurretAnimData.GetRecoverFrames()));
 	BarrelAnimData = TurretAnimData; // +0xCB8
-	unknown_bool_CC8 = unknown_bool_CB4;
 	BarrelAnimData.SetTravel(ini->ReadInteger(section, "BarrelTravel", TurretAnimData.GetTravel()));
 	BarrelAnimData.SetCompressFrames(ini->ReadInteger(section, "BarrelCompressFrames", TurretAnimData.GetCompressFrames()));
 	BarrelAnimData.SetHoldFrames(ini->ReadInteger(section, "BarrelHoldFrames", TurretAnimData.GetHoldFrames()));

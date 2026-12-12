@@ -176,7 +176,7 @@ void SideClass::Pack_Image(unsigned char * image) const
 	image[0xA5] = HouseTypes.IsAllocated ? 1 : 0;
 	Put32(image, 0xA8, static_cast<unsigned>(HouseTypes.Count));
 	Put32(image, 0xAC, static_cast<unsigned>(HouseTypes.CapacityIncrement));
-	Put32(image, 0xB0, static_cast<unsigned>(unknown_B0));
+	Put32(image, 0xB0, static_cast<unsigned>(HouseTypes.unknown_18));
 }
 
 void SideClass::Unpack_Image(unsigned char const * image)
@@ -184,5 +184,5 @@ void SideClass::Unpack_Image(unsigned char const * image)
 	using namespace TriggerImage;
 	AbstractTypeClass::Unpack_Image(image);
 	// HouseTypes (+0x98 .. +0xAF): made anew by Load.
-	unknown_B0 = static_cast<int>(Get32(image, 0xB0));
+	HouseTypes.unknown_18 = static_cast<int>(Get32(image, 0xB0)); // the TypeList's last word
 }

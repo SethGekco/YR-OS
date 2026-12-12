@@ -174,13 +174,13 @@ bool WeaponTypeClass::LoadFromINI(INIClass * ini)
 	// the field (0x477B60, its counts) as the default, assigned back
 	// (0x478720 and the counts); the read list is freed.
 	{
-		DynamicVectorClass<int> const defaults(Report); // +0xBC
-		DynamicVectorClass<int> list;
+		TypeList<int> const defaults(Report); // +0xBC
+		TypeList<int> list;
 		Report = *ini->ReadSoundList(&list, section, "Report", defaults);
 	}
 	{
-		DynamicVectorClass<int> const defaults(DownReport); // +0xD8
-		DynamicVectorClass<int> list;
+		TypeList<int> const defaults(DownReport); // +0xD8
+		TypeList<int> list;
 		DownReport = *ini->ReadSoundList(&list, section, "DownReport", defaults);
 	}
 
@@ -192,8 +192,8 @@ bool WeaponTypeClass::LoadFromINI(INIClass * ini)
 	// into a new list (0x525250, AddItem 0x5253B0) the field is assigned
 	// from (0x5255F0, 0x525060 and the counts), so "none" empties it;
 	// without one the field is assigned a copy of itself. An empty piece
-	// would end the list (strtok gives none). The TypeList's word at +0x18
-	// is not modelled.
+	// would end the list (strtok gives none). The TypeList's word at +0x18,
+	// copied from the temporary's (never set), stays zero here.
 	if (ini->ReadString(section, "Anim", "", name, sizeof(name)) != 0) { // 0x889F64; 0x528A10
 		DynamicVectorClass<AnimTypeClass *> list(0, nullptr);
 		for (char * piece = std::strtok(name, ","); piece != nullptr && *piece != '\0';

@@ -8,8 +8,8 @@
 #include <cstring>
 
 // gamemd 0x525430 INIClass::ReadSoundList(char const *, char const *, TypeList<int>) (?)
-DynamicVectorClass<int> * INIClass::ReadSoundList(DynamicVectorClass<int> * result, char const * section,
-	char const * key, DynamicVectorClass<int> const & defaults)
+TypeList<int> * INIClass::ReadSoundList(TypeList<int> * result, char const * section,
+	char const * key, TypeList<int> const & defaults)
 {
 	char buffer[128];
 	if (ReadString(section, key, "", buffer, sizeof buffer) == 0) { // 0x889F64; 0x528A10

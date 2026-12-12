@@ -96,12 +96,12 @@ public:
 	// -1 to -6 in a type's Prerequisite list), each a TypeList<int> of 0x1C
 	// bytes, and the vehicle that also counts as a refinery; read at
 	// 0x66D530.
-	DynamicVectorClass<int> PrerequisitePower;     // +0x358
-	DynamicVectorClass<int> PrerequisiteFactory;   // +0x374
-	DynamicVectorClass<int> PrerequisiteBarracks;  // +0x390
-	DynamicVectorClass<int> PrerequisiteRadar;     // +0x3AC
-	DynamicVectorClass<int> PrerequisiteTech;      // +0x3C8
-	DynamicVectorClass<int> PrerequisiteProc;      // +0x3E4
+	TypeList<int> PrerequisitePower;     // +0x358
+	TypeList<int> PrerequisiteFactory;   // +0x374
+	TypeList<int> PrerequisiteBarracks;  // +0x390
+	TypeList<int> PrerequisiteRadar;     // +0x3AC
+	TypeList<int> PrerequisiteTech;      // +0x3C8
+	TypeList<int> PrerequisiteProc;      // +0x3E4
 	UnitTypeClass * PrerequisiteProcAlternate = nullptr;  // +0x400
 
 	// [General] MaxWaypointPathLength, read at 0x66D530.
@@ -116,13 +116,13 @@ public:
 	// DynamicVectorClass followed by one more word, 0x1C bytes). The
 	// offsets are those HouseClass::AllPrerequisitesAvailable (0x505360)
 	// reads the generic prerequisites from.
-	DynamicVectorClass<BuildingTypeClass *> BuildConst;     // +0x8AC
-	DynamicVectorClass<BuildingTypeClass *> BuildPower;     // +0x8C8
-	DynamicVectorClass<BuildingTypeClass *> BuildRefinery;  // +0x8E4
-	DynamicVectorClass<BuildingTypeClass *> BuildBarracks;  // +0x900
-	DynamicVectorClass<BuildingTypeClass *> BuildTech;      // +0x91C
-	DynamicVectorClass<BuildingTypeClass *> BuildWeapons;   // +0x938
-	DynamicVectorClass<BuildingTypeClass *> BuildRadar;     // +0xA34
+	TypeList<BuildingTypeClass *> BuildConst;     // +0x8AC
+	TypeList<BuildingTypeClass *> BuildPower;     // +0x8C8
+	TypeList<BuildingTypeClass *> BuildRefinery;  // +0x8E4
+	TypeList<BuildingTypeClass *> BuildBarracks;  // +0x900
+	TypeList<BuildingTypeClass *> BuildTech;      // +0x91C
+	TypeList<BuildingTypeClass *> BuildWeapons;   // +0x938
+	TypeList<BuildingTypeClass *> BuildRadar;     // +0xA34
 
 	// [General], read at 0x66D530.
 	double AITriggerSuccessWeightDelta = 1.0;      // +0xC0
@@ -159,8 +159,8 @@ public:
 	// [General] TeamDelays and AIHateDelays, one entry per difficulty
 	// (TypeList<int>), stored by Read_General at 0x66FD71 and 0x66FDB1.
 	// HouseClass::AssignHandicap (0x4F6EC0) indexes TeamDelays.
-	DynamicVectorClass<int> TeamDelays;    // +0x1158
-	DynamicVectorClass<int> AIHateDelays;  // +0x1174
+	TypeList<int> TeamDelays;    // +0x1158
+	TypeList<int> AIHateDelays;  // +0x1174
 	// [General] DissolveUnfilledTeamDelay (YRpp's name): frames after
 	// which a multiplayer team that never got a member dissolves
 	// (TeamClass::Update, 0x6E9140), read in [General].
@@ -497,9 +497,9 @@ public:
 	// PadAircraft, stored by Read_General at 0x66F870, 0x66F973 and
 	// 0x66F9D1; TypeLists in the executable. BuildingTypeClass's
 	// GetActualCost (0x45EDD0) and GetCost (0x45ED50) read PadAircraft.
-	DynamicVectorClass<UnitTypeClass *> BaseUnit;         // +0xB20
-	DynamicVectorClass<UnitTypeClass *> HarvesterUnit;    // +0xB3C
-	DynamicVectorClass<AircraftTypeClass *> PadAircraft;  // +0xB58
+	TypeList<UnitTypeClass *> BaseUnit;         // +0xB20
+	TypeList<UnitTypeClass *> HarvesterUnit;    // +0xB3C
+	TypeList<AircraftTypeClass *> PadAircraft;  // +0xB58
 
 	// [General] SeparateAircraft, read at 0x66D530.
 	bool SeparateAircraft = false;  // +0x17E8
@@ -745,46 +745,46 @@ public:
 	double ElevationBonusCap = 0.0;        // +0x1848
 	AnimTypeClass * OreTwinkle = nullptr;                             // +0x1870
 
-	DynamicVectorClass<VoxelAnimTypeClass *> BarrelDebris;          // +0x58
-	DynamicVectorClass<AnimTypeClass *> DropPod;                    // +0x104
-	DynamicVectorClass<AnimTypeClass *> DeadBodies;                 // +0x120
-	DynamicVectorClass<AnimTypeClass *> MetallicDebris;             // +0x13C
-	DynamicVectorClass<AnimTypeClass *> BridgeExplosions;           // +0x158
-	DynamicVectorClass<AnimTypeClass *> DamageFireTypes;            // +0x2A0
-	DynamicVectorClass<AnimTypeClass *> WeatherConClouds;           // +0x2BC
-	DynamicVectorClass<AnimTypeClass *> WeatherConBolts;            // +0x2D8
-	DynamicVectorClass<SmudgeTypeClass *> Scorches;                 // +0x7C4
-	DynamicVectorClass<SmudgeTypeClass *> Scorches1;                // +0x7E0
-	DynamicVectorClass<SmudgeTypeClass *> Scorches2;                // +0x7FC
-	DynamicVectorClass<SmudgeTypeClass *> Scorches3;                // +0x818
-	DynamicVectorClass<SmudgeTypeClass *> Scorches4;                // +0x834
-	DynamicVectorClass<BuildingTypeClass *> RepairBay;              // +0x850
-	DynamicVectorClass<BuildingTypeClass *> Shipyard;               // +0x880
-	DynamicVectorClass<BuildingTypeClass *> AlliedBaseDefenses;     // +0x954
-	DynamicVectorClass<BuildingTypeClass *> SovietBaseDefenses;     // +0x970
-	DynamicVectorClass<BuildingTypeClass *> ThirdBaseDefenses;      // +0x98C
-	DynamicVectorClass<BuildingTypeClass *> BuildDefense;           // +0x9C4
-	DynamicVectorClass<BuildingTypeClass *> BuildPDefense;          // +0x9E0
-	DynamicVectorClass<BuildingTypeClass *> BuildAA;                // +0x9FC
-	DynamicVectorClass<BuildingTypeClass *> BuildHelipad;           // +0xA18
-	DynamicVectorClass<BuildingTypeClass *> ConcreteWalls;          // +0xA50
-	DynamicVectorClass<BuildingTypeClass *> NSGates;                // +0xA6C
-	DynamicVectorClass<BuildingTypeClass *> EWGates;                // +0xA88
-	DynamicVectorClass<BuildingTypeClass *> BuildNavalYard;         // +0xAA4
-	DynamicVectorClass<BuildingTypeClass *> BuildDummy;             // +0xAC0
-	DynamicVectorClass<BuildingTypeClass *> NeutralTechBuildings;   // +0xADC
-	DynamicVectorClass<AnimTypeClass *> OnFire;                     // +0xB74
-	DynamicVectorClass<AnimTypeClass *> TreeFire;                   // +0xB90
-	DynamicVectorClass<AnimTypeClass *> SplashList;                 // +0xBC0
-	DynamicVectorClass<InfantryTypeClass *> AmerParaDropInf;        // +0xC04
-	DynamicVectorClass<InfantryTypeClass *> AllyParaDropInf;        // +0xC3C
-	DynamicVectorClass<InfantryTypeClass *> SovParaDropInf;         // +0xC74
-	DynamicVectorClass<InfantryTypeClass *> YuriParaDropInf;        // +0xCAC
-	DynamicVectorClass<InfantryTypeClass *> AnimToInfantry;         // +0xCE4
-	DynamicVectorClass<InfantryTypeClass *> SecretInfantry;         // +0xD00
-	DynamicVectorClass<UnitTypeClass *> SecretUnits;                // +0xD1C
-	DynamicVectorClass<BuildingTypeClass *> SecretBuildings;        // +0xD38
-	DynamicVectorClass<TerrainTypeClass *> DefaultMirageDisguises;  // +0xFF8
+	TypeList<VoxelAnimTypeClass *> BarrelDebris;          // +0x58
+	TypeList<AnimTypeClass *> DropPod;                    // +0x104
+	TypeList<AnimTypeClass *> DeadBodies;                 // +0x120
+	TypeList<AnimTypeClass *> MetallicDebris;             // +0x13C
+	TypeList<AnimTypeClass *> BridgeExplosions;           // +0x158
+	TypeList<AnimTypeClass *> DamageFireTypes;            // +0x2A0
+	TypeList<AnimTypeClass *> WeatherConClouds;           // +0x2BC
+	TypeList<AnimTypeClass *> WeatherConBolts;            // +0x2D8
+	TypeList<SmudgeTypeClass *> Scorches;                 // +0x7C4
+	TypeList<SmudgeTypeClass *> Scorches1;                // +0x7E0
+	TypeList<SmudgeTypeClass *> Scorches2;                // +0x7FC
+	TypeList<SmudgeTypeClass *> Scorches3;                // +0x818
+	TypeList<SmudgeTypeClass *> Scorches4;                // +0x834
+	TypeList<BuildingTypeClass *> RepairBay;              // +0x850
+	TypeList<BuildingTypeClass *> Shipyard;               // +0x880
+	TypeList<BuildingTypeClass *> AlliedBaseDefenses;     // +0x954
+	TypeList<BuildingTypeClass *> SovietBaseDefenses;     // +0x970
+	TypeList<BuildingTypeClass *> ThirdBaseDefenses;      // +0x98C
+	TypeList<BuildingTypeClass *> BuildDefense;           // +0x9C4
+	TypeList<BuildingTypeClass *> BuildPDefense;          // +0x9E0
+	TypeList<BuildingTypeClass *> BuildAA;                // +0x9FC
+	TypeList<BuildingTypeClass *> BuildHelipad;           // +0xA18
+	TypeList<BuildingTypeClass *> ConcreteWalls;          // +0xA50
+	TypeList<BuildingTypeClass *> NSGates;                // +0xA6C
+	TypeList<BuildingTypeClass *> EWGates;                // +0xA88
+	TypeList<BuildingTypeClass *> BuildNavalYard;         // +0xAA4
+	TypeList<BuildingTypeClass *> BuildDummy;             // +0xAC0
+	TypeList<BuildingTypeClass *> NeutralTechBuildings;   // +0xADC
+	TypeList<AnimTypeClass *> OnFire;                     // +0xB74
+	TypeList<AnimTypeClass *> TreeFire;                   // +0xB90
+	TypeList<AnimTypeClass *> SplashList;                 // +0xBC0
+	TypeList<InfantryTypeClass *> AmerParaDropInf;        // +0xC04
+	TypeList<InfantryTypeClass *> AllyParaDropInf;        // +0xC3C
+	TypeList<InfantryTypeClass *> SovParaDropInf;         // +0xC74
+	TypeList<InfantryTypeClass *> YuriParaDropInf;        // +0xCAC
+	TypeList<InfantryTypeClass *> AnimToInfantry;         // +0xCE4
+	TypeList<InfantryTypeClass *> SecretInfantry;         // +0xD00
+	TypeList<UnitTypeClass *> SecretUnits;                // +0xD1C
+	TypeList<BuildingTypeClass *> SecretBuildings;        // +0xD38
+	TypeList<TerrainTypeClass *> DefaultMirageDisguises;  // +0xFF8
 
 	// The other lists the destructor (0x667A30) frees, YRpp's names and
 	// element types (TypeList<int> but for ExplosiveVoxelDebris, whose
@@ -793,40 +793,40 @@ public:
 	// Five more lists the destructor frees (AlliedBaseDefenseCounts,
 	// SovietBaseDefenseCounts, ThirdBaseDefenseCounts, AISlaveMinerNumber,
 	// AIExtraRefineries) are declared with the fields of wave 12b below.
-	DynamicVectorClass<int> RadarEventSuppressionDistances;         // +0x43C
-	DynamicVectorClass<int> RadarEventVisibilityDurations;          // +0x458
-	DynamicVectorClass<int> RadarEventDurations;                    // +0x474
-	DynamicVectorClass<VoxelAnimTypeClass *> ExplosiveVoxelDebris;  // +0x600
-	DynamicVectorClass<int> IceCrackSounds;                         // +0x648
-	DynamicVectorClass<int> CreditTicks;                            // +0x6CC
-	DynamicVectorClass<int> AIForcePredictionFudge;                 // +0x9A8
-	DynamicVectorClass<int> AmerParaDropNum;                        // +0xC20
-	DynamicVectorClass<int> AllyParaDropNum;                        // +0xC58
-	DynamicVectorClass<int> SovParaDropNum;                         // +0xC90
-	DynamicVectorClass<int> YuriParaDropNum;                        // +0xCC8
-	DynamicVectorClass<int> AIPickWallDefensePercent;               // +0xDD4
-	DynamicVectorClass<int> DisabledDisguiseDetectionPercent;       // +0xE10
-	DynamicVectorClass<int> AIAutoDeployFrameDelay;                 // +0xE2C
-	DynamicVectorClass<int> AISuperDefenseProbability;              // +0xEC4
-	DynamicVectorClass<int> AIIonCannonConYardValue;                // +0x1194
-	DynamicVectorClass<int> AIIonCannonWarFactoryValue;             // +0x11B0
-	DynamicVectorClass<int> AIIonCannonPowerValue;                  // +0x11CC
-	DynamicVectorClass<int> AIIonCannonTechCenterValue;             // +0x11E8
-	DynamicVectorClass<int> AIIonCannonEngineerValue;               // +0x1204
-	DynamicVectorClass<int> AIIonCannonThiefValue;                  // +0x1220
-	DynamicVectorClass<int> AIIonCannonHarvesterValue;              // +0x123C
-	DynamicVectorClass<int> AIIonCannonMCVValue;                    // +0x1258
-	DynamicVectorClass<int> AIIonCannonAPCValue;                    // +0x1274
-	DynamicVectorClass<int> AIIonCannonBaseDefenseValue;            // +0x1290
-	DynamicVectorClass<int> AIIonCannonPlugValue;                   // +0x12AC
-	DynamicVectorClass<int> AIIonCannonHelipadValue;                // +0x12C8
-	DynamicVectorClass<int> AIIonCannonTempleValue;                 // +0x12E4
-	DynamicVectorClass<int> MultiplayerAICM;                        // +0x1304
-	DynamicVectorClass<int> AIVirtualPurifiers;                     // +0x1320
-	DynamicVectorClass<int> HarvestersPerRefinery;                  // +0x1358
-	DynamicVectorClass<int> MaximumAIDefensiveTeams;                // +0x13AC
-	DynamicVectorClass<int> TotalAITeamCap;                         // +0x13C8
-	DynamicVectorClass<int> FillEarliestTeamProbability;            // +0x13F0
+	TypeList<int> RadarEventSuppressionDistances;         // +0x43C
+	TypeList<int> RadarEventVisibilityDurations;          // +0x458
+	TypeList<int> RadarEventDurations;                    // +0x474
+	TypeList<VoxelAnimTypeClass *> ExplosiveVoxelDebris;  // +0x600
+	TypeList<int> IceCrackSounds;                         // +0x648
+	TypeList<int> CreditTicks;                            // +0x6CC
+	TypeList<int> AIForcePredictionFudge;                 // +0x9A8
+	TypeList<int> AmerParaDropNum;                        // +0xC20
+	TypeList<int> AllyParaDropNum;                        // +0xC58
+	TypeList<int> SovParaDropNum;                         // +0xC90
+	TypeList<int> YuriParaDropNum;                        // +0xCC8
+	TypeList<int> AIPickWallDefensePercent;               // +0xDD4
+	TypeList<int> DisabledDisguiseDetectionPercent;       // +0xE10
+	TypeList<int> AIAutoDeployFrameDelay;                 // +0xE2C
+	TypeList<int> AISuperDefenseProbability;              // +0xEC4
+	TypeList<int> AIIonCannonConYardValue;                // +0x1194
+	TypeList<int> AIIonCannonWarFactoryValue;             // +0x11B0
+	TypeList<int> AIIonCannonPowerValue;                  // +0x11CC
+	TypeList<int> AIIonCannonTechCenterValue;             // +0x11E8
+	TypeList<int> AIIonCannonEngineerValue;               // +0x1204
+	TypeList<int> AIIonCannonThiefValue;                  // +0x1220
+	TypeList<int> AIIonCannonHarvesterValue;              // +0x123C
+	TypeList<int> AIIonCannonMCVValue;                    // +0x1258
+	TypeList<int> AIIonCannonAPCValue;                    // +0x1274
+	TypeList<int> AIIonCannonBaseDefenseValue;            // +0x1290
+	TypeList<int> AIIonCannonPlugValue;                   // +0x12AC
+	TypeList<int> AIIonCannonHelipadValue;                // +0x12C8
+	TypeList<int> AIIonCannonTempleValue;                 // +0x12E4
+	TypeList<int> MultiplayerAICM;                        // +0x1304
+	TypeList<int> AIVirtualPurifiers;                     // +0x1320
+	TypeList<int> HarvestersPerRefinery;                  // +0x1358
+	TypeList<int> MaximumAIDefensiveTeams;                // +0x13AC
+	TypeList<int> TotalAITeamCap;                         // +0x13C8
+	TypeList<int> FillEarliestTeamProbability;            // +0x13F0
 
 	// [AudioVisual], read at 0x6691E0: the facing a unit takes when it
 	// stands idle (0x417FD0 answers it) and the sound of a cheering house
@@ -959,7 +959,7 @@ public:
 	int LetsDoTheTimeWarpInAgain = -1;           // +0x288
 	int BuildingDamageSound = -1;                // +0x714
 	int StormSound = -1;                         // +0x730
-	DynamicVectorClass<int> LightningSounds;     // +0x734  (TypeList<int>, 0x1C bytes; Items +0x738, Count +0x744)
+	TypeList<int> LightningSounds;     // +0x734  (TypeList<int>, 0x1C bytes; Items +0x738, Count +0x744)
 
 	// [General] (0x66D530), the psychic dominator: the share (percent) of
 	// its first animation's frames after which it strikes, how far
@@ -981,10 +981,10 @@ public:
 	// AICaptureWoundedMark is a float in the executable (the reader stores
 	// a float, CaptureManagerClass::DecideUnitFate compares one); YRpp
 	// declares an int.
-	DynamicVectorClass<int> AICaptureNormal;     // +0xE4C
-	DynamicVectorClass<int> AICaptureWounded;    // +0xE68
-	DynamicVectorClass<int> AICaptureLowPower;   // +0xE84
-	DynamicVectorClass<int> AICaptureLowMoney;   // +0xEA0
+	TypeList<int> AICaptureNormal;     // +0xE4C
+	TypeList<int> AICaptureWounded;    // +0xE68
+	TypeList<int> AICaptureLowPower;   // +0xE84
+	TypeList<int> AICaptureLowMoney;   // +0xEA0
 	int AICaptureLowMoneyMark = 0;               // +0xEBC
 	float AICaptureWoundedMark = 0.0f;           // +0xEC0
 
@@ -992,9 +992,9 @@ public:
 	// it may: OverloadCount (the excess counts at which each step starts),
 	// and per step the damage it takes (OverloadDamage) every
 	// OverloadFrames frames (CaptureManagerClass::HandleOverload).
-	DynamicVectorClass<int> OverloadCount;       // +0xEE8  (Items +0xEEC, Count +0xEF8)
-	DynamicVectorClass<int> OverloadDamage;      // +0xF04  (Items +0xF08)
-	DynamicVectorClass<int> OverloadFrames;      // +0xF20  (Items +0xF24)
+	TypeList<int> OverloadCount;       // +0xEE8  (Items +0xEEC, Count +0xEF8)
+	TypeList<int> OverloadDamage;      // +0xF04  (Items +0xF08)
+	TypeList<int> OverloadFrames;      // +0xF20  (Items +0xF24)
 
 	// [General] (0x66D530) AIAlternateProductionCreditCutoff: below these
 	// credits a computer house builds its alternate production.
@@ -1098,7 +1098,7 @@ public:
 	// (TypeList<int>, 0x1C bytes; Items +0x1394); fewer base-defense teams
 	// than this make the AI trigger code favour defense when
 	// UseMinDefenseRule is set.
-	DynamicVectorClass<int> MinimumAIDefensiveTeams; // +0x1390
+	TypeList<int> MinimumAIDefensiveTeams; // +0x1390
 	// [General] (0x66D530) SuspendDelay (minutes): how long a team that let
 	// its members go stays suspended. (The constructor stores 2.0.)
 	double SuspendDelay = 2.0;                   // +0x14E8
@@ -1182,9 +1182,9 @@ public:
 	// ThirdBaseDefenseCounts: per difficulty, the defence gaps a computer
 	// house of that side leaves in its base plan (TypeList<int>, 0x1C
 	// bytes; Items at +0xD84, +0xDA0, +0xDBC).
-	DynamicVectorClass<int> AlliedBaseDefenseCounts; // +0xD80
-	DynamicVectorClass<int> SovietBaseDefenseCounts; // +0xD9C
-	DynamicVectorClass<int> ThirdBaseDefenseCounts;  // +0xDB8
+	TypeList<int> AlliedBaseDefenseCounts; // +0xD80
+	TypeList<int> SovietBaseDefenseCounts; // +0xD9C
+	TypeList<int> ThirdBaseDefenseCounts;  // +0xDB8
 	// [General] (0x66D530) AISuperDefenseDistance, read by
 	// INIClass::ReadLeptons (0x474620): an int of leptons in the executable
 	// (YRpp declares a float). The constructor stores 10.
@@ -1193,8 +1193,8 @@ public:
 	// difficulty, the refineries a computer house adds to its plan, one less
 	// than the first for a country without harvesters (TypeList<int>; Items
 	// at +0x1340 and +0x1378).
-	DynamicVectorClass<int> AISlaveMinerNumber;  // +0x133C
-	DynamicVectorClass<int> AIExtraRefineries;   // +0x1374
+	TypeList<int> AISlaveMinerNumber;  // +0x133C
+	TypeList<int> AIExtraRefineries;   // +0x1374
 	// [General] (0x66D530) AlliedSurvivorDivisor, SovietSurvivorDivisor,
 	// ThirdSurvivorDivisor: a destroyed building's cost is divided by its
 	// side's divisor for the survivors it lets out.

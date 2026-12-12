@@ -312,7 +312,7 @@ void TestSide()
 	Check("named side: empty house list", allies->HouseTypes.Count == 0 && allies->HouseTypes.Items == nullptr
 		&& allies->HouseTypes.Capacity == 0 && allies->HouseTypes.CapacityIncrement == 10
 		&& allies->HouseTypes.IsInitialized && !allies->HouseTypes.IsAllocated);
-	Check("named side: +0xB0 stays 0", allies->unknown_B0 == 0);
+	Check("named side: +0xB0 stays 0", allies->HouseTypes.unknown_18 == 0);
 	Check("named side: listed", SideClass::Array.Count == 1 && SideClass::Array.Items[0] == allies);
 	Check("named side: among the types", AbstractTypeClass::Array.Count == typesBefore + 1
 		&& AbstractTypeClass::Array.Items[typesBefore] == allies);

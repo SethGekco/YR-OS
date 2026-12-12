@@ -56,11 +56,8 @@ void HouseClass::ResetStartingSettings()
 }
 
 // gamemd 0x4F54A0 HouseClass::HouseClass(HouseTypeClass *)
-// The words the model does not declare are zeroed there too: the byte
-// +0x243 (HasBeenSpied), +0x2E4 (StolenBuildingsCredits), the bytes
-// +0x53D5..+0x53D7, +0x56F4
-// (CurrentDropshipIndex) and +0x16080; the timers' clock words but
-// AttackTimer's, ZoneInfos (+0x549C), StartPoint and Team are not written.
+// The timers' clock words but AttackTimer's, ZoneInfos (+0x549C),
+// StartPoint, Team, +0x324 and +0x16098 are not written.
 HouseClass::HouseClass(HouseTypeClass * type)
 	: AbstractClass() // 0x410170
 {
@@ -118,6 +115,7 @@ HouseClass::HouseClass(HouseTypeClass * type)
 	Visionary = 0;                 // +0x240
 	MapIsClear = false;            // +0x241
 	IsTiberiumShort = false;       // +0x242
+	HasBeenSpied = false;          // +0x243
 	HasBeenThieved = false;        // +0x244
 	Repairing = false;             // +0x245
 	IsBuiltSomething = false;      // +0x246
@@ -157,6 +155,7 @@ HouseClass::HouseClass(HouseTypeClass * type)
 	PoweredUnitCenters = 0;        // +0x2D8
 	CreditsSpent = 0;              // +0x2DC
 	HarvestedCredits = 0;          // +0x2E0
+	StolenBuildingsCredits = 0;    // +0x2E4
 	OwnedUnits = 0;                // +0x2E8
 	OwnedNavy = 0;                 // +0x2EC
 	OwnedBuildings = 0;            // +0x2F0
@@ -194,6 +193,9 @@ HouseClass::HouseClass(HouseTypeClass * type)
 	VehicleType_53D2 = 0;          // +0x53D2
 	ShipType_53D3 = 0;             // +0x53D3
 	BuildingType_53D4 = 0;         // +0x53D4
+	unknown_53D5 = 0;              // +0x53D5
+	unknown_53D6 = 0;              // +0x53D6
+	unknown_53D7 = 0;              // +0x53D7
 	DefenseType_53D8 = 0;          // +0x53D8
 	OurFlagCarrier = nullptr;      // +0x53DC
 	OurFlagCoords = CellStruct{0, 0}; // +0x53E0, two halves
@@ -269,6 +271,7 @@ HouseClass::HouseClass(HouseTypeClass * type)
 	ColorSchemeIndex = 0;          // +0x16054
 	PlanningGrid = nullptr;        // +0x16060
 	unknown_1607C = nullptr;       // +0x1607C
+	unknown_16080 = 0;             // +0x16080
 	unused_16088 = 1.0;            // +0x16088
 	unused_16090 = 1.0;            // +0x16090
 	PredictionEnemyArmor = 0.33f;     // +0x1609C (0x3EA8F5C3)

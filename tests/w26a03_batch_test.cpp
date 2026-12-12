@@ -250,14 +250,14 @@ void TestTargets()
 	InfantryTypeClass * const soldier = GameNew<InfantryTypeClass>("W26AINF");
 	UnitTypeClass * const truck = GameNew<UnitTypeClass>("W26AVEH");
 	ini.WriteString("S", "T", "W26AVEH,nothing,W26AINF");
-	DynamicVectorClass<int> defaults;
+	TypeList<int> defaults;
 	defaults.AddItem(99);
-	DynamicVectorClass<int> list;
+	TypeList<int> list;
 	Check("targets: answers result", ini.ReadTargetList(&list, "S", "T", defaults) == &list);
 	Check("targets: the two types, the unknown passed over", list.Count == 2
 		&& list.Items[0] == Pack(TargetClass(truck)) && list.Items[1] == Pack(TargetClass(soldier)));
 	Check("targets: growth 10", list.CapacityIncrement == 10);
-	DynamicVectorClass<int> fallback;
+	TypeList<int> fallback;
 	ini.ReadTargetList(&fallback, "S", "None", defaults);
 	Check("targets: the defaults copied", fallback.Count == 1 && fallback.Items[0] == 99);
 

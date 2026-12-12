@@ -15,6 +15,8 @@ class Wstring;
 class WideWstring;
 template<class T>
 class DynamicVectorClass;
+template<class T>
+class TypeList;
 class TargetClass;
 class TechnoTypeClass;
 struct AbilitiesStruct;
@@ -149,11 +151,12 @@ public:
 	// empty name ends the list, an unknown one is passed over. Without a
 	// value, a copy of `defaults` (its Count and CapacityIncrement too).
 	// The list is made in `result`, which must be empty; answers `result`.
-	// Named by behavior. Not modelled: the TypeList's word at +0x18, which
-	// the original leaves unset in `result`; and `defaults`, a copy the
-	// callee frees in the original, stays the caller's here.
-	DynamicVectorClass<int> * ReadSoundList(DynamicVectorClass<int> * result, char const * section, char const * key,
-		DynamicVectorClass<int> const & defaults);
+	// Named by behavior. The TypeList's word at +0x18, which the original
+	// leaves unset in `result`, stays as `result` had it. Not modelled:
+	// `defaults`, a copy the callee frees in the original, stays the
+	// caller's here.
+	TypeList<int> * ReadSoundList(TypeList<int> * result, char const * section, char const * key,
+		TypeList<int> const & defaults);
 
 	// (?) The integer list `key` of `section` (the executable's other
 	// TypeList<int> reader, a __thiscall with `result` first and `defaults`
@@ -161,11 +164,11 @@ public:
 	// piece's atoi appended in order (growth 10); an empty piece ends the
 	// list. Without a value, a copy of `defaults` (its Count and
 	// CapacityIncrement too). The list is made in `result`, which must be
-	// empty; answers `result`. Named by behavior. Not modelled, as in
-	// ReadSoundList: the TypeList's word at +0x18 and the freeing of the
-	// by-value `defaults`.
-	DynamicVectorClass<int> * ReadIntegerList(DynamicVectorClass<int> * result, char const * section, char const * key,
-		DynamicVectorClass<int> const & defaults);
+	// empty; answers `result`. Named by behavior. As in ReadSoundList, the
+	// TypeList's word at +0x18 stays as `result` had it; not modelled: the
+	// freeing of the by-value `defaults`.
+	TypeList<int> * ReadIntegerList(TypeList<int> * result, char const * section, char const * key,
+		TypeList<int> const & defaults);
 
 	// (?) The class id `key` of `section`: the value (up to 127
 	// characters, trimmed) as a registry-format class id
@@ -203,11 +206,11 @@ public:
 	// (SideClass::FindIndex) appends all of that side's house types, else
 	// nothing; an empty piece ends the list (growth 10). Without a value, a
 	// copy of `defaults`. The list is made in `result`, which must be
-	// empty; answers `result`. Named by behavior. Not modelled, as in
-	// ReadSoundList: the TypeList's word at +0x18 and the freeing of the
-	// by-value `defaults`.
-	DynamicVectorClass<int> * ReadHouseTypeList(DynamicVectorClass<int> * result, char const * section,
-		char const * key, DynamicVectorClass<int> const & defaults);
+	// empty; answers `result`. Named by behavior. As in ReadSoundList, the
+	// TypeList's word at +0x18 stays as `result` had it; not modelled: the
+	// freeing of the by-value `defaults`.
+	TypeList<int> * ReadHouseTypeList(TypeList<int> * result, char const * section,
+		char const * key, TypeList<int> const & defaults);
 
 	// (?) The techno types a key names (the executable's
 	// TypeList<TechnoTypeClass*> reader, `defaults` by value): the value
@@ -217,8 +220,8 @@ public:
 	// 10). Without a value, a copy of `defaults`. Made in `result`, which
 	// must be empty; answers `result`. Named by behavior. Not modelled, as
 	// in ReadHouseTypeList: the freeing of the by-value `defaults`.
-	DynamicVectorClass<TechnoTypeClass *> * ReadTechnoTypeList(DynamicVectorClass<TechnoTypeClass *> * result,
-		char const * section, char const * key, DynamicVectorClass<TechnoTypeClass *> const & defaults);
+	TypeList<TechnoTypeClass *> * ReadTechnoTypeList(TypeList<TechnoTypeClass *> * result,
+		char const * section, char const * key, TypeList<TechnoTypeClass *> const & defaults);
 
 	// (?) The colours a key names (the executable's TypeList<RGBClass>
 	// reader; ParticleTypeClass's ColorList, `defaults` by value):
@@ -232,8 +235,8 @@ public:
 	// Not modelled, as in ReadHouseTypeList: the freeing of the by-value
 	// `defaults`. The colour vectors' functions are in
 	// particle/particletypeclass.h, which callers include.
-	DynamicVectorClass<ColorStruct> * ReadColorList(DynamicVectorClass<ColorStruct> * result,
-		char const * section, char const * key, DynamicVectorClass<ColorStruct> const & defaults);
+	TypeList<ColorStruct> * ReadColorList(TypeList<ColorStruct> * result,
+		char const * section, char const * key, TypeList<ColorStruct> const & defaults);
 
 	// Replaces the entry (keeping its comments), creating the section when
 	// needed; an empty or null value only deletes the entry. False when a
@@ -373,8 +376,8 @@ public:
 	// TargetClass of the type, its kind in the top byte and its id in the
 	// low 24 bits; a target of kind 0 is passed over. Without a value, a
 	// copy of `defaults`. As ReadSoundList otherwise.
-	DynamicVectorClass<int> * ReadTargetList(DynamicVectorClass<int> * result, char const * section, char const * key,
-		DynamicVectorClass<int> const & defaults);
+	TypeList<int> * ReadTargetList(TypeList<int> * result, char const * section, char const * key,
+		TypeList<int> const & defaults);
 
 	// (?) The IDs of the techno types the list's packed targets name
 	// (TargetClass::As_TechnoType, unchecked), joined with ","; the list's
@@ -393,10 +396,10 @@ public:
 	// RADAR, TECH or PROC (any case) as -1 .. -6 and any other a building
 	// type's index (BuildingTypeClass::FindIndex; an unknown name is passed
 	// over), growth 10; without one, a copy of `defaults`. The list is made
-	// in `result`, which must be empty; answers `result`. Not modelled, as
-	// in ReadIntegerList: the TypeList's word at +0x18.
-	static DynamicVectorClass<int> * GetPrerequisites(DynamicVectorClass<int> * result, INIClass * ini,
-		char const * section, char const * key, DynamicVectorClass<int> const & defaults);
+	// in `result`, which must be empty; answers `result`. As in
+	// ReadIntegerList, the TypeList's word at +0x18 stays as `result` had it.
+	static TypeList<int> * GetPrerequisites(TypeList<int> * result, INIClass * ini,
+		char const * section, char const * key, TypeList<int> const & defaults);
 
 	// The country a key names (YRpp's name): the value (127 characters at
 	// most, empty by default) as a multiplayer slot name ("<Player @ A>"

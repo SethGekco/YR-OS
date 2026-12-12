@@ -396,7 +396,7 @@ void TestTechnoTypes()
 
 	// The no-init constructor on its own.
 	part->TurretAnimData = TurretControl{9, 9, 9, 9};
-	part->unknown_bool_CC8 = true;
+	part->BarrelAnimData.unknown_10 = true;
 	part->unknown_3C0 = 5;
 	std::strcpy(part->CameoFile, "CAMEO");
 	part->DamageParticleSystems.AddItem(Fake<ParticleSystemTypeClass>(0x4004));
@@ -404,7 +404,7 @@ void TestTechnoTypes()
 	Check("no-init: not in Array before", TechnoTypeClass::Array.FindItemIndex(part) < 0);
 	part->ConstructNoInit();
 	Check("no-init: recoil data and flags", part->TurretAnimData.Travel == 2 && part->TurretAnimData.HoldFrames == 1
-		&& part->BarrelAnimData.CompressFrames == 1 && !part->unknown_bool_CC8 && part->unknown_3C0 == 0
+		&& part->BarrelAnimData.CompressFrames == 1 && !part->BarrelAnimData.unknown_10 && part->unknown_3C0 == 0
 		&& part->CameoFile[0] == '\0' && part->CameoFile[1] == 'A');
 	Check("no-init: the particle system lists dropped", part->DamageParticleSystems.Count == 0
 		&& part->DamageParticleSystems.Items == nullptr && part->DamageParticleSystems.CapacityIncrement == 10);

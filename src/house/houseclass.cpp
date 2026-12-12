@@ -1558,7 +1558,7 @@ CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimi
 				int const prerequisite = prerequisites.Items[i];
 				// The rules pointer is read again after every count, as
 				// in the original.
-				DynamicVectorClass<int> RulesClass::* list = nullptr;
+				TypeList<int> RulesClass::* list = nullptr;
 				switch (prerequisite) {
 				case -1: list = &RulesClass::PrerequisitePower; break;
 				case -2: list = &RulesClass::PrerequisiteFactory; break;

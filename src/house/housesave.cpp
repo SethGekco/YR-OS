@@ -290,6 +290,7 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	image[0x240] = static_cast<unsigned char>(Visionary);
 	image[0x241] = MapIsClear ? 1 : 0;
 	image[0x242] = IsTiberiumShort ? 1 : 0;
+	image[0x243] = HasBeenSpied ? 1 : 0;
 	image[0x244] = HasBeenThieved ? 1 : 0;
 	image[0x245] = Repairing ? 1 : 0;
 	image[0x246] = IsBuiltSomething ? 1 : 0;
@@ -324,6 +325,7 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	Put32(image, 0x2D8, static_cast<unsigned>(PoweredUnitCenters));
 	Put32(image, 0x2DC, static_cast<unsigned>(CreditsSpent));
 	Put32(image, 0x2E0, static_cast<unsigned>(HarvestedCredits));
+	Put32(image, 0x2E4, static_cast<unsigned>(StolenBuildingsCredits));
 	Put32(image, 0x2E8, static_cast<unsigned>(OwnedUnits));
 	Put32(image, 0x2EC, static_cast<unsigned>(OwnedNavy));
 	Put32(image, 0x2F0, static_cast<unsigned>(OwnedBuildings));
@@ -333,6 +335,7 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	Put32(image, 0x30C, static_cast<unsigned>(Balance));
 	Put32(image, 0x310, static_cast<unsigned>(TotalStorage));
 	std::memcpy(image + 0x314, OwnedWeed.Tiberiums, sizeof OwnedWeed.Tiberiums);
+	Put32(image, 0x324, static_cast<unsigned>(unknown_324));
 	PutTracker(image, 0x328, BuiltAircraftTypes);
 	PutTracker(image, 0xB30, BuiltInfantryTypes);
 	PutTracker(image, 0x1338, BuiltUnitTypes);
@@ -370,6 +373,9 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	image[0x53D2] = static_cast<unsigned char>(VehicleType_53D2);
 	image[0x53D3] = static_cast<unsigned char>(ShipType_53D3);
 	image[0x53D4] = static_cast<unsigned char>(BuildingType_53D4);
+	image[0x53D5] = unknown_53D5;
+	image[0x53D6] = unknown_53D6;
+	image[0x53D7] = unknown_53D7;
 	image[0x53D8] = static_cast<unsigned char>(DefenseType_53D8);
 	Put32(image, 0x53DC, IdOf(OurFlagCarrier));
 	PutCell(image, 0x53E0, OurFlagCoords);
@@ -466,8 +472,10 @@ void HouseClass::Pack_Image(unsigned char * image) const
 	Put32(image, 0x1605C, static_cast<unsigned>(Team));
 	PutVector(image, 0x16064, WaypointPath);
 	Put32(image, 0x1607C, IdOf(unknown_1607C));
+	Put32(image, 0x16080, static_cast<unsigned>(unknown_16080));
 	std::memcpy(image + 0x16088, &unused_16088, 8);
 	std::memcpy(image + 0x16090, &unused_16090, 8);
+	Put32(image, 0x16098, static_cast<unsigned>(unknown_16098));
 	std::memcpy(image + 0x1609C, &PredictionEnemyArmor, 4);
 	std::memcpy(image + 0x160A0, &PredictionEnemyAir, 4);
 	std::memcpy(image + 0x160A4, &PredictionEnemyInfantry, 4);
@@ -532,6 +540,7 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	Visionary = static_cast<char>(image[0x240]);
 	MapIsClear = image[0x241] != 0;
 	IsTiberiumShort = image[0x242] != 0;
+	HasBeenSpied = image[0x243] != 0;
 	HasBeenThieved = image[0x244] != 0;
 	Repairing = image[0x245] != 0;
 	IsBuiltSomething = image[0x246] != 0;
@@ -565,6 +574,7 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	PoweredUnitCenters = static_cast<int>(Get32(image, 0x2D8));
 	CreditsSpent = static_cast<int>(Get32(image, 0x2DC));
 	HarvestedCredits = static_cast<int>(Get32(image, 0x2E0));
+	StolenBuildingsCredits = static_cast<int>(Get32(image, 0x2E4));
 	OwnedUnits = static_cast<int>(Get32(image, 0x2E8));
 	OwnedNavy = static_cast<int>(Get32(image, 0x2EC));
 	OwnedBuildings = static_cast<int>(Get32(image, 0x2F0));
@@ -574,6 +584,7 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	Balance = static_cast<int>(Get32(image, 0x30C));
 	TotalStorage = static_cast<int>(Get32(image, 0x310));
 	std::memcpy(OwnedWeed.Tiberiums, image + 0x314, sizeof OwnedWeed.Tiberiums);
+	unknown_324 = static_cast<int>(Get32(image, 0x324));
 	GetTracker(image, 0x328, BuiltAircraftTypes);
 	GetTracker(image, 0xB30, BuiltInfantryTypes);
 	GetTracker(image, 0x1338, BuiltUnitTypes);
@@ -611,6 +622,9 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	VehicleType_53D2 = static_cast<unsigned char>(image[0x53D2]);
 	ShipType_53D3 = static_cast<unsigned char>(image[0x53D3]);
 	BuildingType_53D4 = static_cast<unsigned char>(image[0x53D4]);
+	unknown_53D5 = image[0x53D5];
+	unknown_53D6 = image[0x53D6];
+	unknown_53D7 = image[0x53D7];
 	DefenseType_53D8 = static_cast<unsigned char>(image[0x53D8]);
 	OurFlagCarrier = FromId<AbstractClass>(Get32(image, 0x53DC));
 	OurFlagCoords = GetCell(image, 0x53E0);
@@ -704,8 +718,10 @@ void HouseClass::Unpack_Image(unsigned char const * image)
 	StartPoint = static_cast<int>(Get32(image, 0x16058));
 	Team = static_cast<int>(Get32(image, 0x1605C));
 	unknown_1607C = FromId<IConnectionPoint>(Get32(image, 0x1607C)); // the saved word, never swizzled
+	unknown_16080 = static_cast<int>(Get32(image, 0x16080));
 	std::memcpy(&unused_16088, image + 0x16088, 8);
 	std::memcpy(&unused_16090, image + 0x16090, 8);
+	unknown_16098 = static_cast<int>(Get32(image, 0x16098));
 	std::memcpy(&PredictionEnemyArmor, image + 0x1609C, 4);
 	std::memcpy(&PredictionEnemyAir, image + 0x160A0, 4);
 	std::memcpy(&PredictionEnemyInfantry, image + 0x160A4, 4);

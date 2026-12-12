@@ -721,9 +721,8 @@ bool RulesClass::Read_AudioVisual(CCINIClass * ini)
 	// 0x5253B0) the field is assigned from; with an empty value the field
 	// is assigned a copy of itself (0x5255F0). TreeFire is assigned with
 	// VectorClass's operator (0x525060) and the counts, OnFire with
-	// DynamicVectorClass's (0x524F20): the same. Not modelled: the
-	// TypeList's word at +0x18, copied from the uninitialized one of the
-	// copy.
+	// DynamicVectorClass's (0x524F20): the same. The TypeList's word at
+	// +0x18, copied from the copy's (never set), stays zero here.
 	auto const animList = [&](char const * key, DynamicVectorClass<AnimTypeClass *> & field) {
 		if (ini->ReadString(Section, key, "", name, sizeof(name)) == 0) {
 			field = DynamicVectorClass<AnimTypeClass *>(field);
@@ -742,11 +741,11 @@ bool RulesClass::Read_AudioVisual(CCINIClass * ini)
 	// A list of sounds: read by the INI's TypeList<int> reader
 	// (INIClass::ReadSoundList, 0x525430), the field's copy (0x477B60 and
 	// the counts) given as the default, then assigned from the answer
-	// (0x478720 and the counts). Not modelled: the TypeList's word at
-	// +0x18, copied from the answer, which 0x525430 leaves uninitialized.
-	auto const soundList = [&](char const * key, DynamicVectorClass<int> & field) {
-		DynamicVectorClass<int> const defaults(field);
-		DynamicVectorClass<int> list;
+	// (0x478720 and the counts). The TypeList's word at +0x18, copied from
+	// the answer, which 0x525430 leaves unset, stays zero here.
+	auto const soundList = [&](char const * key, TypeList<int> & field) {
+		TypeList<int> const defaults(field);
+		TypeList<int> list;
 		field = *ini->ReadSoundList(&list, Section, key, defaults);
 	};
 	// An extra light: read as a fraction (the default the field / 1000,

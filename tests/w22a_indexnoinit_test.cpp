@@ -49,11 +49,11 @@ void TestNoInit()
 	InfantryTypeClass & type = *new InfantryTypeClass();
 	type.CameoFile[0] = 'X';
 	type.AltCameoFile[0] = 'Y';
-	type.unknown_bool_CB4 = true;
+	type.TurretAnimData.unknown_10 = true;
 	type.VoiceComment.AddItem(7);
 	type.ConstructNoInit();
 	Check("no-init: TechnoTypeClass's", type.CameoFile[0] == '\0' && type.AltCameoFile[0] == '\0'
-		&& !type.unknown_bool_CB4);
+		&& !type.TurretAnimData.unknown_10);
 	Check("no-init: the lists kept", type.VoiceComment.Count == 1 && type.VoiceComment.Items[0] == 7);
 }
 

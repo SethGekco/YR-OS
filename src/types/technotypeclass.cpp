@@ -256,10 +256,8 @@ TechnoTypeClass::TechnoTypeClass(char const * id, int speedType)
 	DamageSelf = false;
 	Turret = false;
 	TurretRecoil = false;
-	TurretAnimData = TurretControl{2, 1, 1, 1};
-	unknown_bool_CB4 = false;
-	BarrelAnimData = TurretControl{2, 1, 1, 1};
-	unknown_bool_CC8 = false;
+	TurretAnimData = TurretControl{2, 1, 1, 1, false};
+	BarrelAnimData = TurretControl{2, 1, 1, 1, false};
 	Repairable = true;
 	Crewed = false;
 	Naval = false;
@@ -1159,10 +1157,8 @@ void TechnoTypeClass::ConstructNoInit()
 	// Load has just read: a loaded type has neither (kept quirk).
 	SavedLists::Drop(DamageParticleSystems); // +0x778
 	SavedLists::Drop(DestroyParticleSystems); // +0x794
-	TurretAnimData = TurretControl{2, 1, 1, 1}; // +0xCA4
-	unknown_bool_CB4 = false;                   // +0xCB4
-	BarrelAnimData = TurretControl{2, 1, 1, 1}; // +0xCB8
-	unknown_bool_CC8 = false;                   // +0xCC8
+	TurretAnimData = TurretControl{2, 1, 1, 1, false}; // +0xCA4
+	BarrelAnimData = TurretControl{2, 1, 1, 1, false}; // +0xCB8
 	// (Then the four vtable words.) Into Array (0xA8EB00) unless it is
 	// there: the search and DynamicVectorClass::AddItem inlined.
 	if (Array.FindItemIndex(this) < 0) {

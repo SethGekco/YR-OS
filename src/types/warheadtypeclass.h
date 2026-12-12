@@ -122,7 +122,7 @@ public:
 	double Verses[11] = {};    // +0xA0  damage multiplier per armor (YRpp Armor order)
 	double ProneDamage = 1.0;  // +0xF8
 	int DeformTreshold = 0;    // +0x100 YRpp's spelling
-	DynamicVectorClass<AnimTypeClass *> AnimList; // +0x104 YRpp TypeList (its DynamicVectorClass base, see technotypeclass.h): the explosions, weakest first (Count +0x114)
+	TypeList<AnimTypeClass *> AnimList; // +0x104 the explosions, weakest first (Count +0x114)
 	int InfDeath = 0;          // +0x120 YRpp InfDeath: how an infantry it kills dies
 	float CellSpread = 0.0f;   // +0x124 the radius of the blast, in cells
 	float CellInset = 0.0f;    // +0x128 YRpp's name: TechnoClass::TriggersCellInset takes it off CellSpread
@@ -175,11 +175,11 @@ public:
 	int ShakeXhi = 0;          // +0x180
 	int ShakeYlo = 0;          // +0x184
 	int ShakeYhi = 0;          // +0x188
-	// YRpp TypeLists (their DynamicVectorClass bases): the voxel debris
+	// The voxel debris
 	// thrown and the most of each; read by LoadFromINI, freed by the
 	// destructor.
-	DynamicVectorClass<VoxelAnimTypeClass *> DebrisTypes; // +0x18C (Count +0x19C)
-	DynamicVectorClass<int> DebrisMaximums; // +0x1A8 (Count +0x1B8)
+	TypeList<VoxelAnimTypeClass *> DebrisTypes; // +0x18C (Count +0x19C)
+	TypeList<int> DebrisMaximums; // +0x1A8 (Count +0x1B8)
 	int MaxDebris = 0;         // +0x1C4
 	int MinDebris = 0;         // +0x1C8
 };

@@ -435,9 +435,9 @@ void UnpackOccupyWeapon(unsigned char const * image, int at, WeaponStruct & weap
 	weapon.TurretLocked = image[at + 0x18] != 0;
 }
 
-// A list's vector words (its vtable stays zero; the TypeList's word after
-// the vector, +0x18, is not declared and stays zero too). Load makes the
-// list anew, so they are never read back.
+// A list's vector words (its vtable and the TypeList's word after the
+// vector, +0x18, stay zero). Load makes the list anew, so they are never
+// read back.
 template<class T>
 void PackListWords(unsigned char * image, int at, DynamicVectorClass<T> const & list)
 {

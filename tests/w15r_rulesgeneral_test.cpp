@@ -141,16 +141,16 @@ void TestPrerequisites()
 
 	CCINIClass ini;
 	ini.WriteString("W15R", "List", "POWER,factory,W15RGPOW,W15RNOSUCH,Barracks,RADAR,tech,PROC");
-	DynamicVectorClass<int> defaults;
+	TypeList<int> defaults;
 	defaults.AddItem(42);
-	DynamicVectorClass<int> result;
-	DynamicVectorClass<int> * const answer = INIClass::GetPrerequisites(&result, &ini, "W15R", "List", defaults);
+	TypeList<int> result;
+	TypeList<int> * const answer = INIClass::GetPrerequisites(&result, &ini, "W15R", "List", defaults);
 	// The generic names in any case, a building by its index, an unknown
 	// name passed over.
 	Check("prerequisites: read", answer == &result && result.Count == 7 && result.Items[0] == -1
 		&& result.Items[1] == -2 && result.Items[2] == index && result.Items[3] == -3 && result.Items[4] == -4
 		&& result.Items[5] == -5 && result.Items[6] == -6);
-	DynamicVectorClass<int> missing;
+	TypeList<int> missing;
 	INIClass::GetPrerequisites(&missing, &ini, "W15R", "Missing", defaults);
 	Check("prerequisites: the defaults without a value", missing.Count == 1 && missing.Items[0] == 42
 		&& missing.Items != defaults.Items);

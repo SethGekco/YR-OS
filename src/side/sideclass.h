@@ -65,6 +65,5 @@ public:
 	// {C53DD372-151E-11D2-8175-006008055BB5}; E_POINTER without `id`.
 	long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override;
 
-	DynamicVectorClass<int> HouseTypes; // +0x98  YRpp TypeList: indices of the side's house types
-	int unknown_B0 = 0;                 // +0xB0  the word after the TypeList's vector
+	TypeList<int> HouseTypes;           // +0x98  indices of the side's house types
 };

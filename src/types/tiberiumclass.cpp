@@ -592,8 +592,8 @@ bool TiberiumClass::LoadFromINI(INIClass * ini)
 	// (strtok over ",", AnimTypeClass::FindOrAllocate, the unknown ones
 	// passed over, an empty name ends it); without one, a copy of the list
 	// itself; either copy (0x5255F0) is assigned back (0x525060 and the
-	// counts). Not modelled: the TypeList's word at +0x18 (+0xDC), copied
-	// from the temporary's (unset).
+	// counts). The TypeList's word at +0x18 (+0xDC), copied from the
+	// temporary's (never set), stays zero here.
 	char name[0x80];
 	if (ini->ReadString(section, "Debris", "", name, sizeof(name)) != 0) { // 0x889F64
 		DynamicVectorClass<AnimTypeClass *> list(0, nullptr); // 0x525250

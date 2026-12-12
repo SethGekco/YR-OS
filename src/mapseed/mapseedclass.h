@@ -494,23 +494,21 @@ public:
 	PreviewClass * Preview = nullptr;      // +0x17C
 	int unknown_180 = 0;                   // +0x180
 	int unknown_184 = 0;                   // +0x184
-	// YRpp TypeList<int> (a DynamicVectorClass<int> and a dword more,
-	// 0x1C bytes each; the dword is not read by converted code).
-	DynamicVectorClass<int> RMGLevelLightSettings; // +0x188
-	DynamicVectorClass<int> TemperateAmbientLight; // +0x1A4
-	DynamicVectorClass<int> SnowAmbientLight;      // +0x1C0
-	DynamicVectorClass<int> TemperateAmbientRed;   // +0x1DC
-	DynamicVectorClass<int> TemperateAmbientGreen; // +0x1F8
-	DynamicVectorClass<int> TemperateAmbientBlue;  // +0x214
-	DynamicVectorClass<int> SnowAmbientRed;        // +0x230
-	DynamicVectorClass<int> SnowAmbientGreen;      // +0x24C
-	DynamicVectorClass<int> SnowAmbientBlue;       // +0x268
-	DynamicVectorClass<int> RMGVegetationMinimums; // +0x284
-	DynamicVectorClass<int> RMGVegetationMaximums; // +0x2A0
+	TypeList<int> RMGLevelLightSettings; // +0x188
+	TypeList<int> TemperateAmbientLight; // +0x1A4
+	TypeList<int> SnowAmbientLight;      // +0x1C0
+	TypeList<int> TemperateAmbientRed;   // +0x1DC
+	TypeList<int> TemperateAmbientGreen; // +0x1F8
+	TypeList<int> TemperateAmbientBlue;  // +0x214
+	TypeList<int> SnowAmbientRed;        // +0x230
+	TypeList<int> SnowAmbientGreen;      // +0x24C
+	TypeList<int> SnowAmbientBlue;       // +0x268
+	TypeList<int> RMGVegetationMinimums; // +0x284
+	TypeList<int> RMGVegetationMaximums; // +0x2A0
 	int RMGMinimumTiberium = 0;            // +0x2BC
 	int RMGMaximumTiberium = 0;            // +0x2C0
-	DynamicVectorClass<BuildingTypeClass const *> TemperateOrePatchLamps; // +0x2C4
-	DynamicVectorClass<BuildingTypeClass const *> SnowOrePatchLamps;      // +0x2E0
+	TypeList<BuildingTypeClass const *> TemperateOrePatchLamps; // +0x2C4
+	TypeList<BuildingTypeClass const *> SnowOrePatchLamps;      // +0x2E0
 	int MaxTrees = 0;                      // +0x2FC
 	bool unknown_bool_300 = false;         // +0x300
 	int unknown_304 = 0;                   // +0x304

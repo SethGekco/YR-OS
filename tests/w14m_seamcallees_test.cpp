@@ -179,13 +179,13 @@ void TestSoundList()
 	ini.WriteString("Audio", "Ticks", "tick,BANG,Nothing,hum,tick");
 	ini.WriteString("Audio", "Cut", "hum,,bang");
 	ini.WriteString("Audio", "Unknown", "Nothing");
-	DynamicVectorClass<int> defaults;
+	TypeList<int> defaults;
 	defaults.AddItem(7);
 	defaults.AddItem(8);
 	defaults.CapacityIncrement = 4;
 
 	{
-		DynamicVectorClass<int> list;
+		TypeList<int> list;
 		Check("sound list: answers the result", ini.ReadSoundList(&list, "Audio", "Ticks", defaults) == &list);
 		// Unknown names passed over; repeats kept; growth 10.
 		Check("sound list: the indices in order", Is(list, {2, 0, 1, 2}) && list.CapacityIncrement == 10
@@ -193,22 +193,22 @@ void TestSoundList()
 	}
 	{
 		// strtok runs the two commas together: "hum", then "bang".
-		DynamicVectorClass<int> list;
+		TypeList<int> list;
 		ini.ReadSoundList(&list, "Audio", "Cut", defaults);
 		Check("sound list: commas together are one", Is(list, {1, 0}));
 	}
 	{
-		DynamicVectorClass<int> list;
+		TypeList<int> list;
 		ini.ReadSoundList(&list, "Audio", "Unknown", defaults);
 		Check("sound list: no sound known, an empty list", Is(list, {}) && list.CapacityIncrement == 10
 			&& list.Capacity == 0 && list.Items == nullptr);
 	}
 	{
-		DynamicVectorClass<int> list;
+		TypeList<int> list;
 		ini.ReadSoundList(&list, "Audio", "Missing", defaults);
 		Check("sound list: without a value, a copy of the defaults", Is(list, {7, 8}) && list.CapacityIncrement == 4
 			&& list.Capacity == defaults.Capacity && list.Items != defaults.Items && list.IsAllocated);
-		DynamicVectorClass<int> other;
+		TypeList<int> other;
 		ini.ReadSoundList(&other, "Nowhere", "Ticks", defaults);
 		Check("sound list: a missing section the same", Is(other, {7, 8}));
 	}
@@ -223,7 +223,7 @@ void TestSoundList()
 		value += "Bump";
 		longIni.WriteString("Audio", "Long", value.c_str());
 		VocClass * const bum = new VocClass("Bum");
-		DynamicVectorClass<int> list;
+		TypeList<int> list;
 		longIni.ReadSoundList(&list, "Audio", "Long", defaults);
 		Check("sound list: 127 characters at most", list.Count == 32 && list.Items[30] == 1 && list.Items[31] == 3);
 		delete bum;

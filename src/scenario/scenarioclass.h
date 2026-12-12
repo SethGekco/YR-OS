@@ -889,11 +889,10 @@ public:
 	int PlayerSideIndex = 0;              // +0x34B8  YRpp's name: the player's side (0 Allied, 1 Soviet, 2 Yuri); picks sidebar layout and message colour
 	bool PickedUpAnyCrate = false;        // +0x34BE  YRpp's name: set by a crate whose overlay type has CrateTrigger
 	int CampaignIndex = 0;                // +0x34CC  YRpp's name: the campaign being played (SaveGame writes it)
-	// YRpp's names; TypeList<> there, a DynamicVectorClass and a word at
-	// +0x18 that is not declared here (the type classes' lists likewise).
-	DynamicVectorClass<TechnoTypeClass *> AllowableUnits; // +0x34D4
-	DynamicVectorClass<int> AllowableUnitMaximums;        // +0x34F0
-	DynamicVectorClass<int> DropshipUnitCounts;           // +0x350C
+	// YRpp's names.
+	TypeList<TechnoTypeClass *> AllowableUnits; // +0x34D4
+	TypeList<int> AllowableUnitMaximums;        // +0x34F0
+	TypeList<int> DropshipUnitCounts;           // +0x350C
 	// The campaign's carry-over of money (YRpp's names): the share of the
 	// last mission's money the next one starts with, and its cap (-1 for
 	// none).

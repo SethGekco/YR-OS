@@ -57,8 +57,12 @@ struct TurretControl
 	int CompressFrames;  // +0x04
 	int RecoverFrames;   // +0x08
 	int HoldFrames;      // +0x0C
+	// (?) A flag behind the counts: the constructors clear it, the barrel's
+	// copy of the turret's 0x14 bytes in LoadFromINI carries it, nothing
+	// converted reads it.
+	bool unknown_10;     // +0x10
 };
-static_assert(sizeof(TurretControl) == 0x10);
+static_assert(sizeof(TurretControl) == 0x14);
 
 // The rules of a unit, building, aircraft or infantry type: an
 // ObjectTypeClass (0x294 bytes) followed by the weapons, abilities and the
@@ -82,7 +86,8 @@ public:
 	// keep whatever the allocation held): WeaponCount, Bunkerable,
 	// ImmuneToPsionics, ImmuneToPsionicWeapons, Parasiteable, ImmuneToPoison,
 	// ConsideredAircraft, Organic, PaletteFile past its first byte and the
-	// word after each TypeList; they are zero here.
+	// word after each TypeList; they are zero here but for the last, which
+	// TypeList leaves unset as the executable does.
 	TechnoTypeClass(char const * id, int speedType);
 
 	// A cameo and an alternate cameo of the type's own (CameoAllocated,
@@ -300,9 +305,8 @@ public:
 	// horizontal components shifted by -10 Z.
 	void GetParticleSysOffset(CoordStruct * result) const;
 
-	// The fields start zeroed, as the loading path and the tests expect.
-	// TypeList<T> is declared as its DynamicVectorClass<T> base (0x18 bytes
-	// plus one more word, 0x1C in all).
+	// The fields start zeroed, as the loading path and the tests expect
+	// (but for each TypeList's last word, which its constructor leaves).
 	int WalkRate = 0;                            // +0x294
 	int IdleRate = 0;                            // +0x298
 	AbilitiesStruct VeteranAbilities{};          // +0x29C
@@ -318,8 +322,8 @@ public:
 	double DecelerationFactor = 0.0;             // +0x300
 	double AccelerationFactor = 0.0;             // +0x308
 	int CloakingSpeed = 0;                       // +0x310  frames per cloak stage
-	DynamicVectorClass<VoxelAnimTypeClass *> DebrisTypes; // +0x314  YRpp TypeList
-	DynamicVectorClass<int> DebrisMaximums;      // +0x330  YRpp TypeList
+	TypeList<VoxelAnimTypeClass *> DebrisTypes; // +0x314  YRpp TypeList
+	TypeList<int> DebrisMaximums;      // +0x330  YRpp TypeList
 	ClassID Locomotor{};                         // +0x34C  the locomotor class id; the constructor stores the Drive locomotor's (?)
 	double VoxelScaleX = 0.0;                    // +0x360
 	double VoxelScaleY = 0.0;                    // +0x368
@@ -343,21 +347,21 @@ public:
 	int LeptonMindControlOffset = 0;             // +0x3DC
 	int PixelSelectionBracketDelta = 0;          // +0x3E0
 	int PipWrap = 0;                             // +0x3E4  ammo pips per row; StartReloading counts reload units in it
-	DynamicVectorClass<BuildingTypeClass *> Dock; // +0x3E8  YRpp TypeList; the buildings the type docks at
+	TypeList<BuildingTypeClass *> Dock; // +0x3E8  YRpp TypeList; the buildings the type docks at
 	BuildingTypeClass * DeploysInto = nullptr;   // +0x404
 	UnitTypeClass * UndeploysInto = nullptr;     // +0x408  the vehicle a building unpacks into
 	UnitTypeClass * PowersUnit = nullptr;        // +0x40C
 	bool PoweredUnit = false;                    // +0x410
-	DynamicVectorClass<int> VoiceSelect;         // +0x414  YRpp TypeList
-	DynamicVectorClass<int> VoiceSelectEnslaved; // +0x430  YRpp TypeList
-	DynamicVectorClass<int> VoiceSelectDeactivated; // +0x44C  YRpp TypeList
-	DynamicVectorClass<int> VoiceMove;           // +0x468  YRpp TypeList
-	DynamicVectorClass<int> VoiceAttack;         // +0x484  YRpp TypeList
-	DynamicVectorClass<int> VoiceSpecialAttack;  // +0x4A0  YRpp TypeList
-	DynamicVectorClass<int> VoiceDie;            // +0x4BC  YRpp TypeList
-	DynamicVectorClass<int> VoiceFeedback;       // +0x4D8  YRpp TypeList
-	DynamicVectorClass<int> MoveSound;           // +0x4F4  YRpp TypeList
-	DynamicVectorClass<int> DieSound;            // +0x510  YRpp TypeList
+	TypeList<int> VoiceSelect;         // +0x414  YRpp TypeList
+	TypeList<int> VoiceSelectEnslaved; // +0x430  YRpp TypeList
+	TypeList<int> VoiceSelectDeactivated; // +0x44C  YRpp TypeList
+	TypeList<int> VoiceMove;           // +0x468  YRpp TypeList
+	TypeList<int> VoiceAttack;         // +0x484  YRpp TypeList
+	TypeList<int> VoiceSpecialAttack;  // +0x4A0  YRpp TypeList
+	TypeList<int> VoiceDie;            // +0x4BC  YRpp TypeList
+	TypeList<int> VoiceFeedback;       // +0x4D8  YRpp TypeList
+	TypeList<int> MoveSound;           // +0x4F4  YRpp TypeList
+	TypeList<int> DieSound;            // +0x510  YRpp TypeList
 	int AuxSound1 = 0;                           // +0x52C
 	int AuxSound2 = 0;                           // +0x530
 	int CreateSound = 0;                         // +0x534
@@ -396,7 +400,7 @@ public:
 	int GuardRange = 0;                          // +0x5B8
 	int MaxDebris = 0;                           // +0x5BC
 	int MinDebris = 0;                           // +0x5C0
-	DynamicVectorClass<AnimTypeClass *> DebrisAnims; // +0x5C4  YRpp TypeList
+	TypeList<AnimTypeClass *> DebrisAnims; // +0x5C4  YRpp TypeList
 	int Passengers = 0;                          // +0x5E0
 	bool OpenTopped = false;                     // +0x5E4
 	int Sight = 0;                               // +0x5E8
@@ -422,8 +426,8 @@ public:
 	int AirstrikeRechargeTime = 0;               // +0x62C
 	int EliteAirstrikeRechargeTime = 0;          // +0x630
 	int TechLevel = 0;                           // +0x634  0xFF from the constructor
-	DynamicVectorClass<int> Prerequisite;        // +0x638  YRpp TypeList; building type indices; HouseClass::AllPrerequisitesAvailable reads Items at +0x63C; the offset was corrected to +0x638
-	DynamicVectorClass<int> PrerequisiteOverride; // +0x654  YRpp TypeList
+	TypeList<int> Prerequisite;        // +0x638  YRpp TypeList; building type indices; HouseClass::AllPrerequisitesAvailable reads Items at +0x63C; the offset was corrected to +0x638
+	TypeList<int> PrerequisiteOverride; // +0x654  YRpp TypeList
 	int ThreatPosed = 0;                         // +0x670
 	int Points = 0;                              // +0x674
 	int Speed = 0;                               // +0x678
@@ -473,13 +477,13 @@ public:
 	int TurretOffset = 0;                        // +0x720
 	bool CanBeHidden = false;                    // +0x724
 	int Points2 = 0;                             // +0x728
-	DynamicVectorClass<AnimTypeClass *> Explosion; // +0x72C  YRpp TypeList
-	DynamicVectorClass<AnimTypeClass *> DestroyAnim; // +0x748  YRpp TypeList
+	TypeList<AnimTypeClass *> Explosion; // +0x72C  YRpp TypeList
+	TypeList<AnimTypeClass *> DestroyAnim; // +0x748  YRpp TypeList
 	ParticleSystemTypeClass * NaturalParticleSystem = nullptr; // +0x764
 	CoordStruct NaturalParticleSystemLocation{}; // +0x768
 	ParticleSystemTypeClass * RefinerySmokeParticleSystem = nullptr; // +0x774
-	DynamicVectorClass<ParticleSystemTypeClass *> DamageParticleSystems; // +0x778  YRpp TypeList
-	DynamicVectorClass<ParticleSystemTypeClass *> DestroyParticleSystems; // +0x794  YRpp TypeList
+	TypeList<ParticleSystemTypeClass *> DamageParticleSystems; // +0x778  YRpp TypeList
+	TypeList<ParticleSystemTypeClass *> DestroyParticleSystems; // +0x794  YRpp TypeList
 	CoordStruct DamageSmokeOffset{};             // +0x7B0
 	bool DamSmkOffScrnRel = false;               // +0x7BC  the offset is screen-relative (rotated with the view)
 	CoordStruct DestroySmokeOffset{};            // +0x7C0
@@ -524,9 +528,7 @@ public:
 	bool Turret = false;                         // +0xCA1
 	bool TurretRecoil = false;                   // +0xCA2
 	TurretControl TurretAnimData{};              // +0xCA4
-	bool unknown_bool_CB4 = false;               // +0xCB4
 	TurretControl BarrelAnimData{};              // +0xCB8
-	bool unknown_bool_CC8 = false;               // +0xCC8
 	bool Repairable = false;                     // +0xCCC
 	bool Crewed = false;                         // +0xCCD
 	bool Naval = false;                          // +0xCCE

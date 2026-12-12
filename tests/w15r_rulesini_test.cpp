@@ -209,13 +209,13 @@ void TestReaders()
 		&& ini.ReadHousesList("W15R", "Missing", 3) == 3);
 
 	ini.WriteString("W15R", "Numbers", "7,-2,x9");
-	DynamicVectorClass<int> defaults;
+	TypeList<int> defaults;
 	defaults.AddItem(11);
-	DynamicVectorClass<int> numbers;
+	TypeList<int> numbers;
 	ini.ReadIntegerList(&numbers, "W15R", "Numbers", defaults);
 	Check("integer list", numbers.Count == 3 && numbers.Items[0] == 7 && numbers.Items[1] == -2
 		&& numbers.Items[2] == 0);
-	DynamicVectorClass<int> kept;
+	TypeList<int> kept;
 	ini.ReadIntegerList(&kept, "W15R", "Missing", defaults);
 	Check("integer list: the defaults", kept.Count == 1 && kept.Items[0] == 11);
 
@@ -287,9 +287,9 @@ void TestSides()
 	Check("sides again", rules.Read_Sides(&again) && SideClass::Array.Count == sides + 2
 		&& americans->SideIndex == sides);
 	// The house type list reader without a value: the defaults.
-	DynamicVectorClass<int> defaults;
+	TypeList<int> defaults;
 	defaults.AddItem(4);
-	DynamicVectorClass<int> list;
+	TypeList<int> list;
 	ini.ReadHouseTypeList(&list, "Sides", "Missing", defaults);
 	Check("house type list: the defaults", list.Count == 1 && list.Items[0] == 4);
 }

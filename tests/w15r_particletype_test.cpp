@@ -173,31 +173,31 @@ void TestVectors()
 void TestReadColorList()
 {
 	CCINIClass ini;
-	DynamicVectorClass<ColorStruct> defaults(0, nullptr);
+	TypeList<ColorStruct> defaults;
 	defaults.AddItem(ColorStruct{1, 2, 3});
 
 	ini.WriteString("P", "Colors", "(255,128,0),(10,20,30)");
-	DynamicVectorClass<ColorStruct> colors;
+	TypeList<ColorStruct> colors;
 	ini.ReadColorList(&colors, "P", "Colors", defaults);
 	Check("colours: two", colors.Count == 2 && Is(colors.Items[0], 255, 128, 0) && Is(colors.Items[1], 10, 20, 30)
 		&& colors.CapacityIncrement == 10 && colors.Capacity == 10);
 
 	ini.WriteString("P", "Colors", "(300,2,3),(4,5");
-	DynamicVectorClass<ColorStruct> partial;
+	TypeList<ColorStruct> partial;
 	ini.ReadColorList(&partial, "P", "Colors", defaults);
 	Check("colours: low bytes, an unfinished colour dropped", partial.Count == 1 && Is(partial.Items[0], 44, 2, 3));
 
 	ini.WriteString("P", "Colors", "(1,,3)");
-	DynamicVectorClass<ColorStruct> skipped;
+	TypeList<ColorStruct> skipped;
 	ini.ReadColorList(&skipped, "P", "Colors", defaults);
 	Check("colours: strtok skips the empty piece, two pieces make none", skipped.Count == 0);
 
 	ini.WriteString("P", "Colors", "(7,8,9");
-	DynamicVectorClass<ColorStruct> cut;
+	TypeList<ColorStruct> cut;
 	ini.ReadColorList(&cut, "P", "Colors", defaults);
 	Check("colours: the third's last character is cut whatever it is", cut.Count == 1 && Is(cut.Items[0], 7, 8, 0));
 
-	DynamicVectorClass<ColorStruct> fallback;
+	TypeList<ColorStruct> fallback;
 	ini.ReadColorList(&fallback, "P", "None", defaults);
 	Check("colours: a copy of the defaults", fallback.Count == 1 && Is(fallback.Items[0], 1, 2, 3)
 		&& fallback.Items != defaults.Items && fallback.Capacity == defaults.Capacity);

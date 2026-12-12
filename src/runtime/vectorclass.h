@@ -125,6 +125,33 @@ public:
 	int CapacityIncrement; // +0x14
 };
 
+// TypeList<T> (YRpp's name; the executable's RTTI names the template): the
+// lists the type classes, the rules, the scenario and the sides keep, a
+// DynamicVectorClass with one dword more, 0x1C bytes. Its vtable is its
+// own: the deleting destructor (0x477990 for int) is TypeList's, every
+// other slot the base's. Its constructors (0x67A4F0 for int: the base's
+// fields, then the vtable) leave the dword as the allocation had it; it is
+// zero here, as every word the executable leaves unset is (SideClass's
+// saved image holds it; nothing converted reads it otherwise). The
+// executable's lists of type pointers hold `T const *` (TypeList<
+// AnimTypeClass const *>); src's hold `T *`.
+template<class T>
+class TypeList : public DynamicVectorClass<T>
+{
+public:
+	// The base's assignment, the word kept: the list readers copy their
+	// list into the answer so (VectorClass's assignment, then Count and
+	// CapacityIncrement). One TypeList assigned to another copies the word
+	// too (the language's assignment, as the executable's).
+	TypeList & operator=(DynamicVectorClass<T> const & other)
+	{
+		DynamicVectorClass<T>::operator=(other);
+		return *this;
+	}
+
+	int unknown_18 = 0; // +0x18
+};
+
 // Counts by index with their sum (YRpp ArrayClasses.h, CounterClass), 0x14
 // bytes; HouseClass keeps twelve, indexed by a type's ArrayIndex. The vtable
 // (0x7E5C54, 7 slots) has VectorClass<int>'s entries but for the destructor

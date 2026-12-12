@@ -1316,7 +1316,7 @@ void TestCanBuild()
 	struct Generic
 	{
 		int Code;
-		DynamicVectorClass<int> RulesClass::* List;
+		TypeList<int> RulesClass::* List;
 	};
 	Generic const generics[] = {
 		{-2, &RulesClass::PrerequisiteFactory},

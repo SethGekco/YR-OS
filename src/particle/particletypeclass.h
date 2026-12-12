@@ -177,7 +177,7 @@ public:
 	// YRpp says TypeList<RGBClass*>; the executable's vector (vtable
 	// 0x7F022C) holds three-byte colours, and the ParticleClass
 	// constructor reads the first one's bytes straight from Items.
-	DynamicVectorClass<ColorStruct> ColorList; // +0x2B8  (Items +0x2BC, Count +0x2C8)
+	TypeList<ColorStruct> ColorList; // +0x2B8  (Items +0x2BC, Count +0x2C8)
 	ColorStruct StartColor1{};             // +0x2D4
 	ColorStruct StartColor2{};             // +0x2D7
 	int MaxDC = 0;                         // +0x2DC

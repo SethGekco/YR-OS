@@ -57,10 +57,10 @@ char const * const General = "General";
 // (INIClass::ReadIntegerList 0x475D70 over a copy, 0x4779E0) and assigned
 // back (0x478720 and the counts; the TypeList's extra dword is copied too
 // in the original).
-void ReadList(CCINIClass * ini, char const * key, DynamicVectorClass<int> & field)
+void ReadList(CCINIClass * ini, char const * key, TypeList<int> & field)
 {
-	DynamicVectorClass<int> const defaults(field);
-	DynamicVectorClass<int> list;
+	TypeList<int> const defaults(field);
+	TypeList<int> list;
 	field = *ini->ReadIntegerList(&list, General, key, defaults);
 }
 

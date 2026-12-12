@@ -349,6 +349,7 @@ public:
 	char Visionary = 0;                  // +0x240  YRpp's name ("exe says so"); TActionClass 0x6E0FE0 sets it
 	bool MapIsClear = false;             // +0x241
 	bool IsTiberiumShort = false;        // +0x242  YRpp's name: a computer house's ore harvesters keep to guard (UnitClass::Mission_Guard)
+	bool HasBeenSpied = false;           // +0x243  YRpp's name; the constructor clears it, nothing converted reads it
 	bool HasBeenThieved = false;         // +0x244  a thief entered something of this house
 	bool Repairing = false;              // +0x245  YRpp's name; Update clears it once RepairTimer has run out
 	bool IsBuiltSomething = false;       // +0x246  YRpp's name: RegisterJustBuilt sets it
@@ -383,6 +384,7 @@ public:
 	int PoweredUnitCenters = 0;          // +0x2D8
 	int CreditsSpent = 0;                // +0x2DC  everything TakeMoney took
 	int HarvestedCredits = 0;            // +0x2E0  YRpp's name: sent in the statistics packet (HRV?)
+	int StolenBuildingsCredits = 0;      // +0x2E4  YRpp's name; the constructor clears it, nothing converted reads it
 	int OwnedUnits = 0;                  // +0x2E8
 	int OwnedNavy = 0;                   // +0x2EC  the naval part of OwnedUnits
 	int OwnedBuildings = 0;              // +0x2F0  buildings the house has on the map
@@ -392,6 +394,7 @@ public:
 	int Balance = 0;                     // +0x30C  credits
 	int TotalStorage = 0;                // +0x310  the ore capacity of all buildings
 	StorageClass OwnedWeed{};            // +0x314
+	int unknown_324 = 0;                 // +0x324  the constructor leaves it; nothing converted reads it
 	// What the house ever had of each type, per kind, for the score screen
 	// (YRpp's names; 0x808 bytes each).
 	UnitTrackerClass BuiltAircraftTypes; // +0x328
@@ -437,6 +440,10 @@ public:
 	unsigned char VehicleType_53D2 = 0;   // +0x53D2
 	unsigned char ShipType_53D3 = 0;      // +0x53D3
 	unsigned char BuildingType_53D4 = 0;  // +0x53D4
+	// The constructor clears each; nothing converted reads them.
+	unsigned char unknown_53D5 = 0;       // +0x53D5
+	unsigned char unknown_53D6 = 0;       // +0x53D6
+	unsigned char unknown_53D7 = 0;       // +0x53D7
 	unsigned char DefenseType_53D8 = 0;   // +0x53D8
 	// The flag of capture-the-flag (YRpp: OurFlagCarrier, a UnitClass *):
 	// the unit carrying it or, once dropped (DroppedFlag), the cell it
@@ -567,10 +574,12 @@ public:
 	// makes (ConnectionPointClass, 0x4A0870) and adds to WaypointPath; the
 	// destructor clears it.
 	IConnectionPoint * unknown_1607C = nullptr; // +0x1607C
+	int unknown_16080 = 0;               // +0x16080  the constructor clears it; nothing converted reads it
 	// YRpp's names (unused_16088, unused_16090): two doubles the
 	// constructor sets to 1.0 and nothing converted reads (wave 19a).
 	double unused_16088 = 1.0;           // +0x16088
 	double unused_16090 = 1.0;           // +0x16090
+	int unknown_16098 = 0;               // +0x16098  the constructor leaves it; nothing converted reads it
 	// YRpp's names: the shares of vehicles, aircraft and infantry the AI
 	// expects of its enemy's forces (UpdateEnemyPrediction writes them,
 	// 0x506EF0 reads them). The constructor sets each to 0.33f (YRpp:

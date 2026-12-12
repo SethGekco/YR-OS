@@ -298,20 +298,20 @@ void TestTechnoTypes()
 
 	// The techno type list: TechnoTypeClass::Array's first type of each
 	// name (any case), unknown names passed over, an empty piece ends it.
-	DynamicVectorClass<TechnoTypeClass *> defaults(0, nullptr); // 0x478790
+	TypeList<TechnoTypeClass *> defaults; // 0x478790
 	defaults.AddItem(plane);
 	ini.WriteString("S", "List", "w15rbld,W15RNONE,W15RTWIN,W15RAIR");
-	DynamicVectorClass<TechnoTypeClass *> list;
+	TypeList<TechnoTypeClass *> list;
 	ini.ReadTechnoTypeList(&list, "S", "List", defaults);
 	Check("techno list: three found in order", list.Count == 3 && list.Items[0] == depot
 		&& list.Items[1] == twinInfantry && list.Items[2] == plane);
 	Check("techno list: growth 10", list.CapacityIncrement == 10 && list.Capacity == 10);
-	DynamicVectorClass<TechnoTypeClass *> fallback;
+	TypeList<TechnoTypeClass *> fallback;
 	ini.ReadTechnoTypeList(&fallback, "S", "NoList", defaults);
 	Check("techno list: a copy of the defaults", fallback.Count == 1 && fallback.Items[0] == plane
 		&& fallback.Items != defaults.Items && fallback.IsAllocated);
 	ini.WriteString("S", "List", ",W15RINF");
-	DynamicVectorClass<TechnoTypeClass *> leading;
+	TypeList<TechnoTypeClass *> leading;
 	ini.ReadTechnoTypeList(&leading, "S", "List", defaults);
 	Check("techno list: strtok skips a leading comma", leading.Count == 1 && leading.Items[0] == soldier);
 

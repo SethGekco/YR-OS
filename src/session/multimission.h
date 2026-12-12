@@ -120,6 +120,6 @@ public:
 	// disc. MERGE: rename (CDs, Allows_CD, First_CD) once no other pass
 	// edits the users (wave 20a; the free-descriptions code 0x69A1F0 is
 	// being converted at the same time).
-	DynamicVectorClass<int> Players;    // +0x188  (vtable 0x7F12D4; VectorClass<DiskID>'s 0x7F1274 while built)
+	TypeList<int> Players;    // +0x188  (vtable 0x7F12D4; VectorClass<DiskID>'s 0x7F1274 while built)
 	DynamicVectorClass<Wstring> Modes;  // +0x1A4  (?) the game modes it is played in (vtable 0x7F12B4; VectorClass<Wstring>'s 0x7F1294 while built)
 };

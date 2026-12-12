@@ -359,8 +359,8 @@ bool WarheadTypeClass::LoadFromINI(INIClass * ini)
 	// (strtok over ",", AnimTypeClass::FindOrAllocate, the unknown ones
 	// passed over, an empty name ends it) copied in (0x5255F0); without
 	// one, a copy of the list itself assigned back (0x5255F0, then
-	// VectorClass's assignment 0x525060 and the counts). Not modelled: the
-	// TypeList's word at +0x18, copied from the temporary's (unset).
+	// VectorClass's assignment 0x525060 and the counts). The TypeList's
+	// word at +0x18, copied from the temporary's (never set), stays zero.
 	if (ini->ReadString(section, "AnimList", "", name, sizeof(name)) != 0) {
 		DynamicVectorClass<AnimTypeClass *> list(0, nullptr); // 0x525250
 		for (char * token = std::strtok(name, ","); token != nullptr && *token != '\0';
@@ -434,9 +434,9 @@ bool WarheadTypeClass::LoadFromINI(INIClass * ini)
 	// copy of the field as its default (made in line, the empty 0x524EC0
 	// for the TypeList's word), assigned back.
 	{
-		DynamicVectorClass<int> defaults(DebrisMaximums);
+		TypeList<int> defaults(DebrisMaximums);
 		TypeListIntCopyTail(defaults); // 0x524EC0
-		DynamicVectorClass<int> list;
+		TypeList<int> list;
 		DebrisMaximums = *ini->ReadIntegerList(&list, section, "DebrisMaximums", defaults);
 	}
 

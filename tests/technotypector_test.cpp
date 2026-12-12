@@ -184,9 +184,9 @@ int main()
 	    && !type.Invisible && !type.RadarVisible && !type.HasPrimary && !type.Sensors && !type.Nominal
 	    && !type.DontScore && !type.DamageSelf && !type.Turret && !type.TurretRecoil);
 	Check("turret anim data", type.TurretAnimData.Travel == 2 && type.TurretAnimData.CompressFrames == 1
-	    && type.TurretAnimData.RecoverFrames == 1 && type.TurretAnimData.HoldFrames == 1 && !type.unknown_bool_CB4);
+	    && type.TurretAnimData.RecoverFrames == 1 && type.TurretAnimData.HoldFrames == 1 && !type.TurretAnimData.unknown_10);
 	Check("barrel anim data", type.BarrelAnimData.Travel == 2 && type.BarrelAnimData.CompressFrames == 1
-	    && type.BarrelAnimData.RecoverFrames == 1 && type.BarrelAnimData.HoldFrames == 1 && !type.unknown_bool_CC8);
+	    && type.BarrelAnimData.RecoverFrames == 1 && type.BarrelAnimData.HoldFrames == 1 && !type.BarrelAnimData.unknown_10);
 	Check("flag block two", type.Repairable && !type.Crewed && !type.Naval && !type.Remapable && !type.Cloakable
 	    && !type.GapGenerator && type.GapRadiusInCells == 0 && type.SuperGapRadiusInCells == 0 && !type.Teleporter
 	    && !type.IsGattling);

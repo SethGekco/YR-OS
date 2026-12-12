@@ -172,9 +172,9 @@ public:
 	// The types whose objects this country builds as veterans (each a
 	// TypeList, 0x1C bytes; the constructors of UnitClass and
 	// AircraftClass's Init walk theirs).
-	DynamicVectorClass<InfantryTypeClass *> VeteranInfantry; // +0x14C
-	DynamicVectorClass<UnitTypeClass *> VeteranUnits;        // +0x168  (Items at +0x16C, Count at +0x178)
-	DynamicVectorClass<AircraftTypeClass *> VeteranAircraft; // +0x184  (Items at +0x188, Count at +0x194)
+	TypeList<InfantryTypeClass *> VeteranInfantry; // +0x14C
+	TypeList<UnitTypeClass *> VeteranUnits;        // +0x168  (Items at +0x16C, Count at +0x178)
+	TypeList<AircraftTypeClass *> VeteranAircraft; // +0x184  (Items at +0x188, Count at +0x194)
 	char Suffix[4] = {};            // +0x1A0  YRpp's name; the constructor clears the first byte
 	char Prefix = 0;                // +0x1A4  YRpp's name; 'A' from the constructor
 	bool Multiplay = false;         // +0x1A5  YRpp's name

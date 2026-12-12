@@ -10,8 +10,8 @@
 #include <cstring>
 
 // gamemd 0x475D70 INIClass::ReadIntegerList(char const *, char const *, TypeList<int>) (?)
-DynamicVectorClass<int> * INIClass::ReadIntegerList(DynamicVectorClass<int> * result, char const * section,
-	char const * key, DynamicVectorClass<int> const & defaults)
+TypeList<int> * INIClass::ReadIntegerList(TypeList<int> * result, char const * section,
+	char const * key, TypeList<int> const & defaults)
 {
 	char buffer[512];
 	if (ReadString(section, key, "", buffer, sizeof buffer) == 0) { // 0x889F64; 0x528A10
@@ -181,8 +181,8 @@ unsigned int INIClass::ReadHousesList(char const * section, char const * key, un
 }
 
 // gamemd 0x4767C0 INIClass::ReadHouseTypeList(char const *, char const *, TypeList<int>) (?)
-DynamicVectorClass<int> * INIClass::ReadHouseTypeList(DynamicVectorClass<int> * result, char const * section,
-	char const * key, DynamicVectorClass<int> const & defaults)
+TypeList<int> * INIClass::ReadHouseTypeList(TypeList<int> * result, char const * section,
+	char const * key, TypeList<int> const & defaults)
 {
 	char buffer[128];
 	if (ReadString(section, key, "", buffer, sizeof buffer) == 0) { // 0x889F64; 0x528A10
@@ -275,8 +275,8 @@ int INIClass::ReadPercent256(char const * section, char const * key, int default
 #include "platform/stricmp.h"
 
 // gamemd 0x4770E0 INIClass::GetPrerequisites(TypeList<int>*, INIClass*, const char*, const char*, TypeList<int>)
-DynamicVectorClass<int> * INIClass::GetPrerequisites(DynamicVectorClass<int> * result, INIClass * ini,
-	char const * section, char const * key, DynamicVectorClass<int> const & defaults)
+TypeList<int> * INIClass::GetPrerequisites(TypeList<int> * result, INIClass * ini,
+	char const * section, char const * key, TypeList<int> const & defaults)
 {
 	char buffer[0x80];
 	if (ini->ReadString(section, key, "", buffer, sizeof buffer) == 0) { // 0x889F64; 0x528A10
@@ -332,8 +332,8 @@ DynamicVectorClass<int> * INIClass::GetPrerequisites(DynamicVectorClass<int> * r
 #include "types/technotypeclass.h"
 
 // gamemd 0x4764F0 INIClass::ReadTechnoTypeList(TypeList<TechnoTypeClass*>*, const char*, const char*, TypeList<TechnoTypeClass*>) (?)
-DynamicVectorClass<TechnoTypeClass *> * INIClass::ReadTechnoTypeList(DynamicVectorClass<TechnoTypeClass *> * result,
-	char const * section, char const * key, DynamicVectorClass<TechnoTypeClass *> const & defaults)
+TypeList<TechnoTypeClass *> * INIClass::ReadTechnoTypeList(TypeList<TechnoTypeClass *> * result,
+	char const * section, char const * key, TypeList<TechnoTypeClass *> const & defaults)
 {
 	char buffer[0x200];
 	if (ReadString(section, key, "", buffer, sizeof buffer) == 0) { // 0x889F64; 0x528A10
@@ -365,8 +365,8 @@ DynamicVectorClass<TechnoTypeClass *> * INIClass::ReadTechnoTypeList(DynamicVect
 #include "particle/particletypeclass.h" // the colour vectors' specializations
 
 // gamemd 0x476B20 INIClass::ReadColorList(TypeList<RGBClass>*, const char*, const char*, TypeList<RGBClass>) (?)
-DynamicVectorClass<ColorStruct> * INIClass::ReadColorList(DynamicVectorClass<ColorStruct> * result,
-	char const * section, char const * key, DynamicVectorClass<ColorStruct> const & defaults)
+TypeList<ColorStruct> * INIClass::ReadColorList(TypeList<ColorStruct> * result,
+	char const * section, char const * key, TypeList<ColorStruct> const & defaults)
 {
 	char buffer[0x200];
 	if (ReadString(section, key, "", buffer, sizeof buffer) == 0) { // 0x889F64; 0x528A10

@@ -1088,13 +1088,13 @@ bool ScenarioClass::Read_Basic(CCINIClass & ini)
 	{
 		// The lists with a copy of themselves as default (0x4764F0,
 		// 0x475D70), assigned back.
-		DynamicVectorClass<TechnoTypeClass *> const defaults(AllowableUnits);
-		DynamicVectorClass<TechnoTypeClass *> list;
+		TypeList<TechnoTypeClass *> const defaults(AllowableUnits);
+		TypeList<TechnoTypeClass *> list;
 		AllowableUnits = *ini.ReadTechnoTypeList(&list, "Basic", "AllowableUnits", defaults); // +0x34D4
 	}
 	{
-		DynamicVectorClass<int> const defaults(AllowableUnitMaximums);
-		DynamicVectorClass<int> list;
+		TypeList<int> const defaults(AllowableUnitMaximums);
+		TypeList<int> list;
 		AllowableUnitMaximums = *ini.ReadIntegerList(&list, "Basic", "AllowableUnitMaximums", defaults); // +0x34F0
 	}
 	TiberiumGrowthEnabled = ini.ReadBool("Basic", "TiberiumGrowthEnabled", TiberiumGrowthEnabled); // +0x34A6

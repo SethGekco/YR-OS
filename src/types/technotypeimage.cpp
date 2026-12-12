@@ -53,6 +53,7 @@ void PackTurret(unsigned char * image, int at, TurretControl const & data)
 	Put32(image, at + 0x4, static_cast<unsigned>(data.CompressFrames));
 	Put32(image, at + 0x8, static_cast<unsigned>(data.RecoverFrames));
 	Put32(image, at + 0xC, static_cast<unsigned>(data.HoldFrames));
+	image[at + 0x10] = data.unknown_10 ? 1 : 0;
 }
 
 void UnpackTurret(unsigned char const * image, int at, TurretControl & data)
@@ -61,6 +62,7 @@ void UnpackTurret(unsigned char const * image, int at, TurretControl & data)
 	data.CompressFrames = static_cast<int>(Get32(image, at + 0x4));
 	data.RecoverFrames = static_cast<int>(Get32(image, at + 0x8));
 	data.HoldFrames = static_cast<int>(Get32(image, at + 0xC));
+	data.unknown_10 = image[at + 0x10] != 0;
 }
 
 void PackAbilities(unsigned char * image, int at, AbilitiesStruct const & abilities)
@@ -281,9 +283,7 @@ void TechnoTypeClass::Pack_Image(unsigned char * image) const
 	image[0xCA1] = Turret ? 1 : 0;
 	image[0xCA2] = TurretRecoil ? 1 : 0;
 	PackTurret(image, 0xCA4, TurretAnimData);
-	image[0xCB4] = unknown_bool_CB4 ? 1 : 0;
 	PackTurret(image, 0xCB8, BarrelAnimData);
-	image[0xCC8] = unknown_bool_CC8 ? 1 : 0;
 	image[0xCCC] = Repairable ? 1 : 0;
 	image[0xCCD] = Crewed ? 1 : 0;
 	image[0xCCE] = Naval ? 1 : 0;
@@ -586,9 +586,7 @@ void TechnoTypeClass::Unpack_Image(unsigned char const * image)
 	Turret = image[0xCA1] != 0;
 	TurretRecoil = image[0xCA2] != 0;
 	UnpackTurret(image, 0xCA4, TurretAnimData);
-	unknown_bool_CB4 = image[0xCB4] != 0;
 	UnpackTurret(image, 0xCB8, BarrelAnimData);
-	unknown_bool_CC8 = image[0xCC8] != 0;
 	Repairable = image[0xCCC] != 0;
 	Crewed = image[0xCCD] != 0;
 	Naval = image[0xCCE] != 0;
