@@ -9,7 +9,7 @@
 #include "map/mapclass.h"
 #include "trigger/waypointname.h"
 
-CellStruct UndefinedWaypointCell = {0, 0};
+CellStruct UndefinedWaypointCell = {0, 0}; // 0xB05458
 
 // gamemd 0x68BCC0 ScenarioClass::GetWaypointCoords(CellStruct * dest, int index) const
 void ScenarioClass::GetWaypointCoords(CellStruct * dest, int index) const

@@ -176,7 +176,7 @@ void TriggerClass::Destroy()
 
 // gamemd 0x4E65E0 TriggerClass::Array initializer (?)
 // gamemd 0x4E6620 TriggerClass::Array exit routine (?)
-DynamicVectorClass<TriggerClass *> TriggerClass::Array;
+DynamicVectorClass<TriggerClass *> TriggerClass::Array; // 0xA8EAE8
 
 // gamemd 0x725FA0 TriggerClass::TriggerClass(TriggerTypeClass*)
 TriggerClass::TriggerClass(TriggerTypeClass * type)

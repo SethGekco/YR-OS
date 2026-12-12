@@ -203,7 +203,7 @@ bool StringTable::GetIsLoaded()
 	return IsLoaded;
 }
 
-CSFLanguage const StringTable::Languages[11] = {
+CSFLanguage const StringTable::Languages[11] = { // 0x845678
 	{0, "US", "us", "e"},
 	{1, "UK", "uk", "e"},
 	{2, "German", "ge", "g"},

@@ -7,7 +7,7 @@
 namespace {
 
 // "<none>" (0x817474).
-char const NoneText[] = "<none>";
+char const NoneText[] = "<none>"; // 0x817474
 
 } // namespace
 

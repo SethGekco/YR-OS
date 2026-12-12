@@ -309,7 +309,7 @@ bool TechnoClass::IsDeactivated() const
 
 #include "capture/capturemanagerclass.h"
 
-TechnoClass * TechnoClass::SidebarTabObjects[2] = {nullptr, nullptr};
+TechnoClass * TechnoClass::SidebarTabObjects[2] = {nullptr, nullptr}; // 0xB0FE5C
 
 // gamemd 0x7342A0 TechnoClass::GetStructureTabObject() (?)
 TechnoClass * TechnoClass::GetStructureTabObject()

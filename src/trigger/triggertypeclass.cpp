@@ -373,7 +373,7 @@ namespace {
 
 // The table at 0x8449F8: 0x844A20, 0x844A10, 0x844A04. "Semi-persistant"
 // is spelled so in the executable.
-char const * const PersistenceNames[3] = {"Volatile", "Semi-persistant", "Persistent"};
+char const * const PersistenceNames[3] = {"Volatile", "Semi-persistant", "Persistent"}; // 0x8449F8
 
 } // namespace
 

@@ -149,7 +149,7 @@ void TaskForceEntryStruct::FromString(char const * text)
 namespace {
 
 // The executable's buffer of ToString (0x8A37A0).
-char EntryText[0x80];
+char EntryText[0x80]; // 0x8A37A0
 
 } // namespace
 

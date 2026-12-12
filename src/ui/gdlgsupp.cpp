@@ -358,9 +358,9 @@ char const SwatchText[] = "ab";
 
 } // namespace
 
-GDlgSupp::Choice GDlgSupp::StartChoices[9];
-GDlgSupp::Choice GDlgSupp::TeamChoices[5];
-GDlgSupp::Choice GDlgSupp::ColorChoices[9];
+GDlgSupp::Choice GDlgSupp::StartChoices[9]; // 0x8B3F30
+GDlgSupp::Choice GDlgSupp::TeamChoices[5]; // 0x8B3FC0
+GDlgSupp::Choice GDlgSupp::ColorChoices[9]; // 0x8B4038
 
 // gamemd 0x4E38A0 GDlgSupp::SideName(int) (?)
 WideChar const * GDlgSupp::SideName(int side)

@@ -13,7 +13,7 @@
 #include <cstring>
 #include <new>
 
-int AudioController::SystemStarted = 0;
+int AudioController::SystemStarted = 0; // 0x87E2A0
 
 AudioListNode AudioEventClassTag::List; // 0x87E250
 AudioListNode AudioEventTag::List;      // 0x87E180

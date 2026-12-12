@@ -24,7 +24,7 @@
 // a growth step of 10.
 // gamemd 0x4C5210 EMPulseClass::Array initializer (?)
 // gamemd 0x4C5250 EMPulseClass::Array exit routine (?)
-DynamicVectorClass<EMPulseClass *> EMPulseClass::Array;
+DynamicVectorClass<EMPulseClass *> EMPulseClass::Array; // 0x8A3870
 
 // gamemd 0x4C52B0 EMPulseClass::EMPulseClass(CellStruct, int, int, TechnoClass*)
 EMPulseClass::EMPulseClass(CellStruct cell, int spread, int duration, TechnoClass * generator)

@@ -31,7 +31,7 @@ unsigned QuarryToThreat(int quarry)
 
 // The executable's table at 0x7F0248 ("Infantry" shares the text at
 // 0x8173D0 with other code).
-char const * const QuarryNames[12] = {
+char const * const QuarryNames[12] = { // 0x7F0248
 	"N/A", "Anything", "Buildings - any", "Harvesters", "Infantry", "Vehicles - any",
 	"Factories", "Base Defenses", "Base Threats", "Power Facilities", "Occupiable Buildings Only",
 	"Tech Buildings Only",

@@ -14,7 +14,7 @@
 #include <cstring>
 #include <string>
 
-AudioIDXData * AudioIDXData::Instance = nullptr;
+AudioIDXData * AudioIDXData::Instance = nullptr; // 0x87E294
 
 namespace {
 

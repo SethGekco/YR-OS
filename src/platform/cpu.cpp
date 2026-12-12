@@ -118,9 +118,9 @@ ProcessorShim Processor = HostProcessor();
 namespace CPU {
 
 bool HasCMOV = false;
-unsigned char Family = 0;
+unsigned char Family = 0; // 0x84E863
 unsigned char Model = 0;
-char Vendor[16] = "Not available";
+char Vendor[16] = "Not available"; // 0x84E865
 
 // gamemd 0x7C5F3D CPU::DetectMMX() (?)
 // From the disassembly (PUSHF / POPF, CPUID); named by behavior.

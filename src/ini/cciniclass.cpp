@@ -304,11 +304,11 @@ CCINIClass::CCINIClass()
 // gamemd 0x40DFB0 CCINIClass::INI_Art initializer
 // gamemd 0x40E050 CCINIClass::INI_Art exit routine (?)
 // The art INI (0x887180; see the header). Exit routine 0x40E050.
-CCINIClass CCINIClass::INI_Art;
+CCINIClass CCINIClass::INI_Art; // 0x887180
 // gamemd 0x40E270 CCINIClass::INI_RA2MD initializer
 // gamemd 0x40E310 CCINIClass::INI_RA2MD exit routine (?)
 // The settings INI (0x8870C0; see the header).
-CCINIClass CCINIClass::INI_RA2MD;
+CCINIClass CCINIClass::INI_RA2MD; // 0x8870C0
 CCINIClass * CCINIClass::INI_Rules = nullptr; // 0x887048
 // gamemd 0x40E060 CCINIClass::INI_UIMD initializer
 // gamemd 0x40E100 CCINIClass::INI_UIMD exit routine (?)

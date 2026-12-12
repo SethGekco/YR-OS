@@ -55,7 +55,7 @@ TeamClass * TeamTypeClass::FindFirstInstance() const
 
 // gamemd 0x4E70E0 TeamTypeClass::Array initializer (?)
 // gamemd 0x4E7120 TeamTypeClass::Array exit routine (?)
-DynamicVectorClass<TeamTypeClass *> TeamTypeClass::Array;
+DynamicVectorClass<TeamTypeClass *> TeamTypeClass::Array; // 0xA8ECA0
 
 // gamemd 0x6F06E0 TeamTypeClass::TeamTypeClass(const char*)
 TeamTypeClass::TeamTypeClass(char const * id)

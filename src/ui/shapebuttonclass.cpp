@@ -27,7 +27,7 @@ char const * const ShapeButtonClass::ButtonNames[ShapeButtonClass::ButtonCount] 
 // runs the destructors (0x69DDC0), the last first, once (a guard bit at
 // 0xB0C1AC: the language runs a static array's destructors once).
 ShapeButtonClass ShapeButtonClass::Buttons[25] = {}; // 0xB0C1C0
-int ShapeButtonClass::ButtonSlots[ShapeButtonClass::SlotCount] = {};
+int ShapeButtonClass::ButtonSlots[ShapeButtonClass::SlotCount] = {}; // 0xB0CB78
 
 // gamemd 0x6CFCC0 ShapeButtonClass::FindIndex(const char*)
 int ShapeButtonClass::FindIndex(char const * name)

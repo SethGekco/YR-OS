@@ -27,16 +27,16 @@
 namespace {
 
 // The empty default string the readers pass (the zero byte at 0x889F64).
-char const EmptyDefault[] = "";
+char const EmptyDefault[] = ""; // 0x889F64
 
 // "<none>" (0x817474).
-char const NoneText[] = "<none>";
+char const NoneText[] = "<none>"; // 0x817474
 
 // The list separator (0x817F70).
 char const Separator[] = ",";
 
 // The edge names (the pointer table at 0x7E1B60; its sixth entry is null).
-char const * const EdgeNames[6] = {"North", "East", "South", "West", "Air", nullptr};
+char const * const EdgeNames[6] = {"North", "East", "South", "West", "Air", nullptr}; // 0x7E1B60
 
 } // namespace
 

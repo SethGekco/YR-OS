@@ -5,8 +5,8 @@
 namespace {
 
 // The texts the executable carries at 0x844770 and 0x817694.
-char const NoThemeText[] = "No theme";
-char const NoneText[] = "none";
+char const NoThemeText[] = "No theme"; // 0x844770
+char const NoneText[] = "none"; // 0x817694
 // The zero-initialized storage at 0x889F64: the empty string.
 char const EmptyText[1] = {0};
 

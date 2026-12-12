@@ -5,9 +5,9 @@
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
 
-GadgetClass * GadgetClass::StuckOn = nullptr;
-GadgetClass * GadgetClass::LastList = nullptr;
-GadgetClass * GadgetClass::Focused = nullptr;
+GadgetClass * GadgetClass::StuckOn = nullptr; // 0x8B3E88
+GadgetClass * GadgetClass::LastList = nullptr; // 0x8B3E8C
+GadgetClass * GadgetClass::Focused = nullptr; // 0x8B3E90
 GadgetClass * GadgetClass::Hovered = nullptr;
 
 // gamemd 0x4E12F0 GadgetClass::GadgetClass(int, int, int, int, GadgetFlag, bool)
