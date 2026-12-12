@@ -1,6 +1,6 @@
 # Community libraries
 
-Status: design; version survey done for all six families and Phobos (12-06). The owner's idea: mods made for the
+Status: started 12-12 (Alpha 1, RockPatch 1.00 to 1.04c: selection and the first tag); version survey done for all six families and Phobos (12-06). The owner's idea: mods made for the
 community's extensions (the DLLs loaded into gamemd through Syringe) run on
 OpenYR through our own libraries, which read the same INI language and
 behave as those extensions did. None of the extensions' code is in them.
@@ -197,6 +197,68 @@ Measure before building, so the work goes in order of use.
    large mods assume as their base), its vanilla changes before its tags
    (they affect every mod made for it), then its tags in order of use.
 
+## Names and order (12-12)
+
+The owner asked (12-12) for the libraries in the order the community
+made the extensions, RockPatch's first series first, with a sensible
+default for the names. The default, until the owner picks another: a
+Greek letter per family in that order, and the series number.
+
+| Family | Name | First library |
+|---|---|---|
+| RockPatch (2005) | Alpha | Alpha 1 = RP-1, RockPatch 1.00 to 1.04c |
+| NPatch (2007) | Beta | Beta 1 = NP-1 |
+| Ares and Antares (2010) | Gamma | Gamma 1 = A1 |
+| Phobos (2021) | Delta | Delta 1 = 0.1.x |
+| Kratos (2022) | Epsilon | Epsilon 1 |
+
+In code: `Library::Id::Alpha1`, sources `src/library/alpha1*.cpp`. The
+extensions' names stay in this document and the selection table only.
+
+### The engine side as built
+
+- `src/library/library.h`: the ids, `Library::Active(id)`, selection
+  (`Select`, `Clear`), and `Library::Points`, the build switch for the
+  extension points (on in OpenYR's builds; the VC6 copy resolves it to
+  false as it does `Fixes::Enabled`, so byte matching never sees them).
+- An extension point is
+  `if constexpr (Library::Points) { if (Library::Active(...)) ... }`
+  around the library's change, next to the executable's own path; with
+  no library selected the game is gamemd.
+- Selection at start-up (WinMain, before the game's own command line):
+  the manifest in the game folder (`openyr-libraries.ini`, `[Libraries]`
+  `1=Alpha1`, ...), then the command line (`-LIBRARY=Alpha1`, several
+  allowed, in order). The executable-hash detection of the patched games
+  (re/survey's 35 hashes) and the `-i=` launch settings come next.
+- Reading: `Library::Read_General` after RulesClass::Read_General; each
+  chosen library reads its own keys from the same INI.
+- Checked 12-12: with the extension points the VC6 copy of the hooked
+  functions is unchanged (no verdict moved); tests/library_test and the
+  side archive test cover selection and LoadSpecialYuriUI.
+
+### Alpha 1 (RockPatch 1.00 to 1.04c)
+
+What the series reproduces, from RockPatch's own help pages (the
+installers' help, 1.06 to 1.10; 1.04c's installer has none) and the
+survey table. The latest release of the series is 1.04c, whose CellSpread
+and Sight cap of 11 is gamemd's own, so the cap changes of 1.01 and 1.04
+are not part of it.
+
+| Change | Kind | State |
+|---|---|---|
+| InfDeath=10 no longer also plays 9's animation (1.01b), InfDeaths below 9 no longer mutate (1.04) | RockPatch's own bugs, fixed: at 1.04c the same as gamemd | nothing to do |
+| `[General] LoadSpecialYuriUI=yes`: sidec03.mix for Yuri, its own sidebar files (bkgdlgy.shp, bkgdmdy.shp, bkgdsmy.shp, radary.shp, uibkgdy.pal, radaryuri.pal) (1.01) | tag | built 12-12: Yuri's side keeps side 2 for its archives (SIDEC03MD.MIX, SIDEC03.MIX, which must exist, SIDENC03.MIX) and colour; gamemd already loads the Y file names for Yuri. A model of the help's words; the black-box comparison is open |
+| `[NewInfDeaths]` (InfDeath 101 on) and `[NewInfMutations]` (InfDeath 11 on, `[General] AnimToInfantry=`, art `MakeInfantry=`) (1.00) | tags | |
+| `-LOG`: the debug log written to DEBUG.txt (1.04) | command line | |
+| Desert and Urban random maps (1.01) | vanilla change | |
+| `[General] NewPlayableCountries`, more than 80 playable countries (1.02) | tag, limit | |
+| `[SpecialColors]`, weapon `UseSpecialColor` (radiation beam colours) (1.03) | tags | |
+| Extra palettes without a limit (buildings, infantry, animations) (1.03) | limit | |
+| `[General] Spyplane`, `SpyplanesNum` (this spelling until 1.05) (1.04) | tags | |
+| `[MenuColors]`, `[Colors] ThirdLoad` (1.04) | tags | |
+| `Type=NewParaDrop` with `ParaDropInf`, `ParaDropNum`, `ParaDropPlane` (1.04b) | tags | |
+| Building theater images with any first letter (1.04b) | vanilla change | |
+
 ## Open decisions (the owner's)
 
 - Series granularity: Ares 11, 12 or 16; Kratos strict or the two
@@ -204,7 +266,9 @@ Measure before building, so the work goes in order of use.
 - Whether a value-range change (RockPatch's CellSpread and Sight caps)
   splits a series, and whether keys the help calls deprecated still work
   (black-box tests can tell).
-- The naming scheme for the libraries and their files.
-- Which extension and version comes first, after the survey.
+- The naming scheme for the libraries and their files (a default is in
+  use: Names and order, above).
+- Which extension and version comes first, after the survey (the owner,
+  12-12: historical order, RockPatch's first series first).
 - Whether OpenYR's own new behavior (beyond the extensions) is ever added,
   and if so as libraries of the same kind.

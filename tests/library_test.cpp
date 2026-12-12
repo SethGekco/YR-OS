@@ -1,0 +1,115 @@
+// The community libraries' selection (library/library.h) and library
+// Alpha 1's [General] keys (library/alpha1.h). Not game functions:
+// expected values from docs/LIBRARIES.md and RockPatch's help (the
+// LoadSpecialYuriUI page).
+#include "ini/cciniclass.h"
+#include "library/alpha1.h"
+#include "library/library.h"
+#include "runtime/straw.h"
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void Check(char const * what, bool ok)
+{
+	if (!ok) {
+		std::printf("FAIL %s\n", what);
+		++failures;
+	}
+}
+
+// An INI's text, as a straw (the last line ends with a newline: the game
+// drops an unterminated one).
+class TextStraw : public Straw
+{
+public:
+	explicit TextStraw(char const * text) : Text(text) {}
+	int Get(void * buffer, int length) override
+	{
+		int const left = static_cast<int>(Text.size()) - Position;
+		int const count = length < left ? length : left;
+		std::memcpy(buffer, Text.data() + Position, static_cast<std::size_t>(count));
+		Position += count;
+		return count;
+	}
+	std::string Text;
+	int Position = 0;
+};
+
+void WriteText(char const * path, char const * text)
+{
+	std::FILE * const file = std::fopen(path, "w");
+	if (file != nullptr) {
+		std::fputs(text, file);
+		std::fclose(file);
+	}
+}
+
+void TestSelection()
+{
+	Library::Clear();
+	Check("none chosen at first", !Library::Any() && !Library::Active(Library::Id::Alpha1));
+	Check("find: any letter case", Library::Find("alpha1") == Library::Id::Alpha1
+		&& Library::Find("ALPHA1") == Library::Id::Alpha1);
+	Check("find: unknown", Library::Find("Omega9") == Library::Id::Count && Library::Find("") == Library::Id::Count);
+	Check("name", std::strcmp(Library::Name(Library::Id::Alpha1), "Alpha1") == 0);
+
+	char const * const args[] = {"gamemd.exe", "-SPEEDCONTROL", "-library=Omega9", "-LIBRARY=alpha1", "-LIBRARY"};
+	Library::Select_From_Command_Line(5, args);
+	Check("command line: Alpha1 chosen", Library::Active(Library::Id::Alpha1) && Library::Any());
+	Library::Clear();
+	char const * const none[] = {"gamemd.exe", "-LOG"};
+	Library::Select_From_Command_Line(2, none);
+	Check("command line: none named, none chosen", !Library::Any());
+
+	char const * const path = "library_test_manifest.ini";
+	WriteText(path, "; the mod's libraries\n[Other]\n1=Alpha1\n[Libraries]\n 2 = Omega9 \n1=alpha1 ; RP-1\n");
+	Check("manifest: read", Library::Select_From_Manifest(path));
+	Check("manifest: Alpha1 from [Libraries]", Library::Active(Library::Id::Alpha1));
+	Library::Clear();
+	WriteText(path, "[Other]\n1=Alpha1\n");
+	Check("manifest: another section, none chosen", Library::Select_From_Manifest(path) && !Library::Any());
+	std::remove(path);
+	Check("manifest: no file", !Library::Select_From_Manifest(path) && !Library::Any());
+}
+
+void TestAlpha1General()
+{
+	Library::Clear();
+	CCINIClass ini;
+	TextStraw straw("[General]\nLoadSpecialYuriUI=yes\n");
+	Check("the INI loads", ini.Load(straw, false));
+
+	// Not chosen: nothing read, the switch off.
+	Library::Read_General(&ini);
+	Check("alpha1 not chosen: the key not read", !Library::Alpha1::General.LoadSpecialYuriUI
+		&& !Library::Alpha1::Special_Yuri_UI());
+
+	Library::Select(Library::Id::Alpha1);
+	Library::Read_General(&ini);
+	Check("alpha1: LoadSpecialYuriUI=yes read", Library::Alpha1::General.LoadSpecialYuriUI
+		&& Library::Alpha1::Special_Yuri_UI());
+
+	Library::Clear();
+	Check("cleared: the default again, not chosen", !Library::Alpha1::General.LoadSpecialYuriUI
+		&& !Library::Alpha1::Special_Yuri_UI());
+}
+
+} // namespace
+
+int main()
+{
+	TestSelection();
+	TestAlpha1General();
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	std::printf("ok\n");
+	return 0;
+}

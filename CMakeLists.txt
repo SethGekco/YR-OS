@@ -30,6 +30,14 @@ if(OPENYR_FIXES)
     add_compile_definitions(OPENYR_FIXES=1)
 endif()
 
+# The community libraries' extension points (docs/LIBRARIES.md,
+# src/library/library.h): built in by default; no library is active unless
+# a game chooses one.
+option(OPENYR_LIBRARIES "Build with the community libraries' extension points" ON)
+if(NOT OPENYR_LIBRARIES)
+    add_compile_definitions(OPENYR_LIBRARIES=0)
+endif()
+
 enable_testing()
 add_subdirectory(src)
 add_subdirectory(tests)

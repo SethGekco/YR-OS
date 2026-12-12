@@ -1,0 +1,161 @@
+#include "library/library.h"
+
+#include "library/alpha1.h"
+#include "platform/stricmp.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+// Not game functions: the community libraries' selection (library.h).
+
+namespace Library {
+
+namespace {
+
+// The chosen libraries in the order chosen; Count marks an empty slot.
+Id Chosen[static_cast<int>(Id::Count)];
+int ChosenCount = 0;
+
+char const * const Names[] = {
+	"Alpha1",
+};
+static_assert(sizeof(Names) / sizeof(Names[0]) == static_cast<int>(Id::Count));
+
+// A line with its ends trimmed of blanks.
+char * Trim(char * text)
+{
+	while (*text == ' ' || *text == '\t') {
+		++text;
+	}
+	char * end = text + std::strlen(text);
+	while (end > text && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' || end[-1] == '\n')) {
+		--end;
+	}
+	*end = '\0';
+	return text;
+}
+
+} // namespace
+
+bool Active(Id id)
+{
+	for (int index = 0; index < ChosenCount; ++index) {
+		if (Chosen[index] == id) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool Any()
+{
+	return ChosenCount > 0;
+}
+
+void Select(Id id)
+{
+	if (id == Id::Count || Active(id)) {
+		return;
+	}
+	Chosen[ChosenCount++] = id;
+}
+
+void Clear()
+{
+	ChosenCount = 0;
+	Alpha1::Reset();
+}
+
+Id Find(char const * name)
+{
+	for (int index = 0; index < static_cast<int>(Id::Count); ++index) {
+		if (Platform_Stricmp(name, Names[index]) == 0) {
+			return static_cast<Id>(index);
+		}
+	}
+	return Id::Count;
+}
+
+char const * Name(Id id)
+{
+	return id == Id::Count ? "" : Names[static_cast<int>(id)];
+}
+
+void Select_From_Command_Line(int argc, char const * const * argv)
+{
+	static char const Switch[] = "-LIBRARY=";
+	std::size_t const length = sizeof(Switch) - 1;
+	for (int index = 1; index < argc; ++index) {
+		char const * const arg = argv[index];
+		if (arg == nullptr || std::strlen(arg) < length) {
+			continue;
+		}
+		char head[sizeof(Switch)];
+		std::memcpy(head, arg, length);
+		head[length] = '\0';
+		if (Platform_Stricmp(head, Switch) == 0) {
+			Select(Find(arg + length));
+		}
+	}
+}
+
+bool Select_From_Manifest(char const * path)
+{
+	std::FILE * const file = std::fopen(path, "r");
+	if (file == nullptr) {
+		return false;
+	}
+	// `[Libraries]` lines `N=<name>`, chosen by N (1 first); other sections
+	// and keys are ignored.
+	Id byOrder[64];
+	for (Id & slot : byOrder) {
+		slot = Id::Count;
+	}
+	bool inSection = false;
+	char line[256];
+	while (std::fgets(line, sizeof(line), file) != nullptr) {
+		char * text = Trim(line);
+		if (char * const comment = std::strchr(text, ';')) {
+			*comment = '\0';
+			text = Trim(text);
+		}
+		if (*text == '[') {
+			char * const close = std::strchr(text, ']');
+			if (close != nullptr) {
+				*close = '\0';
+			}
+			inSection = Platform_Stricmp(Trim(text + 1), "Libraries") == 0;
+			continue;
+		}
+		char * const equals = std::strchr(text, '=');
+		if (!inSection || equals == nullptr) {
+			continue;
+		}
+		*equals = '\0';
+		int const order = std::atoi(Trim(text));
+		if (order >= 1 && order <= 64) {
+			byOrder[order - 1] = Find(Trim(equals + 1));
+		}
+	}
+	std::fclose(file);
+	for (Id const id : byOrder) {
+		Select(id);
+	}
+	return true;
+}
+
+void Read_General(CCINIClass * ini)
+{
+	for (int index = 0; index < ChosenCount; ++index) {
+		switch (Chosen[index]) {
+		case Id::Alpha1:
+			Alpha1::Read_General(ini);
+			break;
+		case Id::Count:
+			break;
+		}
+	}
+}
+
+} // namespace Library

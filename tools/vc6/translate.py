@@ -594,10 +594,12 @@ def check_body(m):
 
 
 def resolve_fixes(text):
-    """if constexpr (Fixes::Enabled) A else B -> B; (!Fixes::Enabled) -> A."""
+    """if constexpr (Fixes::Enabled) A else B -> B; (!Fixes::Enabled) -> A.
+    Library::Points (the community libraries' extension points) is off the
+    same way."""
     while True:
         m = cxxscan.mask(text)
-        f = re.search(r'\bif\s+constexpr\s*\(\s*(!?)\s*Fixes\s*::\s*Enabled\s*\)', m)
+        f = re.search(r'\bif\s+constexpr\s*\(\s*(!?)\s*(?:Fixes\s*::\s*Enabled|Library\s*::\s*Points)\s*\)', m)
         if not f:
             return text
         negated = bool(f.group(1))

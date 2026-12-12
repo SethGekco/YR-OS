@@ -1,0 +1,77 @@
+#pragma once
+
+// Not a game function: the community libraries (docs/LIBRARIES.md).
+//
+// A library reproduces what one series of a community extension added to
+// the game (its INI tags, its changes to the game's own behavior), written
+// from that extension's documentation, never its code. Libraries are chosen
+// per game at start-up; with none chosen OpenYR is the executable.
+//
+// The game's code reaches a library only at extension points:
+//
+//     if constexpr (Library::Points) {
+//         // LIBRARY Alpha1 <name>: what the extension does here.
+//         ...
+//     }
+//     ... the executable's own path ...
+//
+// Library::Points is on in OpenYR's builds; the VC6 copy (tools/vc6) takes
+// it as off, as it does Fixes::Enabled, so the extension points never reach
+// the byte comparison. Configure with -DOPENYR_LIBRARIES=OFF to build
+// without them.
+
+#ifndef OPENYR_LIBRARIES
+#define OPENYR_LIBRARIES 1
+#endif
+
+class CCINIClass;
+
+namespace Library {
+
+inline constexpr bool Points = OPENYR_LIBRARIES != 0;
+
+// The libraries, named by family (a Greek letter per extension family, in
+// the order the community made them) and series. docs/LIBRARIES.md maps
+// each to the extension releases it reproduces.
+enum class Id : int {
+	Alpha1, // RockPatch 1.00 to 1.04c (RP-1)
+	Count
+};
+
+// Whether `id` is chosen for this game.
+bool Active(Id id);
+
+// Whether any library is chosen.
+bool Any();
+
+// Chooses `id` (again: no change). The order of choosing is kept: a later
+// library's change wins where two change the same thing.
+void Select(Id id);
+
+// Chooses none (the executable's behavior throughout).
+void Clear();
+
+// The library a name gives (`Alpha1`, any letter case), or Id::Count for
+// none.
+Id Find(char const * name);
+
+// The library's name (`Alpha1`).
+char const * Name(Id id);
+
+// The libraries a command line names: every `-LIBRARY=<name>` argument, in
+// order. Other arguments are left to the game. Unknown names do nothing.
+void Select_From_Command_Line(int argc, char const * const * argv);
+
+// The libraries a manifest in the game folder names: `[Libraries]` with
+// `1=<name>`, `2=<name>` and so on, in that order. A missing file or
+// section chooses none. Answers whether the file was read.
+bool Select_From_Manifest(char const * path);
+
+// The manifest's name in the game folder.
+inline constexpr char const * ManifestName = "openyr-libraries.ini";
+
+// After RulesClass::Read_General: every chosen library reads its own
+// [General] keys from the same INI.
+void Read_General(CCINIClass * ini);
+
+} // namespace Library

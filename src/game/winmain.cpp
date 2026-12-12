@@ -2,6 +2,7 @@
 // foundation) and the small pieces only it calls.
 #include "game/winmain.h"
 
+#include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "audio/audiocontroller.h"
@@ -590,6 +591,12 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 	Platform::Set_Current_Directory(directory); // 0x7E1148
 
 	int result = 1;
+	if constexpr (Library::Points) {
+		// LIBRARY: the libraries the game folder's manifest and then the
+		// command line choose (docs/LIBRARIES.md); none unless named.
+		Library::Select_From_Manifest(Library::ManifestName);
+		Library::Select_From_Command_Line(argc, argv);
+	}
 	if (!Game::Parse_Command_Line(argc, argv)) { // 0x52F620
 		Free_Start_Up();
 		return result;

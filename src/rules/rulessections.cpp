@@ -2,6 +2,7 @@
 
 #include "rules/rulesclass.h"
 
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "audio/vocclass.h"
 #include "housetype/housetypeclass.h"
@@ -1052,5 +1053,10 @@ bool RulesClass::Read_General(CCINIClass * ini)
 	// (0x3C888889 at 0x7F0DB8).
 	TalkBubbleTime = FPU::Ftol(FPU::Chop_Multiply(ini->ReadDouble(Section, "TalkBubbleTime",
 		FPU::Chop_Multiply(static_cast<double>(static_cast<unsigned>(TalkBubbleTime)), static_cast<double>(0.016666668f))), 60.0)); // +0x1800
+	if constexpr (Library::Points) {
+		// LIBRARY: the chosen libraries' own [General] keys, after the
+		// executable's (docs/LIBRARIES.md).
+		Library::Read_General(ini);
+	}
 	return true;
 }

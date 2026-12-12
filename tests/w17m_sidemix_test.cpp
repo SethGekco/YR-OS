@@ -25,6 +25,8 @@
 #include "game/sidemixfiles.h"
 #include "graphics/shpstruct.h"
 #include "ini/cciniclass.h"
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
 #include "rules/rulesclass.h"
@@ -225,6 +227,32 @@ void TestSides()
 	Check("side -1: false", !Game::Prepare_Side_Mixfiles(-1));
 	Check("side -1: the EVA", VoxClass::EVAIndex == 0);
 	Check("side -1: the archives stay", MixFileClass::SideC != nullptr && Listed() == 3 && !BarLoaded());
+
+	// Library Alpha 1 (RockPatch 1.00 to 1.04c, docs/LIBRARIES.md) with
+	// [General] LoadSpecialYuriUI=yes: Yuri's side keeps its number, its
+	// archive SIDEC03.MIX and its own colour (UIMD.INI is gone here: false
+	// after the art). Chosen with the key off, or not chosen: the
+	// executable's, the Soviets' archive.
+	WriteArchive("SIDEC03.MIX");
+	Library::Select(Library::Id::Alpha1);
+	Library::Alpha1::General.LoadSpecialYuriUI = true;
+	MarkBar();
+	Check("alpha1: false without UIMD.INI", !Game::Prepare_Side_Mixfiles(2));
+	Check("alpha1: Yuri's own archive", MixFileClass::SideC != nullptr
+		&& std::strcmp(NameOf(MixFileClass::SideC), "SIDEC03.MIX") == 0 && MixFileClass::SideCMD == nullptr
+		&& MixFileClass::SideNC == nullptr);
+	Check("alpha1: Yuri's colour, the EVA as before", W18aSideArt::ColorSide() == 2 && VoxClass::EVAIndex == 2);
+	Library::Alpha1::General.LoadSpecialYuriUI = false;
+	MarkBar();
+	Check("alpha1, the key off: the Soviets' archive", !Game::Prepare_Side_Mixfiles(2)
+		&& std::strcmp(NameOf(MixFileClass::SideC), "SIDEC02.MIX") == 0 && W18aSideArt::ColorSide() == 1);
+	Library::Clear();
+	Library::Alpha1::General.LoadSpecialYuriUI = true;
+	MarkBar();
+	Check("no library, the key set: the Soviets' archive", !Game::Prepare_Side_Mixfiles(2)
+		&& std::strcmp(NameOf(MixFileClass::SideC), "SIDEC02.MIX") == 0);
+	Library::Clear();
+	Remove("SIDEC03.MIX");
 
 	CloseAll();
 	Check("all closed", Listed() == 0);
