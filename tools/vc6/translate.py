@@ -504,6 +504,29 @@ def ctor_braces(text, ctor_types, names, local=False):
     return ''.join(out)
 
 
+REF_DECL = re.compile(r'^\s*((?:extern|static)\s+)?([^=;(){}\[\]&]*?)\s*&\s*((?:\w+\s*::\s*)*\w+)\s*(?:=\s*([^;]*))?;\s*$', re.S)
+
+
+def collect_refs(text, refs):
+    """The global references defined in text (`T & X = Y;` at namespace
+    scope), by qualified name."""
+    m = cxxscan.mask(text)
+
+    def walk(units, names):
+        for u in units:
+            if u.kind == 'namespace':
+                nm = re.match(r'^\s*namespace\s*([\w:]*)', m[u.start:u.head_end])
+                walk(u.children, names + [p for p in (nm.group(1) if nm else '').split('::') if p])
+            elif u.kind == 'extern':
+                walk(u.children, names)
+            elif u.kind == 'declaration':
+                r = REF_DECL.match(m[u.start:u.end])
+                if r and r.group(4) and not r.group(1) and r.group(2).strip() and \
+                        not re.search(r'\b(?:return|typedef|using|operator|friend)\b', r.group(2)):
+                    refs.add('::'.join(names + [re.sub(r'\s+', '', r.group(3))]))
+    walk(cxxscan.units(m, 0, len(m)), [])
+
+
 def check_body(m):
     """Raises Untranslatable for what the rewrites cannot carry; m is the
     masked body."""
@@ -833,6 +856,7 @@ class FileTranslator:
             self.emit(self.rw.text(text).strip() + '\n', u)
             return
         s = strip_comments(text)
+        s = self.reference_global(s, names)
         # = default / = delete
         if re.search(r'=\s*delete\s*;\s*$', s):
             return
@@ -883,6 +907,12 @@ class FileTranslator:
             first = self.text[u.start:self.text.find('\n', u.start)]
             note = re.search(r'[={(][ \t]*//\s*(0x[0-9A-Fa-f]{6})\b', first)
         if not note:
+            # a reference to another global stands at that global's address
+            r = REF_DECL.match(cxxscan.mask(self.text[u.start:u.end]))
+            if r and r.group(4) and re.fullmatch(r'\s*(?:\w+\s*::\s*)*\w+\s*', r.group(4)):
+                name = '::'.join(names + [re.sub(r'\s+', '', r.group(3))])
+                if name in self.rw.refs:
+                    self.rw.ref_aliases.append((name, re.sub(r'\s+', '', r.group(4)), self.rel))
             return
         masked = cxxscan.mask(self.text[u.start:u.end]).rstrip().rstrip(';')
         decl = strip_init_parens(masked)
@@ -966,6 +996,24 @@ class FileTranslator:
         if cname:
             for typ, nm, value in statics:
                 self.emit('%s const %s::%s = %s;\n' % (typ.replace('const', '').strip(), cname, nm, self.rw.code(value)))
+
+    def reference_global(self, s, names):
+        """A global reference to another global (`T & X = Y;`, and its
+        declarations): the copy declares X as an object of its own, so the
+        code reads it where it is (the executable has one variable there;
+        the reference is the host's way of placing it)."""
+        r = REF_DECL.match(cxxscan.mask(s))
+        if not r:
+            return s
+        name = re.sub(r'\s+', '', r.group(3))
+        if '::'.join(names + [name]) not in self.rw.refs:
+            return s
+        storage, type_text = r.group(1) or '', s[r.start(2):r.end(2)].strip()
+        if '*' not in type_text:
+            type_text = re.sub(r'^const\s+|\s+const$', '', type_text)
+        else:
+            type_text = re.sub(r'\s+const$', '', type_text)
+        return '%s%s %s;' % (storage, type_text, s[r.start(3):r.end(3)].strip())
 
     def declaration_of(self, u):
         """A function definition's declaration (for a header's inline
@@ -1379,8 +1427,10 @@ def main():
                 names.collect(open(p, encoding='utf-8', errors='replace').read())
     rw = Rewriter(names)
     rw.inits, rw.ctors, rw.bases, rw.methods = {}, set(), {}, set()
+    rw.refs, rw.ref_aliases = set(), []
     for p in paths:
         collect_inits(open(p, encoding='utf-8', errors='replace').read(), rw.inits, rw.ctors, rw.bases, rw.methods)
+        collect_refs(open(p, encoding='utf-8', errors='replace').read(), rw.refs)
     # the classes with a declared constructor, by plain name, and the
     # aliases of them (CellStruct for Vector2D<short>)
     rw.ctor_types = {k.split('::')[-1] for k in rw.ctors}
@@ -1412,6 +1462,17 @@ def main():
     with open(os.path.join(args.out, 'index.tsv'), 'w') as f:
         for row in index:
             f.write('\t'.join(row) + '\n')
+    # the references with no address of their own: their target's
+    known = {}
+    for addr, name, _ in globals_:
+        known.setdefault(name, addr)
+    for name, target, rel in rw.ref_aliases:
+        addr = known.get(target)
+        g = re.search(r'\bg_([0-9a-fA-F]{6})$', target)
+        if addr is None and g:
+            addr = '0x' + g.group(1).upper()
+        if addr is not None:
+            globals_.append((addr, name, rel))
     with open(os.path.join(args.out, 'globals.tsv'), 'w') as f:
         for row in globals_:
             f.write('\t'.join(row) + '\n')
