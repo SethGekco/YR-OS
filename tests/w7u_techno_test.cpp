@@ -18,6 +18,7 @@
 // scan limit and the unit's map edge and door. Expected values are worked
 // out by hand from the pseudocode. The crew's random draw is compared with
 // a twin generator of the same seed (one RandomRanged(0, 99)).
+#include "alpha2_rail.h"
 #include "fakes.h"
 #include "w12a_typerules.h"
 
@@ -252,6 +253,23 @@ void TestBridgeTiles()
 		south.IsoTileTypeIndex = 0xFE;
 		southEast.IsoTileTypeIndex = 0xFE;
 		Check("tiles: 0xFE is one", techno.CountBridgeTilesBehind() == 2);
+
+		// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): the rail set's
+		// tiles count as the concrete set's (here at 200: 206 .. 215).
+		IsometricTileTypeClass::BridgeSet = 100;
+		south.IsoTileTypeIndex = 206;
+		east.IsoTileTypeIndex = 215;
+		southEast.IsoTileTypeIndex = 0;
+		Check("tiles: rail tiles without the library", techno.CountBridgeTilesBehind() == 0);
+		Alpha2Rail::Choose(200);
+		Check("tiles alpha2: the rail set's first and last", techno.CountBridgeTilesBehind() == 1);
+		south.IsoTileTypeIndex = 205;
+		east.IsoTileTypeIndex = 216;
+		southEast.IsoTileTypeIndex = 210;
+		Check("tiles alpha2: 205 and 216 outside, 210 in", techno.CountBridgeTilesBehind() == 1);
+		southEast.IsoTileTypeIndex = 110;
+		Check("tiles alpha2: the concrete set still", techno.CountBridgeTilesBehind() == 1);
+		Library::Clear();
 	}
 	IsometricTileTypeClass::BridgeSet = savedSet;
 }

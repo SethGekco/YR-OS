@@ -9,6 +9,7 @@
 // tags).
 // VERIFIES 0x519630
 // VERIFIES 0x522910
+#include "alpha2_rail.h"
 #include "w12n_common.h"
 #include "w12a_typerules.h"
 
@@ -358,6 +359,35 @@ void TestEngineer()
 	grunt->Destination = foe;
 	grunt->InfantryClass::UpdatePosition(2);
 	Check("plain soldier: left", grunt->Scatters == 1 && grunt->DestinationsSet == 1 && grunt->UnInits == 0);
+
+	// An engineer at a bridge repair hut: the bridge around is mended
+	// (RepairWood/ConcreteBridgeAt, their own tests; here none is there)
+	// and the hut hijacked. Library Alpha 2 (RockPatch 1.05,
+	// TrainBridgeSet): with a rail tile near (the rail set here at 200),
+	// the concrete call has a rail bridge in hand (seen in the hut tests
+	// w13l_bombdetonate and w18l_buildingupdate, which pick the same way);
+	// none is left in hand afterwards.
+	for (bool library : {false, true}) {
+		Fresh();
+		int const savedSound = world->Rules.RepairBridgeSound;
+		world->Rules.RepairBridgeSound = -1;
+		Soldier * const mender = Trooper(enemy); // no EVA: not the player's
+		mender->Type->Engineer = true;
+		Structure * const hut = Building(me);
+		hut->Type->BridgeRepairHut = true;
+		world->At(4, 4).IsoTileTypeIndex = 205;
+		if (library) {
+			Alpha2Rail::Choose(200);
+		}
+		mender->CurrentMission = Mission::Capture;
+		mender->Destination = hut;
+		mender->InfantryClass::UpdatePosition(2);
+		Check(library ? "hut alpha2: hijacked, no rail bridge left in hand" : "hut: hijacked",
+			hut->Hijacks == 1 && Library::Alpha2::Work_Set(true, 100) == 100);
+		Library::Clear();
+		world->At(4, 4).IsoTileTypeIndex = 0xFFFF;
+		world->Rules.RepairBridgeSound = savedSound;
+	}
 }
 
 void TestEnter()

@@ -96,6 +96,8 @@ void BombClass::Disarm()
 #include "cell/cellclass.h"
 #include "game/game.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 
 
@@ -142,10 +144,18 @@ void BombClass::Detonate()
 			}
 			CellStruct hut;
 			Target->GetMapCoords(&hut); // slot 110
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge near
+				// (and no concrete one) goes as a concrete one.
+				Library::Alpha2::Push_Rail_Work(!wooden && Library::Alpha2::Rail_Bridge_Near(hut));
+			}
 			if (wooden) {
 				MapClass::Instance.DestroyWoodBridgeAt(hut); // 0x574C20
 			} else {
 				MapClass::Instance.DestroyConcreteBridgeAt(hut); // 0x574000
+			}
+			if constexpr (Library::Points) {
+				Library::Alpha2::Pop_Rail_Work();
 			}
 		}
 	}

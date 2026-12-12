@@ -87,6 +87,8 @@ for the community libraries where an extension raised a limit
 | Waypoints | 702 (A to ZZ) | `scenario/scenarioclass.h` (`WaypointCount`) | medium | layout, format (maps) |
 | Cell spread radius | 11 (`NumCells[12]`, `CellSpreadTable[369]`): `CellSpread=` and `Sight=` | `map/cellspread.h` | high: RockPatch raised it, then put it back | logic, tables |
 | Aircraft tracker grid | 20 x 20 | `aircraft/aircrafttrackerclass.h` | medium with larger maps | layout |
+| High bridge kinds | 2 (concrete: `BridgeSet`, overlays 0x18/0x19; wood: `WoodBridgeSet`, 0xED/0xEE), each a set of 16 tiles with fixed piece offsets, the overlays fixed by index; low bridges by overlay ranges 0x4A..0x65 and 0xCD..0xE8. RockPatch 1.05 added a third (`TrainBridgeSet`, 0x3B/0x3C: library Alpha 2) | `map/maphighbridges.cpp`, `map/mapbridges.cpp`, `map/mapzones.cpp`, `overlay/overlayclass.cpp`, `library/alpha2bridge.cpp` | medium: new bridge looks need a set and overlay indexes of their own; a list of kinds read from the INI would replace the per-kind tests | logic, format (theater INIs) |
+| Bridge repair hut reach | the 5 x 5 cells around it (which kind: wood when any is near, else concrete) | `building/buildingupdate.cpp`, `bomb/bombclass.cpp`, `infantry/infantryposition.cpp` | low | logic |
 
 ## Input, simulation, network
 

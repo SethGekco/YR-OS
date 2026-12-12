@@ -2,6 +2,7 @@
 // vector members the executable has for their element types. The expected
 // zone numbers, pairs and neighbour lists were worked out by hand from the
 // disassembly, on the small map drawn below.
+#include "alpha2_rail.h"
 #include "astar/astarclass.h"
 #include "cell/cellclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
@@ -836,6 +837,24 @@ void Subzones()
 		map.LinkSubzonesAcross(&bridge, 2);
 		Check("pairs that are there are not added again", Total(table) == 3);
 		IsometricTileTypeClass::BridgeSet = -1;
+
+		// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): the same on
+		// tile 3 of the rail set (here at 200). Without the library such a
+		// tile is a tunnel's without a tube: the executable reads through
+		// null; FIX MapZoneNoTube links nothing.
+		for (int i = 0; i < 256; ++i) {
+			table->Buckets[i].Clear();
+		}
+		head.IsoTileTypeIndex = 203;
+		if constexpr (Fixes::Enabled) {
+			map.LinkSubzonesAcross(&bridge, 2);
+			Check("a rail tile without the library links nothing (fix)", Total(table) == 0);
+		}
+		Alpha2Rail::Choose(200);
+		map.LinkSubzonesAcross(&bridge, 2);
+		Library::Clear();
+		Check("alpha2: a rail bridge links its ends and both sides", Total(table) == 3 && Find(table, 0x10003) != nullptr
+			&& Find(table, 0x20004) != nullptr && Find(table, 0x10002) != nullptr);
 		head.IsoTileTypeIndex = 0;
 
 		// A tunnel entered at 1,1 facing north: the sides are 2,1 and

@@ -27,6 +27,8 @@
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "mapseed/mapseedrandom.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
@@ -705,7 +707,12 @@ void DestroyBridgeAt(MapClass * map, bool concrete, CellStruct const & cell)
 	// from the set: 0xAA0E28 concrete, 0xABAD1C wood). Not found: only the
 	// zones are made afresh.
 	int const walk = (flags & static_cast<unsigned>(CellFlag::BridgeDir)) != 0 ? 6 : 0;
-	int const set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+	int set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge in hand
+		// takes its own set.
+		set = Library::Alpha2::Work_Set(concrete, set);
+	}
 	LTRBStruct const & bounds = map->MapCoordBounds; // +0x124
 	auto const inside = [&bounds](CellStruct const & at) {
 		return at.X >= bounds.Left && at.X <= bounds.Left + bounds.Right && at.Y >= bounds.Top

@@ -401,6 +401,12 @@ bool CellClass::Tile_Is_Cliff() const
 	if (Sets::WoodBridgeSet != -1 && In_Set(tile, Sets::WoodBridgeSet, 16)) {
 		return true;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): the rail set's too.
+		if (Library::Alpha2::Tile_Is_Rail_Bridge(this)) {
+			return true;
+		}
+	}
 	if (Sets::DestroyableCliffs != -1 && In_Set(tile, Sets::DestroyableCliffs, 2)) {
 		return true;
 	}

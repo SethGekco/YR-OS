@@ -23,11 +23,17 @@
 // ScenarioInit set while a repair runs), so OverlayClass::Mark stamps
 // them into their cells; they are deleted again after each scene.
 //
+// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): a third set, the rail
+// set at 60, repaired as the bridge repair hut repairs it (the concrete
+// functions with a rail bridge in hand), laying the rail overlays 0x3B and
+// 0x3C.
+//
 // Not pinned: what Update_Pathfinding_1 / _2 do with the cells the
 // repairs list (their own tests), and what RestoreWoodBridge does with the
 // lone low bridge overlay of the early-return case (only that the high
 // bridge is left alone).
 #include "runtime/fixes.h"
+#include "alpha2_rail.h"
 #include "w10a_world.h"
 
 #include "game/globals.h"
@@ -46,9 +52,10 @@ World * worldPointer = nullptr;
 #define world (*worldPointer)
 
 constexpr int OverlayCount = 0xF0;
-constexpr int TileCount = 60;
+constexpr int TileCount = 80;
 constexpr int WoodSet = 20;
 constexpr int ConcreteSet = 40;
+constexpr int RailSet = 60;
 constexpr int M1 = 3;
 constexpr int M2 = 8;
 constexpr unsigned Flag2000 = 0x2000;
@@ -297,6 +304,14 @@ void TestRelink()
 	prepare({{6, 5, 10}, {6, 7, 11}, {7, 5, 12}, {7, 7, 13}, {5, 5, 14}, {5, 7, 15}, {0, 0, 9}});
 	map.RelinkSubzonesAcross(&down);
 	Check("relink: wood along Y", list(2, 10, {11}) && list(2, 13, {12}) && list(2, 14, {15}) && list(2, 9, {}));
+	// Library Alpha 2: a rail bridge along Y the same.
+	Tile(6, 5, RailSet + 3, 0);
+	Alpha2Rail::Choose(RailSet);
+	prepare({{6, 5, 10}, {6, 7, 11}, {7, 5, 12}, {7, 7, 13}, {5, 5, 14}, {5, 7, 15}, {0, 0, 9}});
+	map.RelinkSubzonesAcross(&down);
+	Library::Clear();
+	Check("relink alpha2: rail along Y", list(2, 10, {11}) && list(2, 13, {12}) && list(2, 14, {15}) && list(2, 9, {}));
+	Tile(6, 5, WoodSet + 3, 0);
 
 	// A subzone number past the tracking vector: the executable indexes
 	// with it unchecked (past the items); FIX MapZoneSubzoneBound passes
@@ -399,10 +414,16 @@ void TestSpan()
 		int Set;
 		int AlongX; // the overlay laid along X, then along Y
 		int AlongY;
+		bool Rail; // library Alpha 2: the concrete function with a rail bridge in hand
 	};
-	Kind const kinds[2] = {{"wood", &MapClass::RepairWoodBridgeSpan, WoodSet, 0xED, 0xEE},
-		{"concrete", &MapClass::RepairBridgeSpan, ConcreteSet, 0x18, 0x19}};
+	Kind const kinds[3] = {{"wood", &MapClass::RepairWoodBridgeSpan, WoodSet, 0xED, 0xEE, false},
+		{"concrete", &MapClass::RepairBridgeSpan, ConcreteSet, 0x18, 0x19, false},
+		{"rail", &MapClass::RepairBridgeSpan, RailSet, 0x3B, 0x3C, true}};
 	for (Kind const & kind : kinds) {
+		if (kind.Rail) {
+			Alpha2Rail::Choose(RailSet);
+		}
+		Alpha2Rail::InHand const hand(kind.Rail);
 		for (int direction : {2, 4}) {
 			bool const alongX = direction == 2;
 			int const middle = alongX ? M1 : M2;
@@ -497,6 +518,7 @@ void TestSpan()
 		CheckOverlays("span: direction 3", {}, 0);
 	}
 	Clear();
+	Library::Clear();
 }
 
 // RepairWoodBridgeAt / RepairConcreteBridgeAt.
@@ -514,10 +536,16 @@ void TestRepair()
 		int AlongY;
 		int Low; // a low bridge overlay of the kind (the last), and one past it
 		int PastLow;
+		bool Rail; // library Alpha 2: the concrete function with a rail bridge in hand
 	};
-	Kind const kinds[2] = {{"wood", &MapClass::RepairWoodBridgeAt, false, WoodSet, 0xED, 0xEE, 0x65, 0x66},
-		{"concrete", &MapClass::RepairConcreteBridgeAt, true, ConcreteSet, 0x18, 0x19, 0xE8, 0xE9}};
+	Kind const kinds[3] = {{"wood", &MapClass::RepairWoodBridgeAt, false, WoodSet, 0xED, 0xEE, 0x65, 0x66, false},
+		{"concrete", &MapClass::RepairConcreteBridgeAt, true, ConcreteSet, 0x18, 0x19, 0xE8, 0xE9, false},
+		{"rail", &MapClass::RepairConcreteBridgeAt, true, RailSet, 0x3B, 0x3C, 0xE8, 0xE9, true}};
 	for (Kind const & kind : kinds) {
+		if (kind.Rail) {
+			Alpha2Rail::Choose(RailSet);
+		}
+		Alpha2Rail::InHand const hand(kind.Rail);
 		char what[96];
 		auto const repair = [&](int x, int y) {
 			CellStruct const cell{static_cast<short>(x), static_cast<short>(y)};
@@ -683,6 +711,7 @@ void TestRepair()
 	}
 	map.MapCoordBounds = oldBounds;
 	Clear();
+	Library::Clear();
 }
 
 } // namespace

@@ -23,6 +23,7 @@
 // (Tile_Is_PavedRoadSlope) and VERIFIES 0x4867E0 (Tile_Is_NotWater).
 // Expected values worked out by hand from the pseudocode's ranges and
 // branches. The tile set indices are globals; the test sets them.
+#include "alpha2_rail.h"
 #include "cell/cellclass.h"
 #include "w12a_typerules.h"
 #include "fakes.h"
@@ -392,6 +393,16 @@ int main()
 	Check("cliff: water cliffs last", Tile(1427, &CellClass::Tile_Is_Cliff));
 	Check("cliff: water cliffs after", !Tile(1428, &CellClass::Tile_Is_Cliff));
 	Check("cliff: plain tile", !Tile(5, &CellClass::Tile_Is_Cliff));
+	// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): the rail bridge
+	// set (here at 1500) is a cliff as the other bridge sets are.
+	Check("cliff: a rail tile without the library", !Tile(1505, &CellClass::Tile_Is_Cliff));
+	Alpha2Rail::Choose(1500);
+	Check("cliff alpha2: the rail set first", Tile(1500, &CellClass::Tile_Is_Cliff));
+	Check("cliff alpha2: the rail set last", Tile(1515, &CellClass::Tile_Is_Cliff));
+	Check("cliff alpha2: after the rail set", !Tile(1516, &CellClass::Tile_Is_Cliff));
+	Alpha2Rail::Choose(-1);
+	Check("cliff alpha2: no rail set", !Tile(1505, &CellClass::Tile_Is_Cliff));
+	Library::Clear();
 	Check("destroyable cliff first", Tile(1300, &CellClass::Tile_Is_DestroyableCliff));
 	Check("destroyable cliff second", Tile(1301, &CellClass::Tile_Is_DestroyableCliff));
 	Check("destroyable cliff third is not", !Tile(1302, &CellClass::Tile_Is_DestroyableCliff));

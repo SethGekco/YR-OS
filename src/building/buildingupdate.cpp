@@ -17,6 +17,8 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
 #include "rules/rulesclass.h"
@@ -456,10 +458,18 @@ void BuildingClass::Update()
 					}
 				}
 				CellStruct mine;
+				if constexpr (Library::Points) {
+					// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge near
+					// (and no concrete one) goes as a concrete one.
+					Library::Alpha2::Push_Rail_Work(!wooden && Library::Alpha2::Rail_Bridge_Near(*GetMapCoords(&mine)));
+				}
 				if (wooden) {
 					MapClass::Instance.DestroyWoodBridgeAt(*GetMapCoords(&mine)); // 0x574C20
 				} else {
 					MapClass::Instance.DestroyConcreteBridgeAt(*GetMapCoords(&mine)); // 0x574000
+				}
+				if constexpr (Library::Points) {
+					Library::Alpha2::Pop_Rail_Work();
 				}
 				C4Applied = false;
 				C4AppliedBy = nullptr;

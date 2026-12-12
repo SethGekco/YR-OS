@@ -8,6 +8,7 @@
 // search longer than 15 steps (the hierarchical estimate needs a map with
 // many subzones) and a harvest of real ore (the Tiberium and overlay
 // tables).
+#include "alpha2_rail.h"
 #include "w12n_common.h"
 
 #include "astar/astarclass.h"
@@ -279,9 +280,36 @@ void TestDisguise(Things & t)
 	Unsorted::CurrentFrame = Frame + 9;
 	unit.UpdateDisguise();
 	Check("allied infantry: kept", unit.Disguised && t.Unit.RadarFlashes == 1);
+	t.Infantry.Owner = &t.Enemy;
+	// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): on a tile of the
+	// rail set (here at 300) the cells' bridge decks are looked at, as on
+	// the concrete set's: the infantryman below is not seen, one on the
+	// deck is.
+	world->At(5, 5).IsoTileTypeIndex = 305;
+	for (bool library : {false, true}) {
+		if (library) {
+			Alpha2Rail::Choose(300);
+		}
+		unit.Disguised = true;
+		unit.Disguise = mirages[0];
+		Unsorted::CurrentFrame = Frame + 10;
+		t.Unit.RadarFlashes = 0;
+		unit.UpdateDisguise();
+		Check(library ? "rail tile alpha2: the infantry below not seen" : "rail tile: the infantry seen without the library",
+			unit.Disguised == library);
+		if (library) {
+			world->At(6, 5).FirstObject = nullptr;
+			world->At(6, 5).AltObject = &t.Infantry;
+			Unsorted::CurrentFrame = Frame + 11;
+			unit.UpdateDisguise();
+			Check("rail tile alpha2: the infantry on the deck seen", !unit.Disguised);
+			world->At(6, 5).AltObject = nullptr;
+		}
+		Library::Clear();
+	}
+	world->At(5, 5).IsoTileTypeIndex = 0;
 	world->At(6, 5).FirstObject = nullptr;
 	Game::IsActive = false;
-	t.Infantry.Owner = &t.Enemy;
 
 	// The mind control ring: hidden while disguised from another player.
 	Ready(t);

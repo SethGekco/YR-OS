@@ -8,6 +8,7 @@
 // two residual entries Sin[4096] = +1.2246e-16 and Sin[8192] = -2.4493e-16
 // (src/runtime/math.cpp), whose products pull a whole number just below
 // itself before the truncation (worked out by hand; see each check).
+#include "alpha2_rail.h"
 #include "fakes.h"
 #include "w12a_typerules.h"
 
@@ -154,6 +155,23 @@ void TestMovementZone()
 	past.IsoTileTypeIndex = 10;
 	Check("zone: no bridge tile gives the From end",
 		zones->GetMovementZoneType(CellStruct{5, 4}, MovementZone::Infantry, true) == 726);
+	// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): a tile of the rail
+	// set (here at 440) as the other bridge sets'.
+	past.IsoTileTypeIndex = 445;
+	Check("zone: a rail tile without the library gives the From end",
+		zones->GetMovementZoneType(CellStruct{5, 4}, MovementZone::Infantry, true) == 726);
+	Alpha2Rail::Choose(440);
+	Check("zone alpha2: a rail tile gives the To end",
+		zones->GetMovementZoneType(CellStruct{5, 4}, MovementZone::Infantry, true) == 732);
+	past.Land = LandType::Rock;
+	Check("zone alpha2: rock under a rail tile gives the From end",
+		zones->GetMovementZoneType(CellStruct{5, 4}, MovementZone::Infantry, true) == 726);
+	past.Land = LandType::Road;
+	past.IsoTileTypeIndex = 456;
+	Check("zone alpha2: past the rail set gives the From end",
+		zones->GetMovementZoneType(CellStruct{5, 4}, MovementZone::Infantry, true) == 726);
+	Library::Clear();
+	past.IsoTileTypeIndex = 10;
 
 	// A north-south connection walks south: (20, 2) - (20, 9), heads at
 	// (20, 5), then (20, 6) a bridge tile: the To end, entry 31 * 9 + 20 =

@@ -4,7 +4,11 @@
 // the disassembly, on the wave 10a world (16 x 16 cells). The low bridges
 // are overlays written straight into the cells (wood 0x4A .., concrete
 // 0xCD ..); the high bridges are tiles of the two sets, here put at 20
-// (WoodBridgeSet) and 40 (BridgeSet) with 60 tile types lent.
+// (WoodBridgeSet) and 40 (BridgeSet) with 80 tile types lent.
+//
+// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): the rail set, here at
+// 60, is a third set of high bridge tiles.
+#include "alpha2_rail.h"
 #include "w10a_world.h"
 
 #include <cstdio>
@@ -15,7 +19,7 @@ namespace {
 
 World * world = nullptr;
 
-constexpr int TileCount = 60;
+constexpr int TileCount = 80;
 IsometricTileTypeClass Tiles[TileCount];
 IsometricTileTypeClass * TileItems[TileCount];
 
@@ -173,6 +177,26 @@ void TestHigh()
 	Tiles[42].CellsAcross = 0;
 	Check("high: no cells across, false", !Broken(6, 6));
 	Tiles[42].CellsAcross = 3;
+
+	// Library Alpha 2: tile 62 is piece 2 of the rail set, as tile 42 of
+	// the concrete set above; without the library it is no bridge tile and
+	// the broken low bridge met before it decides. (The connections go
+	// before the world is reset: Reset links the subzones across them.)
+	Map().ZoneConnections.Clear();
+	Clean();
+	world->At(6, 5).OverlayTypeIndex = 0x64;
+	world->At(6, 6).IsoTileTypeIndex = 62;
+	world->At(6, 6).SubTileIndex = 0;
+	Map().ZoneConnections.AddItem(ZoneConnectionClass(CellStruct{2, 8}, CellStruct{6, 8}, true, nullptr));
+	Map().ZoneConnections.AddItem(ZoneConnectionClass(CellStruct{0, 8}, CellStruct{2, 8}, true, nullptr));
+	Check("high rail: no library, the low bridge decides: true", Broken(6, 6));
+	Alpha2Rail::Choose(60);
+	Check("high rail alpha2: the rail tile later in the scan, both flagged: false", !Broken(6, 6));
+	Map().ZoneConnections.Items[1].unknown_bool_08 = false;
+	Check("high rail alpha2: the next unflagged: true", Broken(6, 6));
+	world->At(6, 6).IsoTileTypeIndex = 67;
+	Check("high rail alpha2: piece 7 has no direction: false", !Broken(6, 6));
+	Library::Clear();
 }
 
 } // namespace

@@ -35,7 +35,12 @@
 //  17 straight. Marble madness: set 0's tiles 2 + (index - 0), set 1's
 //  NonMarbleMadness 0 + (index - 2); the look-alikes (not in the array)
 //  keep the set number.
+//
+// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): the lunar INI's
+// TrainBridgeSet 2 is matched and cleared with the other bridges; the
+// temperate INI's TrainBridgeSet 0 gives the rail set's first tile 0.
 // VERIFIES 0x545150
+#include "alpha2_rail.h"
 #include "animtype/animtypeclass.h"
 #include "convert/bytepalette.h"
 #include "graphics/surface.h"
@@ -108,7 +113,7 @@ bool NoFile(IsometricTileTypeClass const * tile)
 char const LunarIni[] =
 	"[General]\n"
 	"ClearTile=0\nRoughTile=1\nSlopeSetPieces2=2\nHeightBase=3\nDestroyableCliffs=5\n"
-	"ShorePieces=1\nWaterSet=1\nCliffSet=2\nBridgeTopLeft1=17\n"
+	"ShorePieces=1\nWaterSet=1\nCliffSet=2\nBridgeTopLeft1=17\nTrainBridgeSet=2\n"
 	"[TileSet0000]\nSetName=Clear\nFileName=w19la\nTilesInSet=2\nLastTilesInSet=2\nMarbleMadness=1\n"
 	"ToSnowTheater=4\n"
 	"[TileSet0001]\nSetName=Shore\nFileName=w19lb\nTilesInSet=3\nLastTilesInSet=1\nNonMarbleMadness=0\n"
@@ -148,7 +153,11 @@ void TestLunar(TileLoader::DeleteWatch & watch)
 	IsometricTileTypeClass::BridgeMiddle2 = 33;
 	IsometricTileTypeClass::SetStarts[4] = 77;
 
+	Library::Clear();
+	Library::Select(Library::Id::Alpha2);
 	IsometricTileTypeClass::LoadTiles(5, false);
+	Check("alpha2: the lunar theater: the rail bridges cleared too", Library::Alpha2::Rail_Bridge_Set() == -1);
+	Library::Clear();
 
 	DynamicVectorClass<IsometricTileTypeClass *> const & tiles = IsometricTileTypeClass::Array;
 	Check("nothing in the array before: nothing deleted", watch.Deleted.empty());
@@ -252,12 +261,20 @@ void TestOnDemand(TileLoader::DeleteWatch & watch)
 	// Each listed tile, then its variants (the destructor deletes the
 	// chain: a1, a1a, a2, a2a, ...).
 	std::vector<IsometricTileTypeClass *> const before = TileLoader::DeletionOrder(listed);
-	TheaterFile ini("TEMPERATMD.INI", "[TileSet0000]\nSetName=Plain\nFileName=w19ld\nTilesInSet=1\n");
+	TheaterFile ini("TEMPERATMD.INI",
+		"[General]\nTrainBridgeSet=0\n[TileSet0000]\nSetName=Plain\nFileName=w19ld\nTilesInSet=1\n");
 	TheaterFile d01("w19ld01.TEM", TileFile(201));
 	TheaterFile d01a("w19ld01a.MMT", TileFile(202));
 	watch.Deleted.clear();
 
+	Library::Clear();
+	Library::Select(Library::Id::Alpha2);
 	IsometricTileTypeClass::LoadTiles(0, true);
+	Check("alpha2: the rail set's first tile", Library::Alpha2::Rail_Bridge_Set() == 0);
+	Library::Select(Library::Id::Alpha1);
+	Check("alpha1: no rail set", Library::Alpha2::Rail_Bridge_Set() == -1);
+	Library::Clear();
+	Check("no library: no rail set", Library::Alpha2::Rail_Bridge_Set() == -1);
 
 	Check("on demand: the lunar tiles and their variants deleted in order", watch.Deleted == before
 		&& before.size() > listed.size());

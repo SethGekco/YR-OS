@@ -9,6 +9,8 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/vectorbuilt.h"
 #include "tube/tubeclass.h"
@@ -1259,7 +1261,13 @@ void MapClass::LinkSubzonesAcross(ZoneConnectionClass const * connection, int le
 	CellStruct sideB;
 	CellStruct farA;
 	CellStruct farB;
-	if (!cell->Tile_Is_Bridge() && !cell->Tile_Is_WoodBridge()) {
+	int rail = -1;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge, as the two
+		// kinds.
+		rail = Library::Alpha2::Rail_Set_Of(cell);
+	}
+	if (rail == -1 && !cell->Tile_Is_Bridge() && !cell->Tile_Is_WoodBridge()) {
 		// A tunnel: left and right of the way out, and the far ends of the
 		// tunnels that start there.
 		TubeClass const * const tube = cell->GetTunnel();
@@ -1284,7 +1292,12 @@ void MapClass::LinkSubzonesAcross(ZoneConnectionClass const * connection, int le
 		AStarClass::FollowFaces(&farB, sideB, tubeB->FaceCount, tubeB->Faces);
 	} else {
 		// A bridge: the cells across its direction, at both ends.
-		int const first = cell->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+		int first = cell->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+		if constexpr (Library::Points) {
+			if (rail != -1) {
+				first = rail;
+			}
+		}
 		unsigned const face = static_cast<unsigned>(BridgeSideFaces[cell->IsoTileTypeIndex - first]);
 		sideA = Neighbour(from, face);
 		sideB = Neighbour(from, face - 4);
@@ -1676,7 +1689,13 @@ void MapClass::RebuildZoneConnections()
 	ZoneConnections.Clear(); // +0x50, slot 3
 	CellIteratorReset();     // in line
 	for (CellClass * cell = CellIteratorNext(); cell != nullptr; cell = CellIteratorNext()) {
-		if (!cell->Tile_Is_Bridge() && !cell->Tile_Is_WoodBridge()) {
+		int rail = -1;
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge, as the
+			// two kinds.
+			rail = Library::Alpha2::Rail_Set_Of(cell);
+		}
+		if (rail == -1 && !cell->Tile_Is_Bridge() && !cell->Tile_Is_WoodBridge()) {
 			// A tunnel mouth: a tunnel tile with tunnel tiles on both
 			// sides along one of the two axes.
 			if (!cell->Tile_Is_Tunnel()) {
@@ -1707,7 +1726,12 @@ void MapClass::RebuildZoneConnections()
 			continue;
 		}
 
-		int const set = cell->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet; // 0xAA0E28, 0xABAD1C
+		int set = cell->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet; // 0xAA0E28, 0xABAD1C
+		if constexpr (Library::Points) {
+			if (rail != -1) {
+				set = rail;
+			}
+		}
 		// Within the sixteen of the set: the tile is a bridge tile
 		// (Tile_Is_Bridge and Tile_Is_WoodBridge test the sixteen).
 		int const tile = cell->IsoTileTypeIndex - set; // +0x38
@@ -1732,9 +1756,18 @@ void MapClass::RebuildZoneConnections()
 			if (found) {
 				break;
 			}
-			if (walk->Tile_Is_Bridge() || walk->Tile_Is_WoodBridge()) {
-				int const other = walk->IsoTileTypeIndex
+			int walkRail = -1;
+			if constexpr (Library::Points) {
+				walkRail = Library::Alpha2::Rail_Set_Of(walk);
+			}
+			if (walkRail != -1 || walk->Tile_Is_Bridge() || walk->Tile_Is_WoodBridge()) {
+				int other = walk->IsoTileTypeIndex
 					- (walk->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet);
+				if constexpr (Library::Points) {
+					if (walkRail != -1) {
+						other = walk->IsoTileTypeIndex - walkRail;
+					}
+				}
 				// -1 is tested for (the tile is a bridge tile, within the
 				// sixteen, so the test never holds).
 				if (other != -1 && BridgeEndCells[other] == static_cast<unsigned char>(walk->SubTileIndex)) {
@@ -1777,6 +1810,18 @@ void MapClass::UnlinkSubzonesAcross(ZoneConnectionClass const * connection)
 		sideB = Neighbour(from, face - 4);
 		farA = Neighbour(to, face);
 		farB = Neighbour(to, face - 4);
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge, as the two
+		// kinds.
+		int const rail = Library::Alpha2::Rail_Set_Of(cell);
+		if (rail != -1) {
+			unsigned const face = static_cast<unsigned>(BridgeSideFaces[cell->IsoTileTypeIndex - rail]);
+			sideA = Neighbour(from, face);
+			sideB = Neighbour(from, face - 4);
+			farA = Neighbour(to, face);
+			farB = Neighbour(to, face - 4);
+		}
 	}
 	if constexpr (Fixes::Enabled) {
 		if (LevelAndPassabilityStruct2pointer_70 == nullptr) { // +0x70
@@ -1881,6 +1926,18 @@ void MapClass::RelinkSubzonesAcross(ZoneConnectionClass const * connection)
 		sideB = Neighbour(from, face - 4);
 		farA = Neighbour(to, face);
 		farB = Neighbour(to, face - 4);
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge, as the two
+		// kinds.
+		int const rail = Library::Alpha2::Rail_Set_Of(cell);
+		if (rail != -1) {
+			unsigned const face = static_cast<unsigned>(BridgeSideFaces[cell->IsoTileTypeIndex - rail]);
+			sideA = Neighbour(from, face);
+			sideB = Neighbour(from, face - 4);
+			farA = Neighbour(to, face);
+			farB = Neighbour(to, face - 4);
+		}
 	}
 	if constexpr (Fixes::Enabled) {
 		if (LevelAndPassabilityStruct2pointer_70 == nullptr) { // +0x70

@@ -6,8 +6,14 @@
 // overlays (0x18, 0x19, 0xED, 0xEE) keeping their cell's OverlayData (their
 // Mark lays bridges) and the type picture loaded from a file (the types
 // here are given one).
+//
+// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): the rail bridge
+// overlays 0x3B and 0x3C keep their cell's OverlayData as the bridge
+// overlays do; seen with no [OverlayDataPack] (which would write every
+// cell's data afterwards).
 // VERIFIES 0x5FD2E0
 // VERIFIES 0x5FD6A0
+#include "alpha2_rail.h"
 #include "w10a_world.h"
 
 #include "abstract/abstractclass.h"
@@ -164,6 +170,43 @@ int main()
 	CCINIClass empty;
 	OverlayClass::Read_INI(empty);
 	Check("no sections: nothing placed", world.At(5, 5).OverlayTypeIndex == -1);
+
+	// Library Alpha 2: the rail bridge overlays keep the data. Types up to
+	// 0x3C, the two rail ones with a picture.
+	for (int i = OverlayTypeClass::Array.Count; i <= 0x3C; ++i) {
+		std::snprintf(name, sizeof name, "OV%d", i);
+		new OverlayTypeClass(name);
+	}
+	OverlayTypeClass::ArrayItems[0x3B]->Image = image;
+	OverlayTypeClass::ArrayItems[0x3C]->Image = image;
+	world.Reset();
+	world.At(9, 9).OverlayTypeIndex = 0x3B;
+	world.At(10, 10).OverlayTypeIndex = 0x3C;
+	DSurface::Alternate = &alternate;
+	CCINIClass railIni;
+	OverlayClass::Write_INI(railIni);
+	DSurface::Alternate = savedAlternate;
+	railIni.Clear("OverlayDataPack", nullptr);
+	for (bool library : {false, true}) {
+		world.Reset();
+		world.At(9, 9).OverlayData = 4;
+		world.At(10, 10).OverlayData = 4;
+		if (library) {
+			Alpha2Rail::Choose(-1);
+		}
+		DSurface::Alternate = &alternate;
+		OverlayClass::Read_INI(railIni);
+		DSurface::Alternate = savedAlternate;
+		Library::Clear();
+		bool const placed = world.At(9, 9).OverlayTypeIndex == 0x3B && world.At(10, 10).OverlayTypeIndex == 0x3C;
+		bool const kept = world.At(9, 9).OverlayData == 4 && world.At(10, 10).OverlayData == 4;
+		if (library) {
+			Check("rail alpha2: placed, the data kept", placed && kept);
+		} else {
+			Check("rail: placed, the data not kept without the library", placed && world.At(9, 9).OverlayData == 0
+				&& world.At(10, 10).OverlayData == 0);
+		}
+	}
 
 	ScenarioClass::NewINIFormat = 0;
 	Unsorted::ScenarioInit = 0;

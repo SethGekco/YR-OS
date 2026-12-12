@@ -35,12 +35,18 @@
 // wood middle piece along X is tile 22, damaged near 23, far 24, both 25,
 // the gap 26), BridgeMiddle2 8 (27 .. 31); the heads 13 .. 20.
 //
+// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): a third set, the rail
+// set at 60 (tiles 60 .. 75), and the rail overlays 0x3B and 0x3C. The
+// high bridge functions are run for it as the hut and DamageBridgeAt run
+// them: the concrete ones with a rail bridge in hand.
+//
 // Not pinned: the redraw rectangle Collapse...Span joins (only that it
 // grows), the bridge events it raises (no tags here), the unreachable
 // second branches of the destroyed middle piece, and DamageBridgeAt's low
 // bridges beyond the dispatch (the low-bridge functions have their own
 // test, w10m_bridge_test).
 #include "runtime/fixes.h"
+#include "alpha2_rail.h"
 #include "w10a_world.h"
 
 #include "types/warheadtypeclass.h"
@@ -55,9 +61,10 @@ World * worldPointer = nullptr;
 #define world (*worldPointer)
 
 constexpr int OverlayCount = 0xF0;
-constexpr int TileCount = 60;
+constexpr int TileCount = 80;
 constexpr int WoodSet = 20;
 constexpr int ConcreteSet = 40;
+constexpr int RailSet = 60;
 constexpr int M1 = 3;
 constexpr int M2 = 8;
 
@@ -510,10 +517,16 @@ void TestDamageHigh()
 		bool (MapClass::*Damage)(CellStruct const *);
 		int Set;
 		bool Concrete;
+		bool Rail; // library Alpha 2: the concrete function with a rail bridge in hand
 	};
-	Kind const kinds[2] = {{&MapClass::DamageHighWoodBridge, WoodSet, false}, {&MapClass::DamageHighBridge, ConcreteSet, true}};
+	Kind const kinds[3] = {{&MapClass::DamageHighWoodBridge, WoodSet, false, false},
+		{&MapClass::DamageHighBridge, ConcreteSet, true, false}, {&MapClass::DamageHighBridge, RailSet, true, true}};
 	CellStruct const hit{6, 6};
 	for (Kind const & kind : kinds) {
+		if (kind.Rail) {
+			Alpha2Rail::Choose(RailSet);
+		}
+		Alpha2Rail::InHand const hand(kind.Rail);
 		// Not a bridge at all.
 		Clear();
 		Check("high: no bridge", !(map.*kind.Damage)(&hit));
@@ -580,17 +593,19 @@ void TestDamageHigh()
 		// a place to hit. The neighbours south (4) and north (0) are
 		// weakened - by the concrete bridge's functions in both kinds
 		// (quirk), so a middle piece of the concrete set next door shows
-		// the damage and one of the wood set does not.
+		// the damage and one of the wood set does not. (With a rail
+		// bridge in hand those functions compare with the rail set.)
 		Clear();
 		piece.IsoTileTypeIndex = kind.Set + M2 - 1;
 		piece.SubTileIndex = 5;
 		Check("high Y: a tile cell above 4", !(map.*kind.Damage)(&hit) && piece.IsoTileTypeIndex == kind.Set + M2 - 1);
 		piece.SubTileIndex = 2;
-		At(Next(hit, 4)).IsoTileTypeIndex = ConcreteSet + M2 - 1 + 2; // damaged far: the near side's damage makes it both
-		At(Next(hit, 0)).IsoTileTypeIndex = WoodSet + M2 - 1 + 1;     // damaged near: the far side's would make it both
+		int const sideSet = kind.Rail ? RailSet : ConcreteSet;
+		At(Next(hit, 4)).IsoTileTypeIndex = sideSet + M2 - 1 + 2; // damaged far: the near side's damage makes it both
+		At(Next(hit, 0)).IsoTileTypeIndex = WoodSet + M2 - 1 + 1; // damaged near: the far side's would make it both
 		Check("high Y: the first hit", !(map.*kind.Damage)(&hit) && piece.IsoTileTypeIndex == kind.Set + M2 + 2);
 		Check("high Y: the concrete neighbour is weakened, the wooden one is not (quirk for wood)",
-			At(Next(hit, 4)).IsoTileTypeIndex == ConcreteSet + M2 + 2 && At(Next(hit, 0)).IsoTileTypeIndex == WoodSet + M2);
+			At(Next(hit, 4)).IsoTileTypeIndex == sideSet + M2 + 2 && At(Next(hit, 0)).IsoTileTypeIndex == WoodSet + M2);
 		At(Next(hit, 4)).IsoTileTypeIndex = 0xFFFF;
 		At(Next(hit, 0)).IsoTileTypeIndex = 0xFFFF;
 		map.CellStructs1.Clear();
@@ -675,6 +690,7 @@ void TestDamageHigh()
 		At(hit).BridgeOwnerCell = nullptr;
 	}
 	Clear();
+	Library::Clear();
 }
 
 void TestDamageBridgeAt()
@@ -751,6 +767,58 @@ void TestDamageBridgeAt()
 		Check("at: a low bridge overlay goes to its own function", answer == direct && overlayAfter == cell.OverlayTypeIndex
 			&& frameAfter == cell.OverlayData);
 	}
+
+	// Library Alpha 2 (TrainBridgeSet): a middle piece of the rail set,
+	// and the rail overlays 0x3B and 0x3C, go to the concrete function
+	// with a rail bridge in hand; none is in hand afterwards.
+	Alpha2Rail::Choose(RailSet);
+	Clear();
+	cell.IsoTileTypeIndex = RailSet + M1 - 1;
+	cell.SubTileIndex = 4;
+	map.DamageBridgeAt(&hit);
+	Check("at alpha2: a rail middle piece", cell.IsoTileTypeIndex == RailSet + M1 + 2);
+	Check("at alpha2: no rail bridge in hand afterwards", Library::Alpha2::Work_Set(true, ConcreteSet) == ConcreteSet);
+	for (int overlay : {0x3B, 0x3C}) {
+		Clear();
+		cell.Flags = static_cast<unsigned>(CellFlag::BridgeOwner) | static_cast<unsigned>(CellFlag::BridgeHead);
+		cell.OverlayTypeIndex = overlay;
+		cell.OverlayData = 0;
+		Check("at alpha2: a rail overlay, the first hit", !map.DamageBridgeAt(&hit) && cell.OverlayData == 6);
+		Check("at alpha2: the second brings the span down", map.DamageBridgeAt(&hit) && cell.OverlayTypeIndex == -1);
+	}
+	// gamemd's tests come first: a concrete or wood overlay over a rail
+	// middle piece is that kind's (the rail tile is left alone).
+	for (int overlay : {0x18, 0xED}) {
+		Clear();
+		cell.Flags = static_cast<unsigned>(CellFlag::BridgeOwner) | static_cast<unsigned>(CellFlag::BridgeHead);
+		cell.OverlayTypeIndex = overlay;
+		cell.OverlayData = 0;
+		cell.IsoTileTypeIndex = RailSet + M1 - 1;
+		cell.SubTileIndex = 4;
+		map.DamageBridgeAt(&hit);
+		Check("at alpha2: gamemd's kinds first", cell.OverlayData == 6 && cell.IsoTileTypeIndex == RailSet + M1 - 1);
+	}
+	// A rail bridge in hand outside (a hut's) is not one for gamemd's
+	// kinds: a concrete middle piece takes the concrete set's damage.
+	Clear();
+	cell.IsoTileTypeIndex = ConcreteSet + M1 - 1;
+	cell.SubTileIndex = 4;
+	{
+		Alpha2Rail::InHand const hand;
+		map.DamageBridgeAt(&hit);
+	}
+	Check("at alpha2: gamemd's kinds without the rail bridge in hand", cell.IsoTileTypeIndex == ConcreteSet + M1 + 2);
+	// Without the library the rail set and overlays are no bridge.
+	Library::Clear();
+	Clear();
+	cell.IsoTileTypeIndex = RailSet + M1 - 1;
+	cell.SubTileIndex = 4;
+	Check("at: a rail middle piece without the library", !map.DamageBridgeAt(&hit) && cell.IsoTileTypeIndex == RailSet + M1 - 1);
+	Clear();
+	cell.Flags = static_cast<unsigned>(CellFlag::BridgeOwner) | static_cast<unsigned>(CellFlag::BridgeHead);
+	cell.OverlayTypeIndex = 0x3B;
+	cell.OverlayData = 0;
+	Check("at: a rail overlay without the library", !map.DamageBridgeAt(&hit) && cell.OverlayData == 0);
 	Clear();
 }
 
@@ -818,6 +886,26 @@ void TestZones()
 	Check("rebuild: a wooden bridge along Y", map.ZoneConnections.Count == 1 && map.ZoneConnections.Items[0].FromMapCoords.X == 6
 		&& map.ZoneConnections.Items[0].FromMapCoords.Y == 5 && map.ZoneConnections.Items[0].ToMapCoords.X == 6
 		&& map.ZoneConnections.Items[0].ToMapCoords.Y == 6);
+	// Library Alpha 2: the rail set the same; without the library its
+	// tiles are none (no tunnel either).
+	Clear();
+	world.At(5, 6).IsoTileTypeIndex = RailSet + 6;
+	world.At(5, 6).SubTileIndex = 4;
+	world.At(6, 6).IsoTileTypeIndex = RailSet + 8;
+	world.At(7, 6).IsoTileTypeIndex = RailSet + 7;
+	world.At(7, 6).SubTileIndex = 4;
+	map.RebuildZoneConnections();
+	Check("rebuild: rail tiles without the library", map.ZoneConnections.Count == 0);
+	Alpha2Rail::Choose(RailSet);
+	map.RebuildZoneConnections();
+	Check("rebuild alpha2: a rail bridge", map.ZoneConnections.Count == 1 && map.ZoneConnections.Items[0].FromMapCoords.X == 5
+		&& map.ZoneConnections.Items[0].ToMapCoords.X == 7 && map.ZoneConnections.Items[0].unknown_bool_08);
+	// A rail tile on the way of a concrete bridge is a bridge tile too.
+	world.At(5, 6).IsoTileTypeIndex = ConcreteSet + 6;
+	map.RebuildZoneConnections();
+	Check("rebuild alpha2: a rail tile ends a concrete bridge's walk", map.ZoneConnections.Count == 1
+		&& map.ZoneConnections.Items[0].ToMapCoords.X == 7);
+	Library::Clear();
 
 	// UnlinkSubzonesAcross: tile 6's side cells are north (face 0) and
 	// south (face 4) of each end. The subzone numbers are written by hand
@@ -834,29 +922,54 @@ void TestZones()
 		short Subzone;
 	};
 	Number const numbers[6] = {{5, 6, 10}, {7, 6, 11}, {5, 5, 12}, {7, 5, 13}, {5, 7, 14}, {7, 7, 15}};
-	for (int level : {0, 2}) {
-		DynamicVectorClass<SubzoneTrackingStruct> & tracking = map.SubzoneTracking[level];
-		tracking.SetCapacity(16, nullptr);
-		tracking.Count = 16;
-		for (Number const & n : numbers) {
-			world.SubEntry(n.X, n.Y).word_0[level] = n.Subzone;
-		}
-		auto const neighbours = [&tracking](int subzone, std::initializer_list<unsigned> list) {
-			tracking.Items[subzone].SubzoneConnections.Clear();
-			for (unsigned other : list) {
-				SubzoneConnectionStruct item;
-				item.unknown_dword_0 = other;
-				item.unknown_byte_4 = 1; // the flag is not compared
-				tracking.Items[subzone].SubzoneConnections.AddItem(item);
+	auto const setUp = [&] {
+		for (int level : {0, 2}) {
+			DynamicVectorClass<SubzoneTrackingStruct> & tracking = map.SubzoneTracking[level];
+			tracking.SetCapacity(16, nullptr);
+			tracking.Count = 16;
+			for (Number const & n : numbers) {
+				world.SubEntry(n.X, n.Y).word_0[level] = n.Subzone;
 			}
-		};
-		neighbours(10, {9, 11, 8});
-		neighbours(11, {10});
-		neighbours(12, {13, 10});
-		neighbours(13, {12});
-		neighbours(14, {15});
-		neighbours(15, {7, 14});
-	}
+			auto const neighbours = [&tracking](int subzone, std::initializer_list<unsigned> list) {
+				tracking.Items[subzone].SubzoneConnections.Clear();
+				for (unsigned other : list) {
+					SubzoneConnectionStruct item;
+					item.unknown_dword_0 = other;
+					item.unknown_byte_4 = 1; // the flag is not compared
+					tracking.Items[subzone].SubzoneConnections.AddItem(item);
+				}
+			};
+			neighbours(10, {9, 11, 8});
+			neighbours(11, {10});
+			neighbours(12, {13, 10});
+			neighbours(13, {12});
+			neighbours(14, {15});
+			neighbours(15, {7, 14});
+		}
+	};
+	// Library Alpha 2: the same from a tile of the rail set; without the
+	// library such a first cell is no bridge tile (only the ends part).
+	auto const sidesParted = [&] {
+		bool parted = true;
+		for (int level : {0, 2}) {
+			DynamicVectorClass<SubzoneConnectionStruct> const & north = map.SubzoneTracking[level].Items[12].SubzoneConnections;
+			for (int i = 0; i < north.Count; ++i) {
+				parted = parted && north.Items[i].unknown_dword_0 != 13;
+			}
+		}
+		return parted;
+	};
+	setUp();
+	world.At(5, 6).IsoTileTypeIndex = RailSet + 6;
+	map.UnlinkSubzonesAcross(&link);
+	Check("unlink: a rail tile without the library: the sides stay", !sidesParted());
+	setUp();
+	Alpha2Rail::Choose(RailSet);
+	map.UnlinkSubzonesAcross(&link);
+	Library::Clear();
+	Check("unlink alpha2: a rail tile: the sides part", sidesParted());
+	world.At(5, 6).IsoTileTypeIndex = ConcreteSet + 6;
+	setUp();
 	map.UnlinkSubzonesAcross(&link);
 	for (int level : {0, 2}) {
 		DynamicVectorClass<SubzoneTrackingStruct> const & tracking = map.SubzoneTracking[level];

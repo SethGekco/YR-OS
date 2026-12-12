@@ -1994,6 +1994,8 @@ bool TechnoClass::EnterIdleMode(bool, bool)
 }
 
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 
 namespace {
 
@@ -2042,6 +2044,14 @@ bool IsBridgeRampTile(int tile)
 {
 	if (tile == 0xFFFF || tile == 0xFF) {
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): one of the rail set's, as
+		// the concrete set's (the wood set's do not count).
+		int const rail = Library::Alpha2::Rail_Bridge_Set();
+		if (rail != -1 && tile - rail + 1 > 6 && tile - rail + 1 < 0x11) {
+			return true;
+		}
 	}
 	int const offset = tile - IsometricTileTypeClass::BridgeSet + 1;
 	return offset > 6 && offset < 0x11;

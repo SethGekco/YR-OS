@@ -28,6 +28,8 @@
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "radar/radarclass.h"
@@ -104,7 +106,12 @@ void WeakenBridgeEnd(MapClass * map, BridgeEnd const & end, CellStruct const * f
 			}
 		}
 	}
-	int const set = end.Set();
+	int set = end.Set();
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge in hand
+		// takes its own set.
+		set = Library::Alpha2::Work_Set(end.Concrete, set);
+	}
 	int const middle = end.Middle();
 	int const offset = cell->IsoTileTypeIndex - set + 1; // +0x38
 	if (end.IsHead(offset)) {
@@ -173,7 +180,12 @@ void BreakBridgeEnd(MapClass * map, BridgeEnd const & end, CellStruct const * fr
 			RadarClass::Instance.QueueCell(&cell->MapCoords); // +0x24; the Map object 0x87F7E8
 		}
 	}
-	int const set = end.Set();
+	int set = end.Set();
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge in hand
+		// takes its own set.
+		set = Library::Alpha2::Work_Set(end.Concrete, set);
+	}
 	int const middle = end.Middle();
 	int const offset = cell->IsoTileTypeIndex - set + 1; // +0x38
 	if (end.IsHead(offset)) {
@@ -359,7 +371,12 @@ CellStruct DestroyMiddlePiece(MapClass * map, bool alongY, int gapTile, CellClas
 // function). See MapClass::CollapseWoodBridgeSpan.
 bool CollapseSpan(MapClass * map, bool concrete, CellStruct const * cell, int direction, RectangleStruct * rect)
 {
-	int const set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+	int set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge in hand
+		// takes its own set.
+		set = Library::Alpha2::Work_Set(concrete, set);
+	}
 	CellClass * walk = MapClass::Instance.GetCellAt(*cell); // in line, the global map's
 	CellStruct const first = Step(walk->MapCoords, direction);
 
@@ -462,7 +479,12 @@ bool CollapseSpan(MapClass * map, bool concrete, CellStruct const * cell, int di
 // 0x571050 and 0x576770. See MapClass::CollapseWoodBridgeNear.
 void CollapseNear(MapClass * map, bool concrete, CellStruct const * cell)
 {
-	int const set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+	int set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge in hand
+		// takes its own set.
+		set = Library::Alpha2::Work_Set(concrete, set);
+	}
 	// The first neighbour, from the north round, with a bridge overlay
 	// (BridgeHead) or a laid-down bridge (BridgeBody); the last one tried
 	// when there is none.
@@ -577,7 +599,12 @@ void CollapseNear(MapClass * map, bool concrete, CellStruct const * cell)
 // 0x571490 and 0x576BA0. See MapClass::DamageHighWoodBridge.
 bool DamageHigh(MapClass * map, bool concrete, CellStruct const * cell)
 {
-	int const set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+	int set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge in hand
+		// takes its own set.
+		set = Library::Alpha2::Work_Set(concrete, set);
+	}
 	int const middle1 = IsometricTileTypeClass::BridgeMiddle1;
 	int const middle2 = IsometricTileTypeClass::BridgeMiddle2;
 	CellClass * at = MapClass::Instance.GetCellAt(*cell); // in line, the global map's
@@ -847,12 +874,27 @@ bool MapClass::DamageBridgeAt(CellStruct const * cell)
 				owner = Instance.GetCellAt(at->BridgeOwnerCell->MapCoords);
 			}
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha2 TrainBridgeSet (1.05): gamemd's two kinds with
+			// no rail bridge in hand.
+			Library::Alpha2::Push_Rail_Work(false);
+		}
 		if ((owner != nullptr && (owner->OverlayTypeIndex == 0x18 || owner->OverlayTypeIndex == 0x19))
 			|| isMiddle(at->IsoTileTypeIndex - IsometricTileTypeClass::BridgeSet + 1)) { // +0x38; 0xAA0E28
 			result = DamageHighBridge(cell); // 0x576BA0
 		} else if ((owner != nullptr && (owner->OverlayTypeIndex == 0xED || owner->OverlayTypeIndex == 0xEE))
 			|| isMiddle(at->IsoTileTypeIndex - IsometricTileTypeClass::WoodBridgeSet + 1)) { // 0xABAD1C
 			result = DamageHighWoodBridge(cell); // 0x571490
+		}
+		if constexpr (Library::Points) {
+			Library::Alpha2::Pop_Rail_Work();
+			// A rail bridge when neither took the hit: the concrete
+			// bridge's function with the rail one in hand.
+			if (Library::Alpha2::Rail_Takes_Hit(owner, at)) {
+				Library::Alpha2::Push_Rail_Work(true);
+				result = DamageHighBridge(cell);
+				Library::Alpha2::Pop_Rail_Work();
+			}
 		}
 	}
 	// What was moving onto the cells that blew up (CellClass::BlowUpBridge
@@ -882,7 +924,12 @@ bool IsMiddleOrGap(int offset, int middle)
 // MapClass::RepairWoodBridgeSpan.
 void RepairSpan(MapClass * map, bool concrete, CellClass * start, int direction, RectangleStruct * rect)
 {
-	int const set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet; // 0xAA0E28, 0xABAD1C
+	int set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet; // 0xAA0E28, 0xABAD1C
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge in hand
+		// takes its own set.
+		set = Library::Alpha2::Work_Set(concrete, set);
+	}
 	CellClass * walk = MapClass::Instance.GetCellAt(start->MapCoords); // in line, the global map's
 	bool relink = false;
 	// The cells around each gap filled, worked out afresh at the end (a
@@ -965,8 +1012,15 @@ void RepairSpan(MapClass * map, bool concrete, CellClass * start, int direction,
 	// The bridge overlay laid along the stretch, from the first cell to
 	// the one before the head; not on the even tile cells of a middle
 	// piece along X, nor on tile cells 0 to 4 of one along Y.
-	OverlayTypeClass * const type = OverlayTypeClass::ArrayItems[concrete ? (direction == 2 ? 0x18 : 0x19)
+	OverlayTypeClass * type = OverlayTypeClass::ArrayItems[concrete ? (direction == 2 ? 0x18 : 0x19)
 		: (direction == 2 ? 0xED : 0xEE)]; // 0xA83D84
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge in hand gets
+		// its own overlay (the concrete one when the rules have none).
+		if (OverlayTypeClass * const rail = Library::Alpha2::Work_Overlay(concrete, direction)) {
+			type = rail;
+		}
+	}
 	CellClass * cursor = MapClass::Instance.GetCellAt(start->MapCoords);
 	CellStruct last = next;
 	for (int i = count; i > 0; --i) {
@@ -1085,7 +1139,12 @@ void RepairAt(MapClass * map, bool concrete, CellStruct const & cell)
 	// while on the map, to the first head or middle piece met by the tile
 	// cell that starts it; the stretch from there is repaired.
 	int const walkFace = (found->Flags & 0x800u) != 0 ? 6 : 0;
-	int const set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+	int set = concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge in hand
+		// takes its own set.
+		set = Library::Alpha2::Work_Set(concrete, set);
+	}
 	bool relink = false;
 	DynamicVectorClass<CellStruct> changed; // growing by 10
 	// The rectangle is left as the stack had it, and a span that finds no

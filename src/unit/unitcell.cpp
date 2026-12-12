@@ -10,6 +10,8 @@
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -106,7 +108,13 @@ int UnitClass::IsCellOccupied(CellClass * destination, FacingType facing, int le
 		}
 		if (land != restricted && land != LandType::Tunnel) {
 			int const overlay = cell->OverlayTypeIndex; // +0x44
-			if (overlay < 0xED || overlay > 0xEE || level == cell->Level) {
+			bool blocked = overlay < 0xED || overlay > 0xEE || level == cell->Level;
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha2 TrainBridgeSet (1.05): over a rail bridge as
+				// over a wood one.
+				blocked = blocked && !(Library::Alpha2::Is_Rail_Overlay(overlay) && level != cell->Level);
+			}
+			if (blocked) {
 				return 7;
 			}
 		}

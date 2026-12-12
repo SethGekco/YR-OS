@@ -898,6 +898,7 @@ void Reset()
 		delete Tags.Items[index];
 	}
 	Tags.Clear();
+	Reset_Rail_Bridges();
 }
 
 } // namespace Alpha2

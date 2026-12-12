@@ -12,6 +12,7 @@
 // up over the three cells across its section, by hand from that
 // function's disassembly; a concrete one is laid there so that the
 // concrete call shows.
+#include "alpha2_rail.h"
 #include "w10a_world.h"
 #include "w12a_typerules.h"
 
@@ -130,6 +131,14 @@ void TestPlain()
 // to (8, 6). The wooden call blows up a wooden overlay at (4, 4) the same
 // way (0x4A along X: (4, 4) to (4, 6); 0x65 along Y: (4, 4) to (6, 4));
 // with only a wooden tile near it finds no bridge and does nothing.
+//
+// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): with no low bridge
+// near, a rail tile within two (here the rail set at 200) and no concrete
+// one sends the concrete call with a rail bridge in hand: from the hut (a
+// high bridge's owner cell) north to the start of the rail set's bridge
+// at (6, 3), which sets the view's flag. Without the library, or with a
+// concrete tile near, the concrete set's start is looked for and none is
+// found.
 void TestHut()
 {
 	HouseClass house;
@@ -188,6 +197,65 @@ void TestHut()
 	world->At(4, 4).OverlayTypeIndex = 0x49;
 	run("hut: before them", concrete);
 	world->At(4, 4).OverlayTypeIndex = -1;
+
+	// Library Alpha 2: the rail bridge.
+	{
+		world->At(8, 4).OverlayTypeIndex = -1;
+		// The pieces as wave 11a's test numbers them (the middle pieces
+		// away from the start piece 1).
+		int const savedTopRight1 = IsometricTileTypeClass::BridgeTopRight1;
+		int const savedMiddle1 = IsometricTileTypeClass::BridgeMiddle1;
+		int const savedMiddle2 = IsometricTileTypeClass::BridgeMiddle2;
+		int const savedConcrete = IsometricTileTypeClass::BridgeSet;
+		IsometricTileTypeClass::BridgeTopRight1 = 1;
+		IsometricTileTypeClass::BridgeMiddle1 = 3;
+		IsometricTileTypeClass::BridgeMiddle2 = 8;
+		IsometricTileTypeClass::BridgeSet = 100;
+		unsigned const savedFlags = world->At(6, 6).Flags;
+		world->At(6, 6).Flags = 0x80u | 0x100u; // BridgeOwner, BridgeHead
+		world->At(6, 3).IsoTileTypeIndex = 200;  // TopRight1 of the rail set
+		world->At(6, 3).SubTileIndex = 12;
+		world->At(5, 5).IsoTileTypeIndex = 205;  // a rail tile near
+		auto const started = [&](char const * what, bool expected) {
+			world->Tactical.field_D7C = false;
+			Plant(bomb, hut, nullptr, &house);
+			int const destroyed = DestroyedObjects.Count;
+			bomb.Detonate();
+			Exploded(destroyed);
+			Check(what, world->Tactical.field_D7C == expected && Cleared(bomb));
+			Check("hut: no rail bridge in hand afterwards", Library::Alpha2::Work_Set(true, 100) == 100);
+		};
+		started("hut: a rail bridge without the library, none found", false);
+		Alpha2Rail::Choose(200);
+		started("hut alpha2: a rail bridge, its start found", true);
+		world->At(5, 7).IsoTileTypeIndex = 100; // a concrete tile near too
+		started("hut alpha2: a concrete tile near, the concrete set's start looked for", false);
+		world->At(5, 7).IsoTileTypeIndex = 0xFFFF;
+		world->At(5, 5).IsoTileTypeIndex = 0xFFFF;
+		started("hut alpha2: no rail tile near, the concrete set's start looked for", false);
+		world->At(5, 5).IsoTileTypeIndex = 205;
+		world->At(4, 4).OverlayTypeIndex = 0x4A; // wooden
+		Plant(bomb, hut, nullptr, &house);
+		{
+			int const destroyed = DestroyedObjects.Count;
+			int const before = AnimClass::Array.Count;
+			bomb.Detonate();
+			Exploded(destroyed);
+			Check("hut alpha2: a wooden bridge near goes first", Booms(before, &boom) == woodX && Cleared(bomb));
+		}
+		world->At(4, 4).OverlayTypeIndex = -1;
+		Library::Clear();
+		world->At(5, 5).IsoTileTypeIndex = 0xFFFF;
+		world->At(6, 3).IsoTileTypeIndex = 0xFFFF;
+		world->At(6, 3).SubTileIndex = 0;
+		world->At(6, 6).Flags = savedFlags;
+		IsometricTileTypeClass::BridgeTopRight1 = savedTopRight1;
+		IsometricTileTypeClass::BridgeMiddle1 = savedMiddle1;
+		IsometricTileTypeClass::BridgeMiddle2 = savedMiddle2;
+		IsometricTileTypeClass::BridgeSet = savedConcrete;
+		world->Tactical.field_D7C = false;
+		world->At(8, 4).OverlayTypeIndex = 0xCD;
+	}
 
 	// Not a hut: no bridge.
 	hutType.BridgeRepairHut = false;

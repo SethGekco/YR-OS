@@ -5,14 +5,18 @@
 // (src/library/alpha1.h, which it kept). Written from RockPatch's own help
 // pages (the 1.06 help, the earliest; the 1.05 changes as it gives them).
 
+#include "core/basicstructures.h"
+
 class AnimTypeClass;
 class BuildingTypeClass;
 class BulletClass;
 class BulletTypeClass;
 class CCINIClass;
+class CellClass;
 class ColorScheme;
 class INIClass;
 class ObjectTypeClass;
+class OverlayTypeClass;
 class SuperWeaponTypeClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
@@ -169,6 +173,60 @@ int Custom_Action(char const * name);
 char const * Custom_Action_Name(int action);
 // A custom action's cursor, -1 for another action.
 int Custom_Cursor(int action);
+
+// TrainBridgeSet (1.05; alpha2bridge.cpp): "re-enabled and can be used
+// like BridgeSet and WoodBridgeSet", with RAILBRDG1 and RAILBRDG2, "already
+// declared in the rules", as its overlays that "work like the original
+// bridge overlays do". gamemd reads no such key and its high bridge code
+// knows two kinds, each a set of sixteen tiles from the theater INI's
+// [General] and two bridge overlays (0x18 and 0x19 concrete, 0xED and 0xEE
+// wood). The series adds a third: the [General] TrainBridgeSet= set (read
+// with the other set keys) and the rules' overlays 0x3B and 0x3C (RAILBRDG1
+// along X, RAILBRDG2 along Y). Modelled: where gamemd's two kinds differ
+// the rail one does as the concrete one, and units kept to their own land
+// (trains) cross it as they cross a wood one; where a cell would be both,
+// gamemd's kinds come first. Without the series, or with no such set in
+// the theater, there is no rail bridge.
+//
+// The theater INI's [General] TrainBridgeSet= (a set number, -1 for
+// none), read with the other set keys; then each set as it is placed
+// (the rail set's first tile when it is the one named), and the sets
+// cleared where gamemd clears its bridge sets (theater 5).
+void Read_Theater_Sets(CCINIClass & ini);
+void Place_Theater_Set(int set, int first);
+void Clear_Theater_Sets();
+// The rail set's first tile, -1 for none.
+int Rail_Bridge_Set();
+// The rail set's first tile when the cell shows one of its sixteen tiles,
+// else -1.
+int Rail_Set_Of(CellClass const * cell);
+// Whether the cell shows one of the rail set's sixteen tiles.
+bool Tile_Is_Rail_Bridge(CellClass const * cell);
+// Whether an overlay is a rail bridge overlay (0x3B, 0x3C).
+bool Is_Rail_Overlay(int index);
+// Whether a rail bridge is at the cell `at` (`owner` the owner cell of
+// the bridge overlay over it, or null): the owner's overlay is a rail one
+// or the tile a middle piece of the rail set. Rail_Takes_Hit: the same,
+// when neither of gamemd's tests (concrete, then wood) holds.
+bool Is_Rail_High_Bridge(CellClass const * owner, CellClass const * at);
+bool Rail_Takes_Hit(CellClass const * owner, CellClass const * at);
+// Whether a bridge repair hut at `cell` takes a rail bridge: one of the
+// 5 x 5 cells around shows a rail bridge tile and none a concrete one
+// (the hut's own wooden test comes first).
+bool Rail_Bridge_Near(CellStruct const & cell);
+// A rail bridge in hand: while the concrete bridge's functions work on a
+// rail bridge (pushed true around the work; false around gamemd's own
+// kinds), the set they take is the rail one and the overlay a repair
+// lays the rail one. Work_Set: the rail set for the concrete kind
+// (`concrete`) while a rail bridge is in hand, else `set`. Work_Overlay:
+// RAILBRDG1 (`direction` 2) or RAILBRDG2 for the concrete kind while a
+// rail bridge is in hand, else null (and when the rules have no 0x3C).
+void Push_Rail_Work(bool rail);
+void Pop_Rail_Work();
+int Work_Set(bool concrete, int set);
+OverlayTypeClass * Work_Overlay(bool concrete, int direction);
+// The rail bridges' part of Reset.
+void Reset_Rail_Bridges();
 
 // Everything back to the defaults (Library::Clear).
 void Reset();

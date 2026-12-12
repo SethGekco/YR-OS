@@ -268,6 +268,8 @@ template OverlayClass * VectorClass<OverlayClass *>::GetItem(int) const;
 
 #include "anim/animclass.h"
 #include "display/displayclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/gamenew.h"
 #include "scenario/scenarioclass.h"
@@ -419,6 +421,14 @@ bool OverlayClass::Mark(MarkType mark)
 		return false;
 	}
 	bool placeGeneral = true;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge overlay is
+		// laid as the concrete ones (RAILBRDG1 along X, RAILBRDG2 along
+		// Y), then placed as they are.
+		if (Library::Alpha2::Is_Rail_Overlay(index)) {
+			cell->LayBridge(index == 0x3B ? 0 : 6, true); // 0x47E040
+		}
+	}
 	if (index == 0x18) {
 		cell->LayBridge(0, true); // 0x47E040
 	} else if (index == 0x19) {
@@ -471,7 +481,10 @@ bool OverlayClass::Mark(MarkType mark)
 			LayBridgeHead(coords, index - 0xE9, WoodHeads);
 		} else {
 			bool clear = true;
-			bool const bridge = index == 0x18 || index == 0x19 || index == 0xED || index == 0xEE;
+			bool bridge = index == 0x18 || index == 0x19 || index == 0xED || index == 0xEE;
+			if constexpr (Library::Points) {
+				bridge = bridge || Library::Alpha2::Is_Rail_Overlay(index);
+			}
 			if (Unsorted::ScenarioInit == 0) {
 				RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 				if (type == rules->WaterCrateImg) { // +0x100

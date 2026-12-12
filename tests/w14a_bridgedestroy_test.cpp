@@ -14,7 +14,12 @@
 // w10m_bridge_test), so that the low sections really break; the overlay
 // numbers of the four families are written out as the executable has
 // them.
+//
+// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): the high bridge scenes
+// again on a third set, the rail set at 60, as a bridge repair hut
+// destroys one (the concrete function with a rail bridge in hand).
 #include "runtime/fixes.h"
+#include "alpha2_rail.h"
 #include "w10a_world.h"
 
 #include "anim/animclass.h"
@@ -30,7 +35,10 @@ World * worldPointer = nullptr;
 #define world (*worldPointer)
 
 constexpr int OverlayCount = 0xF0;
-constexpr int TileCount = 60;
+constexpr int TileCount = 80;
+constexpr int RailSet = 60;
+// The scenes' "concrete" tiles are the rail set's (library Alpha 2).
+bool railTiles = false;
 
 struct Things
 {
@@ -442,6 +450,9 @@ struct Pieces
 // The tile index of piece `number` of a set.
 int Tile(bool concrete, int number)
 {
+	if (concrete && railTiles) {
+		return RailSet + number - 1;
+	}
 	return (concrete ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet) + number - 1;
 }
 
@@ -491,7 +502,16 @@ void TestDestroyHigh()
 	unsigned const turned = static_cast<unsigned>(CellFlag::BridgeDir);
 	CellStruct const hut{8, 8};
 
-	for (bool concrete : {false, true}) {
+	for (int kind = 0; kind < 3; ++kind) {
+		bool const concrete = kind != 0;
+		// Library Alpha 2: the concrete function on the rail set's tiles
+		// with a rail bridge in hand.
+		bool const rail = kind == 2;
+		if (rail) {
+			Alpha2Rail::Choose(RailSet);
+		}
+		Alpha2Rail::InHand const hand(rail);
+		railTiles = rail;
 		Family const & markX = Families[concrete ? 0 : 2]; // the other kind, along X
 		Family const & markY = Families[concrete ? 1 : 3]; // along Y
 		// North-south: the start (a top right piece at its cell 12) at
@@ -527,6 +547,16 @@ void TestDestroyHigh()
 		Piece(8, 11, Tile(!concrete, 7), 2);
 		DestroyAt(concrete, hut);
 		Say(family, "high: the other set's tiles, nothing", whole(8) && !world.Tactical.field_D7C);
+		if (rail) {
+			// The concrete set's tiles with a rail bridge in hand: nothing.
+			Clear();
+			world.At(8, 8).Flags = head | owner;
+			northSouth(8);
+			Piece(8, 5, IsometricTileTypeClass::BridgeSet, 12);
+			Piece(8, 11, IsometricTileTypeClass::BridgeSet + 6, 2);
+			DestroyAt(concrete, hut);
+			Say(family, "high alpha2: the concrete set's tiles, nothing for a rail bridge", whole(8) && !world.Tactical.field_D7C);
+		}
 
 		// A head that is not the owner: from its owner cell; north of the
 		// start nothing is met before the map's edge.
@@ -626,6 +656,8 @@ void TestDestroyHigh()
 		Say(family, "high: an end numbered -1, no hit", MarkerIs(markX, 8, 5, markX.Gone)
 			&& MarkerIs(markX, 8, 10, markX.Section) && MarkerIs(markX, 8, 14, markX.Section));
 	}
+	railTiles = false;
+	Library::Clear();
 	Clear();
 	map.MapCoordBounds = savedBounds;
 }

@@ -8,7 +8,13 @@
 // The vein hole (0xA7), vein (0x7E), bridge (0x18, 0x19, 0xED, 0xEE) and
 // cell animation branches call converted functions with tests of their
 // own and are not walked here.
+//
+// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): the rail bridge
+// overlays 0x3B (along X) and 0x3C (along Y) lay a standing bridge as the
+// concrete ones do (CellClass::LayBridge, its own test: here only the
+// owner cell's flags and frame) and are placed without the occupancy test.
 // VERIFIES 0x5FC570
+#include "alpha2_rail.h"
 #include "w10a_world.h"
 #include "w12a_typerules.h"
 
@@ -301,6 +307,46 @@ void TestBridgeHead()
 	theWorld->Reset();
 }
 
+void TestRailBridge()
+{
+	// The cell occupied (by neither infantry nor vehicles alone, as in
+	// TestPlain): a plain overlay is refused it in a game; a bridge overlay
+	// is not asked.
+	float const savedCost = GroundType::Array[static_cast<int>(LandType::Clear)].Cost[1];
+	GroundType::Array[static_cast<int>(LandType::Clear)].Cost[1] = 1.0f;
+	unsigned const laid = 0x80u | 0x100u; // BridgeOwner, BridgeHead
+	for (int index : {0x3B, 0x3C}) {
+		OverlayTypeClass rail;
+		Place(rail, index);
+		bool const alongX = index == 0x3B;
+		for (bool library : {false, true}) {
+			theWorld->Reset();
+			CellClass & cell = theWorld->At(8, 6);
+			cell.OccupationFlags = 0x40;
+			if (library) {
+				Alpha2Rail::Choose(-1);
+			}
+			{
+				Piece piece(rail, 8, 6);
+				Check("rail: gone", piece.overlay.Mark(MarkType::Down) && piece.Gone());
+			}
+			Library::Clear();
+			cell.OccupationFlags = 0;
+			if (library) {
+				Check("rail alpha2: a standing bridge laid", (cell.Flags & laid) == laid
+					&& ((cell.Flags & 0x800u) != 0) == alongX && cell.OverlayData == (alongX ? 0 : 9));
+				Check("rail alpha2: stamped without the occupancy test", cell.OverlayTypeIndex == index);
+			} else {
+				Check("rail: without the library no bridge, the occupancy test refuses",
+					(cell.Flags & laid) == 0 && cell.OverlayTypeIndex == -1);
+			}
+		}
+		types[index] = &filler;
+	}
+	GroundType::Array[static_cast<int>(LandType::Clear)].Cost[1] = savedCost;
+	theWorld->Reset();
+}
+
 } // namespace
 
 int main()
@@ -318,6 +364,7 @@ int main()
 	TestPlain(plain);
 	TestWall();
 	TestBridgeHead();
+	TestRailBridge();
 	types[3] = &filler;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

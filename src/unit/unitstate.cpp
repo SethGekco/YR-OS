@@ -5,6 +5,8 @@
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -366,7 +368,12 @@ void UnitClass::UpdateDisguise()
 		// a bridge) gives the disguise away for InfantryBlinkDisguiseTime.
 		CellStruct cell;
 		GetMapCoords(&cell); // slot 110
-		bool const alt = GetCell()->Tile_Is_Bridge(); // slot 111; 0x486750
+		bool alt = GetCell()->Tile_Is_Bridge(); // slot 111; 0x486750
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge tile, as
+			// a concrete one (a wood one does not count).
+			alt = alt || Library::Alpha2::Tile_Is_Rail_Bridge(GetCell());
+		}
 		for (int i = 0; i < 8; ++i) {
 			CellStruct const next{static_cast<short>(cell.X + Unsorted::AdjacentCell[i].X),
 				static_cast<short>(cell.Y + Unsorted::AdjacentCell[i].Y)}; // 0x89F688

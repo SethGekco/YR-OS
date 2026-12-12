@@ -5,6 +5,8 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 
@@ -22,6 +24,12 @@ bool SameCell(CellStruct const & left, CellStruct const & right)
 // or wood) not of Rock land.
 bool IsBridgeEnd(CellClass const * cell)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge tile too.
+		if (Library::Alpha2::Tile_Is_Rail_Bridge(cell) && cell->Land != LandType::Rock) {
+			return true;
+		}
+	}
 	return (cell->Tile_Is_Bridge() || cell->Tile_Is_WoodBridge()) // 0x486750, 0x486770
 		&& cell->Land != LandType::Rock; // +0xEC
 }
@@ -282,6 +290,18 @@ bool MapClass::IsLinkedBridgeDestroyed(CellStruct const & cell) const
 				} else if (overlay >= 0xCD && overlay <= 0xE8) {
 					high = false;
 					concrete = true;
+					found = here;
+				}
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha2 TrainBridgeSet (1.05): a tile of the rail
+				// set is a high bridge tile too (a tile before an overlay,
+				// as for the two kinds).
+				int const rail = Library::Alpha2::Rail_Set_Of(here);
+				if (rail != -1 && !(tile >= woodSet && tile < woodSet + 16)
+					&& !(tile >= concreteSet && tile < concreteSet + 16)) {
+					high = true;
+					piece = tile - rail;
 					found = here;
 				}
 			}

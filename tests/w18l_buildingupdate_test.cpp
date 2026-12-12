@@ -26,6 +26,7 @@
 // VERIFIES 0x43FB20
 // VERIFIES 0x450630
 // VERIFIES 0x4500F0
+#include "alpha2_rail.h"
 #include "w12n_common.h"
 #include "w12a_typerules.h"
 
@@ -936,6 +937,66 @@ void TestUpdateC4()
 	b.InLimbo = false;
 }
 
+// C4 on a bridge repair hut at (5, 5): the bridge around it is destroyed
+// instead (DestroyWoodBridgeAt / DestroyConcreteBridgeAt, their own tests),
+// no damage taken. Seen here by a high bridge whose owner cell is the hut's
+// and whose start (piece 1, TopRight1, at tile cell 12) lies at (5, 2):
+// found, it sets the view's flag. Library Alpha 2 (RockPatch 1.05,
+// TrainBridgeSet): with a rail tile within two and no concrete one, the
+// concrete call has a rail bridge in hand and looks for the rail set's
+// start (the rail set here at 200, the concrete one at 100).
+void TestUpdateC4Hut()
+{
+	int const savedTopRight1 = IsometricTileTypeClass::BridgeTopRight1;
+	int const savedMiddle1 = IsometricTileTypeClass::BridgeMiddle1;
+	int const savedMiddle2 = IsometricTileTypeClass::BridgeMiddle2;
+	int const savedConcrete = IsometricTileTypeClass::BridgeSet;
+	IsometricTileTypeClass::BridgeTopRight1 = 1;
+	IsometricTileTypeClass::BridgeMiddle1 = 3;
+	IsometricTileTypeClass::BridgeMiddle2 = 8;
+	IsometricTileTypeClass::BridgeSet = 100;
+	static Vehicle sapper;
+	RulesClass::Instance->C4Warhead = &things->C4;
+	auto const blow = [&](int startTile, int nearTile, bool library) {
+		Site & b = Fresh();
+		b.Type->BridgeRepairHut = true;
+		world->At(5, 5).Flags = 0x80u | 0x100u; // BridgeOwner, BridgeHead
+		world->At(5, 2).IsoTileTypeIndex = startTile;
+		world->At(5, 2).SubTileIndex = 12;
+		world->At(4, 4).IsoTileTypeIndex = nearTile;
+		world->Tactical.field_D7C = false;
+		if (library) {
+			Alpha2Rail::Choose(200);
+		}
+		b.C4Applied = true;
+		b.C4AppliedBy = reinterpret_cast<InfantryClass *>(&sapper);
+		b.C4Timer.StartTime = 90;
+		b.C4Timer.TimeLeft = 10;
+		b.BuildingClass::Update();
+		Library::Clear();
+		bool const started = world->Tactical.field_D7C;
+		Check("C4 hut: no damage, C4 taken off", b.DamagesReceived == 0 && !b.C4Applied && b.C4AppliedBy == nullptr);
+		Check("C4 hut: no rail bridge in hand afterwards", Library::Alpha2::Work_Set(true, 100) == 100);
+		b.Type->BridgeRepairHut = false;
+		b.C4Timer = CDTimerClass{};
+		world->At(5, 5).Flags = 0;
+		world->At(5, 2).IsoTileTypeIndex = 0xFFFF;
+		world->At(5, 2).SubTileIndex = 0;
+		world->At(4, 4).IsoTileTypeIndex = 0xFFFF;
+		return started;
+	};
+	Check("C4 hut: the concrete bridge's start found", blow(100, 0xFFFF, false));
+	Check("C4 hut: a rail bridge without the library, none found", !blow(200, 205, false));
+	Check("C4 hut alpha2: a rail bridge, its start found", blow(200, 205, true));
+	Check("C4 hut alpha2: a concrete tile near, the concrete set's looked for", !blow(200, 100, true));
+	Check("C4 hut alpha2: no rail tile near, the concrete set's looked for", !blow(200, 0xFFFF, true));
+	IsometricTileTypeClass::BridgeTopRight1 = savedTopRight1;
+	IsometricTileTypeClass::BridgeMiddle1 = savedMiddle1;
+	IsometricTileTypeClass::BridgeMiddle2 = savedMiddle2;
+	IsometricTileTypeClass::BridgeSet = savedConcrete;
+	world->Tactical.field_D7C = false;
+}
+
 } // namespace
 
 int main()
@@ -972,6 +1033,7 @@ int main()
 	TestUpdateMissionsAndState();
 	TestUpdateGattling();
 	TestUpdateC4();
+	TestUpdateC4Hut();
 	Retire(*things->Building);
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

@@ -20,6 +20,10 @@
 //   the Rocker                                            TestRocker
 //   bridges, high and low                                 TestBridges
 //   the barrel and the warhead's particles                TestBarrel
+// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): a middle piece of the
+// rail set (here at 60) and the rail overlays 0x3B and 0x3C take hits as
+// the concrete bridge's (TestBridges).
+//
 // Not pinned: the group the vector could not take (its AddItem does not
 // fail here); a spread above 11 cells. The barrel's debris piece is made
 // (VoxelAnimClass is concrete since wave 25a); so are the particle systems
@@ -27,6 +31,7 @@
 // Particle, for the source house), 0x62DC50 (concrete since wave 27c2):
 // their types hold no particle type, so SpawnParticle adds none; the game
 // is not running, so they stay in limbo; they are deleted again.
+#include "alpha2_rail.h"
 #include "w10a_world.h"
 #include "w12a_typerules.h"
 #include "w27c2_systems.h"
@@ -61,7 +66,8 @@ World * worldPointer = nullptr;
 #define world (*worldPointer)
 
 constexpr int OverlayCount = 0xF0;
-constexpr int TileCount = 60;
+constexpr int TileCount = 80;
+constexpr int RailSet = 60;
 constexpr int LevelHeight = 100;
 constexpr int BridgeHeight = 400;
 
@@ -814,7 +820,16 @@ void TestBridges()
 		warhead.Wall = true;
 		scenario.SpecialFlags = static_cast<unsigned>(ScenarioFlag::DestroyableBridges);
 	};
-	for (int set : {concrete, wood}) {
+	for (int set : {concrete, wood, RailSet}) {
+		// Library Alpha 2: the rail set's middle piece, as the concrete
+		// one; without the library it takes no hit.
+		if (set == RailSet) {
+			piece(set);
+			world.Rules.IonCannonWarhead = &warhead;
+			Blast(Centre(6, 6), 5);
+			Check("bridge: a rail piece without the library", cell.IsoTileTypeIndex == set + middle - 1);
+			Alpha2Rail::Choose(RailSet);
+		}
 		piece(set);
 		world.Rules.IonCannonWarhead = &warhead;
 		int const dirtyBefore = World::DirtyCount();
@@ -846,13 +861,17 @@ void TestBridges()
 		warhead.Wall = false;
 		Blast(Centre(6, 6), 5);
 		Check("bridge: not without a Wall warhead", cell.IsoTileTypeIndex == set + middle - 1);
+		Library::Clear();
 	}
 
 	// Under a bridge overlay the blast must be level with the bridge:
 	// above (level - 2) levels plus a bridge height, and not above
 	// (level + 1) levels plus a bridge height. Overlay 0x18 is the
 	// concrete bridge, 0xED the wooden one.
-	for (int overlay : {0x18, 0xED}) {
+	for (int overlay : {0x18, 0xED, 0x3B, 0x3C}) {
+		// Library Alpha 2: the rail overlays as the concrete ones; without
+		// the library no hit.
+		bool const rail = overlay == 0x3B || overlay == 0x3C;
 		auto const span = [&]() {
 			Clear();
 			cell.Flags = static_cast<unsigned>(CellFlag::BridgeOwner) | static_cast<unsigned>(CellFlag::BridgeHead);
@@ -865,6 +884,12 @@ void TestBridges()
 		};
 		int const low = (3 - 2) * LevelHeight + BridgeHeight;
 		int const top = (3 + 1) * LevelHeight + BridgeHeight;
+		if (rail) {
+			span();
+			Blast(Centre(6, 6, top), 50);
+			Check("overlay bridge: a rail overlay without the library: no hit", cell.OverlayData == 0);
+			Alpha2Rail::Choose(RailSet);
+		}
 		// BridgeStrength 1: the draw is 1, below any damage above 1.
 		span();
 		Blast(Centre(6, 6, low), 50);
@@ -892,6 +917,7 @@ void TestBridges()
 		Check("overlay bridge: the ion cannon brings the span down", cell.OverlayTypeIndex == -1 && cell.OverlayData == 0);
 		Check("overlay bridge: who aimed at the cell lets go", shooter.TargetsSet == 1);
 		shooter.Target = nullptr;
+		Library::Clear();
 	}
 
 	// The low bridges, by their overlay: the same cell afterwards as a

@@ -18,6 +18,7 @@
 // the 16 x 16 test map (CellIteratorNext). Converted callees the functions
 // use (TacticalClass::AdjustForZ and GetOcclusion, CellClass::ReduceTiberium,
 // MapClass::RebuildSubzones) are separately verified.
+#include "alpha2_rail.h"
 #include "w10a_world.h"
 
 #include "astar/astarclass.h"
@@ -452,6 +453,19 @@ void TestNearerBridgeEnd()
 	Check("nearer end: rock land is no end, the other one is answered", At(result, 5, 7));
 	world.At(9, 7).Land = LandType::Clear;
 	IsometricTileTypeClass::WoodBridgeSet = savedWood;
+	// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): a tile of the rail
+	// set (here at 300) ends it too; rock land does not.
+	world.At(9, 7).IsoTileTypeIndex = 310;
+	Map().NearerBridgeEnd(&result, &start, &east);
+	Check("nearer end: a rail tile without the library is no end", At(result, 5, 7));
+	Alpha2Rail::Choose(300);
+	Map().NearerBridgeEnd(&result, &start, &east);
+	Check("nearer end alpha2: a rail tile is an end", At(result, 9, 7));
+	world.At(9, 7).Land = LandType::Rock;
+	Map().NearerBridgeEnd(&result, &start, &east);
+	Check("nearer end alpha2: rock land under it is no end", At(result, 5, 7));
+	world.At(9, 7).Land = LandType::Clear;
+	Library::Clear();
 	world.At(9, 7).IsoTileTypeIndex = 105;
 	// The east end outside the usable area (x - y below 2 there): the
 	// west one, however far.

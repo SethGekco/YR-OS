@@ -6,6 +6,8 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "map/cellspread.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "radar/radarclass.h"
@@ -982,6 +984,13 @@ int MapClass::GetMovementZoneType(CellStruct const & cell, MovementZone movement
 				}
 				if ((walk->Tile_Is_Bridge() || walk->Tile_Is_WoodBridge()) && walk->Land != LandType::Rock) {
 					position = &connection.ToMapCoords;
+				}
+				if constexpr (Library::Points) {
+					// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge
+					// tile too.
+					if (Library::Alpha2::Tile_Is_Rail_Bridge(walk) && walk->Land != LandType::Rock) {
+						position = &connection.ToMapCoords;
+					}
 				}
 			}
 		}
@@ -2436,6 +2445,15 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 			|| isMiddle(ground->IsoTileTypeIndex - IsometricTileTypeClass::WoodBridgeSet + 1)) { // 0xABAD1C
 			if (inReach() && warhead->Wall && counts()) {
 				strike(0x60, 0xC0);
+			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail one, a test of
+			// its own after those two, struck as a concrete one.
+			if (Library::Alpha2::Is_Rail_High_Bridge(owner, ground)) {
+				if (inReach() && warhead->Wall && counts()) {
+					strike(0x80, 0x100);
+				}
 			}
 		}
 		// The low bridges, by their overlay.

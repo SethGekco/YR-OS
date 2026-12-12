@@ -9,7 +9,12 @@
 // facing west (raw 0xC000; reversed 0x3FFF, direction 2); atan2(0, 256)
 // is 0, (0 - pi / 2) * -65536 / (2 pi) = 16383.99 truncated to 0x3FFF,
 // direction 2; 256 leptons apart, within 0x1FF.
+//
+// Library Alpha 2 (RockPatch 1.05, TrainBridgeSet): a type kept to other
+// ground crosses a rail bridge overlay (0x3B, 0x3C) above its cell's level
+// as it crosses a wood one (0xED, 0xEE).
 // VERIFIES 0x73F0A0
+#include "alpha2_rail.h"
 #include "w12n_common.h"
 
 #include "building/buildingclass.h"
@@ -81,6 +86,36 @@ int main()
 	CheckIs("restricted to water", ask(), 7);
 	type.MovementRestrictedTo = LandType::Clear;
 	CheckIs("restricted to clear", ask(), 0);
+	// Kept to water, over a bridge overlay: at the cell's level no; above
+	// it a wood bridge passes this test. The overlays are plain types.
+	{
+		type.MovementRestrictedTo = LandType::Water;
+		static OverlayTypeClass plain;
+		static OverlayTypeClass * plains[0xF0];
+		for (OverlayTypeClass *& entry : plains) {
+			entry = &plain;
+		}
+		OverlayTypeClass ** const savedItems = OverlayTypeClass::ArrayItems;
+		int const savedCount = OverlayTypeClass::ArrayCount;
+		OverlayTypeClass::ArrayItems = plains;
+		OverlayTypeClass::ArrayCount = 0xF0;
+		cell.OverlayTypeIndex = 0xED;
+		CheckIs("restricted, a wood bridge at the cell's level", ask(static_cast<FacingType>(2), 0), 7);
+		int const wood = ask(static_cast<FacingType>(2), 4);
+		Check("restricted, a wood bridge above the cell's level passes", wood != 7);
+		for (int rail : {0x3B, 0x3C}) {
+			cell.OverlayTypeIndex = rail;
+			CheckIs("restricted, a rail bridge overlay without the library", ask(static_cast<FacingType>(2), 4), 7);
+			Alpha2Rail::Choose(-1);
+			CheckIs("restricted alpha2, a rail bridge above the cell's level as a wood one", ask(static_cast<FacingType>(2), 4),
+				wood);
+			CheckIs("restricted alpha2, a rail bridge at the cell's level", ask(static_cast<FacingType>(2), 0), 7);
+			Library::Clear();
+		}
+		OverlayTypeClass::ArrayItems = savedItems;
+		OverlayTypeClass::ArrayCount = savedCount;
+		clear();
+	}
 	type.MovementRestrictedTo = static_cast<LandType>(-1);
 
 	// Into a tube (face 8): no tube is no.

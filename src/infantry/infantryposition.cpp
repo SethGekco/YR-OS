@@ -12,6 +12,8 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "radar/radareventclass.h"
@@ -206,10 +208,19 @@ void InfantryClass::UpdatePosition(int how)
 							}
 						}
 					}
+					if constexpr (Library::Points) {
+						// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge
+						// near (and no concrete one) is mended as a concrete
+						// one.
+						Library::Alpha2::Push_Rail_Work(!wood && Library::Alpha2::Rail_Bridge_Near(*GetMapCoords(&here)));
+					}
 					if (wood) {
 						map.RepairWoodBridgeAt(*GetMapCoords(&here)); // 0x570050
 					} else {
 						map.RepairConcreteBridgeAt(*GetMapCoords(&here)); // 0x573540
+					}
+					if constexpr (Library::Points) {
+						Library::Alpha2::Pop_Rail_Work();
 					}
 					for (int i = InfantryClass::Array.Count - 1; i >= 0; --i) { // 0xA83DE8 (Count 0xA83DF8)
 						InfantryClass::Array.Items[i]->PointerExpired(building, false); // slot 10

@@ -6,6 +6,8 @@
 #include "cell/cellclass.h"
 #include "graphics/surface.h"
 #include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "runtime/bufferpipe.h"
@@ -21,6 +23,13 @@ namespace {
 // original compares the index with the four values).
 bool KeepsData(unsigned index)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): the rail bridge overlays
+		// too.
+		if (Library::Alpha2::Is_Rail_Overlay(static_cast<int>(index))) {
+			return true;
+		}
+	}
 	return index == 0x18 || index == 0x19 || index == 0xED || index == 0xEE;
 }
 

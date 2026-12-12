@@ -7,6 +7,8 @@
 #include "file/ccfileclass.h"
 #include "game/game.h"
 #include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "mix/mixfileclass.h"
 #include "runtime/fixes.h"
@@ -328,6 +330,10 @@ void IsometricTileTypeClass::LoadTiles(int theater, bool demandLoad)
 	for (SetKey const & key : keys) {
 		*key.Global = key.Initial;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 TrainBridgeSet (1.05): the rail bridge set.
+		Library::Alpha2::Read_Theater_Sets(ini);
+	}
 	BridgeTopLeft1 = ini.ReadInteger("General", "BridgeTopLeft1", -1);         // 0xABC2B4
 	BridgeTopLeft2 = ini.ReadInteger("General", "BridgeTopLeft2", -1);         // 0xAA1130
 	BridgeBottomRight1 = ini.ReadInteger("General", "BridgeBottomRight1", -1); // 0xABC1E8
@@ -368,6 +374,9 @@ void IsometricTileTypeClass::LoadTiles(int theater, bool demandLoad)
 			if (set == key.Set) {
 				*key.Global = made;
 			}
+		}
+		if constexpr (Library::Points) {
+			Library::Alpha2::Place_Theater_Set(set, made);
 		}
 
 		char section[0x20];
@@ -602,6 +611,9 @@ void IsometricTileTypeClass::LoadTiles(int theater, bool demandLoad)
 		WaterBridge = -1;
 		BridgeSet = -1;
 		WoodBridgeSet = -1;
+		if constexpr (Library::Points) {
+			Library::Alpha2::Clear_Theater_Sets();
+		}
 	}
 	// The files' and the INI's destructors (0x43AE50, 0x431B80; 0x5256F0).
 }
