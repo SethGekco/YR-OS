@@ -31,9 +31,14 @@ struct GeneralSettings
 
 extern GeneralSettings General;
 
-// Reads the keys above from [General] (the defaults when absent), and
-// the lists [NewInfDeaths] and [NewInfMutations] (a list whose section is
-// absent stays as it was). After the rules' [Animations].
+// Reads the keys above from [General] (the defaults when absent), the
+// lists [NewInfDeaths] and [NewInfMutations] (a list whose section is
+// absent stays as it was) and [MenuColors]. After the rules' [Animations].
+//
+// [MenuColors] (1.04): `1=` to `8=`, "r,g,b", the colours of the player
+// colour boxes and lists (gold, red, blue, green, orange, sky blue, purple,
+// pink: GDlgSupp::ColorValues); a missing key keeps its colour. Gray, the
+// ninth, stays.
 void Read_General(CCINIClass * ini);
 
 // [NewInfDeaths] and [NewInfMutations] (1.00): `n=<animation>` lines, the

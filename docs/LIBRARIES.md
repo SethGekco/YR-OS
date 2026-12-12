@@ -255,7 +255,7 @@ are not part of it.
 | `[SpecialColors]`, weapon `UseSpecialColor` (radiation beam colours) (1.03) | tags | |
 | Extra palettes without a limit (buildings, infantry, animations) (1.03) | limit | |
 | `[General] Spyplane`, `SpyplanesNum` (this spelling until 1.05) (1.04) | tags | built 12-12: the spy plane superweapon sends SpyplanesNum planes (default: one per Allied paradrop entry, as gamemd) of type Spyplane (default SPYP); gamemd's checks (a cell on the map, the Allied paradrop counts equal) kept. INI keys are case-sensitive (CRC of the bytes; tested), so the 1.05 spelling is not read. Open for the black-box check: whether the paradrop-count check still applies with SpyplanesNum set |
-| `[MenuColors]`, `[Colors] ThirdLoad` (1.04) | tags | |
+| `[MenuColors]`, `[Colors] ThirdLoad` (1.04) | tags | [MenuColors] built 12-12: `1=` to `8=` "r,g,b" rewrite the first eight of gamemd's colour table 0x8316A8 (data the executable can write: VC6 puts string constants there, the strings at 0x830990 lie below it), which the skirmish, LAN, modem and WOL colour boxes and player lists all read (our four copies of it merged into GDlgSupp::ColorValues for this). ThirdLoad open: the loading screen's text colour |
 | `Type=NewParaDrop` with `ParaDropInf`, `ParaDropNum`, `ParaDropPlane` (1.04b) | tags | |
 | Building theater images with any first letter (1.04b) | vanilla change | |
 

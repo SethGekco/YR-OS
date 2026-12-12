@@ -4,7 +4,9 @@
 #include "ini/cciniclass.h"
 #include "library/library.h"
 #include "runtime/debuglog.h"
+#include "runtime/structures.h"
 #include "runtime/vectorclass.h"
+#include "ui/gdlgsupp.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -72,6 +74,39 @@ struct NumberedAnims
 NumberedAnims NewInfDeaths;
 NumberedAnims NewInfMutations;
 
+// The executable's colours, kept from the first [MenuColors] read until
+// Reset puts them back.
+int SavedMenuColors[8];
+bool MenuColorsSaved = false;
+
+void Read_Menu_Colors(CCINIClass * ini)
+{
+	if (ini->GetSection("MenuColors") == nullptr) {
+		return;
+	}
+	if (!MenuColorsSaved) {
+		std::memcpy(SavedMenuColors, GDlgSupp::ColorValues, sizeof(SavedMenuColors));
+		MenuColorsSaved = true;
+	}
+	for (int index = 0; index < 8; ++index) {
+		char key[2] = {static_cast<char>('1' + index), '\0'};
+		int const value = GDlgSupp::ColorValues[index]; // a COLORREF: red low
+		ColorStruct const current{static_cast<unsigned char>(value), static_cast<unsigned char>(value >> 8),
+			static_cast<unsigned char>(value >> 16)};
+		ColorStruct color;
+		ini->ReadColor(&color, "MenuColors", key, current);
+		GDlgSupp::ColorValues[index] = color.R | (color.G << 8) | (color.B << 16);
+	}
+}
+
+void Restore_Menu_Colors()
+{
+	if (MenuColorsSaved) {
+		std::memcpy(GDlgSupp::ColorValues, SavedMenuColors, sizeof(SavedMenuColors));
+		MenuColorsSaved = false;
+	}
+}
+
 // DEBUG.txt while -LOG writes it.
 std::FILE * LogFile = nullptr;
 
@@ -120,6 +155,7 @@ void Read_General(CCINIClass * ini)
 	General.SpyplanesNum = ini->ReadInteger("General", "SpyplanesNum", General.SpyplanesNum);
 	NewInfDeaths.Read(ini, "NewInfDeaths");
 	NewInfMutations.Read(ini, "NewInfMutations");
+	Read_Menu_Colors(ini);
 }
 
 void Start_Up(int argc, char const * const * argv)
@@ -170,6 +206,7 @@ void Reset()
 	NewInfDeaths.Clear();
 	NewInfMutations.Clear();
 	Close_Log();
+	Restore_Menu_Colors();
 }
 
 } // namespace Alpha1

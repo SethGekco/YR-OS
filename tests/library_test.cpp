@@ -7,6 +7,7 @@
 #include "library/library.h"
 #include "runtime/debuglog.h"
 #include "runtime/straw.h"
+#include "ui/gdlgsupp.h"
 
 #include <cstdio>
 #include <cstring>
@@ -117,6 +118,24 @@ void TestAlpha1General()
 	Library::Read_General(&spy);
 	Check("Spyplane= and SpyplanesNum= read", std::strcmp(Library::Alpha1::General.Spyplane, "BPLN") == 0
 		&& Library::Alpha1::General.SpyplanesNum == 2);
+	// [MenuColors]: the colours set, the others kept; cleared, the
+	// executable's again.
+	CCINIClass menu;
+	TextStraw menuText("[MenuColors]\n1=10,20,30\n5=255,0,128\n");
+	Check("the menu colour INI loads", menu.Load(menuText, false));
+	Library::Read_General(&menu);
+	Check("MenuColors 1 and 5 set", GDlgSupp::ColorValues[0] == (10 | 20 << 8 | 30 << 16)
+		&& GDlgSupp::ColorValues[4] == (255 | 0 << 8 | 128 << 16));
+	Check("MenuColors: the others kept", GDlgSupp::ColorValues[1] == 0x1919FF && GDlgSupp::ColorValues[7] == 0xEB9AFF
+		&& GDlgSupp::ColorValues[8] == 0x606060);
+	Library::Read_General(&spy);
+	Check("MenuColors: a rules file without the section keeps them", GDlgSupp::ColorValues[0] == (10 | 20 << 8 | 30 << 16));
+	Library::Clear();
+	Check("MenuColors cleared: gold and orange again", GDlgSupp::ColorValues[0] == 0x0DE2DD
+		&& GDlgSupp::ColorValues[4] == 0x19A0FF);
+	Library::Read_General(&menu);
+	Check("MenuColors not chosen: not read", GDlgSupp::ColorValues[0] == 0x0DE2DD);
+	Library::Select(Library::Id::Alpha1);
 	Library::Clear();
 	Check("spy plane cleared", std::strcmp(Library::Alpha1::General.Spyplane, "SPYP") == 0
 		&& Library::Alpha1::General.SpyplanesNum == -1);
