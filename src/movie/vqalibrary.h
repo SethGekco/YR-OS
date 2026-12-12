@@ -180,6 +180,7 @@ struct VQAHandle
 	unsigned short Version = 0;   // +0x00  the header's version
 	unsigned short Width = 0;     // +0x02  the picture's width (VQAClass::Open)
 	unsigned short Height = 0;    // +0x04  its height
+	unsigned short unknown_06 = 0; // +0x06  (?) no reader; keeps Buffer at +0x08 under the packing
 	void * Buffer = nullptr;      // +0x08  the draw buffer (VQA::SetDrawBuffer)
 	unsigned short ColorMode = 0; // +0x0C  the header's colour mode (VQAClass::Open keeps it)
 	unsigned short FrameRate = 0; // +0x0E  the header's frames a second

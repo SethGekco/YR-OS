@@ -412,8 +412,10 @@ class Index:
                      lambda p, c: p == want,
                      lambda p, c: len(split_params(p)) == len(split_params(want)) and c == const):
             hits = {a for a, p, c in found if test(p, c)}
-            # one signature (its copies included) is the answer
-            if hits and len({(p, c) for a, p, c in found if a in hits}) == 1:
+            # one signature (its copies included) is the answer, or one
+            # address (the index spells a signature as the source and as
+            # the marker writes it, `const char *` and `char const *`)
+            if hits and (len(hits) == 1 or len({(p, c) for a, p, c in found if a in hits}) == 1):
                 return hits
         return None
 
