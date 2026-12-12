@@ -28,7 +28,7 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 VC6 = os.path.join(ROOT, 'tools', 'vc6', 'run.sh')
 
-CLASS_HEAD = re.compile(r'^(?:class|struct)\s+(\w+)\b[^;]*$')
+CLASS_HEAD = re.compile(r'^(?:class|struct)\s+(?:OPENYR_NOVTABLE\s+)?(\w+)\b[^;]*$')
 MEMBER = re.compile(r'^\s*(?!static\b|using\b|typedef\b|friend\b|return\b|enum\b)'
                     r'[\w:<>,\s\*&]+?[\s\*&](\w+)\s*(?:\[[^\]]*\]\s*)*(?:=[^;]*|\{[^;]*\})?;'
                     r'\s*//\s*\+0x([0-9A-Fa-f]+)\b')

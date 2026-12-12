@@ -146,7 +146,7 @@ class Names:
                 self.scoped[name] = base
             elif base:
                 self.typed_plain[name] = base
-        for c in re.finditer(r'(?<!enum )(?<!enum  )\b(?:class|struct|union|namespace)\s+(\w+)', m):
+        for c in re.finditer(r'(?<!enum )(?<!enum  )\b(?:class|struct|union|namespace)\s+(?:OPENYR_NOVTABLE\s+)?(\w+)', m):
             if not re.search(r'\benum\s+$', m[max(0, c.start() - 8):c.start()]):
                 self.scopes.add(c.group(1))
 
@@ -1309,7 +1309,7 @@ def class_name(head):
 def class_scope(head):
     """The parts of the name a class head declares: [B] for `class B`,
     [A, B] for `class A::B` (a nested class defined outside A)."""
-    found = re.search(r'\b(?:class|struct|union)\s+((?:\w+\s*::\s*)*\w+)', head[after_template_headers(head):])
+    found = re.search(r'\b(?:class|struct|union)\s+(?:OPENYR_NOVTABLE\s+)?((?:\w+\s*::\s*)*\w+)', head[after_template_headers(head):])
     return re.sub(r'\s+', '', found.group(1)).split('::') if found else []
 
 

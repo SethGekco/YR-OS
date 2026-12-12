@@ -110,7 +110,7 @@ enum class AbstractFlag : unsigned char
 
 // {170DAC82-12E4-11D2-8175-006008055BB5} (0x7E9AE0): an object's kind and
 // its id. YRpp's slot names.
-struct IRTTITypeInfo : public COM::IUnknown
+struct OPENYR_NOVTABLE IRTTITypeInfo : public COM::IUnknown
 {
 	virtual AbstractType OPENYR_SYSTEM_CALL What_Am_I() const = 0; // +0x0C
 	virtual int OPENYR_SYSTEM_CALL Fetch_ID() const = 0;           // +0x10

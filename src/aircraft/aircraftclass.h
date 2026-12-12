@@ -9,7 +9,7 @@ class CCINIClass;
 // locomotor asks the aircraft: AircraftClass's base at +0x6C0 (vtable
 // 0x7E2250). Every slot is __stdcall with the interface pointer for `this`
 // (OPENYR_SYSTEM_CALL); YRpp's names.
-struct IFlyControl : public COM::IUnknown
+struct OPENYR_NOVTABLE IFlyControl : public COM::IUnknown
 {
 	virtual int OPENYR_SYSTEM_CALL Landing_Altitude() = 0;  // +0x0C
 	virtual int OPENYR_SYSTEM_CALL Landing_Direction() = 0; // +0x10

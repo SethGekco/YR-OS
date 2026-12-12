@@ -35,7 +35,7 @@ struct IEnumConnectionPoints;
 // destructor releases it through slot 2) and YRpp's two of its own
 // (HouseClass::Update calls AI every frame). Nothing in the game makes one.
 // Each slot is __stdcall, as every COM method is (OPENYR_SYSTEM_CALL).
-struct IAIHouse
+struct OPENYR_NOVTABLE IAIHouse
 {
 	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
 	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                       // +0x04
@@ -55,7 +55,7 @@ enum class Mission : int; // mission/missioncontrolclass.h
 // other house files). Slot names are YRpp's.
 //
 // IHouse ({941582E0-86DA-11D1-B706-00A024DDAFD1}), vtable 0x7EA834.
-struct IHouse : public COM::IUnknown
+struct OPENYR_NOVTABLE IHouse : public COM::IUnknown
 {
 	virtual long OPENYR_SYSTEM_CALL ID_Number() const = 0;                          // +0x0C
 	virtual WideChar * OPENYR_SYSTEM_CALL Name() const = 0;                         // +0x10  a BSTR
@@ -77,7 +77,7 @@ struct IHouse : public COM::IUnknown
 // bodies of their own in the executable, copies of IHouse's compiled for
 // this interface's pointer, so they are other functions here (Public_ and
 // IHouse's name; named by behavior).
-struct IPublicHouse : public COM::IUnknown
+struct OPENYR_NOVTABLE IPublicHouse : public COM::IUnknown
 {
 	virtual long OPENYR_SYSTEM_CALL ID_Number() const = 0;                                 // +0x0C
 	virtual WideChar * OPENYR_SYSTEM_CALL Name() const = 0;                                // +0x10
@@ -92,7 +92,7 @@ namespace COM {
 // IConnectionPointContainer ({B196B284-BAB4-101A-B69C-00AA00341D07}),
 // vtable 0x7EA7F4. In the COM namespace, as IUnknown is (the system's own
 // has the name).
-struct IConnectionPointContainer : public IUnknown
+struct OPENYR_NOVTABLE IConnectionPointContainer : public IUnknown
 {
 	virtual long OPENYR_SYSTEM_CALL EnumConnectionPoints(IEnumConnectionPoints ** out) const = 0;                        // +0x0C
 	virtual long OPENYR_SYSTEM_CALL FindConnectionPoint(ClassID const & interfaceId, IConnectionPoint ** out) const = 0; // +0x10

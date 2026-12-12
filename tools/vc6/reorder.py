@@ -20,7 +20,7 @@ import re
 import sys
 
 OFFSET = re.compile(r'//\s*\+0x([0-9A-Fa-f]+)\b')
-HEAD = re.compile(r'^\s*(?:class|struct)\s+(\w+)\b[^;]*$')
+HEAD = re.compile(r'^\s*(?:class|struct)\s+(?:OPENYR_NOVTABLE\s+)?(\w+)\b[^;]*$')
 
 
 def code_of(line):

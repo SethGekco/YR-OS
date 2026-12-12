@@ -36,7 +36,7 @@ ARRAY = re.compile(r'^\s*(?:static\s+)?(?:const\s+)?[\w:<>,\s\*]+?\s\**(\w+)\s*\
 COMMENT = re.compile(r'//.*?\b(?:at most [\d,]+|[\d,]{2,} (?:characters|bytes|entries|items|slots|cells|objects)|limit(?:ed|s)?\b|capped\b|\bcap\b|no more than|up to [\d,]+|maximum\b|the most\b)', re.I)
 CONST = re.compile(r'\b(MAX_\w+|\w+_MAX|\w*(?:Max|Limit|Count)\w*)\s*=\s*(0x[0-9A-Fa-f]+|\d+)\b')
 FUNC = re.compile(r'^[\w:<>~\*&\s,]+?\b([\w:~]+)\s*\([^;]*\)\s*(?:const\s*)?(?:override\s*)?$')
-CLASS = re.compile(r'^\s*(?:class|struct|union)\s+(\w+)\b[^;]*$')
+CLASS = re.compile(r'^\s*(?:class|struct|union)\s+(?:OPENYR_NOVTABLE\s+)?(\w+)\b[^;]*$')
 SIZE = re.compile(r'(0x[0-9A-Fa-f]+|\d[\d,]*)')
 
 

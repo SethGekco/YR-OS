@@ -15,19 +15,19 @@ struct IStream;
 // COM test does); no symbol the byte match reads names them.
 namespace COM {
 
-struct IUnknown
+struct OPENYR_NOVTABLE IUnknown
 {
 	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
 	virtual unsigned long OPENYR_SYSTEM_CALL AddRef() = 0;                                       // +0x04
 	virtual unsigned long OPENYR_SYSTEM_CALL Release() = 0;                                      // +0x08
 };
 
-struct IPersist : public IUnknown
+struct OPENYR_NOVTABLE IPersist : public IUnknown
 {
 	virtual long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const = 0; // +0x0C
 };
 
-struct IPersistStream : public IPersist
+struct OPENYR_NOVTABLE IPersistStream : public IPersist
 {
 	virtual long OPENYR_SYSTEM_CALL IsDirty() const = 0;                             // +0x10
 	virtual long OPENYR_SYSTEM_CALL Load(IStream * stream) = 0;                      // +0x14

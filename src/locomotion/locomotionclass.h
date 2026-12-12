@@ -23,7 +23,7 @@ struct ILocomotion;
 // QueryInterface; its one QueryInterface, AddRef and Release serve both
 // bases (the executable's entries on this interface move `this` back and
 // jump to the main ones). Every slot is __stdcall (OPENYR_SYSTEM_CALL).
-class IPiggyback
+class OPENYR_NOVTABLE IPiggyback
 {
 public:
 	virtual long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out) = 0; // slot 0
@@ -68,7 +68,7 @@ static_assert(sizeof(CoordStruct) == 12);
 // (OPENYR_SYSTEM_CALL). A foot object holds its locomotor through this
 // interface (FootClass::Locomotor), as a riding locomotor holds the one
 // underneath; LocomotionClass::Of gives the object behind it.
-struct ILocomotion : public COM::IUnknown
+struct OPENYR_NOVTABLE ILocomotion : public COM::IUnknown
 {
 	virtual int OPENYR_SYSTEM_CALL Link_To_Object(void * object) = 0;                   // slot 3, +0x0C
 	virtual bool OPENYR_SYSTEM_CALL Is_Moving() = 0;                                    // slot 4, +0x10
