@@ -202,7 +202,7 @@ long OPENYR_SYSTEM_CALL CStreamClass::Read(void * buffer, unsigned long count, u
 	while (left > 0) {
 		if (Available > 0) {
 			int const moved = left < Available ? left : Available;
-			std::memcpy(to, Buffer + BlockLength - Available, static_cast<std::size_t>(moved));
+			std::memmove(to, Buffer + BlockLength - Available, static_cast<std::size_t>(moved));
 			to += moved;
 			left -= moved;
 			Available -= moved;
@@ -279,7 +279,7 @@ long OPENYR_SYSTEM_CALL CStreamClass::Write(void const * buffer, unsigned long c
 	if (Available > 0) {
 		int const room = BlockSize - Available;
 		int const moved = left < room ? left : room;
-		std::memcpy(Buffer + Available, from, static_cast<std::size_t>(moved));
+		std::memmove(Buffer + Available, from, static_cast<std::size_t>(moved));
 		Available += moved;
 		from += moved;
 		left -= moved;
@@ -300,7 +300,7 @@ long OPENYR_SYSTEM_CALL CStreamClass::Write(void const * buffer, unsigned long c
 		from += BlockSize;
 	}
 	if (left > 0) {
-		std::memcpy(Buffer, from, static_cast<std::size_t>(left));
+		std::memmove(Buffer, from, static_cast<std::size_t>(left));
 		Available = left;
 	}
 	if (written != nullptr) {

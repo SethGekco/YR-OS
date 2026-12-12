@@ -29,7 +29,7 @@ int CacheStraw::Get(void * buffer, int length)
 	for (;;) {
 		if (Length > 0) {
 			int const count = Length < length ? Length : length;
-			std::memcpy(out, static_cast<char const *>(Block.Block) + Index, static_cast<std::size_t>(count));
+			std::memmove(out, static_cast<char const *>(Block.Block) + Index, static_cast<std::size_t>(count));
 			Index += count;
 			total += count;
 			Length -= count;

@@ -67,12 +67,12 @@ int LZOPipe::Put(void const * source, int length)
 				// comparison, as in the executable).
 				unsigned room = 4u - static_cast<unsigned>(Counter);
 				int count = static_cast<unsigned>(length) < room ? length : static_cast<int>(room);
-				std::memcpy(Buffer + Counter, from, static_cast<size_t>(count));
+				std::memmove(Buffer + Counter, from, static_cast<size_t>(count));
 				Counter += count;
 				from += count;
 				length -= count;
 				if (Counter == 4) {
-					std::memcpy(&BlockHeader, Buffer, 4);
+					std::memmove(&BlockHeader, Buffer, 4);
 					Counter = 0;
 				}
 			}
@@ -94,7 +94,7 @@ int LZOPipe::Put(void const * source, int length)
 			if (length < count) {
 				count = length;
 			}
-			std::memcpy(Buffer + Counter, from, static_cast<size_t>(count));
+			std::memmove(Buffer + Counter, from, static_cast<size_t>(count));
 			Counter += count;
 			length -= count;
 			from += count;
@@ -118,7 +118,7 @@ int LZOPipe::Put(void const * source, int length)
 		if (length < count) {
 			count = length;
 		}
-		std::memcpy(Buffer + Counter, from, static_cast<size_t>(count));
+		std::memmove(Buffer + Counter, from, static_cast<size_t>(count));
 		Counter += count;
 		from += count;
 		length -= count;
@@ -134,7 +134,7 @@ int LZOPipe::Put(void const * source, int length)
 		length -= BlockSize;
 	}
 	if (length > 0) {
-		std::memcpy(Buffer, from, static_cast<size_t>(length));
+		std::memmove(Buffer, from, static_cast<size_t>(length));
 		Counter = length;
 	}
 	return total;
@@ -208,7 +208,7 @@ int LZOStraw::Get(void * buffer, int length)
 			unsigned char const * from = Control == 1
 				? Buffer + BlockHeader.UncompCount - Counter
 				: Buffer2 + BlockHeader.CompCount + 4 - Counter;
-			std::memcpy(to, from, static_cast<size_t>(count));
+			std::memmove(to, from, static_cast<size_t>(count));
 			to += count;
 			length -= count;
 			Counter -= count;
@@ -264,7 +264,7 @@ int LZOStraw::Get(void * buffer, int length)
 			LZO::lzo1x_1_compress(Buffer, BlockHeader.UncompCount, Buffer2 + 4, &packed, work); // 0x55BB90
 			BlockHeader.CompCount = static_cast<unsigned short>(packed);
 			delete[] work;
-			std::memcpy(Buffer2, &BlockHeader, 4);
+			std::memmove(Buffer2, &BlockHeader, 4);
 			Counter = BlockHeader.CompCount + 4;
 		}
 	}

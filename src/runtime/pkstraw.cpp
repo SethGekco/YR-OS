@@ -121,7 +121,7 @@ int PKStraw::Get(void * buffer, int length)
 	}
 	if (BytesLeft > 0) {
 		int const count = length < BytesLeft ? length : BytesLeft;
-		std::memcpy(out, Buffer + (Counter - BytesLeft), count); // 0x7CA090
+		std::memmove(out, Buffer + (Counter - BytesLeft), count); // 0x7CA090
 		out += count;
 		BytesLeft -= count;
 		length -= count;

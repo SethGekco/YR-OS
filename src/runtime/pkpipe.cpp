@@ -114,7 +114,7 @@ int PKPipe::Put(void const * source, int length)
 		} else {
 			// The ciphered key collects in Buffer until all of it is in.
 			int const count = BytesLeft < length ? BytesLeft : length;
-			std::memcpy(Buffer + (Counter - BytesLeft), from, static_cast<std::size_t>(count)); // 0x7CA090
+			std::memmove(Buffer + (Counter - BytesLeft), from, static_cast<std::size_t>(count)); // 0x7CA090
 			BytesLeft -= count;
 			length -= count;
 			from += count;

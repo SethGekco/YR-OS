@@ -44,7 +44,7 @@ int BlowPipe::Put(void const * source, int length)
 	if (Counter != 0) {
 		// The waiting block is filled first.
 		int const count = 8 - Counter < length ? 8 - Counter : length;
-		std::memcpy(Buffer + Counter, from, static_cast<std::size_t>(count)); // 0x7CA090
+		std::memmove(Buffer + Counter, from, static_cast<std::size_t>(count)); // 0x7CA090
 		Counter += count;
 		from += count;
 		length -= count;
@@ -65,7 +65,7 @@ int BlowPipe::Put(void const * source, int length)
 		} while (--blocks != 0);
 	}
 	if (length > 0) {
-		std::memcpy(Buffer, from, static_cast<std::size_t>(length));
+		std::memmove(Buffer, from, static_cast<std::size_t>(length));
 		Counter = length;
 	}
 	return sent;

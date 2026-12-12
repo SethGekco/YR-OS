@@ -22,7 +22,7 @@ int BufferStraw::Get(void * buffer, int length)
 		}
 	}
 	if (count > 0) {
-		std::memcpy(buffer, static_cast<unsigned char const *>(Block.Block) + Index,
+		std::memmove(buffer, static_cast<unsigned char const *>(Block.Block) + Index,
 			static_cast<std::size_t>(count)); // 0x7CA090
 	}
 	Index += count;

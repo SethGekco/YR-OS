@@ -12,8 +12,8 @@ namespace {
 
 // Zero-initialized storage at 0x889F64 / 0x887734 in the original: the
 // empty string handed out for a null buffer.
-char const EmptyNarrow[1] = {0};
-WideChar const EmptyWide[1] = {0};
+char const EmptyNarrow[1] = {0}; // 0x889F64
+WideChar const EmptyWide[1] = {0}; // 0x887734
 
 // The C runtime's wide string functions (wcslen 0x7CA405, wcscpy 0x7CA489,
 // wcscat 0x7CA45F, wcscmp 0x7CA5D3, wcschr 0x7CA8C6, wcsncpy 0x7CA422 in
@@ -1257,7 +1257,7 @@ bool WideWstring::Insert(WideChar const * text, unsigned position)
 	WideChar * grown = new WideChar[length + insertLength + 1]();
 	WideCopy(grown, Buffer);
 	std::memmove(grown + position + insertLength, grown + position, (length + 1 - position) * sizeof(WideChar));
-	std::memcpy(grown + position, text, insertLength * sizeof(WideChar));
+	std::memmove(grown + position, text, insertLength * sizeof(WideChar));
 	delete[] Buffer;
 	Buffer = grown;
 	return true;
@@ -1891,13 +1891,13 @@ bool Wstring::Insert(char const * text, unsigned position)
 	}
 	std::size_t const insertLength = std::strlen(text);
 	// A zeroed block for both, the string copied in, its tail (with the
-	// terminator) moved up by the inserted length (memcpy 0x7CA090, which
+	// terminator) moved up by the inserted length (memmove 0x7CA090, which
 	// moves overlapping blocks correctly in this runtime), the text
 	// written into the gap.
 	char * grown = new char[length + insertLength + 1]();
 	std::strcpy(grown, Buffer);
 	std::memmove(grown + position + insertLength, grown + position, length + 1 - position);
-	std::memcpy(grown + position, text, insertLength);
+	std::memmove(grown + position, text, insertLength);
 	delete[] Buffer;
 	Buffer = grown;
 	return true;

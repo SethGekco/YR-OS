@@ -83,12 +83,12 @@ int LCWPipe::Put(void const * source, int length)
 				// comparison, as in the executable).
 				unsigned want = 4u - static_cast<unsigned>(Counter);
 				int count = static_cast<unsigned>(length) < want ? length : static_cast<int>(want);
-				std::memcpy(Buffer + Counter, from, static_cast<size_t>(count));
+				std::memmove(Buffer + Counter, from, static_cast<size_t>(count));
 				Counter += count;
 				from += count;
 				length -= count;
 				if (Counter == 4) {
-					std::memcpy(&BlockHeader, Buffer, 4);
+					std::memmove(&BlockHeader, Buffer, 4);
 					Counter = 0;
 				}
 			}
@@ -109,7 +109,7 @@ int LCWPipe::Put(void const * source, int length)
 			if (length < count) {
 				count = length;
 			}
-			std::memcpy(Buffer + Counter, from, static_cast<size_t>(count));
+			std::memmove(Buffer + Counter, from, static_cast<size_t>(count));
 			Counter += count;
 			length -= count;
 			from += count;
@@ -129,7 +129,7 @@ int LCWPipe::Put(void const * source, int length)
 		if (length < count) {
 			count = length;
 		}
-		std::memcpy(Buffer + Counter, from, static_cast<size_t>(count));
+		std::memmove(Buffer + Counter, from, static_cast<size_t>(count));
 		Counter += count;
 		from += count;
 		length -= count;
@@ -145,7 +145,7 @@ int LCWPipe::Put(void const * source, int length)
 		length -= BlockSize;
 	}
 	if (length > 0) {
-		std::memcpy(Buffer, from, static_cast<size_t>(length));
+		std::memmove(Buffer, from, static_cast<size_t>(length));
 		Counter = length;
 	}
 	return total;
@@ -222,7 +222,7 @@ int LCWStraw::Get(void * buffer, int length)
 			unsigned char const * from = Control == 1
 				? Buffer + BlockHeader.UncompCount - Counter
 				: Buffer2 + BlockHeader.CompCount + 4 - Counter;
-			std::memcpy(to, from, static_cast<size_t>(count));
+			std::memmove(to, from, static_cast<size_t>(count));
 			to += count;
 			length -= count;
 			Counter -= count;
@@ -268,7 +268,7 @@ int LCWStraw::Get(void * buffer, int length)
 				break;
 			}
 			BlockHeader.CompCount = static_cast<unsigned short>(LCW_Comp(Buffer, Buffer2 + 4, BlockHeader.UncompCount)); // 0x551E50
-			std::memcpy(Buffer2, &BlockHeader, 4);
+			std::memmove(Buffer2, &BlockHeader, 4);
 			Counter = BlockHeader.CompCount + 4;
 		}
 	}

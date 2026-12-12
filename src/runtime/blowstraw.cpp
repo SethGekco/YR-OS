@@ -129,7 +129,7 @@ int BlowStraw::Get(void * buffer, int length)
 		if (Counter > 0) {
 			// What is left of the block sits at its end.
 			int const count = length < Counter ? length : Counter;
-			std::memcpy(out, Buffer + (8 - Counter), count); // 0x7CA090
+			std::memmove(out, Buffer + (8 - Counter), count); // 0x7CA090
 			Counter -= count;
 			out += count;
 			length -= count;

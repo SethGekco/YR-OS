@@ -445,7 +445,7 @@ int BufferIOFileClass::ReadBytes(void * buffer, int count)
 			if (!IsCached) {
 				Fill();
 			}
-			std::memcpy(static_cast<char *>(buffer) + total, static_cast<char const *>(Buffer) + BufferPos, static_cast<std::size_t>(chunk));
+			std::memmove(static_cast<char *>(buffer) + total, static_cast<char const *>(Buffer) + BufferPos, static_cast<std::size_t>(chunk));
 			total += chunk;
 			count -= chunk;
 			BufferPos += chunk;
@@ -495,7 +495,7 @@ int BufferIOFileClass::WriteBytes(void const * buffer, int count)
 			if (chunk != BufferSize && !IsCached) {
 				Fill();
 			}
-			std::memcpy(static_cast<char *>(Buffer) + BufferPos, static_cast<char const *>(buffer) + total, static_cast<std::size_t>(chunk));
+			std::memmove(static_cast<char *>(Buffer) + BufferPos, static_cast<char const *>(buffer) + total, static_cast<std::size_t>(chunk));
 			total += chunk;
 			count -= chunk;
 			IsChanged = true;

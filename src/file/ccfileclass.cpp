@@ -177,7 +177,7 @@ int CCFileClass::ReadBytes(void * buffer, int count)
 		copy = count > 0;
 	}
 	if (copy) {
-		std::memcpy(buffer, static_cast<char const *>(Buffer.Block) + Position, static_cast<std::size_t>(count));
+		std::memmove(buffer, static_cast<char const *>(Buffer.Block) + Position, static_cast<std::size_t>(count));
 		Position += count;
 	}
 	if (openedHere) {

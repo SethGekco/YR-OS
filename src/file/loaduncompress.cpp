@@ -61,7 +61,7 @@ unsigned Load_Uncompress(FileClass & file, LoadBuffer & uncomp, LoadBuffer & des
 		// In place: the packed data at the end of the block.
 		where = where + (uncomp.Size - length) - 8; // +0x04
 	}
-	std::memcpy(where, &header, 8); // 0x7CA090
+	std::memmove(where, &header, 8); // 0x7CA090
 	file.ReadBytes(where + 8, length);
 	unsigned const size = Uncompress_Data(where, destData); // 0x5584F0
 	if (opened) {
