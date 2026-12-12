@@ -177,6 +177,7 @@ void TestDeletes()
 
 	GScreenClass * const screen = new GScreenClass;
 	Check("gscreen: built", screen->ScreenShakeX == 0 && screen->ScreenShakeY == 0 && screen->RedrawBitfield == 2);
+	Check("gscreen: slot 3 answers 0", screen->IsCellMapped(CellStruct{3, 4}) == 0);
 	FreedCount = 0;
 	Watching = true;
 	delete screen;

@@ -5333,10 +5333,12 @@ headers (absent; downloads need the owner's OK).
   the system as itself (the TClassFactory objects still through the
   shim's class object: what they make is not binary), and
   RegisterActiveObject, RevokeActiveObject and CoDisconnectObject are
-  the system's. Modelling: the map object has no vtable here, so a face
-  with its four IGameMap slots (map/gamemapface.h; Is_Visible is
-  0x5656D0) stands in on the running-object table and in the Application
-  object's and the factory's IGameMap answers. tests/w28e_binarycom_test
+  the system's. The map object itself is what the running-object table
+  holds and the Application object and the factory answer for IGameMap:
+  GScreenClass derives from IGameMap (map/gscreenclass.h; 12-12, the
+  face that stood in before is gone), its vtable pointer at +0x00 as in
+  the executable, slot 3 MapClass::IsCellMapped (0x5656D0) and the
+  GScreenClass stub 0x4C9150 below it. tests/w28e_binarycom_test
   drives all of it under Wine through ole32 and oleaut32 with
   independently declared slots (a stand-in WOLAPI chat object whose
   vtable is an array of __stdcall functions calls the game's sink back
@@ -5507,7 +5509,7 @@ What the differences say so far (sources for later waves, not the tool):
   CStreamClass, the swizzle manager, HouseClass's IHouse and IAIHouse,
   AircraftClass's IFlyControl, the WOL browser and its event sink,
   ITypeLib and the IUnknowns the exit code releases, MapClass's IUnknown
-  (the IGameMap face calls it) and BaseClass's Load and Save. On 32-bit
+  (IGameMap's first three slots) and BaseClass's Load and Save. On 32-bit
   Windows GCC rejects an override whose convention differs from its
   base's ("conflicting type attributes", at the override), so a hierarchy
   changes in one commit, test stand-ins included; a definition outside
@@ -5617,6 +5619,26 @@ CellOf with its `CellStruct{x, y}`).
   loads a pointer first where the executable addresses the object (the
   first difference of HouseClass::Category_Quantity: TechnoClass::Array's
   Count is 0xA8EC88 in the executable).
+- The map chain's COM base (12-12): GScreenClass derives from IGameMap,
+  so the map object begins with its vtable pointer as in the executable
+  (layout.py had every map member 4 bytes early); QueryInterface, AddRef
+  and Release are GScreenClass's, slot 3 its stub and MapClass's
+  IsCellMapped (the cell lookup written in line, on a member-wise copy of
+  the position), the deleting destructor in line. Slots 5 to 21 and the
+  layers' 55-slot vtables are still plain members.
+- COM interfaces without vtables: the executable's MIDL-made interfaces
+  (IUnknown, IPersist, IPersistStream, IRTTITypeInfo, ILocomotion,
+  IPiggyback, IFlyControl, IHouse, IPublicHouse, IAIHouse,
+  IConnectionPointContainer, IGameMap) are __declspec(novtable): no
+  constructor or destructor of a class built on them stores their
+  vtables (AbstractClass's stores INoticeSink's and INoticeSource's, the
+  only plain C++ interfaces). OPENYR_NOVTABLE (platform/systemcall.h)
+  gives them the attribute under Microsoft's compiler; translate.py,
+  layout.py, reorder.py and limits.py skip it in a class head. A sample
+  of 12 folders: 13 more functions match (the deleting destructors,
+  LocomotionClass's constructor, AbstractClass's NoInit constructor),
+  none lost; AbstractClass's default constructor is left at the bit
+  fields of +0x14.
 
 Next (heavy runs from 01:00): HouseClass's gaps, TypeList<T> and the
 members that are one, the rest of layout.py's list, the classes not in

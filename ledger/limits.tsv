@@ -921,16 +921,16 @@ array	game	game/versionclass.h:72	16	VersionClass	char VersionText[16];     // +
 array	game	game/versionclass.h:90	3	VersionProtocolEntry	extern VersionProtocolEntry const VersionProtocolTable[3];  // 0x846140
 comment	game	game/videomode.cpp:429	640	Game::Mode_List_Dialog_Proc	// 640 x 480 (in ECX and EDX) up to 1024 x 768, 4096 x 4096 under the
 buffer	game	game/videomode.cpp:445	64	Game::Mode_List_Dialog_Proc	char text[0x40];
-comment	game	game/winmain.cpp:236	8337168		// The table at 0x7F3710 (one entry up to 0x7F3718): the class a system
-comment	game	game/winmain.cpp:309	260	Free_Start_Up	// so _makepath adds none). `out` holds 260 bytes; the parts are cut to
-comment	game	game/winmain.cpp:310	3	Free_Start_Up	// the executable's buffers (3 and 256 bytes).
-buffer	game	game/winmain.cpp:346	512	Read_Destination_Network	char text[0x200] = {}; // rep stos, 0x80 dwords
-buffer	game	game/winmain.cpp:351	4	Read_Destination_Network	unsigned char network[4] = {};
-buffer	game	game/winmain.cpp:449	5120	Game::Wide_Message_Box	char narrowText[0x1400];
-buffer	game	game/winmain.cpp:450	2048	Game::Wide_Message_Box	char narrowCaption[0x800];
-comment	game	game/winmain.cpp:572	132	System::WinMain	// module, into 0x84 bytes) and the command line's words, at most 19,
-buffer	game	game/winmain.cpp:574	132	System::WinMain	char path[0x84];
-buffer	game	game/winmain.cpp:589	260	System::WinMain	char directory[260];
+comment	game	game/winmain.cpp:235	8337168		// The table at 0x7F3710 (one entry up to 0x7F3718): the class a system
+comment	game	game/winmain.cpp:308	260	Free_Start_Up	// so _makepath adds none). `out` holds 260 bytes; the parts are cut to
+comment	game	game/winmain.cpp:309	3	Free_Start_Up	// the executable's buffers (3 and 256 bytes).
+buffer	game	game/winmain.cpp:345	512	Read_Destination_Network	char text[0x200] = {}; // rep stos, 0x80 dwords
+buffer	game	game/winmain.cpp:350	4	Read_Destination_Network	unsigned char network[4] = {};
+buffer	game	game/winmain.cpp:448	5120	Game::Wide_Message_Box	char narrowText[0x1400];
+buffer	game	game/winmain.cpp:449	2048	Game::Wide_Message_Box	char narrowCaption[0x800];
+comment	game	game/winmain.cpp:571	132	System::WinMain	// module, into 0x84 bytes) and the command line's words, at most 19,
+buffer	game	game/winmain.cpp:573	132	System::WinMain	char path[0x84];
+buffer	game	game/winmain.cpp:588	260	System::WinMain	char directory[260];
 comment	game	game/winmain.h:22	30		// for up to 30 s (a failed wait closes it again), else made; made when it
 comment	game	game/winmain.h:110			// (IPXAddressClass::AsString of the entry's own address), the maximum
 comment	game	game/winmain.h:111			// average and maximum round trips, the resends, the frame sync and
@@ -1675,7 +1675,7 @@ array	map	map/cellspread.h:16	12		extern int const NumCells[12];
 array	map	map/cellspread.h:23	369		extern CellStruct const CellSpreadTable[369];
 comment	map	map/cellspread.h:25	309		// (?) For each of the first 309 offsets (spreads up to 10), the step from
 array	map	map/cellspread.h:29	309		extern CellStruct const CellSpreadInwardStep[309];
-comment	map	map/gscreenclass.h:4	8300284		// vtable 0x7EA6FC, 22 slots): GScreenClass, MapClass, DisplayClass,
+comment	map	map/gscreenclass.h:21	8300284	IGameMap	// vtable 0x7EA6FC, 22 slots): GScreenClass, MapClass, DisplayClass,
 comment	map	map/mapbridgeends.cpp:129	1	MapClass::BridgeExitFor	// The executable goes on with connection -1: it reads the 16 bytes
 comment	map	map/mapbridges.cpp:331	25	DamageBridge	// `base` moved by up to 25 leptons either way: a draw of 0 .. 0x7FFFFFFE
 comment	map	map/mapbridges.cpp:1303	112	MapClass::DestroyCliff	return LevelAndPassabilityStruct2pointer_70[index]; // +0x70, 10 bytes each
@@ -1684,8 +1684,8 @@ comment	map	map/mapclass.cpp:782	32	MapClass::AddContentAt	// The first 32 cells
 comment	map	map/mapclass.cpp:1015	255	MapClass::GetMovementZoneType	// up to 255 leptons below zero counts as cell 0 and passes (kept).
 comment	map	map/mapclass.cpp:1321		MapClass::GetTotalDamage	// Capped at [CombatDamage] MaxDamage (signed compare; the rules are
 comment	map	map/mapclass.cpp:1815	1	MapClass::RevealArea3	// At most 1.0 (0x7E2AC8), times 63.0 (0x7E518C), through _ftol.
-comment	map	map/mapclass.cpp:2166	0	MapClass::FogUnrevealedCells	// The cells within CellSpread + 0.99 cells, truncated: overlays first,
-comment	map	map/mapclass.cpp:2298	4	MapClass::FogUnrevealedCells	// at most 4, and only above 0.3.
+comment	map	map/mapclass.cpp:2179	0	MapClass::FogUnrevealedCells	// The cells within CellSpread + 0.99 cells, truncated: overlays first,
+comment	map	map/mapclass.cpp:2311	4	MapClass::FogUnrevealedCells	// at most 4, and only above 0.3.
 comment	map	map/mapclass.h:203	10	SubzoneTrackingStruct	// The path finder's own view of a cell (YRpp MapClass.h), 10 bytes: one
 array	map	map/mapclass.h:207	4	LevelAndPassabilityStruct2	short word_0[4];          // +0x00  [0..2] the cell's subzone at each of the three levels; [3] its zone (ZoneArrayIndex)
 array	map	map/mapclass.h:271	13	MapClass	unsigned short * MovementZones[13] = {};     // +0x18
@@ -1697,35 +1697,35 @@ const	map	map/mapclass.h:315	0	MapClass	int MaxWidth = 0;                       
 const	map	map/mapclass.h:316	0	MapClass	int MaxHeight = 0;                           // +0x150  YRpp's name; One_Time sets 0x200
 const	map	map/mapclass.h:317	0	MapClass	int MaxNumCells = 0;                         // +0x154  how many entries AllocateCells makes
 array	map	map/mapclass.h:318	256	MapClass	Crate Crates[0x100];                         // +0x158  the powerup crates of the map (YRpp's name)
-comment	map	map/mapclass.h:441		MapClass	// the reference), the most derived of the GScreen/Display/Radar/...
-comment	map	map/mapclass.h:508	11	MapClass	// 11 bytes: MapCoords (4), IsoTileTypeIndex (4), SubTileIndex,
-comment	map	map/mapclass.h:526	5	MapClass	// Write_IsoMapPack5 writes, 10 bytes each (MapCoords, IsoTileTypeIndex
-comment	map	map/mapclass.h:539	128	MapClass	// blocks reads from `source`. The 128 x 128 cells from 0,0 (X the
-comment	map	map/mapclass.h:762	32	MapClass	// (ObjectClass::GetFoundationData without the bib, at most 32 entries)
-comment	map	map/mapclass.h:832	10	MapClass	// Uncovers the cells within `radius` cells (at most 10) of `coords`
-comment	map	map/mapclass.h:882	0	MapClass	// (YRpp calls it Height) is above 0 (at most 8; negative reads as 0).
-comment	map	map/mapclass.h:942	63	MapClass	// 63 times that size (the size capped at 1), truncated; otherwise a
-comment	map	map/mapclass.h:973	0	MapClass	// each), is clamped at 0, multiplied by the armor's Verses and capped at
-comment	map	map/mapclass.h:975		MapClass	// the spread the line keeps falling (down to the clamp). The cap is
-comment	map	map/mapclass.h:988	0	MapClass	//  - Every cell within CellSpread + 0.99 cells (the spread table): ore
-array	map	map/mapclass.h:1045	13	MapClass	static int const MovementAdjustArray[13][8]; // 0x82A594
-comment	map	map/mapclass.h:1093		MapClass	// of the zone with the most cells of the fills' own counts (0xFFFFFFFF
-array	map	map/mapclass.h:1179	8	MapClass	static unsigned char FloodSubzoneReached[8][8]; // 0xABDE48
-array	map	map/mapclass.h:1180	63	MapClass	static CellClass * FloodSubzoneStack[63];      // 0xABDA68 (0xFC bytes: ShoreOffsets is at 0xABDB64)
-array	map	map/mapclass.h:1194	4	MapClass	static CellStruct ThreatBlockCorners[4]; // 0xABD460
-array	map	map/mapclass.h:1200	2	MapClass	static int const ThreatCornerPairs[2][8][2]; // 0x82A984
-comment	map	map/mapclass.h:1234	64	MapClass	// and / 64 entries; then every cell is set up (Overpass, without
-comment	map	map/mapclass.h:1307	1000	MapClass	// place: up to 1000 times a cell inside MapCoordBounds is drawn (X then
-comment	map	map/mapclass.h:1331	32	MapClass	// 32, and at most 24 places are collected; the search stops after the
-comment	map	map/mapclass.h:1583	29	MapClass	// 29 cells: false). With `rect` the stretch's place on the screen,
-comment	map	map/mapclass.h:1635	29	MapClass	// after 29 cells: then nothing more, not even the zones). On the way
-comment	map	map/mapclass.h:1759	30	MapClass	// back by its screen height (TacticalClass::AdjustForZ(Z) / -30 cells
-comment	map	map/mapclass.h:1846		MapClass	// first with the most columns that it, `a` and `b` all pass. None (-1)
-comment	map	map/mapclass.h:1921	32	MapClass	// plus height, at most 32) around its cell are walked, the top and
-comment	map	map/mapclass.h:1946	256	MapClass	// looks up to type->GuardRange / 256 cells (rounded down) on for a
-comment	map	map/mapclass.h:2002	5	MapClass	// game's square root, truncated) is at most 5: see the function for
-comment	map	map/mapclass.h:2208		MapClass	// (?) The water zone with the most water cells (0x583AD0; 0x5048A0
-comment	map	map/mapclass.h:2213	10	MapClass	// by 10. `*zone` gets the first zone with the most cells (-1 for none);
+comment	map	map/mapclass.h:428		MapClass	// the reference), the most derived of the GScreen/Display/Radar/...
+comment	map	map/mapclass.h:495	11	MapClass	// 11 bytes: MapCoords (4), IsoTileTypeIndex (4), SubTileIndex,
+comment	map	map/mapclass.h:513	5	MapClass	// Write_IsoMapPack5 writes, 10 bytes each (MapCoords, IsoTileTypeIndex
+comment	map	map/mapclass.h:526	128	MapClass	// blocks reads from `source`. The 128 x 128 cells from 0,0 (X the
+comment	map	map/mapclass.h:749	32	MapClass	// (ObjectClass::GetFoundationData without the bib, at most 32 entries)
+comment	map	map/mapclass.h:819	10	MapClass	// Uncovers the cells within `radius` cells (at most 10) of `coords`
+comment	map	map/mapclass.h:869	0	MapClass	// (YRpp calls it Height) is above 0 (at most 8; negative reads as 0).
+comment	map	map/mapclass.h:929	63	MapClass	// 63 times that size (the size capped at 1), truncated; otherwise a
+comment	map	map/mapclass.h:960	0	MapClass	// each), is clamped at 0, multiplied by the armor's Verses and capped at
+comment	map	map/mapclass.h:962		MapClass	// the spread the line keeps falling (down to the clamp). The cap is
+comment	map	map/mapclass.h:975	0	MapClass	//  - Every cell within CellSpread + 0.99 cells (the spread table): ore
+array	map	map/mapclass.h:1032	13	MapClass	static int const MovementAdjustArray[13][8]; // 0x82A594
+comment	map	map/mapclass.h:1080		MapClass	// of the zone with the most cells of the fills' own counts (0xFFFFFFFF
+array	map	map/mapclass.h:1166	8	MapClass	static unsigned char FloodSubzoneReached[8][8]; // 0xABDE48
+array	map	map/mapclass.h:1167	63	MapClass	static CellClass * FloodSubzoneStack[63];      // 0xABDA68 (0xFC bytes: ShoreOffsets is at 0xABDB64)
+array	map	map/mapclass.h:1181	4	MapClass	static CellStruct ThreatBlockCorners[4]; // 0xABD460
+array	map	map/mapclass.h:1187	2	MapClass	static int const ThreatCornerPairs[2][8][2]; // 0x82A984
+comment	map	map/mapclass.h:1221	64	MapClass	// and / 64 entries; then every cell is set up (Overpass, without
+comment	map	map/mapclass.h:1294	1000	MapClass	// place: up to 1000 times a cell inside MapCoordBounds is drawn (X then
+comment	map	map/mapclass.h:1318	32	MapClass	// 32, and at most 24 places are collected; the search stops after the
+comment	map	map/mapclass.h:1570	29	MapClass	// 29 cells: false). With `rect` the stretch's place on the screen,
+comment	map	map/mapclass.h:1622	29	MapClass	// after 29 cells: then nothing more, not even the zones). On the way
+comment	map	map/mapclass.h:1746	30	MapClass	// back by its screen height (TacticalClass::AdjustForZ(Z) / -30 cells
+comment	map	map/mapclass.h:1833		MapClass	// first with the most columns that it, `a` and `b` all pass. None (-1)
+comment	map	map/mapclass.h:1908	32	MapClass	// plus height, at most 32) around its cell are walked, the top and
+comment	map	map/mapclass.h:1933	256	MapClass	// looks up to type->GuardRange / 256 cells (rounded down) on for a
+comment	map	map/mapclass.h:1989	5	MapClass	// game's square root, truncated) is at most 5: see the function for
+comment	map	map/mapclass.h:2195		MapClass	// (?) The water zone with the most water cells (0x583AD0; 0x5048A0
+comment	map	map/mapclass.h:2200	10	MapClass	// by 10. `*zone` gets the first zone with the most cells (-1 for none);
 const	map	map/mapdestructor.cpp:76	0	::~MapClass	CellClass::TaggedCells.Count = 0;
 comment	map	map/maphighbridges.cpp:366	29	CollapseSpan	// To the centre cell of the next head or middle piece: at most 29
 comment	map	map/maphighbridges.cpp:892	29	RepairSpan	// To the centre cell of the head that ends the bridge, at most 29

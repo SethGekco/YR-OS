@@ -349,26 +349,13 @@ public:
 	// behavior; RedrawSidebar holds the same increment inline.
 	void CountRedraw();
 
-	// The GScreenClass part's own slots (map/mapgscreen.cpp). The map
-	// hierarchy has no virtuals in this tree: these are plain members, and
-	// where a layer above overrides a slot (MapClass's One_Time 0x565800
-	// and Init_Clear 0x5659F0, DisplayClass's Init_IO and Update) the
-	// override calls the GScreen body first, as the executable does.
+	// The GScreenClass part's own slots 5 to 21 (map/mapgscreen.cpp; slots
+	// 0 to 4 are GScreenClass's, map/gscreenclass.h). These are not virtual
+	// in this tree yet: they are plain members, and where a layer above
+	// overrides a slot (MapClass's One_Time 0x565800 and Init_Clear
+	// 0x5659F0, DisplayClass's Init_IO and Update) the override calls the
+	// GScreen body first, as the executable does.
 	//
-	// Slot 0 (IUnknown::QueryInterface; every layer's vtable holds the
-	// same entry): for IUnknown ({00000000-0000-0000-C000-000000000046},
-	// 0x7F7C90) or IGameMap ({96F02EC7-6FE8-11D1-B6FD-00A024DDAFD1},
-	// 0x7EA6E8) `*out` is this object, with one more reference (slot 1),
-	// and the answer 0 (S_OK); any other id answers 0x80004002
-	// (E_NOINTERFACE) and leaves `*out` as it was; a null `out` answers
-	// 0x80004003 (E_POINTER). The three IUnknown slots are __stdcall as
-	// in the executable (OPENYR_SYSTEM_CALL), `this` on the stack.
-	long OPENYR_SYSTEM_CALL QueryInterface(ClassID const & interfaceId, void ** out);
-	// Slots 1 and 2 (AddRef, Release): the map is never counted or freed
-	// through them; both answer 1. (The executable's two stubs, shared by
-	// eight other vtables.)
-	unsigned long OPENYR_SYSTEM_CALL AddRef();
-	unsigned long OPENYR_SYSTEM_CALL Release();
 	// Slot 5 (One_Time) and slot 8 (Init_IO): the screen's button list
 	// (DisplayClass::Buttons) is forgotten (not freed).
 	void GScreenOneTime();
@@ -918,9 +905,9 @@ public:
 
 	// (?) Whether the cell at `cell` (InvalidCell off the map) has been
 	// mapped for the player: bit 3 of its AltFlags (AltCellFlag::Mapped).
-	// Slot 3 of the map hierarchy's vtable in the executable (one body for
-	// every class); a plain member here. Named by behavior.
-	bool IsCellMapped(CellStruct cell) const;
+	// IGameMap slot 3 (one body for every layer's vtable), __stdcall.
+	// Named by behavior.
+	unsigned OPENYR_SYSTEM_CALL IsCellMapped(CellStruct cell) const override;
 
 	// (?) Whether every cell of the block `width` by `height` cells whose
 	// corner is `origin` (16-bit sums; InvalidCell off the map) can be

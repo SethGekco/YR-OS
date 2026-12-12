@@ -3,7 +3,7 @@
 #include "game/applicationclass.h"
 #include "game/globals.h"
 #include "locomotion/locomotionclass.h"
-#include "map/gamemapface.h"
+#include "display/displayclass.h"
 #include "platform/com.h"
 
 // gamemd 0x4E7CE0 TiberianSunClassFactory::Instance initializer (?)
@@ -52,9 +52,8 @@ long TiberianSunClassFactory::CreateInstance(void * outer, ClassID const & inter
 		// (On a failure the original frees 0x89A29C: not done.)
 	}
 	if (Platform_SameId(interfaceId, ApplicationClass::IID_IGameMap)) {
-		// 0x87F7E8, slot 0. Modelling: through the map object's binary face
-		// (map/gamemapface.h), whose QueryInterface is the map's.
-		result = GameMapFace::Instance.QueryInterface(interfaceId, out);
+		// 0x87F7E8, slot 0.
+		result = DisplayClass::Instance.QueryInterface(interfaceId, out);
 		// (On a failure the original frees 0x87F7E8: not done.)
 	}
 	return result;

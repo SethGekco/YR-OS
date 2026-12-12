@@ -31,7 +31,6 @@
 #include "ini/cciniclass.h"
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxmanagerclass.h"
-#include "map/gamemapface.h"
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -816,9 +815,8 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 		std::exit(1);
 	}
 
-	// The map object (0x87F7E8). Modelling: its binary face stands in
-	// (map/gamemapface.h).
-	Platform_RegisterActiveObject(&GameMapFace::Instance, ClassIds::Application, 1, &Game::ActiveObjectRegistration); // ordinal 33; 0x840A74
+	// The map object (0x87F7E8).
+	Platform_RegisterActiveObject(static_cast<IGameMap *>(&DisplayClass::Instance), ClassIds::Application, 1, &Game::ActiveObjectRegistration); // ordinal 33; 0x840A74
 
 	// No screen size in the settings: 800 x 600 on Windows NT 4 (the
 	// major version compared signed) or with more than 2 MB of video

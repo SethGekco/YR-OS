@@ -25,7 +25,7 @@
 #include "game/globals.h"
 #include "game/tiberiansunclassfactory.h"
 #include "locomotion/locomotionclass.h"
-#include "map/gamemapface.h"
+#include "display/displayclass.h"
 #include "platform/com.h"
 #include "runtime/systemtimer.h"
 #include "scenario/scenarioclass.h"
@@ -76,19 +76,17 @@ void TestApplication()
 	out = nullptr;
 	Check("query: IUnknown", application.QueryInterface(LocomotionClass::IID_IUnknown, &out) == 0 && out == &application);
 	out = nullptr;
-	Check("query: IGameMap is the map's face", application.QueryInterface(ApplicationClass::IID_IGameMap, &out) == 0
-		&& out == &GameMapFace::Instance);
+	IGameMap * const map = &DisplayClass::Instance;
+	Check("query: IGameMap is the map object", application.QueryInterface(ApplicationClass::IID_IGameMap, &out) == 0
+		&& out == map && out == static_cast<void *>(&DisplayClass::Instance));
 	out = nullptr;
-	Check("face: IGameMap is itself", GameMapFace::Instance.QueryInterface(ApplicationClass::IID_IGameMap, &out) == 0
-		&& out == &GameMapFace::Instance);
+	Check("map: IGameMap is itself", map->QueryInterface(ApplicationClass::IID_IGameMap, &out) == 0 && out == map);
 	out = nullptr;
-	Check("face: IUnknown is itself", GameMapFace::Instance.QueryInterface(LocomotionClass::IID_IUnknown, &out) == 0
-		&& out == &GameMapFace::Instance);
+	Check("map: IUnknown is itself", map->QueryInterface(LocomotionClass::IID_IUnknown, &out) == 0 && out == map);
 	out = &out;
-	Check("face: another id, out kept", GameMapFace::Instance.QueryInterface(IID_Other, &out) == E_NOINTERFACE_
-		&& out == &out);
-	Check("face: no out", GameMapFace::Instance.QueryInterface(IID_Other, nullptr) == E_POINTER_);
-	Check("face: counts always 1", GameMapFace::Instance.AddRef() == 1 && GameMapFace::Instance.Release() == 1);
+	Check("map: another id, out kept", map->QueryInterface(IID_Other, &out) == E_NOINTERFACE_ && out == &out);
+	Check("map: no out", map->QueryInterface(IID_Other, nullptr) == E_POINTER_);
+	Check("map: counts always 1", map->AddRef() == 1 && map->Release() == 1);
 	out = &out;
 	Check("query: another id, out kept", application.QueryInterface(IID_Other, &out) == E_NOINTERFACE_ && out == &out);
 	Check("counts: always 1", application.AddRef() == 1 && application.Release() == 1);
@@ -165,8 +163,8 @@ void TestFactory()
 	Check("create: IUnknown is the application", factory.CreateInstance(nullptr, LocomotionClass::IID_IUnknown, &out) == 0
 		&& out == &Game::Application);
 	out = nullptr;
-	Check("create: the map's face", factory.CreateInstance(nullptr, ApplicationClass::IID_IGameMap, &out) == 0
-		&& out == &GameMapFace::Instance);
+	Check("create: the map object", factory.CreateInstance(nullptr, ApplicationClass::IID_IGameMap, &out) == 0
+		&& out == static_cast<IGameMap *>(&DisplayClass::Instance));
 	out = &out;
 	Check("create: another id, out cleared", factory.CreateInstance(nullptr, IID_Other, &out) == E_NOINTERFACE_
 		&& out == nullptr);

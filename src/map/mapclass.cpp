@@ -1841,10 +1841,23 @@ void MapClass::FlashbangWarheadAt(int damage, WarheadTypeClass const * warhead, 
 }
 
 // gamemd 0x5656D0 MapClass::IsCellMapped(CellStruct) const (?)
-bool MapClass::IsCellMapped(CellStruct cell) const
+unsigned OPENYR_SYSTEM_CALL MapClass::IsCellMapped(CellStruct cell) const
 {
-	// GetCellAt inlined on this map's cells (+0x13C).
-	return ((GetCellAt(cell)->AltFlags >> 3) & 1) != 0; // +0x12C
+	// GetCellAt (0x5657A0) in line on this map's cells (+0x13C), on a copy
+	// of the position.
+	CellStruct at;
+	at.X = cell.X;
+	at.Y = cell.Y;
+	int const index = at.Y * 0x200 + at.X;
+	CellClass * found = nullptr;
+	if (index >= 0 && index < 0x40000) {
+		found = Cells.Items[index];
+	}
+	if (found == nullptr) {
+		InvalidCell.MapCoords = at;
+		found = &InvalidCell;
+	}
+	return (found->AltFlags >> 3) & 1; // +0x12C
 }
 
 // gamemd 0x56E7C0 MapClass::IsBlockClearToMove(CellStruct const *, int, int, int, int, MovementZone, int, bool, bool) const (?)

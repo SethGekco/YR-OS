@@ -10,9 +10,9 @@
 // - the Application class's factory (TiberianSunClassFactory, registered
 //   with CoRegisterClassObject as binary COM) found and used by the
 //   system's CoGetClassObject and CoCreateInstance; the Application
-//   object's slots and the map object's face (IGameMap, Is_Visible slot 3)
+//   object's slots and the map object (IGameMap, IsCellMapped slot 3)
 //   called through them;
-// - the running-object table: the Application object and the map face
+// - the running-object table: the Application object and the map object
 //   registered (the same class id twice, as WinMain does), the first
 //   found again with GetActiveObject, both revoked; CoDisconnectObject;
 // - WOLAPI: a stand-in chat object (CLSID_Chat registered with the
@@ -23,13 +23,13 @@
 //   Advise) and called back by the stand-in through its OnNetStatus slot
 //   (+0x4C).
 //
-// On the host the face's slots are called directly. Expected values by
+// On the host the map's slots are called directly. Expected values by
 // hand.
 #include "cell/cellclass.h"
 #include "game/applicationclass.h"
 #include "game/globals.h"
 #include "game/tiberiansunclassfactory.h"
-#include "map/gamemapface.h"
+#include "display/displayclass.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "platform/window.h"
@@ -102,10 +102,10 @@ struct Cells
 void TestFace()
 {
 	Cells cells;
-	GameMapFace & face = GameMapFace::Instance;
-	Check("face: (3, 4) mapped", face.Is_Visible(CellStruct{3, 4}) == 1);
-	Check("face: (2, 2) not", face.Is_Visible(CellStruct{2, 2}) == 0);
-	Check("face: off the map, the invalid cell's coordinates", face.Is_Visible(CellStruct{-1, 0}) == 0
+	IGameMap & face = DisplayClass::Instance;
+	Check("map: (3, 4) mapped", face.IsCellMapped(CellStruct{3, 4}) == 1);
+	Check("map: (2, 2) not", face.IsCellMapped(CellStruct{2, 2}) == 0);
+	Check("map: off the map, the invalid cell's coordinates", face.IsCellMapped(CellStruct{-1, 0}) == 0
 		&& MapClass::InvalidCell.MapCoords.X == -1 && MapClass::InvalidCell.MapCoords.Y == 0);
 }
 
@@ -194,15 +194,15 @@ void TestApplication()
 		Check("counts: 1", application->AddRef() == 1 && application->Release() == 1);
 
 		SystemGameMap * map = nullptr;
-		Check("QueryInterface IGameMap: the map's face",
+		Check("QueryInterface IGameMap: the map object",
 			application->QueryInterface(Native(ApplicationClass::IID_IGameMap), reinterpret_cast<void **>(&map)) == S_OK
-			&& static_cast<void *>(map) == static_cast<void *>(&GameMapFace::Instance));
+			&& static_cast<void *>(map) == static_cast<void *>(&DisplayClass::Instance));
 		if (map != nullptr) {
 			Check("Is_Visible: (3, 4) mapped", map->Is_Visible(SystemCell{3, 4}) == 1);
 			Check("Is_Visible: (2, 2) not", map->Is_Visible(SystemCell{2, 2}) == 0);
 			IUnknown * unknown = nullptr;
-			Check("map: IUnknown is the face", map->QueryInterface(SystemIUnknown, reinterpret_cast<void **>(&unknown))
-				== S_OK && static_cast<void *>(unknown) == static_cast<void *>(&GameMapFace::Instance));
+			Check("map: IUnknown is the map", map->QueryInterface(SystemIUnknown, reinterpret_cast<void **>(&unknown))
+				== S_OK && static_cast<void *>(unknown) == static_cast<void *>(&DisplayClass::Instance));
 			Check("map: counts 1", map->AddRef() == 1 && map->Release() == 1);
 		}
 		application->Release();
@@ -211,19 +211,19 @@ void TestApplication()
 	SystemGameMap * map = nullptr;
 	result = ::CoCreateInstance(Native(ApplicationClassId), nullptr, CLSCTX_INPROC_SERVER,
 		Native(ApplicationClass::IID_IGameMap), reinterpret_cast<void **>(&map));
-	Check("CoCreateInstance IGameMap: the map's face", result == S_OK
-		&& static_cast<void *>(map) == static_cast<void *>(&GameMapFace::Instance));
+	Check("CoCreateInstance IGameMap: the map object", result == S_OK
+		&& static_cast<void *>(map) == static_cast<void *>(&DisplayClass::Instance));
 	if (map != nullptr) {
 		Check("created map: (3, 4) mapped", map->Is_Visible(SystemCell{3, 4}) == 1);
 	}
 
 	// The running-object table, as WinMain fills it: the Application
-	// object, then the map's face under the same class id.
+	// object, then the map object under the same class id.
 	unsigned long first = 0xFFFFFFFFul;
 	unsigned long second = 0xFFFFFFFFul;
 	Check("rot: the Application object", Platform_RegisterActiveObject(&Game::Application, ApplicationClassId, 1,
 		&first) == 0 && Platform_IsActiveObjectRegistered(first));
-	Check("rot: the map's face", Platform_RegisterActiveObject(&GameMapFace::Instance, ApplicationClassId, 1, &second) == 0
+	Check("rot: the map object", Platform_RegisterActiveObject(static_cast<IGameMap *>(&DisplayClass::Instance), ApplicationClassId, 1, &second) == 0
 		&& Platform_IsActiveObjectRegistered(second) && second != first);
 	IUnknown * active = nullptr;
 	result = ::GetActiveObject(Native(ApplicationClassId), nullptr, &active);
