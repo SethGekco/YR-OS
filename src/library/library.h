@@ -29,7 +29,9 @@ class CCINIClass;
 class INIClass;
 class InfantryTypeClass;
 class SuperWeaponTypeClass;
+class TechnoTypeClass;
 class UnitTypeClass;
+class WarheadTypeClass;
 class WeaponTypeClass;
 
 namespace Library {
@@ -44,6 +46,7 @@ enum class Id : int {
 	Alpha2, // RockPatch 1.05 to 1.05c (RP-2)
 	Alpha3, // RockPatch 1.06 (RP-3)
 	Alpha4, // RockPatch 1.07 to 1.07b (RP-4)
+	Alpha5, // RockPatch 1.08 (RP-5)
 	Count
 };
 
@@ -60,7 +63,7 @@ bool Any();
 void Select(Id id);
 
 // The RockPatch series chosen (1 for Alpha1, 2 for Alpha2, 3 for Alpha3,
-// 4 for Alpha4), 0 for none. A series has every change of the series
+// 4 for Alpha4, 5 for Alpha5), 0 for none. A series has every change of the series
 // before it that it kept; each change asks for the series it lived in.
 int Alpha_Series();
 
@@ -109,6 +112,14 @@ void Read_Unit_Type(UnitTypeClass * type, INIClass * ini);
 // At the end of AnimTypeClass::LoadFromINI (the art INI): every chosen
 // library reads its own keys of that animation.
 void Read_Anim_Type(AnimTypeClass * type, INIClass * ini);
+
+// At the end of WarheadTypeClass::LoadFromINI: every chosen library
+// reads its own keys of that warhead.
+void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini);
+
+// At the end of TechnoTypeClass::LoadFromINI (every kind's loader calls
+// it): every chosen library reads its own keys of that type.
+void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini);
 // At start-up, after the libraries are chosen (the game folder is the
 // current one): every chosen library's own command-line switches.
 void Start_Up(int argc, char const * const * argv);

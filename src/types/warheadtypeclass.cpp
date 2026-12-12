@@ -282,6 +282,7 @@ template WarheadTypeClass * VectorClass<WarheadTypeClass *>::GetItem(int) const;
 
 #include "animtype/animtypeclass.h"
 #include "ini/iniclass.h"
+#include "library/library.h"
 #include "particle/particlesystemtypeclass.h"
 #include "runtime/fpu.h"
 #include "voxelanim/voxelanimtypeclass.h"
@@ -464,6 +465,10 @@ bool WarheadTypeClass::LoadFromINI(INIClass * ini)
 	// YRpp's unknown_bool_149: set when the fifth and seventh armors
 	// (+0xC0, +0xD0) take no damage at all (fcomp with 0.0, 0x7E2800).
 	unknown_bool_149 = Verses[4] == 0.0 && Verses[6] == 0.0;
+	if constexpr (Library::Points) {
+		// LIBRARY: the chosen libraries' own keys of this warhead.
+		Library::Read_Warhead_Type(this, ini);
+	}
 	return true;
 }
 

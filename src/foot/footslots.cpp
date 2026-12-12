@@ -8,6 +8,8 @@
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/alpha5.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -96,6 +98,12 @@ void FootClass::Destroyed(ObjectClass * killer)
 	}
 	if (GetTechnoType()->Spawned) { // slot 33, +0xD54
 		return;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha5 DontSayUnitLost (1.08).
+		if (Library::Alpha5::Dont_Say_Unit_Lost(GetTechnoType())) {
+			return;
+		}
 	}
 	CellStruct cell;
 	CellStruct const * const at = GetMapCoords(&cell); // slot 110

@@ -804,5 +804,9 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 		VoxelScaleX = static_cast<unsigned char>(tailer->size_Y) * 0.5 + 0.5; // +0x360; +0xA1
 		VoxelScaleY = static_cast<unsigned char>(tailer->size_X) * 0.5; // +0x368; +0xA0
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY: the chosen libraries' own keys of this type.
+		Library::Read_Techno_Type(this, ini);
+	}
 	return true;
 }

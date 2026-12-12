@@ -212,8 +212,8 @@ Greek letter per family in that order, and the series number.
 | Phobos (2021) | Delta | Delta 1 = 0.1.x |
 | Kratos (2022) | Epsilon | Epsilon 1 |
 
-In code: `Library::Id::Alpha1` (and on: Alpha2, Alpha3, Alpha4), sources
-`src/library/alpha1*.cpp` (alpha2*, alpha3*, alpha4*). The
+In code: `Library::Id::Alpha1` (and on: Alpha2 to Alpha5), sources
+`src/library/alpha1*.cpp` (alpha2* to alpha5*). The
 extensions' names stay in this document and the selection table only.
 
 ### The engine side as built
@@ -343,8 +343,34 @@ for series 1 to 3.
 | `Owner=` with about 50 owners (1.07 fix) | fix, limit | built 12-12: gamemd reads Owner= into 0x80 bytes (INIClass::ReadHouseTypesList: about 12 names); series 4 reads it into 0x200. Modelled: the room ("about 50"); RequiredHouses, ForbiddenHouses and SecretHouses keep gamemd's; the 32-bit owner mask is gamemd's (countries past 31 share bits) |
 | Theater images with any first letter, "now REALLY" (1.07 fix) | fix | built 12-12: 1.04b's change (Alpha 1) reached the shared rename only; building images go through ObjectTypeClass::LoadArt's inlined copy, which series 4 changes too (KACNST). The second letter must still be A or T. Open: the help's LGBRCK, whose G gamemd's rule leaves alone |
 | EvaDetected for clones; FourthCrew and FourthSurvivorDivisor; NewPlayableCountries with negative numbers (1.07 fixes) | fixes | nothing to do: the earlier series already model the working behaviour (Alpha 2's EVA lines, Alpha 3's fourth side, Alpha 1's Random range of 0 to 9 + n); what failed in RockPatch before 1.07 is not reproduced |
-| Loading a saved game no longer an Internal Error (1.07) | fix | planned (what failed: to find) |
+| Loading a saved game no longer an Internal Error (1.07) | fix | open: the help names no cause, and the earlier series reproduce no failure of RockPatch's own; a load test of a game saved with every series' additions is still to write |
 | `[SpecialColors]` and weapon `UseSpecialColor` removed (1.07, specialcolors.htm) | removal | built 12-12: series 4 reads neither; a RadBeam keeps gamemd's colour (UseRadColor, below, takes over) |
+
+### Alpha 5 (RockPatch 1.08)
+
+Alpha 5 keeps Alpha 4's changes but the keys 1.08 renamed and the lists
+it withdrew, and adds 1.08's, from the 1.08 help (the ModEnc RockPatch
+pages it shipped: RockPatch_Docs_Reference.htm gives each key's
+"Required patch version", RockPatch_Docs_Important_Changes.htm the
+renames, one page per feature the keys). Keys the reference gives as
+1.08 SE belong to Alpha 6. `Library::Alpha_Series()` is 5; sources
+`src/library/alpha5*.cpp`.
+
+| Change | Kind | State |
+|---|---|---|
+| Dominator clones' lighting keys renamed (1.08): `DomAmbient`, `DomRed`, `DomGreen`, `DomBlue`, `DomGround`, `DomLevel`, `DomAmbientChangeRate`, `DomLight` become `LightAmbient`, `LightRed`, `LightGreen`, `LightBlue`, `LightGround`, `LightLevel`, `LightAmbientChangeRate`, `Lighting` | rename | built 12-12: series 5 reads the new names only (Alpha 2's reader). `DomActivateSound` stays until 1.08 SE |
+| `UseRadColor` renamed `IsCustomColor` (1.08) | rename | built 12-12: series 5 reads `IsCustomColor` only (Alpha 4's radiation reader) |
+| `[NewInfDeaths]` and `[NewInfMutations]` withdrawn (1.08, "abolished") | withdrawal | built 12-12: Alpha 1's lists give nothing in series 5 |
+| Warhead `InfDeathAnim=` (1.08): the infantry death or mutation animation | tag | built 12-12: read with the warhead (a new library point at the end of WarheadTypeClass::LoadFromINI); a soldier the warhead kills plays it in place of what its `InfDeath=` would choose, after the infantry type's own `DeathAnims` and `NotHuman` (where Alpha 1's lists stood). An animation that makes infantry (artmd `MakeInfantry=`) mutates as InfDeath 9 does (the mutant at the soldier's spot, the second death where none fits); another plays as InfDeath 3 does (the soldier goes). Modelled: a paradropping soldier or a laser fence's victim keeps gamemd's death (the help says nothing of them) |
+| Techno `DontSayUnitLost=` (1.08) | tag | built 12-12: read with the type (a new library point at the end of TechnoTypeClass::LoadFromINI); the owner neither hears "Unit lost" nor sees the radar event (FootClass::Destroyed) |
+| `[General] ScreenshotFileName=` (1.08) | tag | built 12-12: the screenshot command's file name, a printf form with the picture's number (gamemd's `SCRN%04d.pcx` when not given); a subfolder in it must exist (the game makes none). Modelled: a form with anything but one `%d` (flags and a width allowed, `%%` for a percent sign), or a name longer than gamemd's 127 characters, keeps gamemd's name |
+| `Type=NewLightningStorm` clones (1.08): `LightningDeferment`, `LightningDamage`, `LightningStormDuration`, `LightningWarhead`, `LightningHitDelay`, `LightningScatterDelay`, `LightningCellSpread`, `LightningSeparation`, `LightningPrintText`, `LightningText`, `LightningSounds`, `ActivateSound`, `WeatherConClouds`, `WeatherConBolts`, `WeatherConBoltExplosion` and the lighting keys (`LightAmbientChangeRate` without effect on them) | tag | planned |
+| `EBoltColor1` to `EBoltColor3` with `IsCustomColor=yes` colour a weapon's electric bolts (1.08) | tag | planned |
+| `[ImmunityTypes]` (about 200), warhead `ImmunityType=`, techno `ImmuneTo=`, `VeteranImmuneTo=`, `EliteImmuneTo=` (each rank's own list): a warhead a unit is immune to does nothing to it (1.08) | tag | planned |
+| Bounty (1.08): `[CombatDamage]` `BountyCostMult`, `VeteranBountyCostMult`, `EliteBountyCostMult`, `BountyAnim`; techno `GetsBounty` (sets the other two), `VeteranGetsBounty`, `EliteGetsBounty`, and the killed unit's overrides `Bounty`, `VeteranBounty`, `EliteBounty` | tag | planned |
+| Aircraft `IsCustomMissile` with `MissileAcceleration`, `MissileAltitude`, `MissileBodyLength`, `MissileDamage`, `MissileEliteDamage`, `MissileWarhead`, `MissileEliteWarhead` (1.08) | tag | planned |
+| `Cloakable=` for any techno, buildings and aircraft too (1.08 fix) | fix | planned |
+| `[General] ShowTechLevelSlider=` (1.08): the skirmish tech level slider back, 1 to `[MultiplayerDialogSettings] TechLevel`, kept in RA2MD.INI | tag | planned |
 
 ## Open decisions (the owner's)
 

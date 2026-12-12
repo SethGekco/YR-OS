@@ -627,6 +627,45 @@ int main()
 		kill(&enemy);
 		Check("no library, InfDeath 11: nothing made", Made(anims).empty() && soldier.UnInits == 1);
 	}
+	// Library Alpha 5 (RockPatch 1.08): the lists withdrawn; the warhead's
+	// InfDeathAnim= plays in place of its InfDeath's choice (the soldier
+	// goes), or mutates as 9 does when the animation makes infantry.
+	{
+		static AnimTypeClass ownDeath("A5DIE");
+		static AnimTypeClass ownMutant("A5MUT");
+		ownMutant.MakeInfantry = 0;
+		char oldID[sizeof(warhead.ID)];
+		std::memcpy(oldID, warhead.ID, sizeof(oldID));
+		std::strcpy(warhead.ID, "W20LA5WH");
+		CCINIClass ini;
+		ini.WriteString("NewInfDeaths", "1", "RPDIE");
+		ini.WriteString("W20LA5WH", "InfDeathAnim", "A5DIE");
+		Library::Select(Library::Id::Alpha5);
+		Library::Read_General(&ini);
+		Library::Read_Warhead_Type(&warhead, &ini);
+		ready();
+		warhead.InfDeath = 101;
+		kill(&enemy);
+		Check("alpha5 InfDeath 101: the warhead's own, not the list", MadeOnly(anims, &ownDeath)
+			&& soldier.UnInits == 1 && soldier.AnimsPlayed == 0);
+		DropAnims(anims, destroyed);
+		ini.WriteString("W20LA5WH", "InfDeathAnim", "A5MUT");
+		Library::Read_Warhead_Type(&warhead, &ini);
+		ready();
+		warhead.InfDeath = 1;
+		kill(&enemy);
+		Check("alpha5: a mutant's animation mutates, in the killer's colours", MadeOnly(anims, &ownMutant)
+			&& AnimClass::Array.Items[anims]->Owner == &h.Enemy && soldier.OccupationMarks == 1
+			&& soldier.UnInits == 1);
+		DropAnims(anims, destroyed);
+		Library::Clear();
+		ready();
+		warhead.InfDeath = 1;
+		kill(&enemy);
+		Check("no library, InfDeath 1: Die1 again", Made(anims).empty() && soldier.AnimsPlayed == 1
+			&& soldier.LastAnimPlayed == Sequence::Die1);
+		std::memcpy(warhead.ID, oldID, sizeof(oldID));
+	}
 	// A building on the cell leaves no room.
 	BuildingTypeClass hutType;
 	hutType.Strength = 100;

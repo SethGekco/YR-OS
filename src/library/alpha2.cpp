@@ -13,6 +13,7 @@
 #include "library/alpha2cursor.h"
 #include "library/alpha3.h"
 #include "library/alpha4.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -246,13 +247,15 @@ void Read_Dominator(SuperWeaponTypeClass const * type, INIClass * ini)
 			clone.ActivateSound.Set = true;
 		}
 	}
-	number("DomAmbient", clone.Ambient);
-	number("DomRed", clone.Red);
-	number("DomGreen", clone.Green);
-	number("DomBlue", clone.Blue);
-	number("DomGround", clone.Ground);
-	number("DomLevel", clone.Level);
-	number("DomAmbientChangeRate", clone.ChangeRate);
+	// The lighting keys; renamed in 1.08 (Alpha 5).
+	bool const renamed = Alpha5::Renamed();
+	number(renamed ? "LightAmbient" : "DomAmbient", clone.Ambient);
+	number(renamed ? "LightRed" : "DomRed", clone.Red);
+	number(renamed ? "LightGreen" : "DomGreen", clone.Green);
+	number(renamed ? "LightBlue" : "DomBlue", clone.Blue);
+	number(renamed ? "LightGround" : "DomGround", clone.Ground);
+	number(renamed ? "LightLevel" : "DomLevel", clone.Level);
+	number(renamed ? "LightAmbientChangeRate" : "DomAmbientChangeRate", clone.ChangeRate);
 	if (Alpha_Series() >= 3) {
 		auto const yes = [&](char const * key, Given<bool> & field) {
 			if (given(key)) {
@@ -260,7 +263,7 @@ void Read_Dominator(SuperWeaponTypeClass const * type, INIClass * ini)
 				field.Set = true;
 			}
 		};
-		yes("DomLight", clone.Light);
+		yes(renamed ? "Lighting" : "DomLight", clone.Light);
 		yes("DomCapture", clone.Capture);
 	}
 }

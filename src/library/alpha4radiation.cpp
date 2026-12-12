@@ -4,6 +4,7 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "ini/iniclass.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "radsite/radsiteclass.h"
@@ -287,8 +288,10 @@ void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini)
 		to->Given[SiteWarheadKey] = true;
 		to->Values.SiteWarhead = WarheadTypeClass::FindOrAllocate(value);
 	}
-	if (has("UseRadColor")) {
-		made()->UseRadColor = ini->ReadBool(section, "UseRadColor", false);
+	// Renamed IsCustomColor in 1.08 (Alpha 5).
+	char const * const colorKey = Alpha5::Renamed() ? "IsCustomColor" : "UseRadColor";
+	if (has(colorKey)) {
+		made()->UseRadColor = ini->ReadBool(section, colorKey, false);
 	}
 }
 

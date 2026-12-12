@@ -30,6 +30,8 @@
 #include "game/typeselecting.h"
 #include "game/uicommands.h"
 #include "house/houseclass.h"
+#include "library/alpha5.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
 #include "object/objectclass.h"
@@ -1530,7 +1532,14 @@ void ScreenCaptureCommandClass::Execute(unsigned) const
 	bool taken;
 	do {
 		++number;
-		std::snprintf(name, sizeof name, "SCRN%04d.pcx", number);
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha5 ScreenshotFileName (1.08).
+			if (!Library::Alpha5::Screenshot_Name(name, sizeof name, number)) {
+				std::snprintf(name, sizeof name, "SCRN%04d.pcx", number);
+			}
+		} else {
+			std::snprintf(name, sizeof name, "SCRN%04d.pcx", number);
+		}
 		CCFileClass probe(name); // 0x4739F0
 		taken = probe.Exists(false);
 	} while (taken);

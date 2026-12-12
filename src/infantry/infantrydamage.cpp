@@ -14,6 +14,7 @@
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha1.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
@@ -282,13 +283,24 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 			// listed animation as the soldier's death, as 3 plays
 			// InfantryExplode; 11 to 99 mutate as 9 does, into the listed
 			// mutant.
-			if (AnimTypeClass * const type = Library::Alpha1::New_Infantry_Death(death)) {
+			//
+			// LIBRARY Alpha5 InfDeathAnim (1.08): the warhead's own
+			// animation in their place, a mutation when it makes infantry.
+			if (AnimTypeClass * const own = Library::Alpha5::Inf_Death_Anim(warhead, death)) {
+				if (own->MakeInfantry == -1) { // +0x34C
+					Animate(own, Location);
+					return false;
+				}
+				newMutant = own;
+				death = 9;
+			} else if (AnimTypeClass * const type = Library::Alpha1::New_Infantry_Death(death)) {
 				Animate(type, Location);
 				return false;
-			}
-			newMutant = Library::Alpha1::New_Infantry_Mutation(death);
-			if (newMutant != nullptr) {
-				death = 9;
+			} else {
+				newMutant = Library::Alpha1::New_Infantry_Mutation(death);
+				if (newMutant != nullptr) {
+					death = 9;
+				}
 			}
 		}
 		switch (death) {

@@ -408,7 +408,8 @@ bool Logging()
 
 AnimTypeClass * New_Infantry_Death(int infDeath)
 {
-	if (!In_Series() || infDeath < 100) {
+	// Withdrawn in 1.08 (Alpha 5) for InfDeathAnim=.
+	if (!In_Series() || Alpha_Series() >= 5 || infDeath < 100) {
 		return nullptr;
 	}
 	return NewInfDeaths.Find(infDeath - 100);
@@ -416,7 +417,8 @@ AnimTypeClass * New_Infantry_Death(int infDeath)
 
 AnimTypeClass * New_Infantry_Mutation(int infDeath)
 {
-	if (!In_Series() || infDeath < 11 || infDeath > 99) {
+	// Withdrawn in 1.08 (Alpha 5) for InfDeathAnim=.
+	if (!In_Series() || Alpha_Series() >= 5 || infDeath < 11 || infDeath > 99) {
 		return nullptr;
 	}
 	return NewInfMutations.Find(infDeath - 10);
