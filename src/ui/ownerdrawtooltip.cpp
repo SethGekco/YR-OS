@@ -1,4 +1,6 @@
 #include "ui/ownerdraw.h"
+#include "library/alpha5.h"
+#include "library/library.h"
 
 #include "platform/dialogcontrol.h"
 #include "session/sessionclass.h"
@@ -1089,6 +1091,13 @@ char const * OwnerDraw::GetTooltipStringLabel(void * dialog, void * control)
 	int const controlId = Platform::Get_Dialog_Control_Id(control);       // GetDlgCtrlID
 	if (controlId == 0 || controlId == -1) {
 		return nullptr;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha5 ShowTechLevelSlider (1.08): the tech level
+		// slider's.
+		if (char const * const own = Library::Alpha5::Tooltip_Label(dialogId, controlId)) {
+			return own;
+		}
 	}
 	for (DialogLabels const & labels : LabelTables) {
 		if (labels.Dialog != dialogId) {

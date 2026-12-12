@@ -66,6 +66,8 @@
 #include "winsock/ipxinterfaceclass.h"
 #include "winsock/winsockinterfaceclass.h"
 #include "wol/options.h"
+#include "library/alpha5.h"
+#include "library/library.h"
 
 #include <cstdint>
 #include <new>
@@ -704,6 +706,11 @@ bool Game::Select_Game()
 	Play_Intro_Theme();
 	SessionClass & session = SessionClass::Instance; // 0xA8B238
 	for (;;) { // 0x52D9C9: the top again when a scenario does not start
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha5 ShowTechLevelSlider (1.08): the rules' tech
+			// level back after a skirmish's.
+			Library::Alpha5::Restore_Tech_Level();
+		}
 		IsActive = true;                      // 0xA8E9A0
 		HouseClass::CurrentPlayer = nullptr;  // 0xA83D4C
 		EventClass::DoList.Count = 0;         // 0x8B41F8

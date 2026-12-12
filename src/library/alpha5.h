@@ -162,6 +162,33 @@ LightingStruct const * Storm_Lighting();
 int Storm_Ambient(int ambient);
 void Reset_Storms();
 
+// [General] ShowTechLevelSlider=yes (Adding_Tech_Level_Slider.htm): the
+// skirmish menu gets a tech level slider, 1 to [MultiplayerDialogSettings]
+// TechLevel=, its position kept in RA2MD.INI ([Skirmish] TechLevel=); the
+// level chosen is the game's (Unsorted::TechLevel, which every house
+// takes). Dialog_Template gives the menu's template (Resource 0x102) with
+// the row added under the check boxes, a "GUI:TechLevel" label (the stock
+// CSF's "Tech Level") and a slider as the units slider, else null;
+// Tooltip_Label the stock "STT:SkirmishSliderTech" for it;
+// Prepare_Tech_Slider sets its range and position as the menu opens and
+// Apply_Tech_Slider puts its level in force as the menu closes;
+// Restore_Tech_Level puts back the level it replaced when the main menu
+// comes back (so a later network game keeps the rules' level, the same
+// for every player). Read_Tech_Level and Write_Tech_Level read and write
+// the kept position with the skirmish options. Modelled: the row's place
+// (17 dialog units under the units row's, as the rows above are spaced)
+// and its ids (0x7F0, 0x7F1) are this library's.
+void Read_Slider(CCINIClass * ini);
+bool Slider_Shown();
+void const * Dialog_Template(int id, void const * original);
+char const * Tooltip_Label(int dialog, int control);
+void Prepare_Tech_Slider(void * dialog);
+void Apply_Tech_Slider(void * dialog);
+void Restore_Tech_Level();
+void Read_Tech_Level(INIClass * ini, char const * section);
+void Write_Tech_Level(INIClass * ini, char const * section);
+void Reset_Slider();
+
 // Forgets the keys read (Library::Clear).
 void Reset();
 

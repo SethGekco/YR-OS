@@ -1,6 +1,7 @@
 #include "session/sessionclass.h"
 
 #include "library/alpha1.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 
@@ -1031,6 +1032,11 @@ void SessionOptionsClass::Write(INIClass * ini, char const * section) const
 		std::snprintf(key, sizeof(key), "Slot%02d", slot); // sprintf 0x7C8EF4
 		ini->Write3Integers(section, key, SlotData[slot][0], SlotData[slot][1], SlotData[slot][2]); // 0x477510
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha5 ShowTechLevelSlider (1.08): the slider's kept
+		// position.
+		Library::Alpha5::Write_Tech_Level(ini, section);
+	}
 }
 
 // gamemd 0x697F10 SessionOptionsClass::Read(INIClass *, char const *, int, int) (?)
@@ -1074,6 +1080,11 @@ void SessionOptionsClass::Read(INIClass * ini, char const * section, int slotDef
 		SlotData[slot][0] = first3; // +0x1C + slot * 12
 		SlotData[slot][1] = second;
 		SlotData[slot][2] = third;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha5 ShowTechLevelSlider (1.08): the slider's kept
+		// position.
+		Library::Alpha5::Read_Tech_Level(ini, section);
 	}
 }
 

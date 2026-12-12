@@ -2,6 +2,8 @@
 // pass; skirmishdialog.h).
 
 #include "ui/skirmishdialog.h"
+#include "library/alpha5.h"
+#include "library/library.h"
 
 #include "platform/wprintf.h"
 #include "ipx/ipxaddressclass.h"
@@ -613,6 +615,10 @@ std::intptr_t SkirmishDialog::Prepare(void * dialog, std::uintptr_t wParam, std:
 		Platform::Send_Message(units, 0x406, 1, Range(rules->MinUnitCount, rules->MaxUnitCount)); // +0x1490, +0x1498
 		Platform::Send_Message(units, 0x405, 1, session.Config.UnitCount);
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha5 ShowTechLevelSlider (1.08): the tech level's.
+		Library::Alpha5::Prepare_Tech_Slider(dialog);
+	}
 
 	// The check boxes.
 	session.Config.ShortGame = options.ShortGame;              // 0xA8B262 from 0xA8B3D8
@@ -866,6 +872,10 @@ void Start_Or_Back(void * dialog, int id, int * answer)
 	}
 	if (void * const units = Platform::Get_Dialog_Item(dialog, 0x50C)) {
 		config.UnitCount = static_cast<int>(Platform::Send_Message(units, 0x400, 0, 0)); // 0xA8B270
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha5 ShowTechLevelSlider (1.08): the tech level's.
+		Library::Alpha5::Apply_Tech_Slider(dialog);
 	}
 	options.GameSpeed = config.GameSpeed;
 	options.Credits = config.Money;

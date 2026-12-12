@@ -9,6 +9,7 @@
 #include "animtype/animtypeclass.h"
 #include "drawing/drawing.h"
 #include "ebolt/ebolt.h"
+#include "game/globals.h"
 #include "ini/cciniclass.h"
 #include "library/alpha1.h"
 #include "library/alpha2.h"
@@ -27,6 +28,7 @@
 
 #include <cstring>
 #include <string>
+#include <vector>
 
 using namespace W10a;
 
@@ -348,6 +350,157 @@ void TestStorms()
 	scenario.IonLighting.Tint = savedTint;
 }
 
+// A DLGTEMPLATEEX in the menu's form: no font, the units slider (its
+// class by name) and the units label (the static ordinal).
+void Put16(std::vector<unsigned char> & out, unsigned value)
+{
+	out.push_back(static_cast<unsigned char>(value));
+	out.push_back(static_cast<unsigned char>(value >> 8));
+}
+
+void Put32(std::vector<unsigned char> & out, unsigned value)
+{
+	Put16(out, value & 0xFFFF);
+	Put16(out, value >> 16);
+}
+
+void PutText(std::vector<unsigned char> & out, char const * text)
+{
+	for (; *text != '\0'; ++text) {
+		Put16(out, static_cast<unsigned char>(*text));
+	}
+	Put16(out, 0);
+}
+
+void PutItem(std::vector<unsigned char> & out, int id, int y, char const * className, char const * title)
+{
+	while (out.size() % 4 != 0) {
+		out.push_back(0);
+	}
+	Put32(out, 0);          // helpID
+	Put32(out, 0);          // exStyle
+	Put32(out, 0x50000000); // style
+	Put16(out, 269);
+	Put16(out, static_cast<unsigned>(y));
+	Put16(out, 85);
+	Put16(out, 13);
+	Put32(out, static_cast<unsigned>(id));
+	if (className == nullptr) {
+		Put16(out, 0xFFFF);
+		Put16(out, 0x82);
+	} else {
+		PutText(out, className);
+	}
+	PutText(out, title);
+	Put16(out, 0); // no extra bytes
+}
+
+unsigned Get16(unsigned char const * at)
+{
+	return static_cast<unsigned>(at[0]) | static_cast<unsigned>(at[1]) << 8;
+}
+
+// The items of a template made as above: id, y and title.
+struct Item
+{
+	unsigned Id;
+	unsigned Y;
+	std::string Title;
+};
+
+std::vector<Item> Items(unsigned char const * source)
+{
+	std::vector<Item> items;
+	unsigned const count = Get16(source + 0x10);
+	unsigned at = 0x1A + 6;
+	auto skip = [&](unsigned & p) {
+		if (Get16(source + p) == 0xFFFF) {
+			p += 4;
+			return std::string();
+		}
+		std::string text;
+		while (Get16(source + p) != 0) {
+			text += static_cast<char>(Get16(source + p));
+			p += 2;
+		}
+		p += 2;
+		return text;
+	};
+	for (unsigned i = 0; i < count; ++i) {
+		at = (at + 3) & ~3u;
+		Item item{Get16(source + at + 0x14) | Get16(source + at + 0x16) << 16, Get16(source + at + 0x0E), ""};
+		unsigned p = at + 0x18;
+		skip(p);
+		item.Title = skip(p);
+		p += 2 + Get16(source + p);
+		at = p;
+		items.push_back(item);
+	}
+	return items;
+}
+
+void TestSlider()
+{
+	std::vector<unsigned char> menu;
+	Put16(menu, 1);
+	Put16(menu, 0xFFFF);
+	Put32(menu, 0);
+	Put32(menu, 0);
+	Put32(menu, 0x40000000); // no DS_SETFONT
+	Put16(menu, 2);
+	for (int i = 0; i < 4; ++i) {
+		Put16(menu, 0);
+	}
+	Put16(menu, 0); // menu
+	Put16(menu, 0); // class
+	Put16(menu, 0); // title
+	PutItem(menu, 0x50C, 210, "msctls_trackbar32", "Slider1");
+	PutItem(menu, 0x69C, 210, nullptr, "GUI:UnitCount");
+	menu.resize(menu.size() + 64, 0);
+	CCINIClass rules;
+	rules.WriteString("General", "ShowTechLevelSlider", "yes");
+	Library::Clear();
+	Library::Select(Library::Id::Alpha4);
+	Library::Read_General(&rules);
+	Check("alpha4: no slider", !Library::Alpha5::Slider_Shown()
+		&& Library::Alpha5::Dialog_Template(0x102, menu.data()) == nullptr);
+	Library::Clear();
+	Library::Select(Library::Id::Alpha5);
+	Check("alpha5 without the key: no slider", !Library::Alpha5::Slider_Shown()
+		&& Library::Alpha5::Dialog_Template(0x102, menu.data()) == nullptr);
+	Library::Read_General(&rules);
+	Check("another menu: as it is", Library::Alpha5::Dialog_Template(0x103, menu.data()) == nullptr);
+	auto const * const built = static_cast<unsigned char const *>(Library::Alpha5::Dialog_Template(0x102, menu.data()));
+	std::vector<Item> const items = built != nullptr ? Items(built) : std::vector<Item>();
+	Check("the menu's items, then the label and the slider", items.size() == 4 && items[0].Id == 0x50C
+		&& items[1].Id == 0x69C && items[1].Title == "GUI:UnitCount"
+		&& items[2].Id == 0x7F1 && items[2].Y == 244 && items[2].Title == "GUI:TechLevel"
+		&& items[3].Id == 0x7F0 && items[3].Y == 244 && items[3].Title == "Slider1");
+	Check("its tooltip", Library::Alpha5::Tooltip_Label(0x102, 0x7F0) != nullptr
+		&& std::strcmp(Library::Alpha5::Tooltip_Label(0x102, 0x7F0), "STT:SkirmishSliderTech") == 0
+		&& Library::Alpha5::Tooltip_Label(0x102, 0x50C) == nullptr);
+
+	// The kept position: [Skirmish] only, written while the slider shows.
+	CCINIClass settings;
+	settings.WriteString("Skirmish", "TechLevel", "4");
+	settings.WriteString("MultiPlayer", "TechLevel", "7");
+	Library::Alpha5::Read_Tech_Level(&settings, "MultiPlayer");
+	Library::Alpha5::Read_Tech_Level(&settings, "Skirmish");
+	CCINIClass saved;
+	Library::Alpha5::Write_Tech_Level(&saved, "MultiPlayer");
+	Library::Alpha5::Write_Tech_Level(&saved, "Skirmish");
+	Check("kept in [Skirmish]", saved.ReadInteger("Skirmish", "TechLevel", -1) == 4
+		&& saved.ReadInteger("MultiPlayer", "TechLevel", -1) == -1);
+	int const level = Unsorted::TechLevel;
+	Library::Alpha5::Restore_Tech_Level();
+	Check("nothing to put back: the level kept", Unsorted::TechLevel == level);
+	Library::Clear();
+	CCINIClass none;
+	Library::Alpha5::Write_Tech_Level(&none, "Skirmish");
+	Check("cleared: no slider, nothing written", !Library::Alpha5::Slider_Shown()
+		&& none.ReadInteger("Skirmish", "TechLevel", -1) == -1);
+}
+
 } // namespace
 
 int main()
@@ -361,6 +514,7 @@ int main()
 	TestBolts();
 	TestMissiles();
 	TestStorms();
+	TestSlider();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

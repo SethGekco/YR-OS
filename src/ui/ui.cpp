@@ -5,6 +5,7 @@
 #include "game/mainloop.h"
 #include "graphics/surface.h"
 #include "library/alpha3.h"
+#include "library/alpha5.h"
 #include "library/library.h"
 #include "platform/keyboard.h"
 #include "platform/window.h"
@@ -58,6 +59,11 @@ void * UI::GetResource(char const * name, char const * type)
 		if (reinterpret_cast<std::uintptr_t>(type) == 5) {
 			int const dialog = static_cast<int>(reinterpret_cast<std::uintptr_t>(id));
 			if (void const * const own = Library::Alpha3::Dialog_Template(dialog, locked)) {
+				return const_cast<void *>(own);
+			}
+			// Alpha5 ShowTechLevelSlider (1.08): the skirmish menu with its
+			// tech level row.
+			if (void const * const own = Library::Alpha5::Dialog_Template(dialog, locked)) {
 				return const_cast<void *>(own);
 			}
 		}

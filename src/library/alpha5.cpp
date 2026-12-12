@@ -542,6 +542,7 @@ void Read_General(CCINIClass * ini)
 	if (ini->ReadString("General", "ScreenshotFileName", "", value, sizeof(value)) != 0) {
 		std::strcpy(ScreenshotForm, value);
 	}
+	Read_Slider(ini);
 	// [ImmunityTypes]: a section that is absent leaves the list; a name
 	// listed twice counts once.
 	char const * const immunities = "ImmunityTypes";
@@ -593,6 +594,7 @@ void Reset()
 	BountyAnim = nullptr;
 	ScreenshotForm[0] = '\0';
 	Reset_Storms();
+	Reset_Slider();
 }
 
 } // namespace Alpha5
