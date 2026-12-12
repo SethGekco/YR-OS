@@ -11,6 +11,8 @@
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -254,6 +256,12 @@ void BuildingClass::Place(bool captured)
 			case 7: speech = "EVA_PsychicDominatorDetected"; break; // 0x818EB0
 			case 9: speech = "EVA_GeneticMutatorDetected"; break;   // 0x818E94
 			default: break;
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha2 EvaDetected (1.05): a clone's own line.
+				if (index >= 0 && index < SuperWeaponTypeClass::ArrayCount) {
+					speech = Library::Alpha2::Eva_Detected(SuperWeaponTypeClass::ArrayItems[index], speech);
+				}
 			}
 			if (speech != nullptr) {
 				VoxClass::Play(speech, -1, -1);

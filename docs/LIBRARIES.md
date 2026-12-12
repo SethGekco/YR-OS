@@ -275,8 +275,8 @@ series it lived in (choosing Alpha2 replaces Alpha1 where it stood).
 |---|---|---|
 | `[General] SpyPlane`, `SpyPlanesNum`, Alpha 1's keys respelt (1.05) | tags | built 12-12: Alpha 2 reads the new spelling only (the keys are case-sensitive) |
 | InfantryType `IsCow`, `IsDesolator`; UnitType `IsIFV`, `VoiceIFVRepair` (1.05) | tags | built 12-12: each stands beside gamemd's check of the type's name (COW: wanders off half the time; DESO: an AreaFire deploy weapon waits the Deploy frames plus one; FV: the turret keys NormalTurretIndex= and the rest, the repair voice); a type's VoiceIFVRepair is its own repair voice, the rules' without one. Kept by kind and ID. Open for the black-box check: whether the named types (COW, DESO, FV) keep their ways without the keys (modelled: yes) |
-| Superweapon `EvaReady`, `EvaActivated` (Dominator clones only), `EvaDetected` (1.05) | tags | |
-| `[MousePointers]` and custom `Action=` names (1.05; one working custom action until 1.06) | tags | |
+| Superweapon `EvaReady`, `EvaActivated` (Dominator clones only), `EvaDetected` (1.05) | tags | built 12-12 for the clones there are (Alpha 1's paradrops): a clone's EvaReady replaces its ready line (charged, and after a launch), its EvaDetected the line when another house places its building (gamemd has lines only for the first ten superweapons by index). Kept by ID; a later read keeps a missing key. EvaActivated waits for the Dominator clones (NewDominator) |
+| `[MousePointers]` and custom `Action=` names (1.05; one working custom action until 1.06) | tags | built 12-12: the first entry is the action 73 with the cursor 86 (gamemd has 73 and 86); Action= reads its name in any case. The cursor shows its StartFrame only, centred, also over the minimap (the help: no animation, no minimap pointers), and the click fires the first superweapon with the action, as gamemd's own. Open for the black-box check: which entry worked at 1.05 (modelled: the first; the others read as None) |
 | `Type=NewDominator` with the 14 `Dom*` keys (1.05) | tags | |
 | `Type=NewNuke` with `ActivateSound`, `TakeOff`, `Projectile`, `FirstAnim`, `Payload`, `PsiWarning`, `ScreenFlash`, `Warhead` (1.05b) | tags | |
 | `[Sides] FourthSide`, `[General] FourthPowerPlant`, `[Colors] FourthLoad`, sidec04.mix (1.05) | tags | |
@@ -284,7 +284,7 @@ series it lived in (choosing Alpha2 replaces Alpha1 where it stood).
 | `TrainBridgeSet` works like BridgeSet (1.05) | vanilla change | open: a third bridge kind through the high-bridge code (maphighbridges.cpp and its callers), left for its own wave |
 | PoweredUnit units kept out of tank bunkers (1.05; 1.06 undid it) | vanilla change | built 12-12: CanEnterBunker refuses a PoweredUnit type in series 2 only |
 | New countries' taunts tauCCXX.wav (1.05) | vanilla change | |
-| The paradrop cursor animates (1.05) | vanilla change | |
+| The paradrop cursor animates (1.05) | vanilla change | built 12-12: cursor 47 (both paradrops) steps its 10 frames every 4, the help's NewPara example; gamemd's entry has no interval |
 | RockPatch's own bugs fixed in the series: green chrono beams (1.05), the tank bunker, the Genetic Mutator crash and sidec03.mix (1.05b), the nuke's Internal Error (1.05c) | none | nothing to do: gamemd never had them |
 
 ## Open decisions (the owner's)

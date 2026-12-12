@@ -1,5 +1,7 @@
 #include "ini/cciniclass.h"
 
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/fixes.h"
 #include "theater/theater.h"
@@ -248,6 +250,13 @@ int CCINIClass::ReadVHPScan(char const * section, char const * key, int defaultV
 // gamemd 0x474EE0 CCINIClass::ReadSWAction(const char*, const char*, int)
 int CCINIClass::ReadSWAction(char const * section, char const * key, int defaultValue)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 [MousePointers] (1.05): the custom actions' names
+		// after these.
+		if (Library::Alpha2::Has_Custom_Actions()) {
+			return Library::Alpha2::Read_SW_Action(this, section, key, defaultValue, SWActionNames, 73);
+		}
+	}
 	char value[0x20];
 	ReadString(section, key, SWActionNames[defaultValue], value, sizeof(value));
 	for (int i = 0; i < 73; ++i) {

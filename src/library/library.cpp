@@ -182,8 +182,11 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 	for (int index = 0; index < ChosenCount; ++index) {
 		switch (Chosen[index]) {
 		case Id::Alpha1:
+			Alpha1::Read_Super_Weapon_Type(type, ini);
+			break;
 		case Id::Alpha2:
 			Alpha1::Read_Super_Weapon_Type(type, ini);
+			Alpha2::Read_Super_Weapon_Type(type, ini);
 			break;
 		case Id::Count:
 			break;
@@ -252,8 +255,11 @@ void Read_General(CCINIClass * ini)
 	for (int index = 0; index < ChosenCount; ++index) {
 		switch (Chosen[index]) {
 		case Id::Alpha1:
+			Alpha1::Read_General(ini);
+			break;
 		case Id::Alpha2:
 			Alpha1::Read_General(ini);
+			Alpha2::Read_General(ini);
 			break;
 		case Id::Count:
 			break;

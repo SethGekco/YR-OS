@@ -8,6 +8,8 @@
 // fallbacks.
 #include "ini/cciniclass.h"
 
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "theater/theater.h"
 
@@ -113,6 +115,33 @@ int main()
 	Check("sw action by name", ini.ReadSWAction("S", "Action", 0) == 72);
 	Check("sw action missing: default", ini.ReadSWAction("S", "Missing", 37) == 37);
 	Check("sw action unknown: 0", ini.ReadSWAction("S", "BadAction", 5) == 0);
+
+	// Library Alpha 2 (RockPatch 1.05): [MousePointers] names custom
+	// actions after the 73; only the first is one in this series.
+	{
+		CCINIClass pointers;
+		pointers.WriteString("MousePointers", "NewPara", "259,10,4,516,-1");
+		pointers.WriteString("MousePointers", "Second", "300,1,0,-1,-1");
+		pointers.WriteString("C", "Action", "newpara");
+		pointers.WriteString("C", "Second", "Second");
+		pointers.WriteString("C", "Old", "PsychicReveal");
+		pointers.WriteString("C", "Bad", "NoSuchAction");
+		Library::Select(Library::Id::Alpha2);
+		Library::Alpha2::Read_General(&pointers);
+		Check("alpha2 action: a custom name, any case", pointers.ReadSWAction("C", "Action", 0) == 73);
+		Check("alpha2 action: the second is none yet", pointers.ReadSWAction("C", "Second", 0) == 0);
+		Check("alpha2 action: the executable's names", pointers.ReadSWAction("C", "Old", 0) == 72);
+		Check("alpha2 action: unknown 0", pointers.ReadSWAction("C", "Bad", 5) == 0);
+		Check("alpha2 action: a custom default", pointers.ReadSWAction("C", "Missing", 73) == 73);
+		Check("alpha2 action: the name and cursor", std::strcmp(Library::Alpha2::Custom_Action_Name(73), "NewPara") == 0
+			&& Library::Alpha2::Custom_Cursor(73) == 86 && Library::Alpha2::Custom_Cursor(74) == -1
+			&& Library::Alpha2::Custom_Cursor(72) == -1);
+		Library::Select(Library::Id::Alpha1);
+		Check("alpha1 action: no custom names", pointers.ReadSWAction("C", "Action", 0) == 0
+			&& Library::Alpha2::Custom_Cursor(73) == -1);
+		Library::Clear();
+		Check("cleared: no custom names", pointers.ReadSWAction("C", "Action", 0) == 0);
+	}
 
 	if (failures == 0) {
 		std::printf("ok\n");

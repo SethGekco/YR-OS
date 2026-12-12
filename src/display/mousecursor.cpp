@@ -3,6 +3,8 @@
 #include "beacon/beaconmanagerclass.h"
 #include "graphics/shpstruct.h"
 #include "house/houseclass.h"
+#include "library/alpha2cursor.h"
+#include "library/library.h"
 #include "runtime/systemtimer.h"
 #include "ui/wwmouseclass.h"
 
@@ -124,7 +126,16 @@ bool DisplayClass::SetCursor(int cursor, bool miniMap)
 bool DisplayClass::UpdateCursor(int cursor, bool miniMap)
 {
 	// The index is not checked against the 86 entries.
-	MouseCursor const & entry = Cursors[cursor];
+	MouseCursor const * entryAt = nullptr;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 [MousePointers] (1.05): a custom cursor; the
+		// paradrop's animated.
+		entryAt = Library::Alpha2::Cursor_Data(cursor);
+	}
+	if (entryAt == nullptr) {
+		entryAt = &Cursors[cursor];
+	}
+	MouseCursor const & entry = *entryAt;
 	if (entry.MiniFrame == -1) { // +0x0C
 		miniMap = false;
 	}

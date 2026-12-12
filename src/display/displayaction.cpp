@@ -20,6 +20,8 @@
 #include "game/initialvalues.h"
 #include "game/typeselecting.h"
 #include "house/houseclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "map/waypointpathclass.h"
 #include "object/objectclass.h"
 #include "planning/planningtokenclass.h"
@@ -182,6 +184,14 @@ bool DisplayClass::ConvertAction(CellStruct const & cell, bool shrouded, ObjectC
 	}
 
 	int const result = Game::AttackMoveAction(mapped, &cell, object); // 0x70F0B0
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 [MousePointers] (1.05): a custom action's cursor,
+		// shrouded or not (as the superweapons' own).
+		int const custom = Library::Alpha2::Custom_Cursor(result);
+		if (custom != -1) {
+			return SetCursor(custom, miniMap);
+		}
+	}
 	if (shrouded) {
 		switch (result) {
 		case 0x1F:
@@ -659,6 +669,13 @@ void DisplayClass::LeftMouseButtonUp(CoordStruct const & coords, CellStruct cons
 		case 0x3C:
 			break;
 		default: {
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha2 [MousePointers] (1.05): a custom action
+				// skips the planning checks, as the superweapons' own.
+				if (Library::Alpha2::Custom_Cursor(action) != -1) {
+					break;
+				}
+			}
 			// Both planning checks are asked, the first one first.
 			bool const first = Planning::IsSelectionHomogeneous(); // 0x639040
 			bool const second = Planning::IsWithinPlannerMaximum(); // 0x639130

@@ -5,6 +5,8 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/shpstruct.h"
+#include "library/alpha2cursor.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "session/sessionclass.h"
@@ -79,7 +81,16 @@ void MapClass::MouseOneTime()
 void MapClass::MouseUpdate(int const & key, Point2D const & mouse)
 {
 	DisplayClass * const display = static_cast<DisplayClass *>(this);
-	DisplayClass::MouseCursor const & entry = DisplayClass::Cursors[display->MouseCursorIndex]; // 0x82D028; +0x5560
+	DisplayClass::MouseCursor const * entryAt = nullptr;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 [MousePointers] (1.05): a custom cursor; the
+		// paradrop's animated.
+		entryAt = Library::Alpha2::Cursor_Data(display->MouseCursorIndex);
+	}
+	if (entryAt == nullptr) {
+		entryAt = &DisplayClass::Cursors[display->MouseCursorIndex]; // 0x82D028; +0x5560
+	}
+	DisplayClass::MouseCursor const & entry = *entryAt;
 	if (entry.Interval != 0) { // +0x08
 		// The timer's time left, inline (signed): a stopped timer has its
 		// TimeLeft; a running one what the system clock leaves of it.
@@ -117,7 +128,16 @@ void MapClass::MouseUpdateCursorMinimapState(bool miniMap)
 		return;
 	}
 	display->MouseCursorIsMini = miniMap;
-	DisplayClass::MouseCursor const & entry = DisplayClass::Cursors[display->MouseCursorIndex]; // 0x82D028; +0x5560
+	DisplayClass::MouseCursor const * entryAt = nullptr;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 [MousePointers] (1.05): a custom cursor; the
+		// paradrop's animated.
+		entryAt = Library::Alpha2::Cursor_Data(display->MouseCursorIndex);
+	}
+	if (entryAt == nullptr) {
+		entryAt = &DisplayClass::Cursors[display->MouseCursorIndex]; // 0x82D028; +0x5560
+	}
+	DisplayClass::MouseCursor const & entry = *entryAt;
 	int const first = MouseCursorFirstFrame(display->MouseCursorIndex, miniMap); // inline
 	ShowCursorFrame(CursorHotSpot(entry), display->MouseCursorCurrentFrame + first); // +0x5568
 }
@@ -125,7 +145,16 @@ void MapClass::MouseUpdateCursorMinimapState(bool miniMap)
 // gamemd 0x5BDB90 MouseClass::CursorFirstFrame(MouseCursorType, bool) (?)
 int MapClass::MouseCursorFirstFrame(int cursor, bool miniMap)
 {
-	DisplayClass::MouseCursor const & entry = DisplayClass::Cursors[cursor]; // 0x82D028
+	DisplayClass::MouseCursor const * entryAt = nullptr;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 [MousePointers] (1.05): a custom cursor; the
+		// paradrop's animated.
+		entryAt = Library::Alpha2::Cursor_Data(cursor);
+	}
+	if (entryAt == nullptr) {
+		entryAt = &DisplayClass::Cursors[cursor]; // 0x82D028
+	}
+	DisplayClass::MouseCursor const & entry = *entryAt;
 	if (miniMap && entry.MiniFrame != -1) { // +0x0C
 		return entry.MiniFrame;
 	}
@@ -135,7 +164,16 @@ int MapClass::MouseCursorFirstFrame(int cursor, bool miniMap)
 // gamemd 0x5BDBC0 MouseClass::CursorFrame(MouseCursorType, bool) const (?)
 int MapClass::MouseCursorFrame(int cursor, bool miniMap) const
 {
-	DisplayClass::MouseCursor const & entry = DisplayClass::Cursors[cursor]; // 0x82D028, 0x1C bytes each
+	DisplayClass::MouseCursor const * entryAt = nullptr;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 [MousePointers] (1.05): a custom cursor; the
+		// paradrop's animated.
+		entryAt = Library::Alpha2::Cursor_Data(cursor);
+	}
+	if (entryAt == nullptr) {
+		entryAt = &DisplayClass::Cursors[cursor]; // 0x82D028, 0x1C bytes each
+	}
+	DisplayClass::MouseCursor const & entry = *entryAt;
 	int const first = miniMap && entry.MiniFrame != -1 ? entry.MiniFrame : entry.Frame; // +0x0C, +0x00
 	return static_cast<DisplayClass const *>(this)->MouseCursorCurrentFrame + first; // +0x5568
 }
@@ -144,7 +182,16 @@ int MapClass::MouseCursorFrame(int cursor, bool miniMap) const
 Point2D * MapClass::MouseCursorHotSpot(Point2D * out, int cursor)
 {
 	SHPStruct const * const shape = DisplayClass::MouseShape; // 0xABF294
-	DisplayClass::MouseCursor const & entry = DisplayClass::Cursors[cursor]; // 0x82D028
+	DisplayClass::MouseCursor const * entryAt = nullptr;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 [MousePointers] (1.05): a custom cursor; the
+		// paradrop's animated.
+		entryAt = Library::Alpha2::Cursor_Data(cursor);
+	}
+	if (entryAt == nullptr) {
+		entryAt = &DisplayClass::Cursors[cursor]; // 0x82D028
+	}
+	DisplayClass::MouseCursor const & entry = *entryAt;
 	// FIX MouseHotSpotNoShape: the executable reads the shape's size
 	// unchecked; without a shape this takes it as 0.
 	bool const missing = Fixes::Enabled && shape == nullptr;

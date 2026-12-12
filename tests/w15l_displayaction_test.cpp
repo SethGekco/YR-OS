@@ -43,6 +43,9 @@
 #include "game/initialvalues.h"
 #include "game/typeselecting.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "map/waypointpathclass.h"
 #include "planning/planningtokenclass.h"
 #include "session/sessionclass.h"
@@ -571,6 +574,25 @@ void TestConvertCursors()
 	Game::SelectionCommandFlag = false;
 	display.ConvertAction(plain, false, nullptr, 1, false);
 	Check("attack-move off: 1 stays", display.MouseCursorLastIndex == 0x12);
+
+	// Library Alpha 2 (RockPatch 1.05): a custom action shows its own
+	// cursor (86 on), shrouded or not; without the series the default.
+	{
+		CCINIClass pointers;
+		pointers.WriteString("MousePointers", "NewPara", "259,10,4,516,-1");
+		Library::Select(Library::Id::Alpha2);
+		Library::Alpha2::Read_General(&pointers);
+		display.ConvertAction(plain, false, nullptr, 73, false);
+		Check("alpha2: the custom cursor", display.MouseCursorLastIndex == 86);
+		display.ConvertAction(plain, true, nullptr, 73, false);
+		Check("alpha2: the custom cursor, shrouded", display.MouseCursorLastIndex == 86);
+		display.ConvertAction(plain, false, nullptr, 74, false);
+		Check("alpha2: no such action: the default", display.MouseCursorLastIndex == 0);
+		Library::Clear();
+		display.ConvertAction(plain, false, nullptr, 73, false);
+		Check("no library: the default", display.MouseCursorLastIndex == 0);
+		display.ConvertAction(plain, false, nullptr, 1, false);
+	}
 
 	// Clear 0x1C sets no cursor and answers true.
 	display.MouseCursorLastIndex = 0x77;

@@ -1,5 +1,6 @@
 #include "super/superclass.h"
 
+#include "library/alpha2.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
@@ -583,10 +584,12 @@ void SuperClass::SetCharged(bool announce)
 		// The jump table at 0x6CC1A4.
 		char const * line = Ready_Line(Type->Type); // type +0xB4
 		if constexpr (Library::Points) {
-			// LIBRARY Alpha1 NewParaDrop (1.04b): the American paradrop's.
+			// LIBRARY Alpha1 NewParaDrop (1.04b): the American paradrop's;
+			// Alpha2 EvaReady (1.05): a clone's own.
 			if (Library::Alpha1::Para_Drop_Clone(Type) != nullptr) {
 				line = "EVA_ReinforcementsReady";
 			}
+			line = Library::Alpha2::Eva_Ready(Type, line);
 		}
 		if (line != nullptr) {
 			VoxClass::Play(line, -1, -1); // 0x752700
@@ -822,10 +825,12 @@ bool SuperClass::HasChargeProgressed(bool isPlayer)
 		// The jump table at 0x6CBEA8.
 		char const * line = Ready_Line(Type->Type); // type +0xB4
 		if constexpr (Library::Points) {
-			// LIBRARY Alpha1 NewParaDrop (1.04b): the American paradrop's.
+			// LIBRARY Alpha1 NewParaDrop (1.04b): the American paradrop's;
+			// Alpha2 EvaReady (1.05): a clone's own.
 			if (Library::Alpha1::Para_Drop_Clone(Type) != nullptr) {
 				line = "EVA_ReinforcementsReady";
 			}
+			line = Library::Alpha2::Eva_Ready(Type, line);
 		}
 		if (line != nullptr) {
 			VoxClass::Play(line, -1, -1); // 0x752700
@@ -1359,7 +1364,7 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 				DropFrom(Owner, plane, target, clone->Infantry, clone->Numbers);
 			}
 			if (isPlayer) {
-				Unready("EVA_ReinforcementsReady");
+				Unready(Library::Alpha2::Eva_Ready(Type, "EVA_ReinforcementsReady"));
 			}
 			return;
 		}

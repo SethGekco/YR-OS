@@ -23,6 +23,9 @@
 #include "display/displayclass.h"
 #include "file/rawfileclass.h"
 #include "graphics/shpstruct.h"
+#include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
 #include "radar/radarclass.h"
@@ -211,6 +214,42 @@ void TestUpdate(Mouse & mouse, SHPStruct * shape)
 	display.MouseCursorIndex = 0;
 	timer.StartTime = -1;
 	timer.TimeLeft = 0;
+
+	// Library Alpha 2 (RockPatch 1.05): the paradrop's cursor (47: 259,
+	// 10 frames) steps every 4 (the executable's has no interval); a
+	// custom cursor (86 on) shows its first frame, without a step or a
+	// minimap form.
+	{
+		display.MouseCursorIndex = 47;
+		display.MouseCursorCurrentFrame = 0;
+		mouse.Calls = 0;
+		map.MouseUpdate(key, where);
+		Check("paradrop: no step", mouse.Calls == 0 && display.MouseCursorCurrentFrame == 0);
+		Library::Select(Library::Id::Alpha2);
+		map.MouseUpdate(key, where);
+		Check("alpha2 paradrop: the step", mouse.Calls == 1 && display.MouseCursorCurrentFrame == 1 && mouse.Frame == 260
+			&& timer.TimeLeft == 4);
+		CCINIClass pointers;
+		pointers.WriteString("MousePointers", "NewPara", "300,10,4,516,-1");
+		Library::Alpha2::Read_General(&pointers);
+		Check("alpha2 custom: its first frame", MapClass::MouseCursorFirstFrame(86, false) == 300
+			&& MapClass::MouseCursorFirstFrame(86, true) == 300);
+		display.MouseCursorIndex = 86;
+		display.MouseCursorCurrentFrame = 0;
+		timer.StartTime = -1;
+		timer.TimeLeft = 0;
+		mouse.Calls = 0;
+		map.MouseUpdate(key, where);
+		Check("alpha2 custom: no step", mouse.Calls == 0 && display.MouseCursorCurrentFrame == 0);
+		DisplayClass::CursorShown = false;
+		Check("alpha2 custom: shown", display.UpdateCursor(86, true) && mouse.Calls == 1 && mouse.Frame == 300
+			&& display.MouseCursorIndex == 86 && !display.MouseCursorIsMini && mouse.Hot.X == 20 && mouse.Hot.Y == 15);
+		Library::Clear();
+		display.MouseCursorIndex = 0;
+		display.MouseCursorCurrentFrame = 0;
+		timer.StartTime = -1;
+		timer.TimeLeft = 0;
+	}
 
 	// The mouse handed on: the bottom strip (as wide as the view) put
 	// under it, the cursor shown again (row 0, the normal form: frame 0).

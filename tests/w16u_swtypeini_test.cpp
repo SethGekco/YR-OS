@@ -14,6 +14,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/alpha1.h"
+#include "library/alpha2.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "super/superweapontypeclass.h"
@@ -169,6 +170,35 @@ int main()
 		Check("alpha1: Type= of a kind ends the clone", drop->LoadFromINI(&other) && drop->Type == 6
 			&& Library::Alpha1::Para_Drop_Clone(drop) == nullptr);
 		Library::Clear();
+	}
+
+	// Library Alpha 2 (RockPatch 1.05): a clone's own EVA lines; another
+	// superweapon, and Alpha 1, keep the executable's.
+	{
+		SuperWeaponTypeClass * const drop = new SuperWeaponTypeClass("W16UEVA");
+		CCINIClass eva;
+		eva.WriteString("W16UEVA", "Type", "NewParaDrop");
+		eva.WriteString("W16UEVA", "EvaReady", "EVA_W16UReady");
+		eva.WriteString("W16UEVA", "EvaDetected", "EVA_W16UDetected");
+		eva.WriteString("W16UEVA", "EvaActivated", "EVA_W16UActivated");
+		eva.WriteString("W16USW", "EvaReady", "EVA_W16UNotAClone");
+		Library::Select(Library::Id::Alpha2);
+		Check("alpha2 EVA: read", drop->LoadFromINI(&eva) && type->LoadFromINI(&eva));
+		Check("alpha2 EvaReady, EvaDetected: the clone's own",
+			std::strcmp(Library::Alpha2::Eva_Ready(drop, "D"), "EVA_W16UReady") == 0
+			&& std::strcmp(Library::Alpha2::Eva_Detected(drop, "D"), "EVA_W16UDetected") == 0);
+		Check("alpha2 EvaActivated: Dominator clones only", std::strcmp(Library::Alpha2::Eva_Activated(drop, "D"), "D") == 0);
+		Check("alpha2 EVA: not a clone, the line given", std::strcmp(Library::Alpha2::Eva_Ready(type, "D"), "D") == 0);
+		CCINIClass later;
+		later.WriteString("W16UEVA", "EvaDetected", "EVA_W16ULater");
+		Check("alpha2 EVA: a later read", drop->LoadFromINI(&later));
+		Check("alpha2 EVA: a missing key keeps its value", std::strcmp(Library::Alpha2::Eva_Ready(drop, "D"), "EVA_W16UReady") == 0
+			&& std::strcmp(Library::Alpha2::Eva_Detected(drop, "D"), "EVA_W16ULater") == 0);
+		Library::Select(Library::Id::Alpha1);
+		Check("alpha1: no EVA keys", std::strcmp(Library::Alpha2::Eva_Ready(drop, "D"), "D") == 0
+			&& std::strcmp(Library::Alpha2::Eva_Detected(drop, "D"), "D") == 0);
+		Library::Clear();
+		Check("cleared: the lines given", std::strcmp(Library::Alpha2::Eva_Ready(drop, "D"), "D") == 0);
 	}
 
 	std::remove(IconName);

@@ -5,8 +5,10 @@
 // (src/library/alpha1.h, which it kept). Written from RockPatch's own help
 // pages (the 1.06 help, the earliest; the 1.05 changes as it gives them).
 
+class CCINIClass;
 class INIClass;
 class ObjectTypeClass;
+class SuperWeaponTypeClass;
 
 namespace Library {
 namespace Alpha2 {
@@ -33,6 +35,47 @@ bool Is_IFV(ObjectTypeClass const * type);
 // An IFV's repair voice: its VoiceIFVRepair=, else `rules` (the rules'
 // [General] one).
 int IFV_Repair_Voice(ObjectTypeClass const * type, int rules);
+
+// A superweapon's own keys (1.05): EvaReady=, EvaActivated= and
+// EvaDetected=, the EVA lines of a clone's events. Kept by the type's ID;
+// a key missing keeps its value.
+void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini);
+
+// The EVA line of a superweapon's event: the clone's own (EvaReady=,
+// EvaDetected=; EvaActivated= for Dominator clones only, as the help
+// says), else `line`. Only clones have their own (a paradrop clone of
+// Alpha 1's, 1.04b); other superweapons, and the series before 2, say
+// `line`.
+char const * Eva_Ready(SuperWeaponTypeClass const * type, char const * line);
+char const * Eva_Activated(SuperWeaponTypeClass const * type, char const * line);
+char const * Eva_Detected(SuperWeaponTypeClass const * type, char const * line);
+
+// What the series reads from the rules' own sections: [MousePointers].
+void Read_General(CCINIClass * ini);
+
+// [MousePointers] (1.05): custom actions for a superweapon's Action=, each
+// with its own cursor, `name=StartFrame,Frames,Interval,MiniFrame,
+// MiniFrames` in frames of mouse.sha (from 0). Entry n is the action
+// 73 + n (after the executable's 73) and the cursor 86 + n (after its
+// 86). As the help says, a custom cursor neither animates nor has a
+// minimap form (it shows its first frame), and each action fires the
+// first superweapon that has it. Only the first entry is an action in
+// this series: 1.06 lists "Now more than 1 custom Mouse Pointer (Action)
+// work" as a bug fix. Without the series none.
+//
+// Whether an Action= read must know the custom names.
+bool Has_Custom_Actions();
+// CCINIClass::ReadSWAction with the custom names after the executable's
+// `count` `names` (any letter case); a custom default is read by its
+// name. An unknown name is 0, as there.
+int Read_SW_Action(CCINIClass * ini, char const * section, char const * key, int defaultValue,
+	char const * const * names, int count);
+// The action a name gives, -1 for none.
+int Custom_Action(char const * name);
+// A custom action's name, null for another action.
+char const * Custom_Action_Name(int action);
+// A custom action's cursor, -1 for another action.
+int Custom_Cursor(int action);
 
 // Everything back to the defaults (Library::Clear).
 void Reset();
