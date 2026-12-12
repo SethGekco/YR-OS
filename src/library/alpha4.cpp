@@ -3,14 +3,14 @@
 #include "aircraft/aircraftclass.h"
 #include "animtype/animtypeclass.h"
 #include "cell/cellclass.h"
+#include "convert/bytepalette.h"
 #include "convert/convertclass.h"
+#include "drawing/drawing.h"
 #include "file/ccfileclass.h"
 #include "foot/footclass.h"
-#include "convert/bytepalette.h"
-#include "drawing/drawing.h"
 #include "graphics/surface.h"
-#include "ini/cciniclass.h"
 #include "house/houseclass.h"
+#include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/alpha1.h"
 #include "library/library.h"
@@ -337,6 +337,7 @@ void Reset()
 	}
 	Palettes.Clear();
 	LoadScreenTextOff = false;
+	Reset_Radiation();
 }
 
 } // namespace Alpha4

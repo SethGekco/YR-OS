@@ -229,6 +229,8 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 			Alpha1::Read_Weapon_Type(weapon, ini);
 			break;
 		case Id::Alpha4: // UseSpecialColor removed (1.07)
+			Alpha4::Read_Weapon_Type(weapon, ini);
+			break;
 		case Id::Count:
 			break;
 		}

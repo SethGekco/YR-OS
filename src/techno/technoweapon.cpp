@@ -1,6 +1,7 @@
 #include "techno/technoclass.h"
 
 #include "library/alpha1.h"
+#include "library/alpha4.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
@@ -624,11 +625,28 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 				if (beam != nullptr && Library::Alpha1::Special_Color(weapon, &color)) {
 					beam->SetColor(color);
 				}
+				// LIBRARY Alpha4 UseRadColor (1.07): the weapon's RadColor.
+				if (beam != nullptr && Library::Alpha4::Rad_Color(weapon, &color)) {
+					beam->SetColor(color);
+				}
 			} else {
 				FireRadBeam(target, temporal ? 1 : 0); // 0x6FD620
 			}
 		} else if (weapon->IsRadEruption) { // +0x155
-			FireRadEruption(FPU::Ftol(static_cast<double>(weapon->Warhead->CellSpread))); // +0x124; 0x6FD800
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha4 UseRadColor (1.07): the eruption's beams in
+				// the weapon's RadColor.
+				int const before = RadBeam::Array.Count;
+				FireRadEruption(FPU::Ftol(static_cast<double>(weapon->Warhead->CellSpread)));
+				ColorStruct color;
+				if (Library::Alpha4::Rad_Color(weapon, &color)) {
+					for (int index = before; index < RadBeam::Array.Count; ++index) {
+						RadBeam::Array.Items[index]->SetColor(color);
+					}
+				}
+			} else {
+				FireRadEruption(FPU::Ftol(static_cast<double>(weapon->Warhead->CellSpread))); // +0x124; 0x6FD800
+			}
 		} else if (weapon->IsMagBeam) { // +0x15C
 			// The original also asks whether the target is a building, but
 			// only when a wave runs already, which stops it either way.

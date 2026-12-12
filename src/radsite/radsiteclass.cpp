@@ -3,6 +3,8 @@
 #include "saveload/classids.h"
 #include "types/technotypeclass.h"
 
+#include "library/alpha4.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
 #include "runtime/gamenew.h"
@@ -23,10 +25,17 @@ void RadSiteClass::SetSpread(int spread)
 // gamemd 0x65B4F0 RadSiteClass::SetRadLevel(int level)
 void RadSiteClass::SetRadLevel(int level)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 per-weapon radiation (1.07): a kind's values.
+		Library::Alpha4::Enter_Rad_Site(this);
+	}
 	RadLevel = level;
 	int duration = RulesClass::Instance->RadDurationMultiple * level;
 	RadDuration = duration;
 	RadTimeLeft = duration;
+	if constexpr (Library::Points) {
+		Library::Alpha4::Leave_Rad_Site();
+	}
 }
 
 // gamemd 0x65B510 RadSiteClass::GetRadLevel() const
@@ -97,7 +106,13 @@ RadSiteClass::~RadSiteClass()
 {
 	// The base cell forgets its site, whichever site it holds (not checked,
 	// quirk kept); a cell off the map is the map's InvalidCell.
-	MapClass::Instance.GetCellAt(BaseCell)->SetRadSite(nullptr); // +0x40; 0x5657A0, 0x487C70
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 per-weapon radiation (1.07): the kind forgotten;
+		// the cell keeps another site beside one of a kind.
+		MapClass::Instance.GetCellAt(BaseCell)->SetRadSite(Library::Alpha4::Forget_Rad_Site(this));
+	} else {
+		MapClass::Instance.GetCellAt(BaseCell)->SetRadSite(nullptr); // +0x40; 0x5657A0, 0x487C70
+	}
 	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
 	if (LightSource != nullptr) { // +0x24
 		delete LightSource; // its slot 8 (+0x20), the deleting destructor, with 1
@@ -195,6 +210,10 @@ void RadSiteClass::Radiate()
 // divides by zero, as in the original.
 void RadSiteClass::Deactivate()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 per-weapon radiation (1.07): a kind's values.
+		Library::Alpha4::Enter_Rad_Site(this);
+	}
 	int const delay = RulesClass::Instance->RadLevelDelay;
 	int steps;
 	if constexpr (Fixes::Enabled) {
@@ -218,6 +237,9 @@ void RadSiteClass::Deactivate()
 				FPU::Chop_Divide(share, static_cast<double>(LevelSteps)), stepsLeft);
 			MapClass::Instance.GetCellAt(cell)->RadLevel_Decrease(amount);
 		}
+	}
+	if constexpr (Library::Points) {
+		Library::Alpha4::Leave_Rad_Site();
 	}
 }
 
@@ -259,6 +281,10 @@ int Light_Level(int level, double factor)
 // gamemd 0x65B530 RadSiteClass::Add(int)
 void RadSiteClass::Add(int amount)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 per-weapon radiation (1.07): a kind's values.
+		Library::Alpha4::Enter_Rad_Site(this);
+	}
 	// fild, fmul, fdiv on the x87 (chopped), then _ftol (0x7C5F00).
 	double const scaled = FPU::Chop_Multiply(static_cast<double>(RadLevel), static_cast<double>(RadTimeLeft)); // +0x4C; +0x70
 	int const left = FPU::Ftol(FPU::Chop_Divide(scaled, static_cast<double>(RadDuration))); // +0x6C
@@ -267,6 +293,9 @@ void RadSiteClass::Add(int amount)
 	RadDuration = RulesClass::Instance->RadDurationMultiple * RadLevel; // 0x8871E0; +0x1804
 	RadTimeLeft = RadDuration;
 	Activate(); // 0x65B580
+	if constexpr (Library::Points) {
+		Library::Alpha4::Leave_Rad_Site();
+	}
 }
 
 // gamemd 0x65B580 RadSiteClass::Activate()
@@ -277,6 +306,10 @@ void RadSiteClass::Add(int amount)
 // source is written through, as in the original.
 void RadSiteClass::Activate()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 per-weapon radiation (1.07): a kind's values.
+		Library::Alpha4::Enter_Rad_Site(this);
+	}
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 	int const levelDelay = rules->RadLevelDelay; // +0x1810
 	int const lightDelay = rules->RadLightDelay; // +0x1814
@@ -338,6 +371,9 @@ void RadSiteClass::Activate()
 		LightSource->ChangeLevels(intensity, redLevel, greenLevel, blueLevel, false); // 0x554AA0
 	}
 	Radiate(); // 0x65B9C0
+	if constexpr (Library::Points) {
+		Library::Alpha4::Leave_Rad_Site();
+	}
 }
 
 // gamemd 0x65BE90 RadSiteClass::DecreaseLight()
@@ -476,6 +512,10 @@ void RadSiteClass::Unpack_Image(unsigned char const * image)
 // gamemd 0x65B800 RadSiteClass::Update()
 void RadSiteClass::Update()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 per-weapon radiation (1.07): a kind's values.
+		Library::Alpha4::Enter_Rad_Site(this);
+	}
 	--RadTimeLeft; // +0x70
 	// Both timers' GetTimeLeft inlined. The Clock words of the restarted
 	// timers get an uninitialized stack word in the executable; they are
@@ -494,5 +534,8 @@ void RadSiteClass::Update()
 		// The deleting destructor (slot 8) with 1; the executable tests
 		// `this` for null first.
 		delete this;
+	}
+	if constexpr (Library::Points) {
+		Library::Alpha4::Leave_Rad_Site(); // reads nothing of the site
 	}
 }

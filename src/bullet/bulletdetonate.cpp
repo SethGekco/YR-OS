@@ -24,6 +24,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "library/alpha2.h"
+#include "library/alpha4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
@@ -124,7 +125,14 @@ void BulletClass::Detonate(CoordStruct const & coords)
 	// Radiation (ApplyRadiationToCell, inlined).
 	if (WeaponType != nullptr && WeaponType->RadLevel > 0) { // +0x130; +0x158
 		int const spread = FPU::Ftol(WeaponType->Warhead->CellSpread); // +0xAC; +0x124; 0x7C5F00
-		ApplyRadiationToCell(CellOf(coords), spread, WeaponType->RadLevel);
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha4 per-weapon radiation (1.07): a weapon's kind.
+			if (!Library::Alpha4::Apply_Radiation(CellOf(coords), spread, WeaponType)) {
+				ApplyRadiationToCell(CellOf(coords), spread, WeaponType->RadLevel);
+			}
+		} else {
+			ApplyRadiationToCell(CellOf(coords), spread, WeaponType->RadLevel);
+		}
 	}
 
 	WarheadTypeClass * const warhead = WH;

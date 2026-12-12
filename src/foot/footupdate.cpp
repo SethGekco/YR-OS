@@ -11,6 +11,8 @@
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
+#include "library/alpha4.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -60,13 +62,24 @@ void FootClass::Update()
 		CoordStruct const * const at = GetCoords(&buffer); // slot 18
 		// (x + ((x >> 31) & 0xFF)) >> 8: toward zero, kept as shorts.
 		CellStruct const cell{static_cast<short>(at->X / 256), static_cast<short>(at->Y / 256)};
-		int const level = MapClass::Instance.GetCellAt(cell)->GetRadLevel(); // 0x87F7E8, 0x5657A0; 0x487CB0
+		int level = MapClass::Instance.GetCellAt(cell)->GetRadLevel(); // 0x87F7E8, 0x5657A0; 0x487CB0
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha4 per-weapon radiation (1.07): the kinds' share
+			// left to Irradiate below.
+			level = Library::Alpha4::Plain_Rad_Level(cell, level);
+		}
 		if (level > 0) {
 			int damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(level), RulesClass::Instance->RadLevelFactor)); // fild, fmul +0x1818; 0x7C5F00
 			ReceiveDamage(&damage, 0, RulesClass::Instance->RadSiteWarhead, nullptr, false, true, nullptr); // slot 91; +0x1834
 			if (!IsAlive) {
 				return;
 			}
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 per-weapon radiation (1.07): each kind's damage.
+		if (Library::Alpha4::Irradiate(this) && !IsAlive) {
+			return;
 		}
 	}
 

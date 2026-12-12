@@ -6,15 +6,21 @@
 // from RockPatch's own 1.07 help pages (feat.htm lists the version of each
 // change).
 
+#include "core/basicstructures.h"
+
 class AnimTypeClass;
 class CCINIClass;
 class CellClass;
 class ConvertClass;
 class HouseClass;
 class INIClass;
+class RadSiteClass;
 class SuperClass;
 class SuperWeaponTypeClass;
 class TechnoClass;
+class WarheadTypeClass;
+class WeaponTypeClass;
+struct ColorStruct;
 
 namespace Library {
 namespace Alpha4 {
@@ -101,6 +107,59 @@ ConvertClass * Anim_Palette(AnimTypeClass const * type);
 // its unit, its briefing and "Loading".
 void Read_General(CCINIClass * ini);
 bool Load_Screen_Text_Disabled();
+
+// Per-weapon radiation (1.07, radiation.htm: "All the tags of the
+// [Radiation] section are available per-weapon", whose values "also define
+// the defaults"): RadDurationMultiple, RadApplicationDelay, RadLevelMax,
+// RadLevelDelay, RadLightDelay, RadLevelFactor, RadLightFactor,
+// RadTintFactor, RadColor and RadSiteWarhead on a weapon, and UseRadColor
+// (specialcolors.htm), read at the end of WeaponTypeClass::LoadFromINI and
+// kept by the weapon's ID (a key not given keeps its value; one never
+// given follows [Radiation] as it is when used). RadColor takes three
+// numbers as the rules' Read3Bytes does.
+//
+// Modelled (the help names the keys only):
+// - A weapon giving any of the ten radiation keys makes radiation of its
+//   own kind. Apply_Radiation, in BulletClass::Detonate in place of
+//   ApplyRadiationToCell: a site of the same kind (or, for a weapon
+//   without the keys, a plain site) on the base cell takes the amount
+//   (RadSiteClass::Add), else a site is made for it as gamemd makes one
+//   (the cell keeps the site it holds; a cell holding none holds the new
+//   one). False, and gamemd's code, while no kind is involved.
+// - A site of a kind runs gamemd's site code with the kind's values in
+//   [Radiation]'s place: Enter_Rad_Site and Leave_Rad_Site around each
+//   RadSiteClass function that reads them swap the rules' ten values for
+//   the kind's and back (nested calls keep the first swap).
+// - Forget_Rad_Site, in ~RadSiteClass: a site's kind is forgotten; when
+//   a site of a kind (or a plain site beside one) goes, the cell keeps the
+//   other site it holds, or holds the other site on that base cell in
+//   place of the one going (the answer; null: gamemd's clearing).
+// - Damage: what a site of a kind left on a cell (its share there less
+//   the RadLevelDelay steps taken off since it was set going) is the
+//   kind's. Irradiate, after gamemd's radiation step in
+//   FootClass::Update: for each kind, every RadApplicationDelay frames
+//   of the kind, a techno on such a cell (on the ground, on the map, not
+//   ImmuneToRadiation) takes the kind's level there (at most its
+//   RadLevelMax) times its RadLevelFactor from its RadSiteWarhead, no
+//   distance, no attacker, as gamemd's step does; true when it was hit.
+//   Plain_Rad_Level: gamemd's step takes the rest of the cell's level
+//   (the given level while there are no sites of a kind).
+// - A saved game's sites load as plain radiation (the library saves
+//   nothing).
+void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini);
+bool Apply_Radiation(CellStruct const & cell, int spread, WeaponTypeClass const * weapon);
+void Enter_Rad_Site(RadSiteClass const * site);
+void Leave_Rad_Site();
+RadSiteClass * Forget_Rad_Site(RadSiteClass const * site);
+int Plain_Rad_Level(CellStruct const & cell, int level);
+bool Irradiate(TechnoClass * techno);
+// UseRadColor=yes (series 4): the weapon's RadColor (else [Radiation]'s)
+// for its RadBeam or its RadEruption's beams, true. False otherwise.
+bool Rad_Color(WeaponTypeClass const * weapon, ColorStruct * color);
+// The ID of the weapon whose kind a site is (null: plain radiation).
+char const * Rad_Site_Kind(RadSiteClass const * site);
+// Forgets the radiation keys and kinds (Reset; alpha4radiation.cpp).
+void Reset_Radiation();
 
 // Forgets the keys (Library::Clear).
 void Reset();
