@@ -12,8 +12,11 @@
 #include "audio/vocclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "particle/particlesystemtypeclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/structures.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 
@@ -150,6 +153,24 @@ void TestLoad()
 	WeaponTypeClass & w = *new WeaponTypeClass("W23UGUN");
 	Check("the INI constructor's defaults", w.Burst == 1 && w.DecloakToFire && w.RevealOnFire && w.FireWhileMoving
 		&& w.FireInTransport && w.LaserDuration == 10);
+
+	// Library Alpha 1 (RockPatch 1.03): UseSpecialColor= read at the end,
+	// a later read setting it again; not read without the library.
+	{
+		CCINIClass ini;
+		ini.WriteString("SpecialColors", "3", "1,2,3");
+		ini.WriteString("W23UGUN", "UseSpecialColor", "3");
+		ColorStruct color{9, 9, 9};
+		Check("no library: UseSpecialColor not read", w.LoadFromINI(&ini)
+			&& !Library::Alpha1::Special_Color(&w, &color));
+		Library::Select(Library::Id::Alpha1);
+		Library::Read_General(&ini);
+		Check("alpha1: read", w.LoadFromINI(&ini) && Library::Alpha1::Special_Color(&w, &color) && color.R == 1
+			&& color.G == 2 && color.B == 3);
+		ini.WriteString("W23UGUN", "UseSpecialColor", "0");
+		Check("alpha1: 0 again, the executable's", w.LoadFromINI(&ini) && !Library::Alpha1::Special_Color(&w, &color));
+		Library::Clear();
+	}
 
 	// No section: false, nothing read.
 	{

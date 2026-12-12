@@ -25,6 +25,8 @@
 #endif
 
 class CCINIClass;
+class INIClass;
+class WeaponTypeClass;
 
 namespace Library {
 
@@ -73,6 +75,10 @@ inline constexpr char const * ManifestName = "openyr-libraries.ini";
 // After RulesClass::Read_General: every chosen library reads its own
 // [General] keys from the same INI.
 void Read_General(CCINIClass * ini);
+
+// At the end of WeaponTypeClass::LoadFromINI: every chosen library reads
+// its own keys of that weapon.
+void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini);
 
 // At start-up, after the libraries are chosen (the game folder is the
 // current one): every chosen library's own command-line switches.

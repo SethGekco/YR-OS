@@ -1,5 +1,7 @@
 #include "techno/technoclass.h"
 
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "audio/vocclass.h"
@@ -614,7 +616,17 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			FireEBolt(target); // 0x6FD570
 		} else if (weapon->IsRadBeam) { // +0x154
 			bool const temporal = weapon->Warhead != nullptr && weapon->Warhead->Temporal; // +0xAC; +0x15A
-			FireRadBeam(target, temporal ? 1 : 0); // 0x6FD620
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha1 UseSpecialColor (1.03): the beam in the
+				// weapon's [SpecialColors] colour.
+				RadBeam * const beam = FireRadBeam(target, temporal ? 1 : 0);
+				ColorStruct color;
+				if (beam != nullptr && Library::Alpha1::Special_Color(weapon, &color)) {
+					beam->SetColor(color);
+				}
+			} else {
+				FireRadBeam(target, temporal ? 1 : 0); // 0x6FD620
+			}
 		} else if (weapon->IsRadEruption) { // +0x155
 			FireRadEruption(FPU::Ftol(static_cast<double>(weapon->Warhead->CellSpread))); // +0x124; 0x6FD800
 		} else if (weapon->IsMagBeam) { // +0x15C

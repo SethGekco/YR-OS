@@ -145,6 +145,19 @@ bool Select_From_Manifest(char const * path)
 	return true;
 }
 
+void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
+{
+	for (int index = 0; index < ChosenCount; ++index) {
+		switch (Chosen[index]) {
+		case Id::Alpha1:
+			Alpha1::Read_Weapon_Type(weapon, ini);
+			break;
+		case Id::Count:
+			break;
+		}
+	}
+}
+
 void Start_Up(int argc, char const * const * argv)
 {
 	for (int index = 0; index < ChosenCount; ++index) {

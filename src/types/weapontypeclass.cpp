@@ -1,5 +1,6 @@
 #include "types/weapontypeclass.h"
 
+#include "library/library.h"
 #include "saveload/classids.h"
 #include "types/technotypeclass.h"
 
@@ -284,6 +285,10 @@ bool WeaponTypeClass::LoadFromINI(INIClass * ini)
 	}
 	if (ini->ReadString(section, "Projectile", "", name, sizeof(name)) != 0) {
 		Projectile = BulletTypeClass::FindOrAllocate(name); // +0xA0; 0x46C790
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY: the chosen libraries' own keys of this weapon.
+		Library::Read_Weapon_Type(this, ini);
 	}
 	return true;
 }

@@ -6,6 +6,9 @@
 class AnimTypeClass;
 class CCINIClass;
 class ColorScheme;
+class INIClass;
+class WeaponTypeClass;
+struct ColorStruct;
 
 namespace Library {
 namespace Alpha1 {
@@ -40,6 +43,8 @@ extern GeneralSettings General;
 // colour boxes and lists (gold, red, blue, green, orange, sky blue, purple,
 // pink: GDlgSupp::ColorValues); a missing key keeps its colour. Gray, the
 // ninth, stays.
+//
+// [SpecialColors] (1.03): `n=r,g,b`, colours a weapon names by number.
 void Read_General(CCINIClass * ini);
 
 // [NewInfDeaths] and [NewInfMutations] (1.00): `n=<animation>` lines, the
@@ -56,6 +61,16 @@ AnimTypeClass * New_Infantry_Mutation(int infDeath);
 // Whether Yuri's side keeps its own side number for its archives: the
 // library is chosen and LoadSpecialYuriUI is on.
 bool Special_Yuri_UI();
+
+// A weapon's UseSpecialColor= (1.03): the number of its colour in
+// [SpecialColors], 0 (the default) for the executable's; kept by the
+// weapon's ID.
+void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini);
+
+// The colour of a RadBeam a weapon fires (IsRadBeam=yes): its
+// [SpecialColors] colour. False (the executable's colour) without the
+// library, for UseSpecialColor 0 or a number the list does not have.
+bool Special_Color(WeaponTypeClass const * weapon, ColorStruct * color);
 
 // [Colors] ThirdLoad= (1.04): the loading screen's text colour for side 2
 // (Yuri), where the executable uses SovietLoad. The rules make a colour

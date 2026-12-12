@@ -7,6 +7,7 @@
 #include "runtime/debuglog.h"
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
+#include "types/weapontypeclass.h"
 #include "ui/gdlgsupp.h"
 
 #include <cstdio>
@@ -74,6 +75,62 @@ struct NumberedAnims
 
 NumberedAnims NewInfDeaths;
 NumberedAnims NewInfMutations;
+
+// [SpecialColors]: the numbers as written, the colours beside them (r, g
+// and b in the low three bytes).
+DynamicVectorClass<int> SpecialColorNumbers;
+DynamicVectorClass<int> SpecialColors;
+
+// The weapons with a UseSpecialColor, by ID (a type freed and another
+// made at its address must not inherit the number), the numbers beside
+// them.
+struct ColoredWeapon
+{
+	char ID[0x18 + 1];
+	int Number;
+
+	bool operator==(ColoredWeapon const & other) const
+	{
+		return Number == other.Number && std::strcmp(ID, other.ID) == 0;
+	}
+	bool operator!=(ColoredWeapon const & other) const
+	{
+		return !(*this == other);
+	}
+};
+DynamicVectorClass<ColoredWeapon> ColoredWeapons;
+
+// The entry of the weapon with this ID, or null.
+ColoredWeapon * Colored_Weapon(char const * id)
+{
+	for (int index = 0; index < ColoredWeapons.Count; ++index) {
+		if (std::strcmp(ColoredWeapons.Items[index].ID, id) == 0) {
+			return &ColoredWeapons.Items[index];
+		}
+	}
+	return nullptr;
+}
+
+void Read_Special_Colors(CCINIClass * ini)
+{
+	char const * const section = "SpecialColors";
+	if (ini->GetSection(section) == nullptr) {
+		return;
+	}
+	SpecialColorNumbers.Clear();
+	SpecialColors.Clear();
+	int const count = ini->GetKeyCount(section);
+	for (int index = 0; index < count; ++index) {
+		char const * const key = ini->GetKeyName(section, index);
+		if (key == nullptr) {
+			continue;
+		}
+		ColorStruct color{0, 0, 0};
+		ini->ReadColor(&color, section, key, color);
+		SpecialColorNumbers.AddItem(std::atoi(key));
+		SpecialColors.AddItem(color.R | (color.G << 8) | (color.B << 16));
+	}
+}
 
 // The executable's colours, kept from the first [MenuColors] read until
 // Reset puts them back.
@@ -157,6 +214,45 @@ void Read_General(CCINIClass * ini)
 	NewInfDeaths.Read(ini, "NewInfDeaths");
 	NewInfMutations.Read(ini, "NewInfMutations");
 	Read_Menu_Colors(ini);
+	Read_Special_Colors(ini);
+}
+
+void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
+{
+	int const number = ini->ReadInteger(weapon->ID, "UseSpecialColor", 0);
+	if (ColoredWeapon * const entry = Colored_Weapon(weapon->ID)) {
+		entry->Number = number;
+		return;
+	}
+	if (number != 0) {
+		ColoredWeapon entry;
+		std::memcpy(entry.ID, weapon->ID, sizeof(entry.ID));
+		entry.ID[sizeof(entry.ID) - 1] = '\0';
+		entry.Number = number;
+		ColoredWeapons.AddItem(entry);
+	}
+}
+
+bool Special_Color(WeaponTypeClass const * weapon, ColorStruct * color)
+{
+	if (!Active(Id::Alpha1)) {
+		return false;
+	}
+	ColoredWeapon const * const entry = Colored_Weapon(weapon->ID);
+	int const number = entry != nullptr ? entry->Number : 0;
+	if (number == 0) {
+		return false;
+	}
+	for (int index = 0; index < SpecialColorNumbers.Count; ++index) {
+		if (SpecialColorNumbers.Items[index] == number) {
+			int const value = SpecialColors.Items[index];
+			color->R = static_cast<unsigned char>(value);
+			color->G = static_cast<unsigned char>(value >> 8);
+			color->B = static_cast<unsigned char>(value >> 16);
+			return true;
+		}
+	}
+	return false;
 }
 
 void Start_Up(int argc, char const * const * argv)
@@ -216,6 +312,9 @@ void Reset()
 	NewInfMutations.Clear();
 	Close_Log();
 	Restore_Menu_Colors();
+	SpecialColorNumbers.Clear();
+	SpecialColors.Clear();
+	ColoredWeapons.Clear();
 }
 
 } // namespace Alpha1

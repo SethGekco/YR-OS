@@ -61,7 +61,9 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
 #include "laserdraw/laserdrawclass.h"
+#include "library/library.h"
 #include "particle/particlesystemclass.h"
 #include "platform/com.h"
 #include "radbeam/radbeam.h"
@@ -608,6 +610,46 @@ void TestEffects(Rig & r)
 		delete r.Unit.ElectricBolt; // forgets the owner's pointer
 	}
 	r.Weapon.IsElectricBolt = false;
+
+	// A rad beam fired: RadColor. With library Alpha 1 (RockPatch 1.03)
+	// and the weapon's UseSpecialColor=1, [SpecialColors] 1; a number the
+	// list does not have keeps RadColor.
+	Arm(r);
+	Load();
+	world->Rules.RadColor = ColorStruct{0, 255, 0};
+	r.Weapon.IsRadBeam = true;
+	int const radBeams = RadBeam::Array.Count;
+	r.Unit.TechnoClass::Fire(&r.Target, 0);
+	Check("rad beam fired: RadColor", RadBeam::Array.Count == radBeams + 1
+		&& Same(RadBeam::Array.Items[radBeams]->Color, ColorStruct{0, 255, 0}));
+	{
+		std::strcpy(r.Weapon.ID, "W13ARAD");
+		CCINIClass ini;
+		ini.WriteString("SpecialColors", "1", "255,0,0");
+		ini.WriteString("W13ARAD", "UseSpecialColor", "1");
+		Library::Select(Library::Id::Alpha1);
+		Library::Read_General(&ini);
+		Library::Read_Weapon_Type(&r.Weapon, &ini);
+		Arm(r);
+		Load();
+		r.Weapon.IsRadBeam = true;
+		std::strcpy(r.Weapon.ID, "W13ARAD");
+		r.Unit.TechnoClass::Fire(&r.Target, 0);
+		Check("alpha1 rad beam: the special colour", RadBeam::Array.Count == radBeams + 2
+			&& Same(RadBeam::Array.Items[radBeams + 1]->Color, ColorStruct{255, 0, 0}));
+		ini.WriteString("W13ARAD", "UseSpecialColor", "2");
+		Library::Read_Weapon_Type(&r.Weapon, &ini);
+		Arm(r);
+		Load();
+		r.Weapon.IsRadBeam = true;
+		std::strcpy(r.Weapon.ID, "W13ARAD");
+		r.Unit.TechnoClass::Fire(&r.Target, 0);
+		Check("alpha1 rad beam, no such colour: RadColor", RadBeam::Array.Count == radBeams + 3
+			&& Same(RadBeam::Array.Items[radBeams + 2]->Color, ColorStruct{0, 255, 0}));
+		Library::Clear();
+		r.Weapon.ID[0] = '\0';
+	}
+	r.Weapon.IsRadBeam = false;
 
 	// FireEBolt by itself: the bolt from the FLH to the target, its random
 	// number from the game-wide generator; a second bolt is not owned.
