@@ -548,8 +548,15 @@ void LightningStorm::Update()
 	}
 	int const color = PlayerColor();
 	VoxClass::Play("EVA_LightningStormCreated", -1, -1); // 0x752700
-	WideChar const * const text = StringTable::LoadString("TXT_LIGHTNING_STORM_APPROACHING", nullptr,
-		"D:\\ra2mdpost\\Ion.cpp", 0x3CE); // 0x734E60
+	WideChar const * text;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha7 LStormText2 (CE): a clone's own.
+		text = StringTable::LoadString(Library::Alpha5::Storm_Text2("TXT_LIGHTNING_STORM_APPROACHING"), nullptr,
+			"D:\\ra2mdpost\\Ion.cpp", 0x3CE);
+	} else {
+		text = StringTable::LoadString("TXT_LIGHTNING_STORM_APPROACHING", nullptr,
+			"D:\\ra2mdpost\\Ion.cpp", 0x3CE); // 0x734E60
+	}
 	MessageListClass::Instance.AddMessage(nullptr, 0, text, color, 0x46, 0x96, false); // 0x5D3BA0 on 0xA8BC60
 }
 

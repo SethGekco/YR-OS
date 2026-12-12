@@ -157,6 +157,9 @@ bool Is_Clone(SuperWeaponTypeClass const * type);
 void Start_Storm(SuperWeaponTypeClass const * type);
 void Swap_Storm_Rules(bool in);
 char const * Storm_Text(char const * label);
+// CE's LStormText2 (Alpha 7): the running clone's text for the approaching
+// storm's warning, `label` (TXT_LIGHTNING_STORM_APPROACHING) without one.
+char const * Storm_Text2(char const * label);
 bool Storm_Lit();
 LightingStruct const * Storm_Lighting();
 int Storm_Ambient(int ambient);

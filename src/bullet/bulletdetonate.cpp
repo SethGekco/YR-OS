@@ -26,6 +26,7 @@
 #include "library/alpha2.h"
 #include "library/alpha4.h"
 #include "library/alpha6.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
@@ -368,7 +369,15 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		if (made == nullptr && WH == RulesClass::Instance->NukeWarhead) { // +0xF8C
 			int const house = Owner != nullptr ? Owner->Owner->Type->ArrayIndex : -1; // +0x21C; +0x34; +0xB8
 			CellStruct const cell = CellOf(where);
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha7 NukeDamage (CE): a nuke clone's payload
+				// strikes with its own AtomDamage.
+				Library::Alpha7::Swap_Atom_Damage(this, true);
+			}
 			NukeStrikeAt(house, cell); // 0x4251F0
+			if constexpr (Library::Points) {
+				Library::Alpha7::Swap_Atom_Damage(this, false);
+			}
 		}
 	}
 

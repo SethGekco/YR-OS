@@ -51,6 +51,7 @@ struct StormClone
 	Given<int> Separation;
 	Given<bool> PrintText;
 	char Text[0x20] = ""; // LightningText=, empty for gamemd's
+	char Text2[0x20] = ""; // LStormText2= (CE), empty for gamemd's
 	Given<WarheadTypeClass *> Warhead;
 	Given<int> Sound; // ActivateSound= (the page's StormSound=)
 	bool SoundsGiven = false;
@@ -77,6 +78,7 @@ struct StormRun
 {
 	bool Active = false;
 	char Text[0x20] = "";
+	char Text2[0x20] = "";
 	int Deferment = 0;
 	int Damage = 0;
 	int Duration = 0;
@@ -218,6 +220,10 @@ void Read_Storm_Type(SuperWeaponTypeClass const * type, INIClass * ini)
 	if (given(Alpha7::Key("LightningText", "LStormText"))) {
 		std::strncpy(clone->Text, value, sizeof(clone->Text) - 1);
 	}
+	// CE (Alpha 7): the approaching storm's text.
+	if (Alpha7::Renamed() && given("LStormText2")) {
+		std::strncpy(clone->Text2, value, sizeof(clone->Text2) - 1);
+	}
 	if (given(Alpha7::Key("LightningWarhead", "Warhead"))) {
 		clone->Warhead.Value = WarheadTypeClass::FindOrAllocate(value);
 		clone->Warhead.Set = true;
@@ -279,6 +285,7 @@ void Start_Storm(SuperWeaponTypeClass const * type)
 	}
 	Running.Active = true;
 	std::strcpy(Running.Text, clone->Text);
+	std::strcpy(Running.Text2, clone->Text2);
 	Running.Deferment = clone->Deferment.Or(rules->LightningDeferment);
 	Running.Damage = clone->Damage.Or(rules->LightningDamage);
 	Running.Duration = clone->Duration.Or(rules->LightningStormDuration);
@@ -324,6 +331,11 @@ void Swap_Storm_Rules(bool in)
 	if (!LightningStorm::Active && LightningStorm::Deferment <= 0) {
 		Running.Active = false;
 	}
+}
+
+char const * Storm_Text2(char const * label)
+{
+	return Running.Active && In_Series() && Running.Text2[0] != '\0' ? Running.Text2 : label;
 }
 
 char const * Storm_Text(char const * label)

@@ -21,6 +21,7 @@
 #include "game/typeselecting.h"
 #include "house/houseclass.h"
 #include "library/alpha2.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 #include "map/waypointpathclass.h"
 #include "object/objectclass.h"
@@ -190,6 +191,12 @@ bool DisplayClass::ConvertAction(CellStruct const & cell, bool shrouded, ObjectC
 		int const custom = Library::Alpha2::Custom_Cursor(result);
 		if (custom != -1) {
 			return SetCursor(custom, miniMap);
+		}
+		// Alpha7 weapon Cursor= (CE): an attack's cursor, the selected
+		// techno's primary weapon's.
+		int const weapon = Library::Alpha7::Weapon_Cursor(result);
+		if (weapon != -1) {
+			return SetCursor(weapon, miniMap);
 		}
 	}
 	if (shrouded) {

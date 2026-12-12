@@ -497,7 +497,11 @@ char FourthPowerPlant[0x18 + 1] = "";
 
 void Read_Pointers(CCINIClass * ini)
 {
-	char const * const section = "MousePointers";
+	// CE (Alpha 7, Using_MouseCursors.htm): [MouseCursors] with all seven
+	// values in its place ("Old Rock Patch versions was using
+	// MousePointers system").
+	bool const seven = Alpha7::Renamed();
+	char const * const section = seven ? "MouseCursors" : "MousePointers";
 	if (ini->GetSection(section) == nullptr) {
 		return;
 	}
@@ -516,6 +520,25 @@ void Read_Pointers(CCINIClass * ini)
 		std::strncpy(pointer.Name, key, sizeof(pointer.Name) - 1);
 		// Centred, as the executable's superweapon cursors.
 		pointer.Cursor = DisplayClass::MouseCursor{first != nullptr ? std::atoi(first) : 0, 1, 0, -1, -1, 0x3039, 0x3039};
+		if (seven) {
+			// [StartFrame], [NumberOfFrames], [AnimationInterval],
+			// [MinimapFrame], [MinimapNumberOfFrames], [HotSpotX],
+			// [HotSpotY] (0, 12345 or 54321, gamemd's own forms); those
+			// not given as an older entry's.
+			int * const fields[6] = {&pointer.Cursor.Count, &pointer.Cursor.Interval, &pointer.Cursor.MiniFrame,
+				&pointer.Cursor.MiniCount, &pointer.Cursor.HotX, &pointer.Cursor.HotY};
+			for (int field = 0; field < 6; ++field) {
+				char * const token = std::strtok(nullptr, ",");
+				if (token == nullptr) {
+					break;
+				}
+				*fields[field] = std::atoi(token);
+			}
+			// At least the one frame (the animation steps through Count).
+			if (pointer.Cursor.Count < 1) {
+				pointer.Cursor.Count = 1;
+			}
+		}
 		Pointers.AddItem(pointer);
 	}
 }

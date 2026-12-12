@@ -20,6 +20,8 @@ char const * Key(char const * old, char const * renamed)
 void Reset()
 {
 	Reset_UI();
+	Reset_Cursors();
+	Reset_Supers();
 }
 
 } // namespace Alpha7

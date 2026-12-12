@@ -4,6 +4,7 @@
 #include "library/alpha5.h"
 #include "library/alpha3.h"
 #include "library/alpha4.h"
+#include "library/alpha7.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
@@ -251,6 +252,7 @@ int SuperClass::AnimStage() const
 }
 
 #include "anim/animclass.h"
+#include "ionblast/ionblastclass.h"
 #include "object/pointerexpirednotification.h"
 #include "runtime/crc.h"
 
@@ -1600,6 +1602,21 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 				return;
 			}
 			map.Reveal(Owner);
+			if (isPlayer) {
+				Unready(Library::Alpha2::Eva_Ready(Type, ""));
+			}
+			return;
+		}
+		// LIBRARY Alpha7 Type=IonCannon (CE): the ion cannon's blast at
+		// the cell, as the trigger action's (IonBlastAtWP: the cell's
+		// centre on the ground).
+		if (Library::Alpha7::Is_Ion_Cannon(Type)) {
+			if (!IsReady) {
+				return;
+			}
+			CoordStruct where{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+			where.Z = map.GetZPos(where);
+			new IonBlastClass(where);
 			if (isPlayer) {
 				Unready(Library::Alpha2::Eva_Ready(Type, ""));
 			}

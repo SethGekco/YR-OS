@@ -43,6 +43,9 @@ char const * const VHPScanNames[3] = { // 0x81BABC
 	"None", "Normal", "Strong",
 };
 
+} // namespace
+
+// Exported (cciniclass.h): library Alpha 7 reads the names.
 char const * const SWActionNames[73] = { // 0x7E4C50
 	"None", "Move", "NoMove", "Enter", "Self", "Attack", "Harvest", "Select", "ToggleSelect", "Capture",
 	"Eaten", "Repair", "Sell", "SellUnit", "NoSell", "NoRepair", "Sabotage", "Tote", "DontUse2", "DontUse3",
@@ -54,6 +57,8 @@ char const * const SWActionNames[73] = { // 0x7E4C50
 	"AttackSupport", "PlaceBeacon", "SelectBeacon", "AttackMoveNav", "AttackMoveTar", "Demolish", "AmerParaDrop",
 	"PsychicDominator", "SpyPlane", "GeneticConverter", "ForceShield", "NoForceShield", "Airstrike", "PsychicReveal",
 };
+
+namespace {
 
 // The name tables above lie end to end in the executable: the pips
 // (0x81B958, 11 pairs), the pip scales (0x81B9B0, 5 pairs) and the

@@ -10,6 +10,9 @@
 // digest fields). Each name lookup is case-insensitive over the
 // executable's own table; the tables are in cciniclass.cpp with their
 // addresses.
+// The superweapons' Action= names (gamemd 0x7E4C50; ReadSWAction).
+extern char const * const SWActionNames[73];
+
 class CCINIClass : public INIClass
 {
 public:

@@ -7,8 +7,11 @@
 // the one it dropped; docs/LIBRARIES.md lists what each reproduces and how.
 // Not game functions.
 
+class BulletClass;
 class CCINIClass;
 class INIClass;
+class SuperWeaponTypeClass;
+class WeaponTypeClass;
 
 namespace Library {
 namespace Alpha7 {
@@ -44,9 +47,36 @@ void Apply_Engineer_Box(void * dialog, bool & multiEngineer);
 void Read_Engineer_Box(INIClass * ini, char const * section);
 void Write_Engineer_Box(INIClass * ini, char const * section);
 
+// A weapon's Cursor= (Add_Custom_Cursor_for_Weapon.htm): a [MouseCursors]
+// entry's name, or an executable's action name (its number then read as a
+// cursor's: "you will see another image").
+void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini);
+
+// The cursor for `action` the selected objects' weapons give, -1 for
+// gamemd's: for an attack (5 and 6) the first selected techno whose
+// primary weapon has a Cursor= ("Currently only Primary weapon cursor is
+// working"; "the most important cursor" of several, modelled as the
+// first).
+int Weapon_Cursor(int action);
+
+// A superweapon's CE keys: Type=IonCannon (Using_the_new_IonCannon_SW.htm),
+// a nuke clone's NukeDamage= (Adding_a_new_Nuke.htm).
+void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini);
+
+// A Type=IonCannon superweapon: fired, the ion cannon's blast at the cell
+// ("The Ion Cannon works like the same trigger action", IonBlastAtWP).
+bool Is_Ion_Cannon(SuperWeaponTypeClass const * type);
+
+// NukeDamage= ("NukeDamage is a AtomDamage from CombatDamage section"):
+// the rules' AtomDamage put in while a nuke clone's payload strikes
+// (`in`), put back after.
+void Swap_Atom_Damage(BulletClass const * bullet, bool in);
+
 // Forgets the keys read (Library::Clear).
 void Reset();
 void Reset_UI();
+void Reset_Cursors();
+void Reset_Supers();
 
 } // namespace Alpha7
 } // namespace Library

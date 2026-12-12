@@ -4,6 +4,7 @@
 #include "w10a_world.h"
 
 #include "animtype/animtypeclass.h"
+#include "bullet/bulletclass.h"
 #include "ini/cciniclass.h"
 #include "library/alpha1.h"
 #include "library/alpha2.h"
@@ -215,6 +216,103 @@ void TestAITargeting()
 	Library::Clear();
 }
 
+// Type=IonCannon: a clone in series 7 only; the AI leaves it without an
+// AITargetingType.
+void TestIonCannon()
+{
+	SuperWeaponTypeClass * const ion = new SuperWeaponTypeClass("A7ION"); // never deleted
+	SuperWeaponTypeClass * const aimed = new SuperWeaponTypeClass("A7IONAIMED");
+	CCINIClass ini;
+	ini.WriteString("A7ION", "Type", "ioncannon");
+	ini.WriteString("A7IONAIMED", "Type", "IonCannon");
+	ini.WriteString("A7IONAIMED", "AITargetingType", "1");
+	Library::Clear();
+	Library::Select(Library::Id::Alpha6);
+	Library::Read_Super_Weapon_Type(ion, &ini);
+	Check("alpha6: Type=IonCannon nothing", !Library::Alpha7::Is_Ion_Cannon(ion));
+	Library::Clear();
+	Library::Select(Library::Id::Alpha7);
+	Library::Read_Super_Weapon_Type(ion, &ini);
+	Library::Read_Super_Weapon_Type(aimed, &ini);
+	Check("alpha7: Type=IonCannon (any case) an ion cannon", Library::Alpha7::Is_Ion_Cannon(ion));
+	Check("alpha7: the AI leaves it without AITargetingType", Library::Alpha3::AI_Kind(ion) == -1);
+	Check("alpha7: AITargetingType=1 aims it as the nuke", Library::Alpha3::AI_Kind(aimed) == 0);
+	ini.WriteString("A7ION", "Type", "MultiMissile");
+	Library::Read_Super_Weapon_Type(ion, &ini);
+	Check("a later read with another Type: no longer one", !Library::Alpha7::Is_Ion_Cannon(ion));
+	Library::Clear();
+	Check("cleared", !Library::Alpha7::Is_Ion_Cannon(aimed));
+}
+
+// LStormText2: the approaching storm's text, series 7 only.
+void TestStormText2()
+{
+	SuperWeaponTypeClass * const storm = new SuperWeaponTypeClass("A7TEXTSTORM"); // never deleted
+	CCINIClass ini;
+	ini.WriteString("A7TEXTSTORM", "Type", "LightningStorm");
+	ini.WriteString("A7TEXTSTORM", "LStormText2", "A7_COMING");
+	ini.WriteString("A7TEXTSTORM", "LStormText", "A7_HERE");
+	LightningStorm::Clear();
+	Library::Clear();
+	Library::Select(Library::Id::Alpha7);
+	Library::Read_Super_Weapon_Type(storm, &ini);
+	Library::Alpha5::Start_Storm(storm);
+	Check("the clone's approaching text", std::strcmp(Library::Alpha5::Storm_Text2("TXT_LIGHTNING_STORM_APPROACHING"),
+		"A7_COMING") == 0);
+	Check("and its storm text", std::strcmp(Library::Alpha5::Storm_Text("TXT_LIGHTNING_STORM"), "A7_HERE") == 0);
+	Library::Alpha5::Start_Storm(nullptr);
+	Check("no run: gamemd's", std::strcmp(Library::Alpha5::Storm_Text2("TXT_LIGHTNING_STORM_APPROACHING"),
+		"TXT_LIGHTNING_STORM_APPROACHING") == 0);
+	LightningStorm::Clear();
+	Library::Clear();
+	ini.WriteString("A7TEXTSTORM", "Type", "NewLightningStorm");
+	Library::Select(Library::Id::Alpha6);
+	Library::Read_Super_Weapon_Type(storm, &ini);
+	Library::Alpha5::Start_Storm(storm);
+	Check("alpha6: LStormText2 not read", std::strcmp(Library::Alpha5::Storm_Text2("TXT_LIGHTNING_STORM_APPROACHING"),
+		"TXT_LIGHTNING_STORM_APPROACHING") == 0);
+	Library::Alpha5::Start_Storm(nullptr);
+	LightningStorm::Clear();
+	Library::Clear();
+}
+
+// NukeDamage: the rules' AtomDamage while a clone's payload strikes.
+void TestNukeDamage()
+{
+	SuperWeaponTypeClass * const nuke = new SuperWeaponTypeClass("A7DAMAGENUKE"); // never deleted
+	SuperWeaponTypeClass * const plain = new SuperWeaponTypeClass("A7PLAINNUKE");
+	CCINIClass ini;
+	ini.WriteString("A7DAMAGENUKE", "Type", "MultiMissile");
+	ini.WriteString("A7DAMAGENUKE", "NukeDamage", "4321");
+	ini.WriteString("A7PLAINNUKE", "Type", "MultiMissile");
+	RulesClass & rules = *RulesClass::Instance;
+	int const saved = rules.AtomDamage;
+	rules.AtomDamage = 1000;
+	Library::Clear();
+	Library::Select(Library::Id::Alpha7);
+	Library::Read_Super_Weapon_Type(nuke, &ini);
+	Library::Read_Super_Weapon_Type(plain, &ini);
+	int payload = 0; // a bullet's address only: the tags keep pointers
+	int other = 0;
+	BulletClass const * const bullet = reinterpret_cast<BulletClass const *>(&payload);
+	BulletClass const * const untagged = reinterpret_cast<BulletClass const *>(&other);
+	Library::Alpha2::Tag_Nuke(bullet, nuke->ArrayIndex, true);
+	Library::Alpha7::Swap_Atom_Damage(bullet, true);
+	bool const in = rules.AtomDamage == 4321;
+	Library::Alpha7::Swap_Atom_Damage(bullet, false);
+	Check("the clone's NukeDamage in, then back", in && rules.AtomDamage == 1000);
+	Library::Alpha2::Tag_Nuke(bullet, plain->ArrayIndex, true);
+	Library::Alpha7::Swap_Atom_Damage(bullet, true);
+	Check("a clone without it: the rules'", rules.AtomDamage == 1000);
+	Library::Alpha7::Swap_Atom_Damage(bullet, false);
+	Library::Alpha7::Swap_Atom_Damage(untagged, true);
+	Check("another bullet: the rules'", rules.AtomDamage == 1000);
+	Library::Alpha7::Swap_Atom_Damage(untagged, false);
+	Library::Alpha2::Untag_Nuke(bullet);
+	Library::Clear();
+	rules.AtomDamage = saved;
+}
+
 } // namespace
 
 int main()
@@ -226,6 +324,9 @@ int main()
 	TestDominator();
 	TestParaDropAndSpyPlane();
 	TestAITargeting();
+	TestIonCannon();
+	TestStormText2();
+	TestNukeDamage();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

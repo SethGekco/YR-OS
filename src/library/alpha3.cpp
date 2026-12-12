@@ -289,7 +289,8 @@ int AI_Kind(SuperWeaponTypeClass const * type)
 		return -1;
 	}
 	bool const clone = Is_Clone(type) || Alpha1::Para_Drop_Clone(type) != nullptr || Alpha2::Is_Dominator_Clone(type)
-		|| Alpha2::Is_Nuke_Clone(type) || Alpha4::Is_Clone(type) || Alpha5::Is_Clone(type);
+		|| Alpha2::Is_Nuke_Clone(type) || Alpha4::Is_Clone(type) || Alpha5::Is_Clone(type)
+		|| Alpha7::Is_Ion_Cannon(type);
 	if (!clone) {
 		return -1;
 	}
