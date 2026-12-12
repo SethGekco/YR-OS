@@ -1,3 +1,5 @@
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "mapseed/mapseedclass.h"
 
 #include "platform/window.h"
@@ -92,7 +94,13 @@ void MapSeedClass::Init_Dialog(void * dialog)
 	// The first two theaters' names (temperate and snow).
 	list = Platform::Get_Dialog_Item(dialog, 0x407);
 	Empty(list);
-	for (int i = 0; i < 2; ++i) {
+	int theaters = 2;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha1 Desert and Urban random maps (1.01): urban and
+		// desert too.
+		theaters = Library::Alpha1::Random_Map_Theaters();
+	}
+	for (int i = 0; i < theaters; ++i) {
 		Add(list, ::Theater::Array[i].UIName, i, 0x1342); // 0x7E1B88 + 0x70 * i
 	}
 	Select(list, ::Theater::Array[Theater].UIName, 0x1346); // +0x38

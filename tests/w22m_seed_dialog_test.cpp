@@ -4,6 +4,7 @@
 // string table without labels (each text "MISSING:'label'"). Expected
 // values by hand from the pseudocode and disassembly.
 // VERIFIES 0x596E50
+#include "library/library.h"
 #include "mapseed/mapseedclass.h"
 
 #include "platform/window.h"
@@ -175,6 +176,19 @@ int main()
 	seed.Init_Dialog(&dialog);
 	std::vector<Message> const types = To(0x405);
 	Check("map type 0", !types.empty() && types[types.size() - 2].Text == Missing("TXT_MAP_ARCHIPELAGO"));
+
+	// Library Alpha 1 (RockPatch 1.01): urban and desert offered too.
+	Library::Select(Library::Id::Alpha1);
+	Sent.clear();
+	Items.clear();
+	Added.clear();
+	Asked.clear();
+	seed.MapType = 1;
+	seed.Theater = 3;
+	seed.Init_Dialog(&dialog);
+	Check("alpha1 theater: four", Filled(0x407, {"Name:Temperate", "Name:Snow", "Name:Urban", "Name:Desert"}, 0,
+		"Name:Desert"));
+	Library::Clear();
 
 	Platform::DialogItemHandler = nullptr;
 	Platform::SendMessageHandler = nullptr;

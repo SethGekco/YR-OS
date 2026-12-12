@@ -298,6 +298,11 @@ BSurface * Country_Flag(int country)
 	return surface;
 }
 
+int Random_Map_Theaters()
+{
+	return Active(Id::Alpha1) ? 4 : 2;
+}
+
 ColorScheme * Third_Load_Scheme(int side)
 {
 	if (!Active(Id::Alpha1) || side != 2) {

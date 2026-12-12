@@ -95,6 +95,11 @@ int Last_Random_Country();
 // missing file.
 BSurface * Country_Flag(int country);
 
+// Desert and Urban random maps (1.01): the random map dialog offers the
+// first four theaters (temperate, snow, urban, desert) with the library,
+// the executable's two without.
+int Random_Map_Theaters();
+
 // [Colors] ThirdLoad= (1.04): the loading screen's text colour for side 2
 // (Yuri), where the executable uses SovietLoad. The rules make a colour
 // scheme of every [Colors] key, so the key needs nothing of its own; this
