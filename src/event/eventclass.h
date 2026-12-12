@@ -77,6 +77,39 @@ struct EventTarget
 	unsigned char RTTI; // +0x04
 };
 
+// A cell and a point as an event carries them: CellStruct's and Point2D's
+// layouts without their constructors, which a union member may not have.
+// Each is filled from the full type member by member and read back as one
+// the same way, as the executable copies them (two word moves each way
+// for a cell: the SellCell constructor 0x4C6650, Execute's Place event).
+struct EventCell
+{
+	short X; // +0x00
+	short Y; // +0x02
+
+	EventCell & operator=(CellStruct const & cell)
+	{
+		X = cell.X;
+		Y = cell.Y;
+		return *this;
+	}
+	operator CellStruct() const { return CellStruct(X, Y); }
+};
+
+struct EventPoint
+{
+	int X; // +0x00
+	int Y; // +0x04
+
+	EventPoint & operator=(Point2D const & point)
+	{
+		X = point.X;
+		Y = point.Y;
+		return *this;
+	}
+	operator Point2D() const { return Point2D(X, Y); }
+};
+
 // One order a player gives, queued and sent to every player so that all
 // machines execute it on the same frame (YRpp EventClass.h): 111 bytes, a
 // header of seven and a union of 104 for the event's data. The constructors
@@ -437,7 +470,7 @@ public:
 		int RTTIType;        // +0x07
 		int HeapID;          // +0x0B
 		int IsNaval;         // +0x0F
-		CellStruct Location; // +0x13
+		EventCell Location; // +0x13
 	};
 	// Produce, Suspend and Abandon share this layout.
 	struct PRODUCE
@@ -449,17 +482,17 @@ public:
 	struct SPECIAL_PLACE
 	{
 		int ID;              // +0x07
-		CellStruct Location; // +0x0B
+		EventCell Location;  // +0x0B
 	};
 	struct ANIMATION
 	{
 		int AnimID;       // +0x07
 		int HouseID;      // +0x0B
-		Point2D Location; // +0x0F
+		EventPoint Location; // +0x0F
 	};
 	struct SELLCELL
 	{
-		CellStruct Location; // +0x07
+		EventCell Location; // +0x07
 	};
 	struct SPECIAL
 	{
@@ -551,6 +584,7 @@ public:
 
 static_assert(sizeof(EventClass) == 111);
 static_assert(sizeof(EventTarget) == 5);
+static_assert(sizeof(EventCell) == 4 && sizeof(EventPoint) == 8);
 
 // A ring of `Size` events with the time each was queued (YRpp
 // QueueClass<EventClass, Size>; Size is a power of two). The events are kept
