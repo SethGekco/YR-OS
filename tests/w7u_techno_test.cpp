@@ -19,6 +19,7 @@
 // out by hand from the pseudocode. The crew's random draw is compared with
 // a twin generator of the same seed (one RandomRanged(0, 99)).
 #include "alpha2_rail.h"
+#include "alpha3_side.h"
 #include "fakes.h"
 #include "w12a_typerules.h"
 
@@ -538,6 +539,34 @@ void TestCrew()
 	Check("crew: side 2", techno.GetCrew() == &third);
 	world.House.SideIndex = 3;
 	Check("crew: side 3", techno.GetCrew() == &technician);
+	// LIBRARY Alpha3 FourthCrew (1.06): side 3's own crew; a country
+	// without a side still technicians; without the key, or Alpha 2, the
+	// Technician.
+	{
+		InfantryTypeClass & fourth = *new InfantryTypeClass; // kept: a type freed at exit tells the rules
+		std::strcpy(fourth.ID, "FCREW");
+		InfantryTypeClass::Array.AddItem(&fourth);
+		Alpha3Side::Choose("FCREW", nullptr, nullptr, nullptr);
+		Check("alpha3: side 3's crew", techno.GetCrew() == &fourth);
+		world.House.SideIndex = 2;
+		Check("alpha3: side 2 as before", techno.GetCrew() == &third);
+		world.House.SideIndex = 3;
+		country.SideIndex = -1;
+		Check("alpha3: a country without a side, technicians", techno.GetCrew() == &technician);
+		country.SideIndex = 0;
+		Alpha3Side::Choose("NOSUCH", nullptr, nullptr, nullptr);
+		Check("alpha3: a name that is no type, the Technician", techno.GetCrew() == &technician);
+		Alpha3Side::Choose(nullptr, nullptr, nullptr, nullptr);
+		Check("alpha3: without the key, the Technician", techno.GetCrew() == &technician);
+		Library::Clear();
+		Library::Select(Library::Id::Alpha2);
+		CCINIClass ini;
+		ini.WriteString("General", "FourthCrew", "FCREW");
+		Library::Read_General(&ini);
+		Check("alpha2: FourthCrew not read", techno.GetCrew() == &technician);
+		Library::Clear();
+		InfantryTypeClass::Array.RemoveItem(InfantryTypeClass::Array.FindItemIndex(&fourth));
+	}
 	world.House.SideIndex = -1;
 	Check("crew: side -1", techno.GetCrew() == &technician);
 	// The side the crew is picked by is the house's, the side that makes

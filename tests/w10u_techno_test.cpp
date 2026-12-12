@@ -214,6 +214,9 @@ int main()
 		Check("alpha2 bunker: a PoweredUnit stays out", !techno.CanEnterBunker());
 		Library::Select(Library::Id::Alpha1);
 		Check("alpha1 bunker: a PoweredUnit", techno.CanEnterBunker());
+		// Alpha 3 (RockPatch 1.06) let it in again.
+		Library::Select(Library::Id::Alpha3);
+		Check("alpha3 bunker: a PoweredUnit again", techno.CanEnterBunker());
 		Library::Clear();
 		type.PoweredUnit = false;
 

@@ -20,6 +20,7 @@
 // VERIFIES 0x5082C0
 // VERIFIES 0x50C340
 // VERIFIES 0x4FE3E0
+#include "alpha3_side.h"
 #include "w10a_world.h"
 #include "ini/cciniclass.h"
 #include "library/alpha2.h"
@@ -288,6 +289,28 @@ void TestDefenseLists()
 	Check("side 2: the third list", is(house.AntiInfantryDefenses(none), {a}) && is(house.AntiArmorDefenses(withE), {}));
 	country.Type.SideIndex = 7;
 	Check("side 7: the third list too", is(house.AntiAirDefenses(none), {a}));
+
+	// LIBRARY Alpha3 FourthBaseDefenses (1.06): side 3's own list (names
+	// that make no type passed over), taken the same way; another side, or
+	// no key, as before.
+	std::strcpy(a->ID, "DA");
+	std::strcpy(b->ID, "DB");
+	std::strcpy(c->ID, "DC");
+	std::strcpy(d->ID, "DD");
+	std::strcpy(e->ID, "DE");
+	country.Type.SideIndex = 3;
+	Alpha3Side::Choose(nullptr, nullptr, nullptr, "DA,DD,NOSUCH,DE");
+	Check("alpha3, side 3: its list, last first", is(house.AntiAirDefenses(none), {a})
+		&& is(house.AntiAirDefenses(withE), {d, a}) && is(house.AntiInfantryDefenses(none), {e, a}));
+	Alpha3Side::Choose(nullptr, nullptr, nullptr, "DE,DB,DC");
+	Check("alpha3, side 3: the country, tech level and value kept", is(house.AntiInfantryDefenses(none), {e})
+		&& is(house.AntiAirDefenses(none), {}) && is(house.AntiArmorDefenses(withE), {}));
+	country.Type.SideIndex = 2;
+	Check("alpha3, side 2: the third list", is(house.AntiInfantryDefenses(none), {a}));
+	country.Type.SideIndex = 3;
+	Alpha3Side::Choose(nullptr, nullptr, nullptr, nullptr);
+	Check("alpha3 without the key, side 3: the third list", is(house.AntiInfantryDefenses(none), {a}));
+	Library::Clear();
 	rules.AlliedBaseDefenses.Clear();
 	rules.SovietBaseDefenses.Clear();
 	rules.ThirdBaseDefenses.Clear();

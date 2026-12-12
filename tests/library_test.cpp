@@ -90,6 +90,13 @@ void TestSelection()
 	Check("Alpha1 again: series 1", Library::Alpha_Series() == 1 && !Library::Active(Library::Id::Alpha2));
 	Check("name and find Alpha2", std::strcmp(Library::Name(Library::Id::Alpha2), "Alpha2") == 0
 		&& Library::Find("alpha2") == Library::Id::Alpha2);
+	Library::Select(Library::Id::Alpha3);
+	Check("Alpha3 replaces Alpha1: series 3", Library::Alpha_Series() == 3 && !Library::Active(Library::Id::Alpha1)
+		&& Library::Active(Library::Id::Alpha3));
+	Library::Select(Library::Id::Alpha2);
+	Check("Alpha2 replaces Alpha3: series 2", Library::Alpha_Series() == 2 && !Library::Active(Library::Id::Alpha3));
+	Check("name and find Alpha3", std::strcmp(Library::Name(Library::Id::Alpha3), "Alpha3") == 0
+		&& Library::Find("ALPHA3") == Library::Id::Alpha3);
 	Library::Clear();
 }
 

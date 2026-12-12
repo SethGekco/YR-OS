@@ -60,6 +60,7 @@ for the community libraries where an extension raised a limit
 | Players in a game | 8 (`ScenarioMaxPlayers`, sync log houses, `PlayerFrames[8]`) | `lobby/`, `game/globals.h`, `game/synclog.h` | high: the most asked-for multiplayer limit | format (lobby, network, maps) |
 | Planning paths per house | 12 | `house/houseclass.h` (+0x210) | low | layout |
 | Drop ship loads | 3 loads of 5 types | `house/houseclass.h` (+0x5670), `house/dropshipstruct.h` | low | layout |
+| Sides with their own rules | 3: Allied, Soviet, Third keys only (`*BaseDefenses`, `*BaseDefenseCounts`, `*Crew`, `*SurvivorDivisor`, `*Disguise`, the power plant pick, AI trigger sides 1 to 3); side 3 and later take the Third's list, the Technician, no survivors or defence gaps, the Soviet plant. RockPatch 1.05/1.06 added a fourth side's keys (library Alpha 2 and Alpha 3) | `house/housebaseplan.cpp`, `house/housediplomacy.cpp`, `building/buildingclass.cpp` (GetCrewCount), `techno/technoclass.cpp` (GetCrew), `infantry/infantryclass.cpp`, `aitrigger/aitriggertypeclass.cpp`, `library/alpha3.cpp` | high: new-side mods; a per-side table read from [Sides] would replace the fixed keys | logic, format (rules keys) |
 
 ## Types and objects
 
@@ -109,6 +110,7 @@ text. They are in `ledger/limits.tsv` with the rest.
 
 From their documentation (docs/LIBRARIES.md, re/survey/): RockPatch
 removed the `CellSpread=` cap (1.01), allowed any number of extra
-palettes (1.03), more than 80 playable countries (1.02) and any first
-letter for theater images (1.04b). Add the other families' raised limits
+palettes (1.03), more than 80 playable countries (1.02), any first
+letter for theater images (1.04b), a third high bridge kind and a fourth
+side (1.05), its AI keys and any number of custom mouse pointers (1.06). Add the other families' raised limits
 here as their libraries are built.

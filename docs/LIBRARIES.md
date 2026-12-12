@@ -212,7 +212,8 @@ Greek letter per family in that order, and the series number.
 | Phobos (2021) | Delta | Delta 1 = 0.1.x |
 | Kratos (2022) | Epsilon | Epsilon 1 |
 
-In code: `Library::Id::Alpha1`, sources `src/library/alpha1*.cpp`. The
+In code: `Library::Id::Alpha1` (and on: Alpha2, Alpha3), sources
+`src/library/alpha1*.cpp` (alpha2*, alpha3*). The
 extensions' names stay in this document and the selection table only.
 
 ### The engine side as built
@@ -286,6 +287,30 @@ series it lived in (choosing Alpha2 replaces Alpha1 where it stood).
 | New countries' taunts tauCCXX.wav (1.05) | vanilla change | built 12-12: countries 10 to 15 play `taunts\tauCCXX.wav` (CC the country, XX the taunt); gamemd plays none past 9. Open: the taunt's code holds four bits of the country, so countries past 15 wrap (modelled: as the code reads, 16 is 0) |
 | The paradrop cursor animates (1.05) | vanilla change | built 12-12: cursor 47 (both paradrops) steps its 10 frames every 4, the help's NewPara example; gamemd's entry has no interval |
 | RockPatch's own bugs fixed in the series: green chrono beams (1.05), the tank bunker, the Genetic Mutator crash and sidec03.mix (1.05b), the nuke's Internal Error (1.05c) | none | nothing to do: gamemd never had them |
+
+### Alpha 3 (RockPatch 1.06)
+
+Alpha 3 keeps every change of Alpha 1 and Alpha 2 (the tables above)
+and adds 1.06's, from the 1.06 help (feat.htm gives each change's
+version; 4thside.htm, tags_general.htm, tags_ai.htm, tags_btypes.htm and
+the superweapon pages the keys). `Library::Alpha_Series()` answers 3; the
+two Alpha 2 rules 1.06 undid (the PoweredUnit bunker rule and the one
+working custom action) ask for series 2 only.
+
+| Change | Kind | State |
+|---|---|---|
+| `[General] FourthBaseDefenseCounts`, `FourthCrew`, `FourthSurvivorDivisor`; `[AI] FourthBaseDefenses` (1.06, "a working AI" for a fourth side) | tags | built 12-12 (src/library/alpha3.cpp): gamemd gives the AI's defence list, its per-difficulty defence count, a building's crew and its survivor divisor for sides 0 to 2 only (side 3 takes the third side's list, no defence gaps, the Technician and no survivors). For side 3 the series takes its own list (FourthBaseDefenses, names that make no type passed over, then the country, tech level, value and prerequisite tests as gamemd's), its counts (FourthBaseDefenseCounts; 0 for a difficulty past the list), its crew (FourthCrew; still the Technician for a country without a side and 15 in 100 for anything armed) and survivors. The help: the divisor "is only known to allow one survivor"; modelled: a side 3 building gives one survivor when FourthSurvivorDivisor is above 0 (none at 0), whatever its refund. A key not given keeps gamemd's choice; a later rules file without a key keeps it; kept by name. Open for the black-box check: whether the survivor count follows the refund at all, and whether a captured building's count differs |
+| Walls for a fourth side, `AIBasePlanningSide=3` (1.06) | none | nothing to change: gamemd's wall, gate and building picks (FirstBuildableFromArray, PlanWallAroundBuilding, the naval yard and the sidebar's order) already compare AIBasePlanningSide with the side's index, so 3 matches side 3. Open: what 1.05 lacked here |
+| AI triggers of side 4 (1.05/1.06 tutorial: "Set the trigger's side to 4") | none | nothing to change: gamemd's trigger test passes any side past 3 for every house, so a side 4 trigger fires for the fourth side (and for the others). Open for the black-box check: whether RockPatch limited side 4 to the fourth side |
+| PoweredUnit units enter tank bunkers again (1.06) | vanilla change | built 12-12: Alpha 2's rule asks for series 2 only |
+| More than one custom mouse pointer (1.06) | vanilla change | built 12-12: every [MousePointers] entry is an action (73 on) with its cursor (86 on) in series 3; series 2 keeps the first only |
+| `Type=NewSpyPlane` with `SpyPlane`, `SpyPlanesNum`, `IsAirstrike` (1.06) | tags | planned |
+| `Type=Fire` superweapon: the EMPulseCannon building fires its Primary weapon, no range limit (1.06) | tags | planned |
+| `Type=Animation` superweapon with `Animation=` (1.06) | tags | planned |
+| `DomLight`, `DomCapture` for Dominator clones (1.06) | tags | planned |
+| `HasSpotlight` works again (1.06) | tag, vanilla change | planned |
+| The AI fires custom superweapons; `AITargetingType` 1, 6, 8, 10 (1.06) | tags | planned |
+| RockPatch's own bugs fixed in 1.06: RadBeam and ChronoBeam colours, the Psychic Dominator clone code | none | nothing to do: gamemd never had them |
 
 ## Open decisions (the owner's)
 

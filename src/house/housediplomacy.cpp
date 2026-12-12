@@ -13,6 +13,8 @@
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
 #include "layer/logicclass.h"
+#include "library/alpha3.h"
+#include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -477,6 +479,13 @@ namespace {
 // 1 Soviet, 2 Third); any other side plans no defence gap.
 int BaseDefenseCountOf(RulesClass const * rules, int side, int difficulty)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha3 FourthBaseDefenseCounts (1.06): the fourth side's
+		// (gamemd's: none).
+		if (Library::Alpha3::Fourth_Counts_Answer(side)) {
+			return Library::Alpha3::Fourth_Base_Defense_Count(difficulty);
+		}
+	}
 	switch (side) {
 	case 0:
 		return rules->AlliedBaseDefenseCounts.Items[difficulty]; // +0xD84

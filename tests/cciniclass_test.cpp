@@ -117,7 +117,8 @@ int main()
 	Check("sw action unknown: 0", ini.ReadSWAction("S", "BadAction", 5) == 0);
 
 	// Library Alpha 2 (RockPatch 1.05): [MousePointers] names custom
-	// actions after the 73; only the first is one in this series.
+	// actions after the 73; only the first is one in this series (all of
+	// them in Alpha 3).
 	{
 		CCINIClass pointers;
 		pointers.WriteString("MousePointers", "NewPara", "259,10,4,516,-1");
@@ -139,6 +140,12 @@ int main()
 		Library::Select(Library::Id::Alpha1);
 		Check("alpha1 action: no custom names", pointers.ReadSWAction("C", "Action", 0) == 0
 			&& Library::Alpha2::Custom_Cursor(73) == -1);
+		// Library Alpha 3 (RockPatch 1.06): every entry is an action.
+		Library::Select(Library::Id::Alpha3);
+		Check("alpha3 action: the first and the second", pointers.ReadSWAction("C", "Action", 0) == 73
+			&& pointers.ReadSWAction("C", "Second", 0) == 74);
+		Check("alpha3 action: the second's name and cursor", std::strcmp(Library::Alpha2::Custom_Action_Name(74), "Second") == 0
+			&& Library::Alpha2::Custom_Cursor(74) == 87 && Library::Alpha2::Custom_Cursor(75) == -1);
 		Library::Clear();
 		Check("cleared: no custom names", pointers.ReadSWAction("C", "Action", 0) == 0);
 	}

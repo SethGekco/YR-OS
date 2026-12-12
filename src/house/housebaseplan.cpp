@@ -11,6 +11,7 @@
 #include "core/basicstructures.h"
 #include "housetype/housetypeclass.h"
 #include "library/alpha2.h"
+#include "library/alpha3.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -111,6 +112,22 @@ DynamicVectorClass<BuildingTypeClass *> BaseDefensesOf(HouseClass const & house,
 	unsigned const ownerBit = 1u << (HouseTypeClass::FindIndexOfName(house.Type->ParentCountry) & 31); // +0x98; 0x5117D0
 	RulesClass const & rules = *RulesClass::Instance;
 	int const side = house.Type->SideIndex; // +0xBC
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha3 FourthBaseDefenses (1.06): the fourth side's list
+		// (gamemd's: the third side's), taken the same way.
+		int const count = Library::Alpha3::Fourth_Base_Defenses(side);
+		if (count != -1) {
+			DynamicVectorClass<BuildingTypeClass *> result;
+			for (int i = count - 1; i >= 0; --i) {
+				BuildingTypeClass * const type = Library::Alpha3::Fourth_Base_Defense(i);
+				if (type != nullptr && (type->OwnerFlags & ownerBit) != 0 && type->TechLevel <= house.TechLevel
+					&& type->*value > 0 && house.AllPrerequisitesAvailable(type, owned, owned.Count)) {
+					result.AddItem(type);
+				}
+			}
+			return result;
+		}
+	}
 	DynamicVectorClass<BuildingTypeClass *> const & list = side == 0 ? rules.AlliedBaseDefenses // +0x954
 		: side == 1 ? rules.SovietBaseDefenses                                                    // +0x970
 		: rules.ThirdBaseDefenses;                                                                // +0x98C

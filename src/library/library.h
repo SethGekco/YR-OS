@@ -41,6 +41,7 @@ inline constexpr bool Points = OPENYR_LIBRARIES != 0;
 enum class Id : int {
 	Alpha1, // RockPatch 1.00 to 1.04c (RP-1)
 	Alpha2, // RockPatch 1.05 to 1.05c (RP-2)
+	Alpha3, // RockPatch 1.06 (RP-3)
 	Count
 };
 
@@ -56,7 +57,8 @@ bool Any();
 // it where it stood.
 void Select(Id id);
 
-// The RockPatch series chosen (1 for Alpha1, 2 for Alpha2), 0 for none. A
+// The RockPatch series chosen (1 for Alpha1, 2 for Alpha2, 3 for Alpha3), 0
+// for none. A
 // series has every change of the series before it that it kept; each
 // change asks for the series it lived in.
 int Alpha_Series();

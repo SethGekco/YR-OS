@@ -11,6 +11,7 @@
 // lists are declared since wave 13a: where random places decide, the test
 // checks what holds for any roll (counts, the entries kept in order, no
 // gap among the first four).
+#include "alpha3_side.h"
 #include "w10a_world.h"
 #include "w12a_typerules.h"
 
@@ -219,6 +220,19 @@ void TestBaseNodes()
 	country.SideIndex = 3;
 	house.GenerateBaseNodes();
 	Check("plan, another side: no gap", NodesHave(house, 8, -1, 0));
+	// LIBRARY Alpha3 FourthBaseDefenseCounts (1.06): side 3's gaps by
+	// difficulty; side 2 as before; no key, none.
+	Alpha3Side::Choose(nullptr, nullptr, "0,2,5", nullptr);
+	house.GenerateBaseNodes();
+	Check("plan, alpha3 fourth side: two defence gaps", NodesHave(house, 10, -1, 2));
+	country.SideIndex = 2;
+	house.GenerateBaseNodes();
+	Check("plan, alpha3 third side: three gaps as before", NodesHave(house, 11, -1, 3));
+	country.SideIndex = 3;
+	Alpha3Side::Choose(nullptr, nullptr, nullptr, nullptr);
+	house.GenerateBaseNodes();
+	Check("plan, alpha3 without the key: no gap", NodesHave(house, 8, -1, 0));
+	Library::Clear();
 	world.Rules.AlliedBaseDefenseCounts.Items[1] = 0;
 	world.Rules.SovietBaseDefenseCounts.Items[1] = 0;
 	world.Rules.ThirdBaseDefenseCounts.Items[1] = 0;

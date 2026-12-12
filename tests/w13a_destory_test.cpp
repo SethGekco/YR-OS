@@ -16,6 +16,7 @@
 // soldier is made: that branch is pinned only up to the allocation. The
 // smoke system is made (ParticleSystemClass is concrete since wave 27c2)
 // and deleted again.
+#include "alpha3_side.h"
 #include "w10a_world.h"
 #include "w12a_typerules.h"
 
@@ -351,6 +352,26 @@ void Test_CrewCount()
 	type.Asked = 0;
 	CheckIs("crew: side 3, none", building.BuildingClass::GetCrewCount(), 0);
 	Check("crew: side 3, no refund asked", type.Asked == 0);
+	// LIBRARY Alpha3 FourthSurvivorDivisor (1.06): side 3's building gives
+	// one survivor whatever its refund (the help: the key "is only known to
+	// allow one survivor"), a divisor of 0 none, no key gamemd's none.
+	Alpha3Side::Choose(nullptr, "100", nullptr, nullptr);
+	CheckIs("alpha3: side 3, one survivor", building.BuildingClass::GetCrewCount(), 1);
+	building.HasBeenCaptured = true;
+	CheckIs("alpha3: side 3 captured, one survivor", building.BuildingClass::GetCrewCount(), 1);
+	building.HasBeenCaptured = false;
+	building.NoCrew = true;
+	CheckIs("alpha3: side 3 NoCrew, none", building.BuildingClass::GetCrewCount(), 0);
+	building.NoCrew = false;
+	house.SideIndex = 2;
+	CheckIs("alpha3: side 2 as before, 900 / 300", building.BuildingClass::GetCrewCount(), 3);
+	house.SideIndex = 3;
+	Alpha3Side::Choose(nullptr, "0", nullptr, nullptr);
+	CheckIs("alpha3: side 3 divisor 0, none", building.BuildingClass::GetCrewCount(), 0);
+	Alpha3Side::Choose(nullptr, nullptr, nullptr, nullptr);
+	CheckIs("alpha3: side 3 without the key, none", building.BuildingClass::GetCrewCount(), 0);
+	Library::Clear();
+	type.Asked = 0; // side 2 asked
 	house.SideIndex = 0;
 	rules.AlliedSurvivorDivisor = 0;
 	CheckIs("crew: a 0 divisor, none", building.BuildingClass::GetCrewCount(), 0);

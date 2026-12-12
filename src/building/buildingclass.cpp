@@ -7,6 +7,8 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/alpha3.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
@@ -703,6 +705,15 @@ int BuildingClass::GetCrewCount() const
 {
 	if (NoCrew || !Type->Crewed) { // +0x6E0, +0xCCD
 		return 0;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha3 FourthSurvivorDivisor (1.06): the fourth side's
+		// building gives one survivor (the help: the key "is only known to
+		// allow one survivor"); gamemd none.
+		int const survivors = Library::Alpha3::Fourth_Survivors(Owner->SideIndex);
+		if (survivors != -1) {
+			return survivors;
+		}
 	}
 	int divisor;
 	switch (Owner->SideIndex) { // +0x1E8

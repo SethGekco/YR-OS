@@ -1995,6 +1995,7 @@ bool TechnoClass::EnterIdleMode(bool, bool)
 
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
+#include "library/alpha3.h"
 #include "library/library.h"
 
 namespace {
@@ -2325,6 +2326,13 @@ InfantryTypeClass * TechnoClass::GetCrew() const
 		crew = rules->ThirdCrew;
 	} else {
 		crew = rules->Technician;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha3 FourthCrew (1.06): the fourth side's crew
+		// (gamemd's: the Technician).
+		if (InfantryTypeClass * const fourth = Library::Alpha3::Fourth_Crew(side)) {
+			crew = fourth;
+		}
 	}
 	if (Owner->Type->SideIndex == -1) {
 		// A house whose type names no side: always the Technician, and
