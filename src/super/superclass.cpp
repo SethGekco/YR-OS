@@ -593,6 +593,10 @@ void SuperClass::SetCharged(bool announce)
 			if (Library::Alpha2::Is_Dominator_Clone(Type)) {
 				line = "EVA_PsychicDominatorReady";
 			}
+			// Alpha2 NewNuke (1.05b): the nuclear missile's.
+			if (Library::Alpha2::Is_Nuke_Clone(Type)) {
+				line = "EVA_NuclearMissileReady";
+			}
 			line = Library::Alpha2::Eva_Ready(Type, line);
 		}
 		if (line != nullptr) {
@@ -837,6 +841,10 @@ bool SuperClass::HasChargeProgressed(bool isPlayer)
 			// Alpha2 NewDominator (1.05): the Psychic Dominator's.
 			if (Library::Alpha2::Is_Dominator_Clone(Type)) {
 				line = "EVA_PsychicDominatorReady";
+			}
+			// Alpha2 NewNuke (1.05b): the nuclear missile's.
+			if (Library::Alpha2::Is_Nuke_Clone(Type)) {
+				line = "EVA_NuclearMissileReady";
 			}
 			line = Library::Alpha2::Eva_Ready(Type, line);
 		}
@@ -1394,6 +1402,72 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 			if (isPlayer) {
 				Unready(Library::Alpha2::Eva_Ready(Type, "EVA_PsychicDominatorReady"));
 			}
+			return;
+		}
+		// LIBRARY Alpha2 NewNuke (1.05b): the nuclear missile's launch
+		// (case 0 below) with the clone's own keys; its silo is told the
+		// clone's index (gamemd tells it the kind, none for a clone).
+		if (Library::Alpha2::Is_Nuke_Clone(Type)) {
+			if (!IsReady) {
+				return;
+			}
+			int const self = Type->ArrayIndex;
+			int const sound = Library::Alpha2::Nuke_Activate_Sound(Type, rules->DigSound);
+			if (IsOneTime && IsPresent) {
+				// A one-time clone falls as the original's, its Payload
+				// with its Warhead under its PsiWarning.
+				CoordStruct target{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+				target.Z = map.GetZPos(target);
+				if (OnBridge(map.GetCellAt(cell))) {
+					target.Z += Unsorted::BridgeHeight;
+				}
+				WeaponTypeClass * const weapon = Library::Alpha2::Nuke_Payload(self);
+				CellClass * const targetCell = map.GetTargetCell(Point2D{target.X, target.Y});
+				CoordStruct const from{target.X, target.Y, target.Z + 20000};
+				BulletClass * bullet = nullptr;
+				if (weapon != nullptr && weapon->Projectile != nullptr) {
+					bullet = weapon->Projectile->CreateBullet(targetCell, nullptr, weapon->Damage,
+						Library::Alpha2::Nuke_Warhead(self, weapon->Warhead), weapon->Speed, false);
+				}
+				if (bullet != nullptr) {
+					Library::Alpha2::Tag_Nuke(bullet, self, true);
+					bullet->SetWeaponType(weapon);
+					HouseClass::PsiWarn(Owner, targetCell, bullet, Library::Alpha2::Nuke_Psi_Warning_Name(self, "PSIWARN"));
+					double const angle = 1.5707483884323126;
+					Vector3D<double> const velocity{
+						FPU::Chop_Multiply(FPU::Chop_Multiply(Math::cos(angle), Math::cos(angle)), -100.0),
+						FPU::Chop_Multiply(FPU::Chop_Multiply(Math::cos(angle), Math::sin(angle)), -100.0),
+						FPU::Chop_Multiply(Math::sin(angle), -100.0)};
+					bullet->MoveTo(from, velocity);
+					Announce("EVA_NuclearMissileLaunched");
+					VocClass::PlayAtPos(sound, target, 0);
+				}
+			} else {
+				// The first silo type for the clone; the house's building
+				// of that type fires it.
+				for (int i = 0; i < BuildingTypeClass::Array.Count; ++i) {
+					BuildingTypeClass const * const type = BuildingTypeClass::Array.Items[i];
+					if (!type->NukeSilo || (type->SuperWeapon != self && type->SuperWeapon2 != self)) {
+						continue;
+					}
+					BuildingClass * const silo = Owner->FindBuildingOfType(i, -1);
+					if (silo != nullptr) {
+						CoordStruct target{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+						target.Z = map.GetZPos(target);
+						silo->QueueMission(Mission::Missile, false);
+						silo->NextMission();
+						Owner->NukeTarget = cell;
+						silo->FiringSWType = self;
+						VocClass::PlayAtPos(sound, target, 0);
+						Announce("EVA_NuclearMissileLaunched");
+					}
+					break;
+				}
+			}
+			if (isPlayer) {
+				Unready(Library::Alpha2::Eva_Ready(Type, "EVA_NuclearMissileReady"));
+			}
+			Owner->RecheckTechTree = true;
 			return;
 		}
 	}

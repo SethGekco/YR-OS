@@ -13,6 +13,8 @@
 #include "graphics/matrix3d.h"
 #include "graphics/matrix3dmath.h"
 #include "house/houseclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
 #include "radar/radareventclass.h"
@@ -568,6 +570,37 @@ void BulletClass::Update()
 				}
 			}
 
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha2 NewNuke (1.05b): a clone's payload comes
+				// down as the nuke's (whatever its warhead's name), its
+				// flash only with ScreenFlash, its FirstAnim (NUKEBALL
+				// without one) waited for.
+				int const clone = Library::Alpha2::Nuke_Payload_Of(this);
+				if (clone != -1) {
+					if (GetHeight() < 0) {
+						SetHeight(0);
+					}
+					if (Library::Alpha2::Nuke_Screen_Flash(clone)) {
+						NukeFlash::FadeIn();
+					}
+					CellStruct cell;
+					RadarEventClass::Create(13, *GetMapCoords(&cell));
+					bool cloneWaits = false;
+					if (AnimTypeClass * const first = Library::Alpha2::Nuke_First_Anim(clone)) {
+						CoordStruct const at = Location;
+						NextAnim = GameNew<AnimClass>(first, at, 0, 1, 0x2600u, Game::GetExplosionZAdjust(Location), false);
+						SpawnNextAnim = true;
+						PointerExpiredNotification::NotifyInvalidAnim.Array.AddItem(this);
+						cloneWaits = true;
+					}
+					if (!cloneWaits) {
+						Explode(step.Explode);
+						UnInit();
+					}
+					LastMapCoords = CellOf(step.Coord);
+					return;
+				}
+			}
 			// A NUKE warhead (+0x128; the name at 0x81AF98): on the ground,
 			// the nuke flash fades in, a radar event of kind 13 at its
 			// cell, and the NUKEBALL animation (0x81AF8C) follows; the

@@ -266,6 +266,10 @@ void BuildingClass::Place(bool captured)
 					if (Library::Alpha2::Is_Dominator_Clone(super)) {
 						speech = "EVA_PsychicDominatorDetected";
 					}
+					// Alpha2 NewNuke (1.05b): a nuke clone's, the silo's.
+					if (Library::Alpha2::Is_Nuke_Clone(super)) {
+						speech = "EVA_NuclearSiloDetected";
+					}
 					speech = Library::Alpha2::Eva_Detected(super, speech);
 				}
 			}

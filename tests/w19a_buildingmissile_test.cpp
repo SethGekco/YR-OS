@@ -23,6 +23,9 @@
 // VERIFIES 0x43E940
 // VERIFIES 0x6FDA00
 #include "w12n_common.h"
+#include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
@@ -396,6 +399,63 @@ void TestSiloLaunch()
 		&& Near(shot->LastVelocity.Y, 0.0, 0.05));
 	Check("silo 0: nothing fired, nothing queued", b.Fired.empty() && b.Queued.empty());
 	CheckIs("silo 0: the firing point asked once", b.FlhAsked, 1);
+}
+
+// Library Alpha 2 (RockPatch 1.05b): the silo of a Type=NewNuke clone
+// (its index in FiringSWType) warns with the clone's PsiWarning, launches
+// the clone's Projectile with the clone's weapon and takes off with its
+// TakeOff; the missile is kept with the clone. Without the library, the
+// original's.
+void TestSiloClone()
+{
+	Things & t = *things;
+	BulletTypeClass * const up = new BulletTypeClass("W19AUP"); // kept
+	std::strcpy(t.Super.ID, "W19ANUKE");
+	CCINIClass ini;
+	ini.WriteString("W19ANUKE", "Type", "NewNuke");
+	ini.WriteString("W19ANUKE", "Projectile", "W19AUP");
+	ini.WriteString("W19ANUKE", "TakeOff", "PSIWARN");
+	ini.WriteString("W19ANUKE", "PsiWarning", "PULSBALL");
+	Library::Select(Library::Id::Alpha2);
+	Library::Read_Super_Weapon_Type(&t.Super, &ini);
+
+	Silo & b = Fresh();
+	t.Type.NukeSilo = true;
+	b.IsReadyToCommence = true;
+	Shot * const shot = Load();
+	int const before = AnimClass::Array.Count;
+	CheckIs("alpha2 clone silo: answer 1", b.Mission_Missile(), 1);
+	CheckIs("alpha2 clone silo: launched (status 3)", b.MissionStatus, 3);
+	CheckIs("alpha2 clone silo: two animations", AnimClass::Array.Count - before, 2);
+	if (AnimClass::Array.Count - before == 2) {
+		AnimClass * const warn = AnimClass::Array.Items[before];
+		AnimClass * const lift = AnimClass::Array.Items[before + 1];
+		Check("alpha2 clone silo: its PsiWarning, invisible, on the missile", warn->Type == t.PulseBall
+			&& warn->Invisible && warn->AttachedBullet == shot);
+		Check("alpha2 clone silo: its TakeOff, ZAdjust -100", lift->Type == t.PsiWarn && lift->ZAdjust == -100);
+	}
+	CheckIs("alpha2 clone silo: one projectile", shotsMade, 1);
+	Check("alpha2 clone silo: its Projectile, the weapon's damage and warhead", shot->Type == up
+		&& shot->WeaponType == &t.Nuke && shot->WH == &t.Blast && shot->Health == 1000 && shot->Speed == 255
+		&& shot->Owner == &b && shot->Target == CellAt(8, 6));
+	Check("alpha2 clone silo: launched once, taken off the map", shot->Launches == 1 && shot->Limbos == 1
+		&& Same(shot->LastFrom, b.Flh));
+	Check("alpha2 clone silo: kept with the clone, going up", Library::Alpha2::Nuke_Up_Of(shot) == 0
+		&& Library::Alpha2::Nuke_Payload_Of(shot) == -1);
+
+	// Without the library: the weapon's projectile, PSIWARN, the rules'
+	// take-off.
+	Library::Clear();
+	Fresh();
+	t.Type.NukeSilo = true;
+	b.IsReadyToCommence = true;
+	Shot * const plain = Load();
+	int const first = AnimClass::Array.Count;
+	b.Mission_Missile();
+	Check("clone silo without the library: the original's", plain->Type == &t.Shell
+		&& AnimClass::Array.Count - first == 2 && AnimClass::Array.Items[first]->Type == t.PsiWarn
+		&& AnimClass::Array.Items[first + 1]->Type == t.TakeOff);
+	t.Super.ID[0] = '\0';
 }
 
 void TestSiloOpen()
@@ -968,6 +1028,7 @@ int main()
 	things->Building = new Silo; // never deleted
 
 	TestSiloLaunch();
+	TestSiloClone();
 	TestSiloOpen();
 	TestSiloNoProjectile();
 	TestSiloRefused();

@@ -23,6 +23,8 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
 #include "radsite/radsiteclass.h"
@@ -438,6 +440,37 @@ void BulletClass::ApplyRadiationToCell(CellStruct cell, int radius, int amount)
 // gamemd 0x46B310 BulletClass::NukeMaker()
 void BulletClass::NukeMaker()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 NewNuke (1.05b): a clone's missile turns over into
+		// its Payload (NukePayload without one) with its Warhead (the
+		// payload's without one), kept with the clone; the height is this
+		// bullet's own projectile's (the clone's Projectile; modelled).
+		int const clone = Library::Alpha2::Nuke_Up_Of(this);
+		if (clone != -1) {
+			AbstractClass * const target = Target;
+			CoordStruct at;
+			CellStruct const cell = CellOf(*target->GetCoords(&at));
+			CellClass * const where = MapClass::Instance.GetCellAt(cell);
+			WeaponTypeClass * const weapon = Library::Alpha2::Nuke_Payload(clone);
+			if (weapon == nullptr || weapon->Projectile == nullptr) {
+				return;
+			}
+			BulletClass * const bullet = weapon->Projectile->CreateBullet(target, Owner, weapon->Damage,
+				Library::Alpha2::Nuke_Warhead(clone, weapon->Warhead), weapon->Speed, true);
+			if (bullet == nullptr) {
+				return;
+			}
+			Library::Alpha2::Tag_Nuke(bullet, clone, true);
+			bullet->Limbo();
+			bullet->WeaponType = weapon;
+			CoordStruct start;
+			where->GetCoords(&start);
+			start.Z += Type->DetonationAltitude;
+			Vector3D<double> const velocity = VelocityAt(NukePitch, NukePitch, -1.0);
+			bullet->MoveTo(start, velocity);
+			return;
+		}
+	}
 	AbstractClass * const target = Target; // +0x10C
 	CoordStruct at;
 	CellStruct const cell = CellOf(*target->GetCoords(&at)); // slot 18

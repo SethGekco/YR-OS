@@ -13,6 +13,8 @@
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
@@ -182,6 +184,13 @@ int BuildingClass::Mission_Missile()
 			} else {
 				type = AnimTypeClass::ArrayItems[index]; // 0x8B4154
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha2 NewNuke (1.05b): a clone's PsiWarning (the
+				// silo holds the clone's index).
+				if (AnimTypeClass * const warning = Library::Alpha2::Nuke_Psi_Warning(FiringSWType)) {
+					type = warning;
+				}
+			}
 			CoordStruct coordsBuffer;
 			CoordStruct const at = *cell->GetCoords(&coordsBuffer); // slot 18
 			AnimClass * const anim = GameNew<AnimClass>(type, at, 0, 1, 0x600u, 0, false); // operator new(0x1C8), 0x421EA0
@@ -208,6 +217,54 @@ int BuildingClass::Mission_Missile()
 			}
 			[[fallthrough]];
 		case 2: {
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha2 NewNuke (1.05b): a clone's missile, its
+				// Projectile in place of its weapon's and its TakeOff in
+				// place of the rules', kept with the clone.
+				if (Library::Alpha2::Is_Nuke_Clone_At(FiringSWType)) {
+					CellClass * const target = MapClass::Instance.GetCellAt(Owner->NukeTarget);
+					WeaponTypeClass * const weapon = SuperWeaponTypeClass::ArrayItems[FiringSWType]->WeaponType;
+					BulletTypeClass * const projectile =
+						weapon != nullptr ? Library::Alpha2::Nuke_Projectile(FiringSWType, weapon->Projectile) : nullptr;
+					BulletClass * const bullet = projectile != nullptr
+						? projectile->CreateBullet(target, this, weapon->Damage, weapon->Warhead, 0xFF, true)
+						: nullptr;
+					if (bullet == nullptr) {
+						return 1;
+					}
+					Library::Alpha2::Tag_Nuke(bullet, FiringSWType, false);
+					bullet->SetWeaponType(weapon);
+					if (PsiWarnAnim != nullptr) {
+						PsiWarnAnim->SetAttachedBullet(bullet);
+						PsiWarnAnim = nullptr;
+					}
+					bullet->Limbo();
+					CoordStruct flhBuffer;
+					CoordStruct const flh = *GetFLH(&flhBuffer, 0, CoordStruct{0, 0, 0});
+					double const angle = 0x1.921c90fe8fbdap+0;
+					double const sine = Math::sin(angle);
+					Vector3D<double> velocity{0.0, 0.0, 0.0};
+					velocity.Y = FPU::Chop_Multiply(FPU::Chop_Multiply(Math::cos(angle), sine), 10.0);
+					double const cosine = Math::cos(angle);
+					velocity.X = FPU::Chop_Multiply(FPU::Chop_Multiply(Math::cos(angle), cosine), 10.0);
+					velocity.Z = FPU::Chop_Multiply(Math::sin(angle), 10.0);
+					if (!bullet->MoveTo(flh, velocity)) {
+						delete bullet;
+						MissionStatus = 3;
+						return 1;
+					}
+					AnimTypeClass * const takeOffType =
+						Library::Alpha2::Nuke_Take_Off(FiringSWType, RulesClass::Instance->NukeTakeOff);
+					if (takeOffType != nullptr) {
+						AnimClass * const takeOff = GameNew<AnimClass>(takeOffType, flh, 0, 1, 0x600u, 0, false);
+						if (takeOff != nullptr) {
+							takeOff->ZAdjust = -100;
+						}
+					}
+					MissionStatus = 3;
+					return 1;
+				}
+			}
 			CoordStruct ours;
 			GetCoords(&ours); // slot 18, its answer unused
 			CellClass * const target = MapClass::Instance.GetCellAt(Owner->NukeTarget);

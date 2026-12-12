@@ -3,6 +3,8 @@
 #include "bullet/bulletmath.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
@@ -117,6 +119,10 @@ BulletClass::BulletClass()
 // gamemd 0x46B5C0 BulletClass::~BulletClass() (deleting)
 BulletClass::~BulletClass()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 NewNuke (1.05b): a clone's missile is forgotten.
+		Library::Alpha2::Untag_Nuke(this);
+	}
 	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
 	BulletClass * const self = this;
 	if (SpawnNextAnim) { // +0x158

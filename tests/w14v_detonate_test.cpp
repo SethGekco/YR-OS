@@ -30,6 +30,9 @@
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "platform/com.h"
 #include "radsite/radsiteclass.h"
@@ -37,6 +40,7 @@
 #include "runtime/pending.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
+#include "super/superweapontypeclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -486,6 +490,64 @@ void TestNukeMaker()
 			&& nuke.Flight.Z < -0.999);
 	}
 	DropShots();
+
+	// Library Alpha 2 (RockPatch 1.05b): a nuke clone's missile turns over
+	// into the clone's Payload with the clone's Warhead, kept with the
+	// clone; the height is the missile's own projectile's.
+	{
+		SuperWeaponTypeClass clone;
+		std::strcpy(clone.ID, "W14VNUKE");
+		SuperWeaponTypeClass ** const savedSupers = SuperWeaponTypeClass::ArrayItems;
+		int const savedSuperCount = SuperWeaponTypeClass::ArrayCount;
+		SuperWeaponTypeClass * supers[1] = {&clone};
+		WeaponTypeClass & own = *new WeaponTypeClass("W14VPAY");
+		BulletTypeClass & ownShell = *new BulletTypeClass;
+		own.Projectile = &ownShell;
+		own.Damage = 500;
+		own.Warhead = &blast;
+		own.Speed = 20;
+		WarheadTypeClass * const ownHead = WarheadTypeClass::FindOrAllocate("W14VWH");
+		SuperWeaponTypeClass::ArrayItems = supers;
+		SuperWeaponTypeClass::ArrayCount = 1;
+		CCINIClass ini;
+		ini.WriteString("W14VNUKE", "Type", "NewNuke");
+		ini.WriteString("W14VNUKE", "Payload", "W14VPAY");
+		ini.WriteString("W14VNUKE", "Warhead", "W14VWH");
+		Library::Select(Library::Id::Alpha2);
+		Library::Read_Super_Weapon_Type(&clone, &ini);
+		Library::Alpha2::Tag_Nuke(&bullet, 0, false);
+		int const altitude = shell->DetonationAltitude;
+		shell->DetonationAltitude = 300;
+		bullet.Detonate(bullet.Location);
+		CheckIs("alpha2 nuke clone: one bullet", static_cast<long long>(shots.size()), 1);
+		if (shots.size() == 1) {
+			Shot const & payload = *shots[0];
+			Check("alpha2 nuke clone: its Payload with its Warhead", payload.Type == &ownShell && payload.Health == 500
+				&& payload.WH == ownHead && payload.Speed == 20 && payload.WeaponType == &own && payload.Owner == &silo);
+			Check("alpha2 nuke clone: over the target's cell at the missile's own altitude", payload.Moves == 1
+				&& SameCoord(payload.From, CoordStruct{9 * 256 + 128, 4 * 256 + 128, 300}));
+			Check("alpha2 nuke clone: the payload kept with the clone", Library::Alpha2::Nuke_Payload_Of(&payload) == 0
+				&& Library::Alpha2::Nuke_Up_Of(&payload) == -1);
+		}
+		DropShots();
+		// No Payload: NukePayload, with the clone's Warhead.
+		Library::Clear();
+		Library::Select(Library::Id::Alpha2);
+		CCINIClass bare;
+		bare.WriteString("W14VNUKE", "Type", "NewNuke");
+		bare.WriteString("W14VNUKE", "Warhead", "W14VWH");
+		Library::Read_Super_Weapon_Type(&clone, &bare);
+		Library::Alpha2::Tag_Nuke(&bullet, 0, false);
+		bullet.Detonate(bullet.Location);
+		Check("alpha2 nuke clone, no Payload: NukePayload with its Warhead", shots.size() == 1
+			&& shots[0]->WeaponType == &payload && shots[0]->Health == 1000 && shots[0]->WH == ownHead);
+		DropShots();
+		Library::Clear();
+		Library::Alpha2::Untag_Nuke(&bullet);
+		shell->DetonationAltitude = altitude;
+		SuperWeaponTypeClass::ArrayItems = savedSupers;
+		SuperWeaponTypeClass::ArrayCount = savedSuperCount;
+	}
 	Platform_ClearComClasses();
 }
 

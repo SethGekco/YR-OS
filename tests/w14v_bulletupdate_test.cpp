@@ -31,12 +31,16 @@
 #include "bullet/bulletmath.h"
 #include "bullettype/bullettypeclass.h"
 #include "game/initialvalues.h"
+#include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "object/pointerexpirednotification.h"
 #include "radar/radareventclass.h"
 #include "radsite/radsiteclass.h"
 #include "runtime/homingstep.h"
 #include "super/nukeflash.h"
+#include "super/superweapontypeclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -988,6 +992,71 @@ void TestNuke()
 		Check("nuke, no NUKEBALL: the flash", NukeFlash::Status == 1);
 		Check("nuke, no NUKEBALL: goes off at once", OnlyBlast(5, 5) && bullet.UnInits == 1 && !bullet.SpawnNextAnim
 			&& bullet.NextAnim == nullptr && AnimClass::Array.Count == anims);
+	}
+	{
+		// Library Alpha 2 (RockPatch 1.05b): a nuke clone's payload comes
+		// down as the nuke's whatever its warhead's name: no flash with
+		// ScreenFlash=no, its FirstAnim waited for.
+		AnimTypeClass::ArrayItems = savedItems;
+		AnimTypeClass::ArrayCount = savedCount;
+		AnimTypeClass * const ball = new AnimTypeClass; // kept
+		ball->End = 10;
+		ball->Rate = 1;
+		std::strcpy(ball->ID, "W14VBALL");
+		static AnimTypeClass * cloneItems[2];
+		cloneItems[0] = nukeball;
+		cloneItems[1] = ball;
+		SuperWeaponTypeClass clone;
+		std::strcpy(clone.ID, "W14VNUKE");
+		SuperWeaponTypeClass * supers[1] = {&clone};
+		SuperWeaponTypeClass ** const savedSupers = SuperWeaponTypeClass::ArrayItems;
+		int const savedSuperCount = SuperWeaponTypeClass::ArrayCount;
+		Scene scene;
+		AnimTypeClass::ArrayItems = cloneItems;
+		AnimTypeClass::ArrayCount = 2;
+		SuperWeaponTypeClass::ArrayItems = supers;
+		SuperWeaponTypeClass::ArrayCount = 1;
+		CCINIClass ini;
+		ini.WriteString("W14VNUKE", "Type", "NewNuke");
+		ini.WriteString("W14VNUKE", "FirstAnim", "W14VBALL");
+		ini.WriteString("W14VNUKE", "ScreenFlash", "no");
+		Library::Select(Library::Id::Alpha2);
+		Library::Read_Super_Weapon_Type(&clone, &ini);
+		NukeFlash::Status = 0;
+		int const events = RadarEventClass::Array.Count;
+		int const anims = AnimClass::Array.Count;
+		BulletTypeClass & type = NewType();
+		type.Dropping = true;
+		Round bullet;
+		Ready(bullet, type, Centre(5, 5, 500), Vector3D<double>{16.0, 0.0, 0.0});
+		bullet.WH = disarm;
+		Library::Alpha2::Tag_Nuke(&bullet, 0, true);
+		bullet.Update();
+		Check("alpha2 nuke clone: no flash (ScreenFlash=no)", NukeFlash::Status == 0);
+		Check("alpha2 nuke clone: a radar event of kind 13 at its cell", RadarEventClass::Array.Count == events + 1
+			&& RadarEventClass::Array.Items[events]->Type == 13
+			&& Cell(RadarEventClass::Array.Items[events]->MapCoords, 5, 5));
+		Check("alpha2 nuke clone: its FirstAnim, waited for", AnimClass::Array.Count == anims + 1
+			&& AnimClass::Array.Items[anims]->Type == ball && bullet.NextAnim == AnimClass::Array.Items[anims]
+			&& bullet.SpawnNextAnim && NoBlast() && bullet.UnInits == 0);
+		DropAnims(anims, DestroyedObjects.Count);
+		bullet.Update();
+		Check("alpha2 nuke clone, after the animation: goes off", OnlyBlast(5, 5) && bullet.UnInits == 1);
+
+		// Without the library the same projectile goes off at once (its
+		// warhead is not NUKE).
+		Library::Clear();
+		Round other;
+		Ready(other, type, Centre(5, 5, 500), Vector3D<double>{16.0, 0.0, 0.0});
+		other.WH = disarm;
+		Library::Alpha2::Tag_Nuke(&other, 0, true);
+		int const later = AnimClass::Array.Count;
+		other.Update();
+		Check("nuke clone payload without the library: goes off at once", other.UnInits == 1
+			&& AnimClass::Array.Count == later && NukeFlash::Status == 0);
+		Library::Alpha2::Untag_Nuke(&other);
+		SuperWeaponTypeClass::ArrayItems = savedSupers;
+		SuperWeaponTypeClass::ArrayCount = savedSuperCount;
 	}
 	AnimTypeClass::ArrayItems = savedItems;
 	AnimTypeClass::ArrayCount = savedCount;

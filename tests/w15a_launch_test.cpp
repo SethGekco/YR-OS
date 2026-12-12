@@ -236,6 +236,45 @@ void TestNuke(World & world)
 			&& house.RecheckTechTree);
 	}
 
+	// Library Alpha 2 (RockPatch 1.05b): a Type=NewNuke clone (the
+	// executable's kind none, -1) launches from its own silo as the
+	// missile does, the silo told the clone's index (the executable tells
+	// it the kind); not ready, nothing.
+	{
+		house.Buildings.AddItem(&second);
+		house.OwnedBuildingTypes.Increment(2);
+		second.FiringSWType = -1;
+		second.CurrentMission = Mission::Guard;
+		Weapon weapon(house, -1);
+		weapon.Type.ArrayIndex = 3;
+		std::strcpy(weapon.Type.ID, "W15ANUKE");
+		CCINIClass ini;
+		ini.WriteString("W15ANUKE", "Type", "NewNuke");
+		Library::Select(Library::Id::Alpha2);
+		Library::Read_Super_Weapon_Type(&weapon.Type, &ini);
+		Check("alpha2 nuke clone made", Library::Alpha2::Is_Nuke_Clone(&weapon.Type) && weapon.Type.Type == -1);
+		house.NukeTarget = CellStruct{-9, -9};
+		house.RecheckTechTree = false;
+		Unsorted::CurrentSWType = 99;
+		weapon.Super.Launch(CellStruct{7, 5}, true);
+		Check("alpha2 nuke clone: its silo fires, told the clone's index", Is(house.NukeTarget, 7, 5)
+			&& second.FiringSWType == 3 && second.CurrentMission == Mission::Missile);
+		Check("alpha2 nuke clone: the tech tree rechecked, the player's line silenced", house.RecheckTechTree
+			&& Unsorted::CurrentSWType == -1);
+		second.FiringSWType = -1;
+		second.CurrentMission = Mission::Guard;
+		house.NukeTarget = CellStruct{-9, -9};
+		weapon.Super.IsReady = false;
+		weapon.Super.Launch(CellStruct{7, 5}, false);
+		Check("alpha2 nuke clone: not ready: nothing", Is(house.NukeTarget, -9, -9) && second.FiringSWType == -1);
+		weapon.Super.IsReady = true;
+		Library::Clear();
+		weapon.Super.Launch(CellStruct{7, 5}, false);
+		Check("nuke clone without the library: nothing", Is(house.NukeTarget, -9, -9) && second.FiringSWType == -1);
+		house.Buildings.RemoveItem(house.Buildings.FindItemIndex(&second));
+		house.OwnedBuildingTypes.Decrement(2);
+	}
+
 	house.Buildings.RemoveItem(house.Buildings.FindItemIndex(&first));
 	house.OwnedBuildingTypes.Decrement(3);
 	Retire(first);

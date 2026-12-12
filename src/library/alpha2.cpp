@@ -4,6 +4,7 @@
 #include "animtype/animtypeclass.h"
 #include "audio/vocclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "bullettype/bullettypeclass.h"
 #include "convert/colorscheme.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
@@ -18,6 +19,7 @@
 #include "super/psydom.h"
 #include "super/superweapontypeclass.h"
 #include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
@@ -124,7 +126,7 @@ SuperKeys * Super_Keys_Of(SuperWeaponTypeClass const * type)
 // Whether a superweapon is a clone of the series' kinds.
 bool Is_Clone(SuperWeaponTypeClass const * type)
 {
-	return Alpha1::Para_Drop_Clone(type) != nullptr || Is_Dominator_Clone(type);
+	return Alpha1::Para_Drop_Clone(type) != nullptr || Is_Dominator_Clone(type) || Is_Nuke_Clone(type);
 }
 
 // A key's value and whether it was given.
@@ -243,6 +245,141 @@ void Read_Dominator(SuperWeaponTypeClass const * type, INIClass * ini)
 	number("DomGround", clone.Ground);
 	number("DomLevel", clone.Level);
 	number("DomAmbientChangeRate", clone.ChangeRate);
+}
+
+// A nuclear missile clone's keys (Type=NewNuke).
+struct NukeClone
+{
+	char ID[0x18 + 1];
+	Given<int> ActivateSound;
+	Given<AnimTypeClass *> TakeOff;
+	Given<BulletTypeClass *> Projectile;
+	Given<WarheadTypeClass *> Warhead;
+	Given<AnimTypeClass *> FirstAnim;
+	Given<WeaponTypeClass *> Payload;
+	Given<AnimTypeClass *> PsiWarning;
+	Given<bool> ScreenFlash;
+};
+DynamicVectorClass<NukeClone *> Nukes;
+
+int Nuke_Index(char const * id)
+{
+	for (int index = 0; index < Nukes.Count; ++index) {
+		if (std::strcmp(Nukes.Items[index]->ID, id) == 0) {
+			return index;
+		}
+	}
+	return -1;
+}
+
+NukeClone const * Nuke_Of(SuperWeaponTypeClass const * type)
+{
+	if (type == nullptr || !In_Series()) {
+		return nullptr;
+	}
+	int const index = Nuke_Index(type->ID);
+	return index != -1 ? Nukes.Items[index] : nullptr;
+}
+
+NukeClone const * Nuke_At(int super)
+{
+	if (super < 0 || super >= SuperWeaponTypeClass::ArrayCount) {
+		return nullptr;
+	}
+	return Nuke_Of(SuperWeaponTypeClass::ArrayItems[super]);
+}
+
+// Type=NewNuke makes the type a clone, another Type= undoes it; then the
+// clone's keys.
+void Read_Nuke(SuperWeaponTypeClass const * type, INIClass * ini)
+{
+	char const * const section = type->ID;
+	char value[0x80];
+	int index = Nuke_Index(section);
+	if (ini->ReadString(section, "Type", "", value, sizeof(value)) != 0) {
+		bool const clone = Platform_Stricmp(value, "NewNuke") == 0;
+		if (clone && index == -1) {
+			NukeClone * const made = new NukeClone{};
+			std::strncpy(made->ID, section, sizeof(made->ID) - 1);
+			Nukes.AddItem(made);
+			index = Nukes.Count - 1;
+		} else if (!clone && index != -1) {
+			delete Nukes.Items[index];
+			Nukes.RemoveItem(index);
+			index = -1;
+		}
+	}
+	if (index == -1) {
+		return;
+	}
+	NukeClone & clone = *Nukes.Items[index];
+	auto const given = [&](char const * key) {
+		return ini->ReadString(section, key, "", value, sizeof(value)) != 0;
+	};
+	auto const anim = [&](char const * key, Given<AnimTypeClass *> & field) {
+		if (given(key)) {
+			field.Value = AnimTypeClass::FindOrAllocate(value);
+			field.Set = true;
+		}
+	};
+	// As the rules' sounds: a name that is no sound keeps the value.
+	if (given("ActivateSound")) {
+		int const sound = VocClass::FindIndex(value);
+		if (sound != -1) {
+			clone.ActivateSound.Value = sound;
+			clone.ActivateSound.Set = true;
+		}
+	}
+	anim("TakeOff", clone.TakeOff);
+	if (given("Projectile")) {
+		clone.Projectile.Value = BulletTypeClass::FindOrAllocate(value);
+		clone.Projectile.Set = true;
+	}
+	if (given("Warhead")) {
+		clone.Warhead.Value = WarheadTypeClass::FindOrAllocate(value);
+		clone.Warhead.Set = true;
+	}
+	anim("FirstAnim", clone.FirstAnim);
+	if (given("Payload")) {
+		clone.Payload.Value = WeaponTypeClass::FindOrAllocate(value);
+		clone.Payload.Set = true;
+	}
+	anim("PsiWarning", clone.PsiWarning);
+	if (given("ScreenFlash")) {
+		clone.ScreenFlash.Value = ini->ReadBool(section, "ScreenFlash", true);
+		clone.ScreenFlash.Set = true;
+	}
+}
+
+// A clone's missile in flight.
+struct NukeTag
+{
+	BulletClass const * Bullet;
+	int Super;
+	bool Payload;
+};
+DynamicVectorClass<NukeTag *> Tags;
+
+int Tag_Index(BulletClass const * bullet)
+{
+	for (int index = 0; index < Tags.Count; ++index) {
+		if (Tags.Items[index]->Bullet == bullet) {
+			return index;
+		}
+	}
+	return -1;
+}
+
+int Tagged(BulletClass const * bullet, bool payload)
+{
+	if (!In_Series()) {
+		return -1;
+	}
+	int const index = Tag_Index(bullet);
+	if (index == -1 || Tags.Items[index]->Payload != payload) {
+		return -1;
+	}
+	return Tags.Items[index]->Super;
 }
 
 // The values of a Psychic Dominator's run, a clone's resolved at its
@@ -519,6 +656,111 @@ int Dominator_Activate_Sound(SuperWeaponTypeClass const * type, int sound)
 	return clone != nullptr ? clone->ActivateSound.Or(sound) : sound;
 }
 
+bool Is_Nuke_Clone(SuperWeaponTypeClass const * type)
+{
+	return Nuke_Of(type) != nullptr;
+}
+
+bool Is_Nuke_Clone_At(int super)
+{
+	return Nuke_At(super) != nullptr;
+}
+
+int Nuke_Activate_Sound(SuperWeaponTypeClass const * type, int sound)
+{
+	NukeClone const * const clone = Nuke_Of(type);
+	return clone != nullptr ? clone->ActivateSound.Or(sound) : sound;
+}
+
+AnimTypeClass * Nuke_Psi_Warning(int super)
+{
+	NukeClone const * const clone = Nuke_At(super);
+	return clone != nullptr ? clone->PsiWarning.Or(nullptr) : nullptr;
+}
+
+char const * Nuke_Psi_Warning_Name(int super, char const * name)
+{
+	AnimTypeClass const * const warning = Nuke_Psi_Warning(super);
+	return warning != nullptr ? warning->ID : name;
+}
+
+AnimTypeClass * Nuke_Take_Off(int super, AnimTypeClass * anim)
+{
+	NukeClone const * const clone = Nuke_At(super);
+	return clone != nullptr ? clone->TakeOff.Or(anim) : anim;
+}
+
+BulletTypeClass * Nuke_Projectile(int super, BulletTypeClass * projectile)
+{
+	NukeClone const * const clone = Nuke_At(super);
+	return clone != nullptr ? clone->Projectile.Or(projectile) : projectile;
+}
+
+WeaponTypeClass * Nuke_Payload(int super)
+{
+	NukeClone const * const clone = Nuke_At(super);
+	if (clone != nullptr && clone->Payload.Set) {
+		return clone->Payload.Value;
+	}
+	int const index = WeaponTypeClass::FindIndex("NukePayload");
+	return index >= 0 ? WeaponTypeClass::Array.Items[index] : nullptr;
+}
+
+WarheadTypeClass * Nuke_Warhead(int super, WarheadTypeClass * warhead)
+{
+	NukeClone const * const clone = Nuke_At(super);
+	return clone != nullptr ? clone->Warhead.Or(warhead) : warhead;
+}
+
+AnimTypeClass * Nuke_First_Anim(int super)
+{
+	NukeClone const * const clone = Nuke_At(super);
+	if (clone != nullptr && clone->FirstAnim.Set) {
+		return clone->FirstAnim.Value;
+	}
+	int const index = AnimTypeClass::FindIndex("NUKEBALL");
+	return index != -1 ? AnimTypeClass::ArrayItems[index] : nullptr;
+}
+
+bool Nuke_Screen_Flash(int super)
+{
+	NukeClone const * const clone = Nuke_At(super);
+	return clone != nullptr ? clone->ScreenFlash.Or(true) : true;
+}
+
+void Tag_Nuke(BulletClass const * bullet, int super, bool payload)
+{
+	if (bullet == nullptr) {
+		return;
+	}
+	int const index = Tag_Index(bullet);
+	if (index != -1) {
+		Tags.Items[index]->Super = super;
+		Tags.Items[index]->Payload = payload;
+		return;
+	}
+	Tags.AddItem(new NukeTag{bullet, super, payload});
+}
+
+int Nuke_Up_Of(BulletClass const * bullet)
+{
+	return Tagged(bullet, false);
+}
+
+int Nuke_Payload_Of(BulletClass const * bullet)
+{
+	return Tagged(bullet, true);
+}
+
+void Untag_Nuke(BulletClass const * bullet)
+{
+	int const index = Tag_Index(bullet);
+	if (index != -1) {
+		delete Tags.Items[index];
+		Tags.RemoveItem(index);
+	}
+}
+
 LightingStruct const * Dominator_Lighting()
 {
 	return Running.Active && In_Series() ? &Running.Lighting : nullptr;
@@ -537,6 +779,7 @@ int Dominator_Change_Rate(int rate)
 void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini)
 {
 	Read_Dominator(type, ini);
+	Read_Nuke(type, ini);
 	SuperKeys * found = Super_Keys_Of(type);
 	char ready[0x40];
 	char activated[0x40];
@@ -647,6 +890,14 @@ void Reset()
 		delete Dominators.Items[index];
 	}
 	Dominators.Clear();
+	for (int index = 0; index < Nukes.Count; ++index) {
+		delete Nukes.Items[index];
+	}
+	Nukes.Clear();
+	for (int index = 0; index < Tags.Count; ++index) {
+		delete Tags.Items[index];
+	}
+	Tags.Clear();
 }
 
 } // namespace Alpha2

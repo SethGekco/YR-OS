@@ -5,12 +5,17 @@
 // (src/library/alpha1.h, which it kept). Written from RockPatch's own help
 // pages (the 1.06 help, the earliest; the 1.05 changes as it gives them).
 
+class AnimTypeClass;
 class BuildingTypeClass;
+class BulletClass;
+class BulletTypeClass;
 class CCINIClass;
 class ColorScheme;
 class INIClass;
 class ObjectTypeClass;
 class SuperWeaponTypeClass;
+class WarheadTypeClass;
+class WeaponTypeClass;
 struct LightingStruct;
 
 namespace Library {
@@ -70,6 +75,42 @@ void Start_Dominator(SuperWeaponTypeClass const * type);
 void Swap_Dominator_Rules(bool in);
 // A clone's DomActivateSound=, else `sound`.
 int Dominator_Activate_Sound(SuperWeaponTypeClass const * type, int sound);
+
+// Nuclear missile clones (1.05b): Type=NewNuke makes a superweapon type a
+// clone of the nuclear missile, fired from a silo of its own (NukeSilo=yes
+// with the clone as its SuperWeapon=) with the clone's keys in place of
+// the original's: ActivateSound= (gamemd's sound, the rules' DigSound),
+// TakeOff= (the rules' NukeTakeOff), Projectile= (the weapon's),
+// PsiWarning= (PSIWARN), Payload= (NukePayload), Warhead= (the payload's),
+// FirstAnim= (NUKEBALL) and ScreenFlash= (yes). A key missing takes the
+// original's (modelled). Its lines are the nuclear missile's unless
+// EvaReady= or EvaDetected= say others. Its kind is none (-1); its silo is
+// told its index (gamemd tells the silo the kind, which the silo then
+// reads as an index: the original's 0). Without the series none of these
+// answers anything but the original's.
+bool Is_Nuke_Clone(SuperWeaponTypeClass const * type);
+// By a superweapon type's index (a silo's FiringSWType):
+bool Is_Nuke_Clone_At(int super);
+int Nuke_Activate_Sound(SuperWeaponTypeClass const * type, int sound);
+// The clone's PsiWarning, null when `super` is no clone or names none.
+AnimTypeClass * Nuke_Psi_Warning(int super);
+// The PsiWarning's name, else `name`.
+char const * Nuke_Psi_Warning_Name(int super, char const * name);
+AnimTypeClass * Nuke_Take_Off(int super, AnimTypeClass * anim);
+BulletTypeClass * Nuke_Projectile(int super, BulletTypeClass * projectile);
+// The clone's Payload, else the weapon named NukePayload (null: none).
+WeaponTypeClass * Nuke_Payload(int super);
+WarheadTypeClass * Nuke_Warhead(int super, WarheadTypeClass * warhead);
+// The clone's FirstAnim, else the animation named NUKEBALL (null: none).
+AnimTypeClass * Nuke_First_Anim(int super);
+bool Nuke_Screen_Flash(int super);
+// A clone's missiles in flight, the one going up and the payload coming
+// down, are kept with the clone's index until the bullet is gone (-1:
+// none). Not saved with a game (open).
+void Tag_Nuke(BulletClass const * bullet, int super, bool payload);
+int Nuke_Up_Of(BulletClass const * bullet);
+int Nuke_Payload_Of(BulletClass const * bullet);
+void Untag_Nuke(BulletClass const * bullet);
 // The lighting of a clone's run in force, null while none is.
 LightingStruct const * Dominator_Lighting();
 // A clone's run's ambient and ambient change rate, else the values given.
