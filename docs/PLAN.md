@@ -5565,7 +5565,7 @@ opaque `enum type;`), so overloads that differ in one stay apart
 (fbc2520). Left of the 67 failing sources: EventClass (38 files: its data
 union holds structs with a CellStruct, which has constructors, and a
 C++98 union member may not; the original must have kept a cell type
-without one there), the WDT vectors of rc_ptr (18: the class is
+without one there; done 12-12, below), the WDT vectors of rc_ptr (18: the class is
 instantiated before wdt.h declares its operator== specializations, and
 rc_ptr has no `!=`), and single files (platform code, std::conditional_t,
 file-local helpers the translator leaves out, such as aircraftmove.cpp's
@@ -5625,7 +5625,20 @@ CellOf with its `CellStruct{x, y}`).
   and Release are GScreenClass's, slot 3 its stub and MapClass's
   IsCellMapped (the cell lookup written in line, on a member-wise copy of
   the position), the deleting destructor in line. Slots 5 to 21 and the
-  layers' 55-slot vtables are still plain members.
+  layers' 55-slot vtables are still plain members. Sized before doing
+  them: the executable calls the map through its vtable in two places
+  (it calls the global object directly); of the chain's 365 functions
+  (42 match) at most 77 call a slot through `this`, with about 20
+  constructors and destructors that store the layers' vtables. Left
+  behind EventClass's union and the WDT vectors, which kept 55 sources
+  (1,868 functions) out of the compare.
+- EventClass's union (12-12, 3f53f03): the cell and point members of
+  PLACE, SPECIAL_PLACE, ANIMATION and SELLCELL are EventCell and
+  EventPoint (event/eventclass.h), the layouts without constructors,
+  filled and read member by member as the executable copies them. VC6
+  had refused the union (C2620) and dropped the class, and with it the
+  38 sources that use it. All 38 compile now: 376 more of gamemd's
+  functions match and 613 more are compared, none lost.
 - COM interfaces without vtables: the executable's MIDL-made interfaces
   (IUnknown, IPersist, IPersistStream, IRTTITypeInfo, ILocomotion,
   IPiggyback, IFlyControl, IHouse, IPublicHouse, IAIHouse,
