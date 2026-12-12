@@ -295,11 +295,22 @@ void BulletClass::Detonate(CoordStruct const & coords)
 			Shrapnel(); // 0x46A310
 		}
 		int const damage = ScaledDamage(DamageMultiplier, Health);
-		result = MapClass::DamageArea(coords, damage, Owner, WH, true, Owner != nullptr ? Owner->Owner : nullptr); // 0x489280
-		if (!IsAlive) { // +0x90
-			return;
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha4 EMEffect (1.07): a pulse in place of the damage.
+			if (!Library::Alpha4::Pulse(WH, coords, damage, Owner)) {
+				result = MapClass::DamageArea(coords, damage, Owner, WH, true, Owner != nullptr ? Owner->Owner : nullptr);
+				if (!IsAlive) {
+					return;
+				}
+				nullified = result == DamageAreaResult::Nullified;
+			}
+		} else {
+			result = MapClass::DamageArea(coords, damage, Owner, WH, true, Owner != nullptr ? Owner->Owner : nullptr); // 0x489280
+			if (!IsAlive) { // +0x90
+				return;
+			}
+			nullified = result == DamageAreaResult::Nullified;
 		}
-		nullified = result == DamageAreaResult::Nullified;
 	}
 
 	// The explosion.

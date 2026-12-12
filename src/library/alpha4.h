@@ -7,6 +7,7 @@
 // change).
 
 #include "core/basicstructures.h"
+#include "runtime/structures.h"
 
 class AnimTypeClass;
 class CCINIClass;
@@ -158,6 +159,36 @@ bool Irradiate(TechnoClass * techno);
 bool Rad_Color(WeaponTypeClass const * weapon, ColorStruct * color);
 // The ID of the weapon whose kind a site is (null: plain radiation).
 char const * Rad_Site_Kind(RadSiteClass const * site);
+// [Warhead] EMEffect=yes (1.07, tags_whs.htm: "This logic has been
+// restored from Tiberian Sun"). Pulse, in BulletClass::Detonate in place
+// of the damage: in series 4 an EMEffect warhead's blast makes gamemd's
+// own EMPulseClass (Tiberian Sun's, kept in YR with nothing making one)
+// on the blast's cell, the warhead's CellSpread (truncated) its spread in
+// cells, the blast's damage (the weapon's Damage with the bullet's
+// multipliers) its duration in frames and the firer its generator: true,
+// and no damage is dealt (ModEnc on Tiberian Sun: the Damage is the
+// duration). The pulse does what gamemd's code does (aircraft on the
+// ground within reach crash; buildings are disabled; on each other cell
+// a vehicle or soldier with a locomotor, not a visceroid, stops, locked
+// for the duration, with EMPulseSparkles); LogicClass ends it. Modelled:
+// gamemd's pulse takes soldiers too (Tiberian Sun's documented "infantry
+// immune unless Cyborg" is not applied); the explosion animation is
+// gamemd's (a random entry of the warhead's AnimList).
+bool Pulse(WarheadTypeClass const * warhead, CoordStruct const & coords, int damage, TechnoClass * firer);
+
+// [Warhead] CellSpread up to 100 (1.07, tags_whs.htm: "Limit increased
+// from 11 to 100"; Alpha 1's 11 is gamemd's, whose ring table ends
+// there). Spread_Cells, in MapClass::DamageArea for its ring of cells
+// (CellSpread + 0.99, truncated): in series 4, for a ring past 11, the
+// count and cells to walk, true. They are gamemd's 369 offsets, then
+// rings 12 to 100 (a wider ring takes 100) of the cells whose longer side
+// plus half the shorter (truncated) is the ring, the rule gamemd's table
+// follows through ring 10, rows from the top, each row from the left;
+// ring 12 also takes the eight cells of rings 10 and 11 gamemd's last
+// ring lacks (it has (2, 11) and (3, 11) in place of (2, 10) and (3, 10)
+// on each side, and one cell twice). False otherwise (gamemd's table).
+bool Spread_Cells(int ring, int * count, CellStruct const ** cells);
+
 // Forgets the radiation keys and kinds (Reset; alpha4radiation.cpp).
 void Reset_Radiation();
 

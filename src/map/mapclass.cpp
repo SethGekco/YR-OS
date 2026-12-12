@@ -7,6 +7,7 @@
 #include "housetype/housetypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
+#include "library/alpha4.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -2188,19 +2189,29 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 	// The cells within CellSpread + 0.99 cells, truncated: overlays first,
 	// then the objects standing there are listed with their distance.
 	int ring = FPU::Ftol(FPU::Chop_Add(warhead->CellSpread, 0.99)); // 0x7E5160
-	if constexpr (Fixes::Enabled) {
-		// FIX MapDamageSpreadRing: the executable reads the ring's count
-		// (0x7ED3D0) for any spread, past the table's twelve rings (and
-		// so past the spread table, 0xABD490); this uses the nearest ring.
-		if (ring < 0) {
-			ring = 0;
-		} else if (ring > 11) {
-			ring = 11;
-		}
+	CellStruct const * offsets = Unsorted::CellSpreadTable; // 0xABD490
+	int count = 0;
+	bool wide = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha4 CellSpread (1.07): rings up to 100.
+		wide = Library::Alpha4::Spread_Cells(ring, &count, &offsets);
 	}
-	for (int i = 0; i < CellSpread::NumCells[ring]; ++i) { // 0x7ED3D0
-		CellStruct const at{static_cast<short>(Unsorted::CellSpreadTable[i].X + cell.X),
-			static_cast<short>(Unsorted::CellSpreadTable[i].Y + cell.Y)}; // 0xABD490
+	if (!wide) {
+		if constexpr (Fixes::Enabled) {
+			// FIX MapDamageSpreadRing: the executable reads the ring's
+			// count (0x7ED3D0) for any spread, past the table's twelve
+			// rings (and so past the spread table, 0xABD490); this uses
+			// the nearest ring.
+			if (ring < 0) {
+				ring = 0;
+			} else if (ring > 11) {
+				ring = 11;
+			}
+		}
+		count = CellSpread::NumCells[ring]; // 0x7ED3D0
+	}
+	for (int i = 0; i < count; ++i) {
+		CellStruct const at{static_cast<short>(offsets[i].X + cell.X), static_cast<short>(offsets[i].Y + cell.Y)};
 		CellClass * const here = Instance.GetCellAt(at);
 		if (here->OverlayTypeIndex != -1) { // +0x44
 			OverlayTypeClass const * const overlay = OverlayTypeClass::Array.Items[here->OverlayTypeIndex]; // 0xA83D84
