@@ -1,6 +1,7 @@
 #include "library/alpha2.h"
 
 #include "abstract/abstractclass.h"
+#include "animtype/animtypeclass.h"
 #include "audio/vocclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
@@ -9,8 +10,12 @@
 #include "library/alpha2cursor.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
+#include "rules/rulesclass.h"
 #include "runtime/vectorclass.h"
+#include "scenario/scenarioclass.h"
+#include "super/psydom.h"
 #include "super/superweapontypeclass.h"
+#include "types/warheadtypeclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdlib>
@@ -116,14 +121,164 @@ SuperKeys * Super_Keys_Of(SuperWeaponTypeClass const * type)
 // Whether a superweapon is a clone of the series' kinds.
 bool Is_Clone(SuperWeaponTypeClass const * type)
 {
-	return Alpha1::Para_Drop_Clone(type) != nullptr;
+	return Alpha1::Para_Drop_Clone(type) != nullptr || Is_Dominator_Clone(type);
 }
 
-// Whether a superweapon is a Dominator clone (none yet: NewDominator).
-bool Is_Dominator_Clone(SuperWeaponTypeClass const * type)
+// A key's value and whether it was given.
+template <class T>
+struct Given
 {
-	(void)type;
-	return false;
+	T Value{};
+	bool Set = false;
+
+	T Or(T fallback) const
+	{
+		return Set ? Value : fallback;
+	}
+};
+
+// A Psychic Dominator clone's keys (Type=NewDominator).
+struct DominatorClone
+{
+	char ID[0x18 + 1];
+	Given<WarheadTypeClass *> Warhead;
+	Given<AnimTypeClass *> FirstAnim;
+	Given<AnimTypeClass *> SecondAnim;
+	Given<int> FireAtPercentage;
+	Given<int> CaptureRange;
+	Given<int> Damage;
+	Given<int> ActivateSound;
+	Given<int> Ambient;
+	Given<int> Red;
+	Given<int> Green;
+	Given<int> Blue;
+	Given<int> Ground;
+	Given<int> Level;
+	Given<int> ChangeRate;
+};
+DynamicVectorClass<DominatorClone *> Dominators;
+
+int Dominator_Index(char const * id)
+{
+	for (int index = 0; index < Dominators.Count; ++index) {
+		if (std::strcmp(Dominators.Items[index]->ID, id) == 0) {
+			return index;
+		}
+	}
+	return -1;
+}
+
+DominatorClone const * Dominator_Of(SuperWeaponTypeClass const * type)
+{
+	if (type == nullptr || !In_Series()) {
+		return nullptr;
+	}
+	int const index = Dominator_Index(type->ID);
+	return index != -1 ? Dominators.Items[index] : nullptr;
+}
+
+// Type=NewDominator makes the type a clone, another Type= undoes it; then
+// the clone's keys.
+void Read_Dominator(SuperWeaponTypeClass const * type, INIClass * ini)
+{
+	char const * const section = type->ID;
+	char value[0x80];
+	int index = Dominator_Index(section);
+	if (ini->ReadString(section, "Type", "", value, sizeof(value)) != 0) {
+		bool const clone = Platform_Stricmp(value, "NewDominator") == 0;
+		if (clone && index == -1) {
+			DominatorClone * const made = new DominatorClone{};
+			std::strncpy(made->ID, section, sizeof(made->ID) - 1);
+			Dominators.AddItem(made);
+			index = Dominators.Count - 1;
+		} else if (!clone && index != -1) {
+			delete Dominators.Items[index];
+			Dominators.RemoveItem(index);
+			index = -1;
+		}
+	}
+	if (index == -1) {
+		return;
+	}
+	DominatorClone & clone = *Dominators.Items[index];
+	auto const given = [&](char const * key) {
+		return ini->ReadString(section, key, "", value, sizeof(value)) != 0;
+	};
+	auto const number = [&](char const * key, Given<int> & field) {
+		if (given(key)) {
+			field.Value = ini->ReadInteger(section, key, field.Value);
+			field.Set = true;
+		}
+	};
+	auto const anim = [&](char const * key, Given<AnimTypeClass *> & field) {
+		if (given(key)) {
+			field.Value = AnimTypeClass::FindOrAllocate(value);
+			field.Set = true;
+		}
+	};
+	if (given("DomWarhead")) {
+		clone.Warhead.Value = WarheadTypeClass::FindOrAllocate(value);
+		clone.Warhead.Set = true;
+	}
+	anim("DomFirstAnim", clone.FirstAnim);
+	anim("DomSecondAnim", clone.SecondAnim);
+	number("DomFireAtPercentage", clone.FireAtPercentage);
+	number("DomCaptureRange", clone.CaptureRange);
+	number("DomDamage", clone.Damage);
+	// As the rules' sounds: a name that is no sound keeps the value.
+	if (given("DomActivateSound")) {
+		int const sound = VocClass::FindIndex(value);
+		if (sound != -1) {
+			clone.ActivateSound.Value = sound;
+			clone.ActivateSound.Set = true;
+		}
+	}
+	number("DomAmbient", clone.Ambient);
+	number("DomRed", clone.Red);
+	number("DomGreen", clone.Green);
+	number("DomBlue", clone.Blue);
+	number("DomGround", clone.Ground);
+	number("DomLevel", clone.Level);
+	number("DomAmbientChangeRate", clone.ChangeRate);
+}
+
+// The values of a Psychic Dominator's run, a clone's resolved at its
+// launch.
+struct DominatorRun
+{
+	bool Active = false;
+	WarheadTypeClass * Warhead = nullptr;
+	AnimTypeClass * FirstAnim = nullptr;
+	AnimTypeClass * SecondAnim = nullptr;
+	int FireAtPercentage = 0;
+	int CaptureRange = 0;
+	int Damage = 0;
+	int Ambient = 0;
+	LightingStruct Lighting;
+	int ChangeRate = 0;
+};
+// The clone's run in force (Active), and the rules' own values while the
+// clone's stand in their place (Swapped).
+DominatorRun Running;
+DominatorRun Saved;
+bool Swapped = false;
+
+void Put_Rules(RulesClass * rules, DominatorRun const & run)
+{
+	rules->DominatorWarhead = run.Warhead;
+	rules->DominatorFirstAnim = run.FirstAnim;
+	rules->DominatorSecondAnim = run.SecondAnim;
+	rules->DominatorFireAtPercentage = run.FireAtPercentage;
+	rules->DominatorCaptureRange = run.CaptureRange;
+	rules->DominatorDamage = run.Damage;
+}
+
+void Restore_Rules()
+{
+	if (Swapped && RulesClass::Instance != nullptr) {
+		Put_Rules(RulesClass::Instance, Saved);
+	}
+	Swapped = false;
 }
 
 char const * Line(char const * own, char const * line)
@@ -260,8 +415,82 @@ DisplayClass::MouseCursor const * Cursor_Data(int cursor)
 	return &Pointers.Items[index].Cursor;
 }
 
+bool Is_Dominator_Clone(SuperWeaponTypeClass const * type)
+{
+	return Dominator_Of(type) != nullptr;
+}
+
+void Start_Dominator(SuperWeaponTypeClass const * type)
+{
+	DominatorClone const * const clone = Dominator_Of(type);
+	RulesClass const * const rules = RulesClass::Instance;
+	ScenarioClass const * const scenario = ScenarioClass::Instance;
+	if (clone == nullptr || rules == nullptr || scenario == nullptr) {
+		Running.Active = false;
+		return;
+	}
+	Running.Active = true;
+	Running.Warhead = clone->Warhead.Or(rules->DominatorWarhead);
+	Running.FirstAnim = clone->FirstAnim.Or(rules->DominatorFirstAnim);
+	Running.SecondAnim = clone->SecondAnim.Or(rules->DominatorSecondAnim);
+	Running.FireAtPercentage = clone->FireAtPercentage.Or(rules->DominatorFireAtPercentage);
+	Running.CaptureRange = clone->CaptureRange.Or(rules->DominatorCaptureRange);
+	Running.Damage = clone->Damage.Or(rules->DominatorDamage);
+	Running.Ambient = clone->Ambient.Or(scenario->DominatorAmbient);
+	Running.Lighting.Tint.Red = clone->Red.Or(scenario->DominatorLighting.Tint.Red);
+	Running.Lighting.Tint.Green = clone->Green.Or(scenario->DominatorLighting.Tint.Green);
+	Running.Lighting.Tint.Blue = clone->Blue.Or(scenario->DominatorLighting.Tint.Blue);
+	Running.Lighting.Ground = clone->Ground.Or(0);
+	Running.Lighting.Level = clone->Level.Or(0);
+	Running.ChangeRate = clone->ChangeRate.Or(scenario->DominatorAmbientChangeRate);
+}
+
+void Swap_Dominator_Rules(bool in)
+{
+	RulesClass * const rules = RulesClass::Instance;
+	if (in) {
+		if (Running.Active && !Swapped && rules != nullptr && In_Series()) {
+			Saved.Warhead = rules->DominatorWarhead;
+			Saved.FirstAnim = rules->DominatorFirstAnim;
+			Saved.SecondAnim = rules->DominatorSecondAnim;
+			Saved.FireAtPercentage = rules->DominatorFireAtPercentage;
+			Saved.CaptureRange = rules->DominatorCaptureRange;
+			Saved.Damage = rules->DominatorDamage;
+			Put_Rules(rules, Running);
+			Swapped = true;
+		}
+		return;
+	}
+	Restore_Rules();
+	if (PsyDom::Status == 0) {
+		Running.Active = false;
+	}
+}
+
+int Dominator_Activate_Sound(SuperWeaponTypeClass const * type, int sound)
+{
+	DominatorClone const * const clone = Dominator_Of(type);
+	return clone != nullptr ? clone->ActivateSound.Or(sound) : sound;
+}
+
+LightingStruct const * Dominator_Lighting()
+{
+	return Running.Active && In_Series() ? &Running.Lighting : nullptr;
+}
+
+int Dominator_Ambient(int ambient)
+{
+	return Dominator_Lighting() != nullptr ? Running.Ambient : ambient;
+}
+
+int Dominator_Change_Rate(int rate)
+{
+	return Dominator_Lighting() != nullptr ? Running.ChangeRate : rate;
+}
+
 void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini)
 {
+	Read_Dominator(type, ini);
 	SuperKeys * found = Super_Keys_Of(type);
 	char ready[0x40];
 	char activated[0x40];
@@ -365,6 +594,12 @@ void Reset()
 	Keys.Clear();
 	Supers.Clear();
 	Pointers.Clear();
+	Restore_Rules();
+	Running = DominatorRun{};
+	for (int index = 0; index < Dominators.Count; ++index) {
+		delete Dominators.Items[index];
+	}
+	Dominators.Clear();
 }
 
 } // namespace Alpha2

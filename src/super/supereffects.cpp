@@ -1,4 +1,6 @@
 #include "super/chronoscreeneffect.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "super/lightningstorm.h"
 #include "super/nukeflash.h"
@@ -433,7 +435,15 @@ void LightningStorm::Update()
 			NukeFlash::Status = 0;
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 NewDominator (1.05): a clone's values in the
+		// rules' place while its run steps.
+		Library::Alpha2::Swap_Dominator_Rules(true);
+	}
 	PsyDom::Update();             // 0x53AF40
+	if constexpr (Library::Points) {
+		Library::Alpha2::Swap_Dominator_Rules(false);
+	}
 	ChronoScreenEffect::Update(); // 0x53B560
 
 	// A bolt from the middle of its animation on is no longer present.

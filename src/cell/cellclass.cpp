@@ -7,6 +7,8 @@
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
@@ -3328,6 +3330,12 @@ void CellClass::UpdateCellLighting()
 		lighting = &scenario->IonLighting; // +0x354C
 	} else if (PsyDom::Active()) { // 0x53B400
 		lighting = &scenario->DominatorLighting; // +0x3580
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha2 NewDominator (1.05): a clone's own lighting.
+			if (LightingStruct const * const clone = Library::Alpha2::Dominator_Lighting()) {
+				lighting = clone;
+			}
+		}
 	} else if (NukeFlash::IsFadingIn()) { // 0x53A110
 		lighting = &scenario->NukeLighting; // +0x3564
 	} else {

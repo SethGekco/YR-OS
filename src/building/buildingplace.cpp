@@ -259,8 +259,14 @@ void BuildingClass::Place(bool captured)
 			}
 			if constexpr (Library::Points) {
 				// LIBRARY Alpha2 EvaDetected (1.05): a clone's own line.
+				// Alpha2 NewDominator (1.05): a Dominator clone's is the
+				// Psychic Dominator's.
 				if (index >= 0 && index < SuperWeaponTypeClass::ArrayCount) {
-					speech = Library::Alpha2::Eva_Detected(SuperWeaponTypeClass::ArrayItems[index], speech);
+					SuperWeaponTypeClass const * const super = SuperWeaponTypeClass::ArrayItems[index];
+					if (Library::Alpha2::Is_Dominator_Clone(super)) {
+						speech = "EVA_PsychicDominatorDetected";
+					}
+					speech = Library::Alpha2::Eva_Detected(super, speech);
 				}
 			}
 			if (speech != nullptr) {

@@ -8,6 +8,8 @@
 #include "convert/convertclass.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -50,7 +52,15 @@ void CellClass::ProcessColourComponents(int * scale, int * lights, int * ambient
 	LightingStruct const & normalLight = scenario->NormalLighting;     // +0x3534
 	LightingStruct const & ionLight = scenario->IonLighting;           // +0x354C
 	LightingStruct const & nukeLight = scenario->NukeLighting;         // +0x3564
-	LightingStruct const & dominatorLight = scenario->DominatorLighting; // +0x3580
+	LightingStruct const * dominatorAt = nullptr;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 NewDominator (1.05): a clone's own lighting.
+		dominatorAt = Library::Alpha2::Dominator_Lighting();
+	}
+	if (dominatorAt == nullptr) {
+		dominatorAt = &scenario->DominatorLighting; // +0x3580
+	}
+	LightingStruct const & dominatorLight = *dominatorAt;
 	*ambient = scenario->AmbientCurrent * 1000 / 100; // +0x352C
 	*red = normalLight.Tint.Red * 1000 / 100;     // +0x3534
 	*green = normalLight.Tint.Green * 1000 / 100; // +0x3538

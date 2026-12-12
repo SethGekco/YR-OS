@@ -9,6 +9,7 @@ class CCINIClass;
 class INIClass;
 class ObjectTypeClass;
 class SuperWeaponTypeClass;
+struct LightingStruct;
 
 namespace Library {
 namespace Alpha2 {
@@ -36,10 +37,42 @@ bool Is_IFV(ObjectTypeClass const * type);
 // [General] one).
 int IFV_Repair_Voice(ObjectTypeClass const * type, int rules);
 
-// A superweapon's own keys (1.05): EvaReady=, EvaActivated= and
-// EvaDetected=, the EVA lines of a clone's events. Kept by the type's ID;
-// a key missing keeps its value.
+// A superweapon's own keys (1.05): Type=NewDominator and the Dom* keys
+// below, and EvaReady=, EvaActivated= and EvaDetected=, the EVA lines of a
+// clone's events. Kept by the type's ID; a key missing keeps its value.
 void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini);
+
+// Type=NewDominator (1.05): a Psychic Dominator clone, the Psychic
+// Dominator's launch with its own keys: DomWarhead=, DomFirstAnim=,
+// DomSecondAnim=, DomFireAtPercentage=, DomCaptureRange= and DomDamage=
+// in place of the rules' [General] Dominator ones, DomActivateSound= of
+// PsychicDominatorActivateSound=, and DomAmbient=, DomRed=, DomGreen=,
+// DomBlue=, DomGround=, DomLevel= and DomAmbientChangeRate= of the map's
+// [Lighting] Dominator ones, as integers in the units the game keeps
+// them in (hundredths; the ground, level and change rate thousandths).
+// A key missing takes the original's value (modelled: the help asks for
+// all of them), DomGround= and DomLevel= 0 (the help). Its lines are the
+// Psychic Dominator's unless EvaReady=, EvaActivated= or EvaDetected= say
+// others (modelled). The 1.06 keys (DomLight=, DomCapture=) are not this
+// series'. Like Alpha 1's paradrop clones, a clone's kind is none (-1).
+bool Is_Dominator_Clone(SuperWeaponTypeClass const * type);
+
+// A Psychic Dominator launched: `type`'s keys are in force for the run
+// when it is a clone, the rules' and the map's when not (null for the
+// original).
+void Start_Dominator(SuperWeaponTypeClass const * type);
+// While a clone's run is in force its rules values stand in the rules'
+// place for PsyDom's own functions: `in` puts them there, `!in` puts the
+// rules' own back, and ends the run once PsyDom is inactive. Around
+// PsyDom::Start and PsyDom::Update.
+void Swap_Dominator_Rules(bool in);
+// A clone's DomActivateSound=, else `sound`.
+int Dominator_Activate_Sound(SuperWeaponTypeClass const * type, int sound);
+// The lighting of a clone's run in force, null while none is.
+LightingStruct const * Dominator_Lighting();
+// A clone's run's ambient and ambient change rate, else the values given.
+int Dominator_Ambient(int ambient);
+int Dominator_Change_Rate(int rate);
 
 // The EVA line of a superweapon's event: the clone's own (EvaReady=,
 // EvaDetected=; EvaActivated= for Dominator clones only, as the help

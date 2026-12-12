@@ -21,6 +21,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha1.h"
+#include "library/alpha2.h"
 #include "library/library.h"
 #include "super/psydom.h"
 #include "super/superweapontypeclass.h"
@@ -321,6 +322,38 @@ void TestStormAndDominator(World & world)
 	reveal.Super.Launch(CellStruct{5, 5}, true);
 	Check("reveal: no event, the player's line silenced", EventsAre(radar, {{5, 5}})
 		&& Unsorted::CurrentSWType == -1);
+
+	// Library Alpha 2 (RockPatch 1.05): a Type=NewDominator clone (the
+	// executable's kind none, -1) launches as the dominator: its event, the
+	// player's line silenced; not ready, nothing; while a Dominator runs
+	// its click is refused.
+	{
+		Weapon weapon(house, -1);
+		std::strcpy(weapon.Type.ID, "W15ADOM");
+		CCINIClass ini;
+		ini.WriteString("W15ADOM", "Type", "NewDominator");
+		Library::Select(Library::Id::Alpha2);
+		Library::Read_Super_Weapon_Type(&weapon.Type, &ini);
+		Check("alpha2 dominator clone made", Library::Alpha2::Is_Dominator_Clone(&weapon.Type) && weapon.Type.Type == -1);
+		radar.Clear();
+		unsigned const status = PsyDom::Status;
+		Unsorted::CurrentSWType = 99;
+		weapon.Super.Launch(CellStruct{4, 4}, true);
+		Check("alpha2 dominator clone: the event, the player's line", EventsAre(radar, {{4, 4}})
+			&& PsyDom::Status == status && Unsorted::CurrentSWType == -1);
+		weapon.Super.IsReady = false;
+		weapon.Super.Launch(CellStruct{4, 4}, false);
+		Check("alpha2 dominator clone: not ready: nothing", EventsAre(radar, {{4, 4}}));
+		weapon.Super.IsReady = true;
+		weapon.Super.RechargeTimer.StartTime = 0;
+		PsyDom::Status = 2;
+		Check("alpha2 dominator clone: refused while a Dominator runs",
+			!weapon.Super.ClickFire(false, CellStruct{4, 4}) && EventsAre(radar, {{4, 4}}));
+		PsyDom::Status = status;
+		Library::Clear();
+		weapon.Super.Launch(CellStruct{4, 4}, false);
+		Check("dominator clone without the library: nothing", EventsAre(radar, {{4, 4}}));
+	}
 }
 
 void TestChronosphere(World & world)

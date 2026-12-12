@@ -43,6 +43,9 @@
 #include "game/initialvalues.h"
 #include "graphics/surface.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "messagelist/messagelistclass.h"
 #include "object/pointerexpirednotification.h"
@@ -52,6 +55,7 @@
 #include "super/lightningstorm.h"
 #include "super/nukeflash.h"
 #include "super/psydom.h"
+#include "super/superweapontypeclass.h"
 #include "text/stringtable.h"
 #include "trigger/destroyedobjects.h"
 #include "types/warheadtypeclass.h"
@@ -442,6 +446,89 @@ void TestPsyDomStart()
 	world.Rules.DominatorFirstAnim = nullptr;
 	world.Rules.DominatorSecondAnim = nullptr;
 	cell.Level = 0;
+	ResetEffects();
+	world.Reset();
+}
+
+// Library Alpha 2 (RockPatch 1.05): a Psychic Dominator clone's keys
+// stand in the rules' and the map's for its run; a key missing takes the
+// original's value, DomGround and DomLevel 0.
+void TestPsyDomClone()
+{
+	world.Reset();
+	ResetEffects();
+	static AnimTypeClass first;
+	static AnimTypeClass second;
+	Plain(first);
+	Plain(second);
+	AnimTypeClass * const own = new AnimTypeClass("W11MDOMFIRST");
+	Plain(*own);
+	static HouseTypeClass country;
+	static HouseClass owner;
+	owner.Type = &country;
+	world.Rules.DominatorFirstAnim = &first;
+	world.Rules.DominatorSecondAnim = &second;
+	world.Rules.DominatorDamage = 50;
+	world.Rules.DominatorCaptureRange = 2;
+	world.Scenario.DominatorAmbient = 150;
+	world.Scenario.DominatorLighting.Tint = LightingTint{10, 20, 30};
+	world.Scenario.DominatorLighting.Ground = 3;
+	world.Scenario.DominatorAmbientChangeRate = 1;
+	SuperWeaponTypeClass * const type = new SuperWeaponTypeClass("W11MDOM");
+	CCINIClass ini;
+	ini.WriteString("W11MDOM", "Type", "NewDominator");
+	ini.WriteString("W11MDOM", "DomFirstAnim", "W11MDOMFIRST");
+	ini.WriteString("W11MDOM", "DomDamage", "700");
+	ini.WriteString("W11MDOM", "DomAmbient", "120");
+	ini.WriteString("W11MDOM", "DomRed", "85");
+	ini.WriteString("W11MDOM", "DomLevel", "4");
+	Library::Select(Library::Id::Alpha2);
+	Library::Alpha2::Read_Super_Weapon_Type(type, &ini);
+	Check("clone: read", Library::Alpha2::Is_Dominator_Clone(type));
+	{
+		Cleanup cleanup;
+		CellsRelit relit(world.At(5, 5));
+		Game::IsActive = true;
+		Library::Alpha2::Start_Dominator(type);
+		Library::Alpha2::Swap_Dominator_Rules(true);
+		Check("clone: its values in the rules' place", world.Rules.DominatorFirstAnim == own
+			&& world.Rules.DominatorSecondAnim == &second && world.Rules.DominatorDamage == 700
+			&& world.Rules.DominatorCaptureRange == 2);
+		PsyDom::Start(&owner, CellStruct{6, 7});
+		Library::Alpha2::Swap_Dominator_Rules(false);
+		Check("clone: its first animation", cleanup.Count() == 1 && PsyDom::Anim != nullptr && PsyDom::Anim->Type == own
+			&& PsyDom::Status == 1);
+		Check("clone: the rules' own back", world.Rules.DominatorFirstAnim == &first && world.Rules.DominatorDamage == 50);
+		LightingStruct const * const light = Library::Alpha2::Dominator_Lighting();
+		Check("clone: its lighting, the map's where missing, ground 0", light != nullptr && light->Tint.Red == 85
+			&& light->Tint.Green == 20 && light->Tint.Blue == 30 && light->Ground == 0 && light->Level == 4);
+		Check("clone: its ambient, the map's rate", Library::Alpha2::Dominator_Ambient(150) == 120
+			&& Library::Alpha2::Dominator_Change_Rate(9) == 1);
+		Check("clone: relit towards its ambient", world.Scenario.AmbientTarget == 120);
+		// The run over: the map's again.
+		PsyDom::Status = 0;
+		PsyDom::Anim = nullptr;
+		Library::Alpha2::Swap_Dominator_Rules(false);
+		Check("clone: the run over", Library::Alpha2::Dominator_Lighting() == nullptr
+			&& Library::Alpha2::Dominator_Ambient(150) == 150);
+	}
+	// The original keeps the rules' values.
+	Library::Alpha2::Start_Dominator(nullptr);
+	Library::Alpha2::Swap_Dominator_Rules(true);
+	Check("original: the rules' values", world.Rules.DominatorFirstAnim == &first && world.Rules.DominatorDamage == 50);
+	Library::Alpha2::Swap_Dominator_Rules(false);
+	// Another Type= undoes the clone; Alpha 1 has none.
+	Library::Select(Library::Id::Alpha1);
+	Check("alpha1: no clone", !Library::Alpha2::Is_Dominator_Clone(type));
+	Library::Select(Library::Id::Alpha2);
+	CCINIClass undo;
+	undo.WriteString("W11MDOM", "Type", "PsychicDominator");
+	Library::Alpha2::Read_Super_Weapon_Type(type, &undo);
+	Check("another Type: no clone", !Library::Alpha2::Is_Dominator_Clone(type));
+	Library::Clear();
+	delete own;
+	world.Rules.DominatorFirstAnim = nullptr;
+	world.Rules.DominatorSecondAnim = nullptr;
 	ResetEffects();
 	world.Reset();
 }
@@ -986,6 +1073,7 @@ int main()
 	TestNukeFlash();
 	TestPrintMessages();
 	TestPsyDomStart();
+	TestPsyDomClone();
 	TestPsyDomUpdate();
 	TestStrike2();
 	TestUpdateFlash();

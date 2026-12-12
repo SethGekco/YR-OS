@@ -12,6 +12,8 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
@@ -247,6 +249,12 @@ void InfantryClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 		level = scenario->IonLighting.Level; // +0x355C
 	} else if (PsyDom::Active()) { // 0x53B400
 		level = scenario->DominatorLighting.Level; // +0x3590
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha2 NewDominator (1.05): a clone's own lighting.
+			if (LightingStruct const * const clone = Library::Alpha2::Dominator_Lighting()) {
+				level = clone->Level;
+			}
+		}
 	} else if (NukeFlash::IsFadingIn()) { // 0x53A110
 		level = scenario->NukeLighting.Level; // +0x3574
 	} else {

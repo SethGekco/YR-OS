@@ -14,6 +14,8 @@
 #include "ionblast/ionblastclass.h"
 #include "kamikaze/kamikaze.h"
 #include "laserdraw/laserdrawclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
@@ -211,6 +213,11 @@ void LogicClass::Update()
 			Restart(scenario->AmbientTimer, scenario->NukeAmbientChangeRate); // +0x3578
 		} else if (PsyDom::Active()) { // 0x53B400
 			Restart(scenario->AmbientTimer, scenario->DominatorAmbientChangeRate); // +0x3594
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha2 NewDominator (1.05): a clone's own rate.
+				Restart(scenario->AmbientTimer,
+					Library::Alpha2::Dominator_Change_Rate(scenario->DominatorAmbientChangeRate));
+			}
 		} else {
 			Restart(scenario->AmbientTimer,
 				FPU::Ftol(FPU::Chop_Multiply(RulesClass::Instance->AmbientChangeRate, 900.0)));

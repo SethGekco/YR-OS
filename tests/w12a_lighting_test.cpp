@@ -16,6 +16,10 @@
 // The tint 2147484 wraps: 2147484 * 1000 = 2147484000 is -2147483296 as
 // an int, / 100 toward zero -21474832.
 #include "w10a_world.h"
+#include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
+#include "super/superweapontypeclass.h"
 #include "w12u_relit.h"
 
 #include "convert/bytepalette.h"
@@ -155,6 +159,26 @@ void TestUpdateLighting()
 	cellsRelit.Count();
 	Check("dominator at 5: the map's own light", scenario.AmbientTarget == 11 && last(-1, -1, -1, false));
 	Check("one cell relighting per call", cellsRelit.Count() == 11 && relights.size() == 11);
+
+	// Library Alpha 2 (RockPatch 1.05): a Psychic Dominator clone's run
+	// takes its own ambient and tint, the map's where a key is missing.
+	{
+		SuperWeaponTypeClass * const type = new SuperWeaponTypeClass("W12ADOM");
+		CCINIClass ini;
+		ini.WriteString("W12ADOM", "Type", "NewDominator");
+		ini.WriteString("W12ADOM", "DomAmbient", "120");
+		ini.WriteString("W12ADOM", "DomRed", "85");
+		Library::Select(Library::Id::Alpha2);
+		Library::Alpha2::Read_Super_Weapon_Type(type, &ini);
+		Library::Alpha2::Start_Dominator(type);
+		PsyDom::Status = 2;
+		ScenarioClass::UpdateLighting();
+		Check("alpha2 dominator clone: its ambient and tint", scenario.AmbientTarget == 120 && last(850, 0, 10000, true));
+		Library::Clear();
+		ScenarioClass::UpdateLighting();
+		Check("without the library: the map's", scenario.AmbientTarget == 44 && last(-70, 0, 10000, true));
+		PsyDom::Status = 5;
+	}
 
 	LightConvertClass::Array.RemoveItem(LightConvertClass::Array.FindItemIndex(&light));
 	Drawing::ColorMode = savedDrawingMode;

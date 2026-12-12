@@ -21,6 +21,10 @@
 // have no pictures). The tint's normalization and the game's square root
 // are asked of their own (separately verified) functions.
 #include "w10a_world.h"
+#include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
+#include "super/superweapontypeclass.h"
 #include "w12a_typerules.h"
 
 #include "anim/animclass.h"
@@ -805,6 +809,22 @@ void Test_LightOnMap()
 	PsyDom::Status = 1;
 	// Quirk: the dominator's first term uses the nuke flash's Level.
 	Expect_Light("light: the dominator goes before the flash", 0, 800 + 5 * 2 - 4, 800 + 9 * 6 - 4, 1000, 900, 800);
+	// Library Alpha 2 (RockPatch 1.05): a Psychic Dominator clone's run
+	// takes its own ground and level (DomGround 1, DomLevel 3); the quirk
+	// stays.
+	{
+		SuperWeaponTypeClass * const type = new SuperWeaponTypeClass("W10LDOM");
+		CCINIClass ini;
+		ini.WriteString("W10LDOM", "Type", "NewDominator");
+		ini.WriteString("W10LDOM", "DomGround", "1");
+		ini.WriteString("W10LDOM", "DomLevel", "3");
+		Library::Select(Library::Id::Alpha2);
+		Library::Alpha2::Read_Super_Weapon_Type(type, &ini);
+		Library::Alpha2::Start_Dominator(type);
+		Expect_Light("light: alpha2 dominator clone", 0, 800 + 5 * 2 - 1, 800 + 3 * 6 - 1, 1000, 900, 800);
+		Library::Clear();
+		Expect_Light("light: without the library the map's", 0, 800 + 5 * 2 - 4, 800 + 9 * 6 - 4, 1000, 900, 800);
+	}
 	LightningStorm::Active = true;
 	Expect_Light("light: the lightning storm goes before both", 0, 800 + 7 * 2 - 3, 800 + 7 * 6 - 3, 1000, 900, 800);
 	LightningStorm::Active = false;

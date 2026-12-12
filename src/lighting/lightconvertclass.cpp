@@ -2,6 +2,8 @@
 
 #include "drawing/drawing.h"
 #include "graphics/paletteblitters.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
 #include "super/chronoscreeneffect.h"
@@ -57,6 +59,12 @@ void Effect_Tint(ScenarioClass const * scenario, ScreenEffect effect, int tint[3
 		break;
 	case ScreenEffect::Dominator:
 		source = &scenario->DominatorLighting.Tint; // +0x3580, +0x3584, +0x3588
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha2 NewDominator (1.05): a clone's own lighting.
+			if (LightingStruct const * const clone = Library::Alpha2::Dominator_Lighting()) {
+				source = &clone->Tint;
+			}
+		}
 		break;
 	}
 	tint[0] = source->Red;

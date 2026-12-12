@@ -1,5 +1,7 @@
 #include "scenario/scenarioclass.h"
 
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "trigger/tagclass.h"
 
 #include "cell/cellclass.h"
@@ -156,6 +158,13 @@ void ScenarioClass::UpdateLighting()
 	} else if (LightningStorm::Active) { // 0xA9FAB4
 		towards(scenario->IonAmbient, scenario->IonLighting); // +0x3548, +0x354C
 	} else if (PsyDom::Status != 0 && PsyDom::Status != 5) { // 0xA9FAC0
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha2 NewDominator (1.05): a clone's own lighting.
+			if (LightingStruct const * const clone = Library::Alpha2::Dominator_Lighting()) {
+				towards(Library::Alpha2::Dominator_Ambient(scenario->DominatorAmbient), *clone);
+				return;
+			}
+		}
 		towards(scenario->DominatorAmbient, scenario->DominatorLighting); // +0x357C, +0x3580
 	} else {
 		scenario->AmbientTarget = scenario->AmbientOriginal; // +0x3530 = +0x3528

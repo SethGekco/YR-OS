@@ -589,6 +589,10 @@ void SuperClass::SetCharged(bool announce)
 			if (Library::Alpha1::Para_Drop_Clone(Type) != nullptr) {
 				line = "EVA_ReinforcementsReady";
 			}
+			// Alpha2 NewDominator (1.05): the Psychic Dominator's.
+			if (Library::Alpha2::Is_Dominator_Clone(Type)) {
+				line = "EVA_PsychicDominatorReady";
+			}
 			line = Library::Alpha2::Eva_Ready(Type, line);
 		}
 		if (line != nullptr) {
@@ -829,6 +833,10 @@ bool SuperClass::HasChargeProgressed(bool isPlayer)
 			// Alpha2 EvaReady (1.05): a clone's own.
 			if (Library::Alpha1::Para_Drop_Clone(Type) != nullptr) {
 				line = "EVA_ReinforcementsReady";
+			}
+			// Alpha2 NewDominator (1.05): the Psychic Dominator's.
+			if (Library::Alpha2::Is_Dominator_Clone(Type)) {
+				line = "EVA_PsychicDominatorReady";
 			}
 			line = Library::Alpha2::Eva_Ready(Type, line);
 		}
@@ -1368,6 +1376,26 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 			}
 			return;
 		}
+		// LIBRARY Alpha2 NewDominator (1.05): the Psychic Dominator's
+		// launch (case 7 below) with the clone's own keys (its kind is
+		// none, -1).
+		if (Library::Alpha2::Is_Dominator_Clone(Type)) {
+			if (!IsReady) {
+				return;
+			}
+			RadarEventClass::Create(13, cell);
+			Library::Alpha2::Start_Dominator(Type);
+			Library::Alpha2::Swap_Dominator_Rules(true);
+			PsyDom::Start(Owner, cell);
+			Library::Alpha2::Swap_Dominator_Rules(false);
+			Announce(Library::Alpha2::Eva_Activated(Type, "EVA_PsychicDominatorActivated"));
+			VocClass::PlayAtPos(Library::Alpha2::Dominator_Activate_Sound(Type, rules->PsychicDominatorActivateSound),
+				CellCentre(cell), 0);
+			if (isPlayer) {
+				Unready(Library::Alpha2::Eva_Ready(Type, "EVA_PsychicDominatorReady"));
+			}
+			return;
+		}
 	}
 	// Every kind but the chronosphere's warp wants a ready weapon.
 	if (kind < 0 || kind > 11 || (kind != 4 && !IsReady)) { // +0x6F
@@ -1435,6 +1463,10 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 	}
 	case 7: // psychic dominator
 		RadarEventClass::Create(13, cell);
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha2 NewDominator (1.05): the original's own values.
+			Library::Alpha2::Start_Dominator(nullptr);
+		}
 		PsyDom::Start(Owner, cell); // 0x53AE50
 		Announce("EVA_PsychicDominatorActivated");
 		VocClass::PlayAtPos(rules->PsychicDominatorActivateSound, CellCentre(cell), 0); // +0x24C
@@ -1551,6 +1583,16 @@ bool SuperClass::ClickFire(bool isPlayer, CellStruct const & cell)
 			LightningStorm::PrintMessage(); // 0x53AE00
 		}
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha2 NewDominator (1.05): a clone waits out a
+		// Dominator's run, as the original.
+		if (Library::Alpha2::Is_Dominator_Clone(Type) && PsyDom::Active()) {
+			if (isPlayer) {
+				PsyDom::PrintMessage();
+			}
+			return false;
+		}
 	}
 	if (Type->Type == 7 && PsyDom::Active()) { // 0x53B400
 		if (isPlayer) {
