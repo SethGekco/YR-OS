@@ -61,6 +61,14 @@ public:
 	// specializations below (wave 23u, wol/wdtrefs.cpp).
 	~rc_ptr() override;
 	T * operator->() const;
+
+	// Two pointers are equal when they hold the same object, as the
+	// vectors of them compare their items (their own operator== and
+	// FindItemIndex are the specializations below; VC6 compiles the
+	// generic bodies as well where a vector of them is instantiated, and
+	// those use these). In line wherever the executable compares two.
+	bool operator==(rc_ptr const & other) const { return Pointer == other.Pointer; }
+	bool operator!=(rc_ptr const & other) const { return Pointer != other.Pointer; }
 };
 
 template<class T>

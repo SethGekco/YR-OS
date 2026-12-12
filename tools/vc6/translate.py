@@ -180,8 +180,9 @@ def template_closes(s):
         return s
     out = []
     last = 0
-    for mm in re.finditer(r'>>(?!=)', s):
-        i = mm.start()
+    # Every `>>` in turn, overlapping, so that `>>>` closes three: after a
+    # split at i the second `>` is looked at again with the third.
+    for i in [k for k in range(len(s) - 1) if s.startswith('>>', k) and not s.startswith('=', k + 2)]:
         start = max(s.rfind(';', 0, i), s.rfind('{', 0, i), s.rfind('}', 0, i)) + 1
         depth = 0
         for t in re.finditer(r'(?<=[\w\s])<(?![<=])|>(?!=)', s[start:i]):
@@ -192,8 +193,8 @@ def template_closes(s):
             elif depth > 0:
                 depth -= 1
         if depth >= 2:
-            out.append(s[last:i] + '> >')
-            last = i + 2
+            out.append(s[last:i] + '> ')
+            last = i + 1
     out.append(s[last:])
     return ''.join(out)
 
@@ -522,7 +523,8 @@ def collect_refs(text, refs):
             elif u.kind == 'declaration':
                 r = REF_DECL.match(m[u.start:u.end])
                 if r and r.group(4) and not r.group(1) and r.group(2).strip() and \
-                        not re.search(r'\b(?:return|typedef|using|operator|friend)\b', r.group(2)):
+                        not re.search(r'\b(?:return|typedef|using|operator|friend|template)\b', r.group(2)) and \
+                        not re.search(r'\boperator$', r.group(3)):
                     refs.add('::'.join(names + [re.sub(r'\s+', '', r.group(3))]))
     walk(cxxscan.units(m, 0, len(m)), [])
 
@@ -1003,7 +1005,7 @@ class FileTranslator:
         code reads it where it is (the executable has one variable there;
         the reference is the host's way of placing it)."""
         r = REF_DECL.match(cxxscan.mask(s))
-        if not r:
+        if not r or re.search(r'\boperator$', r.group(3)):  # `T & T::operator=(...)`
             return s
         name = re.sub(r'\s+', '', r.group(3))
         if '::'.join(names + [name]) not in self.rw.refs:
@@ -1043,6 +1045,7 @@ class FileTranslator:
         if re.search(r'\bif\s+constexpr', body):
             text = resolve_fixes(text)
         s = strip_comments(text)
+        s = mem_init_braces(s, u.body[0] - u.start)
         s = self.with_inits(s, u.body[0] - u.start, names, klass)
         if klass is not None:
             s = covariant(s, klass, self.rw)
@@ -1118,6 +1121,30 @@ class FileTranslator:
         head = re.sub(r'\s+', ' ', head).strip()
         for address, label in found:
             self.index.append((address, '::'.join(names), head, label.strip(), self.rel))
+
+
+def mem_init_braces(s, head_len):
+    """`: A{x, y}, B{} {` -> `: A(x, y), B() {` in a constructor's
+    initializer list (C++98 has no brace initializers there). The length
+    is kept, so `head_len` still ends the head."""
+    m = cxxscan.mask(s)
+    init = re.search(r'\)\s*(?:noexcept\s*)?:(?!:)', m[:head_len])
+    if not init:
+        return s
+    out = list(s)
+    j = init.end()
+    while j < head_len:
+        if m[j] == '(':
+            j = cxxscan.match_close(m, j) + 1
+            continue
+        if m[j] == '{':
+            close = cxxscan.match_close(m, j)
+            if close < head_len and re.search(r'[\w>]\s*$', m[init.end():j]):
+                out[j], out[close] = '(', ')'
+            j = close + 1
+            continue
+        j += 1
+    return ''.join(out)
 
 
 def template_class_of(head):

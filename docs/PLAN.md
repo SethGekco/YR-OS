@@ -5639,6 +5639,16 @@ CellOf with its `CellStruct{x, y}`).
   had refused the union (C2620) and dropped the class, and with it the
   38 sources that use it. All 38 compile now: 376 more of gamemd's
   functions match and 613 more are compared, none lost.
+- The WDT vectors and three translator gaps (12-12): rc_ptr compares by
+  its pointer (== and !=), which VC6 needs for the generic vector bodies
+  it compiles beside the specializations; template_closes splits `>>>`
+  as three; cxxscan takes a `{` after a name in a constructor's
+  initializer list as a brace initializer (it had ended the head there)
+  and mem_init_braces writes `A{x}` as `A(x)`; a `T & T::operator=`
+  declaration is no reference global.
+- Whole tree after these (build-vc6-all3, 12-12): 1,065 of 1,077 sources
+  compile (12 fail, from 71); 5,463 of gamemd's functions match (from
+  4,833), 6,679 differ, 143 unresolved; none that matched was lost.
 - COM interfaces without vtables: the executable's MIDL-made interfaces
   (IUnknown, IPersist, IPersistStream, IRTTITypeInfo, ILocomotion,
   IPiggyback, IFlyControl, IHouse, IPublicHouse, IAIHouse,

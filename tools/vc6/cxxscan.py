@@ -193,6 +193,12 @@ def units(m, start, end, in_class=False):
                         k += 1
                     unit = Unit('enum', i, k + 1, j, (j, close))
                     break
+                if re.search(r'\)\s*(?:noexcept\s*)?:(?!:)', head) and re.search(r'[\w>]\s*$', head):
+                    # a member's brace initializer in a constructor's
+                    # initializer list (`: Origin{0, 0}, ... {`): the body
+                    # is the brace after it
+                    j = close + 1
+                    continue
                 if re.search(r'\)\s*(?:const\s*)?(?:noexcept\s*)?(?:override\s*)?(?:final\s*)?(?:->[^{]*)?$', head) or \
                         re.search(r'\)\s*(?:noexcept\s*)?:', head) or re.search(r'\btry\s*$', head):
                     # a function body (a constructor's initializer list included)
