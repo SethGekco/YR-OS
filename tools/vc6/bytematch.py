@@ -427,8 +427,12 @@ class Index:
             return None
         if decorated.startswith('?') and undecorated == decorated:
             return None
-        name = undecorated.split()[-1] if not decorated.startswith('_') or undecorated != decorated \
-            else decorated[1:]
+        if not decorated.startswith('_') or undecorated != decorated:
+            # the declarator's name: `T (* A::B)[30]` names A::B
+            declarator = re.sub(r'(\)?\s*(\[[^\]]*\]\s*)+)$', '', undecorated)
+            name = declarator.split()[-1].lstrip('(*&')
+        else:
+            name = decorated[1:]
         found = self.globals.get(name)
         return min(found) if found and len(found) == 1 else None
 

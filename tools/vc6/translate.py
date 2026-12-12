@@ -130,10 +130,17 @@ class Names:
         self.scoped = {}      # enum name -> underlying type text or None
         self.typed_plain = {}  # unscoped enum with a base: name -> underlying
         self.scopes = set()   # class and namespace names
+        self.enums = set()    # every enum's name
+        self.aliases = {}     # `using A = B<...>;` / `typedef B A;`: A -> B (its plain name)
 
     def collect(self, text):
         m = cxxscan.mask(text)
+        for a in re.finditer(r'\busing\s+(\w+)\s*=\s*(?:const\s+)?((?:\w+\s*::\s*)*\w+)\s*(?:<[^;]*>)?\s*;', m):
+            self.aliases[a.group(1)] = re.split(r'\s*::\s*', a.group(2))[-1]
+        for a in re.finditer(r'\btypedef\s+(?:const\s+)?((?:\w+\s*::\s*)*\w+)\s*(?:<[^;]*>)?\s+(\w+)\s*;', m):
+            self.aliases[a.group(2)] = re.split(r'\s*::\s*', a.group(1))[-1]
         for e in re.finditer(r'\benum\s+(class|struct)?\s*(\w+)\s*(?::\s*([\w\s:]+?))?\s*\{', m):
+            self.enums.add(e.group(2))
             name, base = e.group(2), (e.group(3) or '').strip() or None
             if e.group(1):
                 self.scoped[name] = base
@@ -270,6 +277,131 @@ def strip_comments(text):
 
 LAMBDA = re.compile(r'(?:[=(,{;]|\breturn)\s*\[[^\[\]]*\]\s*(?:\(|\{|mutable)')
 RANGE_FOR = re.compile(r'\bfor\s*\(')
+
+
+SCALAR_WORDS = {'bool', 'char', 'short', 'int', 'long', 'unsigned', 'signed', 'float', 'double', 'wchar_t',
+                'size_t', 'ptrdiff_t', 'intptr_t', 'uintptr_t', 'int8_t', 'uint8_t', 'int16_t', 'uint16_t', 'int32_t',
+                'uint32_t', 'int64_t', 'uint64_t', 'WideChar', 'DWORD', 'WORD', 'BYTE', 'BOOL', 'HRESULT', 'LONG',
+                'ULONG', 'UINT', 'HWND', 'HANDLE', 'LPARAM', 'WPARAM', 'LRESULT'}
+
+
+def name_before(m, k):
+    """The name that ends at m[k] (a template's arguments skipped):
+    (its last part, the index before the whole name) or (None, k)."""
+    j = k
+    if j >= 0 and m[j] == '>':
+        depth = 0
+        while j >= 0:
+            if m[j] == '>':
+                depth += 1
+            elif m[j] == '<':
+                depth -= 1
+                if depth == 0:
+                    break
+            elif m[j] in ';{}':
+                return None, k
+            j -= 1
+        j -= 1
+        while j >= 0 and m[j] in ' \t\r\n':
+            j -= 1
+    end = j
+    while j >= 0 and (m[j].isalnum() or m[j] == '_'):
+        j -= 1
+    if j == end or m[j + 1].isdigit():
+        return None, k
+    last = m[j + 1:end + 1]
+    while True:  # qualifiers
+        i = j
+        while i >= 0 and m[i] in ' \t\r\n':
+            i -= 1
+        if i >= 1 and m[i - 1:i + 1] == '::':
+            i -= 2
+            while i >= 0 and m[i] in ' \t\r\n':
+                i -= 1
+            e = i
+            while i >= 0 and (m[i].isalnum() or m[i] == '_'):
+                i -= 1
+            if e == i:
+                break
+            j = i
+        else:
+            break
+    return last, j
+
+
+def debrace(text, m, ctor_types, names):
+    """Braced values VC6 can take in parentheses, written so: `T{a, b}`
+    for a T with a declared constructor (C++20 cannot initialize such a
+    class as an aggregate, so the braces pick a constructor as the
+    parentheses do), and `T x{a, b}` declaring one; `T x{a}` declaring a
+    scalar, a pointer or an enum. The braces are replaced one for one, so
+    m's positions stay valid. Empty braces and aggregates stay."""
+    out = list(text)
+    for b in re.finditer(r'\{', m):
+        k = b.start() - 1
+        while k >= 0 and m[k] in ' \t\r\n':
+            k -= 1
+        if k < 0 or not (m[k].isalnum() or m[k] in '_>'):
+            continue
+        try:
+            close = cxxscan.match_close(m, b.start())
+        except ValueError:
+            continue
+        if close is None or close < 0:
+            continue
+        inner = m[b.start() + 1:close]
+        if not inner.strip():
+            continue
+        start = max(m.rfind(';', 0, b.start()), m.rfind('{', 0, b.start()), m.rfind('}', 0, b.start()))
+        if re.search(r'\b(?:struct|class|union|enum)\b', m[start + 1:b.start()]):
+            continue  # a local class's body (`struct Local : Base {`)
+        name, before = name_before(m, k)
+        if name is None or name in ('else', 'do', 'try', 'return', 'const', 'struct', 'class', 'union', 'enum',
+                                    'namespace', 'public', 'private', 'protected', 'override', 'final', 'noexcept',
+                                    'mutable', 'requires'):
+            continue
+        plain = names.aliases.get(name, name)
+        ok = plain in ctor_types or name in ctor_types
+        if not ok:
+            # a declaration: the declared name, then its type
+            i = before
+            while i >= 0 and m[i] in ' \t\r\n':
+                i -= 1
+            pointer = False
+            while i >= 0 and m[i] in '*&':
+                pointer = True
+                i -= 1
+                while i >= 0 and m[i] in ' \t\r\n':
+                    i -= 1
+            tname, tbefore = name_before(m, i)
+            if tname == 'const':  # `T const x{...}`
+                j = tbefore
+                while j >= 0 and m[j] in ' \t\r\n':
+                    j -= 1
+                tname, tbefore = name_before(m, j)
+            after = m[close + 1:close + 40].lstrip()[:1]
+            if tname is None or tname in ('return', 'else', 'new', 'case', 'goto', 'delete', 'throw') \
+                    or after not in (';', ',', ')'):
+                continue
+            tplain = names.aliases.get(tname, tname)
+            commas = 0
+            depth = 0
+            for ch in inner:
+                if ch in '([{<':
+                    depth += 1
+                elif ch in ')]}>':
+                    depth -= 1
+                elif ch == ',' and depth == 0:
+                    commas += 1
+            if tplain in ctor_types or tname in ctor_types:
+                ok = True
+            elif commas == 0 and (pointer or tname in SCALAR_WORDS or tplain in SCALAR_WORDS
+                                  or tname in names.enums or tplain in names.enums):
+                ok = True
+        if ok:
+            out[b.start()] = '('
+            out[close] = ')'
+    return ''.join(out)
 
 
 def check_body(m):
@@ -635,12 +767,26 @@ class FileTranslator:
                 self.emit(self.rw.text(ne), u)
 
     def record_global(self, u, names):
-        """A variable declared with the executable's address after it."""
+        """A variable declared with the executable's address after it, or
+        after the brace that opens its initializer (`T x[] = { // 0x...`)."""
         eol = self.text.find('\n', u.end)
         note = re.match(r'[ \t]*//\s*(0x[0-9A-Fa-f]{6})\b', self.text[u.end:eol if eol >= 0 else len(self.text)])
         if not note:
+            first = self.text[u.start:self.text.find('\n', u.start)]
+            note = re.search(r'[={(][ \t]*//\s*(0x[0-9A-Fa-f]{6})\b', first)
+        if not note:
             return
-        decl = strip_init_parens(cxxscan.mask(self.text[u.start:u.end]).rstrip(';'))
+        masked = cxxscan.mask(self.text[u.start:u.end]).rstrip().rstrip(';')
+        decl = strip_init_parens(masked)
+        pointer = re.search(r'\(\s*\*\s*((?:\w+\s*::\s*)*\w+)\s*\)\s*\(', decl)
+        if pointer:  # a function pointer: `R (*Name)(...)`
+            name = re.sub(r'\s+', '', pointer.group(1))
+            self.globals.append((note.group(1), '::'.join(names + [name]), self.rel))
+            return
+        args = re.search(r'\(([^()]*)\)\s*$', decl)
+        if args and args.group(1).strip() and all(re.match(r'\s*(?:[-+]?\d|["\'&]|nullptr\b|true\b|false\b)', a)
+                                                  for a in args.group(1).split(',')):
+            decl = decl[:args.start()]  # an object made with literal arguments: `T x(0x10, 0x10)`
         if '(' in decl:
             return
         name = re.search(r'((?:\w+::)*\w+)\s*(?:\[[^\]]*\]\s*)*$', decl.strip())
@@ -691,14 +837,15 @@ class FileTranslator:
         head = strip_comments(self.text[u.start:u.head_end])
         head = re.sub(r'\b(final|alignas\s*\([^)]*\))', '', head)
         tail = strip_comments(self.text[u.body[1] + 1:u.end])
-        cname = class_name(cxxscan.mask(head))
+        scope = class_scope(cxxscan.mask(head))
+        cname = scope[-1] if scope else None
         self.emit(self.rw.code(head).rstrip() + '\n{\n', u)
         saved = getattr(self, 'statics', None)
         self.statics = []
-        self.scope(u.children, names + ([cname] if cname else []), u.body[0] + 1, cname or '?')
+        self.scope(u.children, names + scope, u.body[0] + 1, cname or '?')
         statics = self.statics
         self.statics = saved
-        key = '::'.join(names + [cname]) if cname else None
+        key = '::'.join(names + scope) if cname else None
         if key and key in self.rw.inits and key not in self.rw.ctors and not re.search(r'\bunion\s+' + cname, head):
             # the default constructor C++ makes from the initializers
             self.emit('public:\n%s() : %s {}\n' % (cname, ', '.join(
@@ -720,7 +867,10 @@ class FileTranslator:
 
     def function(self, u, names, floor, klass):
         text = self.text[u.start:u.end]
-        body = self.m[u.body[0]:u.body[1] + 1]
+        whole = self.m[u.start:u.end]
+        offset = u.body[0] - u.start
+        text = text[:offset] + debrace(text[offset:], whole[offset:], self.rw.ctor_types, self.rw.names)
+        body = cxxscan.mask(text)[offset:u.body[1] + 1 - u.start]
         check_body(body)
         head_m = self.m[u.start:u.body[0]]
         if re.search(r'\bauto\b', head_m) and not re.search(r'\)\s*->', head_m):
@@ -989,9 +1139,17 @@ def after_template_headers(m):
 
 
 def class_name(head):
-    """The name a class head declares (not a template parameter's)."""
-    found = re.search(r'\b(?:class|struct|union)\s+(\w+)', head[after_template_headers(head):])
-    return found.group(1) if found else None
+    """The name a class head declares (not a template parameter's); for a
+    nested class defined outside its class (`class A::B`) the last part."""
+    parts = class_scope(head)
+    return parts[-1] if parts else None
+
+
+def class_scope(head):
+    """The parts of the name a class head declares: [B] for `class B`,
+    [A, B] for `class A::B` (a nested class defined outside A)."""
+    found = re.search(r'\b(?:class|struct|union)\s+((?:\w+\s*::\s*)*\w+)', head[after_template_headers(head):])
+    return re.sub(r'\s+', '', found.group(1)).split('::') if found else []
 
 
 def declarator(head_m):
@@ -1032,10 +1190,11 @@ def collect_inits(text, inits, ctors, bases=None, methods=None):
                 walk(u.children, names)
             elif u.kind == 'class':
                 head = m[u.start:u.head_end]
-                cname = class_name(head)
+                scope = class_scope(head)
+                cname = scope[-1] if scope else None
                 if not cname or re.search(r'\bunion\s+' + cname, head):
                     continue
-                key = '::'.join(names + [cname])
+                key = '::'.join(names + scope)
                 base = re.search(r'(?<!:):(?!:)\s*(?:(?:public|protected|private|virtual)\s+)*(?:\w+\s*::\s*)*(\w+)',
                                  head[after_template_headers(head):])
                 if base:
@@ -1052,7 +1211,7 @@ def collect_inits(text, inits, ctors, bases=None, methods=None):
                         found = member_initializer(strip_comments(text[c.start:c.end]))
                         if found:
                             inits.setdefault(key, []).append(found)
-                walk(u.children, names + [cname])
+                walk(u.children, names + scope)
     walk(cxxscan.units(m, 0, len(m)), [])
 
 
@@ -1109,6 +1268,10 @@ def main():
     rw.inits, rw.ctors, rw.bases, rw.methods = {}, set(), {}, set()
     for p in paths:
         collect_inits(open(p, encoding='utf-8', errors='replace').read(), rw.inits, rw.ctors, rw.bases, rw.methods)
+    # the classes with a declared constructor, by plain name, and the
+    # aliases of them (CellStruct for Vector2D<short>)
+    rw.ctor_types = {k.split('::')[-1] for k in rw.ctors}
+    rw.ctor_types |= {a for a, b in names.aliases.items() if b in rw.ctor_types}
     drops = {}
     if args.drops and os.path.exists(args.drops):
         for line in open(args.drops):
