@@ -114,6 +114,10 @@ void Read_General(CCINIClass * ini)
 {
 	// The help's value is `yes`; read as the game reads its own booleans.
 	General.LoadSpecialYuriUI = ini->ReadBool("General", "LoadSpecialYuriUI", General.LoadSpecialYuriUI);
+	char plane[sizeof(General.Spyplane)];
+	ini->ReadString("General", "Spyplane", General.Spyplane, plane, sizeof(plane));
+	std::memcpy(General.Spyplane, plane, sizeof(plane));
+	General.SpyplanesNum = ini->ReadInteger("General", "SpyplanesNum", General.SpyplanesNum);
 	NewInfDeaths.Read(ini, "NewInfDeaths");
 	NewInfMutations.Read(ini, "NewInfMutations");
 }

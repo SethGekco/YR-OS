@@ -19,6 +19,8 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "super/psydom.h"
 #include "super/superweapontypeclass.h"
 #include "team/reinforcements.h"
@@ -26,6 +28,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 using namespace W10a;
@@ -528,6 +531,26 @@ void TestDrops(World & world)
 		weapon.Super.Launch(CellStruct{7, 5}, false);
 		Check("spy plane: one per Allied paradrop entry", W15aLaunch::Fleet::SentTo("SPYP", 7, 5, &house) == 3
 			&& W15aLaunch::Planes().size() == 3);
+		// Library Alpha 1 (RockPatch 1.04): the defaults are the
+		// executable's; Spyplane= names the type, SpyplanesNum= the count.
+		Library::Select(Library::Id::Alpha1);
+		W15aLaunch::Planes().clear();
+		weapon.Super.Launch(CellStruct{7, 5}, false);
+		Check("alpha1 spy plane, the defaults: as the executable", W15aLaunch::Fleet::SentTo("SPYP", 7, 5, &house) == 3
+			&& W15aLaunch::Planes().size() == 3);
+		std::strcpy(Library::Alpha1::General.Spyplane, "PDPLANE");
+		Library::Alpha1::General.SpyplanesNum = 2;
+		W15aLaunch::Planes().clear();
+		weapon.Super.Launch(CellStruct{7, 5}, false);
+		Check("alpha1 spy plane: Spyplane= and SpyplanesNum=", W15aLaunch::Fleet::SentTo("PDPLANE", 7, 5, &house) == 2
+			&& W15aLaunch::Planes().size() == 2);
+		std::strcpy(Library::Alpha1::General.Spyplane, "NOSUCH");
+		W15aLaunch::Planes().clear();
+		Unsorted::CurrentSWType = 99;
+		weapon.Super.Launch(CellStruct{7, 5}, true);
+		Check("alpha1 spy plane, an unknown type: none, the player's line", W15aLaunch::Planes().empty()
+			&& Unsorted::CurrentSWType == -1);
+		Library::Clear();
 		rules.AllyParaDropNum.RemoveItem(0);
 		W15aLaunch::Planes().clear();
 		Unsorted::CurrentSWType = 99;

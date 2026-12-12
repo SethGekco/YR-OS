@@ -254,7 +254,7 @@ are not part of it.
 | `[General] NewPlayableCountries`, more than 80 playable countries (1.02) | tag, limit | |
 | `[SpecialColors]`, weapon `UseSpecialColor` (radiation beam colours) (1.03) | tags | |
 | Extra palettes without a limit (buildings, infantry, animations) (1.03) | limit | |
-| `[General] Spyplane`, `SpyplanesNum` (this spelling until 1.05) (1.04) | tags | |
+| `[General] Spyplane`, `SpyplanesNum` (this spelling until 1.05) (1.04) | tags | built 12-12: the spy plane superweapon sends SpyplanesNum planes (default: one per Allied paradrop entry, as gamemd) of type Spyplane (default SPYP); gamemd's checks (a cell on the map, the Allied paradrop counts equal) kept. INI keys are case-sensitive (CRC of the bytes; tested), so the 1.05 spelling is not read. Open for the black-box check: whether the paradrop-count check still applies with SpyplanesNum set |
 | `[MenuColors]`, `[Colors] ThirdLoad` (1.04) | tags | |
 | `Type=NewParaDrop` with `ParaDropInf`, `ParaDropNum`, `ParaDropPlane` (1.04b) | tags | |
 | Building theater images with any first letter (1.04b) | vanilla change | |

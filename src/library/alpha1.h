@@ -19,6 +19,14 @@ struct GeneralSettings
 	// BKGDSMY.SHP, RADARY.SHP, UIBKGDY.PAL, RADARYURI.PAL), the names the
 	// executable already loads for Yuri.
 	bool LoadSpecialYuriUI = false;
+
+	// Spyplane= and SpyplanesNum= (1.04; the spelling of this series,
+	// SpyPlane and SpyPlanesNum from 1.05): the spy plane superweapon's
+	// aircraft type (the executable's SPYP) and how many come (-1, the
+	// default: the executable's one for each entry of the Allied paradrop
+	// list).
+	char Spyplane[32] = "SPYP";
+	int SpyplanesNum = -1;
 };
 
 extern GeneralSettings General;

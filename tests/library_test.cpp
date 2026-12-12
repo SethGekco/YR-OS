@@ -99,6 +99,27 @@ void TestAlpha1General()
 	Library::Clear();
 	Check("cleared: the default again, not chosen", !Library::Alpha1::General.LoadSpecialYuriUI
 		&& !Library::Alpha1::Special_Yuri_UI());
+
+	// Spyplane= and SpyplanesNum=, this series' spelling: the 1.05 one
+	// (SpyPlane=) is another key.
+	Check("spy plane defaults", std::strcmp(Library::Alpha1::General.Spyplane, "SPYP") == 0
+		&& Library::Alpha1::General.SpyplanesNum == -1);
+	CCINIClass later;
+	TextStraw laterText("[General]\nSpyPlane=BPLN\nSpyPlanesNum=4\n");
+	Check("the 1.05 INI loads", later.Load(laterText, false));
+	Library::Select(Library::Id::Alpha1);
+	Library::Read_General(&later);
+	Check("the 1.05 spelling: not read", std::strcmp(Library::Alpha1::General.Spyplane, "SPYP") == 0
+		&& Library::Alpha1::General.SpyplanesNum == -1);
+	CCINIClass spy;
+	TextStraw spyText("[General]\nSpyplane=BPLN\nSpyplanesNum=2\n");
+	Check("the spy plane INI loads", spy.Load(spyText, false));
+	Library::Read_General(&spy);
+	Check("Spyplane= and SpyplanesNum= read", std::strcmp(Library::Alpha1::General.Spyplane, "BPLN") == 0
+		&& Library::Alpha1::General.SpyplanesNum == 2);
+	Library::Clear();
+	Check("spy plane cleared", std::strcmp(Library::Alpha1::General.Spyplane, "SPYP") == 0
+		&& Library::Alpha1::General.SpyplanesNum == -1);
 }
 
 // Alpha 1's -LOG: DEBUG.txt with the game's debug prints, only with the

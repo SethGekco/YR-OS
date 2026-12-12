@@ -842,6 +842,8 @@ void SuperClass::CreateChronoAnim(CoordStruct coords)
 #include "cell/cellclass.h"
 #include "foot/footclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
@@ -1406,6 +1408,26 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		}
 		return;
 	case 8: { // spy plane
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha1 Spyplane, SpyplanesNum (1.04): the plane's
+			// type, and how many come; the executable's checks kept.
+			if (Library::Active(Library::Id::Alpha1)) {
+				int const type = AircraftTypeClass::FindIndex(Library::Alpha1::General.Spyplane);
+				int const count = Library::Alpha1::General.SpyplanesNum >= 0 ? Library::Alpha1::General.SpyplanesNum
+					: rules->AllyParaDropInf.Count;
+				CellClass * const at = map.GetCellAt(cell);
+				if (at != nullptr && at != &MapClass::InvalidCell
+					&& rules->AllyParaDropInf.Count == rules->AllyParaDropNum.Count && type != -1) {
+					for (int i = 0; i < count; ++i) {
+						Owner->SendSpyPlanes(type, 1, Mission::SpyplaneApproach, at, nullptr);
+					}
+				}
+				if (isPlayer) {
+					Unready("EVA_SpyPlaneReady");
+				}
+				return;
+			}
+		}
 		int const plane = AircraftTypeClass::FindIndex("SPYP");
 		CellClass * const target = map.GetCellAt(cell);
 		if (target != nullptr && target != &MapClass::InvalidCell
