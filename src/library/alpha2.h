@@ -64,8 +64,11 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini);
 // A key missing takes the original's value (modelled: the help asks for
 // all of them), DomGround= and DomLevel= 0 (the help). Its lines are the
 // Psychic Dominator's unless EvaReady=, EvaActivated= or EvaDetected= say
-// others (modelled). The 1.06 keys (DomLight=, DomCapture=) are not this
-// series'. Like Alpha 1's paradrop clones, a clone's kind is none (-1).
+// others (modelled). Like Alpha 1's paradrop clones, a clone's kind is
+// none (-1). Series 3 (Alpha 3, 1.06) adds DomLight= and DomCapture=
+// (yes by default): DomLight=no keeps the run from lighting the map (each
+// reader of the Dominator's lighting takes the one it would take without
+// it), DomCapture=no keeps it from capturing (the damage is still dealt).
 bool Is_Dominator_Clone(SuperWeaponTypeClass const * type);
 
 // A Psychic Dominator launched: `type`'s keys are in force for the run
@@ -115,9 +118,16 @@ void Tag_Nuke(BulletClass const * bullet, int super, bool payload);
 int Nuke_Up_Of(BulletClass const * bullet);
 int Nuke_Payload_Of(BulletClass const * bullet);
 void Untag_Nuke(BulletClass const * bullet);
-// The lighting of a clone's run in force, null while none is.
+// The lighting of a clone's run in force, null while none is; for a run
+// with DomLight=no the lighting the readers take after the Dominator's
+// (the nuclear flash's while it fades in, else the map's).
 LightingStruct const * Dominator_Lighting();
-// A clone's run's ambient and ambient change rate, else the values given.
+// False while a clone's run with DomLight=no (Dominator_Lit) or
+// DomCapture=no (Dominator_Captures) is in force.
+bool Dominator_Lit();
+bool Dominator_Captures();
+// A clone's run's ambient and ambient change rate, else the values given;
+// for a run with DomLight=no the rate without the Dominator.
 int Dominator_Ambient(int ambient);
 int Dominator_Change_Rate(int rate);
 

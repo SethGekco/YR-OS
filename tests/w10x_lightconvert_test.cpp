@@ -23,11 +23,16 @@
 #include "drawing/drawing.h"
 #include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
+#include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
+#include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
 #include "super/chronoscreeneffect.h"
 #include "super/lightningstorm.h"
 #include "super/nukeflash.h"
 #include "super/psydom.h"
+#include "super/superweapontypeclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -460,6 +465,30 @@ void TestScreenEffects()
 	{
 		LightConvertClass light(&P, &Other, &surface, 400, 500, 600, true, nullptr, 1);
 		Check("dominator: tint", light.Tinted && Is(light.Color2, 2000, 100, 0));
+	}
+	// Library Alpha 3 (RockPatch 1.06): a Psychic Dominator clone's run
+	// with DomLight=no tints nothing.
+	{
+		static RulesClass rules;
+		RulesClass * const savedRules = RulesClass::Instance;
+		RulesClass::Instance = &rules;
+		SuperWeaponTypeClass * const type = new SuperWeaponTypeClass("W10XDOM"); // kept
+		CCINIClass ini;
+		ini.WriteString("W10XDOM", "Type", "NewDominator");
+		ini.WriteString("W10XDOM", "DomLight", "no");
+		Library::Select(Library::Id::Alpha3);
+		Library::Alpha2::Read_Super_Weapon_Type(type, &ini);
+		Library::Alpha2::Start_Dominator(type);
+		{
+			LightConvertClass light(&P, &Other, &surface, 400, 500, 600, true, nullptr, 1);
+			Check("alpha3 unlit dominator clone: untinted", !light.Tinted && Is(light.Color1, 400, 500, 600));
+		}
+		Library::Clear();
+		{
+			LightConvertClass light(&P, &Other, &surface, 400, 500, 600, true, nullptr, 1);
+			Check("cleared: the dominator's tint", light.Tinted && Is(light.Color2, 2000, 100, 0));
+		}
+		RulesClass::Instance = savedRules;
 	}
 	NukeFlash::Status = 0;
 	PsyDom::Status = 0;

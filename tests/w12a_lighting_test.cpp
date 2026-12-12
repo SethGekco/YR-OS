@@ -179,6 +179,32 @@ void TestUpdateLighting()
 		Check("without the library: the map's", scenario.AmbientTarget == 44 && last(-70, 0, 10000, true));
 		PsyDom::Status = 5;
 	}
+	// Library Alpha 3 (RockPatch 1.06): DomLight=no keeps a clone's run
+	// from lighting the map; Alpha 2 does not read the key.
+	{
+		SuperWeaponTypeClass * const type = new SuperWeaponTypeClass("W12ADOML");
+		CCINIClass ini;
+		ini.WriteString("W12ADOML", "Type", "NewDominator");
+		ini.WriteString("W12ADOML", "DomAmbient", "120");
+		ini.WriteString("W12ADOML", "DomRed", "85");
+		ini.WriteString("W12ADOML", "DomLight", "no");
+		Library::Select(Library::Id::Alpha3);
+		Library::Alpha2::Read_Super_Weapon_Type(type, &ini);
+		Library::Alpha2::Start_Dominator(type);
+		PsyDom::Status = 2;
+		scenario.AmbientTarget = 0;
+		ScenarioClass::UpdateLighting();
+		Check("alpha3 DomLight=no: the map's own light", scenario.AmbientTarget == 11 && last(-1, -1, -1, false));
+		Library::Clear();
+		Library::Select(Library::Id::Alpha2);
+		Library::Alpha2::Read_Super_Weapon_Type(type, &ini);
+		Library::Alpha2::Start_Dominator(type);
+		ScenarioClass::UpdateLighting();
+		Check("alpha2 does not read DomLight: its own light", scenario.AmbientTarget == 120
+			&& last(850, 0, 10000, true));
+		Library::Clear();
+		PsyDom::Status = 5;
+	}
 
 	LightConvertClass::Array.RemoveItem(LightConvertClass::Array.FindItemIndex(&light));
 	Drawing::ColorMode = savedDrawingMode;

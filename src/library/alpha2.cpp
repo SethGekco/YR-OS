@@ -15,7 +15,9 @@
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 #include "runtime/vectorclass.h"
+#include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
+#include "super/nukeflash.h"
 #include "super/psydom.h"
 #include "super/superweapontypeclass.h"
 #include "types/warheadtypeclass.h"
@@ -160,6 +162,9 @@ struct DominatorClone
 	Given<int> Ground;
 	Given<int> Level;
 	Given<int> ChangeRate;
+	// Series 3 (1.06): DomLight=, DomCapture=.
+	Given<bool> Light;
+	Given<bool> Capture;
 };
 DynamicVectorClass<DominatorClone *> Dominators;
 
@@ -245,6 +250,16 @@ void Read_Dominator(SuperWeaponTypeClass const * type, INIClass * ini)
 	number("DomGround", clone.Ground);
 	number("DomLevel", clone.Level);
 	number("DomAmbientChangeRate", clone.ChangeRate);
+	if (Alpha_Series() >= 3) {
+		auto const yes = [&](char const * key, Given<bool> & field) {
+			if (given(key)) {
+				field.Value = ini->ReadBool(section, key, field.Value);
+				field.Set = true;
+			}
+		};
+		yes("DomLight", clone.Light);
+		yes("DomCapture", clone.Capture);
+	}
 }
 
 // A nuclear missile clone's keys (Type=NewNuke).
@@ -396,6 +411,8 @@ struct DominatorRun
 	int Ambient = 0;
 	LightingStruct Lighting;
 	int ChangeRate = 0;
+	bool Light = true;
+	bool Capture = true;
 };
 // The clone's run in force (Active), and the rules' own values while the
 // clone's stand in their place (Swapped).
@@ -626,6 +643,10 @@ void Start_Dominator(SuperWeaponTypeClass const * type)
 	Running.Lighting.Ground = clone->Ground.Or(0);
 	Running.Lighting.Level = clone->Level.Or(0);
 	Running.ChangeRate = clone->ChangeRate.Or(scenario->DominatorAmbientChangeRate);
+	// Series 3 (1.06): both on unless the keys say no.
+	bool const later = Alpha_Series() >= 3;
+	Running.Light = !later || clone->Light.Or(true);
+	Running.Capture = !later || clone->Capture.Or(true);
 }
 
 void Swap_Dominator_Rules(bool in)
@@ -763,7 +784,26 @@ void Untag_Nuke(BulletClass const * bullet)
 
 LightingStruct const * Dominator_Lighting()
 {
-	return Running.Active && In_Series() ? &Running.Lighting : nullptr;
+	if (!Running.Active || !In_Series()) {
+		return nullptr;
+	}
+	if (!Running.Light) {
+		// The lighting the readers take after the Dominator's: the nuclear
+		// flash's while it fades in, else the map's own.
+		ScenarioClass * const scenario = ScenarioClass::Instance;
+		return NukeFlash::IsFadingIn() ? &scenario->NukeLighting : &scenario->NormalLighting;
+	}
+	return &Running.Lighting;
+}
+
+bool Dominator_Lit()
+{
+	return !Running.Active || !In_Series() || Running.Light;
+}
+
+bool Dominator_Captures()
+{
+	return !Running.Active || !In_Series() || Running.Capture;
 }
 
 int Dominator_Ambient(int ambient)
@@ -773,7 +813,14 @@ int Dominator_Ambient(int ambient)
 
 int Dominator_Change_Rate(int rate)
 {
-	return Dominator_Lighting() != nullptr ? Running.ChangeRate : rate;
+	if (Dominator_Lighting() == nullptr) {
+		return rate;
+	}
+	if (!Running.Light) {
+		// The rate without the Dominator (LogicClass::AI's last branch).
+		return FPU::Ftol(FPU::Chop_Multiply(RulesClass::Instance->AmbientChangeRate, 900.0));
+	}
+	return Running.ChangeRate;
 }
 
 void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini)

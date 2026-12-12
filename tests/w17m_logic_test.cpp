@@ -32,11 +32,15 @@
 
 #include "display/displayclass.h"
 #include "game/mainloop.h"
+#include "ini/cciniclass.h"
 #include "layer/logicclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "runtime/fpu.h"
 #include "session/sessionclass.h"
 #include "super/nukeflash.h"
 #include "super/psydom.h"
+#include "super/superweapontypeclass.h"
 #include "team/teamclass.h"
 #include "trigger/tactionclass.h"
 #include "trigger/tagclass.h"
@@ -408,6 +412,26 @@ void TestAmbient()
 	PsyDom::Status = 1;
 	LogicClass::Instance.Update();
 	Check("ambient: the dominator's rate", world->Scenario.AmbientTimer.TimeLeft == 9);
+	// Library Alpha 3 (RockPatch 1.06): a clone's run with DomLight=no
+	// takes the rate without the Dominator (0.2 x 900).
+	{
+		SuperWeaponTypeClass * const type = new SuperWeaponTypeClass("W17MDOM"); // kept
+		CCINIClass ini;
+		ini.WriteString("W17MDOM", "Type", "NewDominator");
+		ini.WriteString("W17MDOM", "DomAmbientChangeRate", "4");
+		ini.WriteString("W17MDOM", "DomLight", "no");
+		Library::Select(Library::Id::Alpha3);
+		Library::Alpha2::Read_Super_Weapon_Type(type, &ini);
+		Library::Alpha2::Start_Dominator(type);
+		Quiet();
+		world->Rules.AmbientChangeRate = 0.2;
+		world->Scenario.AmbientCurrent = 10;
+		world->Scenario.AmbientTarget = 40;
+		PsyDom::Status = 1; // the last update moved it on
+		LogicClass::Instance.Update();
+		Check("ambient: alpha3 unlit clone, the plain rate", world->Scenario.AmbientTimer.TimeLeft == 180);
+		Library::Clear();
+	}
 	PsyDom::Status = 0;
 
 	// Nothing with time left, at the target or at the rate 0.

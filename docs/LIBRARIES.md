@@ -307,7 +307,7 @@ working custom action) ask for series 2 only.
 | `Type=NewSpyPlane` with `SpyPlane`, `SpyPlanesNum`, `IsAirstrike` (1.06) | tags | planned |
 | `Type=Fire` superweapon: the EMPulseCannon building fires its Primary weapon, no range limit (1.06) | tags | planned |
 | `Type=Animation` superweapon with `Animation=` (1.06) | tags | planned |
-| `DomLight`, `DomCapture` for Dominator clones (1.06) | tags | planned |
+| `DomLight`, `DomCapture` for Dominator clones (1.06) | tags | built 12-12: read on Alpha 2's clones (Type=NewDominator) in series 3 only, yes by default (modelled: the help's example gives both). DomLight=no: the run leaves the map's light (UpdateLighting takes the map's ambient and no tint; the screen tint, the cells', units' and infantry's light and the ambient change rate are those without the Dominator: the nuclear flash's while it fades in, else the map's own). DomCapture=no: the blast catches nothing; its animation and damage stay. Open for the black-box check: whether DomLight=no also kept the run's ambient fade (modelled: none) |
 | `HasSpotlight` works again (1.06) | tag, vanilla change | planned |
 | The AI fires custom superweapons; `AITargetingType` 1, 6, 8, 10 (1.06) | tags | planned |
 | RockPatch's own bugs fixed in 1.06: RadBeam and ChronoBeam colours, the Psychic Dominator clone code | none | nothing to do: gamemd never had them |

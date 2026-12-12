@@ -709,6 +709,13 @@ void PsyDom::Fire()
 	} else {
 		cells = CellSpread::NumCells[range]; // 0x7ED3D0
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha3 DomCapture (1.06): a clone's run that captures
+		// nothing.
+		if (!Library::Alpha2::Dominator_Captures()) {
+			cells = 0;
+		}
+	}
 	DynamicVectorClass<TechnoClass *> caught; // grows by 10
 	for (int i = 0; i < cells; ++i) {
 		CellStruct const & offset = Unsorted::CellSpreadTable[i]; // 0xABD490

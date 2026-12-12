@@ -25,10 +25,14 @@
 #include "animtype/animtypeclass.h"
 #include "display/displayclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
 #include "ionblast/ionblastclass.h"
+#include "library/alpha2.h"
+#include "library/library.h"
 #include "session/sessionclass.h"
 #include "super/lightningstorm.h"
 #include "super/psydom.h"
+#include "super/superweapontypeclass.h"
 #include "trigger/destroyedobjects.h"
 #include "unittype/unittypeclass.h"
 
@@ -253,6 +257,73 @@ void TestNegativeRange()
 	PsyDom::Coords = CellStruct{0, 0};
 }
 
+// Library Alpha 3 (RockPatch 1.06): a Psychic Dominator clone's run with
+// DomCapture=no catches nothing (the blast and its damage all the same);
+// DomCapture=yes, or Alpha 2 (which does not read the key), catches.
+void TestCloneCapture()
+{
+	static HouseTypeClass country;
+	static HouseClass dominator;
+	dominator.Type = &country;
+	dominator.IsHumanPlayer = true;
+	static UnitTypeClass plain;
+	static AnimTypeClass ring;
+	SuperWeaponTypeClass * const type = new SuperWeaponTypeClass("W12ADOMC"); // kept
+	struct Outcome
+	{
+		bool Caught = false;
+		bool Free = false;
+		bool Blasted = false;
+	};
+	auto const fire = [&](Library::Id id, char const * capture) {
+		world.Reset();
+		world.Rules.DominatorCaptureRange = 1;
+		world.Rules.PermaControlledAnimationType = &ring;
+		PsyDom::Owner = &dominator;
+		PsyDom::Coords = CellStruct{5, 5};
+		Library::Clear();
+		Library::Select(id);
+		CCINIClass ini;
+		ini.WriteString("W12ADOMC", "Type", "NewDominator");
+		if (capture != nullptr) {
+			ini.WriteString("W12ADOMC", "DomCapture", capture);
+		}
+		Library::Alpha2::Read_Super_Weapon_Type(type, &ini);
+		Library::Alpha2::Start_Dominator(type);
+		FakeTechno target(AbstractType::Unit);
+		Put(target, plain, 5, 5, 128, 128);
+		Chain(world.At(5, 5), {&target});
+		Game::IsActive = true;
+		Unsorted::ScenarioInit = 1;
+		Outcome outcome;
+		{
+			Cleanup cleanup;
+			PsyDom::Fire();
+			outcome.Blasted = IonBlastClass::Array.Count == cleanup.Blasts + 1;
+			outcome.Caught = Caught(target, &dominator, &ring, 0);
+			outcome.Free = Free(target);
+			target.MindControlRingAnim = nullptr;
+		}
+		Game::IsActive = false;
+		Unsorted::ScenarioInit = 0;
+		Library::Clear();
+		world.Reset();
+		world.Rules.DominatorCaptureRange = 0;
+		world.Rules.PermaControlledAnimationType = nullptr;
+		PsyDom::Owner = nullptr;
+		PsyDom::Coords = CellStruct{0, 0};
+		return outcome;
+	};
+	Outcome const none = fire(Library::Id::Alpha3, "no");
+	Check("alpha3 DomCapture=no: nothing caught, the blast all the same", none.Free && none.Blasted);
+	Outcome const yes = fire(Library::Id::Alpha3, "yes");
+	Check("alpha3 DomCapture=yes: caught", yes.Caught && yes.Blasted);
+	Outcome const missing = fire(Library::Id::Alpha3, nullptr);
+	Check("alpha3 without the key: caught", missing.Caught && missing.Blasted);
+	Outcome const older = fire(Library::Id::Alpha2, "no");
+	Check("alpha2 does not read DomCapture: caught", older.Caught && older.Blasted);
+}
+
 } // namespace
 
 int main()
@@ -261,6 +332,7 @@ int main()
 	worldPointer = &theWorld;
 	TestFire(false);
 	TestFire(true);
+	TestCloneCapture();
 	if constexpr (Fixes::Enabled) {
 		// A negative range reads the word before the count table in the
 		// executable (garbage): only the fix catches nothing (FIX

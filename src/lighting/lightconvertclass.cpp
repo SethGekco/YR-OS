@@ -139,6 +139,13 @@ LightConvertClass::LightConvertClass(BytePalette const * palette1, BytePalette c
 	} else {
 		effectRuns = false;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha3 DomLight (1.06): a clone's run that lights nothing
+		// tints nothing.
+		if (effectRuns && effect == ScreenEffect::Dominator && !Library::Alpha2::Dominator_Lit()) {
+			effectRuns = false;
+		}
+	}
 	// The executable reads the effect's colour through the scenario
 	// pointer unchecked; without a scenario the light is applied as if no
 	// effect ran.

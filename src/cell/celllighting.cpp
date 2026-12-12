@@ -132,6 +132,15 @@ void CellClass::ProcessColourComponents(int * scale, int * lights, int * ambient
 		*ambient += normalLight.Level * level - normalLight.Ground; // +0x3544, +0x3540
 		*terrain += (level + 4) * normalLight.Level - normalLight.Ground;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha3 DomLight (1.06): a clone's run that lights nothing
+		// stands the map's lighting in for its own (above), and the first
+		// term takes the map's level, not the nuclear flash's.
+		if (!LightningStorm::IsActive() && PsyDom::Active() && !NukeFlash::IsFadingIn()
+			&& !Library::Alpha2::Dominator_Lit()) {
+			*ambient += (normalLight.Level - nukeLight.Level) * level;
+		}
+	}
 	if (*ambient >= 2000) {
 		*ambient = 2000;
 	}

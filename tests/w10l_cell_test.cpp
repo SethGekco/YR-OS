@@ -825,6 +825,27 @@ void Test_LightOnMap()
 		Library::Clear();
 		Expect_Light("light: without the library the map's", 0, 800 + 5 * 2 - 4, 800 + 9 * 6 - 4, 1000, 900, 800);
 	}
+	// Library Alpha 3 (RockPatch 1.06): a clone's run with DomLight=no
+	// lights the cell as it would be lit without it: the nuke flash's while
+	// it fades in, else the map's own (the quirk gone with the Dominator).
+	{
+		SuperWeaponTypeClass * const type = new SuperWeaponTypeClass("W10LDOMX");
+		CCINIClass ini;
+		ini.WriteString("W10LDOMX", "Type", "NewDominator");
+		ini.WriteString("W10LDOMX", "DomLevel", "3");
+		ini.WriteString("W10LDOMX", "DomLight", "no");
+		Library::Select(Library::Id::Alpha3);
+		Library::Alpha2::Read_Super_Weapon_Type(type, &ini);
+		Library::Alpha2::Start_Dominator(type);
+		Expect_Light("light: alpha3 unlit clone, the flash fading in", 0, 800 + 5 * 2 - 2, 800 + 5 * 6 - 2, 1000, 900,
+			800);
+		NukeFlash::Status = 0;
+		Expect_Light("light: alpha3 unlit clone, the map's own", 0, 800 + 20 * 2 - 30, 800 + 20 * 6 - 30, 1000, 900,
+			800);
+		NukeFlash::Status = 1;
+		Library::Clear();
+		Expect_Light("light: alpha3 cleared, the dominator's", 0, 800 + 5 * 2 - 4, 800 + 9 * 6 - 4, 1000, 900, 800);
+	}
 	LightningStorm::Active = true;
 	Expect_Light("light: the lightning storm goes before both", 0, 800 + 7 * 2 - 3, 800 + 7 * 6 - 3, 1000, 900, 800);
 	LightningStorm::Active = false;

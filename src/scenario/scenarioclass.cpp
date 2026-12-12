@@ -159,6 +159,13 @@ void ScenarioClass::UpdateLighting()
 		towards(scenario->IonAmbient, scenario->IonLighting); // +0x3548, +0x354C
 	} else if (PsyDom::Status != 0 && PsyDom::Status != 5) { // 0xA9FAC0
 		if constexpr (Library::Points) {
+			// LIBRARY Alpha3 DomLight (1.06): a clone's run that lights
+			// nothing leaves the map's own light.
+			if (!Library::Alpha2::Dominator_Lit()) {
+				scenario->AmbientTarget = scenario->AmbientOriginal;
+				RecalcLighting(-1, -1, -1, false);
+				return;
+			}
 			// LIBRARY Alpha2 NewDominator (1.05): a clone's own lighting.
 			if (LightingStruct const * const clone = Library::Alpha2::Dominator_Lighting()) {
 				towards(Library::Alpha2::Dominator_Ambient(scenario->DominatorAmbient), *clone);
