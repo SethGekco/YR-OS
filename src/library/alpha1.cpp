@@ -1,6 +1,7 @@
 #include "library/alpha1.h"
 
 #include "animtype/animtypeclass.h"
+#include "convert/colorscheme.h"
 #include "ini/cciniclass.h"
 #include "library/library.h"
 #include "runtime/debuglog.h"
@@ -172,6 +173,14 @@ void Start_Up(int argc, char const * const * argv)
 			return;
 		}
 	}
+}
+
+ColorScheme * Third_Load_Scheme(int side)
+{
+	if (!Active(Id::Alpha1) || side != 2) {
+		return nullptr;
+	}
+	return ColorScheme::Find("ThirdLoad", 1);
 }
 
 bool Logging()

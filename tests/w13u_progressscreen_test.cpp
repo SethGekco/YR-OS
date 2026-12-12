@@ -27,6 +27,8 @@
 
 #include "convert/colorscheme.h"
 #include "graphics/surface.h"
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "ui/loadprogressmanager.h"
@@ -202,6 +204,20 @@ void TestSchemes()
 	Check("side scheme: soviet", screen->GetSideScheme() == soviet);
 	screen->SetSide(-1);
 	Check("side scheme: -1 is soviet", screen->GetSideScheme() == soviet);
+	// Library Alpha 1 (RockPatch 1.04): side 2 takes the ThirdLoad scheme
+	// ([Colors] ThirdLoad=) when there is one; SovietLoad without it, or
+	// without the library.
+	screen->SetSide(2);
+	Check("side scheme: 2 is soviet", screen->GetSideScheme() == soviet);
+	Library::Select(Library::Id::Alpha1);
+	Check("alpha1, no ThirdLoad: soviet", screen->GetSideScheme() == soviet);
+	ColorScheme * const third = Make("ThirdLoad", 1);
+	Check("alpha1: side 2 is ThirdLoad", screen->GetSideScheme() == third);
+	screen->SetSide(1);
+	Check("alpha1: side 1 still soviet", screen->GetSideScheme() == soviet);
+	Library::Clear();
+	screen->SetSide(2);
+	Check("no library, ThirdLoad there: soviet", screen->GetSideScheme() == soviet);
 
 	SessionClass & session = SessionClass::Instance;
 	int const savedMode = session.GameMode;

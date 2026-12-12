@@ -8,6 +8,8 @@
 #include "drawing/textprint.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "platform/window.h"
 #include "runtime/color.h"
@@ -444,6 +446,12 @@ void ProgressScreenClass::Draw(int x, int y)
 			}
 			// GetSideScheme in line.
 			scheme = ColorScheme::Find(PlayerSide == 0 ? "AlliedLoad" : "SovietLoad", 1); // 0x836EC0, 0x836EB4
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha1 ThirdLoad: Yuri's side's own text colour.
+				if (ColorScheme * const third = Library::Alpha1::Third_Load_Scheme(PlayerSide)) {
+					scheme = third;
+				}
+			}
 		} else {
 			if (name == nullptr) {
 				name = NodeNameType::Array.Items[0]->Name; // 0xA8DA78; +0x00

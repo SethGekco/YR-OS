@@ -5,6 +5,7 @@
 
 class AnimTypeClass;
 class CCINIClass;
+class ColorScheme;
 
 namespace Library {
 namespace Alpha1 {
@@ -55,6 +56,14 @@ AnimTypeClass * New_Infantry_Mutation(int infDeath);
 // Whether Yuri's side keeps its own side number for its archives: the
 // library is chosen and LoadSpecialYuriUI is on.
 bool Special_Yuri_UI();
+
+// [Colors] ThirdLoad= (1.04): the loading screen's text colour for side 2
+// (Yuri), where the executable uses SovietLoad. The rules make a colour
+// scheme of every [Colors] key, so the key needs nothing of its own; this
+// answers the one-shade scheme "ThirdLoad" for side 2 with the library
+// chosen, null otherwise or without one (SovietLoad then, as the
+// executable).
+ColorScheme * Third_Load_Scheme(int side);
 
 // The command line (1.04): `-LOG` (any letter case, anywhere in an
 // argument, as the game reads its later switches) writes the game's debug

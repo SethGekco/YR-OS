@@ -7,6 +7,8 @@
 #include "file/filesystem.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "runtime/fpu.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -113,6 +115,12 @@ int ProgressScreenClass::GetSide() const
 // gamemd 0x642B30 ProgressScreenClass::GetSideScheme() const (?)
 ColorScheme * ProgressScreenClass::GetSideScheme() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha1 ThirdLoad: Yuri's side's own text colour.
+		if (ColorScheme * const third = Library::Alpha1::Third_Load_Scheme(PlayerSide)) {
+			return third;
+		}
+	}
 	return ColorScheme::Find(PlayerSide == 0 ? "AlliedLoad" : "SovietLoad", 1); // 0x836EC0, 0x836EB4
 }
 
@@ -122,6 +130,12 @@ ColorScheme * ProgressScreenClass::GetLocalScheme() const
 	int const mode = SessionClass::Instance.GameMode; // 0xA8B238
 	if ((mode == 3 || mode == 4) && NodeNameType::Array.Items[0]->SpectatorFlag == 0xFFFFFFFFu) { // 0xA8DA78; +0x6B
 		return ColorScheme::Find("LightGrey", 1); // 0x836ECC
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha1 ThirdLoad: Yuri's side's own text colour.
+		if (ColorScheme * const third = Library::Alpha1::Third_Load_Scheme(PlayerSide)) {
+			return third;
+		}
 	}
 	return ColorScheme::Find(PlayerSide == 0 ? "AlliedLoad" : "SovietLoad", 1);
 }
