@@ -248,7 +248,7 @@ are not part of it.
 |---|---|---|
 | InfDeath=10 no longer also plays 9's animation (1.01b), InfDeaths below 9 no longer mutate (1.04) | RockPatch's own bugs, fixed: at 1.04c the same as gamemd | nothing to do |
 | `[General] LoadSpecialYuriUI=yes`: sidec03.mix for Yuri, its own sidebar files (bkgdlgy.shp, bkgdmdy.shp, bkgdsmy.shp, radary.shp, uibkgdy.pal, radaryuri.pal) (1.01) | tag | built 12-12: Yuri's side keeps side 2 for its archives (SIDEC03MD.MIX, SIDEC03.MIX, which must exist, SIDENC03.MIX) and colour; gamemd already loads the Y file names for Yuri. A model of the help's words; the black-box comparison is open |
-| `[NewInfDeaths]` (InfDeath 101 on) and `[NewInfMutations]` (InfDeath 11 on, `[General] AnimToInfantry=`, art `MakeInfantry=`) (1.00) | tags | |
+| `[NewInfDeaths]` (InfDeath 101 on) and `[NewInfMutations]` (InfDeath 11 on, `[General] AnimToInfantry=`, art `MakeInfantry=`) (1.00) | tags | built 12-12: InfDeath 100 + n plays [NewInfDeaths] n as InfDeath 3 plays InfantryExplode; 11 to 99 mutate as 9 does into [NewInfMutations] n (10 stays the brute, as 1.01b fixed it); at the death switch, after the paradrop, laser-fence, DeathAnims and NotHuman paths. Open for the black-box check: whether the in-air immunity of InfDeath 9 covers the new mutations (modelled: no), and whether a new death's animation takes the killer's house (modelled: no) |
 | `-LOG`: the debug log written to DEBUG.txt (1.04) | command line | |
 | Desert and Urban random maps (1.01) | vanilla change | |
 | `[General] NewPlayableCountries`, more than 80 playable countries (1.02) | tag, limit | |

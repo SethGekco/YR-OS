@@ -13,6 +13,8 @@
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
 #include "particle/particletypeclass.h"
@@ -272,6 +274,23 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 			return true;
 		}
 
+		// LIBRARY Alpha1 NewInfMutations: the mutant a new mutation makes
+		// (null: the game's InfantryMutate).
+		AnimTypeClass * newMutant = nullptr;
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha1 NewInfDeaths: InfDeath 100 and up plays the
+			// listed animation as the soldier's death, as 3 plays
+			// InfantryExplode; 11 to 99 mutate as 9 does, into the listed
+			// mutant.
+			if (AnimTypeClass * const type = Library::Alpha1::New_Infantry_Death(death)) {
+				Animate(type, Location);
+				return false;
+			}
+			newMutant = Library::Alpha1::New_Infantry_Mutation(death);
+			if (newMutant != nullptr) {
+				death = 9;
+			}
+		}
 		switch (death) {
 		case 1:
 			PlayAnim(Sequence::Die1, true, false);
@@ -349,7 +368,12 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 				return true;
 			}
 			MarkAllOccupationBits(Location); // slot 60
-			AnimClass * const mutant = Animate(rules.InfantryMutate, Location); // +0xB4
+			AnimClass * mutant = nullptr;
+			if constexpr (Library::Points) {
+				mutant = Animate(newMutant != nullptr ? newMutant : rules.InfantryMutate, Location);
+			} else {
+				mutant = Animate(rules.InfantryMutate, Location); // +0xB4
+			}
 			if (mutant != nullptr) {
 				// The killer's house, else the attacking house; the
 				// mutant takes its colours (the colour scheme at the

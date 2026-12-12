@@ -23,13 +23,18 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
+#include "runtime/straw.h"
 #include "session/sessionclass.h"
 #include "types/warheadtypeclass.h"
 
 #include <cstdio>
+#include <cstring>
+#include <string>
 #include <vector>
 
 using namespace W12n;
@@ -83,6 +88,23 @@ bool SameCoords(CoordStruct const & a, CoordStruct const & b)
 }
 
 // The types of the animations made since `count`, in order.
+// An INI's text, as a straw.
+class TextStraw : public Straw
+{
+public:
+	explicit TextStraw(char const * text) : Text(text) {}
+	int Get(void * buffer, int length) override
+	{
+		int const left = static_cast<int>(Text.size()) - Position;
+		int const count = length < left ? length : left;
+		std::memcpy(buffer, Text.data() + Position, static_cast<std::size_t>(count));
+		Position += count;
+		return count;
+	}
+	std::string Text;
+	int Position = 0;
+};
+
 std::vector<AnimTypeClass *> Made(int count)
 {
 	std::vector<AnimTypeClass *> types;
@@ -559,6 +581,52 @@ int main()
 	Check("mutation, no attacker: the attacking house", MadeOnly(anims, &mutate)
 		&& AnimClass::Array.Items[anims]->Owner == &h.House && AnimClass::Array.Items[anims]->LightConvert == palette);
 	DropAnims(anims, destroyed);
+
+	// Library Alpha 1 (RockPatch 1.00 to 1.04c, docs/LIBRARIES.md):
+	// [NewInfDeaths] n is InfDeath 100 + n, a death animation (the soldier
+	// goes); [NewInfMutations] n is InfDeath 10 + n, a mutation as 9 makes,
+	// into that animation. 10 stays the brute; without the library, or
+	// without the entry, the executable's: nothing made.
+	{
+		static AnimTypeClass newDeath("RPDIE");
+		static AnimTypeClass newMutant("RPMUT");
+		CCINIClass ini;
+		TextStraw straw("[NewInfDeaths]\n1=RPDIE\n[NewInfMutations]\n1=RPMUT\n");
+		Check("alpha1: the lists load", ini.Load(straw, false));
+		Library::Select(Library::Id::Alpha1);
+		Library::Read_General(&ini);
+		ready();
+		warhead.InfDeath = 101;
+		kill(&enemy);
+		Check("alpha1 InfDeath 101: the new death, uninit", MadeOnly(anims, &newDeath) && soldier.UnInits == 1
+			&& soldier.AnimsPlayed == 0);
+		DropAnims(anims, destroyed);
+		ready();
+		warhead.InfDeath = 11;
+		kill(&enemy);
+		Check("alpha1 InfDeath 11: the new mutant in the killer's colours", MadeOnly(anims, &newMutant)
+			&& AnimClass::Array.Items[anims]->Owner == &h.Enemy && AnimClass::Array.Items[anims]->LightConvert == palette
+			&& soldier.OccupationMarks == 1 && soldier.UnInits == 1);
+		DropAnims(anims, destroyed);
+		ready();
+		warhead.InfDeath = 10;
+		kill(&enemy);
+		Check("alpha1 InfDeath 10: still the brute", MadeOnly(anims, &brute));
+		DropAnims(anims, destroyed);
+		ready();
+		warhead.InfDeath = 102;
+		kill(&enemy);
+		Check("alpha1 InfDeath 102, no entry: nothing made, uninit", Made(anims).empty() && soldier.UnInits == 1);
+		Library::Clear();
+		ready();
+		warhead.InfDeath = 101;
+		kill(&enemy);
+		Check("no library, InfDeath 101: nothing made", Made(anims).empty() && soldier.UnInits == 1);
+		ready();
+		warhead.InfDeath = 11;
+		kill(&enemy);
+		Check("no library, InfDeath 11: nothing made", Made(anims).empty() && soldier.UnInits == 1);
+	}
 	// A building on the cell leaves no room.
 	BuildingTypeClass hutType;
 	hutType.Strength = 100;

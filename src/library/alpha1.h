@@ -3,6 +3,7 @@
 // Not a game function: library Alpha 1, RockPatch 1.00 to 1.04c (series
 // RP-1; docs/LIBRARIES.md). Written from RockPatch's own help pages.
 
+class AnimTypeClass;
 class CCINIClass;
 
 namespace Library {
@@ -22,8 +23,21 @@ struct GeneralSettings
 
 extern GeneralSettings General;
 
-// Reads the keys above from [General] (the defaults when absent).
+// Reads the keys above from [General] (the defaults when absent), and
+// the lists [NewInfDeaths] and [NewInfMutations] (a list whose section is
+// absent stays as it was). After the rules' [Animations].
 void Read_General(CCINIClass * ini);
+
+// [NewInfDeaths] and [NewInfMutations] (1.00): `n=<animation>` lines, the
+// animations declared in [Animations]. A warhead's InfDeath 100 + n plays
+// [NewInfDeaths] n as the soldier's death, as InfDeath 3 plays
+// InfantryExplode (the soldier goes). InfDeath 10 + n, n from 1 to 89
+// (11 to 99), makes [NewInfMutations] n the mutant, as InfDeath 9 makes
+// InfantryMutate (the animation's MakeInfantry picks the AnimToInfantry
+// entry it becomes). InfDeath 10 stays InfantryBrute (1.01b). Null for
+// none: the library not chosen, another number, or no such entry.
+AnimTypeClass * New_Infantry_Death(int infDeath);
+AnimTypeClass * New_Infantry_Mutation(int infDeath);
 
 // Whether Yuri's side keeps its own side number for its archives: the
 // library is chosen and LoadSpecialYuriUI is on.
