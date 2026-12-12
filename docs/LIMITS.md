@@ -1,0 +1,112 @@
+# Engine limits (for the new engine)
+
+Status: started 12-12, kept up to date as waves meet limits. The owner's
+request: track every limit the new engine (the fork of YR OS) could raise
+or remove for modders, so none is lost by the time it is built.
+
+YR OS itself never changes these: it stays the carbon copy (a raised limit
+would change behavior, layout or saves). This list is for the fork, and
+for the community libraries where an extension raised a limit
+(docs/LIBRARIES.md, "Limits").
+
+## How the list is kept
+
+- **Raw table:** `tools/limits.py` scans `src/` (our own code) and writes
+  `ledger/limits.tsv`: every fixed buffer in a function, fixed array in a
+  header, named count constant and comment that states a bound, about
+  4,000 rows (`--summary` counts them per folder). Most are never met;
+  the table is the place to look first when a new limit turns up, and to
+  sweep again later.
+- **This file:** the limits a modder meets or has asked to raise, one row
+  each, with where it lives and what raising it touches. Add a row
+  whenever a wave, a mod or an extension's documentation shows one.
+- **Impact:** high (large mods meet it; extensions raised it), medium
+  (some mods meet it), low (rarely met; raising it is cheap or harmless).
+  A judgement, revised as mods are surveyed.
+- **What raising touches:** *layout* (a field of a game class: saves and
+  every offset after it move), *buffer* (a local or global buffer: no
+  layout change), *format* (a file or network format: saves, maps,
+  replays or the lobby protocol change), *logic* (a loop bound or cap in
+  code).
+
+## INI and text
+
+| Limit | Value | Where | Impact | Raising touches |
+|---|---|---|---|---|
+| INI line length | 512 bytes; the rest of a longer line is dropped | `ini/iniclass.h` (Read_Line), `ini/iniclass.cpp` | high: long `Prerequisite=`, `BuildLimit` and AI lists, `[TechnoTypes]`-style lists written on one line | buffer |
+| Short value reads | 31 characters (0x20 buffers: colour schemes, enums, many single names) | `ini/cciniclass.cpp`, `ini/initypes.cpp` | medium | buffer |
+| Name and list reads | 127 characters (0x80 buffers: most type names, comma lists read through them) | `ini/initypes.cpp`, `ini/inilists.cpp`, `ini/iniclass.h` notes | high: a comma list longer than 127 characters loses its tail, so a type list holds about 10 to 20 entries | buffer |
+| Long list reads | 511 characters (0x200 buffers) | `ini/inilists.cpp` | medium | buffer |
+| Wide string reads | 1,022 characters | `ini/iniclass.h` (Wstring ReadString) | low | buffer |
+| Type ID | 24 characters (`AbstractTypeClass::ID[0x19]`, +0x24) | `abstracttype/abstracttypeclass.h` | high: long descriptive IDs get cut and collide | layout (every type class) |
+| UI name label (CSF label) | 31 characters (+0x3D) | `abstracttype/abstracttypeclass.h` | medium | layout |
+| `Name=` | 48 characters (+0x64) | `abstracttype/abstracttypeclass.h` | low | layout |
+| Cameo / alt cameo file | 24 characters (+0x6D6, +0x6F5) | `types/technotypeclass.h` | medium | layout |
+| `Palette=` file | 31 characters (+0xDD0) | `types/technotypeclass.h`, `anim/animclass.h` (+0xDC) | low | layout |
+| Building anim file names | 15 characters (Anim, Damaged, Garrisoned, BuildupFile) | `buildingtype/buildingtypeclass.h` | medium | layout |
+| `PowersUpBuilding=` | 23 characters (+0xE88) | `buildingtype/buildingtypeclass.h` | low | layout |
+| Voxel barrel file | 19 characters (+0x1714) | `buildingtype/buildingtypeclass.h` | low | layout |
+| Theater-specific shape name | 18 characters (+0x176A) | `buildingtype/buildingtypeclass.h` | low | layout |
+| `ParentCountry=` | 24 characters (+0x98) | `housetype/housetypeclass.h` | low | layout |
+| House plain name / UI name | 20 characters / 20 wide characters | `house/houseclass.h` (+0x15FF4, +0x1602A) | low | layout, save |
+
+## Houses, countries, players
+
+| Limit | Value | Where | Impact | Raising touches |
+|---|---|---|---|---|
+| `Owner=`, `RequiredHouses=`, `ForbiddenHouses=` | 32-bit country masks: country #32 and later alias #0.. (97 countries: #96 = #0) | `types/technotypeclass.h` (`OwnerFlags` +0x6CC, `RequiredHouses` +0xDA0, `ForbiddenHouses` +0xDA4) | high: mods with many countries; RockPatch added 80+ | layout, logic |
+| Kills per house tracked | 20 houses (`KilledUnitsOfHouses[20]`, `KilledBuildingsOfHouses[20]`) | `house/houseclass.h` (+0x53E4, +0x5438) | medium: maps with more houses | layout, save |
+| Sensor counts per cell | 24 houses (`SensorsOfHouses[0x18]`, disguise sensors too) | `cell/cellclass.h` (+0x7C, +0xAC) | medium | layout, save |
+| Players in a game | 8 (`ScenarioMaxPlayers`, sync log houses, `PlayerFrames[8]`) | `lobby/`, `game/globals.h`, `game/synclog.h` | high: the most asked-for multiplayer limit | format (lobby, network, maps) |
+| Planning paths per house | 12 | `house/houseclass.h` (+0x210) | low | layout |
+| Drop ship loads | 3 loads of 5 types | `house/houseclass.h` (+0x5670), `house/dropshipstruct.h` | low | layout |
+
+## Types and objects
+
+| Limit | Value | Where | Impact | Raising touches |
+|---|---|---|---|---|
+| Foundations | 22 kinds of at most 30 cells (`FoundationCells[22][30]`) | `buildingtype/buildingtypeclass.h` | high: custom foundation shapes | logic, layout of the tables |
+| Upgrades per building | 3 (`Upgrades[3]`, +0x5EC) | `building/buildingclass.h` | medium | layout, save |
+| Building animation slots | 21 (`BuildingAnimSlot`) | `building/buildingclass.h`, `buildingtype/buildingtypeclass.h` | medium | layout |
+| Damage fire spots | 8 | `building/buildingclass.h`, `buildingtype/buildingtypeclass.h` | low | layout |
+| Garrison muzzle flashes | 10 positions | `buildingtype/buildingtypeclass.h` (+0x1588) | medium: garrisons with more than 10 occupants | layout |
+| Occupy cells added / removed | 8 each | `buildingtype/buildingtypeclass.h` | low | layout |
+| Alternative FLH | 5 | `types/technotypeclass.h` (+0x85C) | medium | layout |
+| Gattling stages | 6 (`WeaponStage[6]`, `EliteStage[6]`) | `types/technotypeclass.h` (+0xCDC) | medium | layout |
+| Task force entries | 6 per task force (`Entries[6]`, team `CountObjects[6]`) | `team/taskforceclass.h`, `team/teamclass.h` | high: AI teams with more unit kinds | layout, save, format (map AI sections) |
+| AI trigger conditions | the fixed condition block (`Conditions[8]`) | `aitrigger/aitriggertypeclass.h` | low | layout |
+| Path segment | 24 directions per path (`PathDirections[24]`) | `foot/footclass.h` (+0x5E0) | medium: long detours re-path often | layout, save |
+
+## Map
+
+| Limit | Value | Where | Impact | Raising touches |
+|---|---|---|---|---|
+| Map size | cells indexed `y * 512 + x`; `MaxWidth`/`MaxHeight` 0x200 | `map/mapclass.h` | high: the owner's goal for the new engine is far larger maps | logic, layout, format (maps, saves) |
+| Threat grid | 130 x 130 blocks (`ThreatPosedEstimates`) | `house/houseclass.h` (+0x57E4) | high with larger maps | layout, save |
+| Crates | 256 | `map/mapclass.h` (+0x158) | low | layout, save |
+| Waypoints | 702 (A to ZZ) | `scenario/scenarioclass.h` (`WaypointCount`) | medium | layout, format (maps) |
+| Cell spread radius | 11 (`NumCells[12]`, `CellSpreadTable[369]`): `CellSpread=` and `Sight=` | `map/cellspread.h` | high: RockPatch raised it, then put it back | logic, tables |
+| Aircraft tracker grid | 20 x 20 | `aircraft/aircrafttrackerclass.h` | medium with larger maps | layout |
+
+## Input, simulation, network
+
+| Limit | Value | Where | Impact | Raising touches |
+|---|---|---|---|---|
+| Selectable objects on screen | 500 (`TacticalSelectables[500]`) | `tactical/tacticalclass.h` | high: band-box selection in large battles | buffer |
+| Outgoing events | 128 per frame (`EventClass::OutList`) | `event/eventclass.h` | high: big selections' orders get dropped | buffer, format (network) |
+| Mega-mission targets | 64 x 128 | `event/eventclass.h` | low | buffer |
+| Sync log | 256 frames | `game/synclog.h` | low | buffer |
+
+## Seldom met (leave unless asked)
+
+Difficulty levels (3), colour add table (16), the save game summary
+strings, the sync log's 23-character IDs, the debug pages, the version
+text. They are in `ledger/limits.tsv` with the rest.
+
+## Raised by the extensions (evidence of demand)
+
+From their documentation (docs/LIBRARIES.md, re/survey/): RockPatch
+removed the `CellSpread=` cap (1.01), allowed any number of extra
+palettes (1.03), more than 80 playable countries (1.02) and any first
+letter for theater images (1.04b). Add the other families' raised limits
+here as their libraries are built.
