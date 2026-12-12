@@ -8,10 +8,13 @@
 #include "file/filesystem.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "sidebar/sidebarclass.h"
 #include "wol/waitdialog.h"
 
+#include <cstdio>
 #include <new>
 
 namespace OwnerDraw {
@@ -1043,6 +1046,14 @@ void LoadLoadScreenPlayerPalette(int country)
 	};
 	if (country >= 0 && country < 10) {
 		ConvertClass::CreateFromFile(names[country], LoadScreenPlayerPalette, LoadScreenPlayerConvert);
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha1 NewPlayableCountries (1.02): cn_ls.pal.
+		if (country > 9 && Library::Alpha1::More_Countries()) {
+			char name[32];
+			std::snprintf(name, sizeof(name), "c%d_ls.pal", country);
+			ConvertClass::CreateFromFile(name, LoadScreenPlayerPalette, LoadScreenPlayerConvert);
+		}
 	}
 	LoadScreenPlayerPaletteKind = 1;
 }

@@ -276,6 +276,8 @@ int GDlgSupp::RowOfControlD(int id)
 }
 
 #include "housetype/housetypeclass.h"
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
 #include "runtime/fixes.h"
@@ -283,6 +285,7 @@ int GDlgSupp::RowOfControlD(int id)
 #include "text/stringtable.h"
 
 #include <cstdint>
+#include <cstdio>
 
 namespace {
 
@@ -386,6 +389,14 @@ WideChar const * GDlgSupp::SideName(int side)
 	case 9:
 		return Text("STT:PlayerSideYuriCountry", 0x103);
 	default:
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha1 NewPlayableCountries (1.02): STT:Countryn.
+			if (side > 9 && Library::Alpha1::More_Countries()) {
+				char label[32];
+				std::snprintf(label, sizeof(label), "STT:Country%d", side);
+				return Text(label, 0);
+			}
+		}
 		return nullptr;
 	}
 }
@@ -406,7 +417,15 @@ void GDlgSupp::FillSideCombo(void * dialog, int id)
 			continue;
 		}
 		if (country->ArrayIndex <= -3 || country->ArrayIndex > 9) { // +0xB8
-			continue;
+			bool listed = false;
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha1 NewPlayableCountries (1.02): the countries
+				// past the tenth are offered too.
+				listed = country->ArrayIndex > 9 && Library::Alpha1::More_Countries();
+			}
+			if (!listed) {
+				continue;
+			}
 		}
 		if (country->UIName[0] == 0) { // +0x60
 			continue;
@@ -441,7 +460,13 @@ void GDlgSupp::FillObserverCombo(void * dialog, int id)
 int GDlgSupp::SelectedSide(void * dialog, int id, int index)
 {
 	int const side = ItemData(dialog, id, index); // SendDlgItemMessageA, 0x7E1490
-	if (side < -3 || side > 9) {
+	bool newCountry = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha1 NewPlayableCountries (1.02): a country past the
+		// tenth is a choice.
+		newCountry = side > 9 && side < HouseTypeClass::ArrayCount && Library::Alpha1::More_Countries();
+	}
+	if ((side < -3 || side > 9) && !newCountry) {
 		MPGameModeClass * const mode = SessionClass::Instance.MPGameMode; // 0xA8B23C
 		if (mode != nullptr) {
 			return mode->vt_entry_28(); // slot 10
@@ -939,6 +964,12 @@ BSurface * GDlgSupp::SideIcon(int side)
 	case 9:
 		return PCX::Instance.GetSurface("yrii.pcx", nullptr);
 	default:
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha1 NewPlayableCountries (1.02): cn_flag.pcx.
+			if (side > 9 && Library::Alpha1::More_Countries()) {
+				return Library::Alpha1::Country_Flag(side);
+			}
+		}
 		return nullptr; // xor eax, eax
 	}
 }

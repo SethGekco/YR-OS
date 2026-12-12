@@ -48,6 +48,8 @@
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/nullmodemclass.h"
 #include "ipx/nullmodemconnclass.h"
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/sleep.h"
 #include "rules/rulesclass.h"
@@ -513,6 +515,20 @@ void TestColors()
 	Randomizer twin = scenario.Random;
 	Check("Random_Side", SessionClass::Random_Side() == twin.RandomRanged(0, 9)
 		&& scenario.Random.Random() == twin.Random());
+	// Library Alpha 1 (RockPatch 1.02): NewPlayableCountries widens the
+	// draw; a negative count narrows it, to 0 at least.
+	Library::Select(Library::Id::Alpha1);
+	Library::Alpha1::General.NewPlayableCountries = 5;
+	Check("alpha1 Random_Side: 0 to 14", SessionClass::Random_Side() == twin.RandomRanged(0, 14)
+		&& scenario.Random.Random() == twin.Random());
+	Library::Alpha1::General.NewPlayableCountries = -30;
+	Check("alpha1 Random_Side: 0 at least", SessionClass::Random_Side() == twin.RandomRanged(0, 0)
+		&& scenario.Random.Random() == twin.Random());
+	Library::Alpha1::General.NewPlayableCountries = 2;
+	SessionClass::Instance.SetSide(-2, true);
+	Check("alpha1 SetSide random: 0 to 11", SessionClass::Instance.Side == twin.RandomRanged(0, 11)
+		&& SessionClass::Instance.Side2 == -2 && scenario.Random.Random() == twin.Random());
+	Library::Clear();
 
 	// The draws: the first two taken (a node's and a computer's), the
 	// answer the first after them that is free.

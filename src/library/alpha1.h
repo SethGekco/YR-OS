@@ -4,6 +4,7 @@
 // RP-1; docs/LIBRARIES.md). Written from RockPatch's own help pages.
 
 class AnimTypeClass;
+class BSurface;
 class CCINIClass;
 class ColorScheme;
 class INIClass;
@@ -31,6 +32,10 @@ struct GeneralSettings
 	// list).
 	char Spyplane[32] = "SPYP";
 	int SpyplanesNum = -1;
+
+	// NewPlayableCountries= (1.02): how many countries Random picks past
+	// the executable's ten (negative: fewer).
+	int NewPlayableCountries = 0;
 };
 
 extern GeneralSettings General;
@@ -71,6 +76,24 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini);
 // [SpecialColors] colour. False (the executable's colour) without the
 // library, for UseSpecialColor 0 or a number the list does not have.
 bool Special_Color(WeaponTypeClass const * weapon, ColorStruct * color);
+
+// More playable countries (1.02). With the library chosen, a country past
+// the executable's ten ([Countries] index 10 on, Multiplay=yes, a UIName)
+// is offered and chosen as the ten are; its files and texts are named by
+// its index n: the flag cn_flag.pcx, the loading screen cn_ls.shp with
+// the palette cn_ls.pal, the texts Name:Countryn, Name:CountrynSW (its
+// special unit), LoadBrief:Countryn and STT:Countryn (the status line).
+// The countries must come before the unplayable ones (GDI, Nod, Neutral
+// and Special stay last).
+bool More_Countries();
+
+// The last country Random picks: 9 + NewPlayableCountries (0 at least)
+// with the library, 9 (the executable's) without.
+int Last_Random_Country();
+
+// A new country's flag (cn_flag.pcx), loaded on first use; null for a
+// missing file.
+BSurface * Country_Flag(int country);
 
 // [Colors] ThirdLoad= (1.04): the loading screen's text colour for side 2
 // (Yuri), where the executable uses SovietLoad. The rules make a colour

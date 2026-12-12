@@ -1,5 +1,7 @@
 #include "session/sessionclass.h"
 
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 
 #include "platform/stricmp.h"
@@ -439,7 +441,13 @@ bool SessionClass::IsRandomMap() const
 void SessionClass::SetSide(int side, bool random)
 {
 	if (side == -2) {
-		Side = random ? ScenarioClass::Instance->Random.RandomRanged(0, 9) : 0; // 0xA8B230 +0x218; 0x65C7E0; +0x184
+		int last = 9;
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha1 NewPlayableCountries (1.02): Random reaches the
+			// countries past the tenth.
+			last = Library::Alpha1::Last_Random_Country();
+		}
+		Side = random ? ScenarioClass::Instance->Random.RandomRanged(0, last) : 0; // 0xA8B230 +0x218; 0x65C7E0; +0x184
 		Side2 = -2; // +0x188
 	} else {
 		Side = side;
@@ -1215,6 +1223,12 @@ bool SessionClass::Is_Color_Taken(int color) const
 // gamemd 0x69B670 SessionClass::Random_Side() (?)
 int SessionClass::Random_Side()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha1 NewPlayableCountries (1.02).
+		if (Library::Alpha1::More_Countries()) {
+			return ScenarioClass::Instance->Random.RandomRanged(0, Library::Alpha1::Last_Random_Country());
+		}
+	}
 	return ScenarioClass::Instance->Random.RandomRanged(0, 9); // 0xA8B230 +0x218; 0x65C7E0
 }
 

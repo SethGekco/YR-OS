@@ -29,6 +29,7 @@
 // "loaded" with no labels, so every text is the MISSING:'label' string; the
 // dialog calls go to a small combo box model keyed by control id.
 #include "cddrive/cddrivemanagerclass.h"
+#include "library/library.h"
 #include "w31_hostcd.h"
 #include "graphics/surface.h"
 #include "housetype/housetypeclass.h"
@@ -359,6 +360,13 @@ void TestStaticPCX(std::map<std::string, BSurface *> & pictures)
 		Check(side.name, GDlgSupp::SideIcon(side.side) == pictures[side.name]);
 	}
 	Check("side icon: -1 and 10 none", GDlgSupp::SideIcon(-1) == nullptr && GDlgSupp::SideIcon(10) == nullptr);
+	// Library Alpha 1 (RockPatch 1.02): c10_flag.pcx; a missing file, none.
+	BSurface * const flag10 = AddPicture("c10_flag.pcx", 99);
+	Check("side icon 10 without the library: none", GDlgSupp::SideIcon(10) == nullptr);
+	Library::Select(Library::Id::Alpha1);
+	Check("alpha1 side icon 10: c10_flag.pcx", GDlgSupp::SideIcon(10) == flag10);
+	Check("alpha1 side icon 77, no file: none", GDlgSupp::SideIcon(77) == nullptr);
+	Library::Clear();
 
 	// UpdateSideIcon: row 2's side combo is 0x513, its icon 0x6DC.
 	MakeCombo(0x513, {-2, 4, 12});

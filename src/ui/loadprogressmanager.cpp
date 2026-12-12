@@ -15,6 +15,8 @@
 #include "game/initialvalues.h"
 #include "graphics/surface.h"
 #include "ini/cciniclass.h"
+#include "library/alpha1.h"
+#include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "runtime/color.h"
@@ -500,6 +502,12 @@ void LoadProgressManager::Draw()
 		} else if (country >= 0 && country < 10) {
 			std::snprintf(name, sizeof name, formats[country], size);
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha1 NewPlayableCountries (1.02): cn_ls.shp.
+			if (!IsObserver() && country > 9 && Library::Alpha1::More_Countries()) {
+				std::snprintf(name, sizeof name, "c%d_ls.shp", country);
+			}
+		}
 		// Another country leaves the buffer as the stack had it (FIX
 		// LoadScreenNameZeroed above).
 		convert = OwnerDraw::GetLoadScreenPlayerConvert(); // 0x72B500
@@ -548,6 +556,14 @@ void LoadProgressManager::Draw()
 	} else if (country >= 0 && country < 10) {
 		title = Text(names[country], 0xB7 + country * 2);
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha1 NewPlayableCountries (1.02): Name:Countryn.
+		if (!IsObserver() && country > 9 && Library::Alpha1::More_Countries()) {
+			char label[32];
+			std::snprintf(label, sizeof(label), "Name:Country%d", country);
+			title = Text(label, 0);
+		}
+	}
 	Point2D const titleAt = Centred(narrow ? 0x181 : 0x21C, narrow ? 0x1B4 : 0x136);
 	RectangleStruct const titleBox{titleAt.X, titleAt.Y, 0xC8, 0x14};
 	Point2D place;
@@ -564,7 +580,15 @@ void LoadProgressManager::Draw()
 			"Name:Para", "Name:BEAGLE", "Name:GTGCAN", "Name:TNKD", "Name:SNIPE", "Name:DTRUCK", "Name:DESO",
 			"Name:TERROR", "Name:TTNK", "Name:YURI",
 		};
-		WideChar const * const unit = country >= 0 && country < 10 ? Text(units[country], 0xF7 + country * 2) : nullptr;
+		WideChar const * unit = country >= 0 && country < 10 ? Text(units[country], 0xF7 + country * 2) : nullptr;
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha1 NewPlayableCountries (1.02): Name:CountrynSW.
+			if (country > 9 && Library::Alpha1::More_Countries()) {
+				char label[32];
+				std::snprintf(label, sizeof(label), "Name:Country%dSW", country);
+				unit = Text(label, 0);
+			}
+		}
 		WideChar upper[0x80]; // 0x100 bytes on the stack
 		CopyText(upper, 0x80, unit);
 		for (WideChar * c = upper; *c != 0; ++c) {
@@ -582,7 +606,15 @@ void LoadProgressManager::Draw()
 			"LoadBrief:USA", "LoadBrief:Korea", "LoadBrief:French", "LoadBrief:Germans", "LoadBrief:British",
 			"LoadBrief:Lybia", "LoadBrief:Iraq", "LoadBrief:Cuba", "LoadBrief:Russia", "LoadBrief:YuriCountry",
 		};
-		WideChar const * const brief = country >= 0 && country < 10 ? Text(briefs[country], 0x12A + country * 2) : nullptr;
+		WideChar const * brief = country >= 0 && country < 10 ? Text(briefs[country], 0x12A + country * 2) : nullptr;
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha1 NewPlayableCountries (1.02): LoadBrief:Countryn.
+			if (country > 9 && Library::Alpha1::More_Countries()) {
+				char label[32];
+				std::snprintf(label, sizeof(label), "LoadBrief:Country%d", country);
+				brief = Text(label, 0);
+			}
+		}
 		RectangleStruct briefBox;
 		if (IsCoop()) {
 			briefBox = narrow ? RectangleStruct{0x10, 0x7E, 0x13E, 0x68} : RectangleStruct{0x14, 0x17C, 0x18E, 0x82};

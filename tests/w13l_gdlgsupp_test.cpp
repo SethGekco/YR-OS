@@ -26,6 +26,7 @@
 // names its label; the dialog calls go to a small combo box model that
 // keeps the items and logs the messages in order.
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
 #include "session/sessionclass.h"
@@ -181,6 +182,11 @@ void TestTexts()
 	Check("side 4", Narrow(GDlgSupp::SideName(4)) == Missing("STT:PlayerSideBritain"));
 	Check("side 9", Narrow(GDlgSupp::SideName(9)) == Missing("STT:PlayerSideYuriCountry"));
 	Check("side 10: none", GDlgSupp::SideName(10) == nullptr && GDlgSupp::SideName(-1) == nullptr);
+	// Library Alpha 1 (RockPatch 1.02): STT:Countryn past the tenth.
+	Library::Select(Library::Id::Alpha1);
+	Check("alpha1 side 10", Narrow(GDlgSupp::SideName(10)) == Missing("STT:Country10")
+		&& Narrow(GDlgSupp::SideName(23)) == Missing("STT:Country23") && GDlgSupp::SideName(-1) == nullptr);
+	Library::Clear();
 
 	Check("colour -2", Narrow(GDlgSupp::ColorName(-2)) == Missing("STT:PlayerColorRandom"));
 	Check("colour 0", Narrow(GDlgSupp::ColorName(0)) == Missing("STT:PlayerColorGold"));
@@ -297,6 +303,24 @@ void TestSideCombos()
 	sides.Items[1].Data = -3;
 	Check("selected side: -3 kept", GDlgSupp::SelectedSide(Dialog, 0x6A1, 1) == -3);
 	SessionClass::Instance.MPGameMode = saved;
+
+	// Library Alpha 1 (RockPatch 1.02): the country at index 10 is offered
+	// and chosen; an index no country has still goes to the mode.
+	Library::Select(Library::Id::Alpha1);
+	GDlgSupp::FillSideCombo(Dialog, 0x6A1);
+	Check("alpha1 sides: random, then the four countries", sides.Items.size() == 5
+		&& TextOf(sides.Items[2]) == "Beta" && sides.Items[2].Data == 10 && sides.Items[3].Data == 9);
+	SessionClass::Instance.MPGameMode = &mode;
+	while (HouseTypeClass::ArrayCount <= 12) {
+		HouseTypeClass::Array.AddItem(nullptr); // room for index 10 (gaps; the game's indexes are places)
+	}
+	sides.Items[1].Data = 10;
+	Check("alpha1 selected side: 10 kept", HouseTypeClass::ArrayCount > 10
+		&& GDlgSupp::SelectedSide(Dialog, 0x6A1, 1) == 10);
+	sides.Items[1].Data = HouseTypeClass::ArrayCount;
+	Check("alpha1 selected side: past the countries, the mode's", GDlgSupp::SelectedSide(Dialog, 0x6A1, 1) == 6);
+	SessionClass::Instance.MPGameMode = saved;
+	Library::Clear();
 
 	HouseTypeClass::Array.Clear();
 }

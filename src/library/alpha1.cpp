@@ -9,6 +9,7 @@
 #include "runtime/vectorclass.h"
 #include "types/weapontypeclass.h"
 #include "ui/gdlgsupp.h"
+#include "ui/pcx.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -211,6 +212,7 @@ void Read_General(CCINIClass * ini)
 	ini->ReadString("General", "Spyplane", General.Spyplane, plane, sizeof(plane));
 	std::memcpy(General.Spyplane, plane, sizeof(plane));
 	General.SpyplanesNum = ini->ReadInteger("General", "SpyplanesNum", General.SpyplanesNum);
+	General.NewPlayableCountries = ini->ReadInteger("General", "NewPlayableCountries", General.NewPlayableCountries);
 	NewInfDeaths.Read(ini, "NewInfDeaths");
 	NewInfMutations.Read(ini, "NewInfMutations");
 	Read_Menu_Colors(ini);
@@ -269,6 +271,31 @@ void Start_Up(int argc, char const * const * argv)
 			return;
 		}
 	}
+}
+
+bool More_Countries()
+{
+	return Active(Id::Alpha1);
+}
+
+int Last_Random_Country()
+{
+	if (!Active(Id::Alpha1)) {
+		return 9;
+	}
+	int const last = 9 + General.NewPlayableCountries;
+	return last < 0 ? 0 : last;
+}
+
+BSurface * Country_Flag(int country)
+{
+	char name[32];
+	std::snprintf(name, sizeof(name), "c%d_flag.pcx", country);
+	BSurface * surface = PCX::Instance.GetSurface(name, nullptr);
+	if (surface == nullptr && PCX::Instance.ForceLoadFile(name, 2, 0)) {
+		surface = PCX::Instance.GetSurface(name, nullptr);
+	}
+	return surface;
 }
 
 ColorScheme * Third_Load_Scheme(int side)

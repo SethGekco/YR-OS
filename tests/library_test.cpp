@@ -103,6 +103,8 @@ void TestAlpha1General()
 
 	// Spyplane= and SpyplanesNum=, this series' spelling: the 1.05 one
 	// (SpyPlane=) is another key.
+	Check("no library: Random's last country 9", Library::Alpha1::Last_Random_Country() == 9
+		&& !Library::Alpha1::More_Countries());
 	Check("spy plane defaults", std::strcmp(Library::Alpha1::General.Spyplane, "SPYP") == 0
 		&& Library::Alpha1::General.SpyplanesNum == -1);
 	CCINIClass later;
@@ -113,9 +115,11 @@ void TestAlpha1General()
 	Check("the 1.05 spelling: not read", std::strcmp(Library::Alpha1::General.Spyplane, "SPYP") == 0
 		&& Library::Alpha1::General.SpyplanesNum == -1);
 	CCINIClass spy;
-	TextStraw spyText("[General]\nSpyplane=BPLN\nSpyplanesNum=2\n");
+	TextStraw spyText("[General]\nSpyplane=BPLN\nSpyplanesNum=2\nNewPlayableCountries=3\n");
 	Check("the spy plane INI loads", spy.Load(spyText, false));
 	Library::Read_General(&spy);
+	Check("NewPlayableCountries read: Random's last 12", Library::Alpha1::General.NewPlayableCountries == 3
+		&& Library::Alpha1::Last_Random_Country() == 12 && Library::Alpha1::More_Countries());
 	Check("Spyplane= and SpyplanesNum= read", std::strcmp(Library::Alpha1::General.Spyplane, "BPLN") == 0
 		&& Library::Alpha1::General.SpyplanesNum == 2);
 	// [MenuColors]: the colours set, the others kept; cleared, the

@@ -9,6 +9,7 @@
 // was asked for; MixFileClass remembers them, so each name is first asked
 // for when its file is as the check needs it.
 // VERIFIES 0x552D60
+#include "library/library.h"
 #include "ui/loadprogressmanager.h"
 
 #include "bitfont/bitfont.h"
@@ -364,6 +365,18 @@ void TestPlayers()
 			delete manager;
 		}
 	}
+	// Library Alpha 1 (RockPatch 1.02): country 10 loads c10_ls.shp.
+	WriteTagged("c10_ls.shp", 40);
+	Library::Select(Library::Id::Alpha1);
+	{
+		Player(5, 10, false);
+		LoadProgressManager * const manager = Manager();
+		manager->Draw();
+		Check("alpha1 country 10: c10_ls.shp", Named(manager->LoadScreenSHP) == "c10_ls.shp");
+		delete manager;
+	}
+	Library::Clear();
+	std::remove("c10_ls.shp");
 	// 640.
 	SetScreen(640, 480);
 	Player(5, 0, false);
