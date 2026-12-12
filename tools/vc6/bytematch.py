@@ -218,6 +218,39 @@ INT_SPELLING = [('unsignedint', 'unsigned'), ('signedint', 'int'), ('shortint', 
                 ('__int64', 'longlong'), ('wchar_t', 'unsignedshort'), ('char16_t', 'unsignedshort')]
 
 
+# src's YRpp type names as the executable's RTTI spells the original's
+# (decorated fragments): CellStruct is the class Cell, Point2D the class
+# Point2D, CoordStruct TPoint3D<int>, RectangleStruct TRect<int>,
+# ColorStruct RGBClass, MPGameModeClass MultiplayerGameMode (its kinds
+# too: MPBattleClass is MultiplayerBattle, ...), ConnectionData
+# the system's tagCONNECTDATA; the manager's control records and the
+# house's starting units are nested in their classes, and the kamikaze
+# record is global.
+EXE_TYPE_NAMES = [('U?$Vector2D@F@@', 'VCell@@'), ('U?$Vector2D@H@@', 'VPoint2D@@'),
+                  ('U?$Vector3D@H@@', 'V?$TPoint3D@H@@'), ('URectangleStruct@@', 'V?$TRect@H@@'),
+                  ('UColorStruct@@', 'VRGBClass@@'), ('MPGameModeClass@@', 'MultiplayerGameMode@@'),
+                  ('MPBattleClass@@', 'MultiplayerBattle@@'), ('MPManBattleClass@@', 'MultiplayerManBattle@@'),
+                  ('MPFreeForAllClass@@', 'FreeForAll@@'), ('MPMegawealthClass@@', 'Megawealth@@'),
+                  ('MPUnholyAllianceClass@@', 'UnholyAlliance@@'), ('MPSiegeClass@@', 'MultiplayerSiege@@'),
+                  ('MPCooperativeClass@@', 'MPCooperative@@'),
+                  ('MPSiegeDefenderTeam@@', 'MultiplayerSiegeDefenderTeam@@'),
+                  ('MPSiegeAttackerTeam@@', 'MultiplayerSiegeAttackerTeam@@'),
+                  ('UConnectionData@@', 'UtagCONNECTDATA@@'),
+                  ('USpawnControl@@', 'USpawnControl@SpawnManagerClass@@'),
+                  ('USlaveControl@@', 'USlaveControl@SlaveManagerClass@@'),
+                  ('UStartingTechnoStruct@@', 'UStartingTechnoStruct@HouseClass@@'),
+                  ('UKamikazeControl@Kamikaze@@', 'UKamikazeControl@@')]
+
+
+def loose_class(decorated):
+    """A decorated class name with src's type names as the executable's
+    and every class key (U struct, V class) after a pointer, a reference
+    or a template's start made one."""
+    for ours, theirs in EXE_TYPE_NAMES:
+        decorated = decorated.replace(ours, theirs)
+    return re.sub(r'(?<=[AB@$])[UV](?=[A-Za-z_?])', '*', decorated)
+
+
 def normal_type(text):
     text = re.sub(r'\b(struct|class|enum|union)\s+', '', text)
     text = re.sub(r'\bstd::', '', text)
@@ -254,8 +287,10 @@ def crt_functions():
     found = {}
     for line in open(os.path.join(ROOT, 'ledger', 'library.tsv')):
         cols = line.rstrip('\n').split('\t')
-        if len(cols) > 3 and cols[2] == 'crt' and re.fullmatch(r'\w+', cols[3]):
-            found.setdefault(cols[3], set()).add(int(cols[0], 16))
+        # the name alone or with a note in parentheses ("sprintf (see ...)")
+        m = re.fullmatch(r'(\w+)(?:\s*\(.*\))?', cols[3]) if len(cols) > 3 and cols[2] == 'crt' else None
+        if m:
+            found.setdefault(m.group(1), set()).add(int(cols[0], 16))
     return found
 
 
@@ -306,6 +341,17 @@ class Index:
                         self.base_vtables.setdefault((name, base), at_offset[(name, displacement)])
             except (TypeError, ValueError):
                 continue
+        # The same names compared loosely: struct and class as one (the
+        # keyword is no part of the code; `PAU`/`PAV`, `U`/`V` before a
+        # name), the original's names for src's YRpp types (EXE_TYPE_NAMES).
+        # A loose name two of the executable's classes share is left out.
+        self.loose_vtables, self.loose_base_vtables = {}, {}
+        for table, loose in ((self.vtables, self.loose_vtables), (self.base_vtables, self.loose_base_vtables)):
+            seen = {}
+            for key, vtable in table.items():
+                k = tuple(loose_class(x) for x in key) if isinstance(key, tuple) else loose_class(key)
+                seen.setdefault(k, set()).add(vtable)
+            loose.update({k: v.pop() for k, v in seen.items() if len(v) == 1})
         for folder, _, files in os.walk(os.path.join(ROOT, 'src')):
             for f in files:
                 if not f.endswith(('.cpp', '.h')):
@@ -367,13 +413,18 @@ class Index:
         """A global's or vtable's address."""
         v = re.match(r'^\?\?_7(.+@)6B@$', decorated)
         if v:
-            return self.vtables.get(v.group(1))
+            return self.vtables.get(v.group(1)) or self.loose_vtables.get(loose_class(v.group(1)))
         v = re.match(r'^\?\?_7(.+?@)6B(.+?@@)@$', decorated)
         if v:
             # src's own COM interfaces are in a namespace (abstract/
             # abstractclass.h); the executable's are global.
             klass, base = v.group(1), v.group(2)
-            return self.base_vtables.get((klass, base)) or self.base_vtables.get((klass, base.replace('@COM@@', '@@')))
+            for b in (base, base.replace('@COM@@', '@@')):
+                found = self.base_vtables.get((klass, b)) or \
+                    self.loose_base_vtables.get((loose_class(klass), loose_class(b)))
+                if found:
+                    return found
+            return None
         if decorated.startswith('?') and undecorated == decorated:
             return None
         name = undecorated.split()[-1] if not decorated.startswith('_') or undecorated != decorated \

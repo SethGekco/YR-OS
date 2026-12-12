@@ -183,7 +183,7 @@ address	size	kind	replacement	evidence
 0x7c9dd4	517	crt	part of strtol/strtoul (strtoxl)	base detection 0x/0, overflow -> ERANGE via _errno
 0x7c9fd9	23	crt	strtol	strtoxl 0x7c9dd4 with flags 1 (signed)
 0x7c9ff0	145	crt	_makepath	drive + ":", dir with trailing slash via _mbsdec, name, "." + ext
-0x7ca090	664	crt	memcpy (MSVC memcpy handles overlap: use memmove)	dword copy with backward path when dst overlaps src; 70 game callers
+0x7ca090	664	crt	memmove (the game's calls: VC6 /O2 inlines memcpy)	dword copy with a backward path when dst overlaps src; 183 game callers, and the runtime's _shift (cvt.c memmove)
 0x7ca3c5	64	crt	wcsrchr	scans to the end then backwards for the wchar
 0x7ca405	29	crt	wcslen	counts shorts to NUL; 91 game callers
 0x7ca422	61	crt	wcsncpy	copies up to n shorts, pads with zeros
@@ -366,7 +366,7 @@ address	size	kind	replacement	evidence
 0x7d0703	220	crt	part of stdio (_filbuf)	allocates the buffer, _read, returns the first byte
 0x7d07df	101	crt	_read	fd table check (_osfile bit 1), _lock_fhandle, _read_lk; EBADF=9
 0x7d0844	473	crt	part of _read (_read_lk)	ReadFile with CR/LF and Ctrl-Z text-mode handling
-0x7d0a20	664	crt	memmove (second copy of the overlap-safe copy loop)	byte-identical to 0x7ca090; used by CRT internals (_setargv, wcstombs, ...)
+0x7d0a20	664	crt	memcpy (the runtime's own calls: fread, fwrite, ...)	byte-identical to 0x7ca090 (MSVC's memcpy handles overlap too); no game callers
 0x7d0d55	101	crt	_write	fd table check, _lock_fhandle, _write_lk 0x7d0dba
 0x7d0dba	395	crt	part of _write (_write_lk)	WriteFile with LF->CRLF text-mode conversion
 0x7d0f45	312	crt	realloc	malloc/free fallbacks, __sbh_resize_block, HeapReAlloc
