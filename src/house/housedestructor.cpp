@@ -3,6 +3,8 @@
 #include "house/houseclass.h"
 
 #include "game/globals.h"
+#include "library/alpha8.h"
+#include "library/library.h"
 #include "map/waypointpathclass.h"
 #include "object/pointerexpirednotification.h"
 #include "platform/com.h"
@@ -16,6 +18,10 @@ HouseClass * HouseClass::Unknown_89C374 = nullptr;
 // gamemd 0x50E380 HouseClass::~HouseClass() (deleting)
 HouseClass::~HouseClass()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 IsStolenTech= (1.10): the house's thefts.
+		Library::Alpha8::Forget_House(this);
+	}
 	// The vtables of the object and of its three interfaces (+0x24, +0x28,
 	// +0x2C) are set back to the house's first: the language's part.
 	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0

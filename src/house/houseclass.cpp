@@ -8,6 +8,8 @@
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/alpha8.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
 #include "object/objectclass.h"
@@ -910,6 +912,14 @@ bool HouseClass::SelectedPathHasRoom() const
 // gamemd 0x505360 HouseClass::AllPrerequisitesAvailable(TechnoTypeClass const*, DynamicVectorClass<BuildingTypeClass*> const&, int) const
 bool HouseClass::AllPrerequisitesAvailable(TechnoTypeClass const * item, DynamicVectorClass<BuildingTypeClass *> const & buildings, int count) const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 NegativePrerequisite= and AlternatePrerequisite=
+		// (1.10): the AI's check of its buildings.
+		int const own = Library::Alpha8::Ai_Prerequisites(item, buildings, count);
+		if (own != -1) {
+			return own == 1;
+		}
+	}
 	RulesClass const & rules = *RulesClass::Instance;
 	for (int i = 0; i < item->Prerequisite.Count; ++i) {
 		int const prerequisite = item->Prerequisite.Items[i];
@@ -1494,6 +1504,13 @@ CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimi
 			if (type->RequiresStolenThirdTech && !Side2TechInfiltrated) {
 				return CanBuildResult::Unbuildable;
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha8 RequiresTheater= and RequiresStolenTech=
+				// (1.10), for every house.
+				if (!Library::Alpha8::Theater_And_Stolen_Tech(this, type)) {
+					return CanBuildResult::Unbuildable;
+				}
+			}
 
 			// shl by cl: only the low five bits of the country's index
 			// count, so the 33rd country shares the first one's bit. The
@@ -1554,6 +1571,19 @@ CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimi
 				return CanBuildResult::Buildable;
 			}
 
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha8 NegativePrerequisite= and
+				// AlternatePrerequisite= (1.10): none of the negative list
+				// active; the alternate list, all met, stands in for the
+				// Prerequisite= list below (the BuildLimit still asked:
+				// CanBuild's own buildLimitOnly part).
+				if (Library::Alpha8::Negative_Prerequisite(this, type)) {
+					return CanBuildResult::Unbuildable;
+				}
+				if (Library::Alpha8::Alternate_Prerequisite(this, type)) {
+					return CanBuild(type, true, allowIfInProduction);
+				}
+			}
 			for (int i = 0; i < prerequisites.Count; ++i) {
 				int const prerequisite = prerequisites.Items[i];
 				// The rules pointer is read again after every count, as

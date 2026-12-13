@@ -15,11 +15,15 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/alpha8.h"
+#include "library/library.h"
 #include "radar/radareventclass.h"
 #include "session/sessionclass.h"
 #include "super/superclass.h"
 #include "ui/cctooltip.h"
 
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -255,6 +259,44 @@ void TestTech(Announcer & eva, World & world)
 	world.Rules.BuildTech.Clear();
 }
 
+// Library Alpha 8 (RockPatch 1.10, New_Prerequisite_System.htm):
+// IsStolenTech=yes before every other spy effect, told as a tech
+// building's theft is; series 7 has the plant's own effect.
+void TestStolenTech(Announcer & eva)
+{
+	Fixture fx;
+	std::strcpy(fx.type.ID, "A8DEPT");
+	fx.type.Power = 50;
+	fx.type.ArrayIndex = 0;
+	BuildingTypeClass * types[1] = {&fx.type};
+	LentArray<BuildingTypeClass *> lent(BuildingTypeClass::Array, types, 1);
+	CCINIClass ini;
+	ini.WriteString("A8DEPT", "IsStolenTech", "yes");
+	Library::Clear();
+	Library::Select(Library::Id::Alpha7);
+	Library::Read_Techno_Type(&fx.type, &ini);
+	HouseClass::CurrentPlayer = &fx.spy;
+	fx.building.Infiltrate(&fx.spy);
+	Check("alpha7: the plant's effect", fx.Drop() == 1
+		&& eva.Heard() == "EVA_BuildingInfiltrated EVA_EnemyBasePoweredDown "
+		&& !Library::Alpha8::Has_Stolen_Tech(&fx.spy, 0));
+	Library::Clear();
+	Library::Select(Library::Id::Alpha8);
+	Library::Read_Techno_Type(&fx.type, &ini);
+	fx.spy.RecheckTechTree = false;
+	fx.building.Marks.clear();
+	fx.building.Infiltrate(&fx.spy);
+	Check("alpha8: stolen, the spy hears two", fx.Drop() == 1 && Library::Alpha8::Has_Stolen_Tech(&fx.spy, 0)
+		&& !Library::Alpha8::Has_Stolen_Tech(&fx.owner, 0) && fx.spy.RecheckTechTree
+		&& eva.Heard() == "EVA_BuildingInfiltrated EVA_NewTechnologyAcquired "
+		&& fx.building.Marks.size() == 1 && fx.building.Marks[0] == static_cast<int>(MarkType::Change));
+	HouseClass::CurrentPlayer = &fx.owner;
+	fx.building.Infiltrate(&fx.spy);
+	Check("alpha8: the owner hears the theft", fx.Drop() == 1 && eva.Heard() == "EVA_TechnologyStolen ");
+	Library::Clear();
+	eva.Quiet();
+}
+
 void TestSuper(Announcer & eva)
 {
 	Fixture fx;
@@ -344,6 +386,7 @@ int main()
 	TestRadar(eva);
 	TestPower(eva, world);
 	TestTech(eva, world);
+	TestStolenTech(eva);
 	TestSuper(eva);
 	TestStorage(eva, world);
 	TestFactories(eva);

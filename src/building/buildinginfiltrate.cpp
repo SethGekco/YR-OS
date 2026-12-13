@@ -6,6 +6,8 @@
 #include "audio/voxclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
+#include "library/alpha8.h"
+#include "library/library.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -38,6 +40,22 @@ void BuildingClass::Infiltrate(HouseClass * spyHouse)
 	BuildingTypeClass * const type = Type; // +0x520
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 IsStolenTech= (1.10): before every other effect,
+		// told as a tech building's theft is.
+		if (Library::Alpha8::Steal_Tech(type, spyHouse)) {
+			spyHouse->RecheckTechTree = true;
+			if (Owner->IsControlledByCurrentPlayer() && evented) {
+				Say("EVA_TechnologyStolen");
+			}
+			if (spyHouse->IsControlledByCurrentPlayer() && evented) {
+				Say("EVA_BuildingInfiltrated");
+				Say("EVA_NewTechnologyAcquired");
+			}
+			Mark(MarkType::Change);
+			return;
+		}
+	}
 	if (type->Radar) { // +0x16A4
 		Owner->ReshroudMap(); // 0x50BD10
 		if (Owner->IsControlledByCurrentPlayer() && !Owner->SpySatActive && evented) { // +0x577A

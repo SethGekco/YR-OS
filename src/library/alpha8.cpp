@@ -200,6 +200,7 @@ void Reset()
 	Plants.Clear();
 	Reset_UI();
 	Reset_Armors();
+	Reset_Prerequisites();
 }
 
 } // namespace Alpha8

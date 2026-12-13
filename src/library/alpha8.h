@@ -7,12 +7,15 @@
 // docs/LIBRARIES.md lists what each reproduces and how. Not game
 // functions.
 
+#include "runtime/vectorclass.h"
+
 class BSurface;
 class BuildingTypeClass;
 class CCINIClass;
 class ConvertClass;
 class HouseClass;
 class INIClass;
+class TechnoTypeClass;
 struct SHPStruct;
 class WarheadTypeClass;
 
@@ -104,10 +107,53 @@ void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini);
 // series 8, as the executable reads it), else its EVerses (100% past 96).
 double Verse(WarheadTypeClass const * warhead, int armor);
 
+// Prerequisites (New_Prerequisite_System.htm; alpha8prereq.cpp), read
+// from any techno type's section (a later read without a key keeps it):
+// - AlternatePrerequisite= (read as Prerequisite= is, generic names
+//   included): "Player can build this unit, if he have all buildings from
+//   Prerequisite= list OR have all buildings from AlternatePrerequisite=
+//   list". HouseClass::CanBuild asks it where it asks Prerequisite= (for
+//   a human's house: gamemd's AI houses skip that list there), each entry
+//   met as gamemd meets one of Prerequisite=; the AI's
+//   AllPrerequisitesAvailable asks it as it asks Prerequisite=.
+// - NegativePrerequisite=: buildable only while the house has none of the
+//   list ("haven't any building from NegativePrerequisite list"), asked
+//   in the same two places.
+// - RequiresTheater= (TEMPERATE, SNOW, URBAN, DESERT, NEWURBAN, LUNAR; an
+//   unknown name sets none): only in a map of that theater.
+// - RequiresStolenTech=[building type] with the building's
+//   IsStolenTech=yes: only after one of the house's spies entered such a
+//   building. Theater and stolen tech are asked of every house, beside
+//   gamemd's RequiresStolen...Tech.
+void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini);
+// CanBuild's questions: false when RequiresTheater= or
+// RequiresStolenTech= stand against the house; true when one of
+// NegativePrerequisite= is active (as a Prerequisite= entry is met);
+// true when AlternatePrerequisite= is given and met.
+bool Theater_And_Stolen_Tech(HouseClass const * house, TechnoTypeClass const * type);
+bool Negative_Prerequisite(HouseClass * house, TechnoTypeClass const * type);
+bool Alternate_Prerequisite(HouseClass * house, TechnoTypeClass const * type);
+// AllPrerequisitesAvailable's: 0 when one of NegativePrerequisite= is
+// among `buildings`, 1 when all of AlternatePrerequisite= are, -1 (the
+// executable's answer) otherwise.
+int Ai_Prerequisites(TechnoTypeClass const * type, DynamicVectorClass<BuildingTypeClass *> const & buildings, int count);
+// A spy of house `spy` entering a building of type `type`: with
+// IsStolenTech=yes the house has its technology and true ("This system
+// have greater priority, than another spy-in-building logics": the
+// building's other spy effects are not had; EVA_TechnologyStolen,
+// EVA_BuildingInfiltrated and EVA_NewTechnologyAcquired are said as for
+// gamemd's tech buildings); false otherwise. The thefts are forgotten
+// when the house is deleted (and are not kept in a saved game: the
+// library saves nothing).
+bool Steal_Tech(BuildingTypeClass const * type, HouseClass const * spy);
+bool Has_Stolen_Tech(HouseClass const * house, int building);
+void Forget_House(HouseClass const * house);
+
 // Forgets the keys read (Library::Clear).
 void Reset();
 void Reset_UI();
 void Reset_Armors();
+void Reset_Prerequisites();
 
 } // namespace Alpha8
 } // namespace Library
