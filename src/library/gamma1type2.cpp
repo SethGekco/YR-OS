@@ -61,9 +61,16 @@ bool Draw_Boon(BuildingClass * lab)
 	for (int i = 0; i < rules->SecretBuildings.Count; ++i) {
 		boons.push_back(rules->SecretBuildings.Items[i]);
 	}
+	int const own = Lab_Boon_Count(lab); // SecretLab.PossibleBoons=
+	if (own >= 0) {
+		boons.clear();
+		for (int i = 0; i < own; ++i) {
+			boons.push_back(Lab_Boon(lab, i));
+		}
+	}
 	std::vector<TechnoTypeClass *> open;
 	for (TechnoTypeClass * const boon : boons) {
-		if (boon == nullptr) {
+		if (boon == nullptr || !Boon_Allowed(boon, lab->Owner)) {
 			continue;
 		}
 		if (lab->Owner == nullptr || lab->Owner->CanBuild(boon, false, false) != CanBuildResult::Buildable) {

@@ -7,6 +7,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "library/alpha8.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
@@ -52,6 +53,12 @@ void BuildingClass::Infiltrate(HouseClass * spyHouse)
 				Say("EVA_BuildingInfiltrated");
 				Say("EVA_NewTechnologyAcquired");
 			}
+			Mark(MarkType::Change);
+			return;
+		}
+		// LIBRARY Gamma1 (Ares 0.1): SpyEffect.Custom=, the type's
+		// effects in place of gamemd's one.
+		if (Library::Gamma1::Spy_Effects(this, spyHouse, evented)) {
 			Mark(MarkType::Change);
 			return;
 		}

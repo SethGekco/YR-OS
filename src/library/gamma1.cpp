@@ -156,6 +156,8 @@ void Reset()
 	Reset_Solid();
 	Reset_Trenches();
 	Reset_Custom_Foundations();
+	Reset_Prerequisites();
+	Reset_Spies();
 }
 
 } // namespace Gamma1

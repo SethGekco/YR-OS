@@ -615,6 +615,56 @@ int Custom_Height(BuildingTypeClass const * type);
 DynamicVectorClass<Point2D> * Custom_Radar_Pixels(BuildingTypeClass const * type, float scale);
 CellStruct const * Foundation_Rest(ObjectClass const * object);
 
+// Prerequisites (gamma1prereq.cpp): [TechnoType] Prerequisite.
+// RequiredTheaters= (theater names; all by default), Prerequisite.
+// Negative= (any one owned bars it), Prerequisite.Lists= with Prerequisite.
+// List#= (1 .. Lists; any one list met will do; List0 takes Prerequisite='s
+// place) and Prerequisite.StolenTechs= (every index stolen); [General
+// Prerequisites] NAME=buildings: new groups, and POWER, FACTORY, BARRACKS,
+// RADAR, TECH and PROC named again (PROC keeps
+// PrerequisiteProcAlternate). Lists are read up to 2,048 characters, names
+// resolved at the first question. Read_Prerequisites with the type's keys
+// (the rules read afresh, a map's on top); Read_Generic_Prerequisites from
+// Read_General. HouseClass::CanBuild asks Theater_And_Negative before
+// PrerequisiteOverride (which lifts neither), Stolen_Techs_Met with
+// RequiresStolen*Tech, and Prerequisite_Lists before its own loop (-1:
+// nothing of the library's in them, gamemd's loop answers; 0 not met; 1
+// met). Steal_Tech_Index (SpyEffect.StolenTechIndex=), Tech_Stolen;
+// Forget_House_Techs as a house goes (~HouseClass).
+void Read_Prerequisites(TechnoTypeClass const * type, INIClass * ini);
+void Read_Generic_Prerequisites(CCINIClass * ini);
+bool Theater_And_Negative(HouseClass const * house, TechnoTypeClass const * type);
+bool Stolen_Techs_Met(HouseClass const * house, TechnoTypeClass const * type);
+int Prerequisite_Lists(HouseClass const * house, TechnoTypeClass const * type);
+void Steal_Tech_Index(HouseClass const * house, int index);
+bool Tech_Stolen(HouseClass const * house, int index);
+void Forget_House_Techs(HouseClass const * house);
+
+// Spy effects and Secret Labs (gamma1spy.cpp). [BuildingType]
+// SpyEffect.Custom=yes: BuildingClass::Infiltrate makes the type's effects
+// in place of gamemd's one (Spy_Effects; false: gamemd's), each as set:
+// .ResetRadar (the owner's map shrouded again), .RevealRadar (a Radar=yes
+// building: what the owner's objects see now is revealed to the spy, and
+// the engine's spied mask passes the owner's reveals on while it stands),
+// .PowerOutageDuration= (frames), .StolenMoneyAmount= or else
+// .StolenMoneyPercentage= (never more than the owner has),
+// .ResetSuperweapons (SuperWeapon, SuperWeapon2 and its upgrades'),
+// .StolenTechIndex= (-1 none), .UnitVeterancy (a vehicle or infantry
+// factory: the spy's new ones of that kind start veteran) and
+// .RevealProduction (the cameo of what it makes over it while selected).
+// [BuildingType] SecretLab.PossibleBoons= (Lab_Boon_Count -1 without; any
+// TechnoType, aircraft too) in place of the rules' three lists, and
+// SecretLab.GenerateOnCapture= (Captured_Secret_Lab: drawn again as
+// SetOwningHouse lists it with the new owner); [TechnoType]
+// Secret.RequiredHouses= and Secret.ForbiddenHouses= (countries), asked
+// as a boon is drawn (Boon_Allowed; any boon for a lab without an owner).
+void Read_Spy_And_Lab(TechnoTypeClass const * type, INIClass * ini);
+bool Spy_Effects(BuildingClass * building, HouseClass * spyHouse, bool evented);
+int Lab_Boon_Count(BuildingClass const * lab);
+TechnoTypeClass * Lab_Boon(BuildingClass const * lab, int index);
+bool Boon_Allowed(TechnoTypeClass const * boon, HouseClass const * owner);
+void Captured_Secret_Lab(BuildingClass * lab);
+
 // [Side] AI.BaseDefenseCounts= (one number a difficulty, 0 past the list)
 // and AI.BaseDefenses= (-1 when the section gives none; a name that makes
 // no building type null), in place of [AI]'s Allied, Soviet and Third
@@ -962,6 +1012,8 @@ void Reset_Operators();
 void Reset_Solid();
 void Reset_Trenches();
 void Reset_Custom_Foundations();
+void Reset_Prerequisites();
+void Reset_Spies();
 
 } // namespace Gamma1
 } // namespace Library

@@ -128,6 +128,7 @@ void Read_General(CCINIClass * ini)
 	Read_Side_Faces(ini);
 	Read_Weapon_List(ini);
 	Read_Armor_Types(ini);
+	Read_Generic_Prerequisites(ini);
 	if (ini == nullptr || ini != CCINIClass::INI_Rules) {
 		return;
 	}

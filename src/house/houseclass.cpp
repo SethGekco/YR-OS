@@ -1470,6 +1470,14 @@ CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimi
 		if (type->Unbuildable) {
 			return CanBuildResult::Unbuildable;
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): Prerequisite.RequiredTheaters= and
+			// Prerequisite.Negative=, which PrerequisiteOverride does not
+			// lift.
+			if (!Library::Gamma1::Theater_And_Negative(this, type)) {
+				return CanBuildResult::Unbuildable;
+			}
+		}
 
 		// Both lists are walked on copies, as in the original (0x4779E0).
 		DynamicVectorClass<int> const overrides(type->PrerequisiteOverride);
@@ -1509,6 +1517,10 @@ CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimi
 				// LIBRARY Alpha8 RequiresTheater= and RequiresStolenTech=
 				// (1.10), for every house.
 				if (!Library::Alpha8::Theater_And_Stolen_Tech(this, type)) {
+					return CanBuildResult::Unbuildable;
+				}
+				// LIBRARY Gamma1 (Ares 0.1): Prerequisite.StolenTechs=.
+				if (!Library::Gamma1::Stolen_Techs_Met(this, type)) {
 					return CanBuildResult::Unbuildable;
 				}
 			}
@@ -1582,6 +1594,17 @@ CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimi
 					return CanBuildResult::Unbuildable;
 				}
 				if (Library::Alpha8::Alternate_Prerequisite(this, type)) {
+					return CanBuild(type, true, allowIfInProduction);
+				}
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): Prerequisite.List#= and
+				// [GenericPrerequisites]; -1 leaves it to the loop below.
+				int const listed = Library::Gamma1::Prerequisite_Lists(this, type);
+				if (listed == 0) {
+					return CanBuildResult::Unbuildable;
+				}
+				if (listed == 1) {
 					return CanBuild(type, true, allowIfInProduction);
 				}
 			}

@@ -4,6 +4,7 @@
 
 #include "game/globals.h"
 #include "library/alpha8.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/waypointpathclass.h"
 #include "object/pointerexpirednotification.h"
@@ -21,6 +22,8 @@ HouseClass::~HouseClass()
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha8 IsStolenTech= (1.10): the house's thefts.
 		Library::Alpha8::Forget_House(this);
+		// LIBRARY Gamma1 (Ares 0.1): its stolen technologies.
+		Library::Gamma1::Forget_House_Techs(this);
 	}
 	// The vtables of the object and of its three interfaces (+0x24, +0x28,
 	// +0x2C) are set back to the house's first: the language's part.

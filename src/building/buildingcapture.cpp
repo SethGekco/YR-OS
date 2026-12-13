@@ -11,6 +11,8 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "power/powerclass.h"
 #include "radar/radareventclass.h"
@@ -346,6 +348,10 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 	}
 	if (Type->SecretLab) {
 		house->SecretLabs.AddItem(this);
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): SecretLab.GenerateOnCapture=.
+			Library::Gamma1::Captured_Secret_Lab(this);
+		}
 	}
 	if (Type->PsychicDetectionRadius > 0) {
 		house->PsychicDetectionBuildings.AddItem(this);
