@@ -8,6 +8,8 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "graphics/voxlib.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -124,6 +126,12 @@ void UnitClass::DrawAsSHP(Point2D location, RectangleStruct bounds, int brightne
 	Point2D shadow = location;
 	if (IsOnCarryall) { // +0x424
 		shadow.Y -= 14;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): an airborne jumpjet's, on the ground.
+		if (Library::Gamma1::Ground_Shadow(this)) {
+			shadow.Y += Library::Gamma1::Shadow_Drop(this);
+		}
 	}
 	int const half = !Fixes::Enabled || image != nullptr ? image->Frames / 2 : 0; // +0x06
 	int const shadowDepth = GetZAdjustment() - 2; // slot 187

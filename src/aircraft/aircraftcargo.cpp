@@ -8,6 +8,8 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -147,6 +149,15 @@ void AircraftClass::Drop_Paratrooper()
 			// Only X and Y are taken: the drop keeps the aircraft's height.
 			spot.X = place.X;
 			spot.Y = place.Y;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): a vehicle on the cell's centre.
+				if (Library::Gamma1::Centred_Drop(trooper)) {
+					CoordStruct centre;
+					cell->GetCoords(&centre); // slot 18
+					spot.X = centre.X;
+					spot.Y = centre.Y;
+				}
+			}
 			if (trooper->SpawnParachuted(spot)) { // slot 58
 				CoordStruct const here = Location; // +0x9C
 				VocClass::PlayAt(RulesClass::Instance->ChuteSound, here, nullptr); // +0x71C; 0x7509E0

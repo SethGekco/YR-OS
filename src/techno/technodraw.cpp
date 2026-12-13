@@ -1,5 +1,7 @@
 #include "techno/technoclass.h"
 
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "airstrike/airstrikeclass.h"
 #include "building/buildingclass.h"
@@ -179,6 +181,12 @@ void TechnoClass::DrawObject(SHPStruct * shape, int frame, Point2D const * locat
 	default:
 		break;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): an airborne jumpjet vehicle's too.
+		if (Library::Gamma1::Ground_Shadow(this)) {
+			shadow = true;
+		}
+	}
 	if (GetTechnoType()->NoShadow) { // slot 33; +0xD98
 		shadow = false;
 	}
@@ -269,6 +277,16 @@ void TechnoClass::DrawObject(SHPStruct * shape, int frame, Point2D const * locat
 			int const lift = TacticalClass::AdjustForZ(GetZ());
 			if (IsOnCarryall) { // +0x424
 				point.Y -= 14;
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): on the ground below it.
+				if (Library::Gamma1::Ground_Shadow(this)) {
+					point.Y += Library::Gamma1::Shadow_Drop(this);
+					CC_Draw_Shape(DSurface::Temp, convert, shape, frame + shape->Frames / 2, &point, bounds,
+						(flags & ~6u) | 0x601, nullptr, -4 - TacticalClass::AdjustForZ(GetZ() - GetHeight()), 0, 1000, 0,
+						nullptr, 0, 0, 0);
+					return;
+				}
 			}
 			CC_Draw_Shape(DSurface::Temp, convert, shape, frame + shape->Frames / 2, &point, bounds,
 				(flags & ~6u) | 0x601, nullptr, -4 - lift, 0, 1000, 0, nullptr, 0, 0, 0);

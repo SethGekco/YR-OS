@@ -1,6 +1,7 @@
 #include "library/gamma1.h"
 
 #include "aircraft/aircraftclass.h"
+#include "alphashape/alphashapeclass.h"
 #include "audio/voxclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -8,6 +9,7 @@
 #include "capture/capturemanagerclass.h"
 #include "file/rawfileclass.h"
 #include "foot/footclass.h"
+#include "graphics/shpstruct.h"
 #include "game/globals.h"
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
@@ -20,13 +22,18 @@
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
+#include "tactical/tacticalclass.h"
 #include "text/stringtable.h"
+#include "types/objecttypeclass.h"
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
 
 #include <cstdio>
 #include <new>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 // Not game functions: library Gamma 1's Type 2 fixes of part (d)
@@ -217,9 +224,123 @@ void Eject_Trainees(BuildingClass * building)
 	}
 }
 
+namespace {
+
+std::unordered_map<AlphaShapeClass const *, int> AlphaFrames; // the frame each light was last drawn with
+
+// Where ObjectClass::Unlimbo puts `object`'s alpha light: its client point
+// plus the view's corner, less half the image.
+Point2D Alpha_Corner(ObjectClass * object, SHPStruct const * image)
+{
+	CoordStruct buffer;
+	CoordStruct where = *object->GetCoords(&buffer);
+	Point2D point;
+	TacticalClass::Instance->CoordsToClient(&where, &point);
+	point.X += TacticalClass::Instance->TacticalPos.X;
+	point.Y += TacticalClass::Instance->TacticalPos.Y;
+	return Point2D{point.X - image->Width / 2, point.Y - image->Height / 2};
+}
+
+void Redraw(RectangleStruct const & rect)
+{
+	if (Unsorted::ScenarioInit != 0) {
+		return;
+	}
+	RectangleStruct area = rect;
+	area.X -= TacticalClass::Instance->TacticalPos.X;
+	area.Y -= TacticalClass::Instance->TacticalPos.Y;
+	TacticalClass::Instance->RegisterDirtyArea(area, true);
+}
+
+} // namespace
+
+int Alpha_Frame(AlphaShapeClass const * shape)
+{
+	if (!In_Series() || shape == nullptr || shape->AlphaImage == nullptr || shape->AlphaImage->Frames <= 1) {
+		return 0;
+	}
+	int const frames = shape->AlphaImage->Frames;
+	int facings = 1;
+	while (facings * 2 <= frames) {
+		facings *= 2;
+	}
+	int const first = frames - facings;
+	if (shape->IsObjectGone || shape->AttachedTo == nullptr
+		|| (shape->AttachedTo->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) {
+		return first;
+	}
+	unsigned const raw = static_cast<TechnoClass const *>(shape->AttachedTo)->PrimaryFacing.Current().Raw;
+	// Frame 0 north: an eighth of a turn on, then rounded to the nearest.
+	unsigned const turned = (raw + 0x2000u) & 0xFFFFu;
+	return first + static_cast<int>(((turned * static_cast<unsigned>(facings) + 0x8000u) >> 16) & static_cast<unsigned>(facings - 1));
+}
+
+void Move_Alpha_Lights()
+{
+	if (!In_Series() || TacticalClass::Instance == nullptr) {
+		AlphaFrames.clear();
+		return;
+	}
+	std::unordered_map<AlphaShapeClass const *, int> frames;
+	for (int i = 0; i < AlphaShapeClass::Array.Count; ++i) {
+		AlphaShapeClass * const shape = AlphaShapeClass::Array.Items[i];
+		if (shape == nullptr || shape->IsObjectGone || shape->AttachedTo == nullptr || shape->AttachedTo->InLimbo) {
+			continue;
+		}
+		ObjectClass * const object = shape->AttachedTo;
+		if (shape->AlphaImage == nullptr && object->GetType() != nullptr) {
+			shape->AlphaImage = object->GetType()->AlphaImage;
+		}
+		if (shape->AlphaImage == nullptr) {
+			continue;
+		}
+		int const frame = Alpha_Frame(shape);
+		frames[shape] = frame;
+		auto const last = AlphaFrames.find(shape);
+		bool const turned = last != AlphaFrames.end() && last->second != frame;
+		Point2D const corner = Alpha_Corner(object, shape->AlphaImage);
+		bool const moved = corner.X != shape->Rect.X || corner.Y != shape->Rect.Y;
+		if (!moved && !turned) {
+			continue;
+		}
+		Redraw(shape->Rect);
+		shape->Rect.X = corner.X;
+		shape->Rect.Y = corner.Y;
+		Redraw(shape->Rect);
+	}
+	AlphaFrames.swap(frames);
+}
+
+bool Ground_Shadow(TechnoClass const * techno)
+{
+	if (!In_Series() || techno == nullptr || techno->WhatAmI() != AbstractType::Unit || techno->IsOnCarryall) {
+		return false;
+	}
+	UnitTypeClass const * const type = static_cast<UnitClass const *>(techno)->Type;
+	if (type == nullptr || (!type->JumpJet && !type->BalloonHover) || type->SmallVisceroid || type->LargeVisceroid) {
+		return false;
+	}
+	return techno->GetHeight() > 0;
+}
+
+int Shadow_Drop(TechnoClass const * techno)
+{
+	if (techno == nullptr) {
+		return 0;
+	}
+	int const z = techno->GetZ();
+	return TacticalClass::AdjustForZ(z) - TacticalClass::AdjustForZ(z - techno->GetHeight());
+}
+
+bool Centred_Drop(FootClass const * passenger)
+{
+	return In_Series() && passenger != nullptr && passenger->WhatAmI() != AbstractType::Infantry;
+}
+
 void Reset_Type2d()
 {
 	AllowParallelAIQueues = false;
+	AlphaFrames.clear();
 }
 
 } // namespace Gamma1

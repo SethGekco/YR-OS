@@ -1,6 +1,8 @@
 #include "alphashape/alphashapeclass.h"
 
 #include "graphics/shpstruct.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "object/objectclass.h"
 #include "object/pointerexpirednotification.h"
 #include "runtime/crc.h"
@@ -281,8 +283,13 @@ void AlphaShapeClass::DrawIntoCell(Point2D const & where, RectangleStruct const 
 		}
 		int maskAt = (cut.Y - where.Y) * 60 + (cut.X - where.X); // into 0x7E2B20
 		SHPStruct * const image = shape->AlphaImage; // +0x38, not tested for null
+		int picked = 0;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): the frame by the object's facing.
+			picked = Library::Gamma1::Alpha_Frame(shape);
+		}
 		RectangleStruct frame{};
-		image->GetFrameBounds(&frame, 0); // 0x69E7E0
+		image->GetFrameBounds(&frame, picked); // 0x69E7E0
 		int const top = std::max(cut.Y, screen.Y + frame.Y);
 		int const bottom = std::min(cut.Y + cut.Height, screen.Y + frame.Y + frame.Height);
 		int const left = std::max(cut.X, screen.X + frame.X);
@@ -291,7 +298,7 @@ void AlphaShapeClass::DrawIntoCell(Point2D const & where, RectangleStruct const 
 		int const destSkip = buffer->Width - right + left; // +0x28
 		int const maskSkip = 60 - cut.Width;
 		int const sourceSkip = frame.Width - (right - left);
-		unsigned char const * const pixels = image->GetPixels(0); // 0x69E740
+		unsigned char const * const pixels = image->GetPixels(picked); // 0x69E740
 		// Quirk: the column is the cut's, the view's x not taken off.
 		auto * word = static_cast<unsigned short *>(buffer->GetBuffer(left, top - DSurface::ViewBounds.Y)); // 0x4114B0
 		int sourceAt = frame.Width * (top - screen.Y - frame.Y) + (left - screen.X - frame.X);
@@ -325,8 +332,13 @@ void AlphaShapeClass::DrawIntoArea(RectangleStruct const & area)
 			shape->AlphaImage = shape->AttachedTo->GetType()->AlphaImage; // +0x24; slot 34 (+0x88); +0xAC
 		}
 		SHPStruct * const image = shape->AlphaImage;
+		int picked = 0;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): the frame by the object's facing.
+			picked = Library::Gamma1::Alpha_Frame(shape);
+		}
 		RectangleStruct frame{};
-		image->GetFrameBounds(&frame, 0); // 0x69E7E0
+		image->GetFrameBounds(&frame, picked); // 0x69E7E0
 		int const top = std::max(cut.Y, screen.Y + frame.Y);
 		int const bottom = std::min(area.Y + area.Height, screen.Y + frame.Y + frame.Height);
 		int const left = std::max(cut.X, screen.X + frame.X);
@@ -334,7 +346,7 @@ void AlphaShapeClass::DrawIntoArea(RectangleStruct const & area)
 		ABuffer * const buffer = ABuffer::Instance; // 0x87E8A4
 		int const destSkip = buffer->Width - right + left; // +0x28
 		int const sourceSkip = frame.Width - (right - left);
-		unsigned char const * const pixels = image->GetPixels(0); // 0x69E740
+		unsigned char const * const pixels = image->GetPixels(picked); // 0x69E740
 		auto * word = static_cast<unsigned short *>(
 			buffer->GetBuffer(left - DSurface::ViewBounds.X, top - DSurface::ViewBounds.Y)); // 0x4114B0
 		int sourceAt = frame.Width * (top - screen.Y - frame.Y) + (left - screen.X - frame.X);

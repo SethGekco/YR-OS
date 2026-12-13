@@ -7,6 +7,7 @@
 class AbstractClass;
 class AnimClass;
 class AnimTypeClass;
+class AlphaShapeClass;
 class AircraftClass;
 class BuildingClass;
 class BuildingTypeClass;
@@ -277,6 +278,31 @@ bool Gate_On_Wall(BuildingTypeClass const * type, int overlay);
 // out a bio reactor's) and scattered; with NoCrew set they are killed
 // instead, so none is left uncounted in limbo.
 void Eject_Trainees(BuildingClass * building);
+
+// "Moving Alpha Lights" (Type 2): in the series, Move_Alpha_Lights (from
+// the main loop, after the logic's update) puts each alpha light where its
+// object now is, placed as ObjectClass::Unlimbo places it, and asks for
+// the old and the new area to be redrawn when it moved or turned.
+// Alpha_Frame is the SHP frame drawn for `shape`: with n the largest power
+// of 2 not above the image's frame count, one of its last n frames by the
+// object's body facing (as gamemd picks an SHP vehicle's 8 facings: frame
+// 0 north); 0 for one frame, outside the series, or for an object that is
+// no techno. Modelled: the manual's "largest n frames" read as the last n.
+void Move_Alpha_Lights();
+int Alpha_Frame(AlphaShapeClass const * shape);
+
+// "Jumpjet Shadows" (Type 2): true in the series for a vehicle in the air
+// whose type is JumpJet= or BalloonHover= (gamemd's own pair), not carried
+// by a carryall and not a visceroid: its SHP shadow is drawn on the ground
+// below it (TechnoClass::DrawObject, UnitClass::DrawAsSHP). Shadow_Drop is
+// how many pixels lower that is.
+bool Ground_Shadow(TechnoClass const * techno);
+int Shadow_Drop(TechnoClass const * techno);
+
+// "Vehicle Paradrop Offset" (Type 2): true in the series for a passenger
+// that is no infantry: AircraftClass::Drop_Paratrooper drops it on its
+// cell's centre, not on an infantry spot.
+bool Centred_Drop(FootClass const * passenger);
 
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
 bool Draw_Boon(BuildingClass * lab);

@@ -30,6 +30,8 @@
 #include "ipx/nullmodemclass.h"
 #include "layer/layerclass.h"
 #include "layer/logicclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -1761,6 +1763,10 @@ bool Game::MainLoop()
 		Save_First_Frame();
 	}
 	LogicClass::Instance.Update(); // 0x55AFB0
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): alpha lights follow their objects.
+		Library::Gamma1::Move_Alpha_Lights();
+	}
 
 	int scroll = ScrollRate; // 0x82A030
 	if (InputManagerClass::IsKeyPressed(GameOptionsClass::Instance.KeyForceSelect1) // 0x54F5C0
