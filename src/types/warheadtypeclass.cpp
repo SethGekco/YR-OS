@@ -128,6 +128,7 @@ void WarheadTypeClass::ComputeCRC(CRCEngine & crc) const
 }
 
 #include "library/alpha8.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/gamenew.h"
@@ -464,6 +465,13 @@ bool WarheadTypeClass::LoadFromINI(INIClass * ini)
 				// the null token when there are fewer than eleven pieces (a
 				// fault); this keeps the rest of Verses as it was.
 				if (piece == nullptr) {
+					break;
+				}
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): fewer than eleven pieces read,
+				// the rest kept.
+				if (piece == nullptr && Library::Gamma1::In_Series()) {
 					break;
 				}
 			}

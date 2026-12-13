@@ -317,7 +317,10 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 		}
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.
-			if (Library::Alpha8::Verse(head, techno->GetTechnoType()->Armor) == 0.0) {
+			// LIBRARY Gamma1 Versus.<armor>.ForceFire= (Ares 0.1).
+			if (Library::Gamma1::In_Series()
+					? !Library::Gamma1::Force_Fire(head, techno->GetTechnoType()->Armor)
+					: Library::Alpha8::Verse(head, techno->GetTechnoType()->Armor) == 0.0) {
 				return ILLEGAL;
 			}
 		} else {

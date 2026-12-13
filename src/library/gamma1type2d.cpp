@@ -127,6 +127,7 @@ void Read_General(CCINIClass * ini)
 	Read_Sides(ini); // the rules' and a map's
 	Read_Side_Faces(ini);
 	Read_Weapon_List(ini);
+	Read_Armor_Types(ini);
 	if (ini == nullptr || ini != CCINIClass::INI_Rules) {
 		return;
 	}

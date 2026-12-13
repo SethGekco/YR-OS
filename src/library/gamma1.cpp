@@ -129,16 +129,6 @@ void Drop_Parasite(FootClass * parasite, FootClass const * victim)
 	parasite->DropAsBomb();
 }
 
-bool Retaliates(WarheadTypeClass const * warhead, int armor)
-{
-	return Alpha8::Verse(warhead, armor) > 0.01;
-}
-
-bool Acquires(WarheadTypeClass const * warhead, int armor)
-{
-	return Alpha8::Verse(warhead, armor) > 0.02;
-}
-
 bool Hush_Move_Sound(FootClass const * foot)
 {
 	return In_Series() && foot != nullptr && foot->IsBeingManipulated;
@@ -156,6 +146,7 @@ void Reset()
 	Reset_Weapons();
 	Reset_Waves();
 	Reset_Bombs();
+	Reset_Armors();
 }
 
 } // namespace Gamma1

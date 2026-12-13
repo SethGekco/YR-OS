@@ -2,6 +2,7 @@
 
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/vectorclass.h"
@@ -92,6 +93,9 @@ void Read_Armor_Types(CCINIClass * ini)
 
 int Armor_Index(char const * name)
 {
+	if (Gamma1::In_Series()) {
+		return Gamma1::Armor_Index(name);
+	}
 	if (!In_Series() || name == nullptr) {
 		return -1;
 	}
@@ -105,6 +109,9 @@ int Armor_Index(char const * name)
 
 char const * Armor_Name(int armor)
 {
+	if (Gamma1::In_Series()) {
+		return Gamma1::Armor_Name(armor);
+	}
 	if (!In_Series() || armor < 11 || armor >= 11 + Armors.Count) {
 		return nullptr;
 	}
@@ -113,6 +120,9 @@ char const * Armor_Name(int armor)
 
 int Armor_Count()
 {
+	if (Gamma1::In_Series()) {
+		return Gamma1::Armor_Count();
+	}
 	return In_Series() ? 11 + Armors.Count : 11;
 }
 
@@ -142,6 +152,9 @@ void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
 
 double Verse(WarheadTypeClass const * warhead, int armor)
 {
+	if (armor >= 11 && Gamma1::In_Series()) {
+		return Gamma1::Verse(warhead, armor);
+	}
 	if (armor < 11 || !In_Series()) {
 		return warhead->Verses[armor];
 	}

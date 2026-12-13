@@ -270,6 +270,7 @@ void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
 	keys.Duration = ini->ReadInteger(warhead->ID, "EMP.Duration", keys.Duration);
 	keys.Cap = ini->ReadInteger(warhead->ID, "EMP.Cap", keys.Cap);
 	keys.AffectsEnemies = ini->ReadBool(warhead->ID, "AffectsEnemies", keys.AffectsEnemies);
+	Read_Warhead_Versus(warhead, ini);
 }
 
 void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)

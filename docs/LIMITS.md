@@ -70,7 +70,7 @@ for the community libraries where an extension raised a limit
 
 | Limit | Value | Where | Impact | Raising touches |
 |---|---|---|---|---|
-| Armor types | 11 (`Verses[11]` on every warhead, +0xA0; the names at 0x7E5210; an unknown `Armor=` is "none"); a `TechnoTypeClass::Armor` past 10 reads past `Verses` in the damage formula and the targeting checks | `types/warheadtypeclass.h`, `types/warheadtypeclass.cpp` (ArmorType_FindIndex), `ini/initypes.cpp`, `map/mapclass.cpp` (GetTotalDamage), `techno/technothreat.cpp`, `techno/technoautotarget.cpp`, `techno/technofire.cpp`, `techno/technoclass.cpp` | high: RockPatch 1.10 raised it to 96 with 32-character names (`[ArmorTypes]`, warhead `EVerses=`; library Alpha 8 keeps the extra verses beside the warhead) | layout (Verses) or a side table, logic at each read |
+| Armor types | 11 (`Verses[11]` on every warhead, +0xA0; the names at 0x7E5210; an unknown `Armor=` is "none"); a `TechnoTypeClass::Armor` past 10 reads past `Verses` in the damage formula and the targeting checks | `types/warheadtypeclass.h`, `types/warheadtypeclass.cpp` (ArmorType_FindIndex), `ini/initypes.cpp`, `map/mapclass.cpp` (GetTotalDamage), `techno/technothreat.cpp`, `techno/technoautotarget.cpp`, `techno/technofire.cpp`, `techno/technoclass.cpp` | high: RockPatch 1.10 raised it to 96 with 32-character names (`[ArmorTypes]`, warhead `EVerses=`; library Alpha 8 keeps the extra verses beside the warhead); Ares 0.1 to any number (library Gamma 1, `Versus.<armor>=`, each new armor defaulting to an earlier one's verses or a percentage) | layout (Verses) or a side table, logic at each read |
 | Foundations | 22 kinds of at most 30 cells (`FoundationCells[22][30]`) | `buildingtype/buildingtypeclass.h` | high: custom foundation shapes | logic, layout of the tables |
 | Upgrades per building | 3 (`Upgrades[3]`, +0x5EC) | `building/buildingclass.h` | medium | layout, save |
 | Building animation slots | 21 (`BuildingAnimSlot`) | `building/buildingclass.h`, `buildingtype/buildingtypeclass.h` | medium | layout |
@@ -131,7 +131,8 @@ and SE moved the 16 colours to `[Colors]` `MPC01` to `MPC16`; AE gave
 every side its own section of keys, up to six sides with their own UI,
 and a mod folder searched before the game's (`-MOD<path>`). Ares 0.1
 gave any number of sides their own sections, offered up to 32 countries
-with their own files and texts (taunts for 16), and lifted the 100-type limit of the AI's production picks (the "100-unit
+with their own files and texts (taunts for 16), any number of armor types
+(`[ArmorTypes]` name=base or percentage), and lifted the 100-type limit of the AI's production picks (the "100-unit
 bug"; the sidebar's 75 cameos per tab stay), the one extra techno
 palette and the first-three reads of `BaseUnit=` and `BuildConst=`. Add the other families' raised limits here as their libraries
 are built.

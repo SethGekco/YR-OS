@@ -101,11 +101,38 @@ bool May_Guard(TechnoClass const * techno);
 // series or for a victim on the ground.
 void Drop_Parasite(FootClass * parasite, FootClass const * victim);
 
-// "Warhead Verses' Special Values" (Type 1): 1% means no retaliation, 2%
-// no passive acquisition; the executable compares the double value with
-// the floats 0.01 and 0.02, which a value of exactly 1% or 2% passes, so
-// they never worked. Whether `warhead` may be used against `armor` that
-// way: the value above 0.01 (0.02) as a double.
+// "Additional ArmorTypes and Verses" and "Warhead Verses' Special Values"
+// (gamma1armor.cpp). Read_Armor_Types (with the rules' and a map's
+// [General]): [ArmorTypes] name=base declares armor `name` (11 and on,
+// in the order first given; any number) whose verse on each warhead is
+// that warhead's verse against `base` (one of the eleven or an armor
+// declared before it), name=percentage (or a plain number) one whose
+// verse is that on every warhead; a later read gives a declared name
+// its new value, the eleven cannot be declared again, and a base that is
+// no armor (or the armor itself) gives 100%. Read_Warhead_Versus (with
+// the warhead, Read_Warhead_Type): Versus.<armor>= (a percentage or a
+// number, as a Verses= piece) is the warhead's verse against that
+// declared armor (not the eleven: Verses= gives those);
+// Versus.<armor>.ForceFire=, .Retaliate=, .PassiveAcquire= (any armor,
+// the eleven too) say whether the warhead may be force-fired at it, used
+// to answer its fire and used to attack it unprompted. Armor_Index,
+// Armor_Name, Armor_Count and Verse answer for library Alpha 8's
+// functions of the same names in the series (every armor lookup goes
+// through them): the declared armors' indices and names (null for the
+// eleven), 11 plus their number, the verse (made once per read and
+// warhead). Without a key: Force_Fire, the verse is not 0; Retaliates,
+// above 0.01; Acquires, above 0.02 (as doubles: the executable compares
+// the double value with the floats 0.01 and 0.02, which a value of
+// exactly 1% or 2% passes, so "1% means no retaliation, 2% no passive
+// acquisition" never worked). Modelled: Versus.<armor>= for an armor
+// declared later (a map's) applies once it is declared.
+void Read_Armor_Types(INIClass * ini);
+void Read_Warhead_Versus(WarheadTypeClass const * warhead, INIClass * ini);
+int Armor_Index(char const * name);
+char const * Armor_Name(int armor);
+int Armor_Count();
+double Verse(WarheadTypeClass const * warhead, int armor);
+bool Force_Fire(WarheadTypeClass const * warhead, int armor);
 bool Retaliates(WarheadTypeClass const * warhead, int armor);
 bool Acquires(WarheadTypeClass const * warhead, int armor);
 
@@ -661,6 +688,7 @@ void Reset_Side_Faces();
 void Reset_Weapons();
 void Reset_Waves();
 void Reset_Bombs();
+void Reset_Armors();
 
 } // namespace Gamma1
 } // namespace Library
