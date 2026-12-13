@@ -123,6 +123,7 @@ void Read_General(CCINIClass * ini)
 	HideCampaign = ini->ReadBool("UISettings", "HideCampaignButton", HideCampaign);
 	HideCampaigns = ini->ReadBool("UISettings", "HideSelectCampaignsBtn", HideCampaigns);
 	Read_Menu_Colors(ini);
+	Read_Side_Keys(ini);
 }
 
 void const * Dialog_Template(int id, void const * source)

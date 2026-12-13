@@ -10,6 +10,8 @@ ObjectTypeClass * InfantryClass::GetType() const
 
 #include "cell/cellclass.h"
 #include "game/globals.h"
+#include "library/alpha7.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -955,6 +957,12 @@ void InfantryClass::ClearDisguise()
 		break;
 	default:
 		Disguise = rules->ThirdDisguise; // +0xD60
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha7 FourthDisguise (CE): the fourth side's.
+			if (InfantryTypeClass * const fourth = Library::Alpha7::Fourth_Disguise(Owner->SideIndex)) {
+				Disguise = fourth;
+			}
+		}
 		break;
 	}
 }
@@ -1093,6 +1101,12 @@ ObjectTypeClass * InfantryClass::GetDisguise(bool disguisedAgainstAllies) const
 		}
 		if (player->SideIndex == 1) {
 			return rules->SovietDisguise; // +0xD5C
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha7 FourthDisguise (CE): the fourth side's.
+			if (InfantryTypeClass * const fourth = Library::Alpha7::Fourth_Disguise(player->SideIndex)) {
+				return fourth;
+			}
 		}
 	}
 	return rules->ThirdDisguise; // +0xD60

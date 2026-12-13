@@ -1,5 +1,7 @@
 #include "text/stringtable.h"
 
+#include "library/alpha7.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "text/stricmp.h"
 
@@ -64,6 +66,10 @@ WideChar const * StringTable::LoadString(char const * label, char ** extraData,
 	// FIX StringTableMissingLabelBound: the executable's swprintf has no
 	// length limit, so a label of 248 bytes or more writes past the block;
 	// this cuts the label so the text fits.
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha7 -OUTMISSINGSTRS (CE): the label noted.
+		Library::Alpha7::Note_Missing(label);
+	}
 	CSFString * entry = new CSFString;
 	std::size_t const capacity = sizeof(entry->Text) / sizeof(entry->Text[0]);
 	WideChar const prefix[] = u"MISSING:'";
@@ -542,6 +548,10 @@ bool StringTable::LoadFile(char const * fileName)
 	}
 	ReadFile(FilePath); // the answer is not looked at
 	CRT_qsort(Labels, static_cast<std::size_t>(LabelCount), sizeof(CSFLabel), CompareLabels); // 0x7C8B48
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha7 stringtable00-99.csf, strtbl*.csf (CE): merged in.
+		Library::Alpha7::Load_Extra_Tables();
+	}
 	// "MaxLabelLen = %d" and "Language: %s" (the language's row looked up
 	// for it): the compiled-out debug print 0x4068E0.
 	SessionClass::Instance.LoadWaitTexts();   // 0x6977C0

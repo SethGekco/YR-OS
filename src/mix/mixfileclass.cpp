@@ -568,6 +568,8 @@ template MixFileClass * VectorClass<MixFileClass *>::GetItem(int) const;
 #include "cddrive/cddrivemanagerclass.h"
 #include "drawing/videomodeset.h"
 #include "file/rawfileclass.h"
+#include "library/alpha7.h"
+#include "library/library.h"
 
 #include <cstdio>
 
@@ -594,6 +596,10 @@ bool MixFileClass::Bootstrap()
 		}
 		Array.AddItem(mix); // inlined; reported whether it was taken or not
 		Report_Video_Check(" %s", name); // 0x4A4AC0; 0x826688
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha7 ROCKPATCH.MIX (CE): its archive, when there is one.
+		Library::Alpha7::Load_Rockpatch_Mix();
 	}
 
 	// Each failed allocation leaves its pointer null and ends the start.

@@ -8,6 +8,8 @@
 #include "game/globals.h"
 #include "game/init.h"
 #include "ini/cciniclass.h"
+#include "library/alpha7.h"
+#include "library/library.h"
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
 
@@ -106,6 +108,11 @@ void Game::Init_Commands()
 	Add<PageUserCommandClass>();        // 0x537DD0
 	Add<CursorPositionCommandClass>();  // 0x537E70
 	CommandClass * const erase = Add<DeleteCommandClass>(); // 0x537F10
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha7 MapSnapshot (CE): its command, before the keys
+		// are read.
+		Library::Alpha7::Add_Commands();
+	}
 
 	Load_Keyboard_Settings(); // 0x533D20; the answer dropped
 	Bind(0x2E, erase);   // VK_DELETE

@@ -5,6 +5,7 @@
 #include "game/game.h"
 #include "ini/iniclass.h"
 #include "library/alpha2.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 #include "platform/com.h"
 #include "platform/stricmp.h"
@@ -111,12 +112,24 @@ bool VoxClass::LoadFromINI(INIClass * ini)
 	ini->ReadString(Name, "Allied", "", buffer, sizeof buffer);
 	std::strncpy(Allied, buffer, 9);
 	Allied[8] = '\0';
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha7 Fourth (CE): the fourth side's.
+		Library::Alpha7::Read_Eva(Name, ini);
+	}
 	return true;
 }
 
 // gamemd 0x753380 VoxClass::GetFilename()
 char const * VoxClass::GetFilename() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha7 Fourth (CE): side 3's.
+		if (EVAIndex == 3) {
+			if (char const * const fourth = Library::Alpha7::Fourth_Eva(Name)) {
+				return fourth;
+			}
+		}
+	}
 	if (EVAIndex == 0) {
 		return Allied;
 	}

@@ -12,6 +12,7 @@
 #include "housetype/housetypeclass.h"
 #include "library/alpha2.h"
 #include "library/alpha3.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -955,10 +956,19 @@ int HouseClass::AI_BaseConstructionUpdate()
 			for (int i = Buildings.Count - 1; i >= 0; --i) {
 				owned.AddItem(reinterpret_cast<BuildingTypeClass *>(Buildings.Items[i]));
 			}
-			plant = rules.NodAdvancedPower != nullptr
-					&& AllPrerequisitesAvailable(rules.NodAdvancedPower, owned, owned.Count) // 0x505360
-				? rules.NodAdvancedPower // +0x8A4
-				: rules.NodRegularPower; // +0x8A0
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha7 SovietAdvancedPower (CE): its building in
+				// NodAdvancedPower's place.
+				BuildingTypeClass * const advanced = Library::Alpha7::Advanced_Power(rules.NodAdvancedPower);
+				plant = advanced != nullptr && AllPrerequisitesAvailable(advanced, owned, owned.Count)
+					? advanced
+					: rules.NodRegularPower;
+			} else {
+				plant = rules.NodAdvancedPower != nullptr
+						&& AllPrerequisitesAvailable(rules.NodAdvancedPower, owned, owned.Count) // 0x505360
+					? rules.NodAdvancedPower // +0x8A4
+					: rules.NodRegularPower; // +0x8A0
+			}
 		}
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha2 FourthPowerPlant (1.05): the fourth side's.

@@ -9,11 +9,15 @@
 
 #include "core/basicstructures.h"
 
+#include "runtime/vectorclass.h"
+
 #include <cstdint>
 
+class BuildingTypeClass;
 class BulletClass;
 class CCINIClass;
 class INIClass;
+class InfantryTypeClass;
 class SuperWeaponTypeClass;
 class WeaponTypeClass;
 
@@ -105,12 +109,72 @@ bool Extra_Color_Value(int color, int * value);
 // 15, or when [Colors] is too short for the entry.
 bool Color_Scheme(int color, int * scheme);
 
+// The fourth side's and the Soviet AI's [General] keys (Misc.htm,
+// Adding_a_new_Side.htm; read with the rules' [General], a later read
+// without a key keeps it):
+// - SovietAdvancedPower= the Soviet AI's "source of greater power
+//   supply": the rules' NodAdvancedPower in its place (`plant`), gamemd's
+//   test whether the AI can build it kept; series 7 only (1.10: "no longer
+//   supported");
+// - FourthDisguise= side 3's spies' disguise (null: gamemd's, the third
+//   side's);
+// - FthParaDropInf=, FthParaDropNum= side 3's paradrop (false: gamemd's,
+//   the Soviets'), into `kinds` and `numbers` (nothing when the lists'
+//   lengths differ, as the Allies' and Yuri's; a name of no infantry left
+//   out with its number).
+void Read_Side_Keys(INIClass * ini);
+BuildingTypeClass * Advanced_Power(BuildingTypeClass * plant);
+InfantryTypeClass * Fourth_Disguise(int side);
+bool Fourth_Para_Drop(int side, DynamicVectorClass<InfantryTypeClass *> & kinds, DynamicVectorClass<int> & numbers);
+
+// evamd.ini Fourth= (Adding_a_new_Side.htm, "Since RPCE, you can add a
+// fourth EVA"): side 3's (EVA index 3's) file for the line; in series 7
+// side 3 hears it, or nothing when the line has none ("you will not been
+// listen any EVA voices in game at all"); null before (gamemd's, Yuri's).
+// Kept by the line's name whatever the series.
+void Read_Eva(char const * line, INIClass * ini);
+char const * Fourth_Eva(char const * line);
+
+// The modder tools (ExtendedCommandLineSwitches.htm, Use_MapSnap.htm):
+// - -OUTMISSINGSTRS on the command line (any letter case, Start_Tools at
+//   start-up): misstrout.txt in the game's directory, a line for every
+//   string label the game asks for and the tables lack ("Each string can
+//   be repeated many times"; Note_Missing, StringTable::LoadString);
+// - the MapSnapshot keyboard command (keyboardmd.ini MapSnapshot=, "Map
+//   snapshot" in the options' Interface category; Add_Commands, with
+//   Game::Init_Commands' before the keys are read): the map written as the
+//   first free SNAP0001.MAP to SNAP9999.MAP (Snapshot_Name, `exists`
+//   null for the game directory's files) by gamemd's
+//   ScenarioClass::Write_Scenario_INI, a campaign's as a mission's, a
+//   multiplayer game's as a multiplayer map (modelled).
+void Start_Tools(int argc, char const * const * argv);
+void Note_Missing(char const * label);
+void Add_Commands();
+bool Snapshot_Name(char * name, bool (*exists)(char const *));
+void Take_Snapshot();
+
+// The added string tables (New_string_tables.htm): after the game's
+// table is loaded (StringTable::LoadFile), stringtable00.csf to
+// stringtable99.csf, each that exists, then the game directory's
+// strtbl*.csf by name (their order modelled), each read as gamemd reads
+// its own (StringTable::ReadFile) and merged: a label the table has takes
+// the file's value and extra value, a label it lacks is added.
+void Load_Extra_Tables();
+
+// ROCKPATCH.MIX (Important_Changes.htm, "All Rock Patch data are stored
+// now in ROCKPATCH.MIX"): opened as an expansion archive is
+// (MixFileClass::Bootstrap, after the EXPANDMD archives) when it exists.
+// CE refuses to run without it; here it is not required.
+void Load_Rockpatch_Mix();
+
 // Forgets the keys read (Library::Clear).
 void Reset();
 void Reset_UI();
 void Reset_Cursors();
 void Reset_Supers();
 void Reset_Colors();
+void Reset_Side();
+void Reset_Tools();
 
 } // namespace Alpha7
 } // namespace Library

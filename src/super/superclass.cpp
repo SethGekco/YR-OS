@@ -1679,7 +1679,19 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 					DropFrom(Owner, plane, target, rules->YuriParaDropInf, rules->YuriParaDropNum);
 				}
 			} else { // the Soviets: the lengths are not compared
-				DropFrom(Owner, plane, target, rules->SovParaDropInf, rules->SovParaDropNum);
+				if constexpr (Library::Points) {
+					// LIBRARY Alpha7 FthParaDropInf, FthParaDropNum (CE): the
+					// fourth side's.
+					DynamicVectorClass<InfantryTypeClass *> kinds;
+					DynamicVectorClass<int> numbers;
+					if (Library::Alpha7::Fourth_Para_Drop(Owner->SideIndex, kinds, numbers)) {
+						DropFrom(Owner, plane, target, kinds, numbers);
+					} else {
+						DropFrom(Owner, plane, target, rules->SovParaDropInf, rules->SovParaDropNum);
+					}
+				} else {
+					DropFrom(Owner, plane, target, rules->SovParaDropInf, rules->SovParaDropNum);
+				}
 			}
 		}
 		if (isPlayer) {

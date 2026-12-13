@@ -403,8 +403,11 @@ void Start_Up(int argc, char const * const * argv)
 		case Id::Alpha4:
 		case Id::Alpha5:
 		case Id::Alpha6:
+			Alpha1::Start_Up(argc, argv);
+			break;
 		case Id::Alpha7:
 			Alpha1::Start_Up(argc, argv);
+			Alpha7::Start_Tools(argc, argv);
 			break;
 		case Id::Count:
 			break;

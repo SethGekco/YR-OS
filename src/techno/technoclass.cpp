@@ -1996,6 +1996,7 @@ bool TechnoClass::EnterIdleMode(bool, bool)
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
 #include "library/alpha3.h"
+#include "library/alpha7.h"
 #include "library/library.h"
 
 namespace {
@@ -3505,6 +3506,12 @@ void TechnoClass::Init()
 			Disguise = rules->SovietDisguise; // +0xD5C
 		} else {
 			Disguise = rules->ThirdDisguise; // +0xD60
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha7 FourthDisguise (CE): the fourth side's.
+				if (InfantryTypeClass * const fourth = Library::Alpha7::Fourth_Disguise(side)) {
+					Disguise = fourth;
+				}
+			}
 		}
 	}
 	TurretControl const & turret = GetTechnoType()->TurretAnimData; // +0xCA4
