@@ -12,6 +12,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "power/powerclass.h"
@@ -64,7 +65,12 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 	if (house == Owner) { // +0x21C
 		return false;
 	}
-	if (AttachedBomb != nullptr && !Type->CanBeOccupied) { // +0x38; +0x520, +0x157B
+	bool keepBomb = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2): the bomb stays.
+		keepBomb = Library::Gamma2::Keep_Bomb();
+	}
+	if (AttachedBomb != nullptr && !Type->CanBeOccupied && !keepBomb) { // +0x38; +0x520, +0x157B
 		AttachedBomb->Disarm();
 	}
 	if (Type->CloakGenerator) { // +0x16C7

@@ -18,6 +18,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha4.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -108,6 +109,13 @@ void HouseClass::Update()
 	if (RecheckPower) {
 		UpdatePower(); // 0x508C30
 		RecheckRadar = true;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 RadarJamRadius= (Ares 0.2): a change in what is
+		// jammed asks for the recount.
+		if (Library::Gamma2::Jam_Changed(this)) {
+			RecheckRadar = true;
+		}
 	}
 	if (RecheckRadar) {
 		if (session.MultiplayerObserver == 0) { // 0xA8B538

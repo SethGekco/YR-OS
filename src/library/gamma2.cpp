@@ -1,17 +1,23 @@
 #include "library/gamma2.h"
 
+#include "cell/cellclass.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/gamma2cursor.h"
 #include "library/library.h"
+#include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
+#include "rules/rulesclass.h"
 #include "saveload/classids.h"
+#include "scenario/scenarioclass.h"
 #include "spawn/slavemanagerclass.h"
 #include "team/teamtypeclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
 
 // Not game functions: library Gamma 2, Ares 0.2 to 0.2p2; gamma2.h.
 
@@ -124,8 +130,39 @@ bool Airstrike_Without_Paradrop(int count)
 	return In_Series() && count <= 0;
 }
 
+void Collapse_Cliff(CellClass * cell, int damage)
+{
+	if (!In_Series() || cell == nullptr || damage <= 0 || !cell->Tile_Is_DestroyableCliff()) {
+		return;
+	}
+	if (ScenarioClass::Instance->Random.RandomRanged(0, 99) < RulesClass::Instance->CollapseChance) {
+		MapClass::Instance.DestroyCliff(cell);
+	}
+}
+
+bool Turret_Disguised(UnitClass const * unit)
+{
+	if (!In_Series() || unit == nullptr || unit->IsClearlyVisibleTo(HouseClass::CurrentPlayer)) {
+		return false;
+	}
+	ObjectTypeClass const * const disguise = unit->GetDisguise(true);
+	return disguise != nullptr && disguise != unit->Type;
+}
+
+bool Cloakable_Any()
+{
+	return In_Series();
+}
+
+char Theater_First_Letter(char first)
+{
+	return In_Series() && first >= 'a' && first <= 'z' ? 'g' : first;
+}
+
 void Reset()
 {
+	Reset_Warheads();
+	Reset_Types();
 }
 
 } // namespace Gamma2

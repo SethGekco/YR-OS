@@ -11,6 +11,7 @@
 #include "library/alpha5.h"
 #include "library/beta3.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -1045,7 +1046,8 @@ void BuildingClass::Init()
 		EstimatedHealth = type->Strength;
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha5 Cloakable (1.08): buildings too.
-			if (Library::Alpha5::Cloakable_Any()) {
+			// Gamma2 (Ares 0.2) too.
+			if (Library::Alpha5::Cloakable_Any() || Library::Gamma2::Cloakable_Any()) {
 				Cloakable = type->Cloakable;
 			}
 		}

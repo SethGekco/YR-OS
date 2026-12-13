@@ -80,7 +80,14 @@ void TechnoClass::VoiceAttack(AbstractClass * target)
 		ifv = ifv || Library::Alpha2::Is_IFV(GetType());
 		repair = Library::Alpha2::IFV_Repair_Voice(GetType(), repair);
 	}
-	if (weaponType != nullptr && weaponType->Damage < 0 && ifv) { // +0xA4
+	bool ifvRepair = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 VoiceIFVRepair= (Ares 0.2): any IFV's own.
+		ifvRepair = Library::Gamma2::Repair_Voice(this, weaponType, &voice);
+	}
+	if (ifvRepair) {
+		// The voice is the library's.
+	} else if (weaponType != nullptr && weaponType->Damage < 0 && ifv) { // +0xA4
 		voice = repair;
 	} else if (Veterancy.IsElite()) { // +0x150; 0x750010
 		voice = weaponIndex == 0 ? GetTechnoType()->VoicePrimaryEliteWeaponAttack     // +0x584

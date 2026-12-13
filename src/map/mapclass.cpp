@@ -2175,6 +2175,11 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 	CellStruct const cell{static_cast<short>((coords.X + ((coords.X >> 31) & 0xFF)) >> 8),
 		static_cast<short>((coords.Y + ((coords.Y >> 31) & 0xFF)) >> 8)};
 	CellClass * const centre = Instance.GetCellAt(cell); // the Map object 0x87F7E8
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2): any weapon may collapse a
+		// destroyable cliff.
+		Library::Gamma2::Collapse_Cliff(centre, damage);
+	}
 	bool nullified = false;
 	bool anyHit = false;
 	// A blast of at most half a cell on something iron-curtained is

@@ -1,6 +1,7 @@
 #include "aircraft/aircraftclass.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
+#include "library/gamma2.h"
 #include "locomotion/locomotionclass.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
@@ -239,7 +240,8 @@ void AircraftClass::Init()
 		EstimatedHealth = Type->Strength; // +0x70
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha5 Cloakable (1.08): aircraft too.
-			if (Library::Alpha5::Cloakable_Any()) {
+			// Gamma2 (Ares 0.2) too.
+			if (Library::Alpha5::Cloakable_Any() || Library::Gamma2::Cloakable_Any()) {
 				Cloakable = Type->Cloakable;
 			}
 		}

@@ -15,6 +15,7 @@
 #include "house/houseclass.h"
 #include "library/alpha2.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
@@ -614,7 +615,13 @@ void BulletClass::Update()
 			// projectile waits for it (SpawnNextAnim, among the animation
 			// listeners: AddItem inlined on 0xB0F5B8) instead of going off.
 			bool waits = false;
-			if (WH->IsNamed("NUKE")) { // 0x410A40
+			bool preImpact = false;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 PreImpactAnim= (Ares 0.2): the warhead's own
+				// animation first.
+				preImpact = Library::Gamma2::Pre_Impact(this, &waits);
+			}
+			if (!preImpact && WH->IsNamed("NUKE")) { // 0x410A40
 				if (GetHeight() < 0) {
 					SetHeight(0);
 				}

@@ -14,6 +14,8 @@
 #include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
@@ -306,7 +308,12 @@ void HouseClass::BuildingUnderAttack(BuildingClass * building)
 		if (heard) {
 			BuildingTypeClass const * const type = building->Type; // +0x520
 			if (type != nullptr && type->UndeploysInto != nullptr && type->ResourceGatherer) { // +0x408; +0x5EC
-				if (RadarEventClass::Create(4, CellUnder(*building->GetCoords(&coords)))) { // slot 18; 0x65FA70
+				bool quiet = false;
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma2 Malicious= (Ares 0.2): no announcement.
+					quiet = Library::Gamma2::Miner_Alert_Quiet();
+				}
+				if (RadarEventClass::Create(4, CellUnder(*building->GetCoords(&coords))) && !quiet) { // slot 18; 0x65FA70
 					VoxClass::Play("EVA_OreMinerUnderAttack"); // 0x824784
 				}
 			} else if (RadarEventClass::Create(3, CellUnder(*building->GetCoords(&coords)))) {

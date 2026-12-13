@@ -9,6 +9,7 @@
 #include "graphics/surface.h"
 #include "graphics/voxlib.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "runtime/comerror.h"
@@ -108,7 +109,12 @@ void UnitClass::DrawAsSHP(Point2D location, RectangleStruct bounds, int brightne
 		}
 	}
 
-	if (!Type->Turret) { // +0xCA1
+	bool disguised = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2): seen as its disguise, no turret.
+		disguised = Library::Gamma2::Turret_Disguised(this);
+	}
+	if (!Type->Turret || disguised) { // +0xCA1
 		if (Type->TooBigToFitUnderBridge && IsAtBridgeHead() && CountBridgeTilesBehind() == 0) { // +0xE16; 0x703B10; 0x703E70
 			Draw_A_SHP(image, frame, &location, &bounds, 0, 0x100, -16, 0, false, brightness, 0, nullptr, 0, 0, 0, 0); // slot 323
 		} else {

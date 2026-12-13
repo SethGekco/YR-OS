@@ -5,6 +5,7 @@
 #include "library/alpha5.h"
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
@@ -639,6 +640,8 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 				if constexpr (Library::Points) {
 					// LIBRARY Alpha8 LaserSize= and IsBigLaser= (1.10).
 					Library::Alpha8::Laser_Size(laser, GetTurretWeapon()->WeaponType);
+					// LIBRARY Gamma2 LaserThickness= (Ares 0.2).
+					Library::Gamma2::Laser_Thickness(laser, GetTurretWeapon()->WeaponType);
 				}
 			} else {
 				LaserDrawClass * const laser = CreateLaser(target, weaponIndex, weapon, CoordStruct{0, 0, 0});
@@ -648,6 +651,8 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 				if constexpr (Library::Points) {
 					// LIBRARY Alpha8 LaserSize= and IsBigLaser= (1.10).
 					Library::Alpha8::Laser_Size(laser, weapon);
+					// LIBRARY Gamma2 LaserThickness= (Ares 0.2).
+					Library::Gamma2::Laser_Thickness(laser, weapon);
 				}
 			}
 		} else if (weapon->IsElectricBolt) { // +0x151

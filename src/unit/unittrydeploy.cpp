@@ -10,6 +10,8 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
@@ -204,6 +206,10 @@ bool UnitClass::TryToDeploy()
 		building->AttachTrigger(AttachedTag); // 0x5F5B50
 		--AttachedTag->InstanceCount; // +0x2C
 		AttachedTag = nullptr;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2): an Ivan bomb goes along.
+		Library::Gamma2::Move_Bomb(this, building);
 	}
 	if (GetTechnoType()->DeploySound != -1) { // slot 33; +0x56C
 		CoordStruct const here = Location;

@@ -11,6 +11,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -63,7 +64,12 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 			// negative value before the shift); 16 bits each.
 			CellStruct const cell{static_cast<short>((at->X + ((at->X >> 31) & 0xFF)) >> 8),
 				static_cast<short>((at->Y + ((at->Y >> 31) & 0xFF)) >> 8)};
-			if (RadarEventClass::Create(4, cell)) { // 0x65FA70
+			bool quiet = false;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 Malicious= (Ares 0.2): no announcement.
+				quiet = !Library::Gamma2::Malicious(warhead);
+			}
+			if (RadarEventClass::Create(4, cell) && !quiet) { // 0x65FA70
 				VoxClass::Play("EVA_OreMinerUnderAttack", -1, -1); // 0x824784; 0x752700
 			}
 		}

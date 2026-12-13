@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "library/alpha5.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -468,6 +469,10 @@ void FootClass::Sell(int control)
 	Owner->GiveMoney(GetRefund()); // slot 175; 0x4F9950
 	Stun();    // slot 232
 	Limbo();   // slot 53
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2): an Ivan bomb on it goes off.
+		Library::Gamma2::Sold_Bomb(this);
+	}
 	UnInit();  // slot 62
 }
 

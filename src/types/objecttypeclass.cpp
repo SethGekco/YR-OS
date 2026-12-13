@@ -2,6 +2,7 @@
 
 #include "graphics/motlib.h"
 #include "graphics/shpstruct.h"
+#include "library/gamma2.h"
 #include "mix/mixfileclass.h"
 #include "scenario/scenarioclass.h"
 #include "library/gamma1.h"
@@ -288,6 +289,8 @@ void ObjectTypeClass::LoadTheaterImage()
 			if (Library::Alpha_Series() >= 4) {
 				first = 'g';
 			}
+			// Gamma2 (Ares 0.2): any letter.
+			first = Library::Gamma2::Theater_First_Letter(first);
 		}
 		if ((first == 'g' || first == 'n' || first == 'c' || first == 'y') && (second == 'a' || second == 't')) {
 			if (theater >= 0 && theater < 6) {

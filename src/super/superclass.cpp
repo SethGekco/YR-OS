@@ -449,6 +449,7 @@ template bool DynamicVectorClass<SuperClass *>::RemoveItem(int);
 #include "housetype/housetypeclass.h"
 #include "library/alpha1.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "runtime/fpu.h"
 
@@ -1172,6 +1173,12 @@ void Warp(SuperClass & super, ObjectClass * object, CellStruct const & offset, C
 		return;
 	}
 	FootClass * const foot = static_cast<FootClass *>(object);
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Chronoshift.Allow= (Ares 0.2): left alone.
+		if (!Library::Gamma2::Chrono_Allowed(foot->GetTechnoType())) {
+			return;
+		}
+	}
 	if (foot->IsInAir()) { // slot 21
 		return;
 	}

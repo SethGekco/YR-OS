@@ -1,4 +1,5 @@
 #include "object/imagename.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "theater/theater.h"
 
@@ -24,6 +25,8 @@ void ImageName_SetTheaterLetter(char * name, int theater)
 		if (Library::Alpha_Series() >= 1) {
 			first = 'g';
 		}
+		// Gamma2 (Ares 0.2): any letter.
+		first = Library::Gamma2::Theater_First_Letter(first);
 	}
 	if ((first == 'g' || first == 'n' || first == 'c' || first == 'y') && (second == 'a' || second == 't')) {
 		// The original indexes the theater table with whatever index it

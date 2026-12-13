@@ -5,10 +5,20 @@
 // (Gamma1::In_Series() holds with it); what 0.2 changed in 0.1's features
 // asks for the series there (Library::Gamma_Series() >= 2).
 
+class AnimTypeClass;
+class BuildingClass;
+class BulletClass;
 class HouseClass;
+class INIClass;
+class LaserDrawClass;
+class ObjectClass;
+class CellClass;
 class TeamTypeClass;
+class UnitClass;
 class TechnoClass;
 class TechnoTypeClass;
+class WarheadTypeClass;
+class WeaponTypeClass;
 
 namespace Library {
 namespace Gamma2 {
@@ -74,6 +84,134 @@ int Wall_Scheme(int owner, int current);
 // (AirstrikeClass::Launch) passes no passenger type (-1) instead of
 // reading the list's first entry; it carries none anyway.
 bool Airstrike_Without_Paradrop(int count);
+
+// "Destroyable Cliffs" (Type 2): any blast of positive damage (MapClass::
+// DamageArea) on a destroyable cliff cell collapses it into a ramp
+// (MapClass::DestroyCliff) when a roll of 0 to 99 (the scenario's random
+// numbers) is below [CombatDamage] CollapseChance; gamemd lets only the
+// railgun's and the sonic wave's paths do it. Modelled: the blast's cell
+// is the one asked.
+void Collapse_Cliff(CellClass * cell, int damage);
+
+// "Mirage Logic with Turrets/Barrels" (Type 2): true in the series for a
+// vehicle the player sees as its disguise (not clearly visible to the
+// player, a disguise other than its own type): the shape drawing
+// (UnitClass::DrawAsSHP) draws its body as the disguise without its own
+// turret and barrel (gamemd drew them over the disguise).
+bool Turret_Disguised(UnitClass const * unit);
+
+// "Cloakable AircraftTypes and BuildingTypes" (Type 2): true in the
+// series: the aircraft's and the building's constructors take the type's
+// Cloakable= (gamemd: the vehicle's and the soldier's only), as Alpha 5
+// does; gamemd's cloaking takes it from there. "AircraftTypes will
+// decloak when told to attack" is the page's account of how that plays
+// (not built apart).
+bool Cloakable_Any();
+
+// "Alternate Theater Art For BuildingTypes" (Type 2): the first letter
+// of a NewTheater=yes image name as the theater-letter rule reads it
+// (both copies: ObjectTypeClass's art load and ImageName_
+// SetTheaterLetter, which the buildups take), `first` folded to lower
+// case: any letter a to z counts as g, so the second letter (a or t)
+// takes the theater's letter, the G fallback after; gamemd: g, n, c and
+// y only. Without the series `first` as it is. Modelled: the shared copy
+// (animations and overlays too) as the art load's.
+char Theater_First_Letter(char first);
+
+// "Disappearing Ivan Bombs" (Type 1), in the series (gamma2bomb.cpp):
+// Move_Bomb puts `from`'s bomb on `to` (its BombVisible with it; nothing
+// when `to` has one already): a vehicle deploying into a building
+// (UnitClass::TryToDeploy) and a building undeploying into a vehicle
+// (BuildingClass::Mission_Selling) take it along, where gamemd disarms it
+// as the old object goes. Keep_Bomb is true when a building changing
+// owner (BuildingClass::SetOwningHouse) keeps its bomb (gamemd disarms it
+// unless CanBeOccupied=yes). Sold_Bomb sets off the bomb of a vehicle or
+// building being sold (FootClass::Sell, BuildingClass::Mission_Selling)
+// and is true when there was one: the bomb's damage and warhead (Gamma
+// 1's IvanBomb.* keys, else the rules') where it stood, its explosion
+// animation, the bomb harmless. Modelled: the bomb goes off once the
+// object has left the map (after Limbo), so the blast reaches what is
+// around it, never the object sold, whose sale is paid as before; a
+// bridge repair hut's bridge is not asked about (huts are not sold).
+void Move_Bomb(ObjectClass * from, ObjectClass * to);
+bool Keep_Bomb();
+bool Sold_Bomb(TechnoClass * techno);
+
+// The warheads' new keys (gamma2warheads.cpp), read by Read_Warhead_Type
+// (Library::Read_Warhead_Type; a later read without a key keeps it):
+// Malicious= (boolean, default yes) and PreImpactAnim= (an animation,
+// none or empty for none).
+void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini);
+
+// "Non-Malicious Warheads": Malicious is false in the series for a
+// warhead with Malicious=no: the player's ore miner it damages is not
+// announced (EVA_OreMinerUnderAttack; UnitClass::ReceiveDamage, and
+// through Hit_By for a deployed miner, HouseClass::BuildingUnderAttack).
+// Hit_By notes the warhead damaging a building around its owner's
+// BuildingUnderAttack and gives the one noted before; Miner_Alert_Quiet
+// is true while a non-malicious one is noted. Modelled: the radar event
+// stays (the page names the announcement only); the temporal weapon's
+// warp keeps gamemd's.
+bool Malicious(WarheadTypeClass const * warhead);
+WarheadTypeClass const * Hit_By(WarheadTypeClass const * warhead);
+bool Miner_Alert_Quiet();
+
+// "PreImpactAnim": a projectile whose warhead has PreImpactAnim= shows
+// that animation where it lands and goes off when the animation ends
+// (BulletClass's follow-up animation, as gamemd's NUKEBALL for the
+// warhead NUKE). Pre_Impact_Anim is true in the series for a warhead
+// with the key, the animation in `anim` (null for none). Pre_Impact
+// (BulletClass::AI, before the NUKE test) is true when it decided:
+// NUKE keeps its flash and radar event; with an animation `waits` is
+// set. Without the key gamemd's NUKE logic runs.
+bool Pre_Impact_Anim(WarheadTypeClass const * warhead, AnimTypeClass ** anim);
+bool Pre_Impact(BulletClass * bullet, bool * waits);
+
+// The warhead keys forgotten (Reset).
+void Reset_Warheads();
+
+// New keys of the weapons and the techno types (gamma2types.cpp), read
+// by Read_Weapon_Type and Read_Techno_Type (Library's readers; a later
+// read without a key keeps it). "LaserThickness": a laser of a weapon
+// with IsHouseColor=yes and LaserThickness= above 0 is drawn that wide
+// (Laser_Thickness, after gamemd's 2 and the prism tower's 3 and 5 in
+// TechnoClass::Fire; the page: "the same bugs as the NPatch version,
+// only works with IsHouseColor=yes"). "Chronoshift.Allow" (default yes):
+// Chrono_Allowed is false for a type with Chronoshift.Allow=no, which
+// the Chronosphere's warp leaves where it is, untouched (SuperClass::
+// Launch; a living one is not killed either). "VoiceIFVRepair" (a sound;
+// default the rules' [AudioVisual] VoiceIFVRepair for [FV], else none):
+// Repair_Voice is true in the series when an IFV (Gunner=yes, or the type
+// named FV) answers an order with a repairing weapon (Damage below 0;
+// TechnoClass::VoiceAttack), `voice` then the type's VoiceIFVRepair=, else
+// the default (none: its VoiceAttack= list); gamemd: FV alone, the rules'
+// voice. Reset_Types forgets the keys (Reset).
+void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini);
+void Laser_Thickness(LaserDrawClass * laser, WeaponTypeClass const * weapon);
+void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini);
+bool Chrono_Allowed(TechnoTypeClass const * type);
+bool Repair_Voice(TechnoClass const * techno, WeaponTypeClass const * weapon, int * voice);
+void Reset_Types();
+
+// "Radar Jammers" (gamma2jammers.cpp): [TechnoType] RadarJamRadius=
+// (cells), read by Read_Jammer (from Read_Techno_Type). A living object
+// on the map with a radius above 0 jams every Radar=yes and SpySat=yes
+// building of a house not allied to its owner whose centre is within
+// the radius of its place: the building does not count when its house
+// counts its radar and its spy satellite (HouseClass::UpdateRadar and
+// UpdateSpySat; another unjammed one still does); nothing else about it
+// changes. Jam_Changed (HouseClass::Update, before the radar recount) is
+// true when the house's jammed buildings differ from its last answer,
+// which asks for the recount; Jammed tells a building jammed by that
+// answer. The jammers are listed once a frame; without the key anywhere
+// nothing is done. Jam_Radius gives a type's radius (0 without).
+// Modelled: the distance is the straight line on the ground (X and Y),
+// to the building's centre.
+void Read_Jammer(TechnoTypeClass const * type, INIClass * ini);
+int Jam_Radius(TechnoTypeClass const * type);
+bool Jam_Changed(HouseClass * house);
+bool Jammed(BuildingClass const * building);
+void Reset_Jammers();
 
 // Gamma 2's state back to none (Library::Clear).
 void Reset();

@@ -11,6 +11,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -222,7 +223,16 @@ DamageState BuildingClass::ReceiveDamage(int * damage, int distance, WarheadType
 
 	if (attacker != nullptr && result != DamageState::Unaffected) {
 		if (!Type->Insignificant && !IsStrange()) { // +0x232; slot 32
+			WarheadTypeClass const * hitBefore = nullptr;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 Malicious= (Ares 0.2): the warhead, for a
+				// deployed ore miner's announcement.
+				hitBefore = Library::Gamma2::Hit_By(warhead);
+			}
 			Owner->BuildingUnderAttack(this); // 0x4F93E0
+			if constexpr (Library::Points) {
+				Library::Gamma2::Hit_By(hitBefore);
+			}
 		}
 		// The attacker's house goes into the field YRpp names
 		// OwnerCountryIndex.

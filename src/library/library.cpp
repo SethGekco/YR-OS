@@ -392,6 +392,9 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Weapon_Type(weapon, ini);
 		}
+		if (Chosen[index] == Id::Gamma2) {
+			Gamma2::Read_Weapon_Type(weapon, ini);
+		}
 	}
 }
 
@@ -508,6 +511,9 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Warhead_Type(warhead, ini);
 		}
+		if (Chosen[index] == Id::Gamma2) {
+			Gamma2::Read_Warhead_Type(warhead, ini);
+		}
 	}
 }
 
@@ -546,6 +552,9 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Techno_Type(type, ini);
 			Gamma1::Read_Firestorm_Wall(type, ini);
+		}
+		if (Chosen[index] == Id::Gamma2) {
+			Gamma2::Read_Techno_Type(type, ini);
 		}
 	}
 }

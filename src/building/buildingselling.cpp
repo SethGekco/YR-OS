@@ -12,6 +12,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -361,6 +362,10 @@ int BuildingClass::Mission_Selling()
 						--AttachedTag->InstanceCount; // +0x2C
 						AttachedTag = nullptr;
 					}
+					if constexpr (Library::Points) {
+						// LIBRARY Gamma2 (Ares 0.2): an Ivan bomb goes along.
+						Library::Gamma2::Move_Bomb(this, unit);
+					}
 					// The voice queue goes over as its five words are; the
 					// building's own handle lets its event go.
 					std::memcpy(static_cast<void *>(&unit->QueuedVoiceSoundController),
@@ -402,6 +407,8 @@ int BuildingClass::Mission_Selling()
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma1 (Ares 0.1): a Hospital's or Armory's infantry out.
 			Library::Gamma1::Eject_Trainees(this);
+			// LIBRARY Gamma2 (Ares 0.2): an Ivan bomb on it goes off.
+			Library::Gamma2::Sold_Bomb(this);
 		}
 		// The stored ore goes to the house, slot by slot, in whole units
 		// (the amount taken out truncated).

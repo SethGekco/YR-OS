@@ -7,6 +7,8 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "factory/factoryclass.h"
 #include "game/globals.h"
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "radar/radarclass.h"
@@ -115,6 +117,13 @@ void HouseClass::UpdateRadar()
 					|| building->InLimbo || !building->IsOnMap) { // +0x81, +0x74
 					continue;
 				}
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma2 RadarJamRadius= (Ares 0.2): a jammed
+					// radar does not count.
+					if (Library::Gamma2::Jammed(building)) {
+						continue;
+					}
+				}
 				// UpdatePower's test (see there): in a campaign, a house a
 				// human controls skips an undiscovered building.
 				bool const campaign = SessionClass::Instance.GameMode == 0; // 0xA8B238
@@ -147,6 +156,13 @@ void HouseClass::UpdateSpySat()
 		if (building == nullptr || !building->Type->SpySat // +0x520, +0x16A5
 			|| building->InLimbo || !building->IsOnMap) { // +0x81, +0x74
 			continue;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 RadarJamRadius= (Ares 0.2): a jammed spy
+			// satellite does not count.
+			if (Library::Gamma2::Jammed(building)) {
+				continue;
+			}
 		}
 		// UpdatePower's test (see there).
 		bool const campaign = SessionClass::Instance.GameMode == 0; // 0xA8B238
