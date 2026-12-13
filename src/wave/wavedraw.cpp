@@ -4,6 +4,8 @@
 #include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
 #include "graphics/zbuffer.h"
+#include "library/beta2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
@@ -261,6 +263,16 @@ void WaveClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 // gamemd 0x75FA90 WaveClass::DrawSonic(Point2D const *, RectangleStruct const *) (?)
 void WaveClass::DrawSonic(Point2D const * location, RectangleStruct const * bounds)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Beta2 custom beams (NPatch SE): a beam's ripple in its
+		// own colours.
+		int const beam = Library::Beta2::Beam_Value(this);
+		if (beam != -1) {
+			Library::Beta2::Drawing_Beam(beam);
+			DrawRipple(*this, *location, *bounds, &WaveClass::ShadeBeamPixel);
+			return;
+		}
+	}
 	DrawRipple(*this, *location, *bounds, &WaveClass::ShadeSonicPixel); // 0x75EDF0
 }
 

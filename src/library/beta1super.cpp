@@ -91,6 +91,14 @@ bool Drop_One(TechnoTypeClass * kind, HouseClass * house, CellStruct const & at)
 	}
 	FootClass * const object = static_cast<FootClass *>(made);
 	object->IsInitiated = true;
+	Ride_Down(object, at);
+	return true;
+}
+
+} // namespace
+
+void Ride_Down(FootClass * object, CellStruct const & at)
+{
 	object->RideDropPod();
 	++Unsorted::ScenarioInit;
 	object->SetLocation(Centre(at));
@@ -104,10 +112,7 @@ bool Drop_One(TechnoTypeClass * kind, HouseClass * house, CellStruct const & at)
 	object->QueueMission(Mission::Guard, false);
 	object->NextMission();
 	--Unsorted::ScenarioInit;
-	return true;
 }
-
-} // namespace
 
 void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini)
 {

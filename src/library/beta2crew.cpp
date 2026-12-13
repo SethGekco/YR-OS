@@ -44,7 +44,9 @@ CrewKeys * Keys_Of(char const * id)
 
 } // namespace
 
-void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
+namespace {
+
+void Read_Crew_Type(TechnoTypeClass const * type, INIClass * ini)
 {
 	char value[0x20];
 	if (ini->ReadString(type->ID, "CrewType", "", value, sizeof(value)) == 0) {
@@ -61,6 +63,14 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	// defined in the list": another name gives none (the sides' crews).
 	int const index = InfantryTypeClass::FindIndex(value);
 	keys->Crew = index != -1 ? InfantryTypeClass::Array.Items[index] : nullptr;
+}
+
+} // namespace
+
+void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
+{
+	Read_Crew_Type(type, ini);
+	Read_Bay_Keys(type, ini);
 }
 
 InfantryTypeClass * Crew_Type(TechnoTypeClass const * type)

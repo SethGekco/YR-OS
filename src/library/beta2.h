@@ -10,11 +10,14 @@
 
 class AircraftClass;
 class BuildingClass;
+class TechnoClass;
 class CCINIClass;
 class INIClass;
 class InfantryClass;
 class InfantryTypeClass;
 class TechnoTypeClass;
+class WaveClass;
+class WeaponTypeClass;
 
 namespace Library {
 namespace Beta2 {
@@ -93,6 +96,51 @@ bool Use_Toggle_Power();
 bool Repair_Button_Toggles();
 bool Shows_Power_Off(BuildingClass const * building);
 void Reset_Power();
+
+// Custom beams (Custom_beams.htm, BVG.htm; beta2beam.cpp): weapon
+// IsBeam=yes with BeamValue= (a later read without a key keeps it). The
+// beam is gamemd's sonic wave ("like magnetron and sonic beams"; the
+// weapon is made IsSonic=yes, so it is fired, aimed and drawn as one),
+// its ripple shading the picture behind it by BeamValue's bits, as the
+// help's generator makes them: 0x01 red changed, 0x02 raised (else
+// lowered); 0x04 and 0x08 green; 0x10 and 0x20 blue ("one color from 27
+// available colors"; gamemd's sonic wave is 60, green and blue raised);
+// 0x40 "Damage objects on all beam length" (the wave's own damage to the
+// cells it crosses; without it only the weapon's shot). The wave's beam
+// is its firer's first weapon's, as gamemd's wave takes its damage from
+// that weapon. Beam_Value: -1 for none (outside the series, not a beam).
+void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini);
+int Beam_Value_Of(WeaponTypeClass const * weapon);
+int Beam_Value(WaveClass const * wave);
+bool Beam_Damages_Along(WaveClass const * wave);
+// One channel (0 red, 1 green, 2 blue) of a pixel the ripple of size
+// `raise` (WaveClass::RadiusTable) shades, as gamemd's sonic ripple
+// raises green and blue by color * raise / 256 (cut to 255; lowered, cut
+// at 0); kept when the beam leaves the channel alone.
+int Beam_Channel(int value, int channel, int color, int raise);
+// The beam whose ripple is being drawn (WaveClass::DrawSonic), for
+// WaveClass::ShadeBeamPixel.
+void Drawing_Beam(int value);
+int Drawn_Beam();
+void Reset_Beams();
+
+// New factories (Using_a_new_factory_type.htm; beta2bay.cpp), read from
+// any techno type's section (a later read without a key keeps it):
+// ChronoBay=, DropPodBay=, ParaDropBay= with ParaDropPlane= (an aircraft
+// type; another name gives none) and WholeBib= (read; what it changes the
+// help does not say). A building with one and no WeaponsFactory=yes lets
+// its vehicles and infantry out its own way (BuildingClass::KickOutUnit,
+// Kick_Out_Bay: -1 for gamemd's way): the chrono bay's appear where
+// gamemd puts a war factory's (ExitCoord=) with the rules' WarpIn and
+// ChronoInSound, then go to the exit cell; the drop pod bay's come down by
+// gamemd's drop pod onto the exit cell; the paradrop bay's are flown in
+// aboard a ParaDropPlane= plane as gamemd's paradrop and dropped near the
+// building. Bay_Kind: 1 chrono, 2 drop pod, 3 paradrop (with a plane), 0
+// none.
+void Read_Bay_Keys(TechnoTypeClass const * type, INIClass * ini);
+int Bay_Kind(TechnoTypeClass const * type, int * plane);
+int Kick_Out_Bay(BuildingClass * building, TechnoClass * techno);
+void Reset_Bays();
 
 // Forgets the keys read (Library::Clear).
 void Reset();

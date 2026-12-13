@@ -11,6 +11,8 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/beta2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
@@ -116,6 +118,15 @@ int KickOutFoot(BuildingClass & self, TechnoClass * techno, CellStruct cell)
 		// Quirk kept: a harvester let out answers 0 (failed) as well.
 		--Unsorted::ScenarioInit;
 		return 0;
+	}
+
+	if constexpr (Library::Points) {
+		// LIBRARY Beta2 ChronoBay, DropPodBay, ParaDropBay (NPatch SE):
+		// the product let out the bay's way.
+		int const bay = Library::Beta2::Kick_Out_Bay(&self, techno);
+		if (bay != -1) {
+			return bay;
+		}
 	}
 
 	if (type->WeaponsFactory) {

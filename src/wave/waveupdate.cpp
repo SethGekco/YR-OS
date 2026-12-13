@@ -2,6 +2,8 @@
 
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
+#include "library/beta2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "pending/seams_upper.h"
@@ -60,13 +62,22 @@ void WaveClass::DamageArea(CoordStruct const & location) const
 void WaveClass::Update()
 {
 	switch (Type) { // +0xB0
-	case WaveType::Sonic:
+	case WaveType::Sonic: {
 		Update_Wave(); // 0x762AF0
-		for (int i = 0; i < Cells.Count; ++i) { // +0x200
-			CoordStruct centre;
-			DamageArea(*Cells.Items[i]->GetCellCoords(&centre)); // +0x1F4; 0x480A30
+		bool along = true;
+		if constexpr (Library::Points) {
+			// LIBRARY Beta2 custom beams (NPatch SE): a beam's wave
+			// damages the cells it crosses only with BeamValue's 0x40.
+			along = Library::Beta2::Beam_Damages_Along(this);
+		}
+		if (along) {
+			for (int i = 0; i < Cells.Count; ++i) { // +0x200
+				CoordStruct centre;
+				DamageArea(*Cells.Items[i]->GetCellCoords(&centre)); // +0x1F4; 0x480A30
+			}
 		}
 		break;
+	}
 	case WaveType::BigLaser:
 	case WaveType::Laser:
 		LaserEC -= 6; // +0x1D0

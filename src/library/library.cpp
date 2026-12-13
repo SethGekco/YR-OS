@@ -344,6 +344,9 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		case Id::Count:
 			break;
 		}
+		if (Chosen[index] == Id::Beta2) {
+			Beta2::Read_Weapon_Type(weapon, ini);
+		}
 	}
 }
 

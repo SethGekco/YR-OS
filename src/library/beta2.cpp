@@ -102,6 +102,8 @@ void Reset()
 	NewMainMenu = true;
 	Reset_Crews();
 	Reset_Power();
+	Reset_Beams();
+	Reset_Bays();
 }
 
 } // namespace Beta2

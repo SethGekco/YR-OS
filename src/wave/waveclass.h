@@ -303,6 +303,11 @@ public:
 	// by behavior.
 	void ShadeMagneticPixel(int x, int y, int row, unsigned short * pixel);
 
+	// Not a game function: library Beta 2's custom beam's pixel
+	// (Library::Beta2::Beam_Channel with Drawn_Beam's value), the sonic
+	// ripple's otherwise. LIBRARY Beta2.
+	void ShadeBeamPixel(int x, int y, int row, unsigned short * pixel);
+
 	// (?) The word offsets of the eight neighbours of a pixel of
 	// DSurface::Temp (its pitch, slot 29, halved), clockwise from north
 	// (PitchData), and the ripple's offsets (ColorData 0 to 12): none for

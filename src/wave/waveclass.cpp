@@ -4,6 +4,8 @@
 #include "display/displayclass.h"
 #include "game/globals.h"
 #include "layer/logicclass.h"
+#include "library/beta2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "runtime/fixes.h"
@@ -358,6 +360,26 @@ void WaveClass::ShadeSonicPixel(int x, int y, int row, unsigned short * pixel)
 	*pixel = static_cast<unsigned short>(Pack8(greener, Drawing::GreenShiftLeft, Drawing::GreenShiftRight)
 		| Pack8(bluer, Drawing::BlueShiftLeft, Drawing::BlueShiftRight)
 		| Pack8(red, Drawing::RedShiftLeft, Drawing::RedShiftRight));
+}
+
+// Not a game function: library Beta 2's custom beams (waveclass.h).
+void WaveClass::ShadeBeamPixel(int x, int y, int row, unsigned short * pixel)
+{
+	int const size = RippleSize(*this, SineTable, x, y, row);
+	int const raise = RadiusTable[size];
+	unsigned short const source = pixel[ColorData[size]];
+	int red = Unpack8(source, Drawing::RedShiftLeft, Drawing::RedShiftRight);
+	int green = Unpack8(source, Drawing::GreenShiftLeft, Drawing::GreenShiftRight);
+	int blue = Unpack8(source, Drawing::BlueShiftLeft, Drawing::BlueShiftRight);
+	if constexpr (Library::Points) {
+		int const value = Library::Beta2::Drawn_Beam();
+		red = Library::Beta2::Beam_Channel(value, 0, red, raise);
+		green = Library::Beta2::Beam_Channel(value, 1, green, raise);
+		blue = Library::Beta2::Beam_Channel(value, 2, blue, raise);
+	}
+	*pixel = static_cast<unsigned short>(Pack8(red, Drawing::RedShiftLeft, Drawing::RedShiftRight)
+		| Pack8(green, Drawing::GreenShiftLeft, Drawing::GreenShiftRight)
+		| Pack8(blue, Drawing::BlueShiftLeft, Drawing::BlueShiftRight));
 }
 
 // gamemd 0x75EF30 WaveClass::TintPixel(unsigned short *, int) (?)

@@ -11,6 +11,7 @@
 #include "runtime/vectorclass.h"
 
 class CCINIClass;
+class FootClass;
 class HouseClass;
 class INIClass;
 class SuperWeaponTypeClass;
@@ -79,6 +80,9 @@ bool Is_Drop_Pod_Clone(SuperWeaponTypeClass const * type);
 int Drop_Pod_Kinds(SuperWeaponTypeClass const * type, DynamicVectorClass<TechnoTypeClass *> & kinds);
 int Drop_Pods(SuperWeaponTypeClass const * type, HouseClass * house, CellStruct const & cell);
 void Reset_Supers();
+// One foot sent down by gamemd's drop pod onto `at` as Drop_Pods sends
+// each (Beta 2's DropPodBay= too).
+void Ride_Down(FootClass * object, CellStruct const & at);
 
 // Forgets the keys read (Library::Clear).
 void Reset();
