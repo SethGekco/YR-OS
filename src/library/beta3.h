@@ -11,6 +11,8 @@
 class BuildingClass;
 class BuildingTypeClass;
 class CCINIClass;
+class ColorScheme;
+class INIClass;
 class InfantryTypeClass;
 
 namespace Library {
@@ -66,6 +68,36 @@ BuildingTypeClass * Base_Defense(int side, int index);
 // then its infantry and their numbers appended (none when the lists'
 // lengths differ, as gamemd's paradrop lists).
 bool Para_Drop(int side, DynamicVectorClass<InfantryTypeClass *> & kinds, DynamicVectorClass<int> & numbers);
+
+// Whether `side` is one of the sides AE adds (3 to 5) in the series.
+bool New_Side(int side);
+
+// The new sides' UI (beta3ui.cpp; "The UI of new side"): each of sides 3
+// to 5 shows its own score screens, score bars and message dialog by its
+// one-based number ("xx is ONE-BASED side number": MP05SCRN.SHP for the
+// fifth side), as Alpha 8 shows the fourth side's (Alpha8::Fourth_Ui and
+// on), with [Maximums] _StillUseYuriUI for all of them ("Third side(Yuri)
+// UI will be used for new side").
+
+// [Colors] S03Load, S04Load, S05Load ("S03Load= - for fourth side",
+// "Default value is SovietLoad= color"): the loading screen text colour of
+// sides 3 to 5 (the [Colors] entry's scheme), null without one (gamemd's
+// SovietLoad); FourthLoad (Alpha 2) is no longer asked. Modelled: the
+// number is the side's zero-based one, as the new-side page's list gives
+// it (S03 the fourth side); LoadColors.htm calls it "ONE-BASED".
+ColorScheme * Load_Scheme(int side);
+
+// evamd.ini SideName= ("Game will use S[XX][SideName].WAV file for voice,
+// where [XX] - ZERO-BASED side number"), kept by the line's name whatever
+// the series (eight characters, as the line's other names; forgotten with
+// the library, as Alpha 7's Fourth=); Fourth= is no longer asked. Side_Eva: the file
+// sides 3 to 5 hear for the line ("s03c001" for the fourth side with
+// SideName=c001), "" (nothing heard: "If you didn't add EVA for side, you
+// won't listen any EVA voices in game at all") for a line without one;
+// null for any other side (gamemd's).
+void Read_Eva(char const * line, INIClass * ini);
+char const * Side_Eva(char const * line, int side);
+void Reset_Eva();
 
 // Forgets the keys read (Library::Clear).
 void Reset_Sides();

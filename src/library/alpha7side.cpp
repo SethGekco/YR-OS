@@ -145,6 +145,7 @@ bool Fourth_Para_Drop(int side, DynamicVectorClass<InfantryTypeClass *> & kinds,
 
 void Read_Eva(char const * line, INIClass * ini)
 {
+	Beta3::Read_Eva(line, ini);
 	char value[0x20];
 	if (line == nullptr || ini->ReadString(line, "Fourth", "", value, sizeof(value)) == 0) {
 		return;
@@ -162,9 +163,12 @@ void Read_Eva(char const * line, INIClass * ini)
 	}
 }
 
-char const * Fourth_Eva(char const * line)
+char const * Fourth_Eva(char const * line, int side)
 {
-	if (!Renamed() || line == nullptr) {
+	if (Beta3::In_Series()) {
+		return Beta3::Side_Eva(line, side);
+	}
+	if (!Renamed() || line == nullptr || side != 3) {
 		return nullptr;
 	}
 	for (int index = 0; index < Evas.Count; ++index) {

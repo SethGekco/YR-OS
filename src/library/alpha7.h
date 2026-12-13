@@ -138,9 +138,11 @@ bool Fourth_Para_Drop(int side, DynamicVectorClass<InfantryTypeClass *> & kinds,
 // fourth EVA"): side 3's (EVA index 3's) file for the line; in series 7
 // side 3 hears it, or nothing when the line has none ("you will not been
 // listen any EVA voices in game at all"); null before (gamemd's, Yuri's).
-// Kept by the line's name whatever the series.
+// Kept by the line's name whatever the series. Beta 3's SideName= is read
+// with it; with Beta 3 sides 3 to 5 (EVA index `side`) hear Beta3::Side_Eva
+// and Fourth= is no longer asked.
 void Read_Eva(char const * line, INIClass * ini);
-char const * Fourth_Eva(char const * line);
+char const * Fourth_Eva(char const * line, int side);
 
 // The modder tools (ExtendedCommandLineSwitches.htm, Use_MapSnap.htm):
 // - -OUTMISSINGSTRS on the command line (any letter case, Start_Tools at

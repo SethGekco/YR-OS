@@ -15,6 +15,7 @@ bool In_Series()
 void Reset()
 {
 	Reset_Sides();
+	Reset_Eva();
 }
 
 } // namespace Beta3

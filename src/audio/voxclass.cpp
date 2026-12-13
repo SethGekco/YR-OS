@@ -123,9 +123,10 @@ bool VoxClass::LoadFromINI(INIClass * ini)
 char const * VoxClass::GetFilename() const
 {
 	if constexpr (Library::Points) {
-		// LIBRARY Alpha7 Fourth (CE): side 3's.
-		if (EVAIndex == 3) {
-			if (char const * const fourth = Library::Alpha7::Fourth_Eva(Name)) {
+		// LIBRARY Alpha7 Fourth (CE): side 3's; Beta3 SideName= (NPatch
+		// AE): sides 3 to 5's.
+		if (EVAIndex >= 3) {
+			if (char const * const fourth = Library::Alpha7::Fourth_Eva(Name, EVAIndex)) {
 				return fourth;
 			}
 		}

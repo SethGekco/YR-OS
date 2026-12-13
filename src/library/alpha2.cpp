@@ -16,6 +16,7 @@
 #include "library/alpha5.h"
 #include "library/alpha6.h"
 #include "library/alpha7.h"
+#include "library/beta3.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -566,6 +567,9 @@ BuildingTypeClass * Fourth_Power_Plant(int side)
 
 ColorScheme * Fourth_Load_Scheme(int side)
 {
+	if (Beta3::In_Series()) {
+		return Beta3::Load_Scheme(side);
+	}
 	if (!In_Series() || side != 3) {
 		return nullptr;
 	}

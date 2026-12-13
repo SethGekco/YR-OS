@@ -58,6 +58,8 @@ char const * Hunter_Name(int side);
 // message dialog but its own, unless [Maximums] _StillUseYuriUI=true
 // ("Third side(Yuri) UI will be used, as in previous versions"). Its
 // sidebar was already its own, SIDEC04.MIX, which gamemd loads by number.
+// With Beta 3 sides 3 to 5 each (Beta3::New_Side), every file below by the
+// side's one-based number (05 and 06 for the fifth and sixth).
 bool Fourth_Ui(int side);
 // [Maximums] _StillUseYuriUI=, with the rules' [General] (Read_General).
 void Read_Maximums(CCINIClass * ini);
