@@ -194,7 +194,7 @@ void Read_Sides(CCINIClass * ini)
 			keys.DropNum = Numbers(value);
 		}
 	}
-	for (int country = 0; country < HouseTypeClass::Array.Count; ++country) {
+	for (int country = 0; country < HouseTypeClass::Array.Count && country < MaxCountries; ++country) {
 		char const * const section = HouseTypeClass::Array.Items[country]->ID;
 		if (ini->GetSection(section) == nullptr) {
 			continue;
@@ -360,7 +360,7 @@ int Random_Country()
 		return -1;
 	}
 	int total = 0;
-	for (int i = 0; i < HouseTypeClass::Array.Count; ++i) {
+	for (int i = 0; i < HouseTypeClass::Array.Count && i < MaxCountries; ++i) {
 		HouseTypeClass const * const country = HouseTypeClass::Array.Items[i];
 		if (country != nullptr && country->Multiplay) {
 			CountryKeys const * const keys = Country_Of(country->ID);
@@ -372,7 +372,7 @@ int Random_Country()
 		return -1;
 	}
 	int left = ScenarioClass::Instance->Random.RandomRanged(0, total - 1);
-	for (int i = 0; i < HouseTypeClass::Array.Count; ++i) {
+	for (int i = 0; i < HouseTypeClass::Array.Count && i < MaxCountries; ++i) {
 		HouseTypeClass const * const country = HouseTypeClass::Array.Items[i];
 		if (country == nullptr || !country->Multiplay) {
 			continue;

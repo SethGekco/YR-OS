@@ -11,6 +11,8 @@
 #include "game/gameoptionsclass.h"
 #include "game/initialvalues.h"
 #include "graphics/shpstruct.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
@@ -129,6 +131,13 @@ SHPStruct * Load_Shape(char const * name, bool & allocated)
 
 bool Is_Yuri_Side()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Sidebar.YuriFileNames= (Ares 0.1): any side's own.
+		int const yuri = Library::Gamma1::Yuri_File_Names(ScenarioClass::Instance->PlayerSideIndex);
+		if (yuri != -1) {
+			return yuri != 0;
+		}
+	}
 	return ScenarioClass::Instance->PlayerSideIndex == 2; // 0xA8B230; +0x34B8
 }
 

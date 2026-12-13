@@ -17,6 +17,7 @@
 #include "ini/cciniclass.h"
 #include "library/alpha1.h"
 #include "library/alpha4.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -508,6 +509,10 @@ void LoadProgressManager::Draw()
 			if (!IsObserver() && country > 9 && Library::Alpha1::More_Countries()) {
 				std::snprintf(name, sizeof name, "c%d_ls.shp", country);
 			}
+			// LIBRARY Gamma1 File.LoadScreen= (Ares 0.1): the country's own.
+			if (!IsObserver()) {
+				Library::Gamma1::Load_Screen(country, size, name, sizeof name);
+			}
 		}
 		// Another country leaves the buffer as the stack had it (FIX
 		// LoadScreenNameZeroed above).
@@ -570,6 +575,10 @@ void LoadProgressManager::Draw()
 			std::snprintf(label, sizeof(label), "Name:Country%d", country);
 			title = Text(label, 0);
 		}
+		// LIBRARY Gamma1 LoadScreenText.Name= (Ares 0.1).
+		if (char const * const own = IsObserver() ? nullptr : Library::Gamma1::Load_Screen_Label(country, 0)) {
+			title = Text(own, 0);
+		}
 	}
 	Point2D const titleAt = Centred(narrow ? 0x181 : 0x21C, narrow ? 0x1B4 : 0x136);
 	RectangleStruct const titleBox{titleAt.X, titleAt.Y, 0xC8, 0x14};
@@ -594,6 +603,10 @@ void LoadProgressManager::Draw()
 				char label[32];
 				std::snprintf(label, sizeof(label), "Name:Country%dSW", country);
 				unit = Text(label, 0);
+			}
+			// LIBRARY Gamma1 LoadScreenText.SpecialName= (Ares 0.1).
+			if (char const * const own = Library::Gamma1::Load_Screen_Label(country, 1)) {
+				unit = Text(own, 0);
 			}
 		}
 		WideChar upper[0x80]; // 0x100 bytes on the stack
@@ -620,6 +633,10 @@ void LoadProgressManager::Draw()
 				char label[32];
 				std::snprintf(label, sizeof(label), "LoadBrief:Country%d", country);
 				brief = Text(label, 0);
+			}
+			// LIBRARY Gamma1 LoadScreenText.Brief= (Ares 0.1).
+			if (char const * const own = Library::Gamma1::Load_Screen_Label(country, 2)) {
+				brief = Text(own, 0);
 			}
 		}
 		RectangleStruct briefBox;

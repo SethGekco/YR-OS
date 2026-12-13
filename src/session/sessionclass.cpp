@@ -450,7 +450,18 @@ void SessionClass::SetSide(int side, bool random)
 			// countries past the tenth.
 			last = Library::Alpha1::Last_Random_Country();
 		}
-		Side = random ? ScenarioClass::Instance->Random.RandomRanged(0, last) : 0; // 0xA8B230 +0x218; 0x65C7E0; +0x184
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 RandomSelectionWeight= (Ares 0.1): any
+			// Multiplay country, by its weight.
+			int const weighted = random ? Library::Gamma1::Random_Country() : -1;
+			if (weighted != -1) {
+				Side = weighted;
+			} else {
+				Side = random ? ScenarioClass::Instance->Random.RandomRanged(0, last) : 0;
+			}
+		} else {
+			Side = random ? ScenarioClass::Instance->Random.RandomRanged(0, last) : 0; // 0xA8B230 +0x218; 0x65C7E0; +0x184
+		}
 		Side2 = -2; // +0x188
 	} else {
 		Side = side;

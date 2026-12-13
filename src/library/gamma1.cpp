@@ -152,6 +152,7 @@ void Reset()
 	Reset_Type3();
 	Reset_Type3f();
 	Reset_Sides();
+	Reset_Side_Faces();
 }
 
 } // namespace Gamma1

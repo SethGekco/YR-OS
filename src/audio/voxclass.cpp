@@ -6,6 +6,7 @@
 #include "ini/iniclass.h"
 #include "library/alpha2.h"
 #include "library/alpha7.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "platform/com.h"
 #include "platform/stricmp.h"
@@ -548,6 +549,11 @@ bool VoxClass::PlayTaunt(int code)
 	};
 	unsigned const country = static_cast<unsigned>(code >> 4) & 0xF;
 	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 File.Taunt= (Ares 0.1): the country's own.
+		char own[0x104];
+		if (Library::Gamma1::Taunt_Name(country, number, own, sizeof own)) {
+			return AudioStream::Instance->PlayWAV(own, false);
+		}
 		// LIBRARY Alpha2 taunts (1.05): a new country's, tauCCXX.wav.
 		char custom[20];
 		if (Library::Alpha2::Taunt_Name(country, number, custom)) {

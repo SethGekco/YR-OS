@@ -6,6 +6,7 @@
 #include "file/cdfileclass.h"
 #include "ini/cciniclass.h"
 #include "library/alpha1.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
@@ -43,15 +44,24 @@ bool Exists(char const * name)
 bool Game::Prepare_Side_Mixfiles(int side)
 {
 	VoxClass::SetEVAIndex(side); // 0x7534E0, before 2 becomes 1
-	if (side == 2) {
-		side = 1;
-		if constexpr (Library::Points) {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Sidebar.MixFileIndex= (Ares 0.1): the side's own
+		// archives' number.
+		int const mix = Library::Gamma1::Sidebar_Mix(side);
+		if (mix > 0) {
+			side = mix - 1;
+		} else if (side == 2) {
+			side = 1;
 			// LIBRARY Alpha1 LoadSpecialYuriUI: Yuri's side keeps its own
 			// number, so its archives are SIDEC03MD.MIX, SIDEC03.MIX (which
 			// must exist) and SIDENC03.MIX, and its colour its own.
 			if (Library::Alpha1::Special_Yuri_UI()) {
 				side = 2;
 			}
+		}
+	} else {
+		if (side == 2) {
+			side = 1;
 		}
 	}
 	if (side == -1) {

@@ -10,6 +10,7 @@
 #include "graphics/surface.h"
 #include "library/alpha1.h"
 #include "library/alpha8.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "sidebar/sidebarclass.h"
@@ -1055,8 +1056,17 @@ void LoadLoadScreenPlayerPalette(int country)
 		"MPLSR.PAL",  // 0x844C24
 		"MPYLS.PAL",  // 0x844C30
 	};
-	if (country >= 0 && country < 10) {
-		ConvertClass::CreateFromFile(names[country], LoadScreenPlayerPalette, LoadScreenPlayerConvert);
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 File.LoadScreenPAL= (Ares 0.1): the country's own.
+		if (char const * const own = Library::Gamma1::Load_Screen_Palette(country)) {
+			ConvertClass::CreateFromFile(own, LoadScreenPlayerPalette, LoadScreenPlayerConvert);
+		} else if (country >= 0 && country < 10) {
+			ConvertClass::CreateFromFile(names[country], LoadScreenPlayerPalette, LoadScreenPlayerConvert);
+		}
+	} else {
+		if (country >= 0 && country < 10) {
+			ConvertClass::CreateFromFile(names[country], LoadScreenPlayerPalette, LoadScreenPlayerConvert);
+		}
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha1 NewPlayableCountries (1.02): cn_ls.pal.

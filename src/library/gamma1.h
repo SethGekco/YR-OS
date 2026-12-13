@@ -17,9 +17,11 @@ class BulletClass;
 class BulletTypeClass;
 class ObjectTypeClass;
 class BuildingTypeClass;
+class BSurface;
 class CaptureManagerClass;
 class CCINIClass;
 class CellClass;
+class ColorScheme;
 class FootClass;
 class HouseClass;
 class INIClass;
@@ -484,6 +486,47 @@ int Random_Country();
 // without the key.
 BuildingTypeClass * Ai_Power_Plant(HouseClass * house, BuildingTypeClass * plant);
 
+// The side and country sections' menu, loading screen, taunt and sidebar
+// keys (gamma1ui.cpp), read as the keys above (Read_Side_Faces, from
+// Read_General). Countries past the tenth up to the 32nd (MaxCountries,
+// "The [Countries] list can contain up to 32 countries"), Multiplay=yes
+// with a UIName, are offered and chosen as the ten are
+// (Playable_Country); gamemd offers the first ten. A key not given is
+// gamemd's file or text (none past the tenth country).
+//
+// [Country] File.Flag= (GDlgSupp::SideIcon): the country's flag PCX.
+// File.LoadScreen= (LoadProgressManager): the loading screen, its one
+// "%s" the screen's width (640 or 800). File.LoadScreenPAL= (OwnerDraw):
+// its palette. File.Taunt= (VoxClass::PlayTaunt): the taunts, its one
+// "%02i" the taunt's number (01 to 08); only for the first 16 countries,
+// as the taunt's code holds four bits of country. The formats are never
+// handed to the C library: a name with another conversion is none.
+// LoadScreenText.Name=, .SpecialName=, .Brief= (LoadProgressManager; 0,
+// 1 and 2 for Load_Screen_Label) and MenuText.Status= (GDlgSupp::
+// SideName): CSF labels.
+inline constexpr int MaxCountries = 32;
+void Read_Side_Faces(CCINIClass * ini);
+bool Playable_Country(int country);
+BSurface * Country_Flag(int country);
+bool Load_Screen(int country, char const * width, char * name, unsigned size);
+char const * Load_Screen_Palette(int country);
+bool Taunt_Name(unsigned country, int number, char * name, unsigned size);
+char const * Load_Screen_Label(int country, int which);
+char const * Status_Label(int country);
+
+// [Side] LoadScreenText.Color= (R,G,B; ProgressScreenClass::
+// GetSideScheme and GetLocalScheme): the loading screen's text colour for
+// the side (gamemd: AlliedLoad for the first side, SovietLoad for the
+// others), a scheme made of it. Sidebar.MixFileIndex= (Game::
+// Prepare_Side_Mixfiles): the number n of the side's SIDECnnMD.MIX,
+// SIDECnn.MIX and SIDENCnn.MIX (gamemd: the side's number plus one, Yuri's
+// side the Soviet's), 0 for none. Sidebar.YuriFileNames= (OwnerDraw's side
+// shapes and palettes): whether the side's sidebar takes the Yuri names
+// (RADARY.SHP, UIBKGDY.PAL...); -1 for no key (gamemd: Yuri's side only).
+ColorScheme * Load_Scheme(int side);
+int Sidebar_Mix(int side);
+int Yuri_File_Names(int side);
+
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
 bool Draw_Boon(BuildingClass * lab);
 
@@ -496,6 +539,7 @@ void Reset_Type2d();
 void Reset_Type3();
 void Reset_Type3f();
 void Reset_Sides();
+void Reset_Side_Faces();
 
 } // namespace Gamma1
 } // namespace Library

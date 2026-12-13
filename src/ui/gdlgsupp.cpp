@@ -278,6 +278,7 @@ int GDlgSupp::RowOfControlD(int id)
 #include "housetype/housetypeclass.h"
 #include "library/alpha1.h"
 #include "library/alpha7.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
@@ -364,6 +365,12 @@ int GDlgSupp::ColorValues[9] = {0x0DE2DD, 0x1919FF, 0xE2742A, 0x2ED13E, 0x19A0FF
 // gamemd 0x4E38A0 GDlgSupp::SideName(int) (?)
 WideChar const * GDlgSupp::SideName(int side)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 MenuText.Status= (Ares 0.1): the country's own.
+		if (char const * const label = Library::Gamma1::Status_Label(side)) {
+			return Text(label, 0);
+		}
+	}
 	switch (side) {
 	case -2:
 		return Text("STT:PlayerSideRandom", 0xED);
@@ -421,8 +428,10 @@ void GDlgSupp::FillSideCombo(void * dialog, int id)
 			bool listed = false;
 			if constexpr (Library::Points) {
 				// LIBRARY Alpha1 NewPlayableCountries (1.02): the countries
-				// past the tenth are offered too.
-				listed = country->ArrayIndex > 9 && Library::Alpha1::More_Countries();
+				// past the tenth are offered too; Gamma1 (Ares 0.1) up to
+				// the 32nd.
+				listed = (country->ArrayIndex > 9 && Library::Alpha1::More_Countries())
+					|| Library::Gamma1::Playable_Country(country->ArrayIndex);
 			}
 			if (!listed) {
 				continue;
@@ -464,8 +473,9 @@ int GDlgSupp::SelectedSide(void * dialog, int id, int index)
 	bool newCountry = false;
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha1 NewPlayableCountries (1.02): a country past the
-		// tenth is a choice.
-		newCountry = side > 9 && side < HouseTypeClass::ArrayCount && Library::Alpha1::More_Countries();
+		// tenth is a choice; Gamma1 (Ares 0.1) up to the 32nd.
+		newCountry = (side > 9 && side < HouseTypeClass::ArrayCount && Library::Alpha1::More_Countries())
+			|| Library::Gamma1::Playable_Country(side);
 	}
 	if ((side < -3 || side > 9) && !newCountry) {
 		MPGameModeClass * const mode = SessionClass::Instance.MPGameMode; // 0xA8B23C
@@ -960,6 +970,12 @@ BSurface * GDlgSupp::PingPicture(int ping)
 // gamemd 0x4E3560 GDlgSupp::SideIcon(int) (?)
 BSurface * GDlgSupp::SideIcon(int side)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 File.Flag= (Ares 0.1): the country's own.
+		if (BSurface * const own = Library::Gamma1::Country_Flag(side)) {
+			return own;
+		}
+	}
 	switch (side) {
 	case -2:
 		return PCX::Instance.GetSurface("rani.pcx", nullptr);
