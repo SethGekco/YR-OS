@@ -527,6 +527,23 @@ ColorScheme * Load_Scheme(int side);
 int Sidebar_Mix(int side);
 int Yuri_File_Names(int side);
 
+// The weapons (gamma1weapons.cpp). Read_Weapon_List (Read_General, the
+// rules' and a map's): each weapon named in [WeaponTypes] is made, as
+// gamemd makes [Warheads]' (FindOrAllocate), and read with the other
+// types; gamemd makes a weapon only when something names it.
+// Read_Super_Weapon_Keys (Read_Super_Weapon_Type): SpyPlane.Count=
+// (default 1) and Nuke.Sound= (default [AudioVisual] DigSound=).
+// Spy_Plane_Count (SuperClass::Launch, the spy plane): the number of SPYP
+// planes sent, whatever the Allied paradrop lists (gamemd: one for each
+// entry of AllyParaDropInf, none when AllyParaDropNum's length differs);
+// -1 out of the series. Nuke_Sound (the nuclear missile's launch): the
+// weapon's siren, `sound` (DigSound) without the key; a name that is no
+// sound plays none.
+void Read_Weapon_List(CCINIClass * ini);
+void Read_Super_Weapon_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+int Spy_Plane_Count(SuperWeaponTypeClass const * type);
+int Nuke_Sound(SuperWeaponTypeClass const * type, int sound);
+
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
 bool Draw_Boon(BuildingClass * lab);
 
@@ -540,6 +557,7 @@ void Reset_Type3();
 void Reset_Type3f();
 void Reset_Sides();
 void Reset_Side_Faces();
+void Reset_Weapons();
 
 } // namespace Gamma1
 } // namespace Library

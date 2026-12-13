@@ -153,6 +153,7 @@ void Reset()
 	Reset_Type3f();
 	Reset_Sides();
 	Reset_Side_Faces();
+	Reset_Weapons();
 }
 
 } // namespace Gamma1

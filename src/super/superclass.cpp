@@ -1078,7 +1078,12 @@ void LaunchNuke(SuperClass & super, CellStruct const & cell, bool isPlayer)
 				FPU::Chop_Multiply(Math::sin(angle), -100.0)}; // 0x4CAD00, 0x4CACB0
 			bullet->MoveTo(from, velocity); // slot 124
 			Announce("EVA_NuclearMissileLaunched");
-			VocClass::PlayAtPos(rules->DigSound, target, 0); // +0x174; 0x750E20
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 Nuke.Sound= (Ares 0.1): the weapon's siren.
+				VocClass::PlayAtPos(Library::Gamma1::Nuke_Sound(super.Type, rules->DigSound), target, 0);
+			} else {
+				VocClass::PlayAtPos(rules->DigSound, target, 0); // +0x174; 0x750E20
+			}
 		}
 	} else {
 		// The first building type that is a silo for this weapon (NukeSilo,
@@ -1099,7 +1104,12 @@ void LaunchNuke(SuperClass & super, CellStruct const & cell, bool isPlayer)
 				silo->NextMission();                         // slot 123
 				owner->NukeTarget = cell;                    // +0x5784
 				silo->FiringSWType = super.Type->Type;       // +0x5F8; type +0xB4
-				VocClass::PlayAtPos(rules->DigSound, target, 0);
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma1 Nuke.Sound= (Ares 0.1): the weapon's siren.
+					VocClass::PlayAtPos(Library::Gamma1::Nuke_Sound(super.Type, rules->DigSound), target, 0);
+				} else {
+					VocClass::PlayAtPos(rules->DigSound, target, 0);
+				}
 				Announce("EVA_NuclearMissileLaunched");
 			}
 			break;
@@ -1809,6 +1819,22 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		return;
 	case 8: { // spy plane
 		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 SpyPlane.Count= (Ares 0.1): the weapon's own
+			// number of planes, whatever the Allied paradrop lists.
+			int const planes = Library::Gamma1::Spy_Plane_Count(Type);
+			if (planes != -1) {
+				int const type = AircraftTypeClass::FindIndex("SPYP");
+				CellClass * const at = map.GetCellAt(cell);
+				if (at != nullptr && at != &MapClass::InvalidCell && type != -1) {
+					for (int i = 0; i < planes; ++i) {
+						Owner->SendSpyPlanes(type, 1, Mission::SpyplaneApproach, at, nullptr);
+					}
+				}
+				if (isPlayer) {
+					Unready("EVA_SpyPlaneReady");
+				}
+				return;
+			}
 			// LIBRARY Alpha1 Spyplane, SpyplanesNum (1.04): the plane's
 			// type, and how many come; the executable's checks kept.
 			if (Library::Alpha_Series() >= 1) {
