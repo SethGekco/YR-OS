@@ -1,6 +1,7 @@
 #include "techno/technoclass.h"
 
 #include "library/alpha8.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 
 #include "bullettype/bullettypeclass.h"
@@ -326,6 +327,13 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 		}
 		if (head->BombDisarm && techno->AttachedBomb == nullptr) { // +0x16E; +0x38
 			return ILLEGAL;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 IvanBomb.Detachable= (Ares 0.1): no defusing a
+			// bomb that cannot be taken off.
+			if (head->BombDisarm && !Library::Gamma1::Bomb_Detachable(techno->AttachedBomb)) {
+				return ILLEGAL;
+			}
 		}
 		if (head->IvanBomb && techno->AttachedBomb != nullptr) { // +0x157
 			return ILLEGAL;

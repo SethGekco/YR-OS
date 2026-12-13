@@ -155,6 +155,7 @@ void Reset()
 	Reset_Side_Faces();
 	Reset_Weapons();
 	Reset_Waves();
+	Reset_Bombs();
 }
 
 } // namespace Gamma1

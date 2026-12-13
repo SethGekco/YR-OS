@@ -10,6 +10,8 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "planning/planningtokenclass.h"
@@ -79,7 +81,15 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 	// An engineer at a bomb it can see: disarm it.
 	if (Type->Engineer && Owner->IsControlledByCurrentPlayer() // +0x6C0, +0xEC3; +0x21C, 0x50B6F0
 		&& object->AttachedBomb != nullptr && object->BombVisible) { // +0x38, +0x68
-		return 57;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 IvanBomb.Detachable= (Ares 0.1): not for a
+			// bomb that cannot be taken off.
+			if (Library::Gamma1::Bomb_Detachable(object->AttachedBomb)) {
+				return 57;
+			}
+		} else {
+			return 57;
+		}
 	}
 
 	// An engineer at a Repairable building that is not a vehicle.

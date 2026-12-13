@@ -21,6 +21,7 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "library/beta2.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -352,9 +353,16 @@ void TechnoClass::DrawExtras(Point2D const * location, RectangleStruct const * b
 	if (BombVisible && AttachedBomb != nullptr) { // +0x68, +0x38
 		Point2D point;
 		if (Marker_Point(*this, point)) {
-			// The shape is read before the frame is asked (0x438A00).
-			Draw_Marker(RulesClass::Instance->BOMBCURS_SHP, AttachedBomb->GetCurrentFlickerFrame(), point,
-				&DSurface::ViewBounds); // +0xFE0; 0x886FA0
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 IvanBomb.Image= (Ares 0.1): the bomb's own
+				// shape.
+				SHPStruct * const shape = Library::Gamma1::Bomb_Image(AttachedBomb, RulesClass::Instance->BOMBCURS_SHP);
+				Draw_Marker(shape, AttachedBomb->GetCurrentFlickerFrame(), point, &DSurface::ViewBounds);
+			} else {
+				// The shape is read before the frame is asked (0x438A00).
+				Draw_Marker(RulesClass::Instance->BOMBCURS_SHP, AttachedBomb->GetCurrentFlickerFrame(), point,
+					&DSurface::ViewBounds); // +0xFE0; 0x886FA0
+			}
 		}
 	}
 	// The wrench over a building being repaired. The class is asked twice;

@@ -3,6 +3,8 @@
 
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
 #include "saveload/classids.h"
@@ -29,6 +31,14 @@ bool BombClass::TimeToExplode() const
 // gamemd 0x438A00 BombClass::GetCurrentFlickerFrame() const
 int BombClass::GetCurrentFlickerFrame() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 IvanBomb.Image=, IvanBomb.FlickerRate= (Ares
+		// 0.1): the fuse over the bomb's whole shape.
+		int frame = 0;
+		if (Library::Gamma1::Bomb_Frame(this, &frame)) {
+			return frame;
+		}
+	}
 	// Only the value 1 counts as a death bomb here (IsDeathBomb tests for
 	// non-zero).
 	if (DeathBomb == 1) {
@@ -97,7 +107,6 @@ void BombClass::Disarm()
 #include "game/game.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
-#include "library/library.h"
 #include "map/mapclass.h"
 
 
@@ -116,13 +125,26 @@ void BombClass::Detonate()
 		Harmless = true;
 		CoordStruct const where = Target->Location; // +0x9C
 		RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
-		MapClass::DamageArea(where, rules->IvanDamage, Owner, rules->IvanWarhead, true, nullptr); // 0x489280; +0xFCC, +0x24, +0xFC8
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 IvanBomb.Damage=, IvanBomb.Warhead= (Ares
+			// 0.1): the bomb's own blast and its animation.
+			int const damage = Library::Gamma1::Bomb_Damage(this, rules->IvanDamage);
+			WarheadTypeClass * const warhead = Library::Gamma1::Bomb_Warhead(this, rules->IvanWarhead);
+			MapClass::DamageArea(where, damage, Owner, warhead, true, nullptr);
+			CellStruct const cell{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
+			LandType const land = MapClass::Instance.GetCellAt(cell)->Land;
+			int const zAdjust = Game::GetExplosionZAdjust(where);
+			AnimTypeClass * const type = MapClass::SelectDamageAnimation(damage, warhead, land, where);
+			new AnimClass(type, where, 0, 1, 0x2600, zAdjust, false);
+		} else {
+			MapClass::DamageArea(where, rules->IvanDamage, Owner, rules->IvanWarhead, true, nullptr); // 0x489280; +0xFCC, +0x24, +0xFC8
 
-		CellStruct const cell{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
-		LandType const land = MapClass::Instance.GetCellAt(cell)->Land; // 0x5657A0; +0xEC
-		int const zAdjust = Game::GetExplosionZAdjust(where); // 0x48ACE0
-		AnimTypeClass * const type = MapClass::SelectDamageAnimation(rules->IvanDamage, rules->IvanWarhead, land, where); // 0x48A4F0
-		new AnimClass(type, where, 0, 1, 0x2600, zAdjust, false); // operator new(0x1C8), 0x421EA0
+			CellStruct const cell{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
+			LandType const land = MapClass::Instance.GetCellAt(cell)->Land; // 0x5657A0; +0xEC
+			int const zAdjust = Game::GetExplosionZAdjust(where); // 0x48ACE0
+			AnimTypeClass * const type = MapClass::SelectDamageAnimation(rules->IvanDamage, rules->IvanWarhead, land, where); // 0x48A4F0
+			new AnimClass(type, where, 0, 1, 0x2600, zAdjust, false); // operator new(0x1C8), 0x421EA0
+		}
 
 		if (Target != nullptr && Target->WhatAmI() == AbstractType::Building // slot 11
 			&& static_cast<BuildingClass *>(Target)->Type->BridgeRepairHut) { // +0x520, +0x16B6
@@ -148,14 +170,22 @@ void BombClass::Detonate()
 				// LIBRARY Alpha2 TrainBridgeSet (1.05): a rail bridge near
 				// (and no concrete one) goes as a concrete one.
 				Library::Alpha2::Push_Rail_Work(!wooden && Library::Alpha2::Rail_Bridge_Near(hut));
-			}
-			if (wooden) {
-				MapClass::Instance.DestroyWoodBridgeAt(hut); // 0x574C20
-			} else {
-				MapClass::Instance.DestroyConcreteBridgeAt(hut); // 0x574000
-			}
-			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 IvanBomb.DestroysBridges= (Ares 0.1): the
+				// bridge stands for a bomb that may not bring it down.
+				if (Library::Gamma1::Bomb_Destroys_Bridges(this)) {
+					if (wooden) {
+						MapClass::Instance.DestroyWoodBridgeAt(hut);
+					} else {
+						MapClass::Instance.DestroyConcreteBridgeAt(hut);
+					}
+				}
 				Library::Alpha2::Pop_Rail_Work();
+			} else {
+				if (wooden) {
+					MapClass::Instance.DestroyWoodBridgeAt(hut); // 0x574C20
+				} else {
+					MapClass::Instance.DestroyConcreteBridgeAt(hut); // 0x574000
+				}
 			}
 		}
 	}

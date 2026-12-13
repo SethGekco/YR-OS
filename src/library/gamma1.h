@@ -11,6 +11,7 @@ class AnimClass;
 class AnimTypeClass;
 class AlphaShapeClass;
 class AircraftClass;
+class BombClass;
 class BuildingClass;
 class BuildingLightClass;
 class BulletClass;
@@ -596,6 +597,54 @@ void Tint_Ripple(int raise, int & red, int & green, int & blue);
 void Tint_Laser(int laser, int & red, int & green, int & blue);
 bool Wave_Damages(WaveClass const * wave);
 
+// Ivan bombs per weapon (gamma1bombs.cpp), for a weapon whose warhead
+// has IvanBomb=yes: IvanBomb.Warhead=, IvanBomb.Damage= (the detonation;
+// [CombatDamage] IvanWarhead and IvanDamage without them), .Detachable=
+// (yes: an engineer can take the bomb off; no: no DisarmBomb cursor, a
+// BombDisarm warhead's weapon cannot fire at it and does not remove it),
+// .DestroysBridges= (yes: a bomb on a bridge repair hut brings the bridge
+// down as gamemd's do; no: the hut is hurt, the bridge stands), .Delay=
+// (frames to the detonation; IvanTimedDelay), .AttachSound= and
+// .TickingSound= (sound names; BombAttachSound and BombTickingSound),
+// .Image= (a shape file shown over the carrier, "name.shp"; bombcurs.shp
+// when absent or not found) and .FlickerRate= (IvanIconFlickerRate).
+// Read_Bomb_Keys reads them with the weapon (Read_Weapon_Type; a later
+// read without a key keeps it). Modelled: Detachable= and
+// DestroysBridges= default to yes (gamemd's bombs; the manual gives no
+// default), a name that is no sound plays none.
+//
+// Note_Bomb_Weapon (BulletClass's detonation, around
+// BombListClass::Plant; null after it): the weapon planting. Arm_Bomb
+// (Plant, once the bomb's frames are set): the bomb takes the weapon's
+// keys while it lasts, its Delay= and TickingSound= at once (kept in the
+// bomb's own fields, so saved with it; the other keys are not saved: a
+// loaded bomb is gamemd's but for those two). Bomb_Attach_Sound,
+// Bomb_Warhead, Bomb_Damage, Bomb_Destroys_Bridges, Bomb_Detachable and
+// Bomb_Image answer the bomb's keys, gamemd's value (the second argument)
+// without them. Bomb_Frame (BombClass::GetCurrentFlickerFrame): the
+// manual's fuse over the whole shape, the frame (now less the planting
+// frame) over (the bomb's delay over the shape's frames less one), one
+// more for the second half of each flicker (the frame modulo twice the
+// rate at least the rate), at most the last frame (gamemd: pairs of
+// frames over the first 12, the 13th kept for "death bombs"); false out
+// of the series and for a death bomb (gamemd's frame 12). A delay shorter
+// than the frames counts as one frame a step, a shape of one frame shows
+// it, no flicker for a rate of 0 (gamemd: divisions by zero). Forget_Bomb
+// (BombListClass::Update, as a bomb is deleted) and Forget_Bombs
+// (BombListClass::Clear) drop the bombs' keys.
+void Read_Bomb_Keys(WeaponTypeClass const * weapon, INIClass * ini);
+void Note_Bomb_Weapon(WeaponTypeClass const * weapon);
+void Arm_Bomb(BombClass * bomb);
+int Bomb_Attach_Sound(BombClass const * bomb, int sound);
+WarheadTypeClass * Bomb_Warhead(BombClass const * bomb, WarheadTypeClass * warhead);
+int Bomb_Damage(BombClass const * bomb, int damage);
+bool Bomb_Destroys_Bridges(BombClass const * bomb);
+bool Bomb_Detachable(BombClass const * bomb);
+SHPStruct * Bomb_Image(BombClass const * bomb, SHPStruct * image);
+bool Bomb_Frame(BombClass const * bomb, int * frame);
+void Forget_Bomb(BombClass const * bomb);
+void Forget_Bombs();
+
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
 bool Draw_Boon(BuildingClass * lab);
 
@@ -611,6 +660,7 @@ void Reset_Sides();
 void Reset_Side_Faces();
 void Reset_Weapons();
 void Reset_Waves();
+void Reset_Bombs();
 
 } // namespace Gamma1
 } // namespace Library

@@ -188,7 +188,15 @@ void BulletClass::Detonate(CoordStruct const & coords)
 			}
 		}
 	} else if (warhead->IvanBomb) { // +0x157
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 IvanBomb.* (Ares 0.1): the bomb of the
+			// bullet's weapon.
+			Library::Gamma1::Note_Bomb_Weapon(WeaponType);
+		}
 		BombListClass::Instance.Plant(Owner, Flagged<TechnoClass>(Target, AbstractFlag::Techno)); // 0x87F5D8, 0x438E70
+		if constexpr (Library::Points) {
+			Library::Gamma1::Note_Bomb_Weapon(nullptr);
+		}
 	} else if (warhead->ElectricAssault) { // +0x158
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma1 (Ares 0.1): a vehicle overpowers as well. The
@@ -304,7 +312,14 @@ void BulletClass::Detonate(CoordStruct const & coords)
 	} else if (warhead->BombDisarm) { // +0x16E
 		ObjectClass * const object = Flagged<ObjectClass>(Target, AbstractFlag::Object);
 		if (object != nullptr && object->AttachedBomb != nullptr) { // +0x38
-			object->AttachedBomb->Disarm(); // 0x4389B0
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 IvanBomb.Detachable= (Ares 0.1).
+				if (Library::Gamma1::Bomb_Detachable(object->AttachedBomb)) {
+					object->AttachedBomb->Disarm();
+				}
+			} else {
+				object->AttachedBomb->Disarm(); // 0x4389B0
+			}
 		}
 	} else if (warhead->MakesDisguise) { // +0x175
 		if (Owner != nullptr) {

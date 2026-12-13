@@ -149,6 +149,7 @@ void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini)
 			keys.Reverse[i] = ini->ReadBool(section, against[i], false) ? 1 : 0;
 		}
 	}
+	Read_Bomb_Keys(weapon, ini);
 }
 
 void Style_Beam(RadBeam * beam, WeaponTypeClass const * weapon, HouseClass const * house)

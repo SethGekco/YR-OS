@@ -62,6 +62,10 @@ void BombListClass::Update()
 		if (bomb == nullptr) {
 			Bombs.RemoveItem(i); // in line
 		} else if (bomb->Target == nullptr) { // +0x2C
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 IvanBomb.* (Ares 0.1): its keys dropped.
+				Library::Gamma1::Forget_Bomb(bomb);
+			}
 			delete bomb; // slot 8 with 1
 			Bombs.RemoveItem(i); // in line
 		}
@@ -131,6 +135,10 @@ void BombListClass::Update()
 // gamemd 0x439110 BombListClass::Clear() (?)
 void BombListClass::Clear()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 IvanBomb.* (Ares 0.1): every bomb's keys dropped.
+		Library::Gamma1::Forget_Bombs();
+	}
 	UpdateDelay = 45; // +0x30
 	int const bombs = Bombs.Capacity;
 	Bombs.Clear();                     // slot 3
@@ -186,12 +194,25 @@ void BombListClass::Plant(TechnoClass * planter, ObjectClass * target)
 	bomb->PlantingFrame = Unsorted::CurrentFrame; // +0x34; 0xA8ED84
 	bomb->DeathBomb = 0;                          // +0x30
 	bomb->DetonationFrame = RulesClass::Instance->IvanTimedDelay + bomb->PlantingFrame; // +0x38; 0x8871E0 +0xFD0
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 IvanBomb.* (Ares 0.1): the planting weapon's
+		// keys, its Delay= and TickingSound= at once.
+		Library::Gamma1::Arm_Bomb(bomb);
+	}
 	target->AttachedBomb = bomb;
 	Bombs.AddItem(bomb); // inlined
 	UpdateDelay = 1; // +0x30
-	if (RulesClass::Instance->BombAttachSound != -1 // +0x210
-		&& planter->Owner->IsControlledByCurrentPlayer()) { // +0x21C; 0x50B6F0
-		VocClass::PlayAt(RulesClass::Instance->BombAttachSound, target->Location, nullptr); // 0x7509E0; +0x9C
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 IvanBomb.AttachSound= (Ares 0.1).
+		int const sound = Library::Gamma1::Bomb_Attach_Sound(bomb, RulesClass::Instance->BombAttachSound);
+		if (sound != -1 && planter->Owner->IsControlledByCurrentPlayer()) {
+			VocClass::PlayAt(sound, target->Location, nullptr);
+		}
+	} else {
+		if (RulesClass::Instance->BombAttachSound != -1 // +0x210
+			&& planter->Owner->IsControlledByCurrentPlayer()) { // +0x21C; 0x50B6F0
+			VocClass::PlayAt(RulesClass::Instance->BombAttachSound, target->Location, nullptr); // 0x7509E0; +0x9C
+		}
 	}
 }
 

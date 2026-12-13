@@ -1,0 +1,252 @@
+#include "library/gamma1.h"
+
+#include "audio/vocclass.h"
+#include "bomb/bombclass.h"
+#include "file/filesystem.h"
+#include "game/globals.h"
+#include "graphics/shpstruct.h"
+#include "ini/iniclass.h"
+#include "library/library.h"
+#include "rules/rulesclass.h"
+#include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
+
+#include <new>
+#include <string>
+#include <unordered_map>
+
+// Not game functions: library Gamma 1's "Customizable Ivan Bombs" (the
+// manual's IvanBomb.* weapon keys) and the whole bomb shape for the fuse
+// (IvanBomb.FlickerRate=); gamma1.h.
+
+namespace Library {
+namespace Gamma1 {
+
+namespace {
+
+struct BombKeys
+{
+	WarheadTypeClass * Warhead = nullptr; // IvanBomb.Warhead= (none: [CombatDamage] IvanWarhead)
+	bool Damaged = false;
+	int Damage = 0;                       // IvanBomb.Damage=
+	bool Detachable = true;               // IvanBomb.Detachable=
+	bool DestroysBridges = true;          // IvanBomb.DestroysBridges=
+	int Delay = -1;                       // IvanBomb.Delay= (-1 none)
+	int AttachSound = -2;                 // IvanBomb.AttachSound= (-2 none; -1 a name that is no sound)
+	int TickingSound = -2;                // IvanBomb.TickingSound=
+	std::string Image;                    // IvanBomb.Image=, upper case ("" none)
+	int FlickerRate = -1;                 // IvanBomb.FlickerRate= (-1 none)
+};
+std::unordered_map<std::string, BombKeys> Weapons; // by the weapon's ID, upper case
+
+// Each planted bomb's keys while it lasts.
+std::unordered_map<BombClass const *, BombKeys const *> Bombs;
+BombKeys const * Planting = nullptr; // the keys of the weapon planting now
+
+// The shapes named, loaded once each (null: not found).
+struct Shape
+{
+	SHPStruct * Data = nullptr;
+	bool Allocated = false;
+};
+std::unordered_map<std::string, Shape> Shapes;
+
+std::string Upper(char const * text)
+{
+	std::string out = text != nullptr ? text : "";
+	for (char & c : out) {
+		if (c >= 'a' && c <= 'z') {
+			c = static_cast<char>(c - 'a' + 'A');
+		}
+	}
+	return out;
+}
+
+BombKeys const * Keys_Of(BombClass const * bomb)
+{
+	if (bomb == nullptr || !In_Series()) {
+		return nullptr;
+	}
+	auto const found = Bombs.find(bomb);
+	return found != Bombs.end() ? found->second : nullptr;
+}
+
+int Sound(INIClass * ini, char const * section, char const * key, int sound)
+{
+	char value[0x40];
+	if (ini->ReadString(section, key, "", value, sizeof(value)) == 0) {
+		return sound;
+	}
+	return VocClass::FindIndex(value);
+}
+
+SHPStruct * Load_Shape(std::string const & name)
+{
+	auto const found = Shapes.find(name);
+	if (found != Shapes.end()) {
+		return found->second.Data;
+	}
+	Shape & shape = Shapes[name];
+	shape.Data = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(name.c_str(), shape.Allocated));
+	return shape.Data;
+}
+
+} // namespace
+
+void Read_Bomb_Keys(WeaponTypeClass const * weapon, INIClass * ini)
+{
+	if (weapon == nullptr || ini == nullptr) {
+		return;
+	}
+	char const * const section = weapon->ID;
+	BombKeys & keys = Weapons[Upper(section)];
+	char value[0x40];
+	if (ini->ReadString(section, "IvanBomb.Warhead", "", value, sizeof(value)) != 0) {
+		keys.Warhead = WarheadTypeClass::FindOrAllocate(value);
+	}
+	if (ini->ReadString(section, "IvanBomb.Damage", "", value, sizeof(value)) != 0) {
+		keys.Damaged = true;
+		keys.Damage = ini->ReadInteger(section, "IvanBomb.Damage", keys.Damage);
+	}
+	keys.Detachable = ini->ReadBool(section, "IvanBomb.Detachable", keys.Detachable);
+	keys.DestroysBridges = ini->ReadBool(section, "IvanBomb.DestroysBridges", keys.DestroysBridges);
+	keys.Delay = ini->ReadInteger(section, "IvanBomb.Delay", keys.Delay);
+	keys.AttachSound = Sound(ini, section, "IvanBomb.AttachSound", keys.AttachSound);
+	keys.TickingSound = Sound(ini, section, "IvanBomb.TickingSound", keys.TickingSound);
+	if (ini->ReadString(section, "IvanBomb.Image", "", value, sizeof(value)) != 0) {
+		keys.Image = Upper(value);
+	}
+	keys.FlickerRate = ini->ReadInteger(section, "IvanBomb.FlickerRate", keys.FlickerRate);
+}
+
+void Note_Bomb_Weapon(WeaponTypeClass const * weapon)
+{
+	Planting = nullptr;
+	if (weapon == nullptr || !In_Series()) {
+		return;
+	}
+	auto const found = Weapons.find(Upper(weapon->ID));
+	if (found != Weapons.end()) {
+		Planting = &found->second;
+	}
+}
+
+void Arm_Bomb(BombClass * bomb)
+{
+	if (bomb == nullptr || !In_Series()) {
+		return;
+	}
+	// A bomb made where an older one was takes none of its keys.
+	Bombs.erase(bomb);
+	if (Planting == nullptr) {
+		return;
+	}
+	Bombs[bomb] = Planting;
+	if (Planting->Delay >= 0) {
+		bomb->DetonationFrame = bomb->PlantingFrame + Planting->Delay;
+	}
+	if (Planting->TickingSound != -2) {
+		bomb->TickSound = Planting->TickingSound;
+	}
+}
+
+int Bomb_Attach_Sound(BombClass const * bomb, int sound)
+{
+	BombKeys const * const keys = Keys_Of(bomb);
+	return keys != nullptr && keys->AttachSound != -2 ? keys->AttachSound : sound;
+}
+
+WarheadTypeClass * Bomb_Warhead(BombClass const * bomb, WarheadTypeClass * warhead)
+{
+	BombKeys const * const keys = Keys_Of(bomb);
+	return keys != nullptr && keys->Warhead != nullptr ? keys->Warhead : warhead;
+}
+
+int Bomb_Damage(BombClass const * bomb, int damage)
+{
+	BombKeys const * const keys = Keys_Of(bomb);
+	return keys != nullptr && keys->Damaged ? keys->Damage : damage;
+}
+
+bool Bomb_Destroys_Bridges(BombClass const * bomb)
+{
+	BombKeys const * const keys = Keys_Of(bomb);
+	return keys == nullptr || keys->DestroysBridges;
+}
+
+bool Bomb_Detachable(BombClass const * bomb)
+{
+	BombKeys const * const keys = Keys_Of(bomb);
+	return keys == nullptr || keys->Detachable;
+}
+
+SHPStruct * Bomb_Image(BombClass const * bomb, SHPStruct * image)
+{
+	BombKeys const * const keys = Keys_Of(bomb);
+	if (keys == nullptr || keys->Image.empty()) {
+		return image;
+	}
+	SHPStruct * const own = Load_Shape(keys->Image);
+	return own != nullptr ? own : image;
+}
+
+bool Bomb_Frame(BombClass const * bomb, int * frame)
+{
+	if (bomb == nullptr || frame == nullptr || !In_Series() || bomb->DeathBomb == 1) {
+		return false;
+	}
+	SHPStruct const * const shape = Bomb_Image(bomb, RulesClass::Instance->BOMBCURS_SHP);
+	int const frames = shape != nullptr ? shape->Frames : 0;
+	if (frames <= 1) {
+		*frame = 0;
+		return true;
+	}
+	BombKeys const * const keys = Keys_Of(bomb);
+	int const rate = keys != nullptr && keys->FlickerRate >= 0 ? keys->FlickerRate
+		: RulesClass::Instance->IvanIconFlickerRate;
+	// The bomb's own delay (kept in its frames, so a loaded bomb's too).
+	int step = (bomb->DetonationFrame - bomb->PlantingFrame) / (frames - 1);
+	if (step < 1) {
+		step = 1;
+	}
+	int shown = (Unsorted::CurrentFrame - bomb->PlantingFrame) / step;
+	if (rate > 0 && Unsorted::CurrentFrame % (2 * rate) >= rate) {
+		++shown;
+	}
+	if (shown < 0) {
+		shown = 0;
+	}
+	if (shown > frames - 1) {
+		shown = frames - 1;
+	}
+	*frame = shown;
+	return true;
+}
+
+void Forget_Bomb(BombClass const * bomb)
+{
+	Bombs.erase(bomb);
+}
+
+void Forget_Bombs()
+{
+	Bombs.clear();
+	Planting = nullptr;
+}
+
+void Reset_Bombs()
+{
+	Weapons.clear();
+	Forget_Bombs();
+	for (auto & entry : Shapes) {
+		Shape & shape = entry.second;
+		if (shape.Allocated && shape.Data != nullptr) {
+			shape.Data->~SHPStruct();
+			::operator delete(shape.Data);
+		}
+	}
+	Shapes.clear();
+}
+
+} // namespace Gamma1
+} // namespace Library
