@@ -3,6 +3,8 @@
 #include "drawing/drawing.h"
 #include "file/ccfileclass.h"
 #include "graphics/readpcx.h"
+#include "library/alpha8.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "graphics/surface.h"
 #include "ui/ownerdraw.h"
@@ -507,6 +509,10 @@ void LoadPCXFiles()
 		} else {
 			PCX::Instance.ForceLoadFile(load.Name, load.Mode, 0); // 0x6B9D00
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 the fourth side's score bars (1.10).
+		Library::Alpha8::Load_Fourth_Bars();
 	}
 }
 

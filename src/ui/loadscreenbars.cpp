@@ -1,5 +1,7 @@
 #include "ui/loadscreenbars.h"
 
+#include "library/alpha8.h"
+#include "library/library.h"
 #include "scenario/scenarioclass.h"
 #include "ui/pcx.h"
 
@@ -24,6 +26,13 @@ BSurface * LoadScreen::Bar_Picture(int bar)
 	// Thirty compares and calls in the executable, one for each side and
 	// bar; anything else falls through to null.
 	int const side = ScenarioClass::Instance->PlayerSideIndex; // 0xA8B230, +0x34B8
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 the fourth side's UI (1.10): MP04SCRN01.PCX to
+		// MP04SCRN10.PCX.
+		if (Library::Alpha8::Fourth_Ui(side)) {
+			return Library::Alpha8::Fourth_Bar(side, bar);
+		}
+	}
 	if (side < 0 || side > 2 || bar < 0 || bar > 9) {
 		return nullptr;
 	}

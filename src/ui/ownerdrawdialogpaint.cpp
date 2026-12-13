@@ -7,6 +7,8 @@
 #include "drawing/shapedraw.h"
 #include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
+#include "library/alpha8.h"
+#include "library/library.h"
 #include "pending/seams_net.h"
 #include "platform/sleep.h"
 #include "platform/window.h"
@@ -235,6 +237,11 @@ void OwnerDraw::Paint(void * dialog)
 			} else {
 				shape = DialogBackgroundShapes[3]; // 0xB0FC8C
 				convert = GetDialogYConvert();     // 0x72B010
+				if constexpr (Library::Points) {
+					// LIBRARY Alpha8 the fourth side's UI (1.10):
+					// PUDLGBK04.SHP with DIALOG04.PAL.
+					Library::Alpha8::Fourth_Dialog(side, shape, convert);
+				}
 			}
 		} else {
 			shape = DialogBackgroundShapes[0]; // 0xB0FC80

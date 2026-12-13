@@ -1296,6 +1296,8 @@ CoordStruct * MapClass::FindFirstFirestorm(CoordStruct * result, CoordStruct con
 	return result;
 }
 
+#include "library/alpha8.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "types/warheadtypeclass.h"
 
@@ -1325,6 +1327,12 @@ int MapClass::GetTotalDamage(int damage, WarheadTypeClass const * warhead, int a
 	}
 	if (damage <= 0) {
 		damage = 0;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.
+		int const result = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(damage), Library::Alpha8::Verse(warhead, armor)));
+		int const cap = RulesClass::Instance->MaxDamage;
+		return cap <= result ? cap : result;
 	}
 	// Quirk: `armor` indexes Verses unchecked in the original.
 	int const result = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(damage), warhead->Verses[armor]));

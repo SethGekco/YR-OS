@@ -3,6 +3,9 @@
 // shooting at.
 #include "techno/technoclass.h"
 
+#include "library/alpha8.h"
+#include "library/library.h"
+
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -92,12 +95,20 @@ bool TechnoClass::CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int
 	if (target->EstimatedHealth <= 0 && GetTechnoType()->VHPScan == VHPScanStrong) { // +0x70; slot 33; +0x394
 		return false;
 	}
-	if (weapon != nullptr && weapon->Warhead != nullptr) { // +0xAC
-		double const verses = weapon->Warhead->Verses[target->GetTechnoType()->Armor]; // +0xA0; slot 33; +0x9C
-		// fcomp against the float 0.02 (0x7F4E38): at or below it, or
-		// unordered, the warhead does nothing worth the shot.
-		if (!(verses > static_cast<double>(0.02f))) {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.
+		if (weapon != nullptr && weapon->Warhead != nullptr
+			&& !(Library::Alpha8::Verse(weapon->Warhead, target->GetTechnoType()->Armor) > static_cast<double>(0.02f))) {
 			return false;
+		}
+	} else {
+		if (weapon != nullptr && weapon->Warhead != nullptr) { // +0xAC
+			double const verses = weapon->Warhead->Verses[target->GetTechnoType()->Armor]; // +0xA0; slot 33; +0x9C
+			// fcomp against the float 0.02 (0x7F4E38): at or below it, or
+			// unordered, the warhead does nothing worth the shot.
+			if (!(verses > static_cast<double>(0.02f))) {
+				return false;
+			}
 		}
 	}
 	if (GetTechnoType()->LandTargeting == 2 && target->IsOnFloor() // +0x604; slot 20

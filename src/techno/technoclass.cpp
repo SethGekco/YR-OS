@@ -1997,6 +1997,7 @@ bool TechnoClass::EnterIdleMode(bool, bool)
 #include "library/alpha2.h"
 #include "library/alpha3.h"
 #include "library/alpha7.h"
+#include "library/alpha8.h"
 #include "library/library.h"
 
 namespace {
@@ -3232,25 +3233,51 @@ int TechnoClass::SelectWeapon(AbstractClass * target) const
 			return 1;
 		}
 	}
-	if (techno != nullptr && secondary->Warhead->Verses[techno->GetTechnoType()->Armor] != 0.0) {
-		if (primary->Warhead->Verses[techno->GetTechnoType()->Armor] == 0.0) {
-			return 1;
-		}
-		bool onWater = techno->GetCell()->Land == LandType::Water || techno->GetCell()->Land == LandType::Beach;
-		if (techno->IsInAir()) {
-			onWater = false;
-		}
-		if (!techno->OnBridge && onWater) {
-			int const naval = SelectNavalTargeting(target);
-			if (naval != -1) {
-				return naval;
-			}
-		} else {
-			if (!techno->IsInAir() && GetTechnoType()->LandTargeting == 2) {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.
+		if (techno != nullptr && Library::Alpha8::Verse(secondary->Warhead, techno->GetTechnoType()->Armor) != 0.0) {
+			if (Library::Alpha8::Verse(primary->Warhead, techno->GetTechnoType()->Armor) == 0.0) {
 				return 1;
 			}
-			if (secondary->Projectile->AA && techno->IsInAir()) {
+			bool onWater = techno->GetCell()->Land == LandType::Water || techno->GetCell()->Land == LandType::Beach;
+			if (techno->IsInAir()) {
+				onWater = false;
+			}
+			if (!techno->OnBridge && onWater) {
+				int const naval = SelectNavalTargeting(target);
+				if (naval != -1) {
+					return naval;
+				}
+			} else {
+				if (!techno->IsInAir() && GetTechnoType()->LandTargeting == 2) {
+					return 1;
+				}
+				if (secondary->Projectile->AA && techno->IsInAir()) {
+					return 1;
+				}
+			}
+		}
+	} else {
+		if (techno != nullptr && secondary->Warhead->Verses[techno->GetTechnoType()->Armor] != 0.0) {
+			if (primary->Warhead->Verses[techno->GetTechnoType()->Armor] == 0.0) {
 				return 1;
+			}
+			bool onWater = techno->GetCell()->Land == LandType::Water || techno->GetCell()->Land == LandType::Beach;
+			if (techno->IsInAir()) {
+				onWater = false;
+			}
+			if (!techno->OnBridge && onWater) {
+				int const naval = SelectNavalTargeting(target);
+				if (naval != -1) {
+					return naval;
+				}
+			} else {
+				if (!techno->IsInAir() && GetTechnoType()->LandTargeting == 2) {
+					return 1;
+				}
+				if (secondary->Projectile->AA && techno->IsInAir()) {
+					return 1;
+				}
 			}
 		}
 	}

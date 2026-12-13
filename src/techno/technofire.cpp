@@ -1,5 +1,8 @@
 #include "techno/technoclass.h"
 
+#include "library/alpha8.h"
+#include "library/library.h"
+
 #include "bullettype/bullettypeclass.h"
 #include "capture/capturemanagerclass.h"
 #include "cell/cellclass.h"
@@ -311,8 +314,15 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 		if (head->MindControl && !CaptureManager->CanCapture(techno)) { // +0x155; +0x2BC; 0x471C90
 			return ILLEGAL;
 		}
-		if (head->Verses[techno->GetTechnoType()->Armor] == 0.0) { // +0xA0; +0x9C; 0x7E2800
-			return ILLEGAL;
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.
+			if (Library::Alpha8::Verse(head, techno->GetTechnoType()->Armor) == 0.0) {
+				return ILLEGAL;
+			}
+		} else {
+			if (head->Verses[techno->GetTechnoType()->Armor] == 0.0) { // +0xA0; +0x9C; 0x7E2800
+				return ILLEGAL;
+			}
 		}
 		if (head->BombDisarm && techno->AttachedBomb == nullptr) { // +0x16E; +0x38
 			return ILLEGAL;

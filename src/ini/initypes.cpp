@@ -12,6 +12,8 @@
 #include "runtime/gamenew.h"
 #include "rules/powerups.h"
 #include "side/sideclass.h"
+#include "library/alpha8.h"
+#include "library/library.h"
 #include "text/stricmp.h"
 #include "types/warheadtypeclass.h"
 
@@ -127,6 +129,15 @@ int INIClass::ReadLeptons(char const * section, char const * key, int defaultVal
 // gamemd 0x4753F0 INIClass::ReadArmorType(const char*, const char*, int)
 int INIClass::ReadArmorType(char const * section, char const * key, int defaultValue)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 [ArmorTypes] (1.10): a custom armor as the
+		// default kept by its name.
+		if (char const * const custom = Library::Alpha8::Armor_Name(defaultValue)) {
+			char buffer[0x80];
+			ReadString(section, key, custom, buffer, sizeof(buffer));
+			return ArmorType_FindIndex(buffer);
+		}
+	}
 	// The table is indexed with the default unchecked; an index outside
 	// the eleven names reads past the table there and gives the empty
 	// default text here.
@@ -149,6 +160,12 @@ AbstractType INIClass::ReadRTTIName(char const * section, char const * key, Abst
 // gamemd 0x475440 INIClass::WriteArmorType(char const *, char const *, int) (?)
 bool INIClass::WriteArmorType(char const * section, char const * key, int value)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 [ArmorTypes] (1.10): a custom armor by its name.
+		if (char const * const custom = Library::Alpha8::Armor_Name(value)) {
+			return WriteString(section, key, custom);
+		}
+	}
 	if constexpr (Fixes::Enabled) {
 		// FIX ini-armor-write-bound: the executable reads the armor names
 		// (0x7E5210) at `value` unchecked, the powerup names after them

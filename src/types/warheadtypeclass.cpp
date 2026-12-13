@@ -127,6 +127,8 @@ void WarheadTypeClass::ComputeCRC(CRCEngine & crc) const
 	crc(InfDeath);         // +0x120
 }
 
+#include "library/alpha8.h"
+#include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/gamenew.h"
 
@@ -201,6 +203,13 @@ int ArmorType_FindIndex(char const * name)
 	for (int i = 0; i < 11; ++i) { // 0x7E5210 .. 0x7E523C
 		if (Platform_Stricmp(ArmorNames[i], name) == 0) { // 0x7C8D20
 			return i;
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 [ArmorTypes] (1.10): the names past the eleven.
+		int const custom = Library::Alpha8::Armor_Index(name);
+		if (custom != -1) {
+			return custom;
 		}
 	}
 	return 0;

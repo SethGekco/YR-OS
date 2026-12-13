@@ -373,6 +373,9 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		case Id::Alpha8:
 			Alpha5::Read_Warhead_Type(warhead, ini);
 			Alpha6::Read_Warhead_Type(warhead, ini);
+			if (Chosen[index] == Id::Alpha8) {
+				Alpha8::Read_Warhead_Type(warhead, ini);
+			}
 			break;
 		case Id::Alpha1:
 		case Id::Alpha2:

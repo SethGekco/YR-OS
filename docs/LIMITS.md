@@ -67,6 +67,7 @@ for the community libraries where an extension raised a limit
 
 | Limit | Value | Where | Impact | Raising touches |
 |---|---|---|---|---|
+| Armor types | 11 (`Verses[11]` on every warhead, +0xA0; the names at 0x7E5210; an unknown `Armor=` is "none"); a `TechnoTypeClass::Armor` past 10 reads past `Verses` in the damage formula and the targeting checks | `types/warheadtypeclass.h`, `types/warheadtypeclass.cpp` (ArmorType_FindIndex), `ini/initypes.cpp`, `map/mapclass.cpp` (GetTotalDamage), `techno/technothreat.cpp`, `techno/technoautotarget.cpp`, `techno/technofire.cpp`, `techno/technoclass.cpp` | high: RockPatch 1.10 raised it to 96 with 32-character names (`[ArmorTypes]`, warhead `EVerses=`; library Alpha 8 keeps the extra verses beside the warhead) | layout (Verses) or a side table, logic at each read |
 | Foundations | 22 kinds of at most 30 cells (`FoundationCells[22][30]`) | `buildingtype/buildingtypeclass.h` | high: custom foundation shapes | logic, layout of the tables |
 | Upgrades per building | 3 (`Upgrades[3]`, +0x5EC) | `building/buildingclass.h` | medium | layout, save |
 | Building animation slots | 21 (`BuildingAnimSlot`) | `building/buildingclass.h`, `buildingtype/buildingtypeclass.h` | medium | layout |
@@ -118,5 +119,6 @@ side (1.05), its AI keys and any number of custom mouse pointers (1.06), superwe
 clones beyond the 12 kinds (paradrop 1.04b, Dominator and nuke 1.05b,
 spy plane or airstrike, Fire and Animation 1.06) and the AI firing them
 (1.06); Money and SpySat clones, `CellSpread=` to 100, about 50
-`Owner=` names and per-weapon radiation (1.07). Add the other families'
+`Owner=` names and per-weapon radiation (1.07), 85 armor types past the
+eleven (`[ArmorTypes]`, 1.10). Add the other families'
 raised limits here as their libraries are built.

@@ -1,5 +1,8 @@
 #include "techno/technoclass.h"
 
+#include "library/alpha8.h"
+#include "library/library.h"
+
 #include "aircraft/aircraftclass.h"
 #include "aircraft/aircrafttrackerclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -324,9 +327,17 @@ double TechnoClass::ThreatCoeffients(ObjectClass const * target, CoordStruct con
 		|| kind == AbstractType::Aircraft) {
 		TechnoClass * const techno = static_cast<TechnoClass *>(object);
 		WeaponTypeClass * const answer = techno->GetWeapon(techno->SelectWeapon(self))->WeaponType;
-		if (answer != nullptr && answer->Warhead != nullptr) { // +0xAC
-			double const effect = FPU::Chop_Multiply(theirs, answer->Warhead->Verses[type->Armor]); // +0xA0; +0x9C
-			sum = techno->Target == this ? -effect : effect; // +0x2B4
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.
+			if (answer != nullptr && answer->Warhead != nullptr) {
+				double const effect = FPU::Chop_Multiply(theirs, Library::Alpha8::Verse(answer->Warhead, type->Armor));
+				sum = techno->Target == this ? -effect : effect;
+			}
+		} else {
+			if (answer != nullptr && answer->Warhead != nullptr) { // +0xAC
+				double const effect = FPU::Chop_Multiply(theirs, answer->Warhead->Verses[type->Armor]); // +0xA0; +0x9C
+				sum = techno->Target == this ? -effect : effect; // +0x2B4
+			}
 		}
 		sum = FPU::Chop_Add(FPU::Chop_Multiply(special, techno->GetTechnoType()->SpecialThreatValue), sum); // +0x2C0
 		int const enemy = Owner->EnemyHouseIndex; // +0x5600
@@ -334,8 +345,15 @@ double TechnoClass::ThreatCoeffients(ObjectClass const * target, CoordStruct con
 			sum = FPU::Chop_Add(sum, RulesClass::Instance->EnemyHouseThreatBonus); // +0x1090
 		}
 	}
-	if (weapon != nullptr && weapon->Warhead != nullptr) {
-		sum = FPU::Chop_Add(FPU::Chop_Multiply(my, weapon->Warhead->Verses[target->GetType()->Armor]), sum);
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.
+		if (weapon != nullptr && weapon->Warhead != nullptr) {
+			sum = FPU::Chop_Add(FPU::Chop_Multiply(my, Library::Alpha8::Verse(weapon->Warhead, target->GetType()->Armor)), sum);
+		}
+	} else {
+		if (weapon != nullptr && weapon->Warhead != nullptr) {
+			sum = FPU::Chop_Add(FPU::Chop_Multiply(my, weapon->Warhead->Verses[target->GetType()->Armor]), sum);
+		}
 	}
 	sum = FPU::Chop_Add(FPU::Chop_Multiply(target->GetHealthPercentage(), strength), sum); // 0x5F5C60
 	int const range = (weapon != nullptr ? weapon->Range : GetTechnoType()->GuardRange) / 256; // +0xB4; +0x5B8
@@ -438,11 +456,19 @@ bool TechnoClass::CanRetaliateToAttacker(ObjectClass * attacker, WarheadTypeClas
 		return false;
 	}
 	WeaponTypeClass * const arms = GetWeapon(weapon)->WeaponType; // slot 254
-	if (arms != nullptr && arms->Warhead != nullptr) { // +0xAC
-		// The attacker's type is read unchecked, as in the executable.
-		double const verses = arms->Warhead->Verses[attacker->GetTechnoType()->Armor]; // +0xA0; +0x9C
-		if (!(verses > static_cast<double>(0.01f))) { // 0x7F4E34
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.
+		if (arms != nullptr && arms->Warhead != nullptr
+			&& !(Library::Alpha8::Verse(arms->Warhead, attacker->GetTechnoType()->Armor) > static_cast<double>(0.01f))) {
 			return false;
+		}
+	} else {
+		if (arms != nullptr && arms->Warhead != nullptr) { // +0xAC
+			// The attacker's type is read unchecked, as in the executable.
+			double const verses = arms->Warhead->Verses[attacker->GetTechnoType()->Armor]; // +0xA0; +0x9C
+			if (!(verses > static_cast<double>(0.01f))) { // 0x7F4E34
+				return false;
+			}
 		}
 	}
 	return true;

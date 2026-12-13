@@ -9,6 +9,7 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "library/alpha1.h"
+#include "library/alpha8.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "sidebar/sidebarclass.h"
@@ -715,6 +716,11 @@ void LoadDialogArt()
 {
 	LoadDialogShapes();   // 0x72B060's steps, in line
 	LoadDialogPalettes(); // 0x72B0D0's steps, in line
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 the fourth side's UI (1.10): PUDLGBK04.SHP with
+		// DIALOG04.PAL.
+		Library::Alpha8::Load_Dialog_Art();
+	}
 }
 
 // gamemd 0x72AFD0 OwnerDraw::ReleaseDialogArt() (?)
@@ -731,6 +737,11 @@ void ReleaseDialogShapes()
 		Free_Shape(DialogBackgroundShapes[i], DialogShapeAllocated[i]);
 	}
 	Free_Shape(MainButtonShape, DialogShapeAllocated[4]);
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 the fourth side's dialog art (1.10), released
+		// wherever the executable's is.
+		Library::Alpha8::Release_Dialog_Art();
+	}
 }
 
 // The converts are deleted through slot 0 with 3 (ConvertClass's scalar
@@ -1070,6 +1081,19 @@ bool EndScoreArtLoaded = false;         // 0xB0FBB8
 // gamemd 0x72D460 OwnerDraw::LoadScoreShapes(int) (?)
 void LoadScoreShapes(int side)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 the fourth side's UI (1.10): S04SCRBK.SHP,
+		// S04SCRT.SHP and S04SCRA.SHP at every size.
+		if (Library::Alpha8::Fourth_Ui(side)) {
+			ScreenBackgroundShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(
+				Library::Alpha8::Score_Shape_Name(side, 0), ScreenBackgroundAllocated));
+			ScreenTopShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(
+				Library::Alpha8::Score_Shape_Name(side, 1), ScreenTopAllocated));
+			ScreenAnimShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(
+				Library::Alpha8::Score_Shape_Name(side, 2), ScreenAnimAllocated));
+			return;
+		}
+	}
 	// The name table at 0x844C58: per side the small and the medium name
 	// of each shape. The third side's small names are the Soviet ones (the
 	// same strings, 0x84528C, 0x845270, 0x845258).
@@ -1091,6 +1115,13 @@ void LoadScoreShapes(int side)
 // gamemd 0x72D830 OwnerDraw::LoadEndScoreShape(int) (?)
 void LoadEndScoreShape(int side)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 the fourth side's UI (1.10): MP04SCRN.SHP.
+		if (char const * const own = Library::Alpha8::End_Score_Shape_Name(side)) {
+			MPScreenShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(own, MPScreenAllocated));
+			return;
+		}
+	}
 	// 0x844CA0: per side the small and the large name; the third side's
 	// small name is the Soviet one (0x8451F4).
 	static char const * const names[3][2] = {
@@ -1141,6 +1172,13 @@ BytePalette * GetScorePalette()
 // gamemd 0x72D610 OwnerDraw::LoadScorePalette(int) (?)
 void LoadScorePalette(int side)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 the fourth side's UI (1.10): S04SCORE.PAL.
+		if (char const * const own = Library::Alpha8::Score_Palette_Name(side)) {
+			ConvertClass::CreateFromFile(own, ScorePalette, ScreenAnimConvert);
+			return;
+		}
+	}
 	// 0x844BC8: ASCORE.PAL, SSCORE.PAL, YSCORE.PAL (side in ECX).
 	char const * const name = side == 0 ? "ASCORE.PAL" : side == 1 ? "SSCORE.PAL" : "YSCORE.PAL";
 	ConvertClass::CreateFromFile(name, ScorePalette, ScreenAnimConvert); // 0x72ADE0; 0xB0FBA4, 0xB0FBA8
@@ -1198,6 +1236,13 @@ BytePalette * GetEndScorePalette()
 // gamemd 0x72D8D0 OwnerDraw::LoadEndScorePalette(int) (?)
 void LoadEndScorePalette(int side)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 the fourth side's UI (1.10): MP04SCRN.PAL.
+		if (char const * const own = Library::Alpha8::End_Score_Palette_Name(side)) {
+			ConvertClass::CreateFromFile(own, EndScorePalette, MPScreenConvert);
+			return;
+		}
+	}
 	// 0x844BD4: MPASCRN.PAL, MPSSCRN.PAL, MPYSCRN.PAL (side in ECX).
 	char const * const name = side == 0 ? "MPASCRN.PAL" : side == 1 ? "MPSSCRN.PAL" : "MPYSCRN.PAL";
 	ConvertClass::CreateFromFile(name, EndScorePalette, MPScreenConvert); // 0x72ADE0; 0xB0FBB0, 0xB0FBB4

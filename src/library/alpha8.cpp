@@ -107,6 +107,8 @@ bool In_Series()
 
 void Read_General(CCINIClass * ini)
 {
+	Read_Maximums(ini);
+	Read_Armor_Types(ini);
 	char value[0x200];
 	for (int side = 0; side < SideClass::Array.Count; ++side) {
 		char const * const section = SideClass::Array.Items[side]->ID;
@@ -196,6 +198,8 @@ void Reset()
 {
 	Sides.Clear();
 	Plants.Clear();
+	Reset_UI();
+	Reset_Armors();
 }
 
 } // namespace Alpha8
