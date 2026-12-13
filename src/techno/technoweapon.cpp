@@ -594,11 +594,28 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 		}
 
 		if (weapon->IsSonic) {
-			// operator new(0x240) and the constructor (0x75E950).
-			Wave = GameNew<WaveClass>(aim, flh, this, WaveType::Sonic, target);
 			if constexpr (Library::Points) {
-				// LIBRARY Gamma1 (Ares 0.1): the wave's own weapon.
+				// LIBRARY Gamma1 (Ares 0.1): the wave's own weapon; its
+				// Wave.ReverseAgainst*= ends.
+				bool const swap = Library::Gamma1::Wave_Reversed(weapon, target);
+				Wave = GameNew<WaveClass>(swap ? flh : aim, swap ? aim : flh, this, WaveType::Sonic, target);
 				Library::Gamma1::Note_Wave(Wave, weaponIndex);
+			} else {
+				// operator new(0x240) and the constructor (0x75E950).
+				Wave = GameNew<WaveClass>(aim, flh, this, WaveType::Sonic, target);
+			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 Wave.IsLaser=, Wave.IsBigLaser= (Ares 0.1): the
+			// unused laser waves, made as the sonic wave is but not kept as
+			// the object's wave (which holds back its sonic weapons); a
+			// Sonic= weapon makes its sonic wave only.
+			int const laser = Library::Gamma1::Laser_Wave(weapon);
+			if (laser != 0 && !weapon->IsSonic) {
+				bool const swap = Library::Gamma1::Wave_Reversed(weapon, target);
+				WaveClass * const beam = GameNew<WaveClass>(swap ? flh : aim, swap ? aim : flh, this,
+					laser == 2 ? WaveType::BigLaser : WaveType::Laser, target);
+				Library::Gamma1::Note_Wave(beam, weaponIndex);
 			}
 		}
 		if (GetTechnoType()->TargetLaser && Owner->IsControlledByCurrentPlayer()) { // +0xC90
@@ -651,6 +668,8 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 				if (beam != nullptr && Library::Alpha4::Rad_Color(weapon, &color)) {
 					beam->SetColor(color);
 				}
+				// LIBRARY Gamma1 Beam.* (Ares 0.1): the weapon's beam.
+				Library::Gamma1::Style_Beam(beam, weapon, Owner);
 			} else {
 				FireRadBeam(target, temporal ? 1 : 0); // 0x6FD620
 			}
@@ -666,6 +685,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 						RadBeam::Array.Items[index]->SetColor(color);
 					}
 				}
+				// LIBRARY Gamma1 Beam.* (Ares 0.1): the eruption's beams.
+				for (int index = before; index < RadBeam::Array.Count; ++index) {
+					Library::Gamma1::Style_Beam(RadBeam::Array.Items[index], weapon, Owner);
+				}
 			} else {
 				FireRadEruption(FPU::Ftol(static_cast<double>(weapon->Warhead->CellSpread))); // +0x124; 0x6FD800
 			}
@@ -673,10 +696,14 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			// The original also asks whether the target is a building, but
 			// only when a wave runs already, which stops it either way.
 			if (Wave == nullptr) {
-				Wave = GameNew<WaveClass>(aim, flh, this, WaveType::Magnetron, target); // 0x75E950
 				if constexpr (Library::Points) {
-					// LIBRARY Gamma1 (Ares 0.1): the wave's own weapon.
+					// LIBRARY Gamma1 (Ares 0.1): the wave's own weapon; its
+					// Wave.ReverseAgainst*= ends.
+					bool const swap = Library::Gamma1::Wave_Reversed(weapon, target);
+					Wave = GameNew<WaveClass>(swap ? flh : aim, swap ? aim : flh, this, WaveType::Magnetron, target);
 					Library::Gamma1::Note_Wave(Wave, weaponIndex);
+				} else {
+					Wave = GameNew<WaveClass>(aim, flh, this, WaveType::Magnetron, target); // 0x75E950
 				}
 			}
 		}
@@ -819,7 +846,8 @@ EBolt * TechnoClass::CreateEBolt(AbstractClass * target, WeaponTypeClass * weapo
 	if (weapon != nullptr) {
 		bolt->AlternateColor = weapon->IsAlternateColor; // +0x2C; +0x153
 		if constexpr (Library::Points) {
-			// LIBRARY Alpha5 EBoltColor (1.08): the weapon's own colours.
+			// LIBRARY Alpha5 EBoltColor (1.08): the weapon's own colours;
+			// Gamma1 Bolt.Color1= to Color3= (Ares 0.1) the same.
 			Library::Alpha5::Color_Bolt(bolt, weapon);
 		}
 	}

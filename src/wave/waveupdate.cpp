@@ -86,6 +86,15 @@ void WaveClass::Update()
 	}
 	case WaveType::BigLaser:
 	case WaveType::Laser:
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): every wave's ambient damage.
+			if (Library::Gamma1::Wave_Damages(this)) {
+				for (int i = 0; i < Cells.Count; ++i) {
+					CoordStruct centre;
+					DamageArea(*Cells.Items[i]->GetCellCoords(&centre));
+				}
+			}
+		}
 		LaserEC -= 6; // +0x1D0
 		if (LaserEC < 32) {
 			UnInit(); // slot 62
@@ -93,6 +102,15 @@ void WaveClass::Update()
 		return;
 	case WaveType::Magnetron:
 		Update_Wave();
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): every wave's ambient damage.
+			if (Library::Gamma1::Wave_Damages(this)) {
+				for (int i = 0; i < Cells.Count; ++i) {
+					CoordStruct centre;
+					DamageArea(*Cells.Items[i]->GetCellCoords(&centre));
+				}
+			}
+		}
 		break;
 	default:
 		return;

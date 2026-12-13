@@ -29,6 +29,7 @@ class InfantryClass;
 class InfantryTypeClass;
 class LightConvertClass;
 class ObjectClass;
+class RadBeam;
 class SuperClass;
 class SuperWeaponTypeClass;
 struct SHPStruct;
@@ -544,6 +545,57 @@ void Read_Super_Weapon_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
 int Spy_Plane_Count(SuperWeaponTypeClass const * type);
 int Nuke_Sound(SuperWeaponTypeClass const * type, int sound);
 
+// The weapons' effects (gamma1waves.cpp), read with the weapon
+// (Read_Weapon_Type; a later read without a key keeps it).
+//
+// Radiation beams: Beam.Color= (R,G,B), Beam.IsHouseColor= (the firer's
+// house colour), Beam.Duration= (frames) and Beam.Amplitude=; without a
+// key gamemd's (ChronoBeamColor for a temporal warhead's beam, RadColor
+// else; 15 frames; 40.0). Style_Beam (TechnoClass::Fire, after
+// FireRadBeam and FireRadEruption): the given keys on the beam, an
+// eruption's beams too (in place of their random period and amplitude).
+void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini);
+void Style_Beam(RadBeam * beam, WeaponTypeClass const * weapon, HouseClass const * house);
+
+// Electric bolts: Bolt.Color1=, Bolt.Color2=, Bolt.Color3= (R,G,B), each
+// on its own (gamemd's palette colour without it). Bolt_Keys (through
+// Alpha5::Color_Bolt, which keeps a bolt's colours while it lasts): the
+// colours by line, 0 the first side line (Color1), 1 the middle (Color3),
+// 2 the second side line (Color2); false when the weapon gives none.
+// Modelled: which key draws which line (the manual says only "the three
+// colors used to draw this Electric Bolt").
+bool Bolt_Keys(WeaponTypeClass const * weapon, bool given[3], ColorStruct color[3]);
+
+// Waves. Wave.IsLaser=, Wave.IsBigLaser= (TechnoClass::Fire): the weapon
+// makes gamemd's unused laser wave (WaveType Laser, 1; BigLaser, 2;
+// gamemd draws and ages both but no weapon makes them) as Sonic= makes
+// its wave, but not kept as the object's wave (which would hold back its
+// sonic weapons) and not for a Sonic= weapon; 0 for none. Wave.ReverseAgainstVehicles=, ...Buildings=,
+// ...Infantry=, ...Aircraft=, ...Others= (all no; Vehicles yes for an
+// IsMagBeam= weapon): Wave_Reversed answers whether the wave is made with
+// its ends swapped, gamemd's direction being the reversed one for a
+// magnetic beam and the other for the rest, so the defaults keep
+// gamemd's waves but a magnetic beam's against anything but a vehicle.
+// Modelled: which way is "reversed" (the manual gives only the
+// defaults). Wave.Color= (R,G,B) and Wave.IsHouseColor=: Drawing_Wave
+// (WaveClass's drawers) sets the tint of the wave being drawn, none
+// without the keys (gamemd's shading); Wave_Tint answers it, Tint_Ripple
+// (sonic and magnetic waves: each channel raised by itself times the
+// ripple's raise times the tint over 64, so (0,64,64) is gamemd's sonic
+// shading) and Tint_Laser (lasers: each channel raised by the laser's
+// strength times the tint over 256, so (64,0,96) is gamemd's) shade with
+// it. Modelled: the shading formulas. Wave_Damages (WaveClass::Update):
+// whether a magnetic or laser wave hurts the cells it crosses as a sonic
+// wave does ("All waves can now deal disruptor-style damage"), its
+// weapon's AmbientDamage= not 0.
+int Laser_Wave(WeaponTypeClass const * weapon);
+bool Wave_Reversed(WeaponTypeClass const * weapon, AbstractClass const * target);
+bool Drawing_Wave(WaveClass const * wave);
+ColorStruct const * Wave_Tint();
+void Tint_Ripple(int raise, int & red, int & green, int & blue);
+void Tint_Laser(int laser, int & red, int & green, int & blue);
+bool Wave_Damages(WaveClass const * wave);
+
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
 bool Draw_Boon(BuildingClass * lab);
 
@@ -558,6 +610,7 @@ void Reset_Type3f();
 void Reset_Sides();
 void Reset_Side_Faces();
 void Reset_Weapons();
+void Reset_Waves();
 
 } // namespace Gamma1
 } // namespace Library

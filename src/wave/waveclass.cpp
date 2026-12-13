@@ -360,6 +360,19 @@ void WaveClass::ShadeSonicPixel(int x, int y, int row, unsigned short * pixel)
 	int const red = Unpack8(source, Drawing::RedShiftLeft, Drawing::RedShiftRight);
 	int const green = Unpack8(source, Drawing::GreenShiftLeft, Drawing::GreenShiftRight);
 	int const blue = Unpack8(source, Drawing::BlueShiftLeft, Drawing::BlueShiftRight);
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Wave.Color=, Wave.IsHouseColor= (Ares 0.1).
+		if (Library::Gamma1::Wave_Tint() != nullptr) {
+			int r = red;
+			int g = green;
+			int b = blue;
+			Library::Gamma1::Tint_Ripple(raise, r, g, b);
+			*pixel = static_cast<unsigned short>(Pack8(r, Drawing::RedShiftLeft, Drawing::RedShiftRight)
+				| Pack8(g, Drawing::GreenShiftLeft, Drawing::GreenShiftRight)
+				| Pack8(b, Drawing::BlueShiftLeft, Drawing::BlueShiftRight));
+			return;
+		}
+	}
 	int const greener = Cut255(green + ((green * raise) >> 8));
 	int const bluer = Cut255(blue + ((blue * raise) >> 8));
 	*pixel = static_cast<unsigned short>(Pack8(greener, Drawing::GreenShiftLeft, Drawing::GreenShiftRight)
@@ -414,6 +427,19 @@ void WaveClass::ShadeMagneticPixel(int x, int y, int row, unsigned short * pixel
 	int const red = Unpack8(source, Drawing::RedShiftLeft, Drawing::RedShiftRight);
 	int const green = Unpack8(source, Drawing::GreenShiftLeft, Drawing::GreenShiftRight);
 	int const blue = Unpack8(source, Drawing::BlueShiftLeft, Drawing::BlueShiftRight);
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Wave.Color=, Wave.IsHouseColor= (Ares 0.1).
+		if (Library::Gamma1::Wave_Tint() != nullptr) {
+			int r = red;
+			int g = green;
+			int b = blue;
+			Library::Gamma1::Tint_Ripple(raise, r, g, b);
+			*pixel = static_cast<unsigned short>(Pack8(r, Drawing::RedShiftLeft, Drawing::RedShiftRight)
+				| Pack8(g, Drawing::GreenShiftLeft, Drawing::GreenShiftRight)
+				| Pack8(b, Drawing::BlueShiftLeft, Drawing::BlueShiftRight));
+			return;
+		}
+	}
 	int const bluer = Cut255(blue + ((blue * raise * 4) >> 8));
 	int const redder = Cut255(red + (((raise / 2) * red) >> 8));
 	*pixel = static_cast<unsigned short>(Pack8(redder, Drawing::RedShiftLeft, Drawing::RedShiftRight)

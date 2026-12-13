@@ -5,6 +5,7 @@
 #include "graphics/surface.h"
 #include "graphics/zbuffer.h"
 #include "library/beta2.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "scenario/scenarioclass.h"
@@ -98,6 +99,19 @@ void ShadeLaserPixel(unsigned short * pixel, int laser)
 	int const red = Unpack8(source, Drawing::RedShiftLeft, Drawing::RedShiftRight);       // 0x8A0DD0, 0x8A0DD4
 	int const green = Unpack8(source, Drawing::GreenShiftLeft, Drawing::GreenShiftRight); // 0x8A0DE0, 0x8A0DE4
 	int const blue = Unpack8(source, Drawing::BlueShiftLeft, Drawing::BlueShiftRight);    // 0x8A0DD8, 0x8A0DDC
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Wave.Color=, Wave.IsHouseColor= (Ares 0.1).
+		if (Library::Gamma1::Wave_Tint() != nullptr) {
+			int r = red;
+			int g = green;
+			int b = blue;
+			Library::Gamma1::Tint_Laser(laser, r, g, b);
+			*pixel = static_cast<unsigned short>(Pack8(r, Drawing::RedShiftLeft, Drawing::RedShiftRight)
+				| Pack8(g, Drawing::GreenShiftLeft, Drawing::GreenShiftRight)
+				| Pack8(b, Drawing::BlueShiftLeft, Drawing::BlueShiftRight));
+			return;
+		}
+	}
 	int const redder = Cut255(((laser << 6) >> 8) + red);
 	int const bluer = Cut255(((laser * 3 << 5) >> 8) + blue);
 	*pixel = static_cast<unsigned short>(Pack8(redder, Drawing::RedShiftLeft, Drawing::RedShiftRight)
@@ -264,6 +278,9 @@ void WaveClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 void WaveClass::DrawSonic(Point2D const * location, RectangleStruct const * bounds)
 {
 	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Wave.Color=, Wave.IsHouseColor= (Ares 0.1): the
+		// tint the pixels take (ShadeSonicPixel).
+		Library::Gamma1::Drawing_Wave(this);
 		// LIBRARY Beta2 custom beams (NPatch SE): a beam's ripple in its
 		// own colours.
 		int const beam = Library::Beta2::Beam_Value(this);
@@ -279,12 +296,20 @@ void WaveClass::DrawSonic(Point2D const * location, RectangleStruct const * boun
 // gamemd 0x7602E0 WaveClass::DrawMagnetron(Point2D const *, RectangleStruct const *) (?)
 void WaveClass::DrawMagnetron(Point2D const * location, RectangleStruct const * bounds)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Wave.Color=, Wave.IsHouseColor= (Ares 0.1).
+		Library::Gamma1::Drawing_Wave(this);
+	}
 	DrawRipple(*this, *location, *bounds, &WaveClass::ShadeMagneticPixel); // 0x760190
 }
 
 // gamemd 0x7609E0 WaveClass::DrawLaser(Point2D const *, RectangleStruct const *) (?)
 void WaveClass::DrawLaser(Point2D const * location, RectangleStruct const * bounds)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Wave.Color=, Wave.IsHouseColor= (Ares 0.1).
+		Library::Gamma1::Drawing_Wave(this);
+	}
 	if (GameOptionsClass::Instance.DetailLevel != 2) { // 0xA8EB78
 		return;
 	}

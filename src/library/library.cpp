@@ -380,6 +380,9 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		if (Chosen[index] == Id::Beta2 || Chosen[index] == Id::Beta3) {
 			Beta2::Read_Weapon_Type(weapon, ini);
 		}
+		if (Family(Chosen[index]) == 2) {
+			Gamma1::Read_Weapon_Type(weapon, ini);
+		}
 	}
 }
 

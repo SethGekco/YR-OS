@@ -9,6 +9,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/beta1.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -376,12 +377,28 @@ void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini)
 
 void Color_Bolt(EBolt const * bolt, WeaponTypeClass const * weapon)
 {
-	if (bolt == nullptr || weapon == nullptr || !In_Series()) {
+	if (bolt == nullptr || weapon == nullptr) {
 		return;
 	}
-	WeaponKeys const * const keys = Keys_Of(Weapons, weapon->ID);
-	if (keys == nullptr || !keys->CustomColor || !(keys->Given[0] || keys->Given[1] || keys->Given[2])) {
-		return;
+	bool given[3] = {};
+	ColorStruct shades[3] = {};
+	if (Gamma1::In_Series()) {
+		// Gamma 1 (Ares 0.1): Bolt.Color1= to Color3=.
+		if (!Gamma1::Bolt_Keys(weapon, given, shades)) {
+			return;
+		}
+	} else {
+		if (!In_Series()) {
+			return;
+		}
+		WeaponKeys const * const keys = Keys_Of(Weapons, weapon->ID);
+		if (keys == nullptr || !keys->CustomColor || !(keys->Given[0] || keys->Given[1] || keys->Given[2])) {
+			return;
+		}
+		for (int line = 0; line < 3; ++line) {
+			given[line] = keys->Given[line];
+			shades[line] = keys->Color[line];
+		}
 	}
 	int index = Bolt_Index(bolt);
 	if (index == -1) {
@@ -391,8 +408,8 @@ void Color_Bolt(EBolt const * bolt, WeaponTypeClass const * weapon)
 	BoltColors & colors = *Bolts.Items[index];
 	colors.Bolt = bolt;
 	for (int line = 0; line < 3; ++line) {
-		colors.Given[line] = keys->Given[line];
-		ColorStruct const & color = keys->Color[line];
+		colors.Given[line] = given[line];
+		ColorStruct const & color = shades[line];
 		colors.Color[line] = Drawing::RGB_To_Int(color.R, color.G, color.B);
 	}
 }
