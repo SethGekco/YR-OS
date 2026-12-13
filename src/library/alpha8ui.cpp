@@ -5,6 +5,7 @@
 #include "file/filesystem.h"
 #include "graphics/shpstruct.h"
 #include "ini/cciniclass.h"
+#include "library/beta2.h"
 #include "library/library.h"
 #include "ui/pcx.h"
 
@@ -30,10 +31,17 @@ bool DialogShapeAllocated = false;
 BytePalette * DialogPalette = nullptr;
 ConvertClass * DialogConvert = nullptr;
 
-// The fourth side's multiplayer score bars: MP04SCRN01.PCX to MP04SCRN10.PCX.
+// The fourth side's multiplayer score bars: MP04SCRN01.PCX to
+// MP04SCRN10.PCX; with Beta 2 MP04SCRNLBAR01.PCX to MP04SCRNLBAR10.PCX
+// (the SE MDK's Update 1, "Adding new side fixed file names": gamemd's
+// own spelling, mpascrnlbar01.pcx and on).
 void Bar_File(int bar, char * name, int size)
 {
-	std::snprintf(name, size, "MP04SCRN%02d.PCX", bar + 1);
+	if (Beta2::In_Series()) {
+		std::snprintf(name, size, "MP04SCRNLBAR%02d.PCX", bar + 1);
+	} else {
+		std::snprintf(name, size, "MP04SCRN%02d.PCX", bar + 1);
+	}
 }
 
 } // namespace
@@ -110,7 +118,10 @@ void Load_Dialog_Art()
 	if (!In_Series()) {
 		return;
 	}
-	DialogShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("PUDLGBK04.SHP", DialogShapeAllocated));
+	// With Beta 2 PUDLGBG04.SHP (Update 1's fixed name; gamemd's own are
+	// PUDLGBGN, PUDLGBGA, PUDLGBGS and PUDLGBGY.SHP).
+	char const * const dialog = Beta2::In_Series() ? "PUDLGBG04.SHP" : "PUDLGBK04.SHP";
+	DialogShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(dialog, DialogShapeAllocated));
 	ConvertClass::CreateFromFile("DIALOG04.PAL", DialogPalette, DialogConvert);
 }
 

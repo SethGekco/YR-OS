@@ -53,7 +53,8 @@ extern GeneralSettings General;
 // [MenuColors] (1.04): `1=` to `8=`, "r,g,b", the colours of the player
 // colour boxes and lists (gold, red, blue, green, orange, sky blue, purple,
 // pink: GDlgSupp::ColorValues); a missing key keeps its colour. Gray, the
-// ninth, stays.
+// ninth, stays. Not read with Beta 2 (NPatch SE: "MenuColors system was
+// deprecated").
 //
 // [SpecialColors] (1.03): `n=r,g,b`, colours a weapon names by number.
 void Read_General(CCINIClass * ini);
@@ -77,6 +78,11 @@ AnimTypeClass * New_Infantry_Mutation(int infDeath);
 // is not kept. A building's animations take its palette, so they are
 // covered with it.
 bool Unlimited_Palettes();
+
+// Colour `index` (0 to 7) of the player colour boxes and lists put in as
+// [MenuColors] puts it (Beta 2's drop-down colours), kept for Reset to
+// put back.
+void Put_Menu_Color(int index, int value);
 
 // Whether Yuri's side keeps its own side number for its archives: the
 // library is chosen and LoadSpecialYuriUI is on (with Beta 1,

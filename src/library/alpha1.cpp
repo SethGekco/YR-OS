@@ -7,6 +7,7 @@
 #include "library/alpha6.h"
 #include "library/alpha7.h"
 #include "library/beta1.h"
+#include "library/beta2.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/debuglog.h"
@@ -150,15 +151,20 @@ void Read_Special_Colors(CCINIClass * ini)
 int SavedMenuColors[8];
 bool MenuColorsSaved = false;
 
-void Read_Menu_Colors(CCINIClass * ini)
+void Save_Menu_Colors()
 {
-	if (ini->GetSection("MenuColors") == nullptr) {
-		return;
-	}
 	if (!MenuColorsSaved) {
 		std::memcpy(SavedMenuColors, GDlgSupp::ColorValues, sizeof(SavedMenuColors));
 		MenuColorsSaved = true;
 	}
+}
+
+void Read_Menu_Colors(CCINIClass * ini)
+{
+	if (ini->GetSection("MenuColors") == nullptr || Beta2::In_Series()) {
+		return;
+	}
+	Save_Menu_Colors();
 	for (int index = 0; index < 8; ++index) {
 		char key[2] = {static_cast<char>('1' + index), '\0'};
 		// A COLORREF (red low); from 1.08 SE (Alpha 6) an entry left out
@@ -432,6 +438,15 @@ AnimTypeClass * New_Infantry_Mutation(int infDeath)
 bool Unlimited_Palettes()
 {
 	return In_Series();
+}
+
+void Put_Menu_Color(int index, int value)
+{
+	if (index < 0 || index >= 8) {
+		return;
+	}
+	Save_Menu_Colors();
+	GDlgSupp::ColorValues[index] = value;
 }
 
 bool Special_Yuri_UI()

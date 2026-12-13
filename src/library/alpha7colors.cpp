@@ -2,6 +2,7 @@
 
 #include "convert/colorscheme.h"
 #include "ini/cciniclass.h"
+#include "library/beta2.h"
 #include "library/library.h"
 #include "platform/window.h"
 #include "text/stringtable.h"
@@ -91,7 +92,7 @@ void Hold_Color(std::intptr_t color, int row)
 
 void Read_Menu_Colors(CCINIClass * ini)
 {
-	if (!Renamed() || ini->GetSection("MenuColors") == nullptr) {
+	if (!Renamed() || ini->GetSection("MenuColors") == nullptr || Beta2::In_Series()) {
 		return;
 	}
 	ExtraCount = 0;
@@ -119,6 +120,28 @@ void Read_Menu_Colors(CCINIClass * ini)
 		ColorStruct color = black;
 		ini->ReadColor(&color, "MenuColors", key, black);
 		ExtraValues[index] = Colorref(color);
+		ExtraCount = index + 1;
+	}
+}
+
+void Clear_Extra_Colors()
+{
+	ExtraCount = 0;
+}
+
+void Put_Menu_Color(int entry, int value)
+{
+	if (entry == 9) {
+		if (!ObserverSaved) {
+			SavedObserver = GDlgSupp::ColorValues[8];
+			ObserverSaved = true;
+		}
+		GDlgSupp::ColorValues[8] = value;
+		return;
+	}
+	int const index = entry - 10;
+	if (index >= 0 && index < MaxExtra && index == ExtraCount) {
+		ExtraValues[index] = value;
 		ExtraCount = index + 1;
 	}
 }
@@ -250,6 +273,9 @@ bool Color_Scheme(int color, int * scheme)
 {
 	if (!Renamed()) {
 		return false;
+	}
+	if (Beta2::Drop_Down_Scheme(color, scheme)) {
+		return true;
 	}
 	// -2 (random) as the ninth, as gamemd's table has it.
 	int const index = color == -2 ? 8 : color;

@@ -4,6 +4,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
+#include "library/beta2.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/vectorclass.h"
@@ -27,6 +28,7 @@ struct PrerequisiteKeys
 {
 	char ID[0x18 + 1];
 	TypeList<int> Alternate;
+	TypeList<int> Second; // Prerequisite2= (Beta 2)
 	TypeList<int> Negative;
 	int Theater;
 	char StolenTech[0x18 + 1];
@@ -220,11 +222,12 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	char const * const section = type->ID;
 	char value[0x20];
 	bool const alternate = ini->ReadString(section, "AlternatePrerequisite", "", value, sizeof(value)) != 0;
+	bool const second = Beta2::In_Series() && ini->ReadString(section, "Prerequisite2", "", value, sizeof(value)) != 0;
 	bool const negative = ini->ReadString(section, "NegativePrerequisite", "", value, sizeof(value)) != 0;
 	bool const theater = ini->ReadString(section, "RequiresTheater", "", value, sizeof(value)) != 0;
 	bool const stolen = ini->ReadString(section, "RequiresStolenTech", "", value, sizeof(value)) != 0;
 	bool const isStolen = ini->ReadString(section, "IsStolenTech", "", value, sizeof(value)) != 0;
-	if (!alternate && !negative && !theater && !stolen && !isStolen) {
+	if (!alternate && !second && !negative && !theater && !stolen && !isStolen) {
 		return;
 	}
 	PrerequisiteKeys * const keys = Keys_Made(section);
@@ -232,6 +235,11 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 		TypeList<int> const defaults(keys->Alternate);
 		TypeList<int> list;
 		keys->Alternate = *INIClass::GetPrerequisites(&list, ini, section, "AlternatePrerequisite", defaults);
+	}
+	if (second) {
+		TypeList<int> const defaults(keys->Second);
+		TypeList<int> list;
+		keys->Second = *INIClass::GetPrerequisites(&list, ini, section, "Prerequisite2", defaults);
 	}
 	if (negative) {
 		TypeList<int> const defaults(keys->Negative);
@@ -285,18 +293,45 @@ bool Negative_Prerequisite(HouseClass * house, TechnoTypeClass const * type)
 	return false;
 }
 
-bool Alternate_Prerequisite(HouseClass * house, TechnoTypeClass const * type)
+namespace {
+
+// Whether a given list has all its entries met (false: none given).
+bool All_Met(HouseClass * house, TypeList<int> const & list)
 {
-	PrerequisiteKeys const * const keys = Series_Keys(type);
-	if (keys == nullptr || keys->Alternate.Count == 0) {
+	if (list.Count == 0) {
 		return false;
 	}
-	for (int index = 0; index < keys->Alternate.Count; ++index) {
-		if (!Entry_Met(house, keys->Alternate.Items[index])) {
+	for (int index = 0; index < list.Count; ++index) {
+		if (!Entry_Met(house, list.Items[index])) {
 			return false;
 		}
 	}
 	return true;
+}
+
+bool All_Among(TypeList<int> const & list, DynamicVectorClass<BuildingTypeClass *> const & buildings, int count)
+{
+	if (list.Count == 0) {
+		return false;
+	}
+	for (int index = 0; index < list.Count; ++index) {
+		if (!Entry_Among(list.Items[index], buildings, count)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+} // namespace
+
+bool Alternate_Prerequisite(HouseClass * house, TechnoTypeClass const * type)
+{
+	PrerequisiteKeys const * const keys = Series_Keys(type);
+	if (keys == nullptr) {
+		return false;
+	}
+	// Beta 2: "OR have all buildings in Prerequisite2= list".
+	return All_Met(house, keys->Alternate) || All_Met(house, keys->Second);
 }
 
 int Ai_Prerequisites(TechnoTypeClass const * type, DynamicVectorClass<BuildingTypeClass *> const & buildings, int count)
@@ -310,15 +345,7 @@ int Ai_Prerequisites(TechnoTypeClass const * type, DynamicVectorClass<BuildingTy
 			return 0;
 		}
 	}
-	if (keys->Alternate.Count == 0) {
-		return -1;
-	}
-	for (int index = 0; index < keys->Alternate.Count; ++index) {
-		if (!Entry_Among(keys->Alternate.Items[index], buildings, count)) {
-			return -1;
-		}
-	}
-	return 1;
+	return All_Among(keys->Alternate, buildings, count) || All_Among(keys->Second, buildings, count) ? 1 : -1;
 }
 
 bool Steal_Tech(BuildingTypeClass const * type, HouseClass const * spy)

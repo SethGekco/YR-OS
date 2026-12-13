@@ -84,8 +84,14 @@ void Swap_Atom_Damage(BulletClass const * bullet, bool in);
 // RPCE, you can add to dropdown list up to 16 color"; the rules'): 9 the
 // observer's colour (GDlgSupp::ColorValues[8]) when given, 10 to 16 the
 // players' colours 9 to 15, as many as are given in a row. An ini without
-// the section keeps them.
+// the section keeps them. Not read with Beta 2 (NPatch SE: "MenuColors
+// system was deprecated").
 void Read_Menu_Colors(CCINIClass * ini);
+// Beta 2's drop-down colours put in as [MenuColors] 9 to 16 are
+// (Clear_Extra_Colors first): 9 the observer's, 10 to 16 the colours 9 to
+// 15, as many as are put in a row from 10.
+void Clear_Extra_Colors();
+void Put_Menu_Color(int entry, int value);
 bool Extended();
 int Extra_Colors();
 
@@ -106,7 +112,8 @@ bool Extra_Color_Value(int color, int * value);
 // The help's remap table: colour n's scheme the second of its [Colors]
 // entry (MP00 01 .. MP07 07 as gamemd's table, MP08 00 the observer's and
 // random's, MP09 02 .. MP15 16); false (gamemd's) before series 7, past
-// 15, or when [Colors] is too short for the entry.
+// 15, or when [Colors] is too short for the entry. With Beta 2's
+// drop-down colours, a colour's MPC entry's scheme (Beta2::Drop_Down_Scheme).
 bool Color_Scheme(int color, int * scheme);
 
 // The fourth side's and the Soviet AI's [General] keys (Misc.htm,

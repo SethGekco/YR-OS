@@ -122,7 +122,9 @@ double Verse(WarheadTypeClass const * warhead, int armor);
 //   list". HouseClass::CanBuild asks it where it asks Prerequisite= (for
 //   a human's house: gamemd's AI houses skip that list there), each entry
 //   met as gamemd meets one of Prerequisite=; the AI's
-//   AllPrerequisitesAvailable asks it as it asks Prerequisite=.
+//   AllPrerequisitesAvailable asks it as it asks Prerequisite=. With
+//   Beta 2 Prerequisite2= too, a third list asked as this one ("OR have
+//   all buildings in Prerequisite2= list").
 // - NegativePrerequisite=: buildable only while the house has none of the
 //   list ("haven't any building from NegativePrerequisite list"), asked
 //   in the same two places.
@@ -136,12 +138,13 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini);
 // CanBuild's questions: false when RequiresTheater= or
 // RequiresStolenTech= stand against the house; true when one of
 // NegativePrerequisite= is active (as a Prerequisite= entry is met);
-// true when AlternatePrerequisite= is given and met.
+// true when AlternatePrerequisite= (or Prerequisite2=) is given and met.
 bool Theater_And_Stolen_Tech(HouseClass const * house, TechnoTypeClass const * type);
 bool Negative_Prerequisite(HouseClass * house, TechnoTypeClass const * type);
 bool Alternate_Prerequisite(HouseClass * house, TechnoTypeClass const * type);
 // AllPrerequisitesAvailable's: 0 when one of NegativePrerequisite= is
-// among `buildings`, 1 when all of AlternatePrerequisite= are, -1 (the
+// among `buildings`, 1 when all of AlternatePrerequisite= (or
+// Prerequisite2=) are, -1 (the
 // executable's answer) otherwise.
 int Ai_Prerequisites(TechnoTypeClass const * type, DynamicVectorClass<BuildingTypeClass *> const & buildings, int count);
 // A spy of house `spy` entering a building of type `type`: with

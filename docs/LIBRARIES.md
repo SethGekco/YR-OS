@@ -207,13 +207,14 @@ Greek letter per family in that order, and the series number.
 | Family | Name | First library |
 |---|---|---|
 | RockPatch (2005) | Alpha | Alpha 1 = RP-1, RockPatch 1.00 to 1.04c |
-| NPatch (2007) | Beta | Beta 1 = NP-1 |
+| NPatch (2007) | Beta | Beta 1 = NP-1, Beta 2 = NP-2 |
 | Ares and Antares (2010) | Gamma | Gamma 1 = A1 |
 | Phobos (2021) | Delta | Delta 1 = 0.1.x |
 | Kratos (2022) | Epsilon | Epsilon 1 |
 
-In code: `Library::Id::Alpha1` (and on: Alpha2 to Alpha8, then Beta1),
-sources `src/library/alpha1*.cpp` (alpha2* to alpha8*, beta1*). The
+In code: `Library::Id::Alpha1` (and on: Alpha2 to Alpha8, then Beta1 and
+Beta2), sources `src/library/alpha1*.cpp` (alpha2* to alpha8*, beta1*,
+beta2*). The
 extensions' names stay in this document and the selection table only.
 
 ### The engine side as built
@@ -476,6 +477,27 @@ both be named, Beta then wins. Every change the 1.00 help lists is built
 | Building art `Palette=` with the theater's suffix (TEM SNO URB UBN DES LUN) (Anims_Palettes.htm) | tag | nothing to build: gamemd's own key, as the help describes it (Palette=MY loads MYTEM.PAL in the temperate theater, and so on), with Alpha 1's palettes without a limit (1.03, kept in Beta 1). Animations keep Alpha 7's full file name (Palette=test.pal), as the same page says |
 | `Type=DropPod` with `DropInf`, `DropInfNum`, `DropUnits`, `DropUnitsNum`; SMOKEY needed (Adding_a_new_DropPod_SW.htm) | tags | built 12-12 (beta1super.cpp; SuperClass::Launch): a superweapon with Type=DropPod (any case; read at the end of LoadFromINI, kept by its ID; another Type= ends it, a missing key keeps its value) fired at a cell sends its infantry, then its vehicles, each as many as its number, down one to a pod by gamemd's own drop pod: FootClass::RideDropPod (no executable code calls it) and the drop pod locomotor (the fall from [General] DropPodHeight along DropPodAngle, DropPodWeapon's smoke and fire, the landing with DropPodPuff and DropPod's animation; "you should add a SMOKEY animation otherwise you will have a IE": gamemd reads past its list without one, here no smoke). The first pod lands on the cell nearest the target the first object can stand on, each next one on the first neighbour of the last on the map (gamemd's placing of a drop-pod team's objects); in guard after. Modelled: a list whose count is not its numbers' drops none (as gamemd's paradrop lists); names that make no type passed over; "not recommended to set greater than 3" is the modder's. Its Action=, EvaReady= and the rest as the other clones'. Not checked in a game |
 | `AITargetingType` for the new kinds (1.10's Making_the_AI_use_custom_SuperWeapons.htm: 0 "No action at all (default for most of new SW)", "you can change targeting value for any kind of SW"; NPatch's DropPod likewise) | tags | built 12-12 (Alpha 3's AI_Kind): EMPulse, Upgrade and HunterSeeker clones (Alpha 8) and DropPod clones (Beta 1) are fired by the AI as Alpha 3 fires the other clones when AITargetingType= is given (Alpha 8 had left its three out) |
+
+### Beta 2 (NPatch SE)
+
+Beta 2 is NPatch Special Edition (NP-2, builds #0020 to #0022,
+2007-09 to 2008-01; "internal version 1.05"), from its help (the SE MDK
+with its Update 1, NP_SE_MDK_1/NPatch_chm). Its help is 1.00's with the
+name changed, six pages added and the changes below (every other page
+diffed 12-12: only the name in the footer), so Beta 2 has every Beta 1
+change it kept (`Beta1::In_Series()` is true with it; `Beta_Series()` is
+2). Sources `src/library/beta2*.cpp`.
+
+| Change | Kind | State |
+|---|---|---|
+| `[MenuColors]` deprecated ("MenuColors system was deprecated. You should use a new system instead."; Important_Changes.htm): `[UISettings] UseDropDownColors` with `[Colors]` `MPC01` to `MPC16` (Customizing_the_Dropdown_Colors.htm, Use_UISettings.htm) | changes | built 12-12 (beta2.cpp; Alpha 1's and Alpha 7's menu colours): [MenuColors] is not read; with UseDropDownColors=yes (no by default; read with the rules' [General], a later read without it keeps it) each MPC entry given in [Colors] (hue, saturation, value; "Position in list isn't important") is the colour of its place in the player colour lists (its hue, saturation and value turned into red, green and blue as gamemd turns a colour scheme's base colour) and the house colour of that place (the entry's 53-shade scheme, as gamemd makes each [Colors] entry's); MPC09 the observer's (and random's, as gamemd's table puts random with the observer). "Engine automatically calculate number of colors (it can be from 8 up to 16)": modelled as MPC10 to MPC16 as many as are given in a row (Alpha 7's colours 9 to 15, its labels STT:PlayerColor9 and on), and one of MPC01 to MPC09 not given keeping gamemd's colour there. "Don't use a "0,0,0" color anywhere" is the modder's. Not checked in a game |
+| `Prerequisite2=` (New_Prerequisite_System.htm: "OR have all buildings in Prerequisite2= list") | tag | built 12-12 (Alpha 8's prerequisites): read as AlternatePrerequisite= is, a third list asked wherever that one is (HouseClass::CanBuild, the AI's AllPrerequisitesAvailable) |
+| The fourth side's files as the MDK's Update 1 spells them ("Adding new side fixed file names": `MP04SCRNLBARyy.PCX`, `PUDLGBG04.SHP`; Adding_a_new_Side.htm) | rename | built 12-12 (Alpha 8's fourth side UI): with Beta 2 the bars are MP04SCRNLBAR01.PCX to MP04SCRNLBAR10.PCX and the dialog PUDLGBG04.SHP (gamemd's own spellings: mpascrnlbar01.pcx, PUDLGBGA.SHP). Alpha 8 and Beta 1 keep their helps' names (open: whether those executables already read these) |
+| `[UISettings] UseNewMainMenu` (default yes) with `MainMenu.ini` (NewMenus.htm) | tags | the key is read (beta2.cpp); the menu planned |
+| `CrewType=`; `Crewed=yes` on aircraft, the crew dropped by parachute (Pilot_from_destroyed_aircraft.htm) | tags | planned |
+| `[UISettings] UseTogglePower`, `NoRepairButToggle`; building `TogglePower=`; the "Toggle power" key; POWEROFF.SHP (TogglePower.htm) | tags | planned |
+| Weapon `IsBeam=`, `BeamValue=` (Custom_beams.htm, BVG.htm) | tags | planned |
+| Building `ChronoBay=`, `DropPodBay=`, `ParaDropBay=` with `ParaDropPlane=`, `WholeBib=` (Using_a_new_factory_type.htm) | tags | planned |
 
 ## Open decisions (the owner's)
 
