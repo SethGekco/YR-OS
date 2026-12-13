@@ -28,6 +28,7 @@ class HouseClass;
 class INIClass;
 class InfantryClass;
 class InfantryTypeClass;
+class IonBlastClass;
 class LightConvertClass;
 class ObjectClass;
 class RadBeam;
@@ -672,6 +673,38 @@ bool Bomb_Frame(BombClass const * bomb, int * frame);
 void Forget_Bomb(BombClass const * bomb);
 void Forget_Bombs();
 
+// Warhead keys (gamma1warheads.cpp), read with the warhead
+// (Read_Warhead_Type; a later read without a key keeps it):
+// IronCurtain.Duration= (frames; 0 none): Apply_Iron_Curtain
+// (BulletClass::Detonate, beside Apply_EMP) gives every techno within
+// the warhead's CellSpread= (as EMP's) the Iron Curtain for that long, or
+// makes one already under it (or a force shield) last that much longer,
+// a negative duration shorter (at most to its end); no other warhead key
+// counts. Temporal.WarpAway= (an animation): Warp_Away (TemporalClass's
+// erasing) the one played as the temporal weapon's target goes,
+// [General] WarpAway without it. Ripple.Radius= (0 none): Make_Ripple
+// (Detonate) an ion cannon's ripple at the impact, drawn only (no strike,
+// no shove, as the Psychic Dominator's), ending once its frame reaches
+// the radius (IonBlastClass::Update asks Ripple_Done; the executable's
+// own end at 79 frames stays). Deployed.Damage= (a multiplier, 100%):
+// Deployed_Damage (InfantryClass::ReceiveDamage, after ProneDamage) a
+// deployed soldier's share of a hit. AffectsEnemies= (yes): Spares_Enemy
+// (TechnoClass::ReceiveDamage, beside AffectsAllies) whether the hit does
+// nothing because the attacking house (the attacker's when none is
+// given) is neither the victim's nor its ally. Modelled: the ripple's
+// radius counts frames of gamemd's ripple ("scale unknown"); the deployed
+// share has no minimum (ProneDamage's is 1).
+void Read_Warhead_Keys(WarheadTypeClass const * warhead, INIClass * ini);
+int Iron_Curtain_Duration(WarheadTypeClass const * warhead);
+void Curtain(TechnoClass * techno, int duration, HouseClass * house);
+void Apply_Iron_Curtain(WarheadTypeClass const * warhead, CoordStruct const & coords, TechnoClass * firer);
+void Make_Ripple(WarheadTypeClass const * warhead, CoordStruct const & coords);
+bool Ripple_Done(IonBlastClass const * blast);
+void Forget_Ripple(IonBlastClass const * blast);
+AnimTypeClass * Warp_Away(TechnoClass * owner, AnimTypeClass * type);
+int Deployed_Damage(InfantryClass const * infantry, WarheadTypeClass const * warhead, int damage);
+bool Spares_Enemy(WarheadTypeClass const * warhead, HouseClass const * attacker, HouseClass const * victim);
+
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
 bool Draw_Boon(BuildingClass * lab);
 
@@ -689,6 +722,7 @@ void Reset_Weapons();
 void Reset_Waves();
 void Reset_Bombs();
 void Reset_Armors();
+void Reset_Warheads();
 
 } // namespace Gamma1
 } // namespace Library

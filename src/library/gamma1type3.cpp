@@ -271,6 +271,7 @@ void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
 	keys.Cap = ini->ReadInteger(warhead->ID, "EMP.Cap", keys.Cap);
 	keys.AffectsEnemies = ini->ReadBool(warhead->ID, "AffectsEnemies", keys.AffectsEnemies);
 	Read_Warhead_Versus(warhead, ini);
+	Read_Warhead_Keys(warhead, ini);
 }
 
 void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
@@ -392,6 +393,26 @@ void Apply_EMP(WarheadTypeClass const * warhead, CoordStruct const & coords, Tec
 			Paralyse(techno, firer);
 		} else if (before > 0 && after == 0) {
 			Wake(techno);
+		}
+	}
+}
+
+void Apply_Iron_Curtain(WarheadTypeClass const * warhead, CoordStruct const & coords, TechnoClass * firer)
+{
+	int const duration = Iron_Curtain_Duration(warhead);
+	if (duration == 0) {
+		return;
+	}
+	HouseClass * const house = firer != nullptr ? firer->Owner : nullptr;
+	CellStruct const centre{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
+	int const spread = FPU::Ftol(warhead->CellSpread);
+	for (int i = 0; i < TechnoClass::Array.Count; ++i) {
+		TechnoClass * const techno = TechnoClass::Array.Items[i];
+		if (techno == nullptr || !techno->IsAlive || techno->InLimbo || techno->Health <= 0) {
+			continue;
+		}
+		if (Within(techno, centre, spread)) {
+			Curtain(techno, duration, house);
 		}
 	}
 }

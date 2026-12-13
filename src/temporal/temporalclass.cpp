@@ -509,7 +509,14 @@ void TemporalClass::Update()
 		// the animation in them unless the allocation failed; the
 		// animation lists itself.
 		CoordStruct const where = Target->Location; // +0x9C
-		new AnimClass(RulesClass::Instance->WarpAway, where, 0, 1, 0x600, 0, false); // +0x340; 0x421EA0
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 Temporal.WarpAway= (Ares 0.1): the temporal
+			// warhead's own animation.
+			new AnimClass(Library::Gamma1::Warp_Away(Owner, RulesClass::Instance->WarpAway), where, 0, 1, 0x600, 0,
+				false);
+		} else {
+			new AnimClass(RulesClass::Instance->WarpAway, where, 0, 1, 0x600, 0, false); // +0x340; 0x421EA0
+		}
 	}
 	if (Target != nullptr) {
 		// A Trainable owner gains experience: the target's cost for its

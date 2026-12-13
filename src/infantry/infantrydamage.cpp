@@ -15,6 +15,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha1.h"
 #include "library/alpha5.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
@@ -122,6 +123,13 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 		*damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(*damage), warhead->ProneDamage)); // +0xF8; 0x7C5F00
 		if (*damage < 1) {
 			*damage = 1;
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Deployed.Damage= (Ares 0.1): a deployed soldier's
+		// share.
+		if (*damage > 0 && !ignoreDefenses && warhead != nullptr) {
+			*damage = Library::Gamma1::Deployed_Damage(this, warhead, *damage);
 		}
 	}
 	// An InfDeath 9 warhead does nothing to a soldier above the ground.

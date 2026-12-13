@@ -140,6 +140,9 @@ void BulletClass::Detonate(CoordStruct const & coords)
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 (Ares 0.1): EMP.Duration locks what it reaches.
 		Library::Gamma1::Apply_EMP(WH, coords, Owner);
+		// LIBRARY Gamma1 IronCurtain.Duration=, Ripple.Radius= (Ares 0.1).
+		Library::Gamma1::Apply_Iron_Curtain(WH, coords, Owner);
+		Library::Gamma1::Make_Ripple(WH, coords);
 	}
 
 	WarheadTypeClass * const warhead = WH;

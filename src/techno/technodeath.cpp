@@ -14,6 +14,7 @@
 #include "house/houseclass.h"
 #include "library/alpha5.h"
 #include "library/alpha8.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -175,6 +176,18 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			&& static_cast<TechnoClass *>(attacker)->Owner->IsAlliedWith(static_cast<HouseClass const *>(Owner))) { // +0x179; 0x4F9A50
 			*damage = 0;
 			return DamageState::Unaffected;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 AffectsEnemies= (Ares 0.1): no hurt to an enemy.
+			HouseClass const * by = attackingHouse;
+			if (by == nullptr && attacker != nullptr
+				&& (attacker->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) {
+				by = static_cast<TechnoClass *>(attacker)->Owner;
+			}
+			if (Library::Gamma1::Spares_Enemy(warhead, by, Owner)) {
+				*damage = 0;
+				return DamageState::Unaffected;
+			}
 		}
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha8 warhead IronCurtain= (1.10): the Iron

@@ -9,6 +9,8 @@
 #include "graphics/surface.h"
 #include "graphics/voxlib.h"
 #include "graphics/zbuffer.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
@@ -231,6 +233,10 @@ IonBlastClass::IonBlastClass(CoordStruct location)
 // gamemd 0x53CB90 IonBlastClass::~IonBlastClass()
 IonBlastClass::~IonBlastClass()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Ripple.Radius= (Ares 0.1): its radius forgotten.
+		Library::Gamma1::Forget_Ripple(this);
+	}
 	// The removal is inlined (FindItemIndex through the vtable).
 	int const index = Array.FindItemIndex(this);
 	if (index != -1 && index < Array.Count) {
@@ -244,6 +250,13 @@ IonBlastClass::~IonBlastClass()
 // gamemd 0x53CBE0 IonBlastClass::Update()
 void IonBlastClass::Update()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Ripple.Radius= (Ares 0.1): a warhead's ripple
+		// ends at its radius.
+		if (Library::Gamma1::Ripple_Done(this)) {
+			Lifetime = 0x4F;
+		}
+	}
 	if (Lifetime >= 0x4F) {
 		// The original takes the blast out of Array (FindItemIndex through
 		// the vtable, RemoveItem 0x53DDA0) and frees the block (0x7C8B3D)
