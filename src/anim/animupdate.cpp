@@ -256,9 +256,13 @@ void AnimClass::Update()
 		if (!(Accum < 1.0) && !IsInert) {
 			int const damage = FPU::Ftol(Accum);
 			Accum = FPU::Chop_Subtract(Accum, static_cast<double>(damage));
-			WarheadTypeClass * const warhead = std::strcmp(Type->ID, "INVISO") == 0 // +0x24; 0x8182F8
+			WarheadTypeClass * warhead = std::strcmp(Type->ID, "INVISO") == 0 // +0x24; 0x8182F8
 				? RulesClass::Instance->C4Warhead      // +0xFA8
 				: RulesClass::Instance->FlameDamage2;  // +0xF88
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): the animation's own Warhead=.
+				warhead = Library::Gamma1::Anim_Warhead(Type, warhead);
+			}
 			MapClass::DamageArea(*GetCoords(&buffer), damage, nullptr, warhead, true, nullptr); // 0x489280
 			if (!IsAlive) {
 				return;

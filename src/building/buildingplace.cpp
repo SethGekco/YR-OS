@@ -15,6 +15,7 @@
 #include "library/alpha5.h"
 #include "library/alpha4.h"
 #include "library/alpha7.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -252,8 +253,16 @@ void BuildingClass::Place(bool captured)
 			if (inside) {
 				aux = SuperClass::Array.Items[index]->Type->AuxBuilding; // +0x28; +0xC8
 			}
-			if (aux != nullptr && Owner->ActiveBuildingTypes.GetItemCount(aux->ArrayIndex) == 0) { // +0x5550; +0xDF8
-				announce = false;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): an upgrade in place will do.
+				if (aux != nullptr && Owner->ActiveBuildingTypes.GetItemCount(aux->ArrayIndex) == 0
+					&& !Library::Gamma1::Has_Upgrade(Owner, aux)) {
+					announce = false;
+				}
+			} else {
+				if (aux != nullptr && Owner->ActiveBuildingTypes.GetItemCount(aux->ArrayIndex) == 0) { // +0x5550; +0xDF8
+					announce = false;
+				}
 			}
 		}
 		if (announce) {

@@ -4,6 +4,7 @@
 #include "library/alpha4.h"
 #include "library/alpha5.h"
 #include "library/alpha8.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
@@ -279,6 +280,11 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 	if (InOpenToppedTransport) { // +0x82
 		damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(damage),
 			static_cast<double>(RulesClass::Instance->OpenToppedDamageMultiplier))); // +0xF58
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): a DecloakToFire shot uncloaks the
+		// open-topped transport.
+		Library::Gamma1::Decloak_Transport(this, weapon);
 	}
 
 	if (weapon->DiskLaser) { // +0x14A
@@ -590,6 +596,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 		if (weapon->IsSonic) {
 			// operator new(0x240) and the constructor (0x75E950).
 			Wave = GameNew<WaveClass>(aim, flh, this, WaveType::Sonic, target);
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): the wave's own weapon.
+				Library::Gamma1::Note_Wave(Wave, weaponIndex);
+			}
 		}
 		if (GetTechnoType()->TargetLaser && Owner->IsControlledByCurrentPlayer()) { // +0xC90
 			TargetLaserTimer.Start(15); // +0x3BC; the stale Clock word left alone
@@ -628,6 +638,8 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 		} else if (weapon->IsRadBeam) { // +0x154
 			bool const temporal = weapon->Warhead != nullptr && weapon->Warhead->Temporal; // +0xAC; +0x15A
 			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): the beam from this weapon's FLH.
+				Library::Gamma1::Note_Beam(this, weaponIndex);
 				// LIBRARY Alpha1 UseSpecialColor (1.03): the beam in the
 				// weapon's [SpecialColors] colour.
 				RadBeam * const beam = FireRadBeam(target, temporal ? 1 : 0);
@@ -662,6 +674,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			// only when a wave runs already, which stops it either way.
 			if (Wave == nullptr) {
 				Wave = GameNew<WaveClass>(aim, flh, this, WaveType::Magnetron, target); // 0x75E950
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma1 (Ares 0.1): the wave's own weapon.
+					Library::Gamma1::Note_Wave(Wave, weaponIndex);
+				}
 			}
 		}
 
@@ -830,7 +846,12 @@ RadBeam * TechnoClass::FireRadBeam(AbstractClass * target, int kind)
 {
 	RadBeam * const beam = RadBeam::Allocate(RadBeamType::RadBeam); // 0x659110
 	CoordStruct source;
-	GetFLH(&source, 0, CoordStruct{0, 0, 0}); // slot 44
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): the firing weapon's FLH.
+		GetFLH(&source, Library::Gamma1::Beam_Weapon(this), CoordStruct{0, 0, 0});
+	} else {
+		GetFLH(&source, 0, CoordStruct{0, 0, 0}); // slot 44
+	}
 	CoordStruct drawn;
 	GetRenderCoords(&drawn); // slot 43
 	int zAdjust = 0;

@@ -9,6 +9,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha8.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
@@ -1608,6 +1609,13 @@ CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimi
 							break;
 						}
 					}
+					if constexpr (Library::Points) {
+						// LIBRARY Gamma1 (Ares 0.1): an upgrade of the list
+						// in place.
+						if (!found) {
+							found = Library::Gamma1::Upgrade_Listed(this, RulesClass::Instance->*list);
+						}
+					}
 					if (prerequisite == -6) {
 						// The refinery: an active vehicle of the alternate
 						// type will do as well. It is counted even when a
@@ -1640,6 +1648,15 @@ CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimi
 						return CanBuildResult::Unbuildable;
 					}
 					continue;
+				}
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma1 (Ares 0.1): every building is asked.
+					if (Library::Gamma1::In_Series()) {
+						if (!Library::Gamma1::Has_Upgrade(this, wanted)) {
+							return CanBuildResult::Unbuildable;
+						}
+						continue;
+					}
 				}
 				// An upgrade. Quirk: only one building is asked, the last
 				// of the house's buildings that is placed, powered and

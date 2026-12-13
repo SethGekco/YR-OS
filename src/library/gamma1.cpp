@@ -100,25 +100,9 @@ bool Assign_Secret_Labs()
 	if (!In_Series()) {
 		return false;
 	}
-	RulesClass const * const rules = RulesClass::Instance;
-	int const infantry = rules->SecretInfantry.Count;
-	int const units = rules->SecretUnits.Count;
-	int const sum = infantry + units + rules->SecretBuildings.Count;
 	DynamicVectorClass<BuildingClass *> const & labs = BuildingClass::SecretLabs;
-	if (sum <= 0) {
-		return true;
-	}
 	for (int i = 0; i < labs.Count; ++i) {
-		int const index = ScenarioClass::Instance->Random.RandomRanged(0, sum - 1);
-		TechnoTypeClass * boon = nullptr;
-		if (index < infantry) {
-			boon = rules->SecretInfantry.Items[index];
-		} else if (index < infantry + units) {
-			boon = rules->SecretUnits.Items[index - infantry];
-		} else {
-			boon = rules->SecretBuildings.Items[index - infantry - units];
-		}
-		labs.Items[i]->SecretProduction = boon;
+		Draw_Boon(labs.Items[i]);
 	}
 	return true;
 }
@@ -162,6 +146,7 @@ bool Hush_Move_Sound(FootClass const * foot)
 
 void Reset()
 {
+	Reset_Type2();
 }
 
 } // namespace Gamma1

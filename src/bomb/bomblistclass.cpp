@@ -47,6 +47,8 @@ void BombListClass::PointerGotInvalid(AbstractClass * invalid)
 
 #include "audio/vocclass.h"
 #include "house/houseclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "techno/technoclass.h"
@@ -157,9 +159,16 @@ BombListClass::~BombListClass()
 // gamemd 0x438E70 BombListClass::Plant(TechnoClass*, ObjectClass*)
 void BombListClass::Plant(TechnoClass * planter, ObjectClass * target)
 {
-	if (planter == nullptr || planter->WhatAmI() != AbstractType::Infantry // slot 11
-		|| target == nullptr || target->AttachedBomb != nullptr) { // +0x38
-		return;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): any kind of planter.
+		if (!Library::Gamma1::Plants_Bombs(planter) || target == nullptr || target->AttachedBomb != nullptr) {
+			return;
+		}
+	} else {
+		if (planter == nullptr || planter->WhatAmI() != AbstractType::Infantry // slot 11
+			|| target == nullptr || target->AttachedBomb != nullptr) { // +0x38
+			return;
+		}
 	}
 	// operator new(0x5C) and the constructor (0x4385D0), inlined.
 	BombClass * const bomb = GameNew<BombClass>();

@@ -5,6 +5,7 @@
 #include "game/globals.h"
 #include "layer/logicclass.h"
 #include "library/beta2.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
@@ -140,6 +141,10 @@ WaveClass::WaveClass(CoordStruct const & from, CoordStruct const & to, TechnoCla
 WaveClass::~WaveClass()
 {
 	AbstractClass::AnnounceExpiredPointer(this, true);
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): its weapon forgotten.
+		Library::Gamma1::Forget_Wave(this);
+	}
 	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
 	WaveClass * const self = this;
 	int const index = Array.FindItemIndex(self);

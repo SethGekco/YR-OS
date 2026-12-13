@@ -3,6 +3,7 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "library/beta2.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -22,7 +23,12 @@ void WaveClass::DamageArea(CoordStruct const & location) const
 	// The cell: each coordinate divided by 256 rounding toward zero.
 	CellStruct const where{static_cast<short>(location.X / 256), static_cast<short>(location.Y / 256)};
 	CellClass * const cell = MapClass::Instance.GetCellAt(where); // 0x5657A0
-	WeaponTypeClass * const weapon = Owner->GetWeapon(0)->WeaponType; // slot 254
+	WeaponTypeClass * weapon = Owner->GetWeapon(0)->WeaponType; // slot 254
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): the warhead and ambient damage of the
+		// weapon that made the wave.
+		weapon = Owner->GetWeapon(Library::Gamma1::Wave_Weapon(this))->WeaponType;
+	}
 	WarheadTypeClass * const warhead = weapon->Warhead; // +0xAC
 	int damage = weapon->AmbientDamage; // +0x98
 

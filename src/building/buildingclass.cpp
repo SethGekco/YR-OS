@@ -10,6 +10,7 @@
 #include "library/alpha3.h"
 #include "library/alpha5.h"
 #include "library/beta3.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -665,8 +666,16 @@ int BuildingClass::FirstActiveSWIdx() const
 		// Unchecked, as in the original: the index of a superweapon type
 		// reads the array of superweapon instances.
 		BuildingTypeClass const * const aux = SuperClass::Array.Items[index]->Type->AuxBuilding;
-		if (aux != nullptr && Owner->ActiveBuildingTypes.GetItemCount(aux->ArrayIndex) == 0) {
-			return -1;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): an upgrade in place will do.
+			if (aux != nullptr && Owner->ActiveBuildingTypes.GetItemCount(aux->ArrayIndex) == 0
+				&& !Library::Gamma1::Has_Upgrade(Owner, aux)) {
+				return -1;
+			}
+		} else {
+			if (aux != nullptr && Owner->ActiveBuildingTypes.GetItemCount(aux->ArrayIndex) == 0) {
+				return -1;
+			}
 		}
 	}
 	return Type->SuperWeapon;
@@ -678,8 +687,16 @@ int BuildingClass::SecondActiveSWIdx() const
 	int const index = Type->SuperWeapon2;
 	if (index != -1) {
 		BuildingTypeClass const * const aux = SuperClass::Array.Items[index]->Type->AuxBuilding;
-		if (aux != nullptr && Owner->ActiveBuildingTypes.GetItemCount(aux->ArrayIndex) == 0) {
-			return -1;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): an upgrade in place will do.
+			if (aux != nullptr && Owner->ActiveBuildingTypes.GetItemCount(aux->ArrayIndex) == 0
+				&& !Library::Gamma1::Has_Upgrade(Owner, aux)) {
+				return -1;
+			}
+		} else {
+			if (aux != nullptr && Owner->ActiveBuildingTypes.GetItemCount(aux->ArrayIndex) == 0) {
+				return -1;
+			}
 		}
 	}
 	return Type->SuperWeapon2;

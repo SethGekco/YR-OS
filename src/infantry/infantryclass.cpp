@@ -12,6 +12,7 @@ ObjectTypeClass * InfantryClass::GetType() const
 #include "game/globals.h"
 #include "library/alpha7.h"
 #include "library/beta3.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/comerror.h"
@@ -239,6 +240,12 @@ bool InfantryClass::PlayAnim(Sequence index, bool force, bool randomStartFrame)
 				break;
 			default:
 				break;
+			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): riding, no sound (the state kept).
+			if (Library::Gamma1::Riding(this)) {
+				unknown_int_6E8 = onLand;
 			}
 		}
 		if (unknown_int_6E8 == 0 && onLand == 1) {

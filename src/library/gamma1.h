@@ -5,13 +5,21 @@
 // own: it carries no RockPatch or NPatch change.
 
 class AbstractClass;
+class AnimTypeClass;
+class BuildingClass;
+class BuildingTypeClass;
 class FootClass;
 class HouseClass;
+class InfantryClass;
 class ObjectClass;
 struct SHPStruct;
 class TechnoClass;
 class TechnoTypeClass;
 class WarheadTypeClass;
+class WaveClass;
+class WeaponTypeClass;
+template<class T>
+class DynamicVectorClass;
 
 namespace Library {
 namespace Gamma1 {
@@ -51,7 +59,8 @@ SHPStruct * Cameo(TechnoTypeClass const * type);
 // Secret Lab of BuildingClass::SecretLabs gets a boon drawn from the
 // rules' SecretInfantry, SecretUnits and SecretBuildings together, each
 // lab on its own (the same boon may come twice), however many labs there
-// are. False outside the series (the executable's draw is made then).
+// are, among those its owner cannot build (Draw_Boon). False outside the
+// series (the executable's draw is made then).
 bool Assign_Secret_Labs();
 
 // "AI Targeting Cloaked Objects With Major Super Weapons" (Type 1): whether
@@ -83,8 +92,70 @@ bool Acquires(WarheadTypeClass const * warhead, int armor);
 // (TechnoClass::IsBeingManipulated).
 bool Hush_Move_Sound(FootClass const * foot);
 
-// Forgets what the library keeps (Library::Clear).
+// "Buildable Secret Labs" (Type 2) and the Secret Labs section's
+// eligibility: a lab's boon is drawn among the boons its owner cannot
+// build at that moment (HouseClass::CanBuild not Buildable; any boon for
+// a lab without an owner); none when none is left. New_Secret_Lab: a lab
+// placed outside the map's loading (Unsorted::ScenarioInit 0) without a
+// boon draws its own as it is placed (BuildingClass::Unlimbo, before its
+// owner lists it); a pre-placed one draws with the others
+// (Assign_Secret_Labs).
+void New_Secret_Lab(BuildingClass * lab);
+
+// "Unit Sounds Played At Inappropriate Times" (Type 2): whether `infantry`
+// rides in an open-topped transport, where it plays no Enter/
+// LeaveWaterSound (its land-or-water state is still kept).
+bool Riding(InfantryClass const * infantry);
+
+// "Animation Damage Warheads" (Type 2): the warhead an animation deals its
+// Damage= with: its own Warhead= when it has one, else gamemd's choice
+// (`fallback`: C4Warhead for INVISO, FlameDamage2 otherwise).
+WarheadTypeClass * Anim_Warhead(AnimTypeClass const * type, WarheadTypeClass * fallback);
+
+// "Only InfantryTypes Can Overpower Buildings" (Type 2): whether `firer`'s
+// ElectricAssault shot lists it on the building it hits: infantry
+// (gamemd), and vehicles in the series.
+bool Overpowers(TechnoClass const * firer);
+
+// "OpenTopped Transports Do Not Decloak To Fire" (Type 2): a passenger of
+// an open-topped transport firing a DecloakToFire weapon uncloaks the
+// transport (TechnoClass::Uncloak, not silent).
+void Decloak_Transport(TechnoClass * passenger, WeaponTypeClass const * weapon);
+
+// "RadBeams And Waves Using The Wrong FLH" and "Sonic Wave Ambient Damage"
+// (Type 2): the weapon that fired a beam or a wave, whose FLH it is drawn
+// from (gamemd: always weapon 0) and whose Warhead= and AmbientDamage= a
+// wave hurts with (gamemd: weapon 0's). Note_Beam just before
+// TechnoClass::FireRadBeam, Note_Wave as Fire makes the wave, Forget_Wave
+// as it goes; Beam_Weapon and Wave_Weapon answer 0 outside the series or
+// for one not noted.
+void Note_Beam(TechnoClass const * firer, int weapon);
+int Beam_Weapon(TechnoClass const * firer);
+void Note_Wave(WaveClass const * wave, int weapon);
+int Wave_Weapon(WaveClass const * wave);
+void Forget_Wave(WaveClass const * wave);
+
+// "Ivan Bombs Can Only Be Fired By InfantryTypes" (Type 2): whether
+// `planter` may plant an Ivan bomb: infantry (gamemd), anything in the
+// series.
+bool Plants_Bombs(TechnoClass const * planter);
+
+// "BuildingType Upgrades Are Not Viable Prerequisites" (Type 2): whether
+// one of `house`'s buildings carries an upgrade of `type` (the building
+// placed, powered and not being sold, as gamemd asks of the one building
+// it looks at). False outside the series. Upgrade_Listed: whether one of
+// a generic prerequisite list's types (BuildingTypeClass indices) is such
+// an upgrade.
+bool Has_Upgrade(HouseClass const * house, BuildingTypeClass const * type);
+bool Upgrade_Listed(HouseClass const * house, DynamicVectorClass<int> const & list);
+
+// Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
+bool Draw_Boon(BuildingClass * lab);
+
+// Forgets what the library keeps (Library::Clear); Reset_Type2 the Type 2
+// fixes' part.
 void Reset();
+void Reset_Type2();
 
 } // namespace Gamma1
 } // namespace Library

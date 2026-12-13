@@ -8,6 +8,8 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -350,6 +352,11 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 		Owner->CloningVats.AddItem(this); // +0xF8
 	}
 	if (Type->SecretLab) { // +0x16B0
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): a lab placed in the game draws its
+			// boon.
+			Library::Gamma1::New_Secret_Lab(this);
+		}
 		Owner->SecretLabs.AddItem(this); // +0x110
 	}
 	if (Type->PsychicDetectionRadius > 0) { // +0x170C

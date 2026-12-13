@@ -2,6 +2,8 @@
 
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "pending/seams_upper.h"
 #include "runtime/cellcoords.h"
@@ -169,7 +171,30 @@ void WaveClass::Update_Wave()
 	// 0 over no offset, slot 44) and the target's centre (slot 22). A
 	// magnetron on a vehicle runs from the vehicle to the owner; on
 	// anything else from the owner to it.
-	if (IsTraveling) {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): from the FLH of the weapon that made
+		// the wave (as below otherwise).
+		if (IsTraveling) {
+			int const weapon = Library::Gamma1::Wave_Weapon(this);
+			CoordStruct flhBuffer;
+			CoordStruct centreBuffer;
+			if (Type == WaveType::Magnetron) {
+				if (Target != nullptr && Target->WhatAmI() == AbstractType::Unit) {
+					CoordStruct const * const flh = Owner->GetFLH(&flhBuffer, weapon, CoordStruct{0, 0, 0});
+					CoordStruct const * const centre = Target->GetCoords(&centreBuffer);
+					Draw_Magnetic(*centre, *flh);
+				} else {
+					CoordStruct const * const centre = Target->GetCoords(&centreBuffer);
+					CoordStruct const * const flh = Owner->GetFLH(&flhBuffer, weapon, CoordStruct{0, 0, 0});
+					Draw_Magnetic(*flh, *centre);
+				}
+			} else {
+				CoordStruct const * const centre = Target->GetCoords(&centreBuffer);
+				CoordStruct const * const flh = Owner->GetFLH(&flhBuffer, weapon, CoordStruct{0, 0, 0});
+				Draw_NonMagnetic(*flh, *centre);
+			}
+		}
+	} else if (IsTraveling) {
 		CoordStruct flhBuffer;
 		CoordStruct centreBuffer;
 		if (Type == WaveType::Magnetron) {

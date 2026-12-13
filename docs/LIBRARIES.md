@@ -547,16 +547,16 @@ part letters are the build order.
 | A parasite that destroys an airborne unit appears at its height and falls (Type 1) | fix | built 12-12 (ParasiteClass::ExitUnit): set down out of a victim in the air (ObjectClass::IsInAir), it is raised to the victim's height and dropped as a bomb (DropAsBomb: C4Warhead with its whole health on landing) |
 | Verses' 0%/1%/2% special values applied consistently (Type 1) | fix | built 12-12 (TechnoClass::CanAutoTargetObject and CanRetaliateToAttacker): gamemd compares the value with the floats 0.02 and 0.01, which exactly 2% and 1% pass (the float is a little smaller); the library compares with the doubles, so 2% acquires nothing and 1% does not retaliate. 0% (no force fire) was already exact |
 | A unit pulled by a Magnetron plays no MoveSound (Type 1) | fix | built 12-12 (FootClass::Update): no move sound while IsBeingManipulated |
-| Amphibious infantry inside an open-topped transport play no Enter/ExitWaterSound (Type 2) | fix | planned (b) |
-| Buildable Secret Labs pick a boon the owner cannot build (Type 2) | fix | planned (b) |
-| A cancelled buildable Construction Yard no longer raises an internal error (Type 2) | fix | planned (b) |
-| Animations' `Warhead=` used for their damage (defaults: FlameDamage2, C4Warhead for INVISO; Type 2) | fix | planned (b) |
+| Amphibious infantry inside an open-topped transport play no Enter/ExitWaterSound (Type 2) | fix | built 12-12 (InfantryClass::PlayAnim): riding an open-topped transport, its land-or-water state follows without a sound |
+| Buildable Secret Labs pick a boon the owner cannot build (Type 2) | fix | built 12-12 (BuildingClass::Unlimbo; gamma1type2.cpp): a lab placed in the game (not while the map loads) without a boon draws as it is placed, among the boons its owner cannot build (HouseClass::CanBuild not Buildable); the map's labs draw the same way for their owners (part a's draw); none when every boon is buildable. Modelled: drawn as the lab is placed (the manual's "at the time the Secret Lab was placed"), before its owner lists it |
+| A cancelled buildable Construction Yard no longer raises an internal error (Type 2) | fix | not built 12-12: no fault found by reading the cancel path (FactoryClass::AbandonProduction deletes the unplaced building under ScenarioInit; ~BuildingClass and Limbo hold no construction-yard case); nothing changed until a failing case is found |
+| Animations' `Warhead=` used for their damage (defaults: FlameDamage2, C4Warhead for INVISO; Type 2) | fix | built 12-12 (AnimClass's damage over time): its Warhead= when given, else C4Warhead for INVISO and FlameDamage2 |
 | Units a country makes veteran get veteran cameos (Type 2; built with part a) | fix | built 12-12 (with the naval cameos above): VeteranInfantry, VeteranUnits and VeteranAircraft of the player's country show AltCameo |
-| Vehicles can overpower buildings (Type 2) | fix | planned (b) |
-| An open-topped transport decloaks when a passenger fires a DecloakToFire weapon (Type 2) | fix | planned (b) |
-| RadBeams and waves drawn from the firing weapon's FLH; sonic ambient damage from the firing weapon (Type 2) | fix | planned (b) |
-| Ivan bombs attached by any kind of unit (Type 2) | fix | planned (b) |
-| Upgrades satisfy prerequisites and a superweapon's AuxBuilding (Type 2) | fix | planned (b) |
+| Vehicles can overpower buildings (Type 2) | fix | built 12-12 (BulletClass::Detonate, ElectricAssault): a vehicle's hit lists it on the building as infantry's does (BuildingClass::Overpowerers reads only the techno's Target) |
+| An open-topped transport decloaks when a passenger fires a DecloakToFire weapon (Type 2) | fix | built 12-12 (TechnoClass::Fire): a passenger's DecloakToFire shot uncloaks the cloaked (or cloaking) transport |
+| RadBeams and waves drawn from the firing weapon's FLH; sonic ambient damage from the firing weapon (Type 2) | fix | built 12-12 (TechnoClass::Fire, FireRadBeam; WaveClass's travel and DamageArea): the beam and the wave keep the firing weapon's index; gamemd uses weapon 0 for the FLH and for a wave's Warhead= and AmbientDamage= |
+| Ivan bombs attached by any kind of unit (Type 2) | fix | built 12-12 (BombListClass::Plant): any techno plants (gamemd: infantry only); the Dynamite cursor is unchanged |
+| Upgrades satisfy prerequisites and a superweapon's AuxBuilding (Type 2) | fix | built 12-12 (HouseClass::CanBuild; BuildingClass::FirstActiveSWIdx, SecondActiveSWIdx and the "detected" line as it is placed): an upgrade on any of the house's buildings counts (placed, powered, not being sold, as gamemd asks of its one), in Prerequisite= and in the generic lists; a superweapon's AuxBuilding counts one in place. Not the AI's own check (AllPrerequisitesAvailable) |
 | More than one custom `Palette=` (Type 2) | fix | planned (c) |
 | Factory load sharing across every building with the same Factory= and Naval= (Type 2) | fix | planned (c) |
 | "New construction options" only with a factory for the unit (Type 2) | fix | planned (c) |

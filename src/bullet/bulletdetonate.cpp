@@ -27,6 +27,7 @@
 #include "library/alpha4.h"
 #include "library/alpha6.h"
 #include "library/alpha7.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
@@ -185,9 +186,19 @@ void BulletClass::Detonate(CoordStruct const & coords)
 	} else if (warhead->IvanBomb) { // +0x157
 		BombListClass::Instance.Plant(Owner, Flagged<TechnoClass>(Target, AbstractFlag::Techno)); // 0x87F5D8, 0x438E70
 	} else if (warhead->ElectricAssault) { // +0x158
-		if (Target != nullptr && Target->WhatAmI() == AbstractType::Building // slot 11
-			&& Owner != nullptr && Owner->WhatAmI() == AbstractType::Infantry) {
-			static_cast<BuildingClass *>(Target)->ListOverpowerer(static_cast<InfantryClass *>(Owner)); // 0x452820
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): a vehicle overpowers as well. The
+			// list holds infantry, but every use of it reads only
+			// TechnoClass's part (its Target) or the pointer itself.
+			if (Target != nullptr && Target->WhatAmI() == AbstractType::Building
+				&& Owner != nullptr && Library::Gamma1::Overpowers(Owner)) {
+				static_cast<BuildingClass *>(Target)->ListOverpowerer(reinterpret_cast<InfantryClass *>(Owner));
+			}
+		} else {
+			if (Target != nullptr && Target->WhatAmI() == AbstractType::Building // slot 11
+				&& Owner != nullptr && Owner->WhatAmI() == AbstractType::Infantry) {
+				static_cast<BuildingClass *>(Target)->ListOverpowerer(static_cast<InfantryClass *>(Owner)); // 0x452820
+			}
 		}
 	} else if (warhead->Parasite) { // +0x159
 		if (Owner != nullptr) {
