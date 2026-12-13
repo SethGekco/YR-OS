@@ -209,6 +209,10 @@ int Super_Action(SuperWeaponTypeClass const * type, CellStruct const & cell, int
 	if (!keys->FireIntoShroud && MapClass::Instance.GetCellAt(cell)->IsShrouded()) {
 		return cannot;
 	}
+	// Type=SonarPulse: water cells only.
+	if (Cannot_Aim(type, cell)) {
+		return cannot;
+	}
 	// A custom weapon the executable answers otherwise for (the Force
 	// Shield off a building of the player's: NoForceShield).
 	if (keys->Custom && aimed != 0 && aimed != type->Action) {

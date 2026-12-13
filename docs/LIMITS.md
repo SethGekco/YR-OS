@@ -84,7 +84,7 @@ for the community libraries where an extension raised a limit
 | Task force entries | 6 per task force (`Entries[6]`, team `CountObjects[6]`) | `team/taskforceclass.h`, `team/teamclass.h` | high: AI teams with more unit kinds | layout, save, format (map AI sections) |
 | AI trigger conditions | the fixed condition block (`Conditions[8]`) | `aitrigger/aitriggertypeclass.h` | low | layout |
 | Path segment | 24 directions per path (`PathDirections[24]`) | `foot/footclass.h` (+0x5E0) | medium: long detours re-path often | layout, save |
-| Superweapon kinds | 12 fixed kinds (`Type=` 0 to 11); any other `Type=` is none (-1): SuperClass::Launch does nothing with it and the AI (AI_TryFireSW) fires only kinds 0, 2 and 5 to 11 | `super/superclass.cpp` (Launch), `house/housesupertargets.cpp` (AI_TryFireSW), `library/alpha*.cpp` | high: new superweapons are among the most asked-for features (RockPatch clones 1.04b to 1.07: Money and SpySat in 1.07) | logic, format (rules keys) |
+| Superweapon kinds | 12 fixed kinds (`Type=` 0 to 11); any other `Type=` is none (-1): SuperClass::Launch does nothing with it and the AI (AI_TryFireSW) fires only kinds 0, 2 and 5 to 11 | `super/superclass.cpp` (Launch), `house/housesupertargets.cpp` (AI_TryFireSW), `library/alpha*.cpp` | high: new superweapons are among the most asked-for features (RockPatch clones 1.04b to 1.07: Money and SpySat in 1.07; Ares 0.1 added Firestorm, SonarPulse, GenericWarhead and UnitDelivery: library Gamma 1 keeps them kind none (-1) with a side table by the weapon's ID, and the AI fires none of them, as in Ares 0.1. UnitDelivery's 20-frame delay and 100-cell search are Ares 0.1's fixed values) | logic, format (rules keys) |
 
 ## Map
 

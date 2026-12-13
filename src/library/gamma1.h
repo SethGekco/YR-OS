@@ -41,6 +41,7 @@ class UnitClass;
 class WarheadTypeClass;
 class WaveClass;
 class WeaponTypeClass;
+enum class Mission : int;
 template<class T>
 class DynamicVectorClass;
 
@@ -609,6 +610,38 @@ void Begin_Fire(SuperClass const * super);
 char const * Announce_Line(char const * line);
 void End_Fire(SuperClass const * super, CellStruct const & cell);
 
+// Superweapon types (gamma1supertypes.cpp), read with the weapon
+// (Read_Super_Weapon_Type; a later read without a key keeps it).
+// Type=SpyPlane: SpyPlane.Type= (an AircraftType, SPYP) and
+// SpyPlane.Mission= (SpyPlane_Approach: a mission's name, underscores for
+// spaces; an unknown one keeps the approach) for SuperClass::Launch's
+// planes (Spy_Plane_Type, an index of AircraftTypeClass::Array or -1, and
+// Spy_Plane_Mission). New types, none of gamemd's kinds (-1, so the AI
+// fires none of them), launched by Launch_New_Type at the top of
+// SuperClass::Launch (Is_New_Type): Type=SonarPulse, fired into water
+// cells only (Cannot_Aim gives the "cannot" action elsewhere), uncloaks
+// the cloaked and cloaking technos on water within SonarPulse.Range=
+// cells and keeps those that cloak by their type (not by a rank's
+// ability) from cloaking again for SonarPulse.Delay= frames (Sonar_Holds,
+// in TechnoClass::IsReadyToCloak). Type=GenericWarhead detonates
+// GenericWarhead.Warhead= with GenericWarhead.Damage= at the cell's centre
+// (MapClass::DamageArea from the first of the owner's buildings granting
+// the weapon, so DamageSelf= decides whether it is hurt; the warhead's
+// damage animation). Type=UnitDelivery places the technos of SW.Deliver=
+// 20 frames later (Super_Types_Update, each house's update), each on the
+// first of the 100 cells around the target (the spread table) it may
+// stand on and Unlimbo takes (infantry share a cell), the house's; a
+// building that may be placed there, built up only with
+// SW.DeliverBuildups=yes (otherwise idle at once).
+void Read_Super_Weapon_Kinds(SuperWeaponTypeClass * type, INIClass * ini);
+int Spy_Plane_Type(SuperWeaponTypeClass const * type);
+Mission Spy_Plane_Mission(SuperWeaponTypeClass const * type);
+bool Is_New_Type(SuperWeaponTypeClass const * type);
+bool Cannot_Aim(SuperWeaponTypeClass const * type, CellStruct const & cell);
+void Launch_New_Type(SuperClass * super, CellStruct const & cell);
+void Super_Types_Update(HouseClass * house);
+bool Sonar_Holds(TechnoClass const * techno);
+
 // The weapons' effects (gamma1waves.cpp), read with the weapon
 // (Read_Weapon_Type; a later read without a key keeps it).
 //
@@ -792,6 +825,7 @@ void Reset_Armors();
 void Reset_Warheads();
 void Reset_Control();
 void Reset_Supers();
+void Reset_Super_Types();
 
 } // namespace Gamma1
 } // namespace Library

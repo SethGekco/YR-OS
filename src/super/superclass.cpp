@@ -1412,6 +1412,11 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		if (Library::Gamma1::Launch_Firestorm(this)) {
 			return;
 		}
+		// Type=SonarPulse, GenericWarhead, UnitDelivery.
+		if (Library::Gamma1::Is_New_Type(Type)) {
+			Library::Gamma1::Launch_New_Type(this, cell);
+			return;
+		}
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha1 NewParaDrop (1.04b): the clone's own infantry and
@@ -1823,15 +1828,18 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		return;
 	case 8: { // spy plane
 		if constexpr (Library::Points) {
-			// LIBRARY Gamma1 SpyPlane.Count= (Ares 0.1): the weapon's own
-			// number of planes, whatever the Allied paradrop lists.
+			// LIBRARY Gamma1 SpyPlane.Count=, SpyPlane.Type=,
+			// SpyPlane.Mission= (Ares 0.1): the weapon's own number of
+			// planes, whatever the Allied paradrop lists, their type and
+			// mission.
 			int const planes = Library::Gamma1::Spy_Plane_Count(Type);
 			if (planes != -1) {
-				int const type = AircraftTypeClass::FindIndex("SPYP");
+				int const type = Library::Gamma1::Spy_Plane_Type(Type);
+				Mission const mission = Library::Gamma1::Spy_Plane_Mission(Type);
 				CellClass * const at = map.GetCellAt(cell);
 				if (at != nullptr && at != &MapClass::InvalidCell && type != -1) {
 					for (int i = 0; i < planes; ++i) {
-						Owner->SendSpyPlanes(type, 1, Mission::SpyplaneApproach, at, nullptr);
+						Owner->SendSpyPlanes(type, 1, mission, at, nullptr);
 					}
 				}
 				if (isPlayer) {

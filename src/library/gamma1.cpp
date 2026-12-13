@@ -150,6 +150,7 @@ void Reset()
 	Reset_Warheads();
 	Reset_Control();
 	Reset_Supers();
+	Reset_Super_Types();
 }
 
 } // namespace Gamma1

@@ -3360,6 +3360,12 @@ bool TechnoClass::IsReadyToCloak() const
 	if (TimeLeftOf(CloakDelayTimer) != 0) { // +0x240
 		return false;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Type=SonarPulse (Ares 0.1): held uncloaked.
+		if (Library::Gamma1::Sonar_Holds(this)) {
+			return false;
+		}
+	}
 	if (LocomotorSource != nullptr // +0x2B0
 		&& (AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0 // +0x14
 		&& static_cast<FootClass const *>(this)->IsAttackedByLocomotor) { // +0x6AD

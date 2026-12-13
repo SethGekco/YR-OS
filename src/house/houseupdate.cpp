@@ -327,6 +327,8 @@ void HouseClass::Update()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 (Ares 0.1): the firestorm follows its weapon.
 		Library::Gamma1::Firestorm_Update(this);
+		// Type=SonarPulse's hold, Type=UnitDelivery's deliveries.
+		Library::Gamma1::Super_Types_Update(this);
 	}
 
 	// Defeat when nothing is left: in a short game no buildings and none
