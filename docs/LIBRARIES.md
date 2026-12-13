@@ -653,21 +653,21 @@ vanilla changes first; rows not built yet say "planned".
 | Multi Engineer checkbox: `[UISettings] AllowMultiEngineer` (uimd.ini, boolean, default no) | restored | planned |
 | Vehicle Thief without `Thief`/`Infiltrate`/`Agent` | restored | planned |
 | EMP: `[TechnoType] EMP.Modifier` (float multiplier, default 100%); `Verses` 0% blocks EMP; building effects listed | tags | planned |
-| `[SuperWeapon] SW.Deliver` → `Deliver.Types` (list of TechnoTypes); `SW.DeliverBuildups` → `Deliver.Buildups` (boolean, default no) | rename | planned |
+| `[SuperWeapon] SW.Deliver` → `Deliver.Types` (list of TechnoTypes); `SW.DeliverBuildups` → `Deliver.Buildups` (boolean, default no) | rename | built 12-13 (gamma1supertypes.cpp): series 2 reads Deliver.Types= and Deliver.Buildups=, not the old names. The AI's use (SW.AITargeting=ParaDrop) planned with the superweapon keys |
 | `[SuperWeapon] SonarPulse.Range` (integer cells) → `SW.Range` (float radius, or two integers for a rectangle); defaults for Type=SonarPulse | rename | planned |
-| `[SuperWeapon] GenericWarhead.Warhead` → `SW.Warhead`; `GenericWarhead.Damage` → `SW.Damage` (integer) | rename | planned |
-| `[SuperWeapon] Nuke.Sound` → `SW.ActivationSound` (sound) | rename | planned |
+| `[SuperWeapon] GenericWarhead.Warhead` → `SW.Warhead`; `GenericWarhead.Damage` → `SW.Damage` (integer) | rename | built 12-13 (gamma1supertypes.cpp): series 2 reads SW.Warhead= and SW.Damage=. The AI's use (SW.AITargeting=Offensive) planned with the superweapon keys |
+| `[SuperWeapon] Nuke.Sound` → `SW.ActivationSound` (sound) | rename | built 12-13 for the nuke (gamma1weapons.cpp): series 2 reads SW.ActivationSound=, Nuke.Sound= no more. The Lightning Storm's and the Psychic Dominator's activation sounds planned with the superweapon keys |
 | `[VehicleType] WaterVoxel` (a voxel name suffix: XXXXwo.vxl) → `WaterImage` (a VehicleType) | rename | planned |
-| `[Unit] Survivor.PilotCount` → `Survivor.Pilots` (integer; default 1 with `Crewed=yes`, else 0) | rename | planned |
-| `[Boon] Secret.RequiredHouses` / `Secret.ForbiddenHouses` → `SecretLab.RequiredHouses` / `SecretLab.ForbiddenHouses` (list of countries) | rename | planned |
+| `[Unit] Survivor.PilotCount` → `Survivor.Pilots` (integer; default 1 with `Crewed=yes`, else 0) | rename | built 12-13 (gamma1survivors.cpp): series 2 reads Survivor.Pilots= (default 1 with Crewed=yes, else 0, as before) |
+| `[Boon] Secret.RequiredHouses` / `Secret.ForbiddenHouses` → `SecretLab.RequiredHouses` / `SecretLab.ForbiddenHouses` (list of countries) | rename | built 12-13 (gamma1spy.cpp): series 2 reads SecretLab.RequiredHouses= and SecretLab.ForbiddenHouses= |
 | `LoadScreenText.Color` moves from `[Side]` (R,G,B) to `[Country]` (colour scheme name, e.g. `AlliedLoad`) | rename | planned |
-| `[Country] File.LoadScreen` drops the `%s` screen-width substitution | rename | planned |
-| `[Weapon] IvanBomb.Image` given without `.shp` | rename | planned |
-| `[GlobalControls] AllowParallelAIQueues` default flips to yes | rename | planned |
-| `[Warhead] IronCurtain.Duration` becomes absolute; new `[Warhead] IronCurtain.Cap` (integer, default -1) and `[TechnoType] IronCurtain.Modifier` (float, default 100%) | rename | planned |
+| `[Country] File.LoadScreen` drops the `%s` screen-width substitution | rename | built 12-13 (gamma1ui.cpp, Load_Screen): series 2 takes the name as it is, no %s put in |
+| `[Weapon] IvanBomb.Image` given without `.shp` | rename | built 12-13 (gamma1bombs.cpp): series 2 adds .shp to the name; an image that does not load falls back to bombcurs.shp, as before |
+| `[GlobalControls] AllowParallelAIQueues` default flips to yes | rename | built 12-13 (gamma1type2d.cpp): not given, series 2 allows the AI's factory cloning (gamemd's), series 1 does not |
+| `[Warhead] IronCurtain.Duration` becomes absolute; new `[Warhead] IronCurtain.Cap` (integer, default -1) and `[TechnoType] IronCurtain.Modifier` (float, default 100%) | rename | built 12-13 (gamma1type3.cpp Curtain_After_Damage, Curtain_Capped; BulletClass::Detonate after the damage): IronCurtain.Cap= -1 sets the absolute duration, 0 stacks without limit, above 0 stacks up to it without shortening; a negative duration shortens and with a cap of 0 or more leaves at most the cap; IronCurtain.Modifier= multiplies a positive duration (0% immune); AffectsAllies=, AffectsEnemies= and a 0% Verses are asked; soldiers and Organic= units die as the Iron Curtain kills them |
 | `[Side] AI.BaseDefenseCounts`: one count per AI difficulty ("hard, medium, easy"), not one per AI.BaseDefenses entry | rename | planned |
-| Advanced Rubble: `Rubble.Destroyed` no longer forces `ClickRepairable=no`; created at full Strength; `Rubble.Intact` created at 1% | rename | planned |
-| `[Warhead] Deployed.Damage` → `Damage.Deployed` (0.2p2; float multiplier, default 100%) | rename | planned |
+| Advanced Rubble: `Rubble.Destroyed` no longer forces `ClickRepairable=no`; created at full Strength; `Rubble.Intact` created at 1% | rename | built 12-13 (gamma1trench.cpp Leave_Rubble, Rebuild_Rubble, Rubble_Repairable; InfantryClass's mouse and its repair): the rubble at full Strength with ClickRepairable kept, an engineer always gets the repair cursor over it and rebuilds it, the Intact building at 1%; a Destroyed or Intact type of another foundation (a custom one never matches a built-in one) ends the game (Fatal). Modelled: the foundations are compared as the replacement is made |
+| `[Warhead] Deployed.Damage` → `Damage.Deployed` (0.2p2; float multiplier, default 100%) | rename | built 12-13 (gamma1warheads.cpp): series 2 reads Damage.Deployed= |
 | `[SuperWeapon] PreClick`, `PostClick`, `PreDependent` ignored; new `SW.PostDependent` (SuperWeapon) | removal | planned |
 | ares.ini `[Graphics.Advanced] Surface.$surface.Memory` and `Surface.$surface.Force3D` obsolete (TSV: `Surface.*.Memory`, `Surface.*.Force3D`) | removal | planned |
 | `[TechnoType] AlternateTheaterArt` (boolean, default no) | art | planned |

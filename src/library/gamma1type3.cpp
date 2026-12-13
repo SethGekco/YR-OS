@@ -11,6 +11,8 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "platform/stricmp.h"
@@ -411,7 +413,8 @@ void Apply_EMP(WarheadTypeClass const * warhead, CoordStruct const & coords, Tec
 void Apply_Iron_Curtain(WarheadTypeClass const * warhead, CoordStruct const & coords, TechnoClass * firer)
 {
 	int const duration = Iron_Curtain_Duration(warhead);
-	if (duration == 0) {
+	// Gamma 2 (0.2): after the damage, by its own rules.
+	if (duration == 0 || Gamma_Series() >= 2) {
 		return;
 	}
 	HouseClass * const house = firer != nullptr ? firer->Owner : nullptr;
@@ -425,6 +428,79 @@ void Apply_Iron_Curtain(WarheadTypeClass const * warhead, CoordStruct const & co
 		if (Within(techno, centre, spread)) {
 			Curtain(techno, duration, house);
 		}
+	}
+}
+
+void Curtain_Capped(TechnoClass * techno, int duration, int cap, HouseClass * house)
+{
+	if (techno == nullptr || duration == 0) {
+		return;
+	}
+	bool const curtained = techno->IsIronCurtained();
+	int const left = curtained ? techno->IronCurtainTimer.GetTimeLeft() : 0;
+	int next;
+	if (duration > 0) {
+		if (cap < 0) {
+			next = duration;
+		} else if (cap == 0) {
+			next = left + duration;
+		} else {
+			next = left + duration < cap ? left + duration : cap;
+			if (next < left) {
+				next = left;
+			}
+		}
+	} else {
+		next = left + duration > 0 ? left + duration : 0;
+		if (cap >= 0 && next > cap) {
+			next = cap;
+		}
+	}
+	if (curtained) {
+		techno->IronCurtainTimer.TimeLeft += next - left;
+	} else if (next > 0) {
+		techno->IronCurtain(next, house, false);
+	}
+}
+
+void Curtain_After_Damage(WarheadTypeClass const * warhead, CoordStruct const & coords, TechnoClass * firer)
+{
+	int const duration = Iron_Curtain_Duration(warhead);
+	if (duration == 0 || Gamma_Series() < 2) {
+		return;
+	}
+	int const cap = Gamma2::Curtain_Cap(warhead);
+	HouseClass * const house = firer != nullptr ? firer->Owner : nullptr;
+	CellStruct const centre{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
+	int const spread = FPU::Ftol(warhead->CellSpread);
+	for (int i = 0; i < TechnoClass::Array.Count; ++i) {
+		TechnoClass * const techno = TechnoClass::Array.Items[i];
+		if (techno == nullptr || !techno->IsAlive || techno->InLimbo || techno->Health <= 0) {
+			continue;
+		}
+		if (!Within(techno, centre, spread)) {
+			continue;
+		}
+		if (house != nullptr && techno->Owner != nullptr) {
+			if (!warhead->AffectsAllies && house->IsAlliedWith(techno->Owner)) {
+				continue;
+			}
+			if (Spares_Enemy(warhead, house, techno->Owner)) {
+				continue;
+			}
+		}
+		TechnoTypeClass const * const type = techno->GetTechnoType();
+		if (type == nullptr || Verse(warhead, type->Armor) == 0.0) {
+			continue;
+		}
+		int given = duration;
+		if (duration > 0) {
+			given = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(duration), Gamma2::Curtain_Modifier(type)));
+			if (given <= 0) {
+				continue;
+			}
+		}
+		Curtain_Capped(techno, given, cap, house);
 	}
 }
 

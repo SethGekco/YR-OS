@@ -14,6 +14,7 @@
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/library.h"
 #include "messagelist/messagelistclass.h"
 #include "mission/missioncontrolclass.h"
 #include "mix/mixfileclass.h"
@@ -45,7 +46,7 @@ namespace Gamma1 {
 namespace {
 
 std::vector<std::string> EarlyArchives; // kept for the run
-bool AllowParallelAIQueues = false;
+int AllowParallelAIQueues = -1; // not given: no (Gamma 1), yes (Gamma 2)
 
 } // namespace
 
@@ -133,12 +134,16 @@ void Read_General(CCINIClass * ini)
 	if (ini == nullptr || ini != CCINIClass::INI_Rules) {
 		return;
 	}
-	AllowParallelAIQueues = ini->ReadBool("GlobalControls", "AllowParallelAIQueues", AllowParallelAIQueues);
+	if (ini->Exists("GlobalControls", "AllowParallelAIQueues")) {
+		AllowParallelAIQueues = ini->ReadBool("GlobalControls", "AllowParallelAIQueues", AllowParallelAIQueues == 1) ? 1 : 0;
+	}
 }
 
 bool Parallel_Blocked(BuildingClass const * factory)
 {
-	if (!In_Series() || AllowParallelAIQueues || factory == nullptr || factory->Owner == nullptr) {
+	// Gamma 2 (0.2): yes by default.
+	bool const allowed = AllowParallelAIQueues == -1 ? Gamma_Series() >= 2 : AllowParallelAIQueues == 1;
+	if (!In_Series() || allowed || factory == nullptr || factory->Owner == nullptr) {
 		return false;
 	}
 	HouseClass const * const house = factory->Owner;
@@ -345,7 +350,7 @@ bool Centred_Drop(FootClass const * passenger)
 
 void Reset_Type2d()
 {
-	AllowParallelAIQueues = false;
+	AllowParallelAIQueues = -1;
 	AlphaFrames.clear();
 }
 

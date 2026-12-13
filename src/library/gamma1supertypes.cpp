@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
+#include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -251,11 +252,14 @@ void Read_Super_Weapon_Kinds(SuperWeaponTypeClass * type, INIClass * ini)
 	}
 	keys.SonarRange = ini->ReadInteger(section, "SonarPulse.Range", keys.SonarRange);
 	keys.SonarDelay = ini->ReadInteger(section, "SonarPulse.Delay", keys.SonarDelay);
-	if (ini->ReadString(section, "GenericWarhead.Warhead", "", value, sizeof value) != 0) {
+	// Gamma 2 (0.2): named SW.Warhead, SW.Damage, Deliver.Types and
+	// Deliver.Buildups.
+	bool const renamed = Gamma_Series() >= 2;
+	if (ini->ReadString(section, renamed ? "SW.Warhead" : "GenericWarhead.Warhead", "", value, sizeof value) != 0) {
 		keys.Warhead = WarheadTypeClass::FindOrAllocate(Trim(value));
 	}
-	keys.Damage = ini->ReadInteger(section, "GenericWarhead.Damage", keys.Damage);
-	if (ini->ReadString(section, "SW.Deliver", "", value, sizeof value) != 0) {
+	keys.Damage = ini->ReadInteger(section, renamed ? "SW.Damage" : "GenericWarhead.Damage", keys.Damage);
+	if (ini->ReadString(section, renamed ? "Deliver.Types" : "SW.Deliver", "", value, sizeof value) != 0) {
 		keys.Deliver.clear();
 		for (char * piece = std::strtok(value, ","); piece != nullptr; piece = std::strtok(nullptr, ",")) {
 			ObjectTypeClass * const found = ObjectTypeClass::Find(Trim(piece));
@@ -264,7 +268,7 @@ void Read_Super_Weapon_Kinds(SuperWeaponTypeClass * type, INIClass * ini)
 			}
 		}
 	}
-	keys.DeliverBuildups = ini->ReadBool(section, "SW.DeliverBuildups", keys.DeliverBuildups);
+	keys.DeliverBuildups = ini->ReadBool(section, renamed ? "Deliver.Buildups" : "SW.DeliverBuildups", keys.DeliverBuildups);
 }
 
 int Spy_Plane_Type(SuperWeaponTypeClass const * type)

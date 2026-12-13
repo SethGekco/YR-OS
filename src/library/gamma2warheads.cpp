@@ -27,6 +27,7 @@ namespace {
 struct WarheadKeys
 {
 	bool Malicious = true;
+	int CurtainCap = -1;
 	bool PreImpactGiven = false;
 	AnimTypeClass * PreImpact = nullptr;
 };
@@ -62,6 +63,7 @@ void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
 	char const * const section = warhead->ID;
 	WarheadKeys & keys = Warheads[Upper(section)];
 	keys.Malicious = ini->ReadBool(section, "Malicious", keys.Malicious);
+	keys.CurtainCap = ini->ReadInteger(section, "IronCurtain.Cap", keys.CurtainCap);
 	if (ini->Exists(section, "PreImpactAnim")) {
 		char value[0x40];
 		ini->ReadString(section, "PreImpactAnim", "", value, sizeof(value));
@@ -99,6 +101,12 @@ bool Pre_Impact_Anim(WarheadTypeClass const * warhead, AnimTypeClass ** anim)
 		*anim = keys->PreImpact;
 	}
 	return true;
+}
+
+int Curtain_Cap(WarheadTypeClass const * warhead)
+{
+	WarheadKeys const * const keys = Keys_Of(warhead);
+	return keys != nullptr ? keys->CurtainCap : -1;
 }
 
 bool Pre_Impact(BulletClass * bullet, bool * waits)

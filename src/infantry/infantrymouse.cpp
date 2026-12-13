@@ -111,7 +111,13 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 			if (type->Hospital && GetHealthPercentage() < yellow) { // +0x16C1; 0x5F5C60
 				return 3;
 			}
-			if (object->GetHealthPercentage() == yellow) {
+			bool rubble = false;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 Advanced Rubble (Ares 0.2): always the
+				// repair cursor.
+				rubble = Library::Gamma1::Rubble_Repairable(building);
+			}
+			if (object->GetHealthPercentage() == yellow && !rubble) {
 				return type->Grinding ? 11 : 32; // +0x16AD
 			}
 			return 29;

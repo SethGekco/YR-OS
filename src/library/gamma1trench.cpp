@@ -4,10 +4,12 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
+#include "game/fatal.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "ini/iniclass.h"
+#include "library/library.h"
 #include "scenario/scenarioclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -304,6 +306,49 @@ void Read_Rubble(TechnoTypeClass const * type, INIClass * ini)
 	}
 }
 
+// Gamma 2 (0.2): a replacement of another foundation ends the game.
+static void Need_Same_Foundation(BuildingTypeClass const * original, BuildingTypeClass const * replacement, char const * key)
+{
+	if (Gamma_Series() >= 2 && !Same_Foundation(original, replacement)) {
+		Fatal("%s=%s has another foundation than %s.", key, replacement->ID, original->ID);
+	}
+}
+
+bool Same_Foundation(BuildingTypeClass const * one, BuildingTypeClass const * other)
+{
+	if (one == nullptr || other == nullptr) {
+		return false;
+	}
+	int const width = Custom_Width(one);
+	int const otherWidth = Custom_Width(other);
+	if (width == 0 && otherWidth == 0) {
+		return one->Shape == other->Shape;
+	}
+	if (width != otherWidth || Custom_Height(one) != Custom_Height(other) || one->FoundationData == nullptr
+		|| other->FoundationData == nullptr) {
+		return false;
+	}
+	CellStruct const * a = one->FoundationData;
+	CellStruct const * b = other->FoundationData;
+	for (;; ++a, ++b) {
+		if (a->X != b->X || a->Y != b->Y) {
+			return false;
+		}
+		if (a->X == 0x7FFF && a->Y == 0x7FFF) {
+			return true;
+		}
+	}
+}
+
+bool Rubble_Repairable(BuildingClass const * building)
+{
+	if (Rubbles.empty() || Gamma_Series() < 2 || building == nullptr || building->Type == nullptr) {
+		return false;
+	}
+	auto const found = Rubbles.find(Upper(building->Type->ID));
+	return found != Rubbles.end() && !found->second.Intact.empty();
+}
+
 void Leave_Rubble(BuildingClass * building)
 {
 	if (Rubbles.empty() || !In_Series() || building == nullptr) {
@@ -317,17 +362,22 @@ void Leave_Rubble(BuildingClass * building)
 	if (type == nullptr) {
 		return;
 	}
-	// Forced on what rubble becomes.
+	Need_Same_Foundation(building->Type, type, "Rubble.Destroyed");
+	// Forced on what rubble becomes (Gamma 2: ClickRepairable kept).
+	bool const series2 = Gamma_Series() >= 2;
 	type->Capturable = false;
 	type->TogglePower = false;
 	type->Unsellable = true;
-	type->ClickRepairable = false;
+	if (!series2) {
+		type->ClickRepairable = false;
+	}
 	type->CanBeOccupied = false;
 	CellStruct origin;
 	building->GetMapCoords(&origin);
 	BuildingClass * const rubble = Put(type, building->Owner, origin);
-	if (rubble != nullptr) {
-		// 99%: an engineer gets the repair cursor over it.
+	if (rubble != nullptr && !series2) {
+		// 99%: an engineer gets the repair cursor over it (Gamma 2: full,
+		// Rubble_Repairable gives the cursor).
 		int const health = type->Strength * 99 / 100;
 		rubble->Health = health > 0 ? health : 1;
 	}
@@ -346,6 +396,7 @@ BuildingClass * Rebuild_Rubble(BuildingClass * building)
 	if (type == nullptr) {
 		return nullptr;
 	}
+	Need_Same_Foundation(building->Type, type, "Rubble.Intact");
 	CellStruct origin;
 	building->GetMapCoords(&origin);
 	HouseClass * const owner = building->Owner;
@@ -358,6 +409,12 @@ BuildingClass * Rebuild_Rubble(BuildingClass * building)
 			building->EnterIdleMode(false, false);
 		}
 		return nullptr;
+	}
+	if (Gamma_Series() >= 2) {
+		// Gamma 2 (0.2): with 1% of its Strength.
+		int const health = type->Strength / 100;
+		intact->Health = health > 0 ? health : 1;
+		intact->EstimatedHealth = intact->Health;
 	}
 	building->UnInit();
 	return intact;

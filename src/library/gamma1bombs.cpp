@@ -115,6 +115,10 @@ void Read_Bomb_Keys(WeaponTypeClass const * weapon, INIClass * ini)
 	keys.TickingSound = Sound(ini, section, "IvanBomb.TickingSound", keys.TickingSound);
 	if (ini->ReadString(section, "IvanBomb.Image", "", value, sizeof(value)) != 0) {
 		keys.Image = Upper(value);
+		// Gamma 2 (0.2): given without the extension, .shp added.
+		if (Gamma_Series() >= 2) {
+			keys.Image += ".SHP";
+		}
 	}
 	keys.FlickerRate = ini->ReadInteger(section, "IvanBomb.FlickerRate", keys.FlickerRate);
 }

@@ -72,7 +72,9 @@ void Read_Super_Weapon_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
 	SuperKeys & keys = Supers[Upper(type->ID)];
 	keys.SpyPlanes = ini->ReadInteger(type->ID, "SpyPlane.Count", keys.SpyPlanes);
 	char value[0x40];
-	if (ini->ReadString(type->ID, "Nuke.Sound", "", value, sizeof(value)) != 0) {
+	// Gamma 2 (0.2): named SW.ActivationSound.
+	char const * const sound = Gamma_Series() >= 2 ? "SW.ActivationSound" : "Nuke.Sound";
+	if (ini->ReadString(type->ID, sound, "", value, sizeof(value)) != 0) {
 		keys.NukeSound = VocClass::FindIndex(value);
 	}
 }

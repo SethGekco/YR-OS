@@ -9,6 +9,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "super/superclass.h"
@@ -169,10 +170,12 @@ void Read_Spy_And_Lab(TechnoTypeClass const * type, INIClass * ini)
 		}
 	}
 	std::vector<std::string> list;
-	if (Read_List(ini, section, "Secret.RequiredHouses", list)) {
+	// Gamma 2 (0.2): named SecretLab.RequiredHouses and .ForbiddenHouses.
+	bool const renamed = Gamma_Series() >= 2;
+	if (Read_List(ini, section, renamed ? "SecretLab.RequiredHouses" : "Secret.RequiredHouses", list)) {
 		Boons[type].Required = list;
 	}
-	if (Read_List(ini, section, "Secret.ForbiddenHouses", list)) {
+	if (Read_List(ini, section, renamed ? "SecretLab.ForbiddenHouses" : "Secret.ForbiddenHouses", list)) {
 		Boons[type].Forbidden = list;
 	}
 	if (type->WhatAmI() != AbstractType::BuildingType) {

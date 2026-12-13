@@ -23,6 +23,7 @@ namespace {
 std::unordered_map<std::string, int> Thickness;    // LaserThickness= by the weapon's ID, upper case
 std::unordered_map<std::string, bool> ChronoAllow; // Chronoshift.Allow= by the type's ID, upper case
 std::unordered_map<std::string, int> RepairVoice;  // VoiceIFVRepair= by the type's ID, upper case
+std::unordered_map<std::string, double> CurtainModifier; // IronCurtain.Modifier= by the type's ID, upper case
 
 std::string Upper(char const * text)
 {
@@ -66,6 +67,11 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 		ChronoAllow[Upper(type->ID)] = ini->ReadBool(type->ID, "Chronoshift.Allow", before);
 	}
 	Read_Jammer(type, ini);
+	if (ini->Exists(type->ID, "IronCurtain.Modifier")) {
+		auto const found = CurtainModifier.find(Upper(type->ID));
+		double const before = found != CurtainModifier.end() ? found->second : 1.0;
+		CurtainModifier[Upper(type->ID)] = ini->ReadDouble(type->ID, "IronCurtain.Modifier", before);
+	}
 	// As the rules read their voices: a name no sound has keeps the value.
 	char name[0x80];
 	if (ini->ReadString(type->ID, "VoiceIFVRepair", "", name, sizeof(name)) != 0) {
@@ -104,11 +110,21 @@ bool Repair_Voice(TechnoClass const * techno, WeaponTypeClass const * weapon, in
 	return true;
 }
 
+double Curtain_Modifier(TechnoTypeClass const * type)
+{
+	if (!In_Series() || type == nullptr || CurtainModifier.empty()) {
+		return 1.0;
+	}
+	auto const found = CurtainModifier.find(Upper(type->ID));
+	return found != CurtainModifier.end() ? found->second : 1.0;
+}
+
 void Reset_Types()
 {
 	Thickness.clear();
 	ChronoAllow.clear();
 	RepairVoice.clear();
+	CurtainModifier.clear();
 	Reset_Jammers();
 }
 

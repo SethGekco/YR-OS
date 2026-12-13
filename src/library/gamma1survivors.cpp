@@ -6,6 +6,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
+#include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -158,7 +159,8 @@ void Read_Survivor_Keys(TechnoTypeClass const * type, INIClass * ini)
 			keys.Sides[static_cast<std::size_t>(side)] = index != -1 ? InfantryTypeClass::Array.Items[index] : nullptr;
 		}
 	}
-	keys.PilotCount = ini->ReadInteger(section, "Survivor.PilotCount", keys.PilotCount);
+	// Gamma 2 (0.2): named Survivor.Pilots.
+	keys.PilotCount = ini->ReadInteger(section, Gamma_Series() >= 2 ? "Survivor.Pilots" : "Survivor.PilotCount", keys.PilotCount);
 	static char const * const ranks[3] = {"Rookie", "Veteran", "Elite"};
 	for (int rank = 0; rank < 3; ++rank) {
 		std::snprintf(key, sizeof key, "Survivor.%sPilotChance", ranks[rank]);

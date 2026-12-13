@@ -291,7 +291,8 @@ bool Whole_Base_Lists();
 void Low_Power_Past_Three(HouseClass * house);
 
 // "Multiple AI Factories Clone Units" (Type 2): [GlobalControls]
-// AllowParallelAIQueues= (the rules INI only, default no; Read_General).
+// AllowParallelAIQueues= (the rules INI only, default no, in Gamma 2
+// yes; Read_General).
 // Parallel_Blocked: in the series without it, whether the computer's
 // factory `factory` waits (BuildingClass's factory update) because another
 // building of its owner with the same Factory= and Naval= is producing.
@@ -585,9 +586,21 @@ bool Raided(BuildingClass const * building);
 // InfantryClass's update: the Rubble.Intact type takes the rubble's place
 // (the rubble stands again when it does not fit) and the engineer walks
 // away instead of going in.
+// Gamma 2 (0.2): the rubble is made at its full Strength, ClickRepairable
+// no more forced off; Rubble_Repairable is true for a building whose
+// type has Rubble.Intact=, which an engineer always may repair (the
+// repair cursor in InfantryClass's mouse, the full-health check before
+// the repair); the Intact building comes with 1% of its Strength (at
+// least 1). Destroyed and Intact types must have the original's
+// foundation (the built-in shape, or a custom one of the same size and
+// cells; a custom one never matches a built-in one): on a mismatch Fatal
+// ends the game, where Gamma 1 put the replacement only when it fit.
+// Modelled: the foundations are compared as the replacement is made.
 void Read_Rubble(TechnoTypeClass const * type, INIClass * ini);
 void Leave_Rubble(BuildingClass * building);
 BuildingClass * Rebuild_Rubble(BuildingClass * building);
+bool Rubble_Repairable(BuildingClass const * building);
+bool Same_Foundation(BuildingTypeClass const * one, BuildingTypeClass const * other);
 
 // Trench traversal (gamma1trench.cpp): [BuildingType] IsTrench= (a name,
 // read with Read_Techno_Type). Trench_Neighbour: an occupied building and
@@ -982,6 +995,22 @@ void Read_Warhead_Keys(WarheadTypeClass const * warhead, INIClass * ini);
 int Iron_Curtain_Duration(WarheadTypeClass const * warhead);
 void Curtain(TechnoClass * techno, int duration, HouseClass * house);
 void Apply_Iron_Curtain(WarheadTypeClass const * warhead, CoordStruct const & coords, TechnoClass * firer);
+// Gamma 2 (0.2) changes the warhead's curtain: Apply_Iron_Curtain does
+// nothing in series 2; Curtain_After_Damage (BulletClass::Detonate, after
+// the damage: "conventional damage is dealt first") gives it to those
+// within the CellSpread whom the warhead may touch: AffectsAllies= and
+// AffectsEnemies= are asked against the firer's house, and a Verses of 0%
+// against the armor gives none. A positive duration is first multiplied
+// by the target's IronCurtain.Modifier= (0% immune; Gamma2::
+// Curtain_Modifier). Curtain_Capped sets the frames left by the
+// warhead's IronCurtain.Cap= (Gamma2::Curtain_Cap): -1 (the default) the
+// duration itself, absolute; 0 added without limit (Gamma 1's); above 0
+// added up to the cap, a longer curtain never shortened by a positive
+// duration. A negative duration shortens (at most to its end) and, with a
+// cap of 0 or more, leaves at most the cap. Soldiers and Organic= units
+// die as the Iron Curtain kills them (TechnoClass::IronCurtain).
+void Curtain_Capped(TechnoClass * techno, int duration, int cap, HouseClass * house);
+void Curtain_After_Damage(WarheadTypeClass const * warhead, CoordStruct const & coords, TechnoClass * firer);
 void Make_Ripple(WarheadTypeClass const * warhead, CoordStruct const & coords);
 bool Ripple_Done(IonBlastClass const * blast);
 void Forget_Ripple(IonBlastClass const * blast);

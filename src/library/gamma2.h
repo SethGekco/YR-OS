@@ -165,6 +165,12 @@ bool Miner_Alert_Quiet();
 // NUKE keeps its flash and radar event; with an animation `waits` is
 // set. Without the key gamemd's NUKE logic runs.
 bool Pre_Impact_Anim(WarheadTypeClass const * warhead, AnimTypeClass ** anim);
+
+// IronCurtain.Cap= of a warhead (integer, -1 without the key or out of
+// the series) and IronCurtain.Modifier= of a techno type (a multiplier,
+// 100%; read by Read_Techno_Type): see Gamma1::Curtain_After_Damage.
+int Curtain_Cap(WarheadTypeClass const * warhead);
+double Curtain_Modifier(TechnoTypeClass const * type);
 bool Pre_Impact(BulletClass * bullet, bool * waits);
 
 // The warhead keys forgotten (Reset).
@@ -212,6 +218,16 @@ int Jam_Radius(TechnoTypeClass const * type);
 bool Jam_Changed(HouseClass * house);
 bool Jammed(BuildingClass const * building);
 void Reset_Jammers();
+
+// Keys 0.2 renamed (MIG and the pages), read under the new names in
+// series 2 by Gamma 1's readers (the old names no more): Deployed.Damage=
+// as Damage.Deployed= (0.2p2), Survivor.PilotCount= as Survivor.Pilots=,
+// Secret.RequiredHouses= and .ForbiddenHouses= as SecretLab.*=,
+// Nuke.Sound= as SW.ActivationSound=, GenericWarhead.Warhead= and
+// .Damage= as SW.Warhead= and SW.Damage=, SW.Deliver= and
+// SW.DeliverBuildups= as Deliver.Types= and Deliver.Buildups=. Changed:
+// IvanBomb.Image= is given without .shp (added), File.LoadScreen= is a
+// plain name (no %s), AllowParallelAIQueues= defaults to yes.
 
 // Gamma 2's state back to none (Library::Clear).
 void Reset();

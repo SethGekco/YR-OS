@@ -74,7 +74,8 @@ void Read_Warhead_Keys(WarheadTypeClass const * warhead, INIClass * ini)
 		keys.WarpAway = AnimTypeClass::FindOrAllocate(value);
 	}
 	keys.Ripple = ini->ReadInteger(section, "Ripple.Radius", keys.Ripple);
-	keys.Deployed = ini->ReadDouble(section, "Deployed.Damage", keys.Deployed);
+	// Gamma 2 (0.2p2): spelled Damage.Deployed.
+	keys.Deployed = ini->ReadDouble(section, Gamma_Series() >= 2 ? "Damage.Deployed" : "Deployed.Damage", keys.Deployed);
 	keys.AffectsEnemies = ini->ReadBool(section, "AffectsEnemies", keys.AffectsEnemies);
 }
 

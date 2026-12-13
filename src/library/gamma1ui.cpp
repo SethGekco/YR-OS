@@ -223,7 +223,18 @@ BSurface * Country_Flag(int country)
 bool Load_Screen(int country, char const * width, char * name, unsigned size)
 {
 	CountryFace const * const keys = Country_Of(country);
-	return keys != nullptr && !keys->LoadScreen.empty() && Substituted(keys->LoadScreen, "%s", width, name, size);
+	if (keys == nullptr || keys->LoadScreen.empty()) {
+		return false;
+	}
+	// Gamma 2 (0.2): a plain file name, nothing put in.
+	if (Gamma_Series() >= 2) {
+		if (keys->LoadScreen.size() + 1 > size) {
+			return false;
+		}
+		std::strcpy(name, keys->LoadScreen.c_str());
+		return true;
+	}
+	return Substituted(keys->LoadScreen, "%s", width, name, size);
 }
 
 char const * Load_Screen_Palette(int country)

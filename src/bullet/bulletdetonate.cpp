@@ -359,6 +359,12 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		}
 	}
 
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 IronCurtain.* (Ares 0.2): the curtain after the
+		// damage.
+		Library::Gamma1::Curtain_After_Damage(WH, coords, Owner);
+	}
+
 	// The explosion.
 	CoordStruct where = coords;
 	if (Type->Inviso) { // +0x29E

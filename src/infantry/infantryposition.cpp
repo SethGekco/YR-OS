@@ -262,7 +262,13 @@ void InfantryClass::UpdatePosition(int how)
 						building->GotHijacked();
 					}
 				} else {
-					if (building->Health == building->GetTechnoType()->Strength) {
+					bool rubble = false;
+					if constexpr (Library::Points) {
+						// LIBRARY Gamma2 Advanced Rubble (Ares 0.2): rubble
+						// at full health is rebuilt all the same.
+						rubble = Library::Gamma1::Rubble_Repairable(building);
+					}
+					if (building->Health == building->GetTechnoType()->Strength && !rubble) {
 						leave(building);
 						return;
 					}
