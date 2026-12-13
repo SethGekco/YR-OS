@@ -109,6 +109,7 @@ void Read_General(CCINIClass * ini)
 {
 	Read_Maximums(ini);
 	Read_Armor_Types(ini);
+	Read_Hunter_Seeker_Buildings(ini);
 	char value[0x200];
 	for (int side = 0; side < SideClass::Array.Count; ++side) {
 		char const * const section = SideClass::Array.Items[side]->ID;
@@ -201,6 +202,7 @@ void Reset()
 	Reset_UI();
 	Reset_Armors();
 	Reset_Prerequisites();
+	Reset_Supers();
 }
 
 } // namespace Alpha8

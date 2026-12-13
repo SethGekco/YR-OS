@@ -436,11 +436,19 @@ bool SuperWeaponTypeClass::LoadFromINI(INIClass * ini)
 
 #include "building/buildingclass.h"
 #include "house/houseclass.h"
+#include "library/alpha8.h"
 
 // gamemd 0x6CEF80 SuperWeaponTypeClass::MouseOverObject(CellStruct const&, ObjectClass*) const
 int SuperWeaponTypeClass::MouseOverObject(CellStruct const & cell, ObjectClass * object) const
 {
 	(void)cell;
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 NoAction= (1.10): an EMPulse clone's cursor
+		// where no pulse cannon of the player reaches.
+		if (Library::Alpha8::Is_EMPulse_Clone(this)) {
+			return Library::Alpha8::EMPulse_Action(this, cell, Action);
+		}
+	}
 	if (Type == 10) { // +0xB4
 		if (object == nullptr || object->WhatAmI() != AbstractType::Building) { // slot 11
 			return 0x46;

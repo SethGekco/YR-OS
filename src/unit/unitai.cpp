@@ -9,6 +9,8 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/alpha8.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
@@ -24,6 +26,13 @@
 // gamemd 0x7360C0 UnitClass::Update()
 void UnitClass::Update()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 the Hunter Seeker (1.10): at its target it fires
+		// its Suicide Primary; without one it destroys itself.
+		if (Library::Alpha8::Hunter_Seeker_Update(this)) {
+			return;
+		}
+	}
 	if (IsDeactivated()) { // 0x70FBD0
 		// Sparks when (X / 10 + the frame + (Y / 10) * 65536 + the id) is a
 		// multiple of 30 (each division toward zero; the sum wraps).

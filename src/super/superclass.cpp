@@ -5,6 +5,7 @@
 #include "library/alpha3.h"
 #include "library/alpha4.h"
 #include "library/alpha7.h"
+#include "library/alpha8.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
@@ -1617,6 +1618,57 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 			CoordStruct where{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
 			where.Z = map.GetZPos(where);
 			new IonBlastClass(where);
+			if (isPlayer) {
+				Unready(Library::Alpha2::Eva_Ready(Type, ""));
+			}
+			return;
+		}
+		// LIBRARY Alpha8 Type=EMPulse (1.10): as Type=Fire, by a pulse
+		// cannon whose Primary reaches the cell (none: nothing, still
+		// ready).
+		if (Library::Alpha8::Is_EMPulse_Clone(Type)) {
+			if (!IsReady) {
+				return;
+			}
+			BuildingClass * const cannon = Library::Alpha8::EMPulse_Cannon(Owner, Type, cell);
+			if (cannon == nullptr) {
+				return;
+			}
+			Owner->EMPTarget = cell;
+			cannon->QueueMission(Mission::Missile, false);
+			cannon->NextMission();
+			if (isPlayer) {
+				Unready(Library::Alpha2::Eva_Ready(Type, ""));
+			}
+			return;
+		}
+		// LIBRARY Alpha8 Type=Upgrade (1.10): the objects about the cell
+		// upgraded, then its Animation= as Type=Animation's.
+		if (Library::Alpha8::Is_Upgrade_Clone(Type)) {
+			if (!IsReady) {
+				return;
+			}
+			Library::Alpha8::Upgrade(Type, cell);
+			if (AnimTypeClass * const anim = Library::Alpha8::Upgrade_Animation(Type)) {
+				CoordStruct where{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+				where.Z = map.GetZPos(where);
+				if (OnBridge(map.GetCellAt(cell))) {
+					where.Z += Unsorted::BridgeHeight;
+				}
+				new AnimClass(anim, where, 0, 1, 0x600, 0, false);
+			}
+			if (isPlayer) {
+				Unready(Library::Alpha2::Eva_Ready(Type, ""));
+			}
+			return;
+		}
+		// LIBRARY Alpha8 Type=HunterSeeker (1.10): the side's hunter put
+		// out by an HSBuildings= building, hunting.
+		if (Library::Alpha8::Is_Hunter_Seeker_Clone(Type)) {
+			if (!IsReady) {
+				return;
+			}
+			Library::Alpha8::Release_Hunter_Seeker(Owner);
 			if (isPlayer) {
 				Unready(Library::Alpha2::Eva_Ready(Type, ""));
 			}

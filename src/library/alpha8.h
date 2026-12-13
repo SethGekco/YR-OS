@@ -7,15 +7,20 @@
 // docs/LIBRARIES.md lists what each reproduces and how. Not game
 // functions.
 
+#include "core/basicstructures.h"
 #include "runtime/vectorclass.h"
 
+class AnimTypeClass;
 class BSurface;
+class BuildingClass;
 class BuildingTypeClass;
 class CCINIClass;
 class ConvertClass;
 class HouseClass;
 class INIClass;
+class SuperWeaponTypeClass;
 class TechnoTypeClass;
+class UnitClass;
 struct SHPStruct;
 class WarheadTypeClass;
 
@@ -149,11 +154,81 @@ bool Steal_Tech(BuildingTypeClass const * type, HouseClass const * spy);
 bool Has_Stolen_Tech(HouseClass const * house, int building);
 void Forget_House(HouseClass const * house);
 
+// Superweapons (alpha8super.cpp), by a superweapon type's Type=:
+// - EMPulse (Using_the_new_EMPulse_SW.htm): as Alpha 3's Type=Fire (the
+//   house's building with EMPulseCannon=yes and the superweapon as its
+//   SuperWeapon= or SuperWeapon2= fires its Primary at the cell, as
+//   gamemd's pulse cannon does), "differences from Fire SW, that EMPulse
+//   SW support range limit": only such a building whose Primary reaches
+//   the cell (as the building measures its reach) fires, the first of
+//   the house's; with none in reach nothing fires and the superweapon
+//   stays ready. NoAction= (an action name, as Action=): the cursor over
+//   a cell no such building of the player reaches (its click fires
+//   nothing, unless another superweapon has that action).
+// - Upgrade (Using_the_new_Upgrade_SW.htm): every object on the map
+//   (any house's, as the crates' upgrades) within UpgradeRadius= cells
+//   (an integer) of the cell's centre gets each of UpgradeType= (ARMOR,
+//   SPEED, CLOAK, FIREPOWER, VETERAN, HEAL, a list) by UpgradeValue=
+//   (1.0 by default): ARMOR and FIREPOWER multiply its armor and
+//   firepower multipliers, SPEED a moving object's speed multiplier
+//   (not an aircraft's, as the speed crate), each again at each use;
+//   CLOAK lets it cloak with a value of exactly 1.0 and takes the
+//   ability away otherwise ("otherwise object lost cloak device");
+//   VETERAN raises a trainable object one rank per whole step of the
+//   value, as the veteran crate; HEAL adds the health it lacks times the
+//   value (the help writes "(current object health - object type
+//   health) * UpgradeValue", which is never positive; "Add health
+//   points" read), at most to full. UpgradeDuration= is not read ("isn't
+//   supported in RP 1.10"). Then, as the help says, Animation= plays at
+//   the cell as Alpha 3's Type=Animation plays it.
+// - HunterSeeker (Using_the_HunterSeeker_SW.htm): the house's side's
+//   Hunter= vehicle is put out on the nearest free cell by one of the
+//   house's buildings of [General] HSBuildings= (by the scenario's
+//   generator, "you can't determine where"; none: nothing) and attacks
+//   the target gamemd's fly locomotor picks for a hunter seeker
+//   (Acquire_Hunter_Seeker_Target, which nothing in gamemd calls: an
+//   object of a house not allied, at random). A vehicle with
+//   HunterSeeker=yes (gamemd's: it never fires on its own) fires its
+//   Primary when it is Suicide= and reaches its target (so it dies there,
+//   its DeathWeapon= and the like as any death), and destroys itself
+//   with no target ("if target will be destroyed, hunter will
+//   self-destroy"), in every series-8 game.
+void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini);
+void Read_Hunter_Seeker_Buildings(INIClass * ini);
+bool Is_EMPulse_Clone(SuperWeaponTypeClass const * type);
+bool Is_Upgrade_Clone(SuperWeaponTypeClass const * type);
+bool Is_Hunter_Seeker_Clone(SuperWeaponTypeClass const * type);
+// The building of `house` that fires an EMPulse clone at `cell`, null
+// for none.
+BuildingClass * EMPulse_Cannon(HouseClass const * house, SuperWeaponTypeClass const * type, CellStruct const & cell);
+// SuperWeaponTypeClass::MouseOverObject's answer: `action`, or NoAction=
+// where the player's buildings do not reach.
+int EMPulse_Action(SuperWeaponTypeClass const * type, CellStruct const & cell, int action);
+// UpgradeType='s bits.
+enum : int {
+	Upgrade_Armor,
+	Upgrade_Speed,
+	Upgrade_Cloak,
+	Upgrade_Firepower,
+	Upgrade_Veteran,
+	Upgrade_Heal,
+	Upgrade_Count,
+};
+// An Upgrade clone fired at `cell`: how many objects it reached.
+int Upgrade(SuperWeaponTypeClass const * type, CellStruct const & cell);
+AnimTypeClass * Upgrade_Animation(SuperWeaponTypeClass const * type);
+// The hunter put out for `house` (null: none).
+UnitClass * Release_Hunter_Seeker(HouseClass * house);
+// UnitClass::Update's start: true when the hunter fired or destroyed
+// itself (the update ends there).
+bool Hunter_Seeker_Update(UnitClass * unit);
+
 // Forgets the keys read (Library::Clear).
 void Reset();
 void Reset_UI();
 void Reset_Armors();
 void Reset_Prerequisites();
+void Reset_Supers();
 
 } // namespace Alpha8
 } // namespace Library

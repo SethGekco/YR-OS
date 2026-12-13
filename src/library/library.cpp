@@ -265,6 +265,9 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 			Alpha5::Read_Storm_Type(type, ini);
 			Alpha6::Read_Super_Weapon_Type(type, ini);
 			Alpha7::Read_Super_Weapon_Type(type, ini);
+			if (Chosen[index] == Id::Alpha8) {
+				Alpha8::Read_Super_Weapon_Type(type, ini);
+			}
 			break;
 		case Id::Count:
 			break;
