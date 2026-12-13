@@ -3,6 +3,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/beta1.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/vectorclass.h"
@@ -155,6 +156,11 @@ BuildingTypeClass * Ai_Power_Plant(HouseClass * house, BuildingTypeClass * plant
 	BuildingTypeClass * fallback = plant;
 	if (side >= 3 && RulesClass::Instance != nullptr) {
 		fallback = RulesClass::Instance->ThirdPowerPlant;
+	}
+	if (side == 1 && Beta1::In_Series() && RulesClass::Instance != nullptr) {
+		// NPatch 1.00 (Using_the_new_AI_PS.htm): the second side's default
+		// is NodRegularPower; gamemd's NodAdvancedPower test is gone.
+		fallback = RulesClass::Instance->NodRegularPower;
 	}
 	if (side < 0 || side >= SideClass::Array.Count) {
 		return fallback;

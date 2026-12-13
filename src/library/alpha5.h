@@ -88,7 +88,7 @@ void Give_Bounty(TechnoClass * victim, TechnoClass * destroyer, int cost);
 // series 5 with a usable form. Modelled: a form with anything but one
 // %d (flags and a width allowed; %% for a percent sign), or a name longer
 // than the buffer, keeps gamemd's name (the help: "Don't play with
-// this").
+// this"). Not with Beta 1 (NPatch 1.00's help: "not work").
 void Read_General(CCINIClass * ini);
 bool Screenshot_Name(char * name, int size, int number);
 

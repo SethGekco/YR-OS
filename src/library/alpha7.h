@@ -164,7 +164,8 @@ void Load_Extra_Tables();
 // ROCKPATCH.MIX (Important_Changes.htm, "All Rock Patch data are stored
 // now in ROCKPATCH.MIX"): opened as an expansion archive is
 // (MixFileClass::Bootstrap, after the EXPANDMD archives) when it exists.
-// CE refuses to run without it; here it is not required.
+// CE refuses to run without it; here it is not required. With Beta 1,
+// NPATCH.MIX instead (Beta1::MixName).
 void Load_Rockpatch_Mix();
 
 // Forgets the keys read (Library::Clear).

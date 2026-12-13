@@ -9,6 +9,7 @@
 #include "library/alpha6.h"
 #include "library/alpha7.h"
 #include "library/alpha8.h"
+#include "library/beta1.h"
 #include "platform/stricmp.h"
 #include "unittype/unittypeclass.h"
 
@@ -35,6 +36,7 @@ char const * const Names[] = {
 	"Alpha6",
 	"Alpha7",
 	"Alpha8",
+	"Beta1",
 };
 
 // The family of a library (its Greek letter): one series each at a time.
@@ -50,6 +52,8 @@ int Family(Id id)
 	case Id::Alpha7:
 	case Id::Alpha8:
 		return 0;
+	case Id::Beta1:
+		return 1;
 	case Id::Count:
 		break;
 	}
@@ -69,6 +73,20 @@ char * Trim(char * text)
 	}
 	*end = '\0';
 	return text;
+}
+
+// The Alpha library a chosen one reads as: Beta 1 as Alpha 8 (NPatch
+// carried RockPatch 1.10 on); an Alpha series chosen with a Beta one gives
+// way to it (Count: nothing).
+Id As_Alpha(Id id)
+{
+	if (id == Id::Beta1) {
+		return Id::Alpha8;
+	}
+	if (Family(id) == 0 && Active(Id::Beta1)) {
+		return Id::Count;
+	}
+	return id;
 }
 
 } // namespace
@@ -104,7 +122,7 @@ void Select(Id id)
 
 int Alpha_Series()
 {
-	if (Active(Id::Alpha8)) {
+	if (Active(Id::Alpha8) || Active(Id::Beta1)) {
 		return 8;
 	}
 	if (Active(Id::Alpha7)) {
@@ -128,6 +146,11 @@ int Alpha_Series()
 	return Active(Id::Alpha1) ? 1 : 0;
 }
 
+int Beta_Series()
+{
+	return Active(Id::Beta1) ? 1 : 0;
+}
+
 void Clear()
 {
 	ChosenCount = 0;
@@ -139,6 +162,7 @@ void Clear()
 	Alpha6::Reset();
 	Alpha7::Reset();
 	Alpha8::Reset();
+	Beta1::Reset();
 }
 
 Id Find(char const * name)
@@ -222,7 +246,8 @@ bool Select_From_Manifest(char const * path)
 void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
-		switch (Chosen[index]) {
+		Id const id = As_Alpha(Chosen[index]);
+		switch (id) {
 		case Id::Alpha1:
 			Alpha1::Read_Super_Weapon_Type(type, ini);
 			break;
@@ -265,10 +290,11 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 			Alpha5::Read_Storm_Type(type, ini);
 			Alpha6::Read_Super_Weapon_Type(type, ini);
 			Alpha7::Read_Super_Weapon_Type(type, ini);
-			if (Chosen[index] == Id::Alpha8) {
+			if (id == Id::Alpha8) {
 				Alpha8::Read_Super_Weapon_Type(type, ini);
 			}
 			break;
+		case Id::Beta1:
 		case Id::Count:
 			break;
 		}
@@ -278,7 +304,8 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
-		switch (Chosen[index]) {
+		Id const id = As_Alpha(Chosen[index]);
+		switch (id) {
 		case Id::Alpha1:
 		case Id::Alpha2:
 		case Id::Alpha3:
@@ -297,10 +324,11 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 			Alpha4::Read_Weapon_Type(weapon, ini);
 			Alpha5::Read_Weapon_Type(weapon, ini);
 			Alpha7::Read_Weapon_Type(weapon, ini);
-			if (Chosen[index] == Id::Alpha8) {
+			if (id == Id::Alpha8) {
 				Alpha8::Read_Weapon_Type(weapon, ini);
 			}
 			break;
+		case Id::Beta1:
 		case Id::Count:
 			break;
 		}
@@ -310,7 +338,8 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
-		switch (Chosen[index]) {
+		Id const id = As_Alpha(Chosen[index]);
+		switch (id) {
 		case Id::Alpha2:
 		case Id::Alpha3:
 		case Id::Alpha4:
@@ -321,6 +350,7 @@ void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini)
 			Alpha2::Read_Infantry_Type(type, ini);
 			break;
 		case Id::Alpha1:
+		case Id::Beta1:
 		case Id::Count:
 			break;
 		}
@@ -330,7 +360,8 @@ void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini)
 void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
-		switch (Chosen[index]) {
+		Id const id = As_Alpha(Chosen[index]);
+		switch (id) {
 		case Id::Alpha2:
 		case Id::Alpha3:
 		case Id::Alpha4:
@@ -341,6 +372,7 @@ void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
 			Alpha2::Read_Unit_Type(type, ini);
 			break;
 		case Id::Alpha1:
+		case Id::Beta1:
 		case Id::Count:
 			break;
 		}
@@ -350,7 +382,8 @@ void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
 void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
-		switch (Chosen[index]) {
+		Id const id = As_Alpha(Chosen[index]);
+		switch (id) {
 		case Id::Alpha4:
 		case Id::Alpha5:
 		case Id::Alpha6:
@@ -361,6 +394,7 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		case Id::Alpha1:
 		case Id::Alpha2:
 		case Id::Alpha3:
+		case Id::Beta1:
 		case Id::Count:
 			break;
 		}
@@ -370,7 +404,8 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
-		switch (Chosen[index]) {
+		Id const id = As_Alpha(Chosen[index]);
+		switch (id) {
 		case Id::Alpha5:
 			Alpha5::Read_Warhead_Type(warhead, ini);
 			break;
@@ -379,7 +414,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		case Id::Alpha8:
 			Alpha5::Read_Warhead_Type(warhead, ini);
 			Alpha6::Read_Warhead_Type(warhead, ini);
-			if (Chosen[index] == Id::Alpha8) {
+			if (id == Id::Alpha8) {
 				Alpha8::Read_Warhead_Type(warhead, ini);
 			}
 			break;
@@ -387,6 +422,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		case Id::Alpha2:
 		case Id::Alpha3:
 		case Id::Alpha4:
+		case Id::Beta1:
 		case Id::Count:
 			break;
 		}
@@ -396,7 +432,8 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
-		switch (Chosen[index]) {
+		Id const id = As_Alpha(Chosen[index]);
+		switch (id) {
 		case Id::Alpha5:
 			Alpha5::Read_Techno_Type(type, ini);
 			break;
@@ -405,7 +442,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		case Id::Alpha8:
 			Alpha5::Read_Techno_Type(type, ini);
 			Alpha6::Read_Techno_Type(type, ini);
-			if (Chosen[index] == Id::Alpha8) {
+			if (id == Id::Alpha8) {
 				Alpha8::Read_Techno_Type(type, ini);
 			}
 			break;
@@ -413,6 +450,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		case Id::Alpha2:
 		case Id::Alpha3:
 		case Id::Alpha4:
+		case Id::Beta1:
 		case Id::Count:
 			break;
 		}
@@ -422,7 +460,8 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 void Start_Up(int argc, char const * const * argv)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
-		switch (Chosen[index]) {
+		Id const id = As_Alpha(Chosen[index]);
+		switch (id) {
 		case Id::Alpha1:
 		case Id::Alpha2:
 		case Id::Alpha3:
@@ -436,6 +475,7 @@ void Start_Up(int argc, char const * const * argv)
 			Alpha1::Start_Up(argc, argv);
 			Alpha7::Start_Tools(argc, argv);
 			break;
+		case Id::Beta1:
 		case Id::Count:
 			break;
 		}
@@ -445,7 +485,8 @@ void Start_Up(int argc, char const * const * argv)
 void Read_General(CCINIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
-		switch (Chosen[index]) {
+		Id const id = As_Alpha(Chosen[index]);
+		switch (id) {
 		case Id::Alpha1:
 			Alpha1::Read_General(ini);
 			break;
@@ -480,12 +521,16 @@ void Read_General(CCINIClass * ini)
 			Alpha4::Read_General(ini);
 			Alpha5::Read_General(ini);
 			Alpha7::Read_General(ini);
-			if (Chosen[index] == Id::Alpha8) {
+			if (id == Id::Alpha8) {
 				Alpha8::Read_General(ini);
 			}
 			break;
+		case Id::Beta1:
 		case Id::Count:
 			break;
+		}
+		if (Chosen[index] == Id::Beta1) {
+			Beta1::Read_General(ini);
 		}
 	}
 }

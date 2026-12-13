@@ -908,6 +908,23 @@ void TestBuildingPick()
 		plan({{3, C(0, 0), false, 0}});
 		Check("alpha7 side 1: PowerPlant= not read", house.AI_BaseConstructionUpdate() == 1
 			&& NodeIs(house.Base.BaseNodes.Items[0], 2, 0, 0));
+		// Library Beta 1 (NPatch 1.00): the second side's default is
+		// NodRegularPower, gamemd's NodAdvancedPower test gone.
+		Library::Clear();
+		Library::Select(Library::Id::Beta1);
+		Library::Read_General(&ini);
+		plan({{3, C(0, 0), false, 0}});
+		Check("beta1 side 1, no keys: NodRegularPower", house.AI_BaseConstructionUpdate() == 1
+			&& NodeIs(house.Base.BaseNodes.Items[0], 1, 0, 0));
+		Library::Read_General(&own);
+		plan({{3, C(0, 0), false, 0}});
+		Check("beta1 side 1 PowerPlant=: over the default", house.AI_BaseConstructionUpdate() == 1
+			&& NodeIs(house.Base.BaseNodes.Items[0], 0, 0, 0));
+		house.SideIndex = 3;
+		plan({{3, C(0, 0), false, 0}});
+		Check("beta1 side 3: ThirdPowerPlant, as Alpha 8", house.AI_BaseConstructionUpdate() == 1
+			&& NodeIs(house.Base.BaseNodes.Items[0], 6, 0, 0));
+		house.SideIndex = 1;
 		Library::Clear();
 		gdiPlant->ID[0] = '\0';
 		nodAdvanced->ID[0] = '\0';

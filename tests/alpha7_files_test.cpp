@@ -205,6 +205,21 @@ void TestRockpatchMix()
 		delete MixFileClass::Array.Items[count];
 		MixFileClass::Array.RemoveItem(count);
 	}
+	// Beta 1 (NPatch 1.00): its own NPATCH.MIX, ROCKPATCH.MIX not read.
+	Library::Clear();
+	Library::Select(Library::Id::Beta1);
+	Library::Alpha7::Load_Rockpatch_Mix();
+	Check("beta1: no NPATCH.MIX, ROCKPATCH.MIX not opened", MixFileClass::Array.Count == count);
+	std::FILE * const own = std::fopen("NPATCH.MIX", "wb");
+	std::fwrite(empty, 1, sizeof(empty), own);
+	std::fclose(own);
+	Library::Alpha7::Load_Rockpatch_Mix();
+	Check("beta1: NPATCH.MIX opened", MixFileClass::Array.Count == count + 1);
+	if (MixFileClass::Array.Count == count + 1) {
+		delete MixFileClass::Array.Items[count];
+		MixFileClass::Array.RemoveItem(count);
+	}
+	std::remove("NPATCH.MIX");
 	Library::Clear();
 	Game::RequiredCD = requiredCD;
 }

@@ -50,6 +50,7 @@ enum class Id : int {
 	Alpha6, // RockPatch 1.08 SE (RP-6)
 	Alpha7, // RockPatch CE, 1.09 and the CE74 branch (RP-7)
 	Alpha8, // RockPatch 1.10 (RP-8)
+	Beta1, // NPatch 1.00 (NP-1)
 	Count
 };
 
@@ -68,7 +69,12 @@ void Select(Id id);
 // The RockPatch series chosen (1 for Alpha1, 2 for Alpha2, 3 for Alpha3,
 // 4 for Alpha4, 5 for Alpha5, 6 for Alpha6, 7 for Alpha7, 8 for Alpha8), 0 for none. A series has every change of the series
 // before it that it kept; each change asks for the series it lived in.
+// NPatch carried RockPatch 1.10 on: with Beta1 chosen it is 8 (an Alpha
+// series chosen with it gives way).
 int Alpha_Series();
+
+// The NPatch series chosen (1 for Beta1), 0 for none.
+int Beta_Series();
 
 // Chooses none (the executable's behavior throughout).
 void Clear();

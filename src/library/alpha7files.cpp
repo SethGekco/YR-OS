@@ -2,6 +2,7 @@
 
 #include "file/ccfileclass.h"
 #include "file/rawfileclass.h"
+#include "library/beta1.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "platform/findfile.h"
@@ -242,7 +243,8 @@ void Load_Rockpatch_Mix()
 	// "All Rock Patch data are stored now in ROCKPATCH.MIX": opened as the
 	// expansion archives are, when it exists (CE will not run without it;
 	// here it is not required).
-	char const * const name = "ROCKPATCH.MIX";
+	// With Beta 1, NPatch's own archive in its place.
+	char const * const name = Beta1::In_Series() ? Beta1::MixName : "ROCKPATCH.MIX";
 	bool exists = false;
 	{
 		RawFileClass file(name);

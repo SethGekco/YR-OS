@@ -70,7 +70,8 @@ AnimTypeClass * New_Infantry_Death(int infDeath);
 AnimTypeClass * New_Infantry_Mutation(int infDeath);
 
 // Whether Yuri's side keeps its own side number for its archives: the
-// library is chosen and LoadSpecialYuriUI is on.
+// library is chosen and LoadSpecialYuriUI is on (with Beta 1,
+// [UISettings] UseSpecialThirdUI instead).
 bool Special_Yuri_UI();
 
 // A weapon's UseSpecialColor= (1.03): the number of its colour in

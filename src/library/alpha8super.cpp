@@ -9,6 +9,7 @@
 #include "locomotion/locomotionclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/beta1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/stricmp.h"
@@ -238,6 +239,11 @@ BuildingClass * EMPulse_Cannon(HouseClass const * house, SuperWeaponTypeClass co
 		BuildingTypeClass const * const kind = building->Type;
 		if (building->InLimbo || !kind->EMPulseCannon || (kind->SuperWeapon != self && kind->SuperWeapon2 != self)) {
 			continue;
+		}
+		// NPatch 1.00: "Range limit logic works ONLY with human players,
+		// AI players are ignoring any range limitations."
+		if (Beta1::In_Series() && !house->IsControlledByHuman()) {
+			return building;
 		}
 		// Its Primary's reach, measured as the building measures it.
 		if (building->IsCloseEnough(target, 0)) {

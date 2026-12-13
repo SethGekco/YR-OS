@@ -212,8 +212,8 @@ Greek letter per family in that order, and the series number.
 | Phobos (2021) | Delta | Delta 1 = 0.1.x |
 | Kratos (2022) | Epsilon | Epsilon 1 |
 
-In code: `Library::Id::Alpha1` (and on: Alpha2 to Alpha8), sources
-`src/library/alpha1*.cpp` (alpha2* to alpha8*). The
+In code: `Library::Id::Alpha1` (and on: Alpha2 to Alpha8, then Beta1),
+sources `src/library/alpha1*.cpp` (alpha2* to alpha8*, beta1*). The
 extensions' names stay in this document and the selection table only.
 
 ### The engine side as built
@@ -449,6 +449,30 @@ built (12-12); none was checked in a game.
 | `LaserSize`, `IsBigLaser` (Laser_Improvements.htm) | tags | built 12-12 (alpha8misc.cpp; TechnoClass::Fire): only for a weapon with IsHouseColor=yes (the help; gamemd draws a beam's width and support only for such a beam). LaserSize= more than 0 is the beam's width (gamemd's: 2, a prism tower's 3 or 5; the help: no drawing change, "totally black edges" when wide); IsBigLaser=yes (gamemd reads it and does nothing with it) gives "the same effect as prism tower laser with support beams": width 5 (LaserSize= still wins) and drawn as a supported beam |
 | Warhead `IronCurtain` (WarheadTags.htm) | tag | built 12-12 (alpha8misc.cpp; TechnoClass::ReceiveDamage): instead of its damage, the object gets the Iron Curtain as the superweapon gives it (its own IronCurtain: infantry and Organic= units are killed as the superweapon kills them; none for an immobilized foot, as the superweapon skips one) for as many frames as the damage (the help: Damage= is the duration and "depend from a lot of other things, like Verses, PercentAtMax": the damage as it reaches the object, its armor multipliers and the warhead's verse for its armor applied, as gamemd's Psychedelic warhead turns damage into frames). Asked after gamemd's immunities and ally checks; an object under the Iron Curtain already is not reached (any damage stops there), and healing is not turned. The help's advice against durations under 150 frames is the modder's |
 | The 1.10 help's rewording of pages series 1 to 7 built from (audit 12-12: every page diffed against the CE help) | review | nothing changes: `Cursor=` adds "Use only new action types with it" (advice: the page still explains why a stock action shows another image); the EVA keys' page now says "for most super weapons" and drops "SpyPlane support only ready voice" (its other page still "for SW Clones", "NOT ALL SuperWeapons are supporting all voices"; kept as Alpha 2 to 8 built them, the new clones' ready line included); `AACombat` names the `Fighter=yes` and `AA=yes` projectile Alpha 6 already asks for; the EMP page drops its LargeVisceroid/SmallVisceroid line (gamemd's own pulse, untouched); `[ImmunityTypes]` adds "Only 200 different immunities is supported" (the library keeps no limit: a mod for 1.10 has at most 200); `[MouseCursors]` adds "Maximum length of NewActionName is 32 chars" (names are kept to 31 characters, the same on both sides of a lookup); AITargetingType drops DropPod from NewParaDrop's default (no DropPod superweapon in any RockPatch help; NPatch 1.00 adds one); string tables add "Rock Patch is using special csf file for own strings. You must not edit this file" (the library's own strings are in code: nothing to edit); the countries page counts the 32 with the passive ones (as built) |
+
+### Beta 1 (NPatch 1.00)
+
+Beta 1 is NPatch 1.00 (NP-1, 2007-07; the installer and its MDK), from
+its help (NP_1_00_MDK/NPatch_chm). NPatch carried RockPatch 1.10 on: its
+help is 1.10's with the name changed, a page added and the changes below,
+so Beta 1 has every Alpha 8 change it kept (`Library::Alpha_Series()` is
+8 with it; an Alpha series chosen with it gives way: the families are
+one line of executable patches). `Library::Beta_Series()` is 1; sources
+`src/library/beta1*.cpp`, and the Alpha code a change replaces asks for
+it. NPatch's own family per the owner's list; one Beta and one Alpha may
+both be named, Beta then wins.
+
+| Change | Kind | State |
+|---|---|---|
+| `[General] LoadSpecialYuriUI` → `[UISettings] UseSpecialThirdUI` (Use_UISettings.htm, Using_sidec03.mix_for_Yuri's_GUI.htm, "for Third side GUI") | rename | built 12-12 (beta1.cpp; Alpha 1's side archives): the third side (side 2, Yuri's in the game's rules) keeps its own archives and files as Alpha 1 gives them, from the new key only ([General]'s no longer read) |
+| `ScreenshotFileName` "not work in NPatch 1.00" (Changing_the_screenshot_file_names.htm) | withdrawal | built 12-12 (Alpha 5's screenshot name): gamemd's SCRN%04d.pcx names |
+| NPATCH.MIX (the installer's only data file, put in the game folder; no ROCKPATCH.MIX) | vanilla change | built 12-12 (Alpha 7's archive): NPATCH.MIX opened where Alpha 7 opens ROCKPATCH.MIX (not read with Beta 1), when it exists. Modelled from the installer (the help's CE line about ROCKPATCH.MIX is gone and names no file) |
+| Side `PowerPlant=` default for the second side `NodRegularPower` (Using_the_new_AI_PS.htm; 1.10 named "NodPowerPlant"); "You can list one power plant twice and it will be selected more often" | changes | built 12-12 (Alpha 8's AI power plant): without PowerPlant= the second side's plant is the rules' NodRegularPower (gamemd's NodAdvancedPower test, which Alpha 8 kept, gone). A plant listed twice in PowerPlants= already counts twice in Alpha 8's pick |
+| EMPulse: "Range limit logic works ONLY with human players, AI players are ignoring any range limitations" (Using_the_new_EMPulse_SW.htm) | changes | built 12-12 (Alpha 8's EMPulse): for a house no human controls, the first building with EMPulseCannon=yes and the superweapon fires whatever the distance |
+| `UpgradeDuration` and its "isn't supported" note gone (Using_the_new_Upgrade_SW.htm); `LStormDisableUnits` gone; `SovietAdvancedPower` no longer listed; Hunter= "for all sides ... If no hunter specified, you will have IE" | review | nothing changes: none was built (Alpha 7 and 8 left the first two out, Alpha 8 dropped the third); a side with no Hunter= releases nothing, as in Alpha 8 (no internal error reproduced) |
+| Hunter Seeker: no `Suicide=` weapon needed; `[General] HunterSeekerDetonateProximity`, `HunterSeekerDescendProximity`, `HunterSeekerAscentSpeed`; a Hunter= unit without `HunterSeeker=yes` "created near building and have guard mission"; planes' `DescendProximity`/`AscentSpeed` default (or 0) to the `[General]` keys | tags, changes | planned |
+| Building art `Palette=` with the theater's suffix (TEM SNO URB UBN DES LUN) (Anims_Palettes.htm) | tag | planned |
+| `Type=DropPod` with `DropInf`, `DropInfNum`, `DropUnits`, `DropUnitsNum`; SMOKEY needed (Adding_a_new_DropPod_SW.htm) | tags | planned |
 
 ## Open decisions (the owner's)
 

@@ -6,6 +6,7 @@
 #include "ini/cciniclass.h"
 #include "library/alpha6.h"
 #include "library/alpha7.h"
+#include "library/beta1.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/debuglog.h"
@@ -430,6 +431,10 @@ AnimTypeClass * New_Infantry_Mutation(int infDeath)
 
 bool Special_Yuri_UI()
 {
+	if (Beta1::In_Series()) {
+		// NPatch 1.00: [UISettings] UseSpecialThirdUI in its place.
+		return Beta1::Use_Special_Third_UI();
+	}
 	return In_Series() && General.LoadSpecialYuriUI;
 }
 

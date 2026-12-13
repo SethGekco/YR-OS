@@ -8,6 +8,7 @@
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/beta1.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -574,7 +575,8 @@ void Read_General(CCINIClass * ini)
 
 bool Screenshot_Name(char * name, int size, int number)
 {
-	if (!In_Series() || ScreenshotForm[0] == '\0' || !Usable_Form(ScreenshotForm)) {
+	// NPatch 1.00: "not work" (Changing_the_screenshot_file_names.htm).
+	if (!In_Series() || Beta1::In_Series() || ScreenshotForm[0] == '\0' || !Usable_Form(ScreenshotForm)) {
 		return false;
 	}
 	int const written = std::snprintf(name, static_cast<std::size_t>(size), ScreenshotForm, number);
