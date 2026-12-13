@@ -137,6 +137,10 @@ void BulletClass::Detonate(CoordStruct const & coords)
 			ApplyRadiationToCell(CellOf(coords), spread, WeaponType->RadLevel);
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): EMP.Duration locks what it reaches.
+		Library::Gamma1::Apply_EMP(WH, coords, Owner);
+	}
 
 	WarheadTypeClass * const warhead = WH;
 	if (warhead->MindControl) { // +0x155

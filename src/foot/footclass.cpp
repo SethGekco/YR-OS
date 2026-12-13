@@ -1,6 +1,8 @@
 #include "foot/footclass.h"
 
 #include "cell/cellclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "saveload/classids.h"
 #include "types/technotypeclass.h"
@@ -1363,6 +1365,10 @@ bool FootClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	if (GetTechnoType()->SensorsSight != 0) { // +0x5F0
 		AddSensorsAt(Jumpjet_NoCell); // slot 314 with the "no cell" value (0x8B3D88)
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): HasSpotlight= on a unit.
+		Library::Gamma1::Light_Up(this);
+	}
 	return true;
 }
 
@@ -1490,6 +1496,10 @@ bool FootClass::Limbo()
 		if (lastFlight->X != Jumpjet_NoCell.X || lastFlight->Y != Jumpjet_NoCell.Y) {
 			AircraftTrackerClass::Instance.Remove(this); // 0x887888
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): a unit's spotlight goes with it.
+		Library::Gamma1::Light_Out(this);
 	}
 	return TechnoClass::Limbo(); // 0x6F6AC0
 }

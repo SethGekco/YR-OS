@@ -474,6 +474,9 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		case Id::Count:
 			break;
 		}
+		if (Family(Chosen[index]) == 2) {
+			Gamma1::Read_Warhead_Type(warhead, ini);
+		}
 	}
 }
 
@@ -507,6 +510,9 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		}
 		if (Chosen[index] == Id::Beta2 || Chosen[index] == Id::Beta3) {
 			Beta2::Read_Techno_Type(type, ini);
+		}
+		if (Family(Chosen[index]) == 2) {
+			Gamma1::Read_Techno_Type(type, ini);
 		}
 	}
 }

@@ -6,6 +6,8 @@
 #include "drawing/clip.h"
 #include "graphics/matrix3dmath.h"
 #include "graphics/surface.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
@@ -21,12 +23,20 @@ void BuildingLightClass::DrawIt(Point2D const * /*location*/, RectangleStruct co
 	if (BehaviourMode == SpotlightBehaviour::None || OwnerObject == nullptr) { // +0xDC, +0xE4
 		return;
 	}
-	if (OwnerObject->WhatAmI() != AbstractType::Building) { // slot 11
-		return;
+	bool unit = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): a vehicle's, an infantryman's or an
+		// aircraft's light, while it is on the map.
+		unit = Library::Gamma1::Draws_Spotlight(OwnerObject);
 	}
-	BuildingClass const * const building = static_cast<BuildingClass const *>(OwnerObject);
-	if (!building->IsAlive || !building->IsPowerOnline() || building->IsFogged) { // +0x90; slot 212; +0x6E7
-		return;
+	if (!unit) {
+		if (OwnerObject->WhatAmI() != AbstractType::Building) { // slot 11
+			return;
+		}
+		BuildingClass const * const building = static_cast<BuildingClass const *>(OwnerObject);
+		if (!building->IsAlive || !building->IsPowerOnline() || building->IsFogged) { // +0x90; slot 212; +0x6E7
+			return;
+		}
 	}
 	if ((ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::FogOfWar)) != 0) { // 0xA8B230
 		CoordStruct const here = Location; // +0x9C
@@ -38,6 +48,10 @@ void BuildingLightClass::DrawIt(Point2D const * /*location*/, RectangleStruct co
 	// The circle on the ground. (The original stores to a null spotlight
 	// when operator new fails; new does not answer null here.)
 	SpotlightClass * const spot = new SpotlightClass(Location, 0x10); // 0x7C8E17 (0x18 bytes), 0x5FF250
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): Spotlight.DisableRed/Green/Blue/Color.
+		spot->DisableFlags = Library::Gamma1::Spotlight_Flags(OwnerObject);
+	}
 	CoordStruct ownerBuffer;
 	CoordStruct const * home = OwnerObject->GetCoords(&ownerBuffer); // slot 18
 	CoordStruct lightBuffer;
@@ -70,6 +84,11 @@ void BuildingLightClass::DrawIt(Point2D const * /*location*/, RectangleStruct co
 			step = (strayed - inner) / tenth;
 		}
 	}
+	if constexpr (Library::Points) {
+		if (unit) {
+			step = 0; // LIBRARY Gamma1: a unit's light does not stray
+		}
+	}
 	if (reach > inner && BehaviourMode == SpotlightBehaviour::Follow) {
 		int radius = step + 0x50;
 		if (radius <= 0) {
@@ -91,7 +110,12 @@ void BuildingLightClass::DrawIt(Point2D const * /*location*/, RectangleStruct co
 	here = GetCoords(&lightBuffer);
 	Vector3D<int> const gap(here->X - owner.X, here->Y - owner.Y, here->Z - owner.Z); // 0x41C230
 	int const length = Math::Length(gap);
-	int const stray = GetStrayStep(); // 0x436E80
+	int stray = GetStrayStep(); // 0x436E80
+	if constexpr (Library::Points) {
+		if (unit) {
+			stray = 0; // LIBRARY Gamma1: as above
+		}
+	}
 	int const width = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(stray), 5.973333333333333)) // 0x7E3A98
 		+ RulesClass::Instance->SpotlightRadius; // +0x7A8
 	if (length < width) {
@@ -132,7 +156,12 @@ void BuildingLightClass::DrawIt(Point2D const * /*location*/, RectangleStruct co
 	tactical->CoordsToClient(&first, &firstEnd); // 0x6D2140
 	Point2D secondEnd;
 	tactical->CoordsToClient(&second, &secondEnd);
-	CoordStruct const source(owner.X, owner.Y, owner.Z + 0x1AE);
+	int height = 0x1AE;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): Spotlight.StartHeight.
+		height = Library::Gamma1::Spotlight_Height(OwnerObject, height);
+	}
+	CoordStruct const source(owner.X, owner.Y, owner.Z + height);
 	Point2D start;
 	tactical->CoordsToClient(&source, &start);
 	RectangleStruct const & view = DSurface::ViewBounds; // 0x886FA0
@@ -140,7 +169,7 @@ void BuildingLightClass::DrawIt(Point2D const * /*location*/, RectangleStruct co
 	secondEnd = Point2D(secondEnd.X + view.X, secondEnd.Y + view.Y);
 	start = Point2D(start.X + view.X, start.Y + view.Y);
 	Point2D secondStart = start;
-	unsigned const startZ = static_cast<unsigned>(-TacticalClass::AdjustForZ(owner.Z + 0x190)); // 0x6D20E0
+	unsigned const startZ = static_cast<unsigned>(-TacticalClass::AdjustForZ(owner.Z + (height - 0x1E))); // 0x6D20E0
 	unsigned const endZ = static_cast<unsigned>(-TacticalClass::AdjustForZ(Location.Z + 0xFA));
 	unsigned const brightening = static_cast<unsigned>(0x4B - step * 6);
 	Surface * const surface = DSurface::Temp; // 0x887314

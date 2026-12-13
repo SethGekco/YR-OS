@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/alpha5.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -459,6 +460,10 @@ void FootClass::Sell(int control)
 	if (Owner->IsControlledByCurrentPlayer()) { // +0x21C; 0x50B6F0
 		VoxClass::Play("EVA_UnitSold", -1, -1); // 0x822630; 0x752700
 		VocClass::PlayGlobal(RulesClass::Instance->SellSound, 0x2000, 1.0f, nullptr); // +0x6A4; 0x750920
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): out of a Tank Bunker first.
+		Library::Gamma1::Leave_Bunker(this);
 	}
 	Owner->GiveMoney(GetRefund()); // slot 175; 0x4F9950
 	Stun();    // slot 232

@@ -1,0 +1,501 @@
+#include "library/gamma1.h"
+
+#include "aircraft/aircraftclass.h"
+#include "anim/animclass.h"
+#include "building/buildingclass.h"
+#include "buildinglight/buildinglightclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "cell/cellclass.h"
+#include "foot/footclass.h"
+#include "house/houseclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "ini/iniclass.h"
+#include "locomotion/locomotionclass.h"
+#include "map/mapclass.h"
+#include "platform/stricmp.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+#include "runtime/gamenew.h"
+#include "scenario/scenarioclass.h"
+#include "spawn/spawnmanagerclass.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+#include "types/warheadtypeclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
+
+#include <cstring>
+#include <string>
+#include <unordered_map>
+
+// Not game functions: library Gamma 1's restored Tiberian Sun logic of
+// part (e): EMP, the SellUnit and PowerToggle errors and spotlights
+// (gamma1.h).
+
+namespace Library {
+namespace Gamma1 {
+
+namespace {
+
+struct EmpWarhead
+{
+	int Duration = 0;
+	int Cap = -1;
+	bool AffectsEnemies = true;
+};
+
+struct TechnoKeys
+{
+	int Immune = -1; // -1: the default by kind
+	bool VeteranImmune = false;
+	bool EliteImmune = false;
+	bool HasSpotlight = false;
+	int LightHeight = 250;
+	int LightDistance = 1024;
+	int LightAttachedTo = 0; // body, turret, barrel
+	bool DisableRed = false;
+	bool DisableGreen = false;
+	bool DisableBlue = false;
+	bool DisableColor = false;
+};
+
+std::unordered_map<std::string, EmpWarhead> EmpWarheads; // by ID
+std::unordered_map<std::string, TechnoKeys> Technos;     // by ID
+
+std::string Upper(char const * text)
+{
+	std::string out = text != nullptr ? text : "";
+	for (char & c : out) {
+		if (c >= 'a' && c <= 'z') {
+			c = static_cast<char>(c - 'a' + 'A');
+		}
+	}
+	return out;
+}
+
+// Whether the comma list `key` of `section` names `ability`; `known`
+// answers when the key is absent.
+bool Lists(INIClass * ini, char const * section, char const * key, char const * ability, bool known)
+{
+	char buffer[512];
+	if (ini->ReadString(section, key, "", buffer, sizeof buffer) <= 0) {
+		return known;
+	}
+	for (char * token = std::strtok(buffer, ","); token != nullptr; token = std::strtok(nullptr, ",")) {
+		while (*token == ' ' || *token == '\t') {
+			++token;
+		}
+		std::size_t length = std::strlen(token);
+		while (length > 0 && (token[length - 1] == ' ' || token[length - 1] == '\t')) {
+			token[--length] = '\0';
+		}
+		if (Platform_Stricmp(token, ability) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+TechnoKeys const * Keys_Of(TechnoTypeClass const * type)
+{
+	if (type == nullptr) {
+		return nullptr;
+	}
+	auto const found = Technos.find(Upper(type->ID));
+	return found != Technos.end() ? &found->second : nullptr;
+}
+
+// The techno whose light this is, or null.
+TechnoClass * Techno_Of(ObjectClass * object)
+{
+	if (object == nullptr || (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) {
+		return nullptr;
+	}
+	return static_cast<TechnoClass *>(object);
+}
+
+// A light of the series' own: a vehicle's, an infantryman's or an
+// aircraft's (a building keeps gamemd's).
+TechnoKeys const * Unit_Light(ObjectClass const * owner)
+{
+	if (!In_Series()) {
+		return nullptr;
+	}
+	TechnoClass * const techno = Techno_Of(const_cast<ObjectClass *>(owner));
+	if (techno == nullptr || techno->WhatAmI() == AbstractType::Building) {
+		return nullptr;
+	}
+	TechnoKeys const * const keys = Keys_Of(techno->GetTechnoType());
+	return keys != nullptr && keys->HasSpotlight ? keys : nullptr;
+}
+
+EmpWarhead const * Emp_Of(WarheadTypeClass const * warhead)
+{
+	if (warhead == nullptr) {
+		return nullptr;
+	}
+	auto const found = EmpWarheads.find(Upper(warhead->ID));
+	return found != EmpWarheads.end() && found->second.Duration != 0 ? &found->second : nullptr;
+}
+
+bool Default_Immune(TechnoClass const * techno)
+{
+	TechnoTypeClass const * const type = techno->GetTechnoType();
+	switch (techno->WhatAmI()) {
+	case AbstractType::Building: {
+		BuildingTypeClass const * const building = static_cast<BuildingClass const *>(techno)->Type;
+		bool const vulnerable = (building->Powered && building->Drain > 0) || building->Radar
+			|| building->SuperWeapon != -1 || building->SuperWeapon2 != -1 || building->UndeploysInto != nullptr
+			|| building->PowersUnit != nullptr || building->GapGenerator || building->SensorArray || building->Sensors
+			|| building->LaserFencePost;
+		return !vulnerable;
+	}
+	case AbstractType::Infantry:
+		return !static_cast<InfantryClass const *>(techno)->Type->Cyborg;
+	case AbstractType::Unit:
+	case AbstractType::Aircraft:
+		return type != nullptr && type->Organic;
+	default:
+		return true;
+	}
+}
+
+// What gamemd's countdown does when the lock runs out (TechnoClass::
+// Update).
+void Wake(TechnoClass * techno)
+{
+	if (techno->WhatAmI() == AbstractType::Building) {
+		BuildingClass * const building = static_cast<BuildingClass *>(techno);
+		if (!building->Type->InvisibleInGame) {
+			building->EnableStuff();
+			if (building->Type->Radar) {
+				building->Owner->RecheckRadar = true;
+			}
+		}
+		return;
+	}
+	if ((techno->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+		return;
+	}
+	FootClass * const foot = static_cast<FootClass *>(techno);
+	if (foot->Locomotor != nullptr) {
+		foot->Locomotor->Power_On();
+	}
+	for (int i = 0; i < AnimClass::Array.Count; ++i) {
+		AnimClass * const anim = AnimClass::Array.Items[i];
+		if (anim != nullptr && anim->OwnerObject == techno && anim->Type == RulesClass::Instance->EMPulseSparkles) {
+			anim->RemainingIterations = 0;
+		}
+	}
+}
+
+// What EMPulseClass::Pulse does to what it reaches; an aircraft in the
+// air crashes, and a spawner's aircraft go.
+void Paralyse(TechnoClass * techno, TechnoClass * firer)
+{
+	if (techno->SpawnManager != nullptr) {
+		techno->SpawnManager->KillNodes();
+	}
+	if (techno->WhatAmI() == AbstractType::Building) {
+		BuildingClass * const building = static_cast<BuildingClass *>(techno);
+		if (!building->Type->InvisibleInGame) {
+			building->DisableStuff();
+			if (building->Type->Radar) {
+				building->Owner->RecheckRadar = true;
+			}
+		}
+		return;
+	}
+	if (techno->WhatAmI() == AbstractType::Aircraft && techno->IsInAir()) {
+		techno->Crash(firer);
+		return;
+	}
+	if ((techno->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+		return;
+	}
+	FootClass * const foot = static_cast<FootClass *>(techno);
+	if (foot->Locomotor == nullptr) {
+		return;
+	}
+	foot->Locomotor->Power_Off();
+	if (foot->Locomotor->Is_Moving()) {
+		foot->Locomotor->Stop_Moving();
+	}
+	if (RulesClass::Instance->EMPulseSparkles != nullptr) {
+		int const delay = ScenarioClass::Instance->Random.RandomRanged(0, 25);
+		CoordStruct coords;
+		foot->GetCoords(&coords);
+		AnimClass * const sparkles = GameNew<AnimClass>(RulesClass::Instance->EMPulseSparkles, coords, delay, 1, 0x600u,
+			0, false);
+		if (sparkles != nullptr) {
+			sparkles->SetOwnerObject(foot);
+		}
+	}
+}
+
+// Whether `techno` stands on a cell within `spread` cells of `centre`
+// (a building on any of its cells).
+bool Within(TechnoClass * techno, CellStruct centre, int spread)
+{
+	int const square = spread * spread;
+	auto const near = [&](CellStruct cell) {
+		int const dx = cell.X - centre.X;
+		int const dy = cell.Y - centre.Y;
+		return dx * dx + dy * dy <= square;
+	};
+	CellStruct buffer;
+	CellStruct const here = *techno->GetMapCoords(&buffer);
+	if (techno->WhatAmI() != AbstractType::Building) {
+		return near(here);
+	}
+	for (CellStruct const * offset = static_cast<BuildingClass *>(techno)->GetFoundationData(false);
+		 offset->X != 0x7FFF || offset->Y != 0x7FFF; ++offset) {
+		if (near(CellStruct{static_cast<short>(here.X + offset->X), static_cast<short>(here.Y + offset->Y)})) {
+			return true;
+		}
+	}
+	return false;
+}
+
+} // namespace
+
+void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
+{
+	if (warhead == nullptr || ini == nullptr) {
+		return;
+	}
+	EmpWarhead & keys = EmpWarheads[Upper(warhead->ID)];
+	keys.Duration = ini->ReadInteger(warhead->ID, "EMP.Duration", keys.Duration);
+	keys.Cap = ini->ReadInteger(warhead->ID, "EMP.Cap", keys.Cap);
+	keys.AffectsEnemies = ini->ReadBool(warhead->ID, "AffectsEnemies", keys.AffectsEnemies);
+}
+
+void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
+{
+	if (type == nullptr || ini == nullptr) {
+		return;
+	}
+	TechnoKeys & keys = Technos[Upper(type->ID)];
+	char buffer[16];
+	if (ini->ReadString(type->ID, "ImmuneToEMP", "", buffer, sizeof buffer) > 0) {
+		keys.Immune = ini->ReadBool(type->ID, "ImmuneToEMP", false) ? 1 : 0;
+	}
+	keys.VeteranImmune = Lists(ini, type->ID, "VeteranAbilities", "EMPIMMUNE", keys.VeteranImmune);
+	keys.EliteImmune = Lists(ini, type->ID, "EliteAbilities", "EMPIMMUNE", keys.EliteImmune);
+	keys.HasSpotlight = ini->ReadBool(type->ID, "HasSpotlight", keys.HasSpotlight);
+	keys.LightHeight = ini->ReadInteger(type->ID, "Spotlight.StartHeight", keys.LightHeight);
+	keys.LightDistance = ini->ReadInteger(type->ID, "Spotlight.Distance", keys.LightDistance);
+	if (ini->ReadString(type->ID, "Spotlight.AttachedTo", "", buffer, sizeof buffer) > 0) {
+		if (Platform_Stricmp(buffer, "turret") == 0) {
+			keys.LightAttachedTo = 1;
+		} else if (Platform_Stricmp(buffer, "barrel") == 0) {
+			keys.LightAttachedTo = 2;
+		} else if (Platform_Stricmp(buffer, "body") == 0) {
+			keys.LightAttachedTo = 0;
+		}
+	}
+	keys.DisableRed = ini->ReadBool(type->ID, "Spotlight.DisableRed", keys.DisableRed);
+	keys.DisableGreen = ini->ReadBool(type->ID, "Spotlight.DisableGreen", keys.DisableGreen);
+	keys.DisableBlue = ini->ReadBool(type->ID, "Spotlight.DisableBlue", keys.DisableBlue);
+	keys.DisableColor = ini->ReadBool(type->ID, "Spotlight.DisableColor", keys.DisableColor);
+}
+
+int EMP_Counter(int counter, int duration, int cap)
+{
+	if (counter < 0) {
+		counter = 0;
+	}
+	if (duration > 0) {
+		if (cap > 0) {
+			if (counter >= cap) {
+				return counter;
+			}
+			return counter + duration > cap ? cap : counter + duration;
+		}
+		if (cap == 0) {
+			return counter + duration;
+		}
+		return counter > duration ? counter : duration;
+	}
+	if (duration < 0) {
+		if (cap == 0) {
+			return 0;
+		}
+		int reduced = counter + duration;
+		if (reduced < 0) {
+			reduced = 0;
+		}
+		if (cap > 0 && reduced > cap) {
+			reduced = cap;
+		}
+		return reduced;
+	}
+	return counter;
+}
+
+bool Immune_To_EMP(TechnoClass const * techno)
+{
+	if (techno == nullptr) {
+		return true;
+	}
+	TechnoTypeClass const * const type = techno->GetTechnoType();
+	TechnoKeys const * const keys = Keys_Of(type);
+	if (keys != nullptr) {
+		bool const elite = techno->Veterancy.IsElite();
+		if ((keys->VeteranImmune && (elite || techno->Veterancy.IsVeteran())) || (keys->EliteImmune && elite)) {
+			return true;
+		}
+		if (keys->Immune != -1) {
+			return keys->Immune == 1;
+		}
+	}
+	return Default_Immune(techno);
+}
+
+void Apply_EMP(WarheadTypeClass const * warhead, CoordStruct const & coords, TechnoClass * firer)
+{
+	EmpWarhead const * const keys = In_Series() ? Emp_Of(warhead) : nullptr;
+	if (keys == nullptr) {
+		return;
+	}
+	HouseClass * const house = firer != nullptr ? firer->Owner : nullptr;
+	CellStruct const centre{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
+	int const spread = FPU::Ftol(warhead->CellSpread);
+	for (int i = 0; i < TechnoClass::Array.Count; ++i) {
+		TechnoClass * const techno = TechnoClass::Array.Items[i];
+		if (techno == nullptr || !techno->IsAlive || techno->InLimbo || techno->Health <= 0) {
+			continue;
+		}
+		if (!Within(techno, centre, spread)) {
+			continue;
+		}
+		if (house != nullptr && techno->Owner != nullptr) {
+			bool const allied = house == techno->Owner || house->IsAlliedWith(techno->Owner);
+			if (allied ? !warhead->AffectsAllies : !keys->AffectsEnemies) {
+				continue;
+			}
+		}
+		if (firer != nullptr && techno->GetTechnoType() != nullptr && techno->GetTechnoType()->TypeImmune
+			&& firer->GetTechnoType() == techno->GetTechnoType()) {
+			continue;
+		}
+		if (Immune_To_EMP(techno)) {
+			continue;
+		}
+		int const before = static_cast<int>(techno->EMPLockRemaining);
+		int const after = EMP_Counter(before, keys->Duration, keys->Cap);
+		techno->EMPLockRemaining = static_cast<unsigned>(after);
+		if (before <= 0 && after > 0) {
+			Paralyse(techno, firer);
+		} else if (before > 0 && after == 0) {
+			Wake(techno);
+		}
+	}
+}
+
+bool Leave_Bunker(FootClass * unit)
+{
+	if (!In_Series() || unit == nullptr || unit->BunkerLinkedItem == nullptr
+		|| unit->BunkerLinkedItem->WhatAmI() != AbstractType::Building) {
+		return false;
+	}
+	static_cast<BuildingClass *>(unit->BunkerLinkedItem)->ClearBunker();
+	return true;
+}
+
+bool Toggles_Nothing(ObjectClass const * object)
+{
+	return In_Series() && object == nullptr;
+}
+
+unsigned Spotlight_Flags(ObjectClass const * owner)
+{
+	if (!In_Series()) {
+		return 0;
+	}
+	TechnoClass * const techno = Techno_Of(const_cast<ObjectClass *>(owner));
+	TechnoKeys const * const keys = techno != nullptr ? Keys_Of(techno->GetTechnoType()) : nullptr;
+	if (keys == nullptr) {
+		return 0;
+	}
+	if (keys->DisableColor) {
+		return 1;
+	}
+	return (keys->DisableRed ? 2u : 0u) | (keys->DisableGreen ? 4u : 0u) | (keys->DisableBlue ? 8u : 0u);
+}
+
+bool Draws_Spotlight(ObjectClass const * owner)
+{
+	return Unit_Light(owner) != nullptr && owner->IsAlive && !owner->InLimbo;
+}
+
+int Spotlight_Height(ObjectClass const * owner, int height)
+{
+	TechnoKeys const * const keys = Unit_Light(owner);
+	return keys != nullptr ? keys->LightHeight : height;
+}
+
+bool Aim_Spotlight(BuildingLightClass * light)
+{
+	TechnoKeys const * const keys = light != nullptr ? Unit_Light(light->OwnerObject) : nullptr;
+	if (keys == nullptr) {
+		return false;
+	}
+	TechnoClass * const owner = static_cast<TechnoClass *>(light->OwnerObject);
+	TechnoTypeClass const * const type = owner->GetTechnoType();
+	FacingClass const * facing = &owner->PrimaryFacing;
+	if (keys->LightAttachedTo != 0 && type->Turret) {
+		facing = keys->LightAttachedTo == 2 ? &owner->BarrelFacing : &owner->SecondaryFacing;
+	}
+	// As BuildingLightClass's start (AheadOf): the facing word less
+	// 0x3FFF, times -2 pi / 65534.
+	int const turn = static_cast<short>(facing->Current().Raw) - 0x3FFF;
+	double const angle = FPU::Chop_Multiply(static_cast<double>(turn), -9.587672516830327e-05);
+	double const reach = static_cast<double>(keys->LightDistance);
+	CoordStruct const centre = owner->Location;
+	CoordStruct place;
+	place.X = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(angle), reach), static_cast<double>(centre.X)));
+	place.Y = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(centre.Y), FPU::Chop_Multiply(Math::sin(angle), reach)));
+	place.Z = 0;
+	place.Z = MapClass::Instance.GetZPos(place);
+	light->SetLocation(place); // slot 109
+	return true;
+}
+
+void Light_Up(FootClass * foot)
+{
+	if (Unit_Light(foot) == nullptr || !foot->IsAlive) {
+		return;
+	}
+	for (int i = 0; i < BuildingLightClass::Array.Count; ++i) {
+		BuildingLightClass const * const light = BuildingLightClass::Array.Items[i];
+		if (light != nullptr && light->OwnerObject == foot && light->IsAlive) {
+			return;
+		}
+	}
+	GameNew<BuildingLightClass>(static_cast<TechnoClass *>(foot));
+}
+
+void Light_Out(FootClass * foot)
+{
+	if (Unit_Light(foot) == nullptr) {
+		return;
+	}
+	for (int i = BuildingLightClass::Array.Count - 1; i >= 0; --i) {
+		BuildingLightClass * const light = BuildingLightClass::Array.Items[i];
+		if (light != nullptr && light->OwnerObject == foot && light->IsAlive) {
+			light->UnInit(); // slot 62, as a building's light goes
+		}
+	}
+}
+
+void Reset_Type3()
+{
+	EmpWarheads.clear();
+	Technos.clear();
+}
+
+} // namespace Gamma1
+} // namespace Library

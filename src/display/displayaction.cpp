@@ -22,6 +22,7 @@
 #include "house/houseclass.h"
 #include "library/alpha2.h"
 #include "library/alpha7.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/waypointpathclass.h"
 #include "object/objectclass.h"
@@ -700,9 +701,17 @@ void DisplayClass::LeftMouseButtonUp(CoordStruct const & coords, CellStruct cons
 	TechnoClass::StartTimer_B0EA80();
 	if (action == 0x21) {
 		// The power of a building toggled.
-		if (object->WhatAmI() == AbstractType::Building) {
-			Queue(TargetEvent(static_cast<BuildingClass *>(object)->HasPower ? EventType::PowerOff : EventType::PowerOn, // +0x660
-				object));
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): nothing on an empty cell.
+			if (!Library::Gamma1::Toggles_Nothing(object) && object->WhatAmI() == AbstractType::Building) {
+				Queue(TargetEvent(static_cast<BuildingClass *>(object)->HasPower ? EventType::PowerOff : EventType::PowerOn,
+					object));
+			}
+		} else {
+			if (object->WhatAmI() == AbstractType::Building) {
+				Queue(TargetEvent(static_cast<BuildingClass *>(object)->HasPower ? EventType::PowerOff : EventType::PowerOn, // +0x660
+					object));
+			}
 		}
 	} else if (action == 0x3C) {
 		if (SessionClass::Instance.MultiplayerObserver == 0) { // 0xA8B538

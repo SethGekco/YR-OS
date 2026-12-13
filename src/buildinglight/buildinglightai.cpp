@@ -6,6 +6,8 @@
 #include "cell/cellclass.h"
 #include "graphics/matrix3dmath.h"
 #include "house/houseclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/cellcoords.h"
@@ -62,6 +64,12 @@ void BuildingLightClass::Update()
 	if (OwnerObject == nullptr || !OwnerObject->IsAlive) { // +0xE4, +0x90
 		UnInit(); // slot 62
 		return;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): a unit's light shines straight ahead.
+		if (Library::Gamma1::Aim_Spotlight(this)) {
+			return;
+		}
 	}
 	RulesClass const & rules = *RulesClass::Instance; // 0x8871E0
 	CoordStruct place = Location; // +0x9C

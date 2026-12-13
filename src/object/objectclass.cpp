@@ -9,6 +9,7 @@
 #include "display/displayclass.h"
 #include "graphics/shpstruct.h"
 #include "layer/logicclass.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "linetrail/linetrail.h"
 #include "runtime/fixes.h"
@@ -1162,7 +1163,9 @@ bool ObjectClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha3 HasSpotlight (1.06): spotlights work again (the
 		// light gets no trail).
-		typeless = typeless || (trailType == nullptr && Library::Alpha_Series() >= 3);
+		// LIBRARY Gamma1 (Ares 0.1): spotlights work again too.
+		typeless = typeless
+			|| (trailType == nullptr && (Library::Alpha_Series() >= 3 || Library::Gamma1::In_Series()));
 	}
 	if (!typeless && trailType->UseLineTrail) {
 		LineTrailer = new LineTrail();

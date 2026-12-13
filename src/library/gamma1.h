@@ -1,5 +1,7 @@
 #pragma once
 
+#include "runtime/structures.h"
+
 // Not game functions: library Gamma 1, Ares 0.1 to 0.1p1 (docs/LIBRARIES.md,
 // "Gamma 1"), from the release's AresManual.html. Ares is a family of its
 // own: it carries no RockPatch or NPatch change.
@@ -10,11 +12,13 @@ class AnimTypeClass;
 class AlphaShapeClass;
 class AircraftClass;
 class BuildingClass;
+class BuildingLightClass;
 class BuildingTypeClass;
 class CaptureManagerClass;
 class CCINIClass;
 class FootClass;
 class HouseClass;
+class INIClass;
 class InfantryClass;
 class LightConvertClass;
 class ObjectClass;
@@ -304,6 +308,67 @@ int Shadow_Drop(TechnoClass const * techno);
 // cell's centre, not on an infantry spot.
 bool Centred_Drop(FootClass const * passenger);
 
+// Restored Tiberian Sun logic, "EMP" (gamma1type3.cpp). Read_Warhead_Type
+// takes [Warhead] EMP.Duration= (frames, default 0: no EMP), EMP.Cap=
+// (default -1; modelled: the manual gives none) and AffectsEnemies=
+// (default yes); Read_Techno_Type takes ImmuneToEMP= and the EMPIMMUNE
+// entry of VeteranAbilities= and EliteAbilities=. EMP_Counter is the
+// manual's rule for a lock of `counter` frames hit by `duration` and
+// `cap`. Immune_To_EMP: the ability by veterancy (an elite one has its
+// veteran abilities too), else the key, else the default by kind (a
+// building unless powered with a drain, a radar, a superweapon, an
+// undeployer, a unit powerer, a gap generator, a sensor or a laser fence
+// post; infantry unless Cyborg=; a vehicle or an aircraft only when
+// Organic=). Apply_EMP (BulletClass::Detonate) sets the lock
+// (TechnoClass::EMPLockRemaining, which gamemd counts down and obeys) of
+// every techno on a cell within the warhead's CellSpread (a building on
+// any of its cells), not immune, not an ally's without AffectsAllies= or
+// an enemy's without AffectsEnemies=, not of the firer's type when
+// TypeImmune=. A lock that starts disables as gamemd's unused EMPulseClass
+// does (a building's DisableStuff and radar; a foot's locomotor off and
+// stopped, with [General] EMPulseSparkles after 0..25 frames), crashes an
+// aircraft in the air and kills a spawner's aircraft; one that a negative
+// duration ends wakes the techno as gamemd's countdown does. Modelled:
+// voxels are not darkened, slave miners and unloading units are not
+// treated apart.
+void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini);
+void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini);
+int EMP_Counter(int counter, int duration, int cap);
+bool Immune_To_EMP(TechnoClass const * techno);
+void Apply_EMP(WarheadTypeClass const * warhead, CoordStruct const & coords, TechnoClass * firer);
+
+// "SellUnit": a vehicle sold while in a Tank Bunker leaves it first
+// (FootClass::Sell; BuildingClass::ClearBunker), true when it did.
+// "PowerToggle": true in the series for no object under the click
+// (DisplayClass::LeftMouseButtonUp then toggles nothing).
+bool Leave_Bunker(FootClass * unit);
+bool Toggles_Nothing(ObjectClass const * object);
+
+// Restored Tiberian Sun logic, "Spotlights" (gamma1type3.cpp). The light
+// of a HasSpotlight building is made as gamemd makes it (the typeless
+// Unlimbo read is skipped, as Alpha 3 does); Read_Techno_Type also takes
+// HasSpotlight= for vehicles, infantry and aircraft, Spotlight.StartHeight=
+// (250), Spotlight.Distance= (1024), Spotlight.AttachedTo= (body, turret,
+// barrel: a turret's facing only with Turret=) and Spotlight.DisableRed=,
+// DisableGreen=, DisableBlue=, DisableColor= (SpotlightClass's flags 2, 4,
+// 8 and 1, which gamemd's circle already obeys). Light_Up (FootClass::
+// Unlimbo) gives such a unit a BuildingLightClass unless it has one;
+// Light_Out (FootClass::Limbo) ends it as a building's goes (UnInit).
+// Aim_Spotlight (BuildingLightClass::Update): true for a unit's light,
+// put Spotlight.Distance ahead along its facing on the ground there.
+// Draws_Spotlight (BuildingLightClass::DrawIt): a unit's light shows while
+// the unit is alive and on the map (no stray widening); Spotlight_Height:
+// its beam's top over the unit, else `height` (a building's 430);
+// Spotlight_Flags: the colour flags of the owner's type, buildings' too.
+// Modelled: a cloaked unit's light shows; a building's StartHeight= is
+// not read.
+unsigned Spotlight_Flags(ObjectClass const * owner);
+bool Draws_Spotlight(ObjectClass const * owner);
+int Spotlight_Height(ObjectClass const * owner, int height);
+bool Aim_Spotlight(BuildingLightClass * light);
+void Light_Up(FootClass * foot);
+void Light_Out(FootClass * foot);
+
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
 bool Draw_Boon(BuildingClass * lab);
 
@@ -313,6 +378,7 @@ void Reset();
 void Reset_Type2();
 void Reset_Type2c();
 void Reset_Type2d();
+void Reset_Type3();
 
 } // namespace Gamma1
 } // namespace Library
