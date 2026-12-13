@@ -167,6 +167,11 @@ bool Perma_Capture(CaptureManagerClass * manager, AbstractClass * target)
 	if (!manager->CanCapture(techno)) {
 		return false;
 	}
+	return Perma_Take(manager, techno);
+}
+
+bool Perma_Take(CaptureManagerClass * manager, TechnoClass * techno)
+{
 	if (!techno->SetOwningHouse(manager->Owner->GetOwningHouse(), true)) {
 		return false;
 	}

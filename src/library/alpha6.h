@@ -71,6 +71,10 @@ void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini);
 void Arm_Perma(WarheadTypeClass const * warhead);
 bool Perma_Armed();
 bool Perma_Capture(CaptureManagerClass * manager, AbstractClass * target);
+// Perma_Capture's taking once its tests pass (Gamma 1's permanent capture
+// shares it): the controller's house, no controller, the mission, the
+// unit's fate and the ring.
+bool Perma_Take(CaptureManagerClass * manager, TechnoClass * techno);
 
 // Using_the_new_Upgrade_System.htm: UseNewUpgradeSystem=yes and
 // NextStage= (a type of the same kind) on a TechnoType: "when E1 will be

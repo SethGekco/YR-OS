@@ -458,6 +458,9 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		case Id::Count:
 			break;
 		}
+		if (Family(Chosen[index]) == 2) {
+			Gamma1::Read_Anim_Type(type, ini);
+		}
 	}
 }
 

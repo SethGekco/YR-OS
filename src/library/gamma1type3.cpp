@@ -272,6 +272,7 @@ void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
 	keys.AffectsEnemies = ini->ReadBool(warhead->ID, "AffectsEnemies", keys.AffectsEnemies);
 	Read_Warhead_Versus(warhead, ini);
 	Read_Warhead_Keys(warhead, ini);
+	Read_Control_Keys(warhead, ini);
 }
 
 void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)

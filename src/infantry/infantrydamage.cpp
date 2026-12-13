@@ -271,7 +271,15 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 				death = 0;
 			}
 			if (deathAnims.Items[death] != nullptr) {
-				Animate(deathAnims.Items[death], Location);
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma1 MakeInfantryOwner= (Ares 0.1): one that
+					// makes infantry, the victim its invoker.
+					TechnoClass * const killer = AsKiller(attacker);
+					Library::Gamma1::Own_Mutation(Animate(deathAnims.Items[death], Location), Owner,
+						killer != nullptr ? killer->Owner : attackingHouse, Owner);
+				} else {
+					Animate(deathAnims.Items[death], Location);
+				}
 			}
 			return false;
 		}
@@ -294,7 +302,13 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 			//
 			// LIBRARY Alpha5 InfDeathAnim (1.08): the warhead's own
 			// animation in their place, a mutation when it makes infantry.
-			if (AnimTypeClass * const own = Library::Alpha5::Inf_Death_Anim(warhead, death)) {
+			//
+			// LIBRARY Gamma1 InfDeathAnim (Ares 0.1): the same, first.
+			AnimTypeClass * own = Library::Gamma1::Inf_Death_Anim(warhead, death);
+			if (own == nullptr) {
+				own = Library::Alpha5::Inf_Death_Anim(warhead, death);
+			}
+			if (own != nullptr) {
 				if (own->MakeInfantry == -1) { // +0x34C
 					Animate(own, Location);
 					return false;
@@ -399,7 +413,7 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 				// mutant takes its colours (the colour scheme at the
 				// house's index, unchecked); a killer's owner read unchecked.
 				TechnoClass * const killer = AsKiller(attacker);
-				HouseClass * const house = killer != nullptr ? killer->Owner : attackingHouse; // +0x21C
+				HouseClass * house = killer != nullptr ? killer->Owner : attackingHouse; // +0x21C
 				bool coloured = killer != nullptr || house != nullptr;
 				if constexpr (Fixes::Enabled) {
 					// FIX InfantryMutantNullOwner: the executable reads the
@@ -407,6 +421,14 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 					// null; this leaves such a mutant with no house and no
 					// colours.
 					coloured = house != nullptr;
+				}
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma1 MakeInfantryOwner= (Ares 0.1): an
+					// InfDeathAnim mutation's house, the killer its invoker.
+					if (Library::Gamma1::Is_Death_Anim(warhead, newMutant)) {
+						house = Library::Gamma1::Infantry_Owner(newMutant, house, house, Owner);
+						coloured = house != nullptr;
+					}
 				}
 				if (coloured) {
 					mutant->SetOwnerHouse(house); // 0x424CA0

@@ -31,6 +31,7 @@
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/alpha6.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "types/warheadtypeclass.h"
 #include "mission/missioncontrolclass.h"
@@ -71,6 +72,9 @@ struct Cleanup
 			AnimClass * const anim = AnimClass::Array.Items[AnimClass::Array.Count - 1];
 			--AnimClass::Array.Count;
 			if (Alive(anim)) {
+				// Out of the drawing layers first: a later Submit sorts
+				// against what the layers hold.
+				DisplayClass::Instance.Remove(anim);
 				delete anim;
 			}
 		}
@@ -455,6 +459,110 @@ void Test_PermaCapture(World & world)
 	Library::Clear();
 }
 
+// Library Gamma 1 (Ares 0.1): MindControl.Permanent=yes with MindControl
+// as the Psychic Dominator: one controlled by another is let go and taken,
+// a permanent one taken again (its ring replaced), no node limit; the
+// iron-curtained and one's own still refused. Alpha 6's key is not read.
+void Test_PermaCaptureGamma1(World & world)
+{
+	Cleanup cleanup;
+	HouseClass houseA;
+	HouseClass houseB;
+	HouseClass houseC;
+	UnitTypeClass type;
+	type.MindControlRingOffset = 100;
+	type.MindClearedSound = -1;
+	AnimTypeClass ringType;
+	std::strcpy(ringType.ID, "G1PERMANIM");
+	ringType.End = 10;
+	ringType.LoopEnd = 8;
+	ringType.Rate = 1;
+	world.Rules.PermaControlledAnimationType = &ringType;
+	FakeTechno controller(AbstractType::Infantry);
+	controller.Owner = &houseA;
+	FakeTechno rival(AbstractType::Infantry);
+	rival.Owner = &houseC;
+	FakeTechno target(AbstractType::Infantry);
+	target.Owner = &houseC;
+	target.TypePtr = &type;
+	target.Location = CoordStruct{5 * 256 + 128, 5 * 256 + 128, 0};
+	target.QueuedMission = Mission::None;
+	FakeTechno first(AbstractType::Unit);
+	first.Owner = &houseA;
+	first.TypePtr = &type;
+	FakeTechno second(AbstractType::Unit);
+	second.Owner = &houseA;
+	second.TypePtr = &type;
+	HuntTables hunt(houseA);
+	houseB.Type = &hunt.Country; // the houses' money (DecideUnitFate)
+	houseC.Type = &hunt.Country;
+
+	CaptureManagerClass manager;
+	manager.Owner = &controller;
+	manager.MaxControlNodes = 2;
+	manager.ControlNodes.AddItem(Node(&first, &houseB));
+	manager.ControlNodes.AddItem(Node(&second, &houseB));
+	CaptureManagerClass rivalManager;
+	rivalManager.Owner = &rival;
+	rival.CaptureManager = &rivalManager;
+	rivalManager.MaxControlNodes = 3;
+	rivalManager.ControlNodes.AddItem(Node(&target, &houseB));
+	target.MindControlledBy = &rival;
+
+	WarheadTypeClass * const warhead = new WarheadTypeClass("G1PERM"); // never deleted
+	CCINIClass ini;
+	ini.WriteString("G1PERM", "IsPermaControlled", "true");
+	Library::Clear();
+	Library::Select(Library::Id::Gamma1);
+	Library::Read_Warhead_Type(warhead, &ini);
+	warhead->MindControl = true;
+	Library::Alpha6::Arm_Perma(warhead);
+	Library::Gamma1::Arm_Perma(warhead);
+	Check("gamma1 perma: Alpha 6's key not read", !Library::Alpha6::Perma_Armed() && !Library::Gamma1::Perma_Armed());
+	ini.WriteString("G1PERM", "MindControl.Permanent", "yes");
+	Library::Read_Warhead_Type(warhead, &ini);
+	warhead->MindControl = false;
+	Library::Gamma1::Arm_Perma(warhead);
+	Check("gamma1 perma: not without MindControl", !Library::Gamma1::Perma_Armed());
+	warhead->MindControl = true;
+	Library::Gamma1::Arm_Perma(warhead);
+	Check("gamma1 perma: armed", Library::Gamma1::Perma_Armed() && !manager.CanCapture(&target));
+	Check("gamma1 perma: taken past the node limit, from its controller", manager.CaptureUnit(&target));
+	Check("gamma1 perma: one capture only", !Library::Gamma1::Perma_Armed());
+	Check("gamma1 perma: the rival let it go", rivalManager.ControlNodes.Count == 0);
+	Check("gamma1 perma: to the controller's house, no node, no controller", target.LastOwningHouseSet == &houseA
+		&& manager.ControlNodes.Count == 2 && target.MindControlledBy == nullptr && target.MindControlledByAUnit);
+	AnimClass * const ring = target.MindControlRingAnim;
+	Check("gamma1 perma: the permanent ring", ring != nullptr && ring->Type == &ringType && ring->OwnerObject == &target);
+
+	// Taken again by another house: the old ring goes.
+	CaptureManagerClass rivalPerma;
+	rivalPerma.Owner = &rival;
+	rivalPerma.MaxControlNodes = 0;
+	target.Owner = &houseA;
+	Library::Gamma1::Arm_Perma(warhead);
+	Check("gamma1 perma: a permanent one taken again", rivalPerma.CaptureUnit(&target)
+		&& target.LastOwningHouseSet == &houseC && target.MindControlRingAnim != nullptr
+		&& target.MindControlRingAnim != ring);
+	target.Owner = &houseC;
+	Library::Gamma1::Arm_Perma(warhead);
+	Check("gamma1 perma: not one's own", !rivalPerma.CaptureUnit(&target) && !Library::Gamma1::Perma_Armed());
+	target.Owner = &houseB;
+	target.IronCurtainTimer.Start(100);
+	Library::Gamma1::Arm_Perma(warhead);
+	Check("gamma1 perma: not the iron-curtained", !rivalPerma.CaptureUnit(&target));
+	target.IronCurtainTimer.TimeLeft = 0;
+
+	for (int i = manager.ControlNodes.Count - 1; i >= 0; --i) {
+		delete manager.ControlNodes.Items[i];
+	}
+	manager.ControlNodes.Count = 0;
+	rival.CaptureManager = nullptr;
+	target.MindControlRingAnim = nullptr;
+	world.Rules.PermaControlledAnimationType = nullptr;
+	Library::Clear();
+}
+
 void Test_DrawLinks()
 {
 	HouseClass houseA;
@@ -654,6 +762,7 @@ int main()
 	Test_Civilian();
 	Test_Capture(world);
 	Test_PermaCapture(world);
+	Test_PermaCaptureGamma1(world);
 	Test_DrawLinks();
 	Test_SaveLoad();
 	if (failures == 0) {

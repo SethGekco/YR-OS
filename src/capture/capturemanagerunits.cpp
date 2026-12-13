@@ -361,6 +361,11 @@ void CaptureManagerClass::HandleOverload()
 bool CaptureManagerClass::CaptureUnit(AbstractClass * target)
 {
 	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 MindControl.Permanent= (Ares 0.1): the same, the
+		// controlled taken again, no node limit.
+		if (Library::Gamma1::Perma_Armed()) {
+			return Library::Gamma1::Perma_Capture(this, target);
+		}
 		// LIBRARY Alpha6 IsPermaControlled (1.08 SE): an armed capture is
 		// the Psychic Dominator's kind.
 		if (Library::Alpha6::Perma_Armed()) {

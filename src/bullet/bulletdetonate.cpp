@@ -171,6 +171,8 @@ void BulletClass::Detonate(CoordStruct const & coords)
 				// LIBRARY Alpha6 IsPermaControlled (1.08 SE): the capture
 				// below is for good.
 				Library::Alpha6::Arm_Perma(warhead);
+				// LIBRARY Gamma1 MindControl.Permanent= (Ares 0.1).
+				Library::Gamma1::Arm_Perma(warhead);
 			}
 			if (Owner->CaptureManager->CaptureUnit(Target) // 0x471D40
 				&& RulesClass::Instance->YuriMindControlSound != -1 // 0x8871E0; +0x214

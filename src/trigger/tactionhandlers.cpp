@@ -8,6 +8,8 @@
 #include "audio/voxclass.h"
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -119,7 +121,7 @@ bool TActionClass::DiplayDropFlare(HouseClass *, ObjectClass *, TriggerClass *, 
 }
 
 // gamemd 0x6E2290 TActionClass::PlayAnimAtWP(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
-bool TActionClass::PlayAnimAtWP(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+bool TActionClass::PlayAnimAtWP(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
 {
 	CellStruct cell;
 	ScenarioClass::Instance->GetWaypointCoords(&cell, Waypoint); // +0x44
@@ -127,6 +129,11 @@ bool TActionClass::PlayAnimAtWP(HouseClass *, ObjectClass *, TriggerClass *, Cel
 	AnimClass * const anim = GameNew<AnimClass>(AnimTypeClass::ArrayItems[Value], coords, 0, 1, 0x600u, 0, false); // 0x8B4154
 	if (anim != nullptr) {
 		anim->IsInert = true; // +0x198
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 MakeInfantryOwner= (Ares 0.1): the trigger's
+		// house is invoker, killer and victim.
+		Library::Gamma1::Own_Mutation(anim, house, house, house);
 	}
 	return true;
 }

@@ -705,6 +705,38 @@ AnimTypeClass * Warp_Away(TechnoClass * owner, AnimTypeClass * type);
 int Deployed_Damage(InfantryClass const * infantry, WarheadTypeClass const * warhead, int damage);
 bool Spares_Enemy(WarheadTypeClass const * warhead, HouseClass const * attacker, HouseClass const * victim);
 
+// Warhead and animation keys (gamma1control.cpp). MindControl.Permanent=
+// (with MindControl=yes): Arm_Perma (BulletClass::Detonate, beside
+// Alpha 6's) arms the capture after it, Perma_Capture (CaptureUnit) makes
+// it the Psychic Dominator's kind: one controlled (permanently too) is
+// let go by its controller and taken again, the controller's node limit
+// does not count, and buildings are taken (CanCapture's other tests
+// stay); the ring is PermaControlledAnimationType's, placed as Alpha 6
+// places it (Alpha6::Perma_Take). InfDeathAnim=: Inf_Death_Anim (as
+// Alpha 5's, ahead of it) the animation a soldier the warhead kills plays
+// in place of what its InfDeath= would choose, a mutation when it makes
+// infantry. [Animation] MakeInfantryOwner= (invoker, killer, victim,
+// neutral or random; read from the art with the animation type): who
+// owns the infantryman such an animation makes, through Infantry_Owner;
+// the invoker is the killer for InfDeathAnim (InfantryClass's mutation,
+// whose colours follow), the victim for the infantry type's DeathAnims
+// and the trigger's house for a trigger's PlayAnimAtWP (Own_Mutation
+// sets the house and its colours for those two; neutral the first
+// Civilian house, random any house of the game by the scenario's
+// random numbers). Modelled: the mutation's other checks (room, the
+// cell) stay InfDeath=9's.
+enum class MakeOwner { Invoker, Killer, Victim, Neutral, Random };
+void Read_Control_Keys(WarheadTypeClass const * warhead, INIClass * ini);
+void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini);
+AnimTypeClass * Inf_Death_Anim(WarheadTypeClass const * warhead, int death);
+bool Is_Death_Anim(WarheadTypeClass const * warhead, AnimTypeClass const * type);
+MakeOwner Make_Infantry_Owner(AnimTypeClass const * type);
+HouseClass * Infantry_Owner(AnimTypeClass const * type, HouseClass * invoker, HouseClass * killer, HouseClass * victim);
+void Own_Mutation(AnimClass * anim, HouseClass * invoker, HouseClass * killer, HouseClass * victim);
+void Arm_Perma(WarheadTypeClass const * warhead);
+bool Perma_Armed();
+bool Perma_Capture(CaptureManagerClass * manager, AbstractClass * target);
+
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
 bool Draw_Boon(BuildingClass * lab);
 
@@ -723,6 +755,7 @@ void Reset_Waves();
 void Reset_Bombs();
 void Reset_Armors();
 void Reset_Warheads();
+void Reset_Control();
 
 } // namespace Gamma1
 } // namespace Library

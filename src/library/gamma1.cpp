@@ -148,6 +148,7 @@ void Reset()
 	Reset_Bombs();
 	Reset_Armors();
 	Reset_Warheads();
+	Reset_Control();
 }
 
 } // namespace Gamma1
