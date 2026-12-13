@@ -1111,6 +1111,42 @@ void Assume_Control();
 void Advanced_Surfaces(RectangleStruct const * hidden, RectangleStruct const * composite, RectangleStruct const * tile,
 	RectangleStruct const * sidebar);
 
+// The random map changes (gamma1rmg.cpp), the manual's "Random Map
+// Generator":
+// - Archipelago_Offered: the dialog offers map type 0 (MapSeedClass::
+//   Init_Dialog). Random_Map_Theaters and Theater_Withheld: temperate,
+//   snow and desert offered (urban withheld; a kept urban choice shows as
+//   temperate). "Surprise Me" (MapSeedClass::Randomize) is not changed
+//   ("these options are not affected by the 'Surprise Me' function").
+// - Dialog_Template (UI's dialog templates, the random map dialog 0x105):
+//   the 'Place Urban Areas' box (id 0x6C6, a check box titled
+//   GUI:UrbanAreas) under the players' slider. Prepare_Urban_Box (the end
+//   of Init_Dialog) and Read_Urban_Box (MapSeedClass::Read_Dialog) keep
+//   its state for the session; Set_Urban_Areas sets it.
+// - Place_Urban_Areas: with the box checked, gamemd's town code
+//   (MapSeedClass::CreateTowns, Tiberian Sun's, which nothing calls in
+//   YR) at the generator's empty 85% step, on any map type; its objects
+//   Ares' hard-coded lists (Town_Buildings: 13 structures; Town_People:
+//   the six infantry, then the eight vehicles) in place of gamemd's.
+// - Default_String: ares.mix's strings (GUI:UrbanAreas, Name:Desert,
+//   STT:RMGUrbanAreas) when the tables lack them (StringTable::
+//   LoadString's miss).
+// Modelled: the box's place, the step the towns run at. Not built: the
+// bridges over rivers (gamemd's generator already bridges water between
+// dry land of one level on inland maps, MapRegionClass::Bridge; which
+// maps 0.1 adds bridges to is for the black-box check).
+bool Archipelago_Offered();
+int Random_Map_Theaters(int theaters);
+bool Theater_Withheld(int theater);
+void const * Dialog_Template(int id, void const * source);
+void Prepare_Urban_Box(void * dialog);
+void Read_Urban_Box(void * dialog);
+void Set_Urban_Areas(bool on);
+bool Place_Urban_Areas();
+char const * const * Town_Buildings(int & count);
+char const * const * Town_People(int & count, int & infantry);
+char16_t const * Default_String(char const * label);
+
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
 bool Draw_Boon(BuildingClass * lab);
 
@@ -1142,6 +1178,7 @@ void Reset_Spies();
 void Reset_Art();
 void Reset_Files();
 void Reset_Tools();
+void Reset_Rmg();
 
 } // namespace Gamma1
 } // namespace Library

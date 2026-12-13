@@ -161,6 +161,7 @@ void Reset()
 	Reset_Art();
 	Reset_Files();
 	Reset_Tools();
+	Reset_Rmg();
 }
 
 } // namespace Gamma1

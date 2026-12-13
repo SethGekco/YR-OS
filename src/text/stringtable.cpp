@@ -76,6 +76,10 @@ WideChar const * StringTable::LoadString(char const * label, char ** extraData,
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha7 -OUTMISSINGSTRS (CE): the label noted.
 		Library::Alpha7::Note_Missing(label);
+		// LIBRARY Gamma1 ares.mix (0.1): its random map strings.
+		if (WideChar const * const text = Library::Gamma1::Default_String(label)) {
+			return text;
+		}
 	}
 	CSFString * entry = new CSFString;
 	std::size_t const capacity = sizeof(entry->Text) / sizeof(entry->Text[0]);

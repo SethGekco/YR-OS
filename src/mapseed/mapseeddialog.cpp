@@ -1,5 +1,6 @@
 #include "library/alpha1.h"
 #include "library/alpha4.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "mapseed/mapseedclass.h"
 
@@ -88,8 +89,9 @@ void MapSeedClass::Init_Dialog(void * dialog)
 	list = Platform::Get_Dialog_Item(dialog, 0x405);
 	Empty(list);
 	if constexpr (Library::Points) {
-		// LIBRARY Alpha4 Archipelago (1.07): the archipelago too.
-		if (Library::Alpha4::Archipelago_Offered()) {
+		// LIBRARY Alpha4 Archipelago (1.07), Gamma1 (0.1): the archipelago
+		// too.
+		if (Library::Alpha4::Archipelago_Offered() || Library::Gamma1::Archipelago_Offered()) {
 			Add(list, MapTypeLabels[0], 0, 0x1332);
 		}
 	}
@@ -106,11 +108,14 @@ void MapSeedClass::Init_Dialog(void * dialog)
 		// LIBRARY Alpha1 Desert and Urban random maps (1.01): urban and
 		// desert too.
 		theaters = Library::Alpha1::Random_Map_Theaters();
+		// LIBRARY Gamma1 the Desert tileset (0.1): desert too.
+		theaters = Library::Gamma1::Random_Map_Theaters(theaters);
 	}
 	for (int i = 0; i < theaters; ++i) {
 		if constexpr (Library::Points) {
-			// LIBRARY Alpha4 (1.07): urban random maps withdrawn.
-			if (i == 2 && Library::Alpha4::Urban_Withdrawn()) {
+			// LIBRARY Alpha4 (1.07): urban random maps withdrawn; Gamma1
+			// (0.1) offers no urban.
+			if (i == 2 && (Library::Alpha4::Urban_Withdrawn() || Library::Gamma1::Theater_Withheld(i))) {
 				continue;
 			}
 		}
@@ -118,7 +123,7 @@ void MapSeedClass::Init_Dialog(void * dialog)
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha4 (1.07): a kept urban choice shows as temperate.
-		if (Theater == 2 && Library::Alpha4::Urban_Withdrawn()) {
+		if (Theater == 2 && (Library::Alpha4::Urban_Withdrawn() || Library::Gamma1::Theater_Withheld(Theater))) {
 			Theater = 0;
 		}
 	}
@@ -140,4 +145,8 @@ void MapSeedClass::Init_Dialog(void * dialog)
 	Platform::Send_Message(players, 0x406, 1, 0x80002); // TBM_SETRANGE, 2 to 8, redrawn
 	Platform::Send_Message(players, 0x405, 1, count);   // TBM_SETPOS
 	NumPlayers = count;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 'Place Urban Areas' (0.1): the box's state.
+		Library::Gamma1::Prepare_Urban_Box(dialog);
+	}
 }

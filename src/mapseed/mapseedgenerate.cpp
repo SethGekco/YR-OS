@@ -24,6 +24,7 @@
 #include "platform/window.h"
 #include "radar/radarclass.h"
 #include "library/alpha4.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/debuglog.h"
@@ -720,7 +721,8 @@ void MapSeedClass::Generate(bool preview, void * dialog)
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha4 PlaceUrbanAreas (1.07): Tiberian Sun's urban
 		// areas at this empty step.
-		if (Library::Alpha4::Place_Urban_Areas(MapType)) { // +0x3C
+		// Gamma1 'Place Urban Areas' (0.1): the same, on any map type.
+		if (Library::Alpha4::Place_Urban_Areas(MapType) || Library::Gamma1::Place_Urban_Areas()) { // +0x3C
 			CreateTowns(); // 0x5A5020
 		}
 	}

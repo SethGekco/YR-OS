@@ -7,6 +7,8 @@
 #include "game/globals.h"
 #include "graphics/readpcx.h"
 #include "graphics/surface.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "mapseed/mapseedclass.h"
 #include "mapseed/rmgcache.h"
 #include "mapseed/rmgcells.h"
@@ -217,6 +219,11 @@ void MapSeedClass::Read_Dialog(void * dialog)
 	NumPlayers = static_cast<int>(Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x3EB), 0x400, 0, 0)); // TBM_GETPOS
 	if (players != NumPlayers) {
 		RMG::SettingsChanged = true;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 'Place Urban Areas' (0.1): the box's state, for
+		// the next map (the other settings are not drawn again for it).
+		Library::Gamma1::Read_Urban_Box(dialog);
 	}
 	if (RMG::SettingsChanged) {
 		Randomize_For_Type(MapType); // 0x597260

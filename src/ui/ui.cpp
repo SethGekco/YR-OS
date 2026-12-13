@@ -7,6 +7,7 @@
 #include "library/alpha3.h"
 #include "library/alpha5.h"
 #include "library/alpha7.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "platform/keyboard.h"
 #include "platform/window.h"
@@ -68,6 +69,10 @@ void * UI::GetResource(char const * name, char const * type)
 			// Alpha7 [UISettings] (CE): the multi-engineer box, the hidden
 			// buttons, on the template so far.
 			if (void const * const later = Library::Alpha7::Dialog_Template(dialog, own != nullptr ? own : locked)) {
+				own = later;
+			}
+			// Gamma1 random maps (0.1): the 'Place Urban Areas' box.
+			if (void const * const later = Library::Gamma1::Dialog_Template(dialog, own != nullptr ? own : locked)) {
 				own = later;
 			}
 			if (own != nullptr) {

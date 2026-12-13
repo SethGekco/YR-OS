@@ -10,6 +10,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mapseed/mapseedclass.h"
@@ -562,6 +563,17 @@ void RMG::PlaceTownBuildings(DynamicVectorClass<CellStruct> const & cells)
 	for (char const * name : Names) {
 		names.AddItem(name);
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 'Place Urban Areas' (0.1): its hard-coded
+		// structures in place of CITY01 .. CITY18.
+		int own = 0;
+		if (char const * const * const list = Library::Gamma1::Town_Buildings(own)) {
+			names.Count = 0;
+			for (int i = 0; i < own; ++i) {
+				names.AddItem(list[i]);
+			}
+		}
+	}
 	HouseClass * const neutral = HouseClass::FindByCountryIndex(HouseTypeClass::FindIndexOfName("Neutral")); // 0x82BA08; 0x5117D0, 0x502D30
 	int placed = 0;
 	for (int attempts = 0; placed < wanted && attempts < wanted * 2 && names.Count > 1; ++attempts) {
@@ -632,8 +644,26 @@ void RMG::PlaceTownPeople(DynamicVectorClass<CellStruct> const & cells)
 	int const count = MapSeed_DrawScaled(1.1641532185403987e-09, 1.0, 5);
 	int placed = 0;
 	for (int attempts = 0; placed < count && attempts < count * 2; ++attempts) {
-		int const kind = MapSeed_DrawScaled(1.6298145059565582e-09, 0.0, 6); // 7 / (2^32 - 1), 0x7EDAF8
-		TechnoClass * const techno = MakeCivilian(kind, Names[kind], neutral);
+		char const * const * own = nullptr;
+		int ownCount = 0;
+		int ownInfantry = 0;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 'Place Urban Areas' (0.1): its hard-coded
+			// infantry and vehicles, one drawn (kind 0 infantry, 3 a
+			// vehicle for MakeCivilian).
+			own = Library::Gamma1::Town_People(ownCount, ownInfantry);
+		}
+		int kind;
+		char const * name;
+		if (own != nullptr) {
+			int const pick = MapSeed_DrawIndex(ownCount);
+			name = own[pick];
+			kind = pick < ownInfantry ? 0 : 3;
+		} else {
+			kind = MapSeed_DrawScaled(1.6298145059565582e-09, 0.0, 6); // 7 / (2^32 - 1), 0x7EDAF8
+			name = Names[kind];
+		}
+		TechnoClass * const techno = MakeCivilian(kind, name, neutral);
 		if (techno == nullptr) {
 			continue;
 		}
@@ -659,8 +689,24 @@ void RMG::PlaceRoadPeople(CellStruct const * at)
 	int const count = MapSeed_DrawScaled(9.31322574832319e-10, 1.0, 4);
 	int placed = 0;
 	for (int attempts = 0; placed < count && attempts < count * 2; ++attempts) {
-		int const kind = MapSeed_DrawScaled(1.3969838622484784e-09, 0.0, 5); // 6 / (2^32 - 1), 0x7EDA40
-		TechnoClass * const techno = MakeCivilian(kind, Names[kind], neutral);
+		char const * const * own = nullptr;
+		int ownCount = 0;
+		int ownInfantry = 0;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 'Place Urban Areas' (0.1): as PlaceTownPeople.
+			own = Library::Gamma1::Town_People(ownCount, ownInfantry);
+		}
+		int kind;
+		char const * name;
+		if (own != nullptr) {
+			int const pick = MapSeed_DrawIndex(ownCount);
+			name = own[pick];
+			kind = pick < ownInfantry ? 0 : 3;
+		} else {
+			kind = MapSeed_DrawScaled(1.3969838622484784e-09, 0.0, 5); // 6 / (2^32 - 1), 0x7EDA40
+			name = Names[kind];
+		}
+		TechnoClass * const techno = MakeCivilian(kind, name, neutral);
 		if (techno == nullptr) {
 			continue;
 		}

@@ -27,6 +27,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mapseed/mapseedclass.h"
 #include "mapseed/mapseedrandom.h"
@@ -426,6 +427,72 @@ void TestStartLamps(World & world)
 
 } // namespace
 
+// Library Gamma 1 'Place Urban Areas' (Ares 0.1): the town placers draw
+// from Ares' lists. The buildings: one of its 13 names known (CABUNK01,
+// the first), the rest make nothing. The people: of its 14 (six
+// infantry, then eight vehicles) only CIV1 .. CIV3, its first three, are
+// known here.
+void TestGamma1Towns(World & world)
+{
+	BuildingTypeClass * const bunker = Named<BuildingTypeClass>("CABUNK01", 0);
+	bunker->FoundationData = world.Foundation;
+	world.Buildings.push_back(bunker);
+	Library::Select(Library::Id::Gamma1);
+	int const pave = IsometricTileTypeClass::PaveTile;
+	IsometricTileTypeClass::PaveTile = 82;
+	Cell(8, 8)->IsoTileTypeIndex = 82;
+	{
+		Lend lend(world);
+		DynamicVectorClass<CellStruct> cells;
+		for (int i = 0; i < 40; ++i) {
+			cells.AddItem(At(8, 8));
+		}
+		Randomizer const before = MapSeedRandomizer;
+		int const wanted = static_cast<int>(static_cast<unsigned>(MapSeed_RandomRanged(2, 4)) >> 1);
+		int draws = 1;
+		int objects = 0;
+		for (int attempt = 0; attempt < wanted * 2; ++attempt) {
+			int const pick = MapSeed_DrawIndex(13);
+			++draws;
+			if (pick == 0) {
+				Skip(60);
+				draws += 60;
+				++objects;
+			}
+		}
+		MapSeedRandomizer = before;
+		int const made = Made();
+		RMG::PlaceTownBuildings(cells);
+		Check("Gamma1 PlaceTownBuildings: Ares' 13, CABUNK01 only known",
+			W20r::DrewTimes(before, draws) && Made() == made + objects);
+
+		DynamicVectorClass<CellStruct> spot;
+		spot.AddItem(At(8, 8));
+		Randomizer const first = MapSeedRandomizer;
+		int const count = MapSeed_DrawScaled(1.1641532185403987e-09, 1.0, 5);
+		int peopleDraws = 1;
+		int people = 0;
+		for (int attempt = 0; attempt < count * 2; ++attempt) {
+			int const pick = MapSeed_DrawIndex(14);
+			++peopleDraws;
+			if (pick < 3) {
+				Skip(120); // 60 tries: a cell and a facing (open)
+				peopleDraws += 120;
+				++people;
+			}
+		}
+		MapSeedRandomizer = first;
+		int const madeBefore = Made();
+		RMG::PlaceTownPeople(spot);
+		Check("Gamma1 PlaceTownPeople: Ares' 14, CIV1 .. CIV3 only known",
+			W20r::DrewTimes(first, peopleDraws) && Made() == madeBefore + people);
+	}
+	Cell(8, 8)->IsoTileTypeIndex = 0xFFFF;
+	IsometricTileTypeClass::PaveTile = pave;
+	Library::Clear();
+	world.Buildings.pop_back();
+}
+
 int main()
 {
 	RulesClass::Instance = new RulesClass;
@@ -447,6 +514,7 @@ int main()
 	TestTownBuildings(types, grid);
 	TestRoadsideBuildings(types);
 	TestStartLamps(types);
+	TestGamma1Towns(types);
 	if (W10a::failures != 0) {
 		std::printf("%d failure(s)\n", W10a::failures);
 		return 1;
