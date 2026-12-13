@@ -6,6 +6,7 @@
 #include "library/alpha4.h"
 #include "library/alpha7.h"
 #include "library/alpha8.h"
+#include "library/beta1.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
@@ -1669,6 +1670,18 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 				return;
 			}
 			Library::Alpha8::Release_Hunter_Seeker(Owner);
+			if (isPlayer) {
+				Unready(Library::Alpha2::Eva_Ready(Type, ""));
+			}
+			return;
+		}
+		// LIBRARY Beta1 Type=DropPod (NPatch 1.00): its infantry and
+		// vehicles down about the cell by drop pod.
+		if (Library::Beta1::Is_Drop_Pod_Clone(Type)) {
+			if (!IsReady) {
+				return;
+			}
+			Library::Beta1::Drop_Pods(Type, Owner, cell);
 			if (isPlayer) {
 				Unready(Library::Alpha2::Eva_Ready(Type, ""));
 			}

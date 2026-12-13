@@ -13,6 +13,8 @@
 #include "library/alpha4.h"
 #include "library/alpha5.h"
 #include "library/alpha7.h"
+#include "library/alpha8.h"
+#include "library/beta1.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -290,7 +292,11 @@ int AI_Kind(SuperWeaponTypeClass const * type)
 	}
 	bool const clone = Is_Clone(type) || Alpha1::Para_Drop_Clone(type) != nullptr || Alpha2::Is_Dominator_Clone(type)
 		|| Alpha2::Is_Nuke_Clone(type) || Alpha4::Is_Clone(type) || Alpha5::Is_Clone(type)
-		|| Alpha7::Is_Ion_Cannon(type);
+		|| Alpha7::Is_Ion_Cannon(type)
+		// 1.10's new kinds ("default for most of new SW" 0: no action
+		// unless AITargetingType= is given), NPatch's DropPod likewise.
+		|| Alpha8::Is_EMPulse_Clone(type) || Alpha8::Is_Upgrade_Clone(type)
+		|| Alpha8::Is_Hunter_Seeker_Clone(type) || Beta1::Is_Drop_Pod_Clone(type);
 	if (!clone) {
 		return -1;
 	}

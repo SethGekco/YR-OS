@@ -43,6 +43,7 @@ for the community libraries where an extension raised a limit
 | `Name=` | 48 characters (+0x64) | `abstracttype/abstracttypeclass.h` | low | layout |
 | Cameo / alt cameo file | 24 characters (+0x6D6, +0x6F5) | `types/technotypeclass.h` | medium | layout |
 | `Palette=` file | 31 characters (+0xDD0) | `types/technotypeclass.h`, `anim/animclass.h` (+0xDC) | low | layout |
+| Extra techno palettes | 1: a second art `Palette=` name on any techno type ends the game while the types load ("You have violated the limit of having only one extra building palette"; RockPatch 1.03 lifted it, Alpha 1) | `types/technotypeload.cpp` (TechnoTypeClass::Load), `convert/schemetable.cpp` (CountPaletteSchemes) | high: custom building and unit palettes | logic |
 | Building anim file names | 15 characters (Anim, Damaged, Garrisoned, BuildupFile) | `buildingtype/buildingtypeclass.h` | medium | layout |
 | `PowersUpBuilding=` | 23 characters (+0xE88) | `buildingtype/buildingtypeclass.h` | low | layout |
 | Voxel barrel file | 19 characters (+0x1714) | `buildingtype/buildingtypeclass.h` | low | layout |

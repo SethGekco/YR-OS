@@ -298,6 +298,9 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		case Id::Count:
 			break;
 		}
+		if (Chosen[index] == Id::Beta1) {
+			Beta1::Read_Super_Weapon_Type(type, ini);
+		}
 	}
 }
 

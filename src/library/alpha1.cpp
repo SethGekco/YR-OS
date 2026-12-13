@@ -429,6 +429,11 @@ AnimTypeClass * New_Infantry_Mutation(int infDeath)
 	return NewInfMutations.Find(infDeath - 10);
 }
 
+bool Unlimited_Palettes()
+{
+	return In_Series();
+}
+
 bool Special_Yuri_UI()
 {
 	if (Beta1::In_Series()) {

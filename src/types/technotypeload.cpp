@@ -15,6 +15,7 @@
 #include "ini/cciniclass.h"
 #include "mix/mixfileclass.h"
 #include "particle/particlesystemtypeclass.h"
+#include "library/alpha1.h"
 #include "library/alpha4.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
@@ -678,7 +679,13 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 	char const * const image = ImageFile;
 	art.ReadString(image, "Palette", "", PaletteFile, sizeof PaletteFile); // +0xDD0
 	LoadPalette(); // 0x717820
-	if (ColorScheme::CountPaletteSchemes() > 1) { // 0x626DA0
+	bool tooMany = ColorScheme::CountPaletteSchemes() > 1; // 0x626DA0
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha1 extra palettes (1.03): "Have infinite extra
+		// palettes for buildings, infantry and animations".
+		tooMany = tooMany && !Library::Alpha1::Unlimited_Palettes();
+	}
+	if (tooMany) {
 		// The debug print of 0x4068E0 (a no-op) says why: "You have
 		// violated the limit of having only one extra building palette."
 		Game::Exit(-1); // 0x6BEC50

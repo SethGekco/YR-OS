@@ -68,6 +68,7 @@ void Reset()
 	DetonateProximity = 0;
 	DescendProximity = 0;
 	AscentSpeed = 0;
+	Reset_Supers();
 }
 
 } // namespace Beta1

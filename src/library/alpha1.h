@@ -69,6 +69,15 @@ void Read_General(CCINIClass * ini);
 AnimTypeClass * New_Infantry_Death(int infDeath);
 AnimTypeClass * New_Infantry_Mutation(int infDeath);
 
+// "Have infinite extra palettes for buildings, infantry and animations"
+// (1.03, the 1.07 help's feat.htm): true in the series, when the
+// executable's limit of one techno palette scheme (a second art
+// Palette= name ends the game as TechnoTypeClass::Load reads it: "You
+// have violated the limit of having only one extra building palette")
+// is not kept. A building's animations take its palette, so they are
+// covered with it.
+bool Unlimited_Palettes();
+
 // Whether Yuri's side keeps its own side number for its archives: the
 // library is chosen and LoadSpecialYuriUI is on (with Beta 1,
 // [UISettings] UseSpecialThirdUI instead).

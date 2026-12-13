@@ -7,7 +7,13 @@
 // dropped or changed; docs/LIBRARIES.md lists what each reproduces and
 // how. Not game functions.
 
+#include "core/basicstructures.h"
+#include "runtime/vectorclass.h"
+
 class CCINIClass;
+class HouseClass;
+class INIClass;
+class SuperWeaponTypeClass;
 class TechnoTypeClass;
 
 namespace Library {
@@ -53,6 +59,26 @@ bool Is_Hunter(TechnoTypeClass const * type);
 // Whether a hunter `distance` leptons from its target detonates: within
 // HunterSeekerDetonateProximity= (never when it is 0 or not given).
 bool Detonates(int distance);
+
+// Type=DropPod (Adding_a_new_DropPod_SW.htm; beta1super.cpp), read at the
+// end of SuperWeaponTypeClass::LoadFromINI (any case; kept by the
+// superweapon's ID; another Type= ends it, a missing key keeps its
+// value): DropInf= and DropInfNum=, DropUnits= and DropUnitsNum= (names
+// that make no type passed over). Fired at a cell, its infantry then its
+// vehicles, each as many as its number (a list whose count is not its
+// numbers' drops none, as gamemd's paradrop lists), come down one to a
+// drop pod by gamemd's own drop pod (FootClass::RideDropPod, which no
+// executable code calls, and DropPodLocomotionClass: the fall from
+// DropPodHeight along DropPodAngle, DropPodWeapon's smoke, SMOKEY, and
+// the landing with DropPodPuff and DropPod): the first on the cell
+// nearest the target the first can stand on, each next on the first
+// neighbour of the last on the map (gamemd's drop-pod team's placing),
+// in guard. Drop_Pod_Kinds lists them; Drop_Pods answers how many went.
+void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini);
+bool Is_Drop_Pod_Clone(SuperWeaponTypeClass const * type);
+int Drop_Pod_Kinds(SuperWeaponTypeClass const * type, DynamicVectorClass<TechnoTypeClass *> & kinds);
+int Drop_Pods(SuperWeaponTypeClass const * type, HouseClass * house, CellStruct const & cell);
+void Reset_Supers();
 
 // Forgets the keys read (Library::Clear).
 void Reset();
