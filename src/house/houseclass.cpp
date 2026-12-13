@@ -1763,8 +1763,16 @@ CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimi
 		}
 		return CanBuildResult::Buildable;
 	}
-	if (owned->GetItemCount(type->GetArrayIndex()) < type->BuildLimit) {
-		return CanBuildResult::Buildable;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): what it deploys or undeploys into
+		// counts too.
+		if (owned->GetItemCount(type->GetArrayIndex()) + Library::Gamma1::Deployed_Count(this, type) < type->BuildLimit) {
+			return CanBuildResult::Buildable;
+		}
+	} else {
+		if (owned->GetItemCount(type->GetArrayIndex()) < type->BuildLimit) {
+			return CanBuildResult::Buildable;
+		}
 	}
 	if (!allowIfInProduction) {
 		return CanBuildResult::TemporarilyUnbuildable;

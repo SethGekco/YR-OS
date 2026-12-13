@@ -17,6 +17,7 @@
 #include "particle/particlesystemtypeclass.h"
 #include "library/alpha1.h"
 #include "library/alpha4.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -684,6 +685,8 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 		// LIBRARY Alpha1 extra palettes (1.03): "Have infinite extra
 		// palettes for buildings, infantry and animations".
 		tooMany = tooMany && !Library::Alpha1::Unlimited_Palettes();
+		// LIBRARY Gamma1 (Ares 0.1): no limit on custom palettes.
+		tooMany = tooMany && !Library::Gamma1::Unlimited_Palettes();
 	}
 	if (tooMany) {
 		// The debug print of 0x4068E0 (a no-op) says why: "You have

@@ -5,12 +5,14 @@
 // own: it carries no RockPatch or NPatch change.
 
 class AbstractClass;
+class AnimClass;
 class AnimTypeClass;
 class BuildingClass;
 class BuildingTypeClass;
 class FootClass;
 class HouseClass;
 class InfantryClass;
+class LightConvertClass;
 class ObjectClass;
 struct SHPStruct;
 class TechnoClass;
@@ -149,6 +151,64 @@ bool Plants_Bombs(TechnoClass const * planter);
 bool Has_Upgrade(HouseClass const * house, BuildingTypeClass const * type);
 bool Upgrade_Listed(HouseClass const * house, DynamicVectorClass<int> const & list);
 
+// "Custom Palettes" (Type 2): true in the series, where a second techno
+// palette scheme (another art Palette= name) does not end the game as
+// TechnoTypeClass::Load reads it.
+bool Unlimited_Palettes();
+
+// "Factory Load Sharing" (Type 2): whether `other` may let out what the
+// busy war factory `self` made: the same type (gamemd), any building of
+// the same Factory= and Naval= in the series.
+bool Shares_Load(BuildingClass const * self, BuildingClass const * other);
+
+// "New Construction Options" (Type 2): whether a cameo of `type` goes on
+// the sidebar as a factory comes up (BuildingClass::
+// UpdateConstructionOptions): always (gamemd), in the series only with a
+// factory for it (TechnoTypeClass::FindFactory as StripClass::Recalc
+// asks, which takes such a cameo off again).
+bool Has_Factory(TechnoTypeClass const * type);
+
+// '"Special" Weapons Only Functional In The Primary Slot' (Type 2): in the
+// series TechnoClass::Init sets up the secondary weapon's mind control,
+// parasite or temporal as it does the primary's, when the primary set
+// none of that kind up.
+void Special_Secondary(TechnoClass * techno);
+
+// "DestroyAnims Don't Remap" (Type 2): a building's DestroyAnims with
+// AltPalette= drawn in its owner's colour scheme (gamemd: the first
+// scheme). Note_Destroy_Anim as the building makes one, Forget_Anim as an
+// animation goes; Destroy_Anim_Convert answers the scheme's convert, null
+// outside the series or for any other animation.
+void Note_Destroy_Anim(AnimClass const * anim, HouseClass const * owner);
+LightConvertClass * Destroy_Anim_Convert(AnimClass const * anim);
+void Forget_Anim(AnimClass const * anim);
+
+// "BuildingTypes and InfantryTypes Do Not Reload Ammo Properly" (Type 2):
+// in the series infantry and buildings reload as vehicles do: a shot (or a
+// Hospital's or Armory's use) starts the reload when the type's Ammo is
+// not full and not ManualReload (Fired), and every frame TechnoClass::
+// Reload adds one when the timer has run out (Reloads true: the building's
+// instant refill when empty, never for a Hospital or an Armory, gives way
+// to it). Aircraft still reload only when docked.
+bool Reloads();
+void Fired(TechnoClass * techno);
+
+// "Unit Instances Not Counting Towards BuildLimit" (Type 2): what counts
+// toward `type`'s BuildLimit besides its own: the house's buildings of its
+// DeploysInto= or vehicles of its UndeploysInto= in the series, 0
+// otherwise. (Hijackers inside vehicles: gamemd counts them already.)
+int Deployed_Count(HouseClass * house, TechnoTypeClass const * type);
+
+// "The 100-Unit Bug" (Type 2): the AI's production picks (0x4FEA60,
+// 0x4FEEE0, 0x4FF210) keep three tables of 100 entries by type index; in
+// the series a pick over more types keeps the entries from 100 on here.
+// Begin_Pick at the start of a pick (the type count); Pick_Entry answers
+// entry `index` of table `table` (0 the counts, 1 the earliest frames, 2
+// the list) from 100 on, null past the types or outside a wide pick.
+void Begin_Pick(int types);
+bool Wide_Pick();
+int * Pick_Entry(int table, long long index);
+
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
 bool Draw_Boon(BuildingClass * lab);
 
@@ -156,6 +216,7 @@ bool Draw_Boon(BuildingClass * lab);
 // fixes' part.
 void Reset();
 void Reset_Type2();
+void Reset_Type2c();
 
 } // namespace Gamma1
 } // namespace Library

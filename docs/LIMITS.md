@@ -78,6 +78,8 @@ for the community libraries where an extension raised a limit
 | Occupy cells added / removed | 8 each | `buildingtype/buildingtypeclass.h` | low | layout |
 | Alternative FLH | 5 | `types/technotypeclass.h` (+0x85C) | medium | layout |
 | Gattling stages | 6 (`WeaponStage[6]`, `EliteStage[6]`) | `types/technotypeclass.h` (+0xCDC) | medium | layout |
+| AI production pick | 100 type indexes per kind: three tables of 100 entries on the stack of 0x4FEA60, 0x4FEEE0 and 0x4FF210 (wanted counts, earliest frames, the pick list); a type at 100 or above is counted into the next table and further up writes over the frame (the "100-unit bug"; FIX HouseTeamPickTableBound counts none of them) | `house/houseunitchoice.cpp` | high: lists of more than 100 InfantryTypes, VehicleTypes or AircraftTypes | logic only (the tables are locals) |
+| Sidebar cameos per tab | 75 (`StripClass::Cameos[75]`); the test (`CameoCount > 75`) lets a 76th in, one past the array | `sidebar/sidebarclass.h`, `sidebar/sidebarclass.cpp`, `sidebar/striprecalc.cpp` | high: mods with many buildable types per tab (graphic faults from about 74 shown, the "Whiteboy bug") | layout of StripClass, save |
 | Task force entries | 6 per task force (`Entries[6]`, team `CountObjects[6]`) | `team/taskforceclass.h`, `team/teamclass.h` | high: AI teams with more unit kinds | layout, save, format (map AI sections) |
 | AI trigger conditions | the fixed condition block (`Conditions[8]`) | `aitrigger/aitriggertypeclass.h` | low | layout |
 | Path segment | 24 directions per path (`PathDirections[24]`) | `foot/footclass.h` (+0x5E0) | medium: long detours re-path often | layout, save |
@@ -126,5 +128,8 @@ eleven (`[ArmorTypes]`, 1.10); 15 players' colours and the observer's
 (`[MenuColors]` 9 to 16, CE). NPatch (VK's 1.00 to AE) kept RockPatch's
 and SE moved the 16 colours to `[Colors]` `MPC01` to `MPC16`; AE gave
 every side its own section of keys, up to six sides with their own UI,
-and a mod folder searched before the game's (`-MOD<path>`). Add the
-other families' raised limits here as their libraries are built.
+and a mod folder searched before the game's (`-MOD<path>`). Ares 0.1
+lifted the 100-type limit of the AI's production picks (the "100-unit
+bug"; the sidebar's 75 cameos per tab stay) and the one extra techno
+palette. Add the other families' raised limits here as their libraries
+are built.

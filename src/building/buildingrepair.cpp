@@ -10,6 +10,8 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -180,6 +182,10 @@ int BuildingClass::Mission_Repair()
 			RestartProgress(this);
 			if (Type->Ammo != -1) { // +0x684
 				UseAmmo(this);
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma1 (Ares 0.1): a Hospital reloads.
+					Library::Gamma1::Fired(this);
+				}
 			}
 		} else if (MissionStatus == 2) {
 			StepProgress(this);
@@ -220,6 +226,10 @@ int BuildingClass::Mission_Repair()
 			IsReadyToCommence = false;
 			RestartProgress(this);
 			UseAmmo(this); // the type's Ammo is not asked here
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): an Armory reloads.
+				Library::Gamma1::Fired(this);
+			}
 		} else if (MissionStatus == 2) {
 			StepProgress(this);
 			if (ProgressDone(this, RulesClass::Instance->IRepairRate)) {

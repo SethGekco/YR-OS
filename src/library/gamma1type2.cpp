@@ -1,22 +1,30 @@
 #include "library/gamma1.h"
 
+#include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "capture/capturemanagerclass.h"
+#include "convert/colorscheme.h"
+#include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/library.h"
 #include "mission/missionclass.h"
+#include "parasite/parasiteclass.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
 #include "techno/technoclass.h"
+#include "temporal/temporalclass.h"
+#include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
 #include "wave/waveclass.h"
 
 #include <map>
+#include <new>
 #include <vector>
 
 // Not game functions: library Gamma 1's Type 2 fixes (gamma1.h).
@@ -191,6 +199,156 @@ void Reset_Type2()
 	BeamFirer = nullptr;
 	BeamWeapon = 0;
 	WaveWeapons.clear();
+}
+
+// Part (c).
+
+namespace {
+
+std::map<AnimClass const *, int> DestroyAnims;
+constexpr int PickTable = 100;
+std::vector<int> PickOverflow;
+int PickWidth = 0;
+
+} // namespace
+
+bool Unlimited_Palettes()
+{
+	return In_Series();
+}
+
+bool Shares_Load(BuildingClass const * self, BuildingClass const * other)
+{
+	if (!In_Series()) {
+		return other->Type == self->Type;
+	}
+	return other->Type->Factory == self->Type->Factory && other->Type->Naval == self->Type->Naval;
+}
+
+bool Has_Factory(TechnoTypeClass const * type)
+{
+	return !In_Series() || type->FindFactory(true, false, false, HouseClass::CurrentPlayer) != nullptr;
+}
+
+void Special_Secondary(TechnoClass * techno)
+{
+	if (!In_Series() || techno == nullptr) {
+		return;
+	}
+	WeaponTypeClass * const weapon = techno->GetWeapon(1)->WeaponType;
+	if (weapon == nullptr || weapon->Warhead == nullptr) {
+		return;
+	}
+	WarheadTypeClass const * const warhead = weapon->Warhead;
+	if (warhead->MindControl && techno->CaptureManager == nullptr) {
+		techno->CaptureManager = new (std::nothrow) CaptureManagerClass(techno, weapon->Damage, weapon->InfiniteMindControl);
+	}
+	if (warhead->Parasite && techno->WhatAmI() != AbstractType::Building) {
+		FootClass * const foot = static_cast<FootClass *>(techno);
+		if (foot->ParasiteImUsing == nullptr) {
+			foot->ParasiteImUsing = new (std::nothrow) ParasiteClass(foot);
+		}
+	}
+	if (warhead->Temporal && techno->TemporalImUsing == nullptr) {
+		techno->TemporalImUsing = new (std::nothrow) TemporalClass(techno);
+		if (techno->TemporalImUsing != nullptr) {
+			techno->TemporalImUsing->WarpPerStep = weapon->Damage;
+		}
+	}
+}
+
+void Note_Destroy_Anim(AnimClass const * anim, HouseClass const * owner)
+{
+	if (In_Series() && anim != nullptr && owner != nullptr) {
+		DestroyAnims[anim] = owner->ColorSchemeIndex;
+	}
+}
+
+LightConvertClass * Destroy_Anim_Convert(AnimClass const * anim)
+{
+	if (!In_Series() || anim == nullptr || anim->Type == nullptr || !anim->Type->AltPalette) {
+		return nullptr;
+	}
+	auto const found = DestroyAnims.find(anim);
+	if (found == DestroyAnims.end() || found->second < 0 || found->second >= ColorScheme::Array.Count) {
+		return nullptr;
+	}
+	ColorScheme const * const scheme = ColorScheme::Array.Items[found->second];
+	return scheme != nullptr ? scheme->LightConvert : nullptr;
+}
+
+void Forget_Anim(AnimClass const * anim)
+{
+	DestroyAnims.erase(anim);
+}
+
+bool Reloads()
+{
+	return In_Series();
+}
+
+void Fired(TechnoClass * techno)
+{
+	if (!In_Series() || techno == nullptr) {
+		return;
+	}
+	AbstractType const kind = techno->WhatAmI();
+	if (kind != AbstractType::Infantry && kind != AbstractType::Building) {
+		return;
+	}
+	TechnoTypeClass const * const type = techno->GetTechnoType();
+	if (type != nullptr && type->Ammo > 0 && techno->Ammo < type->Ammo && !type->ManualReload) {
+		techno->StartReloading();
+	}
+}
+
+int Deployed_Count(HouseClass * house, TechnoTypeClass const * type)
+{
+	if (!In_Series() || house == nullptr || type == nullptr) {
+		return 0;
+	}
+	int count = 0;
+	if (type->DeploysInto != nullptr) {
+		count += house->OwnedBuildingTypes.GetItemCount(type->DeploysInto->ArrayIndex);
+	}
+	if (type->UndeploysInto != nullptr) {
+		count += house->OwnedUnitTypes.GetItemCount(type->UndeploysInto->ArrayIndex);
+	}
+	return count;
+}
+
+void Begin_Pick(int types)
+{
+	PickWidth = 0;
+	PickOverflow.clear();
+	if (!In_Series() || types <= PickTable) {
+		return;
+	}
+	PickWidth = types - PickTable;
+	PickOverflow.assign(static_cast<std::size_t>(3 * PickWidth), 0);
+	for (int i = 0; i < PickWidth; ++i) {
+		PickOverflow[static_cast<std::size_t>(PickWidth + i)] = 0x7FFFFFFF;
+	}
+}
+
+bool Wide_Pick()
+{
+	return PickWidth > 0;
+}
+
+int * Pick_Entry(int table, long long index)
+{
+	if (PickWidth == 0 || table < 0 || table > 2 || index < PickTable || index >= PickTable + PickWidth) {
+		return nullptr;
+	}
+	return &PickOverflow[static_cast<std::size_t>(table * PickWidth + (index - PickTable))];
+}
+
+void Reset_Type2c()
+{
+	DestroyAnims.clear();
+	PickOverflow.clear();
+	PickWidth = 0;
 }
 
 } // namespace Gamma1

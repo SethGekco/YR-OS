@@ -12,6 +12,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/beta2.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -142,8 +143,16 @@ int KickOutFoot(BuildingClass & self, TechnoClass * techno, CellStruct cell)
 			int const count = self.Owner->Buildings.Count; // +0x78
 			for (int i = 0; i < count; ++i) {
 				BuildingClass * const other = self.Owner->Buildings.Items[i]; // +0x6C
-				if (other->Type != self.Type || other == &self) {
-					continue;
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma1 (Ares 0.1): any factory of the same
+					// Factory= and Naval=.
+					if (!Library::Gamma1::Shares_Load(&self, other) || other == &self) {
+						continue;
+					}
+				} else {
+					if (other->Type != self.Type || other == &self) {
+						continue;
+					}
 				}
 				if (other->GetCurrentMission() == Mission::Guard && other->Factory == nullptr) { // +0x524
 					FactoryClass * const factory = self.Factory;

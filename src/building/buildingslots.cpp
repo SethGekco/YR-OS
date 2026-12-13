@@ -6,6 +6,8 @@
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "radar/radarclass.h"
@@ -518,6 +520,12 @@ void AddBuildableCameos(DynamicVectorClass<T *> const & types, AbstractType kind
 {
 	for (int i = 0; i < types.Count; ++i) {
 		if (HouseClass::CurrentPlayer->CanBuild(types.Items[i], false, true) != CanBuildResult::Unbuildable) { // 0x4F7870
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): only with a factory for it.
+				if (!Library::Gamma1::Has_Factory(types.Items[i])) {
+					continue;
+				}
+			}
 			TabClass::Instance.AddCameo(kind, i); // 0x6A6300
 		}
 	}

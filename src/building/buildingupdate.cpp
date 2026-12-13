@@ -18,6 +18,7 @@
 #include "infantry/infantryclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
@@ -358,8 +359,18 @@ void BuildingClass::Update()
 	if (GetTechnoType()->IsGattling && GetGattlingValue() > 0) { // slot 33; +0xCD5; 0x70DDF0
 		++TurretAnimFrame; // +0x148
 	}
-	if (Ammo == 0 && !Type->Hospital && !Type->Armory) { // +0x2FC; +0x16C1, +0x16C2
-		Ammo = Type->Ammo; // +0x684
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): the reload timer, Hospitals and
+		// Armories too.
+		if (Library::Gamma1::Reloads()) {
+			Reload(); // slot 265
+		} else if (Ammo == 0 && !Type->Hospital && !Type->Armory) {
+			Ammo = Type->Ammo;
+		}
+	} else {
+		if (Ammo == 0 && !Type->Hospital && !Type->Armory) { // +0x2FC; +0x16C1, +0x16C2
+			Ammo = Type->Ammo; // +0x684
+		}
 	}
 	if (GetCurrentMission() != Mission::Attack) {
 		// The gattling runs down a while after the last shot. Quirk kept:

@@ -12,6 +12,8 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
@@ -922,6 +924,12 @@ void InfantryClass::Update()
 	}
 	nextMission();
 	UpdatePanic(); // 0x5200B0
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): infantry reload.
+		if (Library::Gamma1::Reloads()) {
+			Reload(); // slot 265
+		}
+	}
 	// unknown_bool_6DA drops when the soldier has no destination, is not
 	// crawling and the timer at +0x6C8 has run out (inlined).
 	if (Destination == nullptr && !Crawling && unknown_bool_6DA && unknown_Timer_6C8.GetTimeLeft() == 0) { // +0x6DB; +0x6DA

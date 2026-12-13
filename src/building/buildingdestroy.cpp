@@ -10,6 +10,8 @@
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "power/powerclass.h"
@@ -553,6 +555,10 @@ void BuildingClass::Destory(unsigned unused, TechnoClass * killer, bool noSurviv
 			if (GameNewWorks<AnimClass>) {
 				CoordStruct buffer;
 				anim = GameNew<AnimClass>(kind, *GetRenderCoords(&buffer), 0, 1, 0x600u, 0, false); // slot 43
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): in the owner's colours.
+				Library::Gamma1::Note_Destroy_Anim(anim, Owner);
 			}
 			// The palette is written into the animation unchecked (a null
 			// one when operator new failed).

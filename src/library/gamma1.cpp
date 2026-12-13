@@ -147,6 +147,7 @@ bool Hush_Move_Sound(FootClass const * foot)
 void Reset()
 {
 	Reset_Type2();
+	Reset_Type2c();
 }
 
 } // namespace Gamma1

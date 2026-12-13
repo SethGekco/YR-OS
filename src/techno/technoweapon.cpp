@@ -682,6 +682,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 		}
 
 		DecreaseAmmo();          // slot 228
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): infantry and buildings reload.
+			Library::Gamma1::Fired(this);
+		}
 		Mark(MarkType::Change);  // slot 73
 		if (FirerMayBeRevealed(this) && IsObject(target)) {
 			HouseClass * const house = static_cast<ObjectClass *>(target)->GetOwningHouse();

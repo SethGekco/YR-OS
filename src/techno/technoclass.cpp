@@ -2000,6 +2000,7 @@ bool TechnoClass::EnterIdleMode(bool, bool)
 #include "library/beta3.h"
 #include "library/alpha7.h"
 #include "library/alpha8.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 
 namespace {
@@ -3526,6 +3527,10 @@ void TechnoClass::Init()
 		if (made) {
 			TemporalImUsing->WarpPerStep = GetWeapon(0)->WeaponType->Damage; // +0x4C
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): the secondary weapon's too.
+		Library::Gamma1::Special_Secondary(this);
 	}
 	if (GetTechnoType()->AirstrikeTeam > 0) { // +0x61C
 		Airstrike = new (std::nothrow) AirstrikeClass(this); // +0x294

@@ -10,6 +10,8 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
@@ -69,8 +71,20 @@ void PickForTeams(HouseClass & house, AbstractType kind, DynamicVectorClass<Obje
 	for (int i = 0; i < TableSize; ++i) {
 		earliest[i] = 0x7FFFFFFF;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): the entries past 100, for a longer
+		// type list.
+		Library::Gamma1::Begin_Pick(types.Count);
+	}
 	// Entry `index` of `table` in the frame; null past it.
 	auto at = [&frame](int * table, long long index) -> int * {
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): from 100 on in the library's
+			// tables.
+			if (index >= TableSize && Library::Gamma1::Wide_Pick()) {
+				return Library::Gamma1::Pick_Entry(static_cast<int>((table - frame) / TableSize), index);
+			}
+		}
 		if constexpr (Fixes::Enabled) {
 			// FIX HouseTeamPickTableBound: the executable indexes its three
 			// tables of 100 entries by type index unchecked (a type at 100

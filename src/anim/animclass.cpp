@@ -6,6 +6,8 @@
 #include "display/displayclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
 #include "saveload/classids.h"
@@ -182,6 +184,10 @@ void AnimClass::UnmarkAllOccupationBits(CoordStruct const & coords)
 AnimClass::~AnimClass()
 {
 	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): forgotten as a DestroyAnim.
+		Library::Gamma1::Forget_Anim(this);
+	}
 	if (Game::IsActive) { // 0xA8E9A0
 		if (OwnerObject != nullptr) { // +0xCC
 			// Whether another animation follows the same owner; the count

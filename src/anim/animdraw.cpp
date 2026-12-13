@@ -11,6 +11,7 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "library/alpha4.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
@@ -165,6 +166,11 @@ void AnimClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 			convert = ColorScheme::Array.Items[0]->LightConvert;
 		}
 		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): a building's DestroyAnims in its
+			// owner's colour scheme.
+			if (LightConvertClass * const owners = Library::Gamma1::Destroy_Anim_Convert(this)) {
+				convert = owners;
+			}
 			// LIBRARY Alpha4 Palette (1.07): the animation's own palette.
 			if (ConvertClass * const own = Library::Alpha4::Anim_Palette(Type)) {
 				convert = own;
