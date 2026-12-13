@@ -304,6 +304,12 @@ void Fired(TechnoClass * techno)
 		return;
 	}
 	TechnoTypeClass const * const type = techno->GetTechnoType();
+	// Gamma 2 (0.2): "Hospital=yes and Armory=yes buildings still not
+	// reload ammo".
+	if (Gamma_Series() >= 2 && kind == AbstractType::Building
+		&& (static_cast<BuildingTypeClass const *>(type)->Hospital || static_cast<BuildingTypeClass const *>(type)->Armory)) {
+		return;
+	}
 	if (type != nullptr && type->Ammo > 0 && techno->Ammo < type->Ammo && !type->ManualReload) {
 		techno->StartReloading();
 	}

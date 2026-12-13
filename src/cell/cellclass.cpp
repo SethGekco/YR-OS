@@ -10,6 +10,7 @@
 #include "library/alpha2.h"
 #include "library/alpha5.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
@@ -1786,7 +1787,12 @@ void CellClass::DrawOverlay(Point2D const & location, RectangleStruct const & bo
 		return;
 	}
 	if (type->Wall) { // +0x2A8
-		ConvertClass * const colours = ColorScheme::Array.Items[HouseClass::CurrentPlayer->ColorSchemeIndex]->LightConvert; // 0xB054D4; 0xA83D4C; +0x16054; +0x30C
+		int scheme = HouseClass::CurrentPlayer->ColorSchemeIndex; // 0xA83D4C; +0x16054
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 (Ares 0.2): the wall's owner's colours.
+			scheme = Library::Gamma2::Wall_Scheme(WallOwnerIndex, scheme); // +0x50
+		}
+		ConvertClass * const colours = ColorScheme::Array.Items[scheme]->LightConvert; // 0xB054D4; +0x30C
 		CC_Draw_Shape(DSurface::Temp, colours, image, frameHere, &where, &bounds, 0x4E00, nullptr, -2 - height, 2,
 			static_cast<short>(Intensity_Normal), 0, nullptr, 0, 0, 0); // +0x10A, signed
 		return;

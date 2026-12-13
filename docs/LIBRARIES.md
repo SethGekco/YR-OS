@@ -639,16 +639,16 @@ vanilla changes first; rows not built yet say "planned".
 | artmd `NewTheater=yes` buildings get theater art whatever their first letter | fix | planned |
 | `Cloakable=yes` works on `AircraftTypes` and `BuildingTypes` | fix | planned |
 | Destroyable cliffs collapse under any weapon | fix | planned |
-| A hijacked vehicle sent into a Grinder also refunds its hijacker | fix | planned |
-| Slaves change owner with their enslaver | fix | planned |
+| A hijacked vehicle sent into a Grinder also refunds its hijacker | fix | built 12-13 (UnitClass, a vehicle eaten by a grinder): the hijacker's refund (its infantry type's, for the vehicle's house) is paid with the vehicle's |
+| Slaves change owner with their enslaver | fix | built 12-13 (TechnoClass::SetOwningHouse): a slave master changing hands for any reason (captured, mind-controlled, freed) gives every slave that exists the same house first |
 | Mirage disguise covers turret and barrel | fix | planned |
-| Negative `Damage` with a warhead `AnimList`: no internal error on firing | fix | planned |
+| Negative `Damage` with a warhead `AnimList`: no internal error on firing | fix | built 12-13 (MapClass's explosion pick by damage): a damage of -25 or less takes the list's first entry, as -24 to -1 do in gamemd. Modelled: which entry (the page does not say) |
 | New construction options: a second cause removed (a house not in a buildable building's Owner list) | fix | planned |
-| Reinforcement trigger actions skip absent `Player@X` houses | fix | planned |
-| Walls are remapped to their owner's colour | fix | planned |
-| Summoned airstrikes no longer need `[General] SovParaDropInf` | fix | planned |
+| Reinforcement trigger actions skip absent `Player@X` houses | fix | built 12-13 (TActionClass::SpawnTeam, SpawnTeamAtWP, ChronoInTeam): a team type whose house is none (TeamTypeClass::GetHouse: no Owner and a Player@X slot nobody plays) makes nothing and the action answers false |
+| Walls are remapped to their owner's colour | fix | built 12-13 (CellClass::DrawOverlay): a Wall=yes overlay is drawn in the colours of the house its cell's WallOwnerIndex names (the player's when that is none) |
+| Summoned airstrikes no longer need `[General] SovParaDropInf` | fix | built 12-13 (AirstrikeClass::Launch): with SovParaDropInf empty the planes are sent with no passenger type (-1; an airstrike boards none) |
 | The AI respects `BuildLimit` when creating teams; `[GlobalControls] AllowBypassBuildLimit` (list of boolean, by difficulty easy, medium, hard; default `no,no,no`) | vanilla change | planned |
-| `Hospital=yes` and `Armory=yes` buildings do not reload Ammo | fix | planned |
+| `Hospital=yes` and `Armory=yes` buildings do not reload Ammo | fix | built 12-13 (Gamma 1's reload start after a Hospital's or Armory's use, BuildingClass's repair missions): in series 2 their use starts no reload; other buildings and infantry reload as in Gamma 1 |
 | Multi Engineer: `[General] EngineerCaptureLevel` (float percent, default 1.0), `EngineerDamage` (float percent, default 0.0), `EngineerAlwaysCaptureTech` (boolean, default yes), `EngineerDamageCursor.Frame`, `EngineerDamageCursor.Count`, `EngineerDamageCursor.Interval`, `EngineerDamageCursor.MiniFrame`, `EngineerDamageCursor.MiniCount`, `EngineerDamageCursor.HotSpot` (cursor) | restored | planned |
 | Multi Engineer checkbox: `[UISettings] AllowMultiEngineer` (uimd.ini, boolean, default no) | restored | planned |
 | Vehicle Thief without `Thief`/`Infiltrate`/`Agent` | restored | planned |

@@ -9,6 +9,7 @@
 #include "library/alpha2.h"
 #include "library/alpha4.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -1614,7 +1615,11 @@ AnimTypeClass * MapClass::SelectDamageAnimation(int damage, WarheadTypeClass * w
 	}
 	// As above: -24 to -1 gives the first entry; -25 or less reads before
 	// the list (quirk kept).
-	int const index = step / 25;
+	int index = step / 25;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2): -25 or less, the first entry too.
+		index = Library::Gamma2::Anim_List_Index(index);
+	}
 	if constexpr (Fixes::Enabled) {
 		if (index < 0) { // FIX MapDamageAnimNegative
 			return nullptr;

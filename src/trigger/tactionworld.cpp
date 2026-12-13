@@ -5,6 +5,8 @@
 // the calls are made on.
 #include "trigger/tactionclass.h"
 
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "trigger/tactioncoords.h"
 
 #include "anim/animclass.h"
@@ -461,6 +463,12 @@ bool TActionClass::SpawnTeam(HouseClass *, ObjectClass *, TriggerClass *, CellSt
 	if (TeamType == nullptr) { // +0x30
 		return false;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2): no team for a house the map lacks.
+		if (Library::Gamma2::No_Team_House(TeamType)) {
+			return false;
+		}
+	}
 	return Reinforcements::Send(TeamType, -1); // 0x65D8E0
 }
 
@@ -469,6 +477,12 @@ bool TActionClass::SpawnTeamAtWP(HouseClass *, ObjectClass *, TriggerClass *, Ce
 {
 	if (TeamType == nullptr || Waypoint == -1) { // +0x30, +0x44
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2): no team for a house the map lacks.
+		if (Library::Gamma2::No_Team_House(TeamType)) {
+			return false;
+		}
 	}
 	return Reinforcements::Send(TeamType, Waypoint); // 0x65D8E0
 }
@@ -749,6 +763,12 @@ bool TActionClass::ChronoInTeam(HouseClass *, ObjectClass *, TriggerClass *, Cel
 {
 	if (TeamType == nullptr || Waypoint == -1) { // +0x30, +0x44
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2): no team for a house the map lacks.
+		if (Library::Gamma2::No_Team_House(TeamType)) {
+			return false;
+		}
 	}
 	return Reinforcements::ChronoIn(TeamType, Waypoint); // 0x65EC30
 }

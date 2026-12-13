@@ -1,10 +1,15 @@
 #include "library/gamma2.h"
 
+#include "house/houseclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "library/gamma2cursor.h"
 #include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
 #include "saveload/classids.h"
+#include "spawn/slavemanagerclass.h"
+#include "team/teamtypeclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
@@ -68,6 +73,55 @@ void Free_Building(TechnoClass * unit)
 	if (In_Series() && unit != nullptr && unit->WhatAmI() == AbstractType::Building) {
 		unit->QueueMission(Mission::Guard, false);
 	}
+}
+
+int Hijacker_Refund(TechnoClass const * unit)
+{
+	if (!In_Series() || unit == nullptr) {
+		return 0;
+	}
+	int const index = unit->HijackerInfantryType;
+	if (index < 0 || index >= InfantryTypeClass::Array.Count || InfantryTypeClass::Array.Items[index] == nullptr) {
+		return 0;
+	}
+	return InfantryTypeClass::Array.Items[index]->GetRefund(unit->Owner, false);
+}
+
+void Slaves_Follow(TechnoClass * master, HouseClass * house)
+{
+	if (!In_Series() || master == nullptr || house == nullptr || master->SlaveManager == nullptr) {
+		return;
+	}
+	DynamicVectorClass<SlaveControl *> & nodes = master->SlaveManager->SlaveNodes;
+	for (int i = 0; i < nodes.Count; ++i) {
+		InfantryClass * const slave = nodes.Items[i] != nullptr ? nodes.Items[i]->Slave : nullptr;
+		if (slave != nullptr && slave->Owner != house) {
+			slave->SetOwningHouse(house, true);
+		}
+	}
+}
+
+int Anim_List_Index(int index)
+{
+	return In_Series() && index < 0 ? 0 : index;
+}
+
+bool No_Team_House(TeamTypeClass const * type)
+{
+	return In_Series() && type != nullptr && type->GetHouse() == nullptr;
+}
+
+int Wall_Scheme(int owner, int current)
+{
+	if (!In_Series() || owner < 0 || owner >= HouseClass::ArrayCount || HouseClass::ArrayItems[owner] == nullptr) {
+		return current;
+	}
+	return HouseClass::ArrayItems[owner]->ColorSchemeIndex;
+}
+
+bool Airstrike_Without_Paradrop(int count)
+{
+	return In_Series() && count <= 0;
 }
 
 void Reset()

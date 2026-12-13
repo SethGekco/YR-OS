@@ -7,6 +7,8 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "saveload/classids.h"
 #include "team/reinforcements.h"
@@ -287,7 +289,15 @@ void AirstrikeClass::Launch(ObjectClass * target)
 	// elite: the passenger type is SovParaDropInf's first entry (+0xC74,
 	// its Items at +0xC78) whichever.
 	int typeIndex = AirstrikeTeamType->ArrayIndex;                                 // +0xDF8
-	int const passengerType = RulesClass::Instance->SovParaDropInf.Items[0]->ArrayIndex; // +0xDF8
+	bool none = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2): no SovParaDropInf needed.
+		none = Library::Gamma2::Airstrike_Without_Paradrop(RulesClass::Instance->SovParaDropInf.Count);
+	}
+	int passengerType = -1;
+	if (!none) {
+		passengerType = RulesClass::Instance->SovParaDropInf.Items[0]->ArrayIndex; // +0xDF8
+	}
 	int count = AirstrikeTeam;
 	if (Owner->Veterancy.IsElite()) { // 0x750010
 		count = EliteAirstrikeTeam;

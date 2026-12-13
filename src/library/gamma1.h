@@ -245,7 +245,9 @@ void Forget_Anim(AnimClass const * anim);
 // not full and not ManualReload (Fired), and every frame TechnoClass::
 // Reload adds one when the timer has run out (Reloads true: the building's
 // instant refill when empty, never for a Hospital or an Armory, gives way
-// to it). Aircraft still reload only when docked.
+// to it). Aircraft still reload only when docked. Gamma 2: a Hospital's
+// or an Armory's use starts none ("Hospital=yes and Armory=yes buildings
+// still not reload ammo"); other buildings and infantry as here.
 bool Reloads();
 void Fired(TechnoClass * techno);
 

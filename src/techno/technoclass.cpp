@@ -2001,6 +2001,7 @@ bool TechnoClass::EnterIdleMode(bool, bool)
 #include "library/alpha7.h"
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 
 namespace {
@@ -3856,6 +3857,11 @@ bool TechnoClass::SetOwningHouse(HouseClass * house, bool announce)
 	(void)announce; // not read
 	if (house == Owner) { // +0x21C
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2): a slave master's slaves change hands
+		// with it.
+		Library::Gamma2::Slaves_Follow(this, house);
 	}
 	if (Owner == HouseClass::CurrentPlayer && IsSelected) { // 0xA83D4C; +0x83
 		Deselect(); // slot 84

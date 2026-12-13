@@ -4,6 +4,8 @@
 // disassembly).
 #include "unit/unitclass.h"
 
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
@@ -176,6 +178,13 @@ void UnitClass::UpdatePosition(int how)
 				PlayRandomOf(GetTechnoType()->DieSound, where);
 			}
 			here->Owner->GiveMoney(GetRefund()); // slot 175; 0x4F9950
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 (Ares 0.2): the hijacker inside paid out too.
+				int const hijacker = Library::Gamma2::Hijacker_Refund(this);
+				if (hijacker != 0) {
+					here->Owner->GiveMoney(hijacker);
+				}
+			}
 			while (Passengers.FirstPassenger != nullptr) { // +0x118
 				FootClass * const passenger = RemoveFirstPassenger(); // 0x4DE710
 				if (passenger == nullptr) {
