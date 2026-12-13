@@ -19,10 +19,12 @@ class ObjectTypeClass;
 class BuildingTypeClass;
 class CaptureManagerClass;
 class CCINIClass;
+class CellClass;
 class FootClass;
 class HouseClass;
 class INIClass;
 class InfantryClass;
+class InfantryTypeClass;
 class LightConvertClass;
 class ObjectClass;
 class SuperClass;
@@ -428,6 +430,60 @@ void Firestorm_Update(HouseClass * house);
 int Firestorm_Frame(BuildingClass const * wall, int frame);
 bool Firestorm_Stops(BulletClass * bullet);
 
+// The side and country sections (gamma1side.cpp; the manual's "Sides &
+// Countries"), read with the rules' [General] and a map's (a later read
+// without a key keeps it), for any side in [Sides] and any country in
+// [Countries]. Read_Sides: from Read_General.
+//
+// [Side] DefaultDisguise=, Crew=: the side's disguise for its spies and
+// permanently disguised infantry, and its crew; null for no key or a name
+// that makes no infantry type (gamemd's then: AlliedDisguise,
+// SovietDisguise, ThirdDisguise past the second side; AlliedCrew,
+// SovietCrew, ThirdCrew, the Technician past the third).
+void Read_Sides(CCINIClass * ini);
+InfantryTypeClass * Default_Disguise(int side);
+InfantryTypeClass * Crew(int side);
+
+// [Side] SurvivorDivisor=: the survivors of `building` with its side's
+// divisor, counted as gamemd counts with its own (none for 0 or less, the
+// divisor doubled when captured, the refund over it, 1 to 5); -1 when the
+// side's section gives none (gamemd's: Allied, Soviet and Third divisors,
+// none past the third side).
+int Survivors(BuildingClass const * building);
+
+// [Side] AI.BaseDefenseCounts= (one number a difficulty, 0 past the list)
+// and AI.BaseDefenses= (-1 when the section gives none; a name that makes
+// no building type null), in place of [AI]'s Allied, Soviet and Third
+// lists (gamemd: the third side's defences and no defence gaps past it).
+bool Counts_Answer(int side);
+int Base_Defense_Count(int side, int difficulty);
+int Base_Defenses(int side);
+BuildingTypeClass * Base_Defense(int side, int index);
+
+// [Side] ParaDrop.Types= (infantry and vehicle types) and ParaDrop.Num=:
+// the side's paradrop (Type=ParaDrop; the American one stays the
+// country's), a key not given being gamemd's list of the side (Ally for
+// the first, Yuri for the third, Sov for any other). One PDPLANE for each
+// type that is one, carrying its number; lists of unequal length drop
+// none, as gamemd's Allied and Yuri lists. False when the side's section
+// gives neither key (gamemd's paradrop). Board_Units (Create_Paradrop): a
+// plane sent for vehicles boards them; false when none is being sent.
+bool Para_Drop(HouseClass * house, int plane, CellClass * target);
+bool Board_Units(TechnoClass * plane, HouseClass * house, int kind, int count);
+
+// [Country] RandomSelectionWeight= (default 1): a random country
+// (SessionClass::Random_Side) is any Multiplay=yes country, each as likely
+// as its weight over the sum of theirs (none for 0); gamemd draws one of
+// the first ten. -1 when no country weighs anything.
+int Random_Country();
+
+// [Country] AI.PowerPlants=: the computer short of power builds the last
+// of the list it can build (CanBuild; as gamemd's Soviets take the
+// advanced plant when they can), else the first; `plant`, gamemd's choice
+// (GDIPowerPlant, ThirdPowerPlant, NodAdvancedPower or NodRegularPower),
+// without the key.
+BuildingTypeClass * Ai_Power_Plant(HouseClass * house, BuildingTypeClass * plant);
+
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
 bool Draw_Boon(BuildingClass * lab);
 
@@ -439,6 +495,7 @@ void Reset_Type2c();
 void Reset_Type2d();
 void Reset_Type3();
 void Reset_Type3f();
+void Reset_Sides();
 
 } // namespace Gamma1
 } // namespace Library

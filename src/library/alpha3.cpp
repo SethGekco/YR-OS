@@ -16,6 +16,7 @@
 #include "library/alpha8.h"
 #include "library/beta1.h"
 #include "library/beta3.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -155,6 +156,9 @@ void Read_General(CCINIClass * ini)
 
 bool Fourth_Counts_Answer(int side)
 {
+	if (Gamma1::In_Series()) {
+		return Gamma1::Counts_Answer(side);
+	}
 	if (Beta3::In_Series()) {
 		return Beta3::Counts_Answer(side);
 	}
@@ -163,6 +167,9 @@ bool Fourth_Counts_Answer(int side)
 
 int Fourth_Base_Defense_Count(int side, int difficulty)
 {
+	if (Gamma1::In_Series()) {
+		return Gamma1::Base_Defense_Count(side, difficulty);
+	}
 	if (Beta3::In_Series()) {
 		return Beta3::Base_Defense_Count(side, difficulty);
 	}
@@ -171,6 +178,9 @@ int Fourth_Base_Defense_Count(int side, int difficulty)
 
 InfantryTypeClass * Fourth_Crew(int side)
 {
+	if (Gamma1::In_Series()) {
+		return Gamma1::Crew(side);
+	}
 	if (Beta3::In_Series()) {
 		return Beta3::Crew(side);
 	}
@@ -191,6 +201,9 @@ int Fourth_Survivors(int side)
 
 int Fourth_Base_Defenses(int side)
 {
+	if (Gamma1::In_Series()) {
+		return Gamma1::Base_Defenses(side);
+	}
 	if (Beta3::In_Series()) {
 		return Beta3::Base_Defenses(side);
 	}
@@ -199,6 +212,9 @@ int Fourth_Base_Defenses(int side)
 
 BuildingTypeClass * Fourth_Base_Defense(int side, int index)
 {
+	if (Gamma1::In_Series()) {
+		return Gamma1::Base_Defense(side, index);
+	}
 	if (Beta3::In_Series()) {
 		return Beta3::Base_Defense(side, index);
 	}

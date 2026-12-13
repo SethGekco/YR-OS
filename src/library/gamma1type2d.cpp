@@ -124,6 +124,7 @@ void Low_Power_Past_Three(HouseClass * house)
 
 void Read_General(CCINIClass * ini)
 {
+	Read_Sides(ini); // the rules' and a map's
 	if (ini == nullptr || ini != CCINIClass::INI_Rules) {
 		return;
 	}

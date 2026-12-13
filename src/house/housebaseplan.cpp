@@ -14,6 +14,7 @@
 #include "library/alpha3.h"
 #include "library/alpha7.h"
 #include "library/alpha8.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -117,7 +118,8 @@ DynamicVectorClass<BuildingTypeClass *> BaseDefensesOf(HouseClass const & house,
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha3 FourthBaseDefenses (1.06): the fourth side's list
 		// (gamemd's: the third side's), taken the same way; Beta3 (NPatch
-		// AE) any side's own section's.
+		// AE) any side's own section's; Gamma1 (Ares 0.1) any side's own
+		// AI.BaseDefenses=.
 		int const count = Library::Alpha3::Fourth_Base_Defenses(side);
 		if (count != -1) {
 			DynamicVectorClass<BuildingTypeClass *> result;
@@ -980,6 +982,9 @@ int HouseClass::AI_BaseConstructionUpdate()
 			// LIBRARY Alpha8 PowerPlant= and PowerPlants= (1.10): the
 			// side section's plants.
 			plant = Library::Alpha8::Ai_Power_Plant(this, plant);
+			// LIBRARY Gamma1 [Country] AI.PowerPlants= (Ares 0.1): the
+			// country's plants.
+			plant = Library::Gamma1::Ai_Power_Plant(this, plant);
 		}
 		if constexpr (Fixes::Enabled) {
 			// FIX HouseNoPowerPlantType: the executable reads a null plant

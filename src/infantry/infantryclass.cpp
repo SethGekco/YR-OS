@@ -978,6 +978,10 @@ void InfantryClass::ClearDisguise()
 		if (InfantryTypeClass * const own = Library::Beta3::Disguise(Owner->SideIndex)) {
 			Disguise = own;
 		}
+		// LIBRARY Gamma1 side DefaultDisguise= (Ares 0.1): the same.
+		if (InfantryTypeClass * const own = Library::Gamma1::Default_Disguise(Owner->SideIndex)) {
+			Disguise = own;
+		}
 	}
 }
 
@@ -1111,8 +1115,12 @@ ObjectTypeClass * InfantryClass::GetDisguise(bool disguisedAgainstAllies) const
 	RulesClass const * const rules = RulesClass::Instance;
 	if (player != nullptr) {
 		if constexpr (Library::Points) {
-			// LIBRARY Beta3 side Disguise= (NPatch AE): any side's own.
+			// LIBRARY Beta3 side Disguise= (NPatch AE): any side's own;
+			// Gamma1 side DefaultDisguise= (Ares 0.1) the same.
 			if (InfantryTypeClass * const own = Library::Beta3::Disguise(player->SideIndex)) {
+				return own;
+			}
+			if (InfantryTypeClass * const own = Library::Gamma1::Default_Disguise(player->SideIndex)) {
 				return own;
 			}
 		}

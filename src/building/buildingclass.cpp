@@ -739,8 +739,12 @@ int BuildingClass::GetCrewCount() const
 		// building gives one survivor (the help: the key "is only known to
 		// allow one survivor"); gamemd none.
 		// LIBRARY Beta3 side SurvivorDivisor= (NPatch AE): any side's own
-		// divisor, counted as gamemd counts with its own.
-		int const own = Library::Beta3::Survivors(this);
+		// divisor, counted as gamemd counts with its own; Gamma1 (Ares 0.1)
+		// the same.
+		int own = Library::Beta3::Survivors(this);
+		if (own == -1) {
+			own = Library::Gamma1::Survivors(this);
+		}
 		if (own != -1) {
 			return own;
 		}

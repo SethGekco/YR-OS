@@ -1,0 +1,424 @@
+#include "library/gamma1.h"
+
+#include "aircraft/aircraftclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "cell/cellclass.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
+#include "rules/rulesclass.h"
+#include "scenario/scenarioclass.h"
+#include "side/sideclass.h"
+#include "team/reinforcements.h"
+#include "unittype/unittypeclass.h"
+
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+// Not game functions: library Gamma 1's side and country sections (the
+// manual's "Sides & Countries"); gamma1.h.
+
+namespace Library {
+namespace Gamma1 {
+
+namespace {
+
+// A side section's keys, by the side's name.
+struct SideKeys
+{
+	std::string Side;
+	std::string Disguise; // DefaultDisguise=
+	std::string Crew;     // Crew=
+	bool HasDivisor = false;
+	int Divisor = 0;      // SurvivorDivisor=
+	bool HasDefenses = false;
+	std::vector<std::string> Defenses; // AI.BaseDefenses=
+	bool HasCounts = false;
+	std::vector<int> Counts;           // AI.BaseDefenseCounts=
+	bool HasDropTypes = false;
+	std::vector<std::string> DropTypes; // ParaDrop.Types=
+	bool HasDropNum = false;
+	std::vector<int> DropNum;           // ParaDrop.Num=
+};
+std::vector<SideKeys> Sides;
+
+// A country section's keys, by the country's name.
+struct CountryKeys
+{
+	std::string Country;
+	int Weight = 1; // RandomSelectionWeight=
+	bool HasPlants = false;
+	std::vector<std::string> Plants; // AI.PowerPlants=
+};
+std::vector<CountryKeys> Countries;
+
+// Set while Para_Drop sends a plane of vehicles.
+bool DroppingUnits = false;
+
+SideKeys const * Keys_Of(int side)
+{
+	if (!In_Series() || side < 0 || side >= SideClass::Array.Count) {
+		return nullptr;
+	}
+	char const * const name = SideClass::Array.Items[side]->ID;
+	for (SideKeys const & keys : Sides) {
+		if (keys.Side == name) {
+			return &keys;
+		}
+	}
+	return nullptr;
+}
+
+CountryKeys const * Country_Of(char const * country)
+{
+	if (!In_Series() || country == nullptr) {
+		return nullptr;
+	}
+	for (CountryKeys const & keys : Countries) {
+		if (keys.Country == country) {
+			return &keys;
+		}
+	}
+	return nullptr;
+}
+
+template<class Keys>
+Keys & Made(std::vector<Keys> & all, std::string Keys::*name, char const * section)
+{
+	for (Keys & keys : all) {
+		if (keys.*name == section) {
+			return keys;
+		}
+	}
+	all.emplace_back();
+	all.back().*name = section;
+	return all.back();
+}
+
+std::string Trimmed(char const * text)
+{
+	while (*text == ' ' || *text == '\t') {
+		++text;
+	}
+	std::string name(text);
+	while (!name.empty() && (name.back() == ' ' || name.back() == '\t')) {
+		name.pop_back();
+	}
+	return name;
+}
+
+// The names of a list, blanks about each trimmed, empty ones left out.
+std::vector<std::string> Names(char * value)
+{
+	std::vector<std::string> names;
+	for (char * token = std::strtok(value, ","); token != nullptr; token = std::strtok(nullptr, ",")) {
+		std::string name = Trimmed(token);
+		if (!name.empty()) {
+			names.push_back(name);
+		}
+	}
+	return names;
+}
+
+std::vector<int> Numbers(char * value)
+{
+	std::vector<int> numbers;
+	for (char * token = std::strtok(value, ","); token != nullptr; token = std::strtok(nullptr, ",")) {
+		numbers.push_back(std::atoi(token));
+	}
+	return numbers;
+}
+
+InfantryTypeClass * Infantry(std::string const & name)
+{
+	if (name.empty()) {
+		return nullptr;
+	}
+	int const index = InfantryTypeClass::FindIndex(name.c_str());
+	return index != -1 ? InfantryTypeClass::Array.Items[index] : nullptr;
+}
+
+BuildingTypeClass * Building(std::string const & name)
+{
+	int const index = BuildingTypeClass::FindIndex(name.c_str());
+	return index != -1 ? BuildingTypeClass::Array.Items[index] : nullptr;
+}
+
+} // namespace
+
+void Read_Sides(CCINIClass * ini)
+{
+	if (ini == nullptr) {
+		return;
+	}
+	char value[0x400];
+	for (int side = 0; side < SideClass::Array.Count; ++side) {
+		char const * const section = SideClass::Array.Items[side]->ID;
+		if (ini->GetSection(section) == nullptr) {
+			continue;
+		}
+		if (ini->ReadString(section, "DefaultDisguise", "", value, 0x20) != 0) {
+			Made(Sides, &SideKeys::Side, section).Disguise = Trimmed(value);
+		}
+		if (ini->ReadString(section, "Crew", "", value, 0x20) != 0) {
+			Made(Sides, &SideKeys::Side, section).Crew = Trimmed(value);
+		}
+		if (ini->ReadString(section, "SurvivorDivisor", "", value, sizeof(value)) != 0) {
+			SideKeys & keys = Made(Sides, &SideKeys::Side, section);
+			keys.HasDivisor = true;
+			keys.Divisor = ini->ReadInteger(section, "SurvivorDivisor", 0);
+		}
+		if (ini->ReadString(section, "AI.BaseDefenses", "", value, sizeof(value)) != 0) {
+			SideKeys & keys = Made(Sides, &SideKeys::Side, section);
+			keys.HasDefenses = true;
+			keys.Defenses = Names(value);
+		}
+		if (ini->ReadString(section, "AI.BaseDefenseCounts", "", value, sizeof(value)) != 0) {
+			SideKeys & keys = Made(Sides, &SideKeys::Side, section);
+			keys.HasCounts = true;
+			keys.Counts = Numbers(value);
+		}
+		if (ini->ReadString(section, "ParaDrop.Types", "", value, sizeof(value)) != 0) {
+			SideKeys & keys = Made(Sides, &SideKeys::Side, section);
+			keys.HasDropTypes = true;
+			keys.DropTypes = Names(value);
+		}
+		if (ini->ReadString(section, "ParaDrop.Num", "", value, sizeof(value)) != 0) {
+			SideKeys & keys = Made(Sides, &SideKeys::Side, section);
+			keys.HasDropNum = true;
+			keys.DropNum = Numbers(value);
+		}
+	}
+	for (int country = 0; country < HouseTypeClass::Array.Count; ++country) {
+		char const * const section = HouseTypeClass::Array.Items[country]->ID;
+		if (ini->GetSection(section) == nullptr) {
+			continue;
+		}
+		if (ini->ReadString(section, "RandomSelectionWeight", "", value, sizeof(value)) != 0) {
+			Made(Countries, &CountryKeys::Country, section).Weight = ini->ReadInteger(section, "RandomSelectionWeight", 1);
+		}
+		if (ini->ReadString(section, "AI.PowerPlants", "", value, sizeof(value)) != 0) {
+			CountryKeys & keys = Made(Countries, &CountryKeys::Country, section);
+			keys.HasPlants = true;
+			keys.Plants = Names(value);
+		}
+	}
+}
+
+InfantryTypeClass * Default_Disguise(int side)
+{
+	SideKeys const * const keys = Keys_Of(side);
+	return keys != nullptr ? Infantry(keys->Disguise) : nullptr;
+}
+
+InfantryTypeClass * Crew(int side)
+{
+	SideKeys const * const keys = Keys_Of(side);
+	return keys != nullptr ? Infantry(keys->Crew) : nullptr;
+}
+
+int Survivors(BuildingClass const * building)
+{
+	if (building == nullptr || building->Owner == nullptr) {
+		return -1;
+	}
+	SideKeys const * const keys = Keys_Of(building->Owner->SideIndex);
+	if (keys == nullptr || !keys->HasDivisor) {
+		return -1;
+	}
+	int divisor = keys->Divisor;
+	if (divisor <= 0) {
+		return 0;
+	}
+	if (building->HasBeenCaptured) {
+		divisor += divisor;
+	}
+	int const crew = building->Type->GetRefund(building->Owner, false) / divisor;
+	if (crew < 1) {
+		return 1;
+	}
+	return crew > 5 ? 5 : crew;
+}
+
+bool Counts_Answer(int side)
+{
+	SideKeys const * const keys = Keys_Of(side);
+	return keys != nullptr && keys->HasCounts;
+}
+
+int Base_Defense_Count(int side, int difficulty)
+{
+	SideKeys const * const keys = Keys_Of(side);
+	if (keys == nullptr || difficulty < 0 || difficulty >= static_cast<int>(keys->Counts.size())) {
+		return 0;
+	}
+	return keys->Counts[difficulty];
+}
+
+int Base_Defenses(int side)
+{
+	SideKeys const * const keys = Keys_Of(side);
+	return keys != nullptr && keys->HasDefenses ? static_cast<int>(keys->Defenses.size()) : -1;
+}
+
+BuildingTypeClass * Base_Defense(int side, int index)
+{
+	SideKeys const * const keys = Keys_Of(side);
+	if (keys == nullptr || index < 0 || index >= static_cast<int>(keys->Defenses.size())) {
+		return nullptr;
+	}
+	return Building(keys->Defenses[index]);
+}
+
+bool Para_Drop(HouseClass * house, int plane, CellClass * target)
+{
+	if (house == nullptr) {
+		return false;
+	}
+	int const side = house->SideIndex;
+	SideKeys const * const keys = Keys_Of(side);
+	if (keys == nullptr || (!keys->HasDropTypes && !keys->HasDropNum)) {
+		return false;
+	}
+	// A key not given is gamemd's list of the side (the Allied for side 0,
+	// Yuri's for side 2, the Soviet for any other).
+	RulesClass const * const rules = RulesClass::Instance;
+	DynamicVectorClass<InfantryTypeClass *> const & infantry = side == 0 ? rules->AllyParaDropInf
+		: side == 2 ? rules->YuriParaDropInf : rules->SovParaDropInf;
+	DynamicVectorClass<int> const & counts = side == 0 ? rules->AllyParaDropNum
+		: side == 2 ? rules->YuriParaDropNum : rules->SovParaDropNum;
+	std::vector<std::string> types;
+	if (keys->HasDropTypes) {
+		types = keys->DropTypes;
+	} else {
+		for (int i = 0; i < infantry.Count; ++i) {
+			types.emplace_back(infantry.Items[i] != nullptr ? infantry.Items[i]->ID : "");
+		}
+	}
+	std::vector<int> numbers;
+	if (keys->HasDropNum) {
+		numbers = keys->DropNum;
+	} else {
+		for (int i = 0; i < counts.Count; ++i) {
+			numbers.push_back(counts.Items[i]);
+		}
+	}
+	if (types.size() != numbers.size() || plane == -1 || target == nullptr) {
+		return true; // lists of unequal length drop none, as gamemd's
+	}
+	for (std::size_t i = 0; i < types.size(); ++i) {
+		int const soldier = types[i].empty() ? -1 : InfantryTypeClass::FindIndex(types[i].c_str());
+		if (soldier != -1) {
+			Reinforcements::Create_Paradrop(house, plane, 1, Mission::ParadropApproach, target, nullptr, soldier,
+				numbers[i]);
+			continue;
+		}
+		int const vehicle = types[i].empty() ? -1 : UnitTypeClass::FindIndex(types[i].c_str());
+		if (vehicle == -1) {
+			continue;
+		}
+		DroppingUnits = true;
+		Reinforcements::Create_Paradrop(house, plane, 1, Mission::ParadropApproach, target, nullptr, vehicle,
+			numbers[i]);
+		DroppingUnits = false;
+	}
+	return true;
+}
+
+bool Board_Units(TechnoClass * plane, HouseClass * house, int kind, int count)
+{
+	if (!DroppingUnits) {
+		return false;
+	}
+	if (plane->WhatAmI() != AbstractType::Aircraft || kind == -1 || count <= 0) {
+		return true;
+	}
+	AircraftClass * const aircraft = static_cast<AircraftClass *>(plane);
+	UnitTypeClass * const type = UnitTypeClass::Array.Items[kind];
+	if (type == nullptr) {
+		return true;
+	}
+	aircraft->HasPassengers = true;
+	for (int made = 0; made < count; ++made) {
+		FootClass * const passenger = static_cast<FootClass *>(type->CreateObject(house));
+		if (passenger != nullptr) {
+			passenger->Limbo();
+			aircraft->Passengers.AddPassenger(passenger);
+		}
+	}
+	return true;
+}
+
+int Random_Country()
+{
+	if (!In_Series()) {
+		return -1;
+	}
+	int total = 0;
+	for (int i = 0; i < HouseTypeClass::Array.Count; ++i) {
+		HouseTypeClass const * const country = HouseTypeClass::Array.Items[i];
+		if (country != nullptr && country->Multiplay) {
+			CountryKeys const * const keys = Country_Of(country->ID);
+			int const weight = keys != nullptr ? keys->Weight : 1;
+			total += weight > 0 ? weight : 0;
+		}
+	}
+	if (total <= 0) {
+		return -1;
+	}
+	int left = ScenarioClass::Instance->Random.RandomRanged(0, total - 1);
+	for (int i = 0; i < HouseTypeClass::Array.Count; ++i) {
+		HouseTypeClass const * const country = HouseTypeClass::Array.Items[i];
+		if (country == nullptr || !country->Multiplay) {
+			continue;
+		}
+		CountryKeys const * const keys = Country_Of(country->ID);
+		int const weight = keys != nullptr ? keys->Weight : 1;
+		if (weight <= 0) {
+			continue;
+		}
+		if (left < weight) {
+			return i;
+		}
+		left -= weight;
+	}
+	return -1;
+}
+
+BuildingTypeClass * Ai_Power_Plant(HouseClass * house, BuildingTypeClass * plant)
+{
+	if (house == nullptr || house->Type == nullptr) {
+		return plant;
+	}
+	CountryKeys const * const keys = Country_Of(house->Type->ID);
+	if (keys == nullptr || !keys->HasPlants) {
+		return plant;
+	}
+	BuildingTypeClass * first = nullptr;
+	for (std::size_t i = keys->Plants.size(); i-- > 0;) {
+		BuildingTypeClass * const type = Building(keys->Plants[i]);
+		if (type == nullptr) {
+			continue;
+		}
+		first = type;
+		if (house->CanBuild(type, false, false) == CanBuildResult::Buildable) {
+			return type;
+		}
+	}
+	return first != nullptr ? first : plant;
+}
+
+void Reset_Sides()
+{
+	Sides.clear();
+	Countries.clear();
+	DroppingUnits = false;
+}
+
+} // namespace Gamma1
+} // namespace Library

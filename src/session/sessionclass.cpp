@@ -3,6 +3,7 @@
 #include "library/alpha1.h"
 #include "library/alpha5.h"
 #include "library/alpha7.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 
@@ -1243,6 +1244,12 @@ int SessionClass::Random_Side()
 		// LIBRARY Alpha1 NewPlayableCountries (1.02).
 		if (Library::Alpha1::More_Countries()) {
 			return ScenarioClass::Instance->Random.RandomRanged(0, Library::Alpha1::Last_Random_Country());
+		}
+		// LIBRARY Gamma1 RandomSelectionWeight= (Ares 0.1): any Multiplay
+		// country, by its weight.
+		int const weighted = Library::Gamma1::Random_Country();
+		if (weighted != -1) {
+			return weighted;
 		}
 	}
 	return ScenarioClass::Instance->Random.RandomRanged(0, 9); // 0xA8B230 +0x218; 0x65C7E0

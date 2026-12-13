@@ -481,7 +481,8 @@ int BaseDefenseCountOf(RulesClass const * rules, int side, int difficulty)
 {
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha3 FourthBaseDefenseCounts (1.06): the fourth side's
-		// (gamemd's: none); Beta3 (NPatch AE) any side's own section's.
+		// (gamemd's: none); Beta3 (NPatch AE) any side's own section's;
+		// Gamma1 (Ares 0.1) any side's own AI.BaseDefenseCounts=.
 		if (Library::Alpha3::Fourth_Counts_Answer(side)) {
 			return Library::Alpha3::Fourth_Base_Defense_Count(side, difficulty);
 		}

@@ -9,6 +9,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/alpha4.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -841,8 +842,10 @@ int Reinforcements::Create_Paradrop(HouseClass * house, int aircraftType, int co
 			return made - 1;
 		}
 		if constexpr (Library::Points) {
-			// LIBRARY Alpha4 ParaDropUnits (1.07): vehicles aboard instead.
-			if (Library::Alpha4::Board_Units(plane, house, passengerType, passengerCount)) {
+			// LIBRARY Alpha4 ParaDropUnits (1.07): vehicles aboard instead;
+			// Gamma1 ParaDrop.Types= (Ares 0.1) the same.
+			if (Library::Alpha4::Board_Units(plane, house, passengerType, passengerCount)
+				|| Library::Gamma1::Board_Units(plane, house, passengerType, passengerCount)) {
 				passengerType = -1;
 			}
 		}

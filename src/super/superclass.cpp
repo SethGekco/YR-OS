@@ -1752,6 +1752,14 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 					}
 					return;
 				}
+				// LIBRARY Gamma1 side ParaDrop.Types=, ParaDrop.Num= (Ares
+				// 0.1): any side's own lists, vehicles too.
+				if (kind == 5 && Library::Gamma1::Para_Drop(Owner, plane, target)) {
+					if (isPlayer) {
+						Unready("EVA_ReinforcementsReady");
+					}
+					return;
+				}
 			}
 			if (kind == 6) {
 				if (rules->AmerParaDropInf.Count == rules->AmerParaDropNum.Count) { // +0xC14, +0xC30
