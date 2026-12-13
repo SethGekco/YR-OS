@@ -1,5 +1,7 @@
 #include "file/cdfileclass.h"
 
+#include "library/beta3.h"
+#include "library/library.h"
 #include "platform/findfile.h"
 #include "runtime/wstring.h"
 
@@ -138,6 +140,17 @@ CDFileClass::CDFileClass()
 // gamemd 0x47AE10 CDFileClass::SetFileName(const char*)
 char const * CDFileClass::SetFileName(char const * fileName)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Beta3 -MOD<path> (NPatch AE): the mod's folder first.
+		if (!IsDisabled) {
+			if (char const * const own = Library::Beta3::Mod_File(fileName)) {
+				BufferIOFileClass::SetFileName(own);
+				if (BufferIOFileClass::Exists(false)) {
+					return GetFileName();
+				}
+			}
+		}
+	}
 	BufferIOFileClass::SetFileName(fileName);
 	if (IsDisabled || First == nullptr || BufferIOFileClass::Exists(false)) {
 		return GetFileName(); // slot 1

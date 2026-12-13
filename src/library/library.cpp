@@ -518,6 +518,9 @@ void Start_Up(int argc, char const * const * argv)
 		case Id::Count:
 			break;
 		}
+		if (Chosen[index] == Id::Beta3) {
+			Beta3::Start_Up(argc, argv);
+		}
 	}
 }
 

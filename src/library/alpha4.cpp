@@ -14,6 +14,7 @@
 #include "ini/iniclass.h"
 #include "library/alpha1.h"
 #include "library/alpha7.h"
+#include "library/beta3.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/vectorclass.h"
@@ -271,7 +272,10 @@ ConvertClass * Anim_Palette(AnimTypeClass const * type)
 
 void Read_General(CCINIClass * ini)
 {
-	LoadScreenTextOff = ini->ReadBool("General", "DisableLoadScreenText", LoadScreenTextOff);
+	// Beta 3 (NPatch AE): "Can be placed only in primary rules file".
+	if (Beta3::Primary_Rules(ini)) {
+		LoadScreenTextOff = ini->ReadBool("General", "DisableLoadScreenText", LoadScreenTextOff);
+	}
 }
 
 bool Load_Screen_Text_Disabled()

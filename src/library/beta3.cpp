@@ -16,6 +16,7 @@ void Reset()
 {
 	Reset_Sides();
 	Reset_Eva();
+	Reset_Mod();
 }
 
 } // namespace Beta3

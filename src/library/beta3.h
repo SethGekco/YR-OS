@@ -99,6 +99,31 @@ void Read_Eva(char const * line, INIClass * ini);
 char const * Side_Eva(char const * line, int side);
 void Reset_Eva();
 
+// -MOD<path> on the command line (ExtendedCommandLineSwitches.htm: "NPatch
+// support multi-mod system. So you can launch mods from any folder! Just
+// add to command line -MOD<path to mod dir>. Example: -MODC:\MyMod";
+// beta3mod.cpp), read as the game starts (Library::Start_Up; any letter
+// case, the last one given): every file the game looks for by a name of
+// its own (no drive or root) is looked for in the mod's folder first, then
+// where gamemd looks (its folder, then its search paths; CDFileClass::
+// SetFileName, not when the file's search is off). Modelled: files the
+// game writes anew go where gamemd puts them; the mod's folder does not
+// stand for -CD (a disc is asked for as before). Mod_File: the mod's path
+// of `fileName`, null when there is no folder or the name is not the
+// game's own; Set_Mod_Folder as the switch sets it (a trailing separator
+// added unless it ends in '\', '/' or ':': '/' when the folder has one,
+// else '\'); Mod_Folder: the folder, "" for none.
+void Start_Up(int argc, char const * const * argv);
+void Set_Mod_Folder(char const * folder);
+char const * Mod_Folder();
+char const * Mod_File(char const * fileName);
+void Reset_Mod();
+
+// "Can be placed only in primary rules file" (Misc.htm, of
+// DisableLoadScreenText): whether `ini` may give such a key, the rules
+// file itself (CCINIClass::INI_Rules); any file outside the series.
+bool Primary_Rules(CCINIClass const * ini);
+
 // Forgets the keys read (Library::Clear).
 void Reset_Sides();
 void Reset();
