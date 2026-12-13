@@ -2,6 +2,7 @@
 // foundation) and the small pieces only it calls.
 #include "game/winmain.h"
 
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -794,6 +795,10 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 	// The language archives opened with no CD wanted.
 	int const required = Game::RequiredCD; // 0x81C1D0
 	CDDriveManagerClass::SetRequiredCD(-2); // 0x4790B0
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): the expansion archives first.
+		Library::Gamma1::Open_Expansions();
+	}
 	MixFileClass::LANGMD = new (std::nothrow) MixFileClass("LANGMD.MIX", &MixFileClass::ArchiveKey);     // 0x7C8E17 with 0x28; 0x5B3C20; 0x884E04
 	MixFileClass::LANGUAGE = new (std::nothrow) MixFileClass("LANGUAGE.MIX", &MixFileClass::ArchiveKey); // 0x884E00
 	CDDriveManagerClass::SetRequiredCD(required);

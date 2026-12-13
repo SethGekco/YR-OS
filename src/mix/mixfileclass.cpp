@@ -569,6 +569,7 @@ template MixFileClass * VectorClass<MixFileClass *>::GetItem(int) const;
 #include "drawing/videomodeset.h"
 #include "file/rawfileclass.h"
 #include "library/alpha7.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 
 #include <cstdio>
@@ -588,6 +589,12 @@ bool MixFileClass::Bootstrap()
 		} // 0x65CA00
 		if (!exists) {
 			continue;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): open already (before LANGMD.MIX).
+			if (Library::Gamma1::Opened_Early(name)) {
+				continue;
+			}
 		}
 		// 0x28 bytes (0x7C8E17); a failed allocation skips the archive.
 		MixFileClass * const mix = new (std::nothrow) MixFileClass(name, &ArchiveKey); // 0x5B3C20; 0x886980

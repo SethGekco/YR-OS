@@ -130,6 +130,6 @@ and SE moved the 16 colours to `[Colors]` `MPC01` to `MPC16`; AE gave
 every side its own section of keys, up to six sides with their own UI,
 and a mod folder searched before the game's (`-MOD<path>`). Ares 0.1
 lifted the 100-type limit of the AI's production picks (the "100-unit
-bug"; the sidebar's 75 cameos per tab stay) and the one extra techno
-palette. Add the other families' raised limits here as their libraries
+bug"; the sidebar's 75 cameos per tab stay), the one extra techno
+palette and the first-three reads of `BaseUnit=` and `BuildConst=`. Add the other families' raised limits here as their libraries
 are built.

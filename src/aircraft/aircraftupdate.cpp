@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/alpha6.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -101,8 +102,9 @@ void AircraftClass::Update()
 		if (Target->IsInAir()) {
 			if constexpr (Library::Points) {
 				// LIBRARY Alpha6 AACombat (1.08 SE): an air-to-air fighter
-				// keeps it.
-				if (!Library::Alpha6::Air_To_Air(this)) {
+				// keeps it. Gamma1 (Ares 0.1): any aircraft with an AA
+				// weapon.
+				if (!Library::Alpha6::Air_To_Air(this) && !Library::Gamma1::Air_To_Air(this)) {
 					SetTarget(nullptr);
 				}
 			} else {

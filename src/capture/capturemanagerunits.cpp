@@ -8,6 +8,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/alpha6.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "housetype/housetypeclass.h"
 #include "mission/missioncontrolclass.h"
@@ -437,6 +438,12 @@ bool CaptureManagerClass::CaptureUnit(AbstractClass * target)
 // gamemd 0x472160 CaptureManagerClass::DrawLinks()
 void CaptureManagerClass::DrawLinks()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): none from a parasite inside a victim.
+		if (Library::Gamma1::Hide_Links(this)) {
+			return;
+		}
+	}
 	bool const ownerSelected = Owner->IsSelected; // +0x48, +0x83
 	for (int i = ControlNodes.Count - 1; i >= 0; --i) {
 		ControlNode * const node = ControlNodes.Items[i];

@@ -81,9 +81,18 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 				offset->X != 0x7FFF || offset->Y != 0x7FFF; ++offset) {
 				CellStruct const at{static_cast<short>(origin.X + offset->X), static_cast<short>(origin.Y + offset->Y)};
 				CellClass * const cell = MapClass::Instance.GetCellAt(at);
-				if (WallOwnerOf(cell) == Owner
-					&& (cell->OverlayTypeIndex == 2 || cell->OverlayTypeIndex == 0 || cell->OverlayTypeIndex == 0x1A)) {
-					Owner->SellWall(cell->MapCoords, true);
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma1 (Ares 0.1): any wall overlay.
+					if (WallOwnerOf(cell) == Owner
+						&& (cell->OverlayTypeIndex == 2 || cell->OverlayTypeIndex == 0 || cell->OverlayTypeIndex == 0x1A
+							|| Library::Gamma1::Gate_On_Wall(Type, cell->OverlayTypeIndex))) {
+						Owner->SellWall(cell->MapCoords, true);
+					}
+				} else {
+					if (WallOwnerOf(cell) == Owner
+						&& (cell->OverlayTypeIndex == 2 || cell->OverlayTypeIndex == 0 || cell->OverlayTypeIndex == 0x1A)) {
+						Owner->SellWall(cell->MapCoords, true);
+					}
 				}
 				BuildingClass const * const there = static_cast<BuildingClass const *>(cell->GetBuilding());
 				if (there != nullptr && there->Type->LaserFence // +0x16BF

@@ -8,6 +8,8 @@
 #include "game/initialvalues.h"
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
 #include "platform/com.h"
@@ -557,6 +559,12 @@ void TeleportLocomotionClass::Settle_At(CoordStruct coords)
 		floats = true;
 		if (foot->GetTechnoType()->PoweredUnit && !foot->Owner->GainedPoweredCenter(foot->GetTechnoType())) { // 0x50E1B0
 			floats = false;
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): an amphibious type does not sink.
+		if (Library::Gamma1::Swims(foot->GetTechnoType())) {
+			floats = true;
 		}
 	}
 	CellClass * const cell = map.GetCellAt(CellOf(coords));

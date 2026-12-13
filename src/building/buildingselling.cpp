@@ -11,6 +11,8 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -379,6 +381,10 @@ int BuildingClass::Mission_Selling()
 					}
 				}
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): a Hospital's or Armory's infantry out.
+				Library::Gamma1::Eject_Trainees(this);
+			}
 			Disappear(true); // slot 55
 			Audio7.EndLooping(); // 0x406060
 			UnInit(); // slot 62
@@ -393,6 +399,10 @@ int BuildingClass::Mission_Selling()
 		}
 		Owner->GiveMoney(GetRefund()); // slot 175
 		Limbo(); // slot 53
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): a Hospital's or Armory's infantry out.
+			Library::Gamma1::Eject_Trainees(this);
+		}
 		// The stored ore goes to the house, slot by slot, in whole units
 		// (the amount taken out truncated).
 		for (int slot = Tiberium.FirstUsedSlot(); slot != -1; slot = Tiberium.FirstUsedSlot()) { // +0x33C; 0x6C9820

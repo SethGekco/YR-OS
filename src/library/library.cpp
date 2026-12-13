@@ -601,6 +601,9 @@ void Read_General(CCINIClass * ini)
 		if (Chosen[index] == Id::Beta3) {
 			Beta3::Read_General(ini);
 		}
+		if (Family(Chosen[index]) == 2) {
+			Gamma1::Read_General(ini);
+		}
 	}
 }
 

@@ -7,8 +7,11 @@
 class AbstractClass;
 class AnimClass;
 class AnimTypeClass;
+class AircraftClass;
 class BuildingClass;
 class BuildingTypeClass;
+class CaptureManagerClass;
+class CCINIClass;
 class FootClass;
 class HouseClass;
 class InfantryClass;
@@ -209,6 +212,72 @@ void Begin_Pick(int types);
 bool Wide_Pick();
 int * Pick_Entry(int table, long long index);
 
+// "PKT Duplication" (Type 2): true in the series, where every loose PKT
+// file is read into an emptied INI (SessionClass::
+// ReadScenarioDescriptions; gamemd adds the files' sections up, so an
+// earlier file's maps are read again with every later one).
+bool Fresh_Pkt();
+
+// "Overriding Missionsmd.pkt" (Type 2): in the series the EXPANDMD##.MIX
+// archives open before LANGMD.MIX (Open_Expansions, from WinMain), so
+// their files are found first; MixFileClass::Bootstrap skips the ones open
+// already (Opened_Early). The names are kept for the game's run (not
+// forgotten by Reset).
+void Open_Expansions();
+bool Opened_Early(char const * name);
+
+// "BaseUnit" and "BuildConst" (Type 2): true in the series, where every
+// entry of [General] BaseUnit= counts for a short game's defeat and every
+// one of [AI] BuildConst= for the low-power announcement (gamemd: the
+// first three). Low_Power_Past_Three speaks it (EVA_LowPower and
+// TXT_LOW_POWER, as gamemd) when only an entry past the third is active
+// and it was not spoken yet.
+bool Whole_Base_Lists();
+void Low_Power_Past_Three(HouseClass * house);
+
+// "Multiple AI Factories Clone Units" (Type 2): [GlobalControls]
+// AllowParallelAIQueues= (the rules INI only, default no; Read_General).
+// Parallel_Blocked: in the series without it, whether the computer's
+// factory `factory` waits (BuildingClass's factory update) because another
+// building of its owner with the same Factory= and Naval= is producing.
+void Read_General(CCINIClass * ini);
+bool Parallel_Blocked(BuildingClass const * factory);
+
+// "Mind-Controller Parasites" (Type 2): whether `manager`'s links go
+// undrawn: in the series, while its owner is a parasite inside a victim.
+bool Hide_Links(CaptureManagerClass const * manager);
+
+// "Air-To-Air Combat" (Type 2): whether `aircraft` keeps a target in the
+// air (AircraftClass::Update drops it otherwise): in the series with a
+// weapon (primary or secondary) whose projectile is AA, no other key.
+bool Air_To_Air(AircraftClass * aircraft);
+
+// "Temporal Warheads Still Affect Objects That Are Not Warpable" (Type 2):
+// true in the series for a target whose type has Warpable=no, which then
+// keeps its spawned aircraft and its mind-controlled units
+// (TemporalClass::Fire).
+bool Spares_Unwarpable(TechnoClass * target);
+
+// "Amphibious Objects Sink When Chronoshifted Onto Water" (Type 2): true in
+// the series for a type whose SpeedType may enter water (the [Water]
+// land's cost above 0) and is not Hover (3, which gamemd floats already):
+// the teleport locomotor then does not sink it there.
+bool Swims(TechnoTypeClass const * type);
+
+// "Hardcoded Wall/Gate Interactions" (Type 2): true in the series for a
+// Gate=yes building type and an overlay with Wall=yes: the gate may be
+// placed on the house's own such wall (CellClass::CanThisExistHere) and
+// sells it when placed (BuildingClass::Unlimbo). Walls still join gates
+// only as gamemd joins them (the manual's NB).
+bool Gate_On_Wall(BuildingTypeClass const * type, int overlay);
+
+// "Hospital/Armory Infantry Limbo" (Type 2): in the series, the infantry
+// inside a Hospital=yes or Armory=yes building come out when it is
+// destroyed, sold or undeployed: put down where it stands (as gamemd puts
+// out a bio reactor's) and scattered; with NoCrew set they are killed
+// instead, so none is left uncounted in limbo.
+void Eject_Trainees(BuildingClass * building);
+
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
 bool Draw_Boon(BuildingClass * lab);
 
@@ -217,6 +286,7 @@ bool Draw_Boon(BuildingClass * lab);
 void Reset();
 void Reset_Type2();
 void Reset_Type2c();
+void Reset_Type2d();
 
 } // namespace Gamma1
 } // namespace Library

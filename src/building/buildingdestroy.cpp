@@ -602,6 +602,10 @@ void BuildingClass::Destory(unsigned unused, TechnoClass * killer, bool noSurviv
 	if (noSurvivor) {
 		NoCrew = true; // +0x6E0
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): a Hospital's or Armory's infantry out.
+		Library::Gamma1::Eject_Trainees(this);
+	}
 	EjectSurvivors(C4AppliedBy); // +0x540; 0x442D90
 	KillPassengers(killer); // 0x707CB0
 }

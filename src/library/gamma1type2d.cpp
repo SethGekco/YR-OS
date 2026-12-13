@@ -1,0 +1,226 @@
+#include "library/gamma1.h"
+
+#include "aircraft/aircraftclass.h"
+#include "audio/voxclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "bullettype/bullettypeclass.h"
+#include "capture/capturemanagerclass.h"
+#include "file/rawfileclass.h"
+#include "foot/footclass.h"
+#include "game/globals.h"
+#include "ground/groundtype.h"
+#include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "messagelist/messagelistclass.h"
+#include "mission/missioncontrolclass.h"
+#include "mix/mixfileclass.h"
+#include "overlaytype/overlaytypeclass.h"
+#include "parasite/parasiteclass.h"
+#include "platform/stricmp.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "text/stringtable.h"
+#include "types/technotypeclass.h"
+#include "types/weapontypeclass.h"
+
+#include <cstdio>
+#include <new>
+#include <string>
+#include <vector>
+
+// Not game functions: library Gamma 1's Type 2 fixes of part (d)
+// (gamma1.h).
+
+namespace Library {
+namespace Gamma1 {
+
+namespace {
+
+std::vector<std::string> EarlyArchives; // kept for the run
+bool AllowParallelAIQueues = false;
+
+} // namespace
+
+bool Fresh_Pkt()
+{
+	return In_Series();
+}
+
+void Open_Expansions()
+{
+	if (!In_Series()) {
+		return;
+	}
+	// As MixFileClass::Bootstrap opens them, from 99 down.
+	for (int number = 99; number >= 0; --number) {
+		char name[64];
+		std::snprintf(name, sizeof name, "EXPANDMD%02d.MIX", number);
+		bool exists;
+		{
+			RawFileClass file(name);
+			exists = file.Exists(false);
+		}
+		if (!exists) {
+			continue;
+		}
+		MixFileClass * const mix = new (std::nothrow) MixFileClass(name, &MixFileClass::ArchiveKey);
+		if (mix == nullptr) {
+			continue;
+		}
+		MixFileClass::Array.AddItem(mix);
+		EarlyArchives.emplace_back(name);
+	}
+}
+
+bool Opened_Early(char const * name)
+{
+	if (name == nullptr) {
+		return false;
+	}
+	for (std::string const & early : EarlyArchives) {
+		if (Platform_Stricmp(early.c_str(), name) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool Whole_Base_Lists()
+{
+	return In_Series();
+}
+
+void Low_Power_Past_Three(HouseClass * house)
+{
+	if (!Whole_Base_Lists() || house == nullptr || HouseClass::LowPowerSpoken != 0) {
+		return;
+	}
+	DynamicVectorClass<BuildingTypeClass *> const & yards = RulesClass::Instance->BuildConst;
+	bool first = false;
+	bool later = false;
+	for (int i = 0; i < yards.Count; ++i) {
+		BuildingTypeClass const * const type = yards.Items[i];
+		if (type != nullptr && house->ActiveBuildingTypes.GetItemCount(type->ArrayIndex) > 0) {
+			(i < 3 ? first : later) = true;
+		}
+	}
+	if (first || !later) {
+		return; // gamemd's own test speaks, or there is nothing to say
+	}
+	VoxClass::Play("EVA_LowPower");
+	int const timeout = FPU::Ftol(FPU::Chop_Multiply(RulesClass::Instance->MessageDelay, 900.0));
+	WideChar const * const text = StringTable::LoadString("TXT_LOW_POWER", nullptr, __FILE__, __LINE__);
+	MessageListClass::Instance.AddMessage(nullptr, 0, text, house->ColorSchemeIndex, 0x4046, timeout, false);
+	HouseClass::LowPowerSpoken = 1;
+}
+
+void Read_General(CCINIClass * ini)
+{
+	if (ini == nullptr || ini != CCINIClass::INI_Rules) {
+		return;
+	}
+	AllowParallelAIQueues = ini->ReadBool("GlobalControls", "AllowParallelAIQueues", AllowParallelAIQueues);
+}
+
+bool Parallel_Blocked(BuildingClass const * factory)
+{
+	if (!In_Series() || AllowParallelAIQueues || factory == nullptr || factory->Owner == nullptr) {
+		return false;
+	}
+	HouseClass const * const house = factory->Owner;
+	for (int i = 0; i < house->Buildings.Count; ++i) {
+		BuildingClass const * const other = house->Buildings.Items[i];
+		if (other == nullptr || other == factory || other->Factory == nullptr || other->Type == nullptr) {
+			continue;
+		}
+		if (other->Type->Factory == factory->Type->Factory && other->Type->Naval == factory->Type->Naval) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool Hide_Links(CaptureManagerClass const * manager)
+{
+	if (!In_Series() || manager == nullptr || manager->Owner == nullptr
+		|| (manager->Owner->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+		return false;
+	}
+	ParasiteClass const * const parasite = static_cast<FootClass const *>(manager->Owner)->ParasiteImUsing;
+	return parasite != nullptr && parasite->Victim != nullptr;
+}
+
+bool Air_To_Air(AircraftClass * aircraft)
+{
+	if (!In_Series() || aircraft == nullptr) {
+		return false;
+	}
+	for (int index = 0; index < 2; ++index) {
+		WeaponStruct const * const slot = aircraft->GetWeapon(index);
+		WeaponTypeClass const * const weapon = slot != nullptr ? slot->WeaponType : nullptr;
+		if (weapon != nullptr && weapon->Projectile != nullptr && weapon->Projectile->AA) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool Spares_Unwarpable(TechnoClass * target)
+{
+	if (!In_Series() || target == nullptr) {
+		return false;
+	}
+	TechnoTypeClass const * const type = target->GetTechnoType();
+	return type != nullptr && !type->Warpable;
+}
+
+bool Swims(TechnoTypeClass const * type)
+{
+	if (!In_Series() || type == nullptr || type->SpeedType < 0 || type->SpeedType >= 8 || type->SpeedType == 3) {
+		return false;
+	}
+	return GroundType::Array[static_cast<int>(LandType::Water)].Cost[type->SpeedType] > 0.0f;
+}
+
+bool Gate_On_Wall(BuildingTypeClass const * type, int overlay)
+{
+	if (!In_Series() || type == nullptr || !type->Gate || overlay < 0 || overlay >= OverlayTypeClass::Array.Count) {
+		return false;
+	}
+	OverlayTypeClass const * const wall = OverlayTypeClass::Array.Items[overlay];
+	return wall != nullptr && wall->Wall;
+}
+
+void Eject_Trainees(BuildingClass * building)
+{
+	if (!In_Series() || building == nullptr || building->Type == nullptr
+		|| (!building->Type->Hospital && !building->Type->Armory)) {
+		return;
+	}
+	for (FootClass * trainee = building->Passengers.RemoveFirstPassenger(); trainee != nullptr;
+		 trainee = building->Passengers.RemoveFirstPassenger()) {
+		++Unsorted::ScenarioInit;
+		trainee->OnBridge = building->OnBridge;
+		CoordStruct out = building->Location;
+		CoordStruct ground;
+		out.Z = building->GetCell()->GetCoords(&ground)->Z;
+		DirType const facing = static_cast<DirType>((((building->PrimaryFacing.Current().Raw >> 7) + 1) >> 1) & 0xFF);
+		if (!building->NoCrew && trainee->Unlimbo(out, facing)) {
+			trainee->QueueMission(Mission::Guard, false);
+			trainee->Scatter(CoordStruct{0, 0, 0}, true, false);
+		} else {
+			trainee->RegisterDestruction(nullptr);
+			trainee->UnInit();
+		}
+		--Unsorted::ScenarioInit;
+	}
+}
+
+void Reset_Type2d()
+{
+	AllowParallelAIQueues = false;
+}
+
+} // namespace Gamma1
+} // namespace Library

@@ -4,6 +4,8 @@
 #include "file/ccfileclass.h"
 #include "game/globals.h"
 #include "ini/cciniclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "platform/findfile.h"
 #include "platform/stricmp.h"
@@ -138,6 +140,12 @@ void SessionClass::ReadScenarioDescriptions()
 				char const * const name = Found_Name(found);
 				if (Platform_Stricmp(name, "MISSIONSMD.PKT") != 0) { // 0x7C8D20
 					file.SetFileName(name); // 0x473FC0
+					if constexpr (Library::Points) {
+						// LIBRARY Gamma1 (Ares 0.1): each file on its own.
+						if (Library::Gamma1::Fresh_Pkt()) {
+							ini.INIClass::Clear(nullptr, nullptr);
+						}
+					}
 					ini.INIClass::Load(file, false); // not emptied before: the sections add up
 					Add_Pack_Maps(MultiMission, ini, false, asRead);
 				}

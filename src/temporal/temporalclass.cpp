@@ -262,12 +262,24 @@ bool TemporalClass::CanWarpTarget(TechnoClass * target)
 // gamemd 0x71AF20 TemporalClass::Fire(TechnoClass*)
 void TemporalClass::Fire(TechnoClass * target)
 {
-	if (target != nullptr) {
-		if (target->SpawnManager != nullptr) { // +0x2D0
-			target->SpawnManager->KillNodes(); // 0x6B7100
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): an unwarpable target keeps them.
+		if (target != nullptr && !Library::Gamma1::Spares_Unwarpable(target)) {
+			if (target->SpawnManager != nullptr) {
+				target->SpawnManager->KillNodes();
+			}
+			if (target->CaptureManager != nullptr) {
+				target->CaptureManager->FreeAll();
+			}
 		}
-		if (target->CaptureManager != nullptr) { // +0x2BC
-			target->CaptureManager->FreeAll(); // 0x472140
+	} else {
+		if (target != nullptr) {
+			if (target->SpawnManager != nullptr) { // +0x2D0
+				target->SpawnManager->KillNodes(); // 0x6B7100
+			}
+			if (target->CaptureManager != nullptr) { // +0x2BC
+				target->CaptureManager->FreeAll(); // 0x472140
+			}
 		}
 	}
 	TemporalClass * const own = Owner->TemporalImUsing; // +0x274

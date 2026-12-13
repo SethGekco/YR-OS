@@ -17,6 +17,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha4.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -281,6 +282,10 @@ void HouseClass::Update()
 			LowPowerSpoken = 0;
 		} else {
 			DynamicVectorClass<BuildingTypeClass *> const & yards = RulesClass::Instance->BuildConst; // +0x8AC
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): any building of the list.
+				Library::Gamma1::Low_Power_Past_Three(this);
+			}
 			if (CountOf(ActiveBuildingTypes, yards, 0) > 0 || CountOf(ActiveBuildingTypes, yards, 1) > 0
 				|| CountOf(ActiveBuildingTypes, yards, 2) > 0) { // +0x5550
 				if (LowPowerSpoken == 0) {
@@ -332,8 +337,8 @@ void HouseClass::Update()
 				+ CountOf(OwnedUnitTypes, mcvs, 0); // +0x5514
 			if constexpr (Library::Points) {
 				// LIBRARY Alpha2 BaseUnit (1.05): every entry counts, past
-				// the three sides' too.
-				if (Library::Alpha_Series() >= 2) {
+				// the three sides' too. Gamma1 (Ares 0.1) likewise.
+				if (Library::Alpha_Series() >= 2 || Library::Gamma1::Whole_Base_Lists()) {
 					vehicles = 0;
 					for (int index = 0; index < mcvs.Count; ++index) {
 						vehicles += CountOf(OwnedUnitTypes, mcvs, index);

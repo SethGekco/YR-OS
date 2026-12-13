@@ -9,6 +9,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
 #include "library/alpha5.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
@@ -1156,6 +1157,12 @@ bool CellClass::CanThisExistHere(int speedType, BuildingTypeClass const * type, 
 	if (overlay != -1) {
 		HouseClass const * const wallOwner = WallOwnerIndex >= 0 ? HouseClass::ArrayItems[WallOwnerIndex] : nullptr;
 		RulesClass const * const rules = RulesClass::Instance;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): a gate on any wall of the house's.
+			if (Library::Gamma1::Gate_On_Wall(type, overlay) && wallOwner == house) {
+				return true;
+			}
+		}
 		// On the house's own wall of the first or third kind (overlays 0
 		// and 2): the building that turns into that very wall where the
 		// overlay's frame is above 15, a wall tower, or one of the GDI

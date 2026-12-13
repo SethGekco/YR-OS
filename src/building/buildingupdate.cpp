@@ -229,6 +229,12 @@ void BuildingClass::UpdateFactory()
 	if (type->WhatAmI() == AbstractType::UnitType && type->Naval != Type->Naval) { // +0xCCE
 		return;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): one factory of a kind at a time.
+		if (Library::Gamma1::Parallel_Blocked(this)) {
+			return;
+		}
+	}
 	Factory = new FactoryClass(); // 0x4C98B0
 	if (Factory->DemandProduction(type, Owner, false)) { // 0x4C9C70
 		// 0x4FF540 (HouseClass, with the object) is an empty function.
@@ -425,6 +431,10 @@ void BuildingClass::Update()
 			return;
 		}
 		Limbo();                        // slot 53
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): a Hospital's or Armory's infantry out.
+			Library::Gamma1::Eject_Trainees(this);
+		}
 		EjectSurvivors(C4AppliedBy);    // 0x442D90; +0x540
 		UnInit();                       // slot 62
 		AfterDestruction();             // 0x441F60
