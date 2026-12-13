@@ -396,6 +396,14 @@ UnitClass * Release_Hunter_Seeker(HouseClass * house)
 		delete unit;
 		return nullptr;
 	}
+	if (Beta1::In_Series() && !type->HunterSeeker) {
+		// NPatch 1.00: "You can also specify unit without HunterSeeker=yes
+		// ... - unit will be created near building and have guard
+		// mission."
+		unit->QueueMission(Mission::Guard, false);
+		unit->NextMission();
+		return unit;
+	}
 	// Its target as gamemd's fly locomotor picks a hunter seeker's (an
 	// object of a house not allied, at random), and after it.
 	if (unit->Locomotor != nullptr) {
@@ -422,9 +430,25 @@ bool Hunter_Seeker_Update(UnitClass * unit)
 		return true;
 	}
 	WeaponStruct * const slot = unit->GetWeapon(0);
-	if (slot != nullptr && slot->WeaponType != nullptr && slot->WeaponType->Suicide
-		&& unit->IsCloseEnough(unit->Target, 0)) {
+	bool const armed = slot != nullptr && slot->WeaponType != nullptr;
+	bool const suicide = armed && slot->WeaponType->Suicide;
+	if (suicide && unit->IsCloseEnough(unit->Target, 0)) {
 		unit->Fire(unit->Target, 0);
+		return true;
+	}
+	// NPatch 1.00: no Suicide= weapon needed; within
+	// HunterSeekerDetonateProximity of its target (the distance in three
+	// dimensions, as the engine measures it) the hunter detonates: its
+	// Primary fired at the target, then destroyed (its DeathWeapon= and
+	// Explosion= with it; a Suicide weapon has destroyed it already).
+	if (Beta1::Detonates(unit->DistanceFrom3D(unit->Target))) {
+		if (armed) {
+			unit->Fire(unit->Target, 0);
+		}
+		if (!suicide) {
+			int damage = unit->Type->Strength;
+			unit->ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, true, false, nullptr);
+		}
 		return true;
 	}
 	return false;

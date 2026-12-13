@@ -2,6 +2,7 @@
 
 #include "ini/iniclass.h"
 #include "laserdraw/laserdrawclass.h"
+#include "library/beta1.h"
 #include "library/library.h"
 #include "runtime/vectorclass.h"
 #include "types/technotypeclass.h"
@@ -103,29 +104,62 @@ void Read_Plane_Type(TechnoTypeClass const * type, INIClass * ini)
 	}
 }
 
-bool Is_Normal_Plane(TechnoTypeClass const * type)
+namespace {
+
+// A normal plane's DescendProximity= and AscentSpeed= (false: not a
+// normal plane). With Beta 1 the [General] keys where its own are 0 or
+// not given, and a hunter's are those (a hunter with neither flies as
+// gamemd's).
+bool Plane_Keys(TechnoTypeClass const * type, int & proximity, int & ascent)
 {
 	Keys const * const keys = type != nullptr ? Series_Keys(Planes, type->ID) : nullptr;
-	return keys != nullptr && keys->NormalPlane;
+	bool const plane = keys != nullptr && keys->NormalPlane;
+	if (!plane && !Beta1::Is_Hunter(type)) {
+		return false;
+	}
+	proximity = plane ? keys->DescendProximity : 0;
+	ascent = plane ? keys->AscentSpeed : 0;
+	if (proximity <= 0) {
+		proximity = Beta1::Descend_Proximity();
+	}
+	if (ascent <= 0) {
+		ascent = Beta1::Ascent_Speed();
+	}
+	return plane || proximity > 0 || ascent > 0;
+}
+
+} // namespace
+
+bool Is_Normal_Plane(TechnoTypeClass const * type)
+{
+	int proximity = 0;
+	int ascent = 0;
+	return Plane_Keys(type, proximity, ascent);
 }
 
 int Plane_Climb(TechnoTypeClass const * type, int wanted, int climb)
 {
-	Keys const * const keys = type != nullptr ? Series_Keys(Planes, type->ID) : nullptr;
-	if (keys == nullptr || !keys->NormalPlane || keys->AscentSpeed <= 0) {
+	int proximity = 0;
+	int ascent = 0;
+	if (!Plane_Keys(type, proximity, ascent) || ascent <= 0) {
 		return climb;
 	}
-	return wanted < keys->AscentSpeed ? wanted : keys->AscentSpeed;
+	return wanted < ascent ? wanted : ascent;
 }
 
 int Plane_Flight_Level(TechnoTypeClass const * type, int level, int distance, bool gliding)
 {
-	Keys const * const keys = type != nullptr ? Series_Keys(Planes, type->ID) : nullptr;
-	if (keys == nullptr || !keys->NormalPlane || level == 0) {
+	int proximity = 0;
+	int ascent = 0;
+	if (!Plane_Keys(type, proximity, ascent) || level == 0) {
 		return level;
 	}
+	if (Beta1::Is_Hunter(type)) {
+		// A hunter dives at its target, whatever gamemd's fly locomotor
+		// would let it.
+		gliding = true;
+	}
 	int const full = type->GetFlightLevel();
-	int const proximity = keys->DescendProximity;
 	if (gliding && proximity > 0 && distance >= 0 && distance < proximity) {
 		long long const lowered = static_cast<long long>(full) * distance / proximity;
 		return lowered < 1 ? 1 : static_cast<int>(lowered);

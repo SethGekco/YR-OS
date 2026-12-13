@@ -219,10 +219,12 @@ enum : int {
 // An Upgrade clone fired at `cell`: how many objects it reached.
 int Upgrade(SuperWeaponTypeClass const * type, CellStruct const & cell);
 AnimTypeClass * Upgrade_Animation(SuperWeaponTypeClass const * type);
-// The hunter put out for `house` (null: none).
+// The hunter put out for `house` (null: none). With Beta 1 a Hunter=
+// without HunterSeeker=yes is put out in guard, no target sought.
 UnitClass * Release_Hunter_Seeker(HouseClass * house);
 // UnitClass::Update's start: true when the hunter fired or destroyed
-// itself (the update ends there).
+// itself (the update ends there). With Beta 1 it also detonates within
+// [General] HunterSeekerDetonateProximity of its target (Beta1::Detonates).
 bool Hunter_Seeker_Update(UnitClass * unit);
 
 // Planes (Adding_a_non_helicopter_plane.htm; alpha8misc.cpp), read from
@@ -237,6 +239,10 @@ bool Hunter_Seeker_Update(UnitClass * unit);
 //   which also slows it by SlowdownDistance), its flight level is the
 //   type's in proportion to the distance left (at least 1), so it glides
 //   in; elsewhere the type's again.
+// With Beta 1 a key 0 or not given is [General]'s
+// HunterSeekerDescendProximity= or HunterSeekerAscentSpeed=, and a hunter
+// (HunterSeeker=yes) flies as such a plane with those, diving whenever
+// it is within the proximity.
 void Read_Plane_Type(TechnoTypeClass const * type, INIClass * ini);
 bool Is_Normal_Plane(TechnoTypeClass const * type);
 // The climb of a frame: `climb` (gamemd's), or AscentSpeed= (at most
