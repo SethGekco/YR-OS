@@ -14,6 +14,7 @@
 #include "graphics/matrix3dmath.h"
 #include "house/houseclass.h"
 #include "library/alpha2.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
@@ -473,6 +474,12 @@ void BulletClass::Update()
 		Explode(false); // 0x468D80
 		UnInit();       // slot 62
 		return;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): a burning firestorm wall stops it.
+		if (Library::Gamma1::Firestorm_Stops(this)) {
+			return;
+		}
 	}
 
 	BulletTypeClass const * const type = Type; // +0xAC

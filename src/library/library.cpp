@@ -328,6 +328,18 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		if (Family(Chosen[index]) == 1) {
 			Beta1::Read_Super_Weapon_Type(type, ini);
 		}
+		if (Family(Chosen[index]) == 2) {
+			Gamma1::Read_Super_Weapon_Type(type, ini);
+		}
+	}
+}
+
+void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini)
+{
+	for (int index = 0; index < ChosenCount; ++index) {
+		if (Family(Chosen[index]) == 2) {
+			Gamma1::Read_Bullet_Type(type, ini);
+		}
 	}
 }
 
@@ -513,6 +525,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		}
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Techno_Type(type, ini);
+			Gamma1::Read_Firestorm_Wall(type, ini);
 		}
 	}
 }

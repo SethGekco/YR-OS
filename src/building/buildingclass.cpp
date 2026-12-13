@@ -435,6 +435,10 @@ int BuildingClass::Mission_Construction()
 			BeginMode(1);
 			Place(false); // slot 311
 			QueueMission(Mission::Guard, false); // slot 122
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): a built post lights its fences.
+				Library::Gamma1::Finish_Post(this);
+			}
 			if (!Type->LaserFence) { // +0x16BF
 				// The byte becomes the high byte of the facing; the upper
 				// word of the stack temporary is not set (0 here).
@@ -557,7 +561,12 @@ int BuildingClass::GetShapeNumber() const
 		return static_cast<int>(LaserFenceFrame);
 	}
 	if (type->FirestormWall) {
-		return static_cast<int>(FirestormWallFrame);
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): its connections, lit while on.
+			return Library::Gamma1::Firestorm_Frame(this, static_cast<int>(FirestormWallFrame));
+		} else {
+			return static_cast<int>(FirestormWallFrame);
+		}
 	}
 	RulesClass const * const rules = RulesClass::Instance;
 	if (BState == 0) {

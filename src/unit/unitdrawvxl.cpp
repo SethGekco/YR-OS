@@ -3,6 +3,8 @@
 // of the stack arguments).
 #include "unit/unitclass.h"
 
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "cell/cellclass.h"
@@ -215,7 +217,11 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 				docked = SpawnManager->CountDockedSpawns() != 0; // +0x2D0; 0x6B7D50
 			}
 		}
-		bool const alternate = Type->NoSpawnAlt && !docked;
+		bool alternate = Type->NoSpawnAlt && !docked;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): WaterVoxel= on water.
+			alternate = alternate || Library::Gamma1::Water_Body(this, art);
+		}
 		if (alternate) {
 			key.Value |= 0x10000;
 		}

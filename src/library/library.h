@@ -25,6 +25,7 @@
 #endif
 
 class AnimTypeClass;
+class BulletTypeClass;
 class CCINIClass;
 class INIClass;
 class InfantryTypeClass;
@@ -133,6 +134,9 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini);
 // At the end of WarheadTypeClass::LoadFromINI: every chosen library
 // reads its own keys of that warhead.
 void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini);
+
+// [Projectile] keys of the chosen libraries (BulletTypeClass::LoadFromINI).
+void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini);
 
 // At the end of TechnoTypeClass::LoadFromINI (every kind's loader calls
 // it): every chosen library reads its own keys of that type.

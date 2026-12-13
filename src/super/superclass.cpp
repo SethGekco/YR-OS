@@ -448,6 +448,7 @@ template bool DynamicVectorClass<SuperClass *>::RemoveItem(int);
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "library/alpha1.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/fpu.h"
 
@@ -1392,6 +1393,12 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 	MapClass & map = MapClass::Instance; // 0x87F7E8
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 	int const kind = Type->Type; // type +0xB4; the jump table at 0x6CDE44
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): Type=Firestorm switches the wall on.
+		if (Library::Gamma1::Launch_Firestorm(this)) {
+			return;
+		}
+	}
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha1 NewParaDrop (1.04b): the clone's own infantry and
 		// plane, as the American paradrop drops (its kind is none, -1).

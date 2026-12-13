@@ -324,6 +324,10 @@ void HouseClass::Update()
 			Library::Alpha4::Auto_Fire(this, super);
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): the firestorm follows its weapon.
+		Library::Gamma1::Firestorm_Update(this);
+	}
 
 	// Defeat when nothing is left: in a short game no buildings and none
 	// of the three construction vehicles; otherwise no buildings and no

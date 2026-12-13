@@ -13,6 +13,9 @@ class AlphaShapeClass;
 class AircraftClass;
 class BuildingClass;
 class BuildingLightClass;
+class BulletClass;
+class BulletTypeClass;
+class ObjectTypeClass;
 class BuildingTypeClass;
 class CaptureManagerClass;
 class CCINIClass;
@@ -22,9 +25,12 @@ class INIClass;
 class InfantryClass;
 class LightConvertClass;
 class ObjectClass;
+class SuperClass;
+class SuperWeaponTypeClass;
 struct SHPStruct;
 class TechnoClass;
 class TechnoTypeClass;
+class UnitClass;
 class WarheadTypeClass;
 class WaveClass;
 class WeaponTypeClass;
@@ -369,6 +375,59 @@ bool Aim_Spotlight(BuildingLightClass * light);
 void Light_Up(FootClass * foot);
 void Light_Out(FootClass * foot);
 
+// Restored Tiberian Sun logic, "Laser Fences" (gamma1type3f.cpp). A post
+// lights its fences (CreateEndPost) when its build-up ends, in
+// BuildingClass's construction mission through Place; but its mission is
+// still Construction then, for which IsPowerOnline and CreateEndPost's
+// post test answer no, and nothing lights them again until the post's
+// power changes: gamemd's fences stay dark. Finish_Post (after that Place
+// and the Guard mission queued) lights them again with the queued mission
+// standing for the current one.
+void Finish_Post(BuildingClass * post);
+
+// "Amphibious Voxel Changes" (gamma1type3f.cpp): [VehicleType]
+// WaterVoxel= (any text; the rules file's) gives a voxel vehicle without
+// Turret= its "%sWO" pair, as NoSpawnAlt= does (Water_Voxel, in
+// ObjectTypeClass::LoadVoxel), drawn in place of the body while it is on
+// a water cell, not on a bridge (Water_Body, in UnitClass's voxel
+// drawing). Modelled: a map's WaterVoxel= is not read; the shadow keeps
+// the body.
+bool Water_Voxel(ObjectTypeClass const * type);
+bool Water_Body(UnitClass const * unit, TechnoTypeClass const * art);
+void Reset_Type3f();
+
+// Restored Tiberian Sun logic, "Firestorm Wall" and the superweapon
+// Type=Firestorm (gamma1type3f.cpp); gamemd keeps the house's switch
+// (FirestormActive, which blocks movement through the sections and makes
+// Inviso projectiles stop at them), the sections laid between posts, the
+// old charge and drain and its TXT_FIRESTORM_ON, but nothing switches it
+// on and the sections draw frame 0. Read_Super_Weapon_Type: Type=Firestorm
+// (kind none for gamemd; UseChargeDrain= forced on and Action= off, one
+// click). Read_Firestorm_Wall: [BuildingType] Firestorm.Wall= into
+// gamemd's FirestormWall. Read_Bullet_Type: [Projectile]
+// SubjectToFirestorm= (default yes; gamemd's IgnoresFirestorm= is kept).
+// Launch_Firestorm (SuperClass::Launch): true for such a weapon, which
+// the computer's launch switches to draining as ClickFire does for the
+// player. Firestorm_Update (HouseClass::Update, after the weapons'
+// charge): the house's FirestormActive while one of its present firestorm
+// weapons drains; while on, each of its sections keeps an FSIDLE
+// animation (FirestormAnim) and kills the vehicles, infantry and aircraft
+// on its cell (FSGRND) and the aircraft flying over it (FSAIR), as a lit
+// laser fence kills. Firestorm_Frame (BuildingClass::GetShapeNumber): a
+// section's frame is its connections (GetFWFlags), plus half the frames
+// while on. Firestorm_Stops (BulletClass::Update): a projectile of a
+// house neither the section's nor allied, on a burning section's cell,
+// goes without exploding (FSAIR over 104 leptons above the ground, else
+// FSGRND); true then. Modelled: the computer does not switch its
+// firestorm on by itself; the wall's own strength is gamemd's.
+void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini);
+void Read_Firestorm_Wall(TechnoTypeClass * type, INIClass * ini);
+void Read_Bullet_Type(BulletTypeClass const * type, INIClass * ini);
+bool Launch_Firestorm(SuperClass * super);
+void Firestorm_Update(HouseClass * house);
+int Firestorm_Frame(BuildingClass const * wall, int frame);
+bool Firestorm_Stops(BulletClass * bullet);
+
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
 bool Draw_Boon(BuildingClass * lab);
 
@@ -379,6 +438,7 @@ void Reset_Type2();
 void Reset_Type2c();
 void Reset_Type2d();
 void Reset_Type3();
+void Reset_Type3f();
 
 } // namespace Gamma1
 } // namespace Library

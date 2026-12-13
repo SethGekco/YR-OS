@@ -2,6 +2,8 @@
 
 #include "animtype/animtypeclass.h"
 #include "bullet/bulletclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "platform/com.h"
 #include "map/mapclass.h"
@@ -188,6 +190,10 @@ bool BulletTypeClass::LoadFromINI(INIClass * ini)
 	}
 	if (Voxel) { // +0x236
 		LoadVoxel(); // 0x5F8110
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY: the chosen libraries' own keys of this projectile.
+		Library::Read_Bullet_Type(this, ini);
 	}
 	return true;
 }

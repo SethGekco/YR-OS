@@ -8,6 +8,8 @@
 #include "graphics/motlib.h"
 #include "graphics/voxlib.h"
 #include "ini/cciniclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "trigger/triggerimage.h"
 #include "types/technotypeclass.h"
@@ -460,9 +462,17 @@ void ObjectTypeClass::LoadVoxel()
 			std::snprintf(name, sizeof name, "%sW", ImageFile); // 0x832AE0
 			LoadVoxelPart(TurretVoxel, name, false, failed);
 		}
-		if (NoSpawnAlt) {
-			std::snprintf(name, sizeof name, "%sWO", ImageFile); // 0x832AD8
-			LoadVoxelPart(TurretVoxel, name, false, failed);
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): WaterVoxel= loads the same pair.
+			if (NoSpawnAlt || Library::Gamma1::Water_Voxel(this)) {
+				std::snprintf(name, sizeof name, "%sWO", ImageFile);
+				LoadVoxelPart(TurretVoxel, name, false, failed);
+			}
+		} else {
+			if (NoSpawnAlt) {
+				std::snprintf(name, sizeof name, "%sWO", ImageFile); // 0x832AD8
+				LoadVoxelPart(TurretVoxel, name, false, failed);
+			}
 		}
 	} else if (HasChargerVoxels(this)) {
 		int const count = static_cast<TechnoTypeClass *>(this)->TurretCount; // +0x808
