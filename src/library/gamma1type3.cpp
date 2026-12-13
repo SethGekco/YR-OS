@@ -312,6 +312,7 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Trench(type, ini);
 	Read_Prerequisites(type, ini);
 	Read_Spy_And_Lab(type, ini);
+	Read_Art_Keys(type, ini);
 }
 
 int EMP_Counter(int counter, int duration, int cap)

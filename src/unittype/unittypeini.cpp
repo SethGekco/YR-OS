@@ -3,6 +3,7 @@
 
 #include "ini/cciniclass.h"
 #include "library/alpha2.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 
@@ -169,6 +170,8 @@ bool UnitTypeClass::LoadFromINI(INIClass * ini)
 		// Alpha2 IsIFV (1.05): its turret keys as the IFV's.
 		Library::Read_Unit_Type(this, ini);
 		ifv = ifv || Library::Alpha2::Is_IFV(this);
+		// Gamma1 (Ares 0.1): every Gunner=yes vehicle.
+		ifv = ifv || Library::Gamma1::Gunner_Reads_IFV(this);
 	}
 	if (ifv) {
 		for (TurretKeys const & keys : FVTurrets) {

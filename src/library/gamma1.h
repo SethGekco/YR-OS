@@ -23,6 +23,7 @@ class CaptureManagerClass;
 class CCINIClass;
 class CellClass;
 class ColorScheme;
+class ConvertClass;
 class FootClass;
 class HouseClass;
 class INIClass;
@@ -38,6 +39,7 @@ struct SHPStruct;
 class TechnoClass;
 class TechnoTypeClass;
 class UnitClass;
+class UnitTypeClass;
 class WarheadTypeClass;
 class WaveClass;
 class WeaponTypeClass;
@@ -665,6 +667,32 @@ TechnoTypeClass * Lab_Boon(BuildingClass const * lab, int index);
 bool Boon_Allowed(TechnoTypeClass const * boon, HouseClass const * owner);
 void Captured_Secret_Lab(BuildingClass * lab);
 
+// Art keys (gamma1art.cpp). [InfantryType] IsCow= and IsDesolator=
+// (Is_Cow, Is_Desolator: the key when given, else gamemd's name check
+// `named`); a Gunner=yes vehicle reads the IFV's turret keys
+// (Gunner_Reads_IFV, UnitTypeClass::LoadFromINI); [TechnoType]
+// Insignia.Rookie=, .Veteran=, .Elite= (SHP names; Draw_Insignia from
+// DrawVeterancyPips, frame 0 where gamemd draws its own, false: gamemd's,
+// as for negative veterancy), Parachute.Anim= (Parachute_Anim as
+// ObjectClass::SpawnParachuted makes the canopy; fallback the rules'),
+// AlternateTheaterArt= (Theater_Art at the top of LoadTheaterImage: the
+// image becomes the image name plus the theater's letter when the art INI
+// has that section, so the art keys read after it come from there, else
+// the image's own name; the rules INI's key); [Art] CameoPalette= and
+// [SuperWeapon] SidebarPalette= (palette files; Cameo_Palette for the
+// sidebar's cameo, a super weapon's found by its SidebarImage; fallback
+// cameo.pal). Read_Art_Keys with the type's keys, Read_Sidebar_Palette
+// with a super weapon's.
+void Read_Art_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Sidebar_Palette(SuperWeaponTypeClass const * type, INIClass * ini);
+bool Is_Cow(InfantryTypeClass const * type, bool named);
+bool Is_Desolator(InfantryTypeClass const * type, bool named);
+bool Gunner_Reads_IFV(UnitTypeClass const * type);
+bool Draw_Insignia(TechnoClass const * techno, Point2D const * location, RectangleStruct const * bounds);
+AnimTypeClass * Parachute_Anim(ObjectClass const * object, AnimTypeClass * fallback);
+ConvertClass * Cameo_Palette(TechnoTypeClass const * type, SHPStruct const * cameo, ConvertClass * fallback);
+void Theater_Art(ObjectTypeClass * type);
+
 // [Side] AI.BaseDefenseCounts= (one number a difficulty, 0 past the list)
 // and AI.BaseDefenses= (-1 when the section gives none; a name that makes
 // no building type null), in place of [AI]'s Allied, Soviet and Third
@@ -1014,6 +1042,7 @@ void Reset_Trenches();
 void Reset_Custom_Foundations();
 void Reset_Prerequisites();
 void Reset_Spies();
+void Reset_Art();
 
 } // namespace Gamma1
 } // namespace Library

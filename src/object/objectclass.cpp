@@ -1762,7 +1762,13 @@ bool ObjectClass::SpawnParachuted(CoordStruct const & coords)
 		chute = GameNew<AnimClass>(RulesClass::Instance->BombParachute, coords, 0, 1, 0x600u, 0, false); // +0xBB8; 0x421EA0
 	} else {
 		CoordStruct const where{coords.X, coords.Y, coords.Z + 75};
-		chute = GameNew<AnimClass>(RulesClass::Instance->Parachute, where, 0, 1, 0x600u, 0, false); // +0xBBC
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 Parachute.Anim= (Ares 0.1).
+			chute = GameNew<AnimClass>(Library::Gamma1::Parachute_Anim(this, RulesClass::Instance->Parachute), where, 0,
+				1, 0x600u, 0, false);
+		} else {
+			chute = GameNew<AnimClass>(RulesClass::Instance->Parachute, where, 0, 1, 0x600u, 0, false); // +0xBBC
+		}
 		Parachute = chute; // +0x88
 	}
 	if (chute != nullptr) {

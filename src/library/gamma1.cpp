@@ -158,6 +158,7 @@ void Reset()
 	Reset_Custom_Foundations();
 	Reset_Prerequisites();
 	Reset_Spies();
+	Reset_Art();
 }
 
 } // namespace Gamma1

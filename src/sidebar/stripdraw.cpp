@@ -28,6 +28,8 @@
 #include "text/stringtable.h"
 #include "types/technotypeclass.h"
 #include "ui/ownerdraw.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 
 #include <cstdarg>
 #include <cstddef>
@@ -268,7 +270,13 @@ void DrawSlot(StripClass & strip, int row, int column, bool full, bool busy, Rec
 	}
 	Point2D const where{x, y};
 	if (cameo != nullptr) {
-		DrawPiece(FileSystem::CAMEO_PAL, cameo, 0, where, clip, 0x400); // 0x87F6B0
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): [Art] CameoPalette=, [SuperWeapon]
+			// SidebarPalette=.
+			DrawPiece(Library::Gamma1::Cameo_Palette(type, cameo, FileSystem::CAMEO_PAL), cameo, 0, where, clip, 0x400);
+		} else {
+			DrawPiece(FileSystem::CAMEO_PAL, cameo, 0, where, clip, 0x400); // 0x87F6B0
+		}
 	}
 	if (hover) {
 		RectangleStruct const frame{x, y, 60, 48};

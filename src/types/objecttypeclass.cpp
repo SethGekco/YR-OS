@@ -4,6 +4,7 @@
 #include "graphics/shpstruct.h"
 #include "mix/mixfileclass.h"
 #include "scenario/scenarioclass.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "theater/theater.h"
 
@@ -231,6 +232,10 @@ void ObjectTypeClass::ReleaseChargerVoxels()
 // Named by behavior. The fetches' flag (DL) is read from the disassembly.
 void ObjectTypeClass::LoadTheaterImage()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 AlternateTheaterArt= (Ares 0.1).
+		Library::Gamma1::Theater_Art(this);
+	}
 	// The scenario's theater (+0x1258) is read only where a flag asks.
 	if (AlternateArcticArt && ScenarioClass::Instance->Theater == 1 && !ImageAllocated) {
 		if (!ArcticArtInUse) {

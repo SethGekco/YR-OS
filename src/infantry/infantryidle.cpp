@@ -8,6 +8,7 @@
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha2.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -117,6 +118,8 @@ int InfantryClass::Mission_Unload()
 			if constexpr (Library::Points) {
 				// LIBRARY Alpha2 IsDesolator (1.05).
 				desolator = desolator || Library::Alpha2::Is_Desolator(Type);
+				// LIBRARY Gamma1 IsDesolator= (Ares 0.1): either way.
+				desolator = Library::Gamma1::Is_Desolator(Type, desolator);
 			}
 			if (desolator) {
 				delay = Type->Sequence->Sequences[static_cast<int>(Sequence::Deploy)].CountFrames + 1; // +0xE3C, +0x3D0
@@ -203,6 +206,8 @@ bool InfantryClass::UpdateIdleAction()
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha2 IsCow (1.05).
 		cow = cow || Library::Alpha2::Is_Cow(Type);
+		// LIBRARY Gamma1 IsCow= (Ares 0.1): either way.
+		cow = Library::Gamma1::Is_Cow(Type, cow);
 	}
 	if (cow && random.RandomRanged(0, 10) < 5) {
 		pick = 8;

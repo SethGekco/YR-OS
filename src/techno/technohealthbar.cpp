@@ -478,10 +478,19 @@ void TechnoClass::DrawPipScalePips(Point2D const * location, Point2D const * ori
 	Scheme_Text_Print_Wide(&printed, text, surface, bounds, &at, color, 0, 0x49, -1, true); // 0x4A66D0
 }
 
+#include "library/gamma1.h"
+#include "library/library.h"
+
 // gamemd 0x70A990 TechnoClass::DrawVeterancyPips(Point2D *, RectangleStruct *) const
 void TechnoClass::DrawVeterancyPips(Point2D const * location, RectangleStruct const * bounds) const
 {
 	GetType(); // slot 34; the answer is not used
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): Insignia.Rookie=, .Veteran=, .Elite=.
+		if (Library::Gamma1::Draw_Insignia(this, location, bounds)) {
+			return;
+		}
+	}
 	SHPStruct * const shape = FileSystem::PIPS_SHP; // 0xAC147C
 	int frame = -1;
 	if (Veterancy.IsVeteran()) { // +0x150; 0x74FF90
