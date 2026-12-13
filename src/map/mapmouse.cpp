@@ -6,6 +6,7 @@
 #include "game/initialvalues.h"
 #include "graphics/shpstruct.h"
 #include "library/alpha2cursor.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
@@ -75,6 +76,10 @@ void MapClass::MouseOneTime()
 	// MouseClass body is a MapClass member here (map/mouseclass.h).
 	TabClass::Instance.One_Time();
 	DisplayClass::MouseShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("MOUSE.SHA", MouseShapeOwned)); // 0x82604C; 0xABF294, 0xABF2DC
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 compressed mouse.sha (0.1): the frames unpacked.
+		DisplayClass::MouseShape = Library::Gamma1::Unpack_Mouse_Shape(DisplayClass::MouseShape, MouseShapeOwned);
+	}
 }
 
 // gamemd 0x5BDDC0 MouseClass::Update(int const &, Point2D const &)

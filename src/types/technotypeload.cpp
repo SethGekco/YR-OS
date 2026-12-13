@@ -78,8 +78,13 @@ T * ReadTypeName(INIClass * ini, char const * section, char const * key, T * cur
 template<class T>
 void ReadTypeList(INIClass * ini, char const * section, char const * key, DynamicVectorClass<T *> & field)
 {
-	char value[NameSize];
-	if (ini->ReadString(section, key, "", value, sizeof value) == 0) {
+	// LIBRARY Gamma1 list lengths (0.1): up to 2,047 characters.
+	char value[Library::Points ? 0x800 : NameSize];
+	int size = NameSize;
+	if constexpr (Library::Points) {
+		size = Library::Gamma1::List_Size(size);
+	}
+	if (ini->ReadString(section, key, "", value, size) == 0) {
 		field = DynamicVectorClass<T *>(field);
 		return;
 	}

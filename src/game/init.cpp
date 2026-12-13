@@ -16,6 +16,8 @@
 #include "game/game.h"
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "graphics/surface.h"
 #include "ini/cciniclass.h"
 #include "mix/mixfileclass.h"
@@ -78,6 +80,11 @@ CCINIClass * Read_Rules_INI(char const * name)
 		}
 	}
 	ini->ReadCCFile(&file, false, false); // 0x4741F0
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 [#include] (0.1): the files the rules file lists,
+		// merged in after it.
+		Library::Gamma1::Read_Includes(ini);
+	}
 	return ini;
 } // ~CCFileClass in line (0x43AE50, 0x431B80)
 

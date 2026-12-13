@@ -3,6 +3,7 @@
 #include "file/ccfileclass.h"
 #include "file/rawfileclass.h"
 #include "library/beta1.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "platform/findfile.h"
@@ -183,7 +184,12 @@ void Merge(char const * name)
 
 void Load_Extra_Tables()
 {
-	if (!Renamed() || !StringTable::IsLoaded || StringTable::Labels == nullptr) {
+	// Gamma 1 (Ares 0.1) loads stringtable00.csf to stringtable99.csf the
+	// same way ("These string tables will add to or replace strings that
+	// were included in previously loaded string tables"); strtbl*.csf stays
+	// RockPatch's.
+	bool const gamma = Gamma1::In_Series();
+	if ((!Renamed() && !gamma) || !StringTable::IsLoaded || StringTable::Labels == nullptr) {
 		return;
 	}
 	// "stringtable00.csf will overwrite/add to ra2md.csf ...
@@ -192,6 +198,9 @@ void Load_Extra_Tables()
 	for (int number = 0; number <= 99; ++number) {
 		std::sprintf(name, "stringtable%02d.csf", number);
 		Merge(name);
+	}
+	if (!Renamed()) {
+		return;
 	}
 	// "Also you can add unlimited number of strtbl*.csf files": the game
 	// directory's, after those, by name (their order modelled).

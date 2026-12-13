@@ -11,6 +11,8 @@
 #include "convert/colorscheme.h"
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "movie/movie.h"
 #include "runtime/fixes.h"
 #include "runtime/vectorclass.h"
@@ -395,8 +397,13 @@ void INIClass::WriteBuildCat(char const * section, char const * key, int value)
 // gamemd 0x4750D0 INIClass::ReadHouseTypesList(const char*, const char*, int)
 unsigned INIClass::ReadHouseTypesList(char const * section, char const * key, unsigned defaultValue)
 {
-	char buffer[0x80];
-	if (ReadString(section, key, EmptyDefault, buffer, sizeof(buffer)) == 0) { // 0x528A10
+	// LIBRARY Gamma1 list lengths (0.1): up to 2,047 characters.
+	char buffer[Library::Points ? 0x800 : 0x80];
+	int size = 0x80;
+	if constexpr (Library::Points) {
+		size = Library::Gamma1::List_Size(size);
+	}
+	if (ReadString(section, key, EmptyDefault, buffer, size) == 0) { // 0x528A10
 		return defaultValue;
 	}
 	unsigned houses = 0;

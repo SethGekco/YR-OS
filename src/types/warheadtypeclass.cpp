@@ -346,9 +346,16 @@ bool WarheadTypeClass::LoadFromINI(INIClass * ini)
 	readFloat("CombatLightSize", CombatLightSize); // +0x13C
 
 	// The buffer (0x80 bytes) is shared by the keys read as text below.
-	char name[0x80];
+	// LIBRARY Gamma1 list lengths (0.1): the lists read up to 2,047
+	// characters; a single name stays at 127.
+	char name[Library::Points ? 0x800 : 0x80];
+	int const nameSize = 0x80;
+	int listSize = 0x80;
+	if constexpr (Library::Points) {
+		listSize = Library::Gamma1::List_Size(listSize);
+	}
 	// An empty or missing value keeps the particle system.
-	if (ini->ReadString(section, "Particle", "", name, sizeof(name)) != 0) { // 0x889F64
+	if (ini->ReadString(section, "Particle", "", name, nameSize) != 0) { // 0x889F64
 		Particle = ParticleSystemTypeClass::FindOrAllocate(name); // 0x644890
 	}
 	readBool("Conventional", Conventional);        // +0x14D
@@ -373,7 +380,7 @@ bool WarheadTypeClass::LoadFromINI(INIClass * ini)
 	// one, a copy of the list itself assigned back (0x5255F0, then
 	// VectorClass's assignment 0x525060 and the counts). The TypeList's
 	// word at +0x18, copied from the temporary's (never set), stays zero.
-	if (ini->ReadString(section, "AnimList", "", name, sizeof(name)) != 0) {
+	if (ini->ReadString(section, "AnimList", "", name, listSize) != 0) {
 		DynamicVectorClass<AnimTypeClass *> list(0, nullptr); // 0x525250
 		for (char * token = std::strtok(name, ","); token != nullptr && *token != '\0';
 			token = std::strtok(nullptr, ",")) {
@@ -428,7 +435,7 @@ bool WarheadTypeClass::LoadFromINI(INIClass * ini)
 	// DebrisTypes (+0x18C): as AnimList, with VoxelAnimTypeClass's
 	// look-up (0x74B960) and the vector functions of its own instantiation
 	// (0x67AC70, 0x75E6B0, the temporary emptied by Clear 0x67ABE0).
-	if (ini->ReadString(section, "DebrisTypes", "", name, sizeof(name)) != 0) {
+	if (ini->ReadString(section, "DebrisTypes", "", name, listSize) != 0) {
 		DynamicVectorClass<VoxelAnimTypeClass *> list(0, nullptr);
 		for (char * token = std::strtok(name, ","); token != nullptr && *token != '\0';
 			token = std::strtok(nullptr, ",")) {
@@ -457,7 +464,7 @@ bool WarheadTypeClass::LoadFromINI(INIClass * ini)
 	// piece with a '%' is its atoi times 0.01 (0x7E3808, on the x87:
 	// chopped), any other its atof (the host's; see ledger/library.tsv).
 	if (ini->ReadString(section, "Verses",
-			"100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%", name, sizeof(name)) != 0) {
+			"100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%", name, listSize) != 0) {
 		char * piece = std::strtok(name, ",");
 		for (int i = 0; i < 11; ++i) {
 			if constexpr (Fixes::Enabled) {

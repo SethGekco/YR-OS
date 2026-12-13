@@ -339,6 +339,14 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 			Animate(rules.FlamingInfantry, Location); // +0xA0
 			return false;
 		case 5:
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 InfantryElectrocuted (0.1): the rules'
+				// animation, else ELECTRO.
+				if (AnimTypeClass * const electro = Library::Gamma1::Infantry_Electrocuted()) {
+					Animate(electro, Location);
+					return false;
+				}
+			}
 			// The second animation type of the list (0x8B4154, item 1),
 			// read unchecked.
 			if constexpr (Fixes::Enabled) {

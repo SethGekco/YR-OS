@@ -2,6 +2,8 @@
 
 #include "file/filepipe.h"
 #include "file/filestraw.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "runtime/cachestraw.h"
 #include "runtime/crc.h"
 #include "runtime/fixes.h"
@@ -1115,14 +1117,19 @@ bool INIClass::Load(Straw & file, bool withComments)
 
 	// The 512-byte line buffer: Read_Line keeps 511 characters of a longer
 	// line and discards the rest.
-	char line[512];
+	// LIBRARY Gamma1 list lengths (0.1): lines of up to 4,095 characters.
+	char line[Library::Points ? 0x1000 : 512];
+	int lineSize = 512;
+	if constexpr (Library::Points) {
+		lineSize = Library::Gamma1::Line_Size(lineSize);
+	}
 	bool eof = false;
 	INIComment * pending = nullptr;      // comment lines not yet attached
 	INIComment * lastComment = nullptr;  // the chain's tail
 
 	// The lines before the first section header.
 	for (;;) {
-		Read_Line(cache, line, sizeof(line), eof);
+		Read_Line(cache, line, lineSize, eof);
 		if (eof) {
 			// No section at all. With comments they become the line
 			// comments and the load counts as done; without, it fails (a
@@ -1159,7 +1166,7 @@ bool INIClass::Load(Straw & file, bool withComments)
 			}
 			bool header = false;
 			for (;;) {
-				int const length = Read_Line(cache, line, sizeof(line), eof);
+				int const length = Read_Line(cache, line, lineSize, eof);
 				if (IsSectionLine(line)) {
 					header = true;
 					break;
@@ -1224,7 +1231,7 @@ bool INIClass::Load(Straw & file, bool withComments)
 
 		// The entries, up to the next header or the end.
 		while (!eof) {
-			int const length = Read_Line(cache, line, sizeof(line), eof);
+			int const length = Read_Line(cache, line, lineSize, eof);
 			if (eof) {
 				// A last line without a newline is dropped.
 				break;

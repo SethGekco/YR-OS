@@ -8,6 +8,8 @@
 #include "audio/dsounddriver.h"
 #include "audio/voxclass.h"
 #include "file/ccfileclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "session/sessionclass.h"
 
@@ -158,6 +160,11 @@ int Audio::Start(int enable)
 			AudioMix = new (std::nothrow) MixFileClass(exists ? "AUDIOMD.MIX" : "AUDIO.MIX",
 				&MixFileClass::ArchiveKey); // 0x5B3C20; 0x816274; 0x886980; 0x87E734
 			SoundIndex = AudioIDXData::Create("audio", nullptr); // 0x4011C0; 0x81626C; 0x87E724
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 loose audio files (0.1): the game
+				// directory's WAV files.
+				Library::Gamma1::Add_Loose_Samples(SoundIndex);
+			}
 			if (SoundIndex == nullptr) {
 				enable = 0;
 			}

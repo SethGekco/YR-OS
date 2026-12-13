@@ -1,5 +1,6 @@
 #include "types/weapontypeclass.h"
 
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "saveload/classids.h"
 #include "types/technotypeclass.h"
@@ -187,7 +188,14 @@ bool WeaponTypeClass::LoadFromINI(INIClass * ini)
 	}
 
 	// The buffer (0x80 bytes) is shared by the keys read as text below.
-	char name[0x80];
+	// LIBRARY Gamma1 list lengths (0.1): the lists read up to 2,047
+	// characters; a single name stays at 127.
+	char name[Library::Points ? 0x800 : 0x80];
+	int const nameSize = 0x80;
+	int listSize = 0x80;
+	if constexpr (Library::Points) {
+		listSize = Library::Gamma1::List_Size(listSize);
+	}
 	// Anim: with a value, every comma-separated name (strtok 0x7C9CC2, the
 	// delimiters at 0x817F70) that gives an animation type
 	// (AnimTypeClass::FindOrAllocate: "none" and "<none>" give none) goes
@@ -196,7 +204,7 @@ bool WeaponTypeClass::LoadFromINI(INIClass * ini)
 	// without one the field is assigned a copy of itself. An empty piece
 	// would end the list (strtok gives none). The TypeList's word at +0x18,
 	// copied from the temporary's (never set), stays zero here.
-	if (ini->ReadString(section, "Anim", "", name, sizeof(name)) != 0) { // 0x889F64; 0x528A10
+	if (ini->ReadString(section, "Anim", "", name, listSize) != 0) { // 0x889F64; 0x528A10
 		DynamicVectorClass<AnimTypeClass *> list(0, nullptr);
 		for (char * piece = std::strtok(name, ","); piece != nullptr && *piece != '\0';
 			piece = std::strtok(nullptr, ",")) {
@@ -213,7 +221,7 @@ bool WeaponTypeClass::LoadFromINI(INIClass * ini)
 	// A single type: FindOrAllocate on the value; the field kept without
 	// one ("none" gives null).
 	auto const readAnim = [&](char const * key, AnimTypeClass *& field) {
-		if (ini->ReadString(section, key, "", name, sizeof(name)) != 0) {
+		if (ini->ReadString(section, key, "", name, nameSize) != 0) {
 			field = AnimTypeClass::FindOrAllocate(name); // 0x428B80
 		}
 	};
@@ -280,10 +288,10 @@ bool WeaponTypeClass::LoadFromINI(INIClass * ini)
 		AttachedParticleSystem = ParticleSystemTypeClass::Array.Items[system]; // +0x11C
 	}
 
-	if (ini->ReadString(section, "Warhead", "", name, sizeof(name)) != 0) {
+	if (ini->ReadString(section, "Warhead", "", name, nameSize) != 0) {
 		Warhead = WarheadTypeClass::FindOrAllocate(name); // +0xAC; 0x75E3B0
 	}
-	if (ini->ReadString(section, "Projectile", "", name, sizeof(name)) != 0) {
+	if (ini->ReadString(section, "Projectile", "", name, nameSize) != 0) {
 		Projectile = BulletTypeClass::FindOrAllocate(name); // +0xA0; 0x46C790
 	}
 	if constexpr (Library::Points) {

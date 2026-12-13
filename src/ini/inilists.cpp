@@ -2,6 +2,8 @@
 
 #include "ini/iniclass.h"
 
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/vectorclass.h"
 #include "text/strtrim.h"
@@ -13,8 +15,13 @@
 TypeList<int> * INIClass::ReadIntegerList(TypeList<int> * result, char const * section,
 	char const * key, TypeList<int> const & defaults)
 {
-	char buffer[512];
-	if (ReadString(section, key, "", buffer, sizeof buffer) == 0) { // 0x889F64; 0x528A10
+	// LIBRARY Gamma1 list lengths (0.1): up to 2,047 characters.
+	char buffer[Library::Points ? 0x800 : 512];
+	int size = 512;
+	if constexpr (Library::Points) {
+		size = Library::Gamma1::List_Size(size);
+	}
+	if (ReadString(section, key, "", buffer, size) == 0) { // 0x889F64; 0x528A10
 		// A vector made empty (no storage, initialized), given the
 		// defaults' storage by VectorClass's assignment (0x478720), then
 		// their Count and CapacityIncrement.
@@ -165,8 +172,13 @@ int INIClass::ReadMovie(char const * section, char const * key, int defaultValue
 // gamemd 0x475260 INIClass::ReadHousesList(const char*, const char*, int)
 unsigned int INIClass::ReadHousesList(char const * section, char const * key, unsigned int defaultValue)
 {
-	char buffer[0x80];
-	if (ReadString(section, key, "", buffer, sizeof(buffer)) == 0) { // 0x889F64
+	// LIBRARY Gamma1 list lengths (0.1): up to 2,047 characters.
+	char buffer[Library::Points ? 0x800 : 0x80];
+	int size = 0x80;
+	if constexpr (Library::Points) {
+		size = Library::Gamma1::List_Size(size);
+	}
+	if (ReadString(section, key, "", buffer, size) == 0) { // 0x889F64
 		return defaultValue;
 	}
 	unsigned int houses = 0;
@@ -184,8 +196,13 @@ unsigned int INIClass::ReadHousesList(char const * section, char const * key, un
 TypeList<int> * INIClass::ReadHouseTypeList(TypeList<int> * result, char const * section,
 	char const * key, TypeList<int> const & defaults)
 {
-	char buffer[128];
-	if (ReadString(section, key, "", buffer, sizeof buffer) == 0) { // 0x889F64; 0x528A10
+	// LIBRARY Gamma1 list lengths (0.1): up to 2,047 characters.
+	char buffer[Library::Points ? 0x800 : 128];
+	int size = 128;
+	if constexpr (Library::Points) {
+		size = Library::Gamma1::List_Size(size);
+	}
+	if (ReadString(section, key, "", buffer, size) == 0) { // 0x889F64; 0x528A10
 		// A copy of the defaults (0x477B60 and their Count and
 		// CapacityIncrement).
 		*result = defaults;
@@ -278,8 +295,13 @@ int INIClass::ReadPercent256(char const * section, char const * key, int default
 TypeList<int> * INIClass::GetPrerequisites(TypeList<int> * result, INIClass * ini,
 	char const * section, char const * key, TypeList<int> const & defaults)
 {
-	char buffer[0x80];
-	if (ini->ReadString(section, key, "", buffer, sizeof buffer) == 0) { // 0x889F64; 0x528A10
+	// LIBRARY Gamma1 list lengths (0.1): up to 2,047 characters.
+	char buffer[Library::Points ? 0x800 : 0x80];
+	int size = 0x80;
+	if constexpr (Library::Points) {
+		size = Library::Gamma1::List_Size(size);
+	}
+	if (ini->ReadString(section, key, "", buffer, size) == 0) { // 0x889F64; 0x528A10
 		// A copy of the defaults (0x4777B0); the by-value defaults are freed.
 		*result = defaults;
 		return result;
@@ -335,8 +357,13 @@ TypeList<int> * INIClass::GetPrerequisites(TypeList<int> * result, INIClass * in
 TypeList<TechnoTypeClass *> * INIClass::ReadTechnoTypeList(TypeList<TechnoTypeClass *> * result,
 	char const * section, char const * key, TypeList<TechnoTypeClass *> const & defaults)
 {
-	char buffer[0x200];
-	if (ReadString(section, key, "", buffer, sizeof buffer) == 0) { // 0x889F64; 0x528A10
+	// LIBRARY Gamma1 list lengths (0.1): up to 2,047 characters.
+	char buffer[Library::Points ? 0x800 : 0x200];
+	int size = 0x200;
+	if constexpr (Library::Points) {
+		size = Library::Gamma1::List_Size(size);
+	}
+	if (ReadString(section, key, "", buffer, size) == 0) { // 0x889F64; 0x528A10
 		// An empty vector given a copy of the defaults (0x4787E0) and their
 		// Count and CapacityIncrement; the by-value defaults are freed.
 		*result = defaults;
@@ -368,8 +395,13 @@ TypeList<TechnoTypeClass *> * INIClass::ReadTechnoTypeList(TypeList<TechnoTypeCl
 TypeList<ColorStruct> * INIClass::ReadColorList(TypeList<ColorStruct> * result,
 	char const * section, char const * key, TypeList<ColorStruct> const & defaults)
 {
-	char buffer[0x200];
-	if (ReadString(section, key, "", buffer, sizeof buffer) == 0) { // 0x889F64; 0x528A10
+	// LIBRARY Gamma1 list lengths (0.1): up to 2,047 characters.
+	char buffer[Library::Points ? 0x800 : 0x200];
+	int size = 0x200;
+	if constexpr (Library::Points) {
+		size = Library::Gamma1::List_Size(size);
+	}
+	if (ReadString(section, key, "", buffer, size) == 0) { // 0x889F64; 0x528A10
 		// An empty vector given a copy of the defaults (0x4788E0) and their
 		// Count and CapacityIncrement; the by-value defaults are freed.
 		*result = defaults;

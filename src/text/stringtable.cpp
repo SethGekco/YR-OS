@@ -1,6 +1,7 @@
 #include "text/stringtable.h"
 
 #include "library/alpha7.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "text/stricmp.h"
@@ -44,6 +45,12 @@ WideChar const * StringTable::LoadString(char const * label, char ** extraData,
 {
 	if (extraData != nullptr) {
 		*extraData = nullptr;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 NOSTR: (0.1): the text after the prefix.
+		if (WideChar const * const text = Library::Gamma1::No_String(label)) {
+			return text;
+		}
 	}
 	if (Labels == nullptr) {
 		return FatalText;

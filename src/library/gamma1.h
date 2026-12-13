@@ -10,6 +10,7 @@ class AbstractClass;
 class AnimClass;
 class AnimTypeClass;
 class AlphaShapeClass;
+class AudioIDXData;
 class AircraftClass;
 class BombClass;
 class BuildingClass;
@@ -1014,6 +1015,33 @@ void Arm_Perma(WarheadTypeClass const * warhead);
 bool Perma_Armed();
 bool Perma_Capture(CaptureManagerClass * manager, AbstractClass * target);
 
+// Convenience features (gamma1files.cpp). [#include] in a rules file
+// (Read_Includes after Read_Rules_INI's read: the files listed merged in
+// after it, depth first, each file once; loose files, then the mixes, as
+// CCFileClass finds them); "NOSTR:" labels (No_String from
+// StringTable::LoadString: the text after the prefix, kept for the
+// session); list lengths (Line_Size for INIClass::Load's lines, 4,095
+// characters; List_Size for the list readers, 2,047; gamemd's sizes
+// outside the series); the game directory's WAV files
+// (Add_Loose_Samples when the sound index is made: the bag's samples of
+// the same name play from their file, the others are added); a
+// run-length mouse.sha (Unpack_Mouse_Shape where it loads: every frame
+// stored plain, the old block freed when it was the loader's);
+// [AudioVisual] InfantryElectrocuted= (Read_Electrocuted from
+// Read_General; Infantry_Electrocuted for InfDeath=5: the named
+// animation, else ELECTRO, else null for gamemd's second animation);
+// snowmd.ini's Medians (Theater_Medians: 71 when the snow theater's
+// control file does not give it).
+void Read_Includes(CCINIClass * ini);
+char16_t const * No_String(char const * label);
+int Line_Size(int size);
+int List_Size(int size);
+void Add_Loose_Samples(AudioIDXData * index);
+SHPStruct * Unpack_Mouse_Shape(SHPStruct * shape, bool & allocated);
+void Read_Electrocuted(CCINIClass * ini);
+AnimTypeClass * Infantry_Electrocuted();
+int Theater_Medians(int theater, INIClass & ini, int value);
+
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
 bool Draw_Boon(BuildingClass * lab);
 
@@ -1043,6 +1071,7 @@ void Reset_Custom_Foundations();
 void Reset_Prerequisites();
 void Reset_Spies();
 void Reset_Art();
+void Reset_Files();
 
 } // namespace Gamma1
 } // namespace Library

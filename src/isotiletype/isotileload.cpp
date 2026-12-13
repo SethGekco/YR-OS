@@ -8,6 +8,7 @@
 #include "game/game.h"
 #include "ini/cciniclass.h"
 #include "library/alpha2.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "mix/mixfileclass.h"
@@ -326,6 +327,14 @@ void IsometricTileTypeClass::LoadTiles(int theater, bool demandLoad)
 	// every global set to its initial value.
 	for (SetKey & key : keys) {
 		key.Set = ini.ReadInteger("General", key.Key, key.Initial);
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 snowmd.ini Medians=71 (0.1): when not given.
+		for (SetKey & key : keys) {
+			if (key.Global == &Medians) {
+				key.Set = Library::Gamma1::Theater_Medians(theater, ini, key.Set);
+			}
+		}
 	}
 	for (SetKey const & key : keys) {
 		*key.Global = key.Initial;

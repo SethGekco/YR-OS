@@ -39,6 +39,8 @@
 #include "graphics/voxlib.h"
 #include "ini/cciniclass.h"
 #include "ionblast/ionblastclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
 #include "movie/movie.h"
@@ -349,6 +351,10 @@ int Game::Init_Game()
 
 	Debug::Log("Init Mouse\n"); // 0x826058
 	MouseShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("MOUSE.SHA", MouseShapeAllocated)); // 0x82604C; 0xB0BCF0, 0xB0BCF4
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 compressed mouse.sha (0.1): the frames unpacked.
+		MouseShape = Library::Gamma1::Unpack_Mouse_Shape(MouseShape, MouseShapeAllocated);
+	}
 	if (MouseShape != nullptr) {
 		bool mouse = true;
 		if constexpr (Fixes::Enabled) {

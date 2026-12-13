@@ -33,10 +33,10 @@ for the community libraries where an extension raised a limit
 
 | Limit | Value | Where | Impact | Raising touches |
 |---|---|---|---|---|
-| INI line length | 512 bytes; the rest of a longer line is dropped | `ini/iniclass.h` (Read_Line), `ini/iniclass.cpp` | high: long `Prerequisite=`, `BuildLimit` and AI lists, `[TechnoTypes]`-style lists written on one line | buffer |
+| INI line length | 512 bytes; the rest of a longer line is dropped. Library Gamma 1 (Ares 0.1): 4,096 bytes with a Gamma series (`library/gamma1files.cpp`). | `ini/iniclass.h` (Read_Line), `ini/iniclass.cpp` | high: long `Prerequisite=`, `BuildLimit` and AI lists, `[TechnoTypes]`-style lists written on one line | buffer |
 | Short value reads | 31 characters (0x20 buffers: colour schemes, enums, many single names) | `ini/cciniclass.cpp`, `ini/initypes.cpp` | medium | buffer |
-| Name and list reads | 127 characters (0x80 buffers: most type names, comma lists read through them) | `ini/initypes.cpp`, `ini/inilists.cpp`, `ini/iniclass.h` notes | high: a comma list longer than 127 characters loses its tail, so a type list holds about 10 to 20 entries | buffer |
-| Long list reads | 511 characters (0x200 buffers) | `ini/inilists.cpp` | medium | buffer |
+| Name and list reads | 127 characters (0x80 buffers: most type names, comma lists read through them). Library Gamma 1 (Ares 0.1): 2,047 characters for the list readers (`ReadIntegerList`, `ReadHousesList`, `ReadHouseTypesList`, `ReadHouseTypeList`, `GetPrerequisites`, `ReadTechnoTypeList`, `ReadColorList`, the TechnoType type lists, a warhead's `AnimList`, `DebrisTypes` and `Verses`, a weapon's `Anim`); a single name stays 127 with a Gamma series (`library/gamma1files.cpp`). | `ini/initypes.cpp`, `ini/inilists.cpp`, `ini/iniclass.h` notes | high: a comma list longer than 127 characters loses its tail, so a type list holds about 10 to 20 entries | buffer |
+| Long list reads | 511 characters (0x200 buffers). Library Gamma 1 (Ares 0.1): 2,047 characters with a Gamma series (`library/gamma1files.cpp`). | `ini/inilists.cpp` | medium | buffer |
 | Wide string reads | 1,022 characters | `ini/iniclass.h` (Wstring ReadString) | low | buffer |
 | Type ID | 24 characters (`AbstractTypeClass::ID[0x19]`, +0x24) | `abstracttype/abstracttypeclass.h` | high: long descriptive IDs get cut and collide | layout (every type class) |
 | UI name label (CSF label) | 31 characters (+0x3D) | `abstracttype/abstracttypeclass.h` | medium | layout |
