@@ -58,7 +58,9 @@ bool In_Series();
 
 // "Temporal Warheads Earn Experience By Killing Friendly Units" (Type 1):
 // whether `owner` gains experience for erasing `target`; not for one of
-// its own house or an ally's. True outside the series.
+// its own house or an ally's. True outside the series. Gamma 2 ("Temporal
+// Warheads Gain Double Experience"): never (the erasure's own update is
+// gone; RegisterDestruction, the kill's, still pays once).
 bool Temporal_Gains(TechnoClass const * owner, ObjectClass const * target);
 
 // "'Absolute-Damage' Prism Support Modifier" (Type 1): the executable reads

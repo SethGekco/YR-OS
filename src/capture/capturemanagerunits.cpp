@@ -9,6 +9,7 @@
 #include "house/houseclass.h"
 #include "library/alpha6.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "housetype/housetypeclass.h"
 #include "mission/missioncontrolclass.h"
@@ -149,6 +150,10 @@ bool CaptureManagerClass::FreeUnit(TechnoClass * unit)
 		}
 		unit->SetOwningHouse(node->OriginalOwner, true); // slot 245
 		DecideUnitFate(unit);
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 (Ares 0.2): a freed building on guard.
+			Library::Gamma2::Free_Building(unit);
+		}
 		unit->MindControlledBy = nullptr; // +0x2C0
 		// The node is read again at its index, deleted (operator delete,
 		// no destructor) and its entry removed (DynamicVectorClass::

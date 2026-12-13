@@ -19,6 +19,7 @@
 #include "library/beta3.h"
 #include "library/gamma1.h"
 #include "library/gamma1cursor.h"
+#include "library/gamma2cursor.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -652,6 +653,10 @@ DisplayClass::MouseCursor const * Cursor_Data(int cursor)
 	// Gamma 1's Action=Custom weapons.
 	if (DisplayClass::MouseCursor const * const custom = Gamma1::Cursor_Data(cursor)) {
 		return custom;
+	}
+	// Gamma 2's animated superweapon cursors (0.2).
+	if (DisplayClass::MouseCursor const * const animated = Gamma2::Cursor_Data(cursor)) {
+		return animated;
 	}
 	if (!In_Series()) {
 		return nullptr;

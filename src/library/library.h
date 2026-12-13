@@ -55,6 +55,7 @@ enum class Id : int {
 	Beta2, // NPatch SE #0020 to #0022 (NP-2)
 	Beta3, // NPatch AE #0011 (NP-3)
 	Gamma1, // Ares 0.1 to 0.1p1 (A1)
+	Gamma2, // Ares 0.2 to 0.2p2 (A2)
 	Count
 };
 
@@ -81,8 +82,10 @@ int Alpha_Series();
 // none.
 int Beta_Series();
 
-// The Ares series chosen (1 for Gamma1), 0 for none. Ares carries no
-// RockPatch or NPatch change: a Gamma series sets neither of theirs.
+// The Ares series chosen (1 for Gamma1, 2 for Gamma2), 0 for none. A
+// series has every change of the series before it that it kept. Ares
+// carries no RockPatch or NPatch change: a Gamma series sets neither of
+// theirs.
 int Gamma_Series();
 
 // Chooses none (the executable's behavior throughout).

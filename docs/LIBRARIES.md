@@ -208,13 +208,13 @@ Greek letter per family in that order, and the series number.
 |---|---|---|
 | RockPatch (2005) | Alpha | Alpha 1 = RP-1, RockPatch 1.00 to 1.04c |
 | NPatch (2007) | Beta | Beta 1 = NP-1, Beta 2 = NP-2, Beta 3 = NP-3 |
-| Ares and Antares (2010) | Gamma | Gamma 1 = A1 |
+| Ares and Antares (2010) | Gamma | Gamma 1 = A1, Gamma 2 = A2 |
 | Phobos (2021) | Delta | Delta 1 = 0.1.x |
 | Kratos (2022) | Epsilon | Epsilon 1 |
 
 In code: `Library::Id::Alpha1` (and on: Alpha2 to Alpha8, then Beta1 to
-Beta3, then Gamma1), sources `src/library/alpha1*.cpp` (alpha2* to
-alpha8*, beta1* to beta3*, gamma1*). The
+Beta3, then Gamma1 and Gamma2), sources `src/library/alpha1*.cpp`
+(alpha2* to alpha8*, beta1* to beta3*, gamma1*, gamma2*). The
 extensions' names stay in this document and the selection table only.
 
 ### The engine side as built
@@ -609,6 +609,137 @@ part letters are the build order.
 | Loading-screen notice; except.txt and debug log; BMP screenshots; hotkeys (map snapshot, debug log, type dump, AI control); `-NOLOGO`, `-DEBUG`; resolutions to 4096; lone skirmish; ares.ini `[Graphics.Advanced]` | UI | built: gamma1tools.cpp (Game::Show_Legal_Screen, Init_Game's logo movie, Exceptions::Exception_Handler, ScreenCaptureCommandClass::Execute, Game::Init_Commands, GameOptionsClass's load, the skirmish dialog's start, Game::Allocate_Surfaces; WinMain through Library::Start_Up): a line on the start-up screen; `-DEBUG` and the debug-log hotkey write the game's debug prints to Debug/debug.<YYYYMMDD-HHMMSS>.log; except.txt named except.<stamp>.txt (its added contents and the crash dump offer are not built: a minidump is for Ares' developers); screenshots as SCRN<nnnn>.bmp, 16-bit with the surface's colour masks, lines top first; the four hotkeys in the Interface category (map snapshot as snapshot.<stamp>.yrm through Write_Scenario_INI as a multiplayer map; the type dump writes the type counts and every AI trigger's weights while the log is open; AI control makes the player's house a computer's, Become_Computer, not in network games); `-NOLOGO` skips EA_WWLOGO; AllowHiResModes always on (the 640 to 4096 modes); a skirmish starts with no computer player (the start's two refusals passed over; the game is won only when a house is defeated, so it plays on); ares.ini `DirectX.Force` (DirectDrawCreate's hardware-only or emulation-only driver on Windows) and `Surface.$surface.Memory`/`Force3D` (those surfaces made again, gamemd's composite-and-tile rule kept). The cursor made after a mode change unpacks a run-length mouse.sha too. Modelled: file and command names, the notice's words, the dump's lines |
 | RMG: Archipelago, the Desert tileset, "Place Urban Areas" (Ares' hard-coded structures, vehicles and infantry), bridges over rivers; ares.csf's three strings | UI | built: gamma1rmg.cpp (MapSeedClass::Init_Dialog and Read_Dialog, UI's dialog templates, the generator's 85% step, RMG::PlaceTownBuildings, PlaceTownPeople and PlaceRoadPeople, StringTable::LoadString's miss): map type 0 and the desert theater offered (urban not), not drawn by "Surprise Me"; the 'Place Urban Areas' check box (GUI:UrbanAreas) under the players' slider, kept for the session; checked, gamemd's town code runs on any map type with Ares' 13 structures and its six infantry and eight vehicles; GUI:UrbanAreas, Name:Desert and STT:RMGUrbanAreas answered when the tables lack them. Not built: the bridges over rivers (gamemd already bridges water between dry land of one level on inland maps; which maps 0.1 adds them to is for the black-box check) and the box's tooltip. Modelled: the box's place, the step the towns run at |
 | Required changes: `[TELE] SecondaryFireFLH`, bombcurs.shp's last frame, ares.mix (ares.csf's three strings) | notes | nothing more to build: these are what a mod changes for 0.1; the behaviour each answers is built (RadBeams and waves from the firing weapon's FLH, the whole bombcurs.shp as the fuse, the random map strings answered when the tables lack them; the rows above) |
+
+### Gamma 2 (Ares 0.2 to 0.2p2)
+Gamma 2 is Ares 0.2 (2012-09-14), 0.2p1 (2012-10-15) and 0.2p2
+(2012-12-06), from the releases' documentation
+(re/survey/downloads/ares-docs/0.2, 0.2p1 and 0.2p2; 0.2p1's is the same
+as 0.2's, 0.2p2 respells `Deployed.Damage` as `Damage.Deployed` and adds
+`SW.Animation` and `SW.AnimationHeight` to Type=GeneticConverter). The
+survey of every change against 0.1, with the keys' defaults and the
+ambiguities, is re/survey/ares-0.2-changes.md (local, as re/ is). Gamma 2
+carries Gamma 1: `Library::Id::Gamma2` keeps every Gamma 1 reader and
+switch (`Gamma1::In_Series()` holds), and what 0.2 changed in 0.1's
+features asks for the series there (`Library::Gamma_Series() >= 2`).
+Sources `src/library/gamma2*.cpp`. Built in parts as Gamma 1 was, the
+vanilla changes first; rows not built yet say "planned".
+
+| Change | Kind | State |
+|---|---|---|
+| Animated super weapon cursors: the Paradrop, Chronoshift and Iron Curtain cursors play all their frames | fix | built 12-13 (gamma2.cpp; DisplayClass::SetCursor and MouseClass's cursor animation through the cursor-data chain): cursors 47 (paradrop), 58 (Chronosphere) and 57 (Iron Curtain) play their frames at an interval of 4, as gamemd's own nuke (53) and lightning (50) cursors. Modelled: the interval (the page gives none) |
+| A jumpjet with `SpeedType=Hover` chronoshifted into water sinks | fix | built 12-13 (TeleportLocomotionClass's arrival): a type with the jumpjet locomotor (or JumpJet=yes) and SpeedType=Hover sinks on water; a Hover type without it floats as in gamemd, Gamma 1's swimmers stay afloat |
+| Elite units keep their weapon-specific attack voices | fix | built 12-13 (TechnoClass's attack response): an elite with no elite voice for the weapon slot (-1) takes the rookie's for it; with neither, VoiceAttack as in gamemd |
+| Ivan bombs no longer vanish on deploy, undeploy or owner change; a rigged object that is sold sets its bomb off | fix | planned |
+| Load screen text colours: Allied campaigns blue, Yuri purple in multiplayer | fix | planned |
+| A mind-controlled building that is freed goes on Guard | fix | built 12-13 (CaptureManagerClass::FreeUnit, after DecideUnitFate): a freed building is given Guard whatever fate was decided; units keep gamemd's |
+| Prism support bugs: a disabled supporter adds nothing; towers being built or sold do not support | fix | planned |
+| `Temporal` warhead erasing a building that infantry were ordered to occupy: no internal error | fix | not built: the documentation does not say what the error reads (a building's deletion already clears infantry's destinations and targets); for the black-box check |
+| `Temporal` warheads no longer give double experience | fix | built 12-13 (TemporalClass::Update, Gamma 1's Temporal_Gains): the erasure's own experience update is gone in series 2; RegisterDestruction, the kill's, pays once (nothing for a friend, as for any kill) |
+| `AircraftTypes` with an `IsRailgun=yes` weapon: no internal error when they destroy their target | fix | planned |
+| artmd `NewTheater=yes` buildings get theater art whatever their first letter | fix | planned |
+| `Cloakable=yes` works on `AircraftTypes` and `BuildingTypes` | fix | planned |
+| Destroyable cliffs collapse under any weapon | fix | planned |
+| A hijacked vehicle sent into a Grinder also refunds its hijacker | fix | planned |
+| Slaves change owner with their enslaver | fix | planned |
+| Mirage disguise covers turret and barrel | fix | planned |
+| Negative `Damage` with a warhead `AnimList`: no internal error on firing | fix | planned |
+| New construction options: a second cause removed (a house not in a buildable building's Owner list) | fix | planned |
+| Reinforcement trigger actions skip absent `Player@X` houses | fix | planned |
+| Walls are remapped to their owner's colour | fix | planned |
+| Summoned airstrikes no longer need `[General] SovParaDropInf` | fix | planned |
+| The AI respects `BuildLimit` when creating teams; `[GlobalControls] AllowBypassBuildLimit` (list of boolean, by difficulty easy, medium, hard; default `no,no,no`) | vanilla change | planned |
+| `Hospital=yes` and `Armory=yes` buildings do not reload Ammo | fix | planned |
+| Multi Engineer: `[General] EngineerCaptureLevel` (float percent, default 1.0), `EngineerDamage` (float percent, default 0.0), `EngineerAlwaysCaptureTech` (boolean, default yes), `EngineerDamageCursor.Frame`, `EngineerDamageCursor.Count`, `EngineerDamageCursor.Interval`, `EngineerDamageCursor.MiniFrame`, `EngineerDamageCursor.MiniCount`, `EngineerDamageCursor.HotSpot` (cursor) | restored | planned |
+| Multi Engineer checkbox: `[UISettings] AllowMultiEngineer` (uimd.ini, boolean, default no) | restored | planned |
+| Vehicle Thief without `Thief`/`Infiltrate`/`Agent` | restored | planned |
+| EMP: `[TechnoType] EMP.Modifier` (float multiplier, default 100%); `Verses` 0% blocks EMP; building effects listed | tags | planned |
+| `[SuperWeapon] SW.Deliver` → `Deliver.Types` (list of TechnoTypes); `SW.DeliverBuildups` → `Deliver.Buildups` (boolean, default no) | rename | planned |
+| `[SuperWeapon] SonarPulse.Range` (integer cells) → `SW.Range` (float radius, or two integers for a rectangle); defaults for Type=SonarPulse | rename | planned |
+| `[SuperWeapon] GenericWarhead.Warhead` → `SW.Warhead`; `GenericWarhead.Damage` → `SW.Damage` (integer) | rename | planned |
+| `[SuperWeapon] Nuke.Sound` → `SW.ActivationSound` (sound) | rename | planned |
+| `[VehicleType] WaterVoxel` (a voxel name suffix: XXXXwo.vxl) → `WaterImage` (a VehicleType) | rename | planned |
+| `[Unit] Survivor.PilotCount` → `Survivor.Pilots` (integer; default 1 with `Crewed=yes`, else 0) | rename | planned |
+| `[Boon] Secret.RequiredHouses` / `Secret.ForbiddenHouses` → `SecretLab.RequiredHouses` / `SecretLab.ForbiddenHouses` (list of countries) | rename | planned |
+| `LoadScreenText.Color` moves from `[Side]` (R,G,B) to `[Country]` (colour scheme name, e.g. `AlliedLoad`) | rename | planned |
+| `[Country] File.LoadScreen` drops the `%s` screen-width substitution | rename | planned |
+| `[Weapon] IvanBomb.Image` given without `.shp` | rename | planned |
+| `[GlobalControls] AllowParallelAIQueues` default flips to yes | rename | planned |
+| `[Warhead] IronCurtain.Duration` becomes absolute; new `[Warhead] IronCurtain.Cap` (integer, default -1) and `[TechnoType] IronCurtain.Modifier` (float, default 100%) | rename | planned |
+| `[Side] AI.BaseDefenseCounts`: one count per AI difficulty ("hard, medium, easy"), not one per AI.BaseDefenses entry | rename | planned |
+| Advanced Rubble: `Rubble.Destroyed` no longer forces `ClickRepairable=no`; created at full Strength; `Rubble.Intact` created at 1% | rename | planned |
+| `[Warhead] Deployed.Damage` → `Damage.Deployed` (0.2p2; float multiplier, default 100%) | rename | planned |
+| `[SuperWeapon] PreClick`, `PostClick`, `PreDependent` ignored; new `SW.PostDependent` (SuperWeapon) | removal | planned |
+| ares.ini `[Graphics.Advanced] Surface.$surface.Memory` and `Surface.$surface.Force3D` obsolete (TSV: `Surface.*.Memory`, `Surface.*.Force3D`) | removal | planned |
+| `[TechnoType] AlternateTheaterArt` (boolean, default no) | art | planned |
+| Carryalls: `[AircraftType] Carryall.SizeLimit` (integer, default -1 = any), `[UnitType] Carryall.Allowed` (boolean, no default: "not set") | tags | planned |
+| Chrono prisons: `[Weapon] Abductor` (boolean, default no), `Abductor.Anim` (animation, default none), `Abductor.ChangeOwner` (boolean, default no), `Abductor.AbductBelowPercent` (float, default 100%); `[TechnoType] ImmuneToAbduction` (boolean, default no) | tags | planned |
+| `[TechnoType] PassengerTurret` (boolean, default no) | art | planned |
+| `[TechnoType] Chronoshift.Allow` (boolean, default yes); `[BuildingType] Chronoshift.IsVehicle` (boolean, default no) | tags | planned |
+| `[Animation] CustomPalette` (palette file name with .pal) | art | planned |
+| Customizable veterancy: `[TechnoType] Experience.FromPassengers` (default yes), `Experience.PromotePassengers` (default no), `Experience.PassengerModifier` (default 100%), `Experience.FromAirstrike` (default no), `Experience.AirstrikeModifier` (default 100%), `Experience.MindControlSelfModifier` (default 0%), `Experience.MindControlVictimModifier` (default 100%) | tags | planned |
+| `[TechnoType] EMP.Threshold` (yes/no/inair or integer frames; default inair) | tags | planned |
+| Factories: `[InfantryOrVehicle] BuiltAt` (list of BuildingTypes, default none), `[BuildingType] Factory.ExplicitOnly` (boolean, default no) | tags | planned |
+| Cloning: `[BuildingType] CloningFacility` (boolean, default no); `[InfantryOrVehicle] Cloneable` (boolean, default yes), `ClonedAt` (list of BuildingTypes, default none) | tags | planned |
+| `[VehicleType] VoiceIFVRepair` (soundmd entry) | tags | planned |
+| Hijackers: `[InfantryType] VehicleThief.EnterSound` (sound, default none), `VehicleThief.LeaveSound` (sound, default none), `VehicleThief.BreakMindControl` (boolean, default yes), `VehicleThief.OneTime` (boolean, default no), `VehicleThief.KillPilots` (integer, default 0, -1 all); `[TechnoType] VehicleThief.Allowed` (boolean, default yes) | tags | planned |
+| Hijacking and mind control | vanilla change | planned |
+| Killing drivers: `[Warhead] KillDriver` (boolean, default no); `[TechnoType] ProtectedDriver` (boolean, default no), `CanDrive` (boolean, default no) | tags | planned |
+| Lightning rods: `[BuildingType] LightningRod` (boolean, default no), `LightningRod.Modifier` (float, default 1.0) | tags | planned |
+| Loose WAV sounds also found in MIX files | notes | planned |
+| `MakeInfantryOwner` belongs on the first animation of a `Next=` chain | notes | planned |
+| Compressed mouse.sha: "Not yet successfully implemented" | notes | planned |
+| `[UnitType] PoweredBy` (list of BuildingTypes, default none) | tags | planned |
+| PCX cameos: `[UnitArt] CameoPCX`, `AltCameoPCX` (file with .pcx); `[SuperWeapon] SidebarPCX` (file with .pcx) | art | planned |
+| Prism Towers rewritten: the `[General] PrismType` building is `PrismForwarding=yes` by default | vanilla change | planned |
+| Prism Forwarding network: `[BuildingType] PrismForwarding` (yes/no/forward/attack), `PrismForwarding.Targets` (list, default the type itself), `PrismForwarding.MaxFeeds` (default PrismSupportMax, -1 none), `PrismForwarding.MaxChainLength` (default 1, -1 none), `PrismForwarding.MaxNetworkSize` (default PrismSupportMax, -1 none), `PrismForwarding.SupportModifier` (float, default PrismSupportModifier), `PrismForwarding.DamageAdd` (integer, default 0), `PrismForwarding.MyHeight` (leptons, default PrismSupportHeight), `PrismForwarding.ToAllies` (default no), `PrismForwarding.BreakSupport` (default no), `PrismForwarding.ChargeDelay` (frames, default 1, minimum 1), `PrismForwarding.Intensity` (integer, default -2) | tags | planned |
+| `[BuildingType] Overpowerable` honoured by firing Prism Towers | tags | planned |
+| Prism support weapon: `[BuildingType] PrismForwarding.SupportWeapon`, `PrismForwarding.EliteSupportWeapon` (weapon; elite default = SupportWeapon); on that weapon `Range` (cells, -2 infinite), `MinimumRange`, `ROF` (frames), `Report`, `IsLaser`, `IsElectricBolt`, `IsRadBeam` | tags | planned |
+| `[TechnoType] RadarJamRadius` (integer, cells) | tags | planned |
+| Reverse engineering: `[BuildingType] ReverseEngineersVictims` (boolean, default no), `SpyEffect.UndoReverseEngineer` (boolean, default no); `[InfantryOrVehicle] CanBeReversed` (boolean, default yes) | tags | planned |
+| `[Country] ListIndex` (integer, default 100) | tags | planned |
+| Paradrop per country and side: `[Country] ParaDrop.Types`, `ParaDrop.Num` (default: the side's), `ParaDrop.Aircraft` (default: the side's); `[Side] ParaDrop.Aircraft` (AircraftType, default `PDPLANE`); `[Country] Parachute.Anim` (default the side's), `[Side] Parachute.Anim` (default `PARACH`) | tags | planned |
+| Countries and sides: "up to 16 fully functional countries and sides" | notes | planned |
+| Stolen tech index range | notes | planned |
+| String table holds up to 20,000 strings | notes | planned |
+| SW general: `[SuperWeapon] SW.Range` (float radius, or w,h rectangle; no 10-cell CellSpread cap), `SW.CreateRadarEvent` (boolean), `SW.AffectsHouse` (none/owner/allies/team/enemies/all, comma-combinable; default team for ForceShield, else all), `SW.AffectsTarget` (land/water/empty/infantry/units/buildings), `SW.ShowCameo` (boolean, default yes), `SW.Deferment` (frames) | tags | planned |
+| SW targeting and AI: `SW.AutoFire` (default no), `SW.ManualFire` (default yes), `SW.RequiresTarget` (as AffectsTarget), `SW.RequiresHouse` (as AffectsHouse), `SW.AITargeting` (None, LightningStorm, Nuke, PsychicDominator, GeneticMutator, ParaDrop, ForceShield, NoTarget, Offensive, Stealth, Base, Self) | tags | planned |
+| SW cursors for any superweapon | tags | planned |
+| Charge/drain: `SW.ChargeToDrainRatio` (float, must not be 0, default `[General] ChargeToDrainRatio`), `SW.Unstoppable` (boolean, default no) | tags | planned |
+| Cost: `Money.Amount` aborts without funds; `Money.DrainAmount` (credits, default 0), `Money.DrainDelay` (frames, default 0) | tags | planned |
+| Animation and sound: `SW.AnimationVisibility` (none/owner/allies/team/enemies/all), `SW.Sound` (sound at the target cell); `SW.Animation`/`SW.AnimationHeight` defaults per Type | tags | planned |
+| EVA: `EVA.Impatient`, `EVA.InsufficientFunds` (default `EVA_InsufficientFunds`); `none` disables any EVA.* event | tags | planned |
+| Messages: `Message.Detected`, `Message.Ready`, `Message.Launch`, `Message.Activate`, `Message.Abort`, `Message.InsufficientFunds` (CSF labels), `Message.FirerColor` (boolean, default no), `Message.Color` (colour scheme) | tags | planned |
+| Cameo overlay texts: `Text.Hold`, `Text.Ready`, `Text.Charging`, `Text.Active`, `Text.Preparing` (CSF labels) | tags | planned |
+| Lighting: `Light.Enabled` (boolean), `Light.Ambient`, `Light.Red`, `Light.Green`, `Light.Blue` (integers; -1 = the scenario's default) | tags | planned |
+| `Type=LightningStorm`: SW defaults (`SW.Range`, a single value is the DIAMETER, default `[General] LightningCellSpread`; `SW.Damage` LightningDamage; `SW.Warhead` LightningWarhead; `SW.Deferment` LightningDeferment; ActivationSound StormSound; AITargeting LightningStorm) and `Lightning.Duration` (-1 forever; default LightningStormDuration), `Lightning.RadarOutage` (default LightningStormDuration), `Lightning.RadarOutageAffects` (default enemies), `Lightning.HitDelay` (default LightningHitDelay), `Lightning.ScatterDelay` (default LightningScatterDelay), `Lightning.ScatterCount` (default 1), `Lightning.Separation` (default LightningSeparation), `Lightning.PrintText` (default LightningPrintText), `Lightning.IgnoreLightningRod` (default no), `Lightning.DebrisMin` (2), `Lightning.DebrisMax` (4), `Lightning.CloudHeight` (leptons, default -1), `Lightning.BoltExplosion` (default WeatherConBoltExplosion), `Lightning.Sounds` (default `[AudioVisual] LightningSounds`), `Lightning.Clouds` (default WeatherConClouds), `Lightning.Bolts` (default WeatherConBolts), `Lightning.Debris` (default MetallicDebris) | tags | planned |
+| `Type=MultiMissile` (nuke): SW defaults (`SW.Damage` -1 = the payload weapon's; `SW.Warhead` none = the payload's; ActivationSound DigSound; AITargeting Nuke; lighting 200/175/150/125) and `Nuke.Payload` (weapon, default NukePayload), `Nuke.TakeOff` (default `[General] NukeTakeOff`), `Nuke.PsiWarning` (default PSIWARN), `Nuke.SiloLaunch` (default yes) | tags | planned |
+| `Type=PsychicDominator`: SW defaults (`SW.Range` DominatorCaptureRange; `SW.Damage` DominatorDamage, ≤0 none; `SW.Warhead` DominatorWarhead; Deferment 0; ActivationSound PsychicDominatorActivateSound; AITargeting PsychicDominator; AffectsHouse all; AffectsTarget infantry,units) and `Dominator.FirstAnim`, `Dominator.FirstAnimHeight` (750), `Dominator.SecondAnim`, `Dominator.SecondAnimHeight` (0), `Dominator.FireAtPercentage` (integer %, default DominatorFireAtPercentage), `Dominator.ControlAnim` (default PermaControlledAnimationType), `Dominator.Capture` (yes), `Dominator.Ripple` (yes), `Dominator.CaptureMindControlled` (yes), `Dominator.CapturePermaMindControlled` (yes), `Dominator.CaptureImmuneToPsionics` (no), `Dominator.PermanentCapture` (yes) | tags | planned |
+| `Type=ChronoSphere`: SW defaults (`SW.Range` 3,3; SW.Animation ChronoPlacement/5; AITargeting none; AffectsHouse all; AffectsTarget infantry,units; SW.PostDependent: the first ChronoWarp) and `Chronosphere.BlastSrc` (ChronoBlast), `Chronosphere.BlastDest` (ChronoBlastDest), `Chronosphere.ReconsiderBuildings` (yes), `Chronosphere.KillOrganic` (yes), `Chronosphere.KillTeleporters` (no), `Chronosphere.AffectsIronCurtain` (no), `Chronosphere.AffectsUnwarpable` (yes), `Chronosphere.AffectsUndeployable` (no), `Chronosphere.BlowUnplaceable` (yes) | tags | planned |
+| `Type=ChronoWarp` | tags | planned |
+| `Type=IronCurtain` / `Type=ForceShield`: SW defaults (`SW.Range` ForceShieldRadius / 3,3; SW.Animation ForceShieldInvokeAnim / IronCurtainInvokeAnim, height 5; AITargeting ForceShield / none; AffectsHouse team / all; AffectsTarget buildings / all; RequiresTarget buildings / all; RequiresHouse team / none) and `Protect.Duration` (ForceShieldDuration / `[CombatDamage] IronCurtainDuration`), `Protect.PowerOutage` (ForceShieldBlackoutDuration / 0), `Protect.PlayFadeSoundTime` (ForceShieldPlayFadeSoundTime / 0; must be below Duration) | tags | planned |
+| `Type=GeneticConverter`: SW defaults (`SW.Range` 3,3; `SW.Damage` 10000; `SW.Warhead` MutateExplosionWarhead or MutateWarhead; SW.Sound GeneticMutatorActivateSound; AITargeting GeneticMutator; AffectsHouse all; AffectsTarget all, land/water only; 0.2p2 doc: `SW.Animation` IonBlast, `SW.AnimationHeight` 5) and `Mutate.Explosion` (default `[General] MutateExplosion`), `Mutate.IgnoreCyborg` (no), `Mutate.IgnoreNotHuman` (no), `Mutate.KillNatural` (yes) | tags | planned |
+| `Type=ParaDrop` / `Type=AmerParaDrop`: `[SuperWeapon] ParaDrop.Types`, `ParaDrop.Num`, `ParaDrop.Aircraft`, `ParaDrop.Count` (planes, default 1), `Paradrop.<ID>.Plane<X>.*` (TSV: `Paradrop.ID.PlaneX.*`) | tags | planned |
+| `Type=SpyPlane`: `SW.AITargeting` default ParaDrop | tags | planned |
+| `Type=PsychicReveal`: `SW.Range` (default `[CombatDamage] PsychicRevealRadius`, capped at 10 only when defaulted), SW.Sound (PsychicRevealActivateSound), AITargeting ParaDrop | tags | planned |
+| `[BuildingType] CanBeOccupiedBy` (list of InfantryTypes) | tags | planned |
+| `[Warhead] Malicious` (boolean, default yes) | tags | planned |
+| `[Warhead] PreImpactAnim` (animation; default NUKEBALL for the warhead `NUKE`, else none) | tags | planned |
+| `[Weapon] LaserThickness` (integer) | tags | planned |
+| Campaign list: `[UISettings] CampaignList` (default no), `ShowDebugCampaigns` (default no); battlemd.ini `[Battle] HoverSound` (sound), `Summary` (CSF label) | UI | planned |
+| Campaign load screen colours: missionmd.ini `[Mission] LoadScreenText.Color` (colour scheme) | UI | planned |
+| Command line: `-DEBUG` → `-LOG`; new `-STRICT` and `-AI-CONTROL`; `-CD` | UI | planned |
+| Campaign buttons: `[UISettings] CampaignX` (battle, or no), `CampaignX.Image` (.shp, 260x136), `CampaignX.Palette` (.pal), `CampaignX.Subline` (CSF), `CampaignX.Tooltip` (CSF), X = 1 to 4 | UI | planned |
+| Colour drop-down: uimd.ini `[Colors] Count` (8 to 16, enforced, default 8), `SlotX.DisplayColor` (R,G,B), `SlotX.ColorScheme`, `SlotX.Tooltip` (CSF), `Observer.*` | UI | planned |
+| `[GlobalControls] DebugKeysEnabled` (boolean, default yes) | UI | planned |
+| Loading screen: blank country strings leave no dark boxes; start-up notice shows the version | UI | planned |
+| Menu buttons: `[UISettings] SinglePlayerButton`, `NetworkButton`, `WWOnlineButton`, `MoviesAndCreditsButton`, `CampaignButton`, `SkirmishButton`, `SneakPeeksButton`, `PlayMoviesButton`, `ViewCreditsButton` (action, default `default`) | UI | planned |
+| UI colours: `[UISettings] Color.Border1` (167,190,197), `Color.Border2` (104,122,128), `Color.Text` (255,255,0), `Color.X.Text`, `Color.Selection` (255,0,0), `Color.X.Selection`, `Color.Disabled` (159,0,0), `Color.X.Disabled` | UI | planned |
+| RMG urban areas from rgdmd.ini: `[URBAN] Structures`, `Vehicles`, `Infantry` (lists) | UI | planned |
+| Screenshots get time-stamped names | UI | planned |
+| ares.ini `DirectX.Force` default | UI | planned |
+| ares.mix / ares.csf: 13 strings (0.1: 3) | notes | planned |
+| 0.2p1 fix (Launchpad): "bridges jammed by tank paradrop" | notes | planned |
+| 0.2p2 fixes (Launchpad): "AI team building", "PoweredBy aircraft", "Deployed.Damage", "SW tooltip length" | notes | planned |
 
 ## Open decisions (the owner's)
 

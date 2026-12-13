@@ -9,6 +9,7 @@
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
@@ -565,6 +566,10 @@ void TeleportLocomotionClass::Settle_At(CoordStruct coords)
 		// LIBRARY Gamma1 (Ares 0.1): an amphibious type does not sink.
 		if (Library::Gamma1::Swims(foot->GetTechnoType())) {
 			floats = true;
+		}
+		// LIBRARY Gamma2 (Ares 0.2): a Hover jumpjet sinks.
+		if (Library::Gamma2::Jumpjet_Sinks(foot->GetTechnoType())) {
+			floats = false;
 		}
 	}
 	CellClass * const cell = map.GetCellAt(CellOf(coords));

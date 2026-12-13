@@ -67,6 +67,11 @@ bool Temporal_Gains(TechnoClass const * owner, ObjectClass const * target)
 	if (!In_Series() || owner == nullptr || owner->Owner == nullptr || target == nullptr) {
 		return true;
 	}
+	// Gamma 2 (0.2, "Temporal Warheads Gain Double Experience"): none
+	// here at all; the kill's own (RegisterDestruction) pays once.
+	if (Gamma_Series() >= 2) {
+		return false;
+	}
 	return !owner->Owner->IsAlliedWith(target);
 }
 

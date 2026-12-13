@@ -4,6 +4,7 @@
 #include "techno/technoclass.h"
 
 #include "library/alpha2.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "cell/cellclass.h"
@@ -84,6 +85,12 @@ void TechnoClass::VoiceAttack(AbstractClass * target)
 	} else if (Veterancy.IsElite()) { // +0x150; 0x750010
 		voice = weaponIndex == 0 ? GetTechnoType()->VoicePrimaryEliteWeaponAttack     // +0x584
 		                         : GetTechnoType()->VoiceSecondaryEliteWeaponAttack;  // +0x58C
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 (Ares 0.2): without an elite voice for the
+			// slot, the rookie's.
+			voice = Library::Gamma2::Elite_Attack_Voice(voice, weaponIndex == 0
+				? GetTechnoType()->VoicePrimaryWeaponAttack : GetTechnoType()->VoiceSecondaryWeaponAttack);
+		}
 	} else {
 		voice = weaponIndex == 0 ? GetTechnoType()->VoicePrimaryWeaponAttack     // +0x580
 		                         : GetTechnoType()->VoiceSecondaryWeaponAttack;  // +0x588

@@ -13,6 +13,7 @@
 #include "library/beta2.h"
 #include "library/beta3.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "platform/stricmp.h"
 #include "unittype/unittypeclass.h"
 
@@ -43,6 +44,7 @@ char const * const Names[] = {
 	"Beta2",
 	"Beta3",
 	"Gamma1",
+	"Gamma2",
 };
 
 // The family of a library (its Greek letter): one series each at a time.
@@ -63,6 +65,7 @@ int Family(Id id)
 	case Id::Beta3:
 		return 1;
 	case Id::Gamma1:
+	case Id::Gamma2:
 		return 2;
 	case Id::Count:
 		break;
@@ -169,6 +172,9 @@ int Beta_Series()
 
 int Gamma_Series()
 {
+	if (Active(Id::Gamma2)) {
+		return 2;
+	}
 	return Active(Id::Gamma1) ? 1 : 0;
 }
 
@@ -187,6 +193,7 @@ void Clear()
 	Beta2::Reset();
 	Beta3::Reset();
 	Gamma1::Reset();
+	Gamma2::Reset();
 }
 
 Id Find(char const * name)
@@ -322,6 +329,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		case Id::Beta2:
 		case Id::Beta3:
 		case Id::Gamma1:
+		case Id::Gamma2:
 		case Id::Count:
 			break;
 		}
@@ -374,6 +382,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		case Id::Beta2:
 		case Id::Beta3:
 		case Id::Gamma1:
+		case Id::Gamma2:
 		case Id::Count:
 			break;
 		}
@@ -405,6 +414,7 @@ void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini)
 		case Id::Beta2:
 		case Id::Beta3:
 		case Id::Gamma1:
+		case Id::Gamma2:
 		case Id::Count:
 			break;
 		}
@@ -430,6 +440,7 @@ void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
 		case Id::Beta2:
 		case Id::Beta3:
 		case Id::Gamma1:
+		case Id::Gamma2:
 		case Id::Count:
 			break;
 		}
@@ -455,6 +466,7 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		case Id::Beta2:
 		case Id::Beta3:
 		case Id::Gamma1:
+		case Id::Gamma2:
 		case Id::Count:
 			break;
 		}
@@ -489,6 +501,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		case Id::Beta2:
 		case Id::Beta3:
 		case Id::Gamma1:
+		case Id::Gamma2:
 		case Id::Count:
 			break;
 		}
@@ -523,6 +536,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		case Id::Beta2:
 		case Id::Beta3:
 		case Id::Gamma1:
+		case Id::Gamma2:
 		case Id::Count:
 			break;
 		}
@@ -558,13 +572,14 @@ void Start_Up(int argc, char const * const * argv)
 		case Id::Beta2:
 		case Id::Beta3:
 		case Id::Gamma1:
+		case Id::Gamma2:
 		case Id::Count:
 			break;
 		}
 		if (Chosen[index] == Id::Beta3) {
 			Beta3::Start_Up(argc, argv);
 		}
-		if (Chosen[index] == Id::Gamma1) {
+		if (Family(Chosen[index]) == 2) {
 			Gamma1::Start_Up(argc, argv);
 		}
 	}
@@ -617,6 +632,7 @@ void Read_General(CCINIClass * ini)
 		case Id::Beta2:
 		case Id::Beta3:
 		case Id::Gamma1:
+		case Id::Gamma2:
 		case Id::Count:
 			break;
 		}
