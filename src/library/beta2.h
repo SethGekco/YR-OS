@@ -13,6 +13,7 @@ class BuildingClass;
 class TechnoClass;
 class CCINIClass;
 class INIClass;
+class INIClass;
 class InfantryClass;
 class InfantryTypeClass;
 class TechnoTypeClass;
@@ -25,11 +26,10 @@ namespace Beta2 {
 // True in NPatch's series 2 and on.
 bool In_Series();
 
-// Its own [UISettings] keys, read with the rules' [General] (a later read
-// without a key keeps it): UseDropDownColors (Use_UISettings.htm,
-// Customizing_the_Dropdown_Colors.htm) and UseNewMainMenu ("Default value
-// of this tag is "yes""). With the drop-down colours on, the colours are
-// put in (Drop_Down_Colors).
+// Its own [UISettings] UseDropDownColors (Use_UISettings.htm,
+// Customizing_the_Dropdown_Colors.htm), read with the rules' [General] (a
+// later read without it keeps it). With the drop-down colours on, the
+// colours are put in (Drop_Down_Colors).
 void Read_General(CCINIClass * ini);
 
 // [UISettings] UseDropDownColors=yes: the players' colours are the
@@ -51,8 +51,25 @@ void Drop_Down_Colors();
 // given; false: as before.
 bool Drop_Down_Scheme(int color, int * scheme);
 
-// [UISettings] UseNewMainMenu (default yes) as read.
+// The new main menu (NewMenus.htm; beta2menu.cpp). [UISettings]
+// UseNewMainMenu ("Default value of this tag is "yes""), read from the
+// rules file as the menu opens (Read_Main_Menu_Key; the menu opens before
+// any game reads the rules' sections): on, the main menu is MainMenu.ini's
+// [MainMenu] ("can be placed in YR directory or in the MIX file"), run by
+// gamemd's own graphic menu (GraphicMenu, its WDT theater choice screens'
+// engine: "This file have the same format as NewMenu.ini"), and the
+// chosen item's ID is the menu's answer: gamemd's own answer codes (1 the
+// single player menu .. 15 the credits) are the help's IDs. Fit_Main_Menu
+// puts the help's ways into the INI first: no Background is Title
+// ("default Title.PCX"), and a shortcut's "ctrl+", "alt+" and "shift+"
+// ("ctrl+v for example") are gamemd's reader's "ctrl-", "alt-", "shift-";
+// false without a [MainMenu]. Run_Main_Menu: the ID chosen, or -1 for
+// gamemd's menu (another series, off, no file or section).
+void Read_Main_Menu_Key(CCINIClass * rules);
 bool Use_New_Main_Menu();
+bool Fit_Main_Menu(INIClass & ini);
+int Run_Main_Menu();
+void Reset_Main_Menu();
 
 // CrewType= (Pilot_from_destroyed_aircraft.htm; beta2crew.cpp), read
 // from any techno type's section (a later read without it keeps it): the

@@ -60,6 +60,7 @@ for the community libraries where an extension raised a limit
 | Kills per house tracked | 20 houses (`KilledUnitsOfHouses[20]`, `KilledBuildingsOfHouses[20]`) | `house/houseclass.h` (+0x53E4, +0x5438) | medium: maps with more houses | layout, save |
 | Sensor counts per cell | 24 houses (`SensorsOfHouses[0x18]`, disguise sensors too) | `cell/cellclass.h` (+0x7C, +0xAC) | medium | layout, save |
 | Players in a game | 8 (`ScenarioMaxPlayers`, sync log houses, `PlayerFrames[8]`) | `lobby/`, `game/globals.h`, `game/synclog.h` | high: the most asked-for multiplayer limit | format (lobby, network, maps) |
+| Player colours | 8 and the observer's: the lobby's colour boxes and player lists (`GDlgSupp::ColorValues[9]`, the COLORREFs at 0x8316A8, and `ColorChoices[9]`), each a house colour scheme by its `[Colors]` name | `ui/gdlgsupp.h`, `library/alpha7colors.cpp`, `library/beta2.cpp` | medium: more players' colours to pick; RockPatch CE raised it to 15 and the observer's (`[MenuColors]` 9 to 16, library Alpha 7), NPatch SE moved them to `[Colors]` `MPC01` to `MPC16` (library Beta 2) | layout (the tables), logic (the lists, the scheme pick) |
 | Planning paths per house | 12 | `house/houseclass.h` (+0x210) | low | layout |
 | Drop ship loads | 3 loads of 5 types | `house/houseclass.h` (+0x5670), `house/dropshipstruct.h` | low | layout |
 | Sides with their own rules | 3: Allied, Soviet, Third keys only (`*BaseDefenses`, `*BaseDefenseCounts`, `*Crew`, `*SurvivorDivisor`, `*Disguise`, the power plant pick, AI trigger sides 1 to 3); side 3 and later take the Third's list, the Technician, no survivors or defence gaps, the Soviet plant. RockPatch 1.05/1.06 added a fourth side's keys (library Alpha 2 and Alpha 3) | `house/housebaseplan.cpp`, `house/housediplomacy.cpp`, `building/buildingclass.cpp` (GetCrewCount), `techno/technoclass.cpp` (GetCrew), `infantry/infantryclass.cpp`, `aitrigger/aitriggertypeclass.cpp`, `library/alpha3.cpp` | high: new-side mods; a per-side table read from [Sides] would replace the fixed keys | logic, format (rules keys) |
@@ -121,5 +122,7 @@ clones beyond the 12 kinds (paradrop 1.04b, Dominator and nuke 1.05b,
 spy plane or airstrike, Fire and Animation 1.06) and the AI firing them
 (1.06); Money and SpySat clones, `CellSpread=` to 100, about 50
 `Owner=` names and per-weapon radiation (1.07), 85 armor types past the
-eleven (`[ArmorTypes]`, 1.10). Add the other families'
-raised limits here as their libraries are built.
+eleven (`[ArmorTypes]`, 1.10); 15 players' colours and the observer's
+(`[MenuColors]` 9 to 16, CE). NPatch (VK's 1.00 to AE) kept RockPatch's
+and SE moved the 16 colours to `[Colors]` `MPC01` to `MPC16`. Add the
+other families' raised limits here as their libraries are built.

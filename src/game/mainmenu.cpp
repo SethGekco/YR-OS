@@ -14,6 +14,8 @@
 #include "game/globals.h"
 #include "game/versionclass.h"
 #include "graphics/surface.h"
+#include "library/beta2.h"
+#include "library/library.h"
 #include "platform/datetime.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -211,6 +213,21 @@ int Game::Main_Menu()
 {
 	int answer = 0x12;
 	CDDriveManagerClass::SetRequiredCD(-1); // 0x4790B0
+	if constexpr (Library::Points) {
+		// LIBRARY Beta2 UseNewMainMenu (NPatch SE): MainMenu.ini's menu,
+		// the chosen item's ID the answer. As this menu ends: the random
+		// straw seeded, the focus given back; the dialog frame drawn again
+		// for the next screen (the graphic menu leaves the screen black).
+		int const chosen = Library::Beta2::Run_Main_Menu();
+		if (chosen != -1) {
+			DialogFrameDirty = true;
+			Platform::SystemTime now;
+			Platform::Get_System_Time(&now);
+			RandomStraw::CryptRandom.Seed_Byte(static_cast<char>(now.Milliseconds));
+			Platform::Set_Focus(Game::hWnd);
+			return chosen;
+		}
+	}
 	void * const dialog = UI::BeginDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0xE2)),
 		&MainMenuProc, 0); // 0x622650; 0x531F60
 	if (dialog == nullptr) {

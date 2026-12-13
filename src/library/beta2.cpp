@@ -17,7 +17,6 @@ namespace Beta2 {
 namespace {
 
 bool DropDownColors = false;
-bool NewMainMenu = true;
 
 // The scheme of [Colors] MPC01 to MPC16 (`entry` 1 to 16), as gamemd makes
 // a [Colors] entry's for houses (53 shades), or -1.
@@ -38,7 +37,6 @@ bool In_Series()
 void Read_General(CCINIClass * ini)
 {
 	DropDownColors = ini->ReadBool("UISettings", "UseDropDownColors", DropDownColors);
-	NewMainMenu = ini->ReadBool("UISettings", "UseNewMainMenu", NewMainMenu);
 	if (Use_Drop_Down_Colors()) {
 		Drop_Down_Colors();
 	}
@@ -91,15 +89,10 @@ bool Drop_Down_Scheme(int color, int * scheme)
 	return true;
 }
 
-bool Use_New_Main_Menu()
-{
-	return In_Series() && NewMainMenu;
-}
-
 void Reset()
 {
 	DropDownColors = false;
-	NewMainMenu = true;
+	Reset_Main_Menu();
 	Reset_Crews();
 	Reset_Power();
 	Reset_Beams();
