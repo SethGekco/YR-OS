@@ -11,6 +11,7 @@
 #include "library/alpha8.h"
 #include "library/beta1.h"
 #include "library/beta2.h"
+#include "library/beta3.h"
 #include "platform/stricmp.h"
 #include "unittype/unittypeclass.h"
 
@@ -39,6 +40,7 @@ char const * const Names[] = {
 	"Alpha8",
 	"Beta1",
 	"Beta2",
+	"Beta3",
 };
 
 // The family of a library (its Greek letter): one series each at a time.
@@ -56,6 +58,7 @@ int Family(Id id)
 		return 0;
 	case Id::Beta1:
 	case Id::Beta2:
+	case Id::Beta3:
 		return 1;
 	case Id::Count:
 		break;
@@ -151,6 +154,9 @@ int Alpha_Series()
 
 int Beta_Series()
 {
+	if (Active(Id::Beta3)) {
+		return 3;
+	}
 	if (Active(Id::Beta2)) {
 		return 2;
 	}
@@ -170,6 +176,7 @@ void Clear()
 	Alpha8::Reset();
 	Beta1::Reset();
 	Beta2::Reset();
+	Beta3::Reset();
 }
 
 Id Find(char const * name)
@@ -303,6 +310,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 			break;
 		case Id::Beta1:
 		case Id::Beta2:
+		case Id::Beta3:
 		case Id::Count:
 			break;
 		}
@@ -341,10 +349,11 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 			break;
 		case Id::Beta1:
 		case Id::Beta2:
+		case Id::Beta3:
 		case Id::Count:
 			break;
 		}
-		if (Chosen[index] == Id::Beta2) {
+		if (Chosen[index] == Id::Beta2 || Chosen[index] == Id::Beta3) {
 			Beta2::Read_Weapon_Type(weapon, ini);
 		}
 	}
@@ -367,6 +376,7 @@ void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini)
 		case Id::Alpha1:
 		case Id::Beta1:
 		case Id::Beta2:
+		case Id::Beta3:
 		case Id::Count:
 			break;
 		}
@@ -390,6 +400,7 @@ void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
 		case Id::Alpha1:
 		case Id::Beta1:
 		case Id::Beta2:
+		case Id::Beta3:
 		case Id::Count:
 			break;
 		}
@@ -413,6 +424,7 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		case Id::Alpha3:
 		case Id::Beta1:
 		case Id::Beta2:
+		case Id::Beta3:
 		case Id::Count:
 			break;
 		}
@@ -442,6 +454,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		case Id::Alpha4:
 		case Id::Beta1:
 		case Id::Beta2:
+		case Id::Beta3:
 		case Id::Count:
 			break;
 		}
@@ -471,10 +484,11 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		case Id::Alpha4:
 		case Id::Beta1:
 		case Id::Beta2:
+		case Id::Beta3:
 		case Id::Count:
 			break;
 		}
-		if (Chosen[index] == Id::Beta2) {
+		if (Chosen[index] == Id::Beta2 || Chosen[index] == Id::Beta3) {
 			Beta2::Read_Techno_Type(type, ini);
 		}
 	}
@@ -500,6 +514,7 @@ void Start_Up(int argc, char const * const * argv)
 			break;
 		case Id::Beta1:
 		case Id::Beta2:
+		case Id::Beta3:
 		case Id::Count:
 			break;
 		}
@@ -551,14 +566,18 @@ void Read_General(CCINIClass * ini)
 			break;
 		case Id::Beta1:
 		case Id::Beta2:
+		case Id::Beta3:
 		case Id::Count:
 			break;
 		}
 		if (Family(Chosen[index]) == 1) {
 			Beta1::Read_General(ini);
 		}
-		if (Chosen[index] == Id::Beta2) {
+		if (Chosen[index] == Id::Beta2 || Chosen[index] == Id::Beta3) {
 			Beta2::Read_General(ini);
+		}
+		if (Chosen[index] == Id::Beta3) {
+			Beta3::Read_General(ini);
 		}
 	}
 }

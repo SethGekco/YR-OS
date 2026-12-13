@@ -116,12 +116,13 @@ DynamicVectorClass<BuildingTypeClass *> BaseDefensesOf(HouseClass const & house,
 	int const side = house.Type->SideIndex; // +0xBC
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha3 FourthBaseDefenses (1.06): the fourth side's list
-		// (gamemd's: the third side's), taken the same way.
+		// (gamemd's: the third side's), taken the same way; Beta3 (NPatch
+		// AE) any side's own section's.
 		int const count = Library::Alpha3::Fourth_Base_Defenses(side);
 		if (count != -1) {
 			DynamicVectorClass<BuildingTypeClass *> result;
 			for (int i = count - 1; i >= 0; --i) {
-				BuildingTypeClass * const type = Library::Alpha3::Fourth_Base_Defense(i);
+				BuildingTypeClass * const type = Library::Alpha3::Fourth_Base_Defense(side, i);
 				if (type != nullptr && (type->OwnerFlags & ownerBit) != 0 && type->TechLevel <= house.TechLevel
 					&& type->*value > 0 && house.AllPrerequisitesAvailable(type, owned, owned.Count)) {
 					result.AddItem(type);

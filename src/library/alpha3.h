@@ -41,13 +41,16 @@ void Read_General(CCINIClass * ini);
 // Survivors: the number of survivors (one), -1 when the key does not
 // answer. Base_Defense: the list's `index`th type, null past it or for a
 // name that is no type; Base_Defense_Count_Of the list's length, -1 when
-// the key does not answer.
+// the key does not answer. With Beta 3 (NPatch AE: "Old Fourth side tags
+// NO LONGER SUPPORTED") the counts, the crew and the defences are the side
+// sections' for any side (Beta3::Counts_Answer and on) and Survivors
+// answers -1 (Beta3::Survivors, which needs the building, is asked first).
 bool Fourth_Counts_Answer(int side);
-int Fourth_Base_Defense_Count(int difficulty);
+int Fourth_Base_Defense_Count(int side, int difficulty);
 InfantryTypeClass * Fourth_Crew(int side);
 int Fourth_Survivors(int side);
 int Fourth_Base_Defenses(int side);
-BuildingTypeClass * Fourth_Base_Defense(int index);
+BuildingTypeClass * Fourth_Base_Defense(int side, int index);
 
 // The superweapons' own keys (1.06), read at the end of LoadFromINI and
 // kept by the type's ID (a later read without a key keeps it; a later

@@ -11,6 +11,7 @@ ObjectTypeClass * InfantryClass::GetType() const
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "library/alpha7.h"
+#include "library/beta3.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/comerror.h"
@@ -965,6 +966,12 @@ void InfantryClass::ClearDisguise()
 		}
 		break;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Beta3 side Disguise= (NPatch AE): any side's own.
+		if (InfantryTypeClass * const own = Library::Beta3::Disguise(Owner->SideIndex)) {
+			Disguise = own;
+		}
+	}
 }
 
 // gamemd 0x51DF10 InfantryClass::Limbo()
@@ -1096,6 +1103,12 @@ ObjectTypeClass * InfantryClass::GetDisguise(bool disguisedAgainstAllies) const
 	}
 	RulesClass const * const rules = RulesClass::Instance;
 	if (player != nullptr) {
+		if constexpr (Library::Points) {
+			// LIBRARY Beta3 side Disguise= (NPatch AE): any side's own.
+			if (InfantryTypeClass * const own = Library::Beta3::Disguise(player->SideIndex)) {
+				return own;
+			}
+		}
 		if (player->SideIndex == 0) { // +0x1E8
 			return rules->AlliedDisguise; // +0xD58
 		}

@@ -1997,6 +1997,7 @@ bool TechnoClass::EnterIdleMode(bool, bool)
 #include "library/alpha2.h"
 #include "library/alpha3.h"
 #include "library/beta2.h"
+#include "library/beta3.h"
 #include "library/alpha7.h"
 #include "library/alpha8.h"
 #include "library/library.h"
@@ -2332,7 +2333,8 @@ InfantryTypeClass * TechnoClass::GetCrew() const
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha3 FourthCrew (1.06): the fourth side's crew
-		// (gamemd's: the Technician).
+		// (gamemd's: the Technician); Beta3 (NPatch AE) any side's own
+		// section's Crew=.
 		if (InfantryTypeClass * const fourth = Library::Alpha3::Fourth_Crew(side)) {
 			crew = fourth;
 		}
@@ -3544,6 +3546,12 @@ void TechnoClass::Init()
 				if (InfantryTypeClass * const fourth = Library::Alpha7::Fourth_Disguise(side)) {
 					Disguise = fourth;
 				}
+			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Beta3 side Disguise= (NPatch AE): any side's own.
+			if (InfantryTypeClass * const own = Library::Beta3::Disguise(side)) {
+				Disguise = own;
 			}
 		}
 	}

@@ -207,14 +207,14 @@ Greek letter per family in that order, and the series number.
 | Family | Name | First library |
 |---|---|---|
 | RockPatch (2005) | Alpha | Alpha 1 = RP-1, RockPatch 1.00 to 1.04c |
-| NPatch (2007) | Beta | Beta 1 = NP-1, Beta 2 = NP-2 |
+| NPatch (2007) | Beta | Beta 1 = NP-1, Beta 2 = NP-2, Beta 3 = NP-3 |
 | Ares and Antares (2010) | Gamma | Gamma 1 = A1 |
 | Phobos (2021) | Delta | Delta 1 = 0.1.x |
 | Kratos (2022) | Epsilon | Epsilon 1 |
 
-In code: `Library::Id::Alpha1` (and on: Alpha2 to Alpha8, then Beta1 and
-Beta2), sources `src/library/alpha1*.cpp` (alpha2* to alpha8*, beta1*,
-beta2*). The
+In code: `Library::Id::Alpha1` (and on: Alpha2 to Alpha8, then Beta1 to
+Beta3), sources `src/library/alpha1*.cpp` (alpha2* to alpha8*, beta1* to
+beta3*). The
 extensions' names stay in this document and the selection table only.
 
 ### The engine side as built
@@ -499,6 +499,28 @@ is built (12-12); none was checked in a game.
 | `[UISettings] UseTogglePower`, `NoRepairButToggle`; building `TogglePower=`; the "Toggle power" key; POWEROFF.SHP (TogglePower.htm) | tags | built 12-12 (beta2power.cpp; Game::Init_Commands, the sidebar's repair button, TechnoClass::DrawExtras): gamemd keeps its forerunner's power toggle whole (DisplayClass::SetTogglePowerMode, building TogglePower= read, the PowerOn and PowerOff events, action 0x21 and its cursor, BuildingClass::GoOnline and GoOffline) but nothing turns the mode on. With UseTogglePower=yes in rulesmd.ini itself (read as the commands are made; "It have no effect in secondary rules files") the "Toggle power" command (Interface category; keyboardmd.ini `TogglePower=`, modelled: the help names no key) turns the mode on and off; with NoRepairButToggle=yes as well the sidebar's repair button does so in place of the repair mode ("the button is still using repair.shp image ... and repair hotkey is still working"). A building that is off and can be (Drain= above 0 or Powered=yes) shows POWEROFF.SHP over it in the mouse's palette (MOUSEPAL.PAL, as the help says) as gamemd draws the wrench over one being repaired, its frames in turn at the wrench's rate; so does one a temporal weapon has put off ("you will see poweroff anim"). The cursor ("You should redefine a standard 'heal' cursor") is gamemd's. Not checked in a game |
 | Weapon `IsBeam=`, `BeamValue=` (Custom_beams.htm, BVG.htm) | tags | built 12-12 (beta2beam.cpp; WaveClass::DrawSonic and Update): IsBeam=yes (read with the weapon; a later read without a key keeps it) makes the weapon gamemd's sonic wave ("like magnetron and sonic beams": IsSonic=yes, so fired, aimed and drawn as one) whose ripple shades the picture behind it by BeamValue's bits, as the help's own generator page (BVG.htm's script) makes them: 0x01 red changed and 0x02 raised (else lowered), 0x04 and 0x08 green, 0x10 and 0x20 blue (3 x 3 x 3: "one color from 27 available colors"), each by the amount gamemd's sonic ripple raises green and blue (gamemd's sonic wave is BeamValue 60); 0x40 "Damage objects on all beam length": the wave's own damage to the cells it crosses (gamemd's: the firer's first weapon's AmbientDamage= and Warhead=), without it only the weapon's shot. Modelled: the wave's beam is its firer's first weapon's, as gamemd's wave takes its damage from that weapon. Not checked in a game |
 | Building `ChronoBay=`, `DropPodBay=`, `ParaDropBay=` with `ParaDropPlane=`, `WholeBib=` (Using_a_new_factory_type.htm) | tags | built 12-12 (beta2bay.cpp; BuildingClass::KickOutUnit): read from any techno type's section (a later read without a key keeps it; ParaDropPlane= an aircraft type, "Supported only Aircraft types", another name none). A building with one and no WeaponsFactory=yes ("The building must not have WeaponsFactory=yes"; one kind a building, the help's order) lets its vehicles and infantry out its own way, past gamemd's test for a free radio link and its refinery's harvester: the chrono bay's appear where gamemd puts a war factory's product (BuildingClass::GetExitCoords: "Initial position is specified by ExitCoord="), with the rules' WarpIn animation and ChronoInSound, then move to the exit cell gamemd finds (FindExitCell; none: not let out yet), a computer's then guarding the area of the place its house sends it, as gamemd's own non-factory exit; the drop pod bay's come down by gamemd's drop pod (Beta 1's) onto that exit cell (modelled: gamemd's pod blows up landing without room, as on the foundation ExitCoord= points into; WholeBib=true, "not described", may be what made room there: read, nothing done); the paradrop bay's fly in aboard a ParaDropPlane= plane as gamemd's paradrop sends its plane (Create_Paradrop: from the house's edge, ParadropApproach) and are dropped near the building ("Related tags: ParadropRadius"); a lost plane loses the product ("no money returns"). "AI don't support this logic" is the modder's: the same for every house. "Exit path is not supported" holds: no roll-out. Not checked in a game |
+
+### Beta 3 (NPatch AE)
+
+Beta 3 is NPatch Autumn Edition (NP-3, build #0011, 2008-01; "internal
+version 1.07"), from its help (the AE MDK, NP_AE_MDK/NPatch_chm). Its help
+is SE's with the name changed and the changes below (every page diffed
+12-12: the others differ in the footer only), so Beta 3 has every Beta 2
+change (`Beta2::In_Series()` is true with it; `Beta_Series()` is 3).
+Sources `src/library/beta3*.cpp`.
+
+| Change | Kind | State |
+|---|---|---|
+| Side sections replace the fourth side's keys ("Old Fourth side tags NO LONGER SUPPORTED"; "You can also change any items from existing sides under side section"; Adding_a_new_Side.htm, Important_Changes.htm): `SurvivorDivisor=`, `Crew=`, `Disguise=`, `BaseDefenseCounts=`, `BaseDefenses=`, `ParaDropNum=`, `ParaDropInf=` (with 1.10's `PowerPlant=`, Alpha 8) | tags | built 12-12 (beta3side.cpp; through Alpha 3's hooks, BuildingClass::GetCrewCount, the disguises of TechnoClass::Init and InfantryClass's two, SuperClass::Launch's paradrop): each side's own section (its [Sides] name), read with the rules' [General] for sides 0 to 5 ("allow to add three new sides (Fourth, Fifth and Sixth)"; a later read without a key keeps it), answers for its side whatever its number where gamemd asks its Allied, Soviet and Third keys: the crew (before a type's own CrewType=), the disguise, the AI's defence counts per difficulty (0 past the list) and its defences (taken as gamemd takes its lists: owner, tech level, prerequisites), the paradrop's infantry and numbers (lists of other lengths drop none; the American paradrop stays the country's), and the survivors, counted with the side's divisor as gamemd counts with its own (0: none; doubled when captured; the refund over it, 1 to 5). [General] `FourthCrew`, `FourthSurvivorDivisor`, `FourthBaseDefenseCounts`, `FourthDisguise`, `FthParaDropNum`, `FthParaDropInf` and [AI] `FourthBaseDefenses` are no longer asked. A name that makes no type is none (gamemd's stands). Not checked in a game |
+| Up to six sides: `[Colors]` `S03Load` to `S05Load` (`FourthLoad` gone, "Default value is SovietLoad= color"); the side files `MPxxSCRN.SHP`/`.PAL`, `MPxxSCRNLBARyy.PCX`, `SxxSCORE.PAL`, `SxxSCRBK.SHP`, `SxxSCRA.SHP`, `SxxSCRT.SHP`, `PUDLGBGxx.SHP` with `DIALOGxx.PAL` ("xx is ONE-BASED side number"), `_StillUseYuriUI` for each (Adding_a_new_Side.htm, LoadColors.htm) | tags | planned |
+| `SIDECxx.MIX` ("one-based side number"), `AIBasePlanningSide` 3 to 5, AI triggers' side "ONE-BASED" (Adding_a_new_Side.htm) | none | nothing to change: gamemd loads SIDEC%02d.MIX by the side's number for any side, picks a side's walls and buildings by AIBasePlanningSide whatever its number, and passes any trigger side past 3 (as for Alpha 2 and Alpha 3's fourth side) |
+| evamd.ini `SideName=` (`Fourth=` gone): "S[XX][SideName].WAV ... [XX] - ZERO-BASED side number" (Adding_a_new_Side.htm) | tag | planned |
+| `-MOD<path>`: "launch mods from any folder" (ExtendedCommandLineSwitches.htm) | switch | planned |
+| `DisableLoadScreenText` "Can be placed only in primary rules file" (Misc.htm) | change | planned |
+| `ScreenshotFileName` "NO LONGER SUPPORTED in NPatch. Reason: Upcoming multi-mod support." (Changing_the_screenshot_file_names.htm) | withdrawal | nothing to do: not read since Beta 1 ("not work in NPatch 1.00": gamemd's SCRN%04d.pcx names) |
+| Country `Side=` "MUST" be set (Adding_new_playable_Countries.htm) | note | nothing to change: gamemd reads a country's Side= (HouseTypeClass::LoadFromINI) and takes its side from it; the help asks modders to give it |
+| Drop-down colours: "You can't skip any color - you must define order" (Customizing_the_Dropdown_Colors.htm) | note | nothing to change: Beta 2's model already stops the colours past 9 at a gap |
+| Notes: the nuke clone "isn't recommended", the paradrop's "Dropped units will placed between cells ... known bug of NP", the Psychic Dominator clone's error text an "engine limitation" (Adding_a_new_Nuke.htm, Adding_a_new_ParaDrop.htm, Adding_a_new_Psychic_Dominator.htm) | notes | nothing to build: warnings about earlier releases' clones, no change in AE |
 
 ## Open decisions (the owner's)
 

@@ -7,6 +7,7 @@
 #include "library/alpha7.h"
 #include "library/alpha8.h"
 #include "library/beta1.h"
+#include "library/beta3.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
@@ -1731,6 +1732,20 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		int const plane = AircraftTypeClass::FindIndex("PDPLANE"); // 0x41CAA0
 		CellClass * const target = DropCell(cell);
 		if (target != nullptr) {
+			if constexpr (Library::Points) {
+				// LIBRARY Beta3 side ParaDropInf=, ParaDropNum= (NPatch AE):
+				// any side's own lists for its paradrop (the American one
+				// stays the country's); the rest of the case as below.
+				DynamicVectorClass<InfantryTypeClass *> kinds;
+				DynamicVectorClass<int> numbers;
+				if (kind == 5 && Library::Beta3::Para_Drop(Owner->SideIndex, kinds, numbers)) {
+					DropFrom(Owner, plane, target, kinds, numbers);
+					if (isPlayer) {
+						Unready("EVA_ReinforcementsReady");
+					}
+					return;
+				}
+			}
 			if (kind == 6) {
 				if (rules->AmerParaDropInf.Count == rules->AmerParaDropNum.Count) { // +0xC14, +0xC30
 					DropFrom(Owner, plane, target, rules->AmerParaDropInf, rules->AmerParaDropNum);

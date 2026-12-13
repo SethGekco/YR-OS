@@ -52,6 +52,7 @@ enum class Id : int {
 	Alpha8, // RockPatch 1.10 (RP-8)
 	Beta1, // NPatch 1.00 (NP-1)
 	Beta2, // NPatch SE #0020 to #0022 (NP-2)
+	Beta3, // NPatch AE #0011 (NP-3)
 	Count
 };
 
@@ -74,7 +75,8 @@ void Select(Id id);
 // Alpha series chosen with it gives way).
 int Alpha_Series();
 
-// The NPatch series chosen (1 for Beta1, 2 for Beta2), 0 for none.
+// The NPatch series chosen (1 for Beta1, 2 for Beta2, 3 for Beta3), 0 for
+// none.
 int Beta_Series();
 
 // Chooses none (the executable's behavior throughout).

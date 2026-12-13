@@ -9,6 +9,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha3.h"
 #include "library/alpha5.h"
+#include "library/beta3.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -711,6 +712,12 @@ int BuildingClass::GetCrewCount() const
 		// LIBRARY Alpha3 FourthSurvivorDivisor (1.06): the fourth side's
 		// building gives one survivor (the help: the key "is only known to
 		// allow one survivor"); gamemd none.
+		// LIBRARY Beta3 side SurvivorDivisor= (NPatch AE): any side's own
+		// divisor, counted as gamemd counts with its own.
+		int const own = Library::Beta3::Survivors(this);
+		if (own != -1) {
+			return own;
+		}
 		int const survivors = Library::Alpha3::Fourth_Survivors(Owner->SideIndex);
 		if (survivors != -1) {
 			return survivors;

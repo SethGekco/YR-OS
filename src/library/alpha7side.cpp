@@ -3,6 +3,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "ini/iniclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/beta3.h"
 #include "library/library.h"
 #include "runtime/vectorclass.h"
 
@@ -114,7 +115,8 @@ BuildingTypeClass * Advanced_Power(BuildingTypeClass * plant)
 
 InfantryTypeClass * Fourth_Disguise(int side)
 {
-	if (!Renamed() || side != 3 || FourthDisguise[0] == '\0') {
+	// Beta 3 (NPatch AE): no longer supported (Beta3::Disguise).
+	if (!Renamed() || Beta3::In_Series() || side != 3 || FourthDisguise[0] == '\0') {
 		return nullptr;
 	}
 	int const index = InfantryTypeClass::FindIndex(FourthDisguise);
@@ -123,7 +125,8 @@ InfantryTypeClass * Fourth_Disguise(int side)
 
 bool Fourth_Para_Drop(int side, DynamicVectorClass<InfantryTypeClass *> & kinds, DynamicVectorClass<int> & numbers)
 {
-	if (!Renamed() || side != 3 || !DropKeys) {
+	// Beta 3 (NPatch AE): no longer supported (Beta3::Para_Drop).
+	if (!Renamed() || Beta3::In_Series() || side != 3 || !DropKeys) {
 		return false;
 	}
 	// As the Allies' and Yuri's lists: nothing when their lengths differ.

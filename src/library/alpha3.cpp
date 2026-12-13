@@ -15,6 +15,7 @@
 #include "library/alpha7.h"
 #include "library/alpha8.h"
 #include "library/beta1.h"
+#include "library/beta3.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -154,16 +155,25 @@ void Read_General(CCINIClass * ini)
 
 bool Fourth_Counts_Answer(int side)
 {
+	if (Beta3::In_Series()) {
+		return Beta3::Counts_Answer(side);
+	}
 	return In_Series() && side == 3 && CountCount != -1;
 }
 
-int Fourth_Base_Defense_Count(int difficulty)
+int Fourth_Base_Defense_Count(int side, int difficulty)
 {
+	if (Beta3::In_Series()) {
+		return Beta3::Base_Defense_Count(side, difficulty);
+	}
 	return difficulty >= 0 && difficulty < CountCount ? Counts[difficulty] : 0;
 }
 
 InfantryTypeClass * Fourth_Crew(int side)
 {
+	if (Beta3::In_Series()) {
+		return Beta3::Crew(side);
+	}
 	if (!In_Series() || side != 3 || Crew[0] == '\0') {
 		return nullptr;
 	}
@@ -173,7 +183,7 @@ InfantryTypeClass * Fourth_Crew(int side)
 
 int Fourth_Survivors(int side)
 {
-	if (!In_Series() || side != 3 || Divisor == -1) {
+	if (!In_Series() || Beta3::In_Series() || side != 3 || Divisor == -1) {
 		return -1;
 	}
 	return Divisor > 0 ? 1 : 0;
@@ -181,11 +191,17 @@ int Fourth_Survivors(int side)
 
 int Fourth_Base_Defenses(int side)
 {
+	if (Beta3::In_Series()) {
+		return Beta3::Base_Defenses(side);
+	}
 	return In_Series() && side == 3 ? DefenseCount : -1;
 }
 
-BuildingTypeClass * Fourth_Base_Defense(int index)
+BuildingTypeClass * Fourth_Base_Defense(int side, int index)
 {
+	if (Beta3::In_Series()) {
+		return Beta3::Base_Defense(side, index);
+	}
 	if (index < 0 || index >= DefenseCount) {
 		return nullptr;
 	}

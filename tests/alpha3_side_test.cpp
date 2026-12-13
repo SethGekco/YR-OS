@@ -62,17 +62,17 @@ void TestRead()
 	Library::Read_General(&ini);
 	Check("counts: side 3 only", Library::Alpha3::Fourth_Counts_Answer(3) && !Library::Alpha3::Fourth_Counts_Answer(2)
 		&& !Library::Alpha3::Fourth_Counts_Answer(4) && !Library::Alpha3::Fourth_Counts_Answer(-1));
-	Check("counts: per difficulty, 0 past the list", Library::Alpha3::Fourth_Base_Defense_Count(0) == 25
-		&& Library::Alpha3::Fourth_Base_Defense_Count(1) == 22 && Library::Alpha3::Fourth_Base_Defense_Count(2) == 6
-		&& Library::Alpha3::Fourth_Base_Defense_Count(3) == 0 && Library::Alpha3::Fourth_Base_Defense_Count(-1) == 0);
+	Check("counts: per difficulty, 0 past the list", Library::Alpha3::Fourth_Base_Defense_Count(3, 0) == 25
+		&& Library::Alpha3::Fourth_Base_Defense_Count(3, 1) == 22 && Library::Alpha3::Fourth_Base_Defense_Count(3, 2) == 6
+		&& Library::Alpha3::Fourth_Base_Defense_Count(3, 3) == 0 && Library::Alpha3::Fourth_Base_Defense_Count(3, -1) == 0);
 	Check("crew: side 3's type", Library::Alpha3::Fourth_Crew(3) == &crew && Library::Alpha3::Fourth_Crew(2) == nullptr
 		&& Library::Alpha3::Fourth_Crew(0) == nullptr);
 	Check("survivors: one for side 3", Library::Alpha3::Fourth_Survivors(3) == 1
 		&& Library::Alpha3::Fourth_Survivors(2) == -1);
 	Check("defences: three names, one no type", Library::Alpha3::Fourth_Base_Defenses(3) == 3
-		&& Library::Alpha3::Fourth_Base_Defenses(1) == -1 && Library::Alpha3::Fourth_Base_Defense(0) == &tower
-		&& Library::Alpha3::Fourth_Base_Defense(1) == nullptr && Library::Alpha3::Fourth_Base_Defense(2) == &wall
-		&& Library::Alpha3::Fourth_Base_Defense(3) == nullptr && Library::Alpha3::Fourth_Base_Defense(-1) == nullptr);
+		&& Library::Alpha3::Fourth_Base_Defenses(1) == -1 && Library::Alpha3::Fourth_Base_Defense(3, 0) == &tower
+		&& Library::Alpha3::Fourth_Base_Defense(3, 1) == nullptr && Library::Alpha3::Fourth_Base_Defense(3, 2) == &wall
+		&& Library::Alpha3::Fourth_Base_Defense(3, 3) == nullptr && Library::Alpha3::Fourth_Base_Defense(3, -1) == nullptr);
 
 	// A later rules file without the keys keeps them; one with them
 	// replaces them.
@@ -80,7 +80,7 @@ void TestRead()
 	none.WriteString("General", "Other", "1");
 	Library::Read_General(&none);
 	Check("a later read without the keys keeps them", Library::Alpha3::Fourth_Crew(3) == &crew
-		&& Library::Alpha3::Fourth_Survivors(3) == 1 && Library::Alpha3::Fourth_Base_Defense_Count(0) == 25
+		&& Library::Alpha3::Fourth_Survivors(3) == 1 && Library::Alpha3::Fourth_Base_Defense_Count(3, 0) == 25
 		&& Library::Alpha3::Fourth_Base_Defenses(3) == 3);
 	CCINIClass later;
 	later.WriteString("General", "FourthCrew", "fcrew");
@@ -90,10 +90,10 @@ void TestRead()
 	Library::Read_General(&later);
 	Check("crew: the name in any case", Library::Alpha3::Fourth_Crew(3) == &crew);
 	Check("survivors: divisor 0 gives none", Library::Alpha3::Fourth_Survivors(3) == 0);
-	Check("counts: one number, the others 0", Library::Alpha3::Fourth_Base_Defense_Count(0) == 4
-		&& Library::Alpha3::Fourth_Base_Defense_Count(1) == 0);
+	Check("counts: one number, the others 0", Library::Alpha3::Fourth_Base_Defense_Count(3, 0) == 4
+		&& Library::Alpha3::Fourth_Base_Defense_Count(3, 1) == 0);
 	Check("defences: the new list", Library::Alpha3::Fourth_Base_Defenses(3) == 1
-		&& Library::Alpha3::Fourth_Base_Defense(0) == &wall);
+		&& Library::Alpha3::Fourth_Base_Defense(3, 0) == &wall);
 	CCINIClass unknown;
 	unknown.WriteString("General", "FourthCrew", "NOSUCH");
 	Library::Read_General(&unknown);
