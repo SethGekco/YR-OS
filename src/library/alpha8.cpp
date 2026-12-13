@@ -203,6 +203,7 @@ void Reset()
 	Reset_Armors();
 	Reset_Prerequisites();
 	Reset_Supers();
+	Reset_Misc();
 }
 
 } // namespace Alpha8

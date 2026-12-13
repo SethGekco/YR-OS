@@ -297,6 +297,9 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 			Alpha4::Read_Weapon_Type(weapon, ini);
 			Alpha5::Read_Weapon_Type(weapon, ini);
 			Alpha7::Read_Weapon_Type(weapon, ini);
+			if (Chosen[index] == Id::Alpha8) {
+				Alpha8::Read_Weapon_Type(weapon, ini);
+			}
 			break;
 		case Id::Count:
 			break;

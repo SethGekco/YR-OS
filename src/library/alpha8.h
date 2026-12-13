@@ -18,9 +18,11 @@ class CCINIClass;
 class ConvertClass;
 class HouseClass;
 class INIClass;
+class LaserDrawClass;
 class SuperWeaponTypeClass;
 class TechnoTypeClass;
 class UnitClass;
+class WeaponTypeClass;
 struct SHPStruct;
 class WarheadTypeClass;
 
@@ -223,12 +225,54 @@ UnitClass * Release_Hunter_Seeker(HouseClass * house);
 // itself (the update ends there).
 bool Hunter_Seeker_Update(UnitClass * unit);
 
+// Planes (Adding_a_non_helicopter_plane.htm; alpha8misc.cpp), read from
+// any techno type's section; only with IsNormalPlane=yes ("You must set
+// it to yes if you want to use new logic"; the help: "This logic don't
+// work very good"):
+// - AscentSpeed= (leptons a frame; 0 or less: gamemd's) instead of
+//   gamemd's climb of 20 a frame (10 loaded, 16 a dropship), so the
+//   plane climbs as it flies instead of rising like a helicopter.
+// - DescendProximity= (leptons): within it of where it flies, and when
+//   gamemd lets it come down there (FlyLocomotionClass's Can_Descend,
+//   which also slows it by SlowdownDistance), its flight level is the
+//   type's in proportion to the distance left (at least 1), so it glides
+//   in; elsewhere the type's again.
+void Read_Plane_Type(TechnoTypeClass const * type, INIClass * ini);
+bool Is_Normal_Plane(TechnoTypeClass const * type);
+// The climb of a frame: `climb` (gamemd's), or AscentSpeed= (at most
+// `wanted`).
+int Plane_Climb(TechnoTypeClass const * type, int wanted, int climb);
+// The flight level to fly at: `level`, or DescendProximity='s.
+int Plane_Flight_Level(TechnoTypeClass const * type, int level, int distance, bool gliding);
+// LaserSize= (Laser_Improvements.htm), read from a weapon's section: the
+// beam's width when more than 0 (gamemd's otherwise: 2, or a prism
+// tower's 3 and 5). IsBigLaser=yes (gamemd reads it and does nothing
+// with it): "the same effect as prism tower laser with support beams"
+// (gamemd's supported prism beam: width 5, drawn as supported). Both
+// only for a weapon with IsHouseColor=yes ("You can change only width of
+// laser, which have IsHouseColor=true set"; gamemd draws width and
+// support only for such a beam).
+void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini);
+void Laser_Size(LaserDrawClass * laser, WeaponTypeClass const * weapon);
+// Warhead IronCurtain=yes (WarheadTags.htm): "the same effect as after
+// activating IronCurtain SW on target" (the object's own Iron Curtain, as
+// the superweapon gives it: infantry and Organic= units killed, none for
+// an immobilized foot), for as many
+// frames as the damage it would take ("the damage of object depend from
+// a lot of other things, like Verses, PercentAtMax": the damage after
+// the armor multipliers, the warhead's verses for the armor), instead of
+// that damage. An object under the Iron Curtain already is not reached
+// (as with any damage).
+void Read_Warhead_Iron_Curtain(WarheadTypeClass const * warhead, INIClass * ini);
+bool Iron_Curtain_Warhead(WarheadTypeClass const * warhead);
+
 // Forgets the keys read (Library::Clear).
 void Reset();
 void Reset_UI();
 void Reset_Armors();
 void Reset_Prerequisites();
 void Reset_Supers();
+void Reset_Misc();
 
 } // namespace Alpha8
 } // namespace Library

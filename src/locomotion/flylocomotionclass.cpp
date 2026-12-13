@@ -16,6 +16,8 @@
 #include "game/initialvalues.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/alpha8.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
@@ -1171,6 +1173,14 @@ void FlyLocomotionClass::Update_Flight()
 	double const dy = static_cast<double>(MovingDestination.Y - techno->Location.Y);
 	int const distance = FPU::Ftol(Math::sqrt(FPU::Chop_Add(FPU::Chop_Multiply(dx, dx), FPU::Chop_Multiply(dy, dy))));
 
+	if constexpr (Library::Points) {
+		// LIBRARY Alpha8 IsNormalPlane= DescendProximity= (1.10): a
+		// plane that may come down where it flies glides in.
+		if (Library::Alpha8::Is_Normal_Plane(type)) {
+			bool const gliding = !IsLanding && !IsTakingOff && Can_Descend();
+			FlightLevel = Library::Alpha8::Plane_Flight_Level(type, FlightLevel, distance, gliding);
+		}
+	}
 	if (height < FlightLevel && techno->Health > 0) { // +0x38
 		// Climbing: 16 leptons a frame for a dropship; 20 for others, 10
 		// when loaded (IFlyControl slot 5).
@@ -1184,6 +1194,10 @@ void FlyLocomotionClass::Update_Flight()
 		int const most = dropship ? 16 : (loaded ? 10 : 20);
 		if (climb > most) {
 			climb = most;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha8 AscentSpeed= (1.10).
+			climb = Library::Alpha8::Plane_Climb(type, FlightLevel - height, climb);
 		}
 		techno->SetHeight(height + climb + bridge); // slot 115
 		techno->OnBridge = false;

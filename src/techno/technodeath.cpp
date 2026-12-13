@@ -13,6 +13,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/alpha5.h"
+#include "library/alpha8.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -174,6 +175,20 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			&& static_cast<TechnoClass *>(attacker)->Owner->IsAlliedWith(static_cast<HouseClass const *>(Owner))) { // +0x179; 0x4F9A50
 			*damage = 0;
 			return DamageState::Unaffected;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Alpha8 warhead IronCurtain= (1.10): the Iron
+			// Curtain for as many frames as the damage would be, as the
+			// superweapon gives it.
+			if (!healing && Library::Alpha8::Iron_Curtain_Warhead(warhead)) {
+				int const duration = MapClass::GetTotalDamage(*damage, warhead, GetType()->Armor, 0);
+				*damage = 0;
+				bool const foot = (AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0;
+				if (!foot || !IsImmobilized) {
+					IronCurtain(duration, attackingHouse, false);
+				}
+				return DamageState::Unaffected;
+			}
 		}
 		if (warhead->Psychedelic) { // +0x16D
 			// Berserk instead of damage; the damage is left as it was when

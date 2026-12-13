@@ -3,6 +3,7 @@
 #include "library/alpha1.h"
 #include "library/alpha4.h"
 #include "library/alpha5.h"
+#include "library/alpha8.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
@@ -608,10 +609,18 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 						laser->Thickness = 5;
 					}
 				}
+				if constexpr (Library::Points) {
+					// LIBRARY Alpha8 LaserSize= and IsBigLaser= (1.10).
+					Library::Alpha8::Laser_Size(laser, GetTurretWeapon()->WeaponType);
+				}
 			} else {
 				LaserDrawClass * const laser = CreateLaser(target, weaponIndex, weapon, CoordStruct{0, 0, 0});
 				if (laser != nullptr && weapon->IsHouseColor) { // +0x14D
 					laser->Thickness = 2;
+				}
+				if constexpr (Library::Points) {
+					// LIBRARY Alpha8 LaserSize= and IsBigLaser= (1.10).
+					Library::Alpha8::Laser_Size(laser, weapon);
 				}
 			}
 		} else if (weapon->IsElectricBolt) { // +0x151

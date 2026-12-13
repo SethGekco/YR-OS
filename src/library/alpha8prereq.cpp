@@ -216,6 +216,7 @@ bool Entry_Among(int prerequisite, DynamicVectorClass<BuildingTypeClass *> const
 
 void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 {
+	Read_Plane_Type(type, ini);
 	char const * const section = type->ID;
 	char value[0x20];
 	bool const alternate = ini->ReadString(section, "AlternatePrerequisite", "", value, sizeof(value)) != 0;

@@ -118,6 +118,7 @@ int Armor_Count()
 
 void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
 {
+	Read_Warhead_Iron_Curtain(warhead, ini);
 	char value[0x400];
 	if (ini->ReadString(warhead->ID, "EVerses", "", value, sizeof(value)) == 0) {
 		return;
