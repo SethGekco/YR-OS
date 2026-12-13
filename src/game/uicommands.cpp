@@ -12,6 +12,8 @@
 #include "game/typeselecting.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "planning/planningtokenclass.h"
@@ -284,6 +286,12 @@ void Game::GuardSelected()
 		if (!guards && techno->WhatAmI() == AbstractType::Unit) {
 			UnitClass const * const unit = static_cast<UnitClass const *>(techno);
 			guards = unit->SlaveManager != nullptr || unit->Type->Harvester; // +0x2D8; +0x6C4, +0xE0E
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): only the player's own.
+				if (guards && !Library::Gamma1::May_Guard(techno)) {
+					guards = false;
+				}
+			}
 		}
 		if (!guards) {
 			continue;

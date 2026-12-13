@@ -213,8 +213,8 @@ Greek letter per family in that order, and the series number.
 | Kratos (2022) | Epsilon | Epsilon 1 |
 
 In code: `Library::Id::Alpha1` (and on: Alpha2 to Alpha8, then Beta1 to
-Beta3), sources `src/library/alpha1*.cpp` (alpha2* to alpha8*, beta1* to
-beta3*). The
+Beta3, then Gamma1), sources `src/library/alpha1*.cpp` (alpha2* to
+alpha8*, beta1* to beta3*, gamma1*). The
 extensions' names stay in this document and the selection table only.
 
 ### The engine side as built
@@ -522,6 +522,90 @@ built (12-12); none was checked in a game.
 | Country `Side=` "MUST" be set (Adding_new_playable_Countries.htm) | note | nothing to change: gamemd reads a country's Side= (HouseTypeClass::LoadFromINI) and takes its side from it; the help asks modders to give it |
 | Drop-down colours: "You can't skip any color - you must define order" (Customizing_the_Dropdown_Colors.htm) | note | nothing to change: Beta 2's model already stops the colours past 9 at a gap |
 | Notes: the nuke clone "isn't recommended", the paradrop's "Dropped units will placed between cells ... known bug of NP", the Psychic Dominator clone's error text an "engine limitation" (Adding_a_new_Nuke.htm, Adding_a_new_ParaDrop.htm, Adding_a_new_Psychic_Dominator.htm) | notes | nothing to build: warnings about earlier releases' clones, no change in AE |
+
+### Gamma 1 (Ares 0.1 to 0.1p1)
+
+Gamma 1 is Ares 0.1 (2010-05-17) and 0.1p1 (2010-06-27, a crash fix of
+its own code only; the manuals are the same), from the release's
+`AresManual.html` (re/survey/downloads/ares-docs/0.1). Ares is its own
+family: it carries none of RockPatch's or NPatch's changes ("not intended
+to be used in conjunction with any third party patch"; its Appendix C
+lists the RockPatch/NPatch features it does not have), so choosing
+Gamma 1 chooses no Alpha or Beta change. Sources `src/library/gamma1*.cpp`.
+Built in parts, the vanilla changes first (rule 5 of "Survey first"); the
+part letters are the build order.
+
+| Change | Kind | State |
+|---|---|---|
+| Temporal warheads earn no experience for killing friendly units (Type 1) | fix | built 12-12 (TemporalClass::Update): the owner gains nothing for erasing one of its own house or an ally's (HouseClass::IsAlliedWith, as a kill's worth is figured) |
+| `PrismSupportModifier` no longer multiplied by 100 when a map's or game mode's `[General]` leaves it out (Type 1) | fix | built 12-12 (RulesClass::Read_General): without the key the field is put back after gamemd's read (the read times 100 over 100) |
+| A MakeInfantry animation whose infantry cannot be placed is deleted (no leak; Type 1) | fix | built 12-12 (AnimClass, the end of its play): when the infantryman cannot be set down the animation and the infantryman are deleted, instead of the animation waiting on its last frame with a new infantryman made every frame |
+| Spying a War Factory gives veteran cameos to vehicles a War Factory builds only, not naval ones (Type 1) | fix | built 12-12 (gamma1.cpp; TechnoTypeClass::GetCameo): with "Initial Veteran Cameos" below. A naval vehicle (and a building that undeploys, Naval=yes) gets no veteran cameo for a spied war factory, as UnitClass gives it no veterancy |
+| Secret Lab boons picked at random for each lab, independently; more labs than boons no longer leaves them all empty (Type 1) | fix | built 12-12 (ScenarioClass::Assign_Secret_Labs): each lab draws from SecretInfantry, SecretUnits and SecretBuildings together (Scenario's Random), the same boon possibly twice, however many labs. The owner's buildable boons are left out with part b |
+| The AI's WeatherStorm and Nuke superweapons ignore cloaked objects as targets (Type 1) | fix | built 12-12 (HouseClass::PickIonCannonTarget, the pick both use): a cloaked techno or a fully translucent building is passed over (gamemd gives it a random worth up to the best + 10, and draws for it) |
+| No guard order to enemy harvesters (Type 1) | fix | built 12-12 (Game::GuardSelected): the harvester and slave-miner pass gamemd gives by kind alone goes only to the player's own |
+| A parasite that destroys an airborne unit appears at its height and falls (Type 1) | fix | built 12-12 (ParasiteClass::ExitUnit): set down out of a victim in the air (ObjectClass::IsInAir), it is raised to the victim's height and dropped as a bomb (DropAsBomb: C4Warhead with its whole health on landing) |
+| Verses' 0%/1%/2% special values applied consistently (Type 1) | fix | built 12-12 (TechnoClass::CanAutoTargetObject and CanRetaliateToAttacker): gamemd compares the value with the floats 0.02 and 0.01, which exactly 2% and 1% pass (the float is a little smaller); the library compares with the doubles, so 2% acquires nothing and 1% does not retaliate. 0% (no force fire) was already exact |
+| A unit pulled by a Magnetron plays no MoveSound (Type 1) | fix | built 12-12 (FootClass::Update): no move sound while IsBeingManipulated |
+| Amphibious infantry inside an open-topped transport play no Enter/ExitWaterSound (Type 2) | fix | planned (b) |
+| Buildable Secret Labs pick a boon the owner cannot build (Type 2) | fix | planned (b) |
+| A cancelled buildable Construction Yard no longer raises an internal error (Type 2) | fix | planned (b) |
+| Animations' `Warhead=` used for their damage (defaults: FlameDamage2, C4Warhead for INVISO; Type 2) | fix | planned (b) |
+| Units a country makes veteran get veteran cameos (Type 2; built with part a) | fix | built 12-12 (with the naval cameos above): VeteranInfantry, VeteranUnits and VeteranAircraft of the player's country show AltCameo |
+| Vehicles can overpower buildings (Type 2) | fix | planned (b) |
+| An open-topped transport decloaks when a passenger fires a DecloakToFire weapon (Type 2) | fix | planned (b) |
+| RadBeams and waves drawn from the firing weapon's FLH; sonic ambient damage from the firing weapon (Type 2) | fix | planned (b) |
+| Ivan bombs attached by any kind of unit (Type 2) | fix | planned (b) |
+| Upgrades satisfy prerequisites and a superweapon's AuxBuilding (Type 2) | fix | planned (b) |
+| More than one custom `Palette=` (Type 2) | fix | planned (c) |
+| Factory load sharing across every building with the same Factory= and Naval= (Type 2) | fix | planned (c) |
+| "New construction options" only with a factory for the unit (Type 2) | fix | planned (c) |
+| Mind control, parasite and temporal weapons set up in the Secondary slot too (Type 2) | fix | planned (c) |
+| DestroyAnims remap to the house colour and cause no reconnection errors (Type 2) | fix | planned (c) |
+| Buildings and infantry reload Ammo; Hospital and Armory too (Type 2) | fix | planned (c) |
+| Deploying vehicles and their buildings count toward each other's BuildLimit; hijackers inside vehicles count toward theirs (Type 2) | fix | planned (c) |
+| No limit on the infantry, vehicle and aircraft type lists (the 100-unit bug; Type 2) | limit | planned (c) |
+| Loose PKT files not duplicated; missionsmd.pkt overridable from expandmd##.mix, loaded before langmd.mix (Type 2) | fix | planned (d) |
+| `AlphaImage` lights move with their object and have facings (Type 2) | fix | planned (d) |
+| Mind-control parasites draw no link (Type 2) | fix | planned (d) |
+| `SpyPlane.Count` (default 1) instead of AllyParaDropNum's length (Type 2) | tag | planned (h) |
+| `Nuke.Sound` (default DigSound; Type 2) | tag | planned (h) |
+| SHP jumpjets' shadows on the ground in the air (Type 2) | fix | planned (d) |
+| Paradropped vehicles centred on their cell (Type 2) | fix | planned (d) |
+| Aircraft attack aircraft with AA weapons (Type 2) | fix | planned (d) |
+| `BaseUnit=` and `BuildConst=` read past their first three entries (Type 2) | limit | planned (d) |
+| Infantry inside a destroyed or sold Hospital or Armory come out (Type 2) | fix | planned (d) |
+| No AI factory cloning unless `[GlobalControls] AllowParallelAIQueues=yes` (Type 2) | fix, tag | planned (d) |
+| Amphibious objects chronoshifted onto water do not sink; unwarpable objects keep their mind-controlled units and spawns under a temporal attack; gates on any `Wall=yes` overlay (Type 2) | fix | planned (d) |
+| Performance fixes (pips.shp loaded once, GetCell, start-up logging, the RMG's minimap redraws, fast CPUs, DirectDraw emulation by default; Type 3) | none | nothing to change in behaviour; noted |
+| EMP: `[Warhead] EMP.Duration`, `EMP.Cap`; `[TechnoType] ImmuneToEMP` (defaults by kind), the EMPIMMUNE ability; `[General] EMPulseSparkles` | tags | planned (e) |
+| SellUnit and PowerToggle actions raise no internal errors | fix | planned (e) |
+| Spotlights: `HasSpotlight`, `Spotlight.StartHeight` (250), `.Distance` (1024), `.AttachedTo`, `.DisableRed/Green/Blue/Color` | tags | planned (e) |
+| Laser fences work (`LaserFencePost`, `LaserFence`) | fix | planned (f) |
+| Firestorm: `Type=Firestorm`, `Firestorm.Wall`, `SubjectToFirestorm` (FSIDLE, FSGRND, FSAIR) | tags | planned (f) |
+| `[VehicleType] WaterVoxel=` (XXXXwo.vxl in water) | tag | planned (f) |
+| Side sections: `DefaultDisguise`, `Crew`, `SurvivorDivisor`, `AI.BaseDefenses`, `AI.BaseDefenseCounts`, `LoadScreenText.Color`, `ParaDrop.Types`, `ParaDrop.Num` (vehicles too), `Sidebar.MixFileIndex`, `Sidebar.YuriFileNames`; any number of sides; `EVA.Tag` "not yet implemented" | tags | planned (g) |
+| Country sections: `File.Flag`, `File.LoadScreen` (%s = width), `File.LoadScreenPAL`, `File.Taunt` (%02i; 16 countries), `LoadScreenText.Name/SpecialName/Brief`, `MenuText.Status`, `RandomSelectionWeight`, `AI.PowerPlants`; up to 32 countries | tags | planned (g) |
+| `[WeaponTypes]` section | tag | planned (h) |
+| `Beam.Color/IsHouseColor/Duration/Amplitude`, `Bolt.Color1-3`, `Wave.IsLaser/IsBigLaser/Color/IsHouseColor`, `Wave.ReverseAgainst*`, ambient damage for every wave | tags | planned (h) |
+| Ivan bombs per weapon: `IvanBomb.Warhead/Damage/Detachable/DestroysBridges/Delay/AttachSound/TickingSound/Image/FlickerRate` (the whole bombcurs.shp) | tags | planned (h) |
+| Warheads: `IronCurtain.Duration` (cumulative), `MindControl.Permanent`, `Temporal.WarpAway`, `Ripple.Radius`, `Deployed.Damage`, `AffectsEnemies`, `InfDeathAnim`; `[Animation] MakeInfantryOwner` | tags | planned (i) |
+| `[ArmorTypes]` and `Versus.<armor>`, `.ForceFire`, `.Retaliate`, `.PassiveAcquire`; `Verses=` with fewer than 11 values | tags | planned (i) |
+| Superweapons: building animations for any superweapon; `Action=Custom` with `Cursor.*`/`NoCursor.*`; `Money.Amount`; `SW.Animation`, `SW.AnimationHeight`; `SW.FireIntoShroud`; `EVA.Detected/Ready/Activated`; `SidebarPalette` | tags | planned (j) |
+| `Type=ParaDrop` from the side's ParaDrop.Types; `Type=SpyPlane` with `SpyPlane.Type/Count/Mission`; `Type=SonarPulse` (`SonarPulse.Range/Delay`); `Type=GenericWarhead` (`GenericWarhead.Warhead/Damage`); `Type=UnitDelivery` (`SW.Deliver`, `SW.DeliverBuildups`) | tags | planned (j) |
+| Survivors: `Survivor.Side#`, `Survivor.PilotCount`, `Survivor.Rookie/Veteran/ElitePilotChance`, `...PassengerChance` | tags | planned (k) |
+| `Operator=` (an InfantryType or `_ANY_`) | tag | planned (k) |
+| Solid buildings: `SubjectToBuildings`, `[BuildingArt] SolidHeight` | tags | planned (l) |
+| Trenches: `UC.PassThrough`, `UC.FatalRate`, `UC.DamageMultiplier`, `SubjectToTrenches`, `Bunker.Raidable`, `Rubble.Destroyed`, `Rubble.Intact`, `IsTrench` | tags | planned (l) |
+| Custom foundations (custom_foundation.html) | tags | planned (l) |
+| Prerequisites: `Prerequisite.RequiredTheaters`, `.Negative`, `.Lists`, `.List#`, `.StolenTechs`; `[GenericPrerequisites]` | tags | planned (m) |
+| Secret Labs: `SecretLab.PossibleBoons`, `SecretLab.GenerateOnCapture`, `[Boon] Secret.RequiredHouses/ForbiddenHouses` | tags | planned (m) |
+| `IsCow`, `IsDesolator`; every `Gunner=yes` vehicle reads the IFV keys | tags | planned (n) |
+| `Insignia.Rookie/Veteran/Elite`, `Parachute.Anim`, `[Art] CameoPalette`, `AlternateTheaterArt` | tags | planned (n) |
+| Spy effects: `SpyEffect.Custom`, `.ResetRadar`, `.RevealRadar`, `.PowerOutageDuration`, `.StolenMoneyAmount`, `.StolenMoneyPercentage`, `.ResetSuperweapons`, `.StolenTechIndex`, `.UnitVeterancy`, `.RevealProduction` | tags | planned (m) |
+| `[#include]`; stringtable00-99.csf; `NOSTR:`; list values up to 2,048 characters; expandmd##.mix before langmd.mix; loose WAV files; compressed mouse.sha; `[AudioVisual] InfantryElectrocuted`; snowmd.ini `Medians=71` | tags | planned (o) |
+| Loading-screen notice; except.txt and debug log; BMP screenshots; RMG (Archipelago, Desert, urban areas, bridges); hotkeys (map snapshot, debug log, type dump, AI control); `-NOLOGO`, `-DEBUG`; resolutions to 4096; lone skirmish; ares.ini `[Graphics.Advanced]` | UI | planned (p) |
+| Required changes: `[TELE] SecondaryFireFLH`, bombcurs.shp's last frame, ares.mix (ares.csf's three strings) | notes | planned with the changes they belong to |
 
 ## Open decisions (the owner's)
 

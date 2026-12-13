@@ -4,6 +4,7 @@
 #include "techno/technoclass.h"
 
 #include "library/alpha8.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 
 #include "building/buildingclass.h"
@@ -97,8 +98,11 @@ bool TechnoClass::CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.
+		// LIBRARY Gamma1 (Ares 0.1): 2% itself acquires nothing.
 		if (weapon != nullptr && weapon->Warhead != nullptr
-			&& !(Library::Alpha8::Verse(weapon->Warhead, target->GetTechnoType()->Armor) > static_cast<double>(0.02f))) {
+			&& (Library::Gamma1::In_Series()
+				? !Library::Gamma1::Acquires(weapon->Warhead, target->GetTechnoType()->Armor)
+				: !(Library::Alpha8::Verse(weapon->Warhead, target->GetTechnoType()->Armor) > static_cast<double>(0.02f)))) {
 			return false;
 		}
 	} else {

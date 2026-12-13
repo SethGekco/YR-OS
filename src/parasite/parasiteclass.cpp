@@ -1,5 +1,7 @@
 #include "parasite/parasiteclass.h"
 
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "cell/cellclass.h"
@@ -329,6 +331,10 @@ void ParasiteClass::ExitUnit()
 	}
 
 	if (placed) {
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): out of a victim in the air it falls.
+			Library::Gamma1::Drop_Parasite(Owner, Victim);
+		}
 		if (Owner->ShouldBeReselectOnUnlimbo && Owner->Owner->IsControlledByCurrentPlayer()) { // +0x432; +0x21C; 0x50B6F0
 			Owner->ShouldBeReselectOnUnlimbo = false;
 			Owner->Select(); // slot 83

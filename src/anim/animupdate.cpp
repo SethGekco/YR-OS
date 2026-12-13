@@ -21,6 +21,8 @@
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
@@ -372,6 +374,16 @@ void AnimClass::Update()
 				if (!infantry->Unlimbo(at, static_cast<DirType>(0x60))) { // slot 54
 					// Quirk kept: the made infantryman stays in limbo; the
 					// frame steps back so the next frame tries again.
+					if constexpr (Library::Points) {
+						// LIBRARY Gamma1 (Ares 0.1): the animation goes, and
+						// the infantryman with it.
+						if (Library::Gamma1::Delete_Stuck_Mutation()) {
+							delete infantry;
+							TimeToDie = true;
+							UnInit();
+							return;
+						}
+					}
 					--Animation.Value;
 					return;
 				}

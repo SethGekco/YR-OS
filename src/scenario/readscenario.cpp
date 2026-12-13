@@ -2,6 +2,8 @@
 
 #include "scenario/scenarioclass.h"
 #include "cddrive/cd.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "tube/tubeclass.h"
 
@@ -957,6 +959,12 @@ void ScenarioClass::Prepare_Houses(bool official)
 // gamemd 0x68C050 ScenarioClass::Assign_Secret_Labs() (?)
 void ScenarioClass::Assign_Secret_Labs()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): each lab draws its own boon.
+		if (Library::Gamma1::Assign_Secret_Labs()) {
+			return;
+		}
+	}
 	DynamicVectorClass<BuildingClass *> const & labs = BuildingClass::SecretLabs; // 0x8B41E0
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 	int const sum = rules->SecretSum; // +0xD54

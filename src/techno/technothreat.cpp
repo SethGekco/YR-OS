@@ -1,6 +1,7 @@
 #include "techno/technoclass.h"
 
 #include "library/alpha8.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 
 #include "aircraft/aircraftclass.h"
@@ -458,8 +459,11 @@ bool TechnoClass::CanRetaliateToAttacker(ObjectClass * attacker, WarheadTypeClas
 	WeaponTypeClass * const arms = GetWeapon(weapon)->WeaponType; // slot 254
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.
+		// LIBRARY Gamma1 (Ares 0.1): 1% itself answers nothing.
 		if (arms != nullptr && arms->Warhead != nullptr
-			&& !(Library::Alpha8::Verse(arms->Warhead, attacker->GetTechnoType()->Armor) > static_cast<double>(0.01f))) {
+			&& (Library::Gamma1::In_Series()
+				? !Library::Gamma1::Retaliates(arms->Warhead, attacker->GetTechnoType()->Armor)
+				: !(Library::Alpha8::Verse(arms->Warhead, attacker->GetTechnoType()->Armor) > static_cast<double>(0.01f)))) {
 			return false;
 		}
 	} else {

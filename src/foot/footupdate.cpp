@@ -12,6 +12,7 @@
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
 #include "library/alpha4.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/comerror.h"
@@ -167,7 +168,13 @@ void FootClass::Update()
 	// Quirk kept: the Pushy test is the reverse of the one above. With no
 	// frame counted the locomotor is asked (MovingNow: a missing one
 	// raises).
-	bool const sounding = walked != WalkedFramesSoFar || MovingNow(*this);
+	bool sounding = walked != WalkedFramesSoFar || MovingNow(*this);
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): none while a Magnetron moves it.
+		if (Library::Gamma1::Hush_Move_Sound(this)) {
+			sounding = false;
+		}
+	}
 	if (sounding && !IsFallingDown && !IsCrashing // +0x8D; +0x425
 		&& !(DirectRockerLinkedUnit != nullptr && GetTechnoType()->Pushy)) { // +0x2A8; +0x692
 		if (!IsMoveSoundPlaying) { // +0x53C

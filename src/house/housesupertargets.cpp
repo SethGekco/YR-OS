@@ -15,6 +15,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha3.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -448,6 +449,12 @@ CellStruct * HouseClass::PickIonCannonTarget(CellStruct * result) const
 		if (techno->CloakState == 2 // +0x220
 			|| (techno->WhatAmI() == AbstractType::Building
 				&& static_cast<BuildingClass *>(techno)->Translucency == 0xF)) { // +0x6ED
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): never a target.
+				if (Library::Gamma1::Skip_Cloaked_Targets()) {
+					continue;
+				}
+			}
 			value = random.RandomRanged(0, best + 10); // 0x65C7E0
 		}
 		if (!eligible) {

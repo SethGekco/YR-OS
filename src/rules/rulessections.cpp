@@ -2,6 +2,7 @@
 
 #include "rules/rulesclass.h"
 
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "audio/vocclass.h"
@@ -954,6 +955,11 @@ bool RulesClass::Read_General(CCINIClass * ini)
 	// _ftol). Quirk kept: the default is the field itself, so without the
 	// key the field is multiplied by 100 again (100 becomes 10000).
 	PrismSupportModifier = FPU::Ftol(FPU::Chop_Multiply(ini->ReadDouble(Section, "PrismSupportModifier", PrismSupportModifier), 100.0)); // +0x49C
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): without the key the field stays.
+		PrismSupportModifier = Library::Gamma1::Prism_Support_Modifier(PrismSupportModifier,
+			ini->Exists(Section, "PrismSupportModifier"));
+	}
 	readInt("PrismSupportMax", PrismSupportMax); // +0x4A0
 	readInt("PrismSupportDelay", PrismSupportDelay); // +0x4A4
 	readInt("PrismSupportDuration", PrismSupportDuration); // +0x4A8

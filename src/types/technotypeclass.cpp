@@ -466,6 +466,8 @@ TechnoTypeClass * TechnoTypeClass::GetByTypeAndIndex(AbstractType type, int inde
 	}
 }
 
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -574,6 +576,13 @@ int TechnoTypeClass::GetBuildSpeed() const
 // gamemd 0x712040 TechnoTypeClass::GetCameo() const
 SHPStruct * TechnoTypeClass::GetCameo() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 (Ares 0.1): the veteran cameo for what the player
+		// builds veteran.
+		if (Library::Gamma1::In_Series()) {
+			return Library::Gamma1::Cameo(this);
+		}
+	}
 	// The player is tested for null before each of the two flags.
 	HouseClass const * const player = HouseClass::CurrentPlayer;
 	if (player != nullptr && player->BarracksInfiltrated

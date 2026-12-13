@@ -1,0 +1,168 @@
+#include "library/gamma1.h"
+
+#include "aircrafttype/aircrafttypeclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "foot/footclass.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "library/alpha8.h"
+#include "library/library.h"
+#include "rules/rulesclass.h"
+#include "scenario/scenarioclass.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+#include "types/warheadtypeclass.h"
+#include "unittype/unittypeclass.h"
+
+// Not game functions: library Gamma 1's Type 1 fixes (gamma1.h).
+
+namespace Library {
+namespace Gamma1 {
+
+namespace {
+
+// Whether `type` is in `list` (a country's veteran list).
+template<class List>
+bool Listed(List const & list, TechnoTypeClass const * type)
+{
+	for (int index = 0; index < list.Count; ++index) {
+		if (static_cast<TechnoTypeClass const *>(list.Items[index]) == type) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// Whether the player builds `type` veteran.
+bool Builds_Veteran(HouseClass const * player, TechnoTypeClass const * type)
+{
+	HouseTypeClass const * const country = player->Type;
+	switch (type->WhatAmI()) {
+	case AbstractType::InfantryType:
+		return (player->BarracksInfiltrated && type->Trainable)
+			|| (country != nullptr && Listed(country->VeteranInfantry, type));
+	case AbstractType::UnitType:
+		return (player->WarFactoryInfiltrated && type->Trainable && !type->Naval)
+			|| (country != nullptr && Listed(country->VeteranUnits, type));
+	case AbstractType::AircraftType:
+		return country != nullptr && Listed(country->VeteranAircraft, type);
+	case AbstractType::BuildingType:
+		return player->WarFactoryInfiltrated && type->Trainable && !type->Naval && type->UndeploysInto != nullptr;
+	default:
+		return false;
+	}
+}
+
+} // namespace
+
+bool In_Series()
+{
+	return Gamma_Series() >= 1;
+}
+
+bool Temporal_Gains(TechnoClass const * owner, ObjectClass const * target)
+{
+	if (!In_Series() || owner == nullptr || owner->Owner == nullptr || target == nullptr) {
+		return true;
+	}
+	return !owner->Owner->IsAlliedWith(target);
+}
+
+int Prism_Support_Modifier(int read, bool present)
+{
+	if (!In_Series() || present) {
+		return read;
+	}
+	return read / 100;
+}
+
+bool Delete_Stuck_Mutation()
+{
+	return In_Series();
+}
+
+SHPStruct * Cameo(TechnoTypeClass const * type)
+{
+	if (!In_Series() || type == nullptr) {
+		return nullptr;
+	}
+	HouseClass const * const player = HouseClass::CurrentPlayer;
+	if (player != nullptr && type->AltCameo != nullptr && Builds_Veteran(player, type)) {
+		return type->AltCameo;
+	}
+	return type->Cameo;
+}
+
+bool Assign_Secret_Labs()
+{
+	if (!In_Series()) {
+		return false;
+	}
+	RulesClass const * const rules = RulesClass::Instance;
+	int const infantry = rules->SecretInfantry.Count;
+	int const units = rules->SecretUnits.Count;
+	int const sum = infantry + units + rules->SecretBuildings.Count;
+	DynamicVectorClass<BuildingClass *> const & labs = BuildingClass::SecretLabs;
+	if (sum <= 0) {
+		return true;
+	}
+	for (int i = 0; i < labs.Count; ++i) {
+		int const index = ScenarioClass::Instance->Random.RandomRanged(0, sum - 1);
+		TechnoTypeClass * boon = nullptr;
+		if (index < infantry) {
+			boon = rules->SecretInfantry.Items[index];
+		} else if (index < infantry + units) {
+			boon = rules->SecretUnits.Items[index - infantry];
+		} else {
+			boon = rules->SecretBuildings.Items[index - infantry - units];
+		}
+		labs.Items[i]->SecretProduction = boon;
+	}
+	return true;
+}
+
+bool Skip_Cloaked_Targets()
+{
+	return In_Series();
+}
+
+bool May_Guard(TechnoClass const * techno)
+{
+	if (!In_Series()) {
+		return true;
+	}
+	return techno != nullptr && techno->Owner != nullptr && techno->Owner == HouseClass::CurrentPlayer;
+}
+
+void Drop_Parasite(FootClass * parasite, FootClass const * victim)
+{
+	if (!In_Series() || parasite == nullptr || victim == nullptr || !victim->IsInAir()) {
+		return;
+	}
+	parasite->SetHeight(victim->GetHeight());
+	parasite->DropAsBomb();
+}
+
+bool Retaliates(WarheadTypeClass const * warhead, int armor)
+{
+	return Alpha8::Verse(warhead, armor) > 0.01;
+}
+
+bool Acquires(WarheadTypeClass const * warhead, int armor)
+{
+	return Alpha8::Verse(warhead, armor) > 0.02;
+}
+
+bool Hush_Move_Sound(FootClass const * foot)
+{
+	return In_Series() && foot != nullptr && foot->IsBeingManipulated;
+}
+
+void Reset()
+{
+}
+
+} // namespace Gamma1
+} // namespace Library

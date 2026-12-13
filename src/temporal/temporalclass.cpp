@@ -1,6 +1,8 @@
 #include "temporal/temporalclass.h"
 
 #include "game/globals.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
 #include "swizzle/swizzlemanagerclass.h"
@@ -505,7 +507,15 @@ void TemporalClass::Update()
 			TechnoTypeClass * const ownerType = Owner->GetTechnoType();
 			int const victimCost = victimType->GetActualCost(Target->Owner); // +0x21C
 			int const ownerCost = ownerType->GetActualCost(Owner->Owner);
-			Owner->Veterancy.Add(ownerCost, victimCost); // +0x150; 0x74FF50
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma1 (Ares 0.1): no experience for erasing one of
+				// the house's own or an ally's.
+				if (Library::Gamma1::Temporal_Gains(Owner, Target)) {
+					Owner->Veterancy.Add(ownerCost, victimCost);
+				}
+			} else {
+				Owner->Veterancy.Add(ownerCost, victimCost); // +0x150; 0x74FF50
+			}
 		}
 		if (Target->WhatAmI() == AbstractType::Building) { // slot 11
 			BuildingClass * const building = static_cast<BuildingClass *>(Target);
