@@ -133,13 +133,14 @@ void BuildingClass::Place(bool captured)
 				SuperClass * const super = Owner->Supers.Items[i]; // +0x258
 				// Quirk kept: the building's superweapon (a type index) is
 				// compared with the kind of each super's type.
-				if (super->Type->Type != Type->SuperWeapon) { // +0x28; +0xB4
-					if constexpr (Library::Points) {
-						// LIBRARY Alpha4 SuperAnims (1.07): a clone by its index.
-						if (!Library::Alpha4::Super_Anim_Match(super->Type, Type->SuperWeapon)) {
-							continue;
-						}
-					} else {
+				if constexpr (Library::Points) {
+					// LIBRARY Alpha4 SuperAnims (1.07): a clone by its index;
+					// Gamma1 (Ares 0.1): any weapon by its index alone.
+					if (!Library::Gamma1::Super_Anim_Of(super->Type, Type->SuperWeapon)) {
+						continue;
+					}
+				} else {
+					if (super->Type->Type != Type->SuperWeapon) { // +0x28; +0xB4
 						continue;
 					}
 				}

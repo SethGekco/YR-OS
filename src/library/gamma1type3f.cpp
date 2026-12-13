@@ -173,6 +173,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		type->Action = 0;
 	}
 	Read_Super_Weapon_Keys(type, ini);
+	Read_Super_Weapon_General(type, ini);
 }
 
 void Read_Bullet_Type(BulletTypeClass const * type, INIClass * ini)

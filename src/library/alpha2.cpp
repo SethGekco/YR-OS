@@ -17,6 +17,8 @@
 #include "library/alpha6.h"
 #include "library/alpha7.h"
 #include "library/beta3.h"
+#include "library/gamma1.h"
+#include "library/gamma1cursor.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -633,6 +635,11 @@ char const * Custom_Action_Name(int action)
 
 int Custom_Cursor(int action)
 {
+	// Gamma 1's Action=Custom weapons.
+	int const custom = Gamma1::Custom_Cursor(action);
+	if (custom != -1) {
+		return custom;
+	}
 	int const index = action - FirstCustomAction;
 	if (index < 0 || index >= Usable_Pointers()) {
 		return -1;
@@ -642,6 +649,10 @@ int Custom_Cursor(int action)
 
 DisplayClass::MouseCursor const * Cursor_Data(int cursor)
 {
+	// Gamma 1's Action=Custom weapons.
+	if (DisplayClass::MouseCursor const * const custom = Gamma1::Cursor_Data(cursor)) {
+		return custom;
+	}
 	if (!In_Series()) {
 		return nullptr;
 	}
@@ -897,7 +908,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini)
 char const * Eva_Ready(SuperWeaponTypeClass const * type, char const * line)
 {
 	SuperKeys const * const keys = In_Series() && Is_Clone(type) ? Super_Keys_Of(type) : nullptr;
-	return keys != nullptr ? Line(keys->EvaReady, line) : line;
+	return Gamma1::Eva_Ready(type, keys != nullptr ? Line(keys->EvaReady, line) : line);
 }
 
 char const * Eva_Activated(SuperWeaponTypeClass const * type, char const * line)
@@ -909,7 +920,7 @@ char const * Eva_Activated(SuperWeaponTypeClass const * type, char const * line)
 char const * Eva_Detected(SuperWeaponTypeClass const * type, char const * line)
 {
 	SuperKeys const * const keys = In_Series() && Is_Clone(type) ? Super_Keys_Of(type) : nullptr;
-	return keys != nullptr ? Line(keys->EvaDetected, line) : line;
+	return Gamma1::Eva_Detected(type, keys != nullptr ? Line(keys->EvaDetected, line) : line);
 }
 
 void Read_Infantry_Type(ObjectTypeClass const * type, INIClass * ini)

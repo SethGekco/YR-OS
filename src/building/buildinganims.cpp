@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "particle/particlesystemclass.h"
 #include "library/alpha4.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
@@ -571,13 +572,14 @@ void BuildingClass::UpdateAnimations()
 			// Quirk kept: the superweapon's kind (SuperWeaponTypeClass::Type,
 			// +0xB4) is compared with the type's SuperWeapon, an index into
 			// the superweapon types.
-			if (super->Type->Type != Type->SuperWeapon) { // +0x28
-				if constexpr (Library::Points) {
-					// LIBRARY Alpha4 SuperAnims (1.07): a clone by its index.
-					if (!Library::Alpha4::Super_Anim_Match(super->Type, Type->SuperWeapon)) {
-						continue;
-					}
-				} else {
+			if constexpr (Library::Points) {
+				// LIBRARY Alpha4 SuperAnims (1.07): a clone by its index;
+				// Gamma1 (Ares 0.1): any weapon by its index alone.
+				if (!Library::Gamma1::Super_Anim_Of(super->Type, Type->SuperWeapon)) {
+					continue;
+				}
+			} else {
+				if (super->Type->Type != Type->SuperWeapon) { // +0x28
 					continue;
 				}
 			}

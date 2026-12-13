@@ -873,7 +873,13 @@ int DisplayClass::DecideAction(CellStruct const & cell, ObjectClass * object, un
 	}
 
 	if (display.CurrentSWTypeIndex != -1) { // 0x8809A0, +0x11B8
-		int const aimed = SuperWeaponTypeClass::ArrayItems[display.CurrentSWTypeIndex]->MouseOverObject(cell, object); // 0xA8E334; slot 27
+		int aimed = SuperWeaponTypeClass::ArrayItems[display.CurrentSWTypeIndex]->MouseOverObject(cell, object); // 0xA8E334; slot 27
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 Action=Custom, SW.FireIntoShroud= (Ares 0.1):
+			// the weapon's "cannot" action.
+			aimed = Library::Gamma1::Super_Action(SuperWeaponTypeClass::ArrayItems[display.CurrentSWTypeIndex], cell,
+				aimed);
+		}
 		if (aimed != 0) {
 			action = aimed;
 		}

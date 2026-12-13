@@ -970,6 +970,10 @@ void PlaceAnim(AnimTypeClass * type, CoordStruct const & at)
 // The launch line, unless superweapon launches are muted (0xA8B538).
 void Announce(char const * line)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 EVA.Activated= (Ares 0.1): the weapon's own.
+		line = Library::Gamma1::Announce_Line(line);
+	}
 	if (HouseClass::MuteSWLaunches == 0) {
 		VoxClass::Play(line, -1, -1); // 0x752700
 	}
@@ -1967,7 +1971,15 @@ bool SuperClass::ClickFire(bool isPlayer, CellStruct const & cell)
 		}
 		return false;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Money.Amount=, SW.Animation=, EVA.Activated=
+		// (Ares 0.1): around the launch.
+		Library::Gamma1::Begin_Fire(this);
+	}
 	Launch(cell, isPlayer); // 0x6CC390
+	if constexpr (Library::Points) {
+		Library::Gamma1::End_Fire(this, cell);
+	}
 	if (!Type->PostClick) {
 		IsReady = false;
 	}

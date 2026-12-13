@@ -574,6 +574,41 @@ void Read_Super_Weapon_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
 int Spy_Plane_Count(SuperWeaponTypeClass const * type);
 int Nuke_Sound(SuperWeaponTypeClass const * type, int sound);
 
+// Superweapon keys (gamma1supers.cpp), read with the weapon
+// (Read_Super_Weapon_Type; a later read without a key keeps it).
+// Money.Amount= (credits, 0): End_Fire (SuperClass::ClickFire, after its
+// launch, Begin_Fire before) gives them to the owner (GiveMoney) or takes
+// them (TakeMoney) when the weapon was ready, money or not.
+// SW.Animation= and SW.AnimationHeight= (leptons): End_Fire plays it at
+// the cell's centre, that high over the ground. EVA.Activated=: said in
+// place of the launch's own line (Announce, through Announce_Line) or,
+// for a weapon whose launch says none, by End_Fire (unless launches are
+// muted). EVA.Ready= and EVA.Detected=: Eva_Ready and Eva_Detected (the
+// ready and detected lines, after Alpha 2's). SW.FireIntoShroud= (yes):
+// no, and Super_Action (DisplayClass::DecideAction's aimed weapon) gives
+// the weapon's "cannot" action under shroud. Action=Custom: the weapon's
+// own action, First 0x200 + 2 x its index, its cursor the same number
+// (Custom_Cursor, Cursor_Data in gamma1cursor.h: Cursor.Frame/Count/
+// Interval/MiniFrame/MiniCount/HotSpot, the attack cursor's frames with an
+// interval of 5 at the centre), and the "cannot" one above it (NoCursor.*,
+// each as Cursor.* when not given) where the executable answers another
+// action (the Force Shield off one's own building); no weapon has the
+// "cannot" action, so a click fires nothing (OrderSelection fires
+// FindFirstOfAction's). A weapon that is not custom has the game's cannot
+// cursor (60) for it. Building animations: Super_Anim_Of (BuildingClass's
+// grand opening and animation update) matches the building's SuperWeapon=
+// with the weapon's index alone (the executable compares it with the
+// weapon's kind; Alpha 4's clones otherwise).
+void Read_Super_Weapon_General(SuperWeaponTypeClass * type, INIClass * ini);
+int Custom_Cursor(int action);
+int Super_Action(SuperWeaponTypeClass const * type, CellStruct const & cell, int aimed);
+bool Super_Anim_Of(SuperWeaponTypeClass const * type, int superWeapon);
+char const * Eva_Detected(SuperWeaponTypeClass const * type, char const * line);
+char const * Eva_Ready(SuperWeaponTypeClass const * type, char const * line);
+void Begin_Fire(SuperClass const * super);
+char const * Announce_Line(char const * line);
+void End_Fire(SuperClass const * super, CellStruct const & cell);
+
 // The weapons' effects (gamma1waves.cpp), read with the weapon
 // (Read_Weapon_Type; a later read without a key keeps it).
 //
@@ -756,6 +791,7 @@ void Reset_Bombs();
 void Reset_Armors();
 void Reset_Warheads();
 void Reset_Control();
+void Reset_Supers();
 
 } // namespace Gamma1
 } // namespace Library
