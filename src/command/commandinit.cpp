@@ -10,6 +10,7 @@
 #include "ini/cciniclass.h"
 #include "library/alpha7.h"
 #include "library/beta2.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
@@ -115,6 +116,8 @@ void Game::Init_Commands()
 		Library::Alpha7::Add_Commands();
 		// LIBRARY Beta2 toggle power (NPatch SE): its command.
 		Library::Beta2::Add_Commands();
+		// LIBRARY Gamma1 hotkeys (0.1): its four commands.
+		Library::Gamma1::Add_Commands();
 	}
 
 	Load_Keyboard_Settings(); // 0x533D20; the answer dropped

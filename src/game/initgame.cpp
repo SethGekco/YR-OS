@@ -423,7 +423,14 @@ int Game::Init_Game()
 		return -1;
 	}
 	Report_Video_Check(" ...OK\n");
-	PlayMovie("EA_WWLOGO", -1, 1, 1, 1, 0); // 0x5BED40; 0x825F20
+	bool logo = true;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 -NOLOGO (0.1): no logo movie.
+		logo = !Library::Gamma1::Skip_Logo();
+	}
+	if (logo) {
+		PlayMovie("EA_WWLOGO", -1, 1, 1, 1, 0); // 0x5BED40; 0x825F20
+	}
 	Show_Legal_Screen(); // 0x5312A0
 	Debug::Log("Init Campaigns\n"); // 0x825F10
 	Init_Campaigns(); // 0x52CB90

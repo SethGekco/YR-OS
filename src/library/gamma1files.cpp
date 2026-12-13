@@ -337,6 +337,27 @@ int Theater_Medians(int theater, INIClass & ini, int value)
 	return value;
 }
 
+SHPStruct * Cursor_Shape(SHPStruct * shape)
+{
+	// One copy for the session: the archive's block stays the same.
+	static SHPStruct * source = nullptr;
+	static SHPStruct * unpacked = nullptr;
+	if (!In_Series() || shape == nullptr) {
+		return shape;
+	}
+	if (shape == source && unpacked != nullptr) {
+		return unpacked;
+	}
+	bool allocated = false;
+	SHPStruct * const made = Unpack_Mouse_Shape(shape, allocated);
+	if (!allocated) {
+		return shape;
+	}
+	source = shape;
+	unpacked = made;
+	return made;
+}
+
 void Reset_Files()
 {
 	Electro = ElectroKeys{};

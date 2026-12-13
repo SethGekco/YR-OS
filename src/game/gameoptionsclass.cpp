@@ -10,6 +10,8 @@
 #include "ini/cciniclass.h"
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mouseclass.h"
 #include "movie/movie.h"
 #include "platform/window.h"
@@ -559,6 +561,13 @@ void GameOptionsClass::Load_Settings()
 	StretchMovies = stretch && Game::CanStretchBlit; // 0x8A0DEE
 	Debug::Log("StretchMovies is %s\n", On_Off(StretchMovies));
 	AllowHiResModes = ini.ReadBool(video, "AllowHiResModes", AllowHiResModes); // +0x35
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 resolutions (0.1): AllowHiResModes on, the modes
+		// up to 4096 x 4096 offered (not written back).
+		if (Library::Gamma1::Hi_Res_Modes()) {
+			AllowHiResModes = true;
+		}
+	}
 	Debug::Log("AllowHiRes is %s\n", On_Off(AllowHiResModes));
 	Game::AllowModeToggle = ini.ReadBool(video, "AllowModeToggle", Game::AllowModeToggle); // 0xA8ED63
 	AllowVRAMSidebar = ini.ReadBool(video, "AllowVRAMSidebar", AllowVRAMSidebar); // +0x36

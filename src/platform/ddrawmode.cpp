@@ -3,6 +3,7 @@
 #ifdef _WIN32
 #include "platform/directxnative.h"
 
+#include <cstdint>
 #include <cstring>
 
 #define WIN32_LEAN_AND_MEAN
@@ -49,7 +50,12 @@ int NoDirectDraw(IDirectDraw ** object)
 	// DirectDrawCreate (0x7C89D4): no GUID (the primary display driver), no
 	// outer object, as the three callers push.
 	::IDirectDraw * made = nullptr;
-	HRESULT const result = ::DirectDrawCreate(nullptr, &made, nullptr);
+	// DirectDrawDriver (library Gamma 1's DirectX.Force) as the GUID's
+	// special values, DDCREATE_HARDWAREONLY 1 and DDCREATE_EMULATIONONLY 2.
+	GUID * const driver = DirectDrawDriver == 1 || DirectDrawDriver == 2
+		? reinterpret_cast<GUID *>(static_cast<std::uintptr_t>(DirectDrawDriver))
+		: nullptr;
+	HRESULT const result = ::DirectDrawCreate(driver, &made, nullptr);
 	*object = Native::Adopt(made);
 	return result;
 #else
@@ -171,6 +177,7 @@ int NoEnumDisplayModes(IDirectDraw * object, unsigned flags, DDSurfaceDesc * des
 } // namespace
 
 int (*DirectDrawCreate)(IDirectDraw ** object) = NoDirectDraw;
+int DirectDrawDriver = 0;
 int (*SetCooperativeLevel)(IDirectDraw * object, void * window, unsigned flags) = NoCooperativeLevel;
 int (*SetDisplayMode)(IDirectDraw * object, int width, int height, int bits) = NoDisplayMode;
 int (*CreatePalette)(IDirectDraw * object, unsigned flags, PaletteEntry * entries, IDirectDrawPalette ** palette,

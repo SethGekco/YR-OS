@@ -20,6 +20,8 @@ class BulletTypeClass;
 class ObjectTypeClass;
 class BuildingTypeClass;
 class BSurface;
+class FileClass;
+class Surface;
 class CaptureManagerClass;
 class CCINIClass;
 class CellClass;
@@ -1038,9 +1040,76 @@ int Line_Size(int size);
 int List_Size(int size);
 void Add_Loose_Samples(AudioIDXData * index);
 SHPStruct * Unpack_Mouse_Shape(SHPStruct * shape, bool & allocated);
+// The cursor's shape where a new mouse is made after a mode change
+// (MakeMouse, Game::ChangeVideoMode): `shape` itself unless it has a
+// run-length frame, else one unpacked copy kept for the session.
+SHPStruct * Cursor_Shape(SHPStruct * shape);
 void Read_Electrocuted(CCINIClass * ini);
 AnimTypeClass * Infantry_Electrocuted();
 int Theater_Medians(int theater, INIClass & ini, int value);
+
+// The user interface and tools (gamma1tools.cpp), the manual's "User
+// Interface Features":
+// - Start_Up (Library::Start_Up, in WinMain before the command line is
+//   read): -NOLOGO and -DEBUG (any letter case); ares.ini's
+//   [Graphics.Advanced] read: DirectX.Force=hardware or emulation into
+//   Platform::DirectDrawDriver, Surface.$surface.Memory=System or VRAM
+//   and Surface.$surface.Force3D for Composite, Alternate, Hidden,
+//   Sidebar and Tile.
+// - Skip_Logo: -NOLOGO, the EA logo movie not played (Init_Game).
+// - Start_Notice: a line on the start-up screen (Game::Show_Legal_Screen)
+//   that the library is active and a test version; null otherwise.
+// - Open_Log, Close_Log, Logging, Log_Name: the debug log,
+//   Debug/debug.<YYYYMMDD-HHMMSS>.log (the Debug folder made), taking the
+//   game's debug prints (Debug::LogSink) while open; a log another tool
+//   or library installed is left. Set_Stamp: a test's fixed stamp.
+// - Except_Name: except.<stamp>.txt for gamemd's except.txt (static
+//   storage: the exception handler asks with the game stopped).
+// - Screenshot_Name, Write_Screenshot: SCRN<nnnn>.bmp, and the picture as
+//   a BMP (16 bits with the surface's colour masks, lines top first and
+//   padded to 4 bytes); false outside the series (PCX then).
+// - Hi_Res_Modes: AllowHiResModes on (the modes up to 4096 x 4096).
+// - Lone_Skirmish: a skirmish starts with no computer player.
+// - Add_Commands (Game::Init_Commands, before the keys are read): the
+//   four hotkeys, labels hard-coded as in 0.1 (the Interface category):
+//   AresMapSnapshot (Take_Snapshot: snapshot.<stamp>.yrm by
+//   ScenarioClass::Write_Scenario_INI as a multiplayer map;
+//   Snapshot_Name), AresDebugLog (Toggle_Log), AresDumpTypes
+//   (Dump_Types: the type counts and every AI trigger's weights into the
+//   log, only while it is written) and AresAIControl (Assume_Control:
+//   the player's house becomes a computer's, HouseClass::Become_Computer;
+//   not in a network game).
+// - Advanced_Surfaces (the end of Game::Allocate_Surfaces): each surface
+//   ares.ini names made again, its Memory= and Force3D= over gamemd's
+//   choice (Force3D puts it in video memory); gamemd's rule for the
+//   composite and tile surfaces kept.
+// Modelled: the file and command names, the dump's lines, the notice's
+// words (the manual gives none of them).
+enum
+{
+	SurfaceCount = 5
+};
+void Start_Up(int argc, char const * const * argv);
+bool Skip_Logo();
+char16_t const * Start_Notice();
+bool Open_Log();
+void Close_Log();
+bool Logging();
+char const * Log_Name();
+void Set_Stamp(char const * stamp);
+char const * Except_Name(char const * name);
+bool Screenshot_Name(char * name, unsigned size, int number);
+bool Write_Screenshot(FileClass * file, Surface * surface);
+bool Hi_Res_Modes();
+bool Lone_Skirmish();
+void Add_Commands();
+void Snapshot_Name(char * name, unsigned size);
+void Take_Snapshot();
+void Toggle_Log();
+void Dump_Types();
+void Assume_Control();
+void Advanced_Surfaces(RectangleStruct const * hidden, RectangleStruct const * composite, RectangleStruct const * tile,
+	RectangleStruct const * sidebar);
 
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.
 bool Draw_Boon(BuildingClass * lab);
@@ -1072,6 +1141,7 @@ void Reset_Prerequisites();
 void Reset_Spies();
 void Reset_Art();
 void Reset_Files();
+void Reset_Tools();
 
 } // namespace Gamma1
 } // namespace Library

@@ -31,6 +31,7 @@
 #include "game/uicommands.h"
 #include "house/houseclass.h"
 #include "library/alpha5.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -1534,7 +1535,9 @@ void ScreenCaptureCommandClass::Execute(unsigned) const
 		++number;
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha5 ScreenshotFileName (1.08).
-			if (!Library::Alpha5::Screenshot_Name(name, sizeof name, number)) {
+			// LIBRARY Gamma1 bitmap screenshots (0.1): SCRN<nnnn>.bmp.
+			if (!Library::Alpha5::Screenshot_Name(name, sizeof name, number)
+				&& !Library::Gamma1::Screenshot_Name(name, sizeof name, number)) {
 				std::snprintf(name, sizeof name, "SCRN%04d.pcx", number);
 			}
 		} else {
@@ -1544,5 +1547,12 @@ void ScreenCaptureCommandClass::Execute(unsigned) const
 		taken = probe.Exists(false);
 	} while (taken);
 	CCFileClass file(name);
-	Write_PCX_File(&file, hidden, &FileSystem::TEMPERAT_PAL); // 0x7B05C0; 0x885780
+	bool written = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 bitmap screenshots (0.1): the picture as a BMP.
+		written = Library::Gamma1::Write_Screenshot(&file, hidden);
+	}
+	if (!written) {
+		Write_PCX_File(&file, hidden, &FileSystem::TEMPERAT_PAL); // 0x7B05C0; 0x885780
+	}
 }

@@ -21,6 +21,8 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/debuglog.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
 #include "shell/gamewindow.h"
@@ -60,7 +62,11 @@ void MakeMouse()
 	// A failed allocation leaves null (0x7C8E17), the constructor not run.
 	WWMouseClass::Instance = new (std::nothrow) WWMouseClass(DSurface::Primary, Game::hWnd); // 0x887640; 0x887308, 0xB73550; 0x7B8730
 	bool const mouse = !Fixes::Enabled || WWMouseClass::Instance != nullptr; // FIX VideoModeMouseNull (named in ChangeVideoMode)
-	void * const shapes = MixFileClass::Retrieve("MOUSE.SHA", false); // 0x5B40B0
+	void * shapes = MixFileClass::Retrieve("MOUSE.SHA", false); // 0x5B40B0
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 compressed mouse.sha (0.1): the frames unpacked.
+		shapes = Library::Gamma1::Cursor_Shape(static_cast<SHPStruct *>(shapes));
+	}
 	if (shapes != nullptr && mouse) {
 		Point2D const hotSpot{0, 0};
 		WWMouseClass::Instance->SetCursor(&hotSpot, static_cast<SHPStruct *>(shapes), 0); // slot 1
@@ -150,6 +156,11 @@ bool Game::Allocate_Surfaces(RectangleStruct * hidden, RectangleStruct * composi
 	}
 	if (HasArea(hidden)) {
 		DSurface::Alternate = MakeFilledSurface(hidden, true, false);
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 ares.ini [Graphics.Advanced] (0.1): the surfaces
+		// it names made again with its memory choice.
+		Library::Gamma1::Advanced_Surfaces(hidden, composite, tile, sidebar);
 	}
 	return true;
 }

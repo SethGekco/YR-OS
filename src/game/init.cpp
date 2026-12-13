@@ -543,6 +543,15 @@ void Game::Show_Legal_Screen()
 	at.Y = at.Y + 3 + lineHeight;
 	Fancy_Text_Print_Wide(&where, text, DSurface::Hidden, &bounds, &at, 0xFFFFu, 0u, 0x16u);
 
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 loading screen (0.1): a line under GUI:LoadingEx
+		// that the library is active, a test version.
+		if (char16_t const * const notice = Library::Gamma1::Start_Notice()) {
+			at.X = 10;
+			at.Y = 10 + 3 + lineHeight;
+			Fancy_Text_Print_Wide(&where, notice, DSurface::Hidden, &bounds, &at, 0xFFFFu, 0u, 0x16u);
+		}
+	}
 	DisplayClass::UpdatePrimarySurface(true, DSurface::Hidden, nullptr); // 0x4F4780
 	LegalScreenEnds = AudioGetTime() + 5000; // 0x4093B0
 

@@ -4,6 +4,7 @@
 #include "ui/skirmishdialog.h"
 #include "library/alpha5.h"
 #include "library/alpha7.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 
 #include "platform/wprintf.h"
@@ -747,12 +748,17 @@ void Start_Or_Back(void * dialog, int id, int * answer)
 			Refuse(dialog, "TXT_SCENARIO_TOO_SMALL", 0x437, players); // 0x82C9FC
 			return;
 		}
-		if (computers + 1 <= 1) {
+		bool lone = false;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 lone skirmish (0.1): no computer player needed.
+			lone = Library::Gamma1::Lone_Skirmish() && computers == 0;
+		}
+		if (computers + 1 <= 1 && !lone) {
 			Refuse(dialog, "TXT_NEED_AT_LEAST_TWO_PLAYERS", 0x43F, players); // 0x83FC68
 			return;
 		}
 		// The player on a team with every computer on it too: refused.
-		if (GDlgSupp::SelectedTeam(dialog, 0x76D, -1) >= 0) { // 0x4E6030
+		if (GDlgSupp::SelectedTeam(dialog, 0x76D, -1) >= 0 && !lone) { // 0x4E6030
 			bool apart = false;
 			for (int place = 0; place < 7 && !apart; ++place) {
 				if (!Is_Computer(Chosen_Data(dialog, Player_Combo_Id(place)))) {

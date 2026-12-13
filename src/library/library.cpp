@@ -564,6 +564,9 @@ void Start_Up(int argc, char const * const * argv)
 		if (Chosen[index] == Id::Beta3) {
 			Beta3::Start_Up(argc, argv);
 		}
+		if (Chosen[index] == Id::Gamma1) {
+			Gamma1::Start_Up(argc, argv);
+		}
 	}
 }
 

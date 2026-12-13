@@ -108,6 +108,7 @@ for the community libraries where an extension raised a limit
 | Outgoing events | 128 per frame (`EventClass::OutList`) | `event/eventclass.h` | high: big selections' orders get dropped | buffer, format (network) |
 | Mega-mission targets | 64 x 128 | `event/eventclass.h` | low | buffer |
 | Sync log | 256 frames | `game/synclog.h` | low | buffer |
+| Screen resolutions offered | 640x480, 800x600 and 1024x768 unless `AllowHiResModes` (or the HIRES cheat): then every mode from 640x480 to 4096x4096. Library Gamma 1 (Ares 0.1): always the latter (`library/gamma1tools.cpp`). | `game/optionsdialog.cpp`, `game/videomode.cpp` (Get_Display_Modes) | medium: modern screens (beyond 4096 for very large displays) | logic |
 
 ## Seldom met (leave unless asked)
 

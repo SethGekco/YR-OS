@@ -16,6 +16,8 @@
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/debuglog.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "shell/gamewindow.h"
 #include "ui/sessionipb.h"
@@ -338,7 +340,12 @@ int Exceptions::Exception_Handler(unsigned code, Pointers32 const * pointers)
 	if (Depth == 0) {
 		Dump_Exception_Info(pointers); // 0x4C85E0
 		// CreateFileA (0x7E11BC): GENERIC_WRITE, no sharing, CREATE_ALWAYS.
-		int const file = Platform::File_Open("except.txt", Platform::FileOpenMode::Write); // 0x8221F8
+		char const * name = "except.txt"; // 0x8221F8
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 except.txt (0.1): a stamped name.
+			name = Library::Gamma1::Except_Name(name);
+		}
+		int const file = Platform::File_Open(name, Platform::FileOpenMode::Write);
 		if (file != Platform::InvalidFileHandle) {
 			unsigned written = 0;
 			Platform::File_Write(file, Text, static_cast<unsigned>(std::strlen(Text)), written); // 0x7E11AC, 0x7E11A0

@@ -33,6 +33,12 @@ constexpr unsigned DDPCAPS_ALLOW256 = 0x40;
 // default it fails (E_FAIL, 0x80004005) and stores nothing.
 extern int (*DirectDrawCreate)(IDirectDraw ** object);
 
+// The driver the default DirectDrawCreate asks for on Windows: 0 the
+// primary display driver (no GUID, as the executable), 1 hardware only
+// (DDCREATE_HARDWAREONLY), 2 emulation only (DDCREATE_EMULATIONONLY). Set
+// by library Gamma 1 from ares.ini's DirectX.Force.
+extern int DirectDrawDriver;
+
 // IDirectDraw::SetCooperativeLevel (+0x50), SetDisplayMode (+0x54, the
 // DirectDraw 1 form: width, height, bits) and CreatePalette (+0x14).
 // platform/ddraw.h does not declare these methods, so the calls go through
