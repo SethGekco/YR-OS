@@ -13,6 +13,7 @@
 #include "library/alpha2.h"
 #include "library/alpha3.h"
 #include "library/alpha7.h"
+#include "library/alpha8.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -975,6 +976,9 @@ int HouseClass::AI_BaseConstructionUpdate()
 			if (BuildingTypeClass * const fourth = Library::Alpha2::Fourth_Power_Plant(SideIndex)) {
 				plant = fourth;
 			}
+			// LIBRARY Alpha8 PowerPlant= and PowerPlants= (1.10): the
+			// side section's plants.
+			plant = Library::Alpha8::Ai_Power_Plant(this, plant);
 		}
 		if constexpr (Fixes::Enabled) {
 			// FIX HouseNoPowerPlantType: the executable reads a null plant

@@ -49,6 +49,7 @@ enum class Id : int {
 	Alpha5, // RockPatch 1.08 (RP-5)
 	Alpha6, // RockPatch 1.08 SE (RP-6)
 	Alpha7, // RockPatch CE, 1.09 and the CE74 branch (RP-7)
+	Alpha8, // RockPatch 1.10 (RP-8)
 	Count
 };
 
@@ -65,7 +66,7 @@ bool Any();
 void Select(Id id);
 
 // The RockPatch series chosen (1 for Alpha1, 2 for Alpha2, 3 for Alpha3,
-// 4 for Alpha4, 5 for Alpha5, 6 for Alpha6, 7 for Alpha7), 0 for none. A series has every change of the series
+// 4 for Alpha4, 5 for Alpha5, 6 for Alpha6, 7 for Alpha7, 8 for Alpha8), 0 for none. A series has every change of the series
 // before it that it kept; each change asks for the series it lived in.
 int Alpha_Series();
 

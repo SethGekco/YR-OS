@@ -24,6 +24,7 @@
 #include "w10a_world.h"
 #include "ini/cciniclass.h"
 #include "library/alpha2.h"
+#include "library/alpha8.h"
 #include "library/library.h"
 #include "w12a_typerules.h"
 
@@ -34,6 +35,7 @@
 #include "housetype/housetypeclass.h"
 #include "runtime/fixes.h"
 #include "session/sessionclass.h"
+#include "side/sideclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -829,6 +831,90 @@ void TestBuildingPick()
 		Check("alpha2 side 1: the Soviet choice", house.AI_BaseConstructionUpdate() == 1
 			&& NodeIs(house.Base.BaseNodes.Items[0], 2, 0, 0));
 		Library::Clear();
+	}
+	{
+		// Library Alpha 8 (RockPatch 1.10): side sections' PowerPlant= and
+		// PowerPlants= (Using_the_new_AI_PS.htm); a side past the third
+		// takes ThirdPowerPlant, FourthPowerPlant no longer.
+		SideClass * const sides[4] = {new SideClass("W18MS0"), new SideClass("W18MS1"),
+			new SideClass("W18MS2"), new SideClass("W18MS3")};
+		std::strcpy(gdiPlant->ID, "W18MGDI");
+		std::strcpy(nodAdvanced->ID, "W18MADV");
+		std::strcpy(tower->ID, "W18MTOWR");
+		CCINIClass ini;
+		ini.WriteString("General", "FourthPowerPlant", "W18MTOWR");
+		ini.WriteString("W18MS3", "Hunter", "W18MHUNT");
+		Library::Select(Library::Id::Alpha8);
+		Library::Read_General(&ini);
+		house.SideIndex = 3;
+		plan({{3, C(0, 0), false, 0}});
+		Check("alpha8 side 3, no keys: ThirdPowerPlant, FourthPowerPlant ignored",
+			house.AI_BaseConstructionUpdate() == 1 && NodeIs(house.Base.BaseNodes.Items[0], 6, 0, 0));
+		house.SideIndex = 1;
+		plan({{3, C(0, 0), false, 0}});
+		Check("alpha8 side 1, no keys: the Soviet choice", house.AI_BaseConstructionUpdate() == 1
+			&& NodeIs(house.Base.BaseNodes.Items[0], 2, 0, 0));
+		Check("alpha8 Hunter=: its side's", std::strcmp(Library::Alpha8::Hunter_Name(3), "W18MHUNT") == 0
+			&& Library::Alpha8::Hunter_Name(1)[0] == '\0' && Library::Alpha8::Hunter_Name(9)[0] == '\0');
+
+		CCINIClass own;
+		own.WriteString("W18MS1", "PowerPlant", "W18MGDI");
+		Library::Read_General(&own);
+		plan({{3, C(0, 0), false, 0}});
+		Check("alpha8 side 1 PowerPlant=: over the Soviet choice", house.AI_BaseConstructionUpdate() == 1
+			&& NodeIs(house.Base.BaseNodes.Items[0], 0, 0, 0));
+		Check("alpha8 a read without the key keeps Hunter=",
+			std::strcmp(Library::Alpha8::Hunter_Name(3), "W18MHUNT") == 0);
+
+		CCINIClass list;
+		list.WriteString("W18MS1", "PowerPlants", "W18MADV, W18MNONE");
+		Library::Read_General(&list);
+		plan({{3, C(0, 0), false, 0}});
+		Check("alpha8 PowerPlants=: the one the house can build", house.AI_BaseConstructionUpdate() == 1
+			&& NodeIs(house.Base.BaseNodes.Items[0], 2, 0, 0));
+		nodAdvanced->TechLevel = -1;
+		plan({{3, C(0, 0), false, 0}});
+		Check("alpha8 PowerPlants= none buildable: PowerPlant=", house.AI_BaseConstructionUpdate() == 1
+			&& NodeIs(house.Base.BaseNodes.Items[0], 0, 0, 0));
+		nodAdvanced->TechLevel = 0;
+
+		CCINIClass two;
+		two.WriteString("W18MS1", "PowerPlants", "W18MADV,W18MTOWR");
+		Library::Read_General(&two);
+		bool advanced = false;
+		bool towered = false;
+		for (int round = 0; round < 40; ++round) {
+			plan({{3, C(0, 0), false, 0}});
+			house.AI_BaseConstructionUpdate();
+			int const picked = house.Base.BaseNodes.Items[0].BuildingTypeIndex;
+			advanced = advanced || picked == 2;
+			towered = towered || picked == 7;
+		}
+		Check("alpha8 PowerPlants= of two: either, by chance", advanced && towered);
+
+		house.SideIndex = 0;
+		plan({{3, C(0, 0), false, 0}});
+		Check("alpha8 another side's keys: gamemd's choice", house.AI_BaseConstructionUpdate() == 1
+			&& NodeIs(house.Base.BaseNodes.Items[0], 0, 0, 0));
+		house.SideIndex = 3;
+		Library::Clear();
+		Library::Select(Library::Id::Alpha7);
+		Library::Read_General(&ini);
+		Library::Read_General(&own);
+		plan({{3, C(0, 0), false, 0}});
+		Check("alpha7: FourthPowerPlant still, no side keys", house.AI_BaseConstructionUpdate() == 1
+			&& NodeIs(house.Base.BaseNodes.Items[0], 7, 0, 0) && Library::Alpha8::Hunter_Name(3)[0] == '\0');
+		house.SideIndex = 1;
+		plan({{3, C(0, 0), false, 0}});
+		Check("alpha7 side 1: PowerPlant= not read", house.AI_BaseConstructionUpdate() == 1
+			&& NodeIs(house.Base.BaseNodes.Items[0], 2, 0, 0));
+		Library::Clear();
+		gdiPlant->ID[0] = '\0';
+		nodAdvanced->ID[0] = '\0';
+		tower->ID[0] = '\0';
+		for (SideClass * side : sides) {
+			delete side;
+		}
 	}
 	thirdPlant->ID[0] = '\0';
 	house.SideIndex = 1;

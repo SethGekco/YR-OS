@@ -557,7 +557,7 @@ void Read_General(CCINIClass * ini)
 
 BuildingTypeClass * Fourth_Power_Plant(int side)
 {
-	if (!In_Series() || side != 3 || FourthPowerPlant[0] == '\0') {
+	if (!In_Series() || Alpha_Series() >= 8 || side != 3 || FourthPowerPlant[0] == '\0') {
 		return nullptr;
 	}
 	int const index = BuildingTypeClass::FindIndex(FourthPowerPlant);

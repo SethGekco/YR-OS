@@ -147,8 +147,9 @@ void Read_General(CCINIClass * ini);
 // A fourth side (1.05): a fourth [Sides] entry (FourthSide= in the help)
 // is side 3, and gamemd already loads its SIDEC04.MIX by number. The
 // series adds the AI's power plant for it, [General] FourthPowerPlant=
-// (null when not given, or for another side: gamemd's choice then, the
-// Soviet one), and its loading screen's text colour, [Colors] FourthLoad=
+// (null when not given, for another side, or from series 8 on, which
+// dropped it: gamemd's choice then, the Soviet one; Alpha 8 its own),
+// and its loading screen's text colour, [Colors] FourthLoad=
 // (null when there is none, or for another side).
 BuildingTypeClass * Fourth_Power_Plant(int side);
 ColorScheme * Fourth_Load_Scheme(int side);
