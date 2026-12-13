@@ -100,6 +100,8 @@ void Reset()
 {
 	DropDownColors = false;
 	NewMainMenu = true;
+	Reset_Crews();
+	Reset_Power();
 }
 
 } // namespace Beta2

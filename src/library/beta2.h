@@ -8,7 +8,13 @@
 // a new system instead."); docs/LIBRARIES.md lists what each reproduces
 // and how. Not game functions.
 
+class AircraftClass;
+class BuildingClass;
 class CCINIClass;
+class INIClass;
+class InfantryClass;
+class InfantryTypeClass;
+class TechnoTypeClass;
 
 namespace Library {
 namespace Beta2 {
@@ -44,6 +50,49 @@ bool Drop_Down_Scheme(int color, int * scheme);
 
 // [UISettings] UseNewMainMenu (default yes) as read.
 bool Use_New_Main_Menu();
+
+// CrewType= (Pilot_from_destroyed_aircraft.htm; beta2crew.cpp), read
+// from any techno type's section (a later read without it keeps it): the
+// type's crew whatever the owner's side ("It will override default
+// settings in [General] section (AlliedCrew=, SovietCrew= and
+// ThirdCrew=)"), as TechnoClass::GetCrew picks the side's (its chance of
+// the Technician, and a construction yard's of the Engineer, kept). A
+// name not in [InfantryTypes] gives none. Null outside the series or
+// not given.
+void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini);
+InfantryTypeClass * Crew_Type(TechnoTypeClass const * type);
+
+// "Crewed=yes now works on aircraft units! The crew from aircraft unit
+// dropped with parachute if possible" (AircraftClass::ReceiveDamage, the
+// aircraft destroyed): one of its crew (TechnoClass::GetCrew), down by
+// parachute from where the aircraft was (ObjectClass::SpawnParachuted:
+// none where the soldier cannot stand, "if plane will be destroyed above
+// building, you will have no crew"), guarding for a human's house,
+// hunting for another. Modelled on a vehicle's crew leaving its wreck:
+// a type with passengers, or a death that keeps them in, gives none, and
+// the rules' CrewEscape is the chance. Null outside the series.
+InfantryClass * Aircraft_Crew(AircraftClass * aircraft, bool preventPassengerEscape);
+void Reset_Crews();
+
+// Toggle power (TogglePower.htm; beta2power.cpp). gamemd keeps the
+// power toggle of its forerunner whole (DisplayClass::SetTogglePowerMode,
+// building TogglePower=, the PowerOn and PowerOff events, the action and
+// its cursor) but nothing turns its mode on. With [UISettings]
+// UseTogglePower=yes in the rules file itself ("only valid in primary
+// rules file", read as the commands are made: Add_Commands, with
+// Game::Init_Commands' before the keys are read) the "Toggle power"
+// command (keyboardmd.ini TogglePower=, the Interface category) turns
+// the mode on and off; NoRepairButToggle=yes (with it) makes the
+// sidebar's repair button do so in place of the repair mode (its image
+// and the repair key unchanged). A building that is off (HasPower false,
+// one that can be: Drain= above 0 or Powered=yes) shows POWEROFF.SHP
+// over it in the mouse's palette, as the wrench over one being repaired
+// (Shows_Power_Off; TechnoClass::DrawExtras).
+void Add_Commands();
+bool Use_Toggle_Power();
+bool Repair_Button_Toggles();
+bool Shows_Power_Off(BuildingClass const * building);
+void Reset_Power();
 
 // Forgets the keys read (Library::Clear).
 void Reset();

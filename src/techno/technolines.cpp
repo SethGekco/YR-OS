@@ -17,8 +17,11 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "graphics/pipshapes.h"
+#include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/beta2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/color.h"
@@ -367,6 +370,22 @@ void TechnoClass::DrawExtras(Point2D const * location, RectangleStruct const * b
 			}
 			int const frame = Unsorted::CurrentFrame % rate * 6 / (rate - 1); // 0xA8ED84
 			Draw_Marker(BuildingClass::WrenchShape, frame, point, bounds); // 0x89DDC8
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Beta2 toggle power (NPatch SE): POWEROFF.SHP over a
+		// building that is off, as the wrench, its frames in turn.
+		if (WhatAmI() == AbstractType::Building && BuildingClass::PowerOffShape != nullptr
+			&& Library::Beta2::Shows_Power_Off(static_cast<BuildingClass const *>(this))) {
+			Point2D point;
+			if (Marker_Point(*this, point)) {
+				int rate = GameOptionsClass::Instance.GetAnimSpeed(14) / 4;
+				if (rate < 2) {
+					rate = 2;
+				}
+				int const frames = BuildingClass::PowerOffShape->Frames > 0 ? BuildingClass::PowerOffShape->Frames : 1;
+				Draw_Marker(BuildingClass::PowerOffShape, Unsorted::CurrentFrame / rate % frames, point, bounds);
+			}
 		}
 	}
 	// The veterancy chevron, unless disguised to the player or hidden.

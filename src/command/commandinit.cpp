@@ -9,6 +9,7 @@
 #include "game/init.h"
 #include "ini/cciniclass.h"
 #include "library/alpha7.h"
+#include "library/beta2.h"
 #include "library/library.h"
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
@@ -112,6 +113,8 @@ void Game::Init_Commands()
 		// LIBRARY Alpha7 MapSnapshot (CE): its command, before the keys
 		// are read.
 		Library::Alpha7::Add_Commands();
+		// LIBRARY Beta2 toggle power (NPatch SE): its command.
+		Library::Beta2::Add_Commands();
 	}
 
 	Load_Keyboard_Settings(); // 0x533D20; the answer dropped

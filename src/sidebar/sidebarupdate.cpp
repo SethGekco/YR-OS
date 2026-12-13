@@ -14,6 +14,8 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/beta2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "power/powerclass.h"
@@ -136,7 +138,17 @@ void SidebarClass::Update(int const & key, Point2D const & mouse)
 		} else if (code == 0x8065) {
 			// The repair button released.
 			PlaySound(RulesClass::Instance->GUIMainButtonSound);
-			DisplayClass::Instance.SetRepairMode(-1); // 0x4AC8C0
+			bool toggles = false;
+			if constexpr (Library::Points) {
+				// LIBRARY Beta2 NoRepairButToggle (NPatch SE): the button
+				// toggles the power mode.
+				toggles = Library::Beta2::Repair_Button_Toggles();
+			}
+			if (toggles) {
+				DisplayClass::Instance.SetTogglePowerMode(-1);
+			} else {
+				DisplayClass::Instance.SetRepairMode(-1); // 0x4AC8C0
+			}
 		} else if (code >= 0x80CB && code < 0x80CF) {
 			// A tab button released: that strip shows.
 			int const tab = code - 0x80CB;

@@ -1996,6 +1996,7 @@ bool TechnoClass::EnterIdleMode(bool, bool)
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
 #include "library/alpha3.h"
+#include "library/beta2.h"
 #include "library/alpha7.h"
 #include "library/alpha8.h"
 #include "library/library.h"
@@ -2334,6 +2335,11 @@ InfantryTypeClass * TechnoClass::GetCrew() const
 		// (gamemd's: the Technician).
 		if (InfantryTypeClass * const fourth = Library::Alpha3::Fourth_Crew(side)) {
 			crew = fourth;
+		}
+		// LIBRARY Beta2 CrewType= (NPatch SE): the type's own crew for
+		// every side.
+		if (InfantryTypeClass * const own = Library::Beta2::Crew_Type(GetTechnoType())) {
+			crew = own;
 		}
 	}
 	if (Owner->Type->SideIndex == -1) {

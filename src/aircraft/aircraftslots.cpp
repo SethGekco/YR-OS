@@ -12,6 +12,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/alpha3.h"
+#include "library/beta2.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -1164,6 +1165,11 @@ DamageState AircraftClass::ReceiveDamage(int * damage, int distance, WarheadType
 				% static_cast<unsigned>(explosion.Count); // +0x218; 0x65C780
 			CoordStruct coords;
 			GameNew<AnimClass>(explosion.Items[pick], *GetTargetCoords(&coords), 0, 1, 0x600u, 0, false); // slot 41; 0x421EA0
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Beta2 Crewed= aircraft (NPatch SE): one of its crew
+			// down by parachute.
+			Library::Beta2::Aircraft_Crew(this, preventPassengerEscape);
 		}
 		if (!Crash(attacker)) { // slot 247
 			UnInit(); // slot 62

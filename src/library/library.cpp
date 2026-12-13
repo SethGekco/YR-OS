@@ -471,6 +471,9 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		case Id::Count:
 			break;
 		}
+		if (Chosen[index] == Id::Beta2) {
+			Beta2::Read_Techno_Type(type, ini);
+		}
 	}
 }
 
