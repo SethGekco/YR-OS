@@ -9,6 +9,8 @@
 #include "event/eventclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "session/sessionclass.h"
 #include "runtime/fixes.h"
@@ -59,6 +61,14 @@ bool BuildingClass::CellClickedAction(int action, CellStruct * cell, CellStruct 
 // (Ghidra's FUN_00443410; the name is the slot's in YRpp's ObjectClass.h)
 bool BuildingClass::ObjectClickedAction(int action, ObjectClass * target, bool)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 IsTrench= (Ares 0.1): the occupants move over (the
+		// Enter mega mission; EventClass::Execute).
+		if (action == 3 && Library::Gamma1::Trench_Neighbour(this, target)) {
+			ClickedMission(Mission::Enter, target, nullptr, nullptr); // slot 222
+			return true;
+		}
+	}
 	if (action == ActionAttack) {
 		if (target != nullptr) {
 			ClickedMission(Mission::Attack, target, nullptr, nullptr); // slot 222

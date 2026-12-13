@@ -308,6 +308,8 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Solid_Height(type);
 	Read_Pass_Through(type, ini);
 	Read_Raidable(type, ini);
+	Read_Rubble(type, ini);
+	Read_Trench(type, ini);
 }
 
 int EMP_Counter(int counter, int duration, int cap)

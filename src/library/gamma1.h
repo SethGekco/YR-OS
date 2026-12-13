@@ -565,6 +565,56 @@ void Raid(BuildingClass * building, InfantryClass * infantry);
 void Return_Raided(BuildingClass * building);
 bool Raided(BuildingClass const * building);
 
+// Rubble (gamma1trench.cpp): [BuildingType] Rubble.Destroyed= and
+// Rubble.Intact= (building type names, read with Read_Techno_Type).
+// Leave_Rubble, at the end of BuildingClass::AfterDestruction: the
+// Rubble.Destroyed type stands where the building stood (its top left
+// cell), for the same house, at once (no build-up), with 99% of its
+// Strength; Capturable, TogglePower, ClickRepairable and CanBeOccupied are
+// forced off on that type and Unsellable on; nothing when it does not fit.
+// Rebuild_Rubble, where an engineer would repair an allied building in
+// InfantryClass's update: the Rubble.Intact type takes the rubble's place
+// (the rubble stands again when it does not fit) and the engineer walks
+// away instead of going in.
+void Read_Rubble(TechnoTypeClass const * type, INIClass * ini);
+void Leave_Rubble(BuildingClass * building);
+BuildingClass * Rebuild_Rubble(BuildingClass * building);
+
+// Trench traversal (gamma1trench.cpp): [BuildingType] IsTrench= (a name,
+// read with Read_Techno_Type). Trench_Neighbour: an occupied building and
+// another of the same trench name whose foundations touch (the eight
+// cells around), which may take the first occupant (CanBeOccupiedBy);
+// BuildingClass::MouseOverObject answers the enter action there and
+// ObjectClickedAction sends it as the Enter mega mission. Traverse_Trench,
+// where EventClass::Execute carries that mission out: the occupants move
+// over front to back while the other takes them (OccupyBuilding).
+void Read_Trench(TechnoTypeClass const * type, INIClass * ini);
+bool Trench_Neighbour(BuildingClass const * building, ObjectClass const * object);
+bool Traverse_Trench(TechnoClass * techno, ObjectClass * object);
+
+// Custom foundations (gamma1foundation.cpp): [Art] Foundation=Custom (in
+// the image's section, or the type's own as the shape is read) with
+// Foundation.X= and Foundation.Y= (the size in cells), Foundation.# (x,y
+// from the top left cell; at most Max_Custom_Cells) and
+// FoundationOutline.Length= with FoundationOutline.# (the cells around).
+// Read_Custom_Foundation, at the end of the art part of
+// BuildingTypeClass::LoadFromINI and after a save's types are loaded:
+// FoundationData and FoundationOutside point at the type's lists (padded
+// with end markers: the placement preview copies 120 cells, war factories
+// read the outline's eleventh); the shape read as before stays.
+// Custom_Width and Custom_Height (0: not custom) answer for
+// GetFoundationWidth, GetFoundationHeight, IsVehicle and Dimension2;
+// Custom_Radar_Pixels lays its size out for RadarClass::
+// GetFoundationPixels; Foundation_Rest: the cells past the 31 that
+// MapClass::AddContentAt and RemoveContentAt copy.
+int const Max_Custom_Cells = 49;     // the placement preview's second copy holds 50 with the end
+int const Map_Foundation_Cells = 31; // the map's content copy holds 32 with the end
+void Read_Custom_Foundation(BuildingTypeClass * type);
+int Custom_Width(BuildingTypeClass const * type);
+int Custom_Height(BuildingTypeClass const * type);
+DynamicVectorClass<Point2D> * Custom_Radar_Pixels(BuildingTypeClass const * type, float scale);
+CellStruct const * Foundation_Rest(ObjectClass const * object);
+
 // [Side] AI.BaseDefenseCounts= (one number a difficulty, 0 past the list)
 // and AI.BaseDefenses= (-1 when the section gives none; a name that makes
 // no building type null), in place of [AI]'s Allied, Soviet and Third
@@ -911,6 +961,7 @@ void Reset_Survivors();
 void Reset_Operators();
 void Reset_Solid();
 void Reset_Trenches();
+void Reset_Custom_Foundations();
 
 } // namespace Gamma1
 } // namespace Library

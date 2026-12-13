@@ -8,6 +8,8 @@
 #include "audio/vocclass.h"
 #include "game/initialvalues.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "ini/cciniclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "runtime/fixes.h"
@@ -425,6 +427,10 @@ bool BuildingTypeClass::LoadFromINI(INIClass * ini)
 	}
 	FoundationData = FoundationCells[static_cast<int>(Shape)];          // +0xDFC; 0x89C900 + 0x78 each
 	FoundationOutside = FoundationOutsideCells[static_cast<int>(Shape)]; // +0xED4; 0x89D368
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Foundation=Custom (Ares 0.1): the type's own lists.
+		Library::Gamma1::Read_Custom_Foundation(this);
+	}
 	ReadName(&art, image, "Buildup", BuildupFile, 0x10); // +0xE5C
 	LoadArt(ScenarioClass::Instance->Theater); // 0x45F230; 0xA8B230 +0x1258, not checked
 

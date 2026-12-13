@@ -8,6 +8,8 @@
 #include "graphics/shpstruct.h"
 #include "graphics/voxlib.h"
 #include "ini/cciniclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "object/imagename.h"
 #include "platform/com.h"
@@ -404,6 +406,10 @@ long OPENYR_SYSTEM_CALL BuildingTypeClass::Load(IStream * stream)
 	} else {
 		FoundationData = nullptr;
 		FoundationOutside = nullptr;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Foundation=Custom (Ares 0.1): the type's own lists.
+		Library::Gamma1::Read_Custom_Foundation(this);
 	}
 	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240
 	swizzle.Swizzle(reinterpret_cast<void **>(&ToOverlay));      // +0xE54

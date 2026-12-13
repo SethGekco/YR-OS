@@ -235,6 +235,11 @@ void BuildingClass::AfterDestruction()
 		// Money (powerup 0) or powerup 0x14.
 		MapClass::Instance.PlacePowerupCrate(cell, Type->CrateBeneathIsMoney ? 0 : 0x14); // +0x1769; 0x56BEC0
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Rubble.Destroyed= (Ares 0.1): the building leaves
+		// its rubble.
+		Library::Gamma1::Leave_Rubble(this);
+	}
 }
 
 #include "factory/factoryclass.h"

@@ -364,6 +364,13 @@ int BuildingClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 		&& static_cast<BuildingClass const *>(object)->Type->InvisibleInGame) {
 		return 0;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 IsTrench= (Ares 0.1): into the neighbouring
+		// segment.
+		if (Library::Gamma1::Trench_Neighbour(this, object)) {
+			return 3; // enter
+		}
+	}
 	int action = TechnoClass::MouseOverObject(object, ignoreForce); // 0x6FFEC0
 	if (action == 8) {
 		return 8;

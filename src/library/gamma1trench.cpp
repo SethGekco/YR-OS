@@ -8,7 +8,6 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "ini/iniclass.h"
-#include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -19,7 +18,9 @@
 
 // Not game functions: library Gamma 1's urban combat pass-through
 // ([BuildingType] UC.PassThrough=, UC.FatalRate=, UC.DamageMultiplier=,
-// [Projectile] SubjectToTrenches=) and raids (Bunker.Raidable=); gamma1.h.
+// [Projectile] SubjectToTrenches=), raids (Bunker.Raidable=), rubble
+// (Rubble.Destroyed=, Rubble.Intact=) and trench traversal (IsTrench=);
+// gamma1.h.
 
 namespace Library {
 namespace Gamma1 {
@@ -38,6 +39,14 @@ BulletClass const * Detonating = nullptr;              // the projectile whose d
 std::unordered_set<std::string> Raidable;              // building type IDs with Bunker.Raidable=yes, upper case
 std::unordered_map<int, HouseClass *> True_Owners;      // raided buildings by UniqueID: the owner they go back to
 
+struct RubbleKeys
+{
+	std::string Destroyed; // Rubble.Destroyed=
+	std::string Intact;    // Rubble.Intact=
+};
+std::unordered_map<std::string, RubbleKeys> Rubbles;   // building type IDs, upper case
+std::unordered_map<std::string, std::string> Trenches; // building type IDs -> IsTrench= name, both upper case
+
 std::string Upper(char const * text)
 {
 	std::string out = text != nullptr ? text : "";
@@ -55,7 +64,7 @@ bool Draw(double chance)
 	if (chance <= 0.0) {
 		return false;
 	}
-	int const share = chance >= 1.0 ? 10000 : FPU::Ftol(FPU::Chop_Multiply(chance, 10000.0));
+	int const share = chance >= 1.0 ? 10000 : static_cast<int>(chance * 10000.0 + 0.5);
 	return ScenarioClass::Instance->Random.RandomRanged(0, 9999) < share;
 }
 
@@ -70,6 +79,58 @@ void Remove_Occupant(BuildingClass * building, InfantryClass * occupant)
 		building->FiringOccupantIndex = 0;
 	}
 	building->UpdateThreatInCell(building->GetCell());
+}
+
+BuildingTypeClass * Building_Type(std::string const & name)
+{
+	if (name.empty()) {
+		return nullptr;
+	}
+	int const index = BuildingTypeClass::FindIndex(name.c_str());
+	return index != -1 ? BuildingTypeClass::Array.Items[index] : nullptr;
+}
+
+// `type` for `owner` with its top left cell at `cell`, standing at once
+// (no build-up); null when it does not fit there.
+BuildingClass * Put(BuildingTypeClass * type, HouseClass * owner, CellStruct const & cell)
+{
+	ObjectClass * const made = type->CreateObject(owner);
+	if (made == nullptr) {
+		return nullptr;
+	}
+	CoordStruct const where{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+	if (!made->Unlimbo(where, DirType::North)) {
+		delete made; // never placed: still in limbo
+		return nullptr;
+	}
+	static_cast<TechnoClass *>(made)->EnterIdleMode(false, false);
+	return static_cast<BuildingClass *>(made);
+}
+
+std::string const * Trench_Of(BuildingClass const * building)
+{
+	auto const found = Trenches.find(Upper(building->Type->ID));
+	return found != Trenches.end() ? &found->second : nullptr;
+}
+
+// Whether a foundation cell of one touches one of the other (the eight
+// cells around each).
+bool Adjacent(BuildingClass const * one, BuildingClass const * other)
+{
+	CellStruct first;
+	one->GetMapCoords(&first);
+	CellStruct second;
+	other->GetMapCoords(&second);
+	for (CellStruct const * i = one->GetFoundationData(false); i->X != 0x7FFF || i->Y != 0x7FFF; ++i) {
+		for (CellStruct const * j = other->GetFoundationData(false); j->X != 0x7FFF || j->Y != 0x7FFF; ++j) {
+			int const dx = first.X + i->X - (second.X + j->X);
+			int const dy = first.Y + i->Y - (second.Y + j->Y);
+			if (dx >= -1 && dx <= 1 && dy >= -1 && dy <= 1) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 } // namespace
@@ -149,7 +210,7 @@ bool Pass_Through(BuildingClass * building, int const * damage, WarheadTypeClass
 		occupant->UnInit();
 		return true;
 	}
-	int hurt = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(*damage), keys.Multiplier));
+	int hurt = static_cast<int>(static_cast<double>(*damage) * keys.Multiplier);
 	DamageState const state = occupant->ReceiveDamage(&hurt, 0, warhead, attacker, false, false, attackingHouse);
 	if (state == DamageState::NowDead || !occupant->IsAlive) {
 		Remove_Occupant(building, occupant);
@@ -220,6 +281,136 @@ bool Raided(BuildingClass const * building)
 	return found != True_Owners.end() && found->second != building->Owner;
 }
 
+void Read_Rubble(TechnoTypeClass const * type, INIClass * ini)
+{
+	if (type == nullptr || ini == nullptr || type->WhatAmI() != AbstractType::BuildingType) {
+		return;
+	}
+	char const * const section = type->ID;
+	RubbleKeys keys;
+	auto const found = Rubbles.find(Upper(section));
+	if (found != Rubbles.end()) {
+		keys = found->second;
+	}
+	char value[0x40];
+	if (ini->ReadString(section, "Rubble.Destroyed", "", value, sizeof value) > 0) {
+		keys.Destroyed = Upper(value);
+	}
+	if (ini->ReadString(section, "Rubble.Intact", "", value, sizeof value) > 0) {
+		keys.Intact = Upper(value);
+	}
+	if (!keys.Destroyed.empty() || !keys.Intact.empty()) {
+		Rubbles[Upper(section)] = keys;
+	}
+}
+
+void Leave_Rubble(BuildingClass * building)
+{
+	if (Rubbles.empty() || !In_Series() || building == nullptr) {
+		return;
+	}
+	auto const found = Rubbles.find(Upper(building->Type->ID));
+	if (found == Rubbles.end()) {
+		return;
+	}
+	BuildingTypeClass * const type = Building_Type(found->second.Destroyed);
+	if (type == nullptr) {
+		return;
+	}
+	// Forced on what rubble becomes.
+	type->Capturable = false;
+	type->TogglePower = false;
+	type->Unsellable = true;
+	type->ClickRepairable = false;
+	type->CanBeOccupied = false;
+	CellStruct origin;
+	building->GetMapCoords(&origin);
+	BuildingClass * const rubble = Put(type, building->Owner, origin);
+	if (rubble != nullptr) {
+		// 99%: an engineer gets the repair cursor over it.
+		int const health = type->Strength * 99 / 100;
+		rubble->Health = health > 0 ? health : 1;
+	}
+}
+
+BuildingClass * Rebuild_Rubble(BuildingClass * building)
+{
+	if (Rubbles.empty() || !In_Series() || building == nullptr) {
+		return nullptr;
+	}
+	auto const found = Rubbles.find(Upper(building->Type->ID));
+	if (found == Rubbles.end()) {
+		return nullptr;
+	}
+	BuildingTypeClass * const type = Building_Type(found->second.Intact);
+	if (type == nullptr) {
+		return nullptr;
+	}
+	CellStruct origin;
+	building->GetMapCoords(&origin);
+	HouseClass * const owner = building->Owner;
+	building->Limbo();
+	BuildingClass * const intact = Put(type, owner, origin);
+	if (intact == nullptr) {
+		// It does not fit: the rubble stands again.
+		CoordStruct const where{origin.X * 256 + 128, origin.Y * 256 + 128, 0};
+		if (building->Unlimbo(where, DirType::North)) {
+			building->EnterIdleMode(false, false);
+		}
+		return nullptr;
+	}
+	building->UnInit();
+	return intact;
+}
+
+void Read_Trench(TechnoTypeClass const * type, INIClass * ini)
+{
+	if (type == nullptr || ini == nullptr || type->WhatAmI() != AbstractType::BuildingType) {
+		return;
+	}
+	char value[0x40];
+	if (ini->ReadString(type->ID, "IsTrench", "", value, sizeof value) > 0) {
+		Trenches[Upper(type->ID)] = Upper(value);
+	}
+}
+
+bool Trench_Neighbour(BuildingClass const * building, ObjectClass const * object)
+{
+	if (Trenches.empty() || !In_Series() || building == nullptr || object == nullptr || object == building
+		|| object->WhatAmI() != AbstractType::Building || building->Occupants.Count == 0) {
+		return false;
+	}
+	BuildingClass const * const other = static_cast<BuildingClass const *>(object);
+	std::string const * const mine = Trench_Of(building);
+	std::string const * const theirs = Trench_Of(other);
+	return mine != nullptr && theirs != nullptr && *mine == *theirs && Adjacent(building, other)
+		&& other->CanBeOccupiedBy(building->Occupants.Items[0]);
+}
+
+bool Traverse_Trench(TechnoClass * techno, ObjectClass * object)
+{
+	if (techno == nullptr || techno->WhatAmI() != AbstractType::Building) {
+		return false;
+	}
+	BuildingClass * const building = static_cast<BuildingClass *>(techno);
+	if (!Trench_Neighbour(building, object)) {
+		return false;
+	}
+	BuildingClass * const other = static_cast<BuildingClass *>(object);
+	// Front to back, as many as the other segment takes.
+	while (building->Occupants.Count > 0 && other->CanBeOccupiedBy(building->Occupants.Items[0])) {
+		InfantryClass * const soldier = building->Occupants.Items[0];
+		building->Occupants.RemoveItem(0);
+		soldier->OccupyBuilding(other);
+	}
+	building->FiringOccupantIndex = 0;
+	building->UpdateThreatInCell(building->GetCell());
+	if (building->Occupants.Count == 0) {
+		building->Mark(MarkType::Change);
+	}
+	return true;
+}
+
 void Reset_Trenches()
 {
 	Passes.clear();
@@ -227,6 +418,8 @@ void Reset_Trenches()
 	Detonating = nullptr;
 	Raidable.clear();
 	True_Owners.clear();
+	Rubbles.clear();
+	Trenches.clear();
 }
 
 } // namespace Gamma1

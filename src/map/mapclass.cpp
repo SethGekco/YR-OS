@@ -8,6 +8,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
 #include "library/alpha4.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -799,6 +800,19 @@ void MapClass::AddContentAt(CellStruct const * cell, ObjectClass * object)
 		Cell_RecalcAttributes(GetCellAt(position), -1);
 	}
 
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Foundation=Custom (Ares 0.1): the cells past the
+		// copy's 31.
+		for (CellStruct const * offset = Library::Gamma1::Foundation_Rest(object);
+			 offset != nullptr && (offset->X != 0x7FFF || offset->Y != 0x7FFF); ++offset) {
+			CellStruct const position{static_cast<short>(offset->X + cell->X), static_cast<short>(offset->Y + cell->Y)};
+			if (exists(position)) {
+				Cell_AddContent(GetCellAt(position), object, object->OnBridge);
+				Cell_RecalcAttributes(GetCellAt(position), -1);
+			}
+		}
+	}
+
 	// A building that hides what stands behind it counts itself into the
 	// cells up the screen from its foundation.
 	if (object->WhatAmI() != AbstractType::Building) {
@@ -899,6 +913,19 @@ void MapClass::RemoveContentAt(CellStruct const * cell, ObjectClass * object)
 		}
 		GetCellAt(position)->RemoveContent(object, object->OnBridge);
 		Cell_RecalcAttributes(GetCellAt(position), -1);
+	}
+
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Foundation=Custom (Ares 0.1): the cells past the
+		// copy's 31.
+		for (CellStruct const * offset = Library::Gamma1::Foundation_Rest(object);
+			 offset != nullptr && (offset->X != 0x7FFF || offset->Y != 0x7FFF); ++offset) {
+			CellStruct const position{static_cast<short>(offset->X + cell->X), static_cast<short>(offset->Y + cell->Y)};
+			if (exists(position)) {
+				GetCellAt(position)->RemoveContent(object, object->OnBridge);
+				Cell_RecalcAttributes(GetCellAt(position), -1);
+			}
+		}
 	}
 
 	if (object->WhatAmI() != AbstractType::Building) {

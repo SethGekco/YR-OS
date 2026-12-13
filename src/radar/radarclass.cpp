@@ -5,6 +5,8 @@
 #include "graphics/surface.h"
 #include "map/mapclass.h"
 #include "game/initialvalues.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/systemtimer.h"
@@ -589,6 +591,12 @@ void RadarClass::sub_656150()
 // gamemd 0x656580 RadarClass::GetFoundationPixels(BuildingTypeClass *) (?)
 DynamicVectorClass<Point2D> * RadarClass::GetFoundationPixels(BuildingTypeClass const * type)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Foundation=Custom (Ares 0.1): laid out for its size.
+		if (DynamicVectorClass<Point2D> * const pixels = Library::Gamma1::Custom_Radar_Pixels(type, RadarSizeFactor)) {
+			return pixels;
+		}
+	}
 	return &FoundationTypePixels[static_cast<int>(type->Shape)]; // +0x1278 (0xC5 * 0x18); type +0xEF0
 }
 

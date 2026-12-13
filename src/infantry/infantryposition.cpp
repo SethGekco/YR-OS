@@ -266,6 +266,14 @@ void InfantryClass::UpdatePosition(int how)
 						leave(building);
 						return;
 					}
+					if constexpr (Library::Points) {
+						// LIBRARY Gamma1 Rubble.Intact= (Ares 0.1): rubble is
+						// rebuilt and the engineer stays out.
+						if (BuildingClass * const rebuilt = Library::Gamma1::Rebuild_Rubble(building)) {
+							leave(rebuilt);
+							return;
+						}
+					}
 					building->OnFinishRepair(); // slot 259
 				}
 			} else if (Type->Agent) { // +0xEC4

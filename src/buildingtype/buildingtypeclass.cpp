@@ -1,6 +1,8 @@
 #include "buildingtype/buildingtypeclass.h"
 
 #include "game/globals.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
@@ -348,6 +350,12 @@ int const FoundationHeights[22] = { // 0x819310
 // gamemd 0x45EC90 BuildingTypeClass::GetFoundationWidth() const
 int BuildingTypeClass::GetFoundationWidth() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Foundation=Custom (Ares 0.1).
+		if (int const custom = Library::Gamma1::Custom_Width(this)) {
+			return custom;
+		}
+	}
 	// The index is not checked; the parser only ever stores a listed value.
 	return FoundationWidths[static_cast<int>(Shape)];
 }
@@ -355,6 +363,12 @@ int BuildingTypeClass::GetFoundationWidth() const
 // gamemd 0x45ECA0 BuildingTypeClass::GetFoundationHeight(bool) const
 int BuildingTypeClass::GetFoundationHeight(bool includeBib) const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Foundation=Custom (Ares 0.1).
+		if (int const custom = Library::Gamma1::Custom_Height(this)) {
+			return includeBib && Bib ? custom + 1 : custom;
+		}
+	}
 	if (includeBib && Bib) {
 		return FoundationHeights[static_cast<int>(Shape)] + 1;
 	}
@@ -388,6 +402,13 @@ void BuildingTypeClass::ClearBuildUp()
 // gamemd 0x465D40 BuildingTypeClass::IsVehicle()
 bool BuildingTypeClass::IsVehicle() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Foundation=Custom (Ares 0.1).
+		if (Library::Gamma1::Custom_Width(this) != 0) {
+			return UndeploysInto != nullptr && Library::Gamma1::Custom_Width(this) == 1
+				&& Library::Gamma1::Custom_Height(this) == 1;
+		}
+	}
 	// A building that unpacks into a vehicle and sits on one cell (both
 	// foundation tables read 1 for its Foundation).
 	if (UndeploysInto != nullptr && FoundationWidths[static_cast<int>(Shape)] == 1
@@ -421,6 +442,13 @@ CoordStruct * BuildingTypeClass::Dimension2(CoordStruct * result) const
 	result->X = FoundationWidths[static_cast<int>(Shape)] << 8;
 	result->Y = FoundationHeights[static_cast<int>(Shape)] << 8;
 	result->Z = Height * Unsorted::LevelHeight;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Foundation=Custom (Ares 0.1).
+		if (int const custom = Library::Gamma1::Custom_Width(this)) {
+			result->X = custom << 8;
+			result->Y = Library::Gamma1::Custom_Height(this) << 8;
+		}
+	}
 	return result;
 }
 

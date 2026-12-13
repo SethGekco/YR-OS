@@ -20,6 +20,8 @@
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
 #include "planning/planningtokenclass.h"
@@ -220,6 +222,13 @@ void EventClass::Execute()
 			}
 		}
 		Mission const ordered = static_cast<Mission>(MegaMission.Mission); // +0x0C, a byte
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 IsTrench= (Ares 0.1): a garrison's occupants
+			// move to the neighbouring segment.
+			if (ordered == Mission::Enter && Library::Gamma1::Traverse_Trench(techno, Held(MegaMission.Target).As_Object())) {
+				return;
+			}
+		}
 		// Told to enter the building it is already entering: nothing.
 		if (ordered == Mission::Enter && techno->CurrentMission == Mission::Enter && IsFoot(techno)) { // +0xAC
 			AbstractClass * const destination = Held(MegaMission.Destination).As_Abstract(); // 0x6E6E20
