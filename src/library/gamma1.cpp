@@ -151,6 +151,10 @@ void Reset()
 	Reset_Control();
 	Reset_Supers();
 	Reset_Super_Types();
+	Reset_Survivors();
+	Reset_Operators();
+	Reset_Solid();
+	Reset_Trenches();
 }
 
 } // namespace Gamma1

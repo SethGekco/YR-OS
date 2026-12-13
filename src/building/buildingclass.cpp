@@ -539,6 +539,13 @@ bool BuildingClass::CanBeOccupiedBy(InfantryClass const * infantry) const
 	}
 	InfantryTypeClass const * const soldier = infantry->Type;
 	if (soldier->Occupier) {
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 Bunker.Raidable= (Ares 0.1): an empty one takes
+			// anybody's.
+			if (Library::Gamma1::Raidable_By(this, infantry)) {
+				return GetOccupantCount() != Type->MaxNumberOccupants && !IsRedHP() && !infantry->IsMindControlled();
+			}
+		}
 		// Room is tested with "not equal", so a building that somehow holds
 		// more than MaxNumberOccupants would still let people in.
 		return (Owner == infantry->Owner || Owner->Type->MultiplayPassive)

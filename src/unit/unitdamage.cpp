@@ -10,6 +10,8 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "radar/radareventclass.h"
@@ -181,6 +183,14 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 	if (Type->OpenTopped) { // +0x5E4
 		MarkPassengersAsExited(); // 0x7104C0
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Survivor.*PassengerChance= (Ares 0.1): each
+		// passenger by its chance, around the wreck or by parachute; the
+		// game's own below finds none left.
+		if (!ignoreDefenses && !IsABomb) {
+			Library::Gamma1::Passengers_Escape(this, attacker, wasSelected);
+		}
+	}
 	if (GetHeight() > 0xD0) { // slot 114
 		// Too high up for anyone to get out.
 		KillPassengers(static_cast<TechnoClass *>(attacker)); // 0x707CB0
@@ -242,6 +252,14 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 		}
 	}
 
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Survivor.PilotCount=, Survivor.*PilotChance=,
+		// Survivor.Side#= (Ares 0.1): its pilots in place of the crew.
+		if (!preventPassengerEscape && HijackerInfantryType == -1 // +0x338
+			&& Library::Gamma1::Pilots(this, attacker, wasSelected)) {
+			preventPassengerEscape = true;
+		}
+	}
 	// A crewman (or the hijacker, who always gets out) leaves the wreck.
 	InfantryClass * survivor = nullptr;
 	if (HijackerInfantryType != -1) { // +0x338

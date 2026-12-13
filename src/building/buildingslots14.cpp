@@ -9,6 +9,8 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/time.h"
 #include "runtime/fpu.h"
@@ -100,6 +102,12 @@ int BuildingClass::GetFireError(AbstractClass * target, int weaponIndex, bool ch
 	}
 	if (!IsPowerOnline()) { // slot 212
 		return 6;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Operator= (Ares 0.1): no fire without it.
+		if (!Library::Gamma1::Operated(this)) {
+			return 6;
+		}
 	}
 	if (DelayBeforeFiring != 0) { // +0x714
 		return 3;

@@ -60,6 +60,12 @@ int BuildingClass::IsCellOccupied(CellClass * destination, FacingType facing, in
 // gamemd 0x4494C0 BuildingClass::CanBeSold() const
 bool BuildingClass::CanBeSold() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Bunker.Raidable= (Ares 0.1): not while raided.
+		if (Library::Gamma1::Raided(this)) {
+			return false;
+		}
+	}
 	if (IsBeingDrained() || Type->Unsellable) { // 0x70FEC0; +0x1579
 		return false;
 	}

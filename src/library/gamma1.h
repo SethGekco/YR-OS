@@ -484,6 +484,87 @@ InfantryTypeClass * Crew(int side);
 // none past the third side).
 int Survivors(BuildingClass const * building);
 
+// Survivors (gamma1survivors.cpp), read with the techno type
+// (Read_Techno_Type; a later read without a key keeps it). Passengers:
+// Survivor.Rookie/Veteran/ElitePassengerChance= (percent by the vehicle's
+// rank; -1, the default, leaves them to the game) - Passengers_Escape,
+// from UnitClass::ReceiveDamage (not for ignored defences or a bomb) and
+// AircraftClass's, before the game's own: each passenger lives by the
+// chance and is placed on the first of the vehicle's cell and the eight
+// around it Unlimbo takes (from the air by parachute, a Crashable type's
+// and above 0xD0 leptons alike); otherwise, or when nowhere takes it, it
+// is killed by the attacker (RegisterDestruction, UnInit). Its health and
+// experience are its own; a computer's joins the vehicle's team or hunts.
+// Pilots: Survivor.PilotCount= (1 for a Crewed= type, else 0), each living
+// by Survivor.Rookie/Veteran/ElitePilotChance= (percent; -1: the game's
+// draw against [General] CrewEscape), of Survivor.Side#= for the owner's
+// side (its crew otherwise, Crewed= or not) - Pilots, in place of the
+// game's crew (not with a hijacker inside or when escape is prevented):
+// placed where the vehicle was (by parachute from the air) with half its
+// type's Strength and the vehicle's experience, guarding (hunting for a
+// computer), selected when the vehicle was, the first taking a tag that
+// moves on; one that does not live, or is placed nowhere, is killed by the
+// attacker unless the chance is 0.
+void Read_Survivor_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Passengers_Escape(TechnoClass * vehicle, ObjectClass * attacker, bool selected);
+bool Pilots(TechnoClass * vehicle, ObjectClass * attacker, bool selected);
+
+// Operator= (gamma1operator.cpp): an InfantryType (an unknown name: none)
+// or _ANY_ (any soldier) that must ride inside before the techno works.
+// Operated: whether it does (yes without the key). Operate, each frame of
+// UnitClass::Update: a unit without one is switched off (Deactivate, as a
+// robot tank without its control centre) and on again when one is in
+// (unless a robot tank's centre is down too). BuildingClass::GetFireError
+// gives a building without one "cannot fire" (6, as without power).
+void Read_Operator(TechnoTypeClass const * type, INIClass * ini);
+bool Operated(TechnoClass const * techno);
+void Operate(UnitClass * unit);
+
+// Solid buildings (gamma1solid.cpp): [Projectile] SubjectToBuildings= (no;
+// Read_Solid_Bullet, with Read_Bullet_Type) and [BuildingArt] SolidHeight=
+// (cells, 0; negative: the art's whole Height; Read_Solid_Height, from the
+// type's image section of the art, with Read_Techno_Type). Hits_Solid_
+// Building, in BulletClass::ShouldExplode after the walls and cliffs: a
+// projectile that is subject to buildings explodes in a cell holding a
+// building (not the one that fired it) with a solid height while it flies
+// lower than that many cells of 256 leptons above the ground.
+void Read_Solid_Bullet(BulletTypeClass const * type, INIClass * ini);
+void Read_Solid_Height(TechnoTypeClass const * type);
+bool Hits_Solid_Building(BulletClass const * bullet, CellClass const * cell);
+
+// Urban combat pass-through (gamma1trench.cpp): [BuildingType]
+// UC.PassThrough= (a chance, 0), UC.FatalRate= (0), UC.DamageMultiplier=
+// (100%), read with Read_Techno_Type; [Projectile] SubjectToTrenches= (yes;
+// no: the pass-through counts as 100% where it is above 0), read with
+// Read_Bullet_Type. Note_Detonating: BulletClass::Detonate names its
+// projectile around its damage. Pass_Through, at the top of
+// BuildingClass::ReceiveDamage's own damage (not with the defences
+// ignored, nor for healing): with occupants, a shot passes by the chance;
+// one occupant drawn at random is then killed outright by UC.FatalRate
+// (RegisterDestruction by the attacker) or takes the damage times
+// UC.DamageMultiplier (ReceiveDamage; a dead one leaves the building at
+// once), and the building takes nothing.
+void Read_Pass_Through(TechnoTypeClass const * type, INIClass * ini);
+void Read_Trench_Bullet(BulletTypeClass const * type, INIClass * ini);
+void Note_Detonating(BulletClass const * bullet);
+bool Pass_Through(BuildingClass * building, int const * damage, WarheadTypeClass * warhead, ObjectClass * attacker,
+	bool ignoreDefenses, HouseClass * attackingHouse);
+
+// Raids (gamma1trench.cpp): [BuildingType] Bunker.Raidable= (no; read with
+// Read_Techno_Type). Raidable_By, in BuildingClass::CanBeOccupiedBy: an
+// empty raidable building takes an occupier of any other house (room, health
+// and mind control tested as before). Raid, at the end of
+// InfantryClass::OccupyBuilding: the building goes to the occupier's house
+// (not a neutral one's: gamemd's own garrison rule has those), its true
+// owner kept. Return_Raided, in BuildingClass::Update after the garrison
+// owner: empty again, it goes back. Raided, in BuildingClass::CanBeSold: a
+// raided building cannot be sold.
+void Read_Raidable(TechnoTypeClass const * type, INIClass * ini);
+bool Raidable_By(BuildingClass const * building, InfantryClass const * infantry);
+void Raid(BuildingClass * building, InfantryClass * infantry);
+void Return_Raided(BuildingClass * building);
+bool Raided(BuildingClass const * building);
+
 // [Side] AI.BaseDefenseCounts= (one number a difficulty, 0 past the list)
 // and AI.BaseDefenses= (-1 when the section gives none; a name that makes
 // no building type null), in place of [AI]'s Allied, Soviet and Third
@@ -826,6 +907,10 @@ void Reset_Warheads();
 void Reset_Control();
 void Reset_Supers();
 void Reset_Super_Types();
+void Reset_Survivors();
+void Reset_Operators();
+void Reset_Solid();
+void Reset_Trenches();
 
 } // namespace Gamma1
 } // namespace Library

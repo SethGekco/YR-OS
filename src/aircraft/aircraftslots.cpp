@@ -13,6 +13,7 @@
 #include "house/houseclass.h"
 #include "library/alpha3.h"
 #include "library/beta2.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -1170,6 +1171,14 @@ DamageState AircraftClass::ReceiveDamage(int * damage, int distance, WarheadType
 			// LIBRARY Beta2 Crewed= aircraft (NPatch SE): one of its crew
 			// down by parachute.
 			Library::Beta2::Aircraft_Crew(this, preventPassengerEscape);
+			// LIBRARY Gamma1 Survivor.* (Ares 0.1): the passengers by
+			// their chance and the pilots, down by parachute.
+			if (!ignoreDefenses) {
+				Library::Gamma1::Passengers_Escape(this, attacker, false);
+			}
+			if (!preventPassengerEscape) {
+				Library::Gamma1::Pilots(this, attacker, false);
+			}
 		}
 		if (!Crash(attacker)) { // slot 247
 			UnInit(); // slot 62

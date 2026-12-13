@@ -448,6 +448,11 @@ void BuildingClass::Update()
 	if (Type->CanBeOccupied) {
 		UpdateGarrisonOwner(); // 0x458200
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Bunker.Raidable= (Ares 0.1): an emptied raided
+		// building goes back to its owner.
+		Library::Gamma1::Return_Raided(this);
+	}
 	UpdateRepairs(); // 0x450630
 	if (Type->Factory != AbstractType::None) {
 		UpdateFactory(); // 0x4500F0

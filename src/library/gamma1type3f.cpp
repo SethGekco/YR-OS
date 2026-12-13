@@ -190,6 +190,8 @@ void Read_Bullet_Type(BulletTypeClass const * type, INIClass * ini)
 			Unshielded.insert(Upper(type->ID));
 		}
 	}
+	Read_Solid_Bullet(type, ini);
+	Read_Trench_Bullet(type, ini);
 }
 
 void Read_Firestorm_Wall(TechnoTypeClass * type, INIClass * ini)

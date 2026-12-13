@@ -339,8 +339,12 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		int const damage = ScaledDamage(DamageMultiplier, Health);
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha4 EMEffect (1.07): a pulse in place of the damage.
+			// Gamma1 SubjectToTrenches= (Ares 0.1): the projectile named
+			// around the damage.
 			if (!Library::Alpha4::Pulse(WH, coords, damage, Owner)) {
+				Library::Gamma1::Note_Detonating(this);
 				result = MapClass::DamageArea(coords, damage, Owner, WH, true, Owner != nullptr ? Owner->Owner : nullptr);
+				Library::Gamma1::Note_Detonating(nullptr);
 				if (!IsAlive) {
 					return;
 				}

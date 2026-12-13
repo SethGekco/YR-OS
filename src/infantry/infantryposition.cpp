@@ -13,6 +13,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -526,5 +527,10 @@ void InfantryClass::OccupyBuilding(BuildingClass * building)
 	if (Owner->IsHumanPlayer) { // +0x1EC
 		ShouldGarrisonStructure = false; // +0x691
 		ShouldEnterOccupiable = false;   // +0x690
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Bunker.Raidable= (Ares 0.1): a raided building
+		// changes hands.
+		Library::Gamma1::Raid(building, this);
 	}
 }

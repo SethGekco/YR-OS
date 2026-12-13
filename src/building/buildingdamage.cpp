@@ -10,6 +10,8 @@
 #include "capture/capturemanagerclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -111,6 +113,13 @@ DamageState BuildingClass::ReceiveDamage(int * damage, int distance, WarheadType
 		return DamageState::Unaffected;
 	}
 
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 UC.PassThrough= (Ares 0.1): the shot hits an
+		// occupant instead.
+		if (Library::Gamma1::Pass_Through(this, damage, warhead, attacker, ignoreDefenses, attackingHouse)) {
+			return DamageState::Unaffected;
+		}
+	}
 	DamageState result = DamageState::Unaffected;
 	if (Health != 0) { // +0x6C
 		// TechnoClass's body, called directly.

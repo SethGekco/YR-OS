@@ -303,6 +303,11 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	keys.DisableGreen = ini->ReadBool(type->ID, "Spotlight.DisableGreen", keys.DisableGreen);
 	keys.DisableBlue = ini->ReadBool(type->ID, "Spotlight.DisableBlue", keys.DisableBlue);
 	keys.DisableColor = ini->ReadBool(type->ID, "Spotlight.DisableColor", keys.DisableColor);
+	Read_Survivor_Keys(type, ini);
+	Read_Operator(type, ini);
+	Read_Solid_Height(type);
+	Read_Pass_Through(type, ini);
+	Read_Raidable(type, ini);
 }
 
 int EMP_Counter(int counter, int duration, int cap)

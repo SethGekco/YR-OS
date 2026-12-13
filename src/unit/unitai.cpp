@@ -10,6 +10,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/alpha8.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -32,6 +33,10 @@ void UnitClass::Update()
 		if (Library::Alpha8::Hunter_Seeker_Update(this)) {
 			return;
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 Operator= (Ares 0.1): off without its operator.
+		Library::Gamma1::Operate(this);
 	}
 	if (IsDeactivated()) { // 0x70FBD0
 		// Sparks when (X / 10 + the frame + (Y / 10) * 65536 + the id) is a

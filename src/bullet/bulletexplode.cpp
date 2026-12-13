@@ -8,6 +8,8 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
@@ -37,6 +39,13 @@ bool BulletClass::ShouldExplode(CoordStruct * where)
 		CellClass * const last = MapClass::Instance.GetCellAt(LastMapCoords); // +0x14C; 0x5657A0
 		HouseClass * const house = Owner != nullptr ? Owner->Owner : nullptr; // +0xB0; +0x21C
 		if (TrajectoryHelper::GetObstacle(source, aim, last, *where, Type, house) != nullptr) { // 0x4CC360
+			return true;
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma1 SubjectToBuildings=, SolidHeight= (Ares 0.1): a
+		// solid building stops it.
+		if (Library::Gamma1::Hits_Solid_Building(this, cell)) {
 			return true;
 		}
 	}
