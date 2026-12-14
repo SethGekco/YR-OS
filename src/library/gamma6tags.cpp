@@ -4,6 +4,7 @@
 #include "cell/cellclass.h"
 #include "foot/footclass.h"
 #include "ini/cciniclass.h"
+#include "library/gamma12a.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -49,6 +50,7 @@ struct WarheadKeys
 	double KillBelow = 1.0;
 	int MaxAffect = -1;
 	bool PreventScatter = false;
+	bool PreventScatterGiven = false; // Gamma 12A: else the global default
 };
 
 std::unordered_map<WarheadTypeClass const *, WarheadKeys> Warheads;
@@ -125,6 +127,7 @@ void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
 	}
 	if (prevent) {
 		keys.PreventScatter = ini->ReadBool(section, "PreventScatter", keys.PreventScatter);
+		keys.PreventScatterGiven = true;
 	}
 }
 
@@ -173,11 +176,15 @@ int Max_Affect(WarheadTypeClass const * warhead)
 
 bool Prevent_Scatter(WarheadTypeClass const * warhead)
 {
-	if (!In_Series() || warhead == nullptr || Warheads.empty()) {
+	if (!In_Series() || warhead == nullptr) {
 		return false;
 	}
 	auto const found = Warheads.find(warhead);
-	return found != Warheads.end() && found->second.PreventScatter;
+	if (found != Warheads.end() && found->second.PreventScatterGiven) {
+		return found->second.PreventScatter;
+	}
+	// Gamma 12A (Antares): [CombatDamage] Warhead.PreventScatter=.
+	return Gamma12A::Prevent_Scatter_Default();
 }
 
 int Protect_Duration(TechnoClass const * techno, int duration, bool shield)

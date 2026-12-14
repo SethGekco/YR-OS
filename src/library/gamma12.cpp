@@ -12,6 +12,11 @@ bool In_Series()
 	return Gamma_Series() >= 12;
 }
 
+bool Single_Team()
+{
+	return In_Series();
+}
+
 void Read_General(CCINIClass * ini)
 {
 	Read_Harvest_General(ini);

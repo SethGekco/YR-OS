@@ -7,6 +7,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma12a.h"
 #include "library/gamma2.h"
 #include "library/gamma5.h"
 #include "library/library.h"
@@ -115,7 +116,11 @@ bool Put_Down(FootClass * foot, TechnoClass const * from, bool airborne)
 	if (airborne) {
 		return foot->SpawnParachuted(here);
 	}
-	return foot->Unlimbo(here, DirType::North);
+	// Gamma 12A (Antares): placed as gamemd places a crew (ScenarioInit).
+	bool const held = Gamma12A::Hold_Init();
+	bool const placed = foot->Unlimbo(here, DirType::North);
+	Gamma12A::Release_Init(held);
+	return placed;
 }
 
 // A survivor's orders, as UnitClass::ReceiveDamage gives its crew and
@@ -205,7 +210,10 @@ bool Passengers_Escape(TechnoClass * vehicle, ObjectClass * attacker, bool selec
 						static_cast<short>(centre.Y + Unsorted::CellSpreadTable[i].Y)};
 					CoordStruct where{at.X * 256 + 128, at.Y * 256 + 128, 0};
 					where.Z = MapClass::Instance.GetZPos(where);
+					// Gamma 12A (Antares): as gamemd places a crew.
+					bool const held = Gamma12A::Hold_Init();
 					placed = passenger->Unlimbo(where, DirType::North);
+					Gamma12A::Release_Init(held);
 				}
 			}
 		}

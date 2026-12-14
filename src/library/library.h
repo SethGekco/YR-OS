@@ -67,6 +67,7 @@ enum class Id : int {
 	Gamma10, // Ares 0.E to 1.0p1 (A10)
 	Gamma11, // Ares 2.0 to 2.0p1 (A11)
 	Gamma12, // Ares 3.0 to 3.0p1 (A12)
+	Gamma12A, // Ares 3.0p1 as Antares rebuilds it (A12 with its changelog's fixes)
 	Count
 };
 
@@ -94,7 +95,7 @@ int Alpha_Series();
 int Beta_Series();
 
 // The Ares series chosen (1 for Gamma1, 2 for Gamma2, 3 for Gamma3, 4 for
-// Gamma4, 5 for Gamma5, 6 for Gamma6, 7 for Gamma7, 8 for Gamma8, 9 for Gamma9, 10 for Gamma10, 11 for Gamma11, 12 for Gamma12), 0 for
+// Gamma4, 5 for Gamma5, 6 for Gamma6, 7 for Gamma7, 8 for Gamma8, 9 for Gamma9, 10 for Gamma10, 11 for Gamma11, 12 for Gamma12 and Gamma12A), 0 for
 // none. A
 // series has every change of the series before it that it kept. Ares
 // carries no RockPatch or NPatch change: a Gamma series sets neither of

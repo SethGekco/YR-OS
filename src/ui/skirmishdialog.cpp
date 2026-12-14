@@ -1,6 +1,7 @@
 // The skirmish set-up dialog (wave 22u, upper range, and wave 23a, dialog
 // pass; skirmishdialog.h).
 
+#include "library/gamma12.h"
 #include "ui/skirmishdialog.h"
 #include "library/alpha5.h"
 #include "library/alpha7.h"
@@ -750,8 +751,9 @@ void Start_Or_Back(void * dialog, int id, int * answer)
 		}
 		bool lone = false;
 		if constexpr (Library::Points) {
-			// LIBRARY Gamma1 lone skirmish (0.1): no computer player needed.
-			lone = Library::Gamma1::Lone_Skirmish() && computers == 0;
+			// LIBRARY Gamma1 lone skirmish (0.1): no computer player needed;
+			// Gamma12 (Ares 3.0): nor any opponent (one team for all).
+			lone = Library::Gamma1::Lone_Skirmish() && (computers == 0 || Library::Gamma12::Single_Team());
 		}
 		if (computers + 1 <= 1 && !lone) {
 			Refuse(dialog, "TXT_NEED_AT_LEAST_TWO_PLAYERS", 0x43F, players); // 0x83FC68

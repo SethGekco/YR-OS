@@ -292,6 +292,14 @@ bool Taking_Vehicle(FootClass * foot)
 	return true;
 }
 
+void After_Taking(TechnoClass * vehicle)
+{
+	if (!In_Series() || vehicle == nullptr || !vehicle->IsAlive || vehicle->Owner == nullptr) {
+		return;
+	}
+	vehicle->QueueMission(vehicle->Owner->IsControlledByHuman() ? Mission::Guard : Mission::Hunt, false);
+}
+
 void Forget_Taker(TechnoClass const * techno)
 {
 	if (!Takers.empty() && techno != nullptr) {

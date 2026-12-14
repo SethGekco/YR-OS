@@ -523,6 +523,18 @@ TechnoTypeClass * Script_Type(TechnoTypeClass const * type);
 int Eva_Voice();
 bool Taking_Vehicle(FootClass * foot);
 void Forget_Taker(TechnoClass const * techno);
+// After hijacking (3.0's hijackers page; gamma12actions.cpp): After_Taking
+// (the end of Gamma 2's Hijacked and Reclaim) puts a human's vehicle on
+// Guard and a computer's on Hunt (gamemd leaves both on Guard). Modelled:
+// as new in 3.0 (the page's marker is 0.2's).
+void After_Taking(TechnoClass * vehicle);
+// Lone player and single-team skirmish (3.0; ui-features/
+// loneplayerskirmish): Single_Team, in the skirmish dialog's start, lets
+// every computer player stand on the player's team (Gamma 1's lone
+// skirmish then also covers "no AI opponent"); the match ends, as
+// HouseClass::AcceptDefeat has it, once a computer teammate is defeated
+// (all left allied).
+bool Single_Team();
 void Reset_Actions();
 void Reset_Technos();
 

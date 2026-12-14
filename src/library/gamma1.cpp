@@ -9,6 +9,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha8.h"
 #include "library/gamma11.h"
+#include "library/gamma12a.h"
 #include "library/gamma4.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -55,10 +56,16 @@ bool Builds_Veteran(HouseClass const * player, TechnoTypeClass const * type)
 			|| (country != nullptr && Listed(country->VeteranUnits, type));
 	case AbstractType::AircraftType:
 		return country != nullptr && Listed(country->VeteranAircraft, type);
-	case AbstractType::BuildingType:
+	case AbstractType::BuildingType: {
+		// Gamma 12A (Antares): the factory of what it undeploys into.
+		int const undeploy = Gamma12A::Undeploy_Veteran(player, type);
+		if (undeploy != -1) {
+			return undeploy == 1 || Gamma4::Veteran_Building(country, type);
+		}
 		// Gamma 4 (0.4): the country's VeteranBuildings= too.
 		return (player->WarFactoryInfiltrated && type->Trainable && !type->Naval && type->UndeploysInto != nullptr)
 			|| Gamma4::Veteran_Building(country, type);
+	}
 	default:
 		return false;
 	}

@@ -11,6 +11,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma12a.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -75,7 +76,9 @@ TechnoTypeClass * Payload_Type(std::string const & name)
 
 void Read_Payload_Keys(TechnoTypeClass const * type, INIClass * ini)
 {
-	if (!In_Series() || type == nullptr || ini == nullptr || type->WhatAmI() == AbstractType::InfantryType) {
+	// Gamma 12A (Antares): infantry transports too.
+	if (!In_Series() || type == nullptr || ini == nullptr
+		|| (type->WhatAmI() == AbstractType::InfantryType && !Gamma12A::Payload_Infantry())) {
 		return;
 	}
 	char const * const section = type->ID;
@@ -119,7 +122,8 @@ std::vector<TechnoTypeClass *> Payload_Plan(TechnoClass const * techno)
 		} else if (building->Type->InfantryAbsorb) {
 			room = type->Passengers - techno->Passengers.NumPassengers;
 		}
-	} else if (kind == AbstractType::Unit || kind == AbstractType::Aircraft) {
+	} else if (kind == AbstractType::Unit || kind == AbstractType::Aircraft
+			   || (kind == AbstractType::Infantry && Gamma12A::Payload_Infantry())) {
 		room = type->Passengers - techno->Passengers.NumPassengers;
 	}
 	PayloadKeys const & keys = found->second;
@@ -183,6 +187,8 @@ void Fill_Payload(TechnoClass * techno)
 		// first one as its gunner.
 		techno->Passengers.AddPassenger(foot);
 		foot->Transporter = techno;
+		// Gamma 12A (Antares): it may fire from an OpenTopped= carrier.
+		Gamma12A::Payload_Boarded(techno, foot);
 		if (techno->WhatAmI() == AbstractType::Aircraft) {
 			static_cast<AircraftClass *>(techno)->HasPassengers = true;
 		} else if (techno->GetTechnoType()->Gunner && techno->Passengers.NumPassengers == 1) {

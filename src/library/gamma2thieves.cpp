@@ -283,6 +283,8 @@ void Hijacked(InfantryClass * thief, TechnoClass * vehicle)
 	}
 	// A mind-controlled thief: the link goes over to the vehicle.
 	Pass_Link(thief, vehicle, false);
+	// Gamma 12 (Ares 3.0): a human's guards, a computer's hunts.
+	Gamma12::After_Taking(vehicle);
 }
 
 bool Thief_Consumed(TechnoClass const * vehicle)
@@ -516,7 +518,9 @@ bool Reclaim(InfantryClass * driver, TechnoClass * vehicle)
 		vehicle->Reactivate();
 		driver->UnInit();
 	}
-	// Gamma 12 (Ares 3.0): trigger events 70 and 69.
+	// Gamma 12 (Ares 3.0): a human's guards, a computer's hunts; trigger
+	// events 70 and 69.
+	Gamma12::After_Taking(vehicle);
 	Gamma12::Raise_Vehicle_Taken(vehicle, house);
 	return true;
 }

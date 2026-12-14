@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
+#include "library/gamma12a.h"
 #include "library/gamma7.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -280,8 +281,10 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 			return RadioCommand::AnswerNegative;
 		}
 		// Ships only into naval buildings and the rest only into land ones,
-		// unless the visitor is amphibious (MovementZone 5).
-		if (from->GetTechnoType()->MovementZone != 5) { // slot 33; +0x5B4
+		// unless the visitor is amphibious (MovementZone 5). LIBRARY
+		// Gamma12A (Antares): the amphibious crushers and destroyers too.
+		if (from->GetTechnoType()->MovementZone != 5 // slot 33; +0x5B4
+			&& !(Library::Points && Library::Gamma12A::Amphibious_Enters(from->GetTechnoType()->MovementZone))) {
 			bool const naval = GetTechnoType()->Naval; // +0xCCE
 			if (naval != from->GetTechnoType()->Naval) {
 				return RadioCommand::AnswerNegative;

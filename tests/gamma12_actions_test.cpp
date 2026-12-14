@@ -2,7 +2,8 @@
 // to 149, team scripts 66 to 70 and [TechnoType] Convert.Script=, as the
 // library reads and answers them (the EVA voice Gamma 4 then answers, the
 // group set, the holds the scripts set and end, the script types of the
-// member's kind). The driver's taking (Gamma 2's Remove_Driver), the
+// member's kind), and the fourteenth's mission after hijacking and
+// single-team skirmish. The driver's taking (Gamma 2's Remove_Driver), the
 // vehicles sent for (FootClass::Mission_Capture) and the conversion are
 // checked by the code review.
 
@@ -140,8 +141,17 @@ void TestActions()
 	node.Action = 71;
 	Check("71 not ours", !Library::Gamma12::Script_Step(&team, node));
 
+	// After hijacking: a computer's vehicle hunts; a single team allowed.
+	Check("one team for all", Library::Gamma12::Single_Team());
+	a.IsAlive = true;
+	a.QueuedMission = Mission::None;
+	Library::Gamma12::After_Taking(&a);
+	Check("a computer's hunts", a.QueuedMission == Mission::Hunt);
+	a.QueuedMission = Mission::None;
+
 	Library::Clear();
 	CheckIs("cleared", Library::Gamma12::Eva_Voice(), -3);
+	Check("cleared: no single team", !Library::Gamma12::Single_Team());
 	team.FirstUnit = nullptr;
 	team.Owner = nullptr;
 	a.NextTeamMember = nullptr;

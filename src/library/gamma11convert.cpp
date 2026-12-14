@@ -13,6 +13,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma12a.h"
 #include "library/gamma9.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -219,6 +220,9 @@ bool Convert(TechnoClass * techno, TechnoTypeClass * to)
 	techno->Cloakable = to->Cloakable;
 	techno->PrimaryFacing.SetROT(to->ROT);
 	techno->SecondaryFacing.SetROT(Gamma9::Turret_ROT(to, to->ROT));
+	// Gamma 12A (Antares): a temporal victim let go, the barrel at the new
+	// type's FireAngle=.
+	Gamma12A::Converted(techno, to);
 	return true;
 }
 

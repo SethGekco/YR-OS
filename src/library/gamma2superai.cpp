@@ -13,6 +13,7 @@
 #include "library/gamma1.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
+#include "library/gamma12a.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
 #include "map/mapclass.h"
@@ -408,7 +409,8 @@ bool Auto_Fire(HouseClass * house, SuperClass * super)
 bool No_Manual_Fire(SuperWeaponTypeClass const * type)
 {
 	AIKeys const * const keys = Keys_Of(type);
-	return keys != nullptr && keys->AutoFire && !keys->ManualFire;
+	// Gamma 12A (Antares): without SW.AutoFire= too.
+	return keys != nullptr && (keys->AutoFire || !Gamma12A::Auto_Fire_Needed()) && !keys->ManualFire;
 }
 
 bool Hidden_Cameo(AbstractType kind, int index)
@@ -417,7 +419,8 @@ bool Hidden_Cameo(AbstractType kind, int index)
 		return false;
 	}
 	AIKeys const * const keys = Keys_Of(SuperWeaponTypeClass::Array.Items[index]);
-	return keys != nullptr && keys->AutoFire && !keys->ShowCameo;
+	// Gamma 12A (Antares): without SW.AutoFire= too.
+	return keys != nullptr && (keys->AutoFire || !Gamma12A::Auto_Fire_Needed()) && !keys->ShowCameo;
 }
 
 bool Cannot_Fire_At(SuperWeaponTypeClass const * type, HouseClass const * firer, CellStruct const & cell)
