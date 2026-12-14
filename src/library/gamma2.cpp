@@ -5,6 +5,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma2campaign.h"
 #include "library/gamma2cursor.h"
 #include "library/gamma2dropdown.h"
 #include "library/gamma2menu.h"
@@ -204,6 +205,7 @@ void Reset()
 	Reset_Menu();
 	Reset_Ui_Colors();
 	Reset_Drop_Down();
+	Reset_Campaign_Buttons();
 }
 
 } // namespace Gamma2

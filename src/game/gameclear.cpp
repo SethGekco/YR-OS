@@ -1,5 +1,7 @@
 #include "game/gameclear.h"
 #include "graphics/shpstruct.h"
+#include "library/gamma2campaign.h"
+#include "library/library.h"
 
 #include "abstract/abstractclass.h"
 #include "abstracttype/abstracttypeclass.h"
@@ -200,6 +202,11 @@ void Read_Campaign_File(char const * name)
 	}
 	ini->ReadCCFile(&file, false, false); // 0x4741F0, its answer dropped
 	CampaignClass::CreateFromINIList(ini); // 0x46CE10
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (0.2): the battles' DebugOnly=, HoverSound= and
+		// Summary= kept for the campaign menu.
+		Library::Gamma2::Read_Campaign_Keys(ini);
+	}
 	delete ini; // slot 0
 	// ~CCFileClass (0x431B80 with ~Buffer 0x43AE50 in line) on the way out.
 }

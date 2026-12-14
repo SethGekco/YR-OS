@@ -1,3 +1,4 @@
+#include "library/gamma2campaign.h"
 #include "ui/ownerdraw.h"
 #include "library/alpha5.h"
 #include "library/library.h"
@@ -1096,6 +1097,10 @@ char const * OwnerDraw::GetTooltipStringLabel(void * dialog, void * control)
 		// LIBRARY Alpha5 ShowTechLevelSlider (1.08): the tech level
 		// slider's.
 		if (char const * const own = Library::Alpha5::Tooltip_Label(dialogId, controlId)) {
+			return own;
+		}
+		// Gamma2 CampaignX.Tooltip= (0.2): the campaign buttons'.
+		if (char const * const own = Library::Gamma2::Campaign_Tooltip(dialogId, controlId)) {
 			return own;
 		}
 	}

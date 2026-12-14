@@ -8,6 +8,7 @@
 #include "library/alpha5.h"
 #include "library/alpha7.h"
 #include "library/gamma1.h"
+#include "library/gamma2campaign.h"
 #include "library/library.h"
 #include "platform/keyboard.h"
 #include "platform/window.h"
@@ -73,6 +74,11 @@ void * UI::GetResource(char const * name, char const * type)
 			}
 			// Gamma1 random maps (0.1): the 'Place Urban Areas' box.
 			if (void const * const later = Library::Gamma1::Dialog_Template(dialog, own != nullptr ? own : locked)) {
+				own = later;
+			}
+			// Gamma2 campaign buttons and list (0.2): the campaign menu's
+			// buttons placed, added or gone, the list's summary.
+			if (void const * const later = Library::Gamma2::Campaign_Template(dialog, own != nullptr ? own : locked)) {
 				own = later;
 			}
 			if (own != nullptr) {

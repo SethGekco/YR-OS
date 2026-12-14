@@ -10,6 +10,7 @@
 #include "game/mainloop.h"
 #include "graphics/shpstruct.h"
 #include "library/alpha3.h"
+#include "library/gamma2campaign.h"
 #include "library/library.h"
 #include "platform/dialogcontrol.h"
 #include "platform/window.h"
@@ -171,6 +172,12 @@ bool OwnerDraw::IsAnimatedControl(void * dialog, void * control)
 		return true;
 	}
 	if (dialogID == 0x94) {
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 (0.2): the fourth campaign button too.
+			if (Library::Gamma2::Campaign_Button_Slot(id) >= 0) {
+				return true;
+			}
+		}
 		return id == 0x6EA || id == 0x6EC || id == 0x6EB;
 	}
 	if (dialogID == 0x103 || dialogID == 0xBC7) {
@@ -211,6 +218,12 @@ ConvertClass * OwnerDraw::GetAnimationDrawer(void * dialog, void * control)
 		drawer = GetShell2Convert(); // 0x72E2A0
 	}
 	if (dialogID == 0x94) {
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 CampaignX.Palette= (0.2).
+			if (ConvertClass * const own = Library::Gamma2::Campaign_Button_Drawer(dialogID, id)) {
+				return own;
+			}
+		}
 		if (id == 0x6EA) {
 			return GetFSAConvert(); // 0x72DAC0
 		}
@@ -242,6 +255,12 @@ SHPStruct * OwnerDraw::GetAnimationShape(void * dialog, void * control, bool * a
 		return static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(WarningAnimShapeName, *allocated)); // 0x4A38D0; 0x833674
 	}
 	if (dialogID == 0x94) {
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 CampaignX.Image= (0.2).
+			if (SHPStruct * const own = Library::Gamma2::Campaign_Button_Shape(dialogID, id)) {
+				return own;
+			}
+		}
 		if (id == 0x6EA) {
 			return FSAShape; // 0xB0FB48
 		}
@@ -315,6 +334,12 @@ int OwnerDraw::ResetControlDrawModeAndTimerProc(void * control, std::intptr_t)
 			|| (dialogID == 0x94 && (id == 0x6EA || id == 0x6EC || id == 0x6EB))
 			|| ((dialogID == 0x103 || dialogID == 0xBC7) && id == 0x72B)
 			|| (dialogID == 0xC4 && id == 0x7A9);
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 (0.2): the fourth campaign button too.
+			if (dialogID == 0x94 && Library::Gamma2::Campaign_Button_Slot(id) >= 0) {
+				animated = true;
+			}
+		}
 		if (animated) {
 			element->StaticDrawMode = 4;
 			if (element->StaticShape == nullptr) { // +0x78

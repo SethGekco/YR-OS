@@ -27,6 +27,7 @@
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/modemlobby.h"
 #include "ipx/nullmodemclass.h"
+#include "library/gamma2campaign.h"
 #include "library/gamma2menu.h"
 #include "lobby/lobbymain.h"
 #include "map/mapclass.h"
@@ -433,7 +434,12 @@ char const * const DifficultyLabels[3] = {"TXT_EASY", "TXT_NORMAL", "TXT_HARD"};
 // Whether `id` is one of the three campaign buttons.
 bool Is_Campaign_Button(int id)
 {
-	return id == AlliedButton || id == SovietButton || id == BootCampButton;
+	bool own = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (0.2): the fourth campaign button too.
+		own = Library::Gamma2::Campaign_Button_Slot(id) >= 0;
+	}
+	return own || id == AlliedButton || id == SovietButton || id == BootCampButton;
 }
 
 // The control of `dialog` under the mouse message's point: the low and
@@ -483,7 +489,14 @@ void Campaign_Menu_Start(void * dialog)
 	Game::CampaignMenuAlliedSound = VocClass::FindIndex("AlliedCampaignSelect");     // 0x8263F0
 	Game::CampaignMenuBootCampSound = VocClass::FindIndex("BootCampSelect");         // 0x8263E0
 	void * const list = Platform::Get_Dialog_Item(dialog, CampaignList);
-	if (Game::CampaignMenuShowsList) {
+	bool listed = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 CampaignList= (0.2): the battles put into the
+		// list (not the debug ones without ShowDebugCampaigns=).
+		listed = Library::Gamma2::Campaign_List_Start(dialog);
+	}
+	if (listed) {
+	} else if (Game::CampaignMenuShowsList) {
 		if (list != nullptr) {
 			// The count read each round; each campaign's Description (+0x2A0).
 			for (int i = 0; i < CampaignClass::Array.Count; ++i) { // 0xA83D08
@@ -525,6 +538,11 @@ void Campaign_Menu_Start(void * dialog)
 	if (void * const soviet = Platform::Get_Dialog_Item(dialog, SovietButton)) {
 		Platform::Post_Message(soviet, 0x4D7, 0, reinterpret_cast<std::intptr_t>(dialog));
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (0.2): the buttons' sublines, the added buttons
+		// started, the list's summary.
+		Library::Gamma2::Campaign_Menu_Started(dialog);
+	}
 }
 
 // The hover follows the mouse (WM_NCHITTEST).
@@ -552,6 +570,19 @@ void Campaign_Menu_Hit_Test(void * dialog, std::intptr_t lParam)
 		Game::CampaignMenuHover = 0;
 	}
 	int const hover = Game::CampaignMenuHover;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (0.2): each button's battle's HoverSound=, the
+		// fourth button too.
+		int sound = -1;
+		if (Library::Gamma2::Campaign_Button_Sound(id, &sound)) {
+			if (hover != id) {
+				Game::CampaignMenuSoundIndex = sound;
+				Platform::Send_Dialog_Item_Message(dialog, id, ButtonLit, 0, 0);
+				Game::CampaignMenuHover = id;
+			}
+			return;
+		}
+	}
 	if (id == AlliedButton) {
 		if (hover == id) {
 			return;
@@ -599,6 +630,12 @@ void Campaign_Menu_Release(void * dialog, std::intptr_t lParam)
 					campaign = Game::CampaignMenuCampaigns[1]; // 0x825C6C
 				} else if (id == BootCampButton) {
 					campaign = Game::CampaignMenuCampaigns[2]; // 0x825C70
+				}
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma2 CampaignX= (0.2): the button's battle.
+					if (char const * const own = Library::Gamma2::Campaign_Button_Battle(id)) {
+						campaign = own;
+					}
 				}
 				if (campaign != nullptr) {
 					choice->Selection = CampaignClass::FindIndex(campaign); // 0x46CC90
@@ -652,6 +689,15 @@ std::intptr_t Game::Campaign_Menu_Proc(void * dialog, unsigned message, std::uin
 		break;
 	case 0x111: { // WM_COMMAND
 		unsigned const id = wParam & 0xFFFF;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 CampaignList= (0.2): a battle chosen in the
+			// list: its summary shown, its HoverSound= played.
+			int const sound = Library::Gamma2::Campaign_List_Command(dialog, wParam);
+			if (sound != -2) {
+				CampaignMenuSoundIndex = sound;
+				CampaignMenuSoundTime = 0;
+			}
+		}
 		if (id == CampaignOk) {
 			if ((wParam >> 16) != 0) { // BN_CLICKED only
 				break;
@@ -660,6 +706,11 @@ std::intptr_t Game::Campaign_Menu_Proc(void * dialog, unsigned message, std::uin
 			if (choice != nullptr) {
 				if (void * const list = Platform::Get_Dialog_Item(dialog, CampaignList)) {
 					choice->Selection = static_cast<int>(Platform::Send_Message(list, 0x188, 0, 0)); // LB_GETCURSEL
+					if constexpr (Library::Points) {
+						// LIBRARY Gamma2 ShowDebugCampaigns= (0.2): the
+						// row's campaign.
+						choice->Selection = Library::Gamma2::Campaign_List_Index(choice->Selection);
+					}
 					choice->Done = true;
 				}
 			}

@@ -8,6 +8,7 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "library/alpha3.h"
+#include "library/gamma2campaign.h"
 #include "library/library.h"
 #include "platform/dialogcontrol.h"
 #include "platform/windowops.h"
@@ -217,6 +218,11 @@ bool OwnerDraw::GetFixedControlRect(void * dialog, void * control, RectangleStru
 		// LIBRARY Alpha3 (1.06): the campaign menu's buttons moved, its
 		// third button placed.
 		if (Library::Alpha3::Campaign_Control_Rect(dialogID, id, width, rect)) {
+			return true;
+		}
+		// Gamma2 campaign buttons and list (0.2): the buttons, their
+		// labels and the summary placed.
+		if (Library::Gamma2::Campaign_Control_Rect(dialogID, id, width, rect)) {
 			return true;
 		}
 	}
