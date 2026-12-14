@@ -4,6 +4,8 @@
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/gamma5.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "radar/radarclass.h"
 #include "radar/radareventclass.h"
@@ -110,8 +112,17 @@ void TechnoClass::RadarTrackingUpdate(bool recompute)
 		// A foot inside a tunnel raises no event.
 		bool const inTube = (AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0
 			&& static_cast<FootClass const *>(this)->TubeIndex >= 0; // +0x14 bit 2; +0x684
-		if (!inTube) {
-			RadarEventClass::Create(5, CellStruct{CellNumber(Location.X), CellNumber(Location.Y)});
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma5 SensorArray.Warn= and the EVA warnings (Ares
+			// 0.5): none for a quiet type; a new event speaks.
+			if (!inTube && Library::Gamma5::Sensor_Warns(this)
+				&& RadarEventClass::Create(5, CellStruct{CellNumber(Location.X), CellNumber(Location.Y)})) {
+				Library::Gamma5::Sensor_Eva(detection);
+			}
+		} else {
+			if (!inTube) {
+				RadarEventClass::Create(5, CellStruct{CellNumber(Location.X), CellNumber(Location.Y)});
+			}
 		}
 	}
 

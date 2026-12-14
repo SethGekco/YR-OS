@@ -2,6 +2,7 @@
 #include "graphics/shpstruct.h"
 #include "library/gamma2campaign.h"
 #include "library/gamma4.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 
 #include "abstract/abstractclass.h"
@@ -181,6 +182,8 @@ void Game::Clear_All_Objects()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma4 (Ares 0.4): the kept radars go with the scenario.
 		Library::Gamma4::Scenario_Cleared();
+		// LIBRARY Gamma5 (Ares 0.5): the sensor arrays' records.
+		Library::Gamma5::Sensors_Cleared();
 	}
 
 	--Unsorted::ScenarioInit;

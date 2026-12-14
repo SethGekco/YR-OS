@@ -1,6 +1,7 @@
 #include "parasite/parasiteclass.h"
 
 #include "library/gamma1.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
@@ -861,6 +862,12 @@ void ParasiteClass::PointerExpired(AbstractClass * object, bool removed)
 			GrappleAnimGotInvalid = true; // +0x54
 		}
 		return;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma5 (Ares 0.5): a victim that cloaks keeps its parasite.
+		if (Library::Gamma5::Parasite_Stays(Victim, removed)) {
+			return;
+		}
 	}
 	if (!Game::ScenarioStarted) { // 0xA8ED5C
 		Victim = nullptr;

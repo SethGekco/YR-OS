@@ -13,6 +13,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -979,6 +980,21 @@ void TellFeetSensed(CellClass * under)
 // gamemd 0x455820 BuildingClass::SensorArrayActivate(CellStruct)
 void BuildingClass::SensorArrayActivate(CellStruct cell)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma5 sensor arrays (Ares 0.5): on once, the owner and
+		// the range kept for switching off.
+		if (Library::Gamma5::In_Series()) {
+			unsigned house = 0;
+			int range = 0;
+			if (Library::Gamma5::Sensor_Start(this, &house, &range)) {
+				AroundBuilding(this, cell, range, [house](CellClass * under) {
+					under->Sensors_AddOfHouse(house);
+					TellFeetSensed(under);
+				});
+			}
+			return;
+		}
+	}
 	if (!IsPowerOnline()) { // slot 212
 		return;
 	}
@@ -993,6 +1009,21 @@ void BuildingClass::SensorArrayActivate(CellStruct cell)
 // gamemd 0x4556D0 BuildingClass::SensorArrayDeactivate(CellStruct)
 void BuildingClass::SensorArrayDeactivate(CellStruct cell)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma5 sensor arrays (Ares 0.5): off with the owner and
+		// range it went on with.
+		if (Library::Gamma5::In_Series()) {
+			unsigned house = 0;
+			int range = 0;
+			if (Library::Gamma5::Sensor_Stop(this, &house, &range)) {
+				AroundBuilding(this, cell, range, [house](CellClass * under) {
+					under->Sensors_RemOfHouse(house);
+					TellFeetSensed(under);
+				});
+			}
+			return;
+		}
+	}
 	// Quirk: the radius is the type's CloakRadiusInCells, read as a signed
 	// byte, where Activate used SensorsSight.
 	int const range = static_cast<signed char>(Type->CloakRadiusInCells); // type +0x1707

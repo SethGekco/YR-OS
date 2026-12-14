@@ -6,13 +6,17 @@
 
 #include <vector>
 
+class BuildingClass;
 class BuildingTypeClass;
 class BulletClass;
 class CCINIClass;
 class FootClass;
 class InfantryClass;
 class InfantryTypeClass;
+class INIClass;
 class RulesClass;
+class TechnoClass;
+class TechnoTypeClass;
 class WarheadTypeClass;
 
 namespace Library {
@@ -68,6 +72,80 @@ int Ivan_Damage(int live);
 int Ivan_Delay();
 int Ivan_Flicker(int live);
 void Reset_Defaults();
+
+// The series' [TechnoType] keys (Read_Techno_Type, each INI) and its
+// [General]/[AudioVisual] keys (Read_General, at the end of each INI's
+// RulesClass::Read_General). A key not given keeps what an earlier INI
+// read; the rules INI starts them afresh.
+void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini);
+void Read_General(CCINIClass * ini);
+
+// Cloak (new/cloak; gamma5cloak.cpp). [TechnoType] CloakSound=,
+// DecloakSound= (sound names; [AudioVisual] CloakSound, DecloakSound),
+// Cloakable.Stages= ([General] CloakingStages), Cloakable.Allowed= (yes),
+// [InfantryType] Cloakable.Deployed= (no), [BuildingType]
+// Cloakable.Powered= (no); [AudioVisual] DecloakSound= (CloakSound),
+// [General] CloakHeight= (HoverHeight). In the series:
+// - Self_Cloak: cloaking itself (its type's or own flag's cloak,
+//   FootClass's CloakStop= test now kept, BalloonHover= types aside, or the
+//   CLOAK ability) unless switched off (PoweredUnit=, PoweredBy=, a killed
+//   driver), an undeployed Cloakable.Deployed= soldier or an unpowered
+//   Cloakable.Powered= building. Otherwise only an allied generator's cell
+//   cloaks it, and only at a height of CloakHeight or less (any height for
+//   a self-cloak); Cloakable.Allowed=no never cloaks.
+// - Ready_Verdict (top of TechnoClass::IsReadyToCloak; -1 gamemd's, 0 not
+//   ready), Height_Allows (its last test, gamemd's height 0 or less),
+//   Uncloak_Verdict (top of TechnoClass::ShouldNotBeCloaked; -1 gamemd's,
+//   1 uncloak, 0 stay).
+// - Cloak_Sound: Cloak's (cloaking) and Uncloak's sound; Cloak_Stages and
+//   Stage_Share: Uncloak's first stage and VisualCharacter's share.
+// - Cloak_Disappearing (around the Disappear of Cloak and of UpdateCloak's
+//   cloaked step) and Parasite_Stays (ParasiteClass::PointerExpired): a
+//   parasite stays in a victim that cloaks.
+// - Cloak_Allowed: also the cloak crate's (no flag; money for the finder).
+// Modelled: CloakHeight read as "the height or less" (YR's 0 the ground);
+// a generator-cloaked unit above it uncloaks; CloakStop= for the self-cloak
+// only.
+void Read_Cloak_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Cloak_General(CCINIClass * ini);
+bool Cloak_Allowed(TechnoClass const * techno);
+bool Self_Cloak(TechnoClass const * techno);
+int Cloak_Height();
+int Ready_Verdict(TechnoClass const * techno);
+bool Height_Allows(TechnoClass const * techno);
+int Uncloak_Verdict(TechnoClass const * techno);
+int Cloak_Sound(TechnoClass const * techno, bool cloaking, int sound);
+int Cloak_Stages(TechnoClass const * techno, int stages);
+int Stage_Share(TechnoClass const * techno, int stage, int share);
+void Cloak_Disappearing(TechnoClass const * techno);
+bool Parasite_Stays(FootClass const * victim, bool removed);
+void Reset_Cloak();
+
+// Sensor arrays (new/cloak/sensorarray; gamma5sensors.cpp). In the series
+// BuildingClass::SensorArrayActivate and Deactivate go through Sensor_Start
+// and Sensor_Stop: an array is on once, for its owner, over its
+// SensorsSight= (gamemd switched off over CloakRadiusInCells: the cells
+// stayed sensed), and off with the owner and range it went on with.
+// Update_Sensor (BuildingClass::Update, after the temporal update) turns it
+// off when it loses power, is warped out or dies, and over to a new owner;
+// on again when that ends. Sensor_Radius: the radial indicator's ring.
+// Sensor_Warns ([TechnoType] SensorArray.Warn=, yes) and Sensor_Eva: the
+// sensed enemy's radar event (TechnoClass::RadarTrackingUpdate) and with a
+// new one EVA_CloakedUnitDetected or EVA_SubterraneanUnitDetected (more
+// than 20 leptons under the ground). Modelled: the EVA lines for any
+// sensor (gamemd's event is raised for any); a loaded game's arrays taken
+// as on when wanted, not saved.
+void Read_Sensor_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Sensor_Start(BuildingClass const * building, unsigned * house, int * range);
+bool Sensor_Stop(BuildingClass const * building, unsigned * house, int * range);
+void Update_Sensor(BuildingClass * building);
+int Sensor_Radius(BuildingTypeClass const * type);
+bool Sensor_Warns(TechnoClass const * techno);
+void Sensor_Eva(int detection);
+bool Sensor_Active(BuildingClass const * building);
+void Forget_Sensor(TechnoClass const * techno);
+void Sensors_Cleared();
+void Reset_Sensors();
 
 // Forgets the series' state.
 void Reset();

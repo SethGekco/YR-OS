@@ -3,6 +3,7 @@
 #include "anim/animclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "library/gamma2.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
@@ -150,6 +151,13 @@ int BuildingClass::GetRadialIndicatorRange()
 	}
 	if (type->GapGenerator) { // +0xCD1
 		return GapSuperCharged ? type->SuperGapRadiusInCells : type->GapRadiusInCells; // +0x268; +0xCD3, +0xCD2 (signed bytes)
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma5 (Ares 0.5): a sensor array's ring, its SensorsSight.
+		int const sensors = Library::Gamma5::Sensor_Radius(type);
+		if (sensors != -1) {
+			return sensors;
+		}
 	}
 	if (type->SensorArray || type->CloakGenerator) { // +0x16C8, +0x16C7
 		return static_cast<signed char>(type->CloakRadiusInCells); // +0x1707

@@ -6,6 +6,8 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma5.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -76,8 +78,12 @@ int TechnoClass::VisualCharacter(short specificOwner, HouseClass * whoIsAsking) 
 	if (stage <= 0) {
 		return 0;
 	}
-	int const share = FPU::Ftol(FPU::Chop_Multiply(
+	int share = FPU::Ftol(FPU::Chop_Multiply(
 		FPU::Chop_Divide(static_cast<double>(stage), static_cast<double>(RulesClass::Instance->CloakingStages)), 256.0)); // +0x628; 0x7E1710
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma5 Cloakable.Stages= (Ares 0.5): the type's stages.
+		share = Library::Gamma5::Stage_Share(this, stage, share);
+	}
 	if (share < 0x40) {
 		return 1;
 	}

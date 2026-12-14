@@ -19,6 +19,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
 #include "library/gamma1.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
@@ -287,6 +288,10 @@ void BuildingClass::Update()
 	TurretIsRotating = Type->Turret ? (PrimaryFacing.IsRotating() ? 1 : 0) : 0; // +0xCA1; +0x4A0; +0x388, 0x4C9480
 	if (TemporalTargetingMe != nullptr) { // +0x278
 		TemporalTargetingMe->Update(); // slot 23
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma5 sensor arrays (Ares 0.5): power, owner, warping.
+		Library::Gamma5::Update_Sensor(this);
 	}
 
 	if (IsBeingWarpedOut() || IsWarpingIn()) { // slots 117, 118

@@ -18,6 +18,8 @@
 #include "house/unittrackerclass.h"
 #include "housetype/housetypeclass.h"
 #include "layer/logicclass.h"
+#include "library/gamma5.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/powerups.h"
@@ -247,6 +249,12 @@ bool CellClass::CollectCrate(FootClass * foot)
 		case Powerup::Cloak:
 			if (foot->Cloakable) { // +0x3D2
 				powerup = Powerup::Money;
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma5 Cloakable.Allowed=no (Ares 0.5): money.
+				if (!Library::Gamma5::Cloak_Allowed(foot)) {
+					powerup = Powerup::Money;
+				}
 			}
 			break;
 		case Powerup::Armor:
@@ -479,6 +487,12 @@ bool CellClass::CollectCrate(FootClass * foot)
 			TechnoClass * const techno = TechnoClass::Array.Items[i];
 			if (techno != nullptr && techno->IsOnMap && Has_Flag(techno, AbstractFlag::Techno)) { // +0x74
 				if (Distance_From(Floor_Centre(*this), techno) < rules.CrateRadius) { // +0x172C
+					if constexpr (Library::Points) {
+						// LIBRARY Gamma5 Cloakable.Allowed=no (Ares 0.5): no bonus.
+						if (!Library::Gamma5::Cloak_Allowed(techno)) {
+							continue;
+						}
+					}
 					techno->Cloakable = true;
 				}
 			}

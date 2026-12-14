@@ -1,6 +1,7 @@
 #include "techno/technoclass.h"
 
 #include "library/gamma4.h"
+#include "library/gamma5.h"
 #include "runtime/fixes.h"
 #include "platform/time.h"
 
@@ -2779,6 +2780,8 @@ TechnoClass::~TechnoClass()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma4 AttachEffect (Ares 0.4): the unit's effects go.
 		Library::Gamma4::Forget_Effects(this);
+		// LIBRARY Gamma5 (Ares 0.5): a sensor array's record goes.
+		Library::Gamma5::Forget_Sensor(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();
@@ -3330,6 +3333,13 @@ CellStruct CellOfCoords(CoordStruct const & coords)
 // gamemd 0x6FBDC0 TechnoClass::IsReadyToCloak() const
 bool TechnoClass::IsReadyToCloak() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma5 cloak (Ares 0.5): Cloakable.Allowed=, no cloak of
+		// its own when switched off, driverless, undeployed or unpowered.
+		if (Library::Gamma5::Ready_Verdict(this) == 0) {
+			return false;
+		}
+	}
 	if (!IsCloakable()) { // slot 162
 		bool byRank = false;
 		if (Veterancy.IsVeteran() || Veterancy.IsElite()) { // +0x150
@@ -3377,6 +3387,13 @@ bool TechnoClass::IsReadyToCloak() const
 		&& static_cast<FootClass const *>(this)->IsAttackedByLocomotor) { // +0x6AD
 		return false;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma5 [General] CloakHeight= (Ares 0.5): a self-cloak at
+		// any height, a generator's up to CloakHeight.
+		if (Library::Gamma5::In_Series()) {
+			return Library::Gamma5::Height_Allows(this);
+		}
+	}
 	return GetHeight() <= 0; // slot 114
 }
 
@@ -3388,6 +3405,10 @@ void TechnoClass::Uncloak(bool silent)
 	}
 	CloakState = 3;
 	CloakProgress.Value = RulesClass::Instance->CloakingStages - 1; // +0x224; rules +0x628
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma5 Cloakable.Stages= (Ares 0.5): the type's stages.
+		CloakProgress.Value = Library::Gamma5::Cloak_Stages(this, RulesClass::Instance->CloakingStages) - 1;
+	}
 	int const rate = GetTechnoType()->CloakingSpeed; // slot 33; +0x310
 	CloakProgress.Rate = rate;                               // +0x238
 	CloakProgress.Timer.StartTime = Unsorted::CurrentFrame;  // +0x22C
@@ -3397,7 +3418,13 @@ void TechnoClass::Uncloak(bool silent)
 	CloakProgress.Step = -1;                                 // +0x23C
 	if (!silent) {
 		CoordStruct const where = Location; // +0x9C
-		VocClass::PlayAt(RulesClass::Instance->CloakSound, where, nullptr); // rules +0x6A0
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma5 DecloakSound= (Ares 0.5): the type's or the
+			// global decloak sound.
+			VocClass::PlayAt(Library::Gamma5::Cloak_Sound(this, false, RulesClass::Instance->CloakSound), where, nullptr);
+		} else {
+			VocClass::PlayAt(RulesClass::Instance->CloakSound, where, nullptr); // rules +0x6A0
+		}
 	}
 }
 
@@ -3407,7 +3434,14 @@ void TechnoClass::Cloak(bool silent)
 	if (CloakState != 0 && CloakState != 3) { // +0x220
 		return;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma5 (Ares 0.5): a parasite stays in the victim.
+		Library::Gamma5::Cloak_Disappearing(this);
+	}
 	Disappear(false); // slot 55
+	if constexpr (Library::Points) {
+		Library::Gamma5::Cloak_Disappearing(nullptr);
+	}
 	CloakState = 1;
 	CloakProgress.Value = 0; // +0x224
 	int const rate = GetTechnoType()->CloakingSpeed; // slot 33; +0x310
@@ -3418,7 +3452,12 @@ void TechnoClass::Cloak(bool silent)
 	CloakProgress.Step = 1;                                  // +0x23C
 	if (!silent) {
 		CoordStruct const where = Location; // +0x9C
-		VocClass::PlayAt(RulesClass::Instance->CloakSound, where, nullptr); // rules +0x6A0
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma5 CloakSound= (Ares 0.5): the type's sound.
+			VocClass::PlayAt(Library::Gamma5::Cloak_Sound(this, true, RulesClass::Instance->CloakSound), where, nullptr);
+		} else {
+			VocClass::PlayAt(RulesClass::Instance->CloakSound, where, nullptr); // rules +0x6A0
+		}
 	}
 	if (Owner != HouseClass::CurrentPlayer && IsSelected) { // +0x21C, 0xA83D4C; +0x83
 		Deselect(); // slot 84

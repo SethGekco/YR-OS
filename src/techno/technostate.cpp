@@ -7,6 +7,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/gamma4.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -262,6 +263,14 @@ CellStruct * TechnoClass::NearbyLocation(CellStruct * result, AbstractClass * ne
 // gamemd 0x6FBC90 TechnoClass::ShouldNotBeCloaked() const
 bool TechnoClass::ShouldNotBeCloaked() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma5 cloak (Ares 0.5): as Ready_Verdict, and above
+		// CloakHeight a generator's cloak ends.
+		int const verdict = Library::Gamma5::Uncloak_Verdict(this);
+		if (verdict != -1) {
+			return verdict == 1;
+		}
+	}
 	if ((IsCloakable() || Cloakable) // slot 162; +0x3D2
 		&& !IsUnderEMP() && !IsParalyzed() && !IsBeingWarpedOut() && !IsWarpingIn()) { // slots 223, 224, 117, 118
 		return false;

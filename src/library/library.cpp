@@ -613,6 +613,9 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Gamma3::Read_Techno_Type(type, ini);
 			Gamma4::Read_Techno_Type(type, ini);
 		}
+		if (Chosen[index] == Id::Gamma5) {
+			Gamma5::Read_Techno_Type(type, ini);
+		}
 	}
 }
 
@@ -720,6 +723,9 @@ void Read_General(CCINIClass * ini)
 		}
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_General(ini);
+		}
+		if (Chosen[index] == Id::Gamma5) {
+			Gamma5::Read_General(ini);
 		}
 	}
 }

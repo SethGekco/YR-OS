@@ -4,6 +4,8 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "library/gamma5.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -113,7 +115,14 @@ void TechnoClass::UpdateCloak(bool force)
 					aimers.AddItem(techno); // inlined
 				}
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma5 (Ares 0.5): a parasite stays in the victim.
+				Library::Gamma5::Cloak_Disappearing(this);
+			}
 			Disappear(false); // slot 55
+			if constexpr (Library::Points) {
+				Library::Gamma5::Cloak_Disappearing(nullptr);
+			}
 			for (int i = aimers.Count - 1; i >= 0; --i) {
 				aimers.Items[i]->SetTarget(this); // slot 242
 			}
