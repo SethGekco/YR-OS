@@ -1,5 +1,7 @@
 #include "types/tiberiumclass.h"
 
+#include "library/gamma5.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "map/mapclass.h"
 
@@ -894,6 +896,10 @@ bool TiberiumClass::Read_All(INIClass * ini)
 			tiberium = new TiberiumClass(name); // 0x128 bytes; 0x7216C0
 		}
 		tiberium->LoadFromINI(ini); // slot 25
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma5 (Ares 0.5): the kind's heal and damage keys.
+			Library::Gamma5::Read_Tiberium(tiberium, ini);
+		}
 	}
 	return true;
 }

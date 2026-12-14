@@ -9,6 +9,8 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma5.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
 #include "rules/rulesclass.h"
@@ -177,6 +179,11 @@ void FootClass::UpdatePosition(int how)
 			if (kind > 0 && (kind <= 2 || kind == static_cast<int>(AbstractType::Infantry)) && Health > 0) { // +0x6C
 				ReceiveDamage(&Health, 0, RulesClass::Instance->C4Warhead, fence, true, true, nullptr); // slot 91; 0x8871E0 +0xFA8
 			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma5 TiberiumDamageEnabled= (Ares 0.5): ore hurts a
+			// foot that is not proof as it enters the cell.
+			Library::Gamma5::Tiberium_Damage(this);
 		}
 		// On a bridge over a cell that is no bridge head: it falls.
 		if (OnBridge) {

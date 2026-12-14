@@ -17,6 +17,8 @@ class INIClass;
 class RulesClass;
 class TechnoClass;
 class TechnoTypeClass;
+class TiberiumClass;
+class UnitClass;
 class WarheadTypeClass;
 
 namespace Library {
@@ -146,6 +148,74 @@ bool Sensor_Active(BuildingClass const * building);
 void Forget_Sensor(TechnoClass const * techno);
 void Sensors_Cleared();
 void Reset_Sensors();
+
+// Tiberium (new/tiberium; gamma5tiberium.cpp). Keys: [TechnoType]
+// TiberiumSpill= (no), TiberiumRemains= (TiberiumHeal= when [General]
+// TiberiumHealEnabled=yes, else no), TiberiumProof= (a soldier's is
+// gamemd's own key, no; others yes), TiberiumTransmogrify= ([General]'s);
+// [BuildingType] Refinery.UseStorage= (no); [General] TiberiumHealEnabled=
+// (no), TiberiumHeal= (minutes, 1.13333), TiberiumDamageEnabled= (no);
+// [CombatDamage] TiberiumExplosiveWarhead= (none); [Tiberium] Heal.Delay=,
+// Heal.Step=, Heal.IStep=, Heal.UStep=, Damage=, Warhead= (Read_Tiberium,
+// in TiberiumClass::Read_All after each kind's own read); [General]
+// URepairStep= (Heal.UStep='s default; YR no longer reads it: RepairStep
+// when not given). In the series:
+// - Store_Tiberium (UnitClass's unload at the refinery): at a
+//   Refinery.UseStorage= building the load goes into the house's storage
+//   (that refinery first, then its other buildings with Storage=, the rest
+//   lost) instead of the bank; the purifiers' bonus still goes to the
+//   bank. Silos_Needed: EVA_SilosNeeded where gamemd only starts its
+//   speech timer (less than 30 free of more than 50). Tiberium_Pips:
+//   PipScale=Tiberium pips on a storage building (a refinery or
+//   ResourceDestination= one only with Refinery.UseStorage=; no weeder).
+// - Building_Spills: gamemd's spill of a destroyed building's load only
+//   with TiberiumSpill=yes. Tiberium_Death (TechnoClass::ReceiveDamage's
+//   death): a vehicle or soldier with TiberiumSpill=yes spills up to nine
+//   bails of the first kind by how full it is (at most its Storage); with
+//   TiberiumRemains five tries at a bail on a random neighbouring cell.
+// - Tiberium_Explodes (UnitClass::Explode, where gamemd's dead code is):
+//   with [CombatDamage] TiberiumExplosive=yes, the warhead and no
+//   harvester truce, the bails times their Power as damage over the
+//   warhead's own spread (Explosive_Damage).
+// - Tiberium_Heal (TechnoClass::Update): a damaged foot with TiberiumHeal=
+//   or TIBERIUM_HEAL on ore at HoverHeight or less heals its step
+//   (Heal.IStep= soldiers, .UStep= vehicles, .Step= the rest) each delay.
+// - Tiberium_Damage (FootClass::UpdatePosition on entering a cell, after
+//   the laser fence): with TiberiumDamageEnabled=yes a foot neither
+//   TiberiumProof= nor TIBERIUM_PROOF at HoverHeight or less takes the
+//   ore's Damage= with its Warhead=; with [Basic]
+//   TiberiumDeathToVisceroid=yes a death turns into a [General]
+//   SmallVisceroid of Neutral's by TiberiumTransmogrify=.
+// - Merge_Visceroids (UnitClass::UpdateVisceroid, once still): two
+//   SmallVisceroid= units in one cell become a [General] LargeVisceroid of
+//   the first's owner.
+// Modelled: storage order and the lost excess, the score counted for all
+// of it; nine bails by truncation; remains of the first kind; the heal
+// clock per foot from its arrival on ore, not saved; the visceroid placed
+// where the dead stood.
+void Read_Tiberium_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Tiberium_General(CCINIClass * ini);
+void Read_Tiberium(TiberiumClass const * ore, INIClass * ini);
+bool Tiberium_Heal_Enabled();
+bool Uses_Storage(BuildingTypeClass const * type);
+bool Store_Tiberium(BuildingClass * refinery, float amount, int slot);
+void Silos_Needed();
+bool Tiberium_Pips(TechnoClass const * techno);
+bool Building_Spills(BuildingClass const * building);
+void Tiberium_Death(TechnoClass * techno);
+int Explosive_Damage(TechnoClass const * techno);
+void Tiberium_Explodes(UnitClass * unit);
+int Heal_Frames(TiberiumClass const * ore);
+int Heal_Step(TiberiumClass const * ore, TechnoClass const * techno);
+int Ore_Damage(TiberiumClass const * ore);
+WarheadTypeClass * Ore_Warhead(TiberiumClass const * ore);
+void Tiberium_Heal(TechnoClass * techno);
+bool Tiberium_Proof(TechnoClass const * techno);
+void Tiberium_Damage(FootClass * foot);
+bool Merge_Visceroids(UnitClass * unit);
+void Forget_Tiberium(TechnoClass const * techno);
+void Tiberium_Cleared();
+void Reset_Tiberium();
 
 // Forgets the series' state.
 void Reset();

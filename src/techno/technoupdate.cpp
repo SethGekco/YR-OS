@@ -3,6 +3,7 @@
 
 #include "library/gamma2.h"
 #include "library/gamma4.h"
+#include "library/gamma5.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "audio/audiocontroller.h"
@@ -96,6 +97,8 @@ void TechnoClass::Update()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma4 AttachEffect (Ares 0.4): the effects' frame.
 		Library::Gamma4::Update_Effects(this);
+		// LIBRARY Gamma5 TiberiumHealEnabled= (Ares 0.5): healing on ore.
+		Library::Gamma5::Tiberium_Heal(this);
 	}
 
 	// The queued voice: played once nothing plays on its controller; a

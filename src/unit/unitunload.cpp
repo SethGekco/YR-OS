@@ -8,6 +8,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/gamma3.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -374,7 +375,16 @@ int UnloadHarvester(UnitClass & unit)
 					// not the building's.
 					unit.Owner->GiveWeed(FPU::Ftol(removed), slot); // 0x4F9700
 				} else {
-					house->GiveTiberium(removed, slot); // 0x4F9610
+					if constexpr (Library::Points) {
+						// LIBRARY Gamma5 Refinery.UseStorage= (Ares 0.5): into
+						// the house's storage; the purifiers' bonus below
+						// still goes to the bank.
+						if (!Library::Gamma5::Store_Tiberium(refinery, removed, slot)) {
+							house->GiveTiberium(removed, slot);
+						}
+					} else {
+						house->GiveTiberium(removed, slot); // 0x4F9610
+					}
 					if (bonus > 0.0f) {
 						house->GiveTiberium(bonus, slot);
 					}

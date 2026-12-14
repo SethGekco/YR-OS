@@ -182,8 +182,10 @@ void Game::Clear_All_Objects()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma4 (Ares 0.4): the kept radars go with the scenario.
 		Library::Gamma4::Scenario_Cleared();
-		// LIBRARY Gamma5 (Ares 0.5): the sensor arrays' records.
+		// LIBRARY Gamma5 (Ares 0.5): the sensor arrays' records and the heal
+		// clocks.
 		Library::Gamma5::Sensors_Cleared();
+		Library::Gamma5::Tiberium_Cleared();
 	}
 
 	--Unsorted::ScenarioInit;

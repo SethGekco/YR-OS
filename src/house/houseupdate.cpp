@@ -19,6 +19,7 @@
 #include "library/alpha4.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -285,6 +286,10 @@ void HouseClass::Update()
 		if (SpeakMaxedDelayTimer.GetTimeLeft() == 0
 			&& TotalStorage - FPU::Ftol(static_cast<double>(OwnedTiberium.GetTotalAmount())) < 30 // +0x310, +0x2FC; 0x6C9650
 			&& TotalStorage > 50) {
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma5 (Ares 0.5): EVA_SilosNeeded.
+				Library::Gamma5::Silos_Needed();
+			}
 			SpeakMaxedDelayTimer.Start(SpeechDelay());
 		}
 		// Low power: drain above output. The executable also asks output /

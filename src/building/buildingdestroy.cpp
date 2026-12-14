@@ -13,6 +13,7 @@
 #include "library/gamma1.h"
 #include "library/gamma3.h"
 #include "library/gamma4.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -520,7 +521,10 @@ void BuildingClass::Destory(unsigned unused, TechnoClass * killer, bool noSurviv
 	// The stored ore spills, one unit at a time (the owner's storage loses
 	// it too), onto cells 256..768 leptons away. fcomp against 1.0f
 	// (0x7E2AC8) with the C0 flag: an amount that is not a number stops.
-	while (Tiberium.GetTotalAmount() >= 1.0f) { // +0x33C; 0x6C9650
+	// LIBRARY Gamma5 TiberiumSpill= (Ares 0.5): only with it; without, the
+	// load leaves the owner with the building.
+	while (Tiberium.GetTotalAmount() >= 1.0f // +0x33C; 0x6C9650
+		&& (!Library::Points || Library::Gamma5::Building_Spills(this))) {
 		int const slot = Tiberium.FirstUsedSlot(); // 0x6C9820
 		Tiberium.RemoveAmount(1.0f, slot); // 0x6C96B0
 		Owner->OwnedTiberium.RemoveAmount(1.0f, slot); // +0x2FC

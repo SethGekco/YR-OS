@@ -2780,8 +2780,10 @@ TechnoClass::~TechnoClass()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma4 AttachEffect (Ares 0.4): the unit's effects go.
 		Library::Gamma4::Forget_Effects(this);
-		// LIBRARY Gamma5 (Ares 0.5): a sensor array's record goes.
+		// LIBRARY Gamma5 (Ares 0.5): a sensor array's record and the heal
+		// clock go.
 		Library::Gamma5::Forget_Sensor(this);
+		Library::Gamma5::Forget_Tiberium(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();

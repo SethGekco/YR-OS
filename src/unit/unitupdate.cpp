@@ -1,5 +1,7 @@
 #include "unit/unitclass.h"
 
+#include "library/gamma5.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -280,6 +282,13 @@ void UnitClass::UpdateVisceroid()
 	if (LocomotorIsMoving(Locomotor)) {
 		return;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma5 visceroids (Ares 0.5): two small ones in one cell
+		// become a large one.
+		if (Library::Gamma5::Merge_Visceroids(this)) {
+			return;
+		}
+	}
 	if (Type->SmallVisceroid) { // +0xE18
 		// The eight neighbours in order 0 .. 7; only the first object of
 		// each cell is looked at.
@@ -331,6 +340,11 @@ void UnitClass::Explode()
 			anim = Type->Explosion.Items[Type->Explosion.Count - 1];
 		}
 		GameNew<AnimClass>(anim, Location, 0, 1, 0x600u, 0, false); // 0x1C8 bytes, 0x421EA0; +0x9C
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma5 [CombatDamage] TiberiumExplosive= (Ares 0.5): the
+			// note below brought to life with the bails' Power.
+			Library::Gamma5::Tiberium_Explodes(this);
+		}
 		// Dead code kept as a note: for stored tiberium (GetTotalAmount
 		// above 0.0) with [General] TiberiumExplosive (+0x17E5) and the
 		// scenario word bit 0x800 clear, the cargo's value is summed

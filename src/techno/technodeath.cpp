@@ -16,6 +16,7 @@
 #include "library/alpha8.h"
 #include "library/gamma1.h"
 #include "library/gamma4.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -421,6 +422,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 					}
 				}
 				FireDeathWeapon(0); // 0x70D690
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma5 TiberiumSpill=, TiberiumRemains= (Ares 0.5).
+				Library::Gamma5::Tiberium_Death(this);
 			}
 		}
 		if (AttachedBomb != nullptr) { // +0x38

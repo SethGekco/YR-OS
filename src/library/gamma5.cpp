@@ -63,11 +63,13 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 {
 	Read_Cloak_Keys(type, ini);
 	Read_Sensor_Keys(type, ini);
+	Read_Tiberium_Keys(type, ini);
 }
 
 void Read_General(CCINIClass * ini)
 {
 	Read_Cloak_General(ini);
+	Read_Tiberium_General(ini);
 }
 
 void Reset()
@@ -75,6 +77,7 @@ void Reset()
 	Reset_Defaults();
 	Reset_Cloak();
 	Reset_Sensors();
+	Reset_Tiberium();
 }
 
 } // namespace Gamma5

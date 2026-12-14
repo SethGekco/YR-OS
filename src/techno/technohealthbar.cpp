@@ -1,5 +1,7 @@
 #include "techno/technoclass.h"
 
+#include "library/gamma5.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -232,7 +234,15 @@ void TechnoClass::DrawPipScalePips(Point2D const * location, Point2D const * ori
 		x += 11;
 	}
 	if (isBuilding && GetTechnoType()->PipScale == 2) { // slot 33; +0x3D4 (Tiberium)
-		return;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma5 PipScale=Tiberium (Ares 0.5): a storage
+			// building's load, drawn below as a vehicle's.
+			if (!Library::Gamma5::Tiberium_Pips(this)) {
+				return;
+			}
+		} else {
+			return;
+		}
 	}
 
 	// The spawns: docked ones frame 1, the others frame 0.
