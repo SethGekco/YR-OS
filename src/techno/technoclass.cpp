@@ -3,6 +3,8 @@
 #include "library/gamma4.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "platform/time.h"
 
@@ -1154,6 +1156,12 @@ bool TechnoClass::CanPassiveAcquireTargets() const
 	if (!GetTechnoType()->CanPassiveAquire) {
 		return false;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 CanPassiveAquire.Guard=, .Cloak= (Ares 0.A).
+		if (Library::Gamma7::Holds_Fire(this)) {
+			return false;
+		}
+	}
 	if (WhatAmI() == AbstractType::Building
 	    && static_cast<BuildingClass const *>(this)->Type->CanBeOccupied
 	    && GetOccupantCount() == 0) { // slot 258
@@ -1575,7 +1583,10 @@ bool TechnoClass::ShouldSelfHealOneStep() const
 	}
 	// One step every RepairRate minutes (900 frames each; the double at
 	// 0x7E27F8). The count decides a remainder, so the product chops.
-	int const interval = FPU::Ftol(FPU::Chop_Multiply(RulesClass::Instance->RepairRate, 900.0));
+	// LIBRARY Gamma7 SelfHealing.Rate= (Ares 0.B).
+	int const interval = FPU::Ftol(FPU::Chop_Multiply(Library::Points
+		? Library::Gamma7::Self_Heal_Rate(this, RulesClass::Instance->RepairRate)
+		: RulesClass::Instance->RepairRate, 900.0));
 	if (interval == 0) {
 		// The original divides by it: a divide fault. No step here.
 		return false;
@@ -1780,7 +1791,12 @@ void TechnoClass::Reload()
 	if (FramesLeft(ReloadTimer) != 0) {
 		return;
 	}
-	++Ammo;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 ReloadAmount=, EmptyReloadAmount= (Ares 0.B).
+		Ammo = Library::Gamma7::Reloaded(this, Ammo + 1);
+	} else {
+		++Ammo;
+	}
 	Mark(MarkType::Change); // slot 73
 	StartReloading();
 }

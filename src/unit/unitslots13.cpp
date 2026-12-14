@@ -654,6 +654,10 @@ bool UnitClass::TryCrushCell(CellStruct const & cell, bool warn)
 			}
 			CoordStruct const where = Location; // +0x9C
 			VocClass::PlayAt(object->GetType()->CrushSound, where, nullptr); // slot 34, +0x1F0; 0x7509E0
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma7 CrushDamage= (Ares 0.A): noted, dealt below.
+				Library::Gamma7::Note_Crush(object);
+			}
 			object->Destroy();                 // slot 92
 			object->RegisterDestruction(this); // slot 56
 			object->Mark(MarkType::Up);        // slot 73
@@ -668,6 +672,10 @@ bool UnitClass::TryCrushCell(CellStruct const & cell, bool warn)
 		if (crushedVehicle && RockingForwardsPerFrame == 0.0f) { // +0x334; 0x7E1748
 			RockingForwardsPerFrame = -0.05f; // 0xBD4CCCCD
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 CrushDamage= (Ares 0.A): the crushed hurt this.
+		Library::Gamma7::Crush_Hurt(this);
 	}
 	// `ret 8`: the register that carries the answer is left as the last
 	// call left it; false here.

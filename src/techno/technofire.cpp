@@ -3,6 +3,7 @@
 #include "library/alpha8.h"
 #include "library/gamma1.h"
 #include "library/gamma3.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 
 #include "bullettype/bullettypeclass.h"
@@ -285,7 +286,8 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 		|| (weapon->IsSonic && Wave != nullptr)) {
 		return REARM;
 	}
-	if (Ammo == 0) { // +0x2FC
+	// LIBRARY Gamma7 [Weapon] Ammo= (Ares 0.B): the rounds the weapon needs.
+	if (Library::Points ? Library::Gamma7::Out_Of_Ammo(this, weapon) : Ammo == 0) { // +0x2FC
 		return AMMO;
 	}
 	if (weapon->DecloakToFire && CloakState != 0 // +0x133; +0x220

@@ -12,6 +12,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma2.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -178,8 +179,11 @@ void Wake(TechnoClass * techno)
 			}
 		}
 		Gamma2::Emp_Changed(building); // Gamma 2: its power
+		Gamma7::Emp_Sparkle_End(building); // Gamma 7: its sparkles
 		return;
 	}
+	// Gamma 7 (Ares 0.A): EMP.Sparkles= finish their round.
+	Gamma7::Emp_Sparkle_End(techno);
 	if ((techno->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
 		return;
 	}
@@ -197,7 +201,7 @@ void Wake(TechnoClass * techno)
 
 // What EMPulseClass::Pulse does to what it reaches; an aircraft in the
 // air crashes, and a spawner's aircraft go.
-void Paralyse(TechnoClass * techno, TechnoClass * firer)
+void Paralyse(TechnoClass * techno, TechnoClass * firer, WarheadTypeClass const * warhead)
 {
 	if (techno->SpawnManager != nullptr) {
 		techno->SpawnManager->KillNodes();
@@ -211,6 +215,8 @@ void Paralyse(TechnoClass * techno, TechnoClass * firer)
 			}
 		}
 		Gamma2::Emp_Changed(building); // Gamma 2: its power
+		// Gamma 7 (Ares 0.A): structures sparkle too.
+		Gamma7::Emp_Sparkle(building, warhead);
 		return;
 	}
 	// Gamma 2 (0.2): EMP.Threshold= decides instead.
@@ -229,7 +235,10 @@ void Paralyse(TechnoClass * techno, TechnoClass * firer)
 	if (foot->Locomotor->Is_Moving()) {
 		foot->Locomotor->Stop_Moving();
 	}
-	if (RulesClass::Instance->EMPulseSparkles != nullptr) {
+	if (Gamma7::In_Series()) {
+		// Gamma 7 (Ares 0.A): EMP.Sparkles=, looping while it lasts.
+		Gamma7::Emp_Sparkle(foot, warhead);
+	} else if (RulesClass::Instance->EMPulseSparkles != nullptr) {
 		int const delay = ScenarioClass::Instance->Random.RandomRanged(0, 25);
 		CoordStruct coords;
 		foot->GetCoords(&coords);
@@ -425,7 +434,7 @@ void Apply_EMP(WarheadTypeClass const * warhead, CoordStruct const & coords, Tec
 			continue;
 		}
 		if (before <= 0 && after > 0) {
-			Paralyse(techno, firer);
+			Paralyse(techno, firer, warhead);
 		} else if (before > 0 && after == 0) {
 			Wake(techno);
 		}

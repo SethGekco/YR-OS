@@ -4,6 +4,8 @@
 
 #include "bullettype/bullettypeclass.h"
 #include "house/houseclass.h"
+#include "library/gamma7.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -40,7 +42,8 @@ AbstractClass * UnitClass::ApproachTarget(bool unknown)
 		}
 		// An OmniCrusher drives over a crushable object, except a human's
 		// vehicle that is to lose its target (the low byte of +0x50C).
-		if (!Type->OmniCrusher || Target == nullptr // +0xD29
+		// LIBRARY Gamma7 OmniCrusher.Aggressive= (Ares 0.A).
+		if (!(Library::Points ? Library::Gamma7::Omni_Aggressive(this) : Type->OmniCrusher) || Target == nullptr // +0xD29
 			|| (Owner->IsHumanPlayer && static_cast<unsigned char>(ShouldLoseTargetNow) != 0) // +0x1EC; +0x50C
 			|| (Target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Object)) == 0
 			|| !static_cast<ObjectClass *>(Target)->IsCrushable(this)) {

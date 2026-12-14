@@ -325,12 +325,17 @@ bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhe
 		return false;
 	}
 	TechnoTypeClass const * const type = vehicle->GetTechnoType();
-	if (Flag(Protected, Upper(type->ID)) || type->Organic || type->Natural || Gamma1::Verse(warhead, type->Armor) == 0.0) {
+	// Gamma 7 (Ares 0.A): ProtectedDriver.MinHealth= (0, never, for a
+	// protected driver; 1 for another).
+	bool const shielded = Flag(Protected, Upper(type->ID));
+	double const minHealth = Gamma7::Driver_Min_Health(type, shielded);
+	if ((shielded && minHealth <= 0.0) || type->Organic || type->Natural || Gamma1::Verse(warhead, type->Armor) == 0.0) {
 		return false;
 	}
 	// Gamma 6 (Ares 0.6): above KillDriver.KillBelowPercent= only the
-	// damage.
-	if (Gamma6::Driver_Spared(vehicle, warhead)) {
+	// damage; Gamma 7: above ProtectedDriver.MinHealth= too (the lower of
+	// the two holds).
+	if (Gamma6::Driver_Spared(vehicle, warhead) || (minHealth < 1.0 && vehicle->GetHealthPercentage() > minHealth)) {
 		return false;
 	}
 	// Gamma 7 (Ares 0.9): KillDriver.Owner= picks the house.

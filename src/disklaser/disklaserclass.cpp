@@ -1,5 +1,7 @@
 #include "disklaser/disklaserclass.h"
 
+#include "library/gamma7.h"
+#include "library/library.h"
 #include "saveload/classids.h"
 #include "trigger/destroyedobjects.h"
 #include "runtime/fpu.h"
@@ -299,6 +301,10 @@ void DiskLaserClass::Update()
 		new LaserDrawClass(source, aim, 0, 1, *inner, *outer, spread, Weapon->LaserDuration, false, true, 1.0f,
 			0.0f); // 0x5C bytes; 0x54FE60; +0x14E sign-extended
 		MapClass::DamageArea(aim, Damage, Owner, Weapon->Warhead, true, nullptr); // +0x3C; +0xAC; 0x489280
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 DiskLaserAnimEnabled=, the weapon's Bright= (Ares 0.A).
+			Library::Gamma7::Disk_Laser_Struck(Weapon, Damage, aim);
+		}
 		int const reports = Weapon->Report.Count; // +0xCC
 		if (reports > 0) {
 			unsigned const pick = static_cast<unsigned>(static_cast<unsigned short>(Owner->unknown_short_3C8))

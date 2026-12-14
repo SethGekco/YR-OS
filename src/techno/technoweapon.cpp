@@ -8,6 +8,7 @@
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
@@ -743,10 +744,18 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			}
 		}
 
-		DecreaseAmmo();          // slot 228
 		if constexpr (Library::Points) {
-			// LIBRARY Gamma1 (Ares 0.1): infantry and buildings reload.
-			Library::Gamma1::Fired(this);
+			// LIBRARY Gamma7 [Weapon] Ammo= (Ares 0.B): the weapon's rounds.
+			Library::Gamma7::Use_Ammo(this, weapon);
+		} else {
+			DecreaseAmmo();          // slot 228
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma1 (Ares 0.1): infantry and buildings reload;
+			// Gamma 7: not after a weapon that uses no rounds.
+			if (!Library::Gamma7::No_Ammo_Used(weapon)) {
+				Library::Gamma1::Fired(this);
+			}
 		}
 		Mark(MarkType::Change);  // slot 73
 		if (FirerMayBeRevealed(this) && IsObject(target)) {

@@ -455,6 +455,9 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 			Gamma6::Read_Weapon_Keys(weapon, ini);
 			Gamma6::Read_Damage_Keys(weapon, ini);
 		}
+		if (Chosen[index] == Id::Gamma7) {
+			Gamma7::Read_Weapon_Type(weapon, ini);
+		}
 	}
 }
 

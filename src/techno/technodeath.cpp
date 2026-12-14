@@ -18,6 +18,7 @@
 #include "library/gamma4.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -42,6 +43,13 @@
 // gamemd 0x70D690 TechnoClass::FireDeathWeapon(int)
 int TechnoClass::FireDeathWeapon(int additionalDamage)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 DeathWeapon.Suppress=, .SuppressVehicles=,
+		// .SuppressInfantry= (Ares 0.A): nothing fires.
+		if (Library::Gamma7::Death_Weapon_Suppressed(this)) {
+			return 0;
+		}
+	}
 	WeaponTypeClass * weapon;
 	int damage;
 	if (GetTechnoType()->DeathWeapon != nullptr) { // +0xD18
@@ -422,7 +430,15 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 						passenger->UnInit();                   // slot 62
 					}
 				}
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma7 DeathWeapon.Suppress= (Ares 0.A): the
+					// killing blow's warhead.
+					Library::Gamma7::Set_Killing_Warhead(warhead);
+				}
 				FireDeathWeapon(0); // 0x70D690
+				if constexpr (Library::Points) {
+					Library::Gamma7::Set_Killing_Warhead(nullptr);
+				}
 			}
 			if constexpr (Library::Points) {
 				// LIBRARY Gamma5 TiberiumSpill=, TiberiumRemains= (Ares 0.5).

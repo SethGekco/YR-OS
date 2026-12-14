@@ -1,6 +1,7 @@
 #include "unit/unitclass.h"
 
 #include "library/gamma5.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
@@ -386,8 +387,15 @@ BulletClass * UnitClass::Fire(AbstractClass * target, int weaponIndex)
 	if (bullet == nullptr) {
 		return nullptr;
 	}
-	if (Type->Ammo > 0 && Ammo < Type->Ammo && !Type->ManualReload) { // +0x684, +0x2FC, +0xD24
-		StartReloading(); // 0x6FB080
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 [Weapon] Ammo=0 (Ares 0.B): the reload timer left.
+		if (Type->Ammo > 0 && Ammo < Type->Ammo && !Type->ManualReload && !Library::Gamma7::No_Ammo_Used(weapon)) {
+			StartReloading();
+		}
+	} else {
+		if (Type->Ammo > 0 && Ammo < Type->Ammo && !Type->ManualReload) { // +0x684, +0x2FC, +0xD24
+			StartReloading(); // 0x6FB080
+		}
 	}
 	if (!syncFrameDue && Type->FiringFrames > 0) { // +0xE5D, signed
 		CurrentFiringFrame = Type->FiringFrames * 2 - 1;

@@ -14,6 +14,7 @@
 #include "library/gamma4.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -2214,7 +2215,13 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 	// An explosion above the ground reaches aircraft: everything the
 	// tracker lists within CellSpread cells of the cell.
 	CoordStruct const cellCentre{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
-	if (Instance.GetZPos(cellCentre) < coords.Z) {
+	// LIBRARY Gamma7 DamageAirThreshold=, DamageAirConsiderBridges= (Ares 0.B).
+	if (Library::Points
+		? Library::Gamma7::Damages_Air(warhead, coords.Z - Instance.GetZPos(cellCentre),
+			(centre->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0
+				&& coords.Z > Instance.GetZPos(coords) + ComputedBridgeHeight / 2,
+			ComputedBridgeHeight)
+		: Instance.GetZPos(cellCentre) < coords.Z) {
 		AircraftTrackerClass::Instance.FillCurrentVector(centre, FPU::Ftol(warhead->CellSpread)); // 0x887888
 		for (TechnoClass * flyer = AircraftTrackerClass::Instance.Get(); flyer != nullptr;
 			flyer = AircraftTrackerClass::Instance.Get()) {

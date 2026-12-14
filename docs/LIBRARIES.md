@@ -979,32 +979,32 @@ series there (`Library::Gamma_Series() >= 7`). Sources
 | `SolidHeight` read from `[BuildingType]` (0.A; was `[BuildingArt]`) | rename | planned |
 | Firestorm: `[CombatDamage] FirestormWarhead`, `[General] DamageToFirestormDamageCoefficient`, `[AudioVisual] FirestormActiveAnim`, `FirestormIdleAnim` (building palette), `FirestormGroundAnim`, `FirestormAirAnim`; `IgnoresFirestorm`; no crew from wall kills (0.A; extends 0.1) | tags | planned |
 | Firestorm map actions 92 and 93 (0.A) | vanilla change | planned |
-| `[TechnoType]`/`[Warhead] EMP.Sparkles` (0.A; extends 0.1) | tags | planned |
-| `[AircraftType] Missile.Weapon`, `Missile.EliteWeapon` (0.A; extends 0.3) | tags | planned |
+| `[TechnoType]`/`[Warhead] EMP.Sparkles` (0.A; extends 0.1) | tags | built 12-14 (gamma7emp.cpp Emp_Sparkle in Gamma 1's Paralyse, structures too, Emp_Sparkle_End in Wake; modelled: 255 rounds at the most) |
+| `[AircraftType] Missile.Weapon`, `Missile.EliteWeapon` (0.A; extends 0.3) | tags | built 12-14 (gamma7missile.cpp Missile_Weapon_Explode in RocketLocomotionClass::Explode; modelled: the missile the bullet's target and owner) |
 | Trivial structure damage: `[General] Degrade.Enabled`, `Degrade.Percentage`, `Degrade.AmountNormal`, `Degrade.AmountConsumer`; `[BuildingType] Degrade.Percentage`, `Degrade.Amount`; `[Country]`/`[House] Degrades` (0.A) | tags | planned |
-| `[TechnoType] Assaulter.Level` (0.A) | tags | planned |
-| `[TechnoType] CanPassiveAquire.Guard`, `CanPassiveAquire.Cloak` (0.A) | tags | planned |
-| `[TechnoType] CrushDamage`, `.Rookie`, `.Veteran`, `.Elite`, `.Warhead` (0.A) | tags | planned |
-| `[TechnoType] OmniCrusher.Aggressive` (0.A) | tags | planned |
+| `[TechnoType] Assaulter.Level` (0.A) | tags | built 12-14 (gamma7assault.cpp May_Assault in BuildingClass::CanBeOccupiedBy) |
+| `[TechnoType] CanPassiveAquire.Guard`, `CanPassiveAquire.Cloak` (0.A) | tags | built 12-14 (gamma7passive.cpp Holds_Fire in TechnoClass::CanPassiveAcquireTargets) |
+| `[TechnoType] CrushDamage`, `.Rookie`, `.Veteran`, `.Elite`, `.Warhead` (0.A) | tags | built 12-14 (gamma7crush.cpp Note_Crush, Crush_Hurt in UnitClass::TryCrushCell; modelled: the crushed object's rank and house, no attacker) |
+| `[TechnoType] OmniCrusher.Aggressive` (0.A) | tags | built 12-14 (gamma7crush.cpp Omni_Aggressive in UnitClass::ApproachTarget) |
 | `[TechnoType] Passengers.Allowed`, `Passengers.Disallowed` (0.A) | tags | built 12-14 (gamma7tags.cpp Passenger_Allowed in UnitClass's and AircraftClass's loading and QueryCanEnter answers; modelled: names compared as written) |
 | `[TechnoType] InitialPayload.Types`, `InitialPayload.Nums` (0.A) | tags | planned |
 | `[TechnoType] NoManualFire`; `[VehicleType] NoManualUnload` (0.A) | tags | built 12-14 (gamma7manual.cpp Manual_Object_Action, Manual_Cell_Action in DisplayClass::DecideAction and OrderSelection: Attack, AreaAttack and IvanBomb become no action; a transport's Deploy and NoDeploy over itself become Select; modelled: no action for a hidden attack, IvanBomb as attacking) |
 | `[InfantryType] Saboteur`; `[BuildingType] ImmuneToSaboteurs` (0.A) | tags | planned |
-| `[Warhead] DeathWeapon.Suppress`, `DeathWeapon.SuppressVehicles`, `DeathWeapon.SuppressInfantry` (0.A) | tags | planned |
-| `[AudioVisual] DiskLaserAnimEnabled`; DiskLaser weapons respect `Bright` (0.A) | tags | planned |
-| `[TechnoType] ProtectedDriver.MinHealth` (0.A; extends 0.2, 0.6) | tags | planned |
+| `[Warhead] DeathWeapon.Suppress`, `DeathWeapon.SuppressVehicles`, `DeathWeapon.SuppressInfantry` (0.A) | tags | built 12-14 (gamma7units.cpp: the killing warhead noted around TechnoClass::ReceiveDamage's death weapon, FireDeathWeapon fires nothing) |
+| `[AudioVisual] DiskLaserAnimEnabled`; DiskLaser weapons respect `Bright` (0.A) | tags | built 12-14 (gamma7disk.cpp Disk_Laser_Struck after DiskLaserClass's strike; modelled: the animation and flash as a rocket's explosion) |
+| `[TechnoType] ProtectedDriver.MinHealth` (0.A; extends 0.2, 0.6) | tags | built 12-14 (gamma7units.cpp Driver_Min_Health in Gamma2::Kill_Driver; the lower of it and KillBelowPercent holds) |
 | Hijackers respawn with up to half their health and their rank (0.A; extends 0.2) | vanilla change | planned |
-| `[Side] LoadingTheme`; `[Country] LoadingTheme` defaults to it (0.A; extends 0.7) | tags | planned |
+| `[Side] LoadingTheme`; `[Country] LoadingTheme` defaults to it (0.A; extends 0.7) | tags | built 12-14 (gamma7theme.cpp Side_Theme in Gamma 6's Loading_Theme, for a country without its own) |
 | audio01.idx to audio99.idx bag files; loose sounds of any wave format (0.A; extends 0.1) | vanilla change | planned |
 | Language-neutral string tables; ares.csf read in every language (0.A; extends 0.1) | vanilla change | planned |
 | `[UISettings] QuickExit` (0.A) | UI | built 12-14 (gamma7tags.cpp Quick_Exit in Select_Game's quit question) |
 | ProduceCashDelay: full delay, reset after expiry and temporal hits, starts without a startup (0.B, Type 2) | fix | planned |
 | `IsMagBeam` waves disconnect out of range; `IsSonic` waves use the weapon range; `IsLaser`/`IsBigLaser` waves at every detail level (0.B, Type 2) | fix | planned |
-| `[Weapon] Ammo` (0.B) | tags | planned |
-| `[TechnoType] ReloadAmount`, `EmptyReloadAmount` (0.B) | tags | planned |
+| `[Weapon] Ammo` (0.B) | tags | built 12-14 (gamma7ammo.cpp Out_Of_Ammo in GetFireError, Use_Ammo in TechnoClass::Fire, No_Ammo_Used before the reload timers; not for aircraft) |
+| `[TechnoType] ReloadAmount`, `EmptyReloadAmount` (0.B) | tags | built 12-14 (gamma7ammo.cpp Reloaded in TechnoClass::Reload; modelled: the rounds held from 0 to Ammo=) |
 | `[AircraftType] ReloadRate`; aircraft reload one by one (0.B) | tags | planned |
-| `[TechnoType] SelfHealing.Rate`, `.Max`, `.RookieMax`, `.VeteranMax`, `.EliteMax`, `.Amount`, `.RookieAmount`, `.VeteranAmount`, `.EliteAmount` (0.B) | tags | planned |
-| `[Warhead] DamageAirThreshold`; `[General] DamageAirConsiderBridges` (0.B) | tags | planned |
+| `[TechnoType] SelfHealing.Rate`, `.Max`, `.RookieMax`, `.VeteranMax`, `.EliteMax`, `.Amount`, `.RookieAmount`, `.VeteranAmount`, `.EliteAmount` (0.B) | tags | built 12-14 (gamma7units.cpp Self_Heal_Rate in ShouldSelfHealOneStep, Self_Healed in TechnoClass::Update; modelled: a base key sets the ranks, a rank key read after it; the house's self heal untouched) |
+| `[Warhead] DamageAirThreshold`; `[General] DamageAirConsiderBridges` (0.B) | tags | built 12-14 (gamma7damage.cpp Damages_Air in MapClass::DamageArea's aircraft test; a bridge as the bridge's own test, a blast above half its height) |
 | `[General] Prerequisite<X>Alternate` lists for every generic group (0.B; extends 0.1) | tags | planned |
 | `[BuildingType] SpyEffect.SuperWeapon`, `SpyEffect.SuperWeaponPermanent` (0.B; extends 0.1) | tags | planned |
 | `SpyEffect.StolenTechIndex` as a list (0.B; extends 0.1) | tags | planned |

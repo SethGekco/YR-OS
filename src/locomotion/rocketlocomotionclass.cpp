@@ -13,6 +13,7 @@
 #include "game/initialvalues.h"
 #include "graphics/matrix3dmath.h"
 #include "library/gamma3.h"
+#include "library/gamma7.h"
 #include "map/mapclass.h"
 #include "library/alpha5.h"
 #include "library/library.h"
@@ -228,6 +229,13 @@ void RocketLocomotionClass::Explode()
 	// arithmetic of Position_After, which the executable has in line.
 	CoordStruct where;
 	Position_After(&where, rocket.BodyLength); // +0x28
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 Missile.Weapon=, Missile.EliteWeapon= (Ares 0.A).
+		if (Library::Gamma7::Missile_Weapon_Explode(static_cast<AircraftClass *>(LinkedTo), where, SpawnerIsElite)) {
+			LinkedTo->UnInit();
+			return;
+		}
+	}
 	CellStruct const cell{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
 	int const damage = SpawnerIsElite ? rocket.EliteDamage : rocket.Damage; // +0x24, +0x20
 	// The explosion, made even without a type. The executable allocates

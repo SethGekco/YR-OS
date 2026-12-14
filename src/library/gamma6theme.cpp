@@ -2,6 +2,7 @@
 
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/gamma7.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
 #include "text/stricmp.h"
@@ -49,6 +50,8 @@ void Read_Country_Themes(CCINIClass * ini)
 			CountryThemes[i] = value;
 		}
 	}
+	// Gamma 7 (Ares 0.A): [Side] LoadingTheme=.
+	Gamma7::Read_Side_Themes(ini);
 }
 
 void Read_Map_Theme(INIClass * map)
@@ -75,11 +78,17 @@ int Loading_Theme(int fallback)
 		return MapThemeGiven ? Theme_Index(MapTheme) : fallback;
 	}
 	// A match: the local player's country's.
-	if (CountryThemes.empty() || NodeNameType::Array.Count == 0 || NodeNameType::Array.Items[0] == nullptr) {
+	if (NodeNameType::Array.Count == 0 || NodeNameType::Array.Items[0] == nullptr) {
 		return fallback;
 	}
-	auto const found = CountryThemes.find(NodeNameType::Array.Items[0]->GetCountry());
-	return found != CountryThemes.end() ? Theme_Index(found->second) : fallback;
+	int const country = NodeNameType::Array.Items[0]->GetCountry();
+	auto const found = CountryThemes.find(country);
+	if (found != CountryThemes.end()) {
+		return Theme_Index(found->second);
+	}
+	// Gamma 7 (Ares 0.A): else its side's [Side] LoadingTheme=.
+	char const * const side = Gamma7::Side_Theme(country);
+	return side != nullptr ? Theme_Index(side) : fallback;
 }
 
 void Reset_Theme()

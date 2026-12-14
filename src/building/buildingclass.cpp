@@ -15,6 +15,7 @@
 #include "library/gamma4.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -567,6 +568,12 @@ bool BuildingClass::CanBeOccupiedBy(InfantryClass const * infantry) const
 			&& !infantry->IsMindControlled();
 	}
 	if (soldier->Assaulter) {
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 Assaulter.Level= (Ares 0.A).
+			if (!Library::Gamma7::May_Assault(Type, soldier)) {
+				return false;
+			}
+		}
 		return !Owner->IsAlliedWith(infantry) && GetOccupantCount() != 0;
 	}
 	return false;

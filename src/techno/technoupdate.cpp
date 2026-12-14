@@ -5,6 +5,7 @@
 #include "library/gamma4.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "audio/audiocontroller.h"
@@ -390,7 +391,12 @@ void TechnoClass::Update()
 	}
 
 	if (ShouldSelfHealOneStep()) { // slot 165
-		++Health;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 SelfHealing.Max=, .Amount= (Ares 0.B).
+			Health = Library::Gamma7::Self_Healed(this, Health + 1);
+		} else {
+			++Health;
+		}
 		EndDamageSmoke(*this);
 	}
 
