@@ -8,6 +8,8 @@
 #include "display/displayclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/gamma6.h"
+#include "library/library.h"
 #include "map/cellspread.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -289,15 +291,16 @@ void MapClass::RevealArea1(CoordStruct const * coords, int radius, HouseClass * 
 	if (radius == 0) {
 		return;
 	}
-	if (radius > 10) {
-		radius = 10;
+	// LIBRARY Gamma6 Sight past 10 (Ares 0.6): the wide rings.
+	if (radius > (Library::Points ? Library::Gamma6::Reveal_Cap() : 10)) {
+		radius = Library::Points ? Library::Gamma6::Reveal_Cap() : 10;
 	}
 
-	int count = CellSpread::NumCells[radius]; // 0x7ED3D0
-	CellStruct const * offsets = Unsorted::CellSpreadTable;      // 0xABD490
-	CellStruct const * steps = Unsorted::CellSpreadInwardStep;   // 0xABCF60
+	int count = Library::Points ? Library::Gamma6::Spread_Count(radius, 10) : CellSpread::NumCells[radius]; // 0x7ED3D0
+	CellStruct const * offsets = Library::Points ? Library::Gamma6::Spread_Table(radius, 10) : Unsorted::CellSpreadTable;      // 0xABD490
+	CellStruct const * steps = Library::Points ? Library::Gamma6::Spread_Steps(radius, 10) : Unsorted::CellSpreadInwardStep;   // 0xABCF60
 	if (!RulesClass::Instance->RevealByHeight && outerRingsOnly && radius > 2) { // +0x17EE
-		int const skip = CellSpread::NumCells[radius - 3];
+		int const skip = Library::Points ? Library::Gamma6::Spread_Count(radius - 3, 10) : CellSpread::NumCells[radius - 3];
 		count -= skip;
 		offsets += skip;
 		steps += skip;
@@ -338,7 +341,7 @@ void MapClass::RevealArea1(CoordStruct const * coords, int radius, HouseClass * 
 		short const dy = static_cast<short>(cell.Y - centre.Y);
 		short const distance = static_cast<short>(FPU::Ftol(Math::sqrt(
 			static_cast<double>(dy) * static_cast<double>(dy) + static_cast<double>(dx) * static_cast<double>(dx))));
-		if (distance > radius) {
+		if (distance > (Library::Points ? Library::Gamma6::Sight_Circle(radius) : radius)) { // LIBRARY Gamma6 (Ares 0.6)
 			continue;
 		}
 

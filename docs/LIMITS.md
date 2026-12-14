@@ -96,7 +96,7 @@ for the community libraries where an extension raised a limit
 | Threat grid | 130 x 130 blocks (`ThreatPosedEstimates`) | `house/houseclass.h` (+0x57E4) | high with larger maps | layout, save |
 | Crates | 256 | `map/mapclass.h` (+0x158) | low | layout, save |
 | Waypoints | 702 (A to ZZ) | `scenario/scenarioclass.h` (`WaypointCount`) | medium | layout, format (maps) |
-| Cell spread radius | 11 (`NumCells[12]`, `CellSpreadTable[369]`): `CellSpread=` and `Sight=` | `map/cellspread.h` | high: RockPatch raised it, then put it back; 1.07 raised `CellSpread=` to 100 (library Alpha 4: DamageArea's rings from a wider table, `library/alpha4warheads.cpp`); Ares 0.6 replaced the table (library Gamma 6: ring 11 by the rule and rings to 255, `library/gamma6spread.cpp`) | logic, tables |
+| Cell spread radius | 11 (`NumCells[12]`, `CellSpreadTable[369]`): `CellSpread=` and `Sight=` | `map/cellspread.h` | high: RockPatch raised it, then put it back; 1.07 raised `CellSpread=` to 100 (library Alpha 4: DamageArea's rings from a wider table, `library/alpha4warheads.cpp`); Ares 0.6 replaced the table (library Gamma 6: ring 11 by the rule and rings to 255, `library/gamma6spread.cpp`), and lifted `Sight=` past 10 the same way (library Gamma 6: to 252, an octagonal field; MapClass::RevealArea1 to 3) | logic, tables |
 | Aircraft tracker grid | 20 x 20 | `aircraft/aircrafttrackerclass.h` | medium with larger maps | layout |
 | High bridge kinds | 2 (concrete: `BridgeSet`, overlays 0x18/0x19; wood: `WoodBridgeSet`, 0xED/0xEE), each a set of 16 tiles with fixed piece offsets, the overlays fixed by index; low bridges by overlay ranges 0x4A..0x65 and 0xCD..0xE8. RockPatch 1.05 added a third (`TrainBridgeSet`, 0x3B/0x3C: library Alpha 2) | `map/maphighbridges.cpp`, `map/mapbridges.cpp`, `map/mapzones.cpp`, `overlay/overlayclass.cpp`, `library/alpha2bridge.cpp` | medium: new bridge looks need a set and overlay indexes of their own; a list of kinds read from the INI would replace the per-kind tests | logic, format (theater INIs) |
 | Bridge repair hut reach | the 5 x 5 cells around it (which kind: wood when any is near, else concrete) | `building/buildingupdate.cpp`, `bomb/bombclass.cpp`, `infantry/infantryposition.cpp` | low | logic |
@@ -140,5 +140,6 @@ bug"; the sidebar's 75 cameos per tab stay), the one extra techno
 palette and the first-three reads of `BaseUnit=` and `BuildConst=`. Ares
 0.3 lifted the sidebar's 75 cameos per tab (the "Whiteboy bug"; the
 first 75 stay in the strip and its save image, the rest are listed again
-on load). Add the other families' raised limits here as their libraries
-are built.
+on load). Ares 0.6 replaced the cell spread table (`CellSpread=` past
+11) and let `Sight=` pass 10 (an octagonal field). Add the other
+families' raised limits here as their libraries are built.

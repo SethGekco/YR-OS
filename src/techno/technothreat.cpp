@@ -2,6 +2,7 @@
 
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 
 #include "aircraft/aircraftclass.h"
@@ -380,6 +381,12 @@ bool TechnoClass::CanRetaliateToAttacker(ObjectClass * attacker, WarheadTypeClas
 	if (attacker == nullptr || !GetTechnoType()->CanRetaliate) { // slot 33; +0xD9A
 		return false;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 Doggie= (Ares 0.8): a badly hurt fiend runs.
+		if (Library::Gamma6::Doggie_Hurt(this)) {
+			return false;
+		}
+	}
 	if (SlaveOwner != nullptr || SlaveManager != nullptr) { // +0x2DC; +0x2D8
 		return false;
 	}
@@ -395,7 +402,9 @@ bool TechnoClass::CanRetaliateToAttacker(ObjectClass * attacker, WarheadTypeClas
 	if (Owner->IsControlledByHuman() && Target != nullptr) { // 0x50B730; +0x2B4
 		return false;
 	}
-	if (!GetMissionControl()->Retaliate) { // 0x5B3A00; +0x08
+	// LIBRARY Gamma6 Doggie= (Ares 0.8): a fiend is easily aggravated.
+	if (!(Library::Points ? Library::Gamma6::Doggie_Retaliates(this, GetMissionControl()->Retaliate)
+			: GetMissionControl()->Retaliate)) { // 0x5B3A00; +0x08
 		return false;
 	}
 	if (Owner->IsAlliedWith(attacker) || attacker->IsDisguisedAs(Owner)) { // 0x4F9A90; slot 50
@@ -431,7 +440,9 @@ bool TechnoClass::CanRetaliateToAttacker(ObjectClass * attacker, WarheadTypeClas
 			return false;
 		}
 	}
-	if (Owner->IsControlledByHuman() && !RulesClass::Instance->PlayerReturnFire // +0x17EC
+	if (Owner->IsControlledByHuman()
+		&& !(Library::Points ? Library::Gamma6::Doggie_Return_Fire(this, RulesClass::Instance->PlayerReturnFire)
+			: RulesClass::Instance->PlayerReturnFire) // +0x17EC; LIBRARY Gamma6 Doggie= (Ares 0.8)
 		&& WhatAmI() != AbstractType::Building && CurrentMission != Mission::Area_Guard // +0xAC
 		&& CurrentMission != Mission::Guard && CurrentMission != Mission::Patrol) {
 		return false;

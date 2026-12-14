@@ -441,6 +441,25 @@ void Reset_Score();
 // effects measure a circle over the technos already, with no limit.
 bool Spread_Cells(int ring, int * count, CellStruct const ** cells);
 int Widest_Ring();
+// Sight past 10 (new/sight; gamma6spread.cpp), in MapClass::RevealArea1
+// and RevealArea2 (the reveal walk, gamemd's cap 10) and RevealArea3 (the
+// shroud pictures, cap 11): in the series Reveal_Cap is Widest_Ring less
+// 3 (the pictures go 3 rings further) and Picture_Cap Widest_Ring;
+// gamemd's caps otherwise. Past a walk's own cap, Spread_Count,
+// Spread_Table and Spread_Steps answer the wide cells (Spread_Cells')
+// and a step table beside them (gamemd's CellSpreadInwardStep for rings
+// 0 to 10, then one cell toward the centre: along the longer axis when it
+// is more than twice the shorter, else diagonally, the rule gamemd's
+// table follows); gamemd's tables up to it. Sight_Circle: past 10 no
+// distance cut, so the field is the rings' octagon, as Ares documents;
+// gamemd's circle up to 10. Modelled: the widest sight (252), the steps
+// past ring 10.
+int Reveal_Cap();
+int Picture_Cap();
+int Spread_Count(int ring, int cap);
+CellStruct const * Spread_Table(int ring, int cap);
+CellStruct const * Spread_Steps(int ring, int cap);
+int Sight_Circle(int radius);
 
 // Tech structures return to neutral (new/techstructures;
 // gamma6return.cpp). [General] ReturnStructures= (no) and [BuildingType]
@@ -730,6 +749,41 @@ void Reset_Power();
 // when the weapon reaches the target, as UnitClass's UpdateFiring asks;
 // true outside the series (gamemd's soldier uncloaks at once).
 bool Uncloak_To_Fire(TechnoClass const * techno, int weapon);
+
+// [InfantryType] Doggie= (0.8; gamma6doggie.cpp), Tiberian Fiends
+// (gamemd reads the key, +0xEC7, and does nothing with it). Doggie_Update
+// (InfantryClass::Update, after FootClass's): a fiend guarding (Guard,
+// Area_Guard) on ore (Tiberium land, not on a bridge) with no
+// destination, no target, no panic and not turning sits down (Down, only
+// with Crawls=yes) facing south-east; badly hurt (red health) it gives up
+// Attack and Hunt (no target, Guard queued) and, guarding off ore, every
+// DoggieScanFrames frames looks for ore as a harvester does
+// (MoveToTiberium within [General] TiberiumShortScan) and moves there
+// (standing up first). Answers 0 nothing, 1 attack given up, 2 running
+// for ore, 3 sat down. Easily aggravated: Doggie_Retaliates and
+// Doggie_Return_Fire (TechnoClass::CanRetaliateToAttacker) let a fiend
+// shoot back whatever its mission and its owner's PlayerReturnFire;
+// Doggie_Hurt there keeps a badly hurt one from it. Death animations are
+// NotHuman='s, as the documentation says. Modelled: red health for
+// "badly hurt", the search radius and its cadence, south-east as 0x6000,
+// the missions it sits in and gives up, what aggravation means.
+int const DoggieScanFrames = 15;
+bool Is_Doggie(TechnoClass const * techno);
+bool Doggie_Hurt(TechnoClass const * techno);
+bool Doggie_Retaliates(TechnoClass const * techno, bool retaliate);
+bool Doggie_Return_Fire(TechnoClass const * techno, bool returnFire);
+int Doggie_Update(InfantryClass * soldier);
+
+// [BuildingType] IsPassable= (0.7; gamma6passable.cpp). Is_Passable
+// (UnitClass and InfantryClass IsCellOccupied, so the path search too;
+// the guarding soldier's scatter in InfantryClass::Update): vehicles and
+// infantry enter and stand on the building's cells as on an
+// InvisibleInGame building's; it stays a building to everything else
+// (targeting, the mouse, placement). Modelled: what clicking such a cell
+// gives (the building's own action, not a move).
+void Read_Passable_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Is_Passable(ObjectClass const * object);
+void Reset_Passable();
 
 } // namespace Gamma6
 } // namespace Library

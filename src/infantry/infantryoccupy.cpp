@@ -9,6 +9,8 @@
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma6.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -242,6 +244,12 @@ int InfantryClass::IsCellOccupied(CellClass * destination, FacingType facing, in
 			BuildingTypeClass const * const type = building->Type; // +0x520
 			if (type->InvisibleInGame) { // +0x1701
 				continue;
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma6 IsPassable= (Ares 0.7): walked over.
+				if (Library::Gamma6::Is_Passable(building)) {
+					continue;
+				}
 			}
 			// A laser fence post standing open (frames 8 and 12).
 			if (type->LaserFence && (building->LaserFenceFrame == 12 || building->LaserFenceFrame == 8)) { // +0x16BF; +0x618

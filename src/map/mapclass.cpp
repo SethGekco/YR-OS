@@ -1688,15 +1688,16 @@ void MapClass::RevealArea2(CoordStruct const * coords, int radius, HouseClass * 
 	if (radius == 0) {
 		return;
 	}
-	if (radius > 10) {
-		radius = 10;
+	// LIBRARY Gamma6 Sight past 10 (Ares 0.6): the wide rings.
+	if (radius > (Library::Points ? Library::Gamma6::Reveal_Cap() : 10)) {
+		radius = Library::Points ? Library::Gamma6::Reveal_Cap() : 10;
 	}
 
-	int count = CellSpread::NumCells[radius];
-	CellStruct const * offsets = Unsorted::CellSpreadTable;
-	CellStruct const * steps = Unsorted::CellSpreadInwardStep;
+	int count = Library::Points ? Library::Gamma6::Spread_Count(radius, 10) : CellSpread::NumCells[radius];
+	CellStruct const * offsets = Library::Points ? Library::Gamma6::Spread_Table(radius, 10) : Unsorted::CellSpreadTable;
+	CellStruct const * steps = Library::Points ? Library::Gamma6::Spread_Steps(radius, 10) : Unsorted::CellSpreadInwardStep;
 	if (!RulesClass::Instance->RevealByHeight && outerRingsOnly && radius > 2) { // +0x17EE
-		int const skip = CellSpread::NumCells[radius - 3];
+		int const skip = Library::Points ? Library::Gamma6::Spread_Count(radius - 3, 10) : CellSpread::NumCells[radius - 3];
 		count -= skip;
 		offsets += skip;
 		steps += skip;
@@ -1731,7 +1732,7 @@ void MapClass::RevealArea2(CoordStruct const * coords, int radius, HouseClass * 
 		short const dy = static_cast<short>(cell.Y - centre.Y);
 		short const distance = static_cast<short>(FPU::Ftol(Math::sqrt(
 			static_cast<double>(dy) * static_cast<double>(dy) + static_cast<double>(dx) * static_cast<double>(dx))));
-		if (distance > radius) {
+		if (distance > (Library::Points ? Library::Gamma6::Sight_Circle(radius) : radius)) { // LIBRARY Gamma6 (Ares 0.6)
 			continue;
 		}
 
@@ -1790,13 +1791,14 @@ void MapClass::RevealArea2(CoordStruct const * coords, int radius, HouseClass * 
 // gamemd 0x567DA0 MapClass::RevealArea3(CoordStruct*, int, int, bool)
 void MapClass::RevealArea3(CoordStruct const * coords, int inner, int radius, bool skipReveal)
 {
-	if (radius > 11) {
-		radius = 11;
+	// LIBRARY Gamma6 Sight past 10 (Ares 0.6): the pictures as far.
+	if (radius > (Library::Points ? Library::Gamma6::Picture_Cap() : 11)) {
+		radius = Library::Points ? Library::Gamma6::Picture_Cap() : 11;
 	} else if (radius < 3) {
 		radius = 3;
 	}
 
-	int count = CellSpread::NumCells[radius]; // 0x7ED3D0
+	int count = Library::Points ? Library::Gamma6::Spread_Count(radius, 11) : CellSpread::NumCells[radius]; // 0x7ED3D0
 	if (inner < 0) {
 		inner = 0;
 	} else {
@@ -1820,7 +1822,7 @@ void MapClass::RevealArea3(CoordStruct const * coords, int inner, int radius, bo
 	int const centreX = (x + ((x >> 31) & 0xFF)) >> 8;
 	int const centreY = (y + ((y >> 31) & 0xFF)) >> 8;
 
-	CellStruct const * offsets = Unsorted::CellSpreadTable; // 0xABD490
+	CellStruct const * offsets = Library::Points ? Library::Gamma6::Spread_Table(radius, 11) : Unsorted::CellSpreadTable; // 0xABD490
 	if (inner != 0) {
 		offsets += CellSpread::NumCells[inner - 1];
 	}

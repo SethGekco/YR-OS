@@ -907,6 +907,10 @@ void InfantryClass::Update()
 	if (!IsAlive) {
 		return;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 Doggie= (Ares 0.8): Tiberian Fiends.
+		Library::Gamma6::Doggie_Update(this);
+	}
 
 	// Guarding on the map over a building (GetTargetCell of Location,
 	// 0x47C520) that counts (not InvisibleInGame; a laser fence post only
@@ -930,6 +934,10 @@ void InfantryClass::Update()
 				ignored = !building->Owner->FirestormActive; // +0x21C; +0x1FA
 			} else {
 				ignored = type->Gate && building->IsTraversable(); // +0x16B7; 0x4525F0
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma6 IsPassable= (Ares 0.7): stood on.
+				ignored = ignored || Library::Gamma6::Is_Passable(building);
 			}
 			if (ignored) {
 				building = nullptr;
