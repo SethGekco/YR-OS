@@ -35,16 +35,7 @@ namespace Delta2 {
 
 namespace {
 
-// Crit.Affects=: Phobos' affected targets.
-enum Affects : unsigned {
-	AffectsLand = 1u,
-	AffectsWater = 2u,
-	AffectsEmpty = 4u,
-	AffectsInfantry = 8u,
-	AffectsUnits = 16u,
-	AffectsBuildings = 32u,
-	AffectsAll = 63u,
-};
+// Crit.Affects=: Phobos' affected targets (delta2.h).
 
 struct WarheadKeys
 {
@@ -139,6 +130,8 @@ void Read_Anims(char * value, std::vector<AnimTypeClass *> & list)
 	}
 }
 
+} // namespace
+
 unsigned Read_Affects(char * value)
 {
 	static struct {
@@ -159,6 +152,8 @@ unsigned Read_Affects(char * value)
 	}
 	return bits;
 }
+
+namespace {
 
 unsigned Kind_Of(TechnoClass const * techno)
 {

@@ -169,7 +169,8 @@ void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini)
 	}
 	if (ini->Exists(weapon->ID, "DiskLaser.Radius")) {
 		auto const found = Radii.find(weapon);
-		Radii[weapon] = ini->ReadDouble(weapon->ID, "DiskLaser.Radius", found != Radii.end() ? found->second : 38.2);
+		Radii[weapon] = ini->ReadDouble(weapon->ID, "DiskLaser.Radius",
+			found != Radii.end() ? found->second : (Delta_Series() >= 3 ? 240.0 : 38.2));
 	}
 }
 
@@ -233,7 +234,10 @@ CoordStruct Disk_Point(WeaponTypeClass const * weapon, CoordStruct const & point
 	if (found == Radii.end()) {
 		return point;
 	}
-	double const scale = found->second * 2.0 * 3.14159265358979323846 / 240.0;
+	// Delta 3 (0.3): the radius itself, in leptons (0.3 corrected the
+	// factor: default 240, older radii times 2 pi).
+	double const radius = Delta_Series() >= 3 ? found->second : found->second * 2.0 * 3.14159265358979323846;
+	double const scale = radius / 240.0;
 	return CoordStruct{static_cast<int>(std::lround(point.X * scale)), static_cast<int>(std::lround(point.Y * scale)), point.Z};
 }
 

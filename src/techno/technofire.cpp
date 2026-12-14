@@ -2,6 +2,7 @@
 
 #include "library/alpha8.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -136,6 +137,12 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 	}
 	if (weapon->IonSensitive && Owner->IonSensitivesShouldBeOffline()) { // +0x14F; 0x53A130
 		return CANT;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 CanTarget=, CanTargetHouses= (Phobos 0.3).
+		if (!Library::Delta3::Can_Target(this, weapon, target)) {
+			return ILLEGAL;
+		}
 	}
 	if (weapon->DrainWeapon) { // +0x142
 		if (techno != nullptr && techno->DrainingMe != nullptr) { // +0x1D0
@@ -509,6 +516,14 @@ LaserDrawClass * TechnoClass::CreateLaser(AbstractClass * target, int weaponInde
 	} else {
 		inner = weapon->LaserInnerColor; // +0x120
 		outer = weapon->LaserOuterColor; // +0x123
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 IsSingleColor= (Phobos 0.3): LaserInnerColor
+			// alone, its glow at half as the house colour's.
+			if (Library::Delta3::Single_Color(weapon)) {
+				outer = ColorStruct{static_cast<unsigned char>(inner.R >> 1), static_cast<unsigned char>(inner.G >> 1),
+					static_cast<unsigned char>(inner.B >> 1)};
+			}
+		}
 	}
 	int zAdjust = 0;
 	CoordStruct source;
@@ -537,7 +552,7 @@ LaserDrawClass * TechnoClass::CreateLaser(AbstractClass * target, int weaponInde
 	// operator new(0x5C) (0x7C8E17); the beam lists itself (0x54FE60).
 	LaserDrawClass * const laser = new (std::nothrow) LaserDrawClass(source, aim, zAdjust, 1, inner, outer,
 		weapon->LaserOuterSpread, duration, false, true, 1.0f, 0.0f); // +0x126
-	if (laser != nullptr && weapon->IsHouseColor) {
+	if (laser != nullptr && (weapon->IsHouseColor || (Library::Points && Library::Delta3::Single_Color(weapon)))) {
 		laser->IsHouseColor = true; // +0x20
 	}
 	return laser;

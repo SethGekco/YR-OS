@@ -226,6 +226,7 @@ void Reset()
 	Reset_AI();
 	Reset_Jumpjet();
 	Reset_Warheads();
+	Reset_Weapons();
 }
 
 } // namespace Delta3

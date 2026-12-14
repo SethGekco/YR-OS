@@ -57,7 +57,7 @@ void Detonated(WarheadTypeClass const * warhead, CoordStruct const & coords, Tec
 // DiskLaser.Radius= (delta1.cpp): Disk_Point (DiskLaserClass::Update, each
 // of the ring's sixteen points) scales gamemd's ring of 240 leptons to
 // the radius times 2 pi (38.2 makes about 240); a weapon without the key
-// keeps the ring.
+// keeps the ring. Delta 3 (0.3): the radius itself, in leptons (240).
 CoordStruct Disk_Point(WeaponTypeClass const * weapon, CoordStruct const & point);
 
 // Box selection (delta1.cpp; TacticalClass::SelectInRect, both the type

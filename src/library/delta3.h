@@ -135,6 +135,15 @@ CellStruct Sensors_Cell(TechnoClass const * techno, CellStruct const & stock);
 void Forget_Sensors(TechnoClass const * techno);
 void Reset_Jumpjet();
 
+// Phobos' Affected House lists (delta3warheads.cpp): the bits (the
+// firer's own house, its allies, the rest); House_Mask, a list's bits
+// (none, owner/self, allies/ally, team, enemies/enemy, all; -1 for any
+// other word); House_Affected, whether `other` is among those of `house`
+// (no house: no).
+enum { HousesOwner = 1, HousesAllies = 2, HousesEnemies = 4, HousesAll = 7 };
+int House_Mask(char * value);
+bool House_Affected(int mask, HouseClass const * house, HouseClass const * other);
+
 // Warheads (0.3; delta3warheads.cpp). Read_Warhead reads
 // TransactMoney.Display= (.AtFirer=, .Houses=, .Offset=),
 // DetonateOnAllMapObjects= (.AffectTargets=, .AffectHouses=,
@@ -169,6 +178,43 @@ int Death_Sequence(WarheadTypeClass const * warhead, int stock);
 void Detonate_On(WarheadTypeClass * warhead, int damage, TechnoClass * target, TechnoClass * firer);
 void Detonated(BulletClass * bullet, CoordStruct const & coords);
 void Reset_Warheads();
+
+// Weapons (0.3; delta3weapons.cpp). Read_Weapon reads CanTarget=,
+// CanTargetHouses=, AreaFire.Target=, Burst.Delays=, FeedbackWeapon= and
+// IsSingleColor=. Can_Target (TechnoClass::GetFireError: else illegal):
+// whether the weapon may fire at the target: a techno of a kind listed
+// (infantry; units: vehicles and aircraft; buildings), a place with none
+// (a cell, or an object not a techno, by what stands in its cell, on a
+// bridge's deck first) only with `empty`; land or water, when the list
+// names either, the target's surface (a bridge is land); the techno's
+// house among CanTargetHouses='s; an AreaFire= weapon's given target is
+// not held (its shot goes elsewhere). Pick_Weapon (TechnoClass::
+// SelectWeapon, after the fixed choices: no ammo, several turrets, the
+// open-topped weapon, Gattling): the one weapon that may fire at the
+// target when only one may, else -1. Burst_Delay (TechnoClass::GetROF,
+// within a salvo, before a vehicle's BurstDelayN=): the delay after the
+// shot, the last given for the shots past the list, -1 (gamemd's) for
+// none, a negative delay or an aircraft. Area_Target (TechnoClass::Fire,
+// an AreaFire= weapon, after gamemd's cell under the firer): self, the
+// firer as its target (held, false, unless CanTarget= and
+// CanTargetHouses= allow it and the warhead's Verses against it are not
+// 0); random, a cell within Range picked from those Can_Target allows
+// (sync random; none: false, no shot). Feedback (TechnoClass::Fire, the
+// shot made): FeedbackWeapon= goes off on the firer by Detonate_On (its
+// Damage, the firer its source: hurt only by an AllowDamageOnSelf=
+// warhead), or, from an open-topped transport, on the transport when it
+// has FireInTransport=. Single_Color (TechnoClass::CreateLaser and Fire):
+// IsSingleColor=, a house-colour laser in LaserInnerColor (outer at half,
+// as the house colour's; Thickness 2 from a unit).
+void Read_Weapon(WeaponTypeClass const * weapon, INIClass * ini);
+bool Can_Target(TechnoClass const * firer, WeaponTypeClass const * weapon, AbstractClass * target);
+int Pick_Weapon(TechnoClass const * techno, AbstractClass * target, WeaponTypeClass const * primary,
+	WeaponTypeClass const * secondary);
+int Burst_Delay(TechnoClass const * techno, WeaponTypeClass const * weapon);
+bool Area_Target(TechnoClass * firer, WeaponTypeClass const * weapon, AbstractClass ** target, CoordStruct * aim);
+void Feedback(TechnoClass * firer, WeaponTypeClass const * weapon);
+bool Single_Color(WeaponTypeClass const * weapon);
+void Reset_Weapons();
 void Reset_AI();
 void Reset();
 

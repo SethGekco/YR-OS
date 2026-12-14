@@ -527,6 +527,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 			Delta1::Read_Weapon_Type(weapon, ini);
 			Delta2::Read_Weapon_Rad(weapon, ini);
 			Delta2::Read_Weapon_Keys(weapon, ini);
+			Delta3::Read_Weapon(weapon, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {

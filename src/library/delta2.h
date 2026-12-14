@@ -125,6 +125,20 @@ bool Preview_Empty(int width, int height);
 // Manager's fatal error). True when it was.
 bool Dll_In_Process(char const * dll, ClassID const & id);
 
+// Phobos' Affected Target lists (Crit.Affects=, Delta 3's CanTarget=):
+// the bits, and Read_Affects, a list's bits (none, land, water, empty,
+// infantry, units, buildings, all; other words add none).
+enum {
+	AffectsLand = 1,
+	AffectsWater = 2,
+	AffectsEmpty = 4,
+	AffectsInfantry = 8,
+	AffectsUnits = 16,
+	AffectsBuildings = 32,
+	AffectsAll = 63
+};
+unsigned Read_Affects(char * value);
+
 // The warheads' keys (delta2warheads.cpp), read with the type (the rules,
 // then a map's): RemoveDisguise=, RemoveMindControl=, Crit.Chance=,
 // Crit.ExtraDamage=, Crit.Affects=, Crit.AnimList=, SplashList=,

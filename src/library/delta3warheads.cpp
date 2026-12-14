@@ -44,8 +44,7 @@ namespace Delta3 {
 
 namespace {
 
-// Phobos' Affected House: the firer's own house, its allies, the rest.
-enum : int { HousesOwner = 1, HousesAllies = 2, HousesEnemies = 4, HousesAll = 7 };
+// Phobos' Affected House: delta3.h's bits.
 
 // DetonateOnAllMapObjects.AffectTargets=: Phobos' affected targets of
 // that key (none, aircraft, buildings, infantry, units, all).
@@ -113,6 +112,8 @@ char * Trim(char * text)
 
 // An Affected House list (none, owner/self, allies/ally, team,
 // enemies/enemy, all); -1 when a word is none of these.
+} // namespace
+
 int House_Mask(char * value)
 {
 	static struct {
@@ -146,6 +147,8 @@ bool House_Affected(int mask, HouseClass const * house, HouseClass const * other
 	}
 	return (mask & (house->IsAlliedWith(other) ? HousesAllies : HousesEnemies)) != 0;
 }
+
+namespace {
 
 unsigned Read_Targets(char * value)
 {

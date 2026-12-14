@@ -3274,6 +3274,14 @@ int TechnoClass::SelectWeapon(AbstractClass * target) const
 		}
 		return stage * 2;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 CanTarget=, CanTargetHouses= (Phobos 0.3): the
+		// one weapon allowed to fire at the target.
+		int const allowed = Library::Delta3::Pick_Weapon(this, target, primary, secondary);
+		if (allowed >= 0) {
+			return allowed;
+		}
+	}
 	if (secondary->Warhead->Airstrike) {
 		if (target->WhatAmI() == AbstractType::Building
 			&& static_cast<BuildingClass const *>(target)->Type->CanC4) {

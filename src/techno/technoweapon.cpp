@@ -248,6 +248,13 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 		CellStruct const cell{static_cast<short>(here.X / 256), static_cast<short>(here.Y / 256)};
 		MapClass::Instance.GetCellAt(cell)->GetCoords(&aim); // 0x5657A0; slot 18
 		target = MapClass::Instance.GetTargetCell(Point2D{aim.X, aim.Y});
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 AreaFire.Target= (Phobos 0.3): the firer itself
+			// or a random cell in range instead; none allowed, no shot.
+			if (!Library::Delta3::Area_Target(this, weapon, &target, &aim)) {
+				return nullptr;
+			}
+		}
 	} else if (targetObject != nullptr) {
 		targetObject->GetTargetCoords(&aim); // slot 41
 	} else {
@@ -316,6 +323,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			RearmTimer.Start(rof); // +0x2EC
 			CurrentBurstIndex = weapon->Burst != 0 ? CurrentBurstIndex % weapon->Burst : 0; // Burst 0: as above
 			disk->Fire(this, target, weapon, damage); // 0x4A71A0
+			if constexpr (Library::Points) {
+				// LIBRARY Delta3 FeedbackWeapon= (Phobos 0.3).
+				Library::Delta3::Feedback(this, weapon);
+			}
 			return nullptr;
 		}
 	}
@@ -708,7 +719,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 				}
 			} else {
 				LaserDrawClass * const laser = CreateLaser(target, weaponIndex, weapon, CoordStruct{0, 0, 0});
-				if (laser != nullptr && weapon->IsHouseColor) { // +0x14D
+				// LIBRARY Delta3 IsSingleColor= (Phobos 0.3): as a house-colour
+				// laser.
+				if (laser != nullptr && (weapon->IsHouseColor // +0x14D
+						|| (Library::Points && Library::Delta3::Single_Color(weapon)))) {
 					laser->Thickness = 2;
 				}
 				if constexpr (Library::Points) {
@@ -844,6 +858,13 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 		}
 		SetTarget(nullptr);
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 FeedbackWeapon= (Phobos 0.3): last, as it may
+		// hurt the firer.
+		if (bullet != nullptr) {
+			Library::Delta3::Feedback(this, weapon);
+		}
+	}
 	return bullet;
 }
 
@@ -867,6 +888,14 @@ int TechnoClass::GetROF(int weaponIndex)
 	if (CurrentBurstIndex < weapon->Burst) { // +0x3B8; +0x9C
 		// Within a salvo: a vehicle type's BurstDelay for the shot, else 3
 		// to 5 frames.
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 Burst.Delays= (Phobos 0.3): the weapon's delay
+			// for the shot first.
+			int const delay = Library::Delta3::Burst_Delay(this, weapon);
+			if (delay >= 0) {
+				return delay;
+			}
+		}
 		if (CurrentBurstIndex > 0 && CurrentBurstIndex <= 4 && unit != nullptr) {
 			int const delay = unit->Type->BurstDelay[CurrentBurstIndex - 1]; // +0x6C4; +0xE48
 			if (delay != -1) {
