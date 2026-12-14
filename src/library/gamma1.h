@@ -2,6 +2,9 @@
 
 #include "runtime/structures.h"
 
+#include <string>
+#include <vector>
+
 // Not game functions: library Gamma 1, Ares 0.1 to 0.1p1 (docs/LIBRARIES.md,
 // "Gamma 1"), from the release's AresManual.html. Ares is a family of its
 // own: it carries no RockPatch or NPatch change.
@@ -757,6 +760,23 @@ bool Board_Units(TechnoClass * plane, HouseClass * house, int kind, int count);
 // side's, else `fallback`, the rules' Parachute=). Names no type has are
 // passed over. The American paradrop stays gamemd's.
 int Drop_Plane(HouseClass const * house, int plane);
+// Gamma 2 (Ares 0.2): a Type=ParaDrop or Type=AmerParaDrop weapon with
+// [SuperWeapon] ParaDrop.* keys (Read_Super_Drop_Keys; Paradrop.* read
+// alike) sends its own planes (Super_Para_Drop, false for a weapon without
+// them): Drop_Planes of them (ParaDrop.Count=, 1; per country or side as
+// below), plane X by Drop_Plan: its aircraft (Aircraft=) and its types
+// with their numbers (Types= with the Num= beside it), each read first
+// under Paradrop.<country>.PlaneX., Paradrop.<side>.PlaneX., Paradrop.PlaneX.
+// (from the second plane), then Paradrop.<country>., Paradrop.<side>.,
+// Paradrop.; then the house's (Drop_Plane; the American paradrop's
+// AmerParaDropInf=/Num=, else the country's and side's ParaDrop.Types=/
+// Num=, else gamemd's side lists). Each type that is one flies in its own
+// plane, as gamemd's paradrop.
+void Read_Super_Drop_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+int Drop_Planes(SuperWeaponTypeClass const * type, HouseClass const * house);
+void Drop_Plan(SuperWeaponTypeClass const * type, HouseClass const * house, int number, int plane, int & aircraft,
+	std::vector<std::string> & types, std::vector<int> & numbers);
+bool Super_Para_Drop(SuperWeaponTypeClass const * type, HouseClass * house, int plane, CellClass * target);
 AnimTypeClass * House_Parachute(HouseClass const * house, AnimTypeClass * fallback);
 
 // [Country] RandomSelectionWeight= (default 1): a random country

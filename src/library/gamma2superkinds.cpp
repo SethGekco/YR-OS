@@ -5,6 +5,7 @@
 
 #include "library/gamma2.h"
 
+#include "animtype/animtypeclass.h"
 #include "audio/vocclass.h"
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
@@ -18,6 +19,7 @@
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
 #include "techno/technoclass.h"
+#include "types/technotypeclass.h"
 #include "types/warheadtypeclass.h"
 
 #include <cctype>
@@ -44,6 +46,18 @@ struct KindKeys
 	bool KillNatural = true;        // Mutate.KillNatural=
 	int Damage = Unset;             // SW.Damage= (10000)
 	WarheadTypeClass * Warhead = nullptr; // SW.Warhead=
+	// The chronosphere's.
+	AnimTypeClass * Placement = nullptr; // SW.Animation=
+	int Lift = Unset;                    // SW.AnimationHeight=
+	AnimTypeClass * BlastSrc = nullptr;  // Chronosphere.BlastSrc=
+	AnimTypeClass * BlastDest = nullptr; // Chronosphere.BlastDest=
+	bool ReconsiderBuildings = true;     // Chronosphere.ReconsiderBuildings=
+	bool KillOrganic = true;             // Chronosphere.KillOrganic=
+	bool KillTeleporters = false;        // Chronosphere.KillTeleporters=
+	bool AffectsIronCurtain = false;     // Chronosphere.AffectsIronCurtain=
+	bool AffectsUnwarpable = true;       // Chronosphere.AffectsUnwarpable=
+	bool AffectsUndeployable = false;    // Chronosphere.AffectsUndeployable=
+	bool BlowUnplaceable = true;         // Chronosphere.BlowUnplaceable=
 };
 
 std::unordered_map<std::string, KindKeys> Keys; // by the weapon's ID, upper case
@@ -96,6 +110,27 @@ void Read_Super_Kind_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
 	number("Protect.Duration", keys.Duration);
 	number("Protect.PowerOutage", keys.Outage);
 	number("Protect.PlayFadeSoundTime", keys.Fade);
+	if (type->Type == 3) {
+		auto const anim = [&](char const * key, AnimTypeClass * & field) {
+			if (ini->ReadString(section, key, "", value, sizeof value) > 0) {
+				field = AnimTypeClass::FindOrAllocate(value);
+			}
+		};
+		anim("SW.Animation", keys.Placement);
+		number("SW.AnimationHeight", keys.Lift);
+		anim("Chronosphere.BlastSrc", keys.BlastSrc);
+		anim("Chronosphere.BlastDest", keys.BlastDest);
+		auto const yes = [&](char const * key, bool & field) {
+			field = ini->ReadBool(section, key, field);
+		};
+		yes("Chronosphere.ReconsiderBuildings", keys.ReconsiderBuildings);
+		yes("Chronosphere.KillOrganic", keys.KillOrganic);
+		yes("Chronosphere.KillTeleporters", keys.KillTeleporters);
+		yes("Chronosphere.AffectsIronCurtain", keys.AffectsIronCurtain);
+		yes("Chronosphere.AffectsUnwarpable", keys.AffectsUnwarpable);
+		yes("Chronosphere.AffectsUndeployable", keys.AffectsUndeployable);
+		yes("Chronosphere.BlowUnplaceable", keys.BlowUnplaceable);
+	}
 	if (type->Type == 9) {
 		number("SW.Damage", keys.Damage);
 		if (ini->ReadString(section, "SW.Warhead", "", value, sizeof value) > 0) {
@@ -256,6 +291,78 @@ bool Protect(SuperClass * super, CellStruct const & cell, CoordStruct const & ce
 	return true;
 }
 
+namespace {
+
+// The keys of the chronosphere behind a warp, or null.
+KindKeys const * Sphere_Keys(SuperClass const * warp)
+{
+	SuperWeaponTypeClass const * const sphere = Warp_Sphere(warp);
+	return sphere != nullptr && sphere->Type == 3 ? Keys_Of(sphere) : nullptr;
+}
+
+} // namespace
+
+AnimTypeClass * Chrono_Anim(SuperClass const * sphere, AnimTypeClass * anim)
+{
+	KindKeys const * const keys = sphere != nullptr ? Keys_Of(sphere->Type) : nullptr;
+	return keys != nullptr && keys->Placement != nullptr ? keys->Placement : anim;
+}
+
+int Chrono_Anim_Height(SuperWeaponTypeClass const * sphere, int height)
+{
+	KindKeys const * const keys = Keys_Of(sphere);
+	return keys != nullptr ? Pick(keys->Lift, height) : height;
+}
+
+AnimTypeClass * Chrono_Blast(SuperClass const * warp, bool destination, AnimTypeClass * anim)
+{
+	KindKeys const * const keys = Sphere_Keys(warp);
+	AnimTypeClass * const own = keys == nullptr ? nullptr : destination ? keys->BlastDest : keys->BlastSrc;
+	return own != nullptr ? own : anim;
+}
+
+int Chrono_Reach(SuperClass const * warp)
+{
+	return Sphere_Keys(warp) != nullptr ? Range_Reach(Warp_Sphere(warp)) : -1;
+}
+
+bool Chrono_Covers(SuperClass const * warp, CellStruct const & by)
+{
+	SuperWeaponTypeClass const * const sphere = Warp_Sphere(warp);
+	return sphere != nullptr && In_Range(sphere, CellStruct{0, 0}, by, 0.0);
+}
+
+bool Chrono_Leaves(SuperClass const * warp, TechnoClass const * foot)
+{
+	KindKeys const * const keys = Sphere_Keys(warp);
+	if (keys == nullptr || foot == nullptr) {
+		return false;
+	}
+	if (!keys->AffectsUnwarpable && !foot->GetTechnoType()->Warpable) {
+		return true;
+	}
+	CellStruct at;
+	foot->GetMapCoords(&at);
+	bool const water = MapClass::Instance.GetCellAt(at)->Land == LandType::Water;
+	return !Affects(Warp_Sphere(warp), warp->Owner, foot, water, Affects_Owner | Affects_Allies | Affects_Enemies,
+		Target_Infantry | Target_Units);
+}
+
+bool Chrono_Kills(SuperClass const * warp, TechnoTypeClass const * type, bool kill)
+{
+	KindKeys const * const keys = Sphere_Keys(warp);
+	if (keys == nullptr || type == nullptr) {
+		return kill;
+	}
+	return (keys->KillOrganic && kill) || (keys->KillTeleporters && type->Teleporter);
+}
+
+bool Chrono_Curtained(SuperClass const * warp, bool curtained)
+{
+	KindKeys const * const keys = Sphere_Keys(warp);
+	return keys != nullptr && keys->AffectsIronCurtain ? false : curtained;
+}
+
 bool Own_Anim(SuperWeaponTypeClass const * type)
 {
 	return In_Series() && type != nullptr && Animating(type->Type)
@@ -264,7 +371,13 @@ bool Own_Anim(SuperWeaponTypeClass const * type)
 
 AnimTypeClass * Type_Anim(SuperClass const * super, AnimTypeClass * given, bool heightGiven, int & height)
 {
-	if (super == nullptr || !Own_Anim(super->Type)) {
+	if (super == nullptr) {
+		return given;
+	}
+	if (In_Series() && super->Type != nullptr && super->Type->Type == 3) {
+		return nullptr; // the chronosphere's first click places its own (Chrono_Anim)
+	}
+	if (!Own_Anim(super->Type)) {
 		return given;
 	}
 	if (!heightGiven) {

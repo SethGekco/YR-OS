@@ -906,7 +906,18 @@ void SuperClass::CreateChronoAnim(CoordStruct coords)
 {
 	Drop_Animation();
 	CoordStruct const where{coords.X, coords.Y, coords.Z + 5};
-	AnimClass * const anim = new AnimClass(RulesClass::Instance->ChronoPlacement, where, 0, 1, 0x600, 0, false); // +0x330; 0x421EA0
+	AnimTypeClass * placement = RulesClass::Instance->ChronoPlacement; // +0x330
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 SW.Animation= (Ares 0.2): the chronosphere's own.
+		placement = Library::Gamma2::Chrono_Anim(this, placement);
+	}
+	AnimClass * const anim = new AnimClass(placement, where, 0, 1, 0x600, 0, false); // 0x421EA0
+	if constexpr (Library::Points) {
+		// SW.AnimationVisibility=.
+		if (anim != nullptr && !Library::Gamma2::Anim_Visible(this)) {
+			anim->Invisible = true;
+		}
+	}
 	Animation = anim; // +0x68
 	PointerExpiredNotification::NotifyInvalidAnim.Array.AddItem(this); // 0xB0F5B8, inlined
 }
@@ -1214,6 +1225,11 @@ void Warp(SuperClass & super, ObjectClass * object, CellStruct const & offset, C
 		if (!Library::Gamma2::Chrono_Allowed(foot->GetTechnoType())) {
 			return;
 		}
+		// Type=ChronoSphere's SW.AffectsHouse=, SW.AffectsTarget=,
+		// Chronosphere.AffectsUnwarpable=.
+		if (Library::Gamma2::Chrono_Leaves(&super, foot)) {
+			return;
+		}
 	}
 	if (foot->IsInAir()) { // slot 21
 		return;
@@ -1231,14 +1247,25 @@ void Warp(SuperClass & super, ObjectClass * object, CellStruct const & offset, C
 	bool const inFactory = foot->WhatAmI() == AbstractType::Unit && InFactory(foot);
 	// The type is asked for again at each use in the original.
 	TechnoTypeClass const * const type = foot->GetTechnoType();
-	if (type->Organic && !type->Teleporter && !foot->IsInAir()) { // +0xD97, +0xCD4
+	bool kill = type->Organic && !type->Teleporter && !foot->IsInAir(); // +0xD97, +0xCD4
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Chronosphere.KillOrganic=, .KillTeleporters= (Ares
+		// 0.2).
+		kill = Library::Gamma2::Chrono_Kills(&super, type, kill);
+	}
+	if (kill) {
 		// The living do not survive the trip: their full strength as
 		// damage from the C4 warhead, defences ignored.
 		int damage = type->Strength; // +0xA0
 		foot->ReceiveDamage(&damage, 0, rules->C4Warhead, nullptr, true, false, super.Owner); // +0xFA8; slot 91
 		return;
 	}
-	if (foot->IsIronCurtained() || foot->IsImmobilized || foot->IsBeingWarpedOut() || foot->IsWarpingIn() // slot 88; +0x27C; slots 117, 118
+	bool curtained = foot->IsIronCurtained(); // slot 88
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Chronosphere.AffectsIronCurtain= (Ares 0.2).
+		curtained = Library::Gamma2::Chrono_Curtained(&super, curtained);
+	}
+	if (curtained || foot->IsImmobilized || foot->IsBeingWarpedOut() || foot->IsWarpingIn() // +0x27C; slots 117, 118
 		|| inFactory) {
 		return;
 	}
@@ -1351,14 +1378,45 @@ void LaunchChronoWarp(SuperClass & super, CellStruct const & cell, bool isPlayer
 	// The chronosphere's animation goes (Reset's block; the second removal
 	// through 0x6CE2D0, the same search).
 	super.Drop_Animation();
-	PlaceAnim(rules->ChronoBlastDest, target); // +0x32C
-	PlaceAnim(rules->ChronoBlast, source);     // +0x328
-	// The objects of the nine cells around ChronoMapCoords; the next one is
-	// read after each (one that died there may end the walk).
-	for (CellStruct const & by : Around) {
-		for (ObjectClass * object = ObjectsAt(Offset(super.ChronoMapCoords, by)); object != nullptr;
-			object = object->NextObject) {
-			Warp(super, object, by, cell);
+	AnimTypeClass * blastDest = rules->ChronoBlastDest; // +0x32C
+	AnimTypeClass * blastSrc = rules->ChronoBlast;      // +0x328
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Chronosphere.BlastDest=, .BlastSrc= (Ares 0.2).
+		blastDest = Library::Gamma2::Chrono_Blast(&super, true, blastDest);
+		blastSrc = Library::Gamma2::Chrono_Blast(&super, false, blastSrc);
+	}
+	PlaceAnim(blastDest, target);
+	PlaceAnim(blastSrc, source);
+	bool walked = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 SW.Range= (Ares 0.2): the chronosphere's own area
+		// round ChronoMapCoords, each object to its place round the cell.
+		int const reach = Library::Gamma2::Chrono_Reach(&super);
+		if (reach >= 0) {
+			walked = true;
+			for (int dy = -reach; dy <= reach; ++dy) {
+				for (int dx = -reach; dx <= reach; ++dx) {
+					CellStruct const by{static_cast<short>(dx), static_cast<short>(dy)};
+					if (!Library::Gamma2::Chrono_Covers(&super, by)) {
+						continue;
+					}
+					for (ObjectClass * object = ObjectsAt(Offset(super.ChronoMapCoords, by)); object != nullptr;
+						object = object->NextObject) {
+						Warp(super, object, by, cell);
+					}
+				}
+			}
+		}
+	}
+	if (walked) {
+	} else {
+		// The objects of the nine cells around ChronoMapCoords; the next one is
+		// read after each (one that died there may end the walk).
+		for (CellStruct const & by : Around) {
+			for (ObjectClass * object = ObjectsAt(Offset(super.ChronoMapCoords, by)); object != nullptr;
+				object = object->NextObject) {
+				Warp(super, object, by, cell);
+			}
 		}
 	}
 	Announce("EVA_ChronosphereActivated");
@@ -1841,7 +1899,12 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		ChronoMapCoords = cell; // +0x62
 		// 5 above the raised centre (0x437090, the sum 0x6CE240), and
 		// CreateChronoAnim adds 5 more.
-		CreateChronoAnim(RaisedCentre(cell) + Vector3D<int>(0, 0, 5)); // 0x6CB3A0
+		int lift = 5;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 SW.AnimationHeight= (Ares 0.2).
+			lift = Library::Gamma2::Chrono_Anim_Height(Type, lift);
+		}
+		CreateChronoAnim(RaisedCentre(cell) + Vector3D<int>(0, 0, lift)); // 0x6CB3A0
 		int warp = 4;
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma2 SW.PostDependent= (Ares 0.2): the warp named,
@@ -1869,6 +1932,14 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		CellClass * const target = DropCell(cell);
 		if (target != nullptr) {
 			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 [SuperWeapon] ParaDrop.* (Ares 0.2): the
+				// weapon's own planes.
+				if (Library::Gamma1::Super_Para_Drop(Type, Owner, plane, target)) {
+					if (isPlayer) {
+						Unready("EVA_ReinforcementsReady");
+					}
+					return;
+				}
 				// LIBRARY Beta3 side ParaDropInf=, ParaDropNum= (NPatch AE):
 				// any side's own lists for its paradrop (the American one
 				// stays the country's); the rest of the case as below.

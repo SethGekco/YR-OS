@@ -15,12 +15,15 @@
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
 #include "side/sideclass.h"
+#include "super/superweapontypeclass.h"
 #include "team/reinforcements.h"
 #include "unittype/unittypeclass.h"
 
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Not game functions: library Gamma 1's side and country sections (the
@@ -312,6 +315,264 @@ BuildingTypeClass * Base_Defense(int side, int index)
 	return Building(keys->Defenses[index]);
 }
 
+namespace {
+
+// A house's paradrop lists: the country's ParaDrop.Types=/Num= (Gamma 2)
+// over the side's.
+void House_Lists(HouseClass const * house, std::vector<std::string> & types, std::vector<int> & numbers)
+{
+	int const side = house->SideIndex;
+	SideKeys const * const keys = Keys_Of(side);
+	CountryKeys const * const country = house->Type != nullptr ? Country_Of(house->Type->ID) : nullptr;
+	bool const countryTypes = country != nullptr && country->HasDropTypes;
+	bool const countryNum = country != nullptr && country->HasDropNum;
+	bool const sideTypes = keys != nullptr && keys->HasDropTypes;
+	bool const sideNum = keys != nullptr && keys->HasDropNum;
+	// A key not given is gamemd's list of the side (the Allied for side 0,
+	// Yuri's for side 2, the Soviet for any other).
+	RulesClass const * const rules = RulesClass::Instance;
+	DynamicVectorClass<InfantryTypeClass *> const & infantry = side == 0 ? rules->AllyParaDropInf
+		: side == 2 ? rules->YuriParaDropInf : rules->SovParaDropInf;
+	DynamicVectorClass<int> const & counts = side == 0 ? rules->AllyParaDropNum
+		: side == 2 ? rules->YuriParaDropNum : rules->SovParaDropNum;
+	if (countryTypes) {
+		types = country->DropTypes;
+	} else if (sideTypes) {
+		types = keys->DropTypes;
+	} else {
+		for (int i = 0; i < infantry.Count; ++i) {
+			types.emplace_back(infantry.Items[i] != nullptr ? infantry.Items[i]->ID : "");
+		}
+	}
+	if (countryNum) {
+		numbers = country->DropNum;
+	} else if (sideNum) {
+		numbers = keys->DropNum;
+	} else {
+		for (int i = 0; i < counts.Count; ++i) {
+			numbers.push_back(counts.Items[i]);
+		}
+	}
+}
+
+// One PDPLANE-like plane of `plane` for each type of the lists that is
+// one, carrying its number.
+void Send(HouseClass * house, int plane, CellClass * target, std::vector<std::string> const & types,
+	std::vector<int> const & numbers)
+{
+	if (types.size() != numbers.size() || plane == -1 || target == nullptr) {
+		return; // lists of unequal length drop none, as gamemd's
+	}
+	for (std::size_t i = 0; i < types.size(); ++i) {
+		int const soldier = types[i].empty() ? -1 : InfantryTypeClass::FindIndex(types[i].c_str());
+		if (soldier != -1) {
+			Reinforcements::Create_Paradrop(house, plane, 1, Mission::ParadropApproach, target, nullptr, soldier,
+				numbers[i]);
+			continue;
+		}
+		int const vehicle = types[i].empty() ? -1 : UnitTypeClass::FindIndex(types[i].c_str());
+		if (vehicle == -1) {
+			continue;
+		}
+		DroppingUnits = true;
+		Reinforcements::Create_Paradrop(house, plane, 1, Mission::ParadropApproach, target, nullptr, vehicle,
+			numbers[i]);
+		DroppingUnits = false;
+	}
+}
+
+// Gamma 2 (Ares 0.2): a Type=ParaDrop or Type=AmerParaDrop weapon's
+// ParaDrop.* (or Paradrop.*) keys, by the weapon's ID; the keys upper
+// case with the prefix PARADROP.
+std::vector<std::pair<std::string, std::vector<std::pair<std::string, std::string>>>> SuperDrops;
+
+std::string Upper(char const * text)
+{
+	std::string out = text != nullptr ? text : "";
+	for (char & c : out) {
+		c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+	}
+	return out;
+}
+
+std::vector<std::pair<std::string, std::string>> const * Drop_Keys(SuperWeaponTypeClass const * type)
+{
+	if (!In_Series() || !Gamma2::In_Series() || type == nullptr || (type->Type != 5 && type->Type != 6)) {
+		return nullptr;
+	}
+	std::string const id = Upper(type->ID);
+	for (auto const & entry : SuperDrops) {
+		if (entry.first == id) {
+			return entry.second.empty() ? nullptr : &entry.second;
+		}
+	}
+	return nullptr;
+}
+
+std::string const * Drop_Key(std::vector<std::pair<std::string, std::string>> const & keys, std::string const & key)
+{
+	for (auto const & entry : keys) {
+		if (entry.first == key) {
+			return &entry.second;
+		}
+	}
+	return nullptr;
+}
+
+// The prefixes plane `number` is read under, in order: the country's,
+// the side's and the weapon's plane X (from the second), then their
+// default plane.
+std::vector<std::string> Drop_Prefixes(HouseClass const * house, int number)
+{
+	std::string const country = house->Type != nullptr ? Upper(house->Type->ID) : std::string();
+	std::string const side = house->SideIndex >= 0 && house->SideIndex < SideClass::Array.Count
+		? Upper(SideClass::Array.Items[house->SideIndex]->ID) : std::string();
+	std::vector<std::string> prefixes;
+	if (number >= 2) {
+		std::string const plane = "PLANE" + std::to_string(number) + ".";
+		if (!country.empty()) {
+			prefixes.push_back("PARADROP." + country + "." + plane);
+		}
+		if (!side.empty()) {
+			prefixes.push_back("PARADROP." + side + "." + plane);
+		}
+		prefixes.push_back("PARADROP." + plane);
+	}
+	if (!country.empty()) {
+		prefixes.push_back("PARADROP." + country + ".");
+	}
+	if (!side.empty()) {
+		prefixes.push_back("PARADROP." + side + ".");
+	}
+	prefixes.push_back("PARADROP.");
+	return prefixes;
+}
+
+std::vector<char> Buffer(std::string const & text)
+{
+	std::vector<char> buffer(text.begin(), text.end());
+	buffer.push_back('\0');
+	return buffer;
+}
+
+} // namespace
+
+void Read_Super_Drop_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || !Gamma2::In_Series() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	std::string const id = Upper(type->ID);
+	std::vector<std::pair<std::string, std::string>> * keys = nullptr;
+	for (auto & entry : SuperDrops) {
+		if (entry.first == id) {
+			keys = &entry.second;
+		}
+	}
+	int const count = ini->GetKeyCount(type->ID);
+	for (int i = 0; i < count; ++i) {
+		char const * const name = ini->GetKeyName(type->ID, i);
+		if (name == nullptr || (std::strncmp(name, "ParaDrop.", 9) != 0 && std::strncmp(name, "Paradrop.", 9) != 0)) {
+			continue;
+		}
+		char value[0x200];
+		ini->ReadString(type->ID, name, "", value, sizeof(value));
+		if (keys == nullptr) {
+			SuperDrops.emplace_back(id, std::vector<std::pair<std::string, std::string>>());
+			keys = &SuperDrops.back().second;
+		}
+		std::string const key = "PARADROP." + Upper(name + 9);
+		bool stored = false;
+		for (auto & entry : *keys) {
+			if (entry.first == key) {
+				entry.second = value;
+				stored = true;
+			}
+		}
+		if (!stored) {
+			keys->emplace_back(key, value);
+		}
+	}
+}
+
+int Drop_Planes(SuperWeaponTypeClass const * type, HouseClass const * house)
+{
+	auto const * const keys = Drop_Keys(type);
+	if (keys == nullptr || house == nullptr) {
+		return -1;
+	}
+	for (std::string const & prefix : Drop_Prefixes(house, 1)) {
+		if (std::string const * const count = Drop_Key(*keys, prefix + "COUNT")) {
+			int const planes = std::atoi(count->c_str());
+			return planes > 0 ? planes : 0;
+		}
+	}
+	return 1;
+}
+
+void Drop_Plan(SuperWeaponTypeClass const * type, HouseClass const * house, int number, int plane, int & aircraft,
+	std::vector<std::string> & types, std::vector<int> & numbers)
+{
+	types.clear();
+	numbers.clear();
+	aircraft = Drop_Plane(house, plane);
+	auto const * const keys = Drop_Keys(type);
+	if (keys == nullptr || house == nullptr) {
+		return;
+	}
+	std::vector<std::string> const prefixes = Drop_Prefixes(house, number);
+	// The aircraft, read on its own; a name no type has is passed over.
+	for (std::string const & prefix : prefixes) {
+		if (std::string const * const name = Drop_Key(*keys, prefix + "AIRCRAFT")) {
+			int const index = AircraftTypeClass::FindIndex(Trimmed(Buffer(*name).data()).c_str());
+			if (index != -1) {
+				aircraft = index;
+				break;
+			}
+		}
+	}
+	// The types with the numbers given beside them.
+	for (std::string const & prefix : prefixes) {
+		if (std::string const * const named = Drop_Key(*keys, prefix + "TYPES")) {
+			std::vector<char> list = Buffer(*named);
+			types = Names(list.data());
+			if (std::string const * const counted = Drop_Key(*keys, prefix + "NUM")) {
+				std::vector<char> counts = Buffer(*counted);
+				numbers = Numbers(counts.data());
+			}
+			return;
+		}
+	}
+	// None: the American paradrop's lists, else the house's.
+	if (type->Type == 6) {
+		RulesClass const * const rules = RulesClass::Instance;
+		for (int i = 0; i < rules->AmerParaDropInf.Count; ++i) {
+			types.emplace_back(rules->AmerParaDropInf.Items[i] != nullptr ? rules->AmerParaDropInf.Items[i]->ID : "");
+		}
+		for (int i = 0; i < rules->AmerParaDropNum.Count; ++i) {
+			numbers.push_back(rules->AmerParaDropNum.Items[i]);
+		}
+		return;
+	}
+	House_Lists(house, types, numbers);
+}
+
+bool Super_Para_Drop(SuperWeaponTypeClass const * type, HouseClass * house, int plane, CellClass * target)
+{
+	int const planes = Drop_Planes(type, house);
+	if (planes < 0) {
+		return false;
+	}
+	for (int number = 1; number <= planes; ++number) {
+		int aircraft = plane;
+		std::vector<std::string> types;
+		std::vector<int> numbers;
+		Drop_Plan(type, house, number, plane, aircraft, types, numbers);
+		Send(house, aircraft, target, types, numbers);
+	}
+	return true;
+}
+
 bool Para_Drop(HouseClass * house, int plane, CellClass * target)
 {
 	if (house == nullptr) {
@@ -330,52 +591,10 @@ bool Para_Drop(HouseClass * house, int plane, CellClass * target)
 		return false;
 	}
 	plane = aircraft;
-	// A key not given is gamemd's list of the side (the Allied for side 0,
-	// Yuri's for side 2, the Soviet for any other).
-	RulesClass const * const rules = RulesClass::Instance;
-	DynamicVectorClass<InfantryTypeClass *> const & infantry = side == 0 ? rules->AllyParaDropInf
-		: side == 2 ? rules->YuriParaDropInf : rules->SovParaDropInf;
-	DynamicVectorClass<int> const & counts = side == 0 ? rules->AllyParaDropNum
-		: side == 2 ? rules->YuriParaDropNum : rules->SovParaDropNum;
 	std::vector<std::string> types;
-	if (countryTypes) {
-		types = country->DropTypes;
-	} else if (sideTypes) {
-		types = keys->DropTypes;
-	} else {
-		for (int i = 0; i < infantry.Count; ++i) {
-			types.emplace_back(infantry.Items[i] != nullptr ? infantry.Items[i]->ID : "");
-		}
-	}
 	std::vector<int> numbers;
-	if (countryNum) {
-		numbers = country->DropNum;
-	} else if (sideNum) {
-		numbers = keys->DropNum;
-	} else {
-		for (int i = 0; i < counts.Count; ++i) {
-			numbers.push_back(counts.Items[i]);
-		}
-	}
-	if (types.size() != numbers.size() || plane == -1 || target == nullptr) {
-		return true; // lists of unequal length drop none, as gamemd's
-	}
-	for (std::size_t i = 0; i < types.size(); ++i) {
-		int const soldier = types[i].empty() ? -1 : InfantryTypeClass::FindIndex(types[i].c_str());
-		if (soldier != -1) {
-			Reinforcements::Create_Paradrop(house, plane, 1, Mission::ParadropApproach, target, nullptr, soldier,
-				numbers[i]);
-			continue;
-		}
-		int const vehicle = types[i].empty() ? -1 : UnitTypeClass::FindIndex(types[i].c_str());
-		if (vehicle == -1) {
-			continue;
-		}
-		DroppingUnits = true;
-		Reinforcements::Create_Paradrop(house, plane, 1, Mission::ParadropApproach, target, nullptr, vehicle,
-			numbers[i]);
-		DroppingUnits = false;
-	}
+	House_Lists(house, types, numbers);
+	Send(house, plane, target, types, numbers);
 	return true;
 }
 
@@ -509,6 +728,7 @@ BuildingTypeClass * Ai_Power_Plant(HouseClass * house, BuildingTypeClass * plant
 void Reset_Sides()
 {
 	Sides.clear();
+	SuperDrops.clear();
 	Countries.clear();
 	DroppingUnits = false;
 }

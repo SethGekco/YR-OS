@@ -182,6 +182,19 @@ void Read_Super_Weapon_General(SuperWeaponTypeClass * type, INIClass * ini)
 	Read_Cursor(ini, section, "Cursor.", keys.Cursor);
 	Read_Cursor(ini, section, "NoCursor.", keys.NoCursorKeys);
 	keys.NoCursor = Resolved(keys.NoCursorKeys, keys.Cursor);
+	// Gamma 2 (0.2): the cursors of any weapon, as Action=Custom's (its
+	// own action, so the click fires this weapon).
+	if (Gamma2::In_Series() && !keys.Custom) {
+		static char const * const Names[12] = {"Cursor.Frame", "Cursor.Count", "Cursor.Interval", "Cursor.MiniFrame",
+			"Cursor.MiniCount", "Cursor.HotSpot", "NoCursor.Frame", "NoCursor.Count", "NoCursor.Interval",
+			"NoCursor.MiniFrame", "NoCursor.MiniCount", "NoCursor.HotSpot"};
+		for (char const * const name : Names) {
+			if (ini->ReadString(section, name, "", value, sizeof value) != 0) {
+				keys.Custom = true;
+				break;
+			}
+		}
+	}
 	if (keys.Custom) {
 		// The executable read Custom as no action (0).
 		type->Action = First_Action + 2 * type->ArrayIndex;

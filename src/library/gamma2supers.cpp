@@ -314,6 +314,8 @@ bool Psychic_Reveal(SuperClass const * super, CoordStruct const & coords)
 	return true;
 }
 
+bool Find_Dependent(HouseClass const * house, SuperClass * & dependent);
+
 int Post_Dependent(SuperClass const * super, int fallback)
 {
 	if (!In_Series() || super == nullptr || super->Type == nullptr) {
@@ -337,11 +339,41 @@ int Post_Dependent(SuperClass const * super, int fallback)
 	return fallback;
 }
 
+// The chronosphere Pre_Dependent gave the warp fired last, by its house.
+static HouseClass const * SphereOwner = nullptr;
+static SuperWeaponTypeClass const * SphereType = nullptr;
+
 bool Pre_Dependent(HouseClass const * house, SuperClass * & dependent)
 {
 	if (!In_Series() || house == nullptr) {
 		return false;
 	}
+	bool const found = Find_Dependent(house, dependent);
+	SphereOwner = house;
+	SphereType = dependent != nullptr ? dependent->Type : nullptr;
+	return found;
+}
+
+SuperWeaponTypeClass const * Warp_Sphere(SuperClass const * warp)
+{
+	if (!In_Series() || warp == nullptr || warp->Owner == nullptr) {
+		return nullptr;
+	}
+	if (SphereOwner == warp->Owner && SphereType != nullptr) {
+		return SphereType;
+	}
+	DynamicVectorClass<SuperClass *> const & supers = warp->Owner->Supers;
+	for (int i = 0; i < supers.Count; ++i) {
+		SuperClass const * const super = supers.Items[i];
+		if (super != nullptr && super->Type != nullptr && super->Type->Type == 3) {
+			return super->Type;
+		}
+	}
+	return nullptr;
+}
+
+bool Find_Dependent(HouseClass const * house, SuperClass * & dependent)
+{
 	dependent = nullptr;
 	DynamicVectorClass<SuperClass *> const & supers = house->Supers;
 	auto const found = Pending.find(house);
@@ -366,6 +398,8 @@ bool Pre_Dependent(HouseClass const * house, SuperClass * & dependent)
 
 void Reset_Super_Keys()
 {
+	SphereOwner = nullptr;
+	SphereType = nullptr;
 	Supers.clear();
 	Pending.clear();
 }

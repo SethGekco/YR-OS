@@ -25,6 +25,7 @@ class Surface;
 class SuperClass;
 struct LightingStruct;
 class SuperWeaponTypeClass;
+class TechnoTypeClass;
 enum class AbstractType : int;
 class CellClass;
 class CCINIClass;
@@ -713,6 +714,29 @@ bool Protect(SuperClass * super, CellStruct const & cell, CoordStruct const & ce
 //   (no) spare those, Mutate.KillNatural= (yes) kills a Natural=yes one
 //   (by C4Warhead) in place of mutating it.
 bool Mutate(SuperClass * super, CellStruct const & cell, CoordStruct const & centre);
+// - Type=ChronoSphere (3), its keys read for the warp (Warp_Sphere: the
+//   chronosphere Pre_Dependent gave the warp fired, else the house's
+//   first). Chrono_Anim and Chrono_Anim_Height: the first click's
+//   animation (SW.Animation=, ChronoPlacement) and lift (SW.AnimationHeight=,
+//   gamemd's 5; CreateChronoAnim adds 5 more); Chrono_Blast: the warp's
+//   Chronosphere.BlastSrc= (ChronoBlast) and .BlastDest= (ChronoBlastDest);
+//   Chrono_Reach and Chrono_Covers: the chronosphere's SW.Range= round
+//   its cell (-1: gamemd's nine); Chrono_Leaves: a foot SW.AffectsHouse=
+//   (all), SW.AffectsTarget= (infantry,units) or
+//   Chronosphere.AffectsUnwarpable= (yes; no: a Warpable=no type stays)
+//   leaves alone; Chrono_Kills: Chronosphere.KillOrganic= (yes: gamemd's
+//   organic non-teleporters die) and .KillTeleporters= (no);
+//   Chrono_Curtained: Chronosphere.AffectsIronCurtain= (no: gamemd skips
+//   the curtained).
+SuperWeaponTypeClass const * Warp_Sphere(SuperClass const * warp);
+AnimTypeClass * Chrono_Anim(SuperClass const * sphere, AnimTypeClass * anim);
+int Chrono_Anim_Height(SuperWeaponTypeClass const * sphere, int height);
+AnimTypeClass * Chrono_Blast(SuperClass const * warp, bool destination, AnimTypeClass * anim);
+int Chrono_Reach(SuperClass const * warp);
+bool Chrono_Covers(SuperClass const * warp, CellStruct const & by);
+bool Chrono_Leaves(SuperClass const * warp, TechnoClass const * foot);
+bool Chrono_Kills(SuperClass const * warp, TechnoTypeClass const * type, bool kill);
+bool Chrono_Curtained(SuperClass const * warp, bool curtained);
 bool Own_Anim(SuperWeaponTypeClass const * type);
 AnimTypeClass * Type_Anim(SuperClass const * super, AnimTypeClass * given, bool heightGiven, int & height);
 void Reset_Super_Kinds();

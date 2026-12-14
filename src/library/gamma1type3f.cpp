@@ -190,6 +190,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 	Alpha5::Read_Ares_Storm(type, ini);
 	Alpha2::Read_Ares_Nuke(type, ini);
 	Alpha2::Read_Ares_Dominator(type, ini);
+	Read_Super_Drop_Keys(type, ini);
 	Sonar_Action(type);
 }
 
