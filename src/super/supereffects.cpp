@@ -1,3 +1,4 @@
+#include "library/delta3.h"
 #include "library/gamma2.h"
 #include "super/chronoscreeneffect.h"
 #include "library/alpha2.h"
@@ -890,6 +891,10 @@ void PsyDom::Fire()
 				}
 				AnimClass * const ring = GameNew<AnimClass>(ringType, where, 0, 1, 0x600u, 0, false);
 				techno->MindControlRingAnim = ring; // +0x2C8
+				if constexpr (Library::Points) {
+					// LIBRARY Delta3 (Phobos 0.3): kept for an uncloak.
+					Library::Delta3::Note_Ring(techno, ring, offsetZ, false);
+				}
 				if (ring != nullptr) {
 					ring->SetOwnerObject(techno); // 0x424B50
 				}

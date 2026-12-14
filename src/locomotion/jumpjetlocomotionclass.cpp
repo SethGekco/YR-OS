@@ -6,6 +6,7 @@
 #include "game/initialvalues.h"
 #include "graphics/matrix3dmath.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
 #include "library/gamma11.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -377,7 +378,8 @@ void JumpjetLocomotionClass::Process_Ascending()
 	if (height <= threshold) {
 		return;
 	}
-	MaxSpeed = static_cast<double>(Speed); // +0x78, +0x20
+	// LIBRARY Delta3 (Phobos 0.3): the speed modifiers too, here and below.
+	MaxSpeed = static_cast<double>(Library::Points ? Library::Delta3::Modified_Speed(static_cast<FootClass *>(LinkedTo), Speed) : Speed); // +0x78, +0x20
 	CoordStruct const at = object->Location;
 	DirStruct const toward = Facing_Toward(at, DestinationCoords); // +0x40
 	LocomotionFacing.SetDesired(toward); // 0x4C9220
@@ -473,14 +475,14 @@ void JumpjetLocomotionClass::Movement_AI()
 	// also taken for a NaN.
 	if (MaxSpeed > CurrentSpeed) { // +0x78, +0x70
 		double const faster = FPU::Chop_Add(static_cast<double>(Accel), CurrentSpeed); // +0x30
-		double const top = static_cast<double>(Speed); // +0x20
+		double const top = static_cast<double>(Library::Points ? Library::Delta3::Modified_Speed(static_cast<FootClass *>(LinkedTo), Speed) : Speed); // +0x20
 		CurrentSpeed = faster >= top ? top : faster;
 	}
 	if (!(MaxSpeed >= CurrentSpeed)) {
 		double const slower = FPU::Chop_Subtract(CurrentSpeed, FPU::Chop_Multiply(static_cast<double>(Accel), 1.5));
 		CurrentSpeed = slower > 0.0 ? slower : 0.0;
 	}
-	foot->SetSpeedPercentage(FPU::Chop_Divide(CurrentSpeed, static_cast<double>(Speed))); // slot 337
+	foot->SetSpeedPercentage(FPU::Chop_Divide(CurrentSpeed, static_cast<double>(Library::Points ? Library::Delta3::Modified_Speed(static_cast<FootClass *>(LinkedTo), Speed) : Speed))); // slot 337
 
 	// Over the destination's cell (each coordinate over 256 toward zero,
 	// compared as 16 bits)?
@@ -697,10 +699,10 @@ void JumpjetLocomotionClass::Process_Cruising()
 			State = Descending;
 			foot->TryNextPlanningTokenNode();
 		}
-	} else if (distance < Speed) { // +0x20
+	} else if (distance < (Library::Points ? Library::Delta3::Modified_Speed(static_cast<FootClass *>(LinkedTo), Speed) : Speed)) { // +0x20
 		// Within a step: an eighth of the speed, half the height (a
 		// jumpjet with a target keeps its height).
-		MaxSpeed = static_cast<double>(Speed / 8);
+		MaxSpeed = static_cast<double>((Library::Points ? Library::Delta3::Modified_Speed(static_cast<FootClass *>(LinkedTo), Speed) : Speed) / 8);
 		if (foot->Target == nullptr) {
 			CurrentHeight = Height / 2;
 		}

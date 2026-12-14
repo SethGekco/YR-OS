@@ -16,6 +16,7 @@
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
@@ -354,6 +355,19 @@ int main()
 		Check("naval: the last", cell.CanThisExistHere(-1, &naval, &own));
 		cell.IsoTileTypeIndex = 114;
 		Check("naval: past it", !cell.CanThisExistHere(-1, &naval, &own));
+		// LIBRARY Delta3 (Phobos 0.3): WaterBound=no (speed type -1) puts a
+		// naval building on land like any other; Delta 2 keeps the water.
+		naval.SpeedType = -1;
+		Library::Clear();
+		Library::Select(Library::Id::Delta3);
+		Check("delta3 naval: WaterBound=no on buildable land", cell.CanThisExistHere(-1, &naval, &own));
+		naval.SpeedType = 5;
+		Check("delta3 naval: WaterBound=yes still wants water", !cell.CanThisExistHere(-1, &naval, &own));
+		naval.SpeedType = -1;
+		Library::Clear();
+		Library::Select(Library::Id::Delta2);
+		Check("delta2 naval: only on water", !cell.CanThisExistHere(-1, &naval, &own));
+		Library::Clear();
 		cell.IsoTileTypeIndex = 0;
 		IsometricTileTypeClass::WaterSet = savedWaterSet;
 

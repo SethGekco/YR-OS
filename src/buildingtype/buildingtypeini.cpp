@@ -8,6 +8,7 @@
 #include "audio/vocclass.h"
 #include "game/initialvalues.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "ini/cciniclass.h"
@@ -220,11 +221,20 @@ bool BuildingTypeClass::LoadFromINI(INIClass * ini)
 				break;
 			}
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 (Phobos 0.3): the rest read apart, below.
+			if (i >= 10 && Library::Delta3::In_Series()) {
+				break;
+			}
+		}
 		Point2D flash = ReadNumberedPoint(&art, image, "MuzzleFlash", i);
 		if (flash.X == 0xFFFF && flash.Y == 0xFFFF) {
 			flash = Point2D{0, 0};
 		}
 		flashes[i] = flash;
+	}
+	if constexpr (Library::Points) {
+		Library::Delta3::Read_Muzzle_Flashes(this, &art, image);
 	}
 	// The damage fires' offsets, DamageFireOffset0 to 7, from the art; the
 	// first one not read is the zero point (0x89C8D0) and ends the list.

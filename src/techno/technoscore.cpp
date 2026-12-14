@@ -4,6 +4,7 @@
 
 #include "techno/technoclass.h"
 
+#include "library/delta3.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma7.h"
@@ -299,6 +300,8 @@ void TechnoClass::RegisterKill(HouseClass * destroyer)
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma12 trigger events 84, 83 and 85 (Ares 3.0).
 		Library::Gamma12::Raise_Death(this, nullptr, destroyer);
+		// LIBRARY Delta3 (Phobos 0.3): a vehicle's own death events too.
+		Library::Delta3::Unit_Kill_Events(this, destroyer != nullptr);
 	}
 	Raise_Death_Events(this, destroyer != nullptr);
 	if (destroyer != nullptr) {

@@ -4,6 +4,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
 #include "library/gamma12.h"
 #include "library/gamma5.h"
 #include "library/library.h"
@@ -155,6 +156,10 @@ void TechnoClass::UpdateCloak(bool force)
 			CloakState = 0;
 			CloakDelayTimer.Start(FPU::Ftol(FPU::Chop_Multiply(RulesClass::Instance->CloakDelay, 900.0))); // +0x240; +0x1410, 0x7E27F8
 			Mark(MarkType::Change);
+			if constexpr (Library::Points) {
+				// LIBRARY Delta3 (Phobos 0.3): the mind-control ring again.
+				Library::Delta3::Restore_Ring(this);
+			}
 		} else if (look == 1) {
 			if (IsReadyToCloak()) {
 				Cloak(true);

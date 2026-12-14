@@ -221,6 +221,7 @@ void Reset()
 {
 	burst = Burst{};
 	firerHouses.clear();
+	Reset_Draw();
 }
 
 } // namespace Delta3

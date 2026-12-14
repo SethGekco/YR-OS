@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma11.h"
 #include "library/gamma2.h"
@@ -128,7 +129,9 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 			if ((Library::Points ? object->GetHealthPercentage() == yellow || !Library::Gamma11::Engineer_Repairable(type)
 								 : object->GetHealthPercentage() == yellow)
 				&& !rubble) {
-				return type->Grinding ? 11 : 32; // +0x16AD
+				// LIBRARY Delta3 (Phobos 0.3): only its own house's grinder
+				// that takes soldiers.
+				return (Library::Points ? Library::Delta3::Engineer_Grinds(this, building) : type->Grinding) ? 11 : 32; // +0x16AD
 			}
 			return 29;
 		}
@@ -431,6 +434,13 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 	// A Grinding building of the player's: in for cash; another's: no.
 	if (action == 7 && object->WhatAmI() == AbstractType::Building && Owner->IsControlledByCurrentPlayer()
 		&& !object->IsStrange() && building->Type->Grinding) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 (Phobos 0.3): NoEnter at one that does not take
+			// soldiers.
+			if (!Library::Delta3::Grinder_Takes(building->Type, this)) {
+				return 31;
+			}
+		}
 		return object->GetOwningHouse() == HouseClass::CurrentPlayer ? 11 : 31; // slot 15; 0xA83D4C
 	}
 

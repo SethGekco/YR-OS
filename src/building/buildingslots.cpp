@@ -6,6 +6,7 @@
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/library.h"
@@ -297,7 +298,10 @@ CoordStruct * BuildingClass::vt_entry_300(CoordStruct * result, int weaponIndex)
 	Point2D pixel;
 	bool offset = false;
 	if (Type->CanBeOccupied && GetOccupantCount() > 0) { // +0x520, +0x157B; slot 258
-		TacticalClass::Instance->ApplyMatrix_Pixel(&pixel, &Type->MuzzleFlash[FiringOccupantIndex]); // 0x887324; +0x1588, +0x69C; 0x6D2070
+		// LIBRARY Delta3 (Phobos 0.3): past the tenth too.
+		TacticalClass::Instance->ApplyMatrix_Pixel(&pixel, Library::Points
+				? Library::Delta3::Muzzle_Flash(Type, FiringOccupantIndex)
+				: &Type->MuzzleFlash[FiringOccupantIndex]); // 0x887324; +0x1588, +0x69C; 0x6D2070
 		offset = true;
 	} else if (Type->PrimaryFirePixelOffset.X != 0xFFFF || Type->PrimaryFirePixelOffset.Y != 0xFFFF) { // +0xE44
 		TacticalClass::Instance->ApplyMatrix_Pixel(&pixel, &Type->PrimaryFirePixelOffset);

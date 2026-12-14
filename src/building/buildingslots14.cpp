@@ -9,6 +9,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -248,7 +249,10 @@ CoordStruct * BuildingClass::GetFLH(CoordStruct * result, int weaponIndex, Coord
 	// A garrison fires from the firing occupant's muzzle flash, in pixels
 	// from the building's corner (slot 43).
 	if (type->CanBeOccupied && GetOccupantCount() > 0) { // +0x157B; slot 258
-		TacticalClass::Instance->ApplyMatrix_Pixel(&pixel, &type->MuzzleFlash[FiringOccupantIndex]); // 0x887324; +0x1588, +0x69C; 0x6D2070
+		// LIBRARY Delta3 (Phobos 0.3): past the tenth too.
+		TacticalClass::Instance->ApplyMatrix_Pixel(&pixel, Library::Points
+				? Library::Delta3::Muzzle_Flash(type, FiringOccupantIndex)
+				: &type->MuzzleFlash[FiringOccupantIndex]); // 0x887324; +0x1588, +0x69C; 0x6D2070
 		CoordStruct const * const corner = GetRenderCoords(&buffer); // slot 43
 		*result = CoordStruct{corner->X + pixel.X, corner->Y + pixel.Y, corner->Z};
 		return result;

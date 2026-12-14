@@ -6,6 +6,8 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
@@ -460,6 +462,12 @@ void LaserDrawClass::DrawHouseColor()
 		ColorStruct const next = Halved(current);
 		int const faint = additive ? 8 : 0x40;
 		if (next.R < faint && next.G < faint && next.B < faint) {
+			if constexpr (Library::Points) {
+				// LIBRARY Delta3 (Phobos 0.3): on to Thickness, in this colour.
+				if (Library::Delta3::Laser_Thick()) {
+					continue;
+				}
+			}
 			break;
 		}
 		current = next;

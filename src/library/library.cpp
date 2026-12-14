@@ -731,6 +731,9 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		if (Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12 || Chosen[index] == Id::Gamma12A) {
 			Gamma11::Read_Anim_Type(type, ini);
 		}
+		if (Family(Chosen[index]) == 3) {
+			Delta3::Read_Anim_Type(type, ini);
+		}
 	}
 }
 
@@ -974,6 +977,7 @@ void Read_General(CCINIClass * ini)
 			Delta2::Read_Shield_Types(ini);
 			Delta2::Read_Radiation_Types(ini);
 			Delta2::Read_UI_Rules(ini);
+			Delta3::Read_General(ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {

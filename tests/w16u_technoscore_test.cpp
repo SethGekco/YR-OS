@@ -10,6 +10,7 @@
 // VERIFIES 0x703230
 #include "w12n_common.h"
 
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -368,6 +369,23 @@ int main()
 	Check("events: and 0x1D", Raises(grunt, 0x1D, [&] { grunt.RegisterDestruction(nullptr); }));
 	ready(grunt);
 	Check("events: by a house, 7", Raises(grunt, 7, [&] { grunt.RegisterKill(&h.Killers); }));
+	// LIBRARY Delta3 (Phobos 0.3): a vehicle killed by a house alone raises
+	// its own events too (7 with the house, 0x30, 0x1D); Delta 2 not.
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	ready(tank);
+	Check("delta3 events: a vehicle by a house, 7", Raises(tank, 7, [&] { tank.RegisterKill(&h.Killers); }));
+	ready(tank);
+	Check("delta3 events: and 0x30", Raises(tank, 0x30, [&] { tank.RegisterKill(&h.Killers); }));
+	ready(tank);
+	Check("delta3 events: and 0x1D", Raises(tank, 0x1D, [&] { tank.RegisterKill(&h.Killers); }));
+	ready(tank);
+	Check("delta3 events: by no house, no 7", !Raises(tank, 7, [&] { tank.RegisterKill(nullptr); }));
+	Library::Clear();
+	Library::Select(Library::Id::Delta2);
+	ready(tank);
+	Check("delta2 events: a vehicle by a house, no 7", !Raises(tank, 7, [&] { tank.RegisterKill(&h.Killers); }));
+	Library::Clear();
 	ready(grunt);
 	grunt.IsAlive = false;
 	Check("events: none once dead", !Raises(grunt, 0x30, [&] { grunt.RegisterDestruction(nullptr); }));

@@ -12,6 +12,8 @@
 // so the branch that makes one (CellClass::InitLightConvert, verified
 // elsewhere) is not run. The tint words are [ColorAdd] packed by hand for
 // colour modes 2 and 0 (TintWord's packing, as BuildingClass::DrawIt's).
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "w12n_common.h"
 #include "w12u_shapespy.h"
 
@@ -25,6 +27,7 @@
 #include "techno/technoclass.h"
 
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 using namespace W12n;
@@ -189,6 +192,29 @@ void TestPlain(Scene & scene)
 	Check("flags 0x601: drawn 0x2601", One(scene, draws, 3, 123, 0x2601));
 	anim->AnimFlags = 0x600;
 
+	delete anim;
+}
+
+// LIBRARY Delta3 XDrawOffset= (Phobos 0.3): across by it, as YDrawOffset=
+// down; Delta 2 does not read it.
+void TestXOffset(Scene & scene)
+{
+	AnimTypeClass & type = Plain(scene);
+	std::strcpy(type.ID, "W18WXOFF");
+	AnimClass * const anim = Make(type);
+	CCINIClass ini;
+	ini.WriteString("W18WXOFF", "XDrawOffset", "-7");
+	for (Library::Id const id : {Library::Id::Delta3, Library::Id::Delta2}) {
+		bool const delta3 = id == Library::Id::Delta3;
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Anim_Type(&type, &ini);
+		std::vector<ShapeSpy::Drawn> const draws = Draw(scene, anim);
+		Check(delta3 ? "delta3 XDrawOffset=-7: 7 to the left" : "delta2: XDrawOffset not read",
+			draws.size() == 1 && draws[0].Where.X == (delta3 ? 93 : 100) && draws[0].Where.Y == 123);
+	}
+	Library::Clear();
+	type.ID[0] = '\0';
 	delete anim;
 }
 
@@ -523,6 +549,7 @@ int main()
 
 	int const anims = AnimClass::Array.Count;
 	TestPlain(scene);
+	TestXOffset(scene);
 	TestNothing(scene);
 	TestTranslucency(scene);
 	TestPalettes(scene, schemeIndex);

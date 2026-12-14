@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
+#include "library/delta3.h"
 #include "library/gamma10.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -33,7 +34,10 @@ void BuildingClass::KillOccupants(TechnoClass * killer)
 			// checked against the ten entries (kept; a building never
 			// holds more).
 			Point2D pixel;
-			TacticalClass::Instance->ApplyMatrix_Pixel(&pixel, &Type->MuzzleFlash[i]); // +0x1588
+			// LIBRARY Delta3 (Phobos 0.3): past the tenth too.
+			TacticalClass::Instance->ApplyMatrix_Pixel(&pixel, Library::Points
+					? Library::Delta3::Muzzle_Flash(Type, i)
+					: &Type->MuzzleFlash[i]); // +0x1588
 			CoordStruct at{pixel.X, pixel.Y, 0};
 			CoordStruct render;
 			GetRenderCoords(&render); // slot 43

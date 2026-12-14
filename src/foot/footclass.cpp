@@ -1,6 +1,7 @@
 #include "foot/footclass.h"
 
 #include "cell/cellclass.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
@@ -323,6 +324,12 @@ bool FootClass::EnterGrinder()
 	auto const & grinders = Owner->Grinders; // +0x21C; +0x98 (Items +0x9C, Count +0xA8)
 	for (int i = grinders.Count - 1; i >= 0; --i) {
 		BuildingClass * const grinder = grinders.Items[i];
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 (Phobos 0.3): one that takes it.
+			if (!Library::Delta3::Grinder_Takes(grinder->Type, this)) {
+				continue;
+			}
+		}
 		CoordStruct there;
 		CoordStruct here;
 		grinder->GetCoords(&there); // slot 18

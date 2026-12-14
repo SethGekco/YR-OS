@@ -7,6 +7,8 @@
 #include "graphics/rlealphablitters.h"
 #include "graphics/rleblitters.h"
 #include "graphics/xlatblitters.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "lighting/alphalightingremapclass.h"
 #include "runtime/color.h"
 #include "runtime/fixes.h"
@@ -312,6 +314,10 @@ void ConvertClass::AllocateBlitters()
 // gamemd 0x490490 ConvertClass::DeleteBlitters() (?)
 void ConvertClass::DeleteBlitters()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 FixTransparencyBlitters= (Phobos 0.3): its copies too.
+		Library::Delta3::Forget_Convert(this);
+	}
 	static constexpr unsigned char Order[50] = {
 		0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
 		25, 26, 27, 28, 29, 33, 34, 30, 31, 32, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49,
@@ -533,7 +539,9 @@ RLEBlitter * ConvertClass::SelectRLEBlitter(BlitterFlags flags)
 		if ((bits & Alpha) != 0) {
 			return RLEBlitters[30]; // +0x148 RLEBlitTransLucent25AlphaZRead
 		}
-		return RLEBlitters[11]; // +0xFC RLEBlitTransLucent25ZRead
+		// LIBRARY Delta3 FixTransparencyBlitters= (Phobos 0.3).
+		return Library::Points ? Library::Delta3::Lucent_RLE(this, 25, RLEBlitters[11])
+			: RLEBlitters[11]; // +0xFC RLEBlitTransLucent25ZRead
 	}
 	if (lucent == 4) {
 		if ((bits & ZReadWrite) != 0) {
@@ -557,7 +565,9 @@ RLEBlitter * ConvertClass::SelectRLEBlitter(BlitterFlags flags)
 		if ((bits & Alpha) != 0) {
 			return RLEBlitters[29]; // +0x144 RLEBlitTransLucent50AlphaZRead
 		}
-		return RLEBlitters[10]; // +0xF8 RLEBlitTransLucent50ZRead
+		// LIBRARY Delta3 FixTransparencyBlitters= (Phobos 0.3).
+		return Library::Points ? Library::Delta3::Lucent_RLE(this, 50, RLEBlitters[10])
+			: RLEBlitters[10]; // +0xF8 RLEBlitTransLucent50ZRead
 	}
 	if (lucent == 6) {
 		if ((bits & ZReadWrite) != 0) {
@@ -581,7 +591,9 @@ RLEBlitter * ConvertClass::SelectRLEBlitter(BlitterFlags flags)
 		if ((bits & Alpha) != 0) {
 			return RLEBlitters[28]; // +0x140 RLEBlitTransLucent75AlphaZRead
 		}
-		return RLEBlitters[9]; // +0xF4 RLEBlitTransLucent75ZRead
+		// LIBRARY Delta3 FixTransparencyBlitters= (Phobos 0.3).
+		return Library::Points ? Library::Delta3::Lucent_RLE(this, 75, RLEBlitters[9])
+			: RLEBlitters[9]; // +0xF4 RLEBlitTransLucent75ZRead
 	}
 	if ((bits & Darken) != 0) {
 		if ((bits & ZReadWrite) != 0) {

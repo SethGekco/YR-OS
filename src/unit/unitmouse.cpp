@@ -1,6 +1,7 @@
 #include "unit/unitclass.h"
 
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma3.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -257,6 +258,13 @@ int UnitClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) con
 			action = 0xB;
 		} else {
 			action = 3;
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3): NoEnter at a grinder that will not
+		// take it.
+		if (action == 7 && Owner->IsControlledByCurrentPlayer() && Library::Delta3::Grinder_Refuses(this, object)) {
+			action = 31;
 		}
 	}
 	// Moving onto an empty repair depot.

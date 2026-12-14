@@ -9,6 +9,7 @@
 #include "graphics/surface.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
 #include "library/gamma10.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
@@ -126,7 +127,10 @@ void UnitClass::DrawObject(Surface * surface, Point2D location, RectangleStruct 
 	if (Owner->IsControlledByCurrentPlayer() && IsDisguised()) { // +0x21C, 0x50B6F0; slot 49
 		flags = GetDisguiseFlags(flags); // slot 271
 	}
-	Blitter * const blitter = ColorScheme::Array.Items[Owner->ColorSchemeIndex]->LightConvert // 0xB054D4; +0x16054; +0x30C
+	// LIBRARY Delta3 (Phobos 0.3): through the type's Palette=.
+	Blitter * const blitter = (Library::Points
+			? Library::Delta3::Unit_Convert(this, ColorScheme::Array.Items[Owner->ColorSchemeIndex]->LightConvert)
+			: ColorScheme::Array.Items[Owner->ColorSchemeIndex]->LightConvert) // 0xB054D4; +0x16054; +0x30C
 		->SelectPlainBlitter(static_cast<BlitterFlags>(flags)); // 0x490B90
 
 	RectangleStruct const & area = TerrainPaletteArea; // 0xB1CFC0

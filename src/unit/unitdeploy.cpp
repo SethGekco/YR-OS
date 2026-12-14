@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "library/delta3.h"
 #include "library/gamma11.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
@@ -122,8 +123,8 @@ void UnitClass::Deploy()
 		}
 	}
 	// Quirk kept: the sound plays on every call that gets this far (each
-	// frame of the deploy).
-	if (GetTechnoType()->DeploySound != -1) { // +0x56C
+	// frame of the deploy). LIBRARY Delta3 (Phobos 0.3): once, deployed.
+	if (GetTechnoType()->DeploySound != -1 && (!Library::Points || Library::Delta3::Deploy_Sound(Deployed))) { // +0x56C
 		CoordStruct const where = Location; // +0x9C
 		VocClass::PlayAt(GetTechnoType()->DeploySound, where, nullptr); // 0x7509E0
 	}
@@ -155,7 +156,8 @@ void UnitClass::Undeploy()
 	if (IsDisguised()) { // slot 49
 		ClearDisguise(); // slot 284
 	}
-	if (GetTechnoType()->UndeploySound != -1) { // +0x570
+	// LIBRARY Delta3 (Phobos 0.3): once, undeployed.
+	if (GetTechnoType()->UndeploySound != -1 && (!Library::Points || Library::Delta3::Deploy_Sound(!Deployed))) { // +0x570
 		CoordStruct const where = Location;
 		VocClass::PlayAt(GetTechnoType()->UndeploySound, where, nullptr); // 0x7509E0
 	}

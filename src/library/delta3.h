@@ -11,11 +11,21 @@
 
 class AbstractClass;
 class AnimClass;
+class AnimTypeClass;
+class BuildingClass;
+class BuildingTypeClass;
+class CCINIClass;
+class ConvertClass;
+class LightConvertClass;
+class ObjectClass;
+class RLEBlitter;
+class UnitClass;
 class BulletClass;
 class CellClass;
 class FootClass;
 class HouseClass;
 class INIClass;
+class InfantryClass;
 class TechnoClass;
 class TerrainTypeClass;
 class WeaponTypeClass;
@@ -75,6 +85,26 @@ TechnoClass * Nested_Killer(TechnoClass * source, TechnoClass * passenger);
 // The EMPulse cannon's projectile carries its weapon (its radiation).
 void Pulse_Weapon(BulletClass * bullet, WeaponTypeClass * weapon);
 // The tables cleared (Library::Clear).
+void Read_General(CCINIClass * ini);
+bool Laser_Thick();
+LightConvertClass * Unit_Convert(UnitClass const * unit, LightConvertClass * stock);
+void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini);
+int X_Draw_Offset(AnimTypeClass const * type);
+void Note_Ring(TechnoClass const * techno, AnimClass const * ring, int raise, bool building);
+void Restore_Ring(TechnoClass * techno);
+void Forget_Ring(TechnoClass const * techno);
+void Read_Muzzle_Flashes(BuildingTypeClass const * type, INIClass * art, char const * image);
+Point2D const * Muzzle_Flash(BuildingTypeClass const * type, int index);
+RLEBlitter * Lucent_RLE(ConvertClass const * convert, int translucency, RLEBlitter * stock);
+void Forget_Convert(ConvertClass const * convert);
+void Reset_Draw();
+bool Naval_On_Land(BuildingTypeClass const * type);
+bool Deploy_Sound(bool finished);
+bool Grinder_Takes(BuildingTypeClass const * type, TechnoClass const * techno);
+bool Engineer_Grinds(InfantryClass const * engineer, BuildingClass const * building);
+bool Grinder_Refuses(UnitClass const * unit, ObjectClass const * object);
+int Modified_Speed(FootClass const * foot, int speed);
+void Unit_Kill_Events(TechnoClass * techno, bool culprit);
 void Reset();
 
 } // namespace Delta3

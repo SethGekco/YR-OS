@@ -20,6 +20,7 @@
 #include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
 #include "laserdraw/laserdrawclass.h"
+#include "library/library.h"
 #include "tactical/tacticalclass.h"
 
 #include <cstdio>
@@ -291,6 +292,34 @@ void TestCoreAndFrameRate()
 
 } // namespace
 
+// LIBRARY Delta3 (Phobos 0.3): Thickness 4 of a dark colour, solid. Delta
+// 2 stops after the first pair, its half colour's half all below 0x40;
+// Delta 3 draws the four pairs, the outer ones in the first pair's colour.
+void TestThick()
+{
+	GameOptionsClass::Instance.DetailLevel = 0;
+	CoordStruct const target{3000, 1000, 10};
+	std::size_t counts[2] = {};
+	bool outerSame = false;
+	int k = 0;
+	for (Library::Id const id : {Library::Id::Delta2, Library::Id::Delta3}) {
+		Library::Clear();
+		Library::Select(id);
+		LaserDrawClass * const laser = HouseBeam(target, ColorStruct{200, 100, 40}, 4, false);
+		std::vector<Line> const lines = Drawn(laser);
+		counts[k] = lines.size();
+		if (k == 1 && lines.size() >= 8) {
+			outerSame = lines[7].Pixel == lines[0].Pixel && lines[6].Pixel == lines[0].Pixel
+				&& lines[7].Slot == 13;
+		}
+		delete laser;
+		++k;
+	}
+	Library::Clear();
+	Check("delta3 thickness 4: three pairs more than delta2's one", counts[1] == counts[0] + 6);
+	Check("delta3: the outer pairs in the first pair's colour", outerSame);
+}
+
 int main()
 {
 	static TacticalClass tactical{};
@@ -321,6 +350,7 @@ int main()
 	TestSupportedAdditive();
 	TestAdditiveFading();
 	TestCoreAndFrameRate();
+	TestThick();
 	Check("the beams gone again", LaserDrawClass::Array.Count == beams);
 
 	GameOptionsClass::Instance.DetailLevel = savedDetail;

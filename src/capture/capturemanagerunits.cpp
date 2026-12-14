@@ -9,6 +9,7 @@
 #include "house/houseclass.h"
 #include "library/alpha6.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -141,6 +142,9 @@ bool CaptureManagerClass::FreeUnit(TechnoClass * unit)
 		if (unit->MindControlRingAnim != nullptr) { // +0x2C8
 			unit->MindControlRingAnim->UnInit();    // slot 62
 			unit->MindControlRingAnim = nullptr;
+		}
+		if constexpr (Library::Points) {
+			Library::Delta3::Forget_Ring(unit);
 		}
 		CoordStruct const where = unit->Location; // +0x9C
 		int const sound = unit->GetTechnoType()->MindClearedSound; // +0x5B0
@@ -446,6 +450,10 @@ bool CaptureManagerClass::CaptureUnit(AbstractClass * target)
 			: RulesClass::Instance->ControlledAnimationType,
 		where, 0, 1, 0x600u, 0, false); // +0x320
 	techno->MindControlRingAnim = ring; // +0x2C8
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3): kept for an uncloak.
+		Library::Delta3::Note_Ring(techno, ring, raise, building != nullptr);
+	}
 	if (ring != nullptr) {
 		ring->SetOwnerObject(techno);
 		if (building != nullptr) {

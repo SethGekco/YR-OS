@@ -17,6 +17,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha8.h"
+#include "library/delta3.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -283,7 +284,10 @@ void FlyLocomotionClass::Start_Drift()
 // gamemd 0x4CFE20 FlyLocomotionClass::Apparent_Speed()
 int OPENYR_SYSTEM_CALL FlyLocomotionClass::Apparent_Speed()
 {
-	return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(LinkedTo->GetTechnoType()->Speed), CurrentSpeed)); // +0x678
+	// LIBRARY Delta3 (Phobos 0.3): the speed modifiers too.
+	return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(Library::Points
+			? Library::Delta3::Modified_Speed(static_cast<FootClass *>(LinkedTo), LinkedTo->GetTechnoType()->Speed)
+			: LinkedTo->GetTechnoType()->Speed), CurrentSpeed)); // +0x678
 }
 
 // gamemd 0x4CFE50 FlyLocomotionClass::Get_Status()

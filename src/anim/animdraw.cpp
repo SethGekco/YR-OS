@@ -12,6 +12,7 @@
 #include "house/houseclass.h"
 #include "library/alpha4.h"
 #include "library/delta1.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -193,7 +194,9 @@ void AnimClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 	if (HasExtras && (!Library::Points || Library::Delta1::Debris_Shadow(Type))) { // +0x194
 		// The tumbling part's ground picture: raised by the height over the
 		// ground, plain light, no tint.
-		Point2D const ground{location->X, location->Y + TacticalClass::AdjustForZ(height) + Type->YDrawOffset}; // +0x344
+		// LIBRARY Delta3 XDrawOffset= (Phobos 0.3), here and below.
+		Point2D const ground{location->X + (Library::Points ? Library::Delta3::X_Draw_Offset(Type) : 0),
+			location->Y + TacticalClass::AdjustForZ(height) + Type->YDrawOffset}; // +0x344
 		int const lift = TacticalClass::AdjustForZ(GetZ()); // slot 116
 		CC_Draw_Shape(DSurface::Temp, convert, image, frame, &ground, bounds, 0x2601, nullptr, Type->YDrawOffset - lift,
 			0, 1000, 0, nullptr, 0, 0, 0); // 0x887314, 0x4AED70
@@ -233,7 +236,8 @@ void AnimClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 		flags |= 0x2000;
 		bool done = false;
 		do {
-			Point2D const point{location->X, Type->YDrawOffset + y};
+			Point2D const point{location->X + (Library::Points ? Library::Delta3::X_Draw_Offset(Type) : 0),
+				Type->YDrawOffset + y};
 			CC_Draw_Shape(DSurface::Temp, ParticleClass::AnimPalette, image, frame, &point, &DSurface::ViewBounds, flags,
 				nullptr, depth, 2, brightness, static_cast<int>(tint), nullptr, 0, 0, 0); // 0x886FA0
 			if (y < 0) {
@@ -250,7 +254,8 @@ void AnimClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 		return;
 	}
 
-	Point2D const point{location->X, location->Y + Type->YDrawOffset};
+	Point2D const point{location->X + (Library::Points ? Library::Delta3::X_Draw_Offset(Type) : 0),
+		location->Y + Type->YDrawOffset};
 	if (Type->Flat) { // +0x369
 		int const depth = Type->YDrawOffset + ZAdjust - TacticalClass::AdjustForZ(GetZ()) - 3;
 		CC_Draw_Shape(DSurface::Temp, convert, image, frame, &point, bounds, flags | 0x2000, nullptr, depth, 0, brightness,

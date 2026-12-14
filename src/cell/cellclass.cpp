@@ -9,6 +9,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
 #include "library/alpha5.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -1204,7 +1205,9 @@ bool CellClass::CanThisExistHere(int speedType, BuildingTypeClass const * type, 
 	}
 	// The original reads the type's Naval flag without checking for a null
 	// type (a crash); no type counts as not naval here.
-	if (type == nullptr || !type->Naval) {
+	// LIBRARY Delta3 (Phobos 0.3): a naval building without WaterBound= as
+	// a land one.
+	if (type == nullptr || !type->Naval || (Library::Points && Library::Delta3::Naval_On_Land(type))) {
 		return GroundType::Array[static_cast<int>(Land)].Buildable;
 	}
 	// A naval building: one of the 14 tiles of the water set.
