@@ -3,6 +3,8 @@
 // is made on, from the disassembly.
 #include "trigger/tactionclass.h"
 
+#include "library/gamma7.h"
+#include "library/library.h"
 #include "trigger/tactioncoords.h"
 
 #include "base/baseclass.h"
@@ -217,6 +219,11 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 		return BerserkAttachedInfantry(house, object, trigger, cell);
 	case 0x5C: // nothing
 	case 0x5D:
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 (Ares 0.A): 92 and 93 switch the house's
+			// firestorm on and off.
+			Library::Gamma7::Firestorm_Action(house, ActionKind == 0x5C);
+		}
 		return true;
 	case 0x5E: // inlined
 		return IonBlastAtWP(house, object, trigger, cell);

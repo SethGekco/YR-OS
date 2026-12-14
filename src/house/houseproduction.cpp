@@ -533,6 +533,13 @@ bool HouseClass::IsAtBuildLimit(TechnoTypeClass * type)
 					ordered += factory->CountTotal(rules->PadAircraft.Items[i]);
 				}
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma7 (Ares 0.A): BuildLimit= as well.
+				if (Library::Gamma7::Airport_Build_Limit()
+					&& limited(FactoryProducedAircraftTypes, OwnedAircraftTypes)) {
+					return true;
+				}
+			}
 			return ordered + active >= AirportDocks; // +0x2D4
 		}
 		return limited(FactoryProducedAircraftTypes, OwnedAircraftTypes); // +0x55DC, +0x553C

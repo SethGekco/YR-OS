@@ -4,6 +4,8 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma7.h"
+#include "library/library.h"
 #include "object/objectclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -355,7 +357,10 @@ bool TEventClass::HasOccured(int eventKind, HouseClass * house, ObjectClass * ob
 		if (eventKind != kind) {
 			return false;
 		}
-		if (Value != -1 && HouseClass::FindByCountryIndex(Value) == nullptr) { // +0x34
+		// LIBRARY Gamma7 (Ares 0.A): Player @ X, here and below.
+		if (Value != -1
+			&& (Library::Points ? Library::Gamma7::Event_House(Value) : HouseClass::FindByCountryIndex(Value))
+				== nullptr) { // +0x34
 			return false;
 		}
 		if (object == nullptr) {
@@ -363,7 +368,9 @@ bool TEventClass::HasOccured(int eventKind, HouseClass * house, ObjectClass * ob
 		}
 		if (Value != -1) {
 			int const owner = object->GetOwningHouseIndex(); // slot 14
-			if (owner != HouseClass::FindByCountryIndex(Value)->ArrayIndex) { // +0x30
+			if (owner
+				!= (Library::Points ? Library::Gamma7::Event_House(Value) : HouseClass::FindByCountryIndex(Value))
+					   ->ArrayIndex) { // +0x30
 				return false;
 			}
 		}
@@ -381,14 +388,17 @@ bool TEventClass::HasOccured(int eventKind, HouseClass * house, ObjectClass * ob
 		if (Value == -1) {
 			return false;
 		}
-		if (HouseClass::FindByCountryIndex(Value) == nullptr) {
+		if ((Library::Points ? Library::Gamma7::Event_House(Value) : HouseClass::FindByCountryIndex(Value))
+			== nullptr) {
 			return false;
 		}
 		if (object->GetDisguiseHouse(true) == nullptr) { // slot 52
 			return false;
 		}
 		HouseClass * const shown = object->GetDisguiseHouse(true); // asked twice
-		if (shown->ArrayIndex != HouseClass::FindByCountryIndex(Value)->ArrayIndex) {
+		if (shown->ArrayIndex
+			!= (Library::Points ? Library::Gamma7::Event_House(Value) : HouseClass::FindByCountryIndex(Value))
+				   ->ArrayIndex) {
 			return false;
 		}
 		*persistent = true;
@@ -440,7 +450,9 @@ bool TEventClass::HasOccured(int eventKind, HouseClass * house, ObjectClass * ob
 		if (source == nullptr) {
 			return false;
 		}
-		if (Value != source->Owner->ArrayIndex) { // +0x21C, +0x30
+		// LIBRARY Gamma7 (Ares 0.A): Player @ X.
+		if ((Library::Points ? Library::Gamma7::Event_House_Index(Value) : Value)
+			!= source->Owner->ArrayIndex) { // +0x21C, +0x30
 			return false;
 		}
 	}
@@ -543,9 +555,12 @@ bool TEventClass::HasOccured(int eventKind, HouseClass * house, ObjectClass * ob
 	// The kinds about the house with country index Value (jump table at
 	// 0x71F328); true without such a house. Every kind that gets here
 	// reads Value as a country, whatever else it means to the kind.
-	HouseClass * const subject = HouseClass::FindByCountryIndex(Value);
+	// LIBRARY Gamma7 (Ares 0.A): Player @ X; an empty slot's or a
+	// defeated player's event does not fire.
+	HouseClass * const subject
+		= Library::Points ? Library::Gamma7::Event_House(Value) : HouseClass::FindByCountryIndex(Value);
 	if (subject == nullptr) {
-		return true;
+		return Library::Points ? Library::Gamma7::Event_Without_House(Value) : true;
 	}
 	switch (kind) {
 	case 0x03: // ThievedBy

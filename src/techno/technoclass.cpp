@@ -2718,6 +2718,13 @@ bool TechnoClass::IsCloseEnough(AbstractClass * target, int weaponIndex) const
 		CoordStruct theirs;
 		from.Z = target->GetCoords(&theirs)->Z;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 Solid Buildings (Ares 0.A): not with an enemy's
+		// solid building in the line.
+		if (Library::Gamma7::Line_Blocked(this, from, target, weapon)) {
+			return false;
+		}
+	}
 	return InRange(&from, target, weapon);
 }
 

@@ -8,6 +8,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -119,6 +120,14 @@ bool BulletClass::MoveTo(CoordStruct const & where, Vector3D<double> const & vel
 				SetLocation(aim);
 			}
 			SetLocation(aim);
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma7 Solid Buildings (Ares 0.A): an invisible
+				// projectile stops at a solid building on its line.
+				CoordStruct stop;
+				if (Library::Gamma7::Inviso_Stop(this, where, aim, &stop)) {
+					SetLocation(stop);
+				}
+			}
 			Speed = 0; // +0x110
 			Rescale(Velocity, 0.0); // 0x7E2800
 		}

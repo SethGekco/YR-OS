@@ -225,7 +225,9 @@ void TechnoClass::Update()
 		CoordStruct coords;
 		CellClass * const cell = MapClass::Instance.GetCellAt(CellOf(*GetCoords(&coords))); // slot 18; 0x87F7E8, 0x5657A0
 		if (GetTechnoType()->CanBeHidden && cell->IsCoveredByBuilding() // +0x724; 0x487E00
-			&& WhatAmI() != AbstractType::Aircraft) {
+			&& WhatAmI() != AbstractType::Aircraft
+			// LIBRARY Gamma7 (Ares 0.A): none for an open-topped passenger.
+			&& (Library::Points ? !Library::Gamma7::No_Behind_Mark(this) : true)) {
 			// The executable passes two stack places it never set (stale
 			// coordinates, read only when [General] Behind names no
 			// animation): left uninitialized here.

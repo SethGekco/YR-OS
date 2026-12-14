@@ -58,6 +58,8 @@ void Read_Map_Theme(INIClass * map)
 {
 	MapThemeGiven = false;
 	MapTheme.clear();
+	// Gamma 7 (Ares 0.A): the map's [House] Degrades.
+	Gamma7::Read_Map_Degrades(map);
 	if (!In_Series() || map == nullptr) {
 		return;
 	}

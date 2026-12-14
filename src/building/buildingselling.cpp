@@ -353,6 +353,10 @@ int BuildingClass::Mission_Selling()
 					// Quirk kept: the vehicle that could not be put down is
 					// neither deleted nor put anywhere (it stays in limbo).
 					Owner->GiveMoney(refund);
+					if constexpr (Library::Points) {
+						// LIBRARY Gamma7 (Ares 0.A): out of the game.
+						Library::Gamma7::Drop_Unplaced(unit);
+					}
 				} else {
 					// The same share of health, truncated, at least 1.
 					int share = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(unit->GetType()->Strength), health)); // slot 34; +0xA0

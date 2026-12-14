@@ -480,6 +480,8 @@ bool Launch_Firestorm(SuperClass * super);
 void Firestorm_Update(HouseClass * house);
 int Firestorm_Frame(BuildingClass const * wall, int frame);
 bool Firestorm_Stops(BulletClass * bullet);
+// Whether the weapon type is Type=Firestorm (for Gamma 7).
+bool Firestorm_Super(SuperWeaponTypeClass const * type);
 
 // The side and country sections (gamma1side.cpp; the manual's "Sides &
 // Countries"), read with the rules' [General] and a map's (a later read
@@ -562,6 +564,11 @@ bool Is_Operator(TechnoClass const * techno, ObjectClass const * passenger);
 void Read_Solid_Bullet(BulletTypeClass const * type, INIClass * ini);
 void Read_Solid_Height(TechnoTypeClass const * type);
 bool Hits_Solid_Building(BulletClass const * bullet, CellClass const * cell);
+// For Gamma 7's rework: whether the projectile is subject to buildings;
+// the art's SolidHeight (0 without); whether any art gives one.
+bool Subject_To_Buildings(BulletTypeClass const * type);
+int Art_Solid_Height(BuildingTypeClass const * type);
+bool Any_Art_Solid();
 
 // Urban combat pass-through (gamma1trench.cpp): [BuildingType]
 // UC.PassThrough= (a chance, 0), UC.FatalRate= (0), UC.DamageMultiplier=

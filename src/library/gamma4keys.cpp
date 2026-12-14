@@ -14,6 +14,7 @@
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
 #include "library/gamma3.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/debuglog.h"
@@ -354,6 +355,8 @@ void Read_Country(HouseTypeClass const * country, INIClass * ini)
 	if (!In_Series() || country == nullptr || ini == nullptr) {
 		return;
 	}
+	// Gamma 7 (Ares 0.A): [Country] Degrades.
+	Gamma7::Read_Degrade_Country(country, ini);
 	char const * const section = country->ID;
 	std::string const id = Upper(section);
 	if (ini == CCINIClass::INI_Rules) {

@@ -14,6 +14,7 @@
 #include "library/gamma3.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -640,6 +641,12 @@ void BuildingClass::EjectSurvivors(TechnoClass * source)
 		weight += 6;
 	}
 	int survivors = GetCrewCount(); // slot 180
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 (Ares 0.A): a sale's crew is out already.
+		if (Library::Gamma7::Crew_Out(this)) {
+			survivors = 0;
+		}
+	}
 
 	if ((Type->UnitAbsorb || Type->InfantryAbsorb) && Passengers.NumPassengers > 0) { // +0x16AE, +0x16AF; +0x114
 		for (FootClass * passenger = Passengers.RemoveFirstPassenger(); passenger != nullptr;

@@ -11,14 +11,18 @@
 
 #include <vector>
 
+class AbstractClass;
 class AircraftClass;
+class AircraftTypeClass;
 class BuildingClass;
 class BulletClass;
 class BulletTypeClass;
+class AnimClass;
 class AnimTypeClass;
 class BuildingTypeClass;
 class CCINIClass;
 class HouseClass;
+class HouseTypeClass;
 class InfantryClass;
 class INIClass;
 class ObjectClass;
@@ -550,6 +554,141 @@ AnimTypeClass * Facing_Flash(TechnoClass const * techno, WeaponTypeClass const *
 void Read_Projectile_Keys(BulletTypeClass const * type, INIClass * ini);
 int Rotating_Frame(BulletClass const * bullet, int frame);
 void Reset_Facings();
+
+// 0.A's fixes (gamma7sale.cpp):
+// - Selling exploits (Type 1): Sale_Kept (EventClass's Archive event): a
+//   re-deployable building being sold (selling, current or queued, without
+//   a pack-up destination) takes no destination, so a sale is not turned
+//   into a pack-up; Crew_Out (BuildingClass::EjectSurvivors): a building
+//   destroyed after its sale put out the crew (Mission_Selling past its
+//   second step) puts out no more; Drop_Unplaced (Mission_Selling's
+//   pack-up): the vehicle that cannot be put down is deleted, not kept in
+//   limbo (modelled: no other place is tried; the refund gamemd's).
+// - Visual effects at slow speeds (Type 1): Speed_Min_Frame_Rate
+//   (Detail::GetMinFrameRate) takes gamemd's DetailMinFrameRate and buffer
+//   zone in proportion to the rate the main loop asks for (the game
+//   speed's 60 / ticks, an Internet game's RequestedFPS) when that is
+//   under 60 (modelled: the page says only that the speed is taken into
+//   account).
+// - AirportBound aircraft (Type 2): Airport_Build_Limit
+//   (HouseClass::IsAtBuildLimit): BuildLimit= counts as for other aircraft
+//   besides the docks.
+bool Sale_Kept(TechnoClass const * techno);
+bool Crew_Out(BuildingClass const * building);
+void Drop_Unplaced(UnitClass * unit);
+bool Speed_Min_Frame_Rate(unsigned & answer);
+bool Airport_Build_Limit();
+
+// More of 0.A's fixes (gamma7fixesa.cpp):
+// - Aircraft docked by hand (Type 1): Dock_Cursor
+//   (AircraftClass::MouseOverObject): the player's aircraft over one of
+//   its own buildings gets the enter or no-enter cursor for any building
+//   of its Dock= list, the select cursor for the rest (gamemd: only
+//   UnitRepair= buildings, no-enter unless in Dock=); the click enters as
+//   gamemd's enter (modelled: the page says the dock is chosen so).
+// - Behind animations (Type 1): No_Behind_Mark (TechnoClass::Update): a
+//   passenger of an open-topped transport gets no Behind= mark under a
+//   building, and loses one it has.
+// - Player @ X in map events (Type 2): Event_House (TEventClass, for the
+//   country lookups) and Event_House_Index (AttackedByHouse) read 4475 to
+//   4482 as the house playing that multiplayer slot, none for an empty
+//   slot or a defeated house; Event_Without_House: then the house events
+//   that fire without such a house do not.
+bool Dock_Cursor(AircraftTypeClass const * type, BuildingTypeClass const * building, bool fallback);
+bool No_Behind_Mark(TechnoClass const * techno);
+HouseClass * Event_House(int value);
+int Event_House_Index(int value);
+bool Event_Without_House(int value);
+
+// The Solid Buildings rework (0.A; gamma7solid.cpp), on Gamma 1's
+// SubjectToBuildings and art SolidHeight:
+// - [BuildingType] SolidHeight (Read_Solid_Keys, with Read_Techno_Type):
+//   Solid_Height answers it before the art's key (both read: a mod for
+//   either works), the art's outside the series.
+// - [BuildingType] SolidLevel (1), [Projectile] SolidLevel (0;
+//   Read_Solid_Projectile): Line_Blocked (TechnoClass::IsCloseEnough and
+//   the spots of FootClass::ApproachTarget): a firer's line to its target
+//   is blocked by an enemy's (not an ally's) closed solid building above
+//   the projectile's level, lower than the solid top there (the height
+//   above the ground running straight between the two ends'); the firer
+//   is then not close enough and seeks a spot whose line is clear.
+//   Arcing projectiles are not asked (their flight decides).
+// - Open gates are never solid; [CombatDamage] AlliedSolidTransparency
+//   (no; Read_Solid_General): projectiles of a house pass its own and its
+//   allies' buildings (Passes_Solid, in Gamma1::Hits_Solid_Building).
+// - Invisible projectiles (Inviso_Stop, BulletClass::MoveTo): put at the
+//   first solid building on their line that does not let them by (not
+//   the one that fired, not the target), the explosion there.
+void Read_Solid_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Solid_Projectile(BulletTypeClass const * type, INIClass * ini);
+void Read_Solid_General(CCINIClass * ini);
+int Solid_Height(BuildingTypeClass const * type, int art);
+bool Any_Solid();
+bool Passes_Solid(BulletClass const * bullet, BuildingClass const * building);
+bool Line_Blocked(TechnoClass const * firer, CoordStruct const & from, AbstractClass * target, WeaponTypeClass const * weapon);
+bool Inviso_Stop(BulletClass const * bullet, CoordStruct const & from, CoordStruct const & to, CoordStruct * stop);
+void Reset_Solid();
+
+// The Firestorm Wall's 0.A keys (gamma7firestorm.cpp), on Gamma 1's
+// firestorm (gamma1type3f.cpp):
+// - [CombatDamage] FirestormWarhead (Firestorm_Warhead; not none, default
+//   C4Warhead) kills what touches a burning section; [AudioVisual]
+//   FirestormGroundAnim, FirestormAirAnim, FirestormIdleAnim
+//   (Firestorm_Anim, for Gamma 1's FSGRND, FSAIR, FSIDLE; "none": no
+//   animation); Read_Firestorm_General.
+// - FirestormActiveAnim (GAFSDF_A): a burning section without its
+//   animation takes the active or the idle one at random (modelled: one
+//   draw of the scenario's generator each time), drawn in the building's
+//   palette (Firestorm_Section_Anim, Firestorm_Palette).
+// - [TechnoType] IgnoresFirestorm (Read_Firestorm_Keys,
+//   Firestorm_Ignores): such an object is not burned. Gamma 1's burn
+//   already lets no crew or passengers out (defences ignored, escape
+//   prevented).
+// - [General] DamageToFirestormDamageCoefficient (0.0; Firestorm_Absorbs,
+//   BuildingClass::ReceiveDamage): a burning section takes no damage
+//   (unless defences are ignored); the damage times the coefficient, as
+//   frames, comes off the house's first draining firestorm weapon.
+// - Map actions 92 and 93 (Firestorm_Action, TActionClass::Execute):
+//   switch the trigger house's firestorm on without draining, or off
+//   (draining weapons back to charging as a second click does); a
+//   computer's house only. Firestorm_Forced (Gamma1::Firestorm_Update):
+//   on while a firestorm weapon of the house stands and is not on hold
+//   (power failure holds a powered one), forgotten after.
+void Read_Firestorm_General(CCINIClass * ini);
+void Read_Firestorm_Keys(TechnoTypeClass const * type, INIClass * ini);
+char const * Firestorm_Anim(char const * stock);
+WarheadTypeClass * Firestorm_Warhead(WarheadTypeClass * stock);
+bool Firestorm_Ignores(ObjectClass const * object);
+AnimTypeClass * Firestorm_Section_Anim(AnimTypeClass * idle);
+void Firestorm_Palette(BuildingClass * wall, AnimClass * anim);
+bool Firestorm_Absorbs(BuildingClass * wall, int * damage);
+bool Firestorm_Forced(HouseClass const * house);
+void Firestorm_Action(HouseClass * house, bool on);
+void Reset_Firestorm();
+
+// Trivial Structure Damage (0.A; gamma7degrade.cpp): [General]
+// Degrade.Enabled (no), Degrade.Percentage (ConditionYellow),
+// Degrade.AmountNormal (0), Degrade.AmountConsumer (1)
+// (Read_Degrade_General); [BuildingType] Degrade.Percentage,
+// Degrade.Amount (Read_Degrade_Keys; the amount by the type's net power:
+// below 0 the consumer's); [Country] Degrades (Read_Degrade_Country, from
+// Gamma4::Read_Country; default: not for MultiplayPassive) and the map's
+// [House] Degrades in a mission (Read_Map_Degrades, from
+// Gamma6::Read_Map_Theme; sections named by the country). Degrade_Update
+// (HouseClass::Update): each time the house's DamageDelayTimer (gamemd
+// starts it, DamageDelay minutes, and never reads it) runs out it starts
+// again, and under low power (GetPowerPercentage below 1) each of the
+// house's buildings above its percentage takes its amount with
+// C4Warhead (the last step may go below; modelled).
+void Read_Degrade_General(CCINIClass * ini);
+void Read_Degrade_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Degrade_Country(HouseTypeClass const * country, INIClass * ini);
+void Read_Map_Degrades(INIClass * map);
+bool Degrades(HouseClass const * house);
+int Degrade_Amount(BuildingTypeClass const * type);
+double Degrade_Percentage(BuildingTypeClass const * type);
+void Degrade_Update(HouseClass * house);
+void Reset_Degrade();
 
 } // namespace Gamma7
 } // namespace Library

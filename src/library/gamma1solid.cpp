@@ -7,6 +7,7 @@
 #include "cell/cellclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma7.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
@@ -74,7 +75,7 @@ void Read_Solid_Height(TechnoTypeClass const * type)
 
 bool Hits_Solid_Building(BulletClass const * bullet, CellClass const * cell)
 {
-	if (Stopped_By_Buildings.empty() || Solid_Heights.empty() || !In_Series() || bullet == nullptr
+	if (Stopped_By_Buildings.empty() || !Gamma7::Any_Solid() || !In_Series() || bullet == nullptr
 		|| bullet->Type == nullptr || cell == nullptr) {
 		return false;
 	}
@@ -86,13 +87,34 @@ bool Hits_Solid_Building(BulletClass const * bullet, CellClass const * cell)
 		return false; // nothing there, or the building that fired it
 	}
 	BuildingClass const * const building = static_cast<BuildingClass const *>(object);
-	auto const found = Solid_Heights.find(Upper(building->Type->ID));
-	if (found == Solid_Heights.end()) {
+	// Gamma 7 (Ares 0.A): [BuildingType] SolidHeight first; open gates
+	// and, with AlliedSolidTransparency, allies' buildings let it by.
+	int const height = Gamma7::Solid_Height(building->Type, Art_Solid_Height(building->Type));
+	if (height == 0 || Gamma7::Passes_Solid(bullet, building)) {
 		return false;
 	}
 	// Cells of 256 leptons; negative, the building's whole Height.
-	int const solid = (found->second < 0 ? building->Type->Height : found->second) * 256;
+	int const solid = (height < 0 ? building->Type->Height : height) * 256;
 	return bullet->GetHeight() < solid;
+}
+
+bool Subject_To_Buildings(BulletTypeClass const * type)
+{
+	return type != nullptr && Stopped_By_Buildings.find(Upper(type->ID)) != Stopped_By_Buildings.end();
+}
+
+int Art_Solid_Height(BuildingTypeClass const * type)
+{
+	if (type == nullptr) {
+		return 0;
+	}
+	auto const found = Solid_Heights.find(Upper(type->ID));
+	return found != Solid_Heights.end() ? found->second : 0;
+}
+
+bool Any_Art_Solid()
+{
+	return !Solid_Heights.empty();
 }
 
 void Reset_Solid()

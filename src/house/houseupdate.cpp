@@ -21,6 +21,7 @@
 #include "library/gamma2.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -357,6 +358,8 @@ void HouseClass::Update()
 		Library::Gamma1::Super_Types_Update(this);
 		// LIBRARY Gamma6 Toggle Power (Ares 0.8): the computer's.
 		Library::Gamma6::Power_Update(this);
+		// LIBRARY Gamma7 Trivial Structure Damage (Ares 0.A).
+		Library::Gamma7::Degrade_Update(this);
 	}
 
 	// Defeat when nothing is left: in a short game no buildings and none

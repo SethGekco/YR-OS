@@ -1,4 +1,6 @@
 #include "game/fpscounter.h"
+#include "library/gamma7.h"
+#include "library/library.h"
 
 unsigned FPSCounter::CurrentFrameRate = 0;
 unsigned FPSCounter::TotalFramesElapsed = 0;
@@ -24,6 +26,13 @@ void Detail::SetBufferZoneWidth(unsigned width)
 // gamemd 0x55AF60 Detail::GetMinFrameRate()
 unsigned Detail::GetMinFrameRate()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 (Ares 0.A): against the game speed's own rate.
+		unsigned own = 0;
+		if (Library::Gamma7::Speed_Min_Frame_Rate(own)) {
+			return own;
+		}
+	}
 	if (!FPSCounter::ReducedEffects) {
 		// Running at full detail: the rate has to drop below the minimum
 		// (signed compare in the original) to reduce effects; the answer

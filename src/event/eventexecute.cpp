@@ -22,6 +22,7 @@
 #include "ipx/ipxmanagerclass.h"
 #include "library/gamma1.h"
 #include "library/gamma4.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -561,6 +562,12 @@ void EventClass::Execute()
 	case EventType::Archive: {
 		TechnoClass * const techno = Held(Archive.Whom1).As_Techno();
 		TechnoClass::ClearPlanningTokens(techno, nullptr);
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 (Ares 0.A): a sale is not made a pack-up.
+			if (Library::Gamma7::Sale_Kept(techno)) {
+				return;
+			}
+		}
 		if (techno != nullptr && techno->IsAlive) {
 			techno->SetArchiveTarget(Held(Archive.Whom2).As_Abstract()); // +0x0C
 		}

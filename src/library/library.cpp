@@ -400,6 +400,7 @@ void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini)
 		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7) {
 			Gamma6::Read_Bullet_Keys(type, ini);
 			Gamma7::Read_Projectile_Keys(type, ini);
+			Gamma7::Read_Solid_Projectile(type, ini);
 		}
 	}
 }

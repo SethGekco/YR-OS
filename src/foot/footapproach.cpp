@@ -12,6 +12,8 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma7.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -396,7 +398,13 @@ AbstractClass * FootClass::ApproachTarget(bool unknown)
 				int gap = PlaneDistance(spot.X - at->X, spot.Y - at->Y);
 				// The slot's weapon type is read unchecked (a slot always
 				// exists for the index SelectWeapon gave).
-				if (!InRange(&spot, Target, GetWeapon(weaponIndex)->WeaponType) // slot 254; 0x6F7220
+				// LIBRARY Gamma7 Solid Buildings (Ares 0.A): a spot whose line
+				// an enemy's solid building blocks is out of range, here and
+				// below.
+				if ((!InRange(&spot, Target, GetWeapon(weaponIndex)->WeaponType) // slot 254; 0x6F7220
+						|| (Library::Points ? Library::Gamma7::Line_Blocked(this, spot, Target,
+												  GetWeapon(weaponIndex)->WeaponType)
+											: false))
 					&& !(GetTechnoType()->CloseRange && static_cast<double>(gap) < 307.2)) { // 0x7E9230
 					continue;
 				}
@@ -418,7 +426,10 @@ AbstractClass * FootClass::ApproachTarget(bool unknown)
 						spot = CoordStruct{MiddleOf(cell.X), MiddleOf(cell.Y), 0};
 						at = Target->GetCoords(&scratch);
 						gap = PlaneDistance(spot.X - at->X, spot.Y - at->Y);
-						if (!InRange(&spot, Target, GetWeapon(weaponIndex)->WeaponType)
+						if ((!InRange(&spot, Target, GetWeapon(weaponIndex)->WeaponType)
+								|| (Library::Points ? Library::Gamma7::Line_Blocked(this, spot, Target,
+														  GetWeapon(weaponIndex)->WeaponType)
+													: false))
 							&& !(GetTechnoType()->CloseRange && static_cast<double>(gap) < 307.2)) {
 							continue;
 						}

@@ -17,6 +17,7 @@
 #include "library/gamma2.h"
 #include "library/gamma3.h"
 #include "library/gamma4.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -1115,7 +1116,9 @@ int AircraftClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 	if (Owner->IsControlledByCurrentPlayer() && action == 7 && object->WhatAmI() == AbstractType::Building) {
 		BuildingClass * const building = static_cast<BuildingClass *>(const_cast<ObjectClass *>(object));
 		BuildingTypeClass * const dockType = building->Type; // +0x520
-		if (dockType->UnitRepair) { // +0x16A9
+		// LIBRARY Gamma7 (Ares 0.A): any building of its Dock= list.
+		if (Library::Points ? Library::Gamma7::Dock_Cursor(Type, dockType, dockType->UnitRepair)
+							: dockType->UnitRepair) { // +0x16A9
 			action = 31; // NoEnter
 			DynamicVectorClass<BuildingTypeClass *> const & docks = Type->Dock; // +0x3E8
 			for (int i = 0; i < docks.Count; ++i) {

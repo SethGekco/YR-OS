@@ -15,6 +15,7 @@
 #include "library/alpha2.h"
 #include "library/alpha5.h"
 #include "library/gamma2.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/stricmp.h"
@@ -116,7 +117,7 @@ AnimTypeClass * Anim_Named(char const * name)
 
 void Play(char const * name, CoordStruct const & where)
 {
-	if (AnimTypeClass * const type = Anim_Named(name)) {
+	if (AnimTypeClass * const type = Anim_Named(Gamma7::Firestorm_Anim(name))) {
 		GameNew<AnimClass>(type, where, 0, 1, 0x600u, 0, false);
 	}
 }
@@ -151,7 +152,8 @@ void Burn(ObjectClass * object, BuildingClass * wall, char const * anim)
 {
 	CoordStruct where;
 	object->GetCoords(&where);
-	object->ReceiveDamage(&object->Health, 0, RulesClass::Instance->C4Warhead, wall, true, true, nullptr);
+	object->ReceiveDamage(&object->Health, 0, Gamma7::Firestorm_Warhead(RulesClass::Instance->C4Warhead), wall, true,
+		true, nullptr);
 	Play(anim, where);
 }
 
@@ -251,12 +253,16 @@ void Firestorm_Update(HouseClass * house)
 			active = true;
 		}
 	}
+	// Gamma 7 (Ares 0.A): on by map action 92.
+	if (Gamma7::Firestorm_Forced(house)) {
+		active = true;
+	}
 	bool const changed = house->FirestormActive != active;
 	house->FirestormActive = active;
 	if (!changed && !active) {
 		return;
 	}
-	AnimTypeClass * const idle = active ? Anim_Named("FSIDLE") : nullptr;
+	AnimTypeClass * const idle = active ? Anim_Named(Gamma7::Firestorm_Anim("FSIDLE")) : nullptr;
 	for (int i = 0; i < BuildingClass::Array.Count; ++i) {
 		BuildingClass * const wall = BuildingClass::Array.Items[i];
 		if (wall == nullptr || wall->Owner != house || !wall->Type->FirestormWall || !wall->IsAlive || wall->InLimbo) {
@@ -274,8 +280,13 @@ void Firestorm_Update(HouseClass * house)
 		}
 		CoordStruct centre;
 		wall->GetCoords(&centre);
-		if (wall->FirestormAnim == nullptr && idle != nullptr) {
-			wall->FirestormAnim = GameNew<AnimClass>(idle, centre, 0, 1, 0x600u, 0, false);
+		if (wall->FirestormAnim == nullptr) {
+			// Gamma 7 (Ares 0.A): the active or the idle animation, in the
+			// building's palette.
+			if (AnimTypeClass * const type = Gamma7::Firestorm_Section_Anim(idle)) {
+				wall->FirestormAnim = GameNew<AnimClass>(type, centre, 0, 1, 0x600u, 0, false);
+				Gamma7::Firestorm_Palette(wall, wall->FirestormAnim);
+			}
 		}
 		// What stands on the section burns (the next object read first).
 		CellClass * const cell = Cell_At(centre);
@@ -284,7 +295,7 @@ void Firestorm_Update(HouseClass * house)
 			ObjectClass * const next = object->NextObject;
 			AbstractType const kind = object->WhatAmI();
 			if ((kind == AbstractType::Unit || kind == AbstractType::Infantry || kind == AbstractType::Aircraft)
-				&& object->IsAlive && object->Health > 0) {
+				&& object->IsAlive && object->Health > 0 && !Gamma7::Firestorm_Ignores(object)) {
 				Burn(object, wall, "FSGRND");
 			}
 			object = next;
@@ -300,7 +311,7 @@ void Firestorm_Update(HouseClass * house)
 			continue;
 		}
 		BuildingClass * const wall = Active_Wall(Cell_At(plane->Location));
-		if (wall != nullptr && wall->Owner == house) {
+		if (wall != nullptr && wall->Owner == house && !Gamma7::Firestorm_Ignores(plane)) {
 			Burn(plane, wall, "FSAIR");
 		}
 	}
@@ -337,6 +348,11 @@ bool Firestorm_Stops(BulletClass * bullet)
 	Play(bullet->Location.Z - ground > 104 ? "FSAIR" : "FSGRND", bullet->Location);
 	bullet->UnInit();
 	return true;
+}
+
+bool Firestorm_Super(SuperWeaponTypeClass const * type)
+{
+	return Is_Firestorm(type);
 }
 
 void Reset_Type3f()

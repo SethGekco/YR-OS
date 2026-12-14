@@ -13,6 +13,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -110,6 +111,13 @@ DamageState BuildingClass::ReceiveDamage(int * damage, int distance, WarheadType
 
 	if (Type->LaserFence && !ignoreDefenses) { // +0x520; +0x16BF
 		return DamageState::Unaffected;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 Firestorm (Ares 0.A): a burning section takes
+		// none; its weapon's drain is shortened.
+		if (!ignoreDefenses && Library::Gamma7::Firestorm_Absorbs(this, damage)) {
+			return DamageState::Unaffected;
+		}
 	}
 	if (Type->BridgeRepairHut && Type->Immune) { // +0x16B6, +0x233
 		return DamageState::Unaffected;
