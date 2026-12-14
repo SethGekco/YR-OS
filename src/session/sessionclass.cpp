@@ -4,6 +4,7 @@
 #include "library/alpha5.h"
 #include "library/alpha7.h"
 #include "library/gamma1.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 
@@ -1328,8 +1329,15 @@ void SessionClass::Process_Random_Assignments()
 	for (int slot = 0; slot < 8; ++slot) {
 		int & country = Config.AISlots.Countries[slot]; // +0x64
 		if (country == -2) {
-			country = MPGameMode != nullptr ? MPGameMode->RandomAICountryIndex() // slot 28
-				: random.RandomRanged(0, 9);
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma9 AIRandomSelectionWeight= (Ares 0.D).
+				int const weighted = Library::Gamma9::Random_AI_Country(MPGameMode);
+				country = weighted != -1 ? weighted
+					: MPGameMode != nullptr ? MPGameMode->RandomAICountryIndex() : random.RandomRanged(0, 9);
+			} else {
+				country = MPGameMode != nullptr ? MPGameMode->RandomAICountryIndex() // slot 28
+					: random.RandomRanged(0, 9);
+			}
 		}
 		int & color = Config.AISlots.Colors[slot]; // +0x84
 		if (color == -2) {

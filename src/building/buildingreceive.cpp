@@ -9,6 +9,8 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma9.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
@@ -71,6 +73,12 @@ void BuildingClass::BeginMode(int state)
 	int rate = frame.Duration;
 	if (Type->Normalized && state != 0) { // +0xD23
 		rate = GameOptionsClass::Instance.GetAnimSpeed(rate); // 0xA8EB60; 0x5FB2E0
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma9 SellTime= (Ares 0.D): a sale's own pace.
+		if (state == 0) {
+			rate = Library::Gamma9::Buildup_Rate(this, rate);
+		}
 	}
 	// The executable copies a timer built on its stack whose middle word
 	// (the clock) it never set; the clock is left as it was here.

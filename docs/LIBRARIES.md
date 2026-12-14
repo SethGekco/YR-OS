@@ -1050,6 +1050,56 @@ the series there (`Library::Gamma_Series() >= 8`). Sources
 | Rectangular `SW.Range` areas no longer too large in each dimension (0.Cp1; extends 0.2) | fix | noted 12-14: nothing to build: Gamma 2's rectangle has always been the documented width by height (In_Range); how much larger it was before 0.Cp1 is not documented (for the black-box check) |
 | Documentation only: the buidlingslam page name, the duplicate `Bounty.Value` entry (dropped in 0.Cp1), the CloakStop note reworded (0.Cp1) | notes | noted 12-14: nothing to build |
 
+### Gamma 9 (Ares 0.D and 0.Dp1)
+Gamma 9 is Ares 0.D (2017-06-10) and 0.Dp1 (2017-06-14), series A9: 0.D's
+deciding changes are the named mouse cursors (`[MouseCursors]`; the three
+`[General]` cursor tags removed, the super weapons' `Cursor`/`NoCursor`
+names only, `NoCursor` now Disallowed) and `Deliver.Buildups` removed
+(migration "From Ares 0.C and below"); 0.Dp1 changes no document, its one
+fix makes 0.D's `AIBuildCounts` work. The pages of each release
+(re/survey/downloads/ares-docs/0.D and 0.Dp1) diffed against the one
+before; the survey, with the keys' defaults and the ambiguities, is
+re/survey/ares-0.D-changes.md (local, as re/ is). Gamma 9 carries Gamma 8
+to 1: `Library::Id::Gamma9` keeps every reader and switch of them
+(`Gamma8::In_Series()` holds), and what 0.D and 0.Dp1 changed asks for
+the series there (`Library::Gamma_Series() >= 9`). Sources
+`src/library/gamma9*.cpp`. Rows not built yet say "planned".
+
+| Change | Kind | State |
+|---|---|---|
+| Named mouse cursors: `[MouseCursors]` (Frame, Count, Interval, MiniFrame, MiniCount, HotSpot X and Y; omitted: 0, 1, 0, -1, -1, Left, Top), gamemd's 70 cursors by name, Ares' own TogglePower, NoTogglePower, EngineerDamage, InfantryHeal, UnitRepair, Tote, TakeVehicle, Sabotage (0.D) | tags, UI | planned |
+| Cursors per type: `[TechnoType] Cursor.Move`, `Cursor.NoMove`, `Cursor.Deploy`, `Cursor.NoDeploy`, `Cursor.Enter`, `Cursor.NoEnter`; `[BuildingType] Cursor.Spy`; `[Weapon] Cursor.Attack`, `Cursor.AttackOutOfRange` (0.D) | tags, UI | planned |
+| `[SuperWeapon] Cursor`, `NoCursor` take cursor names only, `NoCursor` Disallowed (was the pointer), each kind's own defaults; the split `.Frame` ... `.HotSpot` fields removed (0.D; extends 0.1) | tags redefined, default | planned |
+| `[General] EngineerDamageCursor`, `TogglePowerCursor`, `TogglePowerNoCursor` removed for the named EngineerDamage, TogglePower, NoTogglePower (0.D; extends 0.2 and 0.8) | tags removed | planned |
+| `[BuildingType] BuildupTime`, `SellTime`; a make animation longer than the time raises the time (0.D) | tags | built 12-14 (gamma9buildings.cpp Buildup_Time in BuildingTypeClass's two buildup loads, Buildup_Duration there (a frame each at least), Buildup_Rate in BuildingClass::BeginMode for the buildup state of a sale. Modelled: SellTime not given keeps the buildup's pace) |
+| `[BuildingType] AIBuildCounts`, `AIExtraCounts` (0.D; working from 0.Dp1) | tags | built 12-14 (gamma9buildings.cpp Add_Build_Counts in HouseClass::GenerateBaseNodes after the extra refineries: the count less one plus a random 0 to the extra more, each after a random entry from the type's first on; hard to easy by AIDifficulty. Modelled: on top of gamemd's own extras) |
+| `[General] RepairStopOnInsufficientFunds` (0.D) | tag | built 12-14 (gamma9buildings.cpp Repair_Pauses in BuildingClass::Update's repair step short of money: no keeps a human player's repair on, the wrench shown, until money comes) |
+| `[TechnoType] DigIn`, `DigOut`, `DigInSound`, `DigOutSound` (0.D; extends 0.1) | tags | built 12-14 (gamma9units.cpp Dig_Anim, Dig_Sound in TunnelLocomotionClass's dig effects: going down and its end take DigIn, coming up DigOut; none: no animation, silent) |
+| `[TechnoType] FallRate.Parachute`, `FallRate.NoParachute`, `FallRate.ParachuteMax`, `FallRate.NoParachuteMax` (0.D) | tags | built 12-14 (gamma9units.cpp Fall_Rate in ObjectClass's falling update: the type's step and most, from the rate before the frame. Modelled: without FallRate.NoParachute the unparachuted step stays gamemd's 1.4 (the docs' default 1); a most of 0 or more is not read) |
+| `[TechnoType] TurretROT` (0.D) | tag | built 12-14 (gamma9units.cpp Turret_ROT for UnitClass's and AircraftClass's turret facing, set with the type; 0 to 127. Modelled: buildings keep their ROT, which already turns their turret) |
+| `[Country] StartInMultiplayer.Types`, `StartInMultiplayer.WithConst`; `[General] StartInMultiplayerUnitCost`; no starting infantry no longer crashes (0.D) | tags, fix | built 12-14 (gamma9countries.cpp Start_Types in MPGameModeClass::GenerateStartingUnits (none or no infantry: the money left given), Start_Budget in CreateUnits (the average logged when not given), Start_With_Yard in SpawnBaseUnits. Modelled: the average counts gamemd's types; listed types taken as they are; the yard in the plain modes only, gamemd's unit when it cannot be placed) |
+| `[Country] AIRandomSelectionWeight` (0.D; extends 0.1) | tag | built 12-14 (gamma9countries.cpp Random_AI_Country in SessionClass::Process_Random_Assignments for a random computer player, RandomSelectionWeight= when not given. Modelled: the cooperative modes' campaign houses keep their draw) |
+| `[Country] CanBeDriven`; KillDriver honours the warhead's AffectsAllies and AffectsEnemies (0.D; extends 0.2) | tag, notes | built 12-14 (gamma9countries.cpp Drivable in Gamma 2's Hijackable and Reclaim: a CanDrive= soldier takes any vehicle of a CanBeDriven= country (MultiplayPassive= by default), neutralised ones only then; Driver_Spared in Kill_Driver. Modelled: the firer is the attacker's house) |
+| `[AudioVisual] IronCurtainFlash`, `[Warhead] IronCurtain.Flash` (0.D) | tags | planned |
+| `[Warhead] Temporal.HealthFactor`; `Temporal.WarpAway` written down (0.D; extends 0.1) | tag, notes | planned |
+| `[Weapon] Abductor.Temporal` (0.D; extends 0.2) | tag | planned |
+| Death bombs: `[Weapon] IvanBomb.DeathBomb`, `IvanBomb.DeathBombOnAllies`, `IvanBomb.CanDetonateDeathBomb`, `IvanBomb.DetonateOnSell` (0.D; extends 0.1 to 0.5) | tags | planned |
+| Mechanics and ambulances heal any TechnoType by Verses; guard area follows; force move overrides the heal (0.D) | fix | planned |
+| The particle optimization covers `BehavesLike=Smoke` (0.D; extends 0.C) | performance | planned |
+| `ParaDrop.Aircraft` also for teams made by map actions (0.D; extends 0.2) | default | planned |
+| Unit Delivery reworked: buildups always played (`Deliver.Buildups` removed), units placed on ore, human-owned units guard area (0.D; extends 0.1 and 0.8) | tag removed, default | planned |
+| Hunter Seekers skip Iron-Curtained targets and those being warped out, and may pick others in flight (0.D; extends 0.7) | default | planned |
+| `[ArmorTypes]` parsing: defaulting to other armor types, no unexpected reset (0.D; extends 0.1) | fix | planned |
+| Enemy units no longer cross refineries' and war factories' passable cells (0.D, Type 1) | fix | planned |
+| Distances saturate instead of overflowing (the dock search) (0.D, Type 1) | fix | planned |
+| Occupiers promoted while inside, at once and silently (0.D, Type 1; extends 0.9) | fix | planned |
+| `AmbientDamage=0` railguns skip the damage (0.D, Type 2) | fix | planned |
+| Carryall cargo keeps its own ROT and facing, dropped facing the carryall's way (0.D, Type 2; extends 0.2) | fix | planned |
+| Subterranean units no longer leave the map (0.D, Type 2) | fix | planned |
+| Layer sorting: a faster, better draw-order pass (0.D, Type 3) | fix, performance | planned |
+| APOCEXP must be listed in `[Animations]` (0.D intro) | notes | planned |
+| Documentation only: the buildingslam title, new/cursors retitled, version markers moved, typo fixes; the Owner EIP crash fix (ares-kratos.md only) | notes | planned |
+
 ## Open decisions (the owner's)
 
 - Series granularity: Ares 11, 12 or 16; Kratos strict or the two

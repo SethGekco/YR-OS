@@ -3,6 +3,7 @@
 #include "aircrafttype/aircrafttypeclass.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
+#include "library/gamma9.h"
 #include "locomotion/locomotionclass.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
@@ -244,7 +245,8 @@ void AircraftClass::Init()
 			Library::Gamma6::Academy(this);
 		}
 		PrimaryFacing.SetROT(Type->ROT);   // +0x388; type +0x71C
-		SecondaryFacing.SetROT(Type->ROT); // +0x3A0
+		// LIBRARY Gamma9 TurretROT= (Ares 0.D).
+		SecondaryFacing.SetROT(Library::Points ? Library::Gamma9::Turret_ROT(Type, Type->ROT) : Type->ROT); // +0x3A0
 		SecondaryFacing.SetCurrent(PrimaryFacing.Current()); // 0x4C93D0
 		SetHeight(Type->GetFlightLevel()); // slot 115; type slot 47
 		Ammo = Type->InitialAmmo == -1 ? Type->Ammo : Type->InitialAmmo; // +0x2FC; type +0x680, +0x684

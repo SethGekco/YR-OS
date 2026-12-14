@@ -15,6 +15,7 @@
 #include "layer/logicclass.h"
 #include "library/alpha3.h"
 #include "library/gamma6.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -698,6 +699,10 @@ void HouseClass::GenerateBaseNodes()
 			}
 			break;
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma9 AIBuildCounts=, AIExtraCounts= (Ares 0.D, 0.Dp1).
+		Library::Gamma9::Add_Build_Counts(this, order);
 	}
 
 	// The plan: the order copied, then the defence gaps of the house's side

@@ -19,6 +19,7 @@
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
+#include "library/gamma9.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
 #include "scenario/scenarioclass.h"
@@ -209,8 +210,20 @@ bool Hijackable(InfantryClass const * thief, ObjectClass const * object)
 	}
 	TechnoClass const * const vehicle = static_cast<TechnoClass const *>(object);
 	// A neutralised vehicle: CanDrive= soldiers only; they steal nothing
-	// else.
-	if (Neutralised(vehicle)) {
+	// else. Gamma 9 (Ares 0.D): any vehicle of a CanBeDriven= country
+	// (neutralised ones only so).
+	if (Gamma9::In_Series()) {
+		bool const driver = Flag(Drivers, Upper(thief->Type->ID));
+		if (driver && Gamma9::Drivable(vehicle)) {
+			return true;
+		}
+		if (driver && !thief->Type->VehicleThief) {
+			return false;
+		}
+		if (Neutralised(vehicle)) {
+			return false;
+		}
+	} else if (Neutralised(vehicle)) {
 		return Flag(Drivers, Upper(thief->Type->ID));
 	}
 	if (!thief->Type->VehicleThief) {
@@ -352,6 +365,10 @@ bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhe
 		&& (attacker->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0
 		? static_cast<TechnoClass *>(attacker)
 		: nullptr;
+	// Gamma 9 (Ares 0.D): AffectsAllies= and AffectsEnemies= asked.
+	if (killer != nullptr && Gamma9::Driver_Spared(warhead, killer->Owner, vehicle->Owner)) {
+		return false;
+	}
 	// The first passenger its Operator= asks for is the driver and dies;
 	// the others are put down around it (those with no room die).
 	bool driver = false;
@@ -405,7 +422,8 @@ bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhe
 
 bool Reclaim(InfantryClass * driver, TechnoClass * vehicle)
 {
-	if (!Neutralised(vehicle) || driver == nullptr || !Flag(Drivers, Upper(driver->Type->ID))
+	bool const open = Gamma9::In_Series() ? Gamma9::Drivable(vehicle) : Neutralised(vehicle);
+	if (!open || driver == nullptr || !Flag(Drivers, Upper(driver->Type->ID))
 		|| (vehicle->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
 		return false;
 	}

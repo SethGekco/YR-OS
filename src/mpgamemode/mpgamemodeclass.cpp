@@ -1,6 +1,8 @@
 #include "mpgamemode/mpgamemodeclass.h"
 
 #include "ini/cciniclass.h"
+#include "library/gamma9.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/window.h"
 #include "runtime/fixes.h"
@@ -727,6 +729,12 @@ bool MPGameModeClass::SpawnBaseUnits(HouseClass * house, unsigned)
 	if (!SessionClass::Instance.Config.Bases) { // 0xA8B258
 		return true;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma9 StartInMultiplayer.WithConst= (Ares 0.D).
+		if (Library::Gamma9::Start_With_Yard(house)) {
+			return true;
+		}
+	}
 	// HouseClass::FirstOwnedFromArray (0x505310) takes any list of techno
 	// types in the executable (it reads OwnerFlags only); the tree declares
 	// it for building lists (MERGE: HouseClass), so the rules' unit list
@@ -986,8 +994,13 @@ bool MPGameModeClass::GenerateStartingUnits(HouseClass * house, int & amountToSp
 			infantry.AddItem(type);
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma9 StartInMultiplayer.Types= (Ares 0.D).
+		Library::Gamma9::Start_Types(house, units, infantry);
+	}
 	if (units.Count == 0 && infantry.Count == 0) {
-		return false;
+		// LIBRARY Gamma9 (Ares 0.D): none is no failure.
+		return Library::Points ? Library::Gamma9::In_Series() : false;
 	}
 
 	int attemptsLeft = 20;
@@ -996,6 +1009,12 @@ bool MPGameModeClass::GenerateStartingUnits(HouseClass * house, int & amountToSp
 		if (amountToSpend > starting / 3 && units.Count != 0) {
 			type = units.Items[ScenarioClass::Instance->Random.RandomRanged(0, units.Count - 1)]; // +0x218; 0x65C7E0
 		} else {
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma9 (Ares 0.D): no starting infantry, no crash.
+				if (infantry.Count == 0 && Library::Gamma9::In_Series()) {
+					break;
+				}
+			}
 			if constexpr (Fixes::Enabled) {
 				// FIX StartingUnitsNoInfantry: the executable draws
 				// RandomRanged(0, -1) and reads the empty list's null storage
@@ -1083,6 +1102,10 @@ bool MPGameModeClass::CreateUnits()
 			kinds = 1;
 		}
 		budget = (kinds / 2 + total) / kinds * session.Config.UnitCount;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma9 StartInMultiplayerUnitCost= (Ares 0.D).
+			budget = Library::Gamma9::Start_Budget((kinds / 2 + total) / kinds, session.Config.UnitCount, budget);
+		}
 	}
 	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
 		HouseClass * const house = HouseClass::ArrayItems[i];

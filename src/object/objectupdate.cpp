@@ -6,6 +6,8 @@
 #include "cell/cellclass.h"
 #include "display/displayclass.h"
 #include "game/globals.h"
+#include "library/gamma9.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -59,6 +61,7 @@ void ObjectClass::Update()
 	// (down to [General] ParachuteMaxFallRate), 1.4 more (the result
 	// truncated toward zero) without one (down to NoParachuteMaxFallRate).
 	RulesClass const & rules = *RulesClass::Instance; // 0x8871E0
+	[[maybe_unused]] int const before = FallRate; // LIBRARY Gamma9 FallRate.*= starts from it
 	int rate;
 	int limit;
 	if (HasParachute) { // +0x84
@@ -69,6 +72,10 @@ void ObjectClass::Update()
 		rate = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(FallRate), 1.4)); // 0x7EF248; 0x7C5F00
 		FallRate = rate;
 		limit = rules.NoParachuteMaxFallRate; // +0x7BC
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma9 FallRate.*= (Ares 0.D): the type's step and most.
+		Library::Gamma9::Fall_Rate(this, HasParachute, before, &rate, &limit);
 	}
 	if (rate <= limit) {
 		rate = limit;

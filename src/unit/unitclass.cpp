@@ -1,6 +1,7 @@
 #include "unit/unitclass.h"
 
 #include "library/gamma6.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -298,7 +299,8 @@ UnitClass::UnitClass(UnitTypeClass * type, HouseClass * owner)
 	}
 	if (Type != nullptr) {
 		PrimaryFacing.SetROT(Type->ROT);   // type +0x71C
-		SecondaryFacing.SetROT(Type->ROT);
+		// LIBRARY Gamma9 TurretROT= (Ares 0.D).
+		SecondaryFacing.SetROT(Library::Points ? Library::Gamma9::Turret_ROT(Type, Type->ROT) : Type->ROT);
 		Ammo = Type->InitialAmmo == -1 ? Type->Ammo : Type->InitialAmmo; // +0x2FC; type +0x680, +0x684
 		Cloakable = Type->Cloakable; // +0x3D2; type +0xCD0
 		Health = Type->Strength;     // +0x6C; type +0xA0

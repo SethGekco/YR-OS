@@ -10,6 +10,7 @@
 #include "w10a_world.h"
 #include "fakes.h"
 
+#include "audio/audiocontroller.h"
 #include "audio/vocclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
@@ -44,7 +45,14 @@ int main()
 	BuildingTypeClass & office = *new BuildingTypeClass("G8EOFFICE"); // kept
 	WarheadTypeClass & quiet = *new WarheadTypeClass("G8EQUIET");   // kept
 	WarheadTypeClass & loud = *new WarheadTypeClass("G8ELOUD");     // kept
+	// The sound system up while the names are asked, so the sound has one
+	// (as w10y_vox_test).
+	int const started = AudioController::SystemStarted;
+	AudioController::SystemStarted = 1;
+	AudioEventClassTag::List.InitHead();
+	VocClass::TrackedList.InitHead();
 	new VocClass("G8ESLAM"); // kept
+	Check("the slam sound has a name", VocClass::FindIndex("G8ESLAM") >= 0);
 	FakeUnit hunter;
 	hunter.Type = &hunterType;
 	hunter.Owner = &red;
@@ -122,6 +130,7 @@ int main()
 	Library::Select(Library::Id::Gamma8);
 	read(rules);
 	CheckIs("gamma8: the type's slam", Library::Gamma8::Slam_Sound(&plant, 7), VocClass::FindIndex("G8ESLAM"));
+	AudioController::SystemStarted = started;
 	CheckIs("gamma8: another's gamemd's", Library::Gamma8::Slam_Sound(&hunter, 7), 7);
 	CheckIs("gamma8: 900 by default", Library::Gamma8::Crate_Money_Spread(900), 900);
 	Check("gamma8: half the bonus", std::fabs(Library::Gamma8::Plant_Bonus(&preyType, 0.6) - 0.8) < 1e-9

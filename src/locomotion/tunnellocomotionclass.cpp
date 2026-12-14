@@ -10,6 +10,8 @@
 #include "graphics/matrix3d.h"
 #include "graphics/matrix3dmath.h"
 #include "house/houseclass.h"
+#include "library/gamma9.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -83,11 +85,18 @@ int DigStep(ObjectClass * object)
 }
 
 // The sound and the dirt of digging (Rules DigSound and the Dig
-// animation) at the linked object.
-void DigEffects(ObjectClass * object)
+// animation) at the linked object; `out` coming up (the library's own).
+void DigEffects(ObjectClass * object, bool out)
 {
-	VocClass::PlayAt(RulesClass::Instance->DigSound, object->Location, nullptr); // 0x7509E0; +0x9C
-	GameNew<AnimClass>(RulesClass::Instance->Dig, object->Location, 0, 1, 0x600u, 0, false); // +0x294; 0x1C8 bytes, 0x421EA0
+	// LIBRARY Gamma9 DigIn=, DigOut=, DigInSound=, DigOutSound= (Ares 0.D);
+	// none: no animation.
+	VocClass::PlayAt(Library::Points ? Library::Gamma9::Dig_Sound(object, out, RulesClass::Instance->DigSound)
+		: RulesClass::Instance->DigSound, object->Location, nullptr); // 0x7509E0; +0x9C
+	AnimTypeClass * const dirt = Library::Points ? Library::Gamma9::Dig_Anim(object, out, RulesClass::Instance->Dig)
+		: RulesClass::Instance->Dig;
+	if (!Library::Points || dirt != nullptr) {
+		GameNew<AnimClass>(dirt, object->Location, 0, 1, 0x600u, 0, false); // +0x294; 0x1C8 bytes, 0x421EA0
+	}
 }
 
 // The nearest burrowable cell the object can come up at (NearByLocation
@@ -376,7 +385,7 @@ void TunnelLocomotionClass::ProcessPreDigIn()
 		FPU::Chop_Divide(64.0, static_cast<double>(type->ROT)), RulesClass::Instance->TunnelSpeed)); // 0x7F5B18; +0x71C
 	State = Dig::DiggingIn;
 	StartDig(DigTimer, DigRate, duration);
-	DigEffects(LinkedTo);
+	DigEffects(LinkedTo, false);
 	bool38 = false;
 }
 
@@ -388,7 +397,7 @@ void TunnelLocomotionClass::ProcessDiggingIn()
 	}
 	Foot(LinkedTo)->SetSpeedPercentage(1.0); // slot 337
 	State = Dig::DugIn;
-	DigEffects(LinkedTo);
+	DigEffects(LinkedTo, false);
 	LinkedTo->Disappear(false); // slot 55
 }
 
@@ -478,7 +487,7 @@ void TunnelLocomotionClass::ProcessPreDigOut()
 		// Breaking the surface (from 50 or more below to less) makes the
 		// sound and the dirt.
 		if (before < -49 && LinkedTo->GetHeight() > -50) {
-			DigEffects(LinkedTo);
+			DigEffects(LinkedTo, true);
 		}
 		return;
 	}

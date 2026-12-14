@@ -21,6 +21,7 @@
 #include "library/gamma1.h"
 #include "library/gamma5.h"
 #include "library/gamma7.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
@@ -135,7 +136,9 @@ void BuildingClass::UpdateRepairs()
 	int const step = Type->GetRepairStep();     // slot 45
 	int const shape = GetShapeNumber();         // 0x43EF90
 	if (Owner->Available_Money() < cost) {
-		IsBeingRepaired = false;
+		// LIBRARY Gamma9 RepairStopOnInsufficientFunds=no (Ares 0.D): a
+		// human player's repair pauses.
+		IsBeingRepaired = Library::Points ? Library::Gamma9::Repair_Pauses(Owner) : false;
 		return;
 	}
 	Owner->TakeMoney(cost); // 0x4F9790

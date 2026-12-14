@@ -2,6 +2,7 @@
 
 #include "game/globals.h"
 #include "library/gamma1.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/fixes.h"
@@ -720,8 +721,14 @@ SHPStruct * BuildingTypeClass::LoadBuildup()
 				if (count > 0) {
 					// fld BuildupTime; fmul 900.0 (0x7E27F8); fidiv count.
 					duration = FPU::Ftol(FPU::Chop_Divide(
-						FPU::Chop_Multiply(RulesClass::Instance->BuildupTime, 900.0), // +0x1518
+						FPU::Chop_Multiply(Library::Points // LIBRARY Gamma9 BuildupTime= (Ares 0.D)
+							? Library::Gamma9::Buildup_Time(this, RulesClass::Instance->BuildupTime)
+							: RulesClass::Instance->BuildupTime, 900.0), // +0x1518
 						static_cast<double>(count)));
+				}
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma9 (Ares 0.D): no frame skipped.
+					duration = Library::Gamma9::Buildup_Duration(duration);
 				}
 				BuildingAnimFrame[0].Start = 0;           // +0xF04
 				BuildingAnimFrame[0].Count = count;       // +0xF08
