@@ -138,7 +138,9 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		int const spread = FPU::Ftol(WeaponType->Warhead->CellSpread); // +0xAC; +0x124; 0x7C5F00
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha4 per-weapon radiation (1.07): a weapon's kind.
-			if (!Library::Alpha4::Apply_Radiation(CellOf(coords), spread, WeaponType)) {
+			// LIBRARY Delta2 RadType=, owned radiation (Phobos 0.2).
+			if (!Library::Alpha4::Apply_Radiation(CellOf(coords), spread, WeaponType)
+				&& !Library::Delta2::Apply_Radiation(CellOf(coords), spread, WeaponType, Owner)) {
 				ApplyRadiationToCell(CellOf(coords), spread, WeaponType->RadLevel);
 			}
 		} else {
@@ -157,6 +159,8 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		Library::Delta1::Detonated(WH, coords, Owner);
 		// LIBRARY Delta2 RemoveDisguise=, RemoveMindControl=, Crit.* (Phobos 0.2).
 		Library::Delta2::Detonated(WH, coords, Owner, Target);
+		// LIBRARY Delta2 Interceptor= (Phobos 0.2): a projectile hit.
+		Library::Delta2::Interceptor_Hit(Owner, Target);
 	}
 
 	WarheadTypeClass * const warhead = WH;

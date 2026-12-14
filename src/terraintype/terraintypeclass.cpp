@@ -1,5 +1,6 @@
 #include "terraintype/terraintypeclass.h"
 
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "game/initialvalues.h"
 
@@ -328,6 +329,10 @@ bool TerrainTypeClass::LoadFromINI(INIClass * ini)
 	AnimationProbability = FPU::Chop_To_Float(ini->ReadDouble(section, "AnimationProbability", AnimationProbability)); // +0x2A4; 0x5283D0
 	TemperateOccupationBits = ini->ReadInteger(section, "TemperateOccupationBits", TemperateOccupationBits); // +0x2A8
 	SnowOccupationBits = ini->ReadInteger(section, "SnowOccupationBits", SnowOccupationBits);                // +0x2AC
+	if constexpr (Library::Points) {
+		// LIBRARY: the chosen libraries' own keys of this terrain type.
+		Library::Read_Terrain_Type(this, ini);
+	}
 	return true;
 }
 

@@ -119,6 +119,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			*damage = 0;
 			return DamageState::PostMortem;
 		}
+		// LIBRARY Delta2 shields (Phobos 0.2): the shield takes the blow first.
+		if (Library::Delta2::Shield_Takes(this, damage, distance, warhead, ignoreDefenses)) {
+			return DamageState::Unaffected;
+		}
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma10 RelativeDamage= (Ares 0.E): a share of the

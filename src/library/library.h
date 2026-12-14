@@ -26,6 +26,7 @@
 
 class AnimTypeClass;
 class BulletTypeClass;
+class TerrainTypeClass;
 class CCINIClass;
 class INIClass;
 class InfantryTypeClass;
@@ -161,6 +162,9 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini);
 
 // [Projectile] keys of the chosen libraries (BulletTypeClass::LoadFromINI).
 void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini);
+
+// [TerrainType] keys of the chosen libraries (TerrainTypeClass::LoadFromINI).
+void Read_Terrain_Type(TerrainTypeClass * type, INIClass * ini);
 
 // At the end of ParticleTypeClass::LoadFromINI: every chosen library's
 // own keys of that particle type.

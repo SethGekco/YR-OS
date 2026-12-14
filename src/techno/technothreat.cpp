@@ -1,6 +1,7 @@
 #include "techno/technoclass.h"
 
 #include "library/alpha8.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/gamma9.h"
@@ -478,9 +479,12 @@ bool TechnoClass::CanRetaliateToAttacker(ObjectClass * attacker, WarheadTypeClas
 		// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.
 		// LIBRARY Gamma1 (Ares 0.1): 1% itself answers nothing.
 		if (arms != nullptr && arms->Warhead != nullptr
+			// LIBRARY Delta2 shields (Phobos 0.2): the shield's armor.
 			&& (Library::Gamma1::In_Series()
-				? !Library::Gamma1::Retaliates(arms->Warhead, attacker->GetTechnoType()->Armor)
-				: !(Library::Alpha8::Verse(arms->Warhead, attacker->GetTechnoType()->Armor) > static_cast<double>(0.01f)))) {
+				? !Library::Gamma1::Retaliates(arms->Warhead,
+					Library::Delta2::Armor_Of(attacker, attacker->GetTechnoType()->Armor, arms->Warhead))
+				: !(Library::Alpha8::Verse(arms->Warhead,
+					Library::Delta2::Armor_Of(attacker, attacker->GetTechnoType()->Armor, arms->Warhead)) > static_cast<double>(0.01f)))) {
 			return false;
 		}
 	} else {

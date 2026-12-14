@@ -286,6 +286,11 @@ void Clear()
 	Delta1::Reset();
 	Delta2::Reset();
 	Delta2::Reset_Types();
+	Delta2::Reset_Shields();
+	Delta2::Reset_Radiation();
+	Delta2::Reset_Controls();
+	Delta2::Reset_Ore();
+	Delta2::Reset_Interception();
 }
 
 Id Find(char const * name)
@@ -469,6 +474,9 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
+		if (Family(Chosen[index]) == 3) {
+			Delta2::Read_Interceptable(type, ini);
+		}
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Bullet_Type(type, ini);
 		}
@@ -479,6 +487,15 @@ void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini)
 		}
 		if (Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12 || Chosen[index] == Id::Gamma12A) {
 			Gamma8::Read_Projectile_System(type, ini);
+		}
+	}
+}
+
+void Read_Terrain_Type(TerrainTypeClass * type, INIClass * ini)
+{
+	for (int index = 0; index < ChosenCount; ++index) {
+		if (Family(Chosen[index]) == 3) {
+			Delta2::Read_Terrain_Keys(type, ini);
 		}
 	}
 }
@@ -497,6 +514,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 	for (int index = 0; index < ChosenCount; ++index) {
 		if (Family(Chosen[index]) == 3) {
 			Delta1::Read_Weapon_Type(weapon, ini);
+			Delta2::Read_Weapon_Rad(weapon, ini);
 			Delta2::Read_Weapon_Keys(weapon, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
@@ -707,6 +725,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		if (Family(Chosen[index]) == 3) {
 			Delta1::Read_Warhead_Type(warhead, ini);
 			Delta2::Read_Warhead_Keys(warhead, ini);
+			Delta2::Read_Shield_Warhead(warhead, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -788,6 +807,10 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta1::Read_Techno_Type(type, ini);
 			Delta2::Read_Techno_Keys(type, ini);
 			Delta2::Read_Techno_Changes(type, ini);
+			Delta2::Read_Shield_Keys(type, ini);
+			Delta2::Read_Control_Keys(type, ini);
+			Delta2::Read_Gathering_Keys(type, ini);
+			Delta2::Read_Interceptor_Keys(type, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -928,6 +951,8 @@ void Read_General(CCINIClass * ini)
 	for (int index = 0; index < ChosenCount; ++index) {
 		if (Family(Chosen[index]) == 3) {
 			Delta1::Read_General(ini);
+			Delta2::Read_Shield_Types(ini);
+			Delta2::Read_Radiation_Types(ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {

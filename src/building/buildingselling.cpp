@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma2.h"
@@ -366,6 +367,10 @@ int BuildingClass::Mission_Selling()
 						Library::Gamma7::Drop_Unplaced(unit);
 					}
 				} else {
+					if constexpr (Library::Points) {
+						// LIBRARY Delta2 shields (Phobos 0.2): the shield's share goes along.
+						Library::Delta2::Convert_Shield(this, unit);
+					}
 					// The same share of health, truncated, at least 1.
 					int share = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(unit->GetType()->Strength), health)); // slot 34; +0xA0
 					if (share < 1) {

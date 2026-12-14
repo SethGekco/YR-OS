@@ -14,6 +14,7 @@
 #include "graphics/matrix3dmath.h"
 #include "house/houseclass.h"
 #include "library/alpha2.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -458,6 +459,15 @@ void BulletClass::Update()
 	ObjectClass::Update(); // 0x5F3E70
 	if (!IsAlive) {        // +0x90
 		return;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 Interceptable= (Phobos 0.2): an intercepted
+		// projectile goes off where it is.
+		if (Library::Delta2::Intercepted(this)) {
+			Detonate(Location);
+			UnInit();
+			return;
+		}
 	}
 
 	// Waiting for the follow-up animation (the nuke's): once it is gone

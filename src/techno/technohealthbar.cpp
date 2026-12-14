@@ -1,6 +1,7 @@
 #include "techno/technoclass.h"
 
 #include "library/delta1.h"
+#include "library/delta2.h"
 #include "library/gamma10.h"
 #include "library/gamma5.h"
 #include "library/library.h"
@@ -122,6 +123,10 @@ void TechnoClass::DrawHealthBar(Point2D const * location, RectangleStruct const 
 		for (int i = filled; i < bars; ++i) {
 			DrawPip(FileSystem::PIPS_SHP, 0, Point2D{startX - i * 4, startY + i * 2}, bounds, 0x600);
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta2 shields (Phobos 0.2): the shield's line over it.
+			Library::Delta2::Draw_Building_Shield(this, Point2D{startX, startY}, bars, bounds);
+		}
 
 		bool shown = ShownToPlayer(*this);
 		// The building cast is written out again (a null `this` tested,
@@ -170,6 +175,10 @@ void TechnoClass::DrawHealthBar(Point2D const * location, RectangleStruct const 
 	}
 	for (int i = 0; i < filled; ++i) {
 		DrawPip(FileSystem::PIPS_SHP, frame, Point2D{location->X + offsetX + i * 2, location->Y + offsetY}, bounds, 0x600);
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 shields (Phobos 0.2): the shield's bar over it.
+		Library::Delta2::Draw_Shield(this, location, bounds, offsetY);
 	}
 	if (ShownToPlayer(*this)) {
 		Point2D const pips{location->X - 10, location->Y + 10};

@@ -12,14 +12,23 @@
 class AircraftClass;
 class AnimTypeClass;
 class BuildingClass;
+class BulletClass;
+class BulletTypeClass;
+class CCINIClass;
 class CaptureManagerClass;
 class EBolt;
+class HouseClass;
 class INIClass;
 struct Matrix3D;
 class InfantryClass;
+class ObjectClass;
+class RadSiteClass;
 class SuperWeaponTypeClass;
 class TActionClass;
 class TechnoClass;
+class TerrainClass;
+class TerrainTypeClass;
+struct SHPStruct;
 class TechnoTypeClass;
 class UnitClass;
 class WarheadTypeClass;
@@ -209,6 +218,166 @@ AnimTypeClass * Warp_Away(TechnoTypeClass const * type, AnimTypeClass * fallback
 
 // Forgets the types' keys (Library::Clear).
 void Reset_Types();
+
+// Shields (delta2shields.cpp): [ShieldTypes] and their sections (Strength=,
+// Armor=, Powered=, AbsorbOverDamage=, SelfHealing(.Rate)=,
+// Respawn(.Rate)=, BracketDelta=, IdleAnim(.OfflineAction,
+// .TemporalAction)=, BreakAnim=, HitAnim=), [AudioVisual] Pips.Shield=
+// and Pips.Shield.Building= (Read_Shield_Types, with [General]),
+// [TechnoType] ShieldType= (a type no list names read from its own
+// section there), [Warhead] PenetratesShield= and BreaksShield=.
+void Read_Shield_Types(CCINIClass * ini);
+void Read_Shield_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Shield_Warhead(WarheadTypeClass const * warhead, INIClass * ini);
+
+// TechnoClass::ReceiveDamage, first: a standing, online shield takes the
+// blow through its own armor (not PenetratesShield=, not a blow that
+// ignores defenses). True when it took all of it (`damage` 0). Healing
+// goes to a shield not full. BreaksShield= breaks it whatever is left;
+// what passes a break goes on unless AbsorbOverDamage=. Modelled: the
+// share of the blow the shield did not take goes on as the warhead's own
+// damage.
+bool Shield_Takes(TechnoClass * techno, int * damage, int distance, WarheadTypeClass * warhead, bool ignoreDefenses);
+
+// TechnoClass::Update: a shield made full for a type that has one,
+// offline (Powered=: low power for a Powered= building, EMP,
+// deactivation), self-healing and respawning every Rate= game minutes
+// (900 frames; 0 at once), its idle animation kept (looping, on the
+// techno; hidden, paused or frozen as the actions say).
+void Update_Shield(TechnoClass * techno);
+
+// The armor the techno is aimed at with (targeting, weapon choice,
+// threat): the shield's while it stands and is online, unless the
+// warhead PenetratesShield=.
+int Armor_Of(ObjectClass const * object, int armor, WarheadTypeClass const * warhead);
+
+// TechnoClass::DrawHealthBar: the shield's pips over the health bar
+// (`top` the health bar's offset; buildings' along their line of pips
+// from `start`, `bars` long). Modelled: four pixels over, as Phobos'
+// pip frames (Pips.Shield=: one value always, three by condition).
+void Draw_Shield(TechnoClass const * techno, Point2D const * location, RectangleStruct const * bounds, int top);
+void Draw_Building_Shield(TechnoClass const * techno, Point2D const & start, int bars, RectangleStruct const * bounds);
+
+// A deploy or undeploy (DeploysInto=, UndeploysInto=): the new techno's
+// shield the old one's share, or the share kept until a conversion back
+// when the new type has none.
+void Convert_Shield(TechnoClass const * from, TechnoClass const * to);
+
+// The techno's end (its destructor); its shield's strength (-1 for none).
+void Forget_Shield(TechnoClass const * techno);
+int Shield_Strength(TechnoClass const * techno);
+
+// Forgets the shield types and every shield (Library::Clear).
+void Reset_Shields();
+
+// Radiation (delta2radiation.cpp): [RadiationTypes] and their sections
+// (RadDurationMultiple=, RadApplicationDelay(.Building)=, RadLevelMax=,
+// RadLevelDelay=, RadLightDelay=, RadLevelFactor=, RadLightFactor=,
+// RadTintFactor=, RadColor=, RadSiteWarhead=; modelled: a key not given
+// the value the documentation lists) and [Radiation]
+// RadApplicationDelay.Building= (Read_Radiation_Types, with [General]);
+// [Weapon] RadType= (Radiation, [Radiation] itself, by default; a type no
+// list names read from its own section there) and Rad.NoOwner= (no).
+void Read_Radiation_Types(CCINIClass * ini);
+void Read_Weapon_Rad(WeaponTypeClass const * weapon, INIClass * ini);
+
+// BulletClass::Detonate, after Alpha 4's: a weapon of a type, or whose
+// radiation has an owner (the firer's house unless Rad.NoOwner=), makes a
+// tracked site (or adds to one of the same type and owner on the base
+// cell); true then. False for gamemd's ApplyRadiationToCell.
+bool Apply_Radiation(CellStruct const & cell, int spread, WeaponTypeClass const * weapon, TechnoClass const * firer);
+
+// Around each RadSiteClass function that reads [Radiation]: a typed site
+// runs with its type's values in the rules' place (Alpha 4's swap).
+void Enter_Rad_Site(RadSiteClass const * site);
+void Leave_Rad_Site();
+// ~RadSiteClass: the site forgotten; the cell keeps another site beside a
+// tracked one (null: gamemd's clearing).
+RadSiteClass * Forget_Rad_Site(RadSiteClass const * site);
+
+// FootClass::Update: gamemd's step takes the cell's level less what
+// tracked sites left there (Plain_Rad_Level); Irradiate hurts with each
+// type and owner every its RadApplicationDelay= frames: its level there
+// (at most RadLevelMax=) times RadLevelFactor= from its RadSiteWarhead=,
+// the owner's house as the attacking house (the kill scored; no
+// experience: no attacking techno), sparing what the warhead's
+// AffectsAllies= (Gamma 11's AffectsOwner=) and Gamma 1's
+// AffectsEnemies= spare. TechnoClass::Update: Irradiate_Building does the
+// same to a building every RadApplicationDelay.Building= frames (0
+// never), gamemd's own sites by [Radiation]'s. Modelled: a building takes
+// the most any of its foundation cells holds.
+int Plain_Rad_Level(CellStruct const & cell, int level);
+bool Irradiate(TechnoClass * techno);
+bool Irradiate_Building(TechnoClass * techno);
+
+// A tracked site's owner and type name (null for none).
+HouseClass * Rad_Site_Owner(RadSiteClass const * site);
+char const * Rad_Site_Type(RadSiteClass const * site);
+
+// Forgets the types and the tracked sites (Library::Clear).
+void Reset_Radiation();
+
+// The controllers' and carriers' keys (delta2spawns.cpp): [TechnoType]
+// MindControlRangeLimit= (cells; above 0 a victim farther away goes free,
+// TechnoClass::Update), MultiMindControl.ReleaseVictim= (a controller of
+// more than one node, full, may still capture: CaptureManagerClass::
+// CanCapture asks Release_Victim; CaptureUnit frees its first victim with
+// Release_First), Spawner.LimitRange= and Spawner.ExtraLimitRange= (the
+// spawns' target dropped past the carrier's primary weapon's range and so
+// many cells more; modelled: cells), Promote.IncludeSpawns= (the spawns
+// as veteran as the carrier); [BuildingType] Powered.KillSpawns= (a
+// Powered= building without power drops its spawns' target, and its
+// spawns in the air destroy themselves with C4Warhead).
+void Read_Control_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Release_Victim(TechnoClass const * controller);
+void Release_First(CaptureManagerClass * manager);
+void Update_Controls(TechnoClass * techno);
+void Reset_Controls();
+
+// The ore keys (delta2ore.cpp): [TerrainType] SpawnsTiberium.Type= (0),
+// .Range= (1, CellSpread's rings: 1 is the 3x3 square; at most 11),
+// .GrowthStage= (3) and .CellsPerAnim= (1), each of the last two one
+// number or a range "low,high" (Read_Terrain_Keys). Spawn_Tiberium, where
+// an animated ore tree spawns (TerrainClass::Update): for a type with any
+// key, so many cells drawn at random (the scenario's generator) from
+// those of the spread around it, not its own, where the ore can grow,
+// each given the ore at a stage drawn from the range; true then. False:
+// gamemd's spread to one of the eight neighbours.
+void Read_Terrain_Keys(TerrainTypeClass const * type, INIClass * ini);
+bool Spawn_Tiberium(TerrainClass * terrain);
+// The draw behind Spawn_Tiberium: the ore (`type`), up to `most` cells and
+// their stages; -1 for a tree of no such type (gamemd's spread).
+int Plan_Tiberium(TerrainClass const * terrain, int * type, CellStruct * cells, int * stages, int most);
+// [TechnoType] OreGathering.Anims=, .FramesPerDir= (15), .Tiberiums= (0):
+// UnitClass::DrawIt's gathering animation, for the ore under the
+// harvester (the entry of its index in .Tiberiums=), is that animation's
+// shape with so many frames a direction; OREGATH.SHP and 15 otherwise.
+// Modelled: drawn with the same palette and flags as OREGATH.SHP.
+void Read_Gathering_Keys(TechnoTypeClass const * type, INIClass * ini);
+SHPStruct * Ore_Gather_Shape(UnitClass const * unit, SHPStruct * fallback);
+int Ore_Gather_Frames(UnitClass const * unit);
+void Reset_Ore();
+
+// Interception (delta2intercept.cpp): [TechnoType] Interceptor=,
+// Interceptor.(Elite)(Minimum)GuardRange= (cells) and [Projectile]
+// Interceptable=. TechnoClass::Update: an Interceptor that is rearmed,
+// on the map and working fires its primary weapon at the nearest enemy
+// Interceptable projectile within its guard range (no farther than the
+// weapon's range) and not within its minimum one (Update_Interceptor;
+// the weapon is meant to be Inviso= and AA=). BulletClass::Detonate:
+// Interceptor_Hit marks the projectile the interceptor's shot hit;
+// BulletClass::Update: Intercepted, and the projectile goes off where it
+// is and is removed. Modelled: an elite range of 0 is the normal one;
+// only projectiles whose firer lives and is no ally are aimed at;
+// interceptors fire whatever else they do.
+void Read_Interceptor_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Interceptable(BulletTypeClass const * type, INIClass * ini);
+BulletClass * Intercept_Target(TechnoClass * techno);
+bool Update_Interceptor(TechnoClass * techno);
+void Interceptor_Hit(TechnoClass const * firer, AbstractClass const * target);
+bool Intercepted(BulletClass const * bullet);
+void Forget_Bullet(BulletClass const * bullet);
+void Reset_Interception();
 
 } // namespace Delta2
 } // namespace Library

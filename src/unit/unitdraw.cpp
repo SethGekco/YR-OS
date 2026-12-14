@@ -5,6 +5,7 @@
 
 #include "library/alpha2.h"
 #include "library/alpha5.h"
+#include "library/delta2.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
@@ -170,8 +171,14 @@ void UnitClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 		int const direction = 7 - static_cast<int>(Eighth(PrimaryFacing.Current()) & 7);
 		if (TemporalTargetingMe == nullptr && !IsBeingWarpedOut() && !IsWarpingIn()) { // +0x278; slots 117, 118
 			int const zAdjust = GetZAdjustment() - 2; // slot 187
-			int const frame = (WalkedFramesSoFar + Unsorted::CurrentFrame) % 15 + direction * 15; // +0x538; 0xA8ED84
-			CC_Draw_Shape(DSurface::Temp, ParticleClass::AnimPalette, static_cast<SHPStruct *>(oreGather), frame, &gather,
+			// LIBRARY Delta2 OreGathering.* (Phobos 0.2.2): the type's
+			// animation for the ore under it.
+			int const frames = Library::Points ? Library::Delta2::Ore_Gather_Frames(this) : 15;
+			SHPStruct * const shape = Library::Points
+				? Library::Delta2::Ore_Gather_Shape(this, static_cast<SHPStruct *>(oreGather))
+				: static_cast<SHPStruct *>(oreGather);
+			int const frame = (WalkedFramesSoFar + Unsorted::CurrentFrame) % frames + direction * frames; // +0x538; 0xA8ED84
+			CC_Draw_Shape(DSurface::Temp, ParticleClass::AnimPalette, shape, frame, &gather,
 				bounds, 0x2A00, nullptr, zAdjust, 0, brightness, 0, nullptr, 0, 0, 0); // 0x887314, 0x87F6C0; 0x4AED70
 		}
 	}

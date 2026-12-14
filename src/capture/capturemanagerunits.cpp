@@ -387,6 +387,10 @@ bool CaptureManagerClass::CaptureUnit(AbstractClass * target)
 	if (!CanCapture(techno)) {
 		return false;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 MultiMindControl.ReleaseVictim= (Phobos 0.2).
+		Library::Delta2::Release_First(this);
+	}
 	// LIBRARY Delta2 (Phobos 0.2): InfiniteMindControl= keeps its victims.
 	if (MaxControlNodes == 1 && !(Library::Points && Library::Delta2::Keep_Victims(InfiniteMindControl))) { // +0x3C
 		// FreeAll, inlined.

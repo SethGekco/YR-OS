@@ -1,5 +1,6 @@
 #include "radsite/radsiteclass.h"
 
+#include "library/delta2.h"
 #include "library/gamma3.h"
 #include "saveload/classids.h"
 #include "types/technotypeclass.h"
@@ -29,12 +30,15 @@ void RadSiteClass::SetRadLevel(int level)
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha4 per-weapon radiation (1.07): a kind's values.
 		Library::Alpha4::Enter_Rad_Site(this);
+		// LIBRARY Delta2 RadType= (Phobos 0.2): a type's values.
+		Library::Delta2::Enter_Rad_Site(this);
 	}
 	RadLevel = level;
 	int duration = RulesClass::Instance->RadDurationMultiple * level;
 	RadDuration = duration;
 	RadTimeLeft = duration;
 	if constexpr (Library::Points) {
+		Library::Delta2::Leave_Rad_Site();
 		Library::Alpha4::Leave_Rad_Site();
 	}
 }
@@ -110,7 +114,10 @@ RadSiteClass::~RadSiteClass()
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha4 per-weapon radiation (1.07): the kind forgotten;
 		// the cell keeps another site beside one of a kind.
-		MapClass::Instance.GetCellAt(BaseCell)->SetRadSite(Library::Alpha4::Forget_Rad_Site(this));
+		// LIBRARY Delta2 RadType=, owned radiation (Phobos 0.2): the same.
+		RadSiteClass * const alpha = Library::Alpha4::Forget_Rad_Site(this);
+		RadSiteClass * const delta = Library::Delta2::Forget_Rad_Site(this);
+		MapClass::Instance.GetCellAt(BaseCell)->SetRadSite(delta != nullptr ? delta : alpha);
 	} else {
 		MapClass::Instance.GetCellAt(BaseCell)->SetRadSite(nullptr); // +0x40; 0x5657A0, 0x487C70
 	}
@@ -214,6 +221,8 @@ void RadSiteClass::Deactivate()
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha4 per-weapon radiation (1.07): a kind's values.
 		Library::Alpha4::Enter_Rad_Site(this);
+		// LIBRARY Delta2 RadType= (Phobos 0.2): a type's values.
+		Library::Delta2::Enter_Rad_Site(this);
 	}
 	int const delay = RulesClass::Instance->RadLevelDelay;
 	int steps;
@@ -240,6 +249,7 @@ void RadSiteClass::Deactivate()
 		}
 	}
 	if constexpr (Library::Points) {
+		Library::Delta2::Leave_Rad_Site();
 		Library::Alpha4::Leave_Rad_Site();
 	}
 }
@@ -285,6 +295,8 @@ void RadSiteClass::Add(int amount)
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha4 per-weapon radiation (1.07): a kind's values.
 		Library::Alpha4::Enter_Rad_Site(this);
+		// LIBRARY Delta2 RadType= (Phobos 0.2): a type's values.
+		Library::Delta2::Enter_Rad_Site(this);
 	}
 	// fild, fmul, fdiv on the x87 (chopped), then _ftol (0x7C5F00).
 	double const scaled = FPU::Chop_Multiply(static_cast<double>(RadLevel), static_cast<double>(RadTimeLeft)); // +0x4C; +0x70
@@ -295,6 +307,7 @@ void RadSiteClass::Add(int amount)
 	RadTimeLeft = RadDuration;
 	Activate(); // 0x65B580
 	if constexpr (Library::Points) {
+		Library::Delta2::Leave_Rad_Site();
 		Library::Alpha4::Leave_Rad_Site();
 	}
 }
@@ -310,6 +323,8 @@ void RadSiteClass::Activate()
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha4 per-weapon radiation (1.07): a kind's values.
 		Library::Alpha4::Enter_Rad_Site(this);
+		// LIBRARY Delta2 RadType= (Phobos 0.2): a type's values.
+		Library::Delta2::Enter_Rad_Site(this);
 	}
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 	int const levelDelay = rules->RadLevelDelay; // +0x1810
@@ -378,6 +393,7 @@ void RadSiteClass::Activate()
 	}
 	Radiate(); // 0x65B9C0
 	if constexpr (Library::Points) {
+		Library::Delta2::Leave_Rad_Site();
 		Library::Alpha4::Leave_Rad_Site();
 	}
 }
@@ -521,6 +537,8 @@ void RadSiteClass::Update()
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha4 per-weapon radiation (1.07): a kind's values.
 		Library::Alpha4::Enter_Rad_Site(this);
+		// LIBRARY Delta2 RadType= (Phobos 0.2): a type's values.
+		Library::Delta2::Enter_Rad_Site(this);
 	}
 	--RadTimeLeft; // +0x70
 	// Both timers' GetTimeLeft inlined. The Clock words of the restarted
@@ -542,6 +560,7 @@ void RadSiteClass::Update()
 		delete this;
 	}
 	if constexpr (Library::Points) {
+		Library::Delta2::Leave_Rad_Site();
 		Library::Alpha4::Leave_Rad_Site(); // reads nothing of the site
 	}
 }

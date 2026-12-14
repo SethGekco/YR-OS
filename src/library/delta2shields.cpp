@@ -1,0 +1,632 @@
+// Library Delta 2 (Phobos 0.2 to 0.2.2.2): shields ([ShieldTypes],
+// [TechnoType] ShieldType=, [Warhead] PenetratesShield=, BreaksShield=,
+// [AudioVisual] Pips.Shield=, Pips.Shield.Building=); delta2.h.
+
+#include "library/delta2.h"
+
+#include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "drawing/shapedraw.h"
+#include "game/globals.h"
+#include "graphics/pipshapes.h"
+#include "graphics/shpstruct.h"
+#include "graphics/surface.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
+#include "map/mapclass.h"
+#include "platform/stricmp.h"
+#include "rules/rulesclass.h"
+#include "runtime/gamenew.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+#include "types/warheadtypeclass.h"
+#include "ui/shapebuttonclass.h"
+
+#include <cmath>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace Library {
+namespace Delta2 {
+
+namespace {
+
+// IdleAnim.OfflineAction=, IdleAnim.TemporalAction=: Phobos' attached
+// animation flags.
+enum AnimAction : unsigned {
+	ActionNone = 0,
+	ActionHides = 1,
+	ActionTemporal = 2,
+	ActionPaused = 4,
+};
+
+struct ShieldType
+{
+	std::string Name;
+	int Strength = 0;
+	int Armor = 0;
+	bool Powered = false;
+	bool AbsorbOverDamage = false;
+	double SelfHealing = 0.0;
+	double SelfHealingRate = 0.0;
+	double Respawn = 0.0;
+	double RespawnRate = 0.0;
+	int BracketDelta = 0;
+	AnimTypeClass * IdleAnim = nullptr;
+	unsigned Offline = ActionHides;
+	unsigned Temporal = ActionHides;
+	AnimTypeClass * BreakAnim = nullptr;
+	AnimTypeClass * HitAnim = nullptr;
+};
+
+struct Shield
+{
+	ShieldType const * Type = nullptr;
+	int Strength = 0;
+	bool Broken = false;
+	int HealFrame = 0;    // the next self-healing
+	int RespawnFrame = 0; // the respawn after a break
+	AnimClass * Idle = nullptr;
+	bool Offline = false;
+};
+
+std::vector<std::unique_ptr<ShieldType>> Types;
+std::unordered_map<TechnoTypeClass const *, ShieldType const *> Owners;
+std::unordered_map<WarheadTypeClass const *, unsigned> WarheadBits; // 1 PenetratesShield=, 2 BreaksShield=
+std::unordered_map<TechnoClass const *, Shield> Shields;
+// A shield's fraction kept across a conversion to a type without one.
+std::unordered_map<TechnoClass const *, double> Kept;
+int PipFrames[3] = {-1, -1, -1};
+int BuildingPipFrames[3] = {-1, -1, -1};
+
+// One game minute: 60 seconds of 15 frames.
+constexpr double FramesPerMinute = 900.0;
+
+char * Trim(char * text)
+{
+	while (*text == ' ' || *text == '\t') {
+		++text;
+	}
+	char * end = text + std::strlen(text);
+	while (end > text && (end[-1] == ' ' || end[-1] == '\t')) {
+		*--end = '\0';
+	}
+	return text;
+}
+
+bool Is_None(char const * name)
+{
+	return *name == '\0' || Platform_Stricmp(name, "none") == 0;
+}
+
+ShieldType * Find_Type(char const * name)
+{
+	for (auto const & type : Types) {
+		if (Platform_Stricmp(type->Name.c_str(), name) == 0) {
+			return type.get();
+		}
+	}
+	return nullptr;
+}
+
+ShieldType * Find_Or_Make(char const * name)
+{
+	ShieldType * found = Find_Type(name);
+	if (found == nullptr) {
+		Types.push_back(std::make_unique<ShieldType>());
+		found = Types.back().get();
+		found->Name = name;
+	}
+	return found;
+}
+
+AnimTypeClass * Read_Anim(INIClass * ini, char const * section, char const * key, AnimTypeClass * current)
+{
+	char value[128];
+	if (ini->ReadString(section, key, "", value, sizeof(value)) <= 0) {
+		return current;
+	}
+	char * const name = Trim(value);
+	return Is_None(name) ? nullptr : AnimTypeClass::FindOrAllocate(name);
+}
+
+unsigned Read_Action(INIClass * ini, char const * section, char const * key, unsigned current)
+{
+	char value[64];
+	if (ini->ReadString(section, key, "", value, sizeof(value)) <= 0) {
+		return current;
+	}
+	char const * const name = Trim(value);
+	static struct {
+		char const * Name;
+		unsigned Bits;
+	} const names[] = {
+		{"None", ActionNone}, {"Hides", ActionHides}, {"Temporal", ActionTemporal}, {"Paused", ActionPaused},
+		{"PausedTemporal", ActionPaused | ActionTemporal},
+	};
+	for (auto const & entry : names) {
+		if (Platform_Stricmp(name, entry.Name) == 0) {
+			return entry.Bits;
+		}
+	}
+	return current;
+}
+
+void Read_Type(ShieldType & type, INIClass * ini)
+{
+	char const * const section = type.Name.c_str();
+	type.Strength = ini->ReadInteger(section, "Strength", type.Strength);
+	if (ini->Exists(section, "Armor")) {
+		type.Armor = ini->ReadArmorType(section, "Armor", type.Armor);
+	}
+	type.Powered = ini->ReadBool(section, "Powered", type.Powered);
+	type.AbsorbOverDamage = ini->ReadBool(section, "AbsorbOverDamage", type.AbsorbOverDamage);
+	type.SelfHealing = ini->ReadDouble(section, "SelfHealing", type.SelfHealing);
+	type.SelfHealingRate = ini->ReadDouble(section, "SelfHealing.Rate", type.SelfHealingRate);
+	type.Respawn = ini->ReadDouble(section, "Respawn", type.Respawn);
+	type.RespawnRate = ini->ReadDouble(section, "Respawn.Rate", type.RespawnRate);
+	type.BracketDelta = ini->ReadInteger(section, "BracketDelta", type.BracketDelta);
+	type.IdleAnim = Read_Anim(ini, section, "IdleAnim", type.IdleAnim);
+	type.Offline = Read_Action(ini, section, "IdleAnim.OfflineAction", type.Offline);
+	type.Temporal = Read_Action(ini, section, "IdleAnim.TemporalAction", type.Temporal);
+	type.BreakAnim = Read_Anim(ini, section, "BreakAnim", type.BreakAnim);
+	type.HitAnim = Read_Anim(ini, section, "HitAnim", type.HitAnim);
+}
+
+void Read_Frames(INIClass * ini, char const * key, int (&frames)[3])
+{
+	char value[64];
+	if (ini->ReadString("AudioVisual", key, "", value, sizeof(value)) <= 0) {
+		return;
+	}
+	int read[3] = {-1, -1, -1};
+	int count = 0;
+	char * cursor = value;
+	while (cursor != nullptr && count < 3) {
+		read[count++] = static_cast<int>(std::strtol(cursor, nullptr, 10));
+		cursor = std::strchr(cursor, ',');
+		if (cursor != nullptr) {
+			++cursor;
+		}
+	}
+	// One value: always that frame; three: by the shield's condition.
+	for (int i = 0; i < 3; ++i) {
+		frames[i] = count == 1 ? read[0] : read[i];
+	}
+}
+
+// The amount of SelfHealing= or Respawn=: a share of the Strength up to 1
+// (1% to 100%), else the number itself; negative deducts.
+int Amount(double value, int strength)
+{
+	if (std::fabs(value) <= 1.0) {
+		return static_cast<int>(value * strength);
+	}
+	return static_cast<int>(value);
+}
+
+int Rate_Frames(double minutes)
+{
+	return minutes <= 0.0 ? 0 : static_cast<int>(minutes * FramesPerMinute);
+}
+
+ShieldType const * Type_Of(TechnoTypeClass const * type)
+{
+	if (type == nullptr || Owners.empty()) {
+		return nullptr;
+	}
+	auto const found = Owners.find(type);
+	return found != Owners.end() ? found->second : nullptr;
+}
+
+bool Anim_Present(AnimClass const * anim)
+{
+	if (anim == nullptr) {
+		return false;
+	}
+	for (int i = 0; i < AnimClass::Array.Count; ++i) {
+		if (AnimClass::Array.Items[i] == anim) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void Play_At(AnimTypeClass * type, TechnoClass const * techno)
+{
+	if (type == nullptr) {
+		return;
+	}
+	CoordStruct at;
+	techno->GetCoords(&at);
+	GameNew<AnimClass>(type, at, 0, 1, 0x600u, 0, false);
+}
+
+void Drop_Idle(Shield & shield)
+{
+	if (Anim_Present(shield.Idle)) {
+		shield.Idle->UnInit();
+	}
+	shield.Idle = nullptr;
+}
+
+bool Is_Offline(TechnoClass const * techno, ShieldType const & type)
+{
+	if (!type.Powered) {
+		return false;
+	}
+	if (techno->IsUnderEMP() || techno->Deactivated) {
+		return true;
+	}
+	if (techno->WhatAmI() == AbstractType::Building) {
+		BuildingClass const * const building = static_cast<BuildingClass const *>(techno);
+		return building->Type->Powered && !building->HasPower;
+	}
+	return false;
+}
+
+Shield * Shield_Of(TechnoClass const * techno)
+{
+	if (!In_Series() || techno == nullptr || Shields.empty()) {
+		return nullptr;
+	}
+	auto const found = Shields.find(techno);
+	return found != Shields.end() ? &found->second : nullptr;
+}
+
+// The techno's shield, made full when its type has one and it has none.
+Shield * Ensure(TechnoClass const * techno)
+{
+	ShieldType const * const type = In_Series() ? Type_Of(techno->GetTechnoType()) : nullptr;
+	if (type == nullptr) {
+		return nullptr;
+	}
+	Shield & shield = Shields[techno];
+	if (shield.Type != type) {
+		shield = Shield{};
+		shield.Type = type;
+		shield.Strength = type->Strength;
+		auto const kept = Kept.find(techno);
+		if (kept != Kept.end()) {
+			shield.Strength = static_cast<int>(kept->second * type->Strength);
+			shield.Broken = shield.Strength <= 0;
+			Kept.erase(kept);
+		}
+		shield.HealFrame = Unsorted::CurrentFrame + Rate_Frames(type->SelfHealingRate);
+	}
+	return &shield;
+}
+
+void Break(TechnoClass const * techno, Shield & shield)
+{
+	shield.Strength = 0;
+	shield.Broken = true;
+	shield.RespawnFrame = Unsorted::CurrentFrame + Rate_Frames(shield.Type->RespawnRate);
+	Drop_Idle(shield);
+	Play_At(shield.Type->BreakAnim, techno);
+}
+
+} // namespace
+
+void Read_Shield_Types(CCINIClass * ini)
+{
+	if (!In_Series() || ini == nullptr) {
+		return;
+	}
+	Read_Frames(ini, "Pips.Shield", PipFrames);
+	Read_Frames(ini, "Pips.Shield.Building", BuildingPipFrames);
+	int const count = ini->GetKeyCount("ShieldTypes");
+	for (int i = 0; i < count; ++i) {
+		char const * const key = ini->GetKeyName("ShieldTypes", i);
+		char value[128];
+		if (key == nullptr || ini->ReadString("ShieldTypes", key, "", value, sizeof(value)) <= 0) {
+			continue;
+		}
+		char * const name = Trim(value);
+		if (!Is_None(name)) {
+			Read_Type(*Find_Or_Make(name), ini);
+		}
+	}
+}
+
+void Read_Shield_Keys(TechnoTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	char value[128];
+	if (ini->ReadString(type->ID, "ShieldType", "", value, sizeof(value)) > 0) {
+		char * const name = Trim(value);
+		if (Is_None(name)) {
+			Owners.erase(type);
+		} else {
+			ShieldType * const shield = Find_Or_Make(name);
+			// A type no list named is read with its user (a map's own).
+			if (shield->Strength == 0) {
+				Read_Type(*shield, ini);
+			}
+			Owners[type] = shield;
+		}
+	}
+}
+
+void Read_Shield_Warhead(WarheadTypeClass const * warhead, INIClass * ini)
+{
+	if (!In_Series() || warhead == nullptr || ini == nullptr) {
+		return;
+	}
+	char const * const section = warhead->ID;
+	if (!ini->Exists(section, "PenetratesShield") && !ini->Exists(section, "BreaksShield")) {
+		return;
+	}
+	unsigned & bits = WarheadBits[warhead];
+	bits = (ini->ReadBool(section, "PenetratesShield", (bits & 1u) != 0) ? 1u : 0u)
+		| (ini->ReadBool(section, "BreaksShield", (bits & 2u) != 0) ? 2u : 0u);
+}
+
+bool Shield_Takes(TechnoClass * techno, int * damage, int distance, WarheadTypeClass * warhead, bool ignoreDefenses)
+{
+	if (!In_Series() || techno == nullptr || damage == nullptr || warhead == nullptr || Owners.empty()) {
+		return false;
+	}
+	Shield * const shield = Ensure(techno);
+	if (shield == nullptr || shield->Broken || shield->Offline || ignoreDefenses) {
+		return false;
+	}
+	auto const bits = WarheadBits.find(warhead);
+	unsigned const keys = bits != WarheadBits.end() ? bits->second : 0u;
+	if ((keys & 1u) != 0) {
+		return false; // PenetratesShield=
+	}
+	ShieldType const & type = *shield->Type;
+	if (*damage < 0) {
+		// Healing: the shield's while it is not full.
+		if (shield->Strength >= type.Strength) {
+			return false;
+		}
+		int const healed = -MapClass::GetTotalDamage(*damage, warhead, type.Armor, distance);
+		shield->Strength = shield->Strength + healed < type.Strength ? shield->Strength + healed : type.Strength;
+		*damage = 0;
+		return true;
+	}
+	int const taken = MapClass::GetTotalDamage(*damage, warhead, type.Armor, distance);
+	if (taken <= 0 && (keys & 2u) == 0) {
+		*damage = 0; // its armor turns it
+		return true;
+	}
+	Play_At(type.HitAnim, techno);
+	bool const breaks = (keys & 2u) != 0 || taken >= shield->Strength;
+	if (!breaks) {
+		shield->Strength -= taken;
+		*damage = 0;
+		return true;
+	}
+	int const residual = taken - shield->Strength;
+	Break(techno, *shield);
+	if (type.AbsorbOverDamage || residual <= 0) {
+		*damage = 0;
+		return true;
+	}
+	// Modelled: the share of the blow the shield did not take goes on, as
+	// the warhead's own damage, to the techno's armor.
+	*damage = static_cast<int>(static_cast<long long>(*damage) * residual / taken);
+	return false;
+}
+
+void Update_Shield(TechnoClass * techno)
+{
+	if (!In_Series() || techno == nullptr || Owners.empty()) {
+		return;
+	}
+	Shield * const shield = Ensure(techno);
+	if (shield == nullptr) {
+		auto const found = Shields.find(techno);
+		if (found != Shields.end()) {
+			Drop_Idle(found->second);
+			Shields.erase(found);
+		}
+		return;
+	}
+	ShieldType const & type = *shield->Type;
+	int const now = Unsorted::CurrentFrame;
+	shield->Offline = Is_Offline(techno, type);
+	bool const temporal = techno->TemporalTargetingMe != nullptr;
+	if (shield->Broken) {
+		if (type.Respawn != 0.0 && now >= shield->RespawnFrame && !shield->Offline) {
+			int const amount = Amount(type.Respawn, type.Strength);
+			shield->Strength = amount < type.Strength ? amount : type.Strength;
+			shield->Broken = shield->Strength <= 0;
+			shield->HealFrame = now + Rate_Frames(type.SelfHealingRate);
+		}
+	} else if (type.SelfHealing != 0.0 && !shield->Offline && now >= shield->HealFrame) {
+		int const amount = Amount(type.SelfHealing, type.Strength);
+		int const healed = shield->Strength + amount;
+		shield->Strength = healed > type.Strength ? type.Strength : healed < 0 ? 0 : healed;
+		shield->HealFrame = now + (Rate_Frames(type.SelfHealingRate) > 0 ? Rate_Frames(type.SelfHealingRate) : 1);
+		if (shield->Strength <= 0) {
+			Break(techno, *shield);
+		}
+	}
+	// The idle animation while it stands, on the map.
+	bool const shown = !shield->Broken && type.IdleAnim != nullptr && techno->IsOnMap && !techno->InLimbo;
+	if (!shown) {
+		Drop_Idle(*shield);
+		return;
+	}
+	if (!Anim_Present(shield->Idle)) {
+		CoordStruct at;
+		techno->GetCoords(&at);
+		shield->Idle = GameNew<AnimClass>(type.IdleAnim, at, 0, 1, 0x600u, 0, false);
+		if (shield->Idle == nullptr) {
+			return;
+		}
+		shield->Idle->RemainingIterations = 0xFF; // loops on
+		shield->Idle->SetOwnerObject(techno);
+	}
+	unsigned const action = shield->Offline ? type.Offline : temporal ? type.Temporal : ActionNone;
+	shield->Idle->Invisible = (action & ActionHides) != 0;
+	shield->Idle->UnderTemporal = (action & ActionTemporal) != 0;
+	shield->Idle->Paused = (action & ActionPaused) != 0;
+}
+
+int Armor_Of(ObjectClass const * object, int armor, WarheadTypeClass const * warhead)
+{
+	if (object == nullptr || Shields.empty()
+		|| (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) {
+		return armor;
+	}
+	Shield const * const shield = Shield_Of(static_cast<TechnoClass const *>(object));
+	if (shield == nullptr || shield->Broken || shield->Offline) {
+		return armor;
+	}
+	auto const bits = warhead != nullptr ? WarheadBits.find(warhead) : WarheadBits.end();
+	if (bits != WarheadBits.end() && (bits->second & 1u) != 0) {
+		return armor; // PenetratesShield= aims at the techno
+	}
+	return shield->Type->Armor;
+}
+
+void Draw_Shield(TechnoClass const * techno, Point2D const * location, RectangleStruct const * bounds, int top)
+{
+	Shield const * const shield = Shield_Of(techno);
+	if (shield == nullptr || location == nullptr || FileSystem::PIPS_SHP == nullptr) {
+		return;
+	}
+	ShieldType const & type = *shield->Type;
+	double const share = type.Strength > 0 ? static_cast<double>(shield->Strength) / type.Strength : 0.0;
+	bool const building = techno->WhatAmI() == AbstractType::Building;
+	int const (&frames)[3] = building ? BuildingPipFrames : PipFrames;
+	int condition = 0;
+	if (!(share > RulesClass::Instance->ConditionYellow)) {
+		condition = 1;
+	}
+	if (!(share > RulesClass::Instance->ConditionRed)) {
+		condition = 2;
+	}
+	// Buildings the fifth frame, the others the sixteenth (Phobos'
+	// defaults; frames counted from 1).
+	int const frame = frames[condition] >= 0 ? frames[condition] : building ? 4 : 15;
+	bool const infantry = techno->WhatAmI() == AbstractType::Infantry;
+	int const most = building ? 0 : infantry ? 8 : 17;
+	auto const draw = [&](SHPStruct * shape, int index, Point2D const & where) {
+		CC_Draw_Shape(DSurface::Temp, ShapeButtonClass::PalettePal, shape, index, &where, bounds, 0x600, nullptr, 0, 0,
+			1000, 0, nullptr, 0, 0, 0);
+	};
+	// Modelled: the bar four pixels over the health bar (top), its
+	// bracket pipbrd.shp's third or fourth frame when it has them,
+	// BracketDelta= more.
+	int const y = location->Y + top - 4 - type.BracketDelta;
+	if (building) {
+		return; // drawn by Draw_Building_Shield
+	}
+	if (techno->IsSelected && FileSystem::PIPBRD_SHP != nullptr && FileSystem::PIPBRD_SHP->Frames > 3) {
+		draw(FileSystem::PIPBRD_SHP, infantry ? 3 : 2,
+			Point2D{location->X + (infantry ? 11 : 1), y - 1});
+	}
+	int filled = static_cast<int>(share * most);
+	if (filled < 1 && shield->Strength > 0) {
+		filled = 1;
+	}
+	int const left = infantry ? -5 : -15;
+	for (int i = 0; i < filled; ++i) {
+		draw(FileSystem::PIPS_SHP, frame, Point2D{location->X + left + i * 2, y});
+	}
+}
+
+void Draw_Building_Shield(TechnoClass const * techno, Point2D const & start, int bars, RectangleStruct const * bounds)
+{
+	Shield const * const shield = Shield_Of(techno);
+	if (shield == nullptr || FileSystem::PIPS_SHP == nullptr || bars <= 0) {
+		return;
+	}
+	ShieldType const & type = *shield->Type;
+	double const share = type.Strength > 0 ? static_cast<double>(shield->Strength) / type.Strength : 0.0;
+	int condition = 0;
+	if (!(share > RulesClass::Instance->ConditionYellow)) {
+		condition = 1;
+	}
+	if (!(share > RulesClass::Instance->ConditionRed)) {
+		condition = 2;
+	}
+	int const frame = BuildingPipFrames[condition] >= 0 ? BuildingPipFrames[condition] : 4;
+	int filled = static_cast<int>(share * bars);
+	if (filled < 1 && shield->Strength > 0) {
+		filled = 1;
+	}
+	// Modelled: the building's line of pips four pixels higher, an empty
+	// pip (frame 0) where the shield is spent.
+	int const y = start.Y - 4 - type.BracketDelta;
+	for (int i = 0; i < bars; ++i) {
+		Point2D const where{start.X - i * 4, y + i * 2};
+		CC_Draw_Shape(DSurface::Temp, ShapeButtonClass::PalettePal, FileSystem::PIPS_SHP, i < filled ? frame : 0, &where,
+			bounds, 0x600, nullptr, 0, 0, 1000, 0, nullptr, 0, 0, 0);
+	}
+}
+
+void Convert_Shield(TechnoClass const * from, TechnoClass const * to)
+{
+	if (!In_Series() || from == nullptr || to == nullptr) {
+		return;
+	}
+	auto const found = Shields.find(from);
+	double share = -1.0;
+	if (found != Shields.end() && found->second.Type != nullptr && found->second.Type->Strength > 0) {
+		share = found->second.Broken ? 0.0 : static_cast<double>(found->second.Strength) / found->second.Type->Strength;
+	} else {
+		auto const kept = Kept.find(from);
+		if (kept != Kept.end()) {
+			share = kept->second;
+		}
+	}
+	if (share < 0.0) {
+		return;
+	}
+	// The new one takes the share when its type has a shield, else keeps
+	// it until a conversion back.
+	Kept[to] = share;
+	auto const other = Shields.find(to);
+	if (other != Shields.end()) {
+		Drop_Idle(other->second);
+		Shields.erase(other);
+	}
+}
+
+void Forget_Shield(TechnoClass const * techno)
+{
+	if (Shields.empty() && Kept.empty()) {
+		return;
+	}
+	auto const found = Shields.find(techno);
+	if (found != Shields.end()) {
+		Drop_Idle(found->second);
+		Shields.erase(found);
+	}
+	Kept.erase(techno);
+}
+
+int Shield_Strength(TechnoClass const * techno)
+{
+	Shield const * const shield = Shield_Of(techno);
+	return shield != nullptr ? shield->Strength : -1;
+}
+
+void Reset_Shields()
+{
+	Types.clear();
+	Owners.clear();
+	WarheadBits.clear();
+	Shields.clear();
+	Kept.clear();
+	for (int i = 0; i < 3; ++i) {
+		PipFrames[i] = -1;
+		BuildingPipFrames[i] = -1;
+	}
+}
+
+} // namespace Delta2
+} // namespace Library

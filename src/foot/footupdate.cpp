@@ -8,6 +8,7 @@
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta2.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
 #include "library/gamma6.h"
@@ -77,6 +78,9 @@ void FootClass::Update()
 			// LIBRARY Alpha4 per-weapon radiation (1.07): the kinds' share
 			// left to Irradiate below.
 			level = Library::Alpha4::Plain_Rad_Level(cell, level);
+			// LIBRARY Delta2 RadType=, owned radiation (Phobos 0.2): the
+			// tracked sites' share left to Irradiate below.
+			level = Library::Delta2::Plain_Rad_Level(cell, level);
 		}
 		if (level > 0) {
 			int damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(level), RulesClass::Instance->RadLevelFactor)); // fild, fmul +0x1818; 0x7C5F00
@@ -89,6 +93,11 @@ void FootClass::Update()
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha4 per-weapon radiation (1.07): each kind's damage.
 		if (Library::Alpha4::Irradiate(this) && !IsAlive) {
+			return;
+		}
+		// LIBRARY Delta2 RadType=, owned radiation (Phobos 0.2): each type
+		// and owner's damage.
+		if (Library::Delta2::Irradiate(this) && !IsAlive) {
 			return;
 		}
 	}

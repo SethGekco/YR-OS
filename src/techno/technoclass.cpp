@@ -2830,6 +2830,8 @@ TechnoClass::~TechnoClass()
 		Library::Gamma11::Forget_Techno(this);
 		// LIBRARY Gamma12 (Ares 3.0p1): out of the aircraft tracker.
 		Library::Gamma12::Forget_Techno(this);
+		// LIBRARY Delta2 shields (Phobos 0.2).
+		Library::Delta2::Forget_Shield(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();
@@ -3309,8 +3311,11 @@ int TechnoClass::SelectWeapon(AbstractClass * target) const
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.
-		if (techno != nullptr && Library::Alpha8::Verse(secondary->Warhead, techno->GetTechnoType()->Armor) != 0.0) {
-			if (Library::Alpha8::Verse(primary->Warhead, techno->GetTechnoType()->Armor) == 0.0) {
+		// LIBRARY Delta2 shields (Phobos 0.2): the shield's armor.
+		if (techno != nullptr && Library::Alpha8::Verse(secondary->Warhead,
+				Library::Delta2::Armor_Of(techno, techno->GetTechnoType()->Armor, secondary->Warhead)) != 0.0) {
+			if (Library::Alpha8::Verse(primary->Warhead,
+					Library::Delta2::Armor_Of(techno, techno->GetTechnoType()->Armor, primary->Warhead)) == 0.0) {
 				return 1;
 			}
 			bool onWater = techno->GetCell()->Land == LandType::Water || techno->GetCell()->Land == LandType::Beach;

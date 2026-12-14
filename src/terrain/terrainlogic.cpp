@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "ini/cciniclass.h"
+#include "library/delta2.h"
 #include "library/gamma12.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
@@ -168,7 +169,10 @@ void TerrainClass::Update()
 			Animation.Timer.StartTime = Unsorted::CurrentFrame;
 			Animation.Timer.TimeLeft = 0;
 			CoordStruct const here = Location;
-			MapClass::Instance.GetTargetCell(Point2D{here.X, here.Y})->SpreadTiberium(true); // 0x483780
+			// LIBRARY Delta2 SpawnsTiberium.* (Phobos 0.2): the type's spread.
+			if (!(Library::Points && Library::Delta2::Spawn_Tiberium(this))) {
+				MapClass::Instance.GetTargetCell(Point2D{here.X, here.Y})->SpreadTiberium(true); // 0x483780
+			}
 		}
 	}
 }

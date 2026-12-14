@@ -1,6 +1,7 @@
 // TechnoClass::Update (wave 18b): one logic frame of a techno.
 #include "techno/technoclass.h"
 
+#include "library/delta2.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
 #include "library/gamma2.h"
@@ -104,6 +105,17 @@ void TechnoClass::Update()
 		Library::Gamma4::Update_Effects(this);
 		// LIBRARY Gamma5 TiberiumHealEnabled= (Ares 0.5): healing on ore.
 		Library::Gamma5::Tiberium_Heal(this);
+		// LIBRARY Delta2 shields (Phobos 0.2): healing, respawn, the idle animation.
+		Library::Delta2::Update_Shield(this);
+		// LIBRARY Delta2 RadApplicationDelay.Building= (Phobos 0.2).
+		if (Library::Delta2::Irradiate_Building(this) && !IsAlive) {
+			return;
+		}
+		// LIBRARY Delta2 MindControlRangeLimit=, Spawner.LimitRange=,
+		// Promote.IncludeSpawns=, Powered.KillSpawns= (Phobos 0.2).
+		Library::Delta2::Update_Controls(this);
+		// LIBRARY Delta2 Interceptor= (Phobos 0.2).
+		Library::Delta2::Update_Interceptor(this);
 	}
 
 	// The queued voice: played once nothing plays on its controller; a

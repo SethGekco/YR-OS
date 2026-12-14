@@ -1,6 +1,7 @@
 #include "techno/technoclass.h"
 
 #include "library/alpha8.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -341,9 +342,10 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.
 			// LIBRARY Gamma1 Versus.<armor>.ForceFire= (Ares 0.1).
+			// LIBRARY Delta2 shields (Phobos 0.2): the shield's armor.
 			if (Library::Gamma1::In_Series()
-					? !Library::Gamma1::Force_Fire(head, techno->GetTechnoType()->Armor)
-					: Library::Alpha8::Verse(head, techno->GetTechnoType()->Armor) == 0.0) {
+					? !Library::Gamma1::Force_Fire(head, Library::Delta2::Armor_Of(techno, techno->GetTechnoType()->Armor, head))
+					: Library::Alpha8::Verse(head, Library::Delta2::Armor_Of(techno, techno->GetTechnoType()->Armor, head)) == 0.0) {
 				return ILLEGAL;
 			}
 		} else {

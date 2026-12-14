@@ -4,6 +4,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/alpha2.h"
+#include "library/delta2.h"
 #include "library/gamma7.h"
 #include "library/gamma8.h"
 #include "library/library.h"
@@ -126,6 +127,8 @@ BulletClass::~BulletClass()
 		Library::Alpha2::Untag_Nuke(this);
 		// LIBRARY Gamma8 AttachedSystem= (Ares 0.C): the trail ends.
 		Library::Gamma8::Bullet_Gone(this);
+		// LIBRARY Delta2 Interceptable= (Phobos 0.2).
+		Library::Delta2::Forget_Bullet(this);
 	}
 	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
 	BulletClass * const self = this;
