@@ -9,6 +9,9 @@
 #include "runtime/structures.h"
 
 class BuildingClass;
+class BuildingTypeClass;
+class CCINIClass;
+class FootClass;
 class HouseClass;
 class INIClass;
 class ObjectClass;
@@ -16,6 +19,7 @@ class TechnoClass;
 class TechnoTypeClass;
 class TerrainClass;
 class WarheadTypeClass;
+class WeaponTypeClass;
 enum class DamageState : int;
 
 namespace Library {
@@ -86,8 +90,99 @@ void Structure_Lost(BuildingClass const * building);
 //   in place of ImmuneToRadiation=.
 void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini);
 TechnoTypeClass * Clone_Type(TechnoTypeClass * type);
+
+// Harvesters and selling at docks (gamma12harvest.cpp; read with
+// Read_Techno_Type and Read_General; new/harvesters, new/sellunits):
+// - [TechnoType] Harvester.LongScan=, .ShortScan= (cells): Long_Scan and
+//   Short_Scan answer the techno's key or the cells given (gamemd's
+//   TiberiumLongScan=, TiberiumShortScan= for UnitClass::Mission_Harvest,
+//   weeders too; SlaveMinerLongScan=, SlaveMinerShortScan= for the Slave
+//   Miner's SlaveManagerClass, the miner's own type, vehicle or deployed
+//   building; SlaveMinerSlaveScan= for a slave, the slave's type).
+// - [VehicleType] Harvester.TooFarDistance= (cells): Too_Far, a vehicle's
+//   reach to the dock it would reserve (HarvesterTooFarDistance=, a chrono
+//   miner's ChronoHarvTooFarDistance=).
+// - [BuildingType] Harvester.ScanCorrection= (cells): Scan_Correction, the
+//   deployed Slave Miner building's (SlaveMinerScanCorrection=).
+// - [VehicleType] Harvester.KickDelay= (frames; -1 never of itself):
+//   Kick_Due, whether the delay since `since` has passed for the Slave
+//   Miner vehicle (SlaveMinerKickFrameDelay=; the building the rule's).
+// - [BuildingType] UnitSell= (its UnitRepair=), [TechnoType] Unsellable=
+//   on a vehicle or aircraft ([General] UnitsUnsellable=, no):
+//   Docked_Sellable, for FootClass::CanBeSold, -1 out of the series,
+//   else 1 when the vehicle or aircraft is linked to a UnitSell= building
+//   and stands still on one of its cells, 0 otherwise (gamemd's 0x80
+//   leptons from the centre no longer asked).
+void Read_Harvest_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Harvest_General(CCINIClass * ini);
+int Long_Scan(TechnoClass const * techno, int cells);
+int Short_Scan(TechnoClass const * techno, int cells);
+int Too_Far(TechnoClass const * techno, int cells);
+int Scan_Correction(TechnoClass const * owner, int cells);
+bool Kick_Due(TechnoClass const * owner, int since);
+int Docked_Sellable(FootClass const * foot);
+void Reset_Harvests();
+
+// The AI's base and the refinery's dock (gamma12base.cpp; read with
+// Read_Techno_Type; new/aibasenormal, new/aiinnerbase, new/dockunload):
+// - [BuildingType] AIBaseNormal=: AI_Base_Normal, whether the building
+//   marks base space for the AI (BuildingClass's MarkBaseSpacing and
+//   UnmarkBaseSpacing); gamemd's, out of the series or without the key:
+//   any but an ore gatherer that undeploys (a deployed Slave Miner).
+// - [BuildingType] AIInnerBase=: AI_Inner_Base, whether the AI places it
+//   nearest its base centre (HouseClass's base planner); CloakGenerator=
+//   without the key, as gamemd.
+// - The art's [BuildingImage] DockUnloadCell= (x,y; 3,1) and
+//   DockUnloadFacing= (facing32; 8, east): Dock_Cell moves gamemd's dock
+//   cell (the building's cell plus 3,1, given) to the building's cell
+//   plus the key; Dock_Of answers the docker's first link when that is a
+//   building whose dock the key moved (nullptr otherwise: gamemd's
+//   neighbour to the west); Dock_Facing the dock's facing as a raw
+//   16-bit direction (the raw given without the key).
+void Read_Base_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool AI_Base_Normal(BuildingTypeClass const * type);
+bool AI_Inner_Base(BuildingTypeClass const * type);
+CellStruct Dock_Cell(BuildingClass const * building, CellStruct cell);
+BuildingClass * Dock_Of(TechnoClass * docker);
+unsigned Dock_Facing(TechnoClass const * dock, unsigned raw);
+void Reset_Bases();
+
+// [Weapon] IsDetachedRailgun= (gamma12weapons.cpp; from
+// Library::Read_Weapon_Type; new/detachedrailgun): Detached_Railgun,
+// whether TechnoClass::Fire draws the railgun's line and particle system
+// (TechnoClass::FireRailgun, the weapon's AttachedParticleSystem=) on
+// every shot without keeping it as the techno's railgun system, so the
+// next shot does not wait for it.
+void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini);
+bool Detached_Railgun(WeaponTypeClass const * weapon);
+void Reset_Weapons();
+
+// Shift + left click on a cameo (UI; SidebarClass's cameo click):
+// Shift_Queue, how many of the type one click queues: five with Shift for
+// anything but a building, else one.
+int Shift_Queue(TechnoTypeClass const * type, bool shift);
+
+// [TechnoType] RadialIndicatorRadius= (cells; gamma12ui.cpp, read with
+// Read_Techno_Type; new/radialindicator), with HasRadialIndicator=yes:
+// Radial_Radius, a building type's ring (-1: the game's, from
+// BuildingClass::GetRadialIndicatorRange: psychic detection, gap, sensor
+// or cloak radius, else the turret weapon's reach); below 0 the game's
+// again. Units' rings (TacticalClass::DrawRadialIndicators, for each
+// selected object with HasRadialIndicator=yes): Draw_Unit_Radial draws a
+// plain ring, darkened in the owner's colour and not sweeping, around a
+// vehicle, soldier or aircraft of the current player's, of
+// Unit_Radial_Radius cells: the key, else its primary weapon's reach in
+// whole cells (0: none drawn).
+void Read_Radial_Keys(TechnoTypeClass const * type, INIClass * ini);
+int Radial_Radius(BuildingTypeClass const * type);
+int Unit_Radial_Radius(ObjectClass const * object);
+void Draw_Unit_Radial(ObjectClass * object);
+void Reset_Radials();
 bool Unoperated(TechnoClass const * techno);
 void Reset_Technos();
+
+// The series' [General] keys (from Library::Read_General).
+void Read_General(CCINIClass * ini);
 
 // Forgets the series' state.
 void Reset();

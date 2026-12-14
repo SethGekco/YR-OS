@@ -1,6 +1,7 @@
 #include "unit/unitclass.h"
 
 #include "library/gamma11.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -291,8 +292,10 @@ int UnitClass::Mission_Guard()
 
 	// A slave miner sends its slaves out again once the kick delay has
 	// passed since the mission began.
+	// LIBRARY Gamma12 Harvester.KickDelay= (Ares 3.0).
 	if (SlaveManager != nullptr // +0x2D8
-		&& RulesClass::Instance->SlaveMinerKickFrameDelay + CurrentMissionStartTime < Unsorted::CurrentFrame // +0x1790; +0xC0
+		&& (Library::Points ? Library::Gamma12::Kick_Due(this, CurrentMissionStartTime)
+							: RulesClass::Instance->SlaveMinerKickFrameDelay + CurrentMissionStartTime < Unsorted::CurrentFrame) // +0x1790; +0xC0
 		&& SlaveManager->ShouldWakeUpNow()) { // 0x6B1020
 		SlaveManager->StartScanning(); // 0x6B0CC0
 		return rateAndChance();
@@ -799,8 +802,10 @@ int UnitClass::vt_entry_304(ObjectClass * object, CellStruct * cell)
 // gamemd 0x744100 UnitClass::Mission_AreaGuard()
 int UnitClass::Mission_AreaGuard()
 {
+	// LIBRARY Gamma12 Harvester.KickDelay= (Ares 3.0).
 	if (SlaveManager != nullptr // +0x2D8
-		&& RulesClass::Instance->SlaveMinerKickFrameDelay + CurrentMissionStartTime < Unsorted::CurrentFrame // +0x1790; +0xC0
+		&& (Library::Points ? Library::Gamma12::Kick_Due(this, CurrentMissionStartTime)
+							: RulesClass::Instance->SlaveMinerKickFrameDelay + CurrentMissionStartTime < Unsorted::CurrentFrame) // +0x1790; +0xC0
 		&& SlaveManager->ShouldWakeUpNow()) { // 0x6B1020
 		SlaveManager->StartScanning(); // 0x6B0CC0
 		// Rate (minutes) times 900, chopped (0x5B3A00; +0x10; 0x7E27F8;

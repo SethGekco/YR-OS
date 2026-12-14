@@ -15,6 +15,7 @@
 #include "library/alpha7.h"
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -263,7 +264,8 @@ CellStruct * HouseClass::FindBuildLocation(CellStruct * result, BuildingTypeClas
 	for (int i = 0; i < Base.Cells_24.Count; ++i) {
 		CellStruct const cell = Base.Cells_24.Items[i]; // +0x5724, +0x5730
 		int weight;
-		if (!type->CloakGenerator) { // +0x16C7
+		// LIBRARY Gamma12 AIInnerBase= (Ares 3.0).
+		if (!(Library::Points ? Library::Gamma12::AI_Inner_Base(type) : type->CloakGenerator)) { // +0x16C7
 			weight = (this->*scorer)(cell, i, direction);
 		} else {
 			int const x = cell.X * 256 + 128;

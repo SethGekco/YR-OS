@@ -1080,7 +1080,10 @@ bool Wave_Damages(WaveClass const * wave);
 // frames over the first 12, the 13th kept for "death bombs"); false out
 // of the series and for a death bomb (gamemd's frame 12). A delay shorter
 // than the frames counts as one frame a step, a shape of one frame shows
-// it, no flicker for a rate of 0 (gamemd: divisions by zero). Forget_Bomb
+// it, no flicker for a rate of 0 (gamemd: divisions by zero). In Gamma 12
+// (Ares 3.0) gamemd's overlay again, for any shape: blocks of two frames
+// over the delay, a death bomb the last frame, a rate of 0 every frame of
+// every block in turn (Overlay_Frame, gamma1bombs.cpp). Forget_Bomb
 // (BombListClass::Update, as a bomb is deleted) and Forget_Bombs
 // (BombListClass::Clear) drop the bombs' keys.
 void Read_Bomb_Keys(WeaponTypeClass const * weapon, INIClass * ini);

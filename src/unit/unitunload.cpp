@@ -7,6 +7,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/gamma12.h"
 #include "library/gamma3.h"
 #include "library/gamma5.h"
 #include "library/library.h"
@@ -58,6 +59,13 @@ int Delay(UnitClass & unit)
 // the words at 0x89F6A0): where a harvester docked at a refinery has it.
 BuildingClass * DockBuilding(UnitClass & unit)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 DockUnloadCell= (Ares 3.0): a dock moved by the
+		// key is the linked one, wherever it stands.
+		if (BuildingClass * const dock = Library::Gamma12::Dock_Of(&unit)) {
+			return dock;
+		}
+	}
 	CellStruct here;
 	unit.GetMapCoords(&here); // slot 110
 	CellStruct const & step = Unsorted::AdjacentCell[6];
@@ -292,10 +300,15 @@ int UnloadHarvester(UnitClass & unit)
 	// Facing direction 64 of 256 (0x4000) first; while the turret is
 	// still turning (+0x6AF) the turn is not asked for.
 	unsigned const facing = unit.PrimaryFacing.Current().Raw;
-	if ((((facing >> 7) + 1) & 0x1FE) != 0x80) {
+	unsigned toward = 0x4000;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 DockUnloadFacing= (Ares 3.0), the linked dock's.
+		toward = Library::Gamma12::Dock_Facing(unit.GetNthLink(0), toward);
+	}
+	if ((((facing >> 7) + 1) & 0x1FE) != (toward >> 7)) {
 		if (!unit.unknown_bool_6AF) {
 			DirStruct dock{};
-			dock.Raw = 0x4000; // the high half is padding here (a stack word in the original)
+			dock.Raw = static_cast<unsigned short>(toward); // the high half is padding here (a stack word in the original)
 			if (unit.Locomotor != nullptr) { // COM error in the original
 				unit.Locomotor->Do_Turn(dock);
 			}

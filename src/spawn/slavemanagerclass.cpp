@@ -1,3 +1,5 @@
+#include "library/gamma12.h"
+#include "library/library.h"
 #include "spawn/slavemanagerclass.h"
 #include "saveload/classids.h"
 
@@ -154,10 +156,13 @@ bool SlaveManagerClass::ShouldWakeUpNow()
 		return true;
 	}
 	RulesClass const & rules = *RulesClass::Instance;
-	if (rules.SlaveMinerKickFrameDelay + LastScanFrame < Unsorted::CurrentFrame) {
+	// LIBRARY Gamma12 Harvester.KickDelay=, Harvester.ShortScan= (Ares 3.0).
+	if (Library::Points ? Library::Gamma12::Kick_Due(Owner, LastScanFrame)
+						: rules.SlaveMinerKickFrameDelay + LastScanFrame < Unsorted::CurrentFrame) {
 		// The scan radius in cells: the leptons divided by 256 toward zero.
 		CellStruct found;
-		CellStruct const * const cell = Owner->ScanForTiberium(&found, rules.SlaveMinerShortScan / 256, 0);
+		CellStruct const * const cell = Owner->ScanForTiberium(&found,
+			Library::Points ? Library::Gamma12::Short_Scan(Owner, rules.SlaveMinerShortScan / 256) : rules.SlaveMinerShortScan / 256, 0);
 		// The cell 0xB0B5B8 holds (0, 0) says "none found".
 		if (cell->X != InitialValues::g_b0b5b8 || cell->Y != InitialValues::g_b0b5ba) {
 			return true;
@@ -854,7 +859,10 @@ void SlaveManagerClass::UpdateSlaves()
 		switch (node->State) {
 		case SlaveControl::ScanningForTiberium: {
 			CellStruct found;
-			CellStruct const ore = *slave->ScanForTiberium(&found, RulesClass::Instance->SlaveMinerSlaveScan / 256, 0); // +0x1784; slot 206
+			// LIBRARY Gamma12 Harvester.ShortScan= (Ares 3.0): the slave's own.
+			int const slaveScan = RulesClass::Instance->SlaveMinerSlaveScan / 256; // +0x1784
+			CellStruct const ore = *slave->ScanForTiberium(&found,
+				Library::Points ? Library::Gamma12::Short_Scan(slave, slaveScan) : slaveScan, 0); // slot 206
 			if (Is_No_Cell(ore)) {
 				slave->SetArchiveTarget(nullptr); // 0x70C610
 				slave->SetDestination(Home_Cell_Object(*this), true); // slot 288
@@ -1002,7 +1010,10 @@ void SlaveManagerClass::UpdateMiner()
 			return;
 		}
 		CellStruct found;
-		CellStruct const ore = *Owner->ScanForTiberium(&found, RulesClass::Instance->SlaveMinerLongScan / 256, 1); // +0x1788; slot 206
+		// LIBRARY Gamma12 Harvester.LongScan= (Ares 3.0), here and below.
+		int const longScan = RulesClass::Instance->SlaveMinerLongScan / 256; // +0x1788
+		CellStruct const ore = *Owner->ScanForTiberium(&found,
+			Library::Points ? Library::Gamma12::Long_Scan(Owner, longScan) : longScan, 1); // slot 206
 		if (!Is_No_Cell(ore)) {
 			CellStruct drop;
 			NearByDeployCell(&drop, ore); // 0x6B0300
@@ -1066,7 +1077,9 @@ void SlaveManagerClass::UpdateMiner()
 			return;
 		}
 		CellStruct found;
-		CellStruct const nearOre = *Owner->ScanForTiberium(&found, RulesClass::Instance->SlaveMinerShortScan / 256, 0); // +0x1780
+		int const shortScan = RulesClass::Instance->SlaveMinerShortScan / 256; // +0x1780
+		CellStruct const nearOre = *Owner->ScanForTiberium(&found,
+			Library::Points ? Library::Gamma12::Short_Scan(Owner, shortScan) : shortScan, 0);
 		if (Is_No_Cell(nearOre)) {
 			// No ore close by: the miner moves on when a deploy cell by the
 			// ore further off is nearer that ore, by more than the
@@ -1074,13 +1087,19 @@ void SlaveManagerClass::UpdateMiner()
 			// the zero cell. The distances are Magnitude's arithmetic
 			// (0x6B1A70) in line, through CellStruct::operator- (0x588C60).
 			CellStruct farFound;
-			CellStruct const ore = *Owner->ScanForTiberium(&farFound, RulesClass::Instance->SlaveMinerLongScan / 256, 1);
+			int const longScan = RulesClass::Instance->SlaveMinerLongScan / 256;
+			CellStruct const ore = *Owner->ScanForTiberium(&farFound,
+				Library::Points ? Library::Gamma12::Long_Scan(Owner, longScan) : longScan, 1);
 			CellStruct drop;
 			NearByDeployCell(&drop, ore);
 			int const fromDrop = Magnitude(drop - ore);
 			CellStruct at;
 			int const fromOwner = Magnitude(*Owner->GetMapCoords(&at) - ore); // slot 110
-			if (RulesClass::Instance->SlaveMinerScanCorrection / 256 + static_cast<short>(fromDrop) < static_cast<short>(fromOwner)) { // +0x178C
+			// LIBRARY Gamma12 Harvester.ScanCorrection= (Ares 3.0).
+			int const correction = RulesClass::Instance->SlaveMinerScanCorrection / 256; // +0x178C
+			if ((Library::Points ? Library::Gamma12::Scan_Correction(Owner, correction) : correction)
+					+ static_cast<short>(fromDrop)
+				< static_cast<short>(fromOwner)) {
 				Owner->unknown_bool_4F8 = true; // +0x4F8
 				Owner->SetArchiveTarget(Owner->GetCell()); // slot 111; 0x70C610
 				Owner->QueueMission(Mission::Selling, false);
@@ -1109,7 +1128,10 @@ void SlaveManagerClass::UpdateMiner()
 bool SlaveManagerClass::IsOreNear() const
 {
 	CellStruct found;
-	CellStruct const ore = *Owner->ScanForTiberium(&found, RulesClass::Instance->SlaveMinerShortScan / 256, 0); // +0x24; +0x1780; slot 206
+	// LIBRARY Gamma12 Harvester.ShortScan= (Ares 3.0).
+	int const shortScan = RulesClass::Instance->SlaveMinerShortScan / 256; // +0x1780
+	CellStruct const ore = *Owner->ScanForTiberium(&found,
+		Library::Points ? Library::Gamma12::Short_Scan(Owner, shortScan) : shortScan, 0); // +0x24; slot 206
 	return !Is_No_Cell(ore);
 }
 
@@ -1117,7 +1139,10 @@ bool SlaveManagerClass::IsOreNear() const
 CellStruct * SlaveManagerClass::LongScanOre(CellStruct * result) const
 {
 	CellStruct found;
-	*result = *Owner->ScanForTiberium(&found, RulesClass::Instance->SlaveMinerLongScan / 256, 1); // +0x24; +0x1788; slot 206
+	// LIBRARY Gamma12 Harvester.LongScan= (Ares 3.0).
+	int const longScan = RulesClass::Instance->SlaveMinerLongScan / 256; // +0x1788
+	*result = *Owner->ScanForTiberium(&found,
+		Library::Points ? Library::Gamma12::Long_Scan(Owner, longScan) : longScan, 1); // +0x24; slot 206
 	return result;
 }
 

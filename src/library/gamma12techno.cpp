@@ -47,6 +47,9 @@ bool Is_None(std::string const & value)
 
 void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 {
+	Read_Harvest_Keys(type, ini);
+	Read_Base_Keys(type, ini);
+	Read_Radial_Keys(type, ini);
 	if (!In_Series() || type == nullptr || ini == nullptr || !ini->Exists(type->ID, "ClonedAs")) {
 		return;
 	}
@@ -79,6 +82,14 @@ TechnoTypeClass * Clone_Type(TechnoTypeClass * type)
 		return index != -1 ? UnitTypeClass::Array.Items[index] : type;
 	}
 	return type;
+}
+
+int Shift_Queue(TechnoTypeClass const * type, bool shift)
+{
+	if (!In_Series() || !shift || type == nullptr || type->WhatAmI() == AbstractType::BuildingType) {
+		return 1;
+	}
+	return 5;
 }
 
 bool Unoperated(TechnoClass const * techno)

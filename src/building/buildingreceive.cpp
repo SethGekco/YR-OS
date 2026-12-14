@@ -10,6 +10,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/gamma10.h"
+#include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -242,6 +243,10 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 		CellStruct cell = *GetMapCoords(&corner); // slot 110
 		cell.X = static_cast<short>(cell.X + 3);
 		cell.Y = static_cast<short>(cell.Y + 1);
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma12 DockUnloadCell= (Ares 3.0).
+			cell = Library::Gamma12::Dock_Cell(this, cell);
+		}
 		data = MapClass::Instance.GetCellAt(cell); // 0x5657A0
 		if (SendCommandWithData(RadioCommand::RequestMoveTo, data, from) != RadioCommand::AnswerAwaiting) {
 			return RadioCommand::AnswerPositive;

@@ -6,6 +6,7 @@
 #include "library/alpha8.h"
 #include "library/gamma1.h"
 #include "library/gamma11.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
@@ -566,6 +567,15 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			FireRailgun(&end, flh, target, weapon); // 0x70C690
 			RailgunParticleSystem = GameNew<ParticleSystemClass>(weapon->AttachedParticleSystem, flh, nullptr, this,
 				end, nullptr);
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma12 IsDetachedRailgun= (Ares 3.0): the railgun's
+			// line and particles on every shot, none kept to wait for.
+			if (!weapon->IsRailgun && Library::Gamma12::Detached_Railgun(weapon)) {
+				CoordStruct end;
+				FireRailgun(&end, flh, target, weapon);
+				GameNew<ParticleSystemClass>(weapon->AttachedParticleSystem, flh, nullptr, this, end, nullptr);
+			}
 		}
 
 		++CurrentBurstIndex;

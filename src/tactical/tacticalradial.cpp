@@ -8,6 +8,8 @@
 #include "display/displayclass.h"
 #include "game/gameoptionsclass.h"
 #include "house/houseclass.h"
+#include "library/gamma12.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "runtime/fpu.h"
@@ -71,6 +73,10 @@ void TacticalClass::DrawRadialIndicators() const
 		ObjectClass * const object = selected.Items[i];
 		if (object->GetType() != nullptr && object->GetType()->HasRadialIndicator) { // slot 34; +0x238
 			object->DrawRadialIndicator(1); // slot 76
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma12 radial indicators on units (Ares 3.0).
+				Library::Gamma12::Draw_Unit_Radial(object);
+			}
 		}
 	}
 

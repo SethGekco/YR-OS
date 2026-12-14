@@ -12,6 +12,7 @@
 #include "house/houseclass.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
+#include "library/gamma12.h"
 #include "library/gamma3.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
@@ -90,7 +91,10 @@ bool BuildingClass::Limbo()
 			if (Type->DetectDisguise) { // +0xD31
 				DisguiseDetectorDeactivate(CellStruct{0, 0}); // slot 320
 			}
-			if ((Type->UndeploysInto == nullptr || !Type->ResourceGatherer) && !IsStrange()) { // +0x408, +0x5EC; slot 32
+			// LIBRARY Gamma12 AIBaseNormal= (Ares 3.0).
+			if ((Library::Points ? Library::Gamma12::AI_Base_Normal(Type)
+								 : (Type->UndeploysInto == nullptr || !Type->ResourceGatherer))
+				&& !IsStrange()) { // +0x408, +0x5EC; slot 32
 				UnmarkBaseSpacing();
 			}
 		}

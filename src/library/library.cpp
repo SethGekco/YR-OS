@@ -511,6 +511,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 			Gamma1::Read_Weapon_Type(weapon, ini);
 			Gamma9::Read_Weapon_Cursors(weapon, ini);
 			Gamma11::Read_Weapon_Type(weapon, ini);
+			Gamma12::Read_Weapon_Type(weapon, ini);
 		}
 		if (Chosen[index] == Id::Gamma2 || Chosen[index] == Id::Gamma3
 			|| Chosen[index] == Id::Gamma4
@@ -945,6 +946,9 @@ void Read_General(CCINIClass * ini)
 		}
 		if (Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma11::Read_General(ini);
+		}
+		if (Chosen[index] == Id::Gamma12) {
+			Gamma12::Read_General(ini);
 		}
 	}
 }

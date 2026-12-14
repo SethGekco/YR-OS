@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "library/alpha5.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma5.h"
 #include "library/gamma8.h"
@@ -448,6 +449,14 @@ void FootClass::IronCurtain(int duration, HouseClass * source, bool forceShield)
 // gamemd 0x4D9E70 FootClass::CanBeSold() const
 bool FootClass::CanBeSold() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 UnitSell=, Unsellable= (Ares 3.0): docked on the
+		// building's cells, by its key and the unit's.
+		int const sold = Library::Gamma12::Docked_Sellable(this);
+		if (sold != -1) {
+			return sold == 1 || ObjectClass::CanBeSold();
+		}
+	}
 	AbstractType const kind = WhatAmI(); // slot 11
 	if ((kind == AbstractType::Unit || kind == AbstractType::Aircraft) && HasAnyLink()) { // 0x65AE30
 		TechnoClass * const link = const_cast<FootClass *>(this)->GetNthLink(0); // 0x65AD40

@@ -12,10 +12,19 @@ bool In_Series()
 	return Gamma_Series() >= 12;
 }
 
+void Read_General(CCINIClass * ini)
+{
+	Read_Harvest_General(ini);
+}
+
 void Reset()
 {
 	Reset_Warheads();
 	Reset_Technos();
+	Reset_Harvests();
+	Reset_Bases();
+	Reset_Weapons();
+	Reset_Radials();
 }
 
 } // namespace Gamma12

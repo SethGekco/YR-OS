@@ -1,6 +1,7 @@
 #include "sidebar/sidebarclass.h"
 
 #include "library/gamma11.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
 #include "library/gamma4.h"
@@ -1692,6 +1693,13 @@ bool SelectClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
 			}
 			Queue(EventClass(player->ArrayIndex, EventType::Produce, static_cast<int>(cameo->ItemType), cameo->ItemIndex,
 				againNaval));
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma12 Shift + left click (Ares 3.0): five in all.
+				for (int more = Library::Gamma12::Shift_Queue(again, shift) - 1; more > 0; --more) {
+					Queue(EventClass(player->ArrayIndex, EventType::Produce, static_cast<int>(cameo->ItemType),
+						cameo->ItemIndex, againNaval));
+				}
+			}
 		}
 		if (!flaggedNow && flagged) {
 			break;

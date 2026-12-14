@@ -9,6 +9,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
@@ -238,7 +239,9 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	}
 	// The base spacing around it, except for an ore gatherer that
 	// undeploys and for a deployed vehicle.
-	if ((Type->UndeploysInto == nullptr || !Type->ResourceGatherer) && !IsStrange()) { // +0x408, +0x5EC; slot 32
+	// LIBRARY Gamma12 AIBaseNormal= (Ares 3.0), here and below.
+	if ((Library::Points ? Library::Gamma12::AI_Base_Normal(Type) : (Type->UndeploysInto == nullptr || !Type->ResourceGatherer))
+		&& !IsStrange()) { // +0x408, +0x5EC; slot 32
 		MarkBaseSpacing(false);
 	}
 	// Every cell of the footprint and the ring around it counts one more
@@ -494,7 +497,8 @@ void BuildingClass::UnmarkBaseSpacing()
 				continue;
 			}
 			BuildingTypeClass const * const type = other->Type; // +0x520
-			if (type->UndeploysInto != nullptr && type->ResourceGatherer) { // +0x408, +0x5EC
+			if (Library::Points ? !Library::Gamma12::AI_Base_Normal(type)
+								: type->UndeploysInto != nullptr && type->ResourceGatherer) { // +0x408, +0x5EC
 				continue;
 			}
 			if (!other->IsStrange()) { // slot 32

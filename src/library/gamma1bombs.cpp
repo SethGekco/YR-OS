@@ -248,6 +248,59 @@ bool Bomb_Detachable(BombClass const * bomb)
 	return keys == nullptr || keys->Detachable;
 }
 
+namespace {
+
+// Gamma 12 (Ares 3.0, the "Bomb Overlay Image" section): the shape holds
+// blocks of two frames for time bombs, then one frame for death bombs.
+// A death bomb shows the last frame (gamemd's 12 of bombcurs.shp's 13).
+// A time bomb's blocks run over its delay (the bomb's own frames), a
+// block's second frame for the second half of each flicker, as gamemd's
+// pairs; a rate of 0 runs every frame of every block over the delay
+// instead. Whole blocks only: an odd count leaves the last frame out.
+int Overlay_Frame(BombClass const * bomb)
+{
+	SHPStruct const * const shape = Bomb_Image(bomb, RulesClass::Instance->BOMBCURS_SHP);
+	int const frames = shape != nullptr ? shape->Frames : 0;
+	if (bomb->DeathBomb == 1) {
+		return frames > 0 ? frames - 1 : 0;
+	}
+	int const blocks = frames / 2;
+	if (blocks == 0) {
+		return 0;
+	}
+	BombKeys const * const keys = Keys_Of(bomb);
+	int const rate = keys != nullptr && keys->FlickerRate >= 0 ? keys->FlickerRate
+		: Gamma5::Ivan_Flicker(RulesClass::Instance->IvanIconFlickerRate);
+	int const delay = bomb->DetonationFrame - bomb->PlantingFrame;
+	int const elapsed = Unsorted::CurrentFrame - bomb->PlantingFrame;
+	int shown;
+	if (rate > 0) {
+		int step = delay / blocks;
+		if (step < 1) {
+			step = 1;
+		}
+		shown = elapsed / step * 2;
+		if (Unsorted::CurrentFrame % (2 * rate) >= rate) {
+			++shown;
+		}
+	} else {
+		int step = delay / (blocks * 2);
+		if (step < 1) {
+			step = 1;
+		}
+		shown = elapsed / step;
+	}
+	if (shown < 0) {
+		shown = 0;
+	}
+	if (shown > blocks * 2 - 1) {
+		shown = blocks * 2 - 1;
+	}
+	return shown;
+}
+
+} // namespace
+
 SHPStruct * Bomb_Image(BombClass const * bomb, SHPStruct * image)
 {
 	BombKeys const * const keys = Keys_Of(bomb);
@@ -260,7 +313,14 @@ SHPStruct * Bomb_Image(BombClass const * bomb, SHPStruct * image)
 
 bool Bomb_Frame(BombClass const * bomb, int * frame)
 {
-	if (bomb == nullptr || frame == nullptr || !In_Series() || bomb->DeathBomb == 1) {
+	if (bomb == nullptr || frame == nullptr || !In_Series()) {
+		return false;
+	}
+	if (Gamma_Series() >= 12) {
+		*frame = Overlay_Frame(bomb);
+		return true;
+	}
+	if (bomb->DeathBomb == 1) {
 		return false;
 	}
 	SHPStruct const * const shape = Bomb_Image(bomb, RulesClass::Instance->BOMBCURS_SHP);

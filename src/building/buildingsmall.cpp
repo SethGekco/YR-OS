@@ -2,6 +2,7 @@
 
 #include "anim/animclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma5.h"
 #include "library/library.h"
@@ -146,6 +147,13 @@ void BuildingClass::SetAnimsLight(LightConvertClass * palette, int tint)
 int BuildingClass::GetRadialIndicatorRange()
 {
 	BuildingTypeClass const * const type = Type; // +0x520
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 RadialIndicatorRadius= (Ares 3.0).
+		int const given = Library::Gamma12::Radial_Radius(type);
+		if (given != -1) {
+			return given;
+		}
+	}
 	if (type->PsychicDetectionRadius >= 1) { // +0x170C
 		return type->PsychicDetectionRadius;
 	}

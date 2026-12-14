@@ -2,6 +2,8 @@
 
 #include "unit/unitclass.h"
 
+#include "library/gamma12.h"
+#include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "building/buildingclass.h"
@@ -120,7 +122,8 @@ int UnitClass::Mission_Harvest()
 		IsHarvesting = false; // +0x6D2
 		bool found = false;
 		if (Type->Weeder) {
-			found = MoveToWeed(Cells(RulesClass::Instance->TiberiumLongScan)); // +0x177C; 0x4DDB90
+			// LIBRARY Gamma12 Harvester.LongScan= (Ares 3.0), here and below.
+			found = MoveToWeed(Library::Points ? Library::Gamma12::Long_Scan(this, Cells(RulesClass::Instance->TiberiumLongScan)) : Cells(RulesClass::Instance->TiberiumLongScan)); // +0x177C; 0x4DDB90
 		} else {
 			// The locomotor's class id through its IPersist (0x45A050, then
 			// QueryInterface with the id at 0x818858; the temporary holder
@@ -160,7 +163,8 @@ int UnitClass::Mission_Harvest()
 			if (teleport && Destination != nullptr) { // +0x5A4
 				SetDestination(nullptr, true);
 			}
-			found = MoveToTiberium(Cells(RulesClass::Instance->TiberiumLongScan), noArchive); // 0x4DCFE0
+			found = MoveToTiberium(Library::Points ? Library::Gamma12::Long_Scan(this, Cells(RulesClass::Instance->TiberiumLongScan)) : Cells(RulesClass::Instance->TiberiumLongScan),
+				noArchive); // 0x4DCFE0
 			if (persist != nullptr) {
 				persist->Release(); // slot 2
 			}
@@ -213,9 +217,10 @@ int UnitClass::Mission_Harvest()
 			// Full: off to a dock, remembering the best ore near here.
 			MissionStatus = 2;
 			CellStruct buffer{};
+			// LIBRARY Gamma12 Harvester.ShortScan= (Ares 3.0), here and below.
 			CellStruct const * const cell = Type->Harvester
-				? ScanForTiberium(&buffer, Cells(RulesClass::Instance->TiberiumShortScan), 0) // slot 206; +0x1778
-				: SearchForWeeds(&buffer, Cells(RulesClass::Instance->TiberiumShortScan));   // 0x4DD890
+				? ScanForTiberium(&buffer, Library::Points ? Library::Gamma12::Short_Scan(this, Cells(RulesClass::Instance->TiberiumShortScan)) : Cells(RulesClass::Instance->TiberiumShortScan), 0) // slot 206; +0x1778
+				: SearchForWeeds(&buffer, Library::Points ? Library::Gamma12::Short_Scan(this, Cells(RulesClass::Instance->TiberiumShortScan)) : Cells(RulesClass::Instance->TiberiumShortScan));   // 0x4DD890
 			if (IsNoCell(*cell)) {
 				SetArchiveTarget(nullptr);
 			} else {
@@ -223,8 +228,9 @@ int UnitClass::Mission_Harvest()
 			}
 			return 1;
 		}
-		bool const found = Type->Harvester ? MoveToTiberium(Cells(RulesClass::Instance->TiberiumShortScan), false)
-		                                   : MoveToWeed(Cells(RulesClass::Instance->TiberiumShortScan));
+		bool const found = Type->Harvester
+			? MoveToTiberium(Library::Points ? Library::Gamma12::Short_Scan(this, Cells(RulesClass::Instance->TiberiumShortScan)) : Cells(RulesClass::Instance->TiberiumShortScan), false)
+			: MoveToWeed(Library::Points ? Library::Gamma12::Short_Scan(this, Cells(RulesClass::Instance->TiberiumShortScan)) : Cells(RulesClass::Instance->TiberiumShortScan));
 		if (!found && Destination == nullptr) {
 			SetArchiveTarget(nullptr);
 			MissionStatus = 2;
@@ -247,8 +253,12 @@ int UnitClass::Mission_Harvest()
 		// miner's ChronoHarvTooFarDistance) that takes the link: Enter it.
 		BuildingClass * dock = TryNearestDockBuilding(&Type->Dock, 0, 0);
 		if (dock != nullptr) {
-			int const reach = teleporter ? RulesClass::Instance->ChronoHarvTooFarDistance  // +0xD7C
-			                             : RulesClass::Instance->HarvesterTooFarDistance; // +0xD78
+			int reach = teleporter ? RulesClass::Instance->ChronoHarvTooFarDistance  // +0xD7C
+			                       : RulesClass::Instance->HarvesterTooFarDistance; // +0xD78
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma12 Harvester.TooFarDistance= (Ares 3.0).
+				reach = Library::Gamma12::Too_Far(this, reach);
+			}
 			if (DistanceTo(dock, this) <= reach * 256
 				&& SendCommand(RadioCommand::RequestLink, dock) == RadioCommand::AnswerPositive) { // slot 158
 				MissionStatus = 3;

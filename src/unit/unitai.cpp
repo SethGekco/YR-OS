@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -223,8 +224,14 @@ void UnitClass::Update()
 		// refinery's cell (16-bit sums).
 		CellStruct dock;
 		building->GetMapCoords(&dock); // slot 110
-		short const dockX = static_cast<short>(dock.X + 3);
-		short const dockY = static_cast<short>(dock.Y + 1);
+		short dockX = static_cast<short>(dock.X + 3);
+		short dockY = static_cast<short>(dock.Y + 1);
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma12 DockUnloadCell= (Ares 3.0).
+			CellStruct const moved = Library::Gamma12::Dock_Cell(building, CellStruct{dockX, dockY});
+			dockX = moved.X;
+			dockY = moved.Y;
+		}
 		CellStruct mine;
 		GetMapCoords(&mine);
 		if (mine.X != dockX || mine.Y != dockY) {
