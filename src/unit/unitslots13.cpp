@@ -1,5 +1,7 @@
 #include "unit/unitclass.h"
 
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "building/buildingclass.h"
@@ -606,15 +608,30 @@ bool UnitClass::TryCrushCell(CellStruct const & cell, bool warn)
 			object = next;
 			continue;
 		}
+		bool refused = false; // Gamma 2: a thief that may not take it
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 Hijackers (Ares 0.2): one that may not take
+			// it is run over.
+			refused = object->WhatAmI() == AbstractType::Infantry
+				&& Library::Gamma2::Hijack_Refused(static_cast<InfantryClass *>(object), this);
+		}
 		if (object->WhatAmI() == AbstractType::Infantry // slot 11
 			&& static_cast<InfantryClass *>(object)->Type->VehicleThief // +0x6C0, +0xEC6
 			&& static_cast<FootClass *>(object)->Destination == this // +0x5A4
-			&& !Type->IsTrain) {
+			&& !Type->IsTrain && !refused) {
 			// A hijacker on its way into this vehicle takes it over instead.
 			TechnoClass * const thief = static_cast<TechnoClass *>(object);
 			IsOwnedByCurrentPlayer = thief->IsOwnedByCurrentPlayer; // +0x41A
 			Disappear(false);                                       // slot 55
-			SetOwningHouse(thief->Owner, true);                     // slot 245; +0x21C
+			HouseClass * house = thief->Owner;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 Hijackers (Ares 0.2): mind control.
+				house = Library::Gamma2::Begin_Hijack(static_cast<InfantryClass *>(thief), this);
+			}
+			SetOwningHouse(house, true);                            // slot 245; +0x21C
+			if constexpr (Library::Points) {
+				Library::Gamma2::Hijacked(static_cast<InfantryClass *>(thief), this);
+			}
 			thief->UnInit();                                        // slot 62
 		} else {
 			crushed = true;

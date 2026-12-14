@@ -6,6 +6,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -224,7 +225,10 @@ bool Pilots(TechnoClass * vehicle, ObjectClass * attacker, bool selected)
 		return false;
 	}
 	TechnoTypeClass const * const type = vehicle->GetTechnoType();
-	int const count = keys->PilotCount != INT_MIN ? keys->PilotCount : type->Crewed ? 1 : 0;
+	int count = keys->PilotCount != INT_MIN ? keys->PilotCount : type->Crewed ? 1 : 0;
+	// Gamma 2: those its thieves killed (VehicleThief.KillPilots=; -1 all).
+	int const killed = Gamma2::Pilots_Killed(vehicle);
+	count = killed < 0 ? 0 : count > killed ? count - killed : 0;
 	int const side = vehicle->Owner->SideIndex;
 	InfantryTypeClass * pilot = side >= 0 && side < static_cast<int>(keys->Sides.size())
 		? keys->Sides[static_cast<std::size_t>(side)]

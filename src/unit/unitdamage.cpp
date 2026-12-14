@@ -261,14 +261,26 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 Survivor.PilotCount=, Survivor.*PilotChance=,
 		// Survivor.Side#= (Ares 0.1): its pilots in place of the crew.
-		if (!preventPassengerEscape && HijackerInfantryType == -1 // +0x338
+		// Gamma 2 (0.2): a hijacked vehicle's pilots too, less those its
+		// thief killed (VehicleThief.KillPilots=).
+		if (!preventPassengerEscape && (HijackerInfantryType == -1 || Library::Gamma2::In_Series()) // +0x338
 			&& Library::Gamma1::Pilots(this, attacker, wasSelected)) {
 			preventPassengerEscape = true;
 		}
 	}
 	// A crewman (or the hijacker, who always gets out) leaves the wreck.
 	InfantryClass * survivor = nullptr;
-	if (HijackerInfantryType != -1) { // +0x338
+	bool consumed = false; // the thief used up (Gamma 2)
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 VehicleThief.OneTime= (Ares 0.2): no thief; the
+		// crew as an unhijacked vehicle's, unless the thief killed it
+		// (VehicleThief.KillPilots=).
+		consumed = Library::Gamma2::Thief_Consumed(this);
+		if (consumed && Library::Gamma2::Pilots_Killed(this) != 0) {
+			preventPassengerEscape = true;
+		}
+	}
+	if (HijackerInfantryType != -1 && !consumed) { // +0x338
 		survivor = GameNew<InfantryClass>(InfantryTypeClass::Array.Items[HijackerInfantryType], Owner); // 0xA8E34C; 0x517A50
 	} else if (!preventPassengerEscape && Type->Crewed && Type->Passengers == 0) { // +0xCCD; +0x5E0
 		// The draw scaled by 1 / 0x7FFFFFFE (the double at 0x7E3570),
@@ -304,9 +316,17 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 			if (AttachedTag != nullptr && AttachedTag->ShouldReplace()) { // +0x34; 0x6E57C0
 				survivor->AttachTrigger(AttachedTag); // 0x5F5B50
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 VehicleThief.LeaveSound= (Ares 0.2), mind
+				// control.
+				Library::Gamma2::Thief_Left(this, survivor);
+			}
 		} else {
 			delete survivor; // slot 8 (deleting)
 		}
+	}
+	if constexpr (Library::Points) {
+		Library::Gamma2::Forget_Hijack(this);
 	}
 
 	// A crate carrier leaves a crate (a random powerup, 0x14) in the

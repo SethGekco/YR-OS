@@ -228,6 +228,48 @@ bool Engineer_Enter(InfantryClass * engineer, BuildingClass * building);
 bool Engineer_Damage_Cursor(ObjectClass const * object);
 void Reset_Engineer();
 
+// Vehicle thieves (gamma2thieves.cpp; Read_Thief_Keys, from
+// Read_Techno_Type; a later read without a key keeps it):
+// - VehicleThief= alone (InfantryClass's theft update reads gamemd's
+//   money Thief= flag; in the series VehicleThief=).
+// - [TechnoType] VehicleThief.Allowed= (yes; vehicles and aircraft) in
+//   place of NonVehicle=: Hijackable, the mouse's test (InfantryClass's
+//   action at a vehicle) and Hijack_Refused (the theft update; the
+//   vehicle that drives over its thief): a vehicle, allowed, not allied
+//   with the thief, and not mind-controlled unless the thief's
+//   [InfantryType] VehicleThief.BreakMindControl= (yes) holds.
+// - Begin_Hijack (before the vehicle changes hands): a mind-controlled
+//   vehicle's link is dropped; a mind-controlled thief takes it for its
+//   own first house. Hijacked (after): VehicleThief.EnterSound= at the
+//   vehicle; VehicleThief.KillPilots= (0; -1 all) of its pilots killed
+//   (Pilots_Killed: Gamma 1's Survivor.Pilot* pilots, who in the series
+//   also leave a hijacked vehicle, are fewer); VehicleThief.OneTime= (no)
+//   noted (Thief_Consumed: no thief comes out at the vehicle's death, and
+//   its crew may as an unhijacked one's unless the thief killed pilots);
+//   gamemd's vehicle that drives over its thief notes no
+//   HijackerInfantryType (no thief comes out, quirk kept); a
+//   mind-controlled thief's link
+//   goes over to the vehicle unless that is ImmuneToPsionics= (the
+//   controller then holds neither).
+// - Thief_Left (the thief out of the wreck): VehicleThief.LeaveSound=; a
+//   mind-controlled vehicle's link goes over to the thief (back to the
+//   vehicle's first house) unless it is immune. Forget_Hijack: the
+//   vehicle's notes go (UnitClass's death).
+// Modelled: vehicles only (gamemd's theft takes units; aircraft read the
+// key); a link dropped quietly (no MindClearedSound, no trip home); the
+// computer's targets unchanged; KillPilots= and OneTime= noted per
+// vehicle by its UniqueID, not saved.
+void Read_Thief_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Hijackable(InfantryClass const * thief, ObjectClass const * object);
+bool Hijack_Refused(InfantryClass const * thief, ObjectClass const * object);
+HouseClass * Begin_Hijack(InfantryClass * thief, TechnoClass * vehicle);
+void Hijacked(InfantryClass * thief, TechnoClass * vehicle);
+bool Thief_Consumed(TechnoClass const * vehicle);
+int Pilots_Killed(TechnoClass const * vehicle);
+void Thief_Left(TechnoClass * vehicle, InfantryClass * survivor);
+void Forget_Hijack(TechnoClass const * vehicle);
+void Reset_Thieves();
+
 // "Remappable Walls" (Type 2): the colour scheme a Wall=yes overlay is
 // drawn in (CellClass::DrawOverlay): the scheme of the house the cell's
 // WallOwnerIndex names, else `current` (gamemd: the player's always).

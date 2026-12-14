@@ -172,7 +172,15 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 	}
 
 	// A vehicle thief at a vehicle.
-	if (Owner->IsControlledByCurrentPlayer() && Type->VehicleThief && object->IsStrange()) { // +0xEC6
+	bool ownThief = false;    // Gamma 2's test in place of IsStrange
+	bool hijackable = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Hijackers (Ares 0.2): VehicleThief.Allowed= for
+		// NonVehicle=; no friendly or held vehicle.
+		ownThief = Library::Gamma2::In_Series();
+		hijackable = Library::Gamma2::Hijackable(this, object);
+	}
+	if (Owner->IsControlledByCurrentPlayer() && Type->VehicleThief && (ownThief ? hijackable : object->IsStrange())) { // +0xEC6
 		if (object->GetTechnoType()->IsTrain) { // +0xC94
 			return 7;
 		}

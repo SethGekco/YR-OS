@@ -13,6 +13,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -356,7 +357,12 @@ bool InfantryClass::UpdateVehicleTheft()
 {
 	// Quirk kept: the flag read is +0xEC5, the money Thief (INI "Thief"),
 	// not VehicleThief (+0xEC6).
-	if (!Type->Thief || Destination == nullptr) { // +0xEC5; +0x5A4
+	bool own = false; // Gamma 2's VehicleThief= in place of Thief=
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Vehicle Thief (Ares 0.2): VehicleThief= alone.
+		own = Library::Gamma2::In_Series();
+	}
+	if ((own ? !Type->VehicleThief : !Type->Thief) || Destination == nullptr) { // +0xEC5; +0x5A4
 		return false;
 	}
 	if (Destination->WhatAmI() != AbstractType::Unit) { // slot 11
@@ -366,6 +372,13 @@ bool InfantryClass::UpdateVehicleTheft()
 	TechnoClass * const vehicle = static_cast<TechnoClass *>(Destination);
 	if (Owner->IsAlliedWith(vehicle)) { // 0x4F9A90 on +0x21C
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Hijackers (Ares 0.2): VehicleThief.Allowed=, a
+		// mind-controlled vehicle.
+		if (Library::Gamma2::Hijack_Refused(this, vehicle)) {
+			return false;
+		}
 	}
 
 	// Within a level's height (0xA8F240) of where the vehicle is going
@@ -393,8 +406,17 @@ bool InfantryClass::UpdateVehicleTheft()
 			if (AttachedTag != nullptr && AttachedTag->ShouldReplace()) {
 				vehicle->AttachTrigger(AttachedTag);
 			}
-			vehicle->SetOwningHouse(Owner, true); // slot 245
+			HouseClass * house = Owner;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 Hijackers (Ares 0.2): mind control.
+				house = Library::Gamma2::Begin_Hijack(this, vehicle);
+			}
+			vehicle->SetOwningHouse(house, true); // slot 245
 			vehicle->HijackerInfantryType = Type->ArrayIndex; // +0x338; +0xDF8
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 VehicleThief.* (Ares 0.2).
+				Library::Gamma2::Hijacked(this, vehicle);
+			}
 			UnInit(); // slot 62
 			return true;
 		}
