@@ -1,3 +1,4 @@
+#include "library/gamma2.h"
 #include "super/chronoscreeneffect.h"
 #include "library/alpha2.h"
 #include "library/alpha5.h"
@@ -412,7 +413,14 @@ void LightningStorm::Strike2(CoordStruct coords)
 		}
 	}
 	MapClass::FlashbangWarheadAt(damage, rules->LightningWarhead, where, false, 0u); // 0x48A620
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 LightningRod.Modifier= (Ares 0.2): a rod's damage.
+		Library::Gamma2::Lightning_Damage(true);
+	}
 	MapClass::DamageArea(where, damage, nullptr, rules->LightningWarhead, true, Owner); // 0x489280; 0xA9FACC
+	if constexpr (Library::Points) {
+		Library::Gamma2::Lightning_Damage(false);
+	}
 	// The strike changed the cell when its building, its nearest techno
 	// or its level is another now; otherwise bare ground decides.
 	bool const changed = cell->GetBuilding() != building
@@ -526,6 +534,11 @@ void LightningStorm::Update()
 				}
 			}
 			if (MapClass::Instance.CoordinatesLegal(cell) && !tooClose) { // 0x568300
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma2 LightningRod= (Ares 0.2): a rod close by
+					// draws the cloud.
+					cell = Library::Gamma2::Rod_Cell(cell);
+				}
 				Strike(cell);
 				return;
 			}

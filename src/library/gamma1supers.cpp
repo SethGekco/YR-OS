@@ -147,6 +147,13 @@ DisplayClass::MouseCursor Resolved(DisplayClass::MouseCursor const & keys, Displ
 
 } // namespace
 
+void Read_Cursor_Keys(INIClass * ini, char const * section, char const * prefix, DisplayClass::MouseCursor & cursor)
+{
+	if (ini != nullptr && section != nullptr && prefix != nullptr) {
+		Read_Cursor(ini, section, prefix, cursor);
+	}
+}
+
 void Read_Super_Weapon_General(SuperWeaponTypeClass * type, INIClass * ini)
 {
 	if (type == nullptr || ini == nullptr) {

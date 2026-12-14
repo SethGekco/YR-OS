@@ -541,6 +541,13 @@ bool BuildingClass::CanBeOccupiedBy(InfantryClass const * infantry) const
 	InfantryTypeClass const * const soldier = infantry->Type;
 	if (soldier->Occupier) {
 		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 CanBeOccupiedBy= (Ares 0.2): only the listed
+			// infantry.
+			if (!Library::Gamma2::May_Occupy(Type, soldier)) {
+				return false;
+			}
+		}
+		if constexpr (Library::Points) {
 			// LIBRARY Gamma1 Bunker.Raidable= (Ares 0.1): an empty one takes
 			// anybody's.
 			if (Library::Gamma1::Raidable_By(this, infantry)) {

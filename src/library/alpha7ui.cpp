@@ -2,6 +2,7 @@
 
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "platform/window.h"
 
@@ -100,7 +101,8 @@ bool Append(unsigned & out, void const * bytes, unsigned size)
 
 bool Box_Shown()
 {
-	return Renamed() && EngineerBox;
+	// Gamma 2 (Ares 0.2): uimd.ini's AllowMultiEngineer=.
+	return (Renamed() && EngineerBox) || Gamma2::Engineer_Box();
 }
 
 // HideSelectCampaignsBtn: CE's only (1.10's help drops it).

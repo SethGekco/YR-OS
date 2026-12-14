@@ -5,9 +5,14 @@
 // (Gamma1::In_Series() holds with it); what 0.2 changed in 0.1's features
 // asks for the series there (Library::Gamma_Series() >= 2).
 
+#include "core/basicstructures.h"
+
 class AircraftClass;
 class AnimTypeClass;
 class BuildingClass;
+class BuildingTypeClass;
+class InfantryClass;
+class InfantryTypeClass;
 class FactoryClass;
 class BulletClass;
 class HouseClass;
@@ -19,6 +24,7 @@ class CCINIClass;
 class ConvertClass;
 class TeamTypeClass;
 class UnitClass;
+class UnitTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
 class WarheadTypeClass;
@@ -146,9 +152,81 @@ void Strict_Error(char const * section, char const * key, char const * value);
 // Modelled: which draws the palette replaces, the weapon kept.
 void Read_Art_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Passenger_Turret(TechnoClass * techno);
+// [VehicleType] WaterImage= (a VehicleType; Read_Art_Keys; a name no
+// vehicle type has: none) in place of Gamma 1's WaterVoxel=: Water_Image,
+// in UnitClass::DrawIt as the harvester's UnloadingClass (the unit drawn
+// as that type for the moment), the named type for a unit on a water
+// cell, not on a bridge, when both are voxels or both shapes. Modelled:
+// the shadow keeps the unit's own.
+UnitTypeClass * Water_Image(UnitClass const * unit);
 void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini);
 ConvertClass * Custom_Palette(char const * id);
 void Reset_Art();
+
+// Buildings (gamma2buildings.cpp; Read_Building_Keys, from
+// Read_Techno_Type; a later read without a key keeps it):
+// - [BuildingType] CanBeOccupiedBy= (InfantryTypes; empty, or no name a
+//   type has: anybody): May_Occupy, in BuildingClass::CanBeOccupiedBy
+//   for an occupier (also under Bunker.Raidable= and between IsTrench=
+//   segments, which ask it).
+// - [UnitType] PoweredBy= (BuildingTypes, "or"): Power_By, each frame of
+//   UnitClass::Update after Operator=, switches the unit off (Deactivate,
+//   as a robot tank) while its house has none of the listed buildings
+//   working (IsPowerOnline, not in limbo) and on again when it has one,
+//   unless Operator= or a robot tank's control centre keeps it off;
+//   Powered answers it (yes without the key). Aircraft do not read it
+//   (0.2p2's "PoweredBy aircraft" fix).
+// - [BuildingType] LightningRod= (no), LightningRod.Modifier= (1.0):
+//   Rod_Cell, for a storm's random cloud (LightningStorm::Update's
+//   scatter), when of the technos in the cell and its eight neighbours
+//   the nearest to the cell's centre is a rod, the cloud forms over the
+//   rod's centre; Rod_Damage, in BuildingClass::ReceiveDamage while a
+//   bolt deals its damage (Lightning_Damage, around Strike2's
+//   DamageArea), multiplies a rod's damage (toward zero).
+// - Reset_Buildings: none of them.
+// Modelled: "close range" as the 3 x 3 cells; the nearest by the flat
+// distance; the multiplier before the armor; no EVA line for PoweredBy.
+void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool May_Occupy(BuildingTypeClass const * building, InfantryTypeClass const * soldier);
+bool Powered(TechnoClass const * techno);
+void Power_By(UnitClass * unit);
+CellStruct Rod_Cell(CellStruct cell);
+void Lightning_Damage(bool on);
+void Rod_Damage(BuildingClass const * building, int * damage);
+void Reset_Buildings();
+
+// Multi Engineer (gamma2engineer.cpp; Read_Engineer, from Gamma 1's
+// Read_General, the rules' [General]): EngineerDamage= (a fraction of
+// Strength, 0), EngineerAlwaysCaptureTech= (yes), EngineerDamageCursor.*;
+// gamemd's own EngineerCaptureLevel= (1.0) is the level.
+// - Engineer_Box: uimd.ini's [UISettings] AllowMultiEngineer= (no; read
+//   once, at the first ask), the skirmish menu's multi-engineer box (Alpha
+//   7's, Box_Shown), kept in RA2MD.INI as Alpha 7's.
+// - Engineer_Rules: whether the rules hold: a skirmish with the box shown
+//   as the box says (Config.MultiEngineer), else always.
+// - Engineer_Damages: they hold, the building is above the level (its
+//   health fraction, as the mouse's test) and not a tech building (first
+//   owned by a MultiplayPassive country) while EngineerAlwaysCaptureTech=
+//   holds. Engineer_Damage: Strength x EngineerDamage= (toward zero).
+// - Engineer_Enter, in InfantryClass's entry at a capturable building in
+//   place of gamemd's own MultiEngineer damage: a building it damages
+//   takes the damage (C4Warhead, defences ignored, as gamemd's) and is not
+//   captured; the engineer is used up either way.
+// - InfantryClass's mouse answers Capture (9) above the level too (gamemd:
+//   28, no order); Engineer_Damage_Cursor, in DisplayClass::ConvertAction,
+//   shows EngineerDamageCursorId there for a selected engineer at an
+//   enemy's capturable building it would damage.
+// Modelled: the cursor's default frames; a selected engineer for the
+// cursor; network games without the box (the rules hold).
+int const EngineerDamageCursorId = 0x1F0;
+void Read_Engineer(CCINIClass * ini);
+bool Engineer_Box();
+bool Engineer_Rules();
+bool Engineer_Damages(BuildingClass const * building);
+int Engineer_Damage(BuildingClass const * building);
+bool Engineer_Enter(InfantryClass * engineer, BuildingClass * building);
+bool Engineer_Damage_Cursor(ObjectClass const * object);
+void Reset_Engineer();
 
 // "Remappable Walls" (Type 2): the colour scheme a Wall=yes overlay is
 // drawn in (CellClass::DrawOverlay): the scheme of the house the cell's

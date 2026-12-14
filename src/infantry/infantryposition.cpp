@@ -14,6 +14,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -233,7 +234,17 @@ void InfantryClass::UpdatePosition(int how)
 					if (building->WhatAmI() == AbstractType::Building) {
 						capturable = building->Type->Capturable; // +0x1572
 					}
-					if (SessionClass::Instance.GameMode != 0 && SessionClass::Instance.Config.MultiEngineer // 0xA8B238; 0xA8B26C
+					bool own = false;  // Gamma 2's Multi Engineer in place of gamemd's
+					bool hurt = false; // the building damaged, not captured
+					if constexpr (Library::Points) {
+						// LIBRARY Gamma2 Multi Engineer (Ares 0.2): above
+						// EngineerCaptureLevel= the building is damaged.
+						own = Library::Gamma2::In_Series();
+						hurt = capturable && Library::Gamma2::Engineer_Enter(this, building);
+					}
+					if (hurt) {
+						// Damaged; the engineer is used up below.
+					} else if (!own && SessionClass::Instance.GameMode != 0 && SessionClass::Instance.Config.MultiEngineer // 0xA8B238; 0xA8B26C
 						&& building->GetHealthPercentage() > RulesClass::Instance->ConditionRed) { // +0x1708
 						// The building is hurt toward half the red fraction:
 						// Health less Strength x ConditionRed / 2, but no more

@@ -23,6 +23,7 @@
 #include "library/alpha2.h"
 #include "library/alpha7.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/waypointpathclass.h"
 #include "object/objectclass.h"
@@ -198,6 +199,11 @@ bool DisplayClass::ConvertAction(CellStruct const & cell, bool shrouded, ObjectC
 		int const weapon = Library::Alpha7::Weapon_Cursor(result);
 		if (weapon != -1) {
 			return SetCursor(weapon, miniMap);
+		}
+		// Gamma2 Multi Engineer (Ares 0.2): an engineer that would damage
+		// the building rather than capture it.
+		if (result == 9 && Library::Gamma2::Engineer_Damage_Cursor(object)) {
+			return SetCursor(Library::Gamma2::EngineerDamageCursorId, miniMap);
 		}
 	}
 	if (shrouded) {

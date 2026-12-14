@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -37,6 +38,9 @@ void UnitClass::Update()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 Operator= (Ares 0.1): off without its operator.
 		Library::Gamma1::Operate(this);
+		// LIBRARY Gamma2 PoweredBy= (Ares 0.2): off without a working
+		// listed building.
+		Library::Gamma2::Power_By(this);
 	}
 	if (IsDeactivated()) { // 0x70FBD0
 		// Sparks when (X / 10 + the frame + (Y / 10) * 65536 + the id) is a

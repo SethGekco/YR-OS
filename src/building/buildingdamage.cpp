@@ -121,6 +121,10 @@ DamageState BuildingClass::ReceiveDamage(int * damage, int distance, WarheadType
 			return DamageState::Unaffected;
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 LightningRod.Modifier= (Ares 0.2).
+		Library::Gamma2::Rod_Damage(this, damage);
+	}
 	DamageState result = DamageState::Unaffected;
 	if (Health != 0) { // +0x6C
 		// TechnoClass's body, called directly.

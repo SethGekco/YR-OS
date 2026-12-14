@@ -430,7 +430,8 @@ void Light_Out(FootClass * foot);
 // standing for the current one.
 void Finish_Post(BuildingClass * post);
 
-// "Amphibious Voxel Changes" (gamma1type3f.cpp): [VehicleType]
+// "Amphibious Voxel Changes" (gamma1type3f.cpp; Gamma 1 only, Gamma 2's
+// WaterImage= in its place): [VehicleType]
 // WaterVoxel= (any text; the rules file's) gives a voxel vehicle without
 // Turret= its "%sWO" pair, as NoSpawnAlt= does (Water_Voxel, in
 // ObjectTypeClass::LoadVoxel), drawn in place of the body while it is on

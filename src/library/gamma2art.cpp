@@ -1,6 +1,7 @@
 #include "library/gamma2.h"
 
 #include "animtype/animtypeclass.h"
+#include "cell/cellclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
 #include "library/library.h"
@@ -8,6 +9,8 @@
 #include "techno/technoclass.h"
 #include "theater/theater.h"
 #include "types/technotypeclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
 
 #include <cctype>
 #include <set>
@@ -32,20 +35,48 @@ std::string Upper(char const * text)
 
 std::set<std::string> PassengerTurrets;                 // [TechnoType] PassengerTurret=yes
 std::unordered_map<std::string, std::string> Palettes; // [Animation] CustomPalette=
+std::unordered_map<std::string, UnitTypeClass *> WaterImages; // [VehicleType] WaterImage=
 
 } // namespace
 
 void Read_Art_Keys(TechnoTypeClass const * type, INIClass * ini)
 {
-	if (!In_Series() || type == nullptr || ini == nullptr || !ini->Exists(type->ID, "PassengerTurret")) {
+	if (!In_Series() || type == nullptr || ini == nullptr) {
 		return;
 	}
 	std::string const id = Upper(type->ID);
-	if (ini->ReadBool(type->ID, "PassengerTurret", PassengerTurrets.count(id) != 0)) {
-		PassengerTurrets.insert(id);
-	} else {
-		PassengerTurrets.erase(id);
+	if (ini->Exists(type->ID, "PassengerTurret")) {
+		if (ini->ReadBool(type->ID, "PassengerTurret", PassengerTurrets.count(id) != 0)) {
+			PassengerTurrets.insert(id);
+		} else {
+			PassengerTurrets.erase(id);
+		}
 	}
+	char name[0x40];
+	if (type->WhatAmI() == AbstractType::UnitType && ini->Exists(type->ID, "WaterImage")) {
+		ini->ReadString(type->ID, "WaterImage", "", name, sizeof(name));
+		// "must be listed in [VehicleTypes]": a name no vehicle type has
+		// is none.
+		int const index = name[0] != '\0' ? UnitTypeClass::FindIndex(name) : -1;
+		if (index != -1) {
+			WaterImages[id] = UnitTypeClass::Array.Items[index];
+		} else {
+			WaterImages.erase(id);
+		}
+	}
+}
+
+UnitTypeClass * Water_Image(UnitClass const * unit)
+{
+	if (!In_Series() || unit == nullptr || unit->Type == nullptr || WaterImages.empty() || unit->OnBridge) {
+		return nullptr;
+	}
+	auto const found = WaterImages.find(Upper(unit->Type->ID));
+	if (found == WaterImages.end() || found->second->Voxel != unit->Type->Voxel) {
+		return nullptr; // a voxel unit takes a voxel image, a shape one a shape
+	}
+	CellClass const * const cell = unit->GetCell();
+	return cell != nullptr && cell->Land == LandType::Water ? found->second : nullptr;
 }
 
 void Passenger_Turret(TechnoClass * techno)
@@ -114,6 +145,7 @@ void Reset_Art()
 {
 	PassengerTurrets.clear();
 	Palettes.clear();
+	WaterImages.clear();
 }
 
 } // namespace Gamma2

@@ -140,6 +140,7 @@ void Read_General(CCINIClass * ini)
 	}
 	Gamma2::Read_Build_Limits(ini); // Gamma 2's AllowBypassBuildLimit=
 	Gamma2::Read_Debug_Keys(ini);   // and DebugKeysEnabled=
+	Gamma2::Read_Engineer(ini);     // [General] EngineerDamage= and the rest
 }
 
 bool Parallel_Blocked(BuildingClass const * factory)

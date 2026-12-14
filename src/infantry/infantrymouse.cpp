@@ -11,6 +11,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -123,8 +124,15 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 			return 29;
 		}
 		if (type->Capturable) { // +0x1572
+			bool always = false;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 Multi Engineer (Ares 0.2): above the level
+				// the engineer enters to damage it (its cursor:
+				// DisplayClass::ConvertAction).
+				always = Library::Gamma2::In_Series();
+			}
 			// The level is a float, widened (flds; fcompp).
-			if (object->GetHealthPercentage() <= static_cast<double>(RulesClass::Instance->EngineerCaptureLevel)) { // +0x17F8
+			if (always || object->GetHealthPercentage() <= static_cast<double>(RulesClass::Instance->EngineerCaptureLevel)) { // +0x17F8
 				return 9;
 			}
 			return 28;

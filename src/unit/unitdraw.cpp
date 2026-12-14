@@ -5,6 +5,7 @@
 
 #include "library/alpha2.h"
 #include "library/alpha5.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -171,6 +172,13 @@ void UnitClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 	// The body. A harvester unloading is drawn as its UnloadingClass for
 	// the moment (+0x6B8; the field itself is swapped and set back).
 	UnitTypeClass * const ownType = Type; // +0x6C4
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 WaterImage= (Ares 0.2): on water the named type,
+		// as UnloadingClass.
+		if (UnitTypeClass * const water = Library::Gamma2::Water_Image(this)) {
+			self->Type = water;
+		}
+	}
 	if (ownType->Harvester && Unloading && ownType->UnloadingClass != nullptr) { // +0x6D1
 		self->Type = ownType->UnloadingClass;
 	}

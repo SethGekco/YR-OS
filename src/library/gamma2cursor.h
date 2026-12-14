@@ -14,5 +14,11 @@ namespace Gamma2 {
 // without the series.
 DisplayClass::MouseCursor const * Cursor_Data(int cursor);
 
+// Multi Engineer (gamma2engineer.cpp): EngineerDamageCursorId's data, the
+// rules' EngineerDamageCursor.* over the sabotage cursor's (30; "a
+// previously unused detonator cursor", its frames not given: modelled);
+// null for another cursor or without the series. Cursor_Data answers it.
+DisplayClass::MouseCursor const * Engineer_Cursor_Data(int cursor);
+
 } // namespace Gamma2
 } // namespace Library

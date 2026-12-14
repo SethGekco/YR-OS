@@ -46,6 +46,9 @@ DisplayClass::MouseCursor const * Cursor_Data(int cursor)
 	if (!In_Series()) {
 		return nullptr;
 	}
+	if (DisplayClass::MouseCursor const * const engineer = Engineer_Cursor_Data(cursor)) {
+		return engineer;
+	}
 	int const cursors[3] = {47, 57, 58}; // paradrop, Iron Curtain, Chronosphere
 	if (!AnimatedMade) {
 		for (int i = 0; i < 3; ++i) {
@@ -172,6 +175,8 @@ void Reset()
 	Reset_Build_Limits();
 	Reset_Debug_Keys();
 	Reset_Art();
+	Reset_Buildings();
+	Reset_Engineer();
 }
 
 } // namespace Gamma2

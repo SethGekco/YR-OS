@@ -5,6 +5,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma2.h"
 #include "text/stricmp.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -107,7 +108,9 @@ void Operate(UnitClass * unit)
 		return;
 	}
 	// Back on, unless a robot tank's control centre is down as well.
-	if (unit->Deactivated && !(unit->Type->PoweredUnit && !unit->Owner->GainedPoweredCenter(unit->Type))) {
+	// Gamma 2: nor PoweredBy= (Gamma2::Powered).
+	if (unit->Deactivated && !(unit->Type->PoweredUnit && !unit->Owner->GainedPoweredCenter(unit->Type))
+		&& Gamma2::Powered(unit)) {
 		unit->Reactivate();
 	}
 }

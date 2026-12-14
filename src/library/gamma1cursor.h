@@ -5,6 +5,8 @@
 
 #include "display/displayclass.h"
 
+class INIClass;
+
 namespace Library {
 namespace Gamma1 {
 
@@ -13,6 +15,11 @@ namespace Gamma1 {
 // cursor (60) for the "cannot" one of a weapon that is not custom
 // (SW.FireIntoShroud=no). Null for another cursor or without the series.
 DisplayClass::MouseCursor const * Cursor_Data(int cursor);
+
+// A cursor's keys <prefix>Frame=, Count=, Interval=, MiniFrame=,
+// MiniCount= and HotSpot= over `cursor` (a key not given leaves its
+// field), as Cursor.* are read; Gamma 2's EngineerDamageCursor.* too.
+void Read_Cursor_Keys(INIClass * ini, char const * section, char const * prefix, DisplayClass::MouseCursor & cursor);
 
 } // namespace Gamma1
 } // namespace Library

@@ -12,6 +12,7 @@
 #include "graphics/shpstruct.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -68,7 +69,8 @@ void Finish_Post(BuildingClass * post)
 
 bool Water_Voxel(ObjectTypeClass const * type)
 {
-	if (!In_Series() || type == nullptr || type->WhatAmI() != AbstractType::UnitType
+	// Gamma 2 (0.2) reads WaterImage= instead (Gamma2::Water_Image).
+	if (!In_Series() || Gamma_Series() >= 2 || type == nullptr || type->WhatAmI() != AbstractType::UnitType
 		|| CCINIClass::INI_Rules == nullptr) {
 		return false;
 	}
