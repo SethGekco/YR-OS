@@ -2,6 +2,8 @@
 
 #include "building/buildingclass.h"
 #include "game/globals.h"
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
 #include "techno/technoclass.h"
@@ -460,6 +462,12 @@ void FactoryClass::Update()
 {
 	if (IsSuspended) { // +0x70
 		return;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 EMP (Ares 0.2): factories under EMP stop.
+		if (Library::Gamma2::Factory_Stopped(this)) {
+			return;
+		}
 	}
 	// Quirk kept (as in Unsuspend): no object and a special item of 0 (not
 	// -1) is nothing to make.

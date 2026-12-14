@@ -7,6 +7,7 @@
 
 class AnimTypeClass;
 class BuildingClass;
+class FactoryClass;
 class BulletClass;
 class HouseClass;
 class INIClass;
@@ -171,6 +172,37 @@ bool Pre_Impact_Anim(WarheadTypeClass const * warhead, AnimTypeClass ** anim);
 // 100%; read by Read_Techno_Type): see Gamma1::Curtain_After_Damage.
 int Curtain_Cap(WarheadTypeClass const * warhead);
 double Curtain_Modifier(TechnoTypeClass const * type);
+
+// EMP (gamma2emp.cpp; Gamma 1's EMP with 0.2's changes, in Gamma1::
+// Apply_EMP). [TechnoType] EMP.Modifier= (a multiplier, 100%):
+// Emp_Duration scales a positive EMP.Duration= by it before Gamma 1's
+// counter rule (none when it comes to nothing); a Verses of 0% against
+// the armor gives no EMP. EMP.Threshold= (yes 1, no 0, inair -1 the
+// default, or frames): Emp_Destroys after the lock is set: above 0 when
+// the lock exceeds it; below 0 when the techno is in the air (not
+// parachuting) and the lock exceeds its negation; 0 never. Emp_Destroy,
+// after the pulse's loop: a crash for one in the air that can, else a
+// hit of its whole health ignoring defences; Gamma 1's crash of an
+// aircraft in the air as a lock starts gives way to the threshold.
+// Buildings under EMP: Emp_Unpowered (HouseClass::UpdatePower) a power
+// plant gives no power, Emp_Changed (the lock's start, end and Gamma 1's
+// waking) has the house count its power again; Factory_Stopped
+// (FactoryClass::Update) holds production while every building of the
+// house that makes the object's kind (naval yards for naval units) is
+// under EMP. Spy satellites and radars already stop in gamemd (UpdateSpySat
+// and UpdateRadar ask the lock). Modelled: a factory's kind as
+// BuildingTypeClass::Factory names it; the documentation's "frames
+// exceed" is read as more than.
+void Read_Emp(TechnoTypeClass const * type, INIClass * ini);
+double Emp_Modifier(TechnoTypeClass const * type);
+int Emp_Threshold(TechnoTypeClass const * type);
+int Emp_Duration(TechnoClass const * techno, int duration);
+bool Emp_Destroys(TechnoClass const * techno, int frames);
+void Emp_Destroy(TechnoClass * techno, WarheadTypeClass * warhead, TechnoClass * firer);
+bool Emp_Unpowered(BuildingClass const * building);
+void Emp_Changed(TechnoClass * techno);
+bool Factory_Stopped(FactoryClass const * factory);
+void Reset_Emp();
 bool Pre_Impact(BulletClass * bullet, bool * waits);
 
 // The warhead keys forgotten (Reset).

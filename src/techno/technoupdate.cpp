@@ -1,6 +1,7 @@
 // TechnoClass::Update (wave 18b): one logic frame of a techno.
 #include "techno/technoclass.h"
 
+#include "library/gamma2.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "audio/audiocontroller.h"
@@ -556,6 +557,11 @@ void TechnoClass::Update()
 	// repeating.
 	if (static_cast<int>(EMPLockRemaining) > 0) { // +0x504
 		if (--EMPLockRemaining == 0) {
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 EMP (Ares 0.2): a power plant's power
+				// comes back.
+				Library::Gamma2::Emp_Changed(this);
+			}
 			if (WhatAmI() == AbstractType::Building) {
 				BuildingClass * const building = static_cast<BuildingClass *>(this);
 				if (!building->Type->InvisibleInGame) { // +0x520; +0x1701

@@ -381,7 +381,7 @@ bool Centred_Drop(FootClass const * passenger);
 // aircraft in the air and kills a spawner's aircraft; one that a negative
 // duration ends wakes the techno as gamemd's countdown does. Modelled:
 // voxels are not darkened, slave miners and unloading units are not
-// treated apart.
+// treated apart. Gamma 2 (0.2) changes the pulse: see Gamma2::Read_Emp.
 void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini);
 void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini);
 int EMP_Counter(int counter, int duration, int cap);
@@ -785,7 +785,18 @@ char const * Status_Label(int country);
 // side the Soviet's), 0 for none. Sidebar.YuriFileNames= (OwnerDraw's side
 // shapes and palettes): whether the side's sidebar takes the Yuri names
 // (RADARY.SHP, UIBKGDY.PAL...); -1 for no key (gamemd: Yuri's side only).
+// Gamma 2 (0.2): the side's key is gone; Load_Scheme answers for a
+// multiplayer game with the local player's [Country] LoadScreenText.Color=
+// (a [Colors] scheme name), else Purple for Yuri's side (the third), else
+// gamemd's choice; for a campaign with Campaign_Load_Scheme (also asked
+// where ProgressScreenClass::Draw colours the campaign player's name):
+// missionmd.ini's [Mission] LoadScreenText.Color= for the mission being
+// loaded (SessionClass::ScenarioFilename, read once a mission), else
+// AlliedLoad for a mission named ALL..., SovietLoad for SOV..., else
+// gamemd's (red). Modelled: the purple scheme's name and the prefixes
+// (the documentation names neither).
 ColorScheme * Load_Scheme(int side);
+ColorScheme * Campaign_Load_Scheme();
 int Sidebar_Mix(int side);
 int Yuri_File_Names(int side);
 

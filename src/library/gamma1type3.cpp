@@ -31,6 +31,7 @@
 #include <cstring>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 // Not game functions: library Gamma 1's restored Tiberian Sun logic of
 // part (e): EMP, the SellUnit and PowerToggle errors and spotlights
@@ -176,6 +177,7 @@ void Wake(TechnoClass * techno)
 				building->Owner->RecheckRadar = true;
 			}
 		}
+		Gamma2::Emp_Changed(building); // Gamma 2: its power
 		return;
 	}
 	if ((techno->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
@@ -208,9 +210,11 @@ void Paralyse(TechnoClass * techno, TechnoClass * firer)
 				building->Owner->RecheckRadar = true;
 			}
 		}
+		Gamma2::Emp_Changed(building); // Gamma 2: its power
 		return;
 	}
-	if (techno->WhatAmI() == AbstractType::Aircraft && techno->IsInAir()) {
+	// Gamma 2 (0.2): EMP.Threshold= decides instead.
+	if (Gamma_Series() < 2 && techno->WhatAmI() == AbstractType::Aircraft && techno->IsInAir()) {
 		techno->Crash(firer);
 		return;
 	}
@@ -378,6 +382,8 @@ void Apply_EMP(WarheadTypeClass const * warhead, CoordStruct const & coords, Tec
 	HouseClass * const house = firer != nullptr ? firer->Owner : nullptr;
 	CellStruct const centre{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
 	int const spread = FPU::Ftol(warhead->CellSpread);
+	bool const series2 = Gamma_Series() >= 2;
+	std::vector<TechnoClass *> doomed; // Gamma 2: destroyed after the loop
 	for (int i = 0; i < TechnoClass::Array.Count; ++i) {
 		TechnoClass * const techno = TechnoClass::Array.Items[i];
 		if (techno == nullptr || !techno->IsAlive || techno->InLimbo || techno->Health <= 0) {
@@ -399,14 +405,33 @@ void Apply_EMP(WarheadTypeClass const * warhead, CoordStruct const & coords, Tec
 		if (Immune_To_EMP(techno)) {
 			continue;
 		}
+		int duration = keys->Duration;
+		if (series2) {
+			// Gamma 2 (0.2): no EMP at a Verses of 0%; EMP.Modifier=.
+			TechnoTypeClass const * const type = techno->GetTechnoType();
+			if (type == nullptr || Verse(warhead, type->Armor) == 0.0) {
+				continue;
+			}
+			duration = Gamma2::Emp_Duration(techno, duration);
+			if (keys->Duration > 0 && duration <= 0) {
+				continue;
+			}
+		}
 		int const before = static_cast<int>(techno->EMPLockRemaining);
-		int const after = EMP_Counter(before, keys->Duration, keys->Cap);
+		int const after = EMP_Counter(before, duration, keys->Cap);
 		techno->EMPLockRemaining = static_cast<unsigned>(after);
+		if (series2 && Gamma2::Emp_Destroys(techno, after)) {
+			doomed.push_back(techno); // Gamma 2: EMP.Threshold=
+			continue;
+		}
 		if (before <= 0 && after > 0) {
 			Paralyse(techno, firer);
 		} else if (before > 0 && after == 0) {
 			Wake(techno);
 		}
+	}
+	for (TechnoClass * const techno : doomed) {
+		Gamma2::Emp_Destroy(techno, const_cast<WarheadTypeClass *>(warhead), firer);
 	}
 }
 

@@ -2,9 +2,12 @@
 
 #include "convert/colorscheme.h"
 #include "convert/bytepalette.h"
+#include "file/ccfileclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/library.h"
+#include "session/nodenametype.h"
+#include "session/sessionclass.h"
 #include "side/sideclass.h"
 #include "ui/pcx.h"
 
@@ -46,6 +49,7 @@ struct CountryFace
 	std::string Special;    // LoadScreenText.SpecialName=
 	std::string Brief;      // LoadScreenText.Brief=
 	std::string Status;     // MenuText.Status=
+	std::string LoadColor;  // LoadScreenText.Color= (Gamma 2: a scheme name)
 };
 std::vector<CountryFace> Countries;
 
@@ -154,7 +158,8 @@ void Read_Side_Faces(CCINIClass * ini)
 		if (ini->GetSection(section) == nullptr) {
 			continue;
 		}
-		if (ini->ReadString(section, "LoadScreenText.Color", "", value, sizeof(value)) != 0) {
+		// Gamma 2 (0.2): the key moved to the country.
+		if (Gamma_Series() < 2 && ini->ReadString(section, "LoadScreenText.Color", "", value, sizeof(value)) != 0) {
 			int r = 0;
 			int g = 0;
 			int b = 0;
@@ -197,6 +202,9 @@ void Read_Side_Faces(CCINIClass * ini)
 			if (ini->ReadString(section, key.Name, "", value, sizeof(value)) != 0) {
 				Made(Countries, &CountryFace::Country, section).*key.Field = Trimmed(value);
 			}
+		}
+		if (Gamma_Series() >= 2 && ini->ReadString(section, "LoadScreenText.Color", "", value, sizeof(value)) != 0) {
+			Made(Countries, &CountryFace::Country, section).LoadColor = Trimmed(value);
 		}
 	}
 }
@@ -279,8 +287,71 @@ char const * Status_Label(int country)
 	return keys != nullptr ? Label(keys->Status) : nullptr;
 }
 
+ColorScheme * Campaign_Load_Scheme()
+{
+	if (Gamma_Series() < 2 || SessionClass::Instance.GameMode != 0) {
+		return nullptr;
+	}
+	char const * const mission = SessionClass::Instance.ScenarioFilename;
+	// missionmd.ini's key, read once a mission.
+	static std::string readFor;
+	static std::string named;
+	if (readFor != mission) {
+		readFor = mission;
+		named.clear();
+		CCFileClass file("MISSIONMD.INI");
+		if (file.Exists(false)) {
+			CCINIClass ini;
+			ini.ReadCCFile(&file, false, false);
+			char value[0x40];
+			if (ini.ReadString(mission, "LoadScreenText.Color", "", value, sizeof(value)) != 0) {
+				named = Trimmed(value);
+			}
+		}
+	}
+	if (!named.empty()) {
+		if (ColorScheme * const scheme = ColorScheme::Find(named.c_str(), 1)) {
+			return scheme;
+		}
+	}
+	auto const starts = [mission](char const * prefix) {
+		for (int i = 0; prefix[i] != '\0'; ++i) {
+			char c = mission[i];
+			if (c >= 'a' && c <= 'z') {
+				c = static_cast<char>(c - 'a' + 'A');
+			}
+			if (c != prefix[i]) {
+				return false;
+			}
+		}
+		return true;
+	};
+	if (starts("ALL")) {
+		return ColorScheme::Find("AlliedLoad", 1);
+	}
+	if (starts("SOV")) {
+		return ColorScheme::Find("SovietLoad", 1);
+	}
+	return nullptr;
+}
+
 ColorScheme * Load_Scheme(int side)
 {
+	if (Gamma_Series() >= 2) {
+		// Gamma 2 (0.2): the campaign's or the country's.
+		if (SessionClass::Instance.GameMode == 0) {
+			return Campaign_Load_Scheme();
+		}
+		if (NodeNameType::Array.Count > 0 && NodeNameType::Array.Items[0] != nullptr) {
+			CountryFace const * const country = Country_Of(NodeNameType::Array.Items[0]->GetCountry());
+			if (country != nullptr && !country->LoadColor.empty()) {
+				if (ColorScheme * const scheme = ColorScheme::Find(country->LoadColor.c_str(), 1)) {
+					return scheme;
+				}
+			}
+		}
+		return side == 2 ? ColorScheme::Find("Purple", 1) : nullptr;
+	}
 	SideFace const * const keys = Side_Of(side);
 	if (keys == nullptr || !keys->HasColor) {
 		return nullptr;

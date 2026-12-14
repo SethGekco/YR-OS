@@ -67,6 +67,7 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 		ChronoAllow[Upper(type->ID)] = ini->ReadBool(type->ID, "Chronoshift.Allow", before);
 	}
 	Read_Jammer(type, ini);
+	Read_Emp(type, ini);
 	if (ini->Exists(type->ID, "IronCurtain.Modifier")) {
 		auto const found = CurtainModifier.find(Upper(type->ID));
 		double const before = found != CurtainModifier.end() ? found->second : 1.0;
@@ -126,6 +127,7 @@ void Reset_Types()
 	RepairVoice.clear();
 	CurtainModifier.clear();
 	Reset_Jammers();
+	Reset_Emp();
 }
 
 } // namespace Gamma2

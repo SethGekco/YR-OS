@@ -10,6 +10,7 @@
 #include "graphics/surface.h"
 #include "library/alpha1.h"
 #include "library/alpha2.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "platform/window.h"
@@ -455,6 +456,10 @@ void ProgressScreenClass::Draw(int x, int y)
 				// Alpha2 FourthLoad (1.05): the fourth side's.
 				if (ColorScheme * const fourth = Library::Alpha2::Fourth_Load_Scheme(PlayerSide)) {
 					scheme = fourth;
+				}
+				// Gamma2 load screen colours (Ares 0.2): the campaign's.
+				if (ColorScheme * const campaign = Library::Gamma1::Campaign_Load_Scheme()) {
+					scheme = campaign;
 				}
 			}
 		} else {

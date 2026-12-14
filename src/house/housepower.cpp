@@ -56,7 +56,15 @@ void HouseClass::UpdatePower()
 		if (asPlayer && !building->DiscoveredByCurrentPlayer && campaign) { // +0x41B
 			continue;
 		}
-		PowerOutput += building->GetPowerOutput(); // 0x44E7B0
+		bool unpowered = false;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 EMP (Ares 0.2): a power plant under EMP gives
+			// no power.
+			unpowered = Library::Gamma2::Emp_Unpowered(building);
+		}
+		if (!unpowered) {
+			PowerOutput += building->GetPowerOutput(); // 0x44E7B0
+		}
 		PowerDrain += building->GetPowerDrain();   // 0x44E880
 		if (building->IsBeingDrained() && building->GetPowerOutput() > 0) { // 0x70FEC0
 			drained = true;
