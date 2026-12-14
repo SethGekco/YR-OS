@@ -4,6 +4,7 @@
 #include "graphics/paletteblitters.h"
 #include "library/alpha2.h"
 #include "library/alpha5.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
@@ -63,6 +64,12 @@ void Effect_Tint(ScenarioClass const * scenario, ScreenEffect effect, int tint[3
 		break;
 	case ScreenEffect::NukeFlash:
 		source = &scenario->NukeLighting.Tint; // +0x3564, +0x3568, +0x356C
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 Light.* (Ares 0.2): the nuke's own lighting.
+			if (LightingStruct const * const own = Library::Gamma2::Super_Lighting(0)) {
+				source = &own->Tint;
+			}
+		}
 		break;
 	case ScreenEffect::Dominator:
 		source = &scenario->DominatorLighting.Tint; // +0x3580, +0x3584, +0x3588

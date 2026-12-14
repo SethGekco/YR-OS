@@ -19,6 +19,7 @@
 #include "library/beta3.h"
 #include "library/gamma1.h"
 #include "library/gamma1cursor.h"
+#include "library/gamma2.h"
 #include "library/gamma2cursor.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
@@ -846,7 +847,8 @@ void Untag_Nuke(BulletClass const * bullet)
 LightingStruct const * Dominator_Lighting()
 {
 	if (!Running.Active || !In_Series()) {
-		return nullptr;
+		// Gamma 2 (Ares 0.2): a Dominator weapon's Light.*.
+		return Gamma2::Super_Lighting(7);
 	}
 	if (!Running.Light) {
 		// The lighting the readers take after the Dominator's: the nuclear
@@ -859,7 +861,11 @@ LightingStruct const * Dominator_Lighting()
 
 bool Dominator_Lit()
 {
-	return !Running.Active || !In_Series() || Running.Light;
+	if (!Running.Active || !In_Series()) {
+		// Gamma 2 (Ares 0.2): a Dominator weapon's Light.Enabled=.
+		return Gamma2::Super_Lit(7);
+	}
+	return Running.Light;
 }
 
 bool Dominator_Captures()
@@ -869,12 +875,21 @@ bool Dominator_Captures()
 
 int Dominator_Ambient(int ambient)
 {
-	return Dominator_Lighting() != nullptr ? Running.Ambient : ambient;
+	if (!Running.Active || !In_Series()) {
+		// Gamma 2 (Ares 0.2): a Dominator weapon's Light.Ambient=.
+		return Gamma2::Super_Ambient(7, ambient);
+	}
+	return Running.Ambient;
 }
 
 int Dominator_Change_Rate(int rate)
 {
-	if (Dominator_Lighting() == nullptr) {
+	if (!Running.Active || !In_Series()) {
+		// Gamma 2 (Ares 0.2): a Dominator weapon lighting nothing takes the
+		// rate without the Dominator.
+		if (!Gamma2::Super_Lit(7)) {
+			return FPU::Ftol(FPU::Chop_Multiply(RulesClass::Instance->AmbientChangeRate, 900.0));
+		}
 		return rate;
 	}
 	if (!Running.Light) {

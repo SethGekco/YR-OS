@@ -23,6 +23,7 @@ class ObjectClass;
 class ObjectTypeClass;
 class Surface;
 class SuperClass;
+struct LightingStruct;
 class SuperWeaponTypeClass;
 enum class AbstractType : int;
 class CellClass;
@@ -621,6 +622,48 @@ void Drain_Money(HouseClass * house, SuperClass const * super);
 WideChar const * Super_Tip(SuperWeaponTypeClass const * type);
 void Impatient(SuperClass const * super);
 WideChar const * Readiness_Text(SuperClass const * super);
+// The messages (CSF labels, Print_Message's colours): Message.Detected=
+// (Detected_Messages: every player, when BuildingClass::Place places a
+// building granting the weapon, as SuperWeapon= or SuperWeapon2=; gamemd's
+// detected line is for enemies only), Message.Ready= (Ready_Message, with the player's ready line in
+// SuperClass::Grant and SetCharged), Message.Launch= (Launched, after
+// ClickFire's launch), Message.Activate= (a storm's when it strikes:
+// Storm_Activated, LightningStorm's update; at once without a deferment),
+// Message.Abort= (Abort_Message, in place of gamemd's line when another
+// storm or Dominator holds the weapon back). Launched also plays SW.Sound=
+// at the cell; Anim_Visible: SW.AnimationVisibility= (all) shows the
+// weapon's SW.Animation= to the player (Gamma 1's End_Fire).
+void Detected_Messages(BuildingTypeClass const * type, HouseClass const * owner);
+void Ready_Message(SuperClass const * super);
+bool Abort_Message(SuperClass const * super);
+void Launched(SuperClass const * super, CellStruct const & cell);
+void Storm_Activated();
+bool Anim_Visible(SuperClass const * super);
+
+// Superweapons' lighting (gamma2superlight.cpp), read by
+// Read_Super_Light_Keys: Light.Enabled= (yes), Light.Ambient=, Light.Red=,
+// Light.Green=, Light.Blue= (-1: the scenario's) for the three weapons
+// that light the map: the nuke (Type=0, the nuclear flash; its scenario
+// values are gamemd's constants 200, 175/150/125), the lightning storm
+// (2, [Lighting] Ion*) and the Psychic Dominator (7, Dominator*). The
+// weapon launched last of each kind (Light_Launched, from Launched) lights
+// its effect while it runs. Super_Lighting(kind): null without a Light.*
+// key (gamemd's); with Light.Enabled=no the lighting the readers take
+// without the effect (the map's own; the nuclear flash's while it fades
+// in, for the other two); else the scenario's with the tint keys put in
+// (Ground and Level kept). Super_Lit: false with Light.Enabled=no.
+// Super_Ambient: Light.Ambient=, the map's own when not lit. The storm's
+// and the Dominator's readers take these through Alpha 5's and Alpha 2's
+// clone lighting (Storm_Lighting, Dominator_Lighting and the rest, when no
+// clone runs); the nuclear flash's in NukeFlash::FadeIn,
+// ScenarioClass's lighting, LightConvertClass's tint, the cells' and the
+// infantry's and vehicles' levels.
+void Read_Super_Light_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+void Light_Launched(SuperClass const * super);
+LightingStruct const * Super_Lighting(int kind);
+bool Super_Lit(int kind);
+int Super_Ambient(int kind, int ambient);
+void Reset_Super_Light();
 void Reset_Super_Cost();
 
 // "Remappable Walls" (Type 2): the colour scheme a Wall=yes overlay is

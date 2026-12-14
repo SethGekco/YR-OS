@@ -183,6 +183,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 	Gamma2::Read_Super_Keys(type, ini); // Gamma 2's general keys
 	Gamma2::Read_Super_AI_Keys(type, ini);
 	Gamma2::Read_Super_Cost_Keys(type, ini);
+	Gamma2::Read_Super_Light_Keys(type, ini);
 	Sonar_Action(type);
 }
 

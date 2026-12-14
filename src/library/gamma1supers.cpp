@@ -300,7 +300,10 @@ void End_Fire(SuperClass const * super, CellStruct const & cell)
 	if (keys->Animation != nullptr) {
 		CoordStruct where{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
 		where.Z = MapClass::Instance.GetZPos(where) + keys->AnimationHeight;
-		new AnimClass(keys->Animation, where, 0, 1, 0x600, 0, false);
+		AnimClass * const anim = new AnimClass(keys->Animation, where, 0, 1, 0x600, 0, false);
+		if (anim != nullptr && !Gamma2::Anim_Visible(super)) { // Gamma 2 (0.2): SW.AnimationVisibility=
+			anim->Invisible = true;
+		}
 	}
 	if (!said && !keys->EvaActivated.empty() && HouseClass::MuteSWLaunches == 0) {
 		VoxClass::Play(keys->EvaActivated.c_str(), -1, -1);

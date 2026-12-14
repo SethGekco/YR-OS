@@ -3364,6 +3364,12 @@ void CellClass::UpdateCellLighting()
 		}
 	} else if (NukeFlash::IsFadingIn()) { // 0x53A110
 		lighting = &scenario->NukeLighting; // +0x3564
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 Light.* (Ares 0.2): the nuke's own lighting.
+			if (LightingStruct const * const own = Library::Gamma2::Super_Lighting(0)) {
+				lighting = own;
+			}
+		}
 	} else {
 		lighting = &scenario->NormalLighting; // +0x3534
 	}

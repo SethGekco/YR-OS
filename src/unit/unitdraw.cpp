@@ -117,6 +117,13 @@ void UnitClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 			}
 		} else if (NukeFlash::IsFadingIn()) { // 0x53A110
 			level = scenario->NukeLighting.Level; // +0x3574
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 Light.* (Ares 0.2): the nuke's own lighting
+				// (the map's with Light.Enabled=no).
+				if (LightingStruct const * const own = Library::Gamma2::Super_Lighting(0)) {
+					level = own->Level;
+				}
+			}
 		} else {
 			level = scenario->NormalLighting.Level; // +0x3544
 		}

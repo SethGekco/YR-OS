@@ -3,11 +3,14 @@
 // SW.Unstoppable=, Money.Amount= (its abort and tip), Money.DrainAmount=,
 // Money.DrainDelay=, EVA.Impatient=, EVA.InsufficientFunds=,
 // Message.InsufficientFunds=, Message.FirerColor=, Message.Color=,
-// Text.Hold=, Text.Ready=, Text.Charging=, Text.Active=, Text.Preparing=
-// (docs/LIBRARIES.md, "Gamma 2"; see gamma2.h).
+// Text.Hold=, Text.Ready=, Text.Charging=, Text.Active=, Text.Preparing=,
+// and the messages, SW.AnimationVisibility= and SW.Sound= (docs/
+// LIBRARIES.md, "Gamma 2"; see gamma2.h).
 #include "library/gamma2.h"
 
+#include "audio/vocclass.h"
 #include "audio/voxclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "convert/colorscheme.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
@@ -18,6 +21,7 @@
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "sidebar/sidebarclass.h"
+#include "super/lightningstorm.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
 #include "text/stricmp.h"
@@ -25,6 +29,7 @@
 
 #include <cctype>
 #include <cstdarg>
+#include <cstring>
 #include <string>
 #include <unordered_map>
 
@@ -45,6 +50,9 @@ struct CostKeys
 	bool FirerColor = false;                         // Message.FirerColor=
 	std::string MessageColor;                        // Message.Color= (a colour scheme)
 	std::string Text[5];                             // Text.Hold=, .Ready=, .Charging=, .Active=, .Preparing=
+	std::string Message[5];                          // Message.Detected=, .Ready=, .Launch=, .Activate=, .Abort=
+	int Visibility = Affects_Owner | Affects_Allies | Affects_Enemies; // SW.AnimationVisibility=
+	int Sound = -1;                                  // SW.Sound= (a sound index)
 };
 std::unordered_map<std::string, CostKeys> Keys; // by the weapon's ID, upper case
 
@@ -52,6 +60,11 @@ std::unordered_map<std::string, CostKeys> Keys; // by the weapon's ID, upper cas
 std::unordered_map<long long, int> Drained;
 
 enum { Hold, Ready, Charging, Active, Preparing };
+enum { Detected, Readied, Launch, Activate, Abort };
+
+// The storm launched last, for its Message.Activate= when it strikes.
+SuperWeaponTypeClass const * Booked = nullptr;
+HouseClass const * BookedBy = nullptr;
 
 std::string Upper(char const * text)
 {
@@ -119,6 +132,38 @@ void Read_Super_Cost_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
 	static char const * const Texts[5] = {"Text.Hold", "Text.Ready", "Text.Charging", "Text.Active", "Text.Preparing"};
 	for (int i = 0; i < 5; ++i) {
 		Read_Line(ini, section, Texts[i], keys.Text[i]);
+	}
+	static char const * const Messages[5] = {"Message.Detected", "Message.Ready", "Message.Launch", "Message.Activate",
+		"Message.Abort"};
+	for (int i = 0; i < 5; ++i) {
+		Read_Line(ini, section, Messages[i], keys.Message[i]);
+	}
+	char value[0x40];
+	if (ini->ReadString(section, "SW.AnimationVisibility", "", value, sizeof value) > 0) {
+		static char const * const Houses[6] = {"none", "owner", "allies", "team", "enemies", "all"};
+		static int const Bits[6] = {0, Affects_Owner, Affects_Allies, Affects_Owner | Affects_Allies, Affects_Enemies,
+			Affects_Owner | Affects_Allies | Affects_Enemies};
+		int mask = -1;
+		for (char * piece = std::strtok(value, ","); piece != nullptr; piece = std::strtok(nullptr, ",")) {
+			while (*piece == ' ' || *piece == '\t') {
+				++piece;
+			}
+			char * end = piece + std::strlen(piece);
+			while (end > piece && (end[-1] == ' ' || end[-1] == '\t')) {
+				*--end = '\0';
+			}
+			for (int i = 0; i < 6; ++i) {
+				if (Game_stricmp(piece, Houses[i]) == 0) {
+					mask = (mask == -1 ? 0 : mask) | Bits[i];
+				}
+			}
+		}
+		if (mask != -1) {
+			keys.Visibility = mask;
+		}
+	}
+	if (ini->ReadString(section, "SW.Sound", "", value, sizeof value) > 0) {
+		keys.Sound = VocClass::FindIndex(value);
 	}
 }
 
@@ -247,10 +292,87 @@ WideChar const * Readiness_Text(SuperClass const * super)
 	return label.empty() ? nullptr : StringTable::LoadString(label.c_str(), nullptr, nullptr, 0);
 }
 
+void Detected_Messages(BuildingTypeClass const * type, HouseClass const * owner)
+{
+	if (type == nullptr) {
+		return;
+	}
+	for (int index : {type->SuperWeapon, type->SuperWeapon2}) {
+		if (index < 0 || index >= SuperWeaponTypeClass::ArrayCount) {
+			continue;
+		}
+		SuperWeaponTypeClass const * const super = SuperWeaponTypeClass::ArrayItems[index];
+		CostKeys const * const keys = Keys_Of(super);
+		if (keys != nullptr) {
+			Print_Message(super, owner, keys->Message[Detected].c_str());
+		}
+	}
+}
+
+void Ready_Message(SuperClass const * super)
+{
+	CostKeys const * const keys = super != nullptr ? Keys_Of(super->Type) : nullptr;
+	if (keys != nullptr) {
+		Print_Message(super->Type, super->Owner, keys->Message[Readied].c_str());
+	}
+}
+
+bool Abort_Message(SuperClass const * super)
+{
+	CostKeys const * const keys = super != nullptr ? Keys_Of(super->Type) : nullptr;
+	if (keys == nullptr || keys->Message[Abort].empty()) {
+		return false;
+	}
+	Print_Message(super->Type, super->Owner, keys->Message[Abort].c_str());
+	return true;
+}
+
+void Launched(SuperClass const * super, CellStruct const & cell)
+{
+	Light_Launched(super);
+	CostKeys const * const keys = super != nullptr ? Keys_Of(super->Type) : nullptr;
+	if (keys == nullptr) {
+		return;
+	}
+	Print_Message(super->Type, super->Owner, keys->Message[Launch].c_str());
+	if (keys->Sound != -1) {
+		CoordStruct const where{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+		VocClass::PlayAt(keys->Sound, where, nullptr);
+	}
+	// A storm: activated when it strikes (now, without a deferment).
+	if (super->Type->Type == 2) {
+		Booked = super->Type;
+		BookedBy = super->Owner;
+		if (LightningStorm::Deferment <= 0 && LightningStorm::Active) {
+			Storm_Activated();
+		}
+	}
+}
+
+void Storm_Activated()
+{
+	SuperWeaponTypeClass const * const type = Booked;
+	HouseClass const * const by = BookedBy;
+	Booked = nullptr;
+	BookedBy = nullptr;
+	CostKeys const * const keys = Keys_Of(type);
+	if (keys != nullptr) {
+		Print_Message(type, by, keys->Message[Activate].c_str());
+	}
+}
+
+bool Anim_Visible(SuperClass const * super)
+{
+	CostKeys const * const keys = super != nullptr ? Keys_Of(super->Type) : nullptr;
+	return keys == nullptr || House_Allowed(keys->Visibility, super->Owner, HouseClass::CurrentPlayer);
+}
+
 void Reset_Super_Cost()
 {
 	Keys.clear();
 	Drained.clear();
+	Booked = nullptr;
+	BookedBy = nullptr;
 }
 
 } // namespace Gamma2

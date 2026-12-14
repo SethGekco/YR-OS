@@ -4,6 +4,7 @@
 #include "audio/vocclass.h"
 #include "ini/iniclass.h"
 #include "library/alpha7.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -345,13 +346,18 @@ char const * Storm_Text(char const * label)
 
 bool Storm_Lit()
 {
-	return !Running.Active || !In_Series() || Running.Light;
+	if (!Running.Active || !In_Series()) {
+		// Gamma 2 (Ares 0.2): a storm weapon's Light.Enabled=.
+		return Gamma2::Super_Lit(2);
+	}
+	return Running.Light;
 }
 
 LightingStruct const * Storm_Lighting()
 {
 	if (!Running.Active || !In_Series()) {
-		return nullptr;
+		// Gamma 2 (Ares 0.2): a storm weapon's Light.*.
+		return Gamma2::Super_Lighting(2);
 	}
 	if (!Running.Light) {
 		// The lighting the readers take after the storm's: the nuclear
@@ -364,7 +370,11 @@ LightingStruct const * Storm_Lighting()
 
 int Storm_Ambient(int ambient)
 {
-	return Running.Active && Running.Light && In_Series() ? Running.Ambient : ambient;
+	if (!Running.Active || !In_Series()) {
+		// Gamma 2 (Ares 0.2): a storm weapon's Light.Ambient=.
+		return Gamma2::Super_Ambient(2, ambient);
+	}
+	return Running.Light ? Running.Ambient : ambient;
 }
 
 bool Is_Clone(SuperWeaponTypeClass const * type)

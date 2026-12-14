@@ -2,6 +2,7 @@
 
 #include "library/alpha2.h"
 #include "library/alpha5.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "trigger/tagclass.h"
 
@@ -155,6 +156,13 @@ void ScenarioClass::UpdateLighting()
 		RecalcLighting(red, green, blue, true); // 0x53AD00
 	};
 	if (NukeFlash::Status == 1 || ChronoScreenEffect::Status != 0) { // 0xA9FABC, 0xA9FAB0
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 Light.* (Ares 0.2): the nuke's own lighting.
+			if (LightingStruct const * const own = Library::Gamma2::Super_Lighting(0)) {
+				towards(Library::Gamma2::Super_Ambient(0, scenario->NukeAmbient), *own);
+				return;
+			}
+		}
 		towards(scenario->NukeAmbient, scenario->NukeLighting); // +0x3560, +0x3564
 	} else if (LightningStorm::Active) { // 0xA9FAB4
 		if constexpr (Library::Points) {

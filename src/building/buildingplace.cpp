@@ -16,6 +16,7 @@
 #include "library/alpha4.h"
 #include "library/alpha7.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -306,6 +307,10 @@ void BuildingClass::Place(bool captured)
 				VoxClass::Play(speech, -1, -1);
 			}
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Message.Detected= (Ares 0.2): to every player.
+		Library::Gamma2::Detected_Messages(Type, Owner);
 	}
 
 	// A naval factory without a rally point sends one out onto the water:

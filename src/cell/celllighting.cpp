@@ -10,6 +10,7 @@
 #include "game/globals.h"
 #include "library/alpha2.h"
 #include "library/alpha5.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "lighting/lightsourceclass.h"
@@ -60,7 +61,15 @@ void CellClass::ProcessColourComponents(int * scale, int * lights, int * ambient
 		ionAt = &scenario->IonLighting; // +0x354C
 	}
 	LightingStruct const & ionLight = *ionAt;
-	LightingStruct const & nukeLight = scenario->NukeLighting;         // +0x3564
+	LightingStruct const * nukeAt = nullptr;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Light.* (Ares 0.2): the nuke's own lighting.
+		nukeAt = Library::Gamma2::Super_Lighting(0);
+	}
+	if (nukeAt == nullptr) {
+		nukeAt = &scenario->NukeLighting; // +0x3564
+	}
+	LightingStruct const & nukeLight = *nukeAt;
 	LightingStruct const * dominatorAt = nullptr;
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha2 NewDominator (1.05): a clone's own lighting.

@@ -553,6 +553,10 @@ void LightningStorm::Update()
 	}
 	--Deferment;
 	if (Deferment == 0) {
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 Message.Activate= (Ares 0.2): the storm strikes.
+			Library::Gamma2::Storm_Activated();
+		}
 		Start(Duration, 0, Coords, Owner); // 0x539EB0
 		return;
 	}
@@ -591,12 +595,20 @@ void NukeFlash::FadeIn()
 	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230
 	RestartAmbientTimer(scenario); // +0x1248
 	scenario->AmbientTarget = scenario->NukeAmbient; // +0x3530 = +0x3560
+	LightingTint const * tintAt = &scenario->NukeLighting.Tint; // +0x3564
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Light.* (Ares 0.2): the nuke's own lighting.
+		scenario->AmbientTarget = Library::Gamma2::Super_Ambient(0, scenario->NukeAmbient);
+		if (LightingStruct const * const own = Library::Gamma2::Super_Lighting(0)) {
+			tintAt = &own->Tint;
+		}
+	}
 	// Each tint component times ten, as value * 1000 / 100 in 32-bit
 	// arithmetic (the product wraps, the division is signed).
 	auto const tenfold = [](int value) {
 		return static_cast<int>(static_cast<unsigned>(value) * 1000u) / 100;
 	};
-	LightingTint const & tint = scenario->NukeLighting.Tint; // +0x3564
+	LightingTint const & tint = *tintAt;
 	ScenarioClass::RecalcLighting(tenfold(tint.Red), tenfold(tint.Green), tenfold(tint.Blue), true); // 0x53AD00
 	MapClass::Instance.RedrawSidebar(1); // 0x4F42F0
 }

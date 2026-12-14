@@ -629,6 +629,8 @@ void SuperClass::SetCharged(bool announce)
 				line = "EVA_LightningStormReady";
 			}
 			line = Library::Alpha2::Eva_Ready(Type, line);
+			// LIBRARY Gamma2 Message.Ready= (Ares 0.2).
+			Library::Gamma2::Ready_Message(this);
 		}
 		if (line != nullptr) {
 			VoxClass::Play(line, -1, -1); // 0x752700
@@ -886,6 +888,8 @@ bool SuperClass::HasChargeProgressed(bool isPlayer)
 				line = "EVA_LightningStormReady";
 			}
 			line = Library::Alpha2::Eva_Ready(Type, line);
+			// LIBRARY Gamma2 Message.Ready= (Ares 0.2).
+			Library::Gamma2::Ready_Message(this);
 		}
 		if (line != nullptr) {
 			VoxClass::Play(line, -1, -1); // 0x752700
@@ -1987,7 +1991,15 @@ bool SuperClass::ClickFire(bool isPlayer, CellStruct const & cell)
 	}
 	if (Type->Type == 2 && LightningStorm::HasDeferment()) { // type +0xB4; 0x53A0E0
 		if (isPlayer) {
-			LightningStorm::PrintMessage(); // 0x53AE00
+			bool printed = false;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 Message.Abort= (Ares 0.2).
+				printed = Library::Gamma2::Abort_Message(this);
+			}
+			if (printed) {
+			} else {
+				LightningStorm::PrintMessage(); // 0x53AE00
+			}
 		}
 		return false;
 	}
@@ -2011,7 +2023,15 @@ bool SuperClass::ClickFire(bool isPlayer, CellStruct const & cell)
 	}
 	if (Type->Type == 7 && PsyDom::Active()) { // 0x53B400
 		if (isPlayer) {
-			PsyDom::PrintMessage(); // 0x53B410
+			bool printed = false;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 Message.Abort= (Ares 0.2).
+				printed = Library::Gamma2::Abort_Message(this);
+			}
+			if (printed) {
+			} else {
+				PsyDom::PrintMessage(); // 0x53B410
+			}
 		}
 		return false;
 	}
@@ -2030,6 +2050,8 @@ bool SuperClass::ClickFire(bool isPlayer, CellStruct const & cell)
 		Library::Gamma1::End_Fire(this, cell);
 		// LIBRARY Gamma2 SW.CreateRadarEvent= (Ares 0.2).
 		Library::Gamma2::Fired(this, cell);
+		// Message.Launch=, SW.Sound=.
+		Library::Gamma2::Launched(this, cell);
 	}
 	if (!Type->PostClick) {
 		IsReady = false;
