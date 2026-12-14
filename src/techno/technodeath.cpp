@@ -504,7 +504,11 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 	if (attacker != nullptr && !Owner->IsAlliedWith(static_cast<ObjectClass const *>(attacker))) { // 0x4F9A90
 		HasBeenAttacked = true; // +0x3D1
 	}
-	Reveal(); // slot 63
+	// LIBRARY Gamma10 (Ares 0.E): a heal or a hit that dealt nothing
+	// leaves it cloaked.
+	if (Library::Points ? !Library::Gamma10::Stays_Cloaked(healing, *damage) : true) {
+		Reveal(); // slot 63
+	}
 	if (GetHealthPercentage() > RulesClass::Instance->ConditionYellow) { // 0x5F5C60; +0x1700
 		// Healthy again: the smoke goes (the pointer is left as it is).
 		if (DamageParticleSystem != nullptr) { // +0x310

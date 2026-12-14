@@ -9,6 +9,8 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/gamma10.h"
+#include "library/library.h"
 #include "platform/datetime.h"
 #include "platform/findfile.h"
 #include "platform/ime.h"
@@ -165,7 +167,9 @@ bool LoadOptionsClass::GetFileEntry(FileEntryClass & entry, void const * findDat
 		return false;
 	}
 	WideCopy(entry.Name, info.GetScenarioDescription()); // +0x000
-	entry.IsWrongVersion = static_cast<unsigned>(info.GetInternalVersion()) != Game::Savegame_Magic; // +0x1B5; 0x83D560
+	// LIBRARY Gamma10 (Ares 1.0): another mod's or version's save hidden.
+	entry.IsWrongVersion = static_cast<unsigned>(info.GetInternalVersion())
+		!= (Library::Points ? Library::Gamma10::Save_Magic(Game::Savegame_Magic) : Game::Savegame_Magic); // +0x1B5; 0x83D560
 	entry.IsValid = read;                                  // +0x1B4
 	entry.TechLevel = info.GetScenarioNumber();            // +0x120
 	entry.CampaignIndex = info.GetCampaign();              // +0x1A8

@@ -9,6 +9,7 @@
 #include "library/alpha2.h"
 #include "library/alpha4.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
 #include "library/gamma4.h"
@@ -2754,7 +2755,11 @@ bool MapClass::RemoveCrate(CellStruct const & cell)
 				return Crates[i].Take(); // 0x4A1750
 			}
 		}
-		return false;
+		// LIBRARY Gamma10 (Ares 1.0): a crate kept from a loaded game goes
+		// as a campaign's.
+		if (!(Library::Points ? Library::Gamma10::Keeps_Crates() : false)) {
+			return false;
+		}
 	}
 	// GetCellAt inlined, on this map's array (+0x13C).
 	CellClass * where = nullptr;

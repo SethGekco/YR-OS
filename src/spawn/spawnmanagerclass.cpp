@@ -44,6 +44,7 @@ bool SpawnManagerClass::UpdateTarget()
 	return false;
 }
 
+#include "library/gamma10.h"
 #include "library/gamma3.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -506,7 +507,9 @@ void SpawnManagerClass::Update()
 			if (Owner->Owner->IonSensitivesShouldBeOffline()) { // +0x21C; 0x53A130
 				break;
 			}
-			if (node->IsSpawnMissile == 1) {
+			// LIBRARY Gamma10 (Ares 1.0): a building's missiles, no locomotor
+			// asked.
+			if (node->IsSpawnMissile == 1 && (Library::Points ? !Library::Gamma10::Building_Launcher(Owner) : true)) {
 				// The carrier's locomotor is read as a foot's (+0x674). The
 				// original raises a COM error (0x7DC720 with E_POINTER)
 				// for none; here no locomotor is not moving.

@@ -22,6 +22,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "kamikaze/kamikaze.h"
 #include "layer/logicclass.h"
+#include "library/gamma10.h"
 #include "library/gamma3.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
@@ -330,7 +331,9 @@ bool ScenarioClass::SaveGame(char const * name, WideChar const * description, bo
 	}
 
 	SavegameInformation info; // 0x680FF0
-	info.SetInternalVersion(static_cast<int>(Game::Savegame_Magic)); // 0x681080; 0x83D560
+	// LIBRARY Gamma10 (Ares 1.0): the mod's name and version in the stamp.
+	info.SetInternalVersion(static_cast<int>(Library::Points ? Library::Gamma10::Save_Magic(Game::Savegame_Magic)
+															 : Game::Savegame_Magic)); // 0x681080; 0x83D560
 	info.SetScenarioDescription(description);                  // 0x6810A0
 	info.SetVersion(1);                                        // 0x681060
 	info.SetPlayerHouse(HouseClass::CurrentPlayer->Type->UIName); // 0x6810D0; +0x34, +0x60

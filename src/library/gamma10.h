@@ -11,11 +11,14 @@
 class BuildingClass;
 class CCINIClass;
 class FootClass;
+class HouseClass;
 class INIClass;
 class ObjectClass;
 class TechnoClass;
 class TechnoTypeClass;
+class VoxelAnimTypeClass;
 class WarheadTypeClass;
+class WeaponTypeClass;
 
 namespace Library {
 namespace Gamma10 {
@@ -146,6 +149,58 @@ bool Chrono_Crushes(FootClass const * arriving, ObjectClass const * occupant);
 void Promote_Passengers(TechnoClass * transport);
 bool Sabotage(BuildingClass * building);
 void Reset_Technos();
+
+// Fixes (gamma10fixes.cpp), each true or acting in the series only:
+// - Construction Yard capture (0.E, bugfixes/type1/conyardcapture):
+//   Conyard_Captured, in BuildingClass's capture before the factory
+//   queues are updated: the old owner's five building factories give up a
+//   production no other building of its own could make, as
+//   BuildingClass::Disappear does. Modelled: the crash as the production
+//   left on the old owner's combat (and building) tab.
+// - Voxel animation damage (0.E, bugfixes/type1/voxelanimdamage):
+//   Voxel_Damage, in VoxelAnimClass's bounce: a copy of the type's Damage
+//   is dealt (the type's own field no longer changed), nothing without a
+//   Warhead; true when it acted (gamemd's call skipped).
+// - Assaulter mix-up (0.E, bugfixes/type2/assaultermixup): in
+//   BuildingClass::KillOccupants, In_Series: the occupant is registered as
+//   destroyed by the assaulter (gamemd registers the assaulter as destroyed
+//   by each occupant).
+// - Cloak damage (0.E, bugfixes/type2/cloakdamage): Stays_Cloaked, before
+//   TechnoClass::ReceiveDamage's Reveal: a heal or a hit that dealt
+//   nothing leaves the target cloaked.
+// - Save games (1.0, ui-features/savegames): Save_Magic, the stamp
+//   ScenarioClass's save writes and LoadOptionsClass compares (gamemd
+//   hides a save of another stamp): gamemd's mixed with [VersionInfo]
+//   Name= and Version= (Gamma 6) and the series, so a save of another mod,
+//   mod version or Ares series is hidden. Modelled: the series in the
+//   stamp ("a compatible Ares"); the loader's own mismatch exit is not.
+// - Crates after loading (1.0, bugfixes/type1/savegamecrates):
+//   Keeps_Crates: CellClass's load keeps the crate overlays (0xB3, 0xF2)
+//   gamemd drops, and MapClass::RemoveCrate takes off a skirmish crate the
+//   crate table does not list as it does a campaign's. Modelled: that as
+//   the bug ("would not disappear when collected").
+// - MissileSpawn on buildings (1.0, bugfixes/type2/missilespawnbuildings):
+//   Building_Launcher, in SpawnManagerClass's launch: a carrier that is
+//   not a foot has no locomotor to ask (gamemd reads a building's bytes as
+//   a foot's locomotor).
+// - Radial indicator while minimized (1.0p1,
+//   bugfixes/type1/radialindicatorcrash): in Game::DrawRadialIndicator,
+//   In_Series: nothing drawn without the tactical view or the Temp
+//   surface. Modelled: the crash as their absence (our own FIX
+//   RadialNoView's test); the page names no cause.
+// - Nuke.Payload= (0.E, new/superweapons/types/multimissile, migration):
+//   Listed_Weapon, in Alpha 2's reader of the nuke clones in the series:
+//   only a weapon type that already exists when the superweapon is read
+//   (declared in [WeaponTypes], or met earlier) is taken; another name
+//   leaves the payload as it was (gamemd's FindOrAllocate made one, the
+//   "Weedguy hack"). Modelled: the default kept for an unknown name.
+void Conyard_Captured(BuildingClass const * building, HouseClass * old);
+bool Voxel_Damage(ObjectClass * object, VoxelAnimTypeClass const * type, int distance);
+bool Stays_Cloaked(bool healing, int damage);
+unsigned Save_Magic(unsigned stock);
+bool Keeps_Crates();
+bool Building_Launcher(TechnoClass const * owner);
+WeaponTypeClass * Listed_Weapon(char const * name);
 
 } // namespace Gamma10
 } // namespace Library

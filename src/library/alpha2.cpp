@@ -19,6 +19,7 @@
 #include "library/alpha7.h"
 #include "library/beta3.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/gamma1cursor.h"
 #include "library/gamma2.h"
 #include "library/gamma2cursor.h"
@@ -895,8 +896,15 @@ void Read_Ares_Nuke(SuperWeaponTypeClass const * type, INIClass * ini)
 		clone.Warhead.Set = !none;
 	}
 	if (given("Nuke.Payload")) {
-		clone.Payload.Value = WeaponTypeClass::FindOrAllocate(value);
-		clone.Payload.Set = true;
+		// Gamma 10 (Ares 0.E): only a weapon already declared; another name
+		// leaves the payload as it was.
+		if (!Gamma10::In_Series()) {
+			clone.Payload.Value = WeaponTypeClass::FindOrAllocate(value);
+			clone.Payload.Set = true;
+		} else if (WeaponTypeClass * const listed = Gamma10::Listed_Weapon(value)) {
+			clone.Payload.Value = listed;
+			clone.Payload.Set = true;
+		}
 	}
 	anim("Nuke.TakeOff", clone.TakeOff);
 	anim("Nuke.PsiWarning", clone.PsiWarning);

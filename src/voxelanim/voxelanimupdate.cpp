@@ -8,6 +8,8 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/surface.h"
+#include "library/gamma10.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -131,6 +133,14 @@ void VoxelAnimClass::Update()
 					Bounce.GetCoords(&now);
 					int const distance = Abs32(now.Y - there.Y) + Abs32(now.X - there.X);
 					if (distance <= Type->DamageRadius) { // +0x2F4
+						if constexpr (Library::Points) {
+							// LIBRARY Gamma10 (Ares 0.E): a copy of the type's
+							// damage, none without a warhead.
+							if (Library::Gamma10::Voxel_Damage(object, Type, TacticalClass::AdjustForZ(distance))) {
+								object = object->NextObject;
+								continue;
+							}
+						}
 						// The damage is passed as the type's own field (it
 						// may be changed by the call, as in the original).
 						object->ReceiveDamage(&Type->Damage, TacticalClass::AdjustForZ(distance), Type->Warhead, nullptr,

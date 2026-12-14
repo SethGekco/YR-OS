@@ -4,6 +4,8 @@
 #include "drawing/drawing.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "library/gamma10.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -48,6 +50,13 @@ void Game::DrawRadialIndicator(bool drawLine, bool adjustColor, CoordStruct coor
 	if constexpr (Fixes::Enabled) {
 		// FIX RadialNoView: the executable reads through a null TacticalClass or Temp surface (a fault); this draws nothing without them.
 		if (tactical == nullptr || DSurface::Temp == nullptr) {
+			return;
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma10 (Ares 1.0p1): nothing drawn without them (a
+		// minimized game).
+		if (Library::Gamma10::In_Series() && (tactical == nullptr || DSurface::Temp == nullptr)) {
 			return;
 		}
 	}

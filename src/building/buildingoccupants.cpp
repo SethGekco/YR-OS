@@ -9,6 +9,8 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
+#include "library/gamma10.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "runtime/fixes.h"
@@ -52,7 +54,13 @@ void BuildingClass::KillOccupants(TechnoClass * killer)
 			if (made) {
 				anim->ZAdjust = -200; // +0x100
 			}
-			killer->RegisterDestruction(Occupants.Items[i]); // slot 56
+			// LIBRARY Gamma10 (Ares 0.E): the occupant is the one destroyed,
+			// by the assaulter.
+			if (Library::Points ? Library::Gamma10::In_Series() : false) {
+				Occupants.Items[i]->RegisterDestruction(killer);
+			} else {
+				killer->RegisterDestruction(Occupants.Items[i]); // slot 56
+			}
 			Occupants.Items[i]->UnInit();
 		}
 	}

@@ -12,6 +12,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
@@ -403,6 +404,11 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 	}
 	if (Type->Helipad) {
 		Owner->AirportDocks += Type->NumberOfDocks;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma10 (Ares 0.E): a construction yard taken while its
+		// owner builds gives that production up.
+		Library::Gamma10::Conyard_Captured(this, old);
 	}
 	if (Type->Factory != AbstractType::None) { // +0xEB8
 		old->Update_FactoriesQueues(Type->Factory, Type->Naval, 0); // +0xCCE

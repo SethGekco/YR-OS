@@ -1,6 +1,8 @@
 // CellClass's loading and its save image (wave 18a).
 #include "cell/cellclass.h"
 
+#include "library/gamma10.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "runtime/fixes.h"
@@ -80,7 +82,9 @@ long OPENYR_SYSTEM_CALL CellClass::Load(IStream * stream)
 	Swizzle(&AltObject);       // +0xE8
 	Swizzle(&RadSite);         // +0xF8
 	Swizzle(&Rubble);          // +0x40
-	if (OverlayTypeIndex == 0xB3 || OverlayTypeIndex == 0xF2) { // +0x44
+	// LIBRARY Gamma10 (Ares 1.0): the crates kept.
+	if ((OverlayTypeIndex == 0xB3 || OverlayTypeIndex == 0xF2) // +0x44
+		&& (Library::Points ? !Library::Gamma10::Keeps_Crates() : true)) {
 		OverlayTypeIndex = -1;
 		OverlayData = 0; // +0x11E
 	}
