@@ -6,6 +6,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/gamma2cursor.h"
+#include "library/gamma2dropdown.h"
 #include "library/gamma2menu.h"
 #include "library/gamma2uicolors.h"
 #include "library/library.h"
@@ -202,6 +203,7 @@ void Reset()
 	Reset_Super_Kinds();
 	Reset_Menu();
 	Reset_Ui_Colors();
+	Reset_Drop_Down();
 }
 
 } // namespace Gamma2

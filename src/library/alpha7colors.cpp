@@ -3,6 +3,8 @@
 #include "convert/colorscheme.h"
 #include "ini/cciniclass.h"
 #include "library/beta2.h"
+#include "library/gamma2.h"
+#include "library/gamma2dropdown.h"
 #include "library/library.h"
 #include "platform/window.h"
 #include "text/stringtable.h"
@@ -21,7 +23,10 @@ namespace {
 
 // The players' colours after the eight: [MenuColors] 10 to 16, the
 // colours 9 to 15 (8, the ninth entry, is the observer's, gamemd's own).
-int const MaxExtra = 7;
+// Gamma 2's [Colors] slots 9 to 16 take one more (Ares 0.2: 16 colours);
+// [MenuColors] reads 10 to 16 (AlphaExtra).
+int const MaxExtra = 8;
+int const AlphaExtra = 7;
 GDlgSupp::Choice Extra[MaxExtra];
 int ExtraValues[MaxExtra];
 int ExtraCount = 0;
@@ -37,7 +42,14 @@ unsigned char const ColorsEntry[16] = {1, 5, 10, 14, 6, 12, 8, 7, 0, 2, 3, 4, 9,
 
 // The help's labels for the colours 9 to 15.
 char const * const ExtraLabels[MaxExtra] = {"STT:PlayerColor9", "STT:PlayerColorA", "STT:PlayerColorB",
-	"STT:PlayerColorC", "STT:PlayerColorD", "STT:PlayerColorE", "STT:PlayerColorF"};
+	"STT:PlayerColorC", "STT:PlayerColorD", "STT:PlayerColorE", "STT:PlayerColorF", "STT:PlayerColorG"};
+
+// An extra colour's label: Gamma 2's slot tooltip, else the help's.
+char const * Label_Of(int color)
+{
+	char const * const slot = Gamma2::Slot_Label(color);
+	return slot != nullptr ? slot : ExtraLabels[color - 9];
+}
 
 char const SourceFile[] = "alpha7colors.cpp";
 
@@ -111,7 +123,7 @@ void Read_Menu_Colors(CCINIClass * ini)
 	}
 	// 10 to 16 ("Since RPCE, you can add to dropdown list up to 16
 	// color"): as many as are given in a row.
-	for (int index = 0; index < MaxExtra; ++index) {
+	for (int index = 0; index < AlphaExtra; ++index) {
 		char key[4];
 		std::snprintf(key, sizeof(key), "%d", 10 + index);
 		if (ini->ReadString("MenuColors", key, "", value, sizeof(value)) == 0) {
@@ -148,7 +160,7 @@ void Put_Menu_Color(int entry, int value)
 
 bool Extended()
 {
-	return Renamed() && ExtraCount > 0;
+	return (Renamed() || Gamma2::In_Series()) && ExtraCount > 0;
 }
 
 int Extra_Colors()
@@ -158,12 +170,18 @@ int Extra_Colors()
 
 void Init_Color_Choices()
 {
+	// Gamma 2 (Ares 0.2): uimd.ini's [Colors] slots over the tables.
+	if (Gamma2::Apply_Slot_Colors()) {
+		for (int index = 0; index < 9; ++index) {
+			GDlgSupp::ColorChoices[index].Value = GDlgSupp::ColorValues[index];
+		}
+	}
 	for (int index = 0; index < MaxExtra; ++index) {
 		Extra[index].Name = nullptr;
 		Extra[index].Value = 0;
 		Extra[index].Owner = -1;
 		if (index < ExtraCount) {
-			Extra[index].Name = StringTable::LoadString(ExtraLabels[index], nullptr, SourceFile, 0);
+			Extra[index].Name = StringTable::LoadString(Label_Of(9 + index), nullptr, SourceFile, 0);
 			Extra[index].Value = ExtraValues[index];
 		}
 	}
@@ -174,7 +192,7 @@ WideChar const * Color_Name(int color, WideChar const * name)
 	if (!Extended() || color < 9 || color >= 9 + ExtraCount) {
 		return name;
 	}
-	return StringTable::LoadString(ExtraLabels[color - 9], nullptr, SourceFile, 0);
+	return StringTable::LoadString(Label_Of(color), nullptr, SourceFile, 0);
 }
 
 bool Color_Taken(int color, bool * taken)
@@ -271,6 +289,9 @@ bool Extra_Color_Value(int color, int * value)
 
 bool Color_Scheme(int color, int * scheme)
 {
+	if (Gamma2::Slot_Scheme(color, scheme)) {
+		return true;
+	}
 	if (!Renamed()) {
 		return false;
 	}

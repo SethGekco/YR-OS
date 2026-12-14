@@ -280,6 +280,7 @@ int GDlgSupp::RowOfControlD(int id)
 #include "library/alpha7.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma2dropdown.h"
 #include "library/library.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
@@ -503,6 +504,11 @@ WideChar const * GDlgSupp::ColorName(int color)
 	if constexpr (Library::Points) {
 		if (color >= 9) {
 			return Library::Alpha7::Color_Name(color, nullptr);
+		}
+		// LIBRARY Gamma2 [Colors] SlotX.Tooltip=, Observer.Tooltip= (Ares
+		// 0.2).
+		if (char const * const label = Library::Gamma2::Slot_Label(color)) {
+			return Text(label, 0);
 		}
 	}
 	switch (color) {
