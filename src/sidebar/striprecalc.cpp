@@ -10,6 +10,8 @@
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "house/houseclass.h"
+#include "library/gamma3.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/fixes.h"
 #include "runtime/linkclass.h"
@@ -99,11 +101,19 @@ void StripClass::Deactivate()
 // gamemd 0x6A87F0 StripClass::AddUnique(AbstractType, int) (?)
 bool StripClass::AddUnique(AbstractType kind, int index)
 {
-	if (CameoCount > 75) { // +0x54
+	bool full = CameoCount > 75; // +0x54
+	if constexpr (Library::Points) {
+		full = full && !Library::Gamma3::Cameos_Unbounded(); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+	}
+	if (full) {
 		return false;
 	}
 	for (int i = 0; i < CameoCount; ++i) {
-		if (Cameos[i].ItemType == kind && Cameos[i].ItemIndex == index) { // +0x5C, +0x58
+		BuildType * at = &Cameos[i];
+		if constexpr (Library::Points) {
+			at = Library::Gamma3::Slot(*this, i, at); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+		}
+		if (at->ItemType == kind && at->ItemIndex == index) { // +0x5C, +0x58
 			return false;
 		}
 	}
@@ -143,12 +153,20 @@ bool StripClass::Recalc()
 	for (int i = 0; i < shown; ++i) {
 		int const listed = i + TopRowIndex * 2; // +0x44
 		if (listed >= 0 && listed < CameoCount) {
-			before[static_cast<std::size_t>(i)] = Cameos[listed]; // 0x34 bytes
+			BuildType const * at = &Cameos[listed];
+			if constexpr (Library::Points) {
+				at = Library::Gamma3::Slot(*this, listed, at); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+			}
+			before[static_cast<std::size_t>(i)] = *at; // 0x34 bytes
 		}
 	}
 
 	for (int i = 0; i < CameoCount; ++i) {
-		BuildType & cameo = Cameos[i]; // +0x58 + i * 0x34
+		BuildType * at = &Cameos[i]; // +0x58 + i * 0x34
+		if constexpr (Library::Points) {
+			at = Library::Gamma3::Slot(*this, i, at); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+		}
+		BuildType & cameo = *at;
 		TechnoTypeClass * const type = TechnoTypeClass::GetByTypeAndIndex(cameo.ItemType, cameo.ItemIndex); // 0x48DCD0
 		HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
 		bool keep;
@@ -216,13 +234,22 @@ bool StripClass::Recalc()
 			}
 		}
 		// The rest move up (memcpy 0x7CA090, which copies forward here).
-		if (CameoCount > 1 && i < CameoCount - 1) {
+		bool shifted = false;
+		if constexpr (Library::Points) {
+			shifted = Library::Gamma3::Shift_Cameos_Up(*this, i); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+		}
+		if (shifted) {
+		} else if (CameoCount > 1 && i < CameoCount - 1) {
 			for (int k = i; k < CameoCount - 1; ++k) {
 				Cameos[k] = Cameos[k + 1];
 			}
 		}
 		removed = true;
-		BuildType & last = Cameos[CameoCount - 1];
+		BuildType * end = &Cameos[CameoCount - 1];
+		if constexpr (Library::Points) {
+			end = Library::Gamma3::Slot(*this, CameoCount - 1, end); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+		}
+		BuildType & last = *end;
 		last.ItemIndex = 0;                    // +0x58
 		last.ItemType = AbstractType::None;    // +0x5C
 		last.IsAlt = false;                    // +0x60 (the word)
@@ -283,7 +310,11 @@ bool StripClass::Recalc()
 		if (first != -1 && CameoCount != 0) {
 			BuildType const & showed = before[static_cast<std::size_t>(first)];
 			for (int k = 0; k < CameoCount; ++k) {
-				if (Cameos[k].ItemIndex == showed.ItemIndex && Cameos[k].ItemType == showed.ItemType) {
+				BuildType const * at = &Cameos[k];
+				if constexpr (Library::Points) {
+					at = Library::Gamma3::Slot(*this, k, at); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+				}
+				if (at->ItemIndex == showed.ItemIndex && at->ItemType == showed.ItemType) {
 					// Quirk kept: `first` counts from the top row shown and
 					// `k` from the list's start, so a cameo that did not
 					// move still moves the row by TopRowIndex.

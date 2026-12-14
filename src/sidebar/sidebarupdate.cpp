@@ -15,6 +15,7 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "library/beta2.h"
+#include "library/gamma3.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
@@ -326,7 +327,11 @@ bool StripClass::AI(int const & key, Point2D const & mouse)
 	if (Index == 0 || Index == 1) { // +0x38
 		bool flash = false;
 		for (int i = 0; i < CameoCount && !flash; ++i) {
-			BuildType const & cameo = Cameos[i]; // +0x58, 0x34 each
+			BuildType const * at = &Cameos[i]; // +0x58, 0x34 each
+			if constexpr (Library::Points) {
+				at = Library::Gamma3::Slot(*this, i, at); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+			}
+			BuildType const & cameo = *at;
 			if (cameo.ItemType == AbstractType::Special) { // +0x04: 0x1F
 				SuperClass * const super = HouseClass::CurrentPlayer->Supers.Items[cameo.ItemIndex]; // +0x258
 				flash = super != nullptr && super->ShouldFlashTab(); // 0x6CE1A0
@@ -350,7 +355,11 @@ bool StripClass::AI(int const & key, Point2D const & mouse)
 	// What the factories finished.
 	if (unknown_3D != 0) { // +0x3D
 		for (int i = 0; i < CameoCount; ++i) {
-			BuildType & cameo = Cameos[i];
+			BuildType * at = &Cameos[i];
+			if constexpr (Library::Points) {
+				at = Library::Gamma3::Slot(*this, i, at); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+			}
+			BuildType & cameo = *at;
 			FactoryClass * const factory = cameo.CurrentFactory;
 			if (factory == nullptr || !factory->HasProgressChanged()) { // 0x4C9C60
 				continue;
@@ -382,7 +391,11 @@ bool StripClass::AI(int const & key, Point2D const & mouse)
 	}
 	// The cameos being built (unknown_10 1) follow their factories.
 	for (int i = 0; i < CameoCount; ++i) {
-		BuildType & cameo = Cameos[i];
+		BuildType * at = &Cameos[i];
+		if constexpr (Library::Points) {
+			at = Library::Gamma3::Slot(*this, i, at); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+		}
+		BuildType & cameo = *at;
 		if (cameo.unknown_10 != 1) {
 			continue;
 		}

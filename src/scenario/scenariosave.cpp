@@ -22,6 +22,8 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "kamikaze/kamikaze.h"
 #include "layer/logicclass.h"
+#include "library/gamma3.h"
+#include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
@@ -855,6 +857,9 @@ void ScenarioClass::Post_Load_Game()
 	TechnoClass::Reset_Hotkey_Timers();                               // 0x734210
 	TechnoClass::ClearSidebarTabObject(nullptr);                      // 0x734270
 	RadarEventClass::ClearLastEvents();                               // 0x660C50
+	if constexpr (Library::Points) {
+		Library::Gamma3::Cameos_After_Load(); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3): those past the 75th listed again
+	}
 }
 
 namespace {

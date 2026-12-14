@@ -1,6 +1,7 @@
 #include "sidebar/sidebarclass.h"
 
 #include "library/gamma2.h"
+#include "library/gamma3.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "building/buildingclass.h"
@@ -300,7 +301,11 @@ bool SidebarClass::SetCameoFactory(FactoryClass * factory, AbstractType kind, in
 	}
 	StripClass & strip = Tabs[tab]; // +0x1544, 0xF94 each
 	for (int i = 0; i < strip.CameoCount; ++i) { // +0x54
-		BuildType & cameo = strip.Cameos[i]; // +0x58, 0x34 each
+		BuildType * at = &strip.Cameos[i]; // +0x58, 0x34 each
+		if constexpr (Library::Points) {
+			at = Library::Gamma3::Slot(strip, i, at); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+		}
+		BuildType & cameo = *at;
 		if (cameo.ItemType == kind && cameo.ItemIndex == index) {
 			cameo.CurrentFactory = factory; // +0x0C
 			strip.unknown_3D = 1;          // +0x3D
@@ -501,6 +506,13 @@ bool BuildType::SortsBefore(AbstractType kind1, int index1, AbstractType kind2, 
 // gamemd 0x6A8710 StripClass::AddCameo(AbstractType, int) (?)
 void StripClass::AddCameo(AbstractType kind, int index)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma3 Whiteboy fix (Ares 0.3): the same through a list without
+		// the 75.
+		if (Library::Gamma3::Add_Cameo(*this, kind, index)) {
+			return;
+		}
+	}
 	++CameoCount; // +0x54
 	if (CameoCount <= 0) {
 		return;
@@ -700,11 +712,19 @@ bool SidebarClass::AddCameo(AbstractType kind, int index)
 		return false;
 	}
 	StripClass & strip = Tabs[tab]; // +0x1544 + tab * 0xF94
-	if (strip.CameoCount > 75) { // 0x4B
+	bool full = strip.CameoCount > 75; // 0x4B
+	if constexpr (Library::Points) {
+		full = full && !Library::Gamma3::Cameos_Unbounded(); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+	}
+	if (full) {
 		return false;
 	}
 	for (int i = 0; i < strip.CameoCount; ++i) {
-		if (strip.Cameos[i].ItemType == kind && strip.Cameos[i].ItemIndex == index) {
+		BuildType * at = &strip.Cameos[i];
+		if constexpr (Library::Points) {
+			at = Library::Gamma3::Slot(strip, i, at); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+		}
+		if (at->ItemType == kind && at->ItemIndex == index) {
 			return false;
 		}
 	}
@@ -792,9 +812,17 @@ void SidebarClass::FlashCameo(TechnoTypeClass * type, int frames)
 		return;
 	}
 	StripClass & strip = Tabs[tab];
-	for (int i = 0; i < 75; ++i) { // 0x4B, not CameoCount
-		if (strip.Cameos[i].ItemIndex == index) { // the kind is not compared (kept)
-			strip.Cameos[i].FlashEndFrame = Unsorted::CurrentFrame + frames; // +0x30
+	int bound = 75; // 0x4B, not CameoCount
+	if constexpr (Library::Points) {
+		bound = Library::Gamma3::Flash_Bound(strip); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+	}
+	for (int i = 0; i < bound; ++i) {
+		BuildType * at = &strip.Cameos[i];
+		if constexpr (Library::Points) {
+			at = Library::Gamma3::Slot(strip, i, at); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+		}
+		if (at->ItemIndex == index) { // the kind is not compared (kept)
+			at->FlashEndFrame = Unsorted::CurrentFrame + frames; // +0x30
 			break;
 		}
 	}
@@ -1446,8 +1474,15 @@ bool SelectClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
 	// the count; past the 75 cameos that read is outside the strip. The
 	// values matter only for an index below the count, so nothing is read
 	// for one past the array here.
-	bool const inStrip = index >= 0 && index < 75;
-	BuildType * const cameo = inStrip ? &strip->Cameos[index] : nullptr; // +0x58 + index * 0x34
+	bool inStrip = index >= 0 && index < 75;
+	BuildType * cameo = inStrip ? &strip->Cameos[index] : nullptr; // +0x58 + index * 0x34
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma3 Whiteboy fix (Ares 0.3): a listed cameo past the 75th.
+		if (Library::Gamma3::Cameos_Unbounded() && index >= 75 && index < strip->CameoCount) {
+			inStrip = true;
+			cameo = &Library::Gamma3::Cameo(*strip, index);
+		}
+	}
 	int const itemIndex = inStrip ? cameo->ItemIndex : -1;                         // +0x58
 	AbstractType const kind = inStrip ? cameo->ItemType : AbstractType::None;      // +0x5C
 	int const buildCat = inStrip && cameo->IsAlt ? 1 : 0;                         // +0x60, read as a word
@@ -1711,7 +1746,11 @@ bool StripClass::AbandonFactory(FactoryClass * factory)
 	bool noOther = true;
 	if (CameoCount > 0) { // +0x54
 		for (int i = 0; i < CameoCount; ++i) {
-			BuildType & cameo = Cameos[i]; // +0x58, 0x34 each
+			BuildType * at = &Cameos[i]; // +0x58, 0x34 each
+			if constexpr (Library::Points) {
+				at = Library::Gamma3::Slot(*this, i, at); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+			}
+			BuildType & cameo = *at;
 			if (cameo.CurrentFactory == factory) { // +0x0C
 				// With a null factory every cameo without one matches and
 				// AbandonProduction is called on null (a fault).
@@ -1786,7 +1825,13 @@ WideChar const * StripClass::GetTip(int slot)
 	if (!Game::IsActive) { // 0xA8E9A0
 		return nullptr;
 	}
-	if (index >= CameoCount || CameoCount >= 75) { // +0x54; the second compares the count, not the index
+	bool none = index >= CameoCount || CameoCount >= 75; // +0x54; the second compares the count, not the index
+	if constexpr (Library::Points) {
+		if (Library::Gamma3::Cameos_Unbounded()) { // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+			none = index >= CameoCount;
+		}
+	}
+	if (none) {
 		return nullptr;
 	}
 	if (index < 0) {
@@ -1794,7 +1839,11 @@ WideChar const * StripClass::GetTip(int slot)
 		// no tip here.
 		return nullptr;
 	}
-	BuildType const & cameo = Cameos[index]; // +0x58, 0x34 each
+	BuildType const * at = &Cameos[index]; // +0x58, 0x34 each
+	if constexpr (Library::Points) {
+		at = Library::Gamma3::Slot(*this, index, at); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+	}
+	BuildType const & cameo = *at;
 	if (cameo.ItemType == AbstractType::Special) { // +0x04; 0x1F
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma2 Money.Amount= (Ares 0.2): the cost in the tip.
@@ -2357,6 +2406,9 @@ void StripClass::Init_Clear()
 	TopRowIndex = 0; // +0x44
 	unknown_4C = 0;  // +0x4C
 	CameoCount = 0;  // +0x54
+	if constexpr (Library::Points) {
+		Library::Gamma3::Clear_Extra_Cameos(*this); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+	}
 	for (BuildType & cameo : Cameos) { // +0x58, 75 of 0x34 bytes
 		cameo.ItemIndex = 0;                         // +0x00
 		cameo.ItemType = AbstractType::None;         // +0x04
@@ -2669,7 +2721,11 @@ void StripClass::Flag_To_Redraw()
 // gamemd 0x6A94F0 StripClass::Cameo_Progress(int) const (?)
 int StripClass::Cameo_Progress(int slot) const
 {
-	BuildType const & cameo = Cameos[slot]; // +0x58, 0x34 each
+	BuildType const * at = &Cameos[slot]; // +0x58, 0x34 each
+	if constexpr (Library::Points) {
+		at = Library::Gamma3::Slot(*this, slot, at); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+	}
+	BuildType const & cameo = *at;
 	int progress = 0;
 	if (cameo.CurrentFactory != nullptr) { // +0x0C
 		progress = cameo.CurrentFactory->GetProgress(); // 0x4CA120
@@ -2684,7 +2740,11 @@ int StripClass::Cameo_Progress(int slot) const
 bool StripClass::Set_Factory(FactoryClass * factory, AbstractType kind, int index)
 {
 	for (int i = 0; i < CameoCount; ++i) { // +0x54
-		BuildType & cameo = Cameos[i]; // +0x58, 0x34 each
+		BuildType * at = &Cameos[i]; // +0x58, 0x34 each
+		if constexpr (Library::Points) {
+			at = Library::Gamma3::Slot(*this, i, at); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+		}
+		BuildType & cameo = *at;
 		if (cameo.ItemType == kind && cameo.ItemIndex == index) {
 			cameo.CurrentFactory = factory; // +0x0C
 			unknown_3D = 1;      // +0x3D
@@ -2699,6 +2759,12 @@ bool StripClass::Set_Factory(FactoryClass * factory, AbstractType kind, int inde
 // gamemd 0x6AC740 StripClass::Flash_Cameo(int, int) (?)
 void StripClass::Flash_Cameo(int index, int frames)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma3 Whiteboy fix (Ares 0.3): the same through the whole list.
+		if (Library::Gamma3::Flash_Cameo(*this, index, frames)) {
+			return;
+		}
+	}
 	for (int i = 0; i < 75; ++i) { // 0x4B
 		if (Cameos[i].ItemIndex == index) { // +0x58
 			Cameos[i].FlashEndFrame = Unsorted::CurrentFrame + frames; // +0x30; 0xA8ED84

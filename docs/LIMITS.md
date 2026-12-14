@@ -136,5 +136,8 @@ gave any number of sides their own sections, offered up to 32 countries
 with their own files and texts (taunts for 16), any number of armor types
 (`[ArmorTypes]` name=base or percentage), and lifted the 100-type limit of the AI's production picks (the "100-unit
 bug"; the sidebar's 75 cameos per tab stay), the one extra techno
-palette and the first-three reads of `BaseUnit=` and `BuildConst=`. Add the other families' raised limits here as their libraries
+palette and the first-three reads of `BaseUnit=` and `BuildConst=`. Ares
+0.3 lifted the sidebar's 75 cameos per tab (the "Whiteboy bug"; the
+first 75 stay in the strip and its save image, the rest are listed again
+on load). Add the other families' raised limits here as their libraries
 are built.

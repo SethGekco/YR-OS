@@ -137,6 +137,11 @@ void DrawBoxedText(WideChar const * text, Point2D const & where, unsigned style,
 // last strip; see FIX StripCameoSlotBound in Draw).
 BuildType const & CameoAt(StripClass const & strip, int slot)
 {
+	if constexpr (Library::Points) {
+		if (Library::Gamma3::Cameos_Unbounded()) { // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
+			return Library::Gamma3::Cameo_Read(strip, slot);
+		}
+	}
 	if constexpr (Fixes::Enabled) {
 		static BuildType const empty{};
 		return slot >= 0 && slot < 75 ? strip.Cameos[slot] : empty; // FIX StripCameoSlotBound

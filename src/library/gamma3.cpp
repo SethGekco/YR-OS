@@ -131,6 +131,7 @@ void Reset()
 	Reset_Fps();
 	Reset_Missiles();
 	Reset_Observer();
+	Reset_Sidebar();
 }
 
 } // namespace Gamma3

@@ -9,6 +9,7 @@
 #include "core/basicstructures.h"
 #include "runtime/structures.h"
 
+enum class AbstractType : int;
 class AircraftTypeClass;
 class BuildingClass;
 class CCINIClass;
@@ -21,7 +22,9 @@ class Surface;
 class TechnoTypeClass;
 class UnitClass;
 class WarheadTypeClass;
+struct BuildType;
 struct RocketStruct;
+struct StripClass;
 
 namespace Library {
 namespace Gamma3 {
@@ -160,6 +163,37 @@ char const * Observer_File(HouseTypeClass const * country, bool flag);
 bool Observer_Alt_Palette(HouseTypeClass const * country);
 bool Draw_Observer_Piece(HouseTypeClass const * country, bool flag, Point2D const & where);
 void Reset_Observer();
+
+// The Whiteboy fix (gamma3sidebar.cpp; bugfixes/type2/whiteboybug): in
+// series 3 a sidebar tab lists any number of cameos. The strip's array
+// holds the first 75 (gamemd's layout and save image), the rest are kept
+// here by strip. Cameos_Unbounded: in the series. Cameo: slot `slot` of
+// the list (made empty when new); Cameo_Read: the same, an empty slot past
+// those kept. Slot: the slot's address in the series, `own` (gamemd's,
+// read past the array for the slot past the 75th) outside it. Add_Cameo:
+// StripClass::AddCameo through the list (false outside the series);
+// Shift_Cameos_Up: Recalc's removal through the list (false outside);
+// Flash_Bound: how far a flash looks (75, or the count past it);
+// Flash_Cameo: StripClass::Flash_Cameo through the list (false outside);
+// Clear_Extra_Cameos: StripClass::Init_Clear's. Cameos_After_Load
+// (ScenarioClass::Post_Load_Game): a save holds a tab's first 75, so the
+// count is cut there and the rest are listed again without the speech
+// (what the player's factory buildings offer, the present superweapons),
+// the factories producing shown on theirs again. Modelled: on a loaded
+// game those past the 75th lose their click state (the build bar's
+// smoothing).
+bool Cameos_Unbounded();
+BuildType & Cameo(StripClass & strip, int slot);
+BuildType const & Cameo_Read(StripClass const & strip, int slot);
+BuildType * Slot(StripClass & strip, int slot, BuildType * own);
+BuildType const * Slot(StripClass const & strip, int slot, BuildType const * own);
+bool Add_Cameo(StripClass & strip, AbstractType kind, int index);
+bool Shift_Cameos_Up(StripClass & strip, int slot);
+int Flash_Bound(StripClass const & strip);
+bool Flash_Cameo(StripClass & strip, int index, int frames);
+void Clear_Extra_Cameos(StripClass const & strip);
+void Cameos_After_Load();
+void Reset_Sidebar();
 
 // Forgets the series' state.
 void Reset();
