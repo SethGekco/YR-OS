@@ -589,6 +589,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 		} else if (weapon->Anim.Count > 0) {
 			flash = weapon->Anim.Items[0];
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 (Ares 0.9): 16 or 32 muzzle flashes by facing.
+			flash = Library::Gamma7::Facing_Flash(this, weapon, flash);
+		}
 		if (CanOccupyFire()) {
 			flash = weapon->OccupantAnim; // +0x110
 		}

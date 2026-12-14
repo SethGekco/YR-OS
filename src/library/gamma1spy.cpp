@@ -257,7 +257,9 @@ void Captured_Secret_Lab(BuildingClass * lab)
 		return;
 	}
 	auto const found = Labs.find(lab->Type);
-	if (found != Labs.end() && found->second.GenerateOnCapture) {
+	// Gamma 7 (Ares 0.9): a MultiplayPassive=no owner's only, the first
+	// such once.
+	if (Gamma7::Lab_Redraws(lab, found != Labs.end() && found->second.GenerateOnCapture)) {
 		Draw_Boon(lab);
 	}
 }

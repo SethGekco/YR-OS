@@ -10,6 +10,7 @@
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -309,49 +310,17 @@ TechnoClass * Hunter_Target(TechnoClass const * hunter, SuperWeaponTypeClass con
 	return nullptr;
 }
 
-UnitClass * Launch_Hunter_Seeker(SuperClass * super, CellStruct const & cell)
+namespace {
+
+// One hunter of `type` out by `site`, on the nearest cell it can stand in
+// (as a building puts out a unit), after its target; none when it cannot.
+UnitClass * Release_Hunter(SuperClass * super, UnitTypeClass * type, BuildingClass * site, Randomizer & random)
 {
-	(void)cell;
-	if (!In_Series() || super == nullptr || super->Owner == nullptr || ScenarioClass::Instance == nullptr) {
-		return nullptr;
-	}
-	char const * const line = Gamma1::Announce_Line("EVA_HunterSeekerLaunched");
-	if (HouseClass::MuteSWLaunches == 0) {
-		VoxClass::Play(line, -1, -1);
-	}
-	HouseClass * const house = super->Owner;
-	UnitTypeClass * const type = Hunter_Type(super->Type, house);
-	if (type == nullptr) {
-		return nullptr;
-	}
-	// One of the house's launch sites, by the scenario's generator; none:
-	// the weapon discharges without a hunter.
-	int count = 0;
-	for (int index = 0; index < house->Buildings.Count; ++index) {
-		BuildingClass const * const building = house->Buildings.Items[index];
-		if (!building->InLimbo && Hunter_Launcher(super->Type, building->Type)) {
-			++count;
-		}
-	}
-	if (count == 0) {
-		return nullptr;
-	}
-	Randomizer & random = ScenarioClass::Instance->Random;
-	int pick = random.RandomRanged(0, count - 1);
-	BuildingClass * site = nullptr;
-	for (int index = 0; index < house->Buildings.Count; ++index) {
-		BuildingClass * const building = house->Buildings.Items[index];
-		if (!building->InLimbo && Hunter_Launcher(super->Type, building->Type) && pick-- == 0) {
-			site = building;
-			break;
-		}
-	}
-	ObjectClass * const object = type->CreateObject(house);
+	ObjectClass * const object = type->CreateObject(super->Owner);
 	if (object == nullptr) {
 		return nullptr;
 	}
 	UnitClass * const unit = static_cast<UnitClass *>(object);
-	// The nearest cell it can stand in, as a building puts out a unit.
 	CoordStruct centre;
 	site->GetCoords(&centre);
 	CellStruct const from{static_cast<short>(centre.X / 256), static_cast<short>(centre.Y / 256)};
@@ -371,6 +340,53 @@ UnitClass * Launch_Hunter_Seeker(SuperClass * super, CellStruct const & cell)
 		unit->NextMission();
 	}
 	return unit;
+}
+
+} // namespace
+
+UnitClass * Launch_Hunter_Seeker(SuperClass * super, CellStruct const & cell)
+{
+	(void)cell;
+	if (!In_Series() || super == nullptr || super->Owner == nullptr || ScenarioClass::Instance == nullptr) {
+		return nullptr;
+	}
+	char const * const line = Gamma1::Announce_Line("EVA_HunterSeekerLaunched");
+	if (HouseClass::MuteSWLaunches == 0) {
+		VoxClass::Play(line, -1, -1);
+	}
+	HouseClass * const house = super->Owner;
+	UnitTypeClass * const type = Hunter_Type(super->Type, house);
+	if (type == nullptr) {
+		return nullptr;
+	}
+	// One of the house's launch sites, by the scenario's generator; none:
+	// the weapon discharges without a hunter. Gamma 7 (Ares 0.9):
+	// SW.MaxCount= of them (1; negative: every one), each drawn among
+	// those left, one hunter each.
+	std::vector<BuildingClass *> sites;
+	for (int index = 0; index < house->Buildings.Count; ++index) {
+		BuildingClass * const building = house->Buildings.Items[index];
+		if (!building->InLimbo && Hunter_Launcher(super->Type, building->Type)) {
+			sites.push_back(building);
+		}
+	}
+	int const most = Gamma7::Hunter_Count(super->Type);
+	int launches = static_cast<int>(sites.size());
+	if (most >= 0 && most < launches) {
+		launches = most;
+	}
+	Randomizer & random = ScenarioClass::Instance->Random;
+	UnitClass * first = nullptr;
+	for (int launch = 0; launch < launches; ++launch) {
+		int const pick = random.RandomRanged(0, static_cast<int>(sites.size()) - 1);
+		BuildingClass * const site = sites[static_cast<std::size_t>(pick)];
+		sites.erase(sites.begin() + pick);
+		UnitClass * const unit = Release_Hunter(super, type, site, random);
+		if (first == nullptr) {
+			first = unit;
+		}
+	}
+	return first;
 }
 
 bool Hunter_Update(UnitClass * unit)

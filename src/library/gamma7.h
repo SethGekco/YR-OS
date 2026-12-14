@@ -14,6 +14,7 @@
 class AircraftClass;
 class BuildingClass;
 class BulletClass;
+class BulletTypeClass;
 class AnimTypeClass;
 class BuildingTypeClass;
 class CCINIClass;
@@ -27,6 +28,7 @@ class SuperWeaponTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
 class UnitClass;
+class UnitTypeClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
 
@@ -495,6 +497,59 @@ bool AI_Skips(HouseClass const * house, ObjectClass const * object, CellStruct c
 int AI_Cell(HouseClass const * house, SuperClass const * super, CellStruct & cell);
 bool AI_Refuses(HouseClass const * house, int index, CellStruct const & cell);
 void Reset_AI();
+
+// The super weapon kinds (0.9; gamma7kinds.cpp):
+// - Type=HunterSeeker: SW.MaxCount= (Read_Hunter_Count; Hunter_Count: 1,
+//   negative every one) of the house's launch sites, each drawn among
+//   those left by the scenario's generator, launch one hunter each (Gamma
+//   6's Launch_Hunter_Seeker; modelled: which sites when more qualify).
+// - Type=PsychicReveal with a negative SW.Range= (Whole_Map_Reveal; the
+//   page names -1, read as any negative as the sonar's) reveals the whole
+//   map and is fired from its cameo (Reveal_Action, after the keys: Action
+//   0, the earlier one back when a later read narrows it); Gamma 2's
+//   Psychic_Reveal takes the cameo's cell (0, 0).
+// - Type=SonarPulse: water is SW.RequiresTarget='s default (Sonar_Water_Only:
+//   Gamma 1's Cannot_Aim keeps it only without the key; Gamma 2's
+//   Cannot_Fire_At asks the key).
+void Read_Hunter_Count(SuperWeaponTypeClass const * type, INIClass * ini);
+int Hunter_Count(SuperWeaponTypeClass const * type);
+bool Whole_Map_Reveal(SuperWeaponTypeClass const * type);
+void Reveal_Action(SuperWeaponTypeClass * type);
+bool Sonar_Water_Only(SuperWeaponTypeClass const * type);
+void Reset_Kinds();
+
+// Secret Labs (0.9; gamma7labs.cpp): a lab's boon is drawn only for a
+// MultiplayPassive=no owner (Lab_Draws: Gamma 1's New_Secret_Lab and
+// Assign_Secret_Labs), the first such owner's capture once
+// (Lab_Redraws: Gamma 1's Captured_Secret_Lab, `again` its
+// SecretLab.GenerateOnCapture=: every such owner's). Modelled: a lab whose
+// draw found nothing open draws again at the next such capture.
+bool Lab_Draws(BuildingClass const * lab);
+bool Lab_Redraws(BuildingClass const * lab, bool again);
+
+// More facings (0.9; gamma7facings.cpp). A count past 8 is taken as the
+// largest power of two not above it (the page: powers of two from 8;
+// modelled for the others), the facing as the nearest of them an eighth
+// turn on, as gamemd's eight.
+// - [VehicleType] Facings= (the art section, gamemd's own key, which
+//   gamemd draws only at 8): Shape_Facing (UnitClass::DrawAsSHP, not
+//   disguised) the body's facing; Shape_Facings (8 otherwise) the walking
+//   blocks the turret's 32 frames follow (modelled: the page does not say).
+// - A weapon's Anim= of 9 or more (Facing_Flash, TechnoClass::Fire): the
+//   muzzle flash by the firing facing among the first power of two of
+//   them (gamemd: 8 by facing, any other count the first).
+// - [Projectile] AnimLength= (Read_Projectile_Keys; 1): a Rotates=yes
+//   projectile's frames are AnimLength= a facing, facing after facing
+//   (Rotating_Frame, BulletClass::GetAnimFrame), one every AnimRate=
+//   frames by the game's clock (modelled: the page says only "not
+//   necessarily from the first"; an AnimRate= of 0, Ares's division by
+//   zero, holds the first).
+int Shape_Facing(UnitClass * unit, int fallback);
+int Shape_Facings(UnitTypeClass const * type);
+AnimTypeClass * Facing_Flash(TechnoClass const * techno, WeaponTypeClass const * weapon, AnimTypeClass * fallback);
+void Read_Projectile_Keys(BulletTypeClass const * type, INIClass * ini);
+int Rotating_Frame(BulletClass const * bullet, int frame);
+void Reset_Facings();
 
 } // namespace Gamma7
 } // namespace Library

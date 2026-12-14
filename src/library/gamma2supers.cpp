@@ -280,7 +280,8 @@ bool Psychic_Reveal(SuperClass const * super, CoordStruct const & coords)
 	int const x = coords.X + (TacticalClass::AdjustForZ(coords.Z) / -30) * 256;
 	int const y = coords.Y + (TacticalClass::AdjustForZ(coords.Z) / -30) * 256;
 	CellStruct const centre{static_cast<short>(x / 256), static_cast<short>(y / 256)};
-	if (!map.CoordinatesLegal(centre)) {
+	// Gamma 7 (Ares 0.9): the whole map from the cameo's cell (0, 0).
+	if (!map.CoordinatesLegal(centre) && !Gamma7::Whole_Map_Reveal(super->Type)) {
 		return true;
 	}
 	// RevealArea2's house: the player at this computer, or one revealing

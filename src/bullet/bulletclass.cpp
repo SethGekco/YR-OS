@@ -4,6 +4,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/alpha2.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -447,6 +448,10 @@ int BulletClass::GetAnimFrame() const
 		unsigned const raw = static_cast<unsigned short>(
 			FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Subtract(angle, quarterTurn), unitsPerRadian))); // 0x7C5F00
 		frame = FacingFrames[((raw >> 10) + 1) >> 1 & 0x1F];
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 [Projectile] AnimLength= (Ares 0.9).
+			frame = Library::Gamma7::Rotating_Frame(this, frame);
+		}
 	}
 	if (Type->AnimLow != 0 || Type->AnimHigh != 0) { // +0x2F4, +0x2F5
 		frame = AnimFrame; // +0x12C

@@ -131,6 +131,11 @@ int Requires_House(SuperWeaponTypeClass const * type)
 
 } // namespace
 
+int Required_Targets(SuperWeaponTypeClass const * type)
+{
+	return type != nullptr ? Requires_Target(type) : -1;
+}
+
 void Read_Super_AI_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
 {
 	if (!In_Series() || type == nullptr || ini == nullptr) {

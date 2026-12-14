@@ -10,6 +10,7 @@
 #include "graphics/voxlib.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "runtime/comerror.h"
@@ -66,6 +67,10 @@ void UnitClass::DrawAsSHP(Point2D location, RectangleStruct bounds, int brightne
 	if (Type->Facings == 8 && !IsDisguised()) { // +0x6C4, +0xE3C; slot 49
 		DirStruct const body = PrimaryFacing.Current(); // +0x388; 0x4C93D0
 		facing = static_cast<int>(((((static_cast<unsigned>(body.Raw) >> 12) + 1) >> 1) + 1) & 7);
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 Facings= (Ares 0.9): past eight.
+		facing = Library::Gamma7::Shape_Facing(this, facing);
 	}
 
 	int frame = facing;
@@ -253,7 +258,8 @@ void UnitClass::DrawAsSHP(Point2D location, RectangleStruct bounds, int brightne
 	// frames, SecondaryFacing as the nearest of 32 counted from north,
 	// four steps on.
 	int const turretStep = static_cast<int>((((static_cast<unsigned>(SecondaryFacing.Current().Raw) >> 10) + 1) >> 1) & 0x1F);
-	int const turretFrame = ((turretStep + 4) & 0x1F) + Type->WalkFrames * 8;
+	// LIBRARY Gamma7 Facings= (Ares 0.9): after that many walking blocks.
+	int const turretFrame = ((turretStep + 4) & 0x1F) + Type->WalkFrames * (Library::Points ? Library::Gamma7::Shape_Facings(Type) : 8);
 	Draw_A_SHP(image, turretFrame, &center, &area, 0, 0x100, 0, 0, false, brightness, 0, nullptr, 0, 0, 0, 0x2820);
 	if (hasBarrel && barrelAfter) {
 		DrawBarrel(*this, Type->BarrelVoxel, barrel, center, area, brightness, 0x2820);

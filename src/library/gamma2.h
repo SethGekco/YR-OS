@@ -547,6 +547,8 @@ int House_Mask(SuperWeaponTypeClass const * type, int fallback);
 // mask, `fallback` when no word is one.
 int Houses_Of(char * value, int fallback);
 int Target_Mask(SuperWeaponTypeClass const * type, int fallback);
+// SW.RequiresTarget='s mask (the force shield's buildings; -1 none).
+int Required_Targets(SuperWeaponTypeClass const * type);
 bool House_Allowed(int mask, HouseClass const * firer, HouseClass const * house);
 bool Target_Allowed(int mask, bool water, AbstractType kind);
 bool Affects(SuperWeaponTypeClass const * type, HouseClass const * firer, TechnoClass const * techno, bool water,

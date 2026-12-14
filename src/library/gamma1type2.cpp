@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "mission/missionclass.h"
 #include "parasite/parasiteclass.h"
@@ -90,7 +91,10 @@ void New_Secret_Lab(BuildingClass * lab)
 	if (!In_Series() || lab == nullptr || lab->SecretProduction != nullptr || Unsorted::ScenarioInit != 0) {
 		return;
 	}
-	Draw_Boon(lab);
+	// Gamma 7 (Ares 0.9): a MultiplayPassive=no owner's only.
+	if (Gamma7::Lab_Draws(lab)) {
+		Draw_Boon(lab);
+	}
 }
 
 bool Riding(InfantryClass const * infantry)

@@ -78,6 +78,8 @@ void Reset()
 	Reset_Alternates();
 	Reset_Supers();
 	Reset_AI();
+	Reset_Kinds();
+	Reset_Facings();
 }
 
 } // namespace Gamma7

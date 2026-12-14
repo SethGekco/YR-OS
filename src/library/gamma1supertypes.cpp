@@ -13,6 +13,7 @@
 #include "library/gamma3.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -394,8 +395,9 @@ bool Cannot_Aim(SuperWeaponTypeClass const * type, CellStruct const & cell)
 		return false;
 	}
 	TypeKeys const * const keys = Keys_Of(type);
-	// "it can only be fired into water cells"
-	return keys != nullptr && keys->Kind == NewKind::SonarPulse
+	// "it can only be fired into water cells"; Gamma 7 (Ares 0.9): the
+	// default of SW.RequiresTarget=.
+	return keys != nullptr && keys->Kind == NewKind::SonarPulse && Gamma7::Sonar_Water_Only(type)
 		&& MapClass::Instance.GetCellAt(cell)->Land != LandType::Water;
 }
 

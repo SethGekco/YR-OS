@@ -9,6 +9,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha8.h"
 #include "library/gamma4.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
@@ -116,7 +117,10 @@ bool Assign_Secret_Labs()
 	}
 	DynamicVectorClass<BuildingClass *> const & labs = BuildingClass::SecretLabs;
 	for (int i = 0; i < labs.Count; ++i) {
-		Draw_Boon(labs.Items[i]);
+		// Gamma 7 (Ares 0.9): a MultiplayPassive=no owner's only.
+		if (Gamma7::Lab_Draws(labs.Items[i])) {
+			Draw_Boon(labs.Items[i]);
+		}
 	}
 	return true;
 }
