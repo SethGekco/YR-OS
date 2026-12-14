@@ -496,6 +496,11 @@ void TechnoClass::DrawVeterancyPips(Point2D const * location, RectangleStruct co
 {
 	GetType(); // slot 34; the answer is not used
 	if constexpr (Library::Points) {
+		// LIBRARY Gamma5 [General] EnemyInsignia=, Insignia.ShowEnemy= (Ares
+		// 0.5): none on an enemy's.
+		if (Library::Gamma5::Insignia_Hidden(this)) {
+			return;
+		}
 		// LIBRARY Gamma1 (Ares 0.1): Insignia.Rookie=, .Veteran=, .Elite=.
 		if (Library::Gamma1::Draw_Insignia(this, location, bounds)) {
 			return;

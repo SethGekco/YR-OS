@@ -4031,6 +4031,10 @@ bool TechnoClass::SetOwningHouse(HouseClass * house, bool announce)
 bool TechnoClass::Limbo()
 {
 	if (!InLimbo && GetTechnoType() != nullptr) {
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma4 AttachEffect.DiscardOnEntry= (Ares 0.5).
+			Library::Gamma4::Discard_On_Entry(this);
+		}
 		if (GetTechnoType()->RevealToAll) { // +0x5EE
 			vt_entry_48C(false, false, true, HouseClass::CurrentPlayer);
 		} else {

@@ -9,6 +9,8 @@
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "ini/cciniclass.h"
+#include "library/gamma5.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -78,6 +80,12 @@ DamageState TerrainClass::ReceiveDamage(int * damage, int distance, WarheadTypeC
 		MapClass::DamageArea(at, 100, nullptr, RulesClass::Instance->C4Warhead, true, nullptr); // 0x489280
 		// CellClass::ChainReaction (0x489270) with the cell under the tree
 		// (slot 110): an empty function (library.tsv: dropped).
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma5 ChainReaction= (Ares 0.5): Tiberian Sun's
+			// reaction there.
+			CellStruct under;
+			Library::Gamma5::Chain_Reaction(MapClass::Instance.GetCellAt(*GetMapCoords(&under)));
+		}
 	} else if (IsBurning) { // +0xCC
 		AnimClass::EndAnimsFollowing(this); // 0x422B80
 	} else if (!IsCrumbling) { // +0xCD

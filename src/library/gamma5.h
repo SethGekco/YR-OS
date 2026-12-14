@@ -9,6 +9,9 @@
 class BuildingClass;
 class BuildingTypeClass;
 class BulletClass;
+class CellClass;
+class ObjectClass;
+class ObjectTypeClass;
 class CCINIClass;
 class FootClass;
 class InfantryClass;
@@ -216,6 +219,84 @@ bool Merge_Visceroids(UnitClass * unit);
 void Forget_Tiberium(TechnoClass const * techno);
 void Tiberium_Cleared();
 void Reset_Tiberium();
+
+// Chain reactions (new/tiberium/chainreactions; gamma5chain.cpp). Keys:
+// [Tiberium] ExplosionWarhead= ([CombatDamage] C4Warhead),
+// ExplosionDamage= ([CombatDamage] TiberiumExplosionDamage),
+// Debris.Chance= (33; Read_Chain_Keys from Read_Tiberium); [General]
+// OverlayExplodeThreshold= (0). In the series:
+// - AnimClass::Start's TiberiumChainReaction= explosion (gamemd's own: the
+//   ore gone, debris by a third, TiberiumExplosionDamage with C4Warhead)
+//   takes the kind's ExplosionDamage= and ExplosionWarhead=
+//   (Explosion_Damage, Explosion_Warhead: gamemd's values outside the
+//   series) and rolls its debris by Debris.Chance= percent (Debris_Rolls).
+// - Overlay_Explodes (MapClass::DamageArea): an Explodes=yes overlay goes
+//   off only for damage above OverlayExplodeThreshold=.
+// - Chain_Reaction: Tiberian Sun's reaction of ChainReaction=yes ore,
+//   which YR's CellClass::ChainReaction left empty, where gamemd's callers
+//   were (MapClass::DamageArea before its tenth of the damage, the wave's
+//   ambient damage, a destroyed SpawnsTiberium= tree): past its first
+//   stage, by five percent a stage, the stage is halved, the stages taken
+//   go off at the ore's Power each with ExplosionWarhead= (one of its
+//   AnimList=, the stronger for more, at most the sixth), and each
+//   neighbour with ore past its second stage gets an INVISO animation 15
+//   to 120 frames later by 80 percent (one with TiberiumChainReaction=yes
+//   carries the reaction on). Source: the 0.5 page and ModEnc's
+//   ChainReaction page. Modelled: the stage counted from 1; the damage
+//   dealt without spreading to the ore (no recursion); INVISO looked up
+//   by name.
+void Read_Chain_Keys(TiberiumClass const * ore, INIClass * ini);
+void Read_Chain_General(CCINIClass * ini);
+WarheadTypeClass * Explosion_Warhead(TiberiumClass const * ore);
+int Explosion_Damage(TiberiumClass const * ore);
+int Debris_Chance(TiberiumClass const * ore);
+bool Debris_Rolls(TiberiumClass const * ore);
+bool Overlay_Explodes(int damage);
+void Chain_Reaction(CellClass * cell);
+void Reset_Chain();
+
+// The other tags (gamma5tags.cpp), read with the techno type
+// (Read_Tag_Keys, from Read_Techno_Type) and [General] (Read_Tag_General):
+// - Type selection groups (new/typeselect): GroupAs= (up to 30
+//   characters; the type's ID) is the name the T key gathers and matches
+//   (Group_Name in Game::SelectedTypeNames, Group_Named in
+//   Game::IsOfNamedTypes), so types of one group are selected together;
+//   [General] TypeSelectUseDeploy= (yes) adds the DeploysInto= and
+//   UndeploysInto= types as gamemd does (Type_Select_Use_Deploy).
+// - The unit lost report (new/unitlost; FootClass::Destroyed): EVA.Lost=
+//   (EVA_UnitLost) is the line (Unit_Lost_Eva); none, DontScore=yes and
+//   Insignificant=yes report nothing (Unit_Lost_Silent; gamemd: Spawned=
+//   only).
+// - Enemy insignia (new/customizableinsignia; TechnoClass::
+//   DrawVeterancyPips): [General] EnemyInsignia= (yes) and the type's
+//   Insignia.ShowEnemy= hide the rank of a house the player is not allied
+//   with (Insignia_Hidden); an observer sees all.
+// - The crew (new/survivors, new/sidescountries; BuildingClass::GetCrew,
+//   Gamma 1's pilots): a building's crew member is, as gamemd draws, the
+//   side's Engineer= ([General] Engineer) by Crew.EngineerChance= (25 for
+//   Factory=BuildingType, else 0; never once captured), else for a house
+//   whose type names no side the Technician, else the side's Technician=
+//   ([General] Technician) by Crew.TechnicianChance= (15 for an armed
+//   building, else 0), else the type's Survivor.Side#= for the owner's
+//   side, else the side's crew (Building_Crew); a vehicle's pilot is the
+//   side's Technician by its Crew.TechnicianChance= (Technician_Instead).
+//   Modelled: "armed" as gamemd's IsArmed; a draw only for a chance above
+//   0.
+void Read_Tag_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Tag_General(CCINIClass * ini);
+char const * Group_Name(ObjectTypeClass const * type);
+bool Group_Named(ObjectClass const * object, char const * name);
+bool Type_Select_Use_Deploy();
+bool Unit_Lost_Silent(TechnoTypeClass const * type);
+char const * Unit_Lost_Eva(TechnoTypeClass const * type);
+bool Insignia_Hidden(TechnoClass const * techno);
+int Technician_Chance(TechnoClass const * techno);
+int Engineer_Chance(BuildingClass const * building);
+InfantryTypeClass * Side_Engineer(int side);
+InfantryTypeClass * Side_Technician(int side);
+InfantryTypeClass * Building_Crew(BuildingClass const * building);
+InfantryTypeClass * Technician_Instead(TechnoClass const * techno, InfantryTypeClass * crew);
+void Reset_Tags();
 
 // Forgets the series' state.
 void Reset();

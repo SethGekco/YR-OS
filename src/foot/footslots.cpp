@@ -11,6 +11,7 @@
 #include "library/alpha5.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -106,11 +107,21 @@ void FootClass::Destroyed(ObjectClass * killer)
 		if (Library::Alpha5::Dont_Say_Unit_Lost(GetTechnoType())) {
 			return;
 		}
+		// LIBRARY Gamma5 EVA.Lost=none; DontScore=, Insignificant= (Ares
+		// 0.5).
+		if (Library::Gamma5::Unit_Lost_Silent(GetTechnoType())) {
+			return;
+		}
 	}
 	CellStruct cell;
 	CellStruct const * const at = GetMapCoords(&cell); // slot 110
 	if (RadarEventClass::Create(7, *at)) { // 0x65FA70; YRpp RadarEventType::UnitLost
-		VoxClass::Play("EVA_UnitLost", -1, -1); // 0x822620; 0x752700
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma5 EVA.Lost= (Ares 0.5).
+			VoxClass::Play(Library::Gamma5::Unit_Lost_Eva(GetTechnoType()), -1, -1);
+		} else {
+			VoxClass::Play("EVA_UnitLost", -1, -1); // 0x822620; 0x752700
+		}
 	}
 }
 

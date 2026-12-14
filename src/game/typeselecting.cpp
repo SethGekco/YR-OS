@@ -1,5 +1,7 @@
 #include "game/typeselecting.h"
 
+#include "library/gamma5.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -236,7 +238,14 @@ bool IsOfNamedTypes(TechnoClass * techno, DynamicVectorClass<char const *> const
 {
 	int const count = names.Count; // read once
 	for (int i = 0; i < count; ++i) {
-		if (!techno->IsTypeNamed(names.Items[i])) { // 0x5F3E50
+		bool named;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma5 GroupAs= (Ares 0.5): the type's group.
+			named = Library::Gamma5::Group_Named(techno, names.Items[i]);
+		} else {
+			named = techno->IsTypeNamed(names.Items[i]); // 0x5F3E50
+		}
+		if (!named) {
 			continue;
 		}
 		if (techno->CanBeSelectedNow()) { // slot 79
@@ -307,7 +316,11 @@ DynamicVectorClass<char const *> * SelectedTypeNames()
 	int const count = ObjectClass::CurrentObjects.Count; // 0xA8ECC8, read once
 	for (int i = 0; i < count; ++i) {
 		ObjectClass * const object = ObjectClass::CurrentObjects.Items[i]; // 0xA8ECBC
-		char const * const id = object->GetType()->ID; // slot 34; +0x24
+		char const * id = object->GetType()->ID; // slot 34; +0x24
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma5 GroupAs= (Ares 0.5): the type's group.
+			id = Library::Gamma5::Group_Name(object->GetType());
+		}
 		if (Listed(*names, id)) {
 			continue; // its type's deploy types are not looked at again
 		}
@@ -319,11 +332,26 @@ DynamicVectorClass<char const *> * SelectedTypeNames()
 		if (type == nullptr) {
 			continue;
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma5 [General] TypeSelectUseDeploy=, GroupAs= (Ares
+			// 0.5): the deploy types' groups, or none.
+			if (!Library::Gamma5::Type_Select_Use_Deploy()) {
+				continue;
+			}
+		}
 		if (type->DeploysInto != nullptr) { // +0x404
-			AddNameOnce(*names, type->DeploysInto->ID);
+			if constexpr (Library::Points) {
+				AddNameOnce(*names, Library::Gamma5::Group_Name(type->DeploysInto));
+			} else {
+				AddNameOnce(*names, type->DeploysInto->ID);
+			}
 		}
 		if (type->UndeploysInto != nullptr) { // +0x408
-			AddNameOnce(*names, type->UndeploysInto->ID);
+			if constexpr (Library::Points) {
+				AddNameOnce(*names, Library::Gamma5::Group_Name(type->UndeploysInto));
+			} else {
+				AddNameOnce(*names, type->UndeploysInto->ID);
+			}
 		}
 	}
 	return names;

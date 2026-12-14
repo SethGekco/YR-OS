@@ -735,6 +735,13 @@ int BuildingClass::SecondActiveSWIdx() const
 // gamemd 0x44EB10 BuildingClass::GetCrew() const
 InfantryTypeClass * BuildingClass::GetCrew() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma5 Crew.EngineerChance=, Crew.TechnicianChance=,
+		// Survivor.Side#=, [Side] Engineer=, Technician= (Ares 0.5).
+		if (Library::Gamma5::In_Series()) {
+			return Library::Gamma5::Building_Crew(this);
+		}
+	}
 	// The number is drawn before the type is looked at (kept: every
 	// building that never changed hands advances the generator).
 	if (!HasBeenCaptured

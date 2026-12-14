@@ -80,7 +80,10 @@ void Read_Build_Limits(CCINIClass * ini)
 			--end;
 		}
 		int const length = static_cast<int>(end - start);
-		Bypass[index] = Is_Yes(start, length);
+		// Gamma 5 (0.5) drops the page's warning that only yes works: the
+		// entries read as booleans (1, true, yes).
+		Bypass[index] = Gamma_Series() >= 5 ? length > 0 && (start[0] == 'y' || start[0] == 'Y' || start[0] == 't'
+			|| start[0] == 'T' || start[0] == '1') : Is_Yes(start, length);
 		if (!Bypass[index] && !Is_Boolean(start, length)) {
 			std::string const entry(start, static_cast<std::size_t>(length));
 			Strict_Error("GlobalControls", "AllowBypassBuildLimit", entry.c_str());

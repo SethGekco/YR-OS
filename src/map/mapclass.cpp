@@ -12,6 +12,7 @@
 #include "library/gamma2.h"
 #include "library/gamma3.h"
 #include "library/gamma4.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -2272,6 +2273,11 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 			// damage; an overlay that is Tiberium needs a Tiberium
 			// warhead.
 			if (overlay->ChainReaction && (!overlay->Tiberium || warhead->Tiberium) && affectsTiberium) { // +0x2B1, +0x2A9; +0x148
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma5 ChainReaction= (Ares 0.5): Tiberian Sun's
+					// reaction first.
+					Library::Gamma5::Chain_Reaction(here);
+				}
 				here->ReduceTiberium(damage / 10);
 			}
 			if (overlay->Wall) { // +0x2A8
@@ -2538,7 +2544,10 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 	// of AmmoCrateDamage with the C4 warhead follows from here. At most
 	// one piece of debris flies (each type in turn has 15 chances in
 	// 100), and in 25 cases of 100 the barrel's particles rise.
-	if (ground->OverlayTypeIndex != -1 && OverlayTypeClass::Array.Items[ground->OverlayTypeIndex]->Explodes) { // +0x2B0
+	// LIBRARY Gamma5 [General] OverlayExplodeThreshold= (Ares 0.5): only
+	// above it in the series.
+	if (ground->OverlayTypeIndex != -1 && OverlayTypeClass::Array.Items[ground->OverlayTypeIndex]->Explodes // +0x2B0
+		&& (!Library::Points || Library::Gamma5::Overlay_Explodes(damage))) {
 		ground->MarkForRedraw();
 		ground->OverlayTypeIndex = -1;
 		ground->RecalcAttributes(-1);

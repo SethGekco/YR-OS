@@ -156,6 +156,7 @@ void Read_Tiberium(TiberiumClass const * ore, INIClass * ini)
 	if (!In_Series() || ore == nullptr || ini == nullptr) {
 		return;
 	}
+	Read_Chain_Keys(ore, ini);
 	if (ini == CCINIClass::INI_Rules) {
 		Ores.erase(ore);
 	}

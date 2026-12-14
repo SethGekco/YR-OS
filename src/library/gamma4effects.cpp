@@ -38,6 +38,8 @@ struct EffectKeys
 	int Delay = 0;                    // .Delay= (TechnoTypes)
 	bool Cumulative = false;          // .Cumulative= (Warheads)
 	bool AnimReset = false;           // .AnimResetOnReapply= (Warheads)
+	bool ForceDecloak = false;        // .ForceDecloak= (Gamma 5)
+	bool DiscardOnEntry = false;      // .DiscardOnEntry= (Gamma 5)
 };
 
 bool Is_Default(EffectKeys const & keys)
@@ -46,7 +48,8 @@ bool Is_Default(EffectKeys const & keys)
 	return keys.Anim == plain.Anim && keys.Duration == plain.Duration && keys.TemporalHidesAnim == plain.TemporalHidesAnim
 		&& keys.Speed == plain.Speed && keys.Armor == plain.Armor && keys.Firepower == plain.Firepower
 		&& keys.Cloakable == plain.Cloakable && keys.Delay == plain.Delay && keys.Cumulative == plain.Cumulative
-		&& keys.AnimReset == plain.AnimReset;
+		&& keys.AnimReset == plain.AnimReset && keys.ForceDecloak == plain.ForceDecloak
+		&& keys.DiscardOnEntry == plain.DiscardOnEntry;
 }
 
 std::unordered_map<TechnoTypeClass const *, EffectKeys> Own;          // a type's effect on its own units
@@ -97,6 +100,11 @@ void Read_Keys(EffectKeys & keys, INIClass * ini, char const * section, bool tec
 	} else {
 		keys.Cumulative = ini->ReadBool(section, "AttachEffect.Cumulative", keys.Cumulative);
 		keys.AnimReset = ini->ReadBool(section, "AttachEffect.AnimResetOnReapply", keys.AnimReset);
+	}
+	if (Gamma_Series() >= 5) {
+		// Gamma 5 (0.5).
+		keys.ForceDecloak = ini->ReadBool(section, "AttachEffect.ForceDecloak", keys.ForceDecloak);
+		keys.DiscardOnEntry = ini->ReadBool(section, "AttachEffect.DiscardOnEntry", keys.DiscardOnEntry);
 	}
 }
 
@@ -179,6 +187,10 @@ void Start(TechnoClass * techno, Host & host, EffectKeys const & keys, void cons
 		host.WasCloakable = techno->Cloakable;
 		techno->Cloakable = true; // +0x3D2, as a crate's cloak
 	}
+	if (keys.ForceDecloak && Gamma_Series() >= 5) {
+		// Gamma 5 (0.5): AttachEffect.ForceDecloak=.
+		techno->Uncloak(false);
+	}
 	host.Effects.push_back(effect);
 	Products(host);
 	Show(techno, host.Effects.back());
@@ -228,6 +240,9 @@ void Attach(TechnoClass * techno, EffectKeys const & keys, WarheadTypeClass cons
 				// One at a time: the one at work starts again.
 				effect.Left = keys.Duration;
 				effect.House = house;
+				if (keys.ForceDecloak && Gamma_Series() >= 5) {
+					techno->Uncloak(false);
+				}
 				if (keys.AnimReset) {
 					Kill_Anim(effect);
 					Show(techno, effect);
@@ -396,6 +411,32 @@ AnimClass * Effect_Anim(TechnoClass const * techno, int index)
 		return nullptr;
 	}
 	return found->second.Effects[static_cast<std::size_t>(index)].Anim;
+}
+
+void Discard_On_Entry(TechnoClass * techno)
+{
+	if (Hosts.empty() || Gamma_Series() < 5) {
+		return;
+	}
+	auto const at = Hosts.find(techno);
+	if (at == Hosts.end()) {
+		return;
+	}
+	Host & host = at->second;
+	auto const found = Own.find(techno->GetTechnoType());
+	EffectKeys const * const own = found != Own.end() ? &found->second : nullptr;
+	for (std::size_t i = 0; i < host.Effects.size();) {
+		if (!host.Effects[i].Keys.DiscardOnEntry) {
+			++i;
+			continue;
+		}
+		bool const owned = host.Effects[i].Owned;
+		End(techno, host, i);
+		if (owned && own != nullptr) {
+			// The type's own is renewed as after it ends.
+			host.Delay = own->Delay;
+		}
+	}
 }
 
 void Forget_Effects(TechnoClass const * techno)

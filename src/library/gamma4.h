@@ -214,6 +214,12 @@ int Effect_Count(TechnoClass const * techno);
 AnimClass * Effect_Anim(TechnoClass const * techno, int index);
 void Forget_Effects(TechnoClass const * techno);
 void Forget_Anim(AnimClass const * anim);
+// Gamma 5 (0.5): AttachEffect.ForceDecloak= decloaks the unit (Uncloak)
+// each time the effect is put on it; AttachEffect.DiscardOnEntry= ends
+// the effect as the unit leaves the map for limbo (Discard_On_Entry, from
+// TechnoClass::Limbo: entering a building, a transport or anything that
+// takes it in; a type's own is renewed as after it ends).
+void Discard_On_Entry(TechnoClass * techno);
 void Effects_Cleared();
 void Reset_Effects();
 

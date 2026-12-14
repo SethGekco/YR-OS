@@ -8,6 +8,7 @@
 #include "game/initialvalues.h"
 #include "library/gamma1.h"
 #include "library/gamma4.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
@@ -719,7 +720,10 @@ void AnimClass::Start()
 	cell->ReduceTiberium(cell->OverlayData + 1); // +0x11E
 	if (ore->Debris.Count > 0) { // +0xD4
 		Randomizer & random = ScenarioClass::Instance->Random;
-		if (Abs_Draw(random.Random()) % 3 == 0) {
+		// LIBRARY Gamma5 [Tiberium] Debris.Chance= (Ares 0.5): a percent
+		// draw in the series.
+		if (Library::Points && Library::Gamma5::In_Series() ? Library::Gamma5::Debris_Rolls(ore)
+		                                                    : Abs_Draw(random.Random()) % 3 == 0) {
 			// One of the ore's debris animations, 10 leptons up. (The
 			// position is asked for and the pick drawn after the block
 			// was had; a failed allocation skips both and the original
@@ -737,7 +741,10 @@ void AnimClass::Start()
 		}
 	}
 	CoordStruct const here = Location; // +0x9C
-	MapClass::DamageArea(here, RulesClass::Instance->TiberiumExplosionDamage, nullptr, RulesClass::Instance->C4Warhead, // +0x568, +0xFA8
+	// LIBRARY Gamma5 [Tiberium] ExplosionDamage=, ExplosionWarhead= (Ares 0.5).
+	MapClass::DamageArea(here,
+		Library::Points ? Library::Gamma5::Explosion_Damage(ore) : RulesClass::Instance->TiberiumExplosionDamage, nullptr,
+		Library::Points ? Library::Gamma5::Explosion_Warhead(ore) : RulesClass::Instance->C4Warhead, // +0x568, +0xFA8
 		false, nullptr);
 	cell->RecalcAttributes(-1);
 	MapClass::Instance.ResetZones(cell->MapCoords);

@@ -493,6 +493,11 @@ bool Firestorm_Stops(BulletClass * bullet);
 void Read_Sides(CCINIClass * ini);
 InfantryTypeClass * Default_Disguise(int side);
 InfantryTypeClass * Crew(int side);
+// Gamma 5 (0.5): [Side] Engineer=, Technician=, read in series 5 (null
+// for no key or no such infantry type; Gamma5::Side_Engineer and
+// Side_Technician give gamemd's then).
+InfantryTypeClass * Side_Engineer(int side);
+InfantryTypeClass * Side_Technician(int side);
 
 // [Side] SurvivorDivisor=: the survivors of `building` with its side's
 // divisor, counted as gamemd counts with its own (none for 0 or less, the
@@ -525,6 +530,9 @@ int Survivors(BuildingClass const * building);
 void Read_Survivor_Keys(TechnoTypeClass const * type, INIClass * ini);
 bool Passengers_Escape(TechnoClass * vehicle, ObjectClass * attacker, bool selected);
 bool Pilots(TechnoClass * vehicle, ObjectClass * attacker, bool selected);
+// Gamma 5 (0.5): the techno type's Survivor.Side#= for the owner's side
+// (null: not given), a building's crew there.
+InfantryTypeClass * Survivor_Side(TechnoClass const * techno);
 
 // Operator= (gamma1operator.cpp): an InfantryType (an unknown name: none)
 // or _ANY_ (any soldier) that must ride inside before the techno works.

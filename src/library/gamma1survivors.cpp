@@ -8,6 +8,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma2.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -254,10 +255,13 @@ bool Pilots(TechnoClass * vehicle, ObjectClass * attacker, bool selected)
 		if (!lives && chance == 0) {
 			continue; // not counted as killed
 		}
-		InfantryClass * const survivor = GameNew<InfantryClass>(pilot, vehicle->Owner);
+		// Gamma 5 (0.5): Crew.TechnicianChance= (percent; 0 for a vehicle
+		// unless given) puts out the side's Technician instead.
+		InfantryTypeClass * const kind = Gamma5::Technician_Instead(vehicle, pilot);
+		InfantryClass * const survivor = GameNew<InfantryClass>(kind, vehicle->Owner);
 		if (lives && Put_Down(survivor, vehicle, airborne)) {
 			// Half its strength and the vehicle's experience.
-			survivor->Health = pilot->Strength / 2;
+			survivor->Health = kind->Strength / 2;
 			survivor->Veterancy = vehicle->Veterancy;
 			Orders(survivor, vehicle, selected, false);
 			if (!tagged && vehicle->AttachedTag != nullptr && vehicle->AttachedTag->ShouldReplace()) {
@@ -270,6 +274,16 @@ bool Pilots(TechnoClass * vehicle, ObjectClass * attacker, bool selected)
 		}
 	}
 	return true;
+}
+
+InfantryTypeClass * Survivor_Side(TechnoClass const * techno)
+{
+	SurvivorKeys const * const keys = Keys_Of(techno);
+	if (keys == nullptr || techno->Owner == nullptr) {
+		return nullptr;
+	}
+	int const side = techno->Owner->SideIndex;
+	return side >= 0 && side < static_cast<int>(keys->Sides.size()) ? keys->Sides[static_cast<std::size_t>(side)] : nullptr;
 }
 
 void Reset_Survivors()

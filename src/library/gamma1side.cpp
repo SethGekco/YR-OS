@@ -42,6 +42,8 @@ struct SideKeys
 	std::string Side;
 	std::string Disguise; // DefaultDisguise=
 	std::string Crew;     // Crew=
+	std::string Engineer;   // Engineer= (Gamma 5)
+	std::string Technician; // Technician= (Gamma 5)
 	bool HasDivisor = false;
 	int Divisor = 0;      // SurvivorDivisor=
 	bool HasDefenses = false;
@@ -197,6 +199,12 @@ void Read_Sides(CCINIClass * ini)
 			Made(Sides, &SideKeys::Side, section).Crew = Trimmed(value);
 			Add_Listed(Trimmed(value));
 		}
+		if (Gamma_Series() >= 5 && ini->ReadString(section, "Engineer", "", value, 0x20) != 0) {
+			Made(Sides, &SideKeys::Side, section).Engineer = Trimmed(value);
+		}
+		if (Gamma_Series() >= 5 && ini->ReadString(section, "Technician", "", value, 0x20) != 0) {
+			Made(Sides, &SideKeys::Side, section).Technician = Trimmed(value);
+		}
 		if (ini->ReadString(section, "SurvivorDivisor", "", value, sizeof(value)) != 0) {
 			SideKeys & keys = Made(Sides, &SideKeys::Side, section);
 			keys.HasDivisor = true;
@@ -282,6 +290,18 @@ InfantryTypeClass * Crew(int side)
 		return Infantry(keys->Crew);
 	}
 	return Gamma5::First_Crew(side); // as Default_Disguise
+}
+
+InfantryTypeClass * Side_Engineer(int side)
+{
+	SideKeys const * const keys = Keys_Of(side);
+	return keys != nullptr ? Infantry(keys->Engineer) : nullptr;
+}
+
+InfantryTypeClass * Side_Technician(int side)
+{
+	SideKeys const * const keys = Keys_Of(side);
+	return keys != nullptr ? Infantry(keys->Technician) : nullptr;
 }
 
 int Survivors(BuildingClass const * building)

@@ -4,6 +4,7 @@
 #include "game/initialvalues.h"
 #include "library/beta2.h"
 #include "library/gamma1.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -54,6 +55,13 @@ void WaveClass::DamageArea(CoordStruct const & location) const
 		// A ChainReaction overlay calls CellClass::ChainReaction
 		// (0x489270) with the cell's coordinates: an empty function
 		// (library.tsv: dropped).
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma5 ChainReaction= (Ares 0.5): Tiberian Sun's
+			// reaction there.
+			if (overlay->ChainReaction) {
+				Library::Gamma5::Chain_Reaction(cell);
+			}
+		}
 		if (overlay->Wall) { // +0x2A8
 			cell->DamageWall(weapon->AmbientDamage); // 0x480CB0
 		}
