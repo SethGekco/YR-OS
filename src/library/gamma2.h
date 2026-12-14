@@ -546,6 +546,15 @@ bool Target_Allowed(int mask, bool water, AbstractType kind);
 bool Affects(SuperWeaponTypeClass const * type, HouseClass const * firer, TechnoClass const * techno, bool water,
 	int houses, int targets);
 void Fired(SuperClass const * super, CellStruct const & cell);
+// Type=PsychicReveal (Ares 0.2): with SW.Range= given, Psychic_Reveal
+// uncovers that area (a circle or a rectangle round the cell drawn at
+// `coords`, as RevealArea2 places it; negative: the whole map; no cap of
+// 10) for the firer, in RevealArea2's two passes, and answers true; without
+// it false (gamemd's PsychicRevealRadius, capped at 10).
+bool Psychic_Reveal(SuperClass const * super, CoordStruct const & coords);
+// How many cells SW.Range='s area reaches from its centre each way (-1:
+// no SW.Range=; 511: the whole map).
+int Range_Reach(SuperWeaponTypeClass const * type);
 int Post_Dependent(SuperClass const * super, int fallback);
 bool Pre_Dependent(HouseClass const * house, SuperClass * & dependent);
 void Reset_Super_Keys();
@@ -640,6 +649,8 @@ void Detected_Messages(BuildingTypeClass const * type, HouseClass const * owner)
 void Ready_Message(SuperClass const * super);
 bool Abort_Message(SuperClass const * super);
 void Launched(SuperClass const * super, CellStruct const & cell);
+// SW.Sound= given (Launched plays it in place of the type's own sound).
+bool Sound_Given(SuperWeaponTypeClass const * type);
 void Storm_Activated();
 bool Anim_Visible(SuperClass const * super);
 
@@ -668,6 +679,43 @@ bool Super_Lit(int kind);
 int Super_Ambient(int kind, int ambient);
 void Reset_Super_Light();
 void Reset_Super_Cost();
+bool Visibility_Given(SuperWeaponTypeClass const * type);
+
+// The kinds' own keys (gamma2superkinds.cpp), read by
+// Read_Super_Kind_Keys.
+// - Type=IronCurtain (1) and Type=ForceShield (10): Protect (from
+//   SuperClass::Launch, `centre` the raised cell centre) protects for
+//   Protect.Duration= frames (ForceShieldDuration / IronCurtainDuration)
+//   the technos SW.Range= covers (by default the iron curtain's nine cells
+//   and the force shield's ForceShieldRadius round the cell's centre),
+//   SW.AffectsHouse= (team / all) and SW.AffectsTarget= (buildings / all)
+//   allow, a foot that is immobilized left out; a force shield's buildings
+//   in its colour. Protect.PowerOutage= (ForceShieldBlackoutDuration / 0)
+//   blacks the owner out; Protect.PlayFadeSoundTime=
+//   (ForceShieldPlayFadeSoundTime / 0) plays the type's SpecialSound so
+//   many frames before the end. The force shield's StartSound as gamemd's.
+// - Own_Anim: in series 2 an iron curtain, force shield or genetic
+//   mutator with SW.Animation=, SW.AnimationHeight= or
+//   SW.AnimationVisibility= has its animation played by Gamma 1's
+//   End_Fire, not by the launch; Type_Anim gives End_Fire the animation
+//   (SW.Animation=, else IronCurtainInvokeAnim, ForceShieldInvokeAnim,
+//   IonBlast) and the height (SW.AnimationHeight=, else 5).
+void Read_Super_Kind_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+bool Protect(SuperClass * super, CellStruct const & cell, CoordStruct const & centre);
+// - Type=GeneticConverter (9): Mutate (from SuperClass::Launch, `centre`
+//   the raised cell centre). Mutate.Explosion= ([General]
+//   MutateExplosion): an explosion of SW.Damage= (10000) with SW.Warhead=
+//   (MutateExplosionWarhead); otherwise every infantry of the cells
+//   SW.Range= covers (the nine) whose house SW.AffectsHouse= (all) allows,
+//   on ground SW.AffectsTarget= allows (land, water; the things are
+//   ignored), takes its full strength from SW.Warhead= (MutateWarhead),
+//   defences ignored; Mutate.IgnoreCyborg= and Mutate.IgnoreNotHuman=
+//   (no) spare those, Mutate.KillNatural= (yes) kills a Natural=yes one
+//   (by C4Warhead) in place of mutating it.
+bool Mutate(SuperClass * super, CellStruct const & cell, CoordStruct const & centre);
+bool Own_Anim(SuperWeaponTypeClass const * type);
+AnimTypeClass * Type_Anim(SuperClass const * super, AnimTypeClass * given, bool heightGiven, int & height);
+void Reset_Super_Kinds();
 
 // "Remappable Walls" (Type 2): the colour scheme a Wall=yes overlay is
 // drawn in (CellClass::DrawOverlay): the scheme of the house the cell's

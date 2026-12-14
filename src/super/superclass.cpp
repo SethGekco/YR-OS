@@ -1146,16 +1146,35 @@ void LaunchNuke(SuperClass & super, CellStruct const & cell, bool isPlayer)
 void LaunchIronCurtain(SuperClass & super, CellStruct const & cell, bool isPlayer)
 {
 	RulesClass const * const rules = RulesClass::Instance;
-	PlaceAnim(rules->IronCurtainInvokeAnim, RaisedCentre(cell)); // +0x348
+	bool own = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 SW.Animation=, SW.AnimationHeight=,
+		// SW.AnimationVisibility= (Ares 0.2): the type's animation played
+		// by Gamma 1's End_Fire.
+		own = Library::Gamma2::Own_Anim(super.Type);
+	}
+	if (own) {
+	} else {
+		PlaceAnim(rules->IronCurtainInvokeAnim, RaisedCentre(cell)); // +0x348
+	}
 	Announce("EVA_IronCurtainActivated");
 	RadarEventClass::Create(13, cell); // 0x65FA70; SuperweaponActivated
-	// Everything in the nine cells but a foot that is immobilized
-	// (+0x27C) is curtained (slot 85).
-	for (CellStruct const & by : Around) {
-		for (ObjectClass * object = ObjectsAt(Offset(cell, by)); object != nullptr; object = object->NextObject) {
-			bool const foot = (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0;
-			if (!foot || !static_cast<TechnoClass *>(object)->IsImmobilized) {
-				object->IronCurtain(rules->IronCurtainDuration, super.Owner, false); // +0xFE8
+	bool chosen = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Type=IronCurtain (Ares 0.2): Protect.*, SW.Range=,
+		// SW.AffectsHouse=, SW.AffectsTarget=.
+		chosen = Library::Gamma2::Protect(&super, cell, RaisedCentre(cell));
+	}
+	if (chosen) {
+	} else {
+		// Everything in the nine cells but a foot that is immobilized
+		// (+0x27C) is curtained (slot 85).
+		for (CellStruct const & by : Around) {
+			for (ObjectClass * object = ObjectsAt(Offset(cell, by)); object != nullptr; object = object->NextObject) {
+				bool const foot = (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0;
+				if (!foot || !static_cast<TechnoClass *>(object)->IsImmobilized) {
+					object->IronCurtain(rules->IronCurtainDuration, super.Owner, false); // +0xFE8
+				}
 			}
 		}
 	}
@@ -1352,11 +1371,38 @@ void LaunchMutator(SuperClass & super, CellStruct const & cell, bool isPlayer)
 {
 	RulesClass const * const rules = RulesClass::Instance;
 	CoordStruct const centre = RaisedCentre(cell);
-	PlaceAnim(rules->IonBlast, centre); // +0x298
+	bool own = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 SW.Animation=, SW.AnimationHeight=,
+		// SW.AnimationVisibility= (Ares 0.2): the type's animation played
+		// by Gamma 1's End_Fire.
+		own = Library::Gamma2::Own_Anim(super.Type);
+	}
+	if (own) {
+	} else {
+		PlaceAnim(rules->IonBlast, centre); // +0x298
+	}
 	Announce("EVA_GeneticMutatorActivated");
-	VocClass::PlayAtPos(rules->GeneticMutatorActivateSound, centre, 0); // +0x250
+	bool quiet = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 SW.Sound= (Ares 0.2): played by Launched in place
+		// of GeneticMutatorActivateSound.
+		quiet = Library::Gamma2::Sound_Given(super.Type);
+	}
+	if (quiet) {
+	} else {
+		VocClass::PlayAtPos(rules->GeneticMutatorActivateSound, centre, 0); // +0x250
+	}
 	RadarEventClass::Create(13, cell);
-	if (rules->MutateExplosion) { // +0x17C8
+	bool chosen = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Type=GeneticConverter (Ares 0.2): Mutate.*,
+		// SW.Damage=, SW.Warhead=, SW.Range=, SW.AffectsHouse=,
+		// SW.AffectsTarget=.
+		chosen = Library::Gamma2::Mutate(&super, cell, centre);
+	}
+	if (chosen) {
+	} else if (rules->MutateExplosion) { // +0x17C8
 		MapClass::DamageArea(centre, 10000, nullptr, rules->MutateExplosionWarhead, false, super.Owner); // +0xF9C; 0x489280
 	} else {
 		// Every infantry in the nine cells takes its full strength from
@@ -1382,31 +1428,50 @@ void LaunchForceShield(SuperClass & super, CellStruct const & cell, bool isPlaye
 {
 	RulesClass const * const rules = RulesClass::Instance;
 	CoordStruct const centre = RaisedCentre(cell);
-	PlaceAnim(rules->ForceShieldInvokeAnim, centre); // +0x34C
-	// The fading sound plays ForceShieldPlayFadeSoundTime before the end.
-	super.SpecialSoundDuration = rules->ForceShieldDuration - rules->ForceShieldPlayFadeSoundTime; // +0x50; +0x17BC, +0x17C4
-	super.SpecialSoundLocation = centre; // +0x54
-	if (super.Type->StartSound != -1) { // +0xC4
-		VocClass::PlayAt(super.Type->StartSound, centre, nullptr); // 0x7509E0
+	bool own = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 SW.Animation=, SW.AnimationHeight=,
+		// SW.AnimationVisibility= (Ares 0.2): the type's animation played
+		// by Gamma 1's End_Fire.
+		own = Library::Gamma2::Own_Anim(super.Type);
 	}
-	super.Owner->CreatePowerOutage(rules->ForceShieldBlackoutDuration); // +0x17C0; 0x50BC90
-	// The allied buildings within ForceShieldRadius cells of the cell's
-	// centre (not raised; nothing for a centre that is the zero coordinate,
-	// 0xB0C020, or (128, 128, 0), 0xB0C070), the last first, are shielded.
-	CoordStruct const ground = CellCentre(cell);
-	int const radius = rules->ForceShieldRadius * 256; // +0x17B8
-	bool const none = (ground.X == 0 && ground.Y == 0 && ground.Z == 0)
-		|| (ground.X == 128 && ground.Y == 128 && ground.Z == 0);
-	if (!none) {
-		for (int i = BuildingClass::Array.Count - 1; i >= 0; --i) { // 0xA8EB50
-			BuildingClass * const building = BuildingClass::Array.Items[i]; // 0xA8EB44
-			if (!building->Owner->IsAlliedWith(super.Owner)) { // +0x21C; 0x4F9A50
-				continue;
-			}
-			CoordStruct at;
-			building->GetCoords(&at); // slot 18
-			if (Math::Length(Vector3D<int>(ground.X - at.X, ground.Y - at.Y, ground.Z - at.Z)) < radius) { // 0x41C230, 0x41C380
-				building->IronCurtain(rules->ForceShieldDuration, super.Owner, true); // slot 85
+	if (own) {
+	} else {
+		PlaceAnim(rules->ForceShieldInvokeAnim, centre); // +0x34C
+	}
+	bool chosen = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Type=ForceShield (Ares 0.2): Protect.*, SW.Range=,
+		// SW.AffectsHouse=, SW.AffectsTarget=.
+		chosen = Library::Gamma2::Protect(&super, cell, centre);
+	}
+	if (chosen) {
+	} else {
+		// The fading sound plays ForceShieldPlayFadeSoundTime before the end.
+		super.SpecialSoundDuration = rules->ForceShieldDuration - rules->ForceShieldPlayFadeSoundTime; // +0x50; +0x17BC, +0x17C4
+		super.SpecialSoundLocation = centre; // +0x54
+		if (super.Type->StartSound != -1) { // +0xC4
+			VocClass::PlayAt(super.Type->StartSound, centre, nullptr); // 0x7509E0
+		}
+		super.Owner->CreatePowerOutage(rules->ForceShieldBlackoutDuration); // +0x17C0; 0x50BC90
+		// The allied buildings within ForceShieldRadius cells of the cell's
+		// centre (not raised; nothing for a centre that is the zero coordinate,
+		// 0xB0C020, or (128, 128, 0), 0xB0C070), the last first, are shielded.
+		CoordStruct const ground = CellCentre(cell);
+		int const radius = rules->ForceShieldRadius * 256; // +0x17B8
+		bool const none = (ground.X == 0 && ground.Y == 0 && ground.Z == 0)
+			|| (ground.X == 128 && ground.Y == 128 && ground.Z == 0);
+		if (!none) {
+			for (int i = BuildingClass::Array.Count - 1; i >= 0; --i) { // 0xA8EB50
+				BuildingClass * const building = BuildingClass::Array.Items[i]; // 0xA8EB44
+				if (!building->Owner->IsAlliedWith(super.Owner)) { // +0x21C; 0x4F9A50
+					continue;
+				}
+				CoordStruct at;
+				building->GetCoords(&at); // slot 18
+				if (Math::Length(Vector3D<int>(ground.X - at.X, ground.Y - at.Y, ground.Z - at.Z)) < radius) { // 0x41C230, 0x41C380
+					building->IronCurtain(rules->ForceShieldDuration, super.Owner, true); // slot 85
+				}
 			}
 		}
 	}
@@ -1939,11 +2004,29 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		CoordStruct centre;
 		where->GetCoords(&centre);
 		int const radius = rules->PsychicRevealRadius; // +0xFEC
-		map.RevealArea2(&centre, radius, Owner, false, false, false, false, false); // 0x5678E0
-		map.RevealArea2(&centre, radius, Owner, false, false, false, false, true);
-		CoordStruct again;
-		where->GetCoords(&again);
-		VocClass::PlayAtPos(rules->PsychicRevealActivateSound, again, 0); // +0x254
+		bool revealed = false;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 SW.Range= (Ares 0.2): the weapon's own area,
+			// past the cap of 10.
+			revealed = Library::Gamma2::Psychic_Reveal(this, centre);
+		}
+		if (revealed) {
+		} else {
+			map.RevealArea2(&centre, radius, Owner, false, false, false, false, false); // 0x5678E0
+			map.RevealArea2(&centre, radius, Owner, false, false, false, false, true);
+		}
+		bool quiet = false;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 SW.Sound= (Ares 0.2): played by Launched in
+			// place of PsychicRevealActivateSound.
+			quiet = Library::Gamma2::Sound_Given(Type);
+		}
+		if (quiet) {
+		} else {
+			CoordStruct again;
+			where->GetCoords(&again);
+			VocClass::PlayAtPos(rules->PsychicRevealActivateSound, again, 0); // +0x254
+		}
 		if (isPlayer) {
 			Unready("EVA_PsychicRevealReady");
 		}

@@ -44,6 +44,7 @@ struct SuperKeys
 	int Money = 0;                       // Money.Amount=
 	AnimTypeClass * Animation = nullptr; // SW.Animation=
 	int AnimationHeight = 0;             // SW.AnimationHeight=
+	bool HeightGiven = false;            // SW.AnimationHeight= given
 	bool FireIntoShroud = true;          // SW.FireIntoShroud=
 	std::string EvaDetected;             // EVA.Detected= (empty: the game's)
 	std::string EvaReady;                // EVA.Ready=
@@ -167,7 +168,10 @@ void Read_Super_Weapon_General(SuperWeaponTypeClass * type, INIClass * ini)
 	if (ini->ReadString(section, "SW.Animation", "", value, sizeof value) != 0) {
 		keys.Animation = AnimTypeClass::FindOrAllocate(value);
 	}
-	keys.AnimationHeight = ini->ReadInteger(section, "SW.AnimationHeight", keys.AnimationHeight);
+	if (ini->ReadString(section, "SW.AnimationHeight", "", value, sizeof value) != 0) {
+		keys.AnimationHeight = ini->ReadInteger(section, "SW.AnimationHeight", keys.AnimationHeight);
+		keys.HeightGiven = true;
+	}
 	keys.FireIntoShroud = ini->ReadBool(section, "SW.FireIntoShroud", keys.FireIntoShroud);
 	Read_Line(ini, section, "EVA.Detected", keys.EvaDetected);
 	Read_Line(ini, section, "EVA.Ready", keys.EvaReady);
@@ -297,10 +301,14 @@ void End_Fire(SuperClass const * super, CellStruct const & cell)
 	} else if (keys->Money < 0) {
 		super->Owner->TakeMoney(-keys->Money);
 	}
-	if (keys->Animation != nullptr) {
+	// Gamma 2 (0.2): the type's own animation and height when it plays
+	// them here.
+	int height = keys->AnimationHeight;
+	AnimTypeClass * const shown = Gamma2::Type_Anim(super, keys->Animation, keys->HeightGiven, height);
+	if (shown != nullptr) {
 		CoordStruct where{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
-		where.Z = MapClass::Instance.GetZPos(where) + keys->AnimationHeight;
-		AnimClass * const anim = new AnimClass(keys->Animation, where, 0, 1, 0x600, 0, false);
+		where.Z = MapClass::Instance.GetZPos(where) + height;
+		AnimClass * const anim = new AnimClass(shown, where, 0, 1, 0x600, 0, false);
 		if (anim != nullptr && !Gamma2::Anim_Visible(super)) { // Gamma 2 (0.2): SW.AnimationVisibility=
 			anim->Invisible = true;
 		}
@@ -308,6 +316,12 @@ void End_Fire(SuperClass const * super, CellStruct const & cell)
 	if (!said && !keys->EvaActivated.empty() && HouseClass::MuteSWLaunches == 0) {
 		VoxClass::Play(keys->EvaActivated.c_str(), -1, -1);
 	}
+}
+
+bool Anim_Keys_Given(SuperWeaponTypeClass const * type)
+{
+	SuperKeys const * const keys = Keys_Of(type);
+	return keys != nullptr && (keys->Animation != nullptr || keys->HeightGiven);
 }
 
 void Reset_Supers()

@@ -7,14 +7,20 @@
 
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
 #include "ini/iniclass.h"
+#include "map/mapclass.h"
+#include "radar/radarclass.h"
 #include "radar/radareventclass.h"
+#include "rules/rulesclass.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
+#include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
 #include "text/stricmp.h"
 
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -244,6 +250,68 @@ void Fired(SuperClass const * super, CellStruct const & cell)
 	if (keys != nullptr && keys->RadarEvent) {
 		RadarEventClass::Create(13, cell); // SuperweaponActivated, seen by every player
 	}
+}
+
+int Range_Reach(SuperWeaponTypeClass const * type)
+{
+	SuperKeys const * const keys = Keys_Of(type);
+	if (keys == nullptr || !keys->Range) {
+		return -1;
+	}
+	if (keys->Width > 0) {
+		return keys->Width > keys->Height ? keys->Width : keys->Height;
+	}
+	if (keys->Radius < 0.0) {
+		return 511;
+	}
+	return static_cast<int>(std::ceil(keys->Radius));
+}
+
+bool Psychic_Reveal(SuperClass const * super, CoordStruct const & coords)
+{
+	int const reach = super != nullptr ? Range_Reach(super->Type) : -1;
+	if (reach < 0) {
+		return false;
+	}
+	MapClass & map = MapClass::Instance;
+	// RevealArea2's centre: the cell drawn at the point.
+	int const x = coords.X + (TacticalClass::AdjustForZ(coords.Z) / -30) * 256;
+	int const y = coords.Y + (TacticalClass::AdjustForZ(coords.Z) / -30) * 256;
+	CellStruct const centre{static_cast<short>(x / 256), static_cast<short>(y / 256)};
+	if (!map.CoordinatesLegal(centre)) {
+		return true;
+	}
+	// RevealArea2's house: the player at this computer, or one revealing
+	// for it.
+	HouseClass * house = super->Owner;
+	HouseClass * const player = HouseClass::CurrentPlayer;
+	if (house != nullptr && player != nullptr && house != player) {
+		if ((house->RadarVisibleTo & (1u << (player->Type->ArrayIndex & 0x1F))) != 0) {
+			house = player;
+		}
+		if (house != player && house->IsAlliedWith(player) && RulesClass::Instance->AllyReveal) {
+			house = player;
+		}
+	}
+	if (house != player) {
+		return true;
+	}
+	int const left = centre.X - reach > 0 ? centre.X - reach : 0;
+	int const top = centre.Y - reach > 0 ? centre.Y - reach : 0;
+	int const right = centre.X + reach < 511 ? centre.X + reach : 511;
+	int const bottom = centre.Y + reach < 511 ? centre.Y + reach : 511;
+	for (int pass = 0; pass < 2; ++pass) {
+		for (int cy = top; cy <= bottom; ++cy) {
+			for (int cx = left; cx <= right; ++cx) {
+				CellStruct cell{static_cast<short>(cx), static_cast<short>(cy)};
+				if (!map.CoordinatesLegal(cell) || !In_Range(super->Type, centre, cell, 0.0)) {
+					continue;
+				}
+				RadarClass::Instance.RevealFogShroud(&cell, house, pass != 0);
+			}
+		}
+	}
+	return true;
 }
 
 int Post_Dependent(SuperClass const * super, int fallback)

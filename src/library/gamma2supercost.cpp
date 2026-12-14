@@ -52,7 +52,9 @@ struct CostKeys
 	std::string Text[5];                             // Text.Hold=, .Ready=, .Charging=, .Active=, .Preparing=
 	std::string Message[5];                          // Message.Detected=, .Ready=, .Launch=, .Activate=, .Abort=
 	int Visibility = Affects_Owner | Affects_Allies | Affects_Enemies; // SW.AnimationVisibility=
+	bool VisibilityGiven = false;
 	int Sound = -1;                                  // SW.Sound= (a sound index)
+	bool SoundGiven = false;                         // SW.Sound= given (even a name no sound has)
 };
 std::unordered_map<std::string, CostKeys> Keys; // by the weapon's ID, upper case
 
@@ -160,10 +162,12 @@ void Read_Super_Cost_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
 		}
 		if (mask != -1) {
 			keys.Visibility = mask;
+			keys.VisibilityGiven = true;
 		}
 	}
 	if (ini->ReadString(section, "SW.Sound", "", value, sizeof value) > 0) {
 		keys.Sound = VocClass::FindIndex(value);
+		keys.SoundGiven = true;
 	}
 }
 
@@ -327,6 +331,12 @@ bool Abort_Message(SuperClass const * super)
 	return true;
 }
 
+bool Sound_Given(SuperWeaponTypeClass const * type)
+{
+	CostKeys const * const keys = Keys_Of(type);
+	return keys != nullptr && keys->SoundGiven;
+}
+
 void Launched(SuperClass const * super, CellStruct const & cell)
 {
 	CostKeys const * const keys = super != nullptr ? Keys_Of(super->Type) : nullptr;
@@ -364,6 +374,12 @@ bool Anim_Visible(SuperClass const * super)
 {
 	CostKeys const * const keys = super != nullptr ? Keys_Of(super->Type) : nullptr;
 	return keys == nullptr || House_Allowed(keys->Visibility, super->Owner, HouseClass::CurrentPlayer);
+}
+
+bool Visibility_Given(SuperWeaponTypeClass const * type)
+{
+	CostKeys const * const keys = Keys_Of(type);
+	return keys != nullptr && keys->VisibilityGiven;
 }
 
 void Reset_Super_Cost()

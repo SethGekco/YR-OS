@@ -877,6 +877,8 @@ char const * Eva_Ready(SuperWeaponTypeClass const * type, char const * line);
 void Begin_Fire(SuperClass const * super);
 char const * Announce_Line(char const * line);
 void End_Fire(SuperClass const * super, CellStruct const & cell);
+// SW.Animation= or SW.AnimationHeight= given.
+bool Anim_Keys_Given(SuperWeaponTypeClass const * type);
 
 // Superweapon types (gamma1supertypes.cpp), read with the weapon
 // (Read_Super_Weapon_Type; a later read without a key keeps it).
