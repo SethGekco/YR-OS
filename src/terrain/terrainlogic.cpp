@@ -10,6 +10,7 @@
 #include "graphics/shpstruct.h"
 #include "ini/cciniclass.h"
 #include "library/gamma5.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -65,6 +66,11 @@ DamageState TerrainClass::ReceiveDamage(int * damage, int distance, WarheadTypeC
 		return result;
 	}
 	if (result != DamageState::NowDead) {
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 forest fires (Ares 0.8): a Sparky= and Wood=
+			// warhead sets an IsFlammable= tree alight.
+			Library::Gamma6::Sparked(this, warhead, *damage);
+		}
 		return result;
 	}
 	if (Type->SpawnsTiberium) { // +0x2B1

@@ -7,6 +7,7 @@
 // Not game functions: no addresses.
 #include "library/gamma2menu.h"
 #include "library/gamma2.h"
+#include "library/gamma6.h"
 
 #include "file/ccfileclass.h"
 #include "ini/cciniclass.h"
@@ -78,6 +79,8 @@ void Read_Settings()
 		ui.ReadCCFile(&file, false, false);
 	}
 	Read_Menu_Buttons(&ui);
+	// Gamma 6 (Ares 0.8): [VersionInfo] for the debug log.
+	Gamma6::Read_Version(&ui);
 }
 
 int Button_Of(int menu, int id)

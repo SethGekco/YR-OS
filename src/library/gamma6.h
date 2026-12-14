@@ -14,12 +14,14 @@ class AbstractClass;
 class AircraftClass;
 class AnimClass;
 class AnimTypeClass;
+class BSurface;
 class BuildingClass;
 class BuildingTypeClass;
 class BulletClass;
 class BulletTypeClass;
 class CCINIClass;
 class CellClass;
+class ConvertClass;
 class FactoryClass;
 class FootClass;
 class HouseClass;
@@ -30,9 +32,11 @@ class ObjectClass;
 class ParticleSystemTypeClass;
 class Randomizer;
 class RulesClass;
+struct SHPStruct;
 class SuperWeaponTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
+class TerrainClass;
 class UnitClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
@@ -313,6 +317,94 @@ struct ExpiryFire
 };
 int Expiry_Fires(AnimTypeClass const * type, CoordStruct const & here, Randomizer & random, ExpiryFire * fires);
 void Expired(AnimClass * anim);
+
+// 0.8's forest fires (gamma6forest.cpp). Sparked (TerrainClass::
+// ReceiveDamage, a hit the tree lives through): Sets_Alight, a Sparky=yes
+// and Wood=yes warhead with damage on an [TerrainType] IsFlammable=yes
+// tree, ignites it (TerrainClass::Ignite: wood, no ore, the first two
+// [AudioVisual] TreeFire= animations). Burn_Trees (the main loop, after
+// LogicClass::Update; YR's trees have no update of their own): each
+// burning tree's Fire_Spread, one frame in a hundred, gives every
+// terrain object of the eight cells around a [General] TreeFlammability=
+// chance, then ignites the IsFlammable=yes ones not yet alight (at most
+// Most_Caught). Burning down is gamemd's (the fire's damage, then
+// Extinguish).
+enum { Most_Caught = 16 };
+bool Sets_Alight(TerrainClass const * tree, WarheadTypeClass const * warhead, int damage);
+void Sparked(TerrainClass * tree, WarheadTypeClass const * warhead, int damage);
+int Fire_Spread(TerrainClass const * tree, Randomizer & random, TerrainClass ** caught);
+void Burn_Trees();
+
+// 0.8's academies (gamma6academy.cpp), read by Read_Techno_Type
+// (Read_Academy_Keys, building types). Academy (the Init promotions of
+// UnitClass, its constructor's too, InfantryClass, AircraftClass and
+// BuildingClass, after gamemd's own): a Trainable=yes object's Veterancy
+// raised to Academy_Bonus, the best of its owner's live academies'
+// [BuildingType] Academy.InfantryVeterancy= (infantry, Organic=yes
+// vehicles), .AircraftVeterancy= (aircraft, ConsideredAircraft=yes
+// vehicles), .VehicleVeterancy= (other vehicles) or .BuildingVeterancy=
+// (no stacking; at most elite, 2.0), for types in Academy.Types= (empty:
+// all) and not in Academy.Ignore=; a higher level stays.
+void Read_Academy_Keys(TechnoTypeClass const * type, INIClass * ini);
+double Academy_Bonus(TechnoClass const * techno);
+void Academy(TechnoClass * techno);
+void Reset_Academy();
+
+// 0.8's mod information (gamma6version.cpp). Read_Version (Gamma 2's
+// Read_Settings, as uimd.ini is read for the UI): [VersionInfo] Name=
+// (Yuri's Revenge) and Version= (1.001), at most 63 characters each,
+// then a debug log line with both (shown nowhere else, as the page says).
+void Read_Version(INIClass * ui);
+char const * Mod_Name();
+char const * Mod_Version();
+void Reset_Version();
+
+// 0.7's loading themes (gamma6theme.cpp). Read_Country_Themes (Read_General:
+// [Country] LoadingTheme=), Read_Map_Theme (ScenarioClass::StartScenario,
+// the mission file it reads for its movie: [Basic] LoadingTheme=).
+// Loading_Theme (StartScenario's theme, in place of LOADING's index): a
+// mission (GameMode 0) its map's, a match the local player's country's
+// (NodeNameType::Array's first); none: -1, no music; not given: `fallback`.
+void Read_Country_Themes(CCINIClass * ini);
+void Read_Map_Theme(INIClass * map);
+int Loading_Theme(int fallback);
+void Reset_Theme();
+
+// 0.7's side dialog backgrounds (gamma6dialog.cpp). Read_Side_Dialogs
+// (Read_General): [Side] DialogBackground.Image= (an SHP) and
+// DialogBackground.Palette= (a PAL). Side_Dialog (OwnerDraw's dialog
+// painting in game, after gamemd's and Alpha 8's choice): with both given
+// and both files there, the side's, loaded once (Library::Clear frees
+// them); else false, the choice stands. Dialog_File: a name as read.
+void Read_Side_Dialogs(CCINIClass * ini);
+char const * Dialog_File(int side, bool image);
+bool Side_Dialog(int side, SHPStruct *& shape, ConvertClass *& convert);
+void Reset_Dialog();
+
+// 0.7's score screens (gamma6score.cpp). Read_Side_Scores (Read_General):
+// [Side] CampaignScore.Background=, .Transition=, .Animation=, .Palette=,
+// .UnderParTheme=, .OverParTheme=; MultiplayerScore.Background=,
+// .Palette=, .Bars=, .WinTheme=, .LoseTheme=; GraphicalText.Image=,
+// .Palette=. Campaign_Score_File (OwnerDraw's score art: 0 the
+// background, 1 the transition, 2 the animation, 3 the palette) and
+// Multiplayer_Score_File: the side's name at every screen size, else
+// `fallback`. Score_Bar_File: the side's bar name (every ~~ the bar's
+// 01 to 10); Score_Bar (LoadScreen::Bar_Picture): its picture, loaded when
+// first asked; null without one or its file. The themes (the mission
+// score's under or over par; the match score's won, the local player's
+// IsWinner, or lost): the local player's side's, none -1, else `fallback`.
+// Text_Shape, Text_Convert (the tactical view's banner): the local
+// player's side's, loaded once, else `fallback`.
+void Read_Side_Scores(CCINIClass * ini);
+char const * Campaign_Score_File(int side, int which, char const * fallback);
+char const * Multiplayer_Score_File(int side, bool palette, char const * fallback);
+bool Score_Bar_File(int side, int bar, char * name, int size);
+BSurface * Score_Bar(int side, int bar);
+int Campaign_Score_Theme(bool underPar, int fallback);
+int Multiplayer_Score_Theme(int fallback);
+SHPStruct * Text_Shape(SHPStruct * fallback);
+ConvertClass * Text_Convert(ConvertClass * fallback);
+void Reset_Score();
 
 // CellSpread past 11 (new/cellspread; gamma6spread.cpp). Spread_Cells, in
 // MapClass::DamageArea for its ring (CellSpread + 0.99, truncated), after

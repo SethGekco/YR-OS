@@ -11,6 +11,7 @@
 #include "library/alpha1.h"
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "sidebar/sidebarclass.h"
@@ -1104,6 +1105,8 @@ void LoadScoreShapes(int side)
 			return;
 		}
 	}
+	// LIBRARY Gamma6 [Side] CampaignScore.Background=, .Transition=,
+	// .Animation= (Ares 0.7), at every size, in the names below.
 	// The name table at 0x844C58: per side the small and the medium name
 	// of each shape. The third side's small names are the Soviet ones (the
 	// same strings, 0x84528C, 0x845270, 0x845258).
@@ -1114,11 +1117,14 @@ void LoadScoreShapes(int side)
 	};
 	int const row = side == 0 ? 0 : side == 1 ? 1 : 2;
 	int const size = Drawing::RenderWidth == 640 ? 0 : 1; // 0x8A00A4
-	ScreenBackgroundShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(names[row][0][size],
+	ScreenBackgroundShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(
+		(Library::Points ? Library::Gamma6::Campaign_Score_File(side, 0, names[row][0][size]) : names[row][0][size]),
 		ScreenBackgroundAllocated)); // 0x4A38D0; 0xB0FB34
-	ScreenTopShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(names[row][1][size],
+	ScreenTopShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(
+		(Library::Points ? Library::Gamma6::Campaign_Score_File(side, 1, names[row][1][size]) : names[row][1][size]),
 		ScreenTopAllocated)); // 0xB0FB00
-	ScreenAnimShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(names[row][2][size],
+	ScreenAnimShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(
+		(Library::Points ? Library::Gamma6::Campaign_Score_File(side, 2, names[row][2][size]) : names[row][2][size]),
 		ScreenAnimAllocated)); // 0xB0FB30
 }
 
@@ -1141,7 +1147,10 @@ void LoadEndScoreShape(int side)
 	};
 	int const row = side == 0 ? 0 : side == 1 ? 1 : 2;
 	int const size = Drawing::RenderWidth == 640 ? 0 : 1; // 0x8A00A4
-	MPScreenShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(names[row][size],
+	// LIBRARY Gamma6 [Side] MultiplayerScore.Background= (Ares 0.7), at
+	// every size.
+	MPScreenShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(
+		(Library::Points ? Library::Gamma6::Multiplayer_Score_File(side, false, names[row][size]) : names[row][size]),
 		MPScreenAllocated)); // 0x4A38D0; 0xB0FB1C
 }
 
@@ -1191,7 +1200,9 @@ void LoadScorePalette(int side)
 	}
 	// 0x844BC8: ASCORE.PAL, SSCORE.PAL, YSCORE.PAL (side in ECX).
 	char const * const name = side == 0 ? "ASCORE.PAL" : side == 1 ? "SSCORE.PAL" : "YSCORE.PAL";
-	ConvertClass::CreateFromFile(name, ScorePalette, ScreenAnimConvert); // 0x72ADE0; 0xB0FBA4, 0xB0FBA8
+	// LIBRARY Gamma6 [Side] CampaignScore.Palette= (Ares 0.7).
+	ConvertClass::CreateFromFile((Library::Points ? Library::Gamma6::Campaign_Score_File(side, 3, name) : name), ScorePalette,
+		ScreenAnimConvert); // 0x72ADE0; 0xB0FBA4, 0xB0FBA8
 }
 
 // gamemd 0x72D650 OwnerDraw::FreeScoreShapes() (?)
@@ -1255,7 +1266,9 @@ void LoadEndScorePalette(int side)
 	}
 	// 0x844BD4: MPASCRN.PAL, MPSSCRN.PAL, MPYSCRN.PAL (side in ECX).
 	char const * const name = side == 0 ? "MPASCRN.PAL" : side == 1 ? "MPSSCRN.PAL" : "MPYSCRN.PAL";
-	ConvertClass::CreateFromFile(name, EndScorePalette, MPScreenConvert); // 0x72ADE0; 0xB0FBB0, 0xB0FBB4
+	// LIBRARY Gamma6 [Side] MultiplayerScore.Palette= (Ares 0.7).
+	ConvertClass::CreateFromFile((Library::Points ? Library::Gamma6::Multiplayer_Score_File(side, true, name) : name),
+		EndScorePalette, MPScreenConvert); // 0x72ADE0; 0xB0FBB0, 0xB0FBB4
 }
 
 // gamemd 0x72D910 OwnerDraw::FreeEndScoreShape() (?)

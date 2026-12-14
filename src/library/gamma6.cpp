@@ -22,6 +22,7 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Particle_Keys(type, ini);
 	Read_Combat_Keys(type, ini);
 	Read_Designator_Keys(type, ini);
+	Read_Academy_Keys(type, ini);
 }
 
 void Read_General(CCINIClass * ini)
@@ -31,6 +32,9 @@ void Read_General(CCINIClass * ini)
 	Read_Voice_General(ini);
 	Read_Dim_General(ini);
 	Read_Combat_General(ini);
+	Read_Country_Themes(ini);
+	Read_Side_Dialogs(ini);
+	Read_Side_Scores(ini);
 }
 
 void Reset()
@@ -45,6 +49,11 @@ void Reset()
 	Reset_Particles();
 	Reset_Combat();
 	Reset_Range();
+	Reset_Academy();
+	Reset_Version();
+	Reset_Theme();
+	Reset_Dialog();
+	Reset_Score();
 	Reset_Defaults();
 }
 

@@ -1117,6 +1117,8 @@ void BuildingClass::Init()
 			if (Owner != nullptr && Library::Gamma4::Veteran_Building(Owner->Type, Type)) {
 				Veterancy.SetVeteran(true);
 			}
+			// LIBRARY Gamma6 Academy.* (Ares 0.8).
+			Library::Gamma6::Academy(this);
 		}
 	}
 	if (Type == nullptr || !Type->SecretLab) {

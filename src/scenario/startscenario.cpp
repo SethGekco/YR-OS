@@ -10,6 +10,8 @@
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "ini/cciniclass.h"
+#include "library/gamma6.h"
+#include "library/library.h"
 #include "movie/movie.h"
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
@@ -128,11 +130,18 @@ bool ScenarioClass::StartScenario(char const * name, bool briefing, int campaign
 				Game::PlayMovieByIndex(movie, -1, 1, 1, 1); // 0x5BF260
 			}
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 [Basic] LoadingTheme= (Ares 0.7).
+			Library::Gamma6::Read_Map_Theme(&ini);
+		}
 		// The file's destructor (0x43AE50, 0x431B80) and the INI's (0x5256F0).
 	}
 
 	Debug::Log("Reading scenario: %s\n", name); // 0x83D890
-	ThemeClass::Instance.Play(ThemeClass::Instance.FindIndex("LOADING")); // 0x721210, 0x720BB0; 0x82C1BC
+	// LIBRARY Gamma6 LoadingTheme= (Ares 0.7): the mission's or the
+	// country's.
+	ThemeClass::Instance.Play((Library::Points ? Library::Gamma6::Loading_Theme(ThemeClass::Instance.FindIndex("LOADING"))
+		: ThemeClass::Instance.FindIndex("LOADING"))); // 0x721210, 0x720BB0; 0x82C1BC
 	if (!Read_Scenario(name)) { // 0x684620
 		WWMouseClass::Instance->ShowCursor(); // slot 4
 		Leave();

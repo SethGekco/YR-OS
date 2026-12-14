@@ -31,6 +31,7 @@
 #include "layer/layerclass.h"
 #include "layer/logicclass.h"
 #include "library/gamma1.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -1766,6 +1767,8 @@ bool Game::MainLoop()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 (Ares 0.1): alpha lights follow their objects.
 		Library::Gamma1::Move_Alpha_Lights();
+		// LIBRARY Gamma6 forest fires (Ares 0.8): the fires spread.
+		Library::Gamma6::Burn_Trees();
 	}
 
 	int scroll = ScrollRate; // 0x82A030

@@ -4,6 +4,8 @@
 #include "display/displayclass.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/gamma6.h"
+#include "library/library.h"
 #include "platform/postmessage.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -168,7 +170,11 @@ std::intptr_t ScoreClass::Dialog_Procedure(void * dialog, unsigned message, std:
 		WideChar number[32];
 		Format(number, NumberFormat, kills);
 		Show_Text(dialog, 0x6F6, number);
-		ThemeClass::Instance.Play(ThemeClass::Instance.FindIndex("SCORE")); // 0x721210, 0x720BB0; 0x82FEBC
+		// LIBRARY Gamma6 [Side] CampaignScore.UnderParTheme=,
+		// .OverParTheme= (Ares 0.7).
+		ThemeClass::Instance.Play((Library::Points
+				? Library::Gamma6::Campaign_Score_Theme(underPar, ThemeClass::Instance.FindIndex("SCORE"))
+				: ThemeClass::Instance.FindIndex("SCORE"))); // 0x721210, 0x720BB0; 0x82FEBC
 		return 0;
 	}
 

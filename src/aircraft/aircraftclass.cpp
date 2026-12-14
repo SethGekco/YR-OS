@@ -239,6 +239,10 @@ void AircraftClass::Init()
 				}
 			}
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 Academy.* (Ares 0.8).
+			Library::Gamma6::Academy(this);
+		}
 		PrimaryFacing.SetROT(Type->ROT);   // +0x388; type +0x71C
 		SecondaryFacing.SetROT(Type->ROT); // +0x3A0
 		SecondaryFacing.SetCurrent(PrimaryFacing.Current()); // 0x4C93D0

@@ -1,6 +1,7 @@
 #include "ui/loadscreenbars.h"
 
 #include "library/alpha8.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "scenario/scenarioclass.h"
 #include "ui/pcx.h"
@@ -31,6 +32,11 @@ BSurface * LoadScreen::Bar_Picture(int bar)
 		// MP04SCRN10.PCX.
 		if (Library::Alpha8::Fourth_Ui(side)) {
 			return Library::Alpha8::Fourth_Bar(side, bar);
+		}
+		// LIBRARY Gamma6 [Side] MultiplayerScore.Bars= (Ares 0.7); a
+		// file not there, gamemd's.
+		if (BSurface * const own = Library::Gamma6::Score_Bar(side, bar)) {
+			return own;
 		}
 	}
 	if (side < 0 || side > 2 || bar < 0 || bar > 9) {

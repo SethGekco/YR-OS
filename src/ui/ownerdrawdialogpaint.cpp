@@ -8,6 +8,7 @@
 #include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
 #include "library/alpha8.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "pending/seams_net.h"
 #include "platform/sleep.h"
@@ -242,6 +243,11 @@ void OwnerDraw::Paint(void * dialog)
 					// PUDLGBK04.SHP with DIALOG04.PAL.
 					Library::Alpha8::Fourth_Dialog(side, shape, convert);
 				}
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma6 DialogBackground.Image=, .Palette= (Ares
+				// 0.7).
+				Library::Gamma6::Side_Dialog(side, shape, convert);
 			}
 		} else {
 			shape = DialogBackgroundShapes[0]; // 0xB0FC80

@@ -1,5 +1,7 @@
 #include "unit/unitclass.h"
 
+#include "library/gamma6.h"
+#include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
@@ -324,6 +326,10 @@ UnitClass::UnitClass(UnitTypeClass * type, HouseClass * owner)
 		if (Owner != nullptr && Owner->WarFactoryInfiltrated && !Type->Naval && Type->Trainable) { // +0x2C0; type +0xCCE, +0xC8E
 			Veterancy.SetVeteran(true);
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 Academy.* (Ares 0.8).
+			Library::Gamma6::Academy(this);
+		}
 		if (Type->Gunner) { // type +0x805
 			SetCurrentWeaponNumber(0); // 0x70DC70
 		}
@@ -409,6 +415,10 @@ void UnitClass::Init()
 	}
 	if (Owner != nullptr && Owner->WarFactoryInfiltrated && !Type->Naval && Type->Trainable) { // +0x2C0, +0xCCE, +0xC8E
 		Veterancy.SetVeteran(true);
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 Academy.* (Ares 0.8).
+		Library::Gamma6::Academy(this);
 	}
 	if (Type->Gunner) { // +0x805
 		SetCurrentWeaponNumber(0);

@@ -1,6 +1,7 @@
 #include "infantry/infantryclass.h"
 
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma6.h"
 
 // gamemd 0x51FAF0 InfantryClass::GetType() const
 ObjectTypeClass * InfantryClass::GetType() const
@@ -726,6 +727,10 @@ void InfantryClass::Init()
 	}
 	if (Owner != nullptr && Owner->BarracksInfiltrated && Type->Trainable) {
 		Veterancy.SetVeteran(true);
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 Academy.* (Ares 0.8).
+		Library::Gamma6::Academy(this);
 	}
 	Health = type->Strength;
 	EstimatedHealth = type->Strength;

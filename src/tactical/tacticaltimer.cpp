@@ -9,6 +9,8 @@
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
+#include "library/gamma6.h"
+#include "library/library.h"
 #include "platform/wprintf.h"
 
 #include <cstdarg>
@@ -108,11 +110,15 @@ void TacticalClass::DrawScreenText(WideChar const * text)
 		return;
 	}
 	int const frame = EndGameGraphicsFrame;
-	SHPStruct * const shape = FileSystem::GRFXTXT_SHP;
-	if (frame != -1 && FileSystem::GRFXTXT_Convert != nullptr && shape != nullptr && frame < shape->Frames) { // +0x06
+	// LIBRARY Gamma6 [Side] GraphicalText.Image=, .Palette= (Ares 0.7).
+	SHPStruct * const shape
+		= Library::Points ? Library::Gamma6::Text_Shape(FileSystem::GRFXTXT_SHP) : FileSystem::GRFXTXT_SHP;
+	ConvertClass * const convert
+		= Library::Points ? Library::Gamma6::Text_Convert(FileSystem::GRFXTXT_Convert) : FileSystem::GRFXTXT_Convert;
+	if (frame != -1 && convert != nullptr && shape != nullptr && frame < shape->Frames) { // +0x06
 		Point2D const where{(DSurface::ViewBounds.Width - shape->Width) / 2,   // 0x886FA8; +0x02
 			(DSurface::ViewBounds.Height - shape->Height) / 2};               // 0x886FAC; +0x04
-		CC_Draw_Shape(DSurface::Composite, FileSystem::GRFXTXT_Convert, shape, frame, &where, &DSurface::ViewBounds,
+		CC_Draw_Shape(DSurface::Composite, convert, shape, frame, &where, &DSurface::ViewBounds,
 			0, nullptr, 0, 0, 1000, 0, nullptr, 0, 0, 0); // 0x4AED70
 		return;
 	}
