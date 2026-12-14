@@ -7,6 +7,8 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/surface.h"
+#include "library/delta1.h"
+#include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "power/powerclass.h"
 #include "radar/radarclass.h"
@@ -41,7 +43,8 @@ constexpr int BottomStripHeight = 0x20;
 // doubled (the callers here have it inlined).
 int VisibleRows()
 {
-	int const top = ScenarioClass::Instance->PlayerSideIndex != 0 ? 0x12 : 0x1A; // 0xA8B230; +0x34B8
+	int const top = (Library::Points ? !Library::Delta1::GDI_Positions(ScenarioClass::Instance->PlayerSideIndex == 0) // LIBRARY Delta1 (Phobos 0.1)
+										   : ScenarioClass::Instance->PlayerSideIndex != 0) ? 0x12 : 0x1A; // 0xA8B230; +0x34B8
 	return (DSurface::SidebarBounds.Height - SidebarClass::StripTop - top - 7 + DSurface::SidebarBounds.Y) / 50;
 }
 
@@ -62,7 +65,10 @@ void AddTip(unsigned id, GadgetClass const & gadget, char const * text, bool las
 // gamemd 0x6A5090 SidebarClass::SetSideLayout() (?)
 void SidebarClass::SetSideLayout()
 {
-	int const side = ScenarioClass::Instance->PlayerSideIndex; // 0xA8B230; +0x34B8
+	// LIBRARY Delta1 Sidebar.GDIPositions= (Phobos 0.1): 0 for the GDI
+	// positions.
+	int const side = Library::Points ? (Library::Delta1::GDI_Positions(ScenarioClass::Instance->PlayerSideIndex == 0) ? 0 : 1)
+									  : ScenarioClass::Instance->PlayerSideIndex; // 0xA8B230; +0x34B8
 	if (side == 0) {
 		SellButtonOffset = 0x40;
 		TabButtonSpacing = 0x1D;
@@ -100,7 +106,10 @@ void SidebarClass::PlaceSidebar(bool fromScreen)
 		bounds.X = view.Width + view.X;
 		bounds.Height = view.Height + BottomStripHeight + view.Y - 0x9E;
 	}
-	int const side = ScenarioClass::Instance->PlayerSideIndex; // 0xA8B230; +0x34B8
+	// LIBRARY Delta1 Sidebar.GDIPositions= (Phobos 0.1): 0 for the GDI
+	// positions.
+	int const side = Library::Points ? (Library::Delta1::GDI_Positions(ScenarioClass::Instance->PlayerSideIndex == 0) ? 0 : 1)
+									  : ScenarioClass::Instance->PlayerSideIndex; // 0xA8B230; +0x34B8
 	CameoRowSpacing = 0x32;
 	StripHeight = VisibleRows() * 50; // read anew: the side, StripTop, the bounds
 	ScrollButtonY = StripTop + 7 + StripHeight;

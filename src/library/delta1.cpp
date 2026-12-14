@@ -11,6 +11,7 @@
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "platform/stricmp.h"
+#include "super/superweapontypeclass.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -105,6 +106,7 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 		Technos.erase(type);
 	}
 	char const * const section = type->ID;
+	Read_Description(type, section, ini);
 	char const * const keys[] = {"LowSelectionPriority", "HealthBar.Hide", "Deployed.RememberTarget", "PowersUp.Owner",
 		"PowersUp.Buildings"};
 	bool any = false;
@@ -178,6 +180,14 @@ void Read_General(CCINIClass * ini)
 		return;
 	}
 	Filtering = CCINIClass::INI_RA2MD.ReadBool("Phobos", "PrioritySelectionFiltering", true);
+	Read_Side_Keys(ini);
+}
+
+void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini)
+{
+	if (type != nullptr) {
+		Read_Description(type, type->ID, ini);
+	}
 }
 
 void Detonated(WarheadTypeClass const * warhead, CoordStruct const & coords, TechnoClass * firer)
@@ -329,6 +339,8 @@ void Reset()
 	Radii.clear();
 	Filtering = true;
 	Reset_Deploy();
+	Reset_UI();
+	Reset_Media();
 }
 
 } // namespace Delta1

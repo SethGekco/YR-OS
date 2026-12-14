@@ -1,5 +1,6 @@
 #include "sidebar/sidebarclass.h"
 
+#include "library/delta1.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -1870,6 +1871,12 @@ WideChar const * StripClass::GetTip(int slot)
 		at = Library::Gamma3::Slot(*this, index, at); // LIBRARY Gamma3 Whiteboy fix (Ares 0.3)
 	}
 	BuildType const & cameo = *at;
+	if constexpr (Library::Points) {
+		// LIBRARY Delta1 [ToolTips] ExtendedToolTips= (Phobos 0.1).
+		if (WideChar const * const tip = Library::Delta1::Extended_Tip(cameo.ItemType, cameo.ItemIndex)) {
+			return tip;
+		}
+	}
 	if (cameo.ItemType == AbstractType::Special) { // +0x04; 0x1F
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma2 Money.Amount= (Ares 0.2): the cost in the tip.

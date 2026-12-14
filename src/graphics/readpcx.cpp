@@ -3,6 +3,8 @@
 #include "drawing/drawing.h"
 #include "file/ccfileclass.h"
 #include "graphics/surface.h"
+#include "library/delta1.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/pending.h"
 
@@ -141,7 +143,8 @@ Surface * Read_PCX_File(CCFileClass * file, void * palette, void * buffer, int s
 		unsigned const columns = static_cast<unsigned>(width);
 		unsigned const rowCount = static_cast<unsigned>(height);
 
-		if (header.Planes == 3) {
+		// LIBRARY Delta1 (Phobos 0.1): four planes (32 bits) as three.
+		if (header.Planes == 3 || (Library::Points && Library::Delta1::Full_Colour_Planes(header.Planes))) {
 			unsigned char * const line = static_cast<unsigned char *>(::operator new(lineBytes, std::nothrow));
 			if (line == nullptr) {
 				surface->Unlock();  // slot 24

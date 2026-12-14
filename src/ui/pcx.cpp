@@ -4,6 +4,7 @@
 #include "file/ccfileclass.h"
 #include "graphics/readpcx.h"
 #include "library/alpha8.h"
+#include "library/delta1.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "graphics/surface.h"
@@ -221,7 +222,9 @@ bool PCX::ForceLoadFile(char const * name, int mode, int remap)
 	if (surface == nullptr) {
 		return false; // the file's destructor inline
 	}
-	if (mode == 2) {
+	// LIBRARY Delta1 (Phobos 0.1): a full-colour picture kept as read;
+	// here and below.
+	if (mode == 2 && (!Library::Points || !Library::Delta1::Full_Colour_Surface(surface))) {
 		// Each colour packed: each byte shifted right (8 bits, the count
 		// masked to five), then left into place (32 bits); the low word kept.
 		unsigned short pixels[0x100];
@@ -251,7 +254,7 @@ bool PCX::ForceLoadFile(char const * name, int mode, int remap)
 	} else if (mode == 1) {
 		std::memcpy(static_cast<void *>(&entry.Palette), colors, sizeof(colors)); // rep movsd, 0xC0 words
 	}
-	if (remap != 0 && mode == 1) {
+	if (remap != 0 && mode == 1 && (!Library::Points || !Library::Delta1::Full_Colour_Surface(surface))) {
 		RectangleStruct rect;
 		surface->GetRect(&rect); // slot 30
 		auto * const bytes = static_cast<unsigned char *>(surface->Lock(0, 0));

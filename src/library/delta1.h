@@ -6,6 +6,7 @@
 // Delta series carry what they keep. Phobos is a family of its own, chosen
 // beside an Ares (Gamma) series or alone. Sources src/library/delta1*.cpp.
 
+#include "core/basicstructures.h"
 #include "runtime/structures.h"
 
 struct RectangleStruct;
@@ -22,6 +23,10 @@ class UnitClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
 class AnimTypeClass;
+class SuperWeaponTypeClass;
+struct ToolTipManagerData;
+class Surface;
+enum class AbstractType : int;
 
 namespace Library {
 namespace Delta1 {
@@ -100,6 +105,83 @@ void Note_Deploy_Target(UnitClass const * unit);
 void Deployed(UnitClass * unit, BuildingClass * building);
 void Construction_Done(BuildingClass * building);
 void Reset_Deploy();
+
+// The score screens' themes (delta1ui.cpp): [Side] IngameScore.WinTheme=,
+// IngameScore.LoseTheme= (theme IDs; Read_Side_Keys, from Read_General).
+// Score_Theme (the multiplayer and the campaign score screen, over Ares'
+// choice): the player's side's theme for a won or lost game, else
+// `fallback`. Modelled: the campaign's screen too, won or not as the
+// player's house says (IsWinner).
+void Read_Side_Keys(CCINIClass * ini);
+int Score_Theme(int fallback);
+
+// [Side] Sidebar.GDIPositions= (delta1ui.cpp; yes for the first side, no
+// for the others: gamemd's own): GDI_Positions (SidebarClass's layout and
+// the strips' rows, where gamemd asks whether the player's side is the
+// first) answers for the player's side; `fallback` when not given.
+bool GDI_Positions(bool fallback);
+
+// Extended sidebar tooltips (delta1ui.cpp). Read_UI_Keys (uimd.ini, read
+// once when a key is first asked for): [ToolTips] ExtendedToolTips= (no), CostLabel=,
+// PowerLabel=, TimeLabel= (string table labels; none: $, U+26A1, U+231A),
+// MaxWidth= (0: none); RA2MD.INI [Phobos] ToolTipDescriptions= (yes).
+// Read_Description (Read_Techno_Type, Read_Super_Weapon_Type):
+// UIDescription= (a string table label). Extended_Tip (StripClass::GetTip):
+// a techno's name, cost, a building's power (signed) and description; a
+// super weapon's name, cost (Ares' Money.Amount=), recharge time (m:ss)
+// and description; up to 1023 characters. Keep_Tip (ToolTipManager::
+// Process, as it copies the 256 units it has room for) keeps the whole
+// text, Tip_Text gives it back for the same tip (CCToolTip::Update and
+// DrawText); Tip_Width is MaxWidth= for the text's width; Tip_Area lets a
+// sidebar tip reach into the view (CCToolTip::Update), and
+// Draw_Straddling draws one that crosses into it on both surfaces
+// (CCToolTip::DrawText). Tab_Switched (the four tab hotkeys): the tip on
+// show is taken away (gamemd left it). Modelled: the line layout; the
+// recharge time at 15 frames a second.
+void Read_UI_Keys(CCINIClass * ui);
+void Read_Description(void const * type, char const * section, INIClass * ini);
+void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini);
+bool Extended_Tips();
+WideChar const * Extended_Tip(AbstractType kind, int index);
+void Keep_Tip(WideChar const * text);
+WideChar const * Tip_Text(WideChar const * shown);
+int Tip_Width(int fallback);
+RectangleStruct const * Tip_Area(RectangleStruct const * fallback);
+bool Draw_Straddling(ToolTipManagerData const & from, bool fullRedraw);
+void Tab_Switched();
+
+// uimd.ini [LoadingScreen] DisableEmptySpawnPositions= (no; delta1ui.cpp,
+// Read_UI_Keys; PreviewClass::DrawMap): the black squares gamemd puts on
+// the preview's starts left off (a house's marker still drawn on its own).
+bool Spawn_Dots_Hidden();
+void Reset_UI();
+
+// -icon <file> (delta1media.cpp): Start_Up (Library::Start_Up) keeps the
+// argument after -icon as given (a path absolute or relative to the game's
+// folder); Window_Icon (MainWindow::Create) is that .ico file's icon, else
+// (none given, or it cannot be loaded) gamemd's own.
+void Start_Up(int argc, char const * const * argv);
+void * Window_Icon(void * instance);
+
+// Full-colour PCX (delta1media.cpp). Full_Colour_Planes (Read_PCX_File):
+// a picture of four 8-bit planes is read as one of three is, to 16-bit
+// pixels (the fourth plane, alpha, dropped). Full_Colour_Surface
+// (PCX::ForceLoadFile): a picture the reader made 16-bit is kept as it
+// is, not mapped through a palette (mode 2) or remapped (mode 1).
+// Modelled: "of any bitness" as 24 and 32 bits.
+bool Full_Colour_Planes(int planes);
+bool Full_Colour_Surface(Surface const * surface);
+
+// PCX loading screens (delta1media.cpp; LoadProgressManager::Draw): a
+// background named *.pcx (File.LoadScreen=, a country's own, a co-op
+// mission's, the campaign's LS800BkgdName=) is not read as a shape (Is_PCX);
+// Draw_Load_Screen draws it from the PCX cache (16-bit) centred on `area`
+// (the screen; the campaign's middle band), cropped to it when bigger,
+// and lets the picture go unless it was cached before. Modelled: the
+// campaign's band, and a shape's place as gamemd's.
+bool Is_PCX(char const * name);
+bool Draw_Load_Screen(Surface * surface, RectangleStruct const & area, char const * name);
+void Reset_Media();
 
 void Reset();
 

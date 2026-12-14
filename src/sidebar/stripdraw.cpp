@@ -5,6 +5,7 @@
 
 #include "sidebar/sidebarclass.h"
 
+#include "library/delta1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
@@ -542,7 +543,8 @@ void StripClass::Draw(bool full)
 			break;
 		}
 	}
-	int const sideRoom = ScenarioClass::Instance->PlayerSideIndex != 0 ? 0x12 : 0x1A; // 0xA8B230; +0x34B8
+	int const sideRoom = (Library::Points ? !Library::Delta1::GDI_Positions(ScenarioClass::Instance->PlayerSideIndex == 0) // LIBRARY Delta1 (Phobos 0.1)
+										   : ScenarioClass::Instance->PlayerSideIndex != 0) ? 0x12 : 0x1A; // 0xA8B230; +0x34B8
 	int const rows = (DSurface::SidebarBounds.Height - SidebarClass::StripTop - sideRoom - 7 + DSurface::SidebarBounds.Y) / 50 // 0x886F9C, 0xB0B4F8, 0x886F94
 		+ (unknown_3F != 0 ? 1 : 0);
 	if (player != observer) {

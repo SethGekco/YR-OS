@@ -19,6 +19,7 @@
 #include "graphics/surface.h"
 #include "housetype/housetypeclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "library/delta1.h"
 #include "platform/time.h"
 #include "platform/windowops.h"
 #include "session/framecrc.h"
@@ -335,6 +336,10 @@ void SetStructureTabCommandClass::Execute(unsigned) const
 		return;
 	}
 	sidebar.SetTab(0); // 0x6A7590
+	if constexpr (Library::Points) {
+		// LIBRARY Delta1 (Phobos 0.1): the tip on show goes.
+		Library::Delta1::Tab_Switched();
+	}
 	// The building the tab follows.
 	TechnoClass * const object = TechnoClass::GetStructureTabObject(); // 0x7342A0
 	if (object != nullptr) {
@@ -382,6 +387,10 @@ void SetDefenseTabCommandClass::Execute(unsigned) const
 		return;
 	}
 	sidebar.SetTab(1); // 0x6A7590
+	if constexpr (Library::Points) {
+		// LIBRARY Delta1 (Phobos 0.1): the tip on show goes.
+		Library::Delta1::Tab_Switched();
+	}
 	// The building the tab follows.
 	TechnoClass * const object = TechnoClass::GetDefenseTabObject(); // 0x7342B0
 	if (object != nullptr) {
@@ -429,6 +438,10 @@ void SetInfantryTabCommandClass::Execute(unsigned) const
 		return;
 	}
 	sidebar.SetTab(2); // 0x6A7590
+	if constexpr (Library::Points) {
+		// LIBRARY Delta1 (Phobos 0.1): the tip on show goes.
+		Library::Delta1::Tab_Switched();
+	}
 }
 
 // gamemd 0x538400 SetUnitTabCommandClass::~SetUnitTabCommandClass()
@@ -468,6 +481,10 @@ void SetUnitTabCommandClass::Execute(unsigned) const
 		return;
 	}
 	sidebar.SetTab(3); // 0x6A7590
+	if constexpr (Library::Points) {
+		// LIBRARY Delta1 (Phobos 0.1): the tip on show goes.
+		Library::Delta1::Tab_Switched();
+	}
 }
 
 // gamemd 0x538320 PlanningModeCommandClass::~PlanningModeCommandClass()

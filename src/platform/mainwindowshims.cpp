@@ -10,6 +10,7 @@
 
 void (*Platform::InitCommonControlsHandler)() = nullptr;
 void * (*Platform::LoadIconHandler)(void *, unsigned) = nullptr;
+void * (*Platform::LoadIconFileHandler)(char const *) = nullptr;
 void * (*Platform::LoadCursorHandler)(void *, unsigned) = nullptr;
 void * (*Platform::ImeGetContextHandler)(void *) = nullptr;
 int (*Platform::RegisterHotKeyHandler)(void *, int, unsigned, unsigned) = nullptr;
@@ -34,6 +35,19 @@ void * Platform::Load_Icon(void * instance, unsigned id)
 #ifdef _WIN32
 	return ::LoadIconA(static_cast<HINSTANCE>(instance), MAKEINTRESOURCEA(id)); // 0x7E1424
 #else
+	return nullptr;
+#endif
+}
+
+void * Platform::Load_Icon_File(char const * path)
+{
+	if (LoadIconFileHandler != nullptr) {
+		return LoadIconFileHandler(path);
+	}
+#ifdef _WIN32
+	return path != nullptr ? ::LoadImageA(nullptr, path, IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE) : nullptr;
+#else
+	(void)path;
 	return nullptr;
 #endif
 }

@@ -17,6 +17,7 @@
 #include "ini/cciniclass.h"
 #include "library/alpha1.h"
 #include "library/alpha4.h"
+#include "library/delta1.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -413,7 +414,11 @@ void LoadProgressManager::Draw()
 		// Quirk kept: shapes loaded by an earlier call are not freed.
 		TitleBarSHP = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(title, TitleBarSHP_loaded)); // 0x4A38D0; +0x44, +0x50
 		LoadBarSHP = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(splash, LoadBarSHP_loaded)); // +0x4C, +0x52
-		LoadScreenSHP = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(background, LoadScreenSHP_loaded)); // +0x48, +0x51
+		// LIBRARY Delta1 (Phobos 0.1): a PCX background is no shape; here
+		// and below.
+		LoadScreenSHP = Library::Points && Library::Delta1::Is_PCX(background)
+			? nullptr
+			: static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(background, LoadScreenSHP_loaded)); // +0x48, +0x51
 		ConvertClass * const screenConvert = OwnerDraw::GetLoadScreenConvert();   // 0x72B340
 		ConvertClass * const sideConvert = OwnerDraw::GetLoadScreenSideConvert(); // 0x72B360
 		ConvertClass * const splashConvert = OwnerDraw::GetSplashBarConvert();    // 0x72B380
@@ -427,6 +432,9 @@ void LoadProgressManager::Draw()
 		// The X stays the title bar's.
 		where.Y = LoadBarSHPRect.Y; // +0x20
 		DrawShape(ProgressSurface, sideConvert, LoadScreenSHP, where, screen);
+		if constexpr (Library::Points) {
+			Library::Delta1::Draw_Load_Screen(ProgressSurface, LoadBarSHPRect, background);
+		}
 		where.Y = LoadScreenSHPRect.Y; // +0x30
 		if (LoadBarSHP != nullptr) {
 			DrawShape(ProgressSurface, splashConvert, LoadBarSHP, where, screen);
@@ -519,7 +527,11 @@ void LoadProgressManager::Draw()
 		// LoadScreenNameZeroed above).
 		convert = OwnerDraw::GetLoadScreenPlayerConvert(); // 0x72B500
 	}
-	LoadScreenSHP = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(name, LoadScreenSHP_loaded)); // +0x48, +0x51
+	// LIBRARY Delta1 (Phobos 0.1): a PCX loading screen is no shape; here
+	// and below.
+	LoadScreenSHP = Library::Points && Library::Delta1::Is_PCX(name)
+		? nullptr
+		: static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(name, LoadScreenSHP_loaded)); // +0x48, +0x51
 
 	// Quirk kept: the scenario file is read (digested, no comments) into
 	// an INI that nothing reads. Both are destroyed at the end.
@@ -545,6 +557,9 @@ void LoadProgressManager::Draw()
 	OwnerDraw::CopyPoint(&corner, &frame); // 0x72A9C0
 	if (convert != nullptr && LoadScreenSHP != nullptr) {
 		DrawShape(ProgressSurface, convert, LoadScreenSHP, corner, screen);
+	}
+	if constexpr (Library::Points) {
+		Library::Delta1::Draw_Load_Screen(ProgressSurface, screen, name);
 	}
 	unsigned const pixel = SchemePixel(ProgressScreenClass::Instance.GetLocalScheme()); // 0x642B60
 	if (previewed) { // FIX LoadScreenPreviewNull

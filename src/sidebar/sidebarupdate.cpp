@@ -15,6 +15,7 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "library/beta2.h"
+#include "library/delta1.h"
 #include "library/gamma3.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -38,7 +39,8 @@ namespace {
 // pixels, less 7, over 50).
 int VisibleRows()
 {
-	int const top = ScenarioClass::Instance->PlayerSideIndex != 0 ? 0x12 : 0x1A; // 0xA8B230; +0x34B8
+	int const top = (Library::Points ? !Library::Delta1::GDI_Positions(ScenarioClass::Instance->PlayerSideIndex == 0) // LIBRARY Delta1 (Phobos 0.1)
+										   : ScenarioClass::Instance->PlayerSideIndex != 0) ? 0x12 : 0x1A; // 0xA8B230; +0x34B8
 	return (DSurface::SidebarBounds.Height - top - SidebarClass::StripTop - 7 + DSurface::SidebarBounds.Y) / 50; // 0x886F9C, 0xB0B4F8, 0x886F94
 }
 

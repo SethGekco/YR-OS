@@ -361,6 +361,9 @@ bool Select_From_Manifest(char const * path)
 void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
+		if (Family(Chosen[index]) == 3) {
+			Delta1::Read_Super_Weapon_Type(type, ini);
+		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
 		case Id::Alpha1:
@@ -892,6 +895,9 @@ void Start_Up(int argc, char const * const * argv)
 			Gamma1::Start_Up(argc, argv);
 			Gamma4::Start_Up(argc, argv);
 			Gamma11::Start_Up(argc, argv);
+		}
+		if (Family(Chosen[index]) == 3) {
+			Delta1::Start_Up(argc, argv);
 		}
 	}
 }

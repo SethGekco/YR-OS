@@ -50,6 +50,8 @@ int ToolTipManager::GetToolTipCount() const
 	return ToolTips.Count;
 }
 
+#include "library/delta1.h"
+#include "library/library.h"
 #include "text/stringtable.h"
 
 // gamemd 0x6D1810 ToolTip::ToolTip()
@@ -146,6 +148,10 @@ bool ToolTipManager::Process()
 		}
 		for (; i < 0x100; ++i) {
 			CurrentToolTipData.HelpText[i] = 0;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta1 (Phobos 0.1): the whole of a long tip kept.
+			Library::Delta1::Keep_Tip(text);
 		}
 		// The tip goes where the mouse is; the size is left as it was.
 		CurrentToolTipData.Dimension.Y = CurrentMousePosition.Y;

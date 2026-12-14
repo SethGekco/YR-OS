@@ -13,6 +13,8 @@
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/delta1.h"
+#include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -437,8 +439,9 @@ void PreviewClass::DrawMap(Surface & surface)
 		}
 	}
 	// Each start a black square of 4 by 4 on the picture: two picture
-	// columns a cell column, one row a cell row.
-	for (int i = 0; i < defined; ++i) {
+	// columns a cell column, one row a cell row. LIBRARY Delta1 [LoadingScreen]
+	// DisableEmptySpawnPositions= (Phobos 0.1): none.
+	for (int i = 0; i < (Library::Points && Library::Delta1::Spawn_Dots_Hidden() ? 0 : defined); ++i) {
 		if (!ScenarioClass::Instance->IsDefinedWaypoint(i)) {
 			continue;
 		}

@@ -7,6 +7,8 @@
 #include "game/globals.h"
 #include "game/mainloop.h"
 #include "graphics/surface.h"
+#include "library/delta1.h"
+#include "library/library.h"
 #include "movie/movie.h"
 #include "platform/com.h"
 #include "platform/ime.h"
@@ -232,7 +234,8 @@ int MainWindow::Unregister_Server()
 void MainWindow::Create(void * instance, int show, int width, int height)
 {
 	Platform::Init_Common_Controls(); // COMCTL32 ordinal 17
-	Icon = Platform::Load_Icon(instance, 0x5D);
+	// LIBRARY Delta1 -icon <file> (Phobos 0.1): the file's icon.
+	Icon = Library::Points ? Library::Delta1::Window_Icon(instance) : Platform::Load_Icon(instance, 0x5D);
 	// Quirk kept: the cursor comes from the game's module, the icon from
 	// `instance` (the same module when WinMain calls).
 	Cursor = Platform::Load_Cursor(Game::hInstance, 0x68); // 0xB732F0

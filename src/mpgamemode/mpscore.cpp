@@ -4,6 +4,7 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/delta1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "platform/wprintf.h"
@@ -182,8 +183,9 @@ std::intptr_t MPScore::Dialog_Procedure(void * dialog, unsigned message, std::ui
 		return 0;
 	}
 	// LIBRARY Gamma6 [Side] MultiplayerScore.WinTheme=, .LoseTheme= (Ares
-	// 0.7).
-	ThemeClass::Instance.Play((Library::Points ? Library::Gamma6::Multiplayer_Score_Theme(ThemeClass::Instance.FindIndex("SCORE"))
+	// 0.7); LIBRARY Delta1 IngameScore.WinTheme=, .LoseTheme= (Phobos 0.1).
+	ThemeClass::Instance.Play((Library::Points
+			? Library::Delta1::Score_Theme(Library::Gamma6::Multiplayer_Score_Theme(ThemeClass::Instance.FindIndex("SCORE")))
 		: ThemeClass::Instance.FindIndex("SCORE"))); // 0xA83D10; 0x721210, 0x720BB0; 0x82FEBC
 	// The line under the title: the game's number. Modelling: a buffer of
 	// 0x80 characters for the executable's 0x20 (a long TXT_GAME runs on

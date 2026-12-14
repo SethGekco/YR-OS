@@ -5,6 +5,8 @@
 #include "drawing/drawing.h"
 #include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
+#include "library/delta1.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "map/mouseclass.h"
 #include "sidebar/sidebarclass.h"
@@ -39,9 +41,15 @@ bool CCToolTip::Update(ToolTipManagerData & from)
 		SidebarDirty = true;
 	}
 	// (The executable tests the area pointer for null; it never is.)
+	// LIBRARY Delta1 [ToolTips] (Phobos 0.1): a sidebar tip may reach into
+	// the view, the whole of a long text, MaxWidth=; here and below.
+	if constexpr (Library::Points) {
+		area = Library::Delta1::Tip_Area(area);
+	}
+	WideChar const * const helpText = Library::Points ? Library::Delta1::Tip_Text(from.HelpText) : from.HelpText;
 	int width = 0;
 	int height = 0;
-	font->GetTextDimension(from.HelpText, &width, &height, area->Width);
+	font->GetTextDimension(helpText, &width, &height, Library::Points ? Library::Delta1::Tip_Width(area->Width) : area->Width);
 	width += 4;
 	height += 3;
 	if (width > from.Dimension.Width) {
@@ -51,7 +59,8 @@ bool CCToolTip::Update(ToolTipManagerData & from)
 		from.Dimension.Height = height;
 	}
 	if (from.Dimension.Width >= area->Width) {
-		font->GetTextDimension(from.HelpText, &width, &height, area->Width - 4);
+		font->GetTextDimension(helpText, &width, &height,
+			Library::Points ? Library::Delta1::Tip_Width(area->Width - 4) : area->Width - 4);
 		width += 4;
 		height += 3;
 		if (width > from.Dimension.Width) {
@@ -124,6 +133,12 @@ void CCToolTip::Draw(bool onSidebar)
 // gamemd 0x478E30 CCToolTip::DrawText(ToolTipManagerData&)
 void CCToolTip::DrawText(ToolTipManagerData & from)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta1 (Phobos 0.1): a tip across the sidebar's edge.
+		if (Library::Delta1::Draw_Straddling(from, FullRedraw)) {
+			return;
+		}
+	}
 	int x = from.Dimension.X;
 	int const y = from.Dimension.Y;
 	Surface * surface;
@@ -157,10 +172,11 @@ void CCToolTip::DrawText(ToolTipManagerData & from)
 	}
 
 	BitFont * const font = BitFont::Instance;
-	WideChar const * const text = from.HelpText;
+	WideChar const * const text = Library::Points ? Library::Delta1::Tip_Text(from.HelpText) : from.HelpText;
 	int width = 0;
 	int height = 0;
-	font->GetTextDimension(text, &width, &height, surface->GetWidth()); // slot 31
+	font->GetTextDimension(text, &width, &height,
+		Library::Points ? Library::Delta1::Tip_Width(surface->GetWidth()) : surface->GetWidth()); // slot 31
 	int const boxWidth = width + 8;
 	int const boxHeight = height + 4;
 	if (x + boxWidth > surface->GetWidth()) {

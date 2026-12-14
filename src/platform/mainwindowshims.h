@@ -28,6 +28,11 @@ extern void (*InitCommonControlsHandler)();
 // resource `id` of `instance`; null without a handler.
 void * Load_Icon(void * instance, unsigned id);
 extern void * (*LoadIconHandler)(void * instance, unsigned id);
+// Not the executable's (Library Delta 1's -icon): the icon of the .ico
+// file at `path` (LoadImageA, LR_LOADFROMFILE, the system's default
+// size); null when it cannot be loaded.
+void * Load_Icon_File(char const * path);
+extern void * (*LoadIconFileHandler)(char const * path);
 void * Load_Cursor(void * instance, unsigned id);
 extern void * (*LoadCursorHandler)(void * instance, unsigned id);
 
