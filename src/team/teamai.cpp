@@ -7,6 +7,8 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "layer/logicclass.h"
+#include "library/gamma12.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "movie/movie.h"
 #include "rules/rulesclass.h"
@@ -323,6 +325,12 @@ void TeamClass::Update()
 		Step_GarrisonStructure(&node, firstPass); // inlined: 0x6ECC90
 		return;
 	default:
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma12 (Ares 3.0): scripts 65 to 70.
+			if (Library::Gamma12::Script_Step(this, node)) {
+				return;
+			}
+		}
 		// Above 64: nothing.
 		return;
 	}

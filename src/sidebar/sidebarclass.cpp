@@ -1527,6 +1527,13 @@ bool SelectClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
 				if (Library::Gamma2::No_Manual_Fire(super->Type)) {
 					break;
 				}
+				// LIBRARY Gamma12 SW.UseAITargeting= (Ares 3.0): no cursor; the
+				// event aims as the AI would (its cell marked -1, -1).
+				if (Library::Gamma12::Uses_AI_Targeting(super->Type)) {
+					Queue(EventClass(player->ArrayIndex, EventType::SpecialPlace, super->Type->ArrayIndex,
+						CellStruct{-1, -1}));
+					break;
+				}
 			}
 			if (player->Supers.Items[itemIndex]->Type->Action == 0) { // +0x28; +0xBC
 				// No targeting: fired at once, at cell (0, 0).

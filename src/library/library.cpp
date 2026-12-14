@@ -429,6 +429,10 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 			Gamma7::Reveal_Action(type);
 			Gamma9::Read_Super_Cursors(type, ini);
 			Gamma11::Read_Super_Keys(type, ini);
+			Gamma12::Read_Super_Keys(type, ini);
+			Gamma12::Read_AI_Keys(type, ini);
+			Gamma12::Read_Battery_Keys(type, ini);
+			Gamma12::Read_Kind_Keys(type, ini);
 		}
 	}
 }

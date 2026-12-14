@@ -26,6 +26,10 @@ void Reset()
 	Reset_Weapons();
 	Reset_Radials();
 	Reset_Fixes();
+	Reset_Supers();
+	Reset_Super_AI();
+	Reset_Battery();
+	Reset_Kinds();
 }
 
 } // namespace Gamma12

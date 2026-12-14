@@ -9,6 +9,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma7.h"
 #include "library/gamma9.h"
@@ -339,6 +340,10 @@ UnitClass * Release_Hunter(SuperClass * super, UnitTypeClass * type, BuildingCla
 		delete unit;
 		return nullptr;
 	}
+	// Gamma 12 (Ares 3.0): a Harvester=yes one harvests.
+	if (Gamma12::Release_Harvester(unit)) {
+		return unit;
+	}
 	Released[unit] = super->Type;
 	if (TechnoClass * const target = Hunter_Target(unit, super->Type, random)) {
 		unit->SetTarget(target);
@@ -399,6 +404,10 @@ bool Hunter_Update(UnitClass * unit)
 {
 	if (!In_Series() || unit == nullptr || unit->Type == nullptr || !unit->Type->HunterSeeker || !unit->IsOnMap
 		|| unit->InLimbo || unit->Health <= 0) {
+		return false;
+	}
+	// Gamma 12 (Ares 3.0): a harvester is left to its work.
+	if (Gamma12::Hunter_Harvests(unit->Type)) {
 		return false;
 	}
 	if (unit->Target != nullptr && ScenarioClass::Instance != nullptr

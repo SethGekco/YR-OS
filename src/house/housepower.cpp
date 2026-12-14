@@ -7,6 +7,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "factory/factoryclass.h"
 #include "game/globals.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -85,6 +86,9 @@ void HouseClass::UpdatePower()
 		}
 	}
 	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 (Ares 3.0): Battery.Power= while a battery runs,
+		// trigger action 146 and team script 65.
+		Library::Gamma12::Add_Auxiliary_Power(this, PowerOutput, PowerDrain);
 		if (PowerOutput < 0) {
 			PowerOutput = 0;
 		}

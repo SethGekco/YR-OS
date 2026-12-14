@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
 #include "library/gamma4.h"
@@ -244,6 +245,9 @@ void Deliver_One(HouseClass * house, TechnoTypeClass * type, CellStruct const & 
 			if (building && !buildup) {
 				static_cast<TechnoClass *>(made)->EnterIdleMode(false, false);
 			}
+			if (building) {
+				Gamma12::Delivered(made);
+			}
 			if (!building && Gamma_Series() >= 6) {
 				// Gamma 6 (0.8): a computer's units hunt, a human's guard.
 				TechnoClass * const techno = static_cast<TechnoClass *>(made);
@@ -462,10 +466,13 @@ void Super_Types_Update(HouseClass * house)
 		}
 		// Gamma 6 (0.8): Deliver.Owner=.
 		HouseClass * const owner = Delivery_Owner(found->second.DeliverOwner, house);
+		// Gamma 12 (Ares 3.0): Deliver.BaseNormal=.
+		Gamma12::Delivery_Begins(due.Weapon.c_str());
 		for (TechnoTypeClass * type : found->second.Deliver) {
 			// Gamma 9 (0.D): buildups always.
 			Deliver_One(owner, type, due.Cell, found->second.DeliverBuildups || Gamma9::In_Series());
 		}
+		Gamma12::Delivery_Ends();
 		// Gamma 4 (0.4): SW.ActivationSound= as the units are placed.
 		Gamma4::Delivered(due.Weapon.c_str(), due.Cell);
 	}

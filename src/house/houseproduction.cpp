@@ -11,6 +11,7 @@
 #include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma12.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -456,7 +457,14 @@ void HouseClass::AISupers()
 			lowPower = output == 0
 				|| FPU::Chop_Divide(static_cast<double>(output), static_cast<double>(drain)) < 1.0; // 0x7E1718
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma12 SW.InitialReady=, SW.VirtualCharge= (Ares 3.0).
+			Library::Gamma12::Before_Grant(granted);
+		}
 		granted->Grant(false, this == CurrentPlayer, lowPower); // 0x6CB560
+		if constexpr (Library::Points) {
+			Library::Gamma12::Granted(granted, this == CurrentPlayer);
+		}
 
 		if (this == CurrentPlayer) {
 			TabClass::Instance.AddCameo(AbstractType::Special, index); // 0x6A6300; the answer is dropped

@@ -5,6 +5,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "object/objectclass.h"
@@ -282,11 +283,15 @@ bool DisplayClass::PassesProximityCheck(ObjectTypeClass * type, int houseIndex, 
 			// fields in the original; the virtuals answer the same.
 			HouseClass const * const owner = neighbour->GetOwningHouse();
 			BuildingTypeClass const * const neighbourType = static_cast<BuildingTypeClass const *>(neighbour->GetType());
-			if (owner->ArrayIndex == houseIndex && neighbourType->BaseNormal) {
+			// LIBRARY Gamma12 Deliver.BaseNormal= (Ares 3.0): a building such
+			// a delivery placed gives no base space.
+			if (owner->ArrayIndex == houseIndex && neighbourType->BaseNormal
+				&& (Library::Points ? Library::Gamma12::Base_Normal(neighbour) : true)) {
 				passes = true;
 			}
 			if (Unsorted::BuildOffAlly && owner->IsAlliedWith(HouseClass::ArrayItems[houseIndex])
-				&& neighbourType->EligibileForAllyBuilding) {
+				&& neighbourType->EligibileForAllyBuilding
+				&& (Library::Points ? Library::Gamma12::Base_Normal(neighbour) : true)) {
 				passes = true;
 			}
 		}

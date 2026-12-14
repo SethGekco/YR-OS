@@ -840,10 +840,12 @@ bool BuildingClass::IsPowerOnline() const
 	// fcomp against 1.0 (0x7E1718) with the C0 flag: less than, or not a
 	// number. GetPowerPercentage answers exactly 1.0 for a house with
 	// enough power.
-	if (Type->Powered && Type->Drain > 0 && !(Owner->GetPowerPercentage() >= 1.0) && Overpowerers.Count < 2) {
+	// LIBRARY Gamma12 Battery.KeepOnline= (Ares 3.0): whatever the power.
+	if (Type->Powered && Type->Drain > 0 && !(Owner->GetPowerPercentage() >= 1.0) && Overpowerers.Count < 2
+		&& (Library::Points ? !Library::Gamma12::Kept_Online(this) : true)) {
 		return false;
 	}
-	if (Type->PoweredSpecial) {
+	if (Type->PoweredSpecial && (Library::Points ? !Library::Gamma12::Kept_Online(this) : true)) {
 		// What is left of the house's blackout (the timer read in line).
 		CDTimerClass const & blackout = Owner->PowerBlackoutTimer;
 		int left = blackout.TimeLeft;

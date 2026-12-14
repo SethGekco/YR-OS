@@ -7,6 +7,7 @@
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
 #include "map/mapclass.h"
@@ -364,7 +365,8 @@ bool AI_Refuses(HouseClass const * house, int index, CellStruct const & cell)
 		return false;
 	}
 	int const mode = Gamma2::AI_Targeting(Noted->Type);
-	if (mode == Gamma2::Targeting_NoTarget || mode == Targeting_HunterSeeker) {
+	// Gamma 12 (Ares 3.0): Attack, LowPower and LowPowerAttack as NoTarget.
+	if (mode == Gamma2::Targeting_NoTarget || mode == Targeting_HunterSeeker || Gamma12::No_Target_Like(mode)) {
 		return false;
 	}
 	return AI_Skips(house, Techno_At(cell), &cell);

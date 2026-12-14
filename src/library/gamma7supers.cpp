@@ -8,6 +8,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/gamma12.h"
 #include "super/superweapontypeclass.h"
 #include "techno/technoclass.h"
 #include "text/stricmp.h"
@@ -180,6 +181,10 @@ bool Super_Allowed(HouseClass const * house, int index)
 	if (!In_Series() || house == nullptr) {
 		return true;
 	}
+	// Gamma 12 (Ares 3.0): SW.AllowPlayer=, SW.AllowAI=, SW.Shots=.
+	if (!Gamma12::Super_Permitted(house, index)) {
+		return false;
+	}
 	SuperKeys const * const keys = Keys_Of(index);
 	if (keys == nullptr) {
 		return true;
@@ -225,6 +230,11 @@ bool Super_Given(HouseClass const * house, int index, bool given, bool * powered
 			found = true;
 			lit = lit || building->HasPower;
 		}
+	}
+	// Gamma 12 (Ares 3.0): SW.AlwaysGranted= needs no building.
+	if (Gamma12::Always_Granted(house, index)) {
+		found = true;
+		lit = true;
 	}
 	found = found && Super_Allowed(house, index);
 	if (powered != nullptr) {
@@ -273,6 +283,11 @@ int Anim_Super(BuildingClass const * building)
 	// decides (those show no animations).
 	for (std::string const & name : found->second) {
 		int const listed = SuperWeaponTypeClass::FindIndex(name.c_str());
+		// Gamma 12 (Ares 3.0): the Super animation plays whatever
+		// restricts the weapon.
+		if (listed != -1 && Gamma12::Anim_Unrestricted()) {
+			return listed;
+		}
 		if (listed == -1 || !Super_Allowed(building->Owner, listed)
 			|| SuperWeaponTypeClass::ArrayItems[listed]->AuxBuilding != nullptr) {
 			continue;

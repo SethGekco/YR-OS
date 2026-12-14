@@ -18,12 +18,19 @@ class HouseClass;
 class INIClass;
 class ObjectClass;
 class ObjectTypeClass;
+class SuperClass;
+class SuperWeaponTypeClass;
+class TActionClass;
+class TeamClass;
 class TechnoClass;
 class TechnoTypeClass;
 class TerrainClass;
+class TriggerClass;
 class UnitClass;
+class UnitTypeClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
+struct ScriptActionNode;
 struct VoxelStruct;
 enum class DamageState : int;
 
@@ -246,6 +253,182 @@ VoxelStruct const * Spawn_Alt_Voxel(TechnoTypeClass const * art, VoxelStruct con
 void Forget_Techno(TechnoClass * techno);
 void Reset_Fixes();
 bool Unoperated(TechnoClass const * techno);
+
+// The super weapons' availability and charging (gamma12supers.cpp;
+// new/superweapons/availability, general). Read_Super_Keys (from
+// Library::Read_Super_Weapon_Type) reads [SuperWeapon]:
+// - SW.AllowPlayer= and SW.AllowAI= (yes): Super_Permitted (in Gamma 7's
+//   Super_Allowed) refuses the weapon to a house controlled by a human
+//   (HouseClass::IsControlledByHuman), or by the computer.
+// - SW.Shots= (-1, unlimited): Shot (SuperClass::ClickFire, after a
+//   launch; not for UseChargeDrain=yes) counts the house's shots, one-time
+//   grants' too; at the limit Super_Permitted refuses it and the house
+//   rechecks at once, so it is taken away (its cameo goes).
+// - SW.AlwaysGranted= (no): Always_Granted (in Gamma 7's Super_Given) gives
+//   it without a building to every house not defeated and not
+//   MultiplayPassive=yes; the restrictions still apply.
+// - SW.InitialReady= (no): the first time a house is granted the weapon
+//   (Before_Grant and Granted around SuperClass::Grant in
+//   HouseClass::AISupers) it is charged at once.
+// - SW.VirtualCharge= (no; not for UseChargeDrain=yes): Losing (before
+//   SuperClass::Lose in HouseClass::UpdateSuperWeaponsUnavailable) notes
+//   the frames left; granted again, Granted takes off the frames passed
+//   (charged when none are left).
+// - Anim_Unrestricted: from Gamma 12 a building's Super animation follows
+//   its listed weapon whatever restricts it (Gamma 7's Anim_Super).
+// Modelled: per house and weapon, kept for the game (not saved); the
+// background charge ignores power and holds; 0 shots means none.
+void Read_Super_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+bool Super_Permitted(HouseClass const * house, int index);
+bool Always_Granted(HouseClass const * house, int index);
+bool Anim_Unrestricted();
+void Shot(SuperClass * super);
+void Before_Grant(SuperClass const * super);
+void Granted(SuperClass * super, bool announce);
+void Losing(SuperClass const * super);
+void Reset_Supers();
+
+// The super weapons' AI targeting (gamma12superai.cpp;
+// new/superweapons/targeting). Read_AI_Keys reads [SuperWeapon]:
+// - SW.AITargeting= DropPod, LightningRandom, Attack, LowPower and
+//   LowPowerAttack (AI_Mode, asked first by Gamma 2's AI_Targeting,
+//   whose default for Type=DropPod becomes DropPod). AI_Cell (first in Gamma 2's
+//   AI_Target): DropPod a land cell 8 to 14 cells north, east, south or
+//   west of the base centre (a random sector, 16 tries); LightningRandom a
+//   random cell of the playable area the ranges, designators and
+//   inhibitors allow (Gamma 6's Out_Of_Range; 32 tries); Attack,
+//   LowPower, LowPowerAttack fire at no target (0, 0) while a building of
+//   the house was attacked in the last 900 frames (gamemd's own AI's
+//   "recent"), while its power output is below its drain, or both; Gamma
+//   7's refusals treat them as NoTarget (No_Target_Like).
+// - SW.AITargeting.Constraints= (Enemy, Offensive_Cell_Set/_Clear,
+//   Defensive_Cell_Set/_Clear, LightningStorm_Inactive, Dominator_Inactive,
+//   Attacked, LowPower; None) and its defaults by the mode (Nuke, Offensive,
+//   MultiMissile, HunterSeeker, EnemyBase, DropPod: Enemy; LightningStorm
+//   adds LightningStorm_Inactive; PsychicDominator Enemy,
+//   Dominator_Inactive, Offensive_Cell_Clear; GeneticMutator
+//   Offensive_Cell_Clear; the rest none): AI_Holds (Gamma 2's AI_Fire, in
+//   place of Gamma 7's enemy test) holds the weapon while one is not met;
+//   the last four do not bind a player's fire (SW.UseAITargeting=).
+// - SW.AITargeting.Preference= (None, Offensive, Defensive; Offensive for
+//   Nuke, LightningStorm, ParaDrop and MultiMissile, Defensive for
+//   ForceShield): Preferred_Cell (Gamma 2's AI_Fire) fires at the
+//   offensive (map action 135) or defensive (140) cell while it is set.
+//   Modelled: gamemd's own picks (Nuke, LightningStorm, PsychicDominator,
+//   GeneticMutator, ParaDrop, ForceShield) keep their built-in preferences
+//   unless the key is given.
+// - SW.UseAITargeting= (no) and Message.CannotFire= (MSG:CannotFire): a
+//   click on the cameo (SidebarClass's) queues the launch event with the
+//   cell -1, -1; when it runs (EventClass's execution, on every computer)
+//   AI_Aimed runs Gamma 2's AI_Fire with the house's Fire_SW only noting
+//   the cell (Aim_Taken), then fires there, or shows the owner
+//   Message.CannotFire= (Gamma 2's Print_Message). Cameo_Held greys the
+//   ready cameo while its constraints are not met (StripClass's drawing).
+enum {
+	Targeting_DropPod = 16,
+	Targeting_LightningRandom = 17,
+	Targeting_Attack = 18,
+	Targeting_LowPower = 19,
+	Targeting_LowPowerAttack = 20
+};
+enum {
+	Constraint_Enemy = 1,
+	Constraint_Offensive_Set = 2,
+	Constraint_Offensive_Clear = 4,
+	Constraint_Defensive_Set = 8,
+	Constraint_Defensive_Clear = 16,
+	Constraint_Storm_Inactive = 32,
+	Constraint_Dominator_Inactive = 64,
+	Constraint_Attacked = 128,
+	Constraint_Low_Power = 256
+};
+enum { Preference_None = 0, Preference_Offensive = 1, Preference_Defensive = 2 };
+void Read_AI_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+int AI_Mode(SuperWeaponTypeClass const * type);
+int Constraints_Of(SuperWeaponTypeClass const * type);
+int Preference_Of(SuperWeaponTypeClass const * type);
+bool Constraints_Met(HouseClass const * house, SuperWeaponTypeClass const * type, bool manual);
+bool AI_Holds(HouseClass const * house, SuperClass const * super);
+bool Preferred_Cell(HouseClass const * house, SuperClass const * super, CellStruct & cell);
+int AI_Cell(HouseClass const * house, SuperClass const * super, CellStruct & cell);
+bool No_Target_Like(int mode);
+bool Uses_AI_Targeting(SuperWeaponTypeClass const * type);
+bool Aim_Taken(HouseClass const * house, CellStruct const & cell);
+bool AI_Aimed(HouseClass * house, int index, CellStruct const & cell);
+bool Cameo_Held(SuperClass const * super);
+void Reset_Super_AI();
+
+// Type=Battery and the houses' auxiliary power (gamma12battery.cpp;
+// new/superweapons/types/battery, new/triggeractions, new/scripts).
+// - Read_Battery_Keys: Type=Battery (no kind of gamemd's; UseChargeDrain=
+//   forced on, Action= off: one click), Battery.Power= (0),
+//   Battery.Overpower= and Battery.KeepOnline= (BuildingType lists, none).
+//   Gamma 2's AI targeting defaults it to LowPower (Is_Battery).
+// - Launch_Battery (SuperClass::Launch, after Gamma 1's firestorm): the
+//   computer's launch switches it on as ClickFire switches the player's
+//   (the drain from the charge, Gamma 2's SW.ChargeToDrainRatio=);
+//   ClickFire's computer branch, which launches a charge/drain weapon only
+//   while the house's firestorm is off, launches a battery anyway.
+// - Battery_Update (HouseClass::Update, after Gamma 1's): the house's
+//   present batteries draining (state 2) give their power and lists; a
+//   change asks for the power (RecheckPower) and radar again.
+// - Add_Auxiliary_Power (HouseClass::UpdatePower, before the library's
+//   clamp and the blackout): the batteries' power plus trigger action 146
+//   (146,11,<house>,0,0,0,0,<power>: Value through FindHouseByIndex,
+//   Value2) and team script 65 (65,<power>: the team's house), summed;
+//   a positive total is output, a negative one drain. Modelled: the
+//   negative total as drain.
+// - Kept_Online (BuildingClass::IsPowerOnline): a building of a
+//   Battery.KeepOnline= type passes the low-power test and the
+//   PoweredSpecial blackout and drain test (not its own switch, EMP,
+//   engineer or mission tests).
+// - Battery_Overpower (BuildingClass::Update, after gamemd's
+//   UpdateOverpowered): a building of a Battery.Overpower= type is
+//   overpowered (its secondary weapon); one not Overpowerable= is
+//   released when the battery stops.
+// - Trigger_Action (TActionClass::Execute, kinds above 0x91; -1 not ours):
+//   146. Script_Step (TeamClass's script, actions above 64; true when
+//   taken): 65, its step completed.
+void Read_Battery_Keys(SuperWeaponTypeClass * type, INIClass * ini);
+bool Is_Battery(SuperWeaponTypeClass const * type);
+bool Launch_Battery(SuperClass * super);
+void Battery_Update(HouseClass * house);
+void Add_Auxiliary_Power(HouseClass const * house, int & output, int & drain);
+int Auxiliary_Power(HouseClass const * house);
+void Give_Auxiliary_Power(HouseClass * house, int power);
+bool Kept_Online(BuildingClass const * building);
+void Battery_Overpower(BuildingClass * building);
+int Trigger_Action(TActionClass const * action, TriggerClass * trigger);
+bool Script_Step(TeamClass * team, ScriptActionNode const & node);
+void Reset_Battery();
+
+// The super weapon kinds' 3.0 keys (gamma12superkinds.cpp; read by
+// Read_Kind_Keys):
+// - Chronosphere.KillCargo= (no; on the chronosphere, Gamma 2's
+//   Warp_Sphere): Kill_Cargo kills the passengers (TechnoClass::
+//   KillPassengers) of every foot the warp moves (SuperClass's warp, after
+//   its curtain, immobile, warping and factory tests) and the passengers
+//   and garrison (BuildingClass::KillOccupants) of every building it moves
+//   (Gamma 2's Chrono_Shift_Buildings). Modelled: nobody is credited.
+// - Deliver.BaseNormal= (yes): with no, the buildings a delivery places
+//   (Gamma 1's deliveries: Delivery_Begins and _Ends around them,
+//   Delivered for each building placed) give no base space: Base_Normal
+//   (DisplayClass's adjacency test, for the house's own and an ally's
+//   buildings). Forget_Delivered (Forget_Techno) drops a destroyed one.
+// - Type=HunterSeeker: a Harvester=yes unit released (Gamma 6's
+//   Release_Hunter) goes harvesting (Release_Harvester: Mission::Harvest)
+//   and is not hunted for (Hunter_Harvests ends Gamma 6's Hunter_Update:
+//   no target, no self-destruction).
+void Read_Kind_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+void Kill_Cargo(SuperClass const * warp, TechnoClass * techno);
+void Delivery_Begins(char const * weapon);
+void Delivery_Ends();
+void Delivered(ObjectClass const * building);
+bool Base_Normal(ObjectClass const * building);
+void Forget_Delivered(ObjectClass const * object);
+bool Hunter_Harvests(UnitTypeClass const * type);
+bool Release_Harvester(UnitClass * unit);
+void Reset_Kinds();
 void Reset_Technos();
 
 // The series' [General] keys (from Library::Read_General).

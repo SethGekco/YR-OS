@@ -18,6 +18,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha4.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
@@ -356,6 +357,8 @@ void HouseClass::Update()
 		Library::Gamma1::Firestorm_Update(this);
 		// Type=SonarPulse's hold, Type=UnitDelivery's deliveries.
 		Library::Gamma1::Super_Types_Update(this);
+		// LIBRARY Gamma12 Type=Battery (Ares 3.0): follows its weapon.
+		Library::Gamma12::Battery_Update(this);
 		// LIBRARY Gamma6 Toggle Power (Ares 0.8): the computer's.
 		Library::Gamma6::Power_Update(this);
 		// LIBRARY Gamma7 Trivial Structure Damage (Ares 0.A).

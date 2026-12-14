@@ -14,6 +14,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -503,6 +504,8 @@ void Chrono_Shift_Buildings(SuperClass * warp, CellStruct const & cell)
 		// Asked again: what the walk did may have changed the answer.
 		int const mode = Chrono_Building_Mode(warp, building);
 		if (mode != 0) {
+			// Gamma 12 (Ares 3.0): Chronosphere.KillCargo=.
+			Gamma12::Kill_Cargo(warp, building);
 			Shift_Building(warp, building, delta, mode == 2, keys->BlowUnplaceable);
 		}
 	}

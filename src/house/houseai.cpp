@@ -8,6 +8,7 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
@@ -89,6 +90,10 @@ bool HouseClass::Fire_SW(int index, CellStruct const & cell)
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma7 (Ares 0.9): the AI's requirements and extras.
 		if (Library::Gamma7::AI_Refuses(this, index, cell)) {
+			return false;
+		}
+		// LIBRARY Gamma12 SW.UseAITargeting= (Ares 3.0): the aim only noted.
+		if (Library::Gamma12::Aim_Taken(this, cell)) {
 			return false;
 		}
 	}

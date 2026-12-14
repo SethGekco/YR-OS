@@ -12,6 +12,7 @@
 #include "library/alpha3.h"
 #include "library/gamma1.h"
 #include "library/gamma11.h"
+#include "library/gamma12.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
 #include "map/mapclass.h"
@@ -185,6 +186,12 @@ int AI_Targeting(SuperWeaponTypeClass const * type)
 	if (!In_Series() || type == nullptr) {
 		return Targeting_None;
 	}
+	// Gamma 12 (Ares 3.0): DropPod, LightningRandom, Attack, LowPower,
+	// LowPowerAttack.
+	int const fresh = Gamma12::AI_Mode(type);
+	if (fresh != -1) {
+		return fresh;
+	}
 	// Gamma 11 (Ares 2.0): IronCurtain.
 	int const curtain = Gamma11::AI_Mode(type);
 	if (curtain != -1) {
@@ -225,7 +232,9 @@ int AI_Targeting(SuperWeaponTypeClass const * type)
 		case 3:
 			return Targeting_ParaDrop;    // UnitDelivery
 		case 4:
-			return Targeting_ParaDrop;    // DropPod (Gamma 6)
+			// DropPod (Gamma 6; Ares 3.0: its own mode).
+			return Gamma12::In_Series() ? static_cast<int>(Gamma12::Targeting_DropPod)
+										: static_cast<int>(Targeting_ParaDrop);
 		case 5:
 			// HunterSeeker (Gamma 6; Ares 0.9: its own mode).
 			return Gamma7::In_Series() ? static_cast<int>(Gamma7::Targeting_HunterSeeker)
@@ -233,7 +242,9 @@ int AI_Targeting(SuperWeaponTypeClass const * type)
 		case 6:
 			return Targeting_None;        // EMPulse (Gamma 6)
 		default:
-			return Targeting_None;
+			// Gamma 12 (Ares 3.0): Type=Battery LowPower.
+			return Gamma12::Is_Battery(type) ? static_cast<int>(Gamma12::Targeting_LowPower)
+											 : static_cast<int>(Targeting_None);
 		}
 	default:
 		// The iron curtain (Gamma 11: its own mode), the chronosphere and
@@ -249,6 +260,11 @@ bool AI_Target(HouseClass const * house, SuperClass const * super, CellStruct & 
 		return false;
 	}
 	SuperWeaponTypeClass const * const type = super->Type;
+	// Gamma 12 (Ares 3.0): its modes.
+	int const fresh = Gamma12::AI_Cell(house, super, cell);
+	if (fresh != -1) {
+		return fresh == 1;
+	}
 	// Gamma 7 (Ares 0.9): MultiMissile, HunterSeeker and EnemyBase.
 	int const own = Gamma7::AI_Cell(house, super, cell);
 	if (own != -1) {
@@ -330,10 +346,18 @@ bool AI_Fire(HouseClass * house, SuperClass * super)
 	}
 	// Gamma 7 (Ares 0.9): a mode that needs a favourite enemy waits for
 	// one; the weapon is noted for its requirements and extras.
-	if (Gamma7::AI_Holds(house, super)) {
+	// Gamma 12 (Ares 3.0): SW.AITargeting.Constraints= instead.
+	if (Gamma12::In_Series() ? Gamma12::AI_Holds(house, super) : Gamma7::AI_Holds(house, super)) {
 		return true;
 	}
 	Gamma7::AI_Begin(house, super);
+	// Gamma 12 (Ares 3.0): SW.AITargeting.Preference= while its cell is set.
+	CellStruct preferred;
+	if (Gamma12::Preferred_Cell(house, super, preferred)) {
+		house->Fire_SW(house->Supers.FindItemIndex(super), preferred);
+		Gamma7::AI_End();
+		return true;
+	}
 	int const mode = AI_Targeting(super->Type);
 	switch (mode) {
 	case Targeting_Nuke:

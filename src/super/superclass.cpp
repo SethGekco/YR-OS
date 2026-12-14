@@ -8,6 +8,7 @@
 #include "library/alpha8.h"
 #include "library/beta1.h"
 #include "library/beta3.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
@@ -1283,6 +1284,10 @@ void Warp(SuperClass & super, ObjectClass * object, CellStruct const & offset, C
 		|| inFactory) {
 		return;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 Chronosphere.KillCargo= (Ares 3.0).
+		Library::Gamma12::Kill_Cargo(&super, foot);
+	}
 	TechnoClass * const bunker = foot->BunkerLinkedItem; // +0x2E4
 	if (bunker != nullptr && bunker->WhatAmI() == AbstractType::Building) {
 		static_cast<BuildingClass *>(bunker)->ClearBunker(); // 0x459470
@@ -1582,6 +1587,10 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		Library::Gamma6::Note_Launch();
 		// LIBRARY Gamma1 (Ares 0.1): Type=Firestorm switches the wall on.
 		if (Library::Gamma1::Launch_Firestorm(this)) {
+			return;
+		}
+		// LIBRARY Gamma12 Type=Battery (Ares 3.0): switched on.
+		if (Library::Gamma12::Launch_Battery(this)) {
 			return;
 		}
 		// Type=SonarPulse, GenericWarhead, UnitDelivery.
@@ -2146,7 +2155,8 @@ bool SuperClass::ClickFire(bool isPlayer, CellStruct const & cell)
 {
 	if (Type->UseChargeDrain) { // type +0xE5
 		if (!Owner->IsControlledByHuman()) { // +0x2C; 0x50B730
-			if (!Owner->FirestormActive) { // house +0x1FA
+			// LIBRARY Gamma12 (Ares 3.0): a battery is no firestorm.
+			if (!Owner->FirestormActive || (Library::Points && Library::Gamma12::Is_Battery(Type))) { // house +0x1FA
 				Launch(cell, isPlayer); // 0x6CC390
 			}
 			return false;
@@ -2255,6 +2265,8 @@ bool SuperClass::ClickFire(bool isPlayer, CellStruct const & cell)
 		Library::Gamma2::Fired(this, cell);
 		// Message.Launch=, SW.Sound=.
 		Library::Gamma2::Launched(this, cell);
+		// LIBRARY Gamma12 SW.Shots= (Ares 3.0): the shot counted.
+		Library::Gamma12::Shot(this);
 	}
 	if (!Type->PostClick) {
 		IsReady = false;

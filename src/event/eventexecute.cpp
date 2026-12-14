@@ -21,6 +21,7 @@
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma4.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -447,6 +448,13 @@ void EventClass::Execute()
 	case EventType::SpecialPlace:
 		if (Has_House(house)) {
 			CellStruct const cell = SpecialPlace.Location; // +0x0B
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma12 SW.UseAITargeting= (Ares 3.0): the AI's aim
+				// worked out now, on every computer.
+				if (Library::Gamma12::AI_Aimed(house, SpecialPlace.ID, cell)) {
+					return;
+				}
+			}
 			house->Fire_SW(SpecialPlace.ID, cell); // 0x4FAE50
 		}
 		return;

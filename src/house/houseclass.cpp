@@ -2737,6 +2737,11 @@ void HouseClass::UpdateSuperWeaponsUnavailable()
 				changed = Supers.Items[index]->SetOnHold(false);
 			}
 		} else {
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma12 SW.VirtualCharge= (Ares 3.0): the charge
+				// goes on.
+				Library::Gamma12::Losing(Supers.Items[index]);
+			}
 			changed = Supers.Items[index]->Lose() && HouseClass::CurrentPlayer != nullptr; // 0x6CB7B0
 		}
 		if (!changed) {

@@ -5,6 +5,7 @@
 
 #include "sidebar/sidebarclass.h"
 
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
 #include "library/gamma4.h"
@@ -213,6 +214,11 @@ void DrawSlot(StripClass & strip, int row, int column, bool full, bool busy, Rec
 					// LIBRARY Gamma4 (Ares 0.4): greyed while its
 					// Money.Amount= cannot be paid.
 					if (Library::Gamma4::Cameo_Unaffordable(weapon)) {
+						darken = true;
+					}
+					// LIBRARY Gamma12 SW.UseAITargeting= (Ares 3.0): greyed
+					// while its constraints are not met.
+					if (Library::Gamma12::Cameo_Held(weapon)) {
 						darken = true;
 					}
 				}

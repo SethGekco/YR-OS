@@ -19,6 +19,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma5.h"
 #include "library/gamma7.h"
 #include "library/gamma9.h"
@@ -454,6 +455,10 @@ void BuildingClass::Update()
 	UpdateDelayedFire(); // 0x4503F0
 	if (Type->Overpowerable) { // +0x1575
 		UpdateOverpowered(); // in line in the original (0x450590's body)
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 Battery.Overpower= (Ares 3.0): any type.
+		Library::Gamma12::Battery_Overpower(this);
 	}
 	if (Type->CanBeOccupied) {
 		UpdateGarrisonOwner(); // 0x458200

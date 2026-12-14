@@ -3,6 +3,7 @@
 // is made on, from the disassembly.
 #include "trigger/tactionclass.h"
 
+#include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "trigger/tactioncoords.h"
@@ -330,6 +331,13 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 	case 0x91: // inlined
 		return JumpCameraHome(house, object, trigger, cell);
 	default:
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma12 (Ares 3.0): actions 146 to 149.
+			int const answer = Library::Gamma12::Trigger_Action(this, trigger);
+			if (answer != -1) {
+				return answer != 0;
+			}
+		}
 		// Kind 0, AllowWin (0x0F) and everything above 0x91.
 		return true;
 	}
