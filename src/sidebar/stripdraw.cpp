@@ -6,6 +6,7 @@
 #include "sidebar/sidebarclass.h"
 
 #include "library/gamma2.h"
+#include "library/gamma3.h"
 #include "runtime/fixes.h"
 #include "bitfont/bitfont.h"
 #include "convert/colorscheme.h"
@@ -388,7 +389,13 @@ bool DrawObserverRow(StripClass const & strip, int row, RectangleStruct const & 
 	if (house == nullptr) {
 		return false;
 	}
-	if (house->Type != nullptr) { // +0x34
+	bool ownBack = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma3 File.ObserverBackground (0.3).
+		ownBack = Library::Gamma3::Draw_Observer_Piece(house->Type, false, Point2D{x, y});
+	}
+	if (ownBack) {
+	} else if (house->Type != nullptr) { // +0x34
 		SHPStruct * back = nullptr;
 		switch (house->Type->SideIndex) { // +0xBC
 		case 0:
@@ -408,7 +415,13 @@ bool DrawObserverRow(StripClass const & strip, int row, RectangleStruct const & 
 			DrawPiece(FileSystem::OBSERVER_PAL, back, 0, Point2D{x, y}, clip, 0x400); // 0x87F6D0
 		}
 	}
-	if (house->Type != nullptr) {
+	bool ownFlag = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma3 File.ObserverFlag (0.3).
+		ownFlag = Library::Gamma3::Draw_Observer_Piece(house->Type, true, Point2D{x + 0x46, y + 0x46});
+	}
+	if (ownFlag) {
+	} else if (house->Type != nullptr) {
 		int const country = house->Type->ArrayIndex; // +0xB8
 		SHPStruct * flag = nullptr;
 		if (country == -3) {

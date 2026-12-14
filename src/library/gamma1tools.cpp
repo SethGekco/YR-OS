@@ -16,6 +16,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma2.h"
+#include "library/gamma3.h"
 #include "library/library.h"
 #include "pending/seams_media.h"
 #include "platform/dircopy.h"
@@ -458,6 +459,9 @@ void Add_Commands()
 	if (Gamma_Series() >= 2) {
 		Add("AresDumpAIBasePlan", u"Dump AI Base Plan", u"Writes the computer players' base plans to the debug log.",
 			Dump_Base_Plan);
+	}
+	if (Gamma_Series() >= 3) {
+		Add("AresFPSCounter", u"FPS Counter", u"Shows or hides the current and average frame rate.", Gamma3::Toggle_Fps);
 	}
 }
 

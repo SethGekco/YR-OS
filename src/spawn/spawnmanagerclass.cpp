@@ -44,6 +44,8 @@ bool SpawnManagerClass::UpdateTarget()
 	return false;
 }
 
+#include "library/gamma3.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
 #include "saveload/classids.h"
@@ -340,6 +342,12 @@ SpawnManagerClass::SpawnManagerClass(TechnoClass * owner, AircraftTypeClass * sp
 		RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 		node->IsSpawnMissile = (SpawnType == rules->V3Rocket.Type || SpawnType == rules->DMisl.Type // +0x4E0, +0x514
 			|| SpawnType == rules->CMisl.Type) ? 1 : 0; // +0x548; node +0x14
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma3 Missile.Custom (0.3): launched as a missile.
+			if (Library::Gamma3::Is_Custom_Missile(SpawnType)) {
+				node->IsSpawnMissile = 1;
+			}
+		}
 		node->Unit->Limbo(); // slot 53
 		node->Unit->SpawnOwner = Owner; // +0x2D4
 		node->Status = SpawnControl::Idle; // +0x04
@@ -550,9 +558,17 @@ void SpawnManagerClass::Update()
 				// 0x421EA0). The original indexes the list with whatever
 				// FindIndex answers; without the type no anim is made.
 				CoordStruct const at = unit->Location; // +0x9C
-				int const anim = AnimTypeClass::FindIndex(TakeOff.Name); // 0x427CB0
-				if (anim >= 0) {
-					new AnimClass(AnimTypeClass::ArrayItems[anim], at, 2, 1, 0x600, -10, false);
+				bool own = false;
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma3 Missile.TakeOffAnim (0.3).
+					own = Library::Gamma3::Missile_Anim(SpawnType, true, at, 2, -10);
+				}
+				if (own) {
+				} else {
+					int const anim = AnimTypeClass::FindIndex(TakeOff.Name); // 0x427CB0
+					if (anim >= 0) {
+						new AnimClass(AnimTypeClass::ArrayItems[anim], at, 2, 1, 0x600, -10, false);
+					}
 				}
 			}
 			if (burstSet) {
@@ -654,6 +670,12 @@ void SpawnManagerClass::Update()
 			node->Unit = spawn;
 			node->IsSpawnMissile = (SpawnType == rules->V3Rocket.Type || SpawnType == rules->DMisl.Type // +0x4E0, +0x514
 				|| SpawnType == rules->CMisl.Type) ? 1 : 0;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma3 Missile.Custom (0.3).
+				if (Library::Gamma3::Is_Custom_Missile(SpawnType)) {
+					node->IsSpawnMissile = 1;
+				}
+			}
 			node->Unit->Limbo();
 			node->Unit->SpawnOwner = Owner; // +0x2D4
 			node->Status = SpawnControl::Idle;
@@ -713,8 +735,20 @@ void SpawnManagerClass::Update()
 			SpawnControl * const missile = SpawnedNodes.Items[index];
 			if (missile->IsSpawnMissile == 1) {
 				missile->Status = SpawnControl::TakeOff;
-				RocketStruct const & rocket = SpawnType == rules->V3Rocket.Type ? rules->V3Rocket : rules->DMisl;
-				StartNodeTimer(missile->SpawnTimer, rocket.TiltFrames + rocket.PauseFrames); // +0x4B4 + 0x4B0, +0x4E8 + 0x4E4
+				bool timed = false;
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma3 Missile.Custom (0.3): its own pause and
+					// tilt.
+					if (RocketStruct const * const own = Library::Gamma3::Custom_Rocket(SpawnType)) {
+						StartNodeTimer(missile->SpawnTimer, own->TiltFrames + own->PauseFrames);
+						timed = true;
+					}
+				}
+				if (timed) {
+				} else {
+					RocketStruct const & rocket = SpawnType == rules->V3Rocket.Type ? rules->V3Rocket : rules->DMisl;
+					StartNodeTimer(missile->SpawnTimer, rocket.TiltFrames + rocket.PauseFrames); // +0x4B4 + 0x4B0, +0x4E8 + 0x4E4
+				}
 			} else {
 				UnlinkPointer(missile->Unit);
 			}

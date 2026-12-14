@@ -2,6 +2,7 @@
 // Gamma 2's UI rows; gamma2uicolors.h). Not game functions: no addresses.
 #include "library/gamma2uicolors.h"
 #include "library/gamma2.h"
+#include "library/gamma3.h"
 
 #include "file/ccfileclass.h"
 #include "ini/cciniclass.h"
@@ -43,6 +44,7 @@ int Rgb(INIClass * ui, std::string const & key)
 		char * end = nullptr;
 		long const number = std::strtol(at, &end, 10);
 		if (end == at || number < 0 || number > 255) {
+			Gamma3::Note_Bad_Triple("UISettings", key.c_str(), value);
 			return -1;
 		}
 		part = static_cast<int>(number);

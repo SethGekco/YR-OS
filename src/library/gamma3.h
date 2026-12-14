@@ -6,13 +6,22 @@
 // what 0.3 changed asks for the series there (Library::Gamma_Series() >=
 // 3).
 
+#include "core/basicstructures.h"
+#include "runtime/structures.h"
+
+class AircraftTypeClass;
 class BuildingClass;
+class CCINIClass;
+class HouseTypeClass;
 class INIClass;
 class InfantryClass;
 class InfantryTypeClass;
 class SuperWeaponTypeClass;
+class Surface;
 class TechnoTypeClass;
 class UnitClass;
+class WarheadTypeClass;
+struct RocketStruct;
 
 namespace Library {
 namespace Gamma3 {
@@ -52,8 +61,8 @@ bool Survivor_Print_Skipped(InfantryClass const * soldier);
 bool Snow_Keeps_Rad_Color();
 
 // [TechnoType] Gattling.Cycle= (boolean, default no; read by
-// Read_Techno_Type, Library's reader; a later read without the key keeps
-// it).
+// Read_Techno_Type, Library's reader, with the missile keys; a later read
+// without the key keeps it).
 void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini);
 
 // Whether `type` cycles its gattling stages: in the series, IsGattling=yes
@@ -72,6 +81,85 @@ int Delivery_Frames(SuperWeaponTypeClass const * type, int fallback);
 // the radar does not aim it (its plain cursor, no order; a click moves
 // the view). Modelled: the plain cursor and the units' order.
 bool Radar_Aim_Refused(int index);
+
+// The FPS counter (gamma3fps.cpp; "FPS Counter", a keyboard command in
+// Gamma 1's table, AresFPSCounter):
+// - Toggle_Fps: shows or hides it (the command's action).
+// - Fps_Shown: in the series and shown.
+// - Fps_Text: "FPS: <FPSCounter::CurrentFrameRate>  Average:
+//   <TotalFramesElapsed / TotalTimeElapsed>" (0 before a second has
+//   passed), cut to `size` characters with its terminator.
+// - Draw_Fps (GScreenClass::Render, after the message list): while shown,
+//   the text in white at the lower left of `surface` (the composite: the
+//   battlefield's view), 2 pixels in.
+// - Reset_Fps: hidden.
+// Modelled: the words, the command's name and labels, the place.
+void Toggle_Fps();
+bool Fps_Shown();
+void Fps_Text(WideChar * text, unsigned size);
+void Draw_Fps(Surface * surface);
+void Reset_Fps();
+
+// The 0.3 INI reader ("If values cannot be parsed correctly, Ares puts a
+// message to the debug log"): in the series, a debug-log line for an
+// R,G,B key of the library's (Gamma 1's weapon colours, Gamma 2's UI and
+// drop-down colours) whose value is not three numbers; the readers take
+// no such value in any series (0.1 and 0.2's "inconsistent" partial
+// value is not reproduced). Modelled: the line's words.
+void Note_Bad_Triple(char const * section, char const * key, char const * value);
+
+// Custom missiles (gamma3missile.cpp; new/custommissiles), [AircraftType]
+// keys read by Read_Missile_Keys (from Read_Techno_Type; a later read
+// without a key keeps it):
+// - Missile.Custom= (default no) with Missile.PauseFrames=, TiltFrames=,
+//   PitchInitial=, PitchFinal=, TurnRate=, RaiseRate= (truncated, as the
+//   rules' rockets), Acceleration=, Altitude=, Damage=, EliteDamage=,
+//   BodyLength=, LazyCurve= (each 0 or no: no fallback to [General]'s,
+//   on the original types either) and Warhead=, EliteWarhead= (none).
+//   Is_Custom_Missile: a missile of its own (the spawn manager launches
+//   it as the rules' rockets, AircraftClass::IsOnFloor and IsInAir ask
+//   its locomotor). Custom_Rocket (RocketLocomotionClass's rocket, the
+//   spawn manager's take-off wait): its values, null for another.
+//   Missile_Warhead (RocketLocomotionClass::Explode): its warhead (the
+//   elite one for an elite spawner), null for another or none given
+//   (gamemd's then: the DMisl's, as for any other rocket).
+// - Missile.TakeOffAnim= (V3TAKOFF), Missile.TrailerAnim= (V3TRAIL) and
+//   Missile.TrailerSeparation= (3) for any missile: Missile_Anim makes
+//   the type's take-off or trailer animation (none: nothing) and answers
+//   true when the key was given, false (gamemd's by name) otherwise;
+//   Trailer_Separation the frames between trailers, `fallback` when not
+//   given.
+// Modelled: a custom missile tilts as the V3 and Dreadnought ones do (only
+// the CMisl's type rises in place); the CMisl's launch smoke is its
+// take-off animation.
+void Read_Missile_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Is_Custom_Missile(AircraftTypeClass const * type);
+RocketStruct const * Custom_Rocket(AircraftTypeClass const * type);
+WarheadTypeClass * Missile_Warhead(AircraftTypeClass const * type, bool elite);
+bool Missile_Anim(AircraftTypeClass const * type, bool takeOff, CoordStruct const & where, int loopDelay, int zAdjust);
+int Trailer_Separation(AircraftTypeClass const * type, int fallback);
+void Reset_Missiles();
+
+// The observer's country pictures (gamma3observer.cpp; new/
+// sidescountries): [Country] File.ObserverBackground= (.pcx or .shp,
+// 121x96), File.ObserverFlag= (.pcx or .shp) and
+// File.ObserverFlagAltPalette= (yes: the SHP flag with yrii.pal, the
+// drawer gamemd gives Yuri's flag; no: observer.pal), read by
+// Read_Observer_Keys (from Gamma 1's Read_Side_Faces; a later read
+// without a key keeps it). Observer_File: the file named (lower case) for
+// the background or the flag, null for none or outside the series.
+// Draw_Observer_Piece (StripClass's observer row, in place of gamemd's
+// background by side and flag by country index): the background at
+// `where` or the flag (`where` is then the flag's place, 0x46 in), a PCX
+// copied as Gamma 2's PCX cameos (magenta left out), an SHP's first frame
+// drawn with its palette; false (gamemd's) for none, a file that cannot
+// be read or another extension. Modelled: a file that cannot be read
+// leaves gamemd's picture.
+void Read_Observer_Keys(CCINIClass * ini);
+char const * Observer_File(HouseTypeClass const * country, bool flag);
+bool Observer_Alt_Palette(HouseTypeClass const * country);
+bool Draw_Observer_Piece(HouseTypeClass const * country, bool flag, Point2D const & where);
+void Reset_Observer();
 
 // Forgets the series' state.
 void Reset();

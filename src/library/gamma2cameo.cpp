@@ -160,6 +160,11 @@ bool Blit_Cameo(Surface * dest, Surface * source, Point2D const & where, Rectang
 	return true;
 }
 
+BSurface * Cameo_Picture(char const * name)
+{
+	return Picture(name);
+}
+
 bool Draw_Cameo_PCX(TechnoTypeClass const * type, SuperWeaponTypeClass const * super, Point2D const & where,
 	RectangleStruct const & clip)
 {

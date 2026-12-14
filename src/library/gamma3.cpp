@@ -6,6 +6,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
+#include "runtime/debuglog.h"
 #include "super/superweapontypeclass.h"
 #include "types/technotypeclass.h"
 #include "unit/unitclass.h"
@@ -83,6 +84,7 @@ bool Snow_Keeps_Rad_Color()
 
 void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 {
+	Read_Missile_Keys(type, ini);
 	if (!In_Series() || type == nullptr || ini == nullptr || !ini->Exists(type->ID, "Gattling.Cycle")) {
 		return;
 	}
@@ -114,9 +116,21 @@ bool Radar_Aim_Refused(int index)
 	return Gamma1::Cursor_Mini_Frame_Off(SuperWeaponTypeClass::ArrayItems[index]);
 }
 
+void Note_Bad_Triple(char const * section, char const * key, char const * value)
+{
+	if (!In_Series()) {
+		return;
+	}
+	Debug::Log("[%s]%s=%s: three comma-separated numbers expected, the value not taken\n",
+		section != nullptr ? section : "", key != nullptr ? key : "", value != nullptr ? value : "");
+}
+
 void Reset()
 {
 	Cycle.clear();
+	Reset_Fps();
+	Reset_Missiles();
+	Reset_Observer();
 }
 
 } // namespace Gamma3

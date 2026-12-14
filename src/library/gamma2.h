@@ -12,6 +12,7 @@ class AircraftClass;
 class AnimTypeClass;
 class BuildingClass;
 class BuildingTypeClass;
+class BSurface;
 class InfantryClass;
 class InfantryTypeClass;
 class FactoryClass;
@@ -492,6 +493,9 @@ void Read_Cameo_PCX(TechnoTypeClass const * type);
 void Read_Sidebar_PCX(SuperWeaponTypeClass const * type, INIClass * ini);
 char const * Cameo_PCX(TechnoTypeClass const * type, SuperWeaponTypeClass const * super);
 bool Blit_Cameo(Surface * dest, Surface * source, Point2D const & where, RectangleStruct const & clip);
+// Cameo_Picture: the PCX file `name` (lower case) as Draw_Cameo_PCX reads
+// it (once; null when it cannot be read). Gamma 3's observer pictures.
+BSurface * Cameo_Picture(char const * name);
 bool Draw_Cameo_PCX(TechnoTypeClass const * type, SuperWeaponTypeClass const * super, Point2D const & where,
 	RectangleStruct const & clip);
 void Reset_Cameos();

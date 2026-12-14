@@ -12,6 +12,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/matrix3dmath.h"
+#include "library/gamma3.h"
 #include "map/mapclass.h"
 #include "library/alpha5.h"
 #include "library/library.h"
@@ -66,6 +67,10 @@ RocketStruct const & RocketLocomotionClass::Rocket() const
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha5 IsCustomMissile (1.08): the type's own values.
 		if (RocketStruct const * const own = Library::Alpha5::Custom_Rocket(type)) {
+			return *own;
+		}
+		// LIBRARY Gamma3 Missile.Custom (0.3).
+		if (RocketStruct const * const own = Library::Gamma3::Custom_Rocket(type)) {
 			return *own;
 		}
 	}
@@ -212,6 +217,10 @@ void RocketLocomotionClass::Explode()
 		// LIBRARY Alpha5 IsCustomMissile (1.08): the type's own warheads.
 		AircraftTypeClass const * const type = static_cast<AircraftClass const *>(LinkedTo)->Type; // +0x6C4
 		if (WarheadTypeClass * const own = Library::Alpha5::Missile_Warhead(type, SpawnerIsElite)) {
+			warhead = own;
+		}
+		// LIBRARY Gamma3 Missile.Warhead (0.3).
+		if (WarheadTypeClass * const own = Library::Gamma3::Missile_Warhead(type, SpawnerIsElite)) {
 			warhead = own;
 		}
 	}
@@ -389,7 +398,16 @@ bool OPENYR_SYSTEM_CALL RocketLocomotionClass::Process()
 		SpawnerIsElite = SpawnerElite(techno); // +0x51
 		if (rocket.Type == rules->CMisl.Type) { // +0x30; +0x548
 			if (TrailerTimer.GetTimeLeft() == 0) { // +0x34
-				Trail(TakeoffTrail, LinkedTo->Location, 2, -10);
+				bool own = false;
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma3 Missile.TakeOffAnim (0.3).
+					own = Library::Gamma3::Missile_Anim(static_cast<AircraftClass const *>(LinkedTo)->Type, true,
+						LinkedTo->Location, 2, -10);
+				}
+				if (own) {
+				} else {
+					Trail(TakeoffTrail, LinkedTo->Location, 2, -10);
+				}
 				TrailerTimer.Start(24); // (the clock word from the stack)
 			}
 			if (unknown_bool_4C) { // +0x50
@@ -427,7 +445,18 @@ bool OPENYR_SYSTEM_CALL RocketLocomotionClass::Process()
 		if (untracked()) {
 			AircraftTrackerClass::Instance.Add(techno); // 0x887888; 0x4134A0
 		}
-		Trail(TakeoffTrail, LinkedTo->Location, 2, -10);
+		{
+			bool own = false;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma3 Missile.TakeOffAnim (0.3).
+				own = Library::Gamma3::Missile_Anim(static_cast<AircraftClass const *>(LinkedTo)->Type, true,
+					LinkedTo->Location, 2, -10);
+			}
+			if (own) {
+			} else {
+				Trail(TakeoffTrail, LinkedTo->Location, 2, -10);
+			}
+		}
 		VocClass::PlayAt(techno->GetTechnoType()->AuxSound1, LinkedTo->Location, nullptr); // +0x52C; 0x7509E0
 		break;
 	case 6: {
@@ -438,7 +467,16 @@ bool OPENYR_SYSTEM_CALL RocketLocomotionClass::Process()
 		// timer run out.
 		SpawnerIsElite = SpawnerElite(techno);
 		if (TrailerTimer.GetTimeLeft() == 0) {
-			Trail(TakeoffTrail, LinkedTo->Location, 2, -10);
+			bool own = false;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma3 Missile.TakeOffAnim (0.3).
+				own = Library::Gamma3::Missile_Anim(static_cast<AircraftClass const *>(LinkedTo)->Type, true,
+					LinkedTo->Location, 2, -10);
+			}
+			if (own) {
+			} else {
+				Trail(TakeoffTrail, LinkedTo->Location, 2, -10);
+			}
 			TrailerTimer.Start(24);
 		}
 		CoordStruct at = LinkedTo->Location; // +0x9C
@@ -559,8 +597,20 @@ bool OPENYR_SYSTEM_CALL RocketLocomotionClass::Process()
 
 	// Under way (slot 32): the trail every three frames.
 	if (Is_Moving_Now() && TrailerTimer.GetTimeLeft() == 0) {
-		Trail(FlightTrail, LinkedTo->Location, 0, 0);
-		TrailerTimer.Start(3);
+		bool own = false;
+		int separation = 3;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma3 Missile.TrailerAnim, Missile.TrailerSeparation
+			// (0.3).
+			AircraftTypeClass const * const type = static_cast<AircraftClass const *>(LinkedTo)->Type;
+			own = Library::Gamma3::Missile_Anim(type, false, LinkedTo->Location, 0, 0);
+			separation = Library::Gamma3::Trailer_Separation(type, 3);
+		}
+		if (own) {
+		} else {
+			Trail(FlightTrail, LinkedTo->Location, 0, 0);
+		}
+		TrailerTimer.Start(separation);
 	}
 	if (CurrentSpeed > 0.0) { // 0x7E2800
 		// Moved its whole speed (truncated) along its heading and pitch

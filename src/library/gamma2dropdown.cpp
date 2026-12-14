@@ -3,6 +3,7 @@
 // functions: no addresses.
 #include "library/gamma2dropdown.h"
 #include "library/gamma2.h"
+#include "library/gamma3.h"
 
 #include "convert/colorscheme.h"
 #include "file/ccfileclass.h"
@@ -69,6 +70,7 @@ int Rgb(INIClass * ui, char const * key)
 		char * end = nullptr;
 		long const number = std::strtol(at, &end, 10);
 		if (end == at || number < 0 || number > 255) {
+			Gamma3::Note_Bad_Triple("Colors", key, value);
 			return -1;
 		}
 		part = static_cast<int>(number);

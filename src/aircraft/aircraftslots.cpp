@@ -15,6 +15,7 @@
 #include "library/beta2.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma3.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -153,6 +154,10 @@ bool AircraftClass::IsOnFloor() const
 	} else {
 		missile = IsRulesMissile(Type); // +0x6C4
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma3 Missile.Custom (0.3): a missile of its own too.
+		missile = missile || Library::Gamma3::Is_Custom_Missile(Type);
+	}
 	if (!missile) {
 		return ObjectClass::IsOnFloor(); // 0x5F6B60
 	}
@@ -177,6 +182,10 @@ bool AircraftClass::IsInAir() const
 		missile = Type != nullptr && IsRulesMissile(Type);
 	} else {
 		missile = IsRulesMissile(Type); // +0x6C4
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma3 Missile.Custom (0.3): a missile of its own too.
+		missile = missile || Library::Gamma3::Is_Custom_Missile(Type);
 	}
 	if (!missile) {
 		return ObjectClass::IsInAir(); // 0x5F6B90, through its thunk

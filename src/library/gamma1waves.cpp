@@ -3,6 +3,7 @@
 #include "abstract/abstractclass.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma3.h"
 #include "library/library.h"
 #include "radbeam/radbeam.h"
 #include "techno/technoclass.h"
@@ -80,6 +81,7 @@ bool Read_Color(INIClass * ini, char const * section, char const * key, ColorStr
 	int g = 0;
 	int b = 0;
 	if (std::sscanf(value, "%d,%d,%d", &r, &g, &b) != 3) {
+		Gamma3::Note_Bad_Triple(section, key, value);
 		return false;
 	}
 	auto const clamp = [](int v) { return static_cast<unsigned char>(v < 0 ? 0 : v > 255 ? 255 : v); };
