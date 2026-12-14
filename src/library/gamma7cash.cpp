@@ -51,6 +51,8 @@ struct CashText
 	CoordStruct Where;
 	int Amount;
 	int Born;
+	int OffsetX = 0; // pixels (Delta 3's TransactMoney.Display.Offset=)
+	int OffsetY = 0;
 };
 
 std::vector<CashText> Texts;
@@ -170,7 +172,8 @@ bool Cash_Captured(BuildingClass * building, HouseClass * house)
 
 void Draw_Cash_Texts(Surface * surface)
 {
-	if (!In_Series() || Texts.empty() || surface == nullptr || TacticalClass::Instance == nullptr) {
+	// Texts come only from Gamma 7 or Delta 3 in series (and go with Reset).
+	if (Texts.empty() || surface == nullptr || TacticalClass::Instance == nullptr) {
 		return;
 	}
 	int const now = Unsorted::CurrentFrame;
@@ -205,7 +208,7 @@ void Draw_Cash_Texts(Surface * surface)
 			line[at++] = digits[--count];
 		}
 		line[at] = 0;
-		Point2D const position{client.X, client.Y - age / 3};
+		Point2D const position{client.X + text.OffsetX, client.Y + text.OffsetY - age / 3};
 		unsigned const color = text.Amount < 0 ? Drawing::RGB_To_Int(255, 0, 0) : Drawing::RGB_To_Int(0, 255, 0);
 		Point2D printed;
 		Simple_Text_Print_Wide(&printed, line, surface, &DSurface::ViewBounds, &position, color, 0, 0x100, true);
@@ -217,6 +220,13 @@ void Add_Cash_Text(int x, int y, int z, int amount)
 {
 	if (In_Series() && amount != 0) {
 		Texts.push_back(CashText{CoordStruct{x, y, z}, amount, Unsorted::CurrentFrame});
+	}
+}
+
+void Add_Shown_Text(int x, int y, int z, int amount, int offsetX, int offsetY)
+{
+	if (amount != 0) {
+		Texts.push_back(CashText{CoordStruct{x, y, z}, amount, Unsorted::CurrentFrame, offsetX, offsetY});
 	}
 }
 

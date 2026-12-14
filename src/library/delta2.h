@@ -141,7 +141,27 @@ void Read_Techno_Keys(TechnoTypeClass const * type, INIClass * ini);
 // buildings) whose type is not ImmuneToCrit=. Modelled: the technos
 // within CellSpread= of the point (with no spread, the target when it is
 // a techno).
-void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoClass * firer, AbstractClass * target);
+//
+// Delta 3 (Phobos 0.3) adds: Crit.Chance= in percents too ("25%");
+// Crit.ApplyChancePerTarget= (a roll for each techno); Crit.Warhead= (that
+// warhead goes off on each techno hit, Crit.ExtraDamage= its damage, by
+// Delta 3's Detonate_On); Crit.AffectBelowPercent= (only technos with at
+// most that share of Strength left); Crit.AnimList= in place of the
+// warhead's AnimList= pick after a critical hit (Crit_Anim; with no
+// bullet, where the warhead went off), picked at random with
+// Crit.AnimList.PickRandom= (AnimList.PickRandom= when not given), by
+// damage as AnimList= otherwise; Crit.AnimOnAffectedTargets= (on each
+// techno hit instead, the AnimList= pick kept); Crit.SuppressWhenIntercepted=
+// (no crits from an intercepted bullet). RemoveDisguise= takes a
+// PermaDisguise soldier's off too, and a sinking unit is no target of
+// any of these. `bullet` is the detonating one (BulletClass::Detonate).
+void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoClass * firer, AbstractClass * target,
+	BulletClass const * bullet = nullptr);
+// The bullet's damage animation (`stock`, MapClass::SelectDamageAnimation's)
+// after its detonation's critical hit: one of Crit.AnimList= when `stock`
+// is the AnimList= pick or none (a splash stays). Once per bullet.
+AnimTypeClass * Crit_Anim(BulletClass const * bullet, AnimTypeClass * stock);
+void Forget_Crit(BulletClass const * bullet);
 
 // MapClass::SelectDamageAnimation on water (a Conventional warhead): the
 // warhead's SplashList= in place of [CombatDamage]'s, by damage as gamemd
@@ -393,6 +413,9 @@ BulletClass * Intercept_Target(TechnoClass * techno);
 bool Update_Interceptor(TechnoClass * techno);
 void Interceptor_Hit(TechnoClass const * firer, AbstractClass const * target);
 bool Intercepted(BulletClass const * bullet);
+// Whether the bullet going off is the last one Intercepted answered yes
+// for (Delta 3's Crit.SuppressWhenIntercepted=).
+bool Was_Intercepted(BulletClass const * bullet);
 void Forget_Bullet(BulletClass const * bullet);
 void Reset_Interception();
 

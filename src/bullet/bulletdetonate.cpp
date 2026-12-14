@@ -127,10 +127,13 @@ void BulletClass::Detonate(CoordStruct const & coords)
 	bool nullified = false;
 
 	// The screen shakes (the global generator at 0x886B88).
-	if (WH->ShakeXlo != 0 || WH->ShakeXhi != 0) { // +0x128; +0x17C, +0x180
+	// LIBRARY Delta3 ShakeIsLocal= (Phobos 0.3): only within the view.
+	if (!(Library::Points && !Library::Delta3::Shake_Here(WH, coords))
+		&& (WH->ShakeXlo != 0 || WH->ShakeXhi != 0)) { // +0x128; +0x17C, +0x180
 		MapClass::Instance.ScreenShakeX = Randomizer::Global.RandomRanged(WH->ShakeXlo, WH->ShakeXhi); // 0x65C7E0; 0x87F7EC
 	}
-	if (WH->ShakeYlo != 0 || WH->ShakeYhi != 0) { // +0x184, +0x188
+	if (!(Library::Points && !Library::Delta3::Shake_Here(WH, coords))
+		&& (WH->ShakeYlo != 0 || WH->ShakeYhi != 0)) { // +0x184, +0x188
 		MapClass::Instance.ScreenShakeY = Randomizer::Global.RandomRanged(WH->ShakeYlo, WH->ShakeYhi); // 0x87F7F0
 	}
 
@@ -158,8 +161,12 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		Library::Gamma11::Ion_Cannon(WH, coords, Owner);
 		// LIBRARY Delta1 TransactMoney=, SpySat=, BigGap= (Phobos 0.1).
 		Library::Delta1::Detonated(WH, coords, Owner);
-		// LIBRARY Delta2 RemoveDisguise=, RemoveMindControl=, Crit.* (Phobos 0.2).
-		Library::Delta2::Detonated(WH, coords, Owner, Target);
+		// LIBRARY Delta2 RemoveDisguise=, RemoveMindControl=, Crit.* (Phobos
+		// 0.2; 0.3's with Delta 3).
+		Library::Delta2::Detonated(WH, coords, Owner, Target, this);
+		// LIBRARY Delta3 TransactMoney.Display=, DetonateOnAllMapObjects=
+		// (Phobos 0.3).
+		Library::Delta3::Detonated(this, coords);
 		// LIBRARY Delta2 Interceptor= (Phobos 0.2): a projectile hit.
 		Library::Delta2::Interceptor_Hit(Owner, Target);
 	}
@@ -420,7 +427,11 @@ void BulletClass::Detonate(CoordStruct const & coords)
 			}
 		}
 	}
-	AnimTypeClass * const anim = MapClass::SelectDamageAnimation(Health, WH, land, Location); // 0x48A4F0
+	// LIBRARY Delta3 Crit.AnimList= (Phobos 0.3): after a critical hit, in
+	// the AnimList= pick's place.
+	AnimTypeClass * const anim = Library::Points
+		? Library::Delta2::Crit_Anim(this, MapClass::SelectDamageAnimation(Health, WH, land, Location))
+		: MapClass::SelectDamageAnimation(Health, WH, land, Location); // 0x48A4F0
 
 	if (nullified) {
 		AnimTypeClass * const nullify = RulesClass::Instance->WeaponNullifyAnim; // +0x350

@@ -10,6 +10,7 @@
 #include "capture/capturemanagerclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
@@ -82,7 +83,9 @@ DamageState BuildingClass::ReceiveDamage(int * damage, int distance, WarheadType
 	bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
 {
 	// A building hitting itself does nothing unless the type may.
-	if (this == attacker && !attacker->GetTechnoType()->DamageSelf) { // slot 33; +0xCA0
+	// LIBRARY Delta3 AllowDamageOnSelf= (Phobos 0.3): unless the warhead may.
+	if (this == attacker && !attacker->GetTechnoType()->DamageSelf
+		&& !(Library::Points && Library::Delta3::Damages_Self(warhead))) { // slot 33; +0xCA0
 		return DamageState::Unaffected;
 	}
 	(void)GetHealthPercentage(); // asked; the answer is popped (fstp)

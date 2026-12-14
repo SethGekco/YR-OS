@@ -314,6 +314,8 @@ void Read_Range_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
 void Read_Designator_Keys(TechnoTypeClass const * type, INIClass * ini);
 int Designator_Range(TechnoTypeClass const * type);
 bool Out_Of_Range(SuperWeaponTypeClass const * type, HouseClass const * firer, CellStruct const & cell);
+// The designator part alone (Delta 3's LaunchSW.IgnoreDesignators=no).
+bool Undesignated(SuperWeaponTypeClass const * type, HouseClass const * firer, CellStruct const & cell);
 void Reset_Range();
 
 // 0.8's Force Shield eligibility (gamma6tags.cpp): Shield_Refused (Gamma

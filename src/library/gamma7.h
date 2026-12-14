@@ -392,6 +392,9 @@ void Draw_Cash_Texts(Surface * surface);
 int Cash_Texts();
 // A rising "+N"/"-N" text at a place (Gamma 8's bounty), as the cash's.
 void Add_Cash_Text(int x, int y, int z, int amount);
+// The same for Delta 3's TransactMoney.Display= (without Gamma 7), moved
+// by an offset in pixels.
+void Add_Shown_Text(int x, int y, int z, int amount, int offsetX, int offsetY);
 void Reset_Cash();
 
 // Spy effects (0.B; gamma7spy.cpp), with SpyEffect.Custom=yes

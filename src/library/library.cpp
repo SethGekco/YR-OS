@@ -744,6 +744,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 			Delta1::Read_Warhead_Type(warhead, ini);
 			Delta2::Read_Warhead_Keys(warhead, ini);
 			Delta2::Read_Shield_Warhead(warhead, ini);
+			Delta3::Read_Warhead(warhead, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {

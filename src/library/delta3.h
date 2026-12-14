@@ -29,6 +29,7 @@ class InfantryClass;
 class TechnoClass;
 class TechnoTypeClass;
 class TerrainTypeClass;
+class WarheadTypeClass;
 class WeaponTypeClass;
 class WWMessageBox;
 struct WeaponStruct;
@@ -133,6 +134,41 @@ void Jumpjet_Sensors(FootClass * foot, CellStruct const & cell);
 CellStruct Sensors_Cell(TechnoClass const * techno, CellStruct const & stock);
 void Forget_Sensors(TechnoClass const * techno);
 void Reset_Jumpjet();
+
+// Warheads (0.3; delta3warheads.cpp). Read_Warhead reads
+// TransactMoney.Display= (.AtFirer=, .Houses=, .Offset=),
+// DetonateOnAllMapObjects= (.AffectTargets=, .AffectHouses=,
+// .AffectTypes=, .IgnoreTypes=, .RequireVerses=), NotHuman.DeathSequence=,
+// AllowDamageOnSelf=, DecloakDamagedTargets=, ShakeIsLocal= and LaunchSW=
+// (.RealLaunch=, .IgnoreInhibitors=, .IgnoreDesignators=).
+// Shake_Here: whether BulletClass::Detonate shakes the screen (with
+// ShakeIsLocal=, only for a detonation within the tactical view).
+// Damages_Self: MapClass::DamageArea and BuildingClass::ReceiveDamage let
+// the warhead hurt its firer without DamageSelf=. Decloaks: whether
+// TechnoClass::ReceiveDamage uncloaks what it hurts. Death_Sequence: the
+// NotHuman= soldier's death (Die1 to Die5; `stock` Die1). Detonate_On: the
+// warhead going off on a techno with no projectile (MapClass's area
+// damage, the damage animation, Delta 1's and Delta 2's keys; Delta 2's
+// Crit.Warhead=; nested at most 8 deep). Detonated (BulletClass::Detonate,
+// after Delta 2's keys): the money text over the place or the firer for
+// the houses listed (Gamma 7's rising text, the offset in pixels), and
+// DetonateOnAllMapObjects=: Detonate_On with the bullet's damage on every
+// techno standing on the map (not sinking or crashing) of the kinds and
+// houses (when the firing house is known) given, of the types listed if
+// any, not of those ignored, the warhead's Verses not 0 when required;
+// not again from those detonations. LaunchSW= (both detonations): the
+// house's weapons listed go off at the cell (.IgnoreInhibitors=,
+// .IgnoreDesignators= for Ares' SW.Inhibitors= and SW.Designators=;
+// .RealLaunch=: only those the house has, Money.Amount= given or taken,
+// one it cannot pay for left out; the charge left as it is).
+void Read_Warhead(WarheadTypeClass const * warhead, INIClass * ini);
+bool Shake_Here(WarheadTypeClass const * warhead, CoordStruct const & coords);
+bool Damages_Self(WarheadTypeClass const * warhead);
+bool Decloaks(WarheadTypeClass const * warhead);
+int Death_Sequence(WarheadTypeClass const * warhead, int stock);
+void Detonate_On(WarheadTypeClass * warhead, int damage, TechnoClass * target, TechnoClass * firer);
+void Detonated(BulletClass * bullet, CoordStruct const & coords);
+void Reset_Warheads();
 void Reset_AI();
 void Reset();
 

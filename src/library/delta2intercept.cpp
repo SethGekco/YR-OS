@@ -35,6 +35,7 @@ struct Interceptor
 std::unordered_map<TechnoTypeClass const *, Interceptor> Interceptors;
 std::unordered_set<BulletTypeClass const *> Interceptable;
 std::unordered_set<BulletClass const *> Hit; // intercepted, to go off at their next update
+BulletClass const * LastIntercepted = nullptr; // the one going off now
 
 Interceptor const * Interceptor_Of(TechnoClass const * techno)
 {
@@ -160,14 +161,24 @@ void Interceptor_Hit(TechnoClass const * firer, AbstractClass const * target)
 
 bool Intercepted(BulletClass const * bullet)
 {
-	if (Hit.empty()) {
+	if (Hit.empty() || Hit.erase(bullet) == 0) {
 		return false;
 	}
-	return Hit.erase(bullet) != 0;
+	LastIntercepted = bullet;
+	return true;
+}
+
+bool Was_Intercepted(BulletClass const * bullet)
+{
+	return bullet != nullptr && bullet == LastIntercepted;
 }
 
 void Forget_Bullet(BulletClass const * bullet)
 {
+	if (LastIntercepted == bullet) {
+		LastIntercepted = nullptr;
+	}
+	Forget_Crit(bullet);
 	if (!Hit.empty()) {
 		Hit.erase(bullet);
 	}
@@ -178,6 +189,7 @@ void Reset_Interception()
 	Interceptors.clear();
 	Interceptable.clear();
 	Hit.clear();
+	LastIntercepted = nullptr;
 }
 
 } // namespace Delta2

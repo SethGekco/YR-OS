@@ -560,7 +560,8 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 	}
 	// LIBRARY Gamma10 (Ares 0.E): a heal or a hit that dealt nothing
 	// leaves it cloaked.
-	if (Library::Points ? !Library::Gamma10::Stays_Cloaked(healing, *damage) : true) {
+	// LIBRARY Delta3 DecloakDamagedTargets= (Phobos 0.3): the warhead's say.
+	if (Library::Points ? !Library::Gamma10::Stays_Cloaked(healing, *damage) && Library::Delta3::Decloaks(warhead) : true) {
 		Reveal(); // slot 63
 	}
 	if (GetHealthPercentage() > RulesClass::Instance->ConditionYellow) { // 0x5F5C60; +0x1700

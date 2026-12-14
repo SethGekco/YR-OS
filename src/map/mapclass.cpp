@@ -9,6 +9,7 @@
 #include "library/alpha2.h"
 #include "library/alpha4.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -2324,7 +2325,9 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 			object = object->NextObject) { // +0x30
 			// The source itself only when its type has DamageSelf, or for
 			// the crush warhead.
-			if (object == source && !source->GetTechnoType()->DamageSelf && !crush) { // slot 33; +0xCA0
+			// LIBRARY Delta3 AllowDamageOnSelf= (Phobos 0.3): the warhead's say.
+			if (object == source && !source->GetTechnoType()->DamageSelf && !crush
+				&& !(Library::Points && Library::Delta3::Damages_Self(warhead))) { // slot 33; +0xCA0
 				continue;
 			}
 			if (!object->IsAlive) {

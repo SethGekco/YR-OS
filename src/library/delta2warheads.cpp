@@ -1,13 +1,18 @@
 // Library Delta 2 (Phobos 0.2 to 0.2.2.2): the warheads' keys
 // (RemoveDisguise=, RemoveMindControl=, Crit.*, SplashList=,
 // AnimList.PickRandom=, MindControl.Anim=) and ImmuneToCrit=; delta2.h.
+// Delta 3 (Phobos 0.3) adds 0.3's critical hits, RemoveDisguise= on
+// PermaDisguise soldiers and no sinking units as targets (by
+// Delta_Series()).
 
 #include "library/delta2.h"
 
 #include "anim/animclass.h"
+#include "bullet/bulletclass.h"
 #include "animtype/animtypeclass.h"
 #include "capture/capturemanagerclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta3.h"
 #include "library/library.h"
 #include "object/objectclass.h"
 #include "platform/stricmp.h"
@@ -19,6 +24,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <unordered_map>
 #include <unordered_set>
@@ -53,10 +59,21 @@ struct WarheadKeys
 	bool AnimRandom = false;
 	bool ControlAnimGiven = false;
 	AnimTypeClass * ControlAnim = nullptr; // given as none: no ring
+	// Delta 3 (Phobos 0.3).
+	bool CritPerTarget = false;               // Crit.ApplyChancePerTarget=
+	WarheadTypeClass * CritWarhead = nullptr; // Crit.Warhead=
+	double CritBelow = 1.0;                   // Crit.AffectBelowPercent=
+	int CritAnimRandom = -1;                  // Crit.AnimList.PickRandom= (-1: AnimList.PickRandom='s)
+	bool CritAnimOnTargets = false;           // Crit.AnimOnAffectedTargets=
+	bool CritSuppressIntercepted = false;     // Crit.SuppressWhenIntercepted=
 };
 
 std::unordered_map<WarheadTypeClass const *, WarheadKeys> Warheads;
 std::unordered_set<TechnoTypeClass const *> CritImmune;
+
+// Delta 3: the bullets whose detonation made a critical hit, and their
+// warheads, for Crit_Anim.
+std::unordered_map<BulletClass const *, WarheadTypeClass const *> CritBullets;
 
 // MindControl.Anim= of the warhead whose capture is under way.
 bool ControlArmed = false;
@@ -180,7 +197,52 @@ bool Present(TechnoClass const * techno)
 
 bool Hit(TechnoClass const * techno)
 {
-	return techno != nullptr && techno->IsAlive && techno->IsOnMap && !techno->InLimbo && techno->Health > 0;
+	return techno != nullptr && techno->IsAlive && techno->IsOnMap && !techno->InLimbo && techno->Health > 0
+		// Delta 3 (Phobos 0.3): a sinking unit is no longer a target.
+		&& !(Delta_Series() >= 3 && techno->IsSinking);
+}
+
+// Delta 3: "0.25" or "25%" (Phobos 0.3's percents or absolute).
+double Read_Share(INIClass * ini, char const * section, char const * key, double fallback)
+{
+	char value[64];
+	if (ini->ReadString(section, key, "", value, sizeof(value)) <= 0) {
+		return fallback;
+	}
+	char * const text = Trim(value);
+	std::size_t const length = std::strlen(text);
+	double const number = std::atof(text);
+	return length > 0 && text[length - 1] == '%' ? number / 100.0 : number;
+}
+
+// A roll of `chance`, in steps of 1/10000 (modelled).
+bool Roll(double chance)
+{
+	return chance > 0.0 && ScenarioClass::Instance->Random.RandomRanged(0, 9999) < static_cast<int>(chance * 10000.0);
+}
+
+// Delta 3: one of Crit.AnimList=, at random or by damage as gamemd picks
+// from AnimList= (25 to a step; the first below 0).
+AnimTypeClass * Pick_Crit_Anim(WarheadKeys const & keys, int damage)
+{
+	int const count = static_cast<int>(keys.CritAnims.size());
+	bool const random = keys.CritAnimRandom >= 0 ? keys.CritAnimRandom != 0 : keys.AnimRandom;
+	int index = 0;
+	if (random) {
+		index = count == 1 ? 0 : ScenarioClass::Instance->Random.RandomRanged(0, count - 1);
+	} else {
+		int const step = damage < count * 25 - 1 ? damage : count * 25 - 1;
+		index = step < 0 ? 0 : step / 25;
+	}
+	return keys.CritAnims[static_cast<std::size_t>(index)];
+}
+
+void Play_Crit_Anim(AnimTypeClass * type, CoordStruct const & at, TechnoClass const * firer)
+{
+	AnimClass * const anim = GameNew<AnimClass>(type, at, 0, 1, 0x600u, 0, false);
+	if (firer != nullptr) {
+		Delta3::Own_Anim(anim, firer->Owner);
+	}
 }
 
 // The technos the keys reach. Modelled: those within CellSpread= of the
@@ -207,6 +269,61 @@ std::vector<TechnoClass *> Reached(WarheadTypeClass const * warhead, CoordStruct
 	return reached;
 }
 
+// Delta 3 (Phobos 0.3): Detonated's work with 0.3's critical hits.
+void Detonated_3(WarheadKeys const & keys, WarheadTypeClass * warhead, CoordStruct const & coords, TechnoClass * firer,
+	AbstractClass * target, BulletClass const * bullet)
+{
+	bool const crits = keys.CritChance > 0.0 && !(keys.CritSuppressIntercepted && Was_Intercepted(bullet));
+	// One roll for the detonation unless each techno rolls its own.
+	bool const rolled = crits && !keys.CritPerTarget && Roll(keys.CritChance);
+	bool any = false;
+	std::vector<TechnoClass *> const reached = Reached(warhead, coords, target);
+	for (TechnoClass * const techno : reached) {
+		if (!Present(techno) || !Hit(techno)) {
+			continue; // gone with an earlier one's damage
+		}
+		if (keys.RemoveDisguise && techno->IsDisguised()) {
+			techno->ClearDisguise();
+			// A PermaDisguise soldier's ClearDisguise puts the side's
+			// disguise back on; 0.3 takes it off all the same.
+			techno->Disguised = false;
+		}
+		if (keys.RemoveMindControl && techno->MindControlledBy != nullptr
+			&& techno->MindControlledBy->CaptureManager != nullptr) {
+			techno->MindControlledBy->CaptureManager->FreeUnit(techno);
+		}
+		if (!crits || (keys.CritAffects & Kind_Of(techno)) == 0 || CritImmune.count(techno->GetTechnoType()) != 0) {
+			continue;
+		}
+		if (keys.CritBelow < 1.0 && techno->GetHealthPercentage() > keys.CritBelow) {
+			continue;
+		}
+		if (keys.CritPerTarget ? !Roll(keys.CritChance) : !rolled) {
+			continue;
+		}
+		any = true;
+		if (keys.CritAnimOnTargets && !keys.CritAnims.empty()) {
+			CoordStruct at;
+			techno->GetCoords(&at);
+			Play_Crit_Anim(Pick_Crit_Anim(keys, keys.CritExtraDamage), at, firer);
+		}
+		if (keys.CritWarhead != nullptr) {
+			Delta3::Detonate_On(keys.CritWarhead, keys.CritExtraDamage, techno, firer);
+		} else if (keys.CritExtraDamage != 0) {
+			int damage = keys.CritExtraDamage;
+			techno->ReceiveDamage(&damage, 0, warhead, firer, false, false, firer != nullptr ? firer->Owner : nullptr);
+		}
+	}
+	// No animation without a critical hit (0.3's fix).
+	if (any && !keys.CritAnimOnTargets && !keys.CritAnims.empty()) {
+		if (bullet != nullptr) {
+			CritBullets[bullet] = warhead;
+		} else {
+			Play_Crit_Anim(Pick_Crit_Anim(keys, keys.CritExtraDamage), coords, firer);
+		}
+	}
+}
+
 } // namespace
 
 void Read_Warhead_Keys(WarheadTypeClass const * warhead, INIClass * ini)
@@ -220,13 +337,20 @@ void Read_Warhead_Keys(WarheadTypeClass const * warhead, INIClass * ini)
 	char const * const section = warhead->ID;
 	static char const * const names[] = {"RemoveDisguise", "RemoveMindControl", "Crit.Chance", "Crit.ExtraDamage",
 		"Crit.Affects", "Crit.AnimList", "SplashList", "SplashList.PickRandom", "AnimList.PickRandom", "MindControl.Anim"};
-	if (std::none_of(std::begin(names), std::end(names), [&](char const * name) { return ini->Exists(section, name); })) {
+	// Delta 3's (Phobos 0.3).
+	static char const * const names3[] = {"Crit.ApplyChancePerTarget", "Crit.Warhead", "Crit.AffectBelowPercent",
+		"Crit.AnimList.PickRandom", "Crit.AnimOnAffectedTargets", "Crit.SuppressWhenIntercepted"};
+	bool const third = Delta_Series() >= 3;
+	auto const given = [&](char const * name) { return ini->Exists(section, name); };
+	if (std::none_of(std::begin(names), std::end(names), given)
+		&& !(third && std::any_of(std::begin(names3), std::end(names3), given))) {
 		return;
 	}
 	WarheadKeys & keys = Warheads[warhead];
 	keys.RemoveDisguise = ini->ReadBool(section, "RemoveDisguise", keys.RemoveDisguise);
 	keys.RemoveMindControl = ini->ReadBool(section, "RemoveMindControl", keys.RemoveMindControl);
-	keys.CritChance = ini->ReadDouble(section, "Crit.Chance", keys.CritChance);
+	keys.CritChance = third ? Read_Share(ini, section, "Crit.Chance", keys.CritChance)
+		: ini->ReadDouble(section, "Crit.Chance", keys.CritChance);
 	keys.CritExtraDamage = ini->ReadInteger(section, "Crit.ExtraDamage", keys.CritExtraDamage);
 	char value[512];
 	if (ini->ReadString(section, "Crit.Affects", "", value, sizeof(value)) > 0) {
@@ -245,6 +369,20 @@ void Read_Warhead_Keys(WarheadTypeClass const * warhead, INIClass * ini)
 		keys.ControlAnimGiven = true;
 		keys.ControlAnim = Is_None(name) ? nullptr : AnimTypeClass::FindOrAllocate(name);
 	}
+	if (!third) {
+		return;
+	}
+	keys.CritPerTarget = ini->ReadBool(section, "Crit.ApplyChancePerTarget", keys.CritPerTarget);
+	if (ini->ReadString(section, "Crit.Warhead", "", value, sizeof(value)) > 0) {
+		char * const name = Trim(value);
+		keys.CritWarhead = Is_None(name) ? nullptr : WarheadTypeClass::FindOrAllocate(name);
+	}
+	keys.CritBelow = Read_Share(ini, section, "Crit.AffectBelowPercent", keys.CritBelow);
+	if (ini->Exists(section, "Crit.AnimList.PickRandom")) {
+		keys.CritAnimRandom = ini->ReadBool(section, "Crit.AnimList.PickRandom", keys.CritAnimRandom == 1) ? 1 : 0;
+	}
+	keys.CritAnimOnTargets = ini->ReadBool(section, "Crit.AnimOnAffectedTargets", keys.CritAnimOnTargets);
+	keys.CritSuppressIntercepted = ini->ReadBool(section, "Crit.SuppressWhenIntercepted", keys.CritSuppressIntercepted);
 }
 
 void Read_Techno_Keys(TechnoTypeClass const * type, INIClass * ini)
@@ -265,7 +403,8 @@ void Read_Techno_Keys(TechnoTypeClass const * type, INIClass * ini)
 	}
 }
 
-void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoClass * firer, AbstractClass * target)
+void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoClass * firer, AbstractClass * target,
+	BulletClass const * bullet)
 {
 	if (Delta_Series() >= 3 && Has_Shield_Keys(warhead)) {
 		// Delta 3 shields (Phobos 0.3): Shield.AttachTypes= and the rest on
@@ -278,6 +417,10 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 	}
 	WarheadKeys const * const keys = Keys_Of(warhead);
 	if (keys == nullptr || (!keys->RemoveDisguise && !keys->RemoveMindControl && keys->CritChance <= 0.0)) {
+		return;
+	}
+	if (Delta_Series() >= 3) {
+		Detonated_3(*keys, warhead, coords, firer, target, bullet);
 		return;
 	}
 	// One roll for the detonation (Phobos' later Crit.ApplyChancePerTarget
@@ -311,6 +454,40 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 			int damage = keys->CritExtraDamage;
 			techno->ReceiveDamage(&damage, 0, warhead, firer, false, false, firer != nullptr ? firer->Owner : nullptr);
 		}
+	}
+}
+
+AnimTypeClass * Crit_Anim(BulletClass const * bullet, AnimTypeClass * stock)
+{
+	if (bullet == nullptr || CritBullets.empty()) {
+		return stock;
+	}
+	auto const found = CritBullets.find(bullet);
+	if (found == CritBullets.end()) {
+		return stock;
+	}
+	WarheadTypeClass const * const warhead = found->second;
+	CritBullets.erase(found);
+	WarheadKeys const * const keys = Keys_Of(warhead);
+	if (keys == nullptr || keys->CritAnims.empty()) {
+		return stock;
+	}
+	if (stock != nullptr) {
+		bool listed = false;
+		for (int i = 0; i < warhead->AnimList.Count && !listed; ++i) {
+			listed = warhead->AnimList.Items[i] == stock;
+		}
+		if (!listed) {
+			return stock; // a splash
+		}
+	}
+	return Pick_Crit_Anim(*keys, bullet->Health);
+}
+
+void Forget_Crit(BulletClass const * bullet)
+{
+	if (!CritBullets.empty()) {
+		CritBullets.erase(bullet);
 	}
 }
 
@@ -362,6 +539,7 @@ void Reset()
 {
 	Warheads.clear();
 	CritImmune.clear();
+	CritBullets.clear();
 	ControlArmed = false;
 	ControlAnim = nullptr;
 }

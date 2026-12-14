@@ -15,6 +15,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha1.h"
 #include "library/alpha5.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -308,7 +309,9 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 			return false;
 		}
 		if (Type->NotHuman) { // +0xEAD
-			PlayAnim(Sequence::Die1, true, false); // slot 342
+			// LIBRARY Delta3 NotHuman.DeathSequence= (Phobos 0.3).
+			PlayAnim(Library::Points ? static_cast<Sequence>(Library::Delta3::Death_Sequence(warhead, static_cast<int>(Sequence::Die1)))
+				: Sequence::Die1, true, false); // slot 342
 			if (death == 8) {
 				LetOutVirus(Location);
 			}

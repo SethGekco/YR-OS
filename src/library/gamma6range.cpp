@@ -141,6 +141,41 @@ int Designator_Range(TechnoTypeClass const * type)
 	return type->Sight; // +0x5E8
 }
 
+namespace {
+
+// SW.Designators= or SW.AnyDesignator=: none of the firer's live
+// designators has the cell within its DesignatorRange=.
+bool Designator_Missing(RangeKeys const & keys, HouseClass const * firer, CellStruct const & cell)
+{
+	if (!keys.Any && keys.Designators.empty()) {
+		return false;
+	}
+	for (int i = 0; i < TechnoClass::Array.Count; ++i) {
+		TechnoClass const * const techno = TechnoClass::Array.Items[i];
+		if (!Live(techno) || techno->Owner != firer) {
+			continue;
+		}
+		TechnoTypeClass const * const kind = techno->GetTechnoType();
+		if (kind == nullptr) {
+			continue;
+		}
+		bool listed = keys.Any;
+		for (std::size_t n = 0; n < keys.Designators.size() && !listed; ++n) {
+			listed = Game_stricmp(keys.Designators[n].c_str(), kind->ID) == 0;
+		}
+		if (!listed) {
+			continue;
+		}
+		double const range = Designator_Range(kind);
+		if (range >= 0.0 && Distance_Squared(Cell_Under(techno), cell) <= range * range) {
+			return false;
+		}
+	}
+	return true;
+}
+
+} // namespace
+
 bool Out_Of_Range(SuperWeaponTypeClass const * type, HouseClass const * firer, CellStruct const & cell)
 {
 	if (!In_Series() || type == nullptr) {
@@ -180,31 +215,16 @@ bool Out_Of_Range(SuperWeaponTypeClass const * type, HouseClass const * firer, C
 			return true;
 		}
 	}
-	if (keys.Any || !keys.Designators.empty()) {
-		for (int i = 0; i < TechnoClass::Array.Count; ++i) {
-			TechnoClass const * const techno = TechnoClass::Array.Items[i];
-			if (!Live(techno) || techno->Owner != firer) {
-				continue;
-			}
-			TechnoTypeClass const * const kind = techno->GetTechnoType();
-			if (kind == nullptr) {
-				continue;
-			}
-			bool listed = keys.Any;
-			for (std::size_t n = 0; n < keys.Designators.size() && !listed; ++n) {
-				listed = Game_stricmp(keys.Designators[n].c_str(), kind->ID) == 0;
-			}
-			if (!listed) {
-				continue;
-			}
-			double const range = Designator_Range(kind);
-			if (range >= 0.0 && Distance_Squared(Cell_Under(techno), cell) <= range * range) {
-				return false;
-			}
-		}
-		return true;
+	return Designator_Missing(keys, firer, cell);
+}
+
+bool Undesignated(SuperWeaponTypeClass const * type, HouseClass const * firer, CellStruct const & cell)
+{
+	if (!In_Series() || type == nullptr || Ranges.empty()) {
+		return false;
 	}
-	return false;
+	auto const found = Ranges.find(type);
+	return found != Ranges.end() && Designator_Missing(found->second, firer, cell);
 }
 
 void Reset_Range()
