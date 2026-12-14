@@ -490,8 +490,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			}
 			WeaponTypeClass const * const weapon = GetWeapon(CurrentWeaponNumber)->WeaponType; // slot 254; +0x138
 			if (GetTechnoType()->Explodes || HasAbility(EXPLODES) || (weapon != nullptr && weapon->Suicide)) { // +0xD15; +0x144
-				// The passengers die with it.
-				while (Passengers.FirstPassenger != nullptr) { // +0x118
+				// The passengers die with it (LIBRARY Delta3
+				// Explodes.KillPassengers= (Phobos 0.3): unless spared).
+				while (Passengers.FirstPassenger != nullptr // +0x118
+					&& !(Library::Points && Library::Delta3::Spare_Passengers(this))) {
 					FootClass * const first = Passengers.GetFirstPassenger();
 					if (first->Team != nullptr) {
 						first->Team->LiberateMember(first, -1, false);

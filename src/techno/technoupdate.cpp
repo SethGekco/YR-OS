@@ -117,6 +117,11 @@ void TechnoClass::Update()
 		Library::Delta2::Update_Controls(this);
 		// LIBRARY Delta2 Interceptor= (Phobos 0.2).
 		Library::Delta2::Update_Interceptor(this);
+		// LIBRARY Delta3 PassengerDeletion=, Passengers.SyncOwner.RevertOnExit=,
+		// AutoFire=, AutoDeath= (Phobos 0.3).
+		if (Library::Delta3::Update_Techno(this) && !IsAlive) {
+			return;
+		}
 	}
 
 	// The queued voice: played once nothing plays on its controller; a

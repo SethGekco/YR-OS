@@ -9,6 +9,7 @@
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma2.h"
@@ -663,6 +664,8 @@ bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Process()
 		if constexpr (Library::Points) {
 			// LIBRARY Delta2 WarpOut=, WarpIn= per type (Phobos 0.2).
 			WarpAnimOf(foot, false);
+			// LIBRARY Delta3 WarpOutWeapon= (Phobos 0.3).
+			Library::Delta3::Warp_Out(foot, LastCoords);
 		} else {
 			WarpOutAnim(foot->Location);
 		}
@@ -721,6 +724,8 @@ bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Process()
 		if constexpr (Library::Points) {
 			// LIBRARY Delta2 WarpOut=, WarpIn= per type (Phobos 0.2).
 			WarpAnimOf(foot, true);
+			// LIBRARY Delta3 WarpInWeapon=, WarpInMinRangeWeapon= (Phobos 0.3).
+			Library::Delta3::Warp_In(foot, chrono.RangeMinimum);
 		} else {
 			WarpOutAnim(foot->Location);
 		}
@@ -738,6 +743,8 @@ bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Process()
 		if constexpr (Library::Points) {
 			// LIBRARY Delta2 WarpOut=, WarpIn= per type (Phobos 0.2).
 			WarpAnimOf(foot, false);
+			// LIBRARY Delta3 WarpOutWeapon= (Phobos 0.3).
+			Library::Delta3::Warp_Out(foot, LastCoords);
 		} else {
 			WarpOutAnim(foot->Location);
 		}
@@ -792,6 +799,8 @@ bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Process()
 		if constexpr (Library::Points) {
 			// LIBRARY Delta2 WarpOut=, WarpIn= per type (Phobos 0.2).
 			WarpAnimOf(foot, true);
+			// LIBRARY Delta3 WarpInWeapon=, WarpInMinRangeWeapon= (Phobos 0.3).
+			Library::Delta3::Warp_In(foot, chrono.RangeMinimum);
 		} else {
 			WarpOutAnim(foot->Location);
 		}

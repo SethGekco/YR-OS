@@ -2,6 +2,7 @@
 
 #include "library/alpha8.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/gamma9.h"
@@ -117,8 +118,11 @@ AbstractClass * TechnoClass::GreatestThreat(unsigned threat, CoordStruct * coord
 	}
 	// A passenger of an open-topped transport that is mind-controlled
 	// takes on its own side too.
+	// (LIBRARY Delta3 Passengers.SyncOwner= (Phobos 0.3): not when they
+	// follow its owner.)
 	bool const controlled = Transporter != nullptr && Transporter->GetTechnoType()->OpenTopped // +0x11C; +0x5E4
-		&& Transporter->MindControlledBy != nullptr; // +0x2C0
+		&& Transporter->MindControlledBy != nullptr // +0x2C0
+		&& !(Library::Points && Library::Delta3::Synced(Transporter));
 	bool const attackFriends = GetTechnoType()->AttackFriendlies || Berzerk || controlled; // +0x6C0; +0x298
 	CoordStruct const zero{0, 0, 0}; // 0xB0EA90
 

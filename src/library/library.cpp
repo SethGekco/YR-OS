@@ -837,6 +837,10 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta3::Read_Deploy_Weapon(type, ini);
 			Delta3::Read_Curtain_Type(type, ini);
 			Delta3::Read_Jumpjet_Type(type, ini);
+			Delta3::Read_Techno(type, ini);
+			Delta3::Read_Transport(type, ini);
+			Delta3::Read_Warp(type, ini);
+			Delta3::Read_Infantry(type, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {

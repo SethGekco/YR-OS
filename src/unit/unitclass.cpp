@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "library/delta3.h"
 #include "library/gamma6.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -303,8 +304,9 @@ UnitClass::UnitClass(UnitTypeClass * type, HouseClass * owner)
 		SecondaryFacing.SetROT(Library::Points ? Library::Gamma9::Turret_ROT(Type, Type->ROT) : Type->ROT);
 		Ammo = Type->InitialAmmo == -1 ? Type->Ammo : Type->InitialAmmo; // +0x2FC; type +0x680, +0x684
 		Cloakable = Type->Cloakable; // +0x3D2; type +0xCD0
-		Health = Type->Strength;     // +0x6C; type +0xA0
-		EstimatedHealth = Type->Strength; // +0x70
+		// LIBRARY Delta3 InitialStrength= (Phobos 0.3).
+		Health = Library::Points ? Library::Delta3::Initial_Strength(Type) : Type->Strength; // +0x6C; type +0xA0
+		EstimatedHealth = Library::Points ? Library::Delta3::Initial_Strength(Type) : Type->Strength; // +0x70
 	}
 	ReloadTimer.StartTime = Unsorted::CurrentFrame; // +0x1FC
 	// (The clock word +0x200 takes an uninitialized stack word in the

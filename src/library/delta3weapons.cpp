@@ -225,7 +225,8 @@ int Pick_Weapon(TechnoClass const * techno, AbstractClass * target, WeaponTypeCl
 	if (first == second) {
 		return -1;
 	}
-	return first ? 0 : 1;
+	// NoSecondaryWeaponFallback=: the primary all the same.
+	return first || No_Secondary_Fallback(techno) ? 0 : 1;
 }
 
 int Burst_Delay(TechnoClass const * techno, WeaponTypeClass const * weapon)

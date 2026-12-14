@@ -1,0 +1,418 @@
+// Library Delta 3: Phobos 0.3's TechnoType keys, batch d-3b
+// (docs/LIBRARIES.md "Delta 3"): passenger deletion
+// (PassengerDeletion.*=), passengers that follow the transport's owner
+// (Passengers.SyncOwner=), auto-firing (AutoFire=), the per-transport
+// OpenTopped.*= overrides, Kill Object Automatically (AutoDeath.*=) and
+// Explodes.KillPassengers=. A type without them, or Delta_Series() under
+// 3, is gamemd's.
+
+#include "library/delta3.h"
+
+#include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
+#include "audio/vocclass.h"
+#include "building/buildingclass.h"
+#include "cell/cellclass.h"
+#include "foot/footclass.h"
+#include "game/globals.h"
+#include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "ini/iniclass.h"
+#include "platform/stricmp.h"
+#include "rules/rulesclass.h"
+#include "runtime/gamenew.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+
+#include <algorithm>
+#include <climits>
+#include <cstring>
+#include <iterator>
+#include <unordered_map>
+#include <unordered_set>
+
+namespace Library {
+namespace Delta3 {
+
+namespace {
+
+enum class Death { None, Kill, Vanish, Sell };
+
+struct Keys
+{
+	int DeletionRate = 0;               // PassengerDeletion.Rate= (frames; 0: none)
+	bool DeletionBySize = true;         // PassengerDeletion.Rate.SizeMultiply=
+	bool Soylent = false;               // PassengerDeletion.Soylent=
+	bool SoylentFriendlies = false;     // PassengerDeletion.SoylentFriendlies=
+	int DeletionSound = -1;             // PassengerDeletion.ReportSound=
+	AnimTypeClass * DeletionAnim = nullptr; // PassengerDeletion.Anim=
+	bool SyncOwner = false;             // Passengers.SyncOwner=
+	bool RevertOnExit = true;           // Passengers.SyncOwner.RevertOnExit=
+	bool AutoFire = false;              // AutoFire=
+	bool AutoFireSelf = false;          // AutoFire.TargetSelf=
+	int RangeBonus = INT_MIN;           // OpenTopped.RangeBonus= (INT_MIN: the rules')
+	bool HasDamageMultiplier = false;   // OpenTopped.DamageMultiplier=
+	double DamageMultiplier = 1.0;
+	int WarpDistance = INT_MIN;         // OpenTopped.WarpDistance= (INT_MIN: the rules')
+	bool IgnoreRangefinding = false;    // OpenTopped.IgnoreRangefinding=
+	bool FiringIfDeactivated = true;    // OpenTopped.AllowFiringIfDeactivated=
+	Death DeathBy = Death::None;        // AutoDeath.Behavior=
+	bool DeathNoAmmo = false;           // AutoDeath.OnAmmoDepletion=
+	int DeathDelay = 0;                 // AutoDeath.AfterDelay= (frames; 0: none)
+	bool ExplodesKill = true;           // Explodes.KillPassengers=
+};
+
+std::unordered_map<TechnoTypeClass const *, Keys> types;
+
+// A transport's next passenger to go and the frame it goes.
+struct Deletion
+{
+	FootClass const * Victim; // compared, never read
+	int Due;
+};
+std::unordered_map<TechnoClass const *, Deletion> deletions;
+
+// A passenger that took its transport's owner: the house it had, and
+// whether it gets it back on leaving.
+struct Original
+{
+	HouseClass * House;
+	bool Revert;
+};
+std::unordered_map<TechnoClass const *, Original> originals;
+
+std::unordered_set<TechnoClass const *> abducted; // taken by an Abductor= weapon, while aboard
+std::unordered_map<TechnoClass const *, int> deathDue; // AutoDeath.AfterDelay='s frame
+
+Keys const * Keys_Of(TechnoTypeClass const * type)
+{
+	if (!In_Series() || type == nullptr || types.empty()) {
+		return nullptr;
+	}
+	auto const found = types.find(type);
+	return found != types.end() ? &found->second : nullptr;
+}
+
+Keys const * Transport_Keys(TechnoClass const * passenger)
+{
+	if (passenger == nullptr || passenger->Transporter == nullptr) {
+		return nullptr;
+	}
+	return Keys_Of(passenger->Transporter->GetTechnoType());
+}
+
+bool Is_Foot(ObjectClass const * object)
+{
+	return object != nullptr && (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0;
+}
+
+// The passengers along the chain while they are feet (as gamemd walks it).
+template <typename Visit>
+void For_Passengers(TechnoClass const * transport, Visit visit)
+{
+	FootClass * passenger = transport->Passengers.FirstPassenger;
+	while (passenger != nullptr) {
+		ObjectClass * const next = passenger->NextObject;
+		visit(passenger);
+		passenger = Is_Foot(next) ? static_cast<FootClass *>(next) : nullptr;
+	}
+}
+
+void Gone(TechnoClass const * techno)
+{
+	deletions.erase(techno);
+	originals.erase(techno);
+	abducted.erase(techno);
+	deathDue.erase(techno);
+}
+
+// A synced passenger that has left: its old owner back. An abducted one
+// that has left is no longer marked.
+void Left(TechnoClass * techno)
+{
+	if (techno->Transporter != nullptr || techno->InLimbo) {
+		return;
+	}
+	abducted.erase(techno);
+	auto const found = originals.find(techno);
+	if (found == originals.end()) {
+		return;
+	}
+	Original const original = found->second;
+	originals.erase(found);
+	if (original.Revert && original.House != nullptr) {
+		techno->SetOwningHouse(original.House, false);
+	}
+}
+
+// The passenger aboard longest (the chain's last) goes after Rate frames
+// (times its Size=); a grinder's refund with Soylent=.
+void Delete_Passengers(TechnoClass * transport, Keys const & keys)
+{
+	if (keys.DeletionRate <= 0) {
+		return;
+	}
+	FootClass * last = nullptr;
+	For_Passengers(transport, [&](FootClass * passenger) { last = passenger; });
+	if (last == nullptr) {
+		deletions.erase(transport);
+		return;
+	}
+	auto const found = deletions.find(transport);
+	if (found == deletions.end() || found->second.Victim != last) {
+		int frames = keys.DeletionRate;
+		double const size = last->GetTechnoType()->Size;
+		if (keys.DeletionBySize && size > 0.0) {
+			frames = std::max(1, static_cast<int>(frames * size));
+		}
+		deletions[transport] = Deletion{last, Unsorted::CurrentFrame + frames};
+		return;
+	}
+	if (Unsorted::CurrentFrame < found->second.Due) {
+		return;
+	}
+	deletions.erase(found);
+	transport->Passengers.RemovePassenger(last);
+	last->NextObject = nullptr;
+	if (Is_Foot(transport) && transport->GetTechnoType()->Gunner && transport->Passengers.NumPassengers == 0) {
+		static_cast<FootClass *>(transport)->RemoveGunner(last);
+	}
+	HouseClass * const owner = transport->Owner;
+	bool const pays = keys.Soylent && owner != nullptr && (keys.SoylentFriendlies || !owner->IsAlliedWith(last->Owner));
+	if (pays) {
+		while (last->Passengers.FirstPassenger != nullptr) {
+			FootClass * const inner = last->RemoveFirstPassenger();
+			if (inner != nullptr) {
+				owner->GiveMoney(inner->GetRefund());
+				inner->UnInit();
+			}
+		}
+		owner->GiveMoney(last->GetRefund());
+	}
+	CoordStruct const where = transport->Location;
+	if (keys.DeletionSound != -1) {
+		VocClass::PlayAt(keys.DeletionSound, where, nullptr);
+	}
+	if (keys.DeletionAnim != nullptr) {
+		GameNew<AnimClass>(keys.DeletionAnim, where, 0, 1, 0x600u, 0, false);
+	}
+	originals.erase(last);
+	abducted.erase(last);
+	last->UnInit();
+}
+
+// With no target: its own cell, or itself.
+void Auto_Fire(TechnoClass * techno, Keys const & keys)
+{
+	if (!keys.AutoFire || techno->Target != nullptr || techno->InLimbo) {
+		return;
+	}
+	AbstractClass * const target = keys.AutoFireSelf ? static_cast<AbstractClass *>(techno)
+		: static_cast<AbstractClass *>(techno->GetCell());
+	if (target != nullptr) {
+		techno->SetTarget(target);
+	}
+}
+
+// True when it was killed or removed.
+bool Auto_Death(TechnoClass * techno, Keys const & keys)
+{
+	if (keys.DeathBy == Death::None || !techno->IsAlive) {
+		return false;
+	}
+	bool due = keys.DeathNoAmmo && techno->GetTechnoType()->Ammo > 0 && techno->Ammo <= 0;
+	if (keys.DeathDelay > 0) {
+		auto const made = deathDue.try_emplace(techno, Unsorted::CurrentFrame + keys.DeathDelay);
+		due = due || Unsorted::CurrentFrame >= made.first->second;
+	}
+	if (!due) {
+		return false;
+	}
+	deathDue.erase(techno);
+	if (keys.DeathBy == Death::Sell && techno->WhatAmI() == AbstractType::Building
+		&& static_cast<BuildingClass *>(techno)->HasBuildUp) {
+		// BuildingClass::Sell(-1) without its click (0.3.0.1).
+		if (techno->GetCurrentMission() != Mission::Selling) {
+			techno->QueueMission(Mission::Selling, false);
+			techno->NextMission();
+		}
+		return false;
+	}
+	if (keys.DeathBy == Death::Vanish) {
+		techno->UnInit();
+		return true;
+	}
+	int damage = techno->Health;
+	techno->ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, true, false, nullptr);
+	return true;
+}
+
+Death Death_Of(char * value)
+{
+	if (Platform_Stricmp(value, "kill") == 0) {
+		return Death::Kill;
+	}
+	if (Platform_Stricmp(value, "vanish") == 0) {
+		return Death::Vanish;
+	}
+	if (Platform_Stricmp(value, "sell") == 0) {
+		return Death::Sell;
+	}
+	return Death::None;
+}
+
+} // namespace
+
+void Read_Transport(TechnoTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	if (ini == CCINIClass::INI_Rules) {
+		types.erase(type);
+	}
+	char const * const section = type->ID;
+	static char const * const names[] = {"PassengerDeletion.Rate", "PassengerDeletion.Rate.SizeMultiply",
+		"PassengerDeletion.Soylent", "PassengerDeletion.SoylentFriendlies", "PassengerDeletion.ReportSound",
+		"PassengerDeletion.Anim", "Passengers.SyncOwner", "Passengers.SyncOwner.RevertOnExit", "AutoFire",
+		"AutoFire.TargetSelf", "OpenTopped.RangeBonus", "OpenTopped.DamageMultiplier", "OpenTopped.WarpDistance",
+		"OpenTopped.IgnoreRangefinding", "OpenTopped.AllowFiringIfDeactivated", "AutoDeath.Behavior",
+		"AutoDeath.OnAmmoDepletion", "AutoDeath.AfterDelay", "Explodes.KillPassengers"};
+	bool const keyed = std::any_of(std::begin(names), std::end(names), [&](char const * name) { return ini->Exists(section, name); });
+	if (!keyed) {
+		return;
+	}
+	Keys & keys = types[type];
+	keys.DeletionRate = ini->ReadInteger(section, "PassengerDeletion.Rate", keys.DeletionRate);
+	keys.DeletionBySize = ini->ReadBool(section, "PassengerDeletion.Rate.SizeMultiply", keys.DeletionBySize);
+	keys.Soylent = ini->ReadBool(section, "PassengerDeletion.Soylent", keys.Soylent);
+	keys.SoylentFriendlies = ini->ReadBool(section, "PassengerDeletion.SoylentFriendlies", keys.SoylentFriendlies);
+	char value[128];
+	if (ini->ReadString(section, "PassengerDeletion.ReportSound", "", value, sizeof(value)) > 0) {
+		keys.DeletionSound = Platform_Stricmp(value, "none") == 0 ? -1 : VocClass::FindIndex(value);
+	}
+	if (ini->ReadString(section, "PassengerDeletion.Anim", "", value, sizeof(value)) > 0) {
+		keys.DeletionAnim = Platform_Stricmp(value, "none") == 0 ? nullptr : AnimTypeClass::FindOrAllocate(value);
+	}
+	keys.SyncOwner = ini->ReadBool(section, "Passengers.SyncOwner", keys.SyncOwner);
+	keys.RevertOnExit = ini->ReadBool(section, "Passengers.SyncOwner.RevertOnExit", keys.RevertOnExit);
+	keys.AutoFire = ini->ReadBool(section, "AutoFire", keys.AutoFire);
+	keys.AutoFireSelf = ini->ReadBool(section, "AutoFire.TargetSelf", keys.AutoFireSelf);
+	keys.RangeBonus = ini->ReadInteger(section, "OpenTopped.RangeBonus", keys.RangeBonus);
+	if (ini->Exists(section, "OpenTopped.DamageMultiplier")) {
+		keys.HasDamageMultiplier = true;
+		keys.DamageMultiplier = ini->ReadDouble(section, "OpenTopped.DamageMultiplier", keys.DamageMultiplier);
+	}
+	keys.WarpDistance = ini->ReadInteger(section, "OpenTopped.WarpDistance", keys.WarpDistance);
+	keys.IgnoreRangefinding = ini->ReadBool(section, "OpenTopped.IgnoreRangefinding", keys.IgnoreRangefinding);
+	keys.FiringIfDeactivated = ini->ReadBool(section, "OpenTopped.AllowFiringIfDeactivated", keys.FiringIfDeactivated);
+	if (ini->ReadString(section, "AutoDeath.Behavior", "", value, sizeof(value)) > 0) {
+		keys.DeathBy = Death_Of(value);
+	}
+	keys.DeathNoAmmo = ini->ReadBool(section, "AutoDeath.OnAmmoDepletion", keys.DeathNoAmmo);
+	keys.DeathDelay = ini->ReadInteger(section, "AutoDeath.AfterDelay", keys.DeathDelay);
+	keys.ExplodesKill = ini->ReadBool(section, "Explodes.KillPassengers", keys.ExplodesKill);
+}
+
+bool Update_Techno(TechnoClass * techno)
+{
+	if (!In_Series() || techno == nullptr) {
+		return false;
+	}
+	if (!originals.empty() || !abducted.empty()) {
+		Left(techno);
+	}
+	Share_Ammo(techno); // batch d-4
+	Keys const * const keys = Keys_Of(techno->GetTechnoType());
+	if (keys == nullptr) {
+		return false;
+	}
+	Delete_Passengers(techno, *keys);
+	Auto_Fire(techno, *keys);
+	return Auto_Death(techno, *keys);
+}
+
+void Sync_Passengers(TechnoClass * transport)
+{
+	Keys const * const keys = transport != nullptr ? Keys_Of(transport->GetTechnoType()) : nullptr;
+	if (keys == nullptr || !keys->SyncOwner || transport->Owner == nullptr) {
+		return;
+	}
+	For_Passengers(transport, [&](FootClass * passenger) {
+		if (passenger->Owner == transport->Owner || abducted.count(passenger) != 0) {
+			return;
+		}
+		originals.try_emplace(passenger, Original{passenger->Owner, keys->RevertOnExit});
+		passenger->SetOwningHouse(transport->Owner, false);
+	});
+}
+
+bool Synced(TechnoClass const * transport)
+{
+	Keys const * const keys = transport != nullptr ? Keys_Of(transport->GetTechnoType()) : nullptr;
+	return keys != nullptr && keys->SyncOwner;
+}
+
+void Abducted(FootClass const * victim)
+{
+	if (In_Series() && victim != nullptr) {
+		abducted.insert(victim);
+	}
+}
+
+int Open_Range_Bonus(TechnoClass const * passenger)
+{
+	Keys const * const keys = Transport_Keys(passenger);
+	return keys != nullptr && keys->RangeBonus != INT_MIN ? keys->RangeBonus : RulesClass::Instance->OpenToppedRangeBonus;
+}
+
+double Open_Damage_Multiplier(TechnoClass const * passenger)
+{
+	Keys const * const keys = Transport_Keys(passenger);
+	return keys != nullptr && keys->HasDamageMultiplier ? keys->DamageMultiplier
+		: static_cast<double>(RulesClass::Instance->OpenToppedDamageMultiplier);
+}
+
+int Open_Warp_Distance(TechnoClass const * passenger)
+{
+	Keys const * const keys = Transport_Keys(passenger);
+	return keys != nullptr && keys->WarpDistance != INT_MIN ? keys->WarpDistance
+		: RulesClass::Instance->OpenToppedWarpDistance;
+}
+
+bool Ignore_Rangefinding(TechnoClass const * transport)
+{
+	Keys const * const keys = transport != nullptr ? Keys_Of(transport->GetTechnoType()) : nullptr;
+	return keys != nullptr && keys->IgnoreRangefinding;
+}
+
+bool Transport_Holds_Fire(TechnoClass const * passenger)
+{
+	Keys const * const keys = Transport_Keys(passenger);
+	return keys != nullptr && !keys->FiringIfDeactivated && passenger->Transporter->Deactivated;
+}
+
+bool Spare_Passengers(TechnoClass const * techno)
+{
+	Keys const * const keys = techno != nullptr ? Keys_Of(techno->GetTechnoType()) : nullptr;
+	return keys != nullptr && !keys->ExplodesKill;
+}
+
+void Forget_Transport(TechnoClass const * techno)
+{
+	if (!deletions.empty() || !originals.empty() || !abducted.empty() || !deathDue.empty()) {
+		Gone(techno);
+	}
+}
+
+void Reset_Transports()
+{
+	types.clear();
+	deletions.clear();
+	originals.clear();
+	abducted.clear();
+	deathDue.clear();
+}
+
+} // namespace Delta3
+} // namespace Library

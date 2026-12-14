@@ -301,8 +301,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			static_cast<double>(RulesClass::Instance->BunkerDamageMultiplier))); // +0xF4C
 	}
 	if (InOpenToppedTransport) { // +0x82
-		damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(damage),
-			static_cast<double>(RulesClass::Instance->OpenToppedDamageMultiplier))); // +0xF58
+		// LIBRARY Delta3 OpenTopped.DamageMultiplier= (Phobos 0.3): the transport's.
+		damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(damage), Library::Points
+			? Library::Delta3::Open_Damage_Multiplier(this)
+			: static_cast<double>(RulesClass::Instance->OpenToppedDamageMultiplier))); // +0xF58
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 (Ares 0.1): a DecloakToFire shot uncloaks the

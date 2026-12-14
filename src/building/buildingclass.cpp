@@ -11,6 +11,7 @@
 #include "library/alpha5.h"
 #include "library/beta3.h"
 #include "library/delta1.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -1114,8 +1115,9 @@ void BuildingClass::Init()
 		Owner->AddTracking(this);
 	}
 	if (BuildingTypeClass const * const type = Type) {
-		Health = type->Strength;
-		EstimatedHealth = type->Strength;
+		// LIBRARY Delta3 InitialStrength= (Phobos 0.3).
+		Health = Library::Points ? Library::Delta3::Initial_Strength(type) : type->Strength;
+		EstimatedHealth = Library::Points ? Library::Delta3::Initial_Strength(type) : type->Strength;
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha5 Cloakable (1.08): buildings too.
 			// Gamma2 (Ares 0.2) too.

@@ -209,6 +209,12 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 			return ILLEGAL;
 		}
 		if constexpr (Library::Points) {
+			// LIBRARY Delta3 OpenTopped.AllowFiringIfDeactivated= (Phobos 0.3).
+			if (Library::Delta3::Transport_Holds_Fire(this)) {
+				return ILLEGAL;
+			}
+		}
+		if constexpr (Library::Points) {
 			// LIBRARY Gamma7 (Ares 0.9, Type 2): not with a temporal device
 			// lent to the Gunner= vehicle.
 			if (Library::Gamma7::Temporal_Lent(this, weapon)) {

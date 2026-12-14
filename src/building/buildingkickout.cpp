@@ -12,6 +12,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/beta2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -240,6 +241,10 @@ int KickOutFoot(BuildingClass & self, TechnoClass * techno, CellStruct cell)
 		for (int i = 0; i < self.Owner->CloningVats.Count; ++i) { // +0x108
 			BuildingClass * const vat = self.Owner->CloningVats.Items[i]; // +0xFC
 			ObjectClass * const copy = made->CreateObject(vat->Owner); // slot 35
+			if constexpr (Library::Points) {
+				// LIBRARY Delta3 InitialStrength.Cloning= (Phobos 0.3).
+				Library::Delta3::Cloned_Strength(vat, copy);
+			}
 			vat->KickOutUnit(static_cast<TechnoClass *>(copy), CellStruct{InitialValues::g_89c818, InitialValues::g_89c81a});
 		}
 	}

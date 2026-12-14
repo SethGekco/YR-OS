@@ -281,7 +281,9 @@ int BuildingClass::Mission_Selling()
 		if (Owner->IsControlledByCurrentPlayer() && !IsStrange()) { // 0x50B6F0; slot 32
 			if (!CanUndeploy()) { // inlined
 				CoordStruct const here = Location;
-				VocClass::PlayAt(RulesClass::Instance->SellSound, here, nullptr); // 0x8871E0, +0x6A4
+				// LIBRARY Delta3 SellSound= (Phobos 0.3): the type's.
+				VocClass::PlayAt(Library::Points ? Library::Delta3::Sell_Sound(Type, RulesClass::Instance->SellSound)
+					: RulesClass::Instance->SellSound, here, nullptr); // 0x8871E0, +0x6A4
 			}
 			if (Type->PackupSound != -1) { // +0xE70
 				CoordStruct const here = Location;
@@ -306,7 +308,8 @@ int BuildingClass::Mission_Selling()
 		Owner->RecheckTechTree = true; // +0x1FC
 		SetTarget(nullptr); // slot 242
 		if (IsOwnedByCurrentPlayer && Type->UndeploysInto == nullptr) {
-			VoxClass::Play("EVA_StructureSold", -1, -1);
+			// LIBRARY Delta3 EVA.Sold= (Phobos 0.3): the type's.
+			VoxClass::Play(Library::Points ? Library::Delta3::Sold_Eva(Type, "EVA_StructureSold") : "EVA_StructureSold", -1, -1);
 		}
 
 		if (CanUndeploy()) { // inlined

@@ -26,6 +26,7 @@ class FootClass;
 class HouseClass;
 class INIClass;
 class InfantryClass;
+class InfantryTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
 class TerrainTypeClass;
@@ -215,6 +216,138 @@ bool Area_Target(TechnoClass * firer, WeaponTypeClass const * weapon, AbstractCl
 void Feedback(TechnoClass * firer, WeaponTypeClass const * weapon);
 bool Single_Color(WeaponTypeClass const * weapon);
 void Reset_Weapons();
+
+// TechnoTypes (0.3, batch d-3a; delta3technos.cpp). Read_Techno reads
+// NoSecondaryWeaponFallback=, ForceWeapon.Naval.Decloaked=,
+// InitialStrength=, [Building] InitialStrength.Cloning= (a share or
+// "low,high", in percents too) and the art's <weapon>FLH.BurstN=
+// (PrimaryFire, SecondaryFire or, with several turrets, WeaponN; each
+// with its Elite key, which falls back to the plain one; from N = 0 until
+// neither is given). No_Secondary_Fallback (TechnoClass::SelectWeapon):
+// the secondary is not taken for a target the primary cannot hurt (Verses
+// 0), for one in the air the secondary's AA reaches, nor by CanTarget=
+// (Pick_Weapon); the choices that always take it stand (no ammo, the
+// open-topped weapon, deployed fire, draining, locomotor and electric
+// assault warheads, overpowered buildings, C4, AreaFire on unload,
+// kamikaze, LandTargeting=2, naval targeting, several turrets, Gattling).
+// Naval_Decloaked (TechnoClass::SelectNavalTargeting): the weapon
+// ForceWeapon.Naval.Decloaked= names against an Underwater= techno that
+// is not cloaked, else -1. Initial_Strength (the four constructors): the
+// type's InitialStrength= (at most Strength), else Strength.
+// Cloned_Strength (BuildingClass::KickOutUnit, each vat's copy): the
+// copy's health from the vat's InitialStrength.Cloning= (a sync-random
+// share between the two; at least 1, at most Strength). Burst_FLH
+// (TechnoClass::GetFLH): the offset for the shot (CurrentBurstIndex),
+// elite or not, in place of the weapon's and with no mirroring of every
+// second shot; false without one.
+void Read_Techno(TechnoTypeClass const * type, INIClass * ini);
+bool No_Secondary_Fallback(TechnoClass const * techno);
+int Naval_Decloaked(TechnoClass const * techno, TechnoClass const * target);
+int Initial_Strength(TechnoTypeClass const * type);
+void Cloned_Strength(BuildingClass const * vat, ObjectClass * copy);
+bool Burst_FLH(TechnoClass const * techno, int weaponIndex, CoordStruct * flh);
+void Reset_Technos();
+
+// TechnoTypes (0.3, batch d-3b; delta3transports.cpp). Read_Transport
+// reads PassengerDeletion.Rate= (frames; 0: none), .Rate.SizeMultiply=
+// (yes), .Soylent=, .SoylentFriendlies=, .ReportSound=, .Anim=;
+// Passengers.SyncOwner=, .SyncOwner.RevertOnExit= (yes); AutoFire=,
+// AutoFire.TargetSelf=; OpenTopped.RangeBonus=, .DamageMultiplier=,
+// .WarpDistance= (the rules' when not given), .IgnoreRangefinding=,
+// .AllowFiringIfDeactivated= (yes); AutoDeath.Behavior= (kill, vanish or
+// sell; none: off), .OnAmmoDepletion=, .AfterDelay= (frames); and
+// Explodes.KillPassengers= (yes). Update_Techno (TechnoClass::Update;
+// true when the object was killed or removed): a synced passenger that
+// has left gets its old owner back (RevertOnExit=); the passenger aboard
+// longest goes after Rate frames (times its Size= with SizeMultiply=),
+// played out with the sound and animation, its grinder refund (with
+// those it carries) to the transport's owner with Soylent= (friends' only
+// with SoylentFriendlies=); with no target, AutoFire= targets its own
+// cell (TargetSelf=: itself); AutoDeath= kills it (the C4 warhead, no
+// one's), removes it (vanish) or sells a building with a build-up (no
+// click; else kills) once out of ammo (a type with Ammo=) or AfterDelay=
+// frames after its first update. Sync_Passengers
+// (TechnoClass::SetOwningHouse): the passengers take the transport's new
+// owner (not those an Abductor= weapon took: Abducted, from
+// Gamma2's abduction), each remembering its first. Synced (the
+// mind-controlled open-topped transport checks of target scanning): the
+// transport's passengers follow its owner, so those checks are off.
+// Open_Range_Bonus, Open_Damage_Multiplier, Open_Warp_Distance (a
+// passenger's: its transport's key, else the rules'); Ignore_Rangefinding
+// (TechnoClass::GetWeaponRange: the passengers' ranges are not asked);
+// Transport_Holds_Fire (TechnoClass::GetFireError: a deactivated
+// transport with AllowFiringIfDeactivated=no); Spare_Passengers
+// (TechnoClass::ReceiveDamage: an Explodes= death with
+// Explodes.KillPassengers=no leaves the passengers to the vehicle's own
+// way). Forget_Transport (the techno's destructor).
+void Read_Transport(TechnoTypeClass const * type, INIClass * ini);
+bool Update_Techno(TechnoClass * techno);
+void Sync_Passengers(TechnoClass * transport);
+bool Synced(TechnoClass const * transport);
+void Abducted(FootClass const * victim);
+int Open_Range_Bonus(TechnoClass const * passenger);
+double Open_Damage_Multiplier(TechnoClass const * passenger);
+int Open_Warp_Distance(TechnoClass const * passenger);
+bool Ignore_Rangefinding(TechnoClass const * transport);
+bool Transport_Holds_Fire(TechnoClass const * passenger);
+bool Spare_Passengers(TechnoClass const * techno);
+void Forget_Transport(TechnoClass const * techno);
+void Reset_Transports();
+
+// TechnoTypes (0.3, batch d-3c; delta3warp.cpp). Read_Warp reads
+// WarpOutWeapon=, WarpInWeapon=, WarpInMinRangeWeapon= (WarpInWeapon=
+// when not given), WarpInWeapon.UseDistanceAsDamage=, EVA.Sold= and
+// SellSound= and EnemyUIName=. Warp_Out and Warp_In (TeleportLocomotionClass::Process,
+// with Delta 2's warp animations): the weapon's warhead goes off on the
+// techno, it the firer (Detonate_On); the jump's length is kept from the
+// start, and the arrival takes WarpInMinRangeWeapon= when it was under
+// the type's ChronoRangeMinimum=, with Damage= the whole cells crossed
+// for UseDistanceAsDamage=. Sold_Eva (BuildingClass::Mission_Selling,
+// FootClass::Sell): the type's EVA.Sold=, else the stock name. Sell_Sound
+// (the building's sale and a sold wall): the type's SellSound=, else
+// stock. Sell_Sound_At (FootClass::Sell): the unit's sound played where it
+// stands (false under Delta 3: gamemd's global one). Enemy_Name
+// (DisplayClass's tooltip, after Gamma 7's): any TechnoType's EnemyUIName=
+// for a player neither observer nor allied (a building's is Gamma 7's
+// while that is on). Forget_Warp (the techno's destructor).
+void Read_Warp(TechnoTypeClass const * type, INIClass * ini);
+void Warp_Out(FootClass * foot, CoordStruct const & to);
+void Warp_In(FootClass * foot, int rangeMinimum);
+char const * Sold_Eva(TechnoTypeClass const * type, char const * stock);
+int Sell_Sound(TechnoTypeClass const * type, int stock);
+bool Sell_Sound_At(FootClass const * foot);
+WideChar const * Enemy_Name(TechnoClass const * techno, WideChar const * name);
+void Forget_Warp(TechnoClass const * techno);
+void Reset_Warp();
+
+// Infantry (0.3, batch d-4; delta3infantry.cpp, the firing offsets in
+// delta3technos.cpp). Read_Infantry reads [InfantryType] DefaultDisguise=,
+// NotHuman.RandomDeathSequence=, Slaved.OwnerWhenMasterKilled= (killer,
+// suicide, master or neutral) and [TechnoType] Ammo.Shared=,
+// Ammo.Shared.Group= (-1). Read_Techno also reads an infantry's
+// Prone/Deployed PrimaryFire/SecondaryFire FLH= and their FLH.BurstN=
+// (Elite too). Stance_FLH (TechnoClass::GetFLH, after Burst_FLH): a
+// prone (Crawling) or deployed infantry's offset for the primary or the
+// secondary, mirrored for every second shot as ever; Burst_FLH takes the
+// stance's per-shot offsets first. Default_Disguise (TechnoClass::Init,
+// InfantryClass::ClearDisguise): the type's own, over Ares' per side.
+// Infantry_Death (InfantryClass::ReceiveDamage, NotHuman=yes): the
+// warhead's NotHuman.DeathSequence=, else with RandomDeathSequence= one of
+// Die1 to Die5 (sync-random), else Die1. Slave_Dies and Slave_House
+// (SlaveManagerClass::Killed): suicide kills the slave (the C4 warhead);
+// master keeps its house, neutral gives it the civilians' (when there is
+// one); killer is gamemd's. Share_Ammo (Update_Techno, every frame): an
+// OpenTopped= Ammo.Shared= transport with ammo hands one round a frame to
+// each passenger with Ammo.Shared= (of its Ammo.Shared.Group= unless that
+// is -1) that is short of its type's Ammo=.
+void Read_Infantry(TechnoTypeClass const * type, INIClass * ini);
+bool Stance_FLH(TechnoClass const * techno, int weaponIndex, CoordStruct * flh);
+InfantryTypeClass * Default_Disguise(TechnoTypeClass const * type);
+int Infantry_Death(TechnoTypeClass const * type, WarheadTypeClass const * warhead, int stock);
+bool Slave_Dies(InfantryClass * slave);
+HouseClass * Slave_House(InfantryClass const * slave, HouseClass * civilian, HouseClass * house);
+void Share_Ammo(TechnoClass * transport);
+void Reset_Infantry();
 void Reset_AI();
 void Reset();
 

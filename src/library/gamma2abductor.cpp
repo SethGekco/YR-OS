@@ -14,6 +14,7 @@
 #include "housetype/housetypeclass.h"
 #include "ini/iniclass.h"
 #include "infantry/infantryclass.h"
+#include "library/delta3.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
@@ -243,6 +244,7 @@ bool Take(TechnoClass * firer, AbstractClass * target, AbductorKeys const & keys
 	}
 	firer->Passengers.AddPassenger(victim);
 	victim->Transporter = firer;
+	Delta3::Abducted(victim); // Delta 3: Passengers.SyncOwner= leaves it
 	if (firer->WhatAmI() == AbstractType::Aircraft) {
 		static_cast<AircraftClass *>(firer)->HasPassengers = true;
 	}

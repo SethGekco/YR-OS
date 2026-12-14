@@ -40,7 +40,8 @@ int TechnoClass::GetWeaponRange(int weaponIndex) const
 		return 0;
 	}
 	int const range = slot->WeaponType->Range; // +0xB4
-	if (!GetTechnoType()->OpenTopped) { // slot 33; +0x5E4
+	// LIBRARY Delta3 OpenTopped.IgnoreRangefinding= (Phobos 0.3).
+	if (!GetTechnoType()->OpenTopped || (Library::Points && Library::Delta3::Ignore_Rangefinding(this))) { // slot 33; +0x5E4
 		return range;
 	}
 	// The passengers' shortest turret weapon range; the walk stops at the

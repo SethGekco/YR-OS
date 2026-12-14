@@ -1,0 +1,395 @@
+// Library Delta 3 (Phobos 0.3), batch d-3b: the transport and upkeep keys.
+// PassengerDeletion.*= (the passenger aboard longest after Rate frames
+// times its Size=, the grinder's refund with Soylent=, friends' only with
+// SoylentFriendlies=); Passengers.SyncOwner= (the passengers asked to take
+// the new owner, not abducted ones; the old one back after leaving, not
+// with RevertOnExit=no); AutoFire= (its own cell or itself, only with no
+// target); AutoDeath.*= (out of ammo: killed by the C4 warhead; after the
+// delay: removed; a building with a build-up: sold, without one: killed);
+// the OpenTopped.*= overrides (by themselves and through
+// TechnoClass::GetWeaponRange) and Explodes.KillPassengers=. Delta 2
+// keeps gamemd's ways. TechnoClass::Update, SetOwningHouse, GetFireError,
+// the damage, the threat scans, ReceiveDamage and TemporalClass::Update
+// are checked by the code review. Expected values by hand.
+#include "w10a_world.h"
+#include "w24l_standinlocomotor.h"
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "game/globals.h"
+#include "house/houseclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
+#include "rules/rulesclass.h"
+#include "types/weapontypeclass.h"
+#include "unittype/unittypeclass.h"
+
+#include <cstdio>
+#include <initializer_list>
+
+using namespace W10a;
+
+namespace {
+
+void Series(Library::Id id)
+{
+	Library::Clear();
+	Library::Select(id);
+}
+
+void Read(CCINIClass & ini, std::initializer_list<TechnoTypeClass *> types)
+{
+	for (TechnoTypeClass * type : types) {
+		Library::Read_Techno_Type(type, &ini);
+	}
+}
+
+void Place(ObjectClass & object, int x, int y)
+{
+	object.Location = CoordStruct{x * 256 + 128, y * 256 + 128, 0};
+	object.InLimbo = false;
+	object.IsOnMap = true;
+	object.IsAlive = true;
+	object.Health = 100;
+}
+
+void TestDeletion(HouseClass & house)
+{
+	UnitTypeClass & truck = *new UnitTypeClass("D3XTRUCK");       // kept
+	UnitTypeClass & grinder = *new UnitTypeClass("D3XGRIND");     // kept
+	InfantryTypeClass & big = *new InfantryTypeClass("D3XBIG");   // kept
+	InfantryTypeClass & small = *new InfantryTypeClass("D3XSMALL"); // kept
+	big.TechnoTypeClass::Size = 2.0; // (InfantryTypeClass::Size() is a slot)
+	big.Cost = 300;
+	small.TechnoTypeClass::Size = 1.0;
+	CCINIClass ini;
+	ini.WriteString("D3XTRUCK", "PassengerDeletion.Rate", "10");
+	ini.WriteString("D3XTRUCK", "PassengerDeletion.Soylent", "yes");
+	ini.WriteString("D3XGRIND", "PassengerDeletion.Rate", "10");
+	ini.WriteString("D3XGRIND", "PassengerDeletion.Rate.SizeMultiply", "no");
+	ini.WriteString("D3XGRIND", "PassengerDeletion.Soylent", "yes");
+	Series(Library::Id::Delta3);
+	Read(ini, {&truck, &grinder, &big, &small});
+
+	FakeUnit & carrier = *new FakeUnit; // kept
+	carrier.Type = &truck;
+	carrier.Owner = &house;
+	Place(carrier, 5, 5);
+	FakeInfantry & first = *new FakeInfantry;  // kept
+	FakeInfantry & second = *new FakeInfantry; // kept
+	first.Type = &big;
+	second.Type = &small;
+	carrier.Passengers.AddPassenger(&first);
+	carrier.Passengers.AddPassenger(&second); // the chain: second, first
+	int const refund = big.GetRefund(nullptr, false);
+	int const balance = house.Balance;
+	Unsorted::CurrentFrame = 100;
+	Library::Delta3::Update_Techno(&carrier);
+	Unsorted::CurrentFrame = 119;
+	Library::Delta3::Update_Techno(&carrier);
+	Check("delta3: aboard for 10 x Size 2 frames, not yet", first.UnInits == 0 && carrier.Passengers.NumPassengers == 2);
+	Unsorted::CurrentFrame = 120;
+	Library::Delta3::Update_Techno(&carrier);
+	Check("delta3: the passenger aboard longest goes", first.UnInits == 1 && second.UnInits == 0
+		&& carrier.Passengers.NumPassengers == 1 && carrier.Passengers.FirstPassenger == &second);
+	CheckIs("delta3: Soylent, the grinder's refund to the transport's owner", house.Balance - balance, refund);
+	Library::Delta3::Update_Techno(&carrier);
+	Unsorted::CurrentFrame = 129;
+	Library::Delta3::Update_Techno(&carrier);
+	Check("delta3: the next one waits 10 x Size 1", second.UnInits == 0);
+	Unsorted::CurrentFrame = 130;
+	Library::Delta3::Update_Techno(&carrier);
+	Check("delta3: then goes", second.UnInits == 1 && carrier.Passengers.FirstPassenger == nullptr);
+
+	FakeUnit & mill = *new FakeUnit;          // kept
+	FakeInfantry & friendly = *new FakeInfantry; // kept
+	mill.Type = &grinder;
+	mill.Owner = &house;
+	Place(mill, 6, 6);
+	friendly.Type = &big;
+	friendly.Owner = &house;
+	mill.Passengers.AddPassenger(&friendly);
+	int const before = house.Balance;
+	Unsorted::CurrentFrame = 200;
+	Library::Delta3::Update_Techno(&mill);
+	Unsorted::CurrentFrame = 210;
+	Library::Delta3::Update_Techno(&mill);
+	Check("delta3: SizeMultiply=no, 10 frames", friendly.UnInits == 1);
+	CheckIs("delta3: a friend pays nothing without SoylentFriendlies", house.Balance, before);
+
+	FakeInfantry & late = *new FakeInfantry; // kept
+	late.Type = &small;
+	mill.Passengers.AddPassenger(&late);
+	Series(Library::Id::Delta2);
+	Library::Delta3::Update_Techno(&mill);
+	Unsorted::CurrentFrame = 400;
+	Library::Delta3::Update_Techno(&mill);
+	Check("delta2: aboard as gamemd", late.UnInits == 0 && mill.Passengers.FirstPassenger == &late);
+}
+
+void TestSync(HouseClass & house, HouseClass & enemy)
+{
+	UnitTypeClass & ifv = *new UnitTypeClass("D3XIFV");   // kept
+	UnitTypeClass & keep = *new UnitTypeClass("D3XKEEP"); // kept
+	UnitTypeClass & plain = *new UnitTypeClass("D3XVAN"); // kept
+	InfantryTypeClass & man = *new InfantryTypeClass("D3XGI"); // kept
+	CCINIClass ini;
+	ini.WriteString("D3XIFV", "Passengers.SyncOwner", "yes");
+	ini.WriteString("D3XKEEP", "Passengers.SyncOwner", "yes");
+	ini.WriteString("D3XKEEP", "Passengers.SyncOwner.RevertOnExit", "no");
+	Series(Library::Id::Delta3);
+	Read(ini, {&ifv, &keep, &plain, &man});
+
+	FakeUnit & carrier = *new FakeUnit;     // kept
+	FakeInfantry & rider = *new FakeInfantry; // kept
+	FakeInfantry & taken = *new FakeInfantry; // kept
+	carrier.Type = &ifv;
+	carrier.Owner = &enemy; // just changed hands
+	for (FakeInfantry * man_ : {&rider, &taken}) {
+		man_->Type = &man;
+		man_->Owner = &house;
+		carrier.Passengers.AddPassenger(man_);
+		man_->Transporter = &carrier;
+	}
+	Library::Delta3::Abducted(&taken);
+	Library::Delta3::Sync_Passengers(&carrier);
+	Check("delta3: SyncOwner, the passenger takes the new owner", rider.OwningHousesSet == 1
+		&& rider.LastOwningHouseSet == &enemy && !rider.LastOwningHouseAnnounce);
+	CheckIs("delta3: not an abducted one", taken.OwningHousesSet, 0);
+	Check("delta3: Synced", Library::Delta3::Synced(&carrier));
+
+	Library::Delta3::Update_Techno(&rider);
+	CheckIs("delta3: no revert while aboard", rider.OwningHousesSet, 1);
+	carrier.Passengers.RemovePassenger(&rider);
+	rider.Transporter = nullptr;
+	Place(rider, 7, 7);
+	Library::Delta3::Update_Techno(&rider);
+	Check("delta3: out, the old owner back", rider.OwningHousesSet == 2 && rider.LastOwningHouseSet == &house);
+	Library::Delta3::Update_Techno(&rider);
+	CheckIs("delta3: once", rider.OwningHousesSet, 2);
+
+	FakeUnit & other = *new FakeUnit;        // kept
+	FakeInfantry & stays = *new FakeInfantry; // kept
+	other.Type = &keep;
+	other.Owner = &enemy;
+	stays.Type = &man;
+	stays.Owner = &house;
+	other.Passengers.AddPassenger(&stays);
+	stays.Transporter = &other;
+	Library::Delta3::Sync_Passengers(&other);
+	other.Passengers.RemovePassenger(&stays);
+	stays.Transporter = nullptr;
+	Place(stays, 8, 8);
+	Library::Delta3::Update_Techno(&stays);
+	Check("delta3: RevertOnExit=no keeps the new owner", stays.OwningHousesSet == 1 && stays.LastOwningHouseSet == &enemy);
+
+	FakeUnit & van = *new FakeUnit;         // kept
+	FakeInfantry & sits = *new FakeInfantry; // kept
+	van.Type = &plain;
+	van.Owner = &enemy;
+	sits.Type = &man;
+	sits.Owner = &house;
+	van.Passengers.AddPassenger(&sits);
+	Library::Delta3::Sync_Passengers(&van);
+	Check("delta3: no key, gamemd's", sits.OwningHousesSet == 0 && !Library::Delta3::Synced(&van));
+	Series(Library::Id::Delta2);
+	FakeInfantry & later = *new FakeInfantry; // kept
+	later.Type = &man;
+	later.Owner = &house;
+	carrier.Passengers.AddPassenger(&later);
+	Library::Delta3::Sync_Passengers(&carrier);
+	Check("delta2: gamemd's", later.OwningHousesSet == 0 && !Library::Delta3::Synced(&carrier));
+}
+
+void TestAutoFire(HouseClass & house)
+{
+	UnitTypeClass & cell = *new UnitTypeClass("D3XPULSE"); // kept
+	UnitTypeClass & self = *new UnitTypeClass("D3XSELF");  // kept
+	CCINIClass ini;
+	ini.WriteString("D3XPULSE", "AutoFire", "yes");
+	ini.WriteString("D3XSELF", "AutoFire", "yes");
+	ini.WriteString("D3XSELF", "AutoFire.TargetSelf", "yes");
+	Series(Library::Id::Delta3);
+	Read(ini, {&cell, &self});
+	FakeUnit & unit = *new FakeUnit; // kept
+	unit.Type = &cell;
+	unit.Owner = &house;
+	Place(unit, 5, 6);
+	Library::Delta3::Update_Techno(&unit);
+	Check("delta3: AutoFire, its own cell", unit.TargetsSet == 1 && unit.LastTargetSet != nullptr
+		&& unit.LastTargetSet == unit.GetCell());
+	unit.Type = &self;
+	unit.LastTargetSet = nullptr;
+	Library::Delta3::Update_Techno(&unit);
+	Check("delta3: AutoFire.TargetSelf, itself", unit.TargetsSet == 2 && unit.LastTargetSet == &unit);
+	unit.Target = &house;
+	Library::Delta3::Update_Techno(&unit);
+	CheckIs("delta3: not with a target", unit.TargetsSet, 2);
+	unit.Target = nullptr;
+	Series(Library::Id::Delta2);
+	Library::Delta3::Update_Techno(&unit);
+	CheckIs("delta2: gamemd's", unit.TargetsSet, 2);
+}
+
+void TestAutoDeath(HouseClass & house)
+{
+	UnitTypeClass & spent = *new UnitTypeClass("D3XSPENT");     // kept
+	UnitTypeClass & timed = *new UnitTypeClass("D3XTIMED");     // kept
+	BuildingTypeClass & booth = *new BuildingTypeClass("D3XBOOTH"); // kept
+	spent.Ammo = 5;
+	CCINIClass ini;
+	ini.WriteString("D3XSPENT", "AutoDeath.Behavior", "kill");
+	ini.WriteString("D3XSPENT", "AutoDeath.OnAmmoDepletion", "yes");
+	ini.WriteString("D3XTIMED", "AutoDeath.Behavior", "vanish");
+	ini.WriteString("D3XTIMED", "AutoDeath.AfterDelay", "30");
+	ini.WriteString("D3XBOOTH", "AutoDeath.Behavior", "sell");
+	ini.WriteString("D3XBOOTH", "AutoDeath.AfterDelay", "1");
+	Series(Library::Id::Delta3);
+	Read(ini, {&spent, &timed, &booth});
+
+	FakeUnit & gun = *new FakeUnit; // kept
+	gun.Type = &spent;
+	gun.Owner = &house;
+	Place(gun, 6, 5);
+	gun.Ammo = 1;
+	Check("delta3: ammo left, alive", !Library::Delta3::Update_Techno(&gun) && gun.DamagesReceived == 0);
+	gun.Ammo = 0;
+	Check("delta3: OnAmmoDepletion, killed", Library::Delta3::Update_Techno(&gun) && gun.DamagesReceived == 1
+		&& gun.LastDamage == 100 && gun.LastDamageWarhead == RulesClass::Instance->C4Warhead
+		&& gun.LastDamageIgnoredDefenses && gun.LastDamageAttacker == nullptr);
+
+	FakeUnit & clock = *new FakeUnit; // kept
+	clock.Type = &timed;
+	clock.Owner = &house;
+	Place(clock, 7, 6);
+	Unsorted::CurrentFrame = 500;
+	Library::Delta3::Update_Techno(&clock);
+	Unsorted::CurrentFrame = 529;
+	Check("delta3: AfterDelay, not yet", !Library::Delta3::Update_Techno(&clock) && clock.UnInits == 0);
+	Unsorted::CurrentFrame = 530;
+	Check("delta3: vanish, removed", Library::Delta3::Update_Techno(&clock) && clock.UnInits == 1
+		&& clock.DamagesReceived == 0);
+
+	FakeBuilding & shop = *new FakeBuilding; // kept
+	shop.Type = &booth;
+	shop.Owner = &house;
+	Place(shop, 8, 7);
+	shop.HasBuildUp = true;
+	Unsorted::CurrentFrame = 600;
+	Library::Delta3::Update_Techno(&shop);
+	Unsorted::CurrentFrame = 601;
+	Library::Delta3::Update_Techno(&shop);
+	Check("delta3: sell, a building with a build-up is sold", (shop.CurrentMission == Mission::Selling
+		|| shop.QueuedMission == Mission::Selling) && shop.DamagesReceived == 0);
+	FakeBuilding & stall = *new FakeBuilding; // kept
+	stall.Type = &booth;
+	stall.Owner = &house;
+	Place(stall, 9, 8);
+	Library::Delta3::Update_Techno(&stall);
+	Unsorted::CurrentFrame = 602;
+	Library::Delta3::Update_Techno(&stall);
+	CheckIs("delta3: sell, without a build-up killed", stall.DamagesReceived, 1);
+
+	FakeUnit & late = *new FakeUnit; // kept
+	late.Type = &spent;
+	late.Owner = &house;
+	Place(late, 6, 7);
+	late.Ammo = 0;
+	Series(Library::Id::Delta2);
+	Check("delta2: gamemd's", !Library::Delta3::Update_Techno(&late) && late.DamagesReceived == 0);
+	shop.Type = nullptr;
+	stall.Type = nullptr;
+}
+
+void TestOpenTopped()
+{
+	UnitTypeClass & open = *new UnitTypeClass("D3XOPEN");   // kept
+	UnitTypeClass & plain = *new UnitTypeClass("D3XROOF");  // kept
+	InfantryTypeClass & man = *new InfantryTypeClass("D3XOTMAN"); // kept
+	open.OpenTopped = true;
+	plain.OpenTopped = true;
+	open.Explodes = true;
+	CCINIClass ini;
+	ini.WriteString("D3XOPEN", "OpenTopped.RangeBonus", "5");
+	ini.WriteString("D3XOPEN", "OpenTopped.DamageMultiplier", "0.5");
+	ini.WriteString("D3XOPEN", "OpenTopped.WarpDistance", "9");
+	ini.WriteString("D3XOPEN", "OpenTopped.IgnoreRangefinding", "yes");
+	ini.WriteString("D3XOPEN", "OpenTopped.AllowFiringIfDeactivated", "no");
+	ini.WriteString("D3XOPEN", "Explodes.KillPassengers", "no");
+	Series(Library::Id::Delta3);
+	Read(ini, {&open, &plain, &man});
+	RulesClass const & rules = *RulesClass::Instance;
+
+	FakeUnit & transport = *new FakeUnit; // kept
+	FakeUnit & roof = *new FakeUnit;      // kept
+	FakeInfantry & rider = *new FakeInfantry; // kept
+	transport.Type = &open;
+	roof.Type = &plain;
+	rider.Type = &man;
+	rider.InOpenToppedTransport = true;
+	rider.Transporter = &transport;
+	using namespace Library::Delta3;
+	CheckIs("delta3: OpenTopped.RangeBonus", Open_Range_Bonus(&rider), 5);
+	Check("delta3: OpenTopped.DamageMultiplier", Open_Damage_Multiplier(&rider) == 0.5);
+	CheckIs("delta3: OpenTopped.WarpDistance", Open_Warp_Distance(&rider), 9);
+	Check("delta3: OpenTopped.IgnoreRangefinding", Ignore_Rangefinding(&transport) && !Ignore_Rangefinding(&roof));
+	Check("delta3: firing while the transport is active", !Transport_Holds_Fire(&rider));
+	transport.Deactivated = true;
+	Check("delta3: AllowFiringIfDeactivated=no, held", Transport_Holds_Fire(&rider));
+	Check("delta3: Explodes.KillPassengers=no", Spare_Passengers(&transport) && !Spare_Passengers(&roof));
+	rider.Transporter = &roof;
+	Check("delta3: no keys, the rules'", Open_Range_Bonus(&rider) == rules.OpenToppedRangeBonus
+		&& Open_Damage_Multiplier(&rider) == static_cast<double>(rules.OpenToppedDamageMultiplier)
+		&& Open_Warp_Distance(&rider) == rules.OpenToppedWarpDistance);
+	roof.Deactivated = true;
+	Check("delta3: no key, firing as gamemd", !Transport_Holds_Fire(&rider));
+
+	// Through GetWeaponRange: the passengers' shorter range, or not.
+	WeaponTypeClass & cannon = *new WeaponTypeClass("D3XCANNON"); // kept
+	WeaponTypeClass & rifle = *new WeaponTypeClass("D3XRIFLE");   // kept
+	cannon.Range = 1024;
+	rifle.Range = 512;
+	open.Weapon[0].WeaponType = &cannon;
+	plain.Weapon[0].WeaponType = &cannon;
+	man.Weapon[0].WeaponType = &rifle;
+	rider.Transporter = nullptr;
+	FakeInfantry & inside = *new FakeInfantry; // kept
+	FakeInfantry & under = *new FakeInfantry;  // kept
+	inside.Type = &man;
+	under.Type = &man;
+	transport.Passengers.AddPassenger(&inside);
+	roof.Passengers.AddPassenger(&under);
+	CheckIs("delta3: IgnoreRangefinding, the transport's own range", transport.TechnoClass::GetWeaponRange(0), 1024);
+	CheckIs("delta3: else the passengers' shorter", roof.TechnoClass::GetWeaponRange(0), 512);
+	Series(Library::Id::Delta2);
+	CheckIs("delta2: the passengers' shorter", transport.TechnoClass::GetWeaponRange(0), 512);
+	rider.Transporter = &transport;
+	CheckIs("delta2: the rules' bonus", Open_Range_Bonus(&rider), rules.OpenToppedRangeBonus);
+	Check("delta2: firing as gamemd, passengers die as gamemd", !Transport_Holds_Fire(&rider) && !Spare_Passengers(&transport));
+}
+
+} // namespace
+
+int main()
+{
+	World world;
+	HouseClass & house = *new HouseClass; // kept
+	HouseClass & enemy = *new HouseClass; // kept
+	house.ArrayIndex = 0;
+	enemy.ArrayIndex = 1;
+	TestDeletion(house);
+	TestSync(house, enemy);
+	TestAutoFire(house);
+	TestAutoDeath(house);
+	TestOpenTopped();
+	Library::Clear();
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	std::printf("ok\n");
+	return 0;
+}

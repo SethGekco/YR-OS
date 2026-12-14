@@ -2,6 +2,7 @@
 
 #include "game/globals.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
@@ -489,7 +490,9 @@ void TemporalClass::Update()
 		double const squares = FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(dx, dx), FPU::Chop_Multiply(dz, dz)),
 			FPU::Chop_Multiply(dy, dy));
 		int const distance = FPU::Ftol(Math::sqrt(squares));
-		if (distance > RulesClass::Instance->OpenToppedWarpDistance * 256) { // 0x8871E0; +0xF60
+		// LIBRARY Delta3 OpenTopped.WarpDistance= (Phobos 0.3): the transport's.
+		if (distance > (Library::Points ? Library::Delta3::Open_Warp_Distance(Owner)
+				: RulesClass::Instance->OpenToppedWarpDistance) * 256) { // 0x8871E0; +0xF60
 			LetGo(); // 0x71ABC0
 			return;
 		}

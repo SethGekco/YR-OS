@@ -1,6 +1,7 @@
 #include "aircraft/aircraftclass.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
+#include "library/delta3.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
 #include "library/gamma9.h"
@@ -250,8 +251,9 @@ void AircraftClass::Init()
 		SecondaryFacing.SetCurrent(PrimaryFacing.Current()); // 0x4C93D0
 		SetHeight(Type->GetFlightLevel()); // slot 115; type slot 47
 		Ammo = Type->InitialAmmo == -1 ? Type->Ammo : Type->InitialAmmo; // +0x2FC; type +0x680, +0x684
-		Health = Type->Strength;          // +0x6C; type +0xA0
-		EstimatedHealth = Type->Strength; // +0x70
+		// LIBRARY Delta3 InitialStrength= (Phobos 0.3).
+		Health = Library::Points ? Library::Delta3::Initial_Strength(Type) : Type->Strength; // +0x6C; type +0xA0
+		EstimatedHealth = Library::Points ? Library::Delta3::Initial_Strength(Type) : Type->Strength; // +0x70
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha5 Cloakable (1.08): aircraft too.
 			// Gamma2 (Ares 0.2) too.

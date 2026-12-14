@@ -740,8 +740,9 @@ void InfantryClass::Init()
 		// LIBRARY Gamma6 Academy.* (Ares 0.8).
 		Library::Gamma6::Academy(this);
 	}
-	Health = type->Strength;
-	EstimatedHealth = type->Strength;
+	// LIBRARY Delta3 InitialStrength= (Phobos 0.3).
+	Health = Library::Points ? Library::Delta3::Initial_Strength(type) : type->Strength;
+	EstimatedHealth = Library::Points ? Library::Delta3::Initial_Strength(type) : type->Strength;
 	Ammo = type->InitialAmmo == -1 ? type->Ammo : type->InitialAmmo;
 	Cloakable = type->Cloakable;
 }
@@ -993,6 +994,10 @@ void InfantryClass::ClearDisguise()
 		}
 		// LIBRARY Gamma1 side DefaultDisguise= (Ares 0.1): the same.
 		if (InfantryTypeClass * const own = Library::Gamma1::Default_Disguise(Owner->SideIndex)) {
+			Disguise = own;
+		}
+		// LIBRARY Delta3 DefaultDisguise= per InfantryType (Phobos 0.3): over all.
+		if (InfantryTypeClass * const own = Library::Delta3::Default_Disguise(Type)) {
 			Disguise = own;
 		}
 	}

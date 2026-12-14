@@ -5,6 +5,7 @@
 
 #include "library/alpha8.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -159,8 +160,11 @@ bool TechnoClass::CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int
 	// answers to the controller's house.
 	HouseClass * controller = nullptr;
 	bool controlled = false;
+	// (LIBRARY Delta3 Passengers.SyncOwner= (Phobos 0.3): not when they
+	// follow its owner.)
 	if (Transporter != nullptr && Transporter->GetTechnoType()->OpenTopped // +0x11C; +0x5E4
-		&& Transporter->MindControlledBy != nullptr) { // +0x2C0
+		&& Transporter->MindControlledBy != nullptr // +0x2C0
+		&& !(Library::Points && Library::Delta3::Synced(Transporter))) {
 		controller = Transporter->MindControlledBy->Owner; // +0x21C
 		controlled = true;
 	}
@@ -454,8 +458,11 @@ bool TechnoClass::TryAutoTargetObject(unsigned threat, int canTargetWhatAmI, Cel
 	}
 	HouseClass * controller = nullptr;
 	bool controlled = false;
+	// (LIBRARY Delta3 Passengers.SyncOwner= (Phobos 0.3): not when they
+	// follow its owner.)
 	if (Transporter != nullptr && Transporter->GetTechnoType()->OpenTopped // +0x11C; +0x5E4
-		&& Transporter->MindControlledBy != nullptr) { // +0x2C0
+		&& Transporter->MindControlledBy != nullptr // +0x2C0
+		&& !(Library::Points && Library::Delta3::Synced(Transporter))) {
 		controller = Transporter->MindControlledBy->Owner; // +0x21C
 		controlled = true;
 	}

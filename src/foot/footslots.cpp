@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/alpha5.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -491,8 +492,13 @@ void FootClass::Sell(int control)
 		return;
 	}
 	if (Owner->IsControlledByCurrentPlayer()) { // +0x21C; 0x50B6F0
-		VoxClass::Play("EVA_UnitSold", -1, -1); // 0x822630; 0x752700
-		VocClass::PlayGlobal(RulesClass::Instance->SellSound, 0x2000, 1.0f, nullptr); // +0x6A4; 0x750920
+		// LIBRARY Delta3 EVA.Sold=, SellSound= (Phobos 0.3): the type's, the
+		// sound where the unit stands.
+		VoxClass::Play(Library::Points ? Library::Delta3::Sold_Eva(GetTechnoType(), "EVA_UnitSold") : "EVA_UnitSold",
+			-1, -1); // 0x822630; 0x752700
+		if (!(Library::Points && Library::Delta3::Sell_Sound_At(this))) {
+			VocClass::PlayGlobal(RulesClass::Instance->SellSound, 0x2000, 1.0f, nullptr); // +0x6A4; 0x750920
+		}
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 (Ares 0.1): out of a Tank Bunker first.

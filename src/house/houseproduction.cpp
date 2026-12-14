@@ -11,6 +11,7 @@
 #include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta3.h"
 #include "library/gamma12.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
@@ -625,7 +626,9 @@ void HouseClass::SellWall(CellStruct const & cell, bool silent)
 		return;
 	}
 	if (CurrentPlayer == this && !silent) { // 0xA83D4C
-		VocClass::PlayGlobal(RulesClass::Instance->SellSound, 0x2000, 1.0f, nullptr); // +0x6A4; panning 0x2000, full volume
+		// LIBRARY Delta3 SellSound= (Phobos 0.3): the wall type's.
+		VocClass::PlayGlobal(Library::Points ? Library::Delta3::Sell_Sound(wall, RulesClass::Instance->SellSound)
+			: RulesClass::Instance->SellSound, 0x2000, 1.0f, nullptr); // +0x6A4; panning 0x2000, full volume
 	}
 	// Quirk kept: the wall's cost for this house is asked (type slot 33)
 	// and the answer dropped; nothing is refunded here.

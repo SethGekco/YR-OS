@@ -5,6 +5,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
 #include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -1154,8 +1155,9 @@ WideChar const * DisplayClass::GetCellToolTip(unsigned id)
 			return nullptr;
 		}
 	}
-	// LIBRARY Gamma7 EnemyUIName= (Ares 0.B).
-	return Library::Points ? Library::Gamma7::Shown_Name(techno, techno->GetUIName()) : techno->GetUIName(); // slot 36
+	// LIBRARY Gamma7 EnemyUIName= (Ares 0.B); Delta3 for every TechnoType (Phobos 0.3).
+	return Library::Points ? Library::Delta3::Enemy_Name(techno, Library::Gamma7::Shown_Name(techno, techno->GetUIName()))
+		: techno->GetUIName(); // slot 36
 }
 
 // gamemd 0x4AE6D0 Default_Window_Proc(HWND, UINT, WPARAM, LPARAM) (?)

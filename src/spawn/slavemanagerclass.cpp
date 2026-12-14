@@ -1,3 +1,4 @@
+#include "library/delta3.h"
 #include "library/gamma12.h"
 #include "library/library.h"
 #include "spawn/slavemanagerclass.h"
@@ -204,6 +205,12 @@ void SlaveManagerClass::Killed(TechnoClass * killer, HouseClass * houseKiller)
 			slave->UnInit();
 			continue;
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 Slaved.OwnerWhenMasterKilled=suicide (Phobos 0.3).
+			if (Library::Delta3::Slave_Dies(slave)) {
+				continue;
+			}
+		}
 		HouseClass * house;
 		if (killer == nullptr) {
 			house = houseKiller;
@@ -217,6 +224,10 @@ void SlaveManagerClass::Killed(TechnoClass * killer, HouseClass * houseKiller)
 			}
 		} else {
 			house = killer->Owner;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 Slaved.OwnerWhenMasterKilled=master, neutral (Phobos 0.3).
+			house = Library::Delta3::Slave_House(slave, civilian, house);
 		}
 		slave->SetOwningHouse(house, true); // slot 245
 		slave->Guard();

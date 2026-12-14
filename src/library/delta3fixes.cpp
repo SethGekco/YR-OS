@@ -227,6 +227,10 @@ void Reset()
 	Reset_Jumpjet();
 	Reset_Warheads();
 	Reset_Weapons();
+	Reset_Technos();
+	Reset_Transports();
+	Reset_Warp();
+	Reset_Infantry();
 }
 
 } // namespace Delta3

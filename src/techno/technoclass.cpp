@@ -852,6 +852,14 @@ int TechnoClass::SelectNavalTargeting(AbstractClass * target) const
 	bool const organic = techno->GetTechnoType()->Organic;
 	int const speedType = techno->GetTechnoType()->SpeedType;
 	bool const unnatural = techno->GetTechnoType()->Unnatural;
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 ForceWeapon.Naval.Decloaked= (Phobos 0.3): an
+		// uncloaked underwater target.
+		int const forced = Library::Delta3::Naval_Decloaked(this, techno);
+		if (forced >= 0) {
+			return forced;
+		}
+	}
 	switch (GetTechnoType()->NavalTargeting) {
 	case 0: // Underwater_Never
 		if (!underwater) {
@@ -1285,6 +1293,16 @@ CoordStruct * TechnoClass::GetFLH(CoordStruct * result, int weaponIndex, CoordSt
 		forward = weapon->FLH.X;
 		lateral = weapon->FLH.Y;
 		height = weapon->FLH.Z;
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 <weapon>FLH.BurstN= (Phobos 0.3): the shot's own;
+			// else an infantry's Prone/Deployed<weapon>FireFLH= (mirrored as ever).
+			CoordStruct shot;
+			if (Library::Delta3::Burst_FLH(this, weaponIndex, &shot) || Library::Delta3::Stance_FLH(this, weaponIndex, &shot)) {
+				forward = shot.X;
+				lateral = shot.Y;
+				height = shot.Z;
+			}
+		}
 	}
 	forward += base.X;
 	lateral += base.Y;
@@ -1317,8 +1335,10 @@ CoordStruct * TechnoClass::GetFLH(CoordStruct * result, int weaponIndex, CoordSt
 		Library::Points ? Library::Delta2::Turret_Lateral(type) : 0.0f,
 		Library::Points ? Library::Delta2::Turret_Height(type) : 0.0f);
 	Matrix3D_RotateZ(&matrix, FPU::Chop_To_Float(angle));
-	// Every second shot of a burst leaves from the other side.
-	int const side = CurrentBurstIndex % 2 != 0 ? -1 : 1;
+	// Every second shot of a burst leaves from the other side (LIBRARY
+	// Delta3: not from a shot's own FLH.BurstN=).
+	int const side = CurrentBurstIndex % 2 != 0 && !(Library::Points && Library::Delta3::Burst_FLH(this, weaponIndex, nullptr))
+		? -1 : 1;
 	Matrix3D_Translate(&matrix, IntToFloat(forward), IntToFloat(side * lateral), IntToFloat(height));
 
 	Vector3D<float> const origin(0.0f, 0.0f, 0.0f);
@@ -2609,7 +2629,8 @@ bool TechnoClass::InRange(CoordStruct const * from, AbstractClass * target, Weap
 		range += rules.BunkerWeaponRangeBonus * 256; // +0xF54
 	}
 	if (InOpenToppedTransport) { // +0x82
-		range += rules.OpenToppedRangeBonus * 256; // +0xF5C
+		// LIBRARY Delta3 OpenTopped.RangeBonus= (Phobos 0.3): the transport's.
+		range += (Library::Points ? Library::Delta3::Open_Range_Bonus(this) : rules.OpenToppedRangeBonus) * 256; // +0xF5C
 	}
 	BulletTypeClass const * const bullet = weapon->Projectile; // +0xA0
 	int reach = range;
@@ -2839,6 +2860,8 @@ TechnoClass::~TechnoClass()
 		Library::Delta3::Forget_Ring(this);
 		Library::Delta3::Forget_Deploy(this);
 		Library::Delta3::Forget_Sensors(this);
+		Library::Delta3::Forget_Transport(this);
+		Library::Delta3::Forget_Warp(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();
@@ -3331,7 +3354,8 @@ int TechnoClass::SelectWeapon(AbstractClass * target) const
 				Library::Delta2::Armor_Of(techno, techno->GetTechnoType()->Armor, secondary->Warhead)) != 0.0) {
 			if (Library::Alpha8::Verse(primary->Warhead,
 					Library::Delta2::Armor_Of(techno, techno->GetTechnoType()->Armor, primary->Warhead)) == 0.0) {
-				return 1;
+				// LIBRARY Delta3 NoSecondaryWeaponFallback= (Phobos 0.3).
+				return Library::Delta3::No_Secondary_Fallback(this) ? 0 : 1;
 			}
 			bool onWater = techno->GetCell()->Land == LandType::Water || techno->GetCell()->Land == LandType::Beach;
 			if (techno->IsInAir()) {
@@ -3347,7 +3371,8 @@ int TechnoClass::SelectWeapon(AbstractClass * target) const
 					return 1;
 				}
 				if (secondary->Projectile->AA && techno->IsInAir()) {
-					return 1;
+					// LIBRARY Delta3 NoSecondaryWeaponFallback= (Phobos 0.3).
+					return Library::Delta3::No_Secondary_Fallback(this) ? 0 : 1;
 				}
 			}
 		}
@@ -3688,6 +3713,10 @@ void TechnoClass::Init()
 			}
 			// LIBRARY Gamma1 side DefaultDisguise= (Ares 0.1): the same.
 			if (InfantryTypeClass * const own = Library::Gamma1::Default_Disguise(side)) {
+				Disguise = own;
+			}
+			// LIBRARY Delta3 DefaultDisguise= per InfantryType (Phobos 0.3): over all.
+			if (InfantryTypeClass * const own = Library::Delta3::Default_Disguise(GetTechnoType())) {
 				Disguise = own;
 			}
 		}
@@ -4090,6 +4119,11 @@ bool TechnoClass::SetOwningHouse(HouseClass * house, bool announce)
 		Owner->RegisterGain(this, true);
 	}
 	OriginallyOwnedByHouse = nullptr; // +0x2E0
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 Passengers.SyncOwner= (Phobos 0.3): the
+		// passengers change hands with it.
+		Library::Delta3::Sync_Passengers(this);
+	}
 	if (CurrentMission == Mission::Rescue || QueuedMission == Mission::Rescue) { // 0x15; +0xB4
 		ForceMission(Mission::Guard); // slot 124
 	}
