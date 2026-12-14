@@ -844,6 +844,85 @@ Rows not built yet say "planned".
 | `AttachEffect.ForceDecloak`, `AttachEffect.DiscardOnEntry` | tags | built 12-13 (gamma4effects.cpp; TechnoClass::Limbo): in series 5 an effect with ForceDecloak=yes (no) decloaks the unit (TechnoClass::Uncloak, its sound) each time it is put on, renewed included; one with DiscardOnEntry=yes (no) ends as the unit leaves the map for limbo (entering a building or a transport), a type's own renewed as after it ends. Modelled: the decloak as gamemd's after firing (it cloaks again by its own rules); limbo for any reason counts as entering |
 | Documentation only: the AI base plan dump hotkey (0.1) documented; `TXT_SCRNCAP_DESC`; the multiple-factories warning dropped; the veterancy page reordered | notes | settled 12-13: the AI base plan dump hotkey is Gamma 1's (gamma1tools.cpp, AresDumpAIBasePlan); TXT_SCRNCAP_DESC is the string-table entry gamemd's screenshot command already shows as its description, which the intro asks mods to set to name the time-stamped BMP files (Gamma 2's names): nothing to build. The page the warning left is AllowBypassBuildLimit='s ("only yes works"): built (gamma2teams.cpp Read_Build_Limits), in series 5 the entries read as booleans (1, true or yes, by the first letter). The veterancy page is only reordered. Modelled: the dropped warning read as a fixed reader |
 
+### Gamma 6 (Ares 0.6 to 0.8)
+Gamma 6 is Ares 0.6 (2014-04-03), 0.7 (2014-07-03) and 0.8, series A6:
+the three share 0.6's deciding change, 25 ParaDrop, super weapon,
+Lightning and Wave defaults that now follow their source's last read
+value (after the game mode and the map). The pages of each release
+(re/survey/downloads/ares-docs/0.6 to 0.8) diffed against the one before;
+the survey, with the keys' defaults and the ambiguities, is
+re/survey/ares-0.6-changes.md (local, as re/ is). Nothing is removed;
+0.7 moved most pages into folders (no behaviour in the moves). Gamma 6
+carries Gamma 5 to 1: `Library::Id::Gamma6` keeps every reader and
+switch of them (`Gamma5::In_Series()` holds), and what 0.6 to 0.8
+changed asks for the series there (`Library::Gamma_Series() >= 6`).
+Sources `src/library/gamma6*.cpp`. Rows not built yet say "planned".
+
+| Change | Kind | State |
+|---|---|---|
+| Infantry may enter a Battle Bunker in red health (0.6, Type 1) | fix | planned |
+| Crazy Ivan gets the enter cursor on an allied Grinder, the bomb cursor on an enemy's; force fire still plants (0.6, Type 1) | fix | planned |
+| Open-topped vehicles full of rapid-firing infantry no longer stop charging defences firing (0.6, Type 1) | fix | planned |
+| A unit repaired on a shipyard takes conventional damage (0.6, Type 1) | fix | planned |
+| `NeedsEngineer=yes` buildings do not start their active animations when damaged to yellow (0.6, Type 1) | fix | planned |
+| `BuildLimit`: the vehicle or infantry in production counted once (0.6, Type 2) | fix | planned |
+| Cloakable spawners keep their spawns (0.6, Type 2) | fix | planned |
+| An Ivan that cloaks stays its bomb's owner (0.6, Type 2) | fix | planned |
+| Loose `pipbrd.shp`, `pips.shp`, `pips2.shp`, `talkbubl.shp` no longer crash on exit (0.6, Type 2) | fix | planned |
+| Cloakable infantry sent to attack uncloak only to fire, as vehicles (0.7, Type 2) | fix | planned |
+| Drop pod locomotor: `[General] DropPodTrailer` looked up once, the trailer without a `DropPodWeapon`, no crash without its Report sound (0.7) | fix | planned |
+| Repair wrench: not shown on a building being warped out (Type 1) or cloaked (Type 2) (0.8) | fix | planned |
+| Infantry leave `Armory=yes` buildings without jamming the queue (0.8, Type 2) | fix | planned |
+| The AI's Force Shield only against super weapons fired (0.8, Type 1) | fix | planned |
+| The multiplayer super weapons option does not reach campaigns (`DisableableFromShell`) (0.8, Type 1) | fix | planned |
+| Checksums no longer written past a class's end (0.8, Type 1) | fix | planned |
+| 25 defaults now the last read value: `[Side] ParaDrop.Num`, `ParaDrop.Types`, `Parachute.Anim`; `[Country] ParaDrop.Num`, `ParaDrop.Types`, `AI.PowerPlants`; `[Weapon] Wave.Color`; `[SuperWeapon] SW.Damage`, `SW.Range`, `SW.Deferment`, `SW.Animation`, `SW.Sound`, `SW.ActivationSound`, `Lightning.Duration`, `Lightning.RadarOutage`, `Lightning.HitDelay`, `Lightning.ScatterDelay`, `Lightning.Separation`, `Lightning.PrintText`, `Lightning.BoltExplosion`, `Nuke.TakeOff`, `Dominator.FireAtPercentage`, `Chronosphere.BlastSrc`, `Chronosphere.BlastDest`, `Mutate.Explosion` (0.6) | default | planned |
+| `CellSpread` past 11 (the library's area effects too) and `Sight` past 10 (0.6) | limit | planned |
+| `[Warhead] CellSpread.MaxAffect` (0.6) | tags | planned |
+| `[TechnoType] AirRate` (0.6) | tags | planned |
+| `[TechnoType] Drain.Local`, `Drain.Amount` (0.6) | tags | planned |
+| `[BuildingType] ForceShield.Modifier` (0.6); a building at 0% or less is no Force Shield target (0.8) | tags | planned |
+| Spawners: a cloaking carrier keeps its spawns; `BalloonHover=yes` carriers; spawns launched from a carrier in the air; `[TechnoType] Experience.SpawnOwnerModifier`, `Experience.SpawnModifier` (0.6) | tags | planned |
+| `[General] ReturnStructures`; `[BuildingType] Returnable` (0.6; labelled `[General]` until 0.7) | tags | planned |
+| `[AircraftType] CrashSpin` (0.6) | tags | planned |
+| `[Warhead] KillDriver.KillBelowPercent` (0.6; reworded 0.7) | tags | planned |
+| `[TechnoType] FactoryOwners`, `FactoryOwners.Forbidden`; `[BuildingType] FactoryOwners.HaveAllPlans` (0.6) | tags | planned |
+| The mind control victim's share of experience taken before `Experience.MindControlVictimModifier` (0.6 wording) | notes | planned |
+| Hunter Seeker super weapon: `Type=HunterSeeker`, `HunterSeeker.Buildings`, `HunterSeeker.Type`, `HunterSeeker.RandomOnly` (0.7) | tags | planned |
+| Drop Pod super weapon: `Type=DropPod`, `DropPod.Types`, `DropPod.Veterancy`, `DropPod.Minimum`, `DropPod.Maximum` (0.7) | tags | planned |
+| `[Projectile] Splits`, `RetargetAccuracy`, `AirburstSpread`, `AroundTarget` (0.7; the AirburstWeapon's Speed note 0.8) | tags | planned |
+| `[Projectile] Ranged`; `[Weapon] ProjectileRange` (0.7) | tags | planned |
+| `[Projectile] BallisticScatter.Min`, `BallisticScatter.Max` (0.7) | tags | planned |
+| `[Warhead] PreventScatter` (0.7) | tags | planned |
+| `[TechnoType] CivilianEnemy`; `[CombatDamage] AutoRepel`, `PlayerAutoRepel` (0.7) | tags | planned |
+| `[General] TeamRetaliate` (0.7) | tags | planned |
+| `[TechnoType] DamageSparks`, `DamageSmokeParticleSystems`, `DamageSparksParticleSystems` (0.7) | tags | planned |
+| `[AudioVisual] DeactivateDimEMP`, `DeactivateDimOperator`, `DeactivateDimPowered` (0.7) | tags | planned |
+| Only unpowered units sparkle; EMP and Operator deactivation no longer do (0.7) | vanilla change | planned |
+| `[AircraftType] Smoke.Anim`, `Smoke.ChanceRed`, `Smoke.ChanceDead` (0.7) | tags | planned |
+| `[TechnoType] VoiceAirstrikeAttack`, `VoiceAirstrikeAbort` (0.7) | tags | planned |
+| `[BuildingType] IsPassable` (0.7) | tags | planned |
+| `[Animation] MakeInfantryOwner` on the generic infantry death animations (0.7); the values `civilian` and `special` (0.8) | tags | planned |
+| `[Side] CampaignScore.Background`, `.Transition`, `.Animation` and the score screen's graphical text (0.7) | tags | planned |
+| `[Side] DialogBackground.Image`, `DialogBackground.Palette` (0.7) | tags | planned |
+| `[Country] LoadingTheme`; `[Basic] LoadingTheme` (0.7) | tags | planned |
+| EMPulse super weapon: `Type=EMPulse`, `[BuildingType] EMPulseCannon` cannons, `[SuperWeapon] EMPulse.Cannons`, `EMPulse.TargetSelf`, `EMPulse.Linked`, `EMPulse.PulseBall`, `EMPulse.PulseDelay`, `SW.MaxCount` (0.8) | tags | planned |
+| Super weapon ranges: `[SuperWeapon] SW.RangeMinimum`, `SW.RangeMaximum`, `SW.Designators`, `SW.AnyDesignator`; `[TechnoType] DesignatorRange` (0.8) | tags | planned |
+| Unit delivery: `[SuperWeapon] Deliver.Owner`; the objects placed apart near the target (0.8) | tags | planned |
+| Super weapon target mode `Self` centres on the firing building (0.8) | vanilla change | planned |
+| Cursors as one line (`Frame,Count,Interval,MiniFrame,MiniCount,HotSpotX,HotSpotY`): `[SuperWeapon] Cursor`, `NoCursor`, `[General] EngineerDamageCursor` and every Ares cursor (0.8) | tags | planned |
+| Toggle Power keyboard command: `[General] TogglePowerAllowed`, `TogglePowerCursor`, `TogglePowerNoCursor` and the AI's use (0.8) | UI | planned |
+| `[VersionInfo] Name`, `Version` (uimd.ini; debug log) (0.8) | UI | planned |
+| `[CombatDamage] BerserkROFMultiplier`; `[TechnoType] Berserk.ROFMultiplier` (0.8) | tags | planned |
+| `[Weapon] ApplyDamage` (0.8) | tags | planned |
+| `[Animation] Scorch`, `Flamer` (0.8) | tags | planned |
+| Forest fires: trees set alight by a `Sparky=yes` warhead spread to `[TerrainType] IsFlammable=yes` trees (0.8) | tags | planned |
+| Tech Academy: `[BuildingType] Academy.InfantryVeterancy`, `Academy.AircraftVeterancy`, `Academy.VehicleVeterancy`, `Academy.BuildingVeterancy`, `Academy.Types`, `Academy.Ignore` (0.8) | tags | planned |
+| Advanced Rubble: `[BuildingType] Rubble.Destroyed.Remove`, `.Owner`, `.Strength`, `.Anim`; `Rubble.Intact.Remove`, `.Owner`, `.Strength`, `.Anim` (0.8) | tags | planned |
+| `[InfantryType] Doggie` (Tiberian Fiends) (0.8) | tags | planned |
+| `[General] EnemyWrench` (0.8) | tags | planned |
+| Documentation only: DestroyAnim spelling, captions, anchors (0.6); the pages moved into folders, "memory management issues resolved" (0.7); the toggle power page folded in, cross-links (0.8) | notes | planned |
+
 ## Open decisions (the owner's)
 
 - Series granularity: Ares 11, 12 or 16; Kratos strict or the two
