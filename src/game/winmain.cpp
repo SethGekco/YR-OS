@@ -2,6 +2,7 @@
 // foundation) and the small pieces only it calls.
 #include "game/winmain.h"
 
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
@@ -674,6 +675,13 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 					}
 				}
 				Platform::Free_Library(module); // 0x7E1224
+			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta2 (Phobos 0.2): a DLL that cannot be registered
+			// used in process.
+			if (failed && Library::Delta2::Dll_In_Process(entry.Dll, *entry.Id)) {
+				failed = static_cast<int>(object.CreateInstance(*entry.Id, nullptr, 7)) < 0;
 			}
 		}
 		if (failed) {

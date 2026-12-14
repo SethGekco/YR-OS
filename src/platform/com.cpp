@@ -242,6 +242,22 @@ long Platform_RevokeActiveObject(unsigned long registration, void * reserved)
 #endif
 }
 
+bool (*Platform_RegisterDllClassHandler)(char const *, ClassID const &) = nullptr;
+
+bool Platform_RegisterDllClass(char const * dll, ClassID const & classId)
+{
+	if (Platform_RegisterDllClassHandler != nullptr) {
+		return Platform_RegisterDllClassHandler(dll, classId);
+	}
+#ifdef _WIN32
+	return dll != nullptr && Platform::ComSystem::Register_Dll_Class(dll, classId);
+#else
+	(void)dll;
+	(void)classId;
+	return false;
+#endif
+}
+
 long Platform_CoRegisterClassObject(ClassID const & classId, void * classObject, Platform_ComCreator creator,
 	unsigned context, unsigned flags, unsigned long * registration, bool binary)
 {

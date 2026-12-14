@@ -8,6 +8,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
 #include "library/alpha4.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -1588,6 +1589,13 @@ AnimTypeClass * MapClass::SelectDamageAnimation(int damage, WarheadTypeClass * w
 	if (land == LandType::Water && warhead->Conventional
 		&& (Instance.GetTargetCell(Point2D{coords.X, coords.Y})->Flags & 0x100u) == 0 // +0x140, CellFlags BridgeHead
 		&& coords.Z < Instance.GetZPos(coords) + ComputedLevelHeight * 2) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta2 SplashList=, SplashList.PickRandom= (Phobos 0.2).
+			AnimTypeClass * chosen = nullptr;
+			if (Library::Delta2::Splash(warhead, damage, chosen)) {
+				return chosen;
+			}
+		}
 		int const count = rules->SplashList.Count; // +0xBD0
 		if (count == 0) {
 			return nullptr;
@@ -1620,7 +1628,8 @@ AnimTypeClass * MapClass::SelectDamageAnimation(int damage, WarheadTypeClass * w
 	if (count == 0) {
 		return nullptr;
 	}
-	if (warhead->EMEffect) { // +0x154
+	// LIBRARY Delta2 AnimList.PickRandom= (Phobos 0.2) in EMEffect='s place.
+	if (Library::Points ? Library::Delta2::Anim_List_Random(warhead) : warhead->EMEffect) { // +0x154
 		int const pick = ScenarioClass::Instance->Random.RandomRanged(0, count - 1); // +0x218
 		return warhead->AnimList.Items[pick]; // +0x108
 	}

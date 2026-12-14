@@ -28,6 +28,7 @@
 #include "library/alpha6.h"
 #include "library/alpha7.h"
 #include "library/delta1.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -154,6 +155,8 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		Library::Gamma11::Ion_Cannon(WH, coords, Owner);
 		// LIBRARY Delta1 TransactMoney=, SpySat=, BigGap= (Phobos 0.1).
 		Library::Delta1::Detonated(WH, coords, Owner);
+		// LIBRARY Delta2 RemoveDisguise=, RemoveMindControl=, Crit.* (Phobos 0.2).
+		Library::Delta2::Detonated(WH, coords, Owner, Target);
 	}
 
 	WarheadTypeClass * const warhead = WH;
@@ -185,7 +188,9 @@ void BulletClass::Detonate(CoordStruct const & coords)
 				// LIBRARY Gamma1 MindControl.Permanent= (Ares 0.1).
 				Library::Gamma1::Arm_Perma(warhead);
 			}
-			if (Owner->CaptureManager->CaptureUnit(Target) // 0x471D40
+			// LIBRARY Delta2 MindControl.Anim= (Phobos 0.2): the ring.
+			if ((Library::Points ? Library::Delta2::Capture(Owner->CaptureManager, Target, warhead)
+					: Owner->CaptureManager->CaptureUnit(Target)) // 0x471D40
 				&& RulesClass::Instance->YuriMindControlSound != -1 // 0x8871E0; +0x214
 				&& (Owner->Owner->IsControlledByCurrentPlayer() || playersTarget)) {
 				// The sound is played at the target taken for an object,

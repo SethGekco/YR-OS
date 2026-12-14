@@ -14,6 +14,7 @@
 #include "house/houseclass.h"
 #include "library/alpha5.h"
 #include "library/alpha8.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -112,6 +113,13 @@ void PlayOneOf(DynamicVectorClass<int> const & sounds, CoordStruct const & coord
 DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 	bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 (Phobos 0.2): one already dead is not killed again.
+		if (Library::Delta2::Dead_Already(this)) {
+			*damage = 0;
+			return DamageState::PostMortem;
+		}
+	}
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma10 RelativeDamage= (Ares 0.E): a share of the
 		// victim's strength or health; a share of 0 leaves it alone.
@@ -448,6 +456,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 						left -= count;
 						++index;
 						if (index >= GetTechnoType()->DebrisTypes.Count) {
+							// LIBRARY Delta2 DebrisMaximums= (Phobos 0.2): one pass.
+							if (Library::Points && Library::Delta2::Debris_One_Pass(GetTechnoType())) {
+								break;
+							}
 							index = 0;
 						}
 					}

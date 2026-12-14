@@ -4,6 +4,7 @@
 #include "library/alpha4.h"
 #include "library/alpha5.h"
 #include "library/alpha8.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
@@ -915,6 +916,8 @@ EBolt * TechnoClass::CreateEBolt(AbstractClass * target, WeaponTypeClass * weapo
 			Library::Alpha5::Color_Bolt(bolt, weapon);
 			// LIBRARY Gamma11 Bolt.ParticleSystem= (Ares 2.0).
 			Library::Gamma11::Bolt_Weapon(bolt, weapon);
+			// LIBRARY Delta2 Bolt.Disable1= to 3= (Phobos 0.2).
+			Library::Delta2::Mark_Bolt(bolt, weapon);
 		}
 	}
 	bolt->Fire(from, to, zAdjust); // 0x4C2A60

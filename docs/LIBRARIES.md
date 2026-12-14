@@ -1386,6 +1386,64 @@ Delta 1's. Sources `src/library/delta1*.cpp`. Rows not built yet say
 | 0.1.1: a crash selecting with a band | Phobos fix | noted 12-14: nothing to build (the crash was Phobos' own) |
 
 
+### Delta 2 (Phobos 0.2 to 0.2.2.2)
+
+Delta 2 is Phobos 0.2 (2021-07-09) to 0.2.2.2 (2021-09-19), series P2:
+`Library::Id::Delta2` (`Delta_Series()` 2), chosen as Delta 1 is (beside
+a Gamma series or alone). It starts a series because 0.2 removed
+`Deployed.RememberTarget` (its fix always on) and changed eleven vanilla
+behaviors. Delta 1's keys and fixes go on. The sources are the v0.2.2.2
+documentation (Read the Docs, read 12-14: "New / Enhanced Logics",
+"Fixed / Improved Logics", "User Interface", "Miscellanous", "What's
+New") and the current changelog; 0.2.1 to 0.2.2.2 add keys (stationary
+vehicles, `CameoPriority`, `NoManualMove`, `OreGathering.*`,
+`ProducingProgress.Show`) and fix Phobos' own code, taken as the
+series' final state. Sources `src/library/delta2*.cpp`. Rows not built
+yet say "planned".
+
+| Change | Kind | State |
+|---|---|---|
+| `Deployed.RememberTarget` removed: a DeployToFire vehicle's target always kept (0.2) | Phobos change | built 12-14 (delta1.cpp Remember_Target: on in series 2 for every type) |
+| Deploying a mind-controlled vehicle (0.2: rewritten) | vanilla fix | built 12-14 (Delta 1's, unchanged) |
+| Units already dead but still on the map (sinking, crashing, dying) no longer die again (0.2) | vanilla fix | built 12-14 (src/library/delta2.cpp Dead_Already; TechnoClass::ReceiveDamage, first): a hit on one whose Health is 0 changes nothing. gamemd's base answered Unaffected and the techno layer made it NowDead again, its death run twice. Modelled: the answer PostMortem |
+| A cloaked Desolator fires its deploy weapon (0.2) | vanilla fix | built 12-14 (delta2.cpp Deploy_Fire_Ready; InfantryClass's Guard_Deployer): CLOAKED uncloaks it to fire, as an ordinary shot does; gamemd only asked again |
+| `InfiniteMindControl` with `Damage=1` controls more than one (0.2) | vanilla fix | built 12-14 (delta2.cpp Keep_Victims; CaptureManagerClass::CaptureUnit): gamemd freed every victim before taking one for a single node |
+| Team script action Move to cell: 1000 * Y + X (0.2) | vanilla fix | built 12-14 (delta2.cpp Move_Cell_Scale; TeamClass's Step_MoveToCell): gamemd read 128 * Y + X (Red Alert's) |
+| Trigger action 125 Build At... plays the buildup when asked (FAData.ini's third parameter "Play BuildUp"; 0.2) | vanilla fix, map | built 12-14 (delta2.cpp Build_At_Placed; TActionClass::SpawnBuilding): with Param3 set, a building that has a buildup and is not already in it is put into Construction. Modelled: gamemd's placement first, the buildup asked after it; 0.2.1's and 0.2.2.1's fixes were to Phobos' own action |
+| DeployFire vehicles: `DeployFireWeapon`, `FireOnce`, stop (0.2) | vanilla fix | built 12-14 (delta2.cpp Deploy_Fire; UnitClass::Mission_Unload, a DeployFire type that is no simple deployer): the DeployFireWeapon= weapon (gamemd: the primary), a FireOnce= weapon ends the deploy fire after its shot (Guard), a mission given meanwhile ends it. Modelled: a stop as a queued mission; a DeployFireWeapon= without a weapon fires the primary |
+| `DebrisMaximums` obeyed when more than one is given (0.2) | vanilla fix | built 12-14 (delta2.cpp Debris_One_Pass; TechnoClass's death): one pass over DebrisTypes=, each at most its maximum; gamemd went round again until the count was used up (and never ended with all maximums 0). Modelled: what is left goes on to DebrisAnims= as gamemd's code reads it |
+| The building and defense tab hotkeys after "cannot deploy here" and a cancelled placement (0.2.1) | vanilla fix | built 12-14 (delta2.cpp Placement_Failed; HouseClass's Place event): the building is the tab's again (gamemd dropped it as the click was sent), so the hotkey begins the placement once more |
+| An UndeploysInto building's undeploy plays no EVA_NewRallypointEstablished (0.2.1) | vanilla fix | built 12-14 (delta2.cpp Rally_Sound; BuildingClass::CellClickedAction): the sound only for a unit factory |
+| TileSet 255 and up: NE-SW broken bridges repairable (0.2) | vanilla fix | built 12-14 (delta2.cpp No_Bridge_Tile; MapClass's SetTileFlag2000): a tile index of 255 is a tile (gamemd took it for none, as 0xFFFF). Modelled: the bridge code's one byte-sized tile test |
+| Aircraft: `Burst` for every shot of a non-fighter and of a strafing run (0.2) | vanilla fix | built 12-14 (delta2.cpp Extra_Burst; AircraftClass::Mission_Attack, the later shot and the passes): gamemd fired Burst= only for the first |
+| Map previews of no size do not crash (0.2) | vanilla fix | built 12-14 (delta2.cpp Preview_Empty; PreviewClass::DrawMap): nothing drawn past the start squares. Builds with the fixes had it (FIX PreviewMapEmptyPicture) |
+| Blowfish.dll that cannot be registered (no administrator rights): no "String Manager failed" (0.2) | vanilla fix | built 12-14 (delta2.cpp Dll_In_Process; WinMain's system DLLs, Platform_RegisterDllClass): the DLL used in process, its class object registered for the run, and the class made again. Windows only |
+| Non-IME keyboard input outside Latin-1 (0.2.2) | vanilla fix | built 12-14 (delta2.cpp Typed_Char, Platform::Typed_Char_To_Wide; the chat line, the dialogs' edit boxes): a typed byte through the keyboard layout's ANSI code page (gamemd took it as Latin-1); the font must have the characters |
+| Waypoints 0 to 2147483647 (gamemd 0 to 701) (0.2) | limit | planned |
+| `[TechnoType] ShieldType`, `[ShieldTypes]` (Strength, Armor, Powered, AbsorbOverDamage, SelfHealing(.Rate), Respawn(.Rate), BracketDelta, IdleAnim(.OfflineAction, .TemporalAction), BreakAnim, HitAnim), `[AudioVisual] Pips.Shield(.Building)`, `[Warhead] PenetratesShield`, `BreaksShield` (0.2) | tags | planned |
+| `[RadiationTypes]`, `[Weapon] RadType`, radiation type keys; radiation owned by default (`Rad.NoOwner`), its warhead's Affects*, buildings hurt with `RadApplicationDelay.Building` (0.2) | tags, vanilla change | planned |
+| Projectile interception: `[TechnoType] Interceptor`, `Interceptor.(Elite)(Minimum)GuardRange`; `[Projectile] Interceptable` (0.2) | tags | planned |
+| `[Warhead] RemoveDisguise`, `RemoveMindControl` (0.2) | tags | built 12-14 (src/library/delta2warheads.cpp Detonated; BulletClass::Detonate): a disguise taken off, a mind control broken (the controller frees it; not one controlled for good, which has no controller). Modelled: the technos within CellSpread= of the detonation, with no spread the target when it is a techno |
+| `[Warhead] Crit.Chance`, `Crit.ExtraDamage`, `Crit.Affects`, `Crit.AnimList`, `[TechnoType] ImmuneToCrit` (0.2; 0.2.2 fixed the logic) | tags | built 12-14 (delta2warheads.cpp Detonated): one roll of the chance for the detonation (Phobos' later `Crit.ApplyChancePerTarget` is off by default); each reached techno of a kind Crit.Affects= names (infantry; units: vehicles and aircraft; buildings; all by default) and not ImmuneToCrit= takes Crit.ExtraDamage= through the warhead (its armor's Verses, the firer as the attacker) and one of Crit.AnimList= at random. Modelled: the reach as above; the chance in steps of 1/10000; land, water and empty read but reaching no techno |
+| `[Warhead] SplashList`, `SplashList.PickRandom` (0.2) | tags | built 12-14 (delta2warheads.cpp Splash; MapClass::SelectDamageAnimation, a Conventional warhead on water): the warhead's list in place of [CombatDamage]'s, by damage as gamemd chooses (35 to a step, the first below 0) or at random |
+| `[Warhead] AnimList.PickRandom` (0.2): the random pick no longer `EMEffect`'s | tags, vanilla change | built 12-14 (delta2warheads.cpp Anim_List_Random; SelectDamageAnimation): the AnimList= pick at random with the key. Modelled: EMEffect= no longer picks at random in the series ("replaced by a new tag") |
+| `[Warhead] MindControl.Anim` (0.2) | tags | built 12-14 (delta2warheads.cpp Capture, Control_Anim; BulletClass::Detonate's capture, CaptureManagerClass::CaptureUnit's ring): the warhead's ring in place of [AudioVisual] ControlledAnimationType; none: no ring |
+| `MindControlRangeLimit`, `MultiMindControl.ReleaseVictim`; `Spawner.LimitRange`, `Spawner.ExtraLimitRange`, `Promote.IncludeSpawns`, `[BuildingType] Powered.KillSpawns` (0.2) | tags | planned |
+| `[TechnoType] TurretOffset=F,L` and `F,L,H` (0.2) | tags | built 12-14 (src/library/delta2types.cpp Turret_Lateral, Turret_Height, Turret_Draw; TechnoClass's FLH and turret position, the voxel and SHP units' and the buildings' turret drawing, the voxel turret's cache key): L and H move the turret's place beside F. Modelled: L along the turret matrix's Y as an FLH's L, H along its Z; the drawings' scale as F's |
+| `[Weapon] Bolt.Disable1`, `Bolt.Disable2`, `Bolt.Disable3` (0.2) | tags | built 12-14 (delta2types.cpp Mark_Bolt, Bolt_Line_Off; TechnoClass::CreateEBolt, EBolt's lines): the line not drawn (a visual change only). Modelled: the lines numbered as Gamma 1's `Bolt.Color1` to `3` (Ares'): 1 and 3 the coloured, 2 the middle white |
+| `[Weapon] Strafing.Shots`, `Strafing.SimulateBurst` (0.2) | tags | built 12-14 (delta2types.cpp Strafe_Next_Step, Strafe_Burst; AircraftClass::Mission_Attack): 1 to 5 shots a run (5 by default; gamemd's step 4 fires the first, 6 to 9 the rest), ammo spent once a run as gamemd spends it; with `Burst=1`, SimulateBurst numbers each shot as a burst's so the FLH's side alternates. Modelled: one shot ends the run at once (step 3) |
+| `[TechnoType] WarpOut`, `WarpIn`, `WarpAway`, `ChronoTrigger`, `ChronoDistanceFactor`, `ChronoMinimumDelay`, `ChronoRangeMinimum`, `ChronoDelay` (0.2) | tags | built 12-14 (delta2types.cpp Chrono_Keys, Warp_Out, Warp_In, Warp_Away; TeleportLocomotionClass::Process, its four warp animations, TemporalClass's erasing): each value given in place of [General]'s. Modelled: gamemd plays WarpOut= at both ends of a warp; the end plays the type's WarpIn=, else its WarpOut=, else gamemd's. WarpAway= is the erased techno's (under Ares' weapon `Temporal.WarpAway`) |
+| `[TerrainType] SpawnsTiberium.Type`, `.Range`, `.GrowthStage`, `.CellsPerAnim`; `OreGathering.Anims`, `.FramesPerDir`, `.Tiberiums` (0.2, 0.2.2) | tags | planned |
+| Semantic locomotor aliases: `Locomotor=` Drive, Jumpjet, Hover, Rocket, Tunnel, Walk, DropPod, Fly, Teleport, Mech, Ship (0.2) | tags | built 12-14 (delta2types.cpp Read_Techno_Changes): the name, any case, sets the CLSID the documentation's table gives; a CLSID reads as gamemd reads it |
+| Stationary vehicles (`Speed=0`, 0.2.1; 0.2.1.1 fixed crashes) | tags | planned |
+| `[TechnoType] NoManualMove` (0.2.2) | tags | built 12-14 (delta2types.cpp Manual_Action; FootClass::MouseOverCell and MouseOverObject): the player's move is a no-move; the AI's orders are not asked |
+| `[TechnoType]`/`[SuperWeapon] CameoPriority` (0.2.2; 0.2.2.1 and 0.2.2.2 fixed crashes) | tags | built 12-14 (delta2types.cpp Cameo_Order; BuildType::SortsBefore, first): the greater goes first, equal ones by gamemd's order |
+| `[AudioVisual] MissingCameo` (0.2) | tags | built 12-14 (delta2types.cpp Missing_Cameo; TechnoTypeClass's art read): the SHP in XXICON.SHP's place. Modelled: a .pcx name falls back to XXICON.SHP (YR OS' Phobos draws no PCX cameo) |
+| Harvester counter (uimd.ini `[Sidebar] HarvesterCounter.*`, `Harvester.Counted`, `[Side] Sidebar.HarvesterCounter.*`); producing progress (`ProducingProgress.Show`, `[Side] Sidebar.ProducingProgress.Offset`; 0.2.2) | UI, tags | planned |
+| Hotkeys Next Idle Harvester, Dump Object Info (`[GlobalControls] DebugKeysEnabled`) (0.2) | UI | planned |
+| Script actions 71 Timed Area Guard, 72 Load Onto Transports, 73 Wait until ammo is full (0.2; renumbered in 0.3) | AI | planned |
+| `GenericWarhead` super weapons detonate the new warhead keys (0.2) | Ares interaction | planned |
+
 ## Open decisions (the owner's)
 
 - Series granularity: Ares 11, 12 or 16; Kratos strict or the two

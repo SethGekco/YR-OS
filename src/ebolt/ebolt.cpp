@@ -14,6 +14,7 @@ EBolt::EBolt()
 }
 
 #include "game/initialvalues.h"
+#include "library/delta2.h"
 #include "library/gamma11.h"
 #include "particle/particlesystemclass.h"
 #include "library/alpha5.h"
@@ -72,6 +73,8 @@ EBolt::~EBolt()
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha5 EBoltColor (1.08): its colours go with it.
 		Library::Alpha5::Forget_Bolt(this);
+		// LIBRARY Delta2 Bolt.Disable1= to 3= (Phobos 0.2).
+		Library::Delta2::Forget_Bolt(this);
 	}
 	if (Owner != nullptr) {
 		Owner->ElectricBolt = nullptr;
@@ -190,6 +193,10 @@ void DrawBoltLineOf(EBolt const * bolt, int line, CoordStruct const & back, Coor
 	int frontLift, int colorIndex)
 {
 	if constexpr (Library::Points) {
+		// LIBRARY Delta2 Bolt.Disable1= to 3= (Phobos 0.2): a line not drawn.
+		if (Library::Delta2::Bolt_Line_Off(bolt, line)) {
+			return;
+		}
 		unsigned color = 0;
 		if (Library::Alpha5::Bolt_Color(bolt, line, &color)) {
 			CoordStruct from = back;

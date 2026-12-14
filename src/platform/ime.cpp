@@ -7,6 +7,7 @@
 #include <imm.h>
 #endif
 
+#include <cstdint>
 #include <cstring>
 
 namespace Platform {
@@ -50,6 +51,33 @@ long Ime_Get_Composition_String(void * context, unsigned index, void * buffer, u
 #else
 	return 0;
 #endif
+}
+
+WideChar (*TypedCharHandler)(unsigned char) = nullptr;
+
+WideChar Typed_Char_To_Wide(unsigned char byte)
+{
+	if (TypedCharHandler != nullptr) {
+		return TypedCharHandler(byte);
+	}
+#ifdef _WIN32
+	HKL const layout = ::GetKeyboardLayout(0);
+	LANGID const language = LOWORD(reinterpret_cast<std::uintptr_t>(layout));
+	char number[8] = {};
+	UINT page = CP_ACP;
+	if (::GetLocaleInfoA(MAKELCID(language, SORT_DEFAULT), LOCALE_IDEFAULTANSICODEPAGE, number, sizeof(number)) > 0) {
+		unsigned long const asked = std::strtoul(number, nullptr, 10);
+		if (asked != 0) {
+			page = static_cast<UINT>(asked);
+		}
+	}
+	char const text = static_cast<char>(byte);
+	WCHAR wide = 0;
+	if (::MultiByteToWideChar(page, 0, &text, 1, &wide, 1) == 1) {
+		return static_cast<WideChar>(wide);
+	}
+#endif
+	return static_cast<WideChar>(byte);
 }
 
 int Multi_Byte_To_Wide(char const * text, int length, WideChar * out, int capacity)

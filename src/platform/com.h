@@ -220,6 +220,12 @@ std::vector<Platform_ClassObject> & Platform_RegisteredClassObjects();
 // (S_OK); the class's creator stays registered (the registry outlives the
 // game's shutdown, the only caller).
 long Platform_CoRevokeClassObject(unsigned long registration);
+
+// Not the executable's (Library Delta 2): a system DLL that cannot be
+// registered used in process (platform/comsystem.h Register_Dll_Class);
+// false off Windows.
+bool Platform_RegisterDllClass(char const * dll, ClassID const & classId);
+extern bool (*Platform_RegisterDllClassHandler)(char const * dll, ClassID const & classId);
 std::vector<unsigned long> & Platform_RevokedClassObjects();
 
 // CoDisconnectObject (ole32, 0x7E15DC): 0x80070057 (E_INVALIDARG) for

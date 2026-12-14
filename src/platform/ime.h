@@ -43,4 +43,11 @@ extern void * (*ImeAssociateHandler)(void * window, void * context);
 int Multi_Byte_To_Wide(char const * text, int length, WideChar * out, int capacity);
 extern int (*MultiByteToWideHandler)(char const * text, int length, WideChar * out, int capacity);
 
+// Not the executable's (Library Delta 2): a typed byte (an ANSI WM_CHAR)
+// as the character the current keyboard layout means, through the
+// layout's ANSI code page (GetKeyboardLayout, LOCALE_IDEFAULTANSICODEPAGE,
+// MultiByteToWideChar); the byte itself when it cannot be converted.
+WideChar Typed_Char_To_Wide(unsigned char byte);
+extern WideChar (*TypedCharHandler)(unsigned char byte);
+
 } // namespace Platform

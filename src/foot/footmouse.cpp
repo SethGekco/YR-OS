@@ -6,6 +6,8 @@
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
 #include "runtime/fixes.h"
@@ -37,11 +39,13 @@ int FootClass::MouseOverCell(CellStruct const * cell, bool checkFog, bool ignore
 	CoordStruct const there = On_Floor(CoordStruct{cell->X * 256 + 128, cell->Y * 256 + 128, 0});
 	if (MapClass::Instance.IsLocationShrouded(there) && action != 0) { // 0x586360
 		if (GetTechnoType()->MoveToShroud && MapClass::Instance.IsWithinUsableArea(*cell, true)) { // slot 33, +0xC8D; 0x578460
-			return action == 0x33 ? action : 1; // PatrolWaypoint stays; Move
+			// LIBRARY Delta2 NoManualMove= (Phobos 0.2.2).
+			return action == 0x33 ? action : (Library::Points ? Library::Delta2::Manual_Action(GetTechnoType(), 1) : 1); // PatrolWaypoint stays; Move
 		}
 		return 2; // NoMove
 	}
-	return action;
+	// LIBRARY Delta2 NoManualMove= (Phobos 0.2.2).
+	return Library::Points ? Library::Delta2::Manual_Action(GetTechnoType(), action) : action;
 }
 
 // gamemd 0x4DDED0 FootClass::MouseOverObject(ObjectClass const *, bool) const
@@ -58,9 +62,11 @@ int FootClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) con
 	CoordStruct where;
 	CoordStruct const there = On_Floor(*object->GetCoords(&where)); // slot 18
 	if (MapClass::Instance.IsLocationShrouded(there) && action != 0 && SessionClass::Instance.GameMode == 0) { // 0xA8B238; Campaign
-		return GetTechnoType()->MoveToShroud ? 1 : 2; // +0xC8D
+		// LIBRARY Delta2 NoManualMove= (Phobos 0.2.2).
+		return Library::Points ? Library::Delta2::Manual_Action(GetTechnoType(), GetTechnoType()->MoveToShroud ? 1 : 2)
+			: (GetTechnoType()->MoveToShroud ? 1 : 2); // +0xC8D
 	}
-	return action;
+	return Library::Points ? Library::Delta2::Manual_Action(GetTechnoType(), action) : action;
 }
 
 // gamemd 0x4DC8C0 FootClass::ClickWaypoint(WaypointClass const *) (?)

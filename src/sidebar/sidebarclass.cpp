@@ -1,6 +1,7 @@
 #include "sidebar/sidebarclass.h"
 
 #include "library/delta1.h"
+#include "library/delta2.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -429,6 +430,13 @@ bool BuildType::SortsBefore(AbstractType kind1, int index1, AbstractType kind2, 
 	TechnoTypeClass * const type2 = TechnoTypeClass::GetByTypeAndIndex(kind2, index2);
 	if (kind2 == AbstractType::None) {
 		return true;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 CameoPriority= (Phobos 0.2.2): first, the greater.
+		int const order = Library::Delta2::Cameo_Order(kind1, index1, kind2, index2);
+		if (order != 0) {
+			return order > 0;
+		}
 	}
 	bool const super1 = IsSuperKind(kind1);
 	bool const super2 = IsSuperKind(kind2);

@@ -7,6 +7,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/library.h"
@@ -80,7 +81,8 @@ int InfantryClass::Guard_Deployer()
 		}
 		if (site == nullptr || site->GetRadLevel() < third) { // 0x65B510
 			SetTarget(MapClass::Instance.GetCellAt(*GetMapCoords(&cell))); // slot 110; 0x5657A0; slot 242
-			if (GetFireError(Target, 1, true) == 0) { // +0x2B4; slot 240
+			// LIBRARY Delta2 (Phobos 0.2): a cloaked one uncloaks to fire.
+			if (Library::Points ? Library::Delta2::Deploy_Fire_Ready(this, Target) : GetFireError(Target, 1, true) == 0) { // +0x2B4; slot 240
 				Fire(Target, 1); // slot 243
 				SetTarget(nullptr);
 				PlayAnim(Sequence::DeployedFire, false, false);

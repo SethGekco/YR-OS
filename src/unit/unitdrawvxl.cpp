@@ -3,6 +3,7 @@
 // of the stack arguments).
 #include "unit/unitclass.h"
 
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
@@ -249,7 +250,9 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 	int turretKey = key.Value;
 	if (turretKey != -1) {
 		turretKey = (turretKey & ~0x1F) | Direction32(SecondaryFacing.Current()); // +0x3A0; 0x4C93D0
-		if (GetTechnoType()->TurretOffset == 0) { // +0x720
+		// LIBRARY Delta2 TurretOffset=F,L,H (Phobos 0.2): the turn kept.
+		if (GetTechnoType()->TurretOffset == 0
+			&& !(Library::Points && Library::Delta2::Turret_Sideways(GetTechnoType()))) { // +0x720
 			turretKey &= ~0x3E0;
 		}
 		turretKey |= (turretFrame & 0xFF) << 16;
@@ -307,6 +310,10 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 			// 0xB1D008) and turned by the turret's facing less the body's;
 			// the barrel pitched by BarrelFacing about the turret's place.
 			Matrix3D_TranslateX(&body, ScaledToFloat(art->TurretOffset, InitialValues::g_b1d008)); // 0x5AE980
+			if constexpr (Library::Points) {
+				// LIBRARY Delta2 TurretOffset=F,L,H (Phobos 0.2).
+				Library::Delta2::Turret_Draw(&body, art, InitialValues::g_b1d008);
+			}
 			double const turretTurn = FPU::Chop_Multiply(static_cast<double>(Direction32FromEast(SecondaryFacing.Current())),
 				FacingStep);
 			double const bodyTurn = FPU::Chop_Multiply(static_cast<double>(Direction32FromEast(PrimaryFacing.Current())),

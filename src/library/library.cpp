@@ -13,6 +13,7 @@
 #include "library/beta2.h"
 #include "library/beta3.h"
 #include "library/delta1.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -69,6 +70,7 @@ char const * const Names[] = {
 	"Gamma12",
 	"Gamma12A",
 	"Delta1",
+	"Delta2",
 };
 
 // The family of a library (its Greek letter): one series each at a time.
@@ -103,6 +105,7 @@ int Family(Id id)
 	case Id::Gamma12A:
 		return 2;
 	case Id::Delta1:
+	case Id::Delta2:
 		return 3;
 	case Id::Count:
 		break;
@@ -247,6 +250,9 @@ int Gamma_Series()
 
 int Delta_Series()
 {
+	if (Active(Id::Delta2)) {
+		return 2;
+	}
 	return Active(Id::Delta1) ? 1 : 0;
 }
 
@@ -278,6 +284,8 @@ void Clear()
 	Gamma12::Reset();
 	Gamma12A::Reset();
 	Delta1::Reset();
+	Delta2::Reset();
+	Delta2::Reset_Types();
 }
 
 Id Find(char const * name)
@@ -363,6 +371,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 	for (int index = 0; index < ChosenCount; ++index) {
 		if (Family(Chosen[index]) == 3) {
 			Delta1::Read_Super_Weapon_Type(type, ini);
+			Delta2::Read_Super_Keys(type, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -429,6 +438,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		case Id::Gamma12:
 		case Id::Gamma12A:
 		case Id::Delta1:
+		case Id::Delta2:
 		case Id::Count:
 			break;
 		}
@@ -487,6 +497,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 	for (int index = 0; index < ChosenCount; ++index) {
 		if (Family(Chosen[index]) == 3) {
 			Delta1::Read_Weapon_Type(weapon, ini);
+			Delta2::Read_Weapon_Keys(weapon, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -529,6 +540,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		case Id::Gamma12:
 		case Id::Gamma12A:
 		case Id::Delta1:
+		case Id::Delta2:
 		case Id::Count:
 			break;
 		}
@@ -589,6 +601,7 @@ void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini)
 		case Id::Gamma12:
 		case Id::Gamma12A:
 		case Id::Delta1:
+		case Id::Delta2:
 		case Id::Count:
 			break;
 		}
@@ -627,6 +640,7 @@ void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
 		case Id::Gamma12:
 		case Id::Gamma12A:
 		case Id::Delta1:
+		case Id::Delta2:
 		case Id::Count:
 			break;
 		}
@@ -665,6 +679,7 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		case Id::Gamma12:
 		case Id::Gamma12A:
 		case Id::Delta1:
+		case Id::Delta2:
 		case Id::Count:
 			break;
 		}
@@ -691,6 +706,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 	for (int index = 0; index < ChosenCount; ++index) {
 		if (Family(Chosen[index]) == 3) {
 			Delta1::Read_Warhead_Type(warhead, ini);
+			Delta2::Read_Warhead_Keys(warhead, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -727,6 +743,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		case Id::Gamma12:
 		case Id::Gamma12A:
 		case Id::Delta1:
+		case Id::Delta2:
 		case Id::Count:
 			break;
 		}
@@ -769,6 +786,8 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 	for (int index = 0; index < ChosenCount; ++index) {
 		if (Family(Chosen[index]) == 3) {
 			Delta1::Read_Techno_Type(type, ini);
+			Delta2::Read_Techno_Keys(type, ini);
+			Delta2::Read_Techno_Changes(type, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -805,6 +824,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		case Id::Gamma12:
 		case Id::Gamma12A:
 		case Id::Delta1:
+		case Id::Delta2:
 		case Id::Count:
 			break;
 		}
@@ -885,6 +905,7 @@ void Start_Up(int argc, char const * const * argv)
 		case Id::Gamma12:
 		case Id::Gamma12A:
 		case Id::Delta1:
+		case Id::Delta2:
 		case Id::Count:
 			break;
 		}
@@ -965,6 +986,7 @@ void Read_General(CCINIClass * ini)
 		case Id::Gamma12:
 		case Id::Gamma12A:
 		case Id::Delta1:
+		case Id::Delta2:
 		case Id::Count:
 			break;
 		}

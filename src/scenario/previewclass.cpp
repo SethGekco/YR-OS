@@ -14,6 +14,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/delta1.h"
+#include "library/delta2.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
@@ -112,6 +113,12 @@ void PreviewClass::DrawStartPoints(void * dialog)
 		// picture's size (a divide fault for an empty picture); this draws
 		// nothing then.
 		if (picture.Width == 0 || picture.Height == 0) {
+			return;
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 (Phobos 0.2): the same guard.
+		if (Library::Delta2::Preview_Empty(picture.Width, picture.Height)) {
 			return;
 		}
 	}
@@ -473,6 +480,12 @@ void PreviewClass::DrawMap(Surface & surface)
 		// picture's size (a divide fault for an empty picture); this ends
 		// the drawing after the black squares.
 		if (picture.Width == 0 || picture.Height == 0) {
+			return;
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 (Phobos 0.2): the same guard.
+		if (Library::Delta2::Preview_Empty(picture.Width, picture.Height)) {
 			return;
 		}
 	}

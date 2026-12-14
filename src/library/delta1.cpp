@@ -277,6 +277,10 @@ bool Health_Bar_Hidden(TechnoClass const * techno)
 
 bool Remember_Target(TechnoTypeClass const * type)
 {
+	// Delta 2 (Phobos 0.2): always on, the key gone.
+	if (Delta_Series() >= 2) {
+		return type != nullptr;
+	}
 	TechnoKeys const * const keys = Keys_Of(type);
 	return keys != nullptr && keys->RememberTarget;
 }

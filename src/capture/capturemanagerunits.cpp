@@ -8,6 +8,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/alpha6.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -386,7 +387,8 @@ bool CaptureManagerClass::CaptureUnit(AbstractClass * target)
 	if (!CanCapture(techno)) {
 		return false;
 	}
-	if (MaxControlNodes == 1) { // +0x3C
+	// LIBRARY Delta2 (Phobos 0.2): InfiniteMindControl= keeps its victims.
+	if (MaxControlNodes == 1 && !(Library::Points && Library::Delta2::Keep_Victims(InfiniteMindControl))) { // +0x3C
 		// FreeAll, inlined.
 		for (int i = ControlNodes.Count - 1; i >= 0; --i) {
 			FreeUnit(ControlNodes.Items[i]->Unit);
@@ -434,7 +436,11 @@ bool CaptureManagerClass::CaptureUnit(AbstractClass * target)
 		techno->GetCoords(&where);
 	}
 	where.Z += raise;
-	AnimClass * const ring = GameNew<AnimClass>(RulesClass::Instance->ControlledAnimationType, where, 0, 1, 0x600u, 0, false); // +0x320
+	// LIBRARY Delta2 MindControl.Anim= (Phobos 0.2).
+	AnimClass * const ring = GameNew<AnimClass>(Library::Points
+			? Library::Delta2::Control_Anim(RulesClass::Instance->ControlledAnimationType)
+			: RulesClass::Instance->ControlledAnimationType,
+		where, 0, 1, 0x600u, 0, false); // +0x320
 	techno->MindControlRingAnim = ring; // +0x2C8
 	if (ring != nullptr) {
 		ring->SetOwnerObject(techno);

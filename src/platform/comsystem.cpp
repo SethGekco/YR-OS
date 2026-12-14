@@ -108,6 +108,29 @@ long Co_Create_Instance(ClassID const & classId, void * outer, unsigned context,
 	return ::CoCreateInstance(Native(classId), static_cast<IUnknown *>(outer), context, Native(interfaceId), out); // 0x7E15FC
 }
 
+bool Register_Dll_Class(char const * dll, ClassID const & classId)
+{
+	HMODULE const module = ::LoadLibraryA(dll);
+	if (module == nullptr) {
+		return false;
+	}
+	using GetClassObject = HRESULT(STDAPICALLTYPE *)(REFCLSID, REFIID, LPVOID *);
+	// Through the generic function type, which converts to any without a warning.
+	auto const get = reinterpret_cast<GetClassObject>(
+		reinterpret_cast<void (*)()>(::GetProcAddress(module, "DllGetClassObject")));
+	IUnknown * factory = nullptr;
+	if (get == nullptr || FAILED(get(Native(classId), IID_IClassFactory, reinterpret_cast<void **>(&factory)))
+		|| factory == nullptr) {
+		::FreeLibrary(module);
+		return false;
+	}
+	DWORD cookie = 0;
+	HRESULT const result = ::CoRegisterClassObject(Native(classId), factory, CLSCTX_INPROC_SERVER, REGCLS_MULTIPLEUSE, &cookie);
+	factory->Release(); // the system holds its own reference when it took the object
+	// The module stays loaded for the run: its class object is in use.
+	return SUCCEEDED(result);
+}
+
 long Register_Class_Object(ClassID const & classId, void * object, unsigned context, unsigned flags,
 	unsigned long * registration)
 {

@@ -11,6 +11,8 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/delta2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "movie/movie.h"
 #include "rules/rulesclass.h"
@@ -28,7 +30,9 @@ void TeamClass::Step_MoveToCell(ScriptActionNode * action, bool firstPass)
 		// x + y * 128: the remainder keeps its sign, the quotient goes
 		// toward zero.
 		int const argument = action->Argument; // +0x04
-		CellStruct const cell{static_cast<short>(argument % 128), static_cast<short>(argument / 128)};
+		// LIBRARY Delta2 (Phobos 0.2): 1000 * Y + X.
+		int const scale = Library::Points ? Library::Delta2::Move_Cell_Scale() : 128;
+		CellStruct const cell{static_cast<short>(argument % scale), static_cast<short>(argument / scale)};
 		AssignMissionTarget(MapClass::Instance.GetCellAt(cell)); // 0x87F7E8; 0x5657A0; 0x6E9050
 	}
 	CoordinateMove(); // 0x6EBAD0

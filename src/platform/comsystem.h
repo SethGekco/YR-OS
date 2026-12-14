@@ -42,6 +42,10 @@ long Co_Disconnect_Object(void * object, unsigned long reserved);
 // CoCreateInstance (0x7E15FC) with the arguments given: an object of a
 // component outside the game (Blowfish.dll's cipher), binary COM.
 long Co_Create_Instance(ClassID const & classId, void * outer, unsigned context, ClassID const & interfaceId, void ** out);
+// Not the executable's (Library Delta 2): `dll` loaded and kept for the
+// run, its DllGetClassObject's class object for `classId` registered in
+// process (CLSCTX_INPROC_SERVER, REGCLS_MULTIPLEUSE). True when it was.
+bool Register_Dll_Class(char const * dll, ClassID const & classId);
 
 // SysAllocString (OLEAUT32 ordinal 2, 0x7E1368), SysStringLen,
 // SysFreeString.

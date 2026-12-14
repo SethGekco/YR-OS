@@ -12,6 +12,7 @@
 #include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "library/delta2.h"
 #include "library/gamma8.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -120,6 +121,12 @@ bool HouseClass::Place_Object(AbstractType kind, int index, bool naval, CellStru
 		} else {
 			if (this == CurrentPlayer) {
 				VoxClass::Play("EVA_CannotDeployHere"); // 0x82012C; 0x752700
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta2 (Phobos 0.2): the building is the tab's again.
+				if (this == CurrentPlayer) {
+					Library::Delta2::Placement_Failed(techno);
+				}
 			}
 			if (!Unsorted::ArmageddonMode && this == CurrentPlayer) {
 				// The kept placement taken back, field by field.

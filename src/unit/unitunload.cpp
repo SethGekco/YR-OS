@@ -7,6 +7,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/delta2.h"
 #include "library/gamma12.h"
 #include "library/gamma3.h"
 #include "library/gamma5.h"
@@ -464,6 +465,13 @@ int UnitClass::Mission_Unload()
 	} else if (Type->Passengers > 0) { // +0x6C4; +0x5E0
 		return UnloadTransport(*this);
 	} else if (Type->DeployFire && !Type->IsSimpleDeployer) { // +0x6AC, +0xE13
+		if constexpr (Library::Points) {
+			// LIBRARY Delta2 (Phobos 0.2): DeployFireWeapon=, FireOnce=, a stop.
+			int delay = 0;
+			if (Library::Delta2::Deploy_Fire(this, delay)) {
+				return delay;
+			}
+		}
 		CellStruct here;
 		GetMapCoords(&here);
 		SetTarget(MapClass::Instance.GetCellAt(here)); // slot 242

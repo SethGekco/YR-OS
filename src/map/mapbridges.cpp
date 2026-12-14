@@ -28,6 +28,7 @@
 #include "graphics/surface.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
+#include "library/delta2.h"
 #include "library/library.h"
 #include "mapseed/mapseedrandom.h"
 #include "radar/radarclass.h"
@@ -1149,7 +1150,8 @@ void MapClass::SetTileFlag2000(CellStruct const * cell, bool value, bool spreadi
 	CellClass * const at = Instance.GetCellAt(*cell);
 	if (!spreading) {
 		int const tile = at->IsoTileTypeIndex; // +0x38
-		if (tile == 0xFFFF || tile == 0xFF) {
+		// LIBRARY Delta2 (Phobos 0.2): a tile index of 255 is a tile.
+		if (Library::Points ? Library::Delta2::No_Bridge_Tile(tile) : (tile == 0xFFFF || tile == 0xFF)) {
 			return;
 		}
 		// The tile's cell must have flag 4. The original indexes the tile

@@ -8,6 +8,7 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "graphics/voxlib.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma7.h"
@@ -187,6 +188,10 @@ void UnitClass::DrawAsSHP(Point2D location, RectangleStruct bounds, int brightne
 		// body's (the products and the difference on the x87 stack).
 		Matrix3D turret = Locomotor->Draw_Matrix(&key); // ILocomotion slot 9; 0x5AE610
 		Matrix3D_TranslateX(&turret, IntToFloat(Type->TurretOffset / 8)); // +0x720; 0x5AE980
+		if constexpr (Library::Points) {
+			// LIBRARY Delta2 TurretOffset=F,L,H (Phobos 0.2).
+			Library::Delta2::Turret_Draw(&turret, Type, 0.125);
+		}
 		int const turretDir = Direction32FromEast(SecondaryFacing.Current()); // +0x3A0
 		int const bodyDir = Direction32FromEast(PrimaryFacing.Current());
 		double const turn = FPU::Chop_Subtract(FPU::Chop_Multiply(static_cast<double>(turretDir), FacingStep),

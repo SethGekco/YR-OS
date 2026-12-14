@@ -9,6 +9,7 @@
 #include "event/eventclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/library.h"
@@ -45,7 +46,8 @@ bool BuildingClass::CellClickedAction(int action, CellStruct * cell, CellStruct 
 		|| (Owner->IsControlledByHuman() && SessionClass::Instance.GameMode != 0 // +0x21C; 0x50B730; 0xA8B238
 			&& Unsorted::MCVRedeploy && MindControlledBy == nullptr)) { // 0xA8B320; +0x2C0
 		if (Type->UndeploysInto != nullptr || IsUnitFactory()) { // +0x408; slot 161
-			SetRallypoint(cell, true); // 0x443860
+			// LIBRARY Delta2 (Phobos 0.2): no rally point sound to undeploy.
+			SetRallypoint(cell, Library::Points ? Library::Delta2::Rally_Sound(this) : true); // 0x443860
 		}
 	} else {
 		held = true;

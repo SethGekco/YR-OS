@@ -14,6 +14,7 @@
 #include "graphics/voxlib.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/delta2.h"
 #include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -408,6 +409,10 @@ void BuildingClass::Draw(Point2D const & point, RectangleStruct const & rect)
 		if (type->TurretVoxel.VXL != nullptr) { // +0xB8
 			Matrix3D_RotateZ(&turret, StepAngle(Direction32FromEast(PrimaryFacing.Current()))); // 0x5AF1A0
 			Matrix3D_TranslateX(&turret, IntToFloat(type->TurretOffset / 8)); // +0x720; 0x5AE980
+			if constexpr (Library::Points) {
+				// LIBRARY Delta2 TurretOffset=F,L,H (Phobos 0.2).
+				Library::Delta2::Turret_Draw(&turret, type, 0.125);
+			}
 			// The barrel starts from the turret's transform, moved back to
 			// the turret's pivot, recoils, pitches and is moved out again.
 			Vector3D<float> const out(turret.row[0][3], turret.row[1][3], turret.row[2][3]);

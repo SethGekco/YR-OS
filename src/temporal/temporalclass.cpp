@@ -1,6 +1,7 @@
 #include "temporal/temporalclass.h"
 
 #include "game/globals.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
@@ -532,7 +533,9 @@ void TemporalClass::Update()
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma1 Temporal.WarpAway= (Ares 0.1): the temporal
 			// warhead's own animation.
-			new AnimClass(Library::Gamma1::Warp_Away(Owner, RulesClass::Instance->WarpAway), where, 0, 1, 0x600, 0,
+			// LIBRARY Delta2 WarpAway= per type (Phobos 0.2), under Ares' weapon key.
+			new AnimClass(Library::Gamma1::Warp_Away(Owner, Library::Delta2::Warp_Away(Target->GetTechnoType(),
+				RulesClass::Instance->WarpAway)), where, 0, 1, 0x600, 0,
 				false);
 		} else {
 			new AnimClass(RulesClass::Instance->WarpAway, where, 0, 1, 0x600, 0, false); // +0x340; 0x421EA0

@@ -1,5 +1,6 @@
 #include "techno/technoclass.h"
 
+#include "library/delta2.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
@@ -1310,7 +1311,10 @@ CoordStruct * TechnoClass::GetFLH(CoordStruct * result, int weaponIndex, CoordSt
 		int const turret = Direction32FromEast(*TurretFacing(&buffer));
 		angle = FPU::Chop_Multiply(static_cast<double>(turret), -0.19634954084936207);
 	}
-	Matrix3D_Translate(&matrix, IntToFloat(type->TurretOffset), 0.0f, 0.0f);
+	// LIBRARY Delta2 TurretOffset=F,L,H (Phobos 0.2).
+	Matrix3D_Translate(&matrix, IntToFloat(type->TurretOffset),
+		Library::Points ? Library::Delta2::Turret_Lateral(type) : 0.0f,
+		Library::Points ? Library::Delta2::Turret_Height(type) : 0.0f);
 	Matrix3D_RotateZ(&matrix, FPU::Chop_To_Float(angle));
 	// Every second shot of a burst leaves from the other side.
 	int const side = CurrentBurstIndex % 2 != 0 ? -1 : 1;
@@ -1360,7 +1364,10 @@ CoordStruct * TechnoClass::vt_entry_300(CoordStruct * result, int weaponIndex) c
 		int const turret = Direction32FromEast(*TurretFacing(&buffer));
 		angle = FPU::Chop_Multiply(static_cast<double>(turret), -0.19634954084936207);
 	}
-	Matrix3D_Translate(&matrix, IntToFloat(type->TurretOffset), 0.0f, 0.0f); // +0x720; 0x5AE890
+	// LIBRARY Delta2 TurretOffset=F,L,H (Phobos 0.2).
+	Matrix3D_Translate(&matrix, IntToFloat(type->TurretOffset), // +0x720; 0x5AE890
+		Library::Points ? Library::Delta2::Turret_Lateral(type) : 0.0f,
+		Library::Points ? Library::Delta2::Turret_Height(type) : 0.0f);
 	Matrix3D_RotateZ(&matrix, FPU::Chop_To_Float(angle)); // 0x5AF1A0
 	Vector3D<float> const origin(0.0f, 0.0f, 0.0f);
 	Vector3D<float> turret;

@@ -1,3 +1,4 @@
+#include "library/delta2.h"
 #include "library/gamma11.h"
 #include "types/technotypeclass.h"
 #include "saveload/classids.h"
@@ -1165,7 +1166,9 @@ long OPENYR_SYSTEM_CALL TechnoTypeClass::Load(IStream * stream)
 	Cameo = nullptr; // +0x6F0
 	Cameo = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, false));
 	if (Cameo == nullptr) {
-		Cameo = static_cast<SHPStruct *>(MixFileClass::Retrieve("XXICON.SHP", false)); // 0x8204FC
+		// LIBRARY Delta2 [AudioVisual] MissingCameo= (Phobos 0.2).
+		Cameo = static_cast<SHPStruct *>(MixFileClass::Retrieve(
+			Library::Points ? Library::Delta2::Missing_Cameo("XXICON.SHP") : "XXICON.SHP", false)); // 0x8204FC
 	}
 	art.ReadString(ImageFile, "AltCameo", "", value, sizeof value); // the empty string at 0x889F64
 	ShapeFileName(name, value);

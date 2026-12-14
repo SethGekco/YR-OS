@@ -6,6 +6,7 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/delta2.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -200,7 +201,8 @@ int AircraftClass::Mission_Attack()
 			}
 			ScatterAtTarget(this);
 			if (Is_Strafe() != 0) {
-				MissionStatus = 6;
+				// LIBRARY Delta2 Strafing.Shots= (Phobos 0.2).
+				MissionStatus = Library::Points ? Library::Delta2::Strafe_Next_Step(this, 6) : 6;
 				IsLocked = true;
 				return FirstWeaponRof(this);
 			}
@@ -252,6 +254,10 @@ int AircraftClass::Mission_Attack()
 		switch (error) { // the byte map at 0x418DB8
 		case FireOk:
 			Fire(Target, SelectWeapon(Target));
+			if constexpr (Library::Points) {
+				// LIBRARY Delta2 (Phobos 0.2): Burst= for this shot too.
+				Library::Delta2::Extra_Burst(this);
+			}
 			ScatterAtTarget(this);
 			if (Ammo == 0) {
 				MissionStatus = 10;
@@ -314,7 +320,15 @@ int AircraftClass::Mission_Attack()
 		if (step != 9 && error == FireRange) {
 			SetDestination(Target, true);
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta2 Strafing.SimulateBurst= (Phobos 0.2).
+			Library::Delta2::Strafe_Burst(this, step);
+		}
 		Fire(Target, SelectWeapon(Target));
+		if constexpr (Library::Points) {
+			// LIBRARY Delta2 (Phobos 0.2): Burst= for each pass.
+			Library::Delta2::Extra_Burst(this);
+		}
 		ScatterAtTarget(this);
 		if (step != 9) {
 			SetDestination(Target, true);

@@ -8,6 +8,7 @@
 #include "game/initialvalues.h"
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma2.h"
@@ -404,6 +405,27 @@ void PlayChronoSound(int typeSound, int rulesSound, CoordStruct const & where)
 	}
 }
 
+// Not a game function (Library Delta 2): the rules' chrono values with
+// the foot's type's own (Phobos 0.2).
+ChronoRules ChronoRulesFor(FootClass const * foot)
+{
+	ChronoRules rules = ChronoRulesOf(RulesClass::Instance);
+	Library::Delta2::Chrono_Keys(foot->GetTechnoType(), rules.Delay, rules.DistanceFactor, rules.Trigger,
+		rules.MinimumDelay, rules.RangeMinimum);
+	return rules;
+}
+
+// Not a game function (Library Delta 2): the warp's animation at the
+// foot, the type's WarpOut= at the start and WarpIn= at the end (Phobos
+// 0.2; gamemd: the rules' WarpOut= for both).
+void WarpAnimOf(FootClass const * foot, bool arriving)
+{
+	AnimTypeClass * const rules = RulesClass::Instance->WarpOut; // +0x33C
+	AnimTypeClass * const type = arriving ? Library::Delta2::Warp_In(foot->GetTechnoType(), rules)
+		: Library::Delta2::Warp_Out(foot->GetTechnoType(), rules);
+	GameNew<AnimClass>(type, foot->Location, 0, 1, 0x600u, 0, false);
+}
+
 // The rules' WarpOut animation (+0x33C) at `where`: one loop, flags 0x600.
 void WarpOutAnim(CoordStruct const & where)
 {
@@ -608,7 +630,8 @@ void TeleportLocomotionClass::Settle_At(CoordStruct coords)
 bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Process()
 {
 	FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
-	ChronoRules const chrono = ChronoRulesOf(RulesClass::Instance); // 0x8871E0
+	// LIBRARY Delta2 the per-type chrono keys (Phobos 0.2).
+	ChronoRules const chrono = Library::Points ? ChronoRulesFor(foot) : ChronoRulesOf(RulesClass::Instance); // 0x8871E0
 	if (foot->WarpingOut && State == 0 && foot->unknown_280 == 0) { // +0x271; +0x38; +0x280
 		Warp_Timer_AI(); // slot 10
 		return false;
@@ -637,7 +660,12 @@ bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Process()
 		}
 		TechnoClass::BecomeUntargetable(foot); // 0x70D4A0
 		BulletsLoseTarget(foot);
-		WarpOutAnim(foot->Location);
+		if constexpr (Library::Points) {
+			// LIBRARY Delta2 WarpOut=, WarpIn= per type (Phobos 0.2).
+			WarpAnimOf(foot, false);
+		} else {
+			WarpOutAnim(foot->Location);
+		}
 		// The distance (the squares summed X, Z, Y, the table root,
 		// truncated).
 		CoordStruct here;
@@ -690,7 +718,12 @@ bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Process()
 		Stop_Moving();
 		cell->CollectCrate(foot); // 0x481A00
 		foot->SetDestination(nullptr, true);
-		WarpOutAnim(foot->Location);
+		if constexpr (Library::Points) {
+			// LIBRARY Delta2 WarpOut=, WarpIn= per type (Phobos 0.2).
+			WarpAnimOf(foot, true);
+		} else {
+			WarpOutAnim(foot->Location);
+		}
 		foot->unknown_280 = 0;
 		return false;
 	}
@@ -702,7 +735,12 @@ bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Process()
 		Warp_Timer_AI();
 		return false;
 	case 2: {
-		WarpOutAnim(foot->Location);
+		if constexpr (Library::Points) {
+			// LIBRARY Delta2 WarpOut=, WarpIn= per type (Phobos 0.2).
+			WarpAnimOf(foot, false);
+		} else {
+			WarpOutAnim(foot->Location);
+		}
 		foot->Mark(MarkType::Up);
 		PlayChronoSound(foot->GetTechnoType()->ChronoOutSound, chrono.OutSound, foot->Location);
 		foot->WarpingOut = true;
@@ -751,7 +789,12 @@ bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Process()
 		foot->SetArchiveTarget(nullptr);     // 0x70C610
 		foot->SetDestination(nullptr, true);
 		Timer.Start(foot->ChronoLockRemaining);
-		WarpOutAnim(foot->Location);
+		if constexpr (Library::Points) {
+			// LIBRARY Delta2 WarpOut=, WarpIn= per type (Phobos 0.2).
+			WarpAnimOf(foot, true);
+		} else {
+			WarpOutAnim(foot->Location);
+		}
 		++State;
 		return false;
 	}

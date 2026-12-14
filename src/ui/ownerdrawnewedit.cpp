@@ -9,6 +9,7 @@
 // The ledger's 0x615390 is the last byte of its `add esp, 0xB0` before
 // that `ret`: a part of it, marked with it.
 
+#include "library/delta2.h"
 #include "library/gamma2uicolors.h"
 #include "library/library.h"
 #include "ui/ownerdraw.h"
@@ -252,7 +253,8 @@ std::intptr_t OwnerDraw::NewEditHandlerProc(void * window, unsigned message, std
 		if (key <= 0x1F) {
 			return own();
 		}
-		code = key;
+		// LIBRARY Delta2 (Phobos 0.2): the keyboard layout's character.
+		code = Library::Points ? Library::Delta2::Typed_Char(key) : key;
 	} else if (message == 0x100) { // WM_KEYDOWN: the jump table at 0x615394
 		WideWstring * const text = element->NewEditText;
 		switch (key) {

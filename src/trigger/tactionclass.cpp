@@ -1,5 +1,7 @@
 #include "trigger/tactionclass.h"
 
+#include "library/delta2.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
 #include "types/technotypeclass.h"
@@ -794,6 +796,10 @@ bool TActionClass::SpawnBuilding(HouseClass * house, ObjectClass *, TriggerClass
 		return false;
 	}
 	building->Place(false);
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 (Phobos 0.2): the buildup when the action asks.
+		Library::Delta2::Build_At_Placed(this, building);
+	}
 	return true;
 }
 

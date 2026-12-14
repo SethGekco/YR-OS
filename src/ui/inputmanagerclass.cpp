@@ -1,6 +1,8 @@
 #include "ui/inputmanagerclass.h"
 
 #include "audio/audiobuffer.h"
+#include "library/delta2.h"
+#include "library/library.h"
 
 #include "copyprotection/copyprotection.h"
 #include "game/globals.h"
@@ -438,7 +440,8 @@ bool InputManagerClass::Message_Handler(void * window, unsigned message, unsigne
 	case 0x102: // WM_CHAR
 		if (MessageListClass::Instance.IsEdit && !Unsorted::UserInputLocked && Room(*this) >= 2) { // 0xA8BC79
 			Put_Key_Message(10, false);
-			Put_Element(static_cast<unsigned short>(wParam & 0xFF));
+			// LIBRARY Delta2 (Phobos 0.2): the keyboard layout's character.
+			Put_Element(Library::Points ? Library::Delta2::Typed_Char(wParam & 0xFF) : static_cast<unsigned short>(wParam & 0xFF));
 		}
 		break;
 	case 0x201: // WM_LBUTTONDOWN
