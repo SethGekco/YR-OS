@@ -9,6 +9,7 @@
 #include "library/alpha8.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
@@ -32,6 +33,12 @@ void BuildingClass::Infiltrate(HouseClass * spyHouse)
 	bool evented = false;
 	if (Owner == spyHouse) { // +0x21C
 		return;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma4 spying on allied buildings (Ares 0.4): no effect.
+		if (Library::Gamma4::Infiltration_Refused(this, spyHouse)) {
+			return;
+		}
 	}
 	if (Owner->IsControlledByCurrentPlayer() || spyHouse->IsControlledByCurrentPlayer()) { // 0x50B6F0
 		CellStruct cell;

@@ -208,13 +208,13 @@ Greek letter per family in that order, and the series number.
 |---|---|---|
 | RockPatch (2005) | Alpha | Alpha 1 = RP-1, RockPatch 1.00 to 1.04c |
 | NPatch (2007) | Beta | Beta 1 = NP-1, Beta 2 = NP-2, Beta 3 = NP-3 |
-| Ares and Antares (2010) | Gamma | Gamma 1 = A1, Gamma 2 = A2, Gamma 3 = A3 |
+| Ares and Antares (2010) | Gamma | Gamma 1 = A1, Gamma 2 = A2, Gamma 3 = A3, Gamma 4 = A4 |
 | Phobos (2021) | Delta | Delta 1 = 0.1.x |
 | Kratos (2022) | Epsilon | Epsilon 1 |
 
 In code: `Library::Id::Alpha1` (and on: Alpha2 to Alpha8, then Beta1 to
-Beta3, then Gamma1 to Gamma3), sources `src/library/alpha1*.cpp`
-(alpha2* to alpha8*, beta1* to beta3*, gamma1* to gamma3*). The
+Beta3, then Gamma1 to Gamma4), sources `src/library/alpha1*.cpp`
+(alpha2* to alpha8*, beta1* to beta3*, gamma1* to gamma4*). The
 extensions' names stay in this document and the selection table only.
 
 ### The engine side as built
@@ -770,6 +770,43 @@ what 0.3 changed asks for the series there (`Library::Gamma_Series() >=
 | FPS counter (keyboard command): the current and average frame rate, lower left | UI | built 12-13 (gamma3fps.cpp; Gamma 1's command table, GScreenClass::Render): in series 3 the AresFPSCounter command (FPS Counter) shows or hides, at the battlefield view's lower left in white, "FPS: " with gamemd's own count of the last second (FPSCounter::CurrentFrameRate) and "Average: " its frames over its seconds. Modelled: the words, the command's name and labels, the place 2 pixels in |
 | INI value reader rewritten: a triple given one or two numbers is an error (logged, not taken) | rename | built 12-13 (gamma3.cpp Note_Bad_Triple; Gamma 1's weapon colours, Gamma 2's UI and drop-down colours): Gamma 1 and 2 already take no R,G,B value without three numbers (0.1 and 0.2's partial value is not reproduced); series 3 adds the debug-log line. Modelled: the line's words; which other notations 0.3 newly took or refused is not documented |
 | Documentation only: JumpJet parasites still fall; `Paradrop.*` respelled `ParaDrop.*`; the map snapshot's internal error is its missing preview (`[Preview] Size=0,0,1,1`); ZoneAlarm | notes | settled 12-13: nothing to build (JumpJet parasites fall as in Gamma 2; ParaDrop.* is Paradrop.*, INI keys being read in any letter case; 0.3 still saves the snapshot without a preview, as Gamma 1's command does; the ZoneAlarm note is launcher advice) |
+
+### Gamma 4 (Ares 0.4)
+Gamma 4 is Ares 0.4 (2013-09-14), from the release's documentation
+(re/survey/downloads/ares-docs/0.4) diffed against 0.3's. The survey,
+with the keys' defaults and the ambiguities, is
+re/survey/ares-0.4-changes.md (local, as re/ is). 0.4 removes nothing;
+six keys now default to their global's last read value (after the game
+mode and the map), which starts the series. Gamma 4 carries Gamma 3, 2
+and 1: `Library::Id::Gamma4` keeps every reader and switch of them
+(`Gamma3::In_Series()` holds), and what 0.4 changed asks for the series
+there (`Library::Gamma_Series() >= 4`). Sources `src/library/gamma4*.cpp`.
+Rows not built yet say "planned".
+
+| Change | Kind | State |
+|---|---|---|
+| Chaos gas (`Psychedelic=yes`): a berserk unit no longer takes the stop command | fix | built 12-13 (gamma4.cpp Stop_Refused; EventClass::Execute's Idle): in series 4 the stop event of a berserk techno is ignored on every machine (the events run in step) |
+| Aborting a Chronosphere target selection no longer announces it ready | fix | built 12-13 (gamma4.cpp Note_Chrono_Aimed, Chrono_Ready_Quiet; SuperClass::Launch's first click, HasChargeProgressed): gamemd's first click leaves the weapon not ready with its timer run out, so it is ready again the next frame and queues its ready line, which only the warp's launch silences; in series 4 that return to ready says nothing (no line, no Gamma 2 Message.Ready=) |
+| Pip distortion bug: `Pip` and `OccupyPip` keep their defaults in a section without them | fix | built 12-13 (gamma4.cpp Read_Pip; CCINIClass::ReadPip): gamemd reads a missing key's default through the name table indexed by the default value (OccupyPip 7 became personwhite, 9; a default past the 11 names reads past the table); in series 4 a missing key keeps the default |
+| Robot tank deactivation sound no longer plays on the next match's load screen | fix | built 12-13 (gamma4.cpp Deactivate_Quiet; TechnoClass::Deactivate): in series 4 a techno switched off while a scenario is cleared or read (ScenarioInit raised: the last game's robot control centres going) is switched off without its DeactivateSound |
+| Spies cannot enter own or allied buildings, and get no effect there | fix | built 12-13 (gamma4.cpp Spy_Refused, Infiltration_Refused; InfantryClass::MouseOverObject, the soldier's entry, BuildingClass::Infiltrate): gamemd lets a forced attack send a spy into an allied building and applies the effects; in series 4 that order gives no action, a spy reaching one comes out, and Infiltrate does nothing for an ally |
+| `[Weapon] IvanBomb.AttachSound`, `IvanBomb.TickingSound`; `[SuperWeapon] Lightning.Sounds`, `Lightning.Clouds`, `Lightning.Bolts`, `Lightning.Debris`: default to the global's last read value | rename | planned |
+| Animations with an owner respect `AffectsAllies` (was `AffectsEnemies` only) | vanilla change | planned |
+| `[AircraftType] Crashable` (default yes): no = explodes in mid-air and disappears | vanilla change | planned |
+| `Pip`, `OccupyPip` take integers (a frame of pips.shp / pips2.shp; neither a name nor a number is logged) | vanilla change | built 12-13 (gamma4.cpp Read_Pip; CCINIClass::ReadPip): in series 4 a known name gives its value, else an integer is the frame (out of range not checked, as Ares); neither is logged to debug.log. Modelled: the default kept then (gamemd gives 1) |
+| AttachEffect: `[TechnoType]`/`[Warhead] AttachEffect.Animation`, `.Duration`, `.TemporalHidesAnim`, `.SpeedMultiplier`, `.ArmorMultiplier`, `.FirepowerMultiplier`, `.Cloakable`; `[TechnoType] AttachEffect.Delay`; `[Warhead] AttachEffect.Cumulative`, `AttachEffect.AnimResetOnReapply` | tags | planned |
+| EVA types: `[EVATypes]` in evamd.ini (Allied, Russian, Yuri always), a key per type in the EVA sections; `[Side] EVA.Tag` (none disables) | tags | planned |
+| `[Side] ToolTipColor` (R,G,B), `MessageTextColor` (colour scheme) | tags | planned |
+| `[Country] VeteranBuildings` (list of BuildingTypes) | tags | planned |
+| `[BuildingType] GateDownSound`, `GateUpSound` | tags | planned |
+| `[BuildingType] SpyEffect.KeepRadar` (boolean) | tags | planned |
+| `[Weapon] IvanBomb.CanDetonateTimeBomb` (default `[CombatDamage] CanDetonateTimeBomb`) | tags | planned |
+| `[SuperWeapon] EVA.SelectTarget` (EVA event) | tags | planned |
+| `Type=UnitDelivery`: `SW.ActivationSound` (default none) | tags | planned |
+| A super weapon cameo is greyed while the player cannot pay its `Money.Amount` | UI | planned |
+| Release note: CSF label `TXT_RELEASE_NOTE` printed lower left, red on black | UI | planned |
+| `-LOG-CSF` command line: each missing CSF label once in debug.log | UI | planned |
+| Documentation only: map actions 135 and 140 named for the AI targeting kinds; list lengths 512 characters including the key (0.3 said 2048); "Chrono Prisons / Abductors" | notes | planned |
 
 ## Open decisions (the owner's)
 

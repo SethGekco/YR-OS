@@ -21,6 +21,7 @@
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "library/gamma1.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -298,6 +299,13 @@ void EventClass::Execute()
 		if (techno == nullptr || !techno->IsAlive || techno->InLimbo || techno->IsTether
 			|| techno->CurrentMission == Mission::Construction || techno->CurrentMission == Mission::Selling) {
 			return;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma4 chaos gas and the stop command (Ares 0.4): a
+			// berserk techno takes no stop.
+			if (Library::Gamma4::Stop_Refused(techno)) {
+				return;
+			}
 		}
 		if (Is_Held_On_Flat_Cell(techno)) {
 			return;

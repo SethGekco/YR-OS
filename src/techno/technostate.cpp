@@ -6,6 +6,7 @@
 #include "anim/animclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -33,6 +34,14 @@ void TechnoClass::Deactivate()
 		FootClass * const foot = static_cast<FootClass *>(this);
 		if (foot->Locomotor != nullptr) { // +0x674
 			foot->Locomotor->Power_Off(); // ILocomotion slot 23
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma4 robot tank sounds on the loading screen (Ares
+		// 0.4): no sound while a scenario is cleared or read.
+		if (Library::Gamma4::Deactivate_Quiet()) {
+			Deactivated = true;
+			return;
 		}
 	}
 	if (!Deactivated && GetTechnoType()->DeactivateSound != -1) { // +0x1C8; slot 33; type +0x5AC

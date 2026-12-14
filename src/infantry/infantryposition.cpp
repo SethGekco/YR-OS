@@ -15,6 +15,7 @@
 #include "library/alpha2.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -298,6 +299,14 @@ void InfantryClass::UpdatePosition(int how)
 					building->OnFinishRepair(); // slot 259
 				}
 			} else if (Type->Agent) { // +0xEC4
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma4 spying on allied buildings (Ares 0.4):
+					// the spy comes out.
+					if (Library::Gamma4::Infiltration_Refused(building, Owner)) {
+						leave(building);
+						return;
+					}
+				}
 				building->Infiltrate(Owner); // 0x4571E0
 			} else {
 				leave(building);

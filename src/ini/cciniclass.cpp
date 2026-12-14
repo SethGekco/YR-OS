@@ -1,6 +1,7 @@
 #include "ini/cciniclass.h"
 
 #include "library/alpha2.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/fixes.h"
@@ -172,6 +173,13 @@ int CCINIClass::ReadTheater(char const * section, char const * key, int defaultV
 // gamemd 0x4748A0 CCINIClass::ReadPip(const char*, const char*, int)
 int CCINIClass::ReadPip(char const * section, char const * key, int defaultIndex)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma4 pip distortion bug and pips (Ares 0.4).
+		int pip = 0;
+		if (Library::Gamma4::Read_Pip(this, section, key, defaultIndex, pip)) {
+			return pip;
+		}
+	}
 	// The default indexes the name table unchecked.
 	char value[0x20];
 	ReadString(section, key, PipNames[defaultIndex].Name, value, sizeof(value));

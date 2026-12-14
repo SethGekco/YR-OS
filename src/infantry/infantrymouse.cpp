@@ -12,6 +12,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -349,6 +350,13 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 
 	// An infiltrator's Attack: an engineer captures, a spy walks in.
 	if (Owner->IsControlledByCurrentPlayer() && Type->Infiltrate) { // +0xEBE
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma4 spying on allied buildings (Ares 0.4): no
+			// order into one.
+			if (action == 5 && Library::Gamma4::Spy_Refused(this, object)) {
+				action = 0;
+			}
+		}
 		if (action == 5) {
 			bool const enemyBuilding = !Owner->IsAlliedWith(object) && object->WhatAmI() == AbstractType::Building;
 			bool const engineerTarget = !Type->Agent && enemyBuilding && building->Type->Capturable; // +0xEC4

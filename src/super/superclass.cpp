@@ -9,6 +9,7 @@
 #include "library/beta1.h"
 #include "library/beta3.h"
 #include "library/gamma2.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -888,8 +889,14 @@ bool SuperClass::HasChargeProgressed(bool isPlayer)
 				line = "EVA_LightningStormReady";
 			}
 			line = Library::Alpha2::Eva_Ready(Type, line);
-			// LIBRARY Gamma2 Message.Ready= (Ares 0.2).
-			Library::Gamma2::Ready_Message(this);
+			// LIBRARY Gamma4 aborting the chronoshift (Ares 0.4): ready
+			// again after its first click, nothing said.
+			if (Library::Gamma4::Chrono_Ready_Quiet(this)) {
+				line = nullptr;
+			} else {
+				// LIBRARY Gamma2 Message.Ready= (Ares 0.2).
+				Library::Gamma2::Ready_Message(this);
+			}
 		}
 		if (line != nullptr) {
 			VoxClass::Play(line, -1, -1); // 0x752700
@@ -1922,6 +1929,11 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 			warp = Library::Gamma2::Post_Dependent(this, warp);
 		}
 		if (isPlayer) {
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma4 aborting the chronoshift (Ares 0.4): not
+				// announced when it is ready again.
+				Library::Gamma4::Note_Chrono_Aimed(this);
+			}
 			// The player aims the warp next: the constant 4 (no ready line
 			// is silenced).
 			Unsorted::CurrentSWType = warp;
