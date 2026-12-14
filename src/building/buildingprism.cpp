@@ -12,6 +12,8 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/math.h"
@@ -84,6 +86,13 @@ void BuildingClass::StartDelayedFire(int stage, CoordStruct const & coords)
 // gamemd 0x4503F0 BuildingClass::UpdateDelayedFire() (?)
 void BuildingClass::UpdateDelayedFire()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Prism forwarding (Ares 0.2): a network's tower
+		// starts its charge when its turn comes.
+		if (Library::Gamma2::Prism_Update(this)) {
+			return;
+		}
+	}
 	if (PrismStage == 0) { // +0x704
 		return;
 	}
@@ -106,7 +115,16 @@ void BuildingClass::UpdateDelayedFire()
 				bullet->DamageMultiplier = static_cast<int>(scaled / 100); // +0x150
 				SupportingPrisms = 0;
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 Prism forwarding (Ares 0.2): the network's
+				// support.
+				Library::Gamma2::Prism_Fired(this, bullet);
+			}
 		}
+	}
+	if constexpr (Library::Points) {
+		// No shot: the network is gone.
+		Library::Gamma2::Prism_Fired(this, nullptr);
 	}
 	PrismStage = 0;
 }

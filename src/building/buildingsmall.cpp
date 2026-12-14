@@ -2,6 +2,8 @@
 
 #include "anim/animclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 
@@ -299,6 +301,13 @@ WeaponStruct * BuildingClass::GetWeapon(int index)
 // gamemd 0x44ABD0 BuildingClass::FireLaser(CoordStruct)
 void BuildingClass::FireLaser(CoordStruct coords)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Prism forwarding (Ares 0.2): the support beam and
+		// the power it carries.
+		if (Library::Gamma2::Prism_Support_Beam(this, coords)) {
+			return;
+		}
+	}
 	CoordStruct muzzle;
 	GetFLH(&muzzle, 0, CoordStruct{0, 0, 0}); // slot 44
 	// operator new(0x5C); the beam lists itself.

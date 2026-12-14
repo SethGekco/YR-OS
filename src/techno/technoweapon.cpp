@@ -642,6 +642,8 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 					Library::Alpha8::Laser_Size(laser, GetTurretWeapon()->WeaponType);
 					// LIBRARY Gamma2 LaserThickness= (Ares 0.2).
 					Library::Gamma2::Laser_Thickness(laser, GetTurretWeapon()->WeaponType);
+					// LIBRARY Gamma2 PrismForwarding.Intensity= (Ares 0.2).
+					Library::Gamma2::Prism_Laser(building, laser, GetTurretWeapon()->WeaponType);
 				}
 			} else {
 				LaserDrawClass * const laser = CreateLaser(target, weaponIndex, weapon, CoordStruct{0, 0, 0});

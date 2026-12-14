@@ -6,6 +6,7 @@
 // asks for the series there (Library::Gamma_Series() >= 2).
 
 #include "core/basicstructures.h"
+#include "runtime/structures.h"
 
 class AircraftClass;
 class AnimTypeClass;
@@ -301,6 +302,63 @@ bool Neutralised(TechnoClass const * vehicle);
 bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhead, ObjectClass * attacker,
 	bool selected);
 bool Reclaim(InfantryClass * driver, TechnoClass * vehicle);
+
+// Prism forwarding (gamma2prism.cpp; Read_Prism_Keys, from
+// Read_Techno_Type; a later read without a key keeps it). [BuildingType]
+// PrismForwarding= (yes, no, forward: supports only, attack: fires only;
+// yes for the rules' PrismType, else no) with .Targets= (the types it
+// supports; the type itself), .MaxFeeds= (direct feeders of this tower;
+// PrismSupportMax, -1 none), .MaxChainLength= (the firing tower's depth;
+// 1, -1 none), .MaxNetworkSize= (the firing tower's supporters;
+// PrismSupportMax, -1 none), .SupportModifier= (PrismSupportModifier),
+// .DamageAdd= (0), .MyHeight= (where beams aim, above the centre;
+// PrismSupportHeight), .ToAllies= (no; allied with the tower fed and the
+// firing tower), .BreakSupport= (no), .ChargeDelay= (1, at least 1),
+// .Intensity= (-2), .SupportWeapon= and .EliteSupportWeapon= (the
+// support one).
+// - Prism_Attack (BuildingClass::Mission_Attack ready to fire, in place
+//   of gamemd's PrismType branch; not with an upgrade's double shot): a
+//   tower that may fire enlists its network at once, level by level to
+//   the chain length, each tower fed by its nearest free supporters (they
+//   may feed it: mode, Targets=, owner or ToAllies=; free: working,
+//   IsPowerOnline (so not being built or sold, not under EMP) and not
+//   switched off, not charging or rearming, not drained, not attacking,
+//   in no network; within the support weapon's Range= (-2 any) and not
+//   under its MinimumRange=, else the primary's range and a cell) up to
+//   MaxFeeds= and the network size. The farthest start charging at once,
+//   each tower its ChargeDelay= after the last of its feeders
+//   (Prism_Update, at the top of UpdateDelayedFire); alone it charges at
+//   once (gamemd's). Overpowerable=: an overpowered firing tower fires
+//   weapon 1 (gamemd: always 0). The PrismType with PrismForwarding=no or
+//   forward fires as any building. A tower in a network is busy, unless
+//   a charging supporter with BreakSupport= that may fire is given a
+//   target (Breaks_Support, in GetFireError): it fires instead, its
+//   charge kept.
+// - Prism_Support_Beam (BuildingClass::FireLaser, the supporter's charge
+//   done): the support beam from AlternateFLH0 (AlternateFLH1 when
+//   elite; the weapon's FLH when 0,0,0): without a support weapon the
+//   traditional laser; with one its Report= (the first), IsLaser= (its
+//   colours, duration and LaserThickness=), IsElectricBolt= (Bolt.Color*)
+//   and IsRadBeam= (Beam.*); rearmed for its ROF= (PrismSupportDelay).
+//   A supporter no longer working adds nothing. The power goes to the
+//   tower fed when it still charges in the same network: its
+//   SupportModifier= and DamageAdd= with all that reached it.
+// - Prism_Fired (UpdateDelayedFire's shot; null when none was made): the
+//   bullet's damage plus the DamageAdd= sum, times 100% plus the
+//   modifiers. Prism_Laser (TechnoClass::Fire's building laser): a prism
+//   tower's beam 3 thick (LaserThickness=), supported: + the negated
+//   Intensity= when that is negative, else Intensity= times the links
+//   behind it (support beams grow so too).
+// Modelled: the networks are not saved; distances between centres; the
+// first Report= sound.
+void Read_Prism_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Prism_Attack(BuildingClass * tower, int weaponIndex);
+bool Breaks_Support(BuildingClass const * tower);
+bool Prism_Update(BuildingClass * tower);
+bool Prism_Support_Beam(BuildingClass * tower, CoordStruct const & coords);
+void Prism_Fired(BuildingClass * tower, BulletClass * bullet);
+void Prism_Laser(BuildingClass const * tower, LaserDrawClass * laser, WeaponTypeClass const * weapon);
+void Reset_Prisms();
 
 // "Remappable Walls" (Type 2): the colour scheme a Wall=yes overlay is
 // drawn in (CellClass::DrawOverlay): the scheme of the house the cell's

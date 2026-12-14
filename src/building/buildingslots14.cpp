@@ -10,6 +10,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/time.h"
@@ -109,7 +110,12 @@ int BuildingClass::GetFireError(AbstractClass * target, int weaponIndex, bool ch
 			return 6;
 		}
 	}
-	if (DelayBeforeFiring != 0) { // +0x714
+	bool breaks = false; // Gamma 2: a supporter that fires instead
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 PrismForwarding.BreakSupport= (Ares 0.2).
+		breaks = Library::Gamma2::Breaks_Support(this);
+	}
+	if (DelayBeforeFiring != 0 && !breaks) { // +0x714
 		return 3;
 	}
 	int const error = TechnoClass::GetFireError(target, weaponIndex, checkRange); // 0x6FC0B0

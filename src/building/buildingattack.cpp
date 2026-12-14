@@ -8,6 +8,8 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -231,7 +233,14 @@ int BuildingClass::Mission_Attack()
 	}
 
 	// FireOK.
-	if (UpgradeLevel != 0 && Upgrades[0] != nullptr) { // +0x702, +0x5EC
+	bool prism = false; // Gamma 2's prism towers
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Prism forwarding (Ares 0.2): the networks;
+		// Overpowerable=.
+		prism = !(UpgradeLevel != 0 && Upgrades[0] != nullptr) && Library::Gamma2::Prism_Attack(this, weaponIndex);
+	}
+	if (prism) {
+	} else if (UpgradeLevel != 0 && Upgrades[0] != nullptr) { // +0x702, +0x5EC
 		if (Upgrades[0]->FiresRepeatedly()) { // 0x712130
 			Fire(Target, 0);
 			Fire(Target, 1);

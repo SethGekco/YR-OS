@@ -178,6 +178,7 @@ void Reset()
 	Reset_Buildings();
 	Reset_Engineer();
 	Reset_Thieves();
+	Reset_Prisms();
 }
 
 } // namespace Gamma2
