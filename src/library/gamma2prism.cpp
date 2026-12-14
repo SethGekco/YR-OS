@@ -16,6 +16,7 @@
 #include "library/alpha5.h"
 #include "library/gamma1.h"
 #include "library/gamma11.h"
+#include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "radbeam/radbeam.h"
 #include "rules/rulesclass.h"
@@ -260,13 +261,14 @@ BuildingClass * Live(BuildingClass * tower, int id)
 }
 
 // Where a support beam aims: the tower's centre raised by its
-// PrismForwarding.MyHeight=.
+// PrismForwarding.MyHeight= (Gamma 12, Ares 3.0: removed, the rule's).
 CoordStruct Receiver(BuildingClass const * tower)
 {
 	PrismKeys const * const keys = Keys_Of(tower->Type);
 	CoordStruct at;
 	tower->GetCoords(&at);
-	at.Z += Or_Rule(keys != nullptr ? keys->MyHeight : INT_MIN, RulesClass::Instance->PrismSupportHeight);
+	at.Z += Or_Rule(keys != nullptr && !Gamma12::In_Series() ? keys->MyHeight : INT_MIN,
+		RulesClass::Instance->PrismSupportHeight);
 	return at;
 }
 

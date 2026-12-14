@@ -15,6 +15,7 @@
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
 #include "library/gamma4.h"
@@ -63,6 +64,7 @@ char const * const Names[] = {
 	"Gamma9",
 	"Gamma10",
 	"Gamma11",
+	"Gamma12",
 };
 
 // The family of a library (its Greek letter): one series each at a time.
@@ -93,6 +95,7 @@ int Family(Id id)
 	case Id::Gamma9:
 	case Id::Gamma10:
 	case Id::Gamma11:
+	case Id::Gamma12:
 		return 2;
 	case Id::Count:
 		break;
@@ -199,6 +202,9 @@ int Beta_Series()
 
 int Gamma_Series()
 {
+	if (Active(Id::Gamma12)) {
+		return 12;
+	}
 	if (Active(Id::Gamma11)) {
 		return 11;
 	}
@@ -257,6 +263,7 @@ void Clear()
 	Gamma9::Reset();
 	Gamma10::Reset();
 	Gamma11::Reset();
+	Gamma12::Reset();
 }
 
 Id Find(char const * name)
@@ -402,6 +409,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		case Id::Gamma9:
 		case Id::Gamma10:
 		case Id::Gamma11:
+		case Id::Gamma12:
 		case Id::Count:
 			break;
 		}
@@ -431,12 +439,12 @@ void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini)
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Bullet_Type(type, ini);
 		}
-		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma6::Read_Bullet_Keys(type, ini);
 			Gamma7::Read_Projectile_Keys(type, ini);
 			Gamma7::Read_Solid_Projectile(type, ini);
 		}
-		if (Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma8::Read_Projectile_System(type, ini);
 		}
 	}
@@ -445,7 +453,7 @@ void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini)
 void Read_Particle_Type(ParticleTypeClass * type, INIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
-		if (Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma8::Read_Particle_Type(type, ini);
 		}
 	}
@@ -492,6 +500,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		case Id::Gamma9:
 		case Id::Gamma10:
 		case Id::Gamma11:
+		case Id::Gamma12:
 		case Id::Count:
 			break;
 		}
@@ -506,14 +515,14 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		if (Chosen[index] == Id::Gamma2 || Chosen[index] == Id::Gamma3
 			|| Chosen[index] == Id::Gamma4
 			|| Chosen[index] == Id::Gamma5
-			|| Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+			|| Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma2::Read_Weapon_Type(weapon, ini);
 		}
-		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma6::Read_Weapon_Keys(weapon, ini);
 			Gamma6::Read_Damage_Keys(weapon, ini);
 		}
-		if (Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma7::Read_Weapon_Type(weapon, ini);
 		}
 	}
@@ -548,6 +557,7 @@ void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini)
 		case Id::Gamma9:
 		case Id::Gamma10:
 		case Id::Gamma11:
+		case Id::Gamma12:
 		case Id::Count:
 			break;
 		}
@@ -583,6 +593,7 @@ void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
 		case Id::Gamma9:
 		case Id::Gamma10:
 		case Id::Gamma11:
+		case Id::Gamma12:
 		case Id::Count:
 			break;
 		}
@@ -618,6 +629,7 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		case Id::Gamma9:
 		case Id::Gamma10:
 		case Id::Gamma11:
+		case Id::Gamma12:
 		case Id::Count:
 			break;
 		}
@@ -627,13 +639,13 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		if (Chosen[index] == Id::Gamma2 || Chosen[index] == Id::Gamma3
 			|| Chosen[index] == Id::Gamma4
 			|| Chosen[index] == Id::Gamma5
-			|| Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+			|| Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma2::Read_Anim_Type(type, ini);
 		}
-		if (Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma8::Read_Spawn_Range(type, ini);
 		}
-		if (Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma11::Read_Anim_Type(type, ini);
 		}
 	}
@@ -674,6 +686,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		case Id::Gamma9:
 		case Id::Gamma10:
 		case Id::Gamma11:
+		case Id::Gamma12:
 		case Id::Count:
 			break;
 		}
@@ -683,27 +696,30 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		if (Chosen[index] == Id::Gamma2 || Chosen[index] == Id::Gamma3
 			|| Chosen[index] == Id::Gamma4
 			|| Chosen[index] == Id::Gamma5
-			|| Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+			|| Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma2::Read_Warhead_Type(warhead, ini);
 			Gamma4::Read_Warhead_Type(warhead, ini);
 		}
-		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma6::Read_Warhead_Type(warhead, ini);
 		}
-		if (Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma7::Read_Warhead_Type(warhead, ini);
 		}
-		if (Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma8::Read_Warhead_Type(warhead, ini);
 		}
-		if (Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma9::Read_Warhead_Type(warhead, ini);
 		}
-		if (Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma10::Read_Warhead_Type(warhead, ini);
 		}
-		if (Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma11::Read_Warhead_Type(warhead, ini);
+		}
+		if (Chosen[index] == Id::Gamma12) {
+			Gamma12::Read_Warhead_Type(warhead, ini);
 		}
 	}
 }
@@ -743,6 +759,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		case Id::Gamma9:
 		case Id::Gamma10:
 		case Id::Gamma11:
+		case Id::Gamma12:
 		case Id::Count:
 			break;
 		}
@@ -756,31 +773,34 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		if (Chosen[index] == Id::Gamma2 || Chosen[index] == Id::Gamma3
 			|| Chosen[index] == Id::Gamma4
 			|| Chosen[index] == Id::Gamma5
-			|| Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+			|| Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma2::Read_Techno_Type(type, ini);
 			Gamma3::Read_Techno_Type(type, ini);
 			Gamma4::Read_Techno_Type(type, ini);
 		}
-		if (Chosen[index] == Id::Gamma5 || Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma5 || Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma5::Read_Techno_Type(type, ini);
 		}
-		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma6::Read_Techno_Type(type, ini);
 		}
-		if (Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma7::Read_Techno_Type(type, ini);
 		}
-		if (Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma8::Read_Techno_Type(type, ini);
 		}
-		if (Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma9::Read_Techno_Type(type, ini);
 		}
-		if (Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma10::Read_Techno_Type(type, ini);
 		}
-		if (Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma11::Read_Techno_Type(type, ini);
+		}
+		if (Chosen[index] == Id::Gamma12) {
+			Gamma12::Read_Techno_Type(type, ini);
 		}
 	}
 }
@@ -817,6 +837,7 @@ void Start_Up(int argc, char const * const * argv)
 		case Id::Gamma9:
 		case Id::Gamma10:
 		case Id::Gamma11:
+		case Id::Gamma12:
 		case Id::Count:
 			break;
 		}
@@ -888,6 +909,7 @@ void Read_General(CCINIClass * ini)
 		case Id::Gamma9:
 		case Id::Gamma10:
 		case Id::Gamma11:
+		case Id::Gamma12:
 		case Id::Count:
 			break;
 		}
@@ -903,25 +925,25 @@ void Read_General(CCINIClass * ini)
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_General(ini);
 		}
-		if (Chosen[index] == Id::Gamma5 || Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma5 || Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma5::Read_General(ini);
 		}
-		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma6::Read_General(ini);
 		}
-		if (Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma7::Read_General(ini);
 		}
-		if (Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma8::Read_General(ini);
 		}
-		if (Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma9::Read_General(ini);
 		}
-		if (Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma10::Read_General(ini);
 		}
-		if (Chosen[index] == Id::Gamma11) {
+		if (Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12) {
 			Gamma11::Read_General(ini);
 		}
 	}

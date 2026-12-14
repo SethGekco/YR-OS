@@ -321,7 +321,7 @@ bool Reclaim(InfantryClass * driver, TechnoClass * vehicle);
 // 1, -1 none), .MaxNetworkSize= (the firing tower's supporters;
 // PrismSupportMax, -1 none), .SupportModifier= (PrismSupportModifier),
 // .DamageAdd= (0), .MyHeight= (where beams aim, above the centre;
-// PrismSupportHeight), .ToAllies= (no; allied with the tower fed and the
+// PrismSupportHeight; Gamma 12: removed, the rule's height), .ToAllies= (no; allied with the tower fed and the
 // firing tower), .BreakSupport= (no), .ChargeDelay= (1, at least 1),
 // .Intensity= (-2), .SupportWeapon= and .EliteSupportWeapon= (the
 // support one).
@@ -418,7 +418,8 @@ void Reset_List_Index();
 // into the owner's cloning vats (gamemd's), a vehicle into each
 // CloningFacility=yes building of the owner (without Factory=) with the
 // vehicle's Naval=; none with Cloneable=no. A clone the vat cannot let out
-// is lost (UnInit).
+// is lost (UnInit). Gamma 12 (Ares 3.0): made as its ClonedAs= type
+// (Gamma12::Clone_Type).
 void Read_Factory_Keys(TechnoTypeClass const * type, INIClass * ini);
 bool Built_At(ObjectTypeClass const * type, BuildingClass const * building);
 bool Clones();

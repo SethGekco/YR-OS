@@ -4,6 +4,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "library/gamma12.h"
 #include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -44,6 +45,13 @@ void TechnoClass::UpdateCloak(bool force)
 {
 	(void)force; // not read
 	if (CloakState == 0) { // +0x220
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma12 Operator= (Ares 3.0): no cloaking of its own
+			// without its operator (a cloak generator still cloaks it).
+			if (Library::Gamma12::Unoperated(this)) {
+				return;
+			}
+		}
 		if (!IsCloakable() || IsUnderEMP() || IsParalyzed() // slots 162, 223, 224
 			|| IsBeingWarpedOut() || IsWarpingIn()) { // slots 117, 118
 			// The veteran/elite CLOAK ability, inlined (0x70D0D0).

@@ -122,6 +122,10 @@ void Reset_Warheads();
 // ProneDamage=/DeployedDamage= are overwritten (the docs: not supported).
 void Read_Relative_Damage(WarheadTypeClass const * warhead, INIClass * ini);
 bool Relative_Damage(TechnoClass const * techno, WarheadTypeClass const * warhead, int * damage);
+// Gamma 12 (Ares 3.0) reads RelativeDamage.Terrain= (0) as well;
+// Relative_Terrain_Share answers whether the warhead deals relative damage
+// and gives its share for terrain (Gamma12::Relative_Terrain).
+bool Relative_Terrain_Share(WarheadTypeClass const * warhead, int * share);
 void Reset_Damage();
 
 // Technos (gamma10techno.cpp; Read_Techno_Keys from Read_Techno_Type,

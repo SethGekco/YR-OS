@@ -187,6 +187,15 @@ char const * Unit_Lost_Eva(TechnoTypeClass const * type)
 	return "EVA_UnitLost";
 }
 
+char const * Given_Lost_Eva(TechnoTypeClass const * type)
+{
+	if (!In_Series()) {
+		return nullptr;
+	}
+	TagKeys const * const keys = Tags_Of(type);
+	return keys != nullptr && keys->EvaGiven && !keys->Eva.empty() ? keys->Eva.c_str() : nullptr;
+}
+
 bool Insignia_Hidden(TechnoClass const * techno)
 {
 	if (!In_Series() || techno == nullptr || techno->Owner == nullptr) {

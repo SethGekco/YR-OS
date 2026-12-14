@@ -17,6 +17,7 @@
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
+#include "library/gamma12.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
@@ -289,6 +290,9 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 	DamageState result = ObjectClass::ReceiveDamage(damage, distance, warhead, attacker, ignoreDefenses,
 		preventPassengerEscape, attackingHouse); // 0x5F5390
 	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 Culling.* (Ares 3.0): the deadly blow to a
+		// victim the hit left below the line.
+		result = Library::Gamma12::Cull(this, damage, warhead, attacker, preventPassengerEscape, attackingHouse, result);
 		// LIBRARY Gamma11 SelfHealing.CombatDelay= (Ares 2.0).
 		Library::Gamma11::Damaged(this, *damage, result != DamageState::Unaffected);
 	}
@@ -379,10 +383,31 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			CaptureManager->FreeAll(); // 0x472140
 		}
 		if (GetTechnoType()->VoiceDie.Count > 0 && Owner->IsControlledByCurrentPlayer()) { // +0x4BC
-			PlayOneOf(GetTechnoType()->VoiceDie, Location);
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma12 VoiceDie.Override= (Ares 3.0): the
+				// warhead's voice in place of the type's, or none.
+				int const voice = Library::Gamma12::Die_Override(warhead, true);
+				if (voice == Library::Gamma12::NoOverride) {
+					PlayOneOf(GetTechnoType()->VoiceDie, Location);
+				} else if (voice >= 0) {
+					VocClass::PlayAt(voice, Location, nullptr);
+				}
+			} else {
+				PlayOneOf(GetTechnoType()->VoiceDie, Location);
+			}
 		}
 		if (GetTechnoType()->DieSound.Count > 0) { // +0x510
-			PlayOneOf(GetTechnoType()->DieSound, Location);
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma12 DieSound.Override= (Ares 3.0).
+				int const sound = Library::Gamma12::Die_Override(warhead, false);
+				if (sound == Library::Gamma12::NoOverride) {
+					PlayOneOf(GetTechnoType()->DieSound, Location);
+				} else if (sound >= 0) {
+					VocClass::PlayAt(sound, Location, nullptr);
+				}
+			} else {
+				PlayOneOf(GetTechnoType()->DieSound, Location);
+			}
 		}
 		SendToEachLink(RadioCommand::NotifyUnlink); // slot 160
 		Stun();                                     // slot 232

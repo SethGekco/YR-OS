@@ -147,5 +147,8 @@ number of mouse cursors (`[MouseCursors]`, past gamemd's 86 in
 `DisplayClass::Cursors`). Ares 0.E took more than 18 weapons, turret
 voxels and IFV modes per type (`TurretCount=` up to 127). Ares 2.0 and
 2.0p1 raised none (their `-AFFINITY:N` takes a 32-bit processor mask and
-pins the game to the first processor when not given). Add the other
+pins the game to the first processor when not given). Ares 3.0 freed
+culling from the parasites' red-or-yellow lines (`Culling.*`: any share
+of Strength, by the firer's rank, with chances) and let `Operator=` name
+a list of InfantryTypes and VehicleTypes (one name before). Add the other
 families' raised limits here as their libraries are built.

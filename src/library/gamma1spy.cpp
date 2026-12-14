@@ -11,6 +11,7 @@
 #include "ini/iniclass.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
+#include "library/gamma12.h"
 #include "library/gamma4.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -336,6 +337,13 @@ bool Spy_Effects(BuildingClass * building, HouseClass * spyHouse, bool evented)
 		long amount = keys.MoneyAmount > 0
 			? keys.MoneyAmount
 			: static_cast<long>(static_cast<double>(available) * keys.MoneyPercentage);
+		// Gamma 12 (Ares 3.0): the percentage first, the amount its cap.
+		if (Gamma12::In_Series() && keys.MoneyPercentage > 0.0) {
+			amount = static_cast<long>(static_cast<double>(available) * keys.MoneyPercentage);
+			if (keys.MoneyAmount > 0 && amount > keys.MoneyAmount) {
+				amount = keys.MoneyAmount;
+			}
+		}
 		if (amount > available) {
 			amount = available;
 		}

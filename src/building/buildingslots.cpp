@@ -7,6 +7,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -379,6 +380,10 @@ void BuildingClass::Destroyed(ObjectClass * killer)
 	}
 	if (!Owner->IsControlledByCurrentPlayer()) { // +0x21C; 0x50B6F0
 		return;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 EVA.Lost= on structures (Ares 3.0).
+		Library::Gamma12::Structure_Lost(this);
 	}
 	CoordStruct buffer;
 	CoordStruct const * const coords = GetDestination(&buffer, nullptr); // slot 19

@@ -269,7 +269,8 @@ void Reset_Chain();
 // - The unit lost report (new/unitlost; FootClass::Destroyed): EVA.Lost=
 //   (EVA_UnitLost) is the line (Unit_Lost_Eva); none, DontScore=yes and
 //   Insignificant=yes report nothing (Unit_Lost_Silent; gamemd: Spawned=
-//   only).
+//   only). Given_Lost_Eva: the line given (not none), else null (Gamma 12's
+//   structures).
 // - Enemy insignia (new/customizableinsignia; TechnoClass::
 //   DrawVeterancyPips): [General] EnemyInsignia= (yes) and the type's
 //   Insignia.ShowEnemy= hide the rank of a house the player is not allied
@@ -292,6 +293,7 @@ bool Group_Named(ObjectClass const * object, char const * name);
 bool Type_Select_Use_Deploy();
 bool Unit_Lost_Silent(TechnoTypeClass const * type);
 char const * Unit_Lost_Eva(TechnoTypeClass const * type);
+char const * Given_Lost_Eva(TechnoTypeClass const * type);
 bool Insignia_Hidden(TechnoClass const * techno);
 int Technician_Chance(TechnoClass const * techno);
 int Engineer_Chance(BuildingClass const * building);

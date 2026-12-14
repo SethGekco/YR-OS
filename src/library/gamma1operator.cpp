@@ -5,6 +5,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "text/stricmp.h"
 #include "techno/technoclass.h"
@@ -14,6 +15,7 @@
 
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 // Not game functions: library Gamma 1's Operator= (an InfantryType or
 // _ANY_ among the passengers before the techno works); gamma1.h.
@@ -27,6 +29,8 @@ struct OperatorKeys
 {
 	bool Any = false;                     // _ANY_
 	InfantryTypeClass * Type = nullptr;   // the InfantryType
+	bool List = false;                    // Gamma 12: Types (and _ANY_ any passenger)
+	std::vector<ObjectTypeClass const *> Types; // Gamma 12: InfantryTypes and VehicleTypes
 };
 std::unordered_map<std::string, OperatorKeys> Operators; // by the type's ID, upper case; only types with one
 
@@ -54,6 +58,52 @@ OperatorKeys const * Keys_Of(TechnoClass const * techno)
 	return found != Operators.end() ? &found->second : nullptr;
 }
 
+// Whether `passenger` is one of the operators `keys` ask for: a soldier of
+// the type (any soldier for _ANY_); Gamma 12's list: a passenger of a
+// type listed (any passenger for _ANY_).
+bool Matches(OperatorKeys const & keys, ObjectClass const * passenger)
+{
+	if (keys.List) {
+		if (keys.Any) {
+			return true;
+		}
+		ObjectTypeClass const * const type = passenger->GetType();
+		for (ObjectTypeClass const * const wanted : keys.Types) {
+			if (wanted == type) {
+				return true;
+			}
+		}
+		return false;
+	}
+	if (passenger->WhatAmI() != AbstractType::Infantry) {
+		return false;
+	}
+	return keys.Any || static_cast<InfantryClass const *>(passenger)->Type == keys.Type;
+}
+
+// The comma-separated names of a list, trimmed, empty ones left out.
+std::vector<std::string> Split(char const * list)
+{
+	std::vector<std::string> names;
+	std::string name;
+	for (char const * c = list;; ++c) {
+		if (*c == ',' || *c == '\0') {
+			std::size_t const start = name.find_first_not_of(" \t");
+			if (start != std::string::npos) {
+				std::size_t const end = name.find_last_not_of(" \t");
+				names.push_back(name.substr(start, end - start + 1));
+			}
+			name.clear();
+			if (*c == '\0') {
+				break;
+			}
+		} else {
+			name += *c;
+		}
+	}
+	return names;
+}
+
 } // namespace
 
 void Read_Operator(TechnoTypeClass const * type, INIClass * ini)
@@ -66,8 +116,38 @@ void Read_Operator(TechnoTypeClass const * type, INIClass * ini)
 		return;
 	}
 	std::string const id = Upper(type->ID);
+	if (Gamma12::In_Series()) {
+		// Gamma 12 (Ares 3.0): a list of InfantryTypes and VehicleTypes (an
+		// unknown name left out), _ANY_ any passenger; none, or no name
+		// known: no operator.
+		char list[0x200];
+		ini->ReadString(type->ID, "Operator", "", list, sizeof list);
+		OperatorKeys keys;
+		keys.List = true;
+		for (std::string const & name : Split(list)) {
+			if (Game_stricmp(name.c_str(), "_ANY_") == 0) {
+				keys.Any = true;
+				continue;
+			}
+			int const infantry = InfantryTypeClass::FindIndex(name.c_str());
+			if (infantry != -1) {
+				keys.Types.push_back(InfantryTypeClass::Array.Items[infantry]);
+				continue;
+			}
+			int const unit = UnitTypeClass::FindIndex(name.c_str());
+			if (unit != -1) {
+				keys.Types.push_back(UnitTypeClass::Array.Items[unit]);
+			}
+		}
+		if (!keys.Any && keys.Types.empty()) {
+			Operators.erase(id);
+		} else {
+			Operators[id] = keys;
+		}
+		return;
+	}
 	if (Game_stricmp(value, "_ANY_") == 0) {
-		Operators[id] = OperatorKeys{true, nullptr};
+		Operators[id] = OperatorKeys{true, nullptr, false, {}};
 		return;
 	}
 	int const index = InfantryTypeClass::FindIndex(value);
@@ -75,7 +155,7 @@ void Read_Operator(TechnoTypeClass const * type, INIClass * ini)
 		Operators.erase(id); // none, or a name that makes no infantry type
 		return;
 	}
-	Operators[id] = OperatorKeys{false, InfantryTypeClass::Array.Items[index]};
+	Operators[id] = OperatorKeys{false, InfantryTypeClass::Array.Items[index], false, {}};
 }
 
 bool Operated(TechnoClass const * techno)
@@ -86,10 +166,7 @@ bool Operated(TechnoClass const * techno)
 	}
 	for (ObjectClass const * passenger = techno->Passengers.FirstPassenger; passenger != nullptr;
 		 passenger = passenger->NextObject) {
-		if (passenger->WhatAmI() != AbstractType::Infantry) {
-			continue;
-		}
-		if (keys->Any || static_cast<InfantryClass const *>(passenger)->Type == keys->Type) {
+		if (Matches(*keys, passenger)) {
 			return true;
 		}
 	}
@@ -123,8 +200,7 @@ bool Needs_Operator(TechnoClass const * techno)
 bool Is_Operator(TechnoClass const * techno, ObjectClass const * passenger)
 {
 	OperatorKeys const * const keys = Keys_Of(techno);
-	return keys != nullptr && passenger != nullptr && passenger->WhatAmI() == AbstractType::Infantry
-		&& (keys->Any || static_cast<InfantryClass const *>(passenger)->Type == keys->Type);
+	return keys != nullptr && passenger != nullptr && Matches(*keys, passenger);
 }
 
 void Reset_Operators()

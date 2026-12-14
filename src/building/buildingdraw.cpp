@@ -14,6 +14,7 @@
 #include "graphics/voxlib.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -505,8 +506,12 @@ void BuildingClass::DrawInfoTipAndSpiedSelection(Point2D const * location, Recta
 		if (Owner->IsAlliedWith(player)
 			|| ((Library::Points ? Library::Gamma7::Spied_Mask(this, player) : DisplayProductionTo)
 				& (1u << (player->Type->ArrayIndex & 0x1F))) != 0) { // +0x210; +0x34, +0xB8
-			Point2D const corner{location->X - 10, location->Y + 10};
-			DrawExtraInfo(&corner, location, bounds); // slot 278
+			// LIBRARY Gamma12 SpyEffect.RevealProduction= (Ares 3.0p1): no
+			// power or money while the production is shown.
+			if (Library::Points ? !Library::Gamma12::Production_Shown(this, player) : true) {
+				Point2D const corner{location->X - 10, location->Y + 10};
+				DrawExtraInfo(&corner, location, bounds); // slot 278
+			}
 		}
 	}
 	if (((Library::Points ? Library::Gamma7::Spied_Mask(this, player) : DisplayProductionTo)

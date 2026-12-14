@@ -1,6 +1,7 @@
 #include "parasite/parasiteclass.h"
 
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma5.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
@@ -580,9 +581,13 @@ void ParasiteClass::UpdateSquid()
 		// A Culling warhead finishes a victim in the red, or in the yellow
 		// for an elite owner: the owner gains the kill (a Trainable type),
 		// lets go, and the victim sinks.
+		// LIBRARY Gamma12 Culling.* (Ares 3.0): the warhead's lines and
+		// chances by the owner's rank.
 		if (warhead->Culling // +0x174
-			&& (Victim->GetHealthStatus() == HealthState::Red // 0x5F5DD0, asked again for the second test
-				|| (Victim->GetHealthStatus() == HealthState::Yellow && Owner->Veterancy.IsElite()))) { // +0x150; 0x750010
+			&& (Library::Points && Library::Gamma12::In_Series()
+					? Library::Gamma12::Culls(Victim, warhead, Owner)
+					: (Victim->GetHealthStatus() == HealthState::Red // 0x5F5DD0, asked again for the second test
+						|| (Victim->GetHealthStatus() == HealthState::Yellow && Owner->Veterancy.IsElite())))) { // +0x150; 0x750010
 			if (Owner->GetTechnoType()->Trainable) { // slot 33; +0xC8E
 				TechnoTypeClass const * const victimType = Victim->GetTechnoType();
 				TechnoTypeClass const * const ownerType = Owner->GetTechnoType();

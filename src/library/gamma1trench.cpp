@@ -466,11 +466,14 @@ void Leave_Rubble(BuildingClass * building)
 		return;
 	}
 	Need_Same_Foundation(building->Type, type, "Rubble.Destroyed");
-	// Forced on what rubble becomes (Gamma 2: ClickRepairable kept).
+	// Forced on what rubble becomes (Gamma 2: ClickRepairable kept;
+	// Gamma 12, Ares 3.0: TogglePower= and Unsellable= the type's own).
 	bool const series2 = Gamma_Series() >= 2;
 	type->Capturable = false;
-	type->TogglePower = false;
-	type->Unsellable = true;
+	if (Gamma_Series() < 12) {
+		type->TogglePower = false;
+		type->Unsellable = true;
+	}
 	if (!series2) {
 		type->ClickRepairable = false;
 	}

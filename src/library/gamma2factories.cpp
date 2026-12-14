@@ -9,6 +9,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma12.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
@@ -213,7 +214,8 @@ void Cloned(BuildingClass * factory, TechnoClass * techno, int result)
 		if (vat == nullptr) {
 			continue;
 		}
-		TechnoClass * const copy = static_cast<TechnoClass *>(type->CreateObject(vat->Owner));
+		// Gamma 12 (Ares 3.0): ClonedAs=.
+		TechnoClass * const copy = static_cast<TechnoClass *>(Gamma12::Clone_Type(type)->CreateObject(vat->Owner));
 		if (copy == nullptr) {
 			continue;
 		}

@@ -545,6 +545,10 @@ InfantryTypeClass * Survivor_Side(TechnoClass const * techno);
 // robot tank without its control centre) and on again when one is in
 // (unless a robot tank's centre is down too). BuildingClass::GetFireError
 // gives a building without one "cannot fire" (6, as without power).
+// Gamma 12 (Ares 3.0): a list of InfantryTypes and VehicleTypes (unknown
+// names left out; none known: no operator), any one of them inside will
+// do, and _ANY_ takes any passenger (Gamma12::Unoperated: no cloaking of
+// its own without one).
 void Read_Operator(TechnoTypeClass const * type, INIClass * ini);
 // Needs_Operator: the techno has the key; Is_Operator: `passenger` is
 // one it asks for (Gamma 2's KillDriver=). Gamma 2: a neutralised vehicle
@@ -639,6 +643,10 @@ bool Raided(BuildingClass const * building);
 // 1%), .Anim= (the rebuilt building's centre, or the rubble's as it
 // goes). Rubble_Owner_Kind: the .Owner= kind (destroyed or intact).
 // Modelled: where the animations play.
+// Gamma 12 (3.0): the rubble keeps its type's TogglePower= and
+// Unsellable=; Capturable=no and CanBeOccupied=no are still forced (no
+// occupants, no capture); an engineer that rebuilds rubble gets the
+// RepairTrench cursor (Gamma 9's Action_Cursor).
 void Read_Rubble(TechnoTypeClass const * type, INIClass * ini);
 int Rubble_Health(int key, int strength);
 int Rubble_Owner_Kind(BuildingTypeClass const * type, bool destroyed);
@@ -717,7 +725,8 @@ void Forget_House_Techs(HouseClass const * house);
 // building: what the owner's objects see now is revealed to the spy, and
 // the engine's spied mask passes the owner's reveals on while it stands),
 // .PowerOutageDuration= (frames), .StolenMoneyAmount= or else
-// .StolenMoneyPercentage= (never more than the owner has),
+// .StolenMoneyPercentage= (never more than the owner has; Gamma 12: the
+// percentage first, the amount its cap),
 // .ResetSuperweapons (SuperWeapon, SuperWeapon2 and its upgrades'),
 // .StolenTechIndex= (-1 none), .UnitVeterancy (a vehicle or infantry
 // factory: the spy's new ones of that kind start veteran) and

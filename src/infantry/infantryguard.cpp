@@ -7,6 +7,9 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma1.h"
+#include "library/gamma12.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -55,7 +58,10 @@ int InfantryClass::Guard_Deployer()
 		if (!Type->DeployFire) { // +0x6AC
 			return -1;
 		}
-		if (!Type->ImmuneToRadiation) { // +0xD37
+		// LIBRARY Gamma12 IsDesolator= (Ares 3.0): the ground fire by the
+		// key (else the [DESO] name), not ImmuneToRadiation=.
+		if (!(Library::Points && Library::Gamma12::In_Series() ? Library::Gamma1::Is_Desolator(Type, IsTypeNamed("DESO"))
+																: Type->ImmuneToRadiation)) { // +0xD37
 			vt_entry_428(); // slot 266
 			return Delay(this, 0, 2);
 		}

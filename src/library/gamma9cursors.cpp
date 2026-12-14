@@ -4,6 +4,7 @@
 // weapons' Cursor.Attack= and Cursor.AttackOutOfRange=, and the super
 // weapons' Cursor= and NoCursor= names; gamma9.h, gamma9cursor.h.
 
+#include "library/gamma12.h"
 #include "library/gamma9.h"
 #include "library/gamma9cursor.h"
 
@@ -124,6 +125,11 @@ void Build()
 	for (Own const & own : Owns) {
 		Ids[Upper(own.Name)] = FirstNamedCursor + static_cast<int>(Extra.size());
 		Extra.push_back(own.Data);
+	}
+	// Gamma 12 (Ares 3.0): RepairTrench, Repair's frames.
+	if (Gamma12::In_Series()) {
+		Ids[Upper("RepairTrench")] = FirstNamedCursor + static_cast<int>(Extra.size());
+		Extra.push_back(DisplayClass::MouseCursor{150, 20, 4, -1, -1, Hot, Hot});
 	}
 }
 
@@ -315,6 +321,12 @@ int Action_Cursor(int action, ObjectClass * object, AbstractClass * under, bool 
 	case 0x1D:
 		if (target != nullptr && (target->WhatAmI() == AbstractType::Unit || target->WhatAmI() == AbstractType::Aircraft)) {
 			return Cursor_Of("UnitRepair");
+		}
+		// Gamma 12 (Ares 3.0): a soldier rebuilding rubble.
+		if (Gamma12::In_Series() && target != nullptr && target->WhatAmI() == AbstractType::Building
+			&& selected != nullptr && selected->WhatAmI() == AbstractType::Infantry
+			&& Gamma1::Rubble_Repairable(static_cast<BuildingClass const *>(target))) {
+			return Cursor_Of("RepairTrench");
 		}
 		return -1;
 	case 0x11:

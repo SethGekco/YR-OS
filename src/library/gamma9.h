@@ -140,7 +140,8 @@ void Reset_Countries();
 //   (Ares' MouseCursors.txt names; Disallowed, 60) redefined (not
 //   Default), or Ares' own: Tote, EngineerDamage, NoTogglePower,
 //   InfantryHeal, UnitRepair, TakeVehicle, Sabotage (TogglePower is
-//   gamemd's). Cursor_Of: a name's cursor, -1 for none.
+//   gamemd's), and in Gamma 12 RepairTrench (Repair's frames). Cursor_Of:
+//   a name's cursor, -1 for none.
 // - [TechnoType] Cursor.Move=, Cursor.NoMove=, Cursor.Deploy=,
 //   Cursor.NoDeploy= (the first selected techno's type), Cursor.Enter=,
 //   Cursor.NoEnter= (the type of the one the mouse is over),
@@ -153,7 +154,8 @@ void Reset_Countries();
 //   Ares' own for a heal of infantry (27, InfantryHeal), a repair of a
 //   vehicle or aircraft (0x1D, UnitRepair), the tote (0x11, Tote), a
 //   saboteur's (Gamma 7) and a thief's or driver's (Gamma 2) capture
-//   action (Sabotage, TakeVehicle).
+//   action (Sabotage, TakeVehicle); Gamma 12: a soldier's repair of rubble
+//   it rebuilds (0x1D, Gamma 1's Rubble_Repairable; RepairTrench).
 // - [SuperWeapon] Cursor=, NoCursor= (Read_Super_Cursors): names (the
 //   split .Frame ... .HotSpot keys no longer count); NoCursor= not given:
 //   Disallowed (gamma9cursor.h's Cursor_Data); Super_Mini_Off (Gamma 1's

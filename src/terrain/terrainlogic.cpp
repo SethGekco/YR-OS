@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "ini/cciniclass.h"
+#include "library/gamma12.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -59,6 +60,13 @@ DamageState TerrainClass::ReceiveDamage(int * damage, int distance, WarheadTypeC
 	// Only a warhead that hurts wood, and only a type that is not Immune.
 	if (!warhead->Wood || Type->Immune) { // +0x147; +0xC8, +0x233
 		return DamageState::Unaffected;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 RelativeDamage.Terrain= (Ares 3.0): a share of
+		// the tree's strength or health; a share of 0 leaves it alone.
+		if (Library::Gamma12::Relative_Terrain(this, warhead, damage)) {
+			return DamageState::Unaffected;
+		}
 	}
 	DamageState const result = ObjectClass::ReceiveDamage(damage, distance, warhead, attacker, ignoreDefenses, // 0x5F5390
 		preventPassengerEscape, attackingHouse);

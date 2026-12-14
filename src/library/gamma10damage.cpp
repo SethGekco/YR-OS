@@ -4,6 +4,7 @@
 #include "library/gamma10.h"
 
 #include "ini/iniclass.h"
+#include "library/gamma12.h"
 #include "library/library.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -23,6 +24,7 @@ struct RelativeKeys
 	int Aircraft = 0;
 	int Infantry = 0;
 	int Vehicles = 0;
+	int Terrain = 0; // RelativeDamage.Terrain= (Gamma 12, Ares 3.0)
 };
 std::unordered_map<WarheadTypeClass const *, RelativeKeys> Relatives;
 
@@ -64,7 +66,7 @@ void Read_Relative_Damage(WarheadTypeClass const * warhead, INIClass * ini)
 	char const * const section = warhead->ID;
 	if (!ini->Exists(section, "RelativeDamage") && !ini->Exists(section, "RelativeDamage.Buildings")
 		&& !ini->Exists(section, "RelativeDamage.Aircraft") && !ini->Exists(section, "RelativeDamage.Infantry")
-		&& !ini->Exists(section, "RelativeDamage.Vehicles")) {
+		&& !ini->Exists(section, "RelativeDamage.Vehicles") && !ini->Exists(section, "RelativeDamage.Terrain")) {
 		return;
 	}
 	RelativeKeys & keys = Relatives[warhead];
@@ -73,6 +75,9 @@ void Read_Relative_Damage(WarheadTypeClass const * warhead, INIClass * ini)
 	keys.Aircraft = Percent(ini, section, "RelativeDamage.Aircraft", keys.Aircraft);
 	keys.Infantry = Percent(ini, section, "RelativeDamage.Infantry", keys.Infantry);
 	keys.Vehicles = Percent(ini, section, "RelativeDamage.Vehicles", keys.Vehicles);
+	if (Gamma12::In_Series()) {
+		keys.Terrain = Percent(ini, section, "RelativeDamage.Terrain", keys.Terrain);
+	}
 }
 
 bool Relative_Damage(TechnoClass const * techno, WarheadTypeClass const * warhead, int * damage)
@@ -99,6 +104,19 @@ bool Relative_Damage(TechnoClass const * techno, WarheadTypeClass const * warhea
 	long long const amount = base * (share > 0 ? share : -share) / 100;
 	*damage = static_cast<int>(*damage < 0 ? -amount : amount);
 	return false;
+}
+
+bool Relative_Terrain_Share(WarheadTypeClass const * warhead, int * share)
+{
+	if (!In_Series() || warhead == nullptr || share == nullptr || Relatives.empty()) {
+		return false;
+	}
+	auto const found = Relatives.find(warhead);
+	if (found == Relatives.end() || !found->second.On) {
+		return false;
+	}
+	*share = found->second.Terrain;
+	return true;
 }
 
 void Reset_Damage()

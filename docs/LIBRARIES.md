@@ -1224,6 +1224,83 @@ series there (`Library::Gamma_Series() >= 11`). Sources
 | Notes from 2.0p1's text: voxel animations without a warhead, remappable walls, bolt colours, the Hunter Seeker voxel, `SW.ActivationSound`'s place, the `[Side] Engineer` quickstart, the Multi Engineer checkbox, version markers, editorial | notes | noted 12-14: nothing to build (restated texts of built rows: remappable walls, bolt colours, the Hunter Seeker, SW.ActivationSound's two pages, `[Side] Engineer`, the Multi Engineer caption; version markers and editorial) |
 | Launchpad's 2.0p1 fixes, `EMP.Threshold` read as given (ares-kratos.md only) | fix | settled 12-14: Gamma 2 reads EMP.Threshold= as given already, the state 2.0p1 restores; the other Launchpad fixes are an unverified community list the docs do not carry |
 
+### Gamma 12 (Ares 3.0 and 3.0p1)
+Gamma 12 is Ares 3.0 (2020-12-07) and 3.0p1 (2022-01-21), series A12,
+the last Ares release (Antares rebuilds 3.0p1). 3.0's deciding changes
+(migration "From Ares 2.0 and below") are `SpyEffect.StolenMoneyPercentage`
+taking precedence over `StolenMoneyAmount` (the amount becomes the
+cap), `PrismForwarding.MyHeight` removed, `Rubble.Destroyed` no longer
+forcing TogglePower=no and Unsellable=yes (and rubble holding no
+occupants or passengers), `IsDesolator` also governing deployed infantry's
+ground fire, Ivan Bomb overlays drawn as gamemd draws them, the DropPod's
+AI targeting default and the Soviet Repair Depot selling units; outside
+the migration guide `EVA.Lost` widens to every techno type, `Operator`
+takes a list and `IvanBomb.FlickerRate` accepts 0. 3.0 brings 42 new
+keys (super weapon availability, charging and AI-targeted firing,
+culling, harvester scans, the Battery super weapon, selling units, AI
+base building, refinery docking, die sounds), five AI targeting modes,
+six team script actions (65-70), four trigger actions (146-149), 27
+trigger events (62-88), single-team skirmish, Shift+click queuing and 16
+fix pages. 3.0p1 adds no key: three fix pages, `Malicious` covering EMP
+warheads and `SpyEffect.RevealProduction` hiding power and money. The
+pages of each release (re/survey/downloads/ares-docs/2.0p1, 3.0, 3.0p1)
+diffed against the one before; the survey, with the keys' defaults and
+the ambiguities (41 open questions), is re/survey/ares-3.0-3.0p1-changes.md
+(local, as re/ is). Gamma 12 carries Gamma 11 to 1: `Library::Id::Gamma12`
+keeps every reader and switch of them, and what 3.0 and 3.0p1 changed
+asks for the series there (`Library::Gamma_Series() >= 12`). Sources
+`src/library/gamma12*.cpp`. Rows not built yet say "planned".
+
+| Change | Kind | State |
+|---|---|---|
+| `[SuperWeapon] SW.AllowPlayer`, `SW.AllowAI`; restricted super weapon buildings play their Super animation (3.0) | tags | planned |
+| `[SuperWeapon] SW.Shots` (3.0) | tag, UI | planned |
+| `[SuperWeapon] SW.AlwaysGranted`, `SW.InitialReady`, `SW.VirtualCharge` (3.0) | tags | planned |
+| `[SuperWeapon] SW.UseAITargeting`, `Message.CannotFire` (3.0) | tags, UI | planned |
+| `[SuperWeapon] SW.AITargeting.Constraints`, `SW.AITargeting.Preference` and their defaults by type (3.0) | tags, default | planned |
+| `SW.AITargeting` modes DropPod, LightningRandom, Attack, LowPower, LowPowerAttack; Type=DropPod's default DropPod (3.0) | tag redefined, default | planned |
+| `Type=Battery` super weapon: `Battery.Power`, `Battery.Overpower`, `Battery.KeepOnline` (3.0) | tags | planned |
+| `[SuperWeapon] Chronosphere.KillCargo` (3.0) | tag | planned |
+| `[SuperWeapon] Deliver.BaseNormal` (3.0) | tag | planned |
+| Type=HunterSeeker launches harvesters into a harvest mission (3.0) | tag redefined | planned |
+| Trigger events 62-65 (EMP), 66 (enemy in spotlight), 67-68 (kill driver), 69-70 (vehicle taken), 71-74 (abduction) (3.0) | trigger events | planned |
+| Trigger events 75-77 (super weapon activation, near waypoint), 78-80 (reverse engineering) (3.0) | trigger events | planned |
+| Trigger events 81-86 (house owns type, attacked or destroyed by, destroyed by house, type no longer exists) (3.0) | trigger events | planned |
+| `[TechnoType] KeepAlive`; trigger events 87-88 (all KeepAlives destroyed); short games end by KeepAlive (3.0) | tag, trigger events | planned |
+| Trigger actions 146 (auxiliary power), 147 (kill drivers of), 148 (set EVA voice), 149 (set group) (3.0) | trigger actions | planned |
+| Team scripts 65 (auxiliary power), 66 (kill drivers), 67 (take vehicles), 69 (sonar reveal), 70 (disable weapons) (3.0) | team scripts | planned |
+| `[TechnoType] Convert.Script`; team script 68 (convert type); conversion rules restated (3.0) | tag, team script | planned |
+| `[TechnoType] Harvester.LongScan`, `Harvester.ShortScan`; `[VehicleType] Harvester.TooFarDistance`, `Harvester.KickDelay`; `[BuildingType] Harvester.ScanCorrection` (3.0) | tags | planned |
+| `[BuildingImage] DockUnloadCell`, `DockUnloadFacing` (3.0) | tags | planned |
+| `[BuildingType] AIBaseNormal`, `AIInnerBase` (3.0) | tags | planned |
+| `[BuildingType] UnitSell`; `[TechnoType] Unsellable`, `[General] UnitsUnsellable`; selling units on dock structures (3.0, Type 1) | tags, default, fix | planned |
+| `[Warhead] Culling.RookieBelowHealth`, `.VeteranBelowHealth`, `.EliteBelowHealth`, `Culling.Chance`, `.RookieChance`, `.VeteranChance`, `.EliteChance` (3.0) | tags | built 12-14 (src/library/gamma12warheads.cpp; TechnoClass::ReceiveDamage, ParasiteClass's bite): the lines by the firer's rank (1 to 100 a share of Strength, strictly below; 0 the red, -1 the yellow or red, -2 any health) and chances (`Culling.Chance=` all ranks, a rank's own key wins; 100 draws no number) decide the parasite's cull in place of gamemd's red, or yellow for an elite owner; a `Culling=yes` hit that hurt a vehicle, soldier or aircraft and left it below the line finishes it (the rest of its health without defences, on the attacker's account). Modelled: the line is read after the hit's damage; a firer that is no techno counts as a rookie; buildings are never culled; the parasite inside its victim decides alone (no second draw); Verses and immunities count (a hit that does nothing culls nothing) |
+| `[Warhead] DieSound.Override`, `VoiceDie.Override` (3.0) | tags | built 12-14 (gamma12warheads.cpp; TechnoClass::ReceiveDamage's death): the warhead's sound (voice) plays in place of the type's `DieSound=` (`VoiceDie=`, still for the player's own units only); `<none>`, none or an unknown name is silence; a type without its own plays none. Modelled: a building without `DieSound=` keeps gamemd's `BuildingDieSound=`; deaths without a warhead (grinders) are unchanged |
+| `[Warhead] RelativeDamage.Terrain` (3.0) | tag | built 12-14 (gamma12warheads.cpp, Gamma 10's reader; TerrainClass::ReceiveDamage): after the `Wood=` and `Immune=` tests a `RelativeDamage=yes` warhead deals a share of the tree's Strength (positive) or health (negative), the dummy `Damage=` giving the sign; 0 or no key deals terrain nothing. Modelled: terrain is TerrainClass (trees and the like); Verses apply after, as for technos |
+| `[Weapon] IsDetachedRailgun` (3.0) | tag, performance | planned |
+| Ivan Bomb overlays drawn as gamemd's; `IvanBomb.FlickerRate` accepts 0 (3.0) | tag redefined | planned |
+| `SpyEffect.StolenMoneyPercentage` before `StolenMoneyAmount` (the amount a cap) (3.0) | tag redefined | built 12-14 (Gamma 1's spy effects): with a percentage the theft is that share of the owner's money, capped by the amount when one is given; the amount alone as before; never more than the owner has. Modelled: the share is truncated |
+| `PrismForwarding.MyHeight` removed (3.0) | removal | built 12-14 (Gamma 2's prism towers): no longer read for aiming; support beams aim at the tower's centre raised by gamemd's `PrismSupportHeight=` |
+| `Rubble.Destroyed`'s forced properties removed; rubble holds no occupants or passengers (3.0) | tag redefined | built 12-14 (Gamma 1's rubble): the rubble keeps its type's `TogglePower=` and `Unsellable=`; `Capturable=no` and `CanBeOccupied=no` are still forced. Modelled: "not allowed to be occupied" as `CanBeOccupied=no`, passengers left to the type; "capturable rubble is not supported" as `Capturable=no` |
+| `[MouseCursors]` RepairTrench cursor (3.0) | tag, UI | built 12-14 (Gamma 9's cursors): a named cursor after Ares' own (Repair's frames: 150,20,4,-1,-1, centred; `[MouseCursors]` may redefine it), shown for a soldier's repair of rubble it rebuilds (`Rubble.Intact=`, Gamma 1's Rubble_Repairable). Modelled: any such rubble, not only `IsTrench=` buildings |
+| `[InfantryType] IsDesolator` governs deployed ground fire (3.0) | tag redefined | built 12-14 (InfantryClass::Guard_Deployer): a deployed `DeployFire=yes` soldier fires at its own cell by the cell's radiation and its secondary weapon's `RadLevel=` when it is a Desolator (`IsDesolator=`, else the [DESO] name) in place of `ImmuneToRadiation=yes`; others take gamemd's other path. Modelled: the AI's auto-deploy still passes over `ImmuneToRadiation=yes` soldiers (the docs name the firing only) |
+| `[TechnoType] Operator` a list, `_ANY_` (3.0) | tag redefined | built 12-14 (Gamma 1's reader, src/library/gamma12techno.cpp; TechnoClass::UpdateCloak): a list of InfantryTypes and VehicleTypes, any one of them inside will do (unknown names left out; none known: no operator); `_ANY_` takes any passenger, vehicles too; without its operator a techno does not cloak itself (a cloak generator's field still cloaks it). Modelled: a veteran's CLOAK ability does not cloak it either |
+| `EVA.Lost` on every techno type (none for structures) (3.0) | tag redefined, default | built 12-14 (src/library/gamma12buildings.cpp, Gamma 5's reader; BuildingClass::Destroyed): a structure's given line is said to its owner when a killer destroys it (none by default, nor for `DontScore=yes`, `Insignificant=yes` or `Spawned=yes` types); units as Gamma 5. Modelled: `UnitLost.Suppress=` (Gamma 8; the docs say units) leaves structures alone, and no radar event is added (gamemd notes the last event cell only) |
+| `[InfantryOrVehicle] ClonedAs` (3.0) | tag | built 12-14 (gamma12techno.cpp; Gamma 2's cloning): the clone is made as the named InfantryType (infantry) or VehicleType (a vehicle); a type of the other kind, none or an unknown name clones the same type. Modelled: the clone type's own prerequisites, `BuildLimit=` and `Cloneable=` are not asked (the original's are) |
+| `[TechnoType] RadialIndicatorRadius`; radial indicators on units (3.0) | tag, UI | planned |
+| Lone player and single-team skirmish (3.0) | UI | planned |
+| Shift+left click queues five units (3.0) | UI | planned |
+| Animated cursors; bouncing animation damage; burst abuse; guard missions chasing aircraft; infantry deploy glitch (3.0, Type 1) | fixes | planned |
+| MultiplayPassive houses angering players; NoSpawnAlt and temporal warheads; parasites' experience from allies (3.0, Type 1) | fixes | planned |
+| Free unit initial mission; gap generator radius above 127; NoSpawnAlt and turrets; paradrops from player-loaded aircraft; sonic waves and Wall=no; too-long IDs warned (3.0, Type 2) | fixes | planned |
+| Repeated function calls; map events counting (3.0, Type 3) | performance | planned |
+| Aircraft partitioner crash; hover locomotor cliff climbing (3.0p1, Type 1) | fixes | planned |
+| Player-controlled infantry as one owner in campaigns (3.0p1, Type 2) | fix | planned |
+| `[Warhead] Malicious` covers EMP warheads (3.0p1) | tag redefined | nothing to do: neither gamemd's EMP pulse nor Gamma 2's EMP warns of an attack of its own; the ore miner warning comes from the damage, which reads `Malicious=` already (Gamma 2) |
+| `SpyEffect.RevealProduction` hides power and money (3.0p1) | tag redefined | built 12-14 (gamma12buildings.cpp; BuildingClass::DrawInfoTipAndSpiedSelection): while the selected building shows the player its production (the spied mask and something in production), the power and money tip is not drawn. Modelled: an ally that has not spied it still sees the tip |
+| Notes from 3.0's text: super weapon wording and page layout, the trigger terms, actions 92-93 restated, map editor support and FADataCode.txt, missions after hijacking, trench notes, Ivan Bomb and spy page layout, ares.mix strings, buildable Construction Yards and random map wording, version markers, editorial; ModEnc's reports | notes | planned |
+| Notes from 3.0p1's text: the Charge/Drain list, custom foundations' target cell, the MouseCursors.txt sample, version markers, editorial; Launchpad's fixes (ares-kratos.md only) | notes | planned |
+
 ## Open decisions (the owner's)
 
 - Series granularity: Ares 11, 12 or 16; Kratos strict or the two
