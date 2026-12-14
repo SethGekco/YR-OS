@@ -1,5 +1,6 @@
 #include "terraintype/terraintypeclass.h"
 
+#include "library/delta3.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "game/initialvalues.h"
@@ -262,6 +263,10 @@ long OPENYR_SYSTEM_CALL TerrainTypeClass::Load(IStream * stream)
 		FoundationData = reinterpret_cast<CellStruct *>(reinterpret_cast<std::uintptr_t>(&Foundations[0][0])
 			+ 0x28 * static_cast<std::intptr_t>(Foundation)); // +0x2B8 = 0xB0EDC0 + 0x28 * +0x298
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 Foundation=0x0 (Phobos 0.3): no cells.
+		FoundationData = Library::Delta3::Terrain_Foundation(Foundation, FoundationData);
+	}
 	return 0;
 }
 
@@ -310,6 +315,10 @@ bool TerrainTypeClass::LoadFromINI(INIClass * ini)
 	IsFlammable = ini->ReadBool(section, "IsFlammable", IsFlammable);          // +0x2B2
 	Foundation = CCINIClass::INI_Art.ReadFoundation(ImageFile, "Foundation", Foundation); // 0x887180, 0x474DA0; +0x298, +0x1F8
 	FoundationData = Foundations[Foundation]; // +0x2B8; ReadFoundation answers 0..21
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 Foundation=0x0 (Phobos 0.3): no cells.
+		FoundationData = Library::Delta3::Terrain_Foundation(Foundation, FoundationData);
+	}
 	if (!Theater) { // +0x22C
 		// _makepath(name, null, null, ImageFile, ".SHP") (0x81834C).
 		char name[0x200];

@@ -177,8 +177,11 @@ bool TechnoClass::CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int
 		}
 		double const health = target->GetHealthPercentage();
 		double const full = RulesClass::Instance->unknown_double_16F8; // +0x16F8
-		// fcomp, C3: equal or unordered.
-		if (!(health < full) && !(health > full)) {
+		// fcomp, C3: equal or unordered. LIBRARY Delta3 shields (Phobos
+		// 0.3): a shield up and not full wants healing too, unless the
+		// warhead has Shield.Penetrate=.
+		if (!(health < full) && !(health > full)
+			&& !(Library::Points && Library::Delta2::Shield_Wants_Heal(target, weapon != nullptr ? weapon->Warhead : nullptr))) {
 			return false;
 		}
 		if (target->WhatAmI() == AbstractType::Aircraft && WhatAmI() == AbstractType::Unit) {

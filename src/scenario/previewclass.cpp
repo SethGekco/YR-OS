@@ -15,6 +15,7 @@
 #include "ini/iniclass.h"
 #include "library/delta1.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
@@ -650,7 +651,11 @@ bool PreviewClass::ReadPreview(char const * fileName)
 			CCINIClass head; // 0x535AA0
 			BufferStraw straw(text, length); // the Straw part, 0x43AD00, Index 0; the vtable 0x7E61E0
 			head.ReadCCData(straw, false, false); // 0x474320, its answer dropped
-			bool const result = ReadPreviewPack(head); // 0x641B00
+			// LIBRARY Delta3 (Phobos 0.3): [Preview] and [PreviewPack] after
+			// [Map], from the whole map.
+			bool const result = Library::Points && Library::Delta3::Preview_After_Map(head)
+				? ReadPreviewPack(whole)
+				: ReadPreviewPack(head); // 0x641B00
 			::operator delete(text);
 			return result;
 			// the straw (0x43AE50, 0x6C9850), both INIs (0x5256F0), the file

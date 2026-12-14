@@ -9,6 +9,7 @@
 #include "display/displayclass.h"
 #include "graphics/shpstruct.h"
 #include "layer/logicclass.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -1117,9 +1118,11 @@ bool ObjectClass::Unlimbo(CoordStruct const & coords, DirType facing)
 		// only when its type spawns ore (the kind is asked for twice), and
 		// in a multiplayer game (any mode but Campaign 0 and Skirmish 5)
 		// not an object whose Fetch_ID is -2.
+		// LIBRARY Delta3 (Phobos 0.3): an animated terrain object too.
 		if (type->IsLogic
 			&& (WhatAmI() != AbstractType::Terrain
-				|| (WhatAmI() == AbstractType::Terrain && static_cast<TerrainTypeClass *>(type)->SpawnsTiberium))) {
+				|| (WhatAmI() == AbstractType::Terrain && (static_cast<TerrainTypeClass *>(type)->SpawnsTiberium
+					|| (Library::Points && Library::Delta3::Animated_Terrain(static_cast<TerrainTypeClass *>(type))))))) {
 			int const mode = SessionClass::Instance.GameMode;
 			if (mode == 0 || mode == 5 || Fetch_ID() != -2) {
 				LogicClass::Instance.AddObject(this, false);

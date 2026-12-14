@@ -1477,7 +1477,7 @@ Sources `src/library/delta3*.cpp` and, where a Delta 2 feature changed,
 | Naval=yes buildings respecting WaterBound=no (0.3) | vanilla fix | planned |
 | Temporal weapon crash on a temporal'd unit (0.3) | vanilla fix | planned |
 | Retinting the map's lighting no longer corrupts light sources (0.3) | vanilla fix | planned |
-| Preview(Pack) after Map draws the preview (0.3) | vanilla fix, map | planned |
+| Preview(Pack) after Map draws the preview (0.3) | vanilla fix, map | built 12-14 (src/library/delta3fixes.cpp; PreviewClass::ReadPreview: the part before `[Map]` without `[PreviewPack]` reads the preview from the whole map) |
 | GameModeOptions saved correctly (0.3) | vanilla fix | planned |
 | AITriggerTypes recognising building upgrades (0.3) | vanilla fix, AI | planned |
 | AI aircraft docks with AllowParallelAIQueues=no (0.3) | vanilla fix, AI | planned |
@@ -1487,11 +1487,14 @@ Sources `src/library/delta3*.cpp` and, where a Delta 2 feature changed,
 | Vehicles (voxel and SHP) respect Palette= (0.3) | vanilla fix | planned |
 | Mind control indicator animations reappear after uncloaking (0.3) | vanilla fix | planned |
 | Nuke carrier and payload weapons respect Bright= (0.3) | vanilla fix | planned |
-| Buildings back to undamaged graphics through SelfHealing (0.3) | vanilla fix | planned |
+| Buildings back to undamaged graphics through SelfHealing (0.3) | vanilla fix | built 12-14 (TechnoClass::Update's self-heal step: above ConditionYellow again, the damaged animations go and the building is redrawn, as a repair does) |
 | Jumpjets turning to their target, turreted jumpjets no longer facing bottom-right, jumpjets using Sensors on what is beneath (0.3) | vanilla fix, tags | planned |
 | Anim owner set for Warhead AnimList/SplashList, the Play Anim trigger action and trailer animations (0.3) | vanilla fix | planned |
 | AI script action Deploy no longer stuck with DeploysInto vehicles (0.3) | vanilla fix, AI | planned |
-| TerrainType Foundation=0x0 no longer crashes (0.3) | vanilla fix | planned |
+| IsAnimated, AnimationRate, AnimationProbability on TerrainTypes without SpawnsTiberium (0.3, 0.3.0.1 fix) | vanilla fix, tags | built 12-14 (ObjectClass::Unlimbo puts an animated terrain object on the logic list; TerrainClass::Update stands it still half way through its shape, the frames before the shadows, spreading ore only for SpawnsTiberium. Modelled: 0.3.0.1's "in all circumstances" as this, the docs give no case) |
+| RadarInvisible=true TerrainTypes hidden on the minimap (0.3) | vanilla fix | built 12-14 (CellClass::GetRadarColors: no tree colour for one, the cell's own colour shows) |
+| Self-heal pips (InfantryGainSelfHeal, UnitsGainSelfHeal) respecting PixelSelectionBracketDelta like the health pips (0.3) | vanilla fix, UI | built 12-14 (TechnoClass::DrawPipScalePips: the sign moves by the type's delta) |
+| TerrainType Foundation=0x0 no longer crashes (0.3) | vanilla fix | built 12-14 (TerrainTypeClass::LoadFromINI and Load: `0x0` gives no cells, not the executable's endless row) |
 | Projectiles remember the firer's house when the firer dies first (0.3) | vanilla fix | planned |
 | Buildings use the Secondary weapon's laser parameters (0.3) | vanilla fix | planned |
 | Vehicles killed by a known house without a source TechnoType recorded (0.3) | vanilla fix | planned |
@@ -1501,8 +1504,8 @@ Sources `src/library/delta3*.cpp` and, where a Delta 2 feature changed,
 | Railgun particles to the right coordinate with TargetCoordOffset and bridges; buildings' TargetCoordOffset for the fire angle and target lines (0.3) | vanilla fix | planned |
 | Observers see the selected building's radial indicator (0.3) | vanilla fix, UI | planned |
 | "Load Game" on the mission failure retry dialog (0.3; 0.3.0.1: button order) | vanilla change, UI | planned |
-| XDrawOffset for animations; EWGates/NSGates linking gates with walls; DeployFireWeapon=-1; IsAnimated TerrainTypes (0.3, 0.3.0.1 fix) | tags | planned |
-| Shields: modification warheads, BreakWeapon, InitialStrength, AbsorbPercent/PassPercent, and 0.3's other shield keys and fixes (Temporal, forced damage, decloak, cloaking crash, health bar, sinking, underground, engineers, negative damage) | tags, Phobos fix | planned |
+| XDrawOffset for animations; EWGates/NSGates linking gates with walls; DeployFireWeapon=-1 (0.3) | tags | planned |
+| Shields: modification warheads, BreakWeapon, InitialStrength, AbsorbPercent/PassPercent, and 0.3's other shield keys and fixes (Temporal, forced damage, decloak, cloaking crash, health bar, sinking, underground, engineers, negative damage) | tags, Phobos fix | built 12-14 (src/library/delta2shields.cpp by `Delta_Series()`; Delta 2's Detonated, TechnoClass::CanAutoTargetObject): the type's `InitialStrength`, `Pips`, `Pips.Building`, `Pips.Background`, `Pips.Building.Empty` (then `[AudioVisual]`'s, then the sixth and seventeenth frames), `IdleAnim.ConditionYellow`/`Red` and `IdleAnimDamaged(...)` (red to yellow to plain, damaged to plain), `BreakWeapon`, `AbsorbPercent`, `PassPercent`, `AllowTransfer`, `ImmuneToBerserk`; the warhead's `Shield.BreakAnim`, `HitAnim`, `BreakWeapon`, `AbsorbPercent`, `PassPercent`, `Respawn.*`, `SelfHealing.*`, `AffectTypes`, `AttachTypes`, `RemoveTypes`, `ReplaceOnly`, `ReplaceNonRespawning`, `MinimumReplaceDelay`, `InheritStateOnReplace` (on what it reaches with positive Verses); `Shield.Break` before the damage; a berserk warhead passes; a healing weapon wants a shield not full unless `Shield.Penetrate`; fixes: a temporal hold keeps the shield, a hit reveals, a sinking techno loses it, none drawn underground; forced damage passes and engineers see only health as in Delta 2. Modelled: BreakWeapon on the shield's next update, as Ares' GenericWarhead, the techno its firer (spared without DamageSelf, as 0.3's `AllowDamageOnSelf` implies); positive Verses as damage through the techno's armor. Event 600 with the AI batch |
 | Projectile interception: strength and armor; no intercepting a dead firer's friendly projectile; Inviso interceptor coordinates (0.3) | tags, Phobos fix | planned |
 | Critical hits: 0.3's keys; no animation without a crit (0.3) | tags, Phobos fix | planned |
 | RemoveDisguise on PermaDisguise infantry; SplashList over water from a bridge; sinking units no longer targets of Phobos warhead effects (0.3) | Phobos fix | planned |

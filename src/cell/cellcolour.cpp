@@ -9,6 +9,8 @@
 #include "drawing/drawing.h"
 #include "house/houseclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "runtime/fixes.h"
@@ -110,7 +112,9 @@ unsigned CellClass::GetColour(bool * flag, bool terrainOnly)
 void CellClass::GetRadarColors(ColorStruct * left, ColorStruct * right)
 {
 	// A tree.
-	if (FindObjectOfType(AbstractType::Terrain, false) != nullptr) { // 0x24
+	// LIBRARY Delta3 RadarInvisible= (Phobos 0.3): not a hidden one.
+	if (FindObjectOfType(AbstractType::Terrain, false) != nullptr // 0x24
+		&& !(Library::Points && Library::Delta3::Radar_Hidden_Terrain(this))) {
 		*left = ColorStruct{0xC8, 0xC8, 0xA0};
 		*right = ColorStruct{0xC8, 0xC8, 0xA0};
 		return;

@@ -10,6 +10,7 @@
 #include "graphics/shpstruct.h"
 #include "ini/cciniclass.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma12.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
@@ -161,7 +162,9 @@ void TerrainClass::Update()
 	}
 	// An animated ore tree spawns ore half way through its animation and
 	// stands still again.
-	if (Type->SpawnsTiberium && Type->IsAnimated) {
+	// LIBRARY Delta3 (Phobos 0.3): any animated terrain stands still there,
+	// only an ore tree spawning.
+	if ((Type->SpawnsTiberium || (Library::Points && Library::Delta3::Animated_Terrain(Type))) && Type->IsAnimated) {
 		SHPStruct const * const image = Type->GetImage();
 		if (image != nullptr && Animation.Value == image->Frames / 2) {
 			Animation.Value = 0;
@@ -170,7 +173,7 @@ void TerrainClass::Update()
 			Animation.Timer.TimeLeft = 0;
 			CoordStruct const here = Location;
 			// LIBRARY Delta2 SpawnsTiberium.* (Phobos 0.2): the type's spread.
-			if (!(Library::Points && Library::Delta2::Spawn_Tiberium(this))) {
+			if (!(Library::Points && (!Type->SpawnsTiberium || Library::Delta2::Spawn_Tiberium(this)))) {
 				MapClass::Instance.GetTargetCell(Point2D{here.X, here.Y})->SpreadTiberium(true); // 0x483780
 			}
 		}

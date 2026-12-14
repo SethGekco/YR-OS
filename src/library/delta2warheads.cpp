@@ -267,6 +267,15 @@ void Read_Techno_Keys(TechnoTypeClass const * type, INIClass * ini)
 
 void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoClass * firer, AbstractClass * target)
 {
+	if (Delta_Series() >= 3 && Has_Shield_Keys(warhead)) {
+		// Delta 3 shields (Phobos 0.3): Shield.AttachTypes= and the rest on
+		// each techno the warhead reaches.
+		for (TechnoClass * const techno : Reached(warhead, coords, target)) {
+			if (Present(techno) && Hit(techno)) {
+				Shield_Warhead_Hit(warhead, techno);
+			}
+		}
+	}
 	WarheadKeys const * const keys = Keys_Of(warhead);
 	if (keys == nullptr || (!keys->RemoveDisguise && !keys->RemoveMindControl && keys->CritChance <= 0.0)) {
 		return;

@@ -274,6 +274,15 @@ int Shield_Strength(TechnoClass const * techno);
 
 // Forgets the shield types and every shield (Library::Clear).
 void Reset_Shields();
+// Delta 3 (Phobos 0.3): a warhead's Shield.AttachTypes=, RemoveTypes=
+// (ReplaceOnly=, ReplaceNonRespawning=, MinimumReplaceDelay=,
+// InheritStateOnReplace=), Shield.Respawn.* and Shield.SelfHealing.* on a
+// techno it reached with positive Verses (Detonated).
+void Shield_Warhead_Hit(WarheadTypeClass const * warhead, TechnoClass * techno);
+bool Has_Shield_Keys(WarheadTypeClass const * warhead);
+// Delta 3 (Phobos 0.3): whether a healing weapon of `warhead` wants the
+// target for its shield (up and not full; not Shield.Penetrate=).
+bool Shield_Wants_Heal(ObjectClass const * target, WarheadTypeClass const * warhead);
 
 // Radiation (delta2radiation.cpp): [RadiationTypes] and their sections
 // (RadDurationMultiple=, RadApplicationDelay(.Building)=, RadLevelMax=,

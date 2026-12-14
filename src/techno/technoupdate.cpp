@@ -2,6 +2,7 @@
 #include "techno/technoclass.h"
 
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
 #include "library/gamma2.h"
@@ -433,7 +434,11 @@ void TechnoClass::Update()
 	if (ShouldSelfHealOneStep()) { // slot 165
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma7 SelfHealing.Max=, .Amount= (Ares 0.B).
+			int const before = Health;
 			Health = Library::Gamma7::Self_Healed(this, Health + 1);
+			// LIBRARY Delta3 (Phobos 0.3): a building healthy again leaves
+			// its damaged animations.
+			Library::Delta3::After_Self_Heal(this, before);
 		} else {
 			++Health;
 		}

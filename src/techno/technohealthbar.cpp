@@ -2,6 +2,7 @@
 
 #include "library/delta1.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma10.h"
 #include "library/gamma5.h"
 #include "library/library.h"
@@ -472,6 +473,11 @@ void TechnoClass::DrawPipScalePips(Point2D const * location, Point2D const * ori
 	} else if (WhatAmI() == AbstractType::Infantry) {
 		healX = 19;
 		healY = -35;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3): PixelSelectionBracketDelta= moves the
+		// sign as it moves the health pips.
+		healY += Library::Delta3::Heal_Pip_Lift(this);
 	}
 	if (show) {
 		DrawScalePip(healShape, frame, Point2D{x + healX, y + healY}, bounds, flash ? 0x601 : 0x600);
