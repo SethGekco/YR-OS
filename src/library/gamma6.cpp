@@ -16,6 +16,7 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 {
 	Read_Tag_Keys(type, ini);
 	Read_Return_Keys(type, ini);
+	Read_Factory_Keys(type, ini);
 }
 
 void Read_General(CCINIClass * ini)
@@ -27,6 +28,9 @@ void Reset()
 {
 	Reset_Tags();
 	Reset_Return();
+	Reset_Factory();
+	Reset_Projectiles();
+	Reset_Defaults();
 }
 
 } // namespace Gamma6

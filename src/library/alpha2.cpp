@@ -22,6 +22,7 @@
 #include "library/gamma1cursor.h"
 #include "library/gamma2.h"
 #include "library/gamma2cursor.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/stricmp.h"
@@ -736,9 +737,12 @@ void Start_Dominator(SuperWeaponTypeClass const * type)
 	Running.Warhead = clone->Warhead.Or(rules->DominatorWarhead);
 	Running.FirstAnim = clone->FirstAnim.Or(rules->DominatorFirstAnim);
 	Running.SecondAnim = clone->SecondAnim.Or(rules->DominatorSecondAnim);
-	Running.FireAtPercentage = clone->FireAtPercentage.Or(rules->DominatorFireAtPercentage);
-	Running.CaptureRange = clone->CaptureRange.Or(rules->DominatorCaptureRange);
-	Running.Damage = clone->Damage.Or(rules->DominatorDamage);
+	// An Ares clone's value not given: rulesmd.ini's in series 2 to 5
+	// (Gamma 6).
+	auto const First = [clone](int which, int live) { return clone->Ares ? Gamma6::First_Int(which, live) : live; };
+	Running.FireAtPercentage = clone->FireAtPercentage.Or(First(Gamma6::FirstDominatorFireAt, rules->DominatorFireAtPercentage));
+	Running.CaptureRange = clone->CaptureRange.Or(First(Gamma6::FirstDominatorRange, rules->DominatorCaptureRange));
+	Running.Damage = clone->Damage.Or(First(Gamma6::FirstDominatorDamage, rules->DominatorDamage));
 	Running.Ambient = clone->Ambient.Or(scenario->DominatorAmbient);
 	Running.Lighting.Tint.Red = clone->Red.Or(scenario->DominatorLighting.Tint.Red);
 	Running.Lighting.Tint.Green = clone->Green.Or(scenario->DominatorLighting.Tint.Green);
@@ -795,6 +799,10 @@ void Swap_Dominator_Rules(bool in)
 int Dominator_Activate_Sound(SuperWeaponTypeClass const * type, int sound)
 {
 	DominatorClone const * const clone = Dominator_Of(type);
+	if (clone != nullptr && clone->Ares) {
+		// Gamma 6: rulesmd.ini's in series 2 to 5.
+		return clone->ActivateSound.Or(Gamma6::First_Int(Gamma6::FirstDominatorSound, sound));
+	}
 	return clone != nullptr ? clone->ActivateSound.Or(sound) : sound;
 }
 
@@ -905,6 +913,10 @@ char const * Nuke_Psi_Warning_Name(int super, char const * name)
 AnimTypeClass * Nuke_Take_Off(int super, AnimTypeClass * anim)
 {
 	NukeClone const * const clone = Nuke_At(super);
+	if (clone != nullptr && clone->Ares) {
+		// Gamma 6: rulesmd.ini's in series 2 to 5.
+		return clone->TakeOff.Or(Gamma6::First_Anim(Gamma6::FirstNukeTakeOff, anim));
+	}
 	return clone != nullptr ? clone->TakeOff.Or(anim) : anim;
 }
 

@@ -6,20 +6,33 @@
 // for it, and what 0.6 to 0.8 changed asks for the series here.
 
 #include "core/basicstructures.h"
+#include "runtime/structures.h"
+
+#include <vector>
 
 class AbstractClass;
+class AircraftClass;
+class AnimTypeClass;
 class BuildingClass;
+class BuildingTypeClass;
+class BulletClass;
+class BulletTypeClass;
 class CCINIClass;
+class CellClass;
 class FactoryClass;
-class INIClass;
-class InfantryClass;
-class ObjectClass;
 class FootClass;
 class HouseClass;
+class INIClass;
+class InfantryClass;
+class InfantryTypeClass;
+class ObjectClass;
+class Randomizer;
+class RulesClass;
 class TechnoClass;
 class TechnoTypeClass;
 class UnitClass;
 class WarheadTypeClass;
+class WeaponTypeClass;
 
 namespace Library {
 namespace Gamma6 {
@@ -64,6 +77,21 @@ void Reset();
 // - Retaliation_Target (BuildingClass::ReceiveDamage): a building hit by
 //   a passenger firing from an open-topped transport takes the transport
 //   as its target.
+// - Super_Weapons_Allowed (0.8; for Unsorted::SWAllowed in HouseClass::
+//   CanBuild, the AI's base planning and building choice, the super
+//   weapons' availability and their grant on placing): the lobby's super
+//   weapons option, or a campaign in the series (the option reaches only
+//   the other games there, as MCVRedeploy).
+// - Wrench_Hidden (0.8; TechnoClass::DrawExtras, the wrench over a
+//   building being repaired): none while it is being warped out, or while
+//   it is cloaked, but to the observer. Modelled: cloaked is the cloak
+//   state's fully cloaked; the owner sees no wrench either, as the page
+//   reads.
+// - Note_Launch (SuperClass::Launch, first) and Defend_After
+//   (HouseClass::Fire_SW, the AI houses' DefendAgainstSuperWeapon; 0.8):
+//   gamemd asks every house to defend whatever ClickFire did; in the
+//   series only after a launch (ClickFire's own answer is false after
+//   some launches, ManualControl= ones, so the launches are counted).
 // Modelled: the open-topped exploit read as the defence taking the
 // passenger (in the transport, no target) at each hit, the page naming
 // no mechanism; the shipyard's repair is its Repair mission; the loose
@@ -76,6 +104,11 @@ bool Engineer_Anim_Down(BuildingClass const * building, int slot);
 int Counted_Twice(FactoryClass const * factory, TechnoTypeClass const * type);
 bool Only_Cloaking(AbstractClass const * object, bool removed);
 ObjectClass * Retaliation_Target(ObjectClass * attacker);
+bool Super_Weapons_Allowed();
+bool Wrench_Hidden(BuildingClass const * building);
+void Note_Launch();
+int Launches();
+bool Defend_After(int launches);
 
 // 0.6's small tags (gamma6tags.cpp), read by Read_Techno_Type
 // (Read_Tag_Keys) and Read_Warhead_Type.
@@ -115,6 +148,37 @@ int Max_Affect(WarheadTypeClass const * warhead);
 int Local_Drain(BuildingClass const * building);
 void Reset_Tags();
 
+// 0.7's projectile keys (gamma6projectiles.cpp), read by Read_Bullet_Type
+// and Read_Weapon_Type, and [Warhead] PreventScatter= (gamma6tags.cpp).
+// - Scatter_Draw (TechnoClass::Fire, the draw of an Inaccurate=yes
+//   Arcing=yes projectile): [Projectile] BallisticScatter.Min= and .Max=
+//   (cell ranges); a key not given keeps gamemd's end (Min: 0 for
+//   FlakScatter=yes Inviso=no, else BallisticScatter / 2; Max:
+//   BallisticScatter); false without either key (gamemd draws). The
+//   extra scatter of FlakScatter=yes Inviso=yes (BulletClass::MoveTo)
+//   stays the global's ("not customizable yet").
+// - Fuel_Up (BulletClass::MoveTo, once the place to reach is set) and
+//   Burn_Fuel (BulletClass::Update, after the flight step): a [Projectile]
+//   Ranged=yes projectile goes off where it is once it has flown its
+//   weapon's [Weapon] ProjectileRange= (390 cells). Modelled: the distance
+//   is the flight's own (each frame's step), kept in the projectile's
+//   Range (saved with it, unused by gamemd).
+// - Prevent_Scatter: [Warhead] PreventScatter= (no). gamemd scatters on
+//   an attack in three places: a soldier an attacker hurts
+//   (InfantryClass::ReceiveDamage: the warhead), the cell an aircraft
+//   fires at (its weapon at the target: Holds_Scatter) and the cell a
+//   soldier fires at with a primary weapon slower than Incoming (the
+//   primary's warhead, as gamemd asks the primary's speed).
+void Read_Bullet_Keys(BulletTypeClass const * type, INIClass * ini);
+void Read_Weapon_Keys(WeaponTypeClass const * weapon, INIClass * ini);
+bool Scatter_Draw(BulletTypeClass const * type, Randomizer & random, int * draw);
+int Projectile_Range(WeaponTypeClass const * weapon);
+void Fuel_Up(BulletClass * bullet);
+bool Burn_Fuel(BulletClass * bullet, CoordStruct const & to);
+bool Prevent_Scatter(WarheadTypeClass const * warhead);
+bool Holds_Scatter(TechnoClass * attacker);
+void Reset_Projectiles();
+
 // CellSpread past 11 (new/cellspread; gamma6spread.cpp). Spread_Cells, in
 // MapClass::DamageArea for its ring (CellSpread + 0.99, truncated), after
 // Alpha 4's: in the series, for a ring past 10, the count and cells to
@@ -146,6 +210,94 @@ void Note_Owner(TechnoClass const * building, HouseClass const * from);
 bool Return_Building(TechnoClass * techno, HouseClass const * defeated);
 void Forget_Techno(TechnoClass const * techno);
 void Reset_Return();
+
+// Spawners (new/spawners; gamma6spawns.cpp). Launch_From_Carrier
+// (AircraftClass::Unlimbo): a spawn that is no missile, of a carrier in
+// the air, starts at the launch point (gamemd: on the ground the first
+// time, at its flight level after). Home_Cell (the spawn manager's send
+// home): a carrier in the air is reached through its cell (gamemd's
+// AircraftClass::SetDestination drops a destination in the air, and the
+// spawn wanders); none for one on the ground. The spawn docks as in
+// gamemd, in the carrier's cell less than 20 leptons above it: a spawn
+// flying lower than the carrier docks in mid-air, as Ares warns. A
+// cloaking carrier keeps its spawns (Only_Cloaking). Spawn experience:
+// Gamma2::Share_Experience, [TechnoType] Experience.SpawnOwnerModifier=
+// (0%) and Experience.SpawnModifier= (100%) on the carrier, read with
+// Gamma 2's keys: a spawn's kill, both trainable, gives the spawn its
+// share and the carrier its own (a mind-controlled carrier: both times
+// its MindControlVictimModifier=, its controller its
+// MindControlSelfModifier= share of the carrier's); otherwise Gamma 2's.
+// Modelled: in the air is the carrier's IsInAir.
+bool Launch_From_Carrier(AircraftClass const * spawn);
+CellClass * Home_Cell(TechnoClass const * carrier);
+
+// Factory owners (new/prerequisites, "Require Factory Built By Country";
+// gamma6factory.cpp). [TechnoType] FactoryOwners= and
+// FactoryOwners.Forbidden= (countries), [BuildingType]
+// FactoryOwners.HaveAllPlans= (no). Factory_Owners_Met (HouseClass::
+// CanBuild, after Owner= and ForbiddenHouses=; false: Unbuildable): with
+// FactoryOwners=, a placed factory of the house for the type (its
+// Factory= kind; for a vehicle the same Naval=) first owned by a listed
+// country, or that country's plans; with FactoryOwners.Forbidden=, such a
+// factory or plans of a country not listed. The AI ignores both on
+// buildings. Take_Plans (BuildingClass::SetOwningHouse): a HaveAllPlans
+// building's taker gains the plans of its first owner's country and the
+// plans that house had gained, for good. Modelled: the first owner is
+// the techno's InitialOwner (its builder or the map's owner); a house has
+// only the plans it gained (its own country's factories count by
+// themselves); PrerequisiteOverride= lifts the keys, as it does Owner=.
+void Read_Factory_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Factory_Owners_Met(HouseClass const * house, TechnoTypeClass const * type);
+void Take_Plans(BuildingClass const * building, HouseClass const * taker);
+void Reset_Factory();
+
+// The 25 defaults 0.6 made their source's last read value (migration,
+// "From Ares 0.5 and below"; gamma6defaults.cpp): [Side] ParaDrop.Num=,
+// ParaDrop.Types=, Parachute.Anim=; [Country] ParaDrop.Num=,
+// ParaDrop.Types=, AI.PowerPlants=; [Weapon] Wave.Color=; [SuperWeapon]
+// SW.Damage=, SW.Range=, SW.Deferment=, SW.Animation=, SW.Sound=,
+// SW.ActivationSound=, Lightning.Duration=, .RadarOutage=, .HitDelay=,
+// .ScatterDelay=, .Separation=, .PrintText=, .BoltExplosion=,
+// Nuke.TakeOff=, Dominator.FireAtPercentage=, Chronosphere.BlastSrc=,
+// .BlastDest=, Mutate.Explosion=. Every default here was the live global
+// already (the 0.6 reading). Rules_Read (the end of RulesClass::Read_File,
+// after Gamma 5's) keeps the globals the rules INI's read leaves; from the
+// series the key came in to series 5 the First_* answers give those, in
+// series 6 (and before a read) the live value passed. They stand at the
+// fallbacks: Gamma 1's paradrop lists (House_Lists; a house without keys
+// drops through them when the rules' lists differ), House_Parachute,
+// Ai_Power_Plant (the side's power plant global it was), Nuke_Sound;
+// Alpha 5's Start_Storm and Alpha 2's Start_Dominator, Dominator and nuke
+// sounds and Nuke_Take_Off for the Ares clones (every Type=0, 2 and 7 in
+// series 2 on); Gamma 2's Type_Anim, Chrono_Anim, Chrono_Blast and Mutate;
+// gamemd's own launch where no key gives one (the Iron Curtain's, the
+// mutator's and the Force Shield's anims, the mutator's and the reveal's
+// sounds, the reveal's radius). Nothing to keep: Wave.Color= (gamemd
+// shades a wave by its kind, no global), SW.Damage= of GenericWarhead and
+// GeneticConverter, SW.Deferment= and SW.ActivationSound= of UnitDelivery
+// and the fixed SW.Range= areas (constants), MultiMissile's SW.Damage= (its
+// payload weapon's).
+enum FirstInt {
+	FirstLightningDeferment, FirstLightningDamage, FirstLightningDuration, FirstLightningHitDelay,
+	FirstLightningScatterDelay, FirstLightningCellSpread, FirstLightningSeparation, FirstStormSound,
+	FirstDominatorFireAt, FirstDominatorRange, FirstDominatorDamage, FirstRevealRadius,
+	FirstMutatorSound, FirstRevealSound, FirstDigSound, FirstDominatorSound, FirstIntCount
+};
+enum FirstBool { FirstLightningPrintText, FirstMutateExplosion, FirstBoolCount };
+enum FirstAnim {
+	FirstParachute, FirstBoltExplosion, FirstCurtainAnim, FirstIonBlast, FirstShieldAnim,
+	FirstChronoPlacement, FirstChronoBlast, FirstChronoBlastDest, FirstNukeTakeOff, FirstAnimCount
+};
+void Rules_Read(RulesClass const * rules, CCINIClass const * ini);
+int First_Int(int which, int live);
+bool First_Bool(int which, bool live);
+AnimTypeClass * First_Anim(int which, AnimTypeClass * live);
+// A side's paradrop lists (0 Allied, 2 Yuri's, any other Soviet): none
+// when the live ones stand.
+std::vector<InfantryTypeClass *> const * First_Para_Types(int side);
+std::vector<int> const * First_Para_Nums(int side);
+BuildingTypeClass * First_Power_Plant(BuildingTypeClass * live);
+void Reset_Defaults();
 
 } // namespace Gamma6
 } // namespace Library

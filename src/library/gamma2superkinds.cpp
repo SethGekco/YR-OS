@@ -161,7 +161,9 @@ bool Mutate(SuperClass * super, CellStruct const & cell, CoordStruct const & cen
 	KindKeys const blank{};
 	KindKeys const * const found = Keys_Of(super->Type);
 	KindKeys const & keys = found != nullptr ? *found : blank;
-	bool const explode = keys.Explosion != -1 ? keys.Explosion != 0 : rules->MutateExplosion;
+	// Gamma 6: rulesmd.ini's MutateExplosion in series 2 to 5.
+	bool const explode = keys.Explosion != -1 ? keys.Explosion != 0
+		: Gamma6::First_Bool(Gamma6::FirstMutateExplosion, rules->MutateExplosion);
 	WarheadTypeClass * const warhead = keys.Warhead != nullptr ? keys.Warhead
 		: explode ? rules->MutateExplosionWarhead : rules->MutateWarhead;
 	if (explode) {
@@ -326,7 +328,8 @@ KindKeys const * Sphere_Keys(SuperClass const * warp)
 AnimTypeClass * Chrono_Anim(SuperClass const * sphere, AnimTypeClass * anim)
 {
 	KindKeys const * const keys = sphere != nullptr ? Keys_Of(sphere->Type) : nullptr;
-	return keys != nullptr && keys->Placement != nullptr ? keys->Placement : anim;
+	// Gamma 6: rulesmd.ini's ChronoPlacement in series 2 to 5.
+	return keys != nullptr && keys->Placement != nullptr ? keys->Placement : Gamma6::First_Anim(Gamma6::FirstChronoPlacement, anim);
 }
 
 int Chrono_Anim_Height(SuperWeaponTypeClass const * sphere, int height)
@@ -339,7 +342,10 @@ AnimTypeClass * Chrono_Blast(SuperClass const * warp, bool destination, AnimType
 {
 	KindKeys const * const keys = Sphere_Keys(warp);
 	AnimTypeClass * const own = keys == nullptr ? nullptr : destination ? keys->BlastDest : keys->BlastSrc;
-	return own != nullptr ? own : anim;
+	// Gamma 6: rulesmd.ini's ChronoBlast and ChronoBlastDest in series 2
+	// to 5.
+	return own != nullptr ? own
+		: Gamma6::First_Anim(destination ? Gamma6::FirstChronoBlastDest : Gamma6::FirstChronoBlast, anim);
 }
 
 int Chrono_Reach(SuperClass const * warp)
@@ -526,13 +532,14 @@ AnimTypeClass * Type_Anim(SuperClass const * super, AnimTypeClass * given, bool 
 		return given;
 	}
 	RulesClass const * const rules = RulesClass::Instance;
+	// Gamma 6: rulesmd.ini's in series 1 to 5.
 	switch (super->Type->Type) {
 	case 1:
-		return rules->IronCurtainInvokeAnim;
+		return Gamma6::First_Anim(Gamma6::FirstCurtainAnim, rules->IronCurtainInvokeAnim);
 	case 9:
-		return rules->IonBlast;
+		return Gamma6::First_Anim(Gamma6::FirstIonBlast, rules->IonBlast);
 	default:
-		return rules->ForceShieldInvokeAnim;
+		return Gamma6::First_Anim(Gamma6::FirstShieldAnim, rules->ForceShieldInvokeAnim);
 	}
 }
 

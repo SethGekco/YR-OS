@@ -3,10 +3,12 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "factory/factoryclass.h"
+#include "game/globals.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "library/gamma5.h"
 #include "library/library.h"
+#include "session/sessionclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
@@ -89,6 +91,44 @@ ObjectClass * Retaliation_Target(ObjectClass * attacker)
 		return attacker;
 	}
 	return transport;
+}
+
+bool Super_Weapons_Allowed()
+{
+	return Unsorted::SWAllowed || (In_Series() && SessionClass::Instance.GameMode == 0); // 0xA8B263; 0xA8B238
+}
+
+namespace {
+
+int LaunchCount = 0; // SuperClass::Launch's calls, wrapping
+
+} // namespace
+
+void Note_Launch()
+{
+	++LaunchCount;
+}
+
+int Launches()
+{
+	return LaunchCount;
+}
+
+bool Defend_After(int launches)
+{
+	return !In_Series() || LaunchCount != launches;
+}
+
+bool Wrench_Hidden(BuildingClass const * building)
+{
+	if (!In_Series() || building == nullptr) {
+		return false;
+	}
+	if (building->IsBeingWarpedOut()) { // slot 117
+		return true;
+	}
+	bool const observer = HouseClass::Observer != nullptr && HouseClass::CurrentPlayer == HouseClass::Observer; // 0xAC1198, 0xA83D4C
+	return building->CloakState == 2 && !observer; // +0x220, cloaked
 }
 
 } // namespace Gamma6

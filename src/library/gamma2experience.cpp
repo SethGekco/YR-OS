@@ -11,6 +11,7 @@
 #include "foot/footclass.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma6.h"
 #include "rules/rulesclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -33,6 +34,9 @@ struct ExperienceKeys
 	double AirstrikeModifier = 1.0;
 	double SelfModifier = 0.0;   // MindControlSelfModifier
 	double VictimModifier = 1.0; // MindControlVictimModifier
+	// Gamma 6 (Ares 0.6), on a carrier.
+	double SpawnOwnerModifier = 0.0;
+	double SpawnModifier = 1.0;
 };
 
 std::unordered_map<std::string, ExperienceKeys> Experience; // by the type's ID, upper case
@@ -130,6 +134,10 @@ void Read_Experience_Keys(TechnoTypeClass const * type, INIClass * ini)
 	for (char const * key : keyNames) {
 		any = any || ini->Exists(section, key);
 	}
+	bool const spawns = Gamma6::In_Series();
+	if (spawns) {
+		any = any || ini->Exists(section, "Experience.SpawnOwnerModifier") || ini->Exists(section, "Experience.SpawnModifier");
+	}
 	if (!any) {
 		return;
 	}
@@ -141,6 +149,10 @@ void Read_Experience_Keys(TechnoTypeClass const * type, INIClass * ini)
 	keys.AirstrikeModifier = ini->ReadDouble(section, "Experience.AirstrikeModifier", keys.AirstrikeModifier);
 	keys.SelfModifier = ini->ReadDouble(section, "Experience.MindControlSelfModifier", keys.SelfModifier);
 	keys.VictimModifier = ini->ReadDouble(section, "Experience.MindControlVictimModifier", keys.VictimModifier);
+	if (spawns) {
+		keys.SpawnOwnerModifier = ini->ReadDouble(section, "Experience.SpawnOwnerModifier", keys.SpawnOwnerModifier);
+		keys.SpawnModifier = ini->ReadDouble(section, "Experience.SpawnModifier", keys.SpawnModifier);
+	}
 }
 
 bool Share_Experience(TechnoClass * victim, TechnoClass * destroyer, int cost)
@@ -203,6 +215,16 @@ bool Share_Experience(TechnoClass * victim, TechnoClass * destroyer, int cost)
 			Credit(designator, victimOwner, cost, Keys_Of(designator).AirstrikeModifier);
 			return true;
 		}
+	}
+	// Gamma 6 (Ares 0.6): a spawn's kill, the spawn and its carrier both
+	// trainable, shared by the carrier's keys.
+	TechnoClass * const carrier = destroyer->SpawnOwner;
+	if (Gamma6::In_Series() && carrier != nullptr && Trainable(destroyer) && Trainable(carrier)) {
+		ExperienceKeys const & keys = Keys_Of(carrier);
+		double const victim = carrier->MindControlledBy != nullptr ? keys.VictimModifier : 1.0;
+		Credit(destroyer, victimOwner, cost, keys.SpawnModifier * victim);
+		Credit(carrier, victimOwner, cost, keys.SpawnOwnerModifier);
+		return true;
 	}
 	// gamemd's: the destroyer, else a missile's spawner.
 	if (Trainable(destroyer)) {

@@ -871,29 +871,29 @@ Sources `src/library/gamma6*.cpp`. Rows not built yet say "planned".
 | Loose `pipbrd.shp`, `pips.shp`, `pips2.shp`, `talkbubl.shp` no longer crash on exit (0.6, Type 2) | fix | nothing to build (12-14): the shapes are freed as plain blocks already |
 | Cloakable infantry sent to attack uncloak only to fire, as vehicles (0.7, Type 2) | fix | planned |
 | Drop pod locomotor: `[General] DropPodTrailer` looked up once, the trailer without a `DropPodWeapon`, no crash without its Report sound (0.7) | fix | planned |
-| Repair wrench: not shown on a building being warped out (Type 1) or cloaked (Type 2) (0.8) | fix | planned |
-| Infantry leave `Armory=yes` buildings without jamming the queue (0.8, Type 2) | fix | planned |
-| The AI's Force Shield only against super weapons fired (0.8, Type 1) | fix | planned |
-| The multiplayer super weapons option does not reach campaigns (`DisableableFromShell`) (0.8, Type 1) | fix | planned |
-| Checksums no longer written past a class's end (0.8, Type 1) | fix | planned |
-| 25 defaults now the last read value: `[Side] ParaDrop.Num`, `ParaDrop.Types`, `Parachute.Anim`; `[Country] ParaDrop.Num`, `ParaDrop.Types`, `AI.PowerPlants`; `[Weapon] Wave.Color`; `[SuperWeapon] SW.Damage`, `SW.Range`, `SW.Deferment`, `SW.Animation`, `SW.Sound`, `SW.ActivationSound`, `Lightning.Duration`, `Lightning.RadarOutage`, `Lightning.HitDelay`, `Lightning.ScatterDelay`, `Lightning.Separation`, `Lightning.PrintText`, `Lightning.BoltExplosion`, `Nuke.TakeOff`, `Dominator.FireAtPercentage`, `Chronosphere.BlastSrc`, `Chronosphere.BlastDest`, `Mutate.Explosion` (0.6) | default | planned |
+| Repair wrench: not shown on a building being warped out (Type 1) or cloaked (Type 2) (0.8) | fix | built 12-14 (gamma6fixes.cpp Wrench_Hidden; modelled: fully cloaked, hidden from the owner too) |
+| Infantry leave `Armory=yes` buildings without jamming the queue (0.8, Type 2) | fix | deferred 12-14: the notes give no mechanism (which queue, what jammed); needs a game reproduction, on the can't-test list |
+| The AI's Force Shield only against super weapons fired (0.8, Type 1) | fix | built 12-14 (gamma6fixes.cpp Note_Launch, Defend_After; HouseClass::Fire_SW) |
+| The multiplayer super weapons option does not reach campaigns (`DisableableFromShell`) (0.8, Type 1) | fix | built 12-14 (gamma6fixes.cpp Super_Weapons_Allowed, at the five places gamemd reads the option) |
+| Checksums no longer written past a class's end (0.8, Type 1) | fix | nothing to build (12-14): every build drops the CRC engine's store past its staging word (runtime/crc.cpp) |
+| 25 defaults now the last read value: `[Side] ParaDrop.Num`, `ParaDrop.Types`, `Parachute.Anim`; `[Country] ParaDrop.Num`, `ParaDrop.Types`, `AI.PowerPlants`; `[Weapon] Wave.Color`; `[SuperWeapon] SW.Damage`, `SW.Range`, `SW.Deferment`, `SW.Animation`, `SW.Sound`, `SW.ActivationSound`, `Lightning.Duration`, `Lightning.RadarOutage`, `Lightning.HitDelay`, `Lightning.ScatterDelay`, `Lightning.Separation`, `Lightning.PrintText`, `Lightning.BoltExplosion`, `Nuke.TakeOff`, `Dominator.FireAtPercentage`, `Chronosphere.BlastSrc`, `Chronosphere.BlastDest`, `Mutate.Explosion` (0.6) | default | built 12-14 (gamma6defaults.cpp: rulesmd.ini's values in series 1 to 5; Wave.Color= and the constant SW defaults have no global to keep) |
 | `CellSpread` past 11 (the library's area effects too) and `Sight` past 10 (0.6) | limit | CellSpread built 12-14 (rings by the rule from 11 to 255, the library's widest; its own area effects had no limit); Sight planned |
 | `[Warhead] CellSpread.MaxAffect` (0.6) | tags | built 12-14 |
 | `[TechnoType] AirRate` (0.6) | tags | built 12-14 |
 | `[TechnoType] Drain.Local`, `Drain.Amount` (0.6) | tags | built 12-14 (modelled: the start is the building's output as it stands) |
 | `[BuildingType] ForceShield.Modifier` (0.6); a building at 0% or less is no Force Shield target (0.8) | tags | the modifier built 12-14 (the Iron Curtain super weapon takes IronCurtain.Modifier= the same way); the 0.8 target rule planned |
-| Spawners: a cloaking carrier keeps its spawns; `BalloonHover=yes` carriers; spawns launched from a carrier in the air; `[TechnoType] Experience.SpawnOwnerModifier`, `Experience.SpawnModifier` (0.6) | tags | planned |
+| Spawners: a cloaking carrier keeps its spawns; `BalloonHover=yes` carriers; spawns launched from a carrier in the air; `[TechnoType] Experience.SpawnOwnerModifier`, `Experience.SpawnModifier` (0.6) | tags | built 12-14 (gamma6spawns.cpp, Gamma 2's experience; modelled: in the air is the carrier's IsInAir) |
 | `[General] ReturnStructures`; `[BuildingType] Returnable` (0.6; labelled `[General]` until 0.7) | tags | built 12-14 (modelled: the first MultiplayPassive house it was taken from; not in campaigns) |
 | `[AircraftType] CrashSpin` (0.6) | tags | built 12-14 (no tumble: the rocking rates zeroed after their draws) |
 | `[Warhead] KillDriver.KillBelowPercent` (0.6; reworded 0.7) | tags | built 12-14 (modelled: 0.7's reading, the driver dies at the level and below) |
-| `[TechnoType] FactoryOwners`, `FactoryOwners.Forbidden`; `[BuildingType] FactoryOwners.HaveAllPlans` (0.6) | tags | planned |
-| The mind control victim's share of experience taken before `Experience.MindControlVictimModifier` (0.6 wording) | notes | planned |
+| `[TechnoType] FactoryOwners`, `FactoryOwners.Forbidden`; `[BuildingType] FactoryOwners.HaveAllPlans` (0.6) | tags | built 12-14 (gamma6factory.cpp; modelled: the first owner is the InitialOwner, a house holds only the plans it took, PrerequisiteOverride= lifts the keys) |
+| The mind control victim's share of experience taken before `Experience.MindControlVictimModifier` (0.6 wording) | notes | nothing to build (12-14): Gamma 2 gives the controller its share of the amount before the victim's modifier already |
 | Hunter Seeker super weapon: `Type=HunterSeeker`, `HunterSeeker.Buildings`, `HunterSeeker.Type`, `HunterSeeker.RandomOnly` (0.7) | tags | planned |
 | Drop Pod super weapon: `Type=DropPod`, `DropPod.Types`, `DropPod.Veterancy`, `DropPod.Minimum`, `DropPod.Maximum` (0.7) | tags | planned |
 | `[Projectile] Splits`, `RetargetAccuracy`, `AirburstSpread`, `AroundTarget` (0.7; the AirburstWeapon's Speed note 0.8) | tags | planned |
-| `[Projectile] Ranged`; `[Weapon] ProjectileRange` (0.7) | tags | planned |
-| `[Projectile] BallisticScatter.Min`, `BallisticScatter.Max` (0.7) | tags | planned |
-| `[Warhead] PreventScatter` (0.7) | tags | planned |
+| `[Projectile] Ranged`; `[Weapon] ProjectileRange` (0.7) | tags | built 12-14 (gamma6projectiles.cpp: the flight's own distance, kept in the projectile's Range) |
+| `[Projectile] BallisticScatter.Min`, `BallisticScatter.Max` (0.7) | tags | built 12-14 (gamma6projectiles.cpp; the FlakScatter Inviso extra stays the global's, as the page says) |
+| `[Warhead] PreventScatter` (0.7) | tags | built 12-14 (gamma6tags.cpp: gamemd's three attack scatters: a soldier hurt, an aircraft's target cell, a soldier's slow primary) |
 | `[TechnoType] CivilianEnemy`; `[CombatDamage] AutoRepel`, `PlayerAutoRepel` (0.7) | tags | planned |
 | `[General] TeamRetaliate` (0.7) | tags | planned |
 | `[TechnoType] DamageSparks`, `DamageSmokeParticleSystems`, `DamageSparksParticleSystems` (0.7) | tags | planned |

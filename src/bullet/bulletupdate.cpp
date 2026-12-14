@@ -16,6 +16,7 @@
 #include "library/alpha2.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
@@ -512,6 +513,13 @@ void BulletClass::Update()
 		FlyHoming(*this, step);
 	} else {
 		FlyStraight(*this, step);
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 Ranged= (Ares 0.7): out of fuel, the projectile
+		// goes off where the step takes it.
+		if (step.State != 2 && !step.Explode && Library::Gamma6::Burn_Fuel(this, step.Coord)) {
+			step.Explode = true;
+		}
 	}
 
 	// The position is taken (slot 73 with Change, then slot 109); off the

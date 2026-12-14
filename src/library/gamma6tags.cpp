@@ -18,7 +18,8 @@
 // KillDriver.KillBelowPercent= (new/killingdrivers),
 // ForceShield.Modifier= (new/forceshield, new/superweapons),
 // CellSpread.MaxAffect= (new/cellspread) and Drain.Local= / Drain.Amount=
-// (new/drain); gamma6.h.
+// (new/drain); Ares 0.7's PreventScatter= (new/warheads/general);
+// gamma6.h.
 
 namespace Library {
 namespace Gamma6 {
@@ -38,12 +39,13 @@ struct TypeKeys
 };
 
 std::unordered_map<ObjectTypeClass const *, TypeKeys> Types;
-// A warhead's keys: KillDriver.KillBelowPercent= (100%) and
-// CellSpread.MaxAffect= (-1, no limit).
+// A warhead's keys: KillDriver.KillBelowPercent= (100%),
+// CellSpread.MaxAffect= (-1, no limit) and PreventScatter= (no).
 struct WarheadKeys
 {
 	double KillBelow = 1.0;
 	int MaxAffect = -1;
+	bool PreventScatter = false;
 };
 
 std::unordered_map<WarheadTypeClass const *, WarheadKeys> Warheads;
@@ -107,7 +109,8 @@ void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
 	char const * const section = warhead->ID;
 	bool const below = ini->Exists(section, "KillDriver.KillBelowPercent");
 	bool const affect = ini->Exists(section, "CellSpread.MaxAffect");
-	if (!below && !affect) {
+	bool const prevent = ini->Exists(section, "PreventScatter");
+	if (!below && !affect && !prevent) {
 		return;
 	}
 	WarheadKeys & keys = Warheads[warhead];
@@ -116,6 +119,9 @@ void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
 	}
 	if (affect) {
 		keys.MaxAffect = ini->ReadInteger(section, "CellSpread.MaxAffect", keys.MaxAffect);
+	}
+	if (prevent) {
+		keys.PreventScatter = ini->ReadBool(section, "PreventScatter", keys.PreventScatter);
 	}
 }
 
@@ -160,6 +166,15 @@ int Max_Affect(WarheadTypeClass const * warhead)
 	}
 	auto const found = Warheads.find(warhead);
 	return found != Warheads.end() ? found->second.MaxAffect : -1;
+}
+
+bool Prevent_Scatter(WarheadTypeClass const * warhead)
+{
+	if (!In_Series() || warhead == nullptr || Warheads.empty()) {
+		return false;
+	}
+	auto const found = Warheads.find(warhead);
+	return found != Warheads.end() && found->second.PreventScatter;
 }
 
 int Protect_Duration(TechnoClass const * techno, int duration, bool shield)

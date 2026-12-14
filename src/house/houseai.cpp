@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
 #include "library/gamma2.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -102,16 +103,28 @@ bool HouseClass::Fire_SW(int index, CellStruct const & cell)
 			super->ChronoMapCoords = dependent->ChronoMapCoords; // +0x62
 		}
 	}
-	super->ClickFire(this == CurrentPlayer, cell); // 0x6CB920, its answer unused
+	bool held = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 (Ares 0.8): the houses defend only against a
+		// weapon launched.
+		int const launches = Library::Gamma6::Launches();
+		super->ClickFire(this == CurrentPlayer, cell);
+		held = !Library::Gamma6::Defend_After(launches);
+	} else {
+		super->ClickFire(this == CurrentPlayer, cell); // 0x6CB920, its answer unused
+	}
 	// The type is asked again after the launch.
 	if (super->Type->PostClick && dependent != nullptr) {
 		dependent->SetReadiness(false);                       // 0x6CB820
 		dependent->StopPreclickAnim(this == CurrentPlayer);   // 0x6CB830
 	}
-	for (int i = ArrayCount - 1; i >= 0; --i) {
-		HouseClass * const house = ArrayItems[i];
-		if (house != nullptr) {
-			house->DefendAgainstSuperWeapon(super, cell); // 0x4FAF00
+	if (held) {
+	} else {
+		for (int i = ArrayCount - 1; i >= 0; --i) {
+			HouseClass * const house = ArrayItems[i];
+			if (house != nullptr) {
+				house->DefendAgainstSuperWeapon(super, cell); // 0x4FAF00
+			}
 		}
 	}
 	return true;

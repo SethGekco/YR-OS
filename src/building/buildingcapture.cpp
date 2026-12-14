@@ -71,6 +71,9 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 		// LIBRARY Gamma6 ReturnStructures= (Ares 0.6): the MultiplayPassive
 		// house it leaves first is noted.
 		Library::Gamma6::Note_Owner(this, Owner);
+		// LIBRARY Gamma6 FactoryOwners.HaveAllPlans= (Ares 0.6): the taker
+		// gains its first owner's plans.
+		Library::Gamma6::Take_Plans(this, house);
 	}
 	bool keepBomb = false;
 	if constexpr (Library::Points) {

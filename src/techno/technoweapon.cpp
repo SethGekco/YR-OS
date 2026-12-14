@@ -7,6 +7,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
@@ -361,7 +362,16 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 				double const sum = FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(fx, fx), FPU::Chop_Multiply(fy, fy)),
 					FPU::Chop_Multiply(static_cast<double>(deltaZ), static_cast<double>(deltaZ)));
 				float const length = FPU::Chop_To_Float(Math::sqrt(sum));
-				int const draw = random.RandomRanged(0, scatterMax);
+				int draw = 0;
+				bool drawn = false;
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma6 BallisticScatter.Min= / .Max= (Ares 0.7).
+					drawn = Library::Gamma6::Scatter_Draw(projectile, random, &draw);
+				}
+				if (drawn) {
+				} else {
+					draw = random.RandomRanged(0, scatterMax);
+				}
 				int const product = static_cast<int>(static_cast<unsigned>(draw) * static_cast<unsigned>(FPU::Ftol(length)));
 				int const range = GetWeaponRange(weaponIndex); // slot 90
 				if constexpr (Fixes::Enabled) {
@@ -374,7 +384,15 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 				}
 				radians = RandomRadians(random);
 			} else {
-				scatter = random.RandomRanged(scatterMax / 2, scatterMax);
+				bool drawn = false;
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma6 BallisticScatter.Min= / .Max= (Ares 0.7).
+					drawn = Library::Gamma6::Scatter_Draw(projectile, random, &scatter);
+				}
+				if (drawn) {
+				} else {
+					scatter = random.RandomRanged(scatterMax / 2, scatterMax);
+				}
 				radians = RandomRadians(random);
 			}
 			deltaY = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(deltaY),

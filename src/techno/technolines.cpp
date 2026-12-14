@@ -4,6 +4,7 @@
 
 #include "techno/technoclass.h"
 
+#include "library/gamma6.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "bomb/bombclass.h"
@@ -369,7 +370,9 @@ void TechnoClass::DrawExtras(Point2D const * location, RectangleStruct const * b
 	// the second answer makes the building pointer (null for anything but
 	// a building), read unchecked: it is this one after the first.
 	if (WhatAmI() == AbstractType::Building && WhatAmI() == AbstractType::Building // slot 11
-		&& static_cast<BuildingClass const *>(this)->IsBeingRepaired) { // +0x6E8
+		&& static_cast<BuildingClass const *>(this)->IsBeingRepaired // +0x6E8
+		// LIBRARY Gamma6 (Ares 0.8): no wrench while warped out or cloaked.
+		&& !(Library::Points && Library::Gamma6::Wrench_Hidden(static_cast<BuildingClass const *>(this)))) {
 		Point2D point;
 		if (Marker_Point(*this, point)) {
 			int rate = GameOptionsClass::Instance.GetAnimSpeed(14) / 4; // 0xA8EB60; 0x5FB2E0, toward zero

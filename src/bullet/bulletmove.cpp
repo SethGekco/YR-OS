@@ -7,6 +7,8 @@
 #include "display/displayclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma6.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
@@ -131,6 +133,11 @@ bool BulletClass::MoveTo(CoordStruct const & where, Vector3D<double> const & vel
 	}
 	CoordStruct here = Location; // +0x9C
 	Data.Set(&here, &aim, arm, 0x7FFFFFFF); // 0x4E1130 on +0xB8
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 Ranged= with ProjectileRange= (Ares 0.7): the
+		// fuel.
+		Library::Gamma6::Fuel_Up(this);
+	}
 	if (Type->ROT > 0) { // +0x2DC
 		Rescale(Velocity, 1.0); // 0x7E1718
 	}

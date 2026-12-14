@@ -2,6 +2,7 @@
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "library/gamma2.h"
+#include "library/gamma6.h"
 #include "locomotion/locomotionclass.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
@@ -169,7 +170,14 @@ template AircraftClass * VectorClass<AircraftClass *>::GetItem(int) const;
 bool AircraftClass::Unlimbo(CoordStruct const & coords, DirType facing)
 {
 	CoordStruct where = coords;
-	if (!Type->MissileSpawn) { // +0x6C4; type +0xD68
+	bool fromCarrier = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 (Ares 0.6): a spawn of a carrier in the air
+		// starts from it.
+		fromCarrier = Library::Gamma6::Launch_From_Carrier(this);
+	}
+	if (fromCarrier) {
+	} else if (!Type->MissileSpawn) { // +0x6C4; type +0xD68
 		if (!Spawned && MapClass::Instance.IsWithinUsableArea(coords)) { // +0x3D4; 0x5785F0
 			where.Z = MapClass::Instance.GetZPos(coords); // 0x578080
 		} else {

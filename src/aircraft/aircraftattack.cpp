@@ -7,6 +7,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/gamma2.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -49,6 +50,9 @@ void ScatterAtTarget(AircraftClass * self)
 		// LIBRARY Gamma2 (Ares 0.2): a target the shot destroyed (a
 		// railgun's) scatters nothing.
 		gone = Library::Gamma2::Target_Gone(self);
+		// LIBRARY Gamma6 PreventScatter= (Ares 0.7): the warhead of the
+		// weapon at the target.
+		gone = gone || Library::Gamma6::Holds_Scatter(self);
 	}
 	if (gone) {
 		return;

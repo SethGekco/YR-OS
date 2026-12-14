@@ -576,7 +576,8 @@ void HouseClass::GenerateBaseNodes()
 		// A superweapon building the game options may switch off is left
 		// out unless superweapons are allowed or the rules list it under
 		// BuildTech (the house's super of that type, unchecked).
-		if (!Unsorted::SWAllowed && type->SuperWeapon != -1) { // 0xA8B263, +0x16F0
+		// LIBRARY Gamma6 (Ares 0.8): campaigns keep their super weapons.
+		if (!(Library::Points ? Library::Gamma6::Super_Weapons_Allowed() : Unsorted::SWAllowed) && type->SuperWeapon != -1) { // 0xA8B263, +0x16F0
 			bool tech = false;
 			for (int t = 0; t < RulesClass::Instance->BuildTech.Count; ++t) { // +0x920, +0x92C
 				if (RulesClass::Instance->BuildTech.Items[t] == type) {

@@ -11,6 +11,7 @@
 #include "library/alpha8.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
@@ -1440,7 +1441,8 @@ BuildingTypeClass * HouseClass::FirstBuildableFromArray(DynamicVectorClass<Build
 		if (type->AIBasePlanningSide != -1 && type->AIBasePlanningSide != Type->SideIndex) {
 			continue;
 		}
-		if (Unsorted::SWAllowed) {
+		// LIBRARY Gamma6 (Ares 0.8): campaigns keep their super weapons.
+		if ((Library::Points ? Library::Gamma6::Super_Weapons_Allowed() : Unsorted::SWAllowed)) {
 			return type;
 		}
 		if (type->SuperWeapon == -1) {
@@ -1554,11 +1556,20 @@ CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimi
 			if (type->ForbiddenHouses != 0xFFFFFFFFu && (type->ForbiddenHouses & ownBit()) != 0) {
 				return CanBuildResult::Unbuildable;
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma6 FactoryOwners= and FactoryOwners.Forbidden=
+				// (Ares 0.6): a factory first owned by the right country, or
+				// its plans.
+				if (!Library::Gamma6::Factory_Owners_Met(this, type)) {
+					return CanBuildResult::Unbuildable;
+				}
+			}
 
 			// With superweapons switched off, a building that grants one
 			// which the option may disable is not offered, unless it is
 			// one of the rules' BuildTech.
-			if (!Unsorted::SWAllowed && type->WhatAmI() == AbstractType::BuildingType) {
+			// LIBRARY Gamma6 (Ares 0.8): campaigns keep their super weapons.
+			if (!(Library::Points ? Library::Gamma6::Super_Weapons_Allowed() : Unsorted::SWAllowed) && type->WhatAmI() == AbstractType::BuildingType) {
 				int const super = static_cast<BuildingTypeClass const *>(type)->SuperWeapon;
 				if (super != -1) {
 					RulesClass const * const rules = RulesClass::Instance;
@@ -2689,7 +2700,8 @@ void HouseClass::UpdateSuperWeaponsUnavailable()
 			}
 		}
 		SuperWeaponTypeClass * const type = Supers.Items[index]->Type; // +0x28
-		if (type->DisableableFromShell && !Unsorted::SWAllowed) { // +0xE7; 0xA8B263
+		// LIBRARY Gamma6 (Ares 0.8): campaigns keep their super weapons.
+		if (type->DisableableFromShell && !(Library::Points ? Library::Gamma6::Super_Weapons_Allowed() : Unsorted::SWAllowed)) { // +0xE7; 0xA8B263
 			available = false;
 		}
 		int const output = PowerOutput; // +0x53A4

@@ -12,6 +12,7 @@
 #include "ini/cciniclass.h"
 #include "library/gamma2.h"
 #include "library/gamma5.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -396,10 +397,17 @@ void House_Lists(HouseClass const * house, std::vector<std::string> & types, std
 		: side == 2 ? rules->YuriParaDropInf : rules->SovParaDropInf;
 	DynamicVectorClass<int> const & counts = side == 0 ? rules->AllyParaDropNum
 		: side == 2 ? rules->YuriParaDropNum : rules->SovParaDropNum;
+	// Gamma 6: rulesmd.ini's lists in series 1 to 5.
+	std::vector<InfantryTypeClass *> const * const firstTypes = Gamma6::First_Para_Types(side);
+	std::vector<int> const * const firstNums = Gamma6::First_Para_Nums(side);
 	if (countryTypes) {
 		types = country->DropTypes;
 	} else if (sideTypes) {
 		types = keys->DropTypes;
+	} else if (firstTypes != nullptr) {
+		for (InfantryTypeClass const * const type : *firstTypes) {
+			types.emplace_back(type != nullptr ? type->ID : "");
+		}
 	} else {
 		for (int i = 0; i < infantry.Count; ++i) {
 			types.emplace_back(infantry.Items[i] != nullptr ? infantry.Items[i]->ID : "");
@@ -409,11 +417,43 @@ void House_Lists(HouseClass const * house, std::vector<std::string> & types, std
 		numbers = country->DropNum;
 	} else if (sideNum) {
 		numbers = keys->DropNum;
+	} else if (firstNums != nullptr) {
+		numbers = *firstNums;
 	} else {
 		for (int i = 0; i < counts.Count; ++i) {
 			numbers.push_back(counts.Items[i]);
 		}
 	}
+}
+
+// Whether rulesmd.ini's lists for `side` (Gamma 6, series 1 to 5) differ
+// from the live ones gamemd's drop reads.
+bool First_Lists_Differ(int side)
+{
+	std::vector<InfantryTypeClass *> const * const firstTypes = Gamma6::First_Para_Types(side);
+	std::vector<int> const * const firstNums = Gamma6::First_Para_Nums(side);
+	if (firstTypes == nullptr || firstNums == nullptr) {
+		return false;
+	}
+	RulesClass const * const rules = RulesClass::Instance;
+	DynamicVectorClass<InfantryTypeClass *> const & infantry = side == 0 ? rules->AllyParaDropInf
+		: side == 2 ? rules->YuriParaDropInf : rules->SovParaDropInf;
+	DynamicVectorClass<int> const & counts = side == 0 ? rules->AllyParaDropNum
+		: side == 2 ? rules->YuriParaDropNum : rules->SovParaDropNum;
+	if (static_cast<int>(firstTypes->size()) != infantry.Count || static_cast<int>(firstNums->size()) != counts.Count) {
+		return true;
+	}
+	for (int i = 0; i < infantry.Count; ++i) {
+		if ((*firstTypes)[static_cast<std::size_t>(i)] != infantry.Items[i]) {
+			return true;
+		}
+	}
+	for (int i = 0; i < counts.Count; ++i) {
+		if ((*firstNums)[static_cast<std::size_t>(i)] != counts.Items[i]) {
+			return true;
+		}
+	}
+	return false;
 }
 
 // One PDPLANE-like plane of `plane` for each type of the lists that is
@@ -648,7 +688,7 @@ bool Para_Drop(HouseClass * house, int plane, CellClass * target)
 	bool const sideTypes = keys != nullptr && keys->HasDropTypes;
 	bool const sideNum = keys != nullptr && keys->HasDropNum;
 	int const aircraft = Drop_Plane(house, plane);
-	if (!countryTypes && !countryNum && !sideTypes && !sideNum && aircraft == plane) {
+	if (!countryTypes && !countryNum && !sideTypes && !sideNum && aircraft == plane && !First_Lists_Differ(side)) {
 		return false;
 	}
 	plane = aircraft;
@@ -700,7 +740,8 @@ AnimTypeClass * House_Parachute(HouseClass const * house, AnimTypeClass * fallba
 			return AnimTypeClass::Array.Items[index];
 		}
 	}
-	return fallback;
+	// Gamma 6: rulesmd.ini's Parachute in series 2 to 5.
+	return Gamma6::First_Anim(Gamma6::FirstParachute, fallback);
 }
 
 bool Board_Units(TechnoClass * plane, HouseClass * house, int kind, int count)
@@ -770,7 +811,8 @@ BuildingTypeClass * Ai_Power_Plant(HouseClass * house, BuildingTypeClass * plant
 	}
 	CountryKeys const * const keys = Country_Of(house->Type->ID);
 	if (keys == nullptr || !keys->HasPlants) {
-		return plant;
+		// Gamma 6: rulesmd.ini's power plant in series 1 to 5.
+		return Gamma6::First_Power_Plant(plant);
 	}
 	BuildingTypeClass * first = nullptr;
 	for (std::size_t i = keys->Plants.size(); i-- > 0;) {

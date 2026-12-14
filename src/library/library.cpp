@@ -381,6 +381,9 @@ void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini)
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Bullet_Type(type, ini);
 		}
+		if (Chosen[index] == Id::Gamma6) {
+			Gamma6::Read_Bullet_Keys(type, ini);
+		}
 	}
 }
 
@@ -434,6 +437,9 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 			|| Chosen[index] == Id::Gamma5
 			|| Chosen[index] == Id::Gamma6) {
 			Gamma2::Read_Weapon_Type(weapon, ini);
+		}
+		if (Chosen[index] == Id::Gamma6) {
+			Gamma6::Read_Weapon_Keys(weapon, ini);
 		}
 	}
 }

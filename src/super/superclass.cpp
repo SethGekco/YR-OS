@@ -10,6 +10,7 @@
 #include "library/beta3.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -1173,7 +1174,8 @@ void LaunchIronCurtain(SuperClass & super, CellStruct const & cell, bool isPlaye
 	}
 	if (own) {
 	} else {
-		PlaceAnim(rules->IronCurtainInvokeAnim, RaisedCentre(cell)); // +0x348
+		// LIBRARY Gamma6 (Ares 0.6): rulesmd.ini's in Ares 0.1 to 0.5.
+		PlaceAnim((Library::Points ? Library::Gamma6::First_Anim(Library::Gamma6::FirstCurtainAnim, rules->IronCurtainInvokeAnim) : rules->IronCurtainInvokeAnim), RaisedCentre(cell)); // +0x348
 	}
 	Announce("EVA_IronCurtainActivated");
 	RadarEventClass::Create(13, cell); // 0x65FA70; SuperweaponActivated
@@ -1455,7 +1457,8 @@ void LaunchMutator(SuperClass & super, CellStruct const & cell, bool isPlayer)
 	}
 	if (own) {
 	} else {
-		PlaceAnim(rules->IonBlast, centre); // +0x298
+		// LIBRARY Gamma6 (Ares 0.6): rulesmd.ini's in Ares 0.1 to 0.5.
+		PlaceAnim((Library::Points ? Library::Gamma6::First_Anim(Library::Gamma6::FirstIonBlast, rules->IonBlast) : rules->IonBlast), centre); // +0x298
 	}
 	Announce("EVA_GeneticMutatorActivated");
 	bool quiet = false;
@@ -1466,7 +1469,8 @@ void LaunchMutator(SuperClass & super, CellStruct const & cell, bool isPlayer)
 	}
 	if (quiet) {
 	} else {
-		VocClass::PlayAtPos(rules->GeneticMutatorActivateSound, centre, 0); // +0x250
+		// LIBRARY Gamma6 (Ares 0.6): rulesmd.ini's in Ares 0.1 to 0.5.
+		VocClass::PlayAtPos((Library::Points ? Library::Gamma6::First_Int(Library::Gamma6::FirstMutatorSound, rules->GeneticMutatorActivateSound) : rules->GeneticMutatorActivateSound), centre, 0); // +0x250
 	}
 	RadarEventClass::Create(13, cell);
 	bool chosen = false;
@@ -1512,7 +1516,8 @@ void LaunchForceShield(SuperClass & super, CellStruct const & cell, bool isPlaye
 	}
 	if (own) {
 	} else {
-		PlaceAnim(rules->ForceShieldInvokeAnim, centre); // +0x34C
+		// LIBRARY Gamma6 (Ares 0.6): rulesmd.ini's in Ares 0.1 to 0.5.
+		PlaceAnim((Library::Points ? Library::Gamma6::First_Anim(Library::Gamma6::FirstShieldAnim, rules->ForceShieldInvokeAnim) : rules->ForceShieldInvokeAnim), centre); // +0x34C
 	}
 	bool chosen = false;
 	if constexpr (Library::Points) {
@@ -1572,6 +1577,9 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 	int const kind = Type->Type; // type +0xB4; the jump table at 0x6CDE44
 	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 (Ares 0.8): the launch counted for the AI's
+		// defence.
+		Library::Gamma6::Note_Launch();
 		// LIBRARY Gamma1 (Ares 0.1): Type=Firestorm switches the wall on.
 		if (Library::Gamma1::Launch_Firestorm(this)) {
 			return;
@@ -2096,7 +2104,8 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		CellClass * const where = map.GetCellAt(cell);
 		CoordStruct centre;
 		where->GetCoords(&centre);
-		int const radius = rules->PsychicRevealRadius; // +0xFEC
+		// LIBRARY Gamma6 (Ares 0.6): rulesmd.ini's in Ares 0.1 to 0.5.
+		int const radius = (Library::Points ? Library::Gamma6::First_Int(Library::Gamma6::FirstRevealRadius, rules->PsychicRevealRadius) : rules->PsychicRevealRadius); // +0xFEC
 		bool revealed = false;
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma2 SW.Range= (Ares 0.2): the weapon's own area,
@@ -2118,7 +2127,8 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		} else {
 			CoordStruct again;
 			where->GetCoords(&again);
-			VocClass::PlayAtPos(rules->PsychicRevealActivateSound, again, 0); // +0x254
+			// LIBRARY Gamma6 (Ares 0.6): rulesmd.ini's in Ares 0.1 to 0.5.
+			VocClass::PlayAtPos((Library::Points ? Library::Gamma6::First_Int(Library::Gamma6::FirstRevealSound, rules->PsychicRevealActivateSound) : rules->PsychicRevealActivateSound), again, 0); // +0x254
 		}
 		if (isPlayer) {
 			Unready("EVA_PsychicRevealReady");

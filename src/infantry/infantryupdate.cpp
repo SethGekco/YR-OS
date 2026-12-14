@@ -14,6 +14,7 @@
 #include "cell/cellclass.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -575,6 +576,13 @@ void InfantryClass::UpdateFiring()
 			// a primary slot without a weapon (null: a fault); this makes
 			// nothing scatter for it.
 			armed = primary != nullptr;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 PreventScatter= (Ares 0.7): the primary's
+			// warhead.
+			if (primary != nullptr && Library::Gamma6::Prevent_Scatter(primary->Warhead)) {
+				armed = false;
+			}
 		}
 		if (armed && primary->Speed < RulesClass::Instance->Incoming) { // +0xA8; +0x16C0
 			CoordStruct const from = Location; // +0x9C

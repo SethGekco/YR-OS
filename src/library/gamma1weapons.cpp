@@ -3,6 +3,7 @@
 #include "audio/vocclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "super/superweapontypeclass.h"
 #include "types/weapontypeclass.h"
@@ -92,7 +93,8 @@ int Spy_Plane_Count(SuperWeaponTypeClass const * type)
 int Nuke_Sound(SuperWeaponTypeClass const * type, int sound)
 {
 	SuperKeys const * const keys = Keys_Of(type);
-	return keys != nullptr && keys->NukeSound != -2 ? keys->NukeSound : sound;
+	// Gamma 6: rulesmd.ini's DigSound in series 1 to 5.
+	return keys != nullptr && keys->NukeSound != -2 ? keys->NukeSound : Gamma6::First_Int(Gamma6::FirstDigSound, sound);
 }
 
 void Reset_Weapons()

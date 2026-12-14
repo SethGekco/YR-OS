@@ -387,7 +387,8 @@ void Reset_Prisms();
 // its MindControlVictimModifier= share and its controller the
 // controller's MindControlSelfModifier= share, unless the earner's first
 // house is allied with the controller's. Trainable=no earns nothing. The
-// experience is VeterancyStruct::Add's times the share.
+// experience is VeterancyStruct::Add's times the share. Gamma 6 adds the
+// spawn shares (gamma6.h, "Spawners").
 void Read_Experience_Keys(TechnoTypeClass const * type, INIClass * ini);
 bool Share_Experience(TechnoClass * victim, TechnoClass * destroyer, int cost);
 void Reset_Experience();

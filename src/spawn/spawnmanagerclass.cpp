@@ -45,6 +45,7 @@ bool SpawnManagerClass::UpdateTarget()
 }
 
 #include "library/gamma3.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
@@ -444,7 +445,15 @@ TakeOffStruct const TakeOff = {"V3TAKOFF", 0x28, 0x28};
 // executable shares at 0x6B7663).
 void SendHome(AircraftClass * unit, TechnoClass * owner)
 {
-	unit->SetDestination(owner, true); // slot 288
+	AbstractClass * home = owner;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 (Ares 0.6): a carrier in the air through its
+		// cell.
+		if (CellClass * const cell = Library::Gamma6::Home_Cell(owner)) {
+			home = cell;
+		}
+	}
+	unit->SetDestination(home, true); // slot 288
 	unit->SetTarget(nullptr);          // slot 242
 	unit->QueueMission(Mission::Move, false); // slot 122
 }

@@ -16,6 +16,7 @@
 #include "library/alpha1.h"
 #include "library/alpha5.h"
 #include "library/gamma1.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
@@ -158,7 +159,15 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 			// The attacker's position (the zero position, 0xA8F200, were
 			// there none; only read with an attacker).
 			CoordStruct const from = attacker->Location; // +0x9C
-			Scatter(from, false, false); // slot 93
+			bool held = false;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma6 PreventScatter= (Ares 0.7).
+				held = Library::Gamma6::Prevent_Scatter(warhead);
+			}
+			if (held) {
+			} else {
+				Scatter(from, false, false); // slot 93
+			}
 			if (PanicDurationLeft < 100) { // +0x6D4
 				if (Type->Fraidycat) { // +0xEBF
 					PanicDurationLeft = 300;

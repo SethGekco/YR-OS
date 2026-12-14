@@ -8,6 +8,7 @@
 #include "library/alpha7.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/stricmp.h"
@@ -321,31 +322,34 @@ void Start_Storm(SuperWeaponTypeClass const * type)
 		return;
 	}
 	Running.Active = true;
+	// An Ares clone's value not given: rulesmd.ini's in series 2 to 5
+	// (Gamma 6), else the live global.
+	bool const ares = clone->Ares;
+	auto const First = [ares](int which, int live) { return ares ? Gamma6::First_Int(which, live) : live; };
 	std::strcpy(Running.Text, clone->Text);
 	std::strcpy(Running.Text2, clone->Text2);
-	Running.Deferment = clone->Deferment.Or(rules->LightningDeferment);
-	Running.Damage = clone->Damage.Or(rules->LightningDamage);
-	Running.Duration = clone->Duration.Or(rules->LightningStormDuration);
-	Running.HitDelay = clone->HitDelay.Or(rules->LightningHitDelay);
-	Running.ScatterDelay = clone->ScatterDelay.Or(rules->LightningScatterDelay);
-	Running.CellSpread = clone->CellSpread.Or(rules->LightningCellSpread);
-	Running.Separation = clone->Separation.Or(rules->LightningSeparation);
-	Running.PrintText = clone->PrintText.Or(rules->LightningPrintText);
+	Running.Deferment = clone->Deferment.Or(First(Gamma6::FirstLightningDeferment, rules->LightningDeferment));
+	Running.Damage = clone->Damage.Or(First(Gamma6::FirstLightningDamage, rules->LightningDamage));
+	Running.Duration = clone->Duration.Or(First(Gamma6::FirstLightningDuration, rules->LightningStormDuration));
+	Running.HitDelay = clone->HitDelay.Or(First(Gamma6::FirstLightningHitDelay, rules->LightningHitDelay));
+	Running.ScatterDelay = clone->ScatterDelay.Or(First(Gamma6::FirstLightningScatterDelay, rules->LightningScatterDelay));
+	Running.CellSpread = clone->CellSpread.Or(First(Gamma6::FirstLightningCellSpread, rules->LightningCellSpread));
+	Running.Separation = clone->Separation.Or(First(Gamma6::FirstLightningSeparation, rules->LightningSeparation));
+	Running.PrintText = clone->PrintText.Or(ares ? Gamma6::First_Bool(Gamma6::FirstLightningPrintText, rules->LightningPrintText) : rules->LightningPrintText);
 	Running.Warhead = clone->Warhead.Or(rules->LightningWarhead);
-	Running.Sound = clone->Sound.Or(rules->StormSound);
+	Running.Sound = clone->Sound.Or(First(Gamma6::FirstStormSound, rules->StormSound));
 	// An Ares clone's lists not given: the globals, rulesmd.ini's in
 	// series 2 and 3 (Gamma 4).
-	bool const ares = clone->Ares;
 	Running.Sounds = clone->SoundsGiven ? clone->Sounds
 		: ares ? Gamma4::Lightning_Sounds_Default(rules->LightningSounds) : rules->LightningSounds;
 	Running.Clouds = clone->CloudsGiven ? clone->Clouds
 		: ares ? Gamma4::Lightning_Anims_Default(Gamma4::Anims::Clouds, rules->WeatherConClouds) : rules->WeatherConClouds;
 	Running.Bolts = clone->BoltsGiven ? clone->Bolts
 		: ares ? Gamma4::Lightning_Anims_Default(Gamma4::Anims::Bolts, rules->WeatherConBolts) : rules->WeatherConBolts;
-	Running.BoltExplosion = clone->BoltExplosion.Or(rules->WeatherConBoltExplosion);
+	Running.BoltExplosion = clone->BoltExplosion.Or(ares ? Gamma6::First_Anim(Gamma6::FirstBoltExplosion, rules->WeatherConBoltExplosion) : rules->WeatherConBoltExplosion);
 	Running.Ares = clone->Ares;
 	if (clone->Ares) {
-		Running.Outage = clone->Outage.Or(rules->LightningStormDuration);
+		Running.Outage = clone->Outage.Or(First(Gamma6::FirstLightningDuration, rules->LightningStormDuration));
 		Running.OutageAffects = clone->OutageAffects;
 		Running.ScatterCount = clone->ScatterCount;
 		Running.IgnoreRods = clone->IgnoreRods;
