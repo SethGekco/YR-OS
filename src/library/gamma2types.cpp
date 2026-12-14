@@ -81,6 +81,7 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Carryall_Keys(type, ini);
 	Read_Abduction_Keys(type, ini);
 	Read_Reverse_Keys(type, ini);
+	Read_Cameo_PCX(type);
 	if (ini->Exists(type->ID, "IronCurtain.Modifier")) {
 		auto const found = CurtainModifier.find(Upper(type->ID));
 		double const before = found != CurtainModifier.end() ? found->second : 1.0;

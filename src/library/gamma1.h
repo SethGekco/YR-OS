@@ -85,6 +85,9 @@ bool Delete_Stuck_Mutation();
 // VeteranInfantry, VeteranUnits or VeteranAircraft. Null outside the
 // series (gamemd's choice is made then).
 SHPStruct * Cameo(TechnoTypeClass const * type);
+// Whether the player builds `type` veteran, as above (false outside the
+// series or without a player).
+bool Veteran_Cameo(TechnoTypeClass const * type);
 
 // "Secret Lab Boon Weighting" and "Too Many Secret Labs" (Type 1): every
 // Secret Lab of BuildingClass::SecretLabs gets a boon drawn from the

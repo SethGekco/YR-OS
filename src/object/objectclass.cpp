@@ -10,6 +10,7 @@
 #include "graphics/shpstruct.h"
 #include "layer/logicclass.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "linetrail/linetrail.h"
 #include "runtime/fixes.h"
@@ -1731,6 +1732,10 @@ bool ObjectClass::SpawnParachuted(CoordStruct const & coords)
 	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}); // 0x565730
 	if (cell == nullptr) {
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2p1): a vehicle's stale OnBridge cleared.
+		Library::Gamma2::Drop_Off_Bridge(this);
 	}
 	// On a bridge head the drop lands on the bridge, which must stand
 	// (cell flag 0x200, YRpp: Bridge).

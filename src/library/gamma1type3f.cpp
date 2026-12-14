@@ -12,6 +12,7 @@
 #include "graphics/shpstruct.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/stricmp.h"
@@ -160,6 +161,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		return;
 	}
 	Read_Sidebar_Palette(type, ini);
+	Gamma2::Read_Sidebar_PCX(type, ini); // Gamma 2's SidebarPCX=
 	char value[0x28];
 	if (ini->ReadString(type->ID, "Type", "", value, sizeof value) > 0) {
 		if (Platform_Stricmp(value, "Firestorm") == 0) {

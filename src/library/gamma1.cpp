@@ -100,6 +100,12 @@ SHPStruct * Cameo(TechnoTypeClass const * type)
 	return type->Cameo;
 }
 
+bool Veteran_Cameo(TechnoTypeClass const * type)
+{
+	HouseClass const * const player = HouseClass::CurrentPlayer;
+	return In_Series() && type != nullptr && player != nullptr && Builds_Veteran(player, type);
+}
+
 bool Assign_Secret_Labs()
 {
 	if (!In_Series()) {

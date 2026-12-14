@@ -21,6 +21,8 @@ class INIClass;
 class LaserDrawClass;
 class ObjectClass;
 class ObjectTypeClass;
+class Surface;
+class SuperWeaponTypeClass;
 class CellClass;
 class CCINIClass;
 class ConvertClass;
@@ -470,6 +472,34 @@ bool Reverse_Engineered(HouseClass const * house, TechnoTypeClass const * type);
 void Reverse_Engineer(BuildingClass * building, TechnoClass * victim);
 void Undo_Reverse_Engineer(BuildingClass * building, HouseClass * spyHouse, bool evented);
 void Reset_Reverse();
+
+// PCX cameos (gamma2cameo.cpp): [UnitArt] CameoPCX= and AltCameoPCX=
+// (the art INI's image section; Read_Cameo_PCX, from Read_Techno_Type)
+// and [SuperWeapon] SidebarPCX= (Read_Sidebar_PCX, from Gamma 1's
+// Read_Super_Weapon_Type); file names with the extension, kept in lower
+// case (PCX caches by such names); a later read without a key keeps it.
+// Cameo_PCX: the file for a type (AltCameoPCX= for what the player
+// builds veteran, as the SHP's AltCameo) or a super weapon; null: none.
+// Draw_Cameo_PCX (StripClass's cameo slot, in place of the SHP; false:
+// the SHP): the file read once (as a 16-bit picture; one that cannot be
+// read is not asked again) and copied onto the sidebar at `where`
+// (Blit_Cameo: within `clip` and the surface, magenta left out).
+void Read_Cameo_PCX(TechnoTypeClass const * type);
+void Read_Sidebar_PCX(SuperWeaponTypeClass const * type, INIClass * ini);
+char const * Cameo_PCX(TechnoTypeClass const * type, SuperWeaponTypeClass const * super);
+bool Blit_Cameo(Surface * dest, Surface * source, Point2D const & where, RectangleStruct const & clip);
+bool Draw_Cameo_PCX(TechnoTypeClass const * type, SuperWeaponTypeClass const * super, Point2D const & where,
+	RectangleStruct const & clip);
+void Reset_Cameos();
+
+// 0.2p1's fix "bridges jammed by tank paradrop" (no doc text; the cause
+// modelled): gamemd's SpawnParachuted only ever sets OnBridge (over a
+// bridge's cells), and a drop refused there puts the trooper back aboard
+// with the flag kept, so a later drop elsewhere lands it "on a bridge"
+// off one. Drop_Off_Bridge (SpawnParachuted, before the bridge test): in
+// the series a vehicle's OnBridge is cleared first (infantry keep
+// gamemd's).
+void Drop_Off_Bridge(ObjectClass * object);
 
 // "Remappable Walls" (Type 2): the colour scheme a Wall=yes overlay is
 // drawn in (CellClass::DrawOverlay): the scheme of the house the cell's

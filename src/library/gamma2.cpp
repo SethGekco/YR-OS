@@ -97,6 +97,13 @@ int Hijacker_Refund(TechnoClass const * unit)
 	return InfantryTypeClass::Array.Items[index]->GetRefund(unit->Owner, false);
 }
 
+void Drop_Off_Bridge(ObjectClass * object)
+{
+	if (In_Series() && object != nullptr && object->WhatAmI() == AbstractType::Unit) {
+		object->OnBridge = false;
+	}
+}
+
 void Slaves_Follow(TechnoClass * master, HouseClass * house)
 {
 	if (!In_Series() || master == nullptr || house == nullptr || master->SlaveManager == nullptr) {
@@ -185,6 +192,7 @@ void Reset()
 	Reset_Carryalls();
 	Reset_Abductors();
 	Reset_Reverse();
+	Reset_Cameos();
 }
 
 } // namespace Gamma2

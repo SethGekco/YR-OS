@@ -5,6 +5,7 @@
 
 #include "sidebar/sidebarclass.h"
 
+#include "library/gamma2.h"
 #include "runtime/fixes.h"
 #include "bitfont/bitfont.h"
 #include "convert/colorscheme.h"
@@ -157,6 +158,7 @@ void DrawSlot(StripClass & strip, int row, int column, bool full, bool busy, Rec
 	bool hover = false;
 	WideChar const * name = nullptr;
 	TechnoTypeClass * type = nullptr;
+	SuperWeaponTypeClass const * superType = nullptr; // Gamma 2's SidebarPCX=
 	int const slot = (row + strip.TopRowIndex) * 2 + column; // +0x44
 	int x = SidebarClass::CameoColumnSpacing * column - DSurface::SidebarBounds.X + strip.Location.X; // 0xB0B4FC; 0x886F90; +0x20
 	int y = SidebarClass::CameoRowSpacing * row + 1 + strip.Location.Y;                               // 0xB0B500; +0x24
@@ -188,6 +190,9 @@ void DrawSlot(StripClass & strip, int row, int column, bool full, bool busy, Rec
 			}
 			if (known) {
 				SuperWeaponTypeClass * const weaponType = SuperWeaponTypeClass::ArrayItems[index]; // 0xA8E334, unchecked
+				if constexpr (Library::Points) {
+					superType = weaponType;
+				}
 				name = weaponType->UIName;          // +0x60
 				cameo = index < static_cast<unsigned>(SuperWeaponTypeClass::ArrayCount) // 0xA8E340
 					? weaponType->SidebarImage : nullptr; // +0xB8
@@ -269,7 +274,14 @@ void DrawSlot(StripClass & strip, int row, int column, bool full, bool busy, Rec
 		return;
 	}
 	Point2D const where{x, y};
-	if (cameo != nullptr) {
+	bool pcx = false; // Gamma 2's PCX picture drawn
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 CameoPCX, AltCameoPCX, SidebarPCX (Ares 0.2): a
+		// PCX picture in place of the SHP.
+		pcx = Library::Gamma2::Draw_Cameo_PCX(type, superType, where, clip);
+	}
+	if (pcx) {
+	} else if (cameo != nullptr) {
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma1 (Ares 0.1): [Art] CameoPalette=, [SuperWeapon]
 			// SidebarPalette=.
