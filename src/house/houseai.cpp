@@ -8,6 +8,8 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/math.h"
@@ -86,7 +88,16 @@ bool HouseClass::Fire_SW(int index, CellStruct const & cell)
 	SuperClass * const super = Supers.Items[index]; // +0x258
 	SuperClass * dependent = nullptr;
 	if (super->Type->PostClick) { // +0x28, +0xEE
-		dependent = Supers.Items[super->Type->PreDependent]; // +0xF0
+		bool chosen = false;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 (Ares 0.2): the chronosphere aimed first, not
+			// PreDependent=.
+			chosen = Library::Gamma2::Pre_Dependent(this, dependent);
+		}
+		if (chosen) {
+		} else {
+			dependent = Supers.Items[super->Type->PreDependent]; // +0xF0
+		}
 		if (dependent != nullptr) {
 			super->ChronoMapCoords = dependent->ChronoMapCoords; // +0x62
 		}

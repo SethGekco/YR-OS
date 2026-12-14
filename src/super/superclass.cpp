@@ -1745,10 +1745,16 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		// 5 above the raised centre (0x437090, the sum 0x6CE240), and
 		// CreateChronoAnim adds 5 more.
 		CreateChronoAnim(RaisedCentre(cell) + Vector3D<int>(0, 0, 5)); // 0x6CB3A0
+		int warp = 4;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 SW.PostDependent= (Ares 0.2): the warp named,
+			// else the first ChronoWarp; this chronosphere remembered.
+			warp = Library::Gamma2::Post_Dependent(this, warp);
+		}
 		if (isPlayer) {
 			// The player aims the warp next: the constant 4 (no ready line
 			// is silenced).
-			Unsorted::CurrentSWType = 4;
+			Unsorted::CurrentSWType = warp;
 			return;
 		}
 		if (Animation != nullptr) { // +0x68
@@ -1994,6 +2000,8 @@ bool SuperClass::ClickFire(bool isPlayer, CellStruct const & cell)
 	Launch(cell, isPlayer); // 0x6CC390
 	if constexpr (Library::Points) {
 		Library::Gamma1::End_Fire(this, cell);
+		// LIBRARY Gamma2 SW.CreateRadarEvent= (Ares 0.2).
+		Library::Gamma2::Fired(this, cell);
 	}
 	if (!Type->PostClick) {
 		IsReady = false;

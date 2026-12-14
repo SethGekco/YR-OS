@@ -193,6 +193,7 @@ void Reset()
 	Reset_Abductors();
 	Reset_Reverse();
 	Reset_Cameos();
+	Reset_Super_Keys();
 }
 
 } // namespace Gamma2

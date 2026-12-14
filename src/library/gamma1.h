@@ -903,6 +903,10 @@ void Read_Super_Weapon_Kinds(SuperWeaponTypeClass * type, INIClass * ini);
 int Spy_Plane_Type(SuperWeaponTypeClass const * type);
 Mission Spy_Plane_Mission(SuperWeaponTypeClass const * type);
 bool Is_New_Type(SuperWeaponTypeClass const * type);
+// Gamma 2 (0.2): a sonar whose SW.Range= is negative uncloaks the whole
+// map; Sonar_Action (after Gamma 2's keys) makes it fire from the cameo
+// (Action 0) and Cannot_Aim lets it be fired at any cell.
+void Sonar_Action(SuperWeaponTypeClass * type);
 bool Cannot_Aim(SuperWeaponTypeClass const * type, CellStruct const & cell);
 void Launch_New_Type(SuperClass * super, CellStruct const & cell);
 void Super_Types_Update(HouseClass * house);

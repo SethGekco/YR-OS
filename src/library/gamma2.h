@@ -22,7 +22,9 @@ class LaserDrawClass;
 class ObjectClass;
 class ObjectTypeClass;
 class Surface;
+class SuperClass;
 class SuperWeaponTypeClass;
+enum class AbstractType : int;
 class CellClass;
 class CCINIClass;
 class ConvertClass;
@@ -500,6 +502,49 @@ void Reset_Cameos();
 // the series a vehicle's OnBridge is cleared first (infantry keep
 // gamemd's).
 void Drop_Off_Bridge(ObjectClass * object);
+
+// Superweapons' general keys (gamma2supers.cpp), read by Read_Super_Keys
+// (from Gamma 1's Read_Super_Weapon_Type, after its kinds): SW.Range=
+// (one value: a radius in cells, negative for the whole map; two: a
+// rectangle width,height about the cell, the odd cell to the right and
+// below), SW.CreateRadarEvent= (Fired, after ClickFire's launch: a
+// SuperweaponActivated radar event at the cell), SW.AffectsHouse= (none,
+// owner, allies, team, enemies, all; comma-combined), SW.AffectsTarget=
+// (land, water, empty, infantry, units, buildings: no land or water word
+// allows both, no other word everything; units are vehicles and
+// aircraft), SW.Deferment= (frames) and SW.PostDependent= (the weapon the
+// chronosphere's first click aims next, else the first ChronoWarp:
+// Post_Dependent, which remembers the chronosphere; Pre_Dependent gives
+// the warp that one, else the house's first chronosphere, in place of
+// PreDependent=). In the series PreClick= is the chronosphere's (kind 3),
+// PostClick= the ChronoWarp's (kind 4) and PreDependent= none, whatever
+// the INI says. In_Range, Range_Radius (the radius; a rectangle or no key:
+// `fallback`), Deferment, House_Mask, Target_Mask: the keys or `fallback`
+// (the type's default); House_Allowed, Target_Allowed, Affects: a house or
+// a thing (no techno: the empty ground) against the masks.
+enum { Affects_Owner = 1, Affects_Allies = 2, Affects_Enemies = 4 };
+enum {
+	Target_Land = 1,
+	Target_Water = 2,
+	Target_Empty = 4,
+	Target_Infantry = 8,
+	Target_Units = 16,
+	Target_Buildings = 32
+};
+void Read_Super_Keys(SuperWeaponTypeClass * type, INIClass * ini);
+bool In_Range(SuperWeaponTypeClass const * type, CellStruct const & centre, CellStruct const & cell, double fallback);
+double Range_Radius(SuperWeaponTypeClass const * type, double fallback);
+int Deferment(SuperWeaponTypeClass const * type, int fallback);
+int House_Mask(SuperWeaponTypeClass const * type, int fallback);
+int Target_Mask(SuperWeaponTypeClass const * type, int fallback);
+bool House_Allowed(int mask, HouseClass const * firer, HouseClass const * house);
+bool Target_Allowed(int mask, bool water, AbstractType kind);
+bool Affects(SuperWeaponTypeClass const * type, HouseClass const * firer, TechnoClass const * techno, bool water,
+	int houses, int targets);
+void Fired(SuperClass const * super, CellStruct const & cell);
+int Post_Dependent(SuperClass const * super, int fallback);
+bool Pre_Dependent(HouseClass const * house, SuperClass * & dependent);
+void Reset_Super_Keys();
 
 // "Remappable Walls" (Type 2): the colour scheme a Wall=yes overlay is
 // drawn in (CellClass::DrawOverlay): the scheme of the house the cell's

@@ -180,6 +180,8 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 	Read_Super_Weapon_Keys(type, ini);
 	Read_Super_Weapon_General(type, ini);
 	Read_Super_Weapon_Kinds(type, ini);
+	Gamma2::Read_Super_Keys(type, ini); // Gamma 2's general keys
+	Sonar_Action(type);
 }
 
 void Read_Bullet_Type(BulletTypeClass const * type, INIClass * ini)

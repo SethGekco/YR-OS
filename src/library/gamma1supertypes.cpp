@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -44,7 +45,7 @@ struct TypeKeys
 	std::string SpyType = "SPYP";                  // SpyPlane.Type=
 	Mission SpyMission = Mission::SpyplaneApproach; // SpyPlane.Mission=
 	int SonarRange = 0;                            // SonarPulse.Range= (cells)
-	int SonarDelay = 0;                            // SonarPulse.Delay= (frames)
+	int SonarDelay = -1;                           // SonarPulse.Delay= (frames; -1: none given)
 	WarheadTypeClass * Warhead = nullptr;          // GenericWarhead.Warhead=
 	int Damage = 0;                                // GenericWarhead.Damage=
 	std::vector<TechnoTypeClass *> Deliver;        // SW.Deliver=
@@ -121,25 +122,38 @@ CellStruct Cell_Of(TechnoClass * techno)
 	return *techno->GetMapCoords(&buffer);
 }
 
-void Sonar_Pulse(TypeKeys const & keys, CellStruct const & centre)
+void Sonar_Pulse(SuperClass const * super, TypeKeys const & keys, CellStruct const & centre)
 {
 	int const square = keys.SonarRange * keys.SonarRange;
+	// Gamma 2 (0.2): SW.Range= (10 cells; negative: the whole map),
+	// SW.AffectsHouse= (enemies), SW.AffectsTarget= (water) and a delay
+	// of 60 frames when none is given.
+	bool const series2 = Gamma_Series() >= 2;
+	int const delay = series2 && keys.SonarDelay < 0 ? 60 : keys.SonarDelay;
 	for (int i = 0; i < TechnoClass::Array.Count; ++i) {
 		TechnoClass * const techno = TechnoClass::Array.Items[i];
 		if (techno == nullptr || !techno->IsAlive || techno->InLimbo) {
 			continue;
 		}
 		CellStruct const at = Cell_Of(techno);
-		int const dx = at.X - centre.X;
-		int const dy = at.Y - centre.Y;
-		if (dx * dx + dy * dy > square || MapClass::Instance.GetCellAt(at)->Land != LandType::Water) {
-			continue;
+		bool const water = MapClass::Instance.GetCellAt(at)->Land == LandType::Water;
+		if (series2) {
+			if (!Gamma2::In_Range(super->Type, centre, at, 10.0)
+				|| !Gamma2::Affects(super->Type, super->Owner, techno, water, Gamma2::Affects_Enemies, Gamma2::Target_Water)) {
+				continue;
+			}
+		} else {
+			int const dx = at.X - centre.X;
+			int const dy = at.Y - centre.Y;
+			if (dx * dx + dy * dy > square || !water) {
+				continue;
+			}
 		}
 		if (techno->CloakState == 1 || techno->CloakState == 2) { // cloaking, cloaked
 			techno->Uncloak(false);
 		}
-		if (keys.SonarDelay > 0) {
-			Held[techno->UniqueID] = Unsorted::CurrentFrame + keys.SonarDelay;
+		if (delay > 0) {
+			Held[techno->UniqueID] = Unsorted::CurrentFrame + delay;
 		}
 	}
 }
@@ -250,7 +264,9 @@ void Read_Super_Weapon_Kinds(SuperWeaponTypeClass * type, INIClass * ini)
 			keys.SpyMission = static_cast<Mission>(mission);
 		}
 	}
-	keys.SonarRange = ini->ReadInteger(section, "SonarPulse.Range", keys.SonarRange);
+	if (Gamma_Series() < 2) { // Gamma 2 (0.2): SW.Range= (gamma2supers.cpp)
+		keys.SonarRange = ini->ReadInteger(section, "SonarPulse.Range", keys.SonarRange);
+	}
 	keys.SonarDelay = ini->ReadInteger(section, "SonarPulse.Delay", keys.SonarDelay);
 	// Gamma 2 (0.2): named SW.Warhead, SW.Damage, Deliver.Types and
 	// Deliver.Buildups.
@@ -289,8 +305,25 @@ bool Is_New_Type(SuperWeaponTypeClass const * type)
 	return keys != nullptr && keys->Kind != NewKind::None;
 }
 
+bool Whole_Map_Sonar(SuperWeaponTypeClass const * type)
+{
+	TypeKeys const * const keys = Keys_Of(type);
+	return keys != nullptr && keys->Kind == NewKind::SonarPulse && Gamma_Series() >= 2
+		&& Gamma2::Range_Radius(type, 10.0) < 0.0;
+}
+
+void Sonar_Action(SuperWeaponTypeClass * type)
+{
+	if (Whole_Map_Sonar(type)) {
+		type->Action = 0; // fired from the cameo
+	}
+}
+
 bool Cannot_Aim(SuperWeaponTypeClass const * type, CellStruct const & cell)
 {
+	if (Whole_Map_Sonar(type)) {
+		return false;
+	}
 	TypeKeys const * const keys = Keys_Of(type);
 	// "it can only be fired into water cells"
 	return keys != nullptr && keys->Kind == NewKind::SonarPulse
@@ -306,7 +339,7 @@ void Launch_New_Type(SuperClass * super, CellStruct const & cell)
 	switch (keys->Kind) {
 	case NewKind::SonarPulse:
 		if (!Cannot_Aim(super->Type, cell)) {
-			Sonar_Pulse(*keys, cell);
+			Sonar_Pulse(super, *keys, cell);
 		}
 		break;
 	case NewKind::GenericWarhead:
