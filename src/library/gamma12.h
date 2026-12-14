@@ -21,6 +21,7 @@ class ObjectTypeClass;
 class SuperClass;
 class SuperWeaponTypeClass;
 class TActionClass;
+class TEventClass;
 class TeamClass;
 class TechnoClass;
 class TechnoTypeClass;
@@ -398,7 +399,7 @@ int Auxiliary_Power(HouseClass const * house);
 void Give_Auxiliary_Power(HouseClass * house, int power);
 bool Kept_Online(BuildingClass const * building);
 void Battery_Overpower(BuildingClass * building);
-int Trigger_Action(TActionClass const * action, TriggerClass * trigger);
+int Trigger_Action(TActionClass const * action, TriggerClass * trigger, ObjectClass * object);
 bool Script_Step(TeamClass * team, ScriptActionNode const & node);
 void Reset_Battery();
 
@@ -429,6 +430,100 @@ void Forget_Delivered(ObjectClass const * object);
 bool Hunter_Harvests(UnitTypeClass const * type);
 bool Release_Harvester(UnitClass * unit);
 void Reset_Kinds();
+
+// Trigger events 62 to 88 and KeepAlive= (gamma12events.cpp;
+// new/triggerevents, new/keepalive).
+// - Event_Attach (TEventClass::GetAttachType): 75, 76, 78, 81, 82, 87, 88
+//   the house's (8: its tags hear event 8 every 8 frames), 77 and 86 the
+//   logic's (0x10: every frame), the rest from 62 to 85 the object's (2).
+// - Event_Occured (TEventClass::HasOccured, first; -1 not ours). The
+//   situational ones: 78 while the trigger's house has reverse engineered
+//   the type named (Gamma 2's Reverse_Engineered); 81 and 82 while the
+//   trigger's house has at least / fewer than Value of the type named, 86
+//   while all houses have no more than Value (counted as Tech Type Exists
+//   counts: the whole techno array); 87 and 88 (persistent) once the house
+//   Value names (Gamma 7's Event_House: Player @ X too) has no KeepAlive
+//   object / building. The incidental ones are true only for their own
+//   raise and never in the Armageddon mode; the by-house ones (63, 65, 68,
+//   70, 72, 74, 84, 85) when the raise's house is the one Value names;
+//   67 to 70, 75 to 77, 79, 80 and 85 persistent.
+// - The raises, by-house kind first: Raise_Emp (Gamma 1's EMP, after its
+//   loop, for those still in the techno array: 63/62 disabled, 65/64 a
+//   healing EMP's waking; the firer's house); Raise_Spotlight
+//   (BuildingLightClass's sweep, after Enemy In Spotlight); Raise_Driver_
+//   Killed (Gamma 2's Kill_Driver: 68/67, the killer's house);
+//   Raise_Vehicle_Taken (70/69: InfantryClass's hijack before Entered By,
+//   UnitClass's run-over hijack, Gamma 2's Reclaim by a driver);
+//   Raise_Abduction (Gamma 2's abduction, after the taking: 72/71 on the
+//   victim by the abductor's house, 74/73 on the abductor by the victim's
+//   first house); Raise_Reversed (Gamma 2's reverse engineering: 80 for
+//   the type put in, then 79); Raise_Attacked (ObjectClass::ReceiveDamage,
+//   a hit that does not kill: 84/83, the attacker's house, else the
+//   attacking house); Raise_Death (TechnoClass::RegisterDestruction and
+//   RegisterKill, before gamemd's death events: 84/83, then 85);
+//   Super_Launched (SuperClass::Launch: 75 to the owner's tags, 77 to the
+//   logic's, near the waypoint as Comes Near Waypoint: 0x500 leptons,
+//   Modelled from the cell's centre on the ground plane); Super_
+//   Deactivated (SuperClass::ClickFire, a draining weapon switched off:
+//   76). Modelled: a drain running out is no deactivation.
+// - [TechnoType] KeepAlive= (Read_Event_Keys; Keeps_Alive: given, else yes
+//   for a building neither Insignificant= nor DontScore=): once any type
+//   gives it (Keep_Alive_Given), a short game's house is beaten
+//   (HouseClass::Update) when it has no KeepAlive object (Kept_Alive) and
+//   none of the BaseUnit= vehicles, instead of no building. Kept_Alive
+//   remembers the object it found (Forget_Keeper drops a destroyed one).
+unsigned Event_Attach(int kind);
+int Event_Occured(TEventClass * event, int raised, HouseClass * house, bool * persistent);
+void Read_Event_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Keeps_Alive(TechnoTypeClass const * type);
+bool Keep_Alive_Given();
+bool Kept_Alive(HouseClass const * house, bool buildings);
+void Forget_Keeper(TechnoClass const * techno);
+void Raise_Emp(TechnoClass * techno, bool on, HouseClass const * by);
+void Raise_Spotlight(BuildingClass * building);
+void Raise_Driver_Killed(TechnoClass * vehicle, HouseClass const * by);
+void Raise_Vehicle_Taken(TechnoClass * vehicle, HouseClass const * by);
+void Raise_Abduction(TechnoClass * abductor, TechnoClass * victim, HouseClass const * victimHouse);
+void Raise_Reversed(BuildingClass * building, TechnoTypeClass const * type);
+void Raise_Attacked(ObjectClass * object, TechnoClass * attacker, HouseClass const * by);
+void Raise_Death(TechnoClass * techno, TechnoClass * destroyer, HouseClass const * by);
+void Super_Launched(SuperClass const * super, CellStruct const & cell);
+void Super_Deactivated(SuperClass const * super);
+void Reset_Events();
+
+// Trigger actions 147 to 149, team scripts 66 to 70 and Convert.Script=
+// (gamma12actions.cpp; new/triggeractions, new/scripts,
+// new/typeconversion), from Trigger_Action's and Script_Step's defaults:
+// - Map_Action: 147,0,<house>,..: Gamma 2's Remove_Driver on every
+//   vehicle whose tag holds the trigger, to the house (TActionClass's
+//   FindHouseByIndex; -1 the Special house; no such house, nothing); 148,
+//   0,<eva>,..: Eva_Voice, the voice Gamma 4's Eva_Type answers from then
+//   on (-1 none: -2; -3 never set); 149,0,<group>,..: the Group of the
+//   techno that set the trigger off.
+// - Team_Script: 66,0 Remove_Driver on the team's vehicles (to the Special
+//   house); 67,0 each CanDrive= or VehicleThief= soldier (Gamma 2's
+//   Steals) is sent (Capture, the vehicle its destination) to the closest
+//   vehicle it may hijack or drive (Gamma 2's Hijackable, no train) and
+//   leaves the team; Taking_Vehicle (the top of FootClass::Mission_
+//   Capture) keeps it on the way, sends it to the next closest once that
+//   one is gone or no longer to be taken, and stops it (Guard) when there
+//   is none; one sent elsewhere since is no longer followed (Forget_Taker
+//   at its death); 68,0 Gamma 11's Convert into each member's
+//   [TechnoType] Convert.Script= (none: unaffected; Read_Action_Keys, a
+//   type of the member's kind); 69,<frames> and 70,<frames>: Gamma 10's
+//   Script_Hold (no cloaking, no firing; 0 ends it).
+// Modelled: the soldiers' distance is straight (no path asked); 148's
+// voice is every player's (the action runs on every computer); the voice
+// and the takers are not saved; 3.0's restated conversion rules are Gamma
+// 11's (spotlights and attached effects unchanged).
+int Map_Action(TActionClass const * action, TriggerClass * trigger, ObjectClass * object);
+bool Team_Script(TeamClass * team, ScriptActionNode const & node);
+void Read_Action_Keys(TechnoTypeClass const * type, INIClass * ini);
+TechnoTypeClass * Script_Type(TechnoTypeClass const * type);
+int Eva_Voice();
+bool Taking_Vehicle(FootClass * foot);
+void Forget_Taker(TechnoClass const * techno);
+void Reset_Actions();
 void Reset_Technos();
 
 // The series' [General] keys (from Library::Read_General).

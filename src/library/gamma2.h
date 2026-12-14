@@ -311,6 +311,13 @@ bool Steals(InfantryClass const * infantry);
 bool Neutralised(TechnoClass const * vehicle);
 bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhead, ObjectClass * attacker,
 	bool selected);
+// Remove_Driver (Gamma 12's trigger action 147 and team script 66): the
+// same taking without a warhead, to `owner` (null: the Special house):
+// not for a neutralised vehicle or one the house has, a PROTECTED_DRIVER
+// (Gamma 10), Iron-Curtained or force-shielded one, nor as
+// ProtectedDriver= and ProtectedDriver.MinHealth= (Gamma 7), Organic= and
+// Natural= spare it.
+bool Remove_Driver(UnitClass * vehicle, HouseClass * owner);
 bool Reclaim(InfantryClass * driver, TechnoClass * vehicle);
 
 // Prism forwarding (gamma2prism.cpp; Read_Prism_Keys, from

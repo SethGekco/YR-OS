@@ -12,6 +12,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma11.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma7.h"
 #include "library/gamma8.h"
@@ -403,6 +404,7 @@ void Apply_EMP(WarheadTypeClass const * warhead, CoordStruct const & coords, Tec
 	int const spread = FPU::Ftol(warhead->CellSpread);
 	bool const series2 = Gamma_Series() >= 2;
 	std::vector<TechnoClass *> doomed; // Gamma 2: destroyed after the loop
+	std::vector<std::pair<TechnoClass *, bool>> evented; // Gamma 12: events 62 to 65 after it
 	for (int i = 0; i < TechnoClass::Array.Count; ++i) {
 		TechnoClass * const techno = TechnoClass::Array.Items[i];
 		if (techno == nullptr || !techno->IsAlive || techno->InLimbo || techno->Health <= 0) {
@@ -445,12 +447,25 @@ void Apply_EMP(WarheadTypeClass const * warhead, CoordStruct const & coords, Tec
 		}
 		if (before <= 0 && after > 0) {
 			Paralyse(techno, firer, warhead);
+			if (techno->AttachedTag != nullptr) {
+				evented.emplace_back(techno, true);
+			}
 		} else if (before > 0 && after == 0) {
 			Wake(techno);
+			if (techno->AttachedTag != nullptr) {
+				evented.emplace_back(techno, false);
+			}
 		}
 	}
 	for (TechnoClass * const techno : doomed) {
 		Gamma2::Emp_Destroy(techno, const_cast<WarheadTypeClass *>(warhead), firer);
+	}
+	// Gamma 12 (Ares 3.0): trigger events 63 and 62, 65 and 64, for those
+	// still there.
+	for (auto const & entry : evented) {
+		if (TechnoClass::Array.FindItemIndex(entry.first) != -1) {
+			Gamma12::Raise_Emp(entry.first, entry.second, house);
+		}
 	}
 }
 

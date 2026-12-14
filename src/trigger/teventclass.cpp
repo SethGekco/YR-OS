@@ -4,6 +4,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "object/objectclass.h"
@@ -96,6 +97,10 @@ unsigned TEventClass::GetAttachType(int eventKind)
 		break;
 	default:
 		break;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 trigger events 62 to 88 (Ares 3.0).
+		flags |= Library::Gamma12::Event_Attach(eventKind);
 	}
 	return flags;
 }
@@ -267,6 +272,13 @@ bool TEventClass::HasOccured(int eventKind, HouseClass * house, ObjectClass * ob
 	bool * persistent, TechnoClass * source)
 {
 	int const kind = EventKind; // +0x2C
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 trigger events 62 to 88 (Ares 3.0).
+		int const answer = Library::Gamma12::Event_Occured(this, eventKind, house, persistent);
+		if (answer != -1) {
+			return answer != 0;
+		}
+	}
 
 	// The kinds that only read the game's state (jump table at 0x71F218).
 	switch (kind) {

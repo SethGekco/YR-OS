@@ -30,6 +30,8 @@ void Reset()
 	Reset_Super_AI();
 	Reset_Battery();
 	Reset_Kinds();
+	Reset_Events();
+	Reset_Actions();
 }
 
 } // namespace Gamma12

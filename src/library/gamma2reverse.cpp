@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma11.h"
+#include "library/gamma12.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
@@ -109,6 +110,7 @@ void Reverse_Engineer(BuildingClass * building, TechnoClass * victim)
 		return;
 	}
 	HouseClass * const house = building->Owner;
+	TechnoTypeClass const * const original = type;
 	// Gamma 11 (Ares 2.0): ReversedAs=.
 	type = Gamma11::Reversed_As(type);
 	// Only what the house could not build.
@@ -121,6 +123,8 @@ void Reverse_Engineer(BuildingClass * building, TechnoClass * victim)
 		Say(kind == AbstractType::InfantryType ? "EVA_ReverseEngineeredInfantry" : "EVA_ReverseEngineeredVehicle");
 		Say("EVA_NewTechnologyAcquired");
 	}
+	// Gamma 12 (Ares 3.0): trigger events 80 (the type put in) and 79.
+	Gamma12::Raise_Reversed(building, original);
 }
 
 void Undo_Reverse_Engineer(BuildingClass * building, HouseClass * spyHouse, bool evented)

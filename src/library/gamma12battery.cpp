@@ -261,7 +261,7 @@ void Battery_Overpower(BuildingClass * building)
 	}
 }
 
-int Trigger_Action(TActionClass const * action, TriggerClass * trigger)
+int Trigger_Action(TActionClass const * action, TriggerClass * trigger, ObjectClass * object)
 {
 	if (!In_Series() || action == nullptr) {
 		return -1;
@@ -277,7 +277,8 @@ int Trigger_Action(TActionClass const * action, TriggerClass * trigger)
 		return 1;
 	}
 	default:
-		return -1;
+		// 147 to 149 (gamma12actions.cpp).
+		return Map_Action(action, trigger, object);
 	}
 }
 
@@ -293,7 +294,8 @@ bool Script_Step(TeamClass * team, ScriptActionNode const & node)
 		team->StepCompleted = true;
 		return true;
 	default:
-		return false;
+		// 66 to 70 (gamma12actions.cpp).
+		return Team_Script(team, node);
 	}
 }
 

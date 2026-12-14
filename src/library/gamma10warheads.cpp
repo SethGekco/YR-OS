@@ -204,6 +204,22 @@ bool Weapons_Disabled(TechnoClass const * techno)
 	return In_Series() && Held(Disabled, techno);
 }
 
+void Script_Hold(TechnoClass * techno, bool sonar, int frames)
+{
+	if (!In_Series() || techno == nullptr) {
+		return;
+	}
+	std::unordered_map<int, int> & map = sonar ? SonarHeld : Disabled;
+	if (frames <= 0) {
+		map.erase(techno->UniqueID);
+		return;
+	}
+	if (sonar && (techno->CloakState == 1 || techno->CloakState == 2)) { // cloaking, cloaked
+		techno->Uncloak(false);
+	}
+	map[techno->UniqueID] = Unsorted::CurrentFrame + frames;
+}
+
 void Reset_Warheads()
 {
 	Warheads.clear();

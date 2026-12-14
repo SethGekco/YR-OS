@@ -4,6 +4,7 @@
 #include "convert/colorscheme.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma12.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "side/sideclass.h"
@@ -155,6 +156,11 @@ int Eva_Type(int side)
 {
 	if (!In_Series()) {
 		return -1;
+	}
+	// Gamma 12 (Ares 3.0): trigger action 148's voice.
+	int const forced = Gamma12::Eva_Voice();
+	if (forced != -3) {
+		return forced;
 	}
 	int const kind = Default_Kind(side);
 	int type = kind; // Allied 0, Russian 1, Yuri 2

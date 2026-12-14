@@ -648,6 +648,10 @@ bool UnitClass::TryCrushCell(CellStruct const & cell, bool warn)
 			// A hijacker on its way into this vehicle takes it over instead.
 			TechnoClass * const thief = static_cast<TechnoClass *>(object);
 			IsOwnedByCurrentPlayer = thief->IsOwnedByCurrentPlayer; // +0x41A
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma12 trigger events 70 and 69 (Ares 3.0).
+				Library::Gamma12::Raise_Vehicle_Taken(this, thief->Owner);
+			}
 			Disappear(false);                                       // slot 55
 			HouseClass * house = thief->Owner;
 			if constexpr (Library::Points) {

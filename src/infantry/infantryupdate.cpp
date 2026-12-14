@@ -13,6 +13,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -407,6 +408,11 @@ bool InfantryClass::UpdateVehicleTheft()
 				if (Library::Gamma2::Reclaim(this, vehicle)) {
 					return true;
 				}
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma12 trigger events 70 and 69 (Ares 3.0), before
+				// Entered By.
+				Library::Gamma12::Raise_Vehicle_Taken(vehicle, Owner);
 			}
 			if (vehicle->AttachedTag != nullptr) { // +0x34
 				vehicle->AttachedTag->RaiseEvent(1, this, CellStruct{InitialValues::g_a8f1e0, InitialValues::g_a8f1e2},

@@ -385,7 +385,11 @@ void HouseClass::Update()
 					}
 				}
 			}
-			beaten = OwnedBuildings < 1 && vehicles < 1;
+			// LIBRARY Gamma12 KeepAlive= (Ares 3.0): given anywhere, the
+			// KeepAlive objects instead of the buildings.
+			beaten = (Library::Points && Library::Gamma12::Keep_Alive_Given() ? !Library::Gamma12::Kept_Alive(this, false)
+						  : OwnedBuildings < 1)
+				&& vehicles < 1;
 		} else {
 			int total = OwnedBuildings + ActiveUnitTypes.GetTotal() + ActiveInfantryTypes.GetTotal()
 				+ ActiveAircraftTypes.GetTotal(); // +0x5564, +0x5578, +0x558C; 0x49FB60

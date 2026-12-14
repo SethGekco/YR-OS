@@ -16,6 +16,7 @@
 #include "infantry/infantryclass.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
+#include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/gamma9.h"
 #include "parasite/parasiteclass.h"
@@ -208,6 +209,7 @@ bool Take(TechnoClass * firer, AbstractClass * target, AbductorKeys const & keys
 	}
 	FootClass * const victim = static_cast<FootClass *>(target);
 	TechnoTypeClass const * const victimType = victim->GetTechnoType();
+	HouseClass * const victimHouse = victim->Owner;
 	CoordStruct where;
 	victim->GetCoords(&where);
 	if (keys.Anim != nullptr) {
@@ -245,6 +247,8 @@ bool Take(TechnoClass * firer, AbstractClass * target, AbductorKeys const & keys
 		static_cast<AircraftClass *>(firer)->HasPassengers = true;
 	}
 	victim->Undiscover();
+	// Gamma 12 (Ares 3.0): trigger events 72 and 71, 74 and 73.
+	Gamma12::Raise_Abduction(firer, victim, victimHouse);
 	return true;
 }
 

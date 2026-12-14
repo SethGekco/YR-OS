@@ -7,6 +7,7 @@
 #include "graphics/matrix3dmath.h"
 #include "house/houseclass.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -184,5 +185,9 @@ void BuildingLightClass::Update()
 		// The cell is the word pair at 0x89C4F0, which only its static
 		// initializer (0x4357B0) writes: the zero cell.
 		building->AttachedTag->RaiseEvent(0x23, building, CellStruct{0, 0}, false, nullptr); // 0x6E53A0
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma12 trigger event 66 (Ares 3.0).
+			Library::Gamma12::Raise_Spotlight(building);
+		}
 	}
 }

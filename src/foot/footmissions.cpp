@@ -10,6 +10,8 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma12.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -47,6 +49,13 @@ CellClass * CellUnder(CoordStruct const & coords)
 // gamemd 0x4D4B20 FootClass::Mission_Capture()
 int FootClass::Mission_Capture()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 team script 67 (Ares 3.0): a soldier sent to take
+		// a vehicle keeps on, or goes for the next one, or stops.
+		if (Library::Gamma12::Taking_Vehicle(this)) {
+			return RateFrames(*this);
+		}
+	}
 	InfantryClass * const infantry
 		= WhatAmI() == AbstractType::Infantry ? static_cast<InfantryClass *>(this) : nullptr; // slot 11
 	bool headed = false;

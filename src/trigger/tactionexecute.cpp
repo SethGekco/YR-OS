@@ -333,7 +333,7 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 	default:
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma12 (Ares 3.0): actions 146 to 149.
-			int const answer = Library::Gamma12::Trigger_Action(this, trigger);
+			int const answer = Library::Gamma12::Trigger_Action(this, trigger, object);
 			if (answer != -1) {
 				return answer != 0;
 			}

@@ -160,9 +160,9 @@ void TestBattery()
 	action.ActionKind = 146;
 	action.Value = 0x2325;
 	action.Value2 = 5;
-	CheckIs("146 without a trigger: no house", Library::Gamma12::Trigger_Action(&action, nullptr), 0);
+	CheckIs("146 without a trigger: no house", Library::Gamma12::Trigger_Action(&action, nullptr, nullptr), 0);
 	action.ActionKind = 147;
-	CheckIs("147 not yet", Library::Gamma12::Trigger_Action(&action, nullptr), -1);
+	CheckIs("147 without a trigger: nothing", Library::Gamma12::Trigger_Action(&action, nullptr, nullptr), 0);
 
 	Library::Clear();
 	Check("cleared", !Library::Gamma12::Is_Battery(&battery) && Library::Gamma12::Auxiliary_Power(&house) == 0);

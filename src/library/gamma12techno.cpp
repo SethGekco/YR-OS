@@ -51,6 +51,8 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Base_Keys(type, ini);
 	Read_Radial_Keys(type, ini);
 	Read_Fix_Keys(type, ini);
+	Read_Event_Keys(type, ini);
+	Read_Action_Keys(type, ini);
 	if (!In_Series() || type == nullptr || ini == nullptr || !ini->Exists(type->ID, "ClonedAs")) {
 		return;
 	}

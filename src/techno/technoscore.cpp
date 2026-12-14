@@ -194,6 +194,8 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 		Library::Alpha5::Give_Bounty(this, destroyer, cost);
 		// LIBRARY Gamma8 Bounty= (Ares 0.C).
 		Library::Gamma8::Give_Bounty(this, destroyer);
+		// LIBRARY Gamma12 trigger events 84, 83 and 85 (Ares 3.0).
+		Library::Gamma12::Raise_Death(this, destroyer, nullptr);
 	}
 	Raise_Death_Events(this, destroyer != nullptr);
 	if (GetTechnoType()->DontScore) { // +0xC9F
@@ -294,6 +296,10 @@ void TechnoClass::RegisterKill(HouseClass * destroyer)
 		}
 	}
 	int cost = type->GetActualCost(Owner);
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 trigger events 84, 83 and 85 (Ares 3.0).
+		Library::Gamma12::Raise_Death(this, nullptr, destroyer);
+	}
 	Raise_Death_Events(this, destroyer != nullptr);
 	if (destroyer != nullptr) {
 		cost = Worth(this, destroyer, cost);

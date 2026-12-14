@@ -19,6 +19,7 @@
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
+#include "library/gamma12.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
 #include "library/gamma9.h"
@@ -335,6 +336,63 @@ void Forget_Hijack(TechnoClass const * vehicle)
 	}
 }
 
+namespace {
+
+// Kill_Driver's and Remove_Driver's taking of the driver.
+void Take_Driver(UnitClass * vehicle, HouseClass * owner, TechnoClass * killer, bool selected)
+{
+	// The first passenger its Operator= asks for is the driver and dies;
+	// the others are put down around it (those with no room die).
+	bool driver = false;
+	CellStruct buffer;
+	CellStruct const centre = *vehicle->GetMapCoords(&buffer);
+	while (vehicle->Passengers.FirstPassenger != nullptr) {
+		FootClass * const passenger = vehicle->RemoveFirstPassenger();
+		if (passenger == nullptr) {
+			break;
+		}
+		bool placed = false;
+		if (!driver && Gamma1::Is_Operator(vehicle, passenger)) {
+			driver = true;
+		} else {
+			passenger->OnBridge = vehicle->OnBridge;
+			for (int i = 0; i < CellSpread::NumCells[1] && !placed; ++i) {
+				CellStruct const at{static_cast<short>(centre.X + Unsorted::CellSpreadTable[i].X),
+					static_cast<short>(centre.Y + Unsorted::CellSpreadTable[i].Y)};
+				CoordStruct where{at.X * 256 + 128, at.Y * 256 + 128, 0};
+				where.Z = MapClass::Instance.GetZPos(where);
+				placed = passenger->Unlimbo(where, DirType::North);
+			}
+		}
+		if (placed) {
+			passenger->Transporter = nullptr;
+			CoordStruct const nowhere{InitialValues::g_b1cfe8, InitialValues::g_b1cfec, InitialValues::g_b1cff0};
+			passenger->Scatter(nowhere, true, false);
+			passenger->QueueMission(passenger->Owner->IsControlledByHuman() ? Mission::Guard : Mission::Hunt, false);
+			if (selected) {
+				passenger->Select();
+			}
+		} else {
+			passenger->RegisterDestruction(killer);
+			passenger->UnInit();
+		}
+	}
+	// A thief inside was its driver; a mind-control link is dropped, and
+	// a mind controller lets go.
+	vehicle->HijackerInfantryType = -1;
+	KilledPilots.erase(vehicle->UniqueID);
+	Consumed.erase(vehicle->UniqueID);
+	Drop_Link(vehicle);
+	if (vehicle->CaptureManager != nullptr) {
+		vehicle->CaptureManager->FreeAll();
+	}
+	vehicle->SetOwningHouse(owner, false);
+	vehicle->Deactivate();
+	Neutral[vehicle->UniqueID] = true;
+}
+
+} // namespace
+
 bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhead, ObjectClass * attacker,
 	bool selected)
 {
@@ -387,58 +445,42 @@ bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhe
 	if (!Gamma10::Driver_Chance(warhead)) {
 		return false;
 	}
-	// The first passenger its Operator= asks for is the driver and dies;
-	// the others are put down around it (those with no room die).
-	bool driver = false;
-	CellStruct buffer;
-	CellStruct const centre = *vehicle->GetMapCoords(&buffer);
-	while (vehicle->Passengers.FirstPassenger != nullptr) {
-		FootClass * const passenger = vehicle->RemoveFirstPassenger();
-		if (passenger == nullptr) {
-			break;
-		}
-		bool placed = false;
-		if (!driver && Gamma1::Is_Operator(vehicle, passenger)) {
-			driver = true;
-		} else {
-			passenger->OnBridge = vehicle->OnBridge;
-			for (int i = 0; i < CellSpread::NumCells[1] && !placed; ++i) {
-				CellStruct const at{static_cast<short>(centre.X + Unsorted::CellSpreadTable[i].X),
-					static_cast<short>(centre.Y + Unsorted::CellSpreadTable[i].Y)};
-				CoordStruct where{at.X * 256 + 128, at.Y * 256 + 128, 0};
-				where.Z = MapClass::Instance.GetZPos(where);
-				placed = passenger->Unlimbo(where, DirType::North);
-			}
-		}
-		if (placed) {
-			passenger->Transporter = nullptr;
-			CoordStruct const nowhere{InitialValues::g_b1cfe8, InitialValues::g_b1cfec, InitialValues::g_b1cff0};
-			passenger->Scatter(nowhere, true, false);
-			passenger->QueueMission(passenger->Owner->IsControlledByHuman() ? Mission::Guard : Mission::Hunt, false);
-			if (selected) {
-				passenger->Select();
-			}
-		} else {
-			passenger->RegisterDestruction(killer);
-			passenger->UnInit();
-		}
-	}
-	// A thief inside was its driver; a mind-control link is dropped, and
-	// a mind controller lets go.
-	vehicle->HijackerInfantryType = -1;
-	KilledPilots.erase(vehicle->UniqueID);
-	Consumed.erase(vehicle->UniqueID);
-	Drop_Link(vehicle);
-	if (vehicle->CaptureManager != nullptr) {
-		vehicle->CaptureManager->FreeAll();
-	}
-	vehicle->SetOwningHouse(owner, false);
-	vehicle->Deactivate();
-	Neutral[vehicle->UniqueID] = true;
+	Take_Driver(vehicle, owner, killer, selected);
 	// Gamma 11 (Ares 2.0): KillDriver.RemoveVeterancy= (the owner changed).
 	if (Gamma11::Removes_Veterancy(warhead)) {
 		vehicle->Veterancy.Reset();
 	}
+	// Gamma 12 (Ares 3.0): trigger events 68 and 67.
+	Gamma12::Raise_Driver_Killed(vehicle, killer != nullptr ? killer->Owner : nullptr);
+	return true;
+}
+
+bool Remove_Driver(UnitClass * vehicle, HouseClass * owner)
+{
+	if (!In_Series() || vehicle == nullptr) {
+		return false;
+	}
+	if (owner == nullptr) {
+		owner = Special_House();
+	}
+	if (owner == nullptr || vehicle->InLimbo || !vehicle->IsAlive || Neutralised(vehicle) || vehicle->Owner == owner) {
+		return false;
+	}
+	// Gamma 10 (0.E): PROTECTED_DRIVER; the Iron Curtain and the force
+	// shield.
+	if ((Gamma10::In_Series() && Gamma10::Has_Ability(vehicle, Gamma10::ProtectedDriver)) || vehicle->IsIronCurtained()) {
+		return false;
+	}
+	TechnoTypeClass const * const type = vehicle->GetTechnoType();
+	bool const shielded = Flag(Protected, Upper(type->ID));
+	double const minHealth = Gamma7::Driver_Min_Health(type, shielded);
+	if ((shielded && minHealth <= 0.0) || type->Organic || type->Natural
+		|| (minHealth < 1.0 && vehicle->GetHealthPercentage() > minHealth)) {
+		return false;
+	}
+	Take_Driver(vehicle, owner, nullptr, vehicle->IsSelected);
+	// Gamma 12 (Ares 3.0): trigger event 67.
+	Gamma12::Raise_Driver_Killed(vehicle, nullptr);
 	return true;
 }
 
@@ -474,6 +516,8 @@ bool Reclaim(InfantryClass * driver, TechnoClass * vehicle)
 		vehicle->Reactivate();
 		driver->UnInit();
 	}
+	// Gamma 12 (Ares 3.0): trigger events 70 and 69.
+	Gamma12::Raise_Vehicle_Taken(vehicle, house);
 	return true;
 }
 

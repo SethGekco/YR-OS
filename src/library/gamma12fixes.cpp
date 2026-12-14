@@ -221,6 +221,10 @@ void Forget_Techno(TechnoClass * techno)
 	Warped.erase(techno);
 	// Deliver.BaseNormal=no (gamma12superkinds.cpp).
 	Forget_Delivered(techno);
+	// KeepAlive= (gamma12events.cpp).
+	Forget_Keeper(techno);
+	// Team script 67 (gamma12actions.cpp).
+	Forget_Taker(techno);
 	// 3.0p1: the aircraft tracker keeps no destroyed unit.
 	AircraftTrackerClass & tracker = AircraftTrackerClass::Instance;
 	for (auto & row : tracker.TrackerVectors) {

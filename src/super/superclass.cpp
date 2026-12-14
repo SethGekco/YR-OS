@@ -1585,6 +1585,8 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		// LIBRARY Gamma6 (Ares 0.8): the launch counted for the AI's
 		// defence.
 		Library::Gamma6::Note_Launch();
+		// LIBRARY Gamma12 trigger events 75 and 77 (Ares 3.0).
+		Library::Gamma12::Super_Launched(this, cell);
 		// LIBRARY Gamma1 (Ares 0.1): Type=Firestorm switches the wall on.
 		if (Library::Gamma1::Launch_Firestorm(this)) {
 			return;
@@ -2172,6 +2174,8 @@ bool SuperClass::ClickFire(bool isPlayer, CellStruct const & cell)
 				if (Library::Gamma2::Unstoppable(Type)) {
 					return false;
 				}
+				// LIBRARY Gamma12 trigger event 76 (Ares 3.0).
+				Library::Gamma12::Super_Deactivated(this);
 			}
 			ChargeDrainState = 1;
 			int const time = CustomChargeTime != -1 ? CustomChargeTime : Type->RechargeTime; // +0x24; type +0xB0

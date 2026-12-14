@@ -10,6 +10,7 @@
 #include "graphics/shpstruct.h"
 #include "layer/logicclass.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "linetrail/linetrail.h"
@@ -1604,6 +1605,16 @@ DamageState ObjectClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 	}
 	if (!IsAlive) {
 		return result;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 trigger events 84 and 83 (Ares 3.0): any hit, with
+		// a source or not (a fatal one as the death's).
+		if (result != DamageState::NowDead) {
+			Library::Gamma12::Raise_Attacked(this, static_cast<TechnoClass *>(attacker), attackingHouse);
+		}
+		if (!IsAlive) {
+			return result;
+		}
 	}
 	if (attacker != nullptr && AttachedTag != nullptr && result != DamageState::NowDead) {
 		AttachedTag->RaiseEvent(6, this, none, false, static_cast<TechnoClass *>(attacker));

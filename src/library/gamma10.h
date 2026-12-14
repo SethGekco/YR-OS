@@ -104,6 +104,10 @@ void Apply_Durations(WarheadTypeClass const * warhead, CoordStruct const & coord
 bool Effect_Blocked(WarheadTypeClass const * warhead, TechnoClass const * techno);
 bool Sonar_Holds(TechnoClass const * techno);
 bool Weapons_Disabled(TechnoClass const * techno);
+// Script_Hold (Gamma 12's team scripts 69 and 70, Ares 3.0): the sonar
+// (uncloaked first) or the disabled weapons for `frames` from now, in
+// place of any hold; 0 or less ends it.
+void Script_Hold(TechnoClass * techno, bool sonar, int frames);
 void Reset_Warheads();
 
 // RelativeDamage= (gamma10damage.cpp; new/warheads/relativedamage, 0.E;
