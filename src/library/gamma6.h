@@ -653,6 +653,78 @@ char const * Kind_Ready_Text(SuperWeaponTypeClass const * type);
 void Forget_Hunter(TechnoClass const * techno);
 void Reset_Hunter();
 
+// 0.8's EMPulse super weapon (gamma6empulse.cpp). Type=EMPulse: Gamma
+// 1's new kind 6 (Gamma 2's AI: none, as the page's default). Read_Pulse_
+// Super (the family 2 super weapon read): EMPulse.Cannons= (building
+// types; none given: every EMPulseCannon=yes type), EMPulse.TargetSelf=
+// (no), EMPulse.Linked= (no), EMPulse.PulseBall= (PULSBALL; none: no
+// ball), EMPulse.PulseDelay= (32), SW.MaxCount= (1; below 0: no limit),
+// SW.RangeMinimum= (0: off; below 0: the Primary's MinimumRange) and
+// SW.RangeMaximum= (-1: the Primary's Range; Range=-2 reaches all), in
+// cells from the cannon's centre cell. Pulse_Cannon: a live building of
+// the firer's of those types with a Primary. Pulse_Cannons: those within
+// range of the cell (TargetSelf: all; Linked: all when one is), in the
+// house's building order, up to SW.MaxCount=. Pulse_Out_Of_Range (Out_Of_
+// Range, the targeting cursor; not with TargetSelf): no cannon. Launch_
+// Pulse (Gamma 1's Launch_New_Type): each cannon with TargetSelf has one
+// bullet of its Primary detonated on it at once (as a death weapon; it
+// harms itself only with DamageSelf=yes); an EMPulseCannon=yes cannon
+// fires as gamemd's (Mission_Missile at the house's EMPTarget: turned,
+// the ball, the delay, one bullet thrown) with this weapon's
+// Pulse_Ball and Pulse_Delay; any other building fires its Primary at
+// the cell, uncharged; the cannons fired back. In the series a pulse
+// cannon's ball is looked up safely and a Primary with no Report= sound
+// plays none (the page's two crash fixes). Forget_Pulse (~TechnoClass)
+// drops a cannon's weapon. Modelled: the cell distances, the building
+// order for SW.MaxCount=, and EMPTarget shared by the house's cannons.
+void Read_Pulse_Super(SuperWeaponTypeClass const * type, INIClass * ini);
+bool Is_Pulse(SuperWeaponTypeClass const * type);
+bool Pulse_Cannon(SuperWeaponTypeClass const * type, BuildingClass * building, HouseClass const * firer);
+bool Pulse_In_Range(SuperWeaponTypeClass const * type, BuildingClass * building, CellStruct const & cell);
+std::vector<BuildingClass *> Pulse_Cannons(SuperWeaponTypeClass const * type, HouseClass * firer, CellStruct const & cell);
+bool Pulse_Out_Of_Range(SuperWeaponTypeClass const * type, HouseClass const * firer, CellStruct const & cell);
+int Launch_Pulse(SuperClass * super, CellStruct const & cell);
+AnimTypeClass * Pulse_Ball(BuildingClass const * cannon);
+int Pulse_Delay(BuildingClass const * cannon);
+void Forget_Pulse(TechnoClass const * techno);
+void Reset_Pulse();
+
+// 0.8's Toggle Power (gamma6power.cpp). Read_Power_General
+// (Read_General): [General] TogglePowerAllowed= (no), TogglePowerDelay=
+// (45 frames; below 0: no AI), TogglePowerCursor= and
+// TogglePowerNoCursor= (Gamma 1's cursor keys, one line or separate;
+// gamemd's cursor for both actions, the cannot cursor 60, by default; no
+// minimap form: "not supported"), [IQ] TogglePower= (-1: no AI).
+// Add_Power_Command (Game::Init_Commands, before the keys are read):
+// "Toggle Power" in the Interface category, always listed; it turns
+// gamemd's power toggle mode (DisplayClass::SetTogglePowerMode) on and off
+// only with TogglePowerAllowed=yes (Toggle_Allowed). Toggle_Cursor
+// (DisplayClass's action cursor): action 0x21 (may toggle) and 0x22 (may
+// not) show TogglePowerCursorId and TogglePowerNoCursorId (their data:
+// gamma6cursor.h). Shows_Power_Off (TechnoClass::DrawExtras): a building
+// switched off (HasPower false, of a type that drains or is Powered)
+// shows POWEROFF.SHP to its owner and the observer only; Marker_Shift:
+// with the wrench shown too, the wrench half its width left and the image
+// half its width right (modelled). Power_Update (HouseClass::Update): a
+// computer house of IQ at least [IQ] TogglePower= checks every
+// TogglePowerDelay= frames, not while drained or blacked out
+// (PowerBlackoutTimer: a spy's, a force shield's); short of power it
+// switches off its TogglePower=yes buildings that drain, super weapons'
+// first, base defences last, until the drain is met; with power to spare
+// it switches them on again, base defences first, while the power
+// lasts; the buildings changed back. Modelled: the order within a rank
+// (the house's building order) and the command's text.
+int const TogglePowerCursorId = 0x1F1;
+int const TogglePowerNoCursorId = 0x1F2;
+void Read_Power_General(CCINIClass * ini);
+void Add_Power_Command();
+bool Toggle_Allowed();
+int Toggle_Cursor(int action);
+bool Shows_Power_Off(BuildingClass const * building);
+int Marker_Shift(BuildingClass const * building, bool wrench);
+int Power_Update(HouseClass * house);
+void Reset_Power();
+
 // 0.7's infantry cloaking fix (bugfixes/type2; gamma6fixes.cpp).
 // Uncloak_To_Fire (InfantryClass::UpdateFiring, the CLOAKED answer): only
 // when the weapon reaches the target, as UnitClass's UpdateFiring asks;

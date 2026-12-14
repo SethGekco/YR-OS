@@ -294,6 +294,9 @@ void InfantryClass::UpdatePosition(int how)
 						// rebuilt and the engineer stays out.
 						if (BuildingClass * const rebuilt = Library::Gamma1::Rebuild_Rubble(building)) {
 							leave(rebuilt);
+							// Gamma6 Rubble.Intact.Remove= (Ares 0.8): then
+							// the rubble goes.
+							Library::Gamma1::Finish_Rubble(rebuilt);
 							return;
 						}
 					}

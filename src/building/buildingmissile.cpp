@@ -14,6 +14,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/alpha2.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -364,6 +365,19 @@ int BuildingClass::Mission_Missile()
 			return 1;
 		}
 		case 1: {
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma6 EMPulse.PulseBall=, EMPulse.PulseDelay=
+				// (Ares 0.8): the launching weapon's ball (none: none; no
+				// such type: none) and delay.
+				if (Library::Gamma6::In_Series()) {
+					if (AnimTypeClass * const ball = Library::Gamma6::Pulse_Ball(this)) {
+						CoordStruct ballBuffer;
+						GameNew<AnimClass>(ball, *GetFLH(&ballBuffer, 0, CoordStruct{0, 0, 0}), 0, 1, 0x600u, 0, false);
+					}
+					MissionStatus = 2;
+					return Library::Gamma6::Pulse_Delay(this);
+				}
+			}
 			// The array is indexed with the answer unchecked: without a
 			// PULSBALL type, the word before it.
 			int const index = AnimTypeClass::FindIndexUnlessNone("PULSBALL"); // 0x819070; 0x422B20
@@ -517,6 +531,13 @@ int BuildingClass::Mission_Missile()
 					// fault for a weapon without Report sounds; this plays
 					// nothing then.
 					play = weapon->Report.Count != 0; // +0xCC
+				}
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma6 (Ares 0.8): no Report= sound, none
+					// played.
+					if (Library::Gamma6::In_Series() && weapon->Report.Count == 0) {
+						play = false;
+					}
 				}
 				if (play) {
 					int const sound = weapon->Report.Items[draw % static_cast<unsigned>(weapon->Report.Count)]; // +0xCC; +0xC0

@@ -32,6 +32,7 @@ class ColorScheme;
 class ConvertClass;
 class FootClass;
 class HouseClass;
+class Randomizer;
 class INIClass;
 class InfantryClass;
 class InfantryTypeClass;
@@ -616,7 +617,22 @@ bool Raided(BuildingClass const * building);
 // cells; a custom one never matches a built-in one): on a mismatch Fatal
 // ends the game, where Gamma 1 put the replacement only when it fit.
 // Modelled: the foundations are compared as the replacement is made.
+// Gamma 6 (0.8): Rubble.Destroyed.Remove= (the building goes, no
+// rubble), .Owner= (default, civilian, special, neutral: Delivery_Owner's
+// houses, the owner when none is in the game), .Strength= (Rubble_Health:
+// 1 to Strength as given, -1 to -99 that percentage, at least 1, anything
+// else full; the rubble's default full), .Anim= (at the building's centre,
+// as it goes or turns rubble); Rubble.Intact.Remove= (the rubble goes
+// once the engineer is out: Rebuild_Rubble answers the rubble itself,
+// Finish_Rubble after the engineer leaves takes it off; an engineer may
+// repair such rubble at full health), .Owner=, .Strength= (default -1,
+// 1%), .Anim= (the rebuilt building's centre, or the rubble's as it
+// goes). Rubble_Owner_Kind: the .Owner= kind (destroyed or intact).
+// Modelled: where the animations play.
 void Read_Rubble(TechnoTypeClass const * type, INIClass * ini);
+int Rubble_Health(int key, int strength);
+int Rubble_Owner_Kind(BuildingTypeClass const * type, bool destroyed);
+void Finish_Rubble(BuildingClass * building);
 void Leave_Rubble(BuildingClass * building);
 BuildingClass * Rebuild_Rubble(BuildingClass * building);
 bool Rubble_Repairable(BuildingClass const * building);
@@ -934,7 +950,14 @@ bool Anim_Keys_Given(SuperWeaponTypeClass const * type);
 // first of the 100 cells around the target (the spread table) it may
 // stand on and Unlimbo takes (infantry share a cell), the house's; a
 // building that may be placed there, built up only with
-// SW.DeliverBuildups=yes (otherwise idle at once).
+// SW.DeliverBuildups=yes (otherwise idle at once). Gamma 6 (0.8):
+// Deliver.Owner= (Deliver_Owner_Kind: 0 invoker, 1 neutral, 2 special, 3
+// civilian; Delivery_Owner: the Neutral country's house, else the first
+// Civilian house; the Special country's; the first Civilian house; none
+// of them in the game: the invoker); the cells tried ring by ring of the
+// spread table, each ring in an order the scenario's generator draws
+// (Delivery_Order: "placed more random", modelled); a unit placed hunts
+// for a computer, guards for a human.
 void Read_Super_Weapon_Kinds(SuperWeaponTypeClass * type, INIClass * ini);
 int Spy_Plane_Type(SuperWeaponTypeClass const * type);
 Mission Spy_Plane_Mission(SuperWeaponTypeClass const * type);
@@ -944,11 +967,14 @@ bool Is_New_Type(SuperWeaponTypeClass const * type);
 // (Action 0) and Cannot_Aim lets it be fired at any cell.
 void Sonar_Action(SuperWeaponTypeClass * type);
 // The new type: 0 none, 1 SonarPulse, 2 GenericWarhead, 3 UnitDelivery;
-// Gamma 6 (0.7): 4 DropPod, 5 HunterSeeker.
+// Gamma 6 (0.7): 4 DropPod, 5 HunterSeeker; (0.8) 6 EMPulse.
 int New_Kind(SuperWeaponTypeClass const * type);
 bool Cannot_Aim(SuperWeaponTypeClass const * type, CellStruct const & cell);
 void Launch_New_Type(SuperClass * super, CellStruct const & cell);
 void Super_Types_Update(HouseClass * house);
+int Deliver_Owner_Kind(SuperWeaponTypeClass const * type);
+HouseClass * Delivery_Owner(int kind, HouseClass * invoker);
+void Delivery_Order(int * order, int count, Randomizer & random);
 bool Sonar_Holds(TechnoClass const * techno);
 
 // The weapons' effects (gamma1waves.cpp), read with the weapon

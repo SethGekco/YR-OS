@@ -17,6 +17,8 @@
 #include "map/cellspread.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
+#include "runtime/randomizer.h"
+#include "scenario/scenarioclass.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
 #include "techno/technoclass.h"
@@ -41,8 +43,8 @@ namespace Gamma1 {
 namespace {
 
 // Gamma 6 (0.7): DropPod (gamma6droppod.cpp), HunterSeeker
-// (gamma6hunter.cpp).
-enum class NewKind { None, SonarPulse, GenericWarhead, UnitDelivery, DropPod, HunterSeeker };
+// (gamma6hunter.cpp); (0.8) EMPulse (gamma6empulse.cpp).
+enum class NewKind { None, SonarPulse, GenericWarhead, UnitDelivery, DropPod, HunterSeeker, EMPulse };
 
 struct TypeKeys
 {
@@ -55,6 +57,7 @@ struct TypeKeys
 	int Damage = 0;                                // GenericWarhead.Damage=
 	std::vector<TechnoTypeClass *> Deliver;        // SW.Deliver=
 	bool DeliverBuildups = false;                  // SW.DeliverBuildups=
+	int DeliverOwner = 0;                          // Gamma 6 (0.8) Deliver.Owner=: Delivery_Owner's kind
 };
 std::unordered_map<std::string, TypeKeys> Types; // by the weapon's ID, upper case
 
@@ -193,7 +196,17 @@ void Deliver_One(HouseClass * house, TechnoTypeClass * type, CellStruct const & 
 	bool const building = type->WhatAmI() == AbstractType::BuildingType;
 	bool const infantry = type->WhatAmI() == AbstractType::InfantryType;
 	ObjectClass * made = nullptr;
+	// Gamma 6 (0.8): "placed more random": each ring's cells in an order
+	// the scenario's generator draws.
+	int order[Delivery_Cells];
 	for (int i = 0; i < Delivery_Cells; ++i) {
+		order[i] = i;
+	}
+	if (Gamma_Series() >= 6 && ScenarioClass::Instance != nullptr) {
+		Delivery_Order(order, Delivery_Cells, ScenarioClass::Instance->Random);
+	}
+	for (int n = 0; n < Delivery_Cells; ++n) {
+		int const i = order[n];
 		CellStruct at{static_cast<short>(target.X + Unsorted::CellSpreadTable[i].X),
 			static_cast<short>(target.Y + Unsorted::CellSpreadTable[i].Y)};
 		CellClass * const cell = MapClass::Instance.GetCellAt(at);
@@ -225,6 +238,12 @@ void Deliver_One(HouseClass * house, TechnoTypeClass * type, CellStruct const & 
 			if (building && !buildup) {
 				static_cast<TechnoClass *>(made)->EnterIdleMode(false, false);
 			}
+			if (!building && Gamma_Series() >= 6) {
+				// Gamma 6 (0.8): a computer's units hunt, a human's guard.
+				TechnoClass * const techno = static_cast<TechnoClass *>(made);
+				techno->QueueMission(house->IsControlledByHuman() ? Mission::Guard : Mission::Hunt, false);
+				techno->NextMission();
+			}
 			return;
 		}
 	}
@@ -247,6 +266,7 @@ void Read_Super_Weapon_Kinds(SuperWeaponTypeClass * type, INIClass * ini)
 			: Game_stricmp(value, "UnitDelivery") == 0 ? NewKind::UnitDelivery
 			: Gamma_Series() >= 6 && Game_stricmp(value, "DropPod") == 0 ? NewKind::DropPod
 			: Gamma_Series() >= 6 && Game_stricmp(value, "HunterSeeker") == 0 ? NewKind::HunterSeeker
+			: Gamma_Series() >= 6 && Game_stricmp(value, "EMPulse") == 0 ? NewKind::EMPulse
 			: NewKind::None;
 	}
 	if (keys.Kind != NewKind::None) {
@@ -292,6 +312,42 @@ void Read_Super_Weapon_Kinds(SuperWeaponTypeClass * type, INIClass * ini)
 		}
 	}
 	keys.DeliverBuildups = ini->ReadBool(section, renamed ? "Deliver.Buildups" : "SW.DeliverBuildups", keys.DeliverBuildups);
+	// Gamma 6 (0.8): Deliver.Owner= (invoker, neutral, special, civilian).
+	if (Gamma_Series() >= 6 && ini->ReadString(section, "Deliver.Owner", "", value, sizeof value) != 0) {
+		char const * const owner = Trim(value);
+		keys.DeliverOwner = Game_stricmp(owner, "neutral") == 0 ? 1
+			: Game_stricmp(owner, "special") == 0 ? 2
+			: Game_stricmp(owner, "civilian") == 0 ? 3
+			: 0;
+	}
+}
+
+int Deliver_Owner_Kind(SuperWeaponTypeClass const * type)
+{
+	TypeKeys const * const keys = Keys_Of(type);
+	return keys != nullptr && Gamma_Series() >= 6 ? keys->DeliverOwner : 0;
+}
+
+void Delivery_Order(int * order, int count, Randomizer & random)
+{
+	for (int i = 0; i < count; ++i) {
+		order[i] = i;
+	}
+	// Ring by ring (the spread table's), each ring's cells drawn in turn.
+	int start = 0;
+	for (int ring = 0; ring < 12 && start < count; ++ring) {
+		int end = CellSpread::NumCells[ring];
+		if (end > count) {
+			end = count;
+		}
+		for (int i = start; i < end - 1; ++i) {
+			int const pick = random.RandomRanged(i, end - 1);
+			int const kept = order[i];
+			order[i] = order[pick];
+			order[pick] = kept;
+		}
+		start = end;
+	}
 }
 
 int Spy_Plane_Type(SuperWeaponTypeClass const * type)
@@ -369,6 +425,9 @@ void Launch_New_Type(SuperClass * super, CellStruct const & cell)
 	case NewKind::HunterSeeker:
 		Gamma6::Launch_Hunter_Seeker(super, cell);
 		break;
+	case NewKind::EMPulse:
+		Gamma6::Launch_Pulse(super, cell);
+		break;
 	case NewKind::None:
 		break;
 	}
@@ -392,8 +451,10 @@ void Super_Types_Update(HouseClass * house)
 		if (found == Types.end() || !In_Series()) {
 			continue;
 		}
+		// Gamma 6 (0.8): Deliver.Owner=.
+		HouseClass * const owner = Delivery_Owner(found->second.DeliverOwner, house);
 		for (TechnoTypeClass * type : found->second.Deliver) {
-			Deliver_One(house, type, due.Cell, found->second.DeliverBuildups);
+			Deliver_One(owner, type, due.Cell, found->second.DeliverBuildups);
 		}
 		// Gamma 4 (0.4): SW.ActivationSound= as the units are placed.
 		Gamma4::Delivered(due.Weapon.c_str(), due.Cell);

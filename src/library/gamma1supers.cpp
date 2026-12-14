@@ -2,6 +2,7 @@
 #include "library/gamma1cursor.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
+#include "library/library.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -16,6 +17,7 @@
 #include "text/stricmp.h"
 
 #include <climits>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <unordered_map>
@@ -115,6 +117,18 @@ void Read_Cursor(INIClass * ini, char const * section, char const * prefix, Disp
 		made = std::string(prefix) + name;
 		return made.c_str();
 	};
+	if (Gamma_Series() >= 6) {
+		// Gamma 6 (0.8): the cursor on one line, <base>= (the prefix
+		// without its dot); the separate keys after it.
+		std::string base(prefix);
+		if (!base.empty() && base.back() == '.') {
+			base.pop_back();
+		}
+		char line[0x80];
+		if (ini->ReadString(section, base.c_str(), "", line, sizeof line) != 0) {
+			Cursor_Line(line, cursor);
+		}
+	}
 	cursor.Frame = ini->ReadInteger(section, key("Frame"), cursor.Frame);
 	cursor.Count = ini->ReadInteger(section, key("Count"), cursor.Count);
 	cursor.Interval = ini->ReadInteger(section, key("Interval"), cursor.Interval);
@@ -149,6 +163,44 @@ DisplayClass::MouseCursor Resolved(DisplayClass::MouseCursor const & keys, Displ
 }
 
 } // namespace
+
+void Cursor_Line(char const * line, DisplayClass::MouseCursor & cursor)
+{
+	if (line == nullptr) {
+		return;
+	}
+	char copy[0x80];
+	std::strncpy(copy, line, sizeof copy - 1);
+	copy[sizeof copy - 1] = '\0';
+	int * const numbers[5] = {&cursor.Frame, &cursor.Count, &cursor.Interval, &cursor.MiniFrame, &cursor.MiniCount};
+	int field = 0;
+	char * rest = copy;
+	while (rest != nullptr && field < 7) {
+		char * const comma = std::strchr(rest, ',');
+		if (comma != nullptr) {
+			*comma = '\0';
+		}
+		char * piece = rest;
+		while (*piece == ' ' || *piece == '\t') {
+			++piece;
+		}
+		std::size_t length = std::strlen(piece);
+		while (length > 0 && (piece[length - 1] == ' ' || piece[length - 1] == '\t')) {
+			piece[--length] = '\0';
+		}
+		if (length != 0) {
+			if (field < 5) {
+				*numbers[field] = std::atoi(piece);
+			} else if (field == 5) {
+				cursor.HotX = Hot_Spot(piece, false, cursor.HotX == As_Cursor ? 0x3039 : cursor.HotX);
+			} else {
+				cursor.HotY = Hot_Spot(piece, true, cursor.HotY == As_Cursor ? 0x3039 : cursor.HotY);
+			}
+		}
+		++field;
+		rest = comma != nullptr ? comma + 1 : nullptr;
+	}
+}
 
 void Read_Cursor_Keys(INIClass * ini, char const * section, char const * prefix, DisplayClass::MouseCursor & cursor)
 {
@@ -194,6 +246,10 @@ void Read_Super_Weapon_General(SuperWeaponTypeClass * type, INIClass * ini)
 				keys.Custom = true;
 				break;
 			}
+		}
+		// Gamma 6 (0.8): the one-line Cursor= and NoCursor= too.
+		if (Gamma_Series() >= 6 && (ini->Exists(section, "Cursor") || ini->Exists(section, "NoCursor"))) {
+			keys.Custom = true;
 		}
 	}
 	if (keys.Custom) {

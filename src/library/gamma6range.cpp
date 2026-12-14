@@ -141,7 +141,16 @@ int Designator_Range(TechnoTypeClass const * type)
 
 bool Out_Of_Range(SuperWeaponTypeClass const * type, HouseClass const * firer, CellStruct const & cell)
 {
-	if (!In_Series() || type == nullptr || Ranges.empty()) {
+	if (!In_Series() || type == nullptr) {
+		return false;
+	}
+	// 0.8's EMPulse: its cannons' ranges in place of the granting
+	// buildings' (gamma6empulse.cpp).
+	bool const pulse = Is_Pulse(type);
+	if (pulse && Pulse_Out_Of_Range(type, firer, cell)) {
+		return true;
+	}
+	if (Ranges.empty()) {
 		return false;
 	}
 	auto const found = Ranges.find(type);
@@ -149,7 +158,7 @@ bool Out_Of_Range(SuperWeaponTypeClass const * type, HouseClass const * firer, C
 		return false;
 	}
 	RangeKeys const & keys = found->second;
-	if (keys.Maximum >= 0.0 || keys.Minimum >= 0.0) {
+	if (!pulse && (keys.Maximum >= 0.0 || keys.Minimum >= 0.0)) {
 		bool near = false;
 		for (int i = 0; i < BuildingClass::Array.Count && !near; ++i) {
 			BuildingClass const * const building = BuildingClass::Array.Items[i];

@@ -11,6 +11,7 @@
 #include "library/alpha7.h"
 #include "library/beta2.h"
 #include "library/gamma1.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "runtime/debuglog.h"
 #include "runtime/fixes.h"
@@ -118,6 +119,8 @@ void Game::Init_Commands()
 		Library::Beta2::Add_Commands();
 		// LIBRARY Gamma1 hotkeys (0.1): its four commands.
 		Library::Gamma1::Add_Commands();
+		// LIBRARY Gamma6 Toggle Power (Ares 0.8): its command.
+		Library::Gamma6::Add_Power_Command();
 	}
 
 	Load_Keyboard_Settings(); // 0x533D20; the answer dropped

@@ -157,6 +157,28 @@ MakeOwner Make_Infantry_Owner(AnimTypeClass const * type)
 	return found != Owners.end() ? found->second : MakeOwner::Invoker;
 }
 
+HouseClass * Delivery_Owner(int kind, HouseClass * invoker)
+{
+	HouseClass * owner = nullptr;
+	switch (kind) {
+	case 1:
+		owner = Country_House("Neutral");
+		if (owner == nullptr) {
+			owner = Civilian();
+		}
+		break;
+	case 2:
+		owner = Country_House("Special");
+		break;
+	case 3:
+		owner = Civilian();
+		break;
+	default:
+		break;
+	}
+	return owner != nullptr ? owner : invoker;
+}
+
 HouseClass * Infantry_Owner(AnimTypeClass const * type, HouseClass * invoker, HouseClass * killer, HouseClass * victim)
 {
 	switch (Make_Infantry_Owner(type)) {

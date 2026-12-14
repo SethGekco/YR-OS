@@ -1,5 +1,7 @@
 #include "library/gamma1.h"
 
+#include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "bullet/bulletclass.h"
@@ -12,6 +14,7 @@
 #include "library/library.h"
 #include "scenario/scenarioclass.h"
 #include "techno/technoclass.h"
+#include "text/stricmp.h"
 #include "types/technotypeclass.h"
 
 #include <string>
@@ -45,7 +48,18 @@ struct RubbleKeys
 {
 	std::string Destroyed; // Rubble.Destroyed=
 	std::string Intact;    // Rubble.Intact=
+	// Gamma 6 (0.8): .Remove=, .Owner= (Delivery_Owner's kinds), .Strength=
+	// (Rubble_Health's key; Destroyed full, Intact -1: 1%), .Anim=.
+	bool DestroyedRemove = false;
+	int DestroyedOwner = 0;
+	int DestroyedStrength = 0;
+	std::string DestroyedAnim;
+	bool IntactRemove = false;
+	int IntactOwner = 0;
+	int IntactStrength = -1;
+	std::string IntactAnim;
 };
+BuildingClass * Removing = nullptr; // Rubble.Intact.Remove=: the rubble that goes once the engineer is out
 std::unordered_map<std::string, RubbleKeys> Rubbles;   // building type IDs, upper case
 std::unordered_map<std::string, std::string> Trenches; // building type IDs -> IsTrench= name, both upper case
 
@@ -301,9 +315,80 @@ void Read_Rubble(TechnoTypeClass const * type, INIClass * ini)
 	if (ini->ReadString(section, "Rubble.Intact", "", value, sizeof value) > 0) {
 		keys.Intact = Upper(value);
 	}
-	if (!keys.Destroyed.empty() || !keys.Intact.empty()) {
+	bool more = false;
+	if (Gamma_Series() >= 6) {
+		// Gamma 6 (0.8): Advanced Rubble's own keys.
+		auto const owner = [&](char const * key, int fallback) {
+			if (ini->ReadString(section, key, "", value, sizeof value) <= 0) {
+				return fallback;
+			}
+			more = true;
+			return Game_stricmp(value, "neutral") == 0 ? 1
+				: Game_stricmp(value, "special") == 0 ? 2
+				: Game_stricmp(value, "civilian") == 0 ? 3
+				: 0;
+		};
+		auto const anim = [&](char const * key, std::string & name) {
+			if (ini->ReadString(section, key, "", value, sizeof value) > 0) {
+				name = Game_stricmp(value, "none") == 0 ? std::string() : std::string(value);
+				more = true;
+			}
+		};
+		for (char const * key : {"Rubble.Destroyed.Remove", "Rubble.Destroyed.Strength", "Rubble.Intact.Remove",
+				 "Rubble.Intact.Strength"}) {
+			more = more || ini->Exists(section, key);
+		}
+		keys.DestroyedRemove = ini->ReadBool(section, "Rubble.Destroyed.Remove", keys.DestroyedRemove);
+		keys.DestroyedOwner = owner("Rubble.Destroyed.Owner", keys.DestroyedOwner);
+		keys.DestroyedStrength = ini->ReadInteger(section, "Rubble.Destroyed.Strength", keys.DestroyedStrength);
+		anim("Rubble.Destroyed.Anim", keys.DestroyedAnim);
+		keys.IntactRemove = ini->ReadBool(section, "Rubble.Intact.Remove", keys.IntactRemove);
+		keys.IntactOwner = owner("Rubble.Intact.Owner", keys.IntactOwner);
+		keys.IntactStrength = ini->ReadInteger(section, "Rubble.Intact.Strength", keys.IntactStrength);
+		anim("Rubble.Intact.Anim", keys.IntactAnim);
+	}
+	if (!keys.Destroyed.empty() || !keys.Intact.empty() || more) {
 		Rubbles[Upper(section)] = keys;
 	}
+}
+
+int Rubble_Health(int key, int strength)
+{
+	if (key > 0 && key <= strength) {
+		return key;
+	}
+	if (key < 0 && key >= -99) {
+		int const health = static_cast<int>(static_cast<long long>(strength) * -key / 100);
+		return health > 0 ? health : 1;
+	}
+	return strength;
+}
+
+int Rubble_Owner_Kind(BuildingTypeClass const * type, bool destroyed)
+{
+	if (Rubbles.empty() || type == nullptr || Gamma_Series() < 6) {
+		return 0;
+	}
+	auto const found = Rubbles.find(Upper(type->ID));
+	if (found == Rubbles.end()) {
+		return 0;
+	}
+	return destroyed ? found->second.DestroyedOwner : found->second.IntactOwner;
+}
+
+// Gamma 6 (0.8): Rubble.*.Anim= at the building's centre.
+static void Rubble_Anim(std::string const & name, BuildingClass const * building)
+{
+	if (name.empty() || building == nullptr) {
+		return;
+	}
+	int const index = AnimTypeClass::FindIndex(name.c_str());
+	if (index < 0) {
+		return;
+	}
+	CoordStruct where;
+	building->GetCoords(&where);
+	new AnimClass(AnimTypeClass::Array.Items[index], where, 0, 1, 0x600, 0, false);
 }
 
 // Gamma 2 (0.2): a replacement of another foundation ends the game.
@@ -346,7 +431,9 @@ bool Rubble_Repairable(BuildingClass const * building)
 		return false;
 	}
 	auto const found = Rubbles.find(Upper(building->Type->ID));
-	return found != Rubbles.end() && !found->second.Intact.empty();
+	// Gamma 6 (0.8): Rubble.Intact.Remove=yes too.
+	return found != Rubbles.end()
+		&& (!found->second.Intact.empty() || (Gamma_Series() >= 6 && found->second.IntactRemove));
 }
 
 void Leave_Rubble(BuildingClass * building)
@@ -358,7 +445,14 @@ void Leave_Rubble(BuildingClass * building)
 	if (found == Rubbles.end()) {
 		return;
 	}
-	BuildingTypeClass * const type = Building_Type(found->second.Destroyed);
+	RubbleKeys const & keys = found->second;
+	bool const series6 = Gamma_Series() >= 6;
+	if (series6 && keys.DestroyedRemove) {
+		// Gamma 6 (0.8): Rubble.Destroyed.Remove=yes: gone, no rubble.
+		Rubble_Anim(keys.DestroyedAnim, building);
+		return;
+	}
+	BuildingTypeClass * const type = Building_Type(keys.Destroyed);
 	if (type == nullptr) {
 		return;
 	}
@@ -374,12 +468,20 @@ void Leave_Rubble(BuildingClass * building)
 	type->CanBeOccupied = false;
 	CellStruct origin;
 	building->GetMapCoords(&origin);
-	BuildingClass * const rubble = Put(type, building->Owner, origin);
+	// Gamma 6 (0.8): Rubble.Destroyed.Owner=.
+	HouseClass * const owner = series6 ? Delivery_Owner(keys.DestroyedOwner, building->Owner) : building->Owner;
+	BuildingClass * const rubble = Put(type, owner, origin);
 	if (rubble != nullptr && !series2) {
 		// 99%: an engineer gets the repair cursor over it (Gamma 2: full,
 		// Rubble_Repairable gives the cursor).
 		int const health = type->Strength * 99 / 100;
 		rubble->Health = health > 0 ? health : 1;
+	}
+	if (rubble != nullptr && series6) {
+		// Rubble.Destroyed.Strength= (full by default) and .Anim=.
+		rubble->Health = Rubble_Health(keys.DestroyedStrength, type->Strength);
+		rubble->EstimatedHealth = rubble->Health;
+		Rubble_Anim(keys.DestroyedAnim, rubble);
 	}
 }
 
@@ -392,14 +494,24 @@ BuildingClass * Rebuild_Rubble(BuildingClass * building)
 	if (found == Rubbles.end()) {
 		return nullptr;
 	}
-	BuildingTypeClass * const type = Building_Type(found->second.Intact);
+	RubbleKeys const & keys = found->second;
+	bool const series6 = Gamma_Series() >= 6;
+	if (series6 && keys.IntactRemove) {
+		// Gamma 6 (0.8): Rubble.Intact.Remove=yes: the rubble goes once the
+		// engineer is out (Finish_Rubble).
+		Rubble_Anim(keys.IntactAnim, building);
+		Removing = building;
+		return building;
+	}
+	BuildingTypeClass * const type = Building_Type(keys.Intact);
 	if (type == nullptr) {
 		return nullptr;
 	}
 	Need_Same_Foundation(building->Type, type, "Rubble.Intact");
 	CellStruct origin;
 	building->GetMapCoords(&origin);
-	HouseClass * const owner = building->Owner;
+	// Gamma 6 (0.8): Rubble.Intact.Owner=.
+	HouseClass * const owner = series6 ? Delivery_Owner(keys.IntactOwner, building->Owner) : building->Owner;
 	building->Limbo();
 	BuildingClass * const intact = Put(type, owner, origin);
 	if (intact == nullptr) {
@@ -411,13 +523,27 @@ BuildingClass * Rebuild_Rubble(BuildingClass * building)
 		return nullptr;
 	}
 	if (Gamma_Series() >= 2) {
-		// Gamma 2 (0.2): with 1% of its Strength.
+		// Gamma 2 (0.2): with 1% of its Strength (Gamma 6, 0.8:
+		// Rubble.Intact.Strength=, 1% by default).
 		int const health = type->Strength / 100;
-		intact->Health = health > 0 ? health : 1;
+		intact->Health = series6 ? Rubble_Health(keys.IntactStrength, type->Strength) : (health > 0 ? health : 1);
 		intact->EstimatedHealth = intact->Health;
+	}
+	if (series6) {
+		Rubble_Anim(keys.IntactAnim, intact);
 	}
 	building->UnInit();
 	return intact;
+}
+
+void Finish_Rubble(BuildingClass * building)
+{
+	if (building == nullptr || building != Removing) {
+		return;
+	}
+	Removing = nullptr;
+	building->Limbo();
+	building->UnInit();
 }
 
 void Read_Trench(TechnoTypeClass const * type, INIClass * ini)
@@ -470,6 +596,7 @@ bool Traverse_Trench(TechnoClass * techno, ObjectClass * object)
 
 void Reset_Trenches()
 {
+	Removing = nullptr;
 	Passes.clear();
 	Over_Trenches.clear();
 	Detonating = nullptr;

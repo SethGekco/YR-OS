@@ -376,6 +376,11 @@ void TechnoClass::DrawExtras(Point2D const * location, RectangleStruct const * b
 		&& !(Library::Points && Library::Gamma6::Wrench_Hidden(static_cast<BuildingClass const *>(this)))) {
 		Point2D point;
 		if (Marker_Point(*this, point)) {
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma6 (Ares 0.8): beside the power-off image
+				// when both show.
+				point.X += Library::Gamma6::Marker_Shift(static_cast<BuildingClass const *>(this), true);
+			}
 			int rate = GameOptionsClass::Instance.GetAnimSpeed(14) / 4; // 0xA8EB60; 0x5FB2E0, toward zero
 			if (rate < 2) {
 				rate = 2;
@@ -386,11 +391,14 @@ void TechnoClass::DrawExtras(Point2D const * location, RectangleStruct const * b
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Beta2 toggle power (NPatch SE): POWEROFF.SHP over a
-		// building that is off, as the wrench, its frames in turn.
+		// building that is off, as the wrench, its frames in turn. Gamma6
+		// (Ares 0.8): to its owner and the observer, beside the wrench.
 		if (WhatAmI() == AbstractType::Building && BuildingClass::PowerOffShape != nullptr
-			&& Library::Beta2::Shows_Power_Off(static_cast<BuildingClass const *>(this))) {
+			&& (Library::Beta2::Shows_Power_Off(static_cast<BuildingClass const *>(this))
+				|| Library::Gamma6::Shows_Power_Off(static_cast<BuildingClass const *>(this)))) {
 			Point2D point;
 			if (Marker_Point(*this, point)) {
+				point.X += Library::Gamma6::Marker_Shift(static_cast<BuildingClass const *>(this), false);
 				int rate = GameOptionsClass::Instance.GetAnimSpeed(14) / 4;
 				if (rate < 2) {
 					rate = 2;

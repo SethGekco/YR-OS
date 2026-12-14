@@ -24,6 +24,7 @@
 #include "library/alpha7.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/waypointpathclass.h"
 #include "object/objectclass.h"
@@ -204,6 +205,11 @@ bool DisplayClass::ConvertAction(CellStruct const & cell, bool shrouded, ObjectC
 		// the building rather than capture it.
 		if (result == 9 && Library::Gamma2::Engineer_Damage_Cursor(object)) {
 			return SetCursor(Library::Gamma2::EngineerDamageCursorId, miniMap);
+		}
+		// Gamma6 TogglePowerCursor=, TogglePowerNoCursor= (Ares 0.8).
+		int const toggle = Library::Gamma6::Toggle_Cursor(result);
+		if (toggle != -1) {
+			return SetCursor(toggle, miniMap);
 		}
 	}
 	if (shrouded) {

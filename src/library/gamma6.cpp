@@ -38,6 +38,7 @@ void Read_General(CCINIClass * ini)
 	Read_Side_Scores(ini);
 	Read_Drop_Pod(ini);
 	Read_Hunter_General(ini);
+	Read_Power_General(ini);
 }
 
 void Reset()
@@ -60,6 +61,8 @@ void Reset()
 	Reset_Score();
 	Reset_Drop_Pod();
 	Reset_Hunter();
+	Reset_Pulse();
+	Reset_Power();
 	Reset_Defaults();
 }
 

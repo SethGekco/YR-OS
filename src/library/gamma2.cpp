@@ -10,6 +10,7 @@
 #include "library/gamma2dropdown.h"
 #include "library/gamma2menu.h"
 #include "library/gamma2uicolors.h"
+#include "library/gamma6cursor.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -52,6 +53,10 @@ DisplayClass::MouseCursor const * Cursor_Data(int cursor)
 	}
 	if (DisplayClass::MouseCursor const * const engineer = Engineer_Cursor_Data(cursor)) {
 		return engineer;
+	}
+	// Gamma 6 (0.8): Toggle Power's cursors.
+	if (DisplayClass::MouseCursor const * const toggle = Gamma6::Toggle_Cursor_Data(cursor)) {
+		return toggle;
 	}
 	int const cursors[3] = {47, 57, 58}; // paradrop, Iron Curtain, Chronosphere
 	if (!AnimatedMade) {
