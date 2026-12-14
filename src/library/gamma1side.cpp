@@ -11,6 +11,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/gamma2.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -266,13 +267,21 @@ void Read_Sides(CCINIClass * ini)
 InfantryTypeClass * Default_Disguise(int side)
 {
 	SideKeys const * const keys = Keys_Of(side);
-	return keys != nullptr ? Infantry(keys->Disguise) : nullptr;
+	if (keys != nullptr && !keys->Disguise.empty()) {
+		return Infantry(keys->Disguise);
+	}
+	// Not given: rulesmd.ini's global in series 1 to 4 (Gamma 5), else
+	// none (the caller's live global).
+	return Gamma5::First_Disguise(side);
 }
 
 InfantryTypeClass * Crew(int side)
 {
 	SideKeys const * const keys = Keys_Of(side);
-	return keys != nullptr ? Infantry(keys->Crew) : nullptr;
+	if (keys != nullptr && !keys->Crew.empty()) {
+		return Infantry(keys->Crew);
+	}
+	return Gamma5::First_Crew(side); // as Default_Disguise
 }
 
 int Survivors(BuildingClass const * building)
@@ -281,11 +290,16 @@ int Survivors(BuildingClass const * building)
 		return -1;
 	}
 	SideKeys const * const keys = Keys_Of(building->Owner->SideIndex);
-	if (keys == nullptr || !keys->HasDivisor) {
+	bool const own = keys != nullptr && keys->HasDivisor;
+	int divisor = 0;
+	if (own) {
+		divisor = keys->Divisor;
+	} else if (!Gamma5::First_Divisor(building->Owner->SideIndex, &divisor)) {
 		return -1;
 	}
-	int divisor = keys->Divisor;
-	if (divisor <= 0) {
+	// Not given: rulesmd.ini's in series 1 to 4 (Gamma 5), counted as
+	// gamemd counts its global (none only for 0).
+	if (own ? divisor <= 0 : divisor == 0) {
 		return 0;
 	}
 	if (building->HasBeenCaptured) {
@@ -298,34 +312,48 @@ int Survivors(BuildingClass const * building)
 	return crew > 5 ? 5 : crew;
 }
 
+// The base defence keys not given: rulesmd.ini's lists in series 1 to 4
+// (Gamma 5), else none (the caller's live lists).
 bool Counts_Answer(int side)
 {
 	SideKeys const * const keys = Keys_Of(side);
-	return keys != nullptr && keys->HasCounts;
+	return (keys != nullptr && keys->HasCounts) || Gamma5::First_Counts(side) != nullptr;
 }
 
 int Base_Defense_Count(int side, int difficulty)
 {
 	SideKeys const * const keys = Keys_Of(side);
-	if (keys == nullptr || difficulty < 0 || difficulty >= static_cast<int>(keys->Counts.size())) {
+	std::vector<int> const * const counts = keys != nullptr && keys->HasCounts ? &keys->Counts : Gamma5::First_Counts(side);
+	if (counts == nullptr || difficulty < 0 || difficulty >= static_cast<int>(counts->size())) {
 		return 0;
 	}
-	return keys->Counts[difficulty];
+	return (*counts)[difficulty];
 }
 
 int Base_Defenses(int side)
 {
 	SideKeys const * const keys = Keys_Of(side);
-	return keys != nullptr && keys->HasDefenses ? static_cast<int>(keys->Defenses.size()) : -1;
+	if (keys != nullptr && keys->HasDefenses) {
+		return static_cast<int>(keys->Defenses.size());
+	}
+	std::vector<BuildingTypeClass *> const * const first = Gamma5::First_Defenses(side);
+	return first != nullptr ? static_cast<int>(first->size()) : -1;
 }
 
 BuildingTypeClass * Base_Defense(int side, int index)
 {
 	SideKeys const * const keys = Keys_Of(side);
-	if (keys == nullptr || index < 0 || index >= static_cast<int>(keys->Defenses.size())) {
+	if (keys != nullptr && keys->HasDefenses) {
+		if (index < 0 || index >= static_cast<int>(keys->Defenses.size())) {
+			return nullptr;
+		}
+		return Building(keys->Defenses[index]);
+	}
+	std::vector<BuildingTypeClass *> const * const first = Gamma5::First_Defenses(side);
+	if (first == nullptr || index < 0 || index >= static_cast<int>(first->size())) {
 		return nullptr;
 	}
-	return Building(keys->Defenses[index]);
+	return (*first)[index];
 }
 
 namespace {

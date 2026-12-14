@@ -61,6 +61,7 @@ void Plant_In_Cell(BulletClass * bullet, WarheadTypeClass const * warhead)
 
 void Reset()
 {
+	Reset_Defaults();
 }
 
 } // namespace Gamma5

@@ -7,6 +7,7 @@
 #include "graphics/shpstruct.h"
 #include "ini/iniclass.h"
 #include "library/gamma4.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "types/warheadtypeclass.h"
@@ -147,13 +148,16 @@ void Arm_Bomb(BombClass * bomb)
 	}
 	// A bomb made where an older one was takes none of its keys.
 	Bombs.erase(bomb);
+	// Not given: [CombatDamage] IvanTimedDelay, rulesmd.ini's in series 1
+	// to 4 (Gamma 5); else gamemd's Plant set the live one.
+	int const delay = Planting != nullptr && Planting->Delay >= 0 ? Planting->Delay : Gamma5::Ivan_Delay();
+	if (delay >= 0) {
+		bomb->DetonationFrame = bomb->PlantingFrame + delay;
+	}
 	if (Planting == nullptr) {
 		return;
 	}
 	Bombs[bomb] = Planting;
-	if (Planting->Delay >= 0) {
-		bomb->DetonationFrame = bomb->PlantingFrame + Planting->Delay;
-	}
 	if (Planting->TickingSound != -2) {
 		bomb->TickSound = Planting->TickingSound;
 	} else {
@@ -185,13 +189,14 @@ bool Bomb_Can_Detonate(BombClass const * bomb, bool rule)
 WarheadTypeClass * Bomb_Warhead(BombClass const * bomb, WarheadTypeClass * warhead)
 {
 	BombKeys const * const keys = Keys_Of(bomb);
-	return keys != nullptr && keys->Warhead != nullptr ? keys->Warhead : warhead;
+	// Not given: rulesmd.ini's in series 1 to 4 (Gamma 5).
+	return keys != nullptr && keys->Warhead != nullptr ? keys->Warhead : Gamma5::Ivan_Warhead(warhead);
 }
 
 int Bomb_Damage(BombClass const * bomb, int damage)
 {
 	BombKeys const * const keys = Keys_Of(bomb);
-	return keys != nullptr && keys->Damaged ? keys->Damage : damage;
+	return keys != nullptr && keys->Damaged ? keys->Damage : Gamma5::Ivan_Damage(damage); // as Bomb_Warhead
 }
 
 bool Bomb_Destroys_Bridges(BombClass const * bomb)
@@ -229,7 +234,7 @@ bool Bomb_Frame(BombClass const * bomb, int * frame)
 	}
 	BombKeys const * const keys = Keys_Of(bomb);
 	int const rate = keys != nullptr && keys->FlickerRate >= 0 ? keys->FlickerRate
-		: RulesClass::Instance->IvanIconFlickerRate;
+		: Gamma5::Ivan_Flicker(RulesClass::Instance->IvanIconFlickerRate); // as Bomb_Warhead
 	// The bomb's own delay (kept in its frames, so a loaded bomb's too).
 	int step = (bomb->DetonationFrame - bomb->PlantingFrame) / (frames - 1);
 	if (step < 1) {

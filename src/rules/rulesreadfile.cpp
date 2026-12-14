@@ -3,6 +3,7 @@
 
 #include "ini/cciniclass.h"
 #include "library/gamma4.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "session/sessionclass.h"
 #include "types/tiberiumclass.h"
@@ -57,6 +58,9 @@ bool RulesClass::Read_File(CCINIClass * ini)
 		// LIBRARY Gamma4 (Ares 0.4): the globals rulesmd.ini leaves, the
 		// defaults of six keys in Ares 0.1 to 0.3.
 		Library::Gamma4::Rules_Read(this, ini);
+		// LIBRARY Gamma5 (Ares 0.5): the same for nine more keys, the
+		// defaults in Ares 0.1 to 0.4.
+		Library::Gamma5::Rules_Read(this, ini);
 	}
 	int const mode = SessionClass::Instance.GameMode; // 0xA8B238
 	bool const multiplayer = mode != static_cast<int>(GameMode::Campaign) && mode != static_cast<int>(GameMode::Skirmish);

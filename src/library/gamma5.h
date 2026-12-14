@@ -4,9 +4,15 @@
 // "Gamma 5"). Gamma 5 carries Gamma 4 to 1: `Gamma4::In_Series()` and the
 // earlier ones hold for it, and what 0.5 changed asks for the series here.
 
+#include <vector>
+
+class BuildingTypeClass;
 class BulletClass;
+class CCINIClass;
 class FootClass;
 class InfantryClass;
+class InfantryTypeClass;
+class RulesClass;
 class WarheadTypeClass;
 
 namespace Library {
@@ -34,6 +40,34 @@ bool Ripple_Spares(FootClass const & unit);
 // one, when the warhead's CellSpread is 0.5 or more (BulletClass::Detonate,
 // before gamemd's plant on a techno target). Modelled.
 void Plant_In_Cell(BulletClass * bullet, WarheadTypeClass const * warhead);
+
+// The nine keys whose default 0.5 made their global's last read value
+// (migration, "From Ares 0.4 and below"): [Side] DefaultDisguise=, Crew=,
+// SurvivorDivisor=, AI.BaseDefenses=, AI.BaseDefenseCounts= and [Weapon]
+// IvanBomb.Warhead=, .Damage=, .Delay=, .FlickerRate=. Rules_Read, at the
+// end of RulesClass::Read_File, keeps the globals the rules INI's read
+// leaves (rulesmd.ini's); in series 1 to 4 a side or weapon without the
+// key takes those, in series 5 the live global (after the game mode and the
+// map) as gamemd's callers read it. gamma5defaults.cpp.
+void Rules_Read(RulesClass const * rules, CCINIClass const * ini);
+// Whether rulesmd.ini's values are the defaults: series 1 to 4 after the
+// rules INI was read.
+bool First_Read_Defaults();
+// By gamemd's side order (Allied, Soviet, else Third; GetCrew's Technician
+// past the third, no divisor or counts there); none (nullptr, false) when
+// the defaults are the live globals: the callers read those.
+InfantryTypeClass * First_Disguise(int side);
+InfantryTypeClass * First_Crew(int side);
+bool First_Divisor(int side, int * divisor);
+std::vector<BuildingTypeClass *> const * First_Defenses(int side);
+std::vector<int> const * First_Counts(int side);
+// The Ivan bomb's: rulesmd.ini's in series 1 to 4, else the live value
+// given (the delay: -1, gamemd's Plant set the live one).
+WarheadTypeClass * Ivan_Warhead(WarheadTypeClass * live);
+int Ivan_Damage(int live);
+int Ivan_Delay();
+int Ivan_Flicker(int live);
+void Reset_Defaults();
 
 // Forgets the series' state.
 void Reset();
