@@ -2,6 +2,8 @@
 
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "object/pointerexpirednotification.h"
 #include "particle/particlesystemclass.h"
 #include "runtime/crc.h"
@@ -20,6 +22,10 @@ DynamicVectorClass<VoxelAnimClass *> VoxelAnimClass::Array; // 0x887388
 // gamemd 0x74AB50 VoxelAnimClass::~VoxelAnimClass() (deleting)
 VoxelAnimClass::~VoxelAnimClass()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 LaserTrail.Types= (Phobos 0.3): the trails go.
+		Library::Delta3::Forget_Trails(this);
+	}
 	AbstractClass::AnnounceExpiredPointer(this, true);
 	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
 	VoxelAnimClass * const self = this;

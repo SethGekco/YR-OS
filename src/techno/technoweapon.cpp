@@ -489,6 +489,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			if (flying->Floater) { // +0x295
 				gravity = Game::GetFloaterGravity(); // 0x48ACF0
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta3 [Projectile] Gravity= (Phobos 0.3).
+				gravity = Library::Delta3::Bullet_Gravity(flying, gravity);
+			}
 			int const run = FPU::Ftol(Math::sqrt(FPU::Chop_Add(squareY, squareX)));
 			aimed = Ballistics::FindDirection(UseHighArc(weaponIndex), speed, run, deltaZ, gravity, &pitch); // 0x70D590; 0x48A8D0
 		} else if (flying->Voxel) { // +0x236
@@ -1308,6 +1312,10 @@ DirStruct * TechnoClass::vt_entry_2C8(DirStruct * result, AbstractClass * target
 	double gravity = static_cast<double>(RulesClass::Instance->Gravity); // +0x16B8
 	if (weapon->Projectile != nullptr && weapon->Projectile->Floater) { // +0xA0; +0x295
 		gravity = Game::GetFloaterGravity(); // 0x48ACF0
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 [Projectile] Gravity= (Phobos 0.3).
+		gravity = Library::Delta3::Bullet_Gravity(weapon->Projectile, gravity);
 	}
 	// pow(d, 2.0) (0x7C8FB0, std::pow per library.tsv; the squares of
 	// map distances are exact), X's then Y's, added.

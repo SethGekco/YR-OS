@@ -167,8 +167,8 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		// LIBRARY Delta3 TransactMoney.Display=, DetonateOnAllMapObjects=
 		// (Phobos 0.3).
 		Library::Delta3::Detonated(this, coords);
-		// LIBRARY Delta2 Interceptor= (Phobos 0.2): a projectile hit.
-		Library::Delta2::Interceptor_Hit(Owner, Target);
+		// LIBRARY Delta2 Interceptor= (Phobos 0.2; 0.3's strength): a projectile hit.
+		Library::Delta2::Interceptor_Hit(Owner, Target, this);
 	}
 
 	WarheadTypeClass * const warhead = WH;

@@ -1,5 +1,6 @@
 #include "types/weapontypeclass.h"
 
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "saveload/classids.h"
@@ -380,6 +381,10 @@ void WeaponTypeClass::CalculateSpeed()
 	if (projectile->Floater) { // +0x295
 		gravity = Game::GetFloaterGravity(); // 0x48ACF0
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 [Projectile] Gravity= (Phobos 0.3).
+		gravity = Library::Delta3::Bullet_Gravity(projectile, gravity);
+	}
 	Speed = Ballistics::SpeedForRange(Range, gravity); // +0xB4; 0x48AB90; +0xA8
 }
 
@@ -391,9 +396,11 @@ int WeaponTypeClass::GetSpeed(int range) const
 		return Speed; // +0xA8
 	}
 	// fild Gravity, or the floater's double, stored as a double (exact).
-	double const gravity = projectile->Floater // +0x295
+	double const stockGravity = projectile->Floater // +0x295
 		? Game::GetFloaterGravity() // 0x48ACF0
 		: static_cast<double>(RulesClass::Instance->Gravity); // +0x16B8
+	// LIBRARY Delta3 [Projectile] Gravity= (Phobos 0.3).
+	double const gravity = Library::Points ? Library::Delta3::Bullet_Gravity(projectile, stockGravity) : stockGravity;
 	return Ballistics::SpeedForRange(range, gravity); // 0x48AB90
 }
 

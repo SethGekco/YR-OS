@@ -124,6 +124,7 @@ void Read_Warp(TechnoTypeClass const * type, INIClass * ini)
 
 void Warp_Out(FootClass * foot, CoordStruct const & to)
 {
+	Break_Trails(foot); // batch d-5c
 	Keys const * const keys = foot != nullptr ? Keys_Of(foot->GetTechnoType()) : nullptr;
 	if (keys == nullptr) {
 		return;
@@ -140,6 +141,7 @@ void Warp_Out(FootClass * foot, CoordStruct const & to)
 
 void Warp_In(FootClass * foot, int rangeMinimum)
 {
+	Break_Trails(foot); // batch d-5c
 	Keys const * const keys = foot != nullptr ? Keys_Of(foot->GetTechnoType()) : nullptr;
 	if (keys == nullptr) {
 		return;

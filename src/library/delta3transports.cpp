@@ -319,6 +319,7 @@ bool Update_Techno(TechnoClass * techno)
 	if (!In_Series() || techno == nullptr) {
 		return false;
 	}
+	Update_Trails(techno); // batch d-5c
 	if (!originals.empty() || !abducted.empty()) {
 		Left(techno);
 	}

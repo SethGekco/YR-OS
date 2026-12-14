@@ -1,0 +1,178 @@
+// Library Delta 3 (Phobos 0.3), batch d-5c: laser trails. A unit's two
+// art trails (one on the turret, house-coloured): a segment once each has
+// moved its SegmentLength=, with its colour, glow, thickness, IsIntense=
+// and FadeDuration=; none while cloaked without CloakVisible=; a break
+// in limbo. A projectile's LaserTrail.Types= with IgnoreVertical=. Delta 2
+// draws none. The hooks (TechnoClass::Update through Update_Techno,
+// BulletClass::Update, VoxelAnimClass::Update, the destructors,
+// VoxelAnimTypeClass::LoadFromINI) are checked by the code review.
+// Expected values by hand.
+#include "w10a_world.h"
+#include "fakes.h"
+
+#include "bullettype/bullettypeclass.h"
+#include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "laserdraw/laserdrawclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
+#include "unittype/unittypeclass.h"
+
+#include <cstdio>
+
+using namespace W10a;
+
+namespace {
+
+void Series(Library::Id id)
+{
+	Library::Clear();
+	Library::Select(id);
+}
+
+bool Same(CoordStruct const & a, CoordStruct const & b)
+{
+	return a.X == b.X && a.Y == b.Y && a.Z == b.Z;
+}
+
+bool Colour(ColorStruct const & c, int r, int g, int b)
+{
+	return c.R == r && c.G == g && c.B == b;
+}
+
+LaserDrawClass * Last()
+{
+	return LaserDrawClass::Array.Count > 0 ? LaserDrawClass::Array.Items[LaserDrawClass::Array.Count - 1] : nullptr;
+}
+
+void Clear_Lasers(int keep)
+{
+	while (LaserDrawClass::Array.Count > keep) {
+		delete LaserDrawClass::Array.Items[LaserDrawClass::Array.Count - 1];
+	}
+}
+
+void TestUnit(HouseClass & house)
+{
+	UnitTypeClass & bike = *new UnitTypeClass("D3TBIKE"); // kept
+	CCINIClass & art = CCINIClass::INI_Art;
+	char const * const image = bike.ImageFile;
+	art.WriteString("D3TGREEN", "Color", "0,255,0");
+	art.WriteString("D3TGREEN", "SegmentLength", "100");
+	art.WriteString("D3TGREEN", "FadeDuration", "30");
+	art.WriteString("D3TGREEN", "Thickness", "3");
+	art.WriteString("D3TGREEN", "IsIntense", "yes");
+	art.WriteString("D3TOWN", "IsHouseColor", "yes");
+	art.WriteString(image, "LaserTrail0.Type", "D3TGREEN");
+	art.WriteString(image, "LaserTrail1.Type", "D3TOWN");
+	art.WriteString(image, "LaserTrail1.IsOnTurret", "yes");
+	art.WriteString(image, "LaserTrail3.Type", "D3TGREEN"); // past the gap: not read
+	CCINIClass rules;
+	Series(Library::Id::Delta3);
+	Library::Read_Techno_Type(&bike, &rules);
+	house.LaserColor = ColorStruct{200, 100, 50};
+	FakeUnit & unit = *new FakeUnit; // kept
+	unit.Type = &bike;
+	unit.Owner = &house;
+	unit.IsOnMap = true;
+	unit.InLimbo = false;
+	CoordStruct const start{10 * 256, 10 * 256, 0};
+	unit.Location = start;
+	int const before = LaserDrawClass::Array.Count;
+	using Library::Delta3::Update_Trails;
+	Update_Trails(&unit);
+	CheckIs("delta3: the first frame draws nothing", LaserDrawClass::Array.Count, before);
+	unit.Location.X += 60;
+	Update_Trails(&unit);
+	CheckIs("delta3: under SegmentLength, nothing", LaserDrawClass::Array.Count, before);
+	unit.Location.X += 60;
+	Update_Trails(&unit);
+	CheckIs("delta3: 120 moved, the 100 one's segment", LaserDrawClass::Array.Count, before + 1);
+	LaserDrawClass const * laser = Last();
+	Check("delta3: from the last point to this one", laser != nullptr && Same(laser->Source, start)
+		&& Same(laser->Target, unit.Location));
+	Check("delta3: Color= and its glow at half", laser != nullptr && Colour(laser->InnerColor, 0, 255, 0)
+		&& Colour(laser->OuterColor, 0, 127, 0));
+	Check("delta3: thickness, intense, fading", laser != nullptr && laser->IsHouseColor && laser->Thickness == 3
+		&& laser->IsSupported && laser->Duration == 30 && laser->Fades);
+	unit.Location.X += 20;
+	Update_Trails(&unit);
+	CheckIs("delta3: 140 moved, the 128 (default) one's", LaserDrawClass::Array.Count, before + 2);
+	laser = Last();
+	Check("delta3: the house's LaserColor, default thickness and fade", laser != nullptr
+		&& Colour(laser->InnerColor, 200, 100, 50) && Colour(laser->OuterColor, 100, 50, 25) && laser->Thickness == 4
+		&& laser->Duration == 64 && !laser->IsSupported);
+	unit.CloakState = 2;
+	unit.Location.X += 300;
+	Update_Trails(&unit);
+	CheckIs("delta3: cloaked, nothing drawn", LaserDrawClass::Array.Count, before + 2);
+	unit.CloakState = 0;
+	unit.Location.X += 110;
+	Update_Trails(&unit);
+	CheckIs("delta3: uncloaked, from where it was last", LaserDrawClass::Array.Count, before + 3);
+	unit.InLimbo = true;
+	Update_Trails(&unit);
+	unit.InLimbo = false;
+	unit.Location.X += 1000;
+	Update_Trails(&unit);
+	CheckIs("delta3: after limbo it starts again", LaserDrawClass::Array.Count, before + 3);
+	Library::Delta3::Forget_Trails(&unit);
+	Series(Library::Id::Delta2);
+	Library::Read_Techno_Type(&bike, &rules);
+	unit.Location.X += 1000;
+	Update_Trails(&unit);
+	unit.Location.X += 1000;
+	Update_Trails(&unit);
+	CheckIs("delta2: none", LaserDrawClass::Array.Count, before + 3);
+	Clear_Lasers(before);
+}
+
+void TestProjectile()
+{
+	BulletTypeClass & rocket = *new BulletTypeClass("D3TROCKET"); // kept
+	CCINIClass & art = CCINIClass::INI_Art;
+	art.WriteString("D3TUP", "SegmentLength", "50");
+	art.WriteString("D3TUP", "IgnoreVertical", "yes");
+	art.WriteString(rocket.ImageFile, "LaserTrail.Types", "D3TUP, none");
+	CCINIClass rules;
+	Series(Library::Id::Delta3);
+	Library::Read_Bullet_Type(&rocket, &rules);
+	TypedFakeBullet bullet;
+	bullet.Type = &rocket;
+	bullet.IsOnMap = true;
+	bullet.InLimbo = false;
+	bullet.Location = CoordStruct{10 * 256, 10 * 256, 0};
+	int const before = LaserDrawClass::Array.Count;
+	using Library::Delta3::Update_Trails;
+	Update_Trails(&bullet);
+	bullet.Location.Z += 100;
+	Update_Trails(&bullet);
+	CheckIs("delta3: IgnoreVertical, straight up draws nothing", LaserDrawClass::Array.Count, before);
+	bullet.Location.X += 60;
+	Update_Trails(&bullet);
+	CheckIs("delta3: across, a segment", LaserDrawClass::Array.Count, before + 1);
+	Check("delta3: from the top of the climb", Last() != nullptr && Last()->Source.Z == 100 && Last()->Source.X == 10 * 256);
+	Library::Delta3::Forget_Trails(&bullet);
+	Clear_Lasers(before);
+	bullet.Type = nullptr;
+	Library::Clear();
+}
+
+} // namespace
+
+int main()
+{
+	static World world;
+	world.Reset();
+	HouseClass & house = *new HouseClass; // kept
+	house.ArrayIndex = 0;
+	TestUnit(house);
+	TestProjectile();
+	Library::Clear();
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	std::printf("ok\n");
+	return 0;
+}

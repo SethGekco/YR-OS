@@ -487,6 +487,8 @@ void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini)
 	for (int index = 0; index < ChosenCount; ++index) {
 		if (Family(Chosen[index]) == 3) {
 			Delta2::Read_Interceptable(type, ini);
+			Delta3::Read_Projectile(type, ini);
+			Delta3::Read_Projectile_Trails(type);
 		}
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Bullet_Type(type, ini);
@@ -841,6 +843,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta3::Read_Transport(type, ini);
 			Delta3::Read_Warp(type, ini);
 			Delta3::Read_Infantry(type, ini);
+			Delta3::Read_Techno_Trails(type);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {

@@ -20,7 +20,9 @@ class LightConvertClass;
 class ObjectClass;
 class RLEBlitter;
 class UnitClass;
+class VoxelAnimTypeClass;
 class BulletClass;
+class BulletTypeClass;
 class CellClass;
 class FootClass;
 class HouseClass;
@@ -348,6 +350,61 @@ bool Slave_Dies(InfantryClass * slave);
 HouseClass * Slave_House(InfantryClass const * slave, HouseClass * civilian, HouseClass * house);
 void Share_Ammo(TechnoClass * transport);
 void Reset_Infantry();
+
+// Projectiles (0.3, batch d-5; delta3projectiles.cpp). Read_Projectile
+// reads [Projectile] Gravity=, Shrapnel.AffectsGround=,
+// Shrapnel.AffectsBuildings=. Bullet_Gravity (BulletClass::Update's
+// flight, TechnoClass::Fire's and ::GetFireError's arc, the aim, and
+// WeaponTypeClass's speeds): the type's Gravity= over the rules' (and
+// over a Floater's half). Shrapnel_Held (BulletClass::Shrapnel): no
+// fragments over an empty cell unless Shrapnel.AffectsGround=, nor over a
+// building unless Shrapnel.AffectsBuildings=. 0.3's interception keys are
+// Delta 2's (delta2intercept.cpp, by Delta_Series()).
+void Read_Projectile(BulletTypeClass const * type, INIClass * ini);
+double Bullet_Gravity(BulletTypeClass const * type, double stock);
+bool Shrapnel_Held(BulletClass * bullet);
+// Trajectories: Trajectory= Straight or Bombard, Trajectory.Speed= (100),
+// Trajectory.Bombard.Height= (0), for a type neither homing (ROT=) nor
+// Inviso=. Trajectory_Launch (BulletClass::MoveTo): the flight is aimed
+// at the target's centre (a bombard one's at that height above it) at its
+// speed, the bullet's Speed and Velocity set to it. Trajectory_Step
+// (BulletClass::Update, in place of gamemd's flight; then gamemd's
+// finishing checks: the target's cell, a techno near, off the map, slow
+// and low): Straight flies on and goes off at the centre once within a
+// frame of it; Bombard flies to its point, then falls under its gravity
+// (Bullet_Gravity) and goes off on the target's height or the ground.
+// Modelled: the goal is fixed at the launch (a moving target is not
+// followed); Speed 0 or less is 1. Forget_Flight (Forget_Bullet).
+bool Trajectory_Launch(BulletClass * bullet);
+bool Trajectory_Step(BulletClass * bullet, CoordStruct * coord, bool * explode);
+void Forget_Flight(BulletClass const * bullet);
+void Reset_Projectiles();
+
+// Laser trails (0.3, batch d-5c; delta3trails.cpp). Trail types are art
+// sections (IsHouseColor=, Color= 255,0,0, FadeDuration= 64, Thickness= 4,
+// SegmentLength= 128, IgnoreVertical=, IsIntense=, CloakVisible=), read
+// whenever a type names them. Read_Techno_Trails: a TechnoType's art
+// LaserTrailN.Type=, .FLH=, .IsOnTurret= (N from 0 to the first missing
+// Type); Read_Projectile_Trails: a projectile's art LaserTrail.Types=;
+// Read_Voxel_Trails (VoxelAnimTypeClass::LoadFromINI): its
+// LaserTrail.Types=. Update_Trails (Update_Techno, BulletClass::Update
+// after the move, VoxelAnimClass::Update after the bounce): each trail's
+// point (a techno's FLH on its body or turret, as TechnoClass::GetFLH
+// turns one; else the object's position); once SegmentLength= from the
+// last one a house-colour-style laser joins them (the house's
+// LaserColor with IsHouseColor=, else Color=; the glow at half;
+// Thickness=; IsIntense= supported; fading over FadeDuration=), not when
+// the move is straight up or down with IgnoreVertical=, nor for a
+// cloaked techno without CloakVisible=. In limbo or off the map, and on
+// a warp (Break_Trails), a trail starts again. Forget_Trails (the
+// techno's, bullet's and VoxelAnim's destructors).
+void Read_Techno_Trails(TechnoTypeClass const * type);
+void Read_Projectile_Trails(BulletTypeClass const * type);
+void Read_Voxel_Trails(VoxelAnimTypeClass const * type, INIClass * ini);
+void Update_Trails(ObjectClass * object);
+void Break_Trails(ObjectClass const * object);
+void Forget_Trails(ObjectClass const * object);
+void Reset_Trails();
 void Reset_AI();
 void Reset();
 

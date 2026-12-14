@@ -8,6 +8,8 @@
 
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
 #include "runtime/fpu.h"
@@ -135,11 +137,18 @@ void BulletClass::Shrapnel()
 		}
 	}
 	// Nothing over an empty cell or a building.
-	if (GetCell()->FirstObject == nullptr) { // slot 111; +0xE4
-		return;
-	}
-	if (GetCell()->FirstObject->WhatAmI() == AbstractType::Building) { // slot 11
-		return;
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 Shrapnel.AffectsGround=, Shrapnel.AffectsBuildings= (Phobos 0.3).
+		if (Library::Delta3::Shrapnel_Held(this)) {
+			return;
+		}
+	} else {
+		if (GetCell()->FirstObject == nullptr) { // slot 111; +0xE4
+			return;
+		}
+		if (GetCell()->FirstObject->WhatAmI() == AbstractType::Building) { // slot 11
+			return;
+		}
 	}
 	WeaponTypeClass * const weapon = Type->ShrapnelWeapon; // +0x2B4
 	BulletTypeClass * const projectile = weapon->Projectile; // +0xA0

@@ -8,6 +8,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/surface.h"
+#include "library/delta3.h"
 #include "library/gamma10.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -154,6 +155,10 @@ void VoxelAnimClass::Update()
 		}
 		CoordStruct place;
 		SetLocation(*Bounce.GetCoords(&place)); // slot 109
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 LaserTrail.Types= (Phobos 0.3).
+			Library::Delta3::Update_Trails(this);
+		}
 		return;
 	}
 

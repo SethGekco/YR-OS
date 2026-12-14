@@ -317,6 +317,10 @@ void FlyStraight(BulletClass & bullet, Step & step)
 	if (bullet.Type->Floater) {                                           // +0x295
 		gravity = Game::GetFloaterGravity();                              // 0x48ACF0
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 [Projectile] Gravity= (Phobos 0.3).
+		gravity = Library::Delta3::Bullet_Gravity(bullet.Type, gravity);
+	}
 
 	if (bullet.Type->Vertical) { // +0x2C0
 		// Straight on, speeding up to Speed by Acceleration; it goes off
@@ -463,11 +467,17 @@ void BulletClass::Update()
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Delta2 Interceptable= (Phobos 0.2): an intercepted
-		// projectile goes off where it is.
+		// projectile goes off where it is (0.3: overridden, deleted or
+		// kept intact).
 		if (Library::Delta2::Intercepted(this)) {
-			Detonate(Location);
-			UnInit();
-			return;
+			int const fate = Library::Delta2::Intercept_Fate(this);
+			if (fate != Library::Delta2::Fate_Flies) {
+				if (fate == Library::Delta2::Fate_Detonates) {
+					Detonate(Location);
+				}
+				UnInit();
+				return;
+			}
 		}
 	}
 
@@ -534,10 +544,26 @@ void BulletClass::Update()
 		}
 	}
 
-	if (Type->ROT > 0) { // +0x2DC
-		FlyHoming(*this, step);
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 Trajectory= (Phobos 0.3): the trajectory's step in
+		// place of gamemd's flight, then gamemd's finishing checks.
+		if (Library::Delta3::Trajectory_Step(this, &step.Coord, &step.Explode)) {
+			if (step.Explode) {
+				step.State = 1;
+			} else {
+				FinishStraight(*this, step, Velocity);
+			}
+		} else if (Type->ROT > 0) {
+			FlyHoming(*this, step);
+		} else {
+			FlyStraight(*this, step);
+		}
 	} else {
-		FlyStraight(*this, step);
+		if (Type->ROT > 0) { // +0x2DC
+			FlyHoming(*this, step);
+		} else {
+			FlyStraight(*this, step);
+		}
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma6 Ranged= (Ares 0.7): out of fuel, the projectile
@@ -562,6 +588,10 @@ void BulletClass::Update()
 		}
 		if (step.Explode && GetHeight() < 0) {
 			SetHeight(0); // slot 115
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 LaserTrail.Types= (Phobos 0.3).
+			Library::Delta3::Update_Trails(this);
 		}
 		// How near the place to reach a homing or Ranged (+0x2A0) type is
 		// (BulletData::Approach, 0x4E11F0); a jump-jet firer (+0xD94 of its

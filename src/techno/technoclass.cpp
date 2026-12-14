@@ -2675,9 +2675,11 @@ bool TechnoClass::InRange(CoordStruct const * from, AbstractClass * target, Weap
 		}
 		// The arc: the speed the weapon would need for its full range,
 		// and whether a throw at that speed gets there.
-		double const gravity = weapon->Projectile->Floater // +0x295
+		double const stockGravity = weapon->Projectile->Floater // +0x295
 			? Game::GetFloaterGravity()
 			: static_cast<double>(rules.Gravity); // +0x16B8
+		// LIBRARY Delta3 [Projectile] Gravity= (Phobos 0.3).
+		double const gravity = Library::Points ? Library::Delta3::Bullet_Gravity(weapon->Projectile, stockGravity) : stockGravity;
 		int const speed = Ballistics::SpeedForRange(limit, gravity);
 		if (!Ballistics::CanReach(speed, distance, height, gravity)) {
 			return false;
@@ -2862,6 +2864,7 @@ TechnoClass::~TechnoClass()
 		Library::Delta3::Forget_Sensors(this);
 		Library::Delta3::Forget_Transport(this);
 		Library::Delta3::Forget_Warp(this);
+		Library::Delta3::Forget_Trails(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();

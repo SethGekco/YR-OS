@@ -7,6 +7,7 @@
 #include "display/displayclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
 #include "library/gamma8.h"
@@ -149,6 +150,8 @@ bool BulletClass::MoveTo(CoordStruct const & where, Vector3D<double> const & vel
 		Library::Gamma6::Fuel_Up(this);
 		// LIBRARY Gamma8 AttachedSystem= (Ares 0.C): the smoke trail.
 		Library::Gamma8::Bullet_Launched(this);
+		// LIBRARY Delta3 Trajectory= (Phobos 0.3): the launch.
+		Library::Delta3::Trajectory_Launch(this);
 	}
 	if (Type->ROT > 0) { // +0x2DC
 		Rescale(Velocity, 1.0); // 0x7E1718

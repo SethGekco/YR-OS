@@ -421,12 +421,33 @@ void Reset_Ore();
 // is and is removed. Modelled: an elite range of 0 is the normal one;
 // only projectiles whose firer lives and is no ally are aimed at;
 // interceptors fire whatever else they do.
+// With Delta 3 (Phobos 0.3): Interceptor.Weapon= (0 or 1),
+// Interceptor.CanTargetHouses= (enemies; a dead firer's projectile by the
+// firer's house), Interceptor.(Rookie|Veteran|Elite)(Minimum)GuardRange=
+// (each rank's over the plain key; elite falls back to veteran),
+// Interceptor.DeleteOnIntercept=, .WeaponOverride=,
+// .WeaponReplaceProjectile=, .WeaponCumulativeDamage=, .KeepIntact= and
+// [Projectile] Interceptable.DeleteOnIntercept=, .WeaponOverride=,
+// Armor= with gamemd's Strength=. Only an interceptor with no target
+// scans; a warhead doing nothing to an armored projectile, or a shot not
+// AA= (in the air) or AG= (below), is not tried. Interceptor_Hit (with the
+// shot): an armored projectile loses the shot's damage against its armor
+// (MapClass::GetTotalDamage) and is intercepted once its strength is 0 or
+// less (at once with none). Intercept_Fate (BulletClass::Update, after
+// Intercepted): the override weapon (the interceptor's, else the
+// projectile's) gives the warhead and damage (added with cumulative), the
+// interceptor's replaces the type and speed too; then it flies on (kept
+// intact; not aimed at again), is deleted (the interceptor's
+// DeleteOnIntercept= when given, else the projectile's) or goes off where
+// it is. Without Delta 3 always Fate_Detonates.
+enum { Fate_Flies = 0, Fate_Detonates = 1, Fate_Deleted = 2 };
 void Read_Interceptor_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Read_Interceptable(BulletTypeClass const * type, INIClass * ini);
 BulletClass * Intercept_Target(TechnoClass * techno);
 bool Update_Interceptor(TechnoClass * techno);
-void Interceptor_Hit(TechnoClass const * firer, AbstractClass const * target);
+void Interceptor_Hit(TechnoClass const * firer, AbstractClass const * target, BulletClass const * shot = 0);
 bool Intercepted(BulletClass const * bullet);
+int Intercept_Fate(BulletClass * bullet);
 // Whether the bullet going off is the last one Intercepted answered yes
 // for (Delta 3's Crit.SuppressWhenIntercepted=).
 bool Was_Intercepted(BulletClass const * bullet);

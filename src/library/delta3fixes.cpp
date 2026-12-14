@@ -183,6 +183,8 @@ HouseClass * Bullet_House(BulletClass const * bullet)
 void Forget_Bullet(BulletClass const * bullet)
 {
 	firerHouses.erase(bullet);
+	Forget_Flight(bullet);
+	Forget_Trails(bullet);
 }
 
 void Own_Anim(AnimClass * anim, HouseClass * house)
@@ -231,6 +233,8 @@ void Reset()
 	Reset_Transports();
 	Reset_Warp();
 	Reset_Infantry();
+	Reset_Projectiles();
+	Reset_Trails();
 }
 
 } // namespace Delta3

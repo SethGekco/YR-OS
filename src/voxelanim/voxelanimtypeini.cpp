@@ -7,6 +7,8 @@
 #include "file/ccfileclass.h"
 #include "graphics/voxlib.h"
 #include "ini/iniclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "particle/particlesystemtypeclass.h"
 #include "platform/stricmp.h"
 #include "runtime/fpu.h"
@@ -90,6 +92,10 @@ bool VoxelAnimTypeClass::LoadFromINI(INIClass * ini)
 	ini->Reset(); // 0x526B00
 	if (!ObjectTypeClass::LoadFromINI(ini)) { // 0x5F92D0
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 LaserTrail.Types= (Phobos 0.3).
+		Library::Delta3::Read_Voxel_Trails(this, ini);
 	}
 	char const * const section = ID; // +0x24
 	Normalized = ini->ReadBool(section, "Normalized", Normalized);    // +0x294; 0x5295F0
