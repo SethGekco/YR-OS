@@ -22,7 +22,9 @@ class SuperWeaponTypeClass;
 class Surface;
 class TechnoClass;
 class TechnoTypeClass;
+class VoxClass;
 class WarheadTypeClass;
+struct ColorStruct;
 template <class T>
 class TypeList;
 
@@ -154,6 +156,31 @@ void Anim_Damage(AnimClass const * anim);
 HouseClass * Anim_Damage_House();
 bool Spares_Ally(WarheadTypeClass const * warhead, ObjectClass const * attacker, HouseClass const * house,
 	HouseClass const * victim);
+
+// EVA types (0.4): evamd.ini's [EVATypes] names voices past Allied,
+// Russian and Yuri; each EVA line's section gives a file for each (eight
+// characters at most; none, no sound). [Side] EVA.Tag= picks the side's
+// voice: none disables EVA; default Russian for Nod, Yuri for ThirdSide,
+// Allied otherwise, by the side's name (modelled: a name that is no type
+// keeps the default). Read_Eva (VoxClass::LoadFromINI) reads a line's
+// files; Eva_Type answers the side's voice (-2 none); Eva_File
+// (VoxClass::GetFilename, EVAIndex the player's side) the line's file
+// ("" for none), null outside the series.
+void Read_Eva(char const * name, INIClass * ini);
+int Eva_Type(int side);
+char const * Eva_File(VoxClass const * vox, int side);
+
+// [Side] ToolTipColor= (R,G,B; 0.4): tool tips, the credits and the tab
+// text (OwnerDraw::Set_Side_Color); default 255,255,0 for Nod and
+// ThirdSide, else 164,210,255. [Side] MessageTextColor= (a colour scheme;
+// 0.4): map action 11's messages (TActionClass::PrintMessage); default the
+// 6th scheme for Nod, the 13th for ThirdSide, the 11th otherwise. Both
+// defaults by the side's name. Read with Gamma 1's side keys
+// (Read_Side_Keys).
+void Read_Side_Keys(CCINIClass * ini);
+ColorStruct Side_Text_Color(int side, ColorStruct const & color);
+int Message_Scheme(int side, int scheme);
+void Reset_Sides();
 
 // Forgets part B's keys (Reset calls it).
 void Reset_Keys();

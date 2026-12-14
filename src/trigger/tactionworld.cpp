@@ -6,6 +6,7 @@
 #include "trigger/tactionclass.h"
 
 #include "library/gamma2.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "trigger/tactioncoords.h"
 
@@ -258,6 +259,21 @@ bool TActionClass::RelinquishMindControlOfBuildingsOfHouse(HouseClass * house, O
 // gamemd 0x6E0D60 TActionClass::PrintMessage(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::PrintMessage(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma4 [Side] MessageTextColor= (Ares 0.4): gamemd's
+		// print below with the side's scheme.
+		if (Library::Gamma4::In_Series()) {
+			int const side = ScenarioClass::Instance->PlayerSideIndex;
+			int const color = side == 0 ? 2 : side != 1 ? 5 : 1;
+			int const scheme = Library::Gamma4::Message_Scheme(side, PlayerColorToColorScheme(color));
+			if (Text[0] != '\0') {
+				int const timeout = FPU::Ftol(FPU::Chop_Multiply(RulesClass::Instance->MessageDelay, 900.0));
+				MessageListClass::Instance.AddMessage(nullptr, 0, StringTable::LoadString(Text, nullptr, nullptr, 0),
+					scheme, 0x4046u, timeout, false);
+			}
+			return true;
+		}
+	}
 	char const * const label = Text[0] != '\0' ? Text : nullptr; // +0x6D
 	// The player's side picks the colour: 2 for side 0, 1 for side 1, 5 for
 	// the rest. The scheme is looked up even when there is no text.

@@ -12,6 +12,7 @@
 #include "game/initialvalues.h"
 #include "graphics/shpstruct.h"
 #include "library/gamma1.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "runtime/fixes.h"
@@ -355,6 +356,16 @@ void Load_Side_Art()
 // gamemd 0x72F440 OwnerDraw::Set_Side_Color(int) (?)
 void Set_Side_Color(int side)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma4 [Side] ToolTipColor= (Ares 0.4).
+		if (Library::Gamma4::In_Series()) {
+			ColorStruct const & stock = side == 0 ? AlliedTextColor : side == 1 ? SovietTextColor : OtherTextColor;
+			ColorStruct const own = Library::Gamma4::Side_Text_Color(side, stock);
+			CCToolTip::ToolTipTextColor = own;
+			TabClass::unknown_B0FA1C = own;
+			return;
+		}
+	}
 	ColorStruct const & color = side == 0 ? AlliedTextColor : side == 1 ? SovietTextColor : OtherTextColor;
 	// The three bytes at 0xB0FA1C, which two classes declare (MERGE).
 	CCToolTip::ToolTipTextColor = color;

@@ -7,6 +7,7 @@
 #include "library/alpha2.h"
 #include "library/alpha7.h"
 #include "library/gamma1.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "platform/com.h"
 #include "platform/stricmp.h"
@@ -116,6 +117,8 @@ bool VoxClass::LoadFromINI(INIClass * ini)
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha7 Fourth (CE): the fourth side's.
 		Library::Alpha7::Read_Eva(Name, ini);
+		// LIBRARY Gamma4 EVA types (Ares 0.4): the new voices' files.
+		Library::Gamma4::Read_Eva(Name, ini);
 	}
 	return true;
 }
@@ -123,6 +126,12 @@ bool VoxClass::LoadFromINI(INIClass * ini)
 // gamemd 0x753380 VoxClass::GetFilename()
 char const * VoxClass::GetFilename() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma4 [Side] EVA.Tag= (Ares 0.4): the side's voice.
+		if (char const * const own = Library::Gamma4::Eva_File(this, EVAIndex)) {
+			return own;
+		}
+	}
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha7 Fourth (CE): side 3's; Beta3 SideName= (NPatch
 		// AE): sides 3 to 5's.

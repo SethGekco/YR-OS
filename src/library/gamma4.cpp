@@ -123,6 +123,7 @@ void Reset()
 {
 	Aimed.clear();
 	Reset_Keys();
+	Reset_Sides();
 }
 
 } // namespace Gamma4

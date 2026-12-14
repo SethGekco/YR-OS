@@ -6,6 +6,7 @@
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/gamma3.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -210,6 +211,8 @@ void Read_Side_Faces(CCINIClass * ini)
 	}
 	// Gamma 3 (0.3): the observer's pictures.
 	Gamma3::Read_Observer_Keys(ini);
+	// Gamma 4 (0.4): EVA.Tag=, ToolTipColor=, MessageTextColor=.
+	Gamma4::Read_Side_Keys(ini);
 }
 
 bool Playable_Country(int country)
