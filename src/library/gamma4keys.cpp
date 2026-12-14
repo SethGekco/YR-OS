@@ -13,6 +13,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
+#include "library/gamma11.h"
 #include "library/gamma3.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -450,7 +451,9 @@ HouseClass * Anim_Damage_House()
 bool Spares_Ally(WarheadTypeClass const * warhead, ObjectClass const * attacker, HouseClass const * house,
 	HouseClass const * victim)
 {
-	if (!In_Series() || warhead == nullptr || warhead->AffectsAllies || attacker != nullptr || house == nullptr
+	// Gamma 11 (Ares 2.0): AffectsOwner= for the house's own.
+	if (!In_Series() || warhead == nullptr || Gamma11::Affects_House(warhead, house, victim) || attacker != nullptr
+		|| house == nullptr
 		|| victim == nullptr || Damaging == nullptr) {
 		return false;
 	}

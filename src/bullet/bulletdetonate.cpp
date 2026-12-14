@@ -29,6 +29,7 @@
 #include "library/alpha7.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
+#include "library/gamma11.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
@@ -148,6 +149,8 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		// LIBRARY Gamma1 IronCurtain.Duration=, Ripple.Radius= (Ares 0.1).
 		Library::Gamma1::Apply_Iron_Curtain(WH, coords, Owner);
 		Library::Gamma1::Make_Ripple(WH, coords);
+		// LIBRARY Gamma11 IonCannon=, IonCannon.Ripple= (Ares 2.0).
+		Library::Gamma11::Ion_Cannon(WH, coords, Owner);
 	}
 
 	WarheadTypeClass * const warhead = WH;

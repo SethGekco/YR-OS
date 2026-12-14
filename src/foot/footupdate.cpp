@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/gamma10.h"
+#include "library/gamma11.h"
 #include "library/gamma6.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -52,6 +53,10 @@ void FootClass::Update()
 		return;
 	}
 	unknown_bool_6B3 = false; // +0x6B3
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma11 Convert.Water=, Convert.Land= (Ares 2.0).
+		Library::Gamma11::Convert_On_Cell(this);
+	}
 
 	// Radiation: every RadApplicationDelay frames a foot on the ground and
 	// on the map that is not immune takes its cell's level times

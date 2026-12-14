@@ -15,6 +15,7 @@
 #include "library/alpha2.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
+#include "library/gamma11.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
@@ -287,7 +288,11 @@ void InfantryClass::UpdatePosition(int how)
 						// at full health is rebuilt all the same.
 						rubble = Library::Gamma1::Rubble_Repairable(building);
 					}
-					if (building->Health == building->GetTechnoType()->Strength && !rubble) {
+					// LIBRARY Gamma11 EngineerRepairable= (Ares 2.0).
+					if ((Library::Points ? building->Health == building->GetTechnoType()->Strength
+											   || !Library::Gamma11::Engineer_Repairable(building->Type)
+										 : building->Health == building->GetTechnoType()->Strength)
+						&& !rubble) {
 						leave(building);
 						return;
 					}

@@ -4,6 +4,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/gamma11.h"
 #include "techno/technoclass.h"
 #include "text/stricmp.h"
 #include "types/technotypeclass.h"
@@ -155,6 +156,8 @@ double Academy_Bonus(TechnoClass const * techno)
 
 void Academy(TechnoClass * techno)
 {
+	// Gamma 11 (Ares 2.0): what a spy made the house build veteran.
+	Gamma11::Spied_Veteran(techno);
 	double const bonus = Academy_Bonus(techno);
 	// An object promoted further already keeps its level.
 	if (bonus > 0.0 && techno->Veterancy.Veterancy < bonus) { // +0x150

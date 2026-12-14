@@ -1,5 +1,6 @@
 #include "sidebar/sidebarclass.h"
 
+#include "library/gamma11.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
 #include "library/gamma4.h"
@@ -1716,7 +1717,9 @@ bool SelectClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
 			break;
 		}
 		int time = built->GetBuildSpeed(); // slot 34
-		if (built->WhatAmI() == AbstractType::BuildingType && static_cast<BuildingTypeClass *>(built)->Wall) { // +0x1571
+		if (built->WhatAmI() == AbstractType::BuildingType && static_cast<BuildingTypeClass *>(built)->Wall // +0x1571
+			// LIBRARY Gamma11 BuildTime.Speed= (Ares 2.0): final.
+			&& (Library::Points ? !Library::Gamma11::Build_Time_Final(built) : true)) {
 			time = FPU::Ftol(FPU::Chop_Multiply(time, RulesClass::Instance->WallBuildSpeedCoefficient)); // +0x758
 		}
 		int const least = ahead + 15;

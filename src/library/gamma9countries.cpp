@@ -9,6 +9,7 @@
 
 #include "library/alpha1.h"
 #include "library/gamma1.h"
+#include "library/gamma11.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -251,7 +252,8 @@ bool Driver_Spared(WarheadTypeClass const * warhead, HouseClass const * firer, H
 	if (!In_Series() || warhead == nullptr || firer == nullptr || victim == nullptr) {
 		return false;
 	}
-	if (!warhead->AffectsAllies && firer->IsAlliedWith(victim)) {
+	// Gamma 11 (Ares 2.0): AffectsOwner= for the firer's own.
+	if (!Gamma11::Affects_House(warhead, firer, victim) && firer->IsAlliedWith(victim)) {
 		return true;
 	}
 	return Gamma1::Spares_Enemy(warhead, firer, victim);

@@ -16,6 +16,7 @@
 #include "library/alpha8.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
+#include "library/gamma11.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
@@ -210,7 +211,9 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			*damage = 0;
 			return DamageState::Unaffected;
 		}
-		if (!warhead->AffectsAllies && attacker != nullptr
+		// LIBRARY Gamma11 AffectsOwner= (Ares 2.0).
+		if (!(Library::Points ? Library::Gamma11::Affects_Allies(warhead, attacker, Owner) : warhead->AffectsAllies)
+			&& attacker != nullptr
 			&& static_cast<TechnoClass *>(attacker)->Owner->IsAlliedWith(static_cast<HouseClass const *>(Owner))) { // +0x179; 0x4F9A50
 			*damage = 0;
 			return DamageState::Unaffected;
@@ -255,8 +258,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			if (Owner->IsAlliedWith(static_cast<HouseClass const *>(attackingHouse))) {
 				return DamageState::Unaffected;
 			}
-			// LIBRARY Gamma10 PSIONICSIMMUNE (Ares 0.E).
-			if (Library::Points ? Library::Gamma10::Immune(this, Library::Gamma10::PsionicsImmune, GetTechnoType()->ImmuneToPsionics)
+			// LIBRARY Gamma10 PSIONICSIMMUNE (Ares 0.E), Gamma11
+			// ImmuneToBerserk= (Ares 2.0).
+			if (Library::Points ? Library::Gamma11::Berserk_Immune(this,
+									  Library::Gamma10::Immune(this, Library::Gamma10::PsionicsImmune, GetTechnoType()->ImmuneToPsionics))
 								: GetTechnoType()->ImmuneToPsionics) { // +0xD35
 				return DamageState::Unaffected;
 			}

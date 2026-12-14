@@ -18,6 +18,7 @@
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
+#include "library/gamma11.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
 #include "library/gamma9.h"
@@ -215,7 +216,8 @@ bool Hijackable(InfantryClass const * thief, ObjectClass const * object)
 	// (neutralised ones only so).
 	if (Gamma9::In_Series()) {
 		bool const driver = Flag(Drivers, Upper(thief->Type->ID));
-		if (driver && Gamma9::Drivable(vehicle)) {
+		// Gamma 11 (Ares 2.0): [TechnoType] CanBeDriven=.
+		if (driver && Gamma9::Drivable(vehicle) && Gamma11::Can_Be_Driven(vehicle)) {
 			return true;
 		}
 		if (driver && !thief->Type->VehicleThief) {
@@ -336,7 +338,9 @@ void Forget_Hijack(TechnoClass const * vehicle)
 bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhead, ObjectClass * attacker,
 	bool selected)
 {
-	if (!In_Series() || vehicle == nullptr || damage <= 0 || !Kills_Driver(warhead) || vehicle->InLimbo
+	// Gamma 11 (Ares 2.0): EffectsRequireDamage= decides a damage of 0.
+	if (!In_Series() || vehicle == nullptr || (Gamma11::In_Series() ? damage < 0 : damage <= 0) || !Kills_Driver(warhead)
+		|| vehicle->InLimbo
 		|| !vehicle->IsAlive || Neutralised(vehicle)) {
 		return false;
 	}
@@ -354,7 +358,10 @@ bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhe
 	// protected driver; 1 for another).
 	bool const shielded = Flag(Protected, Upper(type->ID));
 	double const minHealth = Gamma7::Driver_Min_Health(type, shielded);
-	if ((shielded && minHealth <= 0.0) || type->Organic || type->Natural || Gamma1::Verse(warhead, type->Armor) == 0.0) {
+	// Gamma 11 (Ares 2.0): EffectsRequireVerses=, EffectsRequireDamage=.
+	if ((shielded && minHealth <= 0.0) || type->Organic || type->Natural
+		|| (Gamma11::In_Series() ? !Gamma11::Effect_Applies(warhead, damage, type->Armor)
+								 : Gamma1::Verse(warhead, type->Armor) == 0.0)) {
 		return false;
 	}
 	// Gamma 6 (Ares 0.6): above KillDriver.KillBelowPercent= only the
@@ -428,12 +435,18 @@ bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhe
 	vehicle->SetOwningHouse(owner, false);
 	vehicle->Deactivate();
 	Neutral[vehicle->UniqueID] = true;
+	// Gamma 11 (Ares 2.0): KillDriver.RemoveVeterancy= (the owner changed).
+	if (Gamma11::Removes_Veterancy(warhead)) {
+		vehicle->Veterancy.Reset();
+	}
 	return true;
 }
 
 bool Reclaim(InfantryClass * driver, TechnoClass * vehicle)
 {
-	bool const open = Gamma9::In_Series() ? Gamma9::Drivable(vehicle) : Neutralised(vehicle);
+	// Gamma 11 (Ares 2.0): [TechnoType] CanBeDriven=.
+	bool const open = (Gamma9::In_Series() ? Gamma9::Drivable(vehicle) : Neutralised(vehicle))
+		&& Gamma11::Can_Be_Driven(vehicle);
 	if (!open || driver == nullptr || !Flag(Drivers, Upper(driver->Type->ID))
 		|| (vehicle->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
 		return false;

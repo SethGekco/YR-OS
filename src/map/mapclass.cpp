@@ -10,6 +10,7 @@
 #include "library/alpha4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
+#include "library/gamma11.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
 #include "library/gamma4.h"
@@ -2178,7 +2179,8 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 	// A local DynamicVectorClass<DamageGroup *> (vtable 0x7E5170, growing
 	// by 10), its AddItem in line.
 	DynamicVectorClass<DamageGroup *> groups;
-	if (damage == 0
+	// LIBRARY Gamma11 AllowZeroDamage= (Ares 2.0).
+	if ((Library::Points ? damage == 0 && !Library::Gamma11::Allow_Zero_Damage(warhead) : damage == 0)
 		|| (ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::Inert)) != 0 // 0xA8B230, bit 0x20
 		|| warhead == nullptr) {
 		return DamageAreaResult::Missed;
@@ -2474,7 +2476,9 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 	// Bridges, with DestroyableBridges and a Wall warhead. A hit counts
 	// for the ion cannon's warhead always, otherwise when a number drawn
 	// from 1 to BridgeStrength is below the damage.
-	bool const ion = warhead == rules->IonCannonWarhead; // +0xFF0
+	// LIBRARY Gamma11 BridgeAbsoluteDestroyer= (Ares 2.0).
+	bool const ion = Library::Points ? Library::Gamma11::Bridge_Absolute(warhead, warhead == rules->IonCannonWarhead)
+									 : warhead == rules->IonCannonWarhead; // +0xFF0
 	CellClass * const ground = Instance.GetCellAt(cell);
 	if ((ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::DestroyableBridges)) != 0 // 0x8000
 		&& warhead->Wall) {

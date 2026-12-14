@@ -8,6 +8,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha8.h"
+#include "library/gamma11.h"
 #include "library/gamma4.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -40,6 +41,10 @@ bool Listed(List const & list, TechnoTypeClass const * type)
 // Whether the player builds `type` veteran.
 bool Builds_Veteran(HouseClass const * player, TechnoTypeClass const * type)
 {
+	// Gamma 11 (Ares 2.0): spied naval units, aircraft and buildings.
+	if (Gamma11::Spied_Builds_Veteran(player, type)) {
+		return true;
+	}
 	HouseTypeClass const * const country = player->Type;
 	switch (type->WhatAmI()) {
 	case AbstractType::InfantryType:

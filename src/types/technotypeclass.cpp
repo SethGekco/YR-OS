@@ -1,3 +1,4 @@
+#include "library/gamma11.h"
 #include "types/technotypeclass.h"
 #include "saveload/classids.h"
 
@@ -586,6 +587,13 @@ int TechnoTypeClass::GetPipMax() const
 // gamemd 0x711EE0 TechnoTypeClass::GetBuildSpeed() const
 int TechnoTypeClass::GetBuildSpeed() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma11 BuildTime.Speed=, BuildTime.Cost= (Ares 2.0).
+		int speed = 0;
+		if (Library::Gamma11::Build_Speed(this, &speed)) {
+			return speed;
+		}
+	}
 	// fild Cost; fmul BuildSpeed; fmul 0.9 (the double at 0x7F4E80); _ftol.
 	return FPU::Ftol(FPU::Chop_Multiply(
 		FPU::Chop_Multiply(static_cast<double>(Cost), RulesClass::Instance->BuildSpeed), 0.9));

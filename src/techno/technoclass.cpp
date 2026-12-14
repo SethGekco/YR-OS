@@ -1,6 +1,7 @@
 #include "techno/technoclass.h"
 
 #include "library/gamma10.h"
+#include "library/gamma11.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
@@ -3906,12 +3907,20 @@ int TechnoClass::TimeToBuild() const
 
 	// The power fraction is stored to a float first.
 	float const power = FPU::Chop_To_Float(Owner->GetPowerPercentage());
-	double factor = FPU::Chop_Subtract(1.0, FPU::Chop_Multiply(FPU::Chop_Subtract(1.0, power), rules->LowPowerPenaltyModifier)); // +0x578
-	if (!(factor > rules->MinLowPowerProductionSpeed)) { // +0x570
-		factor = rules->MinLowPowerProductionSpeed;
+	// LIBRARY Gamma11 BuildTime.LowPowerPenalty=, .MinLowPower=,
+	// .MaxLowPower=, .MultipleFactory= (Ares 2.0): the type's own.
+	double factor = FPU::Chop_Subtract(1.0, FPU::Chop_Multiply(FPU::Chop_Subtract(1.0, power),
+		Library::Points ? Library::Gamma11::Low_Power_Penalty(GetTechnoType(), rules->LowPowerPenaltyModifier)
+						: rules->LowPowerPenaltyModifier)); // +0x578
+	if (!(factor > (Library::Points ? Library::Gamma11::Min_Low_Power(GetTechnoType(), rules->MinLowPowerProductionSpeed)
+									: rules->MinLowPowerProductionSpeed))) { // +0x570
+		factor = Library::Points ? Library::Gamma11::Min_Low_Power(GetTechnoType(), rules->MinLowPowerProductionSpeed)
+								 : rules->MinLowPowerProductionSpeed;
 	}
-	if (!(power >= 1.0f) && factor >= rules->MaxLowPowerProductionSpeed) { // +0x574
-		factor = rules->MaxLowPowerProductionSpeed;
+	if (!(power >= 1.0f) && factor >= (Library::Points ? Library::Gamma11::Max_Low_Power(GetTechnoType(), rules->MaxLowPowerProductionSpeed)
+													   : rules->MaxLowPowerProductionSpeed)) { // +0x574
+		factor = Library::Points ? Library::Gamma11::Max_Low_Power(GetTechnoType(), rules->MaxLowPowerProductionSpeed)
+								 : rules->MaxLowPowerProductionSpeed;
 	}
 	if (!(factor < 0.0) && !(factor > 0.0)) {
 		factor = 0.01f; // 0x7F4E34
@@ -3926,13 +3935,16 @@ int TechnoClass::TimeToBuild() const
 		}
 	}
 	int const factories = Owner->GetFactoryCount(WhatAmI(), naval);
-	float const multiple = rules->MultipleFactory; // +0x57C
+	float const multiple = Library::Points ? Library::Gamma11::Multiple_Factory(GetTechnoType(), rules->MultipleFactory)
+										   : rules->MultipleFactory; // +0x57C
 	if (multiple > 0.0f) {
 		for (int extra = factories - 1; extra > 0; --extra) {
 			time = FPU::Ftol(FPU::Chop_Multiply(time, multiple));
 		}
 	}
-	if (WhatAmI() == AbstractType::Building && static_cast<BuildingClass const *>(this)->Type->Wall) { // +0x520; +0x1571
+	if (WhatAmI() == AbstractType::Building && static_cast<BuildingClass const *>(this)->Type->Wall // +0x520; +0x1571
+		// LIBRARY Gamma11 BuildTime.Speed= (Ares 2.0): final.
+		&& (Library::Points ? !Library::Gamma11::Build_Time_Final(GetTechnoType()) : true)) {
 		return FPU::Ftol(FPU::Chop_Multiply(time, rules->WallBuildSpeedCoefficient)); // +0x758
 	}
 	return time;

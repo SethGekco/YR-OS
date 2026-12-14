@@ -15,6 +15,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma11.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
 #include "map/mapclass.h"
@@ -122,8 +123,11 @@ void AnimClass::Update()
 					// the warhead's AffectsAllies= and AffectsEnemies=.
 					Library::Gamma4::Anim_Damage(this);
 				}
-				MapClass::DamageArea(*Bounce.GetCoords(&buffer), FPU::Ftol(Type->Damage), nullptr, Type->Warhead, true, // +0x2A8, +0x330; 0x4399A0; 0x489280
-					nullptr);
+				// LIBRARY Gamma11 [Animation] Weapon= (Ares 2.0).
+				if (Library::Points ? !Library::Gamma11::Anim_Weapon(this, FPU::Ftol(Type->Damage), *Bounce.GetCoords(&buffer)) : true) {
+					MapClass::DamageArea(*Bounce.GetCoords(&buffer), FPU::Ftol(Type->Damage), nullptr, Type->Warhead, true, // +0x2A8, +0x330; 0x4399A0; 0x489280
+						nullptr);
+				}
 				if constexpr (Library::Points) {
 					Library::Gamma4::Anim_Damage(nullptr);
 				}
@@ -255,7 +259,9 @@ void AnimClass::Update()
 	// Damage over time: the type's Damage (five times on a tree) gathers
 	// in Accum; each whole point is dealt where the animation is, with
 	// C4Warhead for INVISO, else FlameDamage2.
-	if (Type->Damage > 0.0 && !HasExtras) { // 0x7E2800
+	// LIBRARY Gamma11 Damage.Delay= (Ares 2.0): dealt there instead.
+	if (Type->Damage > 0.0 && !HasExtras // 0x7E2800
+		&& (Library::Points ? !Library::Gamma11::Delayed_Damage(this) : true)) {
 		double step = Type->Damage;
 		if (OwnerObject != nullptr && OwnerObject->WhatAmI() == AbstractType::Terrain) { // +0xCC; slot 11
 			step = FPU::Chop_Multiply(Type->Damage, 5.0); // 0x7E3568
@@ -277,13 +283,22 @@ void AnimClass::Update()
 				// LIBRARY Gamma4 (Ares 0.4): as above.
 				Library::Gamma4::Anim_Damage(this);
 			}
-			MapClass::DamageArea(*GetCoords(&buffer), damage, nullptr, warhead, true, nullptr); // 0x489280
+			// LIBRARY Gamma11 [Animation] Weapon= (Ares 2.0).
+			if (Library::Points ? !Library::Gamma11::Anim_Weapon(this, damage, *GetCoords(&buffer)) : true) {
+				MapClass::DamageArea(*GetCoords(&buffer), damage, nullptr, warhead, true, nullptr); // 0x489280
+			}
 			if constexpr (Library::Points) {
 				Library::Gamma4::Anim_Damage(nullptr);
 			}
 			if (!IsAlive) {
 				return;
 			}
+		}
+	}
+	if constexpr (Library::Points) {
+		// Delayed damage may have ended it.
+		if (!IsAlive) {
+			return;
 		}
 	}
 	if (Type->MiddleFrameIndex != 0 && Type->Start + frame == Type->MiddleFrameIndex && !HasExtras) { // +0x298; +0x2B4

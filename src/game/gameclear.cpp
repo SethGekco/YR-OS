@@ -1,5 +1,6 @@
 #include "game/gameclear.h"
 #include "graphics/shpstruct.h"
+#include "library/gamma11.h"
 #include "library/gamma2campaign.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
@@ -186,6 +187,8 @@ void Game::Clear_All_Objects()
 		// clocks.
 		Library::Gamma5::Sensors_Cleared();
 		Library::Gamma5::Tiberium_Cleared();
+		// LIBRARY Gamma11 (Ares 2.0): the spied kinds.
+		Library::Gamma11::Scenario_Cleared();
 	}
 
 	--Unsorted::ScenarioInit;

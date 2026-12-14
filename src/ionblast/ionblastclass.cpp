@@ -10,6 +10,7 @@
 #include "graphics/voxlib.h"
 #include "graphics/zbuffer.h"
 #include "library/gamma1.h"
+#include "library/gamma11.h"
 #include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -215,8 +216,9 @@ void Shove(IonBlastClass const & blast, Point2D const & blastClient)
 					continue;
 				}
 				if constexpr (Library::Points) {
-					// LIBRARY Gamma5 (Ares 0.5): hover units do not rock.
-					if (Library::Gamma5::Ripple_Spares(unit)) {
+					// LIBRARY Gamma5 (Ares 0.5): hover units do not rock;
+					// Gamma11 IonCannon.Rock= (Ares 2.0).
+					if (Library::Gamma5::Ripple_Spares(unit) || !Library::Gamma11::Ion_Rocks(&blast)) {
 						continue;
 					}
 				}
@@ -243,6 +245,8 @@ IonBlastClass::~IonBlastClass()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 Ripple.Radius= (Ares 0.1): its radius forgotten.
 		Library::Gamma1::Forget_Ripple(this);
+		// LIBRARY Gamma11 IonCannon= (Ares 2.0): its warhead forgotten.
+		Library::Gamma11::Forget_Blast(this);
 	}
 	// The removal is inlined (FindItemIndex through the vtable).
 	int const index = Array.FindItemIndex(this);
@@ -258,9 +262,10 @@ IonBlastClass::~IonBlastClass()
 void IonBlastClass::Update()
 {
 	if constexpr (Library::Points) {
-		// LIBRARY Gamma1 Ripple.Radius= (Ares 0.1): a warhead's ripple
-		// ends at its radius.
-		if (Library::Gamma1::Ripple_Done(this)) {
+		// LIBRARY Gamma1 Ripple.Radius= (Ares 0.1), Gamma11
+		// IonCannon.Ripple= (Ares 2.0): a warhead's ripple ends at its
+		// radius.
+		if (Library::Gamma1::Ripple_Done(this) || Library::Gamma11::Ripple_Done(this)) {
 			Lifetime = 0x4F;
 		}
 	}
@@ -279,7 +284,10 @@ void IonBlastClass::Update()
 		Point2D blastClient{};
 		TacticalClass::Instance->CoordsToClient(&Location, &blastClient); // 0x887324; 0x6D2140
 		if (Lifetime == 0) {
-			Strike(Location);
+			// LIBRARY Gamma11 IonCannon= (Ares 2.0): a warhead's own strike.
+			if (Library::Points ? !Library::Gamma11::Ion_Strike(this) : true) {
+				Strike(Location);
+			}
 		}
 		Shove(*this, blastClient);
 	}

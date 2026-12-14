@@ -11,6 +11,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/gamma1.h"
+#include "library/gamma11.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
@@ -122,7 +123,11 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 				// repair cursor.
 				rubble = Library::Gamma1::Rubble_Repairable(building);
 			}
-			if (object->GetHealthPercentage() == yellow && !rubble) {
+			// LIBRARY Gamma11 EngineerRepairable= (Ares 2.0): as at full
+			// health.
+			if ((Library::Points ? object->GetHealthPercentage() == yellow || !Library::Gamma11::Engineer_Repairable(type)
+								 : object->GetHealthPercentage() == yellow)
+				&& !rubble) {
 				return type->Grinding ? 11 : 32; // +0x16AD
 			}
 			return 29;

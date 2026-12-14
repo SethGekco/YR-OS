@@ -10,6 +10,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma10.h"
+#include "library/gamma11.h"
 #include "library/gamma4.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -195,7 +196,10 @@ void Read_Spy_And_Lab(TechnoTypeClass const * type, INIClass * ini)
 	keys.MoneyPercentage = ini->ReadDouble(section, "SpyEffect.StolenMoneyPercentage", keys.MoneyPercentage);
 	keys.ResetSupers = ini->ReadBool(section, "SpyEffect.ResetSuperweapons", keys.ResetSupers);
 	keys.StolenTechIndex = ini->ReadInteger(section, "SpyEffect.StolenTechIndex", keys.StolenTechIndex);
-	keys.UnitVeterancy = ini->ReadBool(section, "SpyEffect.UnitVeterancy", keys.UnitVeterancy);
+	// Gamma 11 (Ares 2.0) replaced it by one key per kind.
+	if (!Gamma11::In_Series()) {
+		keys.UnitVeterancy = ini->ReadBool(section, "SpyEffect.UnitVeterancy", keys.UnitVeterancy);
+	}
 	keys.RevealProduction = ini->ReadBool(section, "SpyEffect.RevealProduction", keys.RevealProduction);
 	if (known || keys.Custom) {
 		Spies[building] = keys;
@@ -400,6 +404,16 @@ bool Spy_Effects(BuildingClass * building, HouseClass * spyHouse, bool evented)
 	Gamma7::Spy_Super(building, spyHouse);
 	// Gamma 10 (0.E): SpyEffect.SabotageDelay=.
 	Gamma10::Sabotage(building);
+	// Gamma 11 (2.0): SpyEffect.InfantryVeterancy= to .BuildingVeterancy=.
+	if (Gamma11::Spy_Veterancy(building, spyHouse)) {
+		spyHouse->RecheckTechTree = true;
+		if (spyHouse->IsControlledByCurrentPlayer()) {
+			CCToolTip::SidebarDirty = true;
+		}
+		if (ownerHere) {
+			Say("EVA_TechnologyStolen");
+		}
+	}
 
 	if (keys.RevealProduction) {
 		// The engine's own spied mask: the cameo of what the factory makes

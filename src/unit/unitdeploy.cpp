@@ -1,5 +1,7 @@
 #include "unit/unitclass.h"
 
+#include "library/gamma11.h"
+#include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
@@ -101,11 +103,20 @@ void UnitClass::Deploy()
 		if (Animation.Value >= type->End + type->Start - 1) { // +0x2C0, +0x2B4
 			Deployed = true;
 			Deploying = false;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma11 Convert.Deploy= (Ares 2.0).
+				Library::Gamma11::Deploy_Converted(this);
+			}
 		}
 	} else if (!InAir) {
 		if (Type->DeployingAnim == nullptr) { // +0x6BC
 			Deployed = true;
-		} else {
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma11 Convert.Deploy= (Ares 2.0).
+				Library::Gamma11::Deploy_Converted(this);
+			}
+		// LIBRARY Gamma11 DeployDir= (Ares 2.0): turned to it first.
+		} else if (Library::Points ? !Library::Gamma11::Turning_To_Deploy(this, RulesClass::Instance->DeployDir) : true) {
 			StartDeployAnimation(this, false);
 			Deploying = true;
 		}

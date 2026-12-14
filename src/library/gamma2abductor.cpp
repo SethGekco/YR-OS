@@ -14,6 +14,8 @@
 #include "housetype/housetypeclass.h"
 #include "ini/iniclass.h"
 #include "infantry/infantryclass.h"
+#include "library/gamma10.h"
+#include "library/gamma11.h"
 #include "library/gamma7.h"
 #include "library/gamma9.h"
 #include "parasite/parasiteclass.h"
@@ -40,6 +42,7 @@ struct AbductorKeys
 	bool ChangeOwner = false;
 	double Below = 1.0; // AbductBelowPercent=
 	bool Temporal = false; // Abductor.Temporal= (Gamma 9)
+	int MaxHealth = 0;     // Abductor.MaxHealth= (Gamma 11; 0 none)
 };
 
 std::unordered_map<WeaponTypeClass const *, AbductorKeys> Abductors;
@@ -92,7 +95,8 @@ void Read_Abductor_Keys(WeaponTypeClass const * weapon, INIClass * ini)
 	char const * const section = weapon->ID;
 	if (!ini->Exists(section, "Abductor") && !ini->Exists(section, "Abductor.Anim")
 		&& !ini->Exists(section, "Abductor.ChangeOwner") && !ini->Exists(section, "Abductor.AbductBelowPercent")
-		&& !(Gamma9::In_Series() && ini->Exists(section, "Abductor.Temporal"))) {
+		&& !(Gamma9::In_Series() && ini->Exists(section, "Abductor.Temporal"))
+		&& !(Gamma11::In_Series() && ini->Exists(section, "Abductor.MaxHealth"))) {
 		return;
 	}
 	AbductorKeys & keys = Abductors[weapon];
@@ -106,6 +110,9 @@ void Read_Abductor_Keys(WeaponTypeClass const * weapon, INIClass * ini)
 	keys.Below = ini->ReadDouble(section, "Abductor.AbductBelowPercent", keys.Below);
 	if (Gamma9::In_Series()) {
 		keys.Temporal = ini->ReadBool(section, "Abductor.Temporal", keys.Temporal);
+	}
+	if (Gamma11::In_Series()) {
+		keys.MaxHealth = ini->ReadInteger(section, "Abductor.MaxHealth", keys.MaxHealth);
 	}
 }
 
@@ -181,6 +188,10 @@ bool May_Take(TechnoClass * firer, AbstractClass * target, AbductorKeys const & 
 	if (victim->GetHealthPercentage() > keys.Below) {
 		return false;
 	}
+	// Gamma 11 (Ares 2.0): Abductor.MaxHealth= (hitpoints; 0 none).
+	if (keys.MaxHealth > 0 && victim->Health > keys.MaxHealth) {
+		return false;
+	}
 	// Room in the hold, as for a passenger boarding.
 	int const size = static_cast<int>(victimType->Size);
 	if (firerType->Passengers <= 0 || victimType->Size > firerType->SizeLimit
@@ -221,7 +232,11 @@ bool Take(TechnoClass * firer, AbstractClass * target, AbductorKeys const & keys
 	victim->SetGattlingValue(0);
 	victim->SetCurrentWeaponStage(0);
 	victim->Limbo();
-	if (keys.ChangeOwner && !victimType->ImmuneToPsionics && firer->Owner != nullptr && victim->Owner != firer->Owner) {
+	// Gamma 11 (Ares 2.0): PSIONICSIMMUNE spares it too.
+	bool const immune = Gamma11::In_Series()
+		? Gamma10::Immune(victim, Gamma10::PsionicsImmune, victimType->ImmuneToPsionics)
+		: victimType->ImmuneToPsionics;
+	if (keys.ChangeOwner && !immune && firer->Owner != nullptr && victim->Owner != firer->Owner) {
 		victim->SetOwningHouse(firer->Owner, false);
 	}
 	firer->Passengers.AddPassenger(victim);

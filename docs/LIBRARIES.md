@@ -1154,6 +1154,76 @@ series there (`Library::Gamma_Series() >= 10`). Sources
 | Minimizing while a radial indicator shows (1.0p1, Type 1) | fix | built 12-14 (Game::DrawRadialIndicator in the series: nothing drawn without the tactical view or the Temp surface. Modelled: the crash as their absence, our own FIX RadialNoView's test; the page names no cause) |
 | Editorial; Launchpad's fixes (ares-kratos.md only) (1.0p1) | notes | noted 12-14: nothing to build (the factoryplant wording; Launchpad's fixes are an unverified community list the docs do not carry) |
 
+### Gamma 11 (Ares 2.0 and 2.0p1)
+Gamma 11 is Ares 2.0 (2018-09-14) and 2.0p1 (2019-04-13), series A11:
+2.0's deciding changes are `SpyEffect.UnitVeterancy` split into infantry
+and vehicle keys, `FactoryOwners.HaveAllPlans` renamed `Permanent`,
+`Ripple.Radius` renamed `IonCannon.Ripple`, `Abductor.ChangeOwner`
+respecting PSIONICSIMMUNE and the Iron Curtain's AI targeting default
+(migration "From Ares 1.0 and below"); outside the migration guide the
+taunt file placeholder and `Wave.Color` change meaning. 2.0 brings 55
+new keys (type conversion, build time, Ion Cannon warheads, warhead
+effect controls, spy veterancy, insignia frames, damaging animations,
+super weapon groups and timers); 2.0p1 corrects one mislabelled key and
+rewrites two texts. The pages of each release
+(re/survey/downloads/ares-docs/1.0p1, 2.0, 2.0p1) diffed against the one
+before; the survey, with the keys' defaults and the ambiguities (26 open
+questions), is re/survey/ares-2.0-2.0p1-changes.md (local, as re/ is).
+Gamma 11 carries Gamma 10 to 1: `Library::Id::Gamma11` keeps every
+reader and switch of them, and what 2.0 and 2.0p1 changed asks for the
+series there (`Library::Gamma_Series() >= 11`). Sources
+`src/library/gamma11*.cpp`. Rows not built yet say "planned".
+
+| Change | Kind | State |
+|---|---|---|
+| Type conversion on promotion: `Promote.VeteranType`, `Promote.EliteType`, `Promote.VeteranExperience`, `Promote.EliteExperience` (2.0) | tags | built 12-14 (src/library/gamma11convert.cpp): Convert turns a vehicle, soldier or aircraft into a type of its own kind (never a building) when its passengers fit the new type, it fits the transport it is in, and the new type needs no mind control, temporal or parasite part it was not made with; health keeps its share of Strength, Ammo is cut, Cloakable and the ROTs are the new type's, the owner's counts move (as Alpha 6's NextStage). On promotion (TechnoClass::Update beside Alpha 6's) Promote.VeteranType= or .EliteType= (straight to elite: the elite key only), then .VeteranExperience= or .EliteExperience= is added to the veterancy (not below 0); not cascading. Modelled: health as the same share ("the same" is unclear); the locomotor is kept; spotlights and attached effects are not changed |
+| Type conversion on deploy: `Convert.Deploy`; IsSimpleDeployer and DeployToLand extended (2.0) | tag, tag redefined | built 12-14: a simple deployer with Convert.Deploy= converts once deployed (after its DeployingAnim, or at once without one) and stays movable (UnitClass::Deploy: Deployed cleared). Modelled: undeploying back needs the new type's own keys; 2.0's deploying in the air and DeployToLand on hover locomotors are not built (open) |
+| Type conversion on water and land: `Convert.Water`, `Convert.Land` (2.0) | tags | built 12-14: each frame of FootClass::Update a foot not in the air on a water or beach cell converts by Convert.Water=, on another cell by Convert.Land= (Convert_On_Cell). Modelled: checked every frame, wherever the unit came from (built, unloaded, dropped); WaterImage= keeps drawing as before |
+| `[Animation] Weapon`, `Damage.Delay` (2.0) | tags | built 12-14 (src/library/gamma11build.cpp): Weapon= deals the animation's damage as a projectile of the weapon (its Projectile=, Warhead=, Bright=) detonated where the animation is, owned by no one (no house for AffectsAllies=), in AnimClass::Update's per-frame damage and a tumbler's landing; the weapon is looked up when first used, without a Projectile= the warhead's way. Damage.Delay= above 0 with Damage= at least 1: the whole Damage= (five times on a tree) on the first animation frame, then once every Damage.Delay= frames, nothing gathered between. Modelled: the first application at once; Delay 1 is every frame; Weapon= at the tumbler's landing too |
+| `[TechnoType] BuildTime.Speed`, `BuildTime.Cost` (2.0) | tags | built 12-14: TechnoTypeClass::GetBuildSpeed by gamemd's formula (cost times speed times 0.9) with BuildTime.Cost= for Cost= and BuildTime.Speed= for [General] BuildSpeed (so HouseClass's production start and the sidebar's network check see it too); with BuildTime.Speed= set no WallBuildSpeedCoefficient (TimeToBuild, the sidebar). Modelled: linear in cost as gamemd's; the country's and the type's multipliers still apply after |
+| `[TechnoType] BuildTime.LowPowerPenalty`, `BuildTime.MinLowPower`, `BuildTime.MaxLowPower` (2.0) | tags | built 12-14, with BuildTime.MultipleFactory=: the type's values stand for [General] LowPowerPenaltyModifier, MinLowPowerProductionSpeed, MaxLowPowerProductionSpeed and MultipleFactory in TechnoClass::TimeToBuild (floats as gamemd's). Modelled: the power lack is gamemd's (1 - the power share), held between Min and Max as gamemd holds it; MultipleFactory compounds per factory past the first, no floor (gamemd's) |
+| `[TechnoType] DeployDir`; deployers turn to it only with a DeployingAnim (2.0) | tag, tag redefined | built 12-14: the type's DeployDir= (0 to 7, times 32 as the rules' value) over [AudioVisual] DeployDir; in the series only a deployer with a DeployingAnim= turns as a jumpjet lands (migration), and one on the ground turns to it before its DeployingAnim starts (UnitClass::Deploy waits, Deploying set while it turns). Modelled: a deployer without a DeployingAnim never turns (the typeconversion page's hover remark is open) |
+| `[TechnoType] FakeOf` (2.0) | tag, UI | planned |
+| Team scripts Gather at Enemy (53) and Gather at Base (54) parameters, `[General] AIFriendlyDistance` (2.0) | tags redefined, tag | planned |
+| Team script Iron Curtain (55) (2.0) | tag redefined | planned |
+| `SW.AITargeting` mode IronCurtain, the Iron Curtain's new default (2.0) | default, tag | planned |
+| `[SuperWeapon] SW.Group` (2.0) | tag | planned |
+| `[SuperWeapon] SW.TimerVisibility` (2.0) | tag, UI | planned |
+| `[AudioVisual] StealthSpeakDelay` (2.0), `SubterraneanSpeakDelay` (2.0p1's corrected entry) | tags | planned |
+| Ion Cannon warheads: `IonCannon`, `IonCannon.Blast`, `.Beam`, `.Warhead`, `.Damage`, `.Rock` (2.0) | tags | built 12-14 (src/library/gamma11warheads.cpp): `IonCannon=yes` starts the executable's ion blast at the impact (Ion_Cannon, beside Gamma 1's ripple in BulletClass::Detonate); its first frame strikes as gamemd's does with the warhead's `IonCannon.Blast=` ([General] IonBlast), `.Beam=` (IonBeam), `.Warhead=` ([CombatDamage] IonCannonWarhead) and `.Damage=` (IonCannonDamage), none leaving one out; `.Rock=no` tilts no voxel unit in its ripple. Modelled: the damage counts for the firer's house with no firing unit; the splash on water stays with `.Blast=none`; the Ion Cannon's and the triggering warhead's damage both apply |
+| `[Warhead] Ripple.Radius` renamed `IonCannon.Ripple` (2.0) | rename, tag redefined | built 12-14: `IonCannon.Ripple=` (0 to 79; 79 with IonCannon=yes, else 0) ends the blast's ripple at that frame (Ripple_Done); without IonCannon=yes the ripple is drawn only, as Gamma 1's was. The series no longer reads `Ripple.Radius=` (migration: replace it). Modelled: above 79 is 79; an Ion Cannon with 0 strikes at once without a ripple |
+| `[Warhead] BridgeAbsoluteDestroyer` (2.0) | tag | built 12-14: answers MapClass::DamageArea's bridge test in place of "the rules' IonCannonWarhead" (yes: every hit on a bridge counts and tries three times more); still only for Wall=yes warheads, as gamemd's test |
+| `[Warhead] AffectsOwner` (2.0) | tag | built 12-14: the firer's own house asks AffectsOwner= (default AffectsAllies=) in place of AffectsAllies= (TechnoClass::ReceiveDamage, Gamma 4's owned animations, Gamma 9's drivers, Gamma 10's durations). Modelled: "affect" covers the warhead's effects as well as its damage |
+| `[Warhead] EffectsRequireDamage`, `EffectsRequireVerses` (2.0) | tags, tag redefined | built 12-14: decide KillDriver, Sonar.Duration=, Flash.Duration= and DisableWeapons.Duration= in the series (Effect_Applies): never for healing; Verses above 0% when RequireVerses (yes); the damage after Verses at least 1 when RequireDamage (no). The flash no longer needs a damaging warhead. Modelled: "positive damage" is the damage after Verses at the centre; AttachEffect, EMP and the rest keep their own tests |
+| `[Warhead] AllowZeroDamage` (2.0) | tag, performance | built 12-14: a damage of 0 passes MapClass::DamageArea's first test, so every object in range is handed 0 and the warhead's effects can apply (Allow_Zero_Damage) |
+| `[TechnoType] ImmuneToBerserk` (2.0) | tag | built 12-14: answers a Psychedelic= warhead's test (the hit in TechnoClass::ReceiveDamage and the fire error) when given; unset keeps ImmuneToPsionics= or PSIONICSIMMUNE (Berserk_Immune). Modelled: an explicit no beats a later PSIONICSIMMUNE |
+| `[Warhead] KillDriver.RemoveVeterancy`, `[TechnoType] CanBeDriven` (2.0) | tags | built 12-14: RemoveVeterancy=yes makes a vehicle whose driver Gamma 2's Kill_Driver kills a rookie (the owner always changes there); `[TechnoType] CanBeDriven=no` makes Hijackable and Reclaim refuse it (the country's CanBeDriven= still asked). Modelled: a later reclaim gives no veterancy back |
+| `SpyEffect.UnitVeterancy` split into `SpyEffect.InfantryVeterancy` and `SpyEffect.VehicleVeterancy`; `SpyEffect.NavalVeterancy`, `.AircraftVeterancy`, `.BuildingVeterancy` (2.0) | rename (split), tags | built 12-14 (src/library/gamma11spy.cpp): the series no longer reads `SpyEffect.UnitVeterancy=`; `.InfantryVeterancy=` and `.VehicleVeterancy=` set gamemd's BarracksInfiltrated and WarFactoryInfiltrated (Trainable= infantry; Trainable= vehicles that are not Naval=), `.NavalVeterancy=`, `.AircraftVeterancy=` and `.BuildingVeterancy=` note those kinds for the spy's house (Spy_Veterancy from Gamma 1's Spy_Effects, which rechecks the tech tree and announces the theft); every new techno asks (Spied_Veteran in Gamma 6's Academy) and so does the veteran cameo. Modelled: any building with a key grants it, not only factories; the noted kinds go with the scenario and are not saved |
+| `FactoryOwners.HaveAllPlans` renamed `FactoryOwners.Permanent`; a new `FactoryOwners.HasAllPlans` (2.0) | rename, tag | built 12-14: Gamma 6 reads `FactoryOwners.Permanent=` in place of `HaveAllPlans=` in the series and also takes the plans when a captured building's upgrade has it; `FactoryOwners.HasAllPlans=yes`: while the house has the building, its first owner's country counts for every type's FactoryOwners= (the plans go with it). Modelled: HasAllPlans on the building's own type only |
+| `Abductor.ChangeOwner` respects PSIONICSIMMUNE; `[Weapon] Abductor.MaxHealth` (2.0) | tag redefined, tag | built 12-14: a victim with PSIONICSIMMUNE (Gamma 10's veteran abilities) is abducted but keeps its owner, as ImmuneToPsionics= already did; `Abductor.MaxHealth=` (0 none) refuses a victim with more hitpoints. Modelled: current hitpoints, and both MaxHealth and AbductBelowPercent= must pass |
+| `[BuildingType] EngineerRepairable` (2.0) | tag | built 12-14: no makes an engineer at the player's or an ally's building act as at full health (the grinder or no repair; InfantryClass::MouseOverObject) and leave it on arrival (UpdatePosition); not given: Repairable=. Modelled: EngineerRepairable=yes does not open a Repairable=no building (gamemd's engineer test stays); captures are untouched |
+| `[Country] GivesBounty` (2.0) | tag | built 12-14: no means Gamma 8's Give_Bounty pays nothing for the country's units and buildings (read with Read_General for each country). Modelled: Alpha 5's RockPatch bounty is another series and unchanged |
+| `[UnitType] Passengers.BySize`; `Passengers.Allowed`/`Disallowed` for any transport (2.0) | tag, tag redefined | planned |
+| `ReversedAs` (2.0) | tag | planned |
+| Splits retargeting; `[Projectile] RetargetSelf` (2.0) | tag redefined, tag | planned |
+| `[TechnoType] SelfHealing.CombatDelay` (2.0) | tag | planned |
+| `AttachEffect.ROFMultiplier` (2.0) | tag | planned |
+| `[CombatDamage] TiberiumExplosiveAnim` (2.0) | tag | planned |
+| `[Warhead] PreImpactAnim.Moves` (2.0) | tag | built 12-14: a projectile waiting for its pre-impact animation follows it each frame and targets its cell (Follow_Pre_Impact, BulletClass::Update's wait), so it goes off where the animation ended |
+| `[Weapon] Bolt.ParticleSystem` (2.0) | tag | planned |
+| `[Weapon] Wave.Color` an added value, `Wave.Intensity`; waves drawn faster (2.0) | tag redefined, tag, performance | planned |
+| `[CombatDamage] EMPAIRecoverMission`; Magnetron-lifted units not airborne for EMP (2.0) | tag, tag redefined | planned |
+| `[TechnoType] InsigniaFrame.Rookie`, `.Veteran`, `.Elite` (2.0) | tags | planned |
+| `NoManualUnload` widened from `[VehicleType]` to `[TechnoType]` (2.0) | tag redefined | planned |
+| `[Country] File.Taunt` placeholder `%02i` becomes `~~` (2.0) | tag redefined | planned |
+| A Carryall releasing its cargo (2.0, Type 2) | fix | planned |
+| `-AFFINITY:N` command line (2.0) | UI | planned |
+| Notes from 2.0's text: the MultiMissile direct launch, `AI.PowerPlants`, `CameoPCX`/`AltCameoPCX` relabelled `[Image]`, value-type words, editorial; ModEnc's reports (cloning vats need power, Shape turret with a Voxel barrel, passenger pips with PipScale=Ammo) | notes | planned |
+| `SpyEffect.RevealRadar` text rewritten; `SpyEffect.UndoReverseEngineer` text (2.0p1) | tag redefined, notes | noted 12-14: no change: Gamma 1's RevealRadar already reveals what the owner sees now and passes on its later reveals while the building stands (the engine's spied mask; Gamma 4's KeepRadar= past it), which covers both texts. UndoReverseEngineer's "per player" wording keeps Gamma 2's model (open: per building or per player) |
+| `LoadScreenText.Color` defaults documented (2.0p1) | default | planned |
+| Notes from 2.0p1's text: voxel animations without a warhead, remappable walls, bolt colours, the Hunter Seeker voxel, `SW.ActivationSound`'s place, the `[Side] Engineer` quickstart, the Multi Engineer checkbox, version markers, editorial | notes | planned |
+| Launchpad's 2.0p1 fixes, `EMP.Threshold` read as given (ares-kratos.md only) | fix | planned |
+
 ## Open decisions (the owner's)
 
 - Series granularity: Ares 11, 12 or 16; Kratos strict or the two

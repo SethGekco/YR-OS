@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
+#include "library/gamma11.h"
 #include "library/library.h"
 #include "runtime/fpu.h"
 #include "super/nukeflash.h"
@@ -156,13 +157,17 @@ void Apply_Durations(WarheadTypeClass const * warhead, CoordStruct const & coord
 			|| !Within(techno, centre, spread)) {
 			continue;
 		}
-		// As Gamma 1's and 4's warheads: allies only with AffectsAllies=yes.
-		if (house != nullptr && techno->Owner != nullptr && !warhead->AffectsAllies
+		// As Gamma 1's and 4's warheads: allies only with AffectsAllies=yes
+		// (Gamma 11: the firer's own house with AffectsOwner=).
+		if (house != nullptr && techno->Owner != nullptr && !Gamma11::Affects_House(warhead, house, techno->Owner)
 			&& (house == techno->Owner || house->IsAlliedWith(techno->Owner))) {
 			continue;
 		}
 		TechnoTypeClass const * const type = techno->GetTechnoType();
-		if (type == nullptr || Gamma1::Verse(warhead, type->Armor) == 0.0) {
+		// Gamma 11 (Ares 2.0): EffectsRequireVerses=, EffectsRequireDamage=.
+		if (type == nullptr
+			|| (Gamma11::In_Series() ? !Gamma11::Effect_Applies(warhead, damage, type->Armor)
+									 : Gamma1::Verse(warhead, type->Armor) == 0.0)) {
 			continue;
 		}
 		if (keys->Sonar > 0) {
@@ -171,7 +176,7 @@ void Apply_Durations(WarheadTypeClass const * warhead, CoordStruct const & coord
 			}
 			Hold(SonarHeld, techno, keys->Sonar);
 		}
-		if (keys->Flash > 0 && damage > 0) {
+		if (keys->Flash > 0 && (Gamma11::In_Series() || damage > 0)) {
 			techno->Flash(keys->Flash);
 		}
 		if (keys->Disable > 0) {

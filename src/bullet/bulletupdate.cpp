@@ -16,6 +16,7 @@
 #include "library/alpha2.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
+#include "library/gamma11.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -465,6 +466,11 @@ void BulletClass::Update()
 	// and is removed.
 	if (SpawnNextAnim) {             // +0x158
 		if (NextAnim != nullptr) {   // +0x154
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma11 PreImpactAnim.Moves= (Ares 2.0): the
+				// projectile follows its animation.
+				Library::Gamma11::Follow_Pre_Impact(this);
+			}
 			return;
 		}
 		DynamicVectorClass<AbstractClass *> & listeners = PointerExpiredNotification::NotifyInvalidAnim.Array;

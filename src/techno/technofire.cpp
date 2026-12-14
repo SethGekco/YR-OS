@@ -3,6 +3,7 @@
 #include "library/alpha8.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
+#include "library/gamma11.h"
 #include "library/gamma3.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -153,10 +154,12 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 		return ILLEGAL;
 	}
 	WarheadTypeClass const * const warhead = weapon->Warhead; // +0xAC
-	// LIBRARY Gamma10 PSIONICSIMMUNE (Ares 0.E).
+	// LIBRARY Gamma10 PSIONICSIMMUNE (Ares 0.E), Gamma11 ImmuneToBerserk=
+	// (Ares 2.0).
 	if (warhead != nullptr && warhead->Psychedelic && techno != nullptr // +0x16D
-		&& (Library::Points ? Library::Gamma10::Immune(techno, Library::Gamma10::PsionicsImmune, techno->GetTechnoType()->ImmuneToPsionics)
-							  : techno->GetTechnoType()->ImmuneToPsionics)) { // +0xD35
+		&& (Library::Points ? Library::Gamma11::Berserk_Immune(techno,
+								  Library::Gamma10::Immune(techno, Library::Gamma10::PsionicsImmune, techno->GetTechnoType()->ImmuneToPsionics))
+							: techno->GetTechnoType()->ImmuneToPsionics)) { // +0xD35
 		return ILLEGAL;
 	}
 	if (warhead != nullptr) {

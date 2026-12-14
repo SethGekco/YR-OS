@@ -5,6 +5,7 @@
 
 #include "library/gamma8.h"
 
+#include "library/gamma11.h"
 #include "library/gamma7.h"
 
 #include "audio/vocclass.h"
@@ -163,6 +164,10 @@ void Give_Bounty(TechnoClass * victim, TechnoClass * destroyer)
 	}
 	HouseClass * const earner = destroyer->Owner;
 	if (earner == nullptr || victim->Owner == nullptr || earner->IsAlliedWith(victim->Owner)) {
+		return;
+	}
+	// Gamma 11 (Ares 2.0): the victim's country's GivesBounty=.
+	if (!Gamma11::Gives_Bounty(victim)) {
 		return;
 	}
 	auto const hunter = Bounties.find(destroyer->GetTechnoType());

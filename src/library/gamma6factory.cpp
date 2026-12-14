@@ -5,6 +5,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/gamma11.h"
 #include "library/library.h"
 #include "session/sessionclass.h"
 #include "types/technotypeclass.h"
@@ -36,6 +37,26 @@ struct FactoryKeys
 std::unordered_map<ObjectTypeClass const *, FactoryKeys> Factories;
 std::unordered_map<ObjectTypeClass const *, bool> AllPlans;          // [BuildingType] FactoryOwners.HaveAllPlans=
 std::unordered_map<HouseClass const *, std::vector<int>> Plans;      // the countries whose plans a house took
+std::unordered_map<ObjectTypeClass const *, bool> HasPlans;          // [BuildingType] FactoryOwners.HasAllPlans= (Gamma 11)
+
+// Whether `building` or one of its upgrades has `table`'s key set.
+bool Planned(std::unordered_map<ObjectTypeClass const *, bool> const & table, BuildingClass const * building,
+	bool upgrades)
+{
+	auto const set = [&table](ObjectTypeClass const * type) {
+		auto const found = type != nullptr ? table.find(type) : table.end();
+		return found != table.end() && found->second;
+	};
+	if (set(building->Type)) {
+		return true;
+	}
+	for (int i = 0; upgrades && i < 3; ++i) {
+		if (set(building->Upgrades[i])) {
+			return true;
+		}
+	}
+	return false;
+}
 
 // A list key's names (blanks trimmed); false when the key is not given.
 bool Read_Names(INIClass * ini, char const * section, char const * key, std::vector<std::string> & names)
@@ -128,6 +149,7 @@ void Read_Factory_Keys(TechnoTypeClass const * type, INIClass * ini)
 	if (ini == CCINIClass::INI_Rules) {
 		Factories.erase(object);
 		AllPlans.erase(object);
+		HasPlans.erase(object);
 	}
 	char const * const section = type->ID;
 	std::vector<std::string> names;
@@ -141,9 +163,17 @@ void Read_Factory_Keys(TechnoTypeClass const * type, INIClass * ini)
 		keys.Forbidden = names;
 		keys.Resolved = false;
 	}
-	if (type->WhatAmI() == AbstractType::BuildingType && ini->Exists(section, "FactoryOwners.HaveAllPlans")) {
+	// Gamma 11 (Ares 2.0) renamed it FactoryOwners.Permanent=.
+	char const * const permanent = Gamma11::In_Series() ? "FactoryOwners.Permanent" : "FactoryOwners.HaveAllPlans";
+	if (type->WhatAmI() == AbstractType::BuildingType && ini->Exists(section, permanent)) {
 		auto const found = AllPlans.find(object);
-		AllPlans[object] = ini->ReadBool(section, "FactoryOwners.HaveAllPlans", found != AllPlans.end() && found->second);
+		AllPlans[object] = ini->ReadBool(section, permanent, found != AllPlans.end() && found->second);
+	}
+	// Gamma 11 (Ares 2.0): FactoryOwners.HasAllPlans=.
+	if (Gamma11::In_Series() && type->WhatAmI() == AbstractType::BuildingType
+		&& ini->Exists(section, "FactoryOwners.HasAllPlans")) {
+		auto const found = HasPlans.find(object);
+		HasPlans[object] = ini->ReadBool(section, "FactoryOwners.HasAllPlans", found != HasPlans.end() && found->second);
 	}
 }
 
@@ -181,7 +211,9 @@ bool Factory_Owners_Met(HouseClass const * house, TechnoTypeClass const * type)
 	};
 	for (int i = 0; i < house->Buildings.Count && !(owner && allowed); ++i) {
 		BuildingClass const * const building = house->Buildings.Items[i];
-		if (building != nullptr && !building->InLimbo && Builds(building, type)) {
+		// Gamma 11 (Ares 2.0): a HasAllPlans= building counts for every type.
+		if (building != nullptr && !building->InLimbo
+			&& (Builds(building, type) || (!HasPlans.empty() && Planned(HasPlans, building, false)))) {
 			weigh(Country_Of(building));
 		}
 	}
@@ -199,8 +231,8 @@ void Take_Plans(BuildingClass const * building, HouseClass const * taker)
 	if (!In_Series() || building == nullptr || taker == nullptr || AllPlans.empty()) {
 		return;
 	}
-	auto const found = AllPlans.find(building->Type);
-	if (found == AllPlans.end() || !found->second) {
+	// Gamma 11 (Ares 2.0): its upgrades too.
+	if (!Planned(AllPlans, building, Gamma11::In_Series())) {
 		return;
 	}
 	std::vector<int> & plans = Plans[taker];
@@ -227,6 +259,7 @@ void Reset_Factory()
 	Factories.clear();
 	AllPlans.clear();
 	Plans.clear();
+	HasPlans.clear();
 }
 
 } // namespace Gamma6

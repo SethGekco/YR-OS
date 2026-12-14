@@ -6,6 +6,8 @@
 #include "game/initialvalues.h"
 #include "graphics/matrix3dmath.h"
 #include "house/houseclass.h"
+#include "library/gamma11.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "object/objectclass.h"
@@ -816,8 +818,13 @@ void JumpjetLocomotionClass::Process_Descending()
 	// [AudioVisual] DeployDir (the low byte of the rules' value, in the
 	// high byte of the facing; the padding word is the facing's own).
 	UnitClass * const unit = object != nullptr && object->WhatAmI() == AbstractType::Unit ? static_cast<UnitClass *>(object) : nullptr;
-	if (unit != nullptr && unit->Type->IsSimpleDeployer && !foot->IsAttackedByLocomotor) { // +0x6C4, +0xE13
-		unsigned short const deploy = static_cast<unsigned short>((Deploy_Dir(RulesClass::Instance) & 0xFF) << 8); // 0x8871E0 +0x48
+	// LIBRARY Gamma11 DeployDir= (Ares 2.0): only with a DeployingAnim=,
+	// to the type's own direction.
+	if (unit != nullptr && unit->Type->IsSimpleDeployer && !foot->IsAttackedByLocomotor // +0x6C4, +0xE13
+		&& (Library::Points ? Library::Gamma11::Turns_To_Deploy(unit) : true)) {
+		int const dir = Library::Points ? Library::Gamma11::Deploy_Dir(unit, Deploy_Dir(RulesClass::Instance))
+										: Deploy_Dir(RulesClass::Instance);
+		unsigned short const deploy = static_cast<unsigned short>((dir & 0xFF) << 8); // 0x8871E0 +0x48
 		DirStruct facing = LocomotionFacing.Current(); // +0x54; 0x4C93D0
 		if (facing.Raw != deploy) {
 			facing.Raw = deploy;

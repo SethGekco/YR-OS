@@ -5,6 +5,7 @@
 #include "infantry/infantryclass.h"
 #include "ini/iniclass.h"
 #include "ionblast/ionblastclass.h"
+#include "library/gamma11.h"
 #include "library/library.h"
 #include "runtime/fpu.h"
 #include "techno/technoclass.h"
@@ -107,7 +108,8 @@ void Curtain(TechnoClass * techno, int duration, HouseClass * house)
 void Make_Ripple(WarheadTypeClass const * warhead, CoordStruct const & coords)
 {
 	WarheadKeys const * const keys = Keys_Of(warhead);
-	if (keys == nullptr || keys->Ripple <= 0) {
+	// Gamma 11 (Ares 2.0) renamed the key IonCannon.Ripple=.
+	if (keys == nullptr || keys->Ripple <= 0 || Gamma11::In_Series()) {
 		return;
 	}
 	IonBlastClass * const blast = new IonBlastClass(coords);
