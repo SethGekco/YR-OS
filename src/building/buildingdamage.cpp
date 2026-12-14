@@ -12,6 +12,7 @@
 #include "house/houseclass.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -259,6 +260,10 @@ DamageState BuildingClass::ReceiveDamage(int * damage, int distance, WarheadType
 					unsigned char const turn = static_cast<unsigned char>(ScenarioClass::Instance->Random.Random()); // 0x65C780
 					PrimaryFacing.SetDesired(DirStruct{static_cast<unsigned short>(turn << 8), 0}); // 0x4C9220
 				}
+			} else if constexpr (Library::Points) {
+				// LIBRARY Gamma6 (Ares 0.6): the open-topped transport a
+				// passenger fired from.
+				SetTarget(Library::Gamma6::Retaliation_Target(attacker));
 			} else {
 				SetTarget(attacker); // slot 242
 			}

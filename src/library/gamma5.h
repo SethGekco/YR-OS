@@ -6,6 +6,7 @@
 
 #include <vector>
 
+class AbstractClass;
 class BuildingClass;
 class BuildingTypeClass;
 class BulletClass;
@@ -106,7 +107,8 @@ void Read_General(CCINIClass * ini);
 //   Stage_Share: Uncloak's first stage and VisualCharacter's share.
 // - Cloak_Disappearing (around the Disappear of Cloak and of UpdateCloak's
 //   cloaked step) and Parasite_Stays (ParasiteClass::PointerExpired): a
-//   parasite stays in a victim that cloaks.
+//   parasite stays in a victim that cloaks. Is_Disappearing: whether the
+//   object is that techno (Gamma 6 asks).
 // - Cloak_Allowed: also the cloak crate's (no flag; money for the finder).
 // Modelled: CloakHeight read as "the height or less" (YR's 0 the ground);
 // a generator-cloaked unit above it uncloaks; CloakStop= for the self-cloak
@@ -123,6 +125,7 @@ int Cloak_Sound(TechnoClass const * techno, bool cloaking, int sound);
 int Cloak_Stages(TechnoClass const * techno, int stages);
 int Stage_Share(TechnoClass const * techno, int stage, int share);
 void Cloak_Disappearing(TechnoClass const * techno);
+bool Is_Disappearing(AbstractClass const * object);
 bool Parasite_Stays(FootClass const * victim, bool removed);
 void Reset_Cloak();
 

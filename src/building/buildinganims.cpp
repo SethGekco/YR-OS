@@ -9,6 +9,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma6.h"
 #include "particle/particlesystemclass.h"
 #include "library/alpha4.h"
 #include "library/gamma1.h"
@@ -101,6 +102,13 @@ void BuildingClass::PlayAnim(char const * animName, BuildingAnimSlot slot, bool 
 	Anims[index] = anim;
 	if ((!StuffEnabled || !IsPowerOnline()) && Type->Powered && data.Powered) { // +0x6EA; slot 212; type +0x1573; +0x40
 		anim->PowerDown();
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 (Ares 0.6): a tech building without its engineer
+		// keeps its animations stopped (the damaged art too).
+		if (Library::Gamma6::Engineer_Anim_Down(this, index)) {
+			anim->PowerDown();
+		}
 	}
 	if (anim->Type->ShouldUseCellDrawer) { // +0xC8, unchecked; +0x35C
 		anim->LightConvert = GetRemapColour(); // slot 121; +0xD4

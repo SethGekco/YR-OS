@@ -12,6 +12,8 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma6.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
 #include "scenario/scenarioclass.h"
@@ -51,7 +53,14 @@ void TechnoClass::PointerExpired(AbstractClass * object, bool removed)
 	}
 	bool lost = true; // the target is lost (the stack slot of `object`, reused)
 	if (object == SpawnOwner) { // +0x2D4
-		SpawnOwner = nullptr;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 (Ares 0.6): a carrier that cloaks stays it.
+			if (!Library::Gamma6::Only_Cloaking(object, removed)) {
+				SpawnOwner = nullptr;
+			}
+		} else {
+			SpawnOwner = nullptr;
+		}
 	}
 	if (object == OriginallyOwnedByHouse) { // +0x2E0
 		OriginallyOwnedByHouse = nullptr;
@@ -195,7 +204,14 @@ void TechnoClass::PointerExpired(AbstractClass * object, bool removed)
 		}
 	}
 	if (SpawnManager != nullptr) { // +0x2D0
-		SpawnManager->UnlinkPointer(object); // 0x6B7C60
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 (Ares 0.6): its spawns live on when it cloaks.
+			if (object != static_cast<AbstractClass *>(this) || !Library::Gamma6::Only_Cloaking(object, removed)) {
+				SpawnManager->UnlinkPointer(object);
+			}
+		} else {
+			SpawnManager->UnlinkPointer(object); // 0x6B7C60
+		}
 	}
 	if (TemporalImUsing != nullptr) { // +0x274
 		TemporalImUsing->ForgetTechno(static_cast<TechnoClass *>(object)); // 0x71AB60

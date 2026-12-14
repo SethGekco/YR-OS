@@ -8,6 +8,8 @@
 #include "game/typeselecting.h"
 #include "kamikaze/kamikaze.h"
 #include "layer/logicclass.h"
+#include "library/gamma6.h"
+#include "library/library.h"
 #include "object/objectclass.h"
 #include "object/pointerexpirednotification.h"
 #include "platform/com.h"
@@ -383,7 +385,15 @@ void AbstractClass::AnnounceExpiredPointer(AbstractClass * object, bool removed)
 
 	if (object != nullptr && (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Object)) != 0) {
 		Announce(PointerExpiredNotification::NotifyInvalidObject, object, removed);
-		BombListClass::Instance.PointerGotInvalid(object);
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 (Ares 0.6): an Ivan that cloaks stays its
+			// bomb's owner.
+			if (!Library::Gamma6::Only_Cloaking(object, removed)) {
+				BombListClass::Instance.PointerGotInvalid(object);
+			}
+		} else {
+			BombListClass::Instance.PointerGotInvalid(object);
+		}
 		Kamikaze::Instance.Remove(object);
 		// From the last disk laser down.
 		for (int i = DiskLaserClass::Array.Count - 1; i >= 0; --i) {

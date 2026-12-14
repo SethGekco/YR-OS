@@ -12,6 +12,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -50,7 +51,15 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 			&& static_cast<BuildingClass *>(link)->Type->WeaponsFactory) { // +0x520; +0x16BD
 			CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y}); // +0x9C; 0x565730
 			if (cell->GetBuilding() == link) { // 0x47C520
-				return DamageState::Unaffected;
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma6 (Ares 0.6): not on a shipyard that is
+					// repairing it.
+					if (Library::Gamma6::Factory_Shelters(static_cast<BuildingClass *>(link))) {
+						return DamageState::Unaffected;
+					}
+				} else {
+					return DamageState::Unaffected;
+				}
 			}
 		}
 	}

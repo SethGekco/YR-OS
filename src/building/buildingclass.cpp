@@ -14,6 +14,7 @@
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -553,14 +554,16 @@ bool BuildingClass::CanBeOccupiedBy(InfantryClass const * infantry) const
 			// LIBRARY Gamma1 Bunker.Raidable= (Ares 0.1): an empty one takes
 			// anybody's.
 			if (Library::Gamma1::Raidable_By(this, infantry)) {
-				return GetOccupantCount() != Type->MaxNumberOccupants && !IsRedHP() && !infantry->IsMindControlled();
+				return GetOccupantCount() != Type->MaxNumberOccupants && !Library::Gamma6::Red_Refuses(this)
+					&& !infantry->IsMindControlled();
 			}
 		}
 		// Room is tested with "not equal", so a building that somehow holds
-		// more than MaxNumberOccupants would still let people in.
+		// more than MaxNumberOccupants would still let people in. LIBRARY
+		// Gamma6 (Ares 0.6): a Battle Bunker at red health takes infantry.
 		return (Owner == infantry->Owner || Owner->Type->MultiplayPassive)
 			&& GetOccupantCount() != Type->MaxNumberOccupants
-			&& !IsRedHP()
+			&& !(Library::Points ? Library::Gamma6::Red_Refuses(this) : IsRedHP())
 			&& !infantry->IsMindControlled();
 	}
 	if (soldier->Assaulter) {

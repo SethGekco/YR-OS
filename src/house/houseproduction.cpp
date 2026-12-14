@@ -11,6 +11,8 @@
 #include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma6.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "runtime/fixes.h"
@@ -491,6 +493,11 @@ bool HouseClass::IsAtBuildLimit(TechnoTypeClass * type)
 	int inProduction = 0;
 	if (factory != nullptr) {
 		inProduction = factory->CountTotal(type);
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 BuildLimit (Ares 0.6): the vehicle or soldier
+			// in the factory counted once.
+			inProduction -= Library::Gamma6::Counted_Twice(factory, type);
+		}
 	}
 
 	// The rule shared by aircraft, buildings and vehicles. A limit of zero

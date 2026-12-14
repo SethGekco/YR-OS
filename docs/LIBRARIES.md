@@ -860,15 +860,15 @@ Sources `src/library/gamma6*.cpp`. Rows not built yet say "planned".
 
 | Change | Kind | State |
 |---|---|---|
-| Infantry may enter a Battle Bunker in red health (0.6, Type 1) | fix | planned |
-| Crazy Ivan gets the enter cursor on an allied Grinder, the bomb cursor on an enemy's; force fire still plants (0.6, Type 1) | fix | planned |
-| Open-topped vehicles full of rapid-firing infantry no longer stop charging defences firing (0.6, Type 1) | fix | planned |
-| A unit repaired on a shipyard takes conventional damage (0.6, Type 1) | fix | planned |
-| `NeedsEngineer=yes` buildings do not start their active animations when damaged to yellow (0.6, Type 1) | fix | planned |
-| `BuildLimit`: the vehicle or infantry in production counted once (0.6, Type 2) | fix | planned |
-| Cloakable spawners keep their spawns (0.6, Type 2) | fix | planned |
-| An Ivan that cloaks stays its bomb's owner (0.6, Type 2) | fix | planned |
-| Loose `pipbrd.shp`, `pips.shp`, `pips2.shp`, `talkbubl.shp` no longer crash on exit (0.6, Type 2) | fix | planned |
+| Infantry may enter a Battle Bunker in red health (0.6, Type 1) | fix | built 12-14 |
+| Crazy Ivan gets the enter cursor on an allied Grinder, the bomb cursor on an enemy's; force fire still plants (0.6, Type 1) | fix | built 12-14 |
+| Open-topped vehicles full of rapid-firing infantry no longer stop charging defences firing (0.6, Type 1) | fix | built 12-14 (modelled: the defence takes the transport, not the passenger) |
+| A unit repaired on a shipyard takes conventional damage (0.6, Type 1) | fix | built 12-14 (modelled: while the shipyard's Repair mission runs) |
+| `NeedsEngineer=yes` buildings do not start their active animations when damaged to yellow (0.6, Type 1) | fix | built 12-14 |
+| `BuildLimit`: the vehicle or infantry in production counted once (0.6, Type 2) | fix | built 12-14 |
+| Cloakable spawners keep their spawns (0.6, Type 2) | fix | built 12-14 |
+| An Ivan that cloaks stays its bomb's owner (0.6, Type 2) | fix | built 12-14 |
+| Loose `pipbrd.shp`, `pips.shp`, `pips2.shp`, `talkbubl.shp` no longer crash on exit (0.6, Type 2) | fix | nothing to build (12-14): the shapes are freed as plain blocks already |
 | Cloakable infantry sent to attack uncloak only to fire, as vehicles (0.7, Type 2) | fix | planned |
 | Drop pod locomotor: `[General] DropPodTrailer` looked up once, the trailer without a `DropPodWeapon`, no crash without its Report sound (0.7) | fix | planned |
 | Repair wrench: not shown on a building being warped out (Type 1) or cloaked (Type 2) (0.8) | fix | planned |

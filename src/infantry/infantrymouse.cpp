@@ -13,6 +13,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -401,6 +402,11 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 		if (!IsArmed()) {
 			action = 59;
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 (Ares 0.6): an Ivan at a friend's Grinder is
+		// answered as any soldier (force fire still plants).
+		action = Library::Gamma6::Ivan_Grinder_Action(this, object, action, forceFire);
 	}
 	// A Grinding building of the player's: in for cash; another's: no.
 	if (action == 7 && object->WhatAmI() == AbstractType::Building && Owner->IsControlledByCurrentPlayer()

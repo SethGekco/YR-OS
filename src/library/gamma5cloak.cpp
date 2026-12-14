@@ -235,6 +235,11 @@ void Cloak_Disappearing(TechnoClass const * techno)
 	Disappearing = techno;
 }
 
+bool Is_Disappearing(AbstractClass const * object)
+{
+	return Disappearing != nullptr && object == Disappearing;
+}
+
 bool Parasite_Stays(FootClass const * victim, bool removed)
 {
 	return In_Series() && !removed && victim != nullptr && victim == Disappearing;
