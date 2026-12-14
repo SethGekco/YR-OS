@@ -18,6 +18,7 @@
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
 #include "scenario/scenarioclass.h"
@@ -332,8 +333,9 @@ bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhe
 	if (Gamma6::Driver_Spared(vehicle, warhead)) {
 		return false;
 	}
-	HouseClass * const special = Special_House();
-	if (special == nullptr || vehicle->Owner == special) {
+	// Gamma 7 (Ares 0.9): KillDriver.Owner= picks the house.
+	HouseClass * const owner = Gamma7::Driver_Owner(warhead, Special_House());
+	if (owner == nullptr || vehicle->Owner == owner) {
 		return false;
 	}
 	TechnoClass * const killer = attacker != nullptr
@@ -385,7 +387,7 @@ bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhe
 	if (vehicle->CaptureManager != nullptr) {
 		vehicle->CaptureManager->FreeAll();
 	}
-	vehicle->SetOwningHouse(special, false);
+	vehicle->SetOwningHouse(owner, false);
 	vehicle->Deactivate();
 	Neutral[vehicle->UniqueID] = true;
 	return true;

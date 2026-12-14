@@ -302,7 +302,7 @@ void Reset_Thieves();
 //   vehicle has an Operator= (Operate switches it on), else it is
 //   swallowed and the vehicle switched on.
 // Modelled: vehicles (UnitClass) only; the Special house (Ares 0.9's
-// KillDriver.Owner= default); a neutralised vehicle switched off; the
+// KillDriver.Owner= default, Gamma 7 reads the key); a neutralised vehicle switched off; the
 // computer reclaims nothing; noted by UniqueID, not saved.
 bool Kills_Driver(WarheadTypeClass const * warhead);
 bool Steals(InfantryClass const * infantry);

@@ -923,6 +923,98 @@ Sources `src/library/gamma6*.cpp`. Rows not built yet say "planned".
 | `[General] EnemyWrench` (0.8) | tags | built 12-14 (gamma6voices.cpp, through the 0.8 wrench fix's Wrench_Hidden) |
 | Documentation only: DestroyAnim spelling, captions, anchors (0.6); the pages moved into folders, "memory management issues resolved" (0.7); the toggle power page folded in, cross-links (0.8) | notes | noted 12-14: nothing to build (the spelling, captions, anchors, page moves and cross-links change no key; 0.7's "memory management issues resolved" names nothing a mod can see; the toggle power page's keys are the Toggle Power row's) |
 
+### Gamma 7 (Ares 0.9 to 0.B)
+Gamma 7 is Ares 0.9 (2015-02-14), 0.A (2016-01-01) and 0.B (2016-03-29),
+series A7: the three share 0.9's deciding changes, `SecretLab.PossibleBoons`
+following the last read `[General] Secret*` lists, Hunter Seekers aimed by
+the AI at the favourite enemy, the Stealth and Offensive AI modes
+redefined and negative Prism intensities for support beams; 0.A and 0.B
+change no tag. The pages of each release
+(re/survey/downloads/ares-docs/0.9 to 0.B) diffed against the one before;
+the survey, with the keys' defaults, the fixes and the ambiguities, is
+re/survey/ares-0.9-changes.md (local, as re/ is). Gamma 7 carries Gamma 6
+to 1: `Library::Id::Gamma7` keeps every reader and switch of them
+(`Gamma6::In_Series()` holds), and what 0.9 to 0.B changed asks for the
+series there (`Library::Gamma_Series() >= 7`). Sources
+`src/library/gamma7*.cpp`. Rows not built yet say "planned".
+
+| Change | Kind | State |
+|---|---|---|
+| No out-of-bounds write with invalid cells in the house threat estimates (0.9, Type 1) | fix | planned |
+| The AI's LightningStorm, MultiMissile, PsychicDominator and GeneticConverter ignore cloaked targets (0.9, Type 1; extends 0.1) | fix | planned |
+| Occupants of civilian buildings and Battle Bunkers gain experience only with `Trainable=yes` (0.9, Type 2) | fix | planned |
+| `Gunner=yes` open-topped vehicles: a passenger whose temporal device is lent does not fire (0.9, Type 2) | fix | planned |
+| Ares warhead effects at the actual detonation point; Abduction, KillDriver and occupant damage on direct hits only (0.9) | vanilla change | planned |
+| AttachEffect applies `Verses` without an owner (0.9; extends 0.4) | vanilla change | planned |
+| Prism support beams use negative `PrismForwarding.Intensity`; the PrismSupportModifier bug (0.9) | fix | planned |
+| Lasers no longer drawn too big (0.9) | fix | planned |
+| `[BuildingType] SuperWeapons` (0.9) | tags | planned |
+| `[SuperWeapon] SW.RequiredHouses`, `SW.ForbiddenHouses` (0.9) | tags | planned |
+| `[SuperWeapon] SW.AuxBuildings`, `SW.NegBuildings`; `AuxBuilding` on upgrade super weapons (0.9) | tags | planned |
+| `[SuperWeapon] SW.Inhibitors`, `SW.AnyInhibitor`; `[TechnoType] InhibitorRange` (0.9; extends 0.8) | tags | planned |
+| Designators may be structures; the AI respects SW ranges, designators and inhibitors (0.9; extends 0.8) | vanilla change | planned |
+| `[SuperWeapon] SW.AIRequiresTarget`, `SW.AIRequiresHouse`; AI modes `MultiMissile`, `HunterSeeker`, `EnemyBase`; per-mode defaults and the favourite-enemy gate (0.9; extends 0.2) | tags | planned |
+| Stealth targeting reads `SW.AIRequires*`; Offensive drops the AffectsHouse enemy requirement (0.9) | redefined | planned |
+| `SW.RequiresTarget` and `SW.AffectsTarget` accept `none` (0.9; extends 0.2) | tags | planned |
+| Hunter Seeker: `SW.AITargeting` default HunterSeeker; `SW.MaxCount` launches (0.9; extends 0.7, 0.8) | default | planned |
+| Psychic Reveal and Sonar Pulse `SW.Range=-1` whole map; Sonar Pulse targets water by default (0.9; extends 0.2) | tags | planned |
+| `[BuildingType] LostEvaEvent`, `Message.Capture`, `Message.Lost` (0.9) | tags | built 12-14 (gamma7tags.cpp Lost_Eva, Tech_Messages in BuildingClass's capture speech; modelled: the messages in the player's colour) |
+| Secret Lab boon picked on the first non-passive owner; `SecretLab.PossibleBoons` defaults to the last-read Secret* lists (0.9; extends 0.1) | default | planned |
+| `ProduceCash*` on building upgrades; negative `ProduceCashStartup` (0.9) | vanilla change | planned |
+| FactoryOwners: the initial owner kept through undeploy (0.9; extends 0.6) | vanilla change | planned |
+| `[VehicleType] Facings` (artmd.ini) for SHP vehicles (0.9) | art | planned |
+| Weapon `Anim` with 16 or 32 muzzle flashes (0.9) | vanilla change | planned |
+| `[Projectile] AnimLength` for `Rotates=yes` projectiles (0.9) | tags | planned |
+| `[Warhead] KillDriver.Owner` (0.9; extends 0.2) | tags | built 12-14 (gamma7tags.cpp Driver_Owner in Gamma2::Kill_Driver, Gamma1::Delivery_Owner's houses) |
+| `[General] Message.SilosNeeded` (0.9; extends 0.5) | tags | built 12-14 (gamma7tags.cpp Silos_Message in Gamma5::Silos_Needed; a blank value leaves it) |
+| `[UISettings] CampaignListSize`, `ShowSummary` (0.9; extends 0.2) | UI | planned |
+| Aircraft docked manually to any `Dock` structure again (0.A, Type 1) | fix | planned |
+| Open-topped passengers show no Behind animations (0.A, Type 1) | fix | planned |
+| Selling exploits: no sell-to-move, no double crew, no immortal MCV (0.A, Type 1) | fix | planned |
+| Visual effects not switched off at slow game speeds (0.A, Type 1) | fix | planned |
+| Map events with Player @ X 4475-4482; an unresolved player does not crash (0.A, Type 2) | fix | planned |
+| `AirportBound` aircraft respect `BuildLimit` (0.A, Type 2; extends 0.1) | fix | planned |
+| Shape compression 1 wider than 256 pixels draws without lines (0.A, Type 2) | fix | planned |
+| Solid Buildings rework: invisible projectiles, repositioning, enemy only, open gates; `[Projectile] SolidLevel`, `[BuildingType] SolidLevel`, `[CombatDamage] AlliedSolidTransparency` (0.A; extends 0.1) | tags | planned |
+| `SolidHeight` read from `[BuildingType]` (0.A; was `[BuildingArt]`) | rename | planned |
+| Firestorm: `[CombatDamage] FirestormWarhead`, `[General] DamageToFirestormDamageCoefficient`, `[AudioVisual] FirestormActiveAnim`, `FirestormIdleAnim` (building palette), `FirestormGroundAnim`, `FirestormAirAnim`; `IgnoresFirestorm`; no crew from wall kills (0.A; extends 0.1) | tags | planned |
+| Firestorm map actions 92 and 93 (0.A) | vanilla change | planned |
+| `[TechnoType]`/`[Warhead] EMP.Sparkles` (0.A; extends 0.1) | tags | planned |
+| `[AircraftType] Missile.Weapon`, `Missile.EliteWeapon` (0.A; extends 0.3) | tags | planned |
+| Trivial structure damage: `[General] Degrade.Enabled`, `Degrade.Percentage`, `Degrade.AmountNormal`, `Degrade.AmountConsumer`; `[BuildingType] Degrade.Percentage`, `Degrade.Amount`; `[Country]`/`[House] Degrades` (0.A) | tags | planned |
+| `[TechnoType] Assaulter.Level` (0.A) | tags | planned |
+| `[TechnoType] CanPassiveAquire.Guard`, `CanPassiveAquire.Cloak` (0.A) | tags | planned |
+| `[TechnoType] CrushDamage`, `.Rookie`, `.Veteran`, `.Elite`, `.Warhead` (0.A) | tags | planned |
+| `[TechnoType] OmniCrusher.Aggressive` (0.A) | tags | planned |
+| `[TechnoType] Passengers.Allowed`, `Passengers.Disallowed` (0.A) | tags | built 12-14 (gamma7tags.cpp Passenger_Allowed in UnitClass's and AircraftClass's loading and QueryCanEnter answers; modelled: names compared as written) |
+| `[TechnoType] InitialPayload.Types`, `InitialPayload.Nums` (0.A) | tags | planned |
+| `[TechnoType] NoManualFire`; `[VehicleType] NoManualUnload` (0.A) | tags | built 12-14 (gamma7manual.cpp Manual_Object_Action, Manual_Cell_Action in DisplayClass::DecideAction and OrderSelection: Attack, AreaAttack and IvanBomb become no action; a transport's Deploy and NoDeploy over itself become Select; modelled: no action for a hidden attack, IvanBomb as attacking) |
+| `[InfantryType] Saboteur`; `[BuildingType] ImmuneToSaboteurs` (0.A) | tags | planned |
+| `[Warhead] DeathWeapon.Suppress`, `DeathWeapon.SuppressVehicles`, `DeathWeapon.SuppressInfantry` (0.A) | tags | planned |
+| `[AudioVisual] DiskLaserAnimEnabled`; DiskLaser weapons respect `Bright` (0.A) | tags | planned |
+| `[TechnoType] ProtectedDriver.MinHealth` (0.A; extends 0.2, 0.6) | tags | planned |
+| Hijackers respawn with up to half their health and their rank (0.A; extends 0.2) | vanilla change | planned |
+| `[Side] LoadingTheme`; `[Country] LoadingTheme` defaults to it (0.A; extends 0.7) | tags | planned |
+| audio01.idx to audio99.idx bag files; loose sounds of any wave format (0.A; extends 0.1) | vanilla change | planned |
+| Language-neutral string tables; ares.csf read in every language (0.A; extends 0.1) | vanilla change | planned |
+| `[UISettings] QuickExit` (0.A) | UI | built 12-14 (gamma7tags.cpp Quick_Exit in Select_Game's quit question) |
+| ProduceCashDelay: full delay, reset after expiry and temporal hits, starts without a startup (0.B, Type 2) | fix | planned |
+| `IsMagBeam` waves disconnect out of range; `IsSonic` waves use the weapon range; `IsLaser`/`IsBigLaser` waves at every detail level (0.B, Type 2) | fix | planned |
+| `[Weapon] Ammo` (0.B) | tags | planned |
+| `[TechnoType] ReloadAmount`, `EmptyReloadAmount` (0.B) | tags | planned |
+| `[AircraftType] ReloadRate`; aircraft reload one by one (0.B) | tags | planned |
+| `[TechnoType] SelfHealing.Rate`, `.Max`, `.RookieMax`, `.VeteranMax`, `.EliteMax`, `.Amount`, `.RookieAmount`, `.VeteranAmount`, `.EliteAmount` (0.B) | tags | planned |
+| `[Warhead] DamageAirThreshold`; `[General] DamageAirConsiderBridges` (0.B) | tags | planned |
+| `[General] Prerequisite<X>Alternate` lists for every generic group (0.B; extends 0.1) | tags | planned |
+| `[BuildingType] SpyEffect.SuperWeapon`, `SpyEffect.SuperWeaponPermanent` (0.B; extends 0.1) | tags | planned |
+| `SpyEffect.StolenTechIndex` as a list (0.B; extends 0.1) | tags | planned |
+| `SpyEffect.RevealProduction` shows power, money and fakes; observers see it (0.B; extends 0.1) | tags | planned |
+| `[BuildingType] Fake` (TXT_FAKE); `EnemyUIName` (0.B) | tags | planned |
+| `[BuildingType] MassSelectable` (0.B) | tags | built 12-14 (gamma7manual.cpp Mass_Selectable in TacticalClass's band selection: the key when given, else gamemd's 1x1 undeployable rule) |
+| `[BuildingType] ProduceCashDisplay`; `[AudioVisual] DisplayCreditsDelay`; no startup cash for passive capturers (0.B; extends 0.9) | tags | planned |
+| `[TechnoType] NoManualEnter`; `[InfantryType] NoSelfGuardArea` (0.B) | tags | built 12-14 (gamma7manual.cpp: Enter and NoEnter over the object become Select; a healer over itself gets the answer before its GuardArea, InfantryClass::MouseOverObject) |
+| Documentation only: cloak clarifications, superweapon page regrouping (0.9); pages moved into new/buildings, EMP pages merged, `[Urban]` spelling (0.A); EMPulse non-cannon wording, screenshot note, credits and typos (0.B) | notes | planned |
+
 ## Open decisions (the owner's)
 
 - Series granularity: Ares 11, 12 or 16; Kratos strict or the two

@@ -7,6 +7,8 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma7.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -293,6 +295,12 @@ RadioCommand AircraftClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 		}
 		break;
 	case RadioCommand::RequestLoading:
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 Passengers.Allowed=, Passengers.Disallowed= (Ares 0.A).
+			if (!Library::Gamma7::Passenger_Allowed(Type, from)) {
+				return RadioCommand::AnswerNegative;
+			}
+		}
 		if (Type->Passengers > 0 && Passengers.NumPassengers < Type->Passengers) { // +0x5E0; +0x114
 			FootClass::ReceiveCommand(from, command, data); // 0x4D8FB0, its answer unused
 			if (!moving()) {
@@ -323,6 +331,12 @@ RadioCommand AircraftClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 	case RadioCommand::QueryCanEnter:
 		if (Type->Passengers == 0 || from == nullptr || !Owner->IsAlliedWith(from)) { // +0x21C; 0x4F9A90
 			return RadioCommand::AnswerInvalid;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 Passengers.Allowed=, Passengers.Disallowed= (Ares 0.A).
+			if (!Library::Gamma7::Passenger_Allowed(Type, from)) {
+				return RadioCommand::AnswerNegative;
+			}
 		}
 		return Passengers.NumPassengers >= Type->Passengers ? RadioCommand::AnswerNegative : RadioCommand::AnswerPositive;
 	case RadioCommand::RequestMoveTo: {

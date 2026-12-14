@@ -1,6 +1,7 @@
 #include "unit/unitclass.h"
 
 #include "library/gamma2.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -41,6 +42,12 @@ unsigned ThreatsOf(WeaponStruct const * weapon)
 // the type's Passengers, and no more than the type's SizeLimit.
 bool Fits(TechnoTypeClass const * type, int load, TechnoClass const * passenger)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 Passengers.Allowed=, Passengers.Disallowed= (Ares 0.A).
+		if (!Library::Gamma7::Passenger_Allowed(type, passenger)) {
+			return false;
+		}
+	}
 	if (static_cast<double>(type->Passengers) < FPU::Chop_Add(static_cast<double>(load), passenger->GetTechnoType()->Size)) { // +0x5E0; slot 33, +0x380
 		return false;
 	}

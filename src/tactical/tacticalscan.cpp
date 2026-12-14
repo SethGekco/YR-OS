@@ -10,6 +10,8 @@
 #include "game/typeselecting.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/gamma7.h"
+#include "library/library.h"
 #include "object/objectclass.h"
 #include "session/sessionclass.h"
 #include "techno/technoclass.h"
@@ -187,7 +189,10 @@ void TacticalClass::SelectInRect(RectangleStruct const * rect, void (*callback)(
 				bool vehicle = false;
 				if (object->WhatAmI() == AbstractType::Building) { // slot 11
 					BuildingTypeClass const * const type = static_cast<BuildingClass *>(object)->Type; // +0x520
-					vehicle = type->UndeploysInto != nullptr && type->IsVehicle(); // +0x408; 0x465D40
+					// LIBRARY Gamma7 MassSelectable= (Ares 0.B).
+					vehicle = Library::Points
+						? Library::Gamma7::Mass_Selectable(type, type->UndeploysInto != nullptr && type->IsVehicle())
+						: type->UndeploysInto != nullptr && type->IsVehicle(); // +0x408; 0x465D40
 				}
 				HouseClass * const owner = object->GetOwningHouse(); // slot 15
 				if (owner != nullptr && owner->IsControlledByCurrentPlayer() // 0x50B6F0

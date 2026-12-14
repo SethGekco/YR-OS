@@ -25,6 +25,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/waypointpathclass.h"
 #include "object/objectclass.h"
@@ -480,13 +481,16 @@ void DisplayClass::OrderSelection(ObjectClass * object, CellStruct cell, int act
 	if (object != nullptr) {
 		for (int i = 0; i < selected.Count; ++i) {
 			ObjectClass * const doer = selected.Items[i];
-			doer->ObjectClickedAction(doer->MouseOverObject(object, false), object, false); // slots 29, 81
+			// LIBRARY Gamma7 manual control (Ares 0.A, 0.B), as the cursor.
+			doer->ObjectClickedAction(Library::Points ? Library::Gamma7::Manual_Object_Action(doer, object)
+				: doer->MouseOverObject(object, false), object, false); // slots 29, 81
 			TechnoClass::MoveFeedback = false; // 0x822CF2
 		}
 	} else if (action == 1 || action == 0x33) {
 		for (int i = 0; i < selected.Count; ++i) {
 			ObjectClass * const doer = selected.Items[i];
-			doer->CellClickedAction(doer->MouseOverCell(&cell, false, false), &cell, &cell, false); // slots 28, 80
+			doer->CellClickedAction(Library::Points ? Library::Gamma7::Manual_Cell_Action(doer, &cell, false)
+				: doer->MouseOverCell(&cell, false, false), &cell, &cell, false); // slots 28, 80; LIBRARY Gamma7
 			TechnoClass::MoveFeedback = false;
 		}
 	} else if (action == 2) {
@@ -494,14 +498,16 @@ void DisplayClass::OrderSelection(ObjectClass * object, CellStruct cell, int act
 		int const count = selected.Count;
 		for (int i = 0; i < count; ++i) {
 			ObjectClass * const doer = selected.Items[i];
-			doer->CellClickedAction(doer->MouseOverCell(&cell, false, false), &cell, &cell, false);
+			doer->CellClickedAction(Library::Points ? Library::Gamma7::Manual_Cell_Action(doer, &cell, false)
+				: doer->MouseOverCell(&cell, false, false), &cell, &cell, false); // LIBRARY Gamma7
 			TechnoClass::MoveFeedback = false;
 		}
 	} else {
 		for (int i = 0; i < selected.Count; ++i) {
 			CellStruct none(-1, -1); // made again for every object
 			ObjectClass * const doer = selected.Items[i];
-			doer->CellClickedAction(doer->MouseOverCell(&cell, false, false), &cell, &none, false);
+			doer->CellClickedAction(Library::Points ? Library::Gamma7::Manual_Cell_Action(doer, &cell, false)
+				: doer->MouseOverCell(&cell, false, false), &cell, &none, false); // LIBRARY Gamma7
 			TechnoClass::MoveFeedback = false;
 		}
 	}
@@ -772,10 +778,15 @@ int DisplayClass::DecideAction(CellStruct const & cell, ObjectClass * object, un
 	if (ObjectClass::CurrentObjects.Count != 0) { // 0xA8ECC8
 		// Not checked for null: with a selection SelectedObjectFor answers
 		// one of it (0x5353D0, a __fastcall).
+		// LIBRARY Gamma7 manual control (Ares 0.A, 0.B): the actions the
+		// player may not take filtered.
 		if (object != nullptr) {
-			return ObjectClass::SelectedObjectFor(nullptr, object)->MouseOverObject(object, false); // slot 29
+			return Library::Points ? Library::Gamma7::Manual_Object_Action(ObjectClass::SelectedObjectFor(nullptr, object), object)
+				: ObjectClass::SelectedObjectFor(nullptr, object)->MouseOverObject(object, false); // slot 29
 		}
-		return ObjectClass::SelectedObjectFor(&cell, nullptr)->MouseOverCell(&cell, (flags & 0xFF) != 0, false); // slot 28
+		return Library::Points
+			? Library::Gamma7::Manual_Cell_Action(ObjectClass::SelectedObjectFor(&cell, nullptr), &cell, (flags & 0xFF) != 0)
+			: ObjectClass::SelectedObjectFor(&cell, nullptr)->MouseOverCell(&cell, (flags & 0xFF) != 0, false); // slot 28
 	}
 
 	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C, read at each use

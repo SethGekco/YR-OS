@@ -29,6 +29,7 @@
 #include "ipx/nullmodemclass.h"
 #include "library/gamma2campaign.h"
 #include "library/gamma2menu.h"
+#include "library/gamma7.h"
 #include "lobby/lobbymain.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -902,6 +903,14 @@ bool Game::Select_Game()
 				Seam::Options_Dialog(); // 0x55FC80
 				break;
 			case 6: { // the quit question
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma7 [UISettings] QuickExit= (Ares 0.A): no question.
+					if (Library::Gamma7::Quick_Exit()) {
+						choice = 7;
+						GameOptionsClass::Instance.Save_Settings();
+						break;
+					}
+				}
 				WideChar const * const text = StringTable::LoadString("GUI:ExitAreYouSure", nullptr, InitFile, 0x9C6); // 0x826368
 				WideChar const * const ok = StringTable::LoadString("TXT_OK", nullptr, InitFile, 0x9C7);                 // 0x825FB0
 				WideChar const * const cancel = StringTable::LoadString("GUI:Cancel", nullptr, InitFile, 0x9C8);         // 0x82635C

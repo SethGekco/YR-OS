@@ -11,6 +11,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
@@ -257,6 +258,8 @@ void Silos_Needed()
 {
 	if (In_Series()) {
 		VoxClass::Play("EVA_SilosNeeded");
+		// Gamma 7 (Ares 0.9): Message.SilosNeeded=.
+		Gamma7::Silos_Message();
 	}
 }
 

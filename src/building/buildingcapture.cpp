@@ -15,6 +15,7 @@
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "power/powerclass.h"
@@ -133,12 +134,18 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 				}
 			} else if (Owner != house) {
 				if (Owner->IsControlledByCurrentPlayer()) {
-					VoxClass::Play("EVA_TechBuildingLost"); // 0x818FC4
+					// LIBRARY Gamma7 LostEvaEvent= (Ares 0.9).
+					VoxClass::Play(Library::Points ? Library::Gamma7::Lost_Eva(Type, "EVA_TechBuildingLost")
+						: "EVA_TechBuildingLost"); // 0x818FC4
 				}
 				// The new owner is asked twice.
 				if (house->IsControlledByCurrentPlayer() && house->IsControlledByCurrentPlayer()
 					&& Type->CaptureEvaEvent != -1) { // +0x1554
 					VoxClass::PlayIndex(Type->CaptureEvaEvent);
+				}
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma7 Message.Capture=, Message.Lost= (Ares 0.9).
+					Library::Gamma7::Tech_Messages(Type, Owner, house);
 				}
 			}
 		}

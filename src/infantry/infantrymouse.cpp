@@ -14,6 +14,7 @@
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -158,6 +159,13 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 		}
 		if (object->WhatAmI() == AbstractType::Infantry) {
 			if (object == this) {
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma7 NoSelfGuardArea= (Ares 0.B): the answer
+					// before, a deploy cursor say.
+					if (Library::Gamma7::No_Self_Guard_Area(this)) {
+						return action;
+					}
+				}
 				return 26;
 			}
 			if (object->GetHealthPercentage() < RulesClass::Instance->unknown_double_16F8) {

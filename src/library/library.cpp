@@ -18,6 +18,7 @@
 #include "library/gamma4.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "platform/stricmp.h"
 #include "unittype/unittypeclass.h"
 
@@ -53,6 +54,7 @@ char const * const Names[] = {
 	"Gamma4",
 	"Gamma5",
 	"Gamma6",
+	"Gamma7",
 };
 
 // The family of a library (its Greek letter): one series each at a time.
@@ -78,6 +80,7 @@ int Family(Id id)
 	case Id::Gamma4:
 	case Id::Gamma5:
 	case Id::Gamma6:
+	case Id::Gamma7:
 		return 2;
 	case Id::Count:
 		break;
@@ -184,6 +187,9 @@ int Beta_Series()
 
 int Gamma_Series()
 {
+	if (Active(Id::Gamma7)) {
+		return 7;
+	}
 	if (Active(Id::Gamma6)) {
 		return 6;
 	}
@@ -222,6 +228,7 @@ void Clear()
 	Gamma4::Reset();
 	Gamma5::Reset();
 	Gamma6::Reset();
+	Gamma7::Reset();
 }
 
 Id Find(char const * name)
@@ -362,6 +369,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		case Id::Gamma4:
 		case Id::Gamma5:
 		case Id::Gamma6:
+		case Id::Gamma7:
 		case Id::Count:
 			break;
 		}
@@ -385,7 +393,7 @@ void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini)
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Bullet_Type(type, ini);
 		}
-		if (Chosen[index] == Id::Gamma6) {
+		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7) {
 			Gamma6::Read_Bullet_Keys(type, ini);
 		}
 	}
@@ -427,6 +435,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		case Id::Gamma4:
 		case Id::Gamma5:
 		case Id::Gamma6:
+		case Id::Gamma7:
 		case Id::Count:
 			break;
 		}
@@ -439,10 +448,10 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		if (Chosen[index] == Id::Gamma2 || Chosen[index] == Id::Gamma3
 			|| Chosen[index] == Id::Gamma4
 			|| Chosen[index] == Id::Gamma5
-			|| Chosen[index] == Id::Gamma6) {
+			|| Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7) {
 			Gamma2::Read_Weapon_Type(weapon, ini);
 		}
-		if (Chosen[index] == Id::Gamma6) {
+		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7) {
 			Gamma6::Read_Weapon_Keys(weapon, ini);
 			Gamma6::Read_Damage_Keys(weapon, ini);
 		}
@@ -473,6 +482,7 @@ void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini)
 		case Id::Gamma4:
 		case Id::Gamma5:
 		case Id::Gamma6:
+		case Id::Gamma7:
 		case Id::Count:
 			break;
 		}
@@ -503,6 +513,7 @@ void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
 		case Id::Gamma4:
 		case Id::Gamma5:
 		case Id::Gamma6:
+		case Id::Gamma7:
 		case Id::Count:
 			break;
 		}
@@ -533,6 +544,7 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		case Id::Gamma4:
 		case Id::Gamma5:
 		case Id::Gamma6:
+		case Id::Gamma7:
 		case Id::Count:
 			break;
 		}
@@ -542,7 +554,7 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		if (Chosen[index] == Id::Gamma2 || Chosen[index] == Id::Gamma3
 			|| Chosen[index] == Id::Gamma4
 			|| Chosen[index] == Id::Gamma5
-			|| Chosen[index] == Id::Gamma6) {
+			|| Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7) {
 			Gamma2::Read_Anim_Type(type, ini);
 		}
 	}
@@ -578,6 +590,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		case Id::Gamma4:
 		case Id::Gamma5:
 		case Id::Gamma6:
+		case Id::Gamma7:
 		case Id::Count:
 			break;
 		}
@@ -587,12 +600,15 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		if (Chosen[index] == Id::Gamma2 || Chosen[index] == Id::Gamma3
 			|| Chosen[index] == Id::Gamma4
 			|| Chosen[index] == Id::Gamma5
-			|| Chosen[index] == Id::Gamma6) {
+			|| Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7) {
 			Gamma2::Read_Warhead_Type(warhead, ini);
 			Gamma4::Read_Warhead_Type(warhead, ini);
 		}
-		if (Chosen[index] == Id::Gamma6) {
+		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7) {
 			Gamma6::Read_Warhead_Type(warhead, ini);
+		}
+		if (Chosen[index] == Id::Gamma7) {
+			Gamma7::Read_Warhead_Type(warhead, ini);
 		}
 	}
 }
@@ -627,6 +643,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		case Id::Gamma4:
 		case Id::Gamma5:
 		case Id::Gamma6:
+		case Id::Gamma7:
 		case Id::Count:
 			break;
 		}
@@ -640,16 +657,19 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		if (Chosen[index] == Id::Gamma2 || Chosen[index] == Id::Gamma3
 			|| Chosen[index] == Id::Gamma4
 			|| Chosen[index] == Id::Gamma5
-			|| Chosen[index] == Id::Gamma6) {
+			|| Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7) {
 			Gamma2::Read_Techno_Type(type, ini);
 			Gamma3::Read_Techno_Type(type, ini);
 			Gamma4::Read_Techno_Type(type, ini);
 		}
-		if (Chosen[index] == Id::Gamma5 || Chosen[index] == Id::Gamma6) {
+		if (Chosen[index] == Id::Gamma5 || Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7) {
 			Gamma5::Read_Techno_Type(type, ini);
 		}
-		if (Chosen[index] == Id::Gamma6) {
+		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7) {
 			Gamma6::Read_Techno_Type(type, ini);
+		}
+		if (Chosen[index] == Id::Gamma7) {
+			Gamma7::Read_Techno_Type(type, ini);
 		}
 	}
 }
@@ -681,6 +701,7 @@ void Start_Up(int argc, char const * const * argv)
 		case Id::Gamma4:
 		case Id::Gamma5:
 		case Id::Gamma6:
+		case Id::Gamma7:
 		case Id::Count:
 			break;
 		}
@@ -746,6 +767,7 @@ void Read_General(CCINIClass * ini)
 		case Id::Gamma4:
 		case Id::Gamma5:
 		case Id::Gamma6:
+		case Id::Gamma7:
 		case Id::Count:
 			break;
 		}
@@ -761,11 +783,14 @@ void Read_General(CCINIClass * ini)
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_General(ini);
 		}
-		if (Chosen[index] == Id::Gamma5 || Chosen[index] == Id::Gamma6) {
+		if (Chosen[index] == Id::Gamma5 || Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7) {
 			Gamma5::Read_General(ini);
 		}
-		if (Chosen[index] == Id::Gamma6) {
+		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7) {
 			Gamma6::Read_General(ini);
+		}
+		if (Chosen[index] == Id::Gamma7) {
+			Gamma7::Read_General(ini);
 		}
 	}
 }
