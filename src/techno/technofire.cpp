@@ -2,6 +2,7 @@
 
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/gamma3.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -56,6 +57,13 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 	}
 	if (IsWarpingIn()) { // slot 118
 		return REARM;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma10 DisableWeapons.Duration= (Ares 0.E): held as if
+		// rearming.
+		if (Library::Gamma10::Weapons_Disabled(this)) {
+			return REARM;
+		}
 	}
 	if (LocomotorTarget == target) { // +0x2AC
 		return REARM;
@@ -145,8 +153,10 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 		return ILLEGAL;
 	}
 	WarheadTypeClass const * const warhead = weapon->Warhead; // +0xAC
+	// LIBRARY Gamma10 PSIONICSIMMUNE (Ares 0.E).
 	if (warhead != nullptr && warhead->Psychedelic && techno != nullptr // +0x16D
-		&& techno->GetTechnoType()->ImmuneToPsionics) { // +0xD35
+		&& (Library::Points ? Library::Gamma10::Immune(techno, Library::Gamma10::PsionicsImmune, techno->GetTechnoType()->ImmuneToPsionics)
+							  : techno->GetTechnoType()->ImmuneToPsionics)) { // +0xD35
 		return ILLEGAL;
 	}
 	if (warhead != nullptr) {

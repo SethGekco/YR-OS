@@ -15,6 +15,7 @@
 #include "house/houseclass.h"
 #include "library/alpha2.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -633,7 +634,11 @@ void BulletClass::Update()
 				if (GetHeight() < 0) {
 					SetHeight(0);
 				}
-				NukeFlash::FadeIn(); // 0x53AB70
+				// LIBRARY Gamma10 NukeFlash.Duration= (Ares 0.E): the
+				// warhead's own flash, or none.
+				if (Library::Points ? !Library::Gamma10::Flash_Nuke(WH) : true) {
+					NukeFlash::FadeIn(); // 0x53AB70
+				}
 				CellStruct cell;
 				RadarEventClass::Create(13, *GetMapCoords(&cell)); // slot 110; 0x65FA70
 				int const index = AnimTypeClass::FindIndex("NUKEBALL"); // 0x427CB0

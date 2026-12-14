@@ -9,6 +9,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma10.h"
 #include "library/gamma4.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -397,6 +398,8 @@ bool Spy_Effects(BuildingClass * building, HouseClass * spyHouse, bool evented)
 
 	// Gamma 7 (0.B): SpyEffect.SuperWeapon=.
 	Gamma7::Spy_Super(building, spyHouse);
+	// Gamma 10 (0.E): SpyEffect.SabotageDelay=.
+	Gamma10::Sabotage(building);
 
 	if (keys.RevealProduction) {
 		// The engine's own spied mask: the cameo of what the factory makes

@@ -15,6 +15,7 @@
 #include "library/alpha5.h"
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
@@ -109,6 +110,13 @@ void PlayOneOf(DynamicVectorClass<int> const & sounds, CoordStruct const & coord
 DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 	bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma10 RelativeDamage= (Ares 0.E): a share of the
+		// victim's strength or health; a share of 0 leaves it alone.
+		if (Library::Gamma10::Relative_Damage(this, warhead, damage)) {
+			return DamageState::Unaffected;
+		}
+	}
 	bool const healing = *damage < 0;
 	if (!ignoreDefenses && !healing) {
 		double const amount = static_cast<double>(*damage);
@@ -182,15 +190,23 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		}
 	}
 	if (warhead != nullptr) {
-		if (warhead->Radiation && GetTechnoType()->ImmuneToRadiation) { // +0x177; +0xD37
+		// LIBRARY Gamma10 RADIMMUNE, PSIONICWEAPONIMMUNE, POISONIMMUNE (Ares
+		// 0.E): the veteran abilities as the flags.
+		if (warhead->Radiation
+			&& (Library::Points ? Library::Gamma10::Immune(this, Library::Gamma10::RadImmune, GetTechnoType()->ImmuneToRadiation)
+								  : GetTechnoType()->ImmuneToRadiation)) { // +0x177; +0xD37
 			*damage = 0;
 			return DamageState::Unaffected;
 		}
-		if (warhead->PsychicDamage && GetTechnoType()->ImmuneToPsionicWeapons) { // +0x178; +0xD36
+		if (warhead->PsychicDamage
+			&& (Library::Points ? Library::Gamma10::Immune(this, Library::Gamma10::PsionicWeaponImmune, GetTechnoType()->ImmuneToPsionicWeapons)
+								  : GetTechnoType()->ImmuneToPsionicWeapons)) { // +0x178; +0xD36
 			*damage = 0;
 			return DamageState::Unaffected;
 		}
-		if (warhead->Poison && GetTechnoType()->ImmuneToPoison) { // +0x156; +0xD3B
+		if (warhead->Poison
+			&& (Library::Points ? Library::Gamma10::Immune(this, Library::Gamma10::PoisonImmune, GetTechnoType()->ImmuneToPoison)
+								  : GetTechnoType()->ImmuneToPoison)) { // +0x156; +0xD3B
 			*damage = 0;
 			return DamageState::Unaffected;
 		}
@@ -239,7 +255,9 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			if (Owner->IsAlliedWith(static_cast<HouseClass const *>(attackingHouse))) {
 				return DamageState::Unaffected;
 			}
-			if (GetTechnoType()->ImmuneToPsionics) { // +0xD35
+			// LIBRARY Gamma10 PSIONICSIMMUNE (Ares 0.E).
+			if (Library::Points ? Library::Gamma10::Immune(this, Library::Gamma10::PsionicsImmune, GetTechnoType()->ImmuneToPsionics)
+								: GetTechnoType()->ImmuneToPsionics) { // +0xD35
 				return DamageState::Unaffected;
 			}
 			if (WhatAmI() == AbstractType::Building) {

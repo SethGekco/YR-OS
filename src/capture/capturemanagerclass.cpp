@@ -1,5 +1,7 @@
 #include "capture/capturemanagerclass.h"
 
+#include "library/gamma10.h"
+#include "library/library.h"
 #include "runtime/crc.h"
 
 // gamemd 0x471750 CaptureManagerClass::Array initializer (?)
@@ -87,7 +89,9 @@ bool CaptureManagerClass::CanCapture(TechnoClass * target) const
 	if (target->GetOwningHouse() == Owner->GetOwningHouse()) {
 		return false;
 	}
-	if (target->GetTechnoType()->ImmuneToPsionics) {
+	// LIBRARY Gamma10 PSIONICSIMMUNE (Ares 0.E).
+	if (Library::Points ? Library::Gamma10::Immune(target, Library::Gamma10::PsionicsImmune, target->GetTechnoType()->ImmuneToPsionics)
+						: target->GetTechnoType()->ImmuneToPsionics) {
 		return false;
 	}
 	if (target->BunkerLinkedItem != nullptr && target->WhatAmI() == AbstractType::Unit) {

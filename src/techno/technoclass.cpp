@@ -1,5 +1,6 @@
 #include "techno/technoclass.h"
 
+#include "library/gamma10.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
@@ -3418,8 +3419,9 @@ bool TechnoClass::IsReadyToCloak() const
 		return false;
 	}
 	if constexpr (Library::Points) {
-		// LIBRARY Gamma1 Type=SonarPulse (Ares 0.1): held uncloaked.
-		if (Library::Gamma1::Sonar_Holds(this)) {
+		// LIBRARY Gamma1 Type=SonarPulse (Ares 0.1): held uncloaked;
+		// Gamma10 Sonar.Duration= (Ares 0.E) too.
+		if (Library::Gamma1::Sonar_Holds(this) || Library::Gamma10::Sonar_Holds(this)) {
 			return false;
 		}
 	}

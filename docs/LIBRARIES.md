@@ -1100,6 +1100,60 @@ the series there (`Library::Gamma_Series() >= 9`). Sources
 | APOCEXP must be listed in `[Animations]` (0.D intro) | notes | noted 12-14 (a mod's INI note: an animation not listed has no type, as in gamemd) |
 | Documentation only: the buildingslam title, new/cursors retitled, version markers moved, typo fixes; the Owner EIP crash fix (ares-kratos.md only) | notes | noted 12-14 (no behavior) |
 
+### Gamma 10 (Ares 0.E, 1.0 and 1.0p1)
+Gamma 10 is Ares 0.E (2017-09-14), 1.0 (2018-01-26) and 1.0p1
+(2018-09-14), series A10: 0.E's deciding changes are `Nuke.Payload` no
+longer listing its weapon itself and KillDriver applied as regular damage
+(migration "From Ares 0.D and below"); 1.0 brings save games back and
+aims some super weapon targeting at building centres (migration "From
+Ares 0.E and below"); 1.0p1 adds two fix pages and changes no tag. The
+pages of each release (re/survey/downloads/ares-docs/0.E, 1.0, 1.0p1)
+diffed against the one before; the survey, with the keys' defaults and
+the ambiguities, is re/survey/ares-0.E-1.0p1-changes.md (local, as re/
+is). Gamma 10 carries Gamma 9 to 1: `Library::Id::Gamma10` keeps every
+reader and switch of them, and what 0.E to 1.0p1 changed asks for the
+series there (`Library::Gamma_Series() >= 10`). Sources
+`src/library/gamma10*.cpp`. Rows not built yet say "planned".
+
+| Change | Kind | State |
+|---|---|---|
+| Tunnel networks: `[TunnelTypes]`, `[TunnelType] Passengers`, `MaxSize`, `[BuildingType] Tunnel` (0.E); an entrance admits units of `Size` up to its `SizeLimit` (1.0 text) | tags | planned |
+| `[TechnoType] WeaponTurretIndexX` (0.E) | tag | planned |
+| More than 18 turrets, weapons and IFV modes (`TurretCount` up to 127) (0.E) | tag (limit raised) | planned |
+| IFV mapping tags reparsed: nothing applied for weapon index -1 (0.E) | fix | planned |
+| `[TechnoType] WeaponUINameX` (0.E) | tag, UI | planned |
+| Movies list: moviemd.ini `[Movies]`, `[<movie>] Description`, `Unlockable` (0.E) | tags, UI | planned |
+| Veteran and elite abilities `RADIMMUNE`, `UNWARPABLE`, `POISONIMMUNE`, `PSIONICWEAPONIMMUNE`, `PSIONICSIMMUNE` (0.E) | tags | built 12-14 (gamma10abilities.cpp Immune in TechnoClass::ReceiveDamage's Radiation=, PsychicDamage=, Poison= and Psychedelic= tests, the psionic fire test, CaptureManagerClass::CanCapture, CanBePermaMindControlled, FootClass's radiation sites, TemporalClass::CanWarpTarget; an elite has its veteran list too. Modelled: the Desolator's own deploy keeps the type's flag; the Psychic Dominator overrides PSIONICSIMMUNE as it does the flag) |
+| Veteran and elite ability `PROTECTED_DRIVER` (0.E; extends 0.2 and 0.A) | tag | built 12-14 (gamma10abilities.cpp Driver_Spared in Gamma 2's Kill_Driver: unconditional, ProtectedDriver.MinHealth= not asked) |
+| KillDriver applied as regular damage: `CellSpread`, immunities, veteran abilities, `AffectsAllies`, `AffectsEnemies` (0.E; extends 0.2) | tags redefined | built 12-14 (Gamma 2's Kill_Driver in the series: no direct-hit test; Driver_Spared for a Radiation=, Poison= or PsychicDamage= warhead against the matching immunity, type or ability, and an Iron-Curtained vehicle; Gamma 9's AffectsAllies=/AffectsEnemies= as before. Modelled: those three immunities as "all immunities") |
+| `[Warhead] KillDriver.Chance` (0.E) | tag | built 12-14 (gamma10abilities.cpp Driver_Chance, last in Kill_Driver: the scenario's generator drawn only below 100%, in 0.01% steps) |
+| `[SuperWeapon] Nuke.Payload` no longer added to `[WeaponTypes]` (0.E; extends 0.2) | tag redefined | planned |
+| `[Warhead] RelativeDamage`, `RelativeDamage.Buildings`, `.Aircraft`, `.Infantry`, `.Vehicles` (0.E) | tags | built 12-14 (gamma10damage.cpp Relative_Damage at the top of TechnoClass::ReceiveDamage: the kind's share of the type's Strength or the health left, truncated, the sign of Damage=; a share of 0 leaves the victim alone. Modelled: the CellSpread falloff applies as for any damage; ProneDamage=/DeployedDamage= are overwritten) |
+| `[Warhead] Sonar.Duration` (0.E; extends 0.1) | tag | built 12-14 (gamma10warheads.cpp Apply_Durations at BulletClass's detonation: uncloaked, Sonar_Holds in TechnoClass::IsReadyToCloak beside Gamma 1's. Modelled: every techno in the CellSpread its Verses do not zero, the firer's allies only with AffectsAllies=yes, as Gamma 1's and 4's warheads) |
+| `[Warhead] Flash.Duration` (0.E) | tag | built 12-14 (gamma10warheads.cpp Apply_Durations: TechnoClass::Flash when the hit's damage is positive) |
+| `[Warhead] NukeFlash.Duration` (30 for NUKE, else 0) (0.E) | tag, default | built 12-14 (gamma10warheads.cpp Flash_Nuke: FadeIn, then NukeFlash::Duration. Modelled: the warhead named NUKE flashes where gamemd's did, at its projectile's ground path; any other at its detonation) |
+| `[Warhead] DisableWeapons.Duration` (0.E) | tag | built 12-14 (gamma10warheads.cpp Weapons_Disabled: the rearm answer at the top of TechnoClass::GetFireError, so the target is kept) |
+| `[TechnoType] Chronoshift.Crushable`, `[General] ChronoInfantryCrush` (0.E) | tags | built 12-14 (gamma10techno.cpp Chrono_Crushes in TeleportLocomotionClass::Clear_Landing: the arriving foot dies in place of the occupant. Modelled: "onto tanks" as onto any foot that is not infantry; buildings not concerned) |
+| `AttachEffect.PenetratesIronCurtain` (0.E; extends 0.5) | tag | built 12-14 (gamma10warheads.cpp Effect_Blocked in Gamma 4's Apply_Effects: an Iron-Curtained or force-shielded techno takes no warhead's effect unless yes. Modelled: before 0.E the effect attached; a techno's own effect is not concerned) |
+| `[BuildingType] SpyEffect.SabotageDelay` (0.E; extends 0.1) | tag | built 12-14 (gamma10techno.cpp Sabotage after Gamma 1's SpyEffect.Custom=yes effects: an infantry's C4 charge, below 0 C4Delay= minutes times 900, a running one only shortened. Modelled: no one credited) |
+| `[TechnoType] Promote.IncludePassengers` (0.E) | tag | built 12-14 (gamma10techno.cpp Promote_Passengers where TechnoClass's update remembers the rank: every Trainable=yes passenger takes the rank, not the experience. Modelled: the first look too, so a transport built a veteran hands its rank to its Initial Payload) |
+| `[TechnoType] Survivor.Side#` takes `<none>` (0.E; extends 0.1) | tag redefined | noted 12-14: nothing to change. Gamma 1's reader already takes a name that is no InfantryType, `<none>` among them, as the side's crew in every series |
+| Construction Yard captured while its owner builds from the combat tab (0.E, Type 1) | fix | planned |
+| Voxel animations' damage: the type's damage no longer changed, none without a warhead (0.E, Type 1) | fix | planned |
+| An Assaulter no longer swapped with the infantry it raids (0.E, Type 2) | fix | planned |
+| Healing and no-damage hits no longer uncloak the target (0.E, Type 2) | fix | planned |
+| Invalidation skipped where known safe (0.E, Type 3) | performance | planned |
+| Editorial: the IFV sections moved to new/gunner, killingdrivers split, version markers overwritten; two `BehavesLike` in one ParticleType (ares-kratos.md only) (0.E) | notes | planned |
+| Save games supported again; `[VersionInfo] Name`, `Version` tell saves of mods and versions apart (1.0) | UI, tags redefined | planned |
+| Crates kept after loading a game (1.0, Type 1) | fix | planned |
+| Buildings spawning `MissileSpawn=yes` aircraft (1.0, Type 2) | fix | planned |
+| `SW.AITargeting` Nuke, LightningStorm, Offensive, Stealth, Self, MultiMissile aim at building centres (1.0) | fix | planned |
+| `[BuildingType] CanBeOccupiedBy` asks for `Occupier=yes` (1.0 text; extends 0.2) | default | planned |
+| Notes from 1.0's text: injection refused on a game version mismatch, the `File.Flag` warning, the `Prerequisite.*` keys labelled `[TechnoType]`, the parachute fall-rate paragraph dropped, the glossary's value types, editorial | notes | planned |
+| Targets released when destroyed (1.0p1, Type 1) | fix | planned |
+| Minimizing while a radial indicator shows (1.0p1, Type 1) | fix | planned |
+| Editorial; Launchpad's fixes (ares-kratos.md only) (1.0p1) | notes | planned |
+
 ## Open decisions (the owner's)
 
 - Series granularity: Ares 11, 12 or 16; Kratos strict or the two

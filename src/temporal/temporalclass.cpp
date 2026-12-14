@@ -2,6 +2,7 @@
 
 #include "game/globals.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/gamma2.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -235,7 +236,9 @@ bool TemporalClass::CanWarpTarget(TechnoClass * target)
 	if (target == nullptr) {
 		return false;
 	}
-	if (!target->GetTechnoType()->Warpable) {
+	// LIBRARY Gamma10 UNWARPABLE (Ares 0.E).
+	if (Library::Points ? Library::Gamma10::Immune(target, Library::Gamma10::Unwarpable, !target->GetTechnoType()->Warpable)
+						: !target->GetTechnoType()->Warpable) {
 		return false;
 	}
 	if (target->IsIronCurtained()) {

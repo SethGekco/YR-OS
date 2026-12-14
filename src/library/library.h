@@ -64,6 +64,7 @@ enum class Id : int {
 	Gamma7, // Ares 0.9 to 0.B (A7)
 	Gamma8, // Ares 0.C to 0.Cp1 (A8)
 	Gamma9, // Ares 0.D to 0.Dp1 (A9)
+	Gamma10, // Ares 0.E to 1.0p1 (A10)
 	Count
 };
 
@@ -91,7 +92,7 @@ int Alpha_Series();
 int Beta_Series();
 
 // The Ares series chosen (1 for Gamma1, 2 for Gamma2, 3 for Gamma3, 4 for
-// Gamma4, 5 for Gamma5, 6 for Gamma6, 7 for Gamma7, 8 for Gamma8, 9 for Gamma9), 0 for
+// Gamma4, 5 for Gamma5, 6 for Gamma6, 7 for Gamma7, 8 for Gamma8, 9 for Gamma9, 10 for Gamma10), 0 for
 // none. A
 // series has every change of the series before it that it kept. Ares
 // carries no RockPatch or NPatch change: a Gamma series sets neither of

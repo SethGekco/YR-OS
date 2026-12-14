@@ -1,6 +1,7 @@
 // TechnoClass::Update (wave 18b): one logic frame of a techno.
 #include "techno/technoclass.h"
 
+#include "library/gamma10.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
@@ -199,6 +200,8 @@ void TechnoClass::Update()
 				// LIBRARY Alpha6 UseNewUpgradeSystem, NextStage (1.08 SE):
 				// the promoted object takes its next stage's type.
 				Library::Alpha6::Promoted(this, ranking, Veterancy.GetRemainingLevel());
+				// LIBRARY Gamma10 Promote.IncludePassengers= (Ares 0.E).
+				Library::Gamma10::Promote_Passengers(this);
 			}
 			CurrentRanking = Veterancy.GetRemainingLevel();
 		}

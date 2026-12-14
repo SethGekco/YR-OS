@@ -9,6 +9,7 @@
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -450,13 +451,17 @@ bool TeleportLocomotionClass::Clear_Landing(CoordStruct coords, bool settle)
 				CoordStruct where;
 				object->GetCoords(&where); // slot 18
 				if (where.X == coords.X && where.Y == coords.Y && where.Z == coords.Z) {
-					Kill(object);
+					// LIBRARY Gamma10 Chronoshift.Crushable= (Ares 0.E): the
+					// arrival dies instead.
+					Kill(Library::Points ? (Library::Gamma10::Chrono_Crushes(foot, object) ? object : foot) : object);
 				}
 				continue;
 			}
 			bool const isFoot = (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0; // +0x14
 			if (!object->IsIronCurtained() && isFoot) {
-				Kill(object);
+				// LIBRARY Gamma10 Chronoshift.Crushable=, ChronoInfantryCrush=
+				// (Ares 0.E): the arrival dies instead.
+				Kill(Library::Points ? (Library::Gamma10::Chrono_Crushes(foot, object) ? object : foot) : object);
 				continue;
 			}
 			if (object->IsIronCurtained()) {

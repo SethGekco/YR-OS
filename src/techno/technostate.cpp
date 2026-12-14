@@ -6,6 +6,7 @@
 #include "anim/animclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma10.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
 #include "library/library.h"
@@ -298,7 +299,9 @@ bool TechnoClass::CanBePermaMindControlled() const
 	if (WhatAmI() == AbstractType::Building) { // slot 11
 		return false;
 	}
-	if (GetTechnoType()->ImmuneToPsionics) { // slot 33; +0xD35
+	// LIBRARY Gamma10 PSIONICSIMMUNE (Ares 0.E).
+	if (Library::Points ? Library::Gamma10::Immune(this, Library::Gamma10::PsionicsImmune, GetTechnoType()->ImmuneToPsionics)
+						: GetTechnoType()->ImmuneToPsionics) { // slot 33; +0xD35
 		return false;
 	}
 	if (IsIronCurtained()) { // slot 88

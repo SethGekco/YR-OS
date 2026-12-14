@@ -28,6 +28,7 @@
 #include "library/alpha6.h"
 #include "library/alpha7.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
@@ -378,6 +379,9 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		// LIBRARY Gamma4 AttachEffect (Ares 0.4): the warhead's effect on
 		// what it reaches.
 		Library::Gamma4::Apply_Effects(WH, coords, Owner);
+		// LIBRARY Gamma10 Sonar.Duration=, Flash.Duration=,
+		// NukeFlash.Duration=, DisableWeapons.Duration= (Ares 0.E).
+		Library::Gamma10::Apply_Durations(WH, coords, Owner, Health);
 	}
 
 	// The explosion.

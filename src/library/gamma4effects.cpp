@@ -8,6 +8,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/gamma8.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
@@ -303,6 +304,10 @@ void Apply_Effects(WarheadTypeClass const * warhead, CoordStruct const & coords,
 		}
 		TechnoTypeClass const * const type = techno->GetTechnoType();
 		if (type == nullptr || Gamma1::Verse(warhead, type->Armor) == 0.0) {
+			continue;
+		}
+		// Gamma 10 (0.E): AttachEffect.PenetratesIronCurtain=.
+		if (Gamma10::Effect_Blocked(warhead, techno)) {
 			continue;
 		}
 		Attach(techno, keys, warhead, house != nullptr ? house : techno->Owner);

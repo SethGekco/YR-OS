@@ -8,6 +8,7 @@
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma10.h"
 #include "library/gamma6.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -57,7 +58,9 @@ void FootClass::Update()
 	// RadLevelFactor (chopped, then cut toward zero) as damage from the
 	// RadSiteWarhead, no distance, no attacker, passengers kept in.
 	if (Every(RulesClass::Instance->RadApplicationDelay) // 0x8871E0; +0x1808
-		&& !GetTechnoType()->ImmuneToRadiation // slot 33; +0xD37
+		// LIBRARY Gamma10 RADIMMUNE (Ares 0.E).
+		&& !(Library::Points ? Library::Gamma10::Immune(this, Library::Gamma10::RadImmune, GetTechnoType()->ImmuneToRadiation)
+							   : GetTechnoType()->ImmuneToRadiation) // slot 33; +0xD37
 		&& !IsInAir() // slot 21
 		&& !InLimbo) { // +0x81
 		CoordStruct buffer;

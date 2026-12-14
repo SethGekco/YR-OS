@@ -17,6 +17,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
 #include "library/gamma9.h"
@@ -339,10 +340,16 @@ bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhe
 		|| !vehicle->IsAlive || Neutralised(vehicle)) {
 		return false;
 	}
-	if (Gamma7::Glancing(Gamma1::Detonating_Bullet(), vehicle)) {
-		return false; // Gamma 7 (Ares 0.9): direct hits only
+	// Gamma 7 (Ares 0.9): direct hits only; Gamma 10 (0.E): as regular
+	// damage, CellSpread too.
+	if (!Gamma10::In_Series() && Gamma7::Glancing(Gamma1::Detonating_Bullet(), vehicle)) {
+		return false;
 	}
 	TechnoTypeClass const * const type = vehicle->GetTechnoType();
+	// Gamma 10 (0.E): PROTECTED_DRIVER, the immunities of regular damage.
+	if (Gamma10::Driver_Spared(vehicle, warhead)) {
+		return false;
+	}
 	// Gamma 7 (Ares 0.A): ProtectedDriver.MinHealth= (0, never, for a
 	// protected driver; 1 for another).
 	bool const shielded = Flag(Protected, Upper(type->ID));
@@ -367,6 +374,10 @@ bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhe
 		: nullptr;
 	// Gamma 9 (Ares 0.D): AffectsAllies= and AffectsEnemies= asked.
 	if (killer != nullptr && Gamma9::Driver_Spared(warhead, killer->Owner, vehicle->Owner)) {
+		return false;
+	}
+	// Gamma 10 (0.E): KillDriver.Chance=, drawn last.
+	if (!Gamma10::Driver_Chance(warhead)) {
 		return false;
 	}
 	// The first passenger its Operator= asks for is the driver and dies;
