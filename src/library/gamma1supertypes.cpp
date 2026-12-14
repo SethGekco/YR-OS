@@ -12,6 +12,7 @@
 #include "library/gamma2.h"
 #include "library/gamma3.h"
 #include "library/gamma4.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -39,7 +40,9 @@ namespace Gamma1 {
 
 namespace {
 
-enum class NewKind { None, SonarPulse, GenericWarhead, UnitDelivery };
+// Gamma 6 (0.7): DropPod (gamma6droppod.cpp), HunterSeeker
+// (gamma6hunter.cpp).
+enum class NewKind { None, SonarPulse, GenericWarhead, UnitDelivery, DropPod, HunterSeeker };
 
 struct TypeKeys
 {
@@ -242,6 +245,8 @@ void Read_Super_Weapon_Kinds(SuperWeaponTypeClass * type, INIClass * ini)
 		keys.Kind = Game_stricmp(value, "SonarPulse") == 0 ? NewKind::SonarPulse
 			: Game_stricmp(value, "GenericWarhead") == 0 ? NewKind::GenericWarhead
 			: Game_stricmp(value, "UnitDelivery") == 0 ? NewKind::UnitDelivery
+			: Gamma_Series() >= 6 && Game_stricmp(value, "DropPod") == 0 ? NewKind::DropPod
+			: Gamma_Series() >= 6 && Game_stricmp(value, "HunterSeeker") == 0 ? NewKind::HunterSeeker
 			: NewKind::None;
 	}
 	if (keys.Kind != NewKind::None) {
@@ -357,6 +362,12 @@ void Launch_New_Type(SuperClass * super, CellStruct const & cell)
 		// Gamma 3 (0.3): SW.Deferment= frames, 20 when not given.
 		Deliveries.push_back(Delivery{super->Owner, Upper(super->Type->ID), cell,
 			Unsorted::CurrentFrame + Gamma3::Delivery_Frames(super->Type, Delivery_Delay)});
+		break;
+	case NewKind::DropPod:
+		Gamma6::Launch_Drop_Pod(super, cell);
+		break;
+	case NewKind::HunterSeeker:
+		Gamma6::Launch_Hunter_Seeker(super, cell);
 		break;
 	case NewKind::None:
 		break;

@@ -287,13 +287,14 @@ bool Super_Anim_Of(SuperWeaponTypeClass const * type, int superWeapon)
 char const * Eva_Detected(SuperWeaponTypeClass const * type, char const * line)
 {
 	SuperKeys const * const keys = Keys_Of(type);
-	return keys != nullptr && !keys->EvaDetected.empty() ? keys->EvaDetected.c_str() : line;
+	// Gamma 6 (0.7): a new kind's default line.
+	return keys != nullptr && !keys->EvaDetected.empty() ? keys->EvaDetected.c_str() : Gamma6::Kind_Eva(type, 0, line);
 }
 
 char const * Eva_Ready(SuperWeaponTypeClass const * type, char const * line)
 {
 	SuperKeys const * const keys = Keys_Of(type);
-	return keys != nullptr && !keys->EvaReady.empty() ? keys->EvaReady.c_str() : line;
+	return keys != nullptr && !keys->EvaReady.empty() ? keys->EvaReady.c_str() : Gamma6::Kind_Eva(type, 1, line);
 }
 
 void Begin_Fire(SuperClass const * super)

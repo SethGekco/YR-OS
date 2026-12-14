@@ -35,6 +35,12 @@ void UnitClass::Update()
 		if (Library::Alpha8::Hunter_Seeker_Update(this)) {
 			return;
 		}
+		// LIBRARY Gamma6 the Hunter Seeker (Ares 0.7): another target when
+		// its own is gone; within HunterSeeker.DetonateProximity= it
+		// detonates.
+		if (Library::Gamma6::Hunter_Update(this)) {
+			return;
+		}
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 Operator= (Ares 0.1): off without its operator.

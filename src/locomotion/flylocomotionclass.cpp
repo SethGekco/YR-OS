@@ -17,6 +17,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha8.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -1180,6 +1181,9 @@ void FlyLocomotionClass::Update_Flight()
 			bool const gliding = !IsLanding && !IsTakingOff && Can_Descend();
 			FlightLevel = Library::Alpha8::Plane_Flight_Level(type, FlightLevel, distance, gliding);
 		}
+		// LIBRARY Gamma6 HunterSeeker.DescendProximity= (Ares 0.7): a
+		// hunter dives at its target.
+		FlightLevel = Library::Gamma6::Hunter_Flight_Level(type, FlightLevel, distance, !IsLanding && !IsTakingOff);
 	}
 	if (height < FlightLevel && techno->Health > 0) { // +0x38
 		// Climbing: 16 leptons a frame for a dropship; 20 for others, 10
@@ -1198,6 +1202,9 @@ void FlyLocomotionClass::Update_Flight()
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha8 AscentSpeed= (1.10).
 			climb = Library::Alpha8::Plane_Climb(type, FlightLevel - height, climb);
+			// LIBRARY Gamma6 HunterSeeker.EmergeSpeed= and .AscentSpeed=
+			// (Ares 0.7).
+			climb = Library::Gamma6::Hunter_Climb(type, FlightLevel - height, climb, IsTakingOff);
 		}
 		techno->SetHeight(height + climb + bridge); // slot 115
 		techno->OnBridge = false;
@@ -1228,6 +1235,10 @@ void FlyLocomotionClass::Update_Flight()
 			} else if (drop <= 20) {
 				drop = 20;
 			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 HunterSeeker.DescentSpeed= (Ares 0.7).
+			drop = Library::Gamma6::Hunter_Descent(type, height - FlightLevel, drop);
 		}
 		int lowered = height - drop;
 		if (techno->Health == 0 && lowered <= 1) {

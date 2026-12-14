@@ -943,7 +943,8 @@ bool Is_New_Type(SuperWeaponTypeClass const * type);
 // map; Sonar_Action (after Gamma 2's keys) makes it fire from the cameo
 // (Action 0) and Cannot_Aim lets it be fired at any cell.
 void Sonar_Action(SuperWeaponTypeClass * type);
-// The new type: 0 none, 1 SonarPulse, 2 GenericWarhead, 3 UnitDelivery.
+// The new type: 0 none, 1 SonarPulse, 2 GenericWarhead, 3 UnitDelivery;
+// Gamma 6 (0.7): 4 DropPod, 5 HunterSeeker.
 int New_Kind(SuperWeaponTypeClass const * type);
 bool Cannot_Aim(SuperWeaponTypeClass const * type, CellStruct const & cell);
 void Launch_New_Type(SuperClass * super, CellStruct const & cell);

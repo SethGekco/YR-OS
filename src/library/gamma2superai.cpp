@@ -206,6 +206,10 @@ int AI_Targeting(SuperWeaponTypeClass const * type)
 			return Targeting_Offensive;   // GenericWarhead
 		case 3:
 			return Targeting_ParaDrop;    // UnitDelivery
+		case 4:
+			return Targeting_ParaDrop;    // DropPod (Gamma 6)
+		case 5:
+			return Targeting_NoTarget;    // HunterSeeker (Gamma 6)
 		default:
 			return Targeting_None;
 		}

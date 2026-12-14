@@ -23,6 +23,7 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Combat_Keys(type, ini);
 	Read_Designator_Keys(type, ini);
 	Read_Academy_Keys(type, ini);
+	Read_Hunter_Keys(type, ini);
 }
 
 void Read_General(CCINIClass * ini)
@@ -36,6 +37,7 @@ void Read_General(CCINIClass * ini)
 	Read_Side_Dialogs(ini);
 	Read_Side_Scores(ini);
 	Read_Drop_Pod(ini);
+	Read_Hunter_General(ini);
 }
 
 void Reset()
@@ -57,6 +59,7 @@ void Reset()
 	Reset_Dialog();
 	Reset_Score();
 	Reset_Drop_Pod();
+	Reset_Hunter();
 	Reset_Defaults();
 }
 

@@ -32,12 +32,14 @@ class ObjectClass;
 class ParticleSystemTypeClass;
 class Randomizer;
 class RulesClass;
+class SuperClass;
 struct SHPStruct;
 class SuperWeaponTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
 class TerrainClass;
 class UnitClass;
+class UnitTypeClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
 
@@ -567,6 +569,89 @@ void Read_Drop_Pod(CCINIClass * ini);
 AnimTypeClass * Drop_Pod_Trailer_Type();
 void Drop_Pod_Trailer(CoordStruct const & where);
 void Reset_Drop_Pod();
+
+// 0.7's Drop Pod super weapon (gamma6droppod.cpp): Type=DropPod, Gamma
+// 1's new kind 4 (no kind of gamemd's; Gamma 2's AI aims it as a
+// paradrop). Read_Drop_Pod also reads [General] DropPodTypes=,
+// DropPodMinimum=, DropPodMaximum= (none, 0, 0); Read_Drop_Pod_Super (the
+// family 2 super weapon read): DropPod.Types= (infantry; a name that is
+// none left out), DropPod.Veterancy= (2.0; held to 0 .. VeteranCap),
+// DropPod.Minimum=, DropPod.Maximum= (the general ones when not given).
+// Launch_Drop_Pod (Gamma 1's Launch_New_Type): EVA.Activated=
+// (EVA_DropPodActivated) announced, then Drop_Pod_Count pods (a draw
+// from the minimum to the maximum), each a type drawn from Drop_Pod_Types
+// sent down as Beta 1 sends NPatch's (Ride_Down) on the first clear cell
+// (nothing on it, the soldier able to stand there, no other pod of this
+// launch bound for it) of the nine about the last pod's cell, starting at
+// the target, with at least Drop_Pod_Veterancy; a soldier that finds none
+// is a retry: another type, another cell up to two away; after three
+// retries a pod the weapon stops. The soldiers placed back. Kind_Eva
+// (Gamma 1's EVA.Detected=, EVA.Ready= and Announce: 0 detected, 1
+// ready, 2 activated): a new kind's default lines, else `line`.
+// Modelled: the clear-ground test, the nine cells and the next cell's
+// draw (the page: "new cell close to the last cell").
+void Read_Drop_Pod_Super(SuperWeaponTypeClass const * type, INIClass * ini);
+int Drop_Pod_Count(SuperWeaponTypeClass const * type, Randomizer & random);
+std::vector<InfantryTypeClass *> const & Drop_Pod_Types(SuperWeaponTypeClass const * type);
+double Drop_Pod_Veterancy(SuperWeaponTypeClass const * type);
+int Launch_Drop_Pod(SuperClass * super, CellStruct const & cell);
+char const * Kind_Eva(SuperWeaponTypeClass const * type, int which, char const * line);
+
+// 0.7's Hunter Seeker (gamma6hunter.cpp). Type=HunterSeeker: Gamma 1's
+// new kind 5 (Gamma 2's AI fires it at no target; Kind_Eva's lines
+// EVA_HunterSeekerDetected, EVA_HunterSeekerReady,
+// EVA_HunterSeekerLaunched; Kind_Ready_Text, Gamma 2's Text.Ready=
+// default: TXT_RELEASE). Read_Hunter_General (Read_General): [General]
+// HunterSeekerDetonateProximity=, HunterSeekerDescendProximity=,
+// HunterSeekerAscentSpeed=, HunterSeekerDescentSpeed=,
+// HunterSeekerEmergeSpeed= (0 each: off), [SpecialWeapons] HSBuilding=
+// and each side's HunterSeeker= (none). Read_Hunter_Keys
+// (Read_Techno_Type): HunterSeeker.DetonateProximity= and the rest (the
+// general one when not given), HunterSeeker.Ignore=. Read_Hunter_Super
+// (the family 2 super weapon read): HunterSeeker.Buildings= (in place of
+// HSBuilding=), HunterSeeker.Type= (in place of the side's),
+// HunterSeeker.RandomOnly= (no). Launch_Hunter_Seeker (Gamma 1's
+// Launch_New_Type): EVA.Activated= announced; Hunter_Type out on the
+// nearest free cell (as a building puts out a unit) by one of the
+// house's Hunter_Launcher buildings, picked by the scenario's generator
+// (none, or no hunter: nothing), after Hunter_Target. Hunter_Target:
+// gamemd's hunter scan (the fly locomotor's Acquire_Hunter_Seeker_Target:
+// alive, visible, a legal target, harvesters spared under
+// HarvesterImmune, in a multiplayer game the computer's chosen enemy
+// only and a human's hunter preferring a player's things) without
+// HunterSeeker.Ignore=yes types and within SW.AffectsHouse= (enemies)
+// and SW.AffectsTarget= (all); RandomOnly=yes: any, no preference, no
+// chosen enemy. Hunter_Update (UnitClass::Update): a hunter whose target
+// is gone takes another by its weapon's rules (none: it destroys
+// itself); a Suicide weapon in range fires; within
+// HunterSeeker.DetonateProximity= (three dimensions) its Primary fires at
+// the target and it is destroyed. The fly locomotor: Hunter_Flight_Level
+// (within HunterSeeker.DescendProximity= of its destination a hunter
+// that is not taking off or landing dives, its flight level the share of
+// the distance left), Hunter_Climb (HunterSeeker.EmergeSpeed= taking
+// off, else .AscentSpeed=), Hunter_Descent (.DescentSpeed=), each a
+// frame's most (0: gamemd's). Forget_Hunter (~TechnoClass) drops a
+// hunter's weapon. Modelled: one hunter a launch from a random launch
+// site's nearest free cell, the retargeting, the dive's shape, and
+// RandomOnly= lifting the chosen-enemy rule.
+enum HunterFlightKey { HunterDetonate, HunterDescend, HunterAscent, HunterDescent, HunterEmerge };
+void Read_Hunter_General(CCINIClass * ini);
+void Read_Hunter_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Hunter_Super(SuperWeaponTypeClass const * type, INIClass * ini);
+bool Is_Hunter(TechnoTypeClass const * type);
+int Hunter_Flight(TechnoTypeClass const * type, int which);
+bool Hunter_Ignored(TechnoTypeClass const * type);
+UnitTypeClass * Hunter_Type(SuperWeaponTypeClass const * weapon, HouseClass const * house);
+bool Hunter_Launcher(SuperWeaponTypeClass const * weapon, BuildingTypeClass const * type);
+TechnoClass * Hunter_Target(TechnoClass const * hunter, SuperWeaponTypeClass const * weapon, Randomizer & random);
+UnitClass * Launch_Hunter_Seeker(SuperClass * super, CellStruct const & cell);
+bool Hunter_Update(UnitClass * unit);
+int Hunter_Flight_Level(TechnoTypeClass const * type, int level, int distance, bool gliding);
+int Hunter_Climb(TechnoTypeClass const * type, int wanted, int climb, bool emerging);
+int Hunter_Descent(TechnoTypeClass const * type, int wanted, int drop);
+char const * Kind_Ready_Text(SuperWeaponTypeClass const * type);
+void Forget_Hunter(TechnoClass const * techno);
+void Reset_Hunter();
 
 // 0.7's infantry cloaking fix (bugfixes/type2; gamma6fixes.cpp).
 // Uncloak_To_Fire (InfantryClass::UpdateFiring, the CLOAKED answer): only

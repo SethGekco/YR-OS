@@ -16,6 +16,7 @@
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
+#include "library/gamma6.h"
 #include "messagelist/messagelistclass.h"
 #include "platform/wprintf.h"
 #include "rules/rulesclass.h"
@@ -279,7 +280,9 @@ void Impatient(SuperClass const * super)
 WideChar const * Readiness_Text(SuperClass const * super)
 {
 	CostKeys const * const keys = super != nullptr ? Keys_Of(super->Type) : nullptr;
-	if (keys == nullptr) {
+	// Gamma 6 (0.7): a new kind's Text.Ready= default.
+	char const * const kindReady = super != nullptr ? Gamma6::Kind_Ready_Text(super->Type) : nullptr;
+	if (keys == nullptr && kindReady == nullptr) {
 		return nullptr;
 	}
 	int which = Preparing;
@@ -292,8 +295,11 @@ WideChar const * Readiness_Text(SuperClass const * super)
 	} else if (super->IsReady) {
 		which = Ready;
 	}
-	std::string const & label = keys->Text[which];
-	return label.empty() ? nullptr : StringTable::LoadString(label.c_str(), nullptr, nullptr, 0);
+	char const * label = keys != nullptr && !keys->Text[which].empty() ? keys->Text[which].c_str() : nullptr;
+	if (label == nullptr && which == Ready) {
+		label = kindReady;
+	}
+	return label == nullptr ? nullptr : StringTable::LoadString(label, nullptr, nullptr, 0);
 }
 
 void Detected_Messages(BuildingTypeClass const * type, HouseClass const * owner)

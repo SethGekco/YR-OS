@@ -2787,6 +2787,8 @@ TechnoClass::~TechnoClass()
 		Library::Gamma5::Forget_Tiberium(this);
 		// LIBRARY Gamma6 (Ares 0.6): its first passive owner is forgotten.
 		Library::Gamma6::Forget_Techno(this);
+		// LIBRARY Gamma6 (Ares 0.7): a hunter's weapon is forgotten.
+		Library::Gamma6::Forget_Hunter(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();

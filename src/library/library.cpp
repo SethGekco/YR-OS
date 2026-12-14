@@ -372,6 +372,8 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 			Gamma1::Read_Super_Weapon_Type(type, ini);
 			Gamma4::Read_Super_Weapon_Type(type, ini);
 			Gamma6::Read_Range_Keys(type, ini);
+			Gamma6::Read_Drop_Pod_Super(type, ini);
+			Gamma6::Read_Hunter_Super(type, ini);
 		}
 	}
 }
