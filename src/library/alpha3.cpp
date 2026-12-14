@@ -17,6 +17,7 @@
 #include "library/beta1.h"
 #include "library/beta3.h"
 #include "library/gamma1.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -394,7 +395,8 @@ void AI_Fire_As(HouseClass * house, SuperClass * super, int kind)
 			}
 			cell = house->PreferredDefensiveCell;
 		}
-		if (!Is_Zero(cell)) {
+		// Gamma 6 (Ares 0.8): no Force Shield on a building at 0% or less.
+		if (!Is_Zero(cell) && !Gamma6::Shield_Refused(super->Type, cell)) {
 			house->Fire_SW(house->Supers.FindItemIndex(super), cell);
 		}
 		break;

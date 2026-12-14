@@ -217,7 +217,12 @@ void TestTargets(World & world)
 	LentArray<BuildingClass *> lent(BuildingClass::Array, items, 3);
 	super.Type = &self;
 	CellStruct const expected = Cell_Of(ours);
-	Check("Self: its own building granting it", AI_Target(&house, &super, cell) && cell.X == expected.X
+	Check("Self: a building granting it, the origin (before Ares 0.8)", AI_Target(&house, &super, cell)
+		&& cell.X == 0 && cell.Y == 0);
+	Library::Clear();
+	Library::Select(Library::Id::Gamma6);
+	Library::Read_Super_Weapon_Type(&self, &ini);
+	Check("gamma6: Self at its own building granting it", AI_Target(&house, &super, cell) && cell.X == expected.X
 		&& cell.Y == expected.Y);
 	ours.Owner = &foe;
 	Check("Self: none of its own, no target", !AI_Target(&house, &super, cell));

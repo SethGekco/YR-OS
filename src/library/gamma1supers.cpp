@@ -1,6 +1,7 @@
 #include "library/gamma1.h"
 #include "library/gamma1cursor.h"
 #include "library/gamma2.h"
+#include "library/gamma6.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -246,6 +247,14 @@ int Super_Action(SuperWeaponTypeClass const * type, CellStruct const & cell, int
 	}
 	// Gamma 2 (0.2): SW.RequiresTarget=, SW.RequiresHouse=.
 	if (Gamma2::Cannot_Fire_At(type, HouseClass::CurrentPlayer, cell)) {
+		return cannot;
+	}
+	// Gamma 6 (0.8): SW.RangeMaximum=, SW.RangeMinimum=, designators.
+	if (Gamma6::Out_Of_Range(type, HouseClass::CurrentPlayer, cell)) {
+		return cannot;
+	}
+	// Gamma 6 (0.8): no Force Shield on a building at 0% or less.
+	if (Gamma6::Shield_Refused(type, cell)) {
 		return cannot;
 	}
 	// A custom weapon the executable answers otherwise for (the Force

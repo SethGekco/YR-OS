@@ -1,11 +1,14 @@
 #include "library/gamma6.h"
 
 #include "building/buildingclass.h"
+#include "cell/cellclass.h"
 #include "foot/footclass.h"
 #include "ini/cciniclass.h"
 #include "library/gamma2.h"
 #include "library/library.h"
+#include "map/mapclass.h"
 #include "runtime/fpu.h"
+#include "super/superweapontypeclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 #include "types/warheadtypeclass.h"
@@ -193,6 +196,22 @@ int Protect_Duration(TechnoClass const * techno, int duration, bool shield)
 		modifier = Gamma2::Curtain_Modifier(type);
 	}
 	return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(duration), modifier));
+}
+
+bool Shield_Refused(SuperWeaponTypeClass const * type, CellStruct const & cell)
+{
+	if (!In_Series() || type == nullptr || type->Type != 10 || Types.empty()) { // +0xB4: ForceShield
+		return false;
+	}
+	CellClass const * const there = MapClass::Instance.GetCellAt(cell);
+	for (ObjectClass * object = there != nullptr ? there->FirstObject : nullptr; object != nullptr;
+		 object = object->NextObject) {
+		if (object->WhatAmI() == AbstractType::Building) {
+			TypeKeys const * const keys = Keys_Of(static_cast<TechnoClass *>(object)->GetTechnoType());
+			return keys != nullptr && keys->ShieldModifier <= 0.0;
+		}
+	}
+	return false;
 }
 
 int Local_Drain(BuildingClass const * building)

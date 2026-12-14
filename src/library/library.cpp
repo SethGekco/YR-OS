@@ -371,6 +371,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Super_Weapon_Type(type, ini);
 			Gamma4::Read_Super_Weapon_Type(type, ini);
+			Gamma6::Read_Range_Keys(type, ini);
 		}
 	}
 }
@@ -440,6 +441,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		}
 		if (Chosen[index] == Id::Gamma6) {
 			Gamma6::Read_Weapon_Keys(weapon, ini);
+			Gamma6::Read_Damage_Keys(weapon, ini);
 		}
 	}
 }

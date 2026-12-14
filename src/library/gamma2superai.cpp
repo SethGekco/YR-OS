@@ -11,6 +11,7 @@
 #include "ini/iniclass.h"
 #include "library/alpha3.h"
 #include "library/gamma1.h"
+#include "library/gamma6.h"
 #include "map/mapclass.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
@@ -268,7 +269,10 @@ bool AI_Target(HouseClass const * house, SuperClass const * super, CellStruct & 
 				continue;
 			}
 			if (building->Type->SuperWeapon == index || building->Type->SuperWeapon2 == index) {
-				cell = Cell_Of(building);
+				// Gamma 6 (Ares 0.8, migration: "now centers on the firing
+				// building instead of using the origin"): the origin
+				// before.
+				cell = Gamma6::In_Series() ? Cell_Of(building) : CellStruct{0, 0};
 				return true;
 			}
 		}

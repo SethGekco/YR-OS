@@ -20,6 +20,8 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Civil_Keys(type, ini);
 	Read_Voice_Keys(type, ini);
 	Read_Particle_Keys(type, ini);
+	Read_Combat_Keys(type, ini);
+	Read_Designator_Keys(type, ini);
 }
 
 void Read_General(CCINIClass * ini)
@@ -28,6 +30,7 @@ void Read_General(CCINIClass * ini)
 	Read_Civil_General(ini);
 	Read_Voice_General(ini);
 	Read_Dim_General(ini);
+	Read_Combat_General(ini);
 }
 
 void Reset()
@@ -40,6 +43,8 @@ void Reset()
 	Reset_Voices();
 	Reset_Dim();
 	Reset_Particles();
+	Reset_Combat();
+	Reset_Range();
 	Reset_Defaults();
 }
 

@@ -12,6 +12,7 @@
 
 class AbstractClass;
 class AircraftClass;
+class AnimClass;
 class AnimTypeClass;
 class BuildingClass;
 class BuildingTypeClass;
@@ -29,6 +30,7 @@ class ObjectClass;
 class ParticleSystemTypeClass;
 class Randomizer;
 class RulesClass;
+class SuperWeaponTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
 class UnitClass;
@@ -254,6 +256,63 @@ ParticleSystemTypeClass * Damage_System(TechnoTypeClass const * type, bool spark
 int Smoke_Chance(AircraftClass const * aircraft, int live);
 bool Smoke_Anim(AircraftClass const * aircraft, AnimTypeClass ** anim);
 void Reset_Particles();
+
+// 0.8's berserk reload and ApplyDamage= (gamma6combat.cpp), read by
+// Read_Techno_Type (Read_Combat_Keys), Read_Weapon_Type (Read_Damage_Keys)
+// and Read_General.
+// - Berserk_ROF (TechnoClass::Fire, a berserk firer's reload in place of
+//   gamemd's half): [TechnoType] Berserk.ROFMultiplier=, else
+//   [CombatDamage] BerserkROFMultiplier= (0.5).
+// - No_Damage (TechnoClass::Fire, the shot's damage zeroed): [Weapon]
+//   ApplyDamage=no; not given, gamemd's IsSonic=yes or
+//   UseFireParticles=yes.
+void Read_Combat_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Damage_Keys(WeaponTypeClass const * weapon, INIClass * ini);
+void Read_Combat_General(CCINIClass * ini);
+int Berserk_ROF(TechnoClass const * techno, int rof);
+bool No_Damage(WeaponTypeClass const * weapon);
+void Reset_Combat();
+
+// 0.8's super weapon range limits (gamma6range.cpp), read by
+// Library::Read_Super_Weapon_Type (Read_Range_Keys) and Read_Techno_Type
+// (Read_Designator_Keys). Out_Of_Range (Gamma 1's Super_Action, the
+// player's cursor: NoCursor; the AI makes no range checks, as the page
+// says): SW.RangeMaximum= and SW.RangeMinimum= (cells, centre cell to
+// cell; below 0, no check) need one of the firer's live buildings granting
+// the weapon (SuperWeapon=, SuperWeapon2= or an upgrade's) within both;
+// SW.Designators= (TechnoTypes) or SW.AnyDesignator=yes need one of the
+// firer's live designators with the cell within its DesignatorRange=
+// (cells; default Sight=). Type-specific defaults (EMPulse's) come with
+// those types.
+void Read_Range_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+void Read_Designator_Keys(TechnoTypeClass const * type, INIClass * ini);
+int Designator_Range(TechnoTypeClass const * type);
+bool Out_Of_Range(SuperWeaponTypeClass const * type, HouseClass const * firer, CellStruct const & cell);
+void Reset_Range();
+
+// 0.8's Force Shield eligibility (gamma6tags.cpp): Shield_Refused (Gamma
+// 1's Super_Action, the player's cursor; Alpha 3's AI_Fire_As, the AI's
+// shield) for a Type=ForceShield weapon at a cell whose first building has
+// [BuildingType] ForceShield.Modifier= of 0% or less.
+bool Shield_Refused(SuperWeaponTypeClass const * type, CellStruct const & cell);
+
+// 0.8's napalm animations (gamma6fires.cpp). Expired (AnimClass::Update,
+// as the animation's last loop ends with no Next=): Expiry_Fires' fires,
+// each a new animation of the expiring one's house; a Scorch= fire also
+// follows the expiring one's object. Expiry_Fires: [Animation] Scorch=yes
+// (without Flamer=) gives an [AudioVisual] SmallFire= where the animation
+// is; Flamer=yes a SmallFire= close by, half the time another farther
+// off and half the time a LargeFire= between (ModEnc's Tiberian Sun
+// counts; the reaches modelled); none on water, beach, ice or rock, none
+// when the fire is not set (Tiberian Sun crashed). At most three.
+struct ExpiryFire
+{
+	AnimTypeClass * Type;
+	CoordStruct Where;
+	bool Attached;
+};
+int Expiry_Fires(AnimTypeClass const * type, CoordStruct const & here, Randomizer & random, ExpiryFire * fires);
+void Expired(AnimClass * anim);
 
 // CellSpread past 11 (new/cellspread; gamma6spread.cpp). Spread_Cells, in
 // MapClass::DamageArea for its ring (CellSpread + 0.99, truncated), after

@@ -579,8 +579,9 @@ void Reset_Super_Keys();
 // AI_Target's cell: NoTarget at once, Offensive at the preferred target
 // type's pick (no trigger waypoint; an enemy needed), Stealth at the first
 // cloaked techno of an enemy (or of SW.RequiresHouse=) SW.RequiresTarget=
-// allows, Base at the base centre, Self at the first of the house's
-// buildings granting the weapon. Auto_Fire (HouseClass::Update, each
+// allows, Base at the base centre, Self (a building of the house's
+// granting the weapon needed) at the origin, cell 0,0, which Ares 0.8
+// (Gamma 6) moved to that building's cell. Auto_Fire (HouseClass::Update, each
 // weapon): a human's ready, unsuspended AutoFire weapon fires as AI_Fire.
 // No_Manual_Fire (StripClass's click: no cursor), Hidden_Cameo
 // (SidebarClass::AddCameo: no cameo), Cannot_Fire_At (Gamma 1's

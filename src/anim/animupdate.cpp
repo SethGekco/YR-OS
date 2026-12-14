@@ -16,6 +16,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/gamma4.h"
+#include "library/gamma6.h"
 #include "map/mapclass.h"
 #include "mission/missionclass.h"
 #include "mission/missioncontrolclass.h"
@@ -423,6 +424,10 @@ void AnimClass::Update()
 				}
 			}
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 Scorch=, Flamer= (Ares 0.8): fires as it expires.
+		Library::Gamma6::Expired(this);
 	}
 	TimeToDie = true; // +0x179
 	UnInit();

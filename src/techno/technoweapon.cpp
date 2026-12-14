@@ -262,7 +262,8 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 	}
 
 	int damage = weapon->Damage; // +0xA4
-	if (weapon->IsSonic || weapon->UseFireParticles) {
+	// LIBRARY Gamma6 ApplyDamage= (Ares 0.8).
+	if (Library::Points ? Library::Gamma6::No_Damage(weapon) : (weapon->IsSonic || weapon->UseFireParticles)) {
 		damage = 0;
 	} else if (damage > 0) {
 		if constexpr (Library::Points) {
@@ -567,7 +568,9 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 		++CurrentBurstIndex;
 		int rof = GetROF(weaponIndex);
 		if (Berzerk) { // +0x298
-			rof /= 2;
+			// LIBRARY Gamma6 BerserkROFMultiplier=, Berserk.ROFMultiplier=
+			// (Ares 0.8).
+			rof = Library::Points ? Library::Gamma6::Berserk_ROF(this, rof) : rof / 2;
 		}
 		ChargeTurretDelay = rof;
 		RearmTimer.Start(rof); // the stale Clock word left alone, as above
