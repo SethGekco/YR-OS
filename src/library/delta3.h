@@ -30,6 +30,7 @@ class TechnoClass;
 class TechnoTypeClass;
 class TerrainTypeClass;
 class WeaponTypeClass;
+class WWMessageBox;
 struct WeaponStruct;
 
 namespace Library {
@@ -122,6 +123,16 @@ int Building_Count(HouseClass const * house, TechnoTypeClass const * object, int
 bool Radial_Visible(BuildingClass const * building);
 void Keep_Iron_Curtain(TechnoClass const * from, TechnoClass * to);
 void Deploy_Elsewhere(UnitClass * unit);
+int Retry_Answer(WWMessageBox & box, WideChar const * ask, WideChar const * yes, WideChar const * no);
+bool Retry_Loaded();
+void Retint_Cells();
+void Read_Jumpjet_Rules(CCINIClass * ini);
+void Read_Jumpjet_Type(TechnoTypeClass const * type, INIClass * ini);
+bool Jumpjet_Turns(ObjectClass const * object);
+void Jumpjet_Sensors(FootClass * foot, CellStruct const & cell);
+CellStruct Sensors_Cell(TechnoClass const * techno, CellStruct const & stock);
+void Forget_Sensors(TechnoClass const * techno);
+void Reset_Jumpjet();
 void Reset_AI();
 void Reset();
 

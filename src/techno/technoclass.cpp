@@ -2838,6 +2838,7 @@ TechnoClass::~TechnoClass()
 		Library::Delta2::Forget_Rad_Invoker(this);
 		Library::Delta3::Forget_Ring(this);
 		Library::Delta3::Forget_Deploy(this);
+		Library::Delta3::Forget_Sensors(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();

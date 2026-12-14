@@ -19,6 +19,8 @@
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "ipx/ipxmanagerclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
 #include "movie/movie.h"
@@ -383,7 +385,16 @@ void Do_Lose()
 		WideChar const * const yes = StringTable::LoadString("TXT_YES", nullptr, SourceFile, 0x9FF); // 0x829F14
 		WideChar const * const ask = StringTable::LoadString("TXT_TO_REPLAY", nullptr, SourceFile, 0x9FF); // 0x83DB24
 		WWMessageBox box(u" "); // the caption at 0x82083C
-		replay = box.Process(ask, yes, no, nullptr, false) == 0 || goOn; // 0x5D3490
+		// LIBRARY Delta3: a third button, Load Game; a game loaded from it
+		// is played on.
+		replay = (Library::Points ? Library::Delta3::Retry_Answer(box, ask, yes, no)
+			: box.Process(ask, yes, no, nullptr, false)) == 0 || goOn; // 0x5D3490
+		if constexpr (Library::Points) {
+			if (Library::Delta3::Retry_Loaded()) {
+				Resume_Play();
+				return;
+			}
+		}
 	}
 	if (!replay) {
 		Game::IsActive = false;

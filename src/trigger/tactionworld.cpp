@@ -5,6 +5,7 @@
 // the calls are made on.
 #include "trigger/tactionclass.h"
 
+#include "library/delta3.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/library.h"
@@ -682,6 +683,11 @@ bool TActionClass::SetTintRed(HouseClass *, ObjectClass *, TriggerClass *, CellS
 	LightingTint & tint = ScenarioClass::Instance->NormalLighting.Tint; // +0x3534
 	ScenarioClass::RecalcLighting(Value * 10, tint.Green * 10, tint.Blue * 10, false); // 0x53AD00
 	ScenarioClass::Instance->NormalLighting.Tint.Red = Value;
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3: the cells' light converts made again (their light
+		// sources' colour kept).
+		Library::Delta3::Retint_Cells();
+	}
 	return true;
 }
 
@@ -691,6 +697,11 @@ bool TActionClass::SetTintGreen(HouseClass *, ObjectClass *, TriggerClass *, Cel
 	LightingTint & tint = ScenarioClass::Instance->NormalLighting.Tint;
 	ScenarioClass::RecalcLighting(tint.Red * 10, Value * 10, tint.Blue * 10, false);
 	ScenarioClass::Instance->NormalLighting.Tint.Green = Value; // +0x3538
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3: the cells' light converts made again (their light
+		// sources' colour kept).
+		Library::Delta3::Retint_Cells();
+	}
 	return true;
 }
 
@@ -700,6 +711,11 @@ bool TActionClass::SetTintBlue(HouseClass *, ObjectClass *, TriggerClass *, Cell
 	LightingTint & tint = ScenarioClass::Instance->NormalLighting.Tint;
 	ScenarioClass::RecalcLighting(tint.Red * 10, tint.Green * 10, Value * 10, false);
 	ScenarioClass::Instance->NormalLighting.Tint.Blue = Value; // +0x353C
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3: the cells' light converts made again (their light
+		// sources' colour kept).
+		Library::Delta3::Retint_Cells();
+	}
 	return true;
 }
 

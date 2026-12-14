@@ -224,6 +224,7 @@ void Reset()
 	Reset_Draw();
 	Reset_Deploy();
 	Reset_AI();
+	Reset_Jumpjet();
 }
 
 } // namespace Delta3

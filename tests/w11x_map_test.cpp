@@ -43,6 +43,9 @@
 // multiplied in the executable's order), with bounds worked out by hand.
 // The callees that are not converted are pending seams whose calls the
 // tests record (w11x_world.h).
+#include "library/library.h"
+#include "lighting/lightsourceclass.h"
+#include "scenario/scenarioclass.h"
 #include "w11x_world.h"
 #include "w12a_typerules.h"
 #include "w11y_common.h"
@@ -88,6 +91,7 @@
 #include "voxelanim/voxelanimtypeclass.h"
 #include "ui/ownerdraw.h"
 
+#include <array>
 #include <bit>
 
 using namespace W11x;
@@ -365,6 +369,60 @@ void TestWeather()
 	Check("SetTintBlue: 70, 80, 90", lights.LitWith(70, 80, 90) && calls.empty() && relit.Count() == 3);
 	Check("SetTintBlue: blue remembered", world.Scenario.NormalLighting.Tint.Blue == 9
 		&& world.Scenario.NormalLighting.Tint.Green == 8);
+
+	// Library Delta 3 (Phobos 0.3): after a retint the cells' converts are
+	// made again (DisplayClass::ResetAllLighting), so a cell lit by a red
+	// light keeps the light's colour; under Delta 2 its convert is left
+	// with the bare map tint the action wrote into every convert. The
+	// fixture's scheme convert is kept out of the rebuild's reach (it
+	// deletes the list's converts) and put back after.
+	{
+		LightingTint const savedTint = world.Scenario.NormalLighting.Tint;
+		int const savedDetail = GameOptionsClass::Instance.DetailLevel;
+		GameOptionsClass::Instance.DetailLevel = 2;
+		LightConvertClass::Array.RemoveItem(LightConvertClass::Array.Count - 1);
+		LightSourceClass * const light = new LightSourceClass(5 * 256 + 128, 5 * 256 + 128, 0, 300, 100, 1000, 0, 0);
+		CellClass & lit = world.At(5, 5);
+		// The colour the cell's convert is to have: the cell's own (the map
+		// tint and the lights) as the game rounds it.
+		auto const due = [](CellClass & cell) {
+			int scale, shares, ambient, normal, terrain, red, green, blue;
+			cell.ProcessColourComponents(&scale, &shares, &ambient, &normal, &terrain, &red, &green, &blue);
+			ScenarioClass::ScenarioLighting(&red, &green, &blue);
+			return std::array<int, 3>{red, green, blue};
+		};
+		auto const shown = [](CellClass const & cell) {
+			LightConvertClass const * const convert = cell.LightConvert;
+			return convert != nullptr ? std::array<int, 3>{convert->Color1[0], convert->Color1[1], convert->Color1[2]}
+				: std::array<int, 3>{-1, -1, -1};
+		};
+		for (Library::Id const id : {Library::Id::Delta2, Library::Id::Delta3}) {
+			bool const delta3 = id == Library::Id::Delta3;
+			Library::Clear();
+			Library::Select(id);
+			world.Scenario.NormalLighting.Tint = LightingTint{50, 50, 50};
+			light->Activate(false);
+			std::array<int, 3> const before = due(lit);
+			Check(delta3 ? "delta3 retint: the red light shows" : "delta2 retint: the red light shows",
+				shown(lit) == before && before[0] > before[1]);
+			action.Value = 60;
+			action.SetTintRed(nullptr, nullptr, nullptr, NoCell);
+			std::array<int, 3> const after = due(lit);
+			if (delta3) {
+				Check("delta3 retint: the light kept", shown(lit) == after && after[0] > 600);
+				Check("delta3 retint: an unlit cell the new tint", shown(world.At(8, 8)) == due(world.At(8, 8))
+					&& due(world.At(8, 8))[0] > due(world.At(8, 8))[1]);
+			} else {
+				Check("delta2 retint: the light lost, the bare tint", shown(lit) == (std::array<int, 3>{600, 500, 500}));
+			}
+			light->Deactivate(false);
+		}
+		Library::Clear();
+		delete light;
+		LightConvertClass::Array.AddItem(lights.Scheme->LightConvert);
+		GameOptionsClass::Instance.DetailLevel = savedDetail;
+		world.Scenario.NormalLighting.Tint = savedTint;
+	}
 
 	// ChronoScreenEffect::Start is converted (wave 12a): its effects are
 	// read. The snapshot is a DSurface (0x4BA5A0, converted in wave 13a)

@@ -9,6 +9,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta3.h"
 #include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -38,7 +39,8 @@ void FootClass::UpdatePosition(int how)
 		unknown_bool_6B2 = false; // +0x6B2
 		unknown_bool_6B0 = false; // +0x6B0
 		if (GetTechnoType()->SensorsSight != 0) { // slot 33; +0x5F0
-			RemoveSensorsAt(LastMapCoords); // slot 315; +0x55C
+			// LIBRARY Delta3: a jumpjet's come off where they followed it.
+			RemoveSensorsAt(Library::Points ? Library::Delta3::Sensors_Cell(this, LastMapCoords) : LastMapCoords); // slot 315; +0x55C
 			// Put back with the zero cell (the CellStruct at 0x8B3D88, which
 			// stays (0, 0)): the sensor slots read it as the foot's own
 			// cell, so the sensors land around where it now stands.

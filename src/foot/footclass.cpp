@@ -1514,6 +1514,9 @@ bool FootClass::Limbo()
 		if (GetTechnoType()->SensorsSight != 0) { // +0x5F0
 			RemoveSensorsAt(Jumpjet_NoCell); // slot 315 with the "no cell" value (0x8B3D88)
 		}
+		if constexpr (Library::Points) {
+			Library::Delta3::Forget_Sensors(this);
+		}
 		CellStruct flight;
 		CellStruct const * const lastFlight = GetLastFlightMapCoords(&flight); // slot 189
 		if (lastFlight->X != Jumpjet_NoCell.X || lastFlight->Y != Jumpjet_NoCell.Y) {

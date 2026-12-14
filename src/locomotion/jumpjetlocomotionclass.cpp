@@ -346,6 +346,10 @@ void JumpjetLocomotionClass::Process_Ascending()
 	CellStruct cell;
 	object->GetMapCoords(&cell); // slot 110
 	if (cell.X != foot->LastFlightMapCoords.X || cell.Y != foot->LastFlightMapCoords.Y) { // +0x560
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3: the sensors follow it in the air.
+			Library::Delta3::Jumpjet_Sensors(foot, cell);
+		}
 		AircraftTrackerClass::Instance.Update(foot, foot->LastFlightMapCoords, cell); // 0x887888; 0x4138C0
 	}
 
@@ -595,7 +599,10 @@ void JumpjetLocomotionClass::Movement_AI()
 	// The body's facing follows the jumpjet's, unless a magnetron holds
 	// the object; a hovering JumpJetTurn soldier with a target faces it.
 	if (!foot->IsAttackedByLocomotor) { // +0x6AD
-		if (object->WhatAmI() == AbstractType::Infantry && static_cast<InfantryClass *>(object)->Type->JumpJetTurn // slot 11; +0x6C0, +0xECB
+		// LIBRARY Delta3 [JumpjetControls] TurnToTarget= (Phobos 0.3):
+		// jumpjet vehicles too.
+		if (((object->WhatAmI() == AbstractType::Infantry && static_cast<InfantryClass *>(object)->Type->JumpJetTurn) // slot 11; +0x6C0, +0xECB
+				|| (Library::Points && Library::Delta3::Jumpjet_Turns(object)))
 			&& State == Hovering && foot->Target != nullptr) { // +0x2B4
 			DirStruct toward;
 			LocomotionFacing.SetCurrent(*object->GetTargetDirection(&toward, foot->Target)); // 0x5F3DB0; 0x4C9300
@@ -620,6 +627,10 @@ void JumpjetLocomotionClass::Process_Cruising()
 	CellStruct cell;
 	object->GetMapCoords(&cell); // slot 110
 	if (cell.X != foot->LastFlightMapCoords.X || cell.Y != foot->LastFlightMapCoords.Y) { // +0x560
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3: the sensors follow it in the air.
+			Library::Delta3::Jumpjet_Sensors(foot, cell);
+		}
 		AircraftTrackerClass::Instance.Update(foot, foot->LastFlightMapCoords, cell); // 0x887888; 0x4138C0
 	}
 	// Toward the destination. The padding word is an uninitialised stack
