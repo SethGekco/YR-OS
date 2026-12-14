@@ -15,6 +15,7 @@
 #include "laserdraw/laserdrawclass.h"
 #include "library/alpha5.h"
 #include "library/gamma1.h"
+#include "library/gamma7.h"
 #include "radbeam/radbeam.h"
 #include "rules/rulesclass.h"
 #include "runtime/gamenew.h"
@@ -290,7 +291,8 @@ void Draw_Support(BuildingClass * tower, CoordStruct const & to, int chains)
 {
 	CoordStruct const from = Support_FLH(tower);
 	int const intensity = Intensity_Of(tower->Type);
-	int const extra = intensity > 0 ? intensity * chains : 0;
+	// Gamma 7 (Ares 0.9): a negative Intensity= for a fed supporter too.
+	int const extra = Gamma7::Support_Extra(intensity, chains, intensity > 0 ? intensity * chains : 0);
 	WeaponTypeClass const * const weapon = Support_Weapon(tower);
 	if (weapon == nullptr) {
 		// The traditional support laser.

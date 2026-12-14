@@ -5,11 +5,17 @@
 
 #include "library/gamma7.h"
 
+#include "building/buildingclass.h"
+#include "bullet/bulletclass.h"
+#include "cell/cellclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "map/mapclass.h"
 #include "scenario/scenarioclass.h"
 #include "techno/technoclass.h"
 #include "techno/veterancystruct.h"
+#include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
 
 #include <unordered_map>
 
@@ -39,6 +45,53 @@ void Keep_Initial_Owner(TechnoClass const * from, TechnoClass * to)
 	if (In_Series() && from != nullptr && to != nullptr && from->InitialOwner != nullptr) {
 		to->InitialOwner = from->InitialOwner;
 	}
+}
+
+bool Threat_Cell_Skipped(int at, int total)
+{
+	return In_Series() && (at < 0 || at >= total);
+}
+
+bool Hidden_Target(ObjectClass const * object)
+{
+	if (!In_Series() || object == nullptr || (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) {
+		return false;
+	}
+	TechnoClass const * const techno = static_cast<TechnoClass const *>(object);
+	return techno->CloakState == 2
+		|| (techno->WhatAmI() == AbstractType::Building && static_cast<BuildingClass const *>(techno)->Translucency == 0xF);
+}
+
+bool Glancing(BulletClass const * bullet, ObjectClass const * object)
+{
+	if (!In_Series() || object == nullptr) {
+		return false;
+	}
+	if (bullet == nullptr || bullet->Target != object) {
+		return true;
+	}
+	CoordStruct const where = bullet->Location;
+	if (object->WhatAmI() == AbstractType::Building) {
+		CellStruct const at{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
+		CellClass const * const cell = MapClass::Instance.GetCellAt(at);
+		return cell == nullptr || cell->GetBuilding() != object;
+	}
+	CoordStruct centre{};
+	object->GetCoords(&centre);
+	long long const dx = where.X - centre.X;
+	long long const dy = where.Y - centre.Y;
+	return dx * dx + dy * dy > 128LL * 128LL;
+}
+
+int Support_Extra(int intensity, int chains, int extra)
+{
+	return In_Series() && intensity < 0 && chains > 0 ? -intensity : extra;
+}
+
+bool Temporal_Lent(TechnoClass const * techno, WeaponTypeClass const * weapon)
+{
+	return In_Series() && techno != nullptr && weapon != nullptr && weapon->Warhead != nullptr
+		&& weapon->Warhead->Temporal && techno->TemporalImUsing == nullptr;
 }
 
 void Note_Hijacker(InfantryClass const * thief, TechnoClass const * vehicle)

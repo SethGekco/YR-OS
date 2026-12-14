@@ -12,6 +12,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
@@ -1157,6 +1158,12 @@ void HouseClass::AdjustThreatPosed(int index, int delta)
 			// before or after it) for an index at its edge; this passes
 			// them over.
 			if (at < 0 || at >= total) {
+				continue;
+			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 (Ares 0.9, Type 1): the same guard.
+			if (Library::Gamma7::Threat_Cell_Skipped(at, total)) {
 				continue;
 			}
 		}

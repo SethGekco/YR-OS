@@ -578,6 +578,8 @@ bool Hits_Solid_Building(BulletClass const * bullet, CellClass const * cell);
 void Read_Pass_Through(TechnoTypeClass const * type, INIClass * ini);
 void Read_Trench_Bullet(BulletTypeClass const * type, INIClass * ini);
 void Note_Detonating(BulletClass const * bullet);
+// The projectile noted (null outside its damage; Gamma 7's direct hits).
+BulletClass const * Detonating_Bullet();
 bool Pass_Through(BuildingClass * building, int const * damage, WarheadTypeClass * warhead, ObjectClass * attacker,
 	bool ignoreDefenses, HouseClass * attackingHouse);
 

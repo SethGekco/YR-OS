@@ -14,6 +14,7 @@
 #include "housetype/housetypeclass.h"
 #include "ini/iniclass.h"
 #include "infantry/infantryclass.h"
+#include "library/gamma7.h"
 #include "parasite/parasiteclass.h"
 #include "runtime/gamenew.h"
 #include "spawn/slavemanagerclass.h"
@@ -127,6 +128,9 @@ bool Abduct(BulletClass * bullet)
 	if (victim == firer || !victim->IsAlive || victim->InLimbo || victim->Health <= 0 || victimType == nullptr
 		|| firerType == nullptr) {
 		return false;
+	}
+	if (Gamma7::Glancing(bullet, victim)) {
+		return false; // Gamma 7 (Ares 0.9): direct hits only
 	}
 	auto const immune = Immune.find(victimType);
 	if (immune != Immune.end() && immune->second) {

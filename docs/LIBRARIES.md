@@ -940,13 +940,13 @@ series there (`Library::Gamma_Series() >= 7`). Sources
 
 | Change | Kind | State |
 |---|---|---|
-| No out-of-bounds write with invalid cells in the house threat estimates (0.9, Type 1) | fix | planned |
-| The AI's LightningStorm, MultiMissile, PsychicDominator and GeneticConverter ignore cloaked targets (0.9, Type 1; extends 0.1) | fix | planned |
+| No out-of-bounds write with invalid cells in the house threat estimates (0.9, Type 1) | fix | built 12-14 (gamma7fixes.cpp Threat_Cell_Skipped in HouseClass::AdjustThreatPosed; builds with the fixes had it (FIX HouseThreatPosedBound)) |
+| The AI's LightningStorm, MultiMissile, PsychicDominator and GeneticConverter ignore cloaked targets (0.9, Type 1; extends 0.1) | fix | built 12-14 (gamma7fixes.cpp Hidden_Target in HouseClass::Fire_PsyDom and Fire_GenMutator; the lightning storm and the nuke share Gamma 1's PickIonCannonTarget test) |
 | Occupants of civilian buildings and Battle Bunkers gain experience only with `Trainable=yes` (0.9, Type 2) | fix | built 12-14 (gamma7fixes.cpp Occupant_Trains in TechnoClass's kill score for a garrison's firing occupant) |
-| `Gunner=yes` open-topped vehicles: a passenger whose temporal device is lent does not fire (0.9, Type 2) | fix | planned |
-| Ares warhead effects at the actual detonation point; Abduction, KillDriver and occupant damage on direct hits only (0.9) | vanilla change | planned |
-| AttachEffect applies `Verses` without an owner (0.9; extends 0.4) | vanilla change | planned |
-| Prism support beams use negative `PrismForwarding.Intensity`; the PrismSupportModifier bug (0.9) | fix | planned |
+| `Gunner=yes` open-topped vehicles: a passenger whose temporal device is lent does not fire (0.9, Type 2) | fix | built 12-14 (gamma7fixes.cpp Temporal_Lent in TechnoClass::GetFireError's open-topped tests) |
+| Ares warhead effects at the actual detonation point; Abduction, KillDriver and occupant damage on direct hits only (0.9) | vanilla change | built 12-14 (gamma7fixes.cpp Glancing in Gamma2::Abduct, Gamma2::Kill_Driver and Gamma1::Pass_Through; EMP, Iron Curtain, ripples and AttachEffect already took the detonation point; modelled: within 128 leptons of the target, a building on its cells, no projectile no hit) |
+| AttachEffect applies `Verses` without an owner (0.9; extends 0.4) | vanilla change | noted 12-14: nothing to change. Gamma 4's Apply_Effects already passes over a Verses of 0% whether or not a firer owns the warhead (gamma4effects.cpp) |
+| Prism support beams use negative `PrismForwarding.Intensity`; the PrismSupportModifier bug (0.9) | fix | built 12-14 (gamma7fixes.cpp Support_Extra in Gamma2's support beam; modelled: a supporter fed by others, as the supported firing beam; the PrismSupportModifier bug is not described, nothing changed: can't-test list) |
 | Lasers no longer drawn too big (0.9) | fix | deferred 12-14: the changelog names no mechanism (which lasers, drawn how); needs a game reproduction, on the can't-test list |
 | `[BuildingType] SuperWeapons` (0.9) | tags | planned |
 | `[SuperWeapon] SW.RequiredHouses`, `SW.ForbiddenHouses` (0.9) | tags | planned |
@@ -1005,7 +1005,7 @@ series there (`Library::Gamma_Series() >= 7`). Sources
 | `[AircraftType] ReloadRate`; aircraft reload one by one (0.B) | tags | built 12-14 (gamma7reload.cpp Craft_Due, Craft_Left and Airfield_Delay in BuildingClass's UnitReload= mission; modelled: repairs each [General] ReloadRate, a new arrival waits a whole interval) |
 | `[TechnoType] SelfHealing.Rate`, `.Max`, `.RookieMax`, `.VeteranMax`, `.EliteMax`, `.Amount`, `.RookieAmount`, `.VeteranAmount`, `.EliteAmount` (0.B) | tags | built 12-14 (gamma7units.cpp Self_Heal_Rate in ShouldSelfHealOneStep, Self_Healed in TechnoClass::Update; modelled: a base key sets the ranks, a rank key read after it; the house's self heal untouched) |
 | `[Warhead] DamageAirThreshold`; `[General] DamageAirConsiderBridges` (0.B) | tags | built 12-14 (gamma7damage.cpp Damages_Air in MapClass::DamageArea's aircraft test; a bridge as the bridge's own test, a blast above half its height) |
-| `[General] Prerequisite<X>Alternate` lists for every generic group (0.B; extends 0.1) | tags | planned |
+| `[General] Prerequisite<X>Alternate` lists for every generic group (0.B; extends 0.1) | tags | built 12-14 (gamma7prereq.cpp Alternate_Met in Gamma 1's group check; modelled: active objects, as PrerequisiteProcAlternate counts them) |
 | `[BuildingType] SpyEffect.SuperWeapon`, `SpyEffect.SuperWeaponPermanent` (0.B; extends 0.1) | tags | built 12-14 (gamma7spy.cpp Spy_Super from Gamma1::Spy_Effects; modelled: granted as the map actions grant one) |
 | `SpyEffect.StolenTechIndex` as a list (0.B; extends 0.1) | tags | built 12-14 (gamma7spy.cpp Stolen_Techs in Gamma1::Spy_Effects) |
 | `SpyEffect.RevealProduction` shows power, money and fakes; observers see it (0.B; extends 0.1) | tags | built 12-14 (gamma7spy.cpp Spied_Mask in BuildingClass::DrawInfoTipAndSpiedSelection, Money_Label through Extra_Label; power was gamemd's already; modelled: money only without Power=) |

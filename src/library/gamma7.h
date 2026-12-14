@@ -13,6 +13,7 @@
 
 class AircraftClass;
 class BuildingClass;
+class BulletClass;
 class AnimTypeClass;
 class BuildingTypeClass;
 class CCINIClass;
@@ -259,7 +260,36 @@ void Reset_Assault();
 // - Keep_Initial_Owner (BuildingClass's undeploy, UnitClass::TryToDeploy,
 //   as the new object is made): it takes the old one's first owner
 //   (InitialOwner, which FactoryOwners= asks for) (0.9).
+// - Threat_Cell_Skipped (HouseClass::AdjustThreatPosed; FIX
+//   HouseThreatPosedBound in builds with the fixes): a cell of the 3x3
+//   block outside the threat grid is left alone (0.9, Type 1).
+// - Hidden_Target (HouseClass::Fire_PsyDom and Fire_GenMutator, counting
+//   what a cell would catch): a cloaked techno or a fully faded building
+//   counts for nothing, as Gamma 1 passes them over for the lightning
+//   storm and the nuke (0.9, Type 1).
+// - Temporal_Lent (TechnoClass::GetFireError, in an open-topped
+//   transport): ILLEGAL for a Temporal= weapon whose device is lent to a
+//   Gunner= vehicle (BulletClass::Detonate would use the missing device)
+//   (0.9, Type 2).
+// - Glancing (Gamma2::Abduct, Gamma2::Kill_Driver, Gamma1::Pass_Through):
+//   Abductor=, KillDriver= and the urban combat occupant damage only on a
+//   direct hit (0.9): the projectile's target, burst within half a cell
+//   (128 leptons, across the ground) of it, a building on one of its
+//   cells. Without a projectile, none. Modelled: the projectile's
+//   Location as the point; the other warhead effects already take the
+//   detonation point (BulletClass::Detonate's coordinates).
+// - Support_Extra (Gamma2's support beam): a supporter that others feed
+//   (links behind it) draws its beam thicker by the negated
+//   PrismForwarding.Intensity= when that is negative, as the supported
+//   firing beam (0.9); `extra` is what Gamma 2 adds otherwise. The
+//   "PrismSupportModifier related bug" the same release names is not
+//   described: nothing changed for it.
 bool Occupant_Trains(InfantryClass const * occupant);
+int Support_Extra(int intensity, int chains, int extra);
+bool Glancing(BulletClass const * bullet, ObjectClass const * object);
+bool Temporal_Lent(TechnoClass const * techno, WeaponTypeClass const * weapon);
+bool Threat_Cell_Skipped(int at, int total);
+bool Hidden_Target(ObjectClass const * object);
 void Keep_Initial_Owner(TechnoClass const * from, TechnoClass * to);
 void Note_Hijacker(InfantryClass const * thief, TechnoClass const * vehicle);
 void Hijacker_Returns(TechnoClass const * vehicle, InfantryClass * survivor);
@@ -365,6 +395,18 @@ bool Spy_Super(BuildingClass const * building, HouseClass * spyHouse);
 unsigned Spied_Mask(BuildingClass const * building, HouseClass const * player);
 WideChar const * Money_Label(BuildingClass const * building);
 void Reset_Spy();
+
+// Alternate prerequisites (0.B; gamma7prereq.cpp): [General]
+// Prerequisite<X>Alternate= (X a generic group, POWER .. PROC or a
+// [GenericPrerequisites] one; PrerequisiteProcAlternate= a list too):
+// an active infantry, vehicle or aircraft of a listed type meets group X
+// (Alternate_Met, in Gamma 1's group check; building types are not
+// taken). With any given, Gamma 1's check answers every Prerequisite=
+// list (Has_Alternates).
+void Read_Alternates(CCINIClass * ini);
+bool Has_Alternates();
+bool Alternate_Met(HouseClass const * house, char const * group);
+void Reset_Alternates();
 
 } // namespace Gamma7
 } // namespace Library

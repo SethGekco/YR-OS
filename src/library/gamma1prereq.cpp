@@ -3,6 +3,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -234,7 +235,9 @@ bool Owns_Any(HouseClass const * house, TypeList<int> const & list)
 bool Item_Met(HouseClass const * house, int item)
 {
 	if (item <= -7) {
-		return Owns_Any(house, Group_List(-7 - item));
+		// Gamma 7 (0.B): the group's Prerequisite<X>Alternate=.
+		return Owns_Any(house, Group_List(-7 - item))
+			|| Gamma7::Alternate_Met(house, Groups[static_cast<std::size_t>(-7 - item)].Name.c_str());
 	}
 	if (item < 0) {
 		Group const * const named = Group_Named(Vanilla_Groups[-1 - item]);
@@ -256,7 +259,8 @@ bool Item_Met(HouseClass const * house, int item)
 				found = true;
 			}
 		}
-		return found;
+		// Gamma 7 (0.B): the group's Prerequisite<X>Alternate=.
+		return found || Gamma7::Alternate_Met(house, Vanilla_Groups[-1 - item]);
 	}
 	BuildingTypeClass * const wanted = BuildingTypeClass::ArrayItems[item];
 	if (wanted->PowersUpBuilding[0] == '\0') {
@@ -426,7 +430,7 @@ int Prerequisite_Lists(HouseClass const * house, TechnoTypeClass const * type)
 	}
 	PrereqKeys & keys = found->second;
 	Resolve(keys);
-	if (!keys.Handled) {
+	if (!keys.Handled && !Gamma7::Has_Alternates()) {
 		return -1; // gamemd's own check gives the same answer
 	}
 	for (std::vector<int> const & list : keys.ListIndices) {

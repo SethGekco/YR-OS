@@ -326,6 +326,9 @@ bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhe
 		|| !vehicle->IsAlive || Neutralised(vehicle)) {
 		return false;
 	}
+	if (Gamma7::Glancing(Gamma1::Detonating_Bullet(), vehicle)) {
+		return false; // Gamma 7 (Ares 0.9): direct hits only
+	}
 	TechnoTypeClass const * const type = vehicle->GetTechnoType();
 	// Gamma 7 (Ares 0.A): ProtectedDriver.MinHealth= (0, never, for a
 	// protected driver; 1 for another).

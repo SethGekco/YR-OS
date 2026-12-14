@@ -50,6 +50,7 @@ void Read_General(CCINIClass * ini)
 	Read_Air_General(ini);
 	Read_Disk_General(ini);
 	Read_Cash_General(ini);
+	Read_Alternates(ini);
 }
 
 void Reset()
@@ -73,6 +74,7 @@ void Reset()
 	Reset_Names();
 	Reset_Cash();
 	Reset_Spy();
+	Reset_Alternates();
 }
 
 } // namespace Gamma7

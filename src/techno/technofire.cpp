@@ -187,6 +187,13 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 		if (Transporter != nullptr && Transporter->Transporter != nullptr) {
 			return ILLEGAL;
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 (Ares 0.9, Type 2): not with a temporal device
+			// lent to the Gunner= vehicle.
+			if (Library::Gamma7::Temporal_Lent(this, weapon)) {
+				return ILLEGAL;
+			}
+		}
 	}
 	if (techno != nullptr && warhead != nullptr && techno->IsBeingWarpedOut() && !warhead->Temporal) { // +0x15A
 		return ILLEGAL;

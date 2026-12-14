@@ -17,6 +17,7 @@
 #include "library/alpha3.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -196,7 +197,9 @@ void HouseClass::Fire_GenMutator(SuperClass * super)
 			for (ObjectClass * object = cell->GetInfantry(onBridge); object != nullptr;) {
 				// IsAlliedWith(HouseClass const *) inlined: an object without
 				// a house counts.
-				if (!IsAlliedWith(object->GetOwningHouse()) && !object->IsInAir()) { // slots 15, 21
+				// LIBRARY Gamma7 (Ares 0.9, Type 1): no cloaked one.
+				if (!IsAlliedWith(object->GetOwningHouse()) && !object->IsInAir() // slots 15, 21
+					&& !(Library::Points && Library::Gamma7::Hidden_Target(object))) {
 					++count;
 				}
 				object = object->NextObject; // +0x30
@@ -242,8 +245,10 @@ void HouseClass::Fire_PsyDom(SuperClass * super)
 			for (ObjectClass * object = cell->FirstObject; // +0xE4
 				 object != nullptr && (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0;
 				 object = object->NextObject) {
+				// LIBRARY Gamma7 (Ares 0.9, Type 1): no cloaked one.
 				if (!IsAlliedWith(object->GetOwningHouse()) && !object->IsInAir()
-					&& static_cast<TechnoClass *>(object)->CanBePermaMindControlled()) { // 0x53C450
+					&& static_cast<TechnoClass *>(object)->CanBePermaMindControlled() // 0x53C450
+					&& !(Library::Points && Library::Gamma7::Hidden_Target(object))) {
 					++count;
 				}
 			}

@@ -11,6 +11,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "scenario/scenarioclass.h"
 #include "techno/technoclass.h"
@@ -192,6 +193,11 @@ void Note_Detonating(BulletClass const * bullet)
 	Detonating = bullet;
 }
 
+BulletClass const * Detonating_Bullet()
+{
+	return Detonating;
+}
+
 bool Pass_Through(BuildingClass * building, int const * damage, WarheadTypeClass * warhead, ObjectClass * attacker,
 	bool ignoreDefenses, HouseClass * attackingHouse)
 {
@@ -202,6 +208,9 @@ bool Pass_Through(BuildingClass * building, int const * damage, WarheadTypeClass
 	auto const found = Passes.find(Upper(building->Type->ID));
 	if (found == Passes.end()) {
 		return false;
+	}
+	if (Gamma7::Glancing(Detonating, building)) {
+		return false; // Gamma 7 (Ares 0.9): direct hits only
 	}
 	PassKeys const & keys = found->second;
 	double chance = keys.PassThrough;
