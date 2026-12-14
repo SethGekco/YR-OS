@@ -11,6 +11,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/gamma1.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -283,18 +284,30 @@ int BuildingClass::Mission_Repair()
 					craft->QueueMission(Mission::Sleep, false);
 					continue;
 				}
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma7 ReloadRate= (Ares 0.B): each aircraft on
+					// its own timer.
+					if (!Library::Gamma7::Craft_Due(this, craft)) {
+						continue;
+					}
+				}
 				if (SendCommand(RadioCommand::RequestReload, craft) == RadioCommand::AnswerPositive
 					|| SendCommand(RadioCommand::RequestRepair, craft) == RadioCommand::AnswerPositive) {
 					continue;
 				}
 				done = true;
 			}
+			if constexpr (Library::Points) {
+				Library::Gamma7::Craft_Left(craft);
+			}
 			craft->EnterIdleMode(false, true); // slot 289
 			craft->ForceMission(Mission::Guard); // slot 124
 			craft->ProceedToNextPlanningWaypoint(); // slot 205
 		}
 		if (waiting) {
-			return Frames(RulesClass::Instance->ReloadRate); // +0x1508
+			// LIBRARY Gamma7 (Ares 0.B): the nearest aircraft's round.
+			return Library::Points ? Library::Gamma7::Airfield_Delay(this, Frames(RulesClass::Instance->ReloadRate))
+				: Frames(RulesClass::Instance->ReloadRate); // +0x1508
 		}
 		QueueMission(Mission::Guard, false);
 		return 3;

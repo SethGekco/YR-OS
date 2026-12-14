@@ -23,6 +23,12 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Emp_Keys(type, ini);
 	Read_Passive_Keys(type, ini);
 	Read_Assault_Keys(type, ini);
+	Read_Reload_Rate(type, ini);
+	Read_Payload_Keys(type, ini);
+	Read_Saboteur_Keys(type, ini);
+	Read_Name_Keys(type, ini);
+	Read_Cash_Keys(type, ini);
+	Read_Spy_Keys(type, ini);
 }
 
 void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
@@ -43,6 +49,7 @@ void Read_General(CCINIClass * ini)
 	Read_Tag_General(ini);
 	Read_Air_General(ini);
 	Read_Disk_General(ini);
+	Read_Cash_General(ini);
 }
 
 void Reset()
@@ -59,6 +66,13 @@ void Reset()
 	Reset_Disk();
 	Reset_Passive();
 	Reset_Assault();
+	Reset_Fixes();
+	Reset_Reload();
+	Reset_Payload();
+	Reset_Saboteurs();
+	Reset_Names();
+	Reset_Cash();
+	Reset_Spy();
 }
 
 } // namespace Gamma7

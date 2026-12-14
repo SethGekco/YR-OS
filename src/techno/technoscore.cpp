@@ -5,6 +5,7 @@
 #include "techno/technoclass.h"
 
 #include "library/gamma2.h"
+#include "library/gamma7.h"
 #include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -242,9 +243,17 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 				// past them) and its type unchecked; this earns nothing then.
 				if (index >= 0 && index < garrison->Occupants.Count) { // +0x688
 					InfantryClass * const occupant = garrison->Occupants.Items[index];
-					if (occupant != nullptr && occupant->Type != nullptr) {
+					// LIBRARY Gamma7 (Ares 0.9): only a Trainable= occupant.
+					if (occupant != nullptr && occupant->Type != nullptr
+						&& (!Library::Points || Library::Gamma7::Occupant_Trains(occupant))) {
 						occupant->Veterancy.Add(occupant->Type->GetActualCost(Owner), cost);
 					}
+				}
+			} else if constexpr (Library::Points) {
+				// LIBRARY Gamma7 (Ares 0.9): only a Trainable= occupant.
+				InfantryClass * const occupant = garrison->Occupants.Items[index];
+				if (Library::Gamma7::Occupant_Trains(occupant)) {
+					occupant->Veterancy.Add(occupant->Type->GetActualCost(Owner), cost);
 				}
 			} else {
 				InfantryClass * const occupant = garrison->Occupants.Items[index];

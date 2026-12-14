@@ -13,6 +13,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -319,6 +320,10 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 			// The survivor's health: 5 to half its type's Strength (a
 			// signed halving).
 			survivor->Health = ScenarioClass::Instance->Random.RandomRanged(5, survivor->Type->Strength / 2); // +0x6C0; +0xA0
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma7 (Ares 0.A): a hijacker's own health and rank.
+				Library::Gamma7::Hijacker_Returns(this, static_cast<InfantryClass *>(survivor));
+			}
 			CoordStruct const nowhere{InitialValues::g_b1cfe8, InitialValues::g_b1cfec, InitialValues::g_b1cff0}; // 0xB1CFE8
 			survivor->Scatter(nowhere, true, false); // slot 93
 			// The vehicle's owner (not the survivor's) decides.

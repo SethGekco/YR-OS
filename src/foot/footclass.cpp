@@ -4,6 +4,7 @@
 #include "library/gamma1.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "saveload/classids.h"
@@ -1378,6 +1379,8 @@ bool FootClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 (Ares 0.1): HasSpotlight= on a unit.
 		Library::Gamma1::Light_Up(this);
+		// LIBRARY Gamma7 InitialPayload.Types= (Ares 0.A).
+		Library::Gamma7::Fill_Payload(this);
 	}
 	return true;
 }

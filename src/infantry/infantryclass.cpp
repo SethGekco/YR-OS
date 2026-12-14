@@ -2,6 +2,7 @@
 
 #include "infantrytype/infantrytypeclass.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 
 // gamemd 0x51FAF0 InfantryClass::GetType() const
 ObjectTypeClass * InfantryClass::GetType() const
@@ -116,7 +117,8 @@ void InfantryClass::SetTarget(AbstractClass * target)
 		BuildingClass * const building = target != nullptr && target->WhatAmI() == AbstractType::Building
 			? static_cast<BuildingClass *>(target) : nullptr;
 		if (!Type->Agent) {
-			if (building != nullptr && building->Type->Capturable) {
+			// LIBRARY Gamma7 Saboteur= (Ares 0.A): a saboteur's target.
+			if (building != nullptr && (Library::Points ? Library::Gamma7::Infiltrator_Target(this, building) : building->Type->Capturable)) {
 				SetDestination(target, true); // slot 288
 				unknown_bool_68E = false;
 				return;

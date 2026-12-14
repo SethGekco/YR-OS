@@ -6,6 +6,8 @@
 #include "drawing/textprint.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/gamma7.h"
+#include "library/library.h"
 #include "platform/wprintf.h"
 #include "text/stringtable.h"
 
@@ -46,6 +48,13 @@ void TechnoClass::DrawExtraInfo(Point2D const * location, Point2D const * origin
 	(void)location; // not read
 	// The owner's colour packed for the display (the shifts at 0x8A0DD0).
 	ColorStruct const & colour = Owner->Color; // +0x21C, +0x56F9
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 Fake= (Ares 0.B): TXT_FAKE.
+		if (WideChar const * const extra = Library::Gamma7::Extra_Label(this)) {
+			DrawLabel(extra, original, bounds, Drawing::RGB_To_Int(colour.R, colour.G, colour.B));
+			return;
+		}
+	}
 	if (WhatAmI() == AbstractType::Building // slot 11
 		&& static_cast<BuildingClass const *>(this)->Type->Power > 0 // +0x520, +0xEE0
 		&& !IsPrimaryFactory) { // +0x3D3

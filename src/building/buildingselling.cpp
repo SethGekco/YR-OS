@@ -14,6 +14,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -316,6 +317,11 @@ int BuildingClass::Mission_Selling()
 			if (unit == nullptr) {
 				Owner->GiveMoney(GetRefund()); // slot 175
 			} else {
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma7 FactoryOwners= (Ares 0.9): the first
+					// owner kept.
+					Library::Gamma7::Keep_Initial_Owner(this, unit);
+				}
 				double const health = GetHealthPercentage(); // 0x5F5C60
 				int const refund = GetRefund();
 				AbstractClass * const archive = ArchiveTarget;

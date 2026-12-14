@@ -9,13 +9,18 @@
 #include "core/basicstructures.h"
 #include "runtime/structures.h"
 
+#include <vector>
+
 class AircraftClass;
+class BuildingClass;
 class AnimTypeClass;
 class BuildingTypeClass;
 class CCINIClass;
 class HouseClass;
+class InfantryClass;
 class INIClass;
 class ObjectClass;
+class Surface;
 class TechnoClass;
 class TechnoTypeClass;
 class UnitClass;
@@ -242,6 +247,124 @@ void Reset_Passive();
 void Read_Assault_Keys(TechnoTypeClass const * type, INIClass * ini);
 bool May_Assault(TechnoTypeClass const * building, TechnoTypeClass const * soldier);
 void Reset_Assault();
+
+// Fixes and changes to the game's logic (0.9, 0.A; gamma7fixes.cpp).
+// - Occupant_Trains (TechnoClass's kill score, a garrison's firing
+//   occupant): only a Trainable= one gains experience (gamemd trained any).
+// - Note_Hijacker (Gamma2::Hijacked) and Hijacker_Returns (UnitClass::
+//   ReceiveDamage, after the survivor's health): a hijacker leaving its
+//   destroyed vehicle has 1 to half the health it went in with, and its
+//   rank.
+// Modelled: at least 1 hit point; noted by the vehicle's UniqueID.
+// - Keep_Initial_Owner (BuildingClass's undeploy, UnitClass::TryToDeploy,
+//   as the new object is made): it takes the old one's first owner
+//   (InitialOwner, which FactoryOwners= asks for) (0.9).
+bool Occupant_Trains(InfantryClass const * occupant);
+void Keep_Initial_Owner(TechnoClass const * from, TechnoClass * to);
+void Note_Hijacker(InfantryClass const * thief, TechnoClass const * vehicle);
+void Hijacker_Returns(TechnoClass const * vehicle, InfantryClass * survivor);
+void Reset_Fixes();
+
+// Aircraft reloading (0.B; gamma7reload.cpp): [AircraftType] ReloadRate=
+// (minutes; default [General] ReloadRate). At a UnitReload= building
+// (BuildingClass::Mission_Repair) each aircraft has its own timer:
+// Craft_Due before its reload or repair request (a new arrival waits a
+// whole interval), Craft_Left as it is sent on, Airfield_Delay for the
+// mission's next pass (the nearest due aircraft).
+// Modelled: with its rounds full, its repair steps each [General]
+// ReloadRate; an aircraft unseen for an interval and 60 frames starts
+// over.
+void Read_Reload_Rate(TechnoTypeClass const * type, INIClass * ini);
+bool Craft_Due(BuildingClass const * airfield, TechnoClass const * craft);
+void Craft_Left(TechnoClass const * craft);
+int Airfield_Delay(BuildingClass const * airfield, int fallback);
+void Reset_Reload();
+
+// Initial payload (0.A; gamma7payload.cpp): [TechnoType]
+// InitialPayload.Types= (infantry and vehicle types; no type with a
+// payload of its own), InitialPayload.Nums= (the last repeats; 1 each by
+// default); not for infantry. Fill_Payload (FootClass::Unlimbo,
+// BuildingClass::Unlimbo; the first time only): a CanBeOccupied= building
+// is garrisoned up to MaxNumberOccupants, an InfantryAbsorb= one absorbs
+// and a vehicle or aircraft carries up to Passengers (buildings: infantry
+// only). Payload_Plan: the types it gets, in order.
+// Modelled: on the first placement (factory or map); counted, not sized
+// (Size/SizeLimit are the modder's); no boarding sounds.
+void Read_Payload_Keys(TechnoTypeClass const * type, INIClass * ini);
+std::vector<TechnoTypeClass *> Payload_Plan(TechnoClass const * techno);
+void Fill_Payload(TechnoClass * techno);
+void Reset_Payload();
+
+// Saboteurs (0.A; gamma7saboteur.cpp): [InfantryType] Saboteur= (with
+// Infiltrate=yes), [BuildingType] ImmuneToSaboteurs= (default yes for
+// CanC4=no, and for TechLevel=-1 CanBeOccupied=yes). Infiltrator_Target
+// (InfantryClass's mouse action and SetTarget, in place of "not an agent
+// and Capturable"): a saboteur's target is an enemy building it may
+// sabotage. Sabotage (InfantryClass's entry, where an infiltrator that is
+// neither engineer nor agent came out): the building gets a C4 charge and
+// the saboteur is gone.
+// Modelled: the [CombatDamage] C4Delay fuse and flash of a C4 charge (a
+// running fuse kept; none while sold or iron-curtained); no kill credit
+// (the saboteur is gone); no temporary cloak (not in Ares either).
+void Read_Saboteur_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool May_Sabotage(InfantryClass const * soldier, BuildingClass const * building);
+bool Infiltrator_Target(InfantryClass const * soldier, BuildingClass const * building);
+bool Sabotage(InfantryClass * soldier, BuildingClass * building);
+void Reset_Saboteurs();
+
+// Fakes and enemy names (0.B; gamma7names.cpp): [BuildingType] Fake=,
+// EnemyUIName= (a CSF label). Note_Infiltrated (BuildingClass::Infiltrate,
+// after Gamma 4's refusal): the infiltrating house, by the building's
+// UniqueID. Shown_Name (DisplayClass's tooltip): an EnemyUIName= building's
+// name for a player neither observer, allied nor its infiltrator.
+// Extra_Label (TechnoClass::DrawExtraInfo, for whoever it draws: allies and
+// DisplayProductionTo): TXT_FAKE over a selected Fake=yes building, in
+// place of the power and primary labels (null: those).
+void Read_Name_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Note_Infiltrated(BuildingClass const * building, HouseClass const * spyHouse);
+bool Was_Infiltrated(BuildingClass const * building, HouseClass const * house);
+WideChar const * Shown_Name(TechnoClass const * techno, WideChar const * name);
+WideChar const * Extra_Label(TechnoClass const * techno);
+void Reset_Names();
+
+// Cash production (0.9, 0.B; gamma7cash.cpp). Cash_Update
+// (BuildingClass::Update, for gamemd's "timer at 1" test; outside the
+// series that test): the building's type and each upgrade pay
+// ProduceCashAmount= each ProduceCashDelay= on their own timers (started
+// as the type shows up, with or without a startup; the full delay,
+// restarted whenever it runs out). Cash_Captured (BuildingClass's capture,
+// for gamemd's "taken from a neutral house with a startup" test): each
+// one's ProduceCashStartup= to a capturer that is not neutral (a negative
+// one takes what there is), the timers started over. [BuildingType]
+// ProduceCashDisplay= (the main type's) and [AudioVisual]
+// DisplayCreditsDelay= (0.02): Draw_Cash_Texts (the map's overlays) draws
+// what was made since the last text, "+N" green or "-N" red, rising.
+// Modelled: no startup when placed; texts at the building's centre where
+// the player's map is revealed, 45 frames, a pixel up each third.
+void Read_Cash_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Cash_General(CCINIClass * ini);
+bool Cash_Update(BuildingClass * building);
+bool Cash_Captured(BuildingClass * building, HouseClass * house);
+void Draw_Cash_Texts(Surface * surface);
+int Cash_Texts();
+void Reset_Cash();
+
+// Spy effects (0.B; gamma7spy.cpp), with SpyEffect.Custom=yes
+// (Gamma1::Spy_Effects): SpyEffect.SuperWeapon= (Spy_Super: granted as
+// the map actions grant one, a one-time one charged or with
+// SpyEffect.SuperWeaponPermanent=yes a permanent one uncharged and never
+// held), SpyEffect.StolenTechIndex= as a list (Stolen_Techs). Spied_Mask
+// (BuildingClass::DrawInfoTipAndSpiedSelection, for DisplayProductionTo):
+// an observer sees every building's. Money_Label (Extra_Label): a
+// Storage= building without Power= shows its owner's money
+// (TXT_MONEY_FORMAT_1).
+void Read_Spy_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Stolen_Techs(BuildingTypeClass const * type, std::vector<int> & indexes);
+int Spy_Super_Index(BuildingTypeClass const * type);
+bool Spy_Super(BuildingClass const * building, HouseClass * spyHouse);
+unsigned Spied_Mask(BuildingClass const * building, HouseClass const * player);
+WideChar const * Money_Label(BuildingClass const * building);
+void Reset_Spy();
 
 } // namespace Gamma7
 } // namespace Library

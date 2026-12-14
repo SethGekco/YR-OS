@@ -17,6 +17,7 @@
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -313,6 +314,14 @@ void InfantryClass::UpdatePosition(int how)
 				}
 				building->Infiltrate(Owner); // 0x4571E0
 			} else {
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma7 Saboteur= (Ares 0.A): the building is
+					// sabotaged and the saboteur is gone.
+					if (Library::Gamma7::Sabotage(this, building)) {
+						gone();
+						return;
+					}
+				}
 				leave(building);
 				return;
 			}

@@ -89,7 +89,9 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 	}
 	// A neutral house's building that produces cash pays its startup money
 	// to the new owner and starts its timer over.
-	if (Owner->Type->MultiplayPassive && Type->ProduceCashStartup != 0) { // +0x34, +0x1A6; +0x1558
+	// LIBRARY Gamma7 ProduceCashStartup= (Ares 0.9, 0.B).
+	if (Library::Points ? Library::Gamma7::Cash_Captured(this, house)
+		: Owner->Type->MultiplayPassive && Type->ProduceCashStartup != 0) { // +0x34, +0x1A6; +0x1558
 		house->GiveMoney(Type->ProduceCashStartup);
 		CashProductionTimer.StartTime = Unsorted::CurrentFrame; // +0x6D0; 0xA8ED84
 		// (The executable stores an uninitialized stack word in the timer's

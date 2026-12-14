@@ -14,6 +14,8 @@
 #include "graphics/voxlib.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/gamma7.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "radar/radarclass.h"
@@ -499,13 +501,16 @@ void BuildingClass::DrawInfoTipAndSpiedSelection(Point2D const * location, Recta
 	GetMapCoords(&cell); // slot 110; the answer is not read
 	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
 	if (IsSelected) { // +0x83
+		// LIBRARY Gamma7 SpyEffect.RevealProduction= (Ares 0.B): observers.
 		if (Owner->IsAlliedWith(player)
-			|| (DisplayProductionTo & (1u << (player->Type->ArrayIndex & 0x1F))) != 0) { // +0x210; +0x34, +0xB8
+			|| ((Library::Points ? Library::Gamma7::Spied_Mask(this, player) : DisplayProductionTo)
+				& (1u << (player->Type->ArrayIndex & 0x1F))) != 0) { // +0x210; +0x34, +0xB8
 			Point2D const corner{location->X - 10, location->Y + 10};
 			DrawExtraInfo(&corner, location, bounds); // slot 278
 		}
 	}
-	if ((DisplayProductionTo & (1u << (player->Type->ArrayIndex & 0x1F))) == 0 || !IsSelected) {
+	if (((Library::Points ? Library::Gamma7::Spied_Mask(this, player) : DisplayProductionTo)
+		& (1u << (player->Type->ArrayIndex & 0x1F))) == 0 || !IsSelected) {
 		return;
 	}
 	FactoryClass * factory;

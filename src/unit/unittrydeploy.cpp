@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "library/gamma7.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "audio/vocclass.h"
@@ -106,6 +107,10 @@ bool UnitClass::TryToDeploy()
 		Mark(MarkType::Down);
 		IsDeploying = false;
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 FactoryOwners= (Ares 0.9): the first owner kept.
+		Library::Gamma7::Keep_Initial_Owner(this, building);
 	}
 	building->QueueMission(Mission::Construction, false); // slot 122
 	CoordStruct const place{cell.X * 256 + 128, cell.Y * 256 + 128, 0};

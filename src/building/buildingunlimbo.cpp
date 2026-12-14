@@ -9,6 +9,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "library/gamma1.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -381,6 +382,10 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	}
 	if (Type->Factory != AbstractType::None) {
 		Owner->Update_FactoriesQueues(Type->Factory, Type->Naval, 0); // +0xCCE
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 InitialPayload.Types= (Ares 0.A).
+		Library::Gamma7::Fill_Payload(this);
 	}
 	return true;
 }

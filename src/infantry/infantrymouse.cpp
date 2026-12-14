@@ -368,7 +368,9 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 		}
 		if (action == 5) {
 			bool const enemyBuilding = !Owner->IsAlliedWith(object) && object->WhatAmI() == AbstractType::Building;
-			bool const engineerTarget = !Type->Agent && enemyBuilding && building->Type->Capturable; // +0xEC4
+			// LIBRARY Gamma7 Saboteur= (Ares 0.A): a saboteur's target.
+			bool const engineerTarget = Library::Points ? Library::Gamma7::Infiltrator_Target(this, enemyBuilding ? building : nullptr)
+				: !Type->Agent && enemyBuilding && building->Type->Capturable; // +0xEC4
 			bool const spyTarget = Type->Agent && !Owner->IsAlliedWith(object)
 				&& object->WhatAmI() == AbstractType::Building && building->Type->Spyable; // +0x1576
 			if (engineerTarget || spyTarget) {

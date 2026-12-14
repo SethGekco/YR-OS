@@ -20,6 +20,7 @@
 #include "library/alpha2.h"
 #include "library/gamma1.h"
 #include "library/gamma5.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
@@ -337,7 +338,8 @@ void BuildingClass::Update()
 	// Cash production: one frame before the timer runs out it restarts and
 	// the cash comes (in line: the timer's time left read as GetTimeLeft
 	// does).
-	if (CashProductionTimer.GetTimeLeft() == 1) { // +0x6D0
+	// LIBRARY Gamma7 ProduceCash (Ares 0.9, 0.B): its own timers.
+	if (Library::Points ? Library::Gamma7::Cash_Update(this) : CashProductionTimer.GetTimeLeft() == 1) { // +0x6D0
 		// Restarted twice in line, the first time on 0 frames.
 		Restart(CashProductionTimer, 0);
 		Restart(CashProductionTimer, Type->ProduceCashDelay); // +0x1560

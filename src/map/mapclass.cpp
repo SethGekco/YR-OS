@@ -674,6 +674,8 @@ void MapClass::Render()
 		Library::Gamma3::Draw_Fps(DSurface::Composite);
 		// LIBRARY Gamma4 release note (0.4).
 		Library::Gamma4::Draw_Release_Note(DSurface::Composite);
+		// LIBRARY Gamma7 ProduceCashDisplay= (Ares 0.B).
+		Library::Gamma7::Draw_Cash_Texts(DSurface::Composite);
 	}
 	if (ToolTipManager::GameInstance != nullptr) { // 0x887368
 		ToolTipManager::GameInstance->Draw(false); // slot 3

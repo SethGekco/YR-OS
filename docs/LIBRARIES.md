@@ -942,12 +942,12 @@ series there (`Library::Gamma_Series() >= 7`). Sources
 |---|---|---|
 | No out-of-bounds write with invalid cells in the house threat estimates (0.9, Type 1) | fix | planned |
 | The AI's LightningStorm, MultiMissile, PsychicDominator and GeneticConverter ignore cloaked targets (0.9, Type 1; extends 0.1) | fix | planned |
-| Occupants of civilian buildings and Battle Bunkers gain experience only with `Trainable=yes` (0.9, Type 2) | fix | planned |
+| Occupants of civilian buildings and Battle Bunkers gain experience only with `Trainable=yes` (0.9, Type 2) | fix | built 12-14 (gamma7fixes.cpp Occupant_Trains in TechnoClass's kill score for a garrison's firing occupant) |
 | `Gunner=yes` open-topped vehicles: a passenger whose temporal device is lent does not fire (0.9, Type 2) | fix | planned |
 | Ares warhead effects at the actual detonation point; Abduction, KillDriver and occupant damage on direct hits only (0.9) | vanilla change | planned |
 | AttachEffect applies `Verses` without an owner (0.9; extends 0.4) | vanilla change | planned |
 | Prism support beams use negative `PrismForwarding.Intensity`; the PrismSupportModifier bug (0.9) | fix | planned |
-| Lasers no longer drawn too big (0.9) | fix | planned |
+| Lasers no longer drawn too big (0.9) | fix | deferred 12-14: the changelog names no mechanism (which lasers, drawn how); needs a game reproduction, on the can't-test list |
 | `[BuildingType] SuperWeapons` (0.9) | tags | planned |
 | `[SuperWeapon] SW.RequiredHouses`, `SW.ForbiddenHouses` (0.9) | tags | planned |
 | `[SuperWeapon] SW.AuxBuildings`, `SW.NegBuildings`; `AuxBuilding` on upgrade super weapons (0.9) | tags | planned |
@@ -960,8 +960,8 @@ series there (`Library::Gamma_Series() >= 7`). Sources
 | Psychic Reveal and Sonar Pulse `SW.Range=-1` whole map; Sonar Pulse targets water by default (0.9; extends 0.2) | tags | planned |
 | `[BuildingType] LostEvaEvent`, `Message.Capture`, `Message.Lost` (0.9) | tags | built 12-14 (gamma7tags.cpp Lost_Eva, Tech_Messages in BuildingClass's capture speech; modelled: the messages in the player's colour) |
 | Secret Lab boon picked on the first non-passive owner; `SecretLab.PossibleBoons` defaults to the last-read Secret* lists (0.9; extends 0.1) | default | planned |
-| `ProduceCash*` on building upgrades; negative `ProduceCashStartup` (0.9) | vanilla change | planned |
-| FactoryOwners: the initial owner kept through undeploy (0.9; extends 0.6) | vanilla change | planned |
+| `ProduceCash*` on building upgrades; negative `ProduceCashStartup` (0.9) | vanilla change | built 12-14 (gamma7cash.cpp Cash_Update in BuildingClass::Update, Cash_Captured in its capture; modelled: no startup when placed) |
+| FactoryOwners: the initial owner kept through undeploy (0.9; extends 0.6) | vanilla change | built 12-14 (gamma7fixes.cpp Keep_Initial_Owner in BuildingClass's undeploy and UnitClass::TryToDeploy) |
 | `[VehicleType] Facings` (artmd.ini) for SHP vehicles (0.9) | art | planned |
 | Weapon `Anim` with 16 or 32 muzzle flashes (0.9) | vanilla change | planned |
 | `[Projectile] AnimLength` for `Rotates=yes` projectiles (0.9) | tags | planned |
@@ -987,33 +987,33 @@ series there (`Library::Gamma_Series() >= 7`). Sources
 | `[TechnoType] CrushDamage`, `.Rookie`, `.Veteran`, `.Elite`, `.Warhead` (0.A) | tags | built 12-14 (gamma7crush.cpp Note_Crush, Crush_Hurt in UnitClass::TryCrushCell; modelled: the crushed object's rank and house, no attacker) |
 | `[TechnoType] OmniCrusher.Aggressive` (0.A) | tags | built 12-14 (gamma7crush.cpp Omni_Aggressive in UnitClass::ApproachTarget) |
 | `[TechnoType] Passengers.Allowed`, `Passengers.Disallowed` (0.A) | tags | built 12-14 (gamma7tags.cpp Passenger_Allowed in UnitClass's and AircraftClass's loading and QueryCanEnter answers; modelled: names compared as written) |
-| `[TechnoType] InitialPayload.Types`, `InitialPayload.Nums` (0.A) | tags | planned |
+| `[TechnoType] InitialPayload.Types`, `InitialPayload.Nums` (0.A) | tags | built 12-14 (gamma7payload.cpp Fill_Payload in FootClass::Unlimbo and BuildingClass::Unlimbo, the first placement; modelled: counted not sized, no boarding sounds) |
 | `[TechnoType] NoManualFire`; `[VehicleType] NoManualUnload` (0.A) | tags | built 12-14 (gamma7manual.cpp Manual_Object_Action, Manual_Cell_Action in DisplayClass::DecideAction and OrderSelection: Attack, AreaAttack and IvanBomb become no action; a transport's Deploy and NoDeploy over itself become Select; modelled: no action for a hidden attack, IvanBomb as attacking) |
-| `[InfantryType] Saboteur`; `[BuildingType] ImmuneToSaboteurs` (0.A) | tags | planned |
+| `[InfantryType] Saboteur`; `[BuildingType] ImmuneToSaboteurs` (0.A) | tags | built 12-14 (gamma7saboteur.cpp Infiltrator_Target in InfantryClass's mouse action and SetTarget, Sabotage at its entry; modelled: a C4 charge with the C4Delay fuse, no kill credit) |
 | `[Warhead] DeathWeapon.Suppress`, `DeathWeapon.SuppressVehicles`, `DeathWeapon.SuppressInfantry` (0.A) | tags | built 12-14 (gamma7units.cpp: the killing warhead noted around TechnoClass::ReceiveDamage's death weapon, FireDeathWeapon fires nothing) |
 | `[AudioVisual] DiskLaserAnimEnabled`; DiskLaser weapons respect `Bright` (0.A) | tags | built 12-14 (gamma7disk.cpp Disk_Laser_Struck after DiskLaserClass's strike; modelled: the animation and flash as a rocket's explosion) |
 | `[TechnoType] ProtectedDriver.MinHealth` (0.A; extends 0.2, 0.6) | tags | built 12-14 (gamma7units.cpp Driver_Min_Health in Gamma2::Kill_Driver; the lower of it and KillBelowPercent holds) |
-| Hijackers respawn with up to half their health and their rank (0.A; extends 0.2) | vanilla change | planned |
+| Hijackers respawn with up to half their health and their rank (0.A; extends 0.2) | vanilla change | built 12-14 (gamma7fixes.cpp Note_Hijacker in Gamma2::Hijacked, Hijacker_Returns after UnitClass::ReceiveDamage's survivor health; modelled: 1 to half, by the vehicle's UniqueID) |
 | `[Side] LoadingTheme`; `[Country] LoadingTheme` defaults to it (0.A; extends 0.7) | tags | built 12-14 (gamma7theme.cpp Side_Theme in Gamma 6's Loading_Theme, for a country without its own) |
 | audio01.idx to audio99.idx bag files; loose sounds of any wave format (0.A; extends 0.1) | vanilla change | planned |
 | Language-neutral string tables; ares.csf read in every language (0.A; extends 0.1) | vanilla change | planned |
 | `[UISettings] QuickExit` (0.A) | UI | built 12-14 (gamma7tags.cpp Quick_Exit in Select_Game's quit question) |
-| ProduceCashDelay: full delay, reset after expiry and temporal hits, starts without a startup (0.B, Type 2) | fix | planned |
+| ProduceCashDelay: full delay, reset after expiry and temporal hits, starts without a startup (0.B, Type 2) | fix | built 12-14 (gamma7cash.cpp Cash_Update: the full delay, restarted whenever it ran out, started without a startup) |
 | `IsMagBeam` waves disconnect out of range; `IsSonic` waves use the weapon range; `IsLaser`/`IsBigLaser` waves at every detail level (0.B, Type 2) | fix | planned |
 | `[Weapon] Ammo` (0.B) | tags | built 12-14 (gamma7ammo.cpp Out_Of_Ammo in GetFireError, Use_Ammo in TechnoClass::Fire, No_Ammo_Used before the reload timers; not for aircraft) |
 | `[TechnoType] ReloadAmount`, `EmptyReloadAmount` (0.B) | tags | built 12-14 (gamma7ammo.cpp Reloaded in TechnoClass::Reload; modelled: the rounds held from 0 to Ammo=) |
-| `[AircraftType] ReloadRate`; aircraft reload one by one (0.B) | tags | planned |
+| `[AircraftType] ReloadRate`; aircraft reload one by one (0.B) | tags | built 12-14 (gamma7reload.cpp Craft_Due, Craft_Left and Airfield_Delay in BuildingClass's UnitReload= mission; modelled: repairs each [General] ReloadRate, a new arrival waits a whole interval) |
 | `[TechnoType] SelfHealing.Rate`, `.Max`, `.RookieMax`, `.VeteranMax`, `.EliteMax`, `.Amount`, `.RookieAmount`, `.VeteranAmount`, `.EliteAmount` (0.B) | tags | built 12-14 (gamma7units.cpp Self_Heal_Rate in ShouldSelfHealOneStep, Self_Healed in TechnoClass::Update; modelled: a base key sets the ranks, a rank key read after it; the house's self heal untouched) |
 | `[Warhead] DamageAirThreshold`; `[General] DamageAirConsiderBridges` (0.B) | tags | built 12-14 (gamma7damage.cpp Damages_Air in MapClass::DamageArea's aircraft test; a bridge as the bridge's own test, a blast above half its height) |
 | `[General] Prerequisite<X>Alternate` lists for every generic group (0.B; extends 0.1) | tags | planned |
-| `[BuildingType] SpyEffect.SuperWeapon`, `SpyEffect.SuperWeaponPermanent` (0.B; extends 0.1) | tags | planned |
-| `SpyEffect.StolenTechIndex` as a list (0.B; extends 0.1) | tags | planned |
-| `SpyEffect.RevealProduction` shows power, money and fakes; observers see it (0.B; extends 0.1) | tags | planned |
-| `[BuildingType] Fake` (TXT_FAKE); `EnemyUIName` (0.B) | tags | planned |
+| `[BuildingType] SpyEffect.SuperWeapon`, `SpyEffect.SuperWeaponPermanent` (0.B; extends 0.1) | tags | built 12-14 (gamma7spy.cpp Spy_Super from Gamma1::Spy_Effects; modelled: granted as the map actions grant one) |
+| `SpyEffect.StolenTechIndex` as a list (0.B; extends 0.1) | tags | built 12-14 (gamma7spy.cpp Stolen_Techs in Gamma1::Spy_Effects) |
+| `SpyEffect.RevealProduction` shows power, money and fakes; observers see it (0.B; extends 0.1) | tags | built 12-14 (gamma7spy.cpp Spied_Mask in BuildingClass::DrawInfoTipAndSpiedSelection, Money_Label through Extra_Label; power was gamemd's already; modelled: money only without Power=) |
+| `[BuildingType] Fake` (TXT_FAKE); `EnemyUIName` (0.B) | tags | built 12-14 (gamma7names.cpp Shown_Name in DisplayClass's tooltip, Extra_Label in TechnoClass::DrawExtraInfo, Note_Infiltrated in BuildingClass::Infiltrate; modelled: TXT_FAKE in place of the power and primary labels, for the viewers DrawExtraInfo already serves) |
 | `[BuildingType] MassSelectable` (0.B) | tags | built 12-14 (gamma7manual.cpp Mass_Selectable in TacticalClass's band selection: the key when given, else gamemd's 1x1 undeployable rule) |
-| `[BuildingType] ProduceCashDisplay`; `[AudioVisual] DisplayCreditsDelay`; no startup cash for passive capturers (0.B; extends 0.9) | tags | planned |
+| `[BuildingType] ProduceCashDisplay`; `[AudioVisual] DisplayCreditsDelay`; no startup cash for passive capturers (0.B; extends 0.9) | tags | built 12-14 (gamma7cash.cpp Draw_Cash_Texts in the map's overlays, Cash_Captured; modelled: texts at the centre where revealed, 45 frames) |
 | `[TechnoType] NoManualEnter`; `[InfantryType] NoSelfGuardArea` (0.B) | tags | built 12-14 (gamma7manual.cpp: Enter and NoEnter over the object become Select; a healer over itself gets the answer before its GuardArea, InfantryClass::MouseOverObject) |
-| Documentation only: cloak clarifications, superweapon page regrouping (0.9); pages moved into new/buildings, EMP pages merged, `[Urban]` spelling (0.A); EMPulse non-cannon wording, screenshot note, credits and typos (0.B) | notes | planned |
+| Documentation only: cloak clarifications, superweapon page regrouping (0.9); pages moved into new/buildings, EMP pages merged, `[Urban]` spelling (0.A); EMPulse non-cannon wording, screenshot note, credits and typos (0.B) | notes | noted 12-14: nothing to build (clarifications, regrouped and moved pages, merged EMP pages, spelling and wording) |
 
 ## Open decisions (the owner's)
 

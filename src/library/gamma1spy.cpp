@@ -10,6 +10,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma4.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -354,8 +355,19 @@ bool Spy_Effects(BuildingClass * building, HouseClass * spyHouse, bool evented)
 		}
 	}
 
-	if (keys.StolenTechIndex >= 0 && (Gamma_Series() < 2 || keys.StolenTechIndex <= 31)) {
-		Steal_Tech_Index(spyHouse, keys.StolenTechIndex);
+	// Gamma 7 (0.B): a list of them.
+	std::vector<int> techs;
+	if (!Gamma7::Stolen_Techs(type, techs) && keys.StolenTechIndex >= 0) {
+		techs.push_back(keys.StolenTechIndex);
+	}
+	bool stolen = false;
+	for (int const index : techs) {
+		if (index >= 0 && (Gamma_Series() < 2 || index <= 31)) {
+			Steal_Tech_Index(spyHouse, index);
+			stolen = true;
+		}
+	}
+	if (stolen) {
 		spyHouse->RecheckTechTree = true;
 		if (ownerHere) {
 			Say("EVA_TechnologyStolen");
@@ -380,6 +392,9 @@ bool Spy_Effects(BuildingClass * building, HouseClass * spyHouse, bool evented)
 			Say("EVA_TechnologyStolen");
 		}
 	}
+
+	// Gamma 7 (0.B): SpyEffect.SuperWeapon=.
+	Gamma7::Spy_Super(building, spyHouse);
 
 	if (keys.RevealProduction) {
 		// The engine's own spied mask: the cameo of what the factory makes

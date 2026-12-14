@@ -253,6 +253,8 @@ void Hijacked(InfantryClass * thief, TechnoClass * vehicle)
 	}
 	ThiefKeys const & keys = Keys_Of(thief->Type);
 	Play(keys.EnterSound, vehicle);
+	// Gamma 7 (Ares 0.A): its health and rank kept.
+	Gamma7::Note_Hijacker(thief, vehicle);
 	if (keys.KillPilots != 0) {
 		int & killed = KilledPilots[vehicle->UniqueID];
 		killed = keys.KillPilots < 0 || killed < 0 ? -1 : killed + keys.KillPilots;
