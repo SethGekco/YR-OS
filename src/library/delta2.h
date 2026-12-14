@@ -321,6 +321,9 @@ char const * Rad_Site_Type(RadSiteClass const * site);
 
 // Forgets the types and the tracked sites (Library::Clear).
 void Reset_Radiation();
+// Delta 3 (Phobos 0.3): a site's invoker forgotten (TechnoClass's
+// destructor): it no longer deals the damage.
+void Forget_Rad_Invoker(TechnoClass const * techno);
 
 // The controllers' and carriers' keys (delta2spawns.cpp): [TechnoType]
 // MindControlRangeLimit= (cells; above 0 a victim farther away goes free,

@@ -1444,6 +1444,85 @@ yet say "planned".
 | Script actions 71 Timed Area Guard, 72 Load Onto Transports, 73 Wait until ammo is full (0.2; renumbered in 0.3) | AI | built 12-14 (src/library/delta2scripts.cpp Script_Step; TeamClass's script step, after Gamma 12's): 71,n the members in Area Guard for n seconds (15 frames each, the team's guard timer); 72,0 each member a transport of the team can carry sent into the first with room (Size= against Passengers=, no more than SizeLimit=), the step then ends (43 waits); 73,0 on once every member that takes ammo is full. Modelled: 72's room counts the orders given |
 | `GenericWarhead` super weapons detonate the new warhead keys (0.2) | Ares interaction | built 12-14 (delta2scripts.cpp Generic_Warhead_Detonated; Gamma 1's Generic_Warhead): with Gamma and Delta 2 chosen, the super weapon's warhead also takes off disguises, breaks mind control and rolls its Crit.*. Modelled: with no CellSpread=, on the first techno of the target cell |
 
+### Delta 3 (Phobos 0.3 and 0.3.0.1)
+
+Delta 3 is Phobos 0.3 (2023-01-28) and 0.3.0.1 (2023-07-24), series P3:
+`Library::Id::Delta3` (`Delta_Series()` 3), chosen as Delta 1 and 2 are
+(beside a Gamma series or alone). It starts a series because 0.3 renamed
+the shield warhead keys (`Shield.Penetrate`, `Shield.Break`), moved the
+radiation owner to the radiation type (`RadHasOwner`, no owner by
+default), let custom radiation types' delays count only without
+`[Radiation] UseGlobalRadApplicationDelay`, renumbered the script actions
+(71, 72, 73 became 10100, 10103, 10101) and turned on two vanilla changes
+by default (translucent RLE SHPs without the green tint, Iron Curtain kept
+through DeploysInto/UndeploysInto). Delta 2's other keys and fixes go on.
+The sources are the v0.3.0.1 documentation (Read the Docs, read 12-14:
+"New / Enhanced Logics", "Fixed / Improved Logics", "User Interface",
+"Miscellanous", "AI Scripting and Mapping", "What's New"); 0.3.0.1 adds
+no keys and fixes Phobos' own code, taken as the series' final state.
+Sources `src/library/delta3*.cpp` and, where a Delta 2 feature changed,
+`src/library/delta2*.cpp` by `Delta_Series()`. Rows not built yet say
+"planned".
+
+| Change | Kind | State |
+|---|---|---|
+| `PenetratesShield` and `BreaksShield` renamed `Shield.Penetrate` and `Shield.Break` (0.3) | Phobos change | built 12-14 (src/library/delta2shields.cpp Read_Shield_Warhead: series 3 reads only the new names) |
+| `Rad.NoOwner` removed: the radiation type's `RadHasOwner`, no owner by default; `RadHasInvoker` (the firer deals the damage, none once it is gone); `RadSiteWarhead.Detonate` (0.3.0.1: on the object itself); `[Radiation] UseGlobalRadApplicationDelay` (default yes); no radiation off the map (0.3.0.1: was a crash) | Phobos change, tags | built 12-14 (src/library/delta2radiation.cpp by `Delta_Series()`: the type's or `[Radiation]`'s flags, ownerless plain radiation gamemd's again; the Site's invoker, forgotten by TechnoClass's destructor (Forget_Rad_Invoker), a dead one deals none; Detonate_On: MapClass::DamageArea at the techno with its damage animation and Delta 2's warhead keys, a plain site that detonates tracked; Hurt: `[Radiation]`'s delays for every type unless no; Apply_Radiation: CoordinatesLegal). Modelled: the detonation as Ares' GenericWarhead |
+| Script actions 71, 72, 73 renumbered 10100, 10103, 10101; 10103 no longer skips the next action (0.3.0.1) | AI, Phobos change | built 12-14 (src/library/delta2scripts.cpp Script_Step by series; Delta 2's completes the step once, the next action runs) |
+| Translucent RLE SHPs without the green tint and banding, `[General] FixTransparencyBlitters` (default yes) (0.3) | vanilla change, tags | planned |
+| Iron Curtain kept through DeploysInto/UndeploysInto, `IronCurtain.KeptOnDeploy` per type and in `[CombatDamage]` (0.3) | vanilla change, tags | planned |
+| Laser drawing: thicker lasers in house colour mode (0.3) | vanilla fix | planned |
+| DeathWeapon detonating properly (0.3) | vanilla fix | planned |
+| Lasers and other effects drawn from the right offset with Burst (0.3) | vanilla fix | planned |
+| Naval=yes buildings respecting WaterBound=no (0.3) | vanilla fix | planned |
+| Temporal weapon crash on a temporal'd unit (0.3) | vanilla fix | planned |
+| Retinting the map's lighting no longer corrupts light sources (0.3) | vanilla fix | planned |
+| Preview(Pack) after Map draws the preview (0.3) | vanilla fix, map | planned |
+| GameModeOptions saved correctly (0.3) | vanilla fix | planned |
+| AITriggerTypes recognising building upgrades (0.3) | vanilla fix, AI | planned |
+| AI aircraft docks with AllowParallelAIQueues=no (0.3) | vanilla fix, AI | planned |
+| Occupied building MuzzleFlashX centred past 10 (0.3) | vanilla fix | planned |
+| Crashable jumpjets pulled by a Locomotor warhead (0.3) | vanilla fix | planned |
+| Aircraft and jumpjets affected by speed modifiers (0.3) | vanilla fix | planned |
+| Vehicles (voxel and SHP) respect Palette= (0.3) | vanilla fix | planned |
+| Mind control indicator animations reappear after uncloaking (0.3) | vanilla fix | planned |
+| Nuke carrier and payload weapons respect Bright= (0.3) | vanilla fix | planned |
+| Buildings back to undamaged graphics through SelfHealing (0.3) | vanilla fix | planned |
+| Jumpjets turning to their target, turreted jumpjets no longer facing bottom-right, jumpjets using Sensors on what is beneath (0.3) | vanilla fix, tags | planned |
+| Anim owner set for Warhead AnimList/SplashList, the Play Anim trigger action and trailer animations (0.3) | vanilla fix | planned |
+| AI script action Deploy no longer stuck with DeploysInto vehicles (0.3) | vanilla fix, AI | planned |
+| TerrainType Foundation=0x0 no longer crashes (0.3) | vanilla fix | planned |
+| Projectiles remember the firer's house when the firer dies first (0.3) | vanilla fix | planned |
+| Buildings use the Secondary weapon's laser parameters (0.3) | vanilla fix | planned |
+| Vehicles killed by a known house without a source TechnoType recorded (0.3) | vanilla fix | planned |
+| Recursively nested transports' killer set (0.3) | vanilla fix | planned |
+| Inviso=yes projectiles accurate with Airburst/EMEffect (0.3) | vanilla fix | planned |
+| MakeInfantry bomb: Neutral side infantry (0.3) | vanilla fix | planned |
+| Railgun particles to the right coordinate with TargetCoordOffset and bridges; buildings' TargetCoordOffset for the fire angle and target lines (0.3) | vanilla fix | planned |
+| Observers see the selected building's radial indicator (0.3) | vanilla fix, UI | planned |
+| "Load Game" on the mission failure retry dialog (0.3; 0.3.0.1: button order) | vanilla change, UI | planned |
+| XDrawOffset for animations; EWGates/NSGates linking gates with walls; DeployFireWeapon=-1; IsAnimated TerrainTypes (0.3, 0.3.0.1 fix) | tags | planned |
+| Shields: modification warheads, BreakWeapon, InitialStrength, AbsorbPercent/PassPercent, and 0.3's other shield keys and fixes (Temporal, forced damage, decloak, cloaking crash, health bar, sinking, underground, engineers, negative damage) | tags, Phobos fix | planned |
+| Projectile interception: strength and armor; no intercepting a dead firer's friendly projectile; Inviso interceptor coordinates (0.3) | tags, Phobos fix | planned |
+| Critical hits: 0.3's keys; no animation without a crit (0.3) | tags, Phobos fix | planned |
+| RemoveDisguise on PermaDisguise infantry; SplashList over water from a bridge; sinking units no longer targets of Phobos warhead effects (0.3) | Phobos fix | planned |
+| TransactMoney display toggle; SplashList; DetonateOnAllMapObjects; LaunchSW on impact; NotHuman death sequence; AllowDamageOnSelf; decloak toggle; local screen shake (0.3) | tags | planned |
+| Weapons: targeting filter, AreaFire target, Burst.Delays, feedback weapon, single-color lasers (glow falloff as vanilla's), strafing, radiation enhancements; DiskLaser.Radius (x 2 pi, default 240) (0.3) | tags | planned |
+| Technos: passenger deletion and owner change, auto-firing weapons, OpenTopped properties, NoSecondaryWeaponFallback, Burst FLHs, InitialStrength (cloned infantry too), Kill Object Automatically (0.3.0.1: limbo, no click sound), uncloaked underwater weapon, warp weapons, EVA/SellSound, EnemyUIName for every type (0.3) | tags | planned |
+| Infantry: prone and deployed FLH, default disguise, random NotHuman death, shared ammo, slaves' house (0.3) | tags | planned |
+| Projectiles: trajectories (Straight, Bombard; 0.3: Airburst accuracy), shrapnel, gravity; laser trails (technos, projectiles, VoxelAnims) (0.3) | tags | planned |
+| Animations: Anim-to-Unit, randomized DestroyAnim, weapon and damage settings (0.3.0.1: dead invoker's house), attached position and layer, HideIfNoOre threshold (0.3) | tags | planned |
+| Buildings: extended upgrades, power plant enhancer (0.3.0.1: EMP), grinder, self-healing, storage TiberiumIndex, LimboDelivery (0.3.0.1: campaign power), forbid parallel AI queues, kill spawns on low power (0.3) | tags | planned |
+| Terrain and ore: destroy animation and sound, ore spawners, minimap colours, passable and buildable-upon TerrainTypes (0.3) | tags | planned |
+| Vehicles and locomotors: destroy animations, IsSimpleDeployer animation and direction, jumpjet layer deviation, `[JumpjetControls]` re-enabled, Teleport/Chrono per type, art Image for every type, Explodes passengers, semantic locomotor aliases (0.3) | tags | planned |
+| UI: Quicksave, placement preview, loading screen PCX, power delta counter, sidebar style, tooltips (build time, colours; MaxWidth clipping), harvester counter (Chrono Miner not idle) (0.3) | UI, tags | planned |
+| Developer tools: Dump Object Info (target, AI trigger, production, money), Display Damage Numbers, Frame Step In; SYNC log (0.3.0.1); Map Snapshot crash (0.3) | UI | planned |
+| AI script actions: attacks 10000-10049, moves 10050-10099, 10102 regroup, 12000-12002, 14000-14003, 16000-16004 (0.3; 0.3.0.1: zero-damage weapons pick targets) | AI | planned |
+| Numeric local and global variables: unlimited; script actions 18000-18071, trigger actions 500-504, events 500-535 (0.3) | AI, map | planned |
+| Trigger actions 500 Save Game, 505 and 506 fire a superweapon; event 600 shield broken (0.3) | AI, map | planned |
+| CanTarget and AreaFire.Target with bridges; CreateUnit with bridges; cloaked DecloakToFire deploy weapons; FireOnce deploy weapons; MindClearedSound on deploy (0.3, 0.3.0.1) | Phobos fix | planned |
+| Phobos-internal fixes: uimd.ini renamed by patches, IME edit dialog, floating point parsing precision, BuildLimit without Ares, extdata after conversion, shield performance (0.3, 0.3.0.1) | Phobos fix | to check per fix: what of each applies to gamemd's own behavior here |
+
 ## Open decisions (the owner's)
 
 - Series granularity: Ares 11, 12 or 16; Kratos strict or the two

@@ -2832,6 +2832,8 @@ TechnoClass::~TechnoClass()
 		Library::Gamma12::Forget_Techno(this);
 		// LIBRARY Delta2 shields (Phobos 0.2).
 		Library::Delta2::Forget_Shield(this);
+		// LIBRARY Delta3 RadHasInvoker= (Phobos 0.3).
+		Library::Delta2::Forget_Rad_Invoker(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();

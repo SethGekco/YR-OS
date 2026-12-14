@@ -361,12 +361,16 @@ void Read_Shield_Warhead(WarheadTypeClass const * warhead, INIClass * ini)
 		return;
 	}
 	char const * const section = warhead->ID;
-	if (!ini->Exists(section, "PenetratesShield") && !ini->Exists(section, "BreaksShield")) {
+	// Delta 3 (Phobos 0.3) renamed them Shield.Penetrate= and Shield.Break=.
+	bool const renamed = Delta_Series() >= 3;
+	char const * const penetrate = renamed ? "Shield.Penetrate" : "PenetratesShield";
+	char const * const breaks = renamed ? "Shield.Break" : "BreaksShield";
+	if (!ini->Exists(section, penetrate) && !ini->Exists(section, breaks)) {
 		return;
 	}
 	unsigned & bits = WarheadBits[warhead];
-	bits = (ini->ReadBool(section, "PenetratesShield", (bits & 1u) != 0) ? 1u : 0u)
-		| (ini->ReadBool(section, "BreaksShield", (bits & 2u) != 0) ? 2u : 0u);
+	bits = (ini->ReadBool(section, penetrate, (bits & 1u) != 0) ? 1u : 0u)
+		| (ini->ReadBool(section, breaks, (bits & 2u) != 0) ? 2u : 0u);
 }
 
 bool Shield_Takes(TechnoClass * techno, int * damage, int distance, WarheadTypeClass * warhead, bool ignoreDefenses)

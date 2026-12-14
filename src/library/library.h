@@ -71,6 +71,7 @@ enum class Id : int {
 	Gamma12A, // Ares 3.0p1 as Antares rebuilds it (A12 with its changelog's fixes)
 	Delta1, // Phobos 0.1 to 0.1.1 (P1)
 	Delta2, // Phobos 0.2 to 0.2.2.2 (P2)
+	Delta3, // Phobos 0.3 to 0.3.0.1 (P3)
 	Count
 };
 
@@ -105,7 +106,7 @@ int Beta_Series();
 // theirs.
 int Gamma_Series();
 
-// The Phobos series chosen (1 for Delta1, 2 for Delta2), 0 for none. Phobos is a family
+// The Phobos series chosen (1 for Delta1, 2 for Delta2, 3 for Delta3), 0 for none. Phobos is a family
 // of its own: it is chosen beside a Gamma (Ares) series or alone, and sets
 // no change of another family.
 int Delta_Series();

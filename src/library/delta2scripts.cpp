@@ -105,22 +105,27 @@ bool Script_Step(TeamClass * team, ScriptActionNode const & node, bool firstPass
 	if (!In_Series() || team == nullptr) {
 		return false;
 	}
-	switch (node.Action) {
-	case 71:
+	// Delta 3 (Phobos 0.3) renumbered them: 10100, 10103, 10101.
+	bool const renumbered = Delta_Series() >= 3;
+	int const timed = renumbered ? 10100 : 71;
+	int const load = renumbered ? 10103 : 72;
+	int const ammo = renumbered ? 10101 : 73;
+	if (node.Action == timed) {
 		Timed_Area_Guard(team, node, firstPass);
 		return true;
-	case 72:
+	}
+	if (node.Action == load) {
 		if (firstPass) {
 			Load_Onto_Transports(team);
 		}
 		team->StepCompleted = true;
 		return true;
-	case 73:
+	}
+	if (node.Action == ammo) {
 		Wait_For_Ammo(team);
 		return true;
-	default:
-		return false;
 	}
+	return false;
 }
 
 void Read_Stationary(TechnoTypeClass const * type, INIClass * ini)

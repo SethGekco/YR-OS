@@ -8,6 +8,8 @@
 
 #include "library/delta2.h"
 
+#include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
 #include "building/buildingclass.h"
 #include "cell/cellclass.h"
 #include "game/globals.h"
@@ -58,11 +60,21 @@ struct Radiation
 
 // A [RadiationTypes] type. Modelled: a key not given takes the value the
 // documentation lists (gamemd's own [Radiation] defaults).
+// Delta 3 (Phobos 0.3): RadHasOwner=, RadHasInvoker=,
+// RadSiteWarhead.Detonate= of a type or [Radiation].
+struct RadFlags
+{
+	bool HasOwner = false;
+	bool HasInvoker = false;
+	bool Detonate = false;
+};
+
 struct RadType
 {
 	std::string Name;
 	Radiation Values;
 	int BuildingDelay = 0;
+	RadFlags Flags;
 	bool Read = false;
 };
 
@@ -72,18 +84,36 @@ struct WeaponRad
 	bool NoOwner = false;
 };
 
-// A site of a type or an owner.
+// A site of a type or an owner (Delta 3: or an invoker, the firer, null
+// once it is gone).
 struct Site
 {
 	RadSiteClass const * Where = nullptr;
 	RadType const * Type = nullptr;
 	HouseClass * Owner = nullptr;
+	TechnoClass * Invoker = nullptr;
 };
 
 std::vector<std::unique_ptr<RadType>> Types;
 std::unordered_map<WeaponTypeClass const *, WeaponRad> Weapons;
 std::vector<Site> Sites;
 int PlainBuildingDelay = 0; // [Radiation] RadApplicationDelay.Building=
+RadFlags PlainFlags;        // Delta 3: [Radiation]'s own
+bool UseGlobalDelay = true; // Delta 3: [Radiation] UseGlobalRadApplicationDelay=
+
+// Delta 3 (Phobos 0.3) reads the type's owner keys; Delta 2 the weapon's
+// Rad.NoOwner=.
+bool Series_3()
+{
+	return Delta_Series() >= 3;
+}
+
+void Read_Flags(RadFlags & flags, char const * section, INIClass * ini)
+{
+	flags.HasOwner = ini->ReadBool(section, "RadHasOwner", flags.HasOwner);
+	flags.HasInvoker = ini->ReadBool(section, "RadHasInvoker", flags.HasInvoker);
+	flags.Detonate = ini->ReadBool(section, "RadSiteWarhead.Detonate", flags.Detonate);
+}
 
 // Enter_Rad_Site's nesting, and the rules' own values while a type's are
 // in their place.
@@ -142,6 +172,9 @@ void Read_Type(RadType & type, INIClass * ini)
 	}
 	if (ini->ReadString(section, "RadSiteWarhead", "", value, sizeof(value)) > 0) {
 		values.SiteWarhead = WarheadTypeClass::FindOrAllocate(Trim(value));
+	}
+	if (Series_3()) {
+		Read_Flags(type.Flags, section, ini);
 	}
 	type.Read = true;
 }
@@ -262,6 +295,24 @@ std::vector<CellStruct> Cells_Of(TechnoClass const * techno, bool building)
 	return cells;
 }
 
+// Delta 3 RadSiteWarhead.Detonate= (Phobos 0.3; 0.3.0.1: on the object
+// itself): the warhead goes off where the techno is, with its animation
+// and Delta 2's keys. Modelled: as Ares' GenericWarhead, MapClass's area
+// damage there (the radiation's damage, no CellSpread needed: the techno
+// is the target of Delta 2's keys).
+void Detonate_On(TechnoClass * techno, int damage, WarheadTypeClass * warhead, TechnoClass * attacker, HouseClass * owner)
+{
+	CoordStruct buffer;
+	CoordStruct const where = *techno->GetCoords(&buffer);
+	MapClass::DamageArea(where, damage, attacker, warhead, true, owner);
+	CellStruct const cell{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
+	LandType const land = MapClass::Instance.GetCellAt(cell)->Land;
+	if (AnimTypeClass * const anim = MapClass::SelectDamageAnimation(damage, warhead, land, where)) {
+		new AnimClass(anim, where, 0, 1, 0x600, 0, false);
+	}
+	Detonated(warhead, where, attacker, techno);
+}
+
 // The hurt of each tracked type and owner (for a building only those with
 // RadApplicationDelay.Building=), and for a building gamemd's sites by
 // [Radiation]'s RadApplicationDelay.Building=.
@@ -276,15 +327,20 @@ bool Hurt(TechnoClass * techno, bool building)
 	for (std::size_t index = 0; index < Sites.size(); ++index) {
 		RadType const * const type = Sites[index].Type;
 		HouseClass * const owner = Sites[index].Owner;
+		TechnoClass * const invoker = Sites[index].Invoker;
 		bool seen = false;
 		for (std::size_t earlier = 0; earlier < index && !seen; ++earlier) {
-			seen = Sites[earlier].Type == type && Sites[earlier].Owner == owner;
+			seen = Sites[earlier].Type == type && Sites[earlier].Owner == owner && Sites[earlier].Invoker == invoker;
 		}
 		if (seen) {
 			continue;
 		}
 		Radiation const values = Values_Of(type);
-		int const delay = building ? (type != nullptr ? type->BuildingDelay : PlainBuildingDelay) : values.ApplicationDelay;
+		int delay = building ? (type != nullptr ? type->BuildingDelay : PlainBuildingDelay) : values.ApplicationDelay;
+		if (Series_3() && UseGlobalDelay) {
+			// Delta 3 (Phobos 0.3): [Radiation]'s delays for every type.
+			delay = building ? PlainBuildingDelay : Values_Of(nullptr).ApplicationDelay;
+		}
 		if (delay <= 0 || now % delay != 0) {
 			continue;
 		}
@@ -293,7 +349,7 @@ bool Hurt(TechnoClass * techno, bool building)
 		for (CellStruct const & cell : cells) {
 			double here = 0.0;
 			for (std::size_t other = index; other < Sites.size(); ++other) {
-				if (Sites[other].Type == type && Sites[other].Owner == owner) {
+				if (Sites[other].Type == type && Sites[other].Owner == owner && Sites[other].Invoker == invoker) {
 					here += Left_At(*Sites[other].Where, values, cell);
 				}
 			}
@@ -305,7 +361,14 @@ bool Hurt(TechnoClass * techno, bool building)
 			continue;
 		}
 		int damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(amount), values.LevelFactor));
-		techno->ReceiveDamage(&damage, 0, values.SiteWarhead, nullptr, false, true, owner);
+		// Delta 3 (Phobos 0.3): the invoker (alive) dealt it.
+		TechnoClass * const attacker = invoker != nullptr && invoker->IsAlive ? invoker : nullptr;
+		RadFlags const & flags = type != nullptr ? type->Flags : PlainFlags;
+		if (Series_3() && flags.Detonate) {
+			Detonate_On(techno, damage, values.SiteWarhead, attacker, owner);
+		} else {
+			techno->ReceiveDamage(&damage, 0, values.SiteWarhead, attacker, false, true, owner);
+		}
 		hit = true;
 		if (!techno->IsAlive) {
 			return true;
@@ -334,6 +397,10 @@ void Read_Radiation_Types(CCINIClass * ini)
 		return;
 	}
 	PlainBuildingDelay = ini->ReadInteger("Radiation", "RadApplicationDelay.Building", PlainBuildingDelay);
+	if (Series_3()) {
+		Read_Flags(PlainFlags, "Radiation", ini);
+		UseGlobalDelay = ini->ReadBool("Radiation", "UseGlobalRadApplicationDelay", UseGlobalDelay);
+	}
 	int const count = ini->GetKeyCount("RadiationTypes");
 	for (int i = 0; i < count; ++i) {
 		char const * const key = ini->GetKeyName("RadiationTypes", i);
@@ -372,7 +439,10 @@ void Read_Weapon_Rad(WeaponTypeClass const * weapon, INIClass * ini)
 			rad.Type = type;
 		}
 	}
-	rad.NoOwner = ini->ReadBool(section, "Rad.NoOwner", rad.NoOwner);
+	// Delta 3 (Phobos 0.3): Rad.NoOwner= removed (the type's RadHasOwner=).
+	if (!Series_3()) {
+		rad.NoOwner = ini->ReadBool(section, "Rad.NoOwner", rad.NoOwner);
+	}
 }
 
 bool Apply_Radiation(CellStruct const & cell, int spread, WeaponTypeClass const * weapon, TechnoClass const * firer)
@@ -383,10 +453,25 @@ bool Apply_Radiation(CellStruct const & cell, int spread, WeaponTypeClass const 
 	auto const found = Weapons.find(weapon);
 	RadType const * const type = found != Weapons.end() ? found->second.Type : nullptr;
 	bool const noOwner = found != Weapons.end() && found->second.NoOwner;
-	HouseClass * const owner = !noOwner && firer != nullptr ? firer->Owner : nullptr;
+	HouseClass * owner = !noOwner && firer != nullptr ? firer->Owner : nullptr;
+	TechnoClass * invoker = nullptr;
+	bool detonate = false;
+	if (Series_3()) {
+		// Delta 3 (Phobos 0.3): an owner only with RadHasOwner= or
+		// RadHasInvoker= (the firer too); 0.3.0.1: none off the map. A
+		// plain site that detonates is tracked (gamemd's hurt does not).
+		RadFlags const & flags = type != nullptr ? type->Flags : PlainFlags;
+		owner = (flags.HasOwner || flags.HasInvoker) && firer != nullptr ? firer->Owner : nullptr;
+		invoker = flags.HasInvoker ? const_cast<TechnoClass *>(firer) : nullptr;
+		detonate = flags.Detonate;
+		if (!MapClass::Instance.CoordinatesLegal(cell)) {
+			return true;
+		}
+	}
+	bool const tracked = type != nullptr || owner != nullptr || detonate;
 	CellClass * const where = MapClass::Instance.GetCellAt(cell);
 	RadSiteClass * const held = where->GetRadSite();
-	if (type == nullptr && owner == nullptr && (held == nullptr || Entry_Of(held) == nullptr)) {
+	if (!tracked && (held == nullptr || Entry_Of(held) == nullptr)) {
 		return false; // gamemd's ApplyRadiationToCell
 	}
 	// A site of the same type and owner on the base cell takes the amount.
@@ -398,7 +483,8 @@ bool Apply_Radiation(CellStruct const & cell, int spread, WeaponTypeClass const 
 		Site const * const entry = Entry_Of(site);
 		RadType const * const siteType = entry != nullptr ? entry->Type : nullptr;
 		HouseClass const * const siteOwner = entry != nullptr ? entry->Owner : nullptr;
-		if (siteType == type && siteOwner == owner) {
+		TechnoClass const * const siteInvoker = entry != nullptr ? entry->Invoker : nullptr;
+		if ((entry != nullptr) == tracked && siteType == type && siteOwner == owner && siteInvoker == invoker) {
 			site->Add(weapon->RadLevel);
 			return true;
 		}
@@ -407,8 +493,8 @@ bool Apply_Radiation(CellStruct const & cell, int spread, WeaponTypeClass const 
 	if (made == nullptr) {
 		return true;
 	}
-	if (type != nullptr || owner != nullptr) {
-		Sites.push_back(Site{made, type, owner});
+	if (tracked) {
+		Sites.push_back(Site{made, type, owner, invoker});
 	}
 	made->SetBaseCell(&cell);
 	made->SetSpread(spread);
@@ -526,12 +612,23 @@ char const * Rad_Site_Type(RadSiteClass const * site)
 	return entry != nullptr && entry->Type != nullptr ? entry->Type->Name.c_str() : nullptr;
 }
 
+void Forget_Rad_Invoker(TechnoClass const * techno)
+{
+	for (Site & site : Sites) {
+		if (site.Invoker == techno) {
+			site.Invoker = nullptr;
+		}
+	}
+}
+
 void Reset_Radiation()
 {
 	Types.clear();
 	Weapons.clear();
 	Sites.clear();
 	PlainBuildingDelay = 0;
+	PlainFlags = RadFlags{};
+	UseGlobalDelay = true;
 	if (Swapped && RulesClass::Instance != nullptr) {
 		Set_Rules_Radiation(*RulesClass::Instance, Saved);
 	}
