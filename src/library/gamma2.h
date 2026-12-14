@@ -99,6 +99,29 @@ void Read_Build_Limits(CCINIClass * ini);
 bool Team_Over_Limit(HouseClass const * house, TeamTypeClass const * type);
 void Reset_Build_Limits();
 
+// Interface (0.2):
+// - Read_Debug_Keys: [GlobalControls] DebugKeysEnabled= (the rules INI,
+//   default yes; from Gamma 1's Read_General). Debug_Key_Refused: true in
+//   the series with it off, after showing TXT_COMMAND_DISABLED (its one
+//   %s the command's name `name`) in white (the White scheme, else
+//   LightGrey) for MessageDelay; Gamma 1's Map Snapshot, Dump Type Data
+//   and AI Assume Control and Gamma 2's Dump AI Base Plan (the computer
+//   houses' BaseNodes into the debug log, only while it is written; the
+//   command DebugKeysEnabled names, no page describes it) ask it first.
+// - Blank_Text: true in the series for a text of nothing but blanks, or
+//   none: LoadProgressManager darkens no box behind the country's name or
+//   briefing then.
+// - Reset_Debug_Keys: back to yes.
+// Gamma 1's tools in the series: the start-up notice names Gamma 2 (Ares
+// 0.2), screenshots are SCRN.<stamp>.bmp (SCRN.<stamp>.<n>.bmp when that
+// is taken), and ares.mix's ten strings 0.2 adds answer when the tables
+// lack them (Default_String). Modelled: the colour's scheme, what is
+// blank, the names and words of the files, the command and the dump.
+void Read_Debug_Keys(CCINIClass * ini);
+bool Debug_Key_Refused(char16_t const * name);
+bool Blank_Text(char16_t const * text);
+void Reset_Debug_Keys();
+
 // "Remappable Walls" (Type 2): the colour scheme a Wall=yes overlay is
 // drawn in (CellClass::DrawOverlay): the scheme of the house the cell's
 // WallOwnerIndex names, else `current` (gamemd: the player's always).

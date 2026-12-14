@@ -12,8 +12,10 @@
 #include "game/videomode.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "platform/dircopy.h"
 #include "platform/ddrawmode.h"
@@ -246,7 +248,12 @@ bool Skip_Logo()
 
 WideChar const * Start_Notice()
 {
-	return In_Series() ? u"Gamma 1 (Ares 0.1) is active. This is a test version." : nullptr;
+	if (!In_Series()) {
+		return nullptr;
+	}
+	// Gamma 2 (0.2): its own version.
+	return Gamma_Series() >= 2 ? u"Gamma 2 (Ares 0.2) is active."
+		: u"Gamma 1 (Ares 0.1) is active. This is a test version.";
 }
 
 bool Open_Log()
@@ -317,6 +324,17 @@ bool Screenshot_Name(char * name, unsigned size, int number)
 {
 	if (!In_Series()) {
 		return false;
+	}
+	if (Gamma_Series() >= 2) {
+		// Gamma 2 (0.2): time-stamped names.
+		char stamp[0x20];
+		Stamp(stamp, sizeof stamp);
+		if (number == 0) {
+			std::snprintf(name, size, "SCRN.%s.bmp", stamp);
+		} else {
+			std::snprintf(name, size, "SCRN.%s.%d.bmp", stamp, number);
+		}
+		return true;
 	}
 	std::snprintf(name, size, "SCRN%04d.bmp", number);
 	return true;
@@ -413,6 +431,10 @@ void Add_Commands()
 	Add("AresDebugLog", u"Debug Logging", u"Turns writing the debug log on or off.", Toggle_Log);
 	Add("AresDumpTypes", u"Dump Type Data", u"Writes the type data and AI trigger weights to the debug log.", Dump_Types);
 	Add("AresAIControl", u"AI Assume Control", u"Has the computer take over your base.", Assume_Control);
+	if (Gamma_Series() >= 2) {
+		Add("AresDumpAIBasePlan", u"Dump AI Base Plan", u"Writes the computer players' base plans to the debug log.",
+			Dump_Base_Plan);
+	}
 }
 
 void Snapshot_Name(char * name, unsigned size)
@@ -424,6 +446,9 @@ void Snapshot_Name(char * name, unsigned size)
 
 void Take_Snapshot()
 {
+	if (Gamma2::Debug_Key_Refused(u"Map Snapshot")) {
+		return;
+	}
 	char name[0x40];
 	Snapshot_Name(name, sizeof name);
 	// "save a snapshot of the current game as a YRM map file": a
@@ -443,6 +468,9 @@ void Toggle_Log()
 
 void Dump_Types()
 {
+	if (Gamma2::Debug_Key_Refused(u"Dump Type Data")) {
+		return;
+	}
 	// "debug.log file writing must be turned on otherwise the data will
 	// not be written".
 	if (!Logging()) {
@@ -466,8 +494,34 @@ void Dump_Types()
 	}
 }
 
+void Dump_Base_Plan()
+{
+	if (Gamma2::Debug_Key_Refused(u"Dump AI Base Plan") || !Logging()) {
+		return;
+	}
+	Debug::Log("AI base plans (house: nodes; type, cell, placed or not):\n");
+	for (int index = 0; index < HouseClass::ArrayCount; ++index) {
+		HouseClass const * const house = HouseClass::ArrayItems[index];
+		if (house == nullptr || house->IsControlledByHuman()) {
+			continue;
+		}
+		DynamicVectorClass<BaseNodeClass> const & nodes = house->Base.BaseNodes;
+		Debug::Log("  %s: %d\n", house->Type != nullptr ? house->Type->ID : "?", nodes.Count);
+		for (int node = 0; node < nodes.Count; ++node) {
+			BaseNodeClass const & entry = nodes.Items[node];
+			int const type = entry.BuildingTypeIndex;
+			char const * const id = type >= 0 && type < BuildingTypeClass::Array.Count
+				? BuildingTypeClass::Array.Items[type]->ID : "?";
+			Debug::Log("    %s, %d,%d, %s\n", id, entry.MapCoords.X, entry.MapCoords.Y, entry.Placed ? "placed" : "planned");
+		}
+	}
+}
+
 void Assume_Control()
 {
+	if (Gamma2::Debug_Key_Refused(u"AI Assume Control")) {
+		return;
+	}
 	HouseClass * const player = HouseClass::CurrentPlayer;
 	if (player == nullptr) {
 		return;

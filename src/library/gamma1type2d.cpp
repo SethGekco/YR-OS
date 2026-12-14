@@ -139,6 +139,7 @@ void Read_General(CCINIClass * ini)
 		AllowParallelAIQueues = ini->ReadBool("GlobalControls", "AllowParallelAIQueues", AllowParallelAIQueues == 1) ? 1 : 0;
 	}
 	Gamma2::Read_Build_Limits(ini); // Gamma 2's AllowBypassBuildLimit=
+	Gamma2::Read_Debug_Keys(ini);   // and DebugKeysEnabled=
 }
 
 bool Parallel_Blocked(BuildingClass const * factory)

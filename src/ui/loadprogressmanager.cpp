@@ -18,6 +18,7 @@
 #include "library/alpha1.h"
 #include "library/alpha4.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -586,7 +587,14 @@ void LoadProgressManager::Draw()
 	Point2D const titleCorner{titleBox.X, titleBox.Y};
 	OwnerDraw::CopyPoint(&place, &titleCorner);
 	// In line as DrawTextBackdrop (align 2) and DrawText (style 2) do.
-	DrawTextBackdrop(title, ProgressSurface, place.X, place.Y, titleBox.Width, 2, false);
+	bool blankTitle = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2): a blank name is not darkened.
+		blankTitle = Library::Gamma2::Blank_Text(title);
+	}
+	if (!blankTitle) {
+		DrawTextBackdrop(title, ProgressSurface, place.X, place.Y, titleBox.Width, 2, false);
+	}
 	DrawText(title, ProgressSurface, &titleBox, pixel, 2);
 
 	if (!IsObserver()) {
@@ -652,7 +660,14 @@ void LoadProgressManager::Draw()
 		OwnerDraw::CopyPoint(&place, &briefCorner);
 		// In line as DrawTextBackdrop (the full width; its rectangle made
 		// by 0x42E410) and DrawText do.
-		DrawTextBackdrop(brief, ProgressSurface, place.X, place.Y, briefBox.Width, 0, true);
+		bool blankBrief = false;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 (Ares 0.2): a blank briefing is not darkened.
+			blankBrief = Library::Gamma2::Blank_Text(brief);
+		}
+		if (!blankBrief) {
+			DrawTextBackdrop(brief, ProgressSurface, place.X, place.Y, briefBox.Width, 0, true);
+		}
 		DrawText(brief, ProgressSurface, &briefBox, pixel, 0); // 0x554280
 	}
 

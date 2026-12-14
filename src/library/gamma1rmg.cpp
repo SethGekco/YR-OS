@@ -53,6 +53,19 @@ DefaultText const Defaults[] = {
 	{"Name:Desert", u"Desert"},
 	{"STT:RMGUrbanAreas", u"Choose whether urban areas will be present on the map."},
 };
+// Gamma 2 (0.2): ares.mix's thirteen.
+DefaultText const SecondDefaults[] = {
+	{"GUI:SelectCampaign", u"Select your Campaign"},
+	{"GUI:PlayMission", u"Play"},
+	{"STT:MultiEngineer", u"Engineers can capture damaged buildings only."},
+	{"STT:PlayerColorLilac", u"Choose this to be lilac."},
+	{"STT:PlayerColorLightBlue", u"Choose this to be light blue."},
+	{"STT:PlayerColorLime", u"Choose this to be lime."},
+	{"STT:PlayerColorTeal", u"Choose this to be teal."},
+	{"STT:PlayerColorBrown", u"Choose this to be brown."},
+	{"STT:PlayerColorCharcoal", u"Choose this to be dark grey."},
+	{"TXT_COMMAND_DISABLED", u"The %s command is not available."},
+};
 
 bool Same_Label(char const * first, char const * second)
 {
@@ -296,6 +309,13 @@ char16_t const * Default_String(char const * label)
 	for (DefaultText const & entry : Defaults) {
 		if (Same_Label(label, entry.Label)) {
 			return entry.Text;
+		}
+	}
+	if (Gamma_Series() >= 2) {
+		for (DefaultText const & entry : SecondDefaults) {
+			if (Same_Label(label, entry.Label)) {
+				return entry.Text;
+			}
 		}
 	}
 	return nullptr;

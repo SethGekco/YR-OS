@@ -730,14 +730,14 @@ vanilla changes first; rows not built yet say "planned".
 | Command line: `-DEBUG` → `-LOG`; new `-STRICT` and `-AI-CONTROL`; `-CD` | UI | planned |
 | Campaign buttons: `[UISettings] CampaignX` (battle, or no), `CampaignX.Image` (.shp, 260x136), `CampaignX.Palette` (.pal), `CampaignX.Subline` (CSF), `CampaignX.Tooltip` (CSF), X = 1 to 4 | UI | planned |
 | Colour drop-down: uimd.ini `[Colors] Count` (8 to 16, enforced, default 8), `SlotX.DisplayColor` (R,G,B), `SlotX.ColorScheme`, `SlotX.Tooltip` (CSF), `Observer.*` | UI | planned |
-| `[GlobalControls] DebugKeysEnabled` (boolean, default yes) | UI | planned |
-| Loading screen: blank country strings leave no dark boxes; start-up notice shows the version | UI | planned |
+| `[GlobalControls] DebugKeysEnabled` (boolean, default yes) | UI | built 12-13 (gamma2ui.cpp; Gamma 1's hotkeys): with no, Map Snapshot, Dump Type Data, AI Assume Control and the new Dump AI Base Plan (the computer houses' base nodes into the debug log) show TXT_COMMAND_DISABLED with the command's name in white instead. Modelled: the white scheme (White, else LightGrey), the dump's lines |
+| Loading screen: blank country strings leave no dark boxes; start-up notice shows the version | UI | built 12-13 (LoadProgressManager's country texts; gamma1tools.cpp Start_Notice): in series 2 a name or briefing of nothing but blanks has no dark box drawn behind it; the start-up notice names Gamma 2 (Ares 0.2). Modelled: what is blank, the notice's words |
 | Menu buttons: `[UISettings] SinglePlayerButton`, `NetworkButton`, `WWOnlineButton`, `MoviesAndCreditsButton`, `CampaignButton`, `SkirmishButton`, `SneakPeeksButton`, `PlayMoviesButton`, `ViewCreditsButton` (action, default `default`) | UI | planned |
 | UI colours: `[UISettings] Color.Border1` (167,190,197), `Color.Border2` (104,122,128), `Color.Text` (255,255,0), `Color.X.Text`, `Color.Selection` (255,0,0), `Color.X.Selection`, `Color.Disabled` (159,0,0), `Color.X.Disabled` | UI | planned |
 | RMG urban areas from rgdmd.ini: `[URBAN] Structures`, `Vehicles`, `Infantry` (lists) | UI | planned |
-| Screenshots get time-stamped names | UI | planned |
+| Screenshots get time-stamped names | UI | built 12-13 (gamma1tools.cpp Screenshot_Name): in series 2 SCRN.<YYYYMMDD-HHMMSS>.bmp, SCRN.<stamp>.<n>.bmp when that one is taken. Modelled: the name |
 | ares.ini `DirectX.Force` default | UI | planned |
-| ares.mix / ares.csf: 13 strings (0.1: 3) | notes | planned |
+| ares.mix / ares.csf: 13 strings (0.1: 3) | notes | built 12-13 (gamma1rmg.cpp Default_String): in series 2 the ten strings 0.2 adds (GUI:SelectCampaign, GUI:PlayMission, STT:MultiEngineer, the six STT:PlayerColor*, TXT_COMMAND_DISABLED) answer too when the tables lack them |
 | 0.2p1 fix (Launchpad): "bridges jammed by tank paradrop" | notes | planned |
 | 0.2p2 fixes (Launchpad): "AI team building", "PoweredBy aircraft", "Deployed.Damage", "SW tooltip length" | notes | planned |
 

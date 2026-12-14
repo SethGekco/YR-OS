@@ -1139,6 +1139,7 @@ int Theater_Medians(int theater, INIClass & ini, int value);
 //   log, only while it is written) and AresAIControl (Assume_Control:
 //   the player's house becomes a computer's, HouseClass::Become_Computer;
 //   not in a network game).
+// - Dump_Base_Plan: Gamma 2's AresDumpAIBasePlan (gamma2.h).
 // - Advanced_Surfaces (the end of Game::Allocate_Surfaces): each surface
 //   ares.ini names made again, its Memory= and Force3D= over gamemd's
 //   choice (Force3D puts it in video memory); gamemd's rule for the
@@ -1158,6 +1159,7 @@ bool Logging();
 char const * Log_Name();
 void Set_Stamp(char const * stamp);
 char const * Except_Name(char const * name);
+void Dump_Base_Plan();
 bool Screenshot_Name(char * name, unsigned size, int number);
 bool Write_Screenshot(FileClass * file, Surface * surface);
 bool Hi_Res_Modes();
