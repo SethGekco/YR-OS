@@ -18,6 +18,7 @@ class INIClass;
 class ObjectTypeClass;
 class OverlayTypeClass;
 class SuperWeaponTypeClass;
+class TechnoClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
 struct LightingStruct;
@@ -80,6 +81,29 @@ void Start_Dominator(SuperWeaponTypeClass const * type);
 // rules' own back, and ends the run once PsyDom is inactive. Around
 // PsyDom::Start and PsyDom::Update.
 void Swap_Dominator_Rules(bool in);
+// Gamma 2 (Ares 0.2): Read_Ares_Dominator makes each Type=PsychicDominator
+// weapon a clone with SW.Range= (DominatorCaptureRange), SW.Damage=
+// (DominatorDamage; 0 or lower deals none), SW.Warhead=,
+// SW.ActivationSound=, Dominator.FirstAnim=, .SecondAnim=,
+// .FireAtPercentage= and its own: Dominator_Anim_Height
+// (.FirstAnimHeight= 750 and .SecondAnimHeight= 0 leptons over the
+// ground), Dominator_Control_Anim (.ControlAnim=:
+// PermaControlledAnimationType), Dominator_Ripple (.Ripple=: the ion
+// ripple), Dominator_Damages, Dominator_Captures (.Capture=),
+// Dominator_Catches (.CaptureImmuneToPsionics= no,
+// .CaptureMindControlled= and .CapturePermaMindControlled= yes, then
+// SW.AffectsHouse= all and SW.AffectsTarget= infantry,units: a building
+// only when that names buildings) and Dominator_Permanent
+// (.PermanentCapture=: the victims stay out of other mind control's
+// reach). Light.* is Gamma 2's. Ares_Dominator: such a run in force.
+void Read_Ares_Dominator(SuperWeaponTypeClass const * type, INIClass * ini);
+bool Ares_Dominator();
+int Dominator_Anim_Height(bool second, int height);
+AnimTypeClass * Dominator_Control_Anim(AnimTypeClass * anim);
+bool Dominator_Ripple();
+bool Dominator_Damages();
+bool Dominator_Permanent();
+bool Dominator_Catches(TechnoClass * techno, bool catchable);
 // A clone's DomActivateSound=, else `sound`.
 int Dominator_Activate_Sound(SuperWeaponTypeClass const * type, int sound);
 
@@ -95,6 +119,21 @@ int Dominator_Activate_Sound(SuperWeaponTypeClass const * type, int sound);
 // told its index (gamemd tells the silo the kind, which the silo then
 // reads as an index: the original's 0). Without the series none of these
 // answers anything but the original's.
+// Gamma 2 (Ares 0.2): Read_Ares_Nuke makes each Type=MultiMissile weapon
+// a clone with SW.Damage= (below 0: the payload's; Nuke_Damage, the
+// payload's damage), SW.Warhead= (none: the payload's), Nuke.Payload=
+// (NukePayload), Nuke.TakeOff= ([General] NukeTakeOff), Nuke.PsiWarning=
+// (PSIWARN) and Nuke.SiloLaunch= (yes; Nuke_Silo_Launch: no drops the
+// payload from above the cell, as a one-time missile's); its sound is
+// Gamma 1's SW.ActivationSound= (DigSound). Its missile is its own
+// WeaponType='s, from any silo type the house has (Nuke_Any_Silo; gamemd
+// and Alpha 2's clones: the first silo type only); its payload is not
+// tagged, so it comes down as gamemd's (the NUKE warhead's flash and
+// NUKEBALL, Gamma 2's PreImpactAnim=).
+void Read_Ares_Nuke(SuperWeaponTypeClass const * type, INIClass * ini);
+int Nuke_Damage(int super, int damage);
+bool Nuke_Silo_Launch(SuperWeaponTypeClass const * type);
+bool Nuke_Any_Silo(SuperWeaponTypeClass const * type);
 bool Is_Nuke_Clone(SuperWeaponTypeClass const * type);
 // By a superweapon type's index (a silo's FiringSWType):
 bool Is_Nuke_Clone_At(int super);

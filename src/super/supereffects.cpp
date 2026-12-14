@@ -292,15 +292,24 @@ void LightningStorm::Start(int duration, int deferment, CellStruct cell, HouseCl
 	Duration = duration;
 	StartTime = Unsorted::CurrentFrame; // 0xA8ED84
 	Active = true;
-	for (int i = 0; i < HouseClass::ArrayCount; ++i) { // 0xA80238
-		HouseClass * const house = HouseClass::ArrayItems[i]; // 0xA8022C
-		if (Owner != nullptr && Owner->IsAlliedWith(house)) { // 0x4F9A50
-			continue;
+	bool jammed = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Lightning.RadarOutage=, .RadarOutageAffects=
+		// (Ares 0.2).
+		jammed = Library::Alpha5::Storm_Outage(Owner);
+	}
+	if (jammed) {
+	} else {
+		for (int i = 0; i < HouseClass::ArrayCount; ++i) { // 0xA80238
+			HouseClass * const house = HouseClass::ArrayItems[i]; // 0xA8022C
+			if (Owner != nullptr && Owner->IsAlliedWith(house)) { // 0x4F9A50
+				continue;
+			}
+			if (house->Defeated || HouseClass::MuteSWLaunches != 0) { // +0x1F5; 0xA8B538
+				continue;
+			}
+			house->CreateRadarOutage(duration); // 0x50BCD0
 		}
-		if (house->Defeated || HouseClass::MuteSWLaunches != 0) { // +0x1F5; 0xA8B538
-			continue;
-		}
-		house->CreateRadarOutage(duration); // 0x50BCD0
 	}
 	if (HouseClass::CurrentPlayer != nullptr) { // 0xA83D4C
 		HouseClass::CurrentPlayer->RecheckRadar = true; // +0x5779
@@ -326,12 +335,27 @@ void LightningStorm::Start(int duration, int deferment, CellStruct cell, HouseCl
 // gamemd 0x53A140 LightningStorm::Strike(CellStruct)
 void LightningStorm::Strike(CellStruct cell)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Lightning.Clouds= (Ares 0.2): none, no storm.
+		if (Library::Alpha5::Storm_Without_Clouds()) {
+			return;
+		}
+	}
 	CellClass * const target = MapClass::Instance.GetCellAt(cell); // 0x5657A0
 	// The cloud floats half the first bolt picture's height (toward zero)
 	// above the ground, converted to leptons, plus a bridge's height on a
 	// bridge cell (0xA9FA84) and the cell's level (0xA9FA90 a level).
-	SHPStruct const * const bolt = RulesClass::Instance->WeatherConBolts.Items[0]->GetImage(); // +0x2DC; slot 39
-	int z = TacticalClass::HeightFromPixels(bolt->Height / 2); // +0x4; 0x6D2120
+	int z;
+	bool placed = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Lightning.CloudHeight= (Ares 0.2).
+		placed = Library::Alpha5::Storm_Cloud_Z(&z);
+	}
+	if (placed) {
+	} else {
+		SHPStruct const * const bolt = RulesClass::Instance->WeatherConBolts.Items[0]->GetImage(); // +0x2DC; slot 39
+		z = TacticalClass::HeightFromPixels(bolt->Height / 2); // +0x4; 0x6D2120
+	}
 	if ((target->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0) { // +0x140, 0x100
 		z += InitialValues::g_a9fa84;
 	}
@@ -360,15 +384,24 @@ void LightningStorm::Strike2(CoordStruct coords)
 	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}); // 0x565730
 	CoordStruct boltAt;
 	cell->GetCellCoords(&boltAt); // 0x480A30
-	// The bolt's type by an unsigned remainder; an empty WeatherConBolts
-	// divides by zero in the executable (a crash) and here.
-	unsigned const pick = static_cast<unsigned>(ScenarioClass::Instance->Random.Random()) // +0x218; 0x65C780
-		% static_cast<unsigned>(rules->WeatherConBolts.Count); // +0x2E8
-	AnimTypeClass * const boltType = rules->WeatherConBolts.Items[pick]; // +0x2DC
-	// The executable lists a null bolt when the allocation fails; the
-	// allocation does not fail here.
-	AnimClass * const bolt = GameNew<AnimClass>(boltType, boltAt, 0, 1, 0x600u, 0, false); // 0x421EA0
-	BoltsPresent.AddItem(bolt); // 0xA9FA18, inline AddItem
+	bool unseen = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Lightning.Bolts= (Ares 0.2): none, the damage
+		// without a bolt.
+		unseen = Library::Alpha5::Storm_Without_Bolts();
+	}
+	if (unseen) {
+	} else {
+		// The bolt's type by an unsigned remainder; an empty WeatherConBolts
+		// divides by zero in the executable (a crash) and here.
+		unsigned const pick = static_cast<unsigned>(ScenarioClass::Instance->Random.Random()) // +0x218; 0x65C780
+			% static_cast<unsigned>(rules->WeatherConBolts.Count); // +0x2E8
+		AnimTypeClass * const boltType = rules->WeatherConBolts.Items[pick]; // +0x2DC
+		// The executable lists a null bolt when the allocation fails; the
+		// allocation does not fail here.
+		AnimClass * const bolt = GameNew<AnimClass>(boltType, boltAt, 0, 1, 0x600u, 0, false); // 0x421EA0
+		BoltsPresent.AddItem(bolt); // 0xA9FA18, inline AddItem
+	}
 
 	// The strike lands on the ground at the cell's centre: a bridge's
 	// height (0xA9FA84) on a bridge head, plus the level's (0xA9FA90 each).
@@ -430,12 +463,21 @@ void LightningStorm::Strike2(CoordStruct coords)
 	if (onInfantry || !changed) {
 		return;
 	}
-	int const pieces = ScenarioClass::Instance->Random.RandomRanged(2, 4); // 0x65C7E0
+	int fewest = 2;
+	int most = 4;
+	TypeList<AnimTypeClass *> const * debris = &rules->MetallicDebris; // +0x13C
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Lightning.DebrisMin=, .DebrisMax=, .Debris=
+		// (Ares 0.2).
+		Library::Alpha5::Storm_Debris_Range(&fewest, &most);
+		debris = Library::Alpha5::Storm_Debris(debris);
+	}
+	int const pieces = ScenarioClass::Instance->Random.RandomRanged(fewest, most); // 0x65C7E0
 	for (int i = 0; i < pieces; ++i) {
 		// The executable draws the type only once the allocation has
 		// succeeded, which it always does here.
-		int const index = ScenarioClass::Instance->Random.RandomRanged(0, rules->MetallicDebris.Count - 1); // +0x14C
-		GameNew<AnimClass>(rules->MetallicDebris.Items[index], where, 0, 1, 0x600u, 0, false); // +0x140
+		int const index = ScenarioClass::Instance->Random.RandomRanged(0, debris->Count - 1); // +0x14C
+		GameNew<AnimClass>(debris->Items[index], where, 0, 1, 0x600u, 0, false); // +0x140
 	}
 }
 
@@ -517,6 +559,11 @@ void LightningStorm::Update()
 		// short. The cell must be legal and at least LightningSeparation
 		// cells (the sum of both distances) from every cloud present, the
 		// cloud's cell its position divided by 256 toward zero.
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 Lightning.ScatterCount= (Ares 0.2): the clouds
+			// past this one.
+			Library::Alpha5::Storm_Scatter_More();
+		}
 		int const spread = RulesClass::Instance->LightningCellSpread >> 1; // +0x17A8
 		for (int tries = 3; tries > 0; --tries) {
 			CellStruct cell = Coords;
@@ -642,7 +689,12 @@ void PsyDom::Start(HouseClass * owner, CellStruct coords)
 	Coords = coords; // 0xA9FA48
 	CoordStruct centre;
 	MapClass::Instance.GetCellAt(Coords)->GetCoords(&centre); // 0x5657A0; slot 18
-	CoordStruct const where{centre.X, centre.Y, centre.Z + 750};
+	int height = 750;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Dominator.FirstAnimHeight= (Ares 0.2).
+		height = Library::Alpha2::Dominator_Anim_Height(false, height);
+	}
+	CoordStruct const where{centre.X, centre.Y, centre.Z + height};
 	// The executable keeps null when the allocation fails; it does not
 	// fail here.
 	Anim = GameNew<AnimClass>(rules->DominatorFirstAnim, where, 0, 1, 0x600u, 0, false); // 0x421EA0
@@ -716,22 +768,45 @@ void PsyDom::Fire()
 	// 18 of the cell).
 	CoordStruct centre;
 	map.GetCellAt(Coords)->GetCoords(&centre); // 0xA9FA48
-	IonBlastClass * const blast = new (std::nothrow) IonBlastClass(centre); // 0x14 bytes, 0x53CB10
-	bool made = true;
-	if constexpr (Fixes::Enabled) {
-		// FIX PsyDomBlastAllocNull: when the blast's allocation fails the
-		// executable writes its flag through null (a fault); this makes
-		// nothing then.
-		made = blast != nullptr;
+	bool ripple = true;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Dominator.Ripple= (Ares 0.2).
+		ripple = Library::Alpha2::Dominator_Ripple();
 	}
-	if (made) {
-		blast->DisableIonBeam = 1; // +0x10
+	if (ripple) {
+		IonBlastClass * const blast = new (std::nothrow) IonBlastClass(centre); // 0x14 bytes, 0x53CB10
+		bool made = true;
+		if constexpr (Fixes::Enabled) {
+			// FIX PsyDomBlastAllocNull: when the blast's allocation fails the
+			// executable writes its flag through null (a fault); this makes
+			// nothing then.
+			made = blast != nullptr;
+		}
+		if (made) {
+			blast->DisableIonBeam = 1; // +0x10
+		}
 	}
 	map.GetCellAt(Coords)->GetCoords(&centre);
+	int lift = 0;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Dominator.SecondAnimHeight= (Ares 0.2).
+		lift = Library::Alpha2::Dominator_Anim_Height(true, 0);
+		centre.Z += lift;
+	}
 	Anim = GameNew<AnimClass>(rules->DominatorSecondAnim, centre, 0, 1, 0x600u, 0, false); // +0x300; 0x421EA0; 0xA9FAC4
-	// Quirk kept: the damage is dealt in the name of the lightning storm's
-	// house (0xA9FACC), not the dominator's (0xA9FAC8).
-	map.DamageArea(centre, rules->DominatorDamage, nullptr, rules->DominatorWarhead, true, LightningStorm::Owner); // +0x30C, +0x2F8; 0x489280
+	if constexpr (Library::Points) {
+		centre.Z -= lift;
+	}
+	bool hurt = true;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 SW.Damage= (Ares 0.2): 0 or lower deals none.
+		hurt = Library::Alpha2::Dominator_Damages();
+	}
+	if (hurt) {
+		// Quirk kept: the damage is dealt in the name of the lightning storm's
+		// house (0xA9FACC), not the dominator's (0xA9FAC8).
+		map.DamageArea(centre, rules->DominatorDamage, nullptr, rules->DominatorWarhead, true, LightningStorm::Owner); // +0x30C, +0x2F8; 0x489280
+	}
 
 	// The capture: the cells within DominatorCaptureRange (at most 10) of
 	// the target cell, ring by ring, the count read from the table
@@ -777,6 +852,9 @@ void PsyDom::Fire()
 				// LIBRARY Alpha6 DomCaptureAll, DomCaptureBuildings (1.08 SE):
 				// a clone's catch takes the psionic-immune and buildings.
 				catchable = Library::Alpha6::Dominator_Catchable(techno, catchable);
+				// Gamma2 Dominator.Capture*=, SW.AffectsHouse=,
+				// SW.AffectsTarget= (Ares 0.2).
+				catchable = Library::Alpha2::Dominator_Catches(techno, catchable);
 			}
 			if (catchable) {
 				if (techno->MindControlledBy != nullptr) { // +0x2C0
@@ -795,12 +873,22 @@ void PsyDom::Fire()
 					}
 				}
 				techno->SetOwningHouse(Owner, true); // slot 245; 0xA9FAC8
-				techno->MindControlledByAUnit = true; // +0x2C4
+				bool permanent = true;
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma2 Dominator.PermanentCapture= (Ares 0.2).
+					permanent = Library::Alpha2::Dominator_Permanent();
+				}
+				techno->MindControlledByAUnit = permanent; // +0x2C4
 				CoordStruct where;
 				int const offsetZ = techno->GetTechnoType()->MindControlRingOffset; // +0x60C
 				techno->GetCoords(&where); // slot 18
 				where.Z += offsetZ;
-				AnimClass * const ring = GameNew<AnimClass>(rules->PermaControlledAnimationType, where, 0, 1, 0x600u, 0, false); // +0x324
+				AnimTypeClass * ringType = rules->PermaControlledAnimationType; // +0x324
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma2 Dominator.ControlAnim= (Ares 0.2).
+					ringType = Library::Alpha2::Dominator_Control_Anim(ringType);
+				}
+				AnimClass * const ring = GameNew<AnimClass>(ringType, where, 0, 1, 0x600u, 0, false);
 				techno->MindControlRingAnim = ring; // +0x2C8
 				if (ring != nullptr) {
 					ring->SetOwnerObject(techno); // 0x424B50

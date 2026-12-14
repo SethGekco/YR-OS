@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
+#include "library/alpha5.h"
 #include "library/gamma1.h"
 #include "map/mapclass.h"
 #include "unit/unitclass.h"
@@ -205,7 +206,7 @@ void Power_By(UnitClass * unit)
 
 CellStruct Rod_Cell(CellStruct cell)
 {
-	if (!In_Series() || Rods.empty()) {
+	if (!In_Series() || Rods.empty() || Alpha5::Storm_Ignores_Rods()) {
 		return cell;
 	}
 	long long const x = cell.X * 256 + 128;
@@ -249,7 +250,7 @@ CellStruct Rod_Cell(CellStruct cell)
 
 void Lightning_Damage(bool on)
 {
-	Lightning = on && In_Series();
+	Lightning = on && In_Series() && !Alpha5::Storm_Ignores_Rods();
 }
 
 void Rod_Damage(BuildingClass const * building, int * damage)

@@ -5,6 +5,7 @@
 #include "audio/vocclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
+#include "cell/cellclass.h"
 #include "convert/colorscheme.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
@@ -22,6 +23,7 @@
 #include "library/gamma2.h"
 #include "library/gamma2cursor.h"
 #include "library/library.h"
+#include "map/mapclass.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 #include "runtime/vectorclass.h"
@@ -30,6 +32,8 @@
 #include "super/nukeflash.h"
 #include "super/psydom.h"
 #include "super/superweapontypeclass.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -48,6 +52,12 @@ namespace {
 bool In_Series()
 {
 	return Alpha_Series() >= 2;
+}
+
+// Gamma 2 (Ares 0.2): its Type=MultiMissile weapons are nuke clones.
+bool Ares_Series()
+{
+	return Gamma_Series() >= 2;
 }
 
 // A type's own keys, kept by its kind and ID (a type freed and another
@@ -176,6 +186,17 @@ struct DominatorClone
 	// Series 3 (1.06): DomLight=, DomCapture=.
 	Given<bool> Light;
 	Given<bool> Capture;
+	// Gamma 2 (Ares 0.2): a Type=PsychicDominator weapon's.
+	bool Ares = false;
+	int FirstHeight = 750;          // Dominator.FirstAnimHeight=
+	int SecondHeight = 0;           // Dominator.SecondAnimHeight=
+	Given<AnimTypeClass *> ControlAnim; // Dominator.ControlAnim=
+	bool AresCapture = true;        // Dominator.Capture=
+	bool Ripple = true;             // Dominator.Ripple=
+	bool CaptureControlled = true;  // Dominator.CaptureMindControlled=
+	bool CapturePermanent = true;   // Dominator.CapturePermaMindControlled=
+	bool CaptureImmune = false;     // Dominator.CaptureImmuneToPsionics=
+	bool Permanent = true;          // Dominator.PermanentCapture=
 };
 DynamicVectorClass<DominatorClone *> Dominators;
 
@@ -191,11 +212,15 @@ int Dominator_Index(char const * id)
 
 DominatorClone const * Dominator_Of(SuperWeaponTypeClass const * type)
 {
-	if (type == nullptr || !In_Series()) {
+	if (type == nullptr) {
 		return nullptr;
 	}
 	int const index = Dominator_Index(type->ID);
-	return index != -1 ? Dominators.Items[index] : nullptr;
+	if (index == -1) {
+		return nullptr;
+	}
+	DominatorClone const * const clone = Dominators.Items[index];
+	return (clone->Ares ? Gamma_Series() >= 2 : In_Series()) ? clone : nullptr;
 }
 
 // Type=NewDominator makes the type a clone, another Type= undoes it; then
@@ -289,6 +314,10 @@ struct NukeClone
 	Given<WeaponTypeClass *> Payload;
 	Given<AnimTypeClass *> PsiWarning;
 	Given<bool> ScreenFlash;
+	// Gamma 2 (Ares 0.2): a Type=MultiMissile weapon's.
+	bool Ares = false;
+	Given<int> Damage;      // SW.Damage= (below 0: the payload's)
+	bool SiloLaunch = true; // Nuke.SiloLaunch=
 };
 DynamicVectorClass<NukeClone *> Nukes;
 
@@ -304,11 +333,15 @@ int Nuke_Index(char const * id)
 
 NukeClone const * Nuke_Of(SuperWeaponTypeClass const * type)
 {
-	if (type == nullptr || !In_Series()) {
+	if (type == nullptr) {
 		return nullptr;
 	}
 	int const index = Nuke_Index(type->ID);
-	return index != -1 ? Nukes.Items[index] : nullptr;
+	if (index == -1) {
+		return nullptr;
+	}
+	NukeClone const * const clone = Nukes.Items[index];
+	return (clone->Ares ? Ares_Series() : In_Series()) ? clone : nullptr;
 }
 
 NukeClone const * Nuke_At(int super)
@@ -405,7 +438,7 @@ int Tag_Index(BulletClass const * bullet)
 
 int Tagged(BulletClass const * bullet, bool payload)
 {
-	if (!In_Series()) {
+	if (!In_Series() && !Ares_Series()) {
 		return -1;
 	}
 	int const index = Tag_Index(bullet);
@@ -431,6 +464,17 @@ struct DominatorRun
 	int ChangeRate = 0;
 	bool Light = true;
 	bool Capture = true;
+	// Gamma 2 (Ares 0.2).
+	bool Ares = false;
+	SuperWeaponTypeClass const * Type = nullptr;
+	int FirstHeight = 750;
+	int SecondHeight = 0;
+	AnimTypeClass * ControlAnim = nullptr;
+	bool Ripple = true;
+	bool CaptureControlled = true;
+	bool CapturePermanent = true;
+	bool CaptureImmune = false;
+	bool Permanent = true;
 };
 // The clone's run in force (Active), and the rules' own values while the
 // clone's stand in their place (Swapped).
@@ -709,13 +753,28 @@ void Start_Dominator(SuperWeaponTypeClass const * type)
 	bool const later = Alpha_Series() >= 3;
 	Running.Light = !later || clone->Light.Or(true);
 	Running.Capture = !later || clone->Capture.Or(true);
+	// Gamma 2 (Ares 0.2): Light.* is Gamma 2's (the readers ask it while
+	// no Alpha 2 clone runs, as here).
+	Running.Ares = clone->Ares;
+	Running.Type = type;
+	if (clone->Ares) {
+		Running.Capture = clone->AresCapture;
+		Running.FirstHeight = clone->FirstHeight;
+		Running.SecondHeight = clone->SecondHeight;
+		Running.ControlAnim = clone->ControlAnim.Or(rules->PermaControlledAnimationType);
+		Running.Ripple = clone->Ripple;
+		Running.CaptureControlled = clone->CaptureControlled;
+		Running.CapturePermanent = clone->CapturePermanent;
+		Running.CaptureImmune = clone->CaptureImmune;
+		Running.Permanent = clone->Permanent;
+	}
 }
 
 void Swap_Dominator_Rules(bool in)
 {
 	RulesClass * const rules = RulesClass::Instance;
 	if (in) {
-		if (Running.Active && !Swapped && rules != nullptr && In_Series()) {
+		if (Running.Active && !Swapped && rules != nullptr && (In_Series() || (Running.Ares && Gamma_Series() >= 2))) {
 			Saved.Warhead = rules->DominatorWarhead;
 			Saved.FirstAnim = rules->DominatorFirstAnim;
 			Saved.SecondAnim = rules->DominatorSecondAnim;
@@ -752,7 +811,83 @@ bool Is_Nuke_Clone_At(int super)
 int Nuke_Activate_Sound(SuperWeaponTypeClass const * type, int sound)
 {
 	NukeClone const * const clone = Nuke_Of(type);
+	if (clone != nullptr && clone->Ares) {
+		// Gamma 1's SW.ActivationSound= (Nuke.Sound= in 0.1).
+		return Gamma1::Nuke_Sound(type, sound);
+	}
 	return clone != nullptr ? clone->ActivateSound.Or(sound) : sound;
+}
+
+int Nuke_Damage(int super, int damage)
+{
+	NukeClone const * const clone = Nuke_At(super);
+	return clone != nullptr ? clone->Damage.Or(damage) : damage;
+}
+
+bool Nuke_Silo_Launch(SuperWeaponTypeClass const * type)
+{
+	NukeClone const * const clone = Nuke_Of(type);
+	return clone == nullptr || !clone->Ares || clone->SiloLaunch;
+}
+
+bool Nuke_Any_Silo(SuperWeaponTypeClass const * type)
+{
+	NukeClone const * const clone = Nuke_Of(type);
+	return clone != nullptr && clone->Ares;
+}
+
+void Read_Ares_Nuke(SuperWeaponTypeClass const * type, INIClass * ini)
+{
+	if (!Ares_Series() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	int index = Nuke_Index(type->ID);
+	if (type->Type != 0) {
+		if (index != -1 && Nukes.Items[index]->Ares) {
+			delete Nukes.Items[index];
+			Nukes.RemoveItem(index);
+		}
+		return;
+	}
+	if (index == -1) {
+		NukeClone * const made = new NukeClone{};
+		std::strncpy(made->ID, type->ID, sizeof(made->ID) - 1);
+		made->Ares = true;
+		Nukes.AddItem(made);
+		index = Nukes.Count - 1;
+	}
+	NukeClone & clone = *Nukes.Items[index];
+	if (!clone.Ares) {
+		return;
+	}
+	char const * const section = type->ID;
+	char value[0x80];
+	auto const given = [&](char const * key) {
+		return ini->ReadString(section, key, "", value, sizeof(value)) != 0;
+	};
+	auto const anim = [&](char const * key, Given<AnimTypeClass *> & field) {
+		if (given(key)) {
+			field.Value = AnimTypeClass::FindOrAllocate(value);
+			field.Set = true;
+		}
+	};
+	if (given("SW.Damage")) {
+		int const damage = ini->ReadInteger(section, "SW.Damage", -1);
+		clone.Damage.Value = damage;
+		clone.Damage.Set = damage >= 0;
+	}
+	if (given("SW.Warhead")) {
+		bool const none = Platform_Stricmp(value, "none") == 0;
+		clone.Warhead.Value = none ? nullptr : WarheadTypeClass::FindOrAllocate(value);
+		clone.Warhead.Set = !none;
+	}
+	if (given("Nuke.Payload")) {
+		clone.Payload.Value = WeaponTypeClass::FindOrAllocate(value);
+		clone.Payload.Set = true;
+	}
+	anim("Nuke.TakeOff", clone.TakeOff);
+	anim("Nuke.PsiWarning", clone.PsiWarning);
+	clone.SiloLaunch = ini->ReadBool(section, "Nuke.SiloLaunch", clone.SiloLaunch);
 }
 
 AnimTypeClass * Nuke_Psi_Warning(int super)
@@ -816,6 +951,13 @@ void Tag_Nuke(BulletClass const * bullet, int super, bool payload)
 	if (bullet == nullptr) {
 		return;
 	}
+	// Gamma 2 (Ares 0.2): a Type=MultiMissile payload comes down as
+	// gamemd's (its warhead NUKE's flash and NUKEBALL, PreImpactAnim=).
+	NukeClone const * const clone = Nuke_At(super);
+	if (payload && clone != nullptr && clone->Ares) {
+		Untag_Nuke(bullet);
+		return;
+	}
 	int const index = Tag_Index(bullet);
 	if (index != -1) {
 		Tags.Items[index]->Super = super;
@@ -870,7 +1012,139 @@ bool Dominator_Lit()
 
 bool Dominator_Captures()
 {
+	if (Ares_Dominator()) {
+		return Running.Capture;
+	}
 	return !Running.Active || !In_Series() || Running.Capture;
+}
+
+void Read_Ares_Dominator(SuperWeaponTypeClass const * type, INIClass * ini)
+{
+	if (Gamma_Series() < 2 || type == nullptr || ini == nullptr) {
+		return;
+	}
+	int index = Dominator_Index(type->ID);
+	if (type->Type != 7) {
+		if (index != -1 && Dominators.Items[index]->Ares) {
+			delete Dominators.Items[index];
+			Dominators.RemoveItem(index);
+		}
+		return;
+	}
+	if (index == -1) {
+		DominatorClone * const made = new DominatorClone{};
+		std::strncpy(made->ID, type->ID, sizeof(made->ID) - 1);
+		made->Ares = true;
+		Dominators.AddItem(made);
+		index = Dominators.Count - 1;
+	}
+	DominatorClone & clone = *Dominators.Items[index];
+	if (!clone.Ares) {
+		return;
+	}
+	char const * const section = type->ID;
+	char value[0x80];
+	auto const given = [&](char const * key) {
+		return ini->ReadString(section, key, "", value, sizeof(value)) != 0;
+	};
+	auto const number = [&](char const * key, Given<int> & field) {
+		if (given(key)) {
+			field.Value = ini->ReadInteger(section, key, field.Value);
+			field.Set = true;
+		}
+	};
+	auto const anim = [&](char const * key, Given<AnimTypeClass *> & field) {
+		if (given(key)) {
+			field.Value = AnimTypeClass::FindOrAllocate(value);
+			field.Set = true;
+		}
+	};
+	// SW.Range=: the capture's radius in cells (w,h: the width).
+	if (given("SW.Range")) {
+		clone.CaptureRange.Value = static_cast<int>(std::atof(value));
+		clone.CaptureRange.Set = true;
+	}
+	number("SW.Damage", clone.Damage);
+	if (given("SW.Warhead")) {
+		clone.Warhead.Value = WarheadTypeClass::FindOrAllocate(value);
+		clone.Warhead.Set = true;
+	}
+	if (given("SW.ActivationSound")) {
+		int const sound = VocClass::FindIndex(value);
+		if (sound != -1) {
+			clone.ActivateSound.Value = sound;
+			clone.ActivateSound.Set = true;
+		}
+	}
+	anim("Dominator.FirstAnim", clone.FirstAnim);
+	anim("Dominator.SecondAnim", clone.SecondAnim);
+	number("Dominator.FireAtPercentage", clone.FireAtPercentage);
+	clone.FirstHeight = ini->ReadInteger(section, "Dominator.FirstAnimHeight", clone.FirstHeight);
+	clone.SecondHeight = ini->ReadInteger(section, "Dominator.SecondAnimHeight", clone.SecondHeight);
+	anim("Dominator.ControlAnim", clone.ControlAnim);
+	clone.AresCapture = ini->ReadBool(section, "Dominator.Capture", clone.AresCapture);
+	clone.Ripple = ini->ReadBool(section, "Dominator.Ripple", clone.Ripple);
+	clone.CaptureControlled = ini->ReadBool(section, "Dominator.CaptureMindControlled", clone.CaptureControlled);
+	clone.CapturePermanent = ini->ReadBool(section, "Dominator.CapturePermaMindControlled", clone.CapturePermanent);
+	clone.CaptureImmune = ini->ReadBool(section, "Dominator.CaptureImmuneToPsionics", clone.CaptureImmune);
+	clone.Permanent = ini->ReadBool(section, "Dominator.PermanentCapture", clone.Permanent);
+}
+
+bool Ares_Dominator()
+{
+	return Running.Active && Running.Ares && Gamma_Series() >= 2;
+}
+
+int Dominator_Anim_Height(bool second, int height)
+{
+	if (!Ares_Dominator()) {
+		return height;
+	}
+	return second ? Running.SecondHeight : Running.FirstHeight;
+}
+
+AnimTypeClass * Dominator_Control_Anim(AnimTypeClass * anim)
+{
+	return Ares_Dominator() ? Running.ControlAnim : anim;
+}
+
+bool Dominator_Ripple()
+{
+	return !Ares_Dominator() || Running.Ripple;
+}
+
+bool Dominator_Damages()
+{
+	return !Ares_Dominator() || Running.Damage > 0;
+}
+
+bool Dominator_Permanent()
+{
+	return !Ares_Dominator() || Running.Permanent;
+}
+
+bool Dominator_Catches(TechnoClass * techno, bool catchable)
+{
+	if (!Ares_Dominator() || techno == nullptr) {
+		return catchable;
+	}
+	TechnoTypeClass const * const type = techno->GetTechnoType();
+	if ((type->ImmuneToPsionics && !Running.CaptureImmune) || techno->IsIronCurtained() || type->BalloonHover
+		|| techno->IsInAir()) {
+		return false;
+	}
+	if (techno->MindControlledBy != nullptr && !Running.CaptureControlled) {
+		return false;
+	}
+	if (techno->MindControlledByAUnit && !Running.CapturePermanent) {
+		return false;
+	}
+	CellStruct at;
+	techno->GetMapCoords(&at);
+	bool const water = MapClass::Instance.GetCellAt(at)->Land == LandType::Water;
+	return Gamma2::Affects(Running.Type, PsyDom::Owner, techno, water,
+		Gamma2::Affects_Owner | Gamma2::Affects_Allies | Gamma2::Affects_Enemies,
+		Gamma2::Target_Infantry | Gamma2::Target_Units);
 }
 
 int Dominator_Ambient(int ambient)

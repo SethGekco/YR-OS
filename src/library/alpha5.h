@@ -11,6 +11,7 @@ class AircraftTypeClass;
 class AnimTypeClass;
 class CCINIClass;
 class EBolt;
+class HouseClass;
 class INIClass;
 class TechnoClass;
 class TechnoTypeClass;
@@ -19,6 +20,8 @@ class SuperWeaponTypeClass;
 struct LightingStruct;
 class WeaponTypeClass;
 struct RocketStruct;
+template <class T>
+class TypeList;
 
 namespace Library {
 namespace Alpha5 {
@@ -163,6 +166,34 @@ char const * Storm_Text2(char const * label);
 bool Storm_Lit();
 LightingStruct const * Storm_Lighting();
 int Storm_Ambient(int ambient);
+// Gamma 2 (Ares 0.2): Read_Ares_Storm makes each Type=LightningStorm
+// weapon a clone with its own SW.Range= (the diameter: LightningCellSpread),
+// SW.Damage=, SW.Warhead=, SW.Deferment=, SW.ActivationSound= and
+// Lightning.Duration= (-1: on until stopped), .HitDelay=, .ScatterDelay=,
+// .Separation=, .PrintText=, .BoltExplosion=, .Sounds=, .Clouds=, .Bolts=;
+// its launch (SuperClass::ClickFire's case 2) and steps run it as a
+// clone's. Its own: Storm_Outage (LightningStorm::Start) jams the radars
+// of Lightning.RadarOutageAffects= (enemies) for Lightning.RadarOutage=
+// frames ([General] LightningStormDuration); Storm_Scatter_More (Update's
+// scatter) adds the Lightning.ScatterCount= clouds past the first; a delay
+// or count of 0 or lower strikes none of those; Storm_Without_Clouds
+// (Strike): an empty Lightning.Clouds= forms none; Storm_Cloud_Z:
+// Lightning.CloudHeight= (leptons; on the ground with no bolts); Storm_
+// Without_Bolts (Strike2): an empty Lightning.Bolts= strikes unseen;
+// Storm_Debris_Range, Storm_Debris: Lightning.DebrisMin=, .DebrisMax=,
+// .Debris= (MetallicDebris); Storm_Ignores_Rods:
+// Lightning.IgnoreLightningRod= (Gamma 2's rods neither draw the clouds
+// nor change the damage). Light.* is Gamma 2's (Storm_Lighting and the
+// rest hand it on while no Alpha 5 clone runs).
+void Read_Ares_Storm(SuperWeaponTypeClass const * type, INIClass * ini);
+bool Storm_Outage(HouseClass * owner);
+bool Storm_Without_Clouds();
+bool Storm_Without_Bolts();
+bool Storm_Cloud_Z(int * z);
+void Storm_Debris_Range(int * fewest, int * most);
+TypeList<AnimTypeClass *> const * Storm_Debris(TypeList<AnimTypeClass *> const * list);
+void Storm_Scatter_More();
+bool Storm_Ignores_Rods();
 void Reset_Storms();
 
 // [General] ShowTechLevelSlider=yes (Adding_Tech_Level_Slider.htm): the

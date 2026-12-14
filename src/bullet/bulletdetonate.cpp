@@ -538,8 +538,9 @@ void BulletClass::NukeMaker()
 			if (weapon == nullptr || weapon->Projectile == nullptr) {
 				return;
 			}
-			BulletClass * const bullet = weapon->Projectile->CreateBullet(target, Owner, weapon->Damage,
-				Library::Alpha2::Nuke_Warhead(clone, weapon->Warhead), weapon->Speed, true);
+			BulletClass * const bullet = weapon->Projectile->CreateBullet(target, Owner,
+				Library::Alpha2::Nuke_Damage(clone, weapon->Damage), Library::Alpha2::Nuke_Warhead(clone, weapon->Warhead),
+				weapon->Speed, true);
 			if (bullet == nullptr) {
 				return;
 			}

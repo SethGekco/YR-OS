@@ -12,6 +12,8 @@
 #include "graphics/shpstruct.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/alpha2.h"
+#include "library/alpha5.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -184,6 +186,9 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 	Gamma2::Read_Super_AI_Keys(type, ini);
 	Gamma2::Read_Super_Cost_Keys(type, ini);
 	Gamma2::Read_Super_Light_Keys(type, ini);
+	Alpha5::Read_Ares_Storm(type, ini);
+	Alpha2::Read_Ares_Nuke(type, ini);
+	Alpha2::Read_Ares_Dominator(type, ini);
 	Sonar_Action(type);
 }
 

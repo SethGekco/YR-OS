@@ -1,11 +1,14 @@
 #include "library/alpha5.h"
 
 #include "animtype/animtypeclass.h"
+#include "anim/animclass.h"
 #include "audio/vocclass.h"
+#include "house/houseclass.h"
 #include "ini/iniclass.h"
 #include "library/alpha7.h"
 #include "library/gamma2.h"
 #include "library/library.h"
+#include "map/mapclass.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 #include "runtime/vectorclass.h"
@@ -15,10 +18,13 @@
 #include "super/superweapontypeclass.h"
 #include "types/warheadtypeclass.h"
 
+#include <climits>
+#include <cstdlib>
 #include <cstring>
 #include <utility>
 
-// Not game functions: library Alpha 5's lightning storm clones (alpha5.h).
+// Not game functions: library Alpha 5's lightning storm clones (alpha5.h),
+// and Gamma 2's Type=LightningStorm weapons (Ares 0.2), run as clones.
 
 namespace Library {
 namespace Alpha5 {
@@ -28,6 +34,12 @@ namespace {
 bool In_Series()
 {
 	return Alpha_Series() >= 5;
+}
+
+// Gamma 2 (Ares 0.2): its Type=LightningStorm weapons are clones too.
+bool Ares_Series()
+{
+	return Gamma_Series() >= 2;
 }
 
 // A key's value and whether it was given.
@@ -69,6 +81,17 @@ struct StormClone
 	Given<int> Blue;
 	Given<int> Ground;
 	Given<int> Level;
+	// Gamma 2 (Ares 0.2): a Type=LightningStorm weapon's.
+	bool Ares = false;
+	Given<int> Outage;       // Lightning.RadarOutage=
+	int OutageAffects = Gamma2::Affects_Enemies; // Lightning.RadarOutageAffects=
+	int ScatterCount = 1;    // Lightning.ScatterCount=
+	bool IgnoreRods = false; // Lightning.IgnoreLightningRod=
+	int DebrisMin = 2;       // Lightning.DebrisMin=
+	int DebrisMax = 4;       // Lightning.DebrisMax=
+	int CloudHeight = -1;    // Lightning.CloudHeight= (leptons)
+	bool DebrisGiven = false;
+	TypeList<AnimTypeClass *> Debris; // Lightning.Debris=
 };
 
 DynamicVectorClass<StormClone *> Storms;
@@ -97,6 +120,15 @@ struct StormRun
 	bool Light = false;
 	int Ambient = 0;
 	LightingStruct Lighting{};
+	bool Ares = false;
+	int Outage = 0;
+	int OutageAffects = Gamma2::Affects_Enemies;
+	int ScatterCount = 1;
+	bool IgnoreRods = false;
+	int DebrisMin = 2;
+	int DebrisMax = 4;
+	int CloudHeight = -1;
+	TypeList<AnimTypeClass *> Debris;
 };
 
 StormRun Running;
@@ -277,7 +309,10 @@ void Start_Storm(SuperWeaponTypeClass const * type)
 	if (LightningStorm::Active || LightningStorm::Deferment > 0) {
 		return;
 	}
-	StormClone const * const clone = In_Series() ? Storm_Of(type) : nullptr;
+	StormClone const * clone = Storm_Of(type);
+	if (clone != nullptr && !(clone->Ares ? Ares_Series() : In_Series())) {
+		clone = nullptr;
+	}
 	RulesClass const * const rules = RulesClass::Instance;
 	ScenarioClass const * const scenario = ScenarioClass::Instance;
 	if (clone == nullptr || rules == nullptr || scenario == nullptr) {
@@ -301,6 +336,25 @@ void Start_Storm(SuperWeaponTypeClass const * type)
 	Running.Clouds = clone->CloudsGiven ? clone->Clouds : rules->WeatherConClouds;
 	Running.Bolts = clone->BoltsGiven ? clone->Bolts : rules->WeatherConBolts;
 	Running.BoltExplosion = clone->BoltExplosion.Or(rules->WeatherConBoltExplosion);
+	Running.Ares = clone->Ares;
+	if (clone->Ares) {
+		Running.Outage = clone->Outage.Or(rules->LightningStormDuration);
+		Running.OutageAffects = clone->OutageAffects;
+		Running.ScatterCount = clone->ScatterCount;
+		Running.IgnoreRods = clone->IgnoreRods;
+		Running.DebrisMin = clone->DebrisMin < 0 ? 0 : clone->DebrisMin;
+		Running.DebrisMax = clone->DebrisMax < Running.DebrisMin ? Running.DebrisMin : clone->DebrisMax;
+		Running.CloudHeight = clone->CloudHeight;
+		Running.Debris = clone->DebrisGiven ? clone->Debris : rules->MetallicDebris;
+		// A delay (or a count) of 0 or lower: none of those hits, as a
+		// delay the game does not reach.
+		if (Running.HitDelay <= 0) {
+			Running.HitDelay = INT_MAX;
+		}
+		if (Running.ScatterDelay <= 0 || Running.ScatterCount <= 0) {
+			Running.ScatterDelay = INT_MAX;
+		}
+	}
 	// Lighting= on unless the key says no (as a Dominator clone's).
 	Running.Light = clone->Lighting.Or(true);
 	Running.Ambient = clone->Ambient.Or(scenario->IonAmbient);
@@ -318,7 +372,7 @@ void Swap_Storm_Rules(bool in)
 {
 	RulesClass * const rules = RulesClass::Instance;
 	if (in) {
-		if (Running.Active && !Swapped && rules != nullptr && In_Series()) {
+		if (Running.Active && !Swapped && rules != nullptr && (In_Series() || (Running.Ares && Ares_Series()))) {
 			Swap_Values(rules);
 			Swapped = true;
 		}
@@ -380,6 +434,210 @@ int Storm_Ambient(int ambient)
 bool Is_Clone(SuperWeaponTypeClass const * type)
 {
 	return Storm_Of(type) != nullptr;
+}
+
+void Read_Ares_Storm(SuperWeaponTypeClass const * type, INIClass * ini)
+{
+	if (!Ares_Series() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	StormClone * clone = Storm_Of(type);
+	if (type->Type != 2) {
+		if (clone != nullptr && clone->Ares) {
+			Storms.RemoveItem(Storms.FindItemIndex(clone));
+			delete clone;
+		}
+		return;
+	}
+	if (clone == nullptr) {
+		clone = new StormClone;
+		std::strncpy(clone->ID, type->ID, sizeof(clone->ID) - 1);
+		clone->Ares = true;
+		Storms.AddItem(clone);
+	}
+	if (!clone->Ares) {
+		return;
+	}
+	char const * const section = type->ID;
+	char value[0x200];
+	// A key given, even empty ("\x01": not there).
+	auto const given = [&](char const * key) {
+		ini->ReadString(section, key, "\x01", value, sizeof(value));
+		return std::strcmp(value, "\x01") != 0;
+	};
+	auto const number = [&](char const * key, Given<int> & field) {
+		if (given(key) && value[0] != '\0') {
+			field.Value = ini->ReadInteger(section, key, field.Value);
+			field.Set = true;
+		}
+	};
+	auto const list = [&](char const * key, bool & set, TypeList<AnimTypeClass *> & anims) {
+		if (given(key)) {
+			set = true;
+			Read_Anims(value, anims);
+		}
+	};
+	// SW.Range=: a single value the storm's diameter (w,h: the width).
+	if (given("SW.Range") && value[0] != '\0') {
+		clone->CellSpread.Value = static_cast<int>(std::atof(value));
+		clone->CellSpread.Set = true;
+	}
+	number("SW.Damage", clone->Damage);
+	if (given("SW.Warhead") && value[0] != '\0') {
+		clone->Warhead.Value = WarheadTypeClass::FindOrAllocate(value);
+		clone->Warhead.Set = true;
+	}
+	number("SW.Deferment", clone->Deferment);
+	if (given("SW.ActivationSound") && value[0] != '\0') {
+		int const index = VocClass::FindIndex(value);
+		if (index != -1) {
+			clone->Sound.Value = index;
+			clone->Sound.Set = true;
+		}
+	}
+	number("Lightning.Duration", clone->Duration);
+	number("Lightning.RadarOutage", clone->Outage);
+	if (given("Lightning.RadarOutageAffects")) {
+		clone->OutageAffects = Gamma2::Houses_Of(value, clone->OutageAffects);
+	}
+	number("Lightning.HitDelay", clone->HitDelay);
+	number("Lightning.ScatterDelay", clone->ScatterDelay);
+	clone->ScatterCount = ini->ReadInteger(section, "Lightning.ScatterCount", clone->ScatterCount);
+	number("Lightning.Separation", clone->Separation);
+	if (given("Lightning.PrintText") && value[0] != '\0') {
+		clone->PrintText.Value = ini->ReadBool(section, "Lightning.PrintText", clone->PrintText.Value);
+		clone->PrintText.Set = true;
+	}
+	clone->IgnoreRods = ini->ReadBool(section, "Lightning.IgnoreLightningRod", clone->IgnoreRods);
+	clone->DebrisMin = ini->ReadInteger(section, "Lightning.DebrisMin", clone->DebrisMin);
+	clone->DebrisMax = ini->ReadInteger(section, "Lightning.DebrisMax", clone->DebrisMax);
+	clone->CloudHeight = ini->ReadInteger(section, "Lightning.CloudHeight", clone->CloudHeight);
+	if (given("Lightning.BoltExplosion") && value[0] != '\0') {
+		clone->BoltExplosion.Value = AnimTypeClass::FindOrAllocate(value);
+		clone->BoltExplosion.Set = true;
+	}
+	if (given("Lightning.Sounds")) {
+		clone->SoundsGiven = true;
+		clone->Sounds.Clear();
+		for (char * piece = std::strtok(value, ","); piece != nullptr; piece = std::strtok(nullptr, ",")) {
+			while (*piece == ' ') {
+				++piece;
+			}
+			int const index = VocClass::FindIndex(piece);
+			if (index != -1) {
+				clone->Sounds.AddItem(index);
+			}
+		}
+	}
+	list("Lightning.Clouds", clone->CloudsGiven, clone->Clouds);
+	list("Lightning.Bolts", clone->BoltsGiven, clone->Bolts);
+	list("Lightning.Debris", clone->DebrisGiven, clone->Debris);
+}
+
+namespace {
+
+// An Ares storm runs (its values in Running).
+bool Ares_Runs()
+{
+	return Running.Active && Running.Ares && Ares_Series();
+}
+
+} // namespace
+
+bool Storm_Outage(HouseClass * owner)
+{
+	if (!Ares_Runs()) {
+		return false;
+	}
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
+		HouseClass * const house = HouseClass::ArrayItems[i];
+		if (!Gamma2::House_Allowed(Running.OutageAffects, owner, house)) {
+			continue;
+		}
+		if (house->Defeated || HouseClass::MuteSWLaunches != 0) {
+			continue;
+		}
+		house->CreateRadarOutage(Running.Outage);
+	}
+	return true;
+}
+
+bool Storm_Without_Clouds()
+{
+	return Ares_Runs() && RulesClass::Instance->WeatherConClouds.Count == 0;
+}
+
+bool Storm_Without_Bolts()
+{
+	return Ares_Runs() && RulesClass::Instance->WeatherConBolts.Count == 0;
+}
+
+bool Storm_Cloud_Z(int * z)
+{
+	if (!Ares_Runs()) {
+		return false;
+	}
+	if (Running.CloudHeight >= 0) {
+		*z = Running.CloudHeight;
+		return true;
+	}
+	// No bolt to stand the cloud on: on the ground.
+	if (RulesClass::Instance->WeatherConBolts.Count == 0) {
+		*z = 0;
+		return true;
+	}
+	return false;
+}
+
+void Storm_Debris_Range(int * fewest, int * most)
+{
+	if (!Ares_Runs()) {
+		return;
+	}
+	*fewest = Running.Debris.Count > 0 ? Running.DebrisMin : 0;
+	*most = Running.Debris.Count > 0 ? Running.DebrisMax : 0;
+}
+
+TypeList<AnimTypeClass *> const * Storm_Debris(TypeList<AnimTypeClass *> const * list)
+{
+	return Ares_Runs() ? &Running.Debris : list;
+}
+
+void Storm_Scatter_More()
+{
+	if (!Ares_Runs()) {
+		return;
+	}
+	RulesClass const * const rules = RulesClass::Instance;
+	int const spread = rules->LightningCellSpread >> 1;
+	for (int extra = 1; extra < Running.ScatterCount; ++extra) {
+		// As LightningStorm::Update's one: three tries.
+		for (int tries = 3; tries > 0; --tries) {
+			CellStruct cell = LightningStorm::Coords;
+			cell.X = static_cast<short>(cell.X + ScenarioClass::Instance->Random.RandomRanged(-spread, spread));
+			cell.Y = static_cast<short>(cell.Y + ScenarioClass::Instance->Random.RandomRanged(-spread, spread));
+			bool tooClose = false;
+			for (int j = 0; j < LightningStorm::CloudsPresent.Count; ++j) {
+				CoordStruct at;
+				LightningStorm::CloudsPresent.Items[j]->GetCoords(&at);
+				int const dx = cell.X - static_cast<short>(at.X / 256);
+				int const dy = cell.Y - static_cast<short>(at.Y / 256);
+				if ((dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy) < rules->LightningSeparation) {
+					tooClose = true;
+					break;
+				}
+			}
+			if (MapClass::Instance.CoordinatesLegal(cell) && !tooClose) {
+				LightningStorm::Strike(Gamma2::Rod_Cell(cell));
+				break;
+			}
+		}
+	}
+}
+
+bool Storm_Ignores_Rods()
+{
+	return Ares_Runs() && Running.IgnoreRods;
 }
 
 void Reset_Storms()

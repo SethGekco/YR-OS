@@ -1507,9 +1507,10 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 			}
 			int const self = Type->ArrayIndex;
 			int const sound = Library::Alpha2::Nuke_Activate_Sound(Type, rules->DigSound);
-			if (IsOneTime && IsPresent) {
+			if ((IsOneTime && IsPresent) || !Library::Alpha2::Nuke_Silo_Launch(Type)) {
 				// A one-time clone falls as the original's, its Payload
-				// with its Warhead under its PsiWarning.
+				// with its Warhead under its PsiWarning (Gamma 2: so does
+				// one with Nuke.SiloLaunch=no, its SW.Damage= dealt).
 				CoordStruct target{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
 				target.Z = map.GetZPos(target);
 				if (OnBridge(map.GetCellAt(cell))) {
@@ -1520,8 +1521,9 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 				CoordStruct const from{target.X, target.Y, target.Z + 20000};
 				BulletClass * bullet = nullptr;
 				if (weapon != nullptr && weapon->Projectile != nullptr) {
-					bullet = weapon->Projectile->CreateBullet(targetCell, nullptr, weapon->Damage,
-						Library::Alpha2::Nuke_Warhead(self, weapon->Warhead), weapon->Speed, false);
+					bullet = weapon->Projectile->CreateBullet(targetCell, nullptr,
+						Library::Alpha2::Nuke_Damage(self, weapon->Damage), Library::Alpha2::Nuke_Warhead(self, weapon->Warhead),
+						weapon->Speed, false);
 				}
 				if (bullet != nullptr) {
 					Library::Alpha2::Tag_Nuke(bullet, self, true);
@@ -1555,7 +1557,11 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 						VocClass::PlayAtPos(sound, target, 0);
 						Announce("EVA_NuclearMissileLaunched");
 					}
-					break;
+					// Gamma 2 (Ares 0.2): the next silo type when the house
+					// has none of this one.
+					if (silo != nullptr || !Library::Alpha2::Nuke_Any_Silo(Type)) {
+						break;
+					}
 				}
 			}
 			if (isPlayer) {
@@ -1751,7 +1757,16 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		LaunchIronCurtain(*this, cell, isPlayer);
 		return;
 	case 2: // lightning storm
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 Type=LightningStorm (Ares 0.2): the weapon's
+			// own values, run as an Alpha 5 clone's.
+			Library::Alpha5::Start_Storm(Type);
+			Library::Alpha5::Swap_Storm_Rules(true);
+		}
 		LightningStorm::Start(rules->LightningStormDuration, rules->LightningDeferment, cell, Owner); // +0x179C, +0x1794; 0x539EB0
+		if constexpr (Library::Points) {
+			Library::Alpha5::Swap_Storm_Rules(false);
+		}
 		Announce("EVA_LightningStormCreated");
 		if (isPlayer) {
 			Unready("EVA_LightningStormReady");
@@ -2041,6 +2056,8 @@ bool SuperClass::ClickFire(bool isPlayer, CellStruct const & cell)
 		if (Library::Gamma2::Cannot_Afford(this)) {
 			return false;
 		}
+		// Light.*: this weapon lights its effect from the launch on.
+		Library::Gamma2::Light_Launched(this);
 		// LIBRARY Gamma1 Money.Amount=, SW.Animation=, EVA.Activated=
 		// (Ares 0.1): around the launch.
 		Library::Gamma1::Begin_Fire(this);

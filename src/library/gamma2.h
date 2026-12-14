@@ -537,6 +537,9 @@ bool In_Range(SuperWeaponTypeClass const * type, CellStruct const & centre, Cell
 double Range_Radius(SuperWeaponTypeClass const * type, double fallback);
 int Deferment(SuperWeaponTypeClass const * type, int fallback);
 int House_Mask(SuperWeaponTypeClass const * type, int fallback);
+// A house list (none/owner/allies/team/enemies/all, comma-combined) as a
+// mask, `fallback` when no word is one.
+int Houses_Of(char * value, int fallback);
 int Target_Mask(SuperWeaponTypeClass const * type, int fallback);
 bool House_Allowed(int mask, HouseClass const * firer, HouseClass const * house);
 bool Target_Allowed(int mask, bool water, AbstractType kind);

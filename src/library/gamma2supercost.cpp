@@ -329,7 +329,6 @@ bool Abort_Message(SuperClass const * super)
 
 void Launched(SuperClass const * super, CellStruct const & cell)
 {
-	Light_Launched(super);
 	CostKeys const * const keys = super != nullptr ? Keys_Of(super->Type) : nullptr;
 	if (keys == nullptr) {
 		return;

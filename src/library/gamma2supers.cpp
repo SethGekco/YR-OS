@@ -92,6 +92,15 @@ int Mask(char * value, char const * const * names, int const * bits, int count)
 
 } // namespace
 
+int Houses_Of(char * value, int fallback)
+{
+	static char const * const Houses[6] = {"none", "owner", "allies", "team", "enemies", "all"};
+	static int const HouseBits[6] = {0, Affects_Owner, Affects_Allies, Affects_Owner | Affects_Allies, Affects_Enemies,
+		Affects_Owner | Affects_Allies | Affects_Enemies};
+	int const mask = value != nullptr ? Mask(value, Houses, HouseBits, 6) : -1;
+	return mask != -1 ? mask : fallback;
+}
+
 void Read_Super_Keys(SuperWeaponTypeClass * type, INIClass * ini)
 {
 	if (!In_Series() || type == nullptr || ini == nullptr) {
