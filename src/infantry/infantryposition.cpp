@@ -16,6 +16,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -431,7 +432,10 @@ void InfantryClass::UpdatePosition(int how)
 		}
 	}
 
-	if (GetCurrentMission() == Mission::Sabotage && Type->C4) { // +0xEC2
+	// LIBRARY Gamma5 C4 veteran ability (Ares 0.5): the veteran or elite
+	// ability's C4 as well.
+	if (GetCurrentMission() == Mission::Sabotage
+		&& (Type->C4 || (Library::Points && Library::Gamma5::C4_Ability(this)))) { // +0xEC2
 		auto * const building = static_cast<BuildingClass *>(cell->GetBuilding());
 		if (building != nullptr && building == Destination) {
 			RaiseTag(building, 1, this);

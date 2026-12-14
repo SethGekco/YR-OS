@@ -197,9 +197,17 @@ bool Mutate(SuperClass * super, CellStruct const & cell, CoordStruct const & cen
 					if (!spared) {
 						// Mutate.KillNatural=: a Natural=yes one just killed
 						// (modelled: by C4Warhead).
-						WarheadTypeClass * const hit = keys.KillNatural && type->Natural ? rules->C4Warhead : warhead;
+						bool const natural = keys.KillNatural && type->Natural;
+						WarheadTypeClass * const hit = natural ? rules->C4Warhead : warhead;
 						int damage = type->Strength;
-						object->ReceiveDamage(&damage, 0, hit, nullptr, true, false, super->Owner);
+						bool ignore = true;
+						// Gamma 5 (0.5): SW.Damage= through the armour and
+						// immunities (a Natural=yes one still killed).
+						if (Gamma_Series() >= 5 && !natural) {
+							damage = Pick(keys.Damage, 10000);
+							ignore = false;
+						}
+						object->ReceiveDamage(&damage, 0, hit, nullptr, ignore, false, super->Owner);
 					}
 				}
 				object = next;

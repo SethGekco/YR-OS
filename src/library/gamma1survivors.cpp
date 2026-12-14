@@ -3,6 +3,7 @@
 #include "foot/footclass.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
@@ -10,6 +11,7 @@
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
+#include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
@@ -229,6 +231,14 @@ bool Pilots(TechnoClass * vehicle, ObjectClass * attacker, bool selected)
 	// Gamma 2: those its thieves killed (VehicleThief.KillPilots=; -1 all).
 	int const killed = Gamma2::Pilots_Killed(vehicle);
 	count = killed < 0 ? 0 : count > killed ? count - killed : 0;
+	// Gamma 5 (0.5, migration): the countries Neutral and Special (found
+	// by name, as gamemd finds them) eject their crew, the Technician for
+	// a side without its own; before, none.
+	if (Gamma_Series() < 5 && vehicle->Owner->Type != nullptr
+		&& (Platform_Stricmp(vehicle->Owner->Type->ID, "Neutral") == 0
+			|| Platform_Stricmp(vehicle->Owner->Type->ID, "Special") == 0)) {
+		count = 0;
+	}
 	int const side = vehicle->Owner->SideIndex;
 	InfantryTypeClass * pilot = side >= 0 && side < static_cast<int>(keys->Sides.size())
 		? keys->Sides[static_cast<std::size_t>(side)]

@@ -401,6 +401,11 @@ bool Sonar_Holds(TechnoClass const * techno)
 	// "If the affected unit gained its cloaking ability via
 	// VeteranAbilities or EliteAbilities then it will only decloak for a
 	// moment": held only when it cloaks by its type (or its own flag).
+	// Gamma 5 (0.5): held whatever cloaks it ("even if it is under a
+	// Cloak Generator or not"; the note gone).
+	if (Gamma_Series() >= 5) {
+		return true;
+	}
 	return techno->IsCloakable() || techno->Cloakable;
 }
 

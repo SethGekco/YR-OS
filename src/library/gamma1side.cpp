@@ -12,6 +12,7 @@
 #include "ini/cciniclass.h"
 #include "library/gamma2.h"
 #include "library/library.h"
+#include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
 #include "side/sideclass.h"
@@ -149,6 +150,16 @@ std::vector<int> Numbers(char * value)
 	return numbers;
 }
 
+// Ares 0.1 to 0.4 add a [Side] Crew= or DefaultDisguise= type to the
+// infantry types (read with them); Gamma 5 (0.5, migration) only finds it.
+void Add_Listed(std::string const & name)
+{
+	if (Gamma_Series() >= 5 || name.empty() || Platform_Stricmp(name.c_str(), "none") == 0) {
+		return;
+	}
+	InfantryTypeClass::FindOrAllocate(name.c_str());
+}
+
 InfantryTypeClass * Infantry(std::string const & name)
 {
 	if (name.empty()) {
@@ -179,9 +190,11 @@ void Read_Sides(CCINIClass * ini)
 		}
 		if (ini->ReadString(section, "DefaultDisguise", "", value, 0x20) != 0) {
 			Made(Sides, &SideKeys::Side, section).Disguise = Trimmed(value);
+			Add_Listed(Trimmed(value));
 		}
 		if (ini->ReadString(section, "Crew", "", value, 0x20) != 0) {
 			Made(Sides, &SideKeys::Side, section).Crew = Trimmed(value);
+			Add_Listed(Trimmed(value));
 		}
 		if (ini->ReadString(section, "SurvivorDivisor", "", value, sizeof(value)) != 0) {
 			SideKeys & keys = Made(Sides, &SideKeys::Side, section);

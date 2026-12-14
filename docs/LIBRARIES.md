@@ -808,6 +808,40 @@ Rows not built yet say "planned".
 | `-LOG-CSF` command line: each missing CSF label once in debug.log | UI | built 12-13 (gamma4keys.cpp Start_Up, Note_Missing; StringTable::LoadString): a label in neither the tables nor ares.mix's strings, once (any letter case), `[CSFLoader] <label>` |
 | Documentation only: map actions 135 and 140 named for the AI targeting kinds; list lengths 512 characters including the key (0.3 said 2048); "Chrono Prisons / Abductors" | notes | noted 12-13: nothing to build. The kinds the page names for map action 135 (LightningStorm, Nuke, PsychicDominator, GeneticMutator, ParaDrop) fire through gamemd's own AI picks (Alpha 3's AI_Fire_As: HouseClass::Fire_LightningStorm, Fire_Nuke, Fire_PsyDom, Fire_GenMutator, Fire_ParaDrop), each of which takes the preferred target cell action 135 sets first; ForceShield takes the defence cell action 140 sets. The list-length page now says 512 characters including the key and the equal sign, gamemd's own 512-byte line (0.3's page said 2048, the reader unchanged); Gamma 1's longer reader (4,096-byte lines, 2,047-character lists) is kept for every Gamma series, modelled: a line Ares cut is read whole. The chrono prisons page is only retitled |
 
+### Gamma 5 (Ares 0.5)
+Gamma 5 is Ares 0.5 (2013-12-21), from the release's documentation
+(re/survey/downloads/ares-docs/0.5) diffed against 0.4's. The survey,
+with the keys' defaults and the ambiguities, is
+re/survey/ares-0.5-changes.md (local, as re/ is). 0.5 removes nothing;
+nine keys now default to their global's last read value (after the game
+mode and the map), which starts the series. Gamma 5 carries Gamma 4 to
+1: `Library::Id::Gamma5` keeps every reader and switch of them
+(`Gamma4::In_Series()` holds), and what 0.5 changed asks for the series
+there (`Library::Gamma_Series() >= 5`). Sources `src/library/gamma5*.cpp`.
+Rows not built yet say "planned".
+
+| Change | Kind | State |
+|---|---|---|
+| C4 veteran ability: a soldier with C4 from its veteran or elite abilities blows up the building it is sent to (Type 2) | fix | built 12-13 (gamma5.cpp C4_Ability; InfantryClass's arrival at the building it sabotages): gamemd's Mission_Attack sends a soldier with the C4 ability to the building, but only a C4=yes type plants on arriving; in series 5 the ability plants as well |
+| Map action "Play sound at random waypoint": 400 waypoints gathered into room for 100 (Type 2) | fix | noted 12-13: nothing to change. The rebuild's buffer already holds the 400 cells gamemd gathers (TActionClass::PlayAudioAtRandomWP); modelled: still 400 at most |
+| Animations' `AlphaImage` lights move with them (technos' since 0.1) | fix | built 12-13 (Gamma 1's frame move, gamma1type2d.cpp): in series 1 to 4 an animation's light stays where gamemd put it (the 0.5 page: animations supported since 0.5); in series 5 it follows the animation as a techno's does |
+| Units owned by a house without a side (Neutral, Special) eject `[General] Technician` as crew again (0.1 to 0.4: none) | vanilla change | built 12-13 (gamma1survivors.cpp): in series 1 to 4 a unit of the country Neutral or Special (by name, as gamemd finds them) ejects no crew; in series 5 it ejects its side's, the Technician for a side without its own Crew= (Civilian, Mutant), as gamemd's GetCrew. Modelled: the passengers as before |
+| `[Side] Crew` and `DefaultDisguise` no longer add their type to `[InfantryTypes]` | redefined | built 12-13 (gamma1side.cpp Read_Sides, Add_Listed): in series 1 to 4 a name not listed in [InfantryTypes] is allocated as an infantry type (its section read with the others); in series 5 it is only found (none when not listed) |
+| `Mutate.Explosion=no`: the infantry in range damaged with `SW.Warhead` and `SW.Damage`, verses and immunities respected (was killed, both ignored) | redefined | built 12-13 (gamma2superkinds.cpp): in series 5 each infantry in range takes SW.Damage= (default 10000) with SW.Warhead= through its armour and immunities; Mutate.KillNatural= still kills a Natural=yes one at its full strength |
+| `Type=SonarPulse` holds a unit uncloaked whatever cloaks it (a cloak generator, a veteran ability) | vanilla change | built 12-13 (gamma1supertypes.cpp Sonar_Holds): in series 5 every unit the pulse uncloaked is held for its delay, a generator's or a rank's cloak too; before, only one cloaking by its type or its own flag |
+| Hover units no longer rock under a ripple (LP blueprints) | vanilla change | built 12-13 (gamma5.cpp Ripple_Spares; IonBlastClass::Update): in series 5 a unit of a SpeedType=Hover type is not tilted by the ripple (still stopped and raised by its ring). Modelled: hover by the speed type; the source is the LP blueprints, no page |
+| Ivan bombs as shrapnel: "supports shrapnel weapons, as long as they have a CellSpread of 0.5 or more" | vanilla change | built 12-13 (gamma5.cpp Plant_In_Cell; BulletClass::Detonate's Ivan bomb branch): read as a bomb projectile that detonates on a cell (a shrapnel fragment's target) planting its bomb on the first unit or building there without one when the warhead's CellSpread is 0.5 or more; a techno target is gamemd's plant. Modelled: the reading |
+| Nine defaults now the last read value: `[Side] DefaultDisguise`, `Crew`, `SurvivorDivisor`, `AI.BaseDefenses`, `AI.BaseDefenseCounts`; `[Weapon] IvanBomb.Warhead`, `.Damage`, `.Delay`, `.FlickerRate` (and the flicker redescribed) | vanilla change | planned |
+| Cloak: powered or driverless units lose their own cloak; parasites stay in a cloaking victim; `[General] CloakHeight`; `[AudioVisual] DecloakSound`; `[TechnoType] CloakSound`, `DecloakSound`, `Cloakable.Stages`, `Cloakable.Allowed`; `CloakStop=yes`; `[InfantryType] Cloakable.Deployed`; `[BuildingType] Cloakable.Powered` | tags | planned |
+| Sensor arrays: `SensorsSight` range, gone with the building, power, owner, temporal; `EVA_CloakedUnitDetected`, `EVA_SubterraneanUnitDetected`; `[TechnoType] SensorArray.Warn` | tags | planned |
+| Tiberium: storage (`[BuildingType] Refinery.UseStorage`, `EVA_SilosNeeded`, `PipScale=Tiberium`), spill (`TiberiumSpill`), heal (`TiberiumHealEnabled`, `TiberiumHeal`, `[Tiberium] Heal.*`, `TiberiumRemains`), damage (`TiberiumDamageEnabled`, `TiberiumProof`, `[Tiberium] Damage`, `Warhead`, visceroids, `TiberiumTransmogrify`), explosive (`TiberiumExplosive`, `TiberiumExplosiveWarhead`), chain reactions (`[Tiberium] ExplosionWarhead`, `ExplosionDamage`, `Debris.Chance`, `[General] OverlayExplodeThreshold`) | tags | planned |
+| `[TechnoType] GroupAs`, `[General] TypeSelectUseDeploy` | tags | planned |
+| `[TechnoType] EVA.Lost` | tags | planned |
+| `[General] EnemyInsignia`, `[TechnoType] Insignia.ShowEnemy` | tags | planned |
+| Crew: `[TechnoType] Survivor.Side#` on buildings too, `Crew.TechnicianChance`; `[BuildingType] Crew.EngineerChance`; `[Side] Engineer`, `Technician` | tags | planned |
+| `AttachEffect.ForceDecloak`, `AttachEffect.DiscardOnEntry` | tags | planned |
+| Documentation only: the AI base plan dump hotkey (0.1) documented; `TXT_SCRNCAP_DESC`; the multiple-factories warning dropped; the veterancy page reordered | notes | planned |
+
 ## Open decisions (the owner's)
 
 - Series granularity: Ares 11, 12 or 16; Kratos strict or the two

@@ -10,6 +10,7 @@
 #include "graphics/voxlib.h"
 #include "graphics/zbuffer.h"
 #include "library/gamma1.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -212,6 +213,12 @@ void Shove(IonBlastClass const & blast, Point2D const & blastClient)
 				float const lengthF = FPU::Chop_To_Float(length);
 				if (!(std::fabs(length) > 2e-5)) { // 0x7EC0B0
 					continue;
+				}
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma5 (Ares 0.5): hover units do not rock.
+					if (Library::Gamma5::Ripple_Spares(unit)) {
+						continue;
+					}
 				}
 				Tilt(unit, away, lengthF, blast.Lifetime);
 			}

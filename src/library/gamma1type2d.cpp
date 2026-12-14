@@ -304,6 +304,11 @@ void Move_Alpha_Lights()
 			continue;
 		}
 		ObjectClass * const object = shape->AttachedTo;
+		// Gamma 5 (0.5): an animation's light follows it ("supported since
+		// Ares 0.5"); before, it stays where gamemd put it.
+		if (Gamma_Series() < 5 && object->WhatAmI() == AbstractType::Anim) {
+			continue;
+		}
 		if (shape->AlphaImage == nullptr && object->GetType() != nullptr) {
 			shape->AlphaImage = object->GetType()->AlphaImage;
 		}

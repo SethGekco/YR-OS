@@ -30,6 +30,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
@@ -199,6 +200,9 @@ void BulletClass::Detonate(CoordStruct const & coords)
 			// LIBRARY Gamma1 IvanBomb.* (Ares 0.1): the bomb of the
 			// bullet's weapon.
 			Library::Gamma1::Note_Bomb_Weapon(WeaponType);
+			// LIBRARY Gamma5 (Ares 0.5): a bomb on a cell (a shrapnel
+			// fragment's target) planted on what stands there.
+			Library::Gamma5::Plant_In_Cell(this, warhead);
 		}
 		BombListClass::Instance.Plant(Owner, Flagged<TechnoClass>(Target, AbstractFlag::Techno)); // 0x87F5D8, 0x438E70
 		if constexpr (Library::Points) {
