@@ -13,6 +13,7 @@
 #include "ui/loadprogressmanager.h"
 
 #include "bitfont/bitfont.h"
+#include "convert/bytepalette.h"
 #include "convert/colorscheme.h"
 #include "convert/convertclass.h"
 #include "drawing/drawing.h"
@@ -272,11 +273,17 @@ void TestCampaign()
 	Check("campaign: the screen palettes", OwnerDraw::GetLoadScreenConvert() != nullptr
 		&& OwnerDraw::GetSplashBarConvert() != nullptr);
 	ConvertClass * const oldSide = OwnerDraw::GetLoadScreenSideConvert();
+	// The old palette marked: a reload reads the file afresh even when the
+	// heap hands the freed blocks back at the same addresses.
+	if (BytePalette * const oldPalette = OwnerDraw::GetLoadScreenSidePalette()) {
+		(*oldPalette)[0].R = 0x2A;
+	}
 	manager = Manager();
 	manager->Draw();
 	surface = manager->ProgressSurface;
+	BytePalette * const sidePalette = OwnerDraw::GetLoadScreenSidePalette();
 	Check("campaign: the side palette reloaded", OwnerDraw::GetLoadScreenSideConvert() != nullptr
-		&& OwnerDraw::GetLoadScreenSideConvert() != oldSide);
+		&& (OwnerDraw::GetLoadScreenSideConvert() != oldSide || (sidePalette != nullptr && (*sidePalette)[0].R != 0x2A)));
 	Check("campaign: the texts", IsFatalText(manager->LoadMessage) && IsFatalText(manager->LoadBriefing));
 	Check("campaign, no bars: only the background", manager->TitleBarSHP == nullptr && manager->LoadBarSHP == nullptr
 		&& Named(manager->LoadScreenSHP) == "W18ABG.SHP" && !manager->LoadScreenSHP_loaded
