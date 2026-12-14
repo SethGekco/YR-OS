@@ -6,6 +6,7 @@
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "ini/iniclass.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "types/warheadtypeclass.h"
@@ -36,6 +37,7 @@ struct BombKeys
 	int TickingSound = -2;                // IvanBomb.TickingSound=
 	std::string Image;                    // IvanBomb.Image=, upper case ("" none)
 	int FlickerRate = -1;                 // IvanBomb.FlickerRate= (-1 none)
+	int CanDetonate = -1;                 // IvanBomb.CanDetonateTimeBomb= (Gamma 4; -1 not given)
 };
 std::unordered_map<std::string, BombKeys> Weapons; // by the weapon's ID, upper case
 
@@ -121,6 +123,9 @@ void Read_Bomb_Keys(WeaponTypeClass const * weapon, INIClass * ini)
 		}
 	}
 	keys.FlickerRate = ini->ReadInteger(section, "IvanBomb.FlickerRate", keys.FlickerRate);
+	if (ini->ReadString(section, "IvanBomb.CanDetonateTimeBomb", "", value, sizeof(value)) != 0) {
+		keys.CanDetonate = ini->ReadBool(section, "IvanBomb.CanDetonateTimeBomb", keys.CanDetonate == 1) ? 1 : 0;
+	}
 }
 
 void Note_Bomb_Weapon(WeaponTypeClass const * weapon)
@@ -151,13 +156,30 @@ void Arm_Bomb(BombClass * bomb)
 	}
 	if (Planting->TickingSound != -2) {
 		bomb->TickSound = Planting->TickingSound;
+	} else {
+		// Not given: the global, rulesmd.ini's in series 1 to 3 (Gamma 4).
+		bomb->TickSound = Gamma4::Bomb_Sound_Default(false, bomb->TickSound);
 	}
 }
 
 int Bomb_Attach_Sound(BombClass const * bomb, int sound)
 {
 	BombKeys const * const keys = Keys_Of(bomb);
-	return keys != nullptr && keys->AttachSound != -2 ? keys->AttachSound : sound;
+	if (keys == nullptr) {
+		return sound;
+	}
+	// Not given: the global, rulesmd.ini's in series 1 to 3 (Gamma 4).
+	return keys->AttachSound != -2 ? keys->AttachSound : Gamma4::Bomb_Sound_Default(true, sound);
+}
+
+bool Bomb_Can_Detonate(BombClass const * bomb, bool rule)
+{
+	BombKeys const * const keys = Keys_Of(bomb);
+	// Gamma 4 (0.4): per weapon; 0.3 had the global only.
+	if (keys == nullptr || keys->CanDetonate == -1 || Gamma_Series() < 4) {
+		return rule;
+	}
+	return keys->CanDetonate == 1;
 }
 
 WarheadTypeClass * Bomb_Warhead(BombClass const * bomb, WarheadTypeClass * warhead)

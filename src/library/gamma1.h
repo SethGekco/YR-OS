@@ -1032,6 +1032,11 @@ void Read_Bomb_Keys(WeaponTypeClass const * weapon, INIClass * ini);
 void Note_Bomb_Weapon(WeaponTypeClass const * weapon);
 void Arm_Bomb(BombClass * bomb);
 int Bomb_Attach_Sound(BombClass const * bomb, int sound);
+// IvanBomb.CanDetonateTimeBomb= (Gamma 4, Ares 0.4): whether the planter's
+// house may set off this timed bomb at will, `rule` ([CombatDamage]
+// CanDetonateTimeBomb) when not given or before series 4 (the detonate
+// cursor, TechnoClass::MouseOverObject).
+bool Bomb_Can_Detonate(BombClass const * bomb, bool rule);
 WarheadTypeClass * Bomb_Warhead(BombClass const * bomb, WarheadTypeClass * warhead);
 int Bomb_Damage(BombClass const * bomb, int damage);
 bool Bomb_Destroys_Bridges(BombClass const * bomb);

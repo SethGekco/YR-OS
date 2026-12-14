@@ -16,6 +16,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -1194,6 +1195,14 @@ DamageState AircraftClass::ReceiveDamage(int * damage, int distance, WarheadType
 			}
 			if (!preventPassengerEscape) {
 				Library::Gamma1::Pilots(this, attacker, false);
+			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma4 Crashable= on aircraft (Ares 0.4): no, gone
+			// in the air.
+			if (Library::Gamma4::Explodes_In_Air(Type)) {
+				UnInit(); // slot 62
+				return result;
 			}
 		}
 		if (!Crash(attacker)) { // slot 247

@@ -5,13 +5,26 @@
 // 2 and 1 (their In_Series() hold with it); what 0.4 changed asks for the
 // series there (Library::Gamma_Series() >= 4).
 
+#include "core/basicstructures.h"
+
+class AnimClass;
+class AnimTypeClass;
 class BuildingClass;
 class CCINIClass;
 class HouseClass;
+class HouseTypeClass;
+class INIClass;
 class InfantryClass;
 class ObjectClass;
+class RulesClass;
 class SuperClass;
+class SuperWeaponTypeClass;
+class Surface;
 class TechnoClass;
+class TechnoTypeClass;
+class WarheadTypeClass;
+template <class T>
+class TypeList;
 
 namespace Library {
 namespace Gamma4 {
@@ -57,6 +70,93 @@ bool Deactivate_Quiet();
 // effect there (BuildingClass::Infiltrate).
 bool Spy_Refused(InfantryClass const * spy, ObjectClass const * object);
 bool Infiltration_Refused(BuildingClass const * building, HouseClass const * spyHouse);
+
+// The six keys that 0.4 points at the globals' last read value (after
+// the game mode and the map): IvanBomb.AttachSound=, IvanBomb.TickingSound=
+// (Gamma 1), Lightning.Sounds=, .Clouds=, .Bolts=, .Debris= (Gamma 2's,
+// Alpha 5's storm clones). Ares 0.1 to 0.3 took rulesmd.ini's value
+// instead: Rules_Read (the end of RulesClass::Read_File) keeps the six
+// globals as the rules INI's read leaves them, and in series 1 to 3 the
+// defaults below answer those (modelled: the values that read leaves);
+// in series 4, and before a read, the live value given.
+void Rules_Read(RulesClass const * rules, CCINIClass const * ini);
+bool First_Read_Defaults();
+int Bomb_Sound_Default(bool attach, int live);
+TypeList<int> const & Lightning_Sounds_Default(TypeList<int> const & live);
+enum class Anims { Clouds, Bolts, Debris };
+TypeList<AnimTypeClass *> const & Lightning_Anims_Default(Anims which, TypeList<AnimTypeClass *> const & live);
+
+// Gates (0.4): [BuildingType] GateDownSound= (opening) and GateUpSound=
+// (closing), default [AudioVisual] GateDown / GateUp (BuildingClass's gate
+// mission). Gate_Sound answers the type's sound, else `sound`.
+void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini);
+int Gate_Sound(TechnoTypeClass const * type, bool opening, int sound);
+
+// [SuperWeapon] EVA.SelectTarget= (0.4), the EVA line when the cameo is
+// clicked and a target must be picked: `line` (EVA_SelectTarget) when not
+// given, null for none. SW.ActivationSound= of Type=UnitDelivery (0.4,
+// default none): Delivered plays it at the cell when the units are placed
+// (Gamma 1's delivery).
+void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini);
+char const * Select_Target_Line(SuperWeaponTypeClass const * type, char const * line);
+int Delivery_Sound(char const * weapon);
+void Delivered(char const * weapon, CellStruct const & cell);
+
+// -LOG-CSF (0.4): each CSF label not found (neither in the tables nor in
+// ares.mix's) written once to debug.log, "[CSFLoader] <label>".
+void Start_Up(int argc, char const * const * argv);
+bool Logs_Csf();
+void Note_Missing(char const * label);
+
+// The release note (0.4): the CSF text TXT_RELEASE_NOTE, when not empty,
+// red on black in the lower left corner in the game (ares.mix holds it
+// empty, Gamma 1's strings in the series). Draw_Release_Note after the
+// messages, next to Gamma 3's FPS counter.
+char16_t const * Release_Note();
+void Draw_Release_Note(Surface * surface);
+
+// [AircraftType] Crashable= (0.4, default yes for aircraft; gamemd reads
+// the key for every techno type, but no aircraft obeys it): no, the
+// aircraft explodes in mid-air and is gone (AircraftClass::ReceiveDamage:
+// its Explosion= played, no crash).
+bool Explodes_In_Air(TechnoTypeClass const * type);
+
+// [Country] VeteranBuildings= (0.4): the buildings that start veteran for
+// the country (BuildingClass::Init), their veteran cameo shown (Gamma 1's
+// Builds_Veteran).
+void Read_Country(HouseTypeClass const * country, INIClass * ini);
+bool Veteran_Building(HouseTypeClass const * country, TechnoTypeClass const * type);
+
+// [BuildingType] SpyEffect.KeepRadar= (0.4): with Gamma 1's
+// SpyEffect.RevealRadar=yes on a Radar=yes building, the spy's house keeps
+// seeing what the owner reveals after the building is gone, sold or
+// captured. Radar_Spied (Gamma 1's effect) keeps the spy's bit; Kept_Radar
+// answers the bits put back after gamemd's two recounts of the owner's
+// RadarVisibleTo (the building's death, its capture). Cleared with the
+// scenario (Scenario_Cleared, Game::Clear_All_Objects); not saved
+// (modelled: after a load the next recount drops them).
+void Radar_Spied(TechnoTypeClass const * type, HouseClass const * owner, unsigned spyBit);
+unsigned Kept_Radar(HouseClass const * owner);
+void Scenario_Cleared();
+
+// A superweapon's cameo greyed while its owner cannot pay its
+// Money.Amount= (0.4; Gamma 1's key, Gamma 2's abort).
+bool Cameo_Unaffordable(SuperClass const * super);
+
+// Animations with an owner (0.4): gamemd's AnimClass damage (over time,
+// and the tumble's) passes no house; Anim_Damage marks the animation
+// around the call. Anim_Damage_House answers its owner for Gamma 1's
+// AffectsEnemies= from series 1 (the 0.4 page: they respected it before),
+// and Spares_Ally (series 4) spares the owner's allies from a warhead with
+// AffectsAllies=no (gamemd's own check needs an attacking techno).
+// Modelled: only these checks see the owner; the damage is gamemd's.
+void Anim_Damage(AnimClass const * anim);
+HouseClass * Anim_Damage_House();
+bool Spares_Ally(WarheadTypeClass const * warhead, ObjectClass const * attacker, HouseClass const * house,
+	HouseClass const * victim);
+
+// Forgets part B's keys (Reset calls it).
+void Reset_Keys();
 
 // Forgets the series' state.
 void Reset();

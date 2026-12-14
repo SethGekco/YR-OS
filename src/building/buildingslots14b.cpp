@@ -3,6 +3,8 @@
 #include "audio/vocclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
+#include "library/gamma4.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -147,7 +149,12 @@ int BuildingClass::Mission_Open()
 			} else {
 				door.StartTimer11(type->DeployTime); // 0x4A51F0; +0x3C8
 				CoordStruct const at = Location; // +0x9C
-				VocClass::PlayAt(RulesClass::Instance->GateDown, at); // 0x7509E0; 0x8871E0, +0x408
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma4 GateDownSound= (Ares 0.4).
+					VocClass::PlayAt(Library::Gamma4::Gate_Sound(type, true, RulesClass::Instance->GateDown), at);
+				} else {
+					VocClass::PlayAt(RulesClass::Instance->GateDown, at); // 0x7509E0; 0x8871E0, +0x408
+				}
 				RectangleStruct buffer;
 				TacticalClass::Instance->RegisterDirtyArea(*GetRenderDimensions(&buffer), false); // slot 75; 0x6D2790
 			}
@@ -201,7 +208,12 @@ int BuildingClass::Mission_Open()
 		door.StartTimer10(type->DeployTime); // 0x4A5240
 		MissionStatus = 4;
 		CoordStruct const at = Location;
-		VocClass::PlayAt(RulesClass::Instance->GateUp, at); // +0x404
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma4 GateUpSound= (Ares 0.4).
+			VocClass::PlayAt(Library::Gamma4::Gate_Sound(type, false, RulesClass::Instance->GateUp), at);
+		} else {
+			VocClass::PlayAt(RulesClass::Instance->GateUp, at); // +0x404
+		}
 		return 0;
 	}
 	default:

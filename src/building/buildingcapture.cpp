@@ -13,6 +13,7 @@
 #include "housetype/housetypeclass.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "power/powerclass.h"
@@ -99,6 +100,10 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 				if (building != nullptr && !building->InLimbo && building->Type->Radar) { // +0x81
 					Owner->RadarVisibleTo |= building->DisplayProductionTo;
 				}
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma4 SpyEffect.KeepRadar= (Ares 0.4).
+				Owner->RadarVisibleTo |= Library::Gamma4::Kept_Radar(Owner);
 			}
 			MapClass::Instance.RedrawSidebar(2);
 		}

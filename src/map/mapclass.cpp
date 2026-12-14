@@ -11,6 +11,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -668,6 +669,8 @@ void MapClass::Render()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma3 FPS counter (0.3).
 		Library::Gamma3::Draw_Fps(DSurface::Composite);
+		// LIBRARY Gamma4 release note (0.4).
+		Library::Gamma4::Draw_Release_Note(DSurface::Composite);
 	}
 	if (ToolTipManager::GameInstance != nullptr) { // 0x887368
 		ToolTipManager::GameInstance->Draw(false); // slot 3

@@ -2,6 +2,7 @@
 
 #include "library/alpha7.h"
 #include "library/gamma1.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "text/stricmp.h"
@@ -80,6 +81,8 @@ WideChar const * StringTable::LoadString(char const * label, char ** extraData,
 		if (WideChar const * const text = Library::Gamma1::Default_String(label)) {
 			return text;
 		}
+		// LIBRARY Gamma4 -LOG-CSF (0.4): the label noted once.
+		Library::Gamma4::Note_Missing(label);
 	}
 	CSFString * entry = new CSFString;
 	std::size_t const capacity = sizeof(entry->Text) / sizeof(entry->Text[0]);

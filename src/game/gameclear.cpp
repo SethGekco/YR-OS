@@ -1,6 +1,7 @@
 #include "game/gameclear.h"
 #include "graphics/shpstruct.h"
 #include "library/gamma2campaign.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 
 #include "abstract/abstractclass.h"
@@ -177,6 +178,10 @@ void Game::Clear_All_Objects()
 	MapClass::Instance.DestructCells(); // 0x565B00
 	AbstractClass::RemoveAllInactive();
 	BeaconManagerClass::Instance.Reset(); // 0x430980 on 0x89C3B0
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma4 (Ares 0.4): the kept radars go with the scenario.
+		Library::Gamma4::Scenario_Cleared();
+	}
 
 	--Unsorted::ScenarioInit;
 }

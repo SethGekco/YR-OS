@@ -1,5 +1,7 @@
 #include "techno/technoclass.h"
 
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
 #include "bomb/bombclass.h"
@@ -247,8 +249,16 @@ int TechnoClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) c
 		if (object->AttachedBomb->DeathBomb == 1 && RulesClass::Instance->CanDetonateDeathBomb) { // 0x8871E0; +0xFD5
 			return 0x37;
 		}
-		if (object->AttachedBomb->DeathBomb == 0 && RulesClass::Instance->CanDetonateTimeBomb) { // +0xFD4
-			return 0x37;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma4 IvanBomb.CanDetonateTimeBomb= (Ares 0.4).
+			if (object->AttachedBomb->DeathBomb == 0
+				&& Library::Gamma1::Bomb_Can_Detonate(object->AttachedBomb, RulesClass::Instance->CanDetonateTimeBomb)) {
+				return 0x37;
+			}
+		} else {
+			if (object->AttachedBomb->DeathBomb == 0 && RulesClass::Instance->CanDetonateTimeBomb) { // +0xFD4
+				return 0x37;
+			}
 		}
 	}
 

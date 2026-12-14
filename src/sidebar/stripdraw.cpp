@@ -7,6 +7,7 @@
 
 #include "library/gamma2.h"
 #include "library/gamma3.h"
+#include "library/gamma4.h"
 #include "runtime/fixes.h"
 #include "bitfont/bitfont.h"
 #include "convert/colorscheme.h"
@@ -208,6 +209,13 @@ void DrawSlot(StripClass & strip, int row, int column, bool full, bool busy, Rec
 				text = weapon->NameReadiness();          // 0x6CC2B0
 				clockFrame = weapon->AnimStage();        // 0x6CBEE0
 				draw = true;
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma4 (Ares 0.4): greyed while its
+					// Money.Amount= cannot be paid.
+					if (Library::Gamma4::Cameo_Unaffordable(weapon)) {
+						darken = true;
+					}
+				}
 			}
 		} else {
 			type = TechnoTypeClass::GetByTypeAndIndex(entry.ItemType, entry.ItemIndex); // 0x48DCD0

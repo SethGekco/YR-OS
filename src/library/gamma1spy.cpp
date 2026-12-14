@@ -9,6 +9,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -296,6 +297,8 @@ bool Spy_Effects(BuildingClass * building, HouseClass * spyHouse, bool evented)
 		// building stands.
 		building->DisplayProductionTo |= spyBit;
 		owner->RadarVisibleTo |= spyBit;
+		// Gamma 4 (0.4): SpyEffect.KeepRadar= keeps it past the building.
+		Gamma4::Radar_Spied(type, owner, spyBit);
 		for (int i = 0; i < TechnoClass::Array.Count; ++i) {
 			TechnoClass * const techno = TechnoClass::Array.Items[i];
 			if (techno == nullptr || techno->Owner != owner || techno->InLimbo || !techno->IsOnMap) {

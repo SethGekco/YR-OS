@@ -354,6 +354,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		}
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Super_Weapon_Type(type, ini);
+			Gamma4::Read_Super_Weapon_Type(type, ini);
 		}
 	}
 }
@@ -591,6 +592,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			|| Chosen[index] == Id::Gamma4) {
 			Gamma2::Read_Techno_Type(type, ini);
 			Gamma3::Read_Techno_Type(type, ini);
+			Gamma4::Read_Techno_Type(type, ini);
 		}
 	}
 }
@@ -628,6 +630,7 @@ void Start_Up(int argc, char const * const * argv)
 		}
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Start_Up(argc, argv);
+			Gamma4::Start_Up(argc, argv);
 		}
 	}
 }

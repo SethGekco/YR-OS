@@ -11,6 +11,7 @@
 #include "ini/iniclass.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -383,6 +384,8 @@ void Super_Types_Update(HouseClass * house)
 		for (TechnoTypeClass * type : found->second.Deliver) {
 			Deliver_One(house, type, due.Cell, found->second.DeliverBuildups);
 		}
+		// Gamma 4 (0.4): SW.ActivationSound= as the units are placed.
+		Gamma4::Delivered(due.Weapon.c_str(), due.Cell);
 	}
 }
 

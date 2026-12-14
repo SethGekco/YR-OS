@@ -2,6 +2,7 @@
 
 #include "library/gamma2.h"
 #include "library/gamma3.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "building/buildingclass.h"
@@ -1543,7 +1544,14 @@ bool SelectClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
 			display.PlaceBeaconMode = false;                // +0x11B4
 			display.CurrentSWTypeIndex = itemIndex;         // +0x11B8
 			MapClass::UnselectAll();                        // 0x48DC90
-			VoxClass::Play("EVA_SelectTarget", -1, -1);     // 0x83FB78; 0x752700
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma4 EVA.SelectTarget= (Ares 0.4).
+				if (char const * const line = Library::Gamma4::Select_Target_Line(super->Type, "EVA_SelectTarget")) {
+					VoxClass::Play(line, -1, -1);
+				}
+			} else {
+				VoxClass::Play("EVA_SelectTarget", -1, -1);     // 0x83FB78; 0x752700
+			}
 			break;
 		}
 

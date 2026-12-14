@@ -15,6 +15,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma4.h"
 #include "map/mapclass.h"
 #include "mission/missionclass.h"
 #include "mission/missioncontrolclass.h"
@@ -115,8 +116,16 @@ void AnimClass::Update()
 				Vector3D<float> const tumble = Bounce.Coords;
 				CoordStruct const where{FPU::Ftol(tumble.X), FPU::Ftol(tumble.Y), FPU::Ftol(tumble.Z)};
 				GameNew<AnimClass>(Type->ExpireAnim, where, 0, 1, 0x2600u, -30, false);
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma4 (Ares 0.4): the animation's owner for
+					// the warhead's AffectsAllies= and AffectsEnemies=.
+					Library::Gamma4::Anim_Damage(this);
+				}
 				MapClass::DamageArea(*Bounce.GetCoords(&buffer), FPU::Ftol(Type->Damage), nullptr, Type->Warhead, true, // +0x2A8, +0x330; 0x4399A0; 0x489280
 					nullptr);
+				if constexpr (Library::Points) {
+					Library::Gamma4::Anim_Damage(nullptr);
+				}
 				int const damage = FPU::Ftol(Type->Damage);
 				MapClass::FlashbangWarheadAt(damage, Type->Warhead, *Bounce.GetCoords(&buffer), false, 0); // 0x48A620
 			}
@@ -263,7 +272,14 @@ void AnimClass::Update()
 				// LIBRARY Gamma1 (Ares 0.1): the animation's own Warhead=.
 				warhead = Library::Gamma1::Anim_Warhead(Type, warhead);
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma4 (Ares 0.4): as above.
+				Library::Gamma4::Anim_Damage(this);
+			}
 			MapClass::DamageArea(*GetCoords(&buffer), damage, nullptr, warhead, true, nullptr); // 0x489280
+			if constexpr (Library::Points) {
+				Library::Gamma4::Anim_Damage(nullptr);
+			}
 			if (!IsAlive) {
 				return;
 			}

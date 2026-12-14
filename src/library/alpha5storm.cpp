@@ -7,6 +7,7 @@
 #include "ini/iniclass.h"
 #include "library/alpha7.h"
 #include "library/gamma2.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/stricmp.h"
@@ -332,9 +333,15 @@ void Start_Storm(SuperWeaponTypeClass const * type)
 	Running.PrintText = clone->PrintText.Or(rules->LightningPrintText);
 	Running.Warhead = clone->Warhead.Or(rules->LightningWarhead);
 	Running.Sound = clone->Sound.Or(rules->StormSound);
-	Running.Sounds = clone->SoundsGiven ? clone->Sounds : rules->LightningSounds;
-	Running.Clouds = clone->CloudsGiven ? clone->Clouds : rules->WeatherConClouds;
-	Running.Bolts = clone->BoltsGiven ? clone->Bolts : rules->WeatherConBolts;
+	// An Ares clone's lists not given: the globals, rulesmd.ini's in
+	// series 2 and 3 (Gamma 4).
+	bool const ares = clone->Ares;
+	Running.Sounds = clone->SoundsGiven ? clone->Sounds
+		: ares ? Gamma4::Lightning_Sounds_Default(rules->LightningSounds) : rules->LightningSounds;
+	Running.Clouds = clone->CloudsGiven ? clone->Clouds
+		: ares ? Gamma4::Lightning_Anims_Default(Gamma4::Anims::Clouds, rules->WeatherConClouds) : rules->WeatherConClouds;
+	Running.Bolts = clone->BoltsGiven ? clone->Bolts
+		: ares ? Gamma4::Lightning_Anims_Default(Gamma4::Anims::Bolts, rules->WeatherConBolts) : rules->WeatherConBolts;
 	Running.BoltExplosion = clone->BoltExplosion.Or(rules->WeatherConBoltExplosion);
 	Running.Ares = clone->Ares;
 	if (clone->Ares) {
@@ -345,7 +352,8 @@ void Start_Storm(SuperWeaponTypeClass const * type)
 		Running.DebrisMin = clone->DebrisMin < 0 ? 0 : clone->DebrisMin;
 		Running.DebrisMax = clone->DebrisMax < Running.DebrisMin ? Running.DebrisMin : clone->DebrisMax;
 		Running.CloudHeight = clone->CloudHeight;
-		Running.Debris = clone->DebrisGiven ? clone->Debris : rules->MetallicDebris;
+		Running.Debris = clone->DebrisGiven ? clone->Debris
+			: Gamma4::Lightning_Anims_Default(Gamma4::Anims::Debris, rules->MetallicDebris);
 		// A delay (or a count) of 0 or lower: none of those hits, as a
 		// delay the game does not reach.
 		if (Running.HitDelay <= 0) {

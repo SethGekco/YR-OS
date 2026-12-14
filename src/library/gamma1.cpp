@@ -8,6 +8,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha8.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
@@ -49,7 +50,9 @@ bool Builds_Veteran(HouseClass const * player, TechnoTypeClass const * type)
 	case AbstractType::AircraftType:
 		return country != nullptr && Listed(country->VeteranAircraft, type);
 	case AbstractType::BuildingType:
-		return player->WarFactoryInfiltrated && type->Trainable && !type->Naval && type->UndeploysInto != nullptr;
+		// Gamma 4 (0.4): the country's VeteranBuildings= too.
+		return (player->WarFactoryInfiltrated && type->Trainable && !type->Naval && type->UndeploysInto != nullptr)
+			|| Gamma4::Veteran_Building(country, type);
 	default:
 		return false;
 	}

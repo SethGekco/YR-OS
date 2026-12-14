@@ -12,6 +12,7 @@
 #include "library/beta3.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -1069,6 +1070,12 @@ void BuildingClass::Init()
 		if (Owner != nullptr && Owner->WarFactoryInfiltrated && !Type->Naval && Type->Trainable
 			&& Type->UndeploysInto != nullptr) {
 			Veterancy.SetVeteran(true);
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma4 VeteranBuildings= (Ares 0.4).
+			if (Owner != nullptr && Library::Gamma4::Veteran_Building(Owner->Type, Type)) {
+				Veterancy.SetVeteran(true);
+			}
 		}
 	}
 	if (Type == nullptr || !Type->SecretLab) {

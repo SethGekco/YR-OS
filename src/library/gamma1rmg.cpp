@@ -113,6 +113,11 @@ DefaultText const SecondDefaults[] = {
 	{"TXT_COMMAND_DISABLED", u"The %s command is not available."},
 };
 
+// Ares 0.4 adds the release note's label, empty (Gamma 4).
+DefaultText const FourthDefaults[] = {
+	{"TXT_RELEASE_NOTE", u""},
+};
+
 bool Same_Label(char const * first, char const * second)
 {
 	for (;; ++first, ++second) {
@@ -390,6 +395,13 @@ char16_t const * Default_String(char const * label)
 	}
 	if (Gamma_Series() >= 2) {
 		for (DefaultText const & entry : SecondDefaults) {
+			if (Same_Label(label, entry.Label)) {
+				return entry.Text;
+			}
+		}
+	}
+	if (Gamma_Series() >= 4) {
+		for (DefaultText const & entry : FourthDefaults) {
 			if (Same_Label(label, entry.Label)) {
 				return entry.Text;
 			}

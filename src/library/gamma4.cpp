@@ -122,6 +122,7 @@ bool Infiltration_Refused(BuildingClass const * building, HouseClass const * spy
 void Reset()
 {
 	Aimed.clear();
+	Reset_Keys();
 }
 
 } // namespace Gamma4

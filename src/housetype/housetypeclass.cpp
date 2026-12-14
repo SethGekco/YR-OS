@@ -1,6 +1,8 @@
 #include "housetype/housetypeclass.h"
 
 #include "abstract/abstractclass.h"
+#include "library/gamma4.h"
+#include "library/library.h"
 
 #include "platform/com.h"
 #include "runtime/fixes.h"
@@ -574,6 +576,10 @@ bool HouseTypeClass::LoadFromINI(INIClass * ini)
 		if (SideIndex != -1) {
 			SideClass::Array.Items[SideIndex]->HouseTypes.AddItem(ArrayIndex); // AddItem inlined
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma4 VeteranBuildings= (Ares 0.4).
+		Library::Gamma4::Read_Country(this, ini);
 	}
 	return true;
 }

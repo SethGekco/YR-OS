@@ -15,6 +15,7 @@
 #include "library/alpha5.h"
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -184,7 +185,15 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 				&& (attacker->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) {
 				by = static_cast<TechnoClass *>(attacker)->Owner;
 			}
+			// LIBRARY Gamma4 (Ares 0.4): an owned animation's damage.
+			if (by == nullptr && attacker == nullptr) {
+				by = Library::Gamma4::Anim_Damage_House();
+			}
 			if (Library::Gamma1::Spares_Enemy(warhead, by, Owner)) {
+				*damage = 0;
+				return DamageState::Unaffected;
+			}
+			if (Library::Gamma4::Spares_Ally(warhead, attacker, by, Owner)) {
 				*damage = 0;
 				return DamageState::Unaffected;
 			}

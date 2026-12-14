@@ -12,6 +12,7 @@
 #include "house/houseclass.h"
 #include "library/gamma1.h"
 #include "library/gamma3.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -407,6 +408,10 @@ void BuildingClass::Destory(unsigned unused, TechnoClass * killer, bool noSurviv
 				if (building != nullptr && !building->InLimbo && building->Type->Radar) { // +0x81
 					Owner->RadarVisibleTo |= building->DisplayProductionTo;
 				}
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma4 SpyEffect.KeepRadar= (Ares 0.4).
+				Owner->RadarVisibleTo |= Library::Gamma4::Kept_Radar(Owner);
 			}
 			MapClass::Instance.RedrawSidebar(2); // 0x87F7E8; 0x4F42F0
 		}
