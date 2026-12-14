@@ -10,6 +10,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "session/sessionclass.h"
@@ -84,7 +85,9 @@ bool BuildingClass::ObjectClickedAction(int action, ObjectClass * target, bool)
 		if (Type->GapGenerator) { // +0xCD1
 			ClickedMission(Mission::Unload, target, nullptr, nullptr);
 		}
-		if (Type->UnitAbsorb || Type->InfantryAbsorb) { // +0x16AE, +0x16AF
+		// LIBRARY Gamma10 (Ares 0.E): a tunnel entrance as an absorber.
+		if (Library::Points ? (Type->UnitAbsorb || Type->InfantryAbsorb || Library::Gamma10::Is_Tunnel(this))
+			: (Type->UnitAbsorb || Type->InfantryAbsorb)) { // +0x16AE, +0x16AF
 			ClickedMission(Mission::Unload, target, nullptr, nullptr);
 		}
 		if (GetOccupantCount() > 0) { // slot 258

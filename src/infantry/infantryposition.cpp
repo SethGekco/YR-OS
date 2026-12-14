@@ -14,6 +14,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
@@ -407,12 +408,18 @@ void InfantryClass::UpdatePosition(int how)
 					--Owner->OwnedInfantry; // +0x2F4
 					CountedAsOwnedSpecial = false;
 				}
-				if (!building->Type->InfantryAbsorb) {
+				// LIBRARY Gamma10 (Ares 0.E): no link kept with a tunnel
+				// entrance, as with an absorber.
+				if (!(Library::Points ? (building->Type->InfantryAbsorb || Library::Gamma10::Is_Tunnel(building))
+						: building->Type->InfantryAbsorb)) {
 					SendCommand(RadioCommand::RequestLink, building); // slot 158
 				} else if (building->Type->ExtraPowerBonus > 0) { // +0xEE8
 					building->Owner->RecheckPower = true; // +0x5778
 				}
 				building->Passengers.AddPassenger(this); // +0x114; 0x4733A0
+				if constexpr (Library::Points) {
+					Library::Gamma10::Tunnel_Entered(building); // LIBRARY Gamma10: the entrance's sound
+				}
 				AbortMotion(); // 0x4DF0D0
 				return;
 			}

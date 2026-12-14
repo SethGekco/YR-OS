@@ -19,6 +19,9 @@ class TechnoTypeClass;
 class VoxelAnimTypeClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
+struct MovieUnlockableInfo;
+struct VoxelStruct;
+struct WeaponStruct;
 
 namespace Library {
 namespace Gamma10 {
@@ -201,6 +204,116 @@ unsigned Save_Magic(unsigned stock);
 bool Keeps_Crates();
 bool Building_Launcher(TechnoClass const * owner);
 WeaponTypeClass * Listed_Weapon(char const * name);
+
+// Gunner keys (gamma10gunner.cpp, new/gunner), in the series only:
+// - More than 18 weapons and turrets: Weapon19= and EliteWeapon19= on, up
+//   to WeaponCount=, with their art (FLH, BarrelLength, BarrelThickness,
+//   TurretLocked), and the turret voxels %sTUR18/%sBARL18 on, up to
+//   TurretCount= (127 at most), are kept in a table beside the type;
+//   gamemd's arrays hold 18 and its readers wrote on past them (Weapon_Cap
+//   and Turret_Cap stop TechnoTypeClass's and ObjectTypeClass's readers at
+//   the 18; Read_Gunner_Keys and Load_Chargers take the rest).
+//   TechnoTypeClass::GetWeapon and GetEliteWeapon hand out Extra_Weapon
+//   past the 18 (an empty weapon past WeaponCount), the voxel draw
+//   Charger_Turret and Charger_Barrel, and
+//   TechnoClass::SetCurrentWeaponNumber takes any index below
+//   Weapon_Limit, so an IFVMode= past 17 is a weapon too.
+// - WeaponTurretIndexX= (X = 1..WeaponCount): the turret weapon X turns
+//   (Turret_Of, TechnoTypeClass::GetTurretWeapon). The page leaves open
+//   what -1 means and which wins over the IFV keys' mapping. Modelled: -1
+//   unset, the key ahead of the mapping; a turret the type does not have
+//   is warned about in the debug log and ignored.
+// - The IFV mapping keys reparsed (Map_Turret, in UnitTypeClass's reader):
+//   nothing for weapon -1, the default (gamemd stored the turret into
+//   IsChargeTurret's dword), so a section restated without them keeps its
+//   mapping; a weapon the type cannot have, or a turret past 127, is
+//   warned about in the debug log and skipped.
+// - WeaponUINameX= (Weapon_UI_Name, at the top of UnitClass::GetUIName
+//   after the disguise): a Gunner=yes unit's tooltip while weapon X is
+//   active. Modelled: the label is the whole tooltip (the transport's name
+//   not added).
+int Weapon_Cap(int count);
+int Turret_Cap(int count);
+int Weapon_Limit(TechnoTypeClass const * type);
+void Read_Gunner_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Map_Turret(TechnoTypeClass * type, char const * key, int turret, int weapon);
+int Turret_Of(TechnoTypeClass const * type, int index);
+WeaponStruct * Extra_Weapon(TechnoTypeClass const * type, int index, bool elite);
+bool Load_Chargers(TechnoTypeClass const * type, char const * imageFile, bool barrels);
+void Release_Chargers(TechnoTypeClass const * type);
+VoxelStruct const * Charger_Turret(TechnoTypeClass const * art, int turret);
+VoxelStruct const * Charger_Barrel(TechnoTypeClass const * art, int turret);
+char16_t const * Weapon_UI_Name(TechnoClass const * techno);
+void Reset_Gunners();
+
+// Movie list (gamma10movies.cpp, new/movies), in the series only:
+// moviemd.ini [Movies] lists file names (without .BIK) in order, each
+// with [<movie>] Description= (a CSF label; a movie without one is left
+// out and warned about in the debug log) and Unlockable= (yes).
+// Fill_Movies, at the top of GameOptionsClass::Fill_Movie_List: when the
+// list has movies it replaces gamemd's (the intro and both sides' tables
+// up to their trackers) with the listed ones that are unlocked or not
+// Unlockable, in list order; Listed_Movie, in the movie list's answer,
+// finds such an entry (no disc asked for). Movie_Played, in
+// Game::PlayMovie once the file is found: a listed Unlockable movie is
+// unlocked and kept in RA2MD.INI [UnlockedMovies] (<movie>=yes, read back
+// with the list), the file written. The page does not say what unlocks a
+// movie. Modelled: playing it. Read_Movie_List and Unlock_Movie are the
+// parts without files.
+void Read_Movie_List(CCINIClass * ini);
+bool Fill_Movies(void * listBox);
+MovieUnlockableInfo const * Listed_Movie(int answer);
+bool Unlock_Movie(char const * name);
+void Movie_Played(char const * name);
+void Reset_Movies();
+
+// Tunnel networks (gamma10tunnels.cpp, new/buildings/tunnels; 0.E, 1.0's
+// text), in the series only: [TunnelTypes] lists the tunnel types, each
+// with Passengers= (0) and MaxSize= (0.0); [BuildingType] Tunnel= makes a
+// building an entrance (Read_Tunnel_Types from the rules' general
+// sections, Read_Tunnel_Keys with the types; a name resolved when asked,
+// so the order does not matter). A network is one owner's standing
+// entrances of one tunnel type (For_Network): its occupants are the
+// entrances' passengers, counted together (Tunnel_Count).
+// - Tunnel_Can_Enter, BuildingClass's QueryCanEnter answer after the
+//   alliance and mission tests: a vehicle or a soldier, water or land as
+//   the building, no balloon, the entrance powered, controlling nothing
+//   (as gamemd's absorbers), the network below Passengers= (one place a
+//   unit, Size not counted), Size up to MaxSize= and the entrance's
+//   SizeLimit= (1.0's text). The vehicles' and soldiers' entry treats an
+//   entrance as UnitAbsorb= (UnitClass's cell, destination and position
+//   tests) and InfantryAbsorb= (no radio link kept); RequestCompleteEnter
+//   answers yes; Tunnel_Entered plays the entrance's EnterTransportSound=.
+// - Unloading: the deploy order and Mission_Unload treat an entrance as
+//   an absorber; Tunnel_Gather first brings the network's occupants to
+//   the unloading entrance (in their order), so they come out of any
+//   entrance at once ("units do not travel between them"); Tunnel_Left
+//   plays LeaveTransportSound= for each one out.
+// - Entrance_Lost, in BuildingClass::Destory before the survivors and in
+//   Mission_Selling before the absorbers' evacuation: the occupants go to
+//   another entrance of the network (the first standing in the building
+//   array); at the last one gamemd's own handling stays: destroyed, its
+//   passengers die and the killer is credited (KillPassengers); sold,
+//   they evacuate as an absorber's.
+// - Pips: Cargo_Places gives an entrance the tunnel's Passengers= as its
+//   cargo places; Tunnel_Pips fills the row from the network's occupants
+//   as an absorber's (an infantry's Pip, 4 for a vehicle).
+// The page also says entrances "are not allowed to have" weapons or
+// turrets or to be capturable or mind-controllable, without saying it is
+// enforced. Modelled: not enforced (a captured entrance takes its
+// occupants into its new owner's network).
+void Read_Tunnel_Types(CCINIClass * ini);
+void Read_Tunnel_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Is_Tunnel(BuildingClass const * building);
+int Tunnel_Count(BuildingClass const * entrance);
+bool Tunnel_Can_Enter(BuildingClass const * entrance, TechnoClass const * from);
+void Tunnel_Entered(BuildingClass * entrance);
+void Tunnel_Left(BuildingClass * entrance);
+void Tunnel_Gather(BuildingClass * entrance);
+bool Entrance_Lost(BuildingClass * entrance);
+int Cargo_Places(TechnoClass const * techno, int stock);
+bool Tunnel_Pips(TechnoClass const * techno, int * row, int places);
+void Reset_Tunnels();
 
 } // namespace Gamma10
 } // namespace Library

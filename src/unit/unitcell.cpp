@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "library/gamma10.h"
 #include "library/gamma6.h"
 #include "library/gamma9.h"
 #include "runtime/comerror.h"
@@ -241,7 +242,10 @@ int UnitClass::IsCellOccupied(CellClass * destination, FacingType facing, int le
 			BuildingClass * const building = static_cast<BuildingClass *>(object);
 			BuildingTypeClass const * const buildingType = building->Type; // +0x520
 			if (GetCurrentMission() == Mission::Enter && Destination == object // slot 97; +0x5A4
-				&& buildingType->UnitAbsorb && !building->IsBeingWarpedOut()) { // +0x16AE; slot 117
+				// LIBRARY Gamma10 (Ares 0.E): a tunnel entrance as an absorber.
+				&& (Library::Points ? (buildingType->UnitAbsorb || Library::Gamma10::Is_Tunnel(building))
+					: buildingType->UnitAbsorb)
+				&& !building->IsBeingWarpedOut()) { // +0x16AE; slot 117
 				return 0;
 			}
 			if (GetCurrentMission() == Mission::Eaten && Destination == object

@@ -9,6 +9,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma10.h"
 #include "library/gamma9.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -261,6 +262,14 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 		if (GetCurrentMission() == Mission::Construction || GetCurrentMission() == Mission::Selling || BState == 0) {
 			return RadioCommand::AnswerNegative;
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma10 (Ares 0.E): a tunnel entrance answers for its
+			// network.
+			if (Library::Gamma10::Is_Tunnel(this)) {
+				return Library::Gamma10::Tunnel_Can_Enter(this, from) ? RadioCommand::AnswerPositive
+					: RadioCommand::AnswerNegative;
+			}
+		}
 		if (Unsorted::ScenarioInit == 0 && !HasFreeLink(from) && !Type->UnitAbsorb && !Type->InfantryAbsorb) { // +0x16AE; +0x16AF
 			return RadioCommand::AnswerNegative;
 		}
@@ -358,7 +367,9 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 		if (GetCurrentMission() == Mission::Selling) {
 			return RadioCommand::AnswerNegative;
 		}
-		if (type->UnitAbsorb || type->InfantryAbsorb) {
+		// LIBRARY Gamma10 (Ares 0.E): a tunnel entrance as an absorber.
+		if (Library::Points ? (type->UnitAbsorb || type->InfantryAbsorb || Library::Gamma10::Is_Tunnel(this))
+			: (type->UnitAbsorb || type->InfantryAbsorb)) {
 			return RadioCommand::AnswerPositive;
 		}
 		if (type->UnitRepair || type->UnitReload || type->Hospital || type->Armory) { // +0x16AA

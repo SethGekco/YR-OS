@@ -8,6 +8,8 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma10.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -184,7 +186,14 @@ int BuildingClass::Mission_Unload()
 	}
 
 	BuildingTypeClass const * type = Type; // +0x520
-	if ((type->UnitAbsorb || type->InfantryAbsorb) && Passengers.NumPassengers > 0) { // +0x16AE, +0x16AF; +0x114
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma10 (Ares 0.E): a tunnel entrance lets its network's
+		// occupants out, as an absorber.
+		Library::Gamma10::Tunnel_Gather(this);
+	}
+	if ((Library::Points ? (type->UnitAbsorb || type->InfantryAbsorb || Library::Gamma10::Is_Tunnel(this))
+			: (type->UnitAbsorb || type->InfantryAbsorb))
+		&& Passengers.NumPassengers > 0) { // +0x16AE, +0x16AF; +0x114
 		// An absorber lets its first passenger out.
 		FootClass * const passenger = Passengers.RemoveFirstPassenger(); // 0x473430
 		if (passenger != nullptr) {
@@ -268,6 +277,9 @@ int BuildingClass::Mission_Unload()
 				passenger->SetDestination(MapClass::Instance.GetCellAt(bothFree ? far : near), true); // slot 288
 				if (Type->ExtraPowerBonus > 0) { // +0xEE8
 					Owner->RecheckPower = true; // +0x21C, +0x5778
+				}
+				if constexpr (Library::Points) {
+					Library::Gamma10::Tunnel_Left(this); // LIBRARY Gamma10: the entrance's sound
 				}
 				placed = true;
 				break;

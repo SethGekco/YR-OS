@@ -1,5 +1,6 @@
 #include "techno/technoclass.h"
 
+#include "library/gamma10.h"
 #include "library/gamma5.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
@@ -273,7 +274,10 @@ void TechnoClass::DrawPipScalePips(Point2D const * location, Point2D const * ori
 		}
 	}
 
-	if (GetTechnoType()->Passengers > 0) { // +0x5E0
+	// LIBRARY Gamma10 (Ares 0.E): a tunnel entrance's places are the
+	// tunnel's.
+	if ((Library::Points ? Library::Gamma10::Cargo_Places(this, GetTechnoType()->Passengers)
+			: GetTechnoType()->Passengers) > 0) { // +0x5E0
 		// The cargo row: one place per pip (type slot 29), 0 each.
 		int const places = GetType()->GetPipMax();
 		GetTechnoType();
@@ -325,6 +329,11 @@ void TechnoClass::DrawPipScalePips(Point2D const * location, Point2D const * ori
 				passenger = static_cast<FootClass const *>(passenger->NextObject);
 				--index;
 			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma10 (Ares 0.E): a tunnel entrance shows its
+			// network's occupants.
+			Library::Gamma10::Tunnel_Pips(this, row.data(), places);
 		}
 		// A Gunner type's first place is drawn at the start, the rest two
 		// steps further on.

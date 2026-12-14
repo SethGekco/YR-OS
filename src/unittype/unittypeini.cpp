@@ -4,6 +4,7 @@
 #include "ini/cciniclass.h"
 #include "library/alpha2.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 
@@ -177,6 +178,13 @@ bool UnitTypeClass::LoadFromINI(INIClass * ini)
 		for (TurretKeys const & keys : FVTurrets) {
 			int const turret = ini->ReadInteger(section, keys.index, keys.defaultIndex);
 			int const weapon = ini->ReadInteger(section, keys.weapon, -1);
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma10 (Ares 0.E): reparsed; nothing for weapon
+				// -1, a bad index warned about.
+				if (Library::Gamma10::Map_Turret(this, keys.weapon, turret, weapon)) {
+					continue;
+				}
+			}
 			SetTurretWeapon(turret, weapon);
 		}
 	}

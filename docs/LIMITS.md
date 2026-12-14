@@ -81,6 +81,7 @@ for the community libraries where an extension raised a limit
 | Occupy cells added / removed | 8 each | `buildingtype/buildingtypeclass.h` | low | layout |
 | Alternative FLH | 5 | `types/technotypeclass.h` (+0x85C) | medium | layout |
 | Gattling stages | 6 (`WeaponStage[6]`, `EliteStage[6]`) | `types/technotypeclass.h` (+0xCDC) | medium | layout |
+| Weapons and turrets per type | 18 (`Weapon[18]`, `EliteWeapon[18]`, `TurretWeapon[18]`; ObjectTypeClass `ChargerTurrets[18]`, `ChargerBarrels[18]`): `WeaponCount=` above 18 reads on past the arrays (FIX WeaponCountBound, TurretWeaponBound stop it), `TurretCount=` above 18 fails the voxels here, and `SetCurrentWeaponNumber` takes only 0 to 17, so `IFVMode=` too. Library Gamma 10 (Ares 0.E): the rest in a table beside the type, `TurretCount=` up to 127 (UnitClass's voxel cache key, a signed int where -1 means none, keeps the turret in its top byte) | `types/technotypeclass.h` (+0x814, +0x898, +0xA94), `types/objecttypeclass.h` (+0xC8, +0x158), `techno/technoclass.cpp` | high: multi-weapon IFVs and gunners (Ares raised it) | layout |
 | AI production pick | 100 type indexes per kind: three tables of 100 entries on the stack of 0x4FEA60, 0x4FEEE0 and 0x4FF210 (wanted counts, earliest frames, the pick list); a type at 100 or above is counted into the next table and further up writes over the frame (the "100-unit bug"; FIX HouseTeamPickTableBound counts none of them) | `house/houseunitchoice.cpp` | high: lists of more than 100 InfantryTypes, VehicleTypes or AircraftTypes | logic only (the tables are locals) |
 | Sidebar cameos per tab | 75 (`StripClass::Cameos[75]`); the test (`CameoCount > 75`) lets a 76th in, one past the array | `sidebar/sidebarclass.h`, `sidebar/sidebarclass.cpp`, `sidebar/striprecalc.cpp` | high: mods with many buildable types per tab (graphic faults from about 74 shown, the "Whiteboy bug") | layout of StripClass, save |
 | Task force entries | 6 per task force (`Entries[6]`, team `CountObjects[6]`) | `team/taskforceclass.h`, `team/teamclass.h` | high: AI teams with more unit kinds | layout, save, format (map AI sections) |
@@ -143,5 +144,6 @@ first 75 stay in the strip and its save image, the rest are listed again
 on load). Ares 0.6 replaced the cell spread table (`CellSpread=` past
 11) and let `Sight=` pass 10 (an octagonal field). Ares 0.D named any
 number of mouse cursors (`[MouseCursors]`, past gamemd's 86 in
-`DisplayClass::Cursors`). Add the other
+`DisplayClass::Cursors`). Ares 0.E took more than 18 weapons, turret
+voxels and IFV modes per type (`TurretCount=` up to 127). Add the other
 families' raised limits here as their libraries are built.

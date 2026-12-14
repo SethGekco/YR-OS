@@ -4,6 +4,7 @@
 #include "unit/unitclass.h"
 
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
@@ -271,8 +272,12 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 		if (multiple && !Type->IsGattling) { // +0xCD5
 			turretNumber = GetCurrentTurretNumber(); // 0x70DCF0
 			turretKey |= turretNumber << 24;
-			hasBarrel = art->ChargerBarrels[turretNumber].VXL != nullptr // +0x158
-				&& art->ChargerBarrels[turretNumber].HVA != nullptr;
+			// LIBRARY Gamma10 (Ares 0.E): a turret past the 18 from the
+			// library's table (here and in the draw below).
+			hasBarrel = (Library::Points ? Library::Gamma10::Charger_Barrel(art, turretNumber)
+					: &art->ChargerBarrels[turretNumber])->VXL != nullptr // +0x158
+				&& (Library::Points ? Library::Gamma10::Charger_Barrel(art, turretNumber)
+					: &art->ChargerBarrels[turretNumber])->HVA != nullptr;
 		} else {
 			hasBarrel = art->BarrelVoxel.VXL != nullptr && art->BarrelVoxel.HVA != nullptr;
 		}
@@ -312,12 +317,14 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 		// quarter test.
 		bool const after = BarrelAfter(SecondaryFacing.Current());
 		if (multiple && !Type->IsGattling) { // asked again
-			VoxelStruct const & charger = art->ChargerBarrels[turretNumber];
+			VoxelStruct const & charger = *(Library::Points ? Library::Gamma10::Charger_Barrel(art, turretNumber)
+				: &art->ChargerBarrels[turretNumber]);
 			if (!after && hasBarrel) {
 				Draw_A_VXL(&charger, 0, turretKey, &art->VoxelTurretBarrelCache, &area, &center, &barrel, brightness,
 					0x2800, 0);
 			}
-			Draw_A_VXL(&art->ChargerTurrets[turretNumber], bodyFrame, turretKey, &art->VoxelTurretWeaponCache, &area, // +0xC8
+			Draw_A_VXL(Library::Points ? Library::Gamma10::Charger_Turret(art, turretNumber)
+					: &art->ChargerTurrets[turretNumber], bodyFrame, turretKey, &art->VoxelTurretWeaponCache, &area, // +0xC8
 				&center, &turret, brightness, 0x2800, 0);
 			if (after && hasBarrel) {
 				Draw_A_VXL(&charger, 0, turretKey, &art->VoxelTurretBarrelCache, &area, &center, &barrel, brightness,

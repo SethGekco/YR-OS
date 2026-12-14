@@ -4,6 +4,8 @@
 // disassembly).
 #include "unit/unitclass.h"
 
+#include "library/gamma10.h"
+#include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
@@ -278,7 +280,8 @@ void UnitClass::SetDestination(AbstractClass * destination, bool unknown)
 			QueueUpToEnter = destination->WhatAmI() == AbstractType::Unit ? static_cast<TechnoClass *>(destination) : nullptr; // +0x500
 			SetArchiveTarget(nullptr); // 0x70C610
 			destination = nullptr;
-		} else if (building != nullptr && building->Type->UnitAbsorb) { // +0x16AE
+		} else if (building != nullptr && (Library::Points // LIBRARY Gamma10 (Ares 0.E): a tunnel entrance too
+			? (building->Type->UnitAbsorb || Library::Gamma10::Is_Tunnel(building)) : building->Type->UnitAbsorb)) { // +0x16AE
 			// A bio reactor too.
 			QueueUpToEnter = building;
 			SetArchiveTarget(nullptr);

@@ -9,6 +9,8 @@
 #include "graphics/surface.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma10.h"
+#include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -177,6 +179,12 @@ WideChar const * UnitClass::GetUIName() const
 			return nullptr;
 		}
 		return GetDisguise(true)->UIName; // slot 51 again; +0x60
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma10 (Ares 0.E): WeaponUINameX of the active weapon.
+		if (WideChar const * const named = Library::Gamma10::Weapon_UI_Name(this)) {
+			return named;
+		}
 	}
 	if (!HasMultipleTurrets() || !HasTurretTooltips()) { // 0x70DC60, 0x70DC50
 		return Type->UIName; // +0x6C4; +0x60

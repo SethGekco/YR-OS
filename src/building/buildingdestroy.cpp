@@ -11,6 +11,7 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/gamma3.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
@@ -621,6 +622,12 @@ void BuildingClass::Destory(unsigned unused, TechnoClass * killer, bool noSurviv
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 (Ares 0.1): a Hospital's or Armory's infantry out.
 		Library::Gamma1::Eject_Trainees(this);
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma10 (Ares 0.E): a tunnel entrance's occupants to
+		// another entrance; the last one's die with it (KillPassengers,
+		// the killer credited).
+		Library::Gamma10::Entrance_Lost(this);
 	}
 	EjectSurvivors(C4AppliedBy); // +0x540; 0x442D90
 	KillPassengers(killer); // 0x707CB0

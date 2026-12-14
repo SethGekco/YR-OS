@@ -9,6 +9,7 @@
 #include "graphics/voxlib.h"
 #include "ini/cciniclass.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "trigger/triggerimage.h"
@@ -476,10 +477,17 @@ void ObjectTypeClass::LoadVoxel()
 		}
 	} else if (HasChargerVoxels(this)) {
 		int const count = static_cast<TechnoTypeClass *>(this)->TurretCount; // +0x808
-		for (int i = 0; i < count; ++i) {
+		// LIBRARY Gamma10 (Ares 0.E): the first 18 here, the rest into the
+		// library's table.
+		for (int i = 0; i < (Library::Points ? Library::Gamma10::Turret_Cap(count) : count); ++i) {
 			if (!LoadChargerTurret(ImageFile, i)) { // 0x5F7A90
 				failed = true;
 				break;
+			}
+		}
+		if constexpr (Library::Points) {
+			if (!failed && !Library::Gamma10::Load_Chargers(static_cast<TechnoTypeClass *>(this), ImageFile, false)) {
+				failed = true;
 			}
 		}
 	} else {
@@ -491,10 +499,16 @@ void ObjectTypeClass::LoadVoxel()
 	if (!(WhatAmI() == AbstractType::UnitType && !static_cast<TechnoTypeClass *>(this)->Turret)) {
 		if (HasChargerVoxels(this)) {
 			int const count = static_cast<TechnoTypeClass *>(this)->TurretCount;
-			for (int i = 0; i < count; ++i) {
+			// LIBRARY Gamma10 (Ares 0.E): as for the turrets.
+			for (int i = 0; i < (Library::Points ? Library::Gamma10::Turret_Cap(count) : count); ++i) {
 				if (!LoadChargerBarrel(ImageFile, i)) { // 0x5F7DB0; straight to the failure
 					failed = true;
 					break;
+				}
+			}
+			if constexpr (Library::Points) {
+				if (!failed && !Library::Gamma10::Load_Chargers(static_cast<TechnoTypeClass *>(this), ImageFile, true)) {
+					failed = true;
 				}
 			}
 		} else {
@@ -509,6 +523,10 @@ void ObjectTypeClass::LoadVoxel()
 		MainVoxel.Release();
 		if (HasChargerVoxels(this)) {
 			ReleaseChargerVoxels(); // 0x5F8080
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma10 (Ares 0.E): the library's turrets too.
+				Library::Gamma10::Release_Chargers(static_cast<TechnoTypeClass *>(this));
+			}
 		} else {
 			TurretVoxel.Release();
 		}

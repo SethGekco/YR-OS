@@ -2,6 +2,8 @@
 #include "saveload/classids.h"
 
 #include "game/initialvalues.h"
+#include "library/gamma10.h"
+#include "library/library.h"
 #include "object/pointerexpirednotification.h"
 
 #include <cstring>
@@ -426,6 +428,13 @@ bool TechnoTypeClass::HasMultipleTurrets() const
 // gamemd 0x7177C0 TechnoTypeClass::GetWeapon(int index)
 WeaponStruct * TechnoTypeClass::GetWeapon(int index)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma10 (Ares 0.E): a weapon past the 18 from the
+		// library's table.
+		if (index >= MaxWeapons && Library::Gamma10::In_Series()) {
+			return Library::Gamma10::Extra_Weapon(this, index, false);
+		}
+	}
 	// Unchecked index, as in the original.
 	return &Weapon[index];
 }
@@ -433,6 +442,11 @@ WeaponStruct * TechnoTypeClass::GetWeapon(int index)
 // gamemd 0x7177E0 TechnoTypeClass::GetEliteWeapon(int index)
 WeaponStruct * TechnoTypeClass::GetEliteWeapon(int index)
 {
+	if constexpr (Library::Points) {
+		if (index >= MaxWeapons && Library::Gamma10::In_Series()) {
+			return Library::Gamma10::Extra_Weapon(this, index, true); // LIBRARY Gamma10, as above
+		}
+	}
 	// Unchecked index, as in the original.
 	return &EliteWeapon[index];
 }
@@ -785,6 +799,13 @@ void TechnoTypeClass::SetTurretWeapon(int turret, int weapon)
 // gamemd 0x7178B0 TechnoTypeClass::GetTurretWeapon(int) const (?)
 int TechnoTypeClass::GetTurretWeapon(int index) const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma10 (Ares 0.E): WeaponTurretIndexX first, a weapon
+		// past the 18 from the library's table.
+		if (Library::Gamma10::In_Series()) {
+			return Library::Gamma10::Turret_Of(this, index);
+		}
+	}
 	return TurretWeapon[index]; // +0x814
 }
 

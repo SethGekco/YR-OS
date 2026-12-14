@@ -12,6 +12,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
 #include "library/gamma7.h"
@@ -143,7 +144,14 @@ int BuildingClass::Mission_Selling()
 			CellStruct hereBuffer;
 			CellStruct const here = *GetMapCoords(&hereBuffer); // slot 110
 			CellStruct const * offset = foundation;
-			if ((Type->UnitAbsorb || Type->InfantryAbsorb) && Passengers.NumPassengers > 0) { // +0x16AE, +0x16AF; +0x114
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma10 (Ares 0.E): a tunnel entrance's occupants to
+				// another entrance; the last one's evacuate as an absorber's.
+				Library::Gamma10::Entrance_Lost(this);
+			}
+			if ((Library::Points ? (Type->UnitAbsorb || Type->InfantryAbsorb || Library::Gamma10::Is_Tunnel(this))
+					: (Type->UnitAbsorb || Type->InfantryAbsorb))
+				&& Passengers.NumPassengers > 0) { // +0x16AE, +0x16AF; +0x114
 				for (FootClass * passenger = Passengers.RemoveFirstPassenger(); passenger != nullptr; // 0x473430
 					passenger = Passengers.RemoveFirstPassenger()) {
 					CellStruct const step = *offset;

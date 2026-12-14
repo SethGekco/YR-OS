@@ -11,6 +11,7 @@
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "library/gamma1.h"
+#include "library/gamma10.h"
 #include "library/library.h"
 #include "map/mouseclass.h"
 #include "movie/movie.h"
@@ -1022,6 +1023,13 @@ void Add_Movies(void * listBox, MovieUnlockableInfo const * movies, int last)
 // gamemd 0x5FC000 GameOptionsClass::Fill_Movie_List(HWND) const (?)
 void GameOptionsClass::Fill_Movie_List(void * listBox) const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma10 (Ares 0.E): moviemd.ini's list, when it has
+		// movies.
+		if (Library::Gamma10::Fill_Movies(listBox)) {
+			return;
+		}
+	}
 	MovieUnlockableInfo const * const intro = &MovieUnlockableInfo::Common[0]; // 0x832C20
 	if (intro->Filename != nullptr && intro->Description != nullptr) {
 		Add_Movie(listBox, intro);

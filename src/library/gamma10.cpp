@@ -21,6 +21,8 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 {
 	Read_Ability_Keys(type, ini);
 	Read_Techno_Keys(type, ini);
+	Read_Gunner_Keys(type, ini);
+	Read_Tunnel_Keys(type, ini);
 }
 
 void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
@@ -33,6 +35,7 @@ void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
 void Read_General(CCINIClass * ini)
 {
 	Read_Techno_General(ini);
+	Read_Tunnel_Types(ini);
 }
 
 void Reset()
@@ -41,6 +44,9 @@ void Reset()
 	Reset_Warheads();
 	Reset_Damage();
 	Reset_Technos();
+	Reset_Gunners();
+	Reset_Movies();
+	Reset_Tunnels();
 }
 
 } // namespace Gamma10

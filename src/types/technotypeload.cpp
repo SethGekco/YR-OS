@@ -3,6 +3,7 @@
 
 #include "types/technotypeclass.h"
 
+#include "library/gamma10.h"
 #include "runtime/fixes.h"
 #include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
@@ -299,6 +300,11 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 			// weapons (and their art) up to WeaponCount, past the 18 slots
 			// into the fields behind the arrays; this reads only the 18.
 			count = WeaponCount < MaxWeapons ? WeaponCount : MaxWeapons;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma10 (Ares 0.E): the 18 here, the rest into the
+			// library's table.
+			count = Library::Gamma10::Weapon_Cap(count);
 		}
 		WeaponStruct * const weapons = &Weapon[0];
 		WeaponStruct * const elites = &EliteWeapon[0];
@@ -741,6 +747,9 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 		int count = WeaponCount;
 		if constexpr (Fixes::Enabled) {
 			count = WeaponCount < MaxWeapons ? WeaponCount : MaxWeapons; // FIX WeaponCountBound
+		}
+		if constexpr (Library::Points) {
+			count = Library::Gamma10::Weapon_Cap(count); // LIBRARY Gamma10, as above
 		}
 		for (int i = 1; i <= count; ++i) {
 			WeaponStruct & weapon = (&Weapon[0])[i - 1];

@@ -27,6 +27,7 @@
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/modemlobby.h"
 #include "ipx/nullmodemclass.h"
+#include "library/gamma10.h"
 #include "library/gamma2campaign.h"
 #include "library/gamma2menu.h"
 #include "library/gamma7.h"
@@ -336,6 +337,12 @@ void Write_Recording_Values(CCFileClass & file)
 // read through a bare 32-bit word) answers null.
 MovieUnlockableInfo const * Movie_Of_Answer(int answer)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma10 (Ares 0.E): an entry of moviemd.ini's list.
+		if (MovieUnlockableInfo const * const listed = Library::Gamma10::Listed_Movie(answer)) {
+			return listed;
+		}
+	}
 	auto const word = static_cast<std::uint32_t>(answer);
 	auto const matches = [word](MovieUnlockableInfo const & movie) {
 		return static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(&movie)) == word;

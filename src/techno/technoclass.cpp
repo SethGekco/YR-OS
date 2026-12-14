@@ -3678,7 +3678,8 @@ void TechnoClass::SetCurrentWeaponNumber(int index)
 	if (GetTechnoType()->IsChargeTurret) { // slot 33; +0x810
 		return;
 	}
-	if (index >= 0 && index < 18) {
+	// LIBRARY Gamma10 (Ares 0.E): any weapon of the type's.
+	if (index >= 0 && index < (Library::Points ? Library::Gamma10::Weapon_Limit(GetTechnoType()) : 18)) {
 		int const turret = GetTechnoType()->GetTurretWeapon(index); // 0x7178B0
 		CurrentWeaponNumber = index;  // +0x138
 		CurrentTurretNumber = turret; // +0x124

@@ -4,6 +4,7 @@
 // disassembly).
 #include "unit/unitclass.h"
 
+#include "library/gamma10.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
@@ -225,7 +226,9 @@ void UnitClass::UpdatePosition(int how)
 			}
 			UnInit(); // slot 62
 			return;
-		} else if (here != nullptr && here->Type->UnitAbsorb && GetCurrentMission() == Mission::Enter // +0x16AE
+		} else if (here != nullptr // LIBRARY Gamma10 (Ares 0.E): a tunnel entrance too
+			&& (Library::Points ? (here->Type->UnitAbsorb || Library::Gamma10::Is_Tunnel(here)) : here->Type->UnitAbsorb)
+			&& GetCurrentMission() == Mission::Enter // +0x16AE
 			&& Destination == here) {
 			// Absorbed by the building (a bio reactor).
 			if (SendCommand(RadioCommand::QueryCanEnter, here) != RadioCommand::AnswerPositive) { // slot 158
@@ -236,6 +239,9 @@ void UnitClass::UpdatePosition(int how)
 			}
 			LeaveForInside(this);
 			here->Passengers.AddPassenger(this); // +0x114; 0x4733A0
+			if constexpr (Library::Points) {
+				Library::Gamma10::Tunnel_Entered(here); // LIBRARY Gamma10: the entrance's sound
+			}
 			Undiscover(); // slot 71
 			if (here->Type->ExtraPowerBonus > 0) { // +0xEE8
 				here->Owner->RecheckPower = true; // +0x5778

@@ -5,6 +5,8 @@
 #include "game/gameoptionsclass.h"
 #include "display/displayclass.h"
 #include "graphics/surface.h"
+#include "library/gamma10.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
 #include "movie/binkplayer.h"
@@ -97,6 +99,10 @@ void Game::PlayMovie(char const * name, int queueTheme, char useHiddenSurface1, 
 	}
 	if (SessionClass::Instance.GameMode != 0) { // 0xA8B238
 		return;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma10 (Ares 0.E): a listed movie unlocked.
+		Library::Gamma10::Movie_Played(name);
 	}
 	InputManagerClass::Instance->DoSomething(); // 0x54F720 on 0x87F770, unchecked
 	char const * const extension = std::strrchr(file, '.'); // 0x7C8DF0
