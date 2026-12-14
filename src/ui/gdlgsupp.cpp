@@ -279,6 +279,7 @@ int GDlgSupp::RowOfControlD(int id)
 #include "library/alpha1.h"
 #include "library/alpha7.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
@@ -420,7 +421,16 @@ void GDlgSupp::FillSideCombo(void * dialog, int id)
 	Send(combo, 0x151, static_cast<std::uintptr_t>(random), -2);
 	int const count = HouseTypeClass::ArrayCount; // 0xA83CA8, read once
 	for (int i = 0; i < count; ++i) {
-		HouseTypeClass const * const country = HouseTypeClass::ArrayItems[i]; // 0xA83C9C
+		int at = i;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 ListIndex (Ares 0.2): the countries in their
+			// ListIndex= order, a negative one not listed.
+			at = Library::Gamma2::Listed_Country(i, count);
+			if (at < 0) {
+				continue;
+			}
+		}
+		HouseTypeClass const * const country = HouseTypeClass::ArrayItems[at]; // 0xA83C9C
 		if (country == nullptr || !country->Multiplay) { // +0x1A5
 			continue;
 		}

@@ -13,6 +13,7 @@
 #include "house/houseclass.h"
 #include "library/beta2.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -228,7 +229,13 @@ int KickOutFoot(BuildingClass & self, TechnoClass * techno, CellStruct cell)
 	if (IsZeroCell(exit)) {
 		return 0;
 	}
-	if (self.Type->Factory == AbstractType::InfantryType && !self.Type->Cloning) {
+	bool cloning = false; // Gamma 2 clones once the product is out
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Cloneable, ClonedAt (Ares 0.2).
+		cloning = Library::Gamma2::Clones();
+	}
+	if (cloning) {
+	} else if (self.Type->Factory == AbstractType::InfantryType && !self.Type->Cloning) {
 		TechnoTypeClass * const made = techno->GetTechnoType(); // slot 33
 		for (int i = 0; i < self.Owner->CloningVats.Count; ++i) { // +0x108
 			BuildingClass * const vat = self.Owner->CloningVats.Items[i]; // +0xFC
@@ -469,8 +476,14 @@ int BuildingClass::KickOutUnit(TechnoClass * techno, CellStruct cell)
 	}
 
 	case AbstractType::Unit:
-	case AbstractType::Infantry:
-		return KickOutFoot(*this, techno, cell);
+	case AbstractType::Infantry: {
+		int const result = KickOutFoot(*this, techno, cell);
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 cloning (Ares 0.2): the product's clones.
+			Library::Gamma2::Cloned(this, techno, result);
+		}
+		return result;
+	}
 
 	case AbstractType::Building:
 		return KickOutBuilding(*this, static_cast<BuildingClass *>(techno));

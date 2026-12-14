@@ -127,6 +127,7 @@ void Low_Power_Past_Three(HouseClass * house)
 void Read_General(CCINIClass * ini)
 {
 	Read_Sides(ini); // the rules' and a map's
+	Gamma2::Read_List_Index(ini); // Gamma 2's [Country] ListIndex=
 	Read_Side_Faces(ini);
 	Read_Weapon_List(ini);
 	Read_Armor_Types(ini);

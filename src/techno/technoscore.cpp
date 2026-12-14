@@ -4,6 +4,7 @@
 
 #include "techno/technoclass.h"
 
+#include "library/gamma2.h"
 #include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -212,7 +213,13 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 		cost = Worth(this, scorer, cost);
 		TechnoClass * const transport = destroyer->Transporter; // +0x11C
 		TechnoTypeClass * earnerType = nullptr;
-		if (destroyer->InOpenToppedTransport && transport != nullptr // +0x82
+		bool shared = false; // Gamma 2's sharing
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 Experience.* (Ares 0.2).
+			shared = Library::Gamma2::Share_Experience(this, destroyer, cost);
+		}
+		if (shared) {
+		} else if (destroyer->InOpenToppedTransport && transport != nullptr // +0x82
 			&& (earnerType = Trainable_Type(transport)) != nullptr) {
 			transport->Veterancy.Add(earnerType->GetActualCost(Owner), cost); // 0x74FF50
 		} else if ((earnerType = Trainable_Type(destroyer)) != nullptr) {

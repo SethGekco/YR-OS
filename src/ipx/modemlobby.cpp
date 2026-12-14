@@ -10,6 +10,8 @@
 #include "housetype/housetypeclass.h"
 #include "ipx/nullmodemclass.h"
 #include "ipx/nullmodemdialogs.h"
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "messagelist/messagelistclass.h"
 #include "platform/wcsicmp.h"
 #include "platform/window.h"
@@ -1404,11 +1406,19 @@ void ModemGuest::InitDialog()
 	if (void * const combo = Platform::Get_Dialog_Item(Window, 0x667)) {
 		Platform::Send_Message(combo, 0x14B, 0, 0); // CB_RESETCONTENT
 		for (int i = 0; i < HouseTypeClass::Array.Count; ++i) { // 0xA83C9C, the count read each turn
-			HouseTypeClass const * const house = HouseTypeClass::Array.Items[i];
+			int at = i;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 ListIndex (Ares 0.2): in ListIndex= order.
+				at = Library::Gamma2::Listed_Country(i, HouseTypeClass::Array.Count);
+				if (at < 0) {
+					continue;
+				}
+			}
+			HouseTypeClass const * const house = HouseTypeClass::Array.Items[at];
 			if (house->Multiplay) { // +0x1A5
 				std::intptr_t const index = Platform::Send_Message(combo, 0x4C2, 0,
 					reinterpret_cast<std::intptr_t>(house->UIName)); // +0x60
-				Platform::Send_Message(combo, 0x151, static_cast<std::uintptr_t>(index), i); // CB_SETITEMDATA
+				Platform::Send_Message(combo, 0x151, static_cast<std::uintptr_t>(index), at); // CB_SETITEMDATA
 			}
 		}
 		int const selected = ComboData::Find(combo, -1, session.idxSide); // 0xA8B3AC; 0x776E10
@@ -2375,11 +2385,19 @@ void ModemHost::InitDialog()
 	if (void * const combo = Platform::Get_Dialog_Item(Window, 0x667)) {
 		Platform::Send_Message(combo, 0x14B, 0, 0); // CB_RESETCONTENT
 		for (int i = 0; i < HouseTypeClass::Array.Count; ++i) { // 0xA83C9C, the count read each turn
-			HouseTypeClass const * const house = HouseTypeClass::Array.Items[i];
+			int at = i;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 ListIndex (Ares 0.2): in ListIndex= order.
+				at = Library::Gamma2::Listed_Country(i, HouseTypeClass::Array.Count);
+				if (at < 0) {
+					continue;
+				}
+			}
+			HouseTypeClass const * const house = HouseTypeClass::Array.Items[at];
 			if (house->Multiplay) { // +0x1A5
 				std::intptr_t const index = Platform::Send_Message(combo, 0x4C2, 0,
 					reinterpret_cast<std::intptr_t>(house->UIName)); // +0x60
-				Platform::Send_Message(combo, 0x151, static_cast<std::uintptr_t>(index), i); // CB_SETITEMDATA
+				Platform::Send_Message(combo, 0x151, static_cast<std::uintptr_t>(index), at); // CB_SETITEMDATA
 			}
 		}
 		int const selected = ComboData::Find(combo, -1, session.idxSide); // 0xA8B3AC; 0x776E10

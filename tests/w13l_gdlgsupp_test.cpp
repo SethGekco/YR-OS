@@ -26,6 +26,8 @@
 // names its label; the dialog calls go to a small combo box model that
 // keeps the items and logs the messages in order.
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "platform/window.h"
@@ -321,6 +323,29 @@ void TestSideCombos()
 	Check("alpha1 selected side: past the countries, the mode's", GDlgSupp::SelectedSide(Dialog, 0x6A1, 1) == 6);
 	SessionClass::Instance.MPGameMode = saved;
 	Library::Clear();
+
+	// Library Gamma 2 (Ares 0.2): ListIndex= orders the list (ties in
+	// [Countries] order; Gamma 1 offers index 10 now there are 13); a
+	// negative one is not listed.
+	Library::Select(Library::Id::Gamma2);
+	{
+		char const * const ids[] = {"G2LA", "G2LB", "G2LC", "G2LD", "G2LE", "G2LF", "G2LG"};
+		for (int i = 0; i < 7; ++i) {
+			std::snprintf(HouseTypeClass::Array.Items[i]->ID, sizeof(HouseTypeClass::Array.Items[i]->ID), "%s", ids[i]);
+		}
+		CCINIClass ini;
+		ini.WriteString("G2LA", "ListIndex", "200");
+		ini.WriteString("G2LF", "ListIndex", "1");
+		ini.WriteString("G2LG", "ListIndex", "-1");
+		Library::Gamma2::Read_List_Index(&ini);
+	}
+	GDlgSupp::FillSideCombo(Dialog, 0x6A1);
+	Check("gamma2 sides: random, Beta (1), Beta (100), Alpha (200); the negative one gone", sides.Items.size() == 4
+		&& TextOf(sides.Items[1]) == "Beta" && sides.Items[1].Data == 9 && TextOf(sides.Items[2]) == "Beta"
+		&& sides.Items[2].Data == 10 && TextOf(sides.Items[3]) == "Alpha" && sides.Items[3].Data == 0);
+	Library::Clear();
+	GDlgSupp::FillSideCombo(Dialog, 0x6A1);
+	Check("cleared: gamemd's order", sides.Items.size() == 4 && sides.Items[1].Data == 0 && sides.Items[2].Data == 9);
 
 	HouseTypeClass::Array.Clear();
 }

@@ -20,6 +20,7 @@ class HouseClass;
 class INIClass;
 class LaserDrawClass;
 class ObjectClass;
+class ObjectTypeClass;
 class CellClass;
 class CCINIClass;
 class ConvertClass;
@@ -359,6 +360,61 @@ bool Prism_Support_Beam(BuildingClass * tower, CoordStruct const & coords);
 void Prism_Fired(BuildingClass * tower, BulletClass * bullet);
 void Prism_Laser(BuildingClass const * tower, LaserDrawClass * laser, WeaponTypeClass const * weapon);
 void Reset_Prisms();
+
+// Customizable veterancy (gamma2experience.cpp; Read_Experience_Keys,
+// from Read_Techno_Type; a later read without a key keeps it):
+// [TechnoType] Experience.FromPassengers= (yes), .PromotePassengers= (no),
+// .PassengerModifier= (100%), .FromAirstrike= (no), .AirstrikeModifier=
+// (100%), .MindControlSelfModifier= (0%), .MindControlVictimModifier=
+// (100%). Share_Experience (TechnoClass::RegisterDestruction, a scored
+// kill, in place of gamemd's sharing; false leaves it to gamemd: a
+// garrison's kill): a passenger's kill from an open-topped transport, or
+// the kill of a Gunner= vehicle with passengers, goes to the transport
+// times its PassengerModifier= (an elite one with PromotePassengers=: to
+// the passenger instead; FromPassengers=no: a passenger's own kill is its
+// own, a gunner vehicle with passengers earns nothing; an untrained
+// transport as gamemd; a mind-controlled transport earns nothing from a
+// passenger not allied with it); an air strike's aircraft's to its
+// designator with FromAirstrike= times its AirstrikeModifier=; else the
+// destroyer's, or a missile's spawner's. A mind-controlled earner gets
+// its MindControlVictimModifier= share and its controller the
+// controller's MindControlSelfModifier= share, unless the earner's first
+// house is allied with the controller's. Trainable=no earns nothing. The
+// experience is VeterancyStruct::Add's times the share.
+void Read_Experience_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Share_Experience(TechnoClass * victim, TechnoClass * destroyer, int cost);
+void Reset_Experience();
+
+// [Country] ListIndex= (gamma2countries.cpp; Read_List_Index, from Gamma
+// 1's Read_General; default 100): Listed_Country gives the array index of
+// the country at `position` of the country lists (GDlgSupp::
+// FillSideCombo, the modem lobby's), ListIndex= order, ties in
+// [Countries] order; -1 past the listed ones (a negative ListIndex= is not
+// listed). Without a ListIndex= given it is `position`.
+void Read_List_Index(CCINIClass * ini);
+int Listed_Country(int position, int count);
+void Reset_List_Index();
+
+// Factories and cloning (gamma2factories.cpp; Read_Factory_Keys, from
+// Read_Techno_Type; a later read without a key keeps it). Built_At
+// (ObjectTypeClass::FindFactory, after the Factory= kind): a type with
+// [InfantryOrVehicle] BuiltAt= (BuildingTypes) is made only at those; a
+// type without one not at a [BuildingType] Factory.ExplicitOnly=yes
+// building. Clones: true when Cloned does the cloning in place of gamemd's
+// cloning vats (BuildingClass::KickOutUnit's infantry path). Cloned
+// (BuildingClass::KickOutUnit, a unit or infantry let out, `result` 2):
+// the product of a factory of its kind (not Cloning= nor CloningFacility=)
+// is copied, once per object, into each building of the owner its
+// ClonedAt= names (only buildings without Factory=), else an infantry
+// into the owner's cloning vats (gamemd's), a vehicle into each
+// CloningFacility=yes building of the owner (without Factory=) with the
+// vehicle's Naval=; none with Cloneable=no. A clone the vat cannot let out
+// is lost (UnInit).
+void Read_Factory_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Built_At(ObjectTypeClass const * type, BuildingClass const * building);
+bool Clones();
+void Cloned(BuildingClass * factory, TechnoClass * techno, int result);
+void Reset_Factories();
 
 // "Remappable Walls" (Type 2): the colour scheme a Wall=yes overlay is
 // drawn in (CellClass::DrawOverlay): the scheme of the house the cell's

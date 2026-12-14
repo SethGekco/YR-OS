@@ -145,6 +145,12 @@ BuildingClass * ObjectTypeClass::FindFactory(bool allowOccupied, bool requirePow
 		if (building->Type->Factory != WhatAmI()) {
 			continue;
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 BuiltAt, Factory.ExplicitOnly (Ares 0.2).
+			if (!Library::Gamma2::Built_At(this, building)) {
+				continue;
+			}
+		}
 		if (requirePower && !building->HasPower) {
 			continue;
 		}
