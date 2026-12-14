@@ -26,6 +26,7 @@
 #include "library/gamma2.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "map/waypointpathclass.h"
 #include "object/objectclass.h"
@@ -211,6 +212,12 @@ bool DisplayClass::ConvertAction(CellStruct const & cell, bool shrouded, ObjectC
 		int const toggle = Library::Gamma6::Toggle_Cursor(result);
 		if (toggle != -1) {
 			return SetCursor(toggle, miniMap);
+		}
+		// Gamma9 named cursors (Ares 0.D): the types', weapons' and Ares'
+		// own.
+		int const named = Library::Gamma9::Action_Cursor(result, object, under, shrouded);
+		if (named != -1) {
+			return SetCursor(named, miniMap);
 		}
 	}
 	if (shrouded) {

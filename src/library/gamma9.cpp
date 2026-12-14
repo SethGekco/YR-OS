@@ -16,18 +16,20 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 {
 	Read_Unit_Keys(type, ini);
 	Read_Building_Keys(type, ini);
+	Read_Type_Cursors(type, ini);
 }
 
 void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
 {
-	(void)warhead;
-	(void)ini;
+	Read_Warhead_Keys(warhead, ini);
 }
 
 void Read_General(CCINIClass * ini)
 {
 	Read_Building_General(ini);
 	Read_Country_Keys(ini);
+	Read_Mouse_Cursors(ini);
+	Read_Warhead_General(ini);
 }
 
 void Reset()
@@ -35,6 +37,8 @@ void Reset()
 	Reset_Units();
 	Reset_Buildings();
 	Reset_Countries();
+	Reset_Cursors();
+	Reset_Weapons();
 }
 
 } // namespace Gamma9

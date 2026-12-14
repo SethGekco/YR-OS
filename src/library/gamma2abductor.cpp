@@ -15,11 +15,13 @@
 #include "ini/iniclass.h"
 #include "infantry/infantryclass.h"
 #include "library/gamma7.h"
+#include "library/gamma9.h"
 #include "parasite/parasiteclass.h"
 #include "runtime/gamenew.h"
 #include "spawn/slavemanagerclass.h"
 #include "spawn/spawnmanagerclass.h"
 #include "techno/technoclass.h"
+#include "temporal/temporalclass.h"
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
 
@@ -37,6 +39,7 @@ struct AbductorKeys
 	AnimTypeClass * Anim = nullptr;
 	bool ChangeOwner = false;
 	double Below = 1.0; // AbductBelowPercent=
+	bool Temporal = false; // Abductor.Temporal= (Gamma 9)
 };
 
 std::unordered_map<WeaponTypeClass const *, AbductorKeys> Abductors;
@@ -74,6 +77,11 @@ void Orphan(TechnoClass * victim)
 	}
 }
 
+// Whether `firer` may take `target` in (Abduct's terms; the glancing test
+// with a bullet only), and the taking in.
+bool May_Take(TechnoClass * firer, AbstractClass * target, AbductorKeys const & keys, BulletClass const * bullet);
+bool Take(TechnoClass * firer, AbstractClass * target, AbductorKeys const & keys, BulletClass const * bullet);
+
 } // namespace
 
 void Read_Abductor_Keys(WeaponTypeClass const * weapon, INIClass * ini)
@@ -83,7 +91,8 @@ void Read_Abductor_Keys(WeaponTypeClass const * weapon, INIClass * ini)
 	}
 	char const * const section = weapon->ID;
 	if (!ini->Exists(section, "Abductor") && !ini->Exists(section, "Abductor.Anim")
-		&& !ini->Exists(section, "Abductor.ChangeOwner") && !ini->Exists(section, "Abductor.AbductBelowPercent")) {
+		&& !ini->Exists(section, "Abductor.ChangeOwner") && !ini->Exists(section, "Abductor.AbductBelowPercent")
+		&& !(Gamma9::In_Series() && ini->Exists(section, "Abductor.Temporal"))) {
 		return;
 	}
 	AbductorKeys & keys = Abductors[weapon];
@@ -95,6 +104,9 @@ void Read_Abductor_Keys(WeaponTypeClass const * weapon, INIClass * ini)
 	}
 	keys.ChangeOwner = ini->ReadBool(section, "Abductor.ChangeOwner", keys.ChangeOwner);
 	keys.Below = ini->ReadDouble(section, "Abductor.AbductBelowPercent", keys.Below);
+	if (Gamma9::In_Series()) {
+		keys.Temporal = ini->ReadBool(section, "Abductor.Temporal", keys.Temporal);
+	}
 }
 
 void Read_Abduction_Keys(TechnoTypeClass const * type, INIClass * ini)
@@ -116,8 +128,38 @@ bool Abduct(BulletClass * bullet)
 		return false;
 	}
 	AbductorKeys const & keys = found->second;
-	TechnoClass * const firer = bullet->Owner;
-	AbstractClass * const target = bullet->Target;
+	if (keys.Temporal && Gamma9::In_Series()) {
+		return false; // Gamma 9 (0.D): the temporal warhead first
+	}
+	return Take(bullet->Owner, bullet->Target, keys, bullet);
+}
+
+bool Temporal_Abduct(TemporalClass * temporal)
+{
+	if (!In_Series() || !Gamma9::In_Series() || Abductors.empty() || temporal == nullptr || temporal->Owner == nullptr
+		|| temporal->Target == nullptr) {
+		return false;
+	}
+	TechnoClass * const firer = temporal->Owner;
+	WeaponStruct const * const weapon = firer->GetWeapon(firer->SelectWeapon(nullptr));
+	auto const found = weapon != nullptr ? Abductors.find(weapon->WeaponType) : Abductors.end();
+	if (found == Abductors.end() || !found->second.Abductor || !found->second.Temporal) {
+		return false;
+	}
+	TechnoClass * const target = temporal->Target;
+	if (!May_Take(firer, target, found->second, nullptr)) {
+		return false;
+	}
+	temporal->JustLetGo();
+	Take(firer, target, found->second, nullptr);
+	firer->EnterIdleMode(false, true);
+	return true;
+}
+
+namespace {
+
+bool May_Take(TechnoClass * firer, AbstractClass * target, AbductorKeys const & keys, BulletClass const * bullet)
+{
 	if (firer == nullptr || !firer->IsAlive || firer->InLimbo || target == nullptr
 		|| (target->AbstractFlags & static_cast<unsigned>(AbstractFlag::Foot)) == 0) {
 		return false;
@@ -129,7 +171,7 @@ bool Abduct(BulletClass * bullet)
 		|| firerType == nullptr) {
 		return false;
 	}
-	if (Gamma7::Glancing(bullet, victim)) {
+	if (bullet != nullptr && Gamma7::Glancing(bullet, victim)) {
 		return false; // Gamma 7 (Ares 0.9): direct hits only
 	}
 	auto const immune = Immune.find(victimType);
@@ -145,7 +187,16 @@ bool Abduct(BulletClass * bullet)
 		|| firer->Passengers.GetTotalSize() + size > firerType->Passengers) {
 		return false;
 	}
+	return true;
+}
 
+bool Take(TechnoClass * firer, AbstractClass * target, AbductorKeys const & keys, BulletClass const * bullet)
+{
+	if (!May_Take(firer, target, keys, bullet)) {
+		return false;
+	}
+	FootClass * const victim = static_cast<FootClass *>(target);
+	TechnoTypeClass const * const victimType = victim->GetTechnoType();
 	CoordStruct where;
 	victim->GetCoords(&where);
 	if (keys.Anim != nullptr) {
@@ -181,6 +232,8 @@ bool Abduct(BulletClass * bullet)
 	victim->Undiscover();
 	return true;
 }
+
+} // namespace
 
 void Reset_Abductors()
 {

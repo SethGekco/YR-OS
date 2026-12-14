@@ -1,6 +1,7 @@
 #include "unit/unitclass.h"
 
 #include "library/gamma3.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -130,16 +131,22 @@ int UnitClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) con
 		if (!Owner->IsAlliedWith(object)) { // 0x4F9A90
 			action = 0;
 			decided = true;
-		} else if (object->IsStrange() && object != this && object->IsSurfaced()) { // slots 32, 31
+		} else if ((Library::Points ? Library::Gamma9::Heal_Kind(this, object, object->IsStrange()) : object->IsStrange())
+			&& object != this && object->IsSurfaced()) { // slots 32, 31
+			// LIBRARY Gamma9 mechanics and ambulances (Ares 0.D): any techno
+			// the warhead's Verses reach; Force Move passes the repair over;
+			// Guard Area stays one.
 			CoordStruct where;
 			if (object->WhatAmI() != AbstractType::Aircraft
 				|| MapClass::Instance.GetTargetCell(Point2D{object->GetCoords(&where)->X, where.Y})->GetBuilding() == nullptr) { // slot 18; 0x565730; 0x47C520
-				if (object->GetHealthPercentage() < RulesClass::Instance->unknown_double_16F8) { // 0x5F5C60; +0x16F8
+				if ((Library::Points ? !Library::Gamma9::Force_Move(ignoreForce) : true)
+					&& object->GetHealthPercentage() < RulesClass::Instance->unknown_double_16F8) { // 0x5F5C60; +0x16F8
 					action = 0x1D;
 					decided = true;
 				}
 			}
-		} else if (object->WhatAmI() != AbstractType::Building) {
+		} else if (object->WhatAmI() != AbstractType::Building
+			&& (Library::Points ? !Library::Gamma9::Guards(action) : true)) {
 			action = 7;
 			decided = true;
 		}

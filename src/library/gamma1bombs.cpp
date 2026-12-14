@@ -5,9 +5,11 @@
 #include "file/filesystem.h"
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
+#include "house/houseclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "types/warheadtypeclass.h"
@@ -39,6 +41,10 @@ struct BombKeys
 	std::string Image;                    // IvanBomb.Image=, upper case ("" none)
 	int FlickerRate = -1;                 // IvanBomb.FlickerRate= (-1 none)
 	int CanDetonate = -1;                 // IvanBomb.CanDetonateTimeBomb= (Gamma 4; -1 not given)
+	bool DeathBomb = false;               // IvanBomb.DeathBomb= (Gamma 9)
+	bool DeathBombOnAllies = false;       // IvanBomb.DeathBombOnAllies=
+	int CanDetonateDeath = -1;            // IvanBomb.CanDetonateDeathBomb= (-1 not given)
+	bool DetonateOnSell = true;           // IvanBomb.DetonateOnSell=
 };
 std::unordered_map<std::string, BombKeys> Weapons; // by the weapon's ID, upper case
 
@@ -127,6 +133,15 @@ void Read_Bomb_Keys(WeaponTypeClass const * weapon, INIClass * ini)
 	if (ini->ReadString(section, "IvanBomb.CanDetonateTimeBomb", "", value, sizeof(value)) != 0) {
 		keys.CanDetonate = ini->ReadBool(section, "IvanBomb.CanDetonateTimeBomb", keys.CanDetonate == 1) ? 1 : 0;
 	}
+	// Gamma 9 (0.D): death bombs.
+	if (Gamma9::In_Series()) {
+		keys.DeathBomb = ini->ReadBool(section, "IvanBomb.DeathBomb", keys.DeathBomb);
+		keys.DeathBombOnAllies = ini->ReadBool(section, "IvanBomb.DeathBombOnAllies", keys.DeathBombOnAllies);
+		if (ini->ReadString(section, "IvanBomb.CanDetonateDeathBomb", "", value, sizeof(value)) != 0) {
+			keys.CanDetonateDeath = ini->ReadBool(section, "IvanBomb.CanDetonateDeathBomb", keys.CanDetonateDeath == 1) ? 1 : 0;
+		}
+		keys.DetonateOnSell = ini->ReadBool(section, "IvanBomb.DetonateOnSell", keys.DetonateOnSell);
+	}
 }
 
 void Note_Bomb_Weapon(WeaponTypeClass const * weapon)
@@ -158,6 +173,13 @@ void Arm_Bomb(BombClass * bomb)
 		return;
 	}
 	Bombs[bomb] = Planting;
+	// Gamma 9 (0.D): a death bomb on an enemy's or an ally's object.
+	if (Gamma9::In_Series() && bomb->OwnerHouse != nullptr && bomb->Target != nullptr) {
+		bool const allied = bomb->OwnerHouse->IsAlliedWith(bomb->Target);
+		if (allied ? Planting->DeathBombOnAllies : Planting->DeathBomb) {
+			bomb->DeathBomb = 1;
+		}
+	}
 	if (Planting->TickingSound != -2) {
 		bomb->TickSound = Planting->TickingSound;
 	} else {
@@ -184,6 +206,21 @@ bool Bomb_Can_Detonate(BombClass const * bomb, bool rule)
 		return rule;
 	}
 	return keys->CanDetonate == 1;
+}
+
+bool Bomb_Can_Detonate_Death(BombClass const * bomb, bool rule)
+{
+	BombKeys const * const keys = Keys_Of(bomb);
+	if (keys == nullptr || keys->CanDetonateDeath == -1 || !Gamma9::In_Series()) {
+		return rule;
+	}
+	return keys->CanDetonateDeath == 1;
+}
+
+bool Bomb_Detonates_On_Sell(BombClass const * bomb)
+{
+	BombKeys const * const keys = Keys_Of(bomb);
+	return keys == nullptr || !Gamma9::In_Series() || keys->DetonateOnSell;
 }
 
 WarheadTypeClass * Bomb_Warhead(BombClass const * bomb, WarheadTypeClass * warhead)

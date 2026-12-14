@@ -2,6 +2,7 @@
 #include "library/gamma1cursor.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 
 #include "anim/animclass.h"
@@ -284,7 +285,8 @@ DisplayClass::MouseCursor const * Cursor_Data(int cursor)
 bool Cursor_Mini_Frame_Off(SuperWeaponTypeClass const * type)
 {
 	SuperKeys const * const keys = Keys_Of(type);
-	return keys != nullptr && keys->Cursor.MiniFrame == -1;
+	// Gamma 9 (0.D): the named cursor's.
+	return Gamma9::Super_Mini_Off(type, keys != nullptr && keys->Cursor.MiniFrame == -1);
 }
 
 int Super_Action(SuperWeaponTypeClass const * type, CellStruct const & cell, int aimed)

@@ -19,6 +19,7 @@
 #include "library/gamma5.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -142,7 +143,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		}
 	}
 	if (IsIronCurtained() && !ignoreDefenses && !healing) { // slot 88
-		MapClass::FlashbangWarheadAt(*damage * 2, warhead, Location, true, ForceShielded == 1 ? 6u : 1u); // +0x9C, +0x1C4; 0x48A620
+		// LIBRARY Gamma9 IronCurtainFlash=, IronCurtain.Flash= (Ares 0.D).
+		if (Library::Points ? Library::Gamma9::Curtain_Flash(warhead) : true) {
+			MapClass::FlashbangWarheadAt(*damage * 2, warhead, Location, true, ForceShielded == 1 ? 6u : 1u); // +0x9C, +0x1C4; 0x48A620
+		}
 		*damage = 0;
 		return DamageState::Unaffected;
 	}

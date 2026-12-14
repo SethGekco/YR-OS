@@ -3,6 +3,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
+#include "library/gamma9.h"
 
 // gamemd 0x51FAF0 InfantryClass::GetType() const
 ObjectTypeClass * InfantryClass::GetType() const
@@ -616,7 +617,11 @@ int InfantryClass::GetFireError(AbstractClass * target, int weaponIndex, bool ch
 	if (CombatDamage(-1) < 0) { // 0x6F3970
 		// A healer: only infantry below the rules' fraction. Unordered
 		// (fcom's C0) counts as below.
-		if (target == nullptr || target->WhatAmI() != AbstractType::Infantry) { // slot 11
+		// LIBRARY Gamma9 mechanics and ambulances (Ares 0.D): any techno
+		// the warhead's Verses reach.
+		if (Library::Points ? !Library::Gamma9::Fire_Kind(this, target,
+								  target != nullptr && target->WhatAmI() == AbstractType::Infantry)
+							: (target == nullptr || target->WhatAmI() != AbstractType::Infantry)) { // slot 11
 			return 5; // ILLEGAL
 		}
 		double const health = static_cast<ObjectClass *>(target)->GetHealthPercentage(); // 0x5F5C60

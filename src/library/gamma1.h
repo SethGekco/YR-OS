@@ -1082,6 +1082,15 @@ int Bomb_Attach_Sound(BombClass const * bomb, int sound);
 // CanDetonateTimeBomb) when not given or before series 4 (the detonate
 // cursor, TechnoClass::MouseOverObject).
 bool Bomb_Can_Detonate(BombClass const * bomb, bool rule);
+// Death bombs (Gamma 9, Ares 0.D): IvanBomb.DeathBomb= and
+// IvanBomb.DeathBombOnAllies= (no) make Arm_Bomb plant a death bomb on an
+// enemy's or an ally's object (DeathBomb 1: it waits for the carrier's
+// death or a detonation at will); Bomb_Can_Detonate_Death (the detonate
+// cursor) IvanBomb.CanDetonateDeathBomb= over `rule` ([CombatDamage]
+// CanDetonateDeathBomb); Bomb_Detonates_On_Sell (Gamma 2's Sold_Bomb)
+// IvanBomb.DetonateOnSell= (yes; no: the bomb disarmed).
+bool Bomb_Can_Detonate_Death(BombClass const * bomb, bool rule);
+bool Bomb_Detonates_On_Sell(BombClass const * bomb);
 WarheadTypeClass * Bomb_Warhead(BombClass const * bomb, WarheadTypeClass * warhead);
 int Bomb_Damage(BombClass const * bomb, int damage);
 bool Bomb_Destroys_Bridges(BombClass const * bomb);

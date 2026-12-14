@@ -32,6 +32,7 @@ class CellClass;
 class CCINIClass;
 class ConvertClass;
 class TeamTypeClass;
+class TemporalClass;
 class UnitClass;
 class UnitTypeClass;
 class TechnoClass;
@@ -451,9 +452,16 @@ void Reset_Carryalls();
 // as a vehicle a building absorbs (no target, no destination, limbo,
 // undiscovered); ChangeOwner= gives it to the firer's house unless
 // ImmuneToPsionics=yes. A destroyed abductor lets it out as any transport.
+// Gamma 9 (0.D): [Weapon] Abductor.Temporal= (no; with Abductor=yes):
+// Abduct leaves the target to the temporal warhead, and Temporal_Abduct
+// (TemporalClass::Update, as the warp runs out) takes it in on Abduct's
+// terms (no glancing test) instead of the erasing: the warp let go
+// (JustLetGo) and the owner idle; true when it was; else the target is
+// erased.
 void Read_Abductor_Keys(WeaponTypeClass const * weapon, INIClass * ini);
 void Read_Abduction_Keys(TechnoTypeClass const * type, INIClass * ini);
 bool Abduct(BulletClass * bullet);
+bool Temporal_Abduct(TemporalClass * temporal);
 void Reset_Abductors();
 
 // Reverse engineering (gamma2reverse.cpp; Read_Reverse_Keys, from

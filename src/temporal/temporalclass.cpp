@@ -2,6 +2,8 @@
 
 #include "game/globals.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
@@ -294,6 +296,10 @@ void TemporalClass::Fire(TechnoClass * target)
 	if (atWork == nullptr) {
 		target->TemporalTargetingMe = this;
 		WarpRemaining = Target->GetTechnoType()->Strength * 10; // slot 33; +0xA0
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma9 Temporal.HealthFactor= (Ares 0.D).
+			WarpRemaining = Library::Gamma9::Warp_Remaining(Owner, Target, WarpRemaining);
+		}
 		// The checks of Target against null and of its kind repeat what is
 		// known here; kept as the original makes them.
 		if (Target != nullptr && Target->WhatAmI() == AbstractType::Unit) {
@@ -492,6 +498,13 @@ void TemporalClass::Update()
 	WarpRemaining -= WarpPerStep + helpers;                     // +0x48
 	if (WarpRemaining > 0) {
 		return;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma9 Abductor.Temporal= (Ares 0.D): taken in, not
+		// erased.
+		if (Library::Gamma2::Temporal_Abduct(this)) {
+			return;
+		}
 	}
 
 	// The target is erased.

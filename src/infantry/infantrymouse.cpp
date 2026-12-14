@@ -15,6 +15,7 @@
 #include "library/gamma4.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -157,7 +158,10 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 		if (!Owner->IsAlliedWith(object)) {
 			return 59;
 		}
-		if (object->WhatAmI() == AbstractType::Infantry) {
+		// LIBRARY Gamma9 mechanics and ambulances (Ares 0.D): any techno
+		// the warhead's Verses reach; Force Move passes the heal over.
+		if (Library::Points ? Library::Gamma9::Heal_Kind(this, object, object->WhatAmI() == AbstractType::Infantry)
+							: object->WhatAmI() == AbstractType::Infantry) {
 			if (object == this) {
 				if constexpr (Library::Points) {
 					// LIBRARY Gamma7 NoSelfGuardArea= (Ares 0.B): the answer
@@ -168,7 +172,8 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 				}
 				return 26;
 			}
-			if (object->GetHealthPercentage() < RulesClass::Instance->unknown_double_16F8) {
+			if ((Library::Points ? !Library::Gamma9::Force_Move(ignoreForce) : true)
+				&& object->GetHealthPercentage() < RulesClass::Instance->unknown_double_16F8) {
 				return 27;
 			}
 		}

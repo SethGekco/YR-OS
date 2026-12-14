@@ -403,6 +403,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 			Gamma7::Read_AI_Keys(type, ini);
 			Gamma7::Read_Hunter_Count(type, ini);
 			Gamma7::Reveal_Action(type);
+			Gamma9::Read_Super_Cursors(type, ini);
 		}
 	}
 }
@@ -480,6 +481,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		}
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Weapon_Type(weapon, ini);
+			Gamma9::Read_Weapon_Cursors(weapon, ini);
 		}
 		if (Chosen[index] == Id::Gamma2 || Chosen[index] == Id::Gamma3
 			|| Chosen[index] == Id::Gamma4

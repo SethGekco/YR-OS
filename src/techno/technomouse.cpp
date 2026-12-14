@@ -246,7 +246,11 @@ int TechnoClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) c
 	// 0 here, so the field is read.
 	if (object == this && ObjectClass::CurrentObjects.Count == 1 && object->AttachedBomb != nullptr // 0xA8ECC8; +0x38
 		&& object->AttachedBomb->OwnerHouse->IsControlledByCurrentPlayer()) { // +0x28
-		if (object->AttachedBomb->DeathBomb == 1 && RulesClass::Instance->CanDetonateDeathBomb) { // 0x8871E0; +0xFD5
+		// LIBRARY Gamma9 IvanBomb.CanDetonateDeathBomb= (Ares 0.D).
+		if (object->AttachedBomb->DeathBomb == 1
+			&& (Library::Points ? Library::Gamma1::Bomb_Can_Detonate_Death(object->AttachedBomb,
+									  RulesClass::Instance->CanDetonateDeathBomb)
+								: RulesClass::Instance->CanDetonateDeathBomb)) { // 0x8871E0; +0xFD5
 			return 0x37;
 		}
 		if constexpr (Library::Points) {

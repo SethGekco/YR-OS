@@ -2,6 +2,8 @@
 
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
+#include "library/gamma9.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -50,7 +52,10 @@ int UnitClass::GetFireError(AbstractClass * target, int weaponIndex, bool checkR
 	WeaponTypeClass const * const weapon = GetWeapon(weaponIndex)->WeaponType; // slot 254
 	if (CombatDamage(-1) < 0) { // 0x6F3970
 		TechnoClass * const techno = AbstractClass::AsTechno(target); // 0x40DD20
-		if (techno == nullptr || !techno->IsStrange() // slot 32
+		// LIBRARY Gamma9 mechanics and ambulances (Ares 0.D): any techno
+		// the warhead's Verses reach.
+		if (techno == nullptr
+			|| !(Library::Points ? Library::Gamma9::Fire_Kind(this, techno, techno->IsStrange()) : techno->IsStrange()) // slot 32
 			|| !(techno->GetHealthPercentage() < RulesClass::Instance->unknown_double_16F8)) { // 0x5F5C60; +0x16F8
 			return 5; // ILLEGAL
 		}

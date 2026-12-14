@@ -40,6 +40,11 @@ bool Sold_Bomb(TechnoClass * techno)
 		return false;
 	}
 	BombClass * const bomb = techno->AttachedBomb;
+	// Gamma 9 (0.D): IvanBomb.DetonateOnSell=no disarms it.
+	if (!Gamma1::Bomb_Detonates_On_Sell(bomb)) {
+		bomb->Disarm();
+		return true;
+	}
 	RulesClass const * const rules = RulesClass::Instance;
 	int const damage = Gamma1::Bomb_Damage(bomb, rules->IvanDamage);
 	WarheadTypeClass * const warhead = Gamma1::Bomb_Warhead(bomb, rules->IvanWarhead);

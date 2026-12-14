@@ -23,6 +23,7 @@
 #include "library/gamma2.h"
 #include "library/gamma2cursor.h"
 #include "library/gamma6.h"
+#include "library/gamma9cursor.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/stricmp.h"
@@ -696,6 +697,10 @@ int Custom_Cursor(int action)
 
 DisplayClass::MouseCursor const * Cursor_Data(int cursor)
 {
+	// Gamma 9's named cursors (0.D) over the earlier series'.
+	if (DisplayClass::MouseCursor const * const named = Gamma9::Cursor_Data(cursor)) {
+		return named;
+	}
 	// Gamma 1's Action=Custom weapons.
 	if (DisplayClass::MouseCursor const * const custom = Gamma1::Cursor_Data(cursor)) {
 		return custom;

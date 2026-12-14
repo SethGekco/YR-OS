@@ -3,6 +3,7 @@
 #include "library/alpha8.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 
 #include "aircraft/aircraftclass.h"
@@ -85,6 +86,11 @@ AbstractClass * TechnoClass::GreatestThreat(unsigned threat, CoordStruct * coord
 		}
 	} else if (WhatAmI() == AbstractType::Unit && CombatDamage(-1) < 0) {
 		threat = (threat & 3u) | 0x4010u;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma9 mechanics and ambulances (Ares 0.D): a healer of
+		// either kind looks for soldiers and vehicles.
+		threat = Library::Gamma9::Healer_Threat(threat);
 	}
 	// The classes (bits 1 << WhatAmI) the threat bits ask for.
 	int canTarget = 0;
