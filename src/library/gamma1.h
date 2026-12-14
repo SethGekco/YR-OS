@@ -891,6 +891,10 @@ int Money_Amount(SuperWeaponTypeClass const * type);
 void Read_Super_Weapon_General(SuperWeaponTypeClass * type, INIClass * ini);
 int Custom_Cursor(int action);
 int Super_Action(SuperWeaponTypeClass const * type, CellStruct const & cell, int aimed);
+
+// Whether `type`'s Cursor.MiniFrame= was given as -1 (Gamma 3's radar
+// refusal; false outside the series).
+bool Cursor_Mini_Frame_Off(SuperWeaponTypeClass const * type);
 bool Super_Anim_Of(SuperWeaponTypeClass const * type, int superWeapon);
 char const * Eva_Detected(SuperWeaponTypeClass const * type, char const * line);
 char const * Eva_Ready(SuperWeaponTypeClass const * type, char const * line);

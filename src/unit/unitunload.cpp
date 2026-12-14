@@ -7,6 +7,8 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/gamma3.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -232,7 +234,13 @@ int UnloadTransport(UnitClass & unit)
 		CellStruct exit;
 		int const face = unit.vt_entry_304(nullptr, &exit); // slot 193
 		if (count != 0 && !IsZeroCell(exit)) {
-			if (unit.HasMultipleTurrets()) { // 0x70DC60
+			bool keep = unit.HasMultipleTurrets(); // 0x70DC60
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma3 (0.3): only a Gunner=yes type keeps its
+				// last passenger.
+				keep = Library::Gamma3::Keeps_Last_Passenger(&unit, keep);
+			}
+			if (keep) {
 				unit.NonPassengerCount = count == 1 ? 0 : 1; // +0x6E4
 			}
 			// The body turns toward the way out (face of 8, as a word

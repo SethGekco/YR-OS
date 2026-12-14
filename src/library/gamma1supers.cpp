@@ -224,6 +224,12 @@ DisplayClass::MouseCursor const * Cursor_Data(int cursor)
 	return cannot ? &keys->NoCursor : &keys->Cursor;
 }
 
+bool Cursor_Mini_Frame_Off(SuperWeaponTypeClass const * type)
+{
+	SuperKeys const * const keys = Keys_Of(type);
+	return keys != nullptr && keys->Cursor.MiniFrame == -1;
+}
+
 int Super_Action(SuperWeaponTypeClass const * type, CellStruct const & cell, int aimed)
 {
 	SuperKeys const * const keys = Keys_Of(type);

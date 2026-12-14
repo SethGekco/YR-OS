@@ -13,6 +13,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma3.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -210,10 +211,19 @@ int BuildingClass::Mission_Selling()
 				// null test; a null type makes nobody here.
 				InfantryTypeClass * type = GetCrew(); // slot 195
 				if (type != nullptr && type->Engineer) { // +0xEC3
-					while (engineerOut) {
-						type = GetCrew();
-						if (type == nullptr || !type->Engineer) {
-							break;
+					bool drawn = false;
+					if constexpr (Library::Points) {
+						// LIBRARY Gamma3 (0.3): a bounded draw (no freeze
+						// when every crew type is an engineer).
+						drawn = engineerOut && Library::Gamma3::Draw_Crew(this, &type);
+					}
+					if (drawn) {
+					} else {
+						while (engineerOut) {
+							type = GetCrew();
+							if (type == nullptr || !type->Engineer) {
+								break;
+							}
 						}
 					}
 					if (type != nullptr && type->Engineer) {

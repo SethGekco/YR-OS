@@ -208,13 +208,13 @@ Greek letter per family in that order, and the series number.
 |---|---|---|
 | RockPatch (2005) | Alpha | Alpha 1 = RP-1, RockPatch 1.00 to 1.04c |
 | NPatch (2007) | Beta | Beta 1 = NP-1, Beta 2 = NP-2, Beta 3 = NP-3 |
-| Ares and Antares (2010) | Gamma | Gamma 1 = A1, Gamma 2 = A2 |
+| Ares and Antares (2010) | Gamma | Gamma 1 = A1, Gamma 2 = A2, Gamma 3 = A3 |
 | Phobos (2021) | Delta | Delta 1 = 0.1.x |
 | Kratos (2022) | Epsilon | Epsilon 1 |
 
 In code: `Library::Id::Alpha1` (and on: Alpha2 to Alpha8, then Beta1 to
-Beta3, then Gamma1 and Gamma2), sources `src/library/alpha1*.cpp`
-(alpha2* to alpha8*, beta1* to beta3*, gamma1*, gamma2*). The
+Beta3, then Gamma1 to Gamma3), sources `src/library/alpha1*.cpp`
+(alpha2* to alpha8*, beta1* to beta3*, gamma1* to gamma3*). The
 extensions' names stay in this document and the selection table only.
 
 ### The engine side as built
@@ -740,6 +740,36 @@ vanilla changes first; rows not built yet say "planned".
 | ares.mix / ares.csf: 13 strings (0.1: 3) | notes | built 12-13 (gamma1rmg.cpp Default_String): in series 2 the ten strings 0.2 adds (GUI:SelectCampaign, GUI:PlayMission, STT:MultiEngineer, the six STT:PlayerColor*, TXT_COMMAND_DISABLED) answer too when the tables lack them |
 | 0.2p1 fix (Launchpad): "bridges jammed by tank paradrop" | notes | built 12-13 (gamma2.cpp Drop_Off_Bridge; ObjectClass::SpawnParachuted): in series 2 a vehicle's OnBridge is cleared before the drop's bridge test (gamemd only ever sets it, and a drop refused over a bridge puts the trooper back aboard with it kept); infantry keep gamemd's. Modelled: the cause (no doc text); on the in-game list |
 | 0.2p2 fixes (Launchpad): "AI team building", "PoweredBy aircraft", "Deployed.Damage", "SW tooltip length" | notes | settled 12-13: the fixed behaviour is what Gamma 2 builds: AI teams under BuildLimit (AllowBypassBuildLimit row), PoweredBy read by vehicles only (PoweredBy row), Damage.Deployed= (the rename row); "SW tooltip length" goes with the Cost row (0.2's doc puts a super weapon's Money.Amount in its cameo tip; that tip is cut to the sidebar's 66-character tip buffer: gamma2supercost.cpp Super_Tip). Modelled: what the tooltip fix was; on the in-game list |
+
+### Gamma 3 (Ares 0.3)
+Gamma 3 is Ares 0.3 (2013-06-21), from the release's documentation
+(re/survey/downloads/ares-docs/0.3) diffed against 0.2p2's. The survey,
+with the keys' defaults and the ambiguities, is
+re/survey/ares-0.3-changes.md (local, as re/ is). 0.3 moves 0.2's
+miscellaneous pages into new/misc and splits the type 3 page, their texts
+unchanged. Gamma 3 carries Gamma 2 and Gamma 1: `Library::Id::Gamma3`
+keeps every reader and switch of both (`Gamma2::In_Series()` holds), and
+what 0.3 changed asks for the series there (`Library::Gamma_Series() >=
+3`). Sources `src/library/gamma3*.cpp`. Rows not built yet say "planned".
+
+| Change | Kind | State |
+|---|---|---|
+| A teleport-locomotor transport still phasing in after a move cannot be deployed with the mouse either | fix | built 12-13 (gamma3.cpp Deploy_Refused; UnitClass::MouseOverObject's self-deploy): in series 3 a vehicle phasing in after a teleport (IsWarpingIn) gets the no-deploy action and cursor on itself, as the keyboard's deploy refuses it. Modelled: any self-deploying vehicle, not only armed transports |
+| Transports with `TurretCount` above 0 eject every passenger on deploy; only `Gunner=yes` keeps the last | fix | built 12-13 (gamma3.cpp Keeps_Last_Passenger; the unit's unload): in series 3 a deploying transport with TurretCount above 0 puts every passenger out unless it is Gunner=yes (gamemd kept the last for each: charge turrets, gattlings, IFVs) |
+| Crew with `Engineer=yes`: selling no longer freezes when every crew type is an engineer | fix | built 12-13 (gamma3.cpp Draw_Crew; BuildingClass::Mission_Selling's crew): in series 3, once an engineer is out, a crew place draws the crew up to 32 times for one that is not an engineer; when all 32 are engineers nobody comes for that place (gamemd draws forever). Modelled: the 32 draws and the empty place |
+| Undefined `Engineer`, `Technician`, `AlliedCrew` (and the other crew types): no crash on sale or destruction | fix | built 12-13 (gamma3.cpp Survivor_Print_Skipped; BuildingClass::EjectSurvivors): in series 3 the destroyed building's print no longer reads the type of a survivor not made (no crew type: gamemd faults); the sale already makes nobody for a missing type (YR OS reads Engineer= after the null test). Builds with the fixes had both (FIX BuildingSurvivorNoSoldier) |
+| Radiation colour no longer hard-coded in the snow theater | fix | built 12-13 (gamma3.cpp Snow_Keeps_Rad_Color; RadSiteClass::Activate): in series 3 RadColor= keeps its red and blue in the snow theater (gamemd sets both to -128 there) |
+| The Whiteboy bug: no 74-cameo limit per sidebar tab | fix | planned |
+| Map actions "TechType exists" and "does not exist": the type cached, the count from the houses' counters | notes | settled 12-13: the answers are gamemd's (the page changes the speed, not the results); the cached type and the houses' counters are noted for Udo's Revenge (speed first) |
+| Custom missiles: `[AircraftType] Missile.Custom` (default no), `Missile.PauseFrames`, `TiltFrames`, `PitchInitial`, `PitchFinal`, `TurnRate`, `RaiseRate`, `Acceleration`, `Altitude`, `Damage`, `EliteDamage`, `BodyLength`, `LazyCurve`, `Warhead`, `EliteWarhead` | tags | planned |
+| Missile animations: `[AircraftType] Missile.TakeOffAnim` (V3TAKOFF), `Missile.TrailerAnim` (V3TRAIL), `Missile.TrailerSeparation` (3), for any missile | tags | planned |
+| `[TechnoType] Gattling.Cycle` (boolean, default no) | tags | built 12-13 (gamma3.cpp Gattling_Cycles; TechnoClass::GattlingRateUp): in series 3 an IsGattling=yes type with Gattling.Cycle=yes goes back to stage 0 (the value 0, the first stage's weapon) at the shot after its value reached the last stage's Stage=/EliteStage=, the target kept; gamemd holds the last stage. Modelled: the wrap's shot (the stage step's own rule: the value before the shot), a single-stage type never wraps |
+| Observer flags: `[Country] File.ObserverBackground` (.pcx or .shp, 121x96, observer.pal), `File.ObserverFlag` (.pcx or .shp), `File.ObserverFlagAltPalette` (boolean: yrii.pal) | UI | planned |
+| `[SuperWeapon] Cursor.MiniFrame=-1` disables the minimap cursor | tags | built 12-13 (gamma3.cpp Radar_Aim_Refused; RadarClass's mouse): in series 3 a weapon whose Cursor.MiniFrame= is -1 is not aimed on the radar: the radar shows its plain cursor, orders nothing and a click moves the view; the battlefield aims it as before. Modelled: the plain cursor, and that selected units take no order there |
+| `Type=UnitDelivery`: `SW.Deferment` (default 20) | rename | built 12-13 (gamma3.cpp Delivery_Frames; Gamma 1's delivery): in series 3 the units arrive SW.Deferment= frames after the launch (20 when not given, as in Gamma 1 and 2) |
+| FPS counter (keyboard command): the current and average frame rate, lower left | UI | planned |
+| INI value reader rewritten: a triple given one or two numbers is an error (logged, not taken) | rename | planned |
+| Documentation only: JumpJet parasites still fall; `Paradrop.*` respelled `ParaDrop.*`; the map snapshot's internal error is its missing preview (`[Preview] Size=0,0,1,1`); ZoneAlarm | notes | settled 12-13: nothing to build (JumpJet parasites fall as in Gamma 2; ParaDrop.* is Paradrop.*, INI keys being read in any letter case; 0.3 still saves the snapshot without a preview, as Gamma 1's command does; the ZoneAlarm note is launcher advice) |
 
 ## Open decisions (the owner's)
 

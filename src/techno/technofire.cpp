@@ -2,6 +2,7 @@
 
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma3.h"
 #include "library/library.h"
 
 #include "bullettype/bullettypeclass.h"
@@ -409,6 +410,19 @@ void TechnoClass::GattlingRateUp(int count)
 		weapon = GetWeapon(stage * 2)->WeaponType;
 		GattlingSoundController.Stop(); // +0x4A4
 		IsGattlingSoundPlaying = false; // +0x4B8
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma3 Gattling.Cycle (0.3): the last stage completed,
+		// the first again, the target kept.
+		if (stage > 0 && stage == stages - 1 && before >= threshold(stage)
+			&& Library::Gamma3::Gattling_Cycles(GetTechnoType())) {
+			stage = 0;
+			CurrentGattlingStage = 0;
+			GattlingValue = 0;
+			weapon = GetWeapon(0)->WeaponType;
+			GattlingSoundController.Stop();
+			IsGattlingSoundPlaying = false;
+		}
 	}
 	// The original reads the weapon's sound list unchecked; without a
 	// weapon type no sound starts here.

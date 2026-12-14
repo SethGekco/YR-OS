@@ -1,5 +1,6 @@
 #include "radsite/radsiteclass.h"
 
+#include "library/gamma3.h"
 #include "saveload/classids.h"
 #include "types/technotypeclass.h"
 
@@ -323,7 +324,12 @@ void RadSiteClass::Activate()
 	int red = rules->RadColor.R;
 	int const green = rules->RadColor.G;
 	int blue = rules->RadColor.B;
-	if (ScenarioClass::Instance->Theater == 1) { // 0xA8B230; +0x1258
+	bool snow = ScenarioClass::Instance->Theater == 1; // 0xA8B230; +0x1258
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma3 (0.3): RadColor= as given in snow too.
+		snow = snow && !Library::Gamma3::Snow_Keeps_Rad_Color();
+	}
+	if (snow) {
 		red = -128;
 		blue = -128;
 	}

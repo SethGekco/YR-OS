@@ -11,6 +11,7 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "library/gamma1.h"
+#include "library/gamma3.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -711,8 +712,17 @@ void BuildingClass::EjectSurvivors(TechnoClass * source)
 				// type of a null soldier for the print (a fault); this
 				// leaves the read out.
 			} else {
-				InfantryTypeClass * volatile const * const type = &soldier->Type; // +0x6C0
-				(void)*type;
+				bool skipped = false;
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma3 (0.3): no print for a survivor not
+					// made.
+					skipped = Library::Gamma3::Survivor_Print_Skipped(soldier);
+				}
+				if (skipped) {
+				} else {
+					InfantryTypeClass * volatile const * const type = &soldier->Type; // +0x6C0
+					(void)*type;
+				}
 			}
 			if (soldier != nullptr) {
 				if (HasBuildUp && soldier->Type->Nominal) { // +0x6E9; +0x6C0, +0xC9E

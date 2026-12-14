@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma2.h"
+#include "library/gamma3.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -352,8 +353,9 @@ void Launch_New_Type(SuperClass * super, CellStruct const & cell)
 		Generic_Warhead(super, *keys, cell);
 		break;
 	case NewKind::UnitDelivery:
+		// Gamma 3 (0.3): SW.Deferment= frames, 20 when not given.
 		Deliveries.push_back(Delivery{super->Owner, Upper(super->Type->ID), cell,
-			Unsorted::CurrentFrame + Delivery_Delay});
+			Unsorted::CurrentFrame + Gamma3::Delivery_Frames(super->Type, Delivery_Delay)});
 		break;
 	case NewKind::None:
 		break;

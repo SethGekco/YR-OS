@@ -3,6 +3,7 @@
 #include "display/displayclass.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
+#include "library/gamma3.h"
 #include "map/mapclass.h"
 #include "game/initialvalues.h"
 #include "library/gamma1.h"
@@ -1320,6 +1321,14 @@ bool RTacticalClass::Action(unsigned flags, unsigned * key, KeyModifier modifier
 			bool cursorOnly = false;
 			int const mode = DisplayClass::Instance.CurrentSWTypeIndex; // 0x8809A0
 			int action = RTactical_ModeAction(mode);
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma3 Cursor.MiniFrame=-1 (0.3): the weapon is
+				// aimed on the battlefield only (the radar's plain cursor;
+				// a click moves the view).
+				if (Library::Gamma3::Radar_Aim_Refused(mode)) {
+					cursorOnly = true;
+				}
+			}
 			if (action == 0) {
 				if (ObjectClass::CurrentObjects.Count == 0) { // 0xA8ECC8
 					cursorOnly = true;

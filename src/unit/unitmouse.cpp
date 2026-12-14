@@ -1,5 +1,7 @@
 #include "unit/unitclass.h"
 
+#include "library/gamma3.h"
+#include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "building/buildingclass.h"
@@ -219,6 +221,13 @@ int UnitClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) con
 			}
 			if (askDeploy && action == 4 && !CanDeploySlashUnload()) { // slot 197
 				action = 0x1E;
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma3 (0.3): no deploy while phasing in after a
+				// teleport, as the keyboard's.
+				if (action == 4 && Library::Gamma3::Deploy_Refused(this)) {
+					action = 0x1E;
+				}
 			}
 		}
 	}
