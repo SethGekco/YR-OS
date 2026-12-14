@@ -126,7 +126,9 @@ void Read_Graphics()
 			Platform::DirectDrawDriver = 2; // DDCREATE_EMULATIONONLY
 		}
 	}
-	for (int which = 0; which < SurfaceCount; ++which) {
+	// Gamma 2 (0.2): the surface keys are obsolete.
+	int const surfaces = Gamma_Series() >= 2 ? 0 : SurfaceCount;
+	for (int which = 0; which < surfaces; ++which) {
 		SurfaceKeys & keys = Surfaces[which];
 		char key[0x40];
 		std::snprintf(key, sizeof key, "Surface.%s.Memory", SurfaceNames[which]);

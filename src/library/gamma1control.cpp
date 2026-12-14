@@ -8,6 +8,7 @@
 #include "housetype/housetypeclass.h"
 #include "ini/iniclass.h"
 #include "library/alpha6.h"
+#include "library/library.h"
 #include "scenario/scenarioclass.h"
 #include "side/sideclass.h"
 #include "techno/technoclass.h"
@@ -157,7 +158,18 @@ HouseClass * Infantry_Owner(AnimTypeClass const * type, HouseClass * invoker, Ho
 
 void Own_Mutation(AnimClass * anim, HouseClass * invoker, HouseClass * killer, HouseClass * victim)
 {
-	if (anim == nullptr || anim->Type == nullptr || anim->Type->MakeInfantry == -1 || !In_Series()) {
+	if (anim == nullptr || anim->Type == nullptr || !In_Series()) {
+		return;
+	}
+	bool makes = anim->Type->MakeInfantry != -1;
+	if (!makes && Gamma_Series() >= 2) {
+		// Gamma 2 (0.2): the chain's last animation makes it.
+		AnimTypeClass const * next = anim->Type->Next;
+		for (int step = 0; next != nullptr && !makes && step < 64; ++step, next = next->Next) {
+			makes = next->MakeInfantry != -1;
+		}
+	}
+	if (!makes) {
 		return;
 	}
 	HouseClass * const house = Infantry_Owner(anim->Type, invoker, killer, victim);

@@ -4,6 +4,8 @@
 #include "file/ccfileclass.h"
 #include "file/fileclass.h"
 #include "file/rawfileclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "platform/findfile.h"
 #include "platform/stricmp.h"
 #include "runtime/fixes.h"
@@ -245,7 +247,16 @@ bool AudioIDXData::StartSample(int index)
 	// report or a reopen would read it and neither happens to a sample
 	// file, so the file keeps a copy of the name here (SetFileName: the
 	// same fresh position and size).
-	ExternalFile = new RawFileClass(name);
+	bool mixed = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2): a WAV file in the MIX files.
+		mixed = Library::Gamma1::Mix_Sample(entry.Name);
+	}
+	if (mixed) {
+		ExternalFile = new CCFileClass(name);
+	} else {
+		ExternalFile = new RawFileClass(name);
+	}
 	ExternalFile->SetFileName(name);
 	if (ExternalFile->Exists(false) && ExternalFile->Open(FileAccessMode::Read)) { // slots 5 and 7
 		AudioSampleData format;

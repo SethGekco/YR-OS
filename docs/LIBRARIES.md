@@ -665,11 +665,11 @@ vanilla changes first; rows not built yet say "planned".
 | `[Weapon] IvanBomb.Image` given without `.shp` | rename | built 12-13 (gamma1bombs.cpp): series 2 adds .shp to the name; an image that does not load falls back to bombcurs.shp, as before |
 | `[GlobalControls] AllowParallelAIQueues` default flips to yes | rename | built 12-13 (gamma1type2d.cpp): not given, series 2 allows the AI's factory cloning (gamemd's), series 1 does not |
 | `[Warhead] IronCurtain.Duration` becomes absolute; new `[Warhead] IronCurtain.Cap` (integer, default -1) and `[TechnoType] IronCurtain.Modifier` (float, default 100%) | rename | built 12-13 (gamma1type3.cpp Curtain_After_Damage, Curtain_Capped; BulletClass::Detonate after the damage): IronCurtain.Cap= -1 sets the absolute duration, 0 stacks without limit, above 0 stacks up to it without shortening; a negative duration shortens and with a cap of 0 or more leaves at most the cap; IronCurtain.Modifier= multiplies a positive duration (0% immune); AffectsAllies=, AffectsEnemies= and a 0% Verses are asked; soldiers and Organic= units die as the Iron Curtain kills them |
-| `[Side] AI.BaseDefenseCounts`: one count per AI difficulty ("hard, medium, easy"), not one per AI.BaseDefenses entry | rename | planned |
+| `[Side] AI.BaseDefenseCounts`: one count per AI difficulty ("hard, medium, easy"), not one per AI.BaseDefenses entry | rename | nothing to change: Gamma 1's Base_Defense_Count already reads one number a difficulty, indexed as gamemd's own difficulty lists are (the doc's "hard, medium, easy" order is its wording; gamemd's index stands) |
 | Advanced Rubble: `Rubble.Destroyed` no longer forces `ClickRepairable=no`; created at full Strength; `Rubble.Intact` created at 1% | rename | built 12-13 (gamma1trench.cpp Leave_Rubble, Rebuild_Rubble, Rubble_Repairable; InfantryClass's mouse and its repair): the rubble at full Strength with ClickRepairable kept, an engineer always gets the repair cursor over it and rebuilds it, the Intact building at 1%; a Destroyed or Intact type of another foundation (a custom one never matches a built-in one) ends the game (Fatal). Modelled: the foundations are compared as the replacement is made |
 | `[Warhead] Deployed.Damage` → `Damage.Deployed` (0.2p2; float multiplier, default 100%) | rename | built 12-13 (gamma1warheads.cpp): series 2 reads Damage.Deployed= |
 | `[SuperWeapon] PreClick`, `PostClick`, `PreDependent` ignored; new `SW.PostDependent` (SuperWeapon) | removal | planned |
-| ares.ini `[Graphics.Advanced] Surface.$surface.Memory` and `Surface.$surface.Force3D` obsolete (TSV: `Surface.*.Memory`, `Surface.*.Force3D`) | removal | planned |
+| ares.ini `[Graphics.Advanced] Surface.$surface.Memory` and `Surface.$surface.Force3D` obsolete (TSV: `Surface.*.Memory`, `Surface.*.Force3D`) | removal | built 12-13 (gamma1tools.cpp Read_Graphics): in series 2 the Surface.* keys are not read, so Advanced_Surfaces makes nothing again; DirectX.Force stays |
 | `[TechnoType] AlternateTheaterArt` (boolean, default no) | art | planned |
 | Carryalls: `[AircraftType] Carryall.SizeLimit` (integer, default -1 = any), `[UnitType] Carryall.Allowed` (boolean, no default: "not set") | tags | planned |
 | Chrono prisons: `[Weapon] Abductor` (boolean, default no), `Abductor.Anim` (animation, default none), `Abductor.ChangeOwner` (boolean, default no), `Abductor.AbductBelowPercent` (float, default 100%); `[TechnoType] ImmuneToAbduction` (boolean, default no) | tags | planned |
@@ -685,9 +685,9 @@ vanilla changes first; rows not built yet say "planned".
 | Hijacking and mind control | vanilla change | planned |
 | Killing drivers: `[Warhead] KillDriver` (boolean, default no); `[TechnoType] ProtectedDriver` (boolean, default no), `CanDrive` (boolean, default no) | tags | planned |
 | Lightning rods: `[BuildingType] LightningRod` (boolean, default no), `LightningRod.Modifier` (float, default 1.0) | tags | planned |
-| Loose WAV sounds also found in MIX files | notes | planned |
-| `MakeInfantryOwner` belongs on the first animation of a `Next=` chain | notes | planned |
-| Compressed mouse.sha: "Not yet successfully implemented" | notes | planned |
+| Loose WAV sounds also found in MIX files | notes | built 12-13 (gamma1files.cpp Add_Mix_Samples, Mix_Sample; VocClass::ReadSoundList, AudioIDXData::StartSample): a sample soundmd.ini's sounds name that the index lacks is added when the MIX files hold <name>.wav, and played through them. Modelled: only names soundmd.ini lists are looked for |
+| `MakeInfantryOwner` belongs on the first animation of a `Next=` chain | notes | built 12-13 (gamma1control.cpp Own_Mutation): an animation whose Next= chain (at most 64 steps) makes an infantryman is owned by its own MakeInfantryOwner=, the house carried down the chain to the one that makes it |
+| Compressed mouse.sha: "Not yet successfully implemented" | notes | nothing to change: Gamma 1's Unpack_Mouse_Shape stays (the page keeps 0.1's description; the added words are read as a note on the docs, not a withdrawal) |
 | `[UnitType] PoweredBy` (list of BuildingTypes, default none) | tags | planned |
 | PCX cameos: `[UnitArt] CameoPCX`, `AltCameoPCX` (file with .pcx); `[SuperWeapon] SidebarPCX` (file with .pcx) | art | planned |
 | Prism Towers rewritten: the `[General] PrismType` building is `PrismForwarding=yes` by default | vanilla change | planned |
@@ -698,9 +698,9 @@ vanilla changes first; rows not built yet say "planned".
 | Reverse engineering: `[BuildingType] ReverseEngineersVictims` (boolean, default no), `SpyEffect.UndoReverseEngineer` (boolean, default no); `[InfantryOrVehicle] CanBeReversed` (boolean, default yes) | tags | planned |
 | `[Country] ListIndex` (integer, default 100) | tags | planned |
 | Paradrop per country and side: `[Country] ParaDrop.Types`, `ParaDrop.Num` (default: the side's), `ParaDrop.Aircraft` (default: the side's); `[Side] ParaDrop.Aircraft` (AircraftType, default `PDPLANE`); `[Country] Parachute.Anim` (default the side's), `[Side] Parachute.Anim` (default `PARACH`) | tags | planned |
-| Countries and sides: "up to 16 fully functional countries and sides" | notes | planned |
-| Stolen tech index range | notes | planned |
-| String table holds up to 20,000 strings | notes | planned |
+| Countries and sides: "up to 16 fully functional countries and sides" | notes | nothing to change: a recommendation; Gamma 1's limits (taunts for 16, the 32-bit Owner= mask in docs/LIMITS.md) stand |
+| Stolen tech index range | notes | built 12-13 (gamma1spy.cpp, gamma1prereq.cpp): in series 2 a SpyEffect.StolenTechIndex= outside 0 to 31 steals nothing and such a Prerequisite.StolenTechs= entry asks for nothing |
+| String table holds up to 20,000 strings | notes | nothing to change: gamemd's StringTable::LoadFile and Alpha 7's extra tables allocate as many labels as the files' headers give, with no fixed limit |
 | SW general: `[SuperWeapon] SW.Range` (float radius, or w,h rectangle; no 10-cell CellSpread cap), `SW.CreateRadarEvent` (boolean), `SW.AffectsHouse` (none/owner/allies/team/enemies/all, comma-combinable; default team for ForceShield, else all), `SW.AffectsTarget` (land/water/empty/infantry/units/buildings), `SW.ShowCameo` (boolean, default yes), `SW.Deferment` (frames) | tags | planned |
 | SW targeting and AI: `SW.AutoFire` (default no), `SW.ManualFire` (default yes), `SW.RequiresTarget` (as AffectsTarget), `SW.RequiresHouse` (as AffectsHouse), `SW.AITargeting` (None, LightningStorm, Nuke, PsychicDominator, GeneticMutator, ParaDrop, ForceShield, NoTarget, Offensive, Stealth, Base, Self) | tags | planned |
 | SW cursors for any superweapon | tags | planned |

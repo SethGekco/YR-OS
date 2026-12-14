@@ -351,7 +351,7 @@ bool Spy_Effects(BuildingClass * building, HouseClass * spyHouse, bool evented)
 		}
 	}
 
-	if (keys.StolenTechIndex >= 0) {
+	if (keys.StolenTechIndex >= 0 && (Gamma_Series() < 2 || keys.StolenTechIndex <= 31)) {
 		Steal_Tech_Index(spyHouse, keys.StolenTechIndex);
 		spyHouse->RecheckTechTree = true;
 		if (ownerHere) {

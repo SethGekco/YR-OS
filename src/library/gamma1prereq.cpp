@@ -3,6 +3,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 #include "runtime/vectorclass.h"
@@ -402,7 +403,11 @@ bool Stolen_Techs_Met(HouseClass const * house, TechnoTypeClass const * type)
 		return true;
 	}
 	auto const stolen = Stolen.find(house);
+	bool const series2 = Gamma_Series() >= 2;
 	for (int const tech : found->second.StolenTechs) {
+		if (series2 && (tech < 0 || tech > 31)) {
+			continue; // Gamma 2 (0.2): none
+		}
 		if (stolen == Stolen.end() || stolen->second.count(tech) == 0) {
 			return false;
 		}

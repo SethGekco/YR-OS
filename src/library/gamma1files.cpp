@@ -9,6 +9,7 @@
 #include "graphics/shpstruct.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/library.h"
 #include "platform/findfile.h"
 #include "platform/stricmp.h"
 
@@ -17,6 +18,7 @@
 #include <new>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 // Library Gamma 1 (Ares 0.1), "Convenience" features (Ares 0.1 release
@@ -46,6 +48,52 @@ std::unordered_map<std::string, std::basic_string<char16_t>> & No_Strings()
 {
 	static std::unordered_map<std::string, std::basic_string<char16_t>> texts;
 	return texts;
+}
+
+// Gamma 2 (0.2): the samples played from the MIX files, upper case.
+std::unordered_set<std::string> MixSamples;
+
+// The format of a WAV file into an index entry, as StartSample describes
+// a loose file: 2, 6 for 16 bits, | 1 for two channels; the bag offset 0
+// and the file's data size. False when it is not a WAV file.
+bool Describe_Wav(FileClass * file, AudioIDXEntry & entry)
+{
+	AudioSampleData format;
+	format.Clear();
+	int size = 0;
+	if (!Audio::ReadWAVFile(file, &format, &size) || size <= 0) {
+		return false;
+	}
+	entry.Flags = format.BytesPerSample == 2 ? 6u : 2u;
+	if (format.NumChannels == 2) {
+		entry.Flags |= 1u;
+	}
+	entry.SampleRate = format.SampleRate;
+	entry.Size = size;
+	return true;
+}
+
+// The added entries among the index's, sorted again by name (the index's
+// binary search).
+void Merge_Samples(AudioIDXData * index, std::vector<AudioIDXEntry> const & added)
+{
+	if (added.empty()) {
+		return;
+	}
+	int const count = index->SampleCount + static_cast<int>(added.size());
+	AudioIDXEntry * const made = static_cast<AudioIDXEntry *>(::operator new(sizeof(AudioIDXEntry) * static_cast<std::size_t>(count)));
+	if (index->SampleCount > 0 && index->Samples != nullptr) {
+		std::memcpy(made, index->Samples, sizeof(AudioIDXEntry) * static_cast<std::size_t>(index->SampleCount));
+	}
+	std::memcpy(made + index->SampleCount, added.data(), sizeof(AudioIDXEntry) * added.size());
+	std::qsort(made, static_cast<std::size_t>(count), sizeof(AudioIDXEntry), [](void const * left, void const * right) {
+		return Platform_Stricmp(static_cast<AudioIDXEntry const *>(left)->Name, static_cast<AudioIDXEntry const *>(right)->Name);
+	});
+	if (index->Samples != nullptr) {
+		::operator delete(static_cast<void *>(index->Samples));
+	}
+	index->Samples = made;
+	index->SampleCount = count;
 }
 
 std::string Upper(char const * text)
@@ -182,18 +230,7 @@ void Add_Loose_Samples(AudioIDXData * index)
 		if (!file.Open(FileAccessMode::Read)) {
 			continue;
 		}
-		AudioSampleData format;
-		format.Clear();
-		int size = 0;
-		if (Audio::ReadWAVFile(&file, &format, &size) && size > 0) {
-			// As StartSample describes a loose file: 2, 6 for 16 bits, | 1
-			// for two channels; the bag offset 0 and the file's data size.
-			entry.Flags = format.BytesPerSample == 2 ? 6u : 2u;
-			if (format.NumChannels == 2) {
-				entry.Flags |= 1u;
-			}
-			entry.SampleRate = format.SampleRate;
-			entry.Size = size;
+		if (Describe_Wav(&file, entry)) {
 			added.push_back(entry);
 		}
 	} while (Platform::Find_Next(handle, &data) != 0);
@@ -203,23 +240,80 @@ void Add_Loose_Samples(AudioIDXData * index)
 	}
 	index->Path[0] = '\0'; // the game directory
 	index->PathFound = 1;
+	Merge_Samples(index, added);
+}
+
+void Add_Mix_Samples(AudioIDXData * index, INIClass * sounds)
+{
+	if (Gamma_Series() < 2 || index == nullptr || sounds == nullptr || sounds->GetSection("SoundList") == nullptr) {
+		return;
+	}
+	std::vector<AudioIDXEntry> added;
+	int const count = sounds->GetKeyCount("SoundList");
+	for (int i = 0; i < count; ++i) {
+		char sound[0x20];
+		if (sounds->ReadString("SoundList", sounds->GetKeyName("SoundList", i), "", sound, sizeof(sound)) == 0) {
+			continue;
+		}
+		char list[0x800];
+		sounds->ReadString(sound, "Sounds", "", list, sizeof(list));
+		char * cursor = list;
+		while (*cursor != '\0') {
+			// The words as ReadINI splits them (space, tab, new line).
+			while (*cursor == ' ' || *cursor == '\t' || *cursor == '\n') {
+				++cursor;
+			}
+			char * const word = cursor;
+			while (*cursor != '\0' && *cursor != ' ' && *cursor != '\t' && *cursor != '\n') {
+				++cursor;
+			}
+			if (*cursor != '\0') {
+				*cursor++ = '\0';
+			}
+			char const * name = word;
+			while (*name == '$' || *name == '#') {
+				++name;
+			}
+			std::size_t const length = std::strlen(name);
+			if (length == 0 || length >= sizeof(AudioIDXEntry::Name) || index->FindSampleIndex(name) >= 0) {
+				continue;
+			}
+			bool known = false;
+			for (AudioIDXEntry const & other : added) {
+				known = known || Platform_Stricmp(other.Name, name) == 0;
+			}
+			if (known) {
+				continue;
+			}
+			std::string const file_name = std::string(name) + ".wav";
+			CCFileClass file(file_name.c_str());
+			if (!file.Exists(false) || !file.Open(FileAccessMode::Read)) {
+				continue;
+			}
+			AudioIDXEntry entry{};
+			std::memcpy(entry.Name, name, length);
+			if (Describe_Wav(&file, entry)) {
+				added.push_back(entry);
+				MixSamples.insert(Upper(name));
+			}
+		}
+	}
 	if (added.empty()) {
 		return;
 	}
-	int const count = index->SampleCount + static_cast<int>(added.size());
-	AudioIDXEntry * const made = static_cast<AudioIDXEntry *>(::operator new(sizeof(AudioIDXEntry) * static_cast<std::size_t>(count)));
-	if (index->SampleCount > 0 && index->Samples != nullptr) {
-		std::memcpy(made, index->Samples, sizeof(AudioIDXEntry) * static_cast<std::size_t>(index->SampleCount));
+	index->Path[0] = '\0';
+	index->PathFound = 1;
+	Merge_Samples(index, added);
+}
+
+bool Mix_Sample(char const * name)
+{
+	if (MixSamples.empty() || Gamma_Series() < 2 || name == nullptr) {
+		return false;
 	}
-	std::memcpy(made + index->SampleCount, added.data(), sizeof(AudioIDXEntry) * added.size());
-	std::qsort(made, static_cast<std::size_t>(count), sizeof(AudioIDXEntry), [](void const * left, void const * right) {
-		return Platform_Stricmp(static_cast<AudioIDXEntry const *>(left)->Name, static_cast<AudioIDXEntry const *>(right)->Name);
-	});
-	if (index->Samples != nullptr) {
-		::operator delete(static_cast<void *>(index->Samples));
-	}
-	index->Samples = made;
-	index->SampleCount = count;
+	char cut[sizeof(AudioIDXEntry::Name) + 1] = {};
+	std::strncpy(cut, name, sizeof(AudioIDXEntry::Name));
+	return MixSamples.count(Upper(cut)) != 0;
 }
 
 SHPStruct * Unpack_Mouse_Shape(SHPStruct * shape, bool & allocated)

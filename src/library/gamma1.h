@@ -652,7 +652,9 @@ CellStruct const * Foundation_Rest(ObjectClass const * object);
 // RequiresStolen*Tech, and Prerequisite_Lists before its own loop (-1:
 // nothing of the library's in them, gamemd's loop answers; 0 not met; 1
 // met). Steal_Tech_Index (SpyEffect.StolenTechIndex=), Tech_Stolen;
-// Forget_House_Techs as a house goes (~HouseClass).
+// Forget_House_Techs as a house goes (~HouseClass). Gamma 2 (0.2): the
+// indices run from 0 to 31; another SpyEffect.StolenTechIndex= steals
+// nothing and another Prerequisite.StolenTechs= entry asks for nothing.
 void Read_Prerequisites(TechnoTypeClass const * type, INIClass * ini);
 void Read_Generic_Prerequisites(CCINIClass * ini);
 bool Theater_And_Negative(HouseClass const * house, TechnoTypeClass const * type);
@@ -1037,7 +1039,10 @@ bool Spares_Enemy(WarheadTypeClass const * warhead, HouseClass const * attacker,
 // sets the house and its colours for those two; neutral the first
 // Civilian house, random any house of the game by the scenario's
 // random numbers). Modelled: the mutation's other checks (room, the
-// cell) stay InfDeath=9's.
+// cell) stay InfDeath=9's. Gamma 2 (0.2): MakeInfantryOwner= belongs on
+// the first animation, MakeInfantry= on the last of its Next= chain:
+// Own_Mutation owns an animation whose chain (at most 64 steps) makes an
+// infantryman; the house stays with it down the chain.
 enum class MakeOwner { Invoker, Killer, Victim, Neutral, Random };
 void Read_Control_Keys(WarheadTypeClass const * warhead, INIClass * ini);
 void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini);
@@ -1072,6 +1077,17 @@ char16_t const * No_String(char const * label);
 int Line_Size(int size);
 int List_Size(int size);
 void Add_Loose_Samples(AudioIDXData * index);
+// Gamma 2 (0.2): "WAV files loose in the Red Alert 2 directory or in the
+// MIX files can now be played". Add_Mix_Samples, as VocClass::
+// ReadSoundList begins (every MIX file mounted): each sample a [SoundList]
+// sound's Sounds= names ($ and # dropped) that the index lacks and the
+// MIX files hold as <name>.wav is added as Add_Loose_Samples adds one;
+// Mix_Sample tells AudioIDXData::StartSample to open such a sample
+// through the MIX files (CCFileClass) instead of the game directory.
+// Modelled: only names soundmd.ini lists are looked for (a MIX file's
+// names cannot be listed, only asked for).
+void Add_Mix_Samples(AudioIDXData * index, INIClass * sounds);
+bool Mix_Sample(char const * name);
 SHPStruct * Unpack_Mouse_Shape(SHPStruct * shape, bool & allocated);
 // The cursor's shape where a new mouse is made after a mode change
 // (MakeMouse, Game::ChangeVideoMode): `shape` itself unless it has a
@@ -1088,7 +1104,7 @@ int Theater_Medians(int theater, INIClass & ini, int value);
 //   [Graphics.Advanced] read: DirectX.Force=hardware or emulation into
 //   Platform::DirectDrawDriver, Surface.$surface.Memory=System or VRAM
 //   and Surface.$surface.Force3D for Composite, Alternate, Hidden,
-//   Sidebar and Tile.
+//   Sidebar and Tile (Gamma 2, 0.2: "obsolete", not read).
 // - Skip_Logo: -NOLOGO, the EA logo movie not played (Init_Game).
 // - Start_Notice: a line on the start-up screen (Game::Show_Legal_Screen)
 //   that the library is active and a test version; null otherwise.

@@ -2,7 +2,10 @@
 
 #include "audio/vocclass.h"
 
+#include "audio/audioidxdata.h"
 #include "ini/iniclass.h"
+#include "library/gamma1.h"
+#include "library/library.h"
 #include "runtime/fpu.h"
 
 #include <cstdlib>
@@ -131,6 +134,10 @@ bool VocClass::ReadINI(INIClass & ini)
 // gamemd 0x7510D0 VocClass::ReadSoundList(INIClass *) (?)
 void VocClass::ReadSoundList(INIClass * ini)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2): WAV files in the MIX files.
+		Library::Gamma1::Add_Mix_Samples(AudioIDXData::Instance, ini);
+	}
 	TrackedList.InitHead(); // 0xB1D320; 0x4072C0
 	// The pool before is not given back (as in the executable).
 	TrackedPool = AudioPoolTag::Create(200, 0x3C); // 0x4074D0

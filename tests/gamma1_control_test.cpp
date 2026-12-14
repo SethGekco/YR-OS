@@ -176,6 +176,24 @@ void TestOwners(World & world)
 	Library::Gamma1::Own_Mutation(none, &a, &b, &c);
 	Check("own: none for an animation that makes nobody", none->Owner == owner);
 	Library::Gamma1::Own_Mutation(nullptr, &a, &b, &c);
+
+	// Gamma 2 (Ares 0.2): the owner named on a Next= chain's first.
+	plain.Next = &invoker;
+	AnimClass * const first = new AnimClass(&plain, where, 0, 1, 0x600u, 0, false);
+	Library::Gamma1::Own_Mutation(first, &a, &b, &c);
+	Check("gamma1: a chain's first owns nothing", first->Owner == owner);
+	Library::Select(Library::Id::Gamma2);
+	for (AnimTypeClass * type : {&invoker, &killer, &victim, &neutral, &random, &odd, &plain}) {
+		Library::Read_Anim_Type(type, &art);
+	}
+	AnimClass * const chained = new AnimClass(&plain, where, 0, 1, 0x600u, 0, false);
+	Library::Gamma1::Own_Mutation(chained, &a, &b, &c);
+	Check("gamma2: the chain's first names the owner", chained->Owner == &b);
+	plain.Next = &plain;
+	AnimClass * const loop = new AnimClass(&plain, where, 0, 1, 0x600u, 0, false);
+	Library::Gamma1::Own_Mutation(loop, &a, &b, &c);
+	Check("gamma2: a loop that makes nobody: nothing", loop->Owner == owner);
+	plain.Next = nullptr;
 	Library::Clear();
 	AnimClass * const out = new AnimClass(&killer, where, 0, 1, 0x600u, 0, false);
 	Library::Gamma1::Own_Mutation(out, &a, &b, &c);
