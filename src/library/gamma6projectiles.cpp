@@ -53,6 +53,7 @@ void Read_Bullet_Keys(BulletTypeClass const * type, INIClass * ini)
 	if (!In_Series() || type == nullptr || ini == nullptr) {
 		return;
 	}
+	Read_Split_Keys(type, ini); // gamma6splits.cpp
 	if (ini == CCINIClass::INI_Rules) {
 		Bullets.erase(type);
 	}

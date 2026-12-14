@@ -119,6 +119,14 @@ bool Defend_After(int launches)
 	return !In_Series() || LaunchCount != launches;
 }
 
+bool Uncloak_To_Fire(TechnoClass const * techno, int weapon)
+{
+	if (!In_Series() || techno == nullptr) {
+		return true;
+	}
+	return techno->IsCloseEnough(techno->Target, weapon); // slot 234 (no soldier's own)
+}
+
 bool Wrench_Hidden(BuildingClass const * building)
 {
 	if (!In_Series() || building == nullptr) {

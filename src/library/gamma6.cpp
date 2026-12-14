@@ -35,6 +35,7 @@ void Read_General(CCINIClass * ini)
 	Read_Country_Themes(ini);
 	Read_Side_Dialogs(ini);
 	Read_Side_Scores(ini);
+	Read_Drop_Pod(ini);
 }
 
 void Reset()
@@ -43,6 +44,7 @@ void Reset()
 	Reset_Return();
 	Reset_Factory();
 	Reset_Projectiles();
+	Reset_Splits();
 	Reset_Civil();
 	Reset_Voices();
 	Reset_Dim();
@@ -54,6 +56,7 @@ void Reset()
 	Reset_Theme();
 	Reset_Dialog();
 	Reset_Score();
+	Reset_Drop_Pod();
 	Reset_Defaults();
 }
 

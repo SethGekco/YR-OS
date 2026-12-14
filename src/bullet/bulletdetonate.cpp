@@ -31,6 +31,7 @@
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
@@ -480,6 +481,13 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		}
 	}
 
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 Splits=, AirburstSpread=, AroundTarget= (Ares
+		// 0.7): a split, or another airburst than gamemd's.
+		if (Library::Gamma6::Burst(this)) {
+			return;
+		}
+	}
 	// An airburst: its weapon at the eight cells around and the cell
 	// itself, each bomblet with the weapon's damage and warhead at speed 50
 	// (BulletTypeClass::CreateBullet, inlined).

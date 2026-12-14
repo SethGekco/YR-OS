@@ -75,6 +75,22 @@ HouseClass * Civilian()
 	return nullptr;
 }
 
+// The house of the country named `name` (Gamma 6: neutral, special).
+HouseClass * Country_House(char const * name)
+{
+	int const country = HouseTypeClass::FindIndexOfName(name);
+	if (country < 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < HouseClass::Array.Count; ++i) {
+		HouseClass * const house = HouseClass::Array.Items[i];
+		if (house != nullptr && house->Type != nullptr && house->Type->ArrayIndex == country) {
+			return house;
+		}
+	}
+	return nullptr;
+}
+
 } // namespace
 
 void Read_Control_Keys(WarheadTypeClass const * warhead, INIClass * ini)
@@ -105,10 +121,15 @@ void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini)
 		MakeOwner Owner;
 	} const names[] = {
 		{"invoker", MakeOwner::Invoker}, {"killer", MakeOwner::Killer}, {"victim", MakeOwner::Victim},
-		{"neutral", MakeOwner::Neutral}, {"random", MakeOwner::Random},
+		{"neutral", MakeOwner::Neutral}, {"random", MakeOwner::Random}, {"civilian", MakeOwner::Civilian},
+		{"special", MakeOwner::Special},
 	};
 	for (auto const & name : names) {
 		if (Game_stricmp(value, name.Name) == 0) {
+			// Gamma 6 (Ares 0.8): civilian and special; before, no value.
+			if ((name.Owner == MakeOwner::Civilian || name.Owner == MakeOwner::Special) && Gamma_Series() < 6) {
+				return;
+			}
 			Owners[type] = name.Owner;
 			return;
 		}
@@ -146,7 +167,16 @@ HouseClass * Infantry_Owner(AnimTypeClass const * type, HouseClass * invoker, Ho
 	case MakeOwner::Victim:
 		return victim;
 	case MakeOwner::Neutral:
+		if (Gamma_Series() >= 6) {
+			if (HouseClass * const neutral = Country_House("Neutral")) {
+				return neutral;
+			}
+		}
 		return Civilian();
+	case MakeOwner::Civilian:
+		return Civilian();
+	case MakeOwner::Special:
+		return Country_House("Special");
 	case MakeOwner::Random:
 		if (HouseClass::Array.Count > 0 && ScenarioClass::Instance != nullptr) {
 			return HouseClass::Array.Items[ScenarioClass::Instance->Random.RandomRanged(0, HouseClass::Array.Count - 1)];

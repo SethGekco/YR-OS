@@ -218,7 +218,14 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 	if (ignoreDefenses && Type->Cyborg) { // +0xEAC
 		bodyless = true;
 		if (IsABomb) { // +0x8F
-			Animate(RulesClass::Instance->InfantryExplode, Location); // +0x9C
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma6 MakeInfantryOwner= on the generic deaths
+				// (Ares 0.7), here and below.
+				Library::Gamma6::Own_Death_Anim(Animate(RulesClass::Instance->InfantryExplode, Location), attacker,
+					attackingHouse, Owner);
+			} else {
+				Animate(RulesClass::Instance->InfantryExplode, Location); // +0x9C
+			}
 		}
 	}
 
@@ -240,11 +247,19 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 			return false;
 		}
 		if (Type->Cyborg && Crawling) { // +0xEAC; +0x6DB
-			Animate(rules.InfantryExplode, Location); // +0x9C
+			if constexpr (Library::Points) {
+				Library::Gamma6::Own_Death_Anim(Animate(rules.InfantryExplode, Location), attacker, attackingHouse, Owner);
+			} else {
+				Animate(rules.InfantryExplode, Location); // +0x9C
+			}
 			return false;
 		}
 		if (Type->JumpJet) { // +0xD94
-			Animate(rules.InfantryExplode, Location);
+			if constexpr (Library::Points) {
+				Library::Gamma6::Own_Death_Anim(Animate(rules.InfantryExplode, Location), attacker, attackingHouse, Owner);
+			} else {
+				Animate(rules.InfantryExplode, Location);
+			}
 			return false;
 		}
 
@@ -342,17 +357,25 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 			PlayAnim(Sequence::Die2, true, false);
 			return true;
 		case 3:
-			Animate(rules.InfantryExplode, Location); // +0x9C
+			if constexpr (Library::Points) {
+				Library::Gamma6::Own_Death_Anim(Animate(rules.InfantryExplode, Location), attacker, attackingHouse, Owner);
+			} else {
+				Animate(rules.InfantryExplode, Location); // +0x9C
+			}
 			return false;
 		case 4:
-			Animate(rules.FlamingInfantry, Location); // +0xA0
+			if constexpr (Library::Points) {
+				Library::Gamma6::Own_Death_Anim(Animate(rules.FlamingInfantry, Location), attacker, attackingHouse, Owner);
+			} else {
+				Animate(rules.FlamingInfantry, Location); // +0xA0
+			}
 			return false;
 		case 5:
 			if constexpr (Library::Points) {
 				// LIBRARY Gamma1 InfantryElectrocuted (0.1): the rules'
 				// animation, else ELECTRO.
 				if (AnimTypeClass * const electro = Library::Gamma1::Infantry_Electrocuted()) {
-					Animate(electro, Location);
+					Library::Gamma6::Own_Death_Anim(Animate(electro, Location), attacker, attackingHouse, Owner);
 					return false;
 				}
 			}
@@ -366,13 +389,26 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 					return false;
 				}
 			}
-			Animate(AnimTypeClass::Array.Items[1], Location);
+			if constexpr (Library::Points) {
+				Library::Gamma6::Own_Death_Anim(Animate(AnimTypeClass::Array.Items[1], Location), attacker,
+					attackingHouse, Owner);
+			} else {
+				Animate(AnimTypeClass::Array.Items[1], Location);
+			}
 			return false;
 		case 6:
-			Animate(rules.InfantryHeadPop, Location); // +0xA4
+			if constexpr (Library::Points) {
+				Library::Gamma6::Own_Death_Anim(Animate(rules.InfantryHeadPop, Location), attacker, attackingHouse, Owner);
+			} else {
+				Animate(rules.InfantryHeadPop, Location); // +0xA4
+			}
 			return false;
 		case 7:
-			Animate(rules.InfantryNuked, Location); // +0xA8
+			if constexpr (Library::Points) {
+				Library::Gamma6::Own_Death_Anim(Animate(rules.InfantryNuked, Location), attacker, attackingHouse, Owner);
+			} else {
+				Animate(rules.InfantryNuked, Location); // +0xA8
+			}
 			return false;
 		case 8: {
 			AnimClass * const anim = Animate(rules.InfantryVirus, Location); // +0xAC
@@ -386,6 +422,9 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 					anim->SetOwnerHouse(killer->Owner); // +0x21C; 0x424CA0
 				} else if (attackingHouse != nullptr) {
 					anim->SetOwnerHouse(attackingHouse);
+				}
+				if constexpr (Library::Points) {
+					Library::Gamma6::Own_Death_Anim(anim, attacker, attackingHouse, Owner);
 				}
 			}
 			return false;
@@ -451,13 +490,23 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 					mutant->SetOwnerHouse(house); // 0x424CA0
 					mutant->LightConvert = ColorScheme::Array.Items[house->ColorSchemeIndex]->LightConvert; // 0xB054D4; +0x16054; +0x30C; +0xD4
 				}
+				if constexpr (Library::Points) {
+					// The generic mutation (an InfDeathAnim one is Gamma 1's).
+					if (!Library::Gamma1::Is_Death_Anim(warhead, newMutant)) {
+						Library::Gamma6::Own_Death_Anim(mutant, attacker, attackingHouse, Owner);
+					}
+				}
 				CoordStruct const spot = mutant->Location;
 				mutant->MarkAllOccupationBits(spot); // slot 60 of the animation
 			}
 			return false;
 		}
 		case 10:
-			Animate(rules.InfantryBrute, Location); // +0xB0
+			if constexpr (Library::Points) {
+				Library::Gamma6::Own_Death_Anim(Animate(rules.InfantryBrute, Location), attacker, attackingHouse, Owner);
+			} else {
+				Animate(rules.InfantryBrute, Location); // +0xB0
+			}
 			return false;
 		default:
 			return false;

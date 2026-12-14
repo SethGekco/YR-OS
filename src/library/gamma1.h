@@ -1124,8 +1124,11 @@ bool Spares_Enemy(WarheadTypeClass const * warhead, HouseClass const * attacker,
 // cell) stay InfDeath=9's. Gamma 2 (0.2): MakeInfantryOwner= belongs on
 // the first animation, MakeInfantry= on the last of its Next= chain:
 // Own_Mutation owns an animation whose chain (at most 64 steps) makes an
-// infantryman; the house stays with it down the chain.
-enum class MakeOwner { Invoker, Killer, Victim, Neutral, Random };
+// infantryman; the house stays with it down the chain. Gamma 6 (0.8):
+// civilian (the first Civilian house, what neutral had been) and special
+// (the house of the Special country); neutral the house of the Neutral
+// country (else the first Civilian house).
+enum class MakeOwner { Invoker, Killer, Victim, Neutral, Random, Civilian, Special };
 void Read_Control_Keys(WarheadTypeClass const * warhead, INIClass * ini);
 void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini);
 AnimTypeClass * Inf_Death_Anim(WarheadTypeClass const * warhead, int death);

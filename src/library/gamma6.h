@@ -186,6 +186,26 @@ bool Prevent_Scatter(WarheadTypeClass const * warhead);
 bool Holds_Scatter(TechnoClass * attacker);
 void Reset_Projectiles();
 
+// 0.7's split and airburst projectiles (gamma6splits.cpp). Read_Split_Keys
+// (Read_Bullet_Keys): [Projectile] Splits=, RetargetAccuracy= (0.0),
+// AirburstSpread= (1.5 cells), AroundTarget= (Splits= when not given).
+// Burst (BulletClass::Detonate, before gamemd's airburst; true when it
+// did the burst): a Splits=yes projectile (Airburst= or not) sends Cluster=
+// projectiles of its AirburstWeapon (that weapon's Damage, Warhead, Speed
+// and Bright), each at the original target when a draw falls under
+// RetargetAccuracy, else at an enemy of the firer's house within two cells
+// (picked at random), else at a random cell of the 7 by 7 around; an
+// Airburst=yes one with another AirburstSpread or AroundTarget=yes bombs
+// every cell within AirburstSpread as gamemd's 3 by 3 does. Around the
+// original target with AroundTarget, else where it went off. Each
+// projectile leaves as gamemd's bomblets do. Modelled: the enemy search
+// (an object on a cell, techno, alive, on the map), the draws (the
+// scenario's numbers) and the launch.
+void Read_Split_Keys(BulletTypeClass const * type, INIClass * ini);
+bool Splits(BulletTypeClass const * type);
+bool Burst(BulletClass * bullet);
+void Reset_Splits();
+
 // 0.7's civilian enemies and team retaliation (gamma6civil.cpp), read by
 // Read_Techno_Type (Read_Civil_Keys) and Read_General.
 // - Civilian_Enemy (TechnoClass::CanAutoTargetObject, over gamemd's two
@@ -525,6 +545,34 @@ std::vector<InfantryTypeClass *> const * First_Para_Types(int side);
 std::vector<int> const * First_Para_Nums(int side);
 BuildingTypeClass * First_Power_Plant(BuildingTypeClass * live);
 void Reset_Defaults();
+
+// 0.7's MakeInfantryOwner= on the generic infantry deaths (gamma6owner.cpp;
+// InfantryClass::ReceiveDamage: InfantryExplode, FlamingInfantry, the
+// electrocution, InfantryHeadPop, InfantryNuked, InfantryVirus,
+// InfantryMutate, InfantryBrute). Own_Death_Anim: an animation whose type
+// names another owner than invoker, and that (or its Next= chain) makes
+// infantry, owned and coloured as Gamma 1 owns one (the killer a techno
+// attacker's owner, else the attacking house); invoker keeps gamemd's
+// (none, the killer's for the virus and the mutant). The animation back.
+AnimClass * Own_Death_Anim(AnimClass * anim, ObjectClass * attacker, HouseClass * attackingHouse, HouseClass * victim);
+
+// 0.7's drop pod trailer (gamma6droppod.cpp). Read_Drop_Pod (Read_General):
+// [General] DropPodTrailer= (SMOKEY when not given). Drop_Pod_Trailer
+// (DropPodLocomotionClass::Process, a falling pod, before its weapon is
+// asked for): every sixth frame the trailer at the pod's place, with or
+// without DropPodWeapon (gamemd's own smoke, only with one, is skipped).
+// Drop_Pod_Trailer_Type: the animation, found once after each read; null
+// for a name that is none (none).
+void Read_Drop_Pod(CCINIClass * ini);
+AnimTypeClass * Drop_Pod_Trailer_Type();
+void Drop_Pod_Trailer(CoordStruct const & where);
+void Reset_Drop_Pod();
+
+// 0.7's infantry cloaking fix (bugfixes/type2; gamma6fixes.cpp).
+// Uncloak_To_Fire (InfantryClass::UpdateFiring, the CLOAKED answer): only
+// when the weapon reaches the target, as UnitClass's UpdateFiring asks;
+// true outside the series (gamemd's soldier uncloaks at once).
+bool Uncloak_To_Fire(TechnoClass const * techno, int weapon);
 
 } // namespace Gamma6
 } // namespace Library

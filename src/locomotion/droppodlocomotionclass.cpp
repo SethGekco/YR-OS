@@ -9,6 +9,8 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/gamma6.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
@@ -238,10 +240,16 @@ bool OPENYR_SYSTEM_CALL DropPodLocomotionClass::Process()
 		// Still falling.
 		object->SetLocation(at); // slot 109
 		WeaponTypeClass * const weapon = rules->DropPodWeapon; // +0x5A4
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 [General] DropPodTrailer= (Ares 0.7): the
+			// trailer with or without the weapon, in place of the smoke
+			// below.
+			Library::Gamma6::Drop_Pod_Trailer(before);
+		}
 		if (weapon == nullptr) {
 			return true;
 		}
-		if (Unsorted::CurrentFrame % 6 == 0) { // 0xA8ED84
+		if (Unsorted::CurrentFrame % 6 == 0 && (Library::Points ? !Library::Gamma6::In_Series() : true)) { // 0xA8ED84
 			// The original indexes the list with whatever FindIndex answers;
 			// without a SMOKEY type no smoke is made here.
 			int const smoke = AnimTypeClass::FindIndex(SmokeName); // 0x427CB0

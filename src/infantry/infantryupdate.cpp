@@ -529,7 +529,15 @@ void InfantryClass::UpdateFiring()
 				}
 			}
 		} else if (error == 9) { // CLOAKED
-			Uncloak(false); // slot 279
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma6 cloakable infantry (Ares 0.7, Type 2): only
+				// in range, as a vehicle.
+				if (Library::Gamma6::Uncloak_To_Fire(this, weapon)) {
+					Uncloak(false);
+				}
+			} else {
+				Uncloak(false); // slot 279
+			}
 		}
 	}
 
