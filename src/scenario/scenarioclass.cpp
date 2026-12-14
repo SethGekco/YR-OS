@@ -2,6 +2,7 @@
 
 #include "library/alpha2.h"
 #include "library/alpha5.h"
+#include "library/delta2.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "trigger/tagclass.h"
@@ -18,6 +19,12 @@ CellStruct UndefinedWaypointCell = {0, 0}; // 0xB05458
 // gamemd 0x68BCC0 ScenarioClass::GetWaypointCoords(CellStruct * dest, int index) const
 void ScenarioClass::GetWaypointCoords(CellStruct * dest, int index) const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 waypoints past 701 (Phobos 0.2).
+		if (Library::Delta2::Far_Waypoint(index, dest)) {
+			return;
+		}
+	}
 	// No range check in the original either.
 	*dest = Waypoints[index];
 }
@@ -25,6 +32,13 @@ void ScenarioClass::GetWaypointCoords(CellStruct * dest, int index) const
 // gamemd 0x68BD80 ScenarioClass::IsDefinedWaypoint(int index) const
 bool ScenarioClass::IsDefinedWaypoint(int index) const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 waypoints past 701 (Phobos 0.2).
+		int const far = Library::Delta2::Far_Defined(index);
+		if (far >= 0) {
+			return far != 0;
+		}
+	}
 	if (index < WaypointCount && index >= 0) {
 		CellStruct const & cell = Waypoints[index];
 		if (cell.X != UndefinedWaypointCell.X || cell.Y != UndefinedWaypointCell.Y) {
@@ -236,7 +250,9 @@ bool ScenarioClass::GetLocalVariable(int index, bool * value) const
 CoordStruct * ScenarioClass::GetWaypointCoords3D(CoordStruct * result, int index) const
 {
 	// No range check on the waypoint in the original either.
-	CellClass const * const cell = MapClass::Instance.GetCellAt(Waypoints[index]);
+	// LIBRARY Delta2 waypoints past 701 (Phobos 0.2).
+	CellClass const * const cell = Library::Points ? Library::Delta2::Waypoint_Cell(index, Waypoints)
+												   : MapClass::Instance.GetCellAt(Waypoints[index]);
 	CoordStruct coords;
 	cell->GetCoords(&coords);
 	int z = coords.Z;
@@ -290,12 +306,19 @@ bool ScenarioClass::SetLocalVariable(unsigned index, bool value)
 // gamemd 0x68BF70 ScenarioClass::GetWaypointCell(int) const (the second copy) (?)
 CellClass * ScenarioClass::GetWaypointCell(int index) const
 {
-	return MapClass::Instance.GetCellAt(Waypoints[index]);
+	// LIBRARY Delta2 waypoints past 701 (Phobos 0.2).
+	return Library::Points ? Library::Delta2::Waypoint_Cell(index, Waypoints) : MapClass::Instance.GetCellAt(Waypoints[index]);
 }
 
 // gamemd 0x68BF50 ScenarioClass::SetWaypoint(int, CellStruct) (?)
 void ScenarioClass::SetWaypoint(int index, CellStruct cell)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 waypoints past 701 (Phobos 0.2).
+		if (Library::Delta2::Set_Far_Waypoint(index, cell)) {
+			return;
+		}
+	}
 	Waypoints[index] = cell;
 }
 
@@ -305,11 +328,21 @@ void ScenarioClass::ClearWaypoints()
 	for (int i = 0; i < WaypointCount; ++i) {
 		Waypoints[i] = UndefinedWaypointCell;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 waypoints past 701 (Phobos 0.2).
+		Library::Delta2::Clear_Far_Waypoints();
+	}
 }
 
 // gamemd 0x68BF30 ScenarioClass::ClearWaypoint(int) (?)
 void ScenarioClass::ClearWaypoint(int index)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 waypoints past 701 (Phobos 0.2).
+		if (Library::Delta2::Clear_Far_Waypoint(index)) {
+			return;
+		}
+	}
 	Waypoints[index] = UndefinedWaypointCell; // +0x632; 0xB05458
 }
 

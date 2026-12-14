@@ -4,6 +4,7 @@
 // disassembly).
 #include "unit/unitclass.h"
 
+#include "library/delta2.h"
 #include "library/gamma10.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
@@ -187,6 +188,13 @@ bool RepairOrBunker(BuildingClass const * building)
 // gamemd 0x741970 UnitClass::SetDestination(AbstractClass *, bool)
 void UnitClass::SetDestination(AbstractClass * destination, bool unknown)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 stationary vehicles (Phobos 0.2.1): Speed=0 goes
+		// nowhere.
+		if (destination != nullptr && Library::Delta2::Stationary(this)) {
+			destination = nullptr;
+		}
+	}
 	// A balloon told to stop while it has a target keeps at it when it is
 	// heading for the target (its cell holds the target first) or the
 	// target lies within a quarter turn of where it faces: it attacks.

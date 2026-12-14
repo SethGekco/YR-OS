@@ -1,5 +1,7 @@
 #include "ui/shapebuttonclass.h"
 
+#include "library/delta2.h"
+#include "library/library.h"
 #include "sidebar/sidebarclass.h"
 
 // gamemd 0x69DFF0 ShapeButtonClass::StopFlashing()
@@ -289,6 +291,10 @@ bool ShapeButtonClass::Draw(bool forced)
 	Point2D const where{X + DrawPosition.X, Y + DrawPosition.Y}; // +0x0C/+0x44, +0x10/+0x48
 	CC_Draw_Shape(surface, Drawer, ShapeData, frame, &where, &bounds, IsAlpha ? 0x800u : 0u, nullptr, 0, 0, 1000, 0,
 		nullptr, 0, 0, 0); // 0x4AED70; +0x50, +0x55
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 producing progress (Phobos 0.2.2): over a tab.
+		Library::Delta2::Draw_Tab_Progress(this, surface, where, bounds);
+	}
 	IsDrawn = true; // +0x54
 	return true;
 }

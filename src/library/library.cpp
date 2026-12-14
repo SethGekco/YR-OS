@@ -291,6 +291,9 @@ void Clear()
 	Delta2::Reset_Controls();
 	Delta2::Reset_Ore();
 	Delta2::Reset_Interception();
+	Delta2::Reset_UI();
+	Delta2::Reset_Scripts();
+	Delta2::Clear_Far_Waypoints();
 }
 
 Id Find(char const * name)
@@ -811,6 +814,8 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta2::Read_Control_Keys(type, ini);
 			Delta2::Read_Gathering_Keys(type, ini);
 			Delta2::Read_Interceptor_Keys(type, ini);
+			Delta2::Read_UI_Techno_Keys(type, ini);
+			Delta2::Read_Stationary(type, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -953,6 +958,7 @@ void Read_General(CCINIClass * ini)
 			Delta1::Read_General(ini);
 			Delta2::Read_Shield_Types(ini);
 			Delta2::Read_Radiation_Types(ini);
+			Delta2::Read_UI_Rules(ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {

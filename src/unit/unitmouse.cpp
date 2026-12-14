@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "library/delta2.h"
 #include "library/gamma3.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -89,7 +90,10 @@ int UnitClass::MouseOverCell(CellStruct const * cell, bool checkFog, bool ignore
 		}
 	}
 
-	if (Owner->IsControlledByCurrentPlayer() && Type->IsSimpleDeployer && Deployed) { // +0xE13
+	// LIBRARY Delta2 stationary vehicles (Phobos 0.2.1): as a deployed
+	// simple deployer.
+	if (Owner->IsControlledByCurrentPlayer()
+		&& ((Type->IsSimpleDeployer && Deployed) || (Library::Points && Library::Delta2::Stationary(this)))) { // +0xE13
 		// Quirk kept: Deployed has already turned Move into None above,
 		// so this NoMove answer is never given.
 		if (action == 1) {
@@ -315,7 +319,10 @@ int UnitClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) con
 
 	bool checkDisguise = false;
 	bool checkSupport = false;
-	if (Owner->IsControlledByCurrentPlayer() && Type->IsSimpleDeployer && Deployed) { // +0xE13, +0x6E0
+	// LIBRARY Delta2 stationary vehicles (Phobos 0.2.1): as a deployed
+	// simple deployer.
+	if (Owner->IsControlledByCurrentPlayer()
+		&& ((Type->IsSimpleDeployer && Deployed) || (Library::Points && Library::Delta2::Stationary(this)))) { // +0xE13, +0x6E0
 		if (action == 1) {
 			action = 2;
 			checkDisguise = true;

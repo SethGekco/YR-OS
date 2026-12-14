@@ -7,6 +7,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "layer/logicclass.h"
+#include "library/delta2.h"
 #include "library/gamma12.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -328,6 +329,10 @@ void TeamClass::Update()
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma12 (Ares 3.0): scripts 65 to 70.
 			if (Library::Gamma12::Script_Step(this, node)) {
+				return;
+			}
+			// LIBRARY Delta2 (Phobos 0.2): scripts 71 to 73.
+			if (Library::Delta2::Script_Step(this, node, firstPass)) {
 				return;
 			}
 		}

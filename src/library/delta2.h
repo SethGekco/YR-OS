@@ -29,12 +29,17 @@ class TechnoClass;
 class TerrainClass;
 class TerrainTypeClass;
 struct SHPStruct;
+class ShapeButtonClass;
+class Surface;
 class TechnoTypeClass;
 class UnitClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
 enum class AbstractType : int;
 class AbstractClass;
+class CellClass;
+struct ScriptActionNode;
+class TeamClass;
 
 namespace Library {
 namespace Delta2 {
@@ -378,6 +383,88 @@ void Interceptor_Hit(TechnoClass const * firer, AbstractClass const * target);
 bool Intercepted(BulletClass const * bullet);
 void Forget_Bullet(BulletClass const * bullet);
 void Reset_Interception();
+
+// Sidebar (delta2ui.cpp). The harvester counter: uimd.ini [Sidebar]
+// HarvesterCounter.Show=, .Label= (a CSF label, <none> for U+26CF),
+// .ConditionYellow= and .ConditionRed= (shares, "99%" or 0.99);
+// [TechnoType] Harvester.Counted= (unset: Harvester= units and Enslaves=
+// types); [Side] Sidebar.HarvesterCounter.Offset=, .ColorYellow=,
+// .ColorRed=. TabDataClass::Draw prints Label, active/total beside the
+// credits (Draw_Harvester_Counter), in yellow or red when the active
+// share is at or under the conditions; TabDataClass::Update redraws on a
+// change (Counter_Changed). Modelled: placed 50 pixels right of the
+// credits' centre; a counted building is active while working (no EMP,
+// not deactivated, powered when Powered=), a unit while harvesting or
+// unloading.
+// Producing progress: uimd.ini [Sidebar] ProducingProgress.Show=, [Side]
+// Sidebar.ProducingProgress.Offset=; ShapeButtonClass::Draw puts a frame
+// of TAB0xPP.SHP over tab x (Draw_Tab_Progress) for the furthest primary
+// factory of the tab (Tab_Progress_Frame; modelled: the stage's share
+// of the frames).
+// Hotkeys (Add_UI_Commands, TXT_INTERFACE): NextIdleHarvester selects and
+// centres the next of the player's counted technos that guards, sleeps
+// or has no mission (Next_Idle_Harvester); DumpObjectInfo, only with
+// [GlobalControls] DebugKeysEnabled=yes, logs the hovered or last
+// selected object (Dump_Target, Dump_Object_Info) and shows its first
+// line. Names and descriptions from TXT_NEXT_IDLE_HARVESTER(_DESC) and
+// TXT_DUMP_OBJECT_INFO(_DESC), with English fallbacks.
+void Read_UI_Keys(INIClass * ui);
+void Read_UI_Techno_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_UI_Rules(CCINIClass * ini);
+bool Harvesters(int * active, int * total);
+bool Counter_Changed();
+unsigned Counter_Color(unsigned normalColor);
+void Draw_Harvester_Counter(unsigned normalColor);
+int Tab_Progress_Frame(int tab, int frames);
+void Draw_Tab_Progress(ShapeButtonClass const * button, Surface * surface, Point2D const & where,
+	RectangleStruct const & bounds);
+bool Progress_Changed();
+TechnoClass * Next_Idle_Harvester(ObjectClass const * after);
+ObjectClass const * Dump_Target();
+bool Dump_Object_Info(ObjectClass const * object, char * line, unsigned size);
+void Add_UI_Commands();
+void Reset_UI();
+
+// Team scripts and stationary vehicles (delta2scripts.cpp). TeamClass's
+// script step, after Gamma 12's: 71,n Timed Area Guard (the members guard
+// the area for n seconds, 15 frames each, on the team's guard timer),
+// 72,0 Load Onto Transports (each member a transport of the team can
+// carry is sent into the first with room, Size= against Passengers= and
+// no more than SizeLimit=; the step ends, action 43 waits) and 73,0 Wait
+// until ammo is full; Phobos 0.2's numbers (0.3 renumbered them).
+// [VehicleType] Speed=0 (0.2.1): a stationary vehicle takes no
+// destination (UnitClass::SetDestination), and the player's cursor and
+// its turret are a deployed IsSimpleDeployer's (UnitClass's mouse
+// actions, UnitClass::Update). Modelled: stationary only when Speed= is
+// given as 0 or less (gamemd's default speed is 0 too).
+bool Script_Step(TeamClass * team, ScriptActionNode const & node, bool firstPass);
+void Read_Stationary(TechnoTypeClass const * type, INIClass * ini);
+bool Stationary(TechnoClass const * techno);
+void Reset_Scripts();
+
+// Waypoints 702 to 2147483647 (delta2waypoints.cpp; gamemd 0 to 701):
+// [Waypoints] keys past 701 (ReadWaypoints, WriteWaypoints), kept beside
+// ScenarioClass::Waypoints and asked by its waypoint functions; letter
+// names past ZZ (AAA is 702, Waypoint::Name and Index). Each answers
+// "not mine" (false, -1, null) for 0 to 701 or without the series.
+// Modelled: like all library state, not in saved games.
+bool Far_Waypoint(int index, CellStruct * cell);
+int Far_Defined(int index);
+bool Set_Far_Waypoint(int index, CellStruct const & cell);
+bool Clear_Far_Waypoint(int index);
+void Clear_Far_Waypoints();
+void Read_Far_Waypoints(INIClass & ini);
+void Write_Far_Waypoints(INIClass & ini);
+char const * Far_Waypoint_Name(int index);
+int Far_Waypoint_Index(char const * name);
+CellClass * Waypoint_Cell(int index, CellStruct const * waypoints);
+int Far_Waypoint_Count();
+
+// Ares' GenericWarhead super weapons (Gamma 1, Generic_Warhead): the
+// warhead's Delta 2 keys go off too (Detonated; 0.2). Modelled: with no
+// CellSpread=, on the first techno of the target cell.
+void Generic_Warhead_Detonated(WarheadTypeClass * warhead, CoordStruct const & where, TechnoClass * firer,
+	CellStruct const & cell);
 
 } // namespace Delta2
 } // namespace Library

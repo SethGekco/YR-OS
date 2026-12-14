@@ -2,6 +2,8 @@
 
 #include "cell/cellclass.h"
 #include "ini/iniclass.h"
+#include "library/delta2.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/fixes.h"
 #include "trigger/tagclass.h"
@@ -139,6 +141,10 @@ void ScenarioClass::WriteWaypoints(INIClass & ini)
 		std::snprintf(key, sizeof key, "%d", i); // wsprintfA (0x7E14B0); 0x817F6C
 		ini.WriteInteger(section, key, waypoint.X + waypoint.Y * 1000, 0); // 0x5275C0
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 waypoints past 701 (Phobos 0.2).
+		Library::Delta2::Write_Far_Waypoints(ini);
+	}
 }
 
 // gamemd 0x68BDC0 ScenarioClass::ReadWaypoints(INIClass &) (?)
@@ -160,6 +166,10 @@ void ScenarioClass::ReadWaypoints(INIClass & ini)
 			CellClass * const cell = MapClass::Instance.GetCellAt(waypoint); // 0x87F7E8; 0x5657A0
 			cell->Flags |= 4; // +0x140 (?) the cell holds a waypoint
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 waypoints past 701 (Phobos 0.2).
+		Library::Delta2::Read_Far_Waypoints(ini);
 	}
 }
 

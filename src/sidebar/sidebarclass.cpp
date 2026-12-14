@@ -2167,6 +2167,11 @@ void TabDataClass::Draw(bool full)
 	unsigned const color = CounterColor();
 	Fancy_Text_Print_Wide(&where, u"%ld", DSurface::Sidebar, DSurface::Sidebar->GetRect(&bounds), &position, // 0x81FBB4
 		color, 0, 0x4108, LastValue);
+	if constexpr (Library::Points) {
+		// LIBRARY Delta2 harvester counter (Phobos 0.2.2): beside the
+		// credits.
+		Library::Delta2::Draw_Harvester_Counter(color);
+	}
 	NeedsRedraw = false;
 	ValueChanged = false;
 }
@@ -2310,6 +2315,17 @@ void TabDataClass::Update(bool force)
 		if (timer.StartTime != -1 || timer.TimeLeft != 0) {
 			NeedsRedraw = true;
 			MapClass::Instance.RedrawSidebar(0); // 0x87F7E8; 0x4F42F0
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta2 producing progress and harvester counter
+			// (Phobos 0.2.2): redrawn when they change.
+			if (Library::Delta2::Progress_Changed()) {
+				MapClass::Instance.RedrawSidebar(0);
+			}
+			if (Library::Delta2::Counter_Changed()) {
+				NeedsRedraw = true;
+				MapClass::Instance.RedrawSidebar(0);
+			}
 		}
 		if (LastValue == TargetValue) {
 			return;

@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
+#include "library/delta2.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
@@ -187,6 +188,8 @@ void Generic_Warhead(SuperClass * super, TypeKeys const & keys, CellStruct const
 		}
 	}
 	MapClass::DamageArea(where, keys.Damage, source, keys.Warhead, true, super->Owner);
+	// Delta 2 (Phobos 0.2): the new warhead keys go off too.
+	Delta2::Generic_Warhead_Detonated(keys.Warhead, where, source, cell);
 	LandType const land = MapClass::Instance.GetCellAt(cell)->Land;
 	if (AnimTypeClass * const anim = MapClass::SelectDamageAnimation(keys.Damage, keys.Warhead, land, where)) {
 		new AnimClass(anim, where, 0, 1, 0x600, 0, false);

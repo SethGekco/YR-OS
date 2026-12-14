@@ -10,6 +10,7 @@
 #include "ini/cciniclass.h"
 #include "library/alpha7.h"
 #include "library/beta2.h"
+#include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -121,6 +122,9 @@ void Game::Init_Commands()
 		Library::Gamma1::Add_Commands();
 		// LIBRARY Gamma6 Toggle Power (Ares 0.8): its command.
 		Library::Gamma6::Add_Power_Command();
+		// LIBRARY Delta2 hotkeys (Phobos 0.2): Next Idle Harvester and
+		// Dump Object Info.
+		Library::Delta2::Add_UI_Commands();
 	}
 
 	Load_Keyboard_Settings(); // 0x533D20; the answer dropped

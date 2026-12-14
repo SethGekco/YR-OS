@@ -1,6 +1,7 @@
 #include "unit/unitclass.h"
 
 #include "library/delta1.h"
+#include "library/delta2.h"
 #include "library/gamma5.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -85,7 +86,10 @@ void UnitClass::UpdateRotation()
 				if (BunkerLinkedItem != nullptr) { // +0x2E4
 					idle = false;
 				}
-				bool const deployedSimple = Type->IsSimpleDeployer && Deployed; // +0xE13, +0x6E0
+				// LIBRARY Delta2 stationary vehicles (Phobos 0.2.1): as a
+				// deployed simple deployer.
+				bool const deployedSimple = (Type->IsSimpleDeployer && Deployed) // +0xE13, +0x6E0
+					|| (Library::Points && Library::Delta2::Stationary(this));
 				if (!deployedSimple && idle) {
 					WeaponStruct * const weapon = GetTurretWeapon(); // slot 253
 					bool const locked = IsWeaponSlotFilled(weapon) && weapon->TurretLocked;
