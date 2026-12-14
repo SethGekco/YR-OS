@@ -108,11 +108,23 @@ void Operate(UnitClass * unit)
 		return;
 	}
 	// Back on, unless a robot tank's control centre is down as well.
-	// Gamma 2: nor PoweredBy= (Gamma2::Powered).
+	// Gamma 2: nor PoweredBy= (Gamma2::Powered), nor a neutralised one.
 	if (unit->Deactivated && !(unit->Type->PoweredUnit && !unit->Owner->GainedPoweredCenter(unit->Type))
-		&& Gamma2::Powered(unit)) {
+		&& Gamma2::Powered(unit) && !Gamma2::Neutralised(unit)) {
 		unit->Reactivate();
 	}
+}
+
+bool Needs_Operator(TechnoClass const * techno)
+{
+	return Keys_Of(techno) != nullptr;
+}
+
+bool Is_Operator(TechnoClass const * techno, ObjectClass const * passenger)
+{
+	OperatorKeys const * const keys = Keys_Of(techno);
+	return keys != nullptr && passenger != nullptr && passenger->WhatAmI() == AbstractType::Infantry
+		&& (keys->Any || static_cast<InfantryClass const *>(passenger)->Type == keys->Type);
 }
 
 void Reset_Operators()

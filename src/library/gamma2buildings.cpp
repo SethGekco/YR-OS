@@ -195,9 +195,9 @@ void Power_By(UnitClass * unit)
 		}
 		return;
 	}
-	// Back on, unless Operator= or a robot tank's control centre keeps it
-	// off.
-	if (unit->Deactivated && Gamma1::Operated(unit)
+	// Back on, unless Operator=, a robot tank's control centre or a
+	// killed driver keeps it off.
+	if (unit->Deactivated && Gamma1::Operated(unit) && !Neutralised(unit)
 		&& !(unit->Type->PoweredUnit && !unit->Owner->GainedPoweredCenter(unit->Type))) {
 		unit->Reactivate();
 	}

@@ -528,8 +528,13 @@ bool Pilots(TechnoClass * vehicle, ObjectClass * attacker, bool selected);
 // (unless a robot tank's centre is down too). BuildingClass::GetFireError
 // gives a building without one "cannot fire" (6, as without power).
 void Read_Operator(TechnoTypeClass const * type, INIClass * ini);
+// Needs_Operator: the techno has the key; Is_Operator: `passenger` is
+// one it asks for (Gamma 2's KillDriver=). Gamma 2: a neutralised vehicle
+// is not switched on (Gamma2::Neutralised).
 bool Operated(TechnoClass const * techno);
 void Operate(UnitClass * unit);
+bool Needs_Operator(TechnoClass const * techno);
+bool Is_Operator(TechnoClass const * techno, ObjectClass const * passenger);
 
 // Solid buildings (gamma1solid.cpp): [Projectile] SubjectToBuildings= (no;
 // Read_Solid_Bullet, with Read_Bullet_Type) and [BuildingArt] SolidHeight=

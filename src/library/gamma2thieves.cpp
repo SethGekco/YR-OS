@@ -1,19 +1,28 @@
-// Not game functions: library Gamma 2 (Ares 0.2), vehicle thieves:
-// VehicleThief= alone, [InfantryType] VehicleThief.EnterSound=,
+// Not game functions: library Gamma 2 (Ares 0.2), vehicle thieves and
+// drivers: VehicleThief= alone, [InfantryType] VehicleThief.EnterSound=,
 // VehicleThief.LeaveSound=, VehicleThief.BreakMindControl=,
-// VehicleThief.OneTime=, VehicleThief.KillPilots= and [TechnoType]
-// VehicleThief.Allowed= (docs/LIBRARIES.md, "Gamma 2"; see gamma2.h).
+// VehicleThief.OneTime=, VehicleThief.KillPilots=, CanDrive=, [TechnoType]
+// VehicleThief.Allowed=, ProtectedDriver= and [Warhead] KillDriver=
+// (docs/LIBRARIES.md, "Gamma 2"; see gamma2.h).
 #include "library/gamma2.h"
 
 #include "anim/animclass.h"
 #include "audio/vocclass.h"
 #include "capture/capturemanagerclass.h"
+#include "foot/footclass.h"
+#include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma1.h"
+#include "map/cellspread.h"
+#include "map/mapclass.h"
+#include "scenario/scenarioclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
+#include "unit/unitclass.h"
 
 #include <cctype>
 #include <string>
@@ -36,10 +45,31 @@ struct ThiefKeys
 // By the type's ID, upper case.
 std::unordered_map<std::string, ThiefKeys> Thieves;
 std::unordered_map<std::string, bool> Allowed; // VehicleThief.Allowed=
-// By the vehicle's UniqueID: pilots its thieves killed (-1 all), and a
-// thief used up (OneTime).
+std::unordered_map<std::string, bool> Protected;   // ProtectedDriver=
+std::unordered_map<std::string, bool> Drivers;     // CanDrive=
+// By the vehicle's UniqueID: pilots its thieves killed (-1 all), a thief
+// used up (OneTime), and a vehicle whose driver was killed.
 std::unordered_map<int, int> KilledPilots;
 std::unordered_map<int, bool> Consumed;
+std::unordered_map<int, bool> Neutral;
+
+bool Flag(std::unordered_map<std::string, bool> const & map, std::string const & id)
+{
+	if (map.empty()) {
+		return false;
+	}
+	auto const found = map.find(id);
+	return found != map.end() && found->second;
+}
+
+void Read_Flag(std::unordered_map<std::string, bool> & map, std::string const & id, INIClass * ini,
+	char const * section, char const * key)
+{
+	if (ini->Exists(section, key)) {
+		auto const found = map.find(id);
+		map[id] = ini->ReadBool(section, key, found != map.end() && found->second);
+	}
+}
 
 std::string Upper(char const * text)
 {
@@ -63,6 +93,40 @@ void Drop_Link(TechnoClass * unit)
 		unit->MindControlRingAnim = nullptr;
 	}
 	unit->MindControlledBy = nullptr;
+}
+
+// `from` (a thief or a driver) gives its mind-control link to `to`, the
+// vehicle it took, unless that is immune (the controller then holds
+// neither); `from` goes back to its first house when it lives on.
+void Pass_Link(InfantryClass * from, TechnoClass * to, bool lives)
+{
+	TechnoClass * const controller = from->MindControlledBy;
+	if (controller == nullptr || controller->CaptureManager == nullptr) {
+		return;
+	}
+	HouseClass * const home = from->GetOriginalOwner();
+	Drop_Link(from);
+	if (lives && home != nullptr && home != from->Owner) {
+		from->SetOwningHouse(home, false);
+	}
+	if (!to->GetTechnoType()->ImmuneToPsionics) {
+		controller->CaptureManager->CaptureUnit(to);
+	}
+}
+
+void Play(int sound, TechnoClass const * where)
+{
+	if (sound != -1) {
+		CoordStruct at;
+		where->GetCoords(&at);
+		VocClass::PlayAt(sound, at, nullptr);
+	}
+}
+
+HouseClass * Special_House()
+{
+	int const index = HouseTypeClass::FindIndexOfName("Special");
+	return index != -1 ? HouseClass::FindByCountryIndex(index) : nullptr;
 }
 
 ThiefKeys const & Keys_Of(InfantryTypeClass const * type)
@@ -104,6 +168,7 @@ void Read_Thief_Keys(TechnoTypeClass const * type, INIClass * ini)
 		for (char const * key : keys) {
 			any = any || ini->Exists(type->ID, key);
 		}
+		Read_Flag(Drivers, id, ini, type->ID, "CanDrive");
 		if (any) {
 			ThiefKeys & thief = Thieves[id];
 			Read_Sound(ini, type->ID, "VehicleThief.EnterSound", thief.EnterSound);
@@ -112,11 +177,27 @@ void Read_Thief_Keys(TechnoTypeClass const * type, INIClass * ini)
 			thief.OneTime = ini->ReadBool(type->ID, "VehicleThief.OneTime", thief.OneTime);
 			thief.KillPilots = ini->ReadInteger(type->ID, "VehicleThief.KillPilots", thief.KillPilots);
 		}
-	} else if ((kind == AbstractType::UnitType || kind == AbstractType::AircraftType)
-		&& ini->Exists(type->ID, "VehicleThief.Allowed")) {
-		auto const found = Allowed.find(id);
-		Allowed[id] = ini->ReadBool(type->ID, "VehicleThief.Allowed", found != Allowed.end() ? found->second : true);
+	} else if (kind == AbstractType::UnitType || kind == AbstractType::AircraftType) {
+		if (ini->Exists(type->ID, "VehicleThief.Allowed")) {
+			auto const found = Allowed.find(id);
+			Allowed[id] = ini->ReadBool(type->ID, "VehicleThief.Allowed", found != Allowed.end() ? found->second : true);
+		}
+		Read_Flag(Protected, id, ini, type->ID, "ProtectedDriver");
 	}
+}
+
+bool Steals(InfantryClass const * infantry)
+{
+	return infantry != nullptr && (infantry->Type->VehicleThief || Flag(Drivers, Upper(infantry->Type->ID)));
+}
+
+bool Neutralised(TechnoClass const * vehicle)
+{
+	if (!In_Series() || vehicle == nullptr || Neutral.empty()) {
+		return false;
+	}
+	auto const found = Neutral.find(vehicle->UniqueID);
+	return found != Neutral.end() && found->second;
 }
 
 bool Hijackable(InfantryClass const * thief, ObjectClass const * object)
@@ -125,6 +206,14 @@ bool Hijackable(InfantryClass const * thief, ObjectClass const * object)
 		return false;
 	}
 	TechnoClass const * const vehicle = static_cast<TechnoClass const *>(object);
+	// A neutralised vehicle: CanDrive= soldiers only; they steal nothing
+	// else.
+	if (Neutralised(vehicle)) {
+		return Flag(Drivers, Upper(thief->Type->ID));
+	}
+	if (!thief->Type->VehicleThief) {
+		return false;
+	}
 	auto const allowed = Allowed.find(Upper(vehicle->GetTechnoType()->ID));
 	if (allowed != Allowed.end() && !allowed->second) {
 		return false;
@@ -161,11 +250,7 @@ void Hijacked(InfantryClass * thief, TechnoClass * vehicle)
 		return;
 	}
 	ThiefKeys const & keys = Keys_Of(thief->Type);
-	if (keys.EnterSound != -1) {
-		CoordStruct where;
-		vehicle->GetCoords(&where);
-		VocClass::PlayAt(keys.EnterSound, where, nullptr);
-	}
+	Play(keys.EnterSound, vehicle);
 	if (keys.KillPilots != 0) {
 		int & killed = KilledPilots[vehicle->UniqueID];
 		killed = keys.KillPilots < 0 || killed < 0 ? -1 : killed + keys.KillPilots;
@@ -175,15 +260,8 @@ void Hijacked(InfantryClass * thief, TechnoClass * vehicle)
 	} else {
 		Consumed.erase(vehicle->UniqueID);
 	}
-	// A mind-controlled thief: the link goes over to the vehicle, unless
-	// that is immune (the controller then holds neither).
-	TechnoClass * const controller = thief->MindControlledBy;
-	if (controller != nullptr && controller->CaptureManager != nullptr) {
-		Drop_Link(thief);
-		if (!vehicle->GetTechnoType()->ImmuneToPsionics) {
-			controller->CaptureManager->CaptureUnit(vehicle);
-		}
-	}
+	// A mind-controlled thief: the link goes over to the vehicle.
+	Pass_Link(thief, vehicle, false);
 }
 
 bool Thief_Consumed(TechnoClass const * vehicle)
@@ -210,12 +288,7 @@ void Thief_Left(TechnoClass * vehicle, InfantryClass * survivor)
 		|| survivor->Type->ArrayIndex != vehicle->HijackerInfantryType) {
 		return;
 	}
-	ThiefKeys const & keys = Keys_Of(survivor->Type);
-	if (keys.LeaveSound != -1) {
-		CoordStruct where;
-		survivor->GetCoords(&where);
-		VocClass::PlayAt(keys.LeaveSound, where, nullptr);
-	}
+	Play(Keys_Of(survivor->Type).LeaveSound, survivor);
 	// A mind-controlled vehicle's link goes over to the thief, unless that
 	// is immune.
 	TechnoClass * const controller = vehicle->MindControlledBy;
@@ -238,15 +311,121 @@ void Forget_Hijack(TechnoClass const * vehicle)
 	if (vehicle != nullptr) {
 		KilledPilots.erase(vehicle->UniqueID);
 		Consumed.erase(vehicle->UniqueID);
+		Neutral.erase(vehicle->UniqueID);
 	}
+}
+
+bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhead, ObjectClass * attacker,
+	bool selected)
+{
+	if (!In_Series() || vehicle == nullptr || damage <= 0 || !Kills_Driver(warhead) || vehicle->InLimbo
+		|| !vehicle->IsAlive || Neutralised(vehicle)) {
+		return false;
+	}
+	TechnoTypeClass const * const type = vehicle->GetTechnoType();
+	if (Flag(Protected, Upper(type->ID)) || type->Organic || type->Natural || Gamma1::Verse(warhead, type->Armor) == 0.0) {
+		return false;
+	}
+	HouseClass * const special = Special_House();
+	if (special == nullptr || vehicle->Owner == special) {
+		return false;
+	}
+	TechnoClass * const killer = attacker != nullptr
+		&& (attacker->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0
+		? static_cast<TechnoClass *>(attacker)
+		: nullptr;
+	// The first passenger its Operator= asks for is the driver and dies;
+	// the others are put down around it (those with no room die).
+	bool driver = false;
+	CellStruct buffer;
+	CellStruct const centre = *vehicle->GetMapCoords(&buffer);
+	while (vehicle->Passengers.FirstPassenger != nullptr) {
+		FootClass * const passenger = vehicle->RemoveFirstPassenger();
+		if (passenger == nullptr) {
+			break;
+		}
+		bool placed = false;
+		if (!driver && Gamma1::Is_Operator(vehicle, passenger)) {
+			driver = true;
+		} else {
+			passenger->OnBridge = vehicle->OnBridge;
+			for (int i = 0; i < CellSpread::NumCells[1] && !placed; ++i) {
+				CellStruct const at{static_cast<short>(centre.X + Unsorted::CellSpreadTable[i].X),
+					static_cast<short>(centre.Y + Unsorted::CellSpreadTable[i].Y)};
+				CoordStruct where{at.X * 256 + 128, at.Y * 256 + 128, 0};
+				where.Z = MapClass::Instance.GetZPos(where);
+				placed = passenger->Unlimbo(where, DirType::North);
+			}
+		}
+		if (placed) {
+			passenger->Transporter = nullptr;
+			CoordStruct const nowhere{InitialValues::g_b1cfe8, InitialValues::g_b1cfec, InitialValues::g_b1cff0};
+			passenger->Scatter(nowhere, true, false);
+			passenger->QueueMission(passenger->Owner->IsControlledByHuman() ? Mission::Guard : Mission::Hunt, false);
+			if (selected) {
+				passenger->Select();
+			}
+		} else {
+			passenger->RegisterDestruction(killer);
+			passenger->UnInit();
+		}
+	}
+	// A thief inside was its driver; a mind-control link is dropped, and
+	// a mind controller lets go.
+	vehicle->HijackerInfantryType = -1;
+	KilledPilots.erase(vehicle->UniqueID);
+	Consumed.erase(vehicle->UniqueID);
+	Drop_Link(vehicle);
+	if (vehicle->CaptureManager != nullptr) {
+		vehicle->CaptureManager->FreeAll();
+	}
+	vehicle->SetOwningHouse(special, false);
+	vehicle->Deactivate();
+	Neutral[vehicle->UniqueID] = true;
+	return true;
+}
+
+bool Reclaim(InfantryClass * driver, TechnoClass * vehicle)
+{
+	if (!Neutralised(vehicle) || driver == nullptr || !Flag(Drivers, Upper(driver->Type->ID))
+		|| (vehicle->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+		return false;
+	}
+	HouseClass * const house = driver->MindControlledBy != nullptr ? driver->GetOriginalOwner() : driver->Owner;
+	Neutral.erase(vehicle->UniqueID);
+	vehicle->SetOwningHouse(house, true);
+	Play(Keys_Of(driver->Type).EnterSound, vehicle);
+	bool const rides = Gamma1::Needs_Operator(vehicle);
+	Pass_Link(driver, vehicle, rides);
+	if (rides) {
+		// It goes in as a passenger (as InfantryClass boards a transport);
+		// Gamma 1's Operate switches the vehicle on.
+		driver->SetArchiveTarget(nullptr);
+		driver->SetDestination(nullptr, true);
+		driver->OnBridge = false;
+		driver->Limbo();
+		if (vehicle->GetTechnoType()->OpenTopped) {
+			vehicle->EnteredOpenTopped(driver);
+		}
+		driver->Transporter = vehicle;
+		static_cast<FootClass *>(vehicle)->EnterAsPassenger(driver);
+		driver->Undiscover();
+	} else {
+		vehicle->Reactivate();
+		driver->UnInit();
+	}
+	return true;
 }
 
 void Reset_Thieves()
 {
 	Thieves.clear();
 	Allowed.clear();
+	Protected.clear();
+	Drivers.clear();
 	KilledPilots.clear();
 	Consumed.clear();
+	Neutral.clear();
 }
 
 } // namespace Gamma2

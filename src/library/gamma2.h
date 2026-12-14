@@ -248,9 +248,8 @@ void Reset_Engineer();
 //   its crew may as an unhijacked one's unless the thief killed pilots);
 //   gamemd's vehicle that drives over its thief notes no
 //   HijackerInfantryType (no thief comes out, quirk kept); a
-//   mind-controlled thief's link
-//   goes over to the vehicle unless that is ImmuneToPsionics= (the
-//   controller then holds neither).
+//   mind-controlled thief's link goes over to the vehicle unless that is
+//   ImmuneToPsionics= (the controller then holds neither).
 // - Thief_Left (the thief out of the wreck): VehicleThief.LeaveSound=; a
 //   mind-controlled vehicle's link goes over to the thief (back to the
 //   vehicle's first house) unless it is immune. Forget_Hijack: the
@@ -269,6 +268,39 @@ int Pilots_Killed(TechnoClass const * vehicle);
 void Thief_Left(TechnoClass * vehicle, InfantryClass * survivor);
 void Forget_Hijack(TechnoClass const * vehicle);
 void Reset_Thieves();
+
+// Killing drivers (gamma2thieves.cpp; [Warhead] KillDriver= (no) read
+// with Read_Warhead_Type, Kills_Driver; [TechnoType] ProtectedDriver=
+// (no) of vehicles and [InfantryType] CanDrive= (no) with
+// Read_Thief_Keys):
+// - Kill_Driver, at the top of UnitClass::ReceiveDamage: a KillDriver=
+//   warhead with damage above 0 and a Verses above 0% against a vehicle
+//   that is not ProtectedDriver=, Organic= or Natural= nor neutralised
+//   already kills its driver in place of the damage: the first passenger
+//   its Operator= (Gamma 1) asks for dies (by the attacker), the others
+//   are put down around it (those with no room die), a thief inside dies
+//   with it (HijackerInfantryType -1), a mind-control link is dropped, a
+//   mind controller lets go of its own, and the vehicle goes to the
+//   Special house switched off (Deactivate; Gamma 1's Operate and
+//   PoweredBy= leave it off: Neutralised).
+// - Steals: VehicleThief= or CanDrive= (the theft update's flag in the
+//   series). Hijackable: a neutralised vehicle to CanDrive= soldiers only
+//   (vehicle thieves cannot unless also CanDrive=); a CanDrive= soldier
+//   steals nothing else. Reclaim (the theft update, when it reaches the
+//   vehicle): the driver's house (a mind-controlled driver's first house)
+//   gets it, VehicleThief.EnterSound= plays, a mind-control link goes
+//   over to the vehicle, and the driver goes in as a passenger when the
+//   vehicle has an Operator= (Operate switches it on), else it is
+//   swallowed and the vehicle switched on.
+// Modelled: vehicles (UnitClass) only; the Special house (Ares 0.9's
+// KillDriver.Owner= default); a neutralised vehicle switched off; the
+// computer reclaims nothing; noted by UniqueID, not saved.
+bool Kills_Driver(WarheadTypeClass const * warhead);
+bool Steals(InfantryClass const * infantry);
+bool Neutralised(TechnoClass const * vehicle);
+bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhead, ObjectClass * attacker,
+	bool selected);
+bool Reclaim(InfantryClass * driver, TechnoClass * vehicle);
 
 // "Remappable Walls" (Type 2): the colour scheme a Wall=yes overlay is
 // drawn in (CellClass::DrawOverlay): the scheme of the house the cell's
@@ -335,8 +367,8 @@ bool Sold_Bomb(TechnoClass * techno);
 
 // The warheads' new keys (gamma2warheads.cpp), read by Read_Warhead_Type
 // (Library::Read_Warhead_Type; a later read without a key keeps it):
-// Malicious= (boolean, default yes) and PreImpactAnim= (an animation,
-// none or empty for none).
+// Malicious= (boolean, default yes), PreImpactAnim= (an animation, none
+// or empty for none) and KillDriver= (boolean, default no).
 void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini);
 
 // "Non-Malicious Warheads": Malicious is false in the series for a

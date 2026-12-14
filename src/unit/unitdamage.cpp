@@ -34,6 +34,14 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 	// comes out of it is selected again.
 	bool const wasSelected = IsSelected && Owner->IsControlledByCurrentPlayer(); // +0x83; +0x21C; 0x50B6F0
 
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 KillDriver= (Ares 0.2): the driver killed in
+		// place of the damage.
+		if (Library::Gamma2::Kill_Driver(this, *damage, warhead, attacker, wasSelected)) {
+			return DamageState::Unaffected;
+		}
+	}
+
 	// A vehicle still inside the weapons factory that is building it (its
 	// first link, standing on the factory's cell) takes no damage.
 	if (!ignoreDefenses) {

@@ -357,12 +357,15 @@ bool InfantryClass::UpdateVehicleTheft()
 {
 	// Quirk kept: the flag read is +0xEC5, the money Thief (INI "Thief"),
 	// not VehicleThief (+0xEC6).
-	bool own = false; // Gamma 2's VehicleThief= in place of Thief=
+	bool own = false;    // Gamma 2's test in place of Thief=
+	bool steals = false;
 	if constexpr (Library::Points) {
-		// LIBRARY Gamma2 Vehicle Thief (Ares 0.2): VehicleThief= alone.
+		// LIBRARY Gamma2 Vehicle Thief (Ares 0.2): VehicleThief= alone,
+		// or CanDrive=.
 		own = Library::Gamma2::In_Series();
+		steals = Library::Gamma2::Steals(this);
 	}
-	if ((own ? !Type->VehicleThief : !Type->Thief) || Destination == nullptr) { // +0xEC5; +0x5A4
+	if ((own ? !steals : !Type->Thief) || Destination == nullptr) { // +0xEC5; +0x5A4
 		return false;
 	}
 	if (Destination->WhatAmI() != AbstractType::Unit) { // slot 11
@@ -397,6 +400,13 @@ bool InfantryClass::UpdateVehicleTheft()
 		vehicle->GetCoords(&theirs);
 		GetCoords(&ours);
 		if (Apart(theirs, ours) < 0x80) {
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 CanDrive= (Ares 0.2): a neutralised
+				// vehicle reclaimed.
+				if (Library::Gamma2::Reclaim(this, vehicle)) {
+					return true;
+				}
+			}
 			if (vehicle->AttachedTag != nullptr) { // +0x34
 				vehicle->AttachedTag->RaiseEvent(1, this, CellStruct{InitialValues::g_a8f1e0, InitialValues::g_a8f1e2},
 					false, nullptr); // 0x6E53A0

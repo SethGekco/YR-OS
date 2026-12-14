@@ -1,6 +1,6 @@
 // Not game functions: library Gamma 2 (Ares 0.2), the warheads' new keys
-// Malicious= and PreImpactAnim= (docs/LIBRARIES.md, "Gamma 2"; see
-// gamma2.h).
+// Malicious=, PreImpactAnim= and KillDriver= (docs/LIBRARIES.md, "Gamma
+// 2"; see gamma2.h).
 #include "library/gamma2.h"
 
 #include "anim/animclass.h"
@@ -30,6 +30,7 @@ struct WarheadKeys
 	int CurtainCap = -1;
 	bool PreImpactGiven = false;
 	AnimTypeClass * PreImpact = nullptr;
+	bool KillDriver = false;
 };
 
 std::unordered_map<std::string, WarheadKeys> Warheads; // by the warhead's ID, upper case
@@ -64,6 +65,7 @@ void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
 	WarheadKeys & keys = Warheads[Upper(section)];
 	keys.Malicious = ini->ReadBool(section, "Malicious", keys.Malicious);
 	keys.CurtainCap = ini->ReadInteger(section, "IronCurtain.Cap", keys.CurtainCap);
+	keys.KillDriver = ini->ReadBool(section, "KillDriver", keys.KillDriver);
 	if (ini->Exists(section, "PreImpactAnim")) {
 		char value[0x40];
 		ini->ReadString(section, "PreImpactAnim", "", value, sizeof(value));
@@ -77,6 +79,12 @@ bool Malicious(WarheadTypeClass const * warhead)
 {
 	WarheadKeys const * const keys = Keys_Of(warhead);
 	return keys == nullptr || keys->Malicious;
+}
+
+bool Kills_Driver(WarheadTypeClass const * warhead)
+{
+	WarheadKeys const * const keys = Keys_Of(warhead);
+	return keys != nullptr && keys->KillDriver;
 }
 
 WarheadTypeClass const * Hit_By(WarheadTypeClass const * warhead)
