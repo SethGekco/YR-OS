@@ -9,6 +9,7 @@
 #include "library/gamma1.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
+#include "library/gamma8.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
@@ -778,7 +779,12 @@ void AnimClass::Middle()
 	if (Type->SpawnsParticle != -1) { // +0x2CC
 		// The count is read again each time round.
 		for (int i = 0; i < Type->NumParticles; ++i) { // +0x2D0
-			CoordStruct const here = Location; // +0x9C
+			CoordStruct here = Location; // +0x9C
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma8 SpawnsParticle.RangeMinimum=, .RangeMaximum=
+				// (Ares 0.C): a section of the circle each.
+				here = Library::Gamma8::Particle_Spawn_Place(Type, i, here);
+			}
 			static_cast<ParticleSystemClass *>(Game::ScenarioParticleSystem) // 0xA8ED78
 				->SpawnParticle(ParticleTypeClass::Array.Items[Type->SpawnsParticle], &here);
 		}

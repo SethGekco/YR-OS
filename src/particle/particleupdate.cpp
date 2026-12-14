@@ -7,6 +7,8 @@
 #include "game/initialvalues.h"
 #include "graphics/matrix3d.h"
 #include "graphics/matrix3dmath.h"
+#include "library/gamma8.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
 #include "particle/particletypeclass.h"
@@ -269,6 +271,13 @@ void ParticleClass::UpdateGas()
 	if (RemainingDC == 0 && Type->Damage != 0) { // +0x2E8
 		RemainingDC = static_cast<short>(Type->MaxDC); // +0x2DC
 		ObjectClass * object = CellAt(Location)->FirstObject; // +0xE4
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma8 DamageRange= (Ares 0.C): every object in
+			// range, once, in place of the cell's.
+			if (Library::Gamma8::Gas_Damage(this)) {
+				object = nullptr;
+			}
+		}
 		while (object != nullptr) {
 			ObjectClass * const next = object->NextObject; // +0x30, read before the damage
 			int const distance = static_cast<int>(static_cast<unsigned>(Abs32(Location.Y - object->Location.Y))

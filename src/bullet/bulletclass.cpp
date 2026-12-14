@@ -5,6 +5,7 @@
 #include "house/houseclass.h"
 #include "library/alpha2.h"
 #include "library/gamma7.h"
+#include "library/gamma8.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -123,6 +124,8 @@ BulletClass::~BulletClass()
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha2 NewNuke (1.05b): a clone's missile is forgotten.
 		Library::Alpha2::Untag_Nuke(this);
+		// LIBRARY Gamma8 AttachedSystem= (Ares 0.C): the trail ends.
+		Library::Gamma8::Bullet_Gone(this);
 	}
 	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
 	BulletClass * const self = this;

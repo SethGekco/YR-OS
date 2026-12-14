@@ -1,5 +1,6 @@
 #include "particle/particletypeclass.h"
 
+#include "library/library.h"
 #include "object/pointerexpirednotification.h"
 #include "platform/stricmp.h"
 #include "saveload/classids.h"
@@ -495,6 +496,10 @@ bool ParticleTypeClass::LoadFromINI(INIClass * ini)
 	name[0] = '\0';
 	ini->ReadString(section, "BehavesLike", nullptr, name, sizeof name);
 	BehavesLike = FindBehavesLike(name); // +0x314
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma8 DamageRange=, Palette= (Ares 0.C).
+		Library::Read_Particle_Type(this, ini);
+	}
 	return true;
 }
 

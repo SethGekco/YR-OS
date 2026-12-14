@@ -29,6 +29,7 @@ class BulletTypeClass;
 class CCINIClass;
 class INIClass;
 class InfantryTypeClass;
+class ParticleTypeClass;
 class SuperWeaponTypeClass;
 class TechnoTypeClass;
 class UnitTypeClass;
@@ -148,6 +149,10 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini);
 
 // [Projectile] keys of the chosen libraries (BulletTypeClass::LoadFromINI).
 void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini);
+
+// At the end of ParticleTypeClass::LoadFromINI: every chosen library's
+// own keys of that particle type.
+void Read_Particle_Type(ParticleTypeClass * type, INIClass * ini);
 
 // At the end of TechnoTypeClass::LoadFromINI (every kind's loader calls
 // it): every chosen library reads its own keys of that type.

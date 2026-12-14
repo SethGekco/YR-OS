@@ -15,6 +15,7 @@
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "library/gamma2.h"
+#include "library/gamma8.h"
 #include "library/library.h"
 #include "messagelist/messagelistclass.h"
 #include "mission/missioncontrolclass.h"
@@ -315,7 +316,11 @@ void Move_Alpha_Lights()
 		if (shape->AlphaImage == nullptr) {
 			continue;
 		}
-		int const frame = Alpha_Frame(shape);
+		int frame = Alpha_Frame(shape);
+		// Gamma 8 (0.C): a light going off or on is redrawn as a turn is.
+		if (Gamma8::Alpha_Light_Hidden(shape)) {
+			frame = -1 - frame;
+		}
 		frames[shape] = frame;
 		auto const last = AlphaFrames.find(shape);
 		bool const turned = last != AlphaFrames.end() && last->second != frame;

@@ -9,6 +9,7 @@
 #include "house/houseclass.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
+#include "library/gamma8.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -146,6 +147,8 @@ bool BulletClass::MoveTo(CoordStruct const & where, Vector3D<double> const & vel
 		// LIBRARY Gamma6 Ranged= with ProjectileRange= (Ares 0.7): the
 		// fuel.
 		Library::Gamma6::Fuel_Up(this);
+		// LIBRARY Gamma8 AttachedSystem= (Ares 0.C): the smoke trail.
+		Library::Gamma8::Bullet_Launched(this);
 	}
 	if (Type->ROT > 0) { // +0x2DC
 		Rescale(Velocity, 1.0); // 0x7E1718

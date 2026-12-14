@@ -13,6 +13,7 @@
 #include "ini/iniclass.h"
 #include "library/gamma2.h"
 #include "library/gamma7.h"
+#include "library/gamma8.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -57,6 +58,7 @@ struct TechnoKeys
 	bool EliteImmune = false;
 	bool HasSpotlight = false;
 	int LightHeight = 250;
+	bool LightHeightGiven = false; // Gamma 8: 430 when not
 	int LightDistance = 1024;
 	int LightAttachedTo = 0; // body, turret, barrel
 	bool DisableRed = false;
@@ -303,13 +305,19 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	keys.VeteranImmune = Lists(ini, type->ID, "VeteranAbilities", "EMPIMMUNE", keys.VeteranImmune);
 	keys.EliteImmune = Lists(ini, type->ID, "EliteAbilities", "EMPIMMUNE", keys.EliteImmune);
 	keys.HasSpotlight = ini->ReadBool(type->ID, "HasSpotlight", keys.HasSpotlight);
+	if (ini->Exists(type->ID, "Spotlight.StartHeight")) {
+		keys.LightHeightGiven = true;
+	}
 	keys.LightHeight = ini->ReadInteger(type->ID, "Spotlight.StartHeight", keys.LightHeight);
 	keys.LightDistance = ini->ReadInteger(type->ID, "Spotlight.Distance", keys.LightDistance);
 	if (ini->ReadString(type->ID, "Spotlight.AttachedTo", "", buffer, sizeof buffer) > 0) {
 		if (Platform_Stricmp(buffer, "turret") == 0) {
 			keys.LightAttachedTo = 1;
 		} else if (Platform_Stricmp(buffer, "barrel") == 0) {
-			keys.LightAttachedTo = 2;
+			// Gamma 8 (0.C) no longer reads barrel: the earlier value.
+			if (!Gamma8::In_Series()) {
+				keys.LightAttachedTo = 2;
+			}
 		} else if (Platform_Stricmp(buffer, "body") == 0) {
 			keys.LightAttachedTo = 0;
 		}
@@ -577,7 +585,14 @@ bool Draws_Spotlight(ObjectClass const * owner)
 int Spotlight_Height(ObjectClass const * owner, int height)
 {
 	TechnoKeys const * const keys = Unit_Light(owner);
-	return keys != nullptr ? keys->LightHeight : height;
+	if (keys == nullptr) {
+		return height;
+	}
+	// Gamma 8 (0.C): 430 when not given (250 before), 0 or more.
+	if (!keys->LightHeightGiven) {
+		return Gamma8::In_Series() ? 430 : 250;
+	}
+	return Gamma8::In_Series() && keys->LightHeight < 0 ? 0 : keys->LightHeight;
 }
 
 bool Aim_Spotlight(BuildingLightClass * light)

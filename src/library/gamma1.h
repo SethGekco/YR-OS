@@ -419,7 +419,8 @@ bool Toggles_Nothing(ObjectClass const * object);
 // its beam's top over the unit, else `height` (a building's 430);
 // Spotlight_Flags: the colour flags of the owner's type, buildings' too.
 // Modelled: a cloaked unit's light shows; a building's StartHeight= is
-// not read.
+// not read. Gamma 8 (0.C) changes the default height, drops barrel and
+// keeps and hides the light through a cloak (gamma8.h, "Lights").
 unsigned Spotlight_Flags(ObjectClass const * owner);
 bool Draws_Spotlight(ObjectClass const * owner);
 int Spotlight_Height(ObjectClass const * owner, int height);

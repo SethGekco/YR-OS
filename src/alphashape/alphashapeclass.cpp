@@ -2,6 +2,7 @@
 
 #include "graphics/shpstruct.h"
 #include "library/gamma1.h"
+#include "library/gamma8.h"
 #include "library/library.h"
 #include "object/objectclass.h"
 #include "object/pointerexpirednotification.h"
@@ -273,6 +274,13 @@ void AlphaShapeClass::DrawIntoCell(Point2D const & where, RectangleStruct const 
 		if (shape->IsObjectGone) { // +0x3C
 			continue;
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma8 (Ares 0.C): off while the object is cloaked,
+			// disguised as terrain or below the ground.
+			if (Library::Gamma8::Alpha_Light_Hidden(shape)) {
+				continue;
+			}
+		}
 		RectangleStruct const screen = OnScreen(*shape);
 		RectangleStruct visible{};
 		Drawing::Intersect(&visible, screen, bounds, nullptr, nullptr); // 0x421B60
@@ -322,6 +330,12 @@ void AlphaShapeClass::DrawIntoArea(RectangleStruct const & area)
 {
 	for (int index = 0; index < Array.Count; ++index) { // 0x88A100
 		AlphaShapeClass * const shape = Array.Items[index];
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma8 (Ares 0.C): as DrawIntoCell.
+			if (Library::Gamma8::Alpha_Light_Hidden(shape)) {
+				continue;
+			}
+		}
 		RectangleStruct const screen = OnScreen(*shape);
 		RectangleStruct cut{};
 		Drawing::Intersect(&cut, screen, area, nullptr, nullptr); // 0x421B60

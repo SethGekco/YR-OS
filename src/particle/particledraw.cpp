@@ -7,6 +7,8 @@
 #include "graphics/abuffer.h"
 #include "graphics/surface.h"
 #include "graphics/zbuffer.h"
+#include "library/gamma8.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "drawing/shapedraw.h"
 #include "runtime/fpu.h"
@@ -148,6 +150,8 @@ void ParticleClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 			flags = 0x2806;
 		}
 	}
-	CC_Draw_Shape(DSurface::Temp, AnimPalette, image, frame, location, bounds, flags | 0xE00, nullptr, -15 - lift, 2,
+	// LIBRARY Gamma8 Palette= (Ares 0.C): the type's palette.
+	CC_Draw_Shape(DSurface::Temp, Library::Points ? Library::Gamma8::Particle_Palette(Type, AnimPalette) : AnimPalette,
+		image, frame, location, bounds, flags | 0xE00, nullptr, -15 - lift, 2,
 		1000, 0, nullptr, 0, 0, 0); // 0x4AED70; 0x887314, 0x87F6C0
 }

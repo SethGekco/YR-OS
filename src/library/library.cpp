@@ -410,6 +410,18 @@ void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini)
 			Gamma7::Read_Projectile_Keys(type, ini);
 			Gamma7::Read_Solid_Projectile(type, ini);
 		}
+		if (Chosen[index] == Id::Gamma8) {
+			Gamma8::Read_Projectile_System(type, ini);
+		}
+	}
+}
+
+void Read_Particle_Type(ParticleTypeClass * type, INIClass * ini)
+{
+	for (int index = 0; index < ChosenCount; ++index) {
+		if (Chosen[index] == Id::Gamma8) {
+			Gamma8::Read_Particle_Type(type, ini);
+		}
 	}
 }
 
@@ -577,6 +589,9 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 			|| Chosen[index] == Id::Gamma5
 			|| Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8) {
 			Gamma2::Read_Anim_Type(type, ini);
+		}
+		if (Chosen[index] == Id::Gamma8) {
+			Gamma8::Read_Spawn_Range(type, ini);
 		}
 	}
 }

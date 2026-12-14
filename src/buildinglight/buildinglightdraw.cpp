@@ -7,6 +7,7 @@
 #include "graphics/matrix3dmath.h"
 #include "graphics/surface.h"
 #include "library/gamma1.h"
+#include "library/gamma8.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -22,6 +23,13 @@ void BuildingLightClass::DrawIt(Point2D const * /*location*/, RectangleStruct co
 {
 	if (BehaviourMode == SpotlightBehaviour::None || OwnerObject == nullptr) { // +0xDC, +0xE4
 		return;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma8 (Ares 0.C): no light while the owner is cloaked,
+		// deactivated, being warped out or burrowed.
+		if (Library::Gamma8::Spotlight_Hidden(OwnerObject)) {
+			return;
+		}
 	}
 	bool unit = false;
 	if constexpr (Library::Points) {

@@ -35,6 +35,7 @@ void Reset()
 	Reset_Economy();
 	Reset_Weapons();
 	Reset_Promote();
+	Reset_Particles();
 }
 
 } // namespace Gamma8

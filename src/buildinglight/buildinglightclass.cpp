@@ -2,6 +2,8 @@
 
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "library/gamma8.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -79,7 +81,14 @@ void BuildingLightClass::PointerExpired(AbstractClass * object, bool removed)
 		FollowingObject = nullptr;
 	}
 	if (static_cast<AbstractClass *>(OwnerObject) == object) {
-		OwnerObject = nullptr;
+		bool keep = false;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma8 (Ares 0.C): a cloaking owner keeps its light.
+			keep = Library::Gamma8::Light_Outlasts_Cloak(OwnerObject, removed);
+		}
+		if (!keep) {
+			OwnerObject = nullptr;
+		}
 	}
 }
 

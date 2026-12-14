@@ -6,10 +6,21 @@
 // (In_Series: Library::Gamma_Series() >= 8). Sources
 // src/library/gamma8*.cpp.
 
+#include "runtime/structures.h"
+
+class AlphaShapeClass;
+class AnimTypeClass;
 class BuildingClass;
+class BulletClass;
+class BulletTypeClass;
+class ConvertClass;
+class ParticleClass;
+class ParticleSystemTypeClass;
+class ParticleTypeClass;
 class CCINIClass;
 class FootClass;
 class INIClass;
+class ObjectClass;
 class TechnoClass;
 class TechnoTypeClass;
 class WarheadTypeClass;
@@ -93,6 +104,62 @@ int Promote_Sound(TechnoClass const * techno, bool elite, int stock);
 int Promote_Flash(TechnoClass const * techno, bool elite, int stock);
 char const * Promote_Eva(TechnoClass const * techno, bool elite, char const * stock);
 void Reset_Promote();
+
+// Particles (gamma8particles.cpp).
+// - [ParticleType] DamageRange= (cells; 0 or less: the particle's cell):
+//   Gas_Damage (ParticleClass's gas update, at its damage): true when it
+//   damaged every object of the cells' lists whose position lies within
+//   range, each once, as gamemd's (the type's damage and warhead, the
+//   system's owner house, the distance the X and Y differences added);
+//   false leaves gamemd's cell. Modelled: the range measured flat.
+// - [ParticleType] Palette= (a .pal file; ANIM.PAL): Particle_Palette
+//   (ParticleClass::DrawIt's shape particles, gas, smoke and fire), the
+//   file's drawer (Gamma 1's File_Palette), gamemd's for none or a file
+//   not found.
+// - [Projectile] AttachedSystem= (a ParticleSystemType, BehavesLike=Smoke
+//   only): Bullet_Launched (BulletClass::MoveTo, the launch) makes it as
+//   VoxelAnimClass makes its own, owned by the projectile (it follows and
+//   dies with it); Bullet_Gone (~BulletClass) forgets it and ends it.
+// - [AnimType] SpawnsParticle.RangeMinimum=, .RangeMaximum= (cells, 0):
+//   Particle_Spawn_Place (AnimClass's SpawnsParticle loop, particle
+//   `index` of NumParticles): one particle in each section of the circle,
+//   at a random distance between the two (a negative one as its absolute
+//   value), as high above the ground as the animation; both 0: gamemd's
+//   place.
+void Read_Particle_Type(ParticleTypeClass const * type, INIClass * ini);
+void Read_Projectile_System(BulletTypeClass const * type, INIClass * ini);
+void Read_Spawn_Range(AnimTypeClass const * type, INIClass * ini);
+bool Gas_Damage(ParticleClass * particle);
+ConvertClass * Particle_Palette(ParticleTypeClass const * type, ConvertClass * stock);
+ParticleSystemTypeClass * Attached_System(BulletTypeClass const * type);
+void Bullet_Launched(BulletClass * bullet);
+void Bullet_Gone(BulletClass const * bullet);
+int Attached_Systems();
+CoordStruct Particle_Spawn_Place(AnimTypeClass const * type, int index, CoordStruct const & base);
+void Reset_Particles();
+
+// Lights (gamma8lights.cpp; Gamma 1's moving alpha lights and spotlights,
+// gamma1type2d.cpp and gamma1type3.cpp). "Cloaked" is CloakState 2, the
+// cloak finished.
+// - Alpha_Light_Hidden (AlphaShapeClass::DrawIntoCell and DrawIntoArea,
+//   and Gamma 1's Move_Alpha_Lights, which redraws a light going off or
+//   on): a technos's light while it is cloaked, disguised as a terrain
+//   object or below the ground (its height under 0, a tunneller dug in).
+// - Spotlight_Hidden (BuildingLightClass::DrawIt, before gamemd's
+//   building checks): the owner cloaked, deactivated, being warped out or
+//   burrowed (its height under 0).
+// - Light_Outlasts_Cloak (BuildingLightClass::PointerExpired): a cloaked,
+//   live owner's expiry that is not a removal (the cloak's Disappear)
+//   keeps it, so the light comes back with the uncloak; gamemd forgets
+//   the owner and the light ends.
+// - Gamma 1's Spotlight_Height: Spotlight.StartHeight= not given is 430
+//   (Gamma 1: 250), a negative one 0; its reader takes no
+//   Spotlight.AttachedTo=barrel (the earlier value, body by default).
+// Modelled: cloaked only once the cloak finished; a light kept through a
+// transport's limbo is Gamma 1's (not drawn in limbo).
+bool Alpha_Light_Hidden(AlphaShapeClass const * shape);
+bool Spotlight_Hidden(ObjectClass const * owner);
+bool Light_Outlasts_Cloak(ObjectClass const * owner, bool removed);
 
 } // namespace Gamma8
 } // namespace Library
