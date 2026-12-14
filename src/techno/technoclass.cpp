@@ -2837,6 +2837,7 @@ TechnoClass::~TechnoClass()
 		// LIBRARY Delta3 RadHasInvoker= (Phobos 0.3).
 		Library::Delta2::Forget_Rad_Invoker(this);
 		Library::Delta3::Forget_Ring(this);
+		Library::Delta3::Forget_Deploy(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();

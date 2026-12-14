@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
+#include "library/delta3.h"
 #include "library/gamma11.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
@@ -1338,6 +1339,10 @@ void TeamClass::Step_Deploy(ScriptActionNode * action, bool firstPass)
 			} else {
 				into->FlushForPlacement(member->GetMapCoords(&cell), member->Owner); // 0x45EE70; +0x21C
 				member->Mark(MarkType::Down);
+				if constexpr (Library::Points) {
+					// LIBRARY Delta3 (Phobos 0.3): it looks for room nearby.
+					Library::Delta3::Deploy_Elsewhere(static_cast<UnitClass *>(member));
+				}
 			}
 		} else if ((simple || infantry) && member->GetCurrentMission() != Mission::Unload) {
 			member->QueueMission(Mission::Unload, false);

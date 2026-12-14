@@ -27,6 +27,7 @@ class HouseClass;
 class INIClass;
 class InfantryClass;
 class TechnoClass;
+class TechnoTypeClass;
 class TerrainTypeClass;
 class WeaponTypeClass;
 struct WeaponStruct;
@@ -105,6 +106,23 @@ bool Engineer_Grinds(InfantryClass const * engineer, BuildingClass const * build
 bool Grinder_Refuses(UnitClass const * unit, ObjectClass const * object);
 int Modified_Speed(FootClass const * foot, int speed);
 void Unit_Kill_Events(TechnoClass * techno, bool culprit);
+void Read_Deploy_Weapon(TechnoTypeClass const * type, INIClass * ini);
+int Deploy_Fire_Weapon(UnitClass * unit, AbstractClass * target, int index);
+void Deploy_Fired_Once(UnitClass const * unit, WeaponTypeClass const * weapon);
+bool Deploy_Cooling(UnitClass const * unit);
+void Forget_Deploy(TechnoClass const * techno);
+int Infantry_Weapon(InfantryClass const * infantry, AbstractClass * target, int stock);
+void Reset_Deploy();
+void Read_AI_Rules(CCINIClass * ini);
+void Read_Curtain_Type(TechnoTypeClass const * type, INIClass * ini);
+int Gate_Axis(BuildingTypeClass const * type);
+bool Gate_Links_Wall(CellClass const * cell, int overlay, int facing);
+void Gate_Walls(BuildingTypeClass const * type, CellStruct const & here);
+int Building_Count(HouseClass const * house, TechnoTypeClass const * object, int stock);
+bool Radial_Visible(BuildingClass const * building);
+void Keep_Iron_Curtain(TechnoClass const * from, TechnoClass * to);
+void Deploy_Elsewhere(UnitClass * unit);
+void Reset_AI();
 void Reset();
 
 } // namespace Delta3

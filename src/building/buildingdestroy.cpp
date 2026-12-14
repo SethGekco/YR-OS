@@ -10,6 +10,7 @@
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
@@ -139,6 +140,10 @@ bool BuildingClass::Limbo()
 		if (Type == rules->GDIGateTwo || Type == rules->NodGateTwo) { // +0x870, +0x878
 			MapClass::Instance.GetCellAt(CellStruct{here.X, static_cast<short>(here.Y - 1)})->UpdateWallConnections(false);
 			MapClass::Instance.GetCellAt(CellStruct{here.X, static_cast<short>(here.Y + 3)})->UpdateWallConnections(false);
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 (Phobos 0.3): an EWGates=/NSGates= gate's walls.
+			Library::Delta3::Gate_Walls(Type, here);
 		}
 
 		if (Type->ToTile == nullptr) { // +0xE58

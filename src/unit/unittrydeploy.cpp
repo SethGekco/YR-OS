@@ -2,6 +2,7 @@
 
 #include "library/delta1.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma7.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -222,6 +223,8 @@ bool UnitClass::TryToDeploy()
 		Library::Delta1::Deployed(this, building);
 		// LIBRARY Delta2 shields (Phobos 0.2): the shield's share goes along.
 		Library::Delta2::Convert_Shield(this, building);
+		// LIBRARY Delta3 (Phobos 0.3): IronCurtain.KeptOnDeploy=.
+		Library::Delta3::Keep_Iron_Curtain(this, building);
 	}
 	if (GetTechnoType()->DeploySound != -1) { // slot 33; +0x56C
 		CoordStruct const here = Location;

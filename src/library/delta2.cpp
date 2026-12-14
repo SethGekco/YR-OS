@@ -8,6 +8,7 @@
 #include "capture/capturemanagerclass.h"
 #include "game/typeselecting.h"
 #include "infantry/infantryclass.h"
+#include "library/delta3.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
@@ -87,17 +88,21 @@ bool Deploy_Fire(UnitClass * unit, int & delay)
 		delay = 1;
 		return true;
 	}
+	CellStruct here;
+	unit->GetMapCoords(&here);
+	unit->SetTarget(MapClass::Instance.GetCellAt(here));
 	int index = unit->Type->DeployFireWeapon;
 	if (index < 0 || index > 1 || unit->GetWeapon(index) == nullptr || unit->GetWeapon(index)->WeaponType == nullptr) {
 		index = 0;
 	}
-	CellStruct here;
-	unit->GetMapCoords(&here);
-	unit->SetTarget(MapClass::Instance.GetCellAt(here));
+	// Delta 3 (0.3.0.1): DeployFireWeapon= only when the type sets it.
+	index = Delta3::Deploy_Fire_Weapon(unit, unit->Target, index);
 	if (unit->GetFireError(unit->Target, index, true) == FireOk) {
 		unit->Fire(unit->Target, index);
 		WeaponTypeClass const * const weapon = unit->GetWeapon(index)->WeaponType;
 		if (weapon != nullptr && weapon->FireOnce) {
+			// Delta 3 (0.3.0.1): then no deploying for a while.
+			Delta3::Deploy_Fired_Once(unit, weapon);
 			unit->SetTarget(nullptr);
 			unit->QueueMission(Mission::Guard, false);
 			unit->NextMission();

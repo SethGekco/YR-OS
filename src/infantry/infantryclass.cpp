@@ -1,6 +1,7 @@
 #include "infantry/infantryclass.h"
 
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta3.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
 #include "library/gamma9.h"
@@ -1198,13 +1199,15 @@ int InfantryClass::SelectWeapon(AbstractClass * target) const
 	if (!Type->DeployFire) { // +0x6C0; +0x6AC
 		return TechnoClass::SelectWeapon(target); // 0x6F3330
 	}
+	// LIBRARY Delta3 (Phobos 0.3): DeployFireWeapon=-1 chooses by the
+	// target, deployed or not.
 	if (IsInDeploySequence()) { // +0x6C4: 27..30
-		return Type->DeployFireWeapon; // +0x6A8
+		return Library::Points ? Library::Delta3::Infantry_Weapon(this, target, Type->DeployFireWeapon) : Type->DeployFireWeapon; // +0x6A8
 	}
 	if (InOpenToppedTransport && GetTechnoType()->OpenTransportWeapon != -1) { // +0x82; slot 33; +0xD50
 		return GetTechnoType()->OpenTransportWeapon;
 	}
-	return 0;
+	return Library::Points ? Library::Delta3::Infantry_Weapon(this, target, 0) : 0;
 }
 
 // gamemd 0x522BC0 InfantryClass::CanCheer() const

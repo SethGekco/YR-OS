@@ -832,6 +832,8 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta2::Read_Interceptor_Keys(type, ini);
 			Delta2::Read_UI_Techno_Keys(type, ini);
 			Delta2::Read_Stationary(type, ini);
+			Delta3::Read_Deploy_Weapon(type, ini);
+			Delta3::Read_Curtain_Type(type, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -978,6 +980,7 @@ void Read_General(CCINIClass * ini)
 			Delta2::Read_Radiation_Types(ini);
 			Delta2::Read_UI_Rules(ini);
 			Delta3::Read_General(ini);
+			Delta3::Read_AI_Rules(ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {

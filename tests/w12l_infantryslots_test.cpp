@@ -23,6 +23,7 @@
 // speed and slot 317, HouseClass::IsAlliedWith, CellClass's bits) are
 // separately verified; where a case passes one through, the test compares
 // with that body's own answer.
+#include "library/library.h"
 #include "w10a_world.h"
 #include "w12a_typerules.h"
 
@@ -408,6 +409,21 @@ void TestSmall(Things & t)
 	t.Type.OpenTransportWeapon = 1;
 	Check("weapon: open-topped: OpenTransportWeapon", t.Soldier.InfantryClass::SelectWeapon(next) == 1);
 	t.Soldier.InOpenToppedTransport = false;
+	// LIBRARY Delta3 (Phobos 0.3): DeployFireWeapon=-1 chooses by the
+	// target, deployed or not; Delta 2 answers the -1 when deployed.
+	t.Type.DeployFireWeapon = -1;
+	int const byTarget = t.Soldier.TechnoClass::SelectWeapon(next);
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	Check("delta3 weapon: -1, not deployed: by the target", t.Soldier.InfantryClass::SelectWeapon(next) == byTarget);
+	t.Soldier.SequenceAnim = Sequence::DeployedFire;
+	Check("delta3 weapon: -1, deployed: by the target", t.Soldier.InfantryClass::SelectWeapon(next) == byTarget);
+	Library::Clear();
+	Library::Select(Library::Id::Delta2);
+	Check("delta2 weapon: -1, deployed: the -1", t.Soldier.InfantryClass::SelectWeapon(next) == -1);
+	t.Soldier.SequenceAnim = Sequence::Ready;
+	Library::Clear();
+	t.Type.DeployFireWeapon = 1;
 	t.Type.DeployFire = false;
 
 	// Cheering.

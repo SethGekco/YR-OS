@@ -6,6 +6,8 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "types/technotypeclass.h"
 #include "unit/unitclass.h"
@@ -30,6 +32,13 @@ bool TechnoClass::CanDeploySlashUnload() const
 		}
 		if (unit->TubeIndex >= 0) { // +0x684
 			return false;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 (Phobos 0.3.0.1): not while a FireOnce deploy
+			// weapon cools down.
+			if (Library::Delta3::Deploy_Cooling(unit)) {
+				return false;
+			}
 		}
 		UnitTypeClass const * const type = unit->Type; // +0x6C4
 		if (type->DeploysInto == nullptr && type->Passengers == 0 && !type->IsSimpleDeployer // +0x404, +0x5E0, +0xE13

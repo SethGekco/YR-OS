@@ -201,7 +201,8 @@ bool BuildingClass::IsRadarVisible(int * detection) const
 void BuildingClass::DrawRadialIndicator(unsigned unknown)
 {
 	int const range = GetRadialIndicatorRange(); // 0x4566B0
-	if (range <= 0 || !HasPower || !Owner->IsControlledByCurrentPlayer()) { // +0x660; +0x21C, 0x50B6F0
+	// LIBRARY Delta3 (Phobos 0.3): RadialIndicatorVisibility=, observers.
+	if (range <= 0 || !HasPower || !(Library::Points ? Library::Delta3::Radial_Visible(this) : Owner->IsControlledByCurrentPlayer())) { // +0x660; +0x21C, 0x50B6F0
 		return;
 	}
 	CoordStruct buffer;

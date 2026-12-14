@@ -1,6 +1,8 @@
 #include "aitrigger/aitriggertypeclass.h"
 
 #include "ini/iniclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
@@ -160,7 +162,9 @@ int Active_Count(HouseClass * house, TechnoTypeClass const * object)
 	case AbstractType::AircraftType:
 		return house->ActiveAircraftTypes.GetItemCount(index);
 	case AbstractType::BuildingType:
-		return house->ActiveBuildingTypes.GetItemCount(index);
+		// LIBRARY Delta3 (Phobos 0.3): building upgrades counted.
+		return Library::Points ? Library::Delta3::Building_Count(house, object, house->ActiveBuildingTypes.GetItemCount(index))
+			: house->ActiveBuildingTypes.GetItemCount(index);
 	case AbstractType::InfantryType:
 		return house->ActiveInfantryTypes.GetItemCount(index);
 	case AbstractType::UnitType:

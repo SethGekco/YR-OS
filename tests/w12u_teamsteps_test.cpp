@@ -29,6 +29,7 @@
 // answer for the cell worked out by hand (a model); which scout node and
 // which random direction are the scenario's random numbers drawn again
 // from a copy (a model).
+#include "library/library.h"
 #include "w10a_world.h"
 #include "w12a_typerules.h"
 #include "w15a_launchprobe.h"
@@ -1023,8 +1024,12 @@ public:
 		++Asked;
 		LastCell = *cell;
 		LastOwner = owner;
+		if (Room.X >= 0) {
+			return cell->X == Room.X && cell->Y == Room.Y;
+		}
 		return Answer;
 	}
+	CellStruct Room{-1, -1}; // when set, the only corner with room
 	mutable int Asked = 0;
 	mutable CellStruct LastCell{-1, -1};
 	mutable HouseClass * LastOwner = reinterpret_cast<HouseClass *>(1);
@@ -1039,6 +1044,12 @@ public:
 	{
 		MarksDone.push_back(mark);
 		return true;
+	}
+	// The destination kept as a vehicle's is (the fakes only record it).
+	void SetDestination(AbstractClass * destination, bool unknown) override
+	{
+		Member::SetDestination(destination, unknown);
+		Destination = destination;
 	}
 	std::vector<MarkType> MarksDone;
 };
@@ -1113,6 +1124,32 @@ void TestDeploy()
 		Check("deploy: no room: the cell flushed for the owner", bystander.Scatters == 1 && bystander.ScatteredRight);
 		Check("deploy: no room: off and on, not unloading", mcv.MarksDone == upDown && mcv.QueuedMission == Mission::None
 			&& mcv.DestinationsSet == 0 && !team.StepCompleted);
+		// LIBRARY Delta3 (Phobos 0.3): no room at its cell, it looks for
+		// some nearby as a deploy order does (UnitClass::GotoClearSpot):
+		// room with the building centred on it, it unpacks; room two cells
+		// north (the spiral's second spot), it heads there.
+		Library::Clear();
+		Library::Select(Library::Id::Delta3);
+		into->Room = CellStruct{5, 5}; // the corner one up and left of (6, 6)
+		mcv.QueuedMission = Mission::None;
+		team.Step_Deploy(&node, false);
+		Check("delta3 deploy: room centred on it, unloading", mcv.QueuedMission == Mission::Unload
+			&& mcv.Destination == nullptr && !team.StepCompleted);
+		into->Room = CellStruct{5, 3}; // the spot (6, 4)
+		mcv.QueuedMission = Mission::None;
+		team.Step_Deploy(&node, false);
+		Check("delta3 deploy: room two cells north, moving there", mcv.Destination == &world.At(6, 4)
+			&& mcv.QueuedMission == Mission::Move);
+		Library::Clear();
+		Library::Select(Library::Id::Delta2);
+		mcv.Destination = nullptr;
+		mcv.QueuedMission = Mission::None;
+		team.Step_Deploy(&node, false);
+		Check("delta2 deploy: no room at its cell, it stays", mcv.Destination == nullptr
+			&& mcv.QueuedMission == Mission::None);
+		Library::Clear();
+		into->Room = CellStruct{-1, -1};
+		mcv.DestinationsSet = 0;
 		into->Answer = true;
 
 		// Unloading already: left alone, still not done.

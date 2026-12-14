@@ -16,6 +16,10 @@
 // VERIFIES 0x73D630
 // VERIFIES 0x6301F0
 // VERIFIES 0x41C000
+#include "ini/cciniclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
+#include "types/weapontypeclass.h"
 #include "w12n_common.h"
 #include "w27c2_systems.h"
 
@@ -33,6 +37,7 @@
 #include "types/tiberiumclass.h"
 #include "unittype/unittypeclass.h"
 
+#include <cstring>
 #include <set>
 #include <vector>
 
@@ -434,6 +439,63 @@ int main()
 	reset();
 	unit.Mission_Unload();
 	Check("deploy fire, a fire error: no shot", unit.Fired.empty() && unit.FireErrorsAsked == 2);
+	// LIBRARY Delta3 (Phobos 0.3.0.1): DeployFireWeapon= only when the type
+	// sets it, else the weapon chosen for the cell (the fakes choose 0); a
+	// FireOnce deploy weapon then refuses deploying for the smaller of its
+	// ROF and [Unload] Rate x 900 frames. Delta 2 takes the default 1.
+	{
+		WeaponTypeClass & first = *new WeaponTypeClass("D3DFIRST"); // kept
+		WeaponTypeClass & second = *new WeaponTypeClass("D3DSECOND"); // kept
+		second.FireOnce = true;
+		second.ROF = 60; // less than the 450 of the Rate
+		type.Weapon[0].WeaponType = &first;
+		type.Weapon[1].WeaponType = &second;
+		std::strcpy(type.ID, "D3DTRUCK");
+		int const savedDeployWeapon = type.DeployFireWeapon;
+		type.DeployFireWeapon = 1; // the INI default
+		unit.FireError = 0;
+		Library::Clear();
+		Library::Select(Library::Id::Delta2);
+		reset();
+		unit.Mission_Unload();
+		Check("delta2 deploy fire: DeployFireWeapon's default, 1", unit.Fired.size() == 1 && unit.FiredWeapon == 1);
+		Library::Clear();
+		Library::Select(Library::Id::Delta3);
+		reset();
+		unit.Mission_Unload();
+		Check("delta3 deploy fire: not set, the weapon for the cell", unit.Fired.size() == 1 && unit.FiredWeapon == 0);
+		Check("delta3: no FireOnce, no wait", !Library::Delta3::Deploy_Cooling(&unit));
+		CCINIClass ini;
+		ini.WriteString("D3DTRUCK", "DeployFireWeapon", "1");
+		Library::Delta3::Read_Deploy_Weapon(&type, &ini);
+		reset();
+		int const once = unit.Mission_Unload();
+		Check("delta3 deploy fire: set, its weapon", unit.Fired.size() == 1 && unit.FiredWeapon == 1);
+		Check("delta3 deploy fire: FireOnce, guard next", once == 1 && unit.QueuedMission == Mission::Guard);
+		Check("delta3: FireOnce, no deploying", Library::Delta3::Deploy_Cooling(&unit)
+			&& !unit.TechnoClass::CanDeploySlashUnload());
+		int const savedFrame = Unsorted::CurrentFrame;
+		Unsorted::CurrentFrame += 59;
+		Check("delta3: still none at 59 frames", Library::Delta3::Deploy_Cooling(&unit));
+		Unsorted::CurrentFrame += 1;
+		Check("delta3: deploying again at the ROF's 60", !Library::Delta3::Deploy_Cooling(&unit)
+			&& unit.TechnoClass::CanDeploySlashUnload());
+		Unsorted::CurrentFrame = savedFrame;
+		second.ROF = 900;
+		reset();
+		unit.Mission_Unload();
+		Unsorted::CurrentFrame += 449;
+		Check("delta3: a longer ROF, the Rate's 450 instead", Library::Delta3::Deploy_Cooling(&unit));
+		Unsorted::CurrentFrame += 1;
+		Check("delta3: free at 450", !Library::Delta3::Deploy_Cooling(&unit));
+		Unsorted::CurrentFrame = savedFrame;
+		Library::Clear();
+		type.Weapon[0].WeaponType = nullptr;
+		type.Weapon[1].WeaponType = nullptr;
+		type.ID[0] = '\0';
+		type.DeployFireWeapon = savedDeployWeapon;
+		unit.FireError = 1;
+	}
 	// A simple deployer that fires on deploying is a deployer instead.
 	type.IsSimpleDeployer = true;
 	reset();

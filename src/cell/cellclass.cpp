@@ -657,6 +657,12 @@ bool CellClass::ConnectsToOverlay(int overlayIndex, int facing) const
 			}
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3): EWGates=/NSGates= gates join walls.
+		if (Library::Delta3::Gate_Links_Wall(this, overlayIndex, facing)) {
+			return true;
+		}
+	}
 	return false;
 }
 

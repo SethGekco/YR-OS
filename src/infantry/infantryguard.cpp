@@ -8,6 +8,7 @@
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/library.h"
@@ -181,7 +182,8 @@ AbstractClass * InfantryClass::ApproachTarget(bool unknown)
 	if (!Type->Deployer || !Type->DeployFire) { // +0x6C0; +0xEC8, +0x6AC
 		return nullptr;
 	}
-	int const weaponIndex = Type->DeployFireWeapon; // +0x6A8
+	// LIBRARY Delta3 (Phobos 0.3): DeployFireWeapon=-1 chooses by the target.
+	int const weaponIndex = Library::Points ? Library::Delta3::Infantry_Weapon(this, Target, Type->DeployFireWeapon) : Type->DeployFireWeapon; // +0x6A8
 	bool const inReach = IsCloseEnough(Target, weaponIndex); // slot 234
 	WeaponTypeClass const * const weapon = GetWeapon(weaponIndex)->WeaponType; // slot 254
 	if (weapon == nullptr || weapon->AreaFire) { // +0x150

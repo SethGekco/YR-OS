@@ -9,6 +9,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "library/delta1.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma7.h"
@@ -338,6 +339,10 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 		CellStruct const here = CellAt(coords)->MapCoords;
 		MapClass::Instance.GetCellAt(CellStruct{here.X, static_cast<short>(here.Y - 1)})->UpdateWallConnections(false);
 		MapClass::Instance.GetCellAt(CellStruct{here.X, static_cast<short>(here.Y + 3)})->UpdateWallConnections(false);
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3): an EWGates=/NSGates= gate's walls.
+		Library::Delta3::Gate_Walls(Type, CellAt(coords)->MapCoords);
 	}
 	if (Type->HasSpotlight) { // +0x154B
 		Spotlight = new (std::nothrow) BuildingLightClass(this); // +0x600
