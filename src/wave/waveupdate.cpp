@@ -4,6 +4,7 @@
 #include "game/initialvalues.h"
 #include "library/beta2.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -62,7 +63,8 @@ void WaveClass::DamageArea(CoordStruct const & location) const
 				Library::Gamma5::Chain_Reaction(cell);
 			}
 		}
-		if (overlay->Wall) { // +0x2A8
+		// LIBRARY Gamma12 "Sonic Waves Respect Wall=no" (Ares 3.0).
+		if (overlay->Wall && (Library::Points ? Library::Gamma12::Wave_Walls(warhead) : true)) { // +0x2A8
 			cell->DamageWall(weapon->AmbientDamage); // 0x480CB0
 		}
 	}

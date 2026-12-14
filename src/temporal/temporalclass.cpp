@@ -3,6 +3,7 @@
 #include "game/globals.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -271,6 +272,9 @@ void TemporalClass::Fire(TechnoClass * target)
 		// LIBRARY Gamma1 (Ares 0.1): an unwarpable target keeps them.
 		if (target != nullptr && !Library::Gamma1::Spares_Unwarpable(target)) {
 			if (target->SpawnManager != nullptr) {
+				// LIBRARY Gamma12 "NoSpawnAlt and Temporal Warheads" (Ares
+				// 3.0): the docked count before the warp kills them.
+				Library::Gamma12::Warp_Begins(target);
 				target->SpawnManager->KillNodes();
 			}
 			if (target->CaptureManager != nullptr) {

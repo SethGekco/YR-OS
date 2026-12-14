@@ -10,6 +10,7 @@
 #include "ini/cciniclass.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
+#include "library/gamma12.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "trigger/triggerimage.h"
@@ -514,6 +515,14 @@ void ObjectTypeClass::LoadVoxel()
 		} else {
 			std::snprintf(name, sizeof name, "%sBARL", ImageFile); // 0x832AD0
 			LoadVoxelPart(BarrelVoxel, name, false, failed);
+		}
+	}
+
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 "NoSpawnAlt and Turret" (Ares 3.0): a turreted
+		// one's "%sWO" pair beside the type.
+		if (!failed && !Library::Gamma12::Load_Spawn_Alt(this, ImageFile)) {
+			failed = true;
 		}
 	}
 

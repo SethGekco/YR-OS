@@ -36,7 +36,7 @@ namespace {
 // 53, and the lightning storm's, 50).
 int const CursorInterval = 4;
 
-DisplayClass::MouseCursor Animated[3];
+DisplayClass::MouseCursor Animated[5];
 bool AnimatedMade = false;
 
 } // namespace
@@ -58,15 +58,17 @@ DisplayClass::MouseCursor const * Cursor_Data(int cursor)
 	if (DisplayClass::MouseCursor const * const toggle = Gamma6::Toggle_Cursor_Data(cursor)) {
 		return toggle;
 	}
-	int const cursors[3] = {47, 57, 58}; // paradrop, Iron Curtain, Chronosphere
+	// Gamma 12 (Ares 3.0, "Animated Cursors"): Detonate and IvanBomb too.
+	int const cursors[5] = {47, 57, 58, 51, 38}; // paradrop, Iron Curtain, Chronosphere, Detonate, IvanBomb
+	int const animated = Gamma_Series() >= 12 ? 5 : 3;
 	if (!AnimatedMade) {
-		for (int i = 0; i < 3; ++i) {
+		for (int i = 0; i < 5; ++i) {
 			Animated[i] = DisplayClass::Cursors[cursors[i]];
 			Animated[i].Interval = CursorInterval;
 		}
 		AnimatedMade = true;
 	}
-	for (int i = 0; i < 3; ++i) {
+	for (int i = 0; i < animated; ++i) {
 		if (cursor == cursors[i]) {
 			return &Animated[i];
 		}

@@ -10,8 +10,9 @@ namespace Gamma2 {
 
 // "Animated Super Weapon Cursor" (Type 1): the paradrop's (47), the
 // Chronosphere's (58) and the Iron Curtain's (57) cursors as gamemd's
-// table has them with an interval of 4; null for another cursor or
-// without the series.
+// table has them with an interval of 4; from Gamma 12 ("Animated
+// Cursors", Ares 3.0) Detonate (51) and IvanBomb (38) too; null for
+// another cursor or without the series.
 DisplayClass::MouseCursor const * Cursor_Data(int cursor);
 
 // Multi Engineer (gamma2engineer.cpp): EngineerDamageCursorId's data, the

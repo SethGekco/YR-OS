@@ -105,6 +105,11 @@ bool Load_Pair(VoxelStruct & part, char const * name, bool & missing)
 
 } // namespace
 
+bool Load_Voxel_Pair(VoxelStruct & part, char const * name, bool & missing)
+{
+	return Load_Pair(part, name, missing);
+}
+
 int Weapon_Cap(int count)
 {
 	return In_Series() && count > Slots ? Slots : count;

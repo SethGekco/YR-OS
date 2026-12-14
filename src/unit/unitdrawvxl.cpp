@@ -5,6 +5,7 @@
 
 #include "library/gamma1.h"
 #include "library/gamma10.h"
+#include "library/gamma12.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
@@ -218,6 +219,11 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 			} else {
 				docked = SpawnManager->CountDockedSpawns() != 0; // +0x2D0; 0x6B7D50
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma12 "NoSpawnAlt and Temporal Warheads" (Ares
+				// 3.0): a frozen spawner keeps the body it had.
+				docked = Library::Gamma12::Frozen_Docked(this, docked);
+			}
 		}
 		bool alternate = Type->NoSpawnAlt && !docked;
 		if constexpr (Library::Points) {
@@ -228,7 +234,11 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 			key.Value |= 0x10000;
 		}
 		Matrix3D_MatrixMultiply(&product, GetVoxelDefaultMatrix(&camera), &body); // 0x754BE0; 0x5AF980
-		Draw_A_VXL(alternate ? &art->TurretVoxel : &art->MainVoxel, bodyFrame, key.Value, &art->VoxelMainCache, // +0xB8, +0xB0; +0x244
+		// LIBRARY Gamma12 "NoSpawnAlt and Turret" (Ares 3.0): a turreted
+		// one's alternate from the library's pair.
+		Draw_A_VXL(alternate ? (Library::Points ? Library::Gamma12::Spawn_Alt_Voxel(art, &art->TurretVoxel) : &art->TurretVoxel)
+							 : &art->MainVoxel,
+			bodyFrame, key.Value, &art->VoxelMainCache, // +0xB8, +0xB0; +0x244
 			&bodyArea, &center, &product, brightness, 0x2800, 0); // slot 324
 	}
 

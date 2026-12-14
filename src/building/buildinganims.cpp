@@ -9,6 +9,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma12.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
 #include "particle/particlesystemclass.h"
@@ -370,7 +371,9 @@ void BuildingClass::UpdatePowerState()
 			GapSuperCharged = false;
 			HasExtraPowerDrain = false; // +0x669
 			Owner->RecheckPower = true; // +0x5778
-			GapRadius = Type->GapRadiusInCells; // +0x26C, +0xCD2 sign-extended
+			// LIBRARY Gamma12 gap radius above 127 (Ares 3.0).
+			GapRadius = Library::Points ? Library::Gamma12::Gap_Radius(Type, Type->GapRadiusInCells, false)
+										: Type->GapRadiusInCells; // +0x26C, +0xCD2 sign-extended
 			CreateGap(); // slot 261; without power it does nothing
 		}
 	}

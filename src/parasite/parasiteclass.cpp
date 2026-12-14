@@ -588,7 +588,10 @@ void ParasiteClass::UpdateSquid()
 					? Library::Gamma12::Culls(Victim, warhead, Owner)
 					: (Victim->GetHealthStatus() == HealthState::Red // 0x5F5DD0, asked again for the second test
 						|| (Victim->GetHealthStatus() == HealthState::Yellow && Owner->Veterancy.IsElite())))) { // +0x150; 0x750010
-			if (Owner->GetTechnoType()->Trainable) { // slot 33; +0xC8E
+			// LIBRARY Gamma12 "Parasites Gaining Experience From Killing
+			// Allies" (Ares 3.0): none for an allied victim.
+			if (Owner->GetTechnoType()->Trainable // slot 33; +0xC8E
+				&& (Library::Points ? !Library::Gamma12::Ally_Kill(Owner, Victim) : true)) {
 				TechnoTypeClass const * const victimType = Victim->GetTechnoType();
 				TechnoTypeClass const * const ownerType = Owner->GetTechnoType();
 				int const victimCost = victimType->GetActualCost(Victim->Owner); // TechnoTypeClass slot 33; +0x21C

@@ -246,6 +246,11 @@ WeaponStruct * Extra_Weapon(TechnoTypeClass const * type, int index, bool elite)
 bool Load_Chargers(TechnoTypeClass const * type, char const * imageFile, bool barrels);
 void Release_Chargers(TechnoTypeClass const * type);
 VoxelStruct const * Charger_Turret(TechnoTypeClass const * art, int turret);
+// "<name>.VXL" and "<name>.HVA" into `part` (the old pair released), the
+// motion scaled by the body's first section; false when the body file is
+// missing (`missing` set, no change) or a part did not load (both
+// released). Gamma 12's NoSpawnAlt pair loads through it too.
+bool Load_Voxel_Pair(VoxelStruct & part, char const * name, bool & missing);
 VoxelStruct const * Charger_Barrel(TechnoTypeClass const * art, int turret);
 char16_t const * Weapon_UI_Name(TechnoClass const * techno);
 void Reset_Gunners();

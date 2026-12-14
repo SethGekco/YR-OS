@@ -10,6 +10,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
@@ -330,7 +331,10 @@ void HouseClass::UpdateAngerNodes(int scoreAdd, HouseClass * house)
 		} else {
 			defeated = candidate->Defeated; // +0x1F5, before the null test
 		}
-		if (!defeated && (candidate == nullptr || !IsAlliedWith(candidate))) {
+		// LIBRARY Gamma12 "MultiplayPassive=yes Houses Anger Players" (Ares
+		// 3.0): never the favourite enemy.
+		if (!defeated && (candidate == nullptr || !IsAlliedWith(candidate))
+			&& (Library::Points ? !Library::Gamma12::Passive_House(candidate) : true)) {
 			best = node.AngerLevel;
 			enemy = candidate;
 		}

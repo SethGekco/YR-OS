@@ -11,6 +11,7 @@
 #include "library/alpha5.h"
 #include "library/beta3.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
@@ -567,7 +568,10 @@ bool BuildingClass::CanBeOccupiedBy(InfantryClass const * infantry) const
 		// Room is tested with "not equal", so a building that somehow holds
 		// more than MaxNumberOccupants would still let people in. LIBRARY
 		// Gamma6 (Ares 0.6): a Battle Bunker at red health takes infantry.
-		return (Owner == infantry->Owner || Owner->Type->MultiplayPassive)
+		// LIBRARY Gamma12 (Ares 3.0p1): in a campaign, player-controlled
+		// allies' infantry count as the owner's.
+		return (Owner == infantry->Owner || Owner->Type->MultiplayPassive
+				   || (Library::Points && Library::Gamma12::Campaign_Occupier(this, infantry)))
 			&& GetOccupantCount() != Type->MaxNumberOccupants
 			&& !(Library::Points ? Library::Gamma6::Red_Refuses(this) : IsRedHP())
 			&& !infantry->IsMindControlled();

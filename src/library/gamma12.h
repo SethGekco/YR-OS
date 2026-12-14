@@ -8,6 +8,8 @@
 
 #include "runtime/structures.h"
 
+class AbstractClass;
+class AircraftClass;
 class BuildingClass;
 class BuildingTypeClass;
 class CCINIClass;
@@ -15,11 +17,14 @@ class FootClass;
 class HouseClass;
 class INIClass;
 class ObjectClass;
+class ObjectTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
 class TerrainClass;
+class UnitClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
+struct VoxelStruct;
 enum class DamageState : int;
 
 namespace Library {
@@ -178,6 +183,68 @@ int Radial_Radius(BuildingTypeClass const * type);
 int Unit_Radial_Radius(ObjectClass const * object);
 void Draw_Unit_Radial(ObjectClass * object);
 void Reset_Radials();
+
+// The fixes (gamma12fixes.cpp; bugfixes/type1, type2):
+// - "Gap Generator Radius above 127 cells": Read_Fix_Keys keeps a type's
+//   GapRadiusInCells= and SuperGapRadiusInCells= as read (gamemd keeps a
+//   signed byte); Gap_Radius answers it (`super`: the super radius), the
+//   byte given without the key (TechnoClass's CreateGap and DestroyGap,
+//   BuildingClass's power and Mission_Unload switches, the radial ring).
+// - "Burst Abuse": Keeps_Burst, TechnoClass::SetTarget keeps the burst
+//   count when the target goes.
+// - "Units in Guard Mission Will not Chase Aircraft": Guard_Drops, a foot
+//   on a Guard mission (not Area Guard) out of reach of an aircraft in the
+//   air drops it (FootClass::ApproachTarget).
+// - "MultiplayPassive=yes Houses Anger Players": Passive_House, a
+//   MultiplayPassive=yes country is never the favourite enemy
+//   (HouseClass::UpdateAngerNodes).
+// - "Parasites Gaining Experience From Killing Allies": Ally_Kill, a
+//   parasite culling a victim of its own house or an ally gains nothing.
+// - Parasite_Ally_Kill: the same for a kill by a parasite's damage
+//   (TechnoClass::RegisterDestruction), the parasite eating that victim.
+// - "NoSpawnAlt and Temporal Warheads": Warp_Begins (TemporalClass::Fire,
+//   before the warp kills the docked spawns) keeps how many were docked;
+//   Frozen_Docked answers that while the spawner stays warped (UnitClass's
+//   voxel drawing), so a frozen spawner keeps the body it had.
+// - 3.0p1 "player-controlled infantry as one owner in campaigns":
+//   Campaign_Occupier, in a campaign an occupiable building of a house
+//   the player controls takes the infantry of another such house allied
+//   with it (BuildingClass::CanBeOccupiedBy).
+// - "Free Unit Initial Mission": Free_Unit_Harvests, whether a building's
+//   FreeUnit= starts harvesting (a harvester or weeder) or area guards.
+// - "Paradropping from Player-Loaded Aircraft": Dropped, a paradropped
+//   passenger leaves the aircraft as a ground unload leaves its passenger
+//   (out of an open-topped one, no transporter).
+// - "Sonic Waves Respect Wall=no": Wave_Walls, whether a wave's warhead
+//   damages walls (Wall=yes).
+// - "Warning When a Too Long ID is Used": Long_Id, a box naming each type
+//   ID longer than 24 characters once (AbstractTypeClass's constructor).
+// - "NoSpawnAlt and Turret": Load_Spawn_Alt (ObjectTypeClass::LoadVoxel)
+//   loads a turreted NoSpawnAlt=yes VehicleType's "%sWO" pair beside the
+//   type (gamemd loads it in the turret's place, for a type without
+//   Turret= only); a missing pair is no failure. Spawn_Alt_Voxel answers
+//   the alternate body drawn (UnitClass's voxel drawing): the pair, the
+//   main body without one, `given` for a type without Turret=.
+// - 3.0p1 "Aircraft Partitioner Crash": Forget_Techno, a techno going
+//   (TechnoClass's destructor) leaves the aircraft tracker's lists.
+void Read_Fix_Keys(TechnoTypeClass const * type, INIClass * ini);
+int Gap_Radius(TechnoTypeClass const * type, int radius, bool super);
+bool Keeps_Burst();
+bool Guard_Drops(FootClass const * foot, AbstractClass const * target);
+bool Passive_House(HouseClass const * house);
+bool Ally_Kill(TechnoClass const * killer, TechnoClass const * victim);
+bool Parasite_Ally_Kill(TechnoClass const * victim, TechnoClass const * destroyer);
+void Warp_Begins(TechnoClass * target);
+bool Frozen_Docked(TechnoClass const * spawner, bool docked);
+bool Campaign_Occupier(BuildingClass const * building, TechnoClass const * infantry);
+bool Free_Unit_Harvests(UnitClass const * unit);
+void Dropped(AircraftClass * aircraft, FootClass * trooper);
+bool Wave_Walls(WarheadTypeClass const * warhead);
+void Long_Id(char const * id);
+bool Load_Spawn_Alt(ObjectTypeClass const * type, char const * imageFile);
+VoxelStruct const * Spawn_Alt_Voxel(TechnoTypeClass const * art, VoxelStruct const * given);
+void Forget_Techno(TechnoClass * techno);
+void Reset_Fixes();
 bool Unoperated(TechnoClass const * techno);
 void Reset_Technos();
 

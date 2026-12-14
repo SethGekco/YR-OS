@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/gamma10.h"
+#include "library/gamma12.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -295,17 +296,22 @@ int BuildingClass::Mission_Unload()
 
 	if (!type->WeaponsFactory) { // +0x16BD
 		// A super gap generator switches between its two radii.
-		if (type->GapGenerator && type->SuperGapRadiusInCells != 0) { // +0xCD1, +0xCD3
+		// LIBRARY Gamma12 gap radius above 127 (Ares 3.0), here and below.
+		if (type->GapGenerator
+			&& (Library::Points ? Library::Gamma12::Gap_Radius(type, type->SuperGapRadiusInCells, true)
+								: type->SuperGapRadiusInCells) != 0) { // +0xCD1, +0xCD3
 			bool recheck = true;
 			if (!GapSuperCharged) { // +0x268
 				DestroyGap(); // slot 262
-				GapRadius = Type->SuperGapRadiusInCells; // +0x26C (signed)
+				GapRadius = Library::Points ? Library::Gamma12::Gap_Radius(Type, Type->SuperGapRadiusInCells, true)
+											: Type->SuperGapRadiusInCells; // +0x26C (signed)
 				if (IsPowerOnline()) { // slot 212
 					CreateGap(); // slot 261
 					GapSuperCharged = true;
 					HasExtraPowerDrain = true; // +0x669
 				} else {
-					GapRadius = Type->GapRadiusInCells; // +0xCD2
+					GapRadius = Library::Points ? Library::Gamma12::Gap_Radius(Type, Type->GapRadiusInCells, false)
+												: Type->GapRadiusInCells; // +0xCD2
 					CreateGap();
 					recheck = false;
 				}
@@ -313,7 +319,8 @@ int BuildingClass::Mission_Unload()
 				DestroyGap();
 				GapSuperCharged = false;
 				HasExtraPowerDrain = false;
-				GapRadius = Type->GapRadiusInCells;
+				GapRadius = Library::Points ? Library::Gamma12::Gap_Radius(Type, Type->GapRadiusInCells, false)
+											: Type->GapRadiusInCells;
 				CreateGap();
 			}
 			if (recheck) {

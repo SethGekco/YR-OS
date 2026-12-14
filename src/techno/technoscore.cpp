@@ -4,6 +4,7 @@
 
 #include "techno/technoclass.h"
 
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma7.h"
 #include "library/gamma8.h"
@@ -221,7 +222,10 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 		bool shared = false; // Gamma 2's sharing
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma2 Experience.* (Ares 0.2).
-			shared = Library::Gamma2::Share_Experience(this, destroyer, cost);
+			// LIBRARY Gamma12 (Ares 3.0): a parasite eating an ally (or its
+			// own house's unit) gains nothing.
+			shared = Library::Gamma12::Parasite_Ally_Kill(this, destroyer)
+				|| Library::Gamma2::Share_Experience(this, destroyer, cost);
 		}
 		if (shared) {
 		} else if (destroyer->InOpenToppedTransport && transport != nullptr // +0x82

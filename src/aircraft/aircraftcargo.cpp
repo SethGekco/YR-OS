@@ -10,6 +10,7 @@
 #include "game/initialvalues.h"
 #include "library/gamma1.h"
 #include "library/gamma11.h"
+#include "library/gamma12.h"
 #include "library/gamma9.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
@@ -168,6 +169,11 @@ void AircraftClass::Drop_Paratrooper()
 				}
 			}
 			if (trooper->SpawnParachuted(spot)) { // slot 58
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma12 "Paradropping from Player-Loaded
+					// Aircraft" (Ares 3.0): out of the aircraft.
+					Library::Gamma12::Dropped(this, trooper);
+				}
 				CoordStruct const here = Location; // +0x9C
 				VocClass::PlayAt(RulesClass::Instance->ChuteSound, here, nullptr); // +0x71C; 0x7509E0
 				CoordStruct center;

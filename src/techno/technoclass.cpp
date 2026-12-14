@@ -2,6 +2,7 @@
 
 #include "library/gamma10.h"
 #include "library/gamma11.h"
+#include "library/gamma12.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
@@ -2469,7 +2470,8 @@ void TechnoClass::SetTarget(AbstractClass * target)
 	if (SpawnManager != nullptr && newTarget == nullptr) {
 		SpawnManager->SetTarget(nullptr);
 	}
-	if (Target == nullptr) {
+	// LIBRARY Gamma12 "Burst Abuse" (Ares 3.0): the burst goes on.
+	if (Target == nullptr && (Library::Points ? !Library::Gamma12::Keeps_Burst() : true)) {
 		CurrentBurstIndex = 0;
 	}
 	if (FireParticleSystem != nullptr && !IsCloseEnoughToAttack(newTarget)) { // slot 235
@@ -2819,6 +2821,8 @@ TechnoClass::~TechnoClass()
 		Library::Gamma6::Forget_Pulse(this);
 		// LIBRARY Gamma11 (Ares 2.0): when it was last hurt.
 		Library::Gamma11::Forget_Techno(this);
+		// LIBRARY Gamma12 (Ares 3.0p1): out of the aircraft tracker.
+		Library::Gamma12::Forget_Techno(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();
@@ -3813,7 +3817,11 @@ void TechnoClass::CreateGap()
 		return;
 	}
 	if (GapRadius == 0) { // +0x26C
-		GapRadius = static_cast<signed char>(GetTechnoType()->GapRadiusInCells); // slot 33; +0xCD2
+		// LIBRARY Gamma12 "Gap Generator Radius above 127 cells" (Ares
+		// 3.0), here and in DestroyGap.
+		GapRadius = Library::Points
+			? Library::Gamma12::Gap_Radius(GetTechnoType(), static_cast<signed char>(GetTechnoType()->GapRadiusInCells), false)
+			: static_cast<signed char>(GetTechnoType()->GapRadiusInCells); // slot 33; +0xCD2
 	}
 	GeneratingGap = true;
 	CellStruct const centre = Gap_Centre(Location); // +0x9C
@@ -3860,7 +3868,9 @@ void TechnoClass::DestroyGap()
 		return;
 	}
 	if (GapRadius == 0) {
-		GapRadius = static_cast<signed char>(GetTechnoType()->GapRadiusInCells);
+		GapRadius = Library::Points
+			? Library::Gamma12::Gap_Radius(GetTechnoType(), static_cast<signed char>(GetTechnoType()->GapRadiusInCells), false)
+			: static_cast<signed char>(GetTechnoType()->GapRadiusInCells);
 	}
 	GeneratingGap = false;
 	CellStruct const centre = Gap_Centre(Location);

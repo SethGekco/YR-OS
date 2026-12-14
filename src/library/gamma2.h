@@ -49,7 +49,8 @@ bool In_Series();
 // "Animated Super Weapon Cursor" (Type 1): the paradrop's (47), the
 // Chronosphere's (58) and the Iron Curtain's (57) cursors play all their
 // frames, at the interval of gamemd's own animated superweapon cursors
-// (4; modelled, the page gives none): gamma2cursor.h's Cursor_Data.
+// (4; modelled, the page gives none): gamma2cursor.h's Cursor_Data. Gamma
+// 12 (Ares 3.0) adds Detonate (51) and IvanBomb (38) at the same interval.
 
 // "Chronoshift Will Sink Jumpjet Units" (Type 1): true in the series for
 // a jumpjet type (its locomotor the jumpjet's, or JumpJet=yes) with

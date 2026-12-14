@@ -82,6 +82,7 @@ for the community libraries where an extension raised a limit
 | Alternative FLH | 5 | `types/technotypeclass.h` (+0x85C) | medium | layout |
 | Gattling stages | 6 (`WeaponStage[6]`, `EliteStage[6]`) | `types/technotypeclass.h` (+0xCDC) | medium | layout |
 | Weapons and turrets per type | 18 (`Weapon[18]`, `EliteWeapon[18]`, `TurretWeapon[18]`; ObjectTypeClass `ChargerTurrets[18]`, `ChargerBarrels[18]`): `WeaponCount=` above 18 reads on past the arrays (FIX WeaponCountBound, TurretWeaponBound stop it), `TurretCount=` above 18 fails the voxels here, and `SetCurrentWeaponNumber` takes only 0 to 17, so `IFVMode=` too. Library Gamma 10 (Ares 0.E): the rest in a table beside the type, `TurretCount=` up to 127 (UnitClass's voxel cache key, a signed int where -1 means none, keeps the turret in its top byte) | `types/technotypeclass.h` (+0x814, +0x898, +0xA94), `types/objecttypeclass.h` (+0xC8, +0x158), `techno/technoclass.cpp` | high: multi-weapon IFVs and gunners (Ares raised it) | layout |
+| Gap generator radius | 127 cells: `GapRadiusInCells=` and `SuperGapRadiusInCells=` are signed bytes (TechnoTypeClass +0xCD2, +0xCD3), so 128 to 255 read as negative radii and larger values wrap. Library Gamma 12 (Ares 3.0): the value as read beside the type, any radius (the gap's loops are plain ints; a large one costs time) | `types/technotypeload.cpp`, `types/technotypeclass.h`, `techno/technoclass.cpp` | medium: Ares raised it | layout |
 | AI production pick | 100 type indexes per kind: three tables of 100 entries on the stack of 0x4FEA60, 0x4FEEE0 and 0x4FF210 (wanted counts, earliest frames, the pick list); a type at 100 or above is counted into the next table and further up writes over the frame (the "100-unit bug"; FIX HouseTeamPickTableBound counts none of them) | `house/houseunitchoice.cpp` | high: lists of more than 100 InfantryTypes, VehicleTypes or AircraftTypes | logic only (the tables are locals) |
 | Sidebar cameos per tab | 75 (`StripClass::Cameos[75]`); the test (`CameoCount > 75`) lets a 76th in, one past the array | `sidebar/sidebarclass.h`, `sidebar/sidebarclass.cpp`, `sidebar/striprecalc.cpp` | high: mods with many buildable types per tab (graphic faults from about 74 shown, the "Whiteboy bug") | layout of StripClass, save |
 | Task force entries | 6 per task force (`Entries[6]`, team `CountObjects[6]`) | `team/taskforceclass.h`, `team/teamclass.h` | high: AI teams with more unit kinds | layout, save, format (map AI sections) |
@@ -150,5 +151,7 @@ voxels and IFV modes per type (`TurretCount=` up to 127). Ares 2.0 and
 pins the game to the first processor when not given). Ares 3.0 freed
 culling from the parasites' red-or-yellow lines (`Culling.*`: any share
 of Strength, by the firer's rank, with chances) and let `Operator=` name
-a list of InfantryTypes and VehicleTypes (one name before). Add the other
+a list of InfantryTypes and VehicleTypes (one name before), and lifted
+the gap generator's 127 cells (`GapRadiusInCells=`,
+`SuperGapRadiusInCells=`, signed bytes). Add the other
 families' raised limits here as their libraries are built.

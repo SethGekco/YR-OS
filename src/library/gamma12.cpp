@@ -25,6 +25,7 @@ void Reset()
 	Reset_Bases();
 	Reset_Weapons();
 	Reset_Radials();
+	Reset_Fixes();
 }
 
 } // namespace Gamma12

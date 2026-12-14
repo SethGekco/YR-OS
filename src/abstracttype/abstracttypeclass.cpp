@@ -1,6 +1,8 @@
 #include "abstracttype/abstracttypeclass.h"
 
 #include "ini/iniclass.h"
+#include "library/gamma12.h"
+#include "library/library.h"
 #include "text/stringtable.h"
 
 #include <cstdint>
@@ -31,6 +33,10 @@ AbstractTypeClass::AbstractTypeClass(char const * id)
 	// terminator) and that local copied whole into the object. A null
 	// `id` gets the object's own address printed with "%08X" (the string at
 	// 0x817828); on a 64-bit host that is the low 32 bits of the address.
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 "Warning When a Too Long ID is Used" (Ares 3.0).
+		Library::Gamma12::Long_Id(id);
+	}
 	char buffer[0x18 + 1];
 	if (id == nullptr) {
 		char address[16];

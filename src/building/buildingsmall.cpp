@@ -158,6 +158,11 @@ int BuildingClass::GetRadialIndicatorRange()
 		return type->PsychicDetectionRadius;
 	}
 	if (type->GapGenerator) { // +0xCD1
+		// LIBRARY Gamma12 gap radius above 127 (Ares 3.0).
+		if constexpr (Library::Points) {
+			return Library::Gamma12::Gap_Radius(type, GapSuperCharged ? type->SuperGapRadiusInCells : type->GapRadiusInCells,
+				GapSuperCharged);
+		}
 		return GapSuperCharged ? type->SuperGapRadiusInCells : type->GapRadiusInCells; // +0x268; +0xCD3, +0xCD2 (signed bytes)
 	}
 	if constexpr (Library::Points) {

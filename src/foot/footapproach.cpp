@@ -12,6 +12,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
@@ -146,6 +147,11 @@ AbstractClass * FootClass::ApproachTarget(bool unknown)
 	// an open-topped transport) unless attacking, area-guarding for a
 	// human or hunting for the computer: the target is dropped.
 	bool giveUp = !closeEnough && CurrentMission == Mission::Sticky; // +0xAC
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma12 "Units in Guard Mission Will not Chase Aircraft"
+		// (Ares 3.0): out of reach, an aircraft in the air is let go.
+		giveUp = giveUp || (!closeEnough && Library::Gamma12::Guard_Drops(this, Target));
+	}
 	if (!giveUp) {
 		bool canApproach = GetTechnoType()->CanApproachTarget; // slot 33; +0xD33
 		if (IsDraining()) { // 0x70FEB0

@@ -16,6 +16,7 @@
 #include "library/alpha4.h"
 #include "library/alpha7.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -374,7 +375,11 @@ void BuildingClass::Place(bool captured)
 					}
 				}
 				if (placed) {
-					unit->QueueMission(Mission::Harvest, false); // slot 122
+					// LIBRARY Gamma12 "Free Unit Initial Mission" (Ares 3.0):
+					// Area Guard for one that does not harvest.
+					unit->QueueMission(Library::Points && !Library::Gamma12::Free_Unit_Harvests(unit) ? Mission::Area_Guard
+																									: Mission::Harvest,
+						false); // slot 122
 					unit->NextMission();                         // slot 123
 				} else {
 					Owner->GiveMoney(unit->Type->GetRefund(Owner, true));
