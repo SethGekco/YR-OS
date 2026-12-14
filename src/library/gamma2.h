@@ -546,6 +546,83 @@ int Post_Dependent(SuperClass const * super, int fallback);
 bool Pre_Dependent(HouseClass const * house, SuperClass * & dependent);
 void Reset_Super_Keys();
 
+// Superweapons' targeting keys (gamma2superai.cpp), read by
+// Read_Super_AI_Keys (beside Read_Super_Keys): SW.AutoFire= (no),
+// SW.ManualFire= (yes) and SW.ShowCameo= (yes; both only with AutoFire),
+// SW.RequiresTarget= and SW.RequiresHouse= (as the Affects keys; none: no
+// requirement; the force shield's buildings of the team by default),
+// SW.AITargeting= (by the kind: Nuke, LightningStorm, PsychicDominator,
+// GeneticMutator, ForceShield, ParaDrop for the paradrops, spy plane,
+// psychic reveal and Type=UnitDelivery, Stealth for Type=SonarPulse,
+// Offensive for Type=GenericWarhead, None for the rest). AI_Fire (in
+// HouseClass::AI_TryFireSW, for each ready weapon of a computer house):
+// gamemd's own picks for its kinds' modes (Alpha3::AI_Fire_As), else
+// AI_Target's cell: NoTarget at once, Offensive at the preferred target
+// type's pick (no trigger waypoint; an enemy needed), Stealth at the first
+// cloaked techno of an enemy (or of SW.RequiresHouse=) SW.RequiresTarget=
+// allows, Base at the base centre, Self at the first of the house's
+// buildings granting the weapon. Auto_Fire (HouseClass::Update, each
+// weapon): a human's ready, unsuspended AutoFire weapon fires as AI_Fire.
+// No_Manual_Fire (StripClass's click: no cursor), Hidden_Cameo
+// (SidebarClass::AddCameo: no cameo), Cannot_Fire_At (Gamma 1's
+// Super_Action: the "cannot" action) for the cell's first techno and its
+// ground.
+enum {
+	Targeting_None,
+	Targeting_LightningStorm,
+	Targeting_Nuke,
+	Targeting_PsychicDominator,
+	Targeting_GeneticMutator,
+	Targeting_ParaDrop,
+	Targeting_ForceShield,
+	Targeting_NoTarget,
+	Targeting_Offensive,
+	Targeting_Stealth,
+	Targeting_Base,
+	Targeting_Self
+};
+void Read_Super_AI_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+int AI_Targeting(SuperWeaponTypeClass const * type);
+bool AI_Target(HouseClass const * house, SuperClass const * super, CellStruct & cell);
+bool AI_Fire(HouseClass * house, SuperClass * super);
+bool Auto_Fire(HouseClass * house, SuperClass * super);
+bool No_Manual_Fire(SuperWeaponTypeClass const * type);
+bool Hidden_Cameo(AbstractType kind, int index);
+bool Cannot_Fire_At(SuperWeaponTypeClass const * type, HouseClass const * firer, CellStruct const & cell);
+void Reset_Super_AI();
+
+// Superweapons' charge/drain, cost, EVA and cameo texts
+// (gamma2supercost.cpp), read by Read_Super_Cost_Keys (beside
+// Read_Super_Keys). Drain_Ratio: SW.ChargeToDrainRatio= (0 not taken) in
+// place of [General] ChargeToDrainRatio (SuperClass::AnimStage and
+// ClickFire); Unstoppable: SW.Unstoppable= ignores the click that would
+// switch a draining weapon off. Cannot_Afford (ClickFire, before the
+// launch): a Money.Amount= cost (Gamma 1's key) above Available_Money
+// aborts it, the weapon still ready; for the player EVA.InsufficientFunds=
+// (EVA_InsufficientFunds) is said and Message.InsufficientFunds= shown
+// (Print_Message: Message.FirerColor= the firer's colours, else
+// Message.Color=, else the player's). Drain_Money (HouseClass::Update,
+// each weapon): while a charge/drain weapon is on, Money.DrainAmount= is
+// given (taken when negative) every Money.DrainDelay= frames (1 at least),
+// the first a delay after it went on. Super_Tip (StripClass::GetTip): a
+// weapon with a cost shows it as a techno's tip (TXT_MONEY_FORMAT_2, each
+// space a line break) cut to the 66 characters of the tip buffer.
+// Impatient (StripClass's click on a weapon that cannot fire):
+// EVA.Impatient=. Readiness_Text (SuperClass::NameReadiness): Text.Hold=
+// (held), Text.Active= (draining), Text.Charging= (charge/drain, can be
+// fired, not full), Text.Ready= (full), Text.Preparing= (otherwise); no
+// key: gamemd's. An EVA key of none says nothing.
+void Read_Super_Cost_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+double Drain_Ratio(SuperWeaponTypeClass const * type, double fallback);
+bool Unstoppable(SuperWeaponTypeClass const * type);
+void Print_Message(SuperWeaponTypeClass const * type, HouseClass const * firer, char const * label);
+bool Cannot_Afford(SuperClass const * super);
+void Drain_Money(HouseClass * house, SuperClass const * super);
+WideChar const * Super_Tip(SuperWeaponTypeClass const * type);
+void Impatient(SuperClass const * super);
+WideChar const * Readiness_Text(SuperClass const * super);
+void Reset_Super_Cost();
+
 // "Remappable Walls" (Type 2): the colour scheme a Wall=yes overlay is
 // drawn in (CellClass::DrawOverlay): the scheme of the house the cell's
 // WallOwnerIndex names, else `current` (gamemd: the player's always).

@@ -8,6 +8,8 @@
 #include "library/alpha8.h"
 #include "library/beta1.h"
 #include "library/beta3.h"
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
@@ -169,6 +171,13 @@ WideChar const * SuperClass::NameReadiness() const
 	// 0x8424FC; the file name and line only feed the compiled-out debug
 	// print.
 	char const * const file = "D:\\ra2mdpost\\Super.CPP";
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Text.Hold=, Text.Ready=, Text.Charging=,
+		// Text.Active=, Text.Preparing= (Ares 0.2).
+		if (WideChar const * const text = Library::Gamma2::Readiness_Text(this)) {
+			return text;
+		}
+	}
 	if (IsSuspended) {
 		return StringTable::LoadString("TXT_HOLD", nullptr, file, 0x3B6);
 	}
@@ -242,7 +251,11 @@ int SuperClass::AnimStage() const
 	}
 	double share;
 	if (Type->UseChargeDrain && ChargeDrainState == 2) {
-		double const ratio = RulesClass::Instance->ChargeToDrainRatio;
+		double ratio = RulesClass::Instance->ChargeToDrainRatio;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 SW.ChargeToDrainRatio= (Ares 0.2).
+			ratio = Library::Gamma2::Drain_Ratio(Type, ratio);
+		}
 		double const drained = FPU::Chop_Subtract(
 			FPU::Chop_Multiply(static_cast<double>(total), ratio), static_cast<double>(left));
 		share = FPU::Chop_Subtract(1.0,
@@ -1933,8 +1946,18 @@ bool SuperClass::ClickFire(bool isPlayer, CellStruct const & cell)
 			}
 			return false;
 		}
-		double const ratio = RulesClass::Instance->ChargeToDrainRatio; // +0x760
+		double ratio = RulesClass::Instance->ChargeToDrainRatio; // +0x760
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 SW.ChargeToDrainRatio= (Ares 0.2).
+			ratio = Library::Gamma2::Drain_Ratio(Type, ratio);
+		}
 		if (ChargeDrainState == 2) { // +0x7C: draining, switched off
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 SW.Unstoppable= (Ares 0.2): the click ignored.
+				if (Library::Gamma2::Unstoppable(Type)) {
+					return false;
+				}
+			}
 			ChargeDrainState = 1;
 			int const time = CustomChargeTime != -1 ? CustomChargeTime : Type->RechargeTime; // +0x24; type +0xB0
 			int const left = RechargeTimer.GetTimeLeft(); // inlined
@@ -1993,6 +2016,11 @@ bool SuperClass::ClickFire(bool isPlayer, CellStruct const & cell)
 		return false;
 	}
 	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 Money.Amount= (Ares 0.2): no launch without the
+		// funds, the weapon still ready.
+		if (Library::Gamma2::Cannot_Afford(this)) {
+			return false;
+		}
 		// LIBRARY Gamma1 Money.Amount=, SW.Animation=, EVA.Activated=
 		// (Ares 0.1): around the launch.
 		Library::Gamma1::Begin_Fire(this);

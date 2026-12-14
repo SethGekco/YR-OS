@@ -312,6 +312,12 @@ bool Whole_Map_Sonar(SuperWeaponTypeClass const * type)
 		&& Gamma2::Range_Radius(type, 10.0) < 0.0;
 }
 
+int New_Kind(SuperWeaponTypeClass const * type)
+{
+	TypeKeys const * const keys = Keys_Of(type);
+	return keys != nullptr ? static_cast<int>(keys->Kind) : 0;
+}
+
 void Sonar_Action(SuperWeaponTypeClass * type)
 {
 	if (Whole_Map_Sonar(type)) {

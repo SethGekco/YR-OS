@@ -843,6 +843,8 @@ int Nuke_Sound(SuperWeaponTypeClass const * type, int sound);
 
 // Superweapon keys (gamma1supers.cpp), read with the weapon
 // (Read_Super_Weapon_Type; a later read without a key keeps it).
+// Money_Amount: the weapon's Money.Amount= (0 outside the series).
+int Money_Amount(SuperWeaponTypeClass const * type);
 // Money.Amount= (credits, 0): End_Fire (SuperClass::ClickFire, after its
 // launch, Begin_Fire before) gives them to the owner (GiveMoney) or takes
 // them (TakeMoney) when the weapon was ready, money or not.
@@ -907,6 +909,8 @@ bool Is_New_Type(SuperWeaponTypeClass const * type);
 // map; Sonar_Action (after Gamma 2's keys) makes it fire from the cameo
 // (Action 0) and Cannot_Aim lets it be fired at any cell.
 void Sonar_Action(SuperWeaponTypeClass * type);
+// The new type: 0 none, 1 SonarPulse, 2 GenericWarhead, 3 UnitDelivery.
+int New_Kind(SuperWeaponTypeClass const * type);
 bool Cannot_Aim(SuperWeaponTypeClass const * type, CellStruct const & cell);
 void Launch_New_Type(SuperClass * super, CellStruct const & cell);
 void Super_Types_Update(HouseClass * house);

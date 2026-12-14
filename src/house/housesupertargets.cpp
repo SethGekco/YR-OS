@@ -16,6 +16,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha3.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -332,6 +333,11 @@ void HouseClass::AI_TryFireSW()
 			int const kind = Library::Alpha3::AI_Kind(super->Type);
 			if (kind != -1) {
 				Library::Alpha3::AI_Fire_As(this, super, kind);
+				continue;
+			}
+			// LIBRARY Gamma2 SW.AITargeting= (Ares 0.2): the weapon's mode,
+			// not its kind.
+			if (Library::Gamma2::AI_Fire(this, super)) {
 				continue;
 			}
 		}

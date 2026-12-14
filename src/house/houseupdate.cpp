@@ -338,6 +338,10 @@ void HouseClass::Update()
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha4 AutoFire (1.07): a charged weapon fires itself.
 			Library::Alpha4::Auto_Fire(this, super);
+			// LIBRARY Gamma2 SW.AutoFire= (Ares 0.2): a human's too.
+			Library::Gamma2::Auto_Fire(this, super);
+			// Money.DrainAmount= while it drains.
+			Library::Gamma2::Drain_Money(this, super);
 		}
 	}
 	if constexpr (Library::Points) {

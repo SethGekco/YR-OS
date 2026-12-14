@@ -1,5 +1,6 @@
 #include "library/gamma1.h"
 #include "library/gamma1cursor.h"
+#include "library/gamma2.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -220,12 +221,22 @@ int Super_Action(SuperWeaponTypeClass const * type, CellStruct const & cell, int
 	if (Cannot_Aim(type, cell)) {
 		return cannot;
 	}
+	// Gamma 2 (0.2): SW.RequiresTarget=, SW.RequiresHouse=.
+	if (Gamma2::Cannot_Fire_At(type, HouseClass::CurrentPlayer, cell)) {
+		return cannot;
+	}
 	// A custom weapon the executable answers otherwise for (the Force
 	// Shield off a building of the player's: NoForceShield).
 	if (keys->Custom && aimed != 0 && aimed != type->Action) {
 		return cannot;
 	}
 	return aimed;
+}
+
+int Money_Amount(SuperWeaponTypeClass const * type)
+{
+	SuperKeys const * const keys = Keys_Of(type);
+	return keys != nullptr ? keys->Money : 0;
 }
 
 bool Super_Anim_Of(SuperWeaponTypeClass const * type, int superWeapon)

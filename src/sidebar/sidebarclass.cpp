@@ -1,5 +1,7 @@
 #include "sidebar/sidebarclass.h"
 
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -682,6 +684,12 @@ bool SidebarClass::AddCameo(AbstractType kind, int index)
 {
 	if (Unsorted::ArmageddonMode) { // 0xA8ED6B
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 SW.ShowCameo= (Ares 0.2).
+		if (Library::Gamma2::Hidden_Cameo(kind, index)) {
+			return false;
+		}
 	}
 	int const firstBefore = FirstTabWithCameos(*this);
 	int const tab = TabOfKind(kind, index); // GetObjectTabIdx inlined
@@ -1470,7 +1478,17 @@ bool SelectClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
 			SuperClass * const super = player->Supers.Items[itemIndex]; // +0x258
 			if (!super->CanFire()) { // 0x6CC360
 				// 0x6CC070 is an empty function (library.tsv: dropped).
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma2 EVA.Impatient= (Ares 0.2).
+					Library::Gamma2::Impatient(super);
+				}
 				break;
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 SW.ManualFire= (Ares 0.2): no cursor.
+				if (Library::Gamma2::No_Manual_Fire(super->Type)) {
+					break;
+				}
 			}
 			if (player->Supers.Items[itemIndex]->Type->Action == 0) { // +0x28; +0xBC
 				// No targeting: fired at once, at cell (0, 0).
@@ -1778,6 +1796,12 @@ WideChar const * StripClass::GetTip(int slot)
 	}
 	BuildType const & cameo = Cameos[index]; // +0x58, 0x34 each
 	if (cameo.ItemType == AbstractType::Special) { // +0x04; 0x1F
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 Money.Amount= (Ares 0.2): the cost in the tip.
+			if (WideChar const * const tip = Library::Gamma2::Super_Tip(SuperWeaponTypeClass::ArrayItems[cameo.ItemIndex])) {
+				return tip;
+			}
+		}
 		return SuperWeaponTypeClass::ArrayItems[cameo.ItemIndex]->UIName; // 0xA8E334; +0x60
 	}
 	TechnoTypeClass * const type = TechnoTypeClass::GetByTypeAndIndex(cameo.ItemType, cameo.ItemIndex); // 0x48DCD0

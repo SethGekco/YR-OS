@@ -194,6 +194,8 @@ void Reset()
 	Reset_Reverse();
 	Reset_Cameos();
 	Reset_Super_Keys();
+	Reset_Super_AI();
+	Reset_Super_Cost();
 }
 
 } // namespace Gamma2
