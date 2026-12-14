@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "library/gamma1.h"
+#include "library/gamma11.h"
 #include "library/gamma9.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
@@ -103,6 +104,8 @@ void AircraftClass::Drop_Off_Cargo()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma9 carryall cargo (Ares 0.D): its own rates of turn.
 		Library::Gamma9::Restore_Cargo(cargo);
+		// LIBRARY Gamma11 Carryall cargo (Ares 2.0): Guard, its team.
+		Library::Gamma11::Cargo_Released(cargo);
 	}
 	cargo->vt_entry_48C(false, false, false, nullptr); // slot 291
 	cargo->UpdateSight(false, false, false, nullptr, 0); // slot 290

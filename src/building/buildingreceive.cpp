@@ -10,6 +10,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/gamma10.h"
+#include "library/gamma7.h"
 #include "library/gamma9.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -294,6 +295,13 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 			}
 			if (from->CaptureManager != nullptr && from->CaptureManager->IsControllingSomething()) { // +0x2BC; 0x4722C0
 				return RadioCommand::AnswerNegative;
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma11 Passengers.Allowed=, .Disallowed= on any
+				// type (Ares 2.0; Gamma 7's lists).
+				if (!Library::Gamma7::Passenger_Allowed(Type, from)) {
+					return RadioCommand::AnswerNegative;
+				}
 			}
 			type = Type;
 			if (Passengers.NumPassengers + 1 <= type->Passengers // +0x114; +0x5E0

@@ -268,6 +268,20 @@ bool Taunt_Name(unsigned country, int number, char * name, unsigned size)
 	}
 	char piece[4];
 	std::snprintf(piece, sizeof(piece), "%02d", number);
+	// Gamma 11 (Ares 2.0): the placeholder is ~~ (modelled: %02i still
+	// read when there is none).
+	if (Gamma_Series() >= 11) {
+		std::size_t const at = keys->Taunt.find("~~");
+		if (at != std::string::npos) {
+			std::string made = keys->Taunt;
+			made.replace(at, 2, piece);
+			if (made.find("~~") != std::string::npos || made.size() + 1 > size) {
+				return false;
+			}
+			std::memcpy(name, made.c_str(), made.size() + 1);
+			return true;
+		}
+	}
 	return Substituted(keys->Taunt, "%02i", piece, name, size);
 }
 
@@ -332,6 +346,21 @@ ColorScheme * Campaign_Load_Scheme()
 		}
 		return true;
 	};
+	if (Gamma_Series() >= 11) {
+		// Gamma 11 (Ares 2.0p1's documented defaults): SOV, YUR (YuriLoad,
+		// else Purple), TUT, else AlliedLoad.
+		if (starts("SOV")) {
+			return ColorScheme::Find("SovietLoad", 1);
+		}
+		if (starts("YUR")) {
+			ColorScheme * const yuri = ColorScheme::Find("YuriLoad", 1);
+			return yuri != nullptr ? yuri : ColorScheme::Find("Purple", 1);
+		}
+		if (starts("TUT")) {
+			return ColorScheme::Find("LightGrey", 1);
+		}
+		return ColorScheme::Find("AlliedLoad", 1);
+	}
 	if (starts("ALL")) {
 		return ColorScheme::Find("AlliedLoad", 1);
 	}
@@ -354,6 +383,12 @@ ColorScheme * Load_Scheme(int side)
 				if (ColorScheme * const scheme = ColorScheme::Find(country->LoadColor.c_str(), 1)) {
 					return scheme;
 				}
+			}
+		}
+		if (side == 2 && Gamma_Series() >= 11) {
+			// Gamma 11 (Ares 2.0p1): YuriLoad, else Purple.
+			if (ColorScheme * const yuri = ColorScheme::Find("YuriLoad", 1)) {
+				return yuri;
 			}
 		}
 		return side == 2 ? ColorScheme::Find("Purple", 1) : nullptr;

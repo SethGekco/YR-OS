@@ -1,5 +1,6 @@
 #include "game/typeselecting.h"
 
+#include "library/gamma11.h"
 #include "library/gamma5.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
@@ -678,7 +679,9 @@ void NavigationMessage(WideChar * out, WideChar const * label)
 		ObjectClass * const object = ObjectClass::CurrentObjects.Items[i]; // 0xA8ECBC
 		if (IsTechno(object)) { // +0x14 bit 0
 			HouseClass * const owner = static_cast<TechnoClass *>(object)->Owner; // +0x21C
-			worth += object->GetType()->GetActualCost(owner); // slot 34, type slot 33
+			// LIBRARY Gamma11 FakeOf= (Ares 2.0): the named type's price.
+			worth += Library::Points ? Library::Gamma11::Shown_Cost(object, owner)
+									 : object->GetType()->GetActualCost(owner); // slot 34, type slot 33
 		}
 	}
 	FormatMessage(out, StringTable::LoadString("MSG:UnitsWorth", nullptr, UICommandsSource, 0x41C), count, name, worth); // 0x8455EC

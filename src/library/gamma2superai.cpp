@@ -11,6 +11,7 @@
 #include "ini/iniclass.h"
 #include "library/alpha3.h"
 #include "library/gamma1.h"
+#include "library/gamma11.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
 #include "map/mapclass.h"
@@ -184,6 +185,11 @@ int AI_Targeting(SuperWeaponTypeClass const * type)
 	if (!In_Series() || type == nullptr) {
 		return Targeting_None;
 	}
+	// Gamma 11 (Ares 2.0): IronCurtain.
+	int const curtain = Gamma11::AI_Mode(type);
+	if (curtain != -1) {
+		return curtain;
+	}
 	// Gamma 7 (Ares 0.9): MultiMissile, HunterSeeker, EnemyBase.
 	int const own = Gamma7::AI_Mode(type);
 	if (own != -1) {
@@ -230,7 +236,9 @@ int AI_Targeting(SuperWeaponTypeClass const * type)
 			return Targeting_None;
 		}
 	default:
-		return Targeting_None;          // the iron curtain, the chronosphere and its warp
+		// The iron curtain (Gamma 11: its own mode), the chronosphere and
+		// its warp.
+		return Gamma11::Default_Mode(type, Targeting_None);
 	}
 }
 
@@ -347,6 +355,7 @@ bool AI_Fire(HouseClass * house, SuperClass * super)
 		Alpha3::AI_Fire_As(house, super, 10);
 		break;
 	case Targeting_None:
+	case Gamma11::Targeting_IronCurtain: // only for team script 55
 		break;
 	default: {
 		CellStruct cell;

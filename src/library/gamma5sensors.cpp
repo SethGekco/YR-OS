@@ -5,6 +5,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/gamma11.h"
 #include "library/library.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -131,7 +132,8 @@ bool Sensor_Warns(TechnoClass const * techno)
 
 void Sensor_Eva(int detection)
 {
-	if (!In_Series()) {
+	// Gamma 11 (Ares 2.0): StealthSpeakDelay=, SubterraneanSpeakDelay=.
+	if (!In_Series() || !Gamma11::Detection_Speaks(detection)) {
 		return;
 	}
 	VoxClass::Play(detection == 2 ? "EVA_SubterraneanUnitDetected" : "EVA_CloakedUnitDetected");

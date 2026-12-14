@@ -5,6 +5,7 @@
 #include "library/alpha5.h"
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma11.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
@@ -866,6 +867,10 @@ int TechnoClass::GetROF(int weaponIndex)
 			rof = FPU::Ftol(FPU::Chop_Divide(static_cast<double>(rof), static_cast<double>(multiplier)));
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma4 AttachEffect.ROFMultiplier= (Ares 2.0).
+		rof = Library::Gamma4::Effect_Rof(this, rof);
+	}
 	return rof;
 }
 
@@ -898,6 +903,8 @@ EBolt * TechnoClass::CreateEBolt(AbstractClass * target, WeaponTypeClass * weapo
 			// LIBRARY Alpha5 EBoltColor (1.08): the weapon's own colours;
 			// Gamma1 Bolt.Color1= to Color3= (Ares 0.1) the same.
 			Library::Alpha5::Color_Bolt(bolt, weapon);
+			// LIBRARY Gamma11 Bolt.ParticleSystem= (Ares 2.0).
+			Library::Gamma11::Bolt_Weapon(bolt, weapon);
 		}
 	}
 	bolt->Fire(from, to, zAdjust); // 0x4C2A60

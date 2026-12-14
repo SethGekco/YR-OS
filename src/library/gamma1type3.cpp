@@ -11,6 +11,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma11.h"
 #include "library/gamma2.h"
 #include "library/gamma7.h"
 #include "library/gamma8.h"
@@ -199,6 +200,7 @@ void Wake(TechnoClass * techno)
 			anim->RemainingIterations = 0;
 		}
 	}
+	Gamma11::Emp_Recovered(foot); // Gamma 11 (2.0): EMPAIRecoverMission=
 }
 
 // What EMPulseClass::Pulse does to what it reaches; an aircraft in the

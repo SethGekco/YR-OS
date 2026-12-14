@@ -9,6 +9,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma11.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
@@ -95,7 +96,7 @@ void Reverse_Engineer(BuildingClass * building, TechnoClass * victim)
 		return;
 	}
 	ReverserKeys const * const keys = Keys_Of(building->Type);
-	TechnoTypeClass * const type = victim->GetTechnoType();
+	TechnoTypeClass * type = victim->GetTechnoType();
 	if (keys == nullptr || !keys->Reverses || type == nullptr) {
 		return;
 	}
@@ -108,6 +109,8 @@ void Reverse_Engineer(BuildingClass * building, TechnoClass * victim)
 		return;
 	}
 	HouseClass * const house = building->Owner;
+	// Gamma 11 (Ares 2.0): ReversedAs=.
+	type = Gamma11::Reversed_As(type);
 	// Only what the house could not build.
 	if (Reverse_Engineered(house, type) || house->CanBuild(type, false, false) != CanBuildResult::Unbuildable) {
 		return;

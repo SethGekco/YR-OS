@@ -4,9 +4,12 @@
 
 #include "library/gamma7.h"
 
+#include "aircraft/aircraftclass.h"
+#include "aircrafttype/aircrafttypeclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma11.h"
 #include "object/objectclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -57,6 +60,11 @@ int Filter(ObjectClass const * doer, ObjectClass const * object, int action)
 			return 7; // Self_Deploy, NoDeploy: Select
 		}
 	}
+	// Gamma 11 (Ares 2.0): a transport aircraft's too.
+	if (mine != nullptr && mine->NoUnload && object == doer && (action == 4 || action == 30)
+		&& doer->WhatAmI() == AbstractType::Aircraft && static_cast<AircraftClass const *>(doer)->Type->Passengers > 0) {
+		return 7;
+	}
 	if (action == 3 || action == 31) {
 		ManualKeys const * const theirs = Keys_Of(object);
 		if (theirs != nullptr && theirs->NoEnter) {
@@ -83,7 +91,8 @@ void Read_Manual_Keys(TechnoTypeClass const * type, INIClass * ini)
 	keys.NoFire = ini->ReadBool(section, "NoManualFire", keys.NoFire);
 	keys.NoEnter = ini->ReadBool(section, "NoManualEnter", keys.NoEnter);
 	AbstractType const kind = type->WhatAmI();
-	if (kind == AbstractType::UnitType) {
+	// Gamma 11 (Ares 2.0): aircraft too.
+	if (kind == AbstractType::UnitType || (Gamma11::In_Series() && kind == AbstractType::AircraftType)) {
 		keys.NoUnload = ini->ReadBool(section, "NoManualUnload", keys.NoUnload);
 	}
 	if (kind == AbstractType::InfantryType) {

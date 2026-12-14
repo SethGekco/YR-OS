@@ -288,6 +288,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 
 	DamageState result = ObjectClass::ReceiveDamage(damage, distance, warhead, attacker, ignoreDefenses,
 		preventPassengerEscape, attackingHouse); // 0x5F5390
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma11 SelfHealing.CombatDelay= (Ares 2.0).
+		Library::Gamma11::Damaged(this, *damage, result != DamageState::Unaffected);
+	}
 	if (attacker != nullptr) {
 		// The owner's anger at the attacker's house: the share of Strength
 		// the damage is, times the type's cost.

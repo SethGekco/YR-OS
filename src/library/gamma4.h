@@ -220,6 +220,12 @@ void Forget_Anim(AnimClass const * anim);
 // TechnoClass::Limbo: entering a building, a transport or anything that
 // takes it in; a type's own is renewed as after it ends).
 void Discard_On_Entry(TechnoClass * techno);
+// Gamma 11 (2.0): AttachEffect.ROFMultiplier= (1.0): Effect_Rof
+// (TechnoClass::GetROF, after gamemd's own multipliers) multiplies the
+// reload's delay by the effects' product, so it holds for the reload that
+// started under it. Modelled: a delay multiplier like the house's (above
+// 1 slower), multiplied with the others.
+int Effect_Rof(TechnoClass const * techno, int rof);
 void Effects_Cleared();
 void Reset_Effects();
 

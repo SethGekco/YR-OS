@@ -10,6 +10,8 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
+#include "library/gamma11.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "pending/seams_upper.h"
@@ -206,7 +208,10 @@ CellStruct Safe_Distance_Cell(CoordStruct const & from, short facing)
 {
 	double const radiansPerUnit = -0x1.9222d989f5e57p-14;
 	double const angle = FPU::Chop_Multiply(static_cast<double>(facing - 0x3FFF), radiansPerUnit);
-	double const distance = static_cast<double>(static_cast<int>(static_cast<unsigned>(RulesClass::Instance->AISafeDistance) << 8));
+	// LIBRARY Gamma11 scripts 53 and 54's argument, AIFriendlyDistance=
+	// (Ares 2.0).
+	double const distance = static_cast<double>(static_cast<int>(static_cast<unsigned>(Library::Points
+		? Library::Gamma11::Gather_Cells(RulesClass::Instance->AISafeDistance) : RulesClass::Instance->AISafeDistance) << 8));
 	int const y = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(from.Y), FPU::Chop_Multiply(Math::sin(angle), distance))); // 0x4CACB0
 	int const x = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(angle), distance), static_cast<double>(from.X))); // 0x4CAD00
 	return Coord2Cell(CoordStruct{x, y, from.Z}); // 0x41C230
@@ -1045,6 +1050,21 @@ void TeamClass::Step_IronCurtainMe(ScriptActionNode * action, bool firstPass)
 		return;
 	}
 	HouseClass * const house = leader->Owner; // +0x21C
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma11 script 55, SW.Group=, SW.AITargeting=IronCurtain
+		// (Ares 2.0): any weapon of the mode and the argument's group.
+		if (Library::Gamma11::In_Series()) {
+			SuperClass * pick = nullptr;
+			int const state = Library::Gamma11::Curtain_Pick(house, action->Argument, &pick);
+			if (state == Library::Gamma11::Curtain_Fire) {
+				house->Fire_SW(house->Supers.FindItemIndex(pick), Cell_Of(SpawnCell));
+			}
+			if (state != Library::Gamma11::Curtain_Waits) {
+				StepCompleted = true;
+			}
+			return;
+		}
+	}
 	SuperClass * const curtain = Super_Of_Kind(house, 1, false);
 	if (curtain == nullptr) {
 		StepCompleted = true;
@@ -1217,6 +1237,10 @@ void TeamClass::Step_GatherAtEnemyBase(ScriptActionNode * action, bool firstPass
 		}
 		short const facing = Facing_Of(static_cast<int>(static_cast<unsigned>(ours.X) - static_cast<unsigned>(theirs.X)),
 			static_cast<int>(static_cast<unsigned>(ours.Y) - static_cast<unsigned>(theirs.Y)));
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma11 script 53's argument (Ares 2.0).
+			Library::Gamma11::Gather_For(false, action->Argument);
+		}
 		Target_Place_Near(this, leader, Safe_Distance_Cell(theirs, facing));
 		// (The compiled-out debug print 0x4068E0 of the team type's name and
 		// the cell is dropped.)
@@ -1245,6 +1269,11 @@ void TeamClass::Step_RegroupAtBase(ScriptActionNode * action, bool firstPass)
 				CoordStruct const theirs = *enemy->GetBaseCenterCoords(&buffer);
 				facing = Facing_Of(static_cast<int>(static_cast<unsigned>(theirs.X) - static_cast<unsigned>(ours.X)),
 					static_cast<int>(static_cast<unsigned>(theirs.Y) - static_cast<unsigned>(ours.Y)));
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma11 script 54's argument, AIFriendlyDistance=
+				// (Ares 2.0).
+				Library::Gamma11::Gather_For(true, action->Argument);
 			}
 			Target_Place_Near(this, leader, Safe_Distance_Cell(ours, facing));
 		}

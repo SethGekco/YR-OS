@@ -26,6 +26,8 @@
 #include "house/houseclass.h"
 #include "ionblast/ionblastclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/gamma11.h"
+#include "library/library.h"
 #include "linetrail/linetrail.h"
 #include "map/mapclass.h"
 #include "map/mouseclass.h"
@@ -781,6 +783,10 @@ void TacticalClass::Render(Surface * surface, bool redraw, int pass)
 	int const timers = SuperClass::ShowTimers.Count; // 0xA83D60, read once
 	for (int i = 0; i < timers; ++i) {
 		SuperClass * const super = SuperClass::ShowTimers.Items[i]; // 0xA83D54
+		// LIBRARY Gamma11 SW.TimerVisibility= (Ares 2.0).
+		if (Library::Points ? !Library::Gamma11::Timer_Visible(super) : false) {
+			continue;
+		}
 		if (super->IsSuspended && SessionClass::Instance.GameMode == 0) { // +0x70; 0xA8B238
 			// A suspended weapon in a campaign whose timer has not moved
 			// shows nothing.

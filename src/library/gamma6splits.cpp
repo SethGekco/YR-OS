@@ -5,6 +5,8 @@
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/gamma11.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -34,6 +36,7 @@ struct SplitKeys
 	double AirburstSpread = 1.5;    // AirburstSpread=, cells
 	bool HasAroundTarget = false;   // AroundTarget= given (else Splits=)
 	bool AroundTarget = false;
+	bool RetargetSelf = true;       // RetargetSelf= (Gamma 11)
 };
 
 std::unordered_map<BulletTypeClass const *, SplitKeys> Split_Types;
@@ -88,8 +91,10 @@ CellClass * Usable(CellStruct const & cell)
 
 // An enemy (of the firer's house; any techno for a firer without one)
 // on the map within two cells of `centre`, picked at random; null when
-// there is none.
-TechnoClass * Nearby_Foe(BulletClass * bullet, CoordStruct const & centre)
+// there is none. Gamma 11 (Ares 2.0): what `weapon` can affect instead
+// (Gamma11::Split_Candidate).
+TechnoClass * Nearby_Foe(BulletClass * bullet, CoordStruct const & centre, WeaponTypeClass const * weapon,
+	bool retargetSelf)
 {
 	HouseClass const * const house = bullet->Owner != nullptr ? bullet->Owner->Owner : nullptr;
 	TechnoClass * found[64];
@@ -107,7 +112,11 @@ TechnoClass * Nearby_Foe(BulletClass * bullet, CoordStruct const & centre)
 					continue;
 				}
 				TechnoClass * const techno = static_cast<TechnoClass *>(object);
-				if (house != nullptr && (techno->Owner == nullptr || house->IsAlliedWith(techno->Owner))) {
+				if (Gamma_Series() >= 11) {
+					if (!Gamma11::Split_Candidate(bullet, weapon, techno, retargetSelf)) {
+						continue;
+					}
+				} else if (house != nullptr && (techno->Owner == nullptr || house->IsAlliedWith(techno->Owner))) {
 					continue;
 				}
 				found[count++] = techno;
@@ -129,7 +138,7 @@ void Split(BulletClass * bullet, SplitKeys const & keys, WeaponTypeClass * weapo
 		double const draw = static_cast<double>(random.RandomRanged(0, 0x7FFFFFFE)) * 4.656612877414201e-10;
 		if (bullet->Target != nullptr && draw < keys.RetargetAccuracy) {
 			aim = bullet->Target;
-		} else if (TechnoClass * const foe = Nearby_Foe(bullet, centre)) {
+		} else if (TechnoClass * const foe = Nearby_Foe(bullet, centre, weapon, keys.RetargetSelf)) {
 			aim = foe;
 		} else {
 			// A random cell of the 7 by 7 around.
@@ -187,7 +196,8 @@ void Read_Split_Keys(BulletTypeClass const * type, INIClass * ini)
 	bool const accuracy = ini->Exists(section, "RetargetAccuracy");
 	bool const spread = ini->Exists(section, "AirburstSpread");
 	bool const around = ini->Exists(section, "AroundTarget");
-	if (!splits && !accuracy && !spread && !around) {
+	bool const self = Gamma_Series() >= 11 && ini->Exists(section, "RetargetSelf");
+	if (!splits && !accuracy && !spread && !around && !self) {
 		return;
 	}
 	SplitKeys & keys = Split_Types[type];
@@ -197,6 +207,10 @@ void Read_Split_Keys(BulletTypeClass const * type, INIClass * ini)
 	if (around) {
 		keys.HasAroundTarget = true;
 		keys.AroundTarget = ini->ReadBool(section, "AroundTarget", keys.AroundTarget);
+	}
+	if (self) {
+		// Gamma 11 (Ares 2.0).
+		keys.RetargetSelf = ini->ReadBool(section, "RetargetSelf", keys.RetargetSelf);
 	}
 }
 

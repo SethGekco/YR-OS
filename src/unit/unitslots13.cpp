@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "library/gamma11.h"
 #include "library/gamma2.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -48,7 +49,10 @@ bool Fits(TechnoTypeClass const * type, int load, TechnoClass const * passenger)
 			return false;
 		}
 	}
-	if (static_cast<double>(type->Passengers) < FPU::Chop_Add(static_cast<double>(load), passenger->GetTechnoType()->Size)) { // +0x5E0; slot 33, +0x380
+	// LIBRARY Gamma11 Passengers.BySize= (Ares 2.0): one seat each.
+	if (static_cast<double>(type->Passengers) < FPU::Chop_Add(static_cast<double>(load), Library::Points
+			? Library::Gamma11::Passenger_Size(type, passenger->GetTechnoType()->Size)
+			: passenger->GetTechnoType()->Size)) { // +0x5E0; slot 33, +0x380
 		return false;
 	}
 	return !(passenger->GetTechnoType()->Size > type->SizeLimit); // +0x388
@@ -91,7 +95,8 @@ RadioCommand UnitClass::ReceiveCommand(TechnoClass * from, RadioCommand command,
 			return RadioCommand::AnswerNegative;
 		}
 		if (static_cast<RadioClass const *>(this)->GetNthLink(0) != from) { // 0x65AD30
-			if (!Fits(Type, Passengers.GetTotalSize(), from)) { // +0x6C4; +0x114, 0x473460
+			if (!Fits(Type, Library::Points ? Library::Gamma11::Passenger_Load(Type, Passengers.NumPassengers, Passengers.GetTotalSize())
+											: Passengers.GetTotalSize(), from)) { // +0x6C4; +0x114, 0x473460
 				return RadioCommand::AnswerNegative;
 			}
 			if (!HasAnyLink()) { // 0x65AE30
@@ -124,7 +129,9 @@ RadioCommand UnitClass::ReceiveCommand(TechnoClass * from, RadioCommand command,
 		// not busy (+0x6AF) and not tethered, it asks the passenger whether
 		// it moves and, on yes, tells it to come to the vehicle (unlinking
 		// when that is refused). Otherwise FootClass's answer.
-		if (Type->Passengers > 0 && Fits(Type, Passengers.GetTotalSize(), from)) {
+		if (Type->Passengers > 0 && Fits(Type, Library::Points
+				? Library::Gamma11::Passenger_Load(Type, Passengers.NumPassengers, Passengers.GetTotalSize())
+				: Passengers.GetTotalSize(), from)) {
 			FootClass::ReceiveCommand(from, command, data);
 			bool const still = Locomotor == nullptr || !Locomotor->Is_Moving(); // COM error in the original
 			if (still && !unknown_bool_6AF && !IsTether // +0x6AF; +0x418
@@ -160,13 +167,15 @@ RadioCommand UnitClass::ReceiveCommand(TechnoClass * from, RadioCommand command,
 		if (from->CaptureManager != nullptr && from->CaptureManager->IsControllingSomething()) { // +0x2BC; 0x4722C0
 			return RadioCommand::AnswerInvalid;
 		}
-		return Fits(Type, Passengers.GetTotalSize(), from) ? RadioCommand::AnswerPositive : RadioCommand::AnswerNegative;
+		return Fits(Type, Library::Points ? Library::Gamma11::Passenger_Load(Type, Passengers.NumPassengers, Passengers.GetTotalSize())
+										 : Passengers.GetTotalSize(), from) ? RadioCommand::AnswerPositive : RadioCommand::AnswerNegative;
 	}
 
 	case RadioCommand::RequestCompleteEnter:
 		// The passenger is in: a full transport closes its door. Answers
 		// YRpp's unknown_5 ("attach to transport"); FootClass is not asked.
-		if (Passengers.GetTotalSize() == Type->Passengers) { // +0x114, 0x473460; +0x5E0
+		if ((Library::Points ? Library::Gamma11::Passenger_Load(Type, Passengers.NumPassengers, Passengers.GetTotalSize())
+							 : Passengers.GetTotalSize()) == Type->Passengers) { // +0x114, 0x473460; +0x5E0
 			UnloadTimer.StartTimer10(Type->DeployTime); // +0x350; +0x3C8; 0x4A5240
 		}
 		return RadioCommand::unknown_5;

@@ -6,10 +6,12 @@
 #include "drawing/drawing.h"
 #include "drawing/shapedraw.h"
 #include "file/ccfileclass.h"
+#include "graphics/pipshapes.h"
 #include "graphics/surface.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma11.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "object/objectclass.h"
@@ -217,27 +219,32 @@ bool Gunner_Reads_IFV(UnitTypeClass const * type)
 
 bool Draw_Insignia(TechnoClass const * techno, Point2D const * location, RectangleStruct const * bounds)
 {
-	if (!In_Series() || techno == nullptr || Arts.empty()) {
-		return false;
-	}
-	ArtKeys const * const keys = Art_Of(techno->GetTechnoType());
-	if (keys == nullptr) {
+	if (!In_Series() || techno == nullptr) {
 		return false;
 	}
 	if (techno->Veterancy.IsNegative()) {
 		return false; // gamemd's own mark
 	}
+	ArtKeys const * const keys = Arts.empty() ? nullptr : Art_Of(techno->GetTechnoType());
 	int const level = techno->Veterancy.IsElite() ? 2 : techno->Veterancy.IsVeteran() ? 1 : 0;
-	SHPStruct * const shape = keys->Insignia[level];
+	SHPStruct * shape = keys != nullptr ? keys->Insignia[level] : nullptr;
+	// Gamma 11 (Ares 2.0): InsigniaFrame.*=, of pips.shp without a shape.
+	int frame = Gamma11::Insignia_Frame(techno->GetTechnoType(), level);
 	if (shape == nullptr) {
-		return false;
+		if (frame < 0) {
+			return false;
+		}
+		shape = FileSystem::PIPS_SHP;
+	}
+	if (frame < 0) {
+		frame = 0;
 	}
 	Point2D where{location->X + 5, location->Y + 2};
 	if (techno->WhatAmI() != AbstractType::Infantry) {
 		where.X += 5;
 		where.Y += 4;
 	}
-	CC_Draw_Shape(DSurface::Temp, ShapeButtonClass::PalettePal, shape, 0, &where, bounds, 0xE00, nullptr, -2, 0,
+	CC_Draw_Shape(DSurface::Temp, ShapeButtonClass::PalettePal, shape, frame, &where, bounds, 0xE00, nullptr, -2, 0,
 		1000, 0, nullptr, 0, 0, 0);
 	return true;
 }

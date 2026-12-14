@@ -2817,6 +2817,8 @@ TechnoClass::~TechnoClass()
 		Library::Gamma6::Forget_Hunter(this);
 		// LIBRARY Gamma6 (Ares 0.8): a pulse cannon's weapon is forgotten.
 		Library::Gamma6::Forget_Pulse(this);
+		// LIBRARY Gamma11 (Ares 2.0): when it was last hurt.
+		Library::Gamma11::Forget_Techno(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();

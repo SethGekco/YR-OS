@@ -9,6 +9,7 @@
 #include "library/gamma7.h"
 
 #include "ini/iniclass.h"
+#include "library/gamma11.h"
 #include "techno/technoclass.h"
 #include "text/stricmp.h"
 #include "types/technotypeclass.h"
@@ -206,6 +207,10 @@ double Self_Heal_Rate(TechnoClass const * techno, double fallback)
 
 int Self_Healed(TechnoClass const * techno, int fallback)
 {
+	// Gamma 11 (Ares 2.0): SelfHealing.CombatDelay=.
+	if (Gamma11::Heal_Paused(techno)) {
+		return techno->Health;
+	}
 	UnitKeys const * const keys = techno != nullptr ? Keys_Of(techno->GetTechnoType()) : nullptr;
 	if (keys == nullptr) {
 		return fallback;

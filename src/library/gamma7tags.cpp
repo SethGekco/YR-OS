@@ -13,6 +13,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
+#include "library/gamma11.h"
 #include "messagelist/messagelistclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -141,7 +142,8 @@ void Read_Tag_Keys(TechnoTypeClass const * type, INIClass * ini)
 			Tech[type] = keys;
 		}
 	}
-	if (kind == AbstractType::UnitType || kind == AbstractType::AircraftType) {
+	// Gamma 11 (Ares 2.0): any techno type.
+	if (kind == AbstractType::UnitType || kind == AbstractType::AircraftType || Gamma11::In_Series()) {
 		bool const allowed = ini->Exists(section, "Passengers.Allowed");
 		bool const disallowed = ini->Exists(section, "Passengers.Disallowed");
 		if (allowed || disallowed) {

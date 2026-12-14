@@ -42,6 +42,7 @@ struct EffectKeys
 	bool AnimReset = false;           // .AnimResetOnReapply= (Warheads)
 	bool ForceDecloak = false;        // .ForceDecloak= (Gamma 5)
 	bool DiscardOnEntry = false;      // .DiscardOnEntry= (Gamma 5)
+	double Rof = 1.0;                 // .ROFMultiplier= (Gamma 11)
 };
 
 bool Is_Default(EffectKeys const & keys)
@@ -51,7 +52,7 @@ bool Is_Default(EffectKeys const & keys)
 		&& keys.Speed == plain.Speed && keys.Armor == plain.Armor && keys.Firepower == plain.Firepower
 		&& keys.Cloakable == plain.Cloakable && keys.Delay == plain.Delay && keys.Cumulative == plain.Cumulative
 		&& keys.AnimReset == plain.AnimReset && keys.ForceDecloak == plain.ForceDecloak
-		&& keys.DiscardOnEntry == plain.DiscardOnEntry;
+		&& keys.DiscardOnEntry == plain.DiscardOnEntry && keys.Rof == plain.Rof;
 }
 
 std::unordered_map<TechnoTypeClass const *, EffectKeys> Own;          // a type's effect on its own units
@@ -76,6 +77,7 @@ struct Host
 	double Speed = 1.0;      // the products of the effects at work
 	double Armor = 1.0;
 	double Firepower = 1.0;
+	double Rof = 1.0;
 	int Cloaks = 0;          // effects at work with Cloakable=yes
 	bool WasCloakable = false;
 };
@@ -109,6 +111,10 @@ void Read_Keys(EffectKeys & keys, INIClass * ini, char const * section, bool tec
 		keys.ForceDecloak = ini->ReadBool(section, "AttachEffect.ForceDecloak", keys.ForceDecloak);
 		keys.DiscardOnEntry = ini->ReadBool(section, "AttachEffect.DiscardOnEntry", keys.DiscardOnEntry);
 	}
+	if (Gamma_Series() >= 11) {
+		// Gamma 11 (2.0).
+		keys.Rof = ini->ReadDouble(section, "AttachEffect.ROFMultiplier", keys.Rof);
+	}
 }
 
 template <class Type>
@@ -133,10 +139,12 @@ void Products(Host & host)
 	host.Speed = 1.0;
 	host.Armor = 1.0;
 	host.Firepower = 1.0;
+	host.Rof = 1.0;
 	for (Active const & effect : host.Effects) {
 		host.Speed = FPU::Chop_Multiply(host.Speed, effect.Keys.Speed);
 		host.Armor = FPU::Chop_Multiply(host.Armor, effect.Keys.Armor);
 		host.Firepower = FPU::Chop_Multiply(host.Firepower, effect.Keys.Firepower);
+		host.Rof = FPU::Chop_Multiply(host.Rof, effect.Keys.Rof);
 	}
 }
 
@@ -413,6 +421,18 @@ double Effect_Firepower(TechnoClass const * techno)
 	}
 	auto const found = Hosts.find(techno);
 	return found != Hosts.end() ? found->second.Firepower : 1.0;
+}
+
+int Effect_Rof(TechnoClass const * techno, int rof)
+{
+	if (Hosts.empty()) {
+		return rof;
+	}
+	auto const found = Hosts.find(techno);
+	if (found == Hosts.end() || found->second.Rof == 1.0) {
+		return rof;
+	}
+	return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(rof), found->second.Rof));
 }
 
 int Effect_Count(TechnoClass const * techno)

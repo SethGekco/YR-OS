@@ -3,6 +3,7 @@
 #include "abstract/abstractclass.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma11.h"
 #include "library/gamma3.h"
 #include "library/library.h"
 #include "radbeam/radbeam.h"
@@ -138,7 +139,8 @@ void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini)
 		bool const laser = ini->ReadBool(section, "Wave.IsLaser", keys.Laser == 1);
 		keys.Laser = big ? 2 : laser ? 1 : 0;
 	}
-	if (Read_Color(ini, section, "Wave.Color", &color)) {
+	// Gamma 11 (Ares 2.0) reads Wave.Color= its own way.
+	if (Gamma_Series() < 11 && Read_Color(ini, section, "Wave.Color", &color)) {
 		keys.WaveColored = true;
 		keys.WaveColor = color;
 	}
@@ -238,6 +240,13 @@ bool Drawing_Wave(WaveClass const * wave)
 	}
 	WeaponTypeClass const * const weapon = wave->Owner->GetWeapon(Wave_Weapon(wave))->WeaponType;
 	WeaponKeys const * const keys = Keys_Of(weapon);
+	if (Gamma_Series() >= 11) {
+		// Gamma 11 (Ares 2.0): Wave.Color= added, Wave.Intensity=
+		// multiplied.
+		ColorStruct const house = House_Color(wave->Owner->Owner);
+		Tinted = Gamma11::Wave_Shade(wave, weapon, keys != nullptr && keys->WaveHouse ? &house : nullptr);
+		return Tinted;
+	}
 	if (keys == nullptr || !(keys->WaveHouse || keys->WaveColored)) {
 		return false;
 	}
@@ -253,6 +262,10 @@ ColorStruct const * Wave_Tint()
 
 void Tint_Ripple(int raise, int & red, int & green, int & blue)
 {
+	if (Gamma_Series() >= 11) {
+		Gamma11::Shade_Pixel(raise, red, green, blue);
+		return;
+	}
 	red = Cut255(red + ((red * raise * Tint.R / 64) >> 8));
 	green = Cut255(green + ((green * raise * Tint.G / 64) >> 8));
 	blue = Cut255(blue + ((blue * raise * Tint.B / 64) >> 8));
@@ -260,6 +273,10 @@ void Tint_Ripple(int raise, int & red, int & green, int & blue)
 
 void Tint_Laser(int laser, int & red, int & green, int & blue)
 {
+	if (Gamma_Series() >= 11) {
+		Gamma11::Shade_Pixel(laser, red, green, blue);
+		return;
+	}
 	red = Cut255(((laser * Tint.R) >> 8) + red);
 	green = Cut255(((laser * Tint.G) >> 8) + green);
 	blue = Cut255(((laser * Tint.B) >> 8) + blue);

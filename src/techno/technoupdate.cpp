@@ -645,6 +645,11 @@ void TechnoClass::Update()
 						anim->RemainingIterations = 0; // +0x195
 					}
 				}
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma11 [CombatDamage] EMPAIRecoverMission=
+					// (Ares 2.0).
+					Library::Gamma11::Emp_Recovered(foot);
+				}
 			}
 		}
 	}

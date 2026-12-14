@@ -145,5 +145,7 @@ on load). Ares 0.6 replaced the cell spread table (`CellSpread=` past
 11) and let `Sight=` pass 10 (an octagonal field). Ares 0.D named any
 number of mouse cursors (`[MouseCursors]`, past gamemd's 86 in
 `DisplayClass::Cursors`). Ares 0.E took more than 18 weapons, turret
-voxels and IFV modes per type (`TurretCount=` up to 127). Add the other
+voxels and IFV modes per type (`TurretCount=` up to 127). Ares 2.0 and
+2.0p1 raised none (their `-AFFINITY:N` takes a 32-bit processor mask and
+pins the game to the first processor when not given). Add the other
 families' raised limits here as their libraries are built.

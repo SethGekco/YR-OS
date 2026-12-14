@@ -7,6 +7,8 @@
 #include "cell/cellclass.h"
 #include "foot/footclass.h"
 #include "house/houseclass.h"
+#include "library/gamma11.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
@@ -304,6 +306,10 @@ int AircraftClass::Mission_Move_Carryall()
 				cargo->OnBridge = false;    // +0x8C
 				cargo->IsOnCarryall = true; // +0x424
 				Passengers.AddPassenger(cargo); // +0x114; 0x4733A0
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma11 Carryall cargo (Ares 2.0): its team.
+					Library::Gamma11::Cargo_Picked(cargo);
+				}
 			} else {
 				MissionStatus = 0;
 			}

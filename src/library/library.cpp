@@ -420,6 +420,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 			Gamma7::Read_Hunter_Count(type, ini);
 			Gamma7::Reveal_Action(type);
 			Gamma9::Read_Super_Cursors(type, ini);
+			Gamma11::Read_Super_Keys(type, ini);
 		}
 	}
 }
@@ -500,6 +501,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Weapon_Type(weapon, ini);
 			Gamma9::Read_Weapon_Cursors(weapon, ini);
+			Gamma11::Read_Weapon_Type(weapon, ini);
 		}
 		if (Chosen[index] == Id::Gamma2 || Chosen[index] == Id::Gamma3
 			|| Chosen[index] == Id::Gamma4
@@ -824,6 +826,7 @@ void Start_Up(int argc, char const * const * argv)
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Start_Up(argc, argv);
 			Gamma4::Start_Up(argc, argv);
+			Gamma11::Start_Up(argc, argv);
 		}
 	}
 }

@@ -14,6 +14,7 @@ EBolt::EBolt()
 }
 
 #include "game/initialvalues.h"
+#include "library/gamma11.h"
 #include "particle/particlesystemclass.h"
 #include "library/alpha5.h"
 #include "library/library.h"
@@ -30,6 +31,13 @@ void EBolt::Fire(CoordStruct from, CoordStruct to, int zAdjust)
 	unknown_18 = zAdjust;   // +0x18
 	Random = Randomizer::Global.RandomRanged(0, 0x100); // +0x1C; 0x65C7E0
 	InitialValues::EBolt_Array.AddItem(this); // 0x8A0E88, inlined
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma11 Bolt.ParticleSystem= (Ares 2.0): the weapon's
+		// own sparks, or none.
+		if (Library::Gamma11::Bolt_Sparks(this, to)) {
+			return;
+		}
+	}
 	// The spark system at the far end; the system is not kept. The zero
 	// target coordinates are the CoordStruct at 0x8A0E50.
 	GameNew<ParticleSystemClass>(RulesClass::Instance->DefaultSparkSystem, to, nullptr, nullptr, // +0x1020; 0x62DC50

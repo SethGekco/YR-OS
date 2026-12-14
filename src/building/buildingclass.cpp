@@ -550,6 +550,11 @@ bool BuildingClass::CanBeOccupiedBy(InfantryClass const * infantry) const
 			if (!Library::Gamma2::May_Occupy(Type, soldier)) {
 				return false;
 			}
+			// LIBRARY Gamma11 Passengers.Allowed=, .Disallowed= on any type
+			// (Ares 2.0; Gamma 7's lists).
+			if (!Library::Gamma7::Passenger_Allowed(Type, infantry)) {
+				return false;
+			}
 		}
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma1 Bunker.Raidable= (Ares 0.1): an empty one takes

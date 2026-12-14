@@ -11,6 +11,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/gamma11.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -335,6 +336,7 @@ int Explosive_Damage(TechnoClass const * techno)
 
 void Tiberium_Explodes(UnitClass * unit)
 {
+	Gamma11::Tiberium_Anim(unit); // Gamma 11 (2.0): TiberiumExplosiveAnim=
 	int const damage = Explosive_Damage(unit);
 	if (damage > 0) {
 		MapClass::DamageArea(unit->Location, damage, unit, ExplosiveWarhead, true, unit->Owner);

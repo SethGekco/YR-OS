@@ -18,6 +18,8 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Spy_Keys(type, ini);
 	Read_Convert_Keys(type, ini);
 	Read_Build_Keys(type, ini);
+	Read_Fake_Keys(type, ini);
+	Read_Techno_Keys(type, ini);
 }
 
 void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
@@ -28,6 +30,9 @@ void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
 void Read_General(CCINIClass * ini)
 {
 	Read_Country_Keys(ini);
+	Read_AI_General(ini);
+	Read_Weapons_General(ini);
+	Read_Units_General(ini);
 }
 
 void Reset()
@@ -36,11 +41,18 @@ void Reset()
 	Reset_Spies();
 	Reset_Converts();
 	Reset_Builds();
+	Reset_AI();
+	Reset_Technos();
+	Reset_Weapons();
+	Reset_Units();
 }
 
 void Scenario_Cleared()
 {
 	Spies_Cleared();
+	AI_Cleared();
+	Techno_Cleared();
+	Units_Cleared();
 }
 
 } // namespace Gamma11

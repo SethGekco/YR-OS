@@ -15,6 +15,7 @@
 #include "laserdraw/laserdrawclass.h"
 #include "library/alpha5.h"
 #include "library/gamma1.h"
+#include "library/gamma11.h"
 #include "library/gamma7.h"
 #include "radbeam/radbeam.h"
 #include "rules/rulesclass.h"
@@ -329,6 +330,7 @@ void Draw_Support(BuildingClass * tower, CoordStruct const & to, int chains)
 		if (bolt != nullptr) {
 			bolt->AlternateColor = weapon->IsAlternateColor;
 			Alpha5::Color_Bolt(bolt, weapon);
+			Gamma11::Bolt_Weapon(bolt, weapon); // Gamma 11 (2.0)
 			bolt->Fire(from, to, 0);
 		}
 	}

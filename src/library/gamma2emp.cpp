@@ -6,6 +6,7 @@
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
+#include "library/gamma11.h"
 #include "library/library.h"
 #include "runtime/fpu.h"
 #include "techno/technoclass.h"
@@ -130,7 +131,8 @@ bool Emp_Destroys(TechnoClass const * techno, int frames)
 	}
 	if (threshold < 0) {
 		// A parachuting object is not in the air.
-		bool const flying = techno->IsInAir() && !techno->HasParachute && techno->Parachute == nullptr;
+		bool const flying = techno->IsInAir() && !techno->HasParachute && techno->Parachute == nullptr
+			&& !Gamma11::Magnet_Held(techno); // Gamma 11 (2.0): nor a magnetron's
 		return flying && frames > -threshold;
 	}
 	return false;
