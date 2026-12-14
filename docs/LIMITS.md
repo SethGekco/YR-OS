@@ -141,5 +141,7 @@ palette and the first-three reads of `BaseUnit=` and `BuildConst=`. Ares
 0.3 lifted the sidebar's 75 cameos per tab (the "Whiteboy bug"; the
 first 75 stay in the strip and its save image, the rest are listed again
 on load). Ares 0.6 replaced the cell spread table (`CellSpread=` past
-11) and let `Sight=` pass 10 (an octagonal field). Add the other
+11) and let `Sight=` pass 10 (an octagonal field). Ares 0.D named any
+number of mouse cursors (`[MouseCursors]`, past gamemd's 86 in
+`DisplayClass::Cursors`). Add the other
 families' raised limits here as their libraries are built.

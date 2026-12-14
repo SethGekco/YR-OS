@@ -1,11 +1,20 @@
 #include "layer/layerclass.h"
 
+#include "library/gamma9.h"
+#include "library/library.h"
 #include "object/objectclass.h"
 #include "runtime/fixes.h"
 
 // gamemd 0x551A30 LayerClass::Sort()
 void LayerClass::Sort()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma9 layer sorting (Ares 0.D): a full sort, each key
+		// asked once.
+		if (Library::Gamma9::Sort_Layer(Items, Count)) {
+			return;
+		}
+	}
 	// The later object's key is fetched first.
 	for (int index = 0; index < Count - 1; ++index) {
 		ObjectClass * later = Items[index + 1];

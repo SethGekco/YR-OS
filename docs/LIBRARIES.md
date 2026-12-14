@@ -1085,20 +1085,20 @@ the series there (`Library::Gamma_Series() >= 9`). Sources
 | `[Weapon] Abductor.Temporal` (0.D; extends 0.2) | tag | built 12-14 (gamma2abductor.cpp: Abduct leaves the target to the warp; Temporal_Abduct in TemporalClass::Update as the warp runs out takes it in on Abduct's terms, else it is erased. Modelled: no glancing test then; the helpers in the chain let go with it) |
 | Death bombs: `[Weapon] IvanBomb.DeathBomb`, `IvanBomb.DeathBombOnAllies`, `IvanBomb.CanDetonateDeathBomb`, `IvanBomb.DetonateOnSell` (0.D; extends 0.1 to 0.5) | tags | built 12-14 (gamma1bombs.cpp: Arm_Bomb plants a death bomb (gamemd's DeathBomb 1, its frame 12) on an enemy's or ally's object; Bomb_Can_Detonate_Death in TechnoClass::MouseOverObject's detonate action; Bomb_Detonates_On_Sell in Gamma 2's Sold_Bomb: no disarms) |
 | Mechanics and ambulances heal any TechnoType by Verses; guard area follows; force move overrides the heal (0.D) | fix | built 12-14 (gamma9mechanics.cpp: Heal_Kind and Fire_Kind in the healers' MouseOverObject and GetFireError by the warhead's Verses; Healer_Threat both kinds; Force_Move passes the heal over (the Enter answer is then gamemd's); Guards keeps a vehicle healer's Guard Area, which gamemd's ObjectClickedAction already sends after the object. Modelled: aircraft on a helipad left to soldiers only; buildings by order only) |
-| The particle optimization covers `BehavesLike=Smoke` (0.D; extends 0.C) | performance | planned |
-| `ParaDrop.Aircraft` also for teams made by map actions (0.D; extends 0.2) | default | planned |
-| Unit Delivery reworked: buildups always played (`Deliver.Buildups` removed), units placed on ore, human-owned units guard area (0.D; extends 0.1 and 0.8) | tag removed, default | planned |
-| Hunter Seekers skip Iron-Curtained targets and those being warped out, and may pick others in flight (0.D; extends 0.7) | default | planned |
-| `[ArmorTypes]` parsing: defaulting to other armor types, no unexpected reset (0.D; extends 0.1) | fix | planned |
-| Enemy units no longer cross refineries' and war factories' passable cells (0.D, Type 1) | fix | planned |
-| Distances saturate instead of overflowing (the dock search) (0.D, Type 1) | fix | planned |
-| Occupiers promoted while inside, at once and silently (0.D, Type 1; extends 0.9) | fix | planned |
-| `AmbientDamage=0` railguns skip the damage (0.D, Type 2) | fix | planned |
-| Carryall cargo keeps its own ROT and facing, dropped facing the carryall's way (0.D, Type 2; extends 0.2) | fix | planned |
-| Subterranean units no longer leave the map (0.D, Type 2) | fix | planned |
-| Layer sorting: a faster, better draw-order pass (0.D, Type 3) | fix, performance | planned |
-| APOCEXP must be listed in `[Animations]` (0.D intro) | notes | planned |
-| Documentation only: the buildingslam title, new/cursors retitled, version markers moved, typo fixes; the Owner EIP crash fix (ares-kratos.md only) | notes | planned |
+| The particle optimization covers `BehavesLike=Smoke` (0.D; extends 0.C) | performance | noted 12-14 (as 0.C's optimization: no behavior changes; left to Udo's Revenge's speed work) |
+| `ParaDrop.Aircraft` also for teams made by map actions (0.D; extends 0.2) | default | built 12-14 (gamma9supers.cpp Team_Drop_Plane in Reinforcements::Send's plane for a Droppod= team: Gamma 1's Drop_Plane, the country's, else the side's, else PDPLANE) |
+| Unit Delivery reworked: buildups always played (`Deliver.Buildups` removed), units placed on ore, human-owned units guard area (0.D; extends 0.1 and 0.8) | tag removed, default | built 12-14 (gamma1supertypes.cpp Deliver_One: buildups always, a human's units Area_Guard, units on ore cells. Modelled: before 0.D no unit was placed on ore, the 0.D note's reading) |
+| Hunter Seekers skip Iron-Curtained targets and those being warped out, and may pick others in flight (0.D; extends 0.7) | default | built 12-14 (gamma9supers.cpp Hunter_Skips in Gamma 6's Hunter_Target and Hunter_Update: Iron-Curtained, BeingWarpedOut or under a temporal weapon. Modelled: with no other target the hunter keeps its own) |
+| `[ArmorTypes]` parsing: defaulting to other armor types, no unexpected reset (0.D; extends 0.1) | fix | built 12-14 (Gamma 1's [ArmorTypes] reading is the fixed one in every series: a base that is no armor 100%, a later read keeping what it does not give. Modelled: the earlier versions' resets not reproduced) |
+| Enemy units no longer cross refineries' and war factories' passable cells (0.D, Type 1) | fix | built 12-14 (gamma9fixes.cpp Bars_Enemy in UnitClass::IsCellOccupied: a non-blocking cell of an enemy's refinery or war factory is No. Modelled: vehicles only) |
+| Distances saturate instead of overflowing (the dock search) (0.D, Type 1) | fix | built 12-14 (gamma9fixes.cpp Dock_Distance in FootClass::FindCloserDockBuilding: the squared distance in 64 bits, held to the largest int) |
+| Occupiers promoted while inside, at once and silently (0.D, Type 1; extends 0.9) | fix | built 12-14 (gamma9fixes.cpp Promote_Occupant after a garrison occupant's experience: CurrentRanking taken at once, so no promotion shows on leaving; gamemd's occupy weapon already asks the veterancy) |
+| `AmbientDamage=0` railguns skip the damage (0.D, Type 2) | fix | built 12-14 (gamma9fixes.cpp Skips_Ambient in TechnoClass's railgun: nothing listed is hit) |
+| Carryall cargo keeps its own ROT and facing, dropped facing the carryall's way (0.D, Type 2; extends 0.2) | fix | built 12-14 (gamma9fixes.cpp Drop_Facing and Restore_Cargo in AircraftClass::Drop_Off_Cargo: Unlimbo facing the carryall's way, the type's ROT and Turret_ROT again) |
+| Subterranean units no longer leave the map (0.D, Type 2) | fix | built 12-14 (gamma9fixes.cpp Tunnel_Nowhere in TunnelLocomotionClass::Move_To: a zero destination ignored, the course kept. Modelled: the zero destination as the cause, from the documented top-left turn) |
+| Layer sorting: a faster, better draw-order pass (0.D, Type 3) | fix, performance | built 12-14 (gamma9fixes.cpp Sort_Layer in LayerClass::Sort: a full stable sort, each key asked once) |
+| APOCEXP must be listed in `[Animations]` (0.D intro) | notes | noted 12-14 (a mod's INI note: an animation not listed has no type, as in gamemd) |
+| Documentation only: the buildingslam title, new/cursors retitled, version markers moved, typo fixes; the Owner EIP crash fix (ares-kratos.md only) | notes | noted 12-14 (no behavior) |
 
 ## Open decisions (the owner's)
 

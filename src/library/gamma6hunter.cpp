@@ -11,6 +11,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma7.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -277,6 +278,11 @@ TechnoClass * Hunter_Target(TechnoClass const * hunter, SuperWeaponTypeClass con
 		if (techno->Health <= 0 || techno->InLimbo || !techno->IsAlive) {
 			continue;
 		}
+		// Gamma 9 (0.D): not an Iron-Curtained target, nor one being warped
+		// out.
+		if (Gamma9::Hunter_Skips(techno)) {
+			continue;
+		}
 		TechnoTypeClass const * const type = techno->GetTechnoType();
 		if (type == nullptr || type->Invisible || !type->LegalTarget || Hunter_Ignored(type)) {
 			continue;
@@ -394,6 +400,18 @@ bool Hunter_Update(UnitClass * unit)
 	if (!In_Series() || unit == nullptr || unit->Type == nullptr || !unit->Type->HunterSeeker || !unit->IsOnMap
 		|| unit->InLimbo || unit->Health <= 0) {
 		return false;
+	}
+	if (unit->Target != nullptr && ScenarioClass::Instance != nullptr
+		&& Gamma9::Hunter_Skips(AbstractClass::AsTechno(unit->Target))) {
+		// Gamma 9 (0.D): an Iron-Curtained target, or one being warped out,
+		// turns into another in flight (kept when there is none).
+		auto const found = Released.find(unit);
+		SuperWeaponTypeClass const * const weapon = found != Released.end() ? found->second : nullptr;
+		if (TechnoClass * const other = Hunter_Target(unit, weapon, ScenarioClass::Instance->Random)) {
+			unit->SetTarget(other);
+			unit->QueueMission(Mission::Attack, false);
+			unit->NextMission();
+		}
 	}
 	if (unit->Target == nullptr && ScenarioClass::Instance != nullptr) {
 		// Its target gone: another by the same rules; none, it destroys

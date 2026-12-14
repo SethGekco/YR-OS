@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "library/gamma1.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -92,12 +93,17 @@ void AircraftClass::Drop_Off_Cargo()
 		}
 		cargo->Locomotor->Link_To_Object(cargo); // ILocomotion slot 3
 	}
-	if (!cargo->Unlimbo(where, static_cast<DirType>(0))) { // slot 54
+	// LIBRARY Gamma9 carryall cargo (Ares 0.D): facing the carryall's way.
+	if (!cargo->Unlimbo(where, static_cast<DirType>(Library::Points ? Library::Gamma9::Drop_Facing(this, 0) : 0))) { // slot 54
 		// Back on board, with its new locomotor.
 		Passengers.AddPassenger(cargo); // 0x4733A0
 		return;
 	}
 	cargo->IsOnCarryall = false; // +0x424
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma9 carryall cargo (Ares 0.D): its own rates of turn.
+		Library::Gamma9::Restore_Cargo(cargo);
+	}
 	cargo->vt_entry_48C(false, false, false, nullptr); // slot 291
 	cargo->UpdateSight(false, false, false, nullptr, 0); // slot 290
 	CoordStruct const here = Location; // the aircraft's

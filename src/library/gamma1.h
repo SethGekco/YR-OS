@@ -967,7 +967,8 @@ bool Anim_Keys_Given(SuperWeaponTypeClass const * type);
 // of them in the game: the invoker); the cells tried ring by ring of the
 // spread table, each ring in an order the scenario's generator draws
 // (Delivery_Order: "placed more random", modelled); a unit placed hunts
-// for a computer, guards for a human.
+// for a computer, guards for a human. Gamma 9 (0.D): buildups always, a
+// human's units area-guard, units on ore (not before; gamma9.h).
 void Read_Super_Weapon_Kinds(SuperWeaponTypeClass * type, INIClass * ini);
 int Spy_Plane_Type(SuperWeaponTypeClass const * type);
 Mission Spy_Plane_Mission(SuperWeaponTypeClass const * type);

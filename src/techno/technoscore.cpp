@@ -7,6 +7,7 @@
 #include "library/gamma2.h"
 #include "library/gamma7.h"
 #include "library/gamma8.h"
+#include "library/gamma9.h"
 #include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -250,6 +251,8 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 					if (occupant != nullptr && occupant->Type != nullptr
 						&& (!Library::Points || Library::Gamma7::Occupant_Trains(occupant))) {
 						occupant->Veterancy.Add(occupant->Type->GetActualCost(Owner), cost);
+						// LIBRARY Gamma9 (Ares 0.D): promoted inside, at once.
+						Library::Gamma9::Promote_Occupant(occupant);
 					}
 				}
 			} else if constexpr (Library::Points) {
@@ -257,6 +260,8 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 				InfantryClass * const occupant = garrison->Occupants.Items[index];
 				if (Library::Gamma7::Occupant_Trains(occupant)) {
 					occupant->Veterancy.Add(occupant->Type->GetActualCost(Owner), cost);
+					// LIBRARY Gamma9 (Ares 0.D): promoted inside, at once.
+					Library::Gamma9::Promote_Occupant(occupant);
 				}
 			} else {
 				InfantryClass * const occupant = garrison->Occupants.Items[index];

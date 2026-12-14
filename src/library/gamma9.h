@@ -7,13 +7,18 @@
 // its one fix (AIBuildCounts= in the 0.D build) is the series' behaviour
 // from the start. Sources src/library/gamma9*.cpp.
 
+#include "runtime/structures.h"
+
 template<class T> class DynamicVectorClass;
 
 class AbstractClass;
+class AircraftClass;
 class AnimTypeClass;
 class BuildingClass;
 class BuildingTypeClass;
 class CCINIClass;
+class CellClass;
+class FootClass;
 class HouseClass;
 class HouseTypeClass;
 class INIClass;
@@ -214,6 +219,62 @@ bool Fire_Kind(TechnoClass const * healer, AbstractClass const * target, bool st
 bool Force_Move(bool ignoreForce);
 bool Guards(int action);
 unsigned Healer_Threat(unsigned threat);
+
+// Superweapons and teams (gamma9supers.cpp).
+// - Team_Drop_Plane (Reinforcements::Send, a Droppod= team a map action
+//   sends): [Country] and [Side] ParaDrop.Aircraft= (Gamma 1's
+//   Drop_Plane) for `plane`, the PDPLANE.
+// - Hunter_Skips (Gamma 6's Hunter_Target and Hunter_Update): an
+//   Iron-Curtained target, or one being warped out (BeingWarpedOut, or a
+//   temporal weapon at it), is not picked, and one picked turns into
+//   another in flight. Modelled: with no other to take, the hunter keeps
+//   its target (gamemd's own rule destroys a hunter with none).
+// - Unit Delivery (Gamma 1's Deliver_One): buildups always played
+//   (Deliver.Buildups= no longer asked), a human's units area-guard (0.C:
+//   guard), units placed on ore (before 0.D they were not: the 0.D note's
+//   reading, modelled).
+int Team_Drop_Plane(HouseClass const * house, int plane);
+bool Hunter_Skips(TechnoClass const * techno);
+
+// The 0.D bug fixes (gamma9fixes.cpp).
+// - Tunnel_Nowhere (TunnelLocomotionClass::Move_To; "Subterranean Units
+//   Leaving the Map", Type 2): a zero destination is ignored (gamemd turns
+//   to the top-left corner, burrows toward it, leaves the map and is
+//   destroyed); the course before it is kept.
+// - Promote_Occupant (TechnoClass::RegisterDestruction's garrison
+//   occupant; Type 1, extends Gamma 7's Trainable= occupants): the rank
+//   taken at once (CurrentRanking), silently, so leaving shows no
+//   promotion. gamemd's occupy weapon already asks the veterancy itself.
+// - Dock_Distance (FootClass::FindCloserDockBuilding, the refinery,
+//   airport and Service Depot search; Type 1): the squared distance
+//   saturates at the largest int (gamemd's wraps past 46,340 leptons and
+//   prefers a far building).
+// - Bars_Enemy (UnitClass::IsCellOccupied; Type 1): a refinery's or war
+//   factory's cell that does not block (BlocksCell) is impassable (No) to
+//   a vehicle not allied with its owner. Modelled: vehicles only (the
+//   soldiers' cell test is left as it is).
+// - Skips_Ambient (TechnoClass's railgun; Type 2): AmbientDamage=0 hits
+//   nothing (no 0 damage, no attack noted, no building's last point).
+// - Drop_Facing and Restore_Cargo (AircraftClass::Drop_Off_Cargo; Type
+//   2, extends Gamma 2's carryalls): the cargo set down facing the
+//   carryall's way (gamemd: north), with its own rates of turn again
+//   (gamemd leaves the carryall's, copied while carried; the turret's
+//   Turret_ROT).
+// - Sort_Layer (LayerClass::Sort; Type 3): a full stable sort, each
+//   object's key asked once (gamemd's single bubble pass a frame asks
+//   both keys at every step); true when it sorted.
+// - [ArmorTypes] parsing (extends Gamma 1): Gamma 1's reading is the
+//   fixed one in every series (a base that is no armor 100%, a later read
+//   keeping what it does not give); the earlier versions' resets are not
+//   reproduced.
+bool Tunnel_Nowhere(CoordStruct const & to);
+void Promote_Occupant(TechnoClass * occupant);
+int Dock_Distance(AbstractClass const * self, AbstractClass * building, int stock);
+bool Bars_Enemy(BuildingClass const * building, CellClass const * cell, HouseClass const * owner);
+bool Skips_Ambient(int damage);
+int Drop_Facing(AircraftClass const * carryall, int stock);
+void Restore_Cargo(FootClass * cargo);
+bool Sort_Layer(ObjectClass ** items, int count);
 
 } // namespace Gamma9
 } // namespace Library

@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "library/alpha4.h"
 #include "library/gamma1.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -474,7 +475,11 @@ bool Send(TeamTypeClass * type, int waypoint)
 	}
 
 	// By drop pod: a PDPLANE (0x839708) from the edge.
-	int const index = AircraftTypeClass::FindIndex("PDPLANE"); // 0x41CAA0
+	// LIBRARY Gamma9 ParaDrop.Aircraft= (Ares 0.D): the country's or the
+	// side's plane for a map action's team too.
+	int const index = Library::Points
+		? Library::Gamma9::Team_Drop_Plane(objects->Owner, AircraftTypeClass::FindIndex("PDPLANE"))
+		: AircraftTypeClass::FindIndex("PDPLANE"); // 0x41CAA0
 	if (index == -1) {
 		// The original reads the type before the list (memory-unsafe);
 		// here no plane is made, as when the plane cannot be made.

@@ -227,6 +227,13 @@ void OPENYR_SYSTEM_CALL TunnelLocomotionClass::Move_To(CoordStruct to)
 	if (techno->IsUnderEMP() || techno->IsParalyzed() || techno->IsBeingWarpedOut() || techno->IsWarpingIn()) { // slots 223, 224, 117, 118
 		return;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma9 subterranean units leaving the map (Ares 0.D): a
+		// zero destination ignored.
+		if (Library::Gamma9::Tunnel_Nowhere(to)) {
+			return;
+		}
+	}
 	CoordStruct const asked = to;
 	// The type's slot 27 writes its answer over the argument itself (the
 	// executable passes the argument's own slot as the buffer); the test

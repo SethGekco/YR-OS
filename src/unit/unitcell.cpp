@@ -1,6 +1,7 @@
 #include "unit/unitclass.h"
 
 #include "library/gamma6.h"
+#include "library/gamma9.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "building/buildingclass.h"
@@ -262,6 +263,11 @@ int UnitClass::IsCellOccupied(CellClass * destination, FacingType facing, int le
 				// LIBRARY Gamma6 IsPassable= (Ares 0.7): driven over.
 				if (Library::Gamma6::Is_Passable(building)) {
 					continue;
+				}
+				// LIBRARY Gamma9 blocking enemy refineries and war factories
+				// (Ares 0.D): their passable cells are not crossed.
+				if (Library::Gamma9::Bars_Enemy(building, cell, Owner)) {
+					return 7;
 				}
 			}
 			if (buildingType->Gate) { // +0x16B7

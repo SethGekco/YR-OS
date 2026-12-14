@@ -9,6 +9,7 @@
 #include "library/gamma4.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
@@ -1097,6 +1098,13 @@ CoordStruct * TechnoClass::FireRailgun(CoordStruct * result, CoordStruct const &
 	}
 	if (!hitTarget && target != nullptr && IsObject(target)) {
 		list(static_cast<ObjectClass *>(target));
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma9 AmbientDamage=0 railguns (Ares 0.D): no damage
+		// step at all.
+		if (Library::Gamma9::Skips_Ambient(weapon->AmbientDamage)) {
+			hit.Clear();
+		}
 	}
 	for (int i = 0; i < hit.Count; ++i) {
 		int damage = weapon->AmbientDamage; // +0x98

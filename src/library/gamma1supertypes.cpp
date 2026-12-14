@@ -14,6 +14,7 @@
 #include "library/gamma4.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -222,6 +223,10 @@ void Deliver_One(HouseClass * house, TechnoTypeClass * type, CellStruct const & 
 					   static_cast<MovementZone>(type->MovementZone), -1, false)) {
 			continue;
 		}
+		// Gamma 9 (0.D): "units may be placed on ore"; before it, not.
+		if (!building && !Gamma9::In_Series() && cell->GetContainedTiberiumIndex() != -1) {
+			continue;
+		}
 		if (made == nullptr) {
 			made = type->CreateObject(house);
 			if (made == nullptr) {
@@ -242,7 +247,9 @@ void Deliver_One(HouseClass * house, TechnoTypeClass * type, CellStruct const & 
 			if (!building && Gamma_Series() >= 6) {
 				// Gamma 6 (0.8): a computer's units hunt, a human's guard.
 				TechnoClass * const techno = static_cast<TechnoClass *>(made);
-				techno->QueueMission(house->IsControlledByHuman() ? Mission::Guard : Mission::Hunt, false);
+				// Gamma 9 (0.D): a human's area-guard.
+				Mission const guard = Gamma9::In_Series() ? Mission::Area_Guard : Mission::Guard;
+				techno->QueueMission(house->IsControlledByHuman() ? guard : Mission::Hunt, false);
 				techno->NextMission();
 			}
 			return;
@@ -456,7 +463,8 @@ void Super_Types_Update(HouseClass * house)
 		// Gamma 6 (0.8): Deliver.Owner=.
 		HouseClass * const owner = Delivery_Owner(found->second.DeliverOwner, house);
 		for (TechnoTypeClass * type : found->second.Deliver) {
-			Deliver_One(owner, type, due.Cell, found->second.DeliverBuildups);
+			// Gamma 9 (0.D): buildups always.
+			Deliver_One(owner, type, due.Cell, found->second.DeliverBuildups || Gamma9::In_Series());
 		}
 		// Gamma 4 (0.4): SW.ActivationSound= as the units are placed.
 		Gamma4::Delivered(due.Weapon.c_str(), due.Cell);

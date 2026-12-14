@@ -5,6 +5,7 @@
 #include "library/gamma4.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
+#include "library/gamma9.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "saveload/classids.h"
@@ -535,7 +536,9 @@ BuildingClass * FootClass::FindCloserDockBuilding(BuildingTypeClass * type, int 
 		if (const_cast<FootClass *>(this)->SendCommand(RadioCommand::QueryCanEnter, building) != RadioCommand::AnswerPositive) { // slot 158
 			continue;
 		}
-		int const squared = DistanceFromSquared(building); // 0x5F6500
+		// LIBRARY Gamma9 distance overflow (Ares 0.D): saturated.
+		int const squared = Library::Points ? Library::Gamma9::Dock_Distance(this, building, DistanceFromSquared(building))
+											: DistanceFromSquared(building); // 0x5F6500
 		// The first one found, a nearer one, or a primary factory (the
 		// last of those wins).
 		if (*distance == -1 || squared < *distance || building->IsPrimaryFactory) { // +0x3D3
