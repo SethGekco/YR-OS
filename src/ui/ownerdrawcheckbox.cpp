@@ -10,6 +10,8 @@
 // code); its first instructions are `sub esp, 0x94` and the window's
 // handle stored as the lookup's key.
 
+#include "library/gamma2uicolors.h"
+#include "library/library.h"
 #include "ui/ownerdraw.h"
 #include "audio/vocclass.h"
 #include "graphics/surface.h"
@@ -130,7 +132,11 @@ std::intptr_t OwnerDraw::CheckBoxButtonHandlerProc(void * window, unsigned messa
 		}
 		textBox.Left += 0x1A;
 		if (element->TextBuffer != nullptr) { // +0x28
-			unsigned const color = disabled ? DisabledTextColor : PrimaryTextColor; // 0xAC1CB4, 0xAC18A4
+			unsigned color = disabled ? DisabledTextColor : PrimaryTextColor; // 0xAC1CB4, 0xAC18A4
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 [UISettings] Color.Checkbox.Text=, .Disabled= (Ares 0.2).
+				color = Library::Gamma2::Ui_Color(Library::Gamma2::Ui_Checkbox, color);
+			}
 			DrawWideText(DSurface::Alternate, element->TextBuffer, &textBox, element->Font, color, 4, 0xC, 0, 0, 0); // 0x621040; +0x64
 		}
 		Platform::Validate_Rect(window, nullptr); // 0x7E1478

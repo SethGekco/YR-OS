@@ -27,6 +27,7 @@
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/modemlobby.h"
 #include "ipx/nullmodemclass.h"
+#include "library/gamma2menu.h"
 #include "lobby/lobbymain.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -106,6 +107,13 @@ std::intptr_t Single_Player_Menu_Proc(void * dialog, unsigned message, std::uint
 	}
 	// The answer is read for every message; it is not checked for null.
 	int * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // GetWindowLongA 0x7E1474
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 [UISettings] CampaignButton=, SkirmishButton= (Ares 0.2): a button disabled,
+		// hidden, a message, the credits or the sneak peek.
+		if (Library::Gamma2::Menu_Hook(dialog, 1, message, wParam, answer)) {
+			return 0;
+		}
+	}
 	if (message == 0xF) { // WM_PAINT: the title picture redrawn
 		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x71A), 0x4F0, 0, 0); // GetDlgItem 0x7E14A8, SendMessageA 0x7E14A4
 		return 0;
@@ -142,6 +150,13 @@ std::intptr_t Extras_Menu_Proc(void * dialog, unsigned message, std::uintptr_t w
 		return handled;
 	}
 	int * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // not checked for null
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 [UISettings] SneakPeeksButton=, PlayMoviesButton=, ViewCreditsButton= (Ares 0.2): a button disabled,
+		// hidden, a message, the credits or the sneak peek.
+		if (Library::Gamma2::Menu_Hook(dialog, 2, message, wParam, answer)) {
+			return 0;
+		}
+	}
 	if (message == 0xF) {
 		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x71A), 0x4F0, 0, 0);
 		return 0;

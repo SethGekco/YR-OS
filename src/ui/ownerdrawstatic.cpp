@@ -2,6 +2,8 @@
 // ui/ownerdraw.h). Its two jump tables and index tables follow the body
 // (0x616304 for the messages 0x498 to 0x4D3, 0x616354 for 0x4D5 to 0x4F0).
 
+#include "library/gamma2uicolors.h"
+#include "library/library.h"
 #include "ui/ownerdraw.h"
 #include "audio/vocclass.h"
 #include "drawing/drawing.h"
@@ -178,6 +180,10 @@ std::intptr_t OwnerDraw::StaticHandlerProc(void * window, unsigned message, std:
 				unsigned color = static_cast<unsigned>(element->Word(0xEC));
 				if ((style & 0x8000000) != 0) { // WS_DISABLED
 					color = DisabledTextColor; // 0xAC1CB4
+				}
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma2 [UISettings] Color.Label.Text=, .Disabled= (Ares 0.2).
+					color = Library::Gamma2::Ui_Color(Library::Gamma2::Ui_Label, color);
 				}
 				DrawWideText(DSurface::Alternate, element->TextBuffer, &display, element->Font, color, alignment,
 					element->Word(0xAC), 0, element->StaticTextRevealCount, element->StaticColorAdjust); // 0x621040; +0x64, +0x80, +0x8C

@@ -737,6 +737,27 @@ bool Chrono_Covers(SuperClass const * warp, CellStruct const & by);
 bool Chrono_Leaves(SuperClass const * warp, TechnoClass const * foot);
 bool Chrono_Kills(SuperClass const * warp, TechnoTypeClass const * type, bool kill);
 bool Chrono_Curtained(SuperClass const * warp, bool curtained);
+// - Chronoshifted buildings (Ares 0.2): Chrono_Building_Mode answers how
+//   the warp takes a building: 0 not (another kind, dead or in limbo,
+//   Chronoshift.Allow=no, Warpable=no without .AffectsUnwarpable=, iron
+//   curtained without .AffectsIronCurtain=, building up or selling, a
+//   house SW.AffectsHouse= leaves, or SW.AffectsTarget= without buildings
+//   or, for one taken as a vehicle, without units), 1 as a building, 2 as
+//   a vehicle (Chronoshift.IsVehicle=yes with
+//   Chronosphere.ReconsiderBuildings=yes; with
+//   Chronosphere.AffectsUndeployable=yes any building with UndeploysInto=,
+//   SW.AffectsTarget= not asked). Chrono_Collect notes each such building
+//   once as the walk meets it in a cell of the area; Chrono_Shift_Buildings
+//   then moves them, in that order, by the warp's offset (its cell less
+//   ChronoMapCoords): each leaves the map (Limbo) and comes back at its
+//   cell moved, else (a vehicle) at the nearest place within
+//   Chrono_Search_Rings rings, else at its own cell, then destroyed (its
+//   full strength from C4Warhead, defences ignored) with
+//   Chronosphere.BlowUnplaceable=yes (default).
+int const Chrono_Search_Rings = 8;
+int Chrono_Building_Mode(SuperClass const * warp, BuildingClass const * building);
+void Chrono_Collect(SuperClass const * warp, ObjectClass * object);
+void Chrono_Shift_Buildings(SuperClass * warp, CellStruct const & cell);
 bool Own_Anim(SuperWeaponTypeClass const * type);
 AnimTypeClass * Type_Anim(SuperClass const * super, AnimTypeClass * given, bool heightGiven, int & height);
 void Reset_Super_Kinds();
@@ -894,6 +915,10 @@ void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini);
 void Laser_Thickness(LaserDrawClass * laser, WeaponTypeClass const * weapon);
 void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini);
 bool Chrono_Allowed(TechnoTypeClass const * type);
+// "[BuildingType] Chronoshift.IsVehicle" (default no; Ares 0.2): the
+// Chronosphere's warp with Chronosphere.ReconsiderBuildings=yes takes such
+// a building as a vehicle (Chrono_Building_Mode).
+bool Chrono_Is_Vehicle(TechnoTypeClass const * type);
 bool Repair_Voice(TechnoClass const * techno, WeaponTypeClass const * weapon, int * voice);
 void Reset_Types();
 

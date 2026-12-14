@@ -11,6 +11,8 @@
 // 0x61C4FC-0x61C689. All of it is here, converted from the disassembly
 // (the _alloca_probe frame of 0x2D2C bytes made Ghidra lose the stack).
 
+#include "library/gamma2uicolors.h"
+#include "library/library.h"
 #include "ui/ownerdrawhandlers2.h"
 #include "audio/vocclass.h"
 #include "bitfont/bitfont.h"
@@ -454,7 +456,12 @@ std::intptr_t OwnerDraw::ListBoxHandlerProc(void * window, unsigned message, std
 		RectangleStruct place = area;
 		CopyDimmedBackground(&place, window, static_cast<unsigned>(element->Alpha())); // 0x6214B0; +0xC8
 		DrawBeveledBorder(DSurface::Alternate, &place, 2, -1); // 0x6208F0; 0x887310
-		unsigned const fill = PixelOf(ListSelectionFillColor); // 0xAC4604
+		unsigned selection = ListSelectionFillColor; // 0xAC4604
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 [UISettings] Color.List.Selection= (Ares 0.2).
+			selection = Library::Gamma2::Ui_Color(Library::Gamma2::Ui_List, selection);
+		}
+		unsigned const fill = PixelOf(selection);
 		LTRBStruct update{};
 		if (Platform::Get_Update_Rect(window, &update, 0) == 0) { // 0x7E139C
 			break;
@@ -547,6 +554,10 @@ std::intptr_t OwnerDraw::ListBoxHandlerProc(void * window, unsigned message, std
 					if ((style & WsDisabled) != 0) {
 						color = DisabledTextColor; // 0xAC1CB4
 					}
+					if constexpr (Library::Points) {
+						// LIBRARY Gamma2 [UISettings] Color.List.Text=, .Disabled= (Ares 0.2).
+						color = Library::Gamma2::Ui_Color(Library::Gamma2::Ui_List, color);
+					}
 					int width = box.Width;
 					if (column->Data != 0) {
 						box.Width = column->Data;
@@ -600,6 +611,10 @@ std::intptr_t OwnerDraw::ListBoxHandlerProc(void * window, unsigned message, std
 				}
 				if ((style & WsDisabled) != 0) {
 					color = DisabledTextColor;
+				}
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma2 [UISettings] Color.List.Text=, .Disabled= (Ares 0.2).
+					color = Library::Gamma2::Ui_Color(Library::Gamma2::Ui_List, color);
 				}
 				if (Send(window, 0x187, static_cast<std::uintptr_t>(index), 0) > 0) {
 					RectangleStruct const box{item.Left + display.Left, item.Top + display.Top, item.Right - item.Left,

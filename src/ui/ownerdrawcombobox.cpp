@@ -9,6 +9,8 @@
 // bytes made Ghidra lose the stack. The comments give the frame offsets of
 // the locals (esp after the four pushes).
 
+#include "library/gamma2uicolors.h"
+#include "library/library.h"
 #include "ui/ownerdrawhandlers2.h"
 #include "audio/vocclass.h"
 #include "bitfont/bitfont.h"
@@ -374,6 +376,10 @@ std::intptr_t OwnerDraw::ComboBoxHandlerProc(void * window, unsigned message, st
 			color = disabled ? AltDisabledTextColor : AltComboTextColor; // 0xAC1AF8, 0xAC1CB0
 		} else if (disabled) {
 			color = DisabledTextColor; // 0xAC1CB4
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 [UISettings] Color.Combobox.Text=, .Disabled=, Color.Observer.* (Ares 0.2).
+			color = Library::Gamma2::Ui_Color(element->Byte(ComboAltLook) != 0 ? Library::Gamma2::Ui_Observer : Library::Gamma2::Ui_Combobox, color);
 		}
 		if (element->Byte(ComboShowColors) != 0 && selection >= 0 && selection < ComboColorCount
 			&& element->Word(ComboColors + selection * 4) >= 0) {

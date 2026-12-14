@@ -8,6 +8,8 @@
 // 0xF, 2 for the rest), to 0x6137D0. The strings it loads are its pieces'
 // names (0x83587C, 0x83588C, 0x83589C).
 
+#include "library/gamma2uicolors.h"
+#include "library/library.h"
 #include "ui/ownerdraw.h"
 #include "audio/vocclass.h"
 #include "drawing/shapedraw.h"
@@ -130,6 +132,10 @@ std::intptr_t OwnerDraw::OwnerDrawButtonHandlerProc(void * window, unsigned mess
 		// PCX pieces move the box itself); the text's colour.
 		RectangleStruct const whole = box;
 		unsigned color = PrimaryTextColor; // 0xAC18A4
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 [UISettings] Color.Button.Text= (Ares 0.2).
+			color = Library::Gamma2::Ui_Color(Library::Gamma2::Ui_Button, color);
+		}
 		bool const pressed = (state & 1) != 0; // ODS_SELECTED
 		bool const disabled = (style & 0x8000000u) != 0; // WS_DISABLED
 		if (element->CacheSurface == nullptr) { // +0x10
@@ -182,6 +188,10 @@ std::intptr_t OwnerDraw::OwnerDrawButtonHandlerProc(void * window, unsigned mess
 				unsigned const pixel = ColorRefToPixel(static_cast<unsigned>(shade->R)
 					| static_cast<unsigned>(shade->G) << 8 | static_cast<unsigned>(shade->B) << 16);
 				color = PixelToColorRef(static_cast<unsigned short>(pixel));
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma2 [UISettings] Color.Button.Disabled= (Ares 0.2).
+					color = Library::Gamma2::Ui_Button_Disabled(color);
+				}
 			}
 			Point2D const from{whole.X, whole.Y};
 			Point2D corner{};

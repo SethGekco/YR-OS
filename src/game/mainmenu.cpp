@@ -15,6 +15,7 @@
 #include "game/versionclass.h"
 #include "graphics/surface.h"
 #include "library/beta2.h"
+#include "library/gamma2menu.h"
 #include "library/library.h"
 #include "platform/datetime.h"
 #include "platform/window.h"
@@ -292,6 +293,13 @@ std::intptr_t Game::MainMenuProc(void * dialog, unsigned message, std::uintptr_t
 		return handled;
 	}
 	auto * const answer = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474; DWL_USER
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 [UISettings] SinglePlayerButton= and the others (Ares 0.2): a button disabled,
+		// hidden, a message, the credits or the sneak peek.
+		if (Library::Gamma2::Menu_Hook(dialog, 0, message, wParam, answer)) {
+			return 0;
+		}
+	}
 	if (message == 0x0F) { // WM_PAINT: the title animation asked to draw
 		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x71A), 0x4F0, 0, 0); // 0x7E14A8, 0x7E14A4
 		return 0;

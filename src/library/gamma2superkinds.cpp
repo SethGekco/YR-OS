@@ -7,6 +7,8 @@
 
 #include "animtype/animtypeclass.h"
 #include "audio/vocclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
@@ -14,6 +16,7 @@
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
+#include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/math.h"
 #include "super/superclass.h"
@@ -23,8 +26,11 @@
 #include "types/warheadtypeclass.h"
 
 #include <cctype>
+#include <algorithm>
 #include <climits>
+#include <cstdlib>
 #include <string>
+#include <vector>
 #include <unordered_map>
 
 namespace Library {
@@ -363,6 +369,124 @@ bool Chrono_Curtained(SuperClass const * warp, bool curtained)
 	return keys != nullptr && keys->AffectsIronCurtain ? false : curtained;
 }
 
+namespace {
+
+std::vector<BuildingClass *> Shifting; // the buildings the walk met, in order
+
+CellStruct Cell_Of(CoordStruct const & coords)
+{
+	return CellStruct{static_cast<short>(coords.X >> 8), static_cast<short>(coords.Y >> 8)};
+}
+
+CoordStruct Centre_Of(CellStruct const & cell)
+{
+	return CoordStruct{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+}
+
+// One building to its place; true when it moved.
+bool Shift_Building(SuperClass * warp, BuildingClass * building, CellStruct const & delta, bool vehicle, bool blow)
+{
+	BuildingTypeClass * const type = building->Type;
+	CellStruct const from = Cell_Of(building->Location);
+	CellStruct const to{static_cast<short>(from.X + delta.X), static_cast<short>(from.Y + delta.Y)};
+	DirType const facing = static_cast<DirType>(building->PrimaryFacing.Current().Raw >> 8);
+	if (!building->Limbo()) {
+		return false;
+	}
+	CellStruct place = to;
+	bool found = type->CanPlaceHere(&place, building->Owner);
+	for (int ring = 1; !found && vehicle && ring <= Chrono_Search_Rings; ++ring) {
+		for (int dy = -ring; dy <= ring && !found; ++dy) {
+			for (int dx = -ring; dx <= ring && !found; ++dx) {
+				if (std::abs(dx) != ring && std::abs(dy) != ring) {
+					continue;
+				}
+				place = CellStruct{static_cast<short>(to.X + dx), static_cast<short>(to.Y + dy)};
+				found = type->CanPlaceHere(&place, building->Owner);
+			}
+		}
+	}
+	if (found && building->Unlimbo(Centre_Of(place), facing)) {
+		return true;
+	}
+	// Back where it stood (free: the building itself was there).
+	if (!building->Unlimbo(Centre_Of(from), facing)) {
+		building->UnInit();
+		return false;
+	}
+	if (blow) {
+		int damage = type->Strength;
+		building->ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, true, false, warp->Owner);
+	}
+	return false;
+}
+
+} // namespace
+
+int Chrono_Building_Mode(SuperClass const * warp, BuildingClass const * building)
+{
+	KindKeys const * const keys = Sphere_Keys(warp);
+	if (keys == nullptr || building == nullptr || building->WhatAmI() != AbstractType::Building || !building->IsAlive
+		|| building->InLimbo || building->Type == nullptr) {
+		return 0;
+	}
+	TechnoTypeClass const * const type = building->Type;
+	if (!Chrono_Allowed(type) || (!keys->AffectsUnwarpable && !type->Warpable)
+		|| (!keys->AffectsIronCurtain && building->IsIronCurtained())) {
+		return 0;
+	}
+	Mission const mission = building->GetCurrentMission();
+	if (mission == Mission::Construction || mission == Mission::Selling) {
+		return 0;
+	}
+	SuperWeaponTypeClass const * const sphere = Warp_Sphere(warp);
+	if (!House_Allowed(House_Mask(sphere, Affects_Owner | Affects_Allies | Affects_Enemies), warp->Owner,
+		building->Owner)) {
+		return 0;
+	}
+	if (keys->AffectsUndeployable && type->UndeploysInto != nullptr) {
+		return 2;
+	}
+	bool const vehicle = keys->ReconsiderBuildings && Chrono_Is_Vehicle(type);
+	bool const water = MapClass::Instance.GetCellAt(Cell_Of(building->Location))->Land == LandType::Water;
+	if (!Target_Allowed(Target_Mask(sphere, Target_Infantry | Target_Units), water,
+		vehicle ? AbstractType::Unit : AbstractType::Building)) {
+		return 0;
+	}
+	return vehicle ? 2 : 1;
+}
+
+void Chrono_Collect(SuperClass const * warp, ObjectClass * object)
+{
+	if (object == nullptr || object->WhatAmI() != AbstractType::Building || Sphere_Keys(warp) == nullptr) {
+		return;
+	}
+	BuildingClass * const building = static_cast<BuildingClass *>(object);
+	if (std::find(Shifting.begin(), Shifting.end(), building) == Shifting.end()
+		&& Chrono_Building_Mode(warp, building) != 0) {
+		Shifting.push_back(building);
+	}
+}
+
+void Chrono_Shift_Buildings(SuperClass * warp, CellStruct const & cell)
+{
+	std::vector<BuildingClass *> buildings;
+	buildings.swap(Shifting);
+	KindKeys const * const keys = Sphere_Keys(warp);
+	if (keys == nullptr) {
+		return;
+	}
+	CellStruct const delta{static_cast<short>(cell.X - warp->ChronoMapCoords.X),
+		static_cast<short>(cell.Y - warp->ChronoMapCoords.Y)};
+	for (BuildingClass * const building : buildings) {
+		// Asked again: what the walk did may have changed the answer.
+		int const mode = Chrono_Building_Mode(warp, building);
+		if (mode != 0) {
+			Shift_Building(warp, building, delta, mode == 2, keys->BlowUnplaceable);
+		}
+	}
+}
+
 bool Own_Anim(SuperWeaponTypeClass const * type)
 {
 	return In_Series() && type != nullptr && Animating(type->Type)
@@ -400,6 +524,7 @@ AnimTypeClass * Type_Anim(SuperClass const * super, AnimTypeClass * given, bool 
 void Reset_Super_Kinds()
 {
 	Keys.clear();
+	Shifting.clear();
 }
 
 } // namespace Gamma2

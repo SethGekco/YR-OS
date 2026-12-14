@@ -9,6 +9,8 @@
 // 0x37C bytes); the comments give the frame offsets of the locals (esp
 // after the four pushes).
 
+#include "library/gamma2uicolors.h"
+#include "library/library.h"
 #include "ui/ownerdraw.h"
 #include "audio/vocclass.h"
 #include "bitfont/bitfont.h"
@@ -282,15 +284,23 @@ std::intptr_t OwnerDraw::ComboDropWindowHandlerProc(void * window, unsigned mess
 			}
 			if (index == hover) {
 				RectangleStruct const fill{left, top, rowWidth, itemHeight}; // 0x108
-				unsigned const color = comboElement != nullptr && comboElement->Byte(ComboAltLook) != 0
+				unsigned color = comboElement != nullptr && comboElement->Byte(ComboAltLook) != 0
 					? AltSelectionFillColor   // 0xAC4880
 					: ListSelectionFillColor; // 0xAC4604
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma2 [UISettings] Color.Combobox.Selection= (Ares 0.2).
+					color = Library::Gamma2::Ui_Color(Library::Gamma2::Ui_Combobox, color);
+				}
 				DSurface::Alternate->FillRect(fill, ColorRefToPixel(color)); // slot 5
 			}
 			LTRBStruct area{left + 3, top, left + rowWidth, top + itemHeight}; // 0x8C
 			unsigned color = PrimaryTextColor; // 0xAC18A4
 			if (comboElement != nullptr && comboElement->Byte(ComboAltLook) != 0) {
 				color = AltComboTextColor; // 0xAC1CB0
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 [UISettings] Color.Combobox.Text= (Ares 0.2).
+				color = Library::Gamma2::Ui_Color(comboElement != nullptr && comboElement->Byte(ComboAltLook) != 0 ? Library::Gamma2::Ui_Observer : Library::Gamma2::Ui_Combobox, color);
 			}
 			if (index < ComboColorCount && comboElement != nullptr && comboElement->Word(ComboColors + index * 4) >= 0) {
 				// The item's colour is the text's (quirk kept: also when the

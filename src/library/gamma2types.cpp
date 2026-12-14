@@ -22,6 +22,7 @@ namespace {
 
 std::unordered_map<std::string, int> Thickness;    // LaserThickness= by the weapon's ID, upper case
 std::unordered_map<std::string, bool> ChronoAllow; // Chronoshift.Allow= by the type's ID, upper case
+std::unordered_map<std::string, bool> ChronoVehicle; // [BuildingType] Chronoshift.IsVehicle=, likewise
 std::unordered_map<std::string, int> RepairVoice;  // VoiceIFVRepair= by the type's ID, upper case
 std::unordered_map<std::string, double> CurtainModifier; // IronCurtain.Modifier= by the type's ID, upper case
 
@@ -70,6 +71,11 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 		bool const before = found != ChronoAllow.end() ? found->second : true;
 		ChronoAllow[Upper(type->ID)] = ini->ReadBool(type->ID, "Chronoshift.Allow", before);
 	}
+	if (type->WhatAmI() == AbstractType::BuildingType && ini->Exists(type->ID, "Chronoshift.IsVehicle")) {
+		auto const found = ChronoVehicle.find(Upper(type->ID));
+		bool const before = found != ChronoVehicle.end() && found->second;
+		ChronoVehicle[Upper(type->ID)] = ini->ReadBool(type->ID, "Chronoshift.IsVehicle", before);
+	}
 	Read_Jammer(type, ini);
 	Read_Emp(type, ini);
 	Read_Art_Keys(type, ini);
@@ -106,6 +112,15 @@ bool Chrono_Allowed(TechnoTypeClass const * type)
 	return found == ChronoAllow.end() || found->second;
 }
 
+bool Chrono_Is_Vehicle(TechnoTypeClass const * type)
+{
+	if (!In_Series() || type == nullptr || ChronoVehicle.empty()) {
+		return false;
+	}
+	auto const found = ChronoVehicle.find(Upper(type->ID));
+	return found != ChronoVehicle.end() && found->second;
+}
+
 bool Repair_Voice(TechnoClass const * techno, WeaponTypeClass const * weapon, int * voice)
 {
 	if (!In_Series() || techno == nullptr || weapon == nullptr || weapon->Damage >= 0 || voice == nullptr) {
@@ -138,6 +153,7 @@ void Reset_Types()
 {
 	Thickness.clear();
 	ChronoAllow.clear();
+	ChronoVehicle.clear();
 	RepairVoice.clear();
 	CurtainModifier.clear();
 	Reset_Jammers();

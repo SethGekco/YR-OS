@@ -5,6 +5,8 @@
 
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "library/gamma2uicolors.h"
+#include "library/library.h"
 #include "platform/com.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -319,6 +321,12 @@ int OwnerDraw::RegisterChildControlProc(void * window, std::intptr_t param)
 	SelectedTabTextColor = 0xAAAA;
 	TooltipBackgroundColor = 0x221B0B;
 	UnusedDarkAccentColor = 0x443716;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 [UISettings] Color.Border1=, Color.Border2=,
+		// Color.Text=, Color.Selection=, Color.Disabled=, Color.Observer.*
+		// (Ares 0.2).
+		Library::Gamma2::Ui_Global_Colors();
+	}
 	if (Unsorted::PCXInitialized == 0) {
 		InitUIColorShifts(); // 0x61F190 inline
 		LoadPCXFiles();      // 0x61F210
@@ -633,6 +641,12 @@ void InitCommonDialogStuff()
 	SelectedTabTextColor = 0xAAAA;     // 0xAC4608
 	TooltipBackgroundColor = 0x221B0B; // 0xAC48B0
 	UnusedDarkAccentColor = 0x443716;  // 0xAC1B90
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 [UISettings] Color.Border1=, Color.Border2=,
+		// Color.Text=, Color.Selection=, Color.Disabled=, Color.Observer.*
+		// (Ares 0.2).
+		Library::Gamma2::Ui_Global_Colors();
+	}
 }
 
 // gamemd 0x610570 OwnerDraw::ReleaseChildWindowProc(HWND, LPARAM) (?)

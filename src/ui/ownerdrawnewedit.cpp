@@ -9,6 +9,8 @@
 // The ledger's 0x615390 is the last byte of its `add esp, 0xB0` before
 // that `ret`: a part of it, marked with it.
 
+#include "library/gamma2uicolors.h"
+#include "library/library.h"
 #include "ui/ownerdraw.h"
 #include "graphics/surface.h"
 #include "platform/keyboard.h"
@@ -216,8 +218,13 @@ std::intptr_t OwnerDraw::NewEditHandlerProc(void * window, unsigned message, std
 			display.Left += 2;
 			RectangleStruct area{display.Left, display.Top, display.Right - display.Left + 1, display.Bottom - display.Top + 1};
 			CaretHidden = element->NewEditCaretBlinkState; // 0xAC48C8; +0x4C
+			unsigned ink = PrimaryTextColor; // 0xAC18A4
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 [UISettings] Color.Edit.Text= (Ares 0.2).
+				ink = Library::Gamma2::Ui_Color(Library::Gamma2::Ui_Edit, ink);
+			}
 			DrawEditText(DSurface::Alternate, &area, element->NewEditText->PeekBuffer(), element->NewEditCaretIndex,
-				element->Font, PrimaryTextColor, &element->EditTextScrollStart, element->HasFocus != 0,
+				element->Font, ink, &element->EditTextScrollStart, element->HasFocus != 0,
 				((element->NewEditStyleFlags >> 5) & 1) != 0, false, 0); // 0x623880; +0x64, 0xAC18A4, +0x44, +0x38; ES_PASSWORD
 			Platform::Validate_Rect(window, nullptr); // 0x7E1478
 		}

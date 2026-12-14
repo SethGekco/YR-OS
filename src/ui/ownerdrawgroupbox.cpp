@@ -5,6 +5,8 @@
 // rectangles and points. The executable's body runs from 0x61E700 to
 // 0x61EC93 (HotkeyHandler follows at 0x61ECA0).
 
+#include "library/gamma2uicolors.h"
+#include "library/library.h"
 #include "ui/ownerdraw.h"
 #include "bitfont/bitfont.h"
 #include "drawing/drawing.h"
@@ -88,7 +90,12 @@ std::intptr_t OwnerDraw::GroupBoxButtonHandlerProc(void * window, unsigned messa
 	while (text[length] != 0) {
 		++length;
 	}
-	PrintTextFixedLength(PrimaryTextColor, nullptr, &title, text, static_cast<int>(length), 0, 0, DSurface::Alternate, 0); // 0x6211D0; 0xAC18A4, 0x887310
+	unsigned ink = PrimaryTextColor; // 0xAC18A4
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 [UISettings] Color.Groupbox.Text= (Ares 0.2).
+		ink = Library::Gamma2::Ui_Color(Library::Gamma2::Ui_Groupbox, ink);
+	}
+	PrintTextFixedLength(ink, nullptr, &title, text, static_cast<int>(length), 0, 0, DSurface::Alternate, 0); // 0x6211D0; 0x887310
 
 	// Two rings, light outside and shadow inside on the top and left and
 	// the other way round on the bottom and right (the stack pair at

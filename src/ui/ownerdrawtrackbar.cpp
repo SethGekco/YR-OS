@@ -4,6 +4,8 @@
 // jump table); the strings it loads are its pictures' names (0x835A00 to
 // 0x835A2C) and swprintf's "%d" (0x81B3D0).
 
+#include "library/gamma2uicolors.h"
+#include "library/library.h"
 #include "ui/ownerdraw.h"
 #include "audio/vocclass.h"
 #include "drawing/drawing.h"
@@ -301,6 +303,10 @@ std::intptr_t OwnerDraw::TrackBarHandlerProc(void * window, unsigned message, st
 			unsigned textColor = PrimaryTextColor; // 0xAC18A4
 			if (disabled) {
 				textColor = DisabledTextColor; // 0xAC1CB4
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 [UISettings] Color.Slider.Text=, .Disabled= (Ares 0.2).
+				textColor = Library::Gamma2::Ui_Color(Library::Gamma2::Ui_Slider, textColor);
 			}
 			LTRBStruct area{display.Right - 0x31, display.Top, display.Right, display.Bottom};
 			DrawWideText(DSurface::Alternate, text, &area, element->Font, textColor, 5, 0xC, 0, 0, 0); // 0x621040; +0x64

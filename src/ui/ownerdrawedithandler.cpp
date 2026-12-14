@@ -4,6 +4,8 @@
 // the stack probe 0x7CA650) to its last `ret` at 0x6149A8, then `nop`s to
 // Edit_Text at 0x6149B0.
 
+#include "library/gamma2uicolors.h"
+#include "library/library.h"
 #include "ui/ownerdraw.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
@@ -252,7 +254,12 @@ std::intptr_t OwnerDraw::EditHandlerProc(void * window, unsigned message, std::u
 			Edit_Text(window, EditPaintText, 0x1400, &caret);
 			RectangleStruct area{display.Left, display.Top, display.Right - display.Left + 1, display.Bottom - display.Top + 1};
 			auto const drawStyle = static_cast<std::uint32_t>(Platform::Get_Window_Long(window, -16)); // GWL_STYLE again
-			DrawEditText(DSurface::Alternate, &area, EditPaintText, caret, element->Font, PrimaryTextColor,
+			unsigned ink = PrimaryTextColor; // 0xAC18A4
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 [UISettings] Color.Edit.Text= (Ares 0.2).
+				ink = Library::Gamma2::Ui_Color(Library::Gamma2::Ui_Edit, ink);
+			}
+			DrawEditText(DSurface::Alternate, &area, EditPaintText, caret, element->Font, ink,
 				&element->EditTextScrollStart, element->HasFocus != 0, ((drawStyle >> 5) & 1) != 0, false,
 				0); // 0x623880; +0x64, 0xAC18A4, +0x44, +0x38; ES_PASSWORD
 			Platform::Validate_Rect(window, nullptr); // 0x7E1478

@@ -1217,6 +1217,11 @@ void Warp(SuperClass & super, ObjectClass * object, CellStruct const & offset, C
 	MapClass & map = MapClass::Instance;
 	RulesClass const * const rules = RulesClass::Instance;
 	if ((object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 chronoshifted buildings (Ares 0.2): noted here,
+			// moved after the walk.
+			Library::Gamma2::Chrono_Collect(&super, object);
+		}
 		return;
 	}
 	FootClass * const foot = static_cast<FootClass *>(object);
@@ -1418,6 +1423,11 @@ void LaunchChronoWarp(SuperClass & super, CellStruct const & cell, bool isPlayer
 				Warp(super, object, by, cell);
 			}
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 chronoshifted buildings (Ares 0.2): the buildings
+		// the walk noted.
+		Library::Gamma2::Chrono_Shift_Buildings(&super, cell);
 	}
 	Announce("EVA_ChronosphereActivated");
 	if (isPlayer) {
