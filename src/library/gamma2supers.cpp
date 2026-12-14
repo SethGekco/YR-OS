@@ -9,6 +9,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma7.h"
 #include "map/mapclass.h"
 #include "radar/radarclass.h"
 #include "radar/radareventclass.h"
@@ -140,11 +141,12 @@ void Read_Super_Keys(SuperWeaponTypeClass * type, INIClass * ini)
 			keys.AffectsHouse = mask;
 		}
 	}
-	static char const * const Targets[6] = {"land", "water", "empty", "infantry", "units", "buildings"};
-	static int const TargetBits[6] = {Target_Land, Target_Water, Target_Empty, Target_Infantry, Target_Units,
-		Target_Buildings};
+	// Gamma 7 (Ares 0.9): `none`, no restriction, the seventh.
+	static char const * const Targets[7] = {"land", "water", "empty", "infantry", "units", "buildings", "none"};
+	static int const TargetBits[7] = {Target_Land, Target_Water, Target_Empty, Target_Infantry, Target_Units,
+		Target_Buildings, 0};
 	if (ini->ReadString(section, "SW.AffectsTarget", "", value, sizeof value) > 0) {
-		int const mask = Mask(value, Targets, TargetBits, 6);
+		int const mask = Mask(value, Targets, TargetBits, Gamma7::Targets_Named());
 		if (mask != -1) {
 			keys.AffectsTarget = mask;
 		}

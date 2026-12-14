@@ -21,7 +21,9 @@ class HouseClass;
 class InfantryClass;
 class INIClass;
 class ObjectClass;
+class SuperClass;
 class Surface;
+class SuperWeaponTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
 class UnitClass;
@@ -407,6 +409,92 @@ void Read_Alternates(CCINIClass * ini);
 bool Has_Alternates();
 bool Alternate_Met(HouseClass const * house, char const * group);
 void Reset_Alternates();
+
+// Super weapons granted and withheld (0.9; gamma7supers.cpp):
+// [BuildingType] SuperWeapons= (a list besides SuperWeapon= and
+// SuperWeapon2=; Read_Super_Buildings, with [TechnoType] InhibitorRange=,
+// default Sight=); [SuperWeapon] SW.RequiredHouses= (countries; default
+// all), SW.ForbiddenHouses=, SW.AuxBuildings= (one of them working),
+// SW.NegBuildings= (none of them working), SW.Inhibitors=,
+// SW.AnyInhibitor= (Read_Super_Keys, from Library::Read_Super_Weapon_Type).
+// - Super_Given (HouseClass::AISupers, UpdateSuperWeaponsUnavailable,
+//   after gamemd's own scan of the house's buildings): the weapon is the
+//   house's when one of its buildings grants it (SuperWeapon=,
+//   SuperWeapon2=, an upgrade's when the weapon's AuxBuilding= works too,
+//   or the list) and Super_Allowed (the country, auxiliary and negative
+//   buildings); powered when one of those buildings has power. An upgrade
+//   no longer stands in for an AuxBuilding= (Upgrade_Aux_Counts, in
+//   Gamma 1's test).
+// - Detected_Super (BuildingClass::Place's EVA): SuperWeapon= when the
+//   owner may have it, else the first listed one it may have, else none.
+// - Anim_Super (the building's charge animations): SuperWeapon=, or
+//   without it the first listed one the owner may have that no auxiliary
+//   or negative building decides.
+// - Listed_Super (Gamma 6's launch sites too); Inhibited (Gamma 6's range
+//   check, NoCursor): an enemy (not allied) techno of a listed type
+//   (SW.AnyInhibitor=: any) within its InhibitorRange= cells of the
+//   target cell, a building only when powered or overpowered and with its
+//   NeedsEngineer= engineer.
+// Modelled: buildings counted working as gamemd's AuxBuilding test counts
+// them (ActiveBuildingTypes); the cell under the inhibitor's centre;
+// SuperWeapon= and SuperWeapon2= keep their own special cases (the AI's
+// building choices, the sidebar, spies, EMP immunity).
+void Read_Super_Buildings(TechnoTypeClass const * type, INIClass * ini);
+void Read_Super_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+bool Listed_Super(BuildingTypeClass const * type, int index);
+bool Super_Allowed(HouseClass const * house, int index);
+bool Super_Given(HouseClass const * house, int index, bool given, bool * powered);
+bool Upgrade_Aux_Counts();
+int Detected_Super(BuildingClass const * building, int index);
+int Anim_Super(BuildingClass const * building);
+int Inhibitor_Range(TechnoTypeClass const * type);
+bool Inhibited(SuperWeaponTypeClass const * type, HouseClass const * firer, CellStruct const & cell);
+void Reset_Supers();
+
+// The AI's super weapon targeting (0.9; gamma7superai.cpp): [SuperWeapon]
+// SW.AIRequiresTarget= (none, land, water, empty, infantry, units,
+// buildings, all), SW.AIRequiresHouse= (owner, allies, team, enemies,
+// others, all) and the modes SW.AITargeting=MultiMissile, HunterSeeker
+// and EnemyBase (Read_AI_Keys; AI_Mode answers Gamma 2's AI_Targeting
+// first; a hunter seeker's default mode is HunterSeeker). The AI keys
+// default by the mode (Nuke, LightningStorm, Offensive, Stealth: infantry,
+// units, buildings of enemies (a sonar pulse: water); PsychicDominator:
+// infantry, units of all; GeneticMutator: infantry of all; MultiMissile:
+// buildings, of enemies (modelled: the table's "none" as never the
+// firer's side); the rest none). They filter, for the AI and for
+// SW.AutoFire= weapons:
+// - AI_Holds (Gamma 2's AI_Fire): Nuke, LightningStorm, PsychicDominator,
+//   Offensive, MultiMissile, HunterSeeker and EnemyBase wait for a
+//   favourite enemy.
+// - AI_Begin and AI_End (around Gamma 2's AI_Fire) note the weapon;
+//   AI_Skips (HouseClass::PickIonCannonTarget, Fire_PsyDom,
+//   Fire_GenMutator, Gamma 2's Stealth, MultiMissile) passes over a
+//   candidate the AI keys refuse or the ranges, designators and
+//   inhibitors (Gamma 6's Out_Of_Range; not when map action 35 set a
+//   preferred target type); AI_Refuses (HouseClass::Fire_SW) refuses the
+//   noted weapon's cell so, the preferred cells of map actions 135 and
+//   140 excepted.
+// - AI_Cell (Gamma 2's AI_Target): HunterSeeker at no target,
+//   EnemyBase at the favourite enemy's base centre, MultiMissile at the
+//   preferred target cell, else the candidate with the most threat in
+//   the firer's estimates over the 3x3 regions around it (a cloaked one:
+//   0 to 100 at random).
+// - Targets_Named: SW.RequiresTarget= and SW.AffectsTarget= take `none`
+//   (no restriction).
+// Modelled: Stealth's first cloaked candidate, as before.
+enum { Targeting_MultiMissile = 12, Targeting_HunterSeeker = 13, Targeting_EnemyBase = 14 };
+int Targets_Named();
+void Read_AI_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+int AI_Mode(SuperWeaponTypeClass const * type);
+int AI_Requires_Target(SuperWeaponTypeClass const * type, int fallback);
+int AI_Requires_House(SuperWeaponTypeClass const * type, int fallback);
+bool AI_Holds(HouseClass const * house, SuperClass const * super);
+void AI_Begin(HouseClass const * house, SuperClass const * super);
+void AI_End();
+bool AI_Skips(HouseClass const * house, ObjectClass const * object, CellStruct const * cell);
+int AI_Cell(HouseClass const * house, SuperClass const * super, CellStruct & cell);
+bool AI_Refuses(HouseClass const * house, int index, CellStruct const & cell);
+void Reset_AI();
 
 } // namespace Gamma7
 } // namespace Library

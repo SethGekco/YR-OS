@@ -2706,6 +2706,13 @@ void HouseClass::UpdateSuperWeaponsUnavailable()
 				}
 			}
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 (Ares 0.9): SuperWeapons= lists, an upgrade's
+			// AuxBuilding= and the SW.* availability keys.
+			if (!Defeated) {
+				available = Library::Gamma7::Super_Given(this, index, available, &powered);
+			}
+		}
 		SuperWeaponTypeClass * const type = Supers.Items[index]->Type; // +0x28
 		// LIBRARY Gamma6 (Ares 0.8): campaigns keep their super weapons.
 		if (type->DisableableFromShell && !(Library::Points ? Library::Gamma6::Super_Weapons_Allowed() : Unsorted::SWAllowed)) { // +0xE7; 0xA8B263

@@ -12,6 +12,7 @@
 #include "game/globals.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -430,6 +431,11 @@ void HouseClass::AISupers()
 			if (given) {
 				break;
 			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 (Ares 0.9): SuperWeapons= lists, an upgrade's
+			// AuxBuilding= and the SW.* availability keys.
+			given = Library::Gamma7::Super_Given(this, index, given, nullptr);
 		}
 
 		SuperClass * const granted = Supers.Items[index];

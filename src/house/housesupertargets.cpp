@@ -188,6 +188,12 @@ void HouseClass::Fire_GenMutator(SuperClass * super)
 		}
 		bool const onBridge = soldier->OnBridge; // +0x8C
 		CellClass * const centre = soldier->GetCell(); // slot 111
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 (Ares 0.9): the AI's requirements and extras.
+			if (Library::Gamma7::AI_Skips(this, soldier, &centre->MapCoords)) {
+				continue;
+			}
+		}
 		int count = 0;
 		// Quirk: ten cells, one more than the nine of a spread of 1
 		// (CellSpread::NumCells[1]); the tenth is the first of the next
@@ -238,6 +244,12 @@ void HouseClass::Fire_PsyDom(SuperClass * super)
 			continue;
 		}
 		CellClass * const centre = foot->GetCell(); // slot 111
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 (Ares 0.9): the AI's requirements and extras.
+			if (Library::Gamma7::AI_Skips(this, foot, &centre->MapCoords)) {
+				continue;
+			}
+		}
 		int count = 0;
 		// Quirk: 38 cells, one more than the 37 of a spread of 3.
 		for (int spread = 0; spread < 38; ++spread) {
@@ -467,6 +479,12 @@ CellStruct * HouseClass::PickIonCannonTarget(CellStruct * result) const
 				}
 			}
 			value = random.RandomRanged(0, best + 10); // 0x65C7E0
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma7 (Ares 0.9): the AI's requirements and extras.
+			if (Library::Gamma7::AI_Skips(this, techno, nullptr)) {
+				continue;
+			}
 		}
 		if (!eligible) {
 			continue;

@@ -29,6 +29,7 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Name_Keys(type, ini);
 	Read_Cash_Keys(type, ini);
 	Read_Spy_Keys(type, ini);
+	Read_Super_Buildings(type, ini);
 }
 
 void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini)
@@ -75,6 +76,8 @@ void Reset()
 	Reset_Cash();
 	Reset_Spy();
 	Reset_Alternates();
+	Reset_Supers();
+	Reset_AI();
 }
 
 } // namespace Gamma7

@@ -703,9 +703,10 @@ int BuildingClass::FirstActiveSWIdx() const
 		// reads the array of superweapon instances.
 		BuildingTypeClass const * const aux = SuperClass::Array.Items[index]->Type->AuxBuilding;
 		if constexpr (Library::Points) {
-			// LIBRARY Gamma1 (Ares 0.1): an upgrade in place will do.
+			// LIBRARY Gamma1 (Ares 0.1): an upgrade in place will do;
+			// Gamma7 (Ares 0.9): no longer.
 			if (aux != nullptr && Owner->ActiveBuildingTypes.GetItemCount(aux->ArrayIndex) == 0
-				&& !Library::Gamma1::Has_Upgrade(Owner, aux)) {
+				&& !(Library::Gamma7::Upgrade_Aux_Counts() && Library::Gamma1::Has_Upgrade(Owner, aux))) {
 				return -1;
 			}
 		} else {
@@ -724,9 +725,10 @@ int BuildingClass::SecondActiveSWIdx() const
 	if (index != -1) {
 		BuildingTypeClass const * const aux = SuperClass::Array.Items[index]->Type->AuxBuilding;
 		if constexpr (Library::Points) {
-			// LIBRARY Gamma1 (Ares 0.1): an upgrade in place will do.
+			// LIBRARY Gamma1 (Ares 0.1): an upgrade in place will do;
+			// Gamma7 (Ares 0.9): no longer.
 			if (aux != nullptr && Owner->ActiveBuildingTypes.GetItemCount(aux->ArrayIndex) == 0
-				&& !Library::Gamma1::Has_Upgrade(Owner, aux)) {
+				&& !(Library::Gamma7::Upgrade_Aux_Counts() && Library::Gamma1::Has_Upgrade(Owner, aux))) {
 				return -1;
 			}
 		} else {

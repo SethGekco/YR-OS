@@ -10,6 +10,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "particle/particlesystemclass.h"
 #include "library/alpha4.h"
 #include "library/gamma1.h"
@@ -573,7 +574,9 @@ void BuildingClass::UpdateAnimations()
 	// is not above ChargedAnimTime: Super goes and SuperTwo plays; above
 	// it, SuperThree goes and SuperFour plays. A ChargedAnimTime above
 	// 990 (the float at 0x7E44C4; the type's default is 999) turns it off.
-	if (Type->SuperWeapon != -1 && GetCurrentMission() != Mission::Construction // +0x16F0
+	// LIBRARY Gamma7 (Ares 0.9): a SuperWeapons= one without SuperWeapon=.
+	if ((Library::Points ? Library::Gamma7::Anim_Super(this) : Type->SuperWeapon) != -1
+		&& GetCurrentMission() != Mission::Construction // +0x16F0
 		&& GetCurrentMission() != Mission::Selling && !(Type->ChargedAnimTime > 990.0f)) { // +0x16E8
 		for (int i = 0; i < Owner->Supers.Count; ++i) { // +0x21C; +0x264, read each time
 			SuperClass const * const super = Owner->Supers.Items[i]; // +0x258
@@ -583,7 +586,7 @@ void BuildingClass::UpdateAnimations()
 			if constexpr (Library::Points) {
 				// LIBRARY Alpha4 SuperAnims (1.07): a clone by its index;
 				// Gamma1 (Ares 0.1): any weapon by its index alone.
-				if (!Library::Gamma1::Super_Anim_Of(super->Type, Type->SuperWeapon)) {
+				if (!Library::Gamma1::Super_Anim_Of(super->Type, Library::Gamma7::Anim_Super(this))) {
 					continue;
 				}
 			} else {

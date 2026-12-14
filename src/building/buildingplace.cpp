@@ -17,6 +17,7 @@
 #include "library/alpha7.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -129,7 +130,8 @@ void BuildingClass::Place(bool captured)
 			TabClass::Instance.RepaintSidebarSoon(3); // 0x6A60E0 on 0x87F7E8
 		}
 
-		if (Type->SuperWeapon != -1) { // +0x16F0
+		// LIBRARY Gamma7 (Ares 0.9): a SuperWeapons= one without SuperWeapon=.
+		if ((Library::Points ? Library::Gamma7::Anim_Super(this) : Type->SuperWeapon) != -1) { // +0x16F0
 			for (int i = 0; i < Owner->Supers.Count; ++i) { // +0x264
 				SuperClass * const super = Owner->Supers.Items[i]; // +0x258
 				// Quirk kept: the building's superweapon (a type index) is
@@ -137,7 +139,7 @@ void BuildingClass::Place(bool captured)
 				if constexpr (Library::Points) {
 					// LIBRARY Alpha4 SuperAnims (1.07): a clone by its index;
 					// Gamma1 (Ares 0.1): any weapon by its index alone.
-					if (!Library::Gamma1::Super_Anim_Of(super->Type, Type->SuperWeapon)) {
+					if (!Library::Gamma1::Super_Anim_Of(super->Type, Library::Gamma7::Anim_Super(this))) {
 						continue;
 					}
 				} else {
@@ -235,7 +237,8 @@ void BuildingClass::Place(bool captured)
 	// EVA tells the player about another house's superweapon.
 	if (!Owner->IsControlledByCurrentPlayer() && !Owner->IsAlliedWith(HouseClass::CurrentPlayer)
 		&& HouseClass::MuteSWLaunches == 0 && SessionClass::Instance.GameMode != 0) { // 0xA8B538; 0xA8B238
-		int const index = Type->SuperWeapon;
+		// LIBRARY Gamma7 (Ares 0.9): the first one the owner may have.
+		int const index = Library::Points ? Library::Gamma7::Detected_Super(this, Type->SuperWeapon) : Type->SuperWeapon;
 		bool announce = true;
 		if (index != -1) {
 			// SuperClass::Array at the type's index (the first house's
@@ -256,9 +259,10 @@ void BuildingClass::Place(bool captured)
 				aux = SuperClass::Array.Items[index]->Type->AuxBuilding; // +0x28; +0xC8
 			}
 			if constexpr (Library::Points) {
-				// LIBRARY Gamma1 (Ares 0.1): an upgrade in place will do.
+				// LIBRARY Gamma1 (Ares 0.1): an upgrade in place will do;
+				// Gamma7 (Ares 0.9): no longer.
 				if (aux != nullptr && Owner->ActiveBuildingTypes.GetItemCount(aux->ArrayIndex) == 0
-					&& !Library::Gamma1::Has_Upgrade(Owner, aux)) {
+					&& !(Library::Gamma7::Upgrade_Aux_Counts() && Library::Gamma1::Has_Upgrade(Owner, aux))) {
 					announce = false;
 				}
 			} else {

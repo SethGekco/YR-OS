@@ -10,6 +10,7 @@
 #include "housetype/housetypeclass.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -85,6 +86,12 @@ bool IsZeroCell(CellStruct const & cell)
 // gamemd 0x4FAE50 HouseClass::Fire_SW(int, const CellStruct&)
 bool HouseClass::Fire_SW(int index, CellStruct const & cell)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 (Ares 0.9): the AI's requirements and extras.
+		if (Library::Gamma7::AI_Refuses(this, index, cell)) {
+			return false;
+		}
+	}
 	// The weapon is read from Supers unchecked, as the original.
 	SuperClass * const super = Supers.Items[index]; // +0x258
 	SuperClass * dependent = nullptr;

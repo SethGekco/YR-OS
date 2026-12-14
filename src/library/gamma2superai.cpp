@@ -12,6 +12,7 @@
 #include "library/alpha3.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
+#include "library/gamma7.h"
 #include "map/mapclass.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
@@ -141,11 +142,12 @@ void Read_Super_AI_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
 	keys.ManualFire = ini->ReadBool(section, "SW.ManualFire", keys.ManualFire);
 	keys.ShowCameo = ini->ReadBool(section, "SW.ShowCameo", keys.ShowCameo);
 	char value[0x100];
-	static char const * const Targets[6] = {"land", "water", "empty", "infantry", "units", "buildings"};
-	static int const TargetBits[6] = {Target_Land, Target_Water, Target_Empty, Target_Infantry, Target_Units,
-		Target_Buildings};
+	// Gamma 7 (Ares 0.9): `none`, no restriction, the seventh.
+	static char const * const Targets[7] = {"land", "water", "empty", "infantry", "units", "buildings", "none"};
+	static int const TargetBits[7] = {Target_Land, Target_Water, Target_Empty, Target_Infantry, Target_Units,
+		Target_Buildings, 0};
 	if (ini->ReadString(section, "SW.RequiresTarget", "", value, sizeof value) > 0) {
-		int const mask = Mask(value, Targets, TargetBits, 6);
+		int const mask = Mask(value, Targets, TargetBits, Gamma7::Targets_Named());
 		if (mask != -1) {
 			keys.RequiresTarget = mask;
 		}
@@ -176,6 +178,11 @@ int AI_Targeting(SuperWeaponTypeClass const * type)
 {
 	if (!In_Series() || type == nullptr) {
 		return Targeting_None;
+	}
+	// Gamma 7 (Ares 0.9): MultiMissile, HunterSeeker, EnemyBase.
+	int const own = Gamma7::AI_Mode(type);
+	if (own != -1) {
+		return own;
 	}
 	AIKeys const * const keys = Keys_Of(type);
 	if (keys != nullptr && keys->Targeting != -1) {
@@ -209,7 +216,9 @@ int AI_Targeting(SuperWeaponTypeClass const * type)
 		case 4:
 			return Targeting_ParaDrop;    // DropPod (Gamma 6)
 		case 5:
-			return Targeting_NoTarget;    // HunterSeeker (Gamma 6)
+			// HunterSeeker (Gamma 6; Ares 0.9: its own mode).
+			return Gamma7::In_Series() ? static_cast<int>(Gamma7::Targeting_HunterSeeker)
+									   : static_cast<int>(Targeting_NoTarget);
 		case 6:
 			return Targeting_None;        // EMPulse (Gamma 6)
 		default:
@@ -227,6 +236,11 @@ bool AI_Target(HouseClass const * house, SuperClass const * super, CellStruct & 
 		return false;
 	}
 	SuperWeaponTypeClass const * const type = super->Type;
+	// Gamma 7 (Ares 0.9): MultiMissile, HunterSeeker and EnemyBase.
+	int const own = Gamma7::AI_Cell(house, super, cell);
+	if (own != -1) {
+		return own == 1;
+	}
 	switch (AI_Targeting(type)) {
 	case Targeting_NoTarget:
 		return true;
@@ -241,8 +255,9 @@ bool AI_Target(HouseClass const * house, SuperClass const * super, CellStruct & 
 		}
 		return !Is_Zero(cell);
 	case Targeting_Stealth: {
-		int const targets = Requires_Target(type);
-		int const required = Requires_House(type);
+		// Gamma 7 (Ares 0.9): the AI's own keys.
+		int const targets = Gamma7::AI_Requires_Target(type, Requires_Target(type));
+		int const required = Gamma7::AI_Requires_House(type, Requires_House(type));
 		int const houses = required != -1 ? required : Affects_Enemies;
 		for (int i = 0; i < TechnoClass::Array.Count; ++i) {
 			TechnoClass const * const techno = TechnoClass::Array.Items[i];
@@ -256,6 +271,9 @@ bool AI_Target(HouseClass const * house, SuperClass const * super, CellStruct & 
 			CellClass const * const there = MapClass::Instance.GetCellAt(at);
 			bool const water = there != nullptr && there->Land == LandType::Water;
 			if (targets != -1 && !Target_Allowed(targets, water, techno->WhatAmI())) {
+				continue;
+			}
+			if (Gamma7::AI_Skips(house, techno, &at)) {
 				continue;
 			}
 			cell = at;
@@ -274,7 +292,10 @@ bool AI_Target(HouseClass const * house, SuperClass const * super, CellStruct & 
 				|| building->Type == nullptr) {
 				continue;
 			}
-			if (building->Type->SuperWeapon == index || building->Type->SuperWeapon2 == index) {
+			// Gamma 7 (Ares 0.9): a SuperWeapons= list too, and powered.
+			if ((building->Type->SuperWeapon == index || building->Type->SuperWeapon2 == index
+					|| Gamma7::Listed_Super(building->Type, index))
+				&& (!Gamma7::In_Series() || building->HasPower)) {
 				// Gamma 6 (Ares 0.8, migration: "now centers on the firing
 				// building instead of using the origin"): the origin
 				// before.
@@ -294,6 +315,12 @@ bool AI_Fire(HouseClass * house, SuperClass * super)
 	if (!In_Series() || house == nullptr || super == nullptr) {
 		return false;
 	}
+	// Gamma 7 (Ares 0.9): a mode that needs a favourite enemy waits for
+	// one; the weapon is noted for its requirements and extras.
+	if (Gamma7::AI_Holds(house, super)) {
+		return true;
+	}
+	Gamma7::AI_Begin(house, super);
 	int const mode = AI_Targeting(super->Type);
 	switch (mode) {
 	case Targeting_Nuke:
@@ -324,6 +351,7 @@ bool AI_Fire(HouseClass * house, SuperClass * super)
 		break;
 	}
 	}
+	Gamma7::AI_End();
 	return true;
 }
 

@@ -4,6 +4,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/gamma7.h"
 #include "super/superweapontypeclass.h"
 #include "techno/technoclass.h"
 #include "text/stricmp.h"
@@ -56,7 +57,8 @@ double Distance_Squared(CellStruct const & from, CellStruct const & to)
 bool Grants(BuildingClass const * building, int index)
 {
 	BuildingTypeClass const * const type = building->Type;
-	if (type->SuperWeapon == index || type->SuperWeapon2 == index) {
+	// Gamma 7 (Ares 0.9): the SuperWeapons= list too.
+	if (type->SuperWeapon == index || type->SuperWeapon2 == index || Gamma7::Listed_Super(type, index)) {
 		return true;
 	}
 	for (BuildingTypeClass const * upgrade : building->Upgrades) {
@@ -143,6 +145,10 @@ bool Out_Of_Range(SuperWeaponTypeClass const * type, HouseClass const * firer, C
 {
 	if (!In_Series() || type == nullptr) {
 		return false;
+	}
+	// Gamma 7 (Ares 0.9): an enemy inhibitor near the cell.
+	if (Gamma7::Inhibited(type, firer, cell)) {
+		return true;
 	}
 	// 0.8's EMPulse: its cannons' ranges in place of the granting
 	// buildings' (gamma6empulse.cpp).
