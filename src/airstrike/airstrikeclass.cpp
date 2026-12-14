@@ -8,6 +8,7 @@
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/gamma2.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "saveload/classids.h"
@@ -322,7 +323,10 @@ void AirstrikeClass::Launch(ObjectClass * target)
 	}
 
 	if (FirstObject != nullptr) {
-		VocClass::PlayAt(RulesClass::Instance->AirstrikeAttackVoice, FirstObject->Location, nullptr); // 0x7509E0
+		// LIBRARY Gamma6 VoiceAirstrikeAttack= (Ares 0.7).
+		VocClass::PlayAt(Library::Points ? Library::Gamma6::Airstrike_Voice(Owner, FirstObject, false,
+			RulesClass::Instance->AirstrikeAttackVoice) : RulesClass::Instance->AirstrikeAttackVoice,
+			FirstObject->Location, nullptr); // 0x7509E0
 	}
 	Target = target;
 	if (target != nullptr && target->WhatAmI() == AbstractType::Building) { // slot 11
@@ -364,7 +368,10 @@ void AirstrikeClass::InvalidatePointer(AbstractClass * object)
 	if (object == Owner) {
 		if (unknown_bool_3D && Owner != nullptr && FirstObject != nullptr
 			&& Owner->Owner->IsControlledByCurrentPlayer()) { // +0x21C; 0x50B6F0
-			VocClass::PlayAt(RulesClass::Instance->AirstrikeAbortSound, FirstObject->Location, nullptr); // 0x7509E0
+			// LIBRARY Gamma6 VoiceAirstrikeAbort= (Ares 0.7).
+			VocClass::PlayAt(Library::Points ? Library::Gamma6::Airstrike_Voice(Owner, FirstObject, true,
+				RulesClass::Instance->AirstrikeAbortSound) : RulesClass::Instance->AirstrikeAbortSound,
+				FirstObject->Location, nullptr); // 0x7509E0
 		}
 		ClearTarget();
 		while (FirstObject != nullptr) {

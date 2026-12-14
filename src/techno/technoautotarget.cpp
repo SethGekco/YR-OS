@@ -5,6 +5,7 @@
 
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 
 #include "building/buildingclass.h"
@@ -283,15 +284,24 @@ bool TechnoClass::CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int
 		}
 		return engineer || occupier;
 	};
-	if (SessionClass::Instance.GameMode != 0 && target->Owner->Type->MultiplayPassive) { // +0x34; +0x1A6
-		if (!infantryTakesBuilding()) {
-			return false;
-		}
+	bool hostile = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 CivilianEnemy=, AutoRepel= and PlayerAutoRepel=
+		// (Ares 0.7): not neutral.
+		hostile = Library::Gamma6::Civilian_Enemy(this, target);
 	}
-	if (targetType->Insignificant && target->MindControlledBy == nullptr && !target->MindControlledByAUnit // +0x232; +0x2C0; +0x2C4
-		&& (target->WhatAmI() != AbstractType::Building || target->Owner->Type->MultiplayPassive)) {
-		if (!infantryTakesBuilding()) {
-			return false;
+	if (hostile) {
+	} else {
+		if (SessionClass::Instance.GameMode != 0 && target->Owner->Type->MultiplayPassive) { // +0x34; +0x1A6
+			if (!infantryTakesBuilding()) {
+				return false;
+			}
+		}
+		if (targetType->Insignificant && target->MindControlledBy == nullptr && !target->MindControlledByAUnit // +0x232; +0x2C0; +0x2C4
+			&& (target->WhatAmI() != AbstractType::Building || target->Owner->Type->MultiplayPassive)) {
+			if (!infantryTakesBuilding()) {
+				return false;
+			}
 		}
 	}
 	if (targetType->IsTrain && WhatAmI() == AbstractType::Infantry // +0xC94

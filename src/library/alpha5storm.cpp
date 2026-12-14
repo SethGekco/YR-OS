@@ -472,10 +472,14 @@ void Read_Ares_Storm(SuperWeaponTypeClass const * type, INIClass * ini)
 	}
 	char const * const section = type->ID;
 	char value[0x200];
-	// A key given, even empty ("\x01": not there).
+	// A key given (gamemd's loader keeps no empty value; ReadString trims
+	// every byte up to 0x20, so no sentinel default can mark a missing key).
 	auto const given = [&](char const * key) {
-		ini->ReadString(section, key, "\x01", value, sizeof(value));
-		return std::strcmp(value, "\x01") != 0;
+		if (!ini->Exists(section, key)) {
+			return false;
+		}
+		ini->ReadString(section, key, "", value, sizeof(value));
+		return true;
 	};
 	auto const number = [&](char const * key, Given<int> & field) {
 		if (given(key) && value[0] != '\0') {

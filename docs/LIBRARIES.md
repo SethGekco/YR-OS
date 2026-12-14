@@ -894,13 +894,13 @@ Sources `src/library/gamma6*.cpp`. Rows not built yet say "planned".
 | `[Projectile] Ranged`; `[Weapon] ProjectileRange` (0.7) | tags | built 12-14 (gamma6projectiles.cpp: the flight's own distance, kept in the projectile's Range) |
 | `[Projectile] BallisticScatter.Min`, `BallisticScatter.Max` (0.7) | tags | built 12-14 (gamma6projectiles.cpp; the FlakScatter Inviso extra stays the global's, as the page says) |
 | `[Warhead] PreventScatter` (0.7) | tags | built 12-14 (gamma6tags.cpp: gamemd's three attack scatters: a soldier hurt, an aircraft's target cell, a soldier's slow primary) |
-| `[TechnoType] CivilianEnemy`; `[CombatDamage] AutoRepel`, `PlayerAutoRepel` (0.7) | tags | planned |
-| `[General] TeamRetaliate` (0.7) | tags | planned |
-| `[TechnoType] DamageSparks`, `DamageSmokeParticleSystems`, `DamageSparksParticleSystems` (0.7) | tags | planned |
-| `[AudioVisual] DeactivateDimEMP`, `DeactivateDimOperator`, `DeactivateDimPowered` (0.7) | tags | planned |
-| Only unpowered units sparkle; EMP and Operator deactivation no longer do (0.7) | vanilla change | planned |
-| `[AircraftType] Smoke.Anim`, `Smoke.ChanceRed`, `Smoke.ChanceDead` (0.7) | tags | planned |
-| `[TechnoType] VoiceAirstrikeAttack`, `VoiceAirstrikeAbort` (0.7) | tags | planned |
+| `[TechnoType] CivilianEnemy`; `[CombatDamage] AutoRepel`, `PlayerAutoRepel` (0.7) | tags | built 12-14 (gamma6civil.cpp: over gamemd's two neutral tests in CanAutoTargetObject) |
+| `[General] TeamRetaliate` (0.7) | tags | built 12-14 (gamma6civil.cpp: at TookDamage's end, where gamemd only asks the source what it is) |
+| `[TechnoType] DamageSparks`, `DamageSmokeParticleSystems`, `DamageSparksParticleSystems` (0.7) | tags | built 12-14 (gamma6particles.cpp: over the DamageSparks field and the two filtered lists) |
+| `[AudioVisual] DeactivateDimEMP`, `DeactivateDimOperator`, `DeactivateDimPowered` (0.7) | tags | built 12-14 (gamma6dim.cpp: EMP, then Operator, then power; another reason keeps gamemd's half) |
+| Only unpowered units sparkle; EMP and Operator deactivation no longer do (0.7) | vanilla change | built 12-14 (gamma6dim.cpp: UnitClass::Update's DefaultSparkSystem sparks; Gamma 1's EMPulseSparkles animation is not these) |
+| `[AircraftType] Smoke.Anim`, `Smoke.ChanceRed`, `Smoke.ChanceDead` (0.7) | tags | built 12-14 (gamma6particles.cpp: SGRYSMK1 found once, at the read) |
+| `[TechnoType] VoiceAirstrikeAttack`, `VoiceAirstrikeAbort` (0.7) | tags | built 12-14 (gamma6voices.cpp: the designator's, then the first aircraft's) |
 | `[BuildingType] IsPassable` (0.7) | tags | planned |
 | `[Animation] MakeInfantryOwner` on the generic infantry death animations (0.7); the values `civilian` and `special` (0.8) | tags | planned |
 | `[Side] CampaignScore.Background`, `.Transition`, `.Animation` and the score screen's graphical text (0.7) | tags | planned |
@@ -920,7 +920,7 @@ Sources `src/library/gamma6*.cpp`. Rows not built yet say "planned".
 | Tech Academy: `[BuildingType] Academy.InfantryVeterancy`, `Academy.AircraftVeterancy`, `Academy.VehicleVeterancy`, `Academy.BuildingVeterancy`, `Academy.Types`, `Academy.Ignore` (0.8) | tags | planned |
 | Advanced Rubble: `[BuildingType] Rubble.Destroyed.Remove`, `.Owner`, `.Strength`, `.Anim`; `Rubble.Intact.Remove`, `.Owner`, `.Strength`, `.Anim` (0.8) | tags | planned |
 | `[InfantryType] Doggie` (Tiberian Fiends) (0.8) | tags | planned |
-| `[General] EnemyWrench` (0.8) | tags | planned |
+| `[General] EnemyWrench` (0.8) | tags | built 12-14 (gamma6voices.cpp, through the 0.8 wrench fix's Wrench_Hidden) |
 | Documentation only: DestroyAnim spelling, captions, anchors (0.6); the pages moved into folders, "memory management issues resolved" (0.7); the toggle power page folded in, cross-links (0.8) | notes | planned |
 
 ## Open decisions (the owner's)

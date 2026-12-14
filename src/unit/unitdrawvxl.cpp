@@ -4,6 +4,7 @@
 #include "unit/unitclass.h"
 
 #include "library/gamma1.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -364,7 +365,9 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 		colour |= static_cast<int>(TintWord(RulesClass::Instance->BerserkColor)); // +0x18AC
 	}
 	if (IsDeactivated()) { // 0x70FBD0
-		light /= 2;
+		// LIBRARY Gamma6 DeactivateDimEMP=, DeactivateDimOperator=,
+		// DeactivateDimPowered= (Ares 0.7).
+		light = Library::Points ? Library::Gamma6::Deactivated_Light(this, light) : light / 2;
 	}
 	DrawObject(screen, location, clip, light, colour); // slot 343
 	RectangleStruct const drawn = TerrainPaletteArea;

@@ -12,6 +12,7 @@
 #include "library/alpha8.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -42,7 +43,8 @@ void UnitClass::Update()
 		// listed building.
 		Library::Gamma2::Power_By(this);
 	}
-	if (IsDeactivated()) { // 0x70FBD0
+	// LIBRARY Gamma6 (Ares 0.7): only an unpowered unit sparks.
+	if (IsDeactivated() && !(Library::Points && Library::Gamma6::No_Sparks(this))) { // 0x70FBD0
 		// Sparks when (X / 10 + the frame + (Y / 10) * 65536 + the id) is a
 		// multiple of 30 (each division toward zero; the sum wraps).
 		CoordStruct const at = Location; // +0x9C

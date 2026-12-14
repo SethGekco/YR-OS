@@ -128,7 +128,8 @@ bool Wrench_Hidden(BuildingClass const * building)
 		return true;
 	}
 	bool const observer = HouseClass::Observer != nullptr && HouseClass::CurrentPlayer == HouseClass::Observer; // 0xAC1198, 0xA83D4C
-	return building->CloakState == 2 && !observer; // +0x220, cloaked
+	// EnemyWrench= (0.8; gamma6voices.cpp).
+	return (building->CloakState == 2 && !observer) || Enemy_Wrench_Hidden(building); // +0x220, cloaked
 }
 
 } // namespace Gamma6

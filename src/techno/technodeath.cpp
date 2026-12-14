@@ -17,6 +17,7 @@
 #include "library/gamma1.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -479,6 +480,17 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			ParticleSystemTypeClass * const system = GetTechnoType()->DamageParticleSystems.Items[i];
 			if (system->BehavesLike == 0) { // +0x2B4
 				smoke.AddItem(system);
+			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 DamageSmokeParticleSystems= (Ares 0.7): the
+			// list given, whatever its systems behave like.
+			int const own = Library::Gamma6::Damage_System_Count(GetTechnoType(), false);
+			if (own >= 0) {
+				smoke.Clear();
+				for (int i = 0; i < own; ++i) {
+					smoke.AddItem(Library::Gamma6::Damage_System(GetTechnoType(), false, i));
+				}
 			}
 		}
 		if (DamageParticleSystem == nullptr && smoke.Count > 0 && GetHeight() > -10) {

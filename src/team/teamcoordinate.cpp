@@ -7,6 +7,8 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma6.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -186,6 +188,11 @@ void TeamClass::TookDamage(FootClass * member, DamageState state, ObjectClass * 
 	}
 	// The source is asked what it is and the answer dropped.
 	(void)source->WhatAmI();
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 TeamRetaliate= (Ares 0.7): the members take the
+		// offender.
+		Library::Gamma6::Team_Retaliate(FirstUnit, Owner, source);
+	}
 }
 
 // gamemd 0x6EC3D0 TeamClass::FetchLeader() const (?)

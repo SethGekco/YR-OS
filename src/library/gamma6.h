@@ -26,6 +26,7 @@ class INIClass;
 class InfantryClass;
 class InfantryTypeClass;
 class ObjectClass;
+class ParticleSystemTypeClass;
 class Randomizer;
 class RulesClass;
 class TechnoClass;
@@ -178,6 +179,81 @@ bool Burn_Fuel(BulletClass * bullet, CoordStruct const & to);
 bool Prevent_Scatter(WarheadTypeClass const * warhead);
 bool Holds_Scatter(TechnoClass * attacker);
 void Reset_Projectiles();
+
+// 0.7's civilian enemies and team retaliation (gamma6civil.cpp), read by
+// Read_Techno_Type (Read_Civil_Keys) and Read_General.
+// - Civilian_Enemy (TechnoClass::CanAutoTargetObject, over gamemd's two
+//   neutral tests: a MultiplayPassive owner in multiplayer, an
+//   Insignificant=yes type): a [TechnoType] CivilianEnemy=yes target, or
+//   a civilian's (MultiplayPassive owner) whose target belongs to a house
+//   allied with the searcher's when [CombatDamage] AutoRepel= (a computer
+//   player's searcher) or PlayerAutoRepel= (a human's) says yes. Modelled:
+//   both tests lifted (the page: "considered an enemy").
+// - Team_Retaliate (TeamClass::TookDamage, its end, where gamemd only
+//   asks the source what it is): with [General] TeamRetaliate=yes the
+//   armed members without a target take the offender. Left out, as the
+//   page says: aircraft, ConsideredAircraft=yes units and parasites inside
+//   a victim, on either side (modelled: both); an allied offender. A
+//   member's target stands (not reset by a second offender).
+void Read_Civil_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Civil_General(CCINIClass * ini);
+bool Civilian_Enemy(TechnoClass * searcher, TechnoClass * target);
+void Team_Retaliate(FootClass * first, HouseClass const * owner, ObjectClass * source);
+void Reset_Civil();
+
+// 0.7's airstrike voices and 0.8's EnemyWrench= (gamma6voices.cpp), read
+// by Read_Techno_Type (Read_Voice_Keys) and Read_General.
+// - Airstrike_Voice (AirstrikeClass: the attack voice when the flight is
+//   made, the abort sound when the designator goes): [TechnoType]
+//   VoiceAirstrikeAttack= / VoiceAirstrikeAbort= of the designator, then
+//   of the flight's first aircraft, over the [AudioVisual] global
+//   (`live`); a name that is no sound is not given. (The page's "empty
+//   sound", to silence one, is a sound entry that plays nothing: gamemd's
+//   loader keeps no empty value.)
+// - Enemy_Wrench_Hidden (in Wrench_Hidden): [General] EnemyWrench=no
+//   hides the wrench from a player not allied with the owner; an observer
+//   sees it.
+void Read_Voice_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Voice_General(CCINIClass * ini);
+int Airstrike_Voice(TechnoClass const * designator, FootClass const * flight, bool abort, int live);
+bool Enemy_Wrench_Hidden(BuildingClass const * building);
+void Reset_Voices();
+
+// 0.7's deactivated units (gamma6dim.cpp), read by Read_General.
+// - Deactivated_Light (UnitClass's voxel draw, in place of gamemd's half):
+//   the first reason that holds: EMP ([AudioVisual] DeactivateDimEMP=,
+//   0.8), no operator (Gamma 1's Operator=: DeactivateDimOperator=, 0.65),
+//   no power (a PoweredUnit=yes type without a control centre, Gamma 2's
+//   PoweredBy=: DeactivateDimPowered=, 0.5); another reason (a killed
+//   driver) keeps gamemd's half. SHP vehicles were never dimmed.
+// - No_Sparks (UnitClass::Update's sparks of a deactivated unit): true
+//   unless the unit is unpowered (0.7: EMP and Operator no longer spark).
+int Deactivated_Light(UnitClass const * unit, int light);
+bool No_Sparks(UnitClass const * unit);
+void Read_Dim_General(CCINIClass * ini);
+void Reset_Dim();
+
+// 0.7's damage particle systems and aircraft smoke (gamma6particles.cpp),
+// read by Read_Techno_Type (Read_Particle_Keys).
+// - Damage_Sparks (TechnoClass::Update's sparks, over the type's
+//   DamageSparks field): [TechnoType] DamageSparks= (Cyborg= for an
+//   InfantryType, no otherwise; gamemd cleared the field on a read without
+//   the section).
+// - Damage_System_Count / Damage_System (the list Update draws sparks
+//   from, the list ReceiveDamage draws smoke from): DamageSparksParticle
+//   Systems= / DamageSmokeParticleSystems= in place of the type's
+//   DamageParticleSystems that behave as sparks / smoke; -1 when not
+//   given.
+// - Smoke_Chance / Smoke_Anim (AircraftClass::Update's smoke trail):
+//   [AircraftType] Smoke.ChanceRed= (10), Smoke.ChanceDead= (80, no
+//   health left), Smoke.Anim= (SGRYSMK1, found once at the read).
+void Read_Particle_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Damage_Sparks(TechnoTypeClass const * type);
+int Damage_System_Count(TechnoTypeClass const * type, bool sparks);
+ParticleSystemTypeClass * Damage_System(TechnoTypeClass const * type, bool sparks, int index);
+int Smoke_Chance(AircraftClass const * aircraft, int live);
+bool Smoke_Anim(AircraftClass const * aircraft, AnimTypeClass ** anim);
+void Reset_Particles();
 
 // CellSpread past 11 (new/cellspread; gamma6spread.cpp). Spread_Cells, in
 // MapClass::DamageArea for its ring (CellSpread + 0.99, truncated), after

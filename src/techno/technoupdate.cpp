@@ -4,6 +4,7 @@
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
+#include "library/gamma6.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "audio/audiocontroller.h"
@@ -527,7 +528,9 @@ void TechnoClass::Update()
 	// red or yellow sparking probability.
 	{
 		TechnoTypeClass * const type = GetTechnoType();
-		if (type->DamageSparks && GetHealthPercentage() < RulesClass::Instance->ConditionYellow // +0xC8F
+		// LIBRARY Gamma6 DamageSparks= (Ares 0.7).
+		if ((Library::Points ? Library::Gamma6::Damage_Sparks(type) : type->DamageSparks) // +0xC8F
+			&& GetHealthPercentage() < RulesClass::Instance->ConditionYellow
 			&& GetHeight() > -10) {
 			// A local list (vtable 0x7E4444, growing by 10), AddItem
 			// inlined.
@@ -536,6 +539,17 @@ void TechnoClass::Update()
 				ParticleSystemTypeClass * const system = type->DamageParticleSystems.Items[i]; // +0x77C
 				if (system->BehavesLike == 3) { // +0x2B4
 					sparks.AddItem(system);
+				}
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma6 DamageSparksParticleSystems= (Ares 0.7):
+				// the list given, whatever its systems behave like.
+				int const own = Library::Gamma6::Damage_System_Count(type, true);
+				if (own >= 0) {
+					sparks.Clear();
+					for (int i = 0; i < own; ++i) {
+						sparks.AddItem(Library::Gamma6::Damage_System(type, true, i));
+					}
 				}
 			}
 			if (SparkParticleSystem == nullptr && sparks.Count > 0) { // +0x308

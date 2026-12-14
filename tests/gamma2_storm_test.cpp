@@ -30,7 +30,12 @@ void TestStorm()
 	rules.LightningCellSpread = 10;
 	rules.LightningHitDelay = 10;
 	rules.LightningScatterDelay = 5;
+	// The rules' own clouds and sounds, which a storm without the keys
+	// keeps.
+	rules.WeatherConClouds.AddItem(AnimTypeClass::FindOrAllocate("G2RULECLOUD"));
+	rules.LightningSounds.AddItem(7);
 	int const clouds = rules.WeatherConClouds.Count;
+	int const sounds = rules.LightningSounds.Count;
 	SuperWeaponTypeClass & storm = *new SuperWeaponTypeClass("G2STORM"); // kept, as the other tests' types
 	SuperWeaponTypeClass & calm = *new SuperWeaponTypeClass("G2CALM");
 	SuperWeaponTypeClass & nuke = *new SuperWeaponTypeClass("G2SNUKE");
@@ -110,6 +115,8 @@ void TestStorm()
 	Swap_Storm_Rules(true);
 	Check("no keys: the rules'; ScatterCount=0: no scattered clouds", rules.LightningDamage == 200
 		&& rules.LightningCellSpread == 10 && rules.LightningScatterDelay == INT_MAX && rules.LightningHitDelay == 10);
+	Check("no keys: the rules' clouds and sounds stand", rules.WeatherConClouds.Count == clouds
+		&& rules.LightningSounds.Count == sounds);
 	Swap_Storm_Rules(false);
 	LightningStorm::Clear();
 	Swap_Storm_Rules(false);
@@ -127,6 +134,8 @@ void TestStorm()
 	rules.LightningCellSpread = saved[3];
 	rules.LightningHitDelay = saved[4];
 	rules.LightningScatterDelay = saved[5];
+	rules.WeatherConClouds.RemoveItem(rules.WeatherConClouds.Count - 1);
+	rules.LightningSounds.RemoveItem(rules.LightningSounds.Count - 1);
 }
 
 } // namespace

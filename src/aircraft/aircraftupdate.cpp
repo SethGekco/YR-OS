@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "library/alpha6.h"
 #include "library/gamma1.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -210,19 +211,33 @@ void AircraftClass::Update()
 	// without an SGRYSMK1 type the word before the array (-1) is taken as
 	// the type.
 	if (!(GetHealthPercentage() >= RulesClass::Instance->ConditionRed) && GetHeight() > 0) { // 0x5F5C60; +0x1708
-		int const chance = Health != 0 ? 10 : 80; // +0x6C
+		int chance = Health != 0 ? 10 : 80; // +0x6C
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 Smoke.ChanceRed= / .ChanceDead= (Ares 0.7).
+			chance = Library::Gamma6::Smoke_Chance(this, chance);
+		}
 		if (ScenarioClass::Instance->Random.RandomRanged(0, 99) < chance) {
 			CoordStruct const at = Location;
-			int const index = AnimTypeClass::FindIndex("SGRYSMK1"); // 0x817BD0; 0x427CB0
 			AnimTypeClass * smoke = nullptr;
-			if constexpr (Fixes::Enabled) {
-				// FIX AircraftSmokeNoType: the executable reads the word
-				// before AnimTypeClass's array as the type when there is no
-				// SGRYSMK1 (garbage C++ cannot reproduce); this makes the
-				// animation without a type (it removes itself at once).
-				smoke = index >= 0 ? AnimTypeClass::ArrayItems[index] : nullptr;
+			bool chosen = false;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma6 Smoke.Anim= (Ares 0.7): the type's, found
+				// once.
+				chosen = Library::Gamma6::Smoke_Anim(this, &smoke);
+			}
+			if (chosen) {
 			} else {
-				smoke = AnimTypeClass::ArrayItems[index]; // 0x8B4154, unchecked
+				int const index = AnimTypeClass::FindIndex("SGRYSMK1"); // 0x817BD0; 0x427CB0
+				if constexpr (Fixes::Enabled) {
+					// FIX AircraftSmokeNoType: the executable reads the word
+					// before AnimTypeClass's array as the type when there is
+					// no SGRYSMK1 (garbage C++ cannot reproduce); this makes
+					// the animation without a type (it removes itself at
+					// once).
+					smoke = index >= 0 ? AnimTypeClass::ArrayItems[index] : nullptr;
+				} else {
+					smoke = AnimTypeClass::ArrayItems[index]; // 0x8B4154, unchecked
+				}
 			}
 			Leave(smoke, at, 0);
 		}
