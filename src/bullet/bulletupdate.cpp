@@ -15,6 +15,7 @@
 #include "house/houseclass.h"
 #include "library/alpha2.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -522,7 +523,14 @@ void BulletClass::Update()
 	if (type->Trailer != nullptr) { // +0x2D8
 		int const delay = type->ScaledSpawnDelay != 0 ? type->ScaledSpawnDelay : type->SpawnDelay;
 		if (Unsorted::CurrentFrame % delay == 0) {
-			GameNew<AnimClass>(Type->Trailer, step.Coord, 1, 1, 0x600u, 0, false); // operator new(0x1C8), 0x421EA0
+			if constexpr (Library::Points) {
+				// LIBRARY Delta3 (Phobos 0.3): the trailer takes the firer's
+				// house.
+				Library::Delta3::Own_Anim(GameNew<AnimClass>(Type->Trailer, step.Coord, 1, 1, 0x600u, 0, false),
+					Library::Delta3::Bullet_House(this));
+			} else {
+				GameNew<AnimClass>(Type->Trailer, step.Coord, 1, 1, 0x600u, 0, false); // operator new(0x1C8), 0x421EA0
+			}
 		}
 	}
 

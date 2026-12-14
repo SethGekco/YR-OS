@@ -1,5 +1,6 @@
 #include "trigger/tactionclass.h"
 
+#include "library/delta3.h"
 #include "trigger/tactioncoords.h"
 
 #include "anim/animclass.h"
@@ -134,6 +135,8 @@ bool TActionClass::PlayAnimAtWP(HouseClass * house, ObjectClass *, TriggerClass 
 		// LIBRARY Gamma1 MakeInfantryOwner= (Ares 0.1): the trigger's
 		// house is invoker, killer and victim.
 		Library::Gamma1::Own_Mutation(anim, house, house, house);
+		// LIBRARY Delta3 (Phobos 0.3): the trigger's house owns it.
+		Library::Delta3::Own_Anim(anim, house);
 	}
 	return true;
 }

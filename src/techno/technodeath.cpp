@@ -15,6 +15,7 @@
 #include "library/alpha5.h"
 #include "library/alpha8.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -497,7 +498,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 					}
 					FootClass * const passenger = Passengers.RemoveFirstPassenger(); // 0x473430
 					if (passenger != nullptr) {
-						passenger->KillPassengers(passenger);  // 0x707CB0: its own passengers, itself the source
+						// 0x707CB0: its own passengers, itself the source
+						// (LIBRARY Delta3 (Phobos 0.3): the killer).
+						passenger->KillPassengers(Library::Points
+							? Library::Delta3::Nested_Killer(static_cast<TechnoClass *>(attacker), passenger) : passenger);
 						passenger->RegisterDestruction(static_cast<TechnoClass *>(attacker)); // slot 56
 						passenger->UnInit();                   // slot 62
 					}

@@ -29,6 +29,7 @@
 #include "library/alpha7.h"
 #include "library/delta1.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -369,7 +370,7 @@ void BulletClass::Detonate(CoordStruct const & coords)
 			} else if (Library::Gamma2::Abduct(this)) {
 			} else {
 				Library::Gamma1::Note_Detonating(this);
-				result = MapClass::DamageArea(coords, damage, Owner, WH, true, Owner != nullptr ? Owner->Owner : nullptr);
+				result = MapClass::DamageArea(coords, damage, Owner, WH, true, Library::Points ? Library::Delta3::Bullet_House(this) : (Owner != nullptr ? Owner->Owner : nullptr));
 				Library::Gamma1::Note_Detonating(nullptr);
 				if (!IsAlive) {
 					return;
@@ -377,7 +378,7 @@ void BulletClass::Detonate(CoordStruct const & coords)
 				nullified = result == DamageAreaResult::Nullified;
 			}
 		} else {
-			result = MapClass::DamageArea(coords, damage, Owner, WH, true, Owner != nullptr ? Owner->Owner : nullptr); // 0x489280
+			result = MapClass::DamageArea(coords, damage, Owner, WH, true, Library::Points ? Library::Delta3::Bullet_House(this) : (Owner != nullptr ? Owner->Owner : nullptr)); // 0x489280
 			if (!IsAlive) { // +0x90
 				return;
 			}
@@ -443,10 +444,17 @@ void BulletClass::Detonate(CoordStruct const & coords)
 	}
 	if (anim != nullptr) {
 		AnimClass * const made = GameNew<AnimClass>(anim, where, 0, 1, 0x2600u, Game::GetExplosionZAdjust(where), false);
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 (Phobos 0.3): the firer's house owns it.
+			Library::Delta3::Own_Anim(made, Library::Delta3::Bullet_House(this));
+		}
 		// Quirk kept: the rules' NukeWarhead strikes without its
 		// animation only when the animation could not be allocated.
 		if (made == nullptr && WH == RulesClass::Instance->NukeWarhead) { // +0xF8C
-			int const house = Owner != nullptr ? Owner->Owner->Type->ArrayIndex : -1; // +0x21C; +0x34; +0xB8
+			// LIBRARY Delta3 (Phobos 0.3): the firer's house, the firer gone.
+			HouseClass const * const firer = Library::Points ? Library::Delta3::Bullet_House(this) : nullptr;
+			int const house = Library::Points ? (firer != nullptr ? firer->Type->ArrayIndex : -1)
+				: (Owner != nullptr ? Owner->Owner->Type->ArrayIndex : -1); // +0x21C; +0x34; +0xB8
 			CellStruct const cell = CellOf(where);
 			if constexpr (Library::Points) {
 				// LIBRARY Alpha7 NukeDamage (CE): a nuke clone's payload
@@ -577,7 +585,7 @@ void BulletClass::NukeMaker()
 			}
 			BulletClass * const bullet = weapon->Projectile->CreateBullet(target, Owner,
 				Library::Alpha2::Nuke_Damage(clone, weapon->Damage), Library::Alpha2::Nuke_Warhead(clone, weapon->Warhead),
-				weapon->Speed, true);
+				weapon->Speed, Library::Delta3::Nuke_Bright(weapon, true)); // LIBRARY Delta3 Bright= (Phobos 0.3)
 			if (bullet == nullptr) {
 				return;
 			}
@@ -608,7 +616,8 @@ void BulletClass::NukeMaker()
 	}
 	WeaponTypeClass * const weapon = WeaponTypeClass::Array.Items[index]; // 0x88756C
 	// BulletTypeClass::CreateBullet (0x46B050), inlined.
-	BulletClass * const bullet = weapon->Projectile->CreateBullet(target, Owner, weapon->Damage, weapon->Warhead, weapon->Speed, true); // +0xA0, +0xA4, +0xAC, +0xA8
+	BulletClass * const bullet = weapon->Projectile->CreateBullet(target, Owner, weapon->Damage, weapon->Warhead, weapon->Speed,
+		Library::Points ? Library::Delta3::Nuke_Bright(weapon, true) : true); // +0xA0, +0xA4, +0xAC, +0xA8; LIBRARY Delta3 Bright= (Phobos 0.3)
 	if (bullet == nullptr) {
 		return;
 	}

@@ -5,6 +5,7 @@
 #include "library/alpha5.h"
 #include "library/alpha8.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
@@ -579,6 +580,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			}
 		}
 
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 (Phobos 0.3): the side the projectile left.
+			Library::Delta3::Note_Burst(this);
+		}
 		++CurrentBurstIndex;
 		int rof = GetROF(weaponIndex);
 		if (Berzerk) { // +0x298
@@ -669,11 +674,19 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			TargetLaserTimer.Start(15); // +0x3BC; the stale Clock word left alone
 		}
 
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 (Phobos 0.3): the laser, the bolt and the beams
+			// from the side the projectile left (the burst index before the
+			// step).
+			Library::Delta3::Effect_Burst(this, true);
+		}
 		if (weapon->IsLaser) { // +0x149
 			if (WhatAmI() == AbstractType::Building) {
 				// A building draws its turret weapon's laser; a prism tower's
 				// is thicker, thicker still with supporting prisms.
-				LaserDrawClass * const laser = CreateLaser(target, weaponIndex, GetTurretWeapon()->WeaponType,
+				// LIBRARY Delta3 (Phobos 0.3): the laser of the weapon firing.
+				LaserDrawClass * const laser = CreateLaser(target, weaponIndex,
+					Library::Points ? Library::Delta3::Laser_Weapon(this, weapon) : GetTurretWeapon()->WeaponType,
 					CoordStruct{0, 0, 0}); // slot 253; 0x6FD210
 				BuildingClass * const building = static_cast<BuildingClass *>(this);
 				if (laser != nullptr && building->Type == RulesClass::Instance->PrismType) { // +0x520; +0x498
@@ -685,11 +698,13 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 				}
 				if constexpr (Library::Points) {
 					// LIBRARY Alpha8 LaserSize= and IsBigLaser= (1.10).
-					Library::Alpha8::Laser_Size(laser, GetTurretWeapon()->WeaponType);
+					// (Delta 3: the weapon firing's keys.)
+					WeaponTypeClass * const lasing = Library::Delta3::Laser_Weapon(this, weapon);
+					Library::Alpha8::Laser_Size(laser, lasing);
 					// LIBRARY Gamma2 LaserThickness= (Ares 0.2).
-					Library::Gamma2::Laser_Thickness(laser, GetTurretWeapon()->WeaponType);
+					Library::Gamma2::Laser_Thickness(laser, lasing);
 					// LIBRARY Gamma2 PrismForwarding.Intensity= (Ares 0.2).
-					Library::Gamma2::Prism_Laser(building, laser, GetTurretWeapon()->WeaponType);
+					Library::Gamma2::Prism_Laser(building, laser, lasing);
 				}
 			} else {
 				LaserDrawClass * const laser = CreateLaser(target, weaponIndex, weapon, CoordStruct{0, 0, 0});
@@ -761,6 +776,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			}
 		}
 
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 (Phobos 0.3): the burst index back.
+			Library::Delta3::Effect_Burst(this, false);
+		}
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma7 [Weapon] Ammo= (Ares 0.B): the weapon's rounds.
 			Library::Gamma7::Use_Ammo(this, weapon);
@@ -1029,7 +1048,10 @@ CoordStruct * TechnoClass::FireRailgun(CoordStruct * result, CoordStruct const &
 	WeaponTypeClass * weapon)
 {
 	CoordStruct buffer;
-	CoordStruct const end = *target->GetCoords(&buffer); // slot 18
+	// LIBRARY Delta3 (Phobos 0.3): where the projectile aims (a building's
+	// TargetCoordOffset=, a bridge's height).
+	CoordStruct const end = Library::Points ? *Library::Delta3::Railgun_End(target, &buffer)
+		: *target->GetCoords(&buffer); // slot 18
 	// The line, in floats as the original keeps it.
 	float const sourceX = FPU::Chop_To_Float(static_cast<double>(source.X));
 	float const sourceY = FPU::Chop_To_Float(static_cast<double>(source.Y));
@@ -1144,6 +1166,10 @@ CoordStruct * TechnoClass::GetLeadAimCoords(CoordStruct * result)
 	CoordStruct aim{0, 0, 0}; // 0xB0EA90
 	if (Target != nullptr) { // +0x2B4
 		Target->GetCenterCoords(&aim); // slot 22
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 (Phobos 0.3): a building's TargetCoordOffset=.
+			Library::Delta3::Building_Aim(Target, &aim);
+		}
 		if (Target->WhatAmI() == AbstractType::Unit) {
 			UnitClass * const unit = static_cast<UnitClass *>(Target);
 			// A missing locomotor is _com_issue_error(E_POINTER) in the

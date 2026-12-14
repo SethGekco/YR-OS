@@ -8,6 +8,7 @@
 #include "library/alpha8.h"
 #include "library/beta1.h"
 #include "library/beta3.h"
+#include "library/delta3.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
@@ -1105,7 +1106,7 @@ void LaunchNuke(SuperClass & super, CellStruct const & cell, bool isPlayer)
 		BulletClass * bullet = nullptr;
 		if (!Fixes::Enabled || (weapon != nullptr && weapon->Projectile != nullptr)) { // FIX NukePayloadMissing
 			bullet = weapon->Projectile->CreateBullet(targetCell, nullptr, weapon->Damage, weapon->Warhead, weapon->Speed,
-				false); // +0xA0, +0xA4, +0xAC, +0xA8; 0x46B050
+				Library::Points ? Library::Delta3::Nuke_Bright(weapon, false) : false); // +0xA0, +0xA4, +0xAC, +0xA8; 0x46B050; LIBRARY Delta3 Bright= (Phobos 0.3)
 		}
 		if (!Fixes::Enabled || bullet != nullptr) { // FIX NukePayloadMissing
 			bullet->SetWeaponType(weapon); // 0x46B260
@@ -1682,7 +1683,7 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 				if (weapon != nullptr && weapon->Projectile != nullptr) {
 					bullet = weapon->Projectile->CreateBullet(targetCell, nullptr,
 						Library::Alpha2::Nuke_Damage(self, weapon->Damage), Library::Alpha2::Nuke_Warhead(self, weapon->Warhead),
-						weapon->Speed, false);
+						weapon->Speed, Library::Delta3::Nuke_Bright(weapon, false)); // LIBRARY Delta3 Bright= (Phobos 0.3)
 				}
 				if (bullet != nullptr) {
 					Library::Alpha2::Tag_Nuke(bullet, self, true);

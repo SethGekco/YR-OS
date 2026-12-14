@@ -5,6 +5,7 @@
 #include "house/houseclass.h"
 #include "library/alpha2.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma7.h"
 #include "library/gamma8.h"
 #include "library/library.h"
@@ -129,6 +130,8 @@ BulletClass::~BulletClass()
 		Library::Gamma8::Bullet_Gone(this);
 		// LIBRARY Delta2 Interceptable= (Phobos 0.2).
 		Library::Delta2::Forget_Bullet(this);
+		// LIBRARY Delta3 (Phobos 0.3): the firer's house.
+		Library::Delta3::Forget_Bullet(this);
 	}
 	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
 	BulletClass * const self = this;
@@ -470,6 +473,10 @@ void BulletClass::PointerExpired(AbstractClass * object, bool removed)
 {
 	ObjectClass::PointerExpired(object, removed); // 0x5F5230
 	if (Owner == object) { // +0xB0
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 (Phobos 0.3): the firer's house kept.
+			Library::Delta3::Firer_Gone(this);
+		}
 		Owner = nullptr;
 	}
 	if (Target == object) { // +0x10C

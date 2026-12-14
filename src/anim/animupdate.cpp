@@ -15,6 +15,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta3.h"
 #include "library/gamma11.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
@@ -199,7 +200,14 @@ void AnimClass::Update()
 			}
 		}
 		if (separation == 1 || (divide && Unsorted::CurrentFrame % separation == 0)) { // 0xA8ED84
-			GameNew<AnimClass>(Type->TrailerAnim, *GetCoords(&buffer), 1, 1, 0x600u, 0, false);
+			if constexpr (Library::Points) {
+				// LIBRARY Delta3 (Phobos 0.3): the trailer takes this one's
+				// owner.
+				Library::Delta3::Own_Anim(GameNew<AnimClass>(Type->TrailerAnim, *GetCoords(&buffer), 1, 1, 0x600u, 0, false),
+					Owner);
+			} else {
+				GameNew<AnimClass>(Type->TrailerAnim, *GetCoords(&buffer), 1, 1, 0x600u, 0, false);
+			}
 		}
 	}
 	// The drop zone marker goes once a building stands on it.

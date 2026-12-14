@@ -4,8 +4,13 @@
 
 #include "library/delta3.h"
 
+#include "anim/animclass.h"
 #include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "bullet/bulletclass.h"
 #include "cell/cellclass.h"
+#include "foot/footclass.h"
+#include "house/houseclass.h"
 #include "ini/iniclass.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
@@ -13,9 +18,29 @@
 #include "terraintype/terraintypeclass.h"
 #include "types/objecttypeclass.h"
 #include "types/technotypeclass.h"
+#include "types/weapontypeclass.h"
+
+#include <unordered_map>
 
 namespace Library {
 namespace Delta3 {
+
+namespace {
+
+// The burst index a shot's projectile left with.
+struct Burst
+{
+	TechnoClass const * Techno = nullptr;
+	int Before = 0;
+	int After = 0;
+	bool Swapped = false;
+};
+Burst burst;
+
+// Projectiles whose firer is gone: the firer's house.
+std::unordered_map<BulletClass const *, HouseClass *> firerHouses;
+
+} // namespace
 
 bool In_Series()
 {
@@ -72,6 +97,130 @@ void After_Self_Heal(TechnoClass * techno, int before)
 int Heal_Pip_Lift(TechnoClass const * techno)
 {
 	return In_Series() ? techno->GetTechnoType()->PixelSelectionBracketDelta : 0;
+}
+
+void Note_Burst(TechnoClass const * techno)
+{
+	burst = Burst{techno, techno->CurrentBurstIndex, 0, false};
+}
+
+void Effect_Burst(TechnoClass * techno, bool start)
+{
+	if (burst.Techno != techno) {
+		return;
+	}
+	if (start) {
+		if (!In_Series()) {
+			burst = Burst{};
+			return;
+		}
+		burst.After = techno->CurrentBurstIndex;
+		techno->CurrentBurstIndex = burst.Before;
+		burst.Swapped = true;
+		return;
+	}
+	if (burst.Swapped) {
+		techno->CurrentBurstIndex = burst.After;
+	}
+	burst = Burst{};
+}
+
+WeaponTypeClass * Laser_Weapon(TechnoClass * techno, WeaponTypeClass * weapon)
+{
+	return In_Series() ? weapon : techno->GetTurretWeapon()->WeaponType;
+}
+
+void Building_Aim(AbstractClass const * target, CoordStruct * aim)
+{
+	if (!In_Series() || target == nullptr || target->WhatAmI() != AbstractType::Building) {
+		return;
+	}
+	CoordStruct const & offset = static_cast<BuildingClass const *>(target)->Type->TargetCoordOffset;
+	aim->X += offset.X;
+	aim->Y += offset.Y;
+	aim->Z += offset.Z;
+}
+
+CoordStruct * Railgun_End(AbstractClass * target, CoordStruct * result)
+{
+	if (!In_Series()) {
+		return target->GetCoords(result);
+	}
+	if (target->WhatAmI() == AbstractType::Building) {
+		return static_cast<BuildingClass *>(target)->GetTargetCoords(result);
+	}
+	if ((target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Object)) == 0) {
+		// A cell: its centre, raised on a bridge (the projectile's aim).
+		return target->GetCenterCoords(result);
+	}
+	return target->GetCoords(result);
+}
+
+bool Nuke_Bright(WeaponTypeClass const * weapon, bool stock)
+{
+	return In_Series() && weapon != nullptr ? weapon->Bright : stock;
+}
+
+void Firer_Gone(BulletClass const * bullet)
+{
+	if (In_Series() && bullet->Owner != nullptr) {
+		firerHouses[bullet] = bullet->Owner->Owner;
+	}
+}
+
+HouseClass * Bullet_House(BulletClass const * bullet)
+{
+	if (bullet->Owner != nullptr) {
+		return bullet->Owner->Owner;
+	}
+	if (!In_Series()) {
+		return nullptr;
+	}
+	auto const found = firerHouses.find(bullet);
+	return found != firerHouses.end() ? found->second : nullptr;
+}
+
+void Forget_Bullet(BulletClass const * bullet)
+{
+	firerHouses.erase(bullet);
+}
+
+void Own_Anim(AnimClass * anim, HouseClass * house)
+{
+	if (In_Series() && anim != nullptr && house != nullptr && anim->Owner == nullptr) {
+		anim->SetOwnerHouse(house);
+	}
+}
+
+WeaponStruct * Open_Weapon(FootClass * passenger)
+{
+	if (In_Series()) {
+		int const index = passenger->GetTechnoType()->OpenTransportWeapon;
+		if (index != -1) {
+			if (WeaponStruct * const weapon = passenger->GetWeapon(index)) {
+				return weapon;
+			}
+		}
+	}
+	return passenger->GetTurretWeapon();
+}
+
+TechnoClass * Nested_Killer(TechnoClass * source, TechnoClass * passenger)
+{
+	return In_Series() ? source : passenger;
+}
+
+void Pulse_Weapon(BulletClass * bullet, WeaponTypeClass * weapon)
+{
+	if (In_Series() && bullet != nullptr && weapon != nullptr) {
+		bullet->SetWeaponType(weapon);
+	}
+}
+
+void Reset()
+{
+	burst = Burst{};
+	firerHouses.clear();
 }
 
 } // namespace Delta3

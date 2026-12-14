@@ -14,6 +14,7 @@
 #include "library/beta3.h"
 #include "library/delta1.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -290,6 +291,7 @@ void Clear()
 	Gamma12A::Reset();
 	Delta1::Reset();
 	Delta2::Reset();
+	Delta3::Reset();
 	Delta2::Reset_Types();
 	Delta2::Reset_Shields();
 	Delta2::Reset_Radiation();

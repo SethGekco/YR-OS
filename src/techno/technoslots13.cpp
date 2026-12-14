@@ -7,6 +7,8 @@
 #include "foot/footclass.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
@@ -47,7 +49,9 @@ int TechnoClass::GetWeaponRange(int weaponIndex) const
 		int least = INT_MAX;
 		for (FootClass * passenger = Passengers.GetFirstPassenger(); passenger != nullptr; // +0x114
 				passenger = static_cast<FootClass *>(passenger->NextObject)) { // +0x30
-			WeaponStruct const * const weapon = passenger->GetTurretWeapon(); // slot 253
+			// LIBRARY Delta3 (Phobos 0.3): the passenger's OpenTransportWeapon=.
+			WeaponStruct const * const weapon = Library::Points ? Library::Delta3::Open_Weapon(passenger)
+				: passenger->GetTurretWeapon(); // slot 253
 			if (weapon->WeaponType != nullptr && weapon->WeaponType->Range < least) {
 				least = weapon->WeaponType->Range;
 			}

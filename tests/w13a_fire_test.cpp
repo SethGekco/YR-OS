@@ -132,10 +132,15 @@ struct Gun : FakeUnit
 			return FakeUnit::GetFLH(result, weaponIndex, base);
 		}
 		*result = Flh;
+		// The second shot of a pair from the other side (a mirrored FLH).
+		if (FlhSided && CurrentBurstIndex % 2 != 0) {
+			result->Y += 100;
+		}
 		return result;
 	}
 	int CurrentSpeed = 0;
 	bool FlhScripted = false;
+	bool FlhSided = false;
 	CoordStruct Flh{};
 };
 
@@ -220,6 +225,7 @@ void Arm(Rig & r)
 	r.Unit.FireParticleSystem = nullptr;
 	r.Unit.ElectricBolt = nullptr;
 	r.Unit.FlhScripted = false;
+	r.Unit.FlhSided = false;
 	r.Unit.TargetsSet = 0;
 	r.Unit.LastTargetSet = nullptr;
 	r.Unit.Marks = 0;
@@ -681,6 +687,43 @@ void TestEffects(Rig & r)
 	r.Weapon.IsAlternateColor = false;
 }
 
+// LIBRARY Delta3 (Phobos 0.3): a Burst weapon's laser from the side its
+// projectile left; Delta 2 draws it from the next shot's side (the FLH asked
+// again after the burst index stepped).
+void TestBurstSide(Rig & r)
+{
+	CoordStruct const flh = Centre(5, 5, 100);
+	for (Library::Id const id : {Library::Id::Delta3, Library::Id::Delta2}) {
+		bool const delta3 = id == Library::Id::Delta3;
+		Library::Clear();
+		Library::Select(id);
+		Arm(r);
+		Shot * const shot = Load();
+		r.Weapon.IsLaser = true;
+		r.Weapon.Burst = 2;
+		r.Unit.FlhScripted = true;
+		r.Unit.FlhSided = true;
+		r.Unit.Flh = flh;
+		int const lasers = LaserDrawClass::Array.Count;
+		r.Unit.TechnoClass::Fire(&r.Target, 0);
+		Check(delta3 ? "delta3 burst: the projectile from the first side, the index stepped"
+				: "delta2 burst: the projectile from the first side, the index stepped",
+			shot->LastFrom.Y == flh.Y && r.Unit.CurrentBurstIndex == 1);
+		Check(delta3 ? "delta3 burst: a laser" : "delta2 burst: a laser", LaserDrawClass::Array.Count == lasers + 1);
+		if (LaserDrawClass::Array.Count == lasers + 1) {
+			LaserDrawClass * const laser = LaserDrawClass::Array.Items[lasers];
+			Check(delta3 ? "delta3 burst: the laser from the projectile's side"
+					: "delta2 burst: the laser from the next shot's side",
+				laser->Source.Y == flh.Y + (delta3 ? 0 : 100));
+			delete laser;
+		}
+		r.Weapon.IsLaser = false;
+	}
+	r.Unit.FlhScripted = false;
+	r.Unit.FlhSided = false;
+	Library::Clear();
+}
+
 void TestRadBeams(Rig & r)
 {
 	Arm(r);
@@ -982,6 +1025,7 @@ int main()
 	TestDiskLaser(*rig);
 	TestLimboAndAfter(*rig);
 	TestEffects(*rig);
+	TestBurstSide(*rig);
 	TestRadBeams(*rig);
 	TestRailgun(*rig);
 	TestLeadAndArc(*rig);

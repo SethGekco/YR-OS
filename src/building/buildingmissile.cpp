@@ -14,6 +14,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/alpha2.h"
+#include "library/delta3.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -228,7 +229,8 @@ int BuildingClass::Mission_Missile()
 					BulletTypeClass * const projectile =
 						weapon != nullptr ? Library::Alpha2::Nuke_Projectile(FiringSWType, weapon->Projectile) : nullptr;
 					BulletClass * const bullet = projectile != nullptr
-						? projectile->CreateBullet(target, this, weapon->Damage, weapon->Warhead, 0xFF, true)
+						? projectile->CreateBullet(target, this, weapon->Damage, weapon->Warhead, 0xFF,
+							Library::Delta3::Nuke_Bright(weapon, true)) // LIBRARY Delta3 Bright= (Phobos 0.3)
 						: nullptr;
 					if (bullet == nullptr) {
 						return 1;
@@ -283,11 +285,13 @@ int BuildingClass::Mission_Missile()
 					weapon = SuperWeaponTypeClass::ArrayItems[FiringSWType]->WeaponType; // 0xA8E334; +0x9C
 				}
 				if (weapon != nullptr && weapon->Projectile != nullptr) {
-					bullet = weapon->Projectile->CreateBullet(target, this, weapon->Damage, weapon->Warhead, 0xFF, true); // +0xA0, +0xA4, +0xAC; 0x46B050
+					bullet = weapon->Projectile->CreateBullet(target, this, weapon->Damage, weapon->Warhead, 0xFF,
+					Library::Points ? Library::Delta3::Nuke_Bright(weapon, true) : true); // +0xA0, +0xA4, +0xAC; 0x46B050; LIBRARY Delta3 Bright= (Phobos 0.3)
 				}
 			} else {
 				weapon = SuperWeaponTypeClass::ArrayItems[FiringSWType]->WeaponType; // +0x5F8; 0xA8E334; +0x9C
-				bullet = weapon->Projectile->CreateBullet(target, this, weapon->Damage, weapon->Warhead, 0xFF, true); // +0xA0, +0xA4, +0xAC; 0x46B050
+				bullet = weapon->Projectile->CreateBullet(target, this, weapon->Damage, weapon->Warhead, 0xFF,
+					Library::Points ? Library::Delta3::Nuke_Bright(weapon, true) : true); // +0xA0, +0xA4, +0xAC; 0x46B050; LIBRARY Delta3 Bright= (Phobos 0.3)
 			}
 			if (bullet == nullptr) {
 				return 1;
@@ -427,6 +431,11 @@ int BuildingClass::Mission_Missile()
 				}
 			} else {
 				bullet = weapon->Projectile->CreateBullet(cell, this, weapon->Damage, weapon->Warhead, speed * 3 / 4, weapon->Bright); // +0x12F; 0x46B050
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta3 (Phobos 0.3): the projectile carries its
+				// weapon (its radiation).
+				Library::Delta3::Pulse_Weapon(bullet, weapon);
 			}
 
 			// A level velocity of 100 (the square root of 10000.0) along

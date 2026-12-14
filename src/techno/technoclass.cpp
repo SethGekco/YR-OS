@@ -1,6 +1,7 @@
 #include "techno/technoclass.h"
 
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
@@ -1906,7 +1907,8 @@ void TechnoClass::KillPassengers(TechnoClass * source)
 		}
 		FootClass * const passenger = Passengers.RemoveFirstPassenger();
 		if (passenger != nullptr) {
-			passenger->KillPassengers(passenger);
+			// LIBRARY Delta3 (Phobos 0.3): the killer down every level.
+			passenger->KillPassengers(Library::Points ? Library::Delta3::Nested_Killer(source, passenger) : passenger);
 			passenger->RegisterDestruction(source);
 			passenger->UnInit();
 		}

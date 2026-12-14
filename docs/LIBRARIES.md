@@ -1473,7 +1473,7 @@ Sources `src/library/delta3*.cpp` and, where a Delta 2 feature changed,
 | Iron Curtain kept through DeploysInto/UndeploysInto, `IronCurtain.KeptOnDeploy` per type and in `[CombatDamage]` (0.3) | vanilla change, tags | planned |
 | Laser drawing: thicker lasers in house colour mode (0.3) | vanilla fix | planned |
 | DeathWeapon detonating properly (0.3) | vanilla fix | planned |
-| Lasers and other effects drawn from the right offset with Burst (0.3) | vanilla fix | planned |
+| Lasers and other effects drawn from the right offset with Burst (0.3) | vanilla fix | built 12-14 (TechnoClass::Fire: the laser, the electric bolt and the beams from the burst index the projectile left with) |
 | Naval=yes buildings respecting WaterBound=no (0.3) | vanilla fix | planned |
 | Temporal weapon crash on a temporal'd unit (0.3) | vanilla fix | planned |
 | Retinting the map's lighting no longer corrupts light sources (0.3) | vanilla fix | planned |
@@ -1486,22 +1486,24 @@ Sources `src/library/delta3*.cpp` and, where a Delta 2 feature changed,
 | Aircraft and jumpjets affected by speed modifiers (0.3) | vanilla fix | planned |
 | Vehicles (voxel and SHP) respect Palette= (0.3) | vanilla fix | planned |
 | Mind control indicator animations reappear after uncloaking (0.3) | vanilla fix | planned |
-| Nuke carrier and payload weapons respect Bright= (0.3) | vanilla fix | planned |
+| Nuke carrier and payload weapons respect Bright= (0.3) | vanilla fix | built 12-14 (BuildingClass::Mission_Missile's carrier, BulletClass::Detonate's and SuperClass::Launch's payload, Alpha 2's clones too: the weapon's `Bright`) |
 | Buildings back to undamaged graphics through SelfHealing (0.3) | vanilla fix | built 12-14 (TechnoClass::Update's self-heal step: above ConditionYellow again, the damaged animations go and the building is redrawn, as a repair does) |
 | Jumpjets turning to their target, turreted jumpjets no longer facing bottom-right, jumpjets using Sensors on what is beneath (0.3) | vanilla fix, tags | planned |
-| Anim owner set for Warhead AnimList/SplashList, the Play Anim trigger action and trailer animations (0.3) | vanilla fix | planned |
+| Anim owner set for Warhead AnimList/SplashList, the Play Anim trigger action and trailer animations (0.3) | vanilla fix | built 12-14 (an owner when it has none: BulletClass::Detonate's explosion the firer's house, action 41 the trigger's house, a trailer its animation's, projectile's or aircraft's) |
 | AI script action Deploy no longer stuck with DeploysInto vehicles (0.3) | vanilla fix, AI | planned |
 | IsAnimated, AnimationRate, AnimationProbability on TerrainTypes without SpawnsTiberium (0.3, 0.3.0.1 fix) | vanilla fix, tags | built 12-14 (ObjectClass::Unlimbo puts an animated terrain object on the logic list; TerrainClass::Update stands it still half way through its shape, the frames before the shadows, spreading ore only for SpawnsTiberium. Modelled: 0.3.0.1's "in all circumstances" as this, the docs give no case) |
 | RadarInvisible=true TerrainTypes hidden on the minimap (0.3) | vanilla fix | built 12-14 (CellClass::GetRadarColors: no tree colour for one, the cell's own colour shows) |
 | Self-heal pips (InfantryGainSelfHeal, UnitsGainSelfHeal) respecting PixelSelectionBracketDelta like the health pips (0.3) | vanilla fix, UI | built 12-14 (TechnoClass::DrawPipScalePips: the sign moves by the type's delta) |
 | TerrainType Foundation=0x0 no longer crashes (0.3) | vanilla fix | built 12-14 (TerrainTypeClass::LoadFromINI and Load: `0x0` gives no cells, not the executable's endless row) |
-| Projectiles remember the firer's house when the firer dies first (0.3) | vanilla fix | planned |
-| Buildings use the Secondary weapon's laser parameters (0.3) | vanilla fix | planned |
+| Projectiles remember the firer's house when the firer dies first (0.3) | vanilla fix | built 12-14 (BulletClass::PointerExpired keeps the house; BulletClass::Detonate's area damage, explosion owner and nuke strike, and the trailers, use it. Not the warheads' Ares effects, as the docs say) |
+| Buildings use the Secondary weapon's laser parameters (0.3) | vanilla fix | built 12-14 (TechnoClass::Fire: a building's laser, `LaserSize`, `LaserThickness` and prism intensity from the weapon firing) |
 | Vehicles killed by a known house without a source TechnoType recorded (0.3) | vanilla fix | planned |
-| Recursively nested transports' killer set (0.3) | vanilla fix | planned |
+| Weapons fired by EMPulse superweapons (without Ares `EMPulse.TargetSelf`) creating radiation (0.3) | vanilla fix | built 12-14 (BuildingClass::Mission_Missile: the cannon's projectile carries its weapon) |
+| OpenTopped transports range by the passengers' OpenTransportWeapon for threat scanning and approach (0.3) | vanilla fix | built 12-14 (TechnoClass::GetWeaponRange: a passenger's `OpenTransportWeapon`, else its turret weapon) |
+| Recursively nested transports' killer set (0.3) | vanilla fix | built 12-14 (TechnoClass::KillPassengers and a dying foot's passengers: the killer at every level) |
 | Inviso=yes projectiles accurate with Airburst/EMEffect (0.3) | vanilla fix | planned |
-| MakeInfantry bomb: Neutral side infantry (0.3) | vanilla fix | planned |
-| Railgun particles to the right coordinate with TargetCoordOffset and bridges; buildings' TargetCoordOffset for the fire angle and target lines (0.3) | vanilla fix | planned |
+| MakeInfantry bomb: Neutral side infantry (0.3) | vanilla fix | built 12-14 (BombClass::Detonate: the animation owned by the bomb's house) |
+| Railgun particles to the right coordinate with TargetCoordOffset and bridges; buildings' TargetCoordOffset for the fire angle and target lines (0.3) | vanilla fix | built 12-14 (TechnoClass::FireRailgun ends at a building's target coordinates, a cell's centre with a bridge's height; TechnoClass::GetLeadAimCoords adds a building's offset, which the fire angle and the target lines read) |
 | Observers see the selected building's radial indicator (0.3) | vanilla fix, UI | planned |
 | "Load Game" on the mission failure retry dialog (0.3; 0.3.0.1: button order) | vanilla change, UI | planned |
 | XDrawOffset for animations; EWGates/NSGates linking gates with walls; DeployFireWeapon=-1 (0.3) | tags | planned |

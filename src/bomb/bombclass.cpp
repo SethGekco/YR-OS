@@ -1,4 +1,5 @@
 #include "bomb/bombclass.h"
+#include "library/delta3.h"
 #include "object/objectclass.h"
 
 #include "game/globals.h"
@@ -135,7 +136,13 @@ void BombClass::Detonate()
 			LandType const land = MapClass::Instance.GetCellAt(cell)->Land;
 			int const zAdjust = Game::GetExplosionZAdjust(where);
 			AnimTypeClass * const type = MapClass::SelectDamageAnimation(damage, warhead, land, where);
-			new AnimClass(type, where, 0, 1, 0x2600, zAdjust, false);
+			if constexpr (Library::Points) {
+				// LIBRARY Delta3 (Phobos 0.3): the bomb's house owns it
+				// (MakeInfantry's).
+				Library::Delta3::Own_Anim(new AnimClass(type, where, 0, 1, 0x2600, zAdjust, false), OwnerHouse);
+			} else {
+				new AnimClass(type, where, 0, 1, 0x2600, zAdjust, false);
+			}
 		} else {
 			MapClass::DamageArea(where, rules->IvanDamage, Owner, rules->IvanWarhead, true, nullptr); // 0x489280; +0xFCC, +0x24, +0xFC8
 
@@ -143,7 +150,12 @@ void BombClass::Detonate()
 			LandType const land = MapClass::Instance.GetCellAt(cell)->Land; // 0x5657A0; +0xEC
 			int const zAdjust = Game::GetExplosionZAdjust(where); // 0x48ACE0
 			AnimTypeClass * const type = MapClass::SelectDamageAnimation(rules->IvanDamage, rules->IvanWarhead, land, where); // 0x48A4F0
-			new AnimClass(type, where, 0, 1, 0x2600, zAdjust, false); // operator new(0x1C8), 0x421EA0
+			if constexpr (Library::Points) {
+				// LIBRARY Delta3 (Phobos 0.3): the bomb's house owns it.
+				Library::Delta3::Own_Anim(new AnimClass(type, where, 0, 1, 0x2600, zAdjust, false), OwnerHouse);
+			} else {
+				new AnimClass(type, where, 0, 1, 0x2600, zAdjust, false); // operator new(0x1C8), 0x421EA0
+			}
 		}
 
 		if (Target != nullptr && Target->WhatAmI() == AbstractType::Building // slot 11

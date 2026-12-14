@@ -7,11 +7,19 @@
 // files: forward declarations only (VC6).
 
 #include "core/basicstructures.h"
+#include "runtime/structures.h"
 
+class AbstractClass;
+class AnimClass;
+class BulletClass;
 class CellClass;
+class FootClass;
+class HouseClass;
 class INIClass;
 class TechnoClass;
 class TerrainTypeClass;
+class WeaponTypeClass;
+struct WeaponStruct;
 
 namespace Library {
 namespace Delta3 {
@@ -35,6 +43,39 @@ void After_Self_Heal(TechnoClass * techno, int before);
 // The self-heal sign moves with PixelSelectionBracketDelta= as the
 // health pips do.
 int Heal_Pip_Lift(TechnoClass const * techno);
+
+// A Burst weapon's laser, electric bolt and beams from the side its
+// projectile left (the burst index before the step; TechnoClass::Fire):
+// noted before the step, swapped in for the effects (true) and back.
+void Note_Burst(TechnoClass const * techno);
+void Effect_Burst(TechnoClass * techno, bool start);
+// A building's laser after the weapon firing (its Secondary too), not
+// its first.
+WeaponTypeClass * Laser_Weapon(TechnoClass * techno, WeaponTypeClass * weapon);
+// A building target's TargetCoordOffset= in the lead aim (the fire angle,
+// the target lines).
+void Building_Aim(AbstractClass const * target, CoordStruct * aim);
+// The railgun's end where its projectile aims: a building's
+// TargetCoordOffset=, a bridge's height.
+CoordStruct * Railgun_End(AbstractClass * target, CoordStruct * result);
+// The nuke's carrier and payload with their weapon's Bright=.
+bool Nuke_Bright(WeaponTypeClass const * weapon, bool stock);
+// A projectile keeps its firer's house once the firer is gone.
+void Firer_Gone(BulletClass const * bullet);
+HouseClass * Bullet_House(BulletClass const * bullet);
+void Forget_Bullet(BulletClass const * bullet);
+// An animation without an owner takes the house (explosions, trailers,
+// the Play Anim action, a bomb's).
+void Own_Anim(AnimClass * anim, HouseClass * house);
+// An open-topped transport's range from a passenger's
+// OpenTransportWeapon=, not its turret weapon.
+WeaponStruct * Open_Weapon(FootClass * passenger);
+// Nested passengers die by the transport's killer, not by themselves.
+TechnoClass * Nested_Killer(TechnoClass * source, TechnoClass * passenger);
+// The EMPulse cannon's projectile carries its weapon (its radiation).
+void Pulse_Weapon(BulletClass * bullet, WeaponTypeClass * weapon);
+// The tables cleared (Library::Clear).
+void Reset();
 
 } // namespace Delta3
 } // namespace Library

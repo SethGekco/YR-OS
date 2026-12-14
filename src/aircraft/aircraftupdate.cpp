@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/alpha6.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -160,7 +161,13 @@ void AircraftClass::Update()
 		trail = trail && Type->SpawnDelay != 0;
 	}
 	if (trail && Unsorted::CurrentFrame % Type->SpawnDelay == 0) { // +0xE04
-		Leave(Type->Trailer, where, 1);
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 (Phobos 0.3): the trailer takes the aircraft's
+			// owner.
+			Library::Delta3::Own_Anim(new AnimClass(Type->Trailer, where, 1, 1, 0x600, 0, false), Owner);
+		} else {
+			Leave(Type->Trailer, where, 1);
+		}
 	}
 
 	// An aircraft that is neither FlyBy nor FlyBack and is out of the
