@@ -416,6 +416,61 @@ bool Clones();
 void Cloned(BuildingClass * factory, TechnoClass * techno, int result);
 void Reset_Factories();
 
+// Carryalls (gamma2carryall.cpp; Read_Carryall_Keys, from
+// Read_Techno_Type; a later read without a key keeps it):
+// [AircraftType] Carryall.SizeLimit= (default -1, any) and [UnitType]
+// Carryall.Allowed= (not set: a unit is liftable unless Organic=yes or
+// NonVehicle=yes). May_Tote (AircraftClass's mouse action, the Tote
+// offered only then; UnitClass's answer to QueryCanTote, negative
+// otherwise): false for a unit a parasite is inside, past the carryall's
+// SizeLimit= (Size=), or not allowed as above; true for anything else.
+void Read_Carryall_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool May_Tote(TechnoClass const * carryall, ObjectClass const * object);
+void Reset_Carryalls();
+
+// Chrono prisons (gamma2abductor.cpp; Read_Abductor_Keys from
+// Read_Weapon_Type, Read_Abduction_Keys from Read_Techno_Type; a later
+// read without a key keeps it): [Weapon] Abductor= (default no),
+// Abductor.Anim=, Abductor.ChangeOwner= (default no),
+// Abductor.AbductBelowPercent= (default 100%); [TechnoType]
+// ImmuneToAbduction= (default no). Abduct (BulletClass::Detonate, in
+// place of the damage; false: the damage as usual): an Abductor= weapon's
+// projectile takes its target, a living foot on the map not immune, at or
+// below the health ratio, into the firer's hold when it has room
+// (Passengers=, SizeLimit=, the passengers' Size= summed): the animation
+// at its place, a parasite inside it let go, its slaves and spawns left to
+// the house Special, its mind control both ways ended, and it is taken in
+// as a vehicle a building absorbs (no target, no destination, limbo,
+// undiscovered); ChangeOwner= gives it to the firer's house unless
+// ImmuneToPsionics=yes. A destroyed abductor lets it out as any transport.
+void Read_Abductor_Keys(WeaponTypeClass const * weapon, INIClass * ini);
+void Read_Abduction_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Abduct(BulletClass * bullet);
+void Reset_Abductors();
+
+// Reverse engineering (gamma2reverse.cpp; Read_Reverse_Keys, from
+// Read_Techno_Type; a later read without a key keeps it): [BuildingType]
+// ReverseEngineersVictims= and SpyEffect.UndoReverseEngineer= (default
+// no); [InfantryOrVehicle] CanBeReversed= (default yes). Reverse_Engineer
+// (a soldier or vehicle eaten by a building, before it is gone): a
+// Grinding=yes building with ReverseEngineersVictims= teaches its owner
+// the victim's type when the owner could not build it
+// (EVA_ReverseEngineeredInfantry or EVA_ReverseEngineeredVehicle and
+// EVA_NewTechnologyAcquired to its player; a tech-tree recheck).
+// Reverse_Engineered (HouseClass::CanBuild, beside PrerequisiteOverride
+// and the secret labs): such a type passes as a secret lab's product does
+// (no Prerequisite=, TechLevel=, stolen tech, RequiredHouses= nor
+// ForbiddenHouses=; theaters, negative prerequisites, BuildLimit= and
+// the factory still asked). Undo_Reverse_Engineer (BuildingClass::
+// Infiltrate, before the other effects): a spy in a building with
+// SpyEffect.UndoReverseEngineer= takes away what that building taught
+// (EVA_TechnologyStolen to the owner's player).
+void Read_Reverse_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Reverse_Engineered(HouseClass const * house, TechnoTypeClass const * type);
+void Reverse_Engineer(BuildingClass * building, TechnoClass * victim);
+void Undo_Reverse_Engineer(BuildingClass * building, HouseClass * spyHouse, bool evented);
+void Reset_Reverse();
+
 // "Remappable Walls" (Type 2): the colour scheme a Wall=yes overlay is
 // drawn in (CellClass::DrawOverlay): the scheme of the house the cell's
 // WallOwnerIndex names, else `current` (gamemd: the player's always).

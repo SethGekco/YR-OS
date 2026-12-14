@@ -38,7 +38,11 @@ std::string Upper(char const * text)
 
 void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini)
 {
-	if (!In_Series() || weapon == nullptr || ini == nullptr || !ini->Exists(weapon->ID, "LaserThickness")) {
+	if (!In_Series() || weapon == nullptr || ini == nullptr) {
+		return;
+	}
+	Read_Abductor_Keys(weapon, ini);
+	if (!ini->Exists(weapon->ID, "LaserThickness")) {
 		return;
 	}
 	int & thickness = Thickness[Upper(weapon->ID)];
@@ -74,6 +78,9 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Prism_Keys(type, ini);
 	Read_Experience_Keys(type, ini);
 	Read_Factory_Keys(type, ini);
+	Read_Carryall_Keys(type, ini);
+	Read_Abduction_Keys(type, ini);
+	Read_Reverse_Keys(type, ini);
 	if (ini->Exists(type->ID, "IronCurtain.Modifier")) {
 		auto const found = CurtainModifier.find(Upper(type->ID));
 		double const before = found != CurtainModifier.end() ? found->second : 1.0;

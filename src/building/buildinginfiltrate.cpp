@@ -8,6 +8,7 @@
 #include "house/houseclass.h"
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
@@ -56,6 +57,9 @@ void BuildingClass::Infiltrate(HouseClass * spyHouse)
 			Mark(MarkType::Change);
 			return;
 		}
+		// LIBRARY Gamma2 SpyEffect.UndoReverseEngineer (Ares 0.2), with
+		// gamemd's effects or the custom ones.
+		Library::Gamma2::Undo_Reverse_Engineer(this, spyHouse, evented);
 		// LIBRARY Gamma1 (Ares 0.1): SpyEffect.Custom=, the type's
 		// effects in place of gamemd's one.
 		if (Library::Gamma1::Spy_Effects(this, spyHouse, evented)) {

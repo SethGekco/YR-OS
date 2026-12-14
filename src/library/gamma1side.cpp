@@ -1,6 +1,8 @@
 #include "library/gamma1.h"
 
 #include "aircraft/aircraftclass.h"
+#include "aircrafttype/aircrafttypeclass.h"
+#include "animtype/animtypeclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
@@ -8,6 +10,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
@@ -44,6 +47,8 @@ struct SideKeys
 	std::vector<std::string> DropTypes; // ParaDrop.Types=
 	bool HasDropNum = false;
 	std::vector<int> DropNum;           // ParaDrop.Num=
+	std::string Aircraft;               // ParaDrop.Aircraft= (Gamma 2)
+	std::string Parachute;              // Parachute.Anim= (Gamma 2)
 };
 std::vector<SideKeys> Sides;
 
@@ -54,6 +59,13 @@ struct CountryKeys
 	int Weight = 1; // RandomSelectionWeight=
 	bool HasPlants = false;
 	std::vector<std::string> Plants; // AI.PowerPlants=
+	// Gamma 2's (Ares 0.2):
+	bool HasDropTypes = false;
+	std::vector<std::string> DropTypes; // ParaDrop.Types=
+	bool HasDropNum = false;
+	std::vector<int> DropNum;           // ParaDrop.Num=
+	std::string Aircraft;               // ParaDrop.Aircraft=
+	std::string Parachute;              // Parachute.Anim=
 };
 std::vector<CountryKeys> Countries;
 
@@ -193,6 +205,12 @@ void Read_Sides(CCINIClass * ini)
 			keys.HasDropNum = true;
 			keys.DropNum = Numbers(value);
 		}
+		if (Gamma2::In_Series() && ini->ReadString(section, "ParaDrop.Aircraft", "", value, sizeof(value)) != 0) {
+			Made(Sides, &SideKeys::Side, section).Aircraft = Trimmed(value);
+		}
+		if (Gamma2::In_Series() && ini->ReadString(section, "Parachute.Anim", "", value, sizeof(value)) != 0) {
+			Made(Sides, &SideKeys::Side, section).Parachute = Trimmed(value);
+		}
 	}
 	for (int country = 0; country < HouseTypeClass::Array.Count && country < MaxCountries; ++country) {
 		char const * const section = HouseTypeClass::Array.Items[country]->ID;
@@ -206,6 +224,25 @@ void Read_Sides(CCINIClass * ini)
 			CountryKeys & keys = Made(Countries, &CountryKeys::Country, section);
 			keys.HasPlants = true;
 			keys.Plants = Names(value);
+		}
+		if (!Gamma2::In_Series()) {
+			continue;
+		}
+		if (ini->ReadString(section, "ParaDrop.Types", "", value, sizeof(value)) != 0) {
+			CountryKeys & keys = Made(Countries, &CountryKeys::Country, section);
+			keys.HasDropTypes = true;
+			keys.DropTypes = Names(value);
+		}
+		if (ini->ReadString(section, "ParaDrop.Num", "", value, sizeof(value)) != 0) {
+			CountryKeys & keys = Made(Countries, &CountryKeys::Country, section);
+			keys.HasDropNum = true;
+			keys.DropNum = Numbers(value);
+		}
+		if (ini->ReadString(section, "ParaDrop.Aircraft", "", value, sizeof(value)) != 0) {
+			Made(Countries, &CountryKeys::Country, section).Aircraft = Trimmed(value);
+		}
+		if (ini->ReadString(section, "Parachute.Anim", "", value, sizeof(value)) != 0) {
+			Made(Countries, &CountryKeys::Country, section).Parachute = Trimmed(value);
 		}
 	}
 }
@@ -282,9 +319,17 @@ bool Para_Drop(HouseClass * house, int plane, CellClass * target)
 	}
 	int const side = house->SideIndex;
 	SideKeys const * const keys = Keys_Of(side);
-	if (keys == nullptr || (!keys->HasDropTypes && !keys->HasDropNum)) {
+	// Gamma 2's country lists over the side's, and its aircraft.
+	CountryKeys const * const country = house->Type != nullptr ? Country_Of(house->Type->ID) : nullptr;
+	bool const countryTypes = country != nullptr && country->HasDropTypes;
+	bool const countryNum = country != nullptr && country->HasDropNum;
+	bool const sideTypes = keys != nullptr && keys->HasDropTypes;
+	bool const sideNum = keys != nullptr && keys->HasDropNum;
+	int const aircraft = Drop_Plane(house, plane);
+	if (!countryTypes && !countryNum && !sideTypes && !sideNum && aircraft == plane) {
 		return false;
 	}
+	plane = aircraft;
 	// A key not given is gamemd's list of the side (the Allied for side 0,
 	// Yuri's for side 2, the Soviet for any other).
 	RulesClass const * const rules = RulesClass::Instance;
@@ -293,7 +338,9 @@ bool Para_Drop(HouseClass * house, int plane, CellClass * target)
 	DynamicVectorClass<int> const & counts = side == 0 ? rules->AllyParaDropNum
 		: side == 2 ? rules->YuriParaDropNum : rules->SovParaDropNum;
 	std::vector<std::string> types;
-	if (keys->HasDropTypes) {
+	if (countryTypes) {
+		types = country->DropTypes;
+	} else if (sideTypes) {
 		types = keys->DropTypes;
 	} else {
 		for (int i = 0; i < infantry.Count; ++i) {
@@ -301,7 +348,9 @@ bool Para_Drop(HouseClass * house, int plane, CellClass * target)
 		}
 	}
 	std::vector<int> numbers;
-	if (keys->HasDropNum) {
+	if (countryNum) {
+		numbers = country->DropNum;
+	} else if (sideNum) {
 		numbers = keys->DropNum;
 	} else {
 		for (int i = 0; i < counts.Count; ++i) {
@@ -328,6 +377,50 @@ bool Para_Drop(HouseClass * house, int plane, CellClass * target)
 		DroppingUnits = false;
 	}
 	return true;
+}
+
+int Drop_Plane(HouseClass const * house, int plane)
+{
+	if (!In_Series() || !Gamma2::In_Series() || house == nullptr) {
+		return plane;
+	}
+	CountryKeys const * const country = house->Type != nullptr ? Country_Of(house->Type->ID) : nullptr;
+	if (country != nullptr && !country->Aircraft.empty()) {
+		int const index = AircraftTypeClass::FindIndex(country->Aircraft.c_str());
+		if (index != -1) {
+			return index;
+		}
+	}
+	SideKeys const * const keys = Keys_Of(house->SideIndex);
+	if (keys != nullptr && !keys->Aircraft.empty()) {
+		int const index = AircraftTypeClass::FindIndex(keys->Aircraft.c_str());
+		if (index != -1) {
+			return index;
+		}
+	}
+	return plane;
+}
+
+AnimTypeClass * House_Parachute(HouseClass const * house, AnimTypeClass * fallback)
+{
+	if (!In_Series() || !Gamma2::In_Series() || house == nullptr) {
+		return fallback;
+	}
+	CountryKeys const * const country = house->Type != nullptr ? Country_Of(house->Type->ID) : nullptr;
+	if (country != nullptr && !country->Parachute.empty()) {
+		int const index = AnimTypeClass::FindIndex(country->Parachute.c_str());
+		if (index != -1) {
+			return AnimTypeClass::Array.Items[index];
+		}
+	}
+	SideKeys const * const keys = Keys_Of(house->SideIndex);
+	if (keys != nullptr && !keys->Parachute.empty()) {
+		int const index = AnimTypeClass::FindIndex(keys->Parachute.c_str());
+		if (index != -1) {
+			return AnimTypeClass::Array.Items[index];
+		}
+	}
+	return fallback;
 }
 
 bool Board_Units(TechnoClass * plane, HouseClass * house, int kind, int count)

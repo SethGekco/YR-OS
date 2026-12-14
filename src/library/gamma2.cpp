@@ -182,6 +182,9 @@ void Reset()
 	Reset_Experience();
 	Reset_List_Index();
 	Reset_Factories();
+	Reset_Carryalls();
+	Reset_Abductors();
+	Reset_Reverse();
 }
 
 } // namespace Gamma2

@@ -10,6 +10,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha8.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
@@ -1494,6 +1495,13 @@ CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimi
 					overridden = true;
 					break;
 				}
+			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 ReverseEngineersVictims (Ares 0.2): a type the
+			// house reverse-engineered, as a secret lab's product.
+			if (!overridden) {
+				overridden = Library::Gamma2::Reverse_Engineered(this, type);
 			}
 		}
 

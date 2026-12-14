@@ -28,6 +28,7 @@
 #include "library/alpha6.h"
 #include "library/alpha7.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
@@ -341,7 +342,10 @@ void BulletClass::Detonate(CoordStruct const & coords)
 			// LIBRARY Alpha4 EMEffect (1.07): a pulse in place of the damage.
 			// Gamma1 SubjectToTrenches= (Ares 0.1): the projectile named
 			// around the damage.
-			if (!Library::Alpha4::Pulse(WH, coords, damage, Owner)) {
+			// Gamma2 Abductor= (Ares 0.2): the target taken in its place.
+			if (Library::Alpha4::Pulse(WH, coords, damage, Owner)) {
+			} else if (Library::Gamma2::Abduct(this)) {
+			} else {
 				Library::Gamma1::Note_Detonating(this);
 				result = MapClass::DamageArea(coords, damage, Owner, WH, true, Owner != nullptr ? Owner->Owner : nullptr);
 				Library::Gamma1::Note_Detonating(nullptr);

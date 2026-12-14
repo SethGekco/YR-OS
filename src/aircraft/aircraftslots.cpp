@@ -14,6 +14,7 @@
 #include "library/alpha3.h"
 #include "library/beta2.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -1075,7 +1076,13 @@ int AircraftClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 		&& Owner->IsAlliedWith(object)) { // 0x4F9A90
 		bool const ally = (object->AbstractFlags & static_cast<unsigned>(AbstractFlag::Techno)) == 0 // +0x14
 			|| object->GetOwningHouse()->IsAlliedWith(this); // slot 15
-		if (ally && Passengers.FirstPassenger == nullptr && object->WhatAmI() == AbstractType::Unit) { // +0x118
+		bool refused = false;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 Carryall.SizeLimit, Carryall.Allowed (Ares 0.2).
+			refused = !Library::Gamma2::May_Tote(this, object);
+		}
+		if (ally && Passengers.FirstPassenger == nullptr && object->WhatAmI() == AbstractType::Unit // +0x118
+			&& !refused) {
 			action = 17; // Tote
 			tote = true;
 		}

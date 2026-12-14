@@ -204,6 +204,13 @@ RadioCommand UnitClass::ReceiveCommand(TechnoClass * from, RadioCommand command,
 
 	case RadioCommand::QueryCanTote: {
 		// May a carryall pick it up?
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma2 Carryall.SizeLimit, Carryall.Allowed (Ares
+			// 0.2): not one this carryall may lift.
+			if (!Library::Gamma2::May_Tote(from, this)) {
+				return RadioCommand::AnswerNegative;
+			}
+		}
 		if (IsInAir()) { // slot 117
 			return RadioCommand::AnswerInvalid;
 		}

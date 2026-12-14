@@ -745,6 +745,16 @@ BuildingTypeClass * Base_Defense(int side, int index);
 // plane sent for vehicles boards them; false when none is being sent.
 bool Para_Drop(HouseClass * house, int plane, CellClass * target);
 bool Board_Units(TechnoClass * plane, HouseClass * house, int kind, int count);
+// Gamma 2 (Ares 0.2) adds, read here in series 2: [Country]
+// ParaDrop.Types= and ParaDrop.Num= (each over the side's key); [Country]
+// and [Side] ParaDrop.Aircraft= (Drop_Plane: the paradrop's plane, the
+// country's, else the side's, else `plane`, PDPLANE; Para_Drop takes it
+// too); [Country] and [Side] Parachute.Anim= (House_Parachute, from
+// Parachute_Anim after a type's own: the owner's country's, else its
+// side's, else `fallback`, the rules' Parachute=). Names no type has are
+// passed over. The American paradrop stays gamemd's.
+int Drop_Plane(HouseClass const * house, int plane);
+AnimTypeClass * House_Parachute(HouseClass const * house, AnimTypeClass * fallback);
 
 // [Country] RandomSelectionWeight= (default 1): a random country
 // (SessionClass::Random_Side) is any Multiplay=yes country, each as likely

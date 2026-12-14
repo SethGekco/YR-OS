@@ -244,11 +244,15 @@ bool Draw_Insignia(TechnoClass const * techno, Point2D const * location, Rectang
 
 AnimTypeClass * Parachute_Anim(ObjectClass const * object, AnimTypeClass * fallback)
 {
-	if (!In_Series() || object == nullptr || Arts.empty()) {
+	if (!In_Series() || object == nullptr) {
 		return fallback;
 	}
-	ArtKeys const * const keys = Art_Of(object->GetType());
-	return keys != nullptr && keys->Parachute != nullptr ? keys->Parachute : fallback;
+	ArtKeys const * const keys = Arts.empty() ? nullptr : Art_Of(object->GetType());
+	if (keys != nullptr && keys->Parachute != nullptr) {
+		return keys->Parachute;
+	}
+	// Gamma 2 (Ares 0.2): the owner's country's or side's.
+	return House_Parachute(object->GetOwningHouse(), fallback);
 }
 
 ConvertClass * Cameo_Palette(TechnoTypeClass const * type, SHPStruct const * cameo, ConvertClass * fallback)

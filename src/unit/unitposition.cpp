@@ -219,6 +219,10 @@ void UnitClass::UpdatePosition(int how)
 					here->PlayAnimOfSlot(BuildingAnimSlot::Special, damaged, false, 0); // 0x451750
 				}
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 ReverseEngineersVictims (Ares 0.2).
+				Library::Gamma2::Reverse_Engineer(here, this);
+			}
 			UnInit(); // slot 62
 			return;
 		} else if (here != nullptr && here->Type->UnitAbsorb && GetCurrentMission() == Mission::Enter // +0x16AE

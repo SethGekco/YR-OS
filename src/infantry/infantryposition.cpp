@@ -137,6 +137,10 @@ void InfantryClass::UpdatePosition(int how)
 					building->PlayAnimOfSlot(BuildingAnimSlot::Special, damaged, false, 0); // 0x451750
 				}
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 ReverseEngineersVictims (Ares 0.2).
+				Library::Gamma2::Reverse_Engineer(building, this);
+			}
 			UnInit();
 			return;
 		}
