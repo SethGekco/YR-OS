@@ -12,6 +12,7 @@
 #include "library/beta1.h"
 #include "library/beta2.h"
 #include "library/beta3.h"
+#include "library/delta1.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -67,6 +68,7 @@ char const * const Names[] = {
 	"Gamma11",
 	"Gamma12",
 	"Gamma12A",
+	"Delta1",
 };
 
 // The family of a library (its Greek letter): one series each at a time.
@@ -100,6 +102,8 @@ int Family(Id id)
 	case Id::Gamma12:
 	case Id::Gamma12A:
 		return 2;
+	case Id::Delta1:
+		return 3;
 	case Id::Count:
 		break;
 	}
@@ -241,6 +245,11 @@ int Gamma_Series()
 	return Active(Id::Gamma1) ? 1 : 0;
 }
 
+int Delta_Series()
+{
+	return Active(Id::Delta1) ? 1 : 0;
+}
+
 void Clear()
 {
 	ChosenCount = 0;
@@ -268,6 +277,7 @@ void Clear()
 	Gamma11::Reset();
 	Gamma12::Reset();
 	Gamma12A::Reset();
+	Delta1::Reset();
 }
 
 Id Find(char const * name)
@@ -415,6 +425,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		case Id::Gamma11:
 		case Id::Gamma12:
 		case Id::Gamma12A:
+		case Id::Delta1:
 		case Id::Count:
 			break;
 		}
@@ -471,6 +482,9 @@ void Read_Particle_Type(ParticleTypeClass * type, INIClass * ini)
 void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
+		if (Family(Chosen[index]) == 3) {
+			Delta1::Read_Weapon_Type(weapon, ini);
+		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
 		case Id::Alpha1:
@@ -511,6 +525,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		case Id::Gamma11:
 		case Id::Gamma12:
 		case Id::Gamma12A:
+		case Id::Delta1:
 		case Id::Count:
 			break;
 		}
@@ -570,6 +585,7 @@ void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini)
 		case Id::Gamma11:
 		case Id::Gamma12:
 		case Id::Gamma12A:
+		case Id::Delta1:
 		case Id::Count:
 			break;
 		}
@@ -607,6 +623,7 @@ void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
 		case Id::Gamma11:
 		case Id::Gamma12:
 		case Id::Gamma12A:
+		case Id::Delta1:
 		case Id::Count:
 			break;
 		}
@@ -644,6 +661,7 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		case Id::Gamma11:
 		case Id::Gamma12:
 		case Id::Gamma12A:
+		case Id::Delta1:
 		case Id::Count:
 			break;
 		}
@@ -668,6 +686,9 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
+		if (Family(Chosen[index]) == 3) {
+			Delta1::Read_Warhead_Type(warhead, ini);
+		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
 		case Id::Alpha5:
@@ -702,6 +723,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		case Id::Gamma11:
 		case Id::Gamma12:
 		case Id::Gamma12A:
+		case Id::Delta1:
 		case Id::Count:
 			break;
 		}
@@ -742,6 +764,9 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
+		if (Family(Chosen[index]) == 3) {
+			Delta1::Read_Techno_Type(type, ini);
+		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
 		case Id::Alpha5:
@@ -776,6 +801,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		case Id::Gamma11:
 		case Id::Gamma12:
 		case Id::Gamma12A:
+		case Id::Delta1:
 		case Id::Count:
 			break;
 		}
@@ -855,6 +881,7 @@ void Start_Up(int argc, char const * const * argv)
 		case Id::Gamma11:
 		case Id::Gamma12:
 		case Id::Gamma12A:
+		case Id::Delta1:
 		case Id::Count:
 			break;
 		}
@@ -872,6 +899,9 @@ void Start_Up(int argc, char const * const * argv)
 void Read_General(CCINIClass * ini)
 {
 	for (int index = 0; index < ChosenCount; ++index) {
+		if (Family(Chosen[index]) == 3) {
+			Delta1::Read_General(ini);
+		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
 		case Id::Alpha1:
@@ -928,6 +958,7 @@ void Read_General(CCINIClass * ini)
 		case Id::Gamma11:
 		case Id::Gamma12:
 		case Id::Gamma12A:
+		case Id::Delta1:
 		case Id::Count:
 			break;
 		}

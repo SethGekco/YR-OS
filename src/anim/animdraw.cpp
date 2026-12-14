@@ -11,6 +11,7 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "library/alpha4.h"
+#include "library/delta1.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -188,7 +189,8 @@ void AnimClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 		}
 	}
 
-	if (HasExtras) { // +0x194
+	// LIBRARY Delta1 (Phobos 0.1): only with Shadow=yes.
+	if (HasExtras && (!Library::Points || Library::Delta1::Debris_Shadow(Type))) { // +0x194
 		// The tumbling part's ground picture: raised by the height over the
 		// ground, plain light, no tint.
 		Point2D const ground{location->X, location->Y + TacticalClass::AdjustForZ(height) + Type->YDrawOffset}; // +0x344

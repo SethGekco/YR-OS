@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "library/delta1.h"
 #include "library/gamma5.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -159,6 +160,10 @@ void UnitClass::UpdateFiring()
 		int const weaponIndex = SelectWeapon(Target); // slot 185
 		int const error = GetFireError(Target, weaponIndex, true); // slot 240
 		if ((error == 0 || error == 2) && CanDeployNow()) { // OK, FACING; slot 313
+			if constexpr (Library::Points) {
+				// LIBRARY Delta1 Deployed.RememberTarget= (Phobos 0.1).
+				Library::Delta1::Note_Deploy_Target(this);
+			}
 			QueueMission(Mission::Unload, false); // slot 122, 0x10
 			return;
 		}

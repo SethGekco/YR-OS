@@ -1,5 +1,6 @@
 #include "disklaser/disklaserclass.h"
 
+#include "library/delta1.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "saveload/classids.h"
@@ -289,7 +290,8 @@ void DiskLaserClass::Update()
 
 	if (ahead == behind && step != 0) {
 		// The arcs have met: the strike.
-		CoordStruct const point = DrawCoord(ahead);
+		// LIBRARY Delta1 DiskLaser.Radius= (Phobos 0.1), here and below.
+		CoordStruct const point = Library::Points ? Library::Delta1::Disk_Point(Weapon, DrawCoord(ahead)) : DrawCoord(ahead);
 		CoordStruct const source{flh.X + point.X, flh.Y + point.Y, flh.Z};
 		CoordStruct aim;
 		if (Target != nullptr && (Target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Object)) != 0) { // +0x14
@@ -316,16 +318,16 @@ void DiskLaserClass::Update()
 	}
 
 	int const duration = 8 - step;
-	CoordStruct const first = DrawCoord(ahead);
-	CoordStruct const firstNext = DrawCoord(aheadNext);
+	CoordStruct const first = Library::Points ? Library::Delta1::Disk_Point(Weapon, DrawCoord(ahead)) : DrawCoord(ahead);
+	CoordStruct const firstNext = Library::Points ? Library::Delta1::Disk_Point(Weapon, DrawCoord(aheadNext)) : DrawCoord(aheadNext);
 	CoordStruct const one{flh.X + first.X, flh.Y + first.Y, flh.Z};
 	CoordStruct const oneTo{flh.X + firstNext.X, flh.Y + firstNext.Y, flh.Z};
 	if (step == 0 && RulesClass::Instance->DiskLaserChargeUp != -1) { // 0x8871E0, +0x28C
 		VocClass::PlayAt(RulesClass::Instance->DiskLaserChargeUp, one, nullptr); // 0x7509E0
 	}
 	new LaserDrawClass(one, oneTo, 0, 1, *inner, *outer, spread, duration, false, true, 1.0f, 0.5f); // 0x54FE60
-	CoordStruct const second = DrawCoord(behind);
-	CoordStruct const secondNext = DrawCoord(behindNext);
+	CoordStruct const second = Library::Points ? Library::Delta1::Disk_Point(Weapon, DrawCoord(behind)) : DrawCoord(behind);
+	CoordStruct const secondNext = Library::Points ? Library::Delta1::Disk_Point(Weapon, DrawCoord(behindNext)) : DrawCoord(behindNext);
 	CoordStruct const two{flh.X + second.X, flh.Y + second.Y, flh.Z};
 	CoordStruct const twoTo{flh.X + secondNext.X, flh.Y + secondNext.Y, flh.Z};
 	new LaserDrawClass(two, twoTo, 0, 1, *inner, *outer, spread, duration, false, true, 1.0f, 0.5f);

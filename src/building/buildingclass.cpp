@@ -10,6 +10,7 @@
 #include "library/alpha3.h"
 #include "library/alpha5.h"
 #include "library/beta3.h"
+#include "library/delta1.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -444,6 +445,8 @@ int BuildingClass::Mission_Construction()
 			if constexpr (Library::Points) {
 				// LIBRARY Gamma1 (Ares 0.1): a built post lights its fences.
 				Library::Gamma1::Finish_Post(this);
+				// LIBRARY Delta1 Deployed.RememberTarget= (Phobos 0.1).
+				Library::Delta1::Construction_Done(this);
 			}
 			if (!Type->LaserFence) { // +0x16BF
 				// The byte becomes the high byte of the facing; the upper

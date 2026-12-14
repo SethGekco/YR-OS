@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "library/delta1.h"
 #include "library/gamma7.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -215,6 +216,9 @@ bool UnitClass::TryToDeploy()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma2 (Ares 0.2): an Ivan bomb goes along.
 		Library::Gamma2::Move_Bomb(this, building);
+		// LIBRARY Delta1 (Phobos 0.1): the mind control and, with
+		// Deployed.RememberTarget=, the target go along.
+		Library::Delta1::Deployed(this, building);
 	}
 	if (GetTechnoType()->DeploySound != -1) { // slot 33; +0x56C
 		CoordStruct const here = Location;

@@ -1349,6 +1349,41 @@ one item changes a tag's meaning (17, `SW.AutoFire`); one adds a key (16).
 | 16. `Warhead.PreventScatter`, a global default for `PreventScatter` | new key | built 12-14 (gamma12a.cpp Read_General, Prevent_Scatter_Default; Gamma 6's Prevent_Scatter): the default of a warhead without its own PreventScatter=. Modelled: the changelog names no section and no default; `[CombatDamage]` and no (for the owner's list) |
 | 17. `SW.AutoFire` no longer needed by `SW.ShowCameo` and `SW.ManualFire` | tag redefined | built 12-14 (gamma12a.cpp Auto_Fire_Needed; Gamma 2's No_Manual_Fire and Hidden_Cameo): both work without SW.AutoFire=yes |
 
+### Delta 1 (Phobos 0.1 and 0.1.1)
+
+Delta 1 is Phobos 0.1 (2021-02-13) and 0.1.1 (2021-03-18, one crash fix),
+series P1, the first Phobos library. Phobos is a family of its own:
+`Library::Id::Delta1` is chosen beside a Gamma (Ares) series, as the DLL
+loads beside Ares.dll, or alone (`Library::Delta_Series()`; the family
+sets nothing of another). The source is the v0.1.1 documentation (Read
+the Docs, read 12-14: "New / Enhanced Logics", "Fixed / Improved Logics",
+"User Interface"; 0.1 itself is not served) with the changelog of the
+current "What's New" (0.1: 10 new, 6 vanilla fixes); the survey is
+re/survey/phobos.md. Two items the v0.1.1 pages document are in no
+changelog entry (the score themes and hidden health bars): taken as
+Delta 1's. Sources `src/library/delta1*.cpp`. Rows not built yet say
+"planned".
+
+| Change | Kind | State |
+|---|---|---|
+| `[BuildingType] PowersUp.Owner` (Self, Ally, Enemy; Self), `PowersUp.Buildings` (0.1) | tags | built 12-14 (src/library/delta1.cpp Upgrade_Owner, Upgrade_Fits, Upgrade_Placed; BuildingClass::CanTakeUpgrade, the placement cursor's test, and Unlimbo): an upgrade goes on the buildings of the houses named, on any type listed (else PowersUpBuilding=); the building's house gets gamemd's rechecks. Modelled: Ares' upgrade build limits not asked (the page says they do not work with it); the computer's own upgrade planning unchanged |
+| `[Warhead] TransactMoney` (0.1) | tag | built 12-14 (delta1.cpp Detonated; BulletClass::Detonate, beside Ares' warhead effects): the firer's house gets or pays the amount, a payment down to nothing. Modelled: a bullet whose firer is gone does nothing |
+| `[Warhead] SpySat` (0.1) | tag | built 12-14 (delta1.cpp Detonated): the whole map revealed to the firer's house (MapClass::Reveal) |
+| `[Warhead] BigGap` (0.1) | tag | built 12-14 (delta1.cpp Detonated): the map covered again for each enemy of the firer's house (HouseClass::ReshroudMap: a house with a spy satellite keeps its view, modelled) |
+| `[Weapon] DiskLaser.Radius` (38.2; 0.1) | tag | built 12-14 (delta1.cpp Disk_Point; DiskLaserClass::Update): the ring's sixteen points scaled from gamemd's 240 leptons to the radius times 2 pi (38.2 gives about 240, as 0.3's rewrite to 240 confirms); without the key the ring is gamemd's |
+| `[TechnoType] Deployed.RememberTarget` (no; 0.1) | tag | built 12-14 (src/library/delta1deploy.cpp; UnitClass::UpdateFiring, TryToDeploy, BuildingClass::Mission_Construction): a DeployToFire vehicle's target noted as it queues the deploy, given to the building when it has none and again once built. Modelled: where gamemd loses it is not on the page; a target kept only while alive (or a cell). Removed in 0.2 (always on): Delta 2 |
+| Deploying a mind-controlled vehicle no longer leaves the building the controller's for good (0.1) | vanilla fix | built 12-14 (delta1deploy.cpp Deployed; UnitClass::TryToDeploy): the controller's node and ring move to the building, which keeps the original house. Modelled: a super weapon of the building is not told (the page says the 0.1 fix misses it) |
+| SHP debris shadows obey `Shadow=no` (0.1) | vanilla fix | built 12-14 (delta1.cpp Debris_Shadow; AnimClass's drawing): a tumbling Bouncer= or IsMeteor= animation draws its ground picture only with Shadow=yes |
+| `[TechnoType] LowSelectionPriority` (no), RA2MD.INI `[Phobos] PrioritySelectionFiltering` (yes) (0.1) | tag, user setting | built 12-14 (delta1.cpp Band_Has_Normal, Skipped; TacticalClass::SelectInRect, type and plain band selection): low priority objects are left out while the band holds one of the player's other selectable objects. Shift adds the same way |
+| `[TechnoType] HealthBar.Hide` (no; 0.1.1 docs) | tag | built 12-14 (delta1.cpp Health_Bar_Hidden; TechnoClass::DrawHealthBar): neither the bar nor its pips |
+| `[Side] IngameScore.WinTheme`, `IngameScore.LoseTheme` (0.1.1 docs) | tags | planned |
+| Full-colour PCX of any bit depth (0.1) | engine | planned |
+| `-icon <file>` command line (0.1) | engine | planned |
+| PCX loading screens of any size; `File.LoadScreen`; `[LoadingScreen] DisableEmptySpawnPositions` (uimd.ini; 0.1) | UI, tag | planned |
+| `[Side] Sidebar.GDIPositions` (yes for the first side; 0.1) | tag | planned |
+| Extended sidebar tooltips: uimd.ini `[ToolTips] ExtendedToolTips`, `CostLabel`, `PowerLabel`, `TimeLabel`, `MaxWidth`; `UIDescription` (TechnoType, SWType); RA2MD.INI `[Phobos] ToolTipDescriptions`; tooltips over the sidebar's bounds, 1024 characters, hidden on QWER tab switching (0.1) | UI, tags, vanilla fixes | planned |
+| 0.1.1: a crash selecting with a band | Phobos fix | noted 12-14: nothing to build (the crash was Phobos' own) |
+
 
 ## Open decisions (the owner's)
 

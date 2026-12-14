@@ -1,5 +1,6 @@
 #include "techno/technoclass.h"
 
+#include "library/delta1.h"
 #include "library/gamma10.h"
 #include "library/gamma5.h"
 #include "library/library.h"
@@ -78,6 +79,12 @@ bool ShownToPlayer(TechnoClass const & techno)
 void TechnoClass::DrawHealthBar(Point2D const * location, RectangleStruct const * bounds, bool infoPanel) const
 {
 	(void)infoPanel; // not read
+	if constexpr (Library::Points) {
+		// LIBRARY Delta1 HealthBar.Hide= (Phobos 0.1).
+		if (Library::Delta1::Health_Bar_Hidden(this)) {
+			return;
+		}
+	}
 	if (WhatAmI() == AbstractType::Building) {
 		GetHeight(); // slot 114; the answer is not used
 		CoordStruct extent{};

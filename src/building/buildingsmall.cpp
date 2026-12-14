@@ -2,6 +2,7 @@
 
 #include "anim/animclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "library/delta1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma5.h"
@@ -100,10 +101,12 @@ int BuildingClass::Mission_Harvest()
 // (Ghidra's FUN_00452670. Named by behavior.)
 bool BuildingClass::CanTakeUpgrade(BuildingTypeClass const * upgrade, HouseClass const * house) const
 {
-	if (house != Owner) { // +0x21C
+	// LIBRARY Delta1 PowersUp.Owner=, PowersUp.Buildings= (Phobos 0.1).
+	if (Library::Points ? !Library::Delta1::Upgrade_Owner(upgrade, house, Owner) : house != Owner) { // +0x21C
 		return false;
 	}
-	if (Platform_Stricmp(upgrade->PowersUpBuilding, Type->ID) != 0) { // +0xE88; +0x24
+	if (Library::Points ? !Library::Delta1::Upgrade_Fits(upgrade, Type)
+						: Platform_Stricmp(upgrade->PowersUpBuilding, Type->ID) != 0) { // +0xE88; +0x24
 		return false;
 	}
 	int const level = upgrade->PowersUpToLevel; // +0x16FC

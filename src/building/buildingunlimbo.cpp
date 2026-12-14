@@ -8,6 +8,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/delta1.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma7.h"
@@ -140,10 +141,12 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 			return false;
 		}
 		BuildingClass * const target = static_cast<BuildingClass *>(found);
-		if (Owner != target->Owner) { // +0x21C
+		// LIBRARY Delta1 PowersUp.Owner=, PowersUp.Buildings= (Phobos 0.1).
+		if (Library::Points ? !Library::Delta1::Upgrade_Owner(type, Owner, target->Owner) : Owner != target->Owner) { // +0x21C
 			return false;
 		}
-		if (Platform_Stricmp(type->PowersUpBuilding, target->Type->ID) != 0) { // +0x24
+		if (Library::Points ? !Library::Delta1::Upgrade_Fits(type, target->Type)
+							: Platform_Stricmp(type->PowersUpBuilding, target->Type->ID) != 0) { // +0x24
 			return false;
 		}
 		// PowersUpToLevel -1 takes the next free level; 1 to 3 only an
@@ -187,6 +190,11 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 		Owner->RecheckTechTree = true; // +0x1FC
 		if (Type->IsThreatRatingNode) { // +0x1763
 			Owner->AcquiredThreatNode();
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta1 PowersUp.Owner= (Phobos 0.1): the building's
+			// house gets the rechecks.
+			Library::Delta1::Upgrade_Placed(this, target);
 		}
 		UnInit(); // slot 62
 		return true;

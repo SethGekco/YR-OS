@@ -10,6 +10,7 @@
 #include "game/typeselecting.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/delta1.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "object/objectclass.h"
@@ -169,6 +170,11 @@ void TacticalClass::SelectInRect(RectangleStruct const * rect, void (*callback)(
 {
 	TechnoClass::MoveFeedback = true; // 0x822CF2
 	if (rect->Width > 0 && rect->Height > 0) {
+		bool hasNormal = false;
+		if constexpr (Library::Points) {
+			// LIBRARY Delta1 LowSelectionPriority= (Phobos 0.1).
+			hasNormal = Library::Delta1::Band_Has_Normal(this, rect);
+		}
 		// The count is read again each round.
 		for (int i = 0; i < SelectableCount; ++i) { // +0xDB0
 			TacticalSelectableStruct const & entry = TacticalSelectables[i]; // 0xB0CEC8
@@ -180,6 +186,11 @@ void TacticalClass::SelectInRect(RectangleStruct const * rect, void (*callback)(
 			int const y = entry.Y - TacticalPos.Y; // +0xB4
 			if (x < rect->X || x >= rect->X + rect->Width || y < rect->Y || y >= rect->Y + rect->Height) {
 				continue;
+			}
+			if constexpr (Library::Points) {
+				if (Library::Delta1::Skipped(object, hasNormal)) {
+					continue;
+				}
 			}
 			if (Game::IsTypeSelecting()) { // 0x732D00
 				Game::UICommands_TypeSelect_7327D0(object->GetType()->ID); // slot 34, +0x24; 0x7327D0

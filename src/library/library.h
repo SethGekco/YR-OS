@@ -68,6 +68,7 @@ enum class Id : int {
 	Gamma11, // Ares 2.0 to 2.0p1 (A11)
 	Gamma12, // Ares 3.0 to 3.0p1 (A12)
 	Gamma12A, // Ares 3.0p1 as Antares rebuilds it (A12 with its changelog's fixes)
+	Delta1, // Phobos 0.1 to 0.1.1 (P1)
 	Count
 };
 
@@ -101,6 +102,11 @@ int Beta_Series();
 // carries no RockPatch or NPatch change: a Gamma series sets neither of
 // theirs.
 int Gamma_Series();
+
+// The Phobos series chosen (1 for Delta1), 0 for none. Phobos is a family
+// of its own: it is chosen beside a Gamma (Ares) series or alone, and sets
+// no change of another family.
+int Delta_Series();
 
 // Chooses none (the executable's behavior throughout).
 void Clear();

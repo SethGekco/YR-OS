@@ -27,6 +27,7 @@
 #include "library/alpha4.h"
 #include "library/alpha6.h"
 #include "library/alpha7.h"
+#include "library/delta1.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -151,6 +152,8 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		Library::Gamma1::Make_Ripple(WH, coords);
 		// LIBRARY Gamma11 IonCannon=, IonCannon.Ripple= (Ares 2.0).
 		Library::Gamma11::Ion_Cannon(WH, coords, Owner);
+		// LIBRARY Delta1 TransactMoney=, SpySat=, BigGap= (Phobos 0.1).
+		Library::Delta1::Detonated(WH, coords, Owner);
 	}
 
 	WarheadTypeClass * const warhead = WH;
