@@ -1,5 +1,6 @@
 #include "library/gamma2.h"
 
+#include "aircraft/aircraftclass.h"
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
@@ -117,6 +118,11 @@ bool No_Team_House(TeamTypeClass const * type)
 	return In_Series() && type != nullptr && type->GetHouse() == nullptr;
 }
 
+bool Target_Gone(AircraftClass const * aircraft)
+{
+	return In_Series() && aircraft != nullptr && aircraft->Target == nullptr;
+}
+
 int Wall_Scheme(int owner, int current)
 {
 	if (!In_Series() || owner < 0 || owner >= HouseClass::ArrayCount || HouseClass::ArrayItems[owner] == nullptr) {
@@ -163,6 +169,7 @@ void Reset()
 {
 	Reset_Warheads();
 	Reset_Types();
+	Reset_Build_Limits();
 }
 
 } // namespace Gamma2

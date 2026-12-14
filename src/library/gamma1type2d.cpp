@@ -14,6 +14,7 @@
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "messagelist/messagelistclass.h"
 #include "mission/missioncontrolclass.h"
@@ -137,6 +138,7 @@ void Read_General(CCINIClass * ini)
 	if (ini->Exists("GlobalControls", "AllowParallelAIQueues")) {
 		AllowParallelAIQueues = ini->ReadBool("GlobalControls", "AllowParallelAIQueues", AllowParallelAIQueues == 1) ? 1 : 0;
 	}
+	Gamma2::Read_Build_Limits(ini); // Gamma 2's AllowBypassBuildLimit=
 }
 
 bool Parallel_Blocked(BuildingClass const * factory)

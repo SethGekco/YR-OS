@@ -6,6 +6,8 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -42,6 +44,15 @@ unsigned short DirectionOf(double radians)
 // true, false, false).
 void ScatterAtTarget(AircraftClass * self)
 {
+	bool gone = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 (Ares 0.2): a target the shot destroyed (a
+		// railgun's) scatters nothing.
+		gone = Library::Gamma2::Target_Gone(self);
+	}
+	if (gone) {
+		return;
+	}
 	CoordStruct const here = self->Location; // +0x9C
 	CoordStruct buffer;
 	CoordStruct const * const there = self->Target->GetCoords(&buffer); // +0x2B4; slot 18

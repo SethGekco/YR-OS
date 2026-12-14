@@ -5,6 +5,7 @@
 // (Gamma1::In_Series() holds with it); what 0.2 changed in 0.1's features
 // asks for the series there (Library::Gamma_Series() >= 2).
 
+class AircraftClass;
 class AnimTypeClass;
 class BuildingClass;
 class FactoryClass;
@@ -14,6 +15,7 @@ class INIClass;
 class LaserDrawClass;
 class ObjectClass;
 class CellClass;
+class CCINIClass;
 class TeamTypeClass;
 class UnitClass;
 class TechnoClass;
@@ -74,6 +76,28 @@ int Anim_List_Index(int index);
 // plays): the actions Reinforcement, Reinforcement at Waypoint and
 // Reinforcement by Chrono make no team (gamemd crashed).
 bool No_Team_House(TeamTypeClass const * type);
+
+// "AircraftTypes and Railguns" (Type 2): true in the series when the
+// aircraft's target is gone after it fired (a railgun deals its damage as
+// it fires; the destroyed target is cleared): AircraftClass::
+// Mission_Attack then scatters nothing at the target's cell (gamemd read
+// the cleared target, an internal error).
+bool Target_Gone(AircraftClass const * aircraft);
+
+// "AI ignores BuildLimit when creating teams" (Type 2): [GlobalControls]
+// AllowBypassBuildLimit= (the rules INI; a list by difficulty, easy,
+// medium, hard; only the word yes counts, any case; default no,no,no;
+// Read_Build_Limits from Gamma 1's Read_General). Team_Over_Limit: true in
+// the series when the computer house `house`, its difficulty not let
+// through, would break a positive BuildLimit= to fill `type`'s task
+// force: an entry wants more of its type than the house has free (alive,
+// in no team), and those in teams plus the entry's Amount exceed the
+// limit. HouseClass::Update then makes no team of it. Modelled: what is
+// free, the count (the house's live objects of the type, TechnoClass::
+// Array) and the case of yes. Reset_Build_Limits: back to no,no,no.
+void Read_Build_Limits(CCINIClass * ini);
+bool Team_Over_Limit(HouseClass const * house, TeamTypeClass const * type);
+void Reset_Build_Limits();
 
 // "Remappable Walls" (Type 2): the colour scheme a Wall=yes overlay is
 // drawn in (CellClass::DrawOverlay): the scheme of the house the cell's

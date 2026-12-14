@@ -255,7 +255,15 @@ void HouseClass::Update()
 		DynamicVectorClass<TeamTypeClass *> teams;
 		TeamTypeClass::SuggestedTeams(&teams, this, false); // 0x6F0AB0
 		for (int i = 0; i < teams.Count; ++i) {
-			teams.Items[i]->CreateTeam(this); // 0x6F09C0
+			bool over = false;
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma2 (Ares 0.2): no team that would break a
+				// BuildLimit=.
+				over = Library::Gamma2::Team_Over_Limit(this, teams.Items[i]);
+			}
+			if (!over) {
+				teams.Items[i]->CreateTeam(this); // 0x6F09C0
+			}
 		}
 		TeamDelayTimer.Start(RulesClass::Instance->TeamDelays.Items[AIDifficulty]); // +0x115C, +0x184
 	}
