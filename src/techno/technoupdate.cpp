@@ -2,6 +2,7 @@
 #include "techno/technoclass.h"
 
 #include "library/gamma2.h"
+#include "library/gamma4.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "audio/audiocontroller.h"
@@ -92,6 +93,10 @@ void TechnoClass::Update()
 	}
 	UpdateIronCurtainTint(); // 0x70E5A0
 	UpdateAirstrikeTint();   // 0x70E920
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma4 AttachEffect (Ares 0.4): the effects' frame.
+		Library::Gamma4::Update_Effects(this);
+	}
 
 	// The queued voice: played once nothing plays on its controller; a
 	// voice that is still the one playing is dropped.

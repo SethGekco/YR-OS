@@ -103,6 +103,13 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		double const amount = static_cast<double>(*damage);
 		double const armor = FPU::Chop_Multiply(Owner->GetArmorMultiplier(GetTechnoType()), ArmorMultiplier); // 0x50BD30; +0x158
 		*damage = FPU::Ftol(FPU::Chop_Divide(amount, armor));
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma4 AttachEffect.ArmorMultiplier= (Ares 0.4).
+			double const effect = Library::Gamma4::Effect_Armor(this);
+			if (effect != 1.0) {
+				*damage = FPU::Ftol(FPU::Chop_Divide(amount, FPU::Chop_Multiply(armor, effect)));
+			}
+		}
 		if (HasAbility(STRONGER)) { // +0x150
 			*damage = FPU::Ftol(FPU::Chop_Divide(static_cast<double>(*damage), RulesClass::Instance->VeteranArmor)); // +0x688
 		}

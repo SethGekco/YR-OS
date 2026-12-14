@@ -7,6 +7,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "library/gamma1.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
@@ -187,6 +188,8 @@ AnimClass::~AnimClass()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 (Ares 0.1): forgotten as a DestroyAnim.
 		Library::Gamma1::Forget_Anim(this);
+		// LIBRARY Gamma4 AttachEffect (Ares 0.4): an effect's animation.
+		Library::Gamma4::Forget_Anim(this);
 	}
 	if (Game::IsActive) { // 0xA8E9A0
 		if (OwnerObject != nullptr) { // +0xCC

@@ -2,6 +2,8 @@
 
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "library/gamma4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -43,8 +45,14 @@ int TechnoClass::EstimateDamage(TechnoClass * target, WeaponTypeClass * weapon)
 		return damage;
 	}
 	// fldl, fmull, fimull: the two multipliers first, then the damage.
-	damage = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Owner->FirepowerMultiplier, FirepowerMultiplier),
-		static_cast<double>(damage))); // +0x21C, +0x188; +0x160
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma4 AttachEffect.FirepowerMultiplier= (Ares 0.4).
+		damage = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(FPU::Chop_Multiply(Owner->FirepowerMultiplier,
+			FirepowerMultiplier), Library::Gamma4::Effect_Firepower(this)), static_cast<double>(damage)));
+	} else {
+		damage = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Owner->FirepowerMultiplier, FirepowerMultiplier),
+			static_cast<double>(damage))); // +0x21C, +0x188; +0x160
+	}
 	// (The ability tests are HasAbility's, inlined: IsVeteran, IsElite and
 	// slot 33 in the same order.)
 	if (HasAbility(FIREPOWER)) { // +0x29E, +0x2B0
@@ -55,6 +63,14 @@ int TechnoClass::EstimateDamage(TechnoClass * target, WeaponTypeClass * weapon)
 	double const amount = static_cast<double>(damage);
 	double const armor = FPU::Chop_Multiply(target->Owner->GetArmorMultiplier(GetTechnoType()), ArmorMultiplier); // 0x50BD30; +0x158
 	damage = FPU::Ftol(FPU::Chop_Divide(amount, armor));
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma4 AttachEffect.ArmorMultiplier= (Ares 0.4): the
+		// target's (gamemd's quirk above kept).
+		double const effect = Library::Gamma4::Effect_Armor(target);
+		if (effect != 1.0) {
+			damage = FPU::Ftol(FPU::Chop_Divide(amount, FPU::Chop_Multiply(armor, effect)));
+		}
+	}
 	if (target->HasAbility(STRONGER)) { // +0x29D, +0x2AF
 		damage = FPU::Ftol(FPU::Chop_Divide(static_cast<double>(damage), RulesClass::Instance->VeteranArmor)); // +0x688
 	}

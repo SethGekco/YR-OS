@@ -135,6 +135,7 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	if (!In_Series() || type == nullptr || ini == nullptr) {
 		return;
 	}
+	Read_Effect(type, ini); // AttachEffect.*
 	char const * const section = type->ID;
 	std::string const id = Upper(section);
 	if (type->WhatAmI() == AbstractType::AircraftType) {
@@ -457,6 +458,7 @@ void Scenario_Cleared()
 {
 	KeptRadar.clear();
 	Damaging = nullptr;
+	Effects_Cleared();
 }
 
 void Reset_Keys()

@@ -124,6 +124,7 @@ void Reset()
 	Aimed.clear();
 	Reset_Keys();
 	Reset_Sides();
+	Reset_Effects();
 }
 
 } // namespace Gamma4

@@ -6,6 +6,7 @@
 // series there (Library::Gamma_Series() >= 4).
 
 #include "core/basicstructures.h"
+#include "runtime/structures.h"
 
 class AnimClass;
 class AnimTypeClass;
@@ -181,6 +182,40 @@ void Read_Side_Keys(CCINIClass * ini);
 ColorStruct Side_Text_Color(int side, ColorStruct const & color);
 int Message_Scheme(int side, int scheme);
 void Reset_Sides();
+
+// AttachEffect (0.4): [TechnoType] and [Warhead] AttachEffect.Animation=,
+// .Duration= (frames, -1 for ever, 0 none), .TemporalHidesAnim=,
+// .SpeedMultiplier=, .ArmorMultiplier=, .FirepowerMultiplier=,
+// .Cloakable=; a TechnoType's .Delay= (renewed that many frames after it
+// ends, never when negative), a Warhead's .Cumulative= and
+// .AnimResetOnReapply=. A type's effect is on its own units from their
+// first frame; a warhead's on what its CellSpread reaches (modelled: allies
+// only with AffectsAllies=yes, nothing at a Verses of 0%). No time passes
+// in a transport or under a temporal weapon; the animation follows the
+// unit and loops, gone while it is cloaked, in limbo or (with
+// TemporalHidesAnim=yes) being warped out. Modelled: an armour multiplier
+// of 0 or less is not taken; nothing is saved with a game.
+// Read_Effect (Read_Techno_Type) and Read_Warhead_Type read the keys;
+// Apply_Effects (BulletClass::Detonate) attaches a warhead's;
+// Update_Effects (TechnoClass::Update) counts down; Effect_Speed,
+// Effect_Armor and Effect_Firepower are the products at work (1.0 none),
+// multiplied where gamemd multiplies the unit's own; Forget_Effects
+// (TechnoClass's destructor) and Forget_Anim (AnimClass's) drop pointers;
+// Effects_Cleared (Scenario_Cleared) forgets the units. Effect_Count and
+// Effect_Anim are for the tests.
+void Read_Effect(TechnoTypeClass const * type, INIClass * ini);
+void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini);
+void Apply_Effects(WarheadTypeClass const * warhead, CoordStruct const & coords, TechnoClass * firer);
+void Update_Effects(TechnoClass * techno);
+double Effect_Speed(TechnoClass const * techno);
+double Effect_Armor(TechnoClass const * techno);
+double Effect_Firepower(TechnoClass const * techno);
+int Effect_Count(TechnoClass const * techno);
+AnimClass * Effect_Anim(TechnoClass const * techno, int index);
+void Forget_Effects(TechnoClass const * techno);
+void Forget_Anim(AnimClass const * anim);
+void Effects_Cleared();
+void Reset_Effects();
 
 // Forgets part B's keys (Reset calls it).
 void Reset_Keys();

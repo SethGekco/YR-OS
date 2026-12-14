@@ -1,5 +1,6 @@
 #include "techno/technoclass.h"
 
+#include "library/gamma4.h"
 #include "runtime/fixes.h"
 #include "platform/time.h"
 
@@ -2775,6 +2776,10 @@ void TechnoClass::BecomeUntargetable(AbstractClass * object)
 // gamemd 0x7106E0 TechnoClass::~TechnoClass() (deleting)
 TechnoClass::~TechnoClass()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma4 AttachEffect (Ares 0.4): the unit's effects go.
+		Library::Gamma4::Forget_Effects(this);
+	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();
 		PlanningToken = nullptr;

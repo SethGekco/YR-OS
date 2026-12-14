@@ -6,6 +6,7 @@
 #include "library/alpha8.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
@@ -263,8 +264,14 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 	if (weapon->IsSonic || weapon->UseFireParticles) {
 		damage = 0;
 	} else if (damage > 0) {
-		damage = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Owner->FirepowerMultiplier, FirepowerMultiplier),
-			static_cast<double>(damage))); // +0x21C, +0x188; +0x160
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma4 AttachEffect.FirepowerMultiplier= (Ares 0.4).
+			damage = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(FPU::Chop_Multiply(Owner->FirepowerMultiplier,
+				FirepowerMultiplier), Library::Gamma4::Effect_Firepower(this)), static_cast<double>(damage)));
+		} else {
+			damage = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(Owner->FirepowerMultiplier, FirepowerMultiplier),
+				static_cast<double>(damage))); // +0x21C, +0x188; +0x160
+		}
 		// HasAbility (0x70D0D0) inlined: FIREPOWER.
 		if (HasAbility(2)) {
 			damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(damage), RulesClass::Instance->VeteranCombat)); // +0x670

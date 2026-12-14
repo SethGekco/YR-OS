@@ -29,6 +29,7 @@
 #include "library/alpha7.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
@@ -367,6 +368,11 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		// LIBRARY Gamma2 IronCurtain.* (Ares 0.2): the curtain after the
 		// damage.
 		Library::Gamma1::Curtain_After_Damage(WH, coords, Owner);
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma4 AttachEffect (Ares 0.4): the warhead's effect on
+		// what it reaches.
+		Library::Gamma4::Apply_Effects(WH, coords, Owner);
 	}
 
 	// The explosion.

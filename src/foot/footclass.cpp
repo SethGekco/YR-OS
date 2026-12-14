@@ -2,6 +2,7 @@
 
 #include "cell/cellclass.h"
 #include "library/gamma1.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "saveload/classids.h"
@@ -896,6 +897,14 @@ int FootClass::GetCurrentSpeed() const
 	double const country = Owner != nullptr ? Owner->GetCountrySpeedMultiplier(type) : 1.0;
 	int speed = FPU::Ftol(FPU::Chop_Multiply(
 		FPU::Chop_Multiply(static_cast<double>(GetDefaultSpeed()), country), SpeedMultiplier)); // slot 227
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma4 AttachEffect.SpeedMultiplier= (Ares 0.4).
+		double const effect = Library::Gamma4::Effect_Speed(this);
+		if (effect != 1.0) {
+			speed = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(
+				FPU::Chop_Multiply(static_cast<double>(GetDefaultSpeed()), country), SpeedMultiplier), effect));
+		}
+	}
 	if (HasAbility(0)) { // FASTER
 		speed = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(speed), RulesClass::Instance->VeteranSpeed));
 	}
