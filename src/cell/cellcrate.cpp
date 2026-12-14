@@ -19,6 +19,7 @@
 #include "housetype/housetypeclass.h"
 #include "layer/logicclass.h"
 #include "library/gamma5.h"
+#include "library/gamma8.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -439,7 +440,9 @@ bool CellClass::CollectCrate(FootClass * foot)
 	case Powerup::Money:
 		if (amount == 0) {
 			int const least = FPU::Ftol(argument);
-			amount = scenario.Random.RandomRanged(least, least + 900);
+			// LIBRARY Gamma8 [CrateRules] RandomCrateMoney= (Ares 0.C).
+			int const spread = Library::Points ? Library::Gamma8::Crate_Money_Spread(900) : 900;
+			amount = scenario.Random.RandomRanged(least, least + spread);
 		}
 		// In a campaign the player's money goes to the player's house.
 		if (foot->Owner->IsControlledByCurrentPlayer() && session.GameMode == 0) {

@@ -12,6 +12,8 @@
 #include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "library/gamma8.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "radar/radareventclass.h"
@@ -102,7 +104,9 @@ bool HouseClass::Place_Object(AbstractType kind, int index, bool naval, CellStru
 				if (techno->IsAlive && !techno->DiscoveredByCurrentPlayer) { // +0x90, +0x41B
 					techno->DiscoveredBy(this); // slot 102
 				}
-				VocClass::PlayGlobal(RulesClass::Instance->BuildingSlam, 0x2000, 1.0f, nullptr); // +0x6EC; 0x750920
+				// LIBRARY Gamma8 SlamSound= (Ares 0.C).
+				VocClass::PlayGlobal(Library::Points ? Library::Gamma8::Slam_Sound(techno, RulesClass::Instance->BuildingSlam)
+					: RulesClass::Instance->BuildingSlam, 0x2000, 1.0f, nullptr); // +0x6EC; 0x750920
 				if (!Unsorted::ArmageddonMode) { // 0xA8ED6B
 					map.SetActiveFoundationCopy(nullptr); // 0x4A8D50
 					map.CurrentBuildingCopy = nullptr;     // +0x1190

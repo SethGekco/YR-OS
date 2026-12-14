@@ -1015,6 +1015,41 @@ series there (`Library::Gamma_Series() >= 7`). Sources
 | `[TechnoType] NoManualEnter`; `[InfantryType] NoSelfGuardArea` (0.B) | tags | built 12-14 (gamma7manual.cpp: Enter and NoEnter over the object become Select; a healer over itself gets the answer before its GuardArea, InfantryClass::MouseOverObject) |
 | Documentation only: cloak clarifications, superweapon page regrouping (0.9); pages moved into new/buildings, EMP pages merged, `[Urban]` spelling (0.A); EMPulse non-cannon wording, screenshot note, credits and typos (0.B) | notes | noted 12-14: nothing to build (clarifications, regrouped and moved pages, merged EMP pages, spelling and wording) |
 
+### Gamma 8 (Ares 0.C and 0.Cp1)
+Gamma 8 is Ares 0.C (2016-06-18) and 0.Cp1 (2016-12-19), series A8: 0.C's
+deciding changes are the spotlights' new start height and the barrel
+attachment dropped, `SubjectToFirestorm` removed for `IgnoresFirestorm`
+and the `AI.PowerPlants` default (migration "From Ares 0.B and below");
+0.Cp1 changes no tag. The pages of each release
+(re/survey/downloads/ares-docs/0.C and 0.Cp1) diffed against the one
+before; the survey, with the keys' defaults and the ambiguities, is
+re/survey/ares-0.C-changes.md (local, as re/ is). Gamma 8 carries Gamma 7
+to 1: `Library::Id::Gamma8` keeps every reader and switch of them
+(`Gamma7::In_Series()` holds), and what 0.C and 0.Cp1 changed asks for
+the series there (`Library::Gamma_Series() >= 8`). Sources
+`src/library/gamma8*.cpp`. Rows not built yet say "planned".
+
+| Change | Kind | State |
+|---|---|---|
+| Bounty: `[General] BountyEnablers`, `[AudioVisual] BountyDisplay`; `[TechnoType] Bounty`, `Bounty.Display`, `Bounty.Value`, `Bounty.RookieValue`, `.VeteranValue`, `.EliteValue` (0.C) | tags | built 12-14 (gamma8economy.cpp Give_Bounty in TechnoClass::RegisterDestruction, so for kills by fire and by crushing: a Bounty=yes killer's house, not allied to the victim's and owning an enabler (or none listed), earns the victim's value at its veterancy (negative: taken); Bounty.Value given sets the three, an earlier INI's too; shown as Gamma 7's rising cash text at the victim. Modelled: enemies only; the text) |
+| `[TechnoType] SlamSound` (0.C) | tag | built 12-14 (gamma8economy.cpp Slam_Sound in HouseClass's placing, for the placed building; none: silent) |
+| `[CrateRules] RandomCrateMoney` (0.C) | tag | built 12-14 (gamma8economy.cpp Crate_Money_Spread in CellClass's money crate: the rules' amount plus a random 0 to the value; below 0 read as 0) |
+| `[TechnoType] FactoryPlant.Multiplier` (0.C) | tag | built 12-14 (gamma8economy.cpp Plant_Bonus in TechnoTypeClass::GetActualCost and GetRefund: 1 - (1 - the house's FactoryPlant multiplier) * the type's) |
+| `[TechnoType] NoAmmoWeapon`, `NoAmmoAmount` (0.C) | tags | built 12-14 (gamma8weapons.cpp No_Ammo_Weapon at the start of TechnoClass::SelectWeapon, after a unit's DeployFireWeapon: at or below the amount only that weapon. Modelled: only types with Ammo= above 0; infantry with DeployFire=yes keep gamemd's choice) |
+| Particles: `[ParticleType] DamageRange`, `Palette`; the pixel particles' optimization (0.C) | tags, performance | planned |
+| `[Projectile] AttachedSystem` (0.C) | tag | planned |
+| Promotion: `[AudioVisual] VeteranFlashTimer`; `[TechnoType] Promote.VeteranSound`, `.EliteSound`, `.VeteranFlash`, `.EliteFlash`, `EVA.VeteranPromoted`, `EVA.ElitePromoted` (0.C) | tags | built 12-14 (gamma8promote.cpp Promote_Sound, Promote_Eva, Promote_Flash in TechnoClass::Update's promotion: each level's sound and EVA message for the player's own, the elite's flash and now a veteran's (VeteranFlashTimer, 0) for any owner; none: silent) |
+| `[AnimType] SpawnsParticle.RangeMinimum`, `.RangeMaximum` (0.C) | tags | planned |
+| `[Warhead] UnitLost.Suppress` (0.C) | tag | built 12-14 (gamma8economy.cpp Killed_By in FootClass::ReceiveDamage at a death, Unit_Lost_Suppressed in FootClass::Destroyed: no radar event or EVA_UnitLost for a unit killed by such a warhead that frame. Modelled: the radar event goes with the message) |
+| `[TechnoType] AttachEffect.InitialDelay` (0.C; extends 0.4) | tag | built 12-14 (gamma8weapons.cpp Initial_Effect_Delay in Gamma 4's Update_Effects: the type's own effect first after that many frames) |
+| Moving alpha lights off while the unit is cloaked, disguised as terrain or below the surface (0.C, Type 2; extends 0.1) | fix | planned |
+| Spotlights: `Spotlight.StartHeight` default 430 (0 or more), `Spotlight.AttachedTo=barrel` dropped, a cloaked object's light kept, hidden while cloaked, deactivated, warping or burrowed (0.C; extends 0.1) | tags, fix | planned |
+| `[Projectile] SubjectToFirestorm` removed: `IgnoresFirestorm` only (0.C; extends 0.1 and 0.A) | tag removed | built 12-14 (gamma8weapons.cpp Projectile_Unshielded in Gamma 1's Firestorm_Stops: SubjectToFirestorm=no no longer lets a projectile through; IgnoresFirestorm=yes does) |
+| `[Country] AI.PowerPlants` default for the second side and sides after the third includes `NodAdvancedPower` again (0.C) | default | noted 12-14: nothing to build: without the key the rebuild has always kept gamemd's choice (Gamma 1's Ai_Power_Plant; Gamma 6's first-read globals), which takes NodAdvancedPower for the second side when it can be built; the release that dropped it is not documented (for the black-box check) |
+| The score screen's animation: the first 29 frames once, the rest looped (0.C docs; before "not known") | notes | noted 12-14: nothing to build: gamemd's own loop, which plays `CampaignScore.Animation` (Gamma 6) unchanged |
+| Rectangular `SW.Range` areas no longer too large in each dimension (0.Cp1; extends 0.2) | fix | noted 12-14: nothing to build: Gamma 2's rectangle has always been the documented width by height (In_Range); how much larger it was before 0.Cp1 is not documented (for the black-box check) |
+| Documentation only: the buidlingslam page name, the duplicate `Bounty.Value` entry (dropped in 0.Cp1), the CloakStop note reworded (0.Cp1) | notes | noted 12-14: nothing to build |
+
 ## Open decisions (the owner's)
 
 - Series granularity: Ares 11, 12 or 16; Kratos strict or the two

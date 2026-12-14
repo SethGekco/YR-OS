@@ -6,6 +6,7 @@
 
 #include "library/gamma2.h"
 #include "library/gamma7.h"
+#include "library/gamma8.h"
 #include "runtime/fixes.h"
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -189,6 +190,8 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha5 Bounty (1.08): money for the kill.
 		Library::Alpha5::Give_Bounty(this, destroyer, cost);
+		// LIBRARY Gamma8 Bounty= (Ares 0.C).
+		Library::Gamma8::Give_Bounty(this, destroyer);
 	}
 	Raise_Death_Events(this, destroyer != nullptr);
 	if (GetTechnoType()->DontScore) { // +0xC9F

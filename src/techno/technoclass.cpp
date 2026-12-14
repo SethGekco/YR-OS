@@ -4,6 +4,7 @@
 #include "library/gamma5.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
+#include "library/gamma8.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "platform/time.h"
@@ -3214,6 +3215,14 @@ int TechnoClass::SelectWeapon(AbstractClass * target) const
 {
 	// GetWeapon (slot 254) is not const here.
 	TechnoClass * const self = const_cast<TechnoClass *>(this);
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma8 NoAmmoWeapon= (Ares 0.C): out of ammo, only that
+		// weapon (a unit's DeployFireWeapon comes first, UnitClass's).
+		int const forced = Library::Gamma8::No_Ammo_Weapon(this);
+		if (forced >= 0) {
+			return forced;
+		}
+	}
 	if (GetTechnoType()->HasMultipleTurrets() && !GetTechnoType()->IsGattling) {
 		return CurrentWeaponNumber != -1 ? CurrentWeaponNumber : 0;
 	}

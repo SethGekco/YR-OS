@@ -12,6 +12,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma5.h"
+#include "library/gamma8.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -110,6 +111,10 @@ void FootClass::Destroyed(ObjectClass * killer)
 		// LIBRARY Gamma5 EVA.Lost=none; DontScore=, Insignificant= (Ares
 		// 0.5).
 		if (Library::Gamma5::Unit_Lost_Silent(GetTechnoType())) {
+			return;
+		}
+		// LIBRARY Gamma8 UnitLost.Suppress= (Ares 0.C).
+		if (Library::Gamma8::Unit_Lost_Suppressed(this)) {
 			return;
 		}
 	}
@@ -328,6 +333,13 @@ DamageState FootClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 	}
 	DamageState const result = TechnoClass::ReceiveDamage(damage, distance, warhead, attacker, ignoreDefenses,
 		preventPassengerEscape, attackingHouse); // 0x701900
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma8 UnitLost.Suppress= (Ares 0.C): the killing warhead,
+		// for Destroyed (the derived classes' next call).
+		if (result == DamageState::NowDead) {
+			Library::Gamma8::Killed_By(this, warhead);
+		}
+	}
 	if (result == DamageState::PostMortem) {
 		return result;
 	}

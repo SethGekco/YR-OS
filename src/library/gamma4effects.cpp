@@ -8,6 +8,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
+#include "library/gamma8.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/fpu.h"
@@ -70,6 +71,7 @@ struct Host
 	std::vector<Active> Effects;
 	bool OwnStarted = false; // the type's own effect was started once
 	int Delay = 0;           // frames before the type's own effect is renewed
+	bool Waited = false;     // Gamma 8's AttachEffect.InitialDelay= set
 	double Speed = 1.0;      // the products of the effects at work
 	double Armor = 1.0;
 	double Firepower = 1.0;
@@ -353,8 +355,18 @@ void Update_Effects(TechnoClass * techno)
 		}
 		if (!working) {
 			if (!host.OwnStarted) {
-				host.OwnStarted = true;
-				Start(techno, host, *own, techno->GetTechnoType(), true, techno->Owner);
+				// Gamma 8 (Ares 0.C): AttachEffect.InitialDelay= frames
+				// first (none before the series).
+				if (!host.Waited) {
+					host.Waited = true;
+					host.Delay = Gamma8::Initial_Effect_Delay(techno->GetTechnoType());
+				}
+				if (host.Delay <= 0) {
+					host.OwnStarted = true;
+					Start(techno, host, *own, techno->GetTechnoType(), true, techno->Owner);
+				} else {
+					--host.Delay;
+				}
 			} else if (own->Delay >= 0) {
 				// AttachEffect.Delay=: renewed that many frames after it
 				// ends; never when negative.

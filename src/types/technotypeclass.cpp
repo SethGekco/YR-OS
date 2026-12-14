@@ -467,6 +467,7 @@ TechnoTypeClass * TechnoTypeClass::GetByTypeAndIndex(AbstractType type, int inde
 }
 
 #include "library/gamma1.h"
+#include "library/gamma8.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
@@ -510,7 +511,10 @@ int TechnoTypeClass::GetActualCost(HouseClass * house) const
 	// Both multipliers are stored to a float (fstp DWORD) before the
 	// products, which run in the x87's chop mode.
 	float const country = FPU::Chop_To_Float(house->GetCountryCostMultiplier(this));
-	float const plant = FPU::Chop_To_Float(house->GetFactoryPlantCostMultiplier(this));
+	// LIBRARY Gamma8 FactoryPlant.Multiplier= (Ares 0.C).
+	float const plant = FPU::Chop_To_Float(Library::Points
+		? Library::Gamma8::Plant_Bonus(this, house->GetFactoryPlantCostMultiplier(this))
+		: house->GetFactoryPlantCostMultiplier(this));
 	int const cost = GetCost(); // slot 43
 	return FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(static_cast<double>(cost), plant), country));
 }
@@ -656,7 +660,10 @@ int TechnoTypeClass::GetRefund(HouseClass * house, bool fullPrice) const
 	// Both multipliers are fetched (country first) before Soylent is
 	// looked at, each narrowed to a float local.
 	float const country = FPU::Chop_To_Float(house->GetCountryCostMultiplier(this));
-	float const plant = FPU::Chop_To_Float(house->GetFactoryPlantCostMultiplier(this));
+	// LIBRARY Gamma8 FactoryPlant.Multiplier= (Ares 0.C).
+	float const plant = FPU::Chop_To_Float(Library::Points
+		? Library::Gamma8::Plant_Bonus(this, house->GetFactoryPlantCostMultiplier(this))
+		: house->GetFactoryPlantCostMultiplier(this));
 	if (Soylent != 0) {
 		// A type with a Soylent value refunds that, scaled by the country
 		// only: neither the factory plants nor RefundPercent apply.

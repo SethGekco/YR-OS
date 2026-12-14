@@ -390,6 +390,8 @@ bool Cash_Update(BuildingClass * building);
 bool Cash_Captured(BuildingClass * building, HouseClass * house);
 void Draw_Cash_Texts(Surface * surface);
 int Cash_Texts();
+// A rising "+N"/"-N" text at a place (Gamma 8's bounty), as the cash's.
+void Add_Cash_Text(int x, int y, int z, int amount);
 void Reset_Cash();
 
 // Spy effects (0.B; gamma7spy.cpp), with SpyEffect.Custom=yes

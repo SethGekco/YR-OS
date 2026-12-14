@@ -6,6 +6,7 @@
 #include "library/gamma5.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
+#include "library/gamma8.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
 #include "audio/audiocontroller.h"
@@ -162,17 +163,36 @@ void TechnoClass::Update()
 		int const ranking = CurrentRanking; // +0x13C
 		if (ranking != Veterancy.GetRemainingLevel()) { // +0x150; 0x750030
 			if (ranking != -1) {
+				// LIBRARY Gamma8 Promote.*=, EVA.*Promoted= (Ares 0.C).
 				if (Veterancy.GetRemainingLevel() == 0) { // elite
 					if (Owner->IsControlledByCurrentPlayer()) { // 0x50B6F0
 						CoordStruct const where = Location;
-						VocClass::PlayAt(RulesClass::Instance->UpgradeEliteSound, where, nullptr); // +0x22C
-						VoxClass::Play("EVA_UnitPromoted", -1, -1); // 0x843138; 0x752700
+						VocClass::PlayAt(Library::Points
+							? Library::Gamma8::Promote_Sound(this, true, RulesClass::Instance->UpgradeEliteSound)
+							: RulesClass::Instance->UpgradeEliteSound, where, nullptr); // +0x22C
+						VoxClass::Play(Library::Points ? Library::Gamma8::Promote_Eva(this, true, "EVA_UnitPromoted")
+							: "EVA_UnitPromoted", -1, -1); // 0x843138; 0x752700
 					}
-					Flashing.DurationRemaining = RulesClass::Instance->EliteFlashTimer; // +0xF0; +0xBE8
+					Flashing.DurationRemaining = Library::Points // +0xF0
+						? Library::Gamma8::Promote_Flash(this, true, RulesClass::Instance->EliteFlashTimer)
+						: RulesClass::Instance->EliteFlashTimer; // +0xBE8
 				} else if (Veterancy.GetRemainingLevel() == 1 && Owner->IsControlledByCurrentPlayer()) { // veteran
 					CoordStruct const where = Location;
-					VocClass::PlayAt(RulesClass::Instance->UpgradeVeteranSound, where, nullptr); // +0x228
-					VoxClass::Play("EVA_UnitPromoted", -1, -1);
+					VocClass::PlayAt(Library::Points
+						? Library::Gamma8::Promote_Sound(this, false, RulesClass::Instance->UpgradeVeteranSound)
+						: RulesClass::Instance->UpgradeVeteranSound, where, nullptr); // +0x228
+					VoxClass::Play(Library::Points ? Library::Gamma8::Promote_Eva(this, false, "EVA_UnitPromoted")
+						: "EVA_UnitPromoted", -1, -1);
+				}
+				if constexpr (Library::Points) {
+					// LIBRARY Gamma8 VeteranFlashTimer=, Promote.VeteranFlash=
+					// (Ares 0.C): a new veteran flashes too, any owner's.
+					if (Veterancy.GetRemainingLevel() == 1) {
+						int const flash = Library::Gamma8::Promote_Flash(this, false, 0);
+						if (flash > 0) {
+							Flashing.DurationRemaining = flash;
+						}
+					}
 				}
 			}
 			if constexpr (Library::Points) {

@@ -16,6 +16,7 @@
 #include "library/alpha5.h"
 #include "library/gamma2.h"
 #include "library/gamma7.h"
+#include "library/gamma8.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/stricmp.h"
@@ -333,7 +334,7 @@ int Firestorm_Frame(BuildingClass const * wall, int frame)
 bool Firestorm_Stops(BulletClass * bullet)
 {
 	if (!In_Series() || bullet == nullptr || bullet->Type == nullptr || bullet->Type->IgnoresFirestorm
-		|| Unshielded.find(Upper(bullet->Type->ID)) != Unshielded.end()) {
+		|| Gamma8::Projectile_Unshielded(Unshielded.find(Upper(bullet->Type->ID)) != Unshielded.end())) {
 		return false;
 	}
 	BuildingClass * const wall = Active_Wall(Cell_At(bullet->Location));

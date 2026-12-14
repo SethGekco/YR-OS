@@ -213,6 +213,13 @@ void Draw_Cash_Texts(Surface * surface)
 	Texts.resize(kept);
 }
 
+void Add_Cash_Text(int x, int y, int z, int amount)
+{
+	if (In_Series() && amount != 0) {
+		Texts.push_back(CashText{CoordStruct{x, y, z}, amount, Unsorted::CurrentFrame});
+	}
+}
+
 int Cash_Texts()
 {
 	return static_cast<int>(Texts.size());
