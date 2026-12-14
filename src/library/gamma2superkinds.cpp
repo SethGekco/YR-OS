@@ -14,6 +14,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -258,7 +259,13 @@ bool Protect(SuperClass * super, CellStruct const & cell, CoordStruct const & ce
 		if (!Affects(super->Type, super->Owner, techno, water, houses, targets)) {
 			return;
 		}
-		techno->IronCurtain(duration, super->Owner, shield && techno->WhatAmI() == AbstractType::Building);
+		// Gamma 6 (Ares 0.6): the type's ForceShield.Modifier= or
+		// IronCurtain.Modifier= (0% or less: none).
+		int const given = Gamma6::Protect_Duration(techno, duration, shield);
+		if (duration > 0 && given <= 0) {
+			return;
+		}
+		techno->IronCurtain(given, super->Owner, shield && techno->WhatAmI() == AbstractType::Building);
 	};
 	int const reach = Range_Reach(super->Type);
 	if (reach >= 0 || !shield) {

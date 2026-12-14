@@ -3,6 +3,7 @@
 #include "cell/cellclass.h"
 #include "library/gamma1.h"
 #include "library/gamma4.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "saveload/classids.h"
@@ -1600,6 +1601,14 @@ bool FootClass::Crash(ObjectClass * killer)
 		int const forwards = random.RandomRanged(0, 0x7FFFFFFE);
 		RockingForwardsPerFrame = FPU::Chop_To_Float(
 			FPU::Chop_Multiply(FPU::Chop_Multiply(static_cast<double>(forwards), perUnit), 0.1)); // +0x334
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 CrashSpin=no (Ares 0.6): the aircraft glides
+			// down (the draws are made all the same).
+			if (Library::Gamma6::No_Crash_Spin(this)) {
+				RockingSidewaysPerFrame = 0.0f;
+				RockingForwardsPerFrame = 0.0f;
+			}
+		}
 	}
 	AbstractClass::AnnounceExpiredPointer(this, false); // 0x7258D0
 	return true;

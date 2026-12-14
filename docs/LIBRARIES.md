@@ -877,15 +877,15 @@ Sources `src/library/gamma6*.cpp`. Rows not built yet say "planned".
 | The multiplayer super weapons option does not reach campaigns (`DisableableFromShell`) (0.8, Type 1) | fix | planned |
 | Checksums no longer written past a class's end (0.8, Type 1) | fix | planned |
 | 25 defaults now the last read value: `[Side] ParaDrop.Num`, `ParaDrop.Types`, `Parachute.Anim`; `[Country] ParaDrop.Num`, `ParaDrop.Types`, `AI.PowerPlants`; `[Weapon] Wave.Color`; `[SuperWeapon] SW.Damage`, `SW.Range`, `SW.Deferment`, `SW.Animation`, `SW.Sound`, `SW.ActivationSound`, `Lightning.Duration`, `Lightning.RadarOutage`, `Lightning.HitDelay`, `Lightning.ScatterDelay`, `Lightning.Separation`, `Lightning.PrintText`, `Lightning.BoltExplosion`, `Nuke.TakeOff`, `Dominator.FireAtPercentage`, `Chronosphere.BlastSrc`, `Chronosphere.BlastDest`, `Mutate.Explosion` (0.6) | default | planned |
-| `CellSpread` past 11 (the library's area effects too) and `Sight` past 10 (0.6) | limit | planned |
-| `[Warhead] CellSpread.MaxAffect` (0.6) | tags | planned |
-| `[TechnoType] AirRate` (0.6) | tags | planned |
-| `[TechnoType] Drain.Local`, `Drain.Amount` (0.6) | tags | planned |
-| `[BuildingType] ForceShield.Modifier` (0.6); a building at 0% or less is no Force Shield target (0.8) | tags | planned |
+| `CellSpread` past 11 (the library's area effects too) and `Sight` past 10 (0.6) | limit | CellSpread built 12-14 (rings by the rule from 11 to 255, the library's widest; its own area effects had no limit); Sight planned |
+| `[Warhead] CellSpread.MaxAffect` (0.6) | tags | built 12-14 |
+| `[TechnoType] AirRate` (0.6) | tags | built 12-14 |
+| `[TechnoType] Drain.Local`, `Drain.Amount` (0.6) | tags | built 12-14 (modelled: the start is the building's output as it stands) |
+| `[BuildingType] ForceShield.Modifier` (0.6); a building at 0% or less is no Force Shield target (0.8) | tags | the modifier built 12-14 (the Iron Curtain super weapon takes IronCurtain.Modifier= the same way); the 0.8 target rule planned |
 | Spawners: a cloaking carrier keeps its spawns; `BalloonHover=yes` carriers; spawns launched from a carrier in the air; `[TechnoType] Experience.SpawnOwnerModifier`, `Experience.SpawnModifier` (0.6) | tags | planned |
-| `[General] ReturnStructures`; `[BuildingType] Returnable` (0.6; labelled `[General]` until 0.7) | tags | planned |
-| `[AircraftType] CrashSpin` (0.6) | tags | planned |
-| `[Warhead] KillDriver.KillBelowPercent` (0.6; reworded 0.7) | tags | planned |
+| `[General] ReturnStructures`; `[BuildingType] Returnable` (0.6; labelled `[General]` until 0.7) | tags | built 12-14 (modelled: the first MultiplayPassive house it was taken from; not in campaigns) |
+| `[AircraftType] CrashSpin` (0.6) | tags | built 12-14 (no tumble: the rocking rates zeroed after their draws) |
+| `[Warhead] KillDriver.KillBelowPercent` (0.6; reworded 0.7) | tags | built 12-14 (modelled: 0.7's reading, the driver dies at the level and below) |
 | `[TechnoType] FactoryOwners`, `FactoryOwners.Forbidden`; `[BuildingType] FactoryOwners.HaveAllPlans` (0.6) | tags | planned |
 | The mind control victim's share of experience taken before `Experience.MindControlVictimModifier` (0.6 wording) | notes | planned |
 | Hunter Seeker super weapon: `Type=HunterSeeker`, `HunterSeeker.Buildings`, `HunterSeeker.Type`, `HunterSeeker.RandomOnly` (0.7) | tags | planned |

@@ -14,6 +14,7 @@
 #include "housetype/housetypeclass.h"
 #include "layer/logicclass.h"
 #include "library/alpha3.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -339,6 +340,14 @@ void HouseClass::DestroyAll()
 		if (spared || original != this || techno == previous) {
 			++i;
 			continue;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 ReturnStructures= (Ares 0.6): a building first
+			// owned by a MultiplayPassive house goes back to it; the walk
+			// then spares it.
+			if (Library::Gamma6::Return_Building(techno, this)) {
+				continue;
+			}
 		}
 		// Its own health as damage; the walk stays on the index (the
 		// object is expected to leave the list) and moves on only when

@@ -14,6 +14,7 @@
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "power/powerclass.h"
@@ -65,6 +66,11 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 {
 	if (house == Owner) { // +0x21C
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 ReturnStructures= (Ares 0.6): the MultiplayPassive
+		// house it leaves first is noted.
+		Library::Gamma6::Note_Owner(this, Owner);
 	}
 	bool keepBomb = false;
 	if constexpr (Library::Points) {

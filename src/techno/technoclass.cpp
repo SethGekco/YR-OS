@@ -2,6 +2,7 @@
 
 #include "library/gamma4.h"
 #include "library/gamma5.h"
+#include "library/gamma6.h"
 #include "runtime/fixes.h"
 #include "platform/time.h"
 
@@ -2784,6 +2785,8 @@ TechnoClass::~TechnoClass()
 		// clock go.
 		Library::Gamma5::Forget_Sensor(this);
 		Library::Gamma5::Forget_Tiberium(this);
+		// LIBRARY Gamma6 (Ares 0.6): its first passive owner is forgotten.
+		Library::Gamma6::Forget_Techno(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();

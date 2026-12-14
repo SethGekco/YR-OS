@@ -580,6 +580,9 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 			Gamma2::Read_Warhead_Type(warhead, ini);
 			Gamma4::Read_Warhead_Type(warhead, ini);
 		}
+		if (Chosen[index] == Id::Gamma6) {
+			Gamma6::Read_Warhead_Type(warhead, ini);
+		}
 	}
 }
 

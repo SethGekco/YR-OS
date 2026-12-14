@@ -5,6 +5,8 @@
 // carries Gamma 5 to 1: `Gamma5::In_Series()` and the earlier ones hold
 // for it, and what 0.6 to 0.8 changed asks for the series here.
 
+#include "core/basicstructures.h"
+
 class AbstractClass;
 class BuildingClass;
 class CCINIClass;
@@ -12,7 +14,12 @@ class FactoryClass;
 class INIClass;
 class InfantryClass;
 class ObjectClass;
+class FootClass;
+class HouseClass;
+class TechnoClass;
 class TechnoTypeClass;
+class UnitClass;
+class WarheadTypeClass;
 
 namespace Library {
 namespace Gamma6 {
@@ -24,6 +31,7 @@ bool In_Series();
 // [General], after Gamma 5's (Library's readers).
 void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini);
 void Read_General(CCINIClass * ini);
+void Read_Warhead_Type(WarheadTypeClass const * warhead, INIClass * ini);
 
 // Forgets what was read (Library::Clear).
 void Reset();
@@ -68,6 +76,76 @@ bool Engineer_Anim_Down(BuildingClass const * building, int slot);
 int Counted_Twice(FactoryClass const * factory, TechnoTypeClass const * type);
 bool Only_Cloaking(AbstractClass const * object, bool removed);
 ObjectClass * Retaliation_Target(ObjectClass * attacker);
+
+// 0.6's small tags (gamma6tags.cpp), read by Read_Techno_Type
+// (Read_Tag_Keys) and Read_Warhead_Type.
+// - Air_Rate (FootClass::Update, after the walk and idle frames):
+//   [TechnoType] AirRate= (0 off) of a foot in the air, which then steps
+//   its frame every AirRate frames, over WalkRate= and IdleRate=.
+// - No_Crash_Spin (FootClass::Crash, after the tumble's draws): an
+//   aircraft with [AircraftType] CrashSpin=no glides down, no tumble.
+// - Driver_Spared (Gamma2::Kill_Driver): [Warhead]
+//   KillDriver.KillBelowPercent= (100%); a vehicle above it only takes the
+//   damage.
+// - Protect_Duration (Gamma2::Protect): the super weapon's protection
+//   times the type's [BuildingType] ForceShield.Modifier= (100%) for
+//   Type=ForceShield, IronCurtain.Modifier= (Gamma 2's) for
+//   Type=IronCurtain; 0% or less: none.
+// - Max_Affect (MapClass::DamageArea, before the damage): [Warhead]
+//   CellSpread.MaxAffect= (-1 no limit), the most hits one object takes
+//   from one blast; its nearest are kept (the earlier of two as near).
+// - Local_Drain (HouseClass::UpdatePower, for a drained building that
+//   gives power): -1 unless the drainer's or the building's [TechnoType]
+//   Drain.Local= (no) says yes (gamemd: the house's whole output goes);
+//   else the power taken from the house: the building's output, limited by
+//   the drainer's Drain.Amount= (0), then the building's (positive: the
+//   most; negative: the least). The house is then not drained; its output
+//   stops at 0. Modelled: the start is the building's output as it
+//   stands (Ares says its Power=).
+// Modelled: KillBelowPercent as 0.7 words it (at the level the driver
+// dies; 0.6's "below" would spare a whole unit at the 100% default); the
+// Iron Curtain super weapon's IronCurtain.Modifier= from 0.6's super
+// weapon page.
+void Read_Tag_Keys(TechnoTypeClass const * type, INIClass * ini);
+int Air_Rate(FootClass const * foot);
+bool No_Crash_Spin(FootClass const * foot);
+bool Driver_Spared(UnitClass const * vehicle, WarheadTypeClass const * warhead);
+int Protect_Duration(TechnoClass const * techno, int duration, bool shield);
+int Max_Affect(WarheadTypeClass const * warhead);
+int Local_Drain(BuildingClass const * building);
+void Reset_Tags();
+
+// CellSpread past 11 (new/cellspread; gamma6spread.cpp). Spread_Cells, in
+// MapClass::DamageArea for its ring (CellSpread + 0.99, truncated), after
+// Alpha 4's: in the series, for a ring past 10, the count and cells to
+// walk, true. They are gamemd's offsets through ring 10, then rings 11 to
+// Widest_Ring (255; a wider ring takes it) of the cells whose longer side
+// plus half the shorter (truncated) is the ring, the rule gamemd's table
+// follows through ring 10, rows from the top, each row from the left. Ares
+// replaced the table, whose ring 11 has errors (Alpha 4's note): ring 11
+// is the rule's here too. False otherwise (gamemd's table). Modelled: the
+// widest ring is the library's (Ares names none); the library's own area
+// effects measure a circle over the technos already, with no limit.
+bool Spread_Cells(int ring, int * count, CellStruct const ** cells);
+int Widest_Ring();
+
+// Tech structures return to neutral (new/techstructures;
+// gamma6return.cpp). [General] ReturnStructures= (no) and [BuildingType]
+// Returnable= (ReturnStructures=; 0.6's page labels it [General], 0.7's
+// [BuildingType]). Note_Owner (BuildingClass::SetOwningHouse, as it
+// changes hands) notes the first MultiplayPassive=yes house a building
+// leaves; Return_Building (HouseClass::DestroyAll, before the damage)
+// gives such a Returnable building of the defeated house back to it,
+// outside campaigns (its occupants die with their house), and the walk
+// spares it. Forget_Techno (~TechnoClass) drops the note. Modelled: the
+// initial owner is the passive house it was first taken from (captured or
+// garrisoned); skirmish counts as multiplayer.
+void Read_Return_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Return_General(CCINIClass * ini);
+void Note_Owner(TechnoClass const * building, HouseClass const * from);
+bool Return_Building(TechnoClass * techno, HouseClass const * defeated);
+void Forget_Techno(TechnoClass const * techno);
+void Reset_Return();
 
 } // namespace Gamma6
 } // namespace Library

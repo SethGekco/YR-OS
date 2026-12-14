@@ -13,6 +13,7 @@
 #include "library/gamma3.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -2249,6 +2250,11 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha4 CellSpread (1.07): rings up to 100.
 		wide = Library::Alpha4::Spread_Cells(ring, &count, &offsets);
+		// LIBRARY Gamma6 CellSpread (Ares 0.6): a table of its own from
+		// ring 11.
+		if (!wide) {
+			wide = Library::Gamma6::Spread_Cells(ring, &count, &offsets);
+		}
 	}
 	if (!wide) {
 		if constexpr (Fixes::Enabled) {
@@ -2353,6 +2359,27 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 		}
 	}
 
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma6 CellSpread.MaxAffect= (Ares 0.6): an object is hit
+		// at most so many times; its nearest hits are kept (the earlier of
+		// two as near).
+		int const most = Library::Gamma6::Max_Affect(warhead);
+		for (int i = groups.Count - 1; most >= 0 && i >= 0; --i) {
+			DamageGroup * const group = groups.Items[i];
+			int nearer = 0;
+			for (int j = 0; j < groups.Count; ++j) {
+				DamageGroup const * const other = groups.Items[j];
+				if (j != i && other->Target == group->Target
+					&& (other->Distance < group->Distance || (other->Distance == group->Distance && j < i))) {
+					++nearer;
+				}
+			}
+			if (nearer >= most) {
+				delete group;
+				groups.RemoveItem(i);
+			}
+		}
+	}
 	// The damage. A nullified blast reaches only the iron-curtained.
 	for (int i = 0; i < groups.Count; ++i) {
 		ObjectClass * const target = groups.Items[i]->Target;

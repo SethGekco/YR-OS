@@ -17,6 +17,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
+#include "library/gamma6.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
 #include "scenario/scenarioclass.h"
@@ -324,6 +325,11 @@ bool Kill_Driver(UnitClass * vehicle, int damage, WarheadTypeClass const * warhe
 	}
 	TechnoTypeClass const * const type = vehicle->GetTechnoType();
 	if (Flag(Protected, Upper(type->ID)) || type->Organic || type->Natural || Gamma1::Verse(warhead, type->Armor) == 0.0) {
+		return false;
+	}
+	// Gamma 6 (Ares 0.6): above KillDriver.KillBelowPercent= only the
+	// damage.
+	if (Gamma6::Driver_Spared(vehicle, warhead)) {
 		return false;
 	}
 	HouseClass * const special = Special_House();

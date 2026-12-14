@@ -8,6 +8,7 @@
 #include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "library/gamma2.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -66,8 +67,26 @@ void HouseClass::UpdatePower()
 			PowerOutput += building->GetPowerOutput(); // 0x44E7B0
 		}
 		PowerDrain += building->GetPowerDrain();   // 0x44E880
-		if (building->IsBeingDrained() && building->GetPowerOutput() > 0) { // 0x70FEC0
-			drained = true;
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 Drain.Local= (Ares 0.6): a local drain takes
+			// its amount from the output and leaves the house undrained.
+			if (building->IsBeingDrained() && building->GetPowerOutput() > 0) {
+				int const local = Library::Gamma6::Local_Drain(building);
+				if (local >= 0) {
+					PowerOutput -= local;
+				} else {
+					drained = true;
+				}
+			}
+		} else {
+			if (building->IsBeingDrained() && building->GetPowerOutput() > 0) { // 0x70FEC0
+				drained = true;
+			}
+		}
+	}
+	if constexpr (Library::Points) {
+		if (PowerOutput < 0) {
+			PowerOutput = 0;
 		}
 	}
 	IsBeingDrained = drained; // +0x577B

@@ -8,6 +8,7 @@
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/gamma6.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
@@ -154,6 +155,14 @@ void FootClass::Update()
 		}
 		if (!step) {
 			step = GetTechnoType()->DeployToLand && GetHeight() > 0 && MayStep(*this); // +0x6AD; slot 114
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Gamma6 AirRate= (Ares 0.6): in the air every AirRate
+			// frames, over WalkRate and IdleRate.
+			int const rate = Library::Gamma6::Air_Rate(this);
+			if (rate > 0) {
+				step = Every(rate) && MayStep(*this);
+			}
 		}
 		if (step) {
 			++WalkedFramesSoFar;
