@@ -111,6 +111,9 @@ void TestTheaterArt()
 	Check("gamemd: the image as it is", std::strcmp(junk.ImageFile, "G1JUNK") == 0);
 	Library::Select(Library::Id::Gamma1);
 	Library::Gamma1::Theater_Art(&junk);
+	Check("gamma1: not before 0.2", std::strcmp(junk.ImageFile, "G1JUNK") == 0);
+	Library::Select(Library::Id::Gamma2);
+	Library::Gamma1::Theater_Art(&junk);
 	Check("snow: the A section", std::strcmp(junk.ImageFile, "G1JUNKA") == 0);
 	Library::Gamma1::Theater_Art(&junk);
 	Check("again: not twice", std::strcmp(junk.ImageFile, "G1JUNKA") == 0);

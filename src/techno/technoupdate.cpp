@@ -311,6 +311,10 @@ void TechnoClass::Update()
 		}
 		CurrentTurretNumber = turret; // +0x124
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 PassengerTurret= (Ares 0.2).
+		Library::Gamma2::Passenger_Turret(this);
+	}
 
 	if (UnloadTimer.IsTimerFinished()) { // +0x350; 0x4A5150
 		UnloadTimer.SetToDone(); // 0x4A5360

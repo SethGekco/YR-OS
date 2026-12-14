@@ -97,6 +97,10 @@ void MapSeedClass::ReadGeneratorRules()
 	CCINIClass * const ini = new CCINIClass();
 	ini->Reset(); // 0x526B00
 	ini->ReadCCFile(&file, false, false); // 0x4741F0
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 [URBAN] lists (Ares 0.2).
+		Library::Gamma1::Read_Urban(ini);
+	}
 	RMGLevelLightSettings.Clear(); // slot 3, +0x188
 	RMGVegetationMinimums.Clear(); // +0x284
 	RMGVegetationMaximums.Clear(); // +0x2A0

@@ -9,6 +9,8 @@
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
+#include <string>
+
 // Not game functions: library Gamma 2, Ares 0.2; gamma2.h.
 
 namespace Library {
@@ -39,6 +41,17 @@ bool Is_Yes(char const * word, int length)
 	return true;
 }
 
+// A word INIClass::ReadBool reads (its first letter: y, t, 1, n, f, 0).
+bool Is_Boolean(char const * word, int length)
+{
+	if (length <= 0) {
+		return false;
+	}
+	char const first = word[0];
+	return first == 'y' || first == 'Y' || first == 't' || first == 'T' || first == '1' || first == 'n'
+		|| first == 'N' || first == 'f' || first == 'F' || first == '0';
+}
+
 } // namespace
 
 void Read_Build_Limits(CCINIClass * ini)
@@ -66,7 +79,12 @@ void Read_Build_Limits(CCINIClass * ini)
 		while (end > start && (end[-1] == ' ' || end[-1] == '\t')) {
 			--end;
 		}
-		Bypass[index] = Is_Yes(start, static_cast<int>(end - start));
+		int const length = static_cast<int>(end - start);
+		Bypass[index] = Is_Yes(start, length);
+		if (!Bypass[index] && !Is_Boolean(start, length)) {
+			std::string const entry(start, static_cast<std::size_t>(length));
+			Strict_Error("GlobalControls", "AllowBypassBuildLimit", entry.c_str());
+		}
 		if (*at == '\0') {
 			break;
 		}

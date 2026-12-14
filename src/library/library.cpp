@@ -476,6 +476,9 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Anim_Type(type, ini);
 		}
+		if (Chosen[index] == Id::Gamma2) {
+			Gamma2::Read_Anim_Type(type, ini);
+		}
 	}
 }
 

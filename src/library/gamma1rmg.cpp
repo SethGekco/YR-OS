@@ -1,9 +1,13 @@
 #include "library/gamma1.h"
 
+#include "file/ccfileclass.h"
+#include "ini/cciniclass.h"
 #include "library/library.h"
 #include "platform/window.h"
 
 #include <cstring>
+#include <string>
+#include <vector>
 
 // Not game functions: library Gamma 1's random map changes (the release
 // manual's "Random Map Generator": the Archipelago terrain and the Desert
@@ -40,6 +44,48 @@ char const * const Structures[] = {"CABUNK01", "CABUNK02", "CAARMY01", "CAARMY02
 char const * const People[] = {"CIV1", "CIV2", "CIV3", "CIVA", "CIVB", "CIVC", "TRUCKA", "TRUCKB", "COP", "EUROC", "SUVW",
 	"SUVB", "FTRK", "AMBU"};
 int const PeopleInfantry = 6;
+// Gamma 2 (0.2): [URBAN] Structures=, Vehicles= and Infantry= of the
+// generator's INI; empty for the lists above.
+std::vector<std::string> UrbanStructures;
+std::vector<std::string> UrbanVehicles;
+std::vector<std::string> UrbanInfantry;
+std::vector<char const *> StructureNames;
+std::vector<char const *> PeopleNames;
+
+// A list key's names; one given empty, or not given, leaves the list.
+void Read_Urban_List(CCINIClass * ini, char const * key, std::vector<std::string> & list)
+{
+	char value[0x800];
+	if (ini == nullptr || ini->ReadString("URBAN", key, "", value, sizeof(value)) == 0) {
+		return;
+	}
+	std::vector<std::string> names;
+	std::string name;
+	for (char const * at = value;; ++at) {
+		if (*at == ',' || *at == '\0') {
+			std::size_t start = 0;
+			while (start < name.size() && (name[start] == ' ' || name[start] == '\t')) {
+				++start;
+			}
+			std::size_t end = name.size();
+			while (end > start && (name[end - 1] == ' ' || name[end - 1] == '\t')) {
+				--end;
+			}
+			if (end > start) {
+				names.push_back(name.substr(start, end - start));
+			}
+			name.clear();
+			if (*at == '\0') {
+				break;
+			}
+			continue;
+		}
+		name += *at;
+	}
+	if (!names.empty()) {
+		list = names;
+	}
+}
 
 // ares.mix's ares.csf: "a few new strings that are used by the Random
 // Map Generator".
@@ -287,6 +333,14 @@ char const * const * Town_Buildings(int & count)
 	if (!In_Series()) {
 		return nullptr;
 	}
+	if (Gamma_Series() >= 2 && !UrbanStructures.empty()) {
+		StructureNames.clear();
+		for (std::string const & name : UrbanStructures) {
+			StructureNames.push_back(name.c_str());
+		}
+		count = static_cast<int>(StructureNames.size());
+		return StructureNames.data();
+	}
 	count = static_cast<int>(sizeof Structures / sizeof Structures[0]);
 	return Structures;
 }
@@ -295,6 +349,29 @@ char const * const * Town_People(int & count, int & infantry)
 {
 	if (!In_Series()) {
 		return nullptr;
+	}
+	if (Gamma_Series() >= 2 && (!UrbanInfantry.empty() || !UrbanVehicles.empty())) {
+		// The infantry first, then the vehicles; a list not given its
+		// default.
+		int const total = static_cast<int>(sizeof People / sizeof People[0]);
+		PeopleNames.clear();
+		if (UrbanInfantry.empty()) {
+			PeopleNames.insert(PeopleNames.end(), People, People + PeopleInfantry);
+		} else {
+			for (std::string const & name : UrbanInfantry) {
+				PeopleNames.push_back(name.c_str());
+			}
+		}
+		infantry = static_cast<int>(PeopleNames.size());
+		if (UrbanVehicles.empty()) {
+			PeopleNames.insert(PeopleNames.end(), People + PeopleInfantry, People + total);
+		} else {
+			for (std::string const & name : UrbanVehicles) {
+				PeopleNames.push_back(name.c_str());
+			}
+		}
+		count = static_cast<int>(PeopleNames.size());
+		return PeopleNames.data();
 	}
 	count = static_cast<int>(sizeof People / sizeof People[0]);
 	infantry = PeopleInfantry;
@@ -321,9 +398,36 @@ char16_t const * Default_String(char const * label)
 	return nullptr;
 }
 
+void Read_Urban(CCINIClass * ini)
+{
+	if (Gamma_Series() < 2) {
+		return;
+	}
+	UrbanStructures.clear();
+	UrbanVehicles.clear();
+	UrbanInfantry.clear();
+	// The generator's INI, then the file the page names ("the rgdmd.ini
+	// file") over it when there is one.
+	CCINIClass * sources[2] = {ini, nullptr};
+	CCINIClass named;
+	CCFileClass file("RGDMD.INI");
+	if (file.Exists(false)) {
+		named.ReadCCFile(&file, false, false);
+		sources[1] = &named;
+	}
+	for (CCINIClass * source : sources) {
+		Read_Urban_List(source, "Structures", UrbanStructures);
+		Read_Urban_List(source, "Vehicles", UrbanVehicles);
+		Read_Urban_List(source, "Infantry", UrbanInfantry);
+	}
+}
+
 void Reset_Rmg()
 {
 	UrbanAreas = false;
+	UrbanStructures.clear();
+	UrbanVehicles.clear();
+	UrbanInfantry.clear();
 }
 
 } // namespace Gamma1

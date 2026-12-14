@@ -89,6 +89,8 @@ void Read_Emp(TechnoTypeClass const * type, INIClass * ini)
 			long const frames = std::strtol(value, &end, 10);
 			if (end != value) {
 				keys.Threshold = static_cast<int>(frames);
+			} else {
+				Strict_Error(type->ID, "EMP.Threshold", value);
 			}
 		}
 	}

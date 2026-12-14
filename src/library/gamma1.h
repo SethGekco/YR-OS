@@ -697,7 +697,8 @@ void Captured_Secret_Lab(BuildingClass * lab);
 // DrawVeterancyPips, frame 0 where gamemd draws its own, false: gamemd's,
 // as for negative veterancy), Parachute.Anim= (Parachute_Anim as
 // ObjectClass::SpawnParachuted makes the canopy; fallback the rules'),
-// AlternateTheaterArt= (Theater_Art at the top of LoadTheaterImage: the
+// AlternateTheaterArt= (Gamma 2, 0.2: the 0.1 manual held it hidden for
+// 0.2; Theater_Art at the top of LoadTheaterImage: the
 // image becomes the image name plus the theater's letter when the art INI
 // has that section, so the art keys read after it come from there, else
 // the image's own name; the rules INI's key); [Art] CameoPalette= and
@@ -714,6 +715,10 @@ bool Draw_Insignia(TechnoClass const * techno, Point2D const * location, Rectang
 AnimTypeClass * Parachute_Anim(ObjectClass const * object, AnimTypeClass * fallback);
 ConvertClass * Cameo_Palette(TechnoTypeClass const * type, SHPStruct const * cameo, ConvertClass * fallback);
 void Theater_Art(ObjectTypeClass * type);
+// The drawer of a palette file (six-bit colours; one per name, any case;
+// null for a file not found), as the cameo palettes are made; Gamma 2's
+// CustomPalette= too.
+ConvertClass * File_Palette(char const * file);
 
 // [Side] AI.BaseDefenseCounts= (one number a difficulty, 0 past the list)
 // and AI.BaseDefenses= (-1 when the section gives none; a name that makes
@@ -1117,6 +1122,13 @@ int Theater_Medians(int theater, INIClass & ini, int value);
 //   and Surface.$surface.Force3D for Composite, Alternate, Hidden,
 //   Sidebar and Tile (Gamma 2, 0.2: "obsolete", not read).
 // - Skip_Logo: -NOLOGO, the EA logo movie not played (Init_Game).
+// - -CD (Start_Up): gamemd's no-disc state (Seam::Media_NoCD), no disc
+//   asked for. Gamma 2 (0.2): -LOG opens the debug log at the start in
+//   place of -DEBUG; -AI-CONTROL offers the AI Assume Control hotkey
+//   (without it none); -STRICT (Strict_Switch) turns a value Gamma 2's
+//   readers cannot parse into an internal error (Gamma2::Strict_Error);
+//   DirectX.Force not given is the hardware driver ("hardware is the
+//   default"). Modelled: which values count as not parsed.
 // - Start_Notice: a line on the start-up screen (Game::Show_Legal_Screen)
 //   that the library is active and a test version; null otherwise.
 // - Open_Log, Close_Log, Logging, Log_Name: the debug log,
@@ -1160,6 +1172,7 @@ char const * Log_Name();
 void Set_Stamp(char const * stamp);
 char const * Except_Name(char const * name);
 void Dump_Base_Plan();
+bool Strict_Switch();
 bool Screenshot_Name(char * name, unsigned size, int number);
 bool Write_Screenshot(FileClass * file, Surface * surface);
 bool Hi_Res_Modes();
@@ -1207,6 +1220,12 @@ void Set_Urban_Areas(bool on);
 bool Place_Urban_Areas();
 char const * const * Town_Buildings(int & count);
 char const * const * Town_People(int & count, int & infantry);
+// Gamma 2 (0.2): [URBAN] Structures=, Vehicles=, Infantry= (lists; not
+// given or empty, the hard-coded ones) from the generator's INI
+// (MapSeedClass::ReadGeneratorRules: RMGMD.INI) and RGDMD.INI over it
+// (the page's name) when there is one; Town_Buildings and Town_People
+// answer them. Modelled: which file.
+void Read_Urban(CCINIClass * ini);
 char16_t const * Default_String(char const * label);
 
 // Draws `lab`'s boon as above (gamma1type2.cpp); false when none is open.

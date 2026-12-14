@@ -10,6 +10,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "object/objectclass.h"
 #include "platform/stricmp.h"
@@ -277,9 +278,15 @@ ConvertClass * Cameo_Palette(TechnoTypeClass const * type, SHPStruct const * cam
 	return fallback;
 }
 
+ConvertClass * File_Palette(char const * file)
+{
+	return file != nullptr ? Palette_Named(file) : nullptr;
+}
+
 void Theater_Art(ObjectTypeClass * type)
 {
-	if (!In_Series() || type == nullptr || CCINIClass::INI_Rules == nullptr || ScenarioClass::Instance == nullptr) {
+	// Gamma 2 (0.2): the 0.1 manual held the key in a hidden block for 0.2.
+	if (Gamma_Series() < 2 || type == nullptr || CCINIClass::INI_Rules == nullptr || ScenarioClass::Instance == nullptr) {
 		return;
 	}
 	bool const wanted = CCINIClass::INI_Rules->ReadBool(type->ID, "AlternateTheaterArt", false);

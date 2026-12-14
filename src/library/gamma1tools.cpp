@@ -17,6 +17,7 @@
 #include "ini/iniclass.h"
 #include "library/gamma2.h"
 #include "library/library.h"
+#include "pending/seams_media.h"
 #include "platform/dircopy.h"
 #include "platform/ddrawmode.h"
 #include "runtime/debuglog.h"
@@ -44,6 +45,8 @@ namespace {
 
 // -NOLOGO seen.
 bool NoLogo = false;
+bool AIControl = false; // -AI-CONTROL (Gamma 2)
+bool Strict = false;    // -STRICT (Gamma 2)
 // The debug log while it is written, and its name.
 std::FILE * LogFile = nullptr;
 char LogName[0x40] = {};
@@ -112,7 +115,8 @@ void Read_Graphics()
 		keys = SurfaceKeys{};
 	}
 	AnySurfaceKey = false;
-	Platform::DirectDrawDriver = 0;
+	// Gamma 2 (0.2): "hardware is the default".
+	Platform::DirectDrawDriver = Gamma_Series() >= 2 ? 1 : 0;
 	RawFileClass file("ares.ini");
 	if (!file.Exists(false)) {
 		return;
@@ -227,16 +231,33 @@ void Start_Up(int argc, char const * const * argv)
 	if (!In_Series()) {
 		return;
 	}
+	AIControl = false;
+	Strict = false;
 	bool debug = false;
+	bool log = false;
+	bool noCD = false;
 	for (int index = 1; index < argc; ++index) {
 		if (argv[index] == nullptr) {
 			continue;
 		}
 		NoLogo = NoLogo || Same_Switch(argv[index], "-NOLOGO");
 		debug = debug || Same_Switch(argv[index], "-DEBUG");
+		log = log || Same_Switch(argv[index], "-LOG");
+		noCD = noCD || Same_Switch(argv[index], "-CD");
+		AIControl = AIControl || Same_Switch(argv[index], "-AI-CONTROL");
+		Strict = Strict || Same_Switch(argv[index], "-STRICT");
+	}
+	if (noCD) {
+		// -CD: no disc asked for (gamemd's own no-CD state).
+		Seam::Media_NoCD = true;
+	}
+	if (Gamma_Series() < 2) {
+		AIControl = false;
+		Strict = false;
 	}
 	Read_Graphics();
-	if (debug) {
+	// Gamma 2 (0.2): -LOG in place of -DEBUG.
+	if (Gamma_Series() >= 2 ? log : debug) {
 		Open_Log();
 	}
 }
@@ -430,7 +451,10 @@ void Add_Commands()
 	Add("AresMapSnapshot", u"Map Snapshot", u"Saves the map as it is now as a YRM map file.", Take_Snapshot);
 	Add("AresDebugLog", u"Debug Logging", u"Turns writing the debug log on or off.", Toggle_Log);
 	Add("AresDumpTypes", u"Dump Type Data", u"Writes the type data and AI trigger weights to the debug log.", Dump_Types);
-	Add("AresAIControl", u"AI Assume Control", u"Has the computer take over your base.", Assume_Control);
+	// Gamma 2 (0.2): only with -AI-CONTROL.
+	if (Gamma_Series() < 2 || AIControl) {
+		Add("AresAIControl", u"AI Assume Control", u"Has the computer take over your base.", Assume_Control);
+	}
 	if (Gamma_Series() >= 2) {
 		Add("AresDumpAIBasePlan", u"Dump AI Base Plan", u"Writes the computer players' base plans to the debug log.",
 			Dump_Base_Plan);
@@ -600,10 +624,17 @@ void Advanced_Surfaces(RectangleStruct const * hidden, RectangleStruct const * c
 	}
 }
 
+bool Strict_Switch()
+{
+	return Strict && Gamma_Series() >= 2;
+}
+
 void Reset_Tools()
 {
 	Close_Log();
 	NoLogo = false;
+	AIControl = false;
+	Strict = false;
 	FixedStamp = nullptr;
 	for (SurfaceKeys & keys : Surfaces) {
 		keys = SurfaceKeys{};

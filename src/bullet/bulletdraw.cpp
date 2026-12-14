@@ -18,6 +18,8 @@
 #include "graphics/voxeldraw.h"
 #include "graphics/voxlib.h"
 #include "house/houseclass.h"
+#include "library/gamma2.h"
+#include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
 #include "particle/particleclass.h"
@@ -121,6 +123,13 @@ void BulletClass::DrawIt(Point2D const * location, RectangleStruct const * bound
 	} else if (Type->FirersPalette) {
 		int const scheme = InheritedColor != -1 ? InheritedColor : HouseClass::CurrentPlayer->ColorSchemeIndex;
 		convert = ColorScheme::Array.Items[scheme]->LightConvert;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma2 CustomPalette= (Ares 0.2): the animation of the
+		// projectile's name.
+		if (ConvertClass * const custom = Library::Gamma2::Custom_Palette(Type->ID)) {
+			convert = custom;
+		}
 	}
 	CC_Draw_Shape(DSurface::Temp, convert, image, frame, location, bounds, 0x2E00, nullptr,
 		-30 - TacticalClass::AdjustForZ(GetZ()), 0, 1000, 0, nullptr, 0, 0, 0); // slot 116; 0x4AED70

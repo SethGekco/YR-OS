@@ -171,6 +171,7 @@ void Reset()
 	Reset_Types();
 	Reset_Build_Limits();
 	Reset_Debug_Keys();
+	Reset_Art();
 }
 
 } // namespace Gamma2

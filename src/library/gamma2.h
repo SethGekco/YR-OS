@@ -16,6 +16,7 @@ class LaserDrawClass;
 class ObjectClass;
 class CellClass;
 class CCINIClass;
+class ConvertClass;
 class TeamTypeClass;
 class UnitClass;
 class TechnoClass;
@@ -121,6 +122,33 @@ void Read_Debug_Keys(CCINIClass * ini);
 bool Debug_Key_Refused(char16_t const * name);
 bool Blank_Text(char16_t const * text);
 void Reset_Debug_Keys();
+// -STRICT (Gamma 1's Strict_Switch): an internal error naming the key and
+// its value when the switch is given, in the series; nothing otherwise.
+// Asked where Gamma 2 reads a value it cannot parse: EMP.Threshold= (not
+// inair, a boolean or a number) and an AllowBypassBuildLimit= entry that
+// is no boolean. Modelled: which keys.
+void Strict_Error(char const * section, char const * key, char const * value);
+
+// Art (gamma2art.cpp):
+// - [TechnoType] PassengerTurret= (Read_Art_Keys, from Read_Techno_Type):
+//   Passenger_Turret, from TechnoClass::Update after the charge turret,
+//   sets a multi-turret (TurretCount) type's turret to its passenger
+//   count, the last turret for more; the weapon is left.
+// - [Animation] CustomPalette= (Read_Anim_Type; a later read without the
+//   key keeps it): Custom_Palette, by the animation's name, the drawer of
+//   the file (~~~ the theater's three letters; none for a file not found
+//   or a theater outside the six) for an animation drawn with the
+//   animation palette (AnimClass::Draw's last case, over AltPalette and
+//   Alpha 4's Palette=) and for a projectile of the same name
+//   (BulletClass::Draw, over its AnimPalette= and FirersPalette=; "you have
+//   to add the projectile to the [Animations] list").
+// - Reset_Art: none of either.
+// Modelled: which draws the palette replaces, the weapon kept.
+void Read_Art_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Passenger_Turret(TechnoClass * techno);
+void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini);
+ConvertClass * Custom_Palette(char const * id);
+void Reset_Art();
 
 // "Remappable Walls" (Type 2): the colour scheme a Wall=yes overlay is
 // drawn in (CellClass::DrawOverlay): the scheme of the house the cell's

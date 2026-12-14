@@ -170,8 +170,9 @@ void TestDebugKeys()
 	// The command list: the base plan dump with Gamma 2 only.
 	int const before = CommandClass::Array.Count;
 	Library::Gamma1::Add_Commands();
-	Check("gamma2: five commands, the base plan's among them", CommandClass::Array.Count == before + 5
-		&& Has_Command("AresDumpAIBasePlan"));
+	// Without -AI-CONTROL no AI control (gamma2_switches_test).
+	Check("gamma2: four commands, the base plan's among them", CommandClass::Array.Count == before + 4
+		&& Has_Command("AresDumpAIBasePlan") && !Has_Command("AresAIControl"));
 	while (CommandClass::Array.Count > before) {
 		CommandClass * const made = CommandClass::Array.Items[CommandClass::Array.Count - 1];
 		CommandClass::Array.RemoveItem(CommandClass::Array.Count - 1);

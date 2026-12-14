@@ -12,6 +12,7 @@
 #include "house/houseclass.h"
 #include "library/alpha4.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
@@ -174,6 +175,10 @@ void AnimClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 			// LIBRARY Alpha4 Palette (1.07): the animation's own palette.
 			if (ConvertClass * const own = Library::Alpha4::Anim_Palette(Type)) {
 				convert = own;
+			}
+			// LIBRARY Gamma2 CustomPalette= (Ares 0.2).
+			if (ConvertClass * const custom = Library::Gamma2::Custom_Palette(Type->ID)) {
+				convert = custom;
 			}
 		}
 		if (!Type->UseNormalLight) {

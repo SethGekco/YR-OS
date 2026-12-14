@@ -1,7 +1,9 @@
 #include "library/gamma2.h"
 
 #include "convert/colorscheme.h"
+#include "game/fatal.h"
 #include "ini/cciniclass.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "messagelist/messagelistclass.h"
 #include "rules/rulesclass.h"
@@ -74,6 +76,15 @@ bool Blank_Text(WideChar const * text)
 		}
 	}
 	return true;
+}
+
+void Strict_Error(char const * section, char const * key, char const * value)
+{
+	if (!In_Series() || !Gamma1::Strict_Switch()) {
+		return;
+	}
+	Fatal("-STRICT: [%s] %s=%s cannot be parsed.", section != nullptr ? section : "", key != nullptr ? key : "",
+		value != nullptr ? value : "");
 }
 
 void Reset_Debug_Keys()
