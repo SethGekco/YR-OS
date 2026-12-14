@@ -3,6 +3,7 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "library/gamma1.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "pending/seams_upper.h"
@@ -161,6 +162,11 @@ void WaveClass::Update_Wave()
 			// the comparison is unordered).
 			lost = !(FPU::Chop_Multiply(CellDiagonal, 6.0) >= static_cast<double>(distance)); // 0x7EAA98
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 (Ares 0.B): magnetron and sonic waves to the
+		// weapon's range.
+		lost = Library::Gamma7::Wave_Lost(this, lost);
 	}
 	if (lost) {
 		IsTraveling = false;

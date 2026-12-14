@@ -7,6 +7,7 @@
 // Not game functions: no addresses.
 #include "library/gamma2campaign.h"
 #include "library/gamma2.h"
+#include "library/gamma7.h"
 
 #include "audio/vocclass.h"
 #include "campaign/campaignclass.h"
@@ -38,6 +39,9 @@ int const ButtonIds[Campaign_Slots] = {0x6EA, 0x6EC, 0x6EB, 0x6ED};
 int const LabelIds[Campaign_Slots] = {0x7A7, 0x7A8, 0x7A9, 0x7AA};
 int const SummaryId = 0x7AB;
 int const ListId = 0x455;
+int const SliderId = 0x50F;
+int const EasierId = 0x71E;
+int const HarderId = 0x670;
 
 char const * const DefaultBattles[Campaign_Slots] = {"ALL1", "SOV1", "TUT1", "no"};
 // The first two buttons' pictures and palettes are gamemd's own
@@ -102,9 +106,44 @@ Rect const PixelButtons[7] = {{0, 0, 0, 0}, {0x8D, 0x3A, 0x15C, 0x88}, {0x8D, 0x
 	{45, 0x3A, 260, 0x88}, {325, 0x3A, 260, 0x88}, {45, 0x16C, 260, 0x88}, {325, 0x16C, 260, 0x88}};
 Rect const PixelLabels[7] = {{0, 0, 0, 0}, {10, 0xC6, 0x262, 0x14}, {10, 0x1F9, 0x262, 0x14},
 	{10, 0xC6, 300, 0x14}, {320, 0xC6, 300, 0x14}, {10, 0x1F9, 300, 0x14}, {320, 0x1F9, 300, 0x14}};
-// The summary under the slider's labels.
-Rect const UnitSummary = {4, 184, 415, 110};
-Rect const PixelSummary = {10, 320, 0x262, 180};
+// The list's layout, modelled on the page's picture (an 800x600 screen):
+// the list centred over the slider at the top of the main area, 19 pixels
+// (12 dialog units) a row; the slider, its labels and the summary (at the
+// slider's left, down to the menu's foot) as far under the list as
+// gamemd's slider is under a list of 7 rows. The rows: Gamma 7's
+// CampaignListSize (7 before it); no summary with its ShowSummary=no.
+bool List_Place(int id, bool pixels, Rect & place)
+{
+	int const rows = Gamma7::List_Rows();
+	auto put = [&place](int x, int y, int width, int height) {
+		place = Rect{static_cast<short>(x), static_cast<short>(y), static_cast<short>(width),
+			static_cast<short>(height)};
+		return true;
+	};
+	if (id == SummaryId && !Gamma7::List_Summary()) {
+		return false;
+	}
+	if (pixels) {
+		int const shift = (rows - 7) * 19;
+		switch (id) {
+		case ListId: return put(138, 92, 350, rows * 19);
+		case SliderId: return put(0xB1, 0x109 + shift, 0x110, 0x16);  // gamemd's, moved
+		case EasierId: return put(0xB1, 0x123 + shift, 0x8D, 0x14);
+		case HarderId: return put(0x135, 0x123 + shift, 0x8D, 0x14);
+		case SummaryId: return put(0xB1, 355 + shift, 340, 560 - (355 + shift));
+		default: return false;
+		}
+	}
+	int const shift = (rows - 7) * 12;
+	switch (id) {
+	case ListId: return put(117, 31, 180, rows * 12);
+	case SliderId: return put(137, 140 + shift, 140, 14); // the template's, moved
+	case EasierId: return put(137, 167 + shift, 75, 12);
+	case HarderId: return put(203, 167 + shift, 75, 12);
+	case SummaryId: return put(137, 208 + shift, 175, 350 - (208 + shift));
+	default: return false;
+	}
+}
 
 void Free_Art()
 {
@@ -418,6 +457,7 @@ void Read_Campaign_Buttons(INIClass * ui)
 	}
 	ListOn = ui->ReadBool("UISettings", "CampaignList", false);
 	ShowDebug = ui->ReadBool("UISettings", "ShowDebugCampaigns", false);
+	Gamma7::Read_List_Keys(ui);
 }
 
 void Read_Campaign_Keys(INIClass * ini)
@@ -537,6 +577,11 @@ void const * Campaign_Template(int id, void const * source)
 				}
 				++items;
 			}
+		} else if (Rect listed{}; ListOn && List_Place(control, false, listed)) {
+			if (!Append(out, at, size, control, listed)) {
+				return nullptr;
+			}
+			++items;
 		} else {
 			out = (out + 3) & ~3u;
 			if (out + size > sizeof(Built)) {
@@ -563,8 +608,8 @@ void const * Campaign_Template(int id, void const * source)
 		}
 		items += 2;
 	}
-	if (ListOn) {
-		if (!Append(out, label, labelSize, SummaryId, UnitSummary)) {
+	if (Rect summary{}; ListOn && List_Place(SummaryId, false, summary)) {
+		if (!Append(out, label, labelSize, SummaryId, summary)) {
 			return nullptr;
 		}
 		++items;
@@ -589,8 +634,10 @@ bool Campaign_Control_Rect(int dialog, int id, int renderWidth, RectangleStruct 
 		place = &PixelButtons[Places[buttonSlot]];
 	} else if (labelSlot >= 0 && Places[labelSlot] != Nowhere) {
 		place = &PixelLabels[Places[labelSlot]];
-	} else if (id == SummaryId && ListOn) {
-		place = &PixelSummary;
+	}
+	Rect listed{};
+	if (place == nullptr && ListOn && List_Place(id, true, listed)) {
+		place = &listed;
 	}
 	if (place == nullptr) {
 		return false;

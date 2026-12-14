@@ -89,6 +89,7 @@ void Reset()
 	Reset_Solid();
 	Reset_Firestorm();
 	Reset_Degrade();
+	Reset_List();
 }
 
 } // namespace Gamma7

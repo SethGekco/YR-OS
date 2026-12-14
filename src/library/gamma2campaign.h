@@ -25,9 +25,12 @@
 // button has gamemd's place, a row of two the halves. One shown button:
 // the upper row; two: one each (gamemd's); three: one above, two below,
 // unless the fourth is shown without the third (two above, one below);
-// four: 1 and 2 above, 3 and 4 below. The list: gamemd's own list and
-// Load button (0x455, 0x40E), the buttons and their labels gone, the
-// summary (0x7AB, new) under the slider.
+// four: 1 and 2 above, 3 and 4 below. The list (modelled on the page's
+// picture): gamemd's own list (0x455) centred over the slider at the top
+// of the main area, its rows Gamma 7's CampaignListSize (7 before it), the
+// slider and its labels under it, gamemd's Load button (0x40E), the
+// buttons and their labels gone, the summary (0x7AB, new) under the
+// slider's labels (not with Gamma 7's ShowSummary=no).
 //
 // Read_Campaign_Buttons takes the [UISettings] keys from `ui` (the others
 // read UIMD.INI at their first ask in the series); Read_Campaign_Keys

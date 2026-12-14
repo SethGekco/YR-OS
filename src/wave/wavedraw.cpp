@@ -6,6 +6,7 @@
 #include "graphics/zbuffer.h"
 #include "library/beta2.h"
 #include "library/gamma1.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "scenario/scenarioclass.h"
@@ -310,7 +311,9 @@ void WaveClass::DrawLaser(Point2D const * location, RectangleStruct const * boun
 		// LIBRARY Gamma1 Wave.Color=, Wave.IsHouseColor= (Ares 0.1).
 		Library::Gamma1::Drawing_Wave(this);
 	}
-	if (GameOptionsClass::Instance.DetailLevel != 2) { // 0xA8EB78
+	// LIBRARY Gamma7 (Ares 0.B): at every detail level.
+	if (GameOptionsClass::Instance.DetailLevel != 2 // 0xA8EB78
+		&& (Library::Points ? !Library::Gamma7::Laser_Every_Detail() : true)) {
 		return;
 	}
 	int const adjust = TacticalClass::AdjustForZ(LimboCoords.Z); // 0x6D20E0; +0xBC

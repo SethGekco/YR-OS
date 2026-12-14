@@ -4,6 +4,7 @@
 #include "file/rawfileclass.h"
 #include "library/beta1.h"
 #include "library/gamma1.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "platform/findfile.h"
@@ -35,7 +36,7 @@ int Compare_Names(void const * left, void const * right)
 }
 
 // The label counts of a CSF's header, false when it has none.
-bool Read_Header(char const * name, int * labels, int * values)
+bool Read_Header(char const * name, int * labels, int * values, int * language = nullptr)
 {
 	CCFileClass file(name);
 	if (!file.Exists(false) || file.Open(FileAccessMode::Read) == 0) {
@@ -49,6 +50,9 @@ bool Read_Header(char const * name, int * labels, int * values)
 	}
 	*labels = header[2];
 	*values = header[3];
+	if (language != nullptr) {
+		*language = header[1] >= 2 ? header[5] : 0; // gamemd's: none below version 2
+	}
 	return true;
 }
 
@@ -59,7 +63,12 @@ void Merge(char const * name)
 {
 	int labels = 0;
 	int values = 0;
-	if (!Read_Header(name, &labels, &values)) {
+	int tongue = 0;
+	if (!Read_Header(name, &labels, &values, &tongue)) {
+		return;
+	}
+	// Gamma 7 (Ares 0.A): ra2md.csf's language or a neutral table.
+	if (!Gamma7::Table_Loads(tongue, StringTable::Language)) {
 		return;
 	}
 	CSFLabel * const fileLabels = new (std::nothrow) CSFLabel[labels]();

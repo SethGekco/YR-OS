@@ -9,6 +9,7 @@
 #include "graphics/shpstruct.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "platform/findfile.h"
 #include "platform/stricmp.h"
@@ -70,6 +71,8 @@ bool Describe_Wav(FileClass * file, AudioIDXEntry & entry)
 	}
 	entry.SampleRate = format.SampleRate;
 	entry.Size = size;
+	// Gamma 7 (Ares 0.A): an IMA ADPCM file as such.
+	Gamma7::Wav_Format(format, entry);
 	return true;
 }
 
@@ -190,6 +193,8 @@ void Add_Loose_Samples(AudioIDXData * index)
 	if (!In_Series() || index == nullptr) {
 		return;
 	}
+	// Gamma 7 (Ares 0.A): audio01 to audio99 first.
+	Gamma7::Add_Extra_Bags(index);
 	// The game directory's WAV files: those the bag has are played from
 	// their own file (StartSample's path, the game directory), the others
 	// added as entries of their own.

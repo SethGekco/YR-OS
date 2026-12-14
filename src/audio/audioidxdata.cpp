@@ -5,6 +5,7 @@
 #include "file/fileclass.h"
 #include "file/rawfileclass.h"
 #include "library/gamma1.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "platform/findfile.h"
 #include "platform/stricmp.h"
@@ -222,6 +223,14 @@ bool AudioIDXData::StartSample(int index)
 	if (entry.Size == 0) {
 		result = false;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Gamma7 (Ares 0.A): a sample of audio01 to audio99 from
+		// its own bag.
+		if (FileClass * const own = Library::Gamma7::Sample_Bag(entry.Name)) {
+			CurrentSampleFile = own;
+			result = own->Seek(entry.Offset, FileSeekMode::Set) == entry.Offset && entry.Size != 0;
+		}
+	}
 	if (PathFound == 0) { // +0x114
 		return result;
 	}
@@ -271,6 +280,10 @@ bool AudioIDXData::StartSample(int index)
 				entry.Flags |= 1;
 			}
 			entry.SampleRate = format.SampleRate; // +0x18
+			if constexpr (Library::Points) {
+				// LIBRARY Gamma7 (Ares 0.A): an IMA ADPCM file as such.
+				Library::Gamma7::Wav_Format(format, entry);
+			}
 			CurrentSampleSize = dataSize;
 			CurrentSampleFile = ExternalFile;
 			return true;

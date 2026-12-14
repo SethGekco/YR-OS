@@ -12,6 +12,10 @@
 #include <vector>
 
 class AbstractClass;
+class AudioIDXData;
+struct AudioIDXEntry;
+struct AudioSampleData;
+class FileClass;
 class AircraftClass;
 class AircraftTypeClass;
 class BuildingClass;
@@ -34,6 +38,7 @@ class TechnoTypeClass;
 class UnitClass;
 class UnitTypeClass;
 class WarheadTypeClass;
+class WaveClass;
 class WeaponTypeClass;
 
 namespace Library {
@@ -689,6 +694,53 @@ int Degrade_Amount(BuildingTypeClass const * type);
 double Degrade_Percentage(BuildingTypeClass const * type);
 void Degrade_Update(HouseClass * house);
 void Reset_Degrade();
+
+// Sounds (0.A; gamma7audio.cpp):
+// - audio01.idx to audio99.idx with their .bag files, after audio.idx
+//   (Add_Extra_Bags, from Gamma1::Add_Loose_Samples as the sound index is
+//   made; CCFileClass finds them loose or in the MIX files): Merge_Extra
+//   puts each bag's entries into the index, a name already there
+//   replaced (a later bag over an earlier one), the rest added; Sample_Bag
+//   (AudioIDXData::StartSample) names the bag such a sample is read from.
+//   Loose WAV files still come before any bag (StartSample's own path).
+// - Loose WAV files of any format the game plays (Wav_Format, in
+//   StartSample's and Gamma 1's descriptions): an IMA ADPCM file is
+//   flagged as such (16-bit, its block alignment as the chunk size), not
+//   read as PCM.
+void Merge_Extra(AudioIDXData * index, AudioIDXData const * extra);
+void Add_Extra_Bags(AudioIDXData * index);
+FileClass * Sample_Bag(char const * name);
+void Wav_Format(AudioSampleData const & format, AudioIDXEntry & entry);
+
+// Language-neutral string tables (0.A; gamma7tables.cpp): Table_Loads
+// (Alpha 7's Merge, stringtable00.csf to 99 and RockPatch's strtbl*.csf):
+// a table whose header language (0x14, version 2 and up) is -1 always
+// loads; one of another language than ra2md.csf's does not (modelled: the
+// page implies the check; before the series every extra table loads).
+// ares.csf in every language: the rebuild's Ares strings
+// (Gamma1::Default_String) already answer in every language.
+bool Table_Loads(int language, int loaded);
+
+// The wave fixes (0.B; gamma7waves.cpp): Wave_Lost (WaveClass::
+// Update_Wave, over gamemd's answer): a magnetron wave (which gamemd
+// kept) and a sonic wave (gamemd: six cell diagonals) end when the
+// target is farther from the owner than the range of the weapon that
+// made the wave (GetWeaponRange; gamemd's measure); the other kinds keep
+// gamemd's answer. Laser_Every_Detail (WaveClass::DrawLaser): IsLaser and
+// IsBigLaser waves draw below the high detail level too.
+bool Wave_Lost(WaveClass const * wave, bool lost);
+bool Laser_Every_Detail();
+
+// The campaign list's size and summary (0.9, extends Gamma 2's list;
+// gamma7list.cpp): uimd.ini's [UISettings] CampaignListSize (7; 3 to 14
+// with the summary, 18 without) and ShowSummary (yes), read with Gamma 2's
+// keys (Read_List_Keys, from Gamma2::Read_Campaign_Buttons). List_Rows:
+// the list's rows (7 before the series); List_Summary: whether the summary
+// shows. Gamma 2's List_Place lays the menu out from them.
+void Read_List_Keys(INIClass * ui);
+int List_Rows();
+bool List_Summary();
+void Reset_List();
 
 } // namespace Gamma7
 } // namespace Library

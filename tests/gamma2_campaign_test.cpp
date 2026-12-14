@@ -468,11 +468,14 @@ void TestList()
 		Check("list: the buttons and sublines gone, the summary added", controls.size() == 10
 			&& Find(controls, 0x6EA) == nullptr && Find(controls, 0x6EC) == nullptr && Find(controls, 0x7A7) == nullptr
 			&& Find(controls, 0x7A8) == nullptr);
-		Check("list: the summary under the slider's labels", At(controls, 0x7AB, 4, 184, 415, 110));
-		Check("list: gamemd's list and Load button", At(controls, 0x455, 421, 151, 107, 98)
+		Check("list: the summary under the slider's labels", At(controls, 0x7AB, 137, 208, 175, 142));
+		Check("list: the list over the slider, gamemd's Load button", At(controls, 0x455, 117, 31, 180, 84)
+			&& At(controls, 0x50F, 137, 140, 140, 14) && At(controls, 0x71E, 137, 167, 75, 12)
 			&& At(controls, 0x40E, 425, 122, 108, 23));
 	}
-	Check("list, 800: the summary", Pixels(0x7AB, 10, 320, 0x262, 180) && Campaign_Button_Slot(0x6EA) == -1);
+	Check("list, 800: the list, slider and summary", Pixels(0x455, 138, 92, 350, 133)
+		&& Pixels(0x50F, 0xB1, 0x109, 0x110, 0x16) && Pixels(0x7AB, 0xB1, 355, 340, 205)
+		&& Campaign_Button_Slot(0x6EA) == -1);
 
 	Platform::DialogItemHandler = &Item;
 	Platform::SendMessageHandler = &Send;
