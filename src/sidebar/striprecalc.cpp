@@ -144,7 +144,7 @@ bool StripClass::Recalc()
 	for (BuildType & slot : before) {
 		slot.ItemIndex = 0;
 		slot.ItemType = AbstractType::None;
-		slot.IsAlt = false;
+		slot.IsAlt = 0;
 		slot.CurrentFactory = nullptr;
 		slot.unknown_10 = 0;
 		ConstructStage(slot.Progress);
@@ -221,7 +221,7 @@ bool StripClass::Recalc()
 			if (slot.ItemIndex == cameo.ItemIndex && slot.ItemType == cameo.ItemType) {
 				slot.ItemIndex = 0;
 				slot.ItemType = AbstractType::None;
-				slot.IsAlt = false;
+				slot.IsAlt = 0;
 				slot.CurrentFactory = nullptr;
 				slot.unknown_10 = 0;
 				slot.Progress.Value = 0;
@@ -252,7 +252,7 @@ bool StripClass::Recalc()
 		BuildType & last = *end;
 		last.ItemIndex = 0;                    // +0x58
 		last.ItemType = AbstractType::None;    // +0x5C
-		last.IsAlt = false;                    // +0x60 (the word)
+		last.IsAlt = 0;                    // +0x60 (the word)
 		last.CurrentFactory = nullptr;         // +0x64
 		last.unknown_10 = 0;                   // +0x68
 		last.Progress.Value = 0;               // +0x6C

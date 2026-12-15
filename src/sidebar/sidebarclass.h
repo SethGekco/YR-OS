@@ -66,7 +66,11 @@ struct BuildType
 
 	int ItemIndex = -1;                           // +0x00
 	AbstractType ItemType = AbstractType::None;   // +0x04
-	bool IsAlt = false;                           // +0x08  set on buildings that go on tab 2
+	// YRpp's IsAlt: the executable stores a building type's whole BuildCat
+	// here (ObjectTypeClass::IsBuildCat5) and SelectClass::Action reads it
+	// back as the BuildCat that picks the production line (5, Combat: the
+	// defenses' own); 0 for every other kind.
+	int IsAlt = 0;                                // +0x08
 	FactoryClass * CurrentFactory = nullptr;      // +0x0C
 	unsigned unknown_10 = 0;                      // +0x10
 	StageClass Progress;                          // +0x14  how much of the object is built

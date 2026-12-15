@@ -69,6 +69,17 @@ public:
 	int Speed = 1000;
 };
 
+// A defense (BuildCat=Combat) whose cost, build speed and factory the test
+// sets.
+class Fortress : public BuildingTypeClass
+{
+public:
+	BuildingClass * FindFactory(bool, bool, bool, HouseClass const *) const override { return Factory; }
+	int GetActualCost(HouseClass *) const override { return 540; }
+	int GetBuildSpeed() const override { return 1000; }
+	BuildingClass * Factory = nullptr;
+};
+
 // A finished object: its factory building and its owner's index are set.
 class Finished : public FakeTechno
 {
@@ -277,6 +288,63 @@ void TestBuild()
 	house.Primary_ForVehicles = nullptr;
 }
 
+// A defense goes on the defenses' line (BuildCat 5, kept whole in the
+// cameo's word as the executable keeps it): a building in production
+// does not stop it, a defense in production does.
+void TestDefense()
+{
+	HouseClass & house = scene->House;
+	static Fortress pillbox;
+	pillbox.BuildCat = 5; // Combat
+	pillbox.BuildLimit = 5;
+	pillbox.ArrayIndex = 0;
+	pillbox.Factory = reinterpret_cast<BuildingClass *>(0x1000);
+	BuildingTypeClass * types[1] = {&pillbox};
+	LentArray<BuildingTypeClass *> lent(BuildingTypeClass::Array, types, 1);
+	static StripClass listed;
+	listed.CameoCount = 0;
+	listed.AddCameo(AbstractType::BuildingType, 0);
+	Check("defense: listed with its BuildCat", listed.CameoCount == 1
+		&& listed.Cameos[0].ItemType == AbstractType::BuildingType && listed.Cameos[0].IsAlt == 5);
+	BuildType & cameo = Cameo();
+	cameo.ItemType = AbstractType::BuildingType;
+	cameo.ItemIndex = 0;
+	cameo.IsAlt = listed.Cameos[0].IsAlt;
+	cameo.CurrentFactory = nullptr;
+	cameo.unknown_10 = 0;
+	house.Balance = 1000;
+	house.BuildingType_53D4 = 0;
+	house.DefenseType_53D8 = 0;
+
+	// A building in production: the defense starts all the same.
+	FactoryClass building;
+	building.Production.Rate = 3;
+	house.Primary_ForBuildings = &building;
+	Click(Left);
+	Check("defense, a building in production: Produce", Out().Count == 1
+		&& Produced(0, EventType::Produce, Player, static_cast<int>(AbstractType::BuildingType), 0, 0));
+	Check("defense, a building in production: the defenses' line flagged", house.DefenseType_53D8 != 0
+		&& house.BuildingType_53D4 == 0 && cameo.unknown_10 == 1);
+	house.Primary_ForBuildings = nullptr;
+	house.DefenseType_53D8 = 0;
+
+	// A defense in production: unable.
+	cameo.unknown_10 = 0;
+	FactoryClass defense;
+	defense.Production.Rate = 3;
+	house.Primary_ForDefenses = &defense;
+	Click(Left);
+	Check("defense, a defense in production: nothing", Out().Count == 0 && cameo.unknown_10 == 0
+		&& house.DefenseType_53D8 == 0);
+	house.Primary_ForDefenses = nullptr;
+
+	cameo.ItemType = AbstractType::UnitType;
+	cameo.ItemIndex = 0;
+	cameo.IsAlt = 0;
+	cameo.unknown_10 = 0;
+	cameo.Progress.Rate = 0;
+}
+
 void TestHoldAndCancel()
 {
 	HouseClass & house = scene->House;
@@ -434,6 +502,7 @@ int main()
 	TestNothing();
 	TestSpecial();
 	TestBuild();
+	TestDefense();
 	TestHoldAndCancel();
 	TestResume();
 

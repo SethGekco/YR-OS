@@ -108,7 +108,7 @@ bool Add_Cameo(StripClass & strip, AbstractType kind, int index)
 	cameo.ItemType = kind;
 	cameo.ItemIndex = index;
 	if (kind == AbstractType::BuildingType) {
-		cameo.IsAlt = ObjectTypeClass::IsBuildCat5(kind, index) != 0;
+		cameo.IsAlt = ObjectTypeClass::IsBuildCat5(kind, index);
 	}
 	cameo.CurrentFactory = nullptr;
 	cameo.unknown_10 = 0;

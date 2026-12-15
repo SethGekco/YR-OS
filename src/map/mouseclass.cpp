@@ -230,7 +230,7 @@ void Strip(IO & io, int offset, StripClass & strip)
 		int const at = offset + 0x58 + i * 0x34;
 		io.Word(at, cameo.ItemIndex);
 		io.Word(at + 0x04, cameo.ItemType);
-		io.Byte(at + 0x08, cameo.IsAlt);
+		io.Word(at + 0x08, cameo.IsAlt);
 		io.Swizzled(at + 0x0C, cameo.CurrentFactory);
 		io.Word(at + 0x10, cameo.unknown_10);
 		Stage(io, at + 0x14, cameo.Progress);

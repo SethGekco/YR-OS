@@ -91,7 +91,7 @@ void StripClass::Construct()
 	for (BuildType & cameo : Cameos) {
 		cameo.ItemIndex = 0;                   // +0x00
 		cameo.ItemType = AbstractType::None;   // +0x04 (0)
-		cameo.IsAlt = false;                   // +0x08, a dword store in the executable
+		cameo.IsAlt = 0;                       // +0x08, a dword store in the executable
 		cameo.CurrentFactory = nullptr;        // +0x0C
 	}
 }
@@ -567,8 +567,8 @@ void StripClass::AddCameo(AbstractType kind, int index)
 	cameo.ItemType = kind;   // +0x04
 	cameo.ItemIndex = index; // +0x00
 	if (kind == AbstractType::BuildingType) {
-		// The int result is stored over IsAlt's word (+0x08..+0x0B).
-		cameo.IsAlt = ObjectTypeClass::IsBuildCat5(kind, index) != 0; // 0x5004E0
+		// The int result, the type's BuildCat, is the word at +0x08.
+		cameo.IsAlt = ObjectTypeClass::IsBuildCat5(kind, index); // 0x5004E0
 	}
 	cameo.CurrentFactory = nullptr;                      // +0x0C
 	cameo.unknown_10 = 0;                                // +0x10
@@ -1498,7 +1498,7 @@ bool SelectClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
 	}
 	int const itemIndex = inStrip ? cameo->ItemIndex : -1;                         // +0x58
 	AbstractType const kind = inStrip ? cameo->ItemType : AbstractType::None;      // +0x5C
-	int const buildCat = inStrip && cameo->IsAlt ? 1 : 0;                         // +0x60, read as a word
+	int const buildCat = inStrip ? cameo->IsAlt : 0;                              // +0x60, the BuildCat
 	FactoryClass * const factory = inStrip ? cameo->CurrentFactory : nullptr;      // +0x64
 	display.UpdateCursor(0, false); // 0x5BDC80
 	bool const shift = (static_cast<int>(modifier) & 1) != 0;
@@ -2472,7 +2472,7 @@ void StripClass::Init_Clear()
 	for (BuildType & cameo : Cameos) { // +0x58, 75 of 0x34 bytes
 		cameo.ItemIndex = 0;                         // +0x00
 		cameo.ItemType = AbstractType::None;         // +0x04
-		cameo.IsAlt = false;                         // +0x08 (the dword)
+		cameo.IsAlt = 0;                             // +0x08 (the dword)
 		cameo.CurrentFactory = nullptr;              // +0x0C
 		cameo.unknown_10 = 0;                        // +0x10
 		cameo.Progress.Rate = 0;                     // +0x28

@@ -296,7 +296,7 @@ void Prepare()
 	BuildType & cameo = strip.Cameos[1];
 	cameo.ItemIndex = 68;
 	cameo.ItemType = AbstractType::BuildingType;
-	cameo.IsAlt = true;
+	cameo.IsAlt = 5;
 	cameo.Progress.Value = 69;
 	cameo.Progress.Timer.Clock = 70;
 	cameo.Progress.Rate = 3;
@@ -413,7 +413,7 @@ void TestImage()
 	Check("image: the strip", Word(image, strip) == 61 && image[strip + 4] == 1 && Word(image, strip + 8) == 62
 		&& Word(image, strip + 0xC) == 63 && Word(image, strip + 0x10) == 64 && Word(image, strip + 0x14) == 65
 		&& Word(image, strip + 0x18) == 66 && Word(image, strip + 0x44) == 67 && Word(image, strip + 0x54) == 2);
-	Check("image: the cameo", Word(image, cameo) == 68 && Word(image, cameo + 4) == 7 && image[cameo + 8] == 1
+	Check("image: the cameo", Word(image, cameo) == 68 && Word(image, cameo + 4) == 7 && Word(image, cameo + 8) == 5
 		&& Word(image, cameo + 0x14) == 69 && Word(image, cameo + 0x20) == 70 && Word(image, cameo + 0x28) == 3
 		&& Word(image, cameo + 0x30) == 71);
 	Check("image: a factory's id", Word(image, 0x1544 + 0xF94 + 0x58 + 2 * 0x34 + 0xC) == 0x3450);
@@ -566,7 +566,7 @@ void TestRoundTrip()
 	Check("load: the cameo's stage too, the rest as saved", cameo.Progress.Value == 0
 		&& cameo.Progress.Timer.StartTime == 1234 && cameo.Progress.Timer.Clock == 70 && cameo.Progress.Rate == 0
 		&& cameo.Progress.Step == 1 && cameo.ItemIndex == 68 && cameo.ItemType == AbstractType::BuildingType
-		&& cameo.IsAlt && cameo.FlashEndFrame == 71);
+		&& cameo.IsAlt == 5 && cameo.FlashEndFrame == 71);
 	Check("load: scalars back", map.ScreenShakeX == 3 && map.PowerOutput == 51 && map.ActiveTabIndex == 2
 		&& map.TabData.TargetValue == 81 && map.MouseCursorIndex == 10 && map.RadarSizeFactor == 1.5f);
 	Check("load: unknown_11BC null, the foundation's data kept", map.unknown_11BC == nullptr
