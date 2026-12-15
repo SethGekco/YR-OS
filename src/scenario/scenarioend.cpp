@@ -20,6 +20,7 @@
 #include "graphics/surface.h"
 #include "ipx/ipxmanagerclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -282,6 +283,10 @@ void Play_Movie(int movie)
 // gamemd 0x685670 Do_Win() (?)
 void Do_Win()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 SaveVariablesOnScenarioEnd= (Phobos 0.4).
+		Library::Delta4::Scenario_Ended();
+	}
 	Leave_Game();
 	Silence();
 	Restore_Shell_Mode();
@@ -364,6 +369,10 @@ void Do_Win()
 // gamemd 0x685DC0 Do_Lose() (?)
 void Do_Lose()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 SaveVariablesOnScenarioEnd= (Phobos 0.4).
+		Library::Delta4::Scenario_Ended();
+	}
 	Leave_Game();
 	Restore_Shell_Mode();
 	Silence();

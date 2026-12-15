@@ -8,7 +8,9 @@
 // Grinding.DisplayRefund.Houses= (all), Grinding.DisplayRefund.Offset=
 // (0,0; pixels); delta3.h. Delta 4 (Phobos 0.4):
 // Grinding.Weapon.RequiredCredits= (0): the weapon fires only once the
-// grinding has brought in that much since it last fired.
+// grinding has brought in that much since it last fired; the display keys
+// are renamed DisplayIncome=, .Houses=, .Offset= (delta4income.cpp, which
+// shows the grinder's income), the old names no longer read.
 
 #include "library/delta3.h"
 
@@ -198,17 +200,21 @@ void Read_Grinder_Keys(TechnoTypeClass const * type, INIClass * ini)
 		keys.Looked = false;
 		keys.Resolved = nullptr;
 	}
-	keys.DisplayRefund = ini->ReadBool(section, "Grinding.DisplayRefund", keys.DisplayRefund);
+	// Delta 4 (Phobos 0.4): renamed DisplayIncome= (delta4income.cpp).
+	bool const refunds = Delta_Series() < 4;
+	if (refunds) {
+		keys.DisplayRefund = ini->ReadBool(section, "Grinding.DisplayRefund", keys.DisplayRefund);
+	}
 	if (Delta_Series() >= 4) {
 		keys.RequiredCredits = ini->ReadInteger(section, "Grinding.Weapon.RequiredCredits", keys.RequiredCredits);
 	}
-	if (ini->ReadString(section, "Grinding.DisplayRefund.Houses", "", value, sizeof(value)) > 0) {
+	if (refunds && ini->ReadString(section, "Grinding.DisplayRefund.Houses", "", value, sizeof(value)) > 0) {
 		int const mask = House_Mask(value);
 		if (mask >= 0) {
 			keys.RefundHouses = mask;
 		}
 	}
-	if (ini->ReadString(section, "Grinding.DisplayRefund.Offset", "", value, sizeof(value)) > 0) {
+	if (refunds && ini->ReadString(section, "Grinding.DisplayRefund.Offset", "", value, sizeof(value)) > 0) {
 		int x = 0;
 		int y = 0;
 		if (std::sscanf(value, "%d,%d", &x, &y) == 2) {
@@ -282,6 +288,8 @@ void Grind_Start(BuildingClass * building)
 	if (!In_Series() || building == nullptr || building->Owner == nullptr) {
 		return;
 	}
+	// Delta 4 (Phobos 0.4): DisplayIncome=.
+	Delta4::Income_Start(building);
 	GrinderKeys const * const keys = Keys_Of(building->Type);
 	if (keys == nullptr || (!keys->DisplayRefund && !Needs_Credits(keys))) {
 		return;
@@ -301,6 +309,8 @@ void Grinded(BuildingClass * building, TechnoClass * techno)
 	if (!In_Series() || building == nullptr || building->Type == nullptr || !building->Type->Grinding) {
 		return;
 	}
+	// Delta 4 (Phobos 0.4): DisplayIncome=.
+	Delta4::Income_Shown(building);
 	GrinderKeys * const keys = Keys_Of(building->Type);
 	if (keys == nullptr) {
 		return;

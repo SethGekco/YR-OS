@@ -174,7 +174,8 @@ bool Cash_Captured(BuildingClass * building, HouseClass * house)
 
 void Draw_Cash_Texts(Surface * surface)
 {
-	// Texts come only from Gamma 7 or Delta 3 in series (and go with Reset).
+	// Texts come only from Gamma 7, Delta 3 or Delta 4 in series (and go with
+	// Reset).
 	if (Texts.empty() || surface == nullptr || TacticalClass::Instance == nullptr) {
 		return;
 	}
@@ -236,15 +237,16 @@ void Add_Shown_Text(int x, int y, int z, int amount, int offsetX, int offsetY)
 	}
 }
 
-void Merge_Shown_Text(int x, int y, int z, int amount, int offsetX, int offsetY)
+void Merge_Shown_Text(int x, int y, int z, int amount, int offsetX, int offsetY, int window)
 {
 	if (amount == 0) {
 		return;
 	}
 	int const now = Unsorted::CurrentFrame;
+	int const within = window >= 0 && window < TextLife ? window : TextLife;
 	for (CashText & text : Texts) {
 		int const age = now - text.Born;
-		if (age >= 0 && age < TextLife && text.Where.X == x && text.Where.Y == y && text.Where.Z == z
+		if (age >= 0 && age < within && text.Where.X == x && text.Where.Y == y && text.Where.Z == z
 			&& text.OffsetX == offsetX && text.OffsetY == offsetY) {
 			text.Amount += amount;
 			return;

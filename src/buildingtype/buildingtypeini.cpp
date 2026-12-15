@@ -538,6 +538,10 @@ bool BuildingTypeClass::LoadFromINI(INIClass * ini)
 		std::snprintf(key, sizeof key, "PowerUp%01dYSort", n);
 		anim.YSort = art.ReadInteger(image, key, anim.YSort);
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 PowerUpNPowered= and the rest (Phobos 0.4).
+		Library::Delta4::Read_Power_Up_Art(this, &art, image);
+	}
 
 	// The docks: the count from the rules; when the offsets' vector is too
 	// small it is grown (SetCapacity, slot 2) and the new places from the

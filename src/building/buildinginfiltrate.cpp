@@ -137,6 +137,10 @@ void BuildingClass::Infiltrate(HouseClass * spyHouse)
 				static_cast<double>(rules->SpyMoneyStealPercent)));
 			Owner->TakeMoney(amount); // 0x4F9790
 			spyHouse->GiveMoney(amount); // 0x4F9950
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 DisplayIncome= (Phobos 0.4): the credits stolen.
+				Library::Delta4::Spy_Income(this, spyHouse, amount);
+			}
 			if (Owner->IsControlledByCurrentPlayer() && evented) {
 				Say("EVA_CashStolen");
 			}

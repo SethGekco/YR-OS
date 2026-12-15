@@ -8,6 +8,8 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
@@ -180,6 +182,20 @@ void TestRules()
 	Check("anims: upgrade 2", anims[1].Anim[0] == '\0' && std::strcmp(anims[1].Damaged, "W19LUP2D") == 0
 		&& anims[1].Position.Y == 22);
 	Check("anims: no upgrade 3", anims[2].Anim[0] == '\0');
+
+	// Library Delta 4 (Phobos 0.4): the upgrade animations' Powered keys
+	// from the art, for the Upgrades= read (PowerUp3 past them).
+	art.WriteString("W19LBLDART", "PowerUp1Powered", "yes");
+	art.WriteString("W19LBLDART", "PowerUp2PoweredLight", "yes");
+	art.WriteString("W19LBLDART", "PowerUp2PoweredSpecial", "yes");
+	art.WriteString("W19LBLDART", "PowerUp3PoweredEffect", "yes");
+	Check("power-up Powered: out of the series, not read", type.LoadFromINI(&ini) && !anims[0].Powered
+		&& !anims[1].PoweredLight);
+	Library::Select(Library::Id::Delta4);
+	Check("delta4 PowerUpNPowered=: read", type.LoadFromINI(&ini) && anims[0].Powered && !anims[0].PoweredLight
+		&& anims[1].PoweredLight && anims[1].PoweredSpecial && !anims[1].Powered && !anims[1].PoweredEffect);
+	Check("delta4: PowerUp3 past Upgrades=2, not read", !anims[2].PoweredEffect);
+	Library::Clear();
 
 	// Two docks: the vector grown, DockingOffset0 read, the second zero.
 	Check("docks: grown", type.NumberOfDocks == 2 && type.DockingOffsets.Capacity >= 2);

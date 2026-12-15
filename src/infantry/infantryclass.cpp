@@ -921,6 +921,10 @@ bool InfantryClass::IsFullyLoaded() const
 // gamemd 0x522D50 InfantryClass::UnloadTiberiumTo(TechnoClass *) (?)
 void InfantryClass::UnloadTiberiumTo(TechnoClass * master)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 DisplayIncome= (Phobos 0.4).
+		Library::Delta4::Income_Start(master);
+	}
 	bool gave = false;
 	int slot = Tiberium.FirstUsedSlot(); // +0x33C; 0x6C9820
 	while (slot != -1) {
@@ -957,6 +961,9 @@ void InfantryClass::UnloadTiberiumTo(TechnoClass * master)
 	}
 	if (gave) {
 		master->UpdateRefinerySmokeSystems(); // slot 282
+	}
+	if constexpr (Library::Points) {
+		Library::Delta4::Income_Shown(master);
 	}
 }
 

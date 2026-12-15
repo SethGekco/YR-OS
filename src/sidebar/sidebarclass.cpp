@@ -3,6 +3,7 @@
 #include "library/delta1.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -196,7 +197,8 @@ int SidebarClass::GetObjectTabIdx(AbstractType kind, int index, int unused)
 	case AbstractType::Super:
 	case AbstractType::SuperWeaponType:
 	case AbstractType::Special:
-		return 1;
+		// LIBRARY Delta4 TabIndex= (Phobos 0.4): the weapon's own tab.
+		return Library::Points ? Library::Delta4::Super_Tab(index) : 1;
 	default:
 		return -1;
 	}
@@ -299,7 +301,8 @@ bool SidebarClass::SetCameoFactory(FactoryClass * factory, AbstractType kind, in
 	} else if (kind == AbstractType::Building || kind == AbstractType::BuildingType) { // 6, 7
 		tab = ObjectTypeClass::IsBuildCat5(kind, index) == 5 ? 1 : 0;
 	} else if (kind == AbstractType::Special || kind == AbstractType::SuperWeaponType || kind == AbstractType::Super) { // 0x39, 0x20, 0x1F
-		tab = 1;
+		// LIBRARY Delta4 TabIndex= (Phobos 0.4).
+		tab = Library::Points ? Library::Delta4::Super_Tab(index) : 1;
 	} else {
 		// Memory-unsafe in the original (the strip before the first is
 		// read); here such a kind has no cameo.
@@ -394,7 +397,8 @@ int TabOfKind(AbstractType kind, int index)
 	case AbstractType::Special:
 	case AbstractType::SuperWeaponType:
 	case AbstractType::Super:
-		return 1;
+		// LIBRARY Delta4 TabIndex= (Phobos 0.4).
+		return Library::Points ? Library::Delta4::Super_Tab(index) : 1;
 	default:
 		return -1;
 	}

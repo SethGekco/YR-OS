@@ -26,6 +26,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
@@ -311,6 +312,144 @@ void TestGrinded()
 	houses.Own.Buildings.Clear();
 }
 
+void TestIncome()
+{
+	// Library Delta 4 (Phobos 0.4) DisplayIncome=: the old
+	// Grinding.DisplayRefund= is no longer read; the new keys show a
+	// grinder's income, a refinery's (no grinding) by [AudioVisual]'s
+	// key, a unit's sale by [AudioVisual]'s; amounts within 15 frames
+	// join one text.
+	BuildingTypeClass & old = Grinder("D4IOLD");
+	BuildingTypeClass & grinds = Grinder("D4IGRIND");
+	BuildingTypeClass & ally = Grinder("D4IALLY");
+	BuildingTypeClass & refinery = *new BuildingTypeClass("D4IREFINE"); // kept
+	refinery.Strength = 1000;
+	BuildingTypeClass & closed = *new BuildingTypeClass("D4ICLOSED"); // kept
+	closed.Strength = 1000;
+	CCINIClass ini;
+	ini.WriteString("D4IOLD", "Grinding.DisplayRefund", "yes");
+	ini.WriteString("D4IGRIND", "DisplayIncome", "yes");
+	ini.WriteString("D4IGRIND", "DisplayIncome.Offset", "3,-5");
+	ini.WriteString("D4IALLY", "DisplayIncome", "yes");
+	ini.WriteString("D4IALLY", "DisplayIncome.Houses", "allies");
+	ini.WriteString("D4ICLOSED", "DisplayIncome", "no");
+	auto const types = {static_cast<TechnoTypeClass *>(&old), static_cast<TechnoTypeClass *>(&grinds),
+		static_cast<TechnoTypeClass *>(&ally), static_cast<TechnoTypeClass *>(&refinery),
+		static_cast<TechnoTypeClass *>(&closed)};
+	Houses houses;
+	FakeBuilding & oldOne = Building(old, houses.Own);
+	FakeBuilding & grinder = Building(grinds, houses.Own);
+	FakeBuilding & allied = Building(ally, houses.Own);
+	FakeBuilding & plant = Building(refinery, houses.Own);
+	FakeBuilding & shut = Building(closed, houses.Own);
+	FakeInfantry man;
+	man.Owner = &houses.Own;
+	man.Type = new InfantryTypeClass("D4IMAN"); // kept
+	man.IsAlive = true;
+	man.InLimbo = false;
+	HouseClass * const player = HouseClass::CurrentPlayer;
+	HouseClass::CurrentPlayer = &houses.Own;
+	int const frame = Unsorted::CurrentFrame;
+	houses.Own.Balance = 1000;
+	auto take = [&](BuildingClass & building, int credits) {
+		Library::Delta3::Grind_Start(&building);
+		houses.Own.Balance += credits;
+		Library::Delta3::Grinded(&building, &man);
+	};
+	auto dump = [&](BuildingClass & building, int credits) {
+		Library::Delta4::Income_Start(&building);
+		houses.Own.Balance += credits;
+		Library::Delta4::Income_Shown(&building);
+	};
+	int amount = 0;
+	unsigned color = 0;
+
+	Read({Library::Id::Delta3}, ini, types);
+	int texts = Library::Gamma7::Cash_Texts();
+	Unsorted::CurrentFrame = 5000;
+	take(grinder, 40);
+	dump(plant, 40);
+	CheckIs("delta3: DisplayIncome= not read", Library::Gamma7::Cash_Texts(), texts);
+
+	Read({Library::Id::Delta4}, ini, types);
+	Unsorted::CurrentFrame = 6000;
+	take(oldOne, 50);
+	CheckIs("delta4: Grinding.DisplayRefund= no longer read", Library::Gamma7::Cash_Texts(), texts);
+	take(grinder, 120);
+	CheckIs("delta4 DisplayIncome=yes: the grinder's income", Library::Gamma7::Cash_Texts(), texts + 1);
+	Unsorted::CurrentFrame = 6014;
+	take(grinder, 30);
+	Check("within 15 frames: joined", Library::Gamma7::Cash_Texts() == texts + 1
+		&& Library::Gamma7::Last_Shown_Text(&amount, &color) && amount == 150);
+	Unsorted::CurrentFrame = 6015;
+	take(grinder, 30);
+	CheckIs("15 frames on: a new text", Library::Gamma7::Cash_Texts(), texts + 2);
+	take(allied, 30);
+	CheckIs(".Houses=allies: not for its owner", Library::Gamma7::Cash_Texts(), texts + 2);
+	dump(plant, 30);
+	CheckIs("a refinery, [AudioVisual] DisplayIncome= no: nothing", Library::Gamma7::Cash_Texts(), texts + 2);
+	Library::Delta4::Sale_Start(&man);
+	houses.Own.Balance += 30;
+	Library::Delta4::Sale_Shown(&man);
+	CheckIs("a sale, [AudioVisual] no: nothing", Library::Gamma7::Cash_Texts(), texts + 2);
+
+	// (Library::Clear, in Read, clears the texts.)
+	ini.WriteString("AudioVisual", "DisplayIncome", "yes");
+	Read({Library::Id::Delta4}, ini, types);
+	texts = Library::Gamma7::Cash_Texts();
+	Unsorted::CurrentFrame = 7000;
+	dump(plant, 25);
+	Check("[AudioVisual] DisplayIncome=yes: the refinery's dump", Library::Gamma7::Cash_Texts() == texts + 1
+		&& Library::Gamma7::Last_Shown_Text(&amount, &color) && amount == 25);
+	dump(shut, 25);
+	CheckIs("its own DisplayIncome=no: nothing", Library::Gamma7::Cash_Texts(), texts + 1);
+	Unsorted::CurrentFrame = 7100;
+	Library::Delta4::Sale_Start(&man);
+	houses.Own.Balance += 60;
+	Library::Delta4::Sale_Shown(&man);
+	Check("a unit sold: shown", Library::Gamma7::Cash_Texts() == texts + 2
+		&& Library::Gamma7::Last_Shown_Text(&amount, &color) && amount == 60);
+	Unsorted::CurrentFrame = 7200;
+	dump(plant, 0);
+	CheckIs("nothing came in: nothing", Library::Gamma7::Cash_Texts(), texts + 2);
+	Library::Delta4::Income_Shown(&plant);
+	CheckIs("no start: nothing", Library::Gamma7::Cash_Texts(), texts + 2);
+
+	ini.WriteString("AudioVisual", "DisplayIncome.AllowAI", "no");
+	Read({Library::Id::Delta4}, ini, types);
+	texts = Library::Gamma7::Cash_Texts();
+	Unsorted::CurrentFrame = 7300;
+	dump(plant, 25);
+	CheckIs("AllowAI=no: not a computer's", Library::Gamma7::Cash_Texts(), texts);
+	houses.Own.IsHumanPlayer = true;
+	dump(plant, 25);
+	CheckIs("AllowAI=no: a human's", Library::Gamma7::Cash_Texts(), texts + 1);
+	houses.Own.IsHumanPlayer = false;
+
+	// A spy's theft: shown for the spy's house over the building entered,
+	// by the building's keys (.Houses=allies: not for the spy's own).
+	ini.WriteString("AudioVisual", "DisplayIncome.AllowAI", "yes");
+	Read({Library::Id::Delta4}, ini, types);
+	texts = Library::Gamma7::Cash_Texts();
+	Unsorted::CurrentFrame = 7400;
+	Library::Delta4::Spy_Income(&plant, &houses.Enemy, 333);
+	CheckIs("a spy's theft: shown (.Houses= all)", Library::Gamma7::Cash_Texts(), texts + 1);
+	Check("a spy's theft: its amount", Library::Gamma7::Last_Shown_Text(&amount, &color) && amount == 333);
+	Library::Delta4::Spy_Income(&allied, &houses.Enemy, 50);
+	CheckIs("a spy's theft, .Houses=allies: not the enemy's", Library::Gamma7::Cash_Texts(), texts + 1);
+	Library::Delta4::Spy_Income(&shut, &houses.Enemy, 50);
+	CheckIs("a spy's theft, DisplayIncome=no: nothing", Library::Gamma7::Cash_Texts(), texts + 1);
+
+	HouseClass::CurrentPlayer = player;
+	Unsorted::CurrentFrame = frame;
+	Library::Clear();
+	for (FakeBuilding * building : {&oldOne, &grinder, &allied, &plant, &shut}) {
+		building->InLimbo = true;
+		Library::Delta3::Forget_Grinder(building);
+	}
+	houses.Own.Buildings.Clear();
+}
+
 void TestHeal()
 {
 	UnitTypeClass & tankType = *new UnitTypeClass("D3GHTANK"); // kept
@@ -471,6 +610,7 @@ int main()
 	static World world;
 	TestAccepts();
 	TestGrinded();
+	TestIncome();
 	TestHeal();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

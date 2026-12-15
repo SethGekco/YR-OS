@@ -353,6 +353,15 @@ bool Inhibited(SuperWeaponTypeClass const * type, HouseClass const * firer, Cell
 	return false;
 }
 
+bool Inhibits(SuperWeaponTypeClass const * type, TechnoTypeClass const * kind)
+{
+	if (!In_Series() || type == nullptr || kind == nullptr || Keys.empty()) {
+		return false;
+	}
+	auto const found = Keys.find(type);
+	return found != Keys.end() && (found->second.AnyInhibitor || Named(found->second.Inhibitors, kind->ID));
+}
+
 void Reset_Supers()
 {
 	Keys.clear();

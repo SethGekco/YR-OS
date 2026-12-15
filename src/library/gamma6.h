@@ -316,6 +316,9 @@ int Designator_Range(TechnoTypeClass const * type);
 bool Out_Of_Range(SuperWeaponTypeClass const * type, HouseClass const * firer, CellStruct const & cell);
 // The designator part alone (Delta 3's LaunchSW.IgnoreDesignators=no).
 bool Undesignated(SuperWeaponTypeClass const * type, HouseClass const * firer, CellStruct const & cell);
+// Whether `kind` designates for the weapon (SW.Designators= lists it, or
+// SW.AnyDesignator=yes; Delta 4's range circles).
+bool Designates(SuperWeaponTypeClass const * type, TechnoTypeClass const * kind);
 void Reset_Range();
 
 // 0.8's Force Shield eligibility (gamma6tags.cpp): Shield_Refused (Gamma

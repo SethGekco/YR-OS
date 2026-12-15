@@ -39,6 +39,10 @@
 // which gamemd wait each replaces; the defaults keep gamemd's timing (the
 // wait after landing stays ChronoDelay='s, Delta 2's per type). The wait
 // is kept by the unit's UniqueID, not saved.
+//
+// [SuperWeaponType] TabIndex= (1): the sidebar tab of the weapon's cameo,
+// 0 buildings, 1 the arsenal, 2 infantry, 3 vehicles (Super_Tab, in
+// SidebarClass's tab choices; another value keeps the arsenal, modelled).
 
 #include "library/delta4.h"
 
@@ -98,6 +102,7 @@ int spherePreDelay = 0; // [General] ChronoSpherePreDelay=
 std::unordered_map<TechnoTypeClass const *, int> typeDelays;    // ChronoSphereDelay=
 std::unordered_map<TechnoTypeClass const *, int> typePreDelays; // ChronoSpherePreDelay=
 std::unordered_map<int, int> preWaits; // a unit's UniqueID: the frame its pre-delay ends
+std::unordered_map<SuperWeaponTypeClass const *, int> superTabs; // TabIndex=
 
 Super_Keys const * Keys_Of(SuperWeaponTypeClass const * type)
 {
@@ -412,9 +417,34 @@ void Read_Super_Launch_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
 	keys.AtFirer = ini->ReadBool(section, "Detonate.AtFirer", keys.AtFirer);
 }
 
+// TabIndex= (0 buildings, 1 the arsenal, 2 infantry, 3 vehicles; another
+// value keeps the arsenal, modelled).
+void Read_Super_Tab(SuperWeaponTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr || !ini->Exists(type->ID, "TabIndex")) {
+		return;
+	}
+	int const tab = ini->ReadInteger(type->ID, "TabIndex", 1);
+	if (tab >= 0 && tab <= 3) {
+		superTabs[type] = tab;
+	} else {
+		superTabs.erase(type);
+	}
+}
+
+int Super_Tab(int index)
+{
+	if (!In_Series() || superTabs.empty() || index < 0 || index >= SuperWeaponTypeClass::Array.Count) {
+		return 1;
+	}
+	auto const found = superTabs.find(SuperWeaponTypeClass::Array.Items[index]);
+	return found != superTabs.end() ? found->second : 1;
+}
+
 void Reset_Super_Launch()
 {
 	superKeys.clear();
+	superTabs.clear();
 	chain.clear();
 	chronoSphere.clear();
 	chronoWarp.clear();

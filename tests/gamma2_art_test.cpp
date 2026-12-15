@@ -10,6 +10,7 @@
 #include "convert/convertclass.h"
 #include "graphics/surface.h"
 #include "ini/cciniclass.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -88,6 +89,12 @@ void TestPalettes()
 	later.WriteString("G2FLASH", "Rate", "5");
 	Library::Read_Anim_Type(flash, &later);
 	Check("a later read without the key keeps it", Library::Gamma2::Custom_Palette("G2FLASH") == custom);
+	// Library Delta 4 (Phobos 0.4): a Tiled=yes animation's column too.
+	ConvertClass * const stock = reinterpret_cast<ConvertClass *>(&art); // only compared
+	Check("without Delta 4: the tiled column's ANIM.PAL", Library::Delta4::Tiled_Palette(flash, stock) == stock);
+	Library::Select(Library::Id::Delta4);
+	Check("delta4: the tiled column in CustomPalette=", Library::Delta4::Tiled_Palette(flash, stock) == custom);
+	Check("delta4: no key, ANIM.PAL", Library::Delta4::Tiled_Palette(plain, stock) == stock);
 	Library::Clear();
 	Check("cleared: gamemd's", Library::Gamma2::Custom_Palette("G2FLASH") == nullptr);
 

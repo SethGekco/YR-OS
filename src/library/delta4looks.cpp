@@ -72,6 +72,12 @@
 // artmd.ini [OverlayType image] ZAdjust= (0): added to the depth of the
 // overlay's picture (CellClass::DrawOverlay, every kind; Overlay_ZAdjust,
 // read when first drawn), as an animation's ZAdjust= is.
+//
+// artmd.ini [OverlayType image] Palette= on a Wall=yes overlay: the wall
+// is drawn in that palette's scheme for its colour (ColorScheme::
+// GeneratePalette, as a techno type's Palette=; Wall_Palette in
+// CellClass::DrawOverlay), when the palette and the scheme are there;
+// else the colour scheme's own, as gamemd.
 
 #include "library/delta4.h"
 
@@ -90,6 +96,7 @@
 #include "library/alpha2.h"
 #include "library/alpha5.h"
 #include "library/gamma2.h"
+#include "lighting/lightconvertclass.h"
 #include "platform/com.h"
 #include "saveload/classids.h"
 #include "scenario/scenarioclass.h"
@@ -103,10 +110,10 @@
 #include "types/technotypeclass.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <string>
 #include <unordered_map>
-#include <algorithm>
-#include <cmath>
 #include <unordered_set>
 
 namespace Library {
@@ -137,6 +144,7 @@ TechnoClass const * shadowFor = nullptr; // the aircraft drawing its shadow (Sha
 int shadowHeight = 0;
 bool debugPlanningPaths = false; // [GlobalControls] DebugPlanningPaths=
 std::unordered_map<ObjectTypeClass const *, int> overlayDepths; // art ZAdjust= of an overlay, read when first drawn
+std::unordered_map<ObjectTypeClass const *, std::string> wallPalettes; // art Palette= of a wall, read when first drawn
 bool pauseRead = false;                                           // uimd.ini read (Center_Pause_Background)
 
 int Timer_Priority(SuperClass const * super)
@@ -229,6 +237,28 @@ void Read_Building_Art(BuildingTypeClass const * type, INIClass * art, char cons
 	}
 }
 
+void Read_Power_Up_Art(BuildingTypeClass * type, INIClass * art, char const * image)
+{
+	if (!In_Series() || type == nullptr || art == nullptr || image == nullptr) {
+		return;
+	}
+	// The PowerUpN animations' slots, as gamemd puts them (N - 1; at most
+	// the 21).
+	int const upgrades = type->Upgrades < 21 ? type->Upgrades : 21;
+	for (int n = 1; n <= upgrades; ++n) {
+		BuildingTypeClass::BuildingAnimData & anim = type->BuildingAnim[n - 1];
+		char key[0x30];
+		std::snprintf(key, sizeof key, "PowerUp%dPowered", n);
+		anim.Powered = art->ReadBool(image, key, anim.Powered);
+		std::snprintf(key, sizeof key, "PowerUp%dPoweredLight", n);
+		anim.PoweredLight = art->ReadBool(image, key, anim.PoweredLight);
+		std::snprintf(key, sizeof key, "PowerUp%dPoweredEffect", n);
+		anim.PoweredEffect = art->ReadBool(image, key, anim.PoweredEffect);
+		std::snprintf(key, sizeof key, "PowerUp%dPoweredSpecial", n);
+		anim.PoweredSpecial = art->ReadBool(image, key, anim.PoweredSpecial);
+	}
+}
+
 void Read_Looks_Keys(TechnoTypeClass const * type, INIClass * ini)
 {
 	if (In_Series() && type != nullptr && type->WhatAmI() == AbstractType::InfantryType) {
@@ -307,6 +337,7 @@ void Reset_Looks()
 	shadowHeight = 0;
 	debugPlanningPaths = false;
 	overlayDepths.clear();
+	wallPalettes.clear();
 }
 
 bool Retint_Fix()
@@ -373,6 +404,30 @@ int Overlay_ZAdjust(ObjectTypeClass const * type)
 	int const depth = CCINIClass::INI_Art.ReadInteger(image, "ZAdjust", 0);
 	overlayDepths[type] = depth;
 	return depth;
+}
+
+ConvertClass * Wall_Palette(ObjectTypeClass const * type, int scheme, ConvertClass * stock)
+{
+	if (!In_Series() || type == nullptr) {
+		return stock;
+	}
+	auto found = wallPalettes.find(type);
+	if (found == wallPalettes.end()) {
+		char const * const image = type->ImageFile[0] != 0 ? type->ImageFile : type->ID;
+		char value[0x20] = {};
+		CCINIClass::INI_Art.ReadString(image, "Palette", "", value, sizeof(value));
+		found = wallPalettes.emplace(type, value).first;
+	}
+	if (found->second.empty()) {
+		return stock;
+	}
+	// Asked each time: the theater's schemes change with the theater.
+	DynamicVectorClass<ColorScheme *> * const schemes = ColorScheme::GeneratePalette(found->second.c_str());
+	if (schemes == nullptr || scheme < 0 || scheme >= schemes->Count || schemes->Items[scheme] == nullptr
+		|| schemes->Items[scheme]->LightConvert == nullptr) {
+		return stock;
+	}
+	return schemes->Items[scheme]->LightConvert;
 }
 
 bool Planning_Shown(HouseClass const * house)

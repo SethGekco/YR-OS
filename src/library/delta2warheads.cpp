@@ -317,6 +317,8 @@ void Detonated_3(WarheadKeys const & keys, WarheadTypeClass * warhead, CoordStru
 			// A PermaDisguise soldier's ClearDisguise puts the side's
 			// disguise back on; 0.3 takes it off all the same.
 			techno->Disguised = false;
+			// Delta 4 (Phobos 0.4): a vehicle's kept off.
+			Delta4::Disguise_Removed(techno);
 		}
 		if (keys.RemoveMindControl && techno->MindControlledBy != nullptr
 			&& techno->MindControlledBy->CaptureManager != nullptr) {

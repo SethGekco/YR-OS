@@ -8,6 +8,7 @@
 #include "display/displayclass.h"
 #include "game/gameoptionsclass.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
 #include "library/gamma12.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -67,6 +68,10 @@ void Advance(int & pulse, int & step)
 // gamemd 0x6DBE20 TacticalClass::DrawRadialIndicators() const (?)
 void TacticalClass::DrawRadialIndicators() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 ShowDesignatorRange= (Phobos 0.4).
+		Library::Delta4::Draw_Designator_Ranges();
+	}
 	DynamicVectorClass<ObjectClass *> const & selected = ObjectClass::CurrentObjects; // 0xA8ECB8
 	int const count = selected.Count;
 	for (int i = 0; i < count; ++i) {

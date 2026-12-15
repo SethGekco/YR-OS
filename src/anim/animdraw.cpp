@@ -257,8 +257,11 @@ void AnimClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 		do {
 			Point2D const point{location->X + (Library::Points ? Library::Delta3::X_Draw_Offset(Type) : 0),
 				Type->YDrawOffset + y};
-			CC_Draw_Shape(DSurface::Temp, ParticleClass::AnimPalette, image, frame, &point, &DSurface::ViewBounds, flags,
-				nullptr, depth, 2, brightness, static_cast<int>(tint), nullptr, 0, 0, 0); // 0x886FA0
+			// LIBRARY Delta4 (Phobos 0.4): CustomPalette= (Gamma 2's key).
+			CC_Draw_Shape(DSurface::Temp,
+				Library::Points ? Library::Delta4::Tiled_Palette(Type, ParticleClass::AnimPalette) : ParticleClass::AnimPalette,
+				image, frame, &point, &DSurface::ViewBounds, flags, nullptr, depth, 2, brightness, static_cast<int>(tint),
+				nullptr, 0, 0, 0); // 0x886FA0
 			if (y < 0) {
 				done = true;
 			}

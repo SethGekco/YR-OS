@@ -396,8 +396,9 @@ void Add_Cash_Text(int x, int y, int z, int amount);
 // by an offset in pixels.
 void Add_Shown_Text(int x, int y, int z, int amount, int offsetX, int offsetY);
 // The same, added to a text at that place and offset still rising (Delta
-// 3's Grinding.DisplayRefund=).
-void Merge_Shown_Text(int x, int y, int z, int amount, int offsetX, int offsetY);
+// 3's Grinding.DisplayRefund=), or begun less than `window` frames ago
+// when one is given (Delta 4's DisplayIncome=).
+void Merge_Shown_Text(int x, int y, int z, int amount, int offsetX, int offsetY, int window = -1);
 // A rising number without a sign in a colour of its own (Delta 3's Display
 // Damage Numbers).
 void Add_Number_Text(int x, int y, int z, int amount, int red, int green, int blue);
@@ -473,6 +474,9 @@ int Detected_Super(BuildingClass const * building, int index);
 int Anim_Super(BuildingClass const * building);
 int Inhibitor_Range(TechnoTypeClass const * type);
 bool Inhibited(SuperWeaponTypeClass const * type, HouseClass const * firer, CellStruct const & cell);
+// Whether `kind` inhibits the weapon (SW.Inhibitors= lists it, or
+// SW.AnyInhibitor=yes; Delta 4's range circles).
+bool Inhibits(SuperWeaponTypeClass const * type, TechnoTypeClass const * kind);
 void Reset_Supers();
 
 // The AI's super weapon targeting (0.9; gamma7superai.cpp): [SuperWeapon]

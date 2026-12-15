@@ -45,9 +45,13 @@
 #include "convert/convertclass.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
+#include "overlaytype/overlaytypeclass.h"
 #include "runtime/crc.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
@@ -270,6 +274,24 @@ void TestTable()
 	ColorScheme::SetPaletteTheater(0);
 	Check("theater: the same theater again changes nothing", unit != nullptr && unit->Schemes == schemes);
 	Check("generate: found with schemes", ColorScheme::GeneratePalette("UNIT") == schemes);
+	// Library Delta 4 (Phobos 0.4): a wall overlay's art Palette=unit: the
+	// scheme for its colour; out of range, without the key or out of the
+	// series, the colour scheme's own.
+	{
+		OverlayTypeClass & wall = *new OverlayTypeClass("W11UWALL"); // kept
+		OverlayTypeClass & plain = *new OverlayTypeClass("W11UPLAIN"); // kept
+		CCINIClass::INI_Art.WriteString("W11UWALL", "Palette", "unit");
+		ConvertClass * const stock = reinterpret_cast<ConvertClass *>(&wall); // only compared
+		Check("wall palette: out of the series, its own", Library::Delta4::Wall_Palette(&wall, 1, stock) == stock);
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Check("delta4 wall Palette=: the scheme for its colour", schemes != nullptr
+			&& Library::Delta4::Wall_Palette(&wall, 1, stock) == schemes->Items[1]->LightConvert);
+		Check("delta4 wall: a colour past the schemes, its own", Library::Delta4::Wall_Palette(&wall, 9, stock) == stock);
+		Check("delta4 wall without the key: its own", Library::Delta4::Wall_Palette(&plain, 1, stock) == stock);
+		Library::Clear();
+		CCINIClass::INI_Art.WriteString("W11UWALL", "Palette", "");
+	}
 	Check("count: one palette", ColorScheme::CountPaletteSchemes() == 1);
 
 	// A palette whose file is missing; then present, but the name is

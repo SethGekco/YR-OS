@@ -48,6 +48,7 @@
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
+#include "sidebar/sidebarclass.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
 #include "trigger/tactionclass.h"
@@ -77,6 +78,8 @@ namespace Library::Delta4 {
 extern void (*Anim_Maker)(AnimTypeClass *, CoordStruct const &, HouseClass *, TechnoClass *, bool);
 extern bool (*Full_Detonator)(WarheadTypeClass *, int, AbstractClass *, CoordStruct const &, TechnoClass *, HouseClass *);
 extern void (*Area_Detonator)(WarheadTypeClass *, int, CoordStruct const &, TechnoClass *, HouseClass *, AbstractClass *);
+extern void (*Range_Circle)(CoordStruct const &, ColorStruct const &, int);
+extern void (*Variables_Saver)();
 } // namespace Library::Delta4
 
 namespace {
@@ -297,6 +300,37 @@ void TestAreaEffects()
 	spy.Disguised = true;
 	Library::Delta2::Detonated(&point, CoordStruct{1000 + 3 * 256, 1000, 0}, nullptr, &spy, nullptr);
 	Check("delta3: no spread: the target wherever it went off", !spy.Disguised);
+
+	// A mirage tank's disguise: Delta 4 keeps it off for
+	// InfantryBlinkDisguiseTime= (UpdateDisguise would put it back).
+	{
+		UnitTypeClass & mirageType = *new UnitTypeClass("D4AMIRAGE"); // kept
+		mirageType.CanDisguise = true;
+		mirageType.DisguiseWhenStill = true;
+		FakeUnit tank;
+		tank.Type = &mirageType;
+		Place(tank, 1000, 1000);
+		tank.Owner = house.get();
+		int const savedBlink = RulesClass::Instance->InfantryBlinkDisguiseTime;
+		RulesClass::Instance->InfantryBlinkDisguiseTime = 45;
+		tank.Disguised = true;
+		Library::Delta2::Detonated(&point, CoordStruct{1000 + 200, 1000, 0}, nullptr, &tank, nullptr);
+		Check("delta3: a vehicle's disguise off, the blink timer not started", !tank.Disguised
+			&& tank.InfantryBlinkTimer.GetTimeLeft() == 0);
+		Series(Library::Id::Delta4);
+		Library::Read_Warhead_Type(&point, &ini);
+		tank.Disguised = true;
+		Library::Delta2::Detonated(&point, CoordStruct{1000 + 200, 1000, 0}, nullptr, &tank, nullptr);
+		Check("delta4: a vehicle's disguise kept off for InfantryBlinkDisguiseTime", !tank.Disguised
+			&& tank.InfantryBlinkTimer.GetTimeLeft() == 45);
+		spy.InfantryBlinkTimer = CDTimerClass{};
+		spy.Disguised = true;
+		Library::Delta2::Detonated(&point, CoordStruct{1000 + 200, 1000, 0}, nullptr, &spy, nullptr);
+		Check("delta4: a soldier's: no timer", !spy.Disguised && spy.InfantryBlinkTimer.GetTimeLeft() == 0);
+		RulesClass::Instance->InfantryBlinkDisguiseTime = savedBlink;
+		tank.Owner = nullptr;
+		tank.InLimbo = true;
+	}
 	Library::Clear();
 	spy.Owner = nullptr;
 	Unsorted::CurrentFrame = 0;
@@ -2424,6 +2458,225 @@ void TestPickupVoice()
 }
 
 // Wave 4t: the superweapon timers' order.
+struct Circle
+{
+	int X;
+	int Radius;
+	int Red;
+};
+std::vector<Circle> circles;
+
+void Record_Circle(CoordStruct const & where, ColorStruct const & color, int radius)
+{
+	circles.push_back(Circle{where.X, radius, color.R});
+}
+
+// ShowDesignatorRange= (Phobos 0.4): circles while a super weapon is
+// aimed, the player's designators and the enemies' inhibitors (Ares'
+// lists, Gamma 6 and 7).
+void TestDesignatorRanges()
+{
+	SuperWeaponTypeClass & nuke = *new SuperWeaponTypeClass("D4RNUKE"); // kept
+	SuperWeaponTypeClass & quiet = *new SuperWeaponTypeClass("D4RQUIET"); // kept
+	UnitTypeClass & beaconType = *new UnitTypeClass("D4RBEACON"); // kept
+	UnitTypeClass & jammerType = *new UnitTypeClass("D4RJAMMER"); // kept
+	beaconType.Sight = 5;
+	jammerType.Sight = 6;
+	CCINIClass ini;
+	for (char const * id : {"D4RNUKE", "D4RQUIET"}) {
+		ini.WriteString(id, "SW.Designators", "D4RBEACON");
+		ini.WriteString(id, "SW.Inhibitors", "D4RJAMMER");
+	}
+	ini.WriteString("D4RQUIET", "ShowDesignatorRange", "no");
+	ini.WriteString("D4RBEACON", "DesignatorRange", "7");
+	HouseTypeClass & country = *new HouseTypeClass("D4RLAND"); // kept
+	auto ours = std::make_unique<HouseClass>();
+	auto theirs = std::make_unique<HouseClass>();
+	ours->Type = theirs->Type = &country;
+	ours->ArrayIndex = 0;
+	theirs->ArrayIndex = 1;
+	ours->Color = ColorStruct{10, 0, 0};
+	theirs->Color = ColorStruct{20, 0, 0};
+	auto make = [](FakeUnit & unit, UnitTypeClass & type, HouseClass * house, int x) {
+		unit.Type = &type;
+		unit.Owner = house;
+		Place(unit, x, 1000);
+	};
+	FakeUnit beacon;
+	Looking jammer;
+	FakeUnit ownJammer;
+	FakeUnit theirBeacon;
+	make(beacon, beaconType, ours.get(), 1000);
+	make(jammer, jammerType, theirs.get(), 3000);
+	make(ownJammer, jammerType, ours.get(), 5000);
+	make(theirBeacon, beaconType, theirs.get(), 7000);
+	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
+	HouseClass::CurrentPlayer = ours.get();
+	int const savedIndex = DisplayClass::Instance.CurrentSWTypeIndex;
+	unsigned const savedFlags = MapClass::InvalidCell.AltFlags;
+	MapClass::InvalidCell.AltFlags |= static_cast<unsigned>(AltCellFlag::Mapped);
+	auto const real = Library::Delta4::Range_Circle;
+	Library::Delta4::Range_Circle = &Record_Circle;
+	auto read = [&](std::initializer_list<Library::Id> ids) {
+		Library::Clear();
+		for (Library::Id id : ids) {
+			Library::Select(id);
+		}
+		Library::Read_Techno_Type(&beaconType, &ini);
+		Library::Read_Techno_Type(&jammerType, &ini);
+		Library::Read_Super_Weapon_Type(&nuke, &ini);
+		Library::Read_Super_Weapon_Type(&quiet, &ini);
+		Library::Read_General(&ini);
+		circles.clear();
+	};
+
+	CCINIClass::INI_RA2MD.WriteString("Phobos", "ShowDesignatorRange", "yes");
+	DisplayClass::Instance.CurrentSWTypeIndex = nuke.ArrayIndex;
+	read({Library::Id::Gamma7, Library::Id::Delta3});
+	Library::Delta4::Draw_Designator_Ranges();
+	Check("delta3: no circles", circles.empty());
+
+	read({Library::Id::Gamma7, Library::Id::Delta4});
+	Check("delta4: the player's choice read", Library::Delta4::Designator_Range_Shown());
+	Library::Delta4::Draw_Designator_Ranges();
+	Check("delta4: the player's designator (DesignatorRange=7) and the enemy's inhibitor (Sight=6)",
+		circles.size() == 2 && circles[0].X == 1000 && circles[0].Radius == 7 && circles[0].Red == 10
+		&& circles[1].X == 3000 && circles[1].Radius == 6 && circles[1].Red == 20);
+	circles.clear();
+	jammer.Look = 5;
+	Library::Delta4::Draw_Designator_Ranges();
+	Check("delta4: an inhibitor the player cannot see: none", circles.size() == 1 && circles[0].X == 1000);
+	jammer.Look = 0;
+	circles.clear();
+	MapClass::InvalidCell.AltFlags &= ~static_cast<unsigned>(AltCellFlag::Mapped);
+	Library::Delta4::Draw_Designator_Ranges();
+	Check("delta4: an inhibitor under the shroud: none", circles.size() == 1 && circles[0].X == 1000);
+	MapClass::InvalidCell.AltFlags |= static_cast<unsigned>(AltCellFlag::Mapped);
+	circles.clear();
+	DisplayClass::Instance.CurrentSWTypeIndex = quiet.ArrayIndex;
+	Library::Delta4::Draw_Designator_Ranges();
+	Check("delta4: the weapon's ShowDesignatorRange=no: none", circles.empty());
+	DisplayClass::Instance.CurrentSWTypeIndex = -1;
+	Library::Delta4::Draw_Designator_Ranges();
+	Check("delta4: no weapon aimed: none", circles.empty());
+	DisplayClass::Instance.CurrentSWTypeIndex = nuke.ArrayIndex;
+	read({Library::Id::Delta4});
+	Library::Delta4::Draw_Designator_Ranges();
+	Check("delta4 without Ares' lists: none", circles.empty());
+
+	ini.WriteString("AudioVisual", "ShowDesignatorRange", "no");
+	read({Library::Id::Gamma7, Library::Id::Delta4});
+	Library::Delta4::Draw_Designator_Ranges();
+	Check("delta4 [AudioVisual] ShowDesignatorRange=no: none", circles.empty());
+	ini.WriteString("AudioVisual", "ShowDesignatorRange", "yes");
+	CCINIClass::INI_RA2MD.WriteString("Phobos", "ShowDesignatorRange", "no");
+	read({Library::Id::Gamma7, Library::Id::Delta4});
+	Library::Delta4::Draw_Designator_Ranges();
+	Check("delta4 RA2MD.INI ShowDesignatorRange=no: none", circles.empty()
+		&& !Library::Delta4::Designator_Range_Shown());
+
+	Library::Delta4::Range_Circle = real;
+	Library::Clear();
+	CCINIClass::INI_RA2MD.WriteString("Phobos", "ShowDesignatorRange", "");
+	MapClass::InvalidCell.AltFlags = savedFlags;
+	DisplayClass::Instance.CurrentSWTypeIndex = savedIndex;
+	HouseClass::CurrentPlayer = savedPlayer;
+	for (FakeUnit * unit : std::initializer_list<FakeUnit *>{&beacon, &jammer, &ownJammer, &theirBeacon}) {
+		unit->Owner = nullptr;
+		unit->IsAlive = false;
+	}
+}
+
+int saves = 0;
+
+void Count_Save()
+{
+	++saves;
+}
+
+// Save Variables and SaveVariablesOnScenarioEnd= (Phobos 0.4).
+void TestVariables()
+{
+	ScenarioClass & scenario = *ScenarioClass::Instance;
+	char savedName[sizeof(scenario.FileName)];
+	std::memcpy(savedName, scenario.FileName, sizeof(savedName));
+	ScenarioVariable const savedLocal0 = scenario.LocalVariables[0];
+	ScenarioVariable const savedLocal3 = scenario.LocalVariables[3];
+	ScenarioVariable const savedGlobal1 = scenario.GlobalVariables[1];
+	std::strcpy(scenario.FileName, "d4Vars.map");
+	std::strcpy(scenario.LocalVariables[0].Name, "Alpha");
+	scenario.LocalVariables[0].Value = true;
+	std::strcpy(scenario.LocalVariables[3].Name, "Beta");
+	scenario.LocalVariables[3].Value = false;
+	std::strcpy(scenario.GlobalVariables[1].Name, "Gamma");
+	scenario.GlobalVariables[1].Value = true;
+
+	char section[0x40];
+	Library::Delta4::Variables_Section(section, sizeof(section));
+	Check("variables: the section is the file name in capitals", std::strcmp(section, "D4VARS.MAP") == 0);
+	CCINIClass locals;
+	locals.WriteString("OTHER.MAP", "Kept", "1");
+	locals.WriteString("D4VARS.MAP", "Old", "1");
+	Library::Delta4::Fill_Variables(&locals, true);
+	Check("variables: the named locals, 1 and 0", locals.ReadInteger("D4VARS.MAP", "Alpha", -1) == 1
+		&& locals.ReadInteger("D4VARS.MAP", "Beta", -1) == 0 && locals.ReadInteger("D4VARS.MAP", "Gamma", -1) == -1);
+	Check("variables: other sections and keys kept", locals.ReadInteger("OTHER.MAP", "Kept", -1) == 1
+		&& locals.ReadInteger("D4VARS.MAP", "Old", -1) == 1);
+	CCINIClass globals;
+	Library::Delta4::Fill_Variables(&globals, false);
+	Check("variables: the named globals", globals.ReadInteger("D4VARS.MAP", "Gamma", -1) == 1
+		&& globals.ReadInteger("D4VARS.MAP", "Alpha", -1) == -1);
+
+	auto const real = Library::Delta4::Variables_Saver;
+	Library::Delta4::Variables_Saver = &Count_Save;
+	CCINIClass ini;
+	ini.WriteString("General", "SaveVariablesOnScenarioEnd", "yes");
+	Series(Library::Id::Delta3);
+	Library::Read_General(&ini);
+	Library::Delta4::Scenario_Ended();
+	Check("delta3: nothing saved at the end", saves == 0);
+	Series(Library::Id::Delta4);
+	Library::Delta4::Scenario_Ended();
+	Check("delta4 without the key: nothing saved at the end", saves == 0);
+	Library::Read_General(&ini);
+	Library::Delta4::Scenario_Ended();
+	Check("delta4 SaveVariablesOnScenarioEnd=yes: saved at the end", saves == 1);
+
+	Library::Delta4::Variables_Saver = real;
+	Library::Clear();
+	saves = 0;
+	std::memcpy(scenario.FileName, savedName, sizeof(savedName));
+	scenario.LocalVariables[0] = savedLocal0;
+	scenario.LocalVariables[3] = savedLocal3;
+	scenario.GlobalVariables[1] = savedGlobal1;
+}
+
+// TabIndex= (Phobos 0.4): a super weapon's cameo on another tab.
+void TestSuperTab()
+{
+	SuperWeaponTypeClass & left = *new SuperWeaponTypeClass("D4TABLEFT"); // kept
+	SuperWeaponTypeClass & odd = *new SuperWeaponTypeClass("D4TABODD"); // kept
+	SuperWeaponTypeClass & plain = *new SuperWeaponTypeClass("D4TABPLAIN"); // kept
+	CCINIClass ini;
+	ini.WriteString("D4TABLEFT", "TabIndex", "3");
+	ini.WriteString("D4TABODD", "TabIndex", "7");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (SuperWeaponTypeClass * type : {&left, &odd, &plain}) {
+			Library::Read_Super_Weapon_Type(type, &ini);
+		}
+	};
+	read(Library::Id::Delta3);
+	CheckIs("delta3: the arsenal", SidebarClass::GetObjectTabIdx(AbstractType::Special, left.ArrayIndex, 0), 1);
+	read(Library::Id::Delta4);
+	CheckIs("delta4 TabIndex=3: vehicles", SidebarClass::GetObjectTabIdx(AbstractType::Special, left.ArrayIndex, 0), 3);
+	CheckIs("delta4: the super itself too", SidebarClass::GetObjectTabIdx(AbstractType::Super, left.ArrayIndex, 0), 3);
+	CheckIs("delta4 TabIndex=7: the arsenal", SidebarClass::GetObjectTabIdx(AbstractType::Special, odd.ArrayIndex, 0), 1);
+	CheckIs("delta4 no key: the arsenal", SidebarClass::GetObjectTabIdx(AbstractType::SuperWeaponType, plain.ArrayIndex, 0), 1);
+	CheckIs("delta4: an index past the weapons", Library::Delta4::Super_Tab(SuperWeaponTypeClass::Array.Count), 1);
+	Library::Clear();
+}
+
 void TestTimerOrder()
 {
 	SuperWeaponTypeClass & plain = *new SuperWeaponTypeClass("D4TPLAIN"); // kept
@@ -3852,6 +4105,9 @@ int main()
 	TestWakes();
 	TestPickupVoice();
 	TestTimerOrder();
+	TestDesignatorRanges();
+	TestVariables();
+	TestSuperTab();
 	TestConsideredVehicle();
 	TestDeployAmmo();
 	TestEvents();

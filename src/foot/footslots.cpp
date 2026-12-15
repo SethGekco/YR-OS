@@ -532,7 +532,14 @@ void FootClass::Sell(int control)
 		// LIBRARY Gamma1 (Ares 0.1): out of a Tank Bunker first.
 		Library::Gamma1::Leave_Bunker(this);
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 [AudioVisual] DisplayIncome= (Phobos 0.4).
+		Library::Delta4::Sale_Start(this);
+	}
 	Owner->GiveMoney(GetRefund()); // slot 175; 0x4F9950
+	if constexpr (Library::Points) {
+		Library::Delta4::Sale_Shown(this);
+	}
 	Stun();    // slot 232
 	Limbo();   // slot 53
 	if constexpr (Library::Points) {

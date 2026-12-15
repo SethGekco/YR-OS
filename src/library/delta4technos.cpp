@@ -19,6 +19,12 @@
 // conversion fixes (Type_Converted): the OpenTopped= state of the
 // passengers, the MoveSound= of a moving one, a deployed soldier's
 // sequence.
+// 0.4: RemoveDisguise= works on a vehicle's disguise (Disguise_Removed,
+// from Delta 2's warhead effects): gamemd's UnitClass::UpdateDisguise
+// would put a still DisguiseWhenStill= unit's back on the next frame; the
+// vehicle is kept from it for [General] InfantryBlinkDisguiseTime= frames,
+// as an enemy soldier beside it does. Modelled: the docs do not say for
+// how long.
 
 #include "library/delta4.h"
 
@@ -146,6 +152,14 @@ bool Jumpjet_Shadow_Bridge(TechnoClass const * techno)
 	}
 	TechnoTypeClass const * const type = techno->GetTechnoType();
 	return type != nullptr && (type->JumpJet || Platform_SameId(type->Locomotor, ClassIds::JumpjetLocomotion));
+}
+
+void Disguise_Removed(TechnoClass * techno)
+{
+	if (!In_Series() || techno == nullptr || techno->WhatAmI() != AbstractType::Unit) {
+		return;
+	}
+	techno->InfantryBlinkTimer.Start(RulesClass::Instance->InfantryBlinkDisguiseTime);
 }
 
 bool Crash_Holds_Fire(TechnoClass const * techno)

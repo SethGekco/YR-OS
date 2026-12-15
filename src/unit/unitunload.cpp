@@ -8,6 +8,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/delta2.h"
+#include "library/delta4.h"
 #include "library/gamma12.h"
 #include "library/gamma3.h"
 #include "library/gamma5.h"
@@ -390,6 +391,10 @@ int UnloadHarvester(UnitClass & unit)
 					unit.Owner->GiveWeed(FPU::Ftol(removed), slot); // 0x4F9700
 				} else {
 					if constexpr (Library::Points) {
+						// LIBRARY Delta4 DisplayIncome= (Phobos 0.4).
+						Library::Delta4::Income_Start(refinery);
+					}
+					if constexpr (Library::Points) {
 						// LIBRARY Gamma5 Refinery.UseStorage= (Ares 0.5): into
 						// the house's storage; the purifiers' bonus below
 						// still goes to the bank.
@@ -401,6 +406,9 @@ int UnloadHarvester(UnitClass & unit)
 					}
 					if (bonus > 0.0f) {
 						house->GiveTiberium(bonus, slot);
+					}
+					if constexpr (Library::Points) {
+						Library::Delta4::Income_Shown(refinery);
 					}
 				}
 				unit.Animation.Value = 0;

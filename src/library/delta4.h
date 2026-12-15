@@ -19,6 +19,7 @@ class BulletClass;
 class BulletTypeClass;
 class CCINIClass;
 class CellClass;
+class ConvertClass;
 class ColorScheme;
 class EBolt;
 class FootClass;
@@ -87,6 +88,10 @@ bool Extra_Shadow(AnimTypeClass const * type);
 // the first [Colors] entry's single-shade one, which nothing darkens (so
 // it showed over the dark of the shroud). Null otherwise.
 LightConvertClass * Alt_Palette(AnimClass const * anim);
+// Tiled_Palette (AnimClass::DrawIt's Tiled=yes column, ANIM.PAL in
+// gamemd, `stock`): the animation's [Animation] CustomPalette= (Gamma 2,
+// Ares' key) from Delta 4 (Phobos 0.4).
+ConvertClass * Tiled_Palette(AnimTypeClass const * type, ConvertClass * stock);
 
 // A hovering jumpjet vehicle turns its body to its target as other units
 // do: when the weapon it would fire at it is not OmniFire= (0.4, the
@@ -269,6 +274,10 @@ bool Jumpjet_Spins(ObjectClass const * object);
 // over a bridge head whose neighbour along the bridge is one too); gamemd
 // left a jumpjet's on the ground under the bridge.
 bool Jumpjet_Shadow_Bridge(TechnoClass const * techno);
+// Disguise_Removed (Delta 2's RemoveDisguise=, after the disguise is
+// taken off): a vehicle does not take its disguise back for [General]
+// InfantryBlinkDisguiseTime= frames.
+void Disguise_Removed(TechnoClass * techno);
 bool Crash_Holds_Fire(TechnoClass const * techno);
 int Spawn_Delay(TechnoClass const * owner);
 bool Explodes(TechnoClass const * techno);
@@ -953,6 +962,11 @@ void Detached_Report(AnimClass const * anim);
 void Selection_Flash(TechnoClass * techno);
 ColorScheme * Timer_Blink(ColorScheme * stock);
 void Read_Building_Art(BuildingTypeClass const * type, INIClass * art, char const * image);
+// Read_Power_Up_Art (BuildingTypeClass::LoadFromINI, after the PowerUpN
+// keys): artmd.ini PowerUpNPowered=, PowerUpNPoweredLight=,
+// PowerUpNPoweredEffect=, PowerUpNPoweredSpecial= into the upgrade
+// animations' slots, as ActiveAnimPowered= and the rest are read.
+void Read_Power_Up_Art(BuildingTypeClass * type, INIClass * art, char const * image);
 void Read_Looks_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Read_Anim_Sounds(AnimTypeClass const * type, INIClass * ini);
 void Read_Looks_Rules(CCINIClass * ini);
@@ -995,9 +1009,56 @@ int Aircraft_Lift(int lift);
 // houses allied with the player's): a house the player controls, or with
 // [GlobalControls] DebugPlanningPaths=yes any in a campaign or skirmish.
 bool Planning_Shown(HouseClass const * house);
+// The income display (delta4income.cpp): Income_Start before a building
+// takes credits in (Delta 3's Grind_Start, a harvester's dump, a slave's
+// delivery), Income_Shown after (Delta 3's Grinded and the same places):
+// the credits rise over it by DisplayIncome= ([BuildingType], else
+// [AudioVisual]), .Houses=, .Offset=, .AllowAI=. Sale_Start, Sale_Shown
+// (FootClass::Sell): a unit sold on a repair bay, by [AudioVisual]'s keys.
+void Read_Income_Rules(CCINIClass * ini);
+void Read_Income_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Income_Start(TechnoClass const * receiver);
+void Income_Shown(TechnoClass * receiver);
+void Sale_Start(TechnoClass const * unit);
+void Sale_Shown(TechnoClass * unit);
+// Spy_Income (BuildingClass's infiltration): `amount` a spy of `spyHouse`
+// stole from `building`, by the building's keys.
+void Spy_Income(TechnoClass * building, HouseClass const * spyHouse, int amount);
+// Designator and inhibitor ranges (delta4ranges.cpp): circles while the
+// player aims a super weapon (Draw_Designator_Ranges, TacticalClass::
+// DrawRadialIndicators), by [AudioVisual] and [SuperWeaponType]
+// ShowDesignatorRange= and RA2MD.INI [Phobos] ShowDesignatorRange=, the
+// last flipped by the Toggle Designator Range hotkey (Add_Commands, with
+// the library's other hotkeys).
+void Read_Designator_Rules(CCINIClass * ini);
+// [SuperWeaponType] TabIndex= (delta4supers.cpp; 0 to 3, default 1): the
+// sidebar tab of the weapon's cameo (Super_Tab, by the weapon's index, in
+// SidebarClass's tab choices).
+void Read_Super_Tab(SuperWeaponTypeClass const * type, INIClass * ini);
+int Super_Tab(int index);
+void Read_Designator_Shown(SuperWeaponTypeClass const * type, INIClass * ini);
+void Draw_Designator_Ranges();
+void Add_Commands();
+bool Designator_Range_Shown();
+void Reset_Designators();
+// Saving the scenario's variables (delta4variables.cpp): the Save
+// Variables hotkey (Add_Variable_Commands, from Add_Commands; with
+// DebugKeysEnabled=) and, with [General] SaveVariablesOnScenarioEnd=yes,
+// Scenario_Ended (Do_Win, Do_Lose) write locals.ini and globals.ini;
+// Fill_Variables the scenario's section of one of them.
+void Read_Variable_Rules(CCINIClass * ini);
+void Variables_Section(char * section, unsigned size);
+void Fill_Variables(CCINIClass * ini, bool locals);
+void Scenario_Ended();
+void Add_Variable_Commands();
+void Reset_Variables();
+void Reset_Income();
 // Overlay_ZAdjust (CellClass::DrawOverlay): artmd.ini ZAdjust= of the
 // overlay type's image (0), added to its picture's depth.
 int Overlay_ZAdjust(ObjectTypeClass const * type);
+// Wall_Palette (CellClass::DrawOverlay, a wall in colour scheme `scheme`,
+// `stock` its LightConvert): the art Palette='s scheme for that colour.
+ConvertClass * Wall_Palette(ObjectTypeClass const * type, int scheme, ConvertClass * stock);
 float Air_Shadow_Scale(TechnoClass const * techno, float stock);
 bool Shadow_Uncached(TechnoClass const * techno);
 void Shadow_Height(TechnoClass const * techno, int height);

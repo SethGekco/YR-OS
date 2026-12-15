@@ -1825,7 +1825,10 @@ void CellClass::DrawOverlay(Point2D const & location, RectangleStruct const & bo
 			// LIBRARY Gamma2 (Ares 0.2): the wall's owner's colours.
 			scheme = Library::Gamma2::Wall_Scheme(WallOwnerIndex, scheme); // +0x50
 		}
-		ConvertClass * const colours = ColorScheme::Array.Items[scheme]->LightConvert; // 0xB054D4; +0x30C
+		// LIBRARY Delta4 (Phobos 0.4): the art's Palette= in that colour.
+		ConvertClass * const colours = Library::Points
+			? Library::Delta4::Wall_Palette(type, scheme, ColorScheme::Array.Items[scheme]->LightConvert)
+			: ColorScheme::Array.Items[scheme]->LightConvert; // 0xB054D4; +0x30C
 		CC_Draw_Shape(DSurface::Temp, colours, image, frameHere, &where, &bounds, 0x4E00, nullptr, -2 - height, 2,
 			static_cast<short>(Intensity_Normal), 0, nullptr, 0, 0, 0); // +0x10A, signed
 		return;

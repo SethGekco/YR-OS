@@ -18,6 +18,7 @@
 #include "tactical/tacticalclass.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/timer.h"
@@ -146,6 +147,15 @@ LightConvertClass * Alt_Palette(AnimClass const * anim)
 		return nullptr;
 	}
 	return ColorScheme::Array.Items[index]->LightConvert;
+}
+
+ConvertClass * Tiled_Palette(AnimTypeClass const * type, ConvertClass * stock)
+{
+	if (!In_Series() || type == nullptr) {
+		return stock;
+	}
+	ConvertClass * const custom = Gamma2::Custom_Palette(type->ID);
+	return custom != nullptr ? custom : stock;
 }
 
 bool Extra_Shadow(AnimTypeClass const * type)
@@ -311,6 +321,7 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Wake_Keys(type, ini);
 	Read_Chrono_Sphere_Keys(type, ini);
 	Read_Parallel_Keys(type, ini);
+	Read_Income_Keys(type, ini);
 	Read_Building_Type_Keys(type, ini);
 	Read_Deploy_Ammo_Keys(type, ini);
 	Read_Build_Limit_Keys(type, ini);
@@ -335,6 +346,9 @@ void Reset()
 	Reset_Revenge();
 	Reset_Death();
 	Reset_Looks();
+	Reset_Income();
+	Reset_Designators();
+	Reset_Variables();
 	Reset_Speed();
 	Reset_Super_Launch();
 	Reset_Build_Limits();

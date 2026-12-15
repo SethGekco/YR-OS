@@ -227,6 +227,23 @@ bool Undesignated(SuperWeaponTypeClass const * type, HouseClass const * firer, C
 	return found != Ranges.end() && Designator_Missing(found->second, firer, cell);
 }
 
+bool Designates(SuperWeaponTypeClass const * type, TechnoTypeClass const * kind)
+{
+	if (!In_Series() || type == nullptr || kind == nullptr || Ranges.empty()) {
+		return false;
+	}
+	auto const found = Ranges.find(type);
+	if (found == Ranges.end()) {
+		return false;
+	}
+	RangeKeys const & keys = found->second;
+	bool listed = keys.Any;
+	for (std::size_t n = 0; n < keys.Designators.size() && !listed; ++n) {
+		listed = Game_stricmp(keys.Designators[n].c_str(), kind->ID) == 0;
+	}
+	return listed;
+}
+
 void Reset_Range()
 {
 	Ranges.clear();
