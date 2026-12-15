@@ -11,6 +11,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
@@ -87,6 +88,8 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 			if constexpr (Library::Points) {
 				// LIBRARY Gamma2 Malicious= (Ares 0.2): no announcement.
 				quiet = !Library::Gamma2::Malicious(warhead);
+				// LIBRARY Delta4 Nonprovocative= (Phobos 0.4).
+				quiet = quiet || Library::Delta4::Nonprovocative(warhead);
 			}
 			if (RadarEventClass::Create(4, cell) && !quiet) { // 0x65FA70
 				VoxClass::Play("EVA_OreMinerUnderAttack", -1, -1); // 0x824784; 0x752700

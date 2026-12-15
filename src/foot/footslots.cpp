@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "library/alpha5.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -335,7 +336,9 @@ DamageState FootClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 		ParasiteEatingMe->ParasiteImUsing->SuppressionTimer.Start(*damage * 2 - threshold); // +0x2C
 	}
 	// Healing: 50 frames of suppression and the parasite leaves.
-	if (ParasiteEatingMe != nullptr && *damage < 0) {
+	// LIBRARY Delta4 RemoveParasite= (Phobos 0.4): the warhead's say.
+	if (ParasiteEatingMe != nullptr
+		&& (Library::Points ? Library::Delta4::Removes_Parasite(warhead, *damage < 0) : *damage < 0)) {
 		ParasiteEatingMe->ParasiteImUsing->SuppressionTimer.Start(50);
 		ParasiteEatingMe->ParasiteImUsing->ExitUnit();
 	}
@@ -351,14 +354,17 @@ DamageState FootClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 	if (result == DamageState::PostMortem) {
 		return result;
 	}
-	if (result != DamageState::Unaffected && Team != nullptr) { // +0x5D4
+	// LIBRARY Delta4 Nonprovocative= (Phobos 0.4): the team is not told.
+	if (result != DamageState::Unaffected && Team != nullptr // +0x5D4
+		&& !(Library::Points && Library::Delta4::Nonprovocative(warhead))) {
 		Team->TookDamage(this, result, attacker); // 0x6EB380
 		return result;
 	}
 	if (result != DamageState::NowDead && result != DamageState::Unaffected) {
 		// The team was ruled out above; the test is kept as the original
 		// makes it.
-		if (Team != nullptr && Team->Type->Whiner && !Owner->IsControlledByHuman()) { // +0x24, +0xAC; +0x21C; 0x50B730
+		if (Team != nullptr && Team->Type->Whiner && !Owner->IsControlledByHuman() // +0x24, +0xAC; +0x21C; 0x50B730
+			&& !(Library::Points && Library::Delta4::Nonprovocative(warhead))) {
 			if (attacker == nullptr) {
 				return result;
 			}

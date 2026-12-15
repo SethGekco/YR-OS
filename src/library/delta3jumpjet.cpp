@@ -24,6 +24,10 @@
 // above its cruise height and in the air layer below it; with
 // [JumpjetControls] AllowLayerDeviation=no (yes by default) or a type's
 // JumpjetAllowLayerDeviation=no (over it) it is always in the air layer.
+//
+// Delta 4 (Phobos 0.4) retired the layer and turning keys: the layers go
+// as gamemd's, and a hovering jumpjet vehicle turns to its target when
+// the weapon it would fire is not OmniFire= (Delta4::Jumpjet_Faces).
 
 #include "library/delta3.h"
 
@@ -31,6 +35,7 @@
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/delta4.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 #include "unit/unitclass.h"
@@ -144,7 +149,7 @@ void Read_Jumpjet_Keys(TechnoTypeClass * type, INIClass * ini)
 // it may go between the air and the top layers.
 bool Layer_Deviates(TechnoClass const * techno)
 {
-	if (!In_Series() || techno == nullptr) {
+	if (!In_Series() || techno == nullptr || Delta4::In_Series()) {
 		return true;
 	}
 	TechnoTypeClass const * const type = techno->GetTechnoType();
@@ -165,6 +170,9 @@ bool Jumpjet_Turns(ObjectClass const * object)
 {
 	if (!In_Series() || object == nullptr || object->WhatAmI() != AbstractType::Unit) {
 		return false;
+	}
+	if (Delta4::In_Series()) {
+		return Delta4::Jumpjet_Faces(static_cast<UnitClass const *>(object));
 	}
 	UnitTypeClass const * const type = static_cast<UnitClass const *>(object)->Type;
 	if (type == nullptr || type->TurretSpins) {

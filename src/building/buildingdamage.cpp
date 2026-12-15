@@ -11,6 +11,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
@@ -238,7 +239,9 @@ DamageState BuildingClass::ReceiveDamage(int * damage, int distance, WarheadType
 	}
 
 	if (attacker != nullptr && result != DamageState::Unaffected) {
-		if (!Type->Insignificant && !IsStrange()) { // +0x232; slot 32
+		// LIBRARY Delta4 Nonprovocative= (Phobos 0.4): no announcement.
+		if (!Type->Insignificant && !IsStrange() // +0x232; slot 32
+			&& !(Library::Points && Library::Delta4::Nonprovocative(warhead))) {
 			WarheadTypeClass const * hitBefore = nullptr;
 			if constexpr (Library::Points) {
 				// LIBRARY Gamma2 Malicious= (Ares 0.2): the warhead, for a

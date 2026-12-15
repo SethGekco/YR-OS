@@ -22,6 +22,7 @@
 #include "graphics/surface.h"
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma10.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -1156,6 +1157,15 @@ int Shield_Strength(TechnoClass const * techno)
 	return shield != nullptr ? shield->Strength : -1;
 }
 
+char const * Shield_Type_Name(TechnoClass const * techno)
+{
+	Shield const * const shield = Shields.empty() ? nullptr : Shield_Of(techno);
+	if (shield == nullptr || shield->Broken || shield->Removed || shield->Type == nullptr) {
+		return nullptr;
+	}
+	return shield->Type->Name.c_str();
+}
+
 void Shield_Warhead_Hit(WarheadTypeClass const * warhead, TechnoClass * techno)
 {
 	if (!In_Series() || !Series_3() || techno == nullptr) {
@@ -1165,9 +1175,18 @@ void Shield_Warhead_Hit(WarheadTypeClass const * warhead, TechnoClass * techno)
 	if (keys == nullptr) {
 		return;
 	}
-	// Modelled: "positive Verses" as damage through the techno's armor.
+	// Modelled: "positive Verses" as damage through the techno's armor;
+	// Delta 4 (Phobos 0.4): a non-zero Verses= (EffectsRequireVerses=),
+	// through the shield's armor where it stands in the way.
 	TechnoTypeClass const * const technoType = techno->GetTechnoType();
-	if (technoType == nullptr || MapClass::GetTotalDamage(100, const_cast<WarheadTypeClass *>(warhead), technoType->Armor, 0) <= 0) {
+	if (technoType == nullptr) {
+		return;
+	}
+	if (Delta4::In_Series()) {
+		if (!Delta4::Effects_Reach(warhead, techno)) {
+			return;
+		}
+	} else if (MapClass::GetTotalDamage(100, const_cast<WarheadTypeClass *>(warhead), technoType->Armor, 0) <= 0) {
 		return;
 	}
 	int const now = Unsorted::CurrentFrame;

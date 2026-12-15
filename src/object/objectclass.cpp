@@ -10,6 +10,7 @@
 #include "graphics/shpstruct.h"
 #include "layer/logicclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -1483,7 +1484,9 @@ DamageState ObjectClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 	}
 	// A building that cannot be blown up with C4 always takes something.
 	if (WhatAmI() == AbstractType::Building && !static_cast<BuildingClass *>(this)->Type->CanC4) { // +0x520; +0x1577
-		if (*damage < 1) {
+		// LIBRARY Delta4 CanC4.AllowZeroDamage= (Phobos 0.4): not for a
+		// heal, nor with the key.
+		if (*damage < 1 && !(Library::Points && Library::Delta4::C4_Spared(static_cast<BuildingClass *>(this), *damage))) {
 			*damage = 1;
 		}
 	}
@@ -1631,13 +1634,15 @@ DamageState ObjectClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			return result;
 		}
 	}
-	if (attacker != nullptr && AttachedTag != nullptr && result != DamageState::NowDead) {
+	// LIBRARY Delta4 Nonprovocative= (Phobos 0.4): neither "attacked" event.
+	bool const provoked = !(Library::Points && Library::Delta4::Nonprovocative(warhead));
+	if (attacker != nullptr && AttachedTag != nullptr && result != DamageState::NowDead && provoked) {
 		AttachedTag->RaiseEvent(6, this, none, false, static_cast<TechnoClass *>(attacker));
 	}
 	if (!IsAlive) {
 		return result;
 	}
-	if (attacker != nullptr && AttachedTag != nullptr && result != DamageState::NowDead) {
+	if (attacker != nullptr && AttachedTag != nullptr && result != DamageState::NowDead && provoked) {
 		AttachedTag->RaiseEvent(0x2C, this, none, false, static_cast<TechnoClass *>(attacker));
 	}
 	if (!IsAlive) {

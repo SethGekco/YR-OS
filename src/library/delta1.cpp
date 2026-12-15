@@ -7,6 +7,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
@@ -302,6 +303,9 @@ bool Remember_Target(TechnoTypeClass const * type)
 
 bool Debris_Shadow(AnimTypeClass const * type)
 {
+	if (Delta4::In_Series()) {
+		return Delta4::Extra_Shadow(type); // Phobos 0.4's ExtraShadow=
+	}
 	return !In_Series() || type == nullptr || type->Shadow;
 }
 

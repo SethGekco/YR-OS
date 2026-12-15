@@ -263,11 +263,62 @@ void TestAutoDeath()
 
 } // namespace
 
+// Delta 4 (Phobos 0.4): LimboKill.Affects= renamed LimboKill.Affected=.
+void TestAffected()
+{
+	BuildingTypeClass & keepType = *new BuildingTypeClass("D4LKEEP"); // kept
+	keepType.Strength = 100;
+	SuperWeaponTypeClass & send = *new SuperWeaponTypeClass("D4LSEND");     // kept
+	SuperWeaponTypeClass & oldName = *new SuperWeaponTypeClass("D4LOLD");  // kept
+	SuperWeaponTypeClass & newName = *new SuperWeaponTypeClass("D4LNEW");  // kept
+	CCINIClass ini;
+	ini.WriteString("D4LSEND", "LimboDelivery.Types", "D4LKEEP");
+	ini.WriteString("D4LSEND", "LimboDelivery.IDs", "5");
+	ini.WriteString("D4LOLD", "LimboKill.IDs", "5");
+	ini.WriteString("D4LOLD", "LimboKill.Affects", "enemies");
+	ini.WriteString("D4LNEW", "LimboKill.IDs", "5");
+	ini.WriteString("D4LNEW", "LimboKill.Affected", "enemies");
+	Houses houses;
+	SuperClass & sent = *new SuperClass(&send, &houses.Enemy);     // kept
+	SuperClass & byOld = *new SuperClass(&oldName, &houses.Own);   // kept
+	SuperClass & byNew = *new SuperClass(&newName, &houses.Own);   // kept
+	auto const make = Library::Delta3::Limbo_Make;
+	auto const go = Library::Delta3::Limbo_Gone;
+	Library::Delta3::Limbo_Make = &Make;
+	Library::Delta3::Limbo_Gone = &Gone;
+
+	for (Library::Id id : {Library::Id::Delta3, Library::Id::Delta4}) {
+		bool const four = id == Library::Id::Delta4;
+		Read({id}, ini, {&keepType}, {&send, &oldName, &newName});
+		Library::Delta3::Super_Launched(&sent);
+		Library::Delta3::Super_Launched(&byOld);
+		Check(four ? "Delta4: the old name not read (self)" : "Delta3: the old name read (enemies)",
+			Library::Delta3::Limbo_Count(&houses.Enemy, 5) == (four ? 1 : 0));
+		if (!four) {
+			Library::Delta3::Super_Launched(&sent); // one again for the new name
+		}
+		Library::Delta3::Super_Launched(&byNew);
+		Check(four ? "Delta4: LimboKill.Affected=enemies" : "Delta3: the new name not read (self)",
+			Library::Delta3::Limbo_Count(&houses.Enemy, 5) == (four ? 0 : 1));
+		houses.Enemy.Buildings.Clear();
+	}
+
+	Library::Clear();
+	Library::Delta3::Limbo_Make = make;
+	Library::Delta3::Limbo_Gone = go;
+	for (BuildingClass * building : made) {
+		building->InLimbo = true;
+	}
+	made.clear();
+	gone.clear();
+}
+
 int main()
 {
 	static World world;
 	TestDelivery();
 	TestAutoDeath();
+	TestAffected();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

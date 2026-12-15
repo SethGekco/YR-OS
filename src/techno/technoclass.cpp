@@ -2,6 +2,7 @@
 
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
@@ -3307,6 +3308,14 @@ int TechnoClass::SelectWeapon(AbstractClass * target) const
 			return stage * 2 + 1;
 		}
 		return stage * 2;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 ForceWeapon.Cloaked=, ForceWeapon.Disguised=
+		// (Phobos 0.4).
+		int const forced = Library::Delta4::Forced_Weapon(this, techno);
+		if (forced >= 0) {
+			return forced;
+		}
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Delta3 CanTarget=, CanTargetHouses= (Phobos 0.3): the

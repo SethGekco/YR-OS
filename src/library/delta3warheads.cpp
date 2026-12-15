@@ -19,6 +19,7 @@
 #include "ini/iniclass.h"
 #include "library/delta1.h"
 #include "library/delta2.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
@@ -317,8 +318,9 @@ namespace {
 // Gamma 6) left out when .IgnoreDesignators=no. .RealLaunch=: only
 // weapons the house has, its Money.Amount= (Gamma 1) given or taken,
 // a cost it cannot meet leaving the weapon out; otherwise launched
-// whether the house has the weapon or not. Modelled: the weapons' charge
-// is left as it is.
+// whether the house has the weapon or not (Delta 4, Phobos 0.4: the cost
+// asked and paid either way). Modelled: the weapons' charge is left as it
+// is.
 void Launch_Supers(Keys const & keys, HouseClass * house, CoordStruct const & coords)
 {
 	if (keys.Supers.empty() || house == nullptr) {
@@ -337,8 +339,8 @@ void Launch_Supers(Keys const & keys, HouseClass * house, CoordStruct const & co
 		if (!keys.IgnoreDesignators && Gamma6::Undesignated(type, house, cell)) {
 			continue;
 		}
-		if (keys.RealLaunch) {
-			if (!super->IsPresent) {
+		if (keys.RealLaunch || Delta4::In_Series()) {
+			if (keys.RealLaunch && !super->IsPresent) {
 				continue;
 			}
 			int const money = Gamma1::Money_Amount(type);
@@ -462,13 +464,23 @@ namespace {
 // this file's money text.
 void Detonate_Generic(WarheadTypeClass * warhead, int damage, TechnoClass * target, TechnoClass * firer)
 {
-	if (warhead == nullptr || target == nullptr || depth >= DeepestDetonation) {
+	if (warhead == nullptr || target == nullptr) {
+		return;
+	}
+	CoordStruct where;
+	target->GetCoords(&where);
+	Detonate_At(warhead, damage, where, firer, firer != nullptr ? firer->Owner : nullptr, target);
+}
+
+} // namespace
+
+void Detonate_At(WarheadTypeClass * warhead, int damage, CoordStruct const & where, TechnoClass * firer,
+	HouseClass * house, AbstractClass * target)
+{
+	if (warhead == nullptr || depth >= DeepestDetonation) {
 		return;
 	}
 	++depth;
-	CoordStruct where;
-	target->GetCoords(&where);
-	HouseClass * const house = firer != nullptr ? firer->Owner : nullptr;
 	MapClass::DamageArea(where, damage, firer, warhead, true, house);
 	CellStruct const cell{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
 	LandType const land = MapClass::Instance.GetCellAt(cell)->Land;
@@ -483,8 +495,6 @@ void Detonate_Generic(WarheadTypeClass * warhead, int damage, TechnoClass * targ
 	Delta2::Detonated(warhead, where, firer, target);
 	--depth;
 }
-
-} // namespace
 
 // Detonate_On's work (a seam for the tests).
 void (*Detonation)(WarheadTypeClass *, int, TechnoClass *, TechnoClass *) = &Detonate_Generic;

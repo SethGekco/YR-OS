@@ -186,6 +186,14 @@ bool Splash(WarheadTypeClass const * warhead, int damage, AnimTypeClass *& chose
 // (gamemd: with EMEffect=, which no longer picks in the series).
 // Modelled: EMEffect= no longer counts.
 bool Anim_List_Random(WarheadTypeClass const * warhead);
+// For Delta 4 (Phobos 0.4): the warhead's own SplashList= and its
+// Crit.AnimList= entry by entry (null past the end); whether Crit_Anim's
+// last answer was a critical hit's animation; the type name of the shield
+// standing on a techno (null without one).
+AnimTypeClass * Splash_At(WarheadTypeClass const * warhead, int index);
+AnimTypeClass * Crit_Anim_At(WarheadTypeClass const * warhead, int index);
+bool Last_Pick_Was_Crit();
+char const * Shield_Type_Name(TechnoClass const * techno);
 
 // A MindControl= warhead's capture (BulletClass::Detonate): its
 // MindControl.Anim= is the ring CaptureUnit makes (Control_Anim;

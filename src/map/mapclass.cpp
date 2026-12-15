@@ -10,6 +10,7 @@
 #include "library/alpha4.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -1354,6 +1355,12 @@ int MapClass::GetTotalDamage(int damage, WarheadTypeClass const * warhead, int a
 		return 0;
 	}
 	if (damage < 0) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 ApplyModifiersOnNegativeDamage= (Phobos 0.4).
+			if (Library::Delta4::Negative_Modified(warhead)) {
+				return Library::Delta4::Negative_Damage(damage, warhead, armor, distance);
+			}
+		}
 		return distance >= 8 ? 0 : damage;
 	}
 	// The damage as a float, and the part of it left at the edge of the
@@ -1577,7 +1584,8 @@ int & ComputedLevelHeight = InitialValues::g_89e870;
 // gamemd 0x48A4F0 MapClass::SelectDamageAnimation(int, WarheadTypeClass *, LandType, CoordStruct const &)
 AnimTypeClass * MapClass::SelectDamageAnimation(int damage, WarheadTypeClass * warhead, LandType land, CoordStruct const & coords)
 {
-	if (damage == 0 || warhead == nullptr) {
+	// LIBRARY Delta4 CreateAnimsOnZeroDamage= (Phobos 0.4).
+	if ((damage == 0 && !(Library::Points && Library::Delta4::Zero_Damage_Anims(warhead))) || warhead == nullptr) {
 		return nullptr;
 	}
 	RulesClass * const rules = RulesClass::Instance; // 0x8871E0
@@ -2441,7 +2449,9 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 
 	// A Rocker warhead rocks every techno within three cells: damage / 100,
 	// at most 4, and only above 0.3.
-	double power = FPU::Chop_Multiply(static_cast<double>(damage), 0.01); // 0x7E3808
+	// LIBRARY Delta4 Rocker.AmplitudeOverride=, .AmplitudeMultiplier= (Phobos 0.4).
+	double power = FPU::Chop_Multiply(Library::Points ? Library::Delta4::Rocker_Amount(warhead, damage)
+		: static_cast<double>(damage), 0.01); // 0x7E3808
 	if (!(power < 4.0)) { // 0x7E3CC8
 		power = 4.0;
 	}

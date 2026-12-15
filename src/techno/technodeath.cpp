@@ -16,6 +16,7 @@
 #include "library/alpha8.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -165,7 +166,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			}
 		}
 	}
-	if (IsIronCurtained() && !ignoreDefenses && !healing) { // slot 88
+	// LIBRARY Delta4 PenetratesIronCurtain=, PenetratesForceShield= (Phobos
+	// 0.4): the damage goes through.
+	if (IsIronCurtained() && !ignoreDefenses && !healing // slot 88
+		&& !(Library::Points && Library::Delta4::Curtain_Penetrated(this, warhead))) {
 		// LIBRARY Gamma9 IronCurtainFlash=, IronCurtain.Flash= (Ares 0.D).
 		if (Library::Points ? Library::Gamma9::Curtain_Flash(warhead) : true) {
 			MapClass::FlashbangWarheadAt(*damage * 2, warhead, Location, true, ForceShielded == 1 ? 6u : 1u); // +0x9C, +0x1C4; 0x48A620
@@ -545,7 +549,9 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		if (GetTechnoType()->DamageSound != -1) {
 			VocClass::PlayAtPos(GetTechnoType()->DamageSound, Location, 0);
 		}
-		if ((GetTechnoType()->ToProtect || unknown_bool_3CF) && !Owner->IsControlledByHuman() && attacker != nullptr) { // +0xC96; +0x3CF
+		// LIBRARY Delta4 Nonprovocative= (Phobos 0.4): no defence called.
+		if ((GetTechnoType()->ToProtect || unknown_bool_3CF) && !Owner->IsControlledByHuman() && attacker != nullptr // +0xC96; +0x3CF
+			&& !(Library::Points && Library::Delta4::Nonprovocative(warhead))) {
 			// The attacker goes as it is; BaseIsAttacked asks its threat
 			// (slot 176) before anything else, so only a techno can be
 			// asked here; any other attacker would leave at its kind test
@@ -606,7 +612,9 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 	}
 
 	bool const foot = (AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0;
-	if (CanRetaliateToAttacker(attacker, warhead)) { // 0x7087C0
+	// LIBRARY Delta4 Nonprovocative= (Phobos 0.4): no retaliation.
+	if (CanRetaliateToAttacker(attacker, warhead) // 0x7087C0
+		&& !(Library::Points && Library::Delta4::Nonprovocative(warhead))) {
 		if (attacker != nullptr) {
 			int const weaponIndex = SelectWeapon(attacker); // slot 185
 			bool answer = true;

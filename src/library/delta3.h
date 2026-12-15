@@ -331,6 +331,9 @@ bool Damages_Self(WarheadTypeClass const * warhead);
 bool Decloaks(WarheadTypeClass const * warhead);
 int Death_Sequence(WarheadTypeClass const * warhead, int stock);
 void Detonate_On(WarheadTypeClass * warhead, int damage, TechnoClass * target, TechnoClass * firer);
+// Detonate_On's work at a point (Delta 4's ExtraWarheads=).
+void Detonate_At(WarheadTypeClass * warhead, int damage, CoordStruct const & where, TechnoClass * firer,
+	HouseClass * house, AbstractClass * target);
 void Detonated(BulletClass * bullet, CoordStruct const & coords);
 void Reset_Warheads();
 

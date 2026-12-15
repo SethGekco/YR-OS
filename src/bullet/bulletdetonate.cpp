@@ -30,6 +30,7 @@
 #include "library/delta1.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -421,7 +422,9 @@ void BulletClass::Detonate(CoordStruct const & coords)
 			ObjectClass * const first = MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y})->FirstObject; // +0xE4
 			if (first != nullptr && first->WhatAmI() == AbstractType::Unit) {
 				UnitTypeClass const * const type = static_cast<UnitClass *>(first)->Type; // +0x6C4
-				if (type->Naval && !type->Underwater) { // +0xCCE, +0xD69
+				// LIBRARY Delta4 Conventional.IgnoreUnits= (Phobos 0.4): a splash.
+				if (type->Naval && !type->Underwater // +0xCCE, +0xD69
+					&& !(Library::Points && Library::Delta4::Ignores_Units(WH))) {
 					land = LandType::None;
 				}
 			}
@@ -453,7 +456,9 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		}
 		MapClass::FlashbangWarheadAt(Health, WH, where, true, flags); // 0x48A620
 	}
-	if (anim != nullptr) {
+	// LIBRARY Delta4 AnimList.CreateAll=, .CreationInterval=, .ScatterMin=,
+	// .ScatterMax= and SplashList='s (Phobos 0.4): made there, or none.
+	if (anim != nullptr && !(Library::Points && Library::Delta4::Detonation_Anims(this, anim, where))) {
 		AnimClass * const made = GameNew<AnimClass>(anim, where, 0, 1, 0x2600u, Game::GetExplosionZAdjust(where), false);
 		if constexpr (Library::Points) {
 			// LIBRARY Delta3 (Phobos 0.3): the firer's house owns it.
@@ -482,9 +487,11 @@ void BulletClass::Detonate(CoordStruct const & coords)
 	}
 
 	// Debris.
-	if (WH->MaxDebris > 0) { // +0x1C4
+	// LIBRARY Delta4 Debris.Conventional= (Phobos 0.4): none on water.
+	if (WH->MaxDebris > 0 && !(Library::Points && Library::Delta4::Debris_Skipped(WH, coords))) { // +0x1C4
 		Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230 +0x218
-		int count = random.RandomRanged(WH->MinDebris, WH->MaxDebris - 1); // +0x1C8
+		// LIBRARY Delta4 (Phobos 0.4): up to MaxDebris itself.
+		int count = random.RandomRanged(WH->MinDebris, Library::Points ? Library::Delta4::Debris_Most(WH) : WH->MaxDebris - 1); // +0x1C8
 		if (WH->DebrisTypes.Count > 0 && count > 0) { // +0x19C
 			// Round robin over the voxel debris, each type up to its
 			// DebrisMaximums entry (read unchecked) at a time.
@@ -515,12 +522,19 @@ void BulletClass::Detonate(CoordStruct const & coords)
 				GetCoords(&at);
 				at.Z += 0x14;
 				DynamicVectorClass<AnimTypeClass *> const & metal = RulesClass::Instance->MetallicDebris; // +0x13C
-				int const pick = random.RandomRanged(0, metal.Count - 1);
-				GameNew<AnimClass>(metal.Items[pick], at, 0, 1, 0x600u, 0, false);
+				// LIBRARY Delta4 DebrisAnims= (Phobos 0.4) in MetallicDebris='s place.
+				int const pick = random.RandomRanged(0,
+					(Library::Points ? Library::Delta4::Debris_Total(WH, metal.Count) : metal.Count) - 1);
+				GameNew<AnimClass>(Library::Points ? Library::Delta4::Debris_Pick(WH, pick, metal.Items) : metal.Items[pick],
+					at, 0, 1, 0x600u, 0, false);
 			}
 		}
 	}
 
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 ExtraWarheads= (Phobos 0.4): after the projectile's own.
+		Library::Delta4::Extra_Warheads(this, coords);
+	}
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma6 Splits=, AirburstSpread=, AroundTarget= (Ares
 		// 0.7): a split, or another airburst than gamemd's.

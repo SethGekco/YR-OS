@@ -66,7 +66,10 @@ int Move_Cell_Scale()
 
 void Build_At_Placed(TActionClass const * action, BuildingClass * building)
 {
-	if (!In_Series() || action == nullptr || building == nullptr || action->Param3 == 0 || !building->IsAlive) {
+	// Delta 4 (Phobos 0.4): always ([ParamTypes] 53, the third parameter,
+	// no longer asked).
+	if (!In_Series() || action == nullptr || building == nullptr || (action->Param3 == 0 && Delta_Series() < 4)
+		|| !building->IsAlive) {
 		return;
 	}
 	if (building->CurrentMission == Mission::Construction || building->Type->LoadBuildup() == nullptr) {

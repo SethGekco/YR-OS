@@ -13,6 +13,7 @@
 #include "capture/capturemanagerclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "object/objectclass.h"
 #include "platform/stricmp.h"
@@ -217,11 +218,13 @@ bool Roll(double chance)
 }
 
 // Delta 3: one of Crit.AnimList=, at random or by damage as gamemd picks
-// from AnimList= (25 to a step; the first below 0).
-AnimTypeClass * Pick_Crit_Anim(WarheadKeys const & keys, int damage)
+// from AnimList= (25 to a step; the first below 0). Delta 4: on each
+// affected target not at random unless Crit.AnimList.PickRandom= says so.
+AnimTypeClass * Pick_Crit_Anim(WarheadKeys const & keys, int damage, bool onTargets)
 {
 	int const count = static_cast<int>(keys.CritAnims.size());
-	bool const random = keys.CritAnimRandom >= 0 ? keys.CritAnimRandom != 0 : keys.AnimRandom;
+	bool const random = keys.CritAnimRandom >= 0 ? keys.CritAnimRandom != 0
+		: (onTargets && Delta4::In_Series() ? false : keys.AnimRandom);
 	int index = 0;
 	if (random) {
 		index = count == 1 ? 0 : ScenarioClass::Instance->Random.RandomRanged(0, count - 1);
@@ -240,6 +243,22 @@ void Play_Crit_Anim(AnimTypeClass * type, CoordStruct const & at, TechnoClass co
 	}
 }
 
+// The picked one, or (Delta 4 Crit.AnimList.CreateAll=) every one.
+void Play_Crit_Anims(WarheadKeys const & keys, WarheadTypeClass const * warhead, CoordStruct const & at,
+	TechnoClass const * firer, bool onTargets)
+{
+	if (Delta4::Crit_Creates_All(warhead, onTargets)) {
+		for (AnimTypeClass * const type : keys.CritAnims) {
+			Play_Crit_Anim(type, at, firer);
+		}
+		return;
+	}
+	Play_Crit_Anim(Pick_Crit_Anim(keys, keys.CritExtraDamage, onTargets), at, firer);
+}
+
+// Whether Crit_Anim's last answer was a critical hit's animation.
+bool lastPickCrit = false;
+
 // The technos the keys reach. Modelled: those within CellSpread= of the
 // detonation; with no spread the target when it is a techno.
 std::vector<TechnoClass *> Reached(WarheadTypeClass const * warhead, CoordStruct const & coords, AbstractClass * target)
@@ -257,7 +276,8 @@ std::vector<TechnoClass *> Reached(WarheadTypeClass const * warhead, CoordStruct
 	}
 	for (int i = 0; i < TechnoClass::Array.Count; ++i) {
 		TechnoClass * const techno = TechnoClass::Array.Items[i];
-		if (Hit(techno) && Distance(coords, techno) <= reach) {
+		// Delta 4 (Phobos 0.4): a building through any foundation cell.
+		if (Hit(techno) && (Distance(coords, techno) <= reach || Delta4::Spread_Reaches(techno, coords, reach))) {
 			reached.push_back(techno);
 		}
 	}
@@ -272,10 +292,20 @@ void Detonated_3(WarheadKeys const & keys, WarheadTypeClass * warhead, CoordStru
 	// One roll for the detonation unless each techno rolls its own.
 	bool const rolled = crits && !keys.CritPerTarget && Roll(keys.CritChance);
 	bool any = false;
+	// Delta 4 (Phobos 0.4): Crit.ActiveChanceAnims= whenever there is a chance.
+	if (keys.CritChance > 0.0) {
+		Delta4::Active_Chance_Anim(warhead, coords, firer);
+	}
+	HouseClass const * const house = bullet != nullptr ? Delta3::Bullet_House(bullet)
+		: (firer != nullptr ? firer->Owner : nullptr);
 	std::vector<TechnoClass *> const reached = Reached(warhead, coords, target);
 	for (TechnoClass * const techno : reached) {
 		if (!Present(techno) || !Hit(techno)) {
 			continue; // gone with an earlier one's damage
+		}
+		// Delta 4 (Phobos 0.4): only through a non-zero Verses=.
+		if (!Delta4::Effects_Reach(warhead, techno)) {
+			continue;
 		}
 		if (keys.RemoveDisguise && techno->IsDisguised()) {
 			techno->ClearDisguise();
@@ -290,6 +320,10 @@ void Detonated_3(WarheadKeys const & keys, WarheadTypeClass * warhead, CoordStru
 		if (!crits || (keys.CritAffects & Kind_Of(techno)) == 0 || CritImmune.count(techno->GetTechnoType()) != 0) {
 			continue;
 		}
+		// Delta 4 (Phobos 0.4): Crit.AffectsHouses=, a shield's ImmuneToCrit=.
+		if (!Delta4::Crit_House_Affected(warhead, house, techno) || Delta4::Crit_Immune_Shield(techno)) {
+			continue;
+		}
 		if (keys.CritBelow < 1.0 && techno->GetHealthPercentage() > keys.CritBelow) {
 			continue;
 		}
@@ -300,10 +334,13 @@ void Detonated_3(WarheadKeys const & keys, WarheadTypeClass * warhead, CoordStru
 		if (keys.CritAnimOnTargets && !keys.CritAnims.empty()) {
 			CoordStruct at;
 			techno->GetCoords(&at);
-			Play_Crit_Anim(Pick_Crit_Anim(keys, keys.CritExtraDamage), at, firer);
+			Play_Crit_Anims(keys, warhead, at, firer, true);
 		}
 		if (keys.CritWarhead != nullptr) {
-			Delta3::Detonate_On(keys.CritWarhead, keys.CritExtraDamage, techno, firer);
+			// Delta 4: Crit.Warhead.FullDetonation= (yes by default).
+			if (!Delta4::Crit_Full_Detonation(warhead, keys.CritWarhead, keys.CritExtraDamage, techno, firer)) {
+				Delta3::Detonate_On(keys.CritWarhead, keys.CritExtraDamage, techno, firer);
+			}
 		} else if (keys.CritExtraDamage != 0) {
 			int damage = keys.CritExtraDamage;
 			techno->ReceiveDamage(&damage, 0, warhead, firer, false, false, firer != nullptr ? firer->Owner : nullptr);
@@ -314,7 +351,7 @@ void Detonated_3(WarheadKeys const & keys, WarheadTypeClass * warhead, CoordStru
 		if (bullet != nullptr) {
 			CritBullets[bullet] = warhead;
 		} else {
-			Play_Crit_Anim(Pick_Crit_Anim(keys, keys.CritExtraDamage), coords, firer);
+			Play_Crit_Anims(keys, warhead, coords, firer, false);
 		}
 	}
 }
@@ -454,6 +491,7 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 
 AnimTypeClass * Crit_Anim(BulletClass const * bullet, AnimTypeClass * stock)
 {
+	lastPickCrit = false;
 	if (bullet == nullptr || CritBullets.empty()) {
 		return stock;
 	}
@@ -476,7 +514,31 @@ AnimTypeClass * Crit_Anim(BulletClass const * bullet, AnimTypeClass * stock)
 			return stock; // a splash
 		}
 	}
-	return Pick_Crit_Anim(*keys, bullet->Health);
+	lastPickCrit = true;
+	return Pick_Crit_Anim(*keys, bullet->Health, false);
+}
+
+bool Last_Pick_Was_Crit()
+{
+	return lastPickCrit;
+}
+
+AnimTypeClass * Splash_At(WarheadTypeClass const * warhead, int index)
+{
+	WarheadKeys const * const keys = Keys_Of(warhead);
+	if (keys == nullptr || index < 0 || index >= static_cast<int>(keys->Splashes.size())) {
+		return nullptr;
+	}
+	return keys->Splashes[static_cast<std::size_t>(index)];
+}
+
+AnimTypeClass * Crit_Anim_At(WarheadTypeClass const * warhead, int index)
+{
+	WarheadKeys const * const keys = Keys_Of(warhead);
+	if (keys == nullptr || index < 0 || index >= static_cast<int>(keys->CritAnims.size())) {
+		return nullptr;
+	}
+	return keys->CritAnims[static_cast<std::size_t>(index)];
 }
 
 void Forget_Crit(BulletClass const * bullet)

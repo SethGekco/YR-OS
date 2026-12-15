@@ -6,6 +6,8 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -176,7 +178,9 @@ AbstractClass * AircraftClass::FindFireLocation(AbstractClass * target)
 // gamemd 0x415EE0 AircraftClass::Fire(AbstractClass *, int)
 BulletClass * AircraftClass::Fire(AbstractClass * target, int weaponIndex)
 {
-	if (Passengers.FirstPassenger != nullptr) { // +0x118 (the list, not the count at +0x114)
+	// LIBRARY Delta4 KickOutPassengers=no (Phobos 0.4): the shot instead.
+	if (Passengers.FirstPassenger != nullptr // +0x118 (the list, not the count at +0x114)
+		&& !(Library::Points && !Library::Delta4::Kicks_Out(this, weaponIndex))) {
 		// A paratrooper drop: no shot, and a kamikaze stays.
 		Drop_Paratrooper(); // 0x415C60
 		return nullptr;

@@ -2,7 +2,8 @@
 // LimboDelivery.Types= (BuildingTypes), LimboDelivery.IDs= (numbers; -1
 // is none), LimboDelivery.RollChances= (percentages; not given: one sure
 // roll), LimboDelivery.RandomWeightsN= (RandomWeights= for 0; a roll
-// without its own takes the last given), LimboKill.Affects= (self),
+// without its own takes the last given), LimboKill.Affects= (self;
+// Delta 4, Phobos 0.4: LimboKill.Affected=),
 // LimboKill.IDs=; AutoDeath= of the buildings delivered (0.3.0.1); their
 // power in campaigns (0.3.0.1); delta3.h.
 //
@@ -244,7 +245,8 @@ void Read_Limbo_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
 	}
 	char const * const section = type->ID;
 	static char const * const names[] = {"LimboDelivery.Types", "LimboDelivery.IDs", "LimboDelivery.RollChances",
-		"LimboDelivery.RandomWeights", "LimboDelivery.RandomWeights0", "LimboKill.Affects", "LimboKill.IDs"};
+		"LimboDelivery.RandomWeights", "LimboDelivery.RandomWeights0", "LimboKill.Affects", "LimboKill.Affected",
+		"LimboKill.IDs"};
 	bool any = false;
 	for (char const * name : names) {
 		any = any || ini->Exists(section, name);
@@ -280,7 +282,8 @@ void Read_Limbo_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
 		keys.Weights = weights;
 	}
 	char value[0x80];
-	if (ini->ReadString(section, "LimboKill.Affects", "", value, sizeof(value)) > 0) {
+	char const * const affects = Delta_Series() >= 4 ? "LimboKill.Affected" : "LimboKill.Affects";
+	if (ini->ReadString(section, affects, "", value, sizeof(value)) > 0) {
 		int const mask = House_Mask(value);
 		if (mask >= 0) {
 			keys.KillHouses = mask;

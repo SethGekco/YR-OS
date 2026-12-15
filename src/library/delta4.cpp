@@ -1,0 +1,147 @@
+// Library Delta 4 (Phobos 0.4 and 0.4.0.1): what the series' changes to
+// Delta 1 to 3 share; delta4.h.
+
+#include "library/delta4.h"
+
+#include "animtype/animtypeclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "ini/iniclass.h"
+#include "library/delta2.h"
+#include "library/library.h"
+#include "map/mapclass.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+#include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
+
+#include <cmath>
+#include <unordered_set>
+
+namespace Library {
+namespace Delta4 {
+
+namespace {
+
+// Warheads with EffectsRequireVerses=no.
+std::unordered_set<WarheadTypeClass const *> versesFree;
+// Animations with ExtraShadow=no.
+std::unordered_set<AnimTypeClass const *> shadowless;
+
+int Distance(CoordStruct const & a, CoordStruct const & b)
+{
+	double const dx = static_cast<double>(a.X - b.X);
+	double const dy = static_cast<double>(a.Y - b.Y);
+	double const dz = static_cast<double>(a.Z - b.Z);
+	return static_cast<int>(std::sqrt(dx * dx + dy * dy + dz * dz));
+}
+
+} // namespace
+
+bool In_Series()
+{
+	return Delta_Series() >= 4;
+}
+
+bool Effects_Reach(WarheadTypeClass const * warhead, TechnoClass const * techno)
+{
+	if (!In_Series() || warhead == nullptr || techno == nullptr || versesFree.count(warhead) != 0) {
+		return true;
+	}
+	TechnoTypeClass const * const type = techno->GetTechnoType();
+	if (type == nullptr) {
+		return true;
+	}
+	// Verses through the armor as the damage goes (Ares' armors too):
+	// none of 100 points through it is a Verses of 0.
+	int const armor = Delta2::Armor_Of(techno, type->Armor, warhead);
+	return MapClass::GetTotalDamage(100, warhead, armor, 0) != 0;
+}
+
+bool Spread_Reaches(TechnoClass const * techno, CoordStruct const & centre, int reach)
+{
+	CoordStruct at;
+	techno->GetCoords(&at);
+	if (Distance(centre, at) <= reach) {
+		return true;
+	}
+	if (!In_Series() || techno->WhatAmI() != AbstractType::Building) {
+		return false;
+	}
+	CellStruct buffer;
+	CellStruct const here = *techno->GetMapCoords(&buffer);
+	for (CellStruct const * offset = static_cast<BuildingClass const *>(techno)->GetFoundationData(false);
+		 offset != nullptr && (offset->X != 0x7FFF || offset->Y != 0x7FFF); ++offset) {
+		CoordStruct const cell{(here.X + offset->X) * 256 + 128, (here.Y + offset->Y) * 256 + 128, at.Z};
+		if (Distance(centre, cell) <= reach) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool Extra_Shadow(AnimTypeClass const * type)
+{
+	return type == nullptr || shadowless.count(type) == 0;
+}
+
+bool Jumpjet_Faces(UnitClass const * unit)
+{
+	if (unit == nullptr || unit->Type == nullptr || unit->Type->TurretSpins || unit->Target == nullptr) {
+		return false;
+	}
+	UnitClass * const self = const_cast<UnitClass *>(unit);
+	WeaponStruct const * const weapon = self->GetWeapon(self->SelectWeapon(unit->Target));
+	return weapon != nullptr && weapon->WeaponType != nullptr && !weapon->WeaponType->OmniFire;
+}
+
+void Read_Warhead(WarheadTypeClass const * warhead, INIClass * ini)
+{
+	Read_Damage_Keys(warhead, ini);
+	Read_Detonation_Keys(warhead, ini);
+	if (!In_Series() || warhead == nullptr || ini == nullptr || !ini->Exists(warhead->ID, "EffectsRequireVerses")) {
+		return;
+	}
+	if (ini->ReadBool(warhead->ID, "EffectsRequireVerses", versesFree.count(warhead) == 0)) {
+		versesFree.erase(warhead);
+	} else {
+		versesFree.insert(warhead);
+	}
+}
+
+void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr || !ini->Exists(type->ID, "ExtraShadow")) {
+		return;
+	}
+	if (ini->ReadBool(type->ID, "ExtraShadow", shadowless.count(type) == 0)) {
+		shadowless.erase(type);
+	} else {
+		shadowless.insert(type);
+	}
+}
+
+void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	if (type->WhatAmI() == AbstractType::BuildingType) {
+		Read_Building_Damage(static_cast<BuildingTypeClass const *>(type), ini);
+	}
+	Read_Techno_Weapons(type, ini);
+}
+
+void Reset()
+{
+	versesFree.clear();
+	shadowless.clear();
+	Reset_Damage();
+	Reset_Detonation();
+	Reset_Weapons();
+}
+
+} // namespace Delta4
+} // namespace Library

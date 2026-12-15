@@ -6,6 +6,7 @@
 #include "library/alpha8.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
@@ -910,7 +911,9 @@ int TechnoClass::GetROF(int weaponIndex)
 		}
 		return ScenarioClass::Instance->Random.RandomRanged(3, 5); // +0x218
 	}
-	int const extra = ScenarioClass::Instance->Random.RandomRanged(0, 2);
+	// LIBRARY Delta4 ROF.RandomDelay= (Phobos 0.4).
+	int const extra = Library::Points ? Library::Delta4::ROF_Random_Delay(weapon)
+		: ScenarioClass::Instance->Random.RandomRanged(0, 2);
 	int rof = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(static_cast<double>(weapon->ROF), Owner->ROFMultiplier),
 		static_cast<double>(extra))); // +0x1A8
 	// HasAbility (0x70D0D0) inlined: ROF.
@@ -1169,6 +1172,10 @@ CoordStruct * TechnoClass::FireRailgun(CoordStruct * result, CoordStruct const &
 				&& ScenarioClass::Instance->Random.RandomRanged(0, 99) < RulesClass::Instance->CollapseChance) { // +0x17CC
 				MapClass::Instance.DestroyCliff(MapClass::Instance.GetTargetCell(Point2D{point.X, point.Y})); // 0x581140
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 (Phobos 0.4): what was passed is damaged.
+				Library::Delta4::Railgun_Damage(this, weapon, hit.Items, hit.Count, target);
+			}
 			*result = point;
 			return result;
 		}
@@ -1180,6 +1187,12 @@ CoordStruct * TechnoClass::FireRailgun(CoordStruct * result, CoordStruct const &
 		// LIBRARY Gamma9 AmbientDamage=0 railguns (Ares 0.D): no damage
 		// step at all.
 		if (Library::Gamma9::Skips_Ambient(weapon->AmbientDamage)) {
+			hit.Clear();
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 AmbientDamage.Warhead=, .IgnoreTarget= (Phobos 0.4).
+		if (Library::Delta4::Railgun_Damage(this, weapon, hit.Items, hit.Count, target)) {
 			hit.Clear();
 		}
 	}

@@ -3,6 +3,7 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "library/beta2.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma5.h"
@@ -31,7 +32,8 @@ void WaveClass::DamageArea(CoordStruct const & location) const
 		// weapon that made the wave.
 		weapon = Owner->GetWeapon(Library::Gamma1::Wave_Weapon(this))->WeaponType;
 	}
-	WarheadTypeClass * const warhead = weapon->Warhead; // +0xAC
+	// LIBRARY Delta4 AmbientDamage.Warhead= (Phobos 0.4).
+	WarheadTypeClass * const warhead = Library::Points ? Library::Delta4::Ambient_Warhead(weapon) : weapon->Warhead; // +0xAC
 	int damage = weapon->AmbientDamage; // +0x98
 
 	// The bridge's objects for a wave at least four levels (the level
@@ -44,8 +46,10 @@ void WaveClass::DamageArea(CoordStruct const & location) const
 		object = cell->FirstObject; // +0xE4
 	}
 	for (; object != nullptr; object = object->NextObject) { // +0x30
+		// LIBRARY Delta4 AmbientDamage.IgnoreTarget= (Phobos 0.4).
 		if (object != Owner && object->IsAlive && object->IsOnMap && !object->InLimbo // +0x90, +0x74, +0x81
-			&& object->Health > 0) { // +0x6C
+			&& object->Health > 0 // +0x6C
+			&& !(Library::Points && Library::Delta4::Ambient_Spares(weapon, object, Target))) {
 			// Quirk kept: `damage` is not reset between objects.
 			object->ReceiveDamage(&damage, 0, warhead, Owner, false, false, nullptr); // slot 91
 		}

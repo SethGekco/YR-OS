@@ -15,6 +15,7 @@
 #include "library/delta1.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -74,6 +75,7 @@ char const * const Names[] = {
 	"Delta1",
 	"Delta2",
 	"Delta3",
+	"Delta4",
 };
 
 // The family of a library (its Greek letter): one series each at a time.
@@ -110,6 +112,7 @@ int Family(Id id)
 	case Id::Delta1:
 	case Id::Delta2:
 	case Id::Delta3:
+	case Id::Delta4:
 		return 3;
 	case Id::Count:
 		break;
@@ -272,6 +275,9 @@ double Delta_Number(char const * text, char ** end)
 
 int Delta_Series()
 {
+	if (Active(Id::Delta4)) {
+		return 4;
+	}
 	if (Active(Id::Delta3)) {
 		return 3;
 	}
@@ -311,6 +317,7 @@ void Clear()
 	Delta1::Reset();
 	Delta2::Reset();
 	Delta3::Reset();
+	Delta4::Reset();
 	Delta2::Reset_Types();
 	Delta2::Reset_Shields();
 	Delta2::Reset_Radiation();
@@ -475,6 +482,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		case Id::Delta1:
 		case Id::Delta2:
 		case Id::Delta3:
+		case Id::Delta4:
 		case Id::Count:
 			break;
 		}
@@ -551,6 +559,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 			Delta2::Read_Weapon_Rad(weapon, ini);
 			Delta2::Read_Weapon_Keys(weapon, ini);
 			Delta3::Read_Weapon(weapon, ini);
+			Delta4::Read_Weapon(weapon, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -595,6 +604,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		case Id::Delta1:
 		case Id::Delta2:
 		case Id::Delta3:
+		case Id::Delta4:
 		case Id::Count:
 			break;
 		}
@@ -657,6 +667,7 @@ void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini)
 		case Id::Delta1:
 		case Id::Delta2:
 		case Id::Delta3:
+		case Id::Delta4:
 		case Id::Count:
 			break;
 		}
@@ -697,6 +708,7 @@ void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
 		case Id::Delta1:
 		case Id::Delta2:
 		case Id::Delta3:
+		case Id::Delta4:
 		case Id::Count:
 			break;
 		}
@@ -737,6 +749,7 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		case Id::Delta1:
 		case Id::Delta2:
 		case Id::Delta3:
+		case Id::Delta4:
 		case Id::Count:
 			break;
 		}
@@ -757,6 +770,7 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		}
 		if (Family(Chosen[index]) == 3) {
 			Delta3::Read_Anim_Type(type, ini);
+			Delta4::Read_Anim_Type(type, ini);
 		}
 	}
 }
@@ -769,6 +783,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 			Delta2::Read_Warhead_Keys(warhead, ini);
 			Delta2::Read_Shield_Warhead(warhead, ini);
 			Delta3::Read_Warhead(warhead, ini);
+			Delta4::Read_Warhead(warhead, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -807,6 +822,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		case Id::Delta1:
 		case Id::Delta2:
 		case Id::Delta3:
+		case Id::Delta4:
 		case Id::Count:
 			break;
 		}
@@ -873,6 +889,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta3::Read_Heal_Keys(type, ini);
 			Delta3::Read_Preview_Keys(type, ini);
 			Delta3::Read_Target_Keys(type, ini);
+			Delta4::Read_Techno_Type(type, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -911,6 +928,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		case Id::Delta1:
 		case Id::Delta2:
 		case Id::Delta3:
+		case Id::Delta4:
 		case Id::Count:
 			break;
 		}
@@ -993,6 +1011,7 @@ void Start_Up(int argc, char const * const * argv)
 		case Id::Delta1:
 		case Id::Delta2:
 		case Id::Delta3:
+		case Id::Delta4:
 		case Id::Count:
 			break;
 		}
@@ -1016,6 +1035,8 @@ void Read_General(CCINIClass * ini)
 		if (Family(Chosen[index]) == 3) {
 			Delta1::Read_General(ini);
 			Delta2::Read_Shield_Types(ini);
+			Delta4::Read_Shield_Crit(ini);
+			Delta4::Read_Combat(ini);
 			Delta2::Read_Radiation_Types(ini);
 			Delta2::Read_UI_Rules(ini);
 			Delta3::Read_General(ini);
@@ -1086,6 +1107,7 @@ void Read_General(CCINIClass * ini)
 		case Id::Delta1:
 		case Id::Delta2:
 		case Id::Delta3:
+		case Id::Delta4:
 		case Id::Count:
 			break;
 		}
