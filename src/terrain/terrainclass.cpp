@@ -1,5 +1,7 @@
 #include "terrain/terrainclass.h"
 
+#include "library/delta3.h"
+#include "library/library.h"
 #include "saveload/classids.h"
 #include "types/technotypeclass.h"
 
@@ -10,6 +12,12 @@
 // gamemd 0x71C070 TerrainClass::UnmarkAllOccupationBits(CoordStruct const &)
 void TerrainClass::UnmarkAllOccupationBits(CoordStruct const & coords)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 IsPassable= (Phobos 0.3): no bits were taken.
+		if (Library::Delta3::Passable_Terrain(this)) {
+			return;
+		}
+	}
 	// Theater 1 is snow (YRpp TheaterType); the type is read unchecked.
 	unsigned const bits = ScenarioClass::Instance->Theater == 1
 		? static_cast<unsigned>(Type->SnowOccupationBits)
@@ -436,6 +444,12 @@ void TerrainClass::DrawAgain(Point2D const & location, RectangleStruct const & b
 // gamemd 0x71C110 TerrainClass::MarkAllOccupationBits(CoordStruct const &)
 void TerrainClass::MarkAllOccupationBits(CoordStruct const & coords)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 IsPassable= (Phobos 0.3): no bits taken.
+		if (Library::Delta3::Passable_Terrain(this)) {
+			return;
+		}
+	}
 	// Theater 1 is snow; the type is read unchecked (+0x2AC / +0x2A8).
 	unsigned const bits = ScenarioClass::Instance->Theater == 1 // +0x1258
 		? static_cast<unsigned>(Type->SnowOccupationBits)

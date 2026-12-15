@@ -83,6 +83,10 @@ DamageState TerrainClass::ReceiveDamage(int * damage, int distance, WarheadTypeC
 		}
 		return result;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 DestroyAnim=, DestroySound= (Phobos 0.3).
+		Library::Delta3::Terrain_Destroyed(this);
+	}
 	if (Type->SpawnsTiberium) { // +0x2B1
 		// An ore tree bursts: the explosion C4Warhead would make for 100
 		// points on this ground, at the tree, drawn as an explosion is;

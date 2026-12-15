@@ -97,7 +97,11 @@ bool Deploy_Fire(UnitClass * unit, int & delay)
 	}
 	// Delta 3 (0.3.0.1): DeployFireWeapon= only when the type sets it.
 	index = Delta3::Deploy_Fire_Weapon(unit, unit->Target, index);
-	if (unit->GetFireError(unit->Target, index, true) == FireOk) {
+	int const error = unit->GetFireError(unit->Target, index, true);
+	// Delta 3 (0.3.0.1): a cloaked vehicle whose deploy weapon has
+	// DecloakToFire= decloaks to fire it.
+	Delta3::Deploy_Fire_Decloak(unit, error);
+	if (error == FireOk) {
 		unit->Fire(unit->Target, index);
 		WeaponTypeClass const * const weapon = unit->GetWeapon(index)->WeaponType;
 		if (weapon != nullptr && weapon->FireOnce) {

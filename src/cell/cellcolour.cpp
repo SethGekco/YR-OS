@@ -117,6 +117,10 @@ void CellClass::GetRadarColors(ColorStruct * left, ColorStruct * right)
 		&& !(Library::Points && Library::Delta3::Radar_Hidden_Terrain(this))) {
 		*left = ColorStruct{0xC8, 0xC8, 0xA0};
 		*right = ColorStruct{0xC8, 0xC8, 0xA0};
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 MinimapColor= (Phobos 0.3).
+			Library::Delta3::Terrain_Radar_Color(this, left, right);
+		}
 		return;
 	}
 	// A bridge head: frame 0 of the bridge overlay.
@@ -143,6 +147,12 @@ void CellClass::GetRadarColors(ColorStruct * left, ColorStruct * right)
 			*left = *frame;
 			*right = *frame;
 			return;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 MinimapColor= on Tiberiums (Phobos 0.3).
+			if (Library::Delta3::Ore_Radar_Color(overlay, left, right)) {
+				return;
+			}
 		}
 		if (type->CellAnim != nullptr) { // +0x29C
 			ColorStruct color;

@@ -510,6 +510,7 @@ void Read_Terrain_Type(TerrainTypeClass * type, INIClass * ini)
 	for (int index = 0; index < ChosenCount; ++index) {
 		if (Family(Chosen[index]) == 3) {
 			Delta2::Read_Terrain_Keys(type, ini);
+			Delta3::Read_Terrain_Keys(type, ini);
 		}
 	}
 }

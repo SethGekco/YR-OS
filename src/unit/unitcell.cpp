@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "library/delta3.h"
 #include "library/gamma10.h"
 #include "library/gamma6.h"
 #include "library/gamma9.h"
@@ -401,6 +402,13 @@ int UnitClass::IsCellOccupied(CellClass * destination, FacingType facing, int le
 			continue;
 		}
 
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 IsPassable= (Phobos 0.3): a terrain object to
+			// drive through.
+			if (Library::Delta3::Passable_Terrain(object)) {
+				continue;
+			}
+		}
 		// An enemy: a cloaked one is only a hint; a crushable one is noted.
 		TechnoClass const * const asTechno = AbstractClass::AsTechno(object); // 0x40DD20
 		if (asTechno != nullptr && asTechno->CloakState == 2) { // +0x220 cloaked

@@ -65,9 +65,10 @@ bool Radar_Hidden_Terrain(CellClass const * cell)
 	if (!In_Series()) {
 		return false;
 	}
-	ObjectClass const * const tree = cell->FindObjectOfType(AbstractType::Terrain, false);
-	ObjectTypeClass const * const type = tree != nullptr ? tree->GetType() : nullptr;
-	return type != nullptr && type->RadarInvisible;
+	// Not the type's RadarInvisible: gamemd's TerrainTypeClass constructor
+	// sets it and the INI reader keeps it, so every tree would be hidden;
+	// only a section's own RadarInvisible= counts (delta3terrain.cpp).
+	return Hidden_Terrain(cell->FindObjectOfType(AbstractType::Terrain, false));
 }
 
 bool Preview_After_Map(INIClass & head)
@@ -247,6 +248,7 @@ void Reset()
 	Reset_Grinders();
 	Reset_Heal();
 	Reset_Limbo();
+	Reset_Terrain();
 }
 
 } // namespace Delta3

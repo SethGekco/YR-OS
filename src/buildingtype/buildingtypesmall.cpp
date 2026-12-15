@@ -6,6 +6,8 @@
 #include "game/initialvalues.h"
 #include "graphics/shpstruct.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
 #include "platform/stricmp.h"
@@ -260,7 +262,12 @@ int BuildingTypeClass::FlushForPlacement(CellStruct const * cell, HouseClass * o
 			continue;
 		}
 		if (object->WhatAmI() == AbstractType::Terrain) { // slot 11
-			return 2;
+			// LIBRARY Delta3 CanBeBuiltOn= (Phobos 0.3): one the building
+			// may stand on.
+			if (!(Library::Points && Library::Delta3::Buildable_Terrain(object))) {
+				return 2;
+			}
+			continue;
 		}
 		if ((object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) { // +0x14
 			continue;

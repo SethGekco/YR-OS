@@ -1,5 +1,6 @@
 #include "techno/technoclass.h"
 
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
@@ -281,6 +282,18 @@ int TechnoClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) c
 			} else if (Owner->IsControlledByCurrentPlayer() && !Spawned) {
 				return 8;
 			}
+		}
+	}
+
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 IsPassable= (Phobos 0.3): over a passable terrain
+		// object a moving unit is answered as over its cell, unless force
+		// firing.
+		if (!forceFire && (AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0
+			&& Library::Delta3::Passable_Terrain(object)) {
+			CellStruct cell;
+			object->GetMapCoords(&cell);
+			return MouseOverCell(&cell, false, ignoreForce);
 		}
 	}
 

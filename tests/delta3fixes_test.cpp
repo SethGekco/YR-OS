@@ -133,7 +133,9 @@ void TestRadar(World & world)
 	CellClass & cell = world.At(3, 3);
 	tiles.Give(cell, ColorStruct{50, 60, 70});
 	TerrainTypeClass & type = Tree("D3FHIDE");
-	type.RadarInvisible = true;
+	TerrainTypeClass & plain = Tree("D3FPLAIN"); // RadarInvisible from gamemd's constructor
+	CCINIClass ini;
+	ini.WriteString("D3FHIDE", "RadarInvisible", "yes");
 	FakeTerrain tree(&type, CellStruct{0, 0});
 	cell.FirstObject = &tree;
 	bool const active = Game::IsActive;
@@ -146,12 +148,20 @@ void TestRadar(World & world)
 	};
 	Library::Clear();
 	Library::Select(Library::Id::Delta3);
+	Library::Read_Terrain_Type(&type, &ini);
 	ColorStruct seen = colour();
-	Check("RadarInvisible: the ground's colour", seen.R == 50 && seen.G == 60 && seen.B == 70);
-	type.RadarInvisible = false;
+	Check("RadarInvisible=yes: the ground's colour", seen.R == 50 && seen.G == 60 && seen.B == 70);
+	tree.Type = &plain;
 	seen = colour();
-	Check("a plain tree: the tree colour", seen.R == 0xC8 && seen.G == 0xC8 && seen.B == 0xA0);
-	type.RadarInvisible = true;
+	Check("not set (gamemd's constructor: RadarInvisible): the tree colour", plain.RadarInvisible
+		&& seen.R == 0xC8 && seen.G == 0xC8 && seen.B == 0xA0);
+	tree.Type = &type;
+	ini.WriteString("D3FHIDE", "RadarInvisible", "no");
+	Library::Read_Terrain_Type(&type, &ini);
+	seen = colour();
+	Check("RadarInvisible=no: the tree colour", seen.R == 0xC8 && seen.G == 0xC8 && seen.B == 0xA0);
+	ini.WriteString("D3FHIDE", "RadarInvisible", "yes");
+	Library::Read_Terrain_Type(&type, &ini);
 	Library::Clear();
 	Library::Select(Library::Id::Delta2);
 	seen = colour();

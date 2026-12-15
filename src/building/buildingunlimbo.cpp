@@ -65,6 +65,11 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	// first (silently), when the place is otherwise free.
 	bool const free = IsCellOccupied(CellAt(coords), static_cast<FacingType>(-1), -1, nullptr, true) == 0; // slot 107
 	if (free) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 CanBeBuiltOn= (Phobos 0.3): the terrain objects
+			// under it go.
+			Library::Delta3::Clear_Buildable_Terrain(this, coords);
+		}
 		if (Type == RulesClass::Instance->WallTower) { // +0x87C
 			// A wall tower replaces the owner's wall of overlay type 2 or 0.
 			CellClass * const cell = CellAt(coords);

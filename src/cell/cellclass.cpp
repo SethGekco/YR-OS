@@ -1107,8 +1107,11 @@ bool CellClass::CanThisExistHere(int speedType, BuildingTypeClass const * type, 
 		if (type->LaserFence) {
 			// A laser fence section: no building and no terrain object
 			// (both seen only during a game).
+			// LIBRARY Delta3 CanBeBuiltOn= (Phobos 0.3): not a terrain object
+			// the fence may stand on.
 			if (Find_Kind(*this, AbstractType::Building, false) != nullptr
-				|| Find_Kind(*this, AbstractType::Terrain, false) != nullptr) {
+				|| (Find_Kind(*this, AbstractType::Terrain, false) != nullptr
+					&& !(Library::Points && Library::Delta3::Buildable_Terrain(Find_Kind(*this, AbstractType::Terrain, false))))) {
 				return false;
 			}
 		} else if (!type->LaserFencePost && !type->Gate && type->ToTile != nullptr) {
@@ -1131,6 +1134,13 @@ bool CellClass::CanThisExistHere(int speedType, BuildingTypeClass const * type, 
 			}
 			if (object == nullptr) {
 				object = FindObjectOfType(AbstractType::Terrain, false);
+				if constexpr (Library::Points) {
+					// LIBRARY Delta3 CanBeBuiltOn= (Phobos 0.3): one the
+					// building may stand on.
+					if (Library::Delta3::Buildable_Terrain(object)) {
+						object = nullptr;
+					}
+				}
 			}
 			if (object != nullptr) {
 				// Only a fence post or a gate may share the cell, and only
@@ -1146,7 +1156,11 @@ bool CellClass::CanThisExistHere(int speedType, BuildingTypeClass const * type, 
 			}
 			// Nothing but a building's or an object's bit may be set.
 			if ((OccupationFlags & 0x3F) != 0) {
-				return false;
+				// LIBRARY Delta3 CanBeBuiltOn= (Phobos 0.3): but those of
+				// terrain objects the building may stand on.
+				if (!(Library::Points && (OccupationFlags & 0x3F & ~Library::Delta3::Buildable_Bits(this)) == 0)) {
+					return false;
+				}
 			}
 		}
 	}
@@ -1571,6 +1585,12 @@ void CellClass::RecalcPassability()
 					Passability = 6;
 				}
 			} else if (kind == AbstractType::Terrain) {
+				if constexpr (Library::Points) {
+					// LIBRARY Delta3 IsPassable= (Phobos 0.3): no obstacle.
+					if (Library::Delta3::Passable_Terrain(object)) {
+						continue;
+					}
+				}
 				TerrainTypeClass const * const type = static_cast<TerrainClass *>(object)->Type;
 				// The theater is asked twice; the second answer cannot
 				// differ.

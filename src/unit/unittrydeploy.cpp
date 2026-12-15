@@ -221,6 +221,9 @@ bool UnitClass::TryToDeploy()
 		// LIBRARY Delta1 (Phobos 0.1): the mind control and, with
 		// Deployed.RememberTarget=, the target go along.
 		Library::Delta1::Deployed(this, building);
+		// LIBRARY Delta3 (Phobos 0.3.0.1): a building the control cannot
+		// hold is freed, with the MindClearedSound.
+		Library::Delta3::Deployed_Control(building);
 		// LIBRARY Delta2 shields (Phobos 0.2): the shield's share goes along.
 		Library::Delta2::Convert_Shield(this, building);
 		// LIBRARY Delta3 (Phobos 0.3): IronCurtain.KeptOnDeploy=.

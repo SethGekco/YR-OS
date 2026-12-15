@@ -2,14 +2,21 @@
 // uses DeployFireWeapon= only when its type sets it (0.3.0.1), else the
 // weapon it would choose for the cell; a FireOnce deploy weapon refuses
 // deploying again for a while (0.3.0.1); infantry with DeployFireWeapon=-1
-// choose either weapon by the target, deployed or not (0.3). Clean room:
+// choose either weapon by the target, deployed or not (0.3). A cloaked
+// vehicle's DecloakToFire= deploy weapon decloaks it to fire (0.3.0.1); a
+// mind-controlled vehicle deploying into a building the control cannot
+// hold loses it, with the MindClearedSound (0.3.0.1). Clean room:
 // modelled on the 0.3 and 0.3.0.1 documentation and release notes only.
 #include "library/delta3.h"
 
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "capture/capturemanagerclass.h"
 #include "game/globals.h"
 #include "ini/iniclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/gamma10.h"
 #include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "runtime/fpu.h"
@@ -105,6 +112,52 @@ int Infantry_Weapon(InfantryClass const * infantry, AbstractClass * target, int 
 		return stock;
 	}
 	return infantry->TechnoClass::SelectWeapon(target);
+}
+
+// Delta 2's deploy fire (UnitClass::Mission_Unload): GetFireError's
+// "cloaked" (9, a DecloakToFire= weapon on a cloaked vehicle) decloaks the
+// vehicle, as infantry have since 0.2; a later try fires.
+bool Deploy_Fire_Decloak(UnitClass * unit, int error)
+{
+	if (!In_Series() || unit == nullptr || error != 9) {
+		return false;
+	}
+	unit->Uncloak(false);
+	return true;
+}
+
+namespace {
+
+bool Free_Control(CaptureManagerClass * manager, TechnoClass * techno)
+{
+	return manager->FreeUnit(techno);
+}
+
+} // namespace
+
+// The release, a seam for the tests: CaptureManagerClass::FreeUnit (the
+// ring goes, the MindClearedSound plays, the original house has it back).
+bool (*Control_Freed)(CaptureManagerClass *, TechnoClass *) = &Free_Control;
+
+// UnitClass::TryToDeploy, after Delta 1 moved the control to the building:
+// a building the control cannot hold (psionics-immune, as
+// CaptureManagerClass::CanCapture asks; gamemd's BuildingTypeClass
+// constructor makes every building so unless ImmuneToPsionics=no) loses
+// it. Modelled: the 0.3.0.1 note names the loss and its sound, not its
+// cases.
+bool Deployed_Control(BuildingClass * building)
+{
+	if (!In_Series() || building == nullptr || building->Type == nullptr) {
+		return false;
+	}
+	TechnoClass * const controller = building->MindControlledBy;
+	if (controller == nullptr || controller->CaptureManager == nullptr) {
+		return false;
+	}
+	if (!Gamma10::Immune(building, Gamma10::PsionicsImmune, building->Type->ImmuneToPsionics)) {
+		return false;
+	}
+	return Control_Freed(controller->CaptureManager, building);
 }
 
 void Reset_Deploy()

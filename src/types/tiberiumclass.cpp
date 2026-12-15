@@ -1,5 +1,6 @@
 #include "types/tiberiumclass.h"
 
+#include "library/delta3.h"
 #include "library/gamma5.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
@@ -899,6 +900,8 @@ bool TiberiumClass::Read_All(INIClass * ini)
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma5 (Ares 0.5): the kind's heal and damage keys.
 			Library::Gamma5::Read_Tiberium(tiberium, ini);
+			// LIBRARY Delta3 MinimapColor= (Phobos 0.3).
+			Library::Delta3::Read_Ore_Keys(tiberium, ini);
 		}
 	}
 	return true;

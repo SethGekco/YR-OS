@@ -34,7 +34,9 @@ class SuperClass;
 class SuperWeaponTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
+class TerrainClass;
 class TerrainTypeClass;
+class TiberiumClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
 class WWMessageBox;
@@ -120,6 +122,13 @@ void Deploy_Fired_Once(UnitClass const * unit, WeaponTypeClass const * weapon);
 bool Deploy_Cooling(UnitClass const * unit);
 void Forget_Deploy(TechnoClass const * techno);
 int Infantry_Weapon(InfantryClass const * infantry, AbstractClass * target, int stock);
+// Batch d-7a (0.3.0.1): a cloaked vehicle's DecloakToFire= deploy weapon
+// (Deploy_Fire_Decloak, from Delta 2's deploy fire with GetFireError's
+// answer: true when it decloaked); a deployed building the mind control
+// cannot hold freed with the MindClearedSound (Deployed_Control, after
+// Delta 1's Deployed in UnitClass::TryToDeploy).
+bool Deploy_Fire_Decloak(UnitClass * unit, int error);
+bool Deployed_Control(BuildingClass * building);
 void Reset_Deploy();
 void Read_AI_Rules(CCINIClass * ini);
 void Read_Curtain_Type(TechnoTypeClass const * type, INIClass * ini);
@@ -511,6 +520,29 @@ bool Death_Due(TechnoClass * techno);
 void Forget_Limbo(TechnoClass const * techno);
 int Limbo_Count(HouseClass const * house, int id);
 void Reset_Limbo();
+
+// Batch d-7a, terrain objects and ore (delta3terrain.cpp): [TerrainType]
+// DestroyAnim=, DestroySound= (Terrain_Destroyed, TerrainClass::
+// ReceiveDamage's death), MinimapColor= (Terrain_Radar_Color, CellClass::
+// GetRadarColors' tree), IsPassable= (Passable_Terrain: no occupation bits,
+// passability or vehicle obstacle, the move cursor), CanBeBuiltOn=
+// (Buildable_Terrain and Buildable_Bits in CellClass::CanThisExistHere and
+// BuildingTypeClass::FlushForPlacement; Clear_Buildable_Terrain as
+// BuildingClass::Unlimbo finds the place free); [Tiberium] MinimapColor=
+// (Ore_Radar_Color: true when it gave the colours). RadarInvisible= counts
+// as the section sets it (Hidden_Terrain, for Radar_Hidden_Terrain): gamemd's
+// TerrainTypes are RadarInvisible from their constructor.
+void Read_Terrain_Keys(TerrainTypeClass const * type, INIClass * ini);
+void Read_Ore_Keys(TiberiumClass const * ore, INIClass * ini);
+void Terrain_Destroyed(TerrainClass * terrain);
+void Terrain_Radar_Color(CellClass const * cell, ColorStruct * left, ColorStruct * right);
+bool Ore_Radar_Color(int overlay, ColorStruct * left, ColorStruct * right);
+bool Hidden_Terrain(ObjectClass const * object);
+bool Passable_Terrain(ObjectClass const * object);
+bool Buildable_Terrain(ObjectClass const * object);
+unsigned Buildable_Bits(CellClass const * cell);
+void Clear_Buildable_Terrain(BuildingClass * building, CoordStruct const & coords);
+void Reset_Terrain();
 void Reset_AI();
 void Reset();
 
