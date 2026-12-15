@@ -7,6 +7,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "library/alpha8.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
@@ -54,6 +55,9 @@ void BuildingClass::Infiltrate(HouseClass * spyHouse)
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 
 	if constexpr (Library::Points) {
+		// LIBRARY Delta4 SpyEffect.VictimSuperWeapon=,
+		// .InfiltratorSuperWeapon= (Phobos 0.4).
+		Library::Delta4::Spy_Supers(this, spyHouse);
 		// LIBRARY Alpha8 IsStolenTech= (1.10): before every other effect,
 		// told as a tech building's theft is.
 		if (Library::Alpha8::Steal_Tech(type, spyHouse)) {

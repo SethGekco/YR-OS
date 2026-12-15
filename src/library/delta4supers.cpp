@@ -1,0 +1,281 @@
+// Library Delta 4 (Phobos 0.4): superweapons launching other
+// superweapons (SW.Next=) and a warhead or weapon going off at the target
+// (Detonate.*=) (docs/LIBRARIES.md "Delta 4"); delta4.h.
+//
+// [SuperWeaponType] SW.Next= (SuperWeaponTypes) go off at the same cell
+// when it is launched (SuperClass::Launch), picked by SW.Next.RollChances=
+// and SW.Next.RandomWeightsN= as LimboDelivery's (Delta 3's rolls; every
+// one when neither is given). SW.Next.RealLaunch= (yes): only weapons the
+// house has, their Money.Amount= paid; .IgnoreInhibitors= (no),
+// .IgnoreDesignators= (yes): Delta 3's LaunchSW= rules (Launch_Listed).
+// A weapon already firing in the chain is not fired again by it
+// (modelled: a chain that comes back to itself stops there).
+//
+// Detonate.Weapon= (it wins) or Detonate.Warhead= go off at the target
+// cell, or at the firing building with Detonate.AtFirer= (none: nothing),
+// as fired by the house's building granting the weapon (SuperWeapon=,
+// SuperWeapon2=, Ares' SuperWeapons= or an upgrade's), the one nearest
+// the cell (modelled), else with no firer and the weapon's house.
+// Detonate.Damage= (not given: the weapon's Damage=, a warhead's 0).
+// Detonate.Warhead.Full= (yes): the warhead through a projectile of its
+// own (Detonate_Full); no: area damage and the library's warhead keys
+// (Delta 3's Detonate_At).
+
+#include "library/delta4.h"
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "bullet/bulletclass.h"
+#include "bullettype/bullettypeclass.h"
+#include "cell/cellclass.h"
+#include "house/houseclass.h"
+#include "ini/iniclass.h"
+#include "library/delta3.h"
+#include "library/delta3rolls.h"
+#include "library/gamma7.h"
+#include "library/library.h"
+#include "map/mapclass.h"
+#include "platform/stricmp.h"
+#include "super/superclass.h"
+#include "super/superweapontypeclass.h"
+#include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
+
+#include <algorithm>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace Library {
+namespace Delta4 {
+
+namespace {
+
+struct Super_Keys
+{
+	std::vector<std::string> Next; // SW.Next=
+	Delta3::Rolls NextRolls;       // SW.Next.RollChances=, .RandomWeightsN=
+	bool RealLaunch = true;        // SW.Next.RealLaunch=
+	bool IgnoreInhibitors = false; // SW.Next.IgnoreInhibitors=
+	bool IgnoreDesignators = true; // SW.Next.IgnoreDesignators=
+	WarheadTypeClass * Warhead = nullptr; // Detonate.Warhead=
+	bool WarheadFull = true;              // Detonate.Warhead.Full=
+	WeaponTypeClass * Weapon = nullptr;   // Detonate.Weapon=
+	int Damage = -1;                      // Detonate.Damage= (-1: not given)
+	bool DamageGiven = false;
+	bool AtFirer = false;                 // Detonate.AtFirer=
+};
+
+std::unordered_map<SuperWeaponTypeClass const *, Super_Keys> superKeys;
+std::vector<SuperWeaponTypeClass const *> chain; // the weapons firing, SW.Next='s
+
+Super_Keys const * Keys_Of(SuperWeaponTypeClass const * type)
+{
+	if (superKeys.empty() || type == nullptr) {
+		return nullptr;
+	}
+	auto const found = superKeys.find(type);
+	return found != superKeys.end() ? &found->second : nullptr;
+}
+
+bool Words(INIClass * ini, char const * section, char const * key, std::vector<std::string> * words)
+{
+	if (!ini->Exists(section, key)) {
+		return false;
+	}
+	char value[0x800];
+	ini->ReadString(section, key, "", value, sizeof(value));
+	words->clear();
+	std::string word;
+	for (char const * c = value;; ++c) {
+		if (*c == ',' || *c == '\0') {
+			std::size_t const first = word.find_first_not_of(" \t");
+			std::size_t const last = word.find_last_not_of(" \t");
+			if (first != std::string::npos) {
+				words->push_back(word.substr(first, last - first + 1));
+			}
+			word.clear();
+			if (*c == '\0') {
+				break;
+			}
+		} else {
+			word += *c;
+		}
+	}
+	return true;
+}
+
+bool Grants(BuildingClass const * building, int index)
+{
+	BuildingTypeClass const * const type = building->Type;
+	if (type == nullptr) {
+		return false;
+	}
+	if (type->SuperWeapon == index || type->SuperWeapon2 == index || Gamma7::Listed_Super(type, index)) {
+		return true;
+	}
+	for (BuildingTypeClass const * upgrade : building->Upgrades) {
+		if (upgrade != nullptr && (upgrade->SuperWeapon == index || upgrade->SuperWeapon2 == index)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// The house's living building granting the weapon nearest the cell.
+BuildingClass * Firer_Of(SuperClass const * super, CellStruct const & cell)
+{
+	HouseClass const * const house = super->Owner;
+	if (house == nullptr || super->Type == nullptr) {
+		return nullptr;
+	}
+	int const index = super->Type->ArrayIndex;
+	BuildingClass * best = nullptr;
+	long long bestDistance = 0;
+	for (int i = 0; i < house->Buildings.Count; ++i) {
+		BuildingClass * const building = house->Buildings.Items[i];
+		if (building == nullptr || !building->IsAlive || building->InLimbo || !Grants(building, index)) {
+			continue;
+		}
+		CoordStruct at;
+		building->GetCoords(&at);
+		long long const dx = at.X / 256 - cell.X;
+		long long const dy = at.Y / 256 - cell.Y;
+		long long const distance = dx * dx + dy * dy;
+		if (best == nullptr || distance < bestDistance) {
+			best = building;
+			bestDistance = distance;
+		}
+	}
+	return best;
+}
+
+void Detonate(SuperClass * super, Super_Keys const & keys, CellStruct const & cell)
+{
+	if (keys.Weapon == nullptr && keys.Warhead == nullptr) {
+		return;
+	}
+	HouseClass * const house = super->Owner;
+	BuildingClass * const firer = Firer_Of(super, cell);
+	CoordStruct where;
+	AbstractClass * aim = nullptr;
+	if (keys.AtFirer) {
+		if (firer == nullptr) {
+			return;
+		}
+		firer->GetCoords(&where);
+		aim = firer;
+	} else {
+		where = CoordStruct{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+		where.Z = MapClass::Instance.GetZPos(where);
+	}
+	if (keys.Weapon != nullptr) {
+		WeaponTypeClass * const weapon = keys.Weapon;
+		if (weapon->Projectile == nullptr) {
+			return;
+		}
+		int const damage = keys.DamageGiven ? keys.Damage : weapon->Damage;
+		if (aim == nullptr) {
+			aim = MapClass::Instance.GetCellAt(cell);
+		}
+		BulletClass * const bullet = weapon->Projectile->CreateBullet(aim, firer, damage, weapon->Warhead, 0,
+			weapon->Bright);
+		if (bullet == nullptr) {
+			return;
+		}
+		if (firer == nullptr && house != nullptr) {
+			Delta3::Note_Bullet_House(bullet, house);
+		}
+		bullet->SetWeaponType(weapon);
+		bullet->Limbo();
+		bullet->Detonate(where);
+		bullet->Release();
+		return;
+	}
+	int const damage = keys.DamageGiven ? keys.Damage : 0;
+	if (keys.WarheadFull) {
+		Detonate_Full(keys.Warhead, damage, aim, where, firer, house);
+	} else {
+		Delta3::Detonate_At(keys.Warhead, damage, where, firer, house, aim);
+	}
+}
+
+void Launch_Next(SuperClass * super, Super_Keys const & keys, CellStruct const & cell)
+{
+	HouseClass * const house = super->Owner;
+	if (keys.Next.empty() || house == nullptr) {
+		return;
+	}
+	std::vector<std::size_t> const picks = Delta3::Roll_Picks(keys.NextRolls, keys.Next.size());
+	chain.push_back(super->Type);
+	for (std::size_t const pick : picks) {
+		SuperClass * const next = Delta3::Super_Named(house, keys.Next[pick].c_str());
+		if (next == nullptr || next->Type == nullptr
+			|| std::find(chain.begin(), chain.end(), next->Type) != chain.end()) {
+			continue;
+		}
+		Delta3::Launch_Listed(next, house, cell, keys.RealLaunch, keys.IgnoreInhibitors, keys.IgnoreDesignators);
+	}
+	chain.pop_back();
+}
+
+} // namespace
+
+void Super_Launched(SuperClass * super, CellStruct const & cell)
+{
+	if (!In_Series() || super == nullptr) {
+		return;
+	}
+	Super_Keys const * const keys = Keys_Of(super->Type);
+	if (keys == nullptr) {
+		return;
+	}
+	Detonate(super, *keys, cell);
+	Launch_Next(super, *keys, cell);
+}
+
+void Read_Super_Launch_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	char const * const section = type->ID;
+	static char const * const names[] = {"SW.Next", "SW.Next.RealLaunch", "SW.Next.IgnoreInhibitors",
+		"SW.Next.IgnoreDesignators", "SW.Next.RollChances", "SW.Next.RandomWeights", "SW.Next.RandomWeights0",
+		"Detonate.Warhead", "Detonate.Warhead.Full", "Detonate.Weapon", "Detonate.Damage", "Detonate.AtFirer"};
+	bool any = superKeys.count(type) != 0;
+	for (char const * name : names) {
+		any = any || ini->Exists(section, name);
+	}
+	if (!any) {
+		return;
+	}
+	Super_Keys & keys = superKeys[type];
+	Words(ini, section, "SW.Next", &keys.Next);
+	Delta3::Read_Rolls(ini, section, "SW.Next", &keys.NextRolls);
+	keys.RealLaunch = ini->ReadBool(section, "SW.Next.RealLaunch", keys.RealLaunch);
+	keys.IgnoreInhibitors = ini->ReadBool(section, "SW.Next.IgnoreInhibitors", keys.IgnoreInhibitors);
+	keys.IgnoreDesignators = ini->ReadBool(section, "SW.Next.IgnoreDesignators", keys.IgnoreDesignators);
+	char value[0x80];
+	if (ini->ReadString(section, "Detonate.Warhead", "", value, sizeof(value)) > 0) {
+		keys.Warhead = Platform_Stricmp(value, "none") == 0 ? nullptr : WarheadTypeClass::FindOrAllocate(value);
+	}
+	keys.WarheadFull = ini->ReadBool(section, "Detonate.Warhead.Full", keys.WarheadFull);
+	if (ini->ReadString(section, "Detonate.Weapon", "", value, sizeof(value)) > 0) {
+		keys.Weapon = Platform_Stricmp(value, "none") == 0 ? nullptr : WeaponTypeClass::FindOrAllocate(value);
+	}
+	if (ini->Exists(section, "Detonate.Damage")) {
+		keys.Damage = ini->ReadInteger(section, "Detonate.Damage", keys.Damage);
+		keys.DamageGiven = true;
+	}
+	keys.AtFirer = ini->ReadBool(section, "Detonate.AtFirer", keys.AtFirer);
+}
+
+void Reset_Super_Launch()
+{
+	superKeys.clear();
+	chain.clear();
+}
+
+} // namespace Delta4
+} // namespace Library

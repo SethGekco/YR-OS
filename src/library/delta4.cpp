@@ -145,6 +145,9 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Looks_Keys(type, ini);
 	Read_Spawn_Keys(type, ini);
 	Read_Landing_Keys(type, ini);
+	Read_Wake_Keys(type, ini);
+	Read_Building_Type_Keys(type, ini);
+	Read_Deploy_Ammo_Keys(type, ini);
 }
 
 void Reset()
@@ -165,8 +168,12 @@ void Reset()
 	Reset_Revenge();
 	Reset_Death();
 	Reset_Looks();
+	Reset_Super_Launch();
 	Reset_Spawns();
 	Reset_Landing();
+	Reset_Anims();
+	Reset_Building_Type_Keys();
+	Reset_Deploy_Ammo();
 }
 
 } // namespace Delta4

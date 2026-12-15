@@ -11,6 +11,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma11.h"
 #include "library/gamma2.h"
@@ -283,7 +284,10 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 			return 64;
 		}
 		if (weaponType->MigAttackCursor) { // +0x13A
-			if (object->WhatAmI() == AbstractType::Building && building->Type->CanC4 && !building->Type->InvisibleInGame) {
+			// LIBRARY Delta4 AllowAirstrike= (Phobos 0.4).
+			if (object->WhatAmI() == AbstractType::Building
+				&& (Library::Points ? Library::Delta4::Allows_Airstrike(building->Type) : building->Type->CanC4)
+				&& !building->Type->InvisibleInGame) {
 				return 71;
 			}
 			return 5;

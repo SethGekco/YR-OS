@@ -191,7 +191,11 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 			CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y}); // 0x565730
 			if (cell->Land == LandType::Water) {
 				CoordStruct const here = Location;
-				GameNew<AnimClass>(RulesClass::Instance->Wake, here, 0, 1, 0x600u, 0, false); // +0x94; 0x421EA0
+				// LIBRARY Delta4 Wake= (Phobos 0.4).
+				GameNew<AnimClass>(Library::Points
+						? Library::Delta4::Wake_Of(this, RulesClass::Instance->Wake, Library::Delta4::WakeMoving)
+						: RulesClass::Instance->Wake,
+					here, 0, 1, 0x600u, 0, false); // +0x94; 0x421EA0
 				// The original reads SplashList.Items[Count - 1]
 				// unchecked; an empty list makes no splash here.
 				DynamicVectorClass<AnimTypeClass *> const & splashes = RulesClass::Instance->SplashList; // +0xBC0

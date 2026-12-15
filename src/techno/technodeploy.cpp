@@ -7,6 +7,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "types/technotypeclass.h"
@@ -37,6 +38,11 @@ bool TechnoClass::CanDeploySlashUnload() const
 			// LIBRARY Delta3 (Phobos 0.3.0.1): not while a FireOnce deploy
 			// weapon cools down.
 			if (Library::Delta3::Deploy_Cooling(unit)) {
+				return false;
+			}
+			// LIBRARY Delta4 Ammo.DeployUnlockMinimumAmount=,
+			// .DeployUnlockMaximumAmount= (Phobos 0.4).
+			if (Library::Delta4::Deploy_Locked(unit)) {
 				return false;
 			}
 		}

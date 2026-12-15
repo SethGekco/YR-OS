@@ -9,6 +9,7 @@
 #include "library/beta1.h"
 #include "library/beta3.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
@@ -495,6 +496,10 @@ bool SuperClass::Grant(bool oneTime, bool announce, bool onHold)
 	if (Type->ShowTimer && !Owner->Type->MultiplayPassive) { // type +0xF4; house +0x34, country +0x1A6
 		// DynamicVectorClass::AddItem inlined on the vector at 0xA83D50.
 		ShowTimers.AddItem(this);
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 ShowTimer.Priority= (Phobos 0.4).
+			Library::Delta4::Sort_Timers();
+		}
 	}
 	if (!Type->ManualControl) {
 		// StopPreclickAnim (0x6CB830), inlined.
@@ -1590,6 +1595,8 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		Library::Gamma12::Super_Launched(this, cell);
 		// LIBRARY Delta3 LimboDelivery.*=, LimboKill.*= (Phobos 0.3).
 		Library::Delta3::Super_Launched(this);
+		// LIBRARY Delta4 Detonate.*=, SW.Next= (Phobos 0.4).
+		Library::Delta4::Super_Launched(this, cell);
 		// LIBRARY Gamma1 (Ares 0.1): Type=Firestorm switches the wall on.
 		if (Library::Gamma1::Launch_Firestorm(this)) {
 			return;

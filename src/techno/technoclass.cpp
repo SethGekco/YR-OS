@@ -3337,8 +3337,10 @@ int TechnoClass::SelectWeapon(AbstractClass * target) const
 		}
 	}
 	if (secondary->Warhead->Airstrike) {
+		// LIBRARY Delta4 AllowAirstrike= (Phobos 0.4).
 		if (target->WhatAmI() == AbstractType::Building
-			&& static_cast<BuildingClass const *>(target)->Type->CanC4) {
+			&& (Library::Points ? Library::Delta4::Allows_Airstrike(static_cast<BuildingClass const *>(target)->Type)
+								: static_cast<BuildingClass const *>(target)->Type->CanC4)) {
 			TechnoTypeClass const * const type = static_cast<BuildingClass const *>(target)->GetTechnoType();
 			if (!type->ResourceDestination) {
 				return 1;

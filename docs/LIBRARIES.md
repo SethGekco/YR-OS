@@ -1588,10 +1588,10 @@ built yet say "planned".
 | Fixed an issue that could cause crashes when FeedbackWeapon was used to convert the firer to another TechnoType with less or no weapons (0.4.0.1) | Phobos fix | planned |
 | Fixed an issue with parsing floating point numbers from INI that may have in some cases contributed to desyncs (0.4.0.1) | Phobos fix | planned |
 | Crit.AffectsHouses for critical hit system (0.4) | tags | built 12-14 (delta4warheads.cpp Crit_House_Affected in Delta 2's critical hits: the houses seen from the bullet's or the firer's; default all; no house: all). With it, the 0.4.0.1 manual's other critical-hit keys: `Crit.Warhead.FullDetonation` (default yes: Crit.Warhead= goes off as a projectile's detonation on the target; no: Delta 3's area damage, animation and library keys), `Crit.AnimList.CreateAll` (as AnimList.CreateAll unless set), `Crit.ActiveChanceAnims` (one of them at the detonation whenever Crit.Chance is above 0), and on each affected target (`Crit.AnimOnAffectedTargets`) neither PickRandom nor CreateAll falls back to AnimList's. Modelled: the full detonation's projectile is [Invisible] if listed, else the first projectile |
-| Warhead or weapon detonation at superweapon target cell (0.4) | tags | planned |
-| Super Weapons launching other Super Weapons (0.4) | tags | planned |
-| Launching Super Weapons on building infiltration (0.4) | tags | planned |
-| Building airstrike target eligibility customization (0.4) | tags | planned |
+| Warhead or weapon detonation at superweapon target cell (0.4) | tags | built 12-14 (`Detonate.Warhead`, `.Warhead.Full`, `Detonate.Weapon`, `.Damage`, `.AtFirer`; delta4supers.cpp Super_Launched in SuperClass::Launch after Delta 3's: the weapon through its projectile, the warhead through one of its own (Full) or as area damage with the library's keys (Delta 3's Detonate_At); fired by the house's granting building nearest the cell (modelled), else the house's) |
+| Super Weapons launching other Super Weapons (0.4) | tags | built 12-14 (`SW.Next` with `.RealLaunch`, `.IgnoreInhibitors`, `.IgnoreDesignators`, `.RollChances`, `.RandomWeightsN`; delta4supers.cpp: LimboDelivery's rolls (delta3rolls.h) and LaunchSW's rules per weapon (Delta 3's Launch_Listed); a chain that comes back to a weapon already firing stops there (modelled)) |
+| Launching Super Weapons on building infiltration (0.4) | tags | built 12-14 (`SpyEffect.Custom` with `SpyEffect.VictimSuperWeapon`, `.InfiltratorSuperWeapon`; delta4buildingkeys.cpp Spy_Supers at the start of BuildingClass::Infiltrate's effects: the owner's and the spy house's weapon of the type at the building's cell, readiness lent, charge kept (Delta 3's Launch_Unready); a house without it fires nothing) |
+| Building airstrike target eligibility customization (0.4) | tags | built 12-14 (`AllowAirstrike`, CanC4= when not given; delta4buildingkeys.cpp Allows_Airstrike in TechnoClass's weapon choice for an Airstrike= warhead and InfantryClass's MigAttackCursor= cursor) |
 | IvanBomb detonation & image display optionally centered on buildings (0.4) | tags | built 12-14 (`[CombatDamage] IvanBombAttachToCenter`; delta4toggles.cpp Bomb_Coords in BombClass::Detonate, Bomb_Point in TechnoClass::DrawExtras: the image moved by the centre's distance from the render point) |
 | Forcing specific weapon against cloaked or disguised targets (0.4) | tags | built 12-14 (`ForceWeapon.Cloaked`, `ForceWeapon.Disguised`; delta4weapons.cpp Forced_Weapon in TechnoClass::SelectWeapon ahead of Delta 3's CanTarget pick; a cloaking target counts as cloaked; 0.3's ForceWeapon.Naval.Decloaked is asked first, in SelectNavalTargeting) |
 | Customizable ROF random delay (0.4) | tags | built 12-14 (`[CombatDamage]` and `[Weapon] ROF.RandomDelay`, one number or a range; delta4weapons.cpp ROF_Random_Delay in TechnoClass::GetROF, gamemd 0 to 2) |
@@ -1603,7 +1603,7 @@ built yet say "planned".
 | Iron-curtain effects on infantry and organic units (0.4) | tags | built 12-14 (`[CombatDamage] IronCurtain.EffectOnOrganics`, `.KillOrganicsWarhead`; per type `IronCurtain.Effect`, `.KillWarhead`: kill, invulnerable or ignore; delta4curtain.cpp Curtain_Effect and Curtain_Warhead in InfantryClass::IronCurtain and FootClass::IronCurtain) |
 | Custom SlavesFreeSound (0.4) | tags | built 12-14 (`[InfantryType] SlavesFreeSound`; delta4technos.cpp Slaves_Free_Sound in SlaveManagerClass: the first freed slave's type decides, as gamemd plays the sound once) |
 | Allows jumpjet to crash without rotation (0.4) | tags | built 12-14 (`JumpjetRotateOnCrash`; delta4technos.cpp Jumpjet_Spins in JumpjetLocomotionClass::Process_Crashing) |
-| Customizable priority of superweapons timer sorting (0.4) | tags | planned |
+| Customizable priority of superweapons timer sorting (0.4) | tags | built 12-14 (`ShowTimer.Priority`; delta4looks.cpp Sort_Timers as SuperClass::Grant adds a weapon to ShowTimers: ascending from top to bottom as the page words it, ties in gamemd's order) |
 | Customizable aircraft spawner spawn delay (0.4) | tags | built 12-14 (`Spawner.DelayFrames`; delta4technos.cpp Spawn_Delay in SpawnManagerClass::Update, gamemd 9 for MissileSpawn, else 20) |
 | Customizable Cluster scatter distance (0.4) | tags | built 12-14 (`ClusterScatter.Min`, `.Max` in cells; delta4weapons.cpp Cluster_Distance in BulletClass::Explode, gamemd 1 to 2 cells) |
 | Customizable FlakScatter distance (0.4) | tags | built 12-14 (`BallisticScatter.Min`, `.Max` in cells for FlakScatter=yes Inviso=yes; delta4weapons.cpp Flak_Spread in BulletClass::MoveTo; Gamma 6 reads the same keys for the arcing shots, Ares 0.7) |
@@ -1619,7 +1619,7 @@ built yet say "planned".
 | AnimList on zero damage Warheads toggle via AnimList.ShowOnZeroDamage (0.4) | tags | built 12-14 under the released name `CreateAnimsOnZeroDamage` (the release renamed the pre-release key; delta4warheads.cpp Zero_Damage_Anims in MapClass::SelectDamageAnimation: a pick for a detonation of no damage, AnimList's first or the splash list's first) |
 | Including INI files and inheriting INI sections (0.4) | tags | planned |
 | Additions to automatic passenger deletion (0.4) | tags | planned |
-| Buildings considered as vehicles (0.4) | tags | planned |
+| Buildings considered as vehicles (0.4) | tags | built 12-14 (`ConsideredVehicle`; delta4buildingkeys.cpp Considered_Vehicle at the top of BuildingTypeClass::IsVehicle, which every gamemd answer about it asks: vehicle counts, base under attack, selection, the capture EVA; the drag selection still wants UndeploysInto as gamemd does) |
 | TechnoType target evaluation map zone check behaviour customization (0.4) | tags | planned |
 | CanC4=false building zero damage toggle (0.4) | tags | built 12-14 (`CanC4.AllowZeroDamage`; delta4damage.cpp C4_Spared in ObjectClass::ReceiveDamage) |
 | OpenTopped transport target sharing customization (0.4) | tags | planned |
@@ -1646,7 +1646,7 @@ built yet say "planned".
 | Customizable ElectricBolt Arcs (0.4) | tags | built 12-14 (`Bolt.Arcs`, 0 to 32; delta4weapons.cpp Mark_Bolt_Arcs in TechnoClass::CreateEBolt, Bolt_Arcs in EBolt::Draw, whose part stack holds 32 with libraries built in) |
 | Digital display of HP and SP (0.4) | tags | planned |
 | PipScale pip customizations (size, ammo / spawn / tiberium frames or offsets) (0.4) | tags | planned |
-| Auto-deploy/Deploy block on ammo change (0.4) | tags | planned |
+| Auto-deploy/Deploy block on ammo change (0.4) | tags | built 12-14 (`Ammo.AutoDeployMinimumAmount`, `.AutoDeployMaximumAmount`, `.DeployUnlockMinimumAmount`, `.DeployUnlockMaximumAmount`, and `Ammo.AddOnDeploy` documented beside them; delta4deployammo.cpp: Deploy_Locked in TechnoClass::CanDeploySlashUnload, Auto_Deploy in TechnoClass::Update as the deploy order does, Deploy_Ammo at UnitClass::Deploy's end before Convert.Deploy; modelled: a deployed vehicle does not undeploy by itself) |
 | AltPalette lighting toggle (0.4) | tags | planned |
 | Unhardcoded timer blinking color scheme (0.4) | tags | built 12-14 (`[AudioVisual] TimerBlinkColorScheme`; delta4looks.cpp Timer_Blink in TacticalClass::DrawTimer, gamemd's sixth scheme kept when the name is not found) |
 | Customizing shield self-healing timer restart when shield is damaged (0.4) | tags | built 12-14 (`SelfHealing.RestartInCombat`, `.RestartInCombatDelay` and the warhead's `Shield.SelfHealing.*` overrides; delta2shields.cpp Restart_In_Combat. Modelled: a hit on the shield starts the self-healing timer again once the delay is over) |
@@ -1656,9 +1656,9 @@ built yet say "planned".
 | Show designator & inhibitor range (0.4) | tags | planned |
 | Owner-only sound on unit creation (0.4) | tags | built 12-14 (`VoiceCreated`, `IsVoiceCreatedGlobal`; delta4technos.cpp Created_Voice after HouseClass's RegisterJustBuilt, Created_Voice_Global in place of EVA_UnitReady) |
 | Allow using Secondary weapon against walls if Primary cannot target them (0.4) | tags | built 12-14 (`[CombatDamage] AllowWeaponSelectAgainstWalls`; delta4weapons.cpp Select_Weapon in TechnoClass::SelectWeapon) |
-| Reloading ammo in transports (0.4) | tags | planned |
+| Reloading ammo in transports (0.4) | tags | built 12-14 (`ReloadInTransport`; delta4deployammo.cpp Reload_Passengers from the transport's TechnoClass::Update: each such passenger's Reload on its own timers) |
 | Dump variables to file on scenario end / hotkey (0.4) | tags | planned |
-| "House owns TechnoType" and "House doesn't own TechnoType" trigger events (0.4) | tags | planned |
+| "House owns TechnoType" and "House doesn't own TechnoType" trigger events (0.4) | tags | built 12-14 (events 601, 602; delta4events.cpp Event_Occured in TEventClass::HasOccured after Delta 3's: the event's house (a country's index or a player slot 4475 to 4482) owns one or none of the type, every techno of the array as Ares' 81 and 82 count) |
 | Allow toggling Infantry/UnitsGainSelfHeal for MultiplayPassive=true houses (0.4) | tags | built 12-14 (`[General] GainSelfHealAllowMultiplayPassive`; delta3heal.cpp Gain_Of by Delta_Series: no healing and no sign) |
 | Customizable straight trajectory detonation & snap distance and pass-through option (0.4) | tags | planned |
 | Airstrike & spy plane fixed spawn distance & height (0.4) | tags | built 12-14 (`SpawnDistanceFromTarget`, `SpawnHeight`; delta4spawns.cpp Spawn_At in Reinforcements::Create_Air_Reinforcement and HouseClass::SendSpyPlanes: on the line from the target to gamemd's edge point (modelled), the edge kept when nearer; Spawn_Height after Unlimbo) |
@@ -1675,7 +1675,7 @@ built yet say "planned".
 | Allow customizing aircraft landing direction per aircraft or per dock (0.4) | tags | built 12-14 (`LandingDir`, `[BuildingType] AircraftDockingDir(N)`; delta4landing.cpp Landing_Facing in FlyLocomotionClass::Fly_Toward's landing turn: the dock's, else the aircraft's, else PoseDir; a negative LandingDir keeps an AirportBound=no aircraft's facing. A new aircraft placed on its pad (BuildingClass::KickOutUnit) still faces gamemd's way) |
 | Allow animations to play sounds detached from audio event handler (0.4) | tags | built 12-14 (`DetachedReport`, anim art; delta4looks.cpp Detached_Report in AnimClass::Start, played with no handler besides Report= (modelled)) |
 | Game save option when starting campaigns (0.4) | tags | planned |
-| Carryall pickup voice (0.4) | tags | planned |
+| Carryall pickup voice (0.4) | tags | built 12-14 (`VoicePickup`; delta4anims.cpp Voice_Pickup in TechnoClass::ClickedMission's move voice when a Carryall=yes aircraft is sent to a techno (the tote order)) |
 | Option to have Grinding.Weapon require accumulated credits from grinding (0.4) | tags | built 12-14 (`Grinding.Weapon.RequiredCredits`; delta3grinder.cpp by Delta_Series: the credits each grinding brings in counted, reset when the weapon fires) |
 | Re-enable the Veinhole Monster and Weeds from TS (0.4) | tags | planned |
 | Recreate the weed-charging of SWs like the TS Chemical Missile (0.4) | tags | planned |
@@ -1704,13 +1704,13 @@ built yet say "planned".
 | Customizing whether passengers are kicked out when an aircraft fires (0.4) | tags | built 12-14 (`KickOutPassengers`; delta4weapons.cpp Kicks_Out in AircraftClass::Fire: no fires the weapon instead of the paratrooper drop) |
 | Shield hit flash (0.4) | tags | built 12-14 (`HitFlash`, `HitFlash.FixedSize`, `.Red`, `.Green`, `.Blue`, `.Black`, the warhead's `Shield.HitFlash`, `Shield.SkipHitAnim`; delta2shields.cpp Hit_Flash: a SpotlightClass light sized as gamemd sizes a warhead flash) |
 | Option to scatter (Anim/Splash)List animations around impact coordinates (0.4) | tags | built 12-14 (`AnimList.ScatterMin/Max`, `SplashList.ScatterMin/Max`; delta4warheads.cpp Detonation_Anims in BulletClass::Detonate: each animation a random distance in that range of cells away, in one of 256 directions of the game's sine table). With it, the 0.4.0.1 manual's `AnimList.CreateAll`, `AnimList.CreationInterval` (the firer's type counts its detonations for all its warheads; no firer: the warhead), the SplashList equivalents and `Conventional.IgnoreUnits` (a hit surface ship splashes). Modelled: an animation listed in both lists counts as AnimList's; the interval counts are not saved |
-| Customizable wake anim (0.4) | tags | planned |
+| Customizable wake anim (0.4) | tags | built 12-14 (`Wake`, `Wake.Grapple`, `Wake.Sinking`; delta4anims.cpp Wake_Of at the hover locomotor's wake, a bomb-dropped vehicle's splash, FootClass::CreateWakes (a squid's hold) and the sinking vehicle's and aircraft's wakes) |
 | Customizable rocker amplitude (0.4) | tags | built 12-14 (`Rocker.AmplitudeOverride` in the damage's place, `Rocker.AmplitudeMultiplier` times either; delta4warheads.cpp Rocker_Amount in MapClass::DamageArea; still divided by 100 and capped at 4) |
-| AI script action to jump back to previous script after picking a random script (0.4) | tags | planned |
+| AI script action to jump back to previous script after picking a random script (0.4) | tags | built 12-14 (16005 in delta3scripts.cpp from Delta 4: each 16004 keeps the script it replaced and its line on the team's state, latest first; 16005 restores it on the line after that 16004; nothing to go back to: the step just completes) |
 | Insignias visibility and position adjustments (0.4) | tags | planned |
-| Promotion animation (0.4) | tags | planned |
+| Promotion animation (0.4) | tags | built 12-14 (`[AudioVisual] Promote.VeteranAnimation`, `Promote.EliteAnimation`; delta4anims.cpp Promote_Anim in TechnoClass::Update's promotion, following the techno) |
 | Allow different technos to share build limit in a group (0.4) | tags | planned |
-| Map events 604-605 for checking if a specific Techno enters in a cell (0.4) | tags | planned |
+| Map events 604-605 for checking if a specific Techno enters in a cell (0.4) | tags | built 12-14 (delta4events.cpp: answered at gamemd's EnteredBy raise, on cells and objects; 604 the named type, 605 one of Delta 3's [AITargetTypes] lists by number (In_Target_List); house -1 any, -2 the trigger's owner; it stays sprung and takes the entering object's house as EnteredBy does) |
 | Waypoint path is drawn for all units under player control or if [GlobalControls] -> DebugPlanningPaths=yes (0.4) | tags | planned |
 | RemoveDisguise now works on vehicle disguises (0.4) | tags | planned |
 | Allow anchoring extended tooltips to the left side of the sidebar (0.4) | tags | planned |
@@ -1938,8 +1938,8 @@ built yet say "planned".
 | Fixed AircraftTypes gaining self-healing from UnitsGainSelfHeal by default (while not displaying the pip) when they should not (0.4) | Phobos fix | planned |
 | Fixed LaunchSW.IgnoreInhibitors and SW.Next.IgnoreInhibitors overriding corresponding IgnoreDesignators and IgnoreInhibitors settings (0.4) | Phobos fix | planned |
 | Type conversion on Warheads and Superweapons will no longer recursively convert units if applicable conversion pairs are listed, and only first applicable pair takes effect (0.4) | Phobos fix | planned |
-| Fixed Ammo.DeployUnlockMinimumAmount/Ammo.DeployUnlockMaximumAmount behavior inside tank bunkers (0.4) | Phobos fix | planned |
-| Fixed Ammo.AddOnDeploy behavior inside tank bunkers for non-converters (0.4) | Phobos fix | planned |
+| Fixed Ammo.DeployUnlockMinimumAmount/Ammo.DeployUnlockMaximumAmount behavior inside tank bunkers (0.4) | Phobos fix | built 12-14 (delta4deployammo.cpp: no lock and no automatic deploy in a tank bunker, where the order leaves it) |
+| Fixed Ammo.AddOnDeploy behavior inside tank bunkers for non-converters (0.4) | Phobos fix | built 12-14 (delta4deployammo.cpp: the ammo comes at a deploy's end only, not on leaving a bunker) |
 | Fixed an issue that caused new attack and move script actions to pick buildings with InvisibleInGame=yes as targets (0.4) | Phobos fix | planned |
 | Fixed Insignia.Weapon failing to parse in map (0.4) | Phobos fix | planned |
 | Fixed AltNextScenario not taking effect (0.4) | Phobos fix | planned |

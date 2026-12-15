@@ -253,10 +253,14 @@ void Reset_Debug();
 // about from Read_Target_Keys), 10102 regroup around the leader,
 // 12000-12002 and 14000 for the next attack or move, 14001-14003, timed
 // jumps 16000-16002 (Team_Jumps, TeamClass::Update before the step),
-// 16003 and 16004 ([AIScriptsList]). Note_Kill (ObjectClass::
+// 16003 and 16004 ([AIScriptsList]), and from Delta 4 16005 back to the
+// script 16004 replaced. Note_Kill (ObjectClass::
 // ReceiveDamage's death) tells a team its member killed its target;
 // Team_Gone (~TeamClass) drops a team's state.
 void Read_Script_Rules(CCINIClass * ini);
+// Whether the [AITargetTypes] list of key number `index` names `id`
+// (Delta 4's trigger event 605).
+bool In_Target_List(int index, char const * id);
 void Read_Target_Keys(TechnoTypeClass const * type, INIClass * ini);
 bool Script_Step(TeamClass * team, ScriptActionNode const & node, bool firstPass);
 void Team_Jumps(TeamClass * team);
@@ -727,6 +731,16 @@ void Reset_Variables();
 // break, in the series).
 int Super_Action(TActionClass const * action);
 void Launch_Unready(SuperClass * super, CellStruct const & cell, bool isPlayer);
+// LaunchSW='s rules for one weapon (shared with Delta 4's SW.Next=,
+// delta3warheads.cpp): the house's weapon of that name (Super_Named);
+// Launch_Listed leaves it out when an enemy inhibitor covers the cell
+// (unless ignoreInhibitors), when it wants a designator there (unless
+// ignoreDesignators), or (realLaunch, or any launch from Delta 4) when the
+// house lacks it (realLaunch) or cannot pay its Money.Amount=; else the
+// money is given or taken and it goes off (Launch_Unready). True: fired.
+SuperClass * Super_Named(HouseClass * house, char const * name);
+bool Launch_Listed(SuperClass * super, HouseClass * house, CellStruct const & cell, bool realLaunch,
+	bool ignoreInhibitors, bool ignoreDesignators);
 void Raise_Shield_Broken(TechnoClass const * techno);
 void Reset_AI();
 void Reset();

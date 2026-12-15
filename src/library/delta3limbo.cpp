@@ -17,6 +17,7 @@
 // games (modelled).
 
 #include "library/delta3.h"
+#include "library/delta3rolls.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -407,6 +408,60 @@ void Reset_Limbo()
 {
 	supers.clear();
 	delivered.clear();
+}
+
+void Read_Rolls(INIClass * ini, char const * section, char const * prefix, Rolls * rolls)
+{
+	if (ini == nullptr || section == nullptr || prefix == nullptr || rolls == nullptr) {
+		return;
+	}
+	std::string const base(prefix);
+	std::vector<std::string> chances;
+	if (Words(ini, section, (base + ".RollChances").c_str(), &chances)) {
+		rolls->Chances.clear();
+		for (std::string const & chance : chances) {
+			rolls->Chances.push_back(Percent(chance));
+		}
+	}
+	std::vector<std::vector<int>> weights;
+	bool given = false;
+	for (int i = 0;; ++i) {
+		std::vector<int> row;
+		if (!Numbers(ini, section, (base + ".RandomWeights" + std::to_string(i)).c_str(), &row)
+			&& !(i == 0 && Numbers(ini, section, (base + ".RandomWeights").c_str(), &row))) {
+			break;
+		}
+		weights.push_back(row);
+		given = true;
+	}
+	if (given) {
+		rolls->Weights = weights;
+	}
+}
+
+std::vector<std::size_t> Roll_Picks(Rolls const & rolls, std::size_t count)
+{
+	std::vector<std::size_t> picks;
+	if (rolls.Chances.empty() && rolls.Weights.empty()) {
+		for (std::size_t i = 0; i < count; ++i) {
+			picks.push_back(i);
+		}
+		return picks;
+	}
+	std::size_t const tries = rolls.Chances.empty() ? 1 : rolls.Chances.size();
+	std::vector<int> const even(count, 1);
+	for (std::size_t roll = 0; roll < tries; ++roll) {
+		if (!rolls.Chances.empty() && !Rolled(rolls.Chances[roll])) {
+			continue;
+		}
+		std::vector<int> const & weights = rolls.Weights.empty() ? even
+			: rolls.Weights[roll < rolls.Weights.size() ? roll : rolls.Weights.size() - 1];
+		int const pick = Pick(weights, count);
+		if (pick >= 0) {
+			picks.push_back(static_cast<std::size_t>(pick));
+		}
+	}
+	return picks;
 }
 
 } // namespace Delta3

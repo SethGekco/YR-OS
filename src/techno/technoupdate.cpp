@@ -3,6 +3,7 @@
 
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
 #include "library/gamma2.h"
@@ -122,6 +123,11 @@ void TechnoClass::Update()
 		if (Library::Delta3::Update_Techno(this) && !IsAlive) {
 			return;
 		}
+		// LIBRARY Delta4 Ammo.AutoDeployMinimumAmount=,
+		// .AutoDeployMaximumAmount= (Phobos 0.4).
+		Library::Delta4::Auto_Deploy(this);
+		// LIBRARY Delta4 ReloadInTransport= (Phobos 0.4).
+		Library::Delta4::Reload_Passengers(this);
 	}
 
 	// The queued voice: played once nothing plays on its controller; a
@@ -216,6 +222,9 @@ void TechnoClass::Update()
 				}
 			}
 			if constexpr (Library::Points) {
+				// LIBRARY Delta4 Promote.VeteranAnimation=, .EliteAnimation=
+				// (Phobos 0.4).
+				Library::Delta4::Promote_Anim(this, ranking, Veterancy.GetRemainingLevel());
 				// LIBRARY Alpha6 UseNewUpgradeSystem, NextStage (1.08 SE):
 				// the promoted object takes its next stage's type.
 				Library::Alpha6::Promoted(this, ranking, Veterancy.GetRemainingLevel());

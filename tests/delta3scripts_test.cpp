@@ -2,7 +2,7 @@
 // script actions (src/library/delta3scripts.cpp): the attacks on target
 // groups and [AITargetTypes] lists (nearer, farther, kill and reward,
 // waiting), a move to a friendly building (CloseEnough, 12001), the AI
-// trigger weights, 14003, the timed jumps, 16003 and 16004, 10102's
+// trigger weights, 14003, the timed jumps, 16003, 16004 and 16005, 10102's
 // regroup and a team's state going with it. The hooks (TeamClass's step
 // and update, ~TeamClass, ObjectClass::ReceiveDamage's death) are checked
 // by the code review.
@@ -304,6 +304,23 @@ int main()
 	Check("10000,30: the enemy's", Run(team, 10000, 30) && team.QueuedFocus == &village);
 	village.Owner = civil.get();
 	team.AssignMissionTarget(nullptr);
+
+	// 16005 (Delta 4, Phobos 0.4): back to the script 16004 replaced.
+	Check("Delta3: 16005 not ours", !Run(team, 16005, 0));
+	Choose(Library::Id::Delta4);
+	Read_Rules(rules);
+	{
+		ScriptClass * const was = team.CurrentScript;
+		team.CurrentScript = new ScriptClass(&script);
+		delete was;
+	}
+	team.CurrentScript->CurrentMission = 3;
+	Check("Delta4: 16004,0", Run(team, 16004, 0) && team.CurrentScript->Type == &other);
+	team.CurrentScript->CurrentMission = 1;
+	Check("16005: the previous script, after its 16004", Run(team, 16005, 0) && team.StepCompleted
+		&& team.CurrentScript->Type == &script && team.CurrentScript->CurrentMission == 3);
+	Check("16005: nothing more to go back to", Run(team, 16005, 0) && team.StepCompleted
+		&& team.CurrentScript->Type == &script && team.CurrentScript->CurrentMission == 3);
 
 	// The state goes with the team.
 	Check("a state kept", Library::Delta3::Team_States() == 1);

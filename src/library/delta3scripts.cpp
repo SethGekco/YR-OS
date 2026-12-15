@@ -4,6 +4,8 @@
 // leader, the pre-actions 12000-12002 and 14000, the AI trigger weights
 // 14001-14003, and the flow actions 16000-16004 ([AIScriptsList]);
 // delta3.h. 10100, 10101 and 10103 are Delta 2's (delta2scripts.cpp).
+// From Delta 4 (Phobos 0.4), 16005 goes back to the script the latest
+// 16004 replaced, on the line after that 16004.
 
 #include "library/delta3.h"
 #include "library/library.h"
@@ -42,6 +44,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace Library {
@@ -79,6 +82,9 @@ struct TeamState
 	int JumpMode = 0; // 1 the same line, 2 the next
 	int JumpFrames = 0;
 	int JumpStart = 0;
+	// Delta 4 (Phobos 0.4): the scripts 16004 replaced, each with its
+	// 16004 line, for 16005 to go back to (the latest first).
+	std::vector<std::pair<ScriptTypeClass *, int>> Previous;
 };
 
 std::unordered_map<TeamClass const *, TeamState> Teams;
@@ -744,11 +750,48 @@ void Random_Script(TeamClass * team, int argument)
 		return;
 	}
 	ScriptClass * const old = team->CurrentScript;
+	if (Delta_Series() >= 4 && old != nullptr && old->Type != nullptr) {
+		Teams[team].Previous.emplace_back(old->Type, old->CurrentMission);
+	}
 	team->CurrentScript = new ScriptClass(type); // on no line: the next step is its first
 	delete old;
 }
 
+// 16005 (Delta 4, Phobos 0.4): back to the script the latest 16004
+// replaced, on the line after that 16004.
+void Previous_Script(TeamClass * team)
+{
+	team->StepCompleted = true;
+	auto const found = Teams.find(team);
+	if (found == Teams.end() || found->second.Previous.empty()) {
+		return;
+	}
+	std::pair<ScriptTypeClass *, int> const back = found->second.Previous.back();
+	found->second.Previous.pop_back();
+	ScriptClass * const old = team->CurrentScript;
+	team->CurrentScript = new ScriptClass(back.first);
+	team->CurrentScript->CurrentMission = back.second; // the next step is the line after
+	delete old;
+}
+
 } // namespace
+
+bool In_Target_List(int index, char const * id)
+{
+	if (id == nullptr) {
+		return false;
+	}
+	auto const found = TargetLists.find(index);
+	if (found == TargetLists.end()) {
+		return false;
+	}
+	for (std::string const & name : found->second) {
+		if (Game_stricmp(name.c_str(), id) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
 
 void Read_Script_Rules(CCINIClass * ini)
 {
@@ -851,6 +894,12 @@ bool Script_Step(TeamClass * team, ScriptActionNode const & node, bool firstPass
 		return true;
 	case 16004:
 		Random_Script(team, node.Argument);
+		return true;
+	case 16005:
+		if (Delta_Series() < 4) {
+			return false;
+		}
+		Previous_Script(team);
 		return true;
 	default:
 		return false;

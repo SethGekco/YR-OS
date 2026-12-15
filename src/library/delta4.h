@@ -26,7 +26,10 @@ class ObjectClass;
 class ParticleSystemTypeClass;
 class ParticleTypeClass;
 class Randomizer;
+class SuperClass;
+class SuperWeaponTypeClass;
 class TActionClass;
+class TEventClass;
 class TechnoClass;
 class TechnoTypeClass;
 class UnitClass;
@@ -341,6 +344,16 @@ void Read_Building_Art(BuildingTypeClass const * type, INIClass * art, char cons
 void Read_Looks_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Read_Anim_Sounds(AnimTypeClass const * type, INIClass * ini);
 void Read_Looks_Rules(CCINIClass * ini);
+// Sort_Timers (SuperClass::Grant, as a weapon joins ShowTimers):
+// ShowTimer.Priority= orders them.
+void Sort_Timers();
+void Read_Super_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+
+// Superweapons launching others (SW.Next=) and Detonate.*= at the target
+// (delta4supers.cpp). Super_Launched: SuperClass::Launch, after Delta 3's.
+void Super_Launched(SuperClass * super, CellStruct const & cell);
+void Read_Super_Launch_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+void Reset_Super_Launch();
 void Reset_Looks();
 
 // The airstrike's and spy plane's spawn (delta4spawns.cpp). Spawn_At:
@@ -359,6 +372,54 @@ void Reset_Spawns();
 int Landing_Facing(TechnoClass * techno, int eighths);
 void Read_Landing_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Reset_Landing();
+
+// The techno's wake, the promotion animation and the carryall's pickup
+// voice (delta4anims.cpp).
+// Wake_Of: the wake `techno` leaves (`stock`: [General] Wake=), of a
+// kind below. Promote_Anim (TechnoClass::Update's promotion): the rank
+// `was` to `now` (2 rookie, 1 veteran, 0 elite; -1 none yet).
+int const WakeMoving = 0;
+int const WakeSinking = 1;
+int const WakeGrapple = 2;
+AnimTypeClass * Wake_Of(TechnoClass const * techno, AnimTypeClass * stock, int kind);
+void Promote_Anim(TechnoClass * techno, int was, int now);
+// Voice_Pickup (TechnoClass::ClickedMission, `mission` a Mission):
+// true when it gave a carryall's VoicePickup= for lifting `target`.
+bool Voice_Pickup(TechnoClass * techno, int mission, AbstractClass * target);
+void Read_Wake_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Promote_Rules(CCINIClass * ini);
+void Reset_Anims();
+
+// Building type keys (delta4buildingkeys.cpp). Considered_Vehicle
+// (BuildingTypeClass::IsVehicle): ConsideredVehicle= (1 yes, 0 no, -1
+// gamemd's answer).
+int Considered_Vehicle(BuildingTypeClass const * type);
+// Allows_Airstrike (TechnoClass's weapon choice, InfantryClass's cursor):
+// AllowAirstrike=, else the type's CanC4= (a reference, for gamemd's
+// lvalue). Spy_Supers (BuildingClass::Infiltrate): SpyEffect.Custom=
+// with .VictimSuperWeapon= and .InfiltratorSuperWeapon=.
+bool const & Allows_Airstrike(BuildingTypeClass const * type);
+void Spy_Supers(BuildingClass * building, HouseClass * spyHouse);
+void Read_Building_Type_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Reset_Building_Type_Keys();
+
+// The simple deployer's ammo and reloading inside a transport
+// (delta4deployammo.cpp). Deploy_Locked
+// (TechnoClass::CanDeploySlashUnload): Ammo.DeployUnlock*Amount= keeps it
+// from deploying. Auto_Deploy (TechnoClass::Update): Ammo.AutoDeploy*=.
+// Deploy_Ammo (UnitClass::Deploy, the deploy's end): Ammo.AddOnDeploy=.
+bool Deploy_Locked(UnitClass const * unit);
+void Auto_Deploy(TechnoClass * techno);
+void Deploy_Ammo(UnitClass * unit);
+// Reload_Passengers (TechnoClass::Update): ReloadInTransport=.
+void Reload_Passengers(TechnoClass * transport);
+void Read_Deploy_Ammo_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Reset_Deploy_Ammo();
+
+// Trigger events 601, 602, 604 and 605 (delta4events.cpp), from
+// TEventClass::GetAttachType and HasOccured (-1: not one of them).
+unsigned Event_Attach(int kind);
+int Event_Occured(TEventClass * event, int raised, HouseClass * house, ObjectClass * object, bool * persistent);
 
 // Forgets the keys read (Library::Clear).
 void Reset();

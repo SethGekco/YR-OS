@@ -2,6 +2,7 @@
 
 #include "cell/cellclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
@@ -1649,7 +1650,11 @@ void FootClass::CreateWakes(CoordStruct coords)
 		int const dy = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(along, sine), FPU::Chop_Multiply(across, cosine)));
 		CoordStruct const where{coords.X + dx, coords.Y + dy, coords.Z};
 		// operator new(0x1C8); the animation lists itself.
-		new AnimClass(RulesClass::Instance->Wake, where, 0, 1, 0x600, 0, false); // +0x94; 0x421EA0
+		// LIBRARY Delta4 Wake.Grapple= (Phobos 0.4).
+		new AnimClass(Library::Points
+				? Library::Delta4::Wake_Of(this, RulesClass::Instance->Wake, Library::Delta4::WakeGrapple)
+				: RulesClass::Instance->Wake,
+			where, 0, 1, 0x600, 0, false); // +0x94; 0x421EA0
 	}
 }
 

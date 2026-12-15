@@ -414,6 +414,8 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 			Delta1::Read_Super_Weapon_Type(type, ini);
 			Delta2::Read_Super_Keys(type, ini);
 			Delta3::Read_Limbo_Keys(type, ini);
+			Delta4::Read_Super_Keys(type, ini);
+			Delta4::Read_Super_Launch_Keys(type, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -1055,6 +1057,7 @@ void Read_General(CCINIClass * ini)
 			Delta4::Read_Toggles(ini);
 			Delta4::Read_Curtain_Rules(ini);
 			Delta4::Read_Looks_Rules(ini);
+			Delta4::Read_Promote_Rules(ini);
 			Delta2::Read_Radiation_Types(ini);
 			Delta2::Read_UI_Rules(ini);
 			Delta3::Read_General(ini);

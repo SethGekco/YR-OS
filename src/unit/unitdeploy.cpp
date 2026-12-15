@@ -1,6 +1,7 @@
 #include "unit/unitclass.h"
 
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma11.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
@@ -109,6 +110,8 @@ void UnitClass::Deploy()
 			Deployed = true;
 			Deploying = false;
 			if constexpr (Library::Points) {
+				// LIBRARY Delta4 Ammo.AddOnDeploy= (Phobos 0.4).
+				Library::Delta4::Deploy_Ammo(this);
 				// LIBRARY Gamma11 Convert.Deploy= (Ares 2.0).
 				Library::Gamma11::Deploy_Converted(this);
 			}
@@ -117,6 +120,8 @@ void UnitClass::Deploy()
 		if (Type->DeployingAnim == nullptr) { // +0x6BC
 			Deployed = true;
 			if constexpr (Library::Points) {
+				// LIBRARY Delta4 Ammo.AddOnDeploy= (Phobos 0.4).
+				Library::Delta4::Deploy_Ammo(this);
 				// LIBRARY Gamma11 Convert.Deploy= (Ares 2.0).
 				Library::Gamma11::Deploy_Converted(this);
 			}

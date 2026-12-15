@@ -13,6 +13,8 @@
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
+#include "audio/audiocontroller.h"
+#include "audio/vocclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "graphics/shpstruct.h"
@@ -43,6 +45,7 @@
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
 #include "trigger/tactionclass.h"
+#include "trigger/teventclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -1856,6 +1859,486 @@ void TestLanding()
 	Library::Clear();
 }
 
+// Wave 4r: the techno's own wakes.
+void TestWakes()
+{
+	UnitTypeClass & boat = *new UnitTypeClass("D4RBOAT"); // kept
+	UnitTypeClass & raft = *new UnitTypeClass("D4RRAFT"); // kept
+	UnitTypeClass & plain = *new UnitTypeClass("D4RPLAIN"); // kept
+	AnimTypeClass & stock = *new AnimTypeClass("D4RSTOCK"); // kept
+	AnimTypeClass & foam = *new AnimTypeClass("D4RFOAM"); // kept
+	AnimTypeClass & churn = *new AnimTypeClass("D4RCHURN"); // kept
+	CCINIClass ini;
+	ini.WriteString("D4RBOAT", "Wake", "D4RFOAM");
+	ini.WriteString("D4RBOAT", "Wake.Sinking", "D4RCHURN");
+	ini.WriteString("D4RRAFT", "Wake.Grapple", "none");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&boat, &raft, &plain}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+	};
+	FakeUnit unit;
+	unit.Type = &boat;
+	using namespace Library::Delta4;
+
+	read(Library::Id::Delta3);
+	Check("delta3: [General] Wake=", Wake_Of(&unit, &stock, WakeMoving) == &stock);
+
+	read(Library::Id::Delta4);
+	Check("delta4: Wake=", Wake_Of(&unit, &stock, WakeMoving) == &foam);
+	Check("delta4: Wake.Sinking=", Wake_Of(&unit, &stock, WakeSinking) == &churn);
+	Check("delta4: Wake.Grapple= defaults to Wake=", Wake_Of(&unit, &stock, WakeGrapple) == &foam);
+	unit.Type = &raft;
+	Check("delta4: Wake.Grapple=none", Wake_Of(&unit, &stock, WakeGrapple) == nullptr);
+	Check("delta4: Wake= unset: [General]'s", Wake_Of(&unit, &stock, WakeSinking) == &stock);
+	unit.Type = &plain;
+	Check("delta4: a type without them", Wake_Of(&unit, &stock, WakeMoving) == &stock);
+	Promote_Anim(&unit, 2, 1);
+	Check("delta4: no promotion animation set: nothing", true);
+
+	unit.Type = nullptr;
+	Library::Clear();
+}
+
+// Wave 4s: the carryall's pickup voice.
+void TestPickupVoice()
+{
+	int const savedStarted = AudioController::SystemStarted;
+	AudioController::SystemStarted = 1;
+	AudioEventClassTag::List.InitHead();
+	VocClass::TrackedList.InitHead();
+	new VocClass("D4SLIFT"); // never deleted
+	AircraftTypeClass & lifter = *new AircraftTypeClass("D4SLIFTER"); // kept
+	AircraftTypeClass & plane = *new AircraftTypeClass("D4SPLANE"); // kept
+	lifter.Carryall = true;
+	CCINIClass ini;
+	ini.WriteString("D4SLIFTER", "VoicePickup", "D4SLIFT");
+	ini.WriteString("D4SPLANE", "VoicePickup", "D4SLIFT");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		Library::Read_Techno_Type(&lifter, &ini);
+		Library::Read_Techno_Type(&plane, &ini);
+	};
+	HouseTypeClass & country = *new HouseTypeClass("D4SLAND"); // kept
+	HouseClass & mine = *new HouseClass; // kept
+	mine.Type = &country;
+	FakeAircraft carryall;
+	carryall.Type = &lifter;
+	carryall.Owner = &mine;
+	FakeUnit cargo;
+	CellClass cell;
+	int const move = static_cast<int>(Mission::Move);
+
+	read(Library::Id::Delta3);
+	Check("delta3: VoiceMove=", !Library::Delta4::Voice_Pickup(&carryall, move, &cargo));
+
+	read(Library::Id::Delta4);
+	Check("delta4: VoicePickup= lifting a vehicle", Library::Delta4::Voice_Pickup(&carryall, move, &cargo));
+	Check("delta4: a move to a cell: VoiceMove=", !Library::Delta4::Voice_Pickup(&carryall, move, &cell));
+	Check("delta4: an attack-move: VoiceMove=",
+		!Library::Delta4::Voice_Pickup(&carryall, static_cast<int>(Mission::AttackMove), &cargo));
+	carryall.Type = &plane;
+	Check("delta4: not a carryall: VoiceMove=", !Library::Delta4::Voice_Pickup(&carryall, move, &cargo));
+
+	carryall.Type = nullptr;
+	carryall.Owner = nullptr;
+	AudioController::SystemStarted = savedStarted;
+	Library::Clear();
+}
+
+// Wave 4t: the superweapon timers' order.
+void TestTimerOrder()
+{
+	SuperWeaponTypeClass & plain = *new SuperWeaponTypeClass("D4TPLAIN"); // kept
+	SuperWeaponTypeClass & high = *new SuperWeaponTypeClass("D4THIGH"); // kept
+	SuperWeaponTypeClass & low = *new SuperWeaponTypeClass("D4TLOW"); // kept
+	CCINIClass ini;
+	ini.WriteString("D4THIGH", "ShowTimer.Priority", "5");
+	ini.WriteString("D4TLOW", "ShowTimer.Priority", "-1");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (SuperWeaponTypeClass * type : {&plain, &high, &low}) {
+			Library::Read_Super_Weapon_Type(type, &ini);
+		}
+	};
+	SuperClass first{};
+	first.Type = &plain;
+	SuperClass second{};
+	second.Type = &high;
+	SuperClass third{};
+	third.Type = &low;
+	SuperClass fourth{};
+	fourth.Type = &plain;
+	DynamicVectorClass<SuperClass *> & list = SuperClass::ShowTimers;
+	int const saved = list.Count;
+	auto fill = [&]() {
+		list.Count = saved;
+		for (SuperClass * super : {&first, &second, &third, &fourth}) {
+			list.AddItem(super);
+		}
+	};
+	auto at = [&](int index) { return list.Items[saved + index]; };
+
+	read(Library::Id::Delta3);
+	fill();
+	Library::Delta4::Sort_Timers();
+	Check("delta3: gamemd's order", at(0) == &first && at(1) == &second && at(2) == &third && at(3) == &fourth);
+
+	read(Library::Id::Delta4);
+	fill();
+	Library::Delta4::Sort_Timers();
+	Check("delta4: ShowTimer.Priority= highest at the bottom line, ascending from the top, ties in order",
+		at(0) == &second && at(1) == &first && at(2) == &fourth && at(3) == &third);
+
+	list.Count = saved;
+	Library::Clear();
+}
+
+// Wave 4u: buildings considered as vehicles.
+void TestConsideredVehicle()
+{
+	BuildingTypeClass & post = *new BuildingTypeClass("D4UPOST"); // kept
+	BuildingTypeClass & pack = *new BuildingTypeClass("D4UPACK"); // kept
+	BuildingTypeClass & plainPack = *new BuildingTypeClass("D4UPLAINPACK"); // kept
+	UnitTypeClass & mcv = *new UnitTypeClass("D4UMCV"); // kept
+	for (BuildingTypeClass * type : {&post, &pack, &plainPack}) {
+		type->Shape = static_cast<decltype(type->Shape)>(0);
+	}
+	pack.UndeploysInto = &mcv;
+	plainPack.UndeploysInto = &mcv;
+	CCINIClass ini;
+	ini.WriteString("D4UPOST", "ConsideredVehicle", "yes");
+	ini.WriteString("D4UPACK", "ConsideredVehicle", "no");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (BuildingTypeClass * type : {&post, &pack, &plainPack}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+	};
+	Check("gamemd: a 1x1 building that undeploys is a vehicle", plainPack.IsVehicle());
+
+	read(Library::Id::Delta3);
+	Check("delta3: gamemd's", !post.IsVehicle() && pack.IsVehicle());
+
+	read(Library::Id::Delta4);
+	Check("delta4: ConsideredVehicle=yes", post.IsVehicle());
+	Check("delta4: ConsideredVehicle=no", !pack.IsVehicle());
+	Check("delta4: unset: gamemd's", plainPack.IsVehicle());
+
+	pack.UndeploysInto = nullptr;
+	plainPack.UndeploysInto = nullptr;
+	Library::Clear();
+}
+
+// Wave 4aa: AllowAirstrike= and the spy's superweapons.
+void TestAirstrikeAndSpy()
+{
+	BuildingTypeClass & bunker = *new BuildingTypeClass("D4AABUNKER"); // kept
+	BuildingTypeClass & hut = *new BuildingTypeClass("D4AAHUT"); // kept
+	BuildingTypeClass & lab = *new BuildingTypeClass("D4AALAB"); // kept
+	bunker.CanC4 = false;
+	hut.CanC4 = true;
+	lab.CanC4 = true;
+	SuperWeaponTypeClass & flare = *new SuperWeaponTypeClass("D4AAFLARE"); // kept
+	SuperWeaponTypeClass & storm = *new SuperWeaponTypeClass("D4AASTORM"); // kept
+	CCINIClass ini;
+	ini.WriteString("D4AABUNKER", "AllowAirstrike", "yes");
+	ini.WriteString("D4AAHUT", "AllowAirstrike", "no");
+	ini.WriteString("D4AALAB", "SpyEffect.Custom", "yes");
+	ini.WriteString("D4AALAB", "SpyEffect.VictimSuperWeapon", "D4AAFLARE");
+	ini.WriteString("D4AALAB", "SpyEffect.InfiltratorSuperWeapon", "D4AASTORM");
+	HouseTypeClass & first = *new HouseTypeClass("D4AAONE"); // kept
+	HouseTypeClass & second = *new HouseTypeClass("D4AATWO"); // kept
+	auto victim = std::make_unique<HouseClass>();
+	auto spy = std::make_unique<HouseClass>();
+	victim->Type = &first;
+	spy->Type = &second;
+	SuperClass victimFlare{};
+	victimFlare.Type = &flare;
+	victimFlare.Owner = victim.get();
+	SuperClass spyStorm{};
+	spyStorm.Type = &storm;
+	spyStorm.Owner = spy.get();
+	victim->Supers.AddItem(&victimFlare);
+	spy->Supers.AddItem(&spyStorm);
+	FakeBuilding target;
+	target.Type = &lab;
+	target.Owner = victim.get();
+	target.Location = CoordStruct{12 * 256 + 128, 4 * 256 + 128, 0};
+	auto const realLaunch = Library::Delta3::Super_Launch;
+	Library::Delta3::Super_Launch = &Record_Launch;
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (BuildingTypeClass * type : {&bunker, &hut, &lab}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+	};
+	using Library::Delta4::Allows_Airstrike;
+
+	read(Library::Id::Delta3);
+	Check("delta3: CanC4=", !Allows_Airstrike(&bunker) && Allows_Airstrike(&hut));
+	launched.clear();
+	Library::Delta4::Spy_Supers(&target, spy.get());
+	Check("delta3: no spy weapons", launched.empty());
+
+	read(Library::Id::Delta4);
+	Check("delta4: AllowAirstrike=yes on CanC4=no", Allows_Airstrike(&bunker));
+	Check("delta4: AllowAirstrike=no on CanC4=yes", !Allows_Airstrike(&hut));
+	Check("delta4: unset: CanC4=", Allows_Airstrike(&lab) && &Allows_Airstrike(&lab) == &lab.CanC4);
+	launched.clear();
+	Library::Delta4::Spy_Supers(&target, spy.get());
+	Check("delta4: the victim's and the spy's weapons", launched.size() == 2 && launched[0] == &victimFlare
+		&& launched[1] == &spyStorm);
+	ini.WriteString("D4AALAB", "SpyEffect.Custom", "no");
+	read(Library::Id::Delta4);
+	launched.clear();
+	Library::Delta4::Spy_Supers(&target, spy.get());
+	Check("delta4: SpyEffect.Custom=no: none", launched.empty());
+
+	Library::Delta3::Super_Launch = realLaunch;
+	victim->Supers.Clear();
+	spy->Supers.Clear();
+	target.Type = nullptr;
+	target.Owner = nullptr;
+	Library::Clear();
+}
+
+// Wave 4v: the simple deployer's ammo.
+void TestDeployAmmo()
+{
+	UnitTypeClass & gun = *new UnitTypeClass("D4VGUN"); // kept
+	UnitTypeClass & plain = *new UnitTypeClass("D4VPLAIN"); // kept
+	gun.IsSimpleDeployer = true;
+	gun.Ammo = 5;
+	gun.ManualReload = true;
+	plain.IsSimpleDeployer = true;
+	plain.Ammo = 5;
+	CCINIClass ini;
+	ini.WriteString("D4VGUN", "Ammo.DeployUnlockMinimumAmount", "2");
+	ini.WriteString("D4VGUN", "Ammo.AutoDeployMaximumAmount", "0");
+	ini.WriteString("D4VGUN", "Ammo.AddOnDeploy", "-2");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		Library::Read_Techno_Type(&gun, &ini);
+		Library::Read_Techno_Type(&plain, &ini);
+	};
+	FakeUnit unit;
+	unit.Type = &gun;
+	FakeBuilding bunker;
+	using namespace Library::Delta4;
+
+	read(Library::Id::Delta3);
+	unit.Ammo = 1;
+	Check("delta3: no lock", !Deploy_Locked(&unit));
+	Deploy_Ammo(&unit);
+	CheckIs("delta3: no ammo on deploy", unit.Ammo, 1);
+
+	read(Library::Id::Delta4);
+	Check("delta4: Ammo.DeployUnlockMinimumAmount=2 locks at 1", Deploy_Locked(&unit));
+	unit.Ammo = 2;
+	Check("delta4: and unlocks at 2", !Deploy_Locked(&unit));
+	unit.Ammo = 1;
+	unit.BunkerLinkedItem = &bunker;
+	Check("delta4: not in a tank bunker", !Deploy_Locked(&unit));
+	unit.BunkerLinkedItem = nullptr;
+	unit.Ammo = 3;
+	Deploy_Ammo(&unit);
+	CheckIs("delta4: Ammo.AddOnDeploy=-2", unit.Ammo, 1);
+	Deploy_Ammo(&unit);
+	CheckIs("delta4: not below 0", unit.Ammo, 0);
+	unit.Deployed = true;
+	unit.QueuedMission = Mission::None;
+	Auto_Deploy(&unit);
+	Check("delta4: a deployed one stays", unit.QueuedMission != Mission::Unload);
+	unit.Deployed = false;
+	unit.Ammo = 4;
+	Auto_Deploy(&unit);
+	Check("delta4: Ammo.AutoDeployMaximumAmount=0: not with ammo", unit.QueuedMission != Mission::Unload);
+	unit.Type = &plain;
+	unit.Ammo = 0;
+	Check("delta4: a type without them", !Deploy_Locked(&unit));
+
+	// ReloadInTransport=.
+	InfantryTypeClass & rifle = *new InfantryTypeClass("D4VRIFLE"); // kept
+	rifle.Ammo = 3;
+	rifle.Reload = 10;
+	ini.WriteString("D4VRIFLE", "ReloadInTransport", "yes");
+	Library::Read_Techno_Type(&rifle, &ini);
+	FakeInfantry rider;
+	rider.Type = &rifle;
+	rider.Ammo = 0;
+	rider.ReloadTimer.StartTime = Unsorted::CurrentFrame;
+	rider.ReloadTimer.TimeLeft = 0;
+	unit.Passengers.FirstPassenger = &rider;
+	Reload_Passengers(&unit);
+	CheckIs("delta4: ReloadInTransport=yes: a round", rider.Ammo, 1);
+	Reload_Passengers(&unit);
+	CheckIs("delta4: then the Reload= timer", rider.Ammo, 1);
+	unit.Passengers.FirstPassenger = nullptr;
+	rider.Type = nullptr;
+
+	unit.Type = nullptr;
+	Library::Clear();
+}
+
+// Wave 4x: trigger events 601, 602, 604 and 605.
+void TestEvents()
+{
+	HouseTypeClass & first = *new HouseTypeClass("D4XFIRST"); // kept
+	HouseTypeClass & second = *new HouseTypeClass("D4XSECOND"); // kept
+	first.ArrayIndex = 0;
+	second.ArrayIndex = 1;
+	HouseClass & one = *new HouseClass; // kept
+	HouseClass & two = *new HouseClass; // kept
+	one.Type = &first;
+	two.Type = &second;
+	one.ArrayIndex = 0;
+	two.ArrayIndex = 1;
+	HouseClass * houses[2] = {&one, &two};
+	LentArray<HouseClass *> lentHouses(HouseClass::Array, houses, 2);
+	UnitTypeClass & tank = *new UnitTypeClass("D4XTANK"); // kept
+	UnitTypeClass & jeep = *new UnitTypeClass("D4XJEEP"); // kept
+	UnitTypeClass * unitTypes[2] = {&tank, &jeep};
+	LentArray<UnitTypeClass *> lentTypes(UnitTypeClass::Array, unitTypes, 2);
+	FakeUnit a;
+	a.Type = &tank;
+	a.Owner = &one;
+	TechnoClass * listed[1] = {&a};
+	LentArray<TechnoClass *> lentTechnos(TechnoClass::Array, listed, 1);
+	CCINIClass ini;
+	ini.WriteString("AITargetTypes", "3", "D4XJEEP,D4XTANK");
+	TEventClass & event = *new TEventClass; // kept
+	bool persistent = false;
+	using namespace Library::Delta4;
+
+	Series(Library::Id::Delta3);
+	event.EventKind = 601;
+	CheckIs("delta3: not its event", Event_Occured(&event, 8, &one, nullptr, &persistent), -1);
+	CheckIs("delta3: no attach", static_cast<int>(Event_Attach(604)), 0);
+
+	Series(Library::Id::Delta4);
+	CCINIClass * const savedRules = CCINIClass::INI_Rules;
+	CCINIClass::INI_Rules = &ini;
+	Library::Delta3::Read_Script_Rules(&ini);
+	CCINIClass::INI_Rules = savedRules;
+	CheckIs("delta4: 604 on a cell or object", static_cast<int>(Event_Attach(604)), 3);
+	std::strcpy(event.String, "D4XTANK");
+	event.Value = 0;
+	CheckIs("delta4: 601: house 0 owns a tank", Event_Occured(&event, 8, &two, nullptr, &persistent), 1);
+	event.Value = 1;
+	CheckIs("delta4: 601: house 1 owns none", Event_Occured(&event, 8, &one, nullptr, &persistent), 0);
+	event.EventKind = 602;
+	CheckIs("delta4: 602: house 1 owns none", Event_Occured(&event, 8, &one, nullptr, &persistent), 1);
+
+	event.EventKind = 604;
+	event.Value = -1;
+	CheckIs("delta4: 604: a tank enters", Event_Occured(&event, 1, &two, &a, &persistent), 1);
+	CheckIs("delta4: 604: not another raise", Event_Occured(&event, 8, &two, &a, &persistent), 0);
+	event.Value = 1;
+	CheckIs("delta4: 604: not house 1's", Event_Occured(&event, 1, &two, &a, &persistent), 0);
+	event.Value = -2;
+	CheckIs("delta4: 604: the trigger owner's", Event_Occured(&event, 1, &one, &a, &persistent), 1);
+	CheckIs("delta4: 604: not another owner's", Event_Occured(&event, 1, &two, &a, &persistent), 0);
+	std::strcpy(event.String, "D4XJEEP");
+	event.Value = -1;
+	CheckIs("delta4: 604: not a jeep", Event_Occured(&event, 1, &one, &a, &persistent), 0);
+	event.EventKind = 605;
+	std::strcpy(event.String, "3");
+	CheckIs("delta4: 605: in [AITargetTypes] 3", Event_Occured(&event, 1, &one, &a, &persistent), 1);
+	std::strcpy(event.String, "4");
+	CheckIs("delta4: 605: not in a missing list", Event_Occured(&event, 1, &one, &a, &persistent), 0);
+
+	a.Type = nullptr;
+	a.Owner = nullptr;
+	Library::Clear();
+}
+
+// Wave 4z: SW.Next= and Detonate.AtFirer= with no firer.
+std::vector<SuperClass *> chained;
+
+void Chain_Launch(SuperClass * super, CellStruct const & cell, bool)
+{
+	chained.push_back(super);
+	Library::Delta4::Super_Launched(super, cell); // as SuperClass::Launch's hook
+}
+
+void TestSuperChain()
+{
+	SuperWeaponTypeClass & first = *new SuperWeaponTypeClass("D4ZSWA"); // kept
+	SuperWeaponTypeClass & second = *new SuperWeaponTypeClass("D4ZSWB"); // kept
+	SuperWeaponTypeClass & third = *new SuperWeaponTypeClass("D4ZSWC"); // kept
+	SuperWeaponTypeClass & blast = *new SuperWeaponTypeClass("D4ZSWD"); // kept
+	first.ArrayIndex = 0;
+	second.ArrayIndex = 1;
+	third.ArrayIndex = 2;
+	blast.ArrayIndex = 3;
+	HouseTypeClass & country = *new HouseTypeClass("D4ZLAND"); // kept
+	auto house = std::make_unique<HouseClass>();
+	house->Type = &country;
+	SuperClass a{};
+	SuperClass b{};
+	SuperClass c{};
+	SuperClass d{};
+	SuperClass * const supers[4] = {&a, &b, &c, &d};
+	SuperWeaponTypeClass * const types[4] = {&first, &second, &third, &blast};
+	for (int i = 0; i < 4; ++i) {
+		supers[i]->Type = types[i];
+		supers[i]->Owner = house.get();
+		supers[i]->IsPresent = i != 2;
+		house->Supers.AddItem(supers[i]);
+	}
+	CCINIClass ini;
+	ini.WriteString("D4ZSWA", "SW.Next", "D4ZSWB, D4ZSWC, D4ZNONE");
+	ini.WriteString("D4ZSWB", "SW.Next", "D4ZSWA");
+	ini.WriteString("D4ZSWD", "Detonate.Warhead", "D4ZWH");
+	ini.WriteString("D4ZSWD", "Detonate.AtFirer", "yes");
+	auto const realLaunch = Library::Delta3::Super_Launch;
+	Library::Delta3::Super_Launch = &Chain_Launch;
+	auto choose = [&](Library::Id delta) {
+		Library::Clear();
+		Library::Select(Library::Id::Gamma1);
+		Library::Select(delta);
+		for (SuperWeaponTypeClass * const type : types) {
+			Library::Read_Super_Weapon_Type(type, &ini);
+		}
+	};
+	CellStruct const cell{6, 9};
+
+	choose(Library::Id::Delta3);
+	chained.clear();
+	Library::Delta4::Super_Launched(&a, cell);
+	Check("delta3: no SW.Next", chained.empty());
+
+	choose(Library::Id::Delta4);
+	chained.clear();
+	Library::Delta4::Super_Launched(&a, cell);
+	Check("delta4: SW.Next: the one the house has; the chain back to the first stops",
+		chained.size() == 1 && chained[0] == &b);
+	ini.WriteString("D4ZSWA", "SW.Next.RealLaunch", "no");
+	choose(Library::Id::Delta4);
+	chained.clear();
+	Library::Delta4::Super_Launched(&a, cell);
+	Check("delta4: RealLaunch=no: the one it lacks too", chained.size() == 2 && chained[0] == &b && chained[1] == &c);
+	ini.WriteString("D4ZSWA", "SW.Next.RandomWeights", "0, 1");
+	choose(Library::Id::Delta4);
+	chained.clear();
+	Library::Delta4::Super_Launched(&a, cell);
+	Check("delta4: one roll by the weights", chained.size() == 1 && chained[0] == &c);
+	ini.WriteString("D4ZSWA", "SW.Next.RollChances", "0%");
+	choose(Library::Id::Delta4);
+	chained.clear();
+	Library::Delta4::Super_Launched(&a, cell);
+	Check("delta4: a roll that fails: none", chained.empty());
+	chained.clear();
+	Library::Delta4::Super_Launched(&d, cell);
+	Check("delta4: Detonate.AtFirer= with no firer: nothing", chained.empty());
+
+	Library::Delta3::Super_Launch = realLaunch;
+	house->Supers.Clear();
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -1887,6 +2370,14 @@ int main()
 	TestDeath();
 	TestLooks();
 	TestLanding();
+	TestWakes();
+	TestPickupVoice();
+	TestTimerOrder();
+	TestConsideredVehicle();
+	TestDeployAmmo();
+	TestEvents();
+	TestSuperChain();
+	TestAirstrikeAndSpy();
 	ScenarioClass::Instance = savedScenario;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

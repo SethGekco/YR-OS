@@ -9,6 +9,8 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -1043,8 +1045,14 @@ bool OPENYR_SYSTEM_CALL HoverLocomotionClass::Process()
 	}
 	// The wake, every tenth frame, on water, not on a bridge.
 	if (Is_Moving_Now() && Unsorted::CurrentFrame % 10 == 0 && !foot->OnBridge // slot 32
-		&& foot->GetCell()->Land == LandType::Water && RulesClass::Instance->Wake != nullptr) { // slot 111; +0xEC; +0x94
-		GameNew<AnimClass>(RulesClass::Instance->Wake, foot->Location, 0, 1, 0x600u, 0, false); // 0x421EA0
+		&& foot->GetCell()->Land == LandType::Water // slot 111; +0xEC
+		// LIBRARY Delta4 Wake= (Phobos 0.4).
+		&& (Library::Points ? Library::Delta4::Wake_Of(foot, RulesClass::Instance->Wake, Library::Delta4::WakeMoving)
+							: RulesClass::Instance->Wake) != nullptr) { // +0x94
+		GameNew<AnimClass>(Library::Points
+				? Library::Delta4::Wake_Of(foot, RulesClass::Instance->Wake, Library::Delta4::WakeMoving)
+				: RulesClass::Instance->Wake,
+			foot->Location, 0, 1, 0x600u, 0, false); // 0x421EA0
 	}
 	UpdateHeight(); // 0x513D20
 	if (unknown_bool_68) { // +0x68

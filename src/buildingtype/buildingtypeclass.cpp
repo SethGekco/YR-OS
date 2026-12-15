@@ -1,6 +1,7 @@
 #include "buildingtype/buildingtypeclass.h"
 
 #include "game/globals.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -403,6 +404,13 @@ void BuildingTypeClass::ClearBuildUp()
 // gamemd 0x465D40 BuildingTypeClass::IsVehicle()
 bool BuildingTypeClass::IsVehicle() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 ConsideredVehicle= (Phobos 0.4).
+		int const considered = Library::Delta4::Considered_Vehicle(this);
+		if (considered >= 0) {
+			return considered != 0;
+		}
+	}
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 Foundation=Custom (Ares 0.1).
 		if (Library::Gamma1::Custom_Width(this) != 0) {

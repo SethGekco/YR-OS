@@ -4,6 +4,7 @@
 #include "techno/technoclass.h"
 
 #include "library/alpha2.h"
+#include "library/delta4.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
@@ -150,7 +151,10 @@ bool TechnoClass::ClickedMission(Mission mission, AbstractClass * target, Abstra
 			break;
 		case Mission::Move:
 		case Mission::AttackMove:
-			VoiceMove(); // slot 218
+			// LIBRARY Delta4 VoicePickup= (Phobos 0.4).
+			if (!(Library::Points && Library::Delta4::Voice_Pickup(this, static_cast<int>(mission), targetCell))) {
+				VoiceMove(); // slot 218
+			}
 			break;
 		case Mission::Enter:
 			VoiceEnter(); // slot 214

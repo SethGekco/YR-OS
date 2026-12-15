@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "library/alpha6.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -146,7 +147,11 @@ void AircraftClass::Update()
 			int const dx = random.RandomRanged(-170, 170);
 			int const height = GetHeight();
 			CoordStruct const at{Location.X + dx, Location.Y + dy, Location.Z - height};
-			Leave(RulesClass::Instance->Wake, at, 0); // +0x94
+			// LIBRARY Delta4 Wake.Sinking= (Phobos 0.4).
+			Leave(Library::Points
+					? Library::Delta4::Wake_Of(this, RulesClass::Instance->Wake, Library::Delta4::WakeSinking)
+					: RulesClass::Instance->Wake,
+				at, 0); // +0x94
 		}
 	}
 

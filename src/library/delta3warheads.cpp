@@ -328,36 +328,48 @@ void Launch_Supers(Keys const & keys, HouseClass * house, CoordStruct const & co
 	}
 	CellStruct const cell{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
 	for (std::string const & name : keys.Supers) {
-		SuperClass * const super = Super_Of(house, name.c_str());
-		if (super == nullptr) {
-			continue;
-		}
-		SuperWeaponTypeClass const * const type = super->Type;
-		if (!keys.IgnoreInhibitors && Gamma7::Inhibited(type, house, cell)) {
-			continue;
-		}
-		if (!keys.IgnoreDesignators && Gamma6::Undesignated(type, house, cell)) {
-			continue;
-		}
-		if (keys.RealLaunch || Delta4::In_Series()) {
-			if (keys.RealLaunch && !super->IsPresent) {
-				continue;
-			}
-			int const money = Gamma1::Money_Amount(type);
-			if (money < 0 && house->Available_Money() < -static_cast<long>(money)) {
-				continue;
-			}
-			if (money > 0) {
-				house->GiveMoney(money);
-			} else if (money < 0) {
-				house->TakeMoney(-money);
-			}
-		}
-		Launch_Unready(super, cell, house == HouseClass::CurrentPlayer);
+		Launch_Listed(Super_Of(house, name.c_str()), house, cell, keys.RealLaunch, keys.IgnoreInhibitors,
+			keys.IgnoreDesignators);
 	}
 }
 
 } // namespace
+
+SuperClass * Super_Named(HouseClass * house, char const * name)
+{
+	return house != nullptr && name != nullptr ? Super_Of(house, name) : nullptr;
+}
+
+bool Launch_Listed(SuperClass * super, HouseClass * house, CellStruct const & cell, bool realLaunch,
+	bool ignoreInhibitors, bool ignoreDesignators)
+{
+	if (super == nullptr || house == nullptr) {
+		return false;
+	}
+	SuperWeaponTypeClass const * const type = super->Type;
+	if (!ignoreInhibitors && Gamma7::Inhibited(type, house, cell)) {
+		return false;
+	}
+	if (!ignoreDesignators && Gamma6::Undesignated(type, house, cell)) {
+		return false;
+	}
+	if (realLaunch || Delta4::In_Series()) {
+		if (realLaunch && !super->IsPresent) {
+			return false;
+		}
+		int const money = Gamma1::Money_Amount(type);
+		if (money < 0 && house->Available_Money() < -static_cast<long>(money)) {
+			return false;
+		}
+		if (money > 0) {
+			house->GiveMoney(money);
+		} else if (money < 0) {
+			house->TakeMoney(-money);
+		}
+	}
+	Launch_Unready(super, cell, house == HouseClass::CurrentPlayer);
+	return true;
+}
 
 void Read_Warhead(WarheadTypeClass const * warhead, INIClass * ini)
 {

@@ -10,6 +10,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/alpha8.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -161,7 +162,11 @@ void UnitClass::Update()
 			int const alongX = random.RandomRanged(-170, 170);
 			int const height = GetHeight();
 			CoordStruct const wake{Location.X + alongX, Location.Y + alongY, Location.Z - height};
-			GameNew<AnimClass>(RulesClass::Instance->Wake, wake, 0, 1, 0x600u, 0, false); // +0x94
+			// LIBRARY Delta4 Wake.Sinking= (Phobos 0.4).
+			GameNew<AnimClass>(Library::Points
+					? Library::Delta4::Wake_Of(this, RulesClass::Instance->Wake, Library::Delta4::WakeSinking)
+					: RulesClass::Instance->Wake,
+				wake, 0, 1, 0x600u, 0, false); // +0x94
 		}
 	}
 	if (!IsAlive) {

@@ -14,6 +14,10 @@
 // that many frames when selected. [AudioVisual] TimerBlinkColorScheme=:
 // the colour scheme a blinking timer's time shows in (gamemd: the sixth
 // entry of the scheme list, kept when the name is not found).
+// [SuperWeaponType] ShowTimer.Priority= (0): the timers in ascending
+// order from top to bottom (as the page words it); ties keep gamemd's
+// order (SuperClass::ShowTimers, sorted as a weapon joins it; the list
+// is drawn from the bottom line up).
 
 #include "library/delta4.h"
 
@@ -25,9 +29,12 @@
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "super/superclass.h"
+#include "super/superweapontypeclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
+#include <algorithm>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -42,6 +49,16 @@ std::unordered_map<BuildingTypeClass const *, int> sellLengths;   // SellBuildup
 std::unordered_map<AnimTypeClass const *, int> detachedReports;   // DetachedReport=
 int selectionFlash = 0;                                           // SelectionFlashDuration=
 std::string blinkName;                                            // TimerBlinkColorScheme=
+std::unordered_map<SuperWeaponTypeClass const *, int> timerPriorities; // ShowTimer.Priority=
+
+int Timer_Priority(SuperClass const * super)
+{
+	if (super == nullptr) {
+		return 0;
+	}
+	auto const found = timerPriorities.find(super->Type);
+	return found != timerPriorities.end() ? found->second : 0;
+}
 
 } // namespace
 
@@ -89,6 +106,26 @@ ColorScheme * Timer_Blink(ColorScheme * stock)
 	}
 	ColorScheme * const named = ColorScheme::Find(blinkName.c_str(), 1);
 	return named != nullptr ? named : stock;
+}
+
+void Sort_Timers()
+{
+	if (timerPriorities.empty() || !In_Series()) {
+		return;
+	}
+	DynamicVectorClass<SuperClass *> & list = SuperClass::ShowTimers;
+	// Index 0 is the bottom line: the highest value first.
+	std::stable_sort(list.Items, list.Items + list.Count,
+		[](SuperClass const * a, SuperClass const * b) { return Timer_Priority(a) > Timer_Priority(b); });
+}
+
+void Read_Super_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr || !ini->Exists(type->ID, "ShowTimer.Priority")) {
+		return;
+	}
+	auto const found = timerPriorities.find(type);
+	timerPriorities[type] = ini->ReadInteger(type->ID, "ShowTimer.Priority", found != timerPriorities.end() ? found->second : 0);
 }
 
 void Read_Building_Art(BuildingTypeClass const * type, INIClass * art, char const * image)
@@ -144,6 +181,7 @@ void Reset_Looks()
 	detachedReports.clear();
 	selectionFlash = 0;
 	blinkName.clear();
+	timerPriorities.clear();
 }
 
 } // namespace Delta4
