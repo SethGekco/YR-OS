@@ -853,6 +853,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta3::Read_Grinder_Keys(type, ini);
 			Delta3::Read_Heal_Keys(type, ini);
 			Delta3::Read_Preview_Keys(type, ini);
+			Delta3::Read_Target_Keys(type, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -1004,6 +1005,8 @@ void Read_General(CCINIClass * ini)
 			Delta3::Read_Art_Rules(ini);
 			Delta3::Read_UI_Rules(ini);
 			Delta3::Read_Preview_Rules(ini);
+			Delta3::Read_Debug_Rules(ini);
+			Delta3::Read_Script_Rules(ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {

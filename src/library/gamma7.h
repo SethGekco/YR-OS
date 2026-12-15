@@ -398,6 +398,11 @@ void Add_Shown_Text(int x, int y, int z, int amount, int offsetX, int offsetY);
 // The same, added to a text at that place and offset still rising (Delta
 // 3's Grinding.DisplayRefund=).
 void Merge_Shown_Text(int x, int y, int z, int amount, int offsetX, int offsetY);
+// A rising number without a sign in a colour of its own (Delta 3's Display
+// Damage Numbers).
+void Add_Number_Text(int x, int y, int z, int amount, int red, int green, int blue);
+// The newest text's amount and colour (0 for a "+N"/"-N" text) (tests).
+bool Last_Shown_Text(int * amount, unsigned * color);
 void Reset_Cash();
 
 // Spy effects (0.B; gamma7spy.cpp), with SpyEffect.Custom=yes

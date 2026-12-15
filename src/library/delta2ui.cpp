@@ -23,6 +23,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta3.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -662,8 +663,15 @@ bool Dump_Object_Info(ObjectClass const * object, char * line, unsigned size)
 			owner != nullptr && owner->Type != nullptr ? owner->Type->ID : "(none)",
 			static_cast<int>(techno->CurrentMission), static_cast<double>(techno->Veterancy.Veterancy), techno->Ammo,
 			static_cast<void const *>(techno->Target), Shield_Strength(techno));
+		// Delta 3 (0.3) adds the target, the team, production and money.
+		Delta3::Dump_More(techno, nullptr, 0);
 	}
 	return true;
+}
+
+bool Debug_Keys_Enabled()
+{
+	return In_Series() && DebugKeysEnabled;
 }
 
 void Add_Command(char const * name, char const * label, WideChar const * labelText, char const * description,

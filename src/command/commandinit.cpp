@@ -128,6 +128,7 @@ void Game::Init_Commands()
 		Library::Delta2::Add_UI_Commands();
 		// LIBRARY Delta3 Quicksave (Phobos 0.3).
 		Library::Delta3::Add_UI_Commands();
+		Library::Delta3::Add_Debug_Commands();
 	}
 
 	Load_Keyboard_Settings(); // 0x533D20; the answer dropped

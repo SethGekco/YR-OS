@@ -492,6 +492,9 @@ bool Progress_Changed();
 TechnoClass * Next_Idle_Harvester(ObjectClass const * after);
 ObjectClass const * Dump_Target();
 bool Dump_Object_Info(ObjectClass const * object, char * line, unsigned size);
+// [GlobalControls] DebugKeysEnabled= in the series (Delta 3's Display
+// Damage Numbers asks it too).
+bool Debug_Keys_Enabled();
 void Add_UI_Commands();
 // A hotkey command of the library's (the TXT_INTERFACE category; the
 // labels' English when the CSF lacks them).

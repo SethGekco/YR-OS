@@ -21,6 +21,8 @@ class ObjectClass;
 class ObjectTypeClass;
 class RLEBlitter;
 class Surface;
+class FacingClass;
+class Randomizer;
 class TacticalClass;
 struct SHPStruct;
 class UnitClass;
@@ -45,6 +47,8 @@ class WarheadTypeClass;
 class WeaponTypeClass;
 class WWMessageBox;
 struct WeaponStruct;
+struct ScriptActionNode;
+class TeamClass;
 
 namespace Library {
 namespace Delta3 {
@@ -211,6 +215,53 @@ bool Campaign_PCX(char const * name);
 void Draw_Campaign_Screen(Surface * surface, RectangleStruct const & area, char const * name);
 bool Observer_Screen(char const * size, char * name, unsigned length);
 void Reset_Preview();
+
+// Batch d-8c, the developer tools (delta3debug.cpp). Hotkeys
+// (Add_Debug_Commands): DisplayDamageNumbers (with [GlobalControls]
+// DebugKeysEnabled=) shows the damage technos take as rising numbers
+// (Note_Damage: ObjectClass::ReceiveDamage and Delta 2's shields; red, blue
+// against a shield; healing green, cyan); FrameByFrame and FrameStep1 to
+// FrameStep60 hold the logic of a campaign or skirmish (Frame_Held, the
+// main loop) but for the frames stepped. Dump_More: Dump Object Info's
+// target, team and AI triggers, production and money (Delta 2's dump).
+// The sync log (0.3.0.1): in a network game (Sync_Notes, Read_Debug_Rules)
+// the scenario generator's calls (Note_Random, Hush_Randoms around a
+// ranged call's own draws) and target, destination and facing changes
+// (Note_Target, Note_Facing) are kept, the last ones, and printed after
+// the sync log's own lines (Print_Sync_Notes).
+extern bool Sync_Notes;
+void Read_Debug_Rules(CCINIClass * ini);
+void Add_Debug_Commands();
+bool Damage_Numbers();
+void Note_Damage(ObjectClass const * object, int amount, bool shield);
+bool Frame_Held();
+void Note_Random(Randomizer const * from, void const * caller, int min, int max, int result, bool ranged);
+void Hush_Randoms(bool on);
+void Note_Target(TechnoClass const * techno, AbstractClass const * target, bool destination);
+void Note_Facing(FacingClass const * facing, int value);
+int Sync_Note_Count(bool randoms);
+void Print_Sync_Notes(void (*print)(void * context, char const * line), void * context);
+int Dump_More(TechnoClass const * techno, char * out, unsigned size);
+void Reset_Debug();
+
+// Batch d-9a, the AI's team script actions (delta3scripts.cpp;
+// Script_Step after Delta 2's in TeamClass's script step). Attacks
+// 10000-10017 and moves 10050-10061 on a Target Type# (1 to 36) or an
+// [AITargetTypes] list (Read_Script_Rules; the Ares keys the groups ask
+// about from Read_Target_Keys), 10102 regroup around the leader,
+// 12000-12002 and 14000 for the next attack or move, 14001-14003, timed
+// jumps 16000-16002 (Team_Jumps, TeamClass::Update before the step),
+// 16003 and 16004 ([AIScriptsList]). Note_Kill (ObjectClass::
+// ReceiveDamage's death) tells a team its member killed its target;
+// Team_Gone (~TeamClass) drops a team's state.
+void Read_Script_Rules(CCINIClass * ini);
+void Read_Target_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Script_Step(TeamClass * team, ScriptActionNode const & node, bool firstPass);
+void Team_Jumps(TeamClass * team);
+void Note_Kill(ObjectClass const * victim, ObjectClass const * attacker);
+void Team_Gone(TeamClass const * team);
+int Team_States();
+void Reset_Scripts();
 void Reset_Deploy();
 void Read_AI_Rules(CCINIClass * ini);
 void Read_Curtain_Type(TechnoTypeClass const * type, INIClass * ini);

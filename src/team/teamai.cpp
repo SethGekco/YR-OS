@@ -8,6 +8,7 @@
 #include "house/houseclass.h"
 #include "layer/logicclass.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma12.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -90,6 +91,10 @@ void TeamClass::Update()
 		return;
 	}
 
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3): scripts 16000 and 16001's timed jumps.
+		Library::Delta3::Team_Jumps(this);
+	}
 	bool firstPass = false;
 	if (StepCompleted) { // +0x80
 		firstPass = true;
@@ -333,6 +338,10 @@ void TeamClass::Update()
 			}
 			// LIBRARY Delta2 (Phobos 0.2): scripts 71 to 73.
 			if (Library::Delta2::Script_Step(this, node, firstPass)) {
+				return;
+			}
+			// LIBRARY Delta3 (Phobos 0.3): scripts 10000 to 16004.
+			if (Library::Delta3::Script_Step(this, node, firstPass)) {
 				return;
 			}
 		}

@@ -53,6 +53,8 @@ struct CashText
 	int Born;
 	int OffsetX = 0; // pixels (Delta 3's TransactMoney.Display.Offset=)
 	int OffsetY = 0;
+	bool Plain = false; // no sign, in Color (Delta 3's damage numbers)
+	unsigned Color = 0;
 };
 
 std::vector<CashText> Texts;
@@ -203,13 +205,17 @@ void Draw_Cash_Texts(Surface * surface)
 			value /= 10;
 		} while (value != 0);
 		int at = 0;
-		line[at++] = text.Amount < 0 ? u'-' : u'+';
+		if (!text.Plain) {
+			line[at++] = text.Amount < 0 ? u'-' : u'+';
+		}
 		while (count > 0) {
 			line[at++] = digits[--count];
 		}
 		line[at] = 0;
 		Point2D const position{client.X + text.OffsetX, client.Y + text.OffsetY - age / 3};
-		unsigned const color = text.Amount < 0 ? Drawing::RGB_To_Int(255, 0, 0) : Drawing::RGB_To_Int(0, 255, 0);
+		unsigned const color = text.Plain ? text.Color
+			: text.Amount < 0                ? Drawing::RGB_To_Int(255, 0, 0)
+											 : Drawing::RGB_To_Int(0, 255, 0);
 		Point2D printed;
 		Simple_Text_Print_Wide(&printed, line, surface, &DSurface::ViewBounds, &position, color, 0, 0x100, true);
 	}
@@ -245,6 +251,27 @@ void Merge_Shown_Text(int x, int y, int z, int amount, int offsetX, int offsetY)
 		}
 	}
 	Texts.push_back(CashText{CoordStruct{x, y, z}, amount, now, offsetX, offsetY});
+}
+
+void Add_Number_Text(int x, int y, int z, int amount, int red, int green, int blue)
+{
+	if (amount == 0) {
+		return;
+	}
+	CashText text{CoordStruct{x, y, z}, amount, Unsorted::CurrentFrame};
+	text.Plain = true;
+	text.Color = Drawing::RGB_To_Int(red, green, blue);
+	Texts.push_back(text);
+}
+
+bool Last_Shown_Text(int * amount, unsigned * color)
+{
+	if (Texts.empty()) {
+		return false;
+	}
+	*amount = Texts.back().Amount;
+	*color = Texts.back().Plain ? Texts.back().Color : 0u;
+	return true;
 }
 
 int Cash_Texts()

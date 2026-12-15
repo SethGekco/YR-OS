@@ -21,6 +21,7 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "ini/cciniclass.h"
+#include "library/delta3.h"
 #include "library/gamma10.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -742,7 +743,9 @@ bool Takes_3(TechnoClass * techno, Shield & shield, int * damage, int distance, 
 			return false;
 		}
 		int const healed = -MapClass::GetTotalDamage(*damage, warhead, type.Armor, distance);
+		int const before = shield.Strength;
 		shield.Strength = shield.Strength + healed < type.Strength ? shield.Strength + healed : type.Strength;
+		Delta3::Note_Damage(techno, before - shield.Strength, true);
 		*damage = 0;
 		return true;
 	}
@@ -761,10 +764,12 @@ bool Takes_3(TechnoClass * techno, Shield & shield, int * damage, int distance, 
 	}
 	if (absorbed < shield.Strength) {
 		shield.Strength -= absorbed;
+		Delta3::Note_Damage(techno, absorbed, true);
 		*damage = passed;
 		return passed <= 0;
 	}
 	int const residual = absorbed - shield.Strength;
+	Delta3::Note_Damage(techno, shield.Strength, true);
 	Break(techno, shield, keys);
 	int rest = 0;
 	if (!type.AbsorbOverDamage && residual > 0) {
@@ -802,7 +807,9 @@ bool Shield_Takes(TechnoClass * techno, int * damage, int distance, WarheadTypeC
 			return false;
 		}
 		int const healed = -MapClass::GetTotalDamage(*damage, warhead, type.Armor, distance);
+		int const before = shield->Strength;
 		shield->Strength = shield->Strength + healed < type.Strength ? shield->Strength + healed : type.Strength;
+		Delta3::Note_Damage(techno, before - shield->Strength, true);
 		*damage = 0;
 		return true;
 	}
@@ -815,10 +822,12 @@ bool Shield_Takes(TechnoClass * techno, int * damage, int distance, WarheadTypeC
 	bool const breaks = (keys & 2u) != 0 || taken >= shield->Strength;
 	if (!breaks) {
 		shield->Strength -= taken;
+		Delta3::Note_Damage(techno, taken, true);
 		*damage = 0;
 		return true;
 	}
 	int const residual = taken - shield->Strength;
+	Delta3::Note_Damage(techno, shield->Strength, true);
 	Break(techno, *shield);
 	if (type.AbsorbOverDamage || residual <= 0) {
 		*damage = 0;

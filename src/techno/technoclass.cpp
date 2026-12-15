@@ -2431,6 +2431,12 @@ void TechnoClass::SetTarget(AbstractClass * target)
 	if (target == Target) {
 		return;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3.0.1): the sync log's notes.
+		if (Library::Delta3::Sync_Notes) {
+			Library::Delta3::Note_Target(this, target, false);
+		}
+	}
 	if (Airstrike != nullptr && Airstrike->Owner == this) {
 		Airstrike->ClearTarget();
 	}

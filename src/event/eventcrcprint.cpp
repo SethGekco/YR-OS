@@ -12,6 +12,8 @@
 #include "game/versionclass.h"
 #include "house/houseclass.h"
 #include "ipx/ipxaddressclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "platform/cpu.h"
 #include "runtime/fixes.h"
 #include "session/sessionclass.h"
@@ -324,6 +326,12 @@ void EventClass::Print_CRCs_All_Players(int frameSlot, EventClass * event)
 		out.Print("CRC:          %x\n", crc);           // 0x838894; +0x07
 		out.Print("CommandCount: %d\n", commands);      // 0x838880; +0x0B
 		out.Print("Delay:        %d\n", delay);         // 0x83886C; +0x0D
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3.0.1): the last random number calls and
+		// target, destination and facing changes.
+		Library::Delta3::Print_Sync_Notes(
+			[](void * context, char const * line) { static_cast<SyncFile *>(context)->Print("%s", line); }, &out);
 	}
 	std::fclose(file); // 0x7CA75B
 }

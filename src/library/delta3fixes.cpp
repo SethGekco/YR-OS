@@ -252,6 +252,8 @@ void Reset()
 	Reset_Art();
 	Reset_Sidebar();
 	Reset_Preview();
+	Reset_Debug();
+	Reset_Scripts();
 }
 
 } // namespace Delta3

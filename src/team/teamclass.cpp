@@ -5,6 +5,8 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/fixes.h"
 #include "saveload/classids.h"
@@ -116,6 +118,10 @@ void RemoveFrom(DynamicVectorClass<T *> & list, TeamClass * team)
 // gamemd 0x6F0450 TeamClass::~TeamClass()
 TeamClass::~TeamClass()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3): the scripts' state of the team.
+		Library::Delta3::Team_Gone(this);
+	}
 	// The count is read again on every pass. A team without a type scores
 	// on every AI trigger type without a first team type (quirk kept).
 	for (int i = 0; i < AITriggerTypeClass::Array.Count; ++i) {

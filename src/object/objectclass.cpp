@@ -1500,6 +1500,10 @@ DamageState ObjectClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		if (before != Health) {
 			Flash(7); // slot 82
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 (Phobos 0.3): Display Damage Numbers.
+			Library::Delta3::Note_Damage(this, before - Health, false);
+		}
 		return DamageState::Unaffected;
 	}
 
@@ -1518,6 +1522,10 @@ DamageState ObjectClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		result = DamageState::NowRed;
 	}
 	Health = health - *damage;
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3): Display Damage Numbers.
+		Library::Delta3::Note_Damage(this, *damage, false);
+	}
 
 	if (Health <= 0 && WhatAmI() == AbstractType::Infantry && !ignoreDefenses) {
 		InfantryClass * const infantry = static_cast<InfantryClass *>(this);
@@ -1604,6 +1612,10 @@ DamageState ObjectClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			RegisterKill(attackingHouse); // slot 57
 		}
 		result = DamageState::NowDead;
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 (Phobos 0.3): a team's target killed by its own.
+			Library::Delta3::Note_Kill(this, attacker);
+		}
 		Disappear(true); // slot 55
 	}
 	if (!IsAlive) {

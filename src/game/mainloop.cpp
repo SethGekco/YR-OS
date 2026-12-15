@@ -30,6 +30,7 @@
 #include "ipx/nullmodemclass.h"
 #include "layer/layerclass.h"
 #include "layer/logicclass.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -1731,6 +1732,27 @@ bool Game::MainLoop()
 			Frame_Wait(); // 0x55E160
 			InMainLoop = false;
 			return !Game::IsActive;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 (Phobos 0.3): Frame By Frame holds the logic
+			// but for the frames Frame Step lets through; the keys, the
+			// mouse and the map go on.
+			if (Library::Delta3::Frame_Held()) {
+				Message_Pump();
+				Game::CallBack();
+				if ((Unsorted::RecordingFlag & 2) == 0 && SpecialDialog == 0 && DSurface::IsFocused) {
+					unsigned key = 0;
+					int x = 0;
+					int y = 0;
+					DisplayClass::Instance.GetInputAndUpdate(key, x, y);
+					KeyboardProcess(key);
+				}
+				TacticalClass::Instance->Update();
+				MapClass::Instance.Render();
+				Frame_Wait();
+				InMainLoop = false;
+				return !Game::IsActive;
+			}
 		}
 	}
 

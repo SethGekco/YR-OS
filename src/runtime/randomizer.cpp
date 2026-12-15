@@ -1,5 +1,8 @@
 #include "runtime/randomizer.h"
 
+#include "library/delta3.h"
+#include "library/library.h"
+
 namespace {
 
 // Two four-word tables from the executable's data (0x839644 and 0x839694),
@@ -53,6 +56,12 @@ int Randomizer::Random()
 	if (Next2 > 0xF9) {
 		Next2 = 0;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3.0.1): the sync log's notes.
+		if (Library::Delta3::Sync_Notes) {
+			Library::Delta3::Note_Random(this, __builtin_return_address(0), 0, 0, static_cast<int>(result), false);
+		}
+	}
 	return static_cast<int>(result);
 }
 
@@ -83,10 +92,24 @@ int Randomizer::RandomRanged(int min, int max)
 	// true: the original never returns for ranges of 2^31 or more. Kept.
 	unsigned mask = ~(0xFFFFFFFFu << ((bit + 1) & 0x1F));
 	unsigned value = range + 1;
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3.0.1): the draws are the call's own.
+		if (Library::Delta3::Sync_Notes) {
+			Library::Delta3::Hush_Randoms(true);
+		}
+	}
 	while (static_cast<int>(range) < static_cast<int>(value)) {
 		// Random() inlined in the original, including the Disabled short cut.
 		value = Disabled ? 0u : static_cast<unsigned>(Random());
 		value &= mask;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3.0.1): the sync log's notes.
+		if (Library::Delta3::Sync_Notes) {
+			Library::Delta3::Hush_Randoms(false);
+			Library::Delta3::Note_Random(this, __builtin_return_address(0), min, max,
+				static_cast<int>(value + static_cast<unsigned>(min)), true);
+		}
 	}
 	return static_cast<int>(value + static_cast<unsigned>(min));
 }

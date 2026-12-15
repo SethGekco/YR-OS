@@ -144,6 +144,12 @@ void FootClass::SetDestination(AbstractClass * destination, bool unknown)
 	if (LocomotorTarget != nullptr && destination != nullptr) { // +0x2AC
 		ReleaseLocomotor(true); // 0x70FEE0
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3.0.1): the sync log's notes.
+		if (Library::Delta3::Sync_Notes && Destination != destination) {
+			Library::Delta3::Note_Target(this, destination, true);
+		}
+	}
 	Destination = destination; // +0x5A4
 	if (destination == nullptr && IsAttackedByLocomotor && LocomotorSource != nullptr) { // +0x2B0
 		LocomotorSource->LocomotorTarget = nullptr;

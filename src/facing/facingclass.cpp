@@ -3,6 +3,8 @@
 #include <cstdint>
 
 #include "game/globals.h"
+#include "library/delta3.h"
+#include "library/library.h"
 
 #include <cstdlib>
 
@@ -56,6 +58,12 @@ bool FacingClass::SetDesired(DirStruct const & facing)
 	// Only the value is compared; the padding word is ignored.
 	if (DesiredFacing.Raw == facing.Raw) {
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3.0.1): the sync log's notes.
+		if (Library::Delta3::Sync_Notes) {
+			Library::Delta3::Note_Facing(this, static_cast<int>(facing.Raw));
+		}
 	}
 	short const rate = static_cast<short>(ROT.Raw);
 	StartFacing = Current(); // inlined in the original
