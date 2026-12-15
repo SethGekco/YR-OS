@@ -104,6 +104,22 @@
 //   (Upgrade_Anim_Slot).
 // - SubterraneanSpeed= and SubterraneanHeight=, and the speed multipliers
 //   underground (Tunnel_Speed, Tunnel_Arrival, Tunnel_Depth).
+// - The Iron Curtain's and the force shield's own tints on everything
+//   (Curtain_Tinted, Curtain_Color).
+// - SHP vehicles and aircraft tinted as voxel vehicles are, and a
+//   building's animations by their own building (Effect_Tint,
+//   Effect_Light, Anim_Building).
+// - The lunar theater's shore, water, cliff and bridge sets kept with
+//   ApplyLunarFixes= (Lunar_Fixes).
+// - A MakeInfantry= animation in its house's palette lit by its cell
+//   (Infantry_Anim_Light).
+// - No invisible wall where a chrono-warped object killed as it landed
+//   stood (Warp_Died).
+// - The aircraft tracker's whole square for large ranges (Tracker_Square).
+// - A jumpjet on the ground tipped whatever its TiltCrashJumpjet=
+//   (Jumpjet_Ground_Tilt).
+// - A VoxelAnim's trailer at the piece's height (Trailer_Height).
+// - A long sonic wave's ripple inside its tables (Sonic_Size).
 // - Nobody heads into a building taken off the map (Removed_Building,
 //   Drop_Removed).
 // - A garrison with nowhere to unload keeps its occupants
@@ -125,10 +141,12 @@
 #include "library/delta4.h"
 
 #include "aircraft/aircraftclass.h"
+#include "aircraft/aircrafttrackerclass.h"
 #include "building/buildingclass.h"
 #include "bullet/bulletclass.h"
 #include "cell/cellclass.h"
 #include "foot/footclass.h"
+#include "locomotion/jumpjetlocomotionclass.h"
 #include "locomotion/locomotionclass.h"
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
@@ -145,7 +163,12 @@
 #include "library/delta3.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
+#include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
+#include "drawing/drawing.h"
 #include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "map/mapclass.h"
@@ -166,6 +189,7 @@
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "ui/inputmanagerclass.h"
+#include "wave/waveclass.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -869,6 +893,169 @@ void Read_Tunnel_Keys(TechnoTypeClass const * type, INIClass * ini)
 	if (ini->Exists(type->ID, "SubterraneanHeight")) {
 		tunnelDepths[type] = ini->ReadInteger(type->ID, "SubterraneanHeight", tunnelDepth);
 	}
+}
+
+bool Curtain_Tinted(TechnoClass const * techno)
+{
+	return In_Series() && techno != nullptr && techno->IsIronCurtained();
+}
+
+int Curtain_Color(TechnoClass const * techno, int color)
+{
+	if (!In_Series() || techno == nullptr) {
+		return color;
+	}
+	return techno->ForceShielded == 1 ? RulesClass::Instance->ForceShieldColor : RulesClass::Instance->IronCurtainColor;
+}
+
+// A [ColorAdd] entry packed for the screen's colour mode, as the drawing
+// code packs it (the modes' packings or'd, the bits above the word
+// dropped).
+unsigned Tint_Word(int index)
+{
+	ColorStruct const & colour = RulesClass::Instance->ColorAdd[index];
+	unsigned const red = colour.R;
+	unsigned const green = colour.G;
+	unsigned const blue = colour.B;
+	int const mode = Drawing::GetColorMode();
+	unsigned word = 0;
+	if (mode == 2) {
+		word |= (((red << 6) | green) << 5) | blue;
+	}
+	if (mode == 1 || mode == 2) {
+		word |= (((green >> 1) | (red << 5)) << 6) | blue;
+	}
+	word |= (((green >> 1) | (red << 5)) << 5) | blue;
+	return word & 0xFFFFu;
+}
+
+int Effect_Tint(TechnoClass const * techno, int tint)
+{
+	if (!In_Series() || techno == nullptr) {
+		return tint;
+	}
+	unsigned word = static_cast<unsigned>(tint);
+	if (techno->IsIronCurtained()) {
+		word |= Tint_Word(Curtain_Color(techno, RulesClass::Instance->IronCurtainColor));
+	}
+	if (techno->Berzerk) {
+		word |= Tint_Word(RulesClass::Instance->BerserkColor);
+	}
+	return static_cast<int>(word);
+}
+
+int Effect_Light(TechnoClass const * techno, int light)
+{
+	if (!In_Series() || techno == nullptr || !techno->IsIronCurtained()) {
+		return light;
+	}
+	return techno->GetEffectTintIntensity(light);
+}
+
+ObjectClass * Anim_Building(AnimClass const * anim, ObjectClass * found)
+{
+	if (!In_Series() || anim == nullptr) {
+		return found;
+	}
+	auto const owns = [anim](BuildingClass const * building) {
+		for (AnimClass const * const own : building->Anims) {
+			if (own == anim) {
+				return true;
+			}
+		}
+		return false;
+	};
+	// Most stand on their own building.
+	if (found != nullptr && found->WhatAmI() == AbstractType::Building && owns(static_cast<BuildingClass const *>(found))) {
+		return found;
+	}
+	for (int i = 0; i < BuildingClass::Array.Count; ++i) {
+		BuildingClass * const building = BuildingClass::Array.Items[i];
+		if (building != nullptr && owns(building)) {
+			return building;
+		}
+	}
+	return found;
+}
+
+bool Lunar_Fixes(CCINIClass * ini)
+{
+	return In_Series() && ini != nullptr && ini->ReadBool("General", "ApplyLunarFixes", false);
+}
+
+int Infantry_Anim_Light(AnimClass const * anim, int light)
+{
+	if (!In_Series() || anim == nullptr || anim->Type == nullptr || anim->Type->MakeInfantry == -1) {
+		return light;
+	}
+	CoordStruct render{};
+	anim->GetRenderCoords(&render);
+	CellStruct const cell{static_cast<short>((render.X + ((render.X >> 31) & 0xFF)) >> 8),
+		static_cast<short>((render.Y + ((render.Y >> 31) & 0xFF)) >> 8)};
+	return static_cast<short>(MapClass::Instance.GetCellAt(cell)->Intensity_Normal);
+}
+
+bool Warp_Died(FootClass const * foot)
+{
+	return In_Series() && foot != nullptr && (!foot->IsAlive || foot->InLimbo);
+}
+
+bool Tracker_Square(AircraftTrackerClass * tracker, CellStruct centre, int range)
+{
+	if (!In_Series() || tracker == nullptr) {
+		return false;
+	}
+	auto const clamp = [](int value) {
+		return static_cast<short>(value < -32768 ? -32768 : value > 32767 ? 32767 : value);
+	};
+	int const low = tracker->GetVectorIndex(CellStruct{clamp(centre.X - range), clamp(centre.Y - range)});
+	int const high = tracker->GetVectorIndex(CellStruct{clamp(centre.X + range), clamp(centre.Y + range)});
+	for (int row = low / 20; row <= high / 20; ++row) {
+		for (int column = low % 20; column <= high % 20; ++column) {
+			tracker->AppendList(column + row * 20);
+		}
+	}
+	return true;
+}
+
+bool Jumpjet_Ground_Tilt(JumpjetLocomotionClass const * locomotor)
+{
+	return In_Series() && locomotor != nullptr && locomotor->State == JumpjetLocomotionClass::Grounded;
+}
+
+int Trailer_Height(float z, int stock)
+{
+	return In_Series() ? FPU::Ftol(static_cast<double>(z)) : stock;
+}
+
+bool Sonic_Checked()
+{
+	return In_Series();
+}
+
+int Sonic_Size(WaveClass const * wave, int x, int y, int row)
+{
+	long long const offset = static_cast<long long>(x) - wave->WaveStartMiddle.X - y;
+	long long const across = offset < 0 ? -offset : offset;
+	long long const down = row < 0 ? -static_cast<long long>(row) : row;
+	long long distance;
+	if (across < 300 && down < 300) {
+		distance = static_cast<unsigned short>(WaveClass::DistanceTable[down][across]);
+	} else {
+		// The table's way: the root of x * x + y * y, truncated.
+		distance = FPU::Ftol(Math::sqrt(static_cast<double>(across * across + down * down)));
+	}
+	long long const index = distance + static_cast<unsigned>(wave->WaveEC);
+	int size;
+	if (index >= 0 && index < 500) {
+		size = WaveClass::SineTable[index];
+	} else {
+		// The table's way: sin(i / 8) * 12 + 0.49, truncated.
+		double const angle = FPU::Chop_Multiply(static_cast<double>(index), 0.125);
+		size = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::sin(angle), 12.0), 0.49));
+	}
+	size = size < 0 ? -size : size;
+	return size > 12 ? 12 : size;
 }
 
 bool Observer_Watching()

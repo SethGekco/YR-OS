@@ -45,6 +45,7 @@
 #include "game/initialvalues.h"
 #include "graphics/matrix3dmath.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "locomotion/jumpjetlocomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -493,6 +494,19 @@ void TestDrawMatrix()
 	type.TiltCrashJumpjet = false;
 	key.Value = 1;
 	Check("jumpjet matrix: a type that does not tilt", SameMatrix(jump.Draw_Matrix(&key), plain) && key.Value == ((1 << 5) | 4));
+	// Library Delta 4 (Phobos 0.4): on the ground it tips all the same; in
+	// the air not.
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	key.Value = 1;
+	Check("delta4 jumpjet matrix: grounded, tilted", SameMatrix(jump.Draw_Matrix(&key), Tilted(facing, 47, 0, -13, 0.5f, 0.0f))
+		&& key.Value == -1);
+	jump.State = JumpjetLocomotionClass::Hovering;
+	key.Value = 1;
+	Check("delta4 jumpjet matrix: in the air, a type that does not tilt", SameMatrix(jump.Draw_Matrix(&key), plain)
+		&& key.Value == ((1 << 5) | 4));
+	jump.State = JumpjetLocomotionClass::Grounded;
+	Library::Clear();
 	type.TiltCrashJumpjet = true;
 	key.Value = 1;
 	Check("jumpjet matrix: tilted", SameMatrix(jump.Draw_Matrix(&key), Tilted(facing, 47, 0, -13, 0.5f, 0.0f))

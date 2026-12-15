@@ -248,6 +248,24 @@ void TestLunar(TileLoader::DeleteWatch & watch)
 		&& c1->ToSnowTheater == 7 && c1->unknown_2A0 == 5);
 	Check("set 2: its animation", anim != nullptr && c1->TileAnimIndex == anim->GetArrayIndex()
 		&& c1->TileOffset.X == 3 && c1->TileOffset.Y == -4 && c1->TileAttachesTo == 2 && c1->TileZAdjust == 9);
+
+	// [General] ApplyLunarFixes=yes: Library Delta 4 (Phobos 0.4) keeps the
+	// shore, water and cliff sets; gamemd clears them still.
+	if (std::FILE * const file = std::fopen("LUNARMD.INI", "wb")) {
+		std::string const text = "[General]\nApplyLunarFixes=yes\n" + std::string(LunarIni + std::strlen("[General]\n"));
+		std::fwrite(text.data(), 1, text.size(), file);
+		std::fclose(file);
+	}
+	IsometricTileTypeClass::LoadTiles(5, false);
+	Check("ApplyLunarFixes=yes: cleared still", IsometricTileTypeClass::ShorePieces == -1
+		&& IsometricTileTypeClass::WaterSet == -1 && IsometricTileTypeClass::CliffSet == -1);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	IsometricTileTypeClass::LoadTiles(5, false);
+	Check("delta4 ApplyLunarFixes=yes: shore, water and cliffs kept", IsometricTileTypeClass::ShorePieces == 2
+		&& IsometricTileTypeClass::WaterSet == 2 && IsometricTileTypeClass::CliffSet == 5
+		&& IsometricTileTypeClass::BridgeSet == -1 && IsometricTileTypeClass::WaterBridge == -1);
+	Library::Clear();
 }
 
 // On demand (the temperate theater): the files only asked whether they

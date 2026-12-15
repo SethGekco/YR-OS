@@ -33,6 +33,7 @@
 #include "graphics/matrix3dmath.h"
 #include "graphics/motlib.h"
 #include "graphics/voxlib.h"
+#include "library/library.h"
 #include "runtime/fpu.h"
 #include "runtime/indexclass.h"
 #include "scenario/scenarioclass.h"
@@ -578,6 +579,23 @@ void Test_VoxelTurret()
 	Check("tint: the air strike's colour on both", voxels.size() == 2 && voxels[0].Tint == 0x4205
 		&& voxels[1].Tint == 0x4205);
 	Clear();
+	// The Iron Curtain: gamemd no colour of its own (ForceShieldColor only
+	// under a force shield); Library Delta 4 (Phobos 0.4) IronCurtainColor.
+	building.Airstrike = nullptr;
+	world.Rules.IronCurtainColor = entry;
+	building.IronCurtainTimer.Start(100);
+	building.BuildingClass::Draw(At, Bounds);
+	Check("tint: iron curtained, none", voxels.size() == 2 && voxels[0].Tint == 0 && voxels[1].Tint == 0);
+	Clear();
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	building.BuildingClass::Draw(At, Bounds);
+	Check("delta4 tint: iron curtained, IronCurtainColor", voxels.size() == 2 && voxels[0].Tint == 0x4205
+		&& voxels[1].Tint == 0x4205);
+	Clear();
+	Library::Clear();
+	building.IronCurtainTimer.Start(0);
+	world.Rules.IronCurtainColor = 0;
 	for (int y = 5; y <= 6; ++y) {
 		for (int x = 5; x <= 6; ++x) {
 			world.At(x, y).AltFlags = 0;

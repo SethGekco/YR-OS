@@ -13,6 +13,8 @@
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "wave/waveclass.h"
 
@@ -79,6 +81,28 @@ void Shaders()
 	wave.ShadeSonicPixel(13, 0, 4, &words[1]);
 	CheckIs("sonic: shaded", words[1], Pixel(10, 32, 31));
 	CheckIs("sonic: the source untouched", words[3], Pixel(10, 20, 30));
+
+	// Library Delta 4 (Phobos 0.4): the same inside the tables; past them
+	// (row 400, 300 across: distance 500, beyond the sine table too) the
+	// tables' sums: sin(62.5) * 12 + 0.49 = -3.42, size 3, RadiusTable[3]
+	// = 134 on the pixel itself (ColorData[3] 0): green 80 + 41 = 121,
+	// blue 240 + 125 cut to 255.
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	words[1] = 0;
+	wave.ShadeSonicPixel(13, 0, 4, &words[1]);
+	CheckIs("delta4 sonic: shaded as before", words[1], Pixel(10, 32, 31));
+	CheckIs("delta4 sonic size: in the tables", Library::Delta4::Sonic_Size(&wave, 13, 0, 4), 7);
+	CheckIs("delta4 sonic size: past the tables", Library::Delta4::Sonic_Size(&wave, 310, 0, 400), 3);
+	unsigned short far[1] = {Pixel(10, 20, 30)};
+	wave.ShadeSonicPixel(310, 0, 400, &far[0]);
+	CheckIs("delta4 sonic: shaded past the tables", far[0], Pixel(10, 30, 31));
+	// The sine past its end inside the distance table: distance 5 plus a
+	// phase of 600: sin(75.625) * 12 + 0.49 = 3.19, size 3.
+	wave.WaveEC = 600;
+	CheckIs("delta4 sonic size: the phase past the sine table", Library::Delta4::Sonic_Size(&wave, 13, 0, 4), 3);
+	wave.WaveEC = 0;
+	Library::Clear();
 
 	// The magnetron's: SlowSineTable[5] = 6, RadiusTable[6] = 158: blue
 	// 240 + 592 cut to 255, red 80 + 24 = 104, green kept.

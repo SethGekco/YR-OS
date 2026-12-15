@@ -14,6 +14,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha2.h"
 #include "library/alpha5.h"
+#include "library/delta4.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
@@ -202,6 +203,13 @@ void InfantryClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 	unsigned tint = 0;
 	if (Berzerk) { // +0x298
 		tint = TintWord(RulesClass::Instance->BerserkColor); // +0x18AC
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): the Iron Curtain's or the force
+		// shield's colour.
+		if (Library::Delta4::Curtain_Tinted(this)) {
+			tint |= TintWord(Library::Delta4::Curtain_Color(this, 0));
+		}
 	}
 	CoordStruct centre;
 	GetCoords(&centre); // slot 18

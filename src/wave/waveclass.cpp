@@ -5,6 +5,7 @@
 #include "game/globals.h"
 #include "layer/logicclass.h"
 #include "library/beta2.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -354,7 +355,10 @@ int Cut255(int value)
 // gamemd 0x75EDF0 WaveClass::ShadeSonicPixel(int, int, int, unsigned short*) (?)
 void WaveClass::ShadeSonicPixel(int x, int y, int row, unsigned short * pixel)
 {
-	int const size = RippleSize(*this, SineTable, x, y, row);
+	// LIBRARY Delta4 (Phobos 0.4): inside the tables however long the
+	// wave.
+	int const size = (Library::Points && Library::Delta4::Sonic_Checked()) ? Library::Delta4::Sonic_Size(this, x, y, row)
+		: RippleSize(*this, SineTable, x, y, row);
 	int const raise = RadiusTable[size];
 	unsigned short const source = pixel[ColorData[size]]; // +0x208
 	int const red = Unpack8(source, Drawing::RedShiftLeft, Drawing::RedShiftRight);

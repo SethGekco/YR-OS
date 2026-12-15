@@ -192,8 +192,11 @@ void AircraftClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 		Matrix3D camera;
 		Matrix3D product;
 		Matrix3D_MatrixMultiply(&product, GetVoxelDefaultMatrix(&camera), &bodyMatrix);
+		// LIBRARY Delta4 (Phobos 0.4): the Iron Curtain's light and tint and
+		// the berzerk's tint, as a voxel vehicle's.
 		self->Draw_A_VXL(&Type->MainVoxel, frame, bodyKey.Value, &Type->VoxelMainCache, bounds, &point, &product,
-			brightness, 0, 0); // slot 324; +0x244
+			Library::Points ? Library::Delta4::Effect_Light(this, brightness) : brightness,
+			Library::Points ? Library::Delta4::Effect_Tint(this, 0) : 0, 0); // slot 324; +0x244
 	}
 	FootClass::DrawIt(location, bounds); // 0x4DB250
 }

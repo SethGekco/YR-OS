@@ -114,8 +114,10 @@ void BuildingClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 	if (Airstrike != nullptr) { // +0x294
 		tint |= TintWord(RulesClass::Instance->LaserTargetColor); // +0x18A4
 	}
-	if (IsIronCurtained() && ForceShielded == 1) { // slot 88; +0x1C4
-		tint |= TintWord(RulesClass::Instance->ForceShieldColor); // +0x18B0
+	// LIBRARY Delta4 (Phobos 0.4): the Iron Curtain's own colour too.
+	if (IsIronCurtained() && (ForceShielded == 1 || (Library::Points && Library::Delta4::Curtain_Tinted(this)))) { // slot 88; +0x1C4
+		tint |= TintWord(Library::Points ? Library::Delta4::Curtain_Color(this, RulesClass::Instance->ForceShieldColor)
+										: RulesClass::Instance->ForceShieldColor); // +0x18B0
 	}
 	CoordStruct centre;
 	GetCoords(&centre); // slot 18
@@ -341,8 +343,10 @@ void BuildingClass::Draw(Point2D const & point, RectangleStruct const & rect)
 	if (Airstrike != nullptr) { // +0x294
 		tint = TintWord(RulesClass::Instance->LaserTargetColor); // +0x18A4
 	}
-	if (IsIronCurtained() && ForceShielded == 1) { // slot 88; +0x1C4
-		tint |= TintWord(RulesClass::Instance->ForceShieldColor); // +0x18B0
+	// LIBRARY Delta4 (Phobos 0.4): the Iron Curtain's own colour too.
+	if (IsIronCurtained() && (ForceShielded == 1 || (Library::Points && Library::Delta4::Curtain_Tinted(this)))) { // slot 88; +0x1C4
+		tint |= TintWord(Library::Points ? Library::Delta4::Curtain_Color(this, RulesClass::Instance->ForceShieldColor)
+										: RulesClass::Instance->ForceShieldColor); // +0x18B0
 	}
 	CoordStruct centre;
 	if (MapClass::Instance.GetCellAt(CellUnder(*GetCoords(&centre)))->IsShrouded()) { // slot 18; 0x487950

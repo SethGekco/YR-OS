@@ -1,6 +1,8 @@
 #include "aircraft/aircrafttrackerclass.h"
 
 #include "cell/cellclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/fixes.h"
 #include "techno/technoclass.h"
@@ -100,6 +102,12 @@ void AircraftTrackerClass::FillCurrentVector(CellClass * cell, int range)
 	CoordStruct coords;
 	cell->GetCoords(&coords); // slot 18
 	CellStruct const centre = Coord2Cell(coords);
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): every list of the square.
+		if (Library::Delta4::Tracker_Square(this, centre, range)) {
+			return;
+		}
+	}
 	// GetVectorIndex is inlined five times and the clamped neighbor step
 	// (NeighborIndex) in the arms and the first diagonal.
 	int const home = GetVectorIndex(centre);

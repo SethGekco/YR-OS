@@ -44,6 +44,7 @@
 #include "graphics/voxlib.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
@@ -655,6 +656,27 @@ void TestCopy(Rig & r)
 	Draw(r);
 	Check("Iron Curtained: the effect's light, IronCurtainColor", draws.size() == 2
 		&& draws[1].Brightness == r.Unit.GetEffectTintIntensity(905) && draws[1].Tint == static_cast<int>(4u | curtain));
+	// A force shield: gamemd IronCurtainColor still; Library Delta 4
+	// (Phobos 0.4) ForceShieldColor.
+	rules.ForceShieldColor = 5;
+	Arm(r);
+	r.Unit.IronCurtainTimer.Start(100);
+	r.Unit.ForceShielded = 1;
+	Draw(r);
+	Check("force shielded: IronCurtainColor", draws.size() == 2 && draws[1].Tint == static_cast<int>(4u | curtain));
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Arm(r);
+	r.Unit.IronCurtainTimer.Start(100);
+	Draw(r);
+	Check("delta4 force shielded: ForceShieldColor", draws.size() == 2 && draws[1].Tint == static_cast<int>(4u | berserk));
+	r.Unit.ForceShielded = 0;
+	Arm(r);
+	r.Unit.IronCurtainTimer.Start(100);
+	Draw(r);
+	Check("delta4 Iron Curtained: IronCurtainColor", draws.size() == 2 && draws[1].Tint == static_cast<int>(4u | curtain));
+	Library::Clear();
+	rules.ForceShieldColor = 0;
 
 	Arm(r);
 	r.Unit.Deactivated = true;

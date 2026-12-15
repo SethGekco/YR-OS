@@ -375,6 +375,24 @@ void TestPalettes(Scene & scene, int schemeIndex)
 	Check("its own palette, UseNormalLight: 1000", draws.size() == 1 && draws[0].Convert == scene.Own.Get()
 		&& draws[0].Brightness == 1000);
 	type.UseNormalLight = false;
+	// One that makes infantry: gamemd at TintColor still; Library Delta 4
+	// (Phobos 0.4) at the cell's normal light.
+	type.MakeInfantry = 0;
+	draws = Draw(scene, anim);
+	Check("makes infantry: its own palette at TintColor", draws.size() == 1 && draws[0].Brightness == 850);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	draws = Draw(scene, anim);
+	Check("delta4 makes infantry: at the cell's normal light", draws.size() == 1 && draws[0].Convert == scene.Own.Get()
+		&& draws[0].Brightness == 600);
+	type.UseNormalLight = true;
+	draws = Draw(scene, anim);
+	Check("delta4 makes infantry, UseNormalLight: 1000", draws.size() == 1 && draws[0].Brightness == 1000);
+	type.UseNormalLight = false;
+	type.MakeInfantry = -1;
+	draws = Draw(scene, anim);
+	Check("delta4 no infantry made: TintColor", draws.size() == 1 && draws[0].Brightness == 850);
+	Library::Clear();
 
 	// A tile animation: the cell's palette at its terrain light, before
 	// the animation's own.
@@ -485,7 +503,7 @@ void TestTint(Scene & scene, World & world)
 	world.Rules.ColorAdd[4] = ColorStruct{0x01, 0x02, 0x03};
 	world.Rules.LaserTargetColor = 3;
 	world.Rules.ForceShieldColor = 4;
-	static FakeTechno building(AbstractType::Building);
+	static FakeBuilding building;
 	building.Airstrike = Fake<AirstrikeClass>(0x10);
 	building.NextObject = nullptr;
 	cell.FirstObject = &building;
@@ -504,6 +522,14 @@ void TestTint(Scene & scene, World & world)
 	building.ForceShielded = 0;
 	draws = Draw(scene, anim);
 	Check("iron curtained, not force shielded: the airstrike's alone", draws.size() == 1 && draws[0].Tint == 0xC604);
+	// Library Delta 4 (Phobos 0.4): the Iron Curtain's own colour.
+	world.Rules.IronCurtainColor = 4;
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	draws = Draw(scene, anim);
+	Check("delta4 iron curtained: | IronCurtainColor's 0x0C63", draws.size() == 1 && draws[0].Tint == 0xCE67);
+	Library::Clear();
+	world.Rules.IronCurtainColor = 0;
 	building.ForceShielded = 1;
 	building.Airstrike = nullptr;
 	draws = Draw(scene, anim);
@@ -519,6 +545,37 @@ void TestTint(Scene & scene, World & world)
 	Drawing::ColorMode = 0;
 	draws = Draw(scene, anim);
 	Check("mode 0: 0x4204", draws.size() == 1 && draws[0].Tint == 0x4204);
+
+	// Off its building's cells: gamemd no tint, no building there; Library
+	// Delta 4 (Phobos 0.4) the tint of the building whose animation it is.
+	{
+		FakeBuilding owner;
+		owner.Airstrike = Fake<AirstrikeClass>(0x10);
+		owner.Anims[0] = anim;
+		int const buildings = BuildingClass::Array.Count;
+		BuildingClass::Array.AddItem(&owner);
+		cell.FirstObject = nullptr;
+		draws = Draw(scene, anim);
+		Check("off the building: no tint", draws.size() == 1 && draws[0].Tint == 0);
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		draws = Draw(scene, anim);
+		Check("delta4 off the building: its building's 0x4204", draws.size() == 1 && draws[0].Tint == 0x4204);
+		// On another building's cell: that one's tint in gamemd, its own in
+		// Delta 4.
+		cell.FirstObject = &building;
+		building.Airstrike = nullptr;
+		draws = Draw(scene, anim);
+		Check("delta4 on another building's cell: its own building's", draws.size() == 1 && draws[0].Tint == 0x4204);
+		Library::Clear();
+		draws = Draw(scene, anim);
+		Check("on another building's cell: that one's, none", draws.size() == 1 && draws[0].Tint == 0);
+		BuildingClass::Array.Count = buildings;
+		owner.Anims[0] = nullptr;
+		owner.Airstrike = nullptr;
+	}
+	// (Not before: the building going hears of it, and asks its strike.)
+	building.Airstrike = Fake<AirstrikeClass>(0x10);
 
 	// Shrouded: none.
 	cell.AltFlags = savedAlt & ~static_cast<unsigned>(AltCellFlag::Mapped);

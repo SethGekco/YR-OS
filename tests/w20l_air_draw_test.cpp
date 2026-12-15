@@ -25,6 +25,7 @@
 
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
+#include "drawing/drawing.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/matrix3d.h"
@@ -396,6 +397,35 @@ void TestDraw(ShapeSpy::Spy & spy)
 	Check("draw: the nuclear flash does not light aircraft", Body(*plane, 2, 2, 333));
 	NukeFlash::Status = 0;
 	PsyDom::Status = 0;
+
+	// Berzerk and under the Iron Curtain: gamemd draws an aircraft
+	// untinted at its own light; Library Delta 4 (Phobos 0.4) as a voxel
+	// vehicle: the effect's light, IronCurtainColor and BerserkColor.
+	{
+		int const savedMode = Drawing::ColorMode;
+		Drawing::ColorMode = 0;
+		RulesClass & rules = *RulesClass::Instance;
+		ColorStruct const savedColour = rules.ColorAdd[3];
+		rules.ColorAdd[3] = ColorStruct{1, 1, 2}; // 0x402 in mode 0
+		rules.BerserkColor = 3;
+		rules.IronCurtainColor = 3;
+		plane->Berzerk = true;
+		plane->IronCurtainTimer.Start(100);
+		Draw(spy, *plane);
+		Check("draw: berzerk, iron curtained: untinted", Body(*plane, 2, 2, 333));
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Draw(spy, *plane);
+		Check("delta4 draw: berzerk, iron curtained: the effect's light, tinted", plane->Drawn.size() == 1
+			&& plane->Drawn[0].Intensity == plane->GetEffectTintIntensity(333) && plane->Drawn[0].Tint == 0x402);
+		Library::Clear();
+		plane->Berzerk = false;
+		plane->IronCurtainTimer.Start(0);
+		rules.BerserkColor = 0;
+		rules.IronCurtainColor = 0;
+		rules.ColorAdd[3] = savedColour;
+		Drawing::ColorMode = savedMode;
+	}
 
 	// Over a bridge head whose west neighbour is a head: at 500 (not
 	// below 416) the shadow is made at a bridge's height, 26 higher.

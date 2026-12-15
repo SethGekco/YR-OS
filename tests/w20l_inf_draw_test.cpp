@@ -29,6 +29,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
@@ -565,6 +566,30 @@ void TestDraw()
 	Draw(*s);
 	Check("draw: berzerk over a shrouded cell: no tint", Body(*s, at, 320, 0));
 	cell.AltFlags |= static_cast<unsigned>(AltCellFlag::Mapped);
+
+	// Under the Iron Curtain: gamemd no tint; Library Delta 4 (Phobos 0.4)
+	// IronCurtainColor, and ForceShieldColor under a force shield.
+	s->Berzerk = false;
+	world->Rules.IronCurtainColor = 3;
+	s->IronCurtainTimer.Start(100);
+	Draw(*s);
+	Check("draw: iron curtained: no tint", s->Draws.size() == 1 && s->Draws[0].Tint == 0);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Draw(*s);
+	Check("delta4 draw: iron curtained: IronCurtainColor", s->Draws.size() == 1 && s->Draws[0].Tint == 0x402);
+	world->Rules.IronCurtainColor = 0;
+	world->Rules.ForceShieldColor = 3;
+	s->ForceShielded = 1;
+	Draw(*s);
+	Check("delta4 draw: force shielded: ForceShieldColor", s->Draws.size() == 1 && s->Draws[0].Tint == 0x402);
+	Library::Clear();
+	s->ForceShielded = 0;
+	world->Rules.ForceShieldColor = 0;
+	s->IronCurtainTimer.Start(0);
+	Draw(*s);
+	Check("draw: the curtain over: no tint", Body(*s, at, 320, 0));
+	s->Berzerk = true;
 
 	// In a tunnel (a tube at the zero cell; the map coordinates asked
 	// first are its exit's): only selectable, the image not asked for.

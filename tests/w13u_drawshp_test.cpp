@@ -24,6 +24,7 @@
 
 #include "bullettype/bullettypeclass.h"
 #include "convert/convertclass.h"
+#include "drawing/drawing.h"
 #include "graphics/blitters.h"
 #include "graphics/matrix3d.h"
 #include "graphics/matrix3dmath.h"
@@ -33,6 +34,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
+#include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
@@ -581,6 +583,38 @@ void TestTurret(UnitTypeClass & type)
 	draws.clear();
 	unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
 	Check("delta4: no offset, the centre", draws.size() == 3 && draws[1].Location == (Point2D{128, 128}));
+	// Berzerk and under the Iron Curtain: as a voxel vehicle, the effect's
+	// light, IronCurtainColor and BerserkColor or'd into the tint; gamemd
+	// draws an SHP vehicle as it is.
+	{
+		int const savedMode = Drawing::ColorMode;
+		Drawing::ColorMode = 0;
+		RulesClass & rules = *RulesClass::Instance;
+		ColorStruct const savedColour = rules.ColorAdd[3];
+		rules.ColorAdd[3] = ColorStruct{1, 1, 2}; // 0x402 in mode 0
+		rules.BerserkColor = 3;
+		unit.Berzerk = true;
+		draws.clear();
+		unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
+		Check("delta4 berzerk: BerserkColor or'd in", draws.size() == 3 && draws[2].Tint == (4 | 0x402)
+			&& draws[2].Brightness == 905);
+		unit.Berzerk = false;
+		rules.IronCurtainColor = 3;
+		unit.IronCurtainTimer.Start(100);
+		draws.clear();
+		unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
+		Check("delta4 iron curtained: the effect's light, IronCurtainColor", draws.size() == 3
+			&& draws[2].Tint == (4 | 0x402) && draws[2].Brightness == unit.GetEffectTintIntensity(905));
+		Library::Clear();
+		draws.clear();
+		unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
+		Check("iron curtained: as it is", draws.size() == 3 && draws[2].Tint == 4 && draws[2].Brightness == 905);
+		unit.IronCurtainTimer.Start(0);
+		rules.BerserkColor = 0;
+		rules.IronCurtainColor = 0;
+		rules.ColorAdd[3] = savedColour;
+		Drawing::ColorMode = savedMode;
+	}
 	Library::Clear();
 
 	if constexpr (Fixes::Enabled) {

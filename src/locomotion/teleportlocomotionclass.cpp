@@ -558,7 +558,14 @@ bool TeleportLocomotionClass::Clear_Landing(CoordStruct coords, bool settle)
 		foot->MarkAllOccupationBits(LastCoords); // slot 60
 	}
 	CoordStruct const marked = IsZero(LastCoords) ? foot->Location : LastCoords;
-	foot->MarkAllOccupationBits(marked); // slot 60
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): not by one killed as it landed.
+		if (!Library::Delta4::Warp_Died(foot)) {
+			foot->MarkAllOccupationBits(marked); // slot 60
+		}
+	} else {
+		foot->MarkAllOccupationBits(marked); // slot 60
+	}
 	return true;
 }
 

@@ -10,6 +10,7 @@
 #include "runtime/structures.h"
 
 class AbstractClass;
+class AircraftTrackerClass;
 class AnimClass;
 class AnimTypeClass;
 class BuildingClass;
@@ -26,6 +27,7 @@ class INIClass;
 class InfantryClass;
 class LightConvertClass;
 struct ILocomotion;
+class JumpjetLocomotionClass;
 class LocomotionClass;
 struct Matrix3D;
 union VoxelIndexKey;
@@ -43,6 +45,7 @@ class TechnoTypeClass;
 class UnitClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
+class WaveClass;
 
 namespace Library {
 namespace Delta4 {
@@ -703,6 +706,74 @@ int Tunnel_Arrival(FootClass const * foot);
 int Tunnel_Depth(FootClass const * foot);
 void Read_Tunnel_Rules(CCINIClass * ini);
 void Read_Tunnel_Keys(TechnoTypeClass const * type, INIClass * ini);
+// Curtain_Tinted, Curtain_Color (delta4fixes.cpp; UnitClass::DrawAsVXL,
+// BuildingClass's two drawings, AnimClass::Draw_It for a building's
+// animation, InfantryClass::Draw_It): from Delta 4 an object under the Iron
+// Curtain is tinted IronCurtainColor and one under a force shield
+// ForceShieldColor, whatever it is. gamemd tinted a voxel vehicle
+// IronCurtainColor under either, a building (and its animations)
+// ForceShieldColor under a force shield and nothing under the Iron
+// Curtain, and a soldier nothing. Curtain_Color answers `color` before
+// Delta 4.
+bool Curtain_Tinted(TechnoClass const * techno);
+int Curtain_Color(TechnoClass const * techno, int color);
+// Effect_Tint, Effect_Light (delta4fixes.cpp; UnitClass::DrawAsSHP,
+// AircraftClass::DrawIt), Anim_Building (AnimClass::Draw_It; 0.4's fix):
+// from Delta 4 an SHP vehicle and an aircraft take the tints a voxel
+// vehicle takes: the Iron Curtain's light and colour (the force shield's
+// colour under one), and BerserkColor; or'd into `tint`, the light from
+// `light`. gamemd drew them untinted at their own light. A building's
+// animation takes the tint of the building whose animation it is, wherever
+// it stands; gamemd that of the building on the animation's cell, none
+// off the building. Anim_Building answers `found` (the cell's) before
+// Delta 4 or when no building has the animation.
+int Effect_Tint(TechnoClass const * techno, int tint);
+int Effect_Light(TechnoClass const * techno, int light);
+ObjectClass * Anim_Building(AnimClass const * anim, ObjectClass * found);
+// Lunar_Fixes (delta4fixes.cpp; IsometricTileTypeClass::LoadTiles): from
+// Delta 4 lunarmd.ini's [General] ApplyLunarFixes=yes keeps the
+// ShorePieces, WaterSet, CliffSet, WaterCliffs, WaterBridge, BridgeSet and
+// WoodBridgeSet the theater INI gives; gamemd (and no) clears them for the
+// lunar theater. `ini` is the theater INI.
+bool Lunar_Fixes(CCINIClass * ini);
+// Infantry_Anim_Light (delta4fixes.cpp; AnimClass::Draw_It): from Delta 4
+// a MakeInfantry= animation drawn in its house's palette (UseNormalLight=
+// no) takes its cell's light as it is now, as the other animations do;
+// gamemd kept the light it was given (`light`, its TintColor; 1000 for a
+// mutation).
+int Infantry_Anim_Light(AnimClass const * anim, int light);
+// Warp_Died (delta4fixes.cpp; TeleportLocomotionClass::Clear_Landing):
+// from Delta 4 an object the Chronosphere killed as it landed (on an Iron
+// Curtained or uncrushable object) does not mark the cells it left as its
+// own again; gamemd marked them after the kill, an invisible wall there.
+bool Warp_Died(FootClass const * foot);
+// Tracker_Square (delta4fixes.cpp; AircraftTrackerClass::FillCurrentVector,
+// which target scans and CellSpread= detonations ask for the objects in
+// the air): from Delta 4 every list of the square `range` cells around
+// `centre` spans, row by row; true when it filled them. gamemd walks the
+// four arms, the diagonals as long as the shorter arm and two knight's
+// moves, which past two lists out leaves lists of the square out, and the
+// aircraft in them.
+bool Tracker_Square(AircraftTrackerClass * tracker, CellStruct centre, int range);
+// Jumpjet_Ground_Tilt (delta4fixes.cpp; JumpjetLocomotionClass::Draw_Matrix):
+// from Delta 4 a jumpjet standing on the ground (Grounded) is drawn tipped
+// by its AngleRotatedSideways / Forwards whatever its TiltCrashJumpjet=;
+// gamemd tipped only a TiltCrashJumpjet= type, in the air or not.
+bool Jumpjet_Ground_Tilt(JumpjetLocomotionClass const * locomotor);
+// Trailer_Height (delta4fixes.cpp; VoxelAnimClass::Update): from Delta 4 a
+// VoxelAnim's TrailerAnim= is made at the piece's own height, its tumble's
+// `z` truncated; gamemd scaled the height by about 6.97 (`stock`), the
+// trailer far above the piece.
+int Trailer_Height(float z, int stock);
+// Sonic_Checked, Sonic_Size (delta4fixes.cpp; WaveClass::ShadeSonicPixel):
+// from Delta 4 the size of a sonic wave's ripple at (x, y) of row `row` is
+// looked up only inside the distance (300 by 300) and sine (500) tables
+// and worked out the tables' way beyond them, 0 to 12; gamemd read on past
+// both tables (and RadiusTable and ColorData with what it found) once the
+// wave was long enough, and crashed. Sonic_Checked says whether to ask
+// Sonic_Size (in the series).
+bool Sonic_Checked();
+int Sonic_Size(WaveClass const * wave, int x, int y, int row);
 // Spawn_Removed (delta4fixes.cpp; TechnoClass::PointerExpired): from
 // Delta 4 a carrier's spawn deleted while it still has health (removed
 // from the game, not killed: `removed` set) is lost like a dead one: its

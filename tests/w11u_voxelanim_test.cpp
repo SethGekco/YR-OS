@@ -13,10 +13,12 @@
 #include "fakes.h"
 
 #include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/matrix3d.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
@@ -170,6 +172,47 @@ void Test()
 	Check("flight: the tumble moved once, the duration down", flying->Bounce.Coords.X == 1010.5f
 		&& flying->Duration == 4 && flying->IsAlive);
 	Check("flight: at the tumble's position", flying->Location == CoordStruct{1010, 2000, 300});
+
+	// A trailer every other frame: gamemd's at the height scaled (300 by
+	// sqrt(131072) and 0.019245..., 2090); Library Delta 4 (Phobos 0.4)
+	// at the piece's own (300).
+	{
+		static AnimTypeClass trailer;
+		type.TrailerAnim = &trailer;
+		int const savedFrame = Unsorted::CurrentFrame;
+		Unsorted::CurrentFrame = 4;
+		// In a game the trailer is placed (unlimboed) where it is made.
+		Game::IsActive = true;
+		TestPiece * const trailed = MakePiece(type, here, 5);
+		int const before = AnimClass::Array.Count;
+		trailed->Update();
+		Check("trailer: one made", AnimClass::Array.Count == before + 1);
+		if (AnimClass::Array.Count == before + 1) {
+			CoordStruct const at = AnimClass::Array.Items[before]->Location;
+			Check("trailer: at the height scaled", at.X == 1000 && at.Y == 2000 && at.Z == 2090);
+		}
+		Unsorted::CurrentFrame = 5;
+		trailed->Update();
+		Check("trailer: none on an odd frame", AnimClass::Array.Count == before + 1);
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Unsorted::CurrentFrame = 6;
+		TestPiece * const fixed = MakePiece(type, here, 5);
+		fixed->Update();
+		Check("delta4 trailer: one made", AnimClass::Array.Count == before + 2);
+		if (AnimClass::Array.Count == before + 2) {
+			CoordStruct const at = AnimClass::Array.Items[before + 1]->Location;
+			Check("delta4 trailer: at the piece's height", at.X == 1000 && at.Y == 2000 && at.Z == 300);
+		}
+		Library::Clear();
+		trailed->TimeToDie = true;
+		trailed->Update();
+		fixed->TimeToDie = true;
+		fixed->Update();
+		Unsorted::CurrentFrame = savedFrame;
+		Game::IsActive = false;
+		type.TrailerAnim = nullptr;
+	}
 
 	// A meteor gets the gravity back every frame: the tumble takes 1.5 off
 	// the Z speed of -3, the meteor adds it again.

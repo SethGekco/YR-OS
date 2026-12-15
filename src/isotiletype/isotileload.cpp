@@ -8,6 +8,7 @@
 #include "game/game.h"
 #include "ini/cciniclass.h"
 #include "library/alpha2.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
@@ -612,7 +613,8 @@ void IsometricTileTypeClass::LoadTiles(int theater, bool demandLoad)
 			tile->NonMarbleMadnessTile = SetStarts[tile->NonMarbleMadnessTile] + offset;
 		}
 	}
-	if (theater == 5) {
+	// LIBRARY Delta4 ApplyLunarFixes= (Phobos 0.4): the sets kept.
+	if (theater == 5 && !(Library::Points && Library::Delta4::Lunar_Fixes(&ini))) {
 		ShorePieces = -1;
 		WaterSet = -1;
 		CliffSet = -1;

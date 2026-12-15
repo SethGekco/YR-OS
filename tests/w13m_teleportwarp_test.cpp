@@ -24,6 +24,7 @@
 #include "infantry/infantryclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "locomotion/teleportlocomotionclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -216,6 +217,20 @@ void TestClearLanding()
 		victim.Curtained = true;
 		Check("curtained there: clear", loco.Clear_Landing(Centre(8, 8), false));
 		Check("curtained there: the warper hurt", KilledBy(tank, 1, 300) && victim.DamagesReceived == 1);
+		// The warper dead of it (as the damage would leave it): gamemd
+		// marks the cells it left again; Library Delta 4 (Phobos 0.4) not.
+		int const marks = tank.MarksSet;
+		tank.IsAlive = false;
+		loco.Clear_Landing(Centre(8, 8), false);
+		Check("curtained there, the warper dead: marked again", tank.MarksSet == marks + 1);
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		loco.Clear_Landing(Centre(8, 8), false);
+		Check("delta4 curtained there, the warper dead: not marked", tank.MarksSet == marks + 1);
+		tank.IsAlive = true;
+		loco.Clear_Landing(Centre(8, 8), false);
+		Check("delta4 curtained there, the warper alive: marked", tank.MarksSet == marks + 2);
+		Library::Clear();
 		victim.Curtained = false;
 		// On the bridge over a bridge head (with bit 0x200, which a bridge
 		// head without blocks): the bridge's list.

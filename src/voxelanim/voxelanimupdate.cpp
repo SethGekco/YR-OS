@@ -9,6 +9,7 @@
 #include "game/initialvalues.h"
 #include "graphics/surface.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma10.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -108,9 +109,13 @@ void VoxelAnimClass::Update()
 		// height scaled by sqrt(131072) (0xB1D170) and 0.019245008972988385
 		// (0x7F6500) and rounded (a quirk of the executable kept).
 		if (Type->TrailerAnim != nullptr && Unsorted::CurrentFrame % 2 == 0) { // +0x2EC
+			// LIBRARY Delta4 (Phobos 0.4): at the piece's own height.
 			CoordStruct const at{FPU::Ftol(Bounce.Coords.X), FPU::Ftol(Bounce.Coords.Y), // +0xC8
-				FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Multiply(Bounce.Coords.Z, InitialValues::g_b1d170),
-					0.019245008972988385), 0.5))};
+				Library::Points
+					? Library::Delta4::Trailer_Height(Bounce.Coords.Z, FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(
+						FPU::Chop_Multiply(Bounce.Coords.Z, InitialValues::g_b1d170), 0.019245008972988385), 0.5)))
+					: FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Multiply(Bounce.Coords.Z, InitialValues::g_b1d170),
+						0.019245008972988385), 0.5))};
 			MakeAnim(Type->TrailerAnim, at, 1, 0x600u, 0);
 		}
 		int const bounce = Bounce.Update(); // 0x439B00, +0xB0

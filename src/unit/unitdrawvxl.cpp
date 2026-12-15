@@ -4,6 +4,7 @@
 #include "unit/unitclass.h"
 
 #include "library/delta2.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
@@ -383,7 +384,10 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 	int colour = tint;
 	if (IsIronCurtained()) { // slot 88
 		light = GetEffectTintIntensity(light); // 0x70E360
-		colour |= static_cast<int>(TintWord(RulesClass::Instance->IronCurtainColor)); // 0x8871E0; +0x18A8
+		// LIBRARY Delta4 (Phobos 0.4): the force shield's own colour.
+		colour |= static_cast<int>(TintWord(Library::Points
+				? Library::Delta4::Curtain_Color(this, RulesClass::Instance->IronCurtainColor)
+				: RulesClass::Instance->IronCurtainColor)); // 0x8871E0; +0x18A8
 	}
 	if (Berzerk) { // +0x298
 		colour |= static_cast<int>(TintWord(RulesClass::Instance->BerserkColor)); // +0x18AC

@@ -162,7 +162,9 @@ void AnimClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 	} else if (LightConvert != nullptr) { // +0xD4
 		convert = LightConvert;
 		if (!Type->UseNormalLight) {
-			brightness = TintColor; // +0xFC
+			// LIBRARY Delta4 (Phobos 0.4): a MakeInfantry= animation lit by
+			// its cell.
+			brightness = Library::Points ? Library::Delta4::Infantry_Anim_Light(this, TintColor) : TintColor; // +0xFC
 		}
 	} else {
 		convert = ParticleClass::AnimPalette; // 0x87F6C0 (ANIM.PAL; MERGE: a FileSystem name)
@@ -216,14 +218,21 @@ void AnimClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 	if (IsBuildingAnim) { // +0x118
 		CoordStruct coords{};
 		CoordStruct const * const at = GetCoords(&coords); // slot 18
-		ObjectClass * const object = MapClass::Instance.GetTargetCell(Point2D{at->X, at->Y})->GetBuilding(); // 0x47C520
+		// LIBRARY Delta4 (Phobos 0.4): the building whose animation it is.
+		ObjectClass * const object = Library::Points
+			? Library::Delta4::Anim_Building(this, MapClass::Instance.GetTargetCell(Point2D{at->X, at->Y})->GetBuilding())
+			: MapClass::Instance.GetTargetCell(Point2D{at->X, at->Y})->GetBuilding(); // 0x47C520
 		if (object != nullptr) {
 			TechnoClass const * const building = static_cast<TechnoClass const *>(object);
 			if (building->Airstrike != nullptr) { // +0x294
 				tint |= AnimTintWord(RulesClass::Instance->LaserTargetColor); // +0x18A4
 			}
-			if (building->IsIronCurtained() && building->ForceShielded == 1) { // slot 88, +0x1C4
-				tint |= AnimTintWord(RulesClass::Instance->ForceShieldColor); // +0x18B0
+			// LIBRARY Delta4 (Phobos 0.4): the Iron Curtain's own colour too.
+			if (building->IsIronCurtained()
+				&& (building->ForceShielded == 1 || (Library::Points && Library::Delta4::Curtain_Tinted(building)))) { // slot 88, +0x1C4
+				tint |= AnimTintWord(Library::Points
+						? Library::Delta4::Curtain_Color(building, RulesClass::Instance->ForceShieldColor)
+						: RulesClass::Instance->ForceShieldColor); // +0x18B0
 			}
 		}
 	}

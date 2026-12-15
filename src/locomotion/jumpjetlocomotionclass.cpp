@@ -177,7 +177,10 @@ Matrix3D OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Draw_Matrix(VoxelIndexKey * 
 	TechnoClass const * const techno = static_cast<TechnoClass const *>(LinkedTo);
 	// Each angle as a float against the double 0.005 (0x7E44E8); the
 	// forward angle is only looked at when the sideways one is small.
-	if (!LinkedTo->GetTechnoType()->TiltCrashJumpjet // +0xD22
+	// LIBRARY Delta4 (Phobos 0.4): one on the ground tips whatever its
+	// TiltCrashJumpjet=.
+	if (!(LinkedTo->GetTechnoType()->TiltCrashJumpjet // +0xD22
+			|| (Library::Points && Library::Delta4::Jumpjet_Ground_Tilt(this)))
 		|| !(std::fabs(static_cast<double>(techno->AngleRotatedSideways)) >= 0.005     // +0x328
 			|| std::fabs(static_cast<double>(techno->AngleRotatedForwards)) >= 0.005)) { // +0x32C
 		return LocomotionClass::Draw_Matrix(key); // 0x55A730, not through the vtable

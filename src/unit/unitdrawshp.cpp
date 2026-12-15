@@ -274,7 +274,10 @@ void UnitClass::DrawAsSHP(Point2D location, RectangleStruct bounds, int brightne
 	}
 
 	int const intensity = GetFlashingIntensity(brightness); // slot 281
-	DrawObject(screen, location, bounds, intensity, tint); // slot 343
+	// LIBRARY Delta4 (Phobos 0.4): the Iron Curtain's light and tint and
+	// the berzerk's tint, as a voxel vehicle's.
+	DrawObject(screen, location, bounds, Library::Points ? Library::Delta4::Effect_Light(this, intensity) : intensity,
+		Library::Points ? Library::Delta4::Effect_Tint(this, tint) : tint); // slot 343
 	DSurface::Temp->FillRect(UnitClass::TerrainPaletteArea, 0); // slot 5; 0xB1CFC0
 	DSurface::Temp = screen;
 	TerrainPalette = false;

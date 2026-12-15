@@ -21,6 +21,7 @@
 
 #include "aircraft/aircrafttrackerclass.h"
 #include "cell/cellclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 
 #include <cstdint>
@@ -144,6 +145,35 @@ int main()
 		tracker.FillCurrentVector(&cell, 1);
 		Check("FillCurrentVector: appends to what is there", tracker.CurrentVector.Count == 26 && tracker.CurrentVector.Items[25] == Marker(210));
 		tracker.CurrentVector.Count = 0;
+	}
+	{
+		// Range 65, seven lists across: gamemd 33 of the square's 49
+		// (arms, diagonals, knight's moves); Library Delta 4 (Phobos 0.4)
+		// all 49, row by row.
+		tracker.FillCurrentVector(&cell, 65);
+		Check("FillCurrentVector: range 65, 33 lists", tracker.CurrentVector.Count == 33);
+		tracker.CurrentVector.Count = 0;
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		tracker.FillCurrentVector(&cell, 65);
+		int square[49];
+		int n = 0;
+		for (int row = 7; row <= 13; ++row) {
+			for (int column = 7; column <= 13; ++column) {
+				square[n++] = column + row * 20;
+			}
+		}
+		Check("delta4 FillCurrentVector: range 65, the square's 49 lists", Holds(tracker, square, 49));
+		tracker.CurrentVector.Count = 0;
+		// At the map's corner the square clamps onto the map.
+		CellStruct const saved = cell.MapCoords;
+		cell.MapCoords = CellStruct{5, 5};
+		int const corner[] = {0, 1, 20, 21};
+		tracker.FillCurrentVector(&cell, 25);
+		Check("delta4 FillCurrentVector: the corner's square", Holds(tracker, corner, 4));
+		tracker.CurrentVector.Count = 0;
+		cell.MapCoords = saved;
+		Library::Clear();
 	}
 	{
 		// A range under 2 counts as 1: with one cell per list (bounds 20 by
