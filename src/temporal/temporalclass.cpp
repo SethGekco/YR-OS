@@ -352,6 +352,12 @@ void TemporalClass::Fire(TechnoClass * target)
 	if (targets != nullptr && targets->Target != nullptr) {
 		targets->LetGo();
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): an open-topped target's passengers'
+		// too, and what its locomotor warhead holds.
+		Library::Delta4::Passengers_Let_Go(Target);
+		Library::Delta4::Warped_Lets_Go(Target);
+	}
 	if (HouseClass::CurrentPlayer != nullptr) {
 		Target->Deselect(); // slot 84
 	}

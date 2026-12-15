@@ -5,6 +5,7 @@
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma12.h"
 #include "library/gamma5.h"
 #include "library/library.h"
@@ -136,7 +137,9 @@ void TechnoClass::UpdateCloak(bool force)
 				aimers.Items[i]->SetTarget(this); // slot 242
 			}
 		}
-		if (WhatAmI() == AbstractType::Unit && !Owner->IsControlledByHuman()) { // 0x50B730
+		// LIBRARY Delta4 (Phobos 0.4): it stays.
+		if (WhatAmI() == AbstractType::Unit && !Owner->IsControlledByHuman() // 0x50B730
+			&& !(Library::Points && Library::Delta4::Cloak_Stays())) {
 			Scatter(CoordStruct{0, 0, 0}, true, false); // slot 93; 0xB0EA90
 		}
 		return;

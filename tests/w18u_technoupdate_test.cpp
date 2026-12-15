@@ -348,6 +348,26 @@ void TestTargets(Rig & r)
 	Run(r);
 	CheckIs("overpower: an enemy cannot be overpowered", r.Unit.TargetsSet, 1);
 
+	// Library Delta 4 (Phobos 0.4): AttackFriendlies= keeps an allied
+	// target; gamemd drops it every frame.
+	Arm(r);
+	r.Unit.Target = &r.Victim;
+	r.Unit.Destination = &r.Victim;
+	r.Victim.Owner = &r.House;
+	r.Type.AttackFriendlies = true;
+	Run(r);
+	Check("overpower: AttackFriendlies, gamemd drops it", r.Unit.TargetsSet == 1 && r.Unit.LastTargetSet == nullptr);
+	Arm(r);
+	r.Unit.Target = &r.Victim;
+	r.Unit.Destination = &r.Victim;
+	r.Victim.Owner = &r.House;
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Run(r);
+	Library::Clear();
+	CheckIs("delta4 overpower: AttackFriendlies keeps it", r.Unit.TargetsSet, 0);
+	r.Type.AttackFriendlies = false;
+
 	// A healer (negative damage) gives up what it cannot overpower: a
 	// computer's in a campaign, a human's in a multiplayer game.
 	WeaponTypeClass & medic = *new WeaponTypeClass;

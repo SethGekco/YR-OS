@@ -10,6 +10,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
 #include "library/gamma12a.h"
@@ -153,6 +154,13 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 		TechnoClass::ReceiveCommand(from, command, data); // the answer is dropped
 		if (!HasPower) { // +0x660
 			return RadioCommand::AnswerNegative;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): an absorber with no room left,
+			// or a soldier bigger than SizeLimit=.
+			if (Library::Delta4::Absorber_Full(this, from)) {
+				return RadioCommand::AnswerNegative;
+			}
 		}
 		type = Type;
 		if (type->UnitRepair && ContainsLink(from) // 0x65AD50
@@ -392,6 +400,13 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 		// LIBRARY Gamma10 (Ares 0.E): a tunnel entrance as an absorber.
 		if (Library::Points ? (type->UnitAbsorb || type->InfantryAbsorb || Library::Gamma10::Is_Tunnel(this))
 			: (type->UnitAbsorb || type->InfantryAbsorb)) {
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 (Phobos 0.4): not past Passengers= or
+				// SizeLimit=.
+				if (Library::Delta4::Absorber_Full(this, from)) {
+					return RadioCommand::AnswerNegative;
+				}
+			}
 			return RadioCommand::AnswerPositive;
 		}
 		if (type->UnitRepair || type->UnitReload || type->Hospital || type->Armory) { // +0x16AA

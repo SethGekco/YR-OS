@@ -29,6 +29,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "object/pointerexpirednotification.h"
 #include "trigger/destroyedobjects.h"
@@ -569,6 +570,24 @@ void Test_CanLoad(World &)
 		Check("absorb: no free link needed", site.Ask(&soldier, CanLoad) == Positive);
 		site.Building.RadioLinks.Items[0] = nullptr;
 		site.Building.RadioLinks.Items[1] = nullptr;
+
+		// Library Delta 4 (Phobos 0.4): asked again on the way in and at
+		// the door; gamemd lets a soldier in past Passengers=.
+		RadioCommand const Loading = Command(14);
+		RadioCommand const Complete = Command(21);
+		site.Building.Passengers.NumPassengers = 2;
+		Check("absorb, full: complete enter, positive", site.Ask(&soldier, Complete) == Positive);
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Check("delta4 absorb, full: loading refused", site.Ask(&soldier, Loading) == Negative);
+		Check("delta4 absorb, full: complete enter refused", site.Ask(&soldier, Complete) == Negative);
+		site.Building.Passengers.NumPassengers = 1;
+		Check("delta4 absorb, room: complete enter, positive", site.Ask(&soldier, Complete) == Positive);
+		infantryType.TechnoTypeClass::Size = 3.5;
+		Check("delta4 absorb, too big: complete enter refused", site.Ask(&soldier, Complete) == Negative);
+		infantryType.TechnoTypeClass::Size = 1.0;
+		Library::Clear();
+		site.Building.Passengers.NumPassengers = 0;
 	}
 	{
 		// Bunkers and repair bays ask whether the visitor is on the depot.

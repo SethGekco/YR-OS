@@ -87,8 +87,10 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 	BuildingClass const * const building = static_cast<BuildingClass const *>(object);
 
 	// An engineer at a bomb it can see: disarm it.
+	// LIBRARY Delta4 (Phobos 0.4): only with a BombDisarm= weapon.
 	if (Type->Engineer && Owner->IsControlledByCurrentPlayer() // +0x6C0, +0xEC3; +0x21C, 0x50B6F0
-		&& object->AttachedBomb != nullptr && object->BombVisible) { // +0x38, +0x68
+		&& object->AttachedBomb != nullptr && object->BombVisible // +0x38, +0x68
+		&& !(Library::Points && Library::Delta4::No_Disarm(this))) {
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma1 IvanBomb.Detachable= (Ares 0.1): not for a
 			// bomb that cannot be taken off.
@@ -130,9 +132,23 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 			if ((Library::Points ? object->GetHealthPercentage() == yellow || !Library::Gamma11::Engineer_Repairable(type)
 								 : object->GetHealthPercentage() == yellow)
 				&& !rubble) {
+				if constexpr (Library::Points) {
+					// LIBRARY Delta4 (Phobos 0.4): no repair needed, and
+					// the building takes it in: Enter.
+					if (!Library::Delta3::Engineer_Grinds(this, building)
+						&& Library::Delta4::Engineer_Enters(this, building, false, ignoreForce)) {
+						return 3;
+					}
+				}
 				// LIBRARY Delta3 (Phobos 0.3): only its own house's grinder
 				// that takes soldiers.
 				return (Library::Points ? Library::Delta3::Engineer_Grinds(this, building) : type->Grinding) ? 11 : 32; // +0x16AD
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 (Phobos 0.4): Force Move puts it in instead.
+				if (Library::Delta4::Engineer_Enters(this, building, true, ignoreForce)) {
+					return 3;
+				}
 			}
 			return 29;
 		}

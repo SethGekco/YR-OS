@@ -79,6 +79,24 @@
 // - A soldier whose SpeedType moves on water or rock lives standing there
 //   (May_Stand).
 // - An airburst's bomblets keep AirburstWeapon (Airburst_Weapon).
+// - The disarm cursor only with a BombDisarm= weapon (No_Disarm).
+// - A frozen open-topped transport's passengers stop warping
+//   (Passengers_Let_Go).
+// - A full infantry absorber turns soldiers away (Absorber_Full).
+// - A spawn deleted alive frees its node (Spawn_Removed).
+// - A computer player's vehicle does not scatter as it cloaks
+//   (Cloak_Stays).
+// - A locomotor warhead's hold ends when a non-vehicle firer stops firing
+//   or the holder is warped (Firer_Lets_Go, Warped_Lets_Go).
+// - An engineer enters an allied building that needs no repair, or with
+//   Force Move one that does (Engineer_Enters).
+// - A computer's AttackFriendlies= object keeps an allied target
+//   (Friendly_Kept).
+// - A building captured during its buildup finishes it (Mid_Buildup).
+// - Nobody heads into a building taken off the map (Removed_Building,
+//   Drop_Removed).
+// - A garrison with nowhere to unload keeps its occupants
+//   (Keeps_Occupants), and is redrawn once they are out (Occupants_Out).
 // - An open-topped temporal holds a building as far as its range reaches
 //   (Warp_Reach).
 // - No bib under the build-up shape (Bib_Hidden).
@@ -95,6 +113,7 @@
 
 #include "library/delta4.h"
 
+#include "aircraft/aircraftclass.h"
 #include "building/buildingclass.h"
 #include "bullet/bulletclass.h"
 #include "cell/cellclass.h"
@@ -115,15 +134,20 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "map/mapclass.h"
+#include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "ground/groundtype.h"
 #include "mission/missioncontrolclass.h"
 #include "spawn/slavemanagerclass.h"
+#include "spawn/spawnmanagerclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
+#include "temporal/temporalclass.h"
 #include "trigger/tactionclass.h"
 #include "types/technotypeclass.h"
+#include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
+#include "ui/inputmanagerclass.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -529,6 +553,162 @@ int Warp_Reach(TechnoClass const * target, int limit)
 	}
 	BuildingTypeClass const * const type = static_cast<BuildingClass const *>(target)->Type;
 	return limit + (type->GetFoundationHeight(false) + type->GetFoundationWidth()) * 64;
+}
+
+bool No_Disarm(TechnoClass const * engineer)
+{
+	if (!In_Series() || engineer == nullptr) {
+		return false;
+	}
+	TechnoClass * const self = const_cast<TechnoClass *>(engineer);
+	for (int i = 0; i < 2; ++i) {
+		WeaponStruct const * const weapon = self->GetWeapon(i);
+		if (weapon != nullptr && weapon->WeaponType != nullptr && weapon->WeaponType->Warhead != nullptr
+			&& weapon->WeaponType->Warhead->BombDisarm) {
+			return false;
+		}
+	}
+	return true;
+}
+
+void Passengers_Let_Go(TechnoClass * target)
+{
+	if (!In_Series() || target == nullptr || !target->GetTechnoType()->OpenTopped) {
+		return;
+	}
+	int count = target->Passengers.NumPassengers;
+	for (ObjectClass * object = target->Passengers.FirstPassenger; object != nullptr && count > 0;
+		 object = object->NextObject, --count) {
+		if ((object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) {
+			continue;
+		}
+		TemporalClass * const temporal = static_cast<TechnoClass *>(object)->TemporalImUsing;
+		if (temporal != nullptr && temporal->Target != nullptr) {
+			temporal->LetGo();
+		}
+	}
+}
+
+bool Keeps_Occupants(BuildingClass const * building)
+{
+	return In_Series() && building != nullptr && building->Health > 0;
+}
+
+void Occupants_Out(BuildingClass * building)
+{
+	if (In_Series() && building != nullptr) {
+		building->Mark(MarkType::Change);
+	}
+}
+
+bool Absorber_Full(BuildingClass const * building, TechnoClass const * visitor)
+{
+	if (!In_Series() || building == nullptr || visitor == nullptr || !building->Type->InfantryAbsorb
+		|| visitor->WhatAmI() != AbstractType::Infantry) {
+		return false;
+	}
+	BuildingTypeClass const * const type = building->Type;
+	return building->Passengers.NumPassengers + 1 > type->Passengers
+		|| visitor->GetTechnoType()->Size > type->SizeLimit;
+}
+
+bool Removed_Building(BuildingClass const * building)
+{
+	return In_Series() && building != nullptr && building->InLimbo;
+}
+
+namespace {
+
+bool Removed_Target(AbstractClass const * target)
+{
+	return target != nullptr && target->WhatAmI() == AbstractType::Building
+		&& static_cast<BuildingClass const *>(target)->InLimbo;
+}
+
+} // namespace
+
+void Drop_Removed(FootClass * foot)
+{
+	if (!In_Series() || foot == nullptr) {
+		return;
+	}
+	if (Removed_Target(foot->Destination)) {
+		foot->SetDestination(nullptr, true);
+	}
+	if (Removed_Target(foot->Target)) {
+		foot->SetTarget(nullptr);
+	}
+}
+
+void Spawn_Removed(SpawnManagerClass * manager, AbstractClass * object, bool removed)
+{
+	if (!In_Series() || manager == nullptr || object == nullptr || !removed) {
+		return;
+	}
+	for (int i = manager->SpawnedNodes.Count - 1; i >= 0; --i) {
+		SpawnControl * const node = manager->SpawnedNodes.Items[i];
+		if (node == nullptr || node->Unit == nullptr || static_cast<AbstractClass *>(node->Unit) != object) {
+			continue;
+		}
+		node->Unit = nullptr;
+		node->Status = SpawnControl::Dead;
+		node->SpawnTimer.StartTime = Unsorted::CurrentFrame;
+		node->SpawnTimer.TimeLeft = manager->RegenRate;
+		return;
+	}
+}
+
+bool Cloak_Stays()
+{
+	return In_Series();
+}
+
+void Firer_Lets_Go(TechnoClass * firer, AbstractClass const * target)
+{
+	if (!In_Series() || firer == nullptr || firer->LocomotorTarget == nullptr
+		|| firer->WhatAmI() == AbstractType::Unit
+		|| target == static_cast<AbstractClass const *>(firer->LocomotorTarget)) {
+		return;
+	}
+	firer->ReleaseLocomotor(false);
+}
+
+void Warped_Lets_Go(TechnoClass * warped)
+{
+	if (In_Series() && warped != nullptr && warped->LocomotorTarget != nullptr) {
+		warped->ReleaseLocomotor(true);
+	}
+}
+
+bool Engineer_Enters(TechnoClass const * engineer, BuildingClass const * building, bool repairs, bool ignoreForce)
+{
+	if (!In_Series() || engineer == nullptr || building == nullptr || engineer->Owner == nullptr
+		|| !engineer->Owner->IsAlliedWith(building) || !engineer->IsControllable()) {
+		return false;
+	}
+	if (repairs) {
+		GameOptionsClass const & options = GameOptionsClass::Instance;
+		if (ignoreForce
+			|| !(InputManagerClass::IsKeyPressed(options.KeyForceMove1)
+				|| InputManagerClass::IsKeyPressed(options.KeyForceMove2))) {
+			return false;
+		}
+	}
+	return const_cast<TechnoClass *>(engineer)->SendCommand(RadioCommand::QueryCanEnter,
+			   const_cast<BuildingClass *>(building))
+		== RadioCommand::AnswerPositive;
+}
+
+bool Friendly_Kept(TechnoClass * techno)
+{
+	return In_Series() && techno != nullptr && techno->GetTechnoType() != nullptr
+		&& techno->GetTechnoType()->AttackFriendlies;
+}
+
+bool Mid_Buildup(BuildingClass * building)
+{
+	return In_Series() && building != nullptr && !building->ActuallyPlacedOnMap
+		&& (building->GetCurrentMission() == Mission::Construction || building->QueuedMission == Mission::Construction);
 }
 
 bool Observer_Watching()

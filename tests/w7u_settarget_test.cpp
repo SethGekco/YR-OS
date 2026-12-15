@@ -17,6 +17,7 @@
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
 #include "rules/rulesclass.h"
@@ -312,6 +313,53 @@ void TestPlainTargets()
 	Game::IsActive = savedActive;
 }
 
+// Library Delta 4 (Phobos 0.4): a firer other than a vehicle that takes
+// another target lets go of what its locomotor warhead holds; gamemd and
+// a vehicle keep it (the vehicle's goes in UnitClass::EnterIdleMode).
+void TestLocomotorLetGo()
+{
+	static UnitTypeClass shooterType;
+	bool const savedActive = Game::IsActive;
+	Game::IsActive = true;
+	FakeTechno soldier(AbstractType::Infantry);
+	soldier.TypePtr = &shooterType;
+	FakeTechno vehicle(AbstractType::Unit);
+	vehicle.TypePtr = &shooterType;
+	FakeFoot victim(AbstractType::Unit);
+	FakeObject other;
+	Revive(other);
+	auto const hold = [&](FakeTechno & firer) {
+		firer.LocomotorTarget = &victim;
+		firer.Target = &victim;
+		victim.LocomotorSource = &firer;
+		victim.IsAttackedByLocomotor = true;
+		victim.IsLetGoByLocomotor = false;
+	};
+	hold(soldier);
+	soldier.TechnoClass::SetTarget(&other);
+	Check("locomotor hold, a soldier's new target: gamemd keeps it", soldier.LocomotorTarget == &victim);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	hold(soldier);
+	soldier.TechnoClass::SetTarget(&other);
+	Check("delta4 locomotor hold, a soldier's new target: let go", soldier.LocomotorTarget == nullptr
+		&& victim.LocomotorSource == nullptr && victim.IsLetGoByLocomotor && soldier.Target == &other);
+	hold(soldier);
+	soldier.TechnoClass::SetTarget(nullptr);
+	Check("delta4 locomotor hold, a soldier's target dropped: let go", soldier.LocomotorTarget == nullptr
+		&& soldier.Target == nullptr);
+	hold(vehicle);
+	vehicle.TechnoClass::SetTarget(&other);
+	Check("delta4 locomotor hold, a vehicle's new target: kept", vehicle.LocomotorTarget == &victim);
+	Library::Clear();
+	vehicle.LocomotorTarget = nullptr;
+	vehicle.Target = nullptr;
+	soldier.LocomotorTarget = nullptr;
+	soldier.Target = nullptr;
+	victim.LocomotorSource = nullptr;
+	Game::IsActive = savedActive;
+}
+
 void TestBunker()
 {
 	static UnitTypeClass shooterType;
@@ -510,6 +558,7 @@ int main()
 	TestParticleSystem();
 	TestCloseEnoughToAttack();
 	TestPlainTargets();
+	TestLocomotorLetGo();
 	TestBunker();
 	TestAircraft();
 	TestFireParticles();

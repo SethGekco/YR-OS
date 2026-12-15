@@ -19,6 +19,7 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
 
@@ -332,6 +333,16 @@ void TestCloaking(Rig & r)
 	Check("cloaking: a flag carrier is revealed", u.CloakState == 2 && u.Reveals == 1 && u.Disappears == 0);
 	Check("cloaking: no aimers asked", retargeted.empty());
 	Check("cloaking: the flag carrier scatters", u.Scatters == 1);
+
+	// Library Delta 4 (Phobos 0.4): a computer's unit stays.
+	Arm(r);
+	u.CloakState = 1;
+	u.Look = 5;
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	u.TechnoClass::UpdateCloak(false);
+	Library::Clear();
+	Check("delta4 cloaking: a computer's unit cloaks, no scatter", u.CloakState == 2 && u.Scatters == 0);
 
 	cell.SensorsOfHouses[5] = 0;
 	sensing.Target = own.Target = blind.Target = nullptr;

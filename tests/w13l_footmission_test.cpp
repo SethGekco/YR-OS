@@ -20,6 +20,7 @@
 #include "ground/groundtype.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -273,6 +274,29 @@ void TestCapture(Houses & h)
 	Check("capture, under way: nothing", soldier.DestinationsSet == 0 && soldier.EnterIdles == 0
 		&& soldier.Destination == &world->At(9, 9));
 	soldierType.Engineer = false;
+
+	// Library Delta 4 (Phobos 0.4): on the way to a building taken off the
+	// map: target and destination dropped, idle; gamemd goes on.
+	soldier.Clear();
+	soldier.Target = &works;
+	soldier.Destination = &works;
+	works.InLimbo = true;
+	soldier.FootClass::Mission_Capture();
+	Check("capture, a removed building: gamemd goes on", soldier.DestinationsSet == 0 && soldier.Destination == &works);
+	soldier.Clear();
+	soldier.Target = &works;
+	soldier.Destination = &works;
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	soldier.FootClass::Mission_Capture();
+	Library::Clear();
+	// (A computer player's soldier then hunts, as without a target.)
+	Check("delta4 capture, a removed building: given up, idle, hunting", soldier.Destination == nullptr
+		&& soldier.Target == nullptr && soldier.LastDestinationSet == nullptr && soldier.LastTargetSet == nullptr
+		&& soldier.EnterIdles == 1 && soldier.QueuedMission == Mission::Hunt);
+	works.InLimbo = false;
+	soldier.Target = nullptr;
+	soldier.Destination = nullptr;
 
 	// Without a target a computer player's foot hunts (target and
 	// destination dropped); not a human player's, not an Occupier soldier.

@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma10.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -162,6 +163,13 @@ void BuildingClass::EjectOccupants(bool hunt, bool force)
 			if (probe.Y >= own.Y + height) {
 				// Nowhere to go.
 				if (!force) {
+					if constexpr (Library::Points) {
+						// LIBRARY Delta4 (Phobos 0.4): a standing building
+						// keeps them.
+						if (Library::Delta4::Keeps_Occupants(this)) {
+							return;
+						}
+					}
 					KillOccupants(nullptr);
 					return;
 				}
@@ -205,4 +213,7 @@ void BuildingClass::EjectOccupants(bool hunt, bool force)
 	Occupants.Clear();
 	Occupants.SetCapacity(capacity, nullptr);
 	UpdateThreatInCell(GetCell()); // slot 111
+	if constexpr (Library::Points) {
+		Library::Delta4::Occupants_Out(this); // LIBRARY Delta4 (Phobos 0.4): redrawn
+	}
 }

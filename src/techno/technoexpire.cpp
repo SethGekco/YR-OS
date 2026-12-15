@@ -12,6 +12,7 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -205,6 +206,8 @@ void TechnoClass::PointerExpired(AbstractClass * object, bool removed)
 	}
 	if (SpawnManager != nullptr) { // +0x2D0
 		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): a spawn deleted alive is lost.
+			Library::Delta4::Spawn_Removed(SpawnManager, object, removed);
 			// LIBRARY Gamma6 (Ares 0.6): its spawns live on when it cloaks.
 			if (object != static_cast<AbstractClass *>(this) || !Library::Gamma6::Only_Cloaking(object, removed)) {
 				SpawnManager->UnlinkPointer(object);

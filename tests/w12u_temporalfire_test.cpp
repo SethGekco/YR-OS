@@ -11,6 +11,7 @@
 #include "audio/voxclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "radar/radareventclass.h"
 #include "temporal/temporalclass.h"
 #include "unittype/unittypeclass.h"
@@ -172,6 +173,72 @@ void TestUnit(Speech & speech)
 	}
 }
 
+// Library Delta 4 (Phobos 0.4): an open-topped transport starting to be
+// warped has its passengers' temporal weapons let go, and lets go of what
+// its own locomotor warhead holds; Delta 3 leaves both.
+void TestOpenTopped()
+{
+	theWorld->Reset();
+	HouseTypeClass country;
+	HouseClass house;
+	house.Type = &country;
+	FakeTechno owner(AbstractType::Infantry);
+	static UnitTypeClass carrier;
+	carrier.Warpable = true;
+	carrier.Strength = 200;
+	carrier.OpenTopped = true;
+	static UnitTypeClass riderType;
+	riderType.Strength = 100;
+	for (Library::Id const id : {Library::Id::Delta3, Library::Id::Delta4}) {
+		Library::Clear();
+		Library::Select(id);
+		FakeUnit transport;
+		transport.Type = &carrier;
+		transport.Owner = &house;
+		transport.TubeIndex = -1;
+		transport.Location = CoordStruct{5 * 256 + 128, 6 * 256 + 128, 0};
+		transport.InLimbo = false;
+		transport.IsOnMap = true;
+		LentLocomotor legs(transport);
+		FakeUnit rider;
+		rider.Type = &riderType;
+		rider.Owner = &house;
+		transport.Passengers.AddPassenger(&rider);
+		FakeTechno victim(AbstractType::Unit);
+		TemporalClass riderWeapon(&rider);
+		riderWeapon.Target = &victim;
+		victim.TemporalTargetingMe = &riderWeapon;
+		victim.BeingWarpedOut = true;
+		rider.TemporalImUsing = &riderWeapon;
+		// Its own locomotor warhead holding something.
+		FakeFoot held(AbstractType::Unit);
+		transport.LocomotorTarget = &held;
+		held.LocomotorSource = &transport;
+		held.IsAttackedByLocomotor = true;
+		TemporalClass freezer(&owner);
+		freezer.Fire(&transport);
+		bool const delta4 = id == Library::Id::Delta4;
+		Check(delta4 ? "delta4 warped: its locomotor hold lets go" : "delta3 warped: its locomotor hold stays",
+			delta4 ? transport.LocomotorTarget == nullptr && held.LocomotorSource == nullptr && held.IsLetGoByLocomotor
+				   : transport.LocomotorTarget == &held && held.LocomotorSource == &transport);
+		transport.LocomotorTarget = nullptr;
+		held.LocomotorSource = nullptr;
+		Check(delta4 ? "delta4 open-topped warped: the passenger's weapon lets go"
+					 : "delta3 open-topped warped: the passenger's weapon warps on",
+			transport.BeingWarpedOut && (delta4 ? riderWeapon.Target == nullptr && !victim.BeingWarpedOut
+												: riderWeapon.Target == &victim && victim.BeingWarpedOut));
+		riderWeapon.Target = nullptr;
+		victim.TemporalTargetingMe = nullptr;
+		rider.TemporalImUsing = nullptr;
+		freezer.Target = nullptr;
+		transport.TemporalTargetingMe = nullptr;
+		transport.Passengers.FirstPassenger = nullptr;
+		transport.Passengers.NumPassengers = 0;
+		rider.NextObject = nullptr;
+	}
+	Library::Clear();
+}
+
 void TestBuilding()
 {
 	theWorld->Reset();
@@ -234,6 +301,7 @@ int main()
 	theWorld = &world;
 	static Speech speech;
 	TestUnit(speech);
+	TestOpenTopped();
 	TestBuilding();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

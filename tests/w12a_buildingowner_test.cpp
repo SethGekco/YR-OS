@@ -19,6 +19,7 @@
 #include "display/displayclass.h"
 #include "factory/factoryclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "power/powerclass.h"
 #include "radar/radareventclass.h"
 #include "session/sessionclass.h"
@@ -287,6 +288,73 @@ void TestTraits()
 	world.Rules.BuildConst.Clear();
 	Retire(other);
 	Done(building);
+}
+
+// Library Delta 4 (Phobos 0.4): a building that changes hands during its
+// buildup is not placed as captured, and the counts only a placed building
+// holds stay where they are; gamemd places it (ending the buildup) and
+// moves them (the old owner never had them; the buildup's own Place gives
+// the new owner them again).
+void TestBuildup()
+{
+	static BuildingTypeClass purifier;
+	purifier.OrePurifier = true;
+	purifier.InfantryGainSelfHeal = 2;
+	purifier.UnitsGainSelfHeal = 3;
+	purifier.Helipad = true;
+	purifier.NumberOfDocks = 4;
+	auto const clear = [] {
+		for (HouseClass * house : {&fx.From, &fx.To}) {
+			house->Buildings.Clear();
+			house->ConYards.Clear();
+		}
+	};
+	for (bool const delta4 : {false, true}) {
+		Fresh();
+		Library::Clear();
+		if (delta4) {
+			Library::Select(Library::Id::Delta4);
+		}
+		Captive building;
+		Make(building, purifier, fx.From);
+		building.ActuallyPlacedOnMap = false;
+		building.CurrentMission = Mission::Construction;
+		fx.From.NumOrePurifiers = 3;
+		fx.From.InfantrySelfHeal = 5;
+		fx.From.UnitsSelfHeal = 1;
+		fx.From.AirportDocks = 10;
+		fx.To.NumOrePurifiers = 0;
+		fx.To.InfantrySelfHeal = 1;
+		fx.To.UnitsSelfHeal = 0;
+		fx.To.AirportDocks = 2;
+		building.BuildingClass::SetOwningHouse(&fx.To, false);
+		bool const placed = events.find("place+") != std::string::npos;
+		if (delta4) {
+			Check("delta4 buildup: the new owner's, not placed as captured", building.Owner == &fx.To && !placed);
+			Check("delta4 buildup: the counts stay", fx.From.NumOrePurifiers == 3 && fx.From.AirportDocks == 10
+				&& fx.To.NumOrePurifiers == 0 && fx.To.InfantrySelfHeal == 1 && fx.To.UnitsSelfHeal == 0
+				&& fx.To.AirportDocks == 2);
+		} else {
+			Check("buildup: placed as captured", building.Owner == &fx.To && placed);
+			Check("buildup: the counts move", fx.From.NumOrePurifiers == 2 && fx.From.AirportDocks == 6
+				&& fx.To.NumOrePurifiers == 1 && fx.To.InfantrySelfHeal == 3 && fx.To.UnitsSelfHeal == 3
+				&& fx.To.AirportDocks == 6);
+		}
+		// Placed: Delta 4 moves them as gamemd does.
+		if (delta4) {
+			clear();
+			building.ActuallyPlacedOnMap = true;
+			events.clear();
+			building.BuildingClass::SetOwningHouse(&fx.From, false);
+			Check("delta4 buildup: placed, as gamemd", events.find("place+") != std::string::npos
+				&& fx.From.NumOrePurifiers == 4 && fx.To.NumOrePurifiers == -1);
+		}
+		Library::Clear();
+		clear();
+		Done(building);
+	}
+	fx.From.CalculateCostMultipliers();
+	fx.To.CalculateCostMultipliers();
 }
 
 // A neutral house's building that produces cash pays its startup money.
@@ -782,6 +850,7 @@ int main()
 
 	TestSameOwner();
 	TestTraits();
+	TestBuildup();
 	TestCash();
 	TestSpied();
 	TestSpeech();

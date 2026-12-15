@@ -21,10 +21,12 @@
 #include "anim/animclass.h"
 #include "audio/audioidxdata.h"
 #include "foot/footclass.h"
+#include "library/library.h"
 #include "particle/particlesystemclass.h"
 #include "platform/com.h"
 #include "runtime/crc.h"
 #include "session/sessionclass.h"
+#include "spawn/spawnmanagerclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "temporal/temporalclass.h"
 #include "runtime/fixes.h"
@@ -427,6 +429,41 @@ void TestPointerExpired()
 	t.CurrentTargetThreatValues.Clear();
 }
 
+// Library Delta 4 (Phobos 0.4): a carrier's spawn deleted with health left
+// frees its node to respawn; gamemd keeps the pointer, and a spawn going
+// into limbo (not removed) stays either way.
+void TestSpawnRemoved()
+{
+	FakeTechno carrier(AbstractType::Unit);
+	// An owner: a spawn going into limbo has its cell looked at for the
+	// owner's sensors (read unchecked in gamemd, see FIX ExpiredNoOwner).
+	carrier.Owner = &Player();
+	FakeAircraft spawn;
+	spawn.Health = 50;
+	SpawnControl node{};
+	node.Status = SpawnControl::Attacking;
+	node.Unit = &spawn;
+	SpawnControl * items[1] = {&node};
+	SpawnManagerClass manager{};
+	LentNodes lentManager(manager.SpawnedNodes);
+	manager.Owner = &carrier;
+	manager.RegenRate = 400;
+	manager.SpawnedNodes.Items = items;
+	manager.SpawnedNodes.Count = 1;
+	carrier.SpawnManager = &manager;
+	carrier.TechnoClass::PointerExpired(&spawn, true);
+	Check("spawn deleted alive: gamemd keeps it", node.Unit == &spawn && node.Status == SpawnControl::Attacking);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	carrier.TechnoClass::PointerExpired(&spawn, false);
+	Check("delta4 spawn into limbo: kept", node.Unit == &spawn && node.Status == SpawnControl::Attacking);
+	carrier.TechnoClass::PointerExpired(&spawn, true);
+	Check("delta4 spawn deleted alive: lost, respawning", node.Unit == nullptr && node.Status == SpawnControl::Dead
+		&& node.SpawnTimer.StartTime == Unsorted::CurrentFrame && node.SpawnTimer.TimeLeft == 400);
+	Library::Clear();
+	carrier.SpawnManager = nullptr;
+}
+
 void TestDiscovery()
 {
 	HouseClass & player = Player();
@@ -561,6 +598,7 @@ int main()
 	TestRadioCrcAndExpiry();
 	TestTechnoCrc();
 	TestPointerExpired();
+	TestSpawnRemoved();
 	TestDiscovery();
 	TestUpdatePosition();
 	TestForgetTechno();

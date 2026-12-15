@@ -33,6 +33,7 @@ class ObjectClass;
 class ParticleSystemTypeClass;
 class ParticleTypeClass;
 class Randomizer;
+class SpawnManagerClass;
 class SuperClass;
 class SuperWeaponTypeClass;
 class TActionClass;
@@ -603,6 +604,80 @@ void Airburst_Weapon(BulletClass * bomblet, WeaponTypeClass * weapon);
 // (TechnoClass::InRange); gamemd measured to its centre against the bare
 // distance, so a big building in range was let go at once.
 int Warp_Reach(TechnoClass const * target, int limit);
+// No_Disarm (delta4fixes.cpp; InfantryClass::MouseOverObject): from
+// Delta 4 an engineer shows the disarm cursor at a bomb only when one of
+// its weapons (primary, secondary) has a BombDisarm=yes warhead, the one
+// that takes the bomb off; gamemd showed it for any engineer. True: no
+// cursor.
+bool No_Disarm(TechnoClass const * engineer);
+// Passengers_Let_Go (delta4fixes.cpp; TemporalClass::Fire): from Delta 4
+// an open-topped object a temporal weapon starts to warp has its
+// passengers' temporal weapons let go too, as gamemd did for its own;
+// gamemd left them warping from inside the frozen transport.
+void Passengers_Let_Go(TechnoClass * target);
+// Keeps_Occupants (delta4fixes.cpp; BuildingClass::EjectOccupants): from
+// Delta 4 a standing garrison (health above 0) with no open cell around
+// it keeps its occupants inside when told to unload unforced (the deploy
+// command, a trigger, a civilian building in the red); gamemd killed
+// them, and still does for a building being destroyed.
+bool Keeps_Occupants(BuildingClass const * building);
+// Cloak_Stays (delta4fixes.cpp; TechnoClass::UpdateCloak): from Delta 4
+// a computer player's vehicle that has just cloaked stays where it is;
+// gamemd scattered it.
+bool Cloak_Stays();
+// Firer_Lets_Go (delta4fixes.cpp; TechnoClass::SetTarget), Warped_Lets_Go
+// (TemporalClass::Fire): from Delta 4 a firer other than a vehicle that
+// takes another target or none lets go of the object its IsLocomotor=
+// warhead holds, as a vehicle does going idle (UnitClass::EnterIdleMode),
+// and any holder lets go as a temporal weapon starts to warp it; gamemd
+// kept the hold on until the victim was freed some other way.
+void Firer_Lets_Go(TechnoClass * firer, AbstractClass const * target);
+void Warped_Lets_Go(TechnoClass * warped);
+// Engineer_Enters (delta4fixes.cpp; InfantryClass::MouseOverObject): from
+// Delta 4 an engineer at an allied building that takes it in (QueryCanEnter
+// answered positive) gets the Enter cursor where gamemd gave No Repair (the
+// building needs no repair; repairs false), or where gamemd gave Repair
+// while Force Move is held (repairs true; not with ignoreForce).
+bool Engineer_Enters(TechnoClass const * engineer, BuildingClass const * building, bool repairs, bool ignoreForce);
+// Friendly_Kept (delta4fixes.cpp; TechnoClass::Update): from Delta 4 a
+// computer player's AttackFriendlies= object keeps an allied target;
+// gamemd dropped it every frame.
+bool Friendly_Kept(TechnoClass * techno);
+// Mid_Buildup (delta4fixes.cpp; BuildingClass::SetOwningHouse): from Delta
+// 4 a building that changes hands during its buildup (its Construction
+// mission, not placed yet) is not placed as captured, and the counts only a
+// placed building holds (ore purifiers, docks, self-healing) are neither
+// taken from the old owner nor given to the new one; the buildup's own
+// Place gives them once. gamemd placed it at once, ending the buildup, and
+// counted it twice for the new owner.
+bool Mid_Buildup(BuildingClass * building);
+// Spawn_Removed (delta4fixes.cpp; TechnoClass::PointerExpired): from
+// Delta 4 a carrier's spawn deleted while it still has health (removed
+// from the game, not killed: `removed` set) is lost like a dead one: its
+// node empties and respawns after RegenRate frames. gamemd's
+// SpawnManagerClass::UnlinkPointer keeps a spawn with health (so a docked
+// one going into limbo stays), and kept the deleted one's pointer.
+void Spawn_Removed(SpawnManagerClass * manager, AbstractClass * object, bool removed);
+// Removed_Building, Drop_Removed (delta4fixes.cpp): from Delta 4 a
+// building taken off the map without dying (in limbo) cannot be occupied
+// or stormed (BuildingClass::CanBeOccupiedBy), and a foot on its way to
+// capture, garrison or enter one gives it up as target and destination
+// (FootClass::Mission_Capture); gamemd went on toward it, which could
+// crash the game as the soldier was about to go in.
+bool Removed_Building(BuildingClass const * building);
+void Drop_Removed(FootClass * foot);
+// Absorber_Full (delta4fixes.cpp; BuildingClass::ReceiveCommand's
+// RequestLoading and RequestCompleteEnter): from Delta 4 an InfantryAbsorb
+// building turns a soldier away on its way in and at the door when it
+// has no room left (Passengers=) or the soldier is bigger than SizeLimit=,
+// as it does when the order is given (QueryCanEnter); gamemd asked only
+// then, so soldiers sent together filled it past Passengers=.
+bool Absorber_Full(BuildingClass const * building, TechnoClass const * visitor);
+// Occupants_Out (delta4fixes.cpp; the end of BuildingClass::EjectOccupants):
+// from Delta 4 a building its occupants have left is marked changed and
+// redrawn (its occupant pips with it); gamemd left the deploy command's
+// unload undrawn until something else redrew the building.
+void Occupants_Out(BuildingClass * building);
 bool Observer_Watching();
 bool Observer_House(HouseClass const * house);
 bool Campaign_Allies();

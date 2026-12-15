@@ -255,7 +255,8 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 		old->CalculateCostMultipliers();
 	}
 	RemoveFrom(old->Buildings, this); // +0x68
-	if (Type->OrePurifier) { // +0x16CC
+	// LIBRARY Delta4 (Phobos 0.4): not during the buildup, here and below.
+	if (Type->OrePurifier && !(Library::Points && Library::Delta4::Mid_Buildup(this))) { // +0x16CC
 		--old->NumOrePurifiers; // +0x538C
 	}
 	// The healing a hospital or repair bay gives, only once placed and
@@ -272,7 +273,7 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 			Owner->UnitsSelfHeal = 0;
 		}
 	}
-	if (Type->Helipad) { // +0x16CB
+	if (Type->Helipad && !(Library::Points && Library::Delta4::Mid_Buildup(this))) { // +0x16CB
 		old->AirportDocks -= Type->NumberOfDocks; // +0x2D4; +0x1780
 	}
 
@@ -321,7 +322,14 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 	}
 	Owner->AddFactoryCount(this);
 	IsBeingRepaired = false; // +0x6E8
-	Place(true); // slot 311
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): the buildup places it.
+		if (!Library::Delta4::Mid_Buildup(this)) {
+			Place(true); // slot 311
+		}
+	} else {
+		Place(true); // slot 311
+	}
 	if (Type->LaserFencePost && Unsorted::ScenarioInit == 0) { // 0xA8E7AC
 		bool skip = false;
 		if (IsAlive && !InLimbo) { // +0x90, +0x81
@@ -395,18 +403,18 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 		house->CalculateCostMultipliers();
 	}
 	house->Buildings.AddItem(this);
-	if (Type->OrePurifier) {
+	if (Type->OrePurifier && !(Library::Points && Library::Delta4::Mid_Buildup(this))) {
 		++Owner->NumOrePurifiers;
 	}
 	// Quirk kept: the healing is added whether or not the building was
 	// placed (it is taken away above only when it was).
-	if (Type->InfantryGainSelfHeal != 0) {
+	if (Type->InfantryGainSelfHeal != 0 && !(Library::Points && Library::Delta4::Mid_Buildup(this))) {
 		Owner->InfantrySelfHeal += Type->InfantryGainSelfHeal;
 	}
-	if (Type->UnitsGainSelfHeal != 0) {
+	if (Type->UnitsGainSelfHeal != 0 && !(Library::Points && Library::Delta4::Mid_Buildup(this))) {
 		Owner->UnitsSelfHeal += Type->UnitsGainSelfHeal;
 	}
-	if (Type->Helipad) {
+	if (Type->Helipad && !(Library::Points && Library::Delta4::Mid_Buildup(this))) {
 		Owner->AirportDocks += Type->NumberOfDocks;
 	}
 	if constexpr (Library::Points) {

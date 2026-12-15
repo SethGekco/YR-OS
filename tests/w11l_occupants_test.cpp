@@ -17,6 +17,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "object/pointerexpirednotification.h"
 #include "runtime/fixes.h"
 #include "trigger/destroyedobjects.h"
@@ -263,6 +264,41 @@ void Test_EjectOccupants()
 		Check("eject, nowhere: killed", garrison.Soldiers[0].UnInits == 1 && garrison.Soldiers[1].UnInits == 1
 			&& garrison.Soldiers[0].Unlimbos == 0);
 		Check("eject, nowhere: empty", garrison.Building.Occupants.Count == 0);
+	}
+	// Library Delta 4 (Phobos 0.4): marked changed once they are out.
+	{
+		Garrison garrison(1, &house);
+		log.Free.clear();
+		log.Free.push_back(CellStruct{8, 9});
+		int const before = garrison.Building.Marks;
+		garrison.Building.EjectOccupants(false, false);
+		Check("eject: no library, not marked", garrison.Building.Marks == before);
+		Garrison again(1, &house);
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		int const marks = again.Building.Marks;
+		again.Building.EjectOccupants(false, false);
+		Check("delta4 eject: marked changed", again.Building.Marks == marks + 1
+			&& again.Building.LastMark == MarkType::Change && again.Soldiers[0].Unlimbos == 1);
+		Library::Clear();
+		log.Free.clear();
+	}
+	// Library Delta 4 (Phobos 0.4): a standing building keeps them; one at
+	// no health (being destroyed) still kills them.
+	{
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Garrison garrison(2, &house);
+		garrison.Building.Health = 100;
+		log.Free.clear();
+		garrison.Building.EjectOccupants(false, false);
+		Check("delta4 eject, nowhere: kept inside", garrison.Soldiers[0].UnInits == 0 && garrison.Soldiers[1].UnInits == 0
+			&& garrison.Soldiers[0].Unlimbos == 0 && garrison.Building.Occupants.Count == 2);
+		garrison.Building.Health = 0;
+		garrison.Building.EjectOccupants(false, false);
+		Check("delta4 eject, nowhere, destroyed: killed", garrison.Soldiers[0].UnInits == 1
+			&& garrison.Soldiers[1].UnInits == 1 && garrison.Building.Occupants.Count == 0);
+		Library::Clear();
 	}
 	{
 		Garrison garrison(2, &house);

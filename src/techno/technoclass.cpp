@@ -2453,6 +2453,9 @@ void TechnoClass::SetTarget(AbstractClass * target)
 		return;
 	}
 	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): a firer other than a vehicle lets
+		// go of the object its locomotor warhead holds.
+		Library::Delta4::Firer_Lets_Go(this, target);
 		// LIBRARY Delta3 (Phobos 0.3.0.1): the sync log's notes.
 		if (Library::Delta3::Sync_Notes) {
 			Library::Delta3::Note_Target(this, target, false);

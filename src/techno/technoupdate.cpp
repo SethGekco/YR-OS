@@ -308,7 +308,7 @@ void TechnoClass::Update()
 	// A computer's (or a mind-controlled passenger's controller's) target
 	// it can overpower is given up unless an engineer or an occupier goes
 	// for a building, an electric warhead for an overpowerable one, or the
-	// object is berzerk.
+	// object is berzerk (or, from Delta 4, AttackFriendlies=).
 	{
 		bool viaController = false;
 		HouseClass * controller = nullptr;
@@ -336,7 +336,9 @@ void TechnoClass::Update()
 				bool const electric = weapon->WeaponType != nullptr
 					&& GetWeapon(1)->WeaponType->Warhead->ElectricAssault // +0xAC; +0x158
 					&& building && static_cast<BuildingClass *>(Target)->Type->Overpowerable; // +0x520; +0x1575
-				if (!engineer && !electric && !occupier && !Berzerk) {
+				// LIBRARY Delta4 (Phobos 0.4): AttackFriendlies= keeps it.
+				if (!engineer && !electric && !occupier && !Berzerk
+					&& !(Library::Points && Library::Delta4::Friendly_Kept(this))) {
 					SetTarget(nullptr);
 				}
 			}

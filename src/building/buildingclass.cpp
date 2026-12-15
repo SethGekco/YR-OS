@@ -12,6 +12,7 @@
 #include "library/beta3.h"
 #include "library/delta1.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -543,8 +544,10 @@ int BuildingClass::GetFlashingIntensity(int intensity) const
 // gamemd 0x457CE0 BuildingClass::CanBeOccupiedBy(InfantryClass*)
 bool BuildingClass::CanBeOccupiedBy(InfantryClass const * infantry) const
 {
+	// LIBRARY Delta4 (Phobos 0.4): not one taken off the map.
 	if (infantry == nullptr || !Type->CanBeOccupied
-		|| CurrentMission == Mission::Construction || CurrentMission == Mission::Selling) {
+		|| CurrentMission == Mission::Construction || CurrentMission == Mission::Selling
+		|| (Library::Points && Library::Delta4::Removed_Building(this))) {
 		return false;
 	}
 	CoordStruct center;

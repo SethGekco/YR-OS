@@ -25,6 +25,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/library.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "planning/planningtokenclass.h"
 #include "platform/keyboard.h"
@@ -248,6 +249,23 @@ void TestEngineer()
 	foe->AttachedBomb = bomb;
 	foe->BombVisible = true;
 	CheckIs("engineer: a visible bomb, disarm", Ask(engineer, foe), 57);
+	// Library Delta 4 (Phobos 0.4): only with a BombDisarm= weapon, the
+	// primary or the secondary.
+	{
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		CheckIs("delta4 engineer: no weapon, no disarm cursor", Ask(engineer, foe) != 57, true);
+		WeaponTypeClass * const kit = Weapon(1);
+		engineer->Weapons[1].WeaponType = kit;
+		CheckIs("delta4 engineer: a weapon without BombDisarm=, none", Ask(engineer, foe) != 57, true);
+		kit->Warhead->BombDisarm = true;
+		CheckIs("delta4 engineer: a secondary BombDisarm= weapon, disarm", Ask(engineer, foe), 57);
+		engineer->Weapons[1].WeaponType = nullptr;
+		engineer->Weapons[0].WeaponType = kit;
+		CheckIs("delta4 engineer: a primary BombDisarm= weapon, disarm", Ask(engineer, foe), 57);
+		engineer->Weapons[0].WeaponType = nullptr;
+		Library::Clear();
+	}
 	foe->BombVisible = false;
 	CheckIs("engineer: a hidden bomb; Attack becomes NoMove", Ask(engineer, foe), 2);
 	foe->AttachedBomb = nullptr;
@@ -275,6 +293,30 @@ void TestEngineer()
 	CheckIs("repair: a hospital, the engineer below yellow: Enter", Ask(engineer, own), 3);
 	engineer->Health = 100;
 	own->Type->Hospital = false;
+
+	// Library Delta 4 (Phobos 0.4): a building that takes the engineer in
+	// (here at yellow, the "no repair" level in this world): Enter; Force
+	// Move enters one that needs repair.
+	engineer->Answer = RadioCommand::AnswerPositive;
+	own->Health = 50;
+	CheckIs("repair: no repair needed, a building that takes it: gamemd NoGRepair", Ask(engineer, own), 32);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	CheckIs("delta4 repair: no repair needed, a building that takes it: Enter", Ask(engineer, own), 3);
+	Check("delta4 repair: asked QueryCanEnter of it", engineer->LastCommand == RadioCommand::QueryCanEnter
+		&& engineer->LastTarget == own);
+	engineer->Answer = RadioCommand::AnswerNegative;
+	CheckIs("delta4 repair: no repair needed, refused: NoGRepair", Ask(engineer, own), 32);
+	engineer->Answer = RadioCommand::AnswerPositive;
+	own->Health = 100;
+	CheckIs("delta4 repair: repair needed: GRepair", Ask(engineer, own), 29);
+	Keys(true, false, false);
+	CheckIs("delta4 repair: repair needed, Force Move: Enter", Ask(engineer, own), 3);
+	engineer->Answer = RadioCommand::AnswerNegative;
+	CheckIs("delta4 repair: repair needed, Force Move, refused: GRepair", Ask(engineer, own), 29);
+	Keys(false, false, false);
+	Library::Clear();
+	engineer->Answer = RadioCommand::AnswerInvalid;
 
 	// A bridge repair hut: GRepair when a linked bridge is down, else
 	// NoGRepair. Low bridge overlays: 0x4A + 26 is a destroyed section.

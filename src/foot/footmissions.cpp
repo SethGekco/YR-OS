@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta4.h"
 #include "library/gamma12.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
@@ -55,6 +56,9 @@ int FootClass::Mission_Capture()
 		if (Library::Gamma12::Taking_Vehicle(this)) {
 			return RateFrames(*this);
 		}
+		// LIBRARY Delta4 (Phobos 0.4): a building taken off the map is
+		// given up.
+		Library::Delta4::Drop_Removed(this);
 	}
 	InfantryClass * const infantry
 		= WhatAmI() == AbstractType::Infantry ? static_cast<InfantryClass *>(this) : nullptr; // slot 11

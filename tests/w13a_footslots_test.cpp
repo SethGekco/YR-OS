@@ -19,6 +19,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/library.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "map/mapclass.h"
@@ -239,6 +240,15 @@ void TestBattleBunker()
 	soldier.Owner = g.house;
 	soldier.Location = here;
 	Check("precondition: the near one takes the soldier", near.CanBeOccupiedBy(&soldier) && !shut.CanBeOccupiedBy(&soldier));
+	// Library Delta 4 (Phobos 0.4): not once taken off the map.
+	near.InLimbo = true;
+	Check("taken off the map: no library, still takes it", near.CanBeOccupiedBy(&soldier));
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Check("delta4 taken off the map: refuses it", !near.CanBeOccupiedBy(&soldier));
+	near.InLimbo = false;
+	Check("delta4 on the map: takes it", near.CanBeOccupiedBy(&soldier));
+	Library::Clear();
 
 	soldier.ShouldEnterOccupiable = true;
 	Check("battle bunker: none, false, the flag cleared", !soldier.FootClass::EnterBattleBunker()
