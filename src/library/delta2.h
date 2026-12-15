@@ -257,7 +257,8 @@ void Strafe_Burst(AircraftClass * aircraft, int step);
 // The per-type chrono keys (TeleportLocomotionClass::Process): each given
 // value in place of [General]'s. Warp_Out and Warp_In: the animations of
 // a warp's start and end (gamemd: WarpOut= for both; Warp_In falls to the
-// type's WarpOut= then `fallback`). Warp_Away: TemporalClass's erasing.
+// type's WarpOut= then `fallback`; from Delta 4, [General] WarpIn= when
+// given before those). Warp_Away: TemporalClass's erasing.
 void Chrono_Keys(TechnoTypeClass const * type, int & delay, int & factor, bool & trigger, int & minimum, int & range);
 AnimTypeClass * Warp_Out(TechnoTypeClass const * type, AnimTypeClass * fallback);
 AnimTypeClass * Warp_In(TechnoTypeClass const * type, AnimTypeClass * fallback);

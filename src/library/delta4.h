@@ -20,6 +20,7 @@ class CCINIClass;
 class CellClass;
 class ColorScheme;
 class EBolt;
+class FootClass;
 class HouseClass;
 class INIClass;
 class ObjectClass;
@@ -180,7 +181,8 @@ void Forget_Bolt_Arcs(EBolt const * bolt);
 // SlavesFreeSound=, else [AudioVisual]'s. Created_Voice_Global: plays an
 // IsVoiceCreatedGlobal=yes VoiceCreated= in place of EVA_UnitReady (false:
 // none). Created_Voice: the owner's VoiceCreated= otherwise.
-// Jumpjet_Spins: JumpjetRotateOnCrash=. Spawn_Delay: Spawner.DelayFrames=
+// Jumpjet_Spins: JumpjetRotateOnCrash=. Crash_Holds_Fire: a crashing
+// jumpjet fires nothing. Spawn_Delay: Spawner.DelayFrames=
 // (gamemd 9 or 20). Explodes: Explodes= but for a building built up or
 // sold with Explodes.DuringBuildup=no.
 bool Grinder_Silent(BuildingClass const * grinder);
@@ -188,6 +190,7 @@ int Slaves_Free_Sound(TechnoClass const * slave);
 bool Created_Voice_Global(TechnoClass const * techno);
 void Created_Voice(TechnoClass * techno);
 bool Jumpjet_Spins(ObjectClass const * object);
+bool Crash_Holds_Fire(TechnoClass const * techno);
 int Spawn_Delay(TechnoClass const * owner);
 bool Explodes(TechnoClass const * techno);
 void Read_Techno_Sounds(TechnoTypeClass const * type, INIClass * ini);
@@ -278,6 +281,25 @@ int Trigger_Action(TActionClass const * action);
 void Read_Map_Basic(INIClass * map);
 void Read_Fix_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Reset_Fixes();
+// Drop_Orders (FootClass::SetOwningHouse, once the owner changed): the
+// old owner's orders go (attack-move, the waypoint queue, an overriding
+// mission), and an order mission gives way to Guard at once.
+void Drop_Orders(FootClass * foot);
+// Off_Map (ScenarioClass::Center_Views, HouseClass::RecalcCenter): the
+// object stands outside the map's diamond and counts for neither the
+// starting view nor the AI's base centre.
+bool Off_Map(ObjectClass const * object);
+// Erased_Slave (TemporalClass, erasing a foot): a slave leaves its
+// master's slave manager first (gamemd leaves the node pointing at it).
+void Erased_Slave(TechnoClass * techno);
+// Cloaked_Fire (TechnoClass::IsReadyToCloak): the weapon it would fire
+// (at its target, else the primary) has DecloakToFire=no, so neither
+// targeting nor reloading keeps it from cloaking.
+bool Cloaked_Fire(TechnoClass const * techno);
+// Parasite_Lands_Nearby (ParasiteClass::TryInfect, after a miss whose
+// cell is taken): the parasite comes out on a free cell near its last
+// one; false (gamemd: it is gone) when there is none.
+bool Parasite_Lands_Nearby(FootClass * parasite);
 
 // The Iron Curtain and Force Shield on organics, shrapnel aiming
 // (delta4curtain.cpp). Curtain_Effect: infantry's and Organic=yes
@@ -353,6 +375,13 @@ void Read_Super_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
 // (delta4supers.cpp). Super_Launched: SuperClass::Launch, after Delta 3's.
 void Super_Launched(SuperClass * super, CellStruct const & cell);
 void Read_Super_Launch_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+// AI_Chrono_Super (TeamClass's chronoshift steps; Delta 3's 10104): the
+// house's weapon of kind 3 (ChronoSphere) or 4 (ChronoWarp) the AI uses,
+// [General] AIChronoSphereSW=, AIChronoWarpSW=; AI_Fire_Index: the index
+// HouseClass::Fire_SW is handed for it (a reference, for gamemd's lvalue).
+SuperClass * AI_Chrono_Super(HouseClass * house, int kind);
+int const & AI_Fire_Index(SuperClass const * super);
+void Read_AI_Chrono_Rules(CCINIClass * ini);
 void Reset_Super_Launch();
 void Reset_Looks();
 
@@ -400,6 +429,40 @@ int Considered_Vehicle(BuildingTypeClass const * type);
 // with .VictimSuperWeapon= and .InfiltratorSuperWeapon=.
 bool const & Allows_Airstrike(BuildingTypeClass const * type);
 void Spy_Supers(BuildingClass * building, HouseClass * spyHouse);
+// Upgrade_SpySat (HouseClass::UpdateSpySat): an upgrade on the building
+// with SpySat=yes (0.4's fix).
+bool Upgrade_SpySat(BuildingClass const * building);
+// Quiet_Capture (BuildingClass's change of owner): no EVA_BuildingCaptured
+// for a building counted as a vehicle. Map_Placing (BuildingClass::Place):
+// the map is placing it (no SuperAnimThree= then).
+bool Quiet_Capture(BuildingTypeClass const * type);
+bool Map_Placing();
+
+// A transport's alternate FLHs (delta4flh.cpp). Alternate_FLH
+// (TechnoClass::GetFLH): AlternateFLH5= on for a place past the fifth
+// (weaponIndex -6 on). Vehicle_Place (TechnoClass::GetFLH): the place
+// (1 on) of a vehicle riding in an open-topped transport with
+// AlternateFLH.ApplyVehicle=yes, else 0.
+bool Alternate_FLH(TechnoTypeClass const * type, int weaponIndex, CoordStruct * flh);
+int Vehicle_Place(TechnoClass const * techno);
+void Read_Flh_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Reset_Flh();
+
+// Build limit groups (delta4buildlimit.cpp). Group_Limit_Reached
+// (HouseClass::CanBuild, before gamemd's BuildLimit=): the type's
+// BuildLimitGroup.*= reached for the house.
+bool Group_Limit_Reached(HouseClass * house, TechnoTypeClass const * type, bool allowIfInProduction);
+void Read_Build_Limit_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Reset_Build_Limits();
+
+// The skirmish AI's hardcoded behaviour (delta4skirmish.cpp). Last_Legs
+// (HouseClass::AI_Think's sale with no factory left): AIFireSale=,
+// AIFireSaleDelay=, AIAllToHunt=; false out of the series (gamemd's).
+// No_MCV_Gather (UnitClass's deploy): GatherWhenMCVDeploy=no.
+bool Last_Legs(HouseClass * house);
+bool No_MCV_Gather();
+void Read_Skirmish_Rules(CCINIClass * ini);
+void Reset_Skirmish();
 void Read_Building_Type_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Reset_Building_Type_Keys();
 

@@ -4,6 +4,8 @@
 
 #include <bit>
 
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -320,8 +322,10 @@ void HouseClass::RecalcCenter()
 	}
 
 	// The buildings that count: on the map and not destroyed.
+	// LIBRARY Delta4 (Phobos 0.4): none off the map.
 	auto const counts = [](BuildingClass const * building) {
-		return building != nullptr && !building->InLimbo && building->Health > 0; // +0x81, +0x6C
+		return building != nullptr && !building->InLimbo && building->Health > 0 // +0x81, +0x6C
+			&& !(Library::Points && Library::Delta4::Off_Map(building));
 	};
 
 	// The centre: the average position of the buildings, each weighted by

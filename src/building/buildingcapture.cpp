@@ -11,6 +11,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma2.h"
@@ -132,7 +133,10 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 			if (!Type->NeedsEngineer) { // +0x1552
 				// (The cell is written over the `announce` argument's slot.)
 				CellStruct cell;
-				if (RadarEventClass::Create(10, *GetMapCoords(&cell))) { // slot 110
+				// LIBRARY Delta4 (Phobos 0.4): not for a building counted
+				// as a vehicle.
+				if (RadarEventClass::Create(10, *GetMapCoords(&cell)) // slot 110
+					&& !(Library::Points && Library::Delta4::Quiet_Capture(Type))) {
 					VoxClass::Play("EVA_BuildingCaptured"); // 0x818FAC
 				}
 			} else if (Owner != house) {

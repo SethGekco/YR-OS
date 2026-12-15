@@ -27,6 +27,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -39,6 +40,7 @@
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
+#include "spawn/slavemanagerclass.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -280,6 +282,31 @@ void TestLaunch()
 	Library::Delta3::Detonated(&shot, CoordStruct{1000, 1000, 0});
 	Check("delta4: not real: met, paid and launched (not owned)", launched.size() == 1 && launched[0] == &hadNot
 		&& house->Balance == 300);
+	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
+	HouseClass::CurrentPlayer = house.get();
+	int const plain = Library::Gamma7::Cash_Texts();
+	house->Balance = 800;
+	Library::Delta3::Detonated(&shot, CoordStruct{1000, 1000, 0});
+	Check("delta4: no money text without DisplayMoney=", Library::Gamma7::Cash_Texts() == plain);
+	ini.WriteString("D4LWH", "LaunchSW.DisplayMoney", "yes");
+	ini.WriteString("D4LWH", "LaunchSW.DisplayMoney.Houses", "owner");
+	choose(Library::Id::Delta4);
+	house->Balance = 800;
+	launched.clear();
+	int const before = Library::Gamma7::Cash_Texts();
+	Library::Delta3::Detonated(&shot, CoordStruct{1000, 1000, 0});
+	int shown = 0;
+	unsigned color = 0;
+	Check("delta4: DisplayMoney=: the cost shown to its owner", launched.size() == 1 && house->Balance == 300
+		&& Library::Gamma7::Cash_Texts() == before + 1 && Library::Gamma7::Last_Shown_Text(&shown, &color)
+		&& shown == -500);
+	auto other = std::make_unique<HouseClass>();
+	other->Type = &country;
+	HouseClass::CurrentPlayer = other.get();
+	house->Balance = 800;
+	Library::Delta3::Detonated(&shot, CoordStruct{1000, 1000, 0});
+	Check("delta4: .Houses=owner: not shown to another", Library::Gamma7::Cash_Texts() == before + 1);
+	HouseClass::CurrentPlayer = savedPlayer;
 
 	Library::Delta3::Super_Launch = realLaunch;
 	house->Supers.Clear();
@@ -987,6 +1014,10 @@ void TestTechnos()
 
 	read(Library::Id::Delta3);
 	Check("delta3: the grinder's sounds", !Library::Delta4::Grinder_Silent(&quietGrinder));
+	jet.JumpJet = true;
+	jetUnit.IsCrashing = true;
+	plainUnit.IsCrashing = true;
+	Check("delta3: a crashing jumpjet may fire", !Library::Delta4::Crash_Holds_Fire(&jetUnit));
 	Check("delta3: the crash spins", Library::Delta4::Jumpjet_Spins(&jetUnit));
 	CheckIs("delta3: gamemd's 20 frames", Library::Delta4::Spawn_Delay(&carrierUnit), 20);
 	bomber.CurrentMission = Mission::Construction;
@@ -998,6 +1029,11 @@ void TestTechnos()
 	CheckIs("delta4: SlavesFreeSound=none", Library::Delta4::Slaves_Free_Sound(&freed), -1);
 	Check("delta4: JumpjetRotateOnCrash=no", !Library::Delta4::Jumpjet_Spins(&jetUnit));
 	Check("delta4: others spin", Library::Delta4::Jumpjet_Spins(&plainUnit));
+	Check("delta4: a crashing jumpjet holds fire", Library::Delta4::Crash_Holds_Fire(&jetUnit));
+	Check("delta4: other crashing units: gamemd's", !Library::Delta4::Crash_Holds_Fire(&plainUnit));
+	jetUnit.IsCrashing = false;
+	Check("delta4: not crashing: fires", !Library::Delta4::Crash_Holds_Fire(&jetUnit));
+	plainUnit.IsCrashing = false;
 	CheckIs("delta4: Spawner.DelayFrames=5", Library::Delta4::Spawn_Delay(&carrierUnit), 5);
 	CheckIs("delta4: MissileSpawn=yes: 9", Library::Delta4::Spawn_Delay(&launcherUnit), 9);
 	CheckIs("delta4: unset: 20", Library::Delta4::Spawn_Delay(&plainUnit), 20);
@@ -2020,11 +2056,20 @@ void TestConsideredVehicle()
 
 	read(Library::Id::Delta3);
 	Check("delta3: gamemd's", !post.IsVehicle() && pack.IsVehicle());
+	Check("delta3: the EVA", !Library::Delta4::Quiet_Capture(&pack));
 
 	read(Library::Id::Delta4);
 	Check("delta4: ConsideredVehicle=yes", post.IsVehicle());
 	Check("delta4: ConsideredVehicle=no", !pack.IsVehicle());
 	Check("delta4: unset: gamemd's", plainPack.IsVehicle());
+	Check("delta4: a vehicle building captured quietly", Library::Delta4::Quiet_Capture(&post)
+		&& !Library::Delta4::Quiet_Capture(&pack));
+	int const savedInit = Unsorted::ScenarioInit;
+	Unsorted::ScenarioInit = 1;
+	Check("delta4: the map placing", Library::Delta4::Map_Placing());
+	Unsorted::ScenarioInit = 0;
+	Check("delta4: not in the game", !Library::Delta4::Map_Placing());
+	Unsorted::ScenarioInit = savedInit;
 
 	pack.UndeploysInto = nullptr;
 	plainPack.UndeploysInto = nullptr;
@@ -2095,6 +2140,19 @@ void TestAirstrikeAndSpy()
 	launched.clear();
 	Library::Delta4::Spy_Supers(&target, spy.get());
 	Check("delta4: SpyEffect.Custom=no: none", launched.empty());
+
+	// SpySat=yes on an upgrade.
+	BuildingTypeClass & dish = *new BuildingTypeClass("D4ABDISH"); // kept
+	dish.SpySat = true;
+	FakeBuilding base;
+	base.Type = &hut;
+	Check("delta4: no upgrade, no satellite", !Library::Delta4::Upgrade_SpySat(&base));
+	base.Upgrades[1] = &dish;
+	Check("delta4: a SpySat=yes upgrade", Library::Delta4::Upgrade_SpySat(&base));
+	read(Library::Id::Delta3);
+	Check("delta3: not counted", !Library::Delta4::Upgrade_SpySat(&base));
+	base.Upgrades[1] = nullptr;
+	base.Type = nullptr;
 
 	Library::Delta3::Super_Launch = realLaunch;
 	victim->Supers.Clear();
@@ -2339,6 +2397,376 @@ void TestSuperChain()
 	Library::Clear();
 }
 
+// Wave 4ac: BuildLimitGroup.*=.
+void TestBuildLimitGroup()
+{
+	UnitTypeClass & tank = *new UnitTypeClass("D4ACTANK"); // kept
+	UnitTypeClass & light = *new UnitTypeClass("D4ACLIGHT"); // kept
+	UnitTypeClass & heavy = *new UnitTypeClass("D4ACHEAVY"); // kept
+	BuildingTypeClass & depot = *new BuildingTypeClass("D4ACDEPOT"); // kept
+	tank.ArrayIndex = 0;
+	light.ArrayIndex = 1;
+	heavy.ArrayIndex = 2;
+	depot.ArrayIndex = 0;
+	TechnoTypeClass * listed[4] = {&tank, &light, &heavy, &depot};
+	LentArray<TechnoTypeClass *> lentTypes(TechnoTypeClass::Array, listed, 4);
+	CCINIClass ini;
+	ini.WriteString("D4ACTANK", "BuildLimitGroup.Types", "D4ACLIGHT, D4ACHEAVY");
+	ini.WriteString("D4ACTANK", "BuildLimitGroup.Nums", "4");
+	ini.WriteString("D4ACHEAVY", "BuildLimitGroup.Factor", "2");
+	ini.WriteString("D4ACTANK", "BuildLimitGroup.ExtraLimit.Types", "D4ACDEPOT");
+	ini.WriteString("D4ACTANK", "BuildLimitGroup.ExtraLimit.Nums", "1");
+	ini.WriteString("D4ACTANK", "BuildLimitGroup.ExtraLimit.MaxCount", "2");
+	ini.WriteString("D4ACTANK", "BuildLimitGroup.ExtraLimit.MaxNum", "6");
+	HouseTypeClass & country = *new HouseTypeClass("D4ACLAND"); // kept
+	auto house = std::make_unique<HouseClass>();
+	house->Type = &country;
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (TechnoTypeClass * type : listed) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+	};
+	using Library::Delta4::Group_Limit_Reached;
+
+	house->OwnedUnitTypes.Increment(1);
+	house->OwnedUnitTypes.Increment(2); // 1 + 2 = 3
+	read(Library::Id::Delta3);
+	Check("delta3: no group", !Group_Limit_Reached(house.get(), &tank, false));
+	read(Library::Id::Delta4);
+	Check("delta4: 3 of 4: buildable", !Group_Limit_Reached(house.get(), &tank, false));
+	house->OwnedUnitTypes.Increment(1); // 4
+	Check("delta4: the sum reaches 4", Group_Limit_Reached(house.get(), &tank, false));
+	house->OwnedBuildingTypes.Increment(0);
+	Check("delta4: a depot: 5 allowed", !Group_Limit_Reached(house.get(), &tank, false));
+	house->OwnedBuildingTypes.Increment(0);
+	house->OwnedBuildingTypes.Increment(0);
+	house->OwnedUnitTypes.Increment(2); // 6
+	Check("delta4: depots past MaxCount=2: 6 reached", Group_Limit_Reached(house.get(), &tank, false));
+	Check("delta4: the group's types themselves unlimited", !Group_Limit_Reached(house.get(), &light, false));
+
+	// A number per type: all (default) or any.
+	ini.WriteString("D4ACTANK", "BuildLimitGroup.Nums", "2, 10");
+	ini.WriteString("D4ACTANK", "BuildLimitGroup.ExtraLimit.Types", "");
+	read(Library::Id::Delta4);
+	Check("delta4: per type: not all reached", !Group_Limit_Reached(house.get(), &tank, false));
+	ini.WriteString("D4ACTANK", "BuildLimitGroup.ContentIfAnyMatch", "yes");
+	read(Library::Id::Delta4);
+	Check("delta4: per type: any reached", Group_Limit_Reached(house.get(), &tank, false));
+
+	house->OwnedUnitTypes.Clear();
+	house->OwnedBuildingTypes.Clear();
+	Library::Clear();
+}
+
+// Wave 4ad: the skirmish AI's last legs and MCV gathering.
+struct CountingHouse : HouseClass
+{
+	int Sales = 0;
+	int Hunts = 0;
+	long OPENYR_SYSTEM_CALL Fire_Sale() override
+	{
+		++Sales;
+		return 0;
+	}
+	long OPENYR_SYSTEM_CALL All_To_Hunt() override
+	{
+		++Hunts;
+		return 0;
+	}
+};
+
+void TestSkirmish()
+{
+	HouseTypeClass & country = *new HouseTypeClass("D4ADLAND"); // kept
+	auto house = std::make_unique<CountingHouse>();
+	house->Type = &country;
+	house->ArrayIndex = 3;
+	CCINIClass ini;
+	auto read = [&](Library::Id id) {
+		Series(id);
+		Library::Read_General(&ini);
+	};
+	int const savedFrame = Unsorted::CurrentFrame;
+
+	read(Library::Id::Delta3);
+	Check("delta3: gamemd's", !Library::Delta4::Last_Legs(house.get()) && !Library::Delta4::No_MCV_Gather());
+
+	read(Library::Id::Delta4);
+	Check("delta4: defaults: sale and hunt", Library::Delta4::Last_Legs(house.get()) && house->Sales == 1
+		&& house->Hunts == 1);
+	Check("delta4: defaults: the gathering", !Library::Delta4::No_MCV_Gather());
+	ini.WriteString("General", "AIFireSaleDelay", "100");
+	ini.WriteString("General", "AIAllToHunt", "no");
+	ini.WriteString("General", "GatherWhenMCVDeploy", "no");
+	read(Library::Id::Delta4);
+	Unsorted::CurrentFrame = 1000;
+	Library::Delta4::Last_Legs(house.get());
+	Check("delta4: the delay starts, no sale, no hunt", house->Sales == 1 && house->Hunts == 1);
+	Unsorted::CurrentFrame = 1099;
+	Library::Delta4::Last_Legs(house.get());
+	Check("delta4: not yet", house->Sales == 1);
+	Unsorted::CurrentFrame = 1100;
+	Library::Delta4::Last_Legs(house.get());
+	Check("delta4: the delay ran out: the sale", house->Sales == 2 && house->Hunts == 1);
+	Check("delta4: GatherWhenMCVDeploy=no", Library::Delta4::No_MCV_Gather());
+	ini.WriteString("General", "AIFireSale", "no");
+	read(Library::Id::Delta4);
+	Unsorted::CurrentFrame = 5000;
+	Library::Delta4::Last_Legs(house.get());
+	Check("delta4: AIFireSale=no", house->Sales == 2);
+
+	Unsorted::CurrentFrame = savedFrame;
+	Library::Clear();
+}
+
+// Wave 4ae: the AI's chronosphere and warp.
+void TestAIChrono()
+{
+	SuperWeaponTypeClass & sphere1 = *new SuperWeaponTypeClass("D4AESPHERE1"); // kept
+	SuperWeaponTypeClass & sphere2 = *new SuperWeaponTypeClass("D4AESPHERE2"); // kept
+	SuperWeaponTypeClass & warp1 = *new SuperWeaponTypeClass("D4AEWARP1"); // kept
+	SuperWeaponTypeClass & warp2 = *new SuperWeaponTypeClass("D4AEWARP2"); // kept
+	SuperWeaponTypeClass * const types[4] = {&sphere1, &warp1, &sphere2, &warp2};
+	HouseTypeClass & country = *new HouseTypeClass("D4AELAND"); // kept
+	auto house = std::make_unique<HouseClass>();
+	house->Type = &country;
+	SuperClass supers[4] = {};
+	for (int i = 0; i < 4; ++i) {
+		types[i]->ArrayIndex = 10 + i;
+		types[i]->Type = i % 2 == 0 ? 3 : 4;
+		supers[i].Type = types[i];
+		supers[i].Owner = house.get();
+		house->Supers.AddItem(&supers[i]);
+	}
+	CCINIClass ini;
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (SuperWeaponTypeClass * const type : types) {
+			Library::Read_Super_Weapon_Type(type, &ini);
+		}
+		Library::Read_General(&ini);
+	};
+	using Library::Delta4::AI_Chrono_Super;
+	using Library::Delta4::AI_Fire_Index;
+
+	read(Library::Id::Delta3);
+	Check("delta3: the last of each kind", AI_Chrono_Super(house.get(), 3) == &supers[2]
+		&& AI_Chrono_Super(house.get(), 4) == &supers[3]);
+	CheckIs("delta3: fired by the kind", AI_Fire_Index(&supers[0]), 3);
+	read(Library::Id::Delta4);
+	Check("delta4: unset: the last of each kind", AI_Chrono_Super(house.get(), 3) == &supers[2]
+		&& AI_Chrono_Super(house.get(), 4) == &supers[3]);
+	CheckIs("delta4: fired by its index", AI_Fire_Index(&supers[0]), 10);
+	ini.WriteString("General", "AIChronoSphereSW", "D4AESPHERE1");
+	read(Library::Id::Delta4);
+	Check("delta4: AIChronoSphereSW=; the warp the last", AI_Chrono_Super(house.get(), 3) == &supers[0]
+		&& AI_Chrono_Super(house.get(), 4) == &supers[3]);
+	ini.WriteString("D4AESPHERE1", "SW.PostDependent", "D4AEWARP1");
+	read(Library::Id::Delta4);
+	Check("delta4: the sphere's SW.PostDependent=", AI_Chrono_Super(house.get(), 4) == &supers[1]);
+	ini.WriteString("General", "AIChronoWarpSW", "D4AEWARP2");
+	read(Library::Id::Delta4);
+	Check("delta4: AIChronoWarpSW=", AI_Chrono_Super(house.get(), 4) == &supers[3]);
+
+	house->Supers.Clear();
+	Library::Clear();
+}
+
+// Wave 4af: [General] WarpIn= shown when given.
+void TestWarpIn()
+{
+	static RulesClass rules;
+	RulesClass * const savedRules = RulesClass::Instance;
+	RulesClass::Instance = &rules;
+	AnimTypeClass & out = *new AnimTypeClass("D4AFWARPOUT"); // kept
+	AnimTypeClass & in = *new AnimTypeClass("D4AFWARPIN"); // kept
+	UnitTypeClass & tank = *new UnitTypeClass("D4AFTANK"); // kept
+	rules.WarpOut = &out;
+	rules.WarpIn = &in;
+	Series(Library::Id::Delta3);
+	Check("delta3: WarpOut= at the end too", Library::Delta2::Warp_In(&tank, &out) == &out);
+	Series(Library::Id::Delta4);
+	Check("delta4: [General] WarpIn=", Library::Delta2::Warp_In(&tank, &out) == &in);
+	rules.WarpIn = nullptr;
+	Check("delta4: none given: WarpOut=", Library::Delta2::Warp_In(&tank, &out) == &out);
+	rules.WarpOut = nullptr;
+	RulesClass::Instance = savedRules;
+	Library::Clear();
+}
+
+// Wave 4ai: the alternate FLHs past the fifth; vehicles riding.
+void TestAlternateFLH()
+{
+	UnitTypeClass & truck = *new UnitTypeClass("D4AITRUCK"); // kept
+	UnitTypeClass & buggy = *new UnitTypeClass("D4AIBUGGY"); // kept
+	INIClass & art = CCINIClass::INI_Art;
+	art.WriteString("D4AITRUCK", "AlternateFLH5", "10,20,30");
+	art.WriteString("D4AITRUCK", "AlternateFLH6", "40,50,60");
+	art.WriteString("D4AITRUCK", "AlternateFLH8", "1,1,1");
+	art.WriteString("D4AITRUCK", "AlternateFLH.ApplyVehicle", "yes");
+	CCINIClass ini;
+	auto read = [&](Library::Id id) {
+		Series(id);
+		Library::Read_Techno_Type(&truck, &ini);
+		Library::Read_Techno_Type(&buggy, &ini);
+	};
+	FakeUnit transport;
+	transport.Type = &truck;
+	FakeUnit first;
+	first.Type = &buggy;
+	FakeUnit second;
+	second.Type = &buggy;
+	transport.Passengers.FirstPassenger = &first;
+	first.NextObject = &second;
+	for (FakeUnit * rider : {&first, &second}) {
+		rider->InOpenToppedTransport = true;
+		rider->Transporter = &transport;
+	}
+	CoordStruct flh{};
+	using Library::Delta4::Alternate_FLH;
+	using Library::Delta4::Vehicle_Place;
+
+	read(Library::Id::Delta3);
+	Check("delta3: nothing past the fifth", !Alternate_FLH(&truck, -6, &flh));
+	CheckIs("delta3: a vehicle's own FLH", Vehicle_Place(&second), 0);
+	read(Library::Id::Delta4);
+	Check("delta4: AlternateFLH5=", Alternate_FLH(&truck, -6, &flh) && flh.X == 10 && flh.Y == 20 && flh.Z == 30);
+	Check("delta4: AlternateFLH6=", Alternate_FLH(&truck, -7, &flh) && flh.X == 40 && flh.Z == 60);
+	Check("delta4: up to the first not given", !Alternate_FLH(&truck, -8, &flh) && !Alternate_FLH(&truck, -9, &flh));
+	Check("delta4: the five gamemd's", !Alternate_FLH(&truck, -5, &flh) && !Alternate_FLH(&truck, 0, &flh));
+	Check("delta4: other types none", !Alternate_FLH(&buggy, -6, &flh));
+	CheckIs("delta4: ApplyVehicle=yes: the second's place", Vehicle_Place(&second), 2);
+	CheckIs("delta4: the first's place", Vehicle_Place(&first), 1);
+	second.InOpenToppedTransport = false;
+	CheckIs("delta4: not open topped: its own", Vehicle_Place(&second), 0);
+	art.WriteString("D4AITRUCK", "AlternateFLH.ApplyVehicle", "no");
+	second.InOpenToppedTransport = true;
+	read(Library::Id::Delta4);
+	CheckIs("delta4: ApplyVehicle=no: its own", Vehicle_Place(&second), 0);
+
+	transport.Passengers.FirstPassenger = nullptr;
+	first.NextObject = nullptr;
+	for (FakeUnit * rider : {&first, &second}) {
+		rider->Transporter = nullptr;
+		rider->Type = nullptr;
+	}
+	transport.Type = nullptr;
+	Library::Clear();
+}
+
+// Wave 4aj: a foot changing hands drops the old owner's orders.
+void TestDropOrders()
+{
+	UnitTypeClass & tank = *new UnitTypeClass("D4AJTANK"); // kept
+	FakeUnit unit;
+	unit.Type = &tank;
+	FakeUnit waypoint;
+	auto give = [&](Mission mission) {
+		unit.CurrentMission = mission;
+		unit.SuspendedMission = Mission::Move;
+		unit.NavQueue.Clear();
+		unit.NavQueue.AddItem(&waypoint);
+	};
+	Series(Library::Id::Delta3);
+	give(Mission::Attack);
+	Library::Delta4::Drop_Orders(&unit);
+	Check("delta3: gamemd's (the orders kept)", unit.CurrentMission == Mission::Attack && unit.NavQueue.Count == 1
+		&& unit.SuspendedMission == Mission::Move);
+	Series(Library::Id::Delta4);
+	Library::Delta4::Drop_Orders(&unit);
+	Check("delta4: Attack gives way to Guard", unit.CurrentMission == Mission::Guard);
+	Check("delta4: the waypoints and overriding mission go", unit.NavQueue.Count == 0
+		&& unit.SuspendedMission == Mission::None);
+	give(Mission::Enter);
+	Library::Delta4::Drop_Orders(&unit);
+	Check("delta4: Enter (grinding, garrisoning) too", unit.CurrentMission == Mission::Guard);
+	give(Mission::Harvest);
+	Library::Delta4::Drop_Orders(&unit);
+	Check("delta4: Harvest kept", unit.CurrentMission == Mission::Harvest && unit.NavQueue.Count == 0);
+	unit.NavQueue.Clear();
+	unit.CurrentMission = Mission::None;
+	unit.Type = nullptr;
+	Library::Clear();
+}
+
+// Wave 4ak: objects off the map count for neither view nor base centre.
+void TestOffMap()
+{
+	RectangleStruct const savedRect = MapClass::Instance.MapRect;
+	MapClass::Instance.MapRect = RectangleStruct{0, 0, 50, 50};
+	FakeUnit inside;
+	inside.Location = CoordStruct{60 * 256 + 128, 20 * 256 + 128, 0};
+	FakeUnit outside;
+	outside.Location = CoordStruct{2 * 256, 2 * 256, 0};
+	Series(Library::Id::Delta3);
+	Check("delta3: everything counts", !Library::Delta4::Off_Map(&outside));
+	Series(Library::Id::Delta4);
+	Check("delta4: off the diamond", Library::Delta4::Off_Map(&outside));
+	Check("delta4: on the map", !Library::Delta4::Off_Map(&inside));
+	MapClass::Instance.MapRect = savedRect;
+	Library::Clear();
+}
+
+// Wave 4al: a slave erased by a temporal weapon leaves its master.
+void TestErasedSlave()
+{
+	SlaveManagerClass * const manager = new SlaveManagerClass; // kept
+	SlaveControl node{};
+	FakeUnit master;
+	FakeInfantry slave;
+	auto bind = [&]() {
+		node.Slave = &slave;
+		node.State = SlaveControl::Harvesting;
+		slave.SlaveOwner = &master;
+	};
+	manager->SlaveNodes.AddItem(&node);
+	master.SlaveManager = manager;
+	bind();
+	Series(Library::Id::Delta3);
+	Library::Delta4::Erased_Slave(&slave);
+	Check("delta3: gamemd's node kept", node.Slave == &slave && slave.SlaveOwner == &master);
+	Series(Library::Id::Delta4);
+	Library::Delta4::Erased_Slave(&slave);
+	Check("delta4: the node let go", node.Slave == nullptr && node.State == SlaveControl::Dead
+		&& slave.SlaveOwner == nullptr);
+	bind();
+	Library::Delta4::Erased_Slave(&master);
+	Check("delta4: not infantry: nothing", node.Slave == &slave);
+	node.Slave = nullptr;
+	slave.SlaveOwner = nullptr;
+	manager->SlaveNodes.Clear();
+	master.SlaveManager = nullptr;
+	Library::Clear();
+}
+
+// Wave 4am: DecloakToFire=no weapons let their firer cloak.
+void TestCloakedFire()
+{
+	UnitTypeClass & tank = *new UnitTypeClass("D4AMTANK"); // kept
+	WeaponTypeClass & quiet = *new WeaponTypeClass("D4AMQUIET"); // kept
+	WeaponTypeClass & loud = *new WeaponTypeClass("D4AMLOUD"); // kept
+	quiet.DecloakToFire = false;
+	tank.Weapon[0].WeaponType = &quiet;
+	FakeUnit unit;
+	unit.Type = &tank;
+	Series(Library::Id::Delta3);
+	Check("delta3: gamemd's", !Library::Delta4::Cloaked_Fire(&unit));
+	Series(Library::Id::Delta4);
+	Check("delta4: DecloakToFire=no", Library::Delta4::Cloaked_Fire(&unit));
+	tank.Weapon[0].WeaponType = &loud;
+	Check("delta4: DecloakToFire=yes", !Library::Delta4::Cloaked_Fire(&unit));
+	tank.Weapon[0].WeaponType = nullptr;
+	Check("delta4: no weapon", !Library::Delta4::Cloaked_Fire(&unit));
+	// Wave 4an: the parasite's nearby cell (the map search itself is
+	// MapClass's, checked by its own tests and the code review).
+	Check("delta4: no parasite", !Library::Delta4::Parasite_Lands_Nearby(nullptr));
+	Series(Library::Id::Delta3);
+	Check("delta3: a parasite missing is gone", !Library::Delta4::Parasite_Lands_Nearby(&unit));
+	unit.Type = nullptr;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -2378,6 +2806,15 @@ int main()
 	TestEvents();
 	TestSuperChain();
 	TestAirstrikeAndSpy();
+	TestBuildLimitGroup();
+	TestSkirmish();
+	TestAIChrono();
+	TestWarpIn();
+	TestAlternateFLH();
+	TestDropOrders();
+	TestOffMap();
+	TestErasedSlave();
+	TestCloakedFire();
 	ScenarioClass::Instance = savedScenario;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

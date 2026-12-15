@@ -1274,6 +1274,15 @@ float IntToFloat(int value)
 // (Ghidra's FUN_006F3AD0; the name is the slot's in YRpp's ObjectClass.h)
 CoordStruct * TechnoClass::GetFLH(CoordStruct * result, int weaponIndex, CoordStruct base) const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 AlternateFLH.ApplyVehicle= (Phobos 0.4): a
+		// vehicle riding open topped fires from its place, as an infantry
+		// (InfantryClass::GetFLH).
+		int const place = Library::Delta4::Vehicle_Place(this);
+		if (place != 0) {
+			return Transporter->GetFLH(result, -place, CoordStruct{0, 0, 0}); // slot 44
+		}
+	}
 	TechnoTypeClass const * const type = GetTechnoType(); // slot 33
 	int forward = 0;
 	int lateral = 0;
@@ -1288,6 +1297,15 @@ CoordStruct * TechnoClass::GetFLH(CoordStruct * result, int weaponIndex, CoordSt
 			forward = flh.X;
 			lateral = flh.Y;
 			height = flh.Z;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 AlternateFLH5= on (Phobos 0.4).
+			CoordStruct more;
+			if (Library::Delta4::Alternate_FLH(type, weaponIndex, &more)) {
+				forward = more.X;
+				lateral = more.Y;
+				height = more.Z;
+			}
 		}
 	} else {
 		WeaponStruct const * const weapon = const_cast<TechnoClass *>(this)->GetWeapon(weaponIndex); // slot 254
@@ -3500,10 +3518,13 @@ bool TechnoClass::IsReadyToCloak() const
 	if (CloakState == 2) { // +0x220
 		return false;
 	}
-	if (TimeLeftOf(RearmTimer) != 0) { // +0x2EC
+	// LIBRARY Delta4 (Phobos 0.4): not with a DecloakToFire=no weapon,
+	// here and below.
+	if (TimeLeftOf(RearmTimer) != 0 && !(Library::Points && Library::Delta4::Cloaked_Fire(this))) { // +0x2EC
 		return false;
 	}
-	if (Target != nullptr && IsCloseEnoughToAttack(Target)) { // +0x2B4; slot 235
+	if (Target != nullptr && IsCloseEnoughToAttack(Target) // +0x2B4; slot 235
+		&& !(Library::Points && Library::Delta4::Cloaked_Fire(this))) {
 		return false;
 	}
 	if (WhatAmI() != AbstractType::Building && CloakProgress.Value != 0) { // +0x224

@@ -3,6 +3,7 @@
 #include "game/globals.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
@@ -613,6 +614,10 @@ void TemporalClass::Update()
 			}
 			if (Target->SlaveManager != nullptr) {
 				Target->SlaveManager->Killed(Owner, nullptr);
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 (Phobos 0.4): a slave leaves its master.
+				Library::Delta4::Erased_Slave(Target);
 			}
 			// Every kind but a building is a FootClass.
 			Target->Destroyed(Owner);           // slot 238

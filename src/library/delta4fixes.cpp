@@ -18,17 +18,38 @@
 //   SecondaryProne too (gamemd: only for FireUp and FireProne).
 // - Sensors do not show an ally's building on the radar (gamemd shows
 //   a sensed building under fog or shroud whoever owns it).
+// - A foot changing hands (mind control, abduction, capture) keeps none
+//   of the old owner's orders: its attack-move, waypoint queue and
+//   overriding mission go, and Attack, Move, QMove, Enter (grinding,
+//   garrisoning, boarding), Capture, Sabotage or AttackMove gives way to
+//   Guard at once (gamemd queues Guard, which waits while the foot is
+//   not ready for a new mission; modelled on the page's list).
+// - Objects outside the map's diamond (CoordinatesLegal) count for
+//   neither the starting view nor the AI's base centre.
+// - A slave erased by a temporal weapon leaves its master's slave
+//   manager (LostSlave) as a slave killed does; gamemd leaves the node
+//   pointing at the deleted soldier.
+// - A unit or building whose weapon (the one its target draws, else the
+//   primary) has DecloakToFire=no may cloak while it targets and reloads
+//   (gamemd: no cloaking with a target in reach or the rearm timer on).
+// - A parasite that missed and whose last cell is taken comes out on a
+//   free cell nearby (its SpeedType and MovementZone; gamemd deletes it).
 
 #include "library/delta4.h"
 
 #include "building/buildingclass.h"
+#include "foot/footclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "ini/iniclass.h"
+#include "map/mapclass.h"
+#include "mission/missioncontrolclass.h"
+#include "spawn/slavemanagerclass.h"
 #include "session/sessionclass.h"
 #include "trigger/tactionclass.h"
 #include "types/technotypeclass.h"
+#include "types/weapontypeclass.h"
 
 #include <unordered_map>
 
@@ -125,6 +146,77 @@ void Read_Fix_Keys(TechnoTypeClass const * type, INIClass * ini)
 		return;
 	}
 	sellable[type] = ini->ReadBool(type->ID, "UndeploysInto.Sellable", false);
+}
+
+void Drop_Orders(FootClass * foot)
+{
+	if (!In_Series() || foot == nullptr) {
+		return;
+	}
+	foot->ClearMegaMissionData();
+	foot->NavQueue.Clear();
+	foot->SuspendedMission = Mission::None;
+	switch (foot->CurrentMission) {
+	case Mission::Attack:
+	case Mission::Move:
+	case Mission::QMove:
+	case Mission::Enter:
+	case Mission::Capture:
+	case Mission::Sabotage:
+	case Mission::AttackMove:
+		foot->ForceMission(Mission::Guard);
+		break;
+	default:
+		break;
+	}
+}
+
+bool Off_Map(ObjectClass const * object)
+{
+	if (!In_Series() || object == nullptr) {
+		return false;
+	}
+	CellStruct const cell{static_cast<short>(object->Location.X / 256), static_cast<short>(object->Location.Y / 256)};
+	return !MapClass::Instance.CoordinatesLegal(cell);
+}
+
+void Erased_Slave(TechnoClass * techno)
+{
+	if (!In_Series() || techno == nullptr || techno->WhatAmI() != AbstractType::Infantry) {
+		return;
+	}
+	TechnoClass * const master = techno->SlaveOwner;
+	if (master != nullptr && master->SlaveManager != nullptr) {
+		master->SlaveManager->LostSlave(static_cast<InfantryClass *>(techno));
+	}
+}
+
+bool Parasite_Lands_Nearby(FootClass * parasite)
+{
+	if (!In_Series() || parasite == nullptr) {
+		return false;
+	}
+	TechnoTypeClass const * const type = parasite->GetTechnoType();
+	CellStruct const noPreference{0, 0};
+	CellStruct found{0, 0};
+	MapClass::Instance.NearByLocation(found, parasite->LastMapCoords, type->SpeedType, -1,
+		static_cast<MovementZone>(type->MovementZone), false, 1, 1, false, false, false, true, noPreference, false, false);
+	if (found.X == 0 && found.Y == 0) {
+		return false;
+	}
+	CoordStruct where;
+	MapClass::Instance.GetCellAt(found)->GetCoords(&where);
+	return parasite->Unlimbo(where, static_cast<DirType>(0));
+}
+
+bool Cloaked_Fire(TechnoClass const * techno)
+{
+	if (!In_Series() || techno == nullptr) {
+		return false;
+	}
+	int const index = techno->Target != nullptr ? techno->SelectWeapon(techno->Target) : 0;
+	WeaponStruct const * const weapon = const_cast<TechnoClass *>(techno)->GetWeapon(index);
+	return weapon != nullptr && weapon->WeaponType != nullptr && !weapon->WeaponType->DecloakToFire;
 }
 
 void Reset_Fixes()

@@ -5,9 +5,11 @@
 // 14001-14003, and the flow actions 16000-16004 ([AIScriptsList]);
 // delta3.h. 10100, 10101 and 10103 are Delta 2's (delta2scripts.cpp).
 // From Delta 4 (Phobos 0.4), 16005 goes back to the script the latest
-// 16004 replaced, on the line after that 16004.
+// 16004 replaced, on the line after that 16004, and 10104 chronoshifts
+// the team near its enemy's base.
 
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/library.h"
 
 #include "aircraft/aircraftclass.h"
@@ -21,6 +23,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
+#include "map/mapclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "mission/missioncontrolclass.h"
@@ -28,6 +31,8 @@
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "side/sideclass.h"
+#include "super/superclass.h"
+#include "super/superweapontypeclass.h"
 #include "team/scriptclass.h"
 #include "team/scripttypeclass.h"
 #include "team/teamclass.h"
@@ -40,6 +45,8 @@
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <string>
 #include <unordered_map>
@@ -757,6 +764,67 @@ void Random_Script(TeamClass * team, int argument)
 	delete old;
 }
 
+// Whether the AI's sphere will not do for a while (as gamemd's
+// chronoshift steps ask): not present, or more of its recharge left than
+// 1 - AIMinorSuperReadyPercent=.
+bool Sphere_Will_Not_Do(SuperClass * super)
+{
+	if (!super->IsPresent) {
+		return true;
+	}
+	int left = super->RechargeTimer.TimeLeft;
+	if (super->RechargeTimer.StartTime != -1) {
+		int const elapsed = Unsorted::CurrentFrame - super->RechargeTimer.StartTime;
+		left = elapsed < left ? left - elapsed : 0;
+	}
+	int const recharge = super->GetRechargeTime();
+	double const share = recharge != 0 ? static_cast<double>(left) / static_cast<double>(recharge) : 0.0;
+	return !(share <= 1.0 - static_cast<double>(RulesClass::Instance->AIMinorSuperReadyPercent));
+}
+
+// 10104,n (Delta 4, Phobos 0.4): the team chronoshifted to
+// AISafeDistance= plus n cells (at least 0) from its house's enemy's base
+// centre, on the side toward the leader: the AI's chronosphere (Delta 4's
+// AI_Chrono_Super) at the leader's cell, its warp at that cell, each by
+// its own index; the cell becomes the team's target. While the sphere is
+// not ready (or the power not full) the step waits, unless the sphere will
+// not do (as 56 and 57). No enemy, sphere or warp: the step is done.
+void Chronoshift_To_Base(TeamClass * team, int argument)
+{
+	FootClass * const leader = Leader(team);
+	HouseClass * const house = leader != nullptr ? leader->Owner : nullptr;
+	SuperClass * const sphere = Delta4::AI_Chrono_Super(house, 3);
+	SuperClass * const warp = Delta4::AI_Chrono_Super(house, 4);
+	if (house == nullptr || sphere == nullptr || warp == nullptr || house->EnemyHouseIndex < 0
+		|| house->EnemyHouseIndex >= HouseClass::Array.Count) {
+		team->StepCompleted = true;
+		return;
+	}
+	if (!sphere->IsReady || house->GetPowerPercentage() < 1.0) {
+		if (Sphere_Will_Not_Do(sphere)) {
+			team->StepCompleted = true;
+		}
+		return;
+	}
+	HouseClass const * const enemy = HouseClass::Array.Items[house->EnemyHouseIndex];
+	CellStruct base{0, 0};
+	enemy->GetBaseCenter(&base);
+	CellStruct const from{static_cast<short>(leader->Location.X / 256), static_cast<short>(leader->Location.Y / 256)};
+	int const distance = std::max(0, RulesClass::Instance->AISafeDistance + argument);
+	double const dx = static_cast<double>(from.X - base.X);
+	double const dy = static_cast<double>(from.Y - base.Y);
+	double const length = std::sqrt(dx * dx + dy * dy);
+	CellStruct target = base;
+	if (length > 0.0) {
+		target.X = static_cast<short>(base.X + static_cast<int>(std::lround(dx * distance / length)));
+		target.Y = static_cast<short>(base.Y + static_cast<int>(std::lround(dy * distance / length)));
+	}
+	house->Fire_SW(sphere->Type->ArrayIndex, from);
+	house->Fire_SW(warp->Type->ArrayIndex, target);
+	team->AssignMissionTarget(MapClass::Instance.GetCellAt(target));
+	team->StepCompleted = true;
+}
+
 // 16005 (Delta 4, Phobos 0.4): back to the script the latest 16004
 // replaced, on the line after that 16004.
 void Previous_Script(TeamClass * team)
@@ -900,6 +968,12 @@ bool Script_Step(TeamClass * team, ScriptActionNode const & node, bool firstPass
 			return false;
 		}
 		Previous_Script(team);
+		return true;
+	case 10104:
+		if (Delta_Series() < 4) {
+			return false;
+		}
+		Chronoshift_To_Base(team, node.Argument);
 		return true;
 	default:
 		return false;

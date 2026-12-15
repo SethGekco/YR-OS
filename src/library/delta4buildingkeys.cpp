@@ -18,10 +18,18 @@
 // type goes off at the building's cell (BuildingClass::Infiltrate, before
 // the other effects), its readiness lent and its charge left as it is
 // (Delta 3's Launch_Unready); a house without the weapon fires nothing.
+//
+// 0.4's fix: SpySat=yes counts on an upgrade placed on the building too
+// (HouseClass::UpdateSpySat; placing an upgrade asks for the recheck).
+// 0.4's fixes: no EVA_BuildingCaptured for a building counted as a
+// vehicle (Quiet_Capture, BuildingClass's change of owner; the radar
+// event stays); a superweapon building the map places starts with its
+// SuperAnim=, not SuperAnimThree= (Map_Placing, BuildingClass::Place).
 
 #include "library/delta4.h"
 
 #include "building/buildingclass.h"
+#include "game/globals.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
@@ -69,6 +77,29 @@ bool const & Allows_Airstrike(BuildingTypeClass const * type)
 		}
 	}
 	return type->CanC4;
+}
+
+bool Quiet_Capture(BuildingTypeClass const * type)
+{
+	return In_Series() && type != nullptr && type->IsVehicle();
+}
+
+bool Map_Placing()
+{
+	return In_Series() && Unsorted::ScenarioInit != 0;
+}
+
+bool Upgrade_SpySat(BuildingClass const * building)
+{
+	if (!In_Series() || building == nullptr) {
+		return false;
+	}
+	for (BuildingTypeClass const * upgrade : building->Upgrades) {
+		if (upgrade != nullptr && upgrade->SpySat) {
+			return true;
+		}
+	}
+	return false;
 }
 
 void Spy_Supers(BuildingClass * building, HouseClass * spyHouse)

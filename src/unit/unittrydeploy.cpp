@@ -3,6 +3,7 @@
 #include "library/delta1.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma7.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -176,7 +177,10 @@ bool UnitClass::TryToDeploy()
 		Owner->Production = true; // +0x1EE
 		Owner->AITriggersActive = true; // +0x1F2
 		Owner->AutoBaseBuilding = true; // +0x1F3
-		Owner->SendUnitsToBase(); // 0x50C920
+		// LIBRARY Delta4 [General] GatherWhenMCVDeploy= (Phobos 0.4).
+		if (!(Library::Points && Library::Delta4::No_MCV_Gather())) {
+			Owner->SendUnitsToBase(); // 0x50C920
+		}
 	}
 
 	// The same share of health, truncated, at least 1.

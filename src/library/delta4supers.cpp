@@ -20,6 +20,14 @@
 // Detonate.Warhead.Full= (yes): the warhead through a projectile of its
 // own (Detonate_Full); no: area damage and the library's warhead keys
 // (Delta 3's Detonate_At).
+//
+// [General] AIChronoSphereSW= and AIChronoWarpSW=: the weapons the AI's
+// script actions 56, 57 and 10104 chronoshift with (AI_Chrono_Super;
+// not given: the last of [SuperWeaponTypes] of Type=ChronoSphere, of
+// Type=ChronoWarp; with only the sphere given the warp is its
+// SW.PostDependent= when it has one, Ares' key read here too). In the
+// series the chosen weapons fire by their own index (AI_Fire_Index;
+// gamemd hands the kind as the index).
 
 #include "library/delta4.h"
 
@@ -29,6 +37,7 @@
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/delta3.h"
 #include "library/delta3rolls.h"
@@ -68,6 +77,9 @@ struct Super_Keys
 
 std::unordered_map<SuperWeaponTypeClass const *, Super_Keys> superKeys;
 std::vector<SuperWeaponTypeClass const *> chain; // the weapons firing, SW.Next='s
+std::string chronoSphere; // [General] AIChronoSphereSW=
+std::string chronoWarp;   // [General] AIChronoWarpSW=
+std::unordered_map<SuperWeaponTypeClass const *, std::string> postDependents; // SW.PostDependent=
 
 Super_Keys const * Keys_Of(SuperWeaponTypeClass const * type)
 {
@@ -219,7 +231,63 @@ void Launch_Next(SuperClass * super, Super_Keys const & keys, CellStruct const &
 	chain.pop_back();
 }
 
+SuperClass * Last_Of_Kind(HouseClass * house, int kind)
+{
+	SuperClass * found = nullptr;
+	for (int i = 0; i < house->Supers.Count; ++i) {
+		SuperClass * const super = house->Supers.Items[i];
+		if (super != nullptr && super->Type != nullptr && super->Type->Type == kind) {
+			found = super;
+		}
+	}
+	return found;
+}
+
 } // namespace
+
+SuperClass * AI_Chrono_Super(HouseClass * house, int kind)
+{
+	if (house == nullptr) {
+		return nullptr;
+	}
+	if (In_Series()) {
+		if (kind == 3 && !chronoSphere.empty()) {
+			return Delta3::Super_Named(house, chronoSphere.c_str());
+		}
+		if (kind == 4 && !chronoWarp.empty()) {
+			return Delta3::Super_Named(house, chronoWarp.c_str());
+		}
+		if (kind == 4 && !chronoSphere.empty()) {
+			SuperClass const * const sphere = Delta3::Super_Named(house, chronoSphere.c_str());
+			if (sphere != nullptr) {
+				auto const found = postDependents.find(sphere->Type);
+				if (found != postDependents.end() && !found->second.empty()) {
+					return Delta3::Super_Named(house, found->second.c_str());
+				}
+			}
+		}
+	}
+	return Last_Of_Kind(house, kind);
+}
+
+int const & AI_Fire_Index(SuperClass const * super)
+{
+	return In_Series() ? super->Type->ArrayIndex : super->Type->Type;
+}
+
+void Read_AI_Chrono_Rules(CCINIClass * ini)
+{
+	if (!In_Series() || ini == nullptr) {
+		return;
+	}
+	char value[0x80];
+	if (ini->ReadString("General", "AIChronoSphereSW", "", value, sizeof(value)) > 0) {
+		chronoSphere = value;
+	}
+	if (ini->ReadString("General", "AIChronoWarpSW", "", value, sizeof(value)) > 0) {
+		chronoWarp = value;
+	}
+}
 
 void Super_Launched(SuperClass * super, CellStruct const & cell)
 {
@@ -240,6 +308,10 @@ void Read_Super_Launch_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
 		return;
 	}
 	char const * const section = type->ID;
+	char post[0x80];
+	if (ini->ReadString(section, "SW.PostDependent", "", post, sizeof(post)) > 0) {
+		postDependents[type] = post;
+	}
 	static char const * const names[] = {"SW.Next", "SW.Next.RealLaunch", "SW.Next.IgnoreInhibitors",
 		"SW.Next.IgnoreDesignators", "SW.Next.RollChances", "SW.Next.RandomWeights", "SW.Next.RandomWeights0",
 		"Detonate.Warhead", "Detonate.Warhead.Full", "Detonate.Weapon", "Detonate.Damage", "Detonate.AtFirer"};
@@ -275,6 +347,9 @@ void Reset_Super_Launch()
 {
 	superKeys.clear();
 	chain.clear();
+	chronoSphere.clear();
+	chronoWarp.clear();
+	postDependents.clear();
 }
 
 } // namespace Delta4

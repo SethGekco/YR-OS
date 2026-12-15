@@ -2,7 +2,7 @@
 // script actions (src/library/delta3scripts.cpp): the attacks on target
 // groups and [AITargetTypes] lists (nearer, farther, kill and reward,
 // waiting), a move to a friendly building (CloseEnough, 12001), the AI
-// trigger weights, 14003, the timed jumps, 16003, 16004 and 16005, 10102's
+// trigger weights, 14003, the timed jumps, 16003, 16004 and 16005, 10104, 10102's
 // regroup and a team's state going with it. The hooks (TeamClass's step
 // and update, ~TeamClass, ObjectClass::ReceiveDamage's death) are checked
 // by the code review.
@@ -307,6 +307,7 @@ int main()
 
 	// 16005 (Delta 4, Phobos 0.4): back to the script 16004 replaced.
 	Check("Delta3: 16005 not ours", !Run(team, 16005, 0));
+	Check("Delta3: 10104 not ours", !Run(team, 10104, 0));
 	Choose(Library::Id::Delta4);
 	Read_Rules(rules);
 	{
@@ -321,6 +322,8 @@ int main()
 		&& team.CurrentScript->Type == &script && team.CurrentScript->CurrentMission == 3);
 	Check("16005: nothing more to go back to", Run(team, 16005, 0) && team.StepCompleted
 		&& team.CurrentScript->Type == &script && team.CurrentScript->CurrentMission == 3);
+	// 10104 (Delta 4): no chronosphere: the step is done.
+	Check("10104: no sphere, done", Run(team, 10104, 2) && team.StepCompleted);
 
 	// The state goes with the team.
 	Check("a state kept", Library::Delta3::Team_States() == 1);

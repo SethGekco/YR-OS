@@ -400,6 +400,10 @@ bool FootClass::SetOwningHouse(HouseClass * house, bool announce)
 			CellStruct cell;
 			LastMapCoords = *GetMapCoords(&cell); // +0x55C
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): none of the old owner's orders.
+			Library::Delta4::Drop_Orders(this);
+		}
 	}
 	if (GetTechnoType()->SensorsSight != 0) {
 		CellStruct cell;

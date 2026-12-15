@@ -8,6 +8,7 @@
 #include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
@@ -189,7 +190,9 @@ void HouseClass::UpdateSpySat()
 	bool satellite = false;
 	for (int i = 0; i < Buildings.Count; ++i) { // +0x78
 		BuildingClass const * const building = Buildings.Items[i]; // +0x6C
-		if (building == nullptr || !building->Type->SpySat) { // +0x520, +0x16A5
+		// LIBRARY Delta4 (Phobos 0.4): SpySat=yes on an upgrade.
+		if (building == nullptr
+			|| !(building->Type->SpySat || (Library::Points && Library::Delta4::Upgrade_SpySat(building)))) { // +0x520, +0x16A5
 			continue;
 		}
 		if (building->InLimbo || !building->IsOnMap) { // +0x81, +0x74

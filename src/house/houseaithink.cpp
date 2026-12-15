@@ -13,6 +13,8 @@
 #include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
@@ -515,8 +517,12 @@ int HouseClass::AI_Think()
 				}
 				if (which == 0) {
 					if (level == 4) {
-						Fire_Sale();
-						All_To_Hunt();
+						// LIBRARY Delta4 [General] AIFireSale=,
+						// AIFireSaleDelay=, AIAllToHunt= (Phobos 0.4).
+						if (!(Library::Points && Library::Delta4::Last_Legs(this))) {
+							Fire_Sale();
+							All_To_Hunt();
+						}
 					}
 				} else {
 					AI_RaiseMoney(level); // 0x4FDD10

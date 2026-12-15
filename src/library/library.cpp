@@ -1058,6 +1058,8 @@ void Read_General(CCINIClass * ini)
 			Delta4::Read_Curtain_Rules(ini);
 			Delta4::Read_Looks_Rules(ini);
 			Delta4::Read_Promote_Rules(ini);
+			Delta4::Read_Skirmish_Rules(ini);
+			Delta4::Read_AI_Chrono_Rules(ini);
 			Delta2::Read_Radiation_Types(ini);
 			Delta2::Read_UI_Rules(ini);
 			Delta3::Read_General(ini);

@@ -14,6 +14,8 @@
 // it is out, not once the others are.
 // [BuildingType] Explodes.DuringBuildup= (yes): no is Explodes=no while it
 // is built up or sold.
+// 0.4's fix: a crashing jumpjet (JumpJet=yes or the Jumpjet locomotor)
+// fires nothing (Crash_Holds_Fire, TechnoClass::GetFireError).
 
 #include "library/delta4.h"
 
@@ -24,8 +26,10 @@
 #include "ini/iniclass.h"
 #include "library/library.h"
 #include "mission/missioncontrolclass.h"
+#include "platform/com.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
+#include "saveload/classids.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
@@ -126,6 +130,15 @@ bool Jumpjet_Spins(ObjectClass const * object)
 	}
 	TypeKeys const * const keys = Keys_Of(static_cast<TechnoClass const *>(object));
 	return keys == nullptr || keys->CrashSpins;
+}
+
+bool Crash_Holds_Fire(TechnoClass const * techno)
+{
+	if (!In_Series() || techno == nullptr || !techno->IsCrashing) {
+		return false;
+	}
+	TechnoTypeClass const * const type = techno->GetTechnoType();
+	return type != nullptr && (type->JumpJet || Platform_SameId(type->Locomotor, ClassIds::JumpjetLocomotion));
 }
 
 int Spawn_Delay(TechnoClass const * owner)

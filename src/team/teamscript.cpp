@@ -11,6 +11,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma11.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
@@ -181,8 +182,11 @@ bool Any_Member_Can_Shoot(TeamClass const * team)
 void Chronoshift_To(TeamClass * team, HouseClass * house, SuperClass * sphere, SuperClass * warp, AbstractClass * target)
 {
 	if (target != nullptr) {
-		house->Fire_SW(sphere->Type->Type, Cell_Of(team->SpawnCell)); // 0x4FAE50; +0x34
-		house->Fire_SW(warp->Type->Type, Cell_Of(target));
+		// LIBRARY Delta4 (Phobos 0.4): the weapons chosen fire by their
+		// own index, here and below.
+		house->Fire_SW(Library::Points ? Library::Delta4::AI_Fire_Index(sphere) : sphere->Type->Type,
+			Cell_Of(team->SpawnCell)); // 0x4FAE50; +0x34
+		house->Fire_SW(Library::Points ? Library::Delta4::AI_Fire_Index(warp) : warp->Type->Type, Cell_Of(target));
 		team->AssignMissionTarget(target); // 0x6E9050
 	}
 	team->StepCompleted = true; // +0x80
@@ -1093,8 +1097,10 @@ void TeamClass::Step_ChronoshiftToBuilding(ScriptActionNode * action, bool first
 		return;
 	}
 	HouseClass * const house = leader->Owner;
-	SuperClass * const sphere = Super_Of_Kind(house, 3, true);
-	SuperClass * const warp = Super_Of_Kind(house, 4, true);
+	// LIBRARY Delta4 [General] AIChronoSphereSW=, AIChronoWarpSW= (Phobos
+	// 0.4).
+	SuperClass * const sphere = Library::Points ? Library::Delta4::AI_Chrono_Super(house, 3) : Super_Of_Kind(house, 3, true);
+	SuperClass * const warp = Library::Points ? Library::Delta4::AI_Chrono_Super(house, 4) : Super_Of_Kind(house, 4, true);
 	if (sphere == nullptr || warp == nullptr) {
 		StepCompleted = true;
 		return;
@@ -1123,8 +1129,10 @@ void TeamClass::Step_ChronoshiftToTarget(ScriptActionNode * action, bool firstPa
 		return;
 	}
 	HouseClass * const house = leader->Owner;
-	SuperClass * const sphere = Super_Of_Kind(house, 3, true);
-	SuperClass * const warp = Super_Of_Kind(house, 4, true);
+	// LIBRARY Delta4 [General] AIChronoSphereSW=, AIChronoWarpSW= (Phobos
+	// 0.4).
+	SuperClass * const sphere = Library::Points ? Library::Delta4::AI_Chrono_Super(house, 3) : Super_Of_Kind(house, 3, true);
+	SuperClass * const warp = Library::Points ? Library::Delta4::AI_Chrono_Super(house, 4) : Super_Of_Kind(house, 4, true);
 	if (sphere == nullptr || warp == nullptr) {
 		StepCompleted = true;
 		return;

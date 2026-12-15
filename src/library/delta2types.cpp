@@ -10,6 +10,7 @@
 #include "graphics/matrix3dmath.h"
 #include "ini/cciniclass.h"
 #include "library/library.h"
+#include "rules/rulesclass.h"
 #include "platform/stricmp.h"
 #include "super/superweapontypeclass.h"
 #include "techno/technoclass.h"
@@ -385,6 +386,11 @@ AnimTypeClass * Warp_In(TechnoTypeClass const * type, AnimTypeClass * fallback)
 	TypeKeys const * const keys = Type_Keys(type);
 	if (keys != nullptr && keys->WarpIn.Set) {
 		return keys->WarpIn.Value;
+	}
+	// Delta 4 (Phobos 0.4): [General] WarpIn= (gamemd reads it and never
+	// shows it) when given.
+	if (Delta_Series() >= 4 && RulesClass::Instance != nullptr && RulesClass::Instance->WarpIn != nullptr) {
+		return RulesClass::Instance->WarpIn;
 	}
 	return Warp_Out(type, fallback);
 }

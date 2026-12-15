@@ -4,9 +4,11 @@
 // .AffectHouses=, .AffectTypes=, .IgnoreTypes=, .RequireVerses=;
 // NotHuman.DeathSequence=; AllowDamageOnSelf=; DecloakDamagedTargets=;
 // ShakeIsLocal=; LaunchSW= and its .RealLaunch=, .IgnoreInhibitors=,
-// .IgnoreDesignators=. 0.3's critical hits, RemoveDisguise= on PermaDisguise
-// and the sinking units stay with Delta 2's keys (delta2warheads.cpp, by
-// Delta_Series()); Detonate_On here is their Crit.Warhead=.
+// .IgnoreDesignators= (Delta 4: .DisplayMoney=, .Houses=, .Offset=, the
+// Money.Amount= over the target cell). 0.3's critical hits,
+// RemoveDisguise= on PermaDisguise and the sinking units stay with Delta
+// 2's keys (delta2warheads.cpp, by Delta_Series()); Detonate_On here is
+// their Crit.Warhead=.
 
 #include "library/delta3.h"
 
@@ -79,6 +81,11 @@ struct Keys
 	bool RealLaunch = true;          // LaunchSW.RealLaunch=
 	bool IgnoreInhibitors = false;   // LaunchSW.IgnoreInhibitors=
 	bool IgnoreDesignators = true;   // LaunchSW.IgnoreDesignators=
+	// Delta 4 (Phobos 0.4): LaunchSW.DisplayMoney=, .Houses=, .Offset=.
+	bool SuperMoneyShown = false;
+	int SuperMoneyHouses = HousesAll;
+	int SuperMoneyOffsetX = 0;
+	int SuperMoneyOffsetY = 0;
 };
 
 std::unordered_map<WarheadTypeClass const *, Keys> warheads;
@@ -328,8 +335,20 @@ void Launch_Supers(Keys const & keys, HouseClass * house, CoordStruct const & co
 	}
 	CellStruct const cell{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
 	for (std::string const & name : keys.Supers) {
-		Launch_Listed(Super_Of(house, name.c_str()), house, cell, keys.RealLaunch, keys.IgnoreInhibitors,
-			keys.IgnoreDesignators);
+		SuperClass * const super = Super_Of(house, name.c_str());
+		if (!Launch_Listed(super, house, cell, keys.RealLaunch, keys.IgnoreInhibitors, keys.IgnoreDesignators)
+			|| !keys.SuperMoneyShown) {
+			continue;
+		}
+		// Delta 4: the Money.Amount= given or taken, over the target cell.
+		int const money = Gamma1::Money_Amount(super->Type);
+		HouseClass const * const player = HouseClass::CurrentPlayer;
+		if (money == 0 || player == nullptr
+			|| (player != HouseClass::Observer && !House_Affected(keys.SuperMoneyHouses, house, player))) {
+			continue;
+		}
+		Gamma7::Add_Shown_Text(cell.X * 256 + 128, cell.Y * 256 + 128, coords.Z, money, keys.SuperMoneyOffsetX,
+			keys.SuperMoneyOffsetY);
 	}
 }
 
@@ -382,7 +401,8 @@ void Read_Warhead(WarheadTypeClass const * warhead, INIClass * ini)
 		"DetonateOnAllMapObjects.AffectTargets", "DetonateOnAllMapObjects.AffectHouses",
 		"DetonateOnAllMapObjects.AffectTypes", "DetonateOnAllMapObjects.IgnoreTypes",
 		"DetonateOnAllMapObjects.RequireVerses", "NotHuman.DeathSequence", "AllowDamageOnSelf", "DecloakDamagedTargets",
-		"ShakeIsLocal", "LaunchSW", "LaunchSW.RealLaunch", "LaunchSW.IgnoreInhibitors", "LaunchSW.IgnoreDesignators"};
+		"ShakeIsLocal", "LaunchSW", "LaunchSW.RealLaunch", "LaunchSW.IgnoreInhibitors", "LaunchSW.IgnoreDesignators",
+		"LaunchSW.DisplayMoney", "LaunchSW.DisplayMoney.Houses", "LaunchSW.DisplayMoney.Offset"};
 	if (std::none_of(std::begin(names), std::end(names), [&](char const * name) { return ini->Exists(section, name); })) {
 		return;
 	}
@@ -430,6 +450,20 @@ void Read_Warhead(WarheadTypeClass const * warhead, INIClass * ini)
 	keys.RealLaunch = ini->ReadBool(section, "LaunchSW.RealLaunch", keys.RealLaunch);
 	keys.IgnoreInhibitors = ini->ReadBool(section, "LaunchSW.IgnoreInhibitors", keys.IgnoreInhibitors);
 	keys.IgnoreDesignators = ini->ReadBool(section, "LaunchSW.IgnoreDesignators", keys.IgnoreDesignators);
+	if (Delta4::In_Series()) {
+		keys.SuperMoneyShown = ini->ReadBool(section, "LaunchSW.DisplayMoney", keys.SuperMoneyShown);
+		if (ini->ReadString(section, "LaunchSW.DisplayMoney.Houses", "", value, sizeof value) > 0) {
+			int const mask = House_Mask(value);
+			if (mask != -1) {
+				keys.SuperMoneyHouses = mask;
+			}
+		}
+		if (ini->ReadString(section, "LaunchSW.DisplayMoney.Offset", "", value, sizeof value) > 0) {
+			char const * const comma = std::strchr(value, ',');
+			keys.SuperMoneyOffsetX = std::atoi(value);
+			keys.SuperMoneyOffsetY = comma != nullptr ? std::atoi(comma + 1) : 0;
+		}
+	}
 }
 
 bool Shake_Here(WarheadTypeClass const * warhead, CoordStruct const & coords)

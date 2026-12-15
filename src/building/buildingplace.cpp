@@ -15,6 +15,7 @@
 #include "library/alpha5.h"
 #include "library/alpha4.h"
 #include "library/alpha7.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -150,7 +151,8 @@ void BuildingClass::Place(bool captured)
 				}
 				int const left = super->RechargeTimer.GetTimeLeft(); // +0x30, inlined
 				bool const damaged = Damaged(this);
-				if ((left / 15) * 60 < 5) {
+				// LIBRARY Delta4 (Phobos 0.4): not while the map places it.
+				if ((left / 15) * 60 < 5 && !(Library::Points && Library::Delta4::Map_Placing())) {
 					PlayAnimOfSlot(BuildingAnimSlot::SuperThree, damaged, GetOccupantCount() > 0, 0);
 				} else {
 					PlayAnimOfSlot(BuildingAnimSlot::Super, damaged, GetOccupantCount() > 0, 0);

@@ -68,6 +68,10 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 		if (Library::Gamma10::Weapons_Disabled(this)) {
 			return REARM;
 		}
+		// LIBRARY Delta4 (Phobos 0.4): a crashing jumpjet fires nothing.
+		if (Library::Delta4::Crash_Holds_Fire(this)) {
+			return ILLEGAL;
+		}
 	}
 	if (LocomotorTarget == target) { // +0x2AC
 		return REARM;

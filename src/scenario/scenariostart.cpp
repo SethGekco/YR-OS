@@ -1,5 +1,7 @@
 #include "scenario/scenarioclass.h"
 
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/fixes.h"
 #include "runtime/vectorclass.h"
@@ -136,7 +138,9 @@ void ScenarioClass::Center_Views()
 	DynamicVectorClass<TechnoClass *> const & technos = TechnoClass::Array; // 0xA8EC78
 	for (int i = 0; i < technos.Count; ++i) { // 0xA8EC88
 		TechnoClass const * const techno = technos.Items[i]; // 0xA8EC7C
-		if (!techno->InLimbo && techno->IsOwnedByCurrentPlayer) { // +0x81; +0x41A
+		// LIBRARY Delta4 (Phobos 0.4): none off the map.
+		if (!techno->InLimbo && techno->IsOwnedByCurrentPlayer // +0x81; +0x41A
+			&& !(Library::Points && Library::Delta4::Off_Map(techno))) {
 			sumX = AddWrapped(sumX, techno->Location.X); // +0x9C
 			sumY = AddWrapped(sumY, techno->Location.Y); // +0xA0
 			sumZ = AddWrapped(sumZ, techno->Location.Z); // +0xA4

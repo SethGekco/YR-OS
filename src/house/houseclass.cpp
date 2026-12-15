@@ -10,6 +10,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha8.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -1741,6 +1742,14 @@ CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimi
 					return CanBuildResult::Unbuildable;
 				}
 			}
+		}
+	}
+
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 BuildLimitGroup.*= (Phobos 0.4): the group's
+		// limit reached stops it, before its own BuildLimit=.
+		if (Library::Delta4::Group_Limit_Reached(this, type, allowIfInProduction)) {
+			return CanBuildResult::TemporarilyUnbuildable;
 		}
 	}
 

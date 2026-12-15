@@ -1,5 +1,6 @@
 #include "parasite/parasiteclass.h"
 
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma5.h"
@@ -421,7 +422,10 @@ void ParasiteClass::TryInfect(FootClass * target)
 
 	CoordStruct center;
 	CellClass * const cell = MapClass::Instance.GetCellAt(Owner->LastMapCoords); // 0x87F7E8; 0x5657A0; +0x55C
-	if (!Owner->Unlimbo(*cell->GetCoords(&center), static_cast<DirType>(0))) { // slot 54; cell slot 18
+	// LIBRARY Delta4 (Phobos 0.4): a free cell nearby when that one is
+	// taken.
+	if (!Owner->Unlimbo(*cell->GetCoords(&center), static_cast<DirType>(0)) // slot 54; cell slot 18
+		&& !(Library::Points && Library::Delta4::Parasite_Lands_Nearby(Owner))) {
 		Owner->UnInit(); // slot 62
 		return;
 	}
