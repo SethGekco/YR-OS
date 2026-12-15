@@ -412,7 +412,9 @@ void TechnoClass::DrawExtras(Point2D const * location, RectangleStruct const * b
 		}
 	}
 	// The veterancy chevron, unless disguised to the player or hidden.
-	if (!IsDisguisedAs(HouseClass::CurrentPlayer) && VisualCharacter(0, nullptr) != 5) { // slots 50, 26; 0xA83D4C
+	// LIBRARY Delta4 (Phobos 0.4): under a disguise too (the disguise's).
+	if ((!IsDisguisedAs(HouseClass::CurrentPlayer) || (Library::Points && Library::Delta4::Disguise_Insignia(this)))
+		&& VisualCharacter(0, nullptr) != 5) { // slots 50, 26; 0xA83D4C
 		DrawVeterancyPips(location, bounds); // slot 277
 	}
 	if (IsSelected) { // +0x83

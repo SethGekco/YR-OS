@@ -1883,6 +1883,13 @@ void MapClass::FlashbangWarheadAt(int damage, WarheadTypeClass const * warhead, 
 	if (!force && (warhead == nullptr || !warhead->Bright)) { // +0x150
 		return;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 CombatLightDetailLevel=, CombatLightChance= (Phobos
+		// 0.4).
+		if (Library::Delta4::Light_Skipped(warhead)) {
+			return;
+		}
+	}
 
 	// A forced light reads the warhead's size unchecked (a null warhead
 	// faults there).
@@ -1922,7 +1929,8 @@ void MapClass::FlashbangWarheadAt(int damage, WarheadTypeClass const * warhead, 
 			return;
 		}
 	}
-	spot->DisableFlags |= disableFlags; // +0x14
+	// LIBRARY Delta4 CLIsBlack= (Phobos 0.4): the Iron Curtain's black flash.
+	spot->DisableFlags |= Library::Points ? Library::Delta4::Light_Flags(warhead, disableFlags) : disableFlags; // +0x14
 }
 
 // gamemd 0x5656D0 MapClass::IsCellMapped(CellStruct) const (?)

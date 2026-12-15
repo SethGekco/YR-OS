@@ -28,12 +28,15 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
 #include "runtime/pending.h"
 #include "tactical/tacticalclass.h"
+#include "terraintype/terraintypeclass.h"
 #include "ui/shapebuttonclass.h"
 
 #include <vector>
@@ -350,6 +353,188 @@ void TestOthers(HouseClass & house, HouseClass & other)
 	}
 }
 
+// Library Delta 4 (Phobos 0.4): custom insignia frames (pips.shp here),
+// per Gunner weapon mode, Insignia.ShowEnemy=, OnlyOnSelected=, the
+// AdjustPos offsets and a building's bracket anchor.
+void TestDelta4(HouseClass & house, HouseClass & other)
+{
+	RectangleStruct const bounds{0, 0, Side, Side};
+	Point2D const at{30, 30};
+	static UnitTypeClass * const type = new UnitTypeClass("D4INSIG");
+	static InfantryTypeClass * const manType = new InfantryTypeClass("D4INSIGM");
+	FakeUnit tank;
+	tank.Type = type;
+	tank.Owner = &house;
+	tank.Health = 100;
+	FakeInfantry man;
+	man.Type = manType;
+	man.Owner = &house;
+	man.Health = 100;
+	HouseClass::CurrentPlayer = &house;
+	auto draw = [&](TechnoClass & techno, float veterancy) {
+		techno.Veterancy = VeterancyStruct(veterancy);
+		pips.clear();
+		techno.TechnoClass::DrawVeterancyPips(&at, &bounds);
+	};
+	auto one = [&](int frame, int x, int y) {
+		return pips.size() == 1 && Is(pips[0], 0, frame, x, y);
+	};
+	CCINIClass ini;
+	auto read = [&]() {
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Library::Read_General(&ini);
+		Library::Read_Techno_Type(type, &ini);
+		Library::Read_Techno_Type(manType, &ini);
+	};
+	read();
+	draw(tank, 1.0f);
+	Check("delta4: no keys, gamemd's veteran frame and place", one(14, 40, 36));
+	draw(tank, 0.0f);
+	Check("delta4: no keys, a rookie none", pips.empty());
+	draw(man, -0.5f);
+	Check("delta4: negative, frame 19", one(19, 35, 32));
+
+	ini.WriteString("D4INSIG", "InsigniaFrame", "8");
+	ini.WriteString("D4INSIG", "InsigniaFrames", "1,2,3");
+	ini.WriteString("D4INSIG", "InsigniaFrame.Elite", "7");
+	read();
+	draw(tank, 0.0f);
+	Check("InsigniaFrames: rookie 1", one(1, 40, 36));
+	draw(tank, 1.0f);
+	Check("InsigniaFrames: veteran 2", one(2, 40, 36));
+	draw(tank, 2.0f);
+	Check("InsigniaFrame.Elite over them: 7", one(7, 40, 36));
+	ini.WriteString("D4INSIGM", "InsigniaFrame", "8");
+	read();
+	draw(man, 1.0f);
+	Check("InsigniaFrame=: every level", one(8, 35, 32));
+
+	// Weapon modes: Gunner, mode 2 (CurrentWeaponNumber 1).
+	type->Gunner = true;
+	type->WeaponCount = 2;
+	ini.WriteString("D4INSIG", "InsigniaFrame.Weapon2.Veteran", "9");
+	read();
+	tank.CurrentWeaponNumber = 1;
+	draw(tank, 1.0f);
+	Check("Weapon2: its veteran frame", one(9, 40, 36));
+	draw(tank, 2.0f);
+	Check("Weapon2: not given for elite, the type's", one(7, 40, 36));
+	tank.CurrentWeaponNumber = 0;
+	draw(tank, 1.0f);
+	Check("Weapon1: nothing of its own, the type's", one(2, 40, 36));
+	type->Gunner = false;
+	tank.CurrentWeaponNumber = 1;
+	draw(tank, 1.0f);
+	Check("not a Gunner: the type's", one(2, 40, 36));
+	tank.CurrentWeaponNumber = 0;
+
+	// An enemy's: EnemyInsignia= (yes), Insignia.ShowEnemy=.
+	HouseClass::CurrentPlayer = &other;
+	draw(tank, 1.0f);
+	Check("enemy: shown by default", one(2, 40, 36));
+	ini.WriteString("General", "EnemyInsignia", "no");
+	read();
+	draw(tank, 1.0f);
+	Check("enemy: EnemyInsignia=no, none", pips.empty());
+	ini.WriteString("D4INSIG", "Insignia.ShowEnemy", "yes");
+	read();
+	draw(tank, 1.0f);
+	Check("enemy: Insignia.ShowEnemy=yes over it", one(2, 40, 36));
+	HouseClass::CurrentPlayer = &house;
+
+	// Only on selected ones; the offsets.
+	ini.WriteString("AudioVisual", "DrawInsignia.OnlyOnSelected", "yes");
+	ini.WriteString("AudioVisual", "DrawInsignia.AdjustPos.Units", "1,2");
+	ini.WriteString("AudioVisual", "DrawInsignia.AdjustPos.Infantry", "-3,4");
+	read();
+	tank.IsSelected = false;
+	draw(tank, 1.0f);
+	Check("OnlyOnSelected: not selected, none", pips.empty());
+	tank.IsSelected = true;
+	man.IsSelected = true;
+	draw(tank, 1.0f);
+	Check("OnlyOnSelected: selected, AdjustPos.Units", one(2, 31, 32));
+	draw(man, 1.0f);
+	Check("AdjustPos.Infantry", one(8, 27, 34));
+
+	// A building's: AdjustPos.Buildings from its location, or from a corner
+	// of its bracket. Extent 512 x 256 x 160 about a centre at (0, 0, 0);
+	// height factor 1/16. lefttop (-256, 128, 160) is (-45, -17); bottom
+	// (256, 128, 0) is (15, 22).
+	static ExtentType buildingType;
+	buildingType.Extent = CoordStruct{512, 256, 160};
+	buildingType.Strength = 100;
+	FakeBuilding building;
+	building.Type = &buildingType;
+	building.Owner = &house;
+	building.Health = 100;
+	building.IsSelected = true;
+	int const width = buildingType.GetFoundationWidth();
+	int const height = buildingType.GetFoundationHeight(false);
+	building.Location = CoordStruct{128 - width * 128, 128 - height * 128, 0};
+	CoordStruct centre;
+	building.GetCoords(&centre);
+	Check("building: its centre at the origin", centre.X == 0 && centre.Y == 0 && centre.Z == 0);
+	Point2D const place{60, 30};
+	building.Veterancy = VeterancyStruct(1.0f);
+	pips.clear();
+	building.TechnoClass::DrawVeterancyPips(&place, &bounds);
+	Check("building: (70, 36) lies past the bounds, nothing", pips.empty());
+	Point2D const near{20, 30};
+	pips.clear();
+	building.TechnoClass::DrawVeterancyPips(&near, &bounds);
+	Check("building: AdjustPos.Buildings (10,6) from its location", one(14, 30, 36));
+	ini.WriteString("AudioVisual", "DrawInsignia.AdjustPos.BuildingsAnchor", "lefttop");
+	read();
+	pips.clear();
+	building.TechnoClass::DrawVeterancyPips(&place, &bounds);
+	Check("BuildingsAnchor=lefttop", one(14, 60 + 10 - 45, 30 + 6 - 17));
+	ini.WriteString("AudioVisual", "DrawInsignia.AdjustPos.BuildingsAnchor", "Bottom");
+	read();
+	pips.clear();
+	building.TechnoClass::DrawVeterancyPips(&near, &bounds);
+	Check("BuildingsAnchor=Bottom (any case)", one(14, 20 + 10 + 15, 30 + 6 + 22));
+
+	// A disguise the player sees (theirs, unsensed): the disguise type's
+	// insignia, its house's for the enemy check (delta4disguise.cpp).
+	ini.WriteString("AudioVisual", "DrawInsignia.OnlyOnSelected", "no");
+	ini.WriteString("D4INSIGD", "InsigniaFrame.Veteran", "12");
+	static UnitTypeClass * const guise = new UnitTypeClass("D4INSIGD");
+	read();
+	Library::Read_Techno_Type(guise, &ini);
+	tank.Owner = &other;
+	tank.Location = Centre(5, 5);
+	tank.Disguised = true;
+	tank.Disguise = guise;
+	tank.DisguisedAsHouse = &house;
+	draw(tank, 1.0f);
+	Check("disguised: the disguise's frame", one(12, 31, 32));
+	tank.DisguisedAsHouse = &other;
+	draw(tank, 1.0f);
+	Check("disguised as theirs, EnemyInsignia=no: none", pips.empty());
+	static TerrainTypeClass * const tree = new TerrainTypeClass("D4INSIGT");
+	tank.Disguise = tree;
+	tank.DisguisedAsHouse = &house;
+	draw(tank, 1.0f);
+	Check("disguised as a tree: none", pips.empty());
+	ini.WriteString("General", "DisguiseBlinkingVisibility", "all");
+	read();
+	Library::Read_Techno_Type(guise, &ini);
+	tank.Disguise = guise;
+	draw(tank, 1.0f);
+	Check("blinking to the player: its own insignia (shown to enemies)", one(2, 31, 32));
+	tank.Disguised = false;
+	tank.Disguise = nullptr;
+	tank.DisguisedAsHouse = nullptr;
+	tank.Owner = &house;
+
+	Library::Clear();
+	draw(tank, 1.0f);
+	Check("out of the series: gamemd's again", one(14, 40, 36));
+	HouseClass::CurrentPlayer = nullptr;
+}
+
 } // namespace
 
 int main()
@@ -384,6 +569,7 @@ int main()
 
 	TestBuilding(house, other);
 	TestOthers(house, other);
+	TestDelta4(house, other);
 	house.UnitsSelfHeal = 0;
 
 	HouseClass::CurrentPlayer = nullptr;

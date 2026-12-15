@@ -941,7 +941,8 @@ int TechnoClass::GetDefaultSpeed() const
 {
 	TechnoTypeClass const * const type = GetTechnoType(); // slot 33
 	if (type != nullptr) {
-		return type->Speed;
+		// LIBRARY Delta4 UseDisguiseMovementSpeed= (Phobos 0.4).
+		return Library::Points ? Library::Delta4::Disguise_Speed(this, type->Speed) : type->Speed;
 	}
 	return 0;
 }

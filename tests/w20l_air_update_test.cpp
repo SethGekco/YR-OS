@@ -403,6 +403,28 @@ void TestWarp(Rig & r)
 	Check("no ChronoSparkle1: no sparkle", Made().empty());
 	Clean();
 
+	// Library Delta 4 ChronoSparkleDisplayDelay=10 (Phobos 0.4).
+	{
+		CCINIClass ini;
+		ini.WriteString("General", "ChronoSparkleDisplayDelay", "10");
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Library::Read_General(&ini);
+		Arm(r);
+		r.Air.BeingWarpedOut = true;
+		Unsorted::CurrentFrame = 90;
+		RunActive(r);
+		Check("delta4 delay 10: frame 90, a sparkle", Made().size() == 1);
+		Clean();
+		Arm(r);
+		r.Air.BeingWarpedOut = true;
+		Unsorted::CurrentFrame = 96;
+		RunActive(r);
+		Check("delta4 delay 10: frame 96, none", Made().empty());
+		Clean();
+		Library::Clear();
+	}
+
 	// Warped out while immobilized: the locomotor runs first.
 	Arm(r);
 	r.Air.BeingWarpedOut = true;

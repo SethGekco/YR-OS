@@ -2626,6 +2626,18 @@ void TestVariables()
 	Library::Delta4::Fill_Variables(&globals, false);
 	Check("variables: the named globals", globals.ReadInteger("D4VARS.MAP", "Gamma", -1) == 1
 		&& globals.ReadInteger("D4VARS.MAP", "Alpha", -1) == -1);
+	// Delta 3's numbers, and a local past gamemd's 100 that [VariableNames]
+	// names.
+	Series(Library::Id::Delta4);
+	CCINIClass map;
+	map.WriteString("VariableNames", "3", "Beta,7");
+	map.WriteString("VariableNames", "150", "Extra,42");
+	Library::Delta3::Read_Variable_Names(&map, false);
+	CCINIClass numbers;
+	Library::Delta4::Fill_Variables(&numbers, true);
+	Check("variables: Delta 3's numbers and names past gamemd's", numbers.ReadInteger("D4VARS.MAP", "Beta", -1) == 7
+		&& numbers.ReadInteger("D4VARS.MAP", "Extra", -1) == 42 && numbers.ReadInteger("D4VARS.MAP", "Alpha", -1) == 1);
+	Library::Clear();
 
 	auto const real = Library::Delta4::Variables_Saver;
 	Library::Delta4::Variables_Saver = &Count_Save;

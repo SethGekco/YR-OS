@@ -83,7 +83,9 @@ void UnitClass::Update()
 	if (TemporalTargetingMe != nullptr) { // +0x278
 		TemporalTargetingMe->Update(); // slot 23
 	}
-	if ((IsBeingWarpedOut() || IsWarpingIn()) && Unsorted::CurrentFrame % 24 == 0 // slots 117, 118
+	// LIBRARY Delta4 ChronoSparkleDisplayDelay= (Phobos 0.4).
+	if ((IsBeingWarpedOut() || IsWarpingIn()) // slots 117, 118
+		&& Unsorted::CurrentFrame % (Library::Points ? Library::Delta4::Sparkle_Delay() : 24) == 0
 		&& RulesClass::Instance->ChronoSparkle1 != nullptr) { // +0x344
 		// operator new(0x1C8) first; the type read again for the
 		// constructor (0x421EA0).

@@ -40,6 +40,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "ini/cciniclass.h"
 #include "housetype/housetypeclass.h"
 #include "library/delta4.h"
 #include "library/library.h"
@@ -743,6 +744,85 @@ void TestUpdateWarping()
 	RulesClass::Instance->ChronoSparkle1 = nullptr;
 }
 
+// Library Delta 4 (Phobos 0.4): ChronoSparkleDisplayDelay= and
+// ChronoSparkleBuildingDisplayPositions=.
+void TestDelta4Sparkles()
+{
+	RulesClass::Instance->ChronoSparkle1 = &things->Sparkle;
+	int const anims = AnimClass::Array.Count;
+	int const destroyed = DestroyedObjects.Count;
+	Site & b = Fresh();
+	b.WarpingIn = true;
+	Game::IsActive = true;
+	CCINIClass ini;
+	auto read = [&]() {
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Library::Read_General(&ini);
+	};
+	auto at = [&](int index, CoordStruct const & where, int z) {
+		return AnimClass::Array.Count > anims + index && AnimClass::Array.Items[anims + index]->Location == where
+			&& AnimClass::Array.Items[anims + index]->ZAdjust == z;
+	};
+	CoordStruct centre;
+	b.GetCoords(&centre);
+	read();
+	Unsorted::CurrentFrame = 48;
+	b.BuildingClass::Update();
+	Check("delta4: no occupants, one sparkle at the centre", AnimClass::Array.Count == anims + 1 && at(0, centre, 0));
+	DropAnims(anims, destroyed);
+
+	ini.WriteString("General", "ChronoSparkleDisplayDelay", "10");
+	read();
+	b.BuildingClass::Update();
+	Check("delay 10: frame 48, none", AnimClass::Array.Count == anims);
+	Unsorted::CurrentFrame = 50;
+	b.BuildingClass::Update();
+	Check("delay 10: frame 50, one", AnimClass::Array.Count == anims + 1 && at(0, centre, 0));
+	DropAnims(anims, destroyed);
+
+	// Slots: frame + i a multiple of the delay; no centre.
+	b.Type->MaxNumberOccupants = 2;
+	b.Type->MuzzleFlash[0] = Point2D{10, -20};
+	b.Type->MuzzleFlash[1] = Point2D{-6, 4};
+	Point2D pixel;
+	TacticalClass::Instance->ApplyMatrix_Pixel(&pixel, &b.Type->MuzzleFlash[1]);
+	CoordStruct render;
+	b.GetRenderCoords(&render);
+	CoordStruct const second{pixel.X + render.X, pixel.Y + render.Y, render.Z};
+	Unsorted::CurrentFrame = 49;
+	b.BuildingClass::Update();
+	Check("occupantslots: the second slot's at 49 + 1", AnimClass::Array.Count == anims + 1 && at(0, second, -200));
+	DropAnims(anims, destroyed);
+	ini.WriteString("General", "ChronoSparkleBuildingDisplayPositions", "occupants");
+	read();
+	Unsorted::CurrentFrame = 50;
+	b.BuildingClass::Update();
+	Check("occupants, none inside: the centre's", AnimClass::Array.Count == anims + 1 && at(0, centre, 0));
+	DropAnims(anims, destroyed);
+	ini.WriteString("General", "ChronoSparkleBuildingDisplayPositions", "building, occupantslots");
+	read();
+	Unsorted::CurrentFrame = 50;
+	b.BuildingClass::Update();
+	TacticalClass::Instance->ApplyMatrix_Pixel(&pixel, &b.Type->MuzzleFlash[0]);
+	CoordStruct const first{pixel.X + render.X, pixel.Y + render.Y, render.Z};
+	Check("building, occupantslots: the first slot's and the centre's", AnimClass::Array.Count == anims + 2
+		&& at(0, first, -200) && at(1, centre, 0));
+	DropAnims(anims, destroyed);
+	ini.WriteString("General", "ChronoSparkleBuildingDisplayPositions", "nonsense");
+	read();
+	b.BuildingClass::Update();
+	Check("an unknown word: occupantslots", AnimClass::Array.Count == anims + 1 && at(0, first, -200));
+	DropAnims(anims, destroyed);
+
+	Library::Clear();
+	Check("out of the series: 24", Library::Delta4::Sparkle_Delay() == 24);
+	Game::IsActive = false;
+	b.Type->MaxNumberOccupants = 0;
+	b.WarpingIn = false;
+	RulesClass::Instance->ChronoSparkle1 = nullptr;
+}
+
 void TestUpdateCash()
 {
 	Site & b = Fresh();
@@ -1065,6 +1145,7 @@ int main()
 	TestUpdateFires();
 	TestUpdateTurret();
 	TestUpdateWarping();
+	TestDelta4Sparkles();
 	TestUpdateCash();
 	TestUpdateTargets();
 	TestUpdateMissionsAndState();

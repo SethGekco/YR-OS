@@ -422,8 +422,11 @@ SHPStruct * FootClass::GetImage() const
 	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
 	ObjectTypeClass * disguise = nullptr;
 	bool shown = false;
+	// LIBRARY Delta4 DisguiseBlinkingVisibility= (Phobos 0.4): an enemy's
+	// disguise blinking to the player goes to IsClearlyVisibleTo's.
 	if (!Owner->IsAlliedWith(player) && IsDisguised() // +0x21C; 0x4F9A50; slot 49
-		&& !under->DisguiseSensors_InclHouse(player->ArrayIndex)) { // 0x4870F0; +0x30
+		&& !under->DisguiseSensors_InclHouse(player->ArrayIndex) // 0x4870F0; +0x30
+		&& !(Library::Points && Library::Delta4::Disguise_Blinks(this))) {
 		disguise = GetDisguise(false); // slot 51
 		shown = true;
 	} else if (!IsClearlyVisibleTo(player)) { // slot 272

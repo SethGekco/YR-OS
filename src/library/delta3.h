@@ -735,6 +735,9 @@ bool Variable_Script(TeamClass * team, ScriptActionNode const & node);
 void Pending_Save();
 bool Trigger_Save(char const * label);
 void Show_Message(WideChar const * text);
+// Each named variable with its number: gamemd's named flags, then those
+// past them [VariableNames] named (Delta 4's Save Variables).
+void Visit_Variables(bool global, void (*visit)(char const * name, int value, void * context), void * context);
 void Reset_Variables();
 
 // Batch d-9c (delta3triggers.cpp): Super_Action, trigger actions 505 and

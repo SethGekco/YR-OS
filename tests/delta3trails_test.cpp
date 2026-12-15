@@ -127,6 +127,63 @@ void TestUnit(HouseClass & house)
 	Clear_Lasers(before);
 }
 
+struct Seen : FakeUnit
+{
+	int Look = 0;
+	int VisualCharacter(short, HouseClass *) const override
+	{
+		return Look;
+	}
+};
+
+// Delta 4 (Phobos 0.4) CloakVisible.DetectedOnly=: a cloaked unit's trail
+// only where the player detects it.
+void TestDetectedOnly(HouseClass & house)
+{
+	UnitTypeClass & sub = *new UnitTypeClass("D4TSUB"); // kept
+	CCINIClass & art = CCINIClass::INI_Art;
+	art.WriteString("D4TSEEN", "CloakVisible", "yes");
+	art.WriteString("D4TSEEN", "CloakVisible.DetectedOnly", "yes");
+	art.WriteString("D4TSEEN", "SegmentLength", "100");
+	art.WriteString(sub.ImageFile, "LaserTrail0.Type", "D4TSEEN");
+	CCINIClass rules;
+	Seen & unit = *new Seen; // kept
+	unit.Type = &sub;
+	unit.Owner = &house;
+	unit.IsOnMap = true;
+	unit.InLimbo = false;
+	unit.Location = CoordStruct{20 * 256, 20 * 256, 0};
+	unit.CloakState = 2;
+	unit.Look = 5;
+	int const before = LaserDrawClass::Array.Count;
+	using Library::Delta3::Update_Trails;
+	auto step = [&]() {
+		unit.Location.X += 150;
+		Update_Trails(&unit);
+	};
+	Series(Library::Id::Delta3);
+	Library::Read_Techno_Type(&sub, &rules);
+	Update_Trails(&unit);
+	step();
+	CheckIs("delta3: CloakVisible=, hidden: drawn (DetectedOnly= not read)", LaserDrawClass::Array.Count, before + 1);
+	Library::Delta3::Forget_Trails(&unit);
+	Series(Library::Id::Delta4);
+	Library::Read_Techno_Type(&sub, &rules);
+	Update_Trails(&unit);
+	step();
+	CheckIs("delta4 DetectedOnly=: hidden from the player, none", LaserDrawClass::Array.Count, before + 1);
+	unit.Look = 3;
+	step();
+	CheckIs("delta4 DetectedOnly=: detected, drawn", LaserDrawClass::Array.Count, before + 2);
+	unit.Look = 5;
+	unit.CloakState = 0;
+	step();
+	CheckIs("delta4 DetectedOnly=: not cloaked, drawn", LaserDrawClass::Array.Count, before + 3);
+	Library::Delta3::Forget_Trails(&unit);
+	Library::Clear();
+	Clear_Lasers(before);
+}
+
 void TestProjectile()
 {
 	BulletTypeClass & rocket = *new BulletTypeClass("D3TROCKET"); // kept
@@ -167,6 +224,7 @@ int main()
 	HouseClass & house = *new HouseClass; // kept
 	house.ArrayIndex = 0;
 	TestUnit(house);
+	TestDetectedOnly(house);
 	TestProjectile();
 	Library::Clear();
 	if (failures != 0) {

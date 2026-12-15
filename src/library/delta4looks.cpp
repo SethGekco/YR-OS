@@ -144,7 +144,7 @@ TechnoClass const * shadowFor = nullptr; // the aircraft drawing its shadow (Sha
 int shadowHeight = 0;
 bool debugPlanningPaths = false; // [GlobalControls] DebugPlanningPaths=
 std::unordered_map<ObjectTypeClass const *, int> overlayDepths; // art ZAdjust= of an overlay, read when first drawn
-std::unordered_map<ObjectTypeClass const *, std::string> wallPalettes; // art Palette= of a wall, read when first drawn
+std::unordered_map<ObjectTypeClass const *, std::string> wallPalettes; // art Palette= of a wall or a tree, read when first drawn
 bool pauseRead = false;                                           // uimd.ini read (Center_Pause_Background)
 
 int Timer_Priority(SuperClass const * super)
@@ -407,6 +407,11 @@ int Overlay_ZAdjust(ObjectTypeClass const * type)
 }
 
 ConvertClass * Wall_Palette(ObjectTypeClass const * type, int scheme, ConvertClass * stock)
+{
+	return Object_Palette(type, scheme, stock);
+}
+
+ConvertClass * Object_Palette(ObjectTypeClass const * type, int scheme, ConvertClass * stock)
 {
 	if (!In_Series() || type == nullptr) {
 		return stock;

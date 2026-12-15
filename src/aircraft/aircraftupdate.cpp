@@ -58,7 +58,9 @@ void AircraftClass::Update()
 
 	// Being warped out or phasing in: every 24th frame (signed remainder)
 	// a ChronoSparkle1 where the aircraft is.
-	if ((IsBeingWarpedOut() || IsWarpingIn()) && Unsorted::CurrentFrame % 24 == 0 // slots 117, 118; 0xA8ED84
+	// LIBRARY Delta4 ChronoSparkleDisplayDelay= (Phobos 0.4).
+	if ((IsBeingWarpedOut() || IsWarpingIn()) // slots 117, 118; 0xA8ED84
+		&& Unsorted::CurrentFrame % (Library::Points ? Library::Delta4::Sparkle_Delay() : 24) == 0
 		&& RulesClass::Instance->ChronoSparkle1 != nullptr) { // 0x8871E0, +0x344
 		CoordStruct const where = Location; // +0x9C
 		Leave(RulesClass::Instance->ChronoSparkle1, where, 0);

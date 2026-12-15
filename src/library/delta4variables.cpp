@@ -6,8 +6,9 @@
 // Delta 2's test) and, with [General] SaveVariablesOnScenarioEnd=yes (no),
 // the scenario's end (Do_Win, Do_Lose: Scenario_Ended) write the local
 // variables named to locals.ini and the global ones to globals.ini, each
-// as Name=value (0 or 1) in a section named after the scenario's file in
-// capitals ([MYCAMPAIGN.MAP]). A file that is there is read first and
+// as Name=value in a section named after the scenario's file in capitals
+// ([MYCAMPAIGN.MAP]): Delta 3's numbers (gamemd's named flags and those
+// past them [VariableNames] names). A file that is there is read first and
 // written back with all its sections; one that is not is made. Modelled:
 // the section's other keys are kept too; a variable without a name is not
 // written.
@@ -18,11 +19,11 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/library.h"
 #include "scenario/scenarioclass.h"
 
 #include <cctype>
-#include <cstring>
 
 namespace Library {
 namespace Delta4 {
@@ -92,17 +93,15 @@ void Fill_Variables(CCINIClass * ini, bool locals)
 	if (section[0] == '\0') {
 		return;
 	}
-	ScenarioVariable const * const list = locals ? scenario->LocalVariables : scenario->GlobalVariables;
-	int const count = locals ? ScenarioClass::LocalVariableCount : ScenarioClass::GlobalVariableCount;
-	for (int i = 0; i < count; ++i) {
-		if (list[i].Name[0] == '\0') {
-			continue;
-		}
-		char name[sizeof(list[i].Name) + 1];
-		std::memcpy(name, list[i].Name, sizeof(list[i].Name));
-		name[sizeof(list[i].Name)] = '\0';
-		ini->WriteInteger(section, name, list[i].Value ? 1 : 0, 0);
-	}
+	struct Target
+	{
+		CCINIClass * Ini;
+		char const * Section;
+	} target{ini, section};
+	Delta3::Visit_Variables(!locals, [](char const * name, int value, void * context) {
+		Target const & to = *static_cast<Target const *>(context);
+		to.Ini->WriteInteger(to.Section, name, value, 0);
+	}, &target);
 }
 
 void Read_Variable_Rules(CCINIClass * ini)

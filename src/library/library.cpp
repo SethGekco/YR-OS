@@ -547,6 +547,7 @@ void Read_Terrain_Type(TerrainTypeClass * type, INIClass * ini)
 		if (Family(Chosen[index]) == 3) {
 			Delta2::Read_Terrain_Keys(type, ini);
 			Delta3::Read_Terrain_Keys(type, ini);
+			Delta4::Read_Terrain_Keys(type, ini);
 		}
 	}
 }
@@ -1064,6 +1065,11 @@ void Read_General(CCINIClass * ini)
 			Delta4::Read_Income_Rules(ini);
 			Delta4::Read_Designator_Rules(ini);
 			Delta4::Read_Variable_Rules(ini);
+			Delta4::Read_Terrain_Rules(ini);
+			Delta4::Read_Insignia_Rules(ini);
+			Delta4::Read_Disguise_Rules(ini);
+			Delta4::Read_Sparkle_Rules(ini);
+			Delta4::Read_Light_Rules(ini);
 			Delta4::Read_Speed_Rules(ini);
 			Delta4::Read_Promote_Rules(ini);
 			Delta4::Read_Skirmish_Rules(ini);

@@ -30,7 +30,9 @@
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -583,6 +585,58 @@ void TestFlashbang()
 	MapClass::FlashbangWarheadAt(100, &warhead, at, true, 0);
 	Check("flash: frame rate at the minimum", SpotlightClass::Array.Count == before + 1);
 	DropNew();
+
+	// Library Delta 4 (Phobos 0.4): CombatLightDetailLevel= (rules and
+	// warhead), CombatLightChance=, CLIsBlack=.
+	{
+		static WarheadTypeClass * const lit = new WarheadTypeClass("D4LIGHT");
+		CCINIClass ini;
+		auto read = [&]() {
+			Library::Clear();
+			Library::Select(Library::Id::Delta4);
+			Library::Read_General(&ini);
+			Library::Read_Warhead_Type(lit, &ini);
+		};
+		ini.WriteString("AudioVisual", "CombatLightDetailLevel", "2");
+		read();
+		GameOptionsClass::Instance.DetailLevel = 1;
+		MapClass::FlashbangWarheadAt(100, lit, at, true, 0);
+		Check("delta4: detail 1 under the rules' 2, none", SpotlightClass::Array.Count == before);
+		GameOptionsClass::Instance.DetailLevel = 2;
+		MapClass::FlashbangWarheadAt(100, lit, at, true, 0);
+		Check("delta4: detail 2, made", SpotlightClass::Array.Count == before + 1 && Last()->DisableFlags == 0);
+		DropNew();
+		ini.WriteString("D4LIGHT", "CombatLightDetailLevel", "1");
+		ini.WriteString("D4LIGHT", "CLIsBlack", "yes");
+		read();
+		GameOptionsClass::Instance.DetailLevel = 1;
+		MapClass::FlashbangWarheadAt(100, lit, at, true, 0x4 | 0x8);
+		Check("delta4: the warhead's level 1; CLIsBlack: flag 1 alone", SpotlightClass::Array.Count == before + 1
+			&& Last()->DisableFlags == 1);
+		DropNew();
+		ini.WriteString("D4LIGHT", "CombatLightChance", "0%");
+		read();
+		MapClass::FlashbangWarheadAt(100, lit, at, true, 0);
+		Check("delta4: chance 0%, none", SpotlightClass::Array.Count == before);
+		ini.WriteString("D4LIGHT", "CombatLightChance", "50%");
+		read();
+		ScenarioClass::Instance->Random = Randomizer(7u);
+		Randomizer const scenario = ScenarioClass::Instance->Random;
+		int made = 0;
+		for (int i = 0; i < 200; ++i) {
+			MapClass::FlashbangWarheadAt(100, lit, at, true, 0);
+			made += SpotlightClass::Array.Count - before;
+			DropNew();
+		}
+		Check("delta4: chance 50%, some of 200 (between 60 and 140)", made > 60 && made < 140);
+		Check("delta4: the game's own generator untouched",
+			std::memcmp(&scenario, &ScenarioClass::Instance->Random, sizeof(Randomizer)) == 0);
+		Library::Clear();
+		GameOptionsClass::Instance.DetailLevel = 2;
+		MapClass::FlashbangWarheadAt(100, lit, at, true, 0x4);
+		Check("out of the series: gamemd's", SpotlightClass::Array.Count == before + 1 && Last()->DisableFlags == 0x4);
+		DropNew();
+	}
 
 	GameOptionsClass::Instance.DetailLevel = savedDetail;
 	FPSCounter::CurrentFrameRate = savedRate;

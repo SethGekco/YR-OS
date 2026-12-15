@@ -38,6 +38,8 @@
 #include "graphics/shpstruct.h"
 #include "ground/groundtype.h"
 #include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "scenario/scenarioclass.h"
 #include "target/targetindex.h"
@@ -536,6 +538,96 @@ void TestLoad()
 
 } // namespace
 
+// Library Delta 4 (Phobos 0.4): HasDamagedFrames=, AnimationLength=,
+// HasCrumblingFrames= (the tree stays on the map, its crumbling frames
+// from the first after the regular and damaged ones to half the image's,
+// a step every 2 frames, then it is gone).
+void TestDelta4()
+{
+	worldPointer->Reset();
+	Unsorted::CurrentFrame = 700;
+	TerrainTypeClass & type = TreeType();
+	static SHPStruct shape{};
+	shape.Frames = 20;
+	type.Image = &shape;
+	static WarheadTypeClass wood;
+	wood.Wood = true;
+	int const destroyed = DestroyedObjects.Count;
+	World::Forget();
+	FakeTerrain tree(&type, CellStruct{0, 0});
+	Place(tree, Centre(5, 5));
+	tree.Health = 1;
+	auto read = [&](CCINIClass & ini) {
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Library::Read_Terrain_Type(&type, &ini);
+		Library::Read_General(&ini);
+	};
+
+	Library::Clear();
+	CheckIs("out of the series: gamemd's frame", Library::Delta4::Terrain_Frame(&tree, 1, false), 1);
+	CCINIClass none;
+	read(none);
+	CheckIs("delta4: no damaged frame at 1 point without the key", Library::Delta4::Terrain_Frame(&tree, 1, false), 0);
+
+	CCINIClass ini;
+	ini.WriteString("W18WTREE", "HasDamagedFrames", "yes");
+	ini.WriteString("W18WTREE", "HasCrumblingFrames", "yes");
+	ini.WriteString("AudioVisual", "ConditionYellow.Terrain", "0.5");
+	read(ini);
+	tree.Health = 150;
+	CheckIs("HasDamagedFrames: whole, frame 0", Library::Delta4::Terrain_Frame(&tree, 0, false), 0);
+	tree.Health = 76;
+	CheckIs("HasDamagedFrames: above ConditionYellow.Terrain, frame 0", Library::Delta4::Terrain_Frame(&tree, 0, false), 0);
+	tree.Health = 75;
+	CheckIs("HasDamagedFrames: at it, frame 1", Library::Delta4::Terrain_Frame(&tree, 0, false), 1);
+	type.IsAnimated = true;
+	tree.Animation.Value = 3;
+	CheckIs("animated: AnimationLength a quarter (5)", Library::Delta4::Terrain_Anim_Length(&type, 10), 5);
+	CheckIs("animated, damaged: after the 5 regular frames", Library::Delta4::Terrain_Frame(&tree, 3, false), 8);
+	CheckIs("animated, damaged, drawn again: its first damaged frame", Library::Delta4::Terrain_Frame(&tree, 0, true), 5);
+	ini.WriteString("W18WTREE", "AnimationLength", "4");
+	read(ini);
+	CheckIs("AnimationLength=4", Library::Delta4::Terrain_Anim_Length(&type, 10), 4);
+	CheckIs("AnimationLength=4, damaged", Library::Delta4::Terrain_Frame(&tree, 3, false), 7);
+	type.IsAnimated = false;
+	tree.Animation.Value = 0;
+	ini.WriteString("W18WTREE", "AnimationLength", "");
+	read(ini);
+	CheckIs("no Palette=: the cell's", reinterpret_cast<std::uintptr_t>(Library::Delta4::Terrain_Palette(&type,
+		Fake<ConvertClass>(0x44))), 0x44u);
+
+	// Killed: it stays, crumbling from frame 2 (after frames 0 and 1) to
+	// frame 9.
+	tree.Health = 150;
+	int damage = 500;
+	Check("crumbles: NowDead", tree.TerrainClass::ReceiveDamage(&damage, 0, &wood, nullptr, true, false, nullptr)
+		== DamageState::NowDead && tree.Health == 0);
+	Check("crumbles: on the map still, crumbling", tree.IsCrumbling && tree.Disappears == 0 && tree.UnInits == 0
+		&& tree.Animation.Rate == 2 && tree.Animation.Value == 0);
+	CheckIs("crumbles: its first crumbling frame", Library::Delta4::Terrain_Frame(&tree, 1, false), 2);
+	damage = 500;
+	Check("crumbling: no more damage", tree.TerrainClass::ReceiveDamage(&damage, 0, &wood, nullptr, true, false, nullptr)
+		== DamageState::Unaffected);
+	int steps = 0;
+	while (tree.UnInits == 0 && steps < 20) {
+		Unsorted::CurrentFrame += 2;
+		tree.TerrainClass::Update();
+		++steps;
+	}
+	Check("crumbled: gone after frames 2 to 9 (8 steps)", steps == 8 && tree.UnInits == 1 && tree.Disappears == 1
+		&& tree.LastDisappearPermanent);
+	type.SpawnsTiberium = true;
+	FakeTerrain ore(&type, CellStruct{0, 0});
+	Check("an ore tree does not crumble", !Library::Delta4::Terrain_Stays(&ore));
+	type.SpawnsTiberium = false;
+
+	Library::Clear();
+	type.Image = nullptr;
+	DestroyedObjects.Count = destroyed;
+	World::Forget();
+}
+
 int main()
 {
 	static World world;
@@ -548,6 +640,7 @@ int main()
 	TestUpdate(world.Scenario);
 	TestIni();
 	TestLoad();
+	TestDelta4();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

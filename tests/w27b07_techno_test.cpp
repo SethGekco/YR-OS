@@ -56,6 +56,10 @@
 #include "w10a_world.h"
 
 #include "game/initialvalues.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
+#include "terraintype/terraintypeclass.h"
 #include "runtime/math.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
@@ -526,6 +530,92 @@ void TestClearlyVisible()
 	HouseClass::CurrentPlayer = savedPlayer;
 }
 
+// Library Delta 4 (Phobos 0.4): DisguiseBlinkingVisibility= (who sees a
+// disguise blink) and UseDisguiseMovementSpeed= (the disguise's Speed=).
+void TestDelta4Disguise()
+{
+	int const savedMode = SessionClass::Instance.GameMode;
+	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
+	SessionClass::Instance.GameMode = 1;
+	static HouseClass me;
+	static HouseClass them;
+	me.ArrayIndex = 2;
+	them.ArrayIndex = 3;
+	HouseClass::CurrentPlayer = &me;
+	CellClass cell;
+	Probe techno(AbstractType::Infantry);
+	techno.CellAnswer = &cell;
+	techno.DisguisedAnswer = true;
+	Unsorted::CurrentFrame = 1000;
+	techno.DisguiseBlinkTimer.StartTime = -1;
+	techno.DisguiseBlinkTimer.TimeLeft = 0;
+	techno.DisguiseCreationFrame = 1000 - 30; // a hidden phase
+	int const shownSince = 1000 - 100;      // a shown phase
+	CCINIClass ini;
+	auto read = [&](char const * value) {
+		ini.WriteString("General", "DisguiseBlinkingVisibility", value);
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Library::Read_General(&ini);
+	};
+	auto visible = [&](HouseClass & owner, int since) {
+		techno.Owner = &owner;
+		techno.DisguiseCreationFrame = since;
+		return techno.TechnoClass::IsClearlyVisibleTo(&me);
+	};
+	read("owner");
+	Check("delta4 owner: mine blinks (hidden phase)", !visible(me, 970) && visible(me, shownSince));
+	Check("delta4 owner: theirs never shown", !visible(them, 970) && !visible(them, shownSince));
+	read("enemies");
+	Check("delta4 enemies: theirs blinks", !visible(them, 970) && visible(them, shownSince));
+	Check("delta4 enemies: mine does not blink (unsensed: the disguise)", !visible(me, shownSince));
+	read("none");
+	Check("delta4 none: mine does not blink", !visible(me, shownSince));
+	read("all");
+	Check("delta4 all: both", visible(me, shownSince) && visible(them, shownSince));
+	read("team");
+	Check("delta4 team: mine, not theirs", visible(me, shownSince) && !visible(them, shownSince));
+	read("nonsense");
+	Check("delta4 an unknown word: the default (owner)", visible(me, shownSince) && !visible(them, shownSince));
+	// A campaign: a house the player controls is the player's own.
+	SessionClass::Instance.GameMode = 0;
+	them.IsInPlayerControl = true;
+	read("owner");
+	Check("delta4 campaign: a player-controlled house's blinks", visible(them, shownSince));
+	them.IsInPlayerControl = false;
+	SessionClass::Instance.GameMode = 1;
+
+	// UseDisguiseMovementSpeed=.
+	static InfantryTypeClass * const spy = new InfantryTypeClass("D4DSPY");
+	static InfantryTypeClass * const guise = new InfantryTypeClass("D4DGUISE");
+	spy->Speed = 4;
+	guise->Speed = 9;
+	techno.TechnoTypePtr = spy;
+	techno.Disguise = guise;
+	techno.Disguised = true;
+	Check("delta4 no key: its own speed", techno.TechnoClass::GetDefaultSpeed() == 4);
+	ini.WriteString("D4DSPY", "UseDisguiseMovementSpeed", "yes");
+	read("owner");
+	Library::Read_Techno_Type(spy, &ini);
+	Check("UseDisguiseMovementSpeed: the disguise's", techno.TechnoClass::GetDefaultSpeed() == 9);
+	techno.DisguisedAnswer = false; // the probe's IsDisguised
+	Check("UseDisguiseMovementSpeed: undisguised, its own", techno.TechnoClass::GetDefaultSpeed() == 4);
+	techno.DisguisedAnswer = true;
+	static TerrainTypeClass * const tree = new TerrainTypeClass("D4DTREE");
+	techno.Disguise = tree;
+	Check("UseDisguiseMovementSpeed: a tree, its own", techno.TechnoClass::GetDefaultSpeed() == 4);
+	techno.Disguise = guise;
+	Library::Clear();
+	Check("out of the series: its own", techno.TechnoClass::GetDefaultSpeed() == 4);
+	techno.Disguise = nullptr;
+	techno.Disguised = false;
+	techno.TechnoTypePtr = nullptr;
+
+	techno.Owner = nullptr;
+	SessionClass::Instance.GameMode = savedMode;
+	HouseClass::CurrentPlayer = savedPlayer;
+}
+
 void TestGuard()
 {
 	Probe techno(AbstractType::Unit);
@@ -565,6 +655,7 @@ int main()
 	TestGetWeapon();
 	TestDisguiseAs();
 	TestClearlyVisible();
+	TestDelta4Disguise();
 	TestGuard();
 	TestExitedOpenTopped();
 	if (failures != 0) {

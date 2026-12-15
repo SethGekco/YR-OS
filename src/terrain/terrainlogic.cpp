@@ -11,6 +11,7 @@
 #include "ini/cciniclass.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma12.h"
 #include "library/gamma5.h"
 #include "library/gamma6.h"
@@ -84,6 +85,11 @@ DamageState TerrainClass::ReceiveDamage(int * damage, int distance, WarheadTypeC
 		return result;
 	}
 	if constexpr (Library::Points) {
+		// LIBRARY Delta4 HasCrumblingFrames= (Phobos 0.4): it stays to
+		// crumble; DestroyAnim= and the rest when that ends.
+		if (Library::Delta4::Terrain_Crumbles(this)) {
+			return result;
+		}
 		// LIBRARY Delta3 DestroyAnim=, DestroySound= (Phobos 0.3).
 		Library::Delta3::Terrain_Destroyed(this);
 	}
@@ -156,6 +162,12 @@ void TerrainClass::Update()
 	Animation.Timer.StartTime = Unsorted::CurrentFrame;
 	Animation.Timer.TimeLeft = Animation.Rate;
 	if (IsCrumbling) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 HasCrumblingFrames= (Phobos 0.4): its own end.
+			if (Library::Delta4::Crumbled(this)) {
+				return;
+			}
+		}
 		// A fallen tree goes at its shape's last frame. The original reads
 		// the shape unchecked; without one the tree stays here.
 		SHPStruct const * const image = Type->GetImage(); // slot 39
@@ -170,7 +182,9 @@ void TerrainClass::Update()
 	// only an ore tree spawning.
 	if ((Type->SpawnsTiberium || (Library::Points && Library::Delta3::Animated_Terrain(Type))) && Type->IsAnimated) {
 		SHPStruct const * const image = Type->GetImage();
-		if (image != nullptr && Animation.Value == image->Frames / 2) {
+		// LIBRARY Delta4 AnimationLength= (Phobos 0.4).
+		if (image != nullptr && Animation.Value == (Library::Points
+				? Library::Delta4::Terrain_Anim_Length(Type, image->Frames / 2) : image->Frames / 2)) {
 			Animation.Value = 0;
 			Animation.Rate = 0;
 			Animation.Timer.StartTime = Unsorted::CurrentFrame;

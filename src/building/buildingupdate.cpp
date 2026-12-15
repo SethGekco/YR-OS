@@ -311,8 +311,15 @@ void BuildingClass::Update()
 		// Sparkles every 24 frames, at each occupant's muzzle position
 		// (on the screen, then shifted by the render position) when the
 		// type has occupants, else at the building's Location.
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 ChronoSparkleDisplayDelay=,
+			// ChronoSparkleBuildingDisplayPositions= (Phobos 0.4): its own
+			// sparkles in place of these.
+			Library::Delta4::Building_Sparkles(this);
+		}
 		AnimTypeClass * const sparkle = RulesClass::Instance->ChronoSparkle1; // +0x344
-		if (Type->MaxNumberOccupants != 0 && sparkle != nullptr) { // +0x1580
+		if (Type->MaxNumberOccupants != 0 && sparkle != nullptr // +0x1580
+			&& !(Library::Points && Library::Delta4::Sparkles_Own())) {
 			for (int i = 0; i < Type->MaxNumberOccupants; ++i) {
 				if ((Unsorted::CurrentFrame + i) % 24 != 0 || RulesClass::Instance->ChronoSparkle1 == nullptr) {
 					continue;
@@ -337,7 +344,8 @@ void BuildingClass::Update()
 				AnimClass * const anim = new AnimClass(RulesClass::Instance->ChronoSparkle1, at, 0, 1, 0x600, 0, false); // 0x421EA0
 				anim->ZAdjust = -200; // +0x100
 			}
-		} else if (Unsorted::CurrentFrame % 24 == 0 && RulesClass::Instance->ChronoSparkle1 != nullptr) {
+		} else if (Unsorted::CurrentFrame % 24 == 0 && RulesClass::Instance->ChronoSparkle1 != nullptr
+			&& !(Library::Points && Library::Delta4::Sparkles_Own())) {
 			CoordStruct const at = Location;
 			new AnimClass(RulesClass::Instance->ChronoSparkle1, at, 0, 1, 0x600, 0, false);
 		}

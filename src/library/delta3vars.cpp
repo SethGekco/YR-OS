@@ -12,6 +12,8 @@
 // numbers live in a side table. A variable exists when it is one of
 // gamemd's (globals 0 to 49, locals 0 to 99) or [VariableNames] lists it
 // (any index from 0; all the keys are read, not only the first 50 / 100).
+// The names of those past gamemd's flags are kept too (Visit_Variables,
+// for Delta 4's Save Variables).
 
 #include "library/delta3.h"
 #include "library/library.h"
@@ -41,6 +43,9 @@ namespace {
 // [0] the locals, [1] the globals: the numbers of the variables that have
 // one (an in-range variable without an entry is gamemd's flag, 0 or 1).
 std::map<int, int> values[2];
+// [0] the locals, [1] the globals: the [VariableNames] names of variables
+// past gamemd's flags (gamemd's own keep theirs in ScenarioVariable).
+std::map<int, std::string> names[2];
 
 // Action 500's save, made after the frame's logic (Pending_Save).
 bool savePending = false;
@@ -191,6 +196,7 @@ void Read_Variable_Names(INIClass * ini, bool global)
 		// A map's locals start again (gamemd keeps an unlisted in-range
 		// flag from before; so does its entry here, absent).
 		table.clear();
+		names[0].clear();
 	}
 	char const * const section = "VariableNames";
 	int const count = ini->GetKeyCount(section);
@@ -202,6 +208,16 @@ void Read_Variable_Names(INIClass * ini, bool global)
 		int const index = std::atoi(key);
 		if (index < 0) {
 			continue;
+		}
+		if (index >= Stock_Count(global)) {
+			// The name, up to a comma.
+			char named[0x80] = {};
+			ini->ReadString(section, key, "", named, sizeof named);
+			char * const cut = std::strchr(named, ',');
+			if (cut != nullptr) {
+				*cut = '\0';
+			}
+			names[global][index] = named;
 		}
 		if (global) {
 			// The rules give a name only; the value is kept (the campaign's
@@ -386,10 +402,39 @@ void Pending_Save()
 	}
 }
 
+void Visit_Variables(bool global, void (*visit)(char const * name, int value, void * context), void * context)
+{
+	if (visit == nullptr) {
+		return;
+	}
+	int const stock = Stock_Count(global);
+	for (int index = 0; index < stock; ++index) {
+		ScenarioVariable const * const flag = Stock(index, global);
+		if (flag == nullptr || flag->Name[0] == '\0') {
+			continue;
+		}
+		char name[sizeof(flag->Name) + 1];
+		std::memcpy(name, flag->Name, sizeof(flag->Name));
+		name[sizeof(flag->Name)] = '\0';
+		int value = 0;
+		Value_Of(index, global, &value);
+		visit(name, value, context);
+	}
+	for (auto const & entry : names[global]) {
+		int value = 0;
+		if (entry.first < stock || entry.second.empty() || !Value_Of(entry.first, global, &value)) {
+			continue;
+		}
+		visit(entry.second.c_str(), value, context);
+	}
+}
+
 void Reset_Variables()
 {
 	values[0].clear();
 	values[1].clear();
+	names[0].clear();
+	names[1].clear();
 	savePending = false;
 	saveLabel.clear();
 }

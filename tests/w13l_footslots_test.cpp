@@ -10,6 +10,8 @@
 // w11a_owner_test).
 #include "w12n_common.h"
 #include "w12a_typerules.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
@@ -308,6 +310,25 @@ void TestGetImage(Houses & h)
 	Check("sensed, not seen clearly: the disguise (true)", unit.FootClass::GetImage() == masked
 		&& unit.Asked.size() == 1 && unit.Asked[0]);
 	cell.DisguiseSensorsOfHouses[0] = 0;
+	// Library Delta 4 DisguiseBlinkingVisibility=enemies (Phobos 0.4): an
+	// enemy's disguise blinking to the player goes as visibility says.
+	{
+		CCINIClass ini;
+		ini.WriteString("General", "DisguiseBlinkingVisibility", "enemies");
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Library::Read_General(&ini);
+		unit.Asked.clear();
+		unit.Clear = true;
+		Check("delta4 enemies: blinking, seen clearly: its own", unit.FootClass::GetImage() == own && unit.Asked.empty());
+		unit.Clear = false;
+		Check("delta4 enemies: blinking, not seen clearly: the disguise (true)", unit.FootClass::GetImage() == masked
+			&& unit.Asked.size() == 1 && unit.Asked[0]);
+		Library::Clear();
+		unit.Asked.clear();
+		Check("out of the series: the disguise (false) again", unit.FootClass::GetImage() == masked
+			&& unit.Asked.size() == 1 && !unit.Asked[0]);
+	}
 	// An allied unit: as visibility says.
 	unit.Owner = &h.House;
 	unit.Asked.clear();

@@ -1,7 +1,10 @@
 // Library Delta 3 (Phobos 0.3), batch d-5c: laser trails. Trail types are
 // art sections (listed under [LaserTrailTypes]): IsHouseColor=, Color=
 // (255,0,0), FadeDuration= (64), Thickness= (4), SegmentLength= (128),
-// IgnoreVertical=, IsIntense=, CloakVisible=. A TechnoType's art
+// IgnoreVertical=, IsIntense=, CloakVisible=; Delta 4 (Phobos 0.4)
+// CloakVisible.DetectedOnly= (no): a CloakVisible= trail of a cloaked
+// techno only where the player at this computer detects it (Delta 4's
+// Text_Hidden: not hidden to that player). A TechnoType's art
 // LaserTrailN.Type=, LaserTrailN.FLH=, LaserTrailN.IsOnTurret= (N from 0
 // until a Type is missing); a projectile's art LaserTrail.Types=; a
 // VoxelAnim's rules LaserTrail.Types=. delta3.h.
@@ -17,6 +20,8 @@
 #include "ini/iniclass.h"
 #include "laserdraw/laserdrawclass.h"
 #include "library/delta2.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "object/objectclass.h"
 #include "runtime/fpu.h"
@@ -49,6 +54,7 @@ struct TrailType
 	bool IgnoreVertical = false;        // IgnoreVertical=
 	bool Intense = false;               // IsIntense=
 	bool CloakVisible = false;          // CloakVisible=
+	bool DetectedOnly = false;          // CloakVisible.DetectedOnly= (Delta 4)
 };
 
 struct TrailSpec
@@ -122,6 +128,7 @@ TrailType const * Trail_Type(char const * name)
 	type.IgnoreVertical = art.ReadBool(name, "IgnoreVertical", type.IgnoreVertical);
 	type.Intense = art.ReadBool(name, "IsIntense", type.Intense);
 	type.CloakVisible = art.ReadBool(name, "CloakVisible", type.CloakVisible);
+	type.DetectedOnly = Delta_Series() >= 4 && art.ReadBool(name, "CloakVisible.DetectedOnly", type.DetectedOnly);
 	return &type;
 }
 
@@ -298,7 +305,8 @@ void Update_Trails(ObjectClass * object)
 			continue;
 		}
 		bool const vertical = point.X == state.Last.X && point.Y == state.Last.Y;
-		if (!(spec.Type->IgnoreVertical && vertical) && !(cloaked && !spec.Type->CloakVisible)) {
+		bool const shown = spec.Type->CloakVisible && !(spec.Type->DetectedOnly && Delta4::Text_Hidden(techno));
+		if (!(spec.Type->IgnoreVertical && vertical) && !(cloaked && !shown)) {
 			Draw_Segment(*spec.Type, house, state.Last, point);
 		}
 		state.Last = point;

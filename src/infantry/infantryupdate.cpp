@@ -851,7 +851,9 @@ void InfantryClass::Update()
 	// Warping (slots 117, 118): ChronoSparkle1 every 24 frames, 0x78
 	// leptons off along both axes (operator new(0x1C8) first; the type read
 	// again for the constructor, 0x421EA0).
-	if ((IsBeingWarpedOut() || IsWarpingIn()) && Unsorted::CurrentFrame % 24 == 0 // 0xA8ED84
+	// LIBRARY Delta4 ChronoSparkleDisplayDelay= (Phobos 0.4).
+	if ((IsBeingWarpedOut() || IsWarpingIn()) // 0xA8ED84
+		&& Unsorted::CurrentFrame % (Library::Points ? Library::Delta4::Sparkle_Delay() : 24) == 0
 		&& RulesClass::Instance->ChronoSparkle1 != nullptr) { // 0x8871E0; +0x344
 		CoordStruct const sparkle{Location.X + 0x78, Location.Y + 0x78, Location.Z}; // +0x9C
 		GameNew<AnimClass>(RulesClass::Instance->ChronoSparkle1, sparkle, 0, 1, 0x600u, 0, false);

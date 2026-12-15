@@ -1619,7 +1619,11 @@ DamageState ObjectClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			// LIBRARY Delta3 (Phobos 0.3): a team's target killed by its own.
 			Library::Delta3::Note_Kill(this, attacker);
 		}
-		Disappear(true); // slot 55
+		// LIBRARY Delta4 HasCrumblingFrames= (Phobos 0.4): a tree that
+		// crumbles stays on the map until it has.
+		if (!(Library::Points && Library::Delta4::Terrain_Stays(this))) {
+			Disappear(true); // slot 55
+		}
 	}
 	if (!IsAlive) {
 		return result;

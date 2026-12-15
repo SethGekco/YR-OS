@@ -64,7 +64,10 @@ bool TechnoClass::IsClearlyVisibleTo(HouseClass * house) const
 	if (DisguiseBlinkTimer.GetTimeLeft() != 0 && !Owner->IsControlledByCurrentPlayer()) { // +0x1EC; +0x21C
 		return true;
 	}
-	if (Owner->IsControlledByCurrentPlayer() && IsDisguised()) { // slot 49
+	// LIBRARY Delta4 DisguiseBlinkingVisibility= (Phobos 0.4): the players
+	// who see it blink.
+	if ((Library::Points ? Library::Delta4::Disguise_Blinks(this) : Owner->IsControlledByCurrentPlayer())
+		&& IsDisguised()) { // slot 49
 		// The place in a 256-frame cycle that began 64 frames before the
 		// disguise was made (a signed remainder: negative before that).
 		int const phase = (Unsorted::CurrentFrame - DisguiseCreationFrame + 0x40) % 256; // +0x1DC

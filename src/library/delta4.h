@@ -34,6 +34,8 @@ struct Matrix3D;
 union VoxelIndexKey;
 class ObjectClass;
 class ObjectTypeClass;
+class TerrainClass;
+class TerrainTypeClass;
 class ParticleSystemTypeClass;
 class ParticleTypeClass;
 class Randomizer;
@@ -1059,6 +1061,74 @@ int Overlay_ZAdjust(ObjectTypeClass const * type);
 // Wall_Palette (CellClass::DrawOverlay, a wall in colour scheme `scheme`,
 // `stock` its LightConvert): the art Palette='s scheme for that colour.
 ConvertClass * Wall_Palette(ObjectTypeClass const * type, int scheme, ConvertClass * stock);
+// The same for any object type: its art Palette='s scheme `scheme`, else
+// `stock` (Wall_Palette, Terrain_Palette).
+ConvertClass * Object_Palette(ObjectTypeClass const * type, int scheme, ConvertClass * stock);
+// TerrainType frames and palettes (delta4terrain.cpp): HasDamagedFrames=,
+// HasCrumblingFrames=, CrumblingSound=, AnimationLength=, [AudioVisual]
+// ConditionYellow.Terrain=, art Palette=. Terrain_Frame (TerrainClass::
+// DrawIt, DrawAgain with `again`), Terrain_Anim_Length (where an animated
+// tree stands still, TerrainClass::Update), Terrain_Crumbles (TerrainClass::
+// ReceiveDamage's kill: true when it stays to crumble), Crumbled
+// (TerrainClass::Update's crumbling step: true when ours, gone at its
+// end), Terrain_Palette (DrawIt, DrawAgain).
+void Read_Terrain_Rules(CCINIClass * ini);
+void Read_Terrain_Keys(TerrainTypeClass const * type, INIClass * ini);
+int Terrain_Frame(TerrainClass const * terrain, int stock, bool again);
+int Terrain_Anim_Length(TerrainTypeClass const * type, int stock);
+bool Terrain_Crumbles(TerrainClass * terrain);
+// Terrain_Stays (ObjectClass::ReceiveDamage's kill): a tree that will
+// crumble is not taken off the map yet.
+bool Terrain_Stays(ObjectClass const * object);
+bool Crumbled(TerrainClass * terrain);
+ConvertClass * Terrain_Palette(TerrainTypeClass const * type, ConvertClass * stock);
+void Reset_Terrain_Looks();
+// Veterancy insignias (delta4insignia.cpp): [TechnoType] Insignia=,
+// .Rookie=, .Veteran=, .Elite=, InsigniaFrame=, InsigniaFrames=,
+// InsigniaFrame.Rookie= and the rest, the same per Gunner= weapon mode
+// (.WeaponN), Insignia.ShowEnemy=; [General] EnemyInsignia=;
+// [AudioVisual] DrawInsignia.OnlyOnSelected=, DrawInsignia.AdjustPos.*=.
+// Draw_Insignia (TechnoClass::DrawVeterancyPips): true when Delta 4 drew
+// it or hid it, over Gamma's.
+void Read_Insignia_Rules(CCINIClass * ini);
+void Read_Insignia_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Draw_Insignia(TechnoClass const * techno, Point2D const * location, RectangleStruct const * bounds);
+void Reset_Insignias();
+// Disguise logic additions (delta4disguise.cpp): [General]
+// DisguiseBlinkingVisibility=, [TechnoType] UseDisguiseMovementSpeed=.
+// Disguise_Blinks (TechnoClass::IsClearlyVisibleTo, FootClass::GetImage:
+// whether the player sees the techno's disguise blink; out of the series
+// gamemd's IsControlledByCurrentPlayer), Disguise_Speed (TechnoClass::
+// GetDefaultSpeed), Disguise_Insignia (TechnoClass::DrawExtras: insignias
+// also under a disguise the player sees), Insignia_Disguise (true with
+// the disguise's type, null for no techno, and house when the player sees
+// the disguise).
+void Read_Disguise_Rules(CCINIClass * ini);
+void Read_Disguise_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Disguise_Blinks(TechnoClass const * techno);
+int Disguise_Speed(TechnoClass const * techno, int stock);
+bool Disguise_Insignia(TechnoClass const * techno);
+bool Insignia_Disguise(TechnoClass const * techno, TechnoTypeClass const ** type, HouseClass const ** house);
+void Reset_Disguise();
+// Chrono sparkles (delta4sparkles.cpp): [General]
+// ChronoSparkleDisplayDelay=, ChronoSparkleBuildingDisplayPositions=.
+// Sparkle_Delay (the frames between a warped techno's sparkles; 24 out of
+// the series), Sparkles_Own (BuildingClass::Update leaves its sparkles to
+// Building_Sparkles).
+void Read_Sparkle_Rules(CCINIClass * ini);
+int Sparkle_Delay();
+bool Sparkles_Own();
+void Building_Sparkles(BuildingClass * building);
+void Reset_Sparkles();
+// Combat lights (delta4lights.cpp): [AudioVisual] CombatLightDetailLevel=,
+// [Warhead] CombatLightDetailLevel=, CombatLightChance=, CLIsBlack=.
+// Light_Skipped (MapClass::FlashbangWarheadAt: no light), Light_Flags (the
+// spotlight's flags).
+void Read_Light_Rules(CCINIClass * ini);
+void Read_Light_Keys(WarheadTypeClass const * warhead, INIClass * ini);
+bool Light_Skipped(WarheadTypeClass const * warhead);
+unsigned Light_Flags(WarheadTypeClass const * warhead, unsigned flags);
+void Reset_Lights();
 float Air_Shadow_Scale(TechnoClass const * techno, float stock);
 bool Shadow_Uncached(TechnoClass const * techno);
 void Shadow_Height(TechnoClass const * techno, int height);

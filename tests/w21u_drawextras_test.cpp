@@ -29,6 +29,7 @@
 #include "graphics/blitters.h"
 #include "graphics/pipshapes.h"
 #include "graphics/shpstruct.h"
+#include "library/library.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
@@ -302,6 +303,16 @@ void TestPlain(HouseClass & house)
 	car.Disguised = true;
 	Run(car);
 	Check("plain: disguised to the player: nothing", Calls({}));
+	// Library Delta 4 (Phobos 0.4): the chevron's call under a disguise
+	// too (delta4insignia.cpp draws the disguise's).
+	Library::Select(Library::Id::Delta4);
+	Run(car);
+	Check("delta4: disguised to the player: the chevron", Calls({"pips"}));
+	car.Visual = 5;
+	Run(car);
+	Check("delta4: disguised and hidden: nothing", Calls({}));
+	car.Visual = 0;
+	Library::Clear();
 	car.Disguised = false;
 	car.Visual = 5;
 	Run(car);

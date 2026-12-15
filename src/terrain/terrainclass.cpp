@@ -1,6 +1,7 @@
 #include "terrain/terrainclass.h"
 
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "saveload/classids.h"
 #include "types/technotypeclass.h"
@@ -377,6 +378,11 @@ void TerrainClass::DrawIt(Point2D const * location, RectangleStruct const * boun
 	} else if (Health < 2) { // +0x6C
 		frame = 1;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 HasDamagedFrames=, HasCrumblingFrames=,
+		// AnimationLength= (Phobos 0.4).
+		frame = Library::Delta4::Terrain_Frame(this, frame, false);
+	}
 	Point2D point = *location;
 	int const lift = TacticalClass::AdjustForZ(GetZ()); // slot 116; 0x6D20E0
 	if (cell->LightConvert == nullptr) { // +0x34
@@ -391,6 +397,10 @@ void TerrainClass::DrawIt(Point2D const * location, RectangleStruct const * boun
 	} else {
 		convert = cell->LightConvert;
 		brightness = static_cast<short>(cell->Intensity_Terrain); // +0x10C
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 art Palette= (Phobos 0.4): an object palette.
+		convert = Library::Delta4::Terrain_Palette(Type, convert);
 	}
 	unsigned const flags = Type->IsAnimated || IsCrumbling ? 0x2E00 : 0x4E00;
 	CC_Draw_Shape(DSurface::Temp, convert, image, frame, &point, bounds, flags, nullptr, -lift - 0xC, 2, // 0x4AED70; 0x887314
@@ -414,6 +424,10 @@ void TerrainClass::DrawAgain(Point2D const & location, RectangleStruct const & b
 	if (IsCrumbling) { // +0xCD
 		frame = Animation.Value + 1; // +0xAC, the flag's byte added
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 HasDamagedFrames= and the rest (Phobos 0.4).
+		frame = Library::Delta4::Terrain_Frame(this, frame, true);
+	}
 	Point2D point = location;
 	int const lift = TacticalClass::AdjustForZ(GetZ()); // slot 116; 0x6D20E0
 	if (cell->LightConvert == nullptr) { // +0x34
@@ -428,6 +442,10 @@ void TerrainClass::DrawAgain(Point2D const & location, RectangleStruct const & b
 	} else {
 		convert = cell->LightConvert;
 		brightness = static_cast<short>(cell->Intensity_Terrain); // +0x10C
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 art Palette= (Phobos 0.4): an object palette.
+		convert = Library::Delta4::Terrain_Palette(Type, convert);
 	}
 	CC_Draw_Shape(DSurface::Temp, convert, image, frame, &point, &bounds, 0xE00, nullptr, -lift - 4, 2, // 0x4AED70
 		brightness, 0, nullptr, 0, 0, 0);
