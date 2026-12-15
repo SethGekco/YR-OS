@@ -11,19 +11,23 @@
 #include "w12n_common.h"
 #include "fakes.h"
 
+#include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "capture/capturemanagerclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "game/initialvalues.h"
 #include "library/delta1.h"
+#include "library/delta3.h"
 #include "library/library.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <memory>
 
 using namespace W12n;
@@ -213,8 +217,44 @@ void TestMindControl()
 	Library::Delta1::Deployed(&free, &plain);
 	Check("not controlled: nothing", plain.MindControlledBy == nullptr);
 
+	// Delta 4 (Phobos 0.4): the ring over the building as a capture puts
+	// one; Delta 3's note for an uncloak goes with it.
+	AnimTypeClass & ringType = *new AnimTypeClass; // kept
+	std::strcpy(ringType.ID, "D4DRING");
+	ringType.End = 10;
+	ringType.LoopEnd = 8;
+	ringType.Rate = 1;
+	yard.Height = 3;
+	FakeUnit driver;
+	driver.Type = &mcv;
+	driver.Owner = &controllerHouse;
+	driver.MindControlledBy = &master;
+	FakeBuilding & depot = *new FakeBuilding; // kept
+	depot.Type = &yard;
+	depot.Owner = &controllerHouse;
+	ControlNode * const second = new ControlNode;
+	second->Unit = &driver;
+	second->OriginalOwner = &victimHouse;
+	manager.ControlNodes.AddItem(second);
+	AnimClass * const ring = new AnimClass(&ringType, CoordStruct{1000, 1000, 120}, 0, 1, 0x600u, 0, false);
+	driver.MindControlRingAnim = ring;
+	ring->SetOwnerObject(&driver);
+	Library::Select(Library::Id::Delta4);
+	Library::Delta3::Note_Ring(&driver, ring, 120, false);
+	Library::Delta1::Deployed(&driver, &depot);
+	Check("delta4: the ring is the building's", depot.MindControlRingAnim == ring && driver.MindControlRingAnim == nullptr
+		&& ring->OwnerObject == &depot);
+	Check("delta4: raised by Height levels, drawn nearer", ring->Location.Z == 3 * InitialValues::g_89e178
+		&& ring->Location.X == 0 && ring->Location.Y == 0 && ring->ZAdjust == -1024);
+	depot.MindControlRingAnim = nullptr; // as a cloak takes it off
+	depot.MindControlledBy = &master;
+	Library::Delta3::Restore_Ring(&depot);
+	Check("delta3's note moved: made again over the building", depot.MindControlRingAnim != nullptr
+		&& depot.MindControlRingAnim->Type == &ringType && depot.MindControlRingAnim->ZAdjust == -1024);
+
 	master.CaptureManager = nullptr;
 	building.MindControlledBy = nullptr;
+	depot.MindControlledBy = nullptr;
 	Library::Clear();
 }
 

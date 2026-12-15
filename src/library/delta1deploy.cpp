@@ -1,11 +1,16 @@
 // Library Delta 1 (Phobos 0.1): a vehicle deploying into a building keeps
 // its target (Deployed.RememberTarget=) and its mind control; delta1.h.
+// Delta 3 notes the ring for an uncloak by the building; Delta 4 (Phobos
+// 0.4) puts the ring over the building as a capture of a building does.
 
 #include "library/delta1.h"
 
 #include "anim/animclass.h"
 #include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "capture/capturemanagerclass.h"
+#include "game/initialvalues.h"
+#include "library/delta3.h"
 #include "library/library.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -93,7 +98,17 @@ void Deployed(UnitClass * unit, BuildingClass * building)
 				building->MindControlRingAnim = unit->MindControlRingAnim;
 				unit->MindControlRingAnim = nullptr;
 				building->MindControlRingAnim->SetOwnerObject(building);
+				if (Delta_Series() >= 4 && building->Type != nullptr) {
+					// Delta 4 (Phobos 0.4): the ring, its MindControl.Anim=,
+					// over the building as CaptureUnit puts one: its Height=
+					// in levels up, drawn nearer.
+					building->MindControlRingAnim->SetLocation(
+						CoordStruct{0, 0, building->Type->Height * InitialValues::g_89e178});
+					building->MindControlRingAnim->ZAdjust = -1024;
+				}
 			}
+			// Delta 3's note for an uncloak goes with it.
+			Delta3::Move_Ring(unit, building);
 			unit->MindControlledBy = nullptr;
 			unit->MindControlledByAUnit = false;
 		}

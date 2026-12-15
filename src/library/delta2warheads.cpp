@@ -165,7 +165,8 @@ unsigned Kind_Of(TechnoClass const * techno)
 	case AbstractType::Aircraft:
 		return AffectsUnits;
 	case AbstractType::Building:
-		return AffectsBuildings;
+		// Delta 4 (Phobos 0.4): one considered a vehicle is a unit.
+		return Delta4::Target_Vehicle(techno) ? AffectsUnits : AffectsBuildings;
 	default:
 		return 0;
 	}
@@ -260,7 +261,8 @@ void Play_Crit_Anims(WarheadKeys const & keys, WarheadTypeClass const * warhead,
 bool lastPickCrit = false;
 
 // The technos the keys reach. Modelled: those within CellSpread= of the
-// detonation; with no spread the target when it is a techno.
+// detonation; with no spread the target when it is a techno (from Delta 4
+// within a cell of the detonation).
 std::vector<TechnoClass *> Reached(WarheadTypeClass const * warhead, CoordStruct const & coords, AbstractClass * target)
 {
 	std::vector<TechnoClass *> reached;
@@ -268,7 +270,10 @@ std::vector<TechnoClass *> Reached(WarheadTypeClass const * warhead, CoordStruct
 	if (reach <= 0) {
 		if (target != nullptr && (target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) {
 			TechnoClass * const techno = static_cast<TechnoClass *>(target);
-			if (Hit(techno)) {
+			// Delta 4 (Phobos 0.4): not when it went off far from the
+			// target. Modelled: more than a cell (256 leptons) from it, from
+			// every foundation cell of a building.
+			if (Hit(techno) && (Delta_Series() < 4 || Delta4::Spread_Reaches(techno, coords, 256))) {
 				reached.push_back(techno);
 			}
 		}
@@ -438,6 +443,10 @@ void Read_Techno_Keys(TechnoTypeClass const * type, INIClass * ini)
 void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoClass * firer, AbstractClass * target,
 	BulletClass const * bullet)
 {
+	if (bullet != nullptr) {
+		// Delta 4: its damage area applies them no second time.
+		Delta4::Effects_Applied(warhead, coords);
+	}
 	if (Delta_Series() >= 3 && Has_Shield_Keys(warhead)) {
 		// Delta 3 shields (Phobos 0.3): Shield.AttachTypes= and the rest on
 		// each techno the warhead reaches.

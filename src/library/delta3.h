@@ -113,6 +113,10 @@ void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini);
 int X_Draw_Offset(AnimTypeClass const * type);
 void Note_Ring(TechnoClass const * techno, AnimClass const * ring, int raise, bool building);
 void Restore_Ring(TechnoClass * techno);
+// A vehicle deployed into a building (Delta 1's Deployed): the ring noted
+// for it is the building's, raised as CaptureUnit raises one over a
+// building (its Height= in levels).
+void Move_Ring(TechnoClass const * from, BuildingClass const * to);
 void Forget_Ring(TechnoClass const * techno);
 void Read_Muzzle_Flashes(BuildingTypeClass const * type, INIClass * art, char const * image);
 Point2D const * Muzzle_Flash(BuildingTypeClass const * type, int index);
@@ -339,6 +343,10 @@ void Detonate_On(WarheadTypeClass * warhead, int damage, TechnoClass * target, T
 void Detonate_At(WarheadTypeClass * warhead, int damage, CoordStruct const & where, TechnoClass * firer,
 	HouseClass * house, AbstractClass * target);
 void Detonated(BulletClass * bullet, CoordStruct const & coords);
+// Phobos' warhead effects without the damage (Detonate_At's and Delta 4's
+// damage areas): Delta 1's, TransactMoney.Display=, LaunchSW=, Delta 2's.
+void Warhead_Effects(WarheadTypeClass * warhead, CoordStruct const & where, TechnoClass * firer, HouseClass * house,
+	AbstractClass * target);
 void Reset_Warheads();
 
 // Weapons (0.3; delta3weapons.cpp). Read_Weapon reads CanTarget=,
@@ -578,6 +586,9 @@ void Reset_Trails();
 // Destroy_Anim_Made owns the DestroyAnim, notes the killer Note_Killer
 // gave and the facings). Anim_Invoker notes a warhead animation's firer.
 void Read_Anim_Keys(AnimTypeClass const * type, INIClass * ini);
+// Whether the animation type has CreateUnit= (Gamma 1's MakeInfantryOwner=
+// owns such an animation from Delta 4).
+bool Makes_Unit(AnimTypeClass const * type);
 void Read_Destroy_Anim(TechnoTypeClass const * type, INIClass * ini);
 void Anim_Invoker(AnimClass * anim, TechnoClass * invoker, HouseClass * house);
 void Note_Killer(UnitClass const * unit, ObjectClass * attacker, HouseClass * house);

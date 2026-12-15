@@ -7,7 +7,9 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "ini/iniclass.h"
+#include "game/globals.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "techno/technoclass.h"
@@ -58,6 +60,49 @@ bool Effects_Reach(WarheadTypeClass const * warhead, TechnoClass const * techno)
 	// none of 100 points through it is a Verses of 0.
 	int const armor = Delta2::Armor_Of(techno, type->Armor, warhead);
 	return MapClass::GetTotalDamage(100, warhead, armor, 0) != 0;
+}
+
+namespace {
+
+// The projectile's detonation that applied the effects (Effects_Applied).
+WarheadTypeClass const * appliedWarhead = nullptr;
+CoordStruct appliedAt{0, 0, 0};
+int appliedFrame = -1;
+int held = 0;
+
+} // namespace
+
+void Effects_Applied(WarheadTypeClass const * warhead, CoordStruct const & coords)
+{
+	if (!In_Series()) {
+		return;
+	}
+	appliedWarhead = warhead;
+	appliedAt = coords;
+	appliedFrame = Unsorted::CurrentFrame;
+}
+
+void Hold_Area_Effects(bool hold)
+{
+	held += hold ? 1 : -1;
+	if (held < 0) {
+		held = 0;
+	}
+}
+
+void Area_Effects(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoClass * source, HouseClass * house)
+{
+	if (!In_Series() || warhead == nullptr || held > 0) {
+		return;
+	}
+	if (appliedWarhead == warhead && appliedFrame == Unsorted::CurrentFrame && appliedAt.X == coords.X
+		&& appliedAt.Y == coords.Y && appliedAt.Z == coords.Z) {
+		appliedWarhead = nullptr; // the projectile's own damage area
+		return;
+	}
+	++held;
+	Delta3::Warhead_Effects(warhead, coords, source, house, nullptr);
+	--held;
 }
 
 bool Spread_Reaches(TechnoClass const * techno, CoordStruct const & centre, int reach)

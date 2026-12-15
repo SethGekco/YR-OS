@@ -337,6 +337,35 @@ int Mouse_Fire_Error(TechnoClass * techno, ObjectClass * target, int weaponIndex
 	return unrearmed == 5 ? unrearmed : error;
 }
 
+bool Text_Hidden(AbstractClass const * object)
+{
+	if (!In_Series() || object == nullptr
+		|| (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) {
+		return false;
+	}
+	return static_cast<TechnoClass const *>(object)->VisualCharacter(0, nullptr) == 5;
+}
+
+bool Shield_Spared(TechnoClass const * techno, ObjectClass const * attacker, int damage, bool ignoreDefenses)
+{
+	if (!In_Series() || techno == nullptr || ignoreDefenses || damage <= 0) {
+		return false;
+	}
+	TechnoTypeClass const * const type = techno->GetTechnoType();
+	if (type == nullptr) {
+		return false;
+	}
+	if (type->Immune) {
+		return true;
+	}
+	if (!type->TypeImmune || attacker == nullptr
+		|| (attacker->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) {
+		return false;
+	}
+	TechnoClass const * const source = static_cast<TechnoClass const *>(attacker);
+	return source->GetTechnoType() == type && source->Owner == techno->Owner;
+}
+
 void Captured_Power(BuildingClass * building)
 {
 	if (!In_Series() || building == nullptr || building->Type == nullptr || !building->IsAlive || building->InLimbo

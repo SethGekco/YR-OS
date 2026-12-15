@@ -1,5 +1,6 @@
 // Library Gamma 1 (Ares 0.1), part i3: InfDeathAnim= and [Animation]
-// MakeInfantryOwner= (the permanent capture is in w11l_capture_test).
+// MakeInfantryOwner= (the permanent capture is in w11l_capture_test);
+// from Delta 4 on a CreateUnit= animation too.
 
 #include "w10a_world.h"
 
@@ -194,6 +195,24 @@ void TestOwners(World & world)
 	Library::Gamma1::Own_Mutation(loop, &a, &b, &c);
 	Check("gamma2: a loop that makes nobody: nothing", loop->Owner == owner);
 	plain.Next = nullptr;
+
+	// Delta 4 (Phobos 0.4): one with CreateUnit= is owned too; Delta 3 not.
+	AnimTypeClass & vehicle = Anim("G1MAKEVEH", -1);
+	art.WriteString("G1MAKEVEH", "MakeInfantryOwner", "killer");
+	art.WriteString("G1MAKEVEH", "CreateUnit", "G1NOSUCHUNIT");
+	Library::Select(Library::Id::Delta3);
+	Library::Read_Anim_Type(&vehicle, &art);
+	AnimClass * const early = new AnimClass(&vehicle, where, 0, 1, 0x600u, 0, false);
+	Library::Gamma1::Own_Mutation(early, &a, &b, &c);
+	Check("delta3: a CreateUnit= animation: nothing", early->Owner == owner);
+	Library::Select(Library::Id::Delta4);
+	Library::Read_Anim_Type(&vehicle, &art);
+	AnimClass * const owned = new AnimClass(&vehicle, where, 0, 1, 0x600u, 0, false);
+	Library::Gamma1::Own_Mutation(owned, &a, &b, &c);
+	Check("delta4: a CreateUnit= animation: the killer's", owned->Owner == &b);
+	AnimClass * const bare = new AnimClass(&plain, where, 0, 1, 0x600u, 0, false);
+	Library::Gamma1::Own_Mutation(bare, &a, &b, &c);
+	Check("delta4: without CreateUnit=: nothing", bare->Owner == owner);
 	Library::Clear();
 	AnimClass * const out = new AnimClass(&killer, where, 0, 1, 0x600u, 0, false);
 	Library::Gamma1::Own_Mutation(out, &a, &b, &c);

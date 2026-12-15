@@ -2215,6 +2215,9 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 		// LIBRARY Gamma2 (Ares 0.2): any weapon may collapse a
 		// destroyable cliff.
 		Library::Gamma2::Collapse_Cliff(centre, damage);
+		// LIBRARY Delta4 (Phobos 0.4): Phobos' warhead effects on a damage
+		// area no projectile's detonation brought.
+		Library::Delta4::Area_Effects(warhead, coords, source, sourceHouse);
 	}
 	bool nullified = false;
 	bool anyHit = false;

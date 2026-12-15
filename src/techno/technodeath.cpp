@@ -121,8 +121,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			*damage = 0;
 			return DamageState::PostMortem;
 		}
-		// LIBRARY Delta2 shields (Phobos 0.2): the shield takes the blow first.
-		if (Library::Delta2::Shield_Takes(this, damage, distance, warhead, ignoreDefenses)) {
+		// LIBRARY Delta2 shields (Phobos 0.2): the shield takes the blow first;
+		// Delta4 (Phobos 0.4): not one Immune= or TypeImmune= turns.
+		if (!Library::Delta4::Shield_Spared(this, attacker, *damage, ignoreDefenses)
+			&& Library::Delta2::Shield_Takes(this, damage, distance, warhead, ignoreDefenses)) {
 			return DamageState::Unaffected;
 		}
 	}

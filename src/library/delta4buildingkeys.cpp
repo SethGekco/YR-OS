@@ -127,6 +127,15 @@ int Considered_Vehicle(BuildingTypeClass const * type)
 	return found == consideredVehicles.end() ? -1 : found->second ? 1 : 0;
 }
 
+bool Target_Vehicle(TechnoClass const * techno)
+{
+	if (!In_Series() || techno == nullptr || techno->WhatAmI() != AbstractType::Building) {
+		return false;
+	}
+	BuildingTypeClass const * const type = static_cast<BuildingClass const *>(techno)->Type;
+	return type != nullptr && type->IsVehicle();
+}
+
 void Read_Building_Type_Keys(TechnoTypeClass const * type, INIClass * ini)
 {
 	if (!In_Series() || type == nullptr || ini == nullptr || type->WhatAmI() != AbstractType::BuildingType) {

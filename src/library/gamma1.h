@@ -1186,7 +1186,9 @@ bool Spares_Enemy(WarheadTypeClass const * warhead, HouseClass const * attacker,
 // infantryman; the house stays with it down the chain. Gamma 6 (0.8):
 // civilian (the first Civilian house, what neutral had been) and special
 // (the house of the Special country); neutral the house of the Neutral
-// country (else the first Civilian house).
+// country (else the first Civilian house). Delta 4 (Phobos 0.4): an
+// animation with MakeInfantryOwner= whose chain has CreateUnit= (Delta 3's
+// key) is owned too, so CreateUnit.Owner=Victim's vehicle is that house's.
 enum class MakeOwner { Invoker, Killer, Victim, Neutral, Random, Civilian, Special };
 void Read_Control_Keys(WarheadTypeClass const * warhead, INIClass * ini);
 void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini);

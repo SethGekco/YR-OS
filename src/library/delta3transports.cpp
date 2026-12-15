@@ -4,7 +4,8 @@
 // (Passengers.SyncOwner=), auto-firing (AutoFire=), the per-transport
 // OpenTopped.*= overrides, Kill Object Automatically (AutoDeath.*=) and
 // Explodes.KillPassengers=. A type without them, or Delta_Series() under
-// 3, is gamemd's.
+// 3, is gamemd's. AutoDeath= of a parasite inside another unit: it lets
+// go of its victim and dies where it is (0.4's crash fix, for Delta 3 too).
 //
 // Delta 4 (Phobos 0.4) adds to the deletion: PassengerDeletion.
 // UseCostAsRate= (no; the passenger's Cost=, no modifiers, times
@@ -40,6 +41,7 @@
 #include "library/delta4.h"
 #include "library/gamma7.h"
 #include "library/library.h"
+#include "parasite/parasiteclass.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 #include "runtime/gamenew.h"
@@ -329,7 +331,7 @@ void Delete_Passengers(TechnoClass * transport, Keys const & keys)
 		refund += Soylent_Of(last, keys);
 		owner->GiveMoney(refund);
 		HouseClass const * const player = HouseClass::CurrentPlayer;
-		if (later && keys.DisplaySoylent && refund != 0 && player != nullptr
+		if (later && keys.DisplaySoylent && refund != 0 && player != nullptr && !Delta4::Text_Hidden(transport)
 			&& (player == HouseClass::Observer || House_Affected(keys.DisplayHouses, owner, player))) {
 			CoordStruct where;
 			transport->GetCoords(&where);
@@ -379,6 +381,28 @@ bool Death_Comes(TechnoClass * techno, Keys const & keys)
 	return due;
 }
 
+// A parasite inside its victim lets go as gamemd's ParasiteClass::ExitUnit
+// has a suppressed one let go (the victim's paralysis over, its parasite
+// pointer cleared); true when it was inside.
+bool Parasite_Let_Go(TechnoClass * techno)
+{
+	if (!Is_Foot(techno)) {
+		return false;
+	}
+	ParasiteClass * const parasite = static_cast<FootClass *>(techno)->ParasiteImUsing;
+	if (parasite == nullptr || parasite->Victim == nullptr) {
+		return false;
+	}
+	FootClass * const victim = parasite->Victim;
+	victim->ParalysisTimer.StartTime = Unsorted::CurrentFrame;
+	victim->ParalysisTimer.TimeLeft = 0;
+	if (victim->ParasiteEatingMe == techno) {
+		victim->ParasiteEatingMe = nullptr;
+	}
+	parasite->Victim = nullptr;
+	return true;
+}
+
 // True when it was killed or removed.
 bool Auto_Death(TechnoClass * techno, Keys const & keys)
 {
@@ -397,6 +421,15 @@ bool Auto_Death(TechnoClass * techno, Keys const & keys)
 			techno->NextMission();
 		}
 		return false;
+	}
+	// Delta 4's fix (Phobos 0.4), here for every series as it ends a crash:
+	// a parasite inside another unit dies where it is, as gamemd's
+	// suppressed parasite does, after its victim lets go of it (the
+	// victim's pointer to one vanished with health left was never cleared).
+	if (Parasite_Let_Go(techno)) {
+		techno->Health = 0;
+		techno->UnInit();
+		return true;
 	}
 	if (keys.DeathBy == Death::Vanish) {
 		// Delta 4 (Phobos 0.4): AutoDeath.VanishAnimation=.

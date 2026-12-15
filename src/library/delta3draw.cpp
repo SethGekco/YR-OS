@@ -8,9 +8,11 @@
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
+#include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "convert/colorscheme.h"
 #include "convert/convertclass.h"
+#include "game/initialvalues.h"
 #include "graphics/rleblitters.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
@@ -183,6 +185,22 @@ int X_Draw_Offset(AnimTypeClass const * type)
 	}
 	auto const found = xOffsets.find(type);
 	return found != xOffsets.end() ? found->second : 0;
+}
+
+void Move_Ring(TechnoClass const * from, BuildingClass const * to)
+{
+	if (!In_Series() || from == nullptr || to == nullptr || to->Type == nullptr || rings.empty()) {
+		return;
+	}
+	auto const found = rings.find(from);
+	if (found == rings.end()) {
+		return;
+	}
+	Ring ring = found->second;
+	rings.erase(found);
+	ring.Raise = to->Type->Height * InitialValues::g_89e178;
+	ring.Building = true;
+	rings[to] = ring;
 }
 
 void Note_Ring(TechnoClass const * techno, AnimClass const * ring, int raise, bool building)

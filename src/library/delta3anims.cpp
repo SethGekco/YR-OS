@@ -244,6 +244,12 @@ HouseClass * Unit_House(AnimClass const * anim, AnimKeys const & keys)
 
 } // namespace
 
+bool Makes_Unit(AnimTypeClass const * type)
+{
+	AnimKeys const * const keys = Keys_Of(type);
+	return keys != nullptr && !keys->Unit.empty();
+}
+
 void Read_Anim_Keys(AnimTypeClass const * type, INIClass * ini)
 {
 	if (!In_Series() || type == nullptr || ini == nullptr) {

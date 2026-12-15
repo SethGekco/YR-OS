@@ -8,6 +8,7 @@
 #include "housetype/housetypeclass.h"
 #include "ini/iniclass.h"
 #include "library/alpha6.h"
+#include "library/delta3.h"
 #include "library/library.h"
 #include "scenario/scenarioclass.h"
 #include "side/sideclass.h"
@@ -219,6 +220,14 @@ void Own_Mutation(AnimClass * anim, HouseClass * invoker, HouseClass * killer, H
 		AnimTypeClass const * next = anim->Type->Next;
 		for (int step = 0; next != nullptr && !makes && step < 64; ++step, next = next->Next) {
 			makes = next->MakeInfantry != -1;
+		}
+	}
+	if (!makes && Delta_Series() >= 4 && Owners.find(anim->Type) != Owners.end()) {
+		// Delta 4 (Phobos 0.4): a MakeInfantryOwner= animation whose chain
+		// makes a vehicle (CreateUnit=) is owned as well.
+		AnimTypeClass const * type = anim->Type;
+		for (int step = 0; type != nullptr && !makes && step < 65; ++step, type = type->Next) {
+			makes = Delta3::Makes_Unit(type);
 		}
 	}
 	if (!makes) {

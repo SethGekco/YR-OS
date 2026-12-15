@@ -21,6 +21,7 @@
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/delta4.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
@@ -332,7 +333,7 @@ void Grinded(BuildingClass * building, TechnoClass * techno)
 		return;
 	}
 	HouseClass const * const player = HouseClass::CurrentPlayer;
-	if (amount == 0 || player == nullptr
+	if (amount == 0 || player == nullptr || Delta4::Text_Hidden(building)
 		|| (player != HouseClass::Observer && !House_Affected(keys->RefundHouses, building->Owner, player))) {
 		return;
 	}

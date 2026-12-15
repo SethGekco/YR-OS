@@ -55,6 +55,18 @@ bool Effects_Reach(WarheadTypeClass const * warhead, TechnoClass const * techno)
 // (and a building outside the series) through its centre, as before.
 bool Spread_Reaches(TechnoClass const * techno, CoordStruct const & centre, int reach);
 
+// Phobos' warhead effects on a damage area (0.4's fix; Area_Effects at the
+// start of MapClass::DamageArea, past its early ends): from Delta 4 a
+// damage area that no projectile's detonation brought applies them
+// (Delta3::Warhead_Effects) at its centre, for its source, with no target.
+// Effects_Applied notes a projectile's (Delta 2's Detonated with its
+// bullet; its own damage area, the same warhead at the same place in the
+// same frame, then applies none); Hold_Area_Effects keeps them off around
+// a damage area whose caller applies them itself, and while they apply.
+void Area_Effects(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoClass * source, HouseClass * house);
+void Effects_Applied(WarheadTypeClass const * warhead, CoordStruct const & coords);
+void Hold_Area_Effects(bool hold);
+
 // The anim's ExtraShadow= (yes): a tumbling debris or meteor animation's
 // ground picture (0.4; Delta 1 asked Shadow=).
 bool Extra_Shadow(AnimTypeClass const * type);
@@ -352,6 +364,19 @@ void Type_Converted(TechnoClass * techno, TechnoTypeClass const * from, TechnoTy
 // animations on whatever the power.
 void Captured_Power(BuildingClass * building);
 void Read_Base_Node_Rules(CCINIClass * ini);
+// Shield_Spared (delta4fixes.cpp; TechnoClass::ReceiveDamage before the
+// shield): from Delta 4 (Phobos 0.4) a blow (not healing, not ignoring
+// the defenses) to an Immune= techno, or to a TypeImmune= one from its own
+// type of its own house, leaves the shield alone, as gamemd leaves the
+// techno.
+bool Shield_Spared(TechnoClass const * techno, ObjectClass const * attacker, int damage, bool ignoreDefenses);
+// Text_Hidden (delta4fixes.cpp; 0.4.0.1's fix of DisplayIncome=,
+// TransactMoney.Display= and the rest): from Delta 4 no amount is shown
+// over a techno hidden from the player at this computer (VisualCharacter
+// 5: cloaked or Invisible= and not sensed). Modelled: asked when the
+// amount is shown. Shroud: Gamma 7's text drawing skips an unmapped cell
+// in every series.
+bool Text_Hidden(AbstractClass const * object);
 
 // The Iron Curtain and Force Shield on organics, shrapnel aiming
 // (delta4curtain.cpp). Curtain_Effect: infantry's and Organic=yes
@@ -475,6 +500,11 @@ void Reset_Anims();
 // (BuildingTypeClass::IsVehicle): ConsideredVehicle= (1 yes, 0 no, -1
 // gamemd's answer).
 int Considered_Vehicle(BuildingTypeClass const * type);
+// Target_Vehicle (0.4's fix, the Affected Target lists of Crit.Affects=,
+// DetonateOnAllMapObjects.AffectTargets= and CanTarget=): a building whose
+// type counts as a vehicle (IsVehicle: ConsideredVehicle=, else gamemd's
+// UndeploysInto= with a 1x1 foundation) is a unit there.
+bool Target_Vehicle(TechnoClass const * techno);
 // Allows_Airstrike (TechnoClass's weapon choice, InfantryClass's cursor):
 // AllowAirstrike=, else the type's CanC4= (a reference, for gamemd's
 // lvalue). Spy_Supers (BuildingClass::Infiltrate): SpyEffect.Custom=

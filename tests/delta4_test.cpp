@@ -228,6 +228,136 @@ void TestSpread()
 	Library::Clear();
 }
 
+// Phobos' warhead effects on a damage area no projectile brought, and a
+// warhead without CellSpread only on a target near the detonation (0.4).
+void TestAreaEffects()
+{
+	LentRules lent;
+	InfantryTypeClass & spyType = *new InfantryTypeClass("D4ASPY"); // kept
+	spyType.CanDisguise = true;
+	WarheadTypeClass & strip = *new WarheadTypeClass("D4ASTRIP"); // kept
+	strip.CellSpread = 2.0f;
+	WarheadTypeClass & point = *new WarheadTypeClass("D4APOINT"); // kept
+	for (WarheadTypeClass * warhead : {&strip, &point}) {
+		for (double & verse : warhead->Verses) {
+			verse = 1.0;
+		}
+	}
+	CCINIClass ini;
+	ini.WriteString("D4ASTRIP", "RemoveDisguise", "yes");
+	ini.WriteString("D4APOINT", "RemoveDisguise", "yes");
+	HouseTypeClass & country = *new HouseTypeClass("D4ALAND"); // kept
+	auto house = std::make_unique<HouseClass>();
+	house->Type = &country;
+	FakeInfantry spy;
+	spy.Type = &spyType;
+	Place(spy, 1000, 1000);
+	spy.Owner = house.get();
+	CoordStruct const there{1000, 1000, 0};
+	Unsorted::CurrentFrame = 40;
+
+	Series(Library::Id::Delta3);
+	Library::Read_Warhead_Type(&strip, &ini);
+	spy.Disguised = true;
+	Library::Delta4::Area_Effects(&strip, there, nullptr, nullptr);
+	Check("delta3: a damage area brings none", spy.Disguised);
+
+	Series(Library::Id::Delta4);
+	Library::Read_Warhead_Type(&strip, &ini);
+	Library::Read_Warhead_Type(&point, &ini);
+	Library::Delta4::Area_Effects(&strip, there, nullptr, nullptr);
+	Check("delta4: a damage area brings them", !spy.Disguised);
+	spy.Disguised = true;
+	{
+		TypedFakeBullet shell;
+		Library::Delta2::Detonated(&strip, there, nullptr, nullptr, &shell);
+	}
+	spy.Disguised = true;
+	Library::Delta4::Area_Effects(&strip, there, nullptr, nullptr);
+	Check("delta4: not twice for a projectile's own", spy.Disguised);
+	Library::Delta4::Area_Effects(&strip, there, nullptr, nullptr);
+	Check("delta4: the next damage area there does", !spy.Disguised);
+	spy.Disguised = true;
+	Library::Delta4::Hold_Area_Effects(true);
+	Library::Delta4::Area_Effects(&strip, there, nullptr, nullptr);
+	Library::Delta4::Hold_Area_Effects(false);
+	Check("delta4: none while held", spy.Disguised);
+
+	// No CellSpread: the target, only near the detonation.
+	Library::Delta2::Detonated(&point, CoordStruct{1000 + 3 * 256, 1000, 0}, nullptr, &spy, nullptr);
+	Check("delta4: no spread: not on a target three cells off", spy.Disguised);
+	Library::Delta2::Detonated(&point, CoordStruct{1000 + 200, 1000, 0}, nullptr, &spy, nullptr);
+	Check("delta4: no spread: on a target within the cell", !spy.Disguised);
+	Series(Library::Id::Delta3);
+	Library::Read_Warhead_Type(&point, &ini);
+	spy.Disguised = true;
+	Library::Delta2::Detonated(&point, CoordStruct{1000 + 3 * 256, 1000, 0}, nullptr, &spy, nullptr);
+	Check("delta3: no spread: the target wherever it went off", !spy.Disguised);
+	Library::Clear();
+	spy.Owner = nullptr;
+	Unsorted::CurrentFrame = 0;
+}
+
+// A techno that looks as told (VisualCharacter).
+struct Looking : FakeUnit
+{
+	int Look = 0;
+	int VisualCharacter(short, HouseClass *) const override
+	{
+		return Look;
+	}
+};
+
+// TransactMoney.Display= and the rest: none over a techno hidden from the
+// player (0.4.0.1).
+void TestHiddenText()
+{
+	WarheadTypeClass & pay = *new WarheadTypeClass("D4HPAY"); // kept
+	CCINIClass ini;
+	ini.WriteString("D4HPAY", "TransactMoney", "100");
+	ini.WriteString("D4HPAY", "TransactMoney.Display", "yes");
+	ini.WriteString("D4HPAY", "TransactMoney.Display.AtFirer", "yes");
+	HouseTypeClass & country = *new HouseTypeClass("D4HLAND"); // kept
+	auto ours = std::make_unique<HouseClass>();
+	auto theirs = std::make_unique<HouseClass>();
+	ours->Type = theirs->Type = &country;
+	ours->ArrayIndex = 0;
+	theirs->ArrayIndex = 1;
+	UnitTypeClass & gunType = *new UnitTypeClass("D4HGUN"); // kept
+	Looking gun;
+	gun.Type = &gunType;
+	gun.Owner = ours.get();
+	Place(gun, 1000, 1000);
+	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
+	HouseClass * const savedObserver = HouseClass::Observer;
+	HouseClass::Observer = nullptr;
+	HouseClass::CurrentPlayer = theirs.get();
+	CoordStruct const here{1000, 1000, 0};
+
+	gun.Look = 5;
+	Series(Library::Id::Delta3);
+	Library::Read_Warhead_Type(&pay, &ini);
+	int before = Library::Gamma7::Cash_Texts();
+	Library::Delta3::Warhead_Effects(&pay, here, &gun, ours.get(), nullptr);
+	Check("delta3: shown over a hidden firer", Library::Gamma7::Cash_Texts() == before + 1);
+	Check("delta3: Text_Hidden never", !Library::Delta4::Text_Hidden(&gun));
+
+	Series(Library::Id::Delta4);
+	Library::Read_Warhead_Type(&pay, &ini);
+	before = Library::Gamma7::Cash_Texts();
+	Library::Delta3::Warhead_Effects(&pay, here, &gun, ours.get(), nullptr);
+	Check("delta4: none over a hidden firer", Library::Gamma7::Cash_Texts() == before);
+	gun.Look = 3;
+	Library::Delta3::Warhead_Effects(&pay, here, &gun, ours.get(), nullptr);
+	Check("delta4: shown over a shadowy one", Library::Gamma7::Cash_Texts() == before + 1);
+	Check("delta4: not a techno, never hidden", !Library::Delta4::Text_Hidden(nullptr));
+
+	Library::Clear();
+	HouseClass::CurrentPlayer = savedPlayer;
+	HouseClass::Observer = savedObserver;
+	gun.Owner = nullptr;
+}
+
 std::vector<SuperClass *> launched;
 
 void Record_Launch(SuperClass * super, CellStruct const &, bool)
@@ -3003,6 +3133,43 @@ void TestConverted()
 }
 
 // Wave 4az: a captured powered building's animations.
+// Shields spared what gamemd spares the techno (0.4).
+void TestShieldSpared()
+{
+	UnitTypeClass & wall = *new UnitTypeClass("D4SPWALL"); // kept
+	UnitTypeClass & twin = *new UnitTypeClass("D4SPTWIN"); // kept
+	UnitTypeClass & other = *new UnitTypeClass("D4SPOTHR"); // kept
+	wall.Immune = true;
+	twin.TypeImmune = true;
+	auto mine = std::make_unique<HouseClass>();
+	auto theirs = std::make_unique<HouseClass>();
+	FakeUnit hard;
+	hard.Type = &wall;
+	FakeUnit self;
+	self.Type = &twin;
+	self.Owner = mine.get();
+	FakeUnit brother;
+	brother.Type = &twin;
+	brother.Owner = mine.get();
+	FakeUnit foe;
+	foe.Type = &twin;
+	foe.Owner = theirs.get();
+	FakeUnit stranger;
+	stranger.Type = &other;
+	stranger.Owner = mine.get();
+	Series(Library::Id::Delta3);
+	Check("delta3: the shield takes it", !Library::Delta4::Shield_Spared(&hard, nullptr, 50, false));
+	Series(Library::Id::Delta4);
+	Check("delta4: Immune=: spared", Library::Delta4::Shield_Spared(&hard, nullptr, 50, false));
+	Check("delta4: healing still reaches it", !Library::Delta4::Shield_Spared(&hard, nullptr, -50, false));
+	Check("delta4: defenses ignored: not spared", !Library::Delta4::Shield_Spared(&hard, nullptr, 50, true));
+	Check("delta4: TypeImmune=, its own type and house: spared", Library::Delta4::Shield_Spared(&self, &brother, 50, false));
+	Check("delta4: another house's: not", !Library::Delta4::Shield_Spared(&self, &foe, 50, false));
+	Check("delta4: another type: not", !Library::Delta4::Shield_Spared(&self, &stranger, 50, false));
+	Check("delta4: no attacker: not", !Library::Delta4::Shield_Spared(&self, nullptr, 50, false));
+	Library::Clear();
+}
+
 void TestCapturedPower()
 {
 	BuildingTypeClass & plantType = *new BuildingTypeClass("D4CPPOWERED"); // kept
@@ -3047,6 +3214,8 @@ int main()
 	TestSeries();
 	TestVerses();
 	TestSpread();
+	TestAreaEffects();
+	TestHiddenText();
 	TestLaunch();
 	TestJumpjet();
 	TestBuildup();
@@ -3090,6 +3259,7 @@ int main()
 	TestPulseCannon();
 	TestConverted();
 	TestCapturedPower();
+	TestShieldSpared();
 	ScenarioClass::Instance = savedScenario;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

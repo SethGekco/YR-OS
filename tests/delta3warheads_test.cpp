@@ -11,7 +11,9 @@
 // house has with .RealLaunch=, any listed without, at the cell). Delta 2 keeps its ways. The hooks
 // (BulletClass::Detonate, MapClass::DamageArea, the ReceiveDamage
 // functions) and the projectile-less detonation are checked by the code
-// review. Expected values by hand.
+// review. Expected values by hand. Delta 4 (Phobos 0.4): RequireVerses=
+// against a standing shield's armor, and a building considered a vehicle
+// among the units of the Affected Target list.
 
 #include "w12n_common.h"
 #include "fakes.h"
@@ -19,6 +21,7 @@
 #include "animtype/animtypeclass.h"
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
@@ -472,6 +475,68 @@ void TestOnAll()
 	shot.Owner = nullptr;
 }
 
+// A unit that answers its layer itself (the shield's update asks for it;
+// FakeUnit's would ask the locomotor it lacks, E_POINTER without fixes).
+struct Grounded : FakeUnit {
+	Layer InWhichLayer() const override { return Layer::Ground; }
+};
+
+void TestOnAll4()
+{
+	UnitTypeClass & guarded = *new UnitTypeClass("D4WOGRD");          // kept
+	BuildingTypeClass & cart = *new BuildingTypeClass("D4WOCART");    // kept
+	WarheadTypeClass & blast = *new WarheadTypeClass("D4WOBLST");     // kept
+	for (double & verse : blast.Verses) {
+		verse = 1.0;
+	}
+	CCINIClass ini;
+	ini.WriteString("ShieldTypes", "0", "D4WOSHLD");
+	ini.WriteString("D4WOSHLD", "Strength", "100");
+	ini.WriteString("D4WOSHLD", "Armor", "heavy");
+	ini.WriteString("D4WOGRD", "ShieldType", "D4WOSHLD");
+	ini.WriteString("D4WOCART", "ConsideredVehicle", "yes");
+	ini.WriteString("D4WOBLST", "DetonateOnAllMapObjects", "yes");
+	ini.WriteString("D4WOBLST", "DetonateOnAllMapObjects.AffectTargets", "units");
+	ini.WriteString("D4WOBLST", "DetonateOnAllMapObjects.AffectHouses", "all");
+	ini.WriteString("D4WOBLST", "DetonateOnAllMapObjects.RequireVerses", "yes");
+	int const heavy = ini.ReadArmorType("D4WOSHLD", "Armor", 0);
+	blast.Verses[heavy] = 0.0;
+
+	Grounded shielded;
+	shielded.Type = &guarded;
+	Place(shielded, 3000, 3000);
+	FakeBuilding wagon;
+	wagon.Type = &cart;
+	Place(wagon, 3100, 3000);
+	BulletClass & shot = *new BulletClass; // kept
+	shot.WH = &blast;
+	shot.Health = 40;
+	auto const real = Library::Delta3::Detonation;
+	Library::Delta3::Detonation = &Record;
+	auto read = [&]() {
+		Library::Delta2::Read_Shield_Types(&ini);
+		Library::Read_Techno_Type(&guarded, &ini);
+		Library::Read_Techno_Type(&cart, &ini);
+		Library::Read_Warhead_Type(&blast, &ini);
+		Library::Delta2::Update_Shield(&shielded);
+	};
+	Series(Library::Id::Delta3);
+	read();
+	Check("delta3: the shield stands", Library::Delta2::Shield_Strength(&shielded) > 0);
+	asked.clear();
+	Library::Delta3::Detonated(&shot, CoordStruct{0, 0, 0});
+	Check("delta3: the techno's own armor; the building not a unit", Asked_Of({&shielded}));
+	Series(Library::Id::Delta4);
+	read();
+	Check("delta4: the shield stands", Library::Delta2::Shield_Strength(&shielded) > 0);
+	asked.clear();
+	Library::Delta3::Detonated(&shot, CoordStruct{0, 0, 0});
+	Check("delta4: the shield's armor (0%) skips it; the vehicle-like building is a unit", Asked_Of({&wagon}));
+	Library::Delta3::Detonation = real;
+	Library::Clear();
+	wagon.InLimbo = true; // never placed on the map's cells
+}
+
 // What LaunchSW= launched.
 struct Launched
 {
@@ -567,6 +632,7 @@ int main()
 	TestCrits();
 	TestKeys();
 	TestOnAll();
+	TestOnAll4();
 	TestLaunch();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

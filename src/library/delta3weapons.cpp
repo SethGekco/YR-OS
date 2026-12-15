@@ -10,6 +10,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/alpha8.h"
+#include "library/delta4.h"
 #include "library/delta2.h"
 #include "map/mapclass.h"
 #include "platform/stricmp.h"
@@ -103,7 +104,8 @@ unsigned Kind_Of(TechnoClass const * techno)
 	case AbstractType::Aircraft:
 		return Delta2::AffectsUnits;
 	case AbstractType::Building:
-		return Delta2::AffectsBuildings;
+		// Delta 4 (Phobos 0.4): one considered a vehicle is a unit.
+		return Delta4::Target_Vehicle(techno) ? Delta2::AffectsUnits : Delta2::AffectsBuildings;
 	default:
 		return 0;
 	}

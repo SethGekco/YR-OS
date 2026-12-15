@@ -11,6 +11,7 @@
 // keeps gamemd's ways. TechnoClass::Update, SetOwningHouse, GetFireError,
 // the damage, the threat scans, ReceiveDamage and TemporalClass::Update
 // are checked by the code review. Expected values by hand.
+// AutoDeath= of a parasite inside its victim: let go, then dies there.
 // Delta 4 (Phobos 0.4): UseCostAsRate= (the cost times CostMultiplier=,
 // at most CostRateCap=), AllowedHouses= (the enemy aboard longest),
 // SoylentMultiplier= on the whole cost, the refund shown with
@@ -28,6 +29,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
+#include "parasite/parasiteclass.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
@@ -426,6 +428,31 @@ void TestAutoDeath(HouseClass & house)
 	Unsorted::CurrentFrame = 602;
 	Library::Delta3::Update_Techno(&stall);
 	CheckIs("delta3: sell, without a build-up killed", stall.DamagesReceived, 1);
+
+	// A parasite inside its victim lets go and dies there (0.4's crash
+	// fix, kept for Delta 3 too).
+	FakeUnit & leech = *new FakeUnit; // kept
+	FakeUnit & host = *new FakeUnit;  // kept
+	leech.Type = &timed;
+	leech.Owner = &house;
+	Place(leech, 9, 9);
+	leech.InLimbo = true;
+	host.Type = &timed;
+	host.Owner = &house;
+	Place(host, 9, 9);
+	ParasiteClass & bite = *new ParasiteClass(&leech); // kept
+	bite.Victim = &host;
+	leech.ParasiteImUsing = &bite;
+	host.ParasiteEatingMe = &leech;
+	host.ParalysisTimer.Start(100);
+	Unsorted::CurrentFrame = 700;
+	Library::Delta3::Update_Techno(&leech);
+	Unsorted::CurrentFrame = 730;
+	Check("delta3: a parasite inside goes", Library::Delta3::Update_Techno(&leech) && leech.UnInits == 1
+		&& leech.Health == 0 && leech.DamagesReceived == 0);
+	Check("delta3: its victim lets go of it", host.ParasiteEatingMe == nullptr && bite.Victim == nullptr
+		&& host.ParalysisTimer.GetTimeLeft() == 0);
+	leech.ParasiteImUsing = nullptr;
 
 	FakeUnit & late = *new FakeUnit; // kept
 	late.Type = &spent;

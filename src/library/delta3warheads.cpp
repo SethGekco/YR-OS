@@ -20,11 +20,13 @@
 #include "infantry/infantryclass.h"
 #include "ini/iniclass.h"
 #include "library/delta1.h"
+#include "library/alpha8.h"
 #include "library/delta2.h"
 #include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/stricmp.h"
 #include "super/superclass.h"
@@ -200,7 +202,8 @@ unsigned Kind_Of(TechnoClass const * techno)
 	case AbstractType::Aircraft:
 		return TargetsAircraft;
 	case AbstractType::Building:
-		return TargetsBuildings;
+		// Delta 4 (Phobos 0.4): one considered a vehicle is a unit.
+		return Delta4::Target_Vehicle(techno) ? TargetsUnits : TargetsBuildings;
 	case AbstractType::Infantry:
 		return TargetsInfantry;
 	case AbstractType::Unit:
@@ -258,8 +261,13 @@ std::vector<TechnoClass *> All_Map_Objects(Keys const & keys, WarheadTypeClass c
 		if (Listed(keys.OnAllIgnored, type)) {
 			continue;
 		}
-		if (keys.OnAllVerses && type != nullptr && warhead->Verses[type->Armor] == 0.0) {
-			continue;
+		if (keys.OnAllVerses && type != nullptr) {
+			// Delta 4 (Phobos 0.4): the shield's armor while it stands. The
+			// Verses through Alpha 8 and Gamma 1's armors past the eleven.
+			int const armor = Delta_Series() >= 4 ? Delta2::Armor_Of(techno, type->Armor, warhead) : type->Armor;
+			if (Alpha8::Verse(warhead, armor) == 0.0) {
+				continue;
+			}
 		}
 		found.push_back(techno);
 	}
@@ -267,8 +275,10 @@ std::vector<TechnoClass *> All_Map_Objects(Keys const & keys, WarheadTypeClass c
 }
 
 // TransactMoney.Display=: the amount rising over the place (or the firer)
-// for the player when the houses listed take it in.
-void Show_Money(Keys const & keys, CoordStruct const & coords, TechnoClass const * firer)
+// for the player when the houses listed take it in. Delta 4 (Phobos
+// 0.4.0.1): not over a firer (or, at the place, a target) hidden from the
+// player.
+void Show_Money(Keys const & keys, CoordStruct const & coords, TechnoClass const * firer, AbstractClass const * target)
 {
 	if (!keys.MoneyShown || keys.Money == 0 || firer == nullptr || firer->Owner == nullptr) {
 		return; // Delta 1 moved nothing
@@ -276,6 +286,9 @@ void Show_Money(Keys const & keys, CoordStruct const & coords, TechnoClass const
 	HouseClass const * const player = HouseClass::CurrentPlayer;
 	if (player == nullptr
 		|| (player != HouseClass::Observer && !House_Affected(keys.MoneyHouses, firer->Owner, player))) {
+		return;
+	}
+	if (Delta4::Text_Hidden(keys.MoneyAtFirer ? firer : target)) {
 		return;
 	}
 	CoordStruct where = coords;
@@ -527,19 +540,31 @@ void Detonate_At(WarheadTypeClass * warhead, int damage, CoordStruct const & whe
 		return;
 	}
 	++depth;
+	// The effects come below: none from the damage area itself (Delta 4).
+	Delta4::Hold_Area_Effects(true);
 	MapClass::DamageArea(where, damage, firer, warhead, true, house);
+	Delta4::Hold_Area_Effects(false);
 	CellStruct const cell{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
 	LandType const land = MapClass::Instance.GetCellAt(cell)->Land;
 	if (AnimTypeClass * const type = MapClass::SelectDamageAnimation(damage, warhead, land, where)) {
 		Own_Anim(new AnimClass(type, where, 0, 1, 0x600, 0, false), house);
 	}
+	Warhead_Effects(warhead, where, firer, house, target);
+	--depth;
+}
+
+void Warhead_Effects(WarheadTypeClass * warhead, CoordStruct const & where, TechnoClass * firer, HouseClass * house,
+	AbstractClass * target)
+{
+	if (warhead == nullptr) {
+		return;
+	}
 	Delta1::Detonated(warhead, where, firer);
 	if (Keys const * const keys = Keys_Of(warhead)) {
-		Show_Money(*keys, where, firer);
+		Show_Money(*keys, where, firer, target);
 		Launch_Supers(*keys, house, where);
 	}
 	Delta2::Detonated(warhead, where, firer, target);
-	--depth;
 }
 
 // Detonate_On's work (a seam for the tests).
@@ -560,7 +585,7 @@ void Detonated(BulletClass * bullet, CoordStruct const & coords)
 		return;
 	}
 	TechnoClass * const firer = bullet->Owner;
-	Show_Money(*keys, coords, firer);
+	Show_Money(*keys, coords, firer, bullet->Target);
 	Launch_Supers(*keys, Bullet_House(bullet), coords);
 	// On every object of the map the filters let through, the bullet's
 	// damage each; the main detonation follows as ever.
