@@ -178,7 +178,10 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 		// The target's animation for the level takes the upgrade's image
 		// name (strncpy of 16: a name of 16 characters or more is left
 		// without its terminator, as in the original).
-		char * const name = target->Type->BuildingAnim[static_cast<signed char>(target->UpgradeLevel)].Anim; // +0xF4C + level * 0x44
+		// LIBRARY Delta4 (Phobos 0.4): the animation of the upgrade's level.
+		char * const name = target->Type->BuildingAnim[Library::Points
+				? Library::Delta4::Upgrade_Anim_Slot(Type, target->Type, static_cast<signed char>(target->UpgradeLevel))
+				: static_cast<signed char>(target->UpgradeLevel)].Anim; // +0xF4C + level * 0x44
 		if (Platform_Stricmp(name, Type->ImageFile) != 0) { // +0x1F8
 			std::strncpy(name, Type->ImageFile, 0x10);
 		}

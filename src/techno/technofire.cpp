@@ -399,8 +399,10 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 			return ILLEGAL;
 		}
 		if (OnBridge != techno->OnBridge) { // +0x8C
+			// LIBRARY Delta4 (Phobos 0.4): not AA at a flier over the bridge.
 			if (GetCell() != nullptr && (GetCell()->Flags & 0x100) != 0 && !IsInAir() // +0x140
-				&& techno->GetCell() != nullptr && (techno->GetCell()->Flags & 0x100) != 0) {
+				&& techno->GetCell() != nullptr && (techno->GetCell()->Flags & 0x100) != 0
+				&& !(Library::Points && Library::Delta4::AA_Over_Bridge(projectile, techno))) {
 				return ILLEGAL;
 			}
 			// A parasite reaches no more than two cell levels up or down.

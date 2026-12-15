@@ -168,8 +168,10 @@ int BuildingClass::Mission_Guard()
 
 	type = Type;
 	if (type->UnitReload && HasAnyLink()) { // 0x65AE30
-		if (SendToFirstLink(RadioCommand::QueryReadiness) != RadioCommand::AnswerPositive // slot 157
-			&& SendToFirstLink(RadioCommand::QueryMoving) == RadioCommand::AnswerPositive) {
+		// LIBRARY Delta4 (Phobos 0.4): a damaged craft sitting on it too.
+		if ((SendToFirstLink(RadioCommand::QueryReadiness) != RadioCommand::AnswerPositive // slot 157
+				&& SendToFirstLink(RadioCommand::QueryMoving) == RadioCommand::AnswerPositive)
+			|| (Library::Points && Library::Delta4::Docked_Damaged(this))) {
 			QueueMission(Mission::Repair, false);
 		}
 	}

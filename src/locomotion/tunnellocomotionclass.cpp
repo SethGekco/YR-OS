@@ -323,7 +323,8 @@ bool OPENYR_SYSTEM_CALL TunnelLocomotionClass::Process()
 		}
 		break;
 	case Dig::DugIn:
-		if (z == Depth) {
+		// LIBRARY Delta4 SubterraneanHeight= (Phobos 0.4).
+		if (z == (Library::Points ? Library::Delta4::Tunnel_Depth(Foot(LinkedTo)) : Depth)) {
 			LinkedTo->Mark(MarkType::Up); // slot 73
 			State = Dig::Digging;
 		} else {
@@ -423,10 +424,11 @@ void TunnelLocomotionClass::ProcessDugOut()
 void TunnelLocomotionClass::ProcessDugIn()
 {
 	CoordStruct where = LinkedTo->Location; // +0x9C
-	if (where.Z > Depth) {
+	// LIBRARY Delta4 SubterraneanHeight= (Phobos 0.4).
+	if (where.Z > (Library::Points ? Library::Delta4::Tunnel_Depth(Foot(LinkedTo)) : Depth)) {
 		where.Z -= DigStep(LinkedTo);
-		if (where.Z < Depth) {
-			where.Z = Depth;
+		if (where.Z < (Library::Points ? Library::Delta4::Tunnel_Depth(Foot(LinkedTo)) : Depth)) {
+			where.Z = Library::Points ? Library::Delta4::Tunnel_Depth(Foot(LinkedTo)) : Depth;
 		}
 		LinkedTo->SetLocation(where); // slot 109
 		return;
@@ -441,9 +443,11 @@ void TunnelLocomotionClass::ProcessDigging()
 	CoordStruct const where = LinkedTo->Location; // +0x9C
 	Point2D const offset{Coords.X - where.X, Coords.Y - where.Y};
 	CoordStruct target;
-	if (Magnitude(offset) < 20) { // 0x4C1B50
+	// LIBRARY Delta4 SubterraneanSpeed= (Phobos 0.4): one step may be more
+	// than 20.
+	if (Magnitude(offset) < (Library::Points ? Library::Delta4::Tunnel_Arrival(Foot(LinkedTo)) : 20)) { // 0x4C1B50
 		// Arrived under the destination: below it at the travel depth.
-		target = CoordStruct{Coords.X, Coords.Y, Depth};
+		target = CoordStruct{Coords.X, Coords.Y, Library::Points ? Library::Delta4::Tunnel_Depth(Foot(LinkedTo)) : Depth};
 		CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y}); // 0x565730
 		if (LinkedTo->IsCellOccupied(cell, static_cast<FacingType>(-1), -1, nullptr, true) != 0 // slot 107
 			&& MapClass::Instance.IsWithinUsableArea(LinkedTo->Location)) { // 0x5785F0
@@ -471,10 +475,12 @@ void TunnelLocomotionClass::ProcessDigging()
 		// step chopped and truncated. Z is kept.
 		int const raw = DirectionTo(Coords, where) - 0x3FFF;
 		double const angle = FPU::Chop_Multiply(static_cast<double>(raw), -0x1.9222d989f5e57p-14);
+		// LIBRARY Delta4 SubterraneanSpeed= and the speed multipliers
+		// (Phobos 0.4).
 		int const y = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(where.Y),
-			FPU::Chop_Multiply(Math::sin(angle), 19.0))); // 0x4CACB0
-		int const x = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(angle), 19.0),
-			static_cast<double>(where.X))); // 0x4CAD00
+			FPU::Chop_Multiply(Math::sin(angle), Library::Points ? Library::Delta4::Tunnel_Speed(Foot(LinkedTo)) : 19.0))); // 0x4CACB0
+		int const x = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(angle),
+			Library::Points ? Library::Delta4::Tunnel_Speed(Foot(LinkedTo)) : 19.0), static_cast<double>(where.X))); // 0x4CAD00
 		target = CoordStruct{x, y, where.Z};
 	}
 	LinkedTo->SetLocation(target); // slot 109

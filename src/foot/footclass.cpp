@@ -330,6 +330,10 @@ bool FootClass::EnterGrinder()
 			if (!Library::Delta3::Grinder_Takes(grinder->Type, this)) {
 				continue;
 			}
+			// LIBRARY Delta4 (Phobos 0.4): one it can reach.
+			if (Library::Delta4::Unreachable(this, grinder)) {
+				continue;
+			}
 		}
 		CoordStruct there;
 		CoordStruct here;
@@ -364,6 +368,12 @@ bool FootClass::EnterBioReactor()
 	auto const & absorbers = Owner->Absorbers; // +0x21C; +0xB0 (Items +0xB4, Count +0xC0)
 	for (int i = absorbers.Count - 1; i >= 0; --i) {
 		BuildingClass * const absorber = absorbers.Items[i];
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): one it can reach.
+			if (Library::Delta4::Unreachable(this, absorber)) {
+				continue;
+			}
+		}
 		if (SendCommand(RadioCommand::QueryCanEnter, absorber) != RadioCommand::AnswerPositive) { // slot 158
 			continue;
 		}
@@ -415,6 +425,12 @@ bool FootClass::EnterTankBunker()
 	auto const & bunkers = Owner->Bunkers; // +0x21C; +0xC8 (Items +0xCC, Count +0xD8)
 	for (int i = bunkers.Count - 1; i >= 0; --i) {
 		BuildingClass * const bunker = bunkers.Items[i];
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): one it can reach.
+			if (Library::Delta4::Unreachable(this, bunker)) {
+				continue;
+			}
+		}
 		CoordStruct there;
 		CoordStruct here;
 		bunker->GetCoords(&there); // slot 18
@@ -444,6 +460,12 @@ bool FootClass::EnterBattleBunker()
 	auto const & occupiables = Owner->Occupiables; // +0x21C; +0xE0 (Items +0xE4, Count +0xF0)
 	for (int i = occupiables.Count - 1; i >= 0; --i) {
 		BuildingClass * const building = occupiables.Items[i];
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): one it can reach.
+			if (Library::Delta4::Unreachable(this, building)) {
+				continue;
+			}
+		}
 		CoordStruct there;
 		CoordStruct here;
 		building->GetCoords(&there); // slot 18

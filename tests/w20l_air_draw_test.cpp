@@ -33,11 +33,13 @@
 #include "graphics/voxelcachestruct.h"
 #include "graphics/voxlib.h"
 #include "house/houseclass.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
 #include "runtime/indexclass.h"
 #include "scenario/scenarioclass.h"
 #include "super/lightningstorm.h"
+#include "super/nukeflash.h"
 #include "super/psydom.h"
 #include "tactical/tacticalclass.h"
 
@@ -370,6 +372,29 @@ void TestDraw(ShapeSpy::Spy & spy)
 	PsyDom::Status = 1;
 	Draw(spy, *plane);
 	Check("draw: the dominator does not light aircraft", Body(*plane, 2, 2, 333));
+	// Library Delta 4 (Phobos 0.4): the dominator's (6) and the nuclear
+	// flash's while it fades in (7); the storm's still first.
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Draw(spy, *plane);
+	Check("delta4 draw: the dominator lights aircraft", Body(*plane, 2, 2, 336));
+	LightningStorm::Active = true;
+	Draw(spy, *plane);
+	Check("delta4 draw: the storm first", Body(*plane, 2, 2, 335));
+	LightningStorm::Active = false;
+	PsyDom::Status = 0;
+	NukeFlash::Status = 1;
+	Draw(spy, *plane);
+	Check("delta4 draw: the nuclear flash lights aircraft", Body(*plane, 2, 2, 337));
+	NukeFlash::Status = 2;
+	Draw(spy, *plane);
+	Check("delta4 draw: not as it fades out", Body(*plane, 2, 2, 333));
+	NukeFlash::Status = 0;
+	Library::Clear();
+	NukeFlash::Status = 1;
+	Draw(spy, *plane);
+	Check("draw: the nuclear flash does not light aircraft", Body(*plane, 2, 2, 333));
+	NukeFlash::Status = 0;
 	PsyDom::Status = 0;
 
 	// Over a bridge head whose west neighbour is a head: at 500 (not
@@ -486,6 +511,7 @@ int main()
 	world->Scenario.NormalLighting.Level = 3;
 	world->Scenario.IonLighting.Level = 5;
 	world->Scenario.DominatorLighting.Level = 6;
+	world->Scenario.NukeLighting.Level = 7;
 	LightningStorm::Active = false;
 	PsyDom::Status = 0;
 	Unsorted::ArmageddonMode = false;

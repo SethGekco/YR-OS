@@ -453,6 +453,25 @@ void TestDock()
 	Check("dock: the one in the other zone not asked", beyond.Asked == 0 && across.Asked == 1);
 	Check("dock: the destination and bridge asked with no docker", tank.DestinationsAsked == 2 && tank.BridgeAsked == 2
 		&& tank.LastDocker == nullptr);
+
+	// The bio reactors it looks for on its own: gamemd takes the nearest
+	// wherever it is; Library Delta 4 (Phobos 0.4) only one in the zone it
+	// is heading for (the fake records the destination it is given).
+	house->Absorbers.AddItem(&beyond);
+	house->Absorbers.AddItem(&across);
+	tank.FootClass::EnterBioReactor();
+	Check("bio reactor: gamemd takes the nearest, out of reach", tank.LastDestinationSet == &beyond);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	tank.FootClass::EnterBioReactor();
+	Check("delta4 bio reactor: the one it can reach", tank.LastDestinationSet == &across);
+	house->Absorbers.Clear();
+	house->Grinders.AddItem(&beyond);
+	house->Grinders.AddItem(&across);
+	tank.FootClass::EnterGrinder();
+	Check("delta4 grinder: the one it can reach", tank.LastDestinationSet == &across);
+	house->Grinders.Clear();
+	Library::Clear();
 	house->Buildings.Clear();
 	world->Reset();
 }

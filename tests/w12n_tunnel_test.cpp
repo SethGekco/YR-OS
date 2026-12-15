@@ -41,6 +41,8 @@
 #include "cell/cellclass.h"
 #include "graphics/matrix3dmath.h"
 #include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "locomotion/teleportlocomotionclass.h"
 #include "locomotion/tunnellocomotionclass.h"
@@ -360,6 +362,64 @@ void TestProcess(Things & t)
 	loco.Coords = Centre(5, 2);
 	loco.Process();
 	Check("digging: 19 north", At(t.Unit, 1408, 1389, -256));
+	// A crate's speed: gamemd 19 still; Library Delta 4 (Phobos 0.4) takes
+	// the speed multipliers underground, and SubterraneanSpeed= and
+	// SubterraneanHeight=, general and the type's own.
+	t.Unit.SpeedMultiplier = 2.0;
+	t.Unit.Location = Centre(5, 5, -256);
+	loco.Coords = Centre(8, 5);
+	loco.Process();
+	Check("digging with a doubled speed: gamemd 19 east", At(t.Unit, 1427, 1408, -256));
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	t.Unit.Location = Centre(5, 5, -256);
+	loco.Process();
+	Check("delta4 digging with a doubled speed: 38 east", At(t.Unit, 1446, 1408, -256) && loco.State == Dig::Digging);
+	CCINIClass ini;
+	ini.WriteString("General", "SubterraneanSpeed", "10");
+	ini.WriteString("General", "SubterraneanHeight", "-300");
+	Library::Delta4::Read_Tunnel_Rules(&ini);
+	t.Unit.Location = Centre(5, 5, -256);
+	loco.Process();
+	Check("delta4 SubterraneanSpeed=10 doubled: 20 east", At(t.Unit, 1428, 1408, -256));
+	ini.WriteString(t.Type.ID, "SubterraneanSpeed", "15");
+	Library::Delta4::Read_Tunnel_Keys(&t.Type, &ini);
+	t.Unit.Location = Centre(5, 5, -256);
+	loco.Process();
+	Check("delta4 the type's SubterraneanSpeed=15 doubled: 30 east", At(t.Unit, 1438, 1408, -256));
+	// Within one step of 30 (less than 31) it arrives, at the general depth.
+	t.Unit.Location = CoordStruct{2176 - 30, 1408, -256};
+	loco.Process();
+	Check("delta4 within a step: arrived at SubterraneanHeight=-300", At(t.Unit, 2176, 1408, -300)
+		&& loco.State == Dig::PreDigOut);
+	// Dug in at -256: on down to -300 before it travels.
+	loco.State = Dig::DugIn;
+	t.Unit.Location = Centre(5, 5, -256);
+	loco.Process();
+	Check("delta4 dug in at -256: on down by 12", At(t.Unit, 1408, 1408, -268) && loco.State == Dig::DugIn);
+	t.Unit.Location.Z = -295;
+	loco.Process();
+	Check("delta4 dug in: not below -300", At(t.Unit, 1408, 1408, -300) && loco.State == Dig::DugIn);
+	loco.Process();
+	Check("delta4 dug in at -300: digging", loco.State == Dig::Digging);
+	ini.WriteString(t.Type.ID, "SubterraneanHeight", "-200");
+	ini.WriteString(t.Type.ID, "SubterraneanSpeed", "-1");
+	Library::Delta4::Read_Tunnel_Keys(&t.Type, &ini);
+	CheckIs("delta4 the type's SubterraneanHeight=-200", Library::Delta4::Tunnel_Depth(&t.Unit), -200);
+	Check("delta4 the type's SubterraneanSpeed=-1: the general 10 doubled", Library::Delta4::Tunnel_Speed(&t.Unit) == 20.0);
+	Library::Clear();
+	CheckIs("no library: depth -256", Library::Delta4::Tunnel_Depth(&t.Unit), -256);
+	CheckIs("no library: arrival 20", Library::Delta4::Tunnel_Arrival(&t.Unit), 20);
+	Library::Delta4::Reset();
+	t.Unit.SpeedMultiplier = 1.0;
+	t.Unit.Marks = 2;
+	t.Unit.OccupiedAsked = 0;
+	t.Unit.LastOccupiedCell = nullptr;
+	loco.State = Dig::Digging;
+	t.Unit.Location = Centre(5, 5, -256);
+	loco.Coords = Centre(5, 2);
+	loco.Process();
+	Check("digging again: 19 north", At(t.Unit, 1408, 1389, -256));
 	// Within 20 of it: under it at depth, and up when the cell is free.
 	t.Unit.Location = CoordStruct{2170, 1408, -256};
 	loco.Coords = Centre(8, 5);

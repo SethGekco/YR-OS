@@ -3209,6 +3209,21 @@ struct Reloading : FakeUnit
 	int GetFireError(AbstractClass *, int, bool) override { return RearmTimer.GetTimeLeft() != 0 ? 3 : Legal; }
 };
 
+// A harvester lifted by a locomotor warhead stops unloading.
+void TestLiftedUnload()
+{
+	FakeUnit harvester;
+	harvester.Unloading = true;
+	Series(Library::Id::Delta3);
+	Library::Delta4::Lifted_Unload(&harvester);
+	Check("delta3 lifted: still unloading", harvester.Unloading);
+	Series(Library::Id::Delta4);
+	Library::Delta4::Lifted_Unload(&harvester);
+	Check("delta4 lifted: unloading stops", !harvester.Unloading);
+	Library::Delta4::Lifted_Unload(nullptr);
+	Library::Clear();
+}
+
 void TestRearmCursor()
 {
 	Reloading unit;
@@ -3605,6 +3620,7 @@ int main()
 	TestBaseNodes();
 	TestDeployVoice();
 	TestRearmCursor();
+	TestLiftedUnload();
 	TestPulseCannon();
 	TestConverted();
 	TestCapturedPower();

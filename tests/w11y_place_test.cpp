@@ -17,6 +17,7 @@
 #include "display/displayclass.h"
 #include "housetype/housetypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/library.h"
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "power/powerclass.h"
@@ -389,6 +390,38 @@ void Test_UnlimboUpgradeAndWall()
 		third.InLimbo = true;
 		Check("upgrade: no level left", !third.BuildingClass::Unlimbo(where, DirType::North) && target.UpgradeLevel == 2);
 	}
+	// PowersUpToLevel=2 on an untouched building: gamemd names the first
+	// level's animation; Library Delta 4 (Phobos 0.4) the second's, when
+	// the building takes two upgrades.
+	for (int const run : {0, 1, 2}) {
+		Library::Clear();
+		if (run != 0) {
+			Library::Select(Library::Id::Delta4);
+		}
+		targetType.Upgrades = run == 2 ? 1 : 2;
+		target.UpgradeLevel = 0;
+		target.Upgrades[0] = target.Upgrades[1] = target.Upgrades[2] = nullptr;
+		for (int i = 0; i < 3; ++i) {
+			targetType.BuildingAnim[i].Anim[0] = '\0';
+		}
+		upgradeType.PowersUpToLevel = 2;
+		OnMap fourth;
+		Place(fourth, upgradeType, 5, 5);
+		fourth.InLimbo = true;
+		bool const applied = fourth.BuildingClass::Unlimbo(where, DirType::North);
+		bool const first = std::strcmp(targetType.BuildingAnim[0].Anim, "GAPLUG") == 0;
+		bool const second = std::strcmp(targetType.BuildingAnim[1].Anim, "GAPLUG") == 0;
+		if (run == 0) {
+			Check("upgrade level 2: gamemd names the first level's animation", applied && first && !second);
+		} else if (run == 1) {
+			Check("delta4 upgrade level 2: the second level's animation", applied && !first && second
+				&& target.UpgradeLevel == 2);
+		} else {
+			Check("delta4 upgrade level 2, one upgrade taken: the first's, as gamemd", applied && first && !second);
+		}
+	}
+	Library::Clear();
+	targetType.Upgrades = 2;
 	world.At(5, 5).FirstObject = nullptr;
 	target.NextObject = nullptr;
 

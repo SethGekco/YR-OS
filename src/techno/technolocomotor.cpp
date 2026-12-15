@@ -3,6 +3,8 @@
 #include "foot/footclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "parasite/parasiteclass.h"
 #include "spawn/spawnmanagerclass.h"
@@ -125,6 +127,10 @@ void TechnoClass::ImbueLocomotor(FootClass * target, ClassID clsid)
 			target->Team->LiberateMember(target, -1, false); // 0x6EA870
 		}
 		target->IsAttackedByLocomotor = true; // +0x6AD
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): a harvester stops unloading.
+			Library::Delta4::Lifted_Unload(target);
+		}
 		TechnoClass * const link = target->GetNthLink(0); // 0x65AD30
 		if (link != nullptr && link->WhatAmI() == AbstractType::Building) { // slot 11
 			target->SendToEachLink(RadioCommand::NotifyUnlink); // slot 160 with 3

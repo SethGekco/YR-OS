@@ -651,6 +651,58 @@ bool Friendly_Kept(TechnoClass * techno);
 // Place gives them once. gamemd placed it at once, ending the buildup, and
 // counted it twice for the new owner.
 bool Mid_Buildup(BuildingClass * building);
+// Aircraft_Level (delta4fixes.cpp; AircraftClass::DrawIt): from Delta 4 an
+// aircraft's ambient level is the Psychic Dominator's while it runs and the
+// nuclear flash's while it fades in (with Alpha 2's clone and Gamma 2's
+// Light.* lighting), as the vehicles' and infantry's are; gamemd took only
+// the ion storm's or the normal one (`level`, kept otherwise).
+int Aircraft_Level(int level);
+// Docked_Damaged (delta4fixes.cpp; BuildingClass::Mission_Guard): from
+// Delta 4 a UnitReload= dock also starts its round (Repair) for a docked
+// craft that is damaged and sits still (QueryMoving answered positive),
+// not only for the first one short of ammunition; gamemd repaired a craft
+// already on the dock only after it landed again.
+bool Docked_Damaged(BuildingClass * dock);
+// AA_Over_Bridge (delta4fixes.cpp; TechnoClass::GetFireError): from Delta 4
+// an AA= projectile may be fired from a bridge at a target in the air over
+// it; gamemd took a target off the bridge (OnBridge differing) above two
+// bridge heads for one under the bridge and refused the shot.
+bool AA_Over_Bridge(BulletTypeClass const * projectile, ObjectClass const * target);
+// Lifted_Unload (delta4fixes.cpp; TechnoClass::ImbueLocomotor): from Delta
+// 4 a harvester an IsLocomotor= warhead lifts stops unloading (Unloading
+// cleared, as leaving the dock clears it); gamemd left it set, the
+// unloading going on and the next dock skipping its start.
+void Lifted_Unload(FootClass * target);
+// Unreachable (delta4fixes.cpp; FootClass::EnterGrinder, EnterBioReactor,
+// EnterTankBunker, EnterBattleBunker): from Delta 4 the buildings an object
+// looks for on its own are only those it can reach: the building's cell in
+// the zone of the cell it is heading for, for its movement zone, as gamemd
+// asks of a dock (FindCloserDockBuilding); not asked of an aircraft. gamemd
+// took the nearest wherever it stood, and the object got stuck.
+bool Unreachable(FootClass const * foot, BuildingClass * building);
+// Upgrade_Anim_Slot (delta4fixes.cpp; BuildingClass::Unlimbo): from Delta
+// 4 an upgrade with PowersUpToLevel= 1 to 3 names the target's PowerUpN
+// animation of that level (N = the level), its position and other settings
+// with it, when the target takes that many Upgrades=; otherwise, and in
+// gamemd, the one of the target's current level (`level`).
+int Upgrade_Anim_Slot(BuildingTypeClass const * upgrade, BuildingTypeClass const * target, int level);
+// Tunnel_Speed, Tunnel_Arrival, Tunnel_Depth (delta4fixes.cpp;
+// TunnelLocomotionClass::Process, ProcessDugIn, ProcessDigging): from
+// Delta 4 [General] SubterraneanSpeed= (19.0) and SubterraneanHeight=
+// (-256), each overridden per TechnoType (a SubterraneanSpeed= below 0, or
+// no SubterraneanHeight=, takes the general one; Read_Tunnel_Rules and
+// Read_Tunnel_Keys); and the speed underground takes the object's speed
+// multipliers as GetCurrentSpeed does: its country's, SpeedMultiplier
+// (the crate's), the attached effects', VeteranSpeed for the FASTER
+// ability and half for a carried flag. Tunnel_Arrival: how near the
+// destination arrives, 20 or more than one step, so a step longer than 20
+// cannot pass over it and back. gamemd: 19 leptons a frame at -256, under
+// any multiplier, arriving within 20.
+double Tunnel_Speed(FootClass const * foot);
+int Tunnel_Arrival(FootClass const * foot);
+int Tunnel_Depth(FootClass const * foot);
+void Read_Tunnel_Rules(CCINIClass * ini);
+void Read_Tunnel_Keys(TechnoTypeClass const * type, INIClass * ini);
 // Spawn_Removed (delta4fixes.cpp; TechnoClass::PointerExpired): from
 // Delta 4 a carrier's spawn deleted while it still has health (removed
 // from the game, not killed: `removed` set) is lost like a dead one: its

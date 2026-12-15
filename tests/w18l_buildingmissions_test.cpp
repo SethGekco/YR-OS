@@ -29,6 +29,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "locomotion/drivelocomotionclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
@@ -426,6 +427,36 @@ void TestGuardUnarmed()
 	b.ReadyAnswer = RadioCommand::AnswerPositive;
 	b.BuildingClass::Mission_Guard();
 	Check("reload: ready, nothing queued", b.ToFirst.size() == 1 && b.Queued.empty());
+	// Ready but damaged, sitting still: gamemd leaves it; Library Delta 4
+	// (Phobos 0.4) repairs it.
+	{
+		int const savedStrength = things->CarType.Strength;
+		int const savedHealth = visitor.Health;
+		things->CarType.Strength = 100;
+		visitor.Health = 60;
+		b.Forget();
+		b.MovingAnswer = RadioCommand::AnswerPositive;
+		b.BuildingClass::Mission_Guard();
+		Check("reload: ready and damaged, nothing queued", b.Queued.empty());
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		b.Forget();
+		b.BuildingClass::Mission_Guard();
+		Check("delta4 reload: ready and damaged, sitting still: Repair queued", b.Queued.size() == 1
+			&& b.Queued[0] == Mission::Repair && b.LastSentTo == &visitor);
+		b.Forget();
+		b.MovingAnswer = RadioCommand::AnswerNegative;
+		b.BuildingClass::Mission_Guard();
+		Check("delta4 reload: damaged but moving, nothing queued", b.Queued.empty());
+		b.Forget();
+		b.MovingAnswer = RadioCommand::AnswerPositive;
+		visitor.Health = 100;
+		b.BuildingClass::Mission_Guard();
+		Check("delta4 reload: ready and healthy, nothing queued", b.Queued.empty());
+		Library::Clear();
+		things->CarType.Strength = savedStrength;
+		visitor.Health = savedHealth;
+	}
 	// No link: nothing asked.
 	b.Forget();
 	b.RadioLinks.Items[0] = nullptr;

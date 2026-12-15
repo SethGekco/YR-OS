@@ -13,6 +13,7 @@
 #include "bullettype/bullettypeclass.h"
 #include "graphics/voxlib.h"
 #include "house/houseclass.h"
+#include "library/library.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -240,6 +241,26 @@ void TestTechno(Things & t)
 	Check("fire error: a flier and no AA", Base(t, &t.Target) == 5);
 	t.Bullet.AA = true;
 	Check("fire error: a flier and AA", Base(t, &t.Target) == 0);
+	// From a bridge at a flier over it (not on the bridge, both cells
+	// bridge heads): gamemd refuses (as at one under it); Library Delta 4
+	// (Phobos 0.4) fires.
+	worldPointer->At(5, 5).Flags |= 0x100;
+	worldPointer->At(6, 5).Flags |= 0x100;
+	t.Unit.OnBridge = true;
+	Check("fire error: AA from a bridge at a flier over it", Base(t, &t.Target) == 5);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Check("delta4 fire error: AA from a bridge at a flier over it", Base(t, &t.Target) == 0);
+	t.Bullet.AA = false;
+	Check("delta4 fire error: no AA, a flier", Base(t, &t.Target) == 5);
+	t.Bullet.AA = true;
+	t.Target.Flying = false;
+	Check("delta4 fire error: AA from a bridge at one under it", Base(t, &t.Target) == 5);
+	t.Target.Flying = true;
+	Library::Clear();
+	t.Unit.OnBridge = false;
+	worldPointer->At(5, 5).Flags &= ~0x100u;
+	worldPointer->At(6, 5).Flags &= ~0x100u;
 	t.Target.Flying = false;
 	t.Bullet.AA = false;
 

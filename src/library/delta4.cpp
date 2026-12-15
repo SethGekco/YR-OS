@@ -301,6 +301,7 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Building_Keys(type, ini);
 	Read_Repair_Keys(type, ini);
 	Read_Fix_Keys(type, ini);
+	Read_Tunnel_Keys(type, ini);
 	Read_Curtain_Keys(type, ini);
 	Read_Revenge_Keys(type, ini);
 	Read_Death_Keys(type, ini);

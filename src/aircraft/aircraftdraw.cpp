@@ -12,6 +12,8 @@
 #include "graphics/motlib.h"
 #include "graphics/voxlib.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -172,8 +174,12 @@ void AircraftClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 		// toward zero) times the ambient level (the ion storm's or the
 		// normal lighting's).
 		ScenarioClass const * const scenario = ScenarioClass::Instance;
-		int const level = LightningStorm::IsActive() ? scenario->IonLighting.Level // 0x53A100; +0x355C
-			: scenario->NormalLighting.Level; // +0x3544
+		// LIBRARY Delta4 (Phobos 0.4): the Dominator's and the nuke's too.
+		int const level = Library::Points
+			? Library::Delta4::Aircraft_Level(LightningStorm::IsActive() ? scenario->IonLighting.Level
+																		 : scenario->NormalLighting.Level)
+			: LightningStorm::IsActive() ? scenario->IonLighting.Level // 0x53A100; +0x355C
+										 : scenario->NormalLighting.Level; // +0x3544
 		int const lift = GetHeight() / (InitialValues::g_889ec8 + InitialValues::g_889ec8) * level;
 		CellClass const * const lit = MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y});
 		int const brightness = static_cast<short>(lit->Intensity_Normal) // +0x10A

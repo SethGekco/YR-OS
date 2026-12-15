@@ -93,6 +93,17 @@
 // - A computer's AttackFriendlies= object keeps an allied target
 //   (Friendly_Kept).
 // - A building captured during its buildup finishes it (Mid_Buildup).
+// - Aircraft take the Dominator's and the nuke's lighting (Aircraft_Level).
+// - An airfield repairs a damaged craft parked on it (Docked_Damaged).
+// - AA fires from a bridge at a flier over it (AA_Over_Bridge).
+// - A harvester lifted by a locomotor warhead stops unloading
+//   (Lifted_Unload).
+// - Grinders, bio reactors and bunkers out of reach are passed over
+//   (Unreachable).
+// - An upgrade takes the PowerUpN animation of its PowersUpToLevel=
+//   (Upgrade_Anim_Slot).
+// - SubterraneanSpeed= and SubterraneanHeight=, and the speed multipliers
+//   underground (Tunnel_Speed, Tunnel_Arrival, Tunnel_Depth).
 // - Nobody heads into a building taken off the map (Removed_Building,
 //   Drop_Removed).
 // - A garrison with nowhere to unload keeps its occupants
@@ -130,7 +141,11 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/alpha2.h"
 #include "library/delta3.h"
+#include "library/gamma2.h"
+#include "library/gamma4.h"
+#include "rules/rulesclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "map/mapclass.h"
@@ -142,6 +157,9 @@
 #include "spawn/spawnmanagerclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
+#include "super/lightningstorm.h"
+#include "super/nukeflash.h"
+#include "super/psydom.h"
 #include "temporal/temporalclass.h"
 #include "trigger/tactionclass.h"
 #include "types/technotypeclass.h"
@@ -166,6 +184,10 @@ std::unordered_map<TechnoTypeClass const *, bool> sellable; // UndeploysInto.Sel
 std::unordered_map<FootClass const *, CellStruct> sensorsOn; // where each foot's sensors went on
 std::unordered_map<EBolt *, UnitClass const *> moreBolts; // bolts owned besides each vehicle's ElectricBolt
 std::unordered_map<HouseClass const *, int> navalPicks; // each computer house's naval vehicle choice
+double tunnelSpeed = 19.0; // [General] SubterraneanSpeed=
+int tunnelDepth = -256;    // [General] SubterraneanHeight=
+std::unordered_map<TechnoTypeClass const *, double> tunnelSpeeds; // SubterraneanSpeed= of 0 or more
+std::unordered_map<TechnoTypeClass const *, int> tunnelDepths; // SubterraneanHeight=
 int pickMode = -1;                                      // -1 every type, 0 not naval, 1 naval only
 std::vector<int> followIndex;        // each [Units] line's follower index (-1 none)
 std::vector<UnitClass *> followMade; // the vehicle each line put on the map
@@ -711,6 +733,144 @@ bool Mid_Buildup(BuildingClass * building)
 		&& (building->GetCurrentMission() == Mission::Construction || building->QueuedMission == Mission::Construction);
 }
 
+int Aircraft_Level(int level)
+{
+	if (!In_Series() || LightningStorm::IsActive()) {
+		return level;
+	}
+	ScenarioClass const * const scenario = ScenarioClass::Instance;
+	if (PsyDom::Active()) {
+		LightingStruct const * const clone = Library::Alpha2::Dominator_Lighting();
+		return clone != nullptr ? clone->Level : scenario->DominatorLighting.Level;
+	}
+	if (NukeFlash::IsFadingIn()) {
+		LightingStruct const * const own = Library::Gamma2::Super_Lighting(0);
+		return own != nullptr ? own->Level : scenario->NukeLighting.Level;
+	}
+	return level;
+}
+
+bool Docked_Damaged(BuildingClass * dock)
+{
+	if (!In_Series() || dock == nullptr) {
+		return false;
+	}
+	for (int i = 0; i < dock->RadioLinks.Capacity; ++i) {
+		TechnoClass * const craft = dock->GetNthLink(i);
+		if (craft != nullptr && craft->GetTechnoType() != nullptr && craft->Health < craft->GetTechnoType()->Strength
+			&& dock->SendCommand(RadioCommand::QueryMoving, craft) == RadioCommand::AnswerPositive) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool AA_Over_Bridge(BulletTypeClass const * projectile, ObjectClass const * target)
+{
+	return In_Series() && projectile != nullptr && projectile->AA && target != nullptr && target->IsInAir();
+}
+
+void Lifted_Unload(FootClass * target)
+{
+	if (!In_Series() || target == nullptr || target->WhatAmI() != AbstractType::Unit) {
+		return;
+	}
+	static_cast<UnitClass *>(target)->Unloading = false;
+}
+
+bool Unreachable(FootClass const * foot, BuildingClass * building)
+{
+	if (!In_Series() || foot == nullptr || building == nullptr || foot->WhatAmI() == AbstractType::Aircraft) {
+		return false;
+	}
+	CoordStruct there;
+	building->GetCoords(&there);
+	CellStruct const to{static_cast<short>(there.X / 256), static_cast<short>(there.Y / 256)};
+	CoordStruct here;
+	foot->GetDestination(&here, nullptr);
+	CellStruct const from{static_cast<short>(here.X / 256), static_cast<short>(here.Y / 256)};
+	bool const onBridge = foot->IsOnBridge(nullptr);
+	return !MapClass::Instance.AreCellsInSameZone(&from, &to, foot->GetTechnoType()->MovementZone, onBridge, false, false);
+}
+
+int Upgrade_Anim_Slot(BuildingTypeClass const * upgrade, BuildingTypeClass const * target, int level)
+{
+	if (!In_Series() || upgrade == nullptr || target == nullptr) {
+		return level;
+	}
+	int const wanted = upgrade->PowersUpToLevel;
+	if (wanted >= 1 && wanted <= 3 && wanted <= target->Upgrades) {
+		return wanted - 1;
+	}
+	return level;
+}
+
+double Tunnel_Speed(FootClass const * foot)
+{
+	if (!In_Series() || foot == nullptr) {
+		return 19.0;
+	}
+	TechnoTypeClass const * const type = foot->GetTechnoType();
+	double speed = tunnelSpeed;
+	auto const own = tunnelSpeeds.find(type);
+	if (own != tunnelSpeeds.end()) {
+		speed = own->second;
+	}
+	double multiplier = foot->Owner != nullptr && foot->Owner->Type != nullptr && type != nullptr
+		? foot->Owner->GetCountrySpeedMultiplier(type) : 1.0;
+	multiplier *= foot->SpeedMultiplier;
+	multiplier *= Gamma4::Effect_Speed(foot);
+	if (foot->HasAbility(0)) { // FASTER
+		multiplier *= RulesClass::Instance->VeteranSpeed;
+	}
+	if (foot->WhatAmI() == AbstractType::Unit && static_cast<UnitClass const *>(foot)->FlagHouseIndex != -1) {
+		multiplier *= 0.5;
+	}
+	return speed * multiplier;
+}
+
+int Tunnel_Arrival(FootClass const * foot)
+{
+	int const step = static_cast<int>(Tunnel_Speed(foot)) + 1;
+	return step > 20 ? step : 20;
+}
+
+int Tunnel_Depth(FootClass const * foot)
+{
+	if (!In_Series() || foot == nullptr) {
+		return -256;
+	}
+	auto const own = tunnelDepths.find(foot->GetTechnoType());
+	return own != tunnelDepths.end() ? own->second : tunnelDepth;
+}
+
+void Read_Tunnel_Rules(CCINIClass * ini)
+{
+	if (!In_Series() || ini == nullptr) {
+		return;
+	}
+	tunnelSpeed = ini->ReadDouble("General", "SubterraneanSpeed", tunnelSpeed);
+	tunnelDepth = ini->ReadInteger("General", "SubterraneanHeight", tunnelDepth);
+}
+
+void Read_Tunnel_Keys(TechnoTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	if (ini->Exists(type->ID, "SubterraneanSpeed")) {
+		double const speed = ini->ReadDouble(type->ID, "SubterraneanSpeed", -1.0);
+		if (speed >= 0.0) {
+			tunnelSpeeds[type] = speed;
+		} else {
+			tunnelSpeeds.erase(type);
+		}
+	}
+	if (ini->Exists(type->ID, "SubterraneanHeight")) {
+		tunnelDepths[type] = ini->ReadInteger(type->ID, "SubterraneanHeight", tunnelDepth);
+	}
+}
+
 bool Observer_Watching()
 {
 	return In_Series() && HouseClass::Observer != nullptr && HouseClass::CurrentPlayer == HouseClass::Observer;
@@ -1144,6 +1304,10 @@ void Reset_Fixes()
 	Follow_Start();
 	navalPicks.clear();
 	pickMode = -1;
+	tunnelSpeed = 19.0;
+	tunnelDepth = -256;
+	tunnelSpeeds.clear();
+	tunnelDepths.clear();
 }
 
 } // namespace Delta4
