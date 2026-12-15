@@ -101,6 +101,7 @@ void Read_Warhead(WarheadTypeClass const * warhead, INIClass * ini)
 {
 	Read_Damage_Keys(warhead, ini);
 	Read_Detonation_Keys(warhead, ini);
+	Read_Revenge_Warhead(warhead, ini);
 	if (!In_Series() || warhead == nullptr || ini == nullptr || !ini->Exists(warhead->ID, "EffectsRequireVerses")) {
 		return;
 	}
@@ -113,6 +114,7 @@ void Read_Warhead(WarheadTypeClass const * warhead, INIClass * ini)
 
 void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini)
 {
+	Read_Anim_Sounds(type, ini);
 	if (!In_Series() || type == nullptr || ini == nullptr || !ini->Exists(type->ID, "ExtraShadow")) {
 		return;
 	}
@@ -137,6 +139,12 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Building_Keys(type, ini);
 	Read_Repair_Keys(type, ini);
 	Read_Fix_Keys(type, ini);
+	Read_Curtain_Keys(type, ini);
+	Read_Revenge_Keys(type, ini);
+	Read_Death_Keys(type, ini);
+	Read_Looks_Keys(type, ini);
+	Read_Spawn_Keys(type, ini);
+	Read_Landing_Keys(type, ini);
 }
 
 void Reset()
@@ -152,6 +160,13 @@ void Reset()
 	Reset_Repair();
 	Reset_Particles();
 	Reset_Fixes();
+	Reset_Curtain();
+	Reset_Surface();
+	Reset_Revenge();
+	Reset_Death();
+	Reset_Looks();
+	Reset_Spawns();
+	Reset_Landing();
 }
 
 } // namespace Delta4

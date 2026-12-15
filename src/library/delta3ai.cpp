@@ -15,6 +15,7 @@
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/delta4.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -247,7 +248,12 @@ void Keep_Iron_Curtain(TechnoClass const * from, TechnoClass * to)
 	}
 	TechnoTypeClass const * const type = from->GetTechnoType();
 	auto const found = curtainKeptTypes.find(type);
-	if (!(found != curtainKeptTypes.end() ? found->second : curtainKept)) {
+	bool kept = found != curtainKeptTypes.end() ? found->second : curtainKept;
+	// Delta 4 (Phobos 0.4): a force shield by ForceShield.KeptOnDeploy=.
+	if (from->ForceShielded != 0 && Delta4::In_Series()) {
+		kept = Delta4::Force_Shield_Kept(type);
+	}
+	if (!kept) {
 		return;
 	}
 	int left = from->IronCurtainTimer.GetTimeLeft();

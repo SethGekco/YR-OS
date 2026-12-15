@@ -446,9 +446,21 @@ SHPStruct * FootClass::GetImage() const
 // gamemd 0x4DEAE0 FootClass::IronCurtain(int, HouseClass *, bool)
 void FootClass::IronCurtain(int duration, HouseClass * source, bool forceShield)
 {
-	if (GetTechnoType()->Organic) { // slot 33; +0xD97
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 IronCurtain.Effect=ignore (Phobos 0.4).
+		if (Library::Delta4::Curtain_Effect(this, forceShield) == 2) {
+			return;
+		}
+	}
+	// LIBRARY Delta4 IronCurtain.Effect=invulnerable, .KillWarhead=
+	// (Phobos 0.4).
+	if (GetTechnoType()->Organic // slot 33; +0xD97
+		&& !(Library::Points && Library::Delta4::Curtain_Effect(this, forceShield) == 1)) {
 		int damage = GetTechnoType()->Strength; // +0xA0 (kept in the forceShield argument's slot)
-		ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, false, false, nullptr); // slot 91; +0xFA8
+		ReceiveDamage(&damage, 0,
+			Library::Points ? Library::Delta4::Curtain_Warhead(this, forceShield, RulesClass::Instance->C4Warhead)
+							: RulesClass::Instance->C4Warhead,
+			nullptr, false, false, nullptr); // slot 91; +0xFA8
 		return;
 	}
 	if (ParasiteEatingMe != nullptr) { // +0x694

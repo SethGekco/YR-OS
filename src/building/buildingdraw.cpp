@@ -15,6 +15,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "library/delta2.h"
+#include "library/delta4.h"
 #include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -168,7 +169,9 @@ void BuildingClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 		}
 	}
 	Mission const mission = GetCurrentMission();
-	if (mission != Mission::Construction && mission != Mission::Selling) {
+	// LIBRARY Delta4 ZShapePointMove.OnBuildup= (Phobos 0.4).
+	if ((mission != Mission::Construction && mission != Mission::Selling)
+		|| (Library::Points && Library::Delta4::ZShape_On_Buildup(type))) {
 		zShapeX = type->ZShapePointMove.X + 198; // +0x1530
 		zShapeY = type->ZShapePointMove.Y + 446;
 	}

@@ -3,6 +3,8 @@
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
@@ -66,6 +68,12 @@ CellClass * TrajectoryHelper::GetObstacle(CellClass const * source, CellClass co
 	// inlined in the original, twice each.
 	CellStruct const where = CellOf(position.X, position.Y);
 	CellClass * const cell = MapClass::Instance.GetCellAt(where);
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 SubjectToLand=, SubjectToWater= (Phobos 0.4).
+		if (Library::Delta4::Surface_Blocks(type, cell, source, target)) {
+			return cell;
+		}
+	}
 
 	bool cliff = false;
 	if (type->SubjectToCliffs) {
@@ -162,7 +170,8 @@ CellClass * TrajectoryHelper::FindFirstObstacle(CoordStruct const & source, Coor
                                                 BulletTypeClass const * type, HouseClass const * owner)
 {
 	// `source` in ECX, `target` in EDX.
-	if (!type->SubjectToCliffs && !type->SubjectToWalls) {
+	// LIBRARY Delta4 SubjectToLand=, SubjectToWater= (Phobos 0.4).
+	if (!type->SubjectToCliffs && !type->SubjectToWalls && !(Library::Points && Library::Delta4::Surface_Keys(type))) {
 		return nullptr;
 	}
 	CellStruct const sourceCell = CellOf(source.X, source.Y);

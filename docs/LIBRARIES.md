@@ -1600,7 +1600,7 @@ built yet say "planned".
 | Shields can inherit Techno ArmorType (0.4) | tags | built 12-14 (`InheritArmorFromTechno`; delta2shields.cpp Shield_Armor, Armor_Of; with it the 0.4 docs' `[ShieldType] ConditionYellow`, `ConditionRed` and `[AudioVisual] Shield.ConditionYellow`, `Shield.ConditionRed`, percents or absolute, for the pips and the condition animations) |
 | Income money flying-string display when harvesters or slaves are docking to refineries or when spies steal credits (0.4) | tags | planned |
 | Allow random crates to be generated only on lands (0.4) | tags | built 12-14 (`[CrateRules] CrateOnlyOnLand` as the docs' example spells it, their text says CreateOnlyOnLand; delta4toggles.cpp Crate_Cell_Allowed in MapClass::PlaceRandomCrate) |
-| Iron-curtain effects on infantry and organic units (0.4) | tags | planned |
+| Iron-curtain effects on infantry and organic units (0.4) | tags | built 12-14 (`[CombatDamage] IronCurtain.EffectOnOrganics`, `.KillOrganicsWarhead`; per type `IronCurtain.Effect`, `.KillWarhead`: kill, invulnerable or ignore; delta4curtain.cpp Curtain_Effect and Curtain_Warhead in InfantryClass::IronCurtain and FootClass::IronCurtain) |
 | Custom SlavesFreeSound (0.4) | tags | built 12-14 (`[InfantryType] SlavesFreeSound`; delta4technos.cpp Slaves_Free_Sound in SlaveManagerClass: the first freed slave's type decides, as gamemd plays the sound once) |
 | Allows jumpjet to crash without rotation (0.4) | tags | built 12-14 (`JumpjetRotateOnCrash`; delta4technos.cpp Jumpjet_Spins in JumpjetLocomotionClass::Process_Crashing) |
 | Customizable priority of superweapons timer sorting (0.4) | tags | planned |
@@ -1612,7 +1612,7 @@ built yet say "planned".
 | Multiple burst shots / burst delay within infantry firing sequence (0.4) | tags | planned |
 | Attached particle system for animations (0.4) | tags | planned |
 | Removal of hardcoded AA & Gattling weapon selection restrictions (0.4) | tags | built 12-14 (`NoSecondaryWeaponFallback.AllowAA`; delta4weapons.cpp Air_Weapon: an AA primary kept against the air; Gattling_Weapon: each stage's own pair, its second weapon when the first cannot fire (CanTarget, AAOnly, Verses with shields); TechnoClass::SelectWeapon) |
-| Projectile SubjectTo(Land/Water) (0.4) | tags | planned |
+| Projectile SubjectTo(Land/Water) (0.4) | tags | built 12-14 (`SubjectToLand`, `SubjectToWater`, `.Detonate`; delta4obstacles.cpp: Surface_Blocks in TrajectoryHelper::GetObstacle and FindFirstObstacle, so TechnoClass::InRange holds a blocked target out of range and the firer closes in; Surface_Detonates in BulletClass::ShouldExplode; a given SubjectToLand replaces Level=yes's land test; land is every cell not LandType Water (modelled)) |
 | Real time timers (0.4) | tags | planned |
 | Default campaign game speed override and custom campaign game speed FPS (0.4) | tags | planned |
 | Trigger actions that allow/forbid MCV to redeploy in game (0.4) | tags | built 12-14 (action 510, `510,0,0,<yes/no>,0,0,0,A`, after Delta 3's actions in TActionClass::Execute: in a campaign the mission's redeploying, elsewhere the game's MCVRedeploys; delta4fixes.cpp Trigger_Action; not kept in a saved game, the library having no save block yet) |
@@ -1623,7 +1623,7 @@ built yet say "planned".
 | TechnoType target evaluation map zone check behaviour customization (0.4) | tags | planned |
 | CanC4=false building zero damage toggle (0.4) | tags | built 12-14 (`CanC4.AllowZeroDamage`; delta4damage.cpp C4_Spared in ObjectClass::ReceiveDamage) |
 | OpenTopped transport target sharing customization (0.4) | tags | planned |
-| Vanish animation for AutoDeath.Behavior=vanish (0.4) | tags | planned |
+| Vanish animation for AutoDeath.Behavior=vanish (0.4) | tags | built 12-14 (`AutoDeath.VanishAnimation`; delta4autodeath.cpp Vanish_Anim in Delta 3's Auto_Death before the object goes; none from limbo) |
 | AAOnly for projectiles (0.4) | tags | built 12-14 (`AAOnly`; delta4weapons.cpp Can_Fire_At in TechnoClass::GetFireError, Select_Weapon picks the other weapon unless NoSecondaryWeaponFallback) |
 | CreateUnit improvements & additions (can spawn infantry and aircraft, units spawning in air, spawn animation) (0.4) | tags | planned |
 | Option to center pause menu background (0.4) | tags | planned |
@@ -1631,8 +1631,8 @@ built yet say "planned".
 | Disguise logic improvements (0.4) | tags | planned |
 | Custom insignias (0.4) | tags | planned |
 | Upgrade logic to allow altering of SpySat status (0.4) | tags | planned |
-| Allow ZShapePointMove to apply during buildup via ZShapePointMove.OnBuildup (0.4) | tags | planned |
-| UndeploysInto building selling buildup sequence length customization (0.4) | tags | planned |
+| Allow ZShapePointMove to apply during buildup via ZShapePointMove.OnBuildup (0.4) | tags | built 12-14 (`ZShapePointMove.OnBuildup`, building art; delta4looks.cpp ZShape_On_Buildup in BuildingClass::DrawIt, read with the muzzle flashes in BuildingTypeClass's art) |
+| UndeploysInto building selling buildup sequence length customization (0.4) | tags | built 12-14 (`SellBuildupLength`, 23; delta4looks.cpp Sell_Length for the frame the sale is done at in the building's animation) |
 | Allow overriding Shield.AffectTypes for each Warhead shield interaction (0.4) | tags | built 12-14 (`Shield.Penetrate.Types`, `Shield.Break.Types`, `Shield.Respawn.Types`, `Shield.SelfHealing.Types`; delta2shields.cpp Affects_For in Takes_3, Armor_Of, Shield_Warhead_Hit) |
 | TechnoType conversion warhead & superweapon (0.4) | tags | planned |
 | TechnoType conversion on ownership change (0.4) | tags | planned |
@@ -1648,10 +1648,10 @@ built yet say "planned".
 | PipScale pip customizations (size, ammo / spawn / tiberium frames or offsets) (0.4) | tags | planned |
 | Auto-deploy/Deploy block on ammo change (0.4) | tags | planned |
 | AltPalette lighting toggle (0.4) | tags | planned |
-| Unhardcoded timer blinking color scheme (0.4) | tags | planned |
+| Unhardcoded timer blinking color scheme (0.4) | tags | built 12-14 (`[AudioVisual] TimerBlinkColorScheme`; delta4looks.cpp Timer_Blink in TacticalClass::DrawTimer, gamemd's sixth scheme kept when the name is not found) |
 | Customizing shield self-healing timer restart when shield is damaged (0.4) | tags | built 12-14 (`SelfHealing.RestartInCombat`, `.RestartInCombatDelay` and the warhead's `Shield.SelfHealing.*` overrides; delta2shields.cpp Restart_In_Combat. Modelled: a hit on the shield starts the self-healing timer again once the delay is over) |
 | Customizing minimum & maximum amount of damage shield can take from a single hit (0.4) | tags | built 12-14 (`ReceivedDamage.Minimum`, `.Maximum`, the warhead's `Shield.ReceivedDamage.*` and its multipliers; delta2shields.cpp Takes_3: the maximum applied last, what passes a broken shield counted from the blow before the limits) |
-| AutoDeath.Technos(Dont)Exist can optionally track limboed (not physically on map, e.g transports etc) technos (0.4) | tags | planned |
+| AutoDeath.Technos(Dont)Exist can optionally track limboed (not physically on map, e.g transports etc) technos (0.4) | tags | built 12-14 (`AutoDeath.TechnosExist`, `AutoDeath.TechnosDontExist` with `.Any`, `.AllowLimboed`, `.Houses`, first documented with 0.4; delta4autodeath.cpp Technos_Due in Delta 3's Death_Comes: live technos of the types listed, of the houses given from the object's own) |
 | Wall overlay Palette support (0.4) | tags | planned |
 | Show designator & inhibitor range (0.4) | tags | planned |
 | Owner-only sound on unit creation (0.4) | tags | built 12-14 (`VoiceCreated`, `IsVoiceCreatedGlobal`; delta4technos.cpp Created_Voice after HouseClass's RegisterJustBuilt, Created_Voice_Global in place of EVA_UnitReady) |
@@ -1661,7 +1661,7 @@ built yet say "planned".
 | "House owns TechnoType" and "House doesn't own TechnoType" trigger events (0.4) | tags | planned |
 | Allow toggling Infantry/UnitsGainSelfHeal for MultiplayPassive=true houses (0.4) | tags | built 12-14 (`[General] GainSelfHealAllowMultiplayPassive`; delta3heal.cpp Gain_Of by Delta_Series: no healing and no sign) |
 | Customizable straight trajectory detonation & snap distance and pass-through option (0.4) | tags | planned |
-| Airstrike & spy plane fixed spawn distance & height (0.4) | tags | planned |
+| Airstrike & spy plane fixed spawn distance & height (0.4) | tags | built 12-14 (`SpawnDistanceFromTarget`, `SpawnHeight`; delta4spawns.cpp Spawn_At in Reinforcements::Create_Air_Reinforcement and HouseClass::SendSpyPlanes: on the line from the target to gamemd's edge point (modelled), the edge kept when nearer; Spawn_Height after Unlimbo) |
 | Allow enabling application of Verses and PercentAtMax for negative damage (0.4) | tags | built 12-14 (`ApplyModifiersOnNegativeDamage`; delta4damage.cpp Negative_Damage in MapClass::GetTotalDamage: the heal falls off to PercentAtMax at the spread's edge, no cut at distance 8, then Verses; never above 0) |
 | In addition to PlacementGrid.Translucency, allow to set the transparency of the grid when PlacementPreview is enabled, using the PlacementGrid.TranslucencyWithPreview tag (0.4) | tags | planned |
 | Show briefing screen on singleplayer mission start (0.4) | tags | planned |
@@ -1669,11 +1669,11 @@ built yet say "planned".
 | Allow setting default singleplayer map loading screen and briefing offsets (0.4) | tags | planned |
 | Allow toggling whether or not fire particle systems adjust target coordinates when firer rotates (0.4) | tags | built 12-14 (`[ParticleSystemType] AdjustTargetCoordsOnRotation`; read through the new Library::Read_Particle_System_Type at the end of ParticleSystemTypeClass::LoadFromINI; delta4particles.cpp Fire_Follows in ParticleSystemClass::UpdateFire) |
 | AmbientDamage warhead & main target ignore customization (0.4) | tags | built 12-14 (`AmbientDamage.Warhead`, `AmbientDamage.IgnoreTarget`; delta4warheads.cpp in WaveClass::DamageArea and TechnoClass's railgun) |
-| Flashing Technos on selecting (0.4) | tags | planned |
+| Flashing Technos on selecting (0.4) | tags | built 12-14 (`[AudioVisual] SelectionFlashDuration`; delta4looks.cpp Selection_Flash at the end of TechnoClass::Select, the player's own technos) |
 | Customizable DropPod properties on a per-InfantryType basis (0.4) | tags | planned |
 | Projectile return weapon (0.4) | tags | planned |
-| Allow customizing aircraft landing direction per aircraft or per dock (0.4) | tags | planned |
-| Allow animations to play sounds detached from audio event handler (0.4) | tags | planned |
+| Allow customizing aircraft landing direction per aircraft or per dock (0.4) | tags | built 12-14 (`LandingDir`, `[BuildingType] AircraftDockingDir(N)`; delta4landing.cpp Landing_Facing in FlyLocomotionClass::Fly_Toward's landing turn: the dock's, else the aircraft's, else PoseDir; a negative LandingDir keeps an AirportBound=no aircraft's facing. A new aircraft placed on its pad (BuildingClass::KickOutUnit) still faces gamemd's way) |
+| Allow animations to play sounds detached from audio event handler (0.4) | tags | built 12-14 (`DetachedReport`, anim art; delta4looks.cpp Detached_Report in AnimClass::Start, played with no handler besides Report= (modelled)) |
 | Game save option when starting campaigns (0.4) | tags | planned |
 | Carryall pickup voice (0.4) | tags | planned |
 | Option to have Grinding.Weapon require accumulated credits from grinding (0.4) | tags | built 12-14 (`Grinding.Weapon.RequiredCredits`; delta3grinder.cpp by Delta_Series: the credits each grinding brings in counted, reset when the weapon fires) |
@@ -1684,17 +1684,17 @@ built yet say "planned".
 | Toggle for Explodes=true BuildingTypes to not explode during buildup or being sold (0.4) | tags | built 12-14 (`Explodes.DuringBuildup`; delta4technos.cpp Explodes in BuildingClass's destruction (overlay fires, the C4 timer) and TechnoClass::ReceiveDamage's passengers) |
 | Toggleable height-based shadow scaling for voxel air units (0.4) | tags | planned |
 | User setting toggles for harvester counter & power delta indicator (0.4) | tags | planned |
-| Shrapnel weapon target filtering toggle (0.4) | tags | planned |
+| Shrapnel weapon target filtering toggle (0.4) | tags | built 12-14 (`Shrapnel.UseWeaponTargeting`; delta4curtain.cpp Shrapnel_Hits in BulletClass::Shrapnel: LegalTarget, the warhead's Verses and Delta 3's CanTarget/CanTargetHouses in place of "not an ally"; the AttachEffect filters wait for AttachEffect) |
 | Restore functionality of [CrateRules] -> FreeMCV with customizable credits threshold (0.4) | tags | built 12-14 (`FreeMCV`, `FreeMCV.CreditsThreshold`; delta4toggles.cpp Free_MCV in CellClass's crate pickup) |
 | Allow customizing the number of vehicles required for unit crates to turn into money crates (0.4) | tags | built 12-14 (`UnitCrateVehicleCap`, negative for none; delta4toggles.cpp Unit_Crate_Capped) |
 | Per-VehicleType reroll chance for CrateGoodie=true (0.4) | tags | built 12-14 (`CrateGoodie.RerollChance`; delta4toggles.cpp Crate_Reroll in the CrateGoodie draw, at most 1000 draws again per crate: modelled, so a list of only certain rerolls cannot hang) |
 | Warheads spawning powerup crates (0.4) | tags | planned |
 | Custom tint on TechnoTypes (0.4) | tags | planned |
-| Revenge weapon (0.4) | tags | planned |
+| Revenge weapon (0.4) | tags | built 12-14 (`RevengeWeapon`, `RevengeWeapon.AffectsHouses`; `[Warhead] SuppressRevengeWeapons`, `.Types`; delta4revenge.cpp Revenge at the death in TechnoClass::ReceiveDamage: the warhead goes off on a live killer of another techno with the weapon's Damage (Delta 3's Detonate_On; modelled); revenge weapons from attached effects wait for AttachEffect) |
 | AttachEffect types with new features like custom tint and weapon range modifier (0.4) | tags | planned |
-| Force shield effect sync on deploy & vs. organic targets effect customization to complement the Iron Curtain ones (0.4) | tags | planned |
+| Force shield effect sync on deploy & vs. organic targets effect customization to complement the Iron Curtain ones (0.4) | tags | built 12-14 (`ForceShield.KeptOnDeploy` in `[CombatDamage]` and per type, no: Delta 3's Keep_Iron_Curtain carries a force shield only when yes; `ForceShield.EffectOnOrganics`, `.KillOrganicsWarhead`, `ForceShield.Effect`, `.KillWarhead` as the Iron Curtain's; delta4curtain.cpp) |
 | Map trigger action 41 Play Animation At... now uses additional parameter to determine if animation can play sound, deal damage etc. (0.4) | tags | planned |
-| Allow restricting how many times per frame a single radiation site can damage a building (0.4) | tags | planned |
+| Allow restricting how many times per frame a single radiation site can damage a building (0.4) | tags | built 12-14 (`RadBuildingDamageMaxCount`, -1 no limit, per radiation type and in `[Radiation]`; delta2radiation.cpp: from Delta 4 every cell of the foundation is hit by each site there, as 0.4's page describes, in place of Delta 2's modelled "the most any cell holds"; gamemd's own sites cell by cell too) |
 | Allow explicitly setting the superweapons AI uses for Chronoshift script actions (0.4) | tags | planned |
 | Allow customizing Aircraft weapon strafing regardless of ROT and Strafing.Shots values beyond 5 (0.4) | tags | planned |
 | Allow strafing weapons to deduct ammo per shot instead of per strafing run (0.4) | tags | planned |
@@ -1804,7 +1804,7 @@ built yet say "planned".
 | Fixed teleport units' frozen-still timer being reset after load game (0.4) | vanilla fix | planned |
 | Fixed teleport units being unable to visually tilt on slopes (0.4) | vanilla fix | planned |
 | Fixed teleport and drill units being unable to be visually flipped (0.4) | vanilla fix | planned |
-| Aircraft docking on buildings now respect [AudioVisual] -> PoseDir as the default setting and do not always land facing north or in case of pre-placed buildings, the building's direction (0.4) | vanilla fix | planned |
+| Aircraft docking on buildings now respect [AudioVisual] -> PoseDir as the default setting and do not always land facing north or in case of pre-placed buildings, the building's direction (0.4) | vanilla fix | built 12-14 (delta4landing.cpp Landing_Facing: on a building, PoseDir (eighths) when neither the dock nor the aircraft says, not the building's facing) |
 | Spawned aircraft now align with the spawner's facing when landing (0.4) | vanilla fix | planned |
 | Fixed infantry attempted to entering buildings when waypointing together with engineer/agent/occupier/etc (0.4) | vanilla fix | planned |
 | Fixed jumpjet crash speed when crashing onto buildings (0.4) | vanilla fix | planned |
@@ -1911,7 +1911,7 @@ built yet say "planned".
 | Fixed Interceptor not resetting target if the intercepted projectile changes type to non-interceptable one afterwards (0.4) | Phobos fix | planned |
 | Fixed PlacementPreview setting for BuildingTypes not being parsed from INI (0.4) | Phobos fix | planned |
 | Fixed Phobos animation additions that support CreateUnit.Owner not also checking MakeInfantryOwner (0.4) | Phobos fix | planned |
-| Fixed AutoDeath to consider all conditions for objects in limbo (0.4) | Phobos fix | planned |
+| Fixed AutoDeath to consider all conditions for objects in limbo (0.4) | Phobos fix | nothing to change: Delta 3's limbo update asks a delivered building's whole Death_Comes (ammo, delay and, from 12-14, 0.4's TechnosExist/TechnosDontExist) |
 | Shields will no longer take damage if the parent techno has Immune=true or has TypeImmune=true and the damage comes from instance of same TechnoType owned by same house (0.4) | Phobos fix | planned |
 | Fixed interceptors causing multiplayer games to desync (0.4) | Phobos fix | planned |
 | Optimized performance for map trigger retint action light source fix (0.4) | Phobos fix | planned |

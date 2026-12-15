@@ -18,6 +18,7 @@
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/delta4.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 #include "runtime/gamenew.h"
@@ -219,6 +220,8 @@ void Auto_Fire(TechnoClass * techno, Keys const & keys)
 bool Death_Comes(TechnoClass * techno, Keys const & keys)
 {
 	bool due = keys.DeathNoAmmo && techno->GetTechnoType()->Ammo > 0 && techno->Ammo <= 0;
+	// Delta 4 (Phobos 0.4): AutoDeath.TechnosExist=, .TechnosDontExist=.
+	due = due || Delta4::Technos_Due(techno);
 	if (keys.DeathDelay > 0) {
 		auto const made = deathDue.try_emplace(techno, Unsorted::CurrentFrame + keys.DeathDelay);
 		due = due || Unsorted::CurrentFrame >= made.first->second;
@@ -246,6 +249,8 @@ bool Auto_Death(TechnoClass * techno, Keys const & keys)
 		return false;
 	}
 	if (keys.DeathBy == Death::Vanish) {
+		// Delta 4 (Phobos 0.4): AutoDeath.VanishAnimation=.
+		Delta4::Vanish_Anim(techno);
 		techno->UnInit();
 		return true;
 	}

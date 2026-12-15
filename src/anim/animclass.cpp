@@ -7,6 +7,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma11.h"
 #include "library/gamma4.h"
@@ -716,6 +717,10 @@ void AnimClass::Start()
 		StartSoundAudioController.Stop();
 	}
 	StopSoundAudioController.Stop(); // +0x1B4
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 DetachedReport= (Phobos 0.4).
+		Library::Delta4::Detached_Report(this);
+	}
 
 	if (Type->MiddleFrameIndex == 0) { // +0x298
 		Middle();

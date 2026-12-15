@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
+#include "library/delta4.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "platform/wprintf.h"
@@ -70,7 +71,9 @@ void TacticalClass::DrawTimer(int index, ColorScheme * scheme, int seconds, Wide
 			// Items[5] read unchecked in the original; a shorter list keeps
 			// the scheme here.
 			if (ColorScheme::Array.Count > 5) {
-				timeScheme = ColorScheme::Array.Items[5]; // 0xB054D4 + 0x14
+				// LIBRARY Delta4 TimerBlinkColorScheme= (Phobos 0.4).
+				timeScheme = Library::Points ? Library::Delta4::Timer_Blink(ColorScheme::Array.Items[5])
+											 : ColorScheme::Array.Items[5]; // 0xB054D4 + 0x14
 			}
 		}
 	}

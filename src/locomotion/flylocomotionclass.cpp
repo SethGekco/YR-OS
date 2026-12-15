@@ -18,6 +18,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha8.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -1542,7 +1543,10 @@ int FlyLocomotionClass::Fly_Toward(int unknown, CoordStruct to)
 		} else {
 			DirStruct landing{0, 0};
 			if (fly.Pointer != nullptr) {
-				landing.Raw = static_cast<unsigned short>(fly.Pointer->Landing_Direction() << 13);
+				// LIBRARY Delta4 LandingDir=, AircraftDockingDir(N)= (Phobos 0.4).
+				landing.Raw = static_cast<unsigned short>(Library::Points
+						? Library::Delta4::Landing_Facing(techno, fly.Pointer->Landing_Direction())
+						: fly.Pointer->Landing_Direction() << 13);
 			}
 			if (!locked) {
 				techno->SecondaryFacing.SetDesired(landing);

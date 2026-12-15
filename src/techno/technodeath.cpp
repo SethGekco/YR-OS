@@ -366,6 +366,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 	}
 
 	if (result == DamageState::NowDead) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 RevengeWeapon= (Phobos 0.4): on the killer.
+			Library::Delta4::Revenge(this, attacker, warhead);
+		}
 		if (SlaveManager != nullptr) { // +0x2D8
 			SlaveManager->Killed(static_cast<TechnoClass *>(attacker), nullptr); // 0x6B0AE0
 		}

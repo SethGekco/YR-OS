@@ -9,6 +9,7 @@
 #include "game/initialvalues.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "ini/cciniclass.h"
@@ -235,6 +236,8 @@ bool BuildingTypeClass::LoadFromINI(INIClass * ini)
 	}
 	if constexpr (Library::Points) {
 		Library::Delta3::Read_Muzzle_Flashes(this, &art, image);
+		// LIBRARY Delta4 ZShapePointMove.OnBuildup= (Phobos 0.4).
+		Library::Delta4::Read_Building_Art(this, &art, image);
 	}
 	// The damage fires' offsets, DamageFireOffset0 to 7, from the art; the
 	// first one not read is the zero point (0x89C8D0) and ends the list.

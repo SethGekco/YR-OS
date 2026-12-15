@@ -3878,6 +3878,10 @@ bool TechnoClass::Select()
 		VoiceSelect(); // slot 216
 	}
 	SelectPlanningNodeMembers();
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 SelectionFlashDuration= (Phobos 0.4).
+		Library::Delta4::Selection_Flash(this);
+	}
 	return true;
 }
 

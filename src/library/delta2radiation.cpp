@@ -15,6 +15,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -74,6 +75,7 @@ struct RadType
 	std::string Name;
 	Radiation Values;
 	int BuildingDelay = 0;
+	int BuildingMax = -1; // Delta 4: RadBuildingDamageMaxCount=
 	RadFlags Flags;
 	bool Read = false;
 };
@@ -98,6 +100,7 @@ std::vector<std::unique_ptr<RadType>> Types;
 std::unordered_map<WeaponTypeClass const *, WeaponRad> Weapons;
 std::vector<Site> Sites;
 int PlainBuildingDelay = 0; // [Radiation] RadApplicationDelay.Building=
+int PlainBuildingMax = -1;  // Delta 4: [Radiation] RadBuildingDamageMaxCount=
 RadFlags PlainFlags;        // Delta 3: [Radiation]'s own
 bool UseGlobalDelay = true; // Delta 3: [Radiation] UseGlobalRadApplicationDelay=
 
@@ -155,6 +158,7 @@ void Read_Type(RadType & type, INIClass * ini)
 	values.DurationMultiple = ini->ReadInteger(section, "RadDurationMultiple", values.DurationMultiple);
 	values.ApplicationDelay = ini->ReadInteger(section, "RadApplicationDelay", values.ApplicationDelay);
 	type.BuildingDelay = ini->ReadInteger(section, "RadApplicationDelay.Building", type.BuildingDelay);
+	type.BuildingMax = ini->ReadInteger(section, "RadBuildingDamageMaxCount", type.BuildingMax);
 	values.LevelMax = ini->ReadInteger(section, "RadLevelMax", values.LevelMax);
 	values.LevelDelay = ini->ReadInteger(section, "RadLevelDelay", values.LevelDelay);
 	values.LightDelay = ini->ReadInteger(section, "RadLightDelay", values.LightDelay);
@@ -344,6 +348,46 @@ bool Hurt(TechnoClass * techno, bool building)
 		if (delay <= 0 || now % delay != 0) {
 			continue;
 		}
+		if (building && Delta4::In_Series()) {
+			// Delta 4 (Phobos 0.4): every cell of the foundation is hit by
+			// each site there, a site at most RadBuildingDamageMaxCount=
+			// times (negative: no limit).
+			if (Spared(values.SiteWarhead, owner, techno->Owner)) {
+				continue;
+			}
+			int const most = type != nullptr ? type->BuildingMax : PlainBuildingMax;
+			TechnoClass * const source = invoker != nullptr && invoker->IsAlive ? invoker : nullptr;
+			RadFlags const & marks = type != nullptr ? type->Flags : PlainFlags;
+			for (std::size_t other = index; other < Sites.size(); ++other) {
+				if (Sites[other].Type != type || Sites[other].Owner != owner || Sites[other].Invoker != invoker) {
+					continue;
+				}
+				int times = 0;
+				for (CellStruct const & cell : cells) {
+					if (most >= 0 && times >= most) {
+						break;
+					}
+					double const here = Left_At(*Sites[other].Where, values, cell);
+					double const top = static_cast<double>(values.LevelMax);
+					int const amount = FPU::Ftol(here >= top ? top : here);
+					if (amount <= 0) {
+						continue;
+					}
+					int damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(amount), values.LevelFactor));
+					if (marks.Detonate) {
+						Detonate_On(techno, damage, values.SiteWarhead, source, owner);
+					} else {
+						techno->ReceiveDamage(&damage, 0, values.SiteWarhead, source, false, true, owner);
+					}
+					++times;
+					hit = true;
+					if (!techno->IsAlive) {
+						return true;
+					}
+				}
+			}
+			continue;
+		}
 		// Modelled: a building takes the most any of its cells holds.
 		double level = 0.0;
 		for (CellStruct const & cell : cells) {
@@ -374,7 +418,27 @@ bool Hurt(TechnoClass * techno, bool building)
 			return true;
 		}
 	}
-	if (building && PlainBuildingDelay > 0 && now % PlainBuildingDelay == 0) {
+	if (building && PlainBuildingDelay > 0 && now % PlainBuildingDelay == 0 && Delta4::In_Series()) {
+		// Delta 4 (Phobos 0.4): gamemd's sites cell by cell, at most
+		// [Radiation]'s RadBuildingDamageMaxCount= hits.
+		int times = 0;
+		for (CellStruct const & cell : cells) {
+			if (PlainBuildingMax >= 0 && times >= PlainBuildingMax) {
+				break;
+			}
+			int const here = Plain_Rad_Level(cell, MapClass::Instance.GetCellAt(cell)->GetRadLevel());
+			if (here <= 0) {
+				continue;
+			}
+			int damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(here), RulesClass::Instance->RadLevelFactor));
+			techno->ReceiveDamage(&damage, 0, RulesClass::Instance->RadSiteWarhead, nullptr, false, true, nullptr);
+			++times;
+			hit = true;
+			if (!techno->IsAlive) {
+				return true;
+			}
+		}
+	} else if (building && PlainBuildingDelay > 0 && now % PlainBuildingDelay == 0) {
 		int level = 0;
 		for (CellStruct const & cell : cells) {
 			int const here = Plain_Rad_Level(cell, MapClass::Instance.GetCellAt(cell)->GetRadLevel());
@@ -397,6 +461,7 @@ void Read_Radiation_Types(CCINIClass * ini)
 		return;
 	}
 	PlainBuildingDelay = ini->ReadInteger("Radiation", "RadApplicationDelay.Building", PlainBuildingDelay);
+	PlainBuildingMax = ini->ReadInteger("Radiation", "RadBuildingDamageMaxCount", PlainBuildingMax);
 	if (Series_3()) {
 		Read_Flags(PlainFlags, "Radiation", ini);
 		UseGlobalDelay = ini->ReadBool("Radiation", "UseGlobalRadApplicationDelay", UseGlobalDelay);
@@ -627,6 +692,7 @@ void Reset_Radiation()
 	Weapons.clear();
 	Sites.clear();
 	PlainBuildingDelay = 0;
+	PlainBuildingMax = -1;
 	PlainFlags = RadFlags{};
 	UseGlobalDelay = true;
 	if (Swapped && RulesClass::Instance != nullptr) {

@@ -192,6 +192,26 @@ void Test(World & world)
 	Check("frame 117: not its delay", !Library::Delta2::Irradiate_Building(hut));
 	FakeFoot * const notBuilding = &victim;
 	Check("a foot: no building damage", !Library::Delta2::Irradiate_Building(notBuilding));
+
+	// Delta 4 (Phobos 0.4): every cell of a 2x2 foundation is hit by each
+	// site there, at most RadBuildingDamageMaxCount= times a site.
+	static CellStruct square[] = {{0, 0}, {1, 0}, {0, 1}, {1, 1}, {0x7FFF, 0x7FFF}};
+	hutType.FoundationData = square;
+	Library::Select(Library::Id::Delta4);
+	// The type's own delays (Delta 3 uses [Radiation]'s by default).
+	ini.WriteString("Radiation", "UseGlobalRadApplicationDelay", "no");
+	Library::Delta2::Read_Radiation_Types(&ini);
+	Unsorted::CurrentFrame = 116;
+	int const before = hut->DamagesReceived;
+	Check("delta4: hurt cell by cell", Library::Delta2::Irradiate_Building(hut));
+	int const everyCell = hut->DamagesReceived - before;
+	ini.WriteString("D2EGREEN", "RadBuildingDamageMaxCount", "1");
+	Library::Delta2::Read_Radiation_Types(&ini);
+	int const middle = hut->DamagesReceived;
+	Library::Delta2::Irradiate_Building(hut);
+	int const capped = hut->DamagesReceived - middle;
+	Check("delta4: RadBuildingDamageMaxCount=1: fewer hits", everyCell > capped && capped >= 1);
+	hutType.FoundationData = nullptr;
 	Retire(*hut);
 	delete hut;
 

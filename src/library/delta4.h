@@ -10,12 +10,15 @@
 #include "runtime/structures.h"
 
 class AbstractClass;
+class AnimClass;
 class AnimTypeClass;
 class BuildingClass;
 class BuildingTypeClass;
 class BulletClass;
 class BulletTypeClass;
 class CCINIClass;
+class CellClass;
+class ColorScheme;
 class EBolt;
 class HouseClass;
 class INIClass;
@@ -272,6 +275,90 @@ int Trigger_Action(TActionClass const * action);
 void Read_Map_Basic(INIClass * map);
 void Read_Fix_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Reset_Fixes();
+
+// The Iron Curtain and Force Shield on organics, shrapnel aiming
+// (delta4curtain.cpp). Curtain_Effect: infantry's and Organic=yes
+// units' effect (-1 gamemd's; 0 kill, 1 invulnerable, 2 ignore).
+// Curtain_Warhead: the kill warhead (else `stock`). Shrapnel_Hits:
+// whether a shrapnel fragment goes for `object` (gamemd: not an ally;
+// Shrapnel.UseWeaponTargeting=: LegalTarget=, Verses, CanTarget=).
+int Curtain_Effect(TechnoClass const * techno, bool forceShield);
+WarheadTypeClass * Curtain_Warhead(TechnoClass const * techno, bool forceShield, WarheadTypeClass * stock);
+bool Shrapnel_Hits(BulletClass const * bullet, WeaponTypeClass const * weapon, ObjectClass * object);
+// ForceShield.KeptOnDeploy= of the type (else [CombatDamage]'s, no).
+bool Force_Shield_Kept(TechnoTypeClass const * type);
+void Read_Curtain_Rules(CCINIClass * ini);
+void Read_Curtain_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Shrapnel_Keys(BulletTypeClass const * type, INIClass * ini);
+void Reset_Curtain();
+
+// Projectiles blocked by land or water (delta4obstacles.cpp).
+// Surface_Keys: SubjectToLand=yes or SubjectToWater=yes.
+// Surface_Blocks (TrajectoryHelper::GetObstacle): `cell`, neither the
+// source's nor the target's, is of a blocking surface. Surface_Detonates
+// (BulletClass::ShouldExplode): over such a cell with .Detonate=yes.
+// Level_Land_Set: SubjectToLand= given (gamemd's Level=yes land test
+// gives way).
+bool Surface_Keys(BulletTypeClass const * type);
+bool Surface_Blocks(BulletTypeClass const * type, CellClass const * cell, CellClass const * source, CellClass const * target);
+bool Surface_Detonates(BulletClass const * bullet, CellClass const * cell);
+bool Level_Land_Set(BulletTypeClass const * type);
+void Read_Surface_Keys(BulletTypeClass const * type, INIClass * ini);
+void Reset_Surface();
+
+// The revenge weapon (delta4revenge.cpp). Revenge_Weapon: the dead
+// techno's RevengeWeapon= for this killing blow (nullptr: none).
+// Revenge (TechnoClass::ReceiveDamage, the techno dead): it goes off on
+// the killer.
+WeaponTypeClass * Revenge_Weapon(TechnoClass const * victim, ObjectClass * attacker, WarheadTypeClass const * warhead);
+void Revenge(TechnoClass * victim, ObjectClass * attacker, WarheadTypeClass const * warhead);
+void Read_Revenge_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Revenge_Warhead(WarheadTypeClass const * warhead, INIClass * ini);
+void Reset_Revenge();
+
+// Kill Object Automatically's 0.4 keys (delta4autodeath.cpp), asked by
+// Delta 3's AutoDeath. Technos_Due: AutoDeath.TechnosExist= or
+// .TechnosDontExist= says it dies. Vanish_Anim: AutoDeath.VanishAnimation=
+// where a vanishing object stood.
+bool Technos_Due(TechnoClass const * techno);
+void Vanish_Anim(TechnoClass const * techno);
+void Read_Death_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Reset_Death();
+
+// Buildup, selling, sounds, the selection flash and the timer's blink
+// (delta4looks.cpp). ZShape_On_Buildup (BuildingClass::DrawIt):
+// ZShapePointMove.OnBuildup=. Sell_Length (BuildingClass::Animation_AI):
+// SellBuildupLength= (23). Detached_Report (AnimClass::Start):
+// DetachedReport=. Selection_Flash (TechnoClass::Select):
+// [AudioVisual] SelectionFlashDuration=. Timer_Blink
+// (TacticalClass::DrawTimer): TimerBlinkColorScheme= (else `stock`).
+bool ZShape_On_Buildup(BuildingTypeClass const * type);
+int Sell_Length(BuildingTypeClass const * type);
+void Detached_Report(AnimClass const * anim);
+void Selection_Flash(TechnoClass * techno);
+ColorScheme * Timer_Blink(ColorScheme * stock);
+void Read_Building_Art(BuildingTypeClass const * type, INIClass * art, char const * image);
+void Read_Looks_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Anim_Sounds(AnimTypeClass const * type, INIClass * ini);
+void Read_Looks_Rules(CCINIClass * ini);
+void Reset_Looks();
+
+// The airstrike's and spy plane's spawn (delta4spawns.cpp). Spawn_At:
+// where an aircraft of `type` for `target` (or `destination`) starts
+// (`edge`, gamemd's place, or a buffer the next call overwrites).
+// Spawn_Height: SpawnHeight= once placed.
+CoordStruct const & Spawn_At(TechnoTypeClass const * type, AbstractClass * target, AbstractClass * destination,
+	CoordStruct const & edge);
+void Spawn_Height(TechnoClass * aircraft);
+void Read_Spawn_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Reset_Spawns();
+
+// The landing direction (delta4landing.cpp). Landing_Facing
+// (FlyLocomotionClass::Fly_Toward): the direction word an aircraft lands
+// at; `eighths` its Landing_Direction (gamemd's, shifted by 13).
+int Landing_Facing(TechnoClass * techno, int eighths);
+void Read_Landing_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Reset_Landing();
 
 // Forgets the keys read (Library::Clear).
 void Reset();

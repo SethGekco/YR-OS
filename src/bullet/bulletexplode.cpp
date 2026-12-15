@@ -49,6 +49,11 @@ bool BulletClass::ShouldExplode(CoordStruct * where)
 		if (Library::Gamma1::Hits_Solid_Building(this, cell)) {
 			return true;
 		}
+		// LIBRARY Delta4 SubjectToLand.Detonate=, SubjectToWater.Detonate=
+		// (Phobos 0.4).
+		if (Library::Delta4::Surface_Detonates(this, cell)) {
+			return true;
+		}
 	}
 	if (GetHeight() <= -4 * LevelHeightCopy) { // slot 114
 		return true;
@@ -63,7 +68,8 @@ bool BulletClass::ShouldExplode(CoordStruct * where)
 		}
 	}
 	// Slot 20 of a cell is CellClass::Tile_Is_NotWater (0x4867E0).
-	if (Type->Level && cell->Tile_Is_NotWater()) { // +0x29D
+	// LIBRARY Delta4 SubjectToLand= (Phobos 0.4): given, it decides.
+	if (Type->Level && cell->Tile_Is_NotWater() && !(Library::Points && Library::Delta4::Level_Land_Set(Type))) { // +0x29D
 		return true;
 	}
 	if (Type->AA && Target != nullptr && Target->IsInAir() // +0x2A4; slot 21

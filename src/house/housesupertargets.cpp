@@ -15,6 +15,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma7.h"
@@ -547,13 +548,20 @@ int HouseClass::SendSpyPlanes(int aircraftTypeIndex, int count, Mission mission,
 		}
 		CoordStruct const at{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
 		++Unsorted::ScenarioInit;
-		bool const placed = aircraft->Unlimbo(at, DirType::North); // slot 54
+		// LIBRARY Delta4 SpawnDistanceFromTarget= (Phobos 0.4).
+		bool const placed
+			= aircraft->Unlimbo(Library::Points ? Library::Delta4::Spawn_At(type, target, destination, at) : at,
+				DirType::North); // slot 54
 		--Unsorted::ScenarioInit;
 		if (!placed) {
 			// The deleting destructor (slot 8 with 1). Quirk kept: the
 			// answer is one less than the aircraft placed so far.
 			delete aircraft;
 			return made - 1;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 SpawnHeight= (Phobos 0.4).
+			Library::Delta4::Spawn_Height(aircraft);
 		}
 		aircraft->NextMission(); // slot 123
 		++made;

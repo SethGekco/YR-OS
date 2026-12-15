@@ -9,6 +9,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
 #include "library/gamma12.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
@@ -620,7 +621,9 @@ void BuildingClass::UpdateAnimations()
 			AnimFrame const frames = FramesOf(Type, BState); // +0x534
 			if (Animation.Value == frames.Start + frames.Count - 1
 				|| (ArchiveTarget == nullptr && Type->UndeploysInto != nullptr // +0x218, +0x408
-					&& GetCurrentMission() == Mission::Selling && Animation.Value == 0x17)) {
+					&& GetCurrentMission() == Mission::Selling
+					// LIBRARY Delta4 SellBuildupLength= (Phobos 0.4).
+					&& Animation.Value == (Library::Points ? Library::Delta4::Sell_Length(Type) : 0x17))) {
 				IsReadyToCommence = true; // +0x6DD
 			}
 			if (Animation.Value >= frames.Start + frames.Count) {

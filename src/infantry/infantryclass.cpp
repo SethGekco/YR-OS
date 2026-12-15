@@ -1198,10 +1198,27 @@ void InfantryClass::MarkAllOccupationBits(CoordStruct const & coords)
 // gamemd 0x522600 InfantryClass::IronCurtain(int, HouseClass *, bool)
 void InfantryClass::IronCurtain(int duration, HouseClass * source, bool forceShield)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 IronCurtain.Effect=, ForceShield.Effect= (Phobos
+		// 0.4): shielded as a vehicle is, or nothing happens.
+		int const effect = Library::Delta4::Curtain_Effect(this, forceShield);
+		if (effect == 1) {
+			ParalysisTimer.Start(0);
+			TechnoClass::IronCurtain(duration, source, forceShield);
+			return;
+		}
+		if (effect == 2) {
+			return;
+		}
+	}
 	(void)duration;
 	(void)forceShield;
 	int damage = Type->Strength; // +0x6C0; +0xA0
-	ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, true, false, source); // slot 91; +0xFA8
+	// LIBRARY Delta4 IronCurtain.KillWarhead= (Phobos 0.4).
+	ReceiveDamage(&damage, 0,
+		Library::Points ? Library::Delta4::Curtain_Warhead(this, forceShield, RulesClass::Instance->C4Warhead)
+						: RulesClass::Instance->C4Warhead,
+		nullptr, true, false, source); // slot 91; +0xFA8
 }
 
 // gamemd 0x5218E0 InfantryClass::SelectWeapon(AbstractClass *) const

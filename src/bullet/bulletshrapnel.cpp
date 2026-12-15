@@ -9,6 +9,7 @@
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -168,8 +169,10 @@ void BulletClass::Shrapnel()
 			CellStruct const offset = Unsorted::CellSpreadTable[index]; // 0xABD490
 			CellStruct const there{static_cast<short>(mine.X + offset.X), static_cast<short>(mine.Y + offset.Y)};
 			ObjectClass * const object = MapClass::Instance.GetCellAt(there)->FirstObject; // 0x5657A0
+			// LIBRARY Delta4 Shrapnel.UseWeaponTargeting= (Phobos 0.4).
 			if (object == nullptr || object == Owner || Owner == nullptr
-				|| Owner->Owner->IsAlliedWith(object)) { // +0x21C; 0x4F9A90
+				|| (Library::Points ? !Library::Delta4::Shrapnel_Hits(this, weapon, object)
+									: Owner->Owner->IsAlliedWith(object))) { // +0x21C; 0x4F9A90
 				continue;
 			}
 			// BulletTypeClass::CreateBullet (0x46B050), inlined.

@@ -10,6 +10,8 @@
 
 #include "fakes.h"
 
+#include "aircraft/aircraftclass.h"
+#include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -1415,6 +1417,445 @@ void TestFixes()
 	Library::Clear();
 }
 
+// Wave 4k: the Iron Curtain on organics, shrapnel aiming.
+void TestCurtain()
+{
+	static RulesClass rules;
+	RulesClass * const savedRules = RulesClass::Instance;
+	RulesClass::Instance = &rules;
+	WarheadTypeClass & c4 = *new WarheadTypeClass("D4KC4"); // kept
+	rules.C4Warhead = &c4;
+	InfantryTypeClass & man = *new InfantryTypeClass("D4KMAN"); // kept
+	man.Strength = 100;
+	UnitTypeClass & dog = *new UnitTypeClass("D4KDOG"); // kept
+	dog.Organic = true;
+	dog.Strength = 100;
+	UnitTypeClass & tank = *new UnitTypeClass("D4KTANK"); // kept
+	tank.Strength = 100;
+	BulletTypeClass & frag = *new BulletTypeClass("D4KFRAG"); // kept
+	BulletTypeClass & shell = *new BulletTypeClass("D4KSHELL"); // kept
+	CCINIClass ini;
+	ini.WriteString("CombatDamage", "IronCurtain.EffectOnOrganics", "invulnerable");
+	ini.WriteString("CombatDamage", "ForceShield.KillOrganicsWarhead", "D4KSHIELDWH");
+	ini.WriteString("D4KDOG", "IronCurtain.Effect", "ignore");
+	ini.WriteString("D4KDOG", "ForceShield.KillWarhead", "D4KDOGWH");
+	ini.WriteString("D4KFRAG", "Shrapnel.UseWeaponTargeting", "yes");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		Library::Read_General(&ini);
+		for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&man, &dog, &tank}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+		Library::Read_Bullet_Type(&frag, &ini);
+		Library::Read_Bullet_Type(&shell, &ini);
+	};
+	FakeInfantry soldier;
+	soldier.Type = &man;
+	soldier.Health = 100;
+	FakeUnit hound;
+	hound.Type = &dog;
+	hound.Health = 100;
+	FakeUnit armour;
+	armour.Type = &tank;
+
+	read(Library::Id::Delta3);
+	CheckIs("delta3: gamemd's (kill)", Library::Delta4::Curtain_Effect(&soldier, false), -1);
+	Check("delta3: C4Warhead=", Library::Delta4::Curtain_Warhead(&soldier, true, &c4) == &c4);
+
+	read(Library::Id::Delta4);
+	CheckIs("delta4: IronCurtain.EffectOnOrganics=invulnerable", Library::Delta4::Curtain_Effect(&soldier, false), 1);
+	CheckIs("delta4: IronCurtain.Effect=ignore", Library::Delta4::Curtain_Effect(&hound, false), 2);
+	CheckIs("delta4: not organic: gamemd's", Library::Delta4::Curtain_Effect(&armour, false), -1);
+	CheckIs("delta4: the Force Shield unset: kill", Library::Delta4::Curtain_Effect(&soldier, true), -1);
+	WarheadTypeClass const * const shieldHead = Library::Delta4::Curtain_Warhead(&soldier, true, &c4);
+	Check("delta4: ForceShield.KillOrganicsWarhead=",
+		shieldHead != nullptr && std::strcmp(shieldHead->ID, "D4KSHIELDWH") == 0);
+	WarheadTypeClass const * const dogHead = Library::Delta4::Curtain_Warhead(&hound, true, &c4);
+	Check("delta4: ForceShield.KillWarhead= first", dogHead != nullptr && std::strcmp(dogHead->ID, "D4KDOGWH") == 0);
+	Check("delta4: the Iron Curtain unset: C4Warhead=", Library::Delta4::Curtain_Warhead(&soldier, false, &c4) == &c4);
+	soldier.IronCurtain(200, nullptr, false);
+	CheckIs("delta4: invulnerable: the curtain's time", soldier.IronCurtainTimer.TimeLeft, 200);
+	CheckIs("delta4: invulnerable: unhurt", soldier.Health, 100);
+	hound.IronCurtain(200, nullptr, false);
+	CheckIs("delta4: ignore: no curtain", hound.IronCurtainTimer.TimeLeft, 0);
+	CheckIs("delta4: ignore: unhurt", hound.Health, 100);
+
+	// ForceShield.KeptOnDeploy= (Delta 3's carry).
+	FakeUnit shielded;
+	shielded.Type = &tank;
+	FakeUnit unpacked;
+	unpacked.Type = &dog;
+	shielded.IronCurtainTimer.StartTime = Unsorted::CurrentFrame;
+	shielded.IronCurtainTimer.TimeLeft = 150;
+	shielded.ForceShielded = 1;
+	Library::Delta3::Keep_Iron_Curtain(&shielded, &unpacked);
+	CheckIs("delta4: a force shield not kept by default", unpacked.IronCurtainTimer.GetTimeLeft(), 0);
+	ini.WriteString("D4KTANK", "ForceShield.KeptOnDeploy", "yes");
+	read(Library::Id::Delta4);
+	Library::Delta3::Keep_Iron_Curtain(&shielded, &unpacked);
+	Check("delta4: ForceShield.KeptOnDeploy=yes: kept",
+		unpacked.IronCurtainTimer.GetTimeLeft() > 0 && unpacked.ForceShielded == 1);
+	shielded.Type = nullptr;
+	unpacked.Type = nullptr;
+
+	// Shrapnel: the firer's house allied with nobody but itself.
+	HouseTypeClass & country = *new HouseTypeClass("D4KLAND"); // kept
+	HouseClass & house = *new HouseClass; // kept
+	house.Type = &country;
+	armour.Owner = &house;
+	soldier.Owner = &house;
+	WeaponTypeClass & splinter = *new WeaponTypeClass("D4KSPLINTER"); // kept
+	TypedFakeBullet fragment;
+	fragment.Type = &frag;
+	fragment.Owner = &armour;
+	TypedFakeBullet plain;
+	plain.Type = &shell;
+	plain.Owner = &armour;
+	man.LegalTarget = false;
+	Check("delta4: shrapnel aimed: LegalTarget=no is passed over",
+		!Library::Delta4::Shrapnel_Hits(&fragment, &splinter, &soldier));
+	man.LegalTarget = true;
+	Check("delta4: shrapnel aimed: an ally is hit (CanTargetHouses= all)",
+		Library::Delta4::Shrapnel_Hits(&fragment, &splinter, &soldier));
+	Check("delta4: unset: gamemd's, no ally", !Library::Delta4::Shrapnel_Hits(&plain, &splinter, &soldier));
+	fragment.Owner = nullptr;
+	plain.Owner = nullptr;
+	fragment.Type = nullptr;
+	plain.Type = nullptr;
+
+	soldier.Owner = nullptr;
+	armour.Owner = nullptr;
+	soldier.Type = nullptr;
+	hound.Type = nullptr;
+	armour.Type = nullptr;
+	Library::Clear();
+	RulesClass::Instance = savedRules;
+}
+
+// Wave 4m: projectiles blocked by land or water.
+void TestSurface()
+{
+	BulletTypeClass & torpedo = *new BulletTypeClass("D4MTORP"); // kept
+	BulletTypeClass & skimmer = *new BulletTypeClass("D4MSKIM"); // kept
+	BulletTypeClass & shell = *new BulletTypeClass("D4MSHELL"); // kept
+	CCINIClass ini;
+	ini.WriteString("D4MTORP", "SubjectToLand", "yes");
+	ini.WriteString("D4MSKIM", "SubjectToLand", "no");
+	ini.WriteString("D4MSKIM", "SubjectToWater", "yes");
+	ini.WriteString("D4MSKIM", "SubjectToWater.Detonate", "no");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (BulletTypeClass * type : {&torpedo, &skimmer, &shell}) {
+			Library::Read_Bullet_Type(type, &ini);
+		}
+	};
+	CellClass land;
+	land.Land = LandType::Clear;
+	CellClass sea;
+	sea.Land = LandType::Water;
+	CellClass from;
+	from.Land = LandType::Water;
+	CellClass to;
+	to.Land = LandType::Clear;
+
+	read(Library::Id::Delta3);
+	Check("delta3: no surface keys", !Library::Delta4::Surface_Keys(&torpedo));
+	Check("delta3: land does not block", !Library::Delta4::Surface_Blocks(&torpedo, &land, &from, &to));
+
+	read(Library::Id::Delta4);
+	Check("delta4: SubjectToLand=yes", Library::Delta4::Surface_Keys(&torpedo));
+	Check("delta4: SubjectToWater=yes", Library::Delta4::Surface_Keys(&skimmer));
+	Check("delta4: unset: none", !Library::Delta4::Surface_Keys(&shell));
+	Check("delta4: land blocks a torpedo", Library::Delta4::Surface_Blocks(&torpedo, &land, &from, &to));
+	Check("delta4: water does not", !Library::Delta4::Surface_Blocks(&torpedo, &sea, &from, &to));
+	Check("delta4: not its target's cell", !Library::Delta4::Surface_Blocks(&torpedo, &to, &from, &to));
+	Check("delta4: water blocks the skimmer", Library::Delta4::Surface_Blocks(&skimmer, &sea, &land, &to));
+	Check("delta4: not its own start", !Library::Delta4::Surface_Blocks(&skimmer, &from, &from, &to));
+	Check("delta4: SubjectToLand= given: Level's land test gives way", Library::Delta4::Level_Land_Set(&skimmer)
+		&& Library::Delta4::Level_Land_Set(&torpedo) && !Library::Delta4::Level_Land_Set(&shell));
+	Library::Clear();
+}
+
+// Wave 4n: the revenge weapon.
+void TestRevenge()
+{
+	UnitTypeClass & tank = *new UnitTypeClass("D4NTANK"); // kept
+	UnitTypeClass & plainTank = *new UnitTypeClass("D4NPLAIN"); // kept
+	WarheadTypeClass & bullet = *new WarheadTypeClass("D4NBULLET"); // kept
+	WarheadTypeClass & quiet = *new WarheadTypeClass("D4NQUIET"); // kept
+	WarheadTypeClass & picky = *new WarheadTypeClass("D4NPICKY"); // kept
+	CCINIClass ini;
+	ini.WriteString("D4NTANK", "RevengeWeapon", "D4NREVENGE");
+	ini.WriteString("D4NTANK", "RevengeWeapon.AffectsHouses", "enemies");
+	ini.WriteString("D4NQUIET", "SuppressRevengeWeapons", "yes");
+	ini.WriteString("D4NPICKY", "SuppressRevengeWeapons", "yes");
+	ini.WriteString("D4NPICKY", "SuppressRevengeWeapons.Types", "D4NOTHER");
+	WeaponTypeClass * const revenge = WeaponTypeClass::FindOrAllocate("D4NREVENGE");
+	revenge->Warhead = &bullet;
+	revenge->Damage = 50;
+	auto read = [&](Library::Id id) {
+		Series(id);
+		Library::Read_Techno_Type(&tank, &ini);
+		Library::Read_Techno_Type(&plainTank, &ini);
+		for (WarheadTypeClass * warhead : {&bullet, &quiet, &picky}) {
+			Library::Read_Warhead_Type(warhead, &ini);
+		}
+	};
+	HouseTypeClass & country = *new HouseTypeClass("D4NLAND"); // kept
+	HouseClass & mine = *new HouseClass; // kept
+	mine.Type = &country;
+	mine.ArrayIndex = 0;
+	HouseClass & theirs = *new HouseClass; // kept
+	theirs.Type = &country;
+	theirs.ArrayIndex = 1;
+	FakeUnit victim;
+	victim.Type = &tank;
+	victim.Owner = &mine;
+	FakeUnit killer;
+	killer.Type = &plainTank;
+	killer.Owner = &theirs;
+	killer.IsAlive = true;
+	FakeUnit friendly;
+	friendly.Type = &plainTank;
+	friendly.Owner = &mine;
+	friendly.IsAlive = true;
+
+	read(Library::Id::Delta3);
+	Check("delta3: no revenge", Library::Delta4::Revenge_Weapon(&victim, &killer, &bullet) == nullptr);
+
+	read(Library::Id::Delta4);
+	Check("delta4: RevengeWeapon= at an enemy killer", Library::Delta4::Revenge_Weapon(&victim, &killer, &bullet) == revenge);
+	Check("delta4: .AffectsHouses=enemies: not its own house",
+		Library::Delta4::Revenge_Weapon(&victim, &friendly, &bullet) == nullptr);
+	Check("delta4: not by itself", Library::Delta4::Revenge_Weapon(&victim, &victim, &bullet) == nullptr);
+	Check("delta4: SuppressRevengeWeapons=yes", Library::Delta4::Revenge_Weapon(&victim, &killer, &quiet) == nullptr);
+	Check("delta4: .Types= not listing it", Library::Delta4::Revenge_Weapon(&victim, &killer, &picky) == revenge);
+	victim.Type = &plainTank;
+	Check("delta4: a type without one", Library::Delta4::Revenge_Weapon(&victim, &killer, &bullet) == nullptr);
+	victim.Type = &tank;
+	killer.IsAlive = false;
+	Check("delta4: a dead killer", Library::Delta4::Revenge_Weapon(&victim, &killer, &bullet) == nullptr);
+
+	for (FakeUnit * unit : {&victim, &killer, &friendly}) {
+		unit->Owner = nullptr;
+		unit->Type = nullptr;
+	}
+	Library::Clear();
+}
+
+// Wave 4o: AutoDeath.TechnosExist=, .TechnosDontExist=.
+void TestDeath()
+{
+	UnitTypeClass & sentry = *new UnitTypeClass("D4OSENTRY"); // kept
+	UnitTypeClass & guard = *new UnitTypeClass("D4OGUARD"); // kept
+	UnitTypeClass & beacon = *new UnitTypeClass("D4OBEACON"); // kept
+	UnitTypeClass::Array.AddItem(&beacon);
+	CCINIClass ini;
+	ini.WriteString("D4OSENTRY", "AutoDeath.TechnosDontExist", "D4OBEACON");
+	ini.WriteString("D4OGUARD", "AutoDeath.TechnosExist", "D4OBEACON");
+	ini.WriteString("D4OGUARD", "AutoDeath.TechnosExist.AllowLimboed", "no");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		Library::Read_Techno_Type(&sentry, &ini);
+		Library::Read_Techno_Type(&guard, &ini);
+	};
+	HouseTypeClass & country = *new HouseTypeClass("D4OLAND"); // kept
+	HouseClass & mine = *new HouseClass; // kept
+	mine.Type = &country;
+	mine.ArrayIndex = 0;
+	HouseClass & theirs = *new HouseClass; // kept
+	theirs.Type = &country;
+	theirs.ArrayIndex = 1;
+	FakeUnit post;
+	post.Type = &sentry;
+	post.Owner = &mine;
+	FakeUnit watch;
+	watch.Type = &guard;
+	watch.Owner = &mine;
+
+	read(Library::Id::Delta3);
+	Check("delta3: no TechnosDontExist=", !Library::Delta4::Technos_Due(&post));
+
+	read(Library::Id::Delta4);
+	Check("delta4: no beacon: TechnosDontExist= kills", Library::Delta4::Technos_Due(&post));
+	Check("delta4: no beacon: TechnosExist= spares", !Library::Delta4::Technos_Due(&watch));
+	{
+		FakeUnit light;
+		light.Type = &beacon;
+		light.Owner = &theirs;
+		light.IsAlive = true;
+		light.Health = 10;
+		light.InLimbo = false;
+		Check("delta4: an enemy's beacon: not the owner's (Houses=owner)", Library::Delta4::Technos_Due(&post));
+		light.Owner = &mine;
+		Check("delta4: its own beacon: spared", !Library::Delta4::Technos_Due(&post));
+		Check("delta4: its own beacon: TechnosExist= kills", Library::Delta4::Technos_Due(&watch));
+		light.InLimbo = true;
+		Check("delta4: in limbo: not counted", !Library::Delta4::Technos_Due(&watch));
+		light.Type = nullptr;
+		light.Owner = nullptr;
+	}
+	post.Type = nullptr;
+	post.Owner = nullptr;
+	watch.Type = nullptr;
+	watch.Owner = nullptr;
+	for (int index = UnitTypeClass::Array.Count - 1; index >= 0; --index) {
+		if (UnitTypeClass::Array.Items[index] == &beacon) {
+			UnitTypeClass::Array.RemoveItem(index);
+		}
+	}
+	Library::Clear();
+}
+
+// Wave 4p: buildup, selling, the selection flash, the timer's blink and
+// the airstrike's spawn.
+void TestLooks()
+{
+	BuildingTypeClass & yard = *new BuildingTypeClass("D4PYARD"); // kept
+	BuildingTypeClass & shed = *new BuildingTypeClass("D4PSHED"); // kept
+	AircraftTypeClass & jet = *new AircraftTypeClass("D4PJET"); // kept
+	AircraftTypeClass & plainJet = *new AircraftTypeClass("D4PPLAIN"); // kept
+	CCINIClass ini;
+	ini.WriteString("D4PYARD", "SellBuildupLength", "10");
+	ini.WriteString("D4PJET", "SpawnDistanceFromTarget", "5");
+	ini.WriteString("D4PJET", "SpawnHeight", "600");
+	ini.WriteString("AudioVisual", "SelectionFlashDuration", "12");
+	ini.WriteString("AudioVisual", "TimerBlinkColorScheme", "D4PNOSUCHSCHEME");
+	CCINIClass art;
+	art.WriteString("D4PYARD", "ZShapePointMove.OnBuildup", "yes");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&yard, &shed, &jet, &plainJet}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+		Library::Delta4::Read_Looks_Rules(&ini);
+		Library::Delta4::Read_Building_Art(&yard, &art, "D4PYARD");
+		Library::Delta4::Read_Building_Art(&shed, &art, "D4PSHED");
+	};
+	HouseTypeClass & country = *new HouseTypeClass("D4PLAND"); // kept
+	HouseClass & mine = *new HouseClass; // kept
+	mine.Type = &country;
+	HouseClass & theirs = *new HouseClass; // kept
+	theirs.Type = &country;
+	HouseClass * const player = HouseClass::CurrentPlayer;
+	int const mode = SessionClass::Instance.GameMode;
+	SessionClass::Instance.GameMode = 1;
+	HouseClass::CurrentPlayer = &mine;
+	FakeUnit own;
+	own.Owner = &mine;
+	FakeUnit other;
+	other.Owner = &theirs;
+	FakeUnit goal;
+	goal.Location = CoordStruct{10 * 256, 10 * 256, 0};
+	CoordStruct const edge{30 * 256, 10 * 256, 0};
+	ColorScheme * const stock = reinterpret_cast<ColorScheme *>(&ini);
+
+	read(Library::Id::Delta3);
+	CheckIs("delta3: sold in 23 frames", Library::Delta4::Sell_Length(&yard), 23);
+	Check("delta3: no z shape in the buildup", !Library::Delta4::ZShape_On_Buildup(&yard));
+	own.Flashing.DurationRemaining = 0;
+	Library::Delta4::Selection_Flash(&own);
+	CheckIs("delta3: no selection flash", own.Flashing.DurationRemaining, 0);
+	Check("delta3: the edge", &Library::Delta4::Spawn_At(&jet, &goal, nullptr, edge) == &edge);
+
+	read(Library::Id::Delta4);
+	CheckIs("delta4: SellBuildupLength=10", Library::Delta4::Sell_Length(&yard), 10);
+	CheckIs("delta4: 23 by default", Library::Delta4::Sell_Length(&shed), 23);
+	Check("delta4: ZShapePointMove.OnBuildup=yes", Library::Delta4::ZShape_On_Buildup(&yard));
+	Check("delta4: not by default", !Library::Delta4::ZShape_On_Buildup(&shed));
+	Library::Delta4::Selection_Flash(&own);
+	CheckIs("delta4: SelectionFlashDuration=12 on the player's own", own.Flashing.DurationRemaining, 12);
+	other.Flashing.DurationRemaining = 0;
+	Library::Delta4::Selection_Flash(&other);
+	CheckIs("delta4: not on another house's", other.Flashing.DurationRemaining, 0);
+	Check("delta4: a scheme not found keeps the stock one", Library::Delta4::Timer_Blink(stock) == stock);
+	CoordStruct const spawn = Library::Delta4::Spawn_At(&jet, &goal, nullptr, edge);
+	Check("delta4: SpawnDistanceFromTarget=5: five cells from the target toward the edge",
+		spawn.X == 15 * 256 && spawn.Y == 10 * 256);
+	Check("delta4: the destination when there is no target",
+		Library::Delta4::Spawn_At(&jet, nullptr, &goal, edge).X == 15 * 256);
+	Check("delta4: a type without it keeps the edge", &Library::Delta4::Spawn_At(&plainJet, &goal, nullptr, edge) == &edge);
+	CoordStruct const near{12 * 256, 10 * 256, 0};
+	Check("delta4: an edge nearer than the distance is kept",
+		&Library::Delta4::Spawn_At(&jet, &goal, nullptr, near) == &near);
+
+	own.Owner = nullptr;
+	other.Owner = nullptr;
+	HouseClass::CurrentPlayer = player;
+	SessionClass::Instance.GameMode = mode;
+	Library::Clear();
+}
+
+// Wave 4q: the landing direction.
+void TestLanding()
+{
+	AircraftTypeClass & jet = *new AircraftTypeClass("D4QJET"); // kept
+	AircraftTypeClass & free = *new AircraftTypeClass("D4QFREE"); // kept
+	AircraftTypeClass & plain = *new AircraftTypeClass("D4QPLAIN"); // kept
+	BuildingTypeClass & pad = *new BuildingTypeClass("D4QPAD"); // kept
+	BuildingTypeClass & oldPad = *new BuildingTypeClass("D4QOLDPAD"); // kept
+	pad.NumberOfDocks = 2;
+	oldPad.NumberOfDocks = 1;
+	free.AirportBound = false;
+	jet.AirportBound = true;
+	CCINIClass ini;
+	ini.WriteString("D4QJET", "LandingDir", "64");
+	ini.WriteString("D4QFREE", "LandingDir", "-1");
+	ini.WriteString("D4QPAD", "AircraftDockingDir", "32");
+	ini.WriteString("D4QPAD", "AircraftDockingDir1", "192");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&jet, &free, &plain, &pad, &oldPad}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+	};
+	static RulesClass rules;
+	RulesClass * const savedRules = RulesClass::Instance;
+	RulesClass::Instance = &rules;
+	rules.PoseDir = 2;
+	FakeAircraft plane;
+	plane.Type = &jet;
+	plane.SetLinkCount(1);
+	FakeAircraft other;
+	other.Type = &plain;
+	FakeBuilding dock;
+	dock.Type = &pad;
+	dock.SetLinkCount(2);
+
+	read(Library::Id::Delta3);
+	CheckIs("delta3: gamemd's", Library::Delta4::Landing_Facing(&plane, 3), 3 << 13);
+
+	read(Library::Id::Delta4);
+	CheckIs("delta4: LandingDir=64", Library::Delta4::Landing_Facing(&plane, 3), 64 << 8);
+	plane.Type = &plain;
+	CheckIs("delta4: without it gamemd's", Library::Delta4::Landing_Facing(&plane, 3), 3 << 13);
+	plane.Type = &free;
+	plane.PrimaryFacing.SetCurrent(DirStruct{0x5000, 0});
+	CheckIs("delta4: LandingDir=-1 and AirportBound=no: its own facing", Library::Delta4::Landing_Facing(&plane, 3), 0x5000);
+	plane.Type = &jet;
+
+	plane.GetNthLink(0) = &dock;
+	dock.GetNthLink(1) = &plane;
+	CheckIs("delta4: the dock's AircraftDockingDir1=", Library::Delta4::Landing_Facing(&plane, 3), 192 << 8);
+	dock.GetNthLink(1) = nullptr;
+	dock.GetNthLink(0) = &plane;
+	CheckIs("delta4: dock 0: AircraftDockingDir=", Library::Delta4::Landing_Facing(&plane, 3), 32 << 8);
+	dock.Type = &oldPad;
+	CheckIs("delta4: a dock without it: LandingDir=", Library::Delta4::Landing_Facing(&plane, 3), 64 << 8);
+	plane.Type = &plain;
+	CheckIs("delta4: neither: PoseDir (eighths)", Library::Delta4::Landing_Facing(&plane, 3), 2 << 13);
+	other.Type = &plain;
+	CheckIs("delta4: not an aircraft's landing otherwise: gamemd's", Library::Delta4::Landing_Facing(&other, 5), 5 << 13);
+
+	plane.GetNthLink(0) = nullptr;
+	dock.GetNthLink(0) = nullptr;
+	plane.Type = nullptr;
+	other.Type = nullptr;
+	dock.Type = nullptr;
+	RulesClass::Instance = savedRules;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -1440,6 +1881,12 @@ int main()
 	TestRepair();
 	TestParticles();
 	TestFixes();
+	TestCurtain();
+	TestSurface();
+	TestRevenge();
+	TestDeath();
+	TestLooks();
+	TestLanding();
 	ScenarioClass::Instance = savedScenario;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

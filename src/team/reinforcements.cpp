@@ -9,6 +9,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/alpha4.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -776,7 +777,10 @@ int Reinforcements::Create_Air_Reinforcement(HouseClass * house, int aircraftTyp
 			plane->SetTarget(target); // slot 242
 		}
 		++Unsorted::ScenarioInit;
-		bool const flying = plane->Unlimbo(Centre(place), static_cast<DirType>(0)); // slot 54
+		// LIBRARY Delta4 SpawnDistanceFromTarget= (Phobos 0.4).
+		bool const flying = plane->Unlimbo(
+			Library::Points ? Library::Delta4::Spawn_At(type, target, destination, Centre(place)) : Centre(place),
+			static_cast<DirType>(0)); // slot 54
 		--Unsorted::ScenarioInit;
 		if (!flying) {
 			delete plane; // slot 8
@@ -799,6 +803,10 @@ int Reinforcements::Create_Air_Reinforcement(HouseClass * house, int aircraftTyp
 					}
 				} while (--left != 0);
 			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 SpawnHeight= (Phobos 0.4).
+			Library::Delta4::Spawn_Height(plane);
 		}
 		plane->NextMission(); // slot 123
 		++made;

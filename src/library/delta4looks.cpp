@@ -1,0 +1,150 @@
+// Library Delta 4 (Phobos 0.4): building buildup and selling, detached
+// animation sounds, the selection flash and the timer's blink colour
+// (docs/LIBRARIES.md "Delta 4"); delta4.h.
+//
+// [Building art] ZShapePointMove.OnBuildup= (no): ZShapePointMove= also
+// moves the z shape while the buildup shows (BuildingClass::DrawIt
+// leaves it out while building or selling). [BuildingType]
+// SellBuildupLength= (23): the buildup frames a building with
+// UndeploysInto= plays when sold, not undeployed (its selling is done at
+// that frame). [Anim art] DetachedReport=: a sound played where the
+// animation starts with no audio event handler (in addition to Report=;
+// modelled: the page does not say whether it replaces it). [AudioVisual]
+// SelectionFlashDuration= (0, none): the player's own technos flash for
+// that many frames when selected. [AudioVisual] TimerBlinkColorScheme=:
+// the colour scheme a blinking timer's time shows in (gamemd: the sixth
+// entry of the scheme list, kept when the name is not found).
+
+#include "library/delta4.h"
+
+#include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
+#include "audio/vocclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "convert/colorscheme.h"
+#include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "ini/iniclass.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+
+namespace Library {
+namespace Delta4 {
+
+namespace {
+
+std::unordered_set<BuildingTypeClass const *> onBuildup;          // ZShapePointMove.OnBuildup=yes
+std::unordered_map<BuildingTypeClass const *, int> sellLengths;   // SellBuildupLength=
+std::unordered_map<AnimTypeClass const *, int> detachedReports;   // DetachedReport=
+int selectionFlash = 0;                                           // SelectionFlashDuration=
+std::string blinkName;                                            // TimerBlinkColorScheme=
+
+} // namespace
+
+bool ZShape_On_Buildup(BuildingTypeClass const * type)
+{
+	return !onBuildup.empty() && In_Series() && onBuildup.count(type) != 0;
+}
+
+int Sell_Length(BuildingTypeClass const * type)
+{
+	if (sellLengths.empty() || !In_Series()) {
+		return 23;
+	}
+	auto const found = sellLengths.find(type);
+	return found != sellLengths.end() ? found->second : 23;
+}
+
+void Detached_Report(AnimClass const * anim)
+{
+	if (detachedReports.empty() || !In_Series() || anim == nullptr || anim->IsInert || anim->Type == nullptr) {
+		return;
+	}
+	auto const found = detachedReports.find(anim->Type);
+	if (found == detachedReports.end() || found->second < 0) {
+		return;
+	}
+	CoordStruct buffer;
+	CoordStruct const at = *anim->GetCoords(&buffer);
+	VocClass::PlayAt(found->second, at, nullptr);
+}
+
+void Selection_Flash(TechnoClass * techno)
+{
+	if (selectionFlash <= 0 || !In_Series() || techno == nullptr || techno->Owner == nullptr
+		|| !techno->Owner->IsControlledByCurrentPlayer()) {
+		return;
+	}
+	techno->Flash(selectionFlash);
+}
+
+ColorScheme * Timer_Blink(ColorScheme * stock)
+{
+	if (blinkName.empty() || !In_Series()) {
+		return stock;
+	}
+	ColorScheme * const named = ColorScheme::Find(blinkName.c_str(), 1);
+	return named != nullptr ? named : stock;
+}
+
+void Read_Building_Art(BuildingTypeClass const * type, INIClass * art, char const * image)
+{
+	if (!In_Series() || type == nullptr || art == nullptr || image == nullptr
+		|| !art->Exists(image, "ZShapePointMove.OnBuildup")) {
+		return;
+	}
+	if (art->ReadBool(image, "ZShapePointMove.OnBuildup", onBuildup.count(type) != 0)) {
+		onBuildup.insert(type);
+	} else {
+		onBuildup.erase(type);
+	}
+}
+
+void Read_Looks_Keys(TechnoTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr || type->WhatAmI() != AbstractType::BuildingType
+		|| !ini->Exists(type->ID, "SellBuildupLength")) {
+		return;
+	}
+	BuildingTypeClass const * const building = static_cast<BuildingTypeClass const *>(type);
+	sellLengths[building] = ini->ReadInteger(type->ID, "SellBuildupLength", Sell_Length(building));
+}
+
+void Read_Anim_Sounds(AnimTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	char value[64];
+	if (ini->ReadString(type->ID, "DetachedReport", "", value, sizeof(value)) > 0) {
+		detachedReports[type] = VocClass::FindIndex(value);
+	}
+}
+
+void Read_Looks_Rules(CCINIClass * ini)
+{
+	if (!In_Series() || ini == nullptr) {
+		return;
+	}
+	selectionFlash = ini->ReadInteger("AudioVisual", "SelectionFlashDuration", selectionFlash);
+	char value[64];
+	if (ini->ReadString("AudioVisual", "TimerBlinkColorScheme", "", value, sizeof(value)) > 0) {
+		blinkName = value;
+	}
+}
+
+void Reset_Looks()
+{
+	onBuildup.clear();
+	sellLengths.clear();
+	detachedReports.clear();
+	selectionFlash = 0;
+	blinkName.clear();
+}
+
+} // namespace Delta4
+} // namespace Library
