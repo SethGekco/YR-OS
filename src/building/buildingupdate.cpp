@@ -230,7 +230,10 @@ void BuildingClass::UpdateFactory()
 	if (!Owner->Production || Owner->Available_Money() <= 10) {
 		return;
 	}
-	TechnoTypeClass * const type = Owner->GetProducingType(Type->Factory); // 0x4FBD80
+	// LIBRARY Delta4 (Phobos 0.4): a shipyard the naval choice.
+	TechnoTypeClass * const type = Library::Points
+		? Library::Delta4::Naval_Producing(Owner, this, Owner->GetProducingType(Type->Factory))
+		: Owner->GetProducingType(Type->Factory); // 0x4FBD80
 	if (type == nullptr) {
 		return;
 	}

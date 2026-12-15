@@ -318,6 +318,25 @@ void TestDisguise(Things & t)
 	HouseClass::CurrentPlayer = &t.Theirs;
 	Check("disguise: to another player: the disguise", t.Soldier.InfantryClass::GetDisguise(false) == &t.Other
 		&& t.Soldier.InfantryClass::GetDisguiseHouse(false) == &t.Theirs);
+	// Library Delta 4 (Phobos 0.4): the observer sees the soldier as it is
+	// (the disguise still when asked against allies), and it is not
+	// disguised to the observer's house; Delta 3 as before.
+	{
+		HouseClass * const savedObserver = HouseClass::Observer;
+		HouseClass::Observer = &t.Theirs;
+		Library::Clear();
+		Library::Select(Library::Id::Delta3);
+		Check("delta3 disguise: the observer sees the disguise", t.Soldier.InfantryClass::GetDisguise(false) == &t.Other
+			&& as(&t.Theirs));
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Check("delta4 disguise: the observer sees its type and owner", t.Soldier.InfantryClass::GetDisguise(false) == &t.Type
+			&& t.Soldier.InfantryClass::GetDisguiseHouse(false) == &t.Mine);
+		Check("delta4 disguise: asked against allies, the disguise", t.Soldier.InfantryClass::GetDisguise(true) == &t.Other);
+		Check("delta4 disguise: not disguised as to the observer", !as(&t.Theirs));
+		Library::Clear();
+		HouseClass::Observer = savedObserver;
+	}
 	// Without a disguise: the rules' disguise of the player's side, and
 	// the player.
 	static InfantryTypeClass allied;

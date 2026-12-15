@@ -478,7 +478,9 @@ bool UnitClass::IsStrange() const
 // gamemd 0x7465B0 UnitClass::GetDisguise(bool) const
 ObjectTypeClass * UnitClass::GetDisguise(bool disguisedAgainstAllies) const
 {
-	if (Owner->IsAlliedWith(HouseClass::CurrentPlayer) && !disguisedAgainstAllies) { // +0x21C; 0x4F9A50
+	// LIBRARY Delta4 (Phobos 0.4): the observer as an ally.
+	if ((Owner->IsAlliedWith(HouseClass::CurrentPlayer) || (Library::Points && Library::Delta4::Observer_Watching()))
+		&& !disguisedAgainstAllies) { // +0x21C; 0x4F9A50
 		return Type; // +0x6C4
 	}
 	return Disguise; // +0x518
@@ -487,7 +489,9 @@ ObjectTypeClass * UnitClass::GetDisguise(bool disguisedAgainstAllies) const
 // gamemd 0x7465F0 UnitClass::GetDisguiseHouse(bool) const
 HouseClass * UnitClass::GetDisguiseHouse(bool disguisedAgainstAllies) const
 {
-	if (Owner->IsAlliedWith(HouseClass::CurrentPlayer) && !disguisedAgainstAllies) {
+	// LIBRARY Delta4 (Phobos 0.4): the observer as an ally.
+	if ((Owner->IsAlliedWith(HouseClass::CurrentPlayer) || (Library::Points && Library::Delta4::Observer_Watching()))
+		&& !disguisedAgainstAllies) {
 		return Owner; // +0x21C
 	}
 	return DisguisedAsHouse; // +0x51C

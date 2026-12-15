@@ -41,6 +41,8 @@
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "runtime/fixes.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "session/sessionclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -434,8 +436,14 @@ void TestRefineryAtTheFirstUnbuilt()
 	g.Stand(gate, GATE, 7, 5);
 	g.Plan({Node(PLANT, 6, 6), Node(PLANT, 9, 9), Node(GATE, 7, 5)});
 	g.Factories();
+	// Library Delta 4 (Phobos 0.4): the naval choice cleared with the rest.
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Library::Delta4::Set_Naval_Pick(&house, 2);
 
 	house.AI_RaiseMoney(0);
+	CheckIs("delta4 refinery: the naval choice cleared", Library::Delta4::Naval_Pick(&house), -1);
+	Library::Clear();
 	Check("refinery: the gate sold", gate.Sells == 1 && plant.Sells == 0);
 	DynamicVectorClass<BaseNodeClass> & nodes = g.Nodes();
 	Check("refinery: put in before the first node to build", nodes.Count == 3 && NodeIs(nodes.Items[0], PLANT, 6, 6)

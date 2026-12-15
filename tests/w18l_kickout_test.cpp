@@ -35,6 +35,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
@@ -403,6 +404,32 @@ void TestFootBusyAndRefinery()
 	c.UnlimboResult = false;
 	CheckIs("weeder refused: 0", b.BuildingClass::KickOutUnit(&c, Zero), 0);
 	Check("weeder refused: not harvesting", c.QueuedMission == Mission::None && Unsorted::ScenarioInit == 0);
+
+	// Library Delta 4 (Phobos 0.4): a naval vehicle out clears the naval
+	// choice and keeps the other; one the other choice names clears it.
+	Fresh();
+	things->Type.Refinery = true;
+	links[1] = nullptr;
+	things->CarType.Naval = true;
+	things->CarType.ArrayIndex = 7;
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Library::Delta4::Set_Naval_Pick(&things->House, 7);
+	b.BuildingClass::KickOutUnit(&c, Zero);
+	Check("delta4 naval out: the naval choice cleared, the other kept",
+		Library::Delta4::Naval_Pick(&things->House) == -1 && things->House.ProducingUnitTypeIndex == 3);
+	Fresh();
+	things->Type.Refinery = true;
+	links[1] = nullptr;
+	things->House.ProducingUnitTypeIndex = 7;
+	Library::Delta4::Set_Naval_Pick(&things->House, 7);
+	b.BuildingClass::KickOutUnit(&c, Zero);
+	Check("delta4 naval out, named by the other choice: that one cleared",
+		Library::Delta4::Naval_Pick(&things->House) == 7 && things->House.ProducingUnitTypeIndex == -1);
+	Library::Delta4::Set_Naval_Pick(&things->House, -1);
+	Library::Clear();
+	things->CarType.Naval = false;
+	things->CarType.ArrayIndex = 0;
 }
 
 void TestWarFactory()

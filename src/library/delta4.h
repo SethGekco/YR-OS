@@ -534,6 +534,80 @@ int Suicide_Damage(TechnoClass const * techno, int strength);
 // infantry paradropped, chronoshifted or teleported there live; before
 // Delta 4 never (gamemd spared only C4=yes and bridge-head soldiers).
 bool May_Stand(InfantryClass const * infantry, int land);
+// The computer's naval vehicles (delta4fixes.cpp): gamemd's computer house
+// has one vehicle choice (HouseClass::ProducingUnitTypeIndex) for its war
+// factories and shipyards alike, so while it waits on a ship no tank is
+// built and the other way round. From Delta 4 each house keeps a second
+// choice for Naval=yes vehicles (Naval_Pick, -1 none) beside it, picked
+// in HouseClass::AI_VehicleConstructionUpdate from the teams' wants among
+// the naval types only (Pick_Mode 1) while the first is picked among the
+// others (Pick_Mode 0; Pick_Skips, asked for each type in the pick).
+// BuildingClass::UpdateFactory gives a shipyard the naval choice
+// (Naval_Producing); when a naval vehicle is done or given up
+// (BuildingClass::KickOutUnit, FactoryClass::AbandonProduction) the naval
+// choice is cleared instead of the first (Naval_Done); AI_RaiseMoney
+// clears both (Set_Naval_Pick), and a naval choice no factory can make
+// counts as stuck in HouseClass::Update (Naval_Stuck). Naval_Apart says
+// whether the house keeps the two apart (from Delta 4).
+bool Naval_Apart(HouseClass const * house);
+int Naval_Pick(HouseClass const * house);
+void Set_Naval_Pick(HouseClass const * house, int index);
+void Pick_Mode(int mode);
+bool Pick_Skips(TechnoTypeClass const * type);
+TechnoTypeClass * Naval_Producing(HouseClass const * house, BuildingClass const * factory, TechnoTypeClass * type);
+bool Naval_Done(HouseClass const * house, ObjectClass const * object);
+bool Naval_Stuck(HouseClass * house);
+// Undeploy_Speed, Undeploy_Zone (delta4fixes.cpp; BuildingClass::
+// SetRallypoint): the SpeedType and MovementZone the cell a building's
+// rally point (where the vehicle it undeploys into moves) is looked for
+// with: gamemd's (`speedType`, `zone`: Foot and Normal, Amphibious and
+// AmphibiousCrusher for a naval factory, Winged and Fly for an aircraft
+// factory), from Delta 4 the UndeploysInto vehicle's own for a WaterBound
+// building, so a ship's destination is found on water rather than land.
+// Team_Boarded (delta4fixes.cpp; Reinforcements::CreateGroup): a Full
+// team's transport made with its passengers already inside (trigger
+// actions 7, 80 and 107) is, from Delta 4, set up as if they had boarded:
+// each passenger's Transporter is the transport, an OpenTopped one has
+// each entered (TechnoClass::EnteredOpenTopped), and a Gunner one takes
+// the passenger aboard longest (the last in the list) as its gunner.
+// gamemd left them with no Transporter, outside the open-topped logic,
+// and the IFV on its own weapon.
+void Team_Boarded(FootClass * transport);
+// Bib_Hidden (delta4fixes.cpp; BuildingClass::DrawIt): from Delta 4 the
+// BibShape is not drawn while the building shows its build-up shape
+// (BuildingClass::GetImage: the build-up until ActuallyPlacedOnMap);
+// gamemd drew it whenever the state animation was not construction, so
+// from the building's making (BState -1) until its construction mission
+// first ran, the bib showed under the build-up.
+bool Bib_Hidden(BuildingClass const * building);
+// Observer_Watching, Observer_House, Campaign_Allies (delta4fixes.cpp):
+// from Delta 4 the player watching as the observer (HouseClass::Observer)
+// sees cloaked objects (TechnoClass::VisualCharacter, BuildingClass::
+// VisualCharacter: shadowy, as an ally's) and disguised ones as they are
+// (InfantryClass and UnitClass GetDisguise, GetDisguiseHouse: the true
+// type and owner, as for an ally; IsDisguisedAs: not to the observer's
+// house), and a mission's player sees its allies' cloaked objects as a
+// multiplayer game's does (VisualCharacter: gamemd hid them in a
+// campaign). Observer_Watching: the current player is the observer;
+// Observer_House: `house` is the observer's; Campaign_Allies: from Delta 4.
+// Airburst_Weapon (delta4fixes.cpp; BulletClass::Detonate's airburst,
+// Gamma 6's splits): from Delta 4 each bomblet made from AirburstWeapon
+// keeps that weapon (BulletClass::WeaponType), so its detonation applies
+// what the weapon carries (RadLevel radiation and the like); gamemd made
+// them with none.
+void Airburst_Weapon(BulletClass * bomblet, WeaponTypeClass * weapon);
+// Warp_Reach (delta4fixes.cpp; TemporalClass::Update): from Delta 4 the
+// distance an open-topped passenger's temporal weapon holds a building at
+// (`limit`, leptons) grows by a quarter cell for each cell of the
+// building's foundation height and width, as the weapon's range does
+// (TechnoClass::InRange); gamemd measured to its centre against the bare
+// distance, so a big building in range was let go at once.
+int Warp_Reach(TechnoClass const * target, int limit);
+bool Observer_Watching();
+bool Observer_House(HouseClass const * house);
+bool Campaign_Allies();
+int Undeploy_Speed(BuildingClass const * building, int speedType);
+int Undeploy_Zone(BuildingClass const * building, int zone);
 // Cursor_Lift (delta4fixes.cpp; UnitClass::MouseOverObject's deploy
 // cursor, around gamemd's lift of the vehicle): from Delta 4 the objects
 // of the vehicle's cell keep their order, `before` true noting it and

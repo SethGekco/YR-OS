@@ -29,6 +29,11 @@ void BuildingClass::SetRallypoint(CellStruct const * cell, bool playEffect)
 		speedType = 6; // Amphibious
 		movementZone = MovementZone::AmphibiousCrusher;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): a WaterBound one's vehicle's.
+		speedType = Library::Delta4::Undeploy_Speed(this, speedType);
+		movementZone = static_cast<MovementZone>(Library::Delta4::Undeploy_Zone(this, static_cast<int>(movementZone)));
+	}
 	// The building's own cell (each coordinate divided by 256 toward zero).
 	CellStruct const own{static_cast<short>((Location.X + ((Location.X >> 31) & 0xFF)) >> 8),
 		static_cast<short>((Location.Y + ((Location.Y >> 31) & 0xFF)) >> 8)}; // +0x9C

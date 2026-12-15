@@ -34,6 +34,7 @@
 #include "graphics/surface.h"
 #include "graphics/zbuffer.h"
 #include "house/houseclass.h"
+#include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "session/sessionclass.h"
 
@@ -301,6 +302,21 @@ void TestBuildingVisual()
 	Check("building visual: allied one way: 5", visual(0, nullptr) == 5);
 	mine.Allies = 1u << 1;
 	Check("building visual: allied both ways: 3", visual(0, nullptr) == 3);
+	// Library Delta 4 (Phobos 0.4): allied both ways in a campaign, 3;
+	// the observer sees it.
+	SessionClass::Instance.GameMode = 0;
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Check("delta4 building visual: allies in a campaign: 3", visual(0, nullptr) == 3);
+	mine.Allies = 0;
+	friendly.Allies = 0;
+	Check("delta4 building visual: not allied, a campaign: 5", visual(0, nullptr) == 5);
+	HouseClass * const savedObserver = HouseClass::Observer;
+	HouseClass::Observer = &friendly;
+	Check("delta4 building visual: the observer: 3", visual(0, nullptr) == 3);
+	Library::Clear();
+	Check("building visual: the observer, no library: 5", visual(0, nullptr) == 5);
+	HouseClass::Observer = savedObserver;
 	Game::hWnd = savedWindow;
 	SessionClass::Instance.GameMode = savedMode;
 	HouseClass::CurrentPlayer = savedPlayer;

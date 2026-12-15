@@ -492,8 +492,9 @@ void TemporalClass::Update()
 			FPU::Chop_Multiply(dy, dy));
 		int const distance = FPU::Ftol(Math::sqrt(squares));
 		// LIBRARY Delta3 OpenTopped.WarpDistance= (Phobos 0.3): the transport's.
-		if (distance > (Library::Points ? Library::Delta3::Open_Warp_Distance(Owner)
-				: RulesClass::Instance->OpenToppedWarpDistance) * 256) { // 0x8871E0; +0xF60
+		// LIBRARY Delta4 (Phobos 0.4): a building's foundation as for range.
+		if (distance > (Library::Points ? Library::Delta4::Warp_Reach(Target, Library::Delta3::Open_Warp_Distance(Owner) * 256)
+				: RulesClass::Instance->OpenToppedWarpDistance * 256)) { // 0x8871E0; +0xF60
 			LetGo(); // 0x71ABC0
 			return;
 		}

@@ -1122,6 +1122,12 @@ bool InfantryClass::IsDisguisedAs(HouseClass * house) const
 	if (cell->DisguiseSensors_InclHouse(static_cast<unsigned>(house->ArrayIndex))) { // +0x30; 0x4870F0
 		return false;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): not to the observer.
+		if (Library::Delta4::Observer_House(house)) {
+			return false;
+		}
+	}
 	HouseClass * const shown = DisguisedAsHouse; // +0x51C
 	return shown == house || shown == nullptr || house->IsAlliedWith(shown);
 }
@@ -1130,7 +1136,9 @@ bool InfantryClass::IsDisguisedAs(HouseClass * house) const
 ObjectTypeClass * InfantryClass::GetDisguise(bool disguisedAgainstAllies) const
 {
 	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
-	if (Owner->IsAlliedWith(player) && !disguisedAgainstAllies) { // +0x21C; 0x4F9A50
+	// LIBRARY Delta4 (Phobos 0.4): the observer as an ally.
+	if ((Owner->IsAlliedWith(player) || (Library::Points && Library::Delta4::Observer_Watching()))
+		&& !disguisedAgainstAllies) { // +0x21C; 0x4F9A50
 		return Type; // +0x6C0
 	}
 	if (Disguise != nullptr) { // +0x518
@@ -1168,7 +1176,9 @@ ObjectTypeClass * InfantryClass::GetDisguise(bool disguisedAgainstAllies) const
 HouseClass * InfantryClass::GetDisguiseHouse(bool disguisedAgainstAllies) const
 {
 	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
-	if (Owner->IsAlliedWith(player) && !disguisedAgainstAllies) { // +0x21C; 0x4F9A50
+	// LIBRARY Delta4 (Phobos 0.4): the observer as an ally.
+	if ((Owner->IsAlliedWith(player) || (Library::Points && Library::Delta4::Observer_Watching()))
+		&& !disguisedAgainstAllies) { // +0x21C; 0x4F9A50
 		return Owner;
 	}
 	return DisguisedAsHouse != nullptr ? DisguisedAsHouse : player; // +0x51C

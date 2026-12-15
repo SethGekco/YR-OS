@@ -280,13 +280,17 @@ int BuildingClass::VisualCharacter(short specificOwner, HouseClass * whoIsAsking
 		CellStruct const cell{static_cast<short>(Location.X / 256), static_cast<short>(Location.Y / 256)}; // +0x9C
 		return MapClass::Instance.GetCellAt(cell)->IsSensedByHouse(whoIsAsking->ArrayIndex) ? 3 : 5; // 0x5657A0; +0x30; 0x4870D0
 	}
-	if (IsOwnedByCurrentPlayer || IsSensorVisibleToPlayer()) { // +0x41A; slot 202
+	// LIBRARY Delta4 (Phobos 0.4): the observer sees it.
+	if (IsOwnedByCurrentPlayer || IsSensorVisibleToPlayer() // +0x41A; slot 202
+		|| (Library::Points && Library::Delta4::Observer_Watching())) {
 		return 3;
 	}
 	if (Game::hWnd == nullptr) { // 0xB73550
 		return 3;
 	}
-	if (SessionClass::Instance.GameMode == 0 || Owner == nullptr || HouseClass::CurrentPlayer == nullptr) { // 0xA8B238; +0x21C; 0xA83D4C
+	// LIBRARY Delta4 (Phobos 0.4): allies' in a campaign too.
+	if ((SessionClass::Instance.GameMode == 0 && !(Library::Points && Library::Delta4::Campaign_Allies()))
+		|| Owner == nullptr || HouseClass::CurrentPlayer == nullptr) { // 0xA8B238; +0x21C; 0xA83D4C
 		return 5;
 	}
 	if (HouseClass::CurrentPlayer->IsAlliedWith(static_cast<HouseClass const *>(Owner)) // 0x4F9A50

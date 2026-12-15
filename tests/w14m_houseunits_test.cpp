@@ -15,6 +15,8 @@
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "team/taskforceclass.h"
 #include "team/teamclass.h"
@@ -320,6 +322,53 @@ void TestTeams()
 	Fill(rules.FillEarliestTeamProbability, 100);
 	Check("teams: nothing affordable, 100 percent, -1", pick() == -1);
 	house.Balance = 1000;
+
+	// Library Delta 4 (Phobos 0.4): t2 naval. The naval choice is picked
+	// first among the naval types (t2 alone), then the other among the
+	// rest (t1, then t3 joining: t1, t3), each with its two draws; the
+	// naval one is kept while it is not cleared.
+	types[2].Naval = true;
+	Fill(rules.FillEarliestTeamProbability, 0);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	{
+		Randomizer replay = world.Scenario.Random;
+		(void)replay.RandomRanged(0, 0x7FFFFFFE);
+		(void)replay.RandomRanged(0, 0);
+		(void)replay.RandomRanged(0, 0x7FFFFFFE);
+		int const k = replay.RandomRanged(0, 1);
+		int const expected[] = {1, 3};
+		Check("delta4: the other choice among the rest", pick() == expected[k]);
+		CheckIs("delta4: the naval choice", Library::Delta4::Naval_Pick(&house), 2);
+		Check("delta4: four draws", replay.Random() == world.Scenario.Random.Random());
+	}
+	{
+		Randomizer replay = world.Scenario.Random;
+		(void)replay.RandomRanged(0, 0x7FFFFFFE);
+		int const k = replay.RandomRanged(0, 1);
+		int const expected[] = {1, 3};
+		Check("delta4: the naval choice kept, the other picked", pick() == expected[k]
+			&& Library::Delta4::Naval_Pick(&house) == 2);
+		Check("delta4: two draws", replay.Random() == world.Scenario.Random.Random());
+	}
+	// A vehicle being chosen: only the naval choice is made.
+	Library::Delta4::Set_Naval_Pick(&house, -1);
+	house.ProducingUnitTypeIndex = 1;
+	house.AI_VehicleConstructionUpdate();
+	Check("delta4: the naval choice beside a vehicle chosen", house.ProducingUnitTypeIndex == 1
+		&& Library::Delta4::Naval_Pick(&house) == 2);
+	// Delta 3: one choice among all (t1, t2, t3).
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	{
+		Randomizer replay = world.Scenario.Random;
+		(void)replay.RandomRanged(0, 0x7FFFFFFE);
+		int const k = replay.RandomRanged(0, 2);
+		int const expected[] = {1, 2, 3};
+		Check("delta3: one choice among all", pick() == expected[k]);
+	}
+	Library::Clear();
+	types[2].Naval = false;
 
 	while (TeamClass::Array.Count > before) {
 		TeamClass::Array.RemoveItem(TeamClass::Array.Count - 1);

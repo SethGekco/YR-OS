@@ -6,6 +6,7 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
 #include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -57,12 +58,20 @@ int TechnoClass::VisualCharacter(short specificOwner, HouseClass * whoIsAsking) 
 		if (IsOwnedByCurrentPlayer) {
 			return 3;
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): the observer sees it.
+			if (Library::Delta4::Observer_Watching()) {
+				return 3;
+			}
+		}
 		// (The player is read without a null check here, as in the
 		// executable.)
 		if (CellUnder(Location)->IsSensedByHouse(HouseClass::CurrentPlayer->ArrayIndex)) { // 0xA83D4C
 			return 3;
 		}
-		if (SessionClass::Instance.GameMode == 0 || Owner == nullptr || HouseClass::CurrentPlayer == nullptr) { // 0xA8B238; +0x21C
+		// LIBRARY Delta4 (Phobos 0.4): allies' in a campaign too.
+		if ((SessionClass::Instance.GameMode == 0 && !(Library::Points && Library::Delta4::Campaign_Allies()))
+			|| Owner == nullptr || HouseClass::CurrentPlayer == nullptr) { // 0xA8B238; +0x21C
 			return 5;
 		}
 		if (!HouseClass::CurrentPlayer->IsAlliedWith(static_cast<HouseClass const *>(Owner))) { // 0x4F9A50

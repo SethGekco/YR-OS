@@ -27,6 +27,8 @@
 #include "runtime/fixes.h"
 #include "terraintype/terraintypeclass.h"
 #include "unittype/unittypeclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 
 #include <cstdio>
 
@@ -234,6 +236,25 @@ int main()
 		factory.SpecialItem = 0;
 		Check("abandoned again", factory.AbandonProduction() && Doomed::Destroyed == 2);
 		Check("a human house keeps its choice, a zero special item stays", house.ProducingUnitTypeIndex == 7 && factory.SpecialItem == 0);
+
+		// Library Delta 4 (Phobos 0.4): the computer's naval vehicle given
+		// up clears its naval choice and keeps the other.
+		house.IsHumanPlayer = false;
+		bool const wasNaval = unit.Naval;
+		int const wasIndex = unit.ArrayIndex;
+		unit.Naval = true;
+		unit.ArrayIndex = 4;
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Library::Delta4::Set_Naval_Pick(&house, 4);
+		factory.Object = new Doomed;
+		static_cast<Doomed *>(factory.Object)->Type = &unit;
+		Check("delta4: abandoned", factory.AbandonProduction() && Doomed::Destroyed == 3);
+		Check("delta4: the naval choice forgotten, the other kept", Library::Delta4::Naval_Pick(&house) == -1
+			&& house.ProducingUnitTypeIndex == 7);
+		Library::Clear();
+		unit.Naval = wasNaval;
+		unit.ArrayIndex = wasIndex;
 	}
 
 	// RulesClass::Instance stays: the unit types die at the return and tell

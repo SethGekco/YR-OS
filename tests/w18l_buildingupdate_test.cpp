@@ -41,6 +41,8 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
@@ -582,6 +584,41 @@ void TestFactoryStart()
 	running->Object = nullptr;
 	delete running;
 	b.Factory = nullptr;
+
+	// Library Delta 4 (Phobos 0.4): a shipyard makes the house's naval
+	// choice, a war factory its other one; Delta 3's shipyard the one
+	// choice, refused when that is not naval.
+	static Maker ship;
+	ship.ArrayIndex = 1;
+	ship.Naval = true;
+	UnitTypeClass * both[2] = {&maker, &ship};
+	{
+		LentArray<UnitTypeClass *> lentBoth(UnitTypeClass::Array, both, 2);
+		things->House.ProducingUnitTypeIndex = 0;
+		maker.Product = nullptr;
+		int const madeBefore = maker.Made;
+		b.Type->Naval = true;
+		Library::Clear();
+		Library::Select(Library::Id::Delta3);
+		Library::Delta4::Set_Naval_Pick(&things->House, 1);
+		b.BuildingClass::UpdateFactory();
+		Check("delta3 shipyard: the land choice refused", ship.Made == 0 && maker.Made == madeBefore && b.Factory == nullptr);
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Library::Delta4::Set_Naval_Pick(&things->House, 1); // Clear forgets it
+		b.BuildingClass::UpdateFactory();
+		Check("delta4 shipyard: the naval choice", ship.Made == 1 && ship.LastOwner == &things->House
+			&& maker.Made == madeBefore && b.Factory == nullptr);
+		b.Type->Naval = false;
+		b.BuildingClass::UpdateFactory();
+		Check("delta4 war factory: the other choice", ship.Made == 1 && maker.Made == madeBefore + 1);
+		Library::Delta4::Set_Naval_Pick(&things->House, -1);
+		b.Type->Naval = true;
+		b.BuildingClass::UpdateFactory();
+		Check("delta4 shipyard, no naval choice: the other refused", ship.Made == 1 && maker.Made == madeBefore + 1);
+		b.Type->Naval = false;
+		Library::Clear();
+	}
 	car->Type = &things->CarType;
 	delete car;
 	b.Type->Factory = AbstractType::None;

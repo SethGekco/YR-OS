@@ -92,7 +92,14 @@ int KickOutFoot(BuildingClass & self, TechnoClass * techno, CellStruct cell)
 	if (!type->Hospital && !type->Armory) {
 		self.Owner->UpdateAIState(techno->WhatAmI());
 		if (techno->WhatAmI() == AbstractType::Unit) {
-			self.Owner->ProducingUnitTypeIndex = -1; // +0x5650
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 (Phobos 0.4): a naval vehicle's choice.
+				if (!Library::Delta4::Naval_Done(self.Owner, techno)) {
+					self.Owner->ProducingUnitTypeIndex = -1;
+				}
+			} else {
+				self.Owner->ProducingUnitTypeIndex = -1; // +0x5650
+			}
 		}
 		if (techno->WhatAmI() == AbstractType::Infantry) {
 			self.Owner->ProducingInfantryTypeIndex = -1; // +0x5654

@@ -14,7 +14,10 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "event/eventclass.h"
+#include "ground/groundtype.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
+#include "map/mapclass.h"
 #include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "unittype/unittypeclass.h"
@@ -183,6 +186,34 @@ void TestCellClicked(World & world)
 	SessionClass::Instance.GameMode = 0;
 	Unsorted::MCVRedeploy = false;
 	type.ConstructionYard = false;
+
+	// Library Delta 4 (Phobos 0.4): a WaterBound building (SpeedType
+	// Float) undeploying into a ship looks for the rally cell as the ship
+	// moves (Float on water here, Foot not): the water cell clicked; Delta
+	// 3 looks for it as Foot, so not that cell.
+	UnitTypeClass ship;
+	ship.SpeedType = 5;
+	ship.MovementZone = static_cast<int>(MovementZone::Water);
+	type.UndeploysInto = &ship;
+	type.SpeedType = 5;
+	world.At(8, 8).Land = LandType::Water;
+	float & floats = GroundType::Array[static_cast<int>(LandType::Water)].Cost[5];
+	float const oldFloat = floats;
+	floats = 1.0f;
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	Check("delta3 water-bound: not the water cell", click(ActionMove)
+		&& !(Out().Count >= 1 && Archive(Out()[0], building, 8008, KindCell)));
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Check("delta4 water-bound: the water cell", click(ActionMove) && Out().Count == 2
+		&& Archive(Out()[0], building, 8008, KindCell) && OneTarget(Out()[1], EventType::Sell, 3, building));
+	type.SpeedType = -1;
+	Check("delta4 not water-bound: as before", click(ActionMove)
+		&& !(Out().Count >= 1 && Archive(Out()[0], building, 8008, KindCell)));
+	Library::Clear();
+	floats = oldFloat;
+	world.At(8, 8).Land = LandType::Clear;
 	type.UndeploysInto = nullptr;
 	ClearCost(0) = oldFoot;
 	ClearOut();

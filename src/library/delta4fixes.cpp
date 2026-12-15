@@ -78,10 +78,25 @@
 //   (Suicide_Damage).
 // - A soldier whose SpeedType moves on water or rock lives standing there
 //   (May_Stand).
+// - An airburst's bomblets keep AirburstWeapon (Airburst_Weapon).
+// - An open-topped temporal holds a building as far as its range reaches
+//   (Warp_Reach).
+// - No bib under the build-up shape (Bib_Hidden).
+// - The observer sees cloaked and disguised objects, and a mission's
+//   player its allies' cloaked ones (Observer_Watching, Observer_House,
+//   Campaign_Allies).
+// - A trigger team's transport made loaded is set up as if boarded
+//   (Team_Boarded).
+// - A WaterBound building's rally point is found for the vehicle it
+//   undeploys into (Undeploy_Speed, Undeploy_Zone).
+// - The computer picks and builds its naval vehicles apart from the others
+//   (Naval_Apart, Naval_Pick, Set_Naval_Pick, Pick_Mode, Pick_Skips,
+//   Naval_Producing, Naval_Done, Naval_Stuck).
 
 #include "library/delta4.h"
 
 #include "building/buildingclass.h"
+#include "bullet/bulletclass.h"
 #include "cell/cellclass.h"
 #include "foot/footclass.h"
 #include "locomotion/locomotionclass.h"
@@ -126,6 +141,8 @@ std::unordered_map<HouseTypeClass const *, int> houseRepairs; // the map's, a bi
 std::unordered_map<TechnoTypeClass const *, bool> sellable; // UndeploysInto.Sellable=
 std::unordered_map<FootClass const *, CellStruct> sensorsOn; // where each foot's sensors went on
 std::unordered_map<EBolt *, UnitClass const *> moreBolts; // bolts owned besides each vehicle's ElectricBolt
+std::unordered_map<HouseClass const *, int> navalPicks; // each computer house's naval vehicle choice
+int pickMode = -1;                                      // -1 every type, 0 not naval, 1 naval only
 std::vector<int> followIndex;        // each [Units] line's follower index (-1 none)
 std::vector<UnitClass *> followMade; // the vehicle each line put on the map
 
@@ -485,6 +502,164 @@ void Sensors_On(FootClass * foot, CellStruct * cell)
 	sensorsOn[foot] = *cell;
 }
 
+namespace {
+
+// A WaterBound building (its SpeedType Float) that undeploys: the vehicle.
+UnitTypeClass const * Undeployed_Vessel(BuildingClass const * building)
+{
+	if (!In_Series() || building == nullptr || building->Type == nullptr || building->Type->SpeedType != 5) {
+		return nullptr;
+	}
+	return building->Type->UndeploysInto;
+}
+
+} // namespace
+
+void Airburst_Weapon(BulletClass * bomblet, WeaponTypeClass * weapon)
+{
+	if (In_Series() && bomblet != nullptr) {
+		bomblet->WeaponType = weapon;
+	}
+}
+
+int Warp_Reach(TechnoClass const * target, int limit)
+{
+	if (!In_Series() || target == nullptr || target->WhatAmI() != AbstractType::Building) {
+		return limit;
+	}
+	BuildingTypeClass const * const type = static_cast<BuildingClass const *>(target)->Type;
+	return limit + (type->GetFoundationHeight(false) + type->GetFoundationWidth()) * 64;
+}
+
+bool Observer_Watching()
+{
+	return In_Series() && HouseClass::Observer != nullptr && HouseClass::CurrentPlayer == HouseClass::Observer;
+}
+
+bool Observer_House(HouseClass const * house)
+{
+	return In_Series() && house != nullptr && house == HouseClass::Observer;
+}
+
+bool Campaign_Allies()
+{
+	return In_Series();
+}
+
+bool Bib_Hidden(BuildingClass const * building)
+{
+	return In_Series() && building != nullptr && !building->ActuallyPlacedOnMap;
+}
+
+void Team_Boarded(FootClass * transport)
+{
+	if (!In_Series() || transport == nullptr) {
+		return;
+	}
+	TechnoTypeClass const * const type = transport->GetTechnoType();
+	if (type == nullptr) {
+		return;
+	}
+	FootClass * aboardLongest = nullptr;
+	for (ObjectClass * node = transport->Passengers.FirstPassenger; node != nullptr; node = node->NextObject) {
+		if ((node->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+			break;
+		}
+		FootClass * const passenger = static_cast<FootClass *>(node);
+		if (type->OpenTopped) {
+			transport->EnteredOpenTopped(passenger);
+		}
+		passenger->Transporter = transport;
+		aboardLongest = passenger;
+	}
+	if (type->Gunner && aboardLongest != nullptr) {
+		transport->ReceiveGunner(aboardLongest);
+	}
+}
+
+int Undeploy_Speed(BuildingClass const * building, int speedType)
+{
+	UnitTypeClass const * const vessel = Undeployed_Vessel(building);
+	return vessel != nullptr ? vessel->SpeedType : speedType;
+}
+
+int Undeploy_Zone(BuildingClass const * building, int zone)
+{
+	UnitTypeClass const * const vessel = Undeployed_Vessel(building);
+	return vessel != nullptr ? vessel->MovementZone : zone;
+}
+
+bool Naval_Apart(HouseClass const * house)
+{
+	return In_Series() && house != nullptr;
+}
+
+int Naval_Pick(HouseClass const * house)
+{
+	auto const found = navalPicks.find(house);
+	return found != navalPicks.end() ? found->second : -1;
+}
+
+void Set_Naval_Pick(HouseClass const * house, int index)
+{
+	if (index < 0) {
+		navalPicks.erase(house);
+		return;
+	}
+	navalPicks[house] = index;
+}
+
+void Pick_Mode(int mode)
+{
+	pickMode = mode;
+}
+
+bool Pick_Skips(TechnoTypeClass const * type)
+{
+	if (pickMode < 0 || type == nullptr || type->WhatAmI() != AbstractType::UnitType) {
+		return false;
+	}
+	return pickMode == 0 ? type->Naval : !type->Naval;
+}
+
+TechnoTypeClass * Naval_Producing(HouseClass const * house, BuildingClass const * factory, TechnoTypeClass * type)
+{
+	if (!Naval_Apart(house) || factory == nullptr || factory->Type == nullptr
+		|| factory->Type->Factory != AbstractType::UnitType || !factory->Type->Naval) {
+		return type;
+	}
+	int const naval = Naval_Pick(house);
+	if (naval < 0 || naval >= UnitTypeClass::Array.Count) {
+		return type;
+	}
+	return UnitTypeClass::Array.Items[naval];
+}
+
+bool Naval_Done(HouseClass const * house, ObjectClass const * object)
+{
+	if (!Naval_Apart(house) || object == nullptr || object->WhatAmI() != AbstractType::Unit) {
+		return false;
+	}
+	UnitTypeClass const * const type = static_cast<UnitClass const *>(object)->Type;
+	if (type == nullptr || !type->Naval || house->ProducingUnitTypeIndex == type->ArrayIndex) {
+		return false;
+	}
+	navalPicks.erase(house);
+	return true;
+}
+
+bool Naval_Stuck(HouseClass * house)
+{
+	if (!Naval_Apart(house)) {
+		return false;
+	}
+	int const naval = Naval_Pick(house);
+	if (naval < 0 || naval >= UnitTypeClass::Array.Count) {
+		return false;
+	}
+	return UnitTypeClass::Array.Items[naval]->FindFactory(true, true, true, house) == nullptr;
+}
+
 bool May_Stand(InfantryClass const * infantry, int land)
 {
 	if (!In_Series() || infantry == nullptr || infantry->Type == nullptr) {
@@ -787,6 +962,8 @@ void Reset_Fixes()
 	}
 	moreBolts.clear();
 	Follow_Start();
+	navalPicks.clear();
+	pickMode = -1;
 }
 
 } // namespace Delta4

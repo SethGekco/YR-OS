@@ -30,6 +30,8 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "layer/logicclass.h"
+#include "library/library.h"
 #include "locomotion/teleportlocomotionclass.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
@@ -357,8 +359,43 @@ void TestCreateGroup()
 		&& t->Veterancy.IsVeteran());
 	Check("group: full of ore (the tank's Storage)", a->Tiberium.GetAmount(0) == 10.0f
 		&& t->Tiberium.GetAmount(0) == 0.0f);
+	Check("group: no Transporter, not open-topped", a->Transporter == nullptr && b->Transporter == nullptr
+		&& !a->InOpenToppedTransport && t->CurrentWeaponNumber == 0);
 	DeleteAlive();
 	DeleteTeams(kit.team);
+
+	// Library Delta 4 (Phobos 0.4): an OpenTopped Gunner truck made loaded
+	// is set up as if the tanks had boarded: their Transporter, open-topped
+	// and in the logic layer, the one aboard longest (made first, last in
+	// the list) the gunner (its IFVMode, 2).
+	kit.tank->Made.clear();
+	kit.truck->Made.clear();
+	kit.truck->OpenTopped = true;
+	kit.truck->Gunner = true;
+	kit.tank->IFVMode = 2;
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	FootClass * const loaded = Reinforcements::CreateGroup(&kit.team);
+	Library::Clear();
+	if (kit.tank->Made.size() == 2 && kit.truck->Made.size() == 1) {
+		Vehicle * const first = kit.tank->Made[0];
+		Vehicle * const second = kit.tank->Made[1];
+		Check("delta4 group: the truck carries both", loaded == kit.truck->Made[0]
+			&& loaded->Passengers.FirstPassenger == second && second->NextObject == first);
+		Check("delta4 group: their Transporter", first->Transporter == loaded && second->Transporter == loaded);
+		Check("delta4 group: open-topped, in the logic", first->InOpenToppedTransport && second->InOpenToppedTransport
+			&& LogicClass::Instance.FindItemIndex(first) != -1 && LogicClass::Instance.FindItemIndex(second) != -1);
+		CheckIs("delta4 group: the first made the gunner", loaded->CurrentWeaponNumber, 2);
+		LogicClass::Instance.RemoveObject(first);
+		LogicClass::Instance.RemoveObject(second);
+	} else {
+		Check("delta4 group: made", false);
+	}
+	DeleteAlive();
+	DeleteTeams(kit.team);
+	kit.truck->OpenTopped = false;
+	kit.truck->Gunner = false;
+	kit.tank->IFVMode = 0;
 
 	// Not Full: no transports, no ore; the chain is the last made first.
 	// A veteran level of 0 is SetRookie(true): -0.25.

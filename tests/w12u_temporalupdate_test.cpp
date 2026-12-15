@@ -16,6 +16,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "runtime/pending.h"
 #include "temporal/temporalclass.h"
 #include "types/weapontypeclass.h"
@@ -146,6 +147,43 @@ void TestOpenTopped(World & world)
 	target.Location = CoordStruct{9000, 9000, 0};
 	a.weapon.Update();
 	CheckIs("in no transport: warps at any distance", a.weapon.WarpRemaining, 27);
+
+	// A 3x3 building whose centre is 600 leptons off: beyond 512, within
+	// the range's 512 + (3 + 3) * 64. Let go; Library Delta 4 (Phobos 0.4)
+	// holds it, a smaller one still let go.
+	{
+		BuildingTypeClass * const big = new BuildingTypeClass; // kept
+		big->Shape = Foundation::_3x3;
+		FakeBuilding * const block = new FakeBuilding; // kept
+		block->Type = big;
+		block->Owner = &House_Of(1);
+		block->Location = CoordStruct{1600 - 256, 1000 - 256, 0};
+		CoordStruct centre;
+		block->GetCoords(&centre);
+		Check("open-topped building: its centre 600 off", centre.X == 1600 && centre.Y == 1000);
+		a.owner.InOpenToppedTransport = true;
+		auto const warp = [&]() {
+			a.weapon.Target = block;
+			a.weapon.PrevTemporal = nullptr;
+			a.weapon.WarpRemaining = 100;
+			a.weapon.Update();
+			return a.weapon.Target == block && a.weapon.WarpRemaining == 95;
+		};
+		Library::Clear();
+		Library::Select(Library::Id::Delta3);
+		Check("delta3 open-topped building: let go", !warp());
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Check("delta4 open-topped building: held within its range", warp());
+		big->Shape = Foundation::_1x1;
+		block->Location = CoordStruct{1600, 1000, 0};
+		Check("delta4 open-topped building: 1x1 600 off, within 512 + 128", warp());
+		block->Location = CoordStruct{1700, 1000, 0};
+		Check("delta4 open-topped building: 1x1 700 off, let go", !warp());
+		Library::Clear();
+		a.weapon.Target = nullptr;
+		a.owner.InOpenToppedTransport = false;
+	}
 	world.Rules.OpenToppedWarpDistance = 0;
 }
 

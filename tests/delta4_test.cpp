@@ -3514,6 +3514,37 @@ void TestFollowers()
 	Library::Clear();
 }
 
+// The computer's naval choice: stuck when no factory can make it (none
+// stands here); not without a choice, nor before Delta 4. Pick_Skips by
+// the mode, vehicles only.
+void TestNavalChoice()
+{
+	using namespace Library::Delta4;
+	UnitTypeClass & boat = *new UnitTypeClass("D4NAVALBOAT"); // kept
+	boat.Naval = true;
+	UnitTypeClass & tank = *new UnitTypeClass("D4NAVALTANK"); // kept
+	HouseClass & house = *new HouseClass; // kept
+	Series(Library::Id::Delta3);
+	Set_Naval_Pick(&house, boat.ArrayIndex);
+	Check("delta3: not apart, not stuck", !Naval_Apart(&house) && !Naval_Stuck(&house));
+	Series(Library::Id::Delta4);
+	Check("delta4: apart", Naval_Apart(&house) && !Naval_Apart(nullptr));
+	CheckIs("delta4: no choice", Naval_Pick(&house), -1);
+	Check("delta4: no choice, not stuck", !Naval_Stuck(&house));
+	Set_Naval_Pick(&house, boat.ArrayIndex);
+	Check("delta4: no shipyard, stuck", Naval_Pick(&house) == boat.ArrayIndex && Naval_Stuck(&house));
+	Set_Naval_Pick(&house, -1);
+	CheckIs("delta4: cleared", Naval_Pick(&house), -1);
+	Check("pick: every type", !Pick_Skips(&boat) && !Pick_Skips(&tank));
+	Pick_Mode(0);
+	Check("pick 0: the boat skipped", Pick_Skips(&boat) && !Pick_Skips(&tank));
+	Pick_Mode(1);
+	Check("pick 1: the tank skipped", !Pick_Skips(&boat) && Pick_Skips(&tank) && !Pick_Skips(nullptr));
+	Set_Naval_Pick(&house, boat.ArrayIndex);
+	Library::Clear();
+	Check("forgotten by Clear", Naval_Pick(&house) == -1 && !Pick_Skips(&tank));
+}
+
 } // namespace
 
 int main()
@@ -3581,6 +3612,7 @@ int main()
 	TestFreeUnitSpeed();
 	TestBoltOwners();
 	TestFollowers();
+	TestNavalChoice();
 	ScenarioClass::Instance = savedScenario;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

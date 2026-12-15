@@ -204,7 +204,9 @@ void BuildingClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 			zShape, 0, zShapeX, zShapeY, 0); // 0x705E00
 	}
 
-	if (type->BibShape != nullptr && BState != 0) { // +0x1518; +0x534
+	// LIBRARY Delta4 (Phobos 0.4): none under the build-up shape.
+	if (type->BibShape != nullptr && BState != 0 // +0x1518; +0x534
+		&& !(Library::Points && Library::Delta4::Bib_Hidden(this))) {
 		int const light = static_cast<short>(MapClass::Instance.GetCellAt(origin)->Intensity_Normal)
 			+ static_cast<short>(type->ExtraLight);
 		int const height = TacticalClass::AdjustForZ(GetZ());

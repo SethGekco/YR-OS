@@ -25,6 +25,7 @@
 #include "bullettype/bullettypeclass.h"
 #include "building/buildingclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "runtime/fixes.h"
 #include "session/sessionclass.h"
@@ -146,6 +147,20 @@ void TestDisguise(Houses & h)
 	h.Enemy.Allies = 1u << 2;
 	Check("disguise: shows the asker's ally", unit.UnitClass::IsDisguisedAs(&h.Enemy));
 	h.Enemy.Allies = 0;
+	// Library Delta 4 (Phobos 0.4): not to the observer's house.
+	{
+		unit.DisguisedAsHouse = &h.Enemy;
+		HouseClass * const savedObserver = HouseClass::Observer;
+		HouseClass::Observer = &h.Enemy;
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Check("delta4 disguise: not to the observer", !unit.UnitClass::IsDisguisedAs(&h.Enemy)
+			&& unit.UnitClass::IsDisguisedAs(&h.Third) == false);
+		HouseClass::Observer = &h.Third;
+		Check("delta4 disguise: to another, as before", unit.UnitClass::IsDisguisedAs(&h.Enemy));
+		Library::Clear();
+		HouseClass::Observer = savedObserver;
+	}
 
 	unit.DisguisedAsHouse = nullptr;
 	unit.Type = nullptr;

@@ -220,6 +220,10 @@ FootClass * CreateGroup(TeamTypeClass * type)
 	}
 	if (others != nullptr && type->Full) {
 		transports->Passengers.AddPassenger(others); // +0x114; 0x4733A0
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): as if they had boarded.
+			Library::Delta4::Team_Boarded(transports);
+		}
 		if (unloads && transports->WhatAmI() == AbstractType::Aircraft) {
 			transports->Spawned = true; // +0x3D4
 		}

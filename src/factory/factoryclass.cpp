@@ -2,6 +2,7 @@
 
 #include "building/buildingclass.h"
 #include "game/globals.h"
+#include "library/delta4.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
@@ -184,7 +185,14 @@ bool FactoryClass::AbandonProduction()
 			Owner->ProducingInfantryTypeIndex = -1;
 		}
 		if (Object->WhatAmI() == AbstractType::Unit) {
-			Owner->ProducingUnitTypeIndex = -1;
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 (Phobos 0.4): a naval vehicle's choice.
+				if (!Library::Delta4::Naval_Done(Owner, Object)) {
+					Owner->ProducingUnitTypeIndex = -1;
+				}
+			} else {
+				Owner->ProducingUnitTypeIndex = -1;
+			}
 		}
 		if (Object->WhatAmI() == AbstractType::Aircraft) {
 			Owner->ProducingAircraftTypeIndex = -1;

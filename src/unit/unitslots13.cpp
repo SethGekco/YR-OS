@@ -271,6 +271,12 @@ bool UnitClass::IsDisguisedAs(HouseClass * house) const
 	if (cell->DisguiseSensors_InclHouse(static_cast<unsigned>(house->ArrayIndex))) { // +0x30; 0x4870F0
 		return false;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): not to the observer.
+		if (Library::Delta4::Observer_House(house)) {
+			return false;
+		}
+	}
 	HouseClass * const shown = DisguisedAsHouse; // +0x51C
 	return shown == house || shown == nullptr || house->IsAlliedWith(shown); // 0x4F9A50
 }

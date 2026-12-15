@@ -818,7 +818,20 @@ void TestExplosion()
 		Check("airburst: from the bullet, falling at 9", shot.Moves == 1 && SameCoord(shot.From, bullet.Location)
 			&& Near(shot.Flight.Z, 9.0 * Math::sin(AirburstPitch), 1e-12) && shot.Flight.Z < -8.99
 			&& Near(std::sqrt(shot.Flight.X * shot.Flight.X + shot.Flight.Y * shot.Flight.Y), across, across * 1e-3));
+		Check("airburst: no weapon kept", shot.WeaponType == nullptr);
 	}
+	DropShots();
+	// Library Delta 4 (Phobos 0.4): each bomblet keeps AirburstWeapon.
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	bullet.Detonate(bullet.Location);
+	Library::Clear();
+	CheckIs("delta4 airburst: nine bomblets", static_cast<long long>(shots.size()), 9);
+	bool kept = shots.size() == 9;
+	for (std::size_t i = 0; i < shots.size(); ++i) {
+		kept = kept && shots[i]->WeaponType == &burst;
+	}
+	Check("delta4 airburst: each keeps the weapon", kept);
 	DropShots();
 	Platform_ClearComClasses();
 	world->Rules.MaxDamage = 0;

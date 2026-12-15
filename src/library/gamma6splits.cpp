@@ -5,6 +5,7 @@
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta4.h"
 #include "library/gamma11.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -153,6 +154,7 @@ void Split(BulletClass * bullet, SplitKeys const & keys, WeaponTypeClass * weapo
 		BulletClass * const made = weapon->Projectile->CreateBullet(aim, bullet->Owner, weapon->Damage, weapon->Warhead,
 			weapon->Speed, weapon->Bright);
 		if (made != nullptr) {
+			Delta4::Airburst_Weapon(made, weapon); // Delta 4 (Phobos 0.4): the weapon kept
 			Drop(made, bullet->Location, weapon);
 		}
 	}
@@ -175,6 +177,7 @@ void Spread(BulletClass * bullet, double spread, WeaponTypeClass * weapon, bool 
 			BulletClass * const made = weapon->Projectile->CreateBullet(cell, bullet->Owner, weapon->Damage, weapon->Warhead,
 				50, false);
 			if (made != nullptr) {
+				Delta4::Airburst_Weapon(made, weapon); // Delta 4 (Phobos 0.4): the weapon kept
 				Drop(made, bullet->Location, weapon);
 			}
 		}

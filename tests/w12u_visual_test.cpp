@@ -13,6 +13,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "session/sessionclass.h"
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
@@ -112,6 +113,30 @@ void TestCloaked()
 	fx->them.Allies = 1u << 0;
 	Check("cloaked: allied the other way, hidden", Look(unit) == 5);
 	fx->them.Allies = 0;
+
+	// Library Delta 4 (Phobos 0.4): allies both ways in a campaign,
+	// shadowy; an enemy's still hidden; the observer sees it. Delta 3 as
+	// before.
+	SessionClass::Instance.GameMode = 0;
+	fx->me.Allies = 1u << 1;
+	fx->them.Allies = 1u << 0;
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	Check("delta3 cloaked: allies in a campaign, hidden", Look(unit) == 5);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Check("delta4 cloaked: allies in a campaign, shadowy", Look(unit) == 3);
+	fx->me.Allies = 0;
+	fx->them.Allies = 0;
+	Check("delta4 cloaked: an enemy in a campaign, hidden", Look(unit) == 5);
+	HouseClass * const observer = HouseClass::Observer;
+	HouseClass::Observer = &fx->me;
+	Check("delta4 cloaked: the observer sees it", Look(unit) == 3);
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	Check("delta3 cloaked: the observer does not", Look(unit) == 5);
+	Library::Clear();
+	HouseClass::Observer = observer;
 	SessionClass::Instance.GameMode = 0;
 	Game::hWnd = window;
 	HouseClass::CurrentPlayer = player;

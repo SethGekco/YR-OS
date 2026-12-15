@@ -557,11 +557,17 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		facing = (facing + 1) & 7;
 		BulletClass * const bullet = projectile->CreateBullet(target, Owner, weapon->Damage, weapon->Warhead, 50, false); // +0xA4, +0xAC; 0x46B050
 		if (bullet != nullptr) {
+			if constexpr (Library::Points) {
+				Library::Delta4::Airburst_Weapon(bullet, weapon); // LIBRARY Delta4 (Phobos 0.4)
+			}
 			DropBomblet(bullet, Location, weapon);
 		}
 	}
 	BulletClass * const bullet = projectile->CreateBullet(cell, Owner, weapon->Damage, weapon->Warhead, 50, false);
 	if (bullet != nullptr) {
+		if constexpr (Library::Points) {
+			Library::Delta4::Airburst_Weapon(bullet, weapon); // LIBRARY Delta4 (Phobos 0.4)
+		}
 		DropBomblet(bullet, Location, weapon);
 	}
 }

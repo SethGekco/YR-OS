@@ -10,6 +10,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
@@ -151,6 +152,12 @@ void PickForTeams(HouseClass & house, AbstractType kind, DynamicVectorClass<Obje
 			continue;
 		}
 		Type * const type = types.Items[i];
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): naval vehicles and others apart.
+			if (Library::Delta4::Pick_Skips(type)) {
+				continue;
+			}
+		}
 		if (house.CanBuild(type, false, false) == CanBuildResult::Unbuildable) { // 0x4F7870
 			continue;
 		}
@@ -212,6 +219,17 @@ void PickForTeams(HouseClass & house, AbstractType kind, DynamicVectorClass<Obje
 // UnitClass::Array, UnitTypeClass::Array, ProducingUnitTypeIndex.
 int HouseClass::AI_VehicleConstructionUpdate()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): a naval vehicle is chosen apart, for
+		// the shipyards, while the war factories build on.
+		if (Library::Delta4::Naval_Apart(this) && Library::Delta4::Naval_Pick(this) == -1) {
+			int naval = -1;
+			Library::Delta4::Pick_Mode(1);
+			PickForTeams(*this, AbstractType::UnitType, UnitClass::Array, UnitTypeClass::Array, naval);
+			Library::Delta4::Pick_Mode(-1);
+			Library::Delta4::Set_Naval_Pick(this, naval);
+		}
+	}
 	if (ProducingUnitTypeIndex != -1) { // +0x5650
 		return 15;
 	}
@@ -247,7 +265,13 @@ int HouseClass::AI_VehicleConstructionUpdate()
 		}
 	}
 
+	if constexpr (Library::Points) {
+		Library::Delta4::Pick_Mode(Library::Delta4::Naval_Apart(this) ? 0 : -1); // LIBRARY Delta4: not naval
+	}
 	PickForTeams(*this, AbstractType::UnitType, UnitClass::Array, UnitTypeClass::Array, ProducingUnitTypeIndex); // 0x8B410C; 0xA83CE4
+	if constexpr (Library::Points) {
+		Library::Delta4::Pick_Mode(-1);
+	}
 	return 15;
 }
 

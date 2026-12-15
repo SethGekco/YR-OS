@@ -25,6 +25,7 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "convert/convertclass.h"
+#include "library/library.h"
 #include "radar/radarclass.h"
 #include "types/technotypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -226,6 +227,28 @@ void Test_DrawIt()
 	building.BuildingClass::DrawIt(&location, &bounds);
 	drawn();
 	Check("draw: no bib in the build-up state", draws.size() == 1 && draws[0].Shape == image.Get());
+	// Made but not yet placed (BState -1, not ActuallyPlacedOnMap): the
+	// build-up shape, and the bib; Library Delta 4 (Phobos 0.4) leaves the
+	// bib out.
+	building.BState = -1;
+	building.ActuallyPlacedOnMap = false;
+	building.BuildingClass::DrawIt(&location, &bounds);
+	drawn();
+	Check("draw: not yet placed, the bib too", draws.size() == 2 && draws[1].Shape == bib.Get());
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	building.BuildingClass::DrawIt(&location, &bounds);
+	drawn();
+	Check("delta4 draw: not yet placed, no bib", draws.size() == 1 && draws[0].Shape == image.Get());
+	building.ActuallyPlacedOnMap = true;
+	building.BState = 1;
+	type.Buildup = nullptr;
+	building.BuildingClass::DrawIt(&location, &bounds);
+	drawn();
+	Check("delta4 draw: placed, the bib", draws.size() == 2 && draws[1].Shape == bib.Get());
+	Library::Clear();
+	building.BState = 0;
+	type.Buildup = image.Get();
 
 	// Sold out of the build-up state: the animations turn invisible.
 	FakeAnim anim;

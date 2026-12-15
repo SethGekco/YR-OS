@@ -18,6 +18,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha4.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -488,6 +489,12 @@ void HouseClass::Update()
 			if (ProducingAircraftTypeIndex != -1
 				&& AircraftTypeClass::Array.Items[ProducingAircraftTypeIndex]->FindFactory(true, true, true, this) == nullptr) { // 0xA8B21C
 				stuck = true;
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 (Phobos 0.4): the naval choice too.
+				if (Library::Delta4::Naval_Stuck(this)) {
+					stuck = true;
+				}
 			}
 			if (stuck) {
 				AI_BaseConstructionUpdate();

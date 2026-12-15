@@ -336,6 +336,9 @@ bool HouseClass::AI_RaiseMoney(int urgency)
 		ProducingInfantryTypeIndex = -1; // +0x5654
 		ProducingAircraftTypeIndex = -1; // +0x5658
 		ProducingBuildingTypeIndex = -1; // +0x564C
+		if constexpr (Library::Points) {
+			Library::Delta4::Set_Naval_Pick(this, -1); // LIBRARY Delta4: the naval choice too
+		}
 
 		if (goal == Goal::Harvester) {
 			AIState_1E4 = 2; // +0x1E4

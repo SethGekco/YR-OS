@@ -25,6 +25,7 @@
 
 #include <cstring>
 
+#include "library/library.h"
 #include "runtime/fpu.h"
 #include "unittype/unittypeclass.h"
 
@@ -112,6 +113,19 @@ int main()
 			&& unit.GetDisguiseHouse(true) == &mask);
 		HouseClass::CurrentPlayer = &enemy;
 		Check("disguise: an enemy sees the disguise", unit.GetDisguise(false) == &costume && unit.GetDisguiseHouse(false) == &mask);
+		// Library Delta 4 (Phobos 0.4): the observer sees through it.
+		{
+			HouseClass * const savedObserver = HouseClass::Observer;
+			HouseClass::Observer = &enemy;
+			Library::Clear();
+			Library::Select(Library::Id::Delta4);
+			Check("delta4 disguise: the observer sees the real type and house", unit.GetDisguise(false) == &type
+				&& unit.GetDisguiseHouse(false) == &owner);
+			Check("delta4 disguise: unless the disguise is asked for", unit.GetDisguise(true) == &costume);
+			Library::Clear();
+			Check("disguise: the observer, no library: the disguise", unit.GetDisguise(false) == &costume);
+			HouseClass::Observer = savedObserver;
+		}
 		HouseClass::CurrentPlayer = nullptr;
 		Check("disguise: no player sees the disguise", unit.GetDisguise(false) == &costume && unit.GetDisguiseHouse(false) == &mask);
 
