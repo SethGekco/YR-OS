@@ -24,6 +24,8 @@
 #include "infantry/infantryclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "locomotion/teleportlocomotionclass.h"
 #include "map/mapclass.h"
@@ -485,6 +487,37 @@ void TestProcess()
 		loco.State = -3;
 		loco.Process();
 		Check("held, a negative state: nothing", loco.State == -3 && loco.Waits == 2);
+
+		// Library Delta 4: [General] ChronoSpherePreDelay=10 holds it
+		// first, ChronoSphereDelay=25 replaces the 60; a type's own.
+		CCINIClass rules;
+		rules.WriteString("General", "ChronoSphereDelay", "25");
+		rules.WriteString("General", "ChronoSpherePreDelay", "10");
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Library::Delta4::Read_AI_Chrono_Rules(&rules);
+		tank.BeingWarpedOut = false;
+		loco.State = 0;
+		Unsorted::CurrentFrame = 200;
+		loco.Process();
+		Check("delta4 ChronoSpherePreDelay=10: held first", !tank.BeingWarpedOut && loco.State == 0);
+		Unsorted::CurrentFrame = 209;
+		loco.Process();
+		Check("delta4: still held", !tank.BeingWarpedOut && loco.State == 0);
+		Unsorted::CurrentFrame = 210;
+		loco.Process();
+		Check("delta4 ChronoSphereDelay=25: warped out, 25 frames", tank.BeingWarpedOut && loco.State == 1
+			&& loco.Timer.StartTime == 210 && loco.Timer.TimeLeft == 25);
+		INIClass art;
+		art.WriteString(tank.Type->ID, "ChronoSphereDelay", "7");
+		art.WriteString(tank.Type->ID, "ChronoSpherePreDelay", "0");
+		Library::Delta4::Read_Chrono_Sphere_Keys(tank.Type, &art);
+		tank.BeingWarpedOut = false;
+		loco.State = 0;
+		loco.Process();
+		Check("delta4: the type's own: no wait, 7 frames", tank.BeingWarpedOut && loco.State == 1 && loco.Timer.TimeLeft == 7);
+		Library::Clear();
+		tank.BeingWarpedOut = false;
 		tank.IsImmobilized = false;
 		loco.State = 0;
 	}

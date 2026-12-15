@@ -20,6 +20,8 @@
 #include "graphics/voxeldraw.h"
 #include "graphics/voxlib.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "runtime/indexclass.h"
 #include "tactical/tacticalclass.h"
@@ -293,7 +295,8 @@ VoxelDraw::DrawnArea TechnoClass::RenderVoxelShadow(VoxelStruct const * voxel, M
 	Matrix3D scale;
 	Matrix3D_MakeIdentity(&scale); // 0x5AE860
 	if (GetTechnoType()->ConsideredAircraft) { // +0xD96
-		Matrix3D_Scale(&scale, 0.5f); // 0x5AEA10
+		// LIBRARY Delta4 AirShadowBaseScale=, HeightShadowScaling= (Phobos 0.4).
+		Matrix3D_Scale(&scale, Library::Points ? Library::Delta4::Air_Shadow_Scale(this, 0.5f) : 0.5f); // 0x5AEA10
 	}
 	VoxelDraw::Begin(); // 0x753E00
 	Matrix3D view;
@@ -335,7 +338,9 @@ void TechnoClass::DrawVoxelShadow(VoxelStruct const * voxel, int section, int ke
 		return;
 	}
 	if (key != -1) {
-		if (cache != nullptr && !GetTechnoType()->DisableShadowCache) { // +0xDBF
+		// LIBRARY Delta4 HeightShadowScaling= (Phobos 0.4): not cached.
+		if (cache != nullptr && !GetTechnoType()->DisableShadowCache // +0xDBF
+			&& !(Library::Points && Library::Delta4::Shadow_Uncached(this))) {
 			// IndexClass::operator[] inlined (this instantiation's copies:
 			// the compare 0x710860, the search 0x710890; its zero 0xB78824).
 			VoxelCacheStruct * const cached = (*cache)[key];

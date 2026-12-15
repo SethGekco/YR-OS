@@ -16,11 +16,13 @@
 #include "ini/cciniclass.h"
 #include "library/delta1.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "spawn/spawnmanagerclass.h"
 #include "types/tiberiumclass.h"
 #include "types/warheadtypeclass.h"
+#include "unittype/unittypeclass.h"
 
 #include <cstdio>
 #include <initializer_list>
@@ -242,6 +244,25 @@ void TestGeneral()
 	TiberiumClass::Array.Count = 1;
 	CheckIs("an index past the list: none", Library::Delta3::Storage_Index(), -1);
 	TiberiumClass::Array.Count = 2;
+
+	// Delta 4: [TechnoType] ForbidParallelAIQueues=yes, for that type
+	// only.
+	CCINIClass plain;
+	UnitTypeClass & lone = *new UnitTypeClass("D4PLONE"); // kept
+	UnitTypeClass & many = *new UnitTypeClass("D4PMANY"); // kept
+	CCINIClass types;
+	types.WriteString("D4PLONE", "ForbidParallelAIQueues", "yes");
+	Read({Library::Id::Delta3}, plain, {});
+	Library::Delta4::Read_Parallel_Keys(&lone, &types);
+	Check("Delta3: a type's ForbidParallelAIQueues= not read", !Library::Delta4::Parallel_Type_Forbidden(&idle, &lone));
+	Read({Library::Id::Delta4}, plain, {&lone});
+	Library::Read_Techno_Type(&lone, &types);
+	Check("Delta4 without the kind's key: parallel", !Library::Delta3::Parallel_Forbidden(&idle));
+	Check("Delta4 ForbidParallelAIQueues=yes: the type waits", Library::Delta4::Parallel_Type_Forbidden(&idle, &lone));
+	Check("Delta4: another type goes on", !Library::Delta4::Parallel_Type_Forbidden(&idle, &many));
+	busy.Factory = nullptr;
+	Check("Delta4: no other producing: goes on", !Library::Delta4::Parallel_Type_Forbidden(&idle, &lone));
+	busy.Factory = working;
 
 	Library::Clear();
 	for (FakeBuilding * building : {&idle, &busy, &docks, &docks2, &camp, &camp2}) {

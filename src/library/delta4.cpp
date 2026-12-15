@@ -309,6 +309,8 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Spawn_Keys(type, ini);
 	Read_Landing_Keys(type, ini);
 	Read_Wake_Keys(type, ini);
+	Read_Chrono_Sphere_Keys(type, ini);
+	Read_Parallel_Keys(type, ini);
 	Read_Building_Type_Keys(type, ini);
 	Read_Deploy_Ammo_Keys(type, ini);
 	Read_Build_Limit_Keys(type, ini);

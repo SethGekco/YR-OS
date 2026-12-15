@@ -150,6 +150,11 @@ void AircraftClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 			FacingType const along = (cell->Flags & BridgeDir) != 0 ? FacingType::North : FacingType::West;
 			bridge = (cell->GetNeighbourCell(along)->Flags & BridgeHead) != 0; // 0x481810
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 HeightShadowScaling= (Phobos 0.4): the height
+			// the shadow is scaled by.
+			Library::Delta4::Shadow_Height(this, height);
+		}
 		if (bridge) {
 			self->SetHeight(InitialValues::g_889ebc);
 			shadow.Y -= TacticalClass::AdjustForZ(InitialValues::g_889ebc); // 0x6D20E0
@@ -163,6 +168,9 @@ void AircraftClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 			Matrix3D_MatrixMultiply(&product, GetVoxelDefaultMatrix(&camera), &shadowMatrix); // 0x754BE0; 0x5AF980
 			self->DrawLocomotorShadow(&Type->MainVoxel, Type->ShadowIndex, shadowKey.Value, &Type->VoxelShadowCache,
 				bounds, &shadow, &product, true, nullptr, Point2D{0, 0}); // 0x4DB0D0; +0x7FC, +0x26C
+		}
+		if constexpr (Library::Points) {
+			Library::Delta4::Shadow_Height(nullptr, 0);
 		}
 		self->SetHeight(height);
 		self->FrozenStill = still;
@@ -182,8 +190,9 @@ void AircraftClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 										 : scenario->NormalLighting.Level; // +0x3544
 		int const lift = GetHeight() / (InitialValues::g_889ec8 + InitialValues::g_889ec8) * level;
 		CellClass const * const lit = MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y});
+		// LIBRARY Delta4 AircraftLevelLightMultiplier= (Phobos 0.4).
 		int const brightness = static_cast<short>(lit->Intensity_Normal) // +0x10A
-			+ RulesClass::Instance->ExtraAircraftLight + lift; // 0x8871E0; +0x17DC
+			+ RulesClass::Instance->ExtraAircraftLight + (Library::Points ? Library::Delta4::Aircraft_Lift(lift) : lift); // 0x8871E0; +0x17DC
 
 		// The body: the draw matrix keyed by the frame's low five bits,
 		// at the point, untinted.

@@ -242,8 +242,10 @@ void BuildingClass::UpdateFactory()
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 (Ares 0.1): one factory of a kind at a time;
-		// Delta3 ForbidParallelAIQueues.* (Phobos 0.3): for the kinds named.
-		if (Library::Gamma1::Parallel_Blocked(this) || Library::Delta3::Parallel_Forbidden(this)) {
+		// Delta3 ForbidParallelAIQueues.* (Phobos 0.3): for the kinds named;
+		// Delta4 ForbidParallelAIQueues= (Phobos 0.4): for the types named.
+		if (Library::Gamma1::Parallel_Blocked(this) || Library::Delta3::Parallel_Forbidden(this)
+			|| Library::Delta4::Parallel_Type_Forbidden(this, type)) {
 			return;
 		}
 	}

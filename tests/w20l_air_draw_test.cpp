@@ -34,6 +34,8 @@
 #include "graphics/voxelcachestruct.h"
 #include "graphics/voxlib.h"
 #include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
@@ -397,6 +399,24 @@ void TestDraw(ShapeSpy::Spy & spy)
 	Check("draw: the nuclear flash does not light aircraft", Body(*plane, 2, 2, 333));
 	NukeFlash::Status = 0;
 	PsyDom::Status = 0;
+	// Library Delta 4: AircraftLevelLightMultiplier=200% doubles the
+	// height's share (3, 6); 0.5 halves it (1, toward zero).
+	{
+		CCINIClass rules;
+		rules.WriteString("AudioVisual", "AircraftLevelLightMultiplier", "200%");
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Library::Delta4::Read_Looks_Rules(&rules);
+		Draw(spy, *plane);
+		Check("delta4 AircraftLevelLightMultiplier=200%: twice the share", Body(*plane, 2, 2, 336));
+		rules.WriteString("AudioVisual", "AircraftLevelLightMultiplier", "0.5");
+		Library::Delta4::Read_Looks_Rules(&rules);
+		Draw(spy, *plane);
+		Check("delta4 AircraftLevelLightMultiplier=0.5: half, toward zero", Body(*plane, 2, 2, 331));
+		Library::Clear();
+		Draw(spy, *plane);
+		Check("out of the series: gamemd's share", Body(*plane, 2, 2, 333));
+	}
 
 	// Berzerk and under the Iron Curtain: gamemd draws an aircraft
 	// untinted at its own light; Library Delta 4 (Phobos 0.4) as a voxel

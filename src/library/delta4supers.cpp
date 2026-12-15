@@ -28,6 +28,17 @@
 // SW.PostDependent= when it has one, Ares' key read here too). In the
 // series the chosen weapons fire by their own index (AI_Fire_Index;
 // gamemd hands the kind as the index).
+//
+// [General] ChronoSphereDelay= (60) and ChronoSpherePreDelay= (0), and the
+// same keys on a TechnoType (not given: [General]'s): a unit a Type=
+// ChronoSphere/ChronoWarp weapon moves (TeleportLocomotionClass, held
+// with IsImmobilized) shows as warped out for ChronoSphereDelay= frames
+// before it jumps (gamemd: 60, fixed), after waiting ChronoSpherePreDelay=
+// frames held where it is (gamemd: none). Modelled: the page says both
+// delays are the warp-in's, before and after the jump, without naming
+// which gamemd wait each replaces; the defaults keep gamemd's timing (the
+// wait after landing stays ChronoDelay='s, Delta 2's per type). The wait
+// is kept by the unit's UniqueID, not saved.
 
 #include "library/delta4.h"
 
@@ -36,6 +47,8 @@
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
+#include "foot/footclass.h"
+#include "game/globals.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
@@ -80,6 +93,11 @@ std::vector<SuperWeaponTypeClass const *> chain; // the weapons firing, SW.Next=
 std::string chronoSphere; // [General] AIChronoSphereSW=
 std::string chronoWarp;   // [General] AIChronoWarpSW=
 std::unordered_map<SuperWeaponTypeClass const *, std::string> postDependents; // SW.PostDependent=
+int sphereDelay = 60;   // [General] ChronoSphereDelay=
+int spherePreDelay = 0; // [General] ChronoSpherePreDelay=
+std::unordered_map<TechnoTypeClass const *, int> typeDelays;    // ChronoSphereDelay=
+std::unordered_map<TechnoTypeClass const *, int> typePreDelays; // ChronoSpherePreDelay=
+std::unordered_map<int, int> preWaits; // a unit's UniqueID: the frame its pre-delay ends
 
 Super_Keys const * Keys_Of(SuperWeaponTypeClass const * type)
 {
@@ -287,6 +305,57 @@ void Read_AI_Chrono_Rules(CCINIClass * ini)
 	if (ini->ReadString("General", "AIChronoWarpSW", "", value, sizeof(value)) > 0) {
 		chronoWarp = value;
 	}
+	sphereDelay = ini->ReadInteger("General", "ChronoSphereDelay", sphereDelay);
+	spherePreDelay = ini->ReadInteger("General", "ChronoSpherePreDelay", spherePreDelay);
+}
+
+void Read_Chrono_Sphere_Keys(TechnoTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	if (ini->Exists(type->ID, "ChronoSphereDelay")) {
+		typeDelays[type] = ini->ReadInteger(type->ID, "ChronoSphereDelay", sphereDelay);
+	}
+	if (ini->Exists(type->ID, "ChronoSpherePreDelay")) {
+		typePreDelays[type] = ini->ReadInteger(type->ID, "ChronoSpherePreDelay", spherePreDelay);
+	}
+}
+
+int Chrono_Sphere_Delay(FootClass * foot, int stock)
+{
+	if (!In_Series() || foot == nullptr) {
+		return stock;
+	}
+	auto const found = typeDelays.find(foot->GetTechnoType());
+	return found != typeDelays.end() ? found->second : sphereDelay;
+}
+
+bool Chrono_Pre_Wait(FootClass * foot)
+{
+	if (!In_Series() || foot == nullptr) {
+		return false;
+	}
+	auto const own = typePreDelays.find(foot->GetTechnoType());
+	int const delay = own != typePreDelays.end() ? own->second : spherePreDelay;
+	auto const found = preWaits.find(foot->UniqueID);
+	if (delay <= 0) {
+		if (found != preWaits.end()) {
+			preWaits.erase(found);
+		}
+		return false;
+	}
+	int const now = Unsorted::CurrentFrame;
+	if (found == preWaits.end()) {
+		preWaits[foot->UniqueID] = now + delay;
+		return true;
+	}
+	// Still ahead (not one left from an earlier game's later frames).
+	if (found->second > now && found->second - now <= delay) {
+		return true;
+	}
+	preWaits.erase(found);
+	return false;
 }
 
 void Super_Launched(SuperClass * super, CellStruct const & cell)
@@ -350,6 +419,11 @@ void Reset_Super_Launch()
 	chronoSphere.clear();
 	chronoWarp.clear();
 	postDependents.clear();
+	sphereDelay = 60;
+	spherePreDelay = 0;
+	typeDelays.clear();
+	typePreDelays.clear();
+	preWaits.clear();
 }
 
 } // namespace Delta4

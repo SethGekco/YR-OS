@@ -10,6 +10,7 @@
 #include "library/alpha2.h"
 #include "library/alpha5.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -1764,8 +1765,11 @@ void CellClass::DrawOverlay(Point2D const & location, RectangleStruct const & bo
 	Point2D offset;
 	GetOverlayDrawOffset(&offset);
 	bool const bridgeOwner = (Flags & static_cast<unsigned>(CellFlag::BridgeOwner)) != 0; // +0x140
-	// A bridge owner cell counts four levels higher.
-	int const height = (static_cast<signed char>(Level) + (bridgeOwner ? 4 : 0)) * 15; // +0x11B
+	// A bridge owner cell counts four levels higher. LIBRARY Delta4 (Phobos
+	// 0.4): the art's ZAdjust= on top (the depth is -2 less this).
+	int const height = Library::Points
+		? (static_cast<signed char>(Level) + (bridgeOwner ? 4 : 0)) * 15 - Library::Delta4::Overlay_ZAdjust(type)
+		: (static_cast<signed char>(Level) + (bridgeOwner ? 4 : 0)) * 15; // +0x11B
 	Point2D where{location.X + offset.X - bounds.X, offset.Y + location.Y - bounds.Y};
 	if (LightConvert == nullptr) { // +0x34
 		InitLightConvert(nullptr, 0x10000, 0, 1000, 1000, 1000); // 0x483E30

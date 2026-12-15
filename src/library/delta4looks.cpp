@@ -26,6 +26,52 @@
 // (no): the pause menu's background (BKGDxx(Y).SHP) centred in the space
 // left of the credits column instead of at its top left
 // (OwnerDraw::LayoutSideArt; uimd.ini read once, kept across games).
+// [AudioVisual] IronCurtain.ExtraTintIntensity= and
+// ForceShield.ExtraTintIntensity= (0.0): added (x 1000) to the light of a
+// techno under the Iron Curtain or a force shield
+// (TechnoClass::GetEffectTintIntensity; modelled: kept within gamemd's 0
+// to 2000). [AudioVisual] ColorAddUse8BitRGB= (no): [ColorAdd]'s entries
+// read as 0 to 255 for each of red, green and blue (taken down to gamemd's
+// 5, 6 and 5 bits as read, RulesClass::Read_ColorAdd), for
+// LaserTargetColor=, IronCurtainColor=, BerserkColor= and
+// ForceShieldColor=. artmd.ini [InfantryType image] OnlyUseLandSequences=
+// (no): yes keeps an infantry's land sequences in water (InfantryClass::
+// PlayAnim; no Swim, Tread, WetIdle, WetDie or WetAttack); entering and
+// leaving the water still sounds.
+//
+// [AudioVisual] AircraftLevelLightMultiplier= (1.0) and
+// JumpjetLevelLightMultiplier= (0.0), plain or a percent: how much of the
+// level lighting a craft in the air takes for its height (the height over
+// twice a level times the ambient level). An aircraft's share is
+// gamemd's times the first (Aircraft_Lift, AircraftClass::DrawIt). A
+// jumpjet vehicle or infantry in the air, not on a bridge, takes the
+// share times the second on top of its cell's light (Jumpjet_Lift;
+// UnitClass::DrawIt and InfantryClass::DrawIt where gamemd adds none,
+// the ambient level the storm's, the dominator's, the nuclear flash's or
+// the normal lighting's as on a bridge). Modelled: an infantry jumpjet
+// raised over a DrawDarkenIfInAir cell keeps gamemd's share.
+//
+// [AudioVisual] AirShadowBaseScale= (0.5): the scale of a
+// ConsideredAircraft=yes type's voxel shadow (TechnoClass::
+// RenderVoxelShadow; gamemd 0.5, fixed). HeightShadowScaling= (no): yes
+// scales it by AirShadowBaseScale= to the power of the height over the
+// type's ShadowSizeCharacteristicHeight= (not given: a jumpjet's
+// JumpjetHeight=, else its flight level), no less than
+// HeightShadowScaling.MinScale= (0.0); such a shadow is not cached
+// (TechnoClass::DrawVoxelShadow), its size changing with the height. An
+// aircraft's height is noted before AircraftClass::DrawIt puts it on the
+// ground for its shadow (Shadow_Height). Modelled: the height over the
+// characteristic height is a real division; a characteristic height of 0
+// or less is the base scale.
+//
+// [GlobalControls] DebugPlanningPaths= (no): the planning paths (Planning::
+// DrawUnderlays, DrawOverlays) of every house in a campaign or skirmish
+// game; besides gamemd's houses allied with the player's, those the player
+// controls are drawn in any game (Planning_Shown).
+//
+// artmd.ini [OverlayType image] ZAdjust= (0): added to the depth of the
+// overlay's picture (CellClass::DrawOverlay, every kind; Overlay_ZAdjust,
+// read when first drawn), as an animation's ZAdjust= is.
 
 #include "library/delta4.h"
 
@@ -35,9 +81,22 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "convert/colorscheme.h"
 #include "file/ccfileclass.h"
+#include "foot/footclass.h"
+#include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "infantry/infantryclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/alpha2.h"
+#include "library/alpha5.h"
+#include "library/gamma2.h"
+#include "platform/com.h"
+#include "saveload/classids.h"
+#include "scenario/scenarioclass.h"
+#include "session/sessionclass.h"
+#include "super/lightningstorm.h"
+#include "super/nukeflash.h"
+#include "super/psydom.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
 #include "techno/technoclass.h"
@@ -46,6 +105,8 @@
 #include <algorithm>
 #include <string>
 #include <unordered_map>
+#include <algorithm>
+#include <cmath>
 #include <unordered_set>
 
 namespace Library {
@@ -63,6 +124,19 @@ bool useRetintFix = true;                                         // UseRetintFi
 bool showHarvesterCounter = true;                                 // RA2MD ShowHarvesterCounter=
 bool showPowerDelta = true;                                       // RA2MD ShowPowerDelta=
 bool centerPause = false;                                         // uimd.ini CenterPauseMenuBackground=
+double curtainExtra = 0.0;                                        // IronCurtain.ExtraTintIntensity=
+double shieldExtra = 0.0;                                         // ForceShield.ExtraTintIntensity=
+std::unordered_set<TechnoTypeClass const *> landSequences;        // art OnlyUseLandSequences=yes
+double aircraftLevelLight = 1.0;                                  // AircraftLevelLightMultiplier=
+double jumpjetLevelLight = 0.0;                                   // JumpjetLevelLightMultiplier=
+double airShadowBase = 0.5;                                       // AirShadowBaseScale=
+bool heightShadowScaling = false;                                 // HeightShadowScaling=
+double heightShadowMin = 0.0;                                     // HeightShadowScaling.MinScale=
+std::unordered_map<TechnoTypeClass const *, int> shadowHeights;   // ShadowSizeCharacteristicHeight=
+TechnoClass const * shadowFor = nullptr; // the aircraft drawing its shadow (Shadow_Height)
+int shadowHeight = 0;
+bool debugPlanningPaths = false; // [GlobalControls] DebugPlanningPaths=
+std::unordered_map<ObjectTypeClass const *, int> overlayDepths; // art ZAdjust= of an overlay, read when first drawn
 bool pauseRead = false;                                           // uimd.ini read (Center_Pause_Background)
 
 int Timer_Priority(SuperClass const * super)
@@ -157,6 +231,17 @@ void Read_Building_Art(BuildingTypeClass const * type, INIClass * art, char cons
 
 void Read_Looks_Keys(TechnoTypeClass const * type, INIClass * ini)
 {
+	if (In_Series() && type != nullptr && type->WhatAmI() == AbstractType::InfantryType) {
+		char const * const image = type->ImageFile[0] != 0 ? type->ImageFile : type->ID;
+		if (CCINIClass::INI_Art.ReadBool(image, "OnlyUseLandSequences", false)) {
+			landSequences.insert(type);
+		} else {
+			landSequences.erase(type);
+		}
+	}
+	if (In_Series() && type != nullptr && ini != nullptr && ini->Exists(type->ID, "ShadowSizeCharacteristicHeight")) {
+		shadowHeights[type] = ini->ReadInteger(type->ID, "ShadowSizeCharacteristicHeight", 0);
+	}
 	if (!In_Series() || type == nullptr || ini == nullptr || type->WhatAmI() != AbstractType::BuildingType
 		|| !ini->Exists(type->ID, "SellBuildupLength")) {
 		return;
@@ -184,6 +269,14 @@ void Read_Looks_Rules(CCINIClass * ini)
 	selectionFlash = ini->ReadInteger("AudioVisual", "SelectionFlashDuration", selectionFlash);
 	useRetintFix = ini->ReadBool("AudioVisual", "UseRetintFix", useRetintFix);
 	Read_User_Toggles();
+	curtainExtra = ini->ReadDouble("AudioVisual", "IronCurtain.ExtraTintIntensity", curtainExtra);
+	shieldExtra = ini->ReadDouble("AudioVisual", "ForceShield.ExtraTintIntensity", shieldExtra);
+	aircraftLevelLight = ini->ReadDouble("AudioVisual", "AircraftLevelLightMultiplier", aircraftLevelLight);
+	jumpjetLevelLight = ini->ReadDouble("AudioVisual", "JumpjetLevelLightMultiplier", jumpjetLevelLight);
+	airShadowBase = ini->ReadDouble("AudioVisual", "AirShadowBaseScale", airShadowBase);
+	heightShadowScaling = ini->ReadBool("AudioVisual", "HeightShadowScaling", heightShadowScaling);
+	heightShadowMin = ini->ReadDouble("AudioVisual", "HeightShadowScaling.MinScale", heightShadowMin);
+	debugPlanningPaths = ini->ReadBool("GlobalControls", "DebugPlanningPaths", debugPlanningPaths);
 	char value[64];
 	if (ini->ReadString("AudioVisual", "TimerBlinkColorScheme", "", value, sizeof(value)) > 0) {
 		blinkName = value;
@@ -201,6 +294,19 @@ void Reset_Looks()
 	useRetintFix = true;
 	showHarvesterCounter = true;
 	showPowerDelta = true;
+	curtainExtra = 0.0;
+	shieldExtra = 0.0;
+	landSequences.clear();
+	aircraftLevelLight = 1.0;
+	jumpjetLevelLight = 0.0;
+	airShadowBase = 0.5;
+	heightShadowScaling = false;
+	heightShadowMin = 0.0;
+	shadowHeights.clear();
+	shadowFor = nullptr;
+	shadowHeight = 0;
+	debugPlanningPaths = false;
+	overlayDepths.clear();
 }
 
 bool Retint_Fix()
@@ -222,6 +328,141 @@ bool Show_Harvester_Counter()
 bool Show_Power_Delta()
 {
 	return !In_Series() || showPowerDelta;
+}
+
+int Aircraft_Lift(int lift)
+{
+	return In_Series() ? static_cast<int>(lift * aircraftLevelLight) : lift;
+}
+
+int Jumpjet_Lift(FootClass const * foot)
+{
+	if (!In_Series() || jumpjetLevelLight == 0.0 || foot == nullptr || foot->OnBridge || !foot->IsInAir()) {
+		return 0;
+	}
+	TechnoTypeClass const * const type = foot->GetTechnoType();
+	if (type == nullptr || !(type->JumpJet || Platform_SameId(type->Locomotor, ClassIds::JumpjetLocomotion))) {
+		return 0;
+	}
+	ScenarioClass const * const scenario = ScenarioClass::Instance;
+	int level = scenario->NormalLighting.Level;
+	if (LightningStorm::IsActive()) {
+		LightingStruct const * const clone = Alpha5::Storm_Lighting();
+		level = clone != nullptr ? clone->Level : scenario->IonLighting.Level;
+	} else if (PsyDom::Active()) {
+		LightingStruct const * const clone = Alpha2::Dominator_Lighting();
+		level = clone != nullptr ? clone->Level : scenario->DominatorLighting.Level;
+	} else if (NukeFlash::IsFadingIn()) {
+		LightingStruct const * const own = Gamma2::Super_Lighting(0);
+		level = own != nullptr ? own->Level : scenario->NukeLighting.Level;
+	}
+	int const share = foot->GetHeight() / (InitialValues::g_a8f240 + InitialValues::g_a8f240) * level;
+	return static_cast<int>(share * jumpjetLevelLight);
+}
+
+int Overlay_ZAdjust(ObjectTypeClass const * type)
+{
+	if (!In_Series() || type == nullptr) {
+		return 0;
+	}
+	auto const found = overlayDepths.find(type);
+	if (found != overlayDepths.end()) {
+		return found->second;
+	}
+	char const * const image = type->ImageFile[0] != 0 ? type->ImageFile : type->ID;
+	int const depth = CCINIClass::INI_Art.ReadInteger(image, "ZAdjust", 0);
+	overlayDepths[type] = depth;
+	return depth;
+}
+
+bool Planning_Shown(HouseClass const * house)
+{
+	if (!In_Series() || house == nullptr) {
+		return false;
+	}
+	int const mode = SessionClass::Instance.GameMode;
+	return house->IsControlledByCurrentPlayer() || (debugPlanningPaths && (mode == 0 || mode == 5));
+}
+
+void Shadow_Height(TechnoClass const * techno, int height)
+{
+	shadowFor = techno;
+	shadowHeight = height;
+}
+
+float Air_Shadow_Scale(TechnoClass const * techno, float stock)
+{
+	if (!In_Series() || techno == nullptr) {
+		return stock;
+	}
+	TechnoTypeClass const * const type = techno->GetTechnoType();
+	if (!heightShadowScaling || type == nullptr) {
+		return static_cast<float>(airShadowBase);
+	}
+	int characteristic = 0;
+	auto const own = shadowHeights.find(type);
+	if (own != shadowHeights.end()) {
+		characteristic = own->second;
+	} else if (type->JumpJet || Platform_SameId(type->Locomotor, ClassIds::JumpjetLocomotion)) {
+		characteristic = type->JumpjetHeight;
+	} else {
+		characteristic = type->GetFlightLevel();
+	}
+	if (characteristic <= 0) {
+		return static_cast<float>(airShadowBase);
+	}
+	int const height = std::max(techno == shadowFor ? shadowHeight : techno->GetHeight(), 0);
+	double const scale = std::pow(airShadowBase, static_cast<double>(height) / characteristic);
+	return static_cast<float>(std::max(scale, heightShadowMin));
+}
+
+bool Shadow_Uncached(TechnoClass const * techno)
+{
+	return In_Series() && heightShadowScaling && techno != nullptr && techno->GetTechnoType() != nullptr
+		&& techno->GetTechnoType()->ConsideredAircraft;
+}
+
+int Land_Sequence(TechnoClass const * techno, int sequence, int asked)
+{
+	if (!In_Series() || landSequences.empty() || techno == nullptr || sequence == asked
+		|| landSequences.count(techno->GetTechnoType()) == 0) {
+		return sequence;
+	}
+	switch (static_cast<Sequence>(sequence)) {
+	case Sequence::Swim:
+	case Sequence::Tread:
+	case Sequence::WetIdle1:
+	case Sequence::WetIdle2:
+	case Sequence::WetDie1:
+	case Sequence::WetDie2:
+	case Sequence::WetAttack:
+		return asked;
+	default:
+		return sequence;
+	}
+}
+
+int Extra_Tint_Intensity(TechnoClass const * techno, int intensity)
+{
+	if (!In_Series() || techno == nullptr || !techno->IsIronCurtained()) {
+		return intensity;
+	}
+	double const extra = techno->ForceShielded == 1 ? shieldExtra : curtainExtra;
+	if (extra == 0.0) {
+		return intensity;
+	}
+	int const light = intensity + static_cast<int>(extra * 1000.0);
+	return light < 0 ? 0 : light > 2000 ? 2000 : light;
+}
+
+void ColorAdd_Bytes(CCINIClass * ini, unsigned char * bytes)
+{
+	if (!In_Series() || ini == nullptr || bytes == nullptr || !ini->ReadBool("AudioVisual", "ColorAddUse8BitRGB", false)) {
+		return;
+	}
+	bytes[0] = static_cast<unsigned char>(bytes[0] >> 3);
+	bytes[1] = static_cast<unsigned char>(bytes[1] >> 2);
+	bytes[2] = static_cast<unsigned char>(bytes[2] >> 3);
 }
 
 void Read_Pause_Keys(INIClass * ui)

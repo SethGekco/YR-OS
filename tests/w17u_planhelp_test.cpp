@@ -58,6 +58,9 @@
 #include "game/typeselecting.h"
 #include "graphics/shpstruct.h"
 #include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "graphics/surface.h"
 #include "mission/missioncontrolclass.h"
 #include "planning/planningtokenclass.h"
@@ -1311,6 +1314,31 @@ void TestPaths(World & world)
 		Planning::DrawTechnoOverlay(&t.unit);
 	});
 	Check("overlays", overlays == overlaysWant);
+	// Library Delta 4: [GlobalControls] DebugPlanningPaths=yes in a
+	// skirmish: the second house's node and techno too; in a
+	// multiplayer game (3) not.
+	{
+		CCINIClass rules;
+		rules.WriteString("GlobalControls", "DebugPlanningPaths", "yes");
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Library::Delta4::Read_Looks_Rules(&rules);
+		Check("delta4 DebugPlanningPaths=yes, multiplayer: the allied only",
+			drawn([] { Planning::DrawUnderlays(); }) == underlaysWant);
+		SessionClass::Instance.GameMode = 5;
+		std::vector<std::string> const every = drawn([] { Planning::DrawUnderlays(); });
+		std::vector<std::string> const everyWant = record([&] {
+			node->DrawUnderlay();
+			node3->DrawUnderlay();
+			Planning::DrawTechnoUnderlay(&a.unit);
+			Planning::DrawTechnoUnderlay(&b.unit);
+			Planning::DrawTechnoUnderlay(&t.unit);
+		});
+		Check("delta4 DebugPlanningPaths=yes, skirmish: every house's", every == everyWant && every != underlaysWant);
+		Library::Clear();
+		Check("out of the series: the allied only", drawn([] { Planning::DrawUnderlays(); }) == underlaysWant);
+		SessionClass::Instance.GameMode = 3;
+	}
 
 	PlanningNodeClass::Unknown1.Clear();
 	PlanningNodeClass::Unknown2.Clear();

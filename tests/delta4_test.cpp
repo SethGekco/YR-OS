@@ -3505,6 +3505,48 @@ void TestConverted()
 	Library::Clear();
 }
 
+// [AudioVisual] IronCurtain.ExtraTintIntensity=,
+// ForceShield.ExtraTintIntensity=, ColorAddUse8BitRGB=.
+void TestCurtainExtras()
+{
+	FakeUnit unit;
+	unit.IronCurtainTimer.StartTime = -1;
+	unit.IronCurtainTimer.TimeLeft = 50;
+	CCINIClass rules;
+	rules.WriteString("AudioVisual", "IronCurtain.ExtraTintIntensity", "0.25");
+	rules.WriteString("AudioVisual", "ForceShield.ExtraTintIntensity", "-0.5");
+	Series(Library::Id::Delta3);
+	Library::Delta4::Read_Looks_Rules(&rules);
+	CheckIs("delta3: gamemd's light", unit.GetEffectTintIntensity(1000), 1000);
+	Series(Library::Id::Delta4);
+	CheckIs("delta4 without the keys: gamemd's light", unit.GetEffectTintIntensity(1000), 1000);
+	Library::Delta4::Read_Looks_Rules(&rules);
+	CheckIs("delta4 IronCurtain.ExtraTintIntensity=0.25", unit.GetEffectTintIntensity(1000), 1250);
+	unit.ForceShielded = 1;
+	CheckIs("delta4 ForceShield.ExtraTintIntensity=-0.5", unit.GetEffectTintIntensity(1000), 500);
+	unit.ForceShielded = 0;
+	CheckIs("delta4: kept within 2000", unit.GetEffectTintIntensity(1900), 2000);
+	unit.IronCurtainTimer.TimeLeft = 0;
+	CheckIs("delta4: not under the curtain: its own", Library::Delta4::Extra_Tint_Intensity(&unit, 1000), 1000);
+
+	auto colours = std::make_unique<RulesClass>();
+	rules.WriteString("ColorAdd", "0", "255,252,248");
+	unsigned char bytes[3] = {255, 128, 64};
+	Library::Delta4::ColorAdd_Bytes(&rules, bytes);
+	Check("delta4 without ColorAddUse8BitRGB: as read", bytes[0] == 255 && bytes[1] == 128 && bytes[2] == 64);
+	rules.WriteBool("AudioVisual", "ColorAddUse8BitRGB", true);
+	Library::Delta4::ColorAdd_Bytes(&rules, bytes);
+	Check("delta4 ColorAddUse8BitRGB=yes: 5, 6 and 5 bits", bytes[0] == 31 && bytes[1] == 32 && bytes[2] == 8);
+	colours->Read_ColorAdd(&rules);
+	Check("delta4: [ColorAdd] read as 8-bit", colours->ColorAdd[0].R == 31 && colours->ColorAdd[0].G == 63
+		&& colours->ColorAdd[0].B == 31);
+	Series(Library::Id::Delta3);
+	colours->Read_ColorAdd(&rules);
+	Check("delta3: [ColorAdd] as gamemd reads it", colours->ColorAdd[0].R == 255 && colours->ColorAdd[0].G == 252
+		&& colours->ColorAdd[0].B == 248);
+	Library::Clear();
+}
+
 // FireOnce.ResetSequence=no: an infantry's firing sequence plays on when
 // a FireOnce shot forgets the target.
 void TestFireOnceSequence()
@@ -3780,6 +3822,7 @@ int main()
 	TestRealTimeTimers();
 	TestGameSpeeds();
 	TestFireOnceSequence();
+	TestCurtainExtras();
 	TestLayers();
 	TestAirCursor();
 	TestPassengerSide();

@@ -6,6 +6,8 @@
 #include "ground/groundtype.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/powerups.h"
 #include "runtime/fixes.h"
@@ -113,6 +115,10 @@ bool RulesClass::Read_ColorAdd(CCINIClass * ini)
 		unsigned char bytes[3];
 		ini->Read3Bytes(bytes, Section, key, none); // 0x474B50
 		if (i < 16) {
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 ColorAddUse8BitRGB= (Phobos 0.4).
+				Library::Delta4::ColorAdd_Bytes(ini, bytes);
+			}
 			ColorAdd[i].R = bytes[0]; // +0x1874 + i * 3
 			ColorAdd[i].G = bytes[1];
 			ColorAdd[i].B = bytes[2];

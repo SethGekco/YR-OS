@@ -44,6 +44,8 @@
 #include "graphics/voxlib.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
@@ -801,6 +803,34 @@ void TestDrawIt(Rig & r)
 	world->At(4, 5).Flags = 0;
 	r.Unit.OnBridge = false;
 	r.Unit.Height = 0;
+
+	// Library Delta 4: JumpjetLevelLightMultiplier=2.0, a jumpjet 500 in
+	// the air: 500 / 208 x 3 x 2 = 12 more; not a jumpjet, or out of the
+	// series: nothing more.
+	{
+		CCINIClass rules;
+		rules.WriteString("AudioVisual", "JumpjetLevelLightMultiplier", "2.0");
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Library::Delta4::Read_Looks_Rules(&rules);
+		ScenarioClass::Instance->NormalLighting.Level = 3;
+		ArmDrawIt(r);
+		r.Unit.Height = 500;
+		DrawIt(r);
+		Check("delta4: not a jumpjet: no share", draws.size() == 1 && draws[0].Brightness == 630);
+		ArmDrawIt(r);
+		r.Unit.Height = 500;
+		r.Type.JumpJet = true;
+		DrawIt(r);
+		Check("delta4 JumpjetLevelLightMultiplier=2.0: a jumpjet in the air", draws.size() == 1 && draws[0].Brightness == 642);
+		Library::Clear();
+		ArmDrawIt(r);
+		r.Unit.Height = 500;
+		DrawIt(r);
+		Check("out of the series: no share", draws.size() == 1 && draws[0].Brightness == 630);
+		r.Type.JumpJet = false;
+		r.Unit.Height = 0;
+	}
 
 	// A harvester unloading: drawn as its UnloadingClass, then its own.
 	ArmDrawIt(r);

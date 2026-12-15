@@ -302,6 +302,10 @@ void InfantryClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 	} else {
 		int const darken = (MapClass::Instance.GetTargetCell(leptons)->Flags & DrawDarkenIfInAir) != 0 ? -500 : 0;
 		brightness = darken + static_cast<short>(MapClass::Instance.GetCellAt(under)->Intensity_Normal);
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 JumpjetLevelLightMultiplier= (Phobos 0.4).
+			brightness += Library::Delta4::Jumpjet_Lift(this);
+		}
 	}
 	brightness += RulesClass::Instance->ExtraInfantryLight; // 0x8871E0; +0x17D8
 

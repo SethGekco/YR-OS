@@ -338,7 +338,13 @@ TechnoClass * TechnoClass::GetDefenseTabObject()
 // gamemd 0x70E360 TechnoClass::GetEffectTintIntensity(int intensity) const
 int TechnoClass::GetEffectTintIntensity(int intensity) const
 {
-	return GetAirstrikeTintIntensity(GetInvulnerabilityTintIntensity(intensity));
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 IronCurtain.ExtraTintIntensity=,
+		// ForceShield.ExtraTintIntensity= (Phobos 0.4).
+		return GetAirstrikeTintIntensity(Library::Delta4::Extra_Tint_Intensity(this, GetInvulnerabilityTintIntensity(intensity)));
+	} else {
+		return GetAirstrikeTintIntensity(GetInvulnerabilityTintIntensity(intensity));
+	}
 }
 
 // gamemd 0x70F820 TechnoClass::GetOriginalOwner() const

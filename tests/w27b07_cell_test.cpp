@@ -78,12 +78,15 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/library.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "trigger/tagclass.h"
 #include "types/tiberiumclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -511,6 +514,20 @@ void TestOverlay()
 	// Intensity_Terrain, OverlayData.
 	s.Cell.DrawOverlay(Spot, Bounds);
 	Check("overlay: plain", OneDraw(s.Spy, s.CellLight, s.Picture.Get(), 4, s.X(), s.Y(), 0x4E00, -15 - 45 - 2, 2, 700));
+	// Library Delta 4: the art's ZAdjust=-10 on top.
+	std::strcpy(s.Type.ImageFile, "W27OVERLAYZ");
+	CCINIClass::INI_Art.WriteString("W27OVERLAYZ", "ZAdjust", "-10");
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	s.Cell.DrawOverlay(Spot, Bounds);
+	Check("delta4 overlay: art ZAdjust=-10", OneDraw(s.Spy, s.CellLight, s.Picture.Get(), 4, s.X(), s.Y(), 0x4E00,
+		-15 - 45 - 2 - 10, 2, 700));
+	Library::Clear();
+	s.Cell.DrawOverlay(Spot, Bounds);
+	Check("overlay: out of the series, no ZAdjust", OneDraw(s.Spy, s.CellLight, s.Picture.Get(), 4, s.X(), s.Y(), 0x4E00,
+		-15 - 45 - 2, 2, 700));
+	CCINIClass::INI_Art.WriteString("W27OVERLAYZ", "ZAdjust", "0");
+	s.Type.ImageFile[0] = 0;
 	s.Type.DrawFlat = true;
 	s.Cell.DrawOverlay(Spot, Bounds);
 	Check("overlay: flat, no -15, gradient 0", OneDraw(s.Spy, s.CellLight, s.Picture.Get(), 4, s.X(), s.Y(), 0x4E00, -47,

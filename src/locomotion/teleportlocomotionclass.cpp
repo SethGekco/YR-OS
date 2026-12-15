@@ -651,8 +651,16 @@ bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Process()
 	}
 	if (foot->IsImmobilized) { // +0x27C
 		if (State == 0) {
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 ChronoSpherePreDelay= (Phobos 0.4): held
+				// where it is first.
+				if (Library::Delta4::Chrono_Pre_Wait(foot)) {
+					return false;
+				}
+			}
 			foot->BeingWarpedOut = true; // +0x270
-			Timer.Start(60); // +0x3C
+			// LIBRARY Delta4 ChronoSphereDelay= (Phobos 0.4).
+			Timer.Start(Library::Points ? Library::Delta4::Chrono_Sphere_Delay(foot, 60) : 60); // +0x3C
 			++State;
 			return false;
 		}

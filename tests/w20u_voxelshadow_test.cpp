@@ -25,12 +25,16 @@
 #include "graphics/voxelcachestruct.h"
 #include "graphics/voxeldraw.h"
 #include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "runtime/indexclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/objecttypeclass.h"
 #include "ui/shapebuttonclass.h"
 #include "unittype/unittypeclass.h"
 
+#include <cstring>
 #include <vector>
 
 using namespace W12n;
@@ -234,8 +238,54 @@ void TestShadow()
 			&& !SameShadow(scaled.Entry, expected.Entry));
 		CheckIs("UseBuffer: left set", VoxelDraw::UseBuffer, 1);
 		VoxelDraw::UseBuffer = 0;
-		type.ConsideredAircraft = false;
 		type.UseBuffer = false;
+
+		// Library Delta 4: AirShadowBaseScale=0.25; HeightShadowScaling=yes
+		// with ShadowSizeCharacteristicHeight=200 and MinScale 0.3: on the
+		// ground 1, 100 high 0.25^0.5 = 0.5, 200 high 0.25 floored to 0.3.
+		{
+			auto view = [&](float factor) {
+				Matrix3D scaled = Identity();
+				Matrix3D_Scale(&scaled, factor);
+				Matrix3D product;
+				Matrix3D_MatrixMultiply(&product, &transform, &scaled);
+				return Expect(body, product, placed, shift).Entry;
+			};
+			CCINIClass rules;
+			rules.WriteString("AudioVisual", "AirShadowBaseScale", "0.25");
+			Library::Clear();
+			Library::Select(Library::Id::Delta4);
+			Library::Delta4::Read_Looks_Rules(&rules);
+			unit.RenderVoxelShadow(&voxel, &matrix, &where, &bounds, 0, 0x2001, true, nullptr, 0, 0);
+			Check("delta4 AirShadowBaseScale=0.25", SameShadow(VoxelDraw::Shadows[0], view(0.25f)));
+			Check("delta4: still cached", !Library::Delta4::Shadow_Uncached(&unit));
+			rules.WriteString("AudioVisual", "HeightShadowScaling", "yes");
+			rules.WriteString("AudioVisual", "HeightShadowScaling.MinScale", "0.3");
+			std::strcpy(type.ID, "W20USHADOW");
+			rules.WriteString(type.ID, "ShadowSizeCharacteristicHeight", "200");
+			Library::Delta4::Read_Looks_Rules(&rules);
+			Library::Delta4::Read_Looks_Keys(&type, &rules);
+			unit.Height = 0;
+			unit.RenderVoxelShadow(&voxel, &matrix, &where, &bounds, 0, 0x2001, true, nullptr, 0, 0);
+			Check("delta4 HeightShadowScaling: on the ground, full size", SameShadow(VoxelDraw::Shadows[0], expected.Entry));
+			unit.Height = 100;
+			unit.RenderVoxelShadow(&voxel, &matrix, &where, &bounds, 0, 0x2001, true, nullptr, 0, 0);
+			Check("delta4 HeightShadowScaling: 100 high, a half", SameShadow(VoxelDraw::Shadows[0], scaled.Entry));
+			unit.Height = 200;
+			unit.RenderVoxelShadow(&voxel, &matrix, &where, &bounds, 0, 0x2001, true, nullptr, 0, 0);
+			Check("delta4 HeightShadowScaling: 200 high, the floor 0.3", SameShadow(VoxelDraw::Shadows[0], view(0.3f)));
+			// An aircraft drawn on the ground for its shadow: the noted height.
+			unit.Height = 0;
+			Library::Delta4::Shadow_Height(&unit, 100);
+			unit.RenderVoxelShadow(&voxel, &matrix, &where, &bounds, 0, 0x2001, true, nullptr, 0, 0);
+			Check("delta4: the noted height", SameShadow(VoxelDraw::Shadows[0], scaled.Entry));
+			Library::Delta4::Shadow_Height(nullptr, 0);
+			Check("delta4 HeightShadowScaling: not cached", Library::Delta4::Shadow_Uncached(&unit));
+			type.ConsideredAircraft = false;
+			Check("delta4: not an aircraft: cached", !Library::Delta4::Shadow_Uncached(&unit));
+			Library::Clear();
+		}
+		type.ConsideredAircraft = false;
 
 		// DrawVoxelShadow: nothing while cloaked, for NoShadow, for a body
 		// not read.

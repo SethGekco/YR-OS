@@ -29,6 +29,8 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "rules/rulesclass.h"
@@ -528,6 +530,35 @@ void TestDraw()
 	cell.Flags = 0;
 	world->At(4, 5).Flags = 0;
 	world->At(5, 4).Flags = 0;
+
+	// Library Delta 4: JumpjetLevelLightMultiplier=2.0, a jumpjet 300 in
+	// the air: 300 / 208 x 3 x 2 = 6 more; not a jumpjet, or out of the
+	// series: nothing more.
+	{
+		CCINIClass rules;
+		rules.WriteString("AudioVisual", "JumpjetLevelLightMultiplier", "2.0");
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Library::Delta4::Read_Looks_Rules(&rules);
+		bool const onMap = s->IsOnMap;
+		s->IsOnMap = true; // in the air asks it
+		Raise(*s, 300);
+		Draw(*s);
+		Check("delta4: not a jumpjet: no share", Body(*s, at, 320, 0));
+		art->JumpJet = true;
+		Draw(*s);
+		Check("delta4 JumpjetLevelLightMultiplier=2.0: a jumpjet in the air", Body(*s, at, 326, 0));
+		Raise(*s, 0);
+		Draw(*s);
+		Check("delta4: a jumpjet on the ground: no share", Body(*s, at, 320, 0));
+		Raise(*s, 300);
+		Library::Clear();
+		Draw(*s);
+		Check("out of the series: no share", Body(*s, at, 320, 0));
+		art->JumpJet = false;
+		s->IsOnMap = onMap;
+		Raise(*s, 0);
+	}
 
 	// The ripple's pixels at +0x6B4 (a signed byte): that much higher,
 	// the shadow too.

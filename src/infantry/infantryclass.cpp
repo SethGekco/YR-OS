@@ -254,6 +254,11 @@ bool InfantryClass::PlayAnim(Sequence index, bool force, bool randomStartFrame)
 				}
 				break;
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 OnlyUseLandSequences= (Phobos 0.4): the land
+				// sequence asked for (the switch changes only `index`'s own).
+				sequence = Library::Delta4::Land_Sequence(this, sequence, static_cast<int>(index));
+			}
 		}
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma1 (Ares 0.1): riding, no sound (the state kept).

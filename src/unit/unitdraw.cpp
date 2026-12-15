@@ -7,6 +7,7 @@
 #include "library/alpha5.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
@@ -139,6 +140,10 @@ void UnitClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 			darken = -500;
 		}
 		brightness = static_cast<short>(MapClass::Instance.GetCellAt(mapCell)->Intensity_Normal) + darken;
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 JumpjetLevelLightMultiplier= (Phobos 0.4).
+			brightness += Library::Delta4::Jumpjet_Lift(this);
+		}
 	}
 	brightness += RulesClass::Instance->ExtraUnitLight; // 0x8871E0; +0x17D4
 

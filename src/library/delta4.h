@@ -32,6 +32,7 @@ class LocomotionClass;
 struct Matrix3D;
 union VoxelIndexKey;
 class ObjectClass;
+class ObjectTypeClass;
 class ParticleSystemTypeClass;
 class ParticleTypeClass;
 class Randomizer;
@@ -572,6 +573,13 @@ void Set_Naval_Pick(HouseClass const * house, int index);
 void Pick_Mode(int mode);
 bool Pick_Skips(TechnoTypeClass const * type);
 TechnoTypeClass * Naval_Producing(HouseClass const * house, BuildingClass const * factory, TechnoTypeClass * type);
+// Parallel_Type_Forbidden (BuildingClass's factory update, beside Delta
+// 3's Parallel_Forbidden): [TechnoType] ForbidParallelAIQueues=yes, and
+// the computer's factory waits to start `type` while another of its
+// owner's of the same kind (Factory=, Naval=) is producing.
+// Read_Parallel_Keys: the key.
+bool Parallel_Type_Forbidden(BuildingClass const * factory, TechnoTypeClass const * type);
+void Read_Parallel_Keys(TechnoTypeClass const * type, INIClass * ini);
 bool Naval_Done(HouseClass const * house, ObjectClass const * object);
 bool Naval_Stuck(HouseClass * house);
 // Undeploy_Speed, Undeploy_Zone (delta4fixes.cpp; BuildingClass::
@@ -965,6 +973,43 @@ void Read_User_Toggles();
 // (read from UIMD.INI once otherwise).
 void Center_Pause_Background(int * x, int * y, int width, int height, int spaceWidth, int spaceHeight);
 void Read_Pause_Keys(INIClass * ui);
+// Extra_Tint_Intensity (TechnoClass::GetEffectTintIntensity, on the Iron
+// Curtain's pulse): [AudioVisual] IronCurtain.ExtraTintIntensity= or, under
+// a force shield, ForceShield.ExtraTintIntensity= (x 1000) added, kept
+// within 0 to 2000.
+int Extra_Tint_Intensity(TechnoClass const * techno, int intensity);
+// Aircraft_Lift (AircraftClass::DrawIt): an aircraft's height share of
+// its brightness, `lift`, times [AudioVisual] AircraftLevelLightMultiplier=
+// (1.0). Jumpjet_Lift (UnitClass::DrawIt, InfantryClass::DrawIt, where
+// gamemd adds no share): a jumpjet in the air, not on a bridge, takes the
+// share times JumpjetLevelLightMultiplier= (0.0) on top of its cell's.
+int Aircraft_Lift(int lift);
+// Air_Shadow_Scale (TechnoClass::RenderVoxelShadow, a ConsideredAircraft=
+// type): [AudioVisual] AirShadowBaseScale= (0.5; `stock` out of the
+// series), with HeightShadowScaling=yes to the power of the height over
+// ShadowSizeCharacteristicHeight=, at least HeightShadowScaling.MinScale=.
+// Shadow_Uncached (TechnoClass::DrawVoxelShadow): such a shadow is not
+// cached. Shadow_Height (AircraftClass::DrawIt): the aircraft's height
+// while its shadow is drawn on the ground (null after).
+// Planning_Shown (Planning::DrawUnderlays, DrawOverlays, beside gamemd's
+// houses allied with the player's): a house the player controls, or with
+// [GlobalControls] DebugPlanningPaths=yes any in a campaign or skirmish.
+bool Planning_Shown(HouseClass const * house);
+// Overlay_ZAdjust (CellClass::DrawOverlay): artmd.ini ZAdjust= of the
+// overlay type's image (0), added to its picture's depth.
+int Overlay_ZAdjust(ObjectTypeClass const * type);
+float Air_Shadow_Scale(TechnoClass const * techno, float stock);
+bool Shadow_Uncached(TechnoClass const * techno);
+void Shadow_Height(TechnoClass const * techno, int height);
+int Jumpjet_Lift(FootClass const * foot);
+// Land_Sequence (InfantryClass::PlayAnim, after the water's substitution):
+// an infantry whose art says OnlyUseLandSequences=yes plays the sequence
+// asked for (`asked`) instead of the water's (`sequence`).
+int Land_Sequence(TechnoClass const * techno, int sequence, int asked);
+// ColorAdd_Bytes (RulesClass::Read_ColorAdd): [AudioVisual]
+// ColorAddUse8BitRGB=yes takes an entry's 8-bit red, green and blue down
+// to gamemd's 5, 6 and 5 bits.
+void ColorAdd_Bytes(CCINIClass * ini, unsigned char * bytes);
 // delta4speed.cpp. Timer_Seconds (TacticalClass's countdowns: the
 // mission timer, the superweapons' and the blackouts'): the seconds
 // `frames` show as. gamemd divides by 15; with RA2MD.INI [Phobos]
@@ -1004,6 +1049,16 @@ void Read_Super_Launch_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
 SuperClass * AI_Chrono_Super(HouseClass * house, int kind);
 int const & AI_Fire_Index(SuperClass const * super);
 void Read_AI_Chrono_Rules(CCINIClass * ini);
+// Chrono_Sphere_Delay, Chrono_Pre_Wait (TeleportLocomotionClass's
+// Process, a unit held by a chronosphere at State 0): ChronoSphereDelay=
+// (the TechnoType's, else [General]'s, 60) replaces the 60 frames it shows
+// as warped out before the jump (`stock` out of the series);
+// Chrono_Pre_Wait is true while ChronoSpherePreDelay= (0) frames go by
+// first. Read_Chrono_Sphere_Keys: the TechnoType's (Read_AI_Chrono_Rules
+// reads [General]'s).
+int Chrono_Sphere_Delay(FootClass * foot, int stock);
+bool Chrono_Pre_Wait(FootClass * foot);
+void Read_Chrono_Sphere_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Reset_Super_Launch();
 void Reset_Looks();
 

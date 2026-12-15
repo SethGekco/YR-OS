@@ -37,7 +37,10 @@
 #include "graphics/surface.h"
 #include "ground/groundtype.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "runtime/crc.h"
@@ -656,6 +659,30 @@ void TestInfantry()
 			}
 		}
 		Check("PlayAnim: the swimming sequences", allWet);
+		// Library Delta 4: art OnlyUseLandSequences=yes plays the land
+		// sequences in water (the water state still kept).
+		std::strcpy(type.ImageFile, "W8LDRYSOLDIER");
+		CCINIClass::INI_Art.WriteString("W8LDRYSOLDIER", "OnlyUseLandSequences", "yes");
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Library::Delta4::Read_Looks_Keys(&type, &CCINIClass::INI_Art);
+		bool allDry = true;
+		for (auto const & row : wet) {
+			soldier.SequenceAnim = Sequence::Guard;
+			if (!soldier.InfantryClass::PlayAnim(row.Asked, true, false) || soldier.SequenceAnim != row.Asked) {
+				allDry = false;
+			}
+		}
+		Check("delta4 OnlyUseLandSequences=yes: the land sequences in water", allDry && soldier.unknown_int_6E8 == 0);
+		soldier.SequenceAnim = Sequence::Guard;
+		Check("delta4: SecondaryFire stays too", soldier.InfantryClass::PlayAnim(Sequence::SecondaryFire, true, false)
+			&& soldier.SequenceAnim == Sequence::SecondaryFire);
+		Library::Clear();
+		soldier.SequenceAnim = Sequence::Guard;
+		Check("out of the series: Swim again", soldier.InfantryClass::PlayAnim(Sequence::Walk, true, false)
+			&& soldier.SequenceAnim == Sequence::Swim);
+		CCINIClass::INI_Art.WriteString("W8LDRYSOLDIER", "OnlyUseLandSequences", "no");
+		type.ImageFile[0] = 0;
 		ground.Land = LandType::Beach;
 		soldier.SequenceAnim = Sequence::Guard;
 		Check("PlayAnim: beach counts as water", soldier.InfantryClass::PlayAnim(Sequence::Walk, true, false)

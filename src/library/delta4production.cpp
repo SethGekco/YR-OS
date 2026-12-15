@@ -12,6 +12,12 @@
 // next to it while it shows its buildup. The player's placement check
 // (DisplayClass::PassesProximityCheck); the computer's own base planning
 // is not asked (modelled).
+//
+// [TechnoType] ForbidParallelAIQueues= (no): yes, and the computer's
+// factory (BuildingClass's factory update) does not start that type while
+// another of its owner's factories with the same Factory= and Naval= is
+// producing, as Delta 3's ForbidParallelAIQueues.* do for a whole kind
+// (Ares' AllowParallelAIQueues=no stops them all before this is asked).
 
 #include "library/delta4.h"
 
@@ -28,6 +34,7 @@
 #include <cstring>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace Library {
@@ -237,8 +244,46 @@ void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini)
 	}
 }
 
+namespace {
+
+std::unordered_set<TechnoTypeClass const *> forbidParallel; // ForbidParallelAIQueues=yes
+
+} // namespace
+
+void Read_Parallel_Keys(TechnoTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr || !ini->Exists(type->ID, "ForbidParallelAIQueues")) {
+		return;
+	}
+	if (ini->ReadBool(type->ID, "ForbidParallelAIQueues", false)) {
+		forbidParallel.insert(type);
+	} else {
+		forbidParallel.erase(type);
+	}
+}
+
+bool Parallel_Type_Forbidden(BuildingClass const * factory, TechnoTypeClass const * type)
+{
+	if (!In_Series() || forbidParallel.empty() || factory == nullptr || type == nullptr || factory->Owner == nullptr
+		|| factory->Type == nullptr || forbidParallel.count(type) == 0) {
+		return false;
+	}
+	HouseClass const * const house = factory->Owner;
+	for (int i = 0; i < house->Buildings.Count; ++i) {
+		BuildingClass const * const other = house->Buildings.Items[i];
+		if (other == nullptr || other == factory || other->Factory == nullptr || other->Type == nullptr) {
+			continue;
+		}
+		if (other->Type->Factory == factory->Type->Factory && other->Type->Naval == factory->Type->Naval) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void Reset_Production()
 {
+	forbidParallel.clear();
 	buildings.clear();
 	plantLists = false;
 	exclusions = false;

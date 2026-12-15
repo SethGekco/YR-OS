@@ -14,6 +14,8 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "object/objectclass.h"
 #include "runtime/fpu.h"
@@ -172,7 +174,10 @@ int NodeCursorFrame(PlanningNodeClass const * node)
 bool IsShownNode(PlanningNodeClass const * node)
 {
 	HouseClass const * const house = node->PlanningMembers.Items[0]->Owner->Owner; // +0x04; +0x00; +0x21C
-	return house->IsAlliedWith(HouseClass::CurrentPlayer); // 0xA83D4C; 0x4F9A50
+	// LIBRARY Delta4 DebugPlanningPaths= (Phobos 0.4): the player's
+	// houses, every house with the key in single player.
+	return house->IsAlliedWith(HouseClass::CurrentPlayer) // 0xA83D4C; 0x4F9A50
+		|| (Library::Points && Library::Delta4::Planning_Shown(house));
 }
 
 // Whether the owner of `token` waits (its CurrentMission or QueuedMission is
@@ -372,7 +377,8 @@ void DrawUnderlays()
 	int const count = technos.Count; // read once
 	for (int i = 0; i < count; ++i) {
 		TechnoClass * const techno = technos.Items[i];
-		if (techno->Owner->IsAlliedWith(HouseClass::CurrentPlayer)) { // +0x21C; 0x4F9A50
+		if (techno->Owner->IsAlliedWith(HouseClass::CurrentPlayer) // +0x21C; 0x4F9A50
+			|| (Library::Points && Library::Delta4::Planning_Shown(techno->Owner))) { // LIBRARY Delta4
 			DrawTechnoUnderlay(techno); // 0x63B550
 		}
 	}
@@ -405,7 +411,8 @@ void DrawOverlays()
 	int const count = technos.Count; // read once
 	for (int i = 0; i < count; ++i) {
 		TechnoClass * const techno = technos.Items[i];
-		if (techno->Owner->IsAlliedWith(HouseClass::CurrentPlayer)) { // +0x21C; 0x4F9A50
+		if (techno->Owner->IsAlliedWith(HouseClass::CurrentPlayer) // +0x21C; 0x4F9A50
+			|| (Library::Points && Library::Delta4::Planning_Shown(techno->Owner))) { // LIBRARY Delta4
 			DrawTechnoOverlay(techno); // 0x63BE60
 		}
 	}
