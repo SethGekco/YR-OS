@@ -696,6 +696,10 @@ void TacticalClass::Render(Surface * surface, bool redraw, int pass)
 	DrawRallyPoints(false);              // 0x6DA9D0
 	DrawPlacement(false);                // 0x6D5030
 	IonBlastClass::DrawAll();            // 0x53D850
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): the veinhole monsters.
+		Library::Delta4::Draw_Veinholes();
+	}
 	DrawObjects(true);                   // 0x6D8DB0
 	SpotlightClass::DrawAll();           // 0x5FFFA0
 	Seam::LaserDrawClass_DrawAll();      // 0x550240

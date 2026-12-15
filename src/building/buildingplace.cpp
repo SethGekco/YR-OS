@@ -152,7 +152,9 @@ void BuildingClass::Place(bool captured)
 				int const left = super->RechargeTimer.GetTimeLeft(); // +0x30, inlined
 				bool const damaged = Damaged(this);
 				// LIBRARY Delta4 (Phobos 0.4): not while the map places it.
-				if ((left / 15) * 60 < 5 && !(Library::Points && Library::Delta4::Map_Placing())) {
+				// LIBRARY Delta4 UseWeeds.ReadinessAnimationPercentage= (Phobos 0.4).
+				if ((Library::Points ? Library::Delta4::Weeds_Near(super, (left / 15) * 60 < 5) : (left / 15) * 60 < 5)
+					&& !(Library::Points && Library::Delta4::Map_Placing())) {
 					PlayAnimOfSlot(BuildingAnimSlot::SuperThree, damaged, GetOccupantCount() > 0, 0);
 				} else {
 					PlayAnimOfSlot(BuildingAnimSlot::Super, damaged, GetOccupantCount() > 0, 0);

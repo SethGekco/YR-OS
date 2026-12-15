@@ -600,7 +600,9 @@ void BuildingClass::UpdateAnimations()
 			}
 			int const left = super->RechargeTimer.GetTimeLeft(); // +0x30; inlined
 			double const minutes = FPU::Chop_Multiply(left, static_cast<double>(0x1.234568p-10f)); // 0x7E44C0
-			if (!(minutes > Type->ChargedAnimTime)) {
+			// LIBRARY Delta4 UseWeeds.ReadinessAnimationPercentage= (Phobos 0.4).
+			if (!(Library::Points ? Library::Delta4::Weeds_Far(super, minutes > Type->ChargedAnimTime)
+								  : minutes > Type->ChargedAnimTime)) {
 				if (Anims[static_cast<int>(BuildingAnimSlot::Super)] != nullptr) { // +0x594
 					DestroyNthAnim(BuildingAnimSlot::Super);
 					PlayAnimOfSlot(BuildingAnimSlot::SuperTwo, Damaged(this), false, 0); // inlined

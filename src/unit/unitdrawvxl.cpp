@@ -466,8 +466,32 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 		Matrix3D camera;
 		Matrix3D product;
 		Matrix3D_MatrixMultiply(&product, GetVoxelDefaultMatrix(&camera), &shadowMatrix);
-		DrawLocomotorShadow(&art->MainVoxel, art->ShadowIndex, shadowKey.Value, &art->VoxelShadowCache, &bounds, &at, // +0x7FC, +0x26C
-			&product, true, target, Point2D{pointX, pointY}); // 0x4DB0D0
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 ShadowIndices= (Phobos 0.4): several sections.
+			if (!Library::Delta4::Section_Shadows(this, art, &bounds, &at, &product, target, Point2D{pointX, pointY})) {
+				DrawLocomotorShadow(&art->MainVoxel, art->ShadowIndex, shadowKey.Value, &art->VoxelShadowCache, &bounds,
+					&at, &product, true, target, Point2D{pointX, pointY});
+			}
+			// LIBRARY Delta4 DrawTurretShadow=, TurretShadow= (Phobos 0.4):
+			// the body's shadow moved and turned as the turret is.
+			if (Library::Delta4::Turret_Shadowed(art) && !HasMultipleTurrets()) {
+				Matrix3D turret = shadowMatrix;
+				Matrix3D_TranslateX(&turret, ScaledToFloat(art->TurretOffset, InitialValues::g_b1d008));
+				Library::Delta2::Turret_Draw(&turret, art, InitialValues::g_b1d008);
+				double const turretTurn = FPU::Chop_Multiply(static_cast<double>(Direction32FromEast(SecondaryFacing.Current())),
+					FacingStep);
+				double const bodyTurn = FPU::Chop_Multiply(static_cast<double>(Direction32FromEast(PrimaryFacing.Current())),
+					FacingStep);
+				Matrix3D_RotateZ(&turret, FPU::Chop_To_Float(FPU::Chop_Subtract(turretTurn, bodyTurn)));
+				Matrix3D turretProduct;
+				Matrix3D_MatrixMultiply(&turretProduct, GetVoxelDefaultMatrix(&camera), &turret);
+				DrawLocomotorShadow(&art->TurretVoxel, 0, -1, nullptr, &bounds, &at, &turretProduct, true, target,
+					Point2D{pointX, pointY});
+			}
+		} else {
+			DrawLocomotorShadow(&art->MainVoxel, art->ShadowIndex, shadowKey.Value, &art->VoxelShadowCache, &bounds, &at, // +0x7FC, +0x26C
+				&product, true, target, Point2D{pointX, pointY}); // 0x4DB0D0
+		}
 	}
 	canvas->FillRect(drawn, 0); // slot 5
 }

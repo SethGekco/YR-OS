@@ -1789,7 +1789,14 @@ bool Game::MainLoop()
 	}
 	if (session.GameMode == 0 && !ScenarioClass::WasGameSaved) { // 0xABCE08
 		ScenarioClass::WasGameSaved = true;
-		Save_First_Frame();
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 RA2MD.INI SaveGameOnScenarioStart= (Phobos 0.4).
+			if (Library::Delta4::Start_Save()) {
+				Save_First_Frame();
+			}
+		} else {
+			Save_First_Frame();
+		}
 	}
 	LogicClass::Instance.Update(); // 0x55AFB0
 	if constexpr (Library::Points) {

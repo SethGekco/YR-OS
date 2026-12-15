@@ -33,6 +33,7 @@ struct ILocomotion;
 class JumpjetLocomotionClass;
 class LocomotionClass;
 struct Matrix3D;
+struct VoxelStruct;
 union VoxelIndexKey;
 class ObjectClass;
 class ObjectTypeClass;
@@ -45,7 +46,9 @@ class ParticleTypeClass;
 class Randomizer;
 class SpawnManagerClass;
 class SuperClass;
+class ScenarioClass;
 class SuperWeaponTypeClass;
+class Surface;
 class TActionClass;
 class TEventClass;
 class TechnoClass;
@@ -1179,6 +1182,95 @@ void Read_Digit_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Add_Digit_Command();
 void Draw_Digits(TechnoClass const * techno, Point2D const * location, RectangleStruct const * bounds);
 void Reset_Digits();
+// PipScale pips (delta4pips.cpp; TechnoClass::DrawPipScalePips): Pip_Size
+// ([AudioVisual] Pips.Generic.(Buildings.)Size=, after gamemd's steps),
+// Draw_Spawn_Pips (ShowSpawnsPips=, SpawnsPip*=), Draw_Ammo_Pips
+// (Pips.Ammo.(Buildings.)Size=, AmmoPip*=, EmptyAmmoPipFrame=) and
+// Draw_Tiberium_Pips (Pips.Tiberiums.*=) each answer whether they drew the
+// row in gamemd's place.
+void Read_Pip_Rules(CCINIClass * ini);
+void Read_Pip_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Pip_Size(TechnoClass const * techno, int * stepX, int * stepY);
+bool Draw_Spawn_Pips(TechnoClass const * techno, Point2D const & start, RectangleStruct const * bounds);
+bool Draw_Ammo_Pips(TechnoClass const * techno, Point2D const & start, int filled, int pips, RectangleStruct const * bounds);
+bool Draw_Tiberium_Pips(TechnoClass const * techno, Point2D const & start, Point2D const & step, int pips,
+	RectangleStruct const * bounds);
+void Reset_Pips();
+// Voxel shadows (delta4shadows.cpp): Section_Shadows (UnitClass::DrawAsVXL,
+// AircraftClass's drawing: ShadowIndices= in place of the one shadow;
+// false to draw gamemd's), Shadow_Frame (TechnoClass::RenderVoxelShadow:
+// the motion frame, ShadowIndex.Frame= and ShadowIndices.Frame=; 0
+// gamemd's), Frame_Uncached (ShadowIndex.Frame=-1 kept out of the
+// cache), Turret_Shadowed (DrawTurretShadow=, TurretShadow=).
+void Read_Shadow_Rules(CCINIClass * ini);
+void Read_Shadow_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Section_Shadows(FootClass * foot, TechnoTypeClass * art, RectangleStruct const * bounds, Point2D const * at,
+	Matrix3D const * matrix, Surface * target, Point2D point);
+int Shadow_Frame(TechnoClass const * techno, VoxelStruct const * voxel, int section);
+bool Frame_Uncached(TechnoClass const * techno);
+bool Turret_Shadowed(TechnoTypeClass const * art);
+void Reset_Shadows();
+// Unlimited skirmish colours (delta4colors.cpp): Skirmish_Scheme
+// (PlayerColorToColorScheme, before Ares' dropdown colours: a [Colors]
+// index's scheme; false for gamemd's).
+void Read_Color_Rules(CCINIClass * ini);
+bool Skirmish_Scheme(int color, int * scheme);
+void Reset_Colors();
+// Campaign missions (delta4missions.cpp): Mission_Entry (Read_Scenario,
+// after the map's MISSIONMD.INI entry: the [Defaults] loading screen, the
+// Ranking.* keys kept), Mission_Ranking (ScenarioClass::Read_Basic, after
+// [Ranking]: the kept keys put in).
+void Mission_Entry(ScenarioClass * scenario, INIClass * mission);
+void Mission_Ranking(ScenarioClass * scenario);
+// The main loop's first campaign frame: false when RA2MD.INI
+// SaveGameOnScenarioStart=no skips gamemd's save.
+bool Start_Save();
+void Reset_Missions();
+// The startup briefing (delta4briefing.cpp): Read_Briefing_Map (with
+// Read_Map_Basic), Read_Briefing_Mission (with Mission_Entry),
+// Startup_Briefing (Start_Scenario: gamemd's briefing dialog shown when
+// ShowBriefing= asks; true when shown), Briefing_Labels
+// (RestateDialog::Procedure on 0x497), Briefing_Tooltip
+// (OwnerDraw::GetTooltipStringLabel: null for gamemd's).
+void Read_Briefing_Map(INIClass * map);
+void Read_Briefing_Mission(INIClass * mission, char const * section);
+bool Startup_Briefing();
+void Briefing_Labels(void * dialog);
+char const * Briefing_Tooltip(int dialog, int control);
+void Reset_Briefing();
+// The veinhole monster and weeds (delta4weeds.cpp): Update_Veinholes
+// (LogicClass::Update), Draw_Veinholes (TacticalClass::Render),
+// Veinhole_Theater (DisplayClass::Read_INI), Vein_Attack
+// (AnimClass::Middle: VeinDamage with VeinholeWarhead), Harvest_Cell
+// (UnitClass::Harvesting: whether the unit may take from the cell; a
+// weeder a weeds cell), Weeder_Docks (the harvest mission: a weeder full
+// heads for a dock), Weeder_Teleport (a teleporting weeder stops heading
+// off), Weeds_Changed and Draw_Weeds_Counter (the sidebar's credits).
+void Read_Weed_Rules(CCINIClass * ini);
+void Update_Veinholes();
+void Draw_Veinholes();
+void Veinhole_Theater(int theater);
+void Vein_Attack(AnimClass * anim);
+bool Harvest_Cell(UnitClass * unit, CellClass const * cell);
+bool Weeder_Docks(UnitClass const * unit);
+void Weeder_Teleport(UnitClass * unit);
+bool Weeds_Changed();
+void Draw_Weeds_Counter(unsigned normalColor);
+void Reset_Weeds();
+// Weed superweapons (delta4weeds.cpp): UseWeeds=, UseWeeds.Amount=,
+// UseWeeds.StorageTimer=, UseWeeds.ReadinessAnimationPercentage=.
+// Weeds_Charge (SuperClass::HasChargeProgressed): -1 to go on as gamemd
+// (not a weed weapon, or the weeds were just taken and the timer run
+// out), 0 nothing changed, 1 the cameo's charge picture changed;
+// Weeds_Stage (SuperClass::AnimStage): the cameo stage, -1 for gamemd's;
+// Weeds_Far and Weeds_Near (the building's charged animation, and when
+// placed): the readiness picture by the weeds held, else the time's
+// answer passed in.
+void Read_Weed_Super_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+int Weeds_Charge(SuperClass * super);
+int Weeds_Stage(SuperClass const * super);
+bool Weeds_Far(SuperClass const * super, bool far);
+bool Weeds_Near(SuperClass const * super, bool near);
 // [SuperWeaponType] TabIndex= (delta4supers.cpp; 0 to 3, default 1): the
 // sidebar tab of the weapon's cameo (Super_Tab, by the weapon's index, in
 // SidebarClass's tab choices).

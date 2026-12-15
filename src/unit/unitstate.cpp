@@ -6,6 +6,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/alpha2.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -324,7 +325,9 @@ bool UnitClass::Harvesting()
 		Animation.Rate = rate;                            // +0x10C
 	};
 	// Not full: below 1.0 (0x7E1718); a NaN counts as below.
-	if (!Type->Harvester || GetStoragePercentage() >= 1.0 || cell->Land != LandType::Tiberium) { // +0x6C4, +0xE0E; slot 173; +0xEC
+	// LIBRARY Delta4 (Phobos 0.4): a Weeder on weeds.
+	if (Library::Points ? !Library::Delta4::Harvest_Cell(this, cell)
+			: (!Type->Harvester || GetStoragePercentage() >= 1.0 || cell->Land != LandType::Tiberium)) { // +0x6C4, +0xE0E; slot 173; +0xEC
 		restart(0);
 		return false;
 	}

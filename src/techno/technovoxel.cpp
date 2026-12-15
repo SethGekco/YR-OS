@@ -286,7 +286,9 @@ VoxelDraw::DrawnArea TechnoClass::RenderVoxelShadow(VoxelStruct const * voxel, M
 	MotLib const * const motion = voxel->HVA; // +0x04, not checked
 	// Frame 0 as 0 modulo the frame count (+0x08): the executable divides,
 	// faulting for a count of 0; 0 here.
-	Matrix3D const own = motion->Matrixes[0 * motion->LayerCount + section]; // +0x04 sections a frame, +0x0C
+	// LIBRARY Delta4 ShadowIndex.Frame=, ShadowIndices.Frame= (Phobos 0.4).
+	Matrix3D const own = motion->Matrixes[(Library::Points ? Library::Delta4::Shadow_Frame(this, voxel, section) : 0)
+		* motion->LayerCount + section]; // +0x04 sections a frame, +0x0C
 	Matrix3D placed;
 	Matrix3D_MatrixMultiply(&placed, matrix, &own); // 0x5AF980
 	if (GetTechnoType()->UseBuffer) { // slot 33; +0xDAC

@@ -2,6 +2,7 @@
 
 #include "unit/unitclass.h"
 
+#include "library/delta4.h"
 #include "library/gamma12.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
@@ -109,7 +110,9 @@ int UnitClass::Mission_Harvest()
 		// Look for ore (or weeds). A full harvester (not a weeder) heads
 		// for a dock instead. The comparison is unordered-safe as the
 		// x87's: NaN counts as less (C0 set).
-		if (!Type->Weeder && GetStoragePercentage() >= 1.0) { // slot 173; fcompl 0x7E1718
+		// LIBRARY Delta4 (Phobos 0.4): a full weeder docks too.
+		if ((!Type->Weeder || (Library::Points && Library::Delta4::Weeder_Docks(this)))
+			&& GetStoragePercentage() >= 1.0) { // slot 173; fcompl 0x7E1718
 			MissionStatus = 2;
 			return 1;
 		}
@@ -122,6 +125,11 @@ int UnitClass::Mission_Harvest()
 		IsHarvesting = false; // +0x6D2
 		bool found = false;
 		if (Type->Weeder) {
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 (Phobos 0.4): a teleporting weeder stops
+				// heading off, as a chrono miner does below.
+				Library::Delta4::Weeder_Teleport(this);
+			}
 			// LIBRARY Gamma12 Harvester.LongScan= (Ares 3.0), here and below.
 			found = MoveToWeed(Library::Points ? Library::Gamma12::Long_Scan(this, Cells(RulesClass::Instance->TiberiumLongScan)) : Cells(RulesClass::Instance->TiberiumLongScan)); // +0x177C; 0x4DDB90
 		} else {
@@ -213,7 +221,8 @@ int UnitClass::Mission_Harvest()
 		}
 		IsHarvesting = false;
 		double const stored = GetStoragePercentage(); // slot 173; fcompl 0x7E1718, C3 (NaN counts as equal)
-		if (Type->Harvester && (stored == 1.0 || std::isnan(stored))) {
+		if ((Type->Harvester || (Library::Points && Library::Delta4::Weeder_Docks(this)))
+			&& (stored == 1.0 || std::isnan(stored))) {
 			// Full: off to a dock, remembering the best ore near here.
 			MissionStatus = 2;
 			CellStruct buffer{};

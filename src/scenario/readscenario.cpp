@@ -749,6 +749,10 @@ bool ScenarioClass::ReadScenarioINI(CCINIClass & ini, bool random)
 			if (file->Exists(false)) {
 				mission->ReadCCFile(&*file, false, false);
 				Read_Mission_Entry(scenario, *mission);
+				if constexpr (Library::Points) {
+					// LIBRARY Delta4 [Defaults] DefaultLS*=, Ranking.*= (Phobos 0.4).
+					Library::Delta4::Mission_Entry(scenario, &*mission);
+				}
 			}
 		}
 		for (int & index : scenario->HouseIndices) { // +0x1180 .. +0x11C0
@@ -1143,6 +1147,10 @@ bool ScenarioClass::Read_Basic(CCINIClass & ini)
 	ini.ReadString("Ranking", "UnderParMessage", "GUI:NoUnderParMessage", UnderParMessage, sizeof(UnderParMessage)); // +0x35CF
 	ini.ReadString("Ranking", "OverParTitle", "GUI:NoOverParTitle", OverParTitle, sizeof(OverParTitle)); // +0x35EE
 	ini.ReadString("Ranking", "OverParMessage", "GUI:NoOverParMessage", OverParMessage, sizeof(OverParMessage)); // +0x360D
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 missionmd.ini Ranking.*= (Phobos 0.4): over [Ranking].
+		Library::Delta4::Mission_Ranking(this);
+	}
 
 	// [Lighting]. Ambient sets the original, current and target levels.
 	int const ambient = Read_Light(ini, "Ambient", AmbientOriginal, false); // 0x82BF94; +0x3528

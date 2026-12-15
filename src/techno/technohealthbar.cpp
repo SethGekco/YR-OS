@@ -260,6 +260,10 @@ void TechnoClass::DrawPipScalePips(Point2D const * location, Point2D const * ori
 	if (WhatAmI() == AbstractType::Infantry) {
 		x += 11;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 Pips.Generic.(Buildings.)Size= (Phobos 0.4).
+		Library::Delta4::Pip_Size(this, &stepX, &stepY);
+	}
 	if (isBuilding && GetTechnoType()->PipScale == 2) { // slot 33; +0x3D4 (Tiberium)
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma5 PipScale=Tiberium (Ares 0.5): a storage
@@ -274,7 +278,8 @@ void TechnoClass::DrawPipScalePips(Point2D const * location, Point2D const * ori
 
 	// The spawns: docked ones frame 1, the others frame 0.
 	int const spawns = GetTechnoType()->SpawnsNumber; // +0xD5C
-	if (spawns > 0) {
+	// LIBRARY Delta4 ShowSpawnsPips=, SpawnsPip*= (Phobos 0.4).
+	if (spawns > 0 && !(Library::Points && Library::Delta4::Draw_Spawn_Pips(this, Point2D{x, y}, bounds))) {
 		// The original asks the manager (+0x2D0) unchecked; none counts
 		// as none docked here.
 		int const docked = SpawnManager != nullptr ? SpawnManager->CountDockedSpawns() : 0; // 0x6B7D50
@@ -391,7 +396,9 @@ void TechnoClass::DrawPipScalePips(Point2D const * location, Point2D const * ori
 				DrawScalePip(shape, warning ? 3 : 4, Point2D{x + i * stepX, y + i * stepY}, bounds);
 			}
 		}
-		if (GetTechnoType()->PipScale == 2) { // Tiberium
+		// LIBRARY Delta4 Pips.Tiberiums.*= (Phobos 0.4).
+		if (GetTechnoType()->PipScale == 2 // Tiberium
+			&& !(Library::Points && Library::Delta4::Draw_Tiberium_Pips(this, Point2D{x, y}, Point2D{stepX, stepY}, pips, bounds))) {
 			// The gems' share and the other three's, each of the pips
 			// rounded (0.5 added, then truncated); gems first (frame 5),
 			// then the rest (frame 2), then empty (0).
@@ -417,7 +424,8 @@ void TechnoClass::DrawPipScalePips(Point2D const * location, Point2D const * ori
 				}
 				DrawScalePip(shape, frame, Point2D{x + i * stepX, y + i * stepY}, bounds);
 			}
-		} else if (GetTechnoType()->PipScale == 1) { // Ammo
+		} else if (GetTechnoType()->PipScale == 1 // Ammo; LIBRARY Delta4 AmmoPip*= (Phobos 0.4)
+			&& !(Library::Points && Library::Delta4::Draw_Ammo_Pips(this, Point2D{x, y}, filled, pips, bounds))) {
 			// PIPS2.SHP 3 higher: without PipWrap one frame 13 per
 			// filled pip; with it PipWrap pips whose frame (15 plus the
 			// highest full row, 14 for none) shows how many rows of

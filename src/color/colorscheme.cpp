@@ -1,6 +1,7 @@
 #include "color/colorscheme.h"
 
 #include "library/alpha7.h"
+#include "library/delta4.h"
 #include "library/library.h"
 
 // The executable's bytes at 0x83ED14.
@@ -12,6 +13,10 @@ int PlayerColorToColorScheme(int playerColor)
 {
 	if constexpr (Library::Points) {
 		int scheme = 0;
+		// LIBRARY Delta4 SkirmishUnlimitedColors= (Phobos 0.4).
+		if (Library::Delta4::Skirmish_Scheme(playerColor, &scheme)) {
+			return scheme;
+		}
 		if (Library::Alpha7::Color_Scheme(playerColor, &scheme)) {
 			return scheme;
 		}

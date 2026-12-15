@@ -10,6 +10,8 @@
 #include "graphics/surface.h"
 #include "ini/cciniclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "platform/stricmp.h"
 #include "radar/radarclass.h"
@@ -98,6 +100,10 @@ void DisplayClass::LoadFromINI(CCINIClass & ini)
 	}
 	ScenarioClass::Instance->UniqueID = uniqueId + 10000;
 	OverlayTypeClass::Init(ScenarioClass::Instance->Theater);          // 0x5FE620
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): the veinhole monster's picture.
+		Library::Delta4::Veinhole_Theater(ScenarioClass::Instance->Theater);
+	}
 	BuildingTypeClass::Init(ScenarioClass::Instance->Theater);         // 0x45E970
 	AnimTypeClass::Init(ScenarioClass::Instance->Theater);             // 0x427940
 	SmudgeTypeClass::LoadFromIniList(ScenarioClass::Instance->Theater); // 0x6B5490

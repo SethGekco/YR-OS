@@ -1,6 +1,7 @@
 #include "library/gamma2campaign.h"
 #include "ui/ownerdraw.h"
 #include "library/alpha5.h"
+#include "library/delta4.h"
 #include "library/library.h"
 
 #include "platform/dialogcontrol.h"
@@ -1101,6 +1102,10 @@ char const * OwnerDraw::GetTooltipStringLabel(void * dialog, void * control)
 		}
 		// Gamma2 CampaignX.Tooltip= (0.2): the campaign buttons'.
 		if (char const * const own = Library::Gamma2::Campaign_Tooltip(dialogId, controlId)) {
+			return own;
+		}
+		// Delta4 ShowBriefingResumeButtonStatusLabel= (Phobos 0.4).
+		if (char const * const own = Library::Delta4::Briefing_Tooltip(dialogId, controlId)) {
 			return own;
 		}
 	}

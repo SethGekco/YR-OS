@@ -155,7 +155,9 @@ void UnitClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 	// FIX UnitDrawNoLocomotor: the executable raises a COM error
 	// (0x7DC720, E_POINTER) for a missing locomotor; this counts it as
 	// moving.
-	bool harvesting = Type->Harvester && IsHarvesting; // +0xE0E; +0x6D2
+	// LIBRARY Delta4 (Phobos 0.4): a weeder's too.
+	bool harvesting = (Type->Harvester || (Library::Points && Library::Delta4::Weeder_Docks(this)))
+		&& IsHarvesting; // +0xE0E; +0x6D2
 	if (harvesting) {
 		if constexpr (Fixes::Enabled) {
 			harvesting = Locomotor != nullptr; // FIX UnitDrawNoLocomotor

@@ -247,6 +247,13 @@ int SuperClass::AnimStage() const
 	if (!Type->UseChargeDrain && IsReady) {
 		return 54;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 UseWeeds.StorageTimer= (Phobos 0.4).
+		int const stage = Library::Delta4::Weeds_Stage(this);
+		if (stage != -1) {
+			return stage;
+		}
+	}
 	int const total = CustomChargeTime != -1 ? CustomChargeTime : Type->RechargeTime;
 	// The timer's frames left, inlined.
 	int left = RechargeTimer.TimeLeft;
@@ -842,6 +849,13 @@ bool SuperClass::HasChargeProgressed(bool isPlayer)
 	}
 	if (IsSuspended) { // +0x70
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 UseWeeds= (Phobos 0.4): weeds, not time.
+		int const weeds = Library::Delta4::Weeds_Charge(this);
+		if (weeds != -1) {
+			return weeds == 1;
+		}
 	}
 	if (RechargeTimer.StartTime == -1) { // +0x30
 		if (CameoChargeState == -1) { // +0x78

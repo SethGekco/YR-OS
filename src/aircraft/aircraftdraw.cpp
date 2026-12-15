@@ -166,8 +166,16 @@ void AircraftClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 			Matrix3D camera;
 			Matrix3D product;
 			Matrix3D_MatrixMultiply(&product, GetVoxelDefaultMatrix(&camera), &shadowMatrix); // 0x754BE0; 0x5AF980
-			self->DrawLocomotorShadow(&Type->MainVoxel, Type->ShadowIndex, shadowKey.Value, &Type->VoxelShadowCache,
-				bounds, &shadow, &product, true, nullptr, Point2D{0, 0}); // 0x4DB0D0; +0x7FC, +0x26C
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 ShadowIndices= (Phobos 0.4): several sections.
+				if (!Library::Delta4::Section_Shadows(self, Type, bounds, &shadow, &product, nullptr, Point2D{0, 0})) {
+					self->DrawLocomotorShadow(&Type->MainVoxel, Type->ShadowIndex, shadowKey.Value, &Type->VoxelShadowCache,
+						bounds, &shadow, &product, true, nullptr, Point2D{0, 0});
+				}
+			} else {
+				self->DrawLocomotorShadow(&Type->MainVoxel, Type->ShadowIndex, shadowKey.Value, &Type->VoxelShadowCache,
+					bounds, &shadow, &product, true, nullptr, Point2D{0, 0}); // 0x4DB0D0; +0x7FC, +0x26C
+			}
 		}
 		if constexpr (Library::Points) {
 			Library::Delta4::Shadow_Height(nullptr, 0);

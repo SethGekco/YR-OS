@@ -525,8 +525,10 @@ float Air_Shadow_Scale(TechnoClass const * techno, float stock)
 
 bool Shadow_Uncached(TechnoClass const * techno)
 {
-	return In_Series() && heightShadowScaling && techno != nullptr && techno->GetTechnoType() != nullptr
-		&& techno->GetTechnoType()->ConsideredAircraft;
+	// ShadowIndex.Frame=-1 (delta4shadows.cpp): the frame shown changes.
+	return (In_Series() && heightShadowScaling && techno != nullptr && techno->GetTechnoType() != nullptr
+			   && techno->GetTechnoType()->ConsideredAircraft)
+		|| Frame_Uncached(techno);
 }
 
 int Land_Sequence(TechnoClass const * techno, int sequence, int asked)

@@ -342,6 +342,8 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Owner_Converts(type, ini);
 	Read_Tint_Keys(type, ini);
 	Read_Digit_Keys(type, ini);
+	Read_Pip_Keys(type, ini);
+	Read_Shadow_Keys(type, ini);
 }
 
 void Reset()
@@ -357,6 +359,12 @@ void Reset()
 	Reset_Impacts();
 	Reset_Bursts();
 	Reset_Digits();
+	Reset_Pips();
+	Reset_Shadows();
+	Reset_Colors();
+	Reset_Missions();
+	Reset_Briefing();
+	Reset_Weeds();
 	Reset_Technos();
 	Reset_Toggles();
 	Reset_Production();

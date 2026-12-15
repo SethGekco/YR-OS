@@ -787,6 +787,10 @@ void AnimClass::Middle()
 	// cdq / and 0xFF / add / sar 8: each coordinate over 256 toward zero.
 	CellStruct const position{static_cast<short>(at.X / 256), static_cast<short>(at.Y / 256)};
 	CellClass * const cell = MapClass::Instance.GetCellAt(position);
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 VeinDamage=, VeinholeWarhead= (Phobos 0.4).
+		Library::Delta4::Vein_Attack(this);
+	}
 
 	int width = 30;
 	int height = 30;

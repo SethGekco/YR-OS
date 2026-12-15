@@ -392,6 +392,7 @@ int Trigger_Action(TActionClass const * action)
 
 void Read_Map_Basic(INIClass * map)
 {
+	Read_Briefing_Map(map); // delta4briefing.cpp
 	campaignRedeploy = -1;
 	houseRepairs.clear();
 	if (!In_Series() || map == nullptr) {

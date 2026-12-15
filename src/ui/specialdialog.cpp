@@ -13,6 +13,8 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "lobby/modemdialogs.h"
 #include "map/mapclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -315,6 +317,10 @@ std::intptr_t RestateDialog::Procedure(void * dialog, unsigned message, std::uin
 	} else if (message == 0x497) {
 		Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x6E7), 0x4B2, 0,
 			reinterpret_cast<std::intptr_t>(Text)); // 0x7E14A8, 0x7E14A4; 0xB04CA0
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 ShowBriefingResumeButtonLabel= (Phobos 0.4).
+			Library::Delta4::Briefing_Labels(dialog);
+		}
 	}
 	return 0;
 }

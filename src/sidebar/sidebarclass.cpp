@@ -2178,6 +2178,8 @@ void TabDataClass::Draw(bool full)
 		Library::Delta2::Draw_Harvester_Counter(color);
 		// LIBRARY Delta3 power delta counter (Phobos 0.3).
 		Library::Delta3::Draw_Power_Delta();
+		// LIBRARY Delta4 weeds counter (Phobos 0.4).
+		Library::Delta4::Draw_Weeds_Counter(color);
 	}
 	NeedsRedraw = false;
 	ValueChanged = false;
@@ -2329,7 +2331,8 @@ void TabDataClass::Update(bool force)
 			if (Library::Delta2::Progress_Changed()) {
 				MapClass::Instance.RedrawSidebar(0);
 			}
-			if (Library::Delta2::Counter_Changed() || Library::Delta3::Power_Changed()) {
+			if (Library::Delta2::Counter_Changed() || Library::Delta3::Power_Changed()
+				|| Library::Delta4::Weeds_Changed()) {
 				NeedsRedraw = true;
 				MapClass::Instance.RedrawSidebar(0);
 			}

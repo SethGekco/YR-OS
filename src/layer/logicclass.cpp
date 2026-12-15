@@ -16,6 +16,7 @@
 #include "laserdraw/laserdrawclass.h"
 #include "library/alpha2.h"
 #include "library/alpha5.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -286,6 +287,10 @@ void LogicClass::Update()
 	}
 	LightSourceClass::UpdateLightConverts(6, false); // 0x554D50 (ECX 6, DL 0)
 	EMPulseClass::UpdateAll(); // 0x4C54A0
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): the veinhole monsters step.
+		Library::Delta4::Update_Veinholes();
+	}
 	for (int index = 0; index < Count; ++index) { // +0x10
 		Items[index]->Update(); // +0x04
 	}

@@ -168,6 +168,10 @@ bool ScenarioClass::StartScenario(char const * name, bool briefing, int campaign
 	options.Set(); // 0x5FB160
 	DSurface::Hidden->Fill(0); // 0x88730C, slot 6
 	DisplayClass::UpdatePrimarySurface(true, DSurface::Hidden, nullptr); // 0x4F4780
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 ShowBriefing=, BriefingTheme= (Phobos 0.4).
+		Library::Delta4::Startup_Briefing();
+	}
 	if (Instance->ElapsedTimer.StartTime == -1) { // +0x614
 		Instance->ElapsedTimer.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40 (the Clock word, +0x618, as its object)
 	}
