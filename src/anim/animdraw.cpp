@@ -77,6 +77,13 @@ void AnimClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 	if (Invisible) { // +0x19D
 		return;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 VisibleTo=, RestrictVisibilityIfCloaked= (Phobos
+		// 0.4): not for this player.
+		if (Library::Delta4::Anim_Hidden(this)) {
+			return;
+		}
+	}
 	if (Type->DetailLevel > GameOptionsClass::Instance.DetailLevel) { // 0xA8EB78
 		return;
 	}

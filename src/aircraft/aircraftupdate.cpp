@@ -175,7 +175,11 @@ void AircraftClass::Update()
 		if constexpr (Library::Points) {
 			// LIBRARY Delta3 (Phobos 0.3): the trailer takes the aircraft's
 			// owner.
-			Library::Delta3::Own_Anim(new AnimClass(Type->Trailer, where, 1, 1, 0x600, 0, false), Owner);
+			AnimClass * const trailer = new AnimClass(Type->Trailer, where, 1, 1, 0x600, 0, false);
+			Library::Delta3::Own_Anim(trailer, Owner);
+			// LIBRARY Delta4 RestrictVisibilityIfCloaked= (Phobos 0.4): it
+			// follows the aircraft's cloak.
+			Library::Delta4::Trailer_Made(trailer, this);
 		} else {
 			Leave(Type->Trailer, where, 1);
 		}

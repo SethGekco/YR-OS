@@ -10,6 +10,7 @@
 #include "runtime/structures.h"
 
 class AbstractClass;
+class AircraftClass;
 class AircraftTrackerClass;
 class AnimClass;
 class AnimTypeClass;
@@ -36,6 +37,7 @@ class ObjectClass;
 class ObjectTypeClass;
 class TerrainClass;
 class TerrainTypeClass;
+class ParticleSystemClass;
 class ParticleSystemTypeClass;
 class ParticleTypeClass;
 class Randomizer;
@@ -1129,6 +1131,61 @@ void Read_Light_Keys(WarheadTypeClass const * warhead, INIClass * ini);
 bool Light_Skipped(WarheadTypeClass const * warhead);
 unsigned Light_Flags(WarheadTypeClass const * warhead, unsigned flags);
 void Reset_Lights();
+// Scorch= and Flamer= fires (delta4fires.cpp): artmd.ini
+// ConstrainFireAnimsToCellSpots=, FireAnimDisallowedLandTypes=,
+// AttachFireAnimsToParent=, SmallFire*= and LargeFire*= (Count, Anims,
+// Chances, Distances). Expired_Fires (AnimClass::Update's end): true when
+// Delta 4 made them (or none), in Gamma 6's place.
+void Read_Fire_Keys(AnimTypeClass const * type, INIClass * ini);
+bool Expired_Fires(AnimClass * anim);
+void Reset_Fires();
+// Animation visibility (delta4animvis.cpp): artmd.ini VisibleTo=,
+// VisibleTo.ConsiderInvokerAsOwner=, RestrictVisibilityIfCloaked=,
+// DetachOnCloak=. Anim_Hidden (top of AnimClass::DrawIt): not drawn for
+// this player. Stays_On_Cloak (AnimClass::PointerExpired): kept on a
+// techno that cloaks. Trailer_Made (AircraftClass::Update): a Trailer=
+// follows its aircraft's cloak.
+void Read_Anim_Visibility(AnimTypeClass const * type, INIClass * ini);
+bool Anim_Hidden(AnimClass const * anim);
+bool Stays_On_Cloak(AnimClass const * anim, AbstractClass const * object, bool removed);
+void Trailer_Made(AnimClass const * trailer, TechnoClass const * aircraft);
+void Forget_Anim_Visibility(AnimClass const * anim);
+void Forget_Trailers(TechnoClass const * techno);
+void Reset_Anim_Visibility();
+// An animation's particle system (delta4animsystem.cpp): artmd.ini
+// AttachedSystem= (a smoke system). Anim_System (end of AnimClass's
+// constructor, a Next= type in AnimClass::Update) makes or swaps it;
+// Forget_Anim_System (the destructor) ends it.
+void Read_Anim_System(AnimTypeClass const * type, INIClass * ini);
+void Anim_System(AnimClass * anim);
+ParticleSystemClass * Anim_System_Of(AnimClass const * anim);
+void Forget_Anim_System(AnimClass const * anim);
+void Reset_Anim_Systems();
+// Charge turret delays (delta4charge.cpp): [Weapon] ChargeTurret.Delays=.
+// Charge_Fired (TechnoClass::Fire, before the burst count goes on) starts
+// the shot's delay; Charge_Turret (TechnoClass::Update) the turret over it,
+// else `stock`.
+void Read_Charge_Delays(WeaponTypeClass const * weapon, INIClass * ini);
+void Charge_Fired(TechnoClass const * techno, WeaponTypeClass const * weapon);
+int Charge_Turret(TechnoClass const * techno, int stock);
+void Forget_Charge(TechnoClass const * techno);
+void Reset_Charge();
+// Strafing (delta4strafe.cpp): [Weapon] Strafing=, Strafing.UseAmmoPerShot=,
+// Strafing.EndDelay=; Delta 2's Strafing.Shots= past 5. Strafe_Override
+// (top of AircraftClass::Is_Strafe; -1 gamemd's). Strafe_First_Shot (step
+// 4) and Strafe_Shot (steps 6 to 9) of AircraftClass::Mission_Attack: 0
+// gamemd's, 1 on to step 6, 2 the run is over (step 3 after
+// Strafe_End_Delay). Strafe_Count: the shots fired this run (Delta 2's
+// SimulateBurst=). Picture_Allowed: a spy plane's pictures.
+void Read_Strafe_Keys(WeaponTypeClass const * weapon, INIClass * ini);
+int Strafe_Override(AircraftClass * aircraft);
+int Strafe_First_Shot(AircraftClass * aircraft);
+int Strafe_Shot(AircraftClass * aircraft);
+int Strafe_Count(AircraftClass const * aircraft);
+int Strafe_End_Delay(AircraftClass * aircraft);
+bool Picture_Allowed(AircraftClass * aircraft);
+void Forget_Strafe(TechnoClass const * techno);
+void Reset_Strafe();
 float Air_Shadow_Scale(TechnoClass const * techno, float stock);
 bool Shadow_Uncached(TechnoClass const * techno);
 void Shadow_Height(TechnoClass const * techno, int height);

@@ -10,10 +10,14 @@
 #include "w12n_common.h"
 #include "fakes.h"
 
+#include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
+#include "display/displayclass.h"
+#include "game/globals.h"
 #include "ini/cciniclass.h"
+#include "library/delta4.h"
 #include "library/gamma8.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -27,6 +31,7 @@
 #include <cstdio>
 #include <cstring>
 #include <new>
+#include <vector>
 
 using namespace W12n;
 
@@ -156,6 +161,98 @@ void TestSpawn()
 
 } // namespace
 
+// LIBRARY Delta4 AttachedSystem= on animations (Phobos 0.4): made with the
+// animation (its constructor), kept or swapped at a Next= type (the call
+// AnimClass::Update makes), ended with it (its destructor).
+void TestAnimSystem()
+{
+	ParticleSystemTypeClass * const smoke = ParticleSystemTypeClass::FindOrAllocate("D4ASMOKE");
+	ParticleSystemTypeClass * const other = ParticleSystemTypeClass::FindOrAllocate("D4ASMOKE2");
+	ParticleSystemTypeClass * const spark = ParticleSystemTypeClass::FindOrAllocate("D4ASPARK");
+	smoke->BehavesLike = 0;
+	other->BehavesLike = 0;
+	spark->BehavesLike = 3;
+	AnimTypeClass & first = *new AnimTypeClass("D4AFIRST");  // kept
+	AnimTypeClass & same = *new AnimTypeClass("D4ASAME");    // kept
+	AnimTypeClass & swap = *new AnimTypeClass("D4ASWAP");    // kept
+	AnimTypeClass & sparky = *new AnimTypeClass("D4ASPARKY"); // kept
+	AnimTypeClass & none = *new AnimTypeClass("D4ANONE");    // kept
+	for (AnimTypeClass * type : {&first, &same, &swap, &sparky, &none}) {
+		type->End = 10;
+		type->LoopEnd = 10;
+	}
+	CCINIClass art;
+	art.WriteString("D4AFIRST", "AttachedSystem", "D4ASMOKE");
+	art.WriteString("D4ASAME", "AttachedSystem", "D4ASMOKE");
+	art.WriteString("D4ASWAP", "AttachedSystem", "D4ASMOKE2");
+	art.WriteString("D4ASPARKY", "AttachedSystem", "D4ASPARK");
+	std::vector<ParticleSystemClass *> made;
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		for (AnimTypeClass * type : {&first, &same, &swap, &sparky, &none}) {
+			Library::Read_Anim_Type(type, &art);
+		}
+	};
+	auto make = [&](AnimTypeClass & type) {
+		Game::IsActive = true;
+		AnimClass * const anim = new AnimClass(&type, Centre(6, 6), 0, 1, 0x600, 0, false);
+		Game::IsActive = false;
+		return anim;
+	};
+	auto gone = [&](AnimClass * anim) {
+		if (anim->IsOnMap) {
+			DisplayClass::Instance.Remove(anim);
+		}
+		delete anim;
+	};
+	int const before = ParticleSystemClass::Array.Count;
+
+	read(Library::Id::Delta3);
+	AnimClass * anim = make(first);
+	Check("delta3: none", ParticleSystemClass::Array.Count == before && Library::Delta4::Anim_System_Of(anim) == nullptr);
+	gone(anim);
+
+	read(Library::Id::Delta4);
+	anim = make(first);
+	ParticleSystemClass * const system = Library::Delta4::Anim_System_Of(anim);
+	Check("delta4: made with the animation", ParticleSystemClass::Array.Count == before + 1 && system != nullptr
+		&& system->Owner == anim && system->Type == smoke);
+	made.push_back(system);
+	anim->Type = &same;
+	Library::Delta4::Anim_System(anim);
+	Check("delta4 Next= of the same system: kept", Library::Delta4::Anim_System_Of(anim) == system && !system->TimeToDie
+		&& ParticleSystemClass::Array.Count == before + 1);
+	anim->Type = &swap;
+	Library::Delta4::Anim_System(anim);
+	ParticleSystemClass * const swapped = Library::Delta4::Anim_System_Of(anim);
+	Check("delta4 Next= of another: the old ends, the new starts", system->TimeToDie && swapped != nullptr
+		&& swapped != system && swapped->Type == other && swapped->Owner == anim);
+	made.push_back(swapped);
+	anim->Type = &none;
+	Library::Delta4::Anim_System(anim);
+	Check("delta4 Next= of none: ended", swapped->TimeToDie && Library::Delta4::Anim_System_Of(anim) == nullptr);
+	anim->Type = &first;
+	gone(anim);
+
+	anim = make(sparky);
+	Check("delta4: not a spark system", Library::Delta4::Anim_System_Of(anim) == nullptr);
+	gone(anim);
+
+	anim = make(first);
+	ParticleSystemClass * const last = Library::Delta4::Anim_System_Of(anim);
+	made.push_back(last);
+	gone(anim);
+	Check("delta4: ended with the animation", last != nullptr && last->TimeToDie);
+
+	for (ParticleSystemClass * const one : made) {
+		if (one != nullptr) {
+			delete one;
+		}
+	}
+	Library::Clear();
+}
+
 int main()
 {
 	static World world;
@@ -165,6 +262,8 @@ int main()
 	TestAttached();
 	world.Reset();
 	TestSpawn();
+	world.Reset();
+	TestAnimSystem();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

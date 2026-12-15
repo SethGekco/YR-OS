@@ -13,6 +13,7 @@
 #include "house/houseclass.h"
 #include "library/alpha3.h"
 #include "library/beta2.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
@@ -251,6 +252,13 @@ long OPENYR_SYSTEM_CALL AircraftClass::Is_Loaded()
 // gamemd 0x41B7F0 AircraftClass::Is_Strafe()
 long OPENYR_SYSTEM_CALL AircraftClass::Is_Strafe()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 Strafing= (Phobos 0.4); none with a Trajectory=.
+		int const strafe = Library::Delta4::Strafe_Override(this);
+		if (strafe >= 0) {
+			return strafe;
+		}
+	}
 	WeaponStruct const * const weapon = GetWeapon(0); // slot 254
 	if (weapon == nullptr || weapon->WeaponType == nullptr) {
 		return 0;
@@ -419,8 +427,9 @@ int AircraftClass::Mission_SpyPlaneApproach()
 	} else if (InCameraRange(this, distance)) {
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha3 IsAirstrike (1.06): an airstrike's plane fires
-			// once in the picture's place.
-			if (!Library::Alpha3::Airstrike_Strike(this)) {
+			// once in the picture's place. LIBRARY Delta4 (Phobos 0.4): no
+			// more pictures than the first weapon's Strafing.Shots=.
+			if (!Library::Alpha3::Airstrike_Strike(this) && Library::Delta4::Picture_Allowed(this)) {
 				TakePicture(this);
 				CoordStruct const here = Location;
 				VocClass::PlayAt(RulesClass::Instance->SpyPlaneCamera, here, nullptr);
@@ -465,8 +474,9 @@ int AircraftClass::Mission_SpyPlaneOverfly()
 	if (InCameraRange(this, distance)) {
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha3 IsAirstrike (1.06): an airstrike's plane fires
-			// once in the picture's place.
-			if (!Library::Alpha3::Airstrike_Strike(this)) {
+			// once in the picture's place. LIBRARY Delta4 (Phobos 0.4): no
+			// more pictures than the first weapon's Strafing.Shots=.
+			if (!Library::Alpha3::Airstrike_Strike(this) && Library::Delta4::Picture_Allowed(this)) {
 				TakePicture(this);
 			}
 		} else {

@@ -16,6 +16,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma11.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
@@ -393,6 +394,10 @@ void AnimClass::Update()
 		Animation.Timer.TimeLeft = rate;                    // +0xBC
 		Animation.Rate = rate;                              // +0xC0
 		Animation.Value = next->Start;
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 AttachedSystem= (Phobos 0.4): the next type's.
+			Library::Delta4::Anim_System(this);
+		}
 		Start();
 		return;
 	}
@@ -465,8 +470,12 @@ void AnimClass::Update()
 		}
 	}
 	if constexpr (Library::Points) {
-		// LIBRARY Gamma6 Scorch=, Flamer= (Ares 0.8): fires as it expires.
-		Library::Gamma6::Expired(this);
+		// LIBRARY Delta4 the Scorch= and Flamer= fire keys (Phobos 0.4): in
+		// the series over Gamma 6's.
+		if (!Library::Delta4::Expired_Fires(this)) {
+			// LIBRARY Gamma6 Scorch=, Flamer= (Ares 0.8): fires as it expires.
+			Library::Gamma6::Expired(this);
+		}
 		// LIBRARY Delta3 CreateUnit= (Phobos 0.3): a vehicle where it was.
 		Library::Delta3::Anim_Ended(this);
 	}

@@ -377,6 +377,11 @@ void TechnoClass::Update()
 			}
 		}
 		CurrentTurretNumber = turret; // +0x124
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 ChargeTurret.Delays= (Phobos 0.4): over the
+			// shot's own delay.
+			CurrentTurretNumber = Library::Delta4::Charge_Turret(this, CurrentTurretNumber);
+		}
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma2 PassengerTurret= (Ares 0.2).

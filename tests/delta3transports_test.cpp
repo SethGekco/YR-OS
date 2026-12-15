@@ -530,6 +530,37 @@ void TestOpenTopped()
 	rider.Transporter = &transport;
 	CheckIs("delta2: the rules' bonus", Open_Range_Bonus(&rider), rules.OpenToppedRangeBonus);
 	Check("delta2: firing as gamemd, passengers die as gamemd", !Transport_Holds_Fire(&rider) && !Spare_Passengers(&transport));
+
+	// Delta 4 (Phobos 0.4) OpenTopped.ShareTransportTarget=no: the
+	// transport's target is not handed on (SetTargetForPassengers); a
+	// clearing still is.
+	ini.WriteString("D3XOPEN", "OpenTopped.ShareTransportTarget", "no");
+	// (Recording passengers: SetTarget's answer is what is asked.)
+	FakeUnit & foe = *new FakeUnit; // kept
+	foe.Type = &plain;
+	static FakeFoot seated;
+	static FakeFoot below;
+	FootClass * const savedInside = transport.Passengers.FirstPassenger;
+	FootClass * const savedUnder = roof.Passengers.FirstPassenger;
+	transport.Passengers.FirstPassenger = &seated;
+	roof.Passengers.FirstPassenger = &below;
+	auto share = [&](FakeUnit & carrier, FakeFoot & passenger, AbstractClass * target) {
+		passenger.TargetsSet = 0;
+		passenger.LastTargetSet = nullptr;
+		carrier.SetTargetForPassengers(target);
+		return passenger.TargetsSet == 1 && passenger.LastTargetSet == target;
+	};
+	Series(Library::Id::Delta3);
+	Read(ini, {&open, &plain, &man});
+	Check("delta3: ShareTransportTarget= not read, shared", share(transport, seated, &foe));
+	Series(Library::Id::Delta4);
+	Read(ini, {&open, &plain, &man});
+	Check("delta4 ShareTransportTarget=no: not shared", !share(transport, seated, &foe) && seated.TargetsSet == 0);
+	Check("delta4 no key: shared as gamemd", share(roof, below, &foe));
+	Check("delta4 ShareTransportTarget=no: a clearing still reaches them", share(transport, seated, nullptr));
+	transport.Passengers.FirstPassenger = savedInside;
+	roof.Passengers.FirstPassenger = savedUnder;
+	Series(Library::Id::Delta2);
 }
 
 } // namespace

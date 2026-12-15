@@ -253,6 +253,9 @@ void Forget_Bolt(EBolt const * bolt);
 // run, so the FLH's side alternates. Ammo is spent once a run (gamemd's).
 int Strafe_Next_Step(AircraftClass * aircraft, int next);
 void Strafe_Burst(AircraftClass * aircraft, int step);
+// The weapon's Strafing.Shots= as written (5 without it; Delta 4 counts
+// past 5), and whether it was given.
+int Strafe_Shots_Of(WeaponTypeClass const * weapon, bool * given);
 
 // The per-type chrono keys (TeleportLocomotionClass::Process): each given
 // value in place of [General]'s. Warp_Out and Warp_In: the animations of

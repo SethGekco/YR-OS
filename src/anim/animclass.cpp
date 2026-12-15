@@ -200,6 +200,10 @@ AnimClass::~AnimClass()
 		Library::Gamma11::Forget_Anim(this);
 		// LIBRARY Delta3 (Phobos 0.3): its invoker, damage clock, facings.
 		Library::Delta3::Forget_Anim(this);
+		// LIBRARY Delta4 (Phobos 0.4): a Trailer='s aircraft; the
+		// AttachedSystem= ends.
+		Library::Delta4::Forget_Anim_Visibility(this);
+		Library::Delta4::Forget_Anim_System(this);
 	}
 	if (Game::IsActive) { // 0xA8E9A0
 		if (OwnerObject != nullptr) { // +0xCC
@@ -652,6 +656,10 @@ AnimClass::AnimClass(AnimTypeClass * type, CoordStruct const & coords, int loopD
 	if (LoopDelay == 0) {
 		Start();
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 AttachedSystem= (Phobos 0.4): its particle system.
+		Library::Delta4::Anim_System(this);
+	}
 }
 
 namespace {
@@ -872,7 +880,10 @@ long OPENYR_SYSTEM_CALL AnimClass::Save(IStream * stream, int clearDirty)
 void AnimClass::PointerExpired(AbstractClass * object, bool removed)
 {
 	ObjectClass::PointerExpired(object, removed); // 0x5F5230
-	if (OwnerObject == object && object != nullptr) { // +0xCC
+	// LIBRARY Delta4 DetachOnCloak=no (Phobos 0.4): kept on a techno that
+	// cloaks.
+	if (OwnerObject == object && object != nullptr
+		&& !(Library::Points && Library::Delta4::Stays_On_Cloak(this, object, removed))) { // +0xCC
 		DisplayClass::Instance.Remove(this); // 0x4A9770 on 0x87F7E8
 		OwnerObject->AnimPointerExpired(this); // slot 24
 		OwnerObject = nullptr;

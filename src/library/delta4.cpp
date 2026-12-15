@@ -288,6 +288,9 @@ void Read_Warhead(WarheadTypeClass const * warhead, INIClass * ini)
 void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini)
 {
 	Read_Anim_Sounds(type, ini);
+	Read_Fire_Keys(type, ini);
+	Read_Anim_Visibility(type, ini);
+	Read_Anim_System(type, ini);
 	if (!In_Series() || type == nullptr || ini == nullptr || !ini->Exists(type->ID, "ExtraShadow")) {
 		return;
 	}
@@ -357,6 +360,11 @@ void Reset()
 	Reset_Disguise();
 	Reset_Sparkles();
 	Reset_Lights();
+	Reset_Fires();
+	Reset_Anim_Visibility();
+	Reset_Anim_Systems();
+	Reset_Charge();
+	Reset_Strafe();
 	Reset_Speed();
 	Reset_Super_Launch();
 	Reset_Build_Limits();

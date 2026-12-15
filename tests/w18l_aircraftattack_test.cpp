@@ -23,6 +23,9 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "runtime/fixes.h"
@@ -32,6 +35,7 @@
 #include "types/weapontypeclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 using namespace W13f;
@@ -720,6 +724,129 @@ void TestHome()
 
 } // namespace
 
+// LIBRARY Delta4 (Phobos 0.4): Strafing= (and none with a Trajectory=),
+// Strafing.Shots= past 5 counted by the run, every run's end delay
+// (Strafing.EndDelay=), Strafing.UseAmmoPerShot=, SimulateBurst='s shot
+// numbers, a spy plane's pictures; Delta 2's runs for comparison.
+void TestDelta4Strafe()
+{
+	Things t;
+	Attacker & jet = t.Jet;
+	std::strcpy(t.Gun.ID, "W18LGUN");
+	std::strcpy(t.Shell.ID, "W18LSHELL");
+	t.Gun.Burst = 1;
+	auto read = [&](Library::Id id, CCINIClass & ini) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Bullet_Type(&t.Shell, &ini);
+		Library::Read_Weapon_Type(&t.Gun, &ini);
+	};
+	auto strafes = [&]() {
+		return jet.AircraftClass::Is_Strafe();
+	};
+	// A run from step 4: the steps' answers until it is over (at most 20).
+	auto run = [&](std::vector<int> & answers) {
+		answers.clear();
+		jet.Error = 0;
+		jet.MissionStatus = 4;
+		answers.push_back(Run(jet));
+		while (jet.MissionStatus == 6 && answers.size() < 20) {
+			answers.push_back(Run(jet));
+		}
+	};
+	std::vector<int> answers;
+
+	{
+		CCINIClass ini;
+		ini.WriteString("W18LGUN", "Strafing", "no");
+		read(Library::Id::Delta4, ini);
+		Check("delta4 Strafing=no: no strafing", strafes() == 0);
+		ini.WriteString("W18LGUN", "Strafing", "yes");
+		t.Shell.ROT = 5;
+		read(Library::Id::Delta4, ini);
+		Check("delta4 Strafing=yes: strafing with ROT 5", strafes() == 1);
+		t.Shell.ROT = 0;
+	}
+	{
+		CCINIClass ini;
+		ini.WriteString("W18LSHELL", "Trajectory", "Straight");
+		read(Library::Id::Delta3, ini);
+		Check("delta3: a Trajectory= strafes (gamemd's rule)", strafes() == 1);
+		read(Library::Id::Delta4, ini);
+		Check("delta4: a Trajectory= does not strafe", strafes() == 0);
+		ini.WriteString("W18LGUN", "Strafing", "yes");
+		read(Library::Id::Delta4, ini);
+		Check("delta4: Strafing=yes over the Trajectory=", strafes() == 1);
+	}
+	{
+		CCINIClass ini;
+		ini.WriteString("W18LGUN", "Strafing.Shots", "7");
+		ini.WriteString("W18LGUN", "Strafing.SimulateBurst", "yes");
+		read(Library::Id::Delta2, ini);
+		jet.MissionStatus = 4;
+		jet.Error = 0;
+		Run(jet);
+		CheckIs("delta2 Strafing.Shots=7: held to 5 (step 6)", jet.MissionStatus, 6);
+		read(Library::Id::Delta4, ini);
+		std::size_t const before = jet.Shots.size();
+		jet.Ammo = 5;
+		jet.ShouldLoseAmmo = false;
+		run(answers);
+		bool rof = answers.size() == 7;
+		for (std::size_t i = 0; i + 1 < answers.size(); ++i) {
+			rof = rof && answers[i] == 40;
+		}
+		Check("delta4 Strafing.Shots=7: seven shots, the ROF between", rof && jet.Shots.size() == before + 7);
+		Check("delta4 Strafing.Shots=7: over after (1280 + 1024) / 20", answers.back() == 115 && jet.MissionStatus == 3);
+		Check("delta4: ammunition once for the run (gamemd)", jet.Ammo == 5 && jet.ShouldLoseAmmo);
+		CheckIs("delta4 SimulateBurst: the last shot numbered 6", jet.CurrentBurstIndex, 6);
+	}
+	{
+		CCINIClass ini;
+		ini.WriteString("W18LGUN", "Strafing.Shots", "1");
+		read(Library::Id::Delta2, ini);
+		jet.MissionStatus = 4;
+		CheckIs("delta2 one shot: the ROF", Run(jet), 40);
+		CheckIs("delta2 one shot: over at once", jet.MissionStatus, 3);
+		read(Library::Id::Delta4, ini);
+		run(answers);
+		Check("delta4 one shot: over after the end delay", answers.size() == 1 && answers[0] == 115
+			&& jet.MissionStatus == 3);
+		ini.WriteString("W18LGUN", "Strafing.EndDelay", "30");
+		read(Library::Id::Delta4, ini);
+		run(answers);
+		Check("delta4 Strafing.EndDelay=30", answers.size() == 1 && answers[0] == 30);
+	}
+	{
+		CCINIClass ini;
+		ini.WriteString("W18LGUN", "Strafing.Shots", "3");
+		ini.WriteString("W18LGUN", "Strafing.UseAmmoPerShot", "yes");
+		read(Library::Id::Delta4, ini);
+		jet.Ammo = 5;
+		jet.ShouldLoseAmmo = false;
+		run(answers);
+		Check("delta4 UseAmmoPerShot: a round a shot, none owed", answers.size() == 3 && jet.Ammo == 2
+			&& !jet.ShouldLoseAmmo && jet.MissionStatus == 3);
+		jet.Ammo = 5;
+	}
+	{
+		CCINIClass ini;
+		read(Library::Id::Delta4, ini);
+		Check("delta4 spy plane, no Strafing.Shots=: pictures unlimited", Library::Delta4::Picture_Allowed(&jet)
+			&& Library::Delta4::Picture_Allowed(&jet) && Library::Delta4::Picture_Allowed(&jet));
+		ini.WriteString("W18LGUN", "Strafing.Shots", "2");
+		read(Library::Id::Delta4, ini);
+		bool const first = Library::Delta4::Picture_Allowed(&jet);
+		bool const second = Library::Delta4::Picture_Allowed(&jet);
+		Check("delta4 spy plane, Strafing.Shots=2: two pictures", first && second
+			&& !Library::Delta4::Picture_Allowed(&jet));
+		Library::Delta4::Forget_Strafe(&jet);
+	}
+	Library::Clear();
+	t.Gun.ID[0] = '\0';
+	t.Shell.ID[0] = '\0';
+}
+
 int main()
 {
 	RulesToTheEnd();
@@ -731,6 +858,7 @@ int main()
 	TestSecondPass();
 	TestStrafe();
 	TestHome();
+	TestDelta4Strafe();
 	if (failures == 0) {
 		std::printf("w18l_aircraftattack: all passed\n");
 	}

@@ -63,6 +63,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "laserdraw/laserdrawclass.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "particle/particlesystemclass.h"
 #include "platform/com.h"
@@ -1031,6 +1032,69 @@ void TestInfantry(Rig & r)
 
 } // namespace
 
+// LIBRARY Delta4 ChargeTurret.Delays= (Phobos 0.4): each burst shot's
+// delay (Fire starts it, before the burst count goes on); the turret over
+// it as Update asks (Charge_Turret), 0 or less keeping the running one, a
+// weapon without the key back to the rearm timer.
+void TestChargeDelays(Rig & r)
+{
+	CCINIClass rules;
+	rules.WriteString("W13ACHARGE", "ChargeTurret.Delays", "20, 0, 10");
+	int const savedCount = r.Type.TurretCount;
+	int const savedFrame = Unsorted::CurrentFrame;
+	auto fire = [&]() {
+		Load();
+		r.Unit.TechnoClass::Fire(&r.Target, 0);
+	};
+	auto turret = [&](int frame) {
+		Unsorted::CurrentFrame = frame;
+		return Library::Delta4::Charge_Turret(&r.Unit, 99);
+	};
+
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	Arm(r);
+	std::strcpy(r.Weapon.ID, "W13ACHARGE");
+	r.Weapon.Burst = 3;
+	r.Type.TurretCount = 4;
+	Library::Delta4::Read_Weapon(&r.Weapon, &rules);
+	Unsorted::CurrentFrame = 100;
+	fire();
+	Check("delta3: ChargeTurret.Delays= not read, the rearm timer's", turret(100) == 99);
+
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Arm(r);
+	std::strcpy(r.Weapon.ID, "W13ACHARGE");
+	r.Weapon.Burst = 3;
+	r.Type.TurretCount = 4;
+	Library::Delta4::Read_Weapon(&r.Weapon, &rules);
+	Unsorted::CurrentFrame = 100;
+	fire();
+	CheckIs("delta4: shot 0 of the burst stepped on", r.Unit.CurrentBurstIndex, 1);
+	Check("delta4 shot 0 (20 frames): full at the start, held to the turrets", turret(100) == 3);
+	Check("delta4 shot 0: half way, turret 2", turret(110) == 2);
+	Check("delta4 shot 0: over, turret 0", turret(120) == 0);
+	Unsorted::CurrentFrame = 110;
+	fire();
+	Check("delta4 shot 1 (0): the running delay kept", turret(110) == 2 && turret(115) == 1);
+	Unsorted::CurrentFrame = 112;
+	fire();
+	Check("delta4 shot 2 (10): started again", turret(112) == 3 && turret(117) == 2 && turret(122) == 0);
+	Check("delta4: the burst over", r.Unit.CurrentBurstIndex == 0);
+	static WeaponTypeClass plain;
+	Library::Delta4::Charge_Fired(&r.Unit, &plain);
+	Check("delta4: a weapon without the key, the rearm timer's", turret(112) == 99);
+	Library::Delta4::Charge_Fired(&r.Unit, &r.Weapon);
+	Library::Delta4::Forget_Charge(&r.Unit);
+	Check("delta4: forgotten with the techno", turret(112) == 99);
+
+	r.Type.TurretCount = savedCount;
+	r.Weapon.ID[0] = '\0';
+	Unsorted::CurrentFrame = savedFrame;
+	Library::Clear();
+}
+
 int main()
 {
 	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
@@ -1051,6 +1115,7 @@ int main()
 	TestLeadAndArc(*rig);
 	TestDraining(*rig);
 	TestInfantry(*rig);
+	TestChargeDelays(*rig);
 	Platform_ClearComClasses();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

@@ -4,6 +4,7 @@
 // [AudioVisual] MissingCameo=; delta2.h.
 
 #include "library/delta2.h"
+#include "library/delta4.h"
 
 #include "aircraft/aircraftclass.h"
 #include "animtype/animtypeclass.h"
@@ -55,6 +56,7 @@ struct WeaponKeys
 {
 	unsigned BoltOff = 0; // bit 0 to 2: Bolt.Disable1= to 3=
 	int StrafeShots = 5;
+	bool StrafeShotsSet = false; // Strafing.Shots= given (Delta 4's spy planes)
 	bool SimulateBurst = false;
 };
 
@@ -222,6 +224,7 @@ void Read_Weapon_Keys(WeaponTypeClass const * weapon, INIClass * ini)
 			keys.BoltOff &= ~(1u << line);
 		}
 	}
+	keys.StrafeShotsSet = keys.StrafeShotsSet || ini->Exists(section, "Strafing.Shots");
 	keys.StrafeShots = ini->ReadInteger(section, "Strafing.Shots", keys.StrafeShots);
 	keys.SimulateBurst = ini->ReadBool(section, "Strafing.SimulateBurst", keys.SimulateBurst);
 }
@@ -358,8 +361,19 @@ void Strafe_Burst(AircraftClass * aircraft, int step)
 	if (keys == nullptr || !keys->SimulateBurst || slot->WeaponType->Burst != 1) {
 		return;
 	}
-	// The shot's number in the run: the first is step 4's.
-	aircraft->CurrentBurstIndex = step - 10 + std::clamp(keys->StrafeShots, 1, 5);
+	// The shot's number in the run: the first is step 4's (from Delta 4
+	// the run's own count, past 5 shots too).
+	aircraft->CurrentBurstIndex = Delta_Series() >= 4 ? Delta4::Strafe_Count(aircraft)
+		: step - 10 + std::clamp(keys->StrafeShots, 1, 5);
+}
+
+int Strafe_Shots_Of(WeaponTypeClass const * weapon, bool * given)
+{
+	WeaponKeys const * const keys = In_Series() && weapon != nullptr ? Weapon_Keys(weapon) : nullptr;
+	if (given != nullptr) {
+		*given = keys != nullptr && keys->StrafeShotsSet;
+	}
+	return keys != nullptr ? keys->StrafeShots : 5;
 }
 
 void Chrono_Keys(TechnoTypeClass const * type, int & delay, int & factor, bool & trigger, int & minimum, int & range)

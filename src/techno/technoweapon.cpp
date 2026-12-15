@@ -320,6 +320,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 		// block the shot goes on as an ordinary projectile.
 		DiskLaserClass * const disk = GameNew<DiskLaserClass>();
 		if (disk != nullptr) {
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 ChargeTurret.Delays= (Phobos 0.4): this shot's.
+				Library::Delta4::Charge_Fired(this, weapon);
+			}
 			++CurrentBurstIndex;
 			int const rof = GetROF(weaponIndex); // slot 198
 			ChargeTurretDelay = rof;             // +0x2F8
@@ -603,6 +607,8 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 		if constexpr (Library::Points) {
 			// LIBRARY Delta3 (Phobos 0.3): the side the projectile left.
 			Library::Delta3::Note_Burst(this);
+			// LIBRARY Delta4 ChargeTurret.Delays= (Phobos 0.4): this shot's.
+			Library::Delta4::Charge_Fired(this, weapon);
 		}
 		++CurrentBurstIndex;
 		int rof = GetROF(weaponIndex);

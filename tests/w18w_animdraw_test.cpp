@@ -13,9 +13,13 @@
 // elsewhere) is not run. The tint words are [ColorAdd] packed by hand for
 // colour modes 2 and 0 (TintWord's packing, as BuildingClass::DrawIt's).
 #include "ini/cciniclass.h"
+#include "library/delta3.h"
+#include "library/delta4.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "w12n_common.h"
 #include "w12u_shapespy.h"
+#include "fakes.h"
 
 #include "convert/colorscheme.h"
 #include "drawing/drawing.h"
@@ -23,6 +27,7 @@
 #include "game/gameoptionsclass.h"
 #include "graphics/shpstruct.h"
 #include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
 #include "particle/particleclass.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
@@ -598,6 +603,147 @@ void TestTint(Scene & scene, World & world)
 
 } // namespace
 
+// LIBRARY Delta4 (Phobos 0.4): VisibleTo=, VisibleTo.ConsiderInvokerAsOwner=,
+// RestrictVisibilityIfCloaked= (DrawIt) and DetachOnCloak= (PointerExpired
+// while a techno cloaks).
+struct Seen : FakeUnit
+{
+	int Look = 0;
+	int VisualCharacter(short, HouseClass *) const override
+	{
+		return Look;
+	}
+};
+
+void TestVisibility(Scene & scene)
+{
+	static HouseTypeClass houseType;
+	static HouseTypeClass otherType;
+	houseType.ArrayIndex = 2;
+	otherType.ArrayIndex = 3;
+	static HouseClass house;
+	static HouseClass other;
+	house.ArrayIndex = 1;
+	house.Type = &houseType;
+	other.ArrayIndex = 6;
+	other.Type = &otherType;
+	static Seen unit;
+	unit.Owner = &other;
+	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
+	HouseClass * const savedObserver = HouseClass::Observer;
+
+	AnimTypeClass & type = Plain(scene);
+	std::strcpy(type.ID, "W18WSEEN");
+	// Two more of Plain's settings.
+	auto like = [&](AnimTypeClass & one, char const * id) {
+		one.Start = type.Start;
+		one.End = type.End;
+		one.LoopStart = type.LoopStart;
+		one.LoopEnd = type.LoopEnd;
+		one.Rate = type.Rate;
+		one.Image = type.Image;
+		one.YDrawOffset = type.YDrawOffset;
+		one.DetailLevel = 0;
+		one.TranslucencyDetailLevel = 0;
+		std::strcpy(one.ID, id);
+	};
+	static AnimTypeClass invoked;
+	like(invoked, "W18WINVOKED");
+	static AnimTypeClass plain;
+	like(plain, "W18WPLAINSEEN");
+	CCINIClass art;
+	art.WriteString("W18WSEEN", "VisibleTo", "owner");
+	art.WriteString("W18WSEEN", "RestrictVisibilityIfCloaked", "yes");
+	art.WriteString("W18WSEEN", "DetachOnCloak", "no");
+	art.WriteString("W18WINVOKED", "VisibleTo", "owner");
+	art.WriteString("W18WINVOKED", "VisibleTo.ConsiderInvokerAsOwner", "yes");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		for (AnimTypeClass * one : {&type, &invoked, &plain}) {
+			Library::Read_Anim_Type(one, &art);
+		}
+	};
+	auto drawn = [&](AnimClass const * anim) {
+		return Draw(scene, anim).size() == 1;
+	};
+	AnimClass * const anim = Make(type);
+	anim->Owner = &house;
+
+	read(Library::Id::Delta3);
+	HouseClass::CurrentPlayer = &other;
+	Check("delta3: VisibleTo= not read, drawn", drawn(anim));
+	read(Library::Id::Delta4);
+	HouseClass::CurrentPlayer = &house;
+	Check("delta4 VisibleTo=owner: the owner sees it", drawn(anim));
+	HouseClass::CurrentPlayer = &other;
+	Check("delta4 VisibleTo=owner: an enemy does not", !drawn(anim));
+	HouseClass::Observer = &other;
+	Check("delta4: the observer sees it", drawn(anim));
+	HouseClass::Observer = savedObserver;
+
+	// Attached: the techno's house is the owner.
+	anim->OwnerObject = &unit;
+	Check("delta4 attached: the techno's house sees it", drawn(anim));
+	HouseClass::CurrentPlayer = &house;
+	Check("delta4 attached: the animation's own house does not", !drawn(anim));
+	// RestrictVisibilityIfCloaked=: a cloaked techno the player cannot see.
+	HouseClass::CurrentPlayer = &other;
+	unit.Look = 5;
+	Check("delta4 RestrictVisibilityIfCloaked: on a hidden techno, nothing", !drawn(anim));
+	unit.Look = 0;
+	Check("delta4 RestrictVisibilityIfCloaked: seen, drawn", drawn(anim));
+
+	// DetachOnCloak=no: kept while the techno cloaks; taken off otherwise.
+	Library::Gamma5::Cloak_Disappearing(&unit);
+	anim->PointerExpired(&unit, false);
+	Check("delta4 DetachOnCloak=no: kept on a cloaking techno", anim->OwnerObject == &unit);
+	anim->PointerExpired(&unit, true);
+	Check("delta4 DetachOnCloak=no: removed for good, taken off", anim->OwnerObject == nullptr);
+	Library::Gamma5::Cloak_Disappearing(nullptr);
+	AnimClass * const other1 = Make(plain);
+	other1->OwnerObject = &unit;
+	Library::Gamma5::Cloak_Disappearing(&unit);
+	other1->PointerExpired(&unit, false);
+	Check("delta4 DetachOnCloak= not given: taken off (gamemd)", other1->OwnerObject == nullptr);
+	Library::Gamma5::Cloak_Disappearing(nullptr);
+	other1->OwnerObject = &unit;
+	unit.Look = 5;
+	Check("delta4 no RestrictVisibilityIfCloaked: on a hidden techno, drawn", drawn(other1));
+	other1->OwnerObject = nullptr;
+
+	// A Trailer= follows its aircraft's cloak.
+	anim->OwnerObject = nullptr;
+	anim->Owner = &other;
+	Library::Delta4::Trailer_Made(anim, &unit);
+	Check("delta4 trailer: its aircraft hidden, nothing", !drawn(anim));
+	unit.Look = 0;
+	Check("delta4 trailer: its aircraft seen, drawn", drawn(anim));
+	unit.Look = 5;
+	Library::Delta4::Forget_Trailers(&unit);
+	Check("delta4 trailer: its aircraft gone, drawn", drawn(anim));
+	unit.Look = 0;
+
+	// ConsiderInvokerAsOwner=: the invoker's house.
+	AnimClass * const fired = Make(invoked);
+	fired->Owner = &house;
+	Library::Delta3::Anim_Invoker(fired, nullptr, &other);
+	HouseClass::CurrentPlayer = &other;
+	Check("delta4 ConsiderInvokerAsOwner: the invoker's house sees it", drawn(fired));
+	HouseClass::CurrentPlayer = &house;
+	Check("delta4 ConsiderInvokerAsOwner: the owning house does not", !drawn(fired));
+
+	Library::Clear();
+	HouseClass::CurrentPlayer = savedPlayer;
+	type.ID[0] = '\0';
+	delete fired;
+	delete other1;
+	delete anim;
+	house.Type = nullptr;
+	other.Type = nullptr;
+	unit.Owner = nullptr;
+}
+
 int main()
 {
 	static World world;
@@ -637,6 +783,7 @@ int main()
 	TestExtras(scene);
 	TestTiled(scene);
 	TestTint(scene, world);
+	TestVisibility(scene);
 	CheckIs("clean: AnimClass::Array as it was", AnimClass::Array.Count, anims);
 
 	scheme->LightConvert = nullptr;

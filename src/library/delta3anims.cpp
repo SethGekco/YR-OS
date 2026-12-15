@@ -618,6 +618,17 @@ LightConvertClass * Remap_Convert(AnimClass const * anim)
 	return ColorScheme::Array.Items[index]->LightConvert;
 }
 
+HouseClass * Invoker_House(AnimClass const * anim)
+{
+	if (anim == nullptr) {
+		return nullptr;
+	}
+	TechnoClass * source = nullptr;
+	HouseClass * house = nullptr;
+	Invoker(anim, &source, &house);
+	return house;
+}
+
 void Forget_Anim(AnimClass const * anim)
 {
 	if (!states.empty()) {

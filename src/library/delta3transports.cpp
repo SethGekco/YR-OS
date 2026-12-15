@@ -95,6 +95,7 @@ struct Keys
 	int WarpDistance = INT_MIN;         // OpenTopped.WarpDistance= (INT_MIN: the rules')
 	bool IgnoreRangefinding = false;    // OpenTopped.IgnoreRangefinding=
 	bool FiringIfDeactivated = true;    // OpenTopped.AllowFiringIfDeactivated=
+	bool ShareTarget = true;            // OpenTopped.ShareTransportTarget= (Delta 4)
 	Death DeathBy = Death::None;        // AutoDeath.Behavior=
 	bool DeathNoAmmo = false;           // AutoDeath.OnAmmoDepletion=
 	int DeathDelay = 0;                 // AutoDeath.AfterDelay= (frames; 0: none)
@@ -477,7 +478,7 @@ void Read_Transport(TechnoTypeClass const * type, INIClass * ini)
 		"PassengerDeletion.AllowedHouses", "PassengerDeletion.DontScore", "PassengerDeletion.SoylentMultiplier",
 		"PassengerDeletion.SoylentAllowedHouses", "PassengerDeletion.DisplaySoylent",
 		"PassengerDeletion.DisplaySoylentToHouses", "PassengerDeletion.DisplaySoylentOffset",
-		"PassengerDeletion.UnderEMP"};
+		"PassengerDeletion.UnderEMP", "OpenTopped.ShareTransportTarget"};
 	bool const keyed = std::any_of(std::begin(names), std::end(names), [&](char const * name) { return ini->Exists(section, name); });
 	if (!keyed) {
 		return;
@@ -509,6 +510,9 @@ void Read_Transport(TechnoTypeClass const * type, INIClass * ini)
 	keys.WarpDistance = ini->ReadInteger(section, "OpenTopped.WarpDistance", keys.WarpDistance);
 	keys.IgnoreRangefinding = ini->ReadBool(section, "OpenTopped.IgnoreRangefinding", keys.IgnoreRangefinding);
 	keys.FiringIfDeactivated = ini->ReadBool(section, "OpenTopped.AllowFiringIfDeactivated", keys.FiringIfDeactivated);
+	if (Delta_Series() >= 4) {
+		keys.ShareTarget = ini->ReadBool(section, "OpenTopped.ShareTransportTarget", keys.ShareTarget);
+	}
 	if (ini->ReadString(section, "AutoDeath.Behavior", "", value, sizeof(value)) > 0) {
 		keys.DeathBy = Death_Of(value);
 	}
@@ -600,6 +604,12 @@ bool Ignore_Rangefinding(TechnoClass const * transport)
 {
 	Keys const * const keys = transport != nullptr ? Keys_Of(transport->GetTechnoType()) : nullptr;
 	return keys != nullptr && keys->IgnoreRangefinding;
+}
+
+bool Keeps_Target(TechnoClass const * transport)
+{
+	Keys const * const keys = transport != nullptr ? Keys_Of(transport->GetTechnoType()) : nullptr;
+	return keys != nullptr && !keys->ShareTarget;
 }
 
 bool Transport_Holds_Fire(TechnoClass const * passenger)

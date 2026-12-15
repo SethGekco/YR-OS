@@ -145,6 +145,12 @@ double Distance(Flight const & flight, double x, double y, double z)
 
 } // namespace
 
+bool Has_Trajectory(BulletTypeClass const * type)
+{
+	Keys const * const keys = Keys_Of(type);
+	return keys != nullptr && keys->Trajectory != 0;
+}
+
 bool Trajectory_Launch(BulletClass * bullet)
 {
 	Keys const * const keys = bullet != nullptr ? Keys_Of(bullet->Type) : nullptr;

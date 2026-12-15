@@ -7,6 +7,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/delta2.h"
+#include "library/delta4.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -204,6 +205,19 @@ int AircraftClass::Mission_Attack()
 				// LIBRARY Delta2 Strafing.Shots= (Phobos 0.2).
 				MissionStatus = Library::Points ? Library::Delta2::Strafe_Next_Step(this, 6) : 6;
 				IsLocked = true;
+				if constexpr (Library::Points) {
+					// LIBRARY Delta4 Strafing.* (Phobos 0.4): the run counted
+					// past 5 shots (2: one shot, over after its end delay),
+					// ammunition per shot.
+					int const verdict = Library::Delta4::Strafe_First_Shot(this);
+					if (verdict == 2) {
+						MissionStatus = 3;
+						return Library::Delta4::Strafe_End_Delay(this);
+					}
+					if (verdict == 1) {
+						MissionStatus = 6;
+					}
+				}
 				return FirstWeaponRof(this);
 			}
 			if (Is_Fighter() != 0) {
@@ -330,6 +344,20 @@ int AircraftClass::Mission_Attack()
 			Library::Delta2::Extra_Burst(this);
 		}
 		ScatterAtTarget(this);
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 Strafing.* (Phobos 0.4): step 6 again until the
+			// run's last shot, then its end delay; ammunition per shot.
+			int const verdict = Library::Delta4::Strafe_Shot(this);
+			if (verdict == 1) {
+				SetDestination(Target, true);
+				MissionStatus = 6;
+				return FirstWeaponRof(this);
+			}
+			if (verdict == 2) {
+				MissionStatus = 3;
+				return Library::Delta4::Strafe_End_Delay(this);
+			}
+		}
 		if (step != 9) {
 			SetDestination(Target, true);
 			MissionStatus = step + 1;

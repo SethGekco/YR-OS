@@ -2906,6 +2906,9 @@ TechnoClass::~TechnoClass()
 		Library::Delta3::Forget_Enhancer(this);
 		// LIBRARY Delta4 (Phobos 0.4): an airfield's repair timer.
 		Library::Delta4::Forget_Repaired(this);
+		Library::Delta4::Forget_Trailers(this);
+		Library::Delta4::Forget_Charge(this);
+		Library::Delta4::Forget_Strafe(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();
@@ -3250,6 +3253,13 @@ void TechnoClass::StopDamageSmokeWhenHealthy()
 // gamemd 0x710550 TechnoClass::SetTargetForPassengers(AbstractClass*)
 void TechnoClass::SetTargetForPassengers(AbstractClass * target)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 OpenTopped.ShareTransportTarget=no (Phobos 0.4): the
+		// transport's target stays its own (clearing still reaches them).
+		if (target != nullptr && Library::Delta3::Keeps_Target(this)) {
+			return;
+		}
+	}
 	ObjectClass * passenger = Passengers.GetFirstPassenger();
 	if (passenger == nullptr) {
 		return;

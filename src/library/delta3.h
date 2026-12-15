@@ -447,7 +447,9 @@ void Reset_Technos();
 // Open_Range_Bonus, Open_Damage_Multiplier, Open_Warp_Distance (a
 // passenger's: its transport's key, else the rules'); Ignore_Rangefinding
 // (TechnoClass::GetWeaponRange: the passengers' ranges are not asked);
-// Transport_Holds_Fire (TechnoClass::GetFireError: a deactivated
+// Keeps_Target (TechnoClass::SetTargetForPassengers; Delta 4's
+// OpenTopped.ShareTransportTarget=no: the transport's target is not handed
+// to its passengers); Transport_Holds_Fire (TechnoClass::GetFireError: a deactivated
 // transport with AllowFiringIfDeactivated=no); Spare_Passengers
 // (TechnoClass::ReceiveDamage: an Explodes= death with
 // Explodes.KillPassengers=no leaves the passengers to the vehicle's own
@@ -461,6 +463,7 @@ int Open_Range_Bonus(TechnoClass const * passenger);
 double Open_Damage_Multiplier(TechnoClass const * passenger);
 int Open_Warp_Distance(TechnoClass const * passenger);
 bool Ignore_Rangefinding(TechnoClass const * transport);
+bool Keeps_Target(TechnoClass const * transport);
 bool Transport_Holds_Fire(TechnoClass const * passenger);
 bool Spare_Passengers(TechnoClass const * techno);
 void Forget_Transport(TechnoClass const * techno);
@@ -545,6 +548,9 @@ bool Shrapnel_Held(BulletClass * bullet);
 // (Bullet_Gravity) and goes off on the target's height or the ground.
 // Modelled: the goal is fixed at the launch (a moving target is not
 // followed); Speed 0 or less is 1. Forget_Flight (Forget_Bullet).
+// Whether the projectile type has a Trajectory= (Delta 4: no strafing by
+// default).
+bool Has_Trajectory(BulletTypeClass const * type);
 bool Trajectory_Launch(BulletClass * bullet);
 bool Trajectory_Step(BulletClass * bullet, CoordStruct * coord, bool * explode);
 void Forget_Flight(BulletClass const * bullet);
@@ -606,6 +612,9 @@ void Anim_Update(AnimClass * anim);
 bool Center_Attached(AnimTypeClass const * type);
 bool Below_Ore_Threshold(AnimTypeClass const * type, CellClass const * cell);
 LightConvertClass * Remap_Convert(AnimClass const * anim);
+// The house of the animation's invoker as Delta 3 notes it (else the
+// techno it is attached to, else its own house; Delta 4's VisibleTo=).
+HouseClass * Invoker_House(AnimClass const * anim);
 void Forget_Anim(AnimClass const * anim);
 void Forget_Invoker(TechnoClass const * techno);
 void Reset_Anims();

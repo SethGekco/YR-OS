@@ -606,6 +606,8 @@ void Read_Detonation_Keys(WarheadTypeClass const * warhead, INIClass * ini)
 void Read_Weapon(WeaponTypeClass const * weapon, INIClass * ini)
 {
 	Read_Weapon_Firing(weapon, ini);
+	Read_Charge_Delays(weapon, ini);
+	Read_Strafe_Keys(weapon, ini);
 	if (!In_Series() || weapon == nullptr || ini == nullptr) {
 		return;
 	}
