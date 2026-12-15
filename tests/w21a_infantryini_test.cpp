@@ -11,6 +11,8 @@
 // soldier on the ground (Z 0 here) or a bridge's height (0xA8F234) above
 // it; a cell off the map and a line without a known house or type make
 // nobody.
+// LIBRARY Delta4 (Phobos 0.4): <Player @ X> as the owner on a skirmish or
+// multiplayer map.
 // VERIFIES 0x51FB00
 #include "w10a_world.h"
 #include "w12a_typerules.h"
@@ -23,9 +25,11 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
+#include "session/sessionclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -133,6 +137,33 @@ void TestRead()
 		ini.WriteString("Infantry", "0", "Americans,E1,256,600,5,0,Guard,0,None");
 		InfantryClass::ReadINI(&ini);
 		Check("off the map: deleted again", InfantryClass::Array.Count == before + 3);
+	}
+	{
+		// LIBRARY Delta4 (Phobos 0.4): <Player @ C> on a skirmish map is the
+		// house playing starting slot 2 (here the Americans).
+		SessionClass::Instance.GameMode = 1;
+		ScenarioClass & scenario = *ScenarioClass::Instance;
+		scenario.HouseIndices[1] = -1;
+		scenario.HouseIndices[2] = 0;
+		auto read = [&](Library::Id id, char const * line) {
+			Library::Clear();
+			Library::Select(id);
+			CCINIClass ini;
+			ini.WriteString("Infantry", "0", line);
+			int const count = InfantryClass::Array.Count;
+			InfantryClass::ReadINI(&ini);
+			return InfantryClass::Array.Count - count;
+		};
+		Check("<Player @ C>, delta3: nobody", read(Library::Id::Delta3, "<Player @ C>,E1,256,5,5,0,Guard,0,None") == 0);
+		Check("<Player @ C>, delta4: a soldier of slot 2's house",
+			read(Library::Id::Delta4, "<Player @ C>,E1,256,5,5,0,Guard,0,None") == 1 && Last()->Owner == &americans);
+		Check("<Player @ B>, nobody in slot 1: nobody", read(Library::Id::Delta4, "<Player @ B>,E1,256,5,5,0,Guard,0,None") == 0);
+		Check("<Player @ I> is no slot: nobody", read(Library::Id::Delta4, "<Player @ I>,E1,256,5,5,0,Guard,0,None") == 0);
+		Check("a house by name as before", read(Library::Id::Delta4, "Americans,E1,256,5,5,0,Guard,0,None") == 1);
+		SessionClass::Instance.GameMode = 0;
+		Check("a campaign: <Player @ C> is nobody", read(Library::Id::Delta4, "<Player @ C>,E1,256,5,5,0,Guard,0,None") == 0);
+		scenario.HouseIndices[2] = 0;
+		Library::Clear();
 	}
 	ScenarioClass::NewINIFormat = savedFormat;
 	Unsorted::ScenarioInit = 0;

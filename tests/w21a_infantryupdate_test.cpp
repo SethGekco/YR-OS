@@ -28,6 +28,9 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "rules/rulesclass.h"
@@ -66,6 +69,14 @@ struct Soldier : FakeInfantry
 		++Shots;
 		LastShotTarget = target;
 		LastShotWeapon = weaponIndex;
+		if (BurstDelay > 0) {
+			// As TechnoClass::Fire steps a burst: the delay within it, the
+			// weapon's ROF after its last shot.
+			WeaponTypeClass const * const weapon = GetWeapon(weaponIndex)->WeaponType;
+			++CurrentBurstIndex;
+			RearmTimer.Start(CurrentBurstIndex < weapon->Burst ? BurstDelay : weapon->ROF);
+			CurrentBurstIndex = CurrentBurstIndex % weapon->Burst;
+		}
 		return nullptr;
 	}
 	void StopMoving() override { ++Stops; }
@@ -89,6 +100,7 @@ struct Soldier : FakeInfantry
 	int FireErrorResult = 0;
 	int FireErrorsAsked = 0;
 	int Shots = 0;
+	int BurstDelay = 0;
 	AbstractClass * LastShotTarget = nullptr;
 	int LastShotWeapon = -1;
 	int Stops = 0;
@@ -535,6 +547,75 @@ void TestFiring(Rig & r)
 	r.Type.Weapon[0].WeaponType = nullptr;
 }
 
+// LIBRARY Delta4 Burst.FireWithinSequence= (Phobos 0.4): the later shots
+// of a burst within the same firing sequence, each the burst delay after.
+void TestBurstWithin(Rig & r)
+{
+	Soldier & s = r.S;
+	WeaponTypeClass & gun = *new WeaponTypeClass("W21ABURST"); // kept
+	gun.Burst = 3;
+	gun.ROF = 50;
+	r.Type.Weapon[0].WeaponType = &gun;
+	CCINIClass ini;
+	ini.WriteString("W21ABURST", "Burst.FireWithinSequence", "yes");
+	auto start = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Delta4::Read_Weapon_Firing(&gun, &ini);
+		Arm(r);
+		r.Art.Sequences[static_cast<int>(Sequence::FireUp)].CountFrames = 12;
+		r.House.ROFMultiplier = 1.0;
+		s.Target = &r.Car;
+		s.IsFiring = true;
+		s.SequenceAnim = Sequence::FireUp;
+		s.CurrentBurstIndex = 0;
+		s.RearmTimer = CDTimerClass{};
+		s.BurstDelay = 4;
+		s.Shots = 0;
+	};
+	auto at = [&](int frame) {
+		s.Animation.Value = frame;
+		s.InfantryClass::UpdateFiring();
+		return s.Shots;
+	};
+	start(Library::Id::Delta3);
+	Check("burst, delta3: the first on FireUp's frame", at(3) == 1 && s.CurrentBurstIndex == 1);
+	Check("burst, delta3: nothing more within the sequence", at(7) == 1 && at(11) == 1);
+
+	start(Library::Id::Delta4);
+	Check("burst, delta4: the first on FireUp's frame", at(3) == 1);
+	Check("burst, delta4: not on FireUp's frame again", at(4) == 1 && at(3) == 1);
+	Check("burst, delta4: the second 4 frames on", at(7) == 2 && s.CurrentBurstIndex == 2);
+	Check("burst, delta4: the third 4 frames on, the burst over", at(11) == 3 && s.CurrentBurstIndex == 0
+		&& s.RearmTimer.TimeLeft == 50);
+	Check("burst, delta4: the next burst on FireUp's frame", at(7) == 3 && at(3) == 4);
+
+	gun.Burst = 4;
+	start(Library::Id::Delta4);
+	at(3);
+	at(7);
+	Check("burst of 4: the third on frame 11", at(11) == 3);
+	Check("burst of 4: the fourth would be past the 12 frames: the burst ends, the weapon reloads",
+		s.CurrentBurstIndex == 0 && s.RearmTimer.TimeLeft >= 50 && s.RearmTimer.TimeLeft <= 52
+		&& s.ChargeTurretDelay == s.RearmTimer.TimeLeft);
+	Check("burst of 4: then FireUp's frame again", at(3) == 4 && s.CurrentBurstIndex == 1);
+
+	// Stopped mid-burst: the next sequence fires on the next shot's frame.
+	start(Library::Id::Delta4);
+	at(3);
+	s.IsFiring = false;
+	s.FireErrorResult = 4;
+	s.InfantryClass::UpdateFiring();
+	s.FireErrorResult = 0;
+	s.IsFiring = true;
+	Check("stopped mid-burst: the count stays, no shot on FireUp's frame", s.CurrentBurstIndex == 1 && at(3) == 1);
+	Check("stopped mid-burst: the shot on its own frame", at(7) == 2);
+	s.BurstDelay = 0;
+	gun.Burst = 1;
+	r.Type.Weapon[0].WeaponType = nullptr;
+	Library::Clear();
+}
+
 // ---- UpdateSequence (0x520AE0) ------------------------------------------
 
 void Sequenced(Rig & r, Sequence sequence, int frames, int frame)
@@ -875,6 +956,7 @@ int main()
 	TestPanic(rig);
 	TestTheft(rig);
 	TestFiring(rig);
+	TestBurstWithin(rig);
 	TestSequence(rig);
 	TestMovement(rig);
 	TestTube(rig);

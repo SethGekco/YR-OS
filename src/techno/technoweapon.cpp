@@ -501,7 +501,14 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 				gravity = Library::Delta3::Bullet_Gravity(flying, gravity);
 			}
 			int const run = FPU::Ftol(Math::sqrt(FPU::Chop_Add(squareY, squareX)));
-			aimed = Ballistics::FindDirection(UseHighArc(weaponIndex), speed, run, deltaZ, gravity, &pitch); // 0x70D590; 0x48A8D0
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 [Projectile]
+				// Arcing.AllowElevationInaccuracy=no (Phobos 0.4): the
+				// exact throw at a target above.
+				aimed = Library::Delta4::Arc_Direction(flying, UseHighArc(weaponIndex), speed, run, deltaZ, gravity, &pitch);
+			} else {
+				aimed = Ballistics::FindDirection(UseHighArc(weaponIndex), speed, run, deltaZ, gravity, &pitch); // 0x70D590; 0x48A8D0
+			}
 		} else if (flying->Voxel) { // +0x236
 			CoordStruct there;
 			CoordStruct here;

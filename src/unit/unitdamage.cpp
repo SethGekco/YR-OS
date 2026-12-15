@@ -175,7 +175,9 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 		// fcompl with C0: an unordered compare does not sink.
 		&& type->Weight >= RulesClass::Instance->ShipSinkingWeight // +0x370; +0x630
 		&& GetCell()->Land == LandType::Water // slot 111; +0xEC
-		&& !WarpingOut) { // +0x271
+		&& !WarpingOut // +0x271
+		// LIBRARY Delta4 (Phobos 0.4): not one on a bridge over the water.
+		&& !(Library::Points && Library::Delta4::Bridge_Wreck(this))) {
 		// A heavy ship on water sinks: alive at 1 point, sinking, stunned.
 		Destroyed(attacker); // slot 238
 		Health = 1;

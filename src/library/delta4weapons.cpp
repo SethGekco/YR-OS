@@ -24,6 +24,17 @@
 // the twofold and the shot's length (BulletClass::MoveTo; Ares 0.7's keys
 // of the same name scatter the arcing shots, Gamma 6).
 //
+// [Weapon] Burst.FireWithinSequence= (no): an infantry soldier fires the
+// later shots of a Burst= within the same firing sequence (gamemd: one shot
+// a sequence, at its FireUp or other firing frame). The first shot leaves
+// on that frame; each next one the burst delay after (the reload Fire sets
+// within a salvo: Burst.Delays= or 3 to 5; at least 1), counted in the
+// sequence's frames (modelled). A shot that would come past the
+// sequence's last frame ends the burst: the count is reset and the
+// weapon reloads (its ROF). Stopped mid-burst, the count stays and the
+// next sequence fires on the next shot's frame (InfantryClass::
+// UpdateFiring, Burst_Fire_Frame and Burst_Fired).
+//
 // Weapon choice (TechnoClass::SelectWeapon): an AA secondary against a
 // target in the air no longer wins over an AA primary;
 // NoSecondaryWeaponFallback.AllowAA= (no) lets NoSecondaryWeaponFallback=
@@ -36,6 +47,14 @@
 // only its warhead has Wall=yes (not with NoSecondaryWeaponFallback=).
 // [Weapon] Bolt.Arcs= (8): how many times an electric bolt is bent (0, a
 // straight line; up to 32).
+//
+// [Projectile] Arcing.AllowElevationInaccuracy= (yes): gamemd throws an
+// Arcing=yes projectile at a target above its muzzle at one angle, just
+// under 45 degrees, whatever the height and distance (Ballistics::
+// FindAngle), so it falls short of or past a target up a cliff. No: the
+// angle that lands the throw at the target's height is worked out as for a
+// target below (the flatter one, the steeper one for a high arc); gamemd's
+// angle when the throw cannot get there (TechnoClass::Fire, Arc_Direction).
 
 #include "library/delta4.h"
 
@@ -44,6 +63,8 @@
 #include "cell/cellclass.h"
 #include "runtime/fpu.h"
 #include "ebolt/ebolt.h"
+#include "runtime/math.h"
+#include "trajectory/ballistics.h"
 #include "game/game.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
@@ -51,6 +72,9 @@
 #include "library/alpha8.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
@@ -81,6 +105,7 @@ struct WeaponKeys
 	bool KickOut = true;     // KickOutPassengers=
 	bool ResetSequence = true; // FireOnce.ResetSequence=
 	int Arcs = 8;            // Bolt.Arcs=
+	bool WithinSequence = false; // Burst.FireWithinSequence=
 };
 
 struct TechnoKeys
@@ -99,12 +124,15 @@ struct ProjectileKeys
 	double FlakMin = 0.0;     // BallisticScatter.Min= (cells)
 	double FlakMax = -1.0;    // BallisticScatter.Max= (-1: [CombatDamage]'s)
 	bool FlakSet = false;
+	bool ElevationInaccuracy = true; // Arcing.AllowElevationInaccuracy=
 };
 
 std::unordered_map<WeaponTypeClass const *, WeaponKeys> weapons;
 std::unordered_map<TechnoTypeClass const *, TechnoKeys> technos;
 std::unordered_map<BulletTypeClass const *, ProjectileKeys> projectiles;
 std::unordered_map<EBolt const *, int> bolts;
+// The firing sequence's frame of a soldier's next shot of the burst.
+std::unordered_map<InfantryClass const *, int> burstFrames;
 Range combat; // [CombatDamage] ROF.RandomDelay=
 bool keepSequence = false; // Fire_Once_Sequence: an infantry's sequence kept
 bool wallSelect = false; // [CombatDamage] AllowWeaponSelectAgainstWalls=
@@ -430,7 +458,7 @@ void Read_Projectile(BulletTypeClass const * type, INIClass * ini)
 	Read_Return_Keys(type, ini);
 	char const * const section = type->ID;
 	static char const * const names[] = {"AAOnly", "ClusterScatter.Min", "ClusterScatter.Max", "BallisticScatter.Min",
-		"BallisticScatter.Max"};
+		"BallisticScatter.Max", "Arcing.AllowElevationInaccuracy"};
 	bool any = projectiles.count(type) != 0;
 	for (char const * name : names) {
 		any = any || ini->Exists(section, name);
@@ -446,6 +474,44 @@ void Read_Projectile(BulletTypeClass const * type, INIClass * ini)
 	keys.FlakSet = keys.FlakSet || ini->Exists(section, "BallisticScatter.Min") || ini->Exists(section, "BallisticScatter.Max");
 	keys.FlakMin = ini->ReadDouble(section, "BallisticScatter.Min", keys.FlakMin);
 	keys.FlakMax = ini->ReadDouble(section, "BallisticScatter.Max", keys.FlakMax);
+	keys.ElevationInaccuracy = ini->ReadBool(section, "Arcing.AllowElevationInaccuracy", keys.ElevationInaccuracy);
+}
+
+bool Arc_Direction(BulletTypeClass const * type, bool high, int speed, int distance, int height, double gravity,
+	DirStruct * direction)
+{
+	bool exact = false;
+	if (In_Series() && height > 0 && !projectiles.empty()) {
+		auto const found = projectiles.find(type);
+		exact = found != projectiles.end() && !found->second.ElevationInaccuracy;
+	}
+	if (exact) {
+		// The squared flat speed c of a throw at `speed` landing `distance`
+		// away and `height` up: c^2 (h^2/d^2 + 1) - c (v^2 - h g) + g^2 d^2
+		// / 4 = 0 (the equation Ballistics::FindAngle solves for a target
+		// below); the larger root is the flatter throw.
+		double const d = distance > 0 ? static_cast<double>(distance) : 0.001;
+		double const h = static_cast<double>(height);
+		double const v = static_cast<double>(speed);
+		double const v2 = v * v;
+		double const discriminant = v2 * v2 - 2.0 * v2 * h * gravity - gravity * gravity * d * d;
+		double const denominator = 2.0 * (h * h / (d * d) + 1.0);
+		if (discriminant >= 0.0 && v > 0.0) {
+			double const root = Math::sqrt(discriminant);
+			double const flat = ((v2 - h * gravity) + (high ? -root : root)) / denominator;
+			if (flat > 0.0 && flat <= v2) {
+				double const angle = Math::acos(Math::sqrt(flat) / v);
+				// As Ballistics::FindDirection: the angle less a quarter
+				// turn in 1/65536 turns (a target above: never below level).
+				double const quarterTurn = 0x1.921fb54442d18p+0;
+				double const unitsPerRadian = -0x1.45f07af68ecefp+13;
+				direction->Raw = static_cast<unsigned short>(FPU::Ftol((angle - quarterTurn) * unitsPerRadian));
+				direction->Padding = static_cast<unsigned short>(static_cast<unsigned>(height) >> 16);
+				return true;
+			}
+		}
+	}
+	return Ballistics::FindDirection(high, speed, distance, height, gravity, direction); // 0x48A8D0
 }
 
 void Read_Weapon_Firing(WeaponTypeClass const * weapon, INIClass * ini)
@@ -456,13 +522,14 @@ void Read_Weapon_Firing(WeaponTypeClass const * weapon, INIClass * ini)
 	char const * const section = weapon->ID;
 	if (weapons.count(weapon) == 0 && !ini->Exists(section, "ROF.RandomDelay")
 		&& !ini->Exists(section, "KickOutPassengers") && !ini->Exists(section, "Bolt.Arcs")
-		&& !ini->Exists(section, "FireOnce.ResetSequence")) {
+		&& !ini->Exists(section, "FireOnce.ResetSequence") && !ini->Exists(section, "Burst.FireWithinSequence")) {
 		return;
 	}
 	WeaponKeys & keys = weapons[weapon];
 	keys.RofSet = Read_Range(ini, section, "ROF.RandomDelay", keys.Rof) || keys.RofSet;
 	keys.KickOut = ini->ReadBool(section, "KickOutPassengers", keys.KickOut);
 	keys.ResetSequence = ini->ReadBool(section, "FireOnce.ResetSequence", keys.ResetSequence);
+	keys.WithinSequence = ini->ReadBool(section, "Burst.FireWithinSequence", keys.WithinSequence);
 	int const arcs = ini->ReadInteger(section, "Bolt.Arcs", keys.Arcs);
 	keys.Arcs = arcs < 0 ? 0 : arcs > MostArcs ? MostArcs : arcs;
 }
@@ -518,9 +585,67 @@ double Pulse_Gravity(BuildingClass const * cannon, double stock)
 	return Delta3::Bullet_Gravity(projectile, gravity);
 }
 
+namespace {
+
+WeaponTypeClass const * Sequence_Weapon(InfantryClass const * infantry, int weaponIndex)
+{
+	if (!In_Series() || weapons.empty() || infantry == nullptr) {
+		return nullptr;
+	}
+	WeaponStruct const * const slot = const_cast<InfantryClass *>(infantry)->GetWeapon(weaponIndex); // slot 254
+	WeaponTypeClass const * const weapon = slot != nullptr ? slot->WeaponType : nullptr;
+	WeaponKeys const * const keys = Keys_Of(weapon);
+	return keys != nullptr && keys->WithinSequence ? weapon : nullptr;
+}
+
+} // namespace
+
+int Burst_Fire_Frame(InfantryClass const * infantry, int weaponIndex, int fireFrame)
+{
+	if (Sequence_Weapon(infantry, weaponIndex) == nullptr || infantry->CurrentBurstIndex <= 0) { // +0x3B8
+		return fireFrame;
+	}
+	auto const found = burstFrames.find(infantry);
+	return found != burstFrames.end() ? found->second : fireFrame;
+}
+
+void Burst_Fired(InfantryClass * infantry, int weaponIndex)
+{
+	WeaponTypeClass const * const weapon = Sequence_Weapon(infantry, weaponIndex);
+	if (weapon == nullptr) {
+		return;
+	}
+	if (infantry->CurrentBurstIndex <= 0) {
+		// The last shot of the burst (Fire set the weapon's reload).
+		burstFrames.erase(infantry);
+		return;
+	}
+	// The delay Fire set for the next shot, as frames of the sequence.
+	int const left = infantry->RearmTimer.GetTimeLeft(); // +0x2EC
+	int const next = infantry->Animation.Value + (left > 1 ? left : 1); // +0xF8
+	SequenceStruct const * const sequences = infantry->Type->Sequence; // +0xE3C
+	int const sequence = static_cast<int>(infantry->SequenceAnim); // +0x6C4
+	int const length = sequences != nullptr && sequence >= 0 ? sequences->Sequences[sequence].CountFrames : 0;
+	if (next < length) {
+		burstFrames[infantry] = next;
+		return;
+	}
+	// Past the sequence: the burst ends and the weapon reloads.
+	burstFrames.erase(infantry);
+	infantry->CurrentBurstIndex = weapon->Burst; // so the reload is the ROF
+	int rof = infantry->GetROF(weaponIndex); // slot 198
+	if (infantry->Berzerk) { // +0x298
+		rof = Gamma6::Berserk_ROF(infantry, rof);
+	}
+	infantry->ChargeTurretDelay = rof;
+	infantry->RearmTimer.Start(rof);
+	infantry->CurrentBurstIndex = 0;
+}
+
 void Reset_Weapons()
 {
 	weapons.clear();
+	burstFrames.clear();
 	technos.clear();
 	projectiles.clear();
 	bolts.clear();

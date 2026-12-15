@@ -562,6 +562,11 @@ void InfantryClass::UpdateFiring()
 			fireFrame = Type->SecondaryFire; // +0xE48
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 Burst.FireWithinSequence= (Phobos 0.4): a later
+		// shot of the burst on its own frame.
+		fireFrame = Library::Delta4::Burst_Fire_Frame(this, weapon, fireFrame);
+	}
 	if (!IsFiring || Animation.Value != fireFrame) {
 		return;
 	}
@@ -570,6 +575,9 @@ void InfantryClass::UpdateFiring()
 	int const again = SelectWeapon(Target);
 	if (GetFireError(Target, again, true) == 0) {
 		Fire(Target, again); // slot 243
+		if constexpr (Library::Points) {
+			Library::Delta4::Burst_Fired(this, again);
+		}
 	} else {
 		IsFiring = false;
 		if (Crawling) {

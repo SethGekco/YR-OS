@@ -14,6 +14,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "radar/radareventclass.h"
 #include "types/warheadtypeclass.h"
@@ -190,6 +191,27 @@ int main()
 	tank.Health = 50;
 	hit(100, &enemy);
 	Check("light ship: uninit", !tank.IsSinking && tank.Stuns == deathStuns && tank.UnInits == 1);
+	// LIBRARY Delta4 (Phobos 0.4): a heavy one on a bridge over the water
+	// explodes there; gamemd sinks it.
+	type.Weight = 5.0;
+	for (Library::Id id : {Library::Id::Delta3, Library::Id::Delta4}) {
+		Library::Clear();
+		Library::Select(id);
+		ready();
+		tank.OnBridge = true;
+		tank.Health = 50;
+		hit(100, &enemy);
+		bool const sank = tank.IsSinking && tank.UnInits == 0;
+		bool const exploded = !tank.IsSinking && tank.UnInits == 1;
+		Check(id == Library::Id::Delta3 ? "on a bridge, delta3: sinks" : "on a bridge, delta4: explodes",
+			id == Library::Id::Delta3 ? sank : exploded);
+		tank.OnBridge = false;
+	}
+	Library::Clear();
+	ready();
+	tank.Health = 50;
+	hit(100, &enemy);
+	Check("off the bridge, delta3 again: sinks", tank.IsSinking);
 	type.Naval = false;
 	type.Weight = 0.0;
 	world->At(5, 5).Land = LandType::Clear;

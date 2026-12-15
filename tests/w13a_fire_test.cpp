@@ -77,6 +77,7 @@
 #include "types/weapontypeclass.h"
 
 #include <cmath>
+#include <cstring>
 
 using namespace W12n;
 
@@ -1095,6 +1096,74 @@ void TestChargeDelays(Rig & r)
 	Library::Clear();
 }
 
+// LIBRARY Delta4 [Projectile] Arcing.AllowElevationInaccuracy=no (Phobos
+// 0.4): the throw at a target above lands at its height.
+void TestExactArc(Rig & r)
+{
+	Arm(r);
+	std::strcpy(r.Bullet.ID, "W13AARC");
+	CCINIClass ini;
+	ini.WriteString("W13AARC", "Arcing.AllowElevationInaccuracy", "no");
+	auto choose = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Bullet_Type(&r.Bullet, &ini);
+	};
+	// The angle a facing stands for, and where a throw at it is at 512
+	// out (by hand: y = d tan a - g d^2 / (2 v^2 cos^2 a)).
+	auto angleOf = [](DirStruct const & dir) {
+		return 0x1.921fb54442d18p+0 - static_cast<double>(dir.Raw) * (2.0 * 3.14159265358979323846 / 65536.0);
+	};
+	auto heightAt = [](double angle, double v, double d, double g) {
+		return d * std::tan(angle) - g * d * d / (2.0 * v * v * std::cos(angle) * std::cos(angle));
+	};
+	DirStruct stock{};
+	DirStruct dir{};
+	Ballistics::FindDirection(false, 60, 512, 50, 6.0, &stock);
+	choose(Library::Id::Delta3);
+	Check("exact arc, delta3: gamemd's", Library::Delta4::Arc_Direction(&r.Bullet, false, 60, 512, 50, 6.0, &dir)
+		&& dir.Raw == stock.Raw);
+	choose(Library::Id::Delta4);
+	Check("exact arc: the flatter throw lands 50 up (0.670 radians by hand)",
+		Library::Delta4::Arc_Direction(&r.Bullet, false, 60, 512, 50, 6.0, &dir) && dir.Raw != stock.Raw
+			&& Near(angleOf(dir), 0.670, 0.003) && Near(heightAt(angleOf(dir), 60.0, 512.0, 6.0), 50.0, 1.0));
+	Check("exact arc: the steeper throw lands 50 up (0.998 radians by hand)",
+		Library::Delta4::Arc_Direction(&r.Bullet, true, 60, 512, 50, 6.0, &dir)
+			&& Near(angleOf(dir), 0.998, 0.003) && Near(heightAt(angleOf(dir), 60.0, 512.0, 6.0), 50.0, 1.0));
+	Ballistics::FindDirection(false, 60, 512, 100, 6.0, &stock);
+	Check("exact arc: out of reach, gamemd's", Library::Delta4::Arc_Direction(&r.Bullet, false, 60, 512, 100, 6.0, &dir)
+		&& dir.Raw == stock.Raw);
+	Ballistics::FindDirection(false, 60, 512, -50, 6.0, &stock);
+	Check("exact arc: a target below, gamemd's", Library::Delta4::Arc_Direction(&r.Bullet, false, 60, 512, -50, 6.0, &dir)
+		&& dir.Raw == stock.Raw);
+	ini.WriteString("W13AARC", "Arcing.AllowElevationInaccuracy", "yes");
+	choose(Library::Id::Delta4);
+	Ballistics::FindDirection(false, 60, 512, 50, 6.0, &stock);
+	Check("exact arc: AllowElevationInaccuracy=yes, gamemd's",
+		Library::Delta4::Arc_Direction(&r.Bullet, false, 60, 512, 50, 6.0, &dir) && dir.Raw == stock.Raw);
+
+	// Through TechnoClass::Fire: a target 50 leptons up.
+	ini.WriteString("W13AARC", "Arcing.AllowElevationInaccuracy", "no");
+	for (int pass = 0; pass < 2; ++pass) {
+		choose(pass == 0 ? Library::Id::Delta3 : Library::Id::Delta4);
+		Arm(r);
+		r.Target.Location.Z += 50;
+		Shot * const shot = Load();
+		r.Bullet.Arcing = true;
+		r.Unit.TechnoClass::Fire(&r.Target, 0);
+		double const flat = std::sqrt(shot->LastVelocity.X * shot->LastVelocity.X + shot->LastVelocity.Y * shot->LastVelocity.Y);
+		double const pitch = std::atan2(shot->LastVelocity.Z, flat);
+		if (pass == 0) {
+			Check("fire, delta3: gamemd's 45 degrees", shot->Launches == 1 && Near(pitch, 0.785, 0.01));
+		} else {
+			Check("fire, delta4: the exact throw", shot->Launches == 1 && pitch > 0.6 && pitch < 0.75);
+		}
+		r.Bullet.Arcing = false;
+	}
+	Library::Clear();
+	r.Bullet.ID[0] = '\0';
+}
+
 int main()
 {
 	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
@@ -1116,6 +1185,7 @@ int main()
 	TestDraining(*rig);
 	TestInfantry(*rig);
 	TestChargeDelays(*rig);
+	TestExactArc(*rig);
 	Platform_ClearComClasses();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

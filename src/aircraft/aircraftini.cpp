@@ -5,6 +5,8 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
@@ -61,7 +63,10 @@ void AircraftClass::ReadINI(CCINIClass * ini)
 				continue;
 			}
 		}
-		int const houseIndex = HouseClass::FindIndexByName(houseName); // 0x50C170
+		// LIBRARY Delta4 (Phobos 0.4): <Player @ X> as the owner on a
+		// skirmish or multiplayer map.
+		int const houseIndex = Library::Points ? Library::Delta4::Placed_Owner(houseName)
+			: HouseClass::FindIndexByName(houseName); // 0x50C170
 		if (houseIndex == -1) {
 			continue;
 		}

@@ -79,6 +79,13 @@
 // - A soldier whose SpeedType moves on water or rock lives standing there
 //   (May_Stand).
 // - An airburst's bomblets keep AirburstWeapon (Airburst_Weapon).
+// - A heavy Naval= vehicle (a hover one too) destroyed on a bridge over
+//   water explodes, not sinks (Bridge_Wreck).
+// - On a skirmish or multiplayer map a pre-placed object's owner may be
+//   <Player @ A> to <Player @ H>: the house of that starting slot, when
+//   one plays it (Placed_Owner; the [Units], [Infantry], [Aircraft] and
+//   [Structures] lines; gamemd finds no house so named and skips the
+//   line).
 // - The disarm cursor only with a BombDisarm= weapon (No_Disarm).
 // - A frozen open-topped transport's passengers stop warping
 //   (Passengers_Let_Go).
@@ -138,6 +145,16 @@
 // - The computer picks and builds its naval vehicles apart from the others
 //   (Naval_Apart, Naval_Pick, Set_Naval_Pick, Pick_Mode, Pick_Skips,
 //   Naval_Producing, Naval_Done, Naval_Stuck).
+// - Trigger action 41's third parameter makes the animation live
+//   (Live_Trigger_Anim). A voxel unit tipped past a quarter turn either
+//   way is destroyed (Flipped_Over), not only past a half turn.
+// - Planning mode (waypoints): an order to go in (Enter, Capture, Eaten,
+//   Sabotage: an engineer's, a spy's, an occupier's) is given only to the
+//   one it is for; the others of a group on the same path join the node
+//   with a move to the same target, where gamemd gives them the order
+//   (Join_Members, Planning::JoinMembers). A member joined with another's
+//   order takes its own order to go in when it comes (Own_Entering_Order,
+//   Planning::AddOrder; gamemd keeps the first).
 
 #include "library/delta4.h"
 
@@ -147,6 +164,9 @@
 #include "bullet/bulletclass.h"
 #include "cell/cellclass.h"
 #include "foot/footclass.h"
+#include "target/targetclass.h"
+#include "planning/planningtokenclass.h"
+#include "event/eventclass.h"
 #include "locomotion/jumpjetlocomotionclass.h"
 #include "locomotion/locomotionclass.h"
 #include "unit/unitclass.h"
@@ -278,6 +298,83 @@ bool Sensors_Skip(BuildingClass const * building)
 bool Live_Trigger_Anim(TActionClass const * action)
 {
 	return In_Series() && action != nullptr && action->Param3 != 0; // +0x34
+}
+
+// A voxel unit's tilt (TechnoClass::vt_entry_41C) past a quarter turn
+// either way: flipped over (gamemd: destroyed past a half turn, and a hit
+// that rocks it back can stand it up again).
+int Placed_Owner(char const * name)
+{
+	int const index = HouseClass::FindIndexByName(name); // 0x50C170
+	if (index != -1 || !In_Series() || SessionClass::Instance.GameMode == 0 || name == nullptr) {
+		return index;
+	}
+	HouseClass const * const house = HouseClass::FindByPlayerAt(HouseClass::GetPlayerAtFromString(name)); // 0x510FB0
+	return house != nullptr ? house->ArrayIndex : -1; // +0x30
+}
+
+bool Flipped_Over(TechnoClass const * techno)
+{
+	if (!In_Series() || techno == nullptr) {
+		return false;
+	}
+	constexpr float HalfPi = 1.57079637050628662109375f; // 0x7E897C
+	float const sideways = techno->AngleRotatedSideways; // +0x328
+	float const forwards = techno->AngleRotatedForwards; // +0x32C
+	return sideways > HalfPi || sideways < -HalfPi || forwards > HalfPi || forwards < -HalfPi;
+}
+
+namespace {
+
+// The orders that take a foot into its target: Enter (an occupier, a spy,
+// a passenger), Capture (an engineer), Eaten (a repair) and Sabotage.
+bool Goes_In(EventClass const * event)
+{
+	Mission const mission = static_cast<Mission>(static_cast<signed char>(event->MegaMission.Mission)); // +0x0C
+	return mission == Mission::Enter || mission == Mission::Capture || mission == Mission::Eaten
+		|| mission == Mission::Sabotage;
+}
+
+} // namespace
+
+bool Join_Members(PlanningNodeClass * node, PlanningNodeClass const * from, EventClass const * event)
+{
+	if (!In_Series() || node == nullptr || from == nullptr || event == nullptr || event->Type != EventType::MegaMission
+		|| !Goes_In(event)) {
+		return false;
+	}
+	// The one the order was given to takes it; the others a move to the
+	// same target (the node's place), as gamemd joins them with the order.
+	EventTarget const ordered = event->MegaMission.Whom; // +0x07
+	EventClass own = *event;
+	EventClass move = *event;
+	move.MegaMission.Mission = static_cast<unsigned char>(Mission::Move);
+	move.MegaMission.Destination = event->MegaMission.Target.RTTI != 0 ? event->MegaMission.Target
+		: event->MegaMission.Follow.RTTI != 0 ? event->MegaMission.Follow : event->MegaMission.Destination;
+	move.MegaMission.Target = EventTarget{0, 0};
+	move.MegaMission.Follow = EventTarget{0, 0};
+	int const count = from->PlanningMembers.Count;
+	for (int i = 0; i < count; ++i) {
+		TechnoClass * const owner = from->PlanningMembers.Items[i]->Owner;
+		TargetClass const whom(owner);
+		EventTarget const target{whom.m_ID, whom.m_RTTI};
+		bool const itself = target.ID == ordered.ID && target.RTTI == ordered.RTTI;
+		EventClass & given = itself ? own : move;
+		given.MegaMission.Whom = target;
+		node->AddMember(owner, &given);
+	}
+	return true;
+}
+
+void Own_Entering_Order(PlanningNodeClass * node, TechnoClass const * techno, EventClass const * event)
+{
+	if (!In_Series() || node == nullptr || event == nullptr || event->Type != EventType::MegaMission || !Goes_In(event)) {
+		return;
+	}
+	PlanningMemberClass * const member = node->FindMember(techno);
+	if (member != nullptr && member->Packet != nullptr) {
+		*member->Packet = *event;
+	}
 }
 
 int Trigger_Action(TActionClass const * action)
@@ -756,6 +853,11 @@ bool Friendly_Kept(TechnoClass * techno)
 {
 	return In_Series() && techno != nullptr && techno->GetTechnoType() != nullptr
 		&& techno->GetTechnoType()->AttackFriendlies;
+}
+
+bool Bridge_Wreck(FootClass const * foot)
+{
+	return In_Series() && foot != nullptr && foot->OnBridge; // +0x8C
 }
 
 bool Mid_Buildup(BuildingClass * building)

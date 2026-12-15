@@ -23,6 +23,7 @@ class CellClass;
 class ConvertClass;
 class ColorScheme;
 class EBolt;
+class EventClass;
 class FootClass;
 class HouseClass;
 class INIClass;
@@ -35,6 +36,7 @@ struct Matrix3D;
 union VoxelIndexKey;
 class ObjectClass;
 class ObjectTypeClass;
+class PlanningNodeClass;
 class TerrainClass;
 class TerrainTypeClass;
 class ParticleSystemClass;
@@ -222,6 +224,13 @@ void Read_Weapon_Firing(WeaponTypeClass const * weapon, INIClass * ini);
 void Read_Techno_Weapons(TechnoTypeClass const * type, INIClass * ini);
 void Read_Combat(CCINIClass * ini);
 void Reset_Weapons();
+// [Weapon] Burst.FireWithinSequence= (InfantryClass::UpdateFiring): the
+// frame of the firing sequence a soldier's later burst shot leaves on
+// (Burst_Fire_Frame; `fireFrame` when none), and after a shot the next
+// one's frame noted or the burst ended and the weapon reloading
+// (Burst_Fired).
+int Burst_Fire_Frame(InfantryClass const * infantry, int weaponIndex, int fireFrame);
+void Burst_Fired(InfantryClass * infantry, int weaponIndex);
 
 // SelectWeapon's choices (delta4weapons.cpp). Select_Weapon: the forced
 // weapons above, AAOnly= on one of the two, a wall for a Wall=yes
@@ -251,6 +260,11 @@ bool Terrain_Secondary(TechnoClass const * techno, AbstractClass const * target)
 int Cluster_Distance(BulletTypeClass const * type);
 int Flak_Spread(BulletTypeClass const * type, Randomizer & random);
 void Read_Projectile(BulletTypeClass const * type, INIClass * ini);
+// TechnoClass::Fire's arcing throw: [Projectile]
+// Arcing.AllowElevationInaccuracy=no aims at a target above exactly;
+// otherwise Ballistics::FindDirection's answer.
+bool Arc_Direction(BulletTypeClass const * type, bool high, int speed, int distance, int height, double gravity,
+	DirStruct * direction);
 
 // Bolt.Arcs= (delta4weapons.cpp): the bends of a weapon's electric bolt
 // (8 unless set).
@@ -374,6 +388,22 @@ int Trigger_Action(TActionClass const * action);
 // Live_Trigger_Anim (TActionClass::PlayAnimAtWP, action 41): its third
 // parameter (Param3) other than 0 leaves the animation live, not inert.
 bool Live_Trigger_Anim(TActionClass const * action);
+// Placed_Owner (the [Units], [Infantry], [Aircraft] and [Structures]
+// readers, in place of HouseClass::FindIndexByName): the house so named,
+// else on a skirmish or multiplayer map the one playing the starting slot
+// <Player @ A> to <Player @ H> names; -1 for none.
+int Placed_Owner(char const * name);
+// Flipped_Over (TechnoClass::vt_entry_41C, the voxel tilt): tipped past a
+// quarter turn either way, destroyed as gamemd destroys one past a half
+// turn ("vxl units being flipped over get killed").
+bool Flipped_Over(TechnoClass const * techno);
+// Planning mode: Join_Members (Planning::JoinMembers) gives an order to go
+// in (Enter, Capture, Eaten, Sabotage) only to its own foot and the
+// others of the group a move to the same target (true: joined here);
+// Own_Entering_Order (Planning::AddOrder) lets a member already joined
+// take its own such order.
+bool Join_Members(PlanningNodeClass * node, PlanningNodeClass const * from, EventClass const * event);
+void Own_Entering_Order(PlanningNodeClass * node, TechnoClass const * techno, EventClass const * event);
 void Read_Map_Basic(INIClass * map);
 void Read_Fix_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Reset_Fixes();
@@ -683,6 +713,10 @@ bool Engineer_Enters(TechnoClass const * engineer, BuildingClass const * buildin
 // computer player's AttackFriendlies= object keeps an allied target;
 // gamemd dropped it every frame.
 bool Friendly_Kept(TechnoClass * techno);
+// Bridge_Wreck (delta4fixes.cpp; UnitClass::ReceiveDamage's death): from
+// Delta 4 a heavy Naval= vehicle (a hover one too) destroyed on a bridge
+// explodes there; gamemd sank it, the bridge's cell being water below.
+bool Bridge_Wreck(FootClass const * foot);
 // Mid_Buildup (delta4fixes.cpp; BuildingClass::SetOwningHouse): from Delta
 // 4 a building that changes hands during its buildup (its Construction
 // mission, not placed yet) is not placed as captured, and the counts only a

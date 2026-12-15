@@ -892,11 +892,67 @@ void TestSharing()
 	Check("join members: on both paths", c.token->PlanningNodes.Count == 3 && d.token->PlanningNodes.Count == 3
 		&& c.token->PlanningNodes.Items[2] == n3 && d.token->PlanningNodes.Items[2] == n3);
 
+	// LIBRARY Delta4 (Phobos 0.4): c's order to capture is c's alone; d
+	// joins with a move to the same target, and its own capture order,
+	// when it comes, replaces that. (Each object has an ID of its own in
+	// the game; the fakes are given two.)
+	int const savedC = c.unit.UniqueID;
+	int const savedD = d.unit.UniqueID;
+	c.unit.UniqueID = 101;
+	d.unit.UniqueID = 102;
+	TargetClass const idC(&c.unit);
+	TargetClass const idD(&d.unit);
+	EventClass capture = toFive;
+	capture.MegaMission.Mission = static_cast<unsigned char>(Mission::Capture);
+	capture.MegaMission.Whom = EventTarget{idC.m_ID, idC.m_RTTI};
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	PlanningNodeClass * const n4 = new PlanningNodeClass;
+	Planning::JoinMembers(n4, n3, capture);
+	Check("join, delta3: both told to capture", n4->PlanningMembers.Count == 2
+		&& n4->PlanningMembers.Items[1]->Packet->MegaMission.Mission == static_cast<unsigned char>(Mission::Capture));
+	Library::Select(Library::Id::Delta4);
+	PlanningNodeClass * const n5 = new PlanningNodeClass;
+	Planning::JoinMembers(n5, n3, capture);
+	EventClass const * const ownC = n5->PlanningMembers.Items[0]->Packet;
+	EventClass const * const joinedD = n5->PlanningMembers.Items[1]->Packet;
+	Check("join, delta4: c captures", n5->PlanningMembers.Count == 2 && n5->PlanningMembers.Items[0]->Owner == &c.unit
+		&& std::memcmp(ownC, &capture, sizeof(EventClass)) == 0);
+	Check("join, delta4: d moves to the target", n5->PlanningMembers.Items[1]->Owner == &d.unit
+		&& joinedD->MegaMission.Mission == static_cast<unsigned char>(Mission::Move)
+		&& joinedD->MegaMission.Whom.ID == idD.m_ID && joinedD->MegaMission.Whom.RTTI == idD.m_RTTI
+		&& joinedD->MegaMission.Target.RTTI == 0 && joinedD->MegaMission.Follow.RTTI == 0
+		&& joinedD->MegaMission.Destination.ID == capture.MegaMission.Target.ID
+		&& joinedD->MegaMission.Destination.RTTI == capture.MegaMission.Target.RTTI);
+	CoordStruct atCapture;
+	CoordStruct atMove;
+	Planning::EventCoords(&atCapture, &capture);
+	Planning::EventCoords(&atMove, joinedD);
+	Check("join, delta4: the move is to the node's place", atMove.X == atCapture.X && atMove.Y == atCapture.Y
+		&& atMove.Z == atCapture.Z);
+	EventClass captureD = capture;
+	captureD.MegaMission.Whom = EventTarget{whom.m_ID, whom.m_RTTI};
+	Library::Delta4::Own_Entering_Order(n5, &d.unit, &move);
+	Check("own order, delta4: a move is not taken", joinedD->MegaMission.Mission == static_cast<unsigned char>(Mission::Move));
+	Library::Delta4::Own_Entering_Order(n5, &d.unit, &captureD);
+	Check("own order, delta4: its own capture taken", std::memcmp(joinedD, &captureD, sizeof(EventClass)) == 0);
+	Library::Select(Library::Id::Delta3);
+	EventClass const before = *ownC;
+	EventClass enterC = capture;
+	enterC.MegaMission.Mission = static_cast<unsigned char>(Mission::Enter);
+	Library::Delta4::Own_Entering_Order(n5, &c.unit, &enterC);
+	Check("own order, delta3: gamemd keeps the first", std::memcmp(ownC, &before, sizeof(EventClass)) == 0);
+	Library::Clear();
+	c.unit.UniqueID = savedC;
+	d.unit.UniqueID = savedD;
+
 	c.token->PlanningNodes.Clear();
 	d.token->PlanningNodes.Clear();
 	Free(n1);
 	Free(n2);
 	Free(n3);
+	Free(n4);
+	Free(n5);
 }
 
 // The paths on the screen. Rectangles by hand from the disassembly

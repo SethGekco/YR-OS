@@ -13,6 +13,7 @@
 // VERIFIES 0x70B570
 #include "w12n_common.h"
 
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "types/warheadtypeclass.h"
 
@@ -203,6 +204,32 @@ void TestDamage(Rig & r)
 	Expect(r, "past -pi forward", {0, 0xC0466666, 0, 0xBDCCCCCD}, none, {0, 0xC04CCCCC, 0, 0xBDD0E560}, true);
 }
 
+// LIBRARY Delta4 (Phobos 0.4): a voxel unit flipped over (tipped past
+// pi/2) is destroyed; gamemd lets a hit rocking it back stand it up.
+void TestFlipped(Rig & r)
+{
+	Options none;
+	auto damagedAfter = [&](Library::Id id, Start const & start) {
+		Library::Clear();
+		Library::Select(id);
+		Set(r, start, none);
+		r.Unit.vt_entry_41C();
+		return r.Unit.DamagesReceived != 0;
+	};
+	// 2.0 sideways, rocked back at -0.3 a frame: 1.7 after the step.
+	Start const back{0x40000000, 0, 0xBE99999A, 0};
+	Check("flipped, delta3: stood back up, not damaged", !damagedAfter(Library::Id::Delta3, back));
+	Check("flipped, delta4: destroyed", damagedAfter(Library::Id::Delta4, back) && r.Unit.LastDamage == 321
+		&& r.Unit.LastDamageWarhead == &r.C4 && r.Unit.LastDamageIgnoredDefenses);
+	// -2.0 forward, rocked back at 0.3 a frame.
+	Start const forward{0, 0xC0000000, 0, 0x3E99999A};
+	Check("flipped forward, delta3: not damaged", !damagedAfter(Library::Id::Delta3, forward));
+	Check("flipped forward, delta4: destroyed", damagedAfter(Library::Id::Delta4, forward));
+	// 0.7 rocking up by 0.2: stopped at pi/4, not flipped.
+	Check("pi/4, delta4: not damaged", !damagedAfter(Library::Id::Delta4, Start{0x3F333333, 0, 0x3E4CCCCD, 0}));
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -213,6 +240,7 @@ int main()
 	TestCrashing(rig);
 	TestStep(rig);
 	TestDamage(rig);
+	TestFlipped(rig);
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

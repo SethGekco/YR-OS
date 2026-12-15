@@ -2,6 +2,8 @@
 
 #include "abstract/abstractclass.h"
 #include "foot/footclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "types/objecttypeclass.h"
@@ -202,9 +204,11 @@ void TechnoClass::vt_entry_41C()
 		AngleRotatedForwards = 0.0f;
 	}
 
-	// Tipped past pi either way: destroyed.
+	// Tipped past pi either way: destroyed. LIBRARY Delta4 (Phobos 0.4):
+	// flipped over, past pi/2 either way.
 	if (!AtMost(AngleRotatedSideways, Pi) || Below(AngleRotatedSideways, -Pi)
-		|| !AtMost(AngleRotatedForwards, Pi) || Below(AngleRotatedForwards, -Pi)) {
+		|| !AtMost(AngleRotatedForwards, Pi) || Below(AngleRotatedForwards, -Pi)
+		|| (Library::Points && Library::Delta4::Flipped_Over(this))) {
 		int damage = GetTechnoType()->Strength; // slot 33; +0xA0
 		ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, true, false, nullptr); // slot 91; +0xFA8
 	}

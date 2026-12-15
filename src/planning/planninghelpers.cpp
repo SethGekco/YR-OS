@@ -15,6 +15,8 @@
 #include "game/initialvalues.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "object/objectclass.h"
 #include "platform/time.h"
@@ -718,6 +720,13 @@ int PathEndOrder(TechnoClass * techno, EventClass const * event)
 // gamemd 0x639A50 Planning::JoinMembers(PlanningNodeClass *, PlanningNodeClass const *, EventClass) (?)
 void JoinMembers(PlanningNodeClass * node, PlanningNodeClass const * from, EventClass event)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): an order to go in (an engineer's,
+		// a spy's, an occupier's) is not given to the rest of the group.
+		if (Library::Delta4::Join_Members(node, from, &event)) {
+			return;
+		}
+	}
 	int const count = from->PlanningMembers.Count; // +0x10, read once
 	for (int i = 0; i < count; ++i) {
 		TechnoClass * const owner = from->PlanningMembers.Items[i]->Owner;

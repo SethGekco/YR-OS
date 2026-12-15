@@ -67,7 +67,11 @@ void UnitClass::ReadINI(CCINIClass * ini)
 		// FIX UnitIniEmptyLine: the executable compares a null name (an
 		// empty line) with the houses' names (a fault); this skips the
 		// line.
-		int const houseIndex = !Fixes::Enabled || houseName != nullptr ? HouseClass::FindIndexByName(houseName) : -1; // 0x50C170
+		// (LIBRARY Delta4 (Phobos 0.4): <Player @ X> as the owner on a
+		// skirmish or multiplayer map.)
+		int const houseIndex = !Fixes::Enabled || houseName != nullptr
+			? (Library::Points ? Library::Delta4::Placed_Owner(houseName) : HouseClass::FindIndexByName(houseName)) // 0x50C170
+			: -1;
 		if (houseIndex == -1) {
 			continue;
 		}

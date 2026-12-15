@@ -6,6 +6,8 @@
 #include "display/displayclass.h"
 #include "event/eventclass.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "object/objectclass.h"
 #include "rules/rulesclass.h"
@@ -118,6 +120,10 @@ bool AddOrder(TechnoClass * techno, EventClass const * event)
 		}
 	}
 	if (node != nullptr && node->FindMemberIndex(techno) != -1) { // 0x634290
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): its own order to go in.
+			Library::Delta4::Own_Entering_Order(node, techno, event);
+		}
 		return true;
 	}
 
