@@ -10,6 +10,7 @@
 #include "housetype/housetypeclass.h"
 #include "library/delta1.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma7.h"
@@ -319,7 +320,9 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 		MapClass::Instance.RedrawSidebar(0);
 	}
 	// The type's standing particle system (smoke from a chimney).
-	if (Type->NaturalParticleSystem != nullptr && NaturalParticleSystem == nullptr) { // +0x764; +0x30C
+	// LIBRARY Delta4 (Phobos 0.4): none for a building the map places.
+	if (Type->NaturalParticleSystem != nullptr && NaturalParticleSystem == nullptr // +0x764; +0x30C
+		&& !(Library::Points && Library::Delta4::Skip_Natural_System())) {
 		CoordStruct const & offset = Type->NaturalParticleSystemLocation; // +0x768
 		CoordStruct const where{Location.X + offset.X, Location.Y + offset.Y, Location.Z + offset.Z};
 		CoordStruct const zero{0, 0, 0}; // 0x89C848

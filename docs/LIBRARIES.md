@@ -1615,7 +1615,7 @@ built yet say "planned".
 | Projectile SubjectTo(Land/Water) (0.4) | tags | planned |
 | Real time timers (0.4) | tags | planned |
 | Default campaign game speed override and custom campaign game speed FPS (0.4) | tags | planned |
-| Trigger actions that allow/forbid MCV to redeploy in game (0.4) | tags | planned |
+| Trigger actions that allow/forbid MCV to redeploy in game (0.4) | tags | built 12-14 (action 510, `510,0,0,<yes/no>,0,0,0,A`, after Delta 3's actions in TActionClass::Execute: in a campaign the mission's redeploying, elsewhere the game's MCVRedeploys; delta4fixes.cpp Trigger_Action; not kept in a saved game, the library having no save block yet) |
 | AnimList on zero damage Warheads toggle via AnimList.ShowOnZeroDamage (0.4) | tags | built 12-14 under the released name `CreateAnimsOnZeroDamage` (the release renamed the pre-release key; delta4warheads.cpp Zero_Damage_Anims in MapClass::SelectDamageAnimation: a pick for a detonation of no damage, AnimList's first or the splash list's first) |
 | Including INI files and inheriting INI sections (0.4) | tags | planned |
 | Additions to automatic passenger deletion (0.4) | tags | planned |
@@ -1667,7 +1667,7 @@ built yet say "planned".
 | Show briefing screen on singleplayer mission start (0.4) | tags | planned |
 | Allow setting mission par times and related messages in missionmd.ini (0.4) | tags | planned |
 | Allow setting default singleplayer map loading screen and briefing offsets (0.4) | tags | planned |
-| Allow toggling whether or not fire particle systems adjust target coordinates when firer rotates (0.4) | tags | planned |
+| Allow toggling whether or not fire particle systems adjust target coordinates when firer rotates (0.4) | tags | built 12-14 (`[ParticleSystemType] AdjustTargetCoordsOnRotation`; read through the new Library::Read_Particle_System_Type at the end of ParticleSystemTypeClass::LoadFromINI; delta4particles.cpp Fire_Follows in ParticleSystemClass::UpdateFire) |
 | AmbientDamage warhead & main target ignore customization (0.4) | tags | built 12-14 (`AmbientDamage.Warhead`, `AmbientDamage.IgnoreTarget`; delta4warheads.cpp in WaveClass::DamageArea and TechnoClass's railgun) |
 | Flashing Technos on selecting (0.4) | tags | planned |
 | Customizable DropPod properties on a per-InfantryType basis (0.4) | tags | planned |
@@ -1676,10 +1676,10 @@ built yet say "planned".
 | Allow animations to play sounds detached from audio event handler (0.4) | tags | planned |
 | Game save option when starting campaigns (0.4) | tags | planned |
 | Carryall pickup voice (0.4) | tags | planned |
-| Option to have Grinding.Weapon require accumulated credits from grinding (0.4) | tags | planned |
+| Option to have Grinding.Weapon require accumulated credits from grinding (0.4) | tags | built 12-14 (`Grinding.Weapon.RequiredCredits`; delta3grinder.cpp by Delta_Series: the credits each grinding brings in counted, reset when the weapon fires) |
 | Re-enable the Veinhole Monster and Weeds from TS (0.4) | tags | planned |
 | Recreate the weed-charging of SWs like the TS Chemical Missile (0.4) | tags | planned |
-| Allow to change the speed of gas particles (0.4) | tags | planned |
+| Allow to change the speed of gas particles (0.4) | tags | built 12-14 (`[Particle] Gas.MaxDriftSpeed`, 2; delta4particles.cpp Gas_Drift in ParticleClass::UpdateGas's sideways nudge) |
 | Allow upgrade animations to use Powered & PoweredLight/Effect/Special keys (0.4) | tags | planned |
 | Toggle for Explodes=true BuildingTypes to not explode during buildup or being sold (0.4) | tags | built 12-14 (`Explodes.DuringBuildup`; delta4technos.cpp Explodes in BuildingClass's destruction (overlay fires, the C4 timer) and TechnoClass::ReceiveDamage's passengers) |
 | Toggleable height-based shadow scaling for voxel air units (0.4) | tags | planned |
@@ -1714,7 +1714,7 @@ built yet say "planned".
 | Waypoint path is drawn for all units under player control or if [GlobalControls] -> DebugPlanningPaths=yes (0.4) | tags | planned |
 | RemoveDisguise now works on vehicle disguises (0.4) | tags | planned |
 | Allow anchoring extended tooltips to the left side of the sidebar (0.4) | tags | planned |
-| Toggle to allow spawned aircraft to attack immediately after being spawned (0.4) | tags | planned |
+| Toggle to allow spawned aircraft to attack immediately after being spawned (0.4) | tags | built 12-14 (`Spawner.AttackImmediately`; delta4technos.cpp Attacks_At_Once in SpawnManagerClass::Update: a preparing spawn attacks at once, and the launch counts attacking spawns as ready) |
 | ZAdjust for OverlayTypes (0.4) | tags | planned |
 | Allow customizing extra tint intensity for Iron Curtain & Force Shield (0.4) | tags | planned |
 | Option to enable parsing 8-bit RGB values from [ColorAdd] instead of RGB565 (0.4) | tags | planned |
@@ -1724,9 +1724,9 @@ built yet say "planned".
 | Allow customizing voxel light source position (0.4) | tags | planned |
 | Option to fix voxel light source being offset and incorrectly tilting on slopes (0.4) | tags | planned |
 | AI superweapon delay timer customization (0.4) | tags | planned |
-| Disabling MultipleFactory bonus from specific BuildingType (0.4) | tags | planned |
+| Disabling MultipleFactory bonus from specific BuildingType (0.4) | tags | built 12-14 (`ExcludeFromMultipleFactoryBonus`; delta4production.cpp Factory_Count in TechnoClass::TimeToBuild: the house's factories of the kind less its excluded ones on the map, modelled; the house's own counters are left as they are, so the AI's "has a factory" checks still see it) |
 | Customizable ChronoSphere teleport delays for units (0.4) | tags | planned |
-| Allowed and disallowed types for FactoryPlant (0.4) | tags | planned |
+| Allowed and disallowed types for FactoryPlant (0.4) | tags | built 12-14 (`FactoryPlant.AllowTypes`, `.DisallowTypes`; delta4production.cpp Plant_Cost in TechnoTypeClass::GetActualCost and the refund, the plants' bonuses multiplied again per type as HouseClass::CalculateCostMultipliers does; Gamma 8's FactoryPlant.Multiplier applies after) |
 | Customizable damage & 'crumbling' (destruction) frames for TerrainTypes (0.4) | tags | planned |
 | Custom object palettes for TerrainTypes (0.4) | tags | planned |
 | Forbidding parallel AI queues for specific TechnoTypes (0.4) | tags | planned |
@@ -1739,9 +1739,9 @@ built yet say "planned".
 | Buildings considered as destroyable pathfinding obstacles (0.4) | tags | planned |
 | Animation visibility customization settings (0.4) | tags | planned |
 | Light effect customizations (0.4) | tags | planned |
-| Building unit repair customizations (0.4) | tags | planned |
-| Toggle to disallow buildings from providing build area during buildup (0.4) | tags | planned |
-| Allow customizing which building types provide build area for a building (0.4) | tags | planned |
+| Building unit repair customizations (0.4) | tags | built 12-14 (`Units.RepairRate`, `.RepairStep`, `.RepairPercent`, `.UseRepairCost`; delta4repair.cpp: the depot's and hospital's rate in BuildingClass's repair mission, the step and its cost in TechnoClass::ReceiveCommand's RequestRepair from the repairing building, an airfield's per-craft timer asked at the airfield's own rounds (modelled) and none for a negative rate) |
+| Toggle to disallow buildings from providing build area during buildup (0.4) | tags | built 12-14 (`NoBuildAreaOnBuildup`; delta4production.cpp Gives_Build_Area in DisplayClass::PassesProximityCheck: none while its mission is Construction) |
+| Allow customizing which building types provide build area for a building (0.4) | tags | built 12-14 (`Adjacent.Allowed`, `Adjacent.Disallowed`; delta4production.cpp Gives_Build_Area: the player's placement check, the computer's base planning not asked, modelled) |
 | Scorch / Flamer fire animation customization (0.4) | tags | planned |
 | Warheads parasite removal customization (0.4) | tags | built 12-14 (`RemoveParasite`: yes on any hit, no never, unset gamemd's heal; delta4damage.cpp Removes_Parasite in FootClass::ReceiveDamage) |
 | Allow infantry to use land sequences in water (0.4) | tags | planned |
@@ -1757,11 +1757,11 @@ built yet say "planned".
 | Improved the statistic distribution of the spawned crates over the visible area of the map. (0.4) | vanilla fix | built 12-14 (delta4toggles.cpp Crate_Cell_Allowed: cells drawn outside the playable area are drawn again, modelled for the docs' "optimized sampling procedure"; the series only) |
 | Teams spawned by trigger action 7,80,107 can use IFV and OpenTopped logic normally (0.4) | vanilla fix | planned |
 | Prevented units from retaining previous order after ownership change (0.4) | vanilla fix | planned |
-| Break the mind-control link when capturing a mind-controlled building with an engineer (0.4) | vanilla fix | planned |
+| Break the mind-control link when capturing a mind-controlled building with an engineer (0.4) | vanilla fix | built 12-14 (delta4particles.cpp Free_Captured before the engineer's SetOwningHouse in InfantryClass's position update) |
 | Fixed BibShape drawing for a couple of frames during buildup for buildings with long buildup animations (0.4) | vanilla fix | planned |
 | Cloaked & disguised objects displaying to observers (0.4) | vanilla fix | planned |
 | Cloaked objects from allies displaying to player in single player missions (0.4) | vanilla fix | planned |
-| Skip NaturalParticleSystem displaying from in-map pre-placed structures (0.4) | vanilla fix | planned |
+| Skip NaturalParticleSystem displaying from in-map pre-placed structures (0.4) | vanilla fix | built 12-14 (delta4particles.cpp Skip_Natural_System in BuildingClass::Unlimbo: none while the scenario is read) |
 | Made sure that Suicide=yes weapon does kill the firer (0.4) | vanilla fix | planned |
 | Made sure that vxl units being flipped over get killed instead of rotating up and down (0.4) | vanilla fix | planned |
 | Allow jumpjet units to visually tilt or be flipped over on the ground even if TiltCrashJumpjet=no (0.4) | vanilla fix | planned |
@@ -1770,9 +1770,9 @@ built yet say "planned".
 | Fixed NavalTargeting=6 not preventing from targeting empty water cells or TerrainTypes (trees etc.) on water (0.4) | vanilla fix | planned |
 | Fixed NavalTargeting=7 and/or LandTargeting=2 resulting in still targeting TerrainTypes (trees etc.) on land with Primary weapon (0.4) | vanilla fix | planned |
 | Fixed an issue that causes objects in layers outside ground layer to not be sorted correctly (caused issues with animation and jumpjet layering for an instance) (0.4) | vanilla fix | planned |
-| Restored EVA_StructureSold for buildings with UndeploysInto (0.4) | vanilla fix | planned |
-| Allow MCV to redeploy in campaigns (0.4) | vanilla fix | planned |
-| Allow buildings with UndeploysInto to be sold if Unsellable=no but ConstructionYard=no (0.4) | vanilla fix | planned |
+| Restored EVA_StructureSold for buildings with UndeploysInto (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Sale_Eva in BuildingClass::Mission_Selling: when the building is sold rather than packed up) |
+| Allow MCV to redeploy in campaigns (0.4) | vanilla fix | built 12-14 (`[Basic] MCVRedeploys` in the map, read in Start_Scenario beside LoadingTheme; delta4fixes.cpp Campaign_Redeploys in BuildingClass::CanUndeploy, IsControllable, the rally point and the click; not kept in a saved game) |
+| Allow buildings with UndeploysInto to be sold if Unsellable=no but ConstructionYard=no (0.4) | vanilla fix | built 12-14 (`UndeploysInto.Sellable`, no; delta4fixes.cpp Undeploy_Answer in BuildingClass::CanUndeploy: a sale with no place given is a sale, an order to go somewhere still packs up (modelled)) |
 | Fixed infantry without C4=true being killed in water if paradropped, chronoshifted etc. even if they can normally enter water (0.4) | vanilla fix | planned |
 | Fixed WaterBound=true buildings with UndeploysInto not correctly setting the location for the vehicle to move into when undeployed (0.4) | vanilla fix | planned |
 | Allow more than 5 AlternateFLH entries for units (0.4) | vanilla fix | planned |
@@ -1809,12 +1809,12 @@ built yet say "planned".
 | Fixed infantry attempted to entering buildings when waypointing together with engineer/agent/occupier/etc (0.4) | vanilla fix | planned |
 | Fixed jumpjet crash speed when crashing onto buildings (0.4) | vanilla fix | planned |
 | Fixed a desync potentially caused by displaying of cursor over selected DeploysInto units (0.4) | vanilla fix | planned |
-| Skipped drawing the rally point line when undeploying a factory (0.4) | vanilla fix | planned |
+| Skipped drawing the rally point line when undeploying a factory (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Hide_Rally_Line in TacticalClass::DrawRallyPoints) |
 | Tint effects are now correctly applied to SHP vehicles and all types of aircraft as well as building animations regardless of their position (0.4) | vanilla fix | planned |
 | Iron Curtained / Force Shielded objects now always use the correct tint color (0.4) | vanilla fix | planned |
 | Objects in invalid map coordinates are no longer used for starting view and AI base center calculations (0.4) | vanilla fix | planned |
 | Units & buildings with DecloakToFire=false weapons can now cloak while targeting & reloading (0.4) | vanilla fix | planned |
-| Units with Sensors=true will no longer reveal ally buildings (0.4) | vanilla fix | planned |
+| Units with Sensors=true will no longer reveal ally buildings (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Sensors_Skip in BuildingClass::IsRadarVisible: an ally's building under fog or shroud is not shown for being sensed (modelled: the radar is the place gamemd reveals sensed buildings)) |
 | Air units are now reliably included by target scan with large range and Warhead detonation by large CellSpread (0.4) | vanilla fix | planned |
 | Weapons with AA=true Projectile can now correctly fire at air units when both firer and target are over a bridge (0.4) | vanilla fix | planned |
 | Fixed disguised units not using the correct palette if target has custom palette (0.4) | vanilla fix | planned |
@@ -1828,7 +1828,7 @@ built yet say "planned".
 | Projectiles created from AirburstWeapon now remember their WeaponType and can apply radiation etc. (0.4) | vanilla fix | planned |
 | Fixed damaged aircraft not repairing on UnitReload=true docks unless they land on the dock first (0.4) | vanilla fix | planned |
 | Certain global tileset indices (ShorePieces, WaterSet, CliffSet, WaterCliffs, WaterBridge, BridgeSet and WoodBridgeSet) can now be toggled to be parsed for lunar theater (0.4) | vanilla fix | planned |
-| Fixed infantry SecondaryFire / SecondaryProne sequences being displayed in water instead of WetAttack (0.4) | vanilla fix | planned |
+| Fixed infantry SecondaryFire / SecondaryProne sequences being displayed in water instead of WetAttack (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Wet_Sequence in InfantryClass::PlayAnim's water switch) |
 | Fixed objects with ally target and AttackFriendlies=true having their target reset every frame, particularly AI-owned buildings (0.4) | vanilla fix | planned |
 | Follower vehicle index for preplaced vehicles in maps is now explicitly constrained to [Units] list in map files and is no longer thrown off by vehicles that could not be created or created vehicles having other vehicles as initial passengers (0.4) | vanilla fix | planned |
 | Drive/Jumpjet/Ship/Teleport locomotor did not power on when it is un-piggybacked bugfix (0.4) | vanilla fix | planned |

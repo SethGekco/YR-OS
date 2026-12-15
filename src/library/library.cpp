@@ -549,6 +549,18 @@ void Read_Particle_Type(ParticleTypeClass * type, INIClass * ini)
 		if (Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12 || Chosen[index] == Id::Gamma12A) {
 			Gamma8::Read_Particle_Type(type, ini);
 		}
+		if (Family(Chosen[index]) == 3) {
+			Delta4::Read_Particle_Keys(type, ini);
+		}
+	}
+}
+
+void Read_Particle_System_Type(ParticleSystemTypeClass * type, INIClass * ini)
+{
+	for (int index = 0; index < ChosenCount; ++index) {
+		if (Family(Chosen[index]) == 3) {
+			Delta4::Read_Particle_System_Keys(type, ini);
+		}
 	}
 }
 

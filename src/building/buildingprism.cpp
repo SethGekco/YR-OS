@@ -12,6 +12,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
+#include "library/delta4.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "radar/radareventclass.h"
@@ -57,6 +58,14 @@ void BuildingClass::SellUpgradesAndSelf()
 // gamemd 0x449BC0 BuildingClass::CanUndeploy() const (?)
 bool BuildingClass::CanUndeploy() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 UndeploysInto.Sellable=, [Basic] MCVRedeploys=
+		// (Phobos 0.4).
+		int const answer = Library::Delta4::Undeploy_Answer(this);
+		if (answer != -1) {
+			return answer != 0;
+		}
+	}
 	if (Type->UndeploysInto == nullptr) { // +0x408
 		return false;
 	}

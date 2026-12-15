@@ -2874,6 +2874,8 @@ TechnoClass::~TechnoClass()
 		Library::Delta3::Forget_Trails(this);
 		Library::Delta3::Forget_Invoker(this);
 		Library::Delta3::Forget_Enhancer(this);
+		// LIBRARY Delta4 (Phobos 0.4): an airfield's repair timer.
+		Library::Delta4::Forget_Repaired(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();
@@ -4033,7 +4035,9 @@ int TechnoClass::TimeToBuild() const
 			naval = type->Naval; // +0xCCE
 		}
 	}
-	int const factories = Owner->GetFactoryCount(WhatAmI(), naval);
+	// LIBRARY Delta4 ExcludeFromMultipleFactoryBonus= (Phobos 0.4).
+	int const factories = Library::Points ? Library::Delta4::Factory_Count(Owner, static_cast<int>(WhatAmI()), naval)
+										  : Owner->GetFactoryCount(WhatAmI(), naval);
 	float const multiple = Library::Points ? Library::Gamma11::Multiple_Factory(GetTechnoType(), rules->MultipleFactory)
 										   : rules->MultipleFactory; // +0x57C
 	if (multiple > 0.0f) {
@@ -4337,8 +4341,12 @@ RadioCommand TechnoClass::ReceiveCommand(TechnoClass * from, RadioCommand comman
 		if (GetHealthPercentage() >= rules->unknown_double_16F8) {
 			return RadioCommand::AnswerNegative;
 		}
-		int const cost = GetTechnoType()->GetRepairStepCost(); // slot 33; slot 44
-		int step = GetTechnoType()->GetRepairStep(); // slot 45
+		// LIBRARY Delta4 Units.RepairStep=, .RepairPercent=,
+		// .UseRepairCost= (Phobos 0.4): the repairing building's.
+		int const cost = Library::Points ? Library::Delta4::Repair_Cost(this, from, GetTechnoType()->GetRepairStepCost())
+										 : GetTechnoType()->GetRepairStepCost(); // slot 33; slot 44
+		int step = Library::Points ? Library::Delta4::Repair_Step(from, GetTechnoType()->GetRepairStep())
+								   : GetTechnoType()->GetRepairStep(); // slot 45
 		if (step <= 1) {
 			step = 1;
 		}

@@ -7,6 +7,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/library.h"
@@ -96,8 +97,11 @@ bool BuildingClass::IsControllable() const
 	if (Type->ConstructionYard) { // +0x16B9
 		// A yard can be told to pack up only by a human, outside the
 		// campaign, with MCVRedeploy and not mind controlled.
-		if (!Owner->IsControlledByHuman() || SessionClass::Instance.GameMode == 0 // 0x50B730; 0xA8B238
-			|| !Unsorted::MCVRedeploy || MindControlledBy != nullptr) { // 0xA8B320; +0x2C0
+		// LIBRARY Delta4 [Basic] MCVRedeploys= (Phobos 0.4): in a campaign.
+		if (!Owner->IsControlledByHuman() // 0x50B730
+			|| (SessionClass::Instance.GameMode == 0 && !(Library::Points && Library::Delta4::Campaign_Redeploys())) // 0xA8B238
+			|| (!Unsorted::MCVRedeploy && !(Library::Points && Library::Delta4::Campaign_Redeploys()))
+			|| MindControlledBy != nullptr) { // 0xA8B320; +0x2C0
 			return false;
 		}
 	}

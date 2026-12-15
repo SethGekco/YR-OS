@@ -29,11 +29,15 @@
 #include "cell/cellclass.h"
 #include "ebolt/ebolt.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "game/globals.h"
+#include "particle/particletypeclass.h"
+#include "particle/particlesystemtypeclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
+#include "session/sessionclass.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
 #include "trigger/tactionclass.h"
@@ -1110,6 +1114,307 @@ void TestToggles()
 	RulesClass::Instance = savedRules;
 }
 
+// Wave 4g: factory bonuses, build area and spawns attacking at once.
+void TestProduction()
+{
+	BuildingTypeClass & plantA = *new BuildingTypeClass("D4GPLANTA"); // kept
+	plantA.InfantryCostBonus = 0.5f;
+	plantA.UnitsCostBonus = 0.8f;
+	BuildingTypeClass & plantB = *new BuildingTypeClass("D4GPLANTB"); // kept
+	plantB.UnitsCostBonus = 0.9f;
+	InfantryTypeClass & soldier = *new InfantryTypeClass("D4GSOLDIER"); // kept
+	UnitTypeClass & tank = *new UnitTypeClass("D4GTANK"); // kept
+	UnitTypeClass & jeep = *new UnitTypeClass("D4GJEEP"); // kept
+	BuildingTypeClass & factory = *new BuildingTypeClass("D4GFACTORY"); // kept
+	factory.Factory = AbstractType::UnitType;
+	BuildingTypeClass & yard = *new BuildingTypeClass("D4GYARD"); // kept
+	BuildingTypeClass & shed = *new BuildingTypeClass("D4GSHED"); // kept
+	BuildingTypeClass & picky = *new BuildingTypeClass("D4GPICKY"); // kept
+	BuildingTypeClass & fussy = *new BuildingTypeClass("D4GFUSSY"); // kept
+	BuildingTypeClass & slow = *new BuildingTypeClass("D4GSLOW"); // kept
+	UnitTypeClass & carrier = *new UnitTypeClass("D4GCARRIER"); // kept
+	CCINIClass ini;
+	ini.WriteString("D4GPLANTA", "FactoryPlant.AllowTypes", "D4GSOLDIER");
+	ini.WriteString("D4GPLANTB", "FactoryPlant.DisallowTypes", "d4gtank, none");
+	ini.WriteString("D4GFACTORY", "ExcludeFromMultipleFactoryBonus", "yes");
+	ini.WriteString("D4GPICKY", "Adjacent.Allowed", "D4GYARD");
+	ini.WriteString("D4GFUSSY", "Adjacent.Disallowed", "D4GSHED");
+	ini.WriteString("D4GSLOW", "NoBuildAreaOnBuildup", "yes");
+	ini.WriteString("D4GCARRIER", "Spawner.AttackImmediately", "yes");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&plantA, &plantB, &soldier, &tank,
+				&jeep, &factory, &yard, &shed, &picky, &fussy, &slow, &carrier}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+	};
+	HouseTypeClass & country = *new HouseTypeClass("D4GLAND"); // kept
+	HouseClass & house = *new HouseClass; // kept
+	house.Type = &country;
+	FakeBuilding plantOne;
+	plantOne.Type = &plantA;
+	FakeBuilding plantTwo;
+	plantTwo.Type = &plantB;
+	house.FactoryPlants.AddItem(&plantOne);
+	house.FactoryPlants.AddItem(&plantTwo);
+	house.CalculateCostMultipliers();
+	FakeBuilding works;
+	works.Type = &factory;
+	works.InLimbo = false;
+	house.Buildings.AddItem(&works);
+	house.NumWarFactories = 2;
+	house.NumShipyards = 1;
+	FakeBuilding yardOne;
+	yardOne.Type = &yard;
+	FakeBuilding shedOne;
+	shedOne.Type = &shed;
+	FakeBuilding slowOne;
+	slowOne.Type = &slow;
+	FakeUnit carrierUnit;
+	carrierUnit.Type = &carrier;
+
+	read(Library::Id::Delta3);
+	Check("delta3: gamemd's multiplier for a vehicle", Library::Delta4::Plant_Cost(&house, &tank) == static_cast<double>(house.CostUnitsMult) && house.CostUnitsMult < 0.73f);
+	CheckIs("delta3: every war factory counts", Library::Delta4::Factory_Count(&house, static_cast<int>(AbstractType::Unit), false), 2);
+	Check("delta3: any neighbour gives area", Library::Delta4::Gives_Build_Area(&picky, &shedOne));
+	Check("delta3: spawns wait", !Library::Delta4::Attacks_At_Once(&carrierUnit));
+
+	read(Library::Id::Delta4);
+	Check("delta4: a soldier: both plants", Library::Delta4::Plant_Cost(&house, &soldier) == 0.5);
+	Check("delta4: a disallowed, unlisted tank: none", Library::Delta4::Plant_Cost(&house, &tank) == 1.0);
+	Check("delta4: a jeep: the second plant", Library::Delta4::Plant_Cost(&house, &jeep) == static_cast<double>(0.9f));
+	CheckIs("delta4: the excluded factory left out", Library::Delta4::Factory_Count(&house, static_cast<int>(AbstractType::Unit), false), 1);
+	CheckIs("delta4: ships not touched", Library::Delta4::Factory_Count(&house, static_cast<int>(AbstractType::Unit), true), 1);
+	works.InLimbo = true;
+	CheckIs("delta4: off the map: counted as gamemd", Library::Delta4::Factory_Count(&house, static_cast<int>(AbstractType::Unit), false), 2);
+	works.InLimbo = false;
+	Check("delta4: Adjacent.Allowed: the listed", Library::Delta4::Gives_Build_Area(&picky, &yardOne));
+	Check("delta4: ... not the rest", !Library::Delta4::Gives_Build_Area(&picky, &shedOne));
+	Check("delta4: Adjacent.Disallowed: the listed not", !Library::Delta4::Gives_Build_Area(&fussy, &shedOne));
+	Check("delta4: ... the rest", Library::Delta4::Gives_Build_Area(&fussy, &yardOne));
+	slowOne.CurrentMission = Mission::Construction;
+	Check("delta4: NoBuildAreaOnBuildup: none while built up", !Library::Delta4::Gives_Build_Area(&shed, &slowOne));
+	slowOne.CurrentMission = Mission::Guard;
+	Check("delta4: ... then some", Library::Delta4::Gives_Build_Area(&shed, &slowOne));
+	Check("delta4: Spawner.AttackImmediately=yes", Library::Delta4::Attacks_At_Once(&carrierUnit));
+
+	house.FactoryPlants.Clear();
+	house.Buildings.Clear();
+	for (FakeBuilding * building : {&plantOne, &plantTwo, &works, &yardOne, &shedOne, &slowOne}) {
+		building->Type = nullptr;
+	}
+	carrierUnit.Type = nullptr;
+	Library::Clear();
+}
+
+// Wave 4h: building unit repair.
+void TestRepair()
+{
+	static RulesClass rules;
+	RulesClass * const savedRules = RulesClass::Instance;
+	RulesClass::Instance = &rules;
+	rules.RepairStep = 5;
+	rules.IRepairStep = 1;
+	rules.RepairPercent = 0.25;
+	BuildingTypeClass & depot = *new BuildingTypeClass("D4HDEPOT"); // kept
+	BuildingTypeClass & clinic = *new BuildingTypeClass("D4HCLINIC"); // kept
+	BuildingTypeClass & field = *new BuildingTypeClass("D4HFIELD"); // kept
+	BuildingTypeClass & plain = *new BuildingTypeClass("D4HPLAIN"); // kept
+	UnitTypeClass & tank = *new UnitTypeClass("D4HTANK"); // kept
+	tank.Strength = 100;
+	tank.Cost = 800;
+	InfantryTypeClass & man = *new InfantryTypeClass("D4HMAN"); // kept
+	man.Strength = 100;
+	man.Cost = 200;
+	CCINIClass ini;
+	ini.WriteString("D4HDEPOT", "Units.RepairRate", "0.5");
+	ini.WriteString("D4HDEPOT", "Units.RepairStep", "10");
+	ini.WriteString("D4HDEPOT", "Units.RepairPercent", "50%");
+	ini.WriteString("D4HCLINIC", "Units.UseRepairCost", "yes");
+	ini.WriteString("D4HFIELD", "Units.RepairRate", "-1");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&depot, &clinic, &field, &plain, &tank, &man}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+	};
+	FakeBuilding depotOne;
+	depotOne.Type = &depot;
+	FakeBuilding clinicOne;
+	clinicOne.Type = &clinic;
+	FakeBuilding fieldOne;
+	fieldOne.Type = &field;
+	FakeBuilding plainOne;
+	plainOne.Type = &plain;
+	FakeUnit tankUnit;
+	tankUnit.Type = &tank;
+	FakeInfantry soldier;
+	soldier.Type = &man;
+
+	read(Library::Id::Delta3);
+	Check("delta3: gamemd's rate", Library::Delta4::Repair_Rate(&depotOne, 0.016) == 0.016);
+	CheckIs("delta3: gamemd's step", Library::Delta4::Repair_Step(&depotOne, 5), 5);
+	CheckIs("delta3: gamemd's cost", Library::Delta4::Repair_Cost(&tankUnit, &depotOne, 10), 10);
+
+	read(Library::Id::Delta4);
+	Check("delta4: Units.RepairRate=", Library::Delta4::Repair_Rate(&depotOne, 0.016) == 0.5);
+	Check("delta4: unset: the stock rate", Library::Delta4::Repair_Rate(&plainOne, 0.016) == 0.016);
+	CheckIs("delta4: Units.RepairStep=", Library::Delta4::Repair_Step(&depotOne, 5), 10);
+	CheckIs("delta4: unset: the type's step", Library::Delta4::Repair_Step(&plainOne, 5), 5);
+	// 800 / (100 / 10) x 50% = 40.
+	CheckIs("delta4: the step's cost from the keys", Library::Delta4::Repair_Cost(&tankUnit, &depotOne, 10), 40);
+	CheckIs("delta4: infantry pay nothing by default", Library::Delta4::Repair_Cost(&soldier, &depotOne, 0), 0);
+	// 200 / (100 / 1) x 25% = 0.5: at least 1.
+	CheckIs("delta4: Units.UseRepairCost=yes: infantry pay, at least 1", Library::Delta4::Repair_Cost(&soldier, &clinicOne, 0), 1);
+	CheckIs("delta4: no keys: gamemd's cost", Library::Delta4::Repair_Cost(&tankUnit, &plainOne, 10), 10);
+	CheckIs("delta4: a negative airfield rate: no repair",
+		Library::Delta4::Airfield_Repair(&fieldOne, &tankUnit), static_cast<int>(RadioCommand::AnswerNegative));
+
+	for (FakeBuilding * building : {&depotOne, &clinicOne, &fieldOne, &plainOne}) {
+		building->Type = nullptr;
+	}
+	tankUnit.Type = nullptr;
+	soldier.Type = nullptr;
+	Library::Clear();
+	RulesClass::Instance = savedRules;
+}
+
+// Wave 4i: particles and two fixes.
+void TestParticles()
+{
+	ParticleSystemTypeClass & flame = *new ParticleSystemTypeClass("D4IFLAME"); // kept
+	ParticleSystemTypeClass & torch = *new ParticleSystemTypeClass("D4ITORCH"); // kept
+	ParticleTypeClass & gas = *new ParticleTypeClass("D4IGAS"); // kept
+	ParticleTypeClass & fog = *new ParticleTypeClass("D4IFOG"); // kept
+	CCINIClass ini;
+	ini.WriteString("D4IFLAME", "AdjustTargetCoordsOnRotation", "no");
+	ini.WriteString("D4IGAS", "Gas.MaxDriftSpeed", "5");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		Library::Read_Particle_System_Type(&flame, &ini);
+		Library::Read_Particle_System_Type(&torch, &ini);
+		Library::Read_Particle_Type(&gas, &ini);
+		Library::Read_Particle_Type(&fog, &ini);
+	};
+	int const init = Unsorted::ScenarioInit;
+
+	read(Library::Id::Delta3);
+	Check("delta3: fire follows its firer", Library::Delta4::Fire_Follows(&flame));
+	CheckIs("delta3: gas drifts at 2", Library::Delta4::Gas_Drift(&gas), 2);
+	Unsorted::ScenarioInit = 1;
+	Check("delta3: the map's buildings smoke", !Library::Delta4::Skip_Natural_System());
+
+	read(Library::Id::Delta4);
+	Check("delta4: AdjustTargetCoordsOnRotation=no", !Library::Delta4::Fire_Follows(&flame));
+	Check("delta4: unset: follows", Library::Delta4::Fire_Follows(&torch));
+	CheckIs("delta4: Gas.MaxDriftSpeed=5", Library::Delta4::Gas_Drift(&gas), 5);
+	CheckIs("delta4: unset: 2", Library::Delta4::Gas_Drift(&fog), 2);
+	Check("delta4: none while the map is read", Library::Delta4::Skip_Natural_System());
+	Unsorted::ScenarioInit = 0;
+	Check("delta4: built later: made", !Library::Delta4::Skip_Natural_System());
+	FakeUnit loose;
+	Library::Delta4::Free_Captured(&loose);
+	Check("delta4: no controller: nothing", loose.MindControlledBy == nullptr);
+
+	Unsorted::ScenarioInit = init;
+	Library::Clear();
+}
+
+// Wave 4j: MCV redeploying in campaigns and some of 0.4's fixes.
+void TestFixes()
+{
+	int const oldMode = SessionClass::Instance.GameMode;
+	bool const oldRedeploy = SessionClass::Instance.Config.MCVRedeploy;
+	BuildingTypeClass & yard = *new BuildingTypeClass("D4JYARD"); // kept
+	BuildingTypeClass & base = *new BuildingTypeClass("D4JBASE"); // kept
+	BuildingTypeClass & camp = *new BuildingTypeClass("D4JCAMP"); // kept
+	UnitTypeClass & mcv = *new UnitTypeClass("D4JMCV"); // kept
+	yard.ConstructionYard = true;
+	yard.UndeploysInto = &mcv;
+	base.UndeploysInto = &mcv;
+	camp.UndeploysInto = &mcv;
+	CCINIClass rules;
+	rules.WriteString("D4JBASE", "UndeploysInto.Sellable", "yes");
+	CCINIClass map;
+	map.WriteString("Basic", "MCVRedeploys", "yes");
+	HouseTypeClass & country = *new HouseTypeClass("D4JLAND"); // kept
+	HouseClass & house = *new HouseClass; // kept
+	house.Type = &country;
+	house.IsHumanPlayer = true;
+	FakeBuilding yardOne;
+	yardOne.Type = &yard;
+	yardOne.Owner = &house;
+	FakeBuilding baseOne;
+	baseOne.Type = &base;
+	baseOne.Owner = &house;
+	FakeBuilding campOne;
+	campOne.Type = &camp;
+	campOne.Owner = &house;
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (BuildingTypeClass * type : {&yard, &base, &camp}) {
+			Library::Read_Techno_Type(type, &rules);
+		}
+		Library::Delta4::Read_Map_Basic(&map);
+	};
+	int const wetFire = static_cast<int>(Sequence::SecondaryFire);
+	int const wetProne = static_cast<int>(Sequence::SecondaryProne);
+	int const wet = static_cast<int>(Sequence::WetAttack);
+	SessionClass::Instance.GameMode = 0;
+	SessionClass::Instance.Config.MCVRedeploy = false;
+
+	read(Library::Id::Delta3);
+	Check("delta3: no campaign redeploying", !Library::Delta4::Campaign_Redeploys());
+	yardOne.ArchiveTarget = &yardOne;
+	Check("delta3: a campaign yard cannot pack up", !yardOne.CanUndeploy());
+	Check("delta3: a sold UndeploysInto building packs up", baseOne.CanUndeploy());
+	CheckIs("delta3: SecondaryFire in water stays", Library::Delta4::Wet_Sequence(wetFire), wetFire);
+
+	read(Library::Id::Delta4);
+	Check("delta4: [Basic] MCVRedeploys=yes in a campaign", Library::Delta4::Campaign_Redeploys());
+	Check("delta4: the campaign yard told where to go packs up", yardOne.CanUndeploy());
+	Check("delta4: the yard is controllable", yardOne.IsControllable());
+	yardOne.ArchiveTarget = nullptr;
+	Check("delta4: sold with nowhere to go: sold", !yardOne.CanUndeploy());
+	Check("delta4: the sold yard's EVA", Library::Delta4::Sale_Eva(&yardOne));
+	Check("delta4: UndeploysInto.Sellable=yes: sold", !baseOne.CanUndeploy());
+	Check("delta4: unset: packs up", campOne.CanUndeploy());
+	Check("delta4: packing up: no EVA", !Library::Delta4::Sale_Eva(&campOne));
+	baseOne.ArchiveTarget = &baseOne;
+	Check("delta4: Sellable but told where to go: packs up", baseOne.CanUndeploy());
+	baseOne.ArchiveTarget = nullptr;
+	CheckIs("delta4: SecondaryFire in water: WetAttack", Library::Delta4::Wet_Sequence(wetFire), wet);
+	CheckIs("delta4: SecondaryProne in water: WetAttack", Library::Delta4::Wet_Sequence(wetProne), wet);
+	CheckIs("delta4: others stay", Library::Delta4::Wet_Sequence(static_cast<int>(Sequence::Walk)),
+		static_cast<int>(Sequence::Walk));
+	Check("delta4: not selling: the rally line", !Library::Delta4::Hide_Rally_Line(&campOne));
+	campOne.QueuedMission = Mission::Selling;
+	Check("delta4: packing up: no rally line", Library::Delta4::Hide_Rally_Line(&campOne));
+	campOne.QueuedMission = Mission::None;
+
+	TActionClass & off = *new TActionClass; // kept
+	off.ActionKind = 510;
+	off.Param3 = 0;
+	CheckIs("delta4: action 510 is ours", Library::Delta4::Trigger_Action(&off), 1);
+	Check("delta4: action 510 no: no redeploying", !Library::Delta4::Campaign_Redeploys());
+	SessionClass::Instance.GameMode = 5;
+	off.Param3 = 1;
+	Library::Delta4::Trigger_Action(&off);
+	Check("delta4: action 510 outside a campaign: the game's MCVRedeploys", SessionClass::Instance.Config.MCVRedeploy);
+	Check("delta4: outside a campaign the map's key is not asked", !Library::Delta4::Campaign_Redeploys());
+	off.ActionKind = 509;
+	CheckIs("delta4: other actions are not", Library::Delta4::Trigger_Action(&off), -1);
+
+	for (FakeBuilding * building : {&yardOne, &baseOne, &campOne}) {
+		building->ArchiveTarget = nullptr;
+		building->Owner = nullptr;
+		building->Type = nullptr;
+	}
+	SessionClass::Instance.GameMode = oldMode;
+	SessionClass::Instance.Config.MCVRedeploy = oldRedeploy;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -1131,6 +1436,10 @@ int main()
 	TestSelection();
 	TestTechnos();
 	TestToggles();
+	TestProduction();
+	TestRepair();
+	TestParticles();
+	TestFixes();
 	ScenarioClass::Instance = savedScenario;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

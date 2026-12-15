@@ -10,6 +10,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/delta2.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/library.h"
@@ -42,9 +43,12 @@ bool BuildingClass::CellClickedAction(int action, CellStruct * cell, CellStruct 
 		return true;
 	}
 	bool held = false;
+	// LIBRARY Delta4 [Basic] MCVRedeploys= (Phobos 0.4): in a campaign.
 	if (!Type->ConstructionYard // +0x520, +0x16B9
-		|| (Owner->IsControlledByHuman() && SessionClass::Instance.GameMode != 0 // +0x21C; 0x50B730; 0xA8B238
-			&& Unsorted::MCVRedeploy && MindControlledBy == nullptr)) { // 0xA8B320; +0x2C0
+		|| (Owner->IsControlledByHuman() // +0x21C; 0x50B730
+			&& ((SessionClass::Instance.GameMode != 0 && Unsorted::MCVRedeploy) // 0xA8B238; 0xA8B320
+				|| (Library::Points && Library::Delta4::Campaign_Redeploys()))
+			&& MindControlledBy == nullptr)) { // +0x2C0
 		if (Type->UndeploysInto != nullptr || IsUnitFactory()) { // +0x408; slot 161
 			// LIBRARY Delta2 (Phobos 0.2): no rally point sound to undeploy.
 			SetRallypoint(cell, Library::Points ? Library::Delta2::Rally_Sound(this) : true); // 0x443860

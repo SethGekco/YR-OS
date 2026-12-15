@@ -10,6 +10,8 @@
 // of EVA_UnitReady. [TechnoType] JumpjetRotateOnCrash= (yes): a crashing
 // jumpjet spins. [TechnoType] Spawner.DelayFrames= (gamemd 9 for
 // MissileSpawn=yes, else 20): the frames between two launches.
+// Spawner.AttackImmediately= (no): a spawned aircraft attacks as soon as
+// it is out, not once the others are.
 // [BuildingType] Explodes.DuringBuildup= (yes): no is Explodes=no while it
 // is built up or sold.
 
@@ -43,6 +45,7 @@ struct TypeKeys
 	bool CreatedGlobal = false;  // IsVoiceCreatedGlobal=
 	bool CrashSpins = true;      // JumpjetRotateOnCrash=
 	int SpawnDelay = -1;         // Spawner.DelayFrames= (-1: gamemd's)
+	bool SpawnAttacks = false;   // Spawner.AttackImmediately=
 	bool ExplodesBuilding = true; // Explodes.DuringBuildup=
 };
 
@@ -134,6 +137,12 @@ int Spawn_Delay(TechnoClass const * owner)
 	return owner->GetTechnoType()->MissileSpawn ? 9 : 20;
 }
 
+bool Attacks_At_Once(TechnoClass const * owner)
+{
+	TypeKeys const * const keys = Keys_Of(owner);
+	return keys != nullptr && keys->SpawnAttacks;
+}
+
 bool Explodes(TechnoClass const * techno)
 {
 	TechnoTypeClass const * const type = techno->GetTechnoType();
@@ -155,7 +164,8 @@ void Read_Techno_Sounds(TechnoTypeClass const * type, INIClass * ini)
 	}
 	char const * const section = type->ID;
 	static char const * const names[] = {"Grinding.PlayDieSound", "SlavesFreeSound", "VoiceCreated",
-		"IsVoiceCreatedGlobal", "JumpjetRotateOnCrash", "Spawner.DelayFrames", "Explodes.DuringBuildup"};
+		"IsVoiceCreatedGlobal", "JumpjetRotateOnCrash", "Spawner.DelayFrames", "Explodes.DuringBuildup",
+		"Spawner.AttackImmediately"};
 	bool any = types.count(type) != 0;
 	for (char const * name : names) {
 		any = any || ini->Exists(section, name);
@@ -170,6 +180,7 @@ void Read_Techno_Sounds(TechnoTypeClass const * type, INIClass * ini)
 	keys.CreatedGlobal = ini->ReadBool(section, "IsVoiceCreatedGlobal", keys.CreatedGlobal);
 	keys.CrashSpins = ini->ReadBool(section, "JumpjetRotateOnCrash", keys.CrashSpins);
 	keys.SpawnDelay = ini->ReadInteger(section, "Spawner.DelayFrames", keys.SpawnDelay);
+	keys.SpawnAttacks = ini->ReadBool(section, "Spawner.AttackImmediately", keys.SpawnAttacks);
 	keys.ExplodesBuilding = ini->ReadBool(section, "Explodes.DuringBuildup", keys.ExplodesBuilding);
 }
 

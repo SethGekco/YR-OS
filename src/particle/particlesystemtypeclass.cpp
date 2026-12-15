@@ -1,3 +1,4 @@
+#include "library/library.h"
 #include "particle/particlesystemtypeclass.h"
 #include "saveload/classids.h"
 
@@ -358,6 +359,10 @@ bool ParticleSystemTypeClass::LoadFromINI(INIClass * ini)
 	LightSize = ini->ReadInteger(section, "LightSize", LightSize);                      // +0x304
 	OneFrameLight = ini->ReadBool(section, "OneFrameLight", OneFrameLight);             // +0x30C
 	SpawnSparkPercentage = ini->ReadDouble(section, "SpawnSparkPercentage", SpawnSparkPercentage); // +0x2F8
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 AdjustTargetCoordsOnRotation= (Phobos 0.4).
+		Library::Read_Particle_System_Type(this, ini);
+	}
 	return true;
 }
 

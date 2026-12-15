@@ -10,6 +10,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -188,7 +189,8 @@ bool BuildingClass::IsRadarVisible(int * detection) const
 	if (CloakState != 2 && Translucency != 15 && !IsFogged && !shrouded) { // +0x220, +0x6ED, +0x6E7
 		return true;
 	}
-	if (!IsSensorVisibleToPlayer()) { // slot 202
+	// LIBRARY Delta4 (Phobos 0.4): not an ally's.
+	if (!IsSensorVisibleToPlayer() || (Library::Points && Library::Delta4::Sensors_Skip(this))) { // slot 202
 		return false;
 	}
 	if (!HouseClass::CurrentPlayer->IsAlliedWith(Owner) && !IsFogged && !shrouded) { // 0xA83D4C; 0x4F9A50

@@ -9,6 +9,8 @@
 #include "game/initialvalues.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 
@@ -47,8 +49,10 @@ void TacticalClass::DrawRallyPoints(bool alphaZero)
 			continue;
 		}
 		BuildingClass * const building = static_cast<BuildingClass *>(object);
+		// LIBRARY Delta4 (Phobos 0.4): none for a factory packing up.
 		if (building->Owner != HouseClass::CurrentPlayer || !building->IsUnitFactory() // +0x21C; 0xA83D4C; slot 161
-			|| building->ArchiveTarget == nullptr) { // +0x218
+			|| building->ArchiveTarget == nullptr // +0x218
+			|| (Library::Points && Library::Delta4::Hide_Rally_Line(building))) {
 			continue;
 		}
 		CoordStruct from;

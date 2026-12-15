@@ -5,7 +5,8 @@
 // cursors; Grinding.Sound=; Grinding.Weapon='s ROF= through a recorder;
 // Grinding.DisplayRefund= (.Houses=) as Gamma 7's rising texts; the
 // self-heal caps, SelfHealGainType= and the Pips.SelfHeal.* sign; Delta 4's
-// GainSelfHealAllowMultiplayPassive= (Phobos 0.4). The hooks
+// GainSelfHealAllowMultiplayPassive= and Grinding.Weapon.RequiredCredits=
+// (Phobos 0.4). The hooks
 // in BuildingClass's QueryCanEnter answer, the position updates,
 // TechnoClass::Update and the pip drawing are checked by the code review.
 
@@ -186,6 +187,7 @@ void TestGrinded()
 	BuildingTypeClass & mute = Grinder("D3GMUTE");
 	BuildingTypeClass & shown = Grinder("D3GSHOWN");
 	BuildingTypeClass & hidden = Grinder("D3GHIDDEN");
+	BuildingTypeClass & thrifty = Grinder("D3GTHRIFTY");
 	BulletTypeClass & shell = *new BulletTypeClass("D3GSHELL"); // kept
 	WarheadTypeClass & blade = *new WarheadTypeClass("D3GBLADE"); // kept
 	WeaponTypeClass & saw = *new WeaponTypeClass("D3GSAW"); // kept
@@ -199,13 +201,17 @@ void TestGrinded()
 	ini.WriteString("D3GSHOWN", "Grinding.DisplayRefund.Offset", "4,-6");
 	ini.WriteString("D3GHIDDEN", "Grinding.DisplayRefund", "yes");
 	ini.WriteString("D3GHIDDEN", "Grinding.DisplayRefund.Houses", "enemies");
+	ini.WriteString("D3GTHRIFTY", "Grinding.Weapon", "D3GSAW");
+	ini.WriteString("D3GTHRIFTY", "Grinding.Weapon.RequiredCredits", "200");
 	auto const types = {static_cast<TechnoTypeClass *>(&loud), static_cast<TechnoTypeClass *>(&mute),
-		static_cast<TechnoTypeClass *>(&shown), static_cast<TechnoTypeClass *>(&hidden)};
+		static_cast<TechnoTypeClass *>(&shown), static_cast<TechnoTypeClass *>(&hidden),
+		static_cast<TechnoTypeClass *>(&thrifty)};
 	Houses houses;
 	FakeBuilding & saws = Building(loud, houses.Own);
 	FakeBuilding & quiet = Building(mute, houses.Own);
 	FakeBuilding & banner = Building(shown, houses.Own);
 	FakeBuilding & secret = Building(hidden, houses.Own);
+	FakeBuilding & miser = Building(thrifty, houses.Own);
 	FakeInfantry man;
 	man.Owner = &houses.Own;
 	HouseClass * const player = HouseClass::CurrentPlayer;
@@ -263,12 +269,41 @@ void TestGrinded()
 	Library::Delta3::Grinded(&banner, &man);
 	CheckIs("after it has gone: a new one", Library::Gamma7::Cash_Texts(), texts + 2);
 
+	// Delta 4 Grinding.Weapon.RequiredCredits= (Phobos 0.4): the weapon
+	// waits for 200 credits ground since it last fired.
+	auto grind = [&](int credits) {
+		Library::Delta3::Grind_Start(&miser);
+		houses.Own.Balance += credits;
+		Library::Delta3::Grinded(&miser, &man);
+	};
+	fired.clear();
+	Unsorted::CurrentFrame = 2000;
+	grind(150);
+	CheckIs("delta3: the key not read: fired", static_cast<int>(fired.size()), 1);
+	Read({Library::Id::Delta4}, ini, types);
+	fired.clear();
+	Unsorted::CurrentFrame = 3000;
+	grind(150);
+	CheckIs("delta4: 150 of 200: not yet", static_cast<int>(fired.size()), 0);
+	Unsorted::CurrentFrame = 3001;
+	grind(60);
+	CheckIs("delta4: 210 of 200: fired", static_cast<int>(fired.size()), 1);
+	Unsorted::CurrentFrame = 3010;
+	grind(150);
+	CheckIs("delta4: counted again from 0", static_cast<int>(fired.size()), 1);
+	Unsorted::CurrentFrame = 3020;
+	grind(100);
+	CheckIs("delta4: 250, but within its ROF=: not yet", static_cast<int>(fired.size()), 1);
+	Unsorted::CurrentFrame = 3031;
+	grind(0);
+	CheckIs("delta4: then fired", static_cast<int>(fired.size()), 2);
+
 	Library::Delta3::Grinder_Fire = real;
 	fired.clear();
 	HouseClass::CurrentPlayer = player;
 	Unsorted::CurrentFrame = frame;
 	Library::Clear();
-	for (FakeBuilding * building : {&saws, &quiet, &banner, &secret}) {
+	for (FakeBuilding * building : {&saws, &quiet, &banner, &secret, &miser}) {
 		building->InLimbo = true;
 		Library::Delta3::Forget_Grinder(building);
 	}

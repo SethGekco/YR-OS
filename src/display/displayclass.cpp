@@ -6,6 +6,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -285,14 +286,17 @@ bool DisplayClass::PassesProximityCheck(ObjectTypeClass * type, int houseIndex, 
 			HouseClass const * const owner = neighbour->GetOwningHouse();
 			BuildingTypeClass const * const neighbourType = static_cast<BuildingTypeClass const *>(neighbour->GetType());
 			// LIBRARY Gamma12 Deliver.BaseNormal= (Ares 3.0): a building such
-			// a delivery placed gives no base space.
+			// a delivery placed gives no base space. Delta4 Adjacent.Allowed=,
+			// .Disallowed=, NoBuildAreaOnBuildup= (Phobos 0.4).
 			if (owner->ArrayIndex == houseIndex && neighbourType->BaseNormal
-				&& (Library::Points ? Library::Gamma12::Base_Normal(neighbour) : true)) {
+				&& (Library::Points ? Library::Gamma12::Base_Normal(neighbour) : true)
+				&& !(Library::Points && !Library::Delta4::Gives_Build_Area(building, neighbour))) {
 				passes = true;
 			}
 			if (Unsorted::BuildOffAlly && owner->IsAlliedWith(HouseClass::ArrayItems[houseIndex])
 				&& neighbourType->EligibileForAllyBuilding
-				&& (Library::Points ? Library::Gamma12::Base_Normal(neighbour) : true)) {
+				&& (Library::Points ? Library::Gamma12::Base_Normal(neighbour) : true)
+				&& !(Library::Points && !Library::Delta4::Gives_Build_Area(building, neighbour))) {
 				passes = true;
 			}
 		}

@@ -20,7 +20,10 @@ class EBolt;
 class HouseClass;
 class INIClass;
 class ObjectClass;
+class ParticleSystemTypeClass;
+class ParticleTypeClass;
 class Randomizer;
+class TActionClass;
 class TechnoClass;
 class TechnoTypeClass;
 class UnitClass;
@@ -207,6 +210,68 @@ void Bomb_Point(ObjectClass const * target, Point2D * point);
 void Read_Crush_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Read_Toggles(CCINIClass * ini);
 void Reset_Toggles();
+
+// Spawner.AttackImmediately= (delta4technos.cpp): the carrier's spawns
+// attack as each is out.
+bool Attacks_At_Once(TechnoClass const * owner);
+
+// Factory bonuses and build area (delta4production.cpp). Plant_Cost: the
+// house's factory plant cost multiplier for `type`, its plants'
+// FactoryPlant.AllowTypes= and .DisallowTypes= asked (gamemd's
+// HouseClass::GetFactoryPlantCostMultiplier when none has a list).
+// Factory_Count: the house's factories of the kind less those with
+// ExcludeFromMultipleFactoryBonus=yes. Gives_Build_Area: whether
+// `neighbour` gives `placing` build area (Adjacent.Allowed=,
+// .Disallowed=, NoBuildAreaOnBuildup=).
+double Plant_Cost(HouseClass const * house, TechnoTypeClass const * type);
+int Factory_Count(HouseClass const * house, int kind, bool naval);
+bool Gives_Build_Area(BuildingTypeClass const * placing, ObjectClass const * neighbour);
+void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Reset_Production();
+
+// Building unit repair (delta4repair.cpp). Repair_Rate: Units.RepairRate=
+// (else `stock`, minutes). Repair_Step and Repair_Cost: Units.RepairStep=,
+// .RepairPercent=, .UseRepairCost= of `from`, the building repairing
+// (else `stock`). Airfield_Repair: an airfield's RequestRepair to `craft`
+// (a RadioCommand) on the craft's own Units.RepairRate= timer.
+double Repair_Rate(BuildingClass const * building, double stock);
+int Repair_Step(TechnoClass const * from, int stock);
+int Repair_Cost(TechnoClass const * techno, TechnoClass const * from, int stock);
+int Airfield_Repair(BuildingClass * building, TechnoClass * craft);
+void Forget_Repaired(TechnoClass const * techno);
+void Read_Repair_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Reset_Repair();
+
+// Particles and fixes (delta4particles.cpp). Fire_Follows:
+// AdjustTargetCoordsOnRotation=. Gas_Drift: Gas.MaxDriftSpeed= (2).
+// Skip_Natural_System: no NaturalParticleSystem= while the map is read.
+// Free_Captured: an engineer's capture frees a mind-controlled building.
+bool Fire_Follows(ParticleSystemTypeClass const * type);
+int Gas_Drift(ParticleTypeClass const * type);
+bool Skip_Natural_System();
+void Free_Captured(TechnoClass * techno);
+void Read_Particle_System_Keys(ParticleSystemTypeClass const * type, INIClass * ini);
+void Read_Particle_Keys(ParticleTypeClass const * type, INIClass * ini);
+void Reset_Particles();
+
+// Fixes (delta4fixes.cpp). Campaign_Redeploys: [Basic] MCVRedeploys= or
+// action 510 in a campaign. Undeploy_Answer: BuildingClass::CanUndeploy's
+// answer (-1 gamemd's; UndeploysInto.Sellable=, the campaign's
+// redeploying). Sale_Eva: EVA_StructureSold for a sold UndeploysInto
+// building. Hide_Rally_Line: a factory packing up. Wet_Sequence:
+// SecondaryFire/SecondaryProne in water are WetAttack. Sensors_Skip: an
+// ally's building is not sensed onto the radar. Trigger_Action: action
+// 510 (-1 not ours). Read_Map_Basic: the map's [Basic].
+bool Campaign_Redeploys();
+int Undeploy_Answer(BuildingClass const * building);
+bool Sale_Eva(BuildingClass const * building);
+bool Hide_Rally_Line(BuildingClass const * building);
+int Wet_Sequence(int sequence);
+bool Sensors_Skip(BuildingClass const * building);
+int Trigger_Action(TActionClass const * action);
+void Read_Map_Basic(INIClass * map);
+void Read_Fix_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Reset_Fixes();
 
 // Forgets the keys read (Library::Clear).
 void Reset();

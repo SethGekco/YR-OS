@@ -4,6 +4,7 @@
 #include "trigger/tactionclass.h"
 
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -342,6 +343,11 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 			int const third = Library::Delta3::Trigger_Action(this);
 			if (third != -1) {
 				return third != 0;
+			}
+			// LIBRARY Delta4 (Phobos 0.4): action 510.
+			int const fourth = Library::Delta4::Trigger_Action(this);
+			if (fourth != -1) {
+				return fourth != 0;
 			}
 		}
 		// Kind 0, AllowWin (0x0F) and everything above 0x91.

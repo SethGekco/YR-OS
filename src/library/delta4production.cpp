@@ -1,0 +1,248 @@
+// Library Delta 4 (Phobos 0.4): factory bonuses and build area
+// (docs/LIBRARIES.md "Delta 4"); delta4.h.
+//
+// [BuildingType] FactoryPlant.AllowTypes=, FactoryPlant.DisallowTypes=
+// (lists of TechnoTypes): which types a FactoryPlant=yes building's cost
+// bonuses reach (Gamma 8's FactoryPlant.Multiplier= still applies after).
+// ExcludeFromMultipleFactoryBonus= (no): a factory that does not count
+// toward [General] MultipleFactory= (modelled: the house's factories of
+// the kind less its excluded ones on the map). Adjacent.Allowed=,
+// Adjacent.Disallowed= (lists of BuildingTypes): the buildings this one
+// may be placed off; NoBuildAreaOnBuildup= (no): yes is no build area
+// next to it while it shows its buildup. The player's placement check
+// (DisplayClass::PassesProximityCheck); the computer's own base planning
+// is not asked (modelled).
+
+#include "library/delta4.h"
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "house/houseclass.h"
+#include "ini/iniclass.h"
+#include "library/library.h"
+#include "mission/missioncontrolclass.h"
+#include "platform/stricmp.h"
+#include "runtime/fpu.h"
+#include "types/technotypeclass.h"
+
+#include <cstring>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace Library {
+namespace Delta4 {
+
+namespace {
+
+struct BuildingKeys
+{
+	std::vector<std::string> PlantAllow;    // FactoryPlant.AllowTypes=
+	std::vector<std::string> PlantDisallow; // FactoryPlant.DisallowTypes=
+	bool Excluded = false;                  // ExcludeFromMultipleFactoryBonus=
+	std::vector<std::string> AdjacentAllow;    // Adjacent.Allowed=
+	std::vector<std::string> AdjacentDisallow; // Adjacent.Disallowed=
+	bool NoAreaOnBuildup = false;              // NoBuildAreaOnBuildup=
+};
+
+std::unordered_map<TechnoTypeClass const *, BuildingKeys> buildings;
+bool plantLists = false; // a plant with a list
+bool exclusions = false; // an excluded factory
+
+BuildingKeys const * Keys_Of(TechnoTypeClass const * type)
+{
+	if (buildings.empty() || type == nullptr) {
+		return nullptr;
+	}
+	auto const found = buildings.find(type);
+	return found != buildings.end() ? &found->second : nullptr;
+}
+
+void Read_List(INIClass * ini, char const * section, char const * key, std::vector<std::string> * names)
+{
+	if (!ini->Exists(section, key)) {
+		return;
+	}
+	char value[0x800];
+	ini->ReadString(section, key, "", value, sizeof(value));
+	names->clear();
+	for (char * piece = std::strtok(value, ","); piece != nullptr; piece = std::strtok(nullptr, ",")) {
+		while (*piece == ' ' || *piece == '\t') {
+			++piece;
+		}
+		char * end = piece + std::strlen(piece);
+		while (end > piece && (end[-1] == ' ' || end[-1] == '\t')) {
+			*--end = '\0';
+		}
+		if (*piece != '\0' && Platform_Stricmp(piece, "none") != 0) {
+			names->push_back(piece);
+		}
+	}
+}
+
+bool Listed(std::vector<std::string> const & names, TechnoTypeClass const * type)
+{
+	for (std::string const & name : names) {
+		if (Platform_Stricmp(name.c_str(), type->ID) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// Allowed by a list pair: on the allow list when there is one, and not on
+// the deny list.
+bool Allowed(std::vector<std::string> const & allow, std::vector<std::string> const & deny, TechnoTypeClass const * type)
+{
+	if (!allow.empty() && !Listed(allow, type)) {
+		return false;
+	}
+	return !Listed(deny, type);
+}
+
+// A plant's bonus for `type`'s kind (HouseClass::GetFactoryPlantCostMultiplier's
+// choice).
+float Plant_Bonus_Of(BuildingTypeClass const * plant, TechnoTypeClass const * type)
+{
+	switch (type->WhatAmI()) {
+	case AbstractType::AircraftType:
+		return plant->AircraftCostBonus;
+	case AbstractType::InfantryType:
+		return plant->InfantryCostBonus;
+	case AbstractType::UnitType:
+		return plant->UnitsCostBonus;
+	case AbstractType::BuildingType:
+		return static_cast<BuildingTypeClass const *>(type)->BuildCat == 5 ? plant->DefensesCostBonus
+																			: plant->BuildingsCostBonus;
+	default:
+		return 1.0f;
+	}
+}
+
+// The factory counter a kind falls in (HouseClass's FactoryCounter).
+int Factory_Kind(int kind)
+{
+	switch (kind) {
+	case 1:
+	case 0x28:
+		return 1;
+	case 2:
+	case 3:
+		return 2;
+	case 6:
+	case 7:
+		return 6;
+	case 0xF:
+	case 0x10:
+		return 0xF;
+	default:
+		return 0;
+	}
+}
+
+} // namespace
+
+double Plant_Cost(HouseClass const * house, TechnoTypeClass const * type)
+{
+	if (!In_Series() || !plantLists) {
+		return house->GetFactoryPlantCostMultiplier(type);
+	}
+	if (type->WhatAmI() != AbstractType::AircraftType && type->WhatAmI() != AbstractType::InfantryType
+		&& type->WhatAmI() != AbstractType::UnitType && type->WhatAmI() != AbstractType::BuildingType) {
+		return 1.0;
+	}
+	// The products stored as floats, as CalculateCostMultipliers does.
+	float multiplier = 1.0f;
+	for (int index = 0; index < house->FactoryPlants.Count; ++index) {
+		BuildingClass const * const plant = house->FactoryPlants.Items[index];
+		if (plant == nullptr || plant->Type == nullptr) {
+			continue;
+		}
+		BuildingKeys const * const keys = Keys_Of(plant->Type);
+		if (keys != nullptr && !Allowed(keys->PlantAllow, keys->PlantDisallow, type)) {
+			continue;
+		}
+		multiplier = FPU::Chop_To_Float(FPU::Chop_Multiply(Plant_Bonus_Of(plant->Type, type), multiplier));
+	}
+	return static_cast<double>(multiplier);
+}
+
+int Factory_Count(HouseClass const * house, int kind, bool naval)
+{
+	int const stock = house->GetFactoryCount(static_cast<AbstractType>(kind), naval);
+	if (!In_Series() || !exclusions) {
+		return stock;
+	}
+	int const want = Factory_Kind(kind);
+	int excluded = 0;
+	for (int index = 0; index < house->Buildings.Count; ++index) {
+		BuildingClass const * const building = house->Buildings.Items[index];
+		if (building == nullptr || building->InLimbo || building->Type == nullptr) {
+			continue;
+		}
+		BuildingKeys const * const keys = Keys_Of(building->Type);
+		if (keys == nullptr || !keys->Excluded || Factory_Kind(static_cast<int>(building->Type->Factory)) != want) {
+			continue;
+		}
+		if (want == 1 && building->Type->Naval != naval) {
+			continue;
+		}
+		++excluded;
+	}
+	return stock > excluded ? stock - excluded : 0;
+}
+
+bool Gives_Build_Area(BuildingTypeClass const * placing, ObjectClass const * neighbour)
+{
+	if (!In_Series() || buildings.empty() || placing == nullptr || neighbour == nullptr
+		|| neighbour->WhatAmI() != AbstractType::Building) {
+		return true;
+	}
+	BuildingClass const * const building = static_cast<BuildingClass const *>(neighbour);
+	BuildingKeys const * const theirs = Keys_Of(building->Type);
+	if (theirs != nullptr && theirs->NoAreaOnBuildup && building->GetCurrentMission() == Mission::Construction) {
+		return false;
+	}
+	BuildingKeys const * const mine = Keys_Of(placing);
+	return mine == nullptr || Allowed(mine->AdjacentAllow, mine->AdjacentDisallow, building->Type);
+}
+
+void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr || type->WhatAmI() != AbstractType::BuildingType) {
+		return;
+	}
+	char const * const section = type->ID;
+	static char const * const names[] = {"FactoryPlant.AllowTypes", "FactoryPlant.DisallowTypes",
+		"ExcludeFromMultipleFactoryBonus", "Adjacent.Allowed", "Adjacent.Disallowed", "NoBuildAreaOnBuildup"};
+	bool any = buildings.count(type) != 0;
+	for (char const * name : names) {
+		any = any || ini->Exists(section, name);
+	}
+	if (!any) {
+		return;
+	}
+	BuildingKeys & keys = buildings[type];
+	Read_List(ini, section, "FactoryPlant.AllowTypes", &keys.PlantAllow);
+	Read_List(ini, section, "FactoryPlant.DisallowTypes", &keys.PlantDisallow);
+	keys.Excluded = ini->ReadBool(section, "ExcludeFromMultipleFactoryBonus", keys.Excluded);
+	Read_List(ini, section, "Adjacent.Allowed", &keys.AdjacentAllow);
+	Read_List(ini, section, "Adjacent.Disallowed", &keys.AdjacentDisallow);
+	keys.NoAreaOnBuildup = ini->ReadBool(section, "NoBuildAreaOnBuildup", keys.NoAreaOnBuildup);
+	plantLists = false;
+	exclusions = false;
+	for (auto const & entry : buildings) {
+		plantLists = plantLists || !entry.second.PlantAllow.empty() || !entry.second.PlantDisallow.empty();
+		exclusions = exclusions || entry.second.Excluded;
+	}
+}
+
+void Reset_Production()
+{
+	buildings.clear();
+	plantLists = false;
+	exclusions = false;
+}
+
+} // namespace Delta4
+} // namespace Library

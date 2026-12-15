@@ -618,6 +618,16 @@ void SpawnManagerClass::Update()
 				SpawnedNodes.Items[index]->Status = SpawnControl::Returning;
 				break;
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 Spawner.AttackImmediately= (Phobos 0.4):
+				// no waiting for the others.
+				if (Library::Delta4::Attacks_At_Once(Owner)) {
+					SpawnedNodes.Items[index]->Status = SpawnControl::Attacking;
+					unit->SetTarget(Target);
+					unit->QueueMission(Mission::Attack, false);
+					break;
+				}
+			}
 			// Waiting south of the carrier for the others.
 			SendBeside(unit, Owner, FacingType::South);
 			break;
@@ -722,7 +732,10 @@ void SpawnManagerClass::Update()
 		// Launching: until every node is preparing or dead.
 		for (int index = 0; index < SpawnedNodes.Count; ++index) {
 			int const status = SpawnedNodes.Items[index]->Status;
-			if (status != SpawnControl::Preparing && status != SpawnControl::Dead) {
+			// LIBRARY Delta4 Spawner.AttackImmediately= (Phobos 0.4): or
+			// attacking already.
+			if (status != SpawnControl::Preparing && status != SpawnControl::Dead
+				&& !(Library::Points && status == SpawnControl::Attacking && Library::Delta4::Attacks_At_Once(Owner))) {
 				return;
 			}
 		}

@@ -7,6 +7,7 @@
 #include "game/initialvalues.h"
 #include "graphics/matrix3d.h"
 #include "graphics/matrix3dmath.h"
+#include "library/delta4.h"
 #include "library/gamma8.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -230,7 +231,8 @@ void ParticleClass::UpdateGas()
 	if ((Unsorted::CurrentFrame & 1) == 0) { // 0xA8ED84
 		CoordStruct const here = Location; // +0x9C
 		if ((Abs32(Random().Random()) & 7) == 0) {
-			Nudge(Velocity, 2); // +0xC0
+			// LIBRARY Delta4 Gas.MaxDriftSpeed= (Phobos 0.4).
+			Nudge(Velocity, Library::Points ? Library::Delta4::Gas_Drift(Type) : 2); // +0xC0
 		}
 		Vector3D<float> position{ToFloat(here.X), ToFloat(here.Y), ToFloat(here.Z)};
 		Drift[0] = 0.0f; // +0xCC

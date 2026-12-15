@@ -10,6 +10,7 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -190,7 +191,9 @@ int BuildingClass::Mission_Repair()
 			}
 		} else if (MissionStatus == 2) {
 			StepProgress(this);
-			if (!ProgressDone(this, RulesClass::Instance->IRepairRate)) { // +0x16F0
+			// LIBRARY Delta4 Units.RepairRate= (Phobos 0.4).
+			if (!ProgressDone(this, Library::Points ? Library::Delta4::Repair_Rate(this, RulesClass::Instance->IRepairRate)
+													: RulesClass::Instance->IRepairRate)) { // +0x16F0
 				return 1;
 			}
 			IsReadyToCommence = false;
@@ -291,8 +294,11 @@ int BuildingClass::Mission_Repair()
 						continue;
 					}
 				}
+				// LIBRARY Delta4 Units.RepairRate= (Phobos 0.4): each craft's
+				// repair on its own timer, none when negative.
 				if (SendCommand(RadioCommand::RequestReload, craft) == RadioCommand::AnswerPositive
-					|| SendCommand(RadioCommand::RequestRepair, craft) == RadioCommand::AnswerPositive) {
+					|| (Library::Points ? static_cast<RadioCommand>(Library::Delta4::Airfield_Repair(this, craft))
+										: SendCommand(RadioCommand::RequestRepair, craft)) == RadioCommand::AnswerPositive) {
 					continue;
 				}
 				done = true;
@@ -461,7 +467,9 @@ int BuildingClass::Mission_Repair()
 			RepairProgress.Rate = 1;
 		}
 		StepProgress(this);
-		if (!ProgressDone(this, RulesClass::Instance->URepairRate)) { // +0x16E8
+		// LIBRARY Delta4 Units.RepairRate= (Phobos 0.4).
+		if (!ProgressDone(this, Library::Points ? Library::Delta4::Repair_Rate(this, RulesClass::Instance->URepairRate)
+												: RulesClass::Instance->URepairRate)) { // +0x16E8
 			return 1;
 		}
 		if (SendToFirstLink(RadioCommand::QueryMoving) != RadioCommand::AnswerPositive) {

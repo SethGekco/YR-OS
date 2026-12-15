@@ -6,7 +6,9 @@
 // Grinding.Weapon= (detonated on the building by the building, at most
 // once in the weapon's ROF= frames), Grinding.DisplayRefund= (no),
 // Grinding.DisplayRefund.Houses= (all), Grinding.DisplayRefund.Offset=
-// (0,0; pixels); delta3.h.
+// (0,0; pixels); delta3.h. Delta 4 (Phobos 0.4):
+// Grinding.Weapon.RequiredCredits= (0): the weapon fires only once the
+// grinding has brought in that much since it last fired.
 
 #include "library/delta3.h"
 
@@ -20,6 +22,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma7.h"
+#include "library/library.h"
 #include "platform/stricmp.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -51,6 +54,7 @@ struct GrinderKeys
 	int RefundHouses = HousesAll;           // Grinding.DisplayRefund.Houses=
 	int OffsetX = 0;                        // Grinding.DisplayRefund.Offset=
 	int OffsetY = 0;
+	int RequiredCredits = 0;                // Delta 4 Grinding.Weapon.RequiredCredits=
 };
 
 // A grinder's last weapon frame and the balance its house had before the
@@ -61,11 +65,18 @@ struct GrinderState
 	int LastFired = 0;
 	HouseClass * House = nullptr;
 	int Before = 0;
+	int Credits = 0; // brought in since the weapon last fired (Delta 4)
 };
 
 std::unordered_map<TechnoTypeClass const *, GrinderKeys> grinders;
 std::unordered_map<BuildingClass const *, GrinderState> states;
 GrinderKeys const defaults;
+
+// The weapon waits for credits (Delta 4).
+bool Needs_Credits(GrinderKeys const * keys)
+{
+	return keys->RequiredCredits > 0 && Delta_Series() >= 4;
+}
 
 GrinderKeys * Keys_Of(TechnoTypeClass const * type)
 {
@@ -161,7 +172,7 @@ void Read_Grinder_Keys(TechnoTypeClass const * type, INIClass * ini)
 	char const * const section = type->ID;
 	static char const * const names[] = {"Grinding.AllowAllies", "Grinding.AllowOwner", "Grinding.AllowTypes",
 		"Grinding.DisallowTypes", "Grinding.Sound", "Grinding.Weapon", "Grinding.DisplayRefund",
-		"Grinding.DisplayRefund.Houses", "Grinding.DisplayRefund.Offset"};
+		"Grinding.DisplayRefund.Houses", "Grinding.DisplayRefund.Offset", "Grinding.Weapon.RequiredCredits"};
 	bool any = false;
 	for (char const * name : names) {
 		any = any || ini->Exists(section, name);
@@ -187,6 +198,9 @@ void Read_Grinder_Keys(TechnoTypeClass const * type, INIClass * ini)
 		keys.Resolved = nullptr;
 	}
 	keys.DisplayRefund = ini->ReadBool(section, "Grinding.DisplayRefund", keys.DisplayRefund);
+	if (Delta_Series() >= 4) {
+		keys.RequiredCredits = ini->ReadInteger(section, "Grinding.Weapon.RequiredCredits", keys.RequiredCredits);
+	}
 	if (ini->ReadString(section, "Grinding.DisplayRefund.Houses", "", value, sizeof(value)) > 0) {
 		int const mask = House_Mask(value);
 		if (mask >= 0) {
@@ -268,7 +282,7 @@ void Grind_Start(BuildingClass * building)
 		return;
 	}
 	GrinderKeys const * const keys = Keys_Of(building->Type);
-	if (keys == nullptr || !keys->DisplayRefund) {
+	if (keys == nullptr || (!keys->DisplayRefund && !Needs_Credits(keys))) {
 		return;
 	}
 	GrinderState & state = states[building];
@@ -291,23 +305,32 @@ void Grinded(BuildingClass * building, TechnoClass * techno)
 		return;
 	}
 	int const now = Unsorted::CurrentFrame;
+	// What came in: the balance against Grind_Start's.
+	bool measured = false;
+	int amount = 0;
+	auto const found = states.find(building);
+	if (found != states.end() && found->second.House == building->Owner && building->Owner != nullptr) {
+		amount = building->Owner->Balance - found->second.Before;
+		found->second.House = nullptr;
+		measured = true;
+	}
 	if (WeaponTypeClass * const weapon = Weapon_Of(keys)) {
 		GrinderState & state = states[building];
-		if (!state.Fired || now - state.LastFired >= weapon->ROF) {
+		bool paid = true;
+		if (Needs_Credits(keys)) {
+			state.Credits += amount;
+			paid = state.Credits >= keys->RequiredCredits;
+		}
+		if (paid && (!state.Fired || now - state.LastFired >= weapon->ROF)) {
 			state.Fired = true;
 			state.LastFired = now;
+			state.Credits = 0;
 			Grinder_Fire(building, weapon);
 		}
 	}
-	if (!keys->DisplayRefund) {
+	if (!keys->DisplayRefund || !measured) {
 		return;
 	}
-	auto const found = states.find(building);
-	if (found == states.end() || found->second.House != building->Owner || building->Owner == nullptr) {
-		return;
-	}
-	int const amount = building->Owner->Balance - found->second.Before;
-	found->second.House = nullptr;
 	HouseClass const * const player = HouseClass::CurrentPlayer;
 	if (amount == 0 || player == nullptr
 		|| (player != HouseClass::Observer && !House_Affected(keys->RefundHouses, building->Owner, player))) {

@@ -13,6 +13,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma2.h"
@@ -307,7 +308,8 @@ int BuildingClass::Mission_Selling()
 		}
 		Owner->RecheckTechTree = true; // +0x1FC
 		SetTarget(nullptr); // slot 242
-		if (IsOwnedByCurrentPlayer && Type->UndeploysInto == nullptr) {
+		// LIBRARY Delta4 (Phobos 0.4): also for a sold UndeploysInto one.
+		if (IsOwnedByCurrentPlayer && (Type->UndeploysInto == nullptr || (Library::Points && Library::Delta4::Sale_Eva(this)))) {
 			// LIBRARY Delta3 EVA.Sold= (Phobos 0.3): the type's.
 			VoxClass::Play(Library::Points ? Library::Delta3::Sold_Eva(Type, "EVA_StructureSold") : "EVA_StructureSold", -1, -1);
 		}

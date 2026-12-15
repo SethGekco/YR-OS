@@ -2,6 +2,7 @@
 
 #include "infantrytype/infantrytypeclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
 #include "library/gamma9.h"
@@ -244,6 +245,11 @@ bool InfantryClass::PlayAnim(Sequence index, bool force, bool randomStartFrame)
 				sequence = static_cast<int>(Sequence::WetAttack);
 				break;
 			default:
+				if constexpr (Library::Points) {
+					// LIBRARY Delta4 (Phobos 0.4): the secondary weapon's
+					// sequences too.
+					sequence = Library::Delta4::Wet_Sequence(sequence);
+				}
 				break;
 			}
 		}

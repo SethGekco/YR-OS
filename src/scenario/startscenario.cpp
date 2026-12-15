@@ -10,6 +10,7 @@
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "ini/cciniclass.h"
+#include "library/delta4.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "movie/movie.h"
@@ -133,6 +134,8 @@ bool ScenarioClass::StartScenario(char const * name, bool briefing, int campaign
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma6 [Basic] LoadingTheme= (Ares 0.7).
 			Library::Gamma6::Read_Map_Theme(&ini);
+			// LIBRARY Delta4 [Basic] MCVRedeploys= (Phobos 0.4).
+			Library::Delta4::Read_Map_Basic(&ini);
 		}
 		// The file's destructor (0x43AE50, 0x431B80) and the INI's (0x5256F0).
 	}

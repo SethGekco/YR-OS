@@ -8,6 +8,8 @@
 #include "graphics/matrix3d.h"
 #include "graphics/matrix3dmath.h"
 #include "laserdraw/laserdrawclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "particle/particleclass.h"
 #include "particle/particlesystemtypeclass.h"
 #include "particle/particletypeclass.h"
@@ -358,7 +360,10 @@ void ParticleSystemClass::UpdateFire()
 	if (owner == nullptr || !owner->IsAlive) {
 		UnInit();
 	} else {
-		if (owner->Target != nullptr && owner->PrimaryFacing.IsRotating()) { // +0x2B4; +0x388, 0x4C9480
+		// LIBRARY Delta4 AdjustTargetCoordsOnRotation=no (Phobos 0.4): the
+		// target place kept.
+		if (owner->Target != nullptr && owner->PrimaryFacing.IsRotating() // +0x2B4; +0x388, 0x4C9480
+			&& !(Library::Points && !Library::Delta4::Fire_Follows(Type))) {
 			CoordStruct aim;
 			owner->Target->GetCoords(&aim); // slot 18
 			CoordStruct const base = owner->Location;

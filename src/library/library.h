@@ -30,6 +30,7 @@ class TerrainTypeClass;
 class CCINIClass;
 class INIClass;
 class InfantryTypeClass;
+class ParticleSystemTypeClass;
 class ParticleTypeClass;
 class SuperWeaponTypeClass;
 class TechnoTypeClass;
@@ -178,6 +179,10 @@ void Read_Terrain_Type(TerrainTypeClass * type, INIClass * ini);
 // At the end of ParticleTypeClass::LoadFromINI: every chosen library's
 // own keys of that particle type.
 void Read_Particle_Type(ParticleTypeClass * type, INIClass * ini);
+
+// At the end of ParticleSystemTypeClass::LoadFromINI: the same for a
+// particle system type.
+void Read_Particle_System_Type(ParticleSystemTypeClass * type, INIClass * ini);
 
 // At the end of TechnoTypeClass::LoadFromINI (every kind's loader calls
 // it): every chosen library reads its own keys of that type.

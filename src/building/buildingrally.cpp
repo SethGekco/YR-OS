@@ -8,6 +8,8 @@
 #include "event/eventclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "session/sessionclass.h"
 #include "target/targetclass.h"
@@ -37,9 +39,11 @@ void BuildingClass::SetRallypoint(CellStruct const * cell, bool playEffect)
 		anywhere, false, false);
 
 	if (found.X == 0 && found.Y == 0) { // the zero cell at 0x89C818
+		// LIBRARY Delta4 [Basic] MCVRedeploys= (Phobos 0.4): in a campaign.
 		if (Type->ConstructionYard && Owner->IsControlledByHuman() // +0x16B9; +0x21C
-			&& SessionClass::Instance.GameMode != 0 // 0xA8B238
-			&& Unsorted::MCVRedeploy                // 0xA8B320
+			&& ((SessionClass::Instance.GameMode != 0 // 0xA8B238
+				&& Unsorted::MCVRedeploy)           // 0xA8B320
+				|| (Library::Points && Library::Delta4::Campaign_Redeploys()))
 			&& MindControlledBy == nullptr) {       // +0x2C0
 			// The building's own position, read as a point.
 			CoordStruct centre;

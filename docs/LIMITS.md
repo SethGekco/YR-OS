@@ -80,6 +80,7 @@ for the community libraries where an extension raised a limit
 | Garrison muzzle flashes | 10 positions | `buildingtype/buildingtypeclass.h` (+0x1588) | medium: garrisons with more than 10 occupants | layout |
 | Occupy cells added / removed | 8 each | `buildingtype/buildingtypeclass.h` | low | layout |
 | Alternative FLH | 5 | `types/technotypeclass.h` (+0x85C) | medium | layout |
+| Electric bolt arcs | 8 per bolt (`EBolt::Draw` keeps 8 parts on its stack); with the libraries built in 32 (library Delta 4 `Bolt.Arcs=`, Phobos 0.4, 0 to 32: `MostArcs`) | `ebolt/ebolt.cpp`, `library/delta4weapons.cpp` | low: Phobos 0.4 made it a key | buffer |
 | Gattling stages | 6 (`WeaponStage[6]`, `EliteStage[6]`) | `types/technotypeclass.h` (+0xCDC) | medium | layout |
 | Weapons and turrets per type | 18 (`Weapon[18]`, `EliteWeapon[18]`, `TurretWeapon[18]`; ObjectTypeClass `ChargerTurrets[18]`, `ChargerBarrels[18]`): `WeaponCount=` above 18 reads on past the arrays (FIX WeaponCountBound, TurretWeaponBound stop it), `TurretCount=` above 18 fails the voxels here, and `SetCurrentWeaponNumber` takes only 0 to 17, so `IFVMode=` too. Library Gamma 10 (Ares 0.E): the rest in a table beside the type, `TurretCount=` up to 127 (UnitClass's voxel cache key, a signed int where -1 means none, keeps the turret in its top byte) | `types/technotypeclass.h` (+0x814, +0x898, +0xA94), `types/objecttypeclass.h` (+0xC8, +0x158), `techno/technoclass.cpp` | high: multi-weapon IFVs and gunners (Ares raised it) | layout |
 | Gap generator radius | 127 cells: `GapRadiusInCells=` and `SuperGapRadiusInCells=` are signed bytes (TechnoTypeClass +0xCD2, +0xCD3), so 128 to 255 read as negative radii and larger values wrap. Library Gamma 12 (Ares 3.0): the value as read beside the type, any radius (the gap's loops are plain ints; a large one costs time) | `types/technotypeload.cpp`, `types/technotypeclass.h`, `techno/technoclass.cpp` | medium: Ares raised it | layout |
@@ -97,6 +98,8 @@ for the community libraries where an extension raised a limit
 | Map size | cells indexed `y * 512 + x`; `MaxWidth`/`MaxHeight` 0x200 | `map/mapclass.h` | high: the owner's goal for the new engine is far larger maps | logic, layout, format (maps, saves) |
 | Threat grid | 130 x 130 blocks (`ThreatPosedEstimates`) | `house/houseclass.h` (+0x57E4) | high with larger maps | layout, save |
 | Crates | 256 | `map/mapclass.h` (+0x158) | low | layout, save |
+| Crate unit caps | a unit crate gives money once the house owns more than 50 vehicles, a squad crate more than 100 infantry (multiplayer); library Delta 4 `UnitCrateVehicleCap=` (Phobos 0.4; negative for none), the infantry's 100 stays | `cell/cellcrate.cpp` | low | logic |
+| Random crate placement | 1,000 tries per crate, then none (`MapClass::PlaceRandomCrate`); library Delta 4 (Phobos 0.4) draws again outside the playable area and off land within those tries; its `CrateGoodie.RerollChance=` draws again at most 1,000 times per crate (ours, so a list of certain rerolls cannot hang) | `map/mapsearch.cpp`, `library/delta4toggles.cpp` | low | logic |
 | Trigger variables | 50 global (the rules' `[VariableNames]`, its first 50 keys) and 100 local (the map's, its first 100 keys), each a set-or-clear flag | `scenario/scenarioclass.h` (`GlobalVariableCount`, `LocalVariableCount`, `ScenarioVariable`) | medium: Phobos 0.3 made both unlimited and whole numbers (library Delta 3: `src/library/delta3vars.cpp`, a side table beside gamemd's flags) | layout, format (saves) |
 | Waypoints | 702 (A to ZZ) | `scenario/scenarioclass.h` (`WaypointCount`) | medium: Phobos 0.2 read 0 to 2,147,483,647 (library Delta 2: `src/library/delta2waypoints.cpp`, letters past ZZ from AAA) | layout, format (maps) |
 | Cell spread radius | 11 (`NumCells[12]`, `CellSpreadTable[369]`): `CellSpread=` and `Sight=` | `map/cellspread.h` | high: RockPatch raised it, then put it back; 1.07 raised `CellSpread=` to 100 (library Alpha 4: DamageArea's rings from a wider table, `library/alpha4warheads.cpp`); Ares 0.6 replaced the table (library Gamma 6: ring 11 by the rule and rings to 255, `library/gamma6spread.cpp`), and lifted `Sight=` past 10 the same way (library Gamma 6: to 252, an octagonal field; MapClass::RevealArea1 to 3) | logic, tables |
@@ -159,5 +162,7 @@ screens of any size from 16-bit PCX files (library Delta 1); Phobos 0.2
 read waypoints 0 to 2,147,483,647 (library Delta 2), let
 `InfiniteMindControl=` with `Damage=1` hold more than one victim and
 capped `Strafing.Shots=` at gamemd's five; Phobos 0.3 made the trigger
-variables unlimited whole numbers (library Delta 3). Add the other families'
+variables unlimited whole numbers (library Delta 3); Phobos 0.4 made the
+electric bolt's 8 arcs (`Bolt.Arcs=`) and the unit crate's 50 vehicles
+(`UnitCrateVehicleCap=`) keys (library Delta 4). Add the other families'
 raised limits here as their libraries are built.

@@ -292,6 +292,11 @@ void InfantryClass::UpdatePosition(int how)
 						if (AttachedTag != nullptr && AttachedTag->ShouldReplace()) {
 							building->AttachTrigger(AttachedTag);
 						}
+						if constexpr (Library::Points) {
+							// LIBRARY Delta4 (Phobos 0.4): freed from its mind
+							// controller first.
+							Library::Delta4::Free_Captured(building);
+						}
 						building->SetOwningHouse(Owner, true);
 						building->HijackerInfantryType = Type->ArrayIndex;
 						building->GotHijacked();
