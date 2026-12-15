@@ -13,6 +13,7 @@
 #include "house/houseclass.h"
 #include "library/beta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -77,6 +78,13 @@ int KickOutShip(BuildingClass & self, TechnoClass * techno);
 // The unit and infantry part of KickOutUnit (0x444096 .. inside 0x443C60).
 int KickOutFoot(BuildingClass & self, TechnoClass * techno, CellStruct cell)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): none out of a factory still being
+		// built.
+		if (Library::Delta4::Held_In_Buildup(&self)) {
+			return 1;
+		}
+	}
 	BuildingTypeClass * type = self.Type; // +0x520
 	if (!type->Hospital && !type->Armory && !type->WeaponsFactory && !self.HasFreeLink()) { // +0x16C1, +0x16C2, +0x16BD; 0x65ADC0
 		return 1;

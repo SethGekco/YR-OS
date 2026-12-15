@@ -23,6 +23,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/library.h"
 #include "scenario/scenarioclass.h"
 #include "team/teamtypeclass.h"
 #include "trigger/tagclass.h"
@@ -268,6 +269,26 @@ void TestReadUnits(UnitsFixture & fx)
 		Check("read: the first follows the second", a.FollowerCar == &b && b.IsFollowerCar);
 		Check("read: no index for the others", b.FollowerCar == nullptr && c.FollowerCar == nullptr);
 		Check("read: only the followed one is marked", !a.IsFollowerCar && !c.IsFollowerCar);
+
+		// Library Delta 4 (Phobos 0.4): the index names a [Units] line
+		// and only the lines' vehicles are paired; none was put down, so
+		// the vehicles already there keep theirs.
+		a.FollowerCar = &b;
+		b.FollowerCar = &c;
+		c.FollowerCar = &a;
+		b.IsFollowerCar = false;
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		ScenarioClass::NewINIFormat = 4;
+		UnitClass::ReadINI(&ini);
+		ScenarioClass::NewINIFormat = savedFormat;
+		Library::Clear();
+		CheckIs("delta4 read: the vehicle made is deleted again", UnitClass::Array.Count, 3);
+		Check("delta4 read: the others left as they were", a.FollowerCar == &b && b.FollowerCar == &c
+			&& c.FollowerCar == &a && !a.IsFollowerCar && !b.IsFollowerCar && !c.IsFollowerCar);
+		a.FollowerCar = nullptr;
+		b.FollowerCar = nullptr;
+		c.FollowerCar = nullptr;
 	}
 	HouseClass::ArrayItems = savedHouses;
 	HouseClass::ArrayCount = savedHouseCount;

@@ -16,6 +16,7 @@
 #include "library/alpha1.h"
 #include "library/alpha5.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -134,8 +135,10 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 			*damage = Library::Gamma1::Deployed_Damage(this, warhead, *damage);
 		}
 	}
-	// An InfDeath 9 warhead does nothing to a soldier above the ground.
-	if (warhead != nullptr && warhead->InfDeath == 9 && GetHeight() > 0) { // +0x120; slot 114
+	// An InfDeath 9 warhead does nothing to a soldier above the ground
+	// (LIBRARY Delta4, Phobos 0.4: it does from Delta 4).
+	if (warhead != nullptr && warhead->InfDeath == 9 && GetHeight() > 0 // +0x120; slot 114
+		&& !(Library::Points && Library::Delta4::Air_Mutations())) {
 		*damage = 0;
 	}
 

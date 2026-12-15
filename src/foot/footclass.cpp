@@ -1445,6 +1445,10 @@ void TellSensed(CellClass * under)
 // gamemd 0x4DE7B0 FootClass::AddSensorsAt(CellStruct)
 void FootClass::AddSensorsAt(CellStruct cell)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): where they go on, kept.
+		Library::Delta4::Sensors_On(this, &cell);
+	}
 	int const range = GetTechnoType()->SensorsSight;                 // slot 33; +0x5F0
 	unsigned const owner = static_cast<unsigned>(Owner->ArrayIndex); // +0x21C, +0x30
 	AroundFoot(this, cell, range, [owner](CellClass * under) {
@@ -1456,6 +1460,10 @@ void FootClass::AddSensorsAt(CellStruct cell)
 // gamemd 0x4DE940 FootClass::RemoveSensorsAt(CellStruct)
 void FootClass::RemoveSensorsAt(CellStruct cell)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): off where they went on.
+		Library::Delta4::Sensors_Off(this, &cell);
+	}
 	int const range = GetTechnoType()->SensorsSight;
 	unsigned const owner = static_cast<unsigned>(Owner->ArrayIndex);
 	AroundFoot(this, cell, range, [owner](CellClass * under) {

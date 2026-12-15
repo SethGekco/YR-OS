@@ -369,8 +369,10 @@ void BuildingClass::Place(bool captured)
 					for (int pass = 0; pass < 2 && !placed; ++pass) {
 						CellStruct const own = CellUnder(Location); // +0x9C
 						CellStruct found;
-						MapClass::Instance.NearByLocation(found, own, 2, MapClass::Instance.GetMovementZoneType(own, zone, false),
-							zone, false, 1, 1, pass == 0, true, false, false, anywhere, false, false); // Wheel
+						// LIBRARY Delta4 (Phobos 0.4): the unit's own SpeedType.
+						MapClass::Instance.NearByLocation(found, own, Library::Points ? Library::Delta4::Free_Unit_Speed(unit) : 2,
+							MapClass::Instance.GetMovementZoneType(own, zone, false), zone, false, 1, 1, pass == 0, true, false, false,
+							anywhere, false, false); // Wheel
 						if (!IsZero(found)) {
 							placed = unit->Unlimbo(CentreOf(found.X, found.Y), static_cast<DirType>(0xA0));
 						}

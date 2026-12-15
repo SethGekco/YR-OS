@@ -819,6 +819,25 @@ void TestBuildingSaveLoad()
 	source.Occupants.Clear();
 	Retire(source);
 	Retire(loaded);
+
+	// Library Delta 4 (Phobos 0.4): the saved RepairProgress kept (a
+	// hospital or armory at work goes on after a load).
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	{
+		FakeBuilding again;
+		again.UniqueID = 9003;
+		TargetIndex.Add_Index(9003, &again);
+		W15uStorage::MemoryStream * replay = tape.Open();
+		Check("delta4 building load: 0", again.Load(replay) == 0);
+		replay->Release();
+		Check("delta4 building load: RepairProgress kept", again.RepairProgress.Value == 5 && again.RepairProgress.Rate == 7
+			&& again.RepairProgress.Step == source.RepairProgress.Step);
+		TargetIndex.Remove_Index(9001);
+		ClearSwizzles();
+		Retire(again);
+	}
+	Library::Clear();
 }
 
 void TestBuildingPointerExpired()

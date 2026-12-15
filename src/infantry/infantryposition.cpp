@@ -581,8 +581,10 @@ void InfantryClass::UpdatePosition(int how)
 	// The executable raises a COM error (E_POINTER) without a locomotor.
 	// FIX InfantryNullLocomotor, it counts as not moving.
 	bool const moving = (!Fixes::Enabled || Locomotor != nullptr) && Locomotor->Is_Moving(); // ILocomotion slot 4
+	// LIBRARY Delta4 (Phobos 0.4): not one whose SpeedType moves there.
 	if (!moving && !Type->C4 && !HasAbility(14) && (land == LandType::Rock || land == LandType::Water) // 0x70D0D0
-		&& (!OnBridge || (ground->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) == 0)) { // +0x140
+		&& (!OnBridge || (ground->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) == 0) // +0x140
+		&& !(Library::Points && Library::Delta4::May_Stand(this, static_cast<int>(land)))) {
 		// Standing still where a soldier cannot stand: it dies there.
 		int damage = Health; // +0x6C
 		ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, true, false, nullptr); // slot 91

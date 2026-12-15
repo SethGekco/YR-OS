@@ -78,6 +78,9 @@ EBolt::~EBolt()
 		Library::Delta2::Forget_Bolt(this);
 		// LIBRARY Delta4 Bolt.Arcs= (Phobos 0.4).
 		Library::Delta4::Forget_Bolt_Arcs(this);
+		// LIBRARY Delta4 (Phobos 0.4): a vehicle's second bolt lets go of
+		// it alone.
+		Library::Delta4::Bolt_Gone(this);
 	}
 	if (Owner != nullptr) {
 		Owner->ElectricBolt = nullptr;

@@ -121,12 +121,24 @@ void BuildingClass::ConstructNoInit()
 {
 	TechnoClass::ConstructNoInit(); // 0x6F4300
 	// RepairProgress (StageClass) constructed again.
-	RepairProgress.Value = 0;                                  // +0x620
-	RepairProgress.HasChanged = false;                         // +0x624
-	RepairProgress.Timer.StartTime = Unsorted::CurrentFrame;   // +0x628; 0xA8ED84
-	RepairProgress.Timer.TimeLeft = 0;                         // +0x630 (the clock word kept)
-	RepairProgress.Rate = 0;                                   // +0x634
-	RepairProgress.Step = 1;                                   // +0x638
+	// LIBRARY Delta4 (Phobos 0.4): the saved one kept.
+	if constexpr (Library::Points) {
+		if (!Library::Delta4::Repair_Progress_Kept()) {
+			RepairProgress.Value = 0;
+			RepairProgress.HasChanged = false;
+			RepairProgress.Timer.StartTime = Unsorted::CurrentFrame;
+			RepairProgress.Timer.TimeLeft = 0;
+			RepairProgress.Rate = 0;
+			RepairProgress.Step = 1;
+		}
+	} else {
+		RepairProgress.Value = 0;                                  // +0x620
+		RepairProgress.HasChanged = false;                         // +0x624
+		RepairProgress.Timer.StartTime = Unsorted::CurrentFrame;   // +0x628; 0xA8ED84
+		RepairProgress.Timer.TimeLeft = 0;                         // +0x630 (the clock word kept)
+		RepairProgress.Rate = 0;                                   // +0x634
+		RepairProgress.Step = 1;                                   // +0x638
+	}
 	// Both lists constructed anew (vtable 0x7E43C8): what the image held
 	// is forgotten, nothing freed.
 	DynamicVectorClass<InfantryClass *> * const lists[2] = {&Overpowerers, &Occupants}; // +0x66C, +0x684

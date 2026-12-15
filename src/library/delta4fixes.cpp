@@ -57,6 +57,27 @@
 //   the new owner's power at once (Captured_Power).
 // - The layers besides the ground are sorted each frame too, on every
 //   computer (Sort_Layers).
+// - An InfDeath=9 warhead hurts a soldier above the ground (Air_Mutations).
+// - A building's repair countdown comes back from a saved game
+//   (Repair_Progress_Kept).
+// - A foot's sensors come off around the cell they went on around
+//   (Sensors_On, Sensors_Off).
+// - A factory still being built lets no vehicle or soldier out
+//   (Held_In_Buildup).
+// - A building's free unit is put near it by its own SpeedType
+//   (Free_Unit_Speed).
+// - A healer that may fire at aircraft looks for wounded allied ones
+//   (Healer_Air, Allied_Air).
+// - Every electric bolt a vehicle fires follows its firing position, the
+//   vehicle letting go of them all when it goes (Own_Bolt, Bolt_Gone,
+//   Drop_Bolts).
+// - A [Units] line's follower index names a line of the section
+//   (Follow_Start, Follow_Index, Follow_Made, Link_Followers).
+// - A starting ship is put on water only (Wrong_Ground).
+// - A Suicide=yes weapon deals the firer at least its health
+//   (Suicide_Damage).
+// - A soldier whose SpeedType moves on water or rock lives standing there
+//   (May_Stand).
 
 #include "library/delta4.h"
 
@@ -67,16 +88,20 @@
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "bullettype/bullettypeclass.h"
 #include "convert/colorscheme.h"
+#include "ebolt/ebolt.h"
 #include "display/displayclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "library/delta3.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "map/mapclass.h"
 #include "game/globals.h"
+#include "ground/groundtype.h"
 #include "mission/missioncontrolclass.h"
 #include "spawn/slavemanagerclass.h"
 #include "scenario/scenarioclass.h"
@@ -99,6 +124,10 @@ int campaignRedeploy = -1; // [Basic] MCVRedeploys= or action 510; -1 unset
 bool repairBaseNodes = false; // the rules' [Basic] RepairBaseNodes=
 std::unordered_map<HouseTypeClass const *, int> houseRepairs; // the map's, a bit per difficulty
 std::unordered_map<TechnoTypeClass const *, bool> sellable; // UndeploysInto.Sellable=
+std::unordered_map<FootClass const *, CellStruct> sensorsOn; // where each foot's sensors went on
+std::unordered_map<EBolt *, UnitClass const *> moreBolts; // bolts owned besides each vehicle's ElectricBolt
+std::vector<int> followIndex;        // each [Units] line's follower index (-1 none)
+std::vector<UnitClass *> followMade; // the vehicle each line put on the map
 
 bool Selling(BuildingClass const * building)
 {
@@ -426,6 +455,210 @@ bool Teleport_Timer_Kept()
 	return In_Series();
 }
 
+bool Repair_Progress_Kept()
+{
+	return In_Series();
+}
+
+bool Air_Mutations()
+{
+	return In_Series();
+}
+
+void Sensors_On(FootClass * foot, CellStruct * cell)
+{
+	if (!In_Series() || foot == nullptr || cell == nullptr) {
+		return;
+	}
+	if (cell->X == 0 && cell->Y == 0) {
+		// The zero cell: the foot's own, as FootClass's loop rounds it.
+		CoordStruct where;
+		foot->GetCoords(&where);
+		cell->X = static_cast<short>((where.X + ((where.X >> 31) & 0xFF)) >> 8);
+		cell->Y = static_cast<short>((where.Y + ((where.Y >> 31) & 0xFF)) >> 8);
+	}
+	auto const found = sensorsOn.find(foot);
+	if (found != sensorsOn.end()) {
+		// A set still on: off first (Sensors_Off finds it and forgets it).
+		foot->RemoveSensorsAt(found->second);
+	}
+	sensorsOn[foot] = *cell;
+}
+
+bool May_Stand(InfantryClass const * infantry, int land)
+{
+	if (!In_Series() || infantry == nullptr || infantry->Type == nullptr) {
+		return false;
+	}
+	int const speedType = infantry->Type->SpeedType;
+	if (speedType == 4) { // Winged
+		return true;
+	}
+	if (speedType < 0 || speedType >= 8) {
+		return false;
+	}
+	return GroundType::Array[land].Cost[speedType] != 0.0f;
+}
+
+int Suicide_Damage(TechnoClass const * techno, int strength)
+{
+	if (!In_Series() || techno == nullptr || techno->Health <= strength) {
+		return strength;
+	}
+	return techno->Health;
+}
+
+bool Wrong_Ground(ObjectClass const * object, CellStruct const & cell)
+{
+	if (!In_Series() || object == nullptr || object->WhatAmI() != AbstractType::Unit) {
+		return false;
+	}
+	UnitTypeClass const * const type = static_cast<UnitClass const *>(object)->Type;
+	if (type == nullptr || !type->Naval) {
+		return false;
+	}
+	CellClass const * const there = MapClass::Instance.GetCellAt(cell);
+	return !there->IsClearToMove(type->SpeedType, true, true, -1, static_cast<MovementZone>(type->MovementZone), -1, false);
+}
+
+void Follow_Start()
+{
+	followIndex.clear();
+	followMade.clear();
+}
+
+void Follow_Index(int line, int index)
+{
+	if (line < 0) {
+		return;
+	}
+	if (followIndex.size() <= static_cast<std::size_t>(line)) {
+		followIndex.resize(static_cast<std::size_t>(line) + 1, -1);
+	}
+	followIndex[static_cast<std::size_t>(line)] = index;
+}
+
+void Follow_Made(int line, UnitClass * unit)
+{
+	if (line < 0) {
+		return;
+	}
+	if (followMade.size() <= static_cast<std::size_t>(line)) {
+		followMade.resize(static_cast<std::size_t>(line) + 1, nullptr);
+	}
+	followMade[static_cast<std::size_t>(line)] = unit;
+}
+
+bool Link_Followers()
+{
+	if (!In_Series()) {
+		Follow_Start();
+		return false;
+	}
+	for (std::size_t line = 0; line < followMade.size(); ++line) {
+		UnitClass * const unit = followMade[line];
+		if (unit == nullptr) {
+			continue;
+		}
+		int const index = line < followIndex.size() ? followIndex[line] : -1;
+		UnitClass * const follower = index >= 0 && static_cast<std::size_t>(index) < followMade.size()
+			? followMade[static_cast<std::size_t>(index)]
+			: nullptr;
+		unit->FollowerCar = follower;
+		if (follower != nullptr) {
+			follower->IsFollowerCar = true;
+		}
+	}
+	Follow_Start();
+	return true;
+}
+
+void Own_Bolt(TechnoClass * techno, EBolt * bolt, int weaponIndex)
+{
+	if (!In_Series() || techno == nullptr || bolt == nullptr || techno->WhatAmI() != AbstractType::Unit
+		|| !techno->IsAlive) {
+		return;
+	}
+	UnitClass * const unit = static_cast<UnitClass *>(techno);
+	if (unit->ElectricBolt == bolt || bolt->Owner != nullptr) {
+		return; // gamemd's own
+	}
+	bolt->SetOwner(unit, weaponIndex);
+	if (bolt->Owner == unit) {
+		moreBolts[bolt] = unit;
+	}
+}
+
+void Bolt_Gone(EBolt * bolt)
+{
+	if (moreBolts.empty()) {
+		return;
+	}
+	auto const found = moreBolts.find(bolt);
+	if (found != moreBolts.end()) {
+		moreBolts.erase(found);
+		bolt->Owner = nullptr;
+	}
+}
+
+void Drop_Bolts(UnitClass const * unit)
+{
+	for (auto at = moreBolts.begin(); at != moreBolts.end();) {
+		if (at->second == unit) {
+			at->first->Owner = nullptr;
+			at = moreBolts.erase(at);
+		} else {
+			++at;
+		}
+	}
+}
+
+unsigned Healer_Air(TechnoClass * techno, unsigned threat)
+{
+	if (!In_Series() || techno == nullptr || (threat & 0x4000u) == 0) {
+		return threat;
+	}
+	for (int i = 0; i < 2; ++i) {
+		WeaponStruct const * const slot = techno->GetWeapon(i);
+		WeaponTypeClass const * const weapon = slot != nullptr ? slot->WeaponType : nullptr;
+		if (weapon != nullptr && weapon->Damage < 0 && weapon->Projectile != nullptr && weapon->Projectile->AA) {
+			return threat | 4u;
+		}
+	}
+	return threat;
+}
+
+bool Allied_Air(unsigned threat)
+{
+	return In_Series() && (threat & 0x4004u) == 0x4004u;
+}
+
+int Free_Unit_Speed(UnitClass const * unit)
+{
+	if (!In_Series() || unit == nullptr || unit->Type == nullptr) {
+		return 2; // Wheel
+	}
+	return unit->Type->SpeedType;
+}
+
+bool Held_In_Buildup(BuildingClass const * building)
+{
+	return In_Series() && building != nullptr && building->Type != nullptr
+		&& building->Type->Factory != AbstractType::None && building->GetCurrentMission() == Mission::Construction;
+}
+
+void Sensors_Off(FootClass const * foot, CellStruct * cell)
+{
+	if (!In_Series() || foot == nullptr || cell == nullptr) {
+		return;
+	}
+	auto const found = sensorsOn.find(foot);
+	if (found != sensorsOn.end()) {
+		*cell = found->second;
+		sensorsOn.erase(found);
+	}
+}
+
 namespace {
 
 CellClass * cursorCell = nullptr;
@@ -548,6 +781,12 @@ void Reset_Fixes()
 	repairBaseNodes = false;
 	houseRepairs.clear();
 	sellable.clear();
+	sensorsOn.clear();
+	for (auto const & bolt : moreBolts) {
+		bolt.first->Owner = nullptr;
+	}
+	moreBolts.clear();
+	Follow_Start();
 }
 
 } // namespace Delta4

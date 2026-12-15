@@ -3,6 +3,7 @@
 #include "library/alpha8.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/gamma9.h"
@@ -93,6 +94,8 @@ AbstractClass * TechnoClass::GreatestThreat(unsigned threat, CoordStruct * coord
 		// LIBRARY Gamma9 mechanics and ambulances (Ares 0.D): a healer of
 		// either kind looks for soldiers and vehicles.
 		threat = Library::Gamma9::Healer_Threat(threat);
+		// LIBRARY Delta4 (Phobos 0.4): one that heals aircraft, them too.
+		threat = Library::Delta4::Healer_Air(this, threat);
 	}
 	// The classes (bits 1 << WhatAmI) the threat bits ask for.
 	int canTarget = 0;
@@ -132,7 +135,9 @@ AbstractClass * TechnoClass::GreatestThreat(unsigned threat, CoordStruct * coord
 			for (int i = 0; i < AircraftClass::Array.Count; ++i) { // 0xA8E390
 				AircraftClass * const aircraft = AircraftClass::Array.Items[i];
 				int value = 0;
-				if (Owner->IsAlliedWith(static_cast<ObjectClass const *>(aircraft)) && !attackFriends) { // 0x4F9A90
+				// LIBRARY Delta4 (Phobos 0.4): not for a healer of aircraft.
+				if (Owner->IsAlliedWith(static_cast<ObjectClass const *>(aircraft)) && !attackFriends // 0x4F9A90
+					&& !(Library::Points && Library::Delta4::Allied_Air(threat))) {
 					continue;
 				}
 				if (onlyTargetHouseEnemy && aircraft->Owner->ArrayIndex != Owner->EnemyHouseIndex) { // +0x30; +0x5600
@@ -217,7 +222,8 @@ AbstractClass * TechnoClass::GreatestThreat(unsigned threat, CoordStruct * coord
 		for (TechnoClass * aircraft = AircraftTrackerClass::Instance.Get(); aircraft != nullptr;
 			aircraft = AircraftTrackerClass::Instance.Get()) { // 0x4137A0
 			int value = 0;
-			if (Owner->IsAlliedWith(static_cast<ObjectClass const *>(aircraft)) && !attackFriends) {
+			if (Owner->IsAlliedWith(static_cast<ObjectClass const *>(aircraft)) && !attackFriends
+				&& !(Library::Points && Library::Delta4::Allied_Air(threat))) { // LIBRARY Delta4, as above
 				continue;
 			}
 			if ((threat & 0x4000u) != 0 && !Owner->IsAlliedWith(static_cast<HouseClass const *>(aircraft->Owner))) {

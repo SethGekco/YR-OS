@@ -1,6 +1,7 @@
 #include "unit/unitclass.h"
 
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma6.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -354,6 +355,10 @@ UnitClass::~UnitClass()
 	if (ElectricBolt != nullptr) { // +0x6DC
 		ElectricBolt->ClearOwner();
 		ElectricBolt = nullptr;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): its other bolts too.
+		Library::Delta4::Drop_Bolts(this);
 	}
 	if (Game::IsActive && Type != nullptr) { // 0xA8E9A0; +0x6C4
 		// The owner is not checked for null here.

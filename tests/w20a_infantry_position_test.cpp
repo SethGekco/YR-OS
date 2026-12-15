@@ -17,10 +17,12 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
 #include "game/globals.h"
+#include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/randomizer.h"
 #include "session/sessionclass.h"
@@ -570,6 +572,51 @@ void TestTail()
 	swimmer->InfantryClass::UpdatePosition(2);
 	CheckIs("water, on the bridge off its head: drowned", swimmer->DamagesReceived, 1);
 	world->At(5, 5).Flags = 0;
+	world->At(5, 5).Land = LandType::Clear;
+
+	// Library Delta 4 (Phobos 0.4): a soldier whose SpeedType moves on the
+	// ground lives there (Amphibious, 6, on water here; Winged anywhere);
+	// a Foot one drowns as before, and Delta 3 drowns the amphibious one.
+	float & wet = GroundType::Array[static_cast<int>(LandType::Water)].Cost[6];
+	float const savedWet = wet;
+	wet = 1.0f;
+	for (int library = 0; library < 2; ++library) {
+		Library::Clear();
+		Library::Select(library == 0 ? Library::Id::Delta3 : Library::Id::Delta4);
+		Fresh();
+		world->At(5, 5).Land = LandType::Water;
+		Soldier * const frog = Trooper(me);
+		int const savedSpeed = frog->Type->SpeedType;
+		frog->Type->SpeedType = 6;
+		frog->InfantryClass::UpdatePosition(2);
+		CheckIs(library == 0 ? "delta3 amphibious on water: drowned" : "delta4 amphibious on water: alive",
+			frog->DamagesReceived, library == 0 ? 1 : 0);
+		if (library == 1) {
+			Check("delta4 amphibious: FootClass's body", !frog->unknown_bool_6B0);
+			Fresh();
+			world->At(5, 5).Land = LandType::Rock;
+			Soldier * const rock = Trooper(me);
+			rock->Type->SpeedType = 6;
+			rock->InfantryClass::UpdatePosition(2);
+			CheckIs("delta4 amphibious on rock: dies", rock->DamagesReceived, 1);
+			Fresh();
+			world->At(5, 5).Land = LandType::Rock;
+			Soldier * const flyer = Trooper(me);
+			flyer->Type->SpeedType = 4;
+			flyer->InfantryClass::UpdatePosition(2);
+			CheckIs("delta4 winged on rock: alive", flyer->DamagesReceived, 0);
+			Fresh();
+			world->At(5, 5).Land = LandType::Water;
+			Soldier * const walker = Trooper(me);
+			walker->Type->SpeedType = 0;
+			walker->InfantryClass::UpdatePosition(2);
+			CheckIs("delta4 foot on water: drowned", walker->DamagesReceived, 1);
+			walker->Type->SpeedType = savedSpeed;
+		}
+		frog->Type->SpeedType = savedSpeed;
+	}
+	Library::Clear();
+	wet = savedWet;
 	world->At(5, 5).Land = LandType::Clear;
 }
 

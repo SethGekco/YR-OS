@@ -6,7 +6,9 @@
 // type's JumpjetTurnToTarget= make a hovering jumpjet vehicle face its
 // target, TurretSpins= ones excepted, infantry left to JumpJetTurn=. The
 // calls in the jumpjet locomotor and FootClass::UpdatePosition are checked
-// by the code review. Delta 2 keeps gamemd's ways. Expected values by hand.
+// by the code review. Delta 2 keeps gamemd's ways. Library Delta 4
+// (Phobos 0.4): a foot's sensors come off around the cell they went on
+// around (TestSensorsKept). Expected values by hand.
 
 #include "w12n_common.h"
 
@@ -110,6 +112,84 @@ void TestSensors(World & world)
 	Library::Clear();
 }
 
+// Delta 4: sensors put on around the foot's own cell come off there, not
+// around the cell it has since reached (one dying before its position
+// is next updated); gamemd's removal leaves them, and takes one off a
+// housemate's around the new cell.
+void TestSensorsKept(World & world)
+{
+	static UnitTypeClass type;
+	std::strcpy(type.ID, "D4SENSE");
+	type.SensorsSight = 2;
+	HouseClass & house = *new HouseClass; // kept
+	house.ArrayIndex = 3;
+	SensingJet & unit = *new SensingJet; // kept
+	unit.Type = &type;
+	unit.Owner = &house;
+	auto const sensed = [&](int x, int y) { return static_cast<int>(world.At(x, y).SensorsOfHouses[3]); };
+	auto const clear = [&]() {
+		for (int y = 0; y < World::Side; ++y) {
+			for (int x = 0; x < World::Side; ++x) {
+				world.At(x, y).SensorsOfHouses[3] = 0;
+			}
+		}
+	};
+	CellStruct const own{0, 0};
+	auto const stand = [&](int x, int y) { unit.Location = CoordStruct{x * 256 + 128, y * 256 + 128, 0}; };
+
+	// Delta 3: gamemd's way.
+	Series(Library::Id::Delta3);
+	clear();
+	stand(4, 4);
+	unit.AddSensorsAt(own);
+	Check("delta3: on around its cell", sensed(4, 4) == 1 && sensed(3, 3) == 1);
+	world.At(10, 10).SensorsOfHouses[3] = 1; // a housemate's
+	stand(10, 10);
+	unit.RemoveSensorsAt(own);
+	Check("delta3: left behind", sensed(4, 4) == 1 && sensed(3, 3) == 1);
+	Check("delta3: a housemate's taken", sensed(10, 10) == 0);
+
+	// Delta 4: off where they went on.
+	Series(Library::Id::Delta4);
+	clear();
+	stand(4, 4);
+	unit.AddSensorsAt(own);
+	world.At(10, 10).SensorsOfHouses[3] = 1;
+	stand(10, 10);
+	unit.RemoveSensorsAt(own);
+	Check("delta4: none left behind", sensed(4, 4) == 0 && sensed(3, 3) == 0 && sensed(4, 5) == 0);
+	Check("delta4: the housemate's kept", sensed(10, 10) == 1);
+	// A cell given: kept as given.
+	clear();
+	unit.AddSensorsAt(CellStruct{6, 6});
+	stand(12, 12);
+	unit.RemoveSensorsAt(CellStruct{12, 12});
+	Check("delta4: a given cell, off there", sensed(6, 6) == 0 && sensed(5, 5) == 0 && sensed(12, 12) == 0);
+	// On twice: one set.
+	clear();
+	stand(4, 4);
+	unit.AddSensorsAt(own);
+	stand(8, 8);
+	unit.AddSensorsAt(own);
+	Check("delta4: on twice, one set", sensed(4, 4) == 0 && sensed(8, 8) == 1);
+	unit.RemoveSensorsAt(CellStruct{1, 1});
+	Check("delta4: then off", sensed(8, 8) == 0 && sensed(7, 7) == 0);
+	// None kept (as after a load): the cell given.
+	clear();
+	world.At(5, 5).SensorsOfHouses[3] = 1;
+	unit.RemoveSensorsAt(CellStruct{5, 5});
+	Check("delta4: none kept: the cell given", sensed(5, 5) == 0);
+	// Forgotten with the library's keys.
+	clear();
+	stand(4, 4);
+	unit.AddSensorsAt(own);
+	Series(Library::Id::Delta4);
+	stand(9, 9);
+	unit.RemoveSensorsAt(own);
+	Check("delta4: forgotten on Clear", sensed(4, 4) == 1 && sensed(9, 9) == 0);
+	Library::Clear();
+}
+
 void TestTurn()
 {
 	static UnitTypeClass tank;
@@ -164,6 +244,7 @@ int main()
 {
 	World & world = *new World; // kept
 	TestSensors(world);
+	TestSensorsKept(world);
 	TestTurn();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

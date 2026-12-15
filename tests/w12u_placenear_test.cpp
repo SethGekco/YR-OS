@@ -9,7 +9,9 @@
 // but (0, 0) is in the usable area.
 #include "w10a_world.h"
 
+#include "ground/groundtype.h"
 #include "infantry/infantryclass.h"
+#include "library/library.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
@@ -314,6 +316,53 @@ void TestGiveUp()
 
 } // namespace
 
+// Library Delta 4 (Phobos 0.4): a naval vehicle is not put on a cell its
+// SpeedType cannot move on (the world's clear ground costs nothing to
+// Float, 5); a water cell takes it, a land vehicle is as before; Delta 3
+// puts the ship on the free cell.
+void TestShips()
+{
+	Bounds(0, 0, 16, 16);
+	static UnitTypeClass boat;
+	boat.Naval = true;
+	boat.SpeedType = 5;
+	float & water = GroundType::Array[static_cast<int>(LandType::Water)].Cost[5];
+	float const savedWater = water;
+	water = 1.0f;
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	Tank old;
+	old.Type = &boat;
+	old.Anywhere = true;
+	Check("delta3: the ship on the land", ScenarioClass::PlaceNear(&old, CellStruct{5, 6}, 0) && old.Tried.size() == 1
+		&& Is(old.Tried[0], 5, 6));
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	map->At(5, 6).Land = LandType::Water;
+	Tank ship;
+	ship.Type = &boat;
+	ship.Anywhere = true;
+	Check("delta4: the ship on water", ScenarioClass::PlaceNear(&ship, CellStruct{5, 6}, 0) && ship.Tried.size() == 1
+		&& Is(ship.Tried[0], 5, 6));
+	map->At(5, 6).Land = LandType::Clear;
+	Tank landed;
+	landed.Type = &boat;
+	landed.Anywhere = true;
+	Check("delta4: no water, nowhere", !ScenarioClass::PlaceNear(&landed, CellStruct{5, 6}, 30) && landed.Tried.empty());
+	static UnitTypeClass truck;
+	truck.SpeedType = 5;
+	Tank car;
+	car.Type = &truck;
+	car.Anywhere = true;
+	Check("delta4: not naval, as before", ScenarioClass::PlaceNear(&car, CellStruct{5, 6}, 0) && car.Tried.size() == 1);
+	Library::Clear();
+	water = savedWater;
+	old.Type = nullptr;
+	ship.Type = nullptr;
+	landed.Type = nullptr;
+	car.Type = nullptr;
+}
+
 int main()
 {
 	static World world;
@@ -324,6 +373,7 @@ int main()
 	TestJitter();
 	TestEdges();
 	TestGiveUp();
+	TestShips();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

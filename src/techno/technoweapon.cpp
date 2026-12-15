@@ -167,7 +167,9 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 	}
 
 	if (weapon->Suicide) { // +0x144
-		int damage = GetTechnoType()->Strength; // slot 33; +0xA0
+		// LIBRARY Delta4 (Phobos 0.4): at least the firer's health.
+		int damage = Library::Points ? Library::Delta4::Suicide_Damage(this, GetTechnoType()->Strength)
+									 : GetTechnoType()->Strength; // slot 33; +0xA0
 		ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, true, false, nullptr); // slot 91; +0xFA8
 		return nullptr;
 	}
@@ -997,6 +999,10 @@ EBolt * TechnoClass::FireEBolt(AbstractClass * target)
 			unit->ElectricBolt = bolt;
 			bolt->SetOwner(unit, weaponIndex); // 0x4C2BD0
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): a second bolt follows the gun too.
+		Library::Delta4::Own_Bolt(this, bolt, weaponIndex);
 	}
 	return bolt;
 }

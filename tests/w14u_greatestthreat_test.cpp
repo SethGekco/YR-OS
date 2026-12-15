@@ -16,6 +16,8 @@
 #include "w24l_standinlocomotor.h"
 
 #include "aircraft/aircrafttrackerclass.h"
+#include "bullettype/bullettypeclass.h"
+#include "library/library.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "session/sessionclass.h"
 #include "types/warheadtypeclass.h"
@@ -146,6 +148,49 @@ void Run(W10a::World & world)
 	mine.Weapon[0].WeaponType = nullptr;
 	Check("not a healer: no ally", search(0x10).Weighed == List({V, S, W, P, Prey, Prey}));
 	pal.LastLayer = Layer::None;
+
+	// Library Delta 4 (Phobos 0.4): a healing vehicle whose healing
+	// projectile may be fired at aircraft takes an allied wounded aircraft
+	// in the air: the aircraft bit kept (AircraftClass::Array weighed
+	// first, its ally not passed over) and the height let pass. Delta 3:
+	// gamemd's, the aircraft weighed by the techno scan only and refused
+	// for its height; without AA= the same.
+	{
+		BulletTypeClass shell;
+		shell.AA = true;
+		heal.Projectile = &shell;
+		mine.Weapon[0].WeaponType = &heal;
+		HouseClass * const enemy = f.Plane.Owner;
+		int const health = f.Plane.Health;
+		f.Plane.Owner = &home;
+		f.Plane.Health = 50;
+		f.Plane.Height = 600;
+		f.Plane.Layered = Layer::Air;
+		f.Plane.Disguised = false;
+		Library::Clear();
+		Library::Select(Library::Id::Delta3);
+		Seen const before = search(0);
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Seen const after = search(0);
+		shell.AA = false;
+		Seen const ground = search(0);
+		Library::Clear();
+		// Delta 3: the techno scan's aircraft refused for its height before
+		// the disguise is asked.
+		Check("delta3: refused in the air", Is(before, {}, {P}, {P}, {}, nullptr));
+		// Delta 4: AircraftClass::Array's, past the classes and weighed again
+		// by the threat coefficients, then the techno scan's the same.
+		Check("delta4: the aircraft taken", Is(after, {}, {P, P, P, P}, {P, P}, {P, P}, P));
+		Check("delta4, no AA=: refused", Is(ground, {}, {P}, {P}, {}, nullptr));
+		f.Plane.Owner = enemy;
+		f.Plane.Health = health;
+		f.Plane.Height = 0;
+		f.Plane.Layered = Layer::None;
+		f.Plane.Disguised = true;
+		heal.Projectile = nullptr;
+		mine.Weapon[0].WeaponType = nullptr;
+	}
 
 	// Infantry: an engineer drops 8 and 0x10 (nothing passes); a soldier
 	// keeps them.

@@ -35,6 +35,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
@@ -456,6 +457,34 @@ void TestWarFactory()
 	o.Type = &things->Planned;
 	CheckIs("unloading, another type: busy", b.BuildingClass::KickOutUnit(&c, Zero), 1);
 	b.Factory = nullptr;
+
+	// Library Delta 4 (Phobos 0.4): a factory still being built lets
+	// nothing out (gamemd: out inside it); Delta 3 keeps gamemd's way.
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Fresh();
+	things->Type.WeaponsFactory = true;
+	things->Type.Factory = AbstractType::UnitType;
+	b.CurrentMission = Mission::Construction;
+	CheckIs("delta4: being built: busy", b.BuildingClass::KickOutUnit(&c, Zero), 1);
+	Check("delta4: being built: nothing done", c.Unlimbos == 0 && b.Commands.empty() && b.Queued.empty()
+		&& things->House.ProducingUnitTypeIndex == 3);
+	b.CurrentMission = Mission::Guard;
+	CheckIs("delta4: built: out", b.BuildingClass::KickOutUnit(&c, Zero), 2);
+	Fresh();
+	things->Type.WeaponsFactory = true;
+	things->Type.Factory = AbstractType::None;
+	b.CurrentMission = Mission::Construction;
+	CheckIs("delta4: no Factory=: out", b.BuildingClass::KickOutUnit(&c, Zero), 2);
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	Fresh();
+	things->Type.WeaponsFactory = true;
+	things->Type.Factory = AbstractType::UnitType;
+	b.CurrentMission = Mission::Construction;
+	CheckIs("delta3: being built: out", b.BuildingClass::KickOutUnit(&c, Zero), 2);
+	Library::Clear();
+	things->Type.Factory = AbstractType::None;
 }
 
 void TestShipyard()

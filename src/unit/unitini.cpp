@@ -2,6 +2,8 @@
 
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "ini/cciniclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -49,6 +51,10 @@ int Number(char const * token)
 void UnitClass::ReadINI(CCINIClass * ini)
 {
 	ini->Reset(); // 0x526B00
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): followers by [Units] line.
+		Library::Delta4::Follow_Start();
+	}
 	// The followed-unit index of each line that has one, in line order
 	// (a DynamicVectorClass<int> on the stack, vtable 0x7E4E78, growing by
 	// 10; AddItem inlined).
@@ -114,6 +120,9 @@ void UnitClass::ReadINI(CCINIClass * ini)
 		}
 		if (char const * const token = Next_Token(); token != nullptr) {
 			follows.AddItem(std::atoi(token));
+			if constexpr (Library::Points) {
+				Library::Delta4::Follow_Index(line, std::atoi(token)); // LIBRARY Delta4
+			}
 		}
 		if (char const * const token = Next_Token(); token != nullptr) {
 			unit->RecruitableA = std::atoi(token) != 0; // +0x421
@@ -140,21 +149,41 @@ void UnitClass::ReadINI(CCINIClass * ini)
 		if (unit->ReadyToNextMission()) { // slot 128
 			unit->NextMission(); // slot 123
 		}
+		if constexpr (Library::Points) {
+			Library::Delta4::Follow_Made(line, unit); // LIBRARY Delta4
+		}
 	}
 	// Each vehicle of Array takes the vehicle the line at its own position
 	// named (the positions of Array and of the lines need not agree: a
 	// vehicle made before, a line without a follower index or a vehicle
 	// deleted all shift them, as in the executable). The executable reads
 	// the index list unchecked; a position past its end reads as -1 here.
-	for (int i = 0; i < Array.Count; ++i) {
-		int const index = i < follows.Count ? follows.Items[i] : -1;
-		UnitClass * const unit = Array.Items[i];
-		if (index != -1 && static_cast<unsigned>(index) < static_cast<unsigned>(Array.Count)) {
-			UnitClass * const follower = Array.Items[index];
-			unit->FollowerCar = follower; // +0x6C8
-			follower->IsFollowerCar = true; // +0x6D0
-		} else {
-			unit->FollowerCar = nullptr;
+	// LIBRARY Delta4 (Phobos 0.4): by [Units] line instead.
+	if constexpr (Library::Points) {
+		if (!Library::Delta4::Link_Followers()) {
+			for (int i = 0; i < Array.Count; ++i) {
+				int const index = i < follows.Count ? follows.Items[i] : -1;
+				UnitClass * const unit = Array.Items[i];
+				if (index != -1 && static_cast<unsigned>(index) < static_cast<unsigned>(Array.Count)) {
+					UnitClass * const follower = Array.Items[index];
+					unit->FollowerCar = follower;
+					follower->IsFollowerCar = true;
+				} else {
+					unit->FollowerCar = nullptr;
+				}
+			}
+		}
+	} else {
+		for (int i = 0; i < Array.Count; ++i) {
+			int const index = i < follows.Count ? follows.Items[i] : -1;
+			UnitClass * const unit = Array.Items[i];
+			if (index != -1 && static_cast<unsigned>(index) < static_cast<unsigned>(Array.Count)) {
+				UnitClass * const follower = Array.Items[index];
+				unit->FollowerCar = follower; // +0x6C8
+				follower->IsFollowerCar = true; // +0x6D0
+			} else {
+				unit->FollowerCar = nullptr;
+			}
 		}
 	}
 }

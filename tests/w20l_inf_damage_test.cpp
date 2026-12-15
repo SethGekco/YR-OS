@@ -256,6 +256,21 @@ int main()
 	warhead.InfDeath = 9;
 	hit(50, nullptr);
 	CheckIs("InfDeath 9 on the ground: hit", soldier.Health, 150);
+	// Library Delta 4 (Phobos 0.4): above the ground too.
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	ready();
+	warhead.InfDeath = 9;
+	soldier.Height = 5;
+	hit(50, nullptr);
+	CheckIs("delta4: InfDeath 9 in the air: hit", soldier.Health, 150);
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	ready();
+	warhead.InfDeath = 9;
+	soldier.Height = 5;
+	Check("delta3: InfDeath 9 in the air: unaffected", hit(50, nullptr) == DamageState::Unaffected && soldier.Health == 200);
+	Library::Clear();
 
 	// No attacker: no scatter; the panic grows by 12 (above yellow), 25
 	// (above red) or 50, up to 300.

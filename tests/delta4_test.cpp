@@ -3399,6 +3399,121 @@ void TestCapturedPower()
 	Library::Clear();
 }
 
+// A building's free unit looks for its cell by its own SpeedType (the
+// call in BuildingClass::Place is checked by the code review).
+void TestFreeUnitSpeed()
+{
+	UnitTypeClass & hover = *new UnitTypeClass("D4FREEHOVER"); // kept
+	hover.SpeedType = 3;
+	FakeUnit unit;
+	unit.Type = &hover;
+	using Library::Delta4::Free_Unit_Speed;
+	Series(Library::Id::Delta3);
+	CheckIs("delta3: Wheel", Free_Unit_Speed(&unit), 2);
+	Series(Library::Id::Delta4);
+	CheckIs("delta4: its own", Free_Unit_Speed(&unit), 3);
+	CheckIs("delta4: no unit: Wheel", Free_Unit_Speed(nullptr), 2);
+	Library::Clear();
+}
+
+// Every bolt a vehicle fires follows it (FireEBolt's own path, which
+// makes the first its ElectricBolt, run here by hand); a second bolt that
+// goes leaves the vehicle's ElectricBolt alone, and the vehicle going lets
+// go of all (the calls in FireEBolt, EBolt's and UnitClass's destructors
+// and UnitClass::Save are checked by the code review).
+void TestBoltOwners()
+{
+	using Library::Delta4::Bolt_Gone;
+	using Library::Delta4::Drop_Bolts;
+	using Library::Delta4::Own_Bolt;
+	FakeUnit tesla;
+	tesla.IsAlive = true;
+	tesla.InLimbo = false;
+	auto first = [&](EBolt * bolt) {
+		tesla.ElectricBolt = bolt;
+		bolt->SetOwner(&tesla, 0);
+	};
+
+	Series(Library::Id::Delta3);
+	EBolt * a = new EBolt;
+	EBolt * b = new EBolt;
+	first(a);
+	Own_Bolt(&tesla, b, 1);
+	Check("delta3: the second has no owner", a->Owner == &tesla && b->Owner == nullptr);
+	delete b;
+	delete a;
+	Check("delta3: the first gone, the vehicle's pointer cleared", tesla.ElectricBolt == nullptr);
+
+	Series(Library::Id::Delta4);
+	a = new EBolt;
+	b = new EBolt;
+	first(a);
+	Own_Bolt(&tesla, a, 0);
+	Own_Bolt(&tesla, b, 1);
+	Check("delta4: both owned", a->Owner == &tesla && b->Owner == &tesla && b->WeaponSlot == 1);
+	delete b;
+	Check("delta4: the second gone, the first still the vehicle's", tesla.ElectricBolt == a && a->Owner == &tesla);
+	EBolt * c = new EBolt;
+	Own_Bolt(&tesla, c, 0);
+	Drop_Bolts(&tesla);
+	Check("delta4: the vehicle going lets go of the second", c->Owner == nullptr);
+	Check("delta4: its own left to gamemd's way", a->Owner == &tesla && tesla.ElectricBolt == a);
+	delete c;
+	Check("delta4: a dropped bolt gone, nothing touched", tesla.ElectricBolt == a);
+	tesla.IsAlive = false;
+	EBolt * d = new EBolt;
+	Own_Bolt(&tesla, d, 0);
+	Check("delta4: a dead vehicle owns no more", d->Owner == nullptr);
+	tesla.IsAlive = true;
+	delete d;
+	// The library cleared: the second's owner taken off with the list.
+	b = new EBolt;
+	Own_Bolt(&tesla, b, 1);
+	Library::Clear();
+	Check("delta4: cleared, the second let go", b->Owner == nullptr);
+	Bolt_Gone(b);
+	delete b;
+	delete a;
+	Check("delta4: the first gone as gamemd's", tesla.ElectricBolt == nullptr);
+}
+
+// [Units] followers by line: line 0 follows line 2, line 1's vehicle was
+// not made (its index, 0, goes nowhere), line 3 names a line past the
+// section and line 4 a line that made nothing.
+void TestFollowers()
+{
+	using namespace Library::Delta4;
+	FakeUnit first;
+	FakeUnit third;
+	FakeUnit fourth;
+	FakeUnit fifth;
+	auto read = [&]() {
+		Follow_Start();
+		Follow_Index(0, 2);
+		Follow_Made(0, &first);
+		Follow_Index(1, 0);
+		Follow_Index(2, -1);
+		Follow_Made(2, &third);
+		Follow_Index(3, 9);
+		Follow_Made(3, &fourth);
+		Follow_Index(4, 1);
+		Follow_Made(4, &fifth);
+		return Link_Followers();
+	};
+	Series(Library::Id::Delta3);
+	first.FollowerCar = &fourth;
+	Check("delta3: gamemd's pairing left to it", !read() && first.FollowerCar == &fourth);
+	Series(Library::Id::Delta4);
+	Check("delta4: paired here", read());
+	Check("delta4: line 0 follows line 2", first.FollowerCar == &third && third.IsFollowerCar);
+	Check("delta4: no index, past the lines, a line with nothing: none",
+		third.FollowerCar == nullptr && fourth.FollowerCar == nullptr && fifth.FollowerCar == nullptr);
+	Check("delta4: none other marked", !first.IsFollowerCar && !fourth.IsFollowerCar && !fifth.IsFollowerCar);
+	Check("delta4: forgotten after", Link_Followers() && first.FollowerCar == &third);
+	first.FollowerCar = nullptr;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -3463,6 +3578,9 @@ int main()
 	TestConverted();
 	TestCapturedPower();
 	TestShieldSpared();
+	TestFreeUnitSpeed();
+	TestBoltOwners();
+	TestFollowers();
 	ScenarioClass::Instance = savedScenario;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

@@ -1,6 +1,8 @@
 #include "scenario/scenarioclass.h"
 
 #include "cell/cellclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 
@@ -10,6 +12,12 @@ namespace {
 // is unlimboed at the cell's centre on the ground there.
 bool TryAt(ObjectClass * object, CellStruct const & at)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): a ship on water only.
+		if (Library::Delta4::Wrong_Ground(object, at)) {
+			return false;
+		}
+	}
 	Point2D const centre{0, 0};
 	ObjectClass * const techno = MapClass::Instance.GetCellAt(at)->FindTechnoNearestTo(centre, false, nullptr); // 0x5657A0; 0x47C3D0
 	if (techno != nullptr

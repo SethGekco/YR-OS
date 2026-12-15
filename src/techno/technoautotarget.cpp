@@ -6,6 +6,7 @@
 #include "library/alpha8.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -189,7 +190,9 @@ bool TechnoClass::CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int
 			return false;
 		}
 		if (target->WhatAmI() == AbstractType::Aircraft && WhatAmI() == AbstractType::Unit) {
-			if (target->GetHeight() > 0) { // slot 114
+			// LIBRARY Delta4 (Phobos 0.4): a healer of aircraft takes one in
+			// the air.
+			if (target->GetHeight() > 0 && !(Library::Points && Library::Delta4::Allied_Air(threat))) { // slot 114
 				return false;
 			}
 			CoordStruct spot;

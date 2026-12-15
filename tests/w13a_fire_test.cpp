@@ -368,6 +368,26 @@ void TestEarlyOuts(Rig & r)
 	Check("suicide: the firer takes its Strength from C4", r.Unit.DamagesReceived == 1 && r.Unit.LastDamage == 100
 		&& r.Unit.LastDamageWarhead == &c4 && r.Unit.LastDamageAttacker == nullptr && r.Unit.LastDamageIgnoredDefenses
 		&& !r.Unit.LastDamagePreventedEscape && r.Unit.LastDamageHouse == nullptr);
+	// Library Delta 4 (Phobos 0.4): a firer with more health than its
+	// type's Strength takes its health; Delta 3 its Strength still.
+	int const savedHealth = r.Unit.Health;
+	r.Unit.Health = 150;
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	r.Unit.DamagesReceived = 0;
+	r.Unit.TechnoClass::Fire(&r.Target, 0);
+	Check("delta3 suicide: Strength", r.Unit.DamagesReceived == 1 && r.Unit.LastDamage == 100);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	r.Unit.DamagesReceived = 0;
+	r.Unit.TechnoClass::Fire(&r.Target, 0);
+	Check("delta4 suicide: the health", r.Unit.DamagesReceived == 1 && r.Unit.LastDamage == 150);
+	r.Unit.Health = 40;
+	r.Unit.DamagesReceived = 0;
+	r.Unit.TechnoClass::Fire(&r.Target, 0);
+	Check("delta4 suicide: Strength when more", r.Unit.DamagesReceived == 1 && r.Unit.LastDamage == 100);
+	Library::Clear();
+	r.Unit.Health = savedHealth;
 	r.Weapon.Suicide = false;
 	world->Rules.C4Warhead = nullptr;
 

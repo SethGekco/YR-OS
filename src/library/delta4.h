@@ -23,6 +23,7 @@ class EBolt;
 class FootClass;
 class HouseClass;
 class INIClass;
+class InfantryClass;
 class LightConvertClass;
 struct ILocomotion;
 class LocomotionClass;
@@ -448,6 +449,91 @@ bool Light_Kept();
 // Delta 4 the saved countdown that holds a teleported unit frozen still
 // (the locomotor's Timer) is kept through a load; gamemd built it afresh.
 bool Teleport_Timer_Kept();
+// Repair_Progress_Kept (delta4fixes.cpp; BuildingClass's loading
+// constructor): from Delta 4 the saved RepairProgress, the countdown of a
+// hospital healing or an armory training its passenger, is kept through a
+// load; gamemd made it again with no rate, so it never stepped and the
+// one inside was never let out.
+bool Repair_Progress_Kept();
+// Air_Mutations (delta4fixes.cpp; InfantryClass::ReceiveDamage): from
+// Delta 4 an InfDeath=9 warhead hurts a soldier above the ground as any
+// other; gamemd took the damage to 0 there.
+bool Air_Mutations();
+// Sensors_On, Sensors_Off (delta4fixes.cpp; FootClass::AddSensorsAt,
+// RemoveSensorsAt): from Delta 4 a foot's sensors come off around the cell
+// they went on around (kept per foot, one set on the map at a time), so a
+// unit that dies or leaves the map in another cell leaves none behind and
+// takes none of another's away; gamemd took them off around the cell
+// given, the foot's own for the zero cell. Sensors_On makes `cell` the
+// cell itself and takes off a set still on; Sensors_Off gives the kept
+// cell (none kept, as after a load: `cell` as it is).
+void Sensors_On(FootClass * foot, CellStruct * cell);
+void Sensors_Off(FootClass const * foot, CellStruct * cell);
+// Held_In_Buildup (delta4fixes.cpp; BuildingClass::KickOutUnit, a vehicle
+// or soldier): from Delta 4 a factory (Factory=) still in its buildup
+// (the Construction mission) answers busy, as gamemd does for an
+// unloading war factory with no idle twin: a computer's product waits for
+// the next try, a player's is refunded by the place event. gamemd put a
+// vehicle out inside a war factory under construction, whose Unload order
+// the buildup's end drops, leaving it stuck there.
+bool Held_In_Buildup(BuildingClass const * building);
+// Free_Unit_Speed (delta4fixes.cpp; BuildingClass::Place, the free unit's
+// search for a cell near the building): from Delta 4 the unit's own
+// SpeedType; gamemd searched as Wheel (2) whatever the unit.
+int Free_Unit_Speed(UnitClass const * unit);
+// Healer_Air (delta4fixes.cpp; TechnoClass::GreatestThreat, after the
+// healers' threat), Allied_Air (there, the two aircraft scans' skip of
+// allies; CanAutoTargetObject, a healing vehicle's refusal of an aircraft
+// off the ground): from Delta 4 a healer with a healing weapon that may be
+// fired at aircraft (its projectile AA=, either weapon) keeps the
+// aircraft bit (4) in its threat, the scans weigh its allies' aircraft,
+// and a vehicle takes one in the air; gamemd's healers dropped the bit and
+// the scans passed over allied aircraft, so no healer took one by itself.
+unsigned Healer_Air(TechnoClass * techno, unsigned threat);
+bool Allied_Air(unsigned threat);
+// Own_Bolt (delta4fixes.cpp; TechnoClass::FireEBolt), Bolt_Gone (EBolt's
+// destructor), Drop_Bolts (UnitClass's destructor and Save): from Delta 4
+// every bolt a vehicle fires starts from its firing position as it moves,
+// not only the one its ElectricBolt holds: the others are owned too and
+// listed here. A listed bolt that goes is taken off the list with its
+// Owner cleared first, so the vehicle's ElectricBolt (another bolt) is
+// left alone; the vehicle going or being saved lets go of every listed
+// bolt, as gamemd lets go of its one. (gamemd's single back-pointer is
+// what an owned second bolt would leave stale: the crash 0.4 fixed.)
+void Own_Bolt(TechnoClass * techno, EBolt * bolt, int weaponIndex);
+void Bolt_Gone(EBolt * bolt);
+void Drop_Bolts(UnitClass const * unit);
+// Follow_Start, Follow_Index, Follow_Made, Link_Followers (delta4fixes.cpp;
+// UnitClass::ReadINI): from Delta 4 a [Units] line's follower index names
+// another line of the section (its position, from 0), and only vehicles
+// made from the lines are paired: each line's index and the vehicle it put
+// on the map are kept, and Link_Followers pairs them (true; false before
+// Delta 4, gamemd's pairing by position in UnitClass::Array, which a line
+// that made no vehicle or a vehicle made as another's passenger shifts).
+void Follow_Start();
+void Follow_Index(int line, int index);
+void Follow_Made(int line, UnitClass * unit);
+bool Link_Followers();
+// Wrong_Ground (delta4fixes.cpp; ScenarioClass::PlaceNear, each cell
+// tried): from Delta 4 a naval vehicle (Naval=yes) is not put on a cell
+// its SpeedType cannot move on (CellClass::IsClearToMove, nothing else
+// asked), so starting ships stay on water; gamemd unlimboed it on any free
+// cell, land too.
+bool Wrong_Ground(ObjectClass const * object, CellStruct const & cell);
+// Suicide_Damage (delta4fixes.cpp; TechnoClass::Fire, Suicide=yes): the
+// blow the firer deals itself with the C4 warhead: its type's Strength
+// (gamemd's), from Delta 4 its health instead when that is more, so a
+// firer with more health than its type's Strength (a type changed to a
+// weaker one, a library's health raise) still dies.
+int Suicide_Damage(TechnoClass const * techno, int strength);
+// May_Stand (delta4fixes.cpp; InfantryClass::UpdatePosition): whether a
+// soldier standing still on water or rock (`land`, the cell's LandType)
+// may stay alive there: from
+// Delta 4 when its type's SpeedType moves on that ground (Winged always,
+// otherwise the ground's cost for it is not 0), so amphibious or hovering
+// infantry paradropped, chronoshifted or teleported there live; before
+// Delta 4 never (gamemd spared only C4=yes and bridge-head soldiers).
+bool May_Stand(InfantryClass const * infantry, int land);
 // Cursor_Lift (delta4fixes.cpp; UnitClass::MouseOverObject's deploy
 // cursor, around gamemd's lift of the vehicle): from Delta 4 the objects
 // of the vehicle's cell keep their order, `before` true noting it and

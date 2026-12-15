@@ -5,6 +5,8 @@
 
 #include "runtime/fixes.h"
 #include "ebolt/ebolt.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "runtime/crc.h"
 #include "swizzle/swizzlemanagerclass.h"
@@ -63,6 +65,10 @@ long OPENYR_SYSTEM_CALL UnitClass::Save(IStream * stream, int clearDirty)
 		// its own Owner nulled), the same body as EBolt::ClearOwner.
 		ElectricBolt->ClearOwner();
 		ElectricBolt = nullptr;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): its other bolts too.
+		Library::Delta4::Drop_Bolts(this);
 	}
 	return FootClass::Save(stream, clearDirty); // 0x4DB690
 }
