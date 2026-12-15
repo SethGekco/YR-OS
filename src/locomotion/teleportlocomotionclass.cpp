@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma2.h"
@@ -864,6 +865,10 @@ long OPENYR_SYSTEM_CALL TeleportLocomotionClass::End_Piggyback(ILocomotion ** po
 	if (Piggybackee != nullptr) {
 		*pointer = Piggybackee;
 		Piggybackee = nullptr;
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): the one handed back powered.
+			Library::Delta4::Unpiggybacked(LinkedTo, *pointer);
+		}
 		return 0;
 	}
 	return 1; // S_FALSE
@@ -900,8 +905,16 @@ long OPENYR_SYSTEM_CALL TeleportLocomotionClass::Load(IStream * stream)
 	// The object's loading constructor in line. Quirk kept: it builds the
 	// timer afresh, so the saved countdown is lost; the saved pointer the
 	// image brought along is dropped without a release.
-	Timer.StartTime = Unsorted::CurrentFrame; // +0x3C
-	Timer.TimeLeft = 0;                       // +0x44
+	// LIBRARY Delta4 (Phobos 0.4): the saved countdown kept.
+	if constexpr (Library::Points) {
+		if (!Library::Delta4::Teleport_Timer_Kept()) {
+			Timer.StartTime = Unsorted::CurrentFrame;
+			Timer.TimeLeft = 0;
+		}
+	} else {
+		Timer.StartTime = Unsorted::CurrentFrame; // +0x3C
+		Timer.TimeLeft = 0;                       // +0x44
+	}
 	Piggybackee = nullptr;                    // +0x48
 	// One byte: whether a locomotor was underneath. A read that fails
 	// leaves the byte as it was in the original (the low byte of the

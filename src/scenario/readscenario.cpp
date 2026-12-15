@@ -1,6 +1,7 @@
 // The scenario reader (Scenario.CPP): Read_Scenario and what it calls.
 
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "scenario/scenarioclass.h"
 #include "cddrive/cd.h"
 #include "library/gamma1.h"
@@ -1044,7 +1045,8 @@ bool ScenarioClass::Read_Basic(CCINIClass & ini)
 	// are reached through the array's address so that the compiler keeps
 	// those writes.
 	Point2D * const points = StartingPoints; // +0x1140
-	for (int i = 0; i < NumberStartingPoints; ++i) {
+	// LIBRARY Delta4 (Phobos 0.4): none in a campaign map.
+	for (int i = 0; i < (Library::Points ? Library::Delta4::Header_Points(NumberStartingPoints) : NumberStartingPoints); ++i) {
 		if constexpr (Fixes::Enabled) {
 			// FIX ReadBasicPointsPastEight: the executable reads and writes
 			// the points past the eighth past the array (over HouseIndices

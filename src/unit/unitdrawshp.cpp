@@ -9,6 +9,7 @@
 #include "graphics/surface.h"
 #include "graphics/voxlib.h"
 #include "library/delta2.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma7.h"
@@ -265,7 +266,9 @@ void UnitClass::DrawAsSHP(Point2D location, RectangleStruct bounds, int brightne
 	int const turretStep = static_cast<int>((((static_cast<unsigned>(SecondaryFacing.Current().Raw) >> 10) + 1) >> 1) & 0x1F);
 	// LIBRARY Gamma7 Facings= (Ares 0.9): after that many walking blocks.
 	int const turretFrame = ((turretStep + 4) & 0x1F) + Type->WalkFrames * (Library::Points ? Library::Gamma7::Shape_Facings(Type) : 8);
-	Draw_A_SHP(image, turretFrame, &center, &area, 0, 0x100, 0, 0, false, brightness, 0, nullptr, 0, 0, 0, 0x2820);
+	// LIBRARY Delta4 (Phobos 0.4): at the TurretOffset.
+	Draw_A_SHP(image, turretFrame, Library::Points ? Library::Delta4::Shp_Turret_At(this, &center) : &center, &area, 0, 0x100,
+		0, 0, false, brightness, 0, nullptr, 0, 0, 0, 0x2820);
 	if (hasBarrel && barrelAfter) {
 		DrawBarrel(*this, Type->BarrelVoxel, barrel, center, area, brightness, 0x2820);
 	}

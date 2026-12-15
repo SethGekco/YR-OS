@@ -2,6 +2,7 @@
 
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma3.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -187,6 +188,10 @@ int UnitClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) con
 				// (E_POINTER) for a missing locomotor, here and when asking
 				// whether a transport is moving; this skips the locomotor's
 				// marks and counts the transport as not moving.
+				// LIBRARY Delta4 (Phobos 0.4): the cell's order kept.
+				if constexpr (Library::Points) {
+					Library::Delta4::Cursor_Lift(self, true);
+				}
 				self->Mark(MarkType::Up); // slot 73
 				bool marks = true;
 				if constexpr (Fixes::Enabled) {
@@ -204,6 +209,9 @@ int UnitClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) con
 					Locomotor->Mark_All_Occupation_Bits(MarkType::Down);
 				}
 				self->Mark(MarkType::Down);
+				if constexpr (Library::Points) {
+					Library::Delta4::Cursor_Lift(self, false);
+				}
 			} else if (Type->IsSimpleDeployer) { // +0xE13
 				// Straight on to CanDeploySlashUnload.
 			} else if (Type->Passengers > 0 && BunkerLinkedItem == nullptr) { // +0x5E0; +0x2E4

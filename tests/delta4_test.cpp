@@ -419,6 +419,31 @@ void TestWarpHover()
 	Library::Clear();
 }
 
+// Under EMP the turret stands still and a jumpjet's wobble holds (0.4).
+void TestEmpStill()
+{
+	UnitTypeClass & tank = *new UnitTypeClass("D4ETANK"); // kept
+	FakeUnit unit;
+	unit.Type = &tank;
+	unit.SecondaryFacing = FacingClass(4);
+	unit.SecondaryFacing.SetCurrent(DirStruct{0x1000, 0});
+	unit.SecondaryFacing.SetDesired(DirStruct{0x8000, 0});
+	unit.EMPLockRemaining = 50;
+	Series(Library::Id::Delta3);
+	Check("delta3: the turret turns on", !Library::Delta4::Emp_Turret(&unit) && unit.SecondaryFacing.IsRotating());
+	Check("delta3: the wobble steps", Library::Delta4::Emp_Wobble(&unit, 0.5) == 0.5);
+	Series(Library::Id::Delta4);
+	unsigned short const before = unit.SecondaryFacing.Current().Raw;
+	Check("delta4: under EMP the turret stops where it is", Library::Delta4::Emp_Turret(&unit)
+		&& !unit.SecondaryFacing.IsRotating() && unit.SecondaryFacing.Current().Raw == before);
+	Check("delta4: the wobble holds", Library::Delta4::Emp_Wobble(&unit, 0.5) == 0.0);
+	unit.EMPLockRemaining = 0;
+	Check("delta4: no EMP, rotation as gamemd's", !Library::Delta4::Emp_Turret(&unit));
+	Check("delta4: no EMP, the wobble steps", Library::Delta4::Emp_Wobble(&unit, 0.5) == 0.5);
+	unit.Type = nullptr;
+	Library::Clear();
+}
+
 int relights = 0;
 
 void Count_Relight()
@@ -2176,6 +2201,17 @@ void TestLanding()
 	CheckIs("delta4: neither: PoseDir (eighths)", Library::Delta4::Landing_Facing(&plane, 3), 2 << 13);
 	other.Type = &plain;
 	CheckIs("delta4: not an aircraft's landing otherwise: gamemd's", Library::Delta4::Landing_Facing(&other, 5), 5 << 13);
+	// A spawn coming down on its spawner: the spawner's facing.
+	FakeUnit carrier;
+	carrier.PrimaryFacing.SetCurrent(DirStruct{0x3000, 0});
+	other.SpawnOwner = &carrier;
+	CheckIs("delta4: a spawn bound elsewhere: gamemd's", Library::Delta4::Landing_Facing(&other, 5), 5 << 13);
+	other.Destination = &carrier;
+	CheckIs("delta4: a spawn landing: its spawner's facing", Library::Delta4::Landing_Facing(&other, 5), 0x3000);
+	Series(Library::Id::Delta3);
+	CheckIs("delta3: a spawn landing: gamemd's", Library::Delta4::Landing_Facing(&other, 5), 5 << 13);
+	other.Destination = nullptr;
+	other.SpawnOwner = nullptr;
 
 	plane.GetNthLink(0) = nullptr;
 	dock.GetNthLink(0) = nullptr;
@@ -3382,6 +3418,7 @@ int main()
 	TestPassengerSide();
 	TestLightKept();
 	TestWarpHover();
+	TestEmpStill();
 	TestLaunch();
 	TestJumpjet();
 	TestBuildup();

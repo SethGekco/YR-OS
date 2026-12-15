@@ -41,6 +41,8 @@
 #include "cell/cellclass.h"
 #include "graphics/matrix3dmath.h"
 #include "house/houseclass.h"
+#include "library/library.h"
+#include "locomotion/teleportlocomotionclass.h"
 #include "locomotion/tunnellocomotionclass.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
@@ -481,6 +483,41 @@ void TestDrawing(Things & t)
 	Matrix3D_MatrixMultiply(&sloped, &ramp, &base);
 	Check("idle slope: ramp times base", SameMatrix(loco.Draw_Matrix(&key), sloped));
 	CheckIs("idle slope: key (1 * 64 + 2) << 5 | 8", key.Value, 2120);
+
+	// LIBRARY Delta4 (Phobos 0.4): a drill vehicle turned over is tilted
+	// (gamemd: on its slope only), upright the same; a teleporting one
+	// tips onto its slope (gamemd: flat). (This world's ramp matrices are
+	// unfilled: the turning over is seen on flat ground.)
+	world->At(5, 5).SlopeIndex = 0;
+	t.Unit.AngleRotatedSideways = 0.5f;
+	key.Value = 1;
+	Check("turned over: flat as upright", SameMatrix(loco.Draw_Matrix(&key), base) && key.Value == 2056);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Matrix3D level;
+	Matrix3D_MakeIdentity(&level);
+	VoxelIndexKey tiltedKey{1};
+	Matrix3D const tilted = loco.Tilted_Draw_Matrix(&tiltedKey, &level);
+	key.Value = 1;
+	Check("delta4: turned over, tilted", SameMatrix(loco.Draw_Matrix(&key), tilted) && key.Value == -1
+		&& !SameMatrix(tilted, base));
+	t.Unit.AngleRotatedSideways = 0.0f;
+	world->At(5, 5).SlopeIndex = 2;
+	key.Value = 1;
+	Check("delta4: upright, as gamemd's", SameMatrix(loco.Draw_Matrix(&key), sloped) && key.Value == 2120);
+	{
+		TeleportLocomotionClass teleport;
+		teleport.Link_To_Object(&t.Unit);
+		key.Value = 1;
+		Check("delta4: teleporting, on its slope", SameMatrix(teleport.Draw_Matrix(&key), sloped) && key.Value == 2120);
+		t.Unit.Location.Z = 40;
+		key.Value = 1;
+		Check("delta4: teleporting off the ground, flat", SameMatrix(teleport.Draw_Matrix(&key), base) && key.Value == 2056);
+		t.Unit.Location.Z = 0;
+		Library::Clear();
+		key.Value = 1;
+		Check("teleporting: flat", SameMatrix(teleport.Draw_Matrix(&key), base) && key.Value == 40);
+	}
 	world->At(5, 5).SlopeIndex = 0;
 
 	// Dug in: pitched a quarter turn; the key takes the pitch (50 = pi/2 *

@@ -9,7 +9,9 @@
 // [AudioVisual] PoseDir= (0.4's fix: not the building's own facing).
 // Elsewhere, carrying no one: LandingDir= (0 to 255); a negative one
 // keeps an AirportBound=no aircraft's own facing. PoseDir= is in eighths
-// (0 north, 2 east), the two keys a whole turn in 256.
+// (0 north, 2 east), the two keys a whole turn in 256. A spawned aircraft
+// headed for its spawner faces as the spawner's body does (0.4's fix;
+// gamemd: its Landing_Direction).
 
 #include "library/delta4.h"
 
@@ -81,6 +83,10 @@ int Landing_Facing(TechnoClass * techno, int eighths)
 		return stock;
 	}
 	AircraftClass * const aircraft = static_cast<AircraftClass *>(techno);
+	TechnoClass * const spawner = aircraft->SpawnOwner;
+	if (spawner != nullptr && aircraft->Destination == static_cast<AbstractClass *>(spawner)) {
+		return static_cast<int>(spawner->PrimaryFacing.Current().Raw);
+	}
 	auto const own = landingDirs.find(aircraft->GetTechnoType());
 	int const landing = own != landingDirs.end() ? own->second : INT_MIN;
 	if (aircraft->HasAnyLink()) {

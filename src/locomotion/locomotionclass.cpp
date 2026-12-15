@@ -8,6 +8,8 @@
 #include "graphics/quaternion.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -431,6 +433,14 @@ float FacingAngle(int direction)
 // gamemd 0x55A730 LocomotionClass::Draw_Matrix(VoxelIndexKey*)
 Matrix3D OPENYR_SYSTEM_CALL LocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 {
+	// LIBRARY Delta4 (Phobos 0.4): a teleporting vehicle on its slope,
+	// turned over.
+	if constexpr (Library::Points) {
+		Matrix3D still;
+		if (Library::Delta4::Still_Matrix(this, key, &still, true)) {
+			return still;
+		}
+	}
 	Matrix3D matrix;
 	Matrix3D_MakeIdentity(&matrix);
 	Matrix3D_RotateZ(&matrix, FacingAngle(Facing32(LinkedTo)));

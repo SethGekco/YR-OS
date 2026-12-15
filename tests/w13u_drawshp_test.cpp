@@ -31,6 +31,7 @@
 #include "graphics/surface.h"
 #include "graphics/voxlib.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "types/technotypeclass.h"
@@ -561,6 +562,26 @@ void TestTurret(UnitTypeClass & type)
 	unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
 	Check("carryall: the shadow 14 higher", shadows.size() == 1 && shadows[0].X == 20 && shadows[0].Y == 16);
 	unit.IsOnCarryall = false;
+
+	// LIBRARY Delta4 (Phobos 0.4): the turret at its TurretOffset, turned
+	// by the locomotor's matrix (here none), onto the screen: a cell
+	// forward is 30 pixels right and 15 down.
+	Matrix3D_MakeIdentity(&legs.Matrix);
+	type.TurretOffset = 256;
+	draws.clear();
+	unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
+	Check("no series: the turret at the centre", draws.size() == 3 && draws[1].Location == (Point2D{128, 128}));
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	draws.clear();
+	unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
+	Check("delta4: the turret a cell forward", draws.size() == 3 && draws[1].Location == (Point2D{158, 143})
+		&& draws[0].Location == (Point2D{128, 128}));
+	type.TurretOffset = 0;
+	draws.clear();
+	unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
+	Check("delta4: no offset, the centre", draws.size() == 3 && draws[1].Location == (Point2D{128, 128}));
+	Library::Clear();
 
 	if constexpr (Fixes::Enabled) {
 		// No composing surface: the shadow only (the executable calls the

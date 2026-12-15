@@ -93,6 +93,7 @@
 #include "fakes.h"
 
 #include "game/globals.h"
+#include "library/library.h"
 #include "locomotion/droppodlocomotionclass.h"
 #include "locomotion/teleportlocomotionclass.h"
 #include "locomotion/walklocomotionclass.h"
@@ -418,6 +419,23 @@ void Teleport()
 	Check("teleport: no object: only the holder is looked at", Is(loco.End_Piggyback(&handed), 1) && foot.BeingManipulatedBy == &holder);
 	foot.BeingManipulatedBy = nullptr;
 
+	// LIBRARY Delta4 (Phobos 0.4): the locomotor handed back is powered
+	// on, not for a deactivated object.
+	loco.LinkedTo = &foot;
+	under.Powered = false;
+	loco.Piggybackee = &under;
+	Check("teleport: handed back as it was", Is(loco.End_Piggyback(&handed), 0) && handed == &under && !under.Powered);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	foot.Deactivated = true;
+	loco.Piggybackee = &under;
+	Check("delta4: a deactivated object's left off", Is(loco.End_Piggyback(&handed), 0) && !under.Powered);
+	foot.Deactivated = false;
+	loco.Piggybackee = &under;
+	Check("delta4: handed back powered", Is(loco.End_Piggyback(&handed), 0) && under.Powered);
+	Library::Clear();
+	loco.LinkedTo = nullptr;
+
 	// Load: the fields come back but the timer is made anew.
 	ClearSwizzles();
 	loco.MovingDestination = CoordStruct{11, 12, 13};
@@ -435,6 +453,18 @@ void Teleport()
 	Check("teleport: loaded with its fields", Is(back.Load(&stream), 0) && SameCoord(back.MovingDestination, CoordStruct{11, 12, 13})
 		&& SameCoord(back.LastCoords, CoordStruct{21, 22, 23}) && back.Moving && back.unknown_bool_36 && back.State == 4);
 	Check("teleport: the saved countdown is lost", back.Timer.StartTime == 900 && back.Timer.TimeLeft == 0);
+	ClearSwizzles();
+
+	// LIBRARY Delta4 (Phobos 0.4): the countdown kept.
+	MemStream kept;
+	loco.Save(&kept, 0);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	TeleportLocomotionClass again;
+	again.RefCount = 1;
+	Check("delta4: loaded with the saved countdown", Is(again.Load(&kept), 0) && again.State == 4
+		&& again.Timer.StartTime == 123 && again.Timer.TimeLeft == 45);
+	Library::Clear();
 	ClearSwizzles();
 	Unsorted::CurrentFrame = savedFrame;
 }

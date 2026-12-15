@@ -6,6 +6,8 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "locomotion/drivetrack.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
@@ -322,6 +324,10 @@ long OPENYR_SYSTEM_CALL ShipLocomotionClass::End_Piggyback(ILocomotion ** pointe
 	if (Piggybackee != nullptr) {
 		*pointer = Piggybackee;
 		Piggybackee = nullptr;
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): the one handed back powered.
+			Library::Delta4::Unpiggybacked(LinkedTo, *pointer);
+		}
 		return 0;
 	}
 	return 1; // S_FALSE

@@ -10,6 +10,7 @@
 #include "graphics/matrix3d.h"
 #include "graphics/matrix3dmath.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
 #include "library/gamma9.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -526,6 +527,13 @@ void TunnelLocomotionClass::ProcessDiggingOut()
 Matrix3D OPENYR_SYSTEM_CALL TunnelLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 {
 	if (State == Dig::Idle) {
+		// LIBRARY Delta4 (Phobos 0.4): turned over.
+		if constexpr (Library::Points) {
+			Matrix3D still;
+			if (Library::Delta4::Still_Matrix(this, key, &still, false)) {
+				return still;
+			}
+		}
 		CoordStruct const where = LinkedTo->Location; // +0x9C
 		CellClass const * const cell = MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y}); // 0x565730
 		unsigned const slope = cell->SlopeIndex; // +0x11C

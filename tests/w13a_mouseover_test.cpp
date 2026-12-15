@@ -44,6 +44,8 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "planning/planningtokenclass.h"
 #include "platform/keyboard.h"
@@ -1386,6 +1388,59 @@ void TestUnitObject()
 	unit->Type->Passengers = 0;
 }
 
+// LIBRARY Delta4 (Phobos 0.4): the deploy cursor's lift puts the vehicle
+// at the front of its cell's list on one computer only; from Delta 4 the
+// order is put back.
+void TestCursorOrder()
+{
+	world->Reset();
+	Unit * const vehicle = Vehicle(me, 5, 5);
+	Unit * const before = Vehicle(me, 5, 5);
+	Unit * const after = Vehicle(me, 5, 5);
+	CellClass & cell = world->At(5, 5);
+	auto line = [&]() {
+		cell.FirstObject = before;
+		before->NextObject = vehicle;
+		vehicle->NextObject = after;
+		after->NextObject = nullptr;
+	};
+	// gamemd's lift and put-down, as CellClass's lists take them.
+	auto lifted = [&]() {
+		before->NextObject = after;
+		cell.FirstObject = vehicle;
+		vehicle->NextObject = before;
+	};
+	line();
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	Library::Delta4::Cursor_Lift(vehicle, true);
+	lifted();
+	Library::Delta4::Cursor_Lift(vehicle, false);
+	Check("delta3: the vehicle left at the front", cell.FirstObject == vehicle && vehicle->NextObject == before
+		&& before->NextObject == after && after->NextObject == nullptr);
+	line();
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Library::Delta4::Cursor_Lift(vehicle, true);
+	lifted();
+	Library::Delta4::Cursor_Lift(vehicle, false);
+	Check("delta4: the cell's order put back", cell.FirstObject == before && before->NextObject == vehicle
+		&& vehicle->NextObject == after && after->NextObject == nullptr);
+	// Something else changed meanwhile: left as it is.
+	line();
+	Library::Delta4::Cursor_Lift(vehicle, true);
+	cell.FirstObject = vehicle;
+	vehicle->NextObject = after;
+	before->NextObject = nullptr;
+	Library::Delta4::Cursor_Lift(vehicle, false);
+	Check("delta4: another list left alone", cell.FirstObject == vehicle && vehicle->NextObject == after
+		&& after->NextObject == nullptr);
+	Library::Clear();
+	cell.FirstObject = nullptr;
+	vehicle->NextObject = nullptr;
+	after->NextObject = nullptr;
+}
+
 } // namespace
 
 int main()
@@ -1417,6 +1472,7 @@ int main()
 	TestFoot();
 	TestUnitCell();
 	TestUnitObject();
+	TestCursorOrder();
 
 	HouseClass::ArrayItems = nullptr;
 	HouseClass::ArrayCount = 0;

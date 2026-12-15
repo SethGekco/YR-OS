@@ -24,6 +24,10 @@ class FootClass;
 class HouseClass;
 class INIClass;
 class LightConvertClass;
+struct ILocomotion;
+class LocomotionClass;
+struct Matrix3D;
+union VoxelIndexKey;
 class ObjectClass;
 class ParticleSystemTypeClass;
 class ParticleTypeClass;
@@ -87,6 +91,30 @@ bool Jumpjet_Faces(UnitClass const * unit);
 // body's before the first step; gamemd's first step gave the body the
 // locomotor's old facing (bottom-right for one that never flew).
 bool Grounded_Facing();
+// Under EMP (0.4's fix): a vehicle's turret stands still (Emp_Turret,
+// UnitClass::Update: true when it does, its turn stopped where it is and
+// UpdateRotation skipped) and a jumpjet's wobble holds its phase
+// (Emp_Wobble, JumpjetLocomotionClass's flight step: 0 for the step then,
+// else `step`). gamemd turned and wobbled on.
+bool Emp_Turret(UnitClass * unit);
+double Emp_Wobble(ObjectClass const * object, double step);
+// Still_Matrix (delta4.cpp; LocomotionClass::Draw_Matrix for the Teleport
+// locomotor, TunnelLocomotionClass::Draw_Matrix above ground; 0.4's
+// fixes): from Delta 4 a teleporting vehicle tips onto the slope it stands
+// on as a driving one does (none on a bridge or off the ground), and it
+// and a drill vehicle above ground are turned over by their
+// AngleRotatedSideways / Forwards as other vehicles are: LocomotionClass::
+// Sloped_Draw_Matrix with the cell's slope, fully tipped (upright, the
+// same matrix and cache key as the drill's own). gamemd drew a teleporting
+// vehicle flat and a drill one on its slope, neither turned over. True
+// with `matrix` filled; `teleport` asks for the Teleport locomotor.
+bool Still_Matrix(LocomotionClass * locomotor, VoxelIndexKey * key, Matrix3D * matrix, bool teleport);
+// An SHP vehicle's turret frame is drawn at its TurretOffset= (0.4's fix,
+// UnitClass's SHP drawing): the offset (forward, and Delta 2's lateral
+// and height) turned with the body as GetFLH turns it, onto the screen;
+// the turret's own picture point. gamemd drew it at the body's centre.
+// Answers `centre` itself before Delta 4 or without an offset.
+Point2D const * Shp_Turret_At(UnitClass const * unit, Point2D const * centre);
 
 void Read_Warhead(WarheadTypeClass const * warhead, INIClass * ini);
 void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini);
@@ -322,6 +350,12 @@ void Drop_Orders(FootClass * foot);
 // object stands outside the map's diamond and counts for neither the
 // starting view nor the AI's base centre.
 bool Off_Map(ObjectClass const * object);
+// Header_Points (ScenarioClass::Read_Basic, 0.4's fix): from Delta 4 a
+// campaign map's [Header] start points are not read (none: 0); else the
+// count given. gamemd read Waypoint1..N of any map, its key printed into
+// a 12-byte buffer and the points past the eighth stored past the array
+// (the crashes 0.4 met on Linux).
+int Header_Points(int count);
 // Erased_Slave (TemporalClass, erasing a foot): a slave leaves its
 // master's slave manager first (gamemd leaves the node pointing at it).
 void Erased_Slave(TechnoClass * techno);
@@ -410,6 +444,23 @@ void Sort_Layers();
 // gamemd dropped the pointer, leaving the loaded light on for good and
 // making a second one when the building lit up again.
 bool Light_Kept();
+// Teleport_Timer_Kept (delta4fixes.cpp; TeleportLocomotionClass::Load): from
+// Delta 4 the saved countdown that holds a teleported unit frozen still
+// (the locomotor's Timer) is kept through a load; gamemd built it afresh.
+bool Teleport_Timer_Kept();
+// Cursor_Lift (delta4fixes.cpp; UnitClass::MouseOverObject's deploy
+// cursor, around gamemd's lift of the vehicle): from Delta 4 the objects
+// of the vehicle's cell keep their order, `before` true noting it and
+// false putting it back. gamemd took the vehicle off the map to ask
+// whether its building fits and put it down at the front of its cell's
+// list, on the one computer whose mouse was over it (0.4's desync fix).
+void Cursor_Lift(UnitClass * unit, bool before);
+// Unpiggybacked (delta4fixes.cpp; the Drive, Jumpjet, Ship and Teleport
+// End_Piggyback): from Delta 4 the locomotor handed back to `object` is
+// powered on, unless the object is deactivated (EMP and the like) or it
+// is ion sensitive while its owner's are offline (as FootClass::Unlimbo
+// asks); gamemd left it as it was, unpowered when it never had been.
+void Unpiggybacked(ObjectClass * object, ILocomotion * restored);
 // Hover_Off (the warp early-outs of UnitClass, InfantryClass,
 // AircraftClass and BuildingClass::Update, 0.4's fix): from Delta 4 a
 // techno being warped out or in drops the mouse's hover, as
@@ -534,7 +585,9 @@ void Reset_Spawns();
 
 // The landing direction (delta4landing.cpp). Landing_Facing
 // (FlyLocomotionClass::Fly_Toward): the direction word an aircraft lands
-// at; `eighths` its Landing_Direction (gamemd's, shifted by 13).
+// at; `eighths` its Landing_Direction (gamemd's, shifted by 13). A
+// spawned aircraft coming down on its spawner faces as the spawner does
+// (0.4's fix).
 int Landing_Facing(TechnoClass * techno, int eighths);
 void Read_Landing_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Reset_Landing();

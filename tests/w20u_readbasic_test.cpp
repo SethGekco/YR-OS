@@ -32,6 +32,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/library.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 
@@ -150,6 +151,21 @@ void TestReadBasic(World & world)
 	other.WriteString("Basic", "Player", "W20UNOBODY");
 	scenario.Read_Basic(other);
 	Check("unknown player: the first house", HouseClass::CurrentPlayer == &house[0] && house[0].IsHumanPlayer);
+
+	// LIBRARY Delta4 (Phobos 0.4): a campaign map's start points unread.
+	CCINIClass points;
+	points.WriteString("Header", "NumberStartingPoints", "1");
+	points.WriteString("Header", "Waypoint1", "9,9");
+	scenario.StartingPoints[0] = Point2D{1, 1};
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	scenario.Read_Basic(points);
+	Check("delta4: a campaign map's points unread", scenario.NumberStartingPoints == 1 && scenario.StartingPoints[0].X == 1
+		&& scenario.StartingPoints[0].Y == 1);
+	Library::Clear();
+	scenario.StartingPoints[0] = Point2D{1, 1};
+	scenario.Read_Basic(points);
+	Check("no series: a campaign map's read", scenario.StartingPoints[0].X == 9 && scenario.StartingPoints[0].Y == 9);
 
 	scenario.AllowableUnits.Clear();
 	scenario.AllowableUnitMaximums.Clear();

@@ -180,7 +180,10 @@ void UnitClass::Update()
 		IsHarvesting = false; // +0x6D2
 	}
 	UpdateFiring();   // 0x736DF0
-	UpdateRotation(); // 0x736990
+	// LIBRARY Delta4 (Phobos 0.4): under EMP the turret stands still.
+	if (!(Library::Points && Library::Delta4::Emp_Turret(this))) {
+		UpdateRotation(); // 0x736990
+	}
 	if (GetCurrentMission() == Mission::Guard && !MapClass::Instance.CoordinatesLegal(Location) // 0x87F7E8; 0x568350
 		&& IsInPlayfield) { // +0x3D5
 		// A guard that has left the map's diamond goes for good.

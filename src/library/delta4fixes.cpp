@@ -85,7 +85,10 @@
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <unordered_map>
+#include <vector>
 
 namespace Library {
 namespace Delta4 {
@@ -271,6 +274,11 @@ bool Off_Map(ObjectClass const * object)
 	return !MapClass::Instance.CoordinatesLegal(cell);
 }
 
+int Header_Points(int count)
+{
+	return In_Series() && SessionClass::Instance.GameMode == static_cast<int>(GameMode::Campaign) ? 0 : count;
+}
+
 void Erased_Slave(TechnoClass * techno)
 {
 	if (!In_Series() || techno == nullptr || techno->WhatAmI() != AbstractType::Infantry) {
@@ -411,6 +419,74 @@ void Hover_Off(TechnoClass * techno)
 bool Light_Kept()
 {
 	return In_Series();
+}
+
+bool Teleport_Timer_Kept()
+{
+	return In_Series();
+}
+
+namespace {
+
+CellClass * cursorCell = nullptr;
+std::vector<ObjectClass *> cursorFirst;
+std::vector<ObjectClass *> cursorAlt;
+
+void Note_Order(ObjectClass * head, std::vector<ObjectClass *> & order)
+{
+	order.clear();
+	for (ObjectClass * object = head; object != nullptr && order.size() < 1024; object = object->NextObject) {
+		order.push_back(object);
+	}
+}
+
+// The list again in the noted order, when it holds the same objects.
+void Put_Order(ObjectClass *& head, std::vector<ObjectClass *> const & order)
+{
+	std::vector<ObjectClass *> now;
+	Note_Order(head, now);
+	if (now.size() != order.size() || !std::is_permutation(now.begin(), now.end(), order.begin()) || now == order) {
+		return;
+	}
+	head = order.empty() ? nullptr : order.front();
+	for (std::size_t i = 0; i < order.size(); ++i) {
+		order[i]->NextObject = i + 1 < order.size() ? order[i + 1] : nullptr;
+	}
+}
+
+} // namespace
+
+void Unpiggybacked(ObjectClass * object, ILocomotion * restored)
+{
+	if (!In_Series() || object == nullptr || restored == nullptr) {
+		return;
+	}
+	TechnoClass * const techno = AbstractClass::AsTechno(object);
+	if (techno == nullptr || techno->Deactivated) {
+		return;
+	}
+	if (techno->Owner != nullptr && techno->Owner->IonSensitivesShouldBeOffline() && restored->Is_Ion_Sensitive()) {
+		return;
+	}
+	restored->Power_On();
+}
+
+void Cursor_Lift(UnitClass * unit, bool before)
+{
+	if (!In_Series() || unit == nullptr) {
+		return;
+	}
+	if (before) {
+		cursorCell = MapClass::Instance.GetTargetCell(Point2D{unit->Location.X, unit->Location.Y});
+		Note_Order(cursorCell->FirstObject, cursorFirst);
+		Note_Order(cursorCell->AltObject, cursorAlt);
+		return;
+	}
+	if (cursorCell != nullptr) {
+		Put_Order(cursorCell->FirstObject, cursorFirst);
+		Put_Order(cursorCell->AltObject, cursorAlt);
+		cursorCell = nullptr;
+	}
 }
 
 void Sort_Layers()

@@ -11,10 +11,16 @@
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
 #include "game/globals.h"
+#include "graphics/matrix3dmath.h"
+#include "locomotion/locomotionclass.h"
+#include "locomotion/teleportlocomotionclass.h"
+#include "cell/cellclass.h"
+#include "tactical/tacticalclass.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/library.h"
 #include "map/mapclass.h"
+#include "runtime/timer.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 #include "types/warheadtypeclass.h"
@@ -145,6 +151,97 @@ LightConvertClass * Alt_Palette(AnimClass const * anim)
 bool Extra_Shadow(AnimTypeClass const * type)
 {
 	return type == nullptr || shadowless.count(type) == 0;
+}
+
+Point2D const * Shp_Turret_At(UnitClass const * unit, Point2D const * centre)
+{
+	if (!In_Series() || unit == nullptr || unit->Type == nullptr) {
+		return centre;
+	}
+	TechnoTypeClass const * const type = unit->Type;
+	float const forward = static_cast<float>(type->TurretOffset);
+	float const lateral = Library::Delta2::Turret_Lateral(type);
+	float const height = Library::Delta2::Turret_Height(type);
+	if (forward == 0.0f && lateral == 0.0f && height == 0.0f) {
+		return centre;
+	}
+	// GetFLH's turn: the locomotor's draw matrix (the body's facing), or
+	// the body's facing about Z without one.
+	Matrix3D matrix;
+	if (unit->Locomotor != nullptr) {
+		matrix = unit->Locomotor->Draw_Matrix(nullptr);
+	} else {
+		Matrix3D_MakeIdentity(&matrix);
+		// The body's facing as one of 32 counted from east (GetFLH's).
+		int const body = static_cast<int>((((static_cast<unsigned>(unit->PrimaryFacing.Current().Raw) >> 10) + 1) >> 1) & 0x1F) - 8;
+		Matrix3D_RotateZ(&matrix, static_cast<float>(static_cast<double>(body) * -0.19634954084936207));
+	}
+	Matrix3D_Translate(&matrix, forward, lateral, height);
+	Vector3D<float> const origin(0.0f, 0.0f, 0.0f);
+	Vector3D<float> place;
+	Matrix3D_MatrixApply(&place, &matrix, &origin);
+	// The matrix's Y points the other way from the map's.
+	CoordStruct buffer;
+	CoordStruct const at = *unit->GetRenderCoords(&buffer);
+	CoordStruct const turret{at.X + static_cast<int>(place.X), at.Y - static_cast<int>(place.Y), at.Z + static_cast<int>(place.Z)};
+	Point2D from{};
+	Point2D to{};
+	TacticalClass::Instance->CoordsToScreen(&from, &at);
+	TacticalClass::Instance->CoordsToScreen(&to, &turret);
+	static Point2D shifted;
+	shifted = Point2D{centre->X + to.X - from.X, centre->Y + to.Y - from.Y};
+	return &shifted;
+}
+
+bool Emp_Turret(UnitClass * unit)
+{
+	if (!In_Series() || unit == nullptr || !unit->IsUnderEMP()) {
+		return false;
+	}
+	// Held where it points now: desired and start both there, the turn's
+	// timer stopped (SetCurrent, given the facing it is at, only stops the
+	// timer, leaving the old desired facing as the current one).
+	FacingClass & turret = unit->SecondaryFacing;
+	DirStruct const now = turret.Current();
+	turret.DesiredFacing = now;
+	turret.StartFacing = now;
+	turret.RotationTimer.StartTime = Unsorted::CurrentFrame;
+	turret.RotationTimer.TimeLeft = 0;
+	return true;
+}
+
+double Emp_Wobble(ObjectClass const * object, double step)
+{
+	if (!In_Series() || object == nullptr) {
+		return step;
+	}
+	TechnoClass const * const techno = AbstractClass::AsTechno(const_cast<ObjectClass *>(object));
+	return techno != nullptr && techno->IsUnderEMP() ? 0.0 : step;
+}
+
+bool Still_Matrix(LocomotionClass * locomotor, VoxelIndexKey * key, Matrix3D * matrix, bool teleport)
+{
+	// Sloped_Draw_Matrix asks the base matrix of LocomotionClass, which
+	// asks here first: not again while inside.
+	static bool inside = false;
+	if (!In_Series() || inside || locomotor == nullptr || locomotor->LinkedTo == nullptr) {
+		return false;
+	}
+	if (teleport && dynamic_cast<TeleportLocomotionClass *>(locomotor) == nullptr) {
+		return false;
+	}
+	ObjectClass * const object = locomotor->LinkedTo;
+	CoordStruct const where = object->Location;
+	CellClass const * const cell = MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y});
+	int ramp = static_cast<int>(cell->SlopeIndex);
+	if (teleport && (object->OnBridge || object->GetHeight() > 0)) {
+		ramp = 0;
+	}
+	CDTimerClass const tipped{};
+	inside = true;
+	*matrix = locomotor->Sloped_Draw_Matrix(key, ramp, ramp, tipped, 0);
+	inside = false;
+	return true;
 }
 
 bool Grounded_Facing()

@@ -501,7 +501,8 @@ void JumpjetLocomotionClass::Movement_AI()
 	// hold swings around CurrentHeight by Deviation.
 	if ((State == Hovering || State == Cruising) && !NoWobbles) { // +0x3C
 		double const step = FPU::Chop_Divide(0x1.921fb54442d18p+2, FPU::Chop_Divide(15.0, static_cast<double>(Wobbles))); // +0x34
-		CurrentWobbles = FPU::Chop_Add(step, CurrentWobbles); // +0x88
+		// LIBRARY Delta4 (Phobos 0.4): held under EMP.
+		CurrentWobbles = FPU::Chop_Add(Library::Points ? Library::Delta4::Emp_Wobble(object, step) : step, CurrentWobbles); // +0x88
 	} else {
 		CurrentWobbles = 0.0;
 	}
@@ -1273,6 +1274,10 @@ long OPENYR_SYSTEM_CALL JumpjetLocomotionClass::End_Piggyback(ILocomotion ** poi
 	if (Piggybackee != nullptr) {
 		*pointer = Piggybackee;
 		Piggybackee = nullptr;
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): the one handed back powered.
+			Library::Delta4::Unpiggybacked(LinkedTo, *pointer);
+		}
 		return 0;
 	}
 	return 1; // S_FALSE
