@@ -1,4 +1,5 @@
 #include "platform/ddraw.h"
+#include "platform/surfacetrace.h"
 
 #ifdef _WIN32
 #include "platform/directxnative.h"
@@ -13,6 +14,12 @@
 #endif
 
 namespace Platform {
+
+namespace SurfaceTrace {
+
+void (*Sink)(Report const & report) = nullptr;
+
+} // namespace SurfaceTrace
 
 IDirectDraw * DirectDraw = nullptr;       // 0x8A0094
 IDirectDrawClipper * Clipper = nullptr;   // 0x8A0DCC
@@ -43,6 +50,31 @@ RECT Native_Rect(DDRect const & rect)
 	return native;
 }
 
+// SurfaceTrace's report of a call `surface` made (platform/surfacetrace.h).
+SurfaceTrace::Report Trace(SurfaceTrace::Call what, IDirectDrawSurface const * surface, int result)
+{
+	SurfaceTrace::Report report;
+	report.What = what;
+	report.Surface = surface;
+	report.Result = result;
+	return report;
+}
+
+void Trace_Rect(int * to, DDRect const * rect)
+{
+	if (rect != nullptr) {
+		std::memcpy(to, rect, 4 * sizeof(int));
+	}
+}
+
+int Tell(SurfaceTrace::Report const & report)
+{
+	if (SurfaceTrace::Sink != nullptr) {
+		SurfaceTrace::Sink(report);
+	}
+	return report.Result;
+}
+
 class ClipperAdapter final : public IDirectDrawClipper
 {
 public:
@@ -71,6 +103,9 @@ public:
 	unsigned Release() override
 	{
 		unsigned const left = Real->Release();
+		if (SurfaceTrace::Sink != nullptr) {
+			Tell(Trace(SurfaceTrace::Call::ReleaseSurface, this, static_cast<int>(left)));
+		}
 		delete this;
 		return left;
 	}
@@ -100,8 +135,17 @@ public:
 			nativeFX.dwSize = fx->Size;
 			nativeFX.dwFillColor = fx->FillColor;
 		}
-		return Real->Blt(destRect != nullptr ? &dest : nullptr, nativeSource, sourceRect != nullptr ? &from : nullptr,
-			flags, fx != nullptr ? &nativeFX : nullptr);
+		HRESULT const result = Real->Blt(destRect != nullptr ? &dest : nullptr, nativeSource,
+			sourceRect != nullptr ? &from : nullptr, flags, fx != nullptr ? &nativeFX : nullptr);
+		if (SurfaceTrace::Sink != nullptr) {
+			SurfaceTrace::Report report = Trace(SurfaceTrace::Call::Blt, this, result);
+			report.Other = source;
+			report.Flags = flags;
+			Trace_Rect(report.Rect, destRect);
+			Trace_Rect(report.Rect + 4, sourceRect);
+			Tell(report);
+		}
+		return result;
 	}
 
 	int GetAttachedSurface(DDSCaps * caps, IDirectDrawSurface ** attached) override
@@ -111,6 +155,12 @@ public:
 		::IDirectDrawSurface * found = nullptr;
 		HRESULT const result = Real->GetAttachedSurface(&nativeCaps, &found);
 		*attached = Native::Adopt(found);
+		if (SurfaceTrace::Sink != nullptr) {
+			SurfaceTrace::Report report = Trace(SurfaceTrace::Call::GetAttached, this, result);
+			report.Other = *attached;
+			report.Flags = caps->Caps;
+			Tell(report);
+		}
 		return result;
 	}
 
@@ -125,7 +175,7 @@ public:
 		return result;
 	}
 
-	int IsLost() override { return Real->IsLost(); }
+	int IsLost() override { return Tell(Trace(SurfaceTrace::Call::IsLost, this, Real->IsLost())); }
 
 	int Lock(DDRect * rect, DDSurfaceDesc * desc, unsigned flags, void * event) override
 	{
@@ -137,10 +187,20 @@ public:
 		std::memcpy(&native, desc, sizeof(native));
 		HRESULT const result = Real->Lock(rect != nullptr ? &area : nullptr, &native, flags, static_cast<HANDLE>(event));
 		std::memcpy(static_cast<void *>(desc), &native, sizeof(native));
+		if (SurfaceTrace::Sink != nullptr) {
+			SurfaceTrace::Report report = Trace(SurfaceTrace::Call::Lock, this, result);
+			report.Flags = flags;
+			Trace_Rect(report.Rect, rect);
+			if (result == DD_OK) {
+				report.Pixels = native.lpSurface;
+				report.Pitch = native.lPitch;
+			}
+			Tell(report);
+		}
 		return result;
 	}
 
-	int Restore() override { return Real->Restore(); }
+	int Restore() override { return Tell(Trace(SurfaceTrace::Call::Restore, this, Real->Restore())); }
 
 	int SetClipper(IDirectDrawClipper * clipper) override
 	{
@@ -152,20 +212,23 @@ public:
 			}
 			native = adapter->Real;
 		}
-		return Real->SetClipper(native);
+		return Tell(Trace(SurfaceTrace::Call::SetClipper, this, Real->SetClipper(native)));
 	}
 
-	int Unlock(void * pixels) override { return Real->Unlock(pixels); }
+	int Unlock(void * pixels) override { return Tell(Trace(SurfaceTrace::Call::Unlock, this, Real->Unlock(pixels))); }
 
 	int GetDC(void ** dc) override
 	{
 		HDC native = nullptr;
 		HRESULT const result = Real->GetDC(&native);
 		*dc = native;
-		return result;
+		return Tell(Trace(SurfaceTrace::Call::GetDC, this, result));
 	}
 
-	int ReleaseDC(void * dc) override { return Real->ReleaseDC(static_cast<HDC>(dc)); }
+	int ReleaseDC(void * dc) override
+	{
+		return Tell(Trace(SurfaceTrace::Call::ReleaseDC, this, Real->ReleaseDC(static_cast<HDC>(dc))));
+	}
 
 	::IDirectDrawSurface * const Real;
 };
@@ -219,7 +282,10 @@ public:
 
 	int WaitForVerticalBlank(unsigned flags, void * event) override
 	{
-		return Real->WaitForVerticalBlank(flags, static_cast<HANDLE>(event));
+		SurfaceTrace::Report report = Trace(SurfaceTrace::Call::WaitForVerticalBlank, nullptr,
+			Real->WaitForVerticalBlank(flags, static_cast<HANDLE>(event)));
+		report.Flags = flags;
+		return Tell(report);
 	}
 
 	::IDirectDraw * const Real;
@@ -242,7 +308,26 @@ Platform::IDirectDraw * Adopt(::IDirectDraw * native)
 
 Platform::IDirectDrawSurface * Adopt(::IDirectDrawSurface * native)
 {
-	return native != nullptr ? new SurfaceAdapter(native) : nullptr;
+	if (native == nullptr) {
+		return nullptr;
+	}
+	auto * const adapter = new SurfaceAdapter(native);
+	if (SurfaceTrace::Sink != nullptr) {
+		SurfaceTrace::Report report = Trace(SurfaceTrace::Call::MakeSurface, adapter, DD_OK);
+		DDSURFACEDESC desc;
+		std::memset(&desc, 0, sizeof(desc));
+		desc.dwSize = sizeof(desc);
+		report.Result = native->GetSurfaceDesc(&desc);
+		if (report.Result == DD_OK) {
+			report.Width = static_cast<int>(desc.dwWidth);
+			report.Height = static_cast<int>(desc.dwHeight);
+			report.Caps = desc.ddsCaps.dwCaps;
+			report.Bits = static_cast<int>(desc.ddpfPixelFormat.dwRGBBitCount);
+			report.Pitch = desc.lPitch;
+		}
+		Tell(report);
+	}
+	return adapter;
 }
 
 ::IDirectDrawSurface * Of(Platform::IDirectDrawSurface * surface)

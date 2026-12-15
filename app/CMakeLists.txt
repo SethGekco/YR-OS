@@ -1,10 +1,11 @@
 # The game executable (32-bit Windows only). Not part of the tests.
-add_executable(openyr-game WIN32 main.cpp)
+add_executable(openyr-game WIN32 main.cpp recorder.cpp)
 # Whole: every static initializer in the library runs, as in gamemd.
 target_link_libraries(openyr-game PRIVATE -Wl,--whole-archive openyr -Wl,--no-whole-archive)
 target_include_directories(openyr-game PRIVATE ${PROJECT_SOURCE_DIR}/src)
-# gamemd is large-address-aware.
-target_link_options(openyr-game PRIVATE -Wl,--large-address-aware)
+# gamemd is large-address-aware. The freeze recorder (recorder.h) sees
+# every C++ throw through __wrap___cxa_throw.
+target_link_options(openyr-game PRIVATE -Wl,--large-address-aware -Wl,--wrap=__cxa_throw)
 set_target_properties(openyr-game PROPERTIES OUTPUT_NAME openyr)
 
 # The game's resources (wave 28b): its dialogs, menus, strings, icons,

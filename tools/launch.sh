@@ -33,6 +33,11 @@
 #                       game's display just before the end
 #   OPENYR_LOG=debug.log  the game's own debug prints (compiled out of
 #                       the executable) into that file of the run folder
+#   OPENYR_RECORD=Records  the freeze recorder (app/recorder.h) writing
+#                       under that folder of the run folder: a summary
+#                       line a second, a dump when the picture stops while
+#                       the game goes on or on Ctrl+Shift+F12
+#                       (tools/play.sh sets it, with tools/recordwatch.sh)
 #   OPENYR_REFERENCE=1  the original executable (gamemd-spawn.exe from
 #                       OPENYR_DATA) instead, in the same set-up, for
 #                       reference pictures; tools/reflaunch.c, built here,

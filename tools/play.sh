@@ -113,6 +113,11 @@ yros)
 	[ -n "$late" ] && say "Playing YR OS $(cat "$dist/VERSION" 2>/dev/null) for now: $late."
 	set -- "$exe"
 	export OPENYR_LOG=debug-yros.log
+	# The freeze recorder (app/recorder.h) and Wine's log with times to
+	# set beside its lines.
+	export OPENYR_RECORD=${OPENYR_RECORD:-Records}
+	export OPENYR_VERSION="$(cat "$dist/VERSION" 2>/dev/null)"
+	export WINEDEBUG=${WINEDEBUG:-+timestamp,err+all,fixme-all}
 	;;
 original)
 	ready
@@ -126,8 +131,16 @@ original)
 esac
 
 export OPENYR_NESTED=1
+# The recorder's host half: what Xephyr and the real screen show, beside
+# each dump the game writes.
+watcher=
+if [ "$engine" = yros ] && [ "${OPENYR_RECORD:-0}" != 0 ]; then
+	"$here/tools/recordwatch.sh" "$run/$OPENYR_RECORD" ":${OPENYR_NESTED_DISPLAY:-17}" "${DISPLAY:-:0}" $$ >/dev/null 2>&1 &
+	watcher=$!
+fi
 "$here/tools/launch.sh" "$@" >"$run/play-$engine.txt" 2>&1
 status=$?
+[ -n "$watcher" ] && kill "$watcher" 2>/dev/null
 [ -f "$run/wine.log" ] && cp -f "$run/wine.log" "$run/wine-$engine.log"
 if grep -q 'Unhandled page fault\|Unhandled exception' "$run/wine-$engine.log" 2>/dev/null; then
 	say "The $engine game crashed; Wine's report is in $run/wine-$engine.log"

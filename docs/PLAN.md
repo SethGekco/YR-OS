@@ -5167,7 +5167,22 @@ headers (absent; downloads need the owner's OK).
   D6E7FC97-... that NotifyLauncher (0x49F620) sets, and message 0xBEEF
   with a mapping holding "UIDATA,3DDATA,MAPS" (CheckProtectedData,
   0x49F7A0). OPENYR_LOG=file sends the game's compiled-out debug prints
-  (Debug::Log) to a file through `Debug::LogSink`.
+  (Debug::Log) to a file through `Debug::LogSink`. OPENYR_RECORD=folder
+  starts the freeze recorder (app/recorder.h, 12-14, after a play where the
+  picture stopped while the game went on to victory): the DirectDraw
+  adapters report every call through `Platform::SurfaceTrace::Sink`
+  (platform/surfacetrace.h, null otherwise), window hooks the game
+  thread's messages, a vectored handler the exceptions and the link's
+  `--wrap=__cxa_throw` every C++ throw, each with the caller's return
+  addresses; a watch thread samples the game thread 20 times a second,
+  writes `<folder>/<session>/summary.log` (a line a second) and, when the
+  picture stops while the frames advance (no present, a lock held, a
+  surface released while locked, Composite undrawn, focus mismatch, a
+  silent game thread) or on Ctrl+Shift+F12, a dump folder (report,
+  events and threads named from the executable's own COFF symbols, two
+  pictures of every surface). tools/play.sh sets it and runs
+  tools/recordwatch.sh, which adds Xephyr's and the host window's
+  pictures and the processes' states to each dump.
 - Shims: under `_WIN32` each shim in `src/platform/` makes the real call,
   the host path under `#else`. OPENYR_SYSTEM_CALL is `__stdcall` on 32-bit
   Windows, on every pointer the system calls back or GetProcAddress hands

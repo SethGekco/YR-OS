@@ -18,6 +18,10 @@
 // Here the mapping and event are this process's, and a thread posts the
 // message to the game's thread once the event is set.
 //
+// OPENYR_RECORD=folder starts the freeze recorder (recorder.h), which
+// writes a summary line a second and a dump when the picture stops while
+// the game goes on, or on Ctrl+Shift+F12 (tools/play.sh sets it).
+//
 // OPENYR_SEED=n (decimal or 0x hexadecimal, not 0) sets Game::FixedSeed,
 // the seed a skirmish or campaign then takes instead of the tick count;
 // tools/reflaunch.c writes the same word (0xA8ED98) into the original, so
@@ -32,6 +36,7 @@
 
 #include "game/game.h"
 #include "game/winmain.h"
+#include "recorder.h"
 #include "runtime/debuglog.h"
 #include "runtime/fpu.h"
 
@@ -73,6 +78,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR commandLine, in
 			Debug::LogSink = Write_Log;
 		}
 	}
+	Recorder::Start(std::getenv("OPENYR_RECORD"));
 	if (char const * const seed = std::getenv("OPENYR_SEED")) {
 		Game::FixedSeed = static_cast<unsigned>(std::strtoul(seed, nullptr, 0));
 	}
