@@ -788,6 +788,9 @@ bool Script_Step(TeamClass * team, ScriptActionNode const & node, bool firstPass
 	if (!In_Series() || team == nullptr) {
 		return false;
 	}
+	if (node.Action >= 18000 && node.Action <= 18071) {
+		return Variable_Script(team, node);
+	}
 	Pick pick;
 	if (Decode(node.Action, &pick)) {
 		Target_Action(team, node, firstPass, pick);

@@ -299,6 +299,16 @@ void Fire_Super(SuperClass * super, CellStruct const & cell, bool isPlayer)
 // LaunchSW='s launch (a seam for the tests).
 void (*Super_Launch)(SuperClass *, CellStruct const &, bool) = &Fire_Super;
 
+void Launch_Unready(SuperClass * super, CellStruct const & cell, bool isPlayer)
+{
+	// SuperClass::Launch goes off only for a ready weapon (every kind but
+	// 4): the readiness is lent for the launch, the charge left as it is.
+	bool const ready = super->IsReady;
+	super->IsReady = true;
+	Super_Launch(super, cell, isPlayer);
+	super->IsReady = ready;
+}
+
 namespace {
 
 // LaunchSW=: the house's weapons listed go off at the detonation's cell,
@@ -341,7 +351,7 @@ void Launch_Supers(Keys const & keys, HouseClass * house, CoordStruct const & co
 				house->TakeMoney(-money);
 			}
 		}
-		Super_Launch(super, cell, house == HouseClass::CurrentPlayer);
+		Launch_Unready(super, cell, house == HouseClass::CurrentPlayer);
 	}
 }
 

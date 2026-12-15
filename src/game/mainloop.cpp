@@ -1791,6 +1791,8 @@ bool Game::MainLoop()
 		Library::Gamma1::Move_Alpha_Lights();
 		// LIBRARY Gamma6 forest fires (Ares 0.8): the fires spread.
 		Library::Gamma6::Burn_Trees();
+		// LIBRARY Delta3 trigger action 500 (Phobos 0.3): the save it asked.
+		Library::Delta3::Pending_Save();
 	}
 
 	int scroll = ScrollRate; // 0x82A030

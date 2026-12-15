@@ -99,7 +99,7 @@ double Read_Share(INIClass * ini, char const * section, char const * key, double
 		return current;
 	}
 	char * end = nullptr;
-	double const read = std::strtod(value, &end);
+	double const read = Delta_Number(value, &end);
 	while (end != nullptr && (*end == ' ' || *end == '\t')) {
 		++end;
 	}
@@ -525,24 +525,19 @@ int Tip_Wrap(int stock)
 	return In_Series() ? Delta1::Tip_Width(stock) : stock;
 }
 
-bool Quicksave()
+namespace {
+
+// A campaign or skirmish game saved as "<the scenario's name> - <suffix>"
+// (Quicksave, trigger action 500).
+bool Save_Described(WideChar const * suffix)
 {
-	if (!In_Series()) {
-		return false;
-	}
-	int const mode = SessionClass::Instance.GameMode;
-	if (mode != 0 && mode != 5) { // a campaign or a skirmish only
-		Say(Text_Or("MSG:NotAvailableInMultiplayer", u"Not available in multiplayer."));
-		return false;
-	}
 	Say(Text_Or("TXT_SAVING_GAME", u"Saving game..."));
-	// "<the scenario's name> - <TXT_QUICKSAVE_SUFFIX>".
 	std::u16string description;
 	for (WideChar const * c = ScenarioClass::Instance->Name; *c != 0; ++c) {
 		description.push_back(static_cast<char16_t>(*c));
 	}
 	description += u" - ";
-	for (WideChar const * c = Text_Or("TXT_QUICKSAVE_SUFFIX", u"QuickSaved"); *c != 0; ++c) {
+	for (WideChar const * c = suffix; c != nullptr && *c != 0; ++c) {
 		description.push_back(static_cast<char16_t>(*c));
 	}
 	if (description.size() > 0x7F) {
@@ -560,6 +555,46 @@ bool Quicksave()
 	Say(saved ? Text_Or("TXT_GAME_WAS_SAVED", u"Game was saved.")
 			  : Text_Or("TXT_ERROR_SAVING_GAME", u"Error saving game!"));
 	return saved;
+}
+
+bool Single_Player()
+{
+	int const mode = SessionClass::Instance.GameMode;
+	return mode == 0 || mode == 5; // a campaign or a skirmish
+}
+
+} // namespace
+
+bool Quicksave()
+{
+	if (!In_Series()) {
+		return false;
+	}
+	if (!Single_Player()) {
+		Say(Text_Or("MSG:NotAvailableInMultiplayer", u"Not available in multiplayer."));
+		return false;
+	}
+	// "<the scenario's name> - <TXT_QUICKSAVE_SUFFIX>".
+	return Save_Described(Text_Or("TXT_QUICKSAVE_SUFFIX", u"QuickSaved"));
+}
+
+bool Trigger_Save(char const * label)
+{
+	// Silently none in a multiplayer game. The label's text, else the
+	// label itself.
+	if (!In_Series() || !Single_Player() || ScenarioClass::Instance == nullptr) {
+		return false;
+	}
+	std::u16string own;
+	for (char const * c = label; c != nullptr && *c != '\0'; ++c) {
+		own.push_back(static_cast<char16_t>(static_cast<unsigned char>(*c)));
+	}
+	return Save_Described(Text_Or(label, reinterpret_cast<WideChar const *>(own.c_str())));
+}
+
+void Show_Message(WideChar const * text)
+{
+	Say(text);
 }
 
 void Add_UI_Commands()

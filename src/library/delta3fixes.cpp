@@ -254,6 +254,7 @@ void Reset()
 	Reset_Preview();
 	Reset_Debug();
 	Reset_Scripts();
+	Reset_Variables();
 }
 
 } // namespace Delta3

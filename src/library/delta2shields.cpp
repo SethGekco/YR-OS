@@ -505,6 +505,8 @@ void Break(TechnoClass const * techno, Shield & shield, WarheadShield const * ke
 		// goes off on the shield's next update, not within the blow.
 		shield.Pending = keys != nullptr && keys->BreakWeapon != nullptr ? keys->BreakWeapon : shield.Type->BreakWeapon;
 	}
+	// Delta 3 trigger event 600 (Phobos 0.3): its tag hears of the break.
+	Delta3::Raise_Shield_Broken(techno);
 }
 
 // Delta 3 BreakWeapon= (Phobos 0.3): fired at the techno. Modelled: the

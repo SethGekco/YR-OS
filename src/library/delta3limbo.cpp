@@ -23,6 +23,7 @@
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/library.h"
 #include "platform/stricmp.h"
 #include "runtime/vectorclass.h"
 #include "scenario/scenarioclass.h"
@@ -125,7 +126,7 @@ bool Numbers(INIClass * ini, char const * section, char const * key, std::vector
 // A percentage: "50%" is a half, a plain number taken as it is.
 double Percent(std::string const & word)
 {
-	double const value = std::atof(word.c_str());
+	double const value = Delta_Number(word.c_str(), nullptr);
 	return word.find('%') != std::string::npos ? value / 100.0 : value;
 }
 

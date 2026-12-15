@@ -3,6 +3,7 @@
 #include "library/alpha2.h"
 #include "library/alpha5.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "trigger/tagclass.h"
@@ -229,6 +230,13 @@ void ScenarioClass::UpdateCellLighting()
 // gamemd 0x689760 ScenarioClass::GetGlobalVariable(int, bool *) const (?)
 bool ScenarioClass::GetGlobalVariable(int index, bool * value) const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 numeric, unlimited variables (Phobos 0.3).
+		int const answer = Library::Delta3::Variable_Get(index, true, value);
+		if (answer != -1) {
+			return answer != 0;
+		}
+	}
 	if (index >= 0 && index < GlobalVariableCount) {
 		*value = GlobalVariables[index].Value;
 		return true;
@@ -239,6 +247,13 @@ bool ScenarioClass::GetGlobalVariable(int index, bool * value) const
 // gamemd 0x689A00 ScenarioClass::GetLocalVariable(int, bool *) const (?)
 bool ScenarioClass::GetLocalVariable(int index, bool * value) const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 numeric, unlimited variables (Phobos 0.3).
+		int const answer = Library::Delta3::Variable_Get(index, false, value);
+		if (answer != -1) {
+			return answer != 0;
+		}
+	}
 	if (index >= 0 && index < LocalVariableCount) {
 		*value = LocalVariables[index].Value;
 		return true;
@@ -271,6 +286,13 @@ CoordStruct * ScenarioClass::GetWaypointCoords3D(CoordStruct * result, int index
 // gamemd 0x689670 ScenarioClass::SetGlobalVariable(unsigned, bool) (?)
 bool ScenarioClass::SetGlobalVariable(unsigned index, bool value)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 numeric, unlimited variables (Phobos 0.3): 1 or 0.
+		int const answer = Library::Delta3::Variable_Set(static_cast<int>(index), true, value);
+		if (answer != -1) {
+			return answer != 0;
+		}
+	}
 	if (index >= static_cast<unsigned>(GlobalVariableCount)) {
 		return false;
 	}
@@ -286,6 +308,13 @@ bool ScenarioClass::SetGlobalVariable(unsigned index, bool value)
 // gamemd 0x689910 ScenarioClass::SetLocalVariable(unsigned, bool) (?)
 bool ScenarioClass::SetLocalVariable(unsigned index, bool value)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 numeric, unlimited variables (Phobos 0.3): 1 or 0.
+		int const answer = Library::Delta3::Variable_Set(static_cast<int>(index), false, value);
+		if (answer != -1) {
+			return answer != 0;
+		}
+	}
 	if (index >= static_cast<unsigned>(LocalVariableCount)) {
 		return false;
 	}

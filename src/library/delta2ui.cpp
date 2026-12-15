@@ -107,7 +107,7 @@ double Read_Share(INIClass * ini, char const * section, char const * key, double
 		return current;
 	}
 	char * end = nullptr;
-	double const read = std::strtod(value, &end);
+	double const read = Delta_Number(value, &end);
 	while (end != nullptr && (*end == ' ' || *end == '\t')) {
 		++end;
 	}

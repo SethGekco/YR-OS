@@ -111,6 +111,13 @@ int Gamma_Series();
 // no change of another family.
 int Delta_Series();
 
+// A decimal as the Phobos libraries' own readers take it ("0.5", the number
+// of "50%"): with Delta 3 (0.3.0.1 fixed its parsing "to match the game")
+// as INIClass::ReadDouble scans one, a float (single precision); before
+// it at double precision (strtod). `end` (may be null) gets where the
+// number's text stopped.
+double Delta_Number(char const * text, char ** end);
+
 // Chooses none (the executable's behavior throughout).
 void Clear();
 

@@ -206,7 +206,7 @@ double Read_Share(INIClass * ini, char const * section, char const * key, double
 	}
 	char * const text = Trim(value);
 	std::size_t const length = std::strlen(text);
-	double const number = std::atof(text);
+	double const number = Delta_Number(text, nullptr);
 	return length > 0 && text[length - 1] == '%' ? number / 100.0 : number;
 }
 

@@ -1,5 +1,6 @@
 // The scenario reader (Scenario.CPP): Read_Scenario and what it calls.
 
+#include "library/delta3.h"
 #include "scenario/scenarioclass.h"
 #include "cddrive/cd.h"
 #include "library/gamma1.h"
@@ -832,6 +833,10 @@ bool ScenarioClass::ReadScenarioINI(CCINIClass & ini, bool random)
 				}
 			}
 			rules.ReadString("VariableNames", key, nullptr, scenario->GlobalVariables[index].Name, 0x28); // +0x1C88, 0x29 each
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 unlimited variables (Phobos 0.3): every key.
+			Library::Delta3::Read_Variable_Names(&rules, true);
 		}
 	}
 	Game::CallBack();

@@ -3,6 +3,7 @@
 // is made on, from the disassembly.
 #include "trigger/tactionclass.h"
 
+#include "library/delta3.h"
 #include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -336,6 +337,11 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 			int const answer = Library::Gamma12::Trigger_Action(this, trigger, object);
 			if (answer != -1) {
 				return answer != 0;
+			}
+			// LIBRARY Delta3 (Phobos 0.3): actions 500 to 506.
+			int const third = Library::Delta3::Trigger_Action(this);
+			if (third != -1) {
+				return third != 0;
 			}
 		}
 		// Kind 0, AllowWin (0x0F) and everything above 0x91.

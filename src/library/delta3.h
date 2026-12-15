@@ -49,6 +49,8 @@ class WWMessageBox;
 struct WeaponStruct;
 struct ScriptActionNode;
 class TeamClass;
+class TActionClass;
+class TEventClass;
 
 namespace Library {
 namespace Delta3 {
@@ -681,6 +683,48 @@ bool Buildable_Terrain(ObjectClass const * object);
 unsigned Buildable_Bits(CellClass const * cell);
 void Clear_Buildable_Terrain(BuildingClass * building, CoordStruct const & coords);
 void Reset_Terrain();
+
+// Batch d-9b, numeric and unlimited trigger variables (delta3vars.cpp).
+// A variable holds a whole number; gamemd's 50 global and 100 local flags
+// keep its truth (not zero). One exists when it is gamemd's or
+// [VariableNames] lists it (Read_Variable_Names: the rules' globals in
+// ScenarioClass::Read_Scenario_INI and ReadGlobalVariableNames, the map's
+// locals in ReadVariableNames, every key). Variable_Get and Variable_Set
+// stand in for ScenarioClass's GetGlobalVariable, GetLocalVariable,
+// SetGlobalVariable and SetLocalVariable (-1 not ours; set and clear write
+// 1 and 0). Clear_Variables: Clear_Scenario's globals (and a load's
+// locals; the numbers are not in the save). Event_Attach and
+// Event_Occured: events 500 to 535 and 600 (TEventClass::GetAttachType and
+// HasOccured, after Gamma 12's; -1 not ours). Trigger_Action: actions 500
+// to 506 (TActionClass::Execute's default, after Gamma 12's; -1 not ours);
+// 500's save is made by Pending_Save after the frame's logic (the main
+// loop), through Trigger_Save (delta3sidebar.cpp, Quicksave's save).
+// Variable_Script: script actions 18000 to 18071 (Script_Step's first).
+// Show_Message puts a line in the message list.
+void Read_Variable_Names(INIClass * ini, bool global);
+void Clear_Variables(bool locals);
+int Variable_Get(int index, bool global, bool * value);
+int Variable_Set(int index, bool global, bool value);
+bool Variable(int index, bool global, int * value);
+bool Set_Variable(int index, bool global, int value);
+unsigned Event_Attach(int kind);
+int Event_Occured(TEventClass const * event, int raised);
+int Trigger_Action(TActionClass const * action);
+bool Variable_Script(TeamClass * team, ScriptActionNode const & node);
+void Pending_Save();
+bool Trigger_Save(char const * label);
+void Show_Message(WideChar const * text);
+void Reset_Variables();
+
+// Batch d-9c (delta3triggers.cpp): Super_Action, trigger actions 505 and
+// 506 (Trigger_Action's: a [SuperWeaponTypes] weapon of a house fired at a
+// cell or a waypoint, through Launch_Unready, delta3warheads.cpp: the
+// launch with the weapon's readiness lent, its charge left as it is).
+// Raise_Shield_Broken: event 600 on the techno's tag (Delta 2's shield
+// break, in the series).
+int Super_Action(TActionClass const * action);
+void Launch_Unready(SuperClass * super, CellStruct const & cell, bool isPlayer);
+void Raise_Shield_Broken(TechnoClass const * techno);
 void Reset_AI();
 void Reset();
 

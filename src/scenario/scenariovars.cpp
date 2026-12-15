@@ -3,6 +3,7 @@
 #include "cell/cellclass.h"
 #include "ini/iniclass.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/fixes.h"
@@ -102,6 +103,11 @@ bool ScenarioClass::ReadVariableNames(INIClass & ini)
 			variables[index].Value = std::atoi(flag) != 0; // +0x24B2
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 unlimited variables (Phobos 0.3): every key, the
+		// first value a number.
+		Library::Delta3::Read_Variable_Names(&ini, false);
+	}
 	return true;
 }
 
@@ -123,6 +129,10 @@ bool ScenarioClass::ReadGlobalVariableNames(INIClass & ini)
 			}
 		}
 		ini.ReadString(section, key, nullptr, GlobalVariables[index].Name, 0x28); // +0x1C88; 0x528A10
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 unlimited variables (Phobos 0.3): every key.
+		Library::Delta3::Read_Variable_Names(&ini, true);
 	}
 	return true;
 }

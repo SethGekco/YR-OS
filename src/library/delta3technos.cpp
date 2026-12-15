@@ -12,6 +12,7 @@
 #include "infantry/infantryclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/library.h"
 #include "scenario/scenarioclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -82,9 +83,9 @@ double Share(char * text)
 	char * const value = Trim(text);
 	std::size_t const length = std::strlen(value);
 	if (length > 0 && value[length - 1] == '%') {
-		return std::atof(value) / 100.0;
+		return Delta_Number(value, nullptr) / 100.0;
 	}
-	return std::atof(value);
+	return Delta_Number(value, nullptr);
 }
 
 // The art's <name>FLH.BurstN= from N = 0 on, until neither the plain nor

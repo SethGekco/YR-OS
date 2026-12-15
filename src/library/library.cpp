@@ -29,6 +29,7 @@
 #include "library/gamma8.h"
 #include "library/gamma9.h"
 #include "platform/stricmp.h"
+#include "runtime/fpu.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
@@ -249,6 +250,24 @@ int Gamma_Series()
 		return 2;
 	}
 	return Active(Id::Gamma1) ? 1 : 0;
+}
+
+double Delta_Number(char const * text, char ** end)
+{
+	char * stop = nullptr;
+	double const wide = std::strtod(text, &stop);
+	if (end != nullptr) {
+		*end = stop;
+	}
+	if (Delta_Series() < 3) {
+		return wide;
+	}
+	float single = 0.0f;
+	{
+		FPU::Nearest const nearest; // the C runtime's text to float, as ReadDouble's
+		std::sscanf(text, "%f", &single);
+	}
+	return static_cast<double>(single);
 }
 
 int Delta_Series()

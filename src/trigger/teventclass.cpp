@@ -4,6 +4,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
 #include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -101,6 +102,8 @@ unsigned TEventClass::GetAttachType(int eventKind)
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma12 trigger events 62 to 88 (Ares 3.0).
 		flags |= Library::Gamma12::Event_Attach(eventKind);
+		// LIBRARY Delta3 events 500 to 535 and 600 (Phobos 0.3).
+		flags |= Library::Delta3::Event_Attach(eventKind);
 	}
 	return flags;
 }
@@ -277,6 +280,11 @@ bool TEventClass::HasOccured(int eventKind, HouseClass * house, ObjectClass * ob
 		int const answer = Library::Gamma12::Event_Occured(this, eventKind, house, persistent);
 		if (answer != -1) {
 			return answer != 0;
+		}
+		// LIBRARY Delta3 events 500 to 535 and 600 (Phobos 0.3).
+		int const variable = Library::Delta3::Event_Occured(this, eventKind);
+		if (variable != -1) {
+			return variable != 0;
 		}
 	}
 

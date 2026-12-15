@@ -97,6 +97,7 @@ for the community libraries where an extension raised a limit
 | Map size | cells indexed `y * 512 + x`; `MaxWidth`/`MaxHeight` 0x200 | `map/mapclass.h` | high: the owner's goal for the new engine is far larger maps | logic, layout, format (maps, saves) |
 | Threat grid | 130 x 130 blocks (`ThreatPosedEstimates`) | `house/houseclass.h` (+0x57E4) | high with larger maps | layout, save |
 | Crates | 256 | `map/mapclass.h` (+0x158) | low | layout, save |
+| Trigger variables | 50 global (the rules' `[VariableNames]`, its first 50 keys) and 100 local (the map's, its first 100 keys), each a set-or-clear flag | `scenario/scenarioclass.h` (`GlobalVariableCount`, `LocalVariableCount`, `ScenarioVariable`) | medium: Phobos 0.3 made both unlimited and whole numbers (library Delta 3: `src/library/delta3vars.cpp`, a side table beside gamemd's flags) | layout, format (saves) |
 | Waypoints | 702 (A to ZZ) | `scenario/scenarioclass.h` (`WaypointCount`) | medium: Phobos 0.2 read 0 to 2,147,483,647 (library Delta 2: `src/library/delta2waypoints.cpp`, letters past ZZ from AAA) | layout, format (maps) |
 | Cell spread radius | 11 (`NumCells[12]`, `CellSpreadTable[369]`): `CellSpread=` and `Sight=` | `map/cellspread.h` | high: RockPatch raised it, then put it back; 1.07 raised `CellSpread=` to 100 (library Alpha 4: DamageArea's rings from a wider table, `library/alpha4warheads.cpp`); Ares 0.6 replaced the table (library Gamma 6: ring 11 by the rule and rings to 255, `library/gamma6spread.cpp`), and lifted `Sight=` past 10 the same way (library Gamma 6: to 252, an octagonal field; MapClass::RevealArea1 to 3) | logic, tables |
 | Aircraft tracker grid | 20 x 20 | `aircraft/aircrafttrackerclass.h` | medium with larger maps | layout |
@@ -157,5 +158,6 @@ the gap generator's 127 cells (`GapRadiusInCells=`,
 screens of any size from 16-bit PCX files (library Delta 1); Phobos 0.2
 read waypoints 0 to 2,147,483,647 (library Delta 2), let
 `InfiniteMindControl=` with `Damage=1` hold more than one victim and
-capped `Strafing.Shots=` at gamemd's five. Add the other families'
+capped `Strafing.Shots=` at gamemd's five; Phobos 0.3 made the trigger
+variables unlimited whole numbers (library Delta 3). Add the other families'
 raised limits here as their libraries are built.

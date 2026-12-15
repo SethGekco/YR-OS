@@ -22,6 +22,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "kamikaze/kamikaze.h"
 #include "layer/logicclass.h"
+#include "library/delta3.h"
 #include "library/gamma10.h"
 #include "library/gamma3.h"
 #include "library/library.h"
@@ -662,6 +663,11 @@ void ScenarioClass::Load(IStream * stream)
 	Pack_Image(image.data());
 	stream->Read(image.data(), ImageSize, nullptr); // slot +0x0C
 	Unpack_Image(image.data());
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 numeric variables (Phobos 0.3): the loaded flags
+		// are the values (the numbers are not in the save).
+		Library::Delta3::Clear_Variables(true);
+	}
 	ConstructNoInit(); // 0x683560
 	SavedLists::Reader reader(stream);
 	SavedLists::Reset(AllowableUnits); // 0x68C200 with 0 and null, TypeList's vtable 0x7E4E18
@@ -722,6 +728,10 @@ void ScenarioClass::Clear_Scenario()
 			scenario->VariablesChanged = true;  // +0x34AA
 			TagClass::NotifyGlobalChanged(i);   // 0x6E57F0
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 numeric variables (Phobos 0.3): the globals' too.
+		Library::Delta3::Clear_Variables(false);
 	}
 
 	// A new tactical view (operator new 0xE18 and its constructor; null
