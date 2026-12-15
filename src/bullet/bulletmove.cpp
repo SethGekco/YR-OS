@@ -8,6 +8,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
 #include "library/gamma8.h"
@@ -71,7 +72,9 @@ bool BulletClass::MoveTo(CoordStruct const & where, Vector3D<double> const & vel
 		double const dz = static_cast<double>(where.Z - aim.Z);
 		float const distance = FPU::Chop_To_Float(Math::sqrt(SumOfSquares(dx, dy, dz)));
 		Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230 +0x218
-		int const spread = random.RandomRanged(0, RulesClass::Instance->BallisticScatter << 1); // +0x1734
+		// LIBRARY Delta4 BallisticScatter.Min=, .Max= (Phobos 0.4).
+		int const spread = Library::Points ? Library::Delta4::Flak_Spread(Type, random)
+			: random.RandomRanged(0, RulesClass::Instance->BallisticScatter << 1); // +0x1734
 		// The spread times the distance over the weapon's Range (+0x130;
 		// +0xB4), read unchecked.
 		int scatter = 0;

@@ -5,6 +5,7 @@
 #include "unit/unitclass.h"
 
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma10.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -171,11 +172,14 @@ void UnitClass::UpdatePosition(int how)
 			// paid out to the building's owner.
 			RaiseTag(here, 1, this);
 			CoordStruct where;
-			if (GetTechnoType()->VoiceDie.Count > 0 && Owner->IsControlledByCurrentPlayer()) { // slot 33; +0x4CC; 0x50B6F0
+			// LIBRARY Delta4 Grinding.PlayDieSound=no (Phobos 0.4): neither.
+			if (GetTechnoType()->VoiceDie.Count > 0 && Owner->IsControlledByCurrentPlayer() // slot 33; +0x4CC; 0x50B6F0
+				&& !(Library::Points && Library::Delta4::Grinder_Silent(here))) {
 				where = Location; // +0x9C
 				PlayRandomOf(GetTechnoType()->VoiceDie, where);
 			}
-			if (GetTechnoType()->DieSound.Count > 0) { // +0x520
+			if (GetTechnoType()->DieSound.Count > 0 // +0x520
+				&& !(Library::Points && Library::Delta4::Grinder_Silent(here))) {
 				where = Location;
 				PlayRandomOf(GetTechnoType()->DieSound, where);
 			}
@@ -526,8 +530,9 @@ void UnitClass::UpdatePosition(int how)
 			VocClass::PlayAt(overlay->CrushSound, *GetCoords(&coords), nullptr); // +0x1F0
 			cell->DamageWall(-1); // 0x480CB0
 			IsCrushingSomething = false; // +0x6B5
-			RockingForwardsPerFrame = FPU::Chop_To_Float(
-				FPU::Chop_Add(static_cast<double>(RockingForwardsPerFrame), static_cast<double>(0.02f))); // +0x334; 0x7F4E38
+			// LIBRARY Delta4 CrushOverlayExtraForwardTilt= (Phobos 0.4).
+			RockingForwardsPerFrame = FPU::Chop_To_Float(FPU::Chop_Add(static_cast<double>(RockingForwardsPerFrame),
+				static_cast<double>(Library::Points ? Library::Delta4::Crush_Overlay_Tilt(this) : 0.02f))); // +0x334; 0x7F4E38
 		}
 	}
 	TryCrushCell(*GetMapCoords(&buffer), false); // slots 110, 333

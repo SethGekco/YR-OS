@@ -4,7 +4,8 @@
 // UnitAbsorb=/InfantryAbsorb=) and the soldier's and the engineer's
 // cursors; Grinding.Sound=; Grinding.Weapon='s ROF= through a recorder;
 // Grinding.DisplayRefund= (.Houses=) as Gamma 7's rising texts; the
-// self-heal caps, SelfHealGainType= and the Pips.SelfHeal.* sign. The hooks
+// self-heal caps, SelfHealGainType= and the Pips.SelfHeal.* sign; Delta 4's
+// GainSelfHealAllowMultiplayPassive= (Phobos 0.4). The hooks
 // in BuildingClass's QueryCanEnter answer, the position updates,
 // TechnoClass::Update and the pip drawing are checked by the code review.
 
@@ -381,6 +382,27 @@ void TestHeal()
 	tank.Health = 200;
 	Library::Delta3::Heal_Pip(&tank, &show, &flash, &pip, &x, &y);
 	Check("unhurt: shown, not flashing", show && !flash);
+
+	// Delta 4 GainSelfHealAllowMultiplayPassive=no (Phobos 0.4): none for a
+	// MultiplayPassive=yes house, neither the healing nor the sign.
+	ini.WriteString("General", "GainSelfHealAllowMultiplayPassive", "no");
+	Read({Library::Id::Delta4}, ini, types);
+	Unsorted::CurrentFrame = 500;
+	hurt();
+	Library::Delta3::Self_Heal(&tank);
+	CheckIs("delta4: not passive: healed", tank.Health, 110);
+	houses.Own.Type->MultiplayPassive = true;
+	hurt();
+	Library::Delta3::Self_Heal(&tank);
+	Library::Delta3::Self_Heal(&man);
+	Check("delta4: a passive house: none", tank.Health == 100 && man.Health == 100);
+	Library::Delta3::Heal_Pip(&tank, &show, &flash, &pip, &x, &y);
+	Check("delta4: ... and no sign", !show);
+	Read({Library::Id::Delta3}, ini, types);
+	hurt();
+	Library::Delta3::Self_Heal(&tank);
+	CheckIs("delta3: the key not read", tank.Health, 110);
+	houses.Own.Type->MultiplayPassive = false;
 
 	rules.SelfHealUnitFrames = saved[0];
 	rules.SelfHealUnitAmount = saved[1];

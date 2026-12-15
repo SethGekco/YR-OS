@@ -493,7 +493,9 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 				}
 			}
 			WeaponTypeClass const * const weapon = GetWeapon(CurrentWeaponNumber)->WeaponType; // slot 254; +0x138
-			if (GetTechnoType()->Explodes || HasAbility(EXPLODES) || (weapon != nullptr && weapon->Suicide)) { // +0xD15; +0x144
+			// LIBRARY Delta4 Explodes.DuringBuildup=no (Phobos 0.4).
+			if ((Library::Points ? Library::Delta4::Explodes(this) : GetTechnoType()->Explodes) || HasAbility(EXPLODES) // +0xD15
+				|| (weapon != nullptr && weapon->Suicide)) { // +0x144
 				// The passengers die with it (LIBRARY Delta3
 				// Explodes.KillPassengers= (Phobos 0.3): unless spared).
 				while (Passengers.FirstPassenger != nullptr // +0x118

@@ -7,6 +7,7 @@
 #include "graphics/matrix3dmath.h"
 #include "house/houseclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma11.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -927,9 +928,12 @@ void JumpjetLocomotionClass::Process_Crashing()
 		Crash = FPU::Chop_To_Float(FPU::Chop_Add(static_cast<double>(Crash), 1.0)); // 0x7E2AC8
 	} else {
 		where.Z = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(where.Z), static_cast<double>(Crash)));
-		DirStruct facing = LocomotionFacing.Current(); // +0x54; 0x4C93D0
-		facing.Raw = static_cast<unsigned short>(facing.Raw + 0x2D00);
-		LocomotionFacing.SetDesired(facing); // 0x4C9220
+		// LIBRARY Delta4 JumpjetRotateOnCrash=no (Phobos 0.4): no spin.
+		if (Library::Points ? Library::Delta4::Jumpjet_Spins(object) : true) {
+			DirStruct facing = LocomotionFacing.Current(); // +0x54; 0x4C93D0
+			facing.Raw = static_cast<unsigned short>(facing.Raw + 0x2D00);
+			LocomotionFacing.SetDesired(facing); // 0x4C9220
+		}
 	}
 	// Whether it falls through a bridge's deck this step (from at or above
 	// it to below it): it then comes down on the deck.

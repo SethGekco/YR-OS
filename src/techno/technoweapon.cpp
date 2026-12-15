@@ -975,6 +975,8 @@ EBolt * TechnoClass::CreateEBolt(AbstractClass * target, WeaponTypeClass * weapo
 			Library::Gamma11::Bolt_Weapon(bolt, weapon);
 			// LIBRARY Delta2 Bolt.Disable1= to 3= (Phobos 0.2).
 			Library::Delta2::Mark_Bolt(bolt, weapon);
+			// LIBRARY Delta4 Bolt.Arcs= (Phobos 0.4).
+			Library::Delta4::Mark_Bolt_Arcs(bolt, weapon);
 		}
 	}
 	bolt->Fire(from, to, zAdjust); // 0x4C2A60

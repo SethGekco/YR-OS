@@ -1,0 +1,182 @@
+// Library Delta 4 (Phobos 0.4): techno sounds and small toggles
+// (docs/LIBRARIES.md "Delta 4"); delta4.h.
+//
+// [BuildingType] Grinding.PlayDieSound= (yes): the DieSound= and VoiceDie=
+// of what it grinds. [InfantryType] SlavesFreeSound= (default [AudioVisual]
+// SlavesFreeSound=): the sound when slaves of that type are freed (the
+// first one freed decides, as gamemd plays the sound once).
+// [TechnoType] VoiceCreated=: played for its owner when one leaves a
+// factory; IsVoiceCreatedGlobal= (no): played as the EVA plays, in place
+// of EVA_UnitReady. [TechnoType] JumpjetRotateOnCrash= (yes): a crashing
+// jumpjet spins. [TechnoType] Spawner.DelayFrames= (gamemd 9 for
+// MissileSpawn=yes, else 20): the frames between two launches.
+// [BuildingType] Explodes.DuringBuildup= (yes): no is Explodes=no while it
+// is built up or sold.
+
+#include "library/delta4.h"
+
+#include "audio/vocclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "house/houseclass.h"
+#include "ini/iniclass.h"
+#include "library/library.h"
+#include "mission/missioncontrolclass.h"
+#include "platform/stricmp.h"
+#include "rules/rulesclass.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+
+#include <cstring>
+#include <unordered_map>
+
+namespace Library {
+namespace Delta4 {
+
+namespace {
+
+struct TypeKeys
+{
+	bool GrindSounds = true;     // Grinding.PlayDieSound=
+	int SlavesFree = -2;         // SlavesFreeSound= (-2: [AudioVisual]'s)
+	int Created = -1;            // VoiceCreated=
+	bool CreatedGlobal = false;  // IsVoiceCreatedGlobal=
+	bool CrashSpins = true;      // JumpjetRotateOnCrash=
+	int SpawnDelay = -1;         // Spawner.DelayFrames= (-1: gamemd's)
+	bool ExplodesBuilding = true; // Explodes.DuringBuildup=
+};
+
+std::unordered_map<TechnoTypeClass const *, TypeKeys> types;
+
+TypeKeys const * Keys_Of(TechnoTypeClass const * type)
+{
+	if (types.empty() || type == nullptr || !In_Series()) {
+		return nullptr;
+	}
+	auto const found = types.find(type);
+	return found != types.end() ? &found->second : nullptr;
+}
+
+TypeKeys const * Keys_Of(TechnoClass const * techno)
+{
+	return techno != nullptr ? Keys_Of(techno->GetTechnoType()) : nullptr;
+}
+
+int Read_Sound(INIClass * ini, char const * section, char const * key, int current)
+{
+	char value[0x80];
+	if (ini->ReadString(section, key, "", value, sizeof(value)) <= 0) {
+		return current;
+	}
+	char * name = value;
+	while (*name == ' ' || *name == '\t') {
+		++name;
+	}
+	char * end = name + std::strlen(name);
+	while (end > name && (end[-1] == ' ' || end[-1] == '\t')) {
+		*--end = '\0';
+	}
+	return Platform_Stricmp(name, "none") == 0 ? -1 : VocClass::FindIndex(name);
+}
+
+} // namespace
+
+bool Grinder_Silent(BuildingClass const * grinder)
+{
+	TypeKeys const * const keys = grinder != nullptr ? Keys_Of(grinder->Type) : nullptr;
+	return keys != nullptr && !keys->GrindSounds;
+}
+
+int Slaves_Free_Sound(TechnoClass const * slave)
+{
+	TypeKeys const * const keys = Keys_Of(slave);
+	if (keys != nullptr && keys->SlavesFree != -2) {
+		return keys->SlavesFree;
+	}
+	return RulesClass::Instance->SlavesFreeSound;
+}
+
+bool Created_Voice_Global(TechnoClass const * techno)
+{
+	TypeKeys const * const keys = Keys_Of(techno);
+	if (keys == nullptr || !keys->CreatedGlobal || keys->Created < 0) {
+		return false;
+	}
+	VocClass::PlayGlobal(keys->Created, 0x2000, 1.0f);
+	return true;
+}
+
+void Created_Voice(TechnoClass * techno)
+{
+	TypeKeys const * const keys = Keys_Of(techno);
+	if (keys == nullptr || keys->CreatedGlobal || keys->Created < 0 || techno->Owner == nullptr
+		|| !techno->Owner->IsControlledByCurrentPlayer()) {
+		return;
+	}
+	techno->QueueVoice(keys->Created);
+}
+
+bool Jumpjet_Spins(ObjectClass const * object)
+{
+	if (object == nullptr || (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) {
+		return true;
+	}
+	TypeKeys const * const keys = Keys_Of(static_cast<TechnoClass const *>(object));
+	return keys == nullptr || keys->CrashSpins;
+}
+
+int Spawn_Delay(TechnoClass const * owner)
+{
+	TypeKeys const * const keys = Keys_Of(owner);
+	if (keys != nullptr && keys->SpawnDelay >= 0) {
+		return keys->SpawnDelay;
+	}
+	return owner->GetTechnoType()->MissileSpawn ? 9 : 20;
+}
+
+bool Explodes(TechnoClass const * techno)
+{
+	TechnoTypeClass const * const type = techno->GetTechnoType();
+	if (!type->Explodes) {
+		return false;
+	}
+	TypeKeys const * const keys = Keys_Of(type);
+	if (keys == nullptr || keys->ExplodesBuilding || techno->WhatAmI() != AbstractType::Building) {
+		return true;
+	}
+	Mission const mission = techno->GetCurrentMission();
+	return mission != Mission::Construction && mission != Mission::Selling;
+}
+
+void Read_Techno_Sounds(TechnoTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	char const * const section = type->ID;
+	static char const * const names[] = {"Grinding.PlayDieSound", "SlavesFreeSound", "VoiceCreated",
+		"IsVoiceCreatedGlobal", "JumpjetRotateOnCrash", "Spawner.DelayFrames", "Explodes.DuringBuildup"};
+	bool any = types.count(type) != 0;
+	for (char const * name : names) {
+		any = any || ini->Exists(section, name);
+	}
+	if (!any) {
+		return;
+	}
+	TypeKeys & keys = types[type];
+	keys.GrindSounds = ini->ReadBool(section, "Grinding.PlayDieSound", keys.GrindSounds);
+	keys.SlavesFree = Read_Sound(ini, section, "SlavesFreeSound", keys.SlavesFree);
+	keys.Created = Read_Sound(ini, section, "VoiceCreated", keys.Created);
+	keys.CreatedGlobal = ini->ReadBool(section, "IsVoiceCreatedGlobal", keys.CreatedGlobal);
+	keys.CrashSpins = ini->ReadBool(section, "JumpjetRotateOnCrash", keys.CrashSpins);
+	keys.SpawnDelay = ini->ReadInteger(section, "Spawner.DelayFrames", keys.SpawnDelay);
+	keys.ExplodesBuilding = ini->ReadBool(section, "Explodes.DuringBuildup", keys.ExplodesBuilding);
+}
+
+void Reset_Technos()
+{
+	types.clear();
+}
+
+} // namespace Delta4
+} // namespace Library

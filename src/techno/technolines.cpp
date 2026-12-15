@@ -4,6 +4,7 @@
 
 #include "techno/technoclass.h"
 
+#include "library/delta4.h"
 #include "library/gamma6.h"
 #include "runtime/fixes.h"
 #include "anim/animclass.h"
@@ -356,7 +357,9 @@ void TechnoClass::DrawExtras(Point2D const * location, RectangleStruct const * b
 		if (Marker_Point(*this, point)) {
 			if constexpr (Library::Points) {
 				// LIBRARY Gamma1 IvanBomb.Image= (Ares 0.1): the bomb's own
-				// shape.
+				// shape; Delta4 IvanBombAttachToCenter= (Phobos 0.4): over a
+				// building's centre.
+				Library::Delta4::Bomb_Point(this, &point);
 				SHPStruct * const shape = Library::Gamma1::Bomb_Image(AttachedBomb, RulesClass::Instance->BOMBCURS_SHP);
 				Draw_Marker(shape, AttachedBomb->GetCurrentFlickerFrame(), point, &DSurface::ViewBounds);
 			} else {

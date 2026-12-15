@@ -11,6 +11,7 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
@@ -497,7 +498,9 @@ void BuildingClass::Destory(unsigned unused, TechnoClass * killer, bool noSurviv
 
 	// An exploding building sets fire to exploding overlay beside it
 	// (north, east, south, west: the table at 0x818CB8).
-	if (Type->Explodes) { // +0xD15
+	// LIBRARY Delta4 Explodes.DuringBuildup=no (Phobos 0.4): not while built
+	// up or sold.
+	if (Library::Points ? Library::Delta4::Explodes(this) : Type->Explodes) { // +0xD15
 		static constexpr int Directions[4] = {0, 2, 4, 6};
 		for (int const direction : Directions) {
 			CoordStruct const from = Location;
@@ -565,7 +568,8 @@ void BuildingClass::Destory(unsigned unused, TechnoClass * killer, bool noSurviv
 	// Modelling: the timers' clock word (+0x52C) takes an uninitialized
 	// stack word in the executable (garbage C++ cannot reproduce, read by
 	// nothing: the clock carries no data); it is left alone.
-	if (GetCurrentMission() == Mission::Selling || Type->Explodes) { // slot 97
+	// LIBRARY Delta4 Explodes.DuringBuildup=no (Phobos 0.4).
+	if (GetCurrentMission() == Mission::Selling || (Library::Points ? Library::Delta4::Explodes(this) : Type->Explodes)) { // slot 97
 		C4Timer.Start(0); // +0x528; 0xA8ED84
 		Animation.Rate = 0; // +0x10C
 		Animation.Timer.Start(0); // +0x100

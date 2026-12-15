@@ -3304,15 +3304,24 @@ int TechnoClass::SelectWeapon(AbstractClass * target) const
 		? static_cast<TechnoClass *>(target) : nullptr;
 	if (GetTechnoType()->IsGattling) {
 		int const stage = CurrentGattlingStage;
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): the stage's own pair, an AA
+			// first weapon kept against the air, the second when the first
+			// cannot fire at the target.
+			int const picked = Library::Delta4::Gattling_Weapon(self, target, stage);
+			if (picked >= 0) {
+				return picked;
+			}
+		}
 		if (secondary->Projectile->AA && techno != nullptr && techno->IsInAir()) {
 			return stage * 2 + 1;
 		}
 		return stage * 2;
 	}
 	if constexpr (Library::Points) {
-		// LIBRARY Delta4 ForceWeapon.Cloaked=, ForceWeapon.Disguised=
-		// (Phobos 0.4).
-		int const forced = Library::Delta4::Forced_Weapon(this, techno);
+		// LIBRARY Delta4 ForceWeapon.Cloaked=, ForceWeapon.Disguised=,
+		// AAOnly=, AllowWeaponSelectAgainstWalls= (Phobos 0.4).
+		int const forced = Library::Delta4::Select_Weapon(this, target, primary, secondary);
 		if (forced >= 0) {
 			return forced;
 		}
@@ -3391,8 +3400,10 @@ int TechnoClass::SelectWeapon(AbstractClass * target) const
 					return 1;
 				}
 				if (secondary->Projectile->AA && techno->IsInAir()) {
-					// LIBRARY Delta3 NoSecondaryWeaponFallback= (Phobos 0.3).
-					return Library::Delta3::No_Secondary_Fallback(this) ? 0 : 1;
+					// LIBRARY Delta3 NoSecondaryWeaponFallback= (Phobos 0.3);
+					// Delta4 an AA primary kept, NoSecondaryWeaponFallback.
+					// AllowAA= (Phobos 0.4).
+					return Library::Delta4::Air_Weapon(this, primary);
 				}
 			}
 		}

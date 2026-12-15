@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "library/delta4.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -684,9 +685,12 @@ bool UnitClass::TryCrushCell(CellStruct const & cell, bool warn)
 	}
 	if (crushed) {
 		Uncloak(false); // slot 279
-		// A vehicle that crushed another rocks forward (from rest).
-		if (crushedVehicle && RockingForwardsPerFrame == 0.0f) { // +0x334; 0x7E1748
-			RockingForwardsPerFrame = -0.05f; // 0xBD4CCCCD
+		// A vehicle that crushed another rocks forward (from rest). LIBRARY
+		// Delta4 TiltsWhenCrushes.Vehicles=, CrushForwardTiltPerFrame=
+		// (Phobos 0.4).
+		if (crushedVehicle && RockingForwardsPerFrame == 0.0f // +0x334; 0x7E1748
+			&& !(Library::Points && !Library::Delta4::Tilts_When_Crushing(this, true, true))) {
+			RockingForwardsPerFrame = Library::Points ? Library::Delta4::Crush_Tilt(this, -0.05f) : -0.05f; // 0xBD4CCCCD
 		}
 	}
 	if constexpr (Library::Points) {

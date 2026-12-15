@@ -10,15 +10,47 @@
 // index): that weapon against a cloaked (or cloaking) target, a disguised
 // one, ahead of SelectWeapon's own choice (Delta 3's
 // ForceWeapon.Naval.Decloaked= is asked first).
+//
+// Projectile keys: AAOnly= (no): a weapon that fires at nothing but what is
+// in the air (TechnoClass::GetFireError, SelectWeapon's choice).
+// ClusterScatter.Min= and .Max= (cells, 1.0 and 2.0): where a Cluster=
+// projectile's further blasts go off (BulletClass::Explode).
+// BallisticScatter.Min= and .Max= (cells, 0 and [CombatDamage]
+// BallisticScatter=): a FlakScatter=yes Inviso=yes shot's spread before
+// the twofold and the shot's length (BulletClass::MoveTo; Ares 0.7's keys
+// of the same name scatter the arcing shots, Gamma 6).
+//
+// Weapon choice (TechnoClass::SelectWeapon): an AA secondary against a
+// target in the air no longer wins over an AA primary;
+// NoSecondaryWeaponFallback.AllowAA= (no) lets NoSecondaryWeaponFallback=
+// still give way to the AA secondary there. IsGattling=yes takes each
+// stage's pair (Weapon1/Weapon2, Weapon3/Weapon4 ...) the same way and
+// falls back to the stage's second weapon when the first cannot fire at
+// the target (CanTarget=, CanTargetHouses=, AAOnly=, its warhead's Verses
+// against the target's armor or shield). [CombatDamage]
+// AllowWeaponSelectAgainstWalls= (no): the secondary against a wall when
+// only its warhead has Wall=yes (not with NoSecondaryWeaponFallback=).
+// [Weapon] Bolt.Arcs= (8): how many times an electric bolt is bent (0, a
+// straight line; up to 32).
 
 #include "library/delta4.h"
 
+#include "bullettype/bullettypeclass.h"
+#include "cell/cellclass.h"
+#include "runtime/fpu.h"
+#include "ebolt/ebolt.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/alpha8.h"
+#include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/library.h"
+#include "overlaytype/overlaytypeclass.h"
+#include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
+#include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 
 #include <cstdio>
@@ -40,17 +72,36 @@ struct WeaponKeys
 	bool RofSet = false;
 	Range Rof;               // ROF.RandomDelay=
 	bool KickOut = true;     // KickOutPassengers=
+	int Arcs = 8;            // Bolt.Arcs=
 };
 
 struct TechnoKeys
 {
-	int Cloaked = -1;   // ForceWeapon.Cloaked=
-	int Disguised = -1; // ForceWeapon.Disguised=
+	int Cloaked = -1;     // ForceWeapon.Cloaked=
+	int Disguised = -1;   // ForceWeapon.Disguised=
+	bool AllowAA = false; // NoSecondaryWeaponFallback.AllowAA=
+};
+
+struct ProjectileKeys
+{
+	bool AAOnly = false;      // AAOnly=
+	double ClusterMin = 1.0;  // ClusterScatter.Min= (cells)
+	double ClusterMax = 2.0;  // ClusterScatter.Max=
+	bool ClusterSet = false;
+	double FlakMin = 0.0;     // BallisticScatter.Min= (cells)
+	double FlakMax = -1.0;    // BallisticScatter.Max= (-1: [CombatDamage]'s)
+	bool FlakSet = false;
 };
 
 std::unordered_map<WeaponTypeClass const *, WeaponKeys> weapons;
 std::unordered_map<TechnoTypeClass const *, TechnoKeys> technos;
+std::unordered_map<BulletTypeClass const *, ProjectileKeys> projectiles;
+std::unordered_map<EBolt const *, int> bolts;
 Range combat; // [CombatDamage] ROF.RandomDelay=
+bool wallSelect = false; // [CombatDamage] AllowWeaponSelectAgainstWalls=
+
+// Most bends a bolt takes (EBolt::Draw keeps that many parts).
+int const MostArcs = 32;
 
 WeaponKeys const * Keys_Of(WeaponTypeClass const * weapon)
 {
@@ -80,6 +131,68 @@ bool Read_Range(INIClass * ini, char const * section, char const * key, Range & 
 	range.Low = low < high ? low : high;
 	range.High = low < high ? high : low;
 	return true;
+}
+
+ProjectileKeys const * Projectile_Keys(WeaponTypeClass const * weapon)
+{
+	if (projectiles.empty() || weapon == nullptr || weapon->Projectile == nullptr || !In_Series()) {
+		return nullptr;
+	}
+	auto const found = projectiles.find(weapon->Projectile);
+	return found != projectiles.end() ? &found->second : nullptr;
+}
+
+TechnoKeys const * Techno_Keys(TechnoClass const * techno)
+{
+	if (technos.empty() || techno == nullptr) {
+		return nullptr;
+	}
+	auto const found = technos.find(techno->GetTechnoType());
+	return found != technos.end() ? &found->second : nullptr;
+}
+
+bool In_Air(AbstractClass const * target)
+{
+	return target != nullptr && target->IsInAir();
+}
+
+// AAOnly=: only at what is in the air.
+bool Air_Allowed(WeaponTypeClass const * weapon, AbstractClass const * target)
+{
+	ProjectileKeys const * const keys = Projectile_Keys(weapon);
+	return keys == nullptr || !keys->AAOnly || In_Air(target);
+}
+
+// Whether a weapon of `techno` can fire at the target: CanTarget=,
+// CanTargetHouses=, AAOnly= and its warhead's Verses against the target's
+// armor (a shield's, Delta 2).
+bool Fires_At(TechnoClass const * techno, WeaponTypeClass const * weapon, AbstractClass * target)
+{
+	if (weapon == nullptr || weapon->Warhead == nullptr) {
+		return false;
+	}
+	if (!Delta3::Can_Target(techno, weapon, target) || !Air_Allowed(weapon, target)) {
+		return false;
+	}
+	if ((target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) {
+		return true;
+	}
+	TechnoClass const * const foe = static_cast<TechnoClass const *>(target);
+	return Alpha8::Verse(weapon->Warhead, Delta2::Armor_Of(foe, foe->GetTechnoType()->Armor, weapon->Warhead)) != 0.0;
+}
+
+bool Is_Wall(AbstractClass const * target)
+{
+	if (target == nullptr || target->WhatAmI() != AbstractType::Cell) {
+		return false;
+	}
+	int const index = static_cast<CellClass const *>(target)->OverlayTypeIndex;
+	return index >= 0 && index < OverlayTypeClass::Array.Count && OverlayTypeClass::Array.Items[index]->Wall;
+}
+
+int Leptons(double cells)
+{
+	return FPU::Ftol(FPU::Chop_Multiply(cells, 256.0));
 }
 
 } // namespace
@@ -124,6 +237,151 @@ int Forced_Weapon(TechnoClass const * techno, TechnoClass const * target)
 	return -1;
 }
 
+int Select_Weapon(TechnoClass const * techno, AbstractClass * target, WeaponTypeClass const * primary,
+	WeaponTypeClass const * secondary)
+{
+	if (!In_Series() || techno == nullptr || target == nullptr) {
+		return -1;
+	}
+	if ((target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) {
+		int const forced = Forced_Weapon(techno, static_cast<TechnoClass const *>(target));
+		if (forced >= 0) {
+			return forced;
+		}
+	}
+	if (!projectiles.empty()) {
+		bool const first = Air_Allowed(primary, target);
+		bool const second = Air_Allowed(secondary, target);
+		if (first != second) {
+			return first || Delta3::No_Secondary_Fallback(techno) ? 0 : 1;
+		}
+	}
+	if (wallSelect && primary != nullptr && secondary != nullptr && primary->Warhead != nullptr
+		&& secondary->Warhead != nullptr && !primary->Warhead->Wall && secondary->Warhead->Wall
+		&& Is_Wall(target) && !Delta3::No_Secondary_Fallback(techno)) {
+		return 1;
+	}
+	return -1;
+}
+
+int Air_Weapon(TechnoClass const * techno, WeaponTypeClass const * primary)
+{
+	bool const noFallback = Delta3::No_Secondary_Fallback(techno);
+	if (!In_Series()) {
+		return noFallback ? 0 : 1;
+	}
+	if (primary != nullptr && primary->Projectile != nullptr && primary->Projectile->AA) {
+		return 0;
+	}
+	TechnoKeys const * const keys = Techno_Keys(techno);
+	return noFallback && !(keys != nullptr && keys->AllowAA) ? 0 : 1;
+}
+
+int Gattling_Weapon(TechnoClass * techno, AbstractClass * target, int stage)
+{
+	if (!In_Series() || techno == nullptr || target == nullptr) {
+		return -1;
+	}
+	WeaponStruct const * const firstSlot = techno->GetWeapon(stage * 2);
+	WeaponStruct const * const secondSlot = techno->GetWeapon(stage * 2 + 1);
+	WeaponTypeClass const * const first = firstSlot != nullptr ? firstSlot->WeaponType : nullptr;
+	WeaponTypeClass const * const second = secondSlot != nullptr ? secondSlot->WeaponType : nullptr;
+	if (first == nullptr || second == nullptr || first->Projectile == nullptr || second->Projectile == nullptr) {
+		return -1;
+	}
+	bool const techno_target = (target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0;
+	if (techno_target && second->Projectile->AA && target->IsInAir()) {
+		return first->Projectile->AA ? stage * 2 : stage * 2 + 1;
+	}
+	if (!Fires_At(techno, first, target) && Fires_At(techno, second, target)) {
+		return stage * 2 + 1;
+	}
+	return stage * 2;
+}
+
+bool Can_Fire_At(WeaponTypeClass const * weapon, AbstractClass const * target)
+{
+	return Air_Allowed(weapon, target);
+}
+
+int Cluster_Distance(BulletTypeClass const * type)
+{
+	Randomizer & random = ScenarioClass::Instance->Random;
+	if (projectiles.empty() || type == nullptr || !In_Series()) {
+		return random.RandomRanged(0x100, 0x200);
+	}
+	auto const found = projectiles.find(type);
+	if (found == projectiles.end() || !found->second.ClusterSet) {
+		return random.RandomRanged(0x100, 0x200);
+	}
+	return random.RandomRanged(Leptons(found->second.ClusterMin), Leptons(found->second.ClusterMax));
+}
+
+int Flak_Spread(BulletTypeClass const * type, Randomizer & random)
+{
+	int const global = RulesClass::Instance != nullptr ? RulesClass::Instance->BallisticScatter : 0;
+	if (projectiles.empty() || type == nullptr || !In_Series()) {
+		return random.RandomRanged(0, global << 1);
+	}
+	auto const found = projectiles.find(type);
+	if (found == projectiles.end() || !found->second.FlakSet) {
+		return random.RandomRanged(0, global << 1);
+	}
+	ProjectileKeys const & keys = found->second;
+	int const low = Leptons(keys.FlakMin);
+	int const high = keys.FlakMax >= 0.0 ? Leptons(keys.FlakMax) : global;
+	return random.RandomRanged(low << 1, high << 1);
+}
+
+void Mark_Bolt_Arcs(EBolt const * bolt, WeaponTypeClass const * weapon)
+{
+	WeaponKeys const * const keys = Keys_Of(weapon);
+	if (bolt != nullptr && keys != nullptr && keys->Arcs != 8) {
+		bolts[bolt] = keys->Arcs;
+	}
+}
+
+int Bolt_Arcs(EBolt const * bolt)
+{
+	if (bolts.empty()) {
+		return 8;
+	}
+	auto const found = bolts.find(bolt);
+	return found != bolts.end() ? found->second : 8;
+}
+
+void Forget_Bolt_Arcs(EBolt const * bolt)
+{
+	if (!bolts.empty()) {
+		bolts.erase(bolt);
+	}
+}
+
+void Read_Projectile(BulletTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	char const * const section = type->ID;
+	static char const * const names[] = {"AAOnly", "ClusterScatter.Min", "ClusterScatter.Max", "BallisticScatter.Min",
+		"BallisticScatter.Max"};
+	bool any = projectiles.count(type) != 0;
+	for (char const * name : names) {
+		any = any || ini->Exists(section, name);
+	}
+	if (!any) {
+		return;
+	}
+	ProjectileKeys & keys = projectiles[type];
+	keys.AAOnly = ini->ReadBool(section, "AAOnly", keys.AAOnly);
+	keys.ClusterSet = keys.ClusterSet || ini->Exists(section, "ClusterScatter.Min") || ini->Exists(section, "ClusterScatter.Max");
+	keys.ClusterMin = ini->ReadDouble(section, "ClusterScatter.Min", keys.ClusterMin);
+	keys.ClusterMax = ini->ReadDouble(section, "ClusterScatter.Max", keys.ClusterMax);
+	keys.FlakSet = keys.FlakSet || ini->Exists(section, "BallisticScatter.Min") || ini->Exists(section, "BallisticScatter.Max");
+	keys.FlakMin = ini->ReadDouble(section, "BallisticScatter.Min", keys.FlakMin);
+	keys.FlakMax = ini->ReadDouble(section, "BallisticScatter.Max", keys.FlakMax);
+}
+
 void Read_Weapon_Firing(WeaponTypeClass const * weapon, INIClass * ini)
 {
 	if (!In_Series() || weapon == nullptr || ini == nullptr) {
@@ -131,12 +389,14 @@ void Read_Weapon_Firing(WeaponTypeClass const * weapon, INIClass * ini)
 	}
 	char const * const section = weapon->ID;
 	if (weapons.count(weapon) == 0 && !ini->Exists(section, "ROF.RandomDelay")
-		&& !ini->Exists(section, "KickOutPassengers")) {
+		&& !ini->Exists(section, "KickOutPassengers") && !ini->Exists(section, "Bolt.Arcs")) {
 		return;
 	}
 	WeaponKeys & keys = weapons[weapon];
 	keys.RofSet = Read_Range(ini, section, "ROF.RandomDelay", keys.Rof) || keys.RofSet;
 	keys.KickOut = ini->ReadBool(section, "KickOutPassengers", keys.KickOut);
+	int const arcs = ini->ReadInteger(section, "Bolt.Arcs", keys.Arcs);
+	keys.Arcs = arcs < 0 ? 0 : arcs > MostArcs ? MostArcs : arcs;
 }
 
 void Read_Techno_Weapons(TechnoTypeClass const * type, INIClass * ini)
@@ -146,12 +406,13 @@ void Read_Techno_Weapons(TechnoTypeClass const * type, INIClass * ini)
 	}
 	char const * const section = type->ID;
 	if (technos.count(type) == 0 && !ini->Exists(section, "ForceWeapon.Cloaked")
-		&& !ini->Exists(section, "ForceWeapon.Disguised")) {
+		&& !ini->Exists(section, "ForceWeapon.Disguised") && !ini->Exists(section, "NoSecondaryWeaponFallback.AllowAA")) {
 		return;
 	}
 	TechnoKeys & keys = technos[type];
 	keys.Cloaked = ini->ReadInteger(section, "ForceWeapon.Cloaked", keys.Cloaked);
 	keys.Disguised = ini->ReadInteger(section, "ForceWeapon.Disguised", keys.Disguised);
+	keys.AllowAA = ini->ReadBool(section, "NoSecondaryWeaponFallback.AllowAA", keys.AllowAA);
 }
 
 void Read_Combat(CCINIClass * ini)
@@ -160,13 +421,17 @@ void Read_Combat(CCINIClass * ini)
 		return;
 	}
 	Read_Range(ini, "CombatDamage", "ROF.RandomDelay", combat);
+	wallSelect = ini->ReadBool("CombatDamage", "AllowWeaponSelectAgainstWalls", wallSelect);
 }
 
 void Reset_Weapons()
 {
 	weapons.clear();
 	technos.clear();
+	projectiles.clear();
+	bolts.clear();
 	combat = Range();
+	wallSelect = false;
 }
 
 } // namespace Delta4

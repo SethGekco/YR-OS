@@ -517,6 +517,7 @@ void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini)
 			Delta2::Read_Interceptable(type, ini);
 			Delta3::Read_Projectile(type, ini);
 			Delta3::Read_Projectile_Trails(type);
+			Delta4::Read_Projectile(type, ini);
 		}
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Bullet_Type(type, ini);
@@ -1037,6 +1038,7 @@ void Read_General(CCINIClass * ini)
 			Delta2::Read_Shield_Types(ini);
 			Delta4::Read_Shield_Crit(ini);
 			Delta4::Read_Combat(ini);
+			Delta4::Read_Toggles(ini);
 			Delta2::Read_Radiation_Types(ini);
 			Delta2::Read_UI_Rules(ini);
 			Delta3::Read_General(ini);

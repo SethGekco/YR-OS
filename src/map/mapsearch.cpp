@@ -5,6 +5,8 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "cell/cellclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
@@ -292,6 +294,13 @@ bool MapClass::PlaceRandomCrate()
 		CellStruct cell;
 		cell.X = static_cast<short>(bounds.Left + random.RandomRanged(0, bounds.Right - 1)); // 0x65C7E0
 		cell.Y = static_cast<short>(bounds.Top + random.RandomRanged(0, bounds.Bottom - 1));
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): evenly over the playable area,
+			// with CrateOnlyOnLand= only on land.
+			if (!Library::Delta4::Crate_Cell_Allowed(cell)) {
+				continue;
+			}
+		}
 		// As PlacePowerupCrate: afloat (speed type 5) on water, on foot
 		// (1) otherwise.
 		int const speedType = Instance.GetCellAt(cell)->Land == LandType::Water ? 5 : 1; // +0xEC

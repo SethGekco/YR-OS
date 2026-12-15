@@ -44,6 +44,7 @@ bool SpawnManagerClass::UpdateTarget()
 	return false;
 }
 
+#include "library/delta4.h"
 #include "library/gamma10.h"
 #include "library/gamma3.h"
 #include "library/gamma6.h"
@@ -523,7 +524,9 @@ void SpawnManagerClass::Update()
 				break;
 			}
 			// The next launch: 9 frames on for a missile carrier, else 20.
-			StartNodeTimer(SpawnTimer, Owner->GetTechnoType()->MissileSpawn ? 9 : 20); // slot 33; +0xD68
+			// LIBRARY Delta4 Spawner.DelayFrames= (Phobos 0.4).
+			StartNodeTimer(SpawnTimer, Library::Points ? Library::Delta4::Spawn_Delay(Owner)
+				: Owner->GetTechnoType()->MissileSpawn ? 9 : 20); // slot 33; +0xD68
 
 			// A missile from a weapon firing in bursts leaves from either
 			// side by turns: the burst index is the node's parity while it

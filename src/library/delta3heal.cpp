@@ -6,14 +6,18 @@
 // (33,-32), .Buildings.Offset= (15,10); [TechnoType] SelfHealGainType=
 // (none, infantry, units; not given: infantry and Organic vehicles from
 // InfantryGainSelfHeal, other vehicles from UnitsGainSelfHeal, aircraft and
-// buildings never); delta3.h.
+// buildings never); delta3.h. Delta 4 (Phobos 0.4): [General]
+// GainSelfHealAllowMultiplayPassive= (yes): no is no self-healing (and no
+// sign) for a MultiplayPassive=yes house's objects.
 
 #include "library/delta3.h"
 
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/library.h"
 #include "particle/particlesystemclass.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
@@ -35,6 +39,7 @@ enum { Pip_Infantry = 0, Pip_Units = 1, Pip_Buildings = 2 };
 std::unordered_map<TechnoTypeClass const *, int> gains; // SelfHealGainType=
 int infantryCap = 0; // InfantryGainSelfHealCap= (0: none)
 int unitsCap = 0;    // UnitsGainSelfHealCap=
+bool passiveHeals = true; // Delta 4 GainSelfHealAllowMultiplayPassive=
 int const defaultFrames[3][2] = {{13, 20}, {13, 20}, {13, 20}};
 int const defaultOffsets[3][2] = {{25, -35}, {33, -32}, {15, 10}};
 // Where gamemd draws the sign (an infantry, a vehicle); a building has no
@@ -46,6 +51,10 @@ int pipOffsets[3][2] = {{25, -35}, {33, -32}, {15, 10}};
 int Gain_Of(TechnoClass const * techno)
 {
 	TechnoTypeClass const * const type = techno->GetTechnoType();
+	if (!passiveHeals && Delta_Series() >= 4 && techno->Owner != nullptr && techno->Owner->Type != nullptr
+		&& techno->Owner->Type->MultiplayPassive) {
+		return Gain_None;
+	}
 	auto const found = gains.find(type);
 	if (found != gains.end()) {
 		return found->second;
@@ -113,6 +122,7 @@ void Read_Heal_General(CCINIClass * ini)
 	if (ini == CCINIClass::INI_Rules) {
 		infantryCap = 0;
 		unitsCap = 0;
+		passiveHeals = true;
 		for (int i = 0; i < 3; ++i) {
 			for (int j = 0; j < 2; ++j) {
 				pipFrames[i][j] = defaultFrames[i][j];
@@ -122,6 +132,9 @@ void Read_Heal_General(CCINIClass * ini)
 	}
 	infantryCap = ini->ReadInteger("General", "InfantryGainSelfHealCap", infantryCap);
 	unitsCap = ini->ReadInteger("General", "UnitsGainSelfHealCap", unitsCap);
+	if (Delta_Series() >= 4) {
+		passiveHeals = ini->ReadBool("General", "GainSelfHealAllowMultiplayPassive", passiveHeals);
+	}
 	static char const * const kinds[] = {"Infantry", "Units", "Buildings"};
 	for (int i = 0; i < 3; ++i) {
 		char key[0x40];
@@ -202,6 +215,7 @@ void Reset_Heal()
 	gains.clear();
 	infantryCap = 0;
 	unitsCap = 0;
+	passiveHeals = true;
 	for (int i = 0; i < 3; ++i) {
 		for (int j = 0; j < 2; ++j) {
 			pipFrames[i][j] = defaultFrames[i][j];

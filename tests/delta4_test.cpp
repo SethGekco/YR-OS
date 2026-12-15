@@ -25,7 +25,13 @@
 #include "library/delta4.h"
 #include "library/library.h"
 #include "bullet/bulletclass.h"
+#include "bullettype/bullettypeclass.h"
+#include "cell/cellclass.h"
+#include "ebolt/ebolt.h"
+#include "overlaytype/overlaytypeclass.h"
 #include "map/mapclass.h"
+#include "mission/missioncontrolclass.h"
+#include "rules/rulesclass.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "super/superclass.h"
@@ -36,6 +42,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cmath>
+#include <initializer_list>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -762,6 +769,347 @@ void TestWeapons()
 	CheckIs("cleared: [CombatDamage]'s gone", Library::Delta4::ROF_Random_Delay(&plain) <= 2 ? 1 : 0, 1);
 }
 
+// Wave 4c2: weapon choice, AAOnly=, scatter, Bolt.Arcs=.
+struct Flier : FakeUnit
+{
+	bool IsInAir() const override { return Flying; }
+	bool Flying = false;
+};
+
+void TestSelection()
+{
+	BulletTypeClass & ground = *new BulletTypeClass("D4SGROUND"); // kept
+	BulletTypeClass & flak = *new BulletTypeClass("D4SFLAK"); // kept
+	flak.AA = true;
+	BulletTypeClass & skyOnly = *new BulletTypeClass("D4SSKY"); // kept
+	skyOnly.AA = true;
+	BulletTypeClass & burst = *new BulletTypeClass("D4SBURST"); // kept
+	WarheadTypeClass & plainHead = *new WarheadTypeClass("D4SWH"); // kept
+	WarheadTypeClass & wallHead = *new WarheadTypeClass("D4SWALL"); // kept
+	wallHead.Wall = true;
+	WarheadTypeClass & noHarm = *new WarheadTypeClass("D4SNOHARM"); // kept
+	for (double & verse : noHarm.Verses) {
+		verse = 0.0;
+	}
+	auto weapon = [](char const * id, BulletTypeClass & projectile, WarheadTypeClass & warhead) -> WeaponTypeClass & {
+		WeaponTypeClass & made = *new WeaponTypeClass(id); // kept
+		made.Projectile = &projectile;
+		made.Warhead = &warhead;
+		return made;
+	};
+	WeaponTypeClass & gun = weapon("D4SGUN", ground, plainHead);
+	WeaponTypeClass & sam = weapon("D4SSAM", flak, plainHead);
+	WeaponTypeClass & skyGun = weapon("D4SSKYGUN", skyOnly, plainHead);
+	WeaponTypeClass & breaker = weapon("D4SBREAK", ground, wallHead);
+	WeaponTypeClass & dud = weapon("D4SDUD", ground, noHarm);
+	WeaponTypeClass & zapper = weapon("D4SZAP", ground, plainHead);
+	UnitTypeClass & plainType = *new UnitTypeClass("D4SPLAIN"); // kept
+	UnitTypeClass & stubbornType = *new UnitTypeClass("D4SSTUB"); // kept
+	UnitTypeClass & lenientType = *new UnitTypeClass("D4SLEN"); // kept
+	UnitTypeClass & gatType = *new UnitTypeClass("D4SGAT"); // kept
+	gatType.IsGattling = true;
+	gatType.Weapon[0].WeaponType = &sam;   // stage 0: Weapon1, Weapon2
+	gatType.Weapon[1].WeaponType = &sam;
+	gatType.Weapon[2].WeaponType = &dud;   // stage 1: Weapon3, Weapon4
+	gatType.Weapon[3].WeaponType = &gun;
+	gatType.Weapon[4].WeaponType = &gun;   // stage 2: Weapon5, Weapon6
+	gatType.Weapon[5].WeaponType = &sam;
+	CCINIClass ini;
+	ini.WriteString("D4SSKY", "AAOnly", "yes");
+	ini.WriteString("D4SBURST", "ClusterScatter.Min", "3.0");
+	ini.WriteString("D4SBURST", "ClusterScatter.Max", "3.0");
+	ini.WriteString("D4SFLAK", "BallisticScatter.Min", "1.0");
+	ini.WriteString("D4SFLAK", "BallisticScatter.Max", "1.0");
+	ini.WriteString("D4SZAP", "Bolt.Arcs", "40");
+	ini.WriteString("D4SGUN", "Bolt.Arcs", "0");
+	ini.WriteString("D4SSTUB", "NoSecondaryWeaponFallback", "yes");
+	ini.WriteString("D4SLEN", "NoSecondaryWeaponFallback", "yes");
+	ini.WriteString("D4SLEN", "NoSecondaryWeaponFallback.AllowAA", "yes");
+	ini.WriteString("CombatDamage", "AllowWeaponSelectAgainstWalls", "yes");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (BulletTypeClass * type : {&ground, &flak, &skyOnly, &burst}) {
+			Library::Read_Bullet_Type(type, &ini);
+		}
+		for (WeaponTypeClass * made : {&gun, &sam, &skyGun, &breaker, &dud, &zapper}) {
+			Library::Read_Weapon_Type(made, &ini);
+		}
+		for (UnitTypeClass * type : {&plainType, &stubbornType, &lenientType, &gatType}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+		Library::Delta4::Read_Combat(&ini);
+	};
+	Flier shooter;
+	shooter.Type = &plainType;
+	Flier stubborn;
+	stubborn.Type = &stubbornType;
+	Flier lenient;
+	lenient.Type = &lenientType;
+	Flier gat;
+	gat.Type = &gatType;
+	Flier tank;
+	tank.Type = &plainType;
+	Flier jet;
+	jet.Type = &plainType;
+	jet.Flying = true;
+	OverlayTypeClass & wallType = *new OverlayTypeClass("D4SWALLO"); // kept
+	wallType.Wall = true;
+	OverlayTypeClass * overlays[1] = {&wallType};
+	OverlayTypeClass ** const oldItems = OverlayTypeClass::Array.Items;
+	int const oldCount = OverlayTypeClass::Array.Count;
+	OverlayTypeClass::Array.Items = overlays;
+	OverlayTypeClass::Array.Count = 1;
+	CellClass wall;
+	wall.OverlayTypeIndex = 0;
+	CellClass open;
+
+	read(Library::Id::Delta3);
+	CheckIs("delta3: no AAOnly= choice", Library::Delta4::Select_Weapon(&shooter, &tank, &skyGun, &gun), -1);
+	CheckIs("delta3: AA secondary against the air", Library::Delta4::Air_Weapon(&shooter, &sam), 1);
+	CheckIs("delta3: NoSecondaryWeaponFallback=", Library::Delta4::Air_Weapon(&stubborn, &gun), 0);
+	CheckIs("delta3: AllowAA= not read", Library::Delta4::Air_Weapon(&lenient, &gun), 0);
+	CheckIs("delta3: gamemd's gattling choice", Library::Delta4::Gattling_Weapon(&gat, &jet, 0), -1);
+	Check("delta3: AAOnly= fires at the ground", Library::Delta4::Can_Fire_At(&skyGun, &tank));
+	bool cluster = true;
+	for (int i = 0; i < 20; ++i) {
+		int const distance = Library::Delta4::Cluster_Distance(&burst);
+		cluster = cluster && distance >= 256 && distance <= 512;
+	}
+	Check("delta3: gamemd's cluster distance", cluster);
+	CheckIs("delta3: no wall choice", Library::Delta4::Select_Weapon(&shooter, &wall, &gun, &breaker), -1);
+
+	read(Library::Id::Delta4);
+	CheckIs("delta4: AAOnly= primary: the secondary on the ground", Library::Delta4::Select_Weapon(&shooter, &tank, &skyGun, &gun), 1);
+	CheckIs("delta4: ... but not with NoSecondaryWeaponFallback=", Library::Delta4::Select_Weapon(&stubborn, &tank, &skyGun, &gun), 0);
+	CheckIs("delta4: AAOnly= primary in the air: none", Library::Delta4::Select_Weapon(&shooter, &jet, &skyGun, &gun), -1);
+	CheckIs("delta4: AAOnly= secondary: the primary", Library::Delta4::Select_Weapon(&shooter, &tank, &gun, &skyGun), 0);
+	Check("delta4: AAOnly= not at the ground", !Library::Delta4::Can_Fire_At(&skyGun, &tank));
+	Check("delta4: AAOnly= at the air", Library::Delta4::Can_Fire_At(&skyGun, &jet));
+	Check("delta4: AAOnly= not at a cell", !Library::Delta4::Can_Fire_At(&skyGun, &open));
+	CheckIs("delta4: an AA primary kept against the air", Library::Delta4::Air_Weapon(&shooter, &sam), 0);
+	CheckIs("delta4: a ground primary: the AA secondary", Library::Delta4::Air_Weapon(&shooter, &gun), 1);
+	CheckIs("delta4: NoSecondaryWeaponFallback=", Library::Delta4::Air_Weapon(&stubborn, &gun), 0);
+	CheckIs("delta4: .AllowAA=yes gives way", Library::Delta4::Air_Weapon(&lenient, &gun), 1);
+	CheckIs("delta4: gattling stage 0, both AA: the first", Library::Delta4::Gattling_Weapon(&gat, &jet, 0), 0);
+	CheckIs("delta4: stage 2, AA second: the second", Library::Delta4::Gattling_Weapon(&gat, &jet, 2), 5);
+	CheckIs("delta4: stage 1, the first harmless: the second", Library::Delta4::Gattling_Weapon(&gat, &tank, 1), 3);
+	CheckIs("delta4: stage 2 on the ground: the first", Library::Delta4::Gattling_Weapon(&gat, &tank, 2), 4);
+	CheckIs("delta4: a wall: the Wall=yes secondary", Library::Delta4::Select_Weapon(&shooter, &wall, &gun, &breaker), 1);
+	CheckIs("delta4: open ground: none", Library::Delta4::Select_Weapon(&shooter, &open, &gun, &breaker), -1);
+	CheckIs("delta4: a wall, NoSecondaryWeaponFallback=", Library::Delta4::Select_Weapon(&stubborn, &wall, &gun, &breaker), -1);
+	CheckIs("delta4: both Wall=yes: none", Library::Delta4::Select_Weapon(&shooter, &wall, &breaker, &breaker), -1);
+	CheckIs("delta4: ClusterScatter= 3 cells", Library::Delta4::Cluster_Distance(&burst), 768);
+	cluster = true;
+	for (int i = 0; i < 20; ++i) {
+		int const distance = Library::Delta4::Cluster_Distance(&ground);
+		cluster = cluster && distance >= 256 && distance <= 512;
+	}
+	Check("delta4: unset: 1 to 2 cells", cluster);
+	CheckIs("delta4: BallisticScatter= 1 cell, twice", Library::Delta4::Flak_Spread(&flak, ScenarioClass::Instance->Random), 512);
+	{
+		EBolt zap;
+		EBolt straight;
+		EBolt plain;
+		Library::Delta4::Mark_Bolt_Arcs(&zap, &zapper);
+		Library::Delta4::Mark_Bolt_Arcs(&straight, &gun);
+		Library::Delta4::Mark_Bolt_Arcs(&plain, &sam);
+		CheckIs("delta4: Bolt.Arcs=40 held at 32", Library::Delta4::Bolt_Arcs(&zap), 32);
+		CheckIs("delta4: Bolt.Arcs=0", Library::Delta4::Bolt_Arcs(&straight), 0);
+		CheckIs("delta4: unset: 8", Library::Delta4::Bolt_Arcs(&plain), 8);
+	}
+	EBolt later;
+	CheckIs("delta4: a gone bolt forgotten", Library::Delta4::Bolt_Arcs(&later), 8);
+
+	OverlayTypeClass::Array.Items = oldItems;
+	OverlayTypeClass::Array.Count = oldCount;
+	for (Flier * unit : {&shooter, &stubborn, &lenient, &gat, &tank, &jet}) {
+		unit->Type = nullptr;
+	}
+	Library::Clear();
+	CheckIs("cleared: no choice", Library::Delta4::Select_Weapon(&shooter, &wall, &gun, &breaker), -1);
+}
+
+// Wave 4e: techno sounds and toggles.
+void TestTechnos()
+{
+	BuildingTypeClass & quiet = *new BuildingTypeClass("D4TQUIET"); // kept
+	BuildingTypeClass & loud = *new BuildingTypeClass("D4TLOUD"); // kept
+	BuildingTypeClass & bomb = *new BuildingTypeClass("D4TBOMB"); // kept
+	bomb.Explodes = true;
+	BuildingTypeClass & keg = *new BuildingTypeClass("D4TKEG"); // kept
+	keg.Explodes = true;
+	InfantryTypeClass & slave = *new InfantryTypeClass("D4TSLAVE"); // kept
+	UnitTypeClass & jet = *new UnitTypeClass("D4TJET"); // kept
+	UnitTypeClass & carrier = *new UnitTypeClass("D4TCARRY"); // kept
+	UnitTypeClass & launcher = *new UnitTypeClass("D4TLAUNCH"); // kept
+	launcher.MissileSpawn = true;
+	UnitTypeClass & plain = *new UnitTypeClass("D4TPLAIN"); // kept
+	CCINIClass ini;
+	ini.WriteString("D4TQUIET", "Grinding.PlayDieSound", "no");
+	ini.WriteString("D4TBOMB", "Explodes.DuringBuildup", "no");
+	ini.WriteString("D4TSLAVE", "SlavesFreeSound", "none");
+	ini.WriteString("D4TJET", "JumpjetRotateOnCrash", "no");
+	ini.WriteString("D4TCARRY", "Spawner.DelayFrames", "5");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&quiet, &loud, &bomb, &keg, &slave, &jet,
+				&carrier, &launcher, &plain}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+	};
+	FakeBuilding quietGrinder;
+	quietGrinder.Type = &quiet;
+	FakeBuilding loudGrinder;
+	loudGrinder.Type = &loud;
+	FakeBuilding bomber;
+	bomber.Type = &bomb;
+	FakeBuilding kegger;
+	kegger.Type = &keg;
+	FakeInfantry freed;
+	freed.Type = &slave;
+	FakeUnit jetUnit;
+	jetUnit.Type = &jet;
+	FakeUnit plainUnit;
+	plainUnit.Type = &plain;
+	FakeUnit carrierUnit;
+	carrierUnit.Type = &carrier;
+	FakeUnit launcherUnit;
+	launcherUnit.Type = &launcher;
+
+	read(Library::Id::Delta3);
+	Check("delta3: the grinder's sounds", !Library::Delta4::Grinder_Silent(&quietGrinder));
+	Check("delta3: the crash spins", Library::Delta4::Jumpjet_Spins(&jetUnit));
+	CheckIs("delta3: gamemd's 20 frames", Library::Delta4::Spawn_Delay(&carrierUnit), 20);
+	bomber.CurrentMission = Mission::Construction;
+	Check("delta3: Explodes= while built up", Library::Delta4::Explodes(&bomber));
+
+	read(Library::Id::Delta4);
+	Check("delta4: Grinding.PlayDieSound=no", Library::Delta4::Grinder_Silent(&quietGrinder));
+	Check("delta4: other grinders' sounds", !Library::Delta4::Grinder_Silent(&loudGrinder));
+	CheckIs("delta4: SlavesFreeSound=none", Library::Delta4::Slaves_Free_Sound(&freed), -1);
+	Check("delta4: JumpjetRotateOnCrash=no", !Library::Delta4::Jumpjet_Spins(&jetUnit));
+	Check("delta4: others spin", Library::Delta4::Jumpjet_Spins(&plainUnit));
+	CheckIs("delta4: Spawner.DelayFrames=5", Library::Delta4::Spawn_Delay(&carrierUnit), 5);
+	CheckIs("delta4: MissileSpawn=yes: 9", Library::Delta4::Spawn_Delay(&launcherUnit), 9);
+	CheckIs("delta4: unset: 20", Library::Delta4::Spawn_Delay(&plainUnit), 20);
+	Check("delta4: Explodes.DuringBuildup=no, built up: no", !Library::Delta4::Explodes(&bomber));
+	bomber.CurrentMission = Mission::Selling;
+	Check("delta4: ... sold: no", !Library::Delta4::Explodes(&bomber));
+	bomber.CurrentMission = Mission::Guard;
+	Check("delta4: ... standing: yes", Library::Delta4::Explodes(&bomber));
+	kegger.CurrentMission = Mission::Construction;
+	Check("delta4: unset: yes while built up", Library::Delta4::Explodes(&kegger));
+	Check("delta4: Explodes=no: no", !Library::Delta4::Explodes(&loudGrinder));
+	Check("delta4: no global voice without one", !Library::Delta4::Created_Voice_Global(&plainUnit));
+
+	for (FakeBuilding * building : {&quietGrinder, &loudGrinder, &bomber, &kegger}) {
+		building->Type = nullptr;
+	}
+	freed.Type = nullptr;
+	for (FakeUnit * unit : {&jetUnit, &plainUnit, &carrierUnit, &launcherUnit}) {
+		unit->Type = nullptr;
+	}
+	Library::Clear();
+}
+
+// Wave 4f: crates, crushing and Ivan bombs.
+void TestToggles()
+{
+	static RulesClass rules;
+	RulesClass * const savedRules = RulesClass::Instance;
+	RulesClass::Instance = &rules;
+	UnitTypeClass & tank = *new UnitTypeClass("D4FTANK"); // kept
+	tank.TiltsWhenCrushes = true;
+	UnitTypeClass & flat = *new UnitTypeClass("D4FFLAT"); // kept
+	flat.TiltsWhenCrushes = false;
+	UnitTypeClass & plain = *new UnitTypeClass("D4FPLAIN"); // kept
+	plain.TiltsWhenCrushes = true;
+	UnitTypeClass & always = *new UnitTypeClass("D4FALWAYS"); // kept
+	UnitTypeClass & never = *new UnitTypeClass("D4FNEVER"); // kept
+	CCINIClass ini;
+	ini.WriteString("D4FTANK", "TiltsWhenCrushes.Vehicles", "no");
+	ini.WriteString("D4FTANK", "CrushForwardTiltPerFrame", "-0.1");
+	ini.WriteString("D4FTANK", "CrushOverlayExtraForwardTilt", "0.5");
+	ini.WriteString("D4FTANK", "CrushSlowdownMultiplier", "0.75");
+	ini.WriteString("D4FFLAT", "TiltsWhenCrushes.Overlays", "yes");
+	ini.WriteString("D4FALWAYS", "CrateGoodie.RerollChance", "100%");
+	ini.WriteString("D4FNEVER", "CrateGoodie.RerollChance", "0.0");
+	ini.WriteString("CrateRules", "UnitCrateVehicleCap", "3");
+	ini.WriteString("CrateRules", "FreeMCV.CreditsThreshold", "200");
+	ini.WriteString("CombatDamage", "IvanBombAttachToCenter", "yes");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&tank, &flat, &plain, &always, &never}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+		Library::Read_General(&ini);
+	};
+	FakeUnit tankUnit;
+	tankUnit.Type = &tank;
+	FakeUnit flatUnit;
+	flatUnit.Type = &flat;
+	FakeUnit plainUnit;
+	plainUnit.Type = &plain;
+	HouseTypeClass & country = *new HouseTypeClass("D4FLAND"); // kept
+	HouseClass & house = *new HouseClass; // kept
+	house.Type = &country;
+	house.OwnedUnits = 4;
+	house.Balance = 1000;
+	rules.FreeMCV = true;
+
+	read(Library::Id::Delta3);
+	Check("delta3: a crushed vehicle tilts, as gamemd", Library::Delta4::Tilts_When_Crushing(&tankUnit, true, true));
+	Check("delta3: gamemd's tilt", Library::Delta4::Crush_Tilt(&tankUnit, -0.05f) == -0.05f);
+	Check("delta3: gamemd's 0.02 back", Library::Delta4::Crush_Overlay_Tilt(&tankUnit) == 0.02f);
+	Check("delta3: gamemd's 0.2 crawl", Library::Delta4::Crush_Slowdown(&tankUnit, 0.2) == 0.2);
+	Check("delta3: 4 vehicles: not capped at 50", !Library::Delta4::Unit_Crate_Capped(&house));
+	Check("delta3: 1000 credits: no MCV under 1500", !Library::Delta4::Free_MCV(&house));
+	Check("delta3: no rerolls", !Library::Delta4::Crate_Reroll(&always));
+	CoordStruct const there{1000, 2000, 30};
+	plainUnit.Location = there;
+	CoordStruct const bomb = Library::Delta4::Bomb_Coords(&plainUnit);
+	Check("delta3: the bomb at the target's place", bomb.X == 1000 && bomb.Y == 2000 && bomb.Z == 30);
+	Check("delta3: random crates anywhere", Library::Delta4::Crate_Cell_Allowed(CellStruct{1, 1}));
+
+	read(Library::Id::Delta4);
+	Check("delta4: TiltsWhenCrushes.Vehicles=no", !Library::Delta4::Tilts_When_Crushing(&tankUnit, true, true));
+	Check("delta4: overlays from TiltsWhenCrushes=", Library::Delta4::Tilts_When_Crushing(&tankUnit, false, false));
+	Check("delta4: TiltsWhenCrushes.Overlays=yes", Library::Delta4::Tilts_When_Crushing(&flatUnit, false, false));
+	Check("delta4: vehicles from TiltsWhenCrushes=no", !Library::Delta4::Tilts_When_Crushing(&flatUnit, true, true));
+	Check("delta4: unset: TiltsWhenCrushes=", Library::Delta4::Tilts_When_Crushing(&plainUnit, true, false));
+	Check("delta4: CrushForwardTiltPerFrame=", Library::Delta4::Crush_Tilt(&tankUnit, -0.05f) == -0.1f);
+	Check("delta4: unset: gamemd's", Library::Delta4::Crush_Tilt(&plainUnit, -0.02f) == -0.02f);
+	Check("delta4: CrushOverlayExtraForwardTilt=", Library::Delta4::Crush_Overlay_Tilt(&tankUnit) == 0.5f);
+	Check("delta4: CrushSlowdownMultiplier=", Library::Delta4::Crush_Slowdown(&tankUnit, 0.2) == 0.75);
+	Check("delta4: unset crawl", Library::Delta4::Crush_Slowdown(&plainUnit, 0.2) == 0.2);
+	Check("delta4: UnitCrateVehicleCap=3: capped", Library::Delta4::Unit_Crate_Capped(&house));
+	Check("delta4: FreeMCV.CreditsThreshold=200", Library::Delta4::Free_MCV(&house));
+	rules.FreeMCV = false;
+	Check("delta4: FreeMCV=no: none", !Library::Delta4::Free_MCV(&house));
+	rules.FreeMCV = true;
+	int draws = 0;
+	while (Library::Delta4::Crate_Reroll(&always)) {
+		++draws;
+	}
+	CheckIs("delta4: 100%: drawn again, at most 1000 times", draws, 1000);
+	Check("delta4: then again from the start", Library::Delta4::Crate_Reroll(&always));
+	Check("delta4: 0.0: kept", !Library::Delta4::Crate_Reroll(&never));
+	Check("delta4: unset: kept", !Library::Delta4::Crate_Reroll(&plain));
+	CoordStruct const unitBomb = Library::Delta4::Bomb_Coords(&plainUnit);
+	Check("delta4: a vehicle's bomb at its place", unitBomb.X == 1000 && unitBomb.Y == 2000);
+
+	ini.WriteString("CrateRules", "UnitCrateVehicleCap", "-1");
+	read(Library::Id::Delta4);
+	house.OwnedUnits = 5000;
+	Check("delta4: a negative cap: none", !Library::Delta4::Unit_Crate_Capped(&house));
+
+	for (FakeUnit * unit : {&tankUnit, &flatUnit, &plainUnit}) {
+		unit->Type = nullptr;
+	}
+	Library::Clear();
+	RulesClass::Instance = savedRules;
+}
+
 } // namespace
 
 int main()
@@ -780,6 +1128,9 @@ int main()
 	TestDamageKeys();
 	TestDetonation();
 	TestWeapons();
+	TestSelection();
+	TestTechnos();
+	TestToggles();
 	ScenarioClass::Instance = savedScenario;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

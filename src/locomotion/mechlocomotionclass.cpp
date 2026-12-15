@@ -5,6 +5,8 @@
 #include "foot/footclass.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -228,8 +230,11 @@ void MechNoteCrushing(FootClass * foot)
 		return;
 	}
 	foot->IsCrushingSomething = true; // +0x6B5
-	if (foot->GetTechnoType()->TiltsWhenCrushes) { // +0xD2B
-		foot->RockingForwardsPerFrame = -0.01f; // +0x334 (0xBC23D70A)
+	// LIBRARY Delta4 TiltsWhenCrushes.Overlays=, CrushForwardTiltPerFrame=
+	// (Phobos 0.4).
+	if (Library::Points ? Library::Delta4::Tilts_When_Crushing(foot, false, foot->GetTechnoType()->TiltsWhenCrushes)
+						: foot->GetTechnoType()->TiltsWhenCrushes) { // +0xD2B
+		foot->RockingForwardsPerFrame = Library::Points ? Library::Delta4::Crush_Tilt(foot, -0.01f) : -0.01f; // +0x334 (0xBC23D70A)
 	}
 }
 

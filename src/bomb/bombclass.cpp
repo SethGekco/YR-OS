@@ -1,5 +1,6 @@
 #include "bomb/bombclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "object/objectclass.h"
 
 #include "game/globals.h"
@@ -124,7 +125,9 @@ void BombClass::Detonate()
 	} else {
 		Target->BombVisible = false;
 		Harmless = true;
-		CoordStruct const where = Target->Location; // +0x9C
+		// LIBRARY Delta4 IvanBombAttachToCenter= (Phobos 0.4): a building's
+		// centre.
+		CoordStruct const where = Library::Points ? Library::Delta4::Bomb_Coords(Target) : Target->Location; // +0x9C
 		RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma1 IvanBomb.Damage=, IvanBomb.Warhead= (Ares

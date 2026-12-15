@@ -3,6 +3,7 @@
 #include "library/alpha8.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -141,6 +142,10 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 	if constexpr (Library::Points) {
 		// LIBRARY Delta3 CanTarget=, CanTargetHouses= (Phobos 0.3).
 		if (!Library::Delta3::Can_Target(this, weapon, target)) {
+			return ILLEGAL;
+		}
+		// LIBRARY Delta4 AAOnly= (Phobos 0.4).
+		if (!Library::Delta4::Can_Fire_At(weapon, target)) {
 			return ILLEGAL;
 		}
 	}

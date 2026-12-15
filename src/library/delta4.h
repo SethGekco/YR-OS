@@ -14,10 +14,13 @@ class AnimTypeClass;
 class BuildingClass;
 class BuildingTypeClass;
 class BulletClass;
+class BulletTypeClass;
 class CCINIClass;
+class EBolt;
 class HouseClass;
 class INIClass;
 class ObjectClass;
+class Randomizer;
 class TechnoClass;
 class TechnoTypeClass;
 class UnitClass;
@@ -135,6 +138,75 @@ void Read_Weapon_Firing(WeaponTypeClass const * weapon, INIClass * ini);
 void Read_Techno_Weapons(TechnoTypeClass const * type, INIClass * ini);
 void Read_Combat(CCINIClass * ini);
 void Reset_Weapons();
+
+// SelectWeapon's choices (delta4weapons.cpp). Select_Weapon: the forced
+// weapons above, AAOnly= on one of the two, a wall for a Wall=yes
+// secondary (-1: none). Air_Weapon: the choice for an AA secondary against
+// a target in the air (an AA primary, NoSecondaryWeaponFallback.AllowAA=;
+// out of the series Delta 3's). Gattling_Weapon: an IsGattling=yes
+// stage's pair (-1: gamemd's). Can_Fire_At: AAOnly= (GetFireError).
+int Select_Weapon(TechnoClass const * techno, AbstractClass * target, WeaponTypeClass const * primary,
+	WeaponTypeClass const * secondary);
+int Air_Weapon(TechnoClass const * techno, WeaponTypeClass const * primary);
+int Gattling_Weapon(TechnoClass * techno, AbstractClass * target, int stage);
+bool Can_Fire_At(WeaponTypeClass const * weapon, AbstractClass const * target);
+
+// Scatter (delta4weapons.cpp): a Cluster= blast's distance
+// (ClusterScatter.Min=, .Max=; gamemd 256 to 512 leptons) and a flak
+// Inviso= shot's spread (BallisticScatter.Min=, .Max=; gamemd 0 to twice
+// [CombatDamage] BallisticScatter=), both drawn from the scenario's random
+// numbers as gamemd draws them.
+int Cluster_Distance(BulletTypeClass const * type);
+int Flak_Spread(BulletTypeClass const * type, Randomizer & random);
+void Read_Projectile(BulletTypeClass const * type, INIClass * ini);
+
+// Bolt.Arcs= (delta4weapons.cpp): the bends of a weapon's electric bolt
+// (8 unless set).
+void Mark_Bolt_Arcs(EBolt const * bolt, WeaponTypeClass const * weapon);
+int Bolt_Arcs(EBolt const * bolt);
+void Forget_Bolt_Arcs(EBolt const * bolt);
+
+// Techno sounds and toggles (delta4technos.cpp). Grinder_Silent:
+// Grinding.PlayDieSound=no. Slaves_Free_Sound: the freed slave's
+// SlavesFreeSound=, else [AudioVisual]'s. Created_Voice_Global: plays an
+// IsVoiceCreatedGlobal=yes VoiceCreated= in place of EVA_UnitReady (false:
+// none). Created_Voice: the owner's VoiceCreated= otherwise.
+// Jumpjet_Spins: JumpjetRotateOnCrash=. Spawn_Delay: Spawner.DelayFrames=
+// (gamemd 9 or 20). Explodes: Explodes= but for a building built up or
+// sold with Explodes.DuringBuildup=no.
+bool Grinder_Silent(BuildingClass const * grinder);
+int Slaves_Free_Sound(TechnoClass const * slave);
+bool Created_Voice_Global(TechnoClass const * techno);
+void Created_Voice(TechnoClass * techno);
+bool Jumpjet_Spins(ObjectClass const * object);
+int Spawn_Delay(TechnoClass const * owner);
+bool Explodes(TechnoClass const * techno);
+void Read_Techno_Sounds(TechnoTypeClass const * type, INIClass * ini);
+void Reset_Technos();
+
+// Crates, crushing and Ivan bombs (delta4toggles.cpp). Crate_Cell_Allowed:
+// a random crate's drawn cell (in the playable area; land with
+// CrateOnlyOnLand=). Unit_Crate_Capped: UnitCrateVehicleCap= (gamemd 50).
+// Free_MCV: FreeMCV= and FreeMCV.CreditsThreshold= (gamemd: money over
+// 1500). Crate_Reroll: CrateGoodie.RerollChance= draws again.
+// Tilts_When_Crushing: TiltsWhenCrushes.Vehicles= / .Overlays= (`stock`
+// outside the series). Crush_Tilt: CrushForwardTiltPerFrame= (else
+// `stock`). Crush_Overlay_Tilt: CrushOverlayExtraForwardTilt= (0.02).
+// Crush_Slowdown: CrushSlowdownMultiplier= (else `stock`). Bomb_Coords and
+// Bomb_Point: IvanBombAttachToCenter= (a building's centre).
+bool Crate_Cell_Allowed(CellStruct const & cell);
+bool Unit_Crate_Capped(HouseClass const * owner);
+bool Free_MCV(HouseClass const * owner);
+bool Crate_Reroll(TechnoTypeClass const * type);
+bool Tilts_When_Crushing(TechnoClass const * techno, bool vehicles, bool stock);
+float Crush_Tilt(TechnoClass const * techno, float stock);
+float Crush_Overlay_Tilt(TechnoClass const * techno);
+double Crush_Slowdown(TechnoClass const * techno, double stock);
+CoordStruct Bomb_Coords(ObjectClass const * target);
+void Bomb_Point(ObjectClass const * target, Point2D * point);
+void Read_Crush_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Toggles(CCINIClass * ini);
+void Reset_Toggles();
 
 // Forgets the keys read (Library::Clear).
 void Reset();

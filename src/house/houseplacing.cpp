@@ -13,6 +13,7 @@
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "library/delta2.h"
+#include "library/delta4.h"
 #include "library/gamma8.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -214,7 +215,11 @@ bool HouseClass::Place_Object(AbstractType kind, int index, bool naval, CellStru
 			// Each lepton coordinate divided by 256 toward zero (cdq, and 0xFF, sar 8).
 			CellStruct const where{static_cast<short>(at.X / 256), static_cast<short>(at.Y / 256)};
 			if (RadarEventClass::Create(6, where)) { // 0x65FA70
-				VoxClass::Play("EVA_UnitReady"); // 0x8249A0
+				// LIBRARY Delta4 IsVoiceCreatedGlobal= (Phobos 0.4): the
+				// VoiceCreated= in its place.
+				if (!(Library::Points && Library::Delta4::Created_Voice_Global(techno))) {
+					VoxClass::Play("EVA_UnitReady"); // 0x8249A0
+				}
 			}
 		}
 		factory->CompletedProduction();
@@ -222,6 +227,10 @@ bool HouseClass::Place_Object(AbstractType kind, int index, bool naval, CellStru
 	}
 
 	RegisterJustBuilt(techno); // 0x4FB6B0
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 VoiceCreated= (Phobos 0.4): for the owner.
+		Library::Delta4::Created_Voice(techno);
+	}
 	BuildingClass * const maker = techno->FindFactory(false, true); // slot 100
 	if (maker != nullptr && maker->WhatAmI() == AbstractType::Building) {
 		int const sound = maker->Type->CreateUnitSound; // +0x520, +0xE74

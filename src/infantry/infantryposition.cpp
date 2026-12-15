@@ -14,6 +14,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -123,11 +124,14 @@ void InfantryClass::UpdatePosition(int how)
 		if (building != nullptr && (building == Destination || building == Target)) { // +0x2B4
 			RaiseTag(building, 1, this);
 			TechnoTypeClass * const type = GetTechnoType(); // slot 33
-			if (type->VoiceDie.Count > 0 && Owner->IsControlledByCurrentPlayer()) { // +0x4BC (Count +0x4CC); +0x21C; 0x50B6F0
+			// LIBRARY Delta4 Grinding.PlayDieSound=no (Phobos 0.4): neither.
+			if (type->VoiceDie.Count > 0 && Owner->IsControlledByCurrentPlayer() // +0x4BC (Count +0x4CC); +0x21C; 0x50B6F0
+				&& !(Library::Points && Library::Delta4::Grinder_Silent(building))) {
 				CoordStruct const where = Location;
 				PlayRandomOf(type->VoiceDie, where);
 			}
-			if (type->DieSound.Count > 0) { // +0x510 (Count +0x520)
+			if (type->DieSound.Count > 0 // +0x510 (Count +0x520)
+				&& !(Library::Points && Library::Delta4::Grinder_Silent(building))) {
 				CoordStruct const where = Location;
 				PlayRandomOf(type->DieSound, where);
 			}

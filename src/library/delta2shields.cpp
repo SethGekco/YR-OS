@@ -5,7 +5,16 @@
 // the pips, the condition animations, BreakWeapon=, AbsorbPercent=,
 // PassPercent=, AllowTransfer=, ImmuneToBerserk=), the warhead's Shield.*
 // keys (what a hit does to the shield, timed respawn and self-healing,
-// shields attached, removed and replaced) and 0.3's shield fixes.
+// shields attached, removed and replaced) and 0.3's shield fixes. Delta 4
+// (Phobos 0.4): InheritArmorFromTechno=, ConditionYellow=/Red= (and
+// [AudioVisual] Shield.ConditionYellow=/Red=), SelfHealing.RestartInCombat=
+// and .RestartInCombatDelay=, ReceivedDamage.Minimum=/Maximum=, HitFlash=
+// and its colours; the warhead's Shield.SkipHitAnim=, Shield.HitFlash=,
+// Shield.ReceivedDamage.*, Shield.SelfHealing.RestartInCombat(Delay)=,
+// Shield.Penetrate.Types=, .Break.Types=, .Respawn.Types=,
+// .SelfHealing.Types=, Shield.RemoveAll=; the timed rates' timers kept in
+// proportion, Shield.Respawn.ResetTimer= and .SelfHealing.ResetTimer=
+// named RestartTimer=.
 
 #include "library/delta2.h"
 
@@ -16,6 +25,8 @@
 #include "cell/cellclass.h"
 #include "drawing/shapedraw.h"
 #include "file/filesystem.h"
+#include "game/fpscounter.h"
+#include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "graphics/pipshapes.h"
 #include "graphics/shpstruct.h"
@@ -29,14 +40,17 @@
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 #include "runtime/gamenew.h"
+#include "spotlight/spotlightclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "ui/shapebuttonclass.h"
 
+#include <climits>
 #include <cmath>
 #include <cstring>
+#include <new>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -89,6 +103,20 @@ struct ShieldType
 	double PassPercent = 0.0;
 	int AllowTransfer = -1; // unset: yes for a shield a warhead attached
 	bool ImmuneToBerserk = false;
+	// Delta 4 (Phobos 0.4).
+	bool InheritArmor = false;    // InheritArmorFromTechno=
+	double Yellow = -1.0;         // ConditionYellow= (unset: [AudioVisual]'s)
+	double Red = -1.0;            // ConditionRed=
+	bool RestartInCombat = true;  // SelfHealing.RestartInCombat=
+	int RestartDelay = 0;         // SelfHealing.RestartInCombatDelay=
+	int MinimumDamage = INT_MIN;  // ReceivedDamage.Minimum=
+	int MaximumDamage = INT_MAX;  // ReceivedDamage.Maximum=
+	bool HitFlash = false;        // HitFlash=
+	int FlashSize = -1;           // HitFlash.FixedSize= (unset: the damage)
+	bool FlashRed = true;         // HitFlash.Red=
+	bool FlashGreen = true;       // HitFlash.Green=
+	bool FlashBlue = true;        // HitFlash.Blue=
+	bool FlashBlack = false;      // HitFlash.Black=
 };
 
 // A warhead's timed Shield.Respawn.* or Shield.SelfHealing.* (Delta 3):
@@ -145,6 +173,22 @@ struct WarheadShield
 	bool ReplaceNonRespawning = false;
 	int MinimumReplaceDelay = 0;
 	bool InheritState = false;
+	// Delta 4 (Phobos 0.4).
+	bool SkipHitAnim = false;    // Shield.SkipHitAnim=
+	bool HitFlash = true;        // Shield.HitFlash=
+	bool MinimumSet = false;
+	int Minimum = 0;             // Shield.ReceivedDamage.Minimum=
+	bool MaximumSet = false;
+	int Maximum = 0;             // Shield.ReceivedDamage.Maximum=
+	double MinMultiplier = 1.0;  // Shield.ReceivedDamage.MinMultiplier=
+	double MaxMultiplier = 1.0;  // Shield.ReceivedDamage.MaxMultiplier=
+	int RestartInCombat = -1;    // Shield.SelfHealing.RestartInCombat= (-1 unset)
+	int RestartDelay = -1;       // Shield.SelfHealing.RestartInCombatDelay=
+	std::vector<ShieldType const *> PenetrateTypes; // Shield.Penetrate.Types=
+	std::vector<ShieldType const *> BreakTypes;     // Shield.Break.Types=
+	std::vector<ShieldType const *> RespawnTypes;   // Shield.Respawn.Types=
+	std::vector<ShieldType const *> HealTypes;      // Shield.SelfHealing.Types=
+	bool RemoveAll = false;      // Shield.RemoveAll=
 };
 
 std::vector<std::unique_ptr<ShieldType>> Types;
@@ -160,10 +204,19 @@ std::unordered_map<WarheadTypeClass const *, WarheadShield> WarheadShields;
 std::string PipBackground;  // [AudioVisual] Pips.Shield.Background=
 int BuildingEmptyFrame = 0; // [AudioVisual] Pips.Shield.Building.Empty=
 std::unordered_map<std::string, SHPStruct *> Backgrounds;
+// Delta 4 (Phobos 0.4): [AudioVisual] Shield.ConditionYellow=/Red= (-1:
+// the plain ConditionYellow=/Red=).
+double ShieldYellow = -1.0;
+double ShieldRed = -1.0;
 
 bool Series_3()
 {
 	return Delta_Series() >= 3;
+}
+
+bool Series_4()
+{
+	return Delta_Series() >= 4;
 }
 
 // One game minute: 60 seconds of 15 frames.
@@ -277,6 +330,25 @@ void Read_Type_3(ShieldType & type, INIClass * ini)
 	type.ImmuneToBerserk = ini->ReadBool(section, "ImmuneToBerserk", type.ImmuneToBerserk);
 }
 
+// Delta 4's type keys (Phobos 0.4).
+void Read_Type_4(ShieldType & type, INIClass * ini)
+{
+	char const * const section = type.Name.c_str();
+	type.InheritArmor = ini->ReadBool(section, "InheritArmorFromTechno", type.InheritArmor);
+	type.Yellow = ini->ReadDouble(section, "ConditionYellow", type.Yellow);
+	type.Red = ini->ReadDouble(section, "ConditionRed", type.Red);
+	type.RestartInCombat = ini->ReadBool(section, "SelfHealing.RestartInCombat", type.RestartInCombat);
+	type.RestartDelay = ini->ReadInteger(section, "SelfHealing.RestartInCombatDelay", type.RestartDelay);
+	type.MinimumDamage = ini->ReadInteger(section, "ReceivedDamage.Minimum", type.MinimumDamage);
+	type.MaximumDamage = ini->ReadInteger(section, "ReceivedDamage.Maximum", type.MaximumDamage);
+	type.HitFlash = ini->ReadBool(section, "HitFlash", type.HitFlash);
+	type.FlashSize = ini->ReadInteger(section, "HitFlash.FixedSize", type.FlashSize);
+	type.FlashRed = ini->ReadBool(section, "HitFlash.Red", type.FlashRed);
+	type.FlashGreen = ini->ReadBool(section, "HitFlash.Green", type.FlashGreen);
+	type.FlashBlue = ini->ReadBool(section, "HitFlash.Blue", type.FlashBlue);
+	type.FlashBlack = ini->ReadBool(section, "HitFlash.Black", type.FlashBlack);
+}
+
 void Read_Type(ShieldType & type, INIClass * ini)
 {
 	char const * const section = type.Name.c_str();
@@ -298,6 +370,9 @@ void Read_Type(ShieldType & type, INIClass * ini)
 	type.HitAnim = Read_Anim(ini, section, "HitAnim", type.HitAnim);
 	if (Series_3()) {
 		Read_Type_3(type, ini);
+	}
+	if (Series_4()) {
+		Read_Type_4(type, ini);
 	}
 }
 
@@ -492,6 +567,136 @@ bool Affects(WarheadShield const * keys, ShieldType const * type)
 	return false;
 }
 
+// Delta 4 Shield.Penetrate.Types=, .Break.Types=, .Respawn.Types=,
+// .SelfHealing.Types= (Phobos 0.4): the list for one interaction in place
+// of Shield.AffectTypes=.
+bool Affects_For(WarheadShield const * keys, std::vector<ShieldType const *> WarheadShield::*list, ShieldType const * type)
+{
+	if (keys == nullptr || (keys->*list).empty()) {
+		return Affects(keys, type);
+	}
+	for (ShieldType const * listed : keys->*list) {
+		if (listed == type) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// The armor a blow meets at the shield: its own, or with Delta 4's
+// InheritArmorFromTechno= (Phobos 0.4) the techno's.
+int Shield_Armor(TechnoClass const * techno, ShieldType const & type)
+{
+	return Series_4() && type.InheritArmor ? techno->GetTechnoType()->Armor : type.Armor;
+}
+
+// The yellow and red thresholds: gamemd's ConditionYellow=/Red=; Delta 4
+// (Phobos 0.4) the type's ConditionYellow=/Red=, else [AudioVisual]
+// Shield.ConditionYellow=/Red=, first.
+double Yellow_Of(ShieldType const & type)
+{
+	if (Series_4()) {
+		if (type.Yellow >= 0.0) {
+			return type.Yellow;
+		}
+		if (ShieldYellow >= 0.0) {
+			return ShieldYellow;
+		}
+	}
+	return RulesClass::Instance->ConditionYellow;
+}
+
+double Red_Of(ShieldType const & type)
+{
+	if (Series_4()) {
+		if (type.Red >= 0.0) {
+			return type.Red;
+		}
+		if (ShieldRed >= 0.0) {
+			return ShieldRed;
+		}
+	}
+	return RulesClass::Instance->ConditionRed;
+}
+
+// At or below a threshold: a share of the strength; Delta 4 (percents or
+// absolute) a number above 1.0 the strength itself.
+bool Shield_Below(Shield const & shield, double threshold)
+{
+	if (Series_4() && threshold > 1.0) {
+		return !(static_cast<double>(shield.Strength) > threshold);
+	}
+	double const share = shield.Type->Strength > 0 ? static_cast<double>(shield.Strength) / shield.Type->Strength : 0.0;
+	return !(share > threshold);
+}
+
+// 0 green, 1 yellow, 2 red.
+int Shield_Condition(Shield const & shield)
+{
+	if (Shield_Below(shield, Red_Of(*shield.Type))) {
+		return 2;
+	}
+	return Shield_Below(shield, Yellow_Of(*shield.Type)) ? 1 : 0;
+}
+
+// Delta 4 HitFlash= (Phobos 0.4): a light where the shield is hit, sized as
+// gamemd's warhead flash sizes a blow (HitFlash.FixedSize= in place of the
+// damage), the colours HitFlash.Red=, .Green=, .Blue= leave out (a dark one
+// with HitFlash.Black=).
+void Hit_Flash(TechnoClass * techno, ShieldType const & type, int dealt)
+{
+	unsigned const flags = type.FlashBlack ? 1u
+		: (type.FlashRed ? 0u : 2u) | (type.FlashGreen ? 0u : 4u) | (type.FlashBlue ? 0u : 8u);
+	if (GameOptionsClass::Instance.DetailLevel == 0 && flags == 0) {
+		return;
+	}
+	int const amount = type.FlashSize >= 0 ? type.FlashSize : dealt;
+	int size = static_cast<int>(static_cast<unsigned>(amount) << 6) >> 8;
+	size = size >= 0x3F ? 0x3F : size <= 0x15 ? 0x15 : size;
+	CoordStruct at;
+	techno->GetCoords(&at);
+	SpotlightClass * const spot = new (std::nothrow) SpotlightClass(at, size);
+	if (spot != nullptr) {
+		spot->DisableFlags |= flags;
+	}
+}
+
+// Delta 4 SelfHealing.RestartInCombat=, .RestartInCombatDelay= (the
+// warhead's Shield.SelfHealing.* first; Phobos 0.4). Modelled: a hit on
+// the shield starts its self-healing timer again once the delay is over.
+void Restart_In_Combat(Shield & shield, WarheadShield const * keys);
+
+// Delta 4 (Phobos 0.4): a timer moved to a new length as far through as it
+// was.
+void Retime(int & start, int & frame, int length)
+{
+	int const now = Unsorted::CurrentFrame;
+	int const old = frame - start;
+	int done = now - start;
+	if (old <= 0 || done >= old) {
+		start = now - length;
+		frame = now;
+		return;
+	}
+	done = done < 0 ? 0 : done;
+	int const moved = static_cast<int>(static_cast<long long>(done) * length / old);
+	start = now - moved;
+	frame = start + length;
+}
+
+void Restart_In_Combat(Shield & shield, WarheadShield const * keys)
+{
+	ShieldType const & type = *shield.Type;
+	bool const restart = keys != nullptr && keys->RestartInCombat >= 0 ? keys->RestartInCombat != 0 : type.RestartInCombat;
+	if (!restart) {
+		return;
+	}
+	int const delay = keys != nullptr && keys->RestartDelay >= 0 ? keys->RestartDelay : type.RestartDelay;
+	int const length = Rate_Frames(Heal_Rate(shield));
+	shield.HealStart = Unsorted::CurrentFrame + (delay > 0 ? delay : 0);
+	shield.HealFrame = shield.HealStart + (length > 0 ? length : 1);
+}
+
 void Break(TechnoClass const * techno, Shield & shield, WarheadShield const * keys = nullptr)
 {
 	shield.Strength = 0;
@@ -540,19 +745,18 @@ AnimTypeClass * Idle_Type(TechnoClass const * techno, Shield const & shield)
 	if (!Series_3()) {
 		return type.IdleAnim;
 	}
-	double const share = type.Strength > 0 ? static_cast<double>(shield.Strength) / type.Strength : 0.0;
-	double const yellow = RulesClass::Instance->ConditionYellow;
-	double const red = RulesClass::Instance->ConditionRed;
+	bool const red = Shield_Below(shield, Red_Of(type));
+	bool const yellow = Shield_Below(shield, Yellow_Of(type));
 	auto const pick = [&](AnimTypeClass * plain, AnimTypeClass * inYellow, AnimTypeClass * inRed) {
-		if (!(share > red) && inRed != nullptr) {
+		if (red && inRed != nullptr) {
 			return inRed;
 		}
-		if (!(share > yellow) && inYellow != nullptr) {
+		if (yellow && inYellow != nullptr) {
 			return inYellow;
 		}
 		return plain;
 	};
-	if (!(techno->GetHealthPercentage() > yellow)) {
+	if (!(techno->GetHealthPercentage() > RulesClass::Instance->ConditionYellow)) {
 		if (AnimTypeClass * const damaged = pick(type.Damaged, type.DamagedYellow, type.DamagedRed)) {
 			return damaged;
 		}
@@ -573,6 +777,10 @@ void Apply_Timed(Timed & by, int duration, double rate, double amount, bool rese
 	double const used = rate >= 0.0 ? rate : typeRate;
 	if (reset) {
 		start = now;
+	} else if (Series_4()) {
+		// Delta 4 (Phobos 0.4): as far through as it was.
+		Retime(start, frame, Rate_Frames(used));
+		return;
 	}
 	frame = start + Rate_Frames(used);
 }
@@ -592,6 +800,10 @@ void Read_Shield_Types(CCINIClass * ini)
 			PipBackground = Trim(value);
 		}
 		BuildingEmptyFrame = ini->ReadInteger("AudioVisual", "Pips.Shield.Building.Empty", BuildingEmptyFrame);
+	}
+	if (Series_4()) {
+		ShieldYellow = ini->ReadDouble("AudioVisual", "Shield.ConditionYellow", ShieldYellow);
+		ShieldRed = ini->ReadDouble("AudioVisual", "Shield.ConditionRed", ShieldRed);
 	}
 	int const count = ini->GetKeyCount("ShieldTypes");
 	for (int i = 0; i < count; ++i) {
@@ -665,11 +877,14 @@ void Read_Warhead_3(WarheadTypeClass const * warhead, INIClass * ini)
 	keys.RespawnDuration = ini->ReadInteger(section, "Shield.Respawn.Duration", keys.RespawnDuration);
 	keys.RespawnAmount = ini->ReadDouble(section, "Shield.Respawn.Amount", keys.RespawnAmount);
 	keys.RespawnRate = ini->ReadDouble(section, "Shield.Respawn.Rate", keys.RespawnRate);
-	keys.RespawnReset = ini->ReadBool(section, "Shield.Respawn.ResetTimer", keys.RespawnReset);
+	// Delta 4 (Phobos 0.4) renamed the two ResetTimer= RestartTimer=.
+	keys.RespawnReset = ini->ReadBool(section, Series_4() ? "Shield.Respawn.RestartTimer" : "Shield.Respawn.ResetTimer",
+		keys.RespawnReset);
 	keys.HealDuration = ini->ReadInteger(section, "Shield.SelfHealing.Duration", keys.HealDuration);
 	keys.HealAmount = ini->ReadDouble(section, "Shield.SelfHealing.Amount", keys.HealAmount);
 	keys.HealRate = ini->ReadDouble(section, "Shield.SelfHealing.Rate", keys.HealRate);
-	keys.HealReset = ini->ReadBool(section, "Shield.SelfHealing.ResetTimer", keys.HealReset);
+	keys.HealReset = ini->ReadBool(section, Series_4() ? "Shield.SelfHealing.RestartTimer" : "Shield.SelfHealing.ResetTimer",
+		keys.HealReset);
 	Read_Types(ini, section, "Shield.AffectTypes", keys.Affect);
 	Read_Types(ini, section, "Shield.AttachTypes", keys.Attach);
 	Read_Types(ini, section, "Shield.RemoveTypes", keys.Remove);
@@ -677,9 +892,36 @@ void Read_Warhead_3(WarheadTypeClass const * warhead, INIClass * ini)
 	keys.ReplaceNonRespawning = ini->ReadBool(section, "Shield.ReplaceNonRespawning", keys.ReplaceNonRespawning);
 	keys.MinimumReplaceDelay = ini->ReadInteger(section, "Shield.MinimumReplaceDelay", keys.MinimumReplaceDelay);
 	keys.InheritState = ini->ReadBool(section, "Shield.InheritStateOnReplace", keys.InheritState);
+	if (Series_4()) {
+		keys.SkipHitAnim = ini->ReadBool(section, "Shield.SkipHitAnim", keys.SkipHitAnim);
+		keys.HitFlash = ini->ReadBool(section, "Shield.HitFlash", keys.HitFlash);
+		if (ini->Exists(section, "Shield.ReceivedDamage.Minimum")) {
+			keys.MinimumSet = true;
+			keys.Minimum = ini->ReadInteger(section, "Shield.ReceivedDamage.Minimum", keys.Minimum);
+		}
+		if (ini->Exists(section, "Shield.ReceivedDamage.Maximum")) {
+			keys.MaximumSet = true;
+			keys.Maximum = ini->ReadInteger(section, "Shield.ReceivedDamage.Maximum", keys.Maximum);
+		}
+		keys.MinMultiplier = ini->ReadDouble(section, "Shield.ReceivedDamage.MinMultiplier", keys.MinMultiplier);
+		keys.MaxMultiplier = ini->ReadDouble(section, "Shield.ReceivedDamage.MaxMultiplier", keys.MaxMultiplier);
+		if (ini->Exists(section, "Shield.SelfHealing.RestartInCombat")) {
+			keys.RestartInCombat = ini->ReadBool(section, "Shield.SelfHealing.RestartInCombat", keys.RestartInCombat == 1) ? 1 : 0;
+		}
+		keys.RestartDelay = ini->ReadInteger(section, "Shield.SelfHealing.RestartInCombatDelay", keys.RestartDelay);
+		Read_Types(ini, section, "Shield.Penetrate.Types", keys.PenetrateTypes);
+		Read_Types(ini, section, "Shield.Break.Types", keys.BreakTypes);
+		Read_Types(ini, section, "Shield.Respawn.Types", keys.RespawnTypes);
+		Read_Types(ini, section, "Shield.SelfHealing.Types", keys.HealTypes);
+		keys.RemoveAll = ini->ReadBool(section, "Shield.RemoveAll", keys.RemoveAll);
+	}
 	bool const any = keys.BreakAnim != nullptr || keys.HitAnim != nullptr || keys.BreakWeapon != nullptr
 		|| keys.AbsorbPercent >= 0.0 || keys.PassPercent >= 0.0 || keys.RespawnDuration > 0 || keys.HealDuration > 0
-		|| !keys.Affect.empty() || !keys.Attach.empty() || !keys.Remove.empty();
+		|| !keys.Affect.empty() || !keys.Attach.empty() || !keys.Remove.empty()
+		|| keys.SkipHitAnim || !keys.HitFlash || keys.MinimumSet || keys.MaximumSet || keys.MinMultiplier != 1.0
+		|| keys.MaxMultiplier != 1.0 || keys.RestartInCombat >= 0 || keys.RestartDelay >= 0
+		|| !keys.PenetrateTypes.empty() || !keys.BreakTypes.empty() || !keys.RespawnTypes.empty()
+		|| !keys.HealTypes.empty() || keys.RemoveAll;
 	if (any) {
 		WarheadShields[warhead] = keys;
 	} else if (found != WarheadShields.end()) {
@@ -726,7 +968,14 @@ bool Takes_3(TechnoClass * techno, Shield & shield, int * damage, int distance, 
 	bool const affected = Affects(found, &type);
 	WarheadShield const * const keys = affected ? found : nullptr;
 	auto const bits = WarheadBits.find(warhead);
-	unsigned const flags = affected && bits != WarheadBits.end() ? bits->second : 0u;
+	unsigned flags = affected && bits != WarheadBits.end() ? bits->second : 0u;
+	if (Series_4()) {
+		// Delta 4 Shield.Penetrate.Types=, Shield.Break.Types= (Phobos 0.4).
+		unsigned const raw = bits != WarheadBits.end() ? bits->second : 0u;
+		flags = ((raw & 1u) != 0 && Affects_For(found, &WarheadShield::PenetrateTypes, &type) ? 1u : 0u)
+			| ((raw & 2u) != 0 && Affects_For(found, &WarheadShield::BreakTypes, &type) ? 2u : 0u);
+	}
+	int const armor = Shield_Armor(techno, type);
 	if (warhead->Psychedelic) {
 		if (type.ImmuneToBerserk) {
 			*damage = 0;
@@ -745,14 +994,14 @@ bool Takes_3(TechnoClass * techno, Shield & shield, int * damage, int distance, 
 		if (shield.Strength >= type.Strength) {
 			return false;
 		}
-		int const healed = -MapClass::GetTotalDamage(*damage, warhead, type.Armor, distance);
+		int const healed = -MapClass::GetTotalDamage(*damage, warhead, armor, distance);
 		int const before = shield.Strength;
 		shield.Strength = shield.Strength + healed < type.Strength ? shield.Strength + healed : type.Strength;
 		Delta3::Note_Damage(techno, before - shield.Strength, true);
 		*damage = 0;
 		return true;
 	}
-	int const taken = MapClass::GetTotalDamage(*damage, warhead, type.Armor, distance);
+	int const taken = MapClass::GetTotalDamage(*damage, warhead, armor, distance);
 	if (taken <= 0) {
 		*damage = 0;
 		return true;
@@ -761,13 +1010,41 @@ bool Takes_3(TechnoClass * techno, Shield & shield, int * damage, int distance, 
 	double const pass = keys != nullptr && keys->PassPercent >= 0.0 ? keys->PassPercent : type.PassPercent;
 	int const passed = static_cast<int>(*damage * pass);
 	int const absorbed = static_cast<int>(taken * absorb);
-	Play_At(keys != nullptr && keys->HitAnim != nullptr ? keys->HitAnim : type.HitAnim, techno);
+	// Delta 4 ReceivedDamage.Minimum=/Maximum= (the warhead's
+	// Shield.ReceivedDamage.* first, times its multipliers; Phobos 0.4):
+	// what the shield takes; what goes on past it is still counted from
+	// the blow before.
+	int dealt = absorbed;
+	if (Series_4()) {
+		double low = keys != nullptr && keys->MinimumSet ? keys->Minimum : type.MinimumDamage;
+		double high = keys != nullptr && keys->MaximumSet ? keys->Maximum : type.MaximumDamage;
+		if (keys != nullptr) {
+			low *= keys->MinMultiplier;
+			high *= keys->MaxMultiplier;
+		}
+		// The maximum last (a Minimum= above the Maximum= gives the maximum).
+		double held = absorbed < low ? low : static_cast<double>(absorbed);
+		held = held > high ? high : held;
+		dealt = held >= static_cast<double>(INT_MAX) ? INT_MAX : held <= static_cast<double>(INT_MIN) ? INT_MIN
+			: static_cast<int>(held);
+	}
+	// Delta 4 Shield.SkipHitAnim= (Phobos 0.4): none.
+	if (!(Series_4() && found != nullptr && found->SkipHitAnim)) {
+		Play_At(keys != nullptr && keys->HitAnim != nullptr ? keys->HitAnim : type.HitAnim, techno);
+	}
+	// Delta 4 HitFlash=, the warhead's Shield.HitFlash= (Phobos 0.4).
+	if (Series_4() && type.HitFlash && (found == nullptr || found->HitFlash)) {
+		Hit_Flash(techno, type, dealt);
+	}
 	if (!Gamma10::Stays_Cloaked(false, absorbed)) {
 		techno->Reveal();
 	}
-	if (absorbed < shield.Strength) {
-		shield.Strength -= absorbed;
-		Delta3::Note_Damage(techno, absorbed, true);
+	if (Series_4() && dealt > 0) {
+		Restart_In_Combat(shield, keys);
+	}
+	if (dealt < shield.Strength) {
+		shield.Strength -= dealt > 0 ? dealt : 0;
+		Delta3::Note_Damage(techno, dealt > 0 ? dealt : 0, true);
 		*damage = passed;
 		return passed <= 0;
 	}
@@ -878,13 +1155,22 @@ void Update_Shield(TechnoClass * techno)
 	int const now = Unsorted::CurrentFrame;
 	if (Series_3()) {
 		// A warhead's timed values over: the running timers to the type's.
+		// Delta 4 (Phobos 0.4): as far through as they were.
 		if (shield->RespawnBy.Until >= 0 && now >= shield->RespawnBy.Until) {
 			shield->RespawnBy = Timed{};
-			shield->RespawnFrame = shield->RespawnStart + Rate_Frames(type.RespawnRate);
+			if (Series_4()) {
+				Retime(shield->RespawnStart, shield->RespawnFrame, Rate_Frames(type.RespawnRate));
+			} else {
+				shield->RespawnFrame = shield->RespawnStart + Rate_Frames(type.RespawnRate);
+			}
 		}
 		if (shield->HealBy.Until >= 0 && now >= shield->HealBy.Until) {
 			shield->HealBy = Timed{};
-			shield->HealFrame = shield->HealStart + Rate_Frames(type.SelfHealingRate);
+			if (Series_4()) {
+				Retime(shield->HealStart, shield->HealFrame, Rate_Frames(type.SelfHealingRate));
+			} else {
+				shield->HealFrame = shield->HealStart + Rate_Frames(type.SelfHealingRate);
+			}
 		}
 	}
 	double const respawn = Series_3() ? Respawn_Amount(*shield) : type.Respawn;
@@ -950,10 +1236,12 @@ int Armor_Of(ObjectClass const * object, int armor, WarheadTypeClass const * war
 		return armor;
 	}
 	auto const bits = warhead != nullptr ? WarheadBits.find(warhead) : WarheadBits.end();
-	if (bits != WarheadBits.end() && (bits->second & 1u) != 0) {
+	if (bits != WarheadBits.end() && (bits->second & 1u) != 0
+		&& !(Series_4() && !Affects_For(Shield_Keys_Of(warhead), &WarheadShield::PenetrateTypes, shield->Type))) {
 		return armor; // PenetratesShield= aims at the techno
 	}
-	return shield->Type->Armor;
+	// Delta 4 InheritArmorFromTechno= (Phobos 0.4).
+	return Series_4() && shield->Type->InheritArmor ? armor : shield->Type->Armor;
 }
 
 namespace {
@@ -1008,13 +1296,8 @@ void Draw_Shield(TechnoClass const * techno, Point2D const * location, Rectangle
 	double const share = type.Strength > 0 ? static_cast<double>(shield->Strength) / type.Strength : 0.0;
 	bool const building = techno->WhatAmI() == AbstractType::Building;
 	int const (&frames)[3] = building ? BuildingPipFrames : PipFrames;
-	int condition = 0;
-	if (!(share > RulesClass::Instance->ConditionYellow)) {
-		condition = 1;
-	}
-	if (!(share > RulesClass::Instance->ConditionRed)) {
-		condition = 2;
-	}
+	// Delta 4 (Phobos 0.4): the type's thresholds.
+	int const condition = Shield_Condition(*shield);
 	// Buildings the fifth frame, the others the sixteenth (Phobos'
 	// defaults; frames counted from 1). Delta 3: the type's own first, the
 	// sixth and seventeenth.
@@ -1064,13 +1347,8 @@ void Draw_Building_Shield(TechnoClass const * techno, Point2D const & start, int
 	}
 	ShieldType const & type = *shield->Type;
 	double const share = type.Strength > 0 ? static_cast<double>(shield->Strength) / type.Strength : 0.0;
-	int condition = 0;
-	if (!(share > RulesClass::Instance->ConditionYellow)) {
-		condition = 1;
-	}
-	if (!(share > RulesClass::Instance->ConditionRed)) {
-		condition = 2;
-	}
+	// Delta 4 (Phobos 0.4): the type's thresholds.
+	int const condition = Shield_Condition(*shield);
 	int const frame = Series_3() ? Pip_Frame(type, true, condition)
 		: BuildingPipFrames[condition] >= 0 ? BuildingPipFrames[condition] : 4;
 	// Delta 3 Pips.Building.Empty= (the type's, then [AudioVisual]'s).
@@ -1200,6 +1478,11 @@ void Shield_Warhead_Hit(WarheadTypeClass const * warhead, TechnoClass * techno)
 				removedAt = static_cast<int>(i);
 			}
 		}
+		// Delta 4 Shield.RemoveAll= (Phobos 0.4): any type, replaced by the
+		// first Shield.AttachTypes= one.
+		if (removedAt < 0 && Series_4() && keys->RemoveAll) {
+			removedAt = 0;
+		}
 		oldShare = shield->Type->Strength > 0 ? static_cast<double>(shield->Strength) / shield->Type->Strength : 0.0;
 		oldBroken = shield->Broken;
 		if (removedAt >= 0) {
@@ -1247,14 +1530,17 @@ void Shield_Warhead_Hit(WarheadTypeClass const * warhead, TechnoClass * techno)
 			shield = &Shields[techno];
 		}
 	}
-	if (shield == nullptr || !Affects(keys, shield->Type)) {
+	if (shield == nullptr) {
 		return;
 	}
-	if (keys->RespawnDuration > 0) {
+	// Delta 4 Shield.Respawn.Types=, Shield.SelfHealing.Types= (Phobos 0.4).
+	bool const respawns = Series_4() ? Affects_For(keys, &WarheadShield::RespawnTypes, shield->Type) : Affects(keys, shield->Type);
+	bool const heals = Series_4() ? Affects_For(keys, &WarheadShield::HealTypes, shield->Type) : respawns;
+	if (keys->RespawnDuration > 0 && respawns) {
 		Apply_Timed(shield->RespawnBy, keys->RespawnDuration, keys->RespawnRate, keys->RespawnAmount, keys->RespawnReset,
 			shield->Type->RespawnRate, shield->RespawnStart, shield->RespawnFrame);
 	}
-	if (keys->HealDuration > 0) {
+	if (keys->HealDuration > 0 && heals) {
 		Apply_Timed(shield->HealBy, keys->HealDuration, keys->HealRate, keys->HealAmount, keys->HealReset,
 			shield->Type->SelfHealingRate, shield->HealStart, shield->HealFrame);
 	}
@@ -1289,6 +1575,8 @@ void Reset_Shields()
 	WarheadShields.clear();
 	PipBackground.clear();
 	BuildingEmptyFrame = 0;
+	ShieldYellow = -1.0;
+	ShieldRed = -1.0;
 	for (int i = 0; i < 3; ++i) {
 		PipFrames[i] = -1;
 		BuildingPipFrames[i] = -1;

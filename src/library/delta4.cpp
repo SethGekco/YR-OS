@@ -132,6 +132,8 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 		Read_Building_Damage(static_cast<BuildingTypeClass const *>(type), ini);
 	}
 	Read_Techno_Weapons(type, ini);
+	Read_Techno_Sounds(type, ini);
+	Read_Crush_Keys(type, ini);
 }
 
 void Reset()
@@ -141,6 +143,8 @@ void Reset()
 	Reset_Damage();
 	Reset_Detonation();
 	Reset_Weapons();
+	Reset_Technos();
+	Reset_Toggles();
 }
 
 } // namespace Delta4

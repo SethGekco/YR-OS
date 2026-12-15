@@ -1,4 +1,5 @@
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma12.h"
 #include "library/library.h"
 #include "spawn/slavemanagerclass.h"
@@ -236,10 +237,12 @@ void SlaveManagerClass::Killed(TechnoClass * killer, HouseClass * houseKiller)
 			firstFreed = slave;
 		}
 	}
+	// LIBRARY Delta4 SlavesFreeSound= of the slave's type (Phobos 0.4).
 	if (Game::IsActive && firstFreed != nullptr && Unsorted::ScenarioInit == 0
-		&& RulesClass::Instance->SlavesFreeSound != -1) {
+		&& (Library::Points ? Library::Delta4::Slaves_Free_Sound(firstFreed) : RulesClass::Instance->SlavesFreeSound) != -1) {
 		CoordStruct const where = firstFreed->Location;
-		VocClass::PlayAt(RulesClass::Instance->SlavesFreeSound, where, nullptr);
+		VocClass::PlayAt(Library::Points ? Library::Delta4::Slaves_Free_Sound(firstFreed) : RulesClass::Instance->SlavesFreeSound,
+			where, nullptr);
 	}
 	Owner = nullptr;
 }

@@ -8,6 +8,7 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -128,7 +129,9 @@ void BulletClass::Explode(bool destroy)
 		if (!IsAlive) { // +0x90
 			return;
 		}
-		int const distance = ScenarioClass::Instance->Random.RandomRanged(0x100, 0x200); // 0xA8B230 +0x218
+		// LIBRARY Delta4 ClusterScatter.Min=, .Max= (Phobos 0.4).
+		int const distance = Library::Points ? Library::Delta4::Cluster_Distance(Type)
+			: ScenarioClass::Instance->Random.RandomRanged(0x100, 0x200); // 0xA8B230 +0x218
 		CoordStruct near;
 		coords = *MapClass::GetRandomCoordsNear(near, first, distance, false); // 0x49F420
 		++i;

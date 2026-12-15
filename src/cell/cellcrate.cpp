@@ -18,6 +18,7 @@
 #include "house/unittrackerclass.h"
 #include "housetype/housetypeclass.h"
 #include "layer/logicclass.h"
+#include "library/delta4.h"
 #include "library/gamma5.h"
 #include "library/gamma8.h"
 #include "library/library.h"
@@ -232,7 +233,9 @@ bool CellClass::CollectCrate(FootClass * foot)
 			// no construction vehicle.
 			baseChecked = base != nullptr;
 		}
-		if (owner->OwnedBuildings == 0 && owner->Available_Money() > 1500 && baseChecked // +0x2F0
+		// LIBRARY Delta4 FreeMCV=, FreeMCV.CreditsThreshold= (Phobos 0.4).
+		if (owner->OwnedBuildings == 0 // +0x2F0
+			&& (Library::Points ? Library::Delta4::Free_MCV(owner) : owner->Available_Money() > 1500) && baseChecked
 			&& owner->OwnedUnitTypes.GetItemCount(base->ArrayIndex) == 0 && session.Config.Bases) { // +0x5514; 0xA8B258
 			powerup = Powerup::Unit;
 			forced = true;
@@ -240,7 +243,9 @@ bool CellClass::CollectCrate(FootClass * foot)
 		switch (powerup) {
 		case Powerup::Unit:
 		case Powerup::Squad:
-			if (powerup == Powerup::Unit ? owner->OwnedUnits > 50 : owner->OwnedInfantry > 100) { // +0x2E8, +0x2F4
+			// LIBRARY Delta4 UnitCrateVehicleCap= (Phobos 0.4).
+			if (powerup == Powerup::Unit ? (Library::Points ? Library::Delta4::Unit_Crate_Capped(owner) : owner->OwnedUnits > 50) // +0x2E8
+										 : owner->OwnedInfantry > 100) { // +0x2F4
 				powerup = Powerup::Money;
 			}
 			if (Land == LandType::Water || Land == LandType::Beach) { // +0xEC
@@ -388,7 +393,8 @@ bool CellClass::CollectCrate(FootClass * foot)
 				type = UnitTypeClass::Array.Items[scenario.Random.RandomRanged(0, UnitTypeClass::Array.Count - 1)];
 				bool const isBase = Is_Listed(rules.BaseUnit, type);
 				bool const human = foot->Owner->IsControlledByHuman(); // 0x50B730
-				if (!type->CrateGoodie) { // +0xE0D
+				// LIBRARY Delta4 CrateGoodie.RerollChance= (Phobos 0.4).
+				if (!type->CrateGoodie || (Library::Points && Library::Delta4::Crate_Reroll(type))) { // +0xE0D
 					continue;
 				}
 				if (!session.Config.Bases) {

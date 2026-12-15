@@ -15,6 +15,7 @@ EBolt::EBolt()
 
 #include "game/initialvalues.h"
 #include "library/delta2.h"
+#include "library/delta4.h"
 #include "library/gamma11.h"
 #include "particle/particlesystemclass.h"
 #include "library/alpha5.h"
@@ -75,6 +76,8 @@ EBolt::~EBolt()
 		Library::Alpha5::Forget_Bolt(this);
 		// LIBRARY Delta2 Bolt.Disable1= to 3= (Phobos 0.2).
 		Library::Delta2::Forget_Bolt(this);
+		// LIBRARY Delta4 Bolt.Arcs= (Phobos 0.4).
+		Library::Delta4::Forget_Bolt_Arcs(this);
 	}
 	if (Owner != nullptr) {
 		Owner->ElectricBolt = nullptr;
@@ -246,11 +249,12 @@ void EBolt::Draw(CoordStruct from, CoordStruct to, int colorIndex)
 	CoordStruct back[3] = {from, from, from};
 	int frontLift = 0;
 	int backLift = unknown_18; // +0x18
-	BoltPart kept[8];
+	// LIBRARY Delta4 Bolt.Arcs= (Phobos 0.4): up to 32 parts.
+	BoltPart kept[Library::Points ? 32 : 8];
 	int keptCount = 0;
 	bool firstStep = true;
 	for (;;) {
-		while (length > 0x40 && keptCount < 8) {
+		while (length > 0x40 && keptCount < (Library::Points ? Library::Delta4::Bolt_Arcs(this) : 8)) {
 			CoordStruct middle[3];
 			for (int i = 0; i < 3; ++i) {
 				middle[i].X = (front[i].X + back[i].X) >> 1;

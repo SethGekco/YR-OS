@@ -8,6 +8,8 @@
 #include "game/globals.h"
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
@@ -686,8 +688,11 @@ bool Drive_Along_Track(L & loco, bool again, TrackGlobals const & g)
 			}
 			if (foot->IsCrushingSomething) { // +0x6B5
 				// At most 0.2 while crushing (a NaN stays), kept as the speed
-				// to reach as well.
-				double const crawl = !(loco.movementspeed_50 >= CrushingSpeed) ? loco.movementspeed_50 : CrushingSpeed;
+				// to reach as well. LIBRARY Delta4 CrushSlowdownMultiplier=
+				// (Phobos 0.4).
+				double const crawl = !(loco.movementspeed_50 >= (Library::Points ? Library::Delta4::Crush_Slowdown(foot, CrushingSpeed) : CrushingSpeed))
+					? loco.movementspeed_50
+					: (Library::Points ? Library::Delta4::Crush_Slowdown(foot, CrushingSpeed) : CrushingSpeed);
 				loco.movementspeed_50 = crawl; // +0x50
 				foot->SetSpeedPercentage(crawl); // slot 337
 			} else if (braking) {
@@ -903,15 +908,20 @@ bool Drive_Along_Track(L & loco, bool again, TrackGlobals const & g)
 					TechnoTypeClass const * const type = foot->GetTechnoType();
 					if constexpr (H == Hull::Drive) {
 						// Over a wall it crushes: the body rocks.
-						if ((type->Crusher || foot->HasAbility(0x11)) && kind->Wall && foot->GetTechnoType()->TiltsWhenCrushes) { // +0xD28; 0x70D0D0; +0x2A8; +0xD2B
-							foot->RockingForwardsPerFrame = -0.05f; // +0x334 (0xBD4CCCCD)
+						// LIBRARY Delta4 TiltsWhenCrushes.Overlays=,
+						// CrushForwardTiltPerFrame= (Phobos 0.4).
+						if ((type->Crusher || foot->HasAbility(0x11)) && kind->Wall // +0xD28; 0x70D0D0; +0x2A8
+							&& (Library::Points ? Library::Delta4::Tilts_When_Crushing(foot, false, foot->GetTechnoType()->TiltsWhenCrushes)
+												: foot->GetTechnoType()->TiltsWhenCrushes)) { // +0xD2B
+							foot->RockingForwardsPerFrame = Library::Points ? Library::Delta4::Crush_Tilt(foot, -0.05f) : -0.05f; // +0x334 (0xBD4CCCCD)
 						}
 					} else {
 						// Over the first overlay type: crushing.
 						if ((type->Crusher || foot->HasAbility(0x11)) && kind->ArrayIndex == 0) { // +0x294
 							foot->IsCrushingSomething = true;
-							if (foot->GetTechnoType()->TiltsWhenCrushes) {
-								foot->RockingForwardsPerFrame = -0.02f; // 0xBCA3D70A
+							if (Library::Points ? Library::Delta4::Tilts_When_Crushing(foot, false, foot->GetTechnoType()->TiltsWhenCrushes)
+												: foot->GetTechnoType()->TiltsWhenCrushes) {
+								foot->RockingForwardsPerFrame = Library::Points ? Library::Delta4::Crush_Tilt(foot, -0.02f) : -0.02f; // 0xBCA3D70A
 							}
 						}
 					}
@@ -921,8 +931,10 @@ bool Drive_Along_Track(L & loco, bool again, TrackGlobals const & g)
 					if (loco.IsRocking && into->GetUnit(false) != nullptr // 0x47EBA0
 						&& foot->GetTechnoType()->MovementZone == 0xC) { // +0x5B4
 						foot->IsCrushingSomething = true;
-						if (foot->GetTechnoType()->TiltsWhenCrushes) {
-							foot->RockingForwardsPerFrame = -0.05f;
+						// LIBRARY Delta4 TiltsWhenCrushes.Vehicles= (Phobos 0.4).
+						if (Library::Points ? Library::Delta4::Tilts_When_Crushing(foot, true, foot->GetTechnoType()->TiltsWhenCrushes)
+											: foot->GetTechnoType()->TiltsWhenCrushes) {
+							foot->RockingForwardsPerFrame = Library::Points ? Library::Delta4::Crush_Tilt(foot, -0.05f) : -0.05f;
 						}
 					}
 				}
