@@ -281,6 +281,10 @@ bool Unoperated(TechnoClass const * techno);
 // background charge ignores power and holds; 0 shots means none.
 void Read_Super_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
 bool Super_Permitted(HouseClass const * house, int index);
+// Shots_Of: for a weapon with SW.Shots= (not UseChargeDrain=yes), the
+// shots `house` has left of it (none below 0) and SW.Shots=; false for
+// one without, or out of the series.
+bool Shots_Of(HouseClass const * house, int index, int * left, int * total);
 bool Always_Granted(HouseClass const * house, int index);
 bool Anim_Unrestricted();
 void Shot(SuperClass * super);

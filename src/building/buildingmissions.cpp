@@ -8,6 +8,7 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
 #include "library/library.h"
@@ -263,7 +264,11 @@ int BuildingClass::Mission_Unload()
 				}
 				if (Type->InfantryAbsorb) {
 					CoordStruct here;
-					VocClass::PlayAt(RulesClass::Instance->LeaveBioReactorSound, *GetCoords(&here), nullptr); // 0x7509E0; 0x8871E0, +0x274
+					// LIBRARY Delta4 its own LeaveBioReactorSound= (Phobos 0.4).
+					VocClass::PlayAt(Library::Points
+							? Library::Delta4::Own_Sound(Type->LeaveBioReactorSound, RulesClass::Instance->LeaveBioReactorSound)
+							: RulesClass::Instance->LeaveBioReactorSound,
+						*GetCoords(&here), nullptr); // 0x7509E0; 0x8871E0, +0x274
 					HouseClass * const house = passenger->Owner; // +0x21C
 					if (house->IsHumanPlayer) { // +0x1EC
 						passenger->ShouldEnterAbsorber = false; // +0x68F

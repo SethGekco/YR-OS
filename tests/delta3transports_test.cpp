@@ -11,6 +11,11 @@
 // keeps gamemd's ways. TechnoClass::Update, SetOwningHouse, GetFireError,
 // the damage, the threat scans, ReceiveDamage and TemporalClass::Update
 // are checked by the code review. Expected values by hand.
+// Delta 4 (Phobos 0.4): UseCostAsRate= (the cost times CostMultiplier=,
+// at most CostRateCap=), AllowedHouses= (the enemy aboard longest),
+// SoylentMultiplier= on the whole cost, the refund shown with
+// DisplaySoylent=, the transport scoring the kill (not with DontScore=), a
+// Gunner= transport's next gunner, and the countdown held under EMP.
 #include "w10a_world.h"
 #include "w24l_standinlocomotor.h"
 
@@ -18,10 +23,12 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "types/weapontypeclass.h"
@@ -128,6 +135,133 @@ void TestDeletion(HouseClass & house)
 	Unsorted::CurrentFrame = 400;
 	Library::Delta3::Update_Techno(&mill);
 	Check("delta2: aboard as gamemd", late.UnInits == 0 && mill.Passengers.FirstPassenger == &late);
+}
+
+void TestDeletion4()
+{
+	HouseClass & mine = *new HouseClass; // kept
+	HouseClass & foe = *new HouseClass;  // kept
+	mine.Type = new HouseTypeClass("D4XMINE"); // kept
+	foe.Type = new HouseTypeClass("D4XFOE");   // kept
+	mine.ArrayIndex = 2;
+	foe.ArrayIndex = 3;
+	UnitTypeClass & bus = *new UnitTypeClass("D4XBUS");            // kept
+	UnitTypeClass & ifv = *new UnitTypeClass("D4XIFV");            // kept
+	InfantryTypeClass & dear = *new InfantryTypeClass("D4XDEAR");  // kept
+	InfantryTypeClass & cheap = *new InfantryTypeClass("D4XCHEAP"); // kept
+	dear.Cost = 300;
+	dear.TechnoTypeClass::Size = 1.0;
+	dear.IFVMode = 1;
+	cheap.Cost = 100;
+	cheap.TechnoTypeClass::Size = 1.0;
+	cheap.IFVMode = 2;
+	bus.Cost = 500;
+	ifv.Cost = 500;
+	ifv.Gunner = true;
+	CCINIClass ini;
+	ini.WriteString("D4XBUS", "PassengerDeletion.UseCostAsRate", "yes");
+	ini.WriteString("D4XBUS", "PassengerDeletion.CostMultiplier", "50%");
+	ini.WriteString("D4XBUS", "PassengerDeletion.CostRateCap", "100");
+	ini.WriteString("D4XBUS", "PassengerDeletion.Soylent", "yes");
+	ini.WriteString("D4XBUS", "PassengerDeletion.SoylentMultiplier", "2.0");
+	ini.WriteString("D4XBUS", "PassengerDeletion.AllowedHouses", "enemies");
+	ini.WriteString("D4XBUS", "PassengerDeletion.DisplaySoylent", "yes");
+	ini.WriteString("D4XIFV", "PassengerDeletion.Rate", "10");
+	ini.WriteString("D4XIFV", "PassengerDeletion.DontScore", "yes");
+	Series(Library::Id::Delta4);
+	Read(ini, {&bus, &ifv, &dear, &cheap});
+	HouseClass * const player = HouseClass::CurrentPlayer;
+	HouseClass::CurrentPlayer = &mine;
+	Library::Gamma7::Reset_Cash();
+
+	FakeUnit & coach = *new FakeUnit; // kept
+	coach.Type = &bus;
+	coach.Owner = &mine;
+	Place(coach, 8, 8);
+	FakeInfantry & friendly = *new FakeInfantry; // kept
+	FakeInfantry & older = *new FakeInfantry;    // kept
+	FakeInfantry & newer = *new FakeInfantry;    // kept
+	friendly.Type = &dear;
+	friendly.Owner = &mine;
+	older.Type = &dear;
+	older.Owner = &foe;
+	newer.Type = &cheap;
+	newer.Owner = &foe;
+	coach.Passengers.AddPassenger(&friendly);
+	coach.Passengers.AddPassenger(&older);
+	coach.Passengers.AddPassenger(&newer); // the chain: newer, older, friendly
+	int const balance = mine.Balance;
+	int const points = mine.PointTotal;
+	Unsorted::CurrentFrame = 1000;
+	Library::Delta3::Update_Techno(&coach);
+	Unsorted::CurrentFrame = 1099;
+	Library::Delta3::Update_Techno(&coach);
+	Check("delta4: 300 x 50% is 150 frames, capped at 100: not yet", older.UnInits == 0 && coach.Passengers.NumPassengers == 3);
+	Unsorted::CurrentFrame = 1100;
+	Library::Delta3::Update_Techno(&coach);
+	Check("delta4: the enemy aboard longest goes, not the friend", older.UnInits == 1 && friendly.UnInits == 0
+		&& newer.UnInits == 0 && coach.Passengers.NumPassengers == 2);
+	CheckIs("delta4: the whole cost, times SoylentMultiplier=2", mine.Balance - balance, 600);
+	CheckIs("delta4: scored as the transport's kill", mine.PointTotal - points, 300);
+	int shown = 0;
+	unsigned color = 1;
+	Check("delta4: DisplaySoylent= shows it", Library::Gamma7::Last_Shown_Text(&shown, &color) && shown == 600);
+	Library::Delta3::Update_Techno(&coach);
+	Unsorted::CurrentFrame = 1149;
+	Library::Delta3::Update_Techno(&coach);
+	Check("delta4: the next enemy: 100 x 50%, not yet", newer.UnInits == 0);
+	Unsorted::CurrentFrame = 1150;
+	Library::Delta3::Update_Techno(&coach);
+	Check("delta4: then it goes", newer.UnInits == 1);
+	for (int frame = 1151; frame < 1400; ++frame) {
+		Unsorted::CurrentFrame = frame;
+		Library::Delta3::Update_Techno(&coach);
+	}
+	Check("delta4: AllowedHouses=enemies: the friend stays", friendly.UnInits == 0
+		&& coach.Passengers.NumPassengers == 1 && coach.Passengers.FirstPassenger == &friendly);
+
+	FakeUnit & carrier = *new FakeUnit; // kept
+	carrier.Type = &ifv;
+	carrier.Owner = &mine;
+	Place(carrier, 9, 9);
+	FakeInfantry & gunner = *new FakeInfantry; // kept
+	FakeInfantry & spare = *new FakeInfantry;  // kept
+	gunner.Type = &dear;
+	gunner.Owner = &foe;
+	spare.Type = &cheap;
+	spare.Owner = &foe;
+	carrier.Passengers.AddPassenger(&gunner);
+	carrier.ReceiveGunner(&gunner);
+	carrier.Passengers.AddPassenger(&spare);
+	CheckIs("delta4: the first aboard mans the weapon", carrier.CurrentWeaponNumber, 1);
+	int const before = mine.PointTotal;
+	Unsorted::CurrentFrame = 2000;
+	Library::Delta3::Update_Techno(&carrier);
+	Unsorted::CurrentFrame = 2010;
+	Library::Delta3::Update_Techno(&carrier);
+	Check("delta4: Rate=10: the gunner goes", gunner.UnInits == 1 && carrier.Passengers.FirstPassenger == &spare);
+	Check("delta4: the gunner is let go", carrier.GunnersRemoved == 1 && carrier.LastGunnerRemoved == &gunner);
+	CheckIs("delta4: the one aboard now mans the weapon (IFVMode=2)", carrier.CurrentWeaponNumber, 2);
+	CheckIs("delta4: DontScore=yes: no score", mine.PointTotal, before);
+	Library::Delta3::Update_Techno(&carrier);
+	carrier.EMPLockRemaining = 50;
+	for (int frame = 2011; frame <= 2030; ++frame) {
+		Unsorted::CurrentFrame = frame;
+		Library::Delta3::Update_Techno(&carrier);
+		Library::Delta3::Update_Techno(&carrier); // twice in a frame: held once
+	}
+	Check("delta4: under EMP the countdown waits", spare.UnInits == 0);
+	carrier.EMPLockRemaining = 0;
+	for (int frame = 2031; frame < 2040; ++frame) {
+		Unsorted::CurrentFrame = frame;
+		Library::Delta3::Update_Techno(&carrier);
+	}
+	Check("delta4: 20 frames held: not before 2040", spare.UnInits == 0);
+	Unsorted::CurrentFrame = 2040;
+	Library::Delta3::Update_Techno(&carrier);
+	Check("delta4: then it goes", spare.UnInits == 1 && carrier.Passengers.FirstPassenger == nullptr);
+	Check("delta4: emptied: the last gunner let go", carrier.GunnersRemoved == 2 && carrier.LastGunnerRemoved == &spare);
+	HouseClass::CurrentPlayer = player;
 }
 
 void TestSync(HouseClass & house, HouseClass & enemy)
@@ -381,6 +515,7 @@ int main()
 	house.ArrayIndex = 0;
 	enemy.ArrayIndex = 1;
 	TestDeletion(house);
+	TestDeletion4();
 	TestSync(house, enemy);
 	TestAutoFire(house);
 	TestAutoDeath(house);

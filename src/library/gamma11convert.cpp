@@ -13,6 +13,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
+#include "library/delta4.h"
 #include "library/gamma12a.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -223,6 +224,9 @@ bool Convert(TechnoClass * techno, TechnoTypeClass * to)
 	// Gamma 12A (Antares): a temporal victim let go, the barrel at the new
 	// type's FireAngle=.
 	Gamma12A::Converted(techno, to);
+	// Delta 4 (Phobos 0.4): open-topped passengers, the move sound, a
+	// deployed soldier.
+	Delta4::Type_Converted(techno, from, to);
 	return true;
 }
 

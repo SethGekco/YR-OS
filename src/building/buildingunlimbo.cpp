@@ -235,6 +235,10 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	if (SessionClass::Instance.GameMode != 0 && !Owner->IsControlledByHuman() && !Owner->Type->MultiplayPassive) { // 0xA8B238; +0x34, +0x1A6
 		ShouldRebuild = true; // +0x6CB
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 RepairBaseNodes= (Phobos 0.4): in a campaign.
+		Library::Delta4::Base_Node_Repair(this);
+	}
 	// Under fog of war a building wholly on fogged cells goes under the
 	// fog at once.
 	if ((ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::FogOfWar)) != 0) { // 0xA8B230

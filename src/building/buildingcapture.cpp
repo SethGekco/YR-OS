@@ -449,6 +449,11 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 		}
 		Sell(1); // slot 104
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): the powered animations as the new
+		// owner's power has them.
+		Library::Delta4::Captured_Power(this);
+	}
 	old->RecheckTechTree = true; // +0x1FC
 	house->RecheckTechTree = true;
 	return true;

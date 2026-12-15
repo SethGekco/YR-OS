@@ -2251,6 +2251,12 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 			if (!flyer->IsAlive || !flyer->IsOnMap || flyer->Health <= 0) { // +0x90, +0x74, +0x6C
 				continue;
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 (Phobos 0.4): DamageSelf= in the air too.
+				if (Library::Delta4::Spares_Flying_Self(flyer, source, warhead, crush)) {
+					continue;
+				}
+			}
 			int const distance = Math::Length(Vector3D<int>(coords.X - flyer->Location.X, coords.Y - flyer->Location.Y,
 				coords.Z - flyer->Location.Z)); // +0x9C; 0x41C380
 			if (distance > spread) {

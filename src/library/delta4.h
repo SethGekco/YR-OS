@@ -270,7 +270,8 @@ void Reset_Particles();
 // building. Hide_Rally_Line: a factory packing up. Wet_Sequence:
 // SecondaryFire/SecondaryProne in water are WetAttack. Sensors_Skip: an
 // ally's building is not sensed onto the radar. Trigger_Action: action
-// 510 (-1 not ours). Read_Map_Basic: the map's [Basic].
+// 510 (-1 not ours). Read_Map_Basic: the map's [Basic] and its houses'
+// RepairBaseNodes=.
 bool Campaign_Redeploys();
 int Undeploy_Answer(BuildingClass const * building);
 bool Sale_Eva(BuildingClass const * building);
@@ -300,6 +301,57 @@ bool Cloaked_Fire(TechnoClass const * techno);
 // cell is taken): the parasite comes out on a free cell near its last
 // one; false (gamemd: it is gone) when there is none.
 bool Parasite_Lands_Nearby(FootClass * parasite);
+// Base_Node_Repair (BuildingClass::Unlimbo): in a campaign a computer
+// player's building placed after the map (a base node, trigger action
+// 125, a superweapon's delivery) is repaired when [Basic]
+// RepairBaseNodes= (rules) or the map's house section says so for the
+// difficulty. Read_Base_Node_Rules: the rules' [Basic].
+void Base_Node_Repair(BuildingClass * building);
+// Own_Sound (the grinder's and bio reactor's sounds): the building
+// type's own EnterGrinderSound=, EnterBioReactorSound= or
+// LeaveBioReactorSound= when given (not -1), else `stock` (the rules').
+int const & Own_Sound(int const & own, int const & stock);
+// Deploy_Voice (Game::DeploySelected, the deploy hotkey and command bar):
+// the first of the selection whose deploy order went out says its
+// VoiceDeploy (gamemd: only the DeploySound; `spoken`: one did already).
+void Deploy_Voice(TechnoClass * techno, bool spoken);
+// Spares_Flying_Self (MapClass::DamageArea's aircraft): the blast's
+// source in the air is spared as on the ground, unless DamageSelf=, the
+// crush warhead or Delta 3's AllowDamageOnSelf= let it be hit (gamemd
+// hits a flying source whatever it says).
+bool Spares_Flying_Self(TechnoClass const * flyer, TechnoClass const * source, WarheadTypeClass const * warhead,
+	bool crush);
+// Mouse_Fire_Error (TechnoClass::MouseOverObject's attack cursor):
+// GetFireError with the range, asked again as if the rearm timer had run
+// out when it answers REARM, so a reloading unit shows no attack cursor
+// over what it may not fire at.
+int Mouse_Fire_Error(TechnoClass * techno, ObjectClass * target, int weaponIndex);
+
+// A pulse cannon's shot (delta4weapons.cpp; BuildingClass::Mission_Missile
+// and its arc, vt_entry_2C8): Pulse_Launch, from Delta 4 (Phobos 0.4),
+// is the building's FLH for its first weapon (GetFLH) where gamemd starts
+// the shot at its fire point (`stock`); Pulse_Gravity is that weapon's
+// projectile's (Floater='s, then Delta 3's Gravity=) where gamemd takes
+// the rules' (`stock`).
+CoordStruct const & Pulse_Launch(BuildingClass const * cannon, CoordStruct const & stock);
+double Pulse_Gravity(BuildingClass const * cannon, double stock);
+
+// Type_Converted (delta4technos.cpp; Gamma 11's Convert, after the type is
+// set): from Delta 4 (Phobos 0.4's fixes) a transport that became (or is
+// no longer) OpenTopped= lets its passengers in (or out of) the open-topped
+// state as boarding (leaving) one does; a moving one's MoveSound= is
+// stopped, to start again as the new type's; a soldier that is no longer a
+// Deployer= is stood up from its deployed sequences.
+void Type_Converted(TechnoClass * techno, TechnoTypeClass const * from, TechnoTypeClass const * to);
+
+// Captured_Power (delta4fixes.cpp; the end of BuildingClass::SetOwningHouse):
+// from Delta 4 (Phobos 0.4) a captured Powered= or PoweredSpecial=
+// building's animations are set as its new owner's power has them
+// (UpdatePowerState, WasOnline noted as BuildingClass::Update works it
+// out); gamemd's capture switched a NeedsEngineer= one's Powered
+// animations on whatever the power.
+void Captured_Power(BuildingClass * building);
+void Read_Base_Node_Rules(CCINIClass * ini);
 
 // The Iron Curtain and Force Shield on organics, shrapnel aiming
 // (delta4curtain.cpp). Curtain_Effect: infantry's and Organic=yes

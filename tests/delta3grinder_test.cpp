@@ -5,7 +5,8 @@
 // cursors; Grinding.Sound=; Grinding.Weapon='s ROF= through a recorder;
 // Grinding.DisplayRefund= (.Houses=) as Gamma 7's rising texts; the
 // self-heal caps, SelfHealGainType= and the Pips.SelfHeal.* sign; Delta 4's
-// GainSelfHealAllowMultiplayPassive= and Grinding.Weapon.RequiredCredits=
+// GainSelfHealAllowMultiplayPassive=, SelfHealGainType=noheal and
+// Grinding.Weapon.RequiredCredits=
 // (Phobos 0.4). The hooks
 // in BuildingClass's QueryCanEnter answer, the position updates,
 // TechnoClass::Update and the pip drawing are checked by the code review.
@@ -438,6 +439,19 @@ void TestHeal()
 	Library::Delta3::Self_Heal(&tank);
 	CheckIs("delta3: the key not read", tank.Health, 110);
 	houses.Own.Type->MultiplayPassive = false;
+
+	// Delta 4 SelfHealGainType=noheal; Delta 3 does not know it.
+	ini.WriteString("D3GHDRONE", "SelfHealGainType", "NoHeal");
+	Read({Library::Id::Delta3}, ini, types);
+	hurt();
+	Library::Delta3::Self_Heal(&drone);
+	CheckIs("delta3: noheal unknown: unit healing", drone.Health, 110);
+	Read({Library::Id::Delta4}, ini, types);
+	hurt();
+	Library::Delta3::Self_Heal(&drone);
+	Library::Delta3::Self_Heal(&jet);
+	CheckIs("delta4: noheal: nothing", drone.Health, 100);
+	CheckIs("delta4: an aircraft: never", jet.Health, 100);
 
 	rules.SelfHealUnitFrames = saved[0];
 	rules.SelfHealUnitAmount = saved[1];

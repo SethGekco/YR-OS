@@ -6,7 +6,8 @@
 // delta3.h. 10100, 10101 and 10103 are Delta 2's (delta2scripts.cpp).
 // From Delta 4 (Phobos 0.4), 16005 goes back to the script the latest
 // 16004 replaced, on the line after that 16004, and 10104 chronoshifts
-// the team near its enemy's base.
+// the team near its enemy's base; the attack and move actions no longer
+// pick an InvisibleInGame=yes building.
 
 #include "library/delta3.h"
 #include "library/delta4.h"
@@ -502,6 +503,11 @@ TechnoClass * Find_Target(TeamClass const * team, Pick const & pick, int argumen
 	for (int index = 0; index < TechnoClass::Array.Count; ++index) {
 		TechnoClass * const target = TechnoClass::Array.Items[index];
 		if (!Alive(target) || target->CloakState == 2) {
+			continue;
+		}
+		// From Delta 4 (Phobos 0.4's fix) no InvisibleInGame=yes building.
+		if (Delta_Series() >= 4 && target->WhatAmI() == AbstractType::Building
+			&& static_cast<BuildingClass const *>(target)->Type->InvisibleInGame) {
 			continue;
 		}
 		if (Member_Of(team, target)) {

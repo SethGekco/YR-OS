@@ -1574,7 +1574,7 @@ built yet say "planned".
 | Phobos' attack scripts ask the target's map zone, `TargetZoneScanType` (0.4) | Phobos change, AI | planned with the zone check row below |
 | Buildings counted as vehicles by `ConsideredVehicle`, not Artillary, ICBMLauncher, TickTank or SensorArray (0.4) | Phobos change, AI | planned with the buildings as vehicles row below |
 | `Shield.Respawn.ResetTimer`, `Shield.SelfHealing.ResetTimer` replaced by `Shield.Respawn.RestartTimer` and `SelfHealing.RestartInCombat`, `.RestartInCombatDelay` (0.4) | Phobos change, tags | built 12-14 (Delta 4 reads `Shield.Respawn.RestartTimer` and `Shield.SelfHealing.RestartTimer` in place of the ResetTimer keys; delta2shields.cpp Read_Warhead_3) |
-| `PassengerDeletion.SoylentFriendlies` replaced by `PassengerDeletion.SoylentAllowedHouses` (enemies) (0.4) | Phobos change, tags | planned with the passenger deletion row below |
+| `PassengerDeletion.SoylentFriendlies` replaced by `PassengerDeletion.SoylentAllowedHouses` (enemies) (0.4) | Phobos change, tags | built 12-14 (delta3transports.cpp Read_Deletion_Keys: from Delta 4 the refund goes by SoylentAllowedHouses=, an Affected House list against the transport's owner, enemies by default; SoylentFriendlies= is read and used by Delta 3 only) |
 | `LimboKill.Affects` renamed `LimboKill.Affected` (0.4) | Phobos change, tags | built 12-14 (delta3limbo.cpp Read_Limbo_Keys: series 4 reads only the new name) |
 | `Grinding.DisplayRefund`, `.Houses`, `.Offset` renamed `DisplayIncome`, `DisplayIncome.Houses`, `DisplayIncome.Offset` (0.4) | Phobos change, tags | planned with the income display row below |
 | Fixed preplaced aircraft outside visible map being incorrectly flagged as crashing under certain conditions (0.4.0.1) | vanilla fix | planned |
@@ -1582,8 +1582,8 @@ built yet say "planned".
 | Fixed starting infantry being scattered randomly on game start instead of being grouped (0.4.0.1) | Phobos fix | planned |
 | Fixed OverlayType ZAdjust as well as some shield & AttachEffect variables not being correctly saved & loaded (0.4.0.1) | Phobos fix | planned |
 | Fixed an issue with certain Warhead detonation features (f.ex Crit.Warhead without Crit.Warhead.FullDetonation=true not snapping on the intended target without CellSpread) (0.4.0.1) | Phobos fix | built 12-14 (the area detonation is at the target's position) |
-| Fixed an issue with UndeploysInto.Sellable (0.4.0.1) | Phobos fix | planned |
-| Fixed an issue with Powered/PoweredSpecial building animation ownership change fix (0.4.0.1) | Phobos fix | planned |
+| Fixed an issue with UndeploysInto.Sellable (0.4.0.1) | Phobos fix | built 12-14 (no change: the 0.4.0.1 page's behaviour, a sale with EVA_StructureSold, is what delta4fixes.cpp Undeploy_Answer and Sale_Eva already do) |
+| Fixed an issue with Powered/PoweredSpecial building animation ownership change fix (0.4.0.1) | Phobos fix | built 12-14 (folded into the row above: Captured_Power is the whole of it) |
 | Fixed DisplayIncome, Transact.Money etc. display strings showing through shroud and for objects that are supposed to be hidden such as cloaked, undetected enemies (0.4.0.1) | Phobos fix | planned |
 | Fixed an issue that could cause crashes when FeedbackWeapon was used to convert the firer to another TechnoType with less or no weapons (0.4.0.1) | Phobos fix | planned |
 | Fixed an issue with parsing floating point numbers from INI that may have in some cases contributed to desyncs (0.4.0.1) | Phobos fix | planned |
@@ -1618,7 +1618,7 @@ built yet say "planned".
 | Trigger actions that allow/forbid MCV to redeploy in game (0.4) | tags | built 12-14 (action 510, `510,0,0,<yes/no>,0,0,0,A`, after Delta 3's actions in TActionClass::Execute: in a campaign the mission's redeploying, elsewhere the game's MCVRedeploys; delta4fixes.cpp Trigger_Action; not kept in a saved game, the library having no save block yet) |
 | AnimList on zero damage Warheads toggle via AnimList.ShowOnZeroDamage (0.4) | tags | built 12-14 under the released name `CreateAnimsOnZeroDamage` (the release renamed the pre-release key; delta4warheads.cpp Zero_Damage_Anims in MapClass::SelectDamageAnimation: a pick for a detonation of no damage, AnimList's first or the splash list's first) |
 | Including INI files and inheriting INI sections (0.4) | tags | planned |
-| Additions to automatic passenger deletion (0.4) | tags | planned |
+| Additions to automatic passenger deletion (0.4) | tags | built 12-14 (delta3transports.cpp Delete_Passengers with Delta_Series() 4 and up: PassengerDeletion.UseCostAsRate= (the Cost= times .CostMultiplier=, percents too, at most .CostRateCap=, then times Size= with .Rate.SizeMultiply=), .AllowedHouses= (the one aboard longest of those houses goes), .DontScore= (otherwise TechnoClass::RegisterDestruction with the transport as destroyer: score and veterancy), .SoylentMultiplier=, .DisplaySoylent= (.ToHouses=, .Offset=; Gamma 7's rising money text over the transport), .UnderEMP= (otherwise the countdown is held, frame for frame, while the transport is under EMP or deactivated). Modelled: the cost-based time takes Size= too, and an owner-less passenger counts for AllowedHouses=all only) |
 | Buildings considered as vehicles (0.4) | tags | built 12-14 (`ConsideredVehicle`; delta4buildingkeys.cpp Considered_Vehicle at the top of BuildingTypeClass::IsVehicle, which every gamemd answer about it asks: vehicle counts, base under attack, selection, the capture EVA; the drag selection still wants UndeploysInto as gamemd does) |
 | TechnoType target evaluation map zone check behaviour customization (0.4) | tags | planned |
 | CanC4=false building zero damage toggle (0.4) | tags | built 12-14 (`CanC4.AllowZeroDamage`; delta4damage.cpp C4_Spared in ObjectClass::ReceiveDamage) |
@@ -1713,7 +1713,7 @@ built yet say "planned".
 | Map events 604-605 for checking if a specific Techno enters in a cell (0.4) | tags | built 12-14 (delta4events.cpp: answered at gamemd's EnteredBy raise, on cells and objects; 604 the named type, 605 one of Delta 3's [AITargetTypes] lists by number (In_Target_List); house -1 any, -2 the trigger's owner; it stays sprung and takes the entering object's house as EnteredBy does) |
 | Waypoint path is drawn for all units under player control or if [GlobalControls] -> DebugPlanningPaths=yes (0.4) | tags | planned |
 | RemoveDisguise now works on vehicle disguises (0.4) | tags | planned |
-| Allow anchoring extended tooltips to the left side of the sidebar (0.4) | tags | planned |
+| Allow anchoring extended tooltips to the left side of the sidebar (0.4) | tags | built 12-14 (`[ToolTips] AnchoredToolTips=` in uimd.ini, no; delta1ui.cpp Anchor_Tip at both ends of CCToolTip::Update: with extended tips a sidebar tip is put beside the sidebar on the view's side, at the height gamemd placed it. Modelled: with the sidebar on the left, to its right) |
 | Toggle to allow spawned aircraft to attack immediately after being spawned (0.4) | tags | built 12-14 (`Spawner.AttackImmediately`; delta4technos.cpp Attacks_At_Once in SpawnManagerClass::Update: a preparing spawn attacks at once, and the launch counts attacking spawns as ready) |
 | ZAdjust for OverlayTypes (0.4) | tags | planned |
 | Allow customizing extra tint intensity for Iron Curtain & Force Shield (0.4) | tags | planned |
@@ -1752,7 +1752,7 @@ built yet say "planned".
 | Strafing is now disabled by default when using Trajectory (0.4) | tags | planned |
 | Skip target scanning function calling for unarmed technos (0.4) | tags | planned |
 | Allow retint fix to be disabled with [AudioVisual] -> UseRetintFix=no in rulesmd.ini due to performance considerations (0.4) | tags | planned |
-| Allow AI to repair structures built from base nodes/trigger action 125/SW delivery in single player missions (0.4) | vanilla fix | planned |
+| Allow AI to repair structures built from base nodes/trigger action 125/SW delivery in single player missions (0.4) | vanilla fix | built 12-14 (`[Basic] RepairBaseNodes` in rules, default no; the map's `[<house>] RepairBaseNodes=` three booleans easy, normal, hard over it; delta4fixes.cpp Base_Node_Repair in BuildingClass::Unlimbo: a campaign computer player's building placed after the map is marked AI repairable) |
 | Allow setting whether AlternateFLH applies to vehicle passengers in the transport unit (0.4) | vanilla fix | built 12-14 (`[TechnoType] AlternateFLH.ApplyVehicle` in art, default no; delta4flh.cpp Vehicle_Place in TechnoClass::GetFLH: a vehicle riding open topped fires from the transport's AlternateFLH for its 1-based place, as InfantryClass::GetFLH does for infantry; no: its own FLH, gamemd's) |
 | Improved the statistic distribution of the spawned crates over the visible area of the map. (0.4) | vanilla fix | built 12-14 (delta4toggles.cpp Crate_Cell_Allowed: cells drawn outside the playable area are drawn again, modelled for the docs' "optimized sampling procedure"; the series only) |
 | Teams spawned by trigger action 7,80,107 can use IFV and OpenTopped logic normally (0.4) | vanilla fix | planned |
@@ -1795,7 +1795,7 @@ built yet say "planned".
 | Arcing=true projectile elevation inaccuracy can now be fixed by setting Arcing.AllowElevationInaccuracy=false (0.4) | vanilla fix | planned |
 | Fixed position and layer of info tip and reveal production cameo on selected building (0.4) | vanilla fix | planned |
 | Fixed TurretOffset to be supported for SHP vehicles (0.4) | vanilla fix | planned |
-| Powered/PoweredSpecial buildings' powered anims will update as usual when being captured by enemies (0.4) | vanilla fix | planned |
+| Powered/PoweredSpecial buildings' powered anims will update as usual when being captured by enemies (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Captured_Power at the end of BuildingClass::SetOwningHouse: a Powered= or PoweredSpecial= building runs UpdatePowerState for its new owner and notes WasOnline as BuildingClass::Update works it out. gamemd's capture switches a NeedsEngineer= building's Powered animations on, EnableStuff, whatever the power, and nothing set them right while its online state did not change. Modelled: the cause is ours, the notes name none) |
 | Fixed a glitch related to incorrect target setting for missiles (0.4) | vanilla fix | planned |
 | Skipped parsing [Header] section of compaign maps which led to occasional crashes on Linux (0.4) | vanilla fix | planned |
 | Fixed units' turret rotation and jumpjet wobble under EMP (0.4) | vanilla fix | planned |
@@ -1854,7 +1854,7 @@ built yet say "planned".
 | Fixed an issue that aircraft carriers cannot retract its spawned aircraft when on the bridge (0.4) | vanilla fix | planned |
 | Fixed an issue where the shadow of jumpjet remained on the ground when it was above the elevated bridge (0.4) | vanilla fix | planned |
 | Fixed an issue where AI would select unreachable buildings and get stuck when looking for buildings like tank bunkers, bio reactors, etc. (0.4) | vanilla fix | planned |
-| Fixed the bug that EnterBioReactorSound, LeaveBioReactorSound, EnterGrinderSound on technotype does not used (0.4) | vanilla fix | planned |
+| Fixed the bug that EnterBioReactorSound, LeaveBioReactorSound, EnterGrinderSound on technotype does not used (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Own_Sound: the grinder's or bio reactor's own key over [AudioVisual]'s in InfantryClass's and UnitClass's entering and BuildingClass's unloading; Delta 3's Grinding.Sound= first; modelled: the building's type, as the page names none) |
 | Fixed the bug that harvester dont stop unloading and cannot unload cargos anymore when lifting by IsLocomotor=yes warhead (0.4) | vanilla fix | planned |
 | Fixed an issue that units on the slope tilted at an excessive angle (0.4) | vanilla fix | planned |
 | Fixed an issue that the first passenger who call the transport ship no longer board the transport ship when the land units call for boarding (0.4) | vanilla fix | planned |
@@ -1866,12 +1866,12 @@ built yet say "planned".
 | Fixed an issue that game crashes (EIP:7FB178) when infantry are about to enter an occupiable building that has been removed and is not real dead (0.4) | vanilla fix | planned |
 | Fixed an issue that game crashes when spawnee has been removed and is not real dead (0.4) | vanilla fix | planned |
 | Fixed the bug that infantry ignored Passengers and SizeLimit when entering buildings (0.4) | vanilla fix | planned |
-| Fixed VoiceDeploy not played, when deployed through hot-key/command bar (0.4) | vanilla fix | planned |
+| Fixed VoiceDeploy not played, when deployed through hot-key/command bar (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Deploy_Voice in Game::DeploySelected: the first of the selection whose deploy order went out says its VoiceDeploy, VoiceUndeploy for a deployed soldier as TechnoClass::VoiceDeploy picks) |
 | Fixed the bug that ships can travel on elevated bridges (0.4) | vanilla fix | planned |
 | Fixed the bug that uncontrolled scatter when elite techno attacked by aircraft or some unit try crush it (0.4) | vanilla fix | planned |
 | Second weapon with ElectricAssault=yes will not unconditionally attack your building with Overpowerable=yes (0.4) | vanilla fix | planned |
 | Fixed an issue that the widespread damage caused by detonation on the bridge/ground cannot affect objects on the ground/bridge who are in the opposite case (0.4) | vanilla fix | planned |
-| Fixed the bug that DamageSelf and AllowDamageOnSelf are ineffective on airforce (0.4) | vanilla fix | planned |
+| Fixed the bug that DamageSelf and AllowDamageOnSelf are ineffective on airforce (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Spares_Flying_Self in MapClass::DamageArea's aircraft pass: the flying source is skipped unless DamageSelf=, the crush warhead or AllowDamageOnSelf=; gamemd's pass hits it always) |
 | Fixed an issue of incorrect position of TrailerAnim in VoxelAnim (0.4) | vanilla fix | planned |
 | Fixed the bug that OpenToppedWarpDistance is calculated incorrectly for building target (0.4) | vanilla fix | planned |
 | Fixed an issue that MovementZone=Fly harvesters can not be able to enter refinery buildings manually (0.4) | vanilla fix | planned |
@@ -1891,20 +1891,20 @@ built yet say "planned".
 | Fixed the bug that IsLocomotor=yes warhead rendering hover units unselectable and undamageable on elevated bridge (0.4) | vanilla fix | planned |
 | Fixed the bug that Locomotor warhead won't stop working when firer (except for vehicle) stop firing (0.4) | vanilla fix | planned |
 | Fixed the bug that hover vehicle will sink if destroyed on bridge (0.4) | vanilla fix | planned |
-| Fixed the fact that when the selected unit is in a rearmed state, it can unconditionally use attack mouse on the target (0.4) | vanilla fix | planned |
+| Fixed the fact that when the selected unit is in a rearmed state, it can unconditionally use attack mouse on the target (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Mouse_Fire_Error in TechnoClass's attack cursor: a REARM answer is asked again with the rearm timer run out, the timer put back; ILLEGAL then shows no attack cursor) |
 | Fixed pathfinding crashes (EIP 0x42A525, 0x42C507, 0x42C554) that happened on bigger maps due to too small pathfinding node buffer (0.4) | vanilla fix | planned |
 | Fixed buildings that have their owner changed during buildup skipping buildup and sometimes not correctly clearing the state (0.4) | vanilla fix | planned |
 | Fixed a few errors of calling for superweapon launch by LaunchSW or building infiltration (0.4) | Phobos fix | planned |
 | Add ImmuneToCrit for shields (0.4) | Phobos fix | built 12-14 (`[ShieldType] ImmuneToCrit`; delta4warheads.cpp Crit_Immune_Shield: no critical hit while that shield stands) |
 | Reimplemented the bugfix for jumpjet units' facing when firing, discard the inappropriate JumpjetTurnToTarget tag (0.4) | Phobos fix | planned |
-| Gunner=true transports now correctly change turret if a passenger is removed by PassengerDeletion (0.4) | Phobos fix | planned |
-| PassengerDeletion.Soylent now correctly calculates refund value if removed passenger has no explicitly set Soylent value (0.4) | Phobos fix | planned |
-| Superweapon Detonate.Weapon & Detonate.Warhead now use the firing house to deal damage and apply Phobos warhead effects even if no firing building is found (0.4) | Phobos fix | planned |
-| CreateUnit now uses civilian house as owner instead if the intended owner house has been defeated (this is in-line with how MakeInfantry works) (0.4) | Phobos fix | planned |
+| Gunner=true transports now correctly change turret if a passenger is removed by PassengerDeletion (0.4) | Phobos fix | built 12-14 (delta3transports.cpp Delete_Passengers: when the deleted passenger is the gunner (the one aboard longest) and others stay, RemoveGunner then ReceiveGunner with the one now aboard longest, as gamemd's loading makes the first aboard the gunner; Delta 3 calls RemoveGunner only when the transport is emptied) |
+| PassengerDeletion.Soylent now correctly calculates refund value if removed passenger has no explicitly set Soylent value (0.4) | Phobos fix | built 12-14 (delta3transports.cpp Soylent_Of: from Delta 4 TechnoTypeClass::GetRefund at full price, Soylent= scaled by the country, else the cost with factory plants and country, not the RefundPercent sale value Delta 3 pays) |
+| Superweapon Detonate.Weapon & Detonate.Warhead now use the firing house to deal damage and apply Phobos warhead effects even if no firing building is found (0.4) | Phobos fix | built 12-14 (no change: delta4supers.cpp Detonate hands the superweapon's house to the projectile and to Detonate_Full / Detonate_At when no building fired) |
+| CreateUnit now uses civilian house as owner instead if the intended owner house has been defeated (this is in-line with how MakeInfantry works) (0.4) | Phobos fix | built 12-14 (delta3anims.cpp Unit_House from Delta 4: a Defeated house gives the first Civilian house) |
 | IsHouseColor laser trails on techno now correctly change color when it changes owner (0.4) | Phobos fix | planned |
 | Fixed Layer.UseObjectLayer=true to work correctly for all cases where object changes layer (0.4) | Phobos fix | planned |
 | Fixed DetonateOnAllMapObjects.RequireVerses not considering shield armor types (0.4) | Phobos fix | planned |
-| Fixed new Phobos script actions not picking team leader correctly based on LeadershipRating (0.4) | Phobos fix | planned |
+| Fixed new Phobos script actions not picking team leader correctly based on LeadershipRating (0.4) | Phobos fix | built 12-14 (no change: Delta 3's Leader in delta3scripts.cpp already takes the living member of the highest LeadershipRating=, the first of equals) |
 | Fixed an issue with Gunner=true vehicles not correctly using the first passenger's mode with multiple passengers inside (0.4) | Phobos fix | planned |
 | Used MindControl.Anim for buildings deployed from mind-controlled vehicles (0.4) | Phobos fix | planned |
 | Optimized extension class implementation, should improve performance all around (0.4) | Phobos fix | planned |
@@ -1934,37 +1934,37 @@ built yet say "planned".
 | Buildings considered vehicles (ConsideredVehicle=true or not set in conjunction with UndeploysInto & 1x1 foundation) are now considered units by affected target enum checks (0.4) | Phobos fix | planned |
 | Fixed Phobos Warhead effects not reliably being applied on damage area as opposed to full weapon-based Warhead detonation (0.4) | Phobos fix | planned |
 | Fixed LimboKill not working reliably (0.4) | Phobos fix | planned |
-| Fixed SelfHealGainType=none not working (changed to noheal) (0.4) | Phobos fix | planned |
-| Fixed AircraftTypes gaining self-healing from UnitsGainSelfHeal by default (while not displaying the pip) when they should not (0.4) | Phobos fix | planned |
-| Fixed LaunchSW.IgnoreInhibitors and SW.Next.IgnoreInhibitors overriding corresponding IgnoreDesignators and IgnoreInhibitors settings (0.4) | Phobos fix | planned |
+| Fixed SelfHealGainType=none not working (changed to noheal) (0.4) | Phobos fix | built 12-14 (delta3heal.cpp Read_Heal_Keys from Delta 4: noheal is no self-healing; none, which Delta 3 reads as the 0.3 docs meant it, is kept) |
+| Fixed AircraftTypes gaining self-healing from UnitsGainSelfHeal by default (while not displaying the pip) when they should not (0.4) | Phobos fix | built 12-14 (no change: Delta 3's Gain_Of in delta3heal.cpp gives aircraft none unless SelfHealGainType= says so) |
+| Fixed LaunchSW.IgnoreInhibitors and SW.Next.IgnoreInhibitors overriding corresponding IgnoreDesignators and IgnoreInhibitors settings (0.4) | Phobos fix | built 12-14 (no change: Delta 3's Launch_Listed and Delta 4's SW.Next read and test the two keys apart) |
 | Type conversion on Warheads and Superweapons will no longer recursively convert units if applicable conversion pairs are listed, and only first applicable pair takes effect (0.4) | Phobos fix | planned |
 | Fixed Ammo.DeployUnlockMinimumAmount/Ammo.DeployUnlockMaximumAmount behavior inside tank bunkers (0.4) | Phobos fix | built 12-14 (delta4deployammo.cpp: no lock and no automatic deploy in a tank bunker, where the order leaves it) |
 | Fixed Ammo.AddOnDeploy behavior inside tank bunkers for non-converters (0.4) | Phobos fix | built 12-14 (delta4deployammo.cpp: the ammo comes at a deploy's end only, not on leaving a bunker) |
-| Fixed an issue that caused new attack and move script actions to pick buildings with InvisibleInGame=yes as targets (0.4) | Phobos fix | planned |
+| Fixed an issue that caused new attack and move script actions to pick buildings with InvisibleInGame=yes as targets (0.4) | Phobos fix | built 12-14 (delta3scripts.cpp Find_Target from Delta 4: an InvisibleInGame=yes building is passed over) |
 | Fixed Insignia.Weapon failing to parse in map (0.4) | Phobos fix | planned |
 | Fixed AltNextScenario not taking effect (0.4) | Phobos fix | planned |
 | Fixed DefaultDisguise showing wrong house colors for different players (0.4) | Phobos fix | planned |
 | 600 The shield of the attached object is broken bug fix for the triggered event (0.4) | Phobos fix | planned |
 | Fixed a read bug when setting the SHP file name in INI (By Noble_Fish) (0.4) | Phobos fix | planned |
 | Fixed map trigger action 125 Build At... not always playing buildups correctly (by Starkku) Fixes / interactions with other extensions: (0.4) | Phobos fix | planned |
-| Weapons fired by EMPulse superweapons (Ares feature) now fully respect the firing building's FLH (0.4) | Phobos fix | planned |
-| Weapons fired by EMPulse superweapons (Ares feature) now respect Floater and Phobos-added Gravity setting (0.4) | Phobos fix | planned |
-| IsSimpleDeployer units with Hover locomotor and DeployToLand no longer get stuck after deploying or play their move sound indefinitely (0.4) | Phobos fix | planned |
-| All forms of type conversion (including Ares') now correctly update the warp-in delay if unit with teleport Locomotor was converted while the delay was active (0.4) | Phobos fix | planned |
-| All forms of type conversion (including Ares') now correctly update MoveSound if a moving unit has their type changed (0.4) | Phobos fix | planned |
-| All forms of type conversion (including Ares') now correctly update OpenTopped state of passengers in transport that is converted (0.4) | Phobos fix | planned |
-| Infantry type conversion from Deployer=yes to no now correctly update the sequence anim (0.4) | Phobos fix | planned |
+| Weapons fired by EMPulse superweapons (Ares feature) now fully respect the firing building's FLH (0.4) | Phobos fix | built 12-14 (delta4weapons.cpp Pulse_Launch in BuildingClass::Mission_Missile and the pulse cannon's arc: the shot leaves from GetFLH for the first weapon, gamemd's fire point the same as before Delta 4; the EMPulse super weapon of Gamma 6 fires through it) |
+| Weapons fired by EMPulse superweapons (Ares feature) now respect Floater and Phobos-added Gravity setting (0.4) | Phobos fix | built 12-14 (delta4weapons.cpp Pulse_Gravity in the same two places: the speed for the range and both arcs use the projectile's gravity, half the rules' for Floater=yes as TechnoClass::Fire has it, then Delta 3's Gravity=; gamemd took the rules' Gravity=) |
+| IsSimpleDeployer units with Hover locomotor and DeployToLand no longer get stuck after deploying or play their move sound indefinitely (0.4) | Phobos fix | open: needs Gamma 11's DeployToLand on hover locomotors, not built (the Convert.Deploy row) |
+| All forms of type conversion (including Ares') now correctly update the warp-in delay if unit with teleport Locomotor was converted while the delay was active (0.4) | Phobos fix | built 12-14 (no change: Gamma 11's Convert keeps the locomotor, its timer with it; see the Promote row's Modelled) |
+| All forms of type conversion (including Ares') now correctly update MoveSound if a moving unit has their type changed (0.4) | Phobos fix | built 12-14 (delta4technos.cpp Type_Converted after Gamma 11's Convert: a playing move sound is stopped, so FootClass::Update starts the new type's MoveSound= on the next moving frame) |
+| All forms of type conversion (including Ares') now correctly update OpenTopped state of passengers in transport that is converted (0.4) | Phobos fix | built 12-14 (Type_Converted: a transport turned OpenTopped=yes runs EnteredOpenTopped for each passenger, guard and logic; turned no, ExitedOpenTopped and the passenger leaves the logic as a closed transport's does) |
+| Infantry type conversion from Deployer=yes to no now correctly update the sequence anim (0.4) | Phobos fix | built 12-14 (Type_Converted: a soldier in Deploy, Deployed, DeployedFire, DeployedIdle or Undeploy whose new type is not Deployer= plays Ready, forced) |
 | Fixed an issue introduced by Ares that caused building ActiveAnim to be incorrectly restored while SpecialAnim was playing and the building was sold, erased or destroyed (0.4) | Phobos fix | planned |
-| Appended Ares' SW.Shots usage to extended tooltips (0.4) | Phobos fix | planned |
-| Fixed Ares' Abductor weapon leaves permanent placement stats when abducting moving vehicles (0.4) | Phobos fix | planned |
+| Appended Ares' SW.Shots usage to extended tooltips (0.4) | Phobos fix | built 12-14 (delta1ui.cpp Extended_Tip from Delta 4 with Gamma 12's Shots_Of: a line of the player's shots left, `[ToolTips] SWShotsFormat=` a CSF label, none "Shots: %d"; its first %d the shots left, the second SW.Shots=, %% a percent sign. Modelled: no other conversion is run, so a stray %s shows as written) |
+| Fixed Ares' Abductor weapon leaves permanent placement stats when abducting moving vehicles (0.4) | Phobos fix | built 12-14 (no change: Gamma 2's Take puts the victim in limbo through FootClass::Limbo, whose locomotor lets go of its cells, Mark_All_Occupation_Bits with Up, the moving ones too) |
 | Suppressed Ares' swizzle warning when parsing Tags and TaskForces (0.4) | Phobos fix | planned |
-| Fixed Academy (Ares feature) not working on the initial payloads (Ares feature) of vehicles built from a war factory (0.4) | Phobos fix | planned |
-| Fixed Ares' InitialPayload not being created for vehicles spawned by trigger actions (0.4) | Phobos fix | planned |
-| Taking over Ares' AlphaImage respawn logic to reduce lags from it (0.4) | Phobos fix | planned |
-| Fixed an issue where a portion of Ares's trigger event 75/77 was determined unsuccessfully (0.4) | Phobos fix | planned |
-| Fixed an issue where some units crashed after the deployment transformation (0.4) | Phobos fix | planned |
-| Fixed the bug that AlphaImage remained after unit entered tunnel (0.4) | Phobos fix | planned |
-| Fixed an issue where Ares' Convert.Deploy triggers repeatedly when the unit is turning or moving (0.4) | Phobos fix | planned |
+| Fixed Academy (Ares feature) not working on the initial payloads (Ares feature) of vehicles built from a war factory (0.4) | Phobos fix | built 12-14 (no change: Gamma 6's Academy runs in every object's Init promotions, which the payload's CreateObject runs with the transport's house) |
+| Fixed Ares' InitialPayload not being created for vehicles spawned by trigger actions (0.4) | Phobos fix | built 12-14 (no change: Gamma 7's Fill_Payload is in FootClass::Unlimbo, which every way onto the map passes, trigger actions too) |
+| Taking over Ares' AlphaImage respawn logic to reduce lags from it (0.4) | Phobos fix | built 12-14 (no change: Gamma 1's Move_Alpha_Lights moves a light's rectangle in place each frame; no light is made again) |
+| Fixed an issue where a portion of Ares's trigger event 75/77 was determined unsuccessfully (0.4) | Phobos fix | built 12-14 (no change found: the notes name no case; Gamma 12 raises 75 and 77 in SuperClass::Launch, which every launch of ours passes, LaunchSW=, SW.Next= and the AI's too) |
+| Fixed an issue where some units crashed after the deployment transformation (0.4) | Phobos fix | built 12-14 (no change found: the notes name no case; Gamma 11's deploy conversion keeps the object and its locomotor, so nothing is left pointing at a replaced one) |
+| Fixed the bug that AlphaImage remained after unit entered tunnel (0.4) | Phobos fix | built 12-14 (no change: a unit goes into a Gamma 10 tunnel as into a transport, through Limbo, whose Disappear marks its light gone as gamemd does) |
+| Fixed an issue where Ares' Convert.Deploy triggers repeatedly when the unit is turning or moving (0.4) | Phobos fix | built 12-14 (no change: as the Antares row "Convert.Deploy does not fire again while turning or moving", Gamma 11 converts where UnitClass::Deploy finishes) |
 | Fixed quicksave command and save game trigger action to work with YRpp spawner's multiplayer saves (0.4) | Phobos fix | planned |
 | Ported XNA CnCNet Client multiplayer save handling to get rid of occasional multiplayer save file overwriting when saving too fast (0.4) | Phobos fix | planned |
 

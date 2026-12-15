@@ -324,6 +324,14 @@ int main()
 		&& team.CurrentScript->Type == &script && team.CurrentScript->CurrentMission == 3);
 	// 10104 (Delta 4): no chronosphere: the step is done.
 	Check("10104: no sphere, done", Run(team, 10104, 2) && team.StepCompleted);
+	// Delta 4: no InvisibleInGame=yes building is picked.
+	team.AssignMissionTarget(nullptr);
+	Check("Delta4: 10000,9: the power plant", Run(team, 10000, 9) && team.QueuedFocus == &power);
+	team.AssignMissionTarget(nullptr);
+	plant.InvisibleInGame = true;
+	Check("Delta4: 10000,9: not when invisible in game", Run(team, 10000, 9) && team.QueuedFocus != &power);
+	plant.InvisibleInGame = false;
+	team.AssignMissionTarget(nullptr);
 
 	// The state goes with the team.
 	Check("a state kept", Library::Delta3::Team_States() == 1);

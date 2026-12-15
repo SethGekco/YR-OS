@@ -11,6 +11,10 @@
 // one, ahead of SelectWeapon's own choice (Delta 3's
 // ForceWeapon.Naval.Decloaked= is asked first).
 //
+// A pulse cannon's shot (BuildingClass::Mission_Missile, the EMPulse
+// super weapon's, Ares' too): it leaves from the building's FLH and is
+// aimed with its projectile's gravity (Floater=, Delta 3's Gravity=).
+//
 // Projectile keys: AAOnly= (no): a weapon that fires at nothing but what is
 // in the air (TechnoClass::GetFireError, SelectWeapon's choice).
 // ClusterScatter.Min= and .Max= (cells, 1.0 and 2.0): where a Cluster=
@@ -35,10 +39,12 @@
 
 #include "library/delta4.h"
 
+#include "building/buildingclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
 #include "runtime/fpu.h"
 #include "ebolt/ebolt.h"
+#include "game/game.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/alpha8.h"
@@ -422,6 +428,32 @@ void Read_Combat(CCINIClass * ini)
 	}
 	Read_Range(ini, "CombatDamage", "ROF.RandomDelay", combat);
 	wallSelect = ini->ReadBool("CombatDamage", "AllowWeaponSelectAgainstWalls", wallSelect);
+}
+
+CoordStruct const & Pulse_Launch(BuildingClass const * cannon, CoordStruct const & stock)
+{
+	if (!In_Series() || cannon == nullptr) {
+		return stock;
+	}
+	static CoordStruct flh;
+	CoordStruct buffer;
+	flh = *cannon->GetFLH(&buffer, 0, CoordStruct{0, 0, 0});
+	return flh;
+}
+
+double Pulse_Gravity(BuildingClass const * cannon, double stock)
+{
+	if (!In_Series() || cannon == nullptr) {
+		return stock;
+	}
+	WeaponStruct * const slot = const_cast<BuildingClass *>(cannon)->GetWeapon(0);
+	BulletTypeClass const * const projectile = slot != nullptr && slot->WeaponType != nullptr
+		? slot->WeaponType->Projectile : nullptr;
+	if (projectile == nullptr) {
+		return stock;
+	}
+	double const gravity = projectile->Floater ? Game::GetFloaterGravity() : stock;
+	return Delta3::Bullet_Gravity(projectile, gravity);
 }
 
 void Reset_Weapons()

@@ -12,6 +12,7 @@
 #include "game/typeselecting.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -256,6 +257,11 @@ void Game::DeploySelected()
 			continue;
 		}
 		if (techno->ClickedEvent(EventType::Deploy)) {
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 (Phobos 0.4): the first one says its
+				// VoiceDeploy.
+				Library::Delta4::Deploy_Voice(techno, played);
+			}
 			played = true;
 		}
 	}

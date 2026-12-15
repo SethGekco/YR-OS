@@ -8,7 +8,8 @@
 // InfantryGainSelfHeal, other vehicles from UnitsGainSelfHeal, aircraft and
 // buildings never); delta3.h. Delta 4 (Phobos 0.4): [General]
 // GainSelfHealAllowMultiplayPassive= (yes): no is no self-healing (and no
-// sign) for a MultiplayPassive=yes house's objects.
+// sign) for a MultiplayPassive=yes house's objects; SelfHealGainType=noheal
+// (none still read as well).
 
 #include "library/delta3.h"
 
@@ -105,7 +106,9 @@ void Read_Heal_Keys(TechnoTypeClass const * type, INIClass * ini)
 	while (end > name && (end[-1] == ' ' || end[-1] == '\t')) {
 		*--end = '\0';
 	}
-	if (Platform_Stricmp(name, "none") == 0) {
+	// Delta 4 (Phobos 0.4) names it noheal; none is kept, the meaning the
+	// 0.3 docs gave it.
+	if (Platform_Stricmp(name, "none") == 0 || (Delta_Series() >= 4 && Platform_Stricmp(name, "noheal") == 0)) {
 		gains[type] = Gain_None;
 	} else if (Platform_Stricmp(name, "infantry") == 0) {
 		gains[type] = Gain_Infantry;

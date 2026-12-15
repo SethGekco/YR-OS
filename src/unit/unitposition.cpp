@@ -222,9 +222,11 @@ void UnitClass::UpdatePosition(int how)
 			RaiseTag(this, 48, this);
 			if (here->Type->Grinding) { // +0x520; +0x16AD
 				CoordStruct coords;
-				// LIBRARY Delta3 Grinding.Sound= (Phobos 0.3).
+				// LIBRARY Delta3 Grinding.Sound= (Phobos 0.3); Delta4 the
+				// grinder's own EnterGrinderSound= (Phobos 0.4).
 				VocClass::PlayAt(Library::Points
-						? Library::Delta3::Grinder_Sound(here->Type, RulesClass::Instance->EnterGrinderSound)
+						? Library::Delta3::Grinder_Sound(here->Type,
+							Library::Delta4::Own_Sound(here->Type->EnterGrinderSound, RulesClass::Instance->EnterGrinderSound))
 						: RulesClass::Instance->EnterGrinderSound,
 					*GetCoords(&coords), nullptr); // +0x268; slot 18
 				if (here->Anims[static_cast<int>(BuildingAnimSlot::Active)] != nullptr) { // +0x568

@@ -34,6 +34,27 @@
 //   (gamemd: no cloaking with a target in reach or the rearm timer on).
 // - A parasite that missed and whose last cell is taken comes out on a
 //   free cell nearby (its SpeedType and MovementZone; gamemd deletes it).
+// - [Basic] RepairBaseNodes= (rules, no) and the map's [<house>]
+//   RepairBaseNodes= (three booleans: easy, normal, hard; over the
+//   rules'): in a campaign a computer player's building placed after the
+//   map (a base node, trigger action 125, a superweapon's delivery) is
+//   repaired (gamemd: only a map building marked AI repairable).
+// - A grinder's or bio reactor's own EnterGrinderSound=,
+//   EnterBioReactorSound= and LeaveBioReactorSound= (read by gamemd for
+//   every TechnoType and never played) over [AudioVisual]'s; Delta 3's
+//   Grinding.Sound= stays first (modelled: the page does not say whose
+//   type, the building's is taken).
+// - The deploy hotkey and command bar: the first unit whose deploy order
+//   went out says its VoiceDeploy (gamemd plays only the DeploySound;
+//   the mouse's deploy speaks).
+// - DamageSelf= and AllowDamageOnSelf= hold for an aircraft's own blast
+//   in the air too (gamemd's aircraft pass hits the flying source
+//   always).
+// - A reloading unit shows the attack cursor only over what it may fire
+//   at: GetFireError's REARM, which it answers before the warhead's
+//   tests, is asked again as if the rearm timer had run out.
+// - A captured Powered= or PoweredSpecial= building's animations follow
+//   the new owner's power at once (Captured_Power).
 
 #include "library/delta4.h"
 
@@ -41,11 +62,16 @@
 #include "foot/footclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
+#include "library/delta3.h"
+#include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "map/mapclass.h"
+#include "game/globals.h"
 #include "mission/missioncontrolclass.h"
 #include "spawn/slavemanagerclass.h"
+#include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "trigger/tactionclass.h"
 #include "types/technotypeclass.h"
@@ -59,6 +85,8 @@ namespace Delta4 {
 namespace {
 
 int campaignRedeploy = -1; // [Basic] MCVRedeploys= or action 510; -1 unset
+bool repairBaseNodes = false; // the rules' [Basic] RepairBaseNodes=
+std::unordered_map<HouseTypeClass const *, int> houseRepairs; // the map's, a bit per difficulty
 std::unordered_map<TechnoTypeClass const *, bool> sellable; // UndeploysInto.Sellable=
 
 bool Selling(BuildingClass const * building)
@@ -134,8 +162,63 @@ int Trigger_Action(TActionClass const * action)
 void Read_Map_Basic(INIClass * map)
 {
 	campaignRedeploy = -1;
-	if (In_Series() && map != nullptr && map->Exists("Basic", "MCVRedeploys")) {
+	houseRepairs.clear();
+	if (!In_Series() || map == nullptr) {
+		return;
+	}
+	if (map->Exists("Basic", "MCVRedeploys")) {
 		campaignRedeploy = map->ReadBool("Basic", "MCVRedeploys", false) ? 1 : 0;
+	}
+	for (int i = 0; i < HouseTypeClass::Array.Count; ++i) {
+		HouseTypeClass const * const type = HouseTypeClass::Array.Items[i];
+		char value[0x40];
+		if (type == nullptr || map->ReadString(type->ID, "RepairBaseNodes", "", value, sizeof(value)) <= 0) {
+			continue;
+		}
+		// Three booleans, easy to hard; one not given reads as no.
+		int bits = 0;
+		char const * at = value;
+		for (int difficulty = 0; difficulty < 3 && *at != '\0'; ++difficulty) {
+			while (*at == ' ' || *at == '\t') {
+				++at;
+			}
+			char const first = *at;
+			if (first == 'y' || first == 'Y' || first == 't' || first == 'T' || first == '1') {
+				bits |= 1 << difficulty;
+			}
+			while (*at != '\0' && *at != ',') {
+				++at;
+			}
+			if (*at == ',') {
+				++at;
+			}
+		}
+		houseRepairs[type] = bits;
+	}
+}
+
+void Read_Base_Node_Rules(CCINIClass * ini)
+{
+	if (In_Series() && ini != nullptr && ini->Exists("Basic", "RepairBaseNodes")) {
+		repairBaseNodes = ini->ReadBool("Basic", "RepairBaseNodes", false);
+	}
+}
+
+void Base_Node_Repair(BuildingClass * building)
+{
+	if (!In_Series() || building == nullptr || building->Owner == nullptr || SessionClass::Instance.GameMode != 0
+		|| Unsorted::ScenarioInit != 0 || building->Owner->IsControlledByHuman()) {
+		return;
+	}
+	bool repairs = repairBaseNodes;
+	auto const found = houseRepairs.find(building->Owner->Type);
+	if (found != houseRepairs.end()) {
+		int difficulty = ScenarioClass::Instance != nullptr ? ScenarioClass::Instance->Difficulty1 : 1;
+		difficulty = difficulty < 0 ? 0 : (difficulty > 2 ? 2 : difficulty);
+		repairs = (found->second & (1 << difficulty)) != 0;
+	}
+	if (repairs) {
+		building->ShouldRebuild = true;
 	}
 }
 
@@ -219,9 +302,58 @@ bool Cloaked_Fire(TechnoClass const * techno)
 	return weapon != nullptr && weapon->WeaponType != nullptr && !weapon->WeaponType->DecloakToFire;
 }
 
+int const & Own_Sound(int const & own, int const & stock)
+{
+	return In_Series() && own != -1 ? own : stock;
+}
+
+void Deploy_Voice(TechnoClass * techno, bool spoken)
+{
+	if (In_Series() && techno != nullptr && !spoken) {
+		techno->VoiceDeploy();
+	}
+}
+
+bool Spares_Flying_Self(TechnoClass const * flyer, TechnoClass const * source, WarheadTypeClass const * warhead,
+	bool crush)
+{
+	if (!In_Series() || flyer == nullptr || flyer != source || crush) {
+		return false;
+	}
+	return !flyer->GetTechnoType()->DamageSelf && !Delta3::Damages_Self(warhead);
+}
+
+int Mouse_Fire_Error(TechnoClass * techno, ObjectClass * target, int weaponIndex)
+{
+	int const error = techno->GetFireError(target, weaponIndex, true);
+	if (!In_Series() || error != 3 || techno->RearmTimer.GetTimeLeft() == 0) {
+		return error;
+	}
+	CDTimerClass const saved = techno->RearmTimer;
+	techno->RearmTimer.StartTime = Unsorted::CurrentFrame;
+	techno->RearmTimer.TimeLeft = 0;
+	int const unrearmed = techno->GetFireError(target, weaponIndex, true);
+	techno->RearmTimer = saved;
+	return unrearmed == 5 ? unrearmed : error;
+}
+
+void Captured_Power(BuildingClass * building)
+{
+	if (!In_Series() || building == nullptr || building->Type == nullptr || !building->IsAlive || building->InLimbo
+		|| (!building->Type->Powered && !building->Type->PoweredSpecial)) {
+		return;
+	}
+	Mission const mission = building->GetCurrentMission();
+	bool const online = building->IsPowerOnline() && mission != Mission::Construction && mission != Mission::Selling;
+	building->UpdatePowerState();
+	building->WasOnline = online;
+}
+
 void Reset_Fixes()
 {
 	campaignRedeploy = -1;
+	repairBaseNodes = false;
+	houseRepairs.clear();
 	sellable.clear();
 }
 

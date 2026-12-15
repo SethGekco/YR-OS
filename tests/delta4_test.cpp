@@ -25,6 +25,7 @@
 #include "ini/cciniclass.h"
 #include "library/delta1.h"
 #include "library/delta2.h"
+#include "layer/logicclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/gamma7.h"
@@ -2767,6 +2768,274 @@ void TestCloakedFire()
 	Library::Clear();
 }
 
+// Wave 4ao: RepairBaseNodes= in a campaign.
+void TestBaseNodes()
+{
+	static ScenarioClass scenario;
+	ScenarioClass * const savedScenario = ScenarioClass::Instance;
+	ScenarioClass::Instance = &scenario;
+	int const oldMode = SessionClass::Instance.GameMode;
+	SessionClass::Instance.GameMode = 0;
+	int const savedInit = Unsorted::ScenarioInit;
+	Unsorted::ScenarioInit = 0;
+	HouseTypeClass & country = *new HouseTypeClass("D4AOLAND"); // kept
+	auto house = std::make_unique<HouseClass>();
+	house->Type = &country;
+	BuildingTypeClass & yard = *new BuildingTypeClass("D4AOYARD"); // kept
+	FakeBuilding node;
+	node.Type = &yard;
+	node.Owner = house.get();
+	CCINIClass rules;
+	CCINIClass map;
+	auto start = [&](Library::Id id) {
+		Series(id);
+		Library::Read_General(&rules);
+		Library::Delta4::Read_Map_Basic(&map);
+		node.ShouldRebuild = false;
+	};
+	using Library::Delta4::Base_Node_Repair;
+
+	rules.WriteString("Basic", "RepairBaseNodes", "yes");
+	start(Library::Id::Delta3);
+	Base_Node_Repair(&node);
+	Check("delta3: not repaired", !node.ShouldRebuild);
+	start(Library::Id::Delta4);
+	Base_Node_Repair(&node);
+	Check("delta4: the rules' RepairBaseNodes=yes", node.ShouldRebuild);
+	map.WriteString("D4AOLAND", "RepairBaseNodes", "yes,no,yes");
+	start(Library::Id::Delta4);
+	scenario.Difficulty1 = 1;
+	Base_Node_Repair(&node);
+	Check("delta4: the house's no on normal", !node.ShouldRebuild);
+	scenario.Difficulty1 = 2;
+	Base_Node_Repair(&node);
+	Check("delta4: the house's yes on hard", node.ShouldRebuild);
+	node.ShouldRebuild = false;
+	Unsorted::ScenarioInit = 1;
+	Base_Node_Repair(&node);
+	Check("delta4: the map's own buildings keep their flag", !node.ShouldRebuild);
+	Unsorted::ScenarioInit = 0;
+	SessionClass::Instance.GameMode = 1;
+	Base_Node_Repair(&node);
+	Check("delta4: not outside a campaign", !node.ShouldRebuild);
+
+	// Wave 4ap: the buildings' own reactor and grinder sounds.
+	int const rulesSound = 7;
+	int const own = 12;
+	int const none = -1;
+	CheckIs("delta4: the type's own sound", Library::Delta4::Own_Sound(own, rulesSound), 12);
+	CheckIs("delta4: none given: the rules'", Library::Delta4::Own_Sound(none, rulesSound), 7);
+	Series(Library::Id::Delta3);
+	CheckIs("delta3: the rules'", Library::Delta4::Own_Sound(own, rulesSound), 7);
+
+	node.Type = nullptr;
+	node.Owner = nullptr;
+	SessionClass::Instance.GameMode = oldMode;
+	Unsorted::ScenarioInit = savedInit;
+	ScenarioClass::Instance = savedScenario;
+	Library::Clear();
+}
+
+// Wave 4aq: the deploy hotkey's voice.
+struct Voiced : FakeUnit
+{
+	int Heard = -2;
+	void QueueVoice(int voice) override { Heard = voice; }
+};
+
+void TestDeployVoice()
+{
+	UnitTypeClass & tank = *new UnitTypeClass("D4AQTANK"); // kept
+	tank.VoiceDeploy = 9;
+	Voiced unit;
+	unit.Type = &tank;
+	Series(Library::Id::Delta3);
+	Library::Delta4::Deploy_Voice(&unit, false);
+	CheckIs("delta3: no voice", unit.Heard, -2);
+	Series(Library::Id::Delta4);
+	Library::Delta4::Deploy_Voice(&unit, true);
+	CheckIs("delta4: one spoke already", unit.Heard, -2);
+	Library::Delta4::Deploy_Voice(&unit, false);
+	CheckIs("delta4: VoiceDeploy", unit.Heard, 9);
+
+	// Wave 4ar: DamageSelf= in the air.
+	WarheadTypeClass & blast = *new WarheadTypeClass("D4ARBLAST"); // kept
+	Voiced other;
+	other.Type = &tank;
+	using Library::Delta4::Spares_Flying_Self;
+	Check("delta4: its own blast spares it", Spares_Flying_Self(&unit, &unit, &blast, false));
+	Check("delta4: not another's", !Spares_Flying_Self(&other, &unit, &blast, false));
+	Check("delta4: the crush warhead hits", !Spares_Flying_Self(&unit, &unit, &blast, true));
+	tank.DamageSelf = true;
+	Check("delta4: DamageSelf=yes hits", !Spares_Flying_Self(&unit, &unit, &blast, false));
+	tank.DamageSelf = false;
+	Series(Library::Id::Delta3);
+	Check("delta3: gamemd hits it", !Spares_Flying_Self(&unit, &unit, &blast, false));
+	other.Type = nullptr;
+	unit.Type = nullptr;
+	Library::Clear();
+}
+
+// Wave 4as: the attack cursor while rearming.
+struct Reloading : FakeUnit
+{
+	int Legal = 5;
+	int GetFireError(AbstractClass *, int, bool) override { return RearmTimer.GetTimeLeft() != 0 ? 3 : Legal; }
+};
+
+void TestRearmCursor()
+{
+	Reloading unit;
+	FakeUnit target;
+	unit.RearmTimer.StartTime = Unsorted::CurrentFrame;
+	unit.RearmTimer.TimeLeft = 40;
+	using Library::Delta4::Mouse_Fire_Error;
+	Series(Library::Id::Delta3);
+	CheckIs("delta3: REARM hides the rest", Mouse_Fire_Error(&unit, &target, 0), 3);
+	Series(Library::Id::Delta4);
+	CheckIs("delta4: an illegal target shows", Mouse_Fire_Error(&unit, &target, 0), 5);
+	CheckIs("delta4: the timer kept", unit.RearmTimer.TimeLeft, 40);
+	unit.Legal = 0;
+	CheckIs("delta4: a legal one still REARM", Mouse_Fire_Error(&unit, &target, 0), 3);
+	Library::Clear();
+}
+
+// Wave 4ax: the pulse cannon's shot.
+struct Cannon : FakeBuilding
+{
+	CoordStruct * GetFLH(CoordStruct * result, int, CoordStruct) const override
+	{
+		*result = CoordStruct{1000, 2000, 300};
+		return result;
+	}
+};
+
+void TestPulseCannon()
+{
+	static RulesClass gravityRules;
+	RulesClass * const savedRules = RulesClass::Instance;
+	RulesClass::Instance = &gravityRules;
+	gravityRules.Gravity = 6;
+	BuildingTypeClass & cannonType = *new BuildingTypeClass("D4PULSECAN"); // kept
+	WeaponTypeClass & pulse = *new WeaponTypeClass("D4PULSEGUN"); // kept
+	BulletTypeClass & ball = *new BulletTypeClass("D4PULSEBALL"); // kept
+	pulse.Projectile = &ball;
+	cannonType.Weapon[0].WeaponType = &pulse;
+	Cannon cannon;
+	cannon.Type = &cannonType;
+	CoordStruct const stock{5, 6, 7};
+	using Library::Delta4::Pulse_Gravity;
+	using Library::Delta4::Pulse_Launch;
+	Series(Library::Id::Delta3);
+	CoordStruct const old = Pulse_Launch(&cannon, stock);
+	Check("delta3: gamemd's fire point", old.X == 5 && old.Y == 6 && old.Z == 7);
+	ball.Floater = true;
+	Check("delta3: the rules' gravity", Pulse_Gravity(&cannon, 6.0) == 6.0);
+	Series(Library::Id::Delta4);
+	CoordStruct const flh = Pulse_Launch(&cannon, stock);
+	Check("delta4: the FLH", flh.X == 1000 && flh.Y == 2000 && flh.Z == 300);
+	Check("delta4: a Floater's gravity (half the rules')", Pulse_Gravity(&cannon, 6.0) == 3.0);
+	ball.Floater = false;
+	Check("delta4: else the rules'", Pulse_Gravity(&cannon, 6.0) == 6.0);
+	CCINIClass rules;
+	rules.WriteString("D4PULSEBALL", "Gravity", "9");
+	Library::Delta3::Read_Projectile(&ball, &rules);
+	Check("delta4: Gravity=", Pulse_Gravity(&cannon, 6.0) == 9.0);
+	cannonType.Weapon[0].WeaponType = nullptr;
+	Check("delta4: no weapon: the rules'", Pulse_Gravity(&cannon, 6.0) == 6.0);
+	RulesClass::Instance = savedRules;
+	Library::Clear();
+}
+
+// Wave 4ay: what a conversion leaves behind.
+struct Sequenced : FakeInfantry
+{
+	Sequence Asked = Sequence::Nothing;
+	bool PlayAnim(Sequence index, bool, bool) override
+	{
+		Asked = index;
+		SequenceAnim = index;
+		return true;
+	}
+};
+
+void TestConverted()
+{
+	UnitTypeClass & closedType = *new UnitTypeClass("D4CVCLOSED"); // kept
+	UnitTypeClass & openType = *new UnitTypeClass("D4CVOPEN");     // kept
+	openType.OpenTopped = true;
+	InfantryTypeClass & deployer = *new InfantryTypeClass("D4CVDEPLOYER"); // kept
+	deployer.Deployer = true;
+	InfantryTypeClass & stander = *new InfantryTypeClass("D4CVSTANDER"); // kept
+	FakeUnit transport;
+	transport.Type = &openType;
+	FakeInfantry rider;
+	rider.Type = &stander;
+	transport.Passengers.AddPassenger(&rider);
+	rider.InOpenToppedTransport = true;
+	LogicClass::Instance.AddObject(&rider, false);
+	transport.IsMoveSoundPlaying = true;
+	using Library::Delta4::Type_Converted;
+	Series(Library::Id::Delta3);
+	Type_Converted(&transport, &openType, &closedType);
+	Check("delta3: nothing", rider.InOpenToppedTransport && transport.IsMoveSoundPlaying);
+	Series(Library::Id::Delta4);
+	Type_Converted(&transport, &openType, &closedType);
+	Check("delta4: closed: out of the open-topped state", !rider.InOpenToppedTransport && !rider.IsInLogic);
+	Check("delta4: the move sound stopped", !transport.IsMoveSoundPlaying);
+	Type_Converted(&transport, &closedType, &openType);
+	Check("delta4: open: in it again", rider.InOpenToppedTransport && rider.IsInLogic);
+	LogicClass::Instance.RemoveObject(&rider);
+	transport.Passengers.RemoveFirstPassenger();
+
+	Sequenced soldier;
+	soldier.Type = &deployer;
+	soldier.SequenceAnim = Sequence::DeployedIdle;
+	Type_Converted(&soldier, &deployer, &deployer);
+	Check("delta4: the same type: nothing", soldier.Asked == Sequence::Nothing);
+	Type_Converted(&soldier, &deployer, &stander);
+	Check("delta4: no longer a deployer: stood up", soldier.Asked == Sequence::Ready);
+	soldier.Asked = Sequence::Nothing;
+	soldier.SequenceAnim = Sequence::Walk;
+	Type_Converted(&soldier, &deployer, &stander);
+	Check("delta4: walking: left be", soldier.Asked == Sequence::Nothing);
+	Library::Clear();
+}
+
+// Wave 4az: a captured powered building's animations.
+void TestCapturedPower()
+{
+	BuildingTypeClass & plantType = *new BuildingTypeClass("D4CPPOWERED"); // kept
+	plantType.Powered = true;
+	plantType.Drain = 10;
+	auto house = std::make_unique<HouseClass>();
+	house->Type = new HouseTypeClass; // kept
+	FakeBuilding plant;
+	plant.Type = &plantType;
+	plant.Owner = house.get();
+	plant.IsAlive = true;
+	plant.InLimbo = false;
+	plant.Health = 100;
+	plant.HasPower = false;
+	plant.WasOnline = true;
+	using Library::Delta4::Captured_Power;
+	Series(Library::Id::Delta3);
+	Captured_Power(&plant);
+	Check("delta3: left to the next update", plant.WasOnline);
+	Series(Library::Id::Delta4);
+	Captured_Power(&plant);
+	Check("delta4: offline noted at once", !plant.WasOnline);
+	plant.HasPower = true;
+	Captured_Power(&plant);
+	CheckIs("delta4: online as the update has it", plant.WasOnline, plant.IsPowerOnline());
+	plantType.Powered = false;
+	plant.WasOnline = false;
+	Captured_Power(&plant);
+	Check("delta4: an unpowered type: left be", !plant.WasOnline);
+	plant.InLimbo = true;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -2815,6 +3084,12 @@ int main()
 	TestOffMap();
 	TestErasedSlave();
 	TestCloakedFire();
+	TestBaseNodes();
+	TestDeployVoice();
+	TestRearmCursor();
+	TestPulseCannon();
+	TestConverted();
+	TestCapturedPower();
 	ScenarioClass::Instance = savedScenario;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

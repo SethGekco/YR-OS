@@ -96,6 +96,26 @@ void Read_Super_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
 	keys.VirtualCharge = ini->ReadBool(section, "SW.VirtualCharge", keys.VirtualCharge);
 }
 
+bool Shots_Of(HouseClass const * house, int index, int * left, int * total)
+{
+	if (!In_Series()) {
+		return false;
+	}
+	SuperWeaponTypeClass const * const type = Type_At(index);
+	SuperKeys const * const keys = Keys_Of(type);
+	if (keys == nullptr || keys->Shots < 0 || type->UseChargeDrain) {
+		return false;
+	}
+	int fired = 0;
+	if (SuperClass const * const super = House_Super(house, index)) {
+		auto const found = States.find(super);
+		fired = found != States.end() ? found->second.Fired : 0;
+	}
+	*left = keys->Shots > fired ? keys->Shots - fired : 0;
+	*total = keys->Shots;
+	return true;
+}
+
 bool Super_Permitted(HouseClass const * house, int index)
 {
 	if (!In_Series() || house == nullptr) {

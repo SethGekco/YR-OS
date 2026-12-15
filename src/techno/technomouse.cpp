@@ -1,6 +1,7 @@
 #include "techno/technoclass.h"
 
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
@@ -404,8 +405,13 @@ int TechnoClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) c
 						goodBuilding = true;
 					}
 				}
-				// 5 is FireError ILLEGAL.
-				if (const_cast<TechnoClass *>(this)->GetFireError(const_cast<ObjectClass *>(object), weaponIndex, true) != 5 // slot 240
+				// 5 is FireError ILLEGAL. LIBRARY Delta4 (Phobos 0.4): not
+				// hidden by the rearm timer.
+				if ((Library::Points
+						? Library::Delta4::Mouse_Fire_Error(const_cast<TechnoClass *>(this), const_cast<ObjectClass *>(object),
+							weaponIndex)
+						: const_cast<TechnoClass *>(this)->GetFireError(const_cast<ObjectClass *>(object), weaponIndex, true))
+						!= 5 // slot 240
 					|| goodBuilding || forceFire) {
 					return 5;
 				}

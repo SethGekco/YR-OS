@@ -15,15 +15,22 @@
 // [BuildingType] Explodes.DuringBuildup= (yes): no is Explodes=no while it
 // is built up or sold.
 // 0.4's fix: a crashing jumpjet (JumpJet=yes or the Jumpjet locomotor)
-// fires nothing (Crash_Holds_Fire, TechnoClass::GetFireError).
+// fires nothing (Crash_Holds_Fire, TechnoClass::GetFireError). 0.4's
+// conversion fixes (Type_Converted): the OpenTopped= state of the
+// passengers, the MoveSound= of a moving one, a deployed soldier's
+// sequence.
 
 #include "library/delta4.h"
 
 #include "audio/vocclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "foot/footclass.h"
 #include "house/houseclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
+#include "layer/logicclass.h"
 #include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
@@ -195,6 +202,48 @@ void Read_Techno_Sounds(TechnoTypeClass const * type, INIClass * ini)
 	keys.SpawnDelay = ini->ReadInteger(section, "Spawner.DelayFrames", keys.SpawnDelay);
 	keys.SpawnAttacks = ini->ReadBool(section, "Spawner.AttackImmediately", keys.SpawnAttacks);
 	keys.ExplodesBuilding = ini->ReadBool(section, "Explodes.DuringBuildup", keys.ExplodesBuilding);
+}
+
+void Type_Converted(TechnoClass * techno, TechnoTypeClass const * from, TechnoTypeClass const * to)
+{
+	if (!In_Series() || techno == nullptr || from == nullptr || to == nullptr || from == to) {
+		return;
+	}
+	if (from->OpenTopped != to->OpenTopped) {
+		for (ObjectClass * object = techno->Passengers.GetFirstPassenger(); object != nullptr; object = object->NextObject) {
+			if ((object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) {
+				continue;
+			}
+			TechnoClass * const passenger = static_cast<TechnoClass *>(object);
+			if (to->OpenTopped) {
+				techno->EnteredOpenTopped(passenger);
+			} else {
+				// As a passenger of a closed transport: in limbo, out of
+				// the logic (ObjectClass::Limbo).
+				techno->ExitedOpenTopped(passenger);
+				if (passenger->IsInLogic) {
+					LogicClass::Instance.RemoveObject(passenger);
+				}
+			}
+		}
+	}
+	if ((techno->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0) {
+		FootClass * const foot = static_cast<FootClass *>(techno);
+		if (foot->IsMoveSoundPlaying) {
+			foot->MoveSoundAudioController.End();
+			foot->IsMoveSoundPlaying = false;
+			foot->MoveSoundDelay = 0;
+		}
+	}
+	if (techno->WhatAmI() == AbstractType::Infantry) {
+		InfantryClass * const soldier = static_cast<InfantryClass *>(techno);
+		Sequence const now = soldier->SequenceAnim;
+		bool const deployed = now == Sequence::Deploy || now == Sequence::Deployed || now == Sequence::DeployedFire
+			|| now == Sequence::DeployedIdle || now == Sequence::Undeploy;
+		if (deployed && !static_cast<InfantryTypeClass const *>(to)->Deployer) {
+			soldier->PlayAnim(Sequence::Ready, true, false);
+		}
+	}
 }
 
 void Reset_Technos()

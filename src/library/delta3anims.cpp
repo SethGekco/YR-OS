@@ -25,6 +25,7 @@
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
 #include "library/gamma4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "object/objectclass.h"
@@ -198,7 +199,8 @@ HouseClass * Country_House(char const * name)
 
 // CreateUnit.Owner='s house. Modelled: a kind with no house (an animation
 // with no owner, no killer noted) gives the first Civilian house, as an
-// animation's MakeInfantry does when it has no owner.
+// animation's MakeInfantry does when it has no owner; from Delta 4 so
+// does a defeated house.
 HouseClass * Unit_House(AnimClass const * anim, AnimKeys const & keys)
 {
 	TechnoClass * source = nullptr;
@@ -231,6 +233,11 @@ HouseClass * Unit_House(AnimClass const * anim, AnimKeys const & keys)
 		break;
 	default:
 		break;
+	}
+	// From Delta 4 (Phobos 0.4's fix) a defeated house's goes to the
+	// civilians, as MakeInfantry's does.
+	if (house != nullptr && house->Defeated && Delta_Series() >= 4) {
+		house = nullptr;
 	}
 	return house != nullptr ? house : Civilian_House();
 }

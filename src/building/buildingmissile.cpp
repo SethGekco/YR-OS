@@ -15,6 +15,7 @@
 #include "house/houseclass.h"
 #include "library/alpha2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -132,9 +133,14 @@ DirStruct * BuildingClass::vt_entry_2C8(DirStruct * result, AbstractClass * targ
 		// The heading to the target is worked out and dropped.
 		Math::atan2(static_cast<double>(flh.Y) - static_cast<double>(centre.Y),
 			static_cast<double>(centre.X) - static_cast<double>(flh.X)); // 0x4CAE30
-		int const speed = Ballistics::SpeedForRange(DistanceFrom3D(target), static_cast<double>(RulesClass::Instance->Gravity)); // 0x5F6360; +0x16B8; 0x48AB90
+		// LIBRARY Delta4 (Phobos 0.4): the projectile's gravity and the
+		// FLH; here and in Mission_Missile.
+		int const speed = Ballistics::SpeedForRange(DistanceFrom3D(target),
+			Library::Points ? Library::Delta4::Pulse_Gravity(this, static_cast<double>(RulesClass::Instance->Gravity))
+							: static_cast<double>(RulesClass::Instance->Gravity)); // 0x5F6360; +0x16B8; 0x48AB90
 		CoordStruct launchBuffer;
-		CoordStruct const launch = *vt_entry_300(&launchBuffer, 0); // slot 192
+		CoordStruct const launch = Library::Points ? Library::Delta4::Pulse_Launch(this, *vt_entry_300(&launchBuffer, 0))
+												   : *vt_entry_300(&launchBuffer, 0); // slot 192
 		CoordStruct thereBuffer;
 		CoordStruct const there = *target->GetCoords(&thereBuffer);
 		int const dx = there.X - launch.X;
@@ -144,7 +150,9 @@ DirStruct * BuildingClass::vt_entry_2C8(DirStruct * result, AbstractClass * targ
 		double const squares = static_cast<double>(static_cast<int>(levelSquares));
 		// The answer's stack words are not written before (here 0).
 		DirStruct direction{0, 0};
-		double const gravity = static_cast<double>(RulesClass::Instance->Gravity);
+		double const gravity = Library::Points
+			? Library::Delta4::Pulse_Gravity(this, static_cast<double>(RulesClass::Instance->Gravity))
+			: static_cast<double>(RulesClass::Instance->Gravity);
 		int const distance = FPU::Ftol(Math::sqrt(squares));
 		bool const high = UseHighArc(0); // 0x70D590
 		if (!Ballistics::FindDirection(high, speed, distance, dz, gravity, &direction)) { // 0x48A8D0
@@ -152,7 +160,9 @@ DirStruct * BuildingClass::vt_entry_2C8(DirStruct * result, AbstractClass * targ
 			// answer is not looked at.
 			int const again = FPU::Ftol(Math::sqrt(squares));
 			bool const highAgain = UseHighArc(0);
-			Ballistics::FindDirection(highAgain, speed * 10 / 8, again, dz, static_cast<double>(RulesClass::Instance->Gravity), &direction);
+			Ballistics::FindDirection(highAgain, speed * 10 / 8, again, dz,
+				Library::Points ? Library::Delta4::Pulse_Gravity(this, static_cast<double>(RulesClass::Instance->Gravity))
+								: static_cast<double>(RulesClass::Instance->Gravity), &direction);
 		}
 		*result = direction;
 		return result;
@@ -419,7 +429,9 @@ int BuildingClass::Mission_Missile()
 			MapClass::Instance.GetZPos(CoordStruct{tx, ty, 0}); // 0x578080, its answer unused
 			short const heading = FacingOf(static_cast<double>(flh.Y) - static_cast<double>(ty),
 				static_cast<double>(tx) - static_cast<double>(flh.X));
-			int const speed = Ballistics::SpeedForRange(DistanceFrom3D(cell), static_cast<double>(RulesClass::Instance->Gravity)); // 0x5F6360; 0x48AB90
+			int const speed = Ballistics::SpeedForRange(DistanceFrom3D(cell),
+				Library::Points ? Library::Delta4::Pulse_Gravity(this, static_cast<double>(RulesClass::Instance->Gravity))
+								: static_cast<double>(RulesClass::Instance->Gravity)); // 0x5F6360; 0x48AB90
 			// A missing weapon or projectile is read through.
 			BulletClass * bullet = nullptr;
 			if constexpr (Fixes::Enabled) {
@@ -460,7 +472,8 @@ int BuildingClass::Mission_Missile()
 
 			// The arc from the muzzle (slot 192) to the cell's centre.
 			CoordStruct launchBuffer;
-			CoordStruct const launch = *vt_entry_300(&launchBuffer, 0);
+			CoordStruct const launch = Library::Points ? Library::Delta4::Pulse_Launch(this, *vt_entry_300(&launchBuffer, 0))
+													   : *vt_entry_300(&launchBuffer, 0);
 			CoordStruct thereBuffer;
 			CoordStruct const there = *aimed->GetCoords(&thereBuffer); // slot 18
 			int const dx = there.X - launch.X;
@@ -470,13 +483,17 @@ int BuildingClass::Mission_Missile()
 			double const squares = static_cast<double>(static_cast<int>(levelSquares));
 			// The answer's stack words are not written before (here 0).
 			DirStruct pitch{0, 0};
-			double const gravity = static_cast<double>(RulesClass::Instance->Gravity); // +0x16B8
+			double const gravity = Library::Points
+				? Library::Delta4::Pulse_Gravity(this, static_cast<double>(RulesClass::Instance->Gravity))
+				: static_cast<double>(RulesClass::Instance->Gravity); // +0x16B8
 			int const distance = FPU::Ftol(Math::sqrt(squares));
 			bool const high = UseHighArc(0); // 0x70D590
 			if (!Ballistics::FindDirection(high, speed, distance, dz, gravity, &pitch)) { // 0x48A8D0
 				int const again = FPU::Ftol(Math::sqrt(squares));
 				bool const highAgain = UseHighArc(0);
-				if (!Ballistics::FindDirection(highAgain, speed * 10 / 8, again, dz, static_cast<double>(RulesClass::Instance->Gravity), &pitch)) {
+				if (!Ballistics::FindDirection(highAgain, speed * 10 / 8, again, dz,
+						Library::Points ? Library::Delta4::Pulse_Gravity(this, static_cast<double>(RulesClass::Instance->Gravity))
+										: static_cast<double>(RulesClass::Instance->Gravity), &pitch)) {
 					// 0xFA00, assembled over the low dword of the squares'
 					// double: its high half is the padding.
 					std::uint64_t bits = 0;

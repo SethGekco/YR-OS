@@ -143,9 +143,11 @@ void InfantryClass::UpdatePosition(int how)
 			building->Owner->GiveMoney(refund); // 0x4F9950
 			RaiseTag(this, 0x30, this);
 			if (building->Type->Grinding) { // +0x520; +0x16AD
-				// LIBRARY Delta3 Grinding.Sound= (Phobos 0.3).
+				// LIBRARY Delta3 Grinding.Sound= (Phobos 0.3); Delta4 the
+				// grinder's own EnterGrinderSound= (Phobos 0.4).
 				VocClass::PlayAt(Library::Points
-						? Library::Delta3::Grinder_Sound(building->Type, RulesClass::Instance->EnterGrinderSound)
+						? Library::Delta3::Grinder_Sound(building->Type,
+							Library::Delta4::Own_Sound(building->Type->EnterGrinderSound, RulesClass::Instance->EnterGrinderSound))
 						: RulesClass::Instance->EnterGrinderSound,
 					*GetCoords(&buffer), nullptr); // 0x8871E0 +0x268; slot 18
 				if (building->Anims[static_cast<int>(BuildingAnimSlot::Active)] != nullptr) { // +0x568
@@ -425,7 +427,12 @@ void InfantryClass::UpdatePosition(int how)
 					MindControlledBy->CaptureManager->FreeUnit(this); // 0x471FF0
 				}
 				if (building->Type->InfantryAbsorb) { // +0x16AF
-					VocClass::PlayAt(RulesClass::Instance->EnterBioReactorSound, *GetCoords(&buffer), nullptr); // +0x270
+					// LIBRARY Delta4 its own EnterBioReactorSound= (Phobos 0.4).
+					VocClass::PlayAt(Library::Points
+							? Library::Delta4::Own_Sound(building->Type->EnterBioReactorSound,
+								RulesClass::Instance->EnterBioReactorSound)
+							: RulesClass::Instance->EnterBioReactorSound,
+						*GetCoords(&buffer), nullptr); // +0x270
 					Absorbed = true; // +0x439
 				}
 				Limbo(); // slot 53

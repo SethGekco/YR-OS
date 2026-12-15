@@ -128,8 +128,10 @@ bool GDI_Positions(bool fallback);
 // Read_Description (Read_Techno_Type, Read_Super_Weapon_Type):
 // UIDescription= (a string table label). Extended_Tip (StripClass::GetTip):
 // a techno's name, cost, a building's power (signed) and description; a
-// super weapon's name, cost (Ares' Money.Amount=), recharge time (m:ss)
-// and description; up to 1023 characters. Keep_Tip (ToolTipManager::
+// super weapon's name, cost (Ares' Money.Amount=), recharge time (m:ss),
+// from Delta 4 (Phobos 0.4) the player's shots left of Ares' SW.Shots=
+// ([ToolTips] SWShotsFormat=, a CSF label; none: "Shots: %d", the second
+// %d SW.Shots=) and description; up to 1023 characters. Keep_Tip (ToolTipManager::
 // Process, as it copies the 256 units it has room for) keeps the whole
 // text, Tip_Text gives it back for the same tip (CCToolTip::Update and
 // DrawText); Tip_Width is MaxWidth= for the text's width; Tip_Area lets a
@@ -148,6 +150,12 @@ WideChar const * Tip_Text(WideChar const * shown);
 int Tip_Width(int fallback);
 RectangleStruct const * Tip_Area(RectangleStruct const * fallback);
 bool Draw_Straddling(ToolTipManagerData const & from, bool fullRedraw);
+// Delta 4 (Phobos 0.4) [ToolTips] AnchoredToolTips= (no; read with the
+// keys above): Anchor_Tip (the end of CCToolTip::Update; true, Update's
+// answer) puts a sidebar tip (`area` Tip_Area's answer for one) beside the
+// sidebar on the view's side, its height as placed. Modelled: a sidebar
+// on the left puts it to the sidebar's right.
+bool Anchor_Tip(ToolTipManagerData & from, RectangleStruct const * area);
 void Tab_Switched();
 
 // uimd.ini [LoadingScreen] DisableEmptySpawnPositions= (no; delta1ui.cpp,

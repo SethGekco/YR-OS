@@ -93,7 +93,8 @@ bool CCToolTip::Update(ToolTipManagerData & from)
 		if (from.Dimension.Y < area->Y) {
 			from.Dimension.Y = area->Y;
 		}
-		return true;
+		// LIBRARY Delta4 AnchoredToolTips= (Phobos 0.4); below too.
+		return Library::Points ? Library::Delta1::Anchor_Tip(from, area) : true;
 	}
 	int const pastRight = from.Dimension.X - area->X - area->Width + from.Dimension.Width;
 	if (pastRight > 0) {
@@ -104,7 +105,7 @@ bool CCToolTip::Update(ToolTipManagerData & from)
 	if (pastBottom > 0) {
 		from.Dimension.Y = from.Dimension.Y - from.Dimension.Height - 16;
 	}
-	return true;
+	return Library::Points ? Library::Delta1::Anchor_Tip(from, area) : true;
 }
 
 // gamemd 0x478DB0 CCToolTip::MarkToRedraw(ToolTipManagerData&)

@@ -11,6 +11,7 @@
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
 #include "library/gamma1.h"
+#include "library/gamma12.h"
 #include "library/library.h"
 #include "scenario/scenarioclass.h"
 #include "side/sideclass.h"
@@ -44,6 +45,8 @@ struct TipKeys
 	std::string CostLabel;  // CostLabel= (a CSF label; none: $)
 	std::string PowerLabel; // PowerLabel= (none: U+26A1)
 	std::string TimeLabel;  // TimeLabel= (none: U+231A)
+	std::string ShotsFormat; // Delta 4 SWShotsFormat= (none: "Shots: %d")
+	bool Anchored = false;   // Delta 4 AnchoredToolTips=
 	int MaxWidth = 0;       // MaxWidth= (pixels; 0: no limit of its own)
 	bool Descriptions = true; // RA2MD.INI [Phobos] ToolTipDescriptions=
 };
@@ -55,6 +58,7 @@ bool UIRead = false;    // uimd.ini's keys read (Ensure_UI)
 bool SpawnDotsOff = false; // [LoadingScreen] DisableEmptySpawnPositions=
 WideChar TipBuffer[1024] = {}; // an extended tip
 WideChar LongText[1024] = {};  // the whole text of the tip on show
+RectangleStruct Both{};        // Tip_Area's answer for a sidebar tip
 
 std::string Upper(char const * text)
 {
@@ -116,6 +120,34 @@ void Append_Label(std::size_t & length, std::string const & label, WideChar fall
 	}
 	WideChar const text[2] = {fallback, 0};
 	Append(length, text);
+}
+
+// Delta 4 (Phobos 0.4) SWShotsFormat=: the format's %d's are the shots
+// left, then SW.Shots=, and %% a percent sign; any other % is shown as it
+// is (Modelled: no other conversion is run).
+void Append_Shots(std::size_t & length, int left, int total)
+{
+	static WideChar const fallback[] = u"Shots: %d";
+	WideChar const * format = fallback;
+	if (!Tips.ShotsFormat.empty()) {
+		format = StringTable::LoadString(Tips.ShotsFormat.c_str(), nullptr, __FILE__, __LINE__);
+	}
+	int used = 0;
+	char number[32];
+	for (; format != nullptr && *format != 0; ++format) {
+		if (format[0] == u'%' && format[1] == u'%') {
+			Append(length, u"%");
+			++format;
+		} else if (format[0] == u'%' && format[1] == u'd' && used < 2) {
+			std::snprintf(number, sizeof(number), "%d", used == 0 ? left : total);
+			Append(length, number);
+			++used;
+			++format;
+		} else {
+			WideChar const one[2] = {format[0], 0};
+			Append(length, one);
+		}
+	}
 }
 
 void Append_Description(std::size_t & length, void const * type)
@@ -195,6 +227,10 @@ void Read_UI_Keys(CCINIClass * ui)
 	}
 	if (ui->Exists("ToolTips", "TimeLabel")) {
 		Tips.TimeLabel = Read(ui, "ToolTips", "TimeLabel");
+	}
+	Tips.Anchored = ui->ReadBool("ToolTips", "AnchoredToolTips", Tips.Anchored);
+	if (ui->Exists("ToolTips", "SWShotsFormat")) {
+		Tips.ShotsFormat = Read(ui, "ToolTips", "SWShotsFormat");
 	}
 	Tips.MaxWidth = ui->ReadInteger("ToolTips", "MaxWidth", Tips.MaxWidth);
 	Tips.Descriptions = CCINIClass::INI_RA2MD.ReadBool("Phobos", "ToolTipDescriptions", true);
@@ -283,6 +319,14 @@ WideChar const * Extended_Tip(AbstractType kind, int index)
 			std::snprintf(number, sizeof(number), "%d:%02d", seconds / 60, seconds % 60);
 			Append(length, number);
 		}
+		// Delta 4 (Phobos 0.4): Ares' SW.Shots= (Gamma 12) on a line of
+		// its own.
+		int left = 0;
+		int total = 0;
+		if (Delta_Series() >= 4 && Gamma12::Shots_Of(HouseClass::CurrentPlayer, index, &left, &total)) {
+			Append(length, u"\n");
+			Append_Shots(length, left, total);
+		}
 		Append_Description(length, type);
 		return TipBuffer;
 	}
@@ -363,15 +407,25 @@ RectangleStruct const * Tip_Area(RectangleStruct const * fallback)
 		return fallback;
 	}
 	// A sidebar tip may reach into the view: the two areas together.
-	static RectangleStruct both{};
 	RectangleStruct const & view = DSurface::ViewBounds;
 	RectangleStruct const & side = DSurface::SidebarBounds;
 	int const left = view.X < side.X ? view.X : side.X;
 	int const top = view.Y < side.Y ? view.Y : side.Y;
 	int const right = view.X + view.Width > side.X + side.Width ? view.X + view.Width : side.X + side.Width;
 	int const bottom = view.Y + view.Height > side.Y + side.Height ? view.Y + view.Height : side.Y + side.Height;
-	both = RectangleStruct{left, top, right - left, bottom - top};
-	return &both;
+	Both = RectangleStruct{left, top, right - left, bottom - top};
+	return &Both;
+}
+
+bool Anchor_Tip(ToolTipManagerData & from, RectangleStruct const * area)
+{
+	if (Delta_Series() < 4 || !Extended_Tips() || !Tips.Anchored || area != &Both) {
+		return true;
+	}
+	// Beside the sidebar, on the view's side; the height as placed.
+	RectangleStruct const & side = DSurface::SidebarBounds;
+	from.Dimension.X = GameOptionsClass::Instance.SidebarMode ? side.X - from.Dimension.Width : side.X + side.Width;
+	return true;
 }
 
 bool Draw_Straddling(ToolTipManagerData const & from, bool fullRedraw)

@@ -2,7 +2,8 @@
 // (delta3anims.cpp). Damage.Delay=, Damage.ApplyOncePerLoop= and
 // Damage.DealtByInvoker= deal through MapClass::DamageArea on the test
 // map; Layer.UseObjectLayer= through AnimClass::InWhichLayer and the
-// display; CreateUnit= with a vehicle type that makes recorders;
+// display; CreateUnit= with a vehicle type that makes recorders (a
+// defeated house's going to the civilians from Delta 4);
 // DestroyAnim.Random= and the DestroyAnim's owner, killer and facings.
 // The weapon's detonation (a projectile made through COM), the remapped
 // drawing and the hooks in AnimClass::Update, SetOwnerObject and Draw and
@@ -354,7 +355,27 @@ void TestCreateUnit()
 	Library::Delta3::Anim_Ended(lost);
 	Check("an unknown vehicle: none", made.empty());
 
-	for (AnimClass * anim : {wreckage, placed, lost, old}) {
+	// A defeated house's vehicle: Delta 3 its own; Delta 4 the civilians'.
+	killers.Defeated = true;
+	AnimClass * const beaten = new AnimClass(&fixed, Centre(5, 5), 0, 1, 0x600u, 0, false); // kept
+	Library::Delta3::Anim_Invoker(beaten, nullptr, &killers);
+	Library::Delta3::Anim_Ended(beaten);
+	Check("Delta3: a defeated invoker's own", made.size() == 1 && made[0]->Owner == &killers);
+	made.clear();
+	read({Library::Id::Delta4});
+	AnimClass * const civil = new AnimClass(&fixed, Centre(5, 5), 0, 1, 0x600u, 0, false); // kept
+	Library::Delta3::Anim_Invoker(civil, nullptr, &killers);
+	Library::Delta3::Anim_Ended(civil);
+	Check("Delta4: not the defeated invoker's", made.empty() || made[0]->Owner != &killers);
+	made.clear();
+	killers.Defeated = false;
+	AnimClass * const alive = new AnimClass(&fixed, Centre(5, 5), 0, 1, 0x600u, 0, false); // kept
+	Library::Delta3::Anim_Invoker(alive, nullptr, &killers);
+	Library::Delta3::Anim_Ended(alive);
+	Check("Delta4: a living invoker's own", made.size() == 1 && made[0]->Owner == &killers);
+	made.clear();
+
+	for (AnimClass * anim : {wreckage, placed, lost, old, beaten, civil, alive}) {
 		Library::Delta3::Forget_Anim(anim);
 	}
 	Library::Clear();

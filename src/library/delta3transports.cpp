@@ -5,6 +5,25 @@
 // OpenTopped.*= overrides, Kill Object Automatically (AutoDeath.*=) and
 // Explodes.KillPassengers=. A type without them, or Delta_Series() under
 // 3, is gamemd's.
+//
+// Delta 4 (Phobos 0.4) adds to the deletion: PassengerDeletion.
+// UseCostAsRate= (no; the passenger's Cost=, no modifiers, times
+// .CostMultiplier=, 1.0, percents too, at most .CostRateCap=, none, in
+// place of .Rate=), .AllowedHouses= (all: whose passengers go, against the
+// transport's owner; the one aboard longest of them goes), .DontScore=
+// (no: the transport is the passenger's destroyer, score and veterancy
+// as a kill), .SoylentMultiplier= (1.0), .SoylentAllowedHouses= (enemies,
+// in place of .SoylentFriendlies=), .DisplaySoylent= (no; .ToHouses= all,
+// .Offset= 0,0: the refund rising over the transport, as Grinding.
+// DisplayRefund= shows it) and .UnderEMP= (no: the countdown waits while
+// the transport is under EMP or deactivated). 0.4's fixes: the refund is
+// the passenger's Soylent=, else its whole cost with the factory plants
+// and country (gamemd's GetRefund at full price; Delta 3 the sale
+// refund); a Gunner= transport hands its gunner back and takes the next
+// one aboard longest as its new gunner when the gunner (the one aboard
+// longest) goes (Delta 3 only when emptied).
+// Modelled: Rate.SizeMultiply= applies to the cost-based time as well; the
+// deletion runs when .Rate= is above 0 or .UseCostAsRate=yes.
 
 #include "library/delta3.h"
 
@@ -19,6 +38,8 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/delta4.h"
+#include "library/gamma7.h"
+#include "library/library.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 #include "runtime/gamenew.h"
@@ -27,6 +48,8 @@
 
 #include <algorithm>
 #include <climits>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <iterator>
 #include <unordered_map>
@@ -47,6 +70,19 @@ struct Keys
 	bool SoylentFriendlies = false;     // PassengerDeletion.SoylentFriendlies=
 	int DeletionSound = -1;             // PassengerDeletion.ReportSound=
 	AnimTypeClass * DeletionAnim = nullptr; // PassengerDeletion.Anim=
+	// Delta 4 (Phobos 0.4):
+	bool CostAsRate = false;            // PassengerDeletion.UseCostAsRate=
+	double CostMultiplier = 1.0;        // PassengerDeletion.CostMultiplier=
+	int CostRateCap = INT_MAX;          // PassengerDeletion.CostRateCap= (none: no cap)
+	int AllowedHouses = HousesAll;      // PassengerDeletion.AllowedHouses=
+	bool DontScore = false;             // PassengerDeletion.DontScore=
+	double SoylentMultiplier = 1.0;     // PassengerDeletion.SoylentMultiplier=
+	int SoylentHouses = HousesEnemies;  // PassengerDeletion.SoylentAllowedHouses=
+	bool DisplaySoylent = false;        // PassengerDeletion.DisplaySoylent=
+	int DisplayHouses = HousesAll;      // PassengerDeletion.DisplaySoylentToHouses=
+	int DisplayX = 0;                   // PassengerDeletion.DisplaySoylentOffset=
+	int DisplayY = 0;
+	bool UnderEMP = false;              // PassengerDeletion.UnderEMP=
 	bool SyncOwner = false;             // Passengers.SyncOwner=
 	bool RevertOnExit = true;           // Passengers.SyncOwner.RevertOnExit=
 	bool AutoFire = false;              // AutoFire=
@@ -70,6 +106,7 @@ struct Deletion
 {
 	FootClass const * Victim; // compared, never read
 	int Due;
+	int Seen; // the frame it was last looked at (Delta 4's UnderEMP=)
 };
 std::unordered_map<TechnoClass const *, Deletion> deletions;
 
@@ -146,15 +183,90 @@ void Left(TechnoClass * techno)
 	}
 }
 
+// A floating key read as Phobos' "percents or absolute": 50% is 0.5.
+double Read_Ratio(INIClass * ini, char const * section, char const * key, double fallback)
+{
+	char value[64];
+	if (ini->ReadString(section, key, "", value, sizeof(value)) <= 0) {
+		return fallback;
+	}
+	char * end = nullptr;
+	double const read = std::strtod(value, &end);
+	if (end == value) {
+		return fallback;
+	}
+	while (*end == ' ' || *end == '\t') {
+		++end;
+	}
+	return *end == '%' ? read / 100.0 : read;
+}
+
+void Read_Houses(INIClass * ini, char const * section, char const * key, int & mask)
+{
+	char value[64];
+	if (ini->ReadString(section, key, "", value, sizeof(value)) > 0) {
+		int const read = House_Mask(value);
+		if (read >= 0) {
+			mask = read;
+		}
+	}
+}
+
+// Delta 4's deletion keys (Phobos 0.4).
+void Read_Deletion_Keys(INIClass * ini, char const * section, Keys & keys)
+{
+	keys.CostAsRate = ini->ReadBool(section, "PassengerDeletion.UseCostAsRate", keys.CostAsRate);
+	keys.CostMultiplier = Read_Ratio(ini, section, "PassengerDeletion.CostMultiplier", keys.CostMultiplier);
+	keys.CostRateCap = ini->ReadInteger(section, "PassengerDeletion.CostRateCap", keys.CostRateCap);
+	Read_Houses(ini, section, "PassengerDeletion.AllowedHouses", keys.AllowedHouses);
+	keys.DontScore = ini->ReadBool(section, "PassengerDeletion.DontScore", keys.DontScore);
+	keys.SoylentMultiplier = Read_Ratio(ini, section, "PassengerDeletion.SoylentMultiplier", keys.SoylentMultiplier);
+	Read_Houses(ini, section, "PassengerDeletion.SoylentAllowedHouses", keys.SoylentHouses);
+	keys.DisplaySoylent = ini->ReadBool(section, "PassengerDeletion.DisplaySoylent", keys.DisplaySoylent);
+	Read_Houses(ini, section, "PassengerDeletion.DisplaySoylentToHouses", keys.DisplayHouses);
+	char value[64];
+	if (ini->ReadString(section, "PassengerDeletion.DisplaySoylentOffset", "", value, sizeof(value)) > 0) {
+		int x = 0;
+		int y = 0;
+		if (std::sscanf(value, "%d,%d", &x, &y) == 2) {
+			keys.DisplayX = x;
+			keys.DisplayY = y;
+		}
+	}
+	keys.UnderEMP = ini->ReadBool(section, "PassengerDeletion.UnderEMP", keys.UnderEMP);
+}
+
+// A passenger's refund: Delta 3 the sale refund (GetRefund); Delta 4
+// Soylent=, else the whole cost with its house's factory plants and
+// country, times SoylentMultiplier=.
+int Soylent_Of(FootClass const * passenger, Keys const & keys)
+{
+	if (Delta_Series() < 4) {
+		return passenger->GetRefund();
+	}
+	int const value = passenger->GetTechnoType()->GetRefund(passenger->Owner, true);
+	return static_cast<int>(value * keys.SoylentMultiplier);
+}
+
 // The passenger aboard longest (the chain's last) goes after Rate frames
-// (times its Size=); a grinder's refund with Soylent=.
+// (times its Size=); a grinder's refund with Soylent=. Delta 4: the one
+// aboard longest of AllowedHouses=, after its cost's frames with
+// UseCostAsRate=; the countdown waits under EMP unless UnderEMP=.
 void Delete_Passengers(TechnoClass * transport, Keys const & keys)
 {
-	if (keys.DeletionRate <= 0) {
+	bool const later = Delta_Series() >= 4;
+	if (keys.DeletionRate <= 0 && !(later && keys.CostAsRate)) {
 		return;
 	}
 	FootClass * last = nullptr;
-	For_Passengers(transport, [&](FootClass * passenger) { last = passenger; });
+	FootClass * oldest = nullptr; // the gunner of a Gunner= transport
+	For_Passengers(transport, [&](FootClass * passenger) {
+		oldest = passenger;
+		if (!later || keys.AllowedHouses == HousesAll
+			|| House_Affected(keys.AllowedHouses, transport->Owner, passenger->Owner)) {
+			last = passenger;
+		}
+	});
 	if (last == nullptr) {
 		deletions.erase(transport);
 		return;
@@ -162,11 +274,22 @@ void Delete_Passengers(TechnoClass * transport, Keys const & keys)
 	auto const found = deletions.find(transport);
 	if (found == deletions.end() || found->second.Victim != last) {
 		int frames = keys.DeletionRate;
+		if (later && keys.CostAsRate) {
+			double const cost = last->GetTechnoType()->Cost * keys.CostMultiplier;
+			frames = cost >= static_cast<double>(keys.CostRateCap) ? keys.CostRateCap : static_cast<int>(cost);
+		}
 		double const size = last->GetTechnoType()->Size;
 		if (keys.DeletionBySize && size > 0.0) {
 			frames = std::max(1, static_cast<int>(frames * size));
 		}
-		deletions[transport] = Deletion{last, Unsorted::CurrentFrame + frames};
+		deletions[transport] = Deletion{last, Unsorted::CurrentFrame + frames, Unsorted::CurrentFrame};
+		return;
+	}
+	int const passed = Unsorted::CurrentFrame - found->second.Seen;
+	found->second.Seen = Unsorted::CurrentFrame;
+	if (later && !keys.UnderEMP && (transport->IsUnderEMP() || transport->IsDeactivated())) {
+		// Held: the frame it goes moves on with the clock.
+		found->second.Due += passed;
 		return;
 	}
 	if (Unsorted::CurrentFrame < found->second.Due) {
@@ -175,20 +298,47 @@ void Delete_Passengers(TechnoClass * transport, Keys const & keys)
 	deletions.erase(found);
 	transport->Passengers.RemovePassenger(last);
 	last->NextObject = nullptr;
-	if (Is_Foot(transport) && transport->GetTechnoType()->Gunner && transport->Passengers.NumPassengers == 0) {
-		static_cast<FootClass *>(transport)->RemoveGunner(last);
+	if (Is_Foot(transport) && transport->GetTechnoType()->Gunner) {
+		FootClass * const carrier = static_cast<FootClass *>(transport);
+		if (transport->Passengers.NumPassengers == 0) {
+			carrier->RemoveGunner(last);
+		} else if (later && last == oldest) {
+			// Delta 4: the gunner gives back what it held, and the one
+			// aboard longest now takes its place.
+			carrier->RemoveGunner(last);
+			FootClass * next = nullptr;
+			For_Passengers(transport, [&](FootClass * passenger) { next = passenger; });
+			if (next != nullptr) {
+				carrier->ReceiveGunner(next);
+			}
+		}
 	}
 	HouseClass * const owner = transport->Owner;
-	bool const pays = keys.Soylent && owner != nullptr && (keys.SoylentFriendlies || !owner->IsAlliedWith(last->Owner));
+	bool const pays = keys.Soylent && owner != nullptr
+		&& (later ? House_Affected(keys.SoylentHouses, owner, last->Owner)
+				  : keys.SoylentFriendlies || !owner->IsAlliedWith(last->Owner));
 	if (pays) {
+		int refund = 0;
 		while (last->Passengers.FirstPassenger != nullptr) {
 			FootClass * const inner = last->RemoveFirstPassenger();
 			if (inner != nullptr) {
-				owner->GiveMoney(inner->GetRefund());
+				refund += Soylent_Of(inner, keys);
 				inner->UnInit();
 			}
 		}
-		owner->GiveMoney(last->GetRefund());
+		refund += Soylent_Of(last, keys);
+		owner->GiveMoney(refund);
+		HouseClass const * const player = HouseClass::CurrentPlayer;
+		if (later && keys.DisplaySoylent && refund != 0 && player != nullptr
+			&& (player == HouseClass::Observer || House_Affected(keys.DisplayHouses, owner, player))) {
+			CoordStruct where;
+			transport->GetCoords(&where);
+			Gamma7::Merge_Shown_Text(where.X, where.Y, where.Z, refund, keys.DisplayX, keys.DisplayY);
+		}
+	}
+	if (later && !keys.DontScore) {
+		// As killed by the transport: its owner's score, the veterancy.
+		last->RegisterDestruction(transport);
 	}
 	CoordStruct const where = transport->Location;
 	if (keys.DeletionSound != -1) {
@@ -289,7 +439,12 @@ void Read_Transport(TechnoTypeClass const * type, INIClass * ini)
 		"PassengerDeletion.Anim", "Passengers.SyncOwner", "Passengers.SyncOwner.RevertOnExit", "AutoFire",
 		"AutoFire.TargetSelf", "OpenTopped.RangeBonus", "OpenTopped.DamageMultiplier", "OpenTopped.WarpDistance",
 		"OpenTopped.IgnoreRangefinding", "OpenTopped.AllowFiringIfDeactivated", "AutoDeath.Behavior",
-		"AutoDeath.OnAmmoDepletion", "AutoDeath.AfterDelay", "Explodes.KillPassengers"};
+		"AutoDeath.OnAmmoDepletion", "AutoDeath.AfterDelay", "Explodes.KillPassengers",
+		"PassengerDeletion.UseCostAsRate", "PassengerDeletion.CostMultiplier", "PassengerDeletion.CostRateCap",
+		"PassengerDeletion.AllowedHouses", "PassengerDeletion.DontScore", "PassengerDeletion.SoylentMultiplier",
+		"PassengerDeletion.SoylentAllowedHouses", "PassengerDeletion.DisplaySoylent",
+		"PassengerDeletion.DisplaySoylentToHouses", "PassengerDeletion.DisplaySoylentOffset",
+		"PassengerDeletion.UnderEMP"};
 	bool const keyed = std::any_of(std::begin(names), std::end(names), [&](char const * name) { return ini->Exists(section, name); });
 	if (!keyed) {
 		return;
@@ -300,6 +455,9 @@ void Read_Transport(TechnoTypeClass const * type, INIClass * ini)
 	keys.Soylent = ini->ReadBool(section, "PassengerDeletion.Soylent", keys.Soylent);
 	keys.SoylentFriendlies = ini->ReadBool(section, "PassengerDeletion.SoylentFriendlies", keys.SoylentFriendlies);
 	char value[128];
+	if (Delta_Series() >= 4) {
+		Read_Deletion_Keys(ini, section, keys);
+	}
 	if (ini->ReadString(section, "PassengerDeletion.ReportSound", "", value, sizeof(value)) > 0) {
 		keys.DeletionSound = Platform_Stricmp(value, "none") == 0 ? -1 : VocClass::FindIndex(value);
 	}

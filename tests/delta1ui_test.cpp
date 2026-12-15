@@ -9,16 +9,19 @@
 
 #include "w10a_world.h"
 
+#include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta1.h"
+#include "library/gamma12.h"
 #include "library/library.h"
 #include "scenario/scenarioclass.h"
 #include "side/sideclass.h"
 #include "super/superweapontypeclass.h"
 #include "theme/themeclass.h"
+#include "ui/tooltipmanager.h"
 
 #include <cstdio>
 #include <cstring>
@@ -108,6 +111,25 @@ int main()
 	WideChar const * const tip = Library::Delta1::Extended_Tip(AbstractType::Special, stormIndex);
 	Check("a super weapon: name and recharge time", Same(tip, u"Storm\n⌚5:30"));
 
+	// Delta 4 (Phobos 0.4): Ares' SW.Shots= in the tip; not before.
+	CCINIClass shots;
+	shots.WriteString("D1STORM", "SW.Shots", "3");
+	Library::Select(Library::Id::Gamma12);
+	Library::Gamma12::Read_Super_Keys(&storm, &shots);
+	Check("delta1: no shots line", Same(Library::Delta1::Extended_Tip(AbstractType::Special, stormIndex),
+		u"Storm\n⌚5:30"));
+	Library::Select(Library::Id::Delta4);
+	Check("delta4: the shots left", Same(Library::Delta1::Extended_Tip(AbstractType::Special, stormIndex),
+		u"Storm\n⌚5:30\nShots: 3"));
+	CCINIClass format;
+	format.WriteString("ToolTips", "SWShotsFormat", "NOSTR:%d/%d left, 100%% %s");
+	Library::Delta1::Read_UI_Keys(&format);
+	Check("delta4: SWShotsFormat=, both numbers", Same(Library::Delta1::Extended_Tip(AbstractType::Special, stormIndex),
+		u"Storm\n⌚5:30\n3/3 left, 100% %s"));
+	Library::Clear();
+	Library::Select(Library::Id::Delta1);
+	Library::Delta1::Read_UI_Keys(&ui);
+
 	// The whole of a long text, for the same tip only.
 	static WideChar longText[600];
 	static WideChar shown[0x100];
@@ -132,6 +154,27 @@ int main()
 	RectangleStruct const * const area = Library::Delta1::Tip_Area(&DSurface::SidebarBounds);
 	Check("sidebar tip: both areas", area->X == 0 && area->Y == 16 && area->Width == 800 && area->Height == 584);
 	Check("view tip: the view", Library::Delta1::Tip_Area(&DSurface::ViewBounds) == &DSurface::ViewBounds);
+
+	// Delta 4 AnchoredToolTips=: a sidebar tip beside the sidebar.
+	CCINIClass anchored;
+	anchored.WriteString("ToolTips", "AnchoredToolTips", "yes");
+	Library::Delta1::Read_UI_Keys(&anchored);
+	bool const savedMode = GameOptionsClass::Instance.SidebarMode;
+	GameOptionsClass::Instance.SidebarMode = true;
+	ToolTipManagerData placed{};
+	placed.Dimension = RectangleStruct{700, 200, 120, 40};
+	Library::Delta1::Anchor_Tip(placed, Library::Delta1::Tip_Area(&DSurface::SidebarBounds));
+	Check("delta1: not anchored", placed.Dimension.X == 700);
+	Library::Select(Library::Id::Delta4);
+	Library::Delta1::Anchor_Tip(placed, Library::Delta1::Tip_Area(&DSurface::SidebarBounds));
+	Check("delta4: left of the sidebar", placed.Dimension.X == 632 - 120 && placed.Dimension.Y == 200);
+	placed.Dimension.X = 300;
+	Library::Delta1::Anchor_Tip(placed, Library::Delta1::Tip_Area(&DSurface::ViewBounds));
+	Check("delta4: a view tip stays", placed.Dimension.X == 300);
+	GameOptionsClass::Instance.SidebarMode = false;
+	Library::Delta1::Anchor_Tip(placed, Library::Delta1::Tip_Area(&DSurface::SidebarBounds));
+	Check("delta4: a left sidebar: to its right", placed.Dimension.X == 632 + 168);
+	GameOptionsClass::Instance.SidebarMode = savedMode;
 	DSurface::ViewBounds = savedView;
 	DSurface::SidebarBounds = savedSide;
 
