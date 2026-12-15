@@ -3,6 +3,7 @@
 
 #include "types/technotypeclass.h"
 
+#include "library/delta3.h"
 #include "library/gamma10.h"
 #include "runtime/fixes.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -813,10 +814,21 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 
 	// The voxels: all of a Voxel type's; for a shape type with Turret the
 	// voxel turret and barrel.
-	if (Voxel) { // +0x236
-		LoadVoxel(); // 0x5F8110
-	} else if (Turret) {
-		LoadTurretVoxels(); // 0x5F8CE0
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 ArtImageSwap= (Phobos 0.3): the art Image='s files.
+		Library::Delta3::Swap_Image(this);
+		if (Voxel) {
+			LoadVoxel();
+		} else if (Turret) {
+			LoadTurretVoxels();
+		}
+		Library::Delta3::Restore_Image(this);
+	} else {
+		if (Voxel) { // +0x236
+			LoadVoxel(); // 0x5F8110
+		} else if (Turret) {
+			LoadTurretVoxels(); // 0x5F8CE0
+		}
 	}
 	// The scales from the main body's first section: X from its Y size
 	// (an unsigned byte) times 0.5 (the float at 0x7E5168) plus 0.5 (the

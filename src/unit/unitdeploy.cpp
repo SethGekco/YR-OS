@@ -70,7 +70,11 @@ void StartDeployAnimation(UnitClass * unit, bool reverse)
 		AnimClass * const anim = GameNew<AnimClass>(unit->Type->DeployingAnim, unit->Location, 0, 1, 0x600u, 0, reverse); // +0x6BC
 		unit->DeployAnim = anim;
 		anim->SetOwnerObject(unit); // 0x424B50
-		anim->LightConvert = unit->GetRemapColour(); // slot 121; +0xD4
+		// LIBRARY Delta3 DeployingAnim.UseUnitDrawer=no (Phobos 0.3): the
+		// animation's own palette.
+		if (!(Library::Points && !Library::Delta3::Deploy_Anim_Remapped(unit))) {
+			anim->LightConvert = unit->GetRemapColour(); // slot 121; +0xD4
+		}
 	}
 	AnimTypeClass * const type = unit->DeployAnim->Type; // +0xC8
 	unit->Animation.Value = type->Start; // +0xF8; type +0x2B4
@@ -116,8 +120,11 @@ void UnitClass::Deploy()
 				// LIBRARY Gamma11 Convert.Deploy= (Ares 2.0).
 				Library::Gamma11::Deploy_Converted(this);
 			}
-		// LIBRARY Gamma11 DeployDir= (Ares 2.0): turned to it first.
-		} else if (Library::Points ? !Library::Gamma11::Turning_To_Deploy(this, RulesClass::Instance->DeployDir) : true) {
+		// LIBRARY Gamma11 DeployDir= (Ares 2.0): turned to it first; Delta3
+		// DeployingAnim.AllowAnyDirection= (Phobos 0.3): not.
+		} else if (Library::Points ? (Library::Delta3::Deploys_Any_Way(this)
+										 || !Library::Gamma11::Turning_To_Deploy(this, RulesClass::Instance->DeployDir))
+								   : true) {
 			StartDeployAnimation(this, false);
 			Deploying = true;
 		}
@@ -150,7 +157,9 @@ void UnitClass::Undeploy()
 	} else if (Type->DeployingAnim == nullptr) {
 		Deployed = false;
 	} else {
-		StartDeployAnimation(this, true); // played backwards
+		// Played backwards; LIBRARY Delta3 DeployingAnim.ReverseForUndeploy=
+		// (Phobos 0.3).
+		StartDeployAnimation(this, Library::Points ? Library::Delta3::Undeploy_Reversed(this) : true);
 		Undeploying = true;
 	}
 	if (IsDisguised()) { // slot 49

@@ -8,6 +8,8 @@
 #include "drawing/shapedraw.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "ui/shapebuttonclass.h"
 
@@ -91,7 +93,8 @@ bool CellClass::DrawPlacement(Point2D const * where, RectangleStruct const * bou
 		frame = SlopeIndex + 2;
 	}
 	Point2D point{where->X + 30, where->Y + yOffset};
-	unsigned const flags = alpha ? 0x10600u : 0x20600u;
+	// LIBRARY Delta3 PlacementGrid.Translucency= (Phobos 0.3).
+	unsigned const flags = (alpha ? 0x10600u : 0x20600u) | (Library::Points ? Library::Delta3::Grid_Translucency() : 0u);
 	CC_Draw_Shape(DSurface::Temp, ShapeButtonClass::PalettePal, static_cast<SHPStruct *>(DisplayClass::PlaceShape), // 0x887314, 0x87F6C4, 0x8A03FC
 		frame, &point, bounds, flags, nullptr, zAdjust, 0, 1000, 0, nullptr, 0, 0, 0); // 0x4AED70
 	return legal;

@@ -249,6 +249,9 @@ void Reset()
 	Reset_Heal();
 	Reset_Limbo();
 	Reset_Terrain();
+	Reset_Art();
+	Reset_Sidebar();
+	Reset_Preview();
 }
 
 } // namespace Delta3

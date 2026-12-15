@@ -6,6 +6,7 @@
 #include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
 #include "library/delta1.h"
+#include "library/delta3.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "map/mouseclass.h"
@@ -191,13 +192,20 @@ void CCToolTip::DrawText(ToolTipManagerData & from)
 		| (static_cast<unsigned>(ToolTipTextColor.R) >> Drawing::RedShiftRight << Drawing::RedShiftLeft);
 
 	RectangleStruct const box = {x, y, boxWidth, boxHeight};
-	surface->FillRect(box, 0);      // slot 5
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 ToolTip.Background.* (Phobos 0.3).
+		Library::Delta3::Tip_Background(surface, box);
+	} else {
+		surface->FillRect(box, 0); // slot 5
+	}
 	surface->DrawRect(&box, color); // slot 22
 	font->SetField41(true);
 	LTRBStruct const bounds = {x, y, right, bottom};
 	font->SetBounds(&bounds);
 	font->SetColor(static_cast<unsigned short>(color));
-	BitText::Instance.DrawText(font, surface, text, x + 4, y + 2, right - x, bottom - y, 0, 0, 0); // 0x434CD0
+	// LIBRARY Delta3 (Phobos 0.3): wrapped as measured (MaxWidth=).
+	BitText::Instance.DrawText(font, surface, text, x + 4, y + 2,
+		Library::Points ? Library::Delta3::Tip_Wrap(right - x) : right - x, bottom - y, 0, 0, 0); // 0x434CD0
 }
 
 // gamemd 0x479050 CCToolTip::GetToolTipText(unsigned int)

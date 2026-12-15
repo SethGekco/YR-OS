@@ -5,7 +5,11 @@
 // choose either weapon by the target, deployed or not (0.3). A cloaked
 // vehicle's DecloakToFire= deploy weapon decloaks it to fire (0.3.0.1); a
 // mind-controlled vehicle deploying into a building the control cannot
-// hold loses it, with the MindClearedSound (0.3.0.1). Clean room:
+// hold loses it, with the MindClearedSound (0.3.0.1). A simple deployer's
+// DeployingAnim.AllowAnyDirection= (no turning to DeployDir first, on the
+// ground), .KeepUnitVisible= (drawn while it plays), .ReverseForUndeploy=
+// (yes: backwards for undeploying) and .UseUnitDrawer= (yes: in the unit's
+// palette and colours, else the animation's own) (0.3). Clean room:
 // modelled on the 0.3 and 0.3.0.1 documentation and release notes only.
 #include "library/delta3.h"
 
@@ -13,6 +17,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "capture/capturemanagerclass.h"
 #include "game/globals.h"
+#include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
@@ -160,10 +165,87 @@ bool Deployed_Control(BuildingClass * building)
 	return Control_Freed(controller->CaptureManager, building);
 }
 
+namespace {
+
+// DeployingAnim.* of a type that sets one.
+struct DeployAnimKeys
+{
+	bool AnyDirection = false; // DeployingAnim.AllowAnyDirection=
+	bool KeepVisible = false;  // DeployingAnim.KeepUnitVisible=
+	bool Reverse = true;       // DeployingAnim.ReverseForUndeploy=
+	bool UnitDrawer = true;    // DeployingAnim.UseUnitDrawer=
+};
+std::unordered_map<TechnoTypeClass const *, DeployAnimKeys> deployAnims;
+
+DeployAnimKeys const * Anim_Keys(UnitClass const * unit)
+{
+	if (deployAnims.empty() || unit == nullptr || !In_Series()) {
+		return nullptr;
+	}
+	auto const found = deployAnims.find(unit->Type);
+	return found != deployAnims.end() ? &found->second : nullptr;
+}
+
+} // namespace
+
+void Read_Deploying_Anim(TechnoTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	if (ini == CCINIClass::INI_Rules) {
+		deployAnims.erase(type);
+	}
+	char const * const section = type->ID;
+	static char const * const names[] = {"DeployingAnim.AllowAnyDirection", "DeployingAnim.KeepUnitVisible",
+		"DeployingAnim.ReverseForUndeploy", "DeployingAnim.UseUnitDrawer"};
+	bool any = false;
+	for (char const * name : names) {
+		any = any || ini->Exists(section, name);
+	}
+	if (!any) {
+		return;
+	}
+	DeployAnimKeys & keys = deployAnims[type];
+	keys.AnyDirection = ini->ReadBool(section, names[0], keys.AnyDirection);
+	keys.KeepVisible = ini->ReadBool(section, names[1], keys.KeepVisible);
+	keys.Reverse = ini->ReadBool(section, names[2], keys.Reverse);
+	keys.UnitDrawer = ini->ReadBool(section, names[3], keys.UnitDrawer);
+}
+
+// UnitClass::Deploy on the ground: no turning to the deploy direction first.
+bool Deploys_Any_Way(UnitClass const * unit)
+{
+	DeployAnimKeys const * const keys = Anim_Keys(unit);
+	return keys != nullptr && keys->AnyDirection;
+}
+
+// UnitClass::DrawIt while (un)deploying: drawn all the same.
+bool Deploy_Visible(UnitClass const * unit)
+{
+	DeployAnimKeys const * const keys = Anim_Keys(unit);
+	return keys != nullptr && keys->KeepVisible;
+}
+
+// UnitClass::Undeploy: the animation backwards (gamemd's way).
+bool Undeploy_Reversed(UnitClass const * unit)
+{
+	DeployAnimKeys const * const keys = Anim_Keys(unit);
+	return keys == nullptr || keys->Reverse;
+}
+
+// The deploy animation in the unit's palette and colours (gamemd's way).
+bool Deploy_Anim_Remapped(UnitClass const * unit)
+{
+	DeployAnimKeys const * const keys = Anim_Keys(unit);
+	return keys == nullptr || keys->UnitDrawer;
+}
+
 void Reset_Deploy()
 {
 	explicitDeployWeapons.clear();
 	deployCooldowns.clear();
+	deployAnims.clear();
 }
 
 } // namespace Delta3

@@ -24,6 +24,7 @@
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/library.h"
+#include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
 #include "mission/missionclass.h"
@@ -38,6 +39,7 @@
 #include "text/stringtable.h"
 #include "types/technotypeclass.h"
 #include "ui/shapebuttonclass.h"
+#include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
@@ -180,10 +182,24 @@ bool Is_Counted(TechnoClass const * techno)
 	return techno->WhatAmI() == AbstractType::Unit && static_cast<UnitTypeClass const *>(type)->Harvester;
 }
 
+// Delta 3 (0.3): a chrono miner on its way (its locomotor moving; its
+// mission may be Guard for the frames between) is at work, not idle.
+bool Teleporting(TechnoClass const * techno)
+{
+	if (Delta_Series() < 3 || techno->WhatAmI() != AbstractType::Unit) {
+		return false;
+	}
+	UnitClass const * const unit = static_cast<UnitClass const *>(techno);
+	return unit->Type->Teleporter && unit->Locomotor != nullptr && unit->Locomotor->Is_Moving();
+}
+
 // Modelled: a counted building while it works (not EMP'd or deactivated,
 // powered when Powered=); another while harvesting or unloading.
 bool Is_Active(TechnoClass const * techno)
 {
+	if (Teleporting(techno)) {
+		return true;
+	}
 	if (techno->WhatAmI() == AbstractType::Building) {
 		if (techno->IsUnderEMP() || techno->Deactivated) {
 			return false;
@@ -197,7 +213,7 @@ bool Is_Active(TechnoClass const * techno)
 // Modelled: guarding, sleeping or without a mission; a building never.
 bool Is_Idle(TechnoClass const * techno)
 {
-	if (techno->WhatAmI() == AbstractType::Building) {
+	if (techno->WhatAmI() == AbstractType::Building || Teleporting(techno)) {
 		return false;
 	}
 	Mission const mission = techno->CurrentMission;
@@ -648,6 +664,12 @@ bool Dump_Object_Info(ObjectClass const * object, char * line, unsigned size)
 			static_cast<void const *>(techno->Target), Shield_Strength(techno));
 	}
 	return true;
+}
+
+void Add_Command(char const * name, char const * label, WideChar const * labelText, char const * description,
+	WideChar const * descriptionText, void (*run)())
+{
+	Add(name, label, labelText, description, descriptionText, run);
 }
 
 void Add_UI_Commands()

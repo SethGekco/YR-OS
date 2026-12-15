@@ -6,6 +6,7 @@
 #include "library/alpha2.h"
 #include "library/alpha5.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
@@ -76,7 +77,10 @@ void UnitClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 		return;
 	}
 	if (Deploying || Undeploying) { // +0x6E1, +0x6E2
-		return;
+		// LIBRARY Delta3 DeployingAnim.KeepUnitVisible= (Phobos 0.3).
+		if (!(Library::Points && Library::Delta3::Deploy_Visible(this))) {
+			return;
+		}
 	}
 	TacticalClass::Instance->AddSelectable(self, placed.X, placed.Y); // 0x887324; 0x6D9EF0
 

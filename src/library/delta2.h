@@ -493,6 +493,10 @@ TechnoClass * Next_Idle_Harvester(ObjectClass const * after);
 ObjectClass const * Dump_Target();
 bool Dump_Object_Info(ObjectClass const * object, char * line, unsigned size);
 void Add_UI_Commands();
+// A hotkey command of the library's (the TXT_INTERFACE category; the
+// labels' English when the CSF lacks them).
+void Add_Command(char const * name, char const * label, WideChar const * labelText, char const * description,
+	WideChar const * descriptionText, void (*run)());
 void Reset_UI();
 
 // Team scripts and stationary vehicles (delta2scripts.cpp). TeamClass's

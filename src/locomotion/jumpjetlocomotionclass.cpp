@@ -1190,6 +1190,13 @@ Layer OPENYR_SYSTEM_CALL JumpjetLocomotionClass::In_Which_Layer()
 	if (height == 0) {
 		return Layer::Ground;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 JumpjetAllowLayerDeviation= (Phobos 0.3): the
+		// air layer only.
+		if (!Library::Delta3::Layer_Deviates(static_cast<TechnoClass const *>(LinkedTo))) {
+			return Layer::Air;
+		}
+	}
 	return height >= Height ? Layer::Top : Layer::Air; // +0x2C
 }
 

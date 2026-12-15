@@ -2,6 +2,7 @@
 
 #include "library/delta1.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -2171,6 +2172,8 @@ void TabDataClass::Draw(bool full)
 		// LIBRARY Delta2 harvester counter (Phobos 0.2.2): beside the
 		// credits.
 		Library::Delta2::Draw_Harvester_Counter(color);
+		// LIBRARY Delta3 power delta counter (Phobos 0.3).
+		Library::Delta3::Draw_Power_Delta();
 	}
 	NeedsRedraw = false;
 	ValueChanged = false;
@@ -2322,7 +2325,7 @@ void TabDataClass::Update(bool force)
 			if (Library::Delta2::Progress_Changed()) {
 				MapClass::Instance.RedrawSidebar(0);
 			}
-			if (Library::Delta2::Counter_Changed()) {
+			if (Library::Delta2::Counter_Changed() || Library::Delta3::Power_Changed()) {
 				NeedsRedraw = true;
 				MapClass::Instance.RedrawSidebar(0);
 			}

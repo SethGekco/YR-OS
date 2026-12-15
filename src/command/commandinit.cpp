@@ -11,6 +11,7 @@
 #include "library/alpha7.h"
 #include "library/beta2.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -125,6 +126,8 @@ void Game::Init_Commands()
 		// LIBRARY Delta2 hotkeys (Phobos 0.2): Next Idle Harvester and
 		// Dump Object Info.
 		Library::Delta2::Add_UI_Commands();
+		// LIBRARY Delta3 Quicksave (Phobos 0.3).
+		Library::Delta3::Add_UI_Commands();
 	}
 
 	Load_Keyboard_Settings(); // 0x533D20; the answer dropped

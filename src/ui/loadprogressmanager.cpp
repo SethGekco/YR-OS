@@ -18,6 +18,7 @@
 #include "library/alpha1.h"
 #include "library/alpha4.h"
 #include "library/delta1.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -414,9 +415,9 @@ void LoadProgressManager::Draw()
 		// Quirk kept: shapes loaded by an earlier call are not freed.
 		TitleBarSHP = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(title, TitleBarSHP_loaded)); // 0x4A38D0; +0x44, +0x50
 		LoadBarSHP = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(splash, LoadBarSHP_loaded)); // +0x4C, +0x52
-		// LIBRARY Delta1 (Phobos 0.1): a PCX background is no shape; here
-		// and below.
-		LoadScreenSHP = Library::Points && Library::Delta1::Is_PCX(background)
+		// LIBRARY Delta3 (Phobos 0.3): a campaign's PCX background is no
+		// shape; here and below.
+		LoadScreenSHP = Library::Points && Library::Delta3::Campaign_PCX(background)
 			? nullptr
 			: static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx(background, LoadScreenSHP_loaded)); // +0x48, +0x51
 		ConvertClass * const screenConvert = OwnerDraw::GetLoadScreenConvert();   // 0x72B340
@@ -433,7 +434,7 @@ void LoadProgressManager::Draw()
 		where.Y = LoadBarSHPRect.Y; // +0x20
 		DrawShape(ProgressSurface, sideConvert, LoadScreenSHP, where, screen);
 		if constexpr (Library::Points) {
-			Library::Delta1::Draw_Load_Screen(ProgressSurface, LoadBarSHPRect, background);
+			Library::Delta3::Draw_Campaign_Screen(ProgressSurface, LoadBarSHPRect, background);
 		}
 		where.Y = LoadScreenSHPRect.Y; // +0x30
 		if (LoadBarSHP != nullptr) {
@@ -521,6 +522,10 @@ void LoadProgressManager::Draw()
 			// LIBRARY Gamma1 File.LoadScreen= (Ares 0.1): the country's own.
 			if (!IsObserver()) {
 				Library::Gamma1::Load_Screen(country, size, name, sizeof name);
+			}
+			// LIBRARY Delta3 (Phobos 0.3): an observer's LSxxxOBS.PCX.
+			if (IsObserver()) {
+				Library::Delta3::Observer_Screen(size, name, sizeof name);
 			}
 		}
 		// Another country leaves the buffer as the stack had it (FIX

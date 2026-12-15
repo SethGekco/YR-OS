@@ -1,5 +1,7 @@
 #include "aircrafttype/aircrafttypeclass.h"
 
+#include "library/delta3.h"
+#include "library/library.h"
 #include "platform/stricmp.h"
 #include "saveload/classids.h"
 #include "types/technotypeclass.h"  // ClassID
@@ -241,8 +243,16 @@ long OPENYR_SYSTEM_CALL AircraftTypeClass::Load(IStream * stream)
 	}
 	ConstructNoInit(); // 0x711840, then the four vtable words
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Trailer)); // 0xB0C110, 0x6CF240; +0xE00
-	LoadVoxel();        // 0x5F8110
-	LoadTheaterImage(); // 0x5F9070
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 ArtImageSwap= (Phobos 0.3): the art Image='s files.
+		Library::Delta3::Swap_Image(this);
+		LoadVoxel();
+		LoadTheaterImage();
+		Library::Delta3::Restore_Image(this);
+	} else {
+		LoadVoxel();        // 0x5F8110
+		LoadTheaterImage(); // 0x5F9070
+	}
 	return 0;
 }
 

@@ -8,6 +8,7 @@
 #include "graphics/motlib.h"
 #include "graphics/voxlib.h"
 #include "ini/cciniclass.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
@@ -193,7 +194,15 @@ bool ObjectTypeClass::LoadFromINI(INIClass * ini)
 	Voxel = art.ReadBool(image, "Voxel", Voxel);                // +0x236
 
 	if (!Voxel && WhatAmI() != AbstractType::AnimType) {
-		LoadTheaterImage(); // 0x5F9070
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 ArtImageSwap= (Phobos 0.3): the art Image='s
+			// files.
+			Library::Delta3::Swap_Image(this);
+			LoadTheaterImage(); // 0x5F9070
+			Library::Delta3::Restore_Image(this);
+		} else {
+			LoadTheaterImage(); // 0x5F9070
+		}
 	}
 	if (AlphaImageFile[0] != '\0') {
 		char name[0x104];

@@ -9,6 +9,7 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "scenario/scenarioclass.h"
@@ -304,6 +305,16 @@ WideChar const * Extended_Tip(AbstractType kind, int index)
 			Append(length, number);
 		}
 	}
+	// Delta 3 (0.3): the build time for the player (m:ss at 15 frames a
+	// second, as the recharge time above).
+	int const frames = Delta3::Build_Frames(type, HouseClass::CurrentPlayer);
+	if (frames >= 0) {
+		int const seconds = frames / 15;
+		Append(length, u" ");
+		Append_Label(length, Tips.TimeLabel, u'⌚');
+		std::snprintf(number, sizeof(number), "%d:%02d", seconds / 60, seconds % 60);
+		Append(length, number);
+	}
 	Append_Description(length, type);
 	return TipBuffer;
 }
@@ -404,13 +415,14 @@ bool Draw_Straddling(ToolTipManagerData const & from, bool fullRedraw)
 		}
 		int const left = x - part.Left;
 		RectangleStruct const box = {left, from.Dimension.Y, boxWidth, boxHeight};
-		part.On->FillRect(box, 0);
+		Delta3::Tip_Background(part.On, box);
 		part.On->DrawRect(&box, color);
 		font->SetField41(true);
 		LTRBStruct const bounds = {left, box.Y, left + boxWidth, box.Y + boxHeight};
 		font->SetBounds(&bounds);
 		font->SetColor(static_cast<unsigned short>(color));
-		BitText::Instance.DrawText(font, part.On, text, left + 4, box.Y + 2, boxWidth, boxHeight, 0, 0, 0);
+		BitText::Instance.DrawText(font, part.On, text, left + 4, box.Y + 2, Delta3::Tip_Wrap(boxWidth), boxHeight, 0,
+			0, 0);
 	}
 	return true;
 }

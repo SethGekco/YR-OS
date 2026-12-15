@@ -1,3 +1,5 @@
+#include "library/delta3.h"
+#include "library/library.h"
 #include "unittype/unittypeclass.h"
 #include "saveload/classids.h"
 
@@ -316,8 +318,16 @@ long OPENYR_SYSTEM_CALL UnitTypeClass::Load(IStream * stream)
 		return result;
 	}
 	ConstructNoInit(); // 0x7472C0 in line: 0x711840, then the four vtable words
-	LoadVoxel();        // 0x5F8110
-	LoadTheaterImage(); // 0x5F9070
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 ArtImageSwap= (Phobos 0.3): the art Image='s files.
+		Library::Delta3::Swap_Image(this);
+		LoadVoxel();
+		LoadTheaterImage();
+		Library::Delta3::Restore_Image(this);
+	} else {
+		LoadVoxel();        // 0x5F8110
+		LoadTheaterImage(); // 0x5F9070
+	}
 	if (AltImage != nullptr) { // +0xE58, the saving process's pointer
 		// _makepath(name, null, null, AltImageFile, ".SHP") (0x7C9FF0,
 		// 0x81834C).

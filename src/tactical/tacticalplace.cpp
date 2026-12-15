@@ -10,6 +10,8 @@
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "ui/shapebuttonclass.h"
@@ -246,6 +248,13 @@ void TacticalClass::DrawPlacement(bool alpha)
 						everywhere = false;
 					}
 				}
+			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 placement preview (Phobos 0.3): once, in the
+			// pass without alpha.
+			if (!alpha) {
+				Library::Delta3::Draw_Placement_Preview(this);
 			}
 		}
 

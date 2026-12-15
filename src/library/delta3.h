@@ -18,7 +18,11 @@ class CCINIClass;
 class ConvertClass;
 class LightConvertClass;
 class ObjectClass;
+class ObjectTypeClass;
 class RLEBlitter;
+class Surface;
+class TacticalClass;
+struct SHPStruct;
 class UnitClass;
 class UnitTypeClass;
 class VoxelAnimTypeClass;
@@ -129,6 +133,84 @@ int Infantry_Weapon(InfantryClass const * infantry, AbstractClass * target, int 
 // Delta 1's Deployed in UnitClass::TryToDeploy).
 bool Deploy_Fire_Decloak(UnitClass * unit, int error);
 bool Deployed_Control(BuildingClass * building);
+// Batch d-7b: DeployingAnim.AllowAnyDirection=, .KeepUnitVisible=,
+// .ReverseForUndeploy=, .UseUnitDrawer= (UnitClass::Deploy, DrawIt,
+// Undeploy and the deploy animation's making).
+void Read_Deploying_Anim(TechnoTypeClass const * type, INIClass * ini);
+bool Deploys_Any_Way(UnitClass const * unit);
+bool Deploy_Visible(UnitClass const * unit);
+bool Undeploy_Reversed(UnitClass const * unit);
+bool Deploy_Anim_Remapped(UnitClass const * unit);
+// Batch d-7b, art Image= for every TechnoType (delta3art.cpp): [General]
+// ArtImageSwap= (Read_Art_Rules); Swap_Image before a type's art loads,
+// Restore_Image after them.
+void Read_Art_Rules(CCINIClass * ini);
+void Swap_Image(ObjectTypeClass * type);
+void Restore_Image(ObjectTypeClass * type);
+void Reset_Art();
+
+// Batch d-8a, the sidebar and tooltips (delta3sidebar.cpp). The power
+// delta counter: uimd.ini [Sidebar] PowerDelta.Show=,
+// .ConditionYellow= (75%), .ConditionRed= (100%) and [ToolTips]
+// PowerLabel=, PowerBlackoutLabel= (Read_UI_Keys, read once from
+// UIMD.INI); [Side] Sidebar.PowerDelta.Offset=, .ColorGreen=,
+// .ColorYellow=, .ColorRed=, .ColorGrey=, .Align= (Read_UI_Rules).
+// Power_Delta answers the player's output less drain and its colour
+// (green, yellow past ConditionYellow= of the output drained, red past
+// ConditionRed=, yellow with neither output nor drain, grey under a
+// power blackout); Draw_Power_Delta draws it beside the credits
+// (TabDataClass::Draw), Power_Changed asks for the redraw.
+// Build_Frames: TechnoClass::TimeToBuild for a type and a house (-1 out
+// of the series), the extended tooltips' build time. Tip_Background
+// fills a tooltip's box ([AudioVisual] and [Side]
+// ToolTip.Background.Color=, .Opacity=, .BlurSize=; RA2MD.INI [Phobos]
+// ToolTipBlur=), Tip_Wrap the width its text is drawn wrapped at
+// (MaxWidth= with the extended tips, as it was measured). Quicksave
+// saves a campaign or skirmish game (the Quicksave hotkey,
+// Add_UI_Commands; Quick_Save the save, a seam).
+enum PowerState { PowerGreen = 0, PowerYellow = 1, PowerRed = 2, PowerGrey = 3 };
+void Read_UI_Keys(INIClass * ui);
+void Read_UI_Rules(CCINIClass * ini);
+bool Power_Delta(int * delta, int * state);
+bool Power_Changed();
+void Draw_Power_Delta();
+int Build_Frames(TechnoTypeClass const * type, HouseClass const * house);
+void Tip_Background(Surface * surface, RectangleStruct const & box);
+int Tip_Wrap(int stock);
+bool Quicksave();
+void Add_UI_Commands();
+void Reset_Sidebar();
+
+// Batch d-8b, the placement preview and loading screens
+// (delta3preview.cpp). [AudioVisual] PlacementPreview= (no),
+// PlacementPreview.Translucency= (75), PlacementGrid.Translucency= (0)
+// and RA2MD.INI [Phobos] ShowPlacementPreview= (yes) (Read_Preview_Rules);
+// [BuildingType] PlacementPreview= (yes), PlacementPreview.Shape=,
+// .ShapeFrame=, .Offset= (0,-15,1), .Remap= (yes), .Palette=,
+// .Translucency= (Read_Preview_Keys). Preview_Of answers what
+// Draw_Placement_Preview draws for the building being placed
+// (TacticalClass::DrawPlacement's pass without alpha); Grid_Translucency
+// the placement grid's translucency bits (CellClass::DrawPlacement).
+// Campaign_PCX and Draw_Campaign_Screen: a campaign's PCX background;
+// Observer_Screen puts LS<size>OBS.PCX in `name` when there is one.
+struct PreviewDraw
+{
+	SHPStruct * Shape;
+	int Frame;
+	ConvertClass * Convert;
+	unsigned Flags;
+	Point2D Where;
+	int ZAdjust;
+};
+void Read_Preview_Rules(CCINIClass * ini);
+void Read_Preview_Keys(TechnoTypeClass const * type, INIClass * ini);
+unsigned Grid_Translucency();
+bool Preview_Of(TacticalClass const * tactical, PreviewDraw * draw);
+void Draw_Placement_Preview(TacticalClass const * tactical);
+bool Campaign_PCX(char const * name);
+void Draw_Campaign_Screen(Surface * surface, RectangleStruct const & area, char const * name);
+bool Observer_Screen(char const * size, char * name, unsigned length);
+void Reset_Preview();
 void Reset_Deploy();
 void Read_AI_Rules(CCINIClass * ini);
 void Read_Curtain_Type(TechnoTypeClass const * type, INIClass * ini);
@@ -144,6 +226,11 @@ bool Retry_Loaded();
 void Retint_Cells();
 void Read_Jumpjet_Rules(CCINIClass * ini);
 void Read_Jumpjet_Type(TechnoTypeClass const * type, INIClass * ini);
+// Batch d-7b: [JumpjetControls] as the types' defaults and
+// JumpjetAllowLayerDeviation= (Read_Jumpjet_Keys); Layer_Deviates for
+// JumpjetLocomotionClass::In_Which_Layer (false: the air layer only).
+void Read_Jumpjet_Keys(TechnoTypeClass * type, INIClass * ini);
+bool Layer_Deviates(TechnoClass const * techno);
 bool Jumpjet_Turns(ObjectClass const * object);
 void Jumpjet_Sensors(FootClass * foot, CellStruct const & cell);
 CellStruct Sensors_Cell(TechnoClass const * techno, CellStruct const & stock);

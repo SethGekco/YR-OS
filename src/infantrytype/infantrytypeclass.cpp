@@ -1,4 +1,6 @@
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta3.h"
+#include "library/library.h"
 #include "saveload/classids.h"
 
 #include "platform/stricmp.h"
@@ -381,8 +383,16 @@ long OPENYR_SYSTEM_CALL InfantryTypeClass::Load(IStream * stream)
 		return result;
 	}
 	ConstructNoInit(); // 0x523980
-	LoadVoxel();        // 0x5F8110
-	LoadTheaterImage(); // 0x5F9070
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 ArtImageSwap= (Phobos 0.3): the art Image='s files.
+		Library::Delta3::Swap_Image(this);
+		LoadVoxel();
+		LoadTheaterImage();
+		Library::Delta3::Restore_Image(this);
+	} else {
+		LoadVoxel();        // 0x5F8110
+		LoadTheaterImage(); // 0x5F9070
+	}
 	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240
 	SavedLists::Reader reader(stream);
 	SavedLists::Reset(VoiceComment); // 0x477DB0 with 0 and null, TypeList<int>'s vtable
