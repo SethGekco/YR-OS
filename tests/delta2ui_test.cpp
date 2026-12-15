@@ -18,6 +18,7 @@
 #include "ini/cciniclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/delta2.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "unittype/unittypeclass.h"
@@ -183,6 +184,18 @@ void TestCounter()
 	Next_Frame();
 	Check("Show=no: no counter", !Library::Delta2::Harvesters(&active, &total));
 	Check("Show=no: no progress", Library::Delta2::Tab_Progress_Frame(0, 10) == -1);
+
+	// Delta 4: RA2MD.INI [Phobos] ShowHarvesterCounter=no hides it.
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Library::Delta2::Read_UI_Keys(&ui);
+	Next_Frame();
+	Check("delta4: the counter", Library::Delta2::Harvesters(&active, &total));
+	CCINIClass::INI_RA2MD.WriteBool("Phobos", "ShowHarvesterCounter", false);
+	Library::Delta4::Read_User_Toggles();
+	Check("delta4 ShowHarvesterCounter=no: no counter", !Library::Delta2::Harvesters(&active, &total));
+	CCINIClass::INI_RA2MD.Clear("Phobos", "ShowHarvesterCounter");
+	Library::Delta4::Read_User_Toggles();
 
 	HouseClass::CurrentPlayer = savedPlayer;
 	Library::Clear();

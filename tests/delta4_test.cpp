@@ -17,6 +17,8 @@
 #include "audio/vocclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "game/fpscounter.h"
+#include "game/gameoptionsclass.h"
 #include "graphics/shpstruct.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
@@ -451,6 +453,99 @@ void Count_Relight()
 	++relights;
 }
 
+// RA2MD.INI [Phobos] RealTimeTimers=, RealTimeTimers.Adaptive=: the
+// countdowns' seconds.
+void TestRealTimeTimers()
+{
+	int const savedSpeed = GameOptionsClass::Instance.GameSpeed;
+	unsigned const savedRate = FPSCounter::CurrentFrameRate;
+	int const savedMode = SessionClass::Instance.GameMode;
+	SessionClass::Instance.GameMode = 0;
+	GameOptionsClass::Instance.GameSpeed = 2;
+	FPSCounter::CurrentFrameRate = 20;
+	Library::Clear();
+	CheckIs("gamemd: 15 frames a second", Library::Delta4::Timer_Seconds(900), 60);
+	Series(Library::Id::Delta4);
+	Library::Delta4::Read_Speed_Options();
+	CheckIs("delta4 without RealTimeTimers: 15 a second", Library::Delta4::Timer_Seconds(900), 60);
+	CCINIClass::INI_RA2MD.WriteBool("Phobos", "RealTimeTimers", true);
+	Library::Delta4::Read_Speed_Options();
+	CheckIs("delta4 RealTimeTimers, speed 2: 30 a second", Library::Delta4::Timer_Seconds(900), 30);
+	GameOptionsClass::Instance.GameSpeed = 1;
+	CheckIs("delta4 RealTimeTimers, speed 1: 60 a second", Library::Delta4::Timer_Seconds(900), 15);
+	CCINIClass rules;
+	rules.WriteBool("General", "CustomGS", true);
+	rules.WriteInteger("General", "CustomGS5.ChangeInterval", 2, false);
+	Library::Delta4::Read_Speed_Rules(&rules);
+	CheckIs("delta4 RealTimeTimers, a custom speed: the frames counted", Library::Delta4::Timer_Seconds(900), 45);
+	Library::Delta4::Reset_Speed();
+	Library::Delta4::Read_Speed_Options();
+	GameOptionsClass::Instance.GameSpeed = 4;
+	CheckIs("delta4 RealTimeTimers, speed 4: 15 a second", Library::Delta4::Timer_Seconds(900), 60);
+	GameOptionsClass::Instance.GameSpeed = 0;
+	CheckIs("delta4 RealTimeTimers, unlimited: the frames counted", Library::Delta4::Timer_Seconds(900), 45);
+	GameOptionsClass::Instance.GameSpeed = 2;
+	CCINIClass::INI_RA2MD.WriteBool("Phobos", "RealTimeTimers.Adaptive", true);
+	Library::Delta4::Read_Speed_Options();
+	CheckIs("delta4 RealTimeTimers.Adaptive: the frames counted", Library::Delta4::Timer_Seconds(900), 45);
+	FPSCounter::CurrentFrameRate = 0;
+	CheckIs("delta4 adaptive, none counted yet: the speed's", Library::Delta4::Timer_Seconds(900), 30);
+	CCINIClass::INI_RA2MD.Clear("Phobos", "RealTimeTimers");
+	CCINIClass::INI_RA2MD.Clear("Phobos", "RealTimeTimers.Adaptive");
+	Library::Delta4::Read_Speed_Options();
+	Library::Clear();
+	GameOptionsClass::Instance.GameSpeed = savedSpeed;
+	FPSCounter::CurrentFrameRate = savedRate;
+	SessionClass::Instance.GameMode = savedMode;
+}
+
+// RA2MD.INI [Phobos] CampaignDefaultGameSpeed=; rules [General] CustomGS=,
+// CustomGSN.ChangeInterval=, .ChangeDelay=, .DefaultDelay=.
+void TestGameSpeeds()
+{
+	int const savedMode = SessionClass::Instance.GameMode;
+	int const savedFrame = Unsorted::CurrentFrame;
+	SessionClass::Instance.GameMode = 0;
+	CCINIClass rules;
+	rules.WriteBool("General", "CustomGS", true);
+	rules.WriteInteger("General", "CustomGS4.ChangeInterval", 3, false);
+	rules.WriteInteger("General", "CustomGS4.ChangeDelay", 6, false);
+	rules.WriteInteger("General", "CustomGS4.DefaultDelay", 3, false);
+	rules.WriteInteger("General", "CustomGS1.ChangeInterval", 2, false);
+	rules.WriteInteger("General", "CustomGS1.ChangeDelay", 9, false);
+	CCINIClass::INI_RA2MD.WriteInteger("Phobos", "CampaignDefaultGameSpeed", 5, false);
+	Library::Clear();
+	Library::Delta4::Read_Speed_Rules(&rules);
+	CheckIs("gamemd: the campaign at 2", Library::Delta4::Campaign_Speed(), 2);
+	Unsorted::CurrentFrame = 9;
+	CheckIs("gamemd: the speed's ticks", Library::Delta4::Frame_Ticks(2), 2);
+	Series(Library::Id::Delta4);
+	CheckIs("delta4 without the keys: the campaign at 2", Library::Delta4::Campaign_Speed(), 2);
+	CheckIs("delta4 without CustomGS: the speed's ticks", Library::Delta4::Frame_Ticks(2), 2);
+	Library::Delta4::Read_Speed_Rules(&rules);
+	CheckIs("delta4 CampaignDefaultGameSpeed=5: GameSpeed 1", Library::Delta4::Campaign_Speed(), 1);
+	CheckIs("delta4 CustomGS4, frame 9 of every 3: ChangeDelay GS6", Library::Delta4::Frame_Ticks(2), 0);
+	Unsorted::CurrentFrame = 10;
+	CheckIs("delta4 CustomGS4, frame 10: DefaultDelay GS3", Library::Delta4::Frame_Ticks(2), 3);
+	CheckIs("delta4 a speed without ChangeInterval: its own", Library::Delta4::Frame_Ticks(3), 3);
+	Unsorted::CurrentFrame = 12;
+	CheckIs("delta4 CustomGS1, ChangeDelay=9 clamped to GS6", Library::Delta4::Frame_Ticks(5), 0);
+	Unsorted::CurrentFrame = 13;
+	CheckIs("delta4 CustomGS1, DefaultDelay unset: GS1", Library::Delta4::Frame_Ticks(5), 5);
+	SessionClass::Instance.GameMode = 5;
+	Unsorted::CurrentFrame = 9;
+	CheckIs("delta4 a skirmish too", Library::Delta4::Frame_Ticks(2), 0);
+	SessionClass::Instance.GameMode = 3;
+	CheckIs("delta4 not online", Library::Delta4::Frame_Ticks(2), 2);
+	CCINIClass::INI_RA2MD.WriteInteger("Phobos", "CampaignDefaultGameSpeed", 8, false);
+	Library::Delta4::Read_Speed_Options();
+	CheckIs("delta4 CampaignDefaultGameSpeed=8 clamped to GS6", Library::Delta4::Campaign_Speed(), 0);
+	CCINIClass::INI_RA2MD.Clear("Phobos", "CampaignDefaultGameSpeed");
+	Library::Clear();
+	SessionClass::Instance.GameMode = savedMode;
+	Unsorted::CurrentFrame = savedFrame;
+}
+
 // The retint's light rebuild: at once with Delta 3, once a frame with
 // Delta 4 (0.4's optimization).
 void TestRetint()
@@ -478,6 +573,21 @@ void TestRetint()
 	Library::Delta3::Reset_Light();
 	Library::Delta3::Pending_Retint();
 	CheckIs("delta4: a reset forgets it", relights, 1);
+	// [AudioVisual] UseRetintFix=no: no rebuild at all.
+	{
+		CCINIClass ini;
+		ini.WriteString("AudioVisual", "UseRetintFix", "no");
+		Library::Delta4::Read_Looks_Rules(&ini);
+		Check("delta4: UseRetintFix=no read", !Library::Delta4::Retint_Fix());
+		Library::Delta3::Retint_Cells();
+		Library::Delta3::Pending_Retint();
+		CheckIs("delta4: UseRetintFix=no, no rebuild", relights, 1);
+		Library::Delta4::Reset_Looks();
+		Check("delta4: UseRetintFix back to yes", Library::Delta4::Retint_Fix());
+		Library::Delta3::Retint_Cells();
+		Library::Delta3::Pending_Retint();
+		CheckIs("delta4: UseRetintFix=yes, the rebuild", relights, 2);
+	}
 	Library::Clear();
 	Library::Delta3::Pending_Retint();
 	Library::Delta3::Relight = saved;
@@ -1334,6 +1444,7 @@ void TestTechnos()
 	jetUnit.IsCrashing = true;
 	plainUnit.IsCrashing = true;
 	Check("delta3: a crashing jumpjet may fire", !Library::Delta4::Crash_Holds_Fire(&jetUnit));
+	Check("delta3: a jumpjet's shadow under the bridge", !Library::Delta4::Jumpjet_Shadow_Bridge(&jetUnit));
 	Check("delta3: the crash spins", Library::Delta4::Jumpjet_Spins(&jetUnit));
 	CheckIs("delta3: gamemd's 20 frames", Library::Delta4::Spawn_Delay(&carrierUnit), 20);
 	bomber.CurrentMission = Mission::Construction;
@@ -1346,6 +1457,8 @@ void TestTechnos()
 	Check("delta4: JumpjetRotateOnCrash=no", !Library::Delta4::Jumpjet_Spins(&jetUnit));
 	Check("delta4: others spin", Library::Delta4::Jumpjet_Spins(&plainUnit));
 	Check("delta4: a crashing jumpjet holds fire", Library::Delta4::Crash_Holds_Fire(&jetUnit));
+	Check("delta4: a jumpjet's shadow onto the bridge", Library::Delta4::Jumpjet_Shadow_Bridge(&jetUnit));
+	Check("delta4: other shadows as gamemd's", !Library::Delta4::Jumpjet_Shadow_Bridge(&plainUnit));
 	Check("delta4: other crashing units: gamemd's", !Library::Delta4::Crash_Holds_Fire(&plainUnit));
 	jetUnit.IsCrashing = false;
 	Check("delta4: not crashing: fires", !Library::Delta4::Crash_Holds_Fire(&jetUnit));
@@ -2843,6 +2956,55 @@ void TestSkirmish()
 	Library::Delta4::Last_Legs(house.get());
 	Check("delta4: AIFireSale=no", house->Sales == 2);
 
+	// [General] AISuperWeaponDelay=, [AI] EnablePowerSurplus=.
+	static RulesClass rules;
+	RulesClass * const savedRules = RulesClass::Instance;
+	RulesClass::Instance = &rules;
+	int const savedMode = SessionClass::Instance.GameMode;
+	SessionClass::Instance.GameMode = 5;
+	house->IsHumanPlayer = false;
+	house->IsInPlayerControl = false;
+	house->PowerSurplus = 0;
+	using Library::Delta4::AI_Super_Weapons;
+	using Library::Delta4::Power_Surplus;
+	CCINIClass ai;
+	Series(Library::Id::Delta3);
+	Library::Read_General(&ai);
+	Check("delta3: AI_Think's superweapons", !Library::Delta4::AI_Super_Delay_Set() && !AI_Super_Weapons(house.get()));
+	CheckIs("delta3: the house's surplus", Power_Surplus(house.get()), 0);
+	Series(Library::Id::Delta4);
+	Library::Read_General(&ai);
+	Check("delta4 without AISuperWeaponDelay: AI_Think's", !Library::Delta4::AI_Super_Delay_Set());
+	CheckIs("delta4 without EnablePowerSurplus: the house's", Power_Surplus(house.get()), 0);
+	ai.WriteString("General", "AISuperWeaponDelay", "30");
+	ai.WriteString("AI", "EnablePowerSurplus", "yes");
+	Series(Library::Id::Delta4);
+	Library::Read_General(&ai);
+	CheckIs("delta4 EnablePowerSurplus=yes: [AI] PowerSurplus=", Power_Surplus(house.get()), 50);
+	Check("delta4 AISuperWeaponDelay=: not in AI_Think", Library::Delta4::AI_Super_Delay_Set());
+	Unsorted::CurrentFrame = 200;
+	Check("delta4 AISuperWeaponDelay=30: the first look", AI_Super_Weapons(house.get()));
+	Unsorted::CurrentFrame = 229;
+	Check("delta4: not yet", !AI_Super_Weapons(house.get()));
+	Unsorted::CurrentFrame = 230;
+	Check("delta4: 30 frames on", AI_Super_Weapons(house.get()));
+	Unsorted::CurrentFrame = 10;
+	Check("delta4: an earlier game's look left: at once", AI_Super_Weapons(house.get()));
+	house->IsHumanPlayer = true;
+	Unsorted::CurrentFrame = 100;
+	Check("delta4: a human's: none", !AI_Super_Weapons(house.get()));
+	house->IsHumanPlayer = false;
+	SessionClass::Instance.GameMode = 0;
+	house->IQLevel2 = 0;
+	Check("delta4: a campaign below [IQ] SuperWeapons=: none", !AI_Super_Weapons(house.get()));
+	SessionClass::Instance.GameMode = 5;
+	ai.WriteString("General", "AISuperWeaponDelay", "0");
+	Series(Library::Id::Delta4);
+	Library::Read_General(&ai);
+	Check("delta4 AISuperWeaponDelay=0: every frame", AI_Super_Weapons(house.get()) && AI_Super_Weapons(house.get()));
+	SessionClass::Instance.GameMode = savedMode;
+	RulesClass::Instance = savedRules;
+
 	Unsorted::CurrentFrame = savedFrame;
 	Library::Clear();
 }
@@ -3343,6 +3505,47 @@ void TestConverted()
 	Library::Clear();
 }
 
+// FireOnce.ResetSequence=no: an infantry's firing sequence plays on when
+// a FireOnce shot forgets the target.
+void TestFireOnceSequence()
+{
+	WeaponTypeClass & once = *new WeaponTypeClass("D4FOWEAPON"); // kept
+	once.FireOnce = true;
+	InfantryTypeClass & type = *new InfantryTypeClass("D4FOSOLDIER"); // kept
+	CCINIClass ini;
+	ini.WriteString("D4FOWEAPON", "FireOnce.ResetSequence", "no");
+	Sequenced soldier;
+	soldier.Type = &type;
+	soldier.Health = 100;
+	FakeInfantry enemy;
+	auto shot = [&]() {
+		soldier.Target = &enemy;
+		soldier.IsFiring = true;
+		soldier.SequenceAnim = Sequence::FireUp;
+		soldier.Asked = Sequence::Nothing;
+		Library::Delta4::Fire_Once_Sequence(&soldier, &once, true);
+		soldier.InfantryClass::SetTarget(nullptr); // the converted body (the fake records)
+		Library::Delta4::Fire_Once_Sequence(&soldier, &once, false);
+	};
+	Series(Library::Id::Delta3);
+	Library::Delta4::Read_Weapon_Firing(&once, &ini);
+	shot();
+	Check("delta3: the sequence reset", soldier.Asked == Sequence::Ready && !soldier.IsFiring && soldier.Target == nullptr);
+	Series(Library::Id::Delta4);
+	Library::Delta4::Read_Weapon_Firing(&once, &ini);
+	shot();
+	Check("delta4 FireOnce.ResetSequence=no: the sequence plays on", soldier.Asked == Sequence::Nothing
+		&& soldier.IsFiring && soldier.SequenceAnim == Sequence::FireUp && soldier.Target == nullptr);
+	soldier.Target = &enemy;
+	soldier.InfantryClass::SetTarget(nullptr); // the converted body (the fake records)
+	Check("delta4: another target change resets it", soldier.Asked == Sequence::Ready && !soldier.IsFiring);
+	ini.WriteString("D4FOWEAPON", "FireOnce.ResetSequence", "yes");
+	Library::Delta4::Read_Weapon_Firing(&once, &ini);
+	shot();
+	Check("delta4 FireOnce.ResetSequence=yes: reset", soldier.Asked == Sequence::Ready);
+	Library::Clear();
+}
+
 // Wave 4az: a captured powered building's animations.
 // Shields spared what gamemd spares the techno (0.4).
 void TestShieldSpared()
@@ -3574,6 +3777,9 @@ int main()
 	TestAreaEffects();
 	TestHiddenText();
 	TestRetint();
+	TestRealTimeTimers();
+	TestGameSpeeds();
+	TestFireOnceSequence();
 	TestLayers();
 	TestAirCursor();
 	TestPassengerSide();

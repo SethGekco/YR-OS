@@ -435,6 +435,10 @@ void HouseClass::Update()
 		// from the same uninitialized stack slot ([esp+0x1C], 0x4F9028).
 		AITimer.Start(AI_Think()); // 0x4FD500
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 AISuperWeaponDelay= (Phobos 0.4).
+		Library::Delta4::AI_Super_Weapons(this);
+	}
 
 	// The computer player's production, every 8 frames, by its money
 	// state (AIState_1E4): 0 (or a campaign) every pick; 1 the buildings,

@@ -79,6 +79,7 @@ struct WeaponKeys
 	bool RofSet = false;
 	Range Rof;               // ROF.RandomDelay=
 	bool KickOut = true;     // KickOutPassengers=
+	bool ResetSequence = true; // FireOnce.ResetSequence=
 	int Arcs = 8;            // Bolt.Arcs=
 };
 
@@ -105,6 +106,7 @@ std::unordered_map<TechnoTypeClass const *, TechnoKeys> technos;
 std::unordered_map<BulletTypeClass const *, ProjectileKeys> projectiles;
 std::unordered_map<EBolt const *, int> bolts;
 Range combat; // [CombatDamage] ROF.RandomDelay=
+bool keepSequence = false; // Fire_Once_Sequence: an infantry's sequence kept
 bool wallSelect = false; // [CombatDamage] AllowWeaponSelectAgainstWalls=
 
 // Most bends a bolt takes (EBolt::Draw keeps that many parts).
@@ -213,6 +215,22 @@ int ROF_Random_Delay(WeaponTypeClass const * weapon)
 	WeaponKeys const * const keys = Keys_Of(weapon);
 	Range const & range = keys != nullptr && keys->RofSet ? keys->Rof : combat;
 	return random.RandomRanged(range.Low, range.High);
+}
+
+void Fire_Once_Sequence(TechnoClass const * techno, WeaponTypeClass const * weapon, bool begin)
+{
+	keepSequence = false;
+	if (!begin || !In_Series() || weapons.empty() || techno == nullptr
+		|| techno->WhatAmI() != AbstractType::Infantry) {
+		return;
+	}
+	WeaponKeys const * const keys = Keys_Of(weapon);
+	keepSequence = keys != nullptr && !keys->ResetSequence;
+}
+
+bool Keep_Sequence()
+{
+	return keepSequence;
 }
 
 bool Kicks_Out(TechnoClass * techno, int weaponIndex)
@@ -436,12 +454,14 @@ void Read_Weapon_Firing(WeaponTypeClass const * weapon, INIClass * ini)
 	}
 	char const * const section = weapon->ID;
 	if (weapons.count(weapon) == 0 && !ini->Exists(section, "ROF.RandomDelay")
-		&& !ini->Exists(section, "KickOutPassengers") && !ini->Exists(section, "Bolt.Arcs")) {
+		&& !ini->Exists(section, "KickOutPassengers") && !ini->Exists(section, "Bolt.Arcs")
+		&& !ini->Exists(section, "FireOnce.ResetSequence")) {
 		return;
 	}
 	WeaponKeys & keys = weapons[weapon];
 	keys.RofSet = Read_Range(ini, section, "ROF.RandomDelay", keys.Rof) || keys.RofSet;
 	keys.KickOut = ini->ReadBool(section, "KickOutPassengers", keys.KickOut);
+	keys.ResetSequence = ini->ReadBool(section, "FireOnce.ResetSequence", keys.ResetSequence);
 	int const arcs = ini->ReadInteger(section, "Bolt.Arcs", keys.Arcs);
 	keys.Arcs = arcs < 0 ? 0 : arcs > MostArcs ? MostArcs : arcs;
 }
@@ -505,6 +525,7 @@ void Reset_Weapons()
 	bolts.clear();
 	combat = Range();
 	wallSelect = false;
+	keepSequence = false;
 }
 
 } // namespace Delta4

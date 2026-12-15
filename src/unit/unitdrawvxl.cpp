@@ -431,7 +431,9 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 		}
 		int const height = GetHeight(); // slot 114
 		CellClass const * const cell = MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y}); // 0x565730
-		if (IsOnCarryall && !OnBridge && height >= InitialValues::g_b1d0ac && (cell->Flags & BridgeHead) != 0) { // +0x8C
+		// LIBRARY Delta4 (Phobos 0.4): a jumpjet's raised onto the bridge too.
+		if ((IsOnCarryall || (Library::Points && Library::Delta4::Jumpjet_Shadow_Bridge(this))) && !OnBridge // +0x8C
+			&& height >= InitialValues::g_b1d0ac && (cell->Flags & BridgeHead) != 0) {
 			FacingType const along = (cell->Flags & BridgeDir) != 0 ? FacingType::North : FacingType::West;
 			if ((cell->GetNeighbourCell(along)->Flags & BridgeHead) != 0) { // 0x481810
 				at.Y -= 60;

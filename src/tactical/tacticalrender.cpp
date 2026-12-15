@@ -26,6 +26,7 @@
 #include "house/houseclass.h"
 #include "ionblast/ionblastclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/delta4.h"
 #include "library/gamma11.h"
 #include "library/library.h"
 #include "linetrail/linetrail.h"
@@ -776,7 +777,9 @@ void TacticalClass::Render(Surface * surface, bool redraw, int pass)
 	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230
 	if (scenario->MissionTimer.StartTime != -1) { // +0x11E8
 		int const left = TimeLeft(scenario->MissionTimer);
-		DrawTimer(0, ColorScheme::Array.Items[HouseClass::CurrentPlayer->ColorSchemeIndex], left / 15, // 0xB054D4; 0xA83D4C, +0x16054
+		// LIBRARY Delta4 RealTimeTimers= (Phobos 0.4): in real seconds.
+		DrawTimer(0, ColorScheme::Array.Items[HouseClass::CurrentPlayer->ColorSchemeIndex], // 0xB054D4; 0xA83D4C, +0x16054
+			Library::Points ? Library::Delta4::Timer_Seconds(left) : left / 15,
 			scenario->MissionTimerTextCSF, nullptr, nullptr); // +0x11F4; 0x6D4B50
 		line = 1;
 	}
@@ -794,7 +797,8 @@ void TacticalClass::Render(Surface * surface, bool redraw, int pass)
 				continue;
 			}
 		}
-		DrawTimer(line, ColorScheme::Array.Items[super->Owner->ColorSchemeIndex], TimeLeft(super->RechargeTimer) / 15,
+		DrawTimer(line, ColorScheme::Array.Items[super->Owner->ColorSchemeIndex],
+			Library::Points ? Library::Delta4::Timer_Seconds(TimeLeft(super->RechargeTimer)) : TimeLeft(super->RechargeTimer) / 15,
 			super->Type->UIName, reinterpret_cast<unsigned long long *>(&super->BlinkTimer), &super->BlinkState); // +0x2C, +0x28 (+0x60), +0x48, +0x40
 		++line;
 	}
@@ -806,7 +810,7 @@ void TacticalClass::Render(Surface * surface, bool redraw, int pass)
 			ColorScheme * const scheme = ColorScheme::Array.Items[house->ColorSchemeIndex];
 			WideChar const * const text
 				= StringTable::LoadString("MSG:BlackoutTimer", nullptr, "D:\\ra2mdpost\\Tactical.CPP", 0x1C4); // 0x734E60
-			DrawTimer(line, scheme, left / 15, text, nullptr, nullptr);
+			DrawTimer(line, scheme, Library::Points ? Library::Delta4::Timer_Seconds(left) : left / 15, text, nullptr, nullptr);
 			++line;
 		}
 	}

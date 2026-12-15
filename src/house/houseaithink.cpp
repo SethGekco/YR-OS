@@ -466,7 +466,10 @@ int HouseClass::AI_Think()
 		}
 	}
 
-	if (session.GameMode != 0 || IQLevel2 >= RulesClass::Instance->IQSuperWeapons) { // +0x24C; +0x1438
+	// LIBRARY Delta4 AISuperWeaponDelay= (Phobos 0.4): on a timer of their
+	// own in HouseClass::Update.
+	if ((session.GameMode != 0 || IQLevel2 >= RulesClass::Instance->IQSuperWeapons) // +0x24C; +0x1438
+		&& !(Library::Points && Library::Delta4::AI_Super_Delay_Set())) {
 		AI_TryFireSW(); // 0x5098F0
 	}
 

@@ -94,7 +94,9 @@ bool InfantryClass::IsDeployed() const
 void InfantryClass::SetTarget(AbstractClass * target)
 {
 	if (target != Target) {
-		if (Health > 0) {
+		// LIBRARY Delta4 FireOnce.ResetSequence=no (Phobos 0.4): the firing
+		// sequence plays on.
+		if (Health > 0 && !(Library::Points && Library::Delta4::Keep_Sequence())) {
 			IsFiring = false;
 			// slot 342
 			if (Is_Deployed_Sequence(SequenceAnim)) {

@@ -17,7 +17,15 @@
 // [SuperWeaponType] ShowTimer.Priority= (0): the timers in ascending
 // order from top to bottom (as the page words it); ties keep gamemd's
 // order (SuperClass::ShowTimers, sorted as a weapon joins it; the list
-// is drawn from the bottom line up).
+// is drawn from the bottom line up). [AudioVisual] UseRetintFix= (yes):
+// no turns off Delta 3's retint light-source fix (the light converts made
+// again after a map retint), for speed (Retint_Fix). RA2MD.INI [Phobos]
+// ShowHarvesterCounter= and ShowPowerDelta= (both yes): no hides the
+// harvester counter (Delta 2) and the power delta counter (Delta 3) a mod
+// shows, the user's choice. uimd.ini [Sidebar] CenterPauseMenuBackground=
+// (no): the pause menu's background (BKGDxx(Y).SHP) centred in the space
+// left of the credits column instead of at its top left
+// (OwnerDraw::LayoutSideArt; uimd.ini read once, kept across games).
 
 #include "library/delta4.h"
 
@@ -26,6 +34,7 @@
 #include "audio/vocclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "convert/colorscheme.h"
+#include "file/ccfileclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
@@ -50,6 +59,11 @@ std::unordered_map<AnimTypeClass const *, int> detachedReports;   // DetachedRep
 int selectionFlash = 0;                                           // SelectionFlashDuration=
 std::string blinkName;                                            // TimerBlinkColorScheme=
 std::unordered_map<SuperWeaponTypeClass const *, int> timerPriorities; // ShowTimer.Priority=
+bool useRetintFix = true;                                         // UseRetintFix=
+bool showHarvesterCounter = true;                                 // RA2MD ShowHarvesterCounter=
+bool showPowerDelta = true;                                       // RA2MD ShowPowerDelta=
+bool centerPause = false;                                         // uimd.ini CenterPauseMenuBackground=
+bool pauseRead = false;                                           // uimd.ini read (Center_Pause_Background)
 
 int Timer_Priority(SuperClass const * super)
 {
@@ -168,6 +182,8 @@ void Read_Looks_Rules(CCINIClass * ini)
 		return;
 	}
 	selectionFlash = ini->ReadInteger("AudioVisual", "SelectionFlashDuration", selectionFlash);
+	useRetintFix = ini->ReadBool("AudioVisual", "UseRetintFix", useRetintFix);
+	Read_User_Toggles();
 	char value[64];
 	if (ini->ReadString("AudioVisual", "TimerBlinkColorScheme", "", value, sizeof(value)) > 0) {
 		blinkName = value;
@@ -182,6 +198,58 @@ void Reset_Looks()
 	selectionFlash = 0;
 	blinkName.clear();
 	timerPriorities.clear();
+	useRetintFix = true;
+	showHarvesterCounter = true;
+	showPowerDelta = true;
+}
+
+bool Retint_Fix()
+{
+	return !In_Series() || useRetintFix;
+}
+
+void Read_User_Toggles()
+{
+	showHarvesterCounter = CCINIClass::INI_RA2MD.ReadBool("Phobos", "ShowHarvesterCounter", true);
+	showPowerDelta = CCINIClass::INI_RA2MD.ReadBool("Phobos", "ShowPowerDelta", true);
+}
+
+bool Show_Harvester_Counter()
+{
+	return !In_Series() || showHarvesterCounter;
+}
+
+bool Show_Power_Delta()
+{
+	return !In_Series() || showPowerDelta;
+}
+
+void Read_Pause_Keys(INIClass * ui)
+{
+	pauseRead = true;
+	if (ui != nullptr) {
+		centerPause = ui->ReadBool("Sidebar", "CenterPauseMenuBackground", centerPause);
+	}
+}
+
+void Center_Pause_Background(int * x, int * y, int width, int height, int spaceWidth, int spaceHeight)
+{
+	if (!In_Series()) {
+		return;
+	}
+	if (!pauseRead) {
+		CCINIClass ui;
+		CCFileClass file("UIMD.INI");
+		if (file.Exists(false)) {
+			ui.ReadCCFile(&file, false, false);
+		}
+		Read_Pause_Keys(&ui);
+	}
+	if (!centerPause) {
+		return;
+	}
+	*x = (spaceWidth - width) / 2;
+	*y = (spaceHeight - height) / 2;
 }
 
 } // namespace Delta4

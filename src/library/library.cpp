@@ -360,6 +360,8 @@ void Select_From_Command_Line(int argc, char const * const * argv)
 			Select(Find(arg + length));
 		}
 	}
+	// Delta 4's -Include and -Inheritance.
+	Delta4::Read_Switches(argc, argv);
 }
 
 bool Select_From_Manifest(char const * path)
@@ -1057,6 +1059,7 @@ void Read_General(CCINIClass * ini)
 			Delta4::Read_Toggles(ini);
 			Delta4::Read_Curtain_Rules(ini);
 			Delta4::Read_Looks_Rules(ini);
+			Delta4::Read_Speed_Rules(ini);
 			Delta4::Read_Promote_Rules(ini);
 			Delta4::Read_Skirmish_Rules(ini);
 			Delta4::Read_Base_Node_Rules(ini);

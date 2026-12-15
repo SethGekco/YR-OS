@@ -77,6 +77,9 @@
 #include "housetype/housetypeclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "layer/logicclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
 #include "planning/planningtokenclass.h"
@@ -562,6 +565,21 @@ void TestCampaign()
 	Check("MainLoop: SpeedControl", GameOptionsClass::Instance.GameSpeed == 0 && Game::FrameTimer.TimeLeft == 0
 		&& Sleeps.empty());
 	Check("MainLoop: the pause goes on", scenario.IsGamePaused);
+
+	// LIBRARY Delta 4: RA2MD.INI [Phobos] CampaignDefaultGameSpeed=6 holds
+	// a campaign at GameSpeed 0 (no wait) instead of 2.
+	Reset();
+	SessionClass::Instance.GameMode = 0;
+	scenario.IsGamePaused = false;
+	CCINIClass::INI_RA2MD.WriteInteger("Phobos", "CampaignDefaultGameSpeed", 6, false);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Library::Delta4::Read_Speed_Options();
+	Game::MainLoop();
+	Check("MainLoop: Delta 4 CampaignDefaultGameSpeed=6", GameOptionsClass::Instance.GameSpeed == 0
+		&& Game::FrameTimer.TimeLeft == 0 && Sleeps.empty());
+	Library::Clear();
+	CCINIClass::INI_RA2MD.Clear("Phobos", "CampaignDefaultGameSpeed");
 
 	// A skirmish: the options' speed.
 	Reset();

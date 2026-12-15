@@ -2,6 +2,7 @@
 
 #include "file/filepipe.h"
 #include "file/filestraw.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/cachestraw.h"
@@ -184,6 +185,10 @@ bool INIClass::Clear(char const * section, char const * entry)
 	CurrentSection = nullptr;
 
 	if (section == nullptr) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 $Inherits= (Phobos 0.4): its sections go.
+			Library::Delta4::Ini_Sections_Freed(this, nullptr);
+		}
 		while (IsLinked(Sections.FirstLink())) {
 			delete Sections.First();
 		}
@@ -205,6 +210,10 @@ bool INIClass::Clear(char const * section, char const * entry)
 		// The index is searched by the CRC of the stored name, not of the
 		// argument (the same value unless two names collide).
 		SectionIndex.Remove_Index(NameId(found->Name));
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 $Inherits= (Phobos 0.4): the section goes.
+			Library::Delta4::Ini_Sections_Freed(this, found);
+		}
 		delete found;
 		return true;
 	}
@@ -249,6 +258,11 @@ INIClass::INIEntry * INIClass::FindEntry(INISection * section, char const * key)
 {
 	int const id = NameId(key);
 	if (section->EntryIndex.Count() == 0 || !section->EntryIndex.Is_Present(id)) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 $Inherits= (Phobos 0.4, -Inheritance): a
+			// parent section's entry.
+			return static_cast<INIEntry *>(Library::Delta4::Inherited_Entry(section, key));
+		}
 		return nullptr;
 	}
 	return section->EntryIndex[id];
@@ -1201,6 +1215,10 @@ bool INIClass::Load(Straw & file, bool withComments)
 		// The line comments the object had are forgotten (not freed) and
 		// replaced with the chain collected here, which is empty.
 		LineComments = pending;
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 [$Include], $Inherits= (Phobos 0.4).
+			Library::Delta4::Ini_Loaded(this);
+		}
 		return true;
 	}
 
@@ -1323,6 +1341,10 @@ bool INIClass::Load(Straw & file, bool withComments)
 	}
 	// The comments after the last entry.
 	LineComments = pending;
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 [$Include], $Inherits= (Phobos 0.4).
+		Library::Delta4::Ini_Loaded(this);
+	}
 	return true;
 }
 

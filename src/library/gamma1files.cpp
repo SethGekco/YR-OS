@@ -9,6 +9,7 @@
 #include "graphics/shpstruct.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/delta4.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "platform/findfile.h"
@@ -156,7 +157,8 @@ void Include_Level(CCINIClass & ini, std::vector<std::string> & seen)
 
 void Read_Includes(CCINIClass * ini)
 {
-	if (!In_Series() || ini == nullptr) {
+	// Not with Delta 4's [$Include] on (-Include), as its page says.
+	if (!In_Series() || ini == nullptr || Delta4::Includes_On()) {
 		return;
 	}
 	std::vector<std::string> seen;

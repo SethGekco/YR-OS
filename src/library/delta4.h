@@ -200,6 +200,13 @@ void Reset_Detonation();
 // ForceWeapon.Cloaked=, ForceWeapon.Disguised= (-1: none).
 int ROF_Random_Delay(WeaponTypeClass const * weapon);
 bool Kicks_Out(TechnoClass * techno, int weaponIndex);
+// Fire_Once_Sequence (TechnoClass::Fire, around a FireOnce= weapon's
+// SetTarget(nullptr); begin true then false): with the weapon's
+// FireOnce.ResetSequence=no an infantry's InfantryClass::SetTarget asks
+// Keep_Sequence and leaves its firing sequence playing (the target is
+// still forgotten).
+void Fire_Once_Sequence(TechnoClass const * techno, WeaponTypeClass const * weapon, bool begin);
+bool Keep_Sequence();
 int Forced_Weapon(TechnoClass const * techno, TechnoClass const * target);
 void Read_Weapon_Firing(WeaponTypeClass const * weapon, INIClass * ini);
 void Read_Techno_Weapons(TechnoTypeClass const * type, INIClass * ini);
@@ -255,6 +262,12 @@ int Slaves_Free_Sound(TechnoClass const * slave);
 bool Created_Voice_Global(TechnoClass const * techno);
 void Created_Voice(TechnoClass * techno);
 bool Jumpjet_Spins(ObjectClass const * object);
+// Jumpjet_Shadow_Bridge (UnitClass::DrawAsVXL): a jumpjet vehicle's shadow
+// is raised onto an elevated bridge it is above, as gamemd raised only a
+// carried vehicle's (60 pixels, at least a bridge's height off the ground
+// over a bridge head whose neighbour along the bridge is one too); gamemd
+// left a jumpjet's on the ground under the bridge.
+bool Jumpjet_Shadow_Bridge(TechnoClass const * techno);
 bool Crash_Holds_Fire(TechnoClass const * techno);
 int Spawn_Delay(TechnoClass const * owner);
 bool Explodes(TechnoClass const * techno);
@@ -774,6 +787,29 @@ int Trailer_Height(float z, int stock);
 // Sonic_Size (in the series).
 bool Sonic_Checked();
 int Sonic_Size(WaveClass const * wave, int x, int y, int row);
+// Speed_Read (delta4fixes.cpp; TechnoTypeClass::LoadFromINI): the type's
+// Speed= as the internal speed, `speed` when the key is missing or -1.
+// From Delta 4 the value may have decimals: at most 100, negatives 0,
+// times 256 / 100, truncated, at most 255 (Speed=4.5 is 11); gamemd read a
+// whole number (4.5 as 4, 10).
+int Speed_Read(INIClass * ini, char const * section, int speed);
+
+// INI include files and section inheritance (delta4ini.cpp), each on with
+// its command-line switch. Read_Switches (Select_From_Command_Line):
+// -Include, -Inheritance. Set_Ini_Switches: the same for the tests.
+// Includes_On: [$Include] is read (Gamma 1's [#include] then not).
+// Ini_Loaded (INIClass::Load, after a load): the files [$Include] lists
+// read in, depth first; the sections with $Inherits= noted. Inherited_Entry
+// (INIClass's entry lookup, for an entry a section lacks): the INIEntry
+// its parents give, or null. Ini_Sections_Freed (INIClass::Clear): a
+// section freed (`section`), or all of `ini`'s (null). The sections and
+// entries are passed as void pointers (INIClass's nested classes).
+void Read_Switches(int argc, char const * const * argv);
+void Set_Ini_Switches(bool include, bool inherit);
+bool Includes_On();
+void Ini_Loaded(INIClass * ini);
+void * Inherited_Entry(void * section, char const * key);
+void Ini_Sections_Freed(INIClass const * ini, void const * section);
 // Spawn_Removed (delta4fixes.cpp; TechnoClass::PointerExpired): from
 // Delta 4 a carrier's spawn deleted while it still has health (removed
 // from the game, not killed: `removed` set) is lost like a dead one: its
@@ -912,6 +948,46 @@ void Read_Building_Art(BuildingTypeClass const * type, INIClass * art, char cons
 void Read_Looks_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Read_Anim_Sounds(AnimTypeClass const * type, INIClass * ini);
 void Read_Looks_Rules(CCINIClass * ini);
+// Retint_Fix (Delta 3's Retint_Cells): [AudioVisual] UseRetintFix= (yes);
+// false skips Delta 3's light-source rebuild after a map retint.
+bool Retint_Fix();
+// Show_Harvester_Counter (Delta 2's Harvesters), Show_Power_Delta (Delta
+// 3's Power_Delta): RA2MD.INI [Phobos] ShowHarvesterCounter=,
+// ShowPowerDelta= (yes); no hides the counter. Read_User_Toggles: the two
+// keys (Read_Looks_Rules).
+bool Show_Harvester_Counter();
+bool Show_Power_Delta();
+void Read_User_Toggles();
+// Center_Pause_Background (OwnerDraw::LayoutSideArt): uimd.ini [Sidebar]
+// CenterPauseMenuBackground=yes moves the pause menu background's corner
+// (*x, *y; `width` by `height`) to centre it in the space (`spaceWidth`
+// by `spaceHeight`) left of the credits column. Read_Pause_Keys: the key
+// (read from UIMD.INI once otherwise).
+void Center_Pause_Background(int * x, int * y, int width, int height, int spaceWidth, int spaceHeight);
+void Read_Pause_Keys(INIClass * ui);
+// delta4speed.cpp. Timer_Seconds (TacticalClass's countdowns: the
+// mission timer, the superweapons' and the blackouts'): the seconds
+// `frames` show as. gamemd divides by 15; with RA2MD.INI [Phobos]
+// RealTimeTimers=yes by the frame rate the main loop paces the game at
+// (60 ticks a second over GameSpeed, a network game's requested rate), or
+// with RealTimeTimers.Adaptive=yes (always at the unlimited speed 0 and
+// with a custom speed) by the frames counted in the last second.
+int Timer_Seconds(int frames);
+// Campaign_Speed (the main loop and SessionClass::Resume, a campaign
+// without -SPEEDCONTROL): the options' GameSpeed it is held at; gamemd 2,
+// RA2MD.INI [Phobos] CampaignDefaultGameSpeed= (4) as 6 less it.
+int Campaign_Speed();
+// Frame_Ticks (the main loop's frame timer): the ticks a frame at the
+// options' GameSpeed `speed` waits; `speed` unless rules [General]
+// CustomGS=yes gives that speed's CustomGSN.ChangeInterval= in a campaign
+// or skirmish (then CustomGSN.ChangeDelay='s ticks on the frames it
+// divides, CustomGSN.DefaultDelay='s on the others).
+int Frame_Ticks(int speed);
+// Read_Speed_Options: the RA2MD.INI keys; Read_Speed_Rules: those and
+// the rules' (Read_General).
+void Read_Speed_Options();
+void Read_Speed_Rules(CCINIClass * ini);
+void Reset_Speed();
 // Sort_Timers (SuperClass::Grant, as a weapon joins ShowTimers):
 // ShowTimer.Priority= orders them.
 void Sort_Timers();
@@ -1023,6 +1099,16 @@ void Reset_Build_Limits();
 // No_MCV_Gather (UnitClass's deploy): GatherWhenMCVDeploy=no.
 bool Last_Legs(HouseClass * house);
 bool No_MCV_Gather();
+// AI_Super_Delay_Set (HouseClass::AI_Think): [General] AISuperWeaponDelay=
+// given; AI_Think then leaves the superweapons to AI_Super_Weapons
+// (HouseClass::Update), which looks at a computer house's on a timer of
+// that many frames (0 or less: every frame); true when it looked.
+bool AI_Super_Delay_Set();
+bool AI_Super_Weapons(HouseClass * house);
+// Power_Surplus (the computer's base plan, Become_Computer): the power a
+// computer house keeps spare; [AI] EnablePowerSurplus=yes: [AI]
+// PowerSurplus=, else the house's own (gamemd).
+int Power_Surplus(HouseClass const * house);
 void Read_Skirmish_Rules(CCINIClass * ini);
 void Reset_Skirmish();
 void Read_Building_Type_Keys(TechnoTypeClass const * type, INIClass * ini);

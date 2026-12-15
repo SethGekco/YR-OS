@@ -11,6 +11,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/initialvalues.h"
 #include "graphics/shpstruct.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma4.h"
 #include "library/library.h"
@@ -324,6 +325,13 @@ void LayoutSideArt(int width, int height)
 		RadarRect->Height + SideTopPieceRect->Height);
 	SideColumnRect = New_Rect(Side1Rect->X, Side1Rect->Y, Side1Rect->Width,
 		InGameButtonSlotRect->Height * SideButtonSlotCount + InGameSideBottomRect->Height + Side1Rect->Height);
+
+	// LIBRARY Delta4 CenterPauseMenuBackground= (Phobos 0.4): the
+	// background centred in the space left of the credits column.
+	if constexpr (Library::Points) {
+		Library::Delta4::Center_Pause_Background(&SideBackgroundRect->X, &SideBackgroundRect->Y,
+			SideBackgroundRect->Width, SideBackgroundRect->Height, CreditsRect->X, height);
+	}
 }
 
 // gamemd 0x72F270 OwnerDraw::LoadSideArtUnfreed() (?)

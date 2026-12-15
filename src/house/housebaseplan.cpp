@@ -14,6 +14,7 @@
 #include "library/alpha3.h"
 #include "library/alpha7.h"
 #include "library/alpha8.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/library.h"
@@ -944,7 +945,8 @@ int HouseClass::AI_BaseConstructionUpdate()
 			break;
 		}
 	}
-	if (PowerDrain + buildingType->Drain > PowerOutput - PowerSurplus // +0x53A8, +0xEE4, +0x53A4, +0x160B4
+	// LIBRARY Delta4 EnablePowerSurplus= (Phobos 0.4).
+	if (PowerDrain + buildingType->Drain > PowerOutput - (Library::Points ? Library::Delta4::Power_Surplus(this) : PowerSurplus) // +0x53A8, +0xEE4, +0x53A4, +0x160B4
 		&& !isConstructionYard && buildingType->Drain > 0
 		&& PowerBlackoutTimer.GetTimeLeft() == 0 // +0x2A4
 		&& !IsBeingDrained) { // +0x577B

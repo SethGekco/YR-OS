@@ -10,6 +10,7 @@
 #include "library/delta3.h"
 #include "library/delta1.h"
 #include "library/delta2.h"
+#include "library/delta4.h"
 #include "library/gamma11.h"
 #include "library/library.h"
 
@@ -387,7 +388,7 @@ bool Power_Delta(int * delta, int * state)
 	}
 	Ensure_UI();
 	HouseClass const * const player = HouseClass::CurrentPlayer;
-	if (!PowerShow || player == nullptr) {
+	if (!PowerShow || !Delta4::Show_Power_Delta() || player == nullptr) {
 		return false;
 	}
 	if (player->PowerBlackoutTimer.GetTimeLeft() != 0) {

@@ -27,6 +27,9 @@
 #include "game/gameoptionsclass.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
+#include "ini/iniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "runtime/crc.h"
 #include "scenario/scenarioclass.h"
@@ -301,6 +304,28 @@ void TestArt()
 	FreeSideRects();
 	LayoutSideArt(1024, 768);
 	Check("1024: the large background", Is(SideBackgroundRect, 0, 0, 31, 32) && Is(CreditsRect, 856, 0, 168, 16));
+
+	// Library Delta 4: uimd.ini [Sidebar] CenterPauseMenuBackground=yes
+	// centres it in the 856 by 768 left of the credits column.
+	{
+		INIClass ui;
+		ui.WriteString("Sidebar", "CenterPauseMenuBackground", "yes");
+		Library::Delta4::Read_Pause_Keys(&ui);
+		FreeSideRects();
+		LayoutSideArt(1024, 768);
+		Check("gamemd: not centred", Is(SideBackgroundRect, 0, 0, 31, 32));
+		Library::Select(Library::Id::Delta4);
+		FreeSideRects();
+		LayoutSideArt(1024, 768);
+		Check("delta4: centred", Is(SideBackgroundRect, (856 - 31) / 2, (768 - 32) / 2, 31, 32)
+			&& Is(CreditsRect, 856, 0, 168, 16));
+		ui.WriteString("Sidebar", "CenterPauseMenuBackground", "no");
+		Library::Delta4::Read_Pause_Keys(&ui);
+		FreeSideRects();
+		LayoutSideArt(1024, 768);
+		Check("delta4 CenterPauseMenuBackground=no: the corner", Is(SideBackgroundRect, 0, 0, 31, 32));
+		Library::Clear();
+	}
 
 	// The palettes' release: each name the loader read for side 0 is
 	// forgotten by the cache, the Yuri ones are not (quirk).

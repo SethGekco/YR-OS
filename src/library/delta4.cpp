@@ -333,6 +333,7 @@ void Reset()
 	Reset_Revenge();
 	Reset_Death();
 	Reset_Looks();
+	Reset_Speed();
 	Reset_Super_Launch();
 	Reset_Build_Limits();
 	Reset_Skirmish();

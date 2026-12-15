@@ -4,6 +4,7 @@
 #include "types/technotypeclass.h"
 
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma10.h"
 #include "runtime/fixes.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -502,7 +503,10 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 		AirstrikeTeamType); // +0x628
 	AirstrikeRechargeTime = ini->ReadInteger(section, "AirstrikeRechargeTime", AirstrikeRechargeTime); // +0x62C
 	EliteAirstrikeRechargeTime = ini->ReadInteger(section, "EliteAirstrikeRechargeTime", AirstrikeRechargeTime); // +0x630
-	{
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): Speed= with decimals.
+		Speed = Library::Delta4::Speed_Read(ini, section, Speed); // +0x678
+	} else {
 		// Speed as a percentage (-1 when the key is missing keeps the
 		// field): at most 100, negatives 0, times 256 / 100 (a signed
 		// division), at most 255.

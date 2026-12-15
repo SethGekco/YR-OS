@@ -24,6 +24,7 @@
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -486,7 +487,7 @@ bool Harvesters(int * active, int * total)
 		return false;
 	}
 	Ensure_UI();
-	if (!CounterShow) {
+	if (!CounterShow || !Delta4::Show_Harvester_Counter()) {
 		return false;
 	}
 	Count();

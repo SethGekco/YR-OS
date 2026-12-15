@@ -29,6 +29,7 @@
 #include "graphics/voxlib.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/library.h"
 #include "mix/mixfileclass.h"
 #include "scenario/scenarioclass.h"
 #include "types/weapontypeclass.h"
@@ -271,6 +272,32 @@ void TestLoadFromINI()
 	type.Speed = 33;
 	type.TechnoTypeClass::LoadFromINI(&ini);
 	Check("ini: no speed key, kept", type.Speed == 33);
+	// A decimal: gamemd's whole number (4.5 as 4: 10); Library Delta 4
+	// (Phobos 0.4) the decimal (4.5 x 256 / 100 = 11.52: 11).
+	ini.WriteString("W15UTANK", "Speed", "4.5");
+	type.TechnoTypeClass::LoadFromINI(&ini);
+	Check("ini: speed 4.5 read as 4", type.Speed == 10);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	type.TechnoTypeClass::LoadFromINI(&ini);
+	Check("delta4 ini: speed 4.5", type.Speed == 11);
+	ini.WriteString("W15UTANK", "Speed", "50");
+	type.TechnoTypeClass::LoadFromINI(&ini);
+	Check("delta4 ini: speed 50% is 128", type.Speed == 128);
+	ini.WriteString("W15UTANK", "Speed", "100.5");
+	type.TechnoTypeClass::LoadFromINI(&ini);
+	Check("delta4 ini: speed past 100 is 255", type.Speed == 255);
+	ini.WriteString("W15UTANK", "Speed", "-2.5");
+	type.TechnoTypeClass::LoadFromINI(&ini);
+	Check("delta4 ini: a negative speed is 0", type.Speed == 0);
+	ini.WriteString("W15UTANK", "Speed", "-1");
+	type.Speed = 33;
+	type.TechnoTypeClass::LoadFromINI(&ini);
+	Check("delta4 ini: -1 keeps the speed", type.Speed == 33);
+	ini.Clear("W15UTANK", "Speed");
+	type.TechnoTypeClass::LoadFromINI(&ini);
+	Check("delta4 ini: no speed key, kept", type.Speed == 33);
+	Library::Clear();
 
 	// ClearAllWeapons: the first two weapons of each kind go; the primary
 	// is not read.

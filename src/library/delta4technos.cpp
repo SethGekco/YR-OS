@@ -139,6 +139,15 @@ bool Jumpjet_Spins(ObjectClass const * object)
 	return keys == nullptr || keys->CrashSpins;
 }
 
+bool Jumpjet_Shadow_Bridge(TechnoClass const * techno)
+{
+	if (!In_Series() || techno == nullptr) {
+		return false;
+	}
+	TechnoTypeClass const * const type = techno->GetTechnoType();
+	return type != nullptr && (type->JumpJet || Platform_SameId(type->Locomotor, ClassIds::JumpjetLocomotion));
+}
+
 bool Crash_Holds_Fire(TechnoClass const * techno)
 {
 	if (!In_Series() || techno == nullptr || !techno->IsCrashing) {

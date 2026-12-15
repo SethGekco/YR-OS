@@ -120,6 +120,7 @@
 //   (Jumpjet_Ground_Tilt).
 // - A VoxelAnim's trailer at the piece's height (Trailer_Height).
 // - A long sonic wave's ripple inside its tables (Sonic_Size).
+// - Speed= with decimals (Speed_Read).
 // - Nobody heads into a building taken off the map (Removed_Building,
 //   Drop_Removed).
 // - A garrison with nowhere to unload keeps its occupants
@@ -193,6 +194,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 #include <unordered_map>
 #include <vector>
 
@@ -1056,6 +1058,42 @@ int Sonic_Size(WaveClass const * wave, int x, int y, int row)
 	}
 	size = size < 0 ? -size : size;
 	return size > 12 ? 12 : size;
+}
+
+int Speed_Read(INIClass * ini, char const * section, int speed)
+{
+	if (!In_Series()) {
+		// gamemd's: a whole percentage.
+		int percent = ini->ReadInteger(section, "Speed", -1);
+		if (percent == -1) {
+			return speed;
+		}
+		if (percent >= 100) {
+			percent = 100;
+		}
+		if (percent <= 0) {
+			percent = 0;
+		}
+		int const whole = percent * 256 / 100;
+		return whole < 0xFF ? whole : 0xFF;
+	}
+	char text[64];
+	if (ini->ReadString(section, "Speed", "", text, sizeof(text)) <= 0) {
+		return speed;
+	}
+	// The number the text starts with (none: 0, as gamemd's whole number).
+	double percent = std::strtod(text, nullptr);
+	if (percent == -1.0) {
+		return speed;
+	}
+	if (percent >= 100.0) {
+		percent = 100.0;
+	}
+	if (!(percent > 0.0)) {
+		percent = 0.0;
+	}
+	int const internal = FPU::Ftol(FPU::Chop_Divide(FPU::Chop_Multiply(percent, 256.0), 100.0));
+	return internal < 0xFF ? internal : 0xFF;
 }
 
 bool Observer_Watching()

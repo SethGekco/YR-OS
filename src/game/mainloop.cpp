@@ -1654,15 +1654,16 @@ bool Game::MainLoop()
 	}
 
 	int const speed = GameOptionsClass::Instance.GameSpeed; // 0xA8EB60
+	// LIBRARY Delta4 CampaignDefaultGameSpeed=, CustomGS= (Phobos 0.4).
 	if (session.GameMode == 0) {
 		if (!SpeedControl) { // 0xA8EDDC
-			GameOptionsClass::Instance.GameSpeed = 2;
-			Start_Frame_Timer(2);
+			GameOptionsClass::Instance.GameSpeed = Library::Points ? Library::Delta4::Campaign_Speed() : 2;
+			Start_Frame_Timer(Library::Points ? Library::Delta4::Frame_Ticks(GameOptionsClass::Instance.GameSpeed) : 2);
 		} else {
-			Start_Frame_Timer(speed);
+			Start_Frame_Timer(Library::Points ? Library::Delta4::Frame_Ticks(speed) : speed);
 		}
 	} else if (session.GameMode == 5 || session.CommProtocol != 2) { // +0x14
-		Start_Frame_Timer(speed);
+		Start_Frame_Timer(Library::Points ? Library::Delta4::Frame_Ticks(speed) : speed);
 	} else if ((Unsorted::RecordingFlag & 2) != 0) { // 0xA8D5F8
 		Start_Frame_Timer(0);
 	} else {

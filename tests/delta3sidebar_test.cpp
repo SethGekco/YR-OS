@@ -21,6 +21,7 @@
 #include "library/delta1.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "messagelist/messagelistclass.h"
 #include "rules/rulesclass.h"
@@ -96,6 +97,15 @@ void TestPower(HouseClass & house)
 	off.WriteString("Sidebar", "PowerDelta.ConditionRed", "100%");
 	Library::Delta3::Read_UI_Keys(&off);
 	Check("Show=no: no counter", !power(100, 50));
+	// Delta 4: RA2MD.INI [Phobos] ShowPowerDelta=no hides it.
+	Choose(Library::Id::Delta4);
+	Library::Delta3::Read_UI_Keys(&ui);
+	Check("delta4: the counter", power(100, 50));
+	CCINIClass::INI_RA2MD.WriteBool("Phobos", "ShowPowerDelta", false);
+	Library::Delta4::Read_User_Toggles();
+	Check("delta4 ShowPowerDelta=no: no counter", !power(100, 50));
+	CCINIClass::INI_RA2MD.Clear("Phobos", "ShowPowerDelta");
+	Library::Delta4::Read_User_Toggles();
 	house.PowerOutput = 0;
 	house.PowerDrain = 0;
 	Library::Clear();

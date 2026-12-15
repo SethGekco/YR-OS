@@ -3,6 +3,7 @@
 #include "library/alpha1.h"
 #include "library/alpha5.h"
 #include "library/alpha7.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -576,7 +577,8 @@ void SessionClass::Resume()
 		SavedGameSpeed = GameOptionsClass::Instance.GameSpeed; // 0xA8EB60
 	}
 	if (GameMode == static_cast<int>(::GameMode::Campaign)) { // +0x00
-		GameOptionsClass::Instance.GameSpeed = 2;
+		// LIBRARY Delta4 CampaignDefaultGameSpeed= (Phobos 0.4).
+		GameOptionsClass::Instance.GameSpeed = Library::Points ? Library::Delta4::Campaign_Speed() : 2;
 	}
 	if (!ScenarioClass::Instance->UserInputLocked) { // 0xA8B230; +0x35A2
 		ScenarioClass::LockUserInput();                                   // 0x684240

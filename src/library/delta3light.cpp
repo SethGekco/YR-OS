@@ -48,7 +48,10 @@ void Retint_Cells()
 		return;
 	}
 	if (Delta4::In_Series()) {
-		retintPending = true;
+		// Delta 4: [AudioVisual] UseRetintFix=no turns the fix off.
+		if (Delta4::Retint_Fix()) {
+			retintPending = true;
+		}
 		return;
 	}
 	Relight();

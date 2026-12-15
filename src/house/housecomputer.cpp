@@ -8,6 +8,8 @@
 #include "cell/cellclass.h"
 #include "factory/factoryclass.h"
 #include "game/globals.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
@@ -268,7 +270,8 @@ void HouseClass::Become_Computer()
 			BuildingTypeClass const * const node = BuildingTypeClass::ArrayItems[index];
 			power += node->Power; // +0xEE0
 			drain += node->Drain; // +0xEE4
-			if (cursor > 0 && power < PowerSurplus + drain) { // +0x160B4
+			// LIBRARY Delta4 EnablePowerSurplus= (Phobos 0.4).
+			if (cursor > 0 && power < (Library::Points ? Library::Delta4::Power_Surplus(this) : PowerSurplus) + drain) { // +0x160B4
 				found = node;
 				break;
 			}

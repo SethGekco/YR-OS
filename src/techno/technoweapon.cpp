@@ -865,7 +865,14 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			team->AssignMissionTarget(nullptr); // 0x6E9050
 			team->StepCompleted = true;         // +0x80
 		}
+		// LIBRARY Delta4 FireOnce.ResetSequence= (Phobos 0.4).
+		if constexpr (Library::Points) {
+			Library::Delta4::Fire_Once_Sequence(this, weapon, true);
+		}
 		SetTarget(nullptr);
+		if constexpr (Library::Points) {
+			Library::Delta4::Fire_Once_Sequence(this, weapon, false);
+		}
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Delta3 FeedbackWeapon= (Phobos 0.3): last, as it may
