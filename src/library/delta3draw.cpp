@@ -135,6 +135,7 @@ void Read_General(CCINIClass * ini)
 		return;
 	}
 	fixBlitters = ini->ReadBool("General", "FixTransparencyBlitters", fixBlitters);
+	Read_Building_General(ini); // batch d-6b
 }
 
 // Laser drawing allows thicker lasers in house-colour draw mode (0.3).
@@ -169,6 +170,7 @@ void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini)
 	} else if (found != xOffsets.end()) {
 		xOffsets.erase(found);
 	}
+	Read_Anim_Keys(type, ini); // batch d-6a
 }
 
 // Animations can be offset horizontally with XDrawOffset= (0.3), as

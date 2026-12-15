@@ -11,6 +11,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta3.h"
 #include "library/gamma11.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -223,6 +224,10 @@ bool Store_Tiberium(BuildingClass * refinery, float amount, int slot)
 	HouseClass * const house = refinery->GetOwningHouse();
 	if (house == nullptr) {
 		return false;
+	}
+	// Delta 3 (Phobos 0.3) Storage.TiberiumIndex=: stored as that one.
+	if (Delta3::Storage_Index() >= 0) {
+		slot = Delta3::Storage_Index();
 	}
 	int const oldTotal = static_cast<int>(house->OwnedTiberium.GetTotalAmount());
 	int const oldStorage = house->TotalStorage;

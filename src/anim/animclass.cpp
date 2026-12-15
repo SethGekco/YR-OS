@@ -6,6 +6,7 @@
 #include "display/displayclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma11.h"
 #include "library/gamma4.h"
@@ -66,7 +67,8 @@ int AnimClass::GetEnd() const
 Layer AnimClass::InWhichLayer() const
 {
 	if (OwnerObject != nullptr) {
-		return Layer::Ground;
+		// LIBRARY Delta3 Layer.UseObjectLayer= (Phobos 0.3).
+		return Library::Points ? static_cast<Layer>(Library::Delta3::Attached_Layer(this)) : Layer::Ground;
 	}
 	if (Type != nullptr) {
 		return Type->Layer;
@@ -195,6 +197,8 @@ AnimClass::~AnimClass()
 		Library::Gamma4::Forget_Anim(this);
 		// LIBRARY Gamma11 Damage.Delay= (Ares 2.0).
 		Library::Gamma11::Forget_Anim(this);
+		// LIBRARY Delta3 (Phobos 0.3): its invoker, damage clock, facings.
+		Library::Delta3::Forget_Anim(this);
 	}
 	if (Game::IsActive) { // 0xA8E9A0
 		if (OwnerObject != nullptr) { // +0xCC
@@ -314,7 +318,14 @@ void AnimClass::SetOwnerObject(ObjectClass * owner)
 		OwnerObject = owner;
 		CoordStruct theirs;
 		owner->GetCoords(&theirs);
-		SetLocation(CoordStruct{mine.X - theirs.X, mine.Y - theirs.Y, mine.Z - theirs.Z});
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 UseCenterCoordsIfAttached= (Phobos 0.3): at the
+			// object's centre.
+			SetLocation(Library::Delta3::Center_Attached(Type) ? CoordStruct{0, 0, 0}
+				: CoordStruct{mine.X - theirs.X, mine.Y - theirs.Y, mine.Z - theirs.Z});
+		} else {
+			SetLocation(CoordStruct{mine.X - theirs.X, mine.Y - theirs.Y, mine.Z - theirs.Z});
+		}
 		DisplayClass::Instance.Submit(this);
 	}
 }

@@ -131,6 +131,17 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 				owners |= 2;
 			} else if (Platform_Stricmp(name.c_str(), "Enemy") == 0) {
 				owners |= 4;
+			} else if (Delta_Series() >= 3) {
+				// 0.3: the affected-house names.
+				static struct {
+					char const * Name;
+					unsigned Bits;
+				} const more[] = {{"none", 0}, {"owner", 1}, {"allies", 2}, {"team", 3}, {"enemies", 4}, {"all", 7}};
+				for (auto const & entry : more) {
+					if (Platform_Stricmp(name.c_str(), entry.Name) == 0) {
+						owners |= entry.Bits;
+					}
+				}
 			}
 		}
 		entry.Owners = owners;

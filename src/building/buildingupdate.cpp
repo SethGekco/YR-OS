@@ -18,6 +18,7 @@
 #include "infantry/infantryclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma5.h"
@@ -236,8 +237,9 @@ void BuildingClass::UpdateFactory()
 		return;
 	}
 	if constexpr (Library::Points) {
-		// LIBRARY Gamma1 (Ares 0.1): one factory of a kind at a time.
-		if (Library::Gamma1::Parallel_Blocked(this)) {
+		// LIBRARY Gamma1 (Ares 0.1): one factory of a kind at a time;
+		// Delta3 ForbidParallelAIQueues.* (Phobos 0.3): for the kinds named.
+		if (Library::Gamma1::Parallel_Blocked(this) || Library::Delta3::Parallel_Forbidden(this)) {
 			return;
 		}
 	}

@@ -292,6 +292,10 @@ int BuildingClass::GetPowerOutput() const
 			}
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 PowerPlantEnhancer.* (Phobos 0.3).
+		output = Library::Delta3::Enhanced_Power(this, output);
+	}
 	if (output > 0 && HasPower) {
 		// Scaled by the health fraction, truncated (the product is the x87's).
 		return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(output), GetHealthPercentage()));

@@ -180,6 +180,13 @@ HouseClass * Bullet_House(BulletClass const * bullet)
 	return found != firerHouses.end() ? found->second : nullptr;
 }
 
+void Note_Bullet_House(BulletClass const * bullet, HouseClass * house)
+{
+	if (In_Series() && bullet != nullptr && house != nullptr) {
+		firerHouses[bullet] = house;
+	}
+}
+
 void Forget_Bullet(BulletClass const * bullet)
 {
 	firerHouses.erase(bullet);
@@ -235,6 +242,8 @@ void Reset()
 	Reset_Infantry();
 	Reset_Projectiles();
 	Reset_Trails();
+	Reset_Anims();
+	Reset_Buildings();
 }
 
 } // namespace Delta3

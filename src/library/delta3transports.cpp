@@ -320,6 +320,8 @@ bool Update_Techno(TechnoClass * techno)
 		return false;
 	}
 	Update_Trails(techno); // batch d-5c
+	Watch_Enhancer(techno); // batch d-6b
+	Low_Power_Spawns(techno);
 	if (!originals.empty() || !abducted.empty()) {
 		Left(techno);
 	}

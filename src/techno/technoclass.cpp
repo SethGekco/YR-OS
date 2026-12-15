@@ -2865,6 +2865,8 @@ TechnoClass::~TechnoClass()
 		Library::Delta3::Forget_Transport(this);
 		Library::Delta3::Forget_Warp(this);
 		Library::Delta3::Forget_Trails(this);
+		Library::Delta3::Forget_Invoker(this);
+		Library::Delta3::Forget_Enhancer(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();

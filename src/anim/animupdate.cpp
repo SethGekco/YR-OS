@@ -65,6 +65,12 @@ void AnimClass::Update()
 {
 	CoordStruct buffer;
 
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 Layer.UseObjectLayer= (Phobos 0.3): into its
+		// object's new layer.
+		Library::Delta3::Anim_Update(this);
+	}
+
 	// The start sound follows the animation.
 	if (!IsInert && Type->Report != -1) { // +0x198; +0x2F8
 		VocClass::UpdateAt(*GetCoords(&buffer), &StartSoundAudioController); // slot 18; +0x1A0; 0x750D40
@@ -83,7 +89,9 @@ void AnimClass::Update()
 	}
 	if (Type->HideIfNoOre) { // +0x359
 		CellClass * const cell = GetCell(); // slot 111
-		Invisible = cell == nullptr || cell->GetContainedTiberiumValue() == 0; // 0x485020
+		// LIBRARY Delta3 HideIfNoOre.Threshold= (Phobos 0.3).
+		Invisible = cell == nullptr || cell->GetContainedTiberiumValue() == 0 // 0x485020
+			|| (Library::Points && Library::Delta3::Below_Ore_Threshold(Type, cell));
 	}
 	if (Type->MakeInfantry != -1) { // +0x34C
 		CoordStruct const here = Location; // +0x9C
@@ -268,8 +276,10 @@ void AnimClass::Update()
 	// in Accum; each whole point is dealt where the animation is, with
 	// C4Warhead for INVISO, else FlameDamage2.
 	// LIBRARY Gamma11 Damage.Delay= (Ares 2.0): dealt there instead.
+	// LIBRARY Delta3 Damage.Delay=, Damage.ApplyOncePerLoop= (Phobos 0.3):
+	// before Ares's.
 	if (Type->Damage > 0.0 && !HasExtras // 0x7E2800
-		&& (Library::Points ? !Library::Gamma11::Delayed_Damage(this) : true)) {
+		&& (Library::Points ? !Library::Delta3::Delayed_Damage(this) && !Library::Gamma11::Delayed_Damage(this) : true)) {
 		double step = Type->Damage;
 		if (OwnerObject != nullptr && OwnerObject->WhatAmI() == AbstractType::Terrain) { // +0xCC; slot 11
 			step = FPU::Chop_Multiply(Type->Damage, 5.0); // 0x7E3568
@@ -291,8 +301,10 @@ void AnimClass::Update()
 				// LIBRARY Gamma4 (Ares 0.4): as above.
 				Library::Gamma4::Anim_Damage(this);
 			}
-			// LIBRARY Gamma11 [Animation] Weapon= (Ares 2.0).
-			if (Library::Points ? !Library::Gamma11::Anim_Weapon(this, damage, *GetCoords(&buffer)) : true) {
+			// LIBRARY Gamma11 [Animation] Weapon= (Ares 2.0); Delta3 Weapon=,
+			// Damage.DealtByInvoker= (Phobos 0.3) before it.
+			if (Library::Points ? !Library::Delta3::Anim_Hit(this, damage, *GetCoords(&buffer), warhead)
+					&& !Library::Gamma11::Anim_Weapon(this, damage, *GetCoords(&buffer)) : true) {
 				MapClass::DamageArea(*GetCoords(&buffer), damage, nullptr, warhead, true, nullptr); // 0x489280
 			}
 			if constexpr (Library::Points) {
@@ -342,6 +354,10 @@ void AnimClass::Update()
 	}
 
 	// A loop is over: one fewer left (255 loops for ever).
+	if constexpr (Library::Points) {
+		// LIBRARY Delta3 Damage.ApplyOncePerLoop= (Phobos 0.3).
+		Library::Delta3::Anim_Loop_Over(this);
+	}
 	if (iterations != 0 && iterations != 0xFF) {
 		RemainingIterations = static_cast<unsigned char>(iterations - 1);
 	}
@@ -451,6 +467,8 @@ void AnimClass::Update()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma6 Scorch=, Flamer= (Ares 0.8): fires as it expires.
 		Library::Gamma6::Expired(this);
+		// LIBRARY Delta3 CreateUnit= (Phobos 0.3): a vehicle where it was.
+		Library::Delta3::Anim_Ended(this);
 	}
 	TimeToDie = true; // +0x179
 	UnInit();

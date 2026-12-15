@@ -2,6 +2,7 @@
 
 #include "library/delta1.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma5.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -364,7 +365,16 @@ void UnitClass::Explode()
 	}
 	if (Type->DestroyAnim.Count > 0) { // +0x748 (Items +0x74C, Count +0x758)
 		unsigned const pick = static_cast<unsigned>(random.Random()) % static_cast<unsigned>(Type->DestroyAnim.Count);
-		GameNew<AnimClass>(Type->DestroyAnim.Items[pick], Location, 0, 1, 0x600u, 0, false);
+		if constexpr (Library::Points) {
+			// LIBRARY Delta3 DestroyAnim.Random= (Phobos 0.3): by facing
+			// when no; the vehicle's house owns it, its killer and facings
+			// noted (CreateUnit=).
+			AnimClass * const made = GameNew<AnimClass>(Type->DestroyAnim.Items[Library::Delta3::Destroy_Anim_Pick(this,
+				static_cast<int>(pick))], Location, 0, 1, 0x600u, 0, false);
+			Library::Delta3::Destroy_Anim_Made(this, made);
+		} else {
+			GameNew<AnimClass>(Type->DestroyAnim.Items[pick], Location, 0, 1, 0x600u, 0, false);
+		}
 	}
 }
 

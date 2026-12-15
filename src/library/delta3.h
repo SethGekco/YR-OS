@@ -20,6 +20,7 @@ class LightConvertClass;
 class ObjectClass;
 class RLEBlitter;
 class UnitClass;
+class UnitTypeClass;
 class VoxelAnimTypeClass;
 class BulletClass;
 class BulletTypeClass;
@@ -405,6 +406,58 @@ void Update_Trails(ObjectClass * object);
 void Break_Trails(ObjectClass const * object);
 void Forget_Trails(ObjectClass const * object);
 void Reset_Trails();
+
+// Batch d-6a, the animations' keys (delta3anims.cpp): [Animation] (art)
+// Weapon=, Damage.Delay=, Damage.DealtByInvoker=, Damage.ApplyOncePerLoop=
+// (Delayed_Damage in AnimClass::Update before Ares 2.0's, Anim_Hit where a
+// frame's damage is dealt, Anim_Loop_Over at each loop's end),
+// UseCenterCoordsIfAttached= (Center_Attached, AnimClass::SetOwnerObject),
+// Layer.UseObjectLayer= (Attached_Layer, AnimClass::InWhichLayer;
+// Anim_Update moves it with its object), HideIfNoOre.Threshold=
+// (Below_Ore_Threshold), CreateUnit= and its keys (Anim_Ended, when the
+// last loop of the last type is over; Remap_Convert draws it in its
+// owner's colours); [VehicleType] DestroyAnim.Random= (Destroy_Anim_Pick;
+// Destroy_Anim_Made owns the DestroyAnim, notes the killer Note_Killer
+// gave and the facings). Anim_Invoker notes a warhead animation's firer.
+void Read_Anim_Keys(AnimTypeClass const * type, INIClass * ini);
+void Read_Destroy_Anim(TechnoTypeClass const * type, INIClass * ini);
+void Anim_Invoker(AnimClass * anim, TechnoClass * invoker, HouseClass * house);
+void Note_Killer(UnitClass const * unit, ObjectClass * attacker, HouseClass * house);
+int Destroy_Anim_Pick(UnitClass const * unit, int pick);
+void Destroy_Anim_Made(UnitClass * unit, AnimClass * anim);
+bool Delayed_Damage(AnimClass * anim);
+bool Anim_Hit(AnimClass * anim, int damage, CoordStruct const & where, WarheadTypeClass * warhead);
+void Anim_Loop_Over(AnimClass const * anim);
+void Anim_Ended(AnimClass * anim);
+int Attached_Layer(AnimClass const * anim);
+void Anim_Update(AnimClass * anim);
+bool Center_Attached(AnimTypeClass const * type);
+bool Below_Ore_Threshold(AnimTypeClass const * type, CellClass const * cell);
+LightConvertClass * Remap_Convert(AnimClass const * anim);
+void Forget_Anim(AnimClass const * anim);
+void Forget_Invoker(TechnoClass const * techno);
+void Reset_Anims();
+// A projectile with no firer dealt for a house (an animation's weapon).
+void Note_Bullet_House(BulletClass const * bullet, HouseClass * house);
+
+// Batch d-6b, buildings (delta3buildings.cpp): [BuildingType]
+// PowerPlantEnhancer.PowerPlants=, .Amount=, .Factor= (Enhanced_Power in
+// BuildingClass::GetPowerOutput; Watch_Enhancer each frame, from
+// Update_Techno, has the power counted again when an enhancer starts or
+// stops, 0.3.0.1 under EMP; Forget_Enhancer as it goes), Powered.KillSpawns=
+// (Low_Power_Spawns, from Update_Techno); [General] Storage.TiberiumIndex=
+// (Storage_Index, -1 for none, in Ares 0.5's storage); [GlobalControls]
+// ForbidParallelAIQueues.* (Parallel_Forbidden in BuildingClass's factory
+// update, beside Ares's AllowParallelAIQueues=).
+void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Building_General(CCINIClass * ini);
+int Enhanced_Power(BuildingClass const * building, int output);
+void Watch_Enhancer(TechnoClass * techno);
+void Low_Power_Spawns(TechnoClass * techno);
+int Storage_Index();
+bool Parallel_Forbidden(BuildingClass const * factory);
+void Forget_Enhancer(TechnoClass const * techno);
+void Reset_Buildings();
 void Reset_AI();
 void Reset();
 

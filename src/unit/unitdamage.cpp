@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
@@ -199,6 +200,10 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 			}
 		}
 		if (!splashed) {
+			if constexpr (Library::Points) {
+				// LIBRARY Delta3 CreateUnit.Owner=Killer (Phobos 0.3).
+				Library::Delta3::Note_Killer(this, attacker, attackingHouse);
+			}
 			Explode(); // 0x738680
 		}
 	}

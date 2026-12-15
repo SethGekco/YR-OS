@@ -458,6 +458,8 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		if constexpr (Library::Points) {
 			// LIBRARY Delta3 (Phobos 0.3): the firer's house owns it.
 			Library::Delta3::Own_Anim(made, Library::Delta3::Bullet_House(this));
+			// Its invoker (Damage.DealtByInvoker=, CreateUnit.Owner=).
+			Library::Delta3::Anim_Invoker(made, Owner, Library::Delta3::Bullet_House(this));
 		}
 		// Quirk kept: the rules' NukeWarhead strikes without its
 		// animation only when the animation could not be allocated.
