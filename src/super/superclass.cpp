@@ -1588,6 +1588,8 @@ void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 		Library::Gamma6::Note_Launch();
 		// LIBRARY Gamma12 trigger events 75 and 77 (Ares 3.0).
 		Library::Gamma12::Super_Launched(this, cell);
+		// LIBRARY Delta3 LimboDelivery.*=, LimboKill.*= (Phobos 0.3).
+		Library::Delta3::Super_Launched(this);
 		// LIBRARY Gamma1 (Ares 0.1): Type=Firestorm switches the wall on.
 		if (Library::Gamma1::Launch_Firestorm(this)) {
 			return;

@@ -4,6 +4,7 @@
 // disassembly).
 #include "unit/unitclass.h"
 
+#include "library/delta3.h"
 #include "library/gamma10.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -178,6 +179,10 @@ void UnitClass::UpdatePosition(int how)
 				where = Location;
 				PlayRandomOf(GetTechnoType()->DieSound, where);
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta3 Grinding.DisplayRefund= (Phobos 0.3).
+				Library::Delta3::Grind_Start(here);
+			}
 			here->Owner->GiveMoney(GetRefund()); // slot 175; 0x4F9950
 			if constexpr (Library::Points) {
 				// LIBRARY Gamma2 (Ares 0.2): the hijacker inside paid out too.
@@ -213,7 +218,11 @@ void UnitClass::UpdatePosition(int how)
 			RaiseTag(this, 48, this);
 			if (here->Type->Grinding) { // +0x520; +0x16AD
 				CoordStruct coords;
-				VocClass::PlayAt(RulesClass::Instance->EnterGrinderSound, *GetCoords(&coords), nullptr); // +0x268; slot 18
+				// LIBRARY Delta3 Grinding.Sound= (Phobos 0.3).
+				VocClass::PlayAt(Library::Points
+						? Library::Delta3::Grinder_Sound(here->Type, RulesClass::Instance->EnterGrinderSound)
+						: RulesClass::Instance->EnterGrinderSound,
+					*GetCoords(&coords), nullptr); // +0x268; slot 18
 				if (here->Anims[static_cast<int>(BuildingAnimSlot::Active)] != nullptr) { // +0x568
 					here->DestroyNthAnim(BuildingAnimSlot::Active); // 0x451E40
 					bool const damaged = here->GetHealthPercentage() <= RulesClass::Instance->ConditionYellow; // 0x5F5C60; +0x1700
@@ -223,6 +232,8 @@ void UnitClass::UpdatePosition(int how)
 			if constexpr (Library::Points) {
 				// LIBRARY Gamma2 ReverseEngineersVictims (Ares 0.2).
 				Library::Gamma2::Reverse_Engineer(here, this);
+				// LIBRARY Delta3 Grinding.Weapon=, .DisplayRefund= (Phobos 0.3).
+				Library::Delta3::Grinded(here, this);
 			}
 			UnInit(); // slot 62
 			return;

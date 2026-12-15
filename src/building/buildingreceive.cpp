@@ -9,6 +9,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta3.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
 #include "library/gamma12a.h"
@@ -275,6 +276,11 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 			if (Library::Gamma10::Is_Tunnel(this)) {
 				return Library::Gamma10::Tunnel_Can_Enter(this, from) ? RadioCommand::AnswerPositive
 					: RadioCommand::AnswerNegative;
+			}
+			// LIBRARY Delta3 (Phobos 0.3): Grinding.AllowOwner=,
+			// .AllowAllies=, .AllowTypes=, .DisallowTypes=.
+			if (Type->Grinding && !Library::Delta3::Grinder_Accepts(this, from)) {
+				return RadioCommand::AnswerNegative;
 			}
 		}
 		if (Unsorted::ScenarioInit == 0 && !HasFreeLink(from) && !Type->UnitAbsorb && !Type->InfantryAbsorb) { // +0x16AE; +0x16AF

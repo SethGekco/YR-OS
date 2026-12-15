@@ -244,6 +244,9 @@ void Reset()
 	Reset_Trails();
 	Reset_Anims();
 	Reset_Buildings();
+	Reset_Grinders();
+	Reset_Heal();
+	Reset_Limbo();
 }
 
 } // namespace Delta3

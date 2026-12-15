@@ -58,8 +58,9 @@ bool Grinder_Takes(BuildingTypeClass const * type, TechnoClass const * techno)
 }
 
 // Engineers no longer enter Grinding buildings they should not, as an
-// allied one at full health (0.3): only their own house's, and only one
-// that takes soldiers. The executable answers the building's Grinding=.
+// allied one at full health (0.3): only one Grinder_Accepts (by default
+// their own house's that takes soldiers). The executable answers the
+// building's Grinding=.
 bool Engineer_Grinds(InfantryClass const * engineer, BuildingClass const * building)
 {
 	if (building == nullptr || building->Type == nullptr) {
@@ -68,8 +69,7 @@ bool Engineer_Grinds(InfantryClass const * engineer, BuildingClass const * build
 	if (!In_Series() || engineer == nullptr) {
 		return building->Type->Grinding;
 	}
-	return building->Type->Grinding && building->Owner == engineer->Owner
-		&& Grinder_Takes(building->Type, engineer);
+	return building->Type->Grinding && Grinder_Accepts(building, engineer);
 }
 
 // The missing "no enter" cursor for a vehicle over a Grinding building it

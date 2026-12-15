@@ -7,6 +7,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "factory/factoryclass.h"
 #include "game/globals.h"
+#include "library/delta3.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
@@ -47,7 +48,11 @@ void HouseClass::UpdatePower()
 	for (int i = 0; i < count; ++i) {
 		BuildingClass * const building = Buildings.Items[i]; // +0x6C
 		if (building == nullptr || building->InLimbo || !building->IsOnMap) { // +0x81, +0x74
-			continue;
+			// LIBRARY Delta3 LimboDelivery (Phobos 0.3): a delivered building
+			// gives its power.
+			if (!(Library::Points && Library::Delta3::Limbo_Delivered(building))) {
+				continue;
+			}
 		}
 		// The executable's shape: in a campaign a house a human controls
 		// (IsHumanPlayer or IsInPlayerControl), in another game the
@@ -184,9 +189,15 @@ void HouseClass::UpdateSpySat()
 	bool satellite = false;
 	for (int i = 0; i < Buildings.Count; ++i) { // +0x78
 		BuildingClass const * const building = Buildings.Items[i]; // +0x6C
-		if (building == nullptr || !building->Type->SpySat // +0x520, +0x16A5
-			|| building->InLimbo || !building->IsOnMap) { // +0x81, +0x74
+		if (building == nullptr || !building->Type->SpySat) { // +0x520, +0x16A5
 			continue;
+		}
+		if (building->InLimbo || !building->IsOnMap) { // +0x81, +0x74
+			// LIBRARY Delta3 LimboDelivery (Phobos 0.3): a delivered spy
+			// satellite counts.
+			if (!(Library::Points && Library::Delta3::Limbo_Delivered(building))) {
+				continue;
+			}
 		}
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma2 RadarJamRadius= (Ares 0.2): a jammed spy

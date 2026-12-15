@@ -136,6 +136,7 @@ void Read_General(CCINIClass * ini)
 	}
 	fixBlitters = ini->ReadBool("General", "FixTransparencyBlitters", fixBlitters);
 	Read_Building_General(ini); // batch d-6b
+	Read_Heal_General(ini);     // batch d-6c
 }
 
 // Laser drawing allows thicker lasers in house-colour draw mode (0.3).

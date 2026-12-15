@@ -8,6 +8,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta3.h"
 #include "library/gamma12.h"
 #include "super/superweapontypeclass.h"
 #include "techno/technoclass.h"
@@ -214,7 +215,8 @@ bool Super_Given(HouseClass const * house, int index, bool given, bool * powered
 	bool lit = false;
 	for (int i = house->Buildings.Count - 1; i >= 0; --i) {
 		BuildingClass const * const building = house->Buildings.Items[i];
-		if (!Live(building) || building->Type == nullptr) {
+		// Delta 3 (Phobos 0.3): a building delivered to limbo counts.
+		if (!(Live(building) || Delta3::Limbo_Delivered(building)) || building->Type == nullptr) {
 			continue;
 		}
 		bool grants = building->FirstActiveSWIdx() == index || building->SecondActiveSWIdx() == index

@@ -9,6 +9,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha8.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -2682,7 +2683,11 @@ void HouseClass::UpdateSuperWeaponsUnavailable()
 			for (int i = 0; i < BuildingClass::Array.Count; ++i) { // 0xA8EB50
 				BuildingClass * const building = BuildingClass::Array.Items[i]; // 0xA8EB44
 				if (building->InLimbo || !building->IsAlive) { // +0x81, +0x90
-					continue;
+					// LIBRARY Delta3 LimboDelivery (Phobos 0.3): a delivered
+					// building counts.
+					if (!(Library::Points && Library::Delta3::Limbo_Delivered(building))) {
+						continue;
+					}
 				}
 				// The owner's id first, then this house's (the interface slot
 				// at +0x04, +0x10).

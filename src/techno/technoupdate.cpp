@@ -454,8 +454,9 @@ void TechnoClass::Update()
 	// unit-healing building, infantry (and organic vehicles) every
 	// SelfHealInfantryFrames with an infantry-healing one, each by the
 	// house's step held to what is missing. Nothing for a full or a dead
-	// object.
-	{
+	// object. LIBRARY Delta3 (Phobos 0.3): SelfHealGainType= and the caps
+	// in its place.
+	if (!(Library::Points && Library::Delta3::Self_Heal(this))) {
 		int const health = Health;
 		bool const full = health >= GetTechnoType()->Strength || health == 0; // +0xA0
 		AbstractType const kind = WhatAmI();

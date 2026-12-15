@@ -436,9 +436,11 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 		&& !object->IsStrange() && building->Type->Grinding) {
 		if constexpr (Library::Points) {
 			// LIBRARY Delta3 (Phobos 0.3): NoEnter at one that does not take
-			// soldiers.
-			if (!Library::Delta3::Grinder_Takes(building->Type, this)) {
-				return 31;
+			// soldiers, or that Grinding.AllowOwner=, .AllowAllies=,
+			// .AllowTypes=, .DisallowTypes= keep out.
+			int const grind = Library::Delta3::Grinder_Action(building, this);
+			if (grind >= 0) {
+				return grind;
 			}
 		}
 		return object->GetOwningHouse() == HouseClass::CurrentPlayer ? 11 : 31; // slot 15; 0xA83D4C

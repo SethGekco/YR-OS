@@ -387,6 +387,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		if (Family(Chosen[index]) == 3) {
 			Delta1::Read_Super_Weapon_Type(type, ini);
 			Delta2::Read_Super_Keys(type, ini);
+			Delta3::Read_Limbo_Keys(type, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -846,6 +847,8 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta3::Read_Techno_Trails(type);
 			Delta3::Read_Destroy_Anim(type, ini);
 			Delta3::Read_Building_Keys(type, ini);
+			Delta3::Read_Grinder_Keys(type, ini);
+			Delta3::Read_Heal_Keys(type, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {

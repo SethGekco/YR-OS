@@ -17,6 +17,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha4.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -115,6 +116,9 @@ void HouseClass::Update()
 		RecheckRadar = true;
 	}
 	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3.0.1): AutoDeath= of the buildings
+		// delivered to limbo.
+		Library::Delta3::Limbo_Update(this);
 		// LIBRARY Gamma2 RadarJamRadius= (Ares 0.2): a change in what is
 		// jammed asks for the recount.
 		if (Library::Gamma2::Jam_Changed(this)) {

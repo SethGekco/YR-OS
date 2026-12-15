@@ -418,7 +418,11 @@ void HouseClass::AISupers()
 		for (int i = Buildings.Count - 1; i >= 0; --i) { // +0x78
 			BuildingClass * const building = Buildings.Items[i];
 			if (!building->IsAlive || building->InLimbo) { // +0x90, +0x81
-				continue;
+				// LIBRARY Delta3 LimboDelivery (Phobos 0.3): a delivered
+				// building gives its superweapons.
+				if (!(Library::Points && Library::Delta3::Limbo_Delivered(building))) {
+					continue;
+				}
 			}
 			for (BuildingTypeClass const * upgrade : building->Upgrades) { // +0x5EC, three
 				if (upgrade != nullptr && (upgrade->SuperWeapon == index || upgrade->SuperWeapon2 == index)) { // +0x16F0, +0x16F4

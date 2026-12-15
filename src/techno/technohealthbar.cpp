@@ -475,6 +475,9 @@ void TechnoClass::DrawPipScalePips(Point2D const * location, Point2D const * ori
 		healY = -35;
 	}
 	if constexpr (Library::Points) {
+		// LIBRARY Delta3 (Phobos 0.3): SelfHealGainType= and
+		// Pips.SelfHeal.*= decide the sign, its frame and its place.
+		Library::Delta3::Heal_Pip(this, &show, &flash, &frame, &healX, &healY);
 		// LIBRARY Delta3 (Phobos 0.3): PixelSelectionBracketDelta= moves the
 		// sign as it moves the health pips.
 		healY += Library::Delta3::Heal_Pip_Lift(this);

@@ -13,6 +13,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
+#include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -130,11 +131,19 @@ void InfantryClass::UpdatePosition(int how)
 				CoordStruct const where = Location;
 				PlayRandomOf(type->DieSound, where);
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta3 Grinding.DisplayRefund= (Phobos 0.3).
+				Library::Delta3::Grind_Start(building);
+			}
 			int const refund = GetRefund(); // slot 175
 			building->Owner->GiveMoney(refund); // 0x4F9950
 			RaiseTag(this, 0x30, this);
 			if (building->Type->Grinding) { // +0x520; +0x16AD
-				VocClass::PlayAt(RulesClass::Instance->EnterGrinderSound, *GetCoords(&buffer), nullptr); // 0x8871E0 +0x268; slot 18
+				// LIBRARY Delta3 Grinding.Sound= (Phobos 0.3).
+				VocClass::PlayAt(Library::Points
+						? Library::Delta3::Grinder_Sound(building->Type, RulesClass::Instance->EnterGrinderSound)
+						: RulesClass::Instance->EnterGrinderSound,
+					*GetCoords(&buffer), nullptr); // 0x8871E0 +0x268; slot 18
 				if (building->Anims[static_cast<int>(BuildingAnimSlot::Active)] != nullptr) { // +0x568
 					building->DestroyNthAnim(BuildingAnimSlot::Active); // 0x451E40
 					// fcompl + C0|C3: at or below the yellow fraction.
@@ -145,6 +154,8 @@ void InfantryClass::UpdatePosition(int how)
 			if constexpr (Library::Points) {
 				// LIBRARY Gamma2 ReverseEngineersVictims (Ares 0.2).
 				Library::Gamma2::Reverse_Engineer(building, this);
+				// LIBRARY Delta3 Grinding.Weapon=, .DisplayRefund= (Phobos 0.3).
+				Library::Delta3::Grinded(building, this);
 			}
 			UnInit();
 			return;

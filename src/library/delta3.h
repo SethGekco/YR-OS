@@ -30,6 +30,8 @@ class HouseClass;
 class INIClass;
 class InfantryClass;
 class InfantryTypeClass;
+class SuperClass;
+class SuperWeaponTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
 class TerrainTypeClass;
@@ -458,6 +460,57 @@ int Storage_Index();
 bool Parallel_Forbidden(BuildingClass const * factory);
 void Forget_Enhancer(TechnoClass const * techno);
 void Reset_Buildings();
+
+// Batch d-6c, grinders (delta3grinder.cpp): [BuildingType]
+// Grinding.AllowOwner=, .AllowAllies=, .AllowTypes=, .DisallowTypes=
+// (Grinder_Accepts: BuildingClass's QueryCanEnter answer, the engineer's
+// and the soldier's cursors through Engineer_Grinds and Grinder_Action,
+// -1 out of the series), Grinding.Sound= (Grinder_Sound, `stock` the
+// EnterGrinderSound=), Grinding.Weapon=, .DisplayRefund=, .Houses=,
+// .Offset= (Grind_Start before the refunds, Grinded after the sound, in
+// the soldier's and the vehicle's position updates; Forget_Grinder as the
+// building goes, from Forget_Enhancer).
+void Read_Grinder_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Grinder_Accepts(BuildingClass const * building, TechnoClass const * techno);
+int Grinder_Action(BuildingClass const * building, TechnoClass const * techno);
+int Grinder_Sound(BuildingTypeClass const * type, int stock);
+void Grind_Start(BuildingClass * building);
+void Grinded(BuildingClass * building, TechnoClass * techno);
+void Forget_Grinder(TechnoClass const * techno);
+void Reset_Grinders();
+
+// Batch d-6c, building-provided self-healing (delta3heal.cpp): [General]
+// InfantryGainSelfHealCap=, UnitsGainSelfHealCap=; [TechnoType]
+// SelfHealGainType= (Self_Heal, TechnoClass::Update's house self-healing
+// in the series: true when it took the step's place); [AudioVisual]
+// Pips.SelfHeal.Infantry/Units/Buildings= and their .Offset= (Heal_Pip,
+// TechnoClass::DrawPipScalePips' sign: whether shown and flashing, the
+// frame and the place, left as they are out of the series).
+void Read_Heal_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Read_Heal_General(CCINIClass * ini);
+bool Self_Heal(TechnoClass * techno);
+void Heal_Pip(TechnoClass const * techno, bool * show, bool * flash, int * frame, int * x, int * y);
+void Reset_Heal();
+
+// Batch d-6d, LimboDelivery (delta3limbo.cpp): [SuperWeapon]
+// LimboDelivery.Types=, .IDs=, .RollChances=, .RandomWeightsN=,
+// LimboKill.Affects=, LimboKill.IDs= (Super_Launched, at the start of
+// SuperClass::Launch). Limbo_Delivered: a building delivered to limbo,
+// which HouseClass::UpdatePower, UpdateSpySat,
+// UpdateSuperWeaponsUnavailable, AISupers and Ares' SuperWeapons= lists
+// count though it is in limbo. Limbo_Update (HouseClass::Update): the
+// house's delivered buildings whose AutoDeath= is due go (Death_Due, of
+// delta3transports.cpp: true once, when it is due). Forget_Limbo as one
+// goes otherwise, from Forget_Enhancer; Limbo_Count, the delivered
+// buildings of a house (null: any) with an ID (-2: any).
+void Read_Limbo_Keys(SuperWeaponTypeClass const * type, INIClass * ini);
+void Super_Launched(SuperClass * super);
+bool Limbo_Delivered(BuildingClass const * building);
+void Limbo_Update(HouseClass * house);
+bool Death_Due(TechnoClass * techno);
+void Forget_Limbo(TechnoClass const * techno);
+int Limbo_Count(HouseClass const * house, int id);
+void Reset_Limbo();
 void Reset_AI();
 void Reset();
 

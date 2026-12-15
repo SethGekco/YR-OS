@@ -1,0 +1,410 @@
+// Library Delta 3 (Phobos 0.3), batch d-6c: grinders and building-provided
+// self-healing (delta3grinder.cpp, delta3heal.cpp). Who a grinder takes
+// (Grinding.AllowOwner=, .AllowAllies=, .AllowTypes=, .DisallowTypes=,
+// UnitAbsorb=/InfantryAbsorb=) and the soldier's and the engineer's
+// cursors; Grinding.Sound=; Grinding.Weapon='s ROF= through a recorder;
+// Grinding.DisplayRefund= (.Houses=) as Gamma 7's rising texts; the
+// self-heal caps, SelfHealGainType= and the Pips.SelfHeal.* sign. The hooks
+// in BuildingClass's QueryCanEnter answer, the position updates,
+// TechnoClass::Update and the pip drawing are checked by the code review.
+
+#include "w12n_common.h"
+#include "fakes.h"
+
+#include "aircraft/aircraftclass.h"
+#include "aircrafttype/aircrafttypeclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "bullettype/bullettypeclass.h"
+#include "game/globals.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta3.h"
+#include "library/gamma7.h"
+#include "library/library.h"
+#include "rules/rulesclass.h"
+#include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
+
+#include <cstdio>
+#include <initializer_list>
+#include <vector>
+
+using namespace W12n;
+
+namespace Library {
+namespace Delta3 {
+extern void (*Grinder_Fire)(BuildingClass *, WeaponTypeClass *);
+} // namespace Delta3
+} // namespace Library
+
+namespace {
+
+void Read(std::initializer_list<Library::Id> ids, CCINIClass & ini, std::initializer_list<TechnoTypeClass *> types)
+{
+	Library::Clear();
+	for (Library::Id id : ids) {
+		Library::Select(id);
+	}
+	for (TechnoTypeClass * type : types) {
+		Library::Read_Techno_Type(type, &ini);
+	}
+	Library::Read_General(&ini);
+}
+
+FakeBuilding & Building(BuildingTypeClass & type, HouseClass & house)
+{
+	FakeBuilding & building = *new FakeBuilding; // kept
+	building.Type = &type;
+	building.Owner = &house;
+	building.IsAlive = true;
+	building.InLimbo = false;
+	building.Health = type.Strength;
+	building.HasPower = true;
+	house.Buildings.AddItem(&building);
+	return building;
+}
+
+BuildingTypeClass & Grinder(char const * id)
+{
+	BuildingTypeClass & type = *new BuildingTypeClass(id); // kept
+	type.Strength = 1000;
+	type.Grinding = true;
+	return type;
+}
+
+struct Houses
+{
+	HouseClass & Own = *new HouseClass;      // kept
+	HouseClass & Friendly = *new HouseClass; // kept
+	HouseClass & Enemy = *new HouseClass;    // kept
+	Houses()
+	{
+		HouseTypeClass & land = *new HouseTypeClass("D3GLAND"); // kept
+		Own.Type = Friendly.Type = Enemy.Type = &land;
+		Own.ArrayIndex = 0;
+		Friendly.ArrayIndex = 1;
+		Enemy.ArrayIndex = 2;
+		Own.Allies = 1u << 1;
+		Friendly.Allies = 1u;
+	}
+};
+
+std::vector<std::pair<BuildingClass *, WeaponTypeClass *>> fired;
+
+void Fired(BuildingClass * building, WeaponTypeClass * weapon)
+{
+	fired.emplace_back(building, weapon);
+}
+
+void TestAccepts()
+{
+	BuildingTypeClass & plain = Grinder("D3GPLAIN");
+	BuildingTypeClass & shared = Grinder("D3GSHARED");
+	BuildingTypeClass & picky = Grinder("D3GPICKY");
+	BuildingTypeClass & strict = Grinder("D3GSTRICT");
+	BuildingTypeClass & tanks = Grinder("D3GTANKS");
+	tanks.UnitAbsorb = true;
+	BuildingTypeClass & shop = *new BuildingTypeClass("D3GSHOP"); // kept: no Grinding=
+	shop.Strength = 1000;
+	UnitTypeClass & tankType = *new UnitTypeClass("D3GTANK"); // kept
+	UnitTypeClass & jeepType = *new UnitTypeClass("D3GJEEP"); // kept
+	InfantryTypeClass & manType = *new InfantryTypeClass("D3GMAN"); // kept
+	CCINIClass ini;
+	ini.WriteString("D3GSHARED", "Grinding.AllowAllies", "yes");
+	ini.WriteString("D3GSHARED", "Grinding.AllowOwner", "no");
+	ini.WriteString("D3GPICKY", "Grinding.AllowTypes", "D3GTANK, D3GJEEP");
+	ini.WriteString("D3GPICKY", "Grinding.DisallowTypes", "d3gjeep");
+	ini.WriteString("D3GSTRICT", "Grinding.DisallowTypes", "D3GJEEP");
+	auto const types = {static_cast<TechnoTypeClass *>(&plain), static_cast<TechnoTypeClass *>(&shared),
+		static_cast<TechnoTypeClass *>(&picky), static_cast<TechnoTypeClass *>(&strict),
+		static_cast<TechnoTypeClass *>(&tanks), static_cast<TechnoTypeClass *>(&shop)};
+
+	Houses houses;
+	FakeBuilding & mine = Building(plain, houses.Own);
+	FakeBuilding & theirs = Building(plain, houses.Friendly);
+	FakeBuilding & open = Building(shared, houses.Friendly);
+	FakeBuilding & ownShared = Building(shared, houses.Own);
+	FakeBuilding & choosy = Building(picky, houses.Own);
+	FakeBuilding & firm = Building(strict, houses.Own);
+	FakeBuilding & vehicles = Building(tanks, houses.Own);
+	FakeBuilding & store = Building(shop, houses.Friendly);
+	FakeUnit tank;
+	tank.Type = &tankType;
+	tank.Owner = &houses.Own;
+	FakeUnit jeep;
+	jeep.Type = &jeepType;
+	jeep.Owner = &houses.Own;
+	FakeInfantry man;
+	man.Type = &manType;
+	man.Owner = &houses.Own;
+
+	Read({Library::Id::Delta2}, ini, types);
+	Check("Delta2: gamemd's answer stands", Library::Delta3::Grinder_Accepts(&theirs, &man));
+	CheckIs("Delta2: gamemd's cursor", Library::Delta3::Grinder_Action(&mine, &man), -1);
+	Check("Delta2: the engineer at an ally's grinder (gamemd)", Library::Delta3::Engineer_Grinds(&man, &theirs));
+
+	Read({Library::Id::Delta3}, ini, types);
+	Check("its own house's grinder", Library::Delta3::Grinder_Accepts(&mine, &man));
+	Check("not an ally's (AllowAllies= no)", !Library::Delta3::Grinder_Accepts(&theirs, &man));
+	Check("AllowAllies=yes: an ally's", Library::Delta3::Grinder_Accepts(&open, &man));
+	Check("AllowOwner=no: not its own", !Library::Delta3::Grinder_Accepts(&ownShared, &man));
+	jeep.Owner = &houses.Enemy;
+	Check("never an enemy's", !Library::Delta3::Grinder_Accepts(&open, &jeep));
+	jeep.Owner = &houses.Own;
+	Check("AllowTypes=: one listed", Library::Delta3::Grinder_Accepts(&choosy, &tank));
+	Check("AllowTypes=: not one unlisted", !Library::Delta3::Grinder_Accepts(&choosy, &man));
+	Check("DisallowTypes= wins (any case)", !Library::Delta3::Grinder_Accepts(&choosy, &jeep));
+	Check("DisallowTypes= alone: the rest", Library::Delta3::Grinder_Accepts(&firm, &man)
+		&& !Library::Delta3::Grinder_Accepts(&firm, &jeep));
+	Check("UnitAbsorb= alone: vehicles only", Library::Delta3::Grinder_Accepts(&vehicles, &tank)
+		&& !Library::Delta3::Grinder_Accepts(&vehicles, &man));
+	Check("a building that does not grind: gamemd's answer", Library::Delta3::Grinder_Accepts(&store, &man));
+	CheckIs("the cursor: enter", Library::Delta3::Grinder_Action(&mine, &man), 11);
+	CheckIs("the cursor: no enter", Library::Delta3::Grinder_Action(&choosy, &man), 31);
+	Check("the engineer: its own", Library::Delta3::Engineer_Grinds(&man, &mine));
+	Check("the engineer: not an ally's", !Library::Delta3::Engineer_Grinds(&man, &theirs));
+	Check("the engineer: an ally's with AllowAllies=", Library::Delta3::Engineer_Grinds(&man, &open));
+
+	Library::Clear();
+	for (FakeBuilding * building : {&mine, &theirs, &open, &ownShared, &choosy, &firm, &vehicles, &store}) {
+		building->InLimbo = true;
+	}
+	houses.Own.Buildings.Clear();
+	houses.Friendly.Buildings.Clear();
+}
+
+void TestGrinded()
+{
+	BuildingTypeClass & loud = Grinder("D3GLOUD");
+	BuildingTypeClass & mute = Grinder("D3GMUTE");
+	BuildingTypeClass & shown = Grinder("D3GSHOWN");
+	BuildingTypeClass & hidden = Grinder("D3GHIDDEN");
+	BulletTypeClass & shell = *new BulletTypeClass("D3GSHELL"); // kept
+	WarheadTypeClass & blade = *new WarheadTypeClass("D3GBLADE"); // kept
+	WeaponTypeClass & saw = *new WeaponTypeClass("D3GSAW"); // kept
+	saw.Projectile = &shell;
+	saw.Warhead = &blade;
+	saw.ROF = 30;
+	CCINIClass ini;
+	ini.WriteString("D3GLOUD", "Grinding.Weapon", "D3GSAW");
+	ini.WriteString("D3GMUTE", "Grinding.Sound", "none");
+	ini.WriteString("D3GSHOWN", "Grinding.DisplayRefund", "yes");
+	ini.WriteString("D3GSHOWN", "Grinding.DisplayRefund.Offset", "4,-6");
+	ini.WriteString("D3GHIDDEN", "Grinding.DisplayRefund", "yes");
+	ini.WriteString("D3GHIDDEN", "Grinding.DisplayRefund.Houses", "enemies");
+	auto const types = {static_cast<TechnoTypeClass *>(&loud), static_cast<TechnoTypeClass *>(&mute),
+		static_cast<TechnoTypeClass *>(&shown), static_cast<TechnoTypeClass *>(&hidden)};
+	Houses houses;
+	FakeBuilding & saws = Building(loud, houses.Own);
+	FakeBuilding & quiet = Building(mute, houses.Own);
+	FakeBuilding & banner = Building(shown, houses.Own);
+	FakeBuilding & secret = Building(hidden, houses.Own);
+	FakeInfantry man;
+	man.Owner = &houses.Own;
+	HouseClass * const player = HouseClass::CurrentPlayer;
+	HouseClass::CurrentPlayer = &houses.Own;
+	int const frame = Unsorted::CurrentFrame;
+	auto const real = Library::Delta3::Grinder_Fire;
+	Library::Delta3::Grinder_Fire = &Fired;
+
+	Read({Library::Id::Delta2}, ini, types);
+	CheckIs("Delta2: EnterGrinderSound=", Library::Delta3::Grinder_Sound(&mute, 7), 7);
+	Library::Delta3::Grinded(&saws, &man);
+	Check("Delta2: no weapon", fired.empty());
+
+	Read({Library::Id::Delta3}, ini, types);
+	CheckIs("no Grinding.Sound=: EnterGrinderSound=", Library::Delta3::Grinder_Sound(&loud, 7), 7);
+	CheckIs("Grinding.Sound=none: silent", Library::Delta3::Grinder_Sound(&mute, 7), -1);
+	Unsorted::CurrentFrame = 1000;
+	Library::Delta3::Grinded(&saws, &man);
+	Check("Grinding.Weapon=: on the grinder", fired.size() == 1 && fired[0].first == &saws
+		&& fired[0].second == &saw);
+	Unsorted::CurrentFrame = 1029;
+	Library::Delta3::Grinded(&saws, &man);
+	CheckIs("within its ROF=: not again", static_cast<int>(fired.size()), 1);
+	Unsorted::CurrentFrame = 1030;
+	Library::Delta3::Grinded(&saws, &man);
+	CheckIs("its ROF= passed: again", static_cast<int>(fired.size()), 2);
+	Library::Delta3::Grinded(&quiet, &man);
+	CheckIs("no Grinding.Weapon=: none", static_cast<int>(fired.size()), 2);
+
+	// The credits that came in, one text per grinder while it rises.
+	int const texts = Library::Gamma7::Cash_Texts();
+	houses.Own.Balance = 100;
+	Library::Delta3::Grind_Start(&banner);
+	houses.Own.Balance += 150;
+	Library::Delta3::Grinded(&banner, &man);
+	CheckIs("the refund shown", Library::Gamma7::Cash_Texts(), texts + 1);
+	Unsorted::CurrentFrame = 1040;
+	Library::Delta3::Grind_Start(&banner);
+	houses.Own.Balance += 75;
+	Library::Delta3::Grinded(&banner, &man);
+	CheckIs("a second soon after joins it", Library::Gamma7::Cash_Texts(), texts + 1);
+	Library::Delta3::Grinded(&banner, &man);
+	CheckIs("no Grind_Start: nothing", Library::Gamma7::Cash_Texts(), texts + 1);
+	Library::Delta3::Grind_Start(&secret);
+	houses.Own.Balance += 75;
+	Library::Delta3::Grinded(&secret, &man);
+	CheckIs(".Houses=enemies: not for its owner", Library::Gamma7::Cash_Texts(), texts + 1);
+	Library::Delta3::Grind_Start(&quiet);
+	houses.Own.Balance += 75;
+	Library::Delta3::Grinded(&quiet, &man);
+	CheckIs("no DisplayRefund=: nothing", Library::Gamma7::Cash_Texts(), texts + 1);
+	Unsorted::CurrentFrame = 1100;
+	Library::Delta3::Grind_Start(&banner);
+	houses.Own.Balance += 75;
+	Library::Delta3::Grinded(&banner, &man);
+	CheckIs("after it has gone: a new one", Library::Gamma7::Cash_Texts(), texts + 2);
+
+	Library::Delta3::Grinder_Fire = real;
+	fired.clear();
+	HouseClass::CurrentPlayer = player;
+	Unsorted::CurrentFrame = frame;
+	Library::Clear();
+	for (FakeBuilding * building : {&saws, &quiet, &banner, &secret}) {
+		building->InLimbo = true;
+		Library::Delta3::Forget_Grinder(building);
+	}
+	houses.Own.Buildings.Clear();
+}
+
+void TestHeal()
+{
+	UnitTypeClass & tankType = *new UnitTypeClass("D3GHTANK"); // kept
+	tankType.Strength = 200;
+	UnitTypeClass & beastType = *new UnitTypeClass("D3GHBEAST"); // kept
+	beastType.Strength = 200;
+	beastType.Organic = true;
+	InfantryTypeClass & manType = *new InfantryTypeClass("D3GHMAN"); // kept
+	manType.Strength = 200;
+	InfantryTypeClass & cyborgType = *new InfantryTypeClass("D3GHBORG"); // kept
+	cyborgType.Strength = 200;
+	UnitTypeClass & droneType = *new UnitTypeClass("D3GHDRONE"); // kept
+	droneType.Strength = 200;
+	AircraftTypeClass & jetType = *new AircraftTypeClass("D3GHJET"); // kept
+	jetType.Strength = 200;
+	CCINIClass ini;
+	ini.WriteString("General", "UnitsGainSelfHealCap", "2");
+	ini.WriteString("D3GHBORG", "SelfHealGainType", "units");
+	ini.WriteString("D3GHDRONE", "SelfHealGainType", " None ");
+	ini.WriteString("AudioVisual", "Pips.SelfHeal.Units", "21,22");
+	ini.WriteString("AudioVisual", "Pips.SelfHeal.Units.Offset", "40,-30");
+	auto const types = {static_cast<TechnoTypeClass *>(&tankType), static_cast<TechnoTypeClass *>(&beastType),
+		static_cast<TechnoTypeClass *>(&manType), static_cast<TechnoTypeClass *>(&cyborgType),
+		static_cast<TechnoTypeClass *>(&droneType), static_cast<TechnoTypeClass *>(&jetType)};
+	Houses houses;
+	houses.Own.UnitsSelfHeal = 3;
+	houses.Own.InfantrySelfHeal = 1;
+	RulesClass & rules = *RulesClass::Instance;
+	int const saved[4] = {rules.SelfHealUnitFrames, rules.SelfHealUnitAmount, rules.SelfHealInfantryFrames,
+		rules.SelfHealInfantryAmount};
+	rules.SelfHealUnitFrames = 10;
+	rules.SelfHealUnitAmount = 5;
+	rules.SelfHealInfantryFrames = 10;
+	rules.SelfHealInfantryAmount = 4;
+	int const frame = Unsorted::CurrentFrame;
+	Unsorted::CurrentFrame = 500;
+
+	FakeUnit tank;
+	tank.Type = &tankType;
+	FakeUnit beast;
+	beast.Type = &beastType;
+	FakeInfantry man;
+	man.Type = &manType;
+	FakeInfantry cyborg;
+	cyborg.Type = &cyborgType;
+	FakeUnit drone;
+	drone.Type = &droneType;
+	FakeAircraft jet;
+	jet.Type = &jetType;
+	std::vector<TechnoClass *> const all = {&tank, &beast, &man, &cyborg, &drone, &jet};
+	auto hurt = [&]() {
+		for (TechnoClass * techno : all) {
+			techno->Owner = &houses.Own;
+			techno->IsAlive = true;
+			techno->Health = 100;
+		}
+	};
+
+	Read({Library::Id::Delta2}, ini, types);
+	hurt();
+	Check("Delta2: gamemd heals", !Library::Delta3::Self_Heal(&tank) && tank.Health == 100);
+
+	Read({Library::Id::Delta3}, ini, types);
+	hurt();
+	for (TechnoClass * techno : all) {
+		Check("the series heals", Library::Delta3::Self_Heal(techno));
+	}
+	CheckIs("a vehicle: unit healing held to the cap (2 x 5)", tank.Health, 110);
+	CheckIs("an Organic= vehicle: infantry healing", beast.Health, 104);
+	CheckIs("a soldier: infantry healing", man.Health, 104);
+	CheckIs("SelfHealGainType=units: a soldier by unit healing", cyborg.Health, 110);
+	CheckIs("SelfHealGainType=none: nothing", drone.Health, 100);
+	CheckIs("an aircraft: never", jet.Health, 100);
+	tank.Health = 195;
+	Library::Delta3::Self_Heal(&tank);
+	CheckIs("held to what is missing", tank.Health, 200);
+	tank.Health = 100;
+	Unsorted::CurrentFrame = 503;
+	Library::Delta3::Self_Heal(&tank);
+	CheckIs("between periods: nothing", tank.Health, 100);
+	tank.Health = 0;
+	Unsorted::CurrentFrame = 500;
+	Library::Delta3::Self_Heal(&tank);
+	CheckIs("dead: nothing", tank.Health, 0);
+
+	// The sign.
+	bool show = false;
+	bool flash = false;
+	int pip = 0;
+	int x = 0;
+	int y = 0;
+	tank.Health = 100;
+	Unsorted::CurrentFrame = 503;
+	Library::Delta3::Heal_Pip(&tank, &show, &flash, &pip, &x, &y);
+	Check("a vehicle: shown, flashing while hurt", show && flash);
+	CheckIs("Pips.SelfHeal.Units=: the unit-healing frame", pip, 22);
+	Check("the offset moves it from gamemd's place", x == 38 + 7 && y == -32 + 2);
+	Library::Delta3::Heal_Pip(&man, &show, &flash, &pip, &x, &y);
+	Check("a soldier: the defaults", show && pip == 13 && x == 19 && y == -35);
+	Library::Delta3::Heal_Pip(&cyborg, &show, &flash, &pip, &x, &y);
+	CheckIs("a soldier by unit healing: its kind's second frame", pip, 20);
+	Library::Delta3::Heal_Pip(&drone, &show, &flash, &pip, &x, &y);
+	Check("none: no sign", !show && !flash);
+	Unsorted::CurrentFrame = 507;
+	tank.Health = 200;
+	Library::Delta3::Heal_Pip(&tank, &show, &flash, &pip, &x, &y);
+	Check("unhurt: shown, not flashing", show && !flash);
+
+	rules.SelfHealUnitFrames = saved[0];
+	rules.SelfHealUnitAmount = saved[1];
+	rules.SelfHealInfantryFrames = saved[2];
+	rules.SelfHealInfantryAmount = saved[3];
+	Unsorted::CurrentFrame = frame;
+	for (TechnoClass * techno : all) {
+		techno->Owner = nullptr;
+	}
+	Library::Clear();
+}
+
+} // namespace
+
+int main()
+{
+	static World world;
+	TestAccepts();
+	TestGrinded();
+	TestHeal();
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	std::printf("ok\n");
+	return 0;
+}

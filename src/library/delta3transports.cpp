@@ -214,18 +214,25 @@ void Auto_Fire(TechnoClass * techno, Keys const & keys)
 	}
 }
 
+// Whether AutoDeath= is due: out of ammo (a type with Ammo=), or
+// AfterDelay= frames after it was first asked.
+bool Death_Comes(TechnoClass * techno, Keys const & keys)
+{
+	bool due = keys.DeathNoAmmo && techno->GetTechnoType()->Ammo > 0 && techno->Ammo <= 0;
+	if (keys.DeathDelay > 0) {
+		auto const made = deathDue.try_emplace(techno, Unsorted::CurrentFrame + keys.DeathDelay);
+		due = due || Unsorted::CurrentFrame >= made.first->second;
+	}
+	return due;
+}
+
 // True when it was killed or removed.
 bool Auto_Death(TechnoClass * techno, Keys const & keys)
 {
 	if (keys.DeathBy == Death::None || !techno->IsAlive) {
 		return false;
 	}
-	bool due = keys.DeathNoAmmo && techno->GetTechnoType()->Ammo > 0 && techno->Ammo <= 0;
-	if (keys.DeathDelay > 0) {
-		auto const made = deathDue.try_emplace(techno, Unsorted::CurrentFrame + keys.DeathDelay);
-		due = due || Unsorted::CurrentFrame >= made.first->second;
-	}
-	if (!due) {
+	if (!Death_Comes(techno, keys)) {
 		return false;
 	}
 	deathDue.erase(techno);
@@ -333,6 +340,16 @@ bool Update_Techno(TechnoClass * techno)
 	Delete_Passengers(techno, *keys);
 	Auto_Fire(techno, *keys);
 	return Auto_Death(techno, *keys);
+}
+
+bool Death_Due(TechnoClass * techno)
+{
+	Keys const * const keys = techno != nullptr ? Keys_Of(techno->GetTechnoType()) : nullptr;
+	if (keys == nullptr || keys->DeathBy == Death::None || !techno->IsAlive || !Death_Comes(techno, *keys)) {
+		return false;
+	}
+	deathDue.erase(techno);
+	return true;
 }
 
 void Sync_Passengers(TechnoClass * transport)

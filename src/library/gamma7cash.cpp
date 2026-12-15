@@ -230,6 +230,23 @@ void Add_Shown_Text(int x, int y, int z, int amount, int offsetX, int offsetY)
 	}
 }
 
+void Merge_Shown_Text(int x, int y, int z, int amount, int offsetX, int offsetY)
+{
+	if (amount == 0) {
+		return;
+	}
+	int const now = Unsorted::CurrentFrame;
+	for (CashText & text : Texts) {
+		int const age = now - text.Born;
+		if (age >= 0 && age < TextLife && text.Where.X == x && text.Where.Y == y && text.Where.Z == z
+			&& text.OffsetX == offsetX && text.OffsetY == offsetY) {
+			text.Amount += amount;
+			return;
+		}
+	}
+	Texts.push_back(CashText{CoordStruct{x, y, z}, amount, now, offsetX, offsetY});
+}
+
 int Cash_Texts()
 {
 	return static_cast<int>(Texts.size());

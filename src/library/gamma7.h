@@ -395,6 +395,9 @@ void Add_Cash_Text(int x, int y, int z, int amount);
 // The same for Delta 3's TransactMoney.Display= (without Gamma 7), moved
 // by an offset in pixels.
 void Add_Shown_Text(int x, int y, int z, int amount, int offsetX, int offsetY);
+// The same, added to a text at that place and offset still rising (Delta
+// 3's Grinding.DisplayRefund=).
+void Merge_Shown_Text(int x, int y, int z, int amount, int offsetX, int offsetY);
 void Reset_Cash();
 
 // Spy effects (0.B; gamma7spy.cpp), with SpyEffect.Custom=yes

@@ -269,6 +269,8 @@ bool Parallel_Forbidden(BuildingClass const * factory)
 
 void Forget_Enhancer(TechnoClass const * techno)
 {
+	Forget_Grinder(techno); // batch d-6c
+	Forget_Limbo(techno);   // batch d-6d
 	if (enhancers.empty()) {
 		return;
 	}
