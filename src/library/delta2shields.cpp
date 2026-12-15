@@ -117,6 +117,9 @@ struct ShieldType
 	bool FlashGreen = true;       // HitFlash.Green=
 	bool FlashBlue = true;        // HitFlash.Blue=
 	bool FlashBlack = false;      // HitFlash.Black=
+	int TintColor = -1;           // Tint.Color= (0xRRGGBB)
+	double TintIntensity = 0.0;   // Tint.Intensity=
+	int TintHouses = Delta3::HousesAll; // Tint.VisibleToHouses=
 };
 
 // A warhead's timed Shield.Respawn.* or Shield.SelfHealing.* (Delta 3):
@@ -347,6 +350,7 @@ void Read_Type_4(ShieldType & type, INIClass * ini)
 	type.FlashGreen = ini->ReadBool(section, "HitFlash.Green", type.FlashGreen);
 	type.FlashBlue = ini->ReadBool(section, "HitFlash.Blue", type.FlashBlue);
 	type.FlashBlack = ini->ReadBool(section, "HitFlash.Black", type.FlashBlack);
+	Delta4::Read_Tint(ini, section, &type.TintColor, &type.TintIntensity, &type.TintHouses);
 }
 
 void Read_Type(ShieldType & type, INIClass * ini)
@@ -1433,6 +1437,19 @@ int Shield_Strength(TechnoClass const * techno)
 {
 	Shield const * const shield = Shield_Of(techno);
 	return shield != nullptr ? shield->Strength : -1;
+}
+
+bool Shield_Tint(TechnoClass const * techno, int * color, double * intensity, int * houses)
+{
+	Shield const * const shield = Shields.empty() ? nullptr : Shield_Of(techno);
+	if (shield == nullptr || shield->Broken || shield->Removed || shield->Type == nullptr
+		|| (shield->Type->TintColor < 0 && shield->Type->TintIntensity == 0.0)) {
+		return false;
+	}
+	*color = shield->Type->TintColor;
+	*intensity = shield->Type->TintIntensity;
+	*houses = shield->Type->TintHouses;
+	return true;
 }
 
 char const * Shield_Type_Name(TechnoClass const * techno)

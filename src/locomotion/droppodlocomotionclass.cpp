@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -223,12 +224,16 @@ bool OPENYR_SYSTEM_CALL DropPodLocomotionClass::Process()
 	// along DropPodAngle: down, and toward the destination along X (from
 	// the east; from the west when it came from outside the map).
 	int speed = object->GetHeight() / 10 + 2; // slot 114
-	int const least = rules->DropPodSpeed;  // +0x5AC
+	// LIBRARY Delta4 DropPod.Speed=, DropPod.Angle=, DropPod.Weapon= and
+	// the rest by type (Phobos 0.4), here and below.
+	int const least = Library::Points ? Library::Delta4::Pod_Speed(techno, rules->DropPodSpeed)
+		: rules->DropPodSpeed;  // +0x5AC
 	if (least > speed) {
 		speed = least;
 	}
 	double const step = static_cast<double>(speed);
-	double const angle = rules->DropPodAngle; // +0x5B0
+	double const angle = Library::Points ? Library::Delta4::Pod_Angle(techno, rules->DropPodAngle)
+		: rules->DropPodAngle; // +0x5B0
 	if (OutOfMap) { // +0x1C
 		at.X = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(angle), step), static_cast<double>(at.X))); // 0x4CAD00
 	} else {
@@ -239,12 +244,14 @@ bool OPENYR_SYSTEM_CALL DropPodLocomotionClass::Process()
 	if (object->GetHeight() > 0) {
 		// Still falling.
 		object->SetLocation(at); // slot 109
-		WeaponTypeClass * const weapon = rules->DropPodWeapon; // +0x5A4
+		WeaponTypeClass * const weapon = Library::Points ? Library::Delta4::Pod_Weapon(techno, rules->DropPodWeapon)
+			: rules->DropPodWeapon; // +0x5A4
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma6 [General] DropPodTrailer= (Ares 0.7): the
 			// trailer with or without the weapon, in place of the smoke
-			// below.
-			Library::Gamma6::Drop_Pod_Trailer(before);
+			// below; Delta4 DropPod.Trailer= and its .Attached= and
+			// .SpawnDelay= (Phobos 0.4).
+			Library::Delta4::Pod_Trailer(techno, before);
 		}
 		if (weapon == nullptr) {
 			return true;
@@ -257,7 +264,9 @@ bool OPENYR_SYSTEM_CALL DropPodLocomotionClass::Process()
 				new AnimClass(AnimTypeClass::ArrayItems[smoke], before, 0, 1, 0x600, 0, false); // 0x421EA0
 			}
 		}
-		if (Unsorted::CurrentFrame % 3 == 0) {
+		// (LIBRARY Delta4 DropPod.Weapon.HitLandOnly= (Phobos 0.4): not
+		// while falling.)
+		if (Unsorted::CurrentFrame % 3 == 0 && !(Library::Points && !Library::Delta4::Pod_Falls_Firing(techno))) {
 			// The pod fires at the ground around its destination unless the
 			// object nearest there is a friend.
 			CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{DestinationCoords.X, DestinationCoords.Y}); // 0x565730
@@ -285,6 +294,12 @@ bool OPENYR_SYSTEM_CALL DropPodLocomotionClass::Process()
 	object->SetHeight(0); // slot 115
 	CoordStruct const landed = object->Location;
 	object->Limbo(); // slot 53
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 DropPod.Weapon.HitLandOnly= (Phobos 0.4): the one
+		// shot where it came down.
+		Library::Delta4::Pod_Landing_Shot(techno, landed, DestinationCoords,
+			Library::Delta4::Pod_Weapon(techno, rules->DropPodWeapon));
+	}
 	AddRef();
 	FootClass * const foot = static_cast<FootClass *>(object);
 	if (foot->Locomotor != nullptr) { // +0x674
@@ -301,8 +316,13 @@ bool OPENYR_SYSTEM_CALL DropPodLocomotionClass::Process()
 		Release();
 		return true;
 	}
-	new AnimClass(rules->DropPodPuff, landed, 0, 1, 0x600, 0, false);                     // +0x4C
-	new AnimClass(rules->DropPod.Items[OutOfMap ? 1 : 0], landed, 0, 1, 0x600, 0, false); // +0x108
+	// LIBRARY Delta4 DropPod.Puff=, DropPod.GroundAnim= (Phobos 0.4).
+	new AnimClass(Library::Points ? Library::Delta4::Pod_Puff(techno, rules->DropPodPuff) : rules->DropPodPuff,
+		landed, 0, 1, 0x600, 0, false); // +0x4C
+	new AnimClass(Library::Points
+			? Library::Delta4::Pod_Ground(techno, OutOfMap ? 1 : 0, rules->DropPod.Items[OutOfMap ? 1 : 0])
+			: rules->DropPod.Items[OutOfMap ? 1 : 0],
+		landed, 0, 1, 0x600, 0, false); // +0x108
 	object->Mark(MarkType::Down);                // slot 73
 	object->SetHeight(0);                        // slot 115
 	techno->EnterIdleMode(false, true);          // slot 289
@@ -322,8 +342,14 @@ void OPENYR_SYSTEM_CALL DropPodLocomotionClass::Move_To(CoordStruct to)
 	DestinationCoords = to;
 	DestinationCoords.Z = MapClass::Instance.GetZPos(DestinationCoords); // 0x578080
 	RulesClass const * const rules = RulesClass::Instance;
-	int const height = rules->DropPodHeight; // +0x5A8
-	double const angle = rules->DropPodAngle; // +0x5B0
+	// LIBRARY Delta4 DropPod.Height=, DropPod.Angle=,
+	// DropPod.AtmosphereEntry= (Phobos 0.4).
+	int const height = Library::Points
+		? Library::Delta4::Pod_Height(static_cast<TechnoClass const *>(LinkedTo), rules->DropPodHeight)
+		: rules->DropPodHeight; // +0x5A8
+	double const angle = Library::Points
+		? Library::Delta4::Pod_Angle(static_cast<TechnoClass const *>(LinkedTo), rules->DropPodAngle)
+		: rules->DropPodAngle; // +0x5B0
 	// The pod starts DropPodHeight up, back along DropPodAngle: east of
 	// the destination, or west when that is outside the map.
 	CoordStruct start{DestinationCoords.X, DestinationCoords.Y, DestinationCoords.Z + height};
@@ -339,7 +365,10 @@ void OPENYR_SYSTEM_CALL DropPodLocomotionClass::Move_To(CoordStruct to)
 		object->SetLocation(start);
 		DirStruct const facing{0x8000, 0};
 		static_cast<TechnoClass *>(object)->PrimaryFacing.SetCurrent(facing); // +0x388; 0x4C9300
-		new AnimClass(rules->AtmosphereEntry, start, 0, 1, 0x600, 0, false); // +0x354
+		new AnimClass(Library::Points
+				? Library::Delta4::Pod_Entry(static_cast<TechnoClass const *>(object), rules->AtmosphereEntry)
+				: rules->AtmosphereEntry,
+			start, 0, 1, 0x600, 0, false); // +0x354
 	} else {
 		// Asked once more, the answer not looked at.
 		object->Unlimbo(start, static_cast<DirType>(0x80));

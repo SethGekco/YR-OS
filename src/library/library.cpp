@@ -418,6 +418,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 			Delta3::Read_Limbo_Keys(type, ini);
 			Delta4::Read_Super_Keys(type, ini);
 			Delta4::Read_Super_Launch_Keys(type, ini);
+			Delta4::Read_Super_Converts(type, ini);
 			Delta4::Read_Designator_Shown(type, ini);
 			Delta4::Read_Super_Tab(type, ini);
 		}

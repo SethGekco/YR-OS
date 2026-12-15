@@ -166,6 +166,9 @@ void Reset_Spies();
 // share; spotlights, attached effects and the 2.0 deploying in the air or
 // on hover locomotors are not changed.
 bool Convert(TechnoClass * techno, TechnoTypeClass * to);
+// Change_Type: Convert's work whatever the series is (Delta 4's
+// conversions, which need no Ares).
+bool Change_Type(TechnoClass * techno, TechnoTypeClass * to);
 void Read_Convert_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Promoted(TechnoClass * techno, int was, int now);
 bool Deploy_Converted(UnitClass * unit);

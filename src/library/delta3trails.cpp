@@ -4,7 +4,10 @@
 // IgnoreVertical=, IsIntense=, CloakVisible=; Delta 4 (Phobos 0.4)
 // CloakVisible.DetectedOnly= (no): a CloakVisible= trail of a cloaked
 // techno only where the player at this computer detects it (Delta 4's
-// Text_Hidden: not hidden to that player). A TechnoType's art
+// Text_Hidden: not hidden to that player); Delta 4 DropPodOnly= (no): a
+// trail drawn only while its techno falls in a drop pod, where a
+// soldier's other trails are not drawn (Delta 4's Pod_Falling). A
+// TechnoType's art
 // LaserTrailN.Type=, LaserTrailN.FLH=, LaserTrailN.IsOnTurret= (N from 0
 // until a Type is missing); a projectile's art LaserTrail.Types=; a
 // VoxelAnim's rules LaserTrail.Types=. delta3.h.
@@ -55,6 +58,7 @@ struct TrailType
 	bool Intense = false;               // IsIntense=
 	bool CloakVisible = false;          // CloakVisible=
 	bool DetectedOnly = false;          // CloakVisible.DetectedOnly= (Delta 4)
+	bool DropPodOnly = false;           // DropPodOnly= (Delta 4)
 };
 
 struct TrailSpec
@@ -129,6 +133,7 @@ TrailType const * Trail_Type(char const * name)
 	type.Intense = art.ReadBool(name, "IsIntense", type.Intense);
 	type.CloakVisible = art.ReadBool(name, "CloakVisible", type.CloakVisible);
 	type.DetectedOnly = Delta_Series() >= 4 && art.ReadBool(name, "CloakVisible.DetectedOnly", type.DetectedOnly);
+	type.DropPodOnly = Delta_Series() >= 4 && art.ReadBool(name, "DropPodOnly", type.DropPodOnly);
 	return &type;
 }
 
@@ -289,6 +294,9 @@ void Update_Trails(ObjectClass * object)
 		house = static_cast<VoxelAnimClass const *>(object)->OwnerHouse;
 	}
 	bool const cloaked = techno != nullptr && techno->CloakState != 0;
+	// Delta 4: falling in a drop pod.
+	bool const podded = techno != nullptr && Delta4::Pod_Falling(techno);
+	bool const soldier = techno != nullptr && techno->WhatAmI() == AbstractType::Infantry;
 	for (std::size_t index = 0; index < list.size(); ++index) {
 		TrailSpec const & spec = list[index];
 		TrailState & state = trail[index];
@@ -306,7 +314,8 @@ void Update_Trails(ObjectClass * object)
 		}
 		bool const vertical = point.X == state.Last.X && point.Y == state.Last.Y;
 		bool const shown = spec.Type->CloakVisible && !(spec.Type->DetectedOnly && Delta4::Text_Hidden(techno));
-		if (!(spec.Type->IgnoreVertical && vertical) && !(cloaked && !shown)) {
+		bool const podHidden = spec.Type->DropPodOnly ? !podded : podded && soldier;
+		if (!(spec.Type->IgnoreVertical && vertical) && !(cloaked && !shown) && !podHidden) {
 			Draw_Segment(*spec.Type, house, state.Last, point);
 		}
 		state.Last = point;

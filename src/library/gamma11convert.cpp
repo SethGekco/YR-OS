@@ -169,7 +169,12 @@ void Read_Convert_Keys(TechnoTypeClass const * type, INIClass * ini)
 
 bool Convert(TechnoClass * techno, TechnoTypeClass * to)
 {
-	if (!In_Series() || techno == nullptr || to == nullptr || techno->Owner == nullptr) {
+	return In_Series() && Change_Type(techno, to);
+}
+
+bool Change_Type(TechnoClass * techno, TechnoTypeClass * to)
+{
+	if (techno == nullptr || to == nullptr || techno->Owner == nullptr) {
 		return false;
 	}
 	TechnoTypeClass * const from = techno->GetTechnoType();

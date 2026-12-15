@@ -271,6 +271,11 @@ void TechnoClass::DrawObject(SHPStruct * shape, int frame, Point2D const * locat
 			&& Airstrike->Target == static_cast<ObjectClass const *>(this))) { // +0x50
 		light = GetAirstrikeTintIntensity(GetInvulnerabilityTintIntensity(light)); // 0x70E380, 0x70E4B0
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 Tint.Color=, Tint.Intensity= (Phobos 0.4).
+		light = Library::Delta4::Shape_Light(this, light);
+		tint = Library::Delta4::Shape_Tint(this, tint);
+	}
 	CoordStruct coords;
 	GetCoords(&coords);
 	int const shownTint = MapClass::Instance.GetCellAt(CellOf(coords))->IsShrouded() ? 0 : tint; // 0x487950

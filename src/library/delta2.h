@@ -317,6 +317,10 @@ void Convert_Shield(TechnoClass const * from, TechnoClass const * to);
 // The techno's end (its destructor); its shield's strength (-1 for none).
 void Forget_Shield(TechnoClass const * techno);
 int Shield_Strength(TechnoClass const * techno);
+// Delta 4 (Phobos 0.4): a standing shield's Tint.Color= (0xRRGGBB, -1 for
+// none), Tint.Intensity= and Tint.VisibleToHouses=; false without a shield
+// or a tint (delta4tint.cpp).
+bool Shield_Tint(TechnoClass const * techno, int * color, double * intensity, int * houses);
 
 // Forgets the shield types and every shield (Library::Clear).
 void Reset_Shields();

@@ -1023,9 +1023,11 @@ int Curtain_Color(TechnoClass const * techno, int color)
 unsigned Tint_Word(int index)
 {
 	ColorStruct const & colour = RulesClass::Instance->ColorAdd[index];
-	unsigned const red = colour.R;
-	unsigned const green = colour.G;
-	unsigned const blue = colour.B;
+	return Pack_Tint(colour.R, colour.G, colour.B);
+}
+
+unsigned Pack_Tint(unsigned red, unsigned green, unsigned blue)
+{
 	int const mode = Drawing::GetColorMode();
 	unsigned word = 0;
 	if (mode == 2) {
@@ -1050,15 +1052,17 @@ int Effect_Tint(TechnoClass const * techno, int tint)
 	if (techno->Berzerk) {
 		word |= Tint_Word(RulesClass::Instance->BerserkColor);
 	}
-	return static_cast<int>(word);
+	// Tint.Color= (delta4tint.cpp).
+	return Type_Tint(techno, static_cast<int>(word));
 }
 
 int Effect_Light(TechnoClass const * techno, int light)
 {
-	if (!In_Series() || techno == nullptr || !techno->IsIronCurtained()) {
+	if (!In_Series() || techno == nullptr) {
 		return light;
 	}
-	return techno->GetEffectTintIntensity(light);
+	// Tint.Intensity= (delta4tint.cpp).
+	return Type_Light(techno, techno->IsIronCurtained() ? techno->GetEffectTintIntensity(light) : light);
 }
 
 ObjectClass * Anim_Building(AnimClass const * anim, ObjectClass * found)

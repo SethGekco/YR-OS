@@ -391,6 +391,11 @@ bool FootClass::SetOwningHouse(HouseClass * house, bool announce)
 		CellStruct cell;
 		RemoveSensorsAt(*GetMapCoords(&cell)); // slot 110; slot 315
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 Convert.HumanToComputer=, Convert.ComputerToHuman=
+		// (Phobos 0.4): who controlled it before.
+		Library::Delta4::Owner_Changing(this);
+	}
 	bool const changed = TechnoClass::SetOwningHouse(house, true); // 0x7014A0
 	if (changed) {
 		if (Owner->IsHumanPlayer && Team != nullptr) { // +0x21C, +0x1EC; +0x5D4
@@ -401,8 +406,10 @@ bool FootClass::SetOwningHouse(HouseClass * house, bool announce)
 			LastMapCoords = *GetMapCoords(&cell); // +0x55C
 		}
 		if constexpr (Library::Points) {
-			// LIBRARY Delta4 (Phobos 0.4): none of the old owner's orders.
+			// LIBRARY Delta4 (Phobos 0.4): none of the old owner's orders;
+			// the type for its new controller.
 			Library::Delta4::Drop_Orders(this);
+			Library::Delta4::Owner_Changed(this);
 		}
 	}
 	if (GetTechnoType()->SensorsSight != 0) {

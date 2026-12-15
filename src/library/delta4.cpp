@@ -276,6 +276,7 @@ void Read_Warhead(WarheadTypeClass const * warhead, INIClass * ini)
 	Read_Revenge_Warhead(warhead, ini);
 	Read_Light_Keys(warhead, ini);
 	Read_Crate_Keys(warhead, ini);
+	Read_Warhead_Converts(warhead, ini);
 	if (!In_Series() || warhead == nullptr || ini == nullptr || !ini->Exists(warhead->ID, "EffectsRequireVerses")) {
 		return;
 	}
@@ -334,6 +335,9 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Insignia_Keys(type, ini);
 	Read_Disguise_Keys(type, ini);
 	Read_Zone_Keys(type, ini);
+	Read_Pod_Keys(type, ini);
+	Read_Owner_Converts(type, ini);
+	Read_Tint_Keys(type, ini);
 }
 
 void Reset()
@@ -343,6 +347,9 @@ void Reset()
 	Reset_Damage();
 	Reset_Detonation();
 	Reset_Weapons();
+	Reset_Pods();
+	Reset_Converts();
+	Reset_Tints();
 	Reset_Technos();
 	Reset_Toggles();
 	Reset_Production();

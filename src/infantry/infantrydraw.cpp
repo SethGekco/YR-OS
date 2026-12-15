@@ -230,7 +230,9 @@ void InfantryClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 		// shadow point, tinted, then the pod. (The executable looks up the
 		// cell under the map coordinates twice between the two and does
 		// not use the answers.)
-		SHPStruct * const pod = static_cast<SHPStruct *>(MixFileClass::Retrieve("POD.SHP", false)); // 0x825530
+		// LIBRARY Delta4 DropPod.AirImage= (Phobos 0.4): the type's shape.
+		SHPStruct * const pod = static_cast<SHPStruct *>(Library::Points ? Library::Delta4::Pod_Image(this)
+			: MixFileClass::Retrieve("POD.SHP", false)); // 0x825530
 		Point2D const offset = Locomotor->Shadow_Point(); // ILocomotion slot 12
 		Point2D const shadow{location->X + offset.X, location->Y + offset.Y};
 		int const shadowDepth = GetZAdjustment() - 2; // slot 187

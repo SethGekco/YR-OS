@@ -368,6 +368,8 @@ void Super_Launched(SuperClass * super, CellStruct const & cell)
 	if (!In_Series() || super == nullptr) {
 		return;
 	}
+	// ConvertN.*= (delta4convert.cpp).
+	Super_Convert(super);
 	Super_Keys const * const keys = Keys_Of(super->Type);
 	if (keys == nullptr) {
 		return;

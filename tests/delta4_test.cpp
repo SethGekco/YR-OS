@@ -39,6 +39,9 @@
 #include "ebolt/ebolt.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "game/globals.h"
+#include "graphics/matrix3d.h"
+#include "graphics/voxeldraw.h"
+#include "graphics/voxeltables.h"
 #include "particle/particletypeclass.h"
 #include "particle/particlesystemtypeclass.h"
 #include "map/mapclass.h"
@@ -2211,6 +2214,43 @@ void TestDeath()
 
 // Wave 4p: buildup, selling, the selection flash, the timer's blink and
 // the airstrike's spawn.
+// [AudioVisual] VoxelLightSource= (delta4looks.cpp Voxel_Light): a world
+// direction turned into the voxel camera's frame; gamemd's own light is
+// about 0.201,-0.907,-0.362 in the world (the page); Delta 3 and a reset
+// keep or bring back gamemd's.
+void TestVoxelLight()
+{
+	Init_Voxel_Tables();
+	VoxelDraw::SetLightAngle(0.7853749990463257F);
+	Vector3D<float> const start = Unsorted::VoxelLightSource;
+	auto near = [](Vector3D<float> const & a, Vector3D<float> const & b, float within) {
+		return std::fabs(a.X - b.X) <= within && std::fabs(a.Y - b.Y) <= within && std::fabs(a.Z - b.Z) <= within;
+	};
+	CCINIClass ini;
+	ini.WriteString("AudioVisual", "VoxelLightSource", "0.201,-0.907,-0.362");
+	Series(Library::Id::Delta3);
+	Library::Delta4::Read_Looks_Rules(&ini);
+	Check("delta3: gamemd's light", near(Unsorted::VoxelLightSource, start, 0.0f));
+	Series(Library::Id::Delta4);
+	Library::Delta4::Read_Looks_Rules(&ini);
+	Check("delta4: the page's vanilla direction, about gamemd's light",
+		near(Unsorted::VoxelLightSource, start, 0.01f) && !near(Unsorted::VoxelLightSource, start, 0.0f));
+	ini.WriteString("AudioVisual", "VoxelLightSource", "0.402,-1.814,-0.724");
+	Library::Delta4::Read_Looks_Rules(&ini);
+	Check("delta4: only the direction counts", near(Unsorted::VoxelLightSource, start, 0.01f));
+	ini.WriteString("AudioVisual", "VoxelLightSource", "0,0,1");
+	Library::Delta4::Read_Looks_Rules(&ini);
+	Matrix3D const & camera = VoxelDefaultMatrix;
+	Check("delta4: straight up, the camera's third column",
+		near(Unsorted::VoxelLightSource, Vector3D<float>{camera.row[0][2], camera.row[1][2], camera.row[2][2]}, 0.0001f));
+	ini.WriteString("AudioVisual", "VoxelLightSource", "0,0,0");
+	Library::Delta4::Read_Looks_Rules(&ini);
+	Check("delta4: no direction, kept", near(Unsorted::VoxelLightSource,
+		Vector3D<float>{camera.row[0][2], camera.row[1][2], camera.row[2][2]}, 0.0001f));
+	Library::Clear();
+	Check("a reset: gamemd's light again", near(Unsorted::VoxelLightSource, start, 0.0f));
+}
+
 void TestLooks()
 {
 	BuildingTypeClass & yard = *new BuildingTypeClass("D4PYARD"); // kept
@@ -4113,6 +4153,7 @@ int main()
 	TestRevenge();
 	TestDeath();
 	TestLooks();
+	TestVoxelLight();
 	TestLanding();
 	TestWakes();
 	TestPickupVoice();

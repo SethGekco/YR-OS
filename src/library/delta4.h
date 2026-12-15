@@ -224,6 +224,47 @@ void Read_Weapon_Firing(WeaponTypeClass const * weapon, INIClass * ini);
 void Read_Techno_Weapons(TechnoTypeClass const * type, INIClass * ini);
 void Read_Combat(CCINIClass * ini);
 void Reset_Weapons();
+// Drop pods by type (delta4droppod.cpp): a TechnoType's DropPod.* keys
+// (Read_Pod_Keys) in place of the rules' for its pod (Pod_Angle, Pod_Speed,
+// Pod_Height, Pod_Weapon, Pod_Puff, Pod_Ground with 0 from the east and 1
+// from the west, Pod_Entry: `stock` when not given), the soldier's pod
+// shape (Pod_Image, POD.SHP when none), the trailer each frame it falls
+// (Pod_Trailer, Gamma 6's before Delta 4), whether the weapon fires while
+// falling (Pod_Falls_Firing) or once where it lands (Pod_Landing_Shot),
+// and whether an object fell in a pod this frame or the last
+// (Pod_Falling).
+void Read_Pod_Keys(TechnoTypeClass const * type, INIClass * ini);
+double Pod_Angle(TechnoClass const * techno, double stock);
+int Pod_Speed(TechnoClass const * techno, int stock);
+int Pod_Height(TechnoClass const * techno, int stock);
+WeaponTypeClass * Pod_Weapon(TechnoClass const * techno, WeaponTypeClass * stock);
+AnimTypeClass * Pod_Puff(TechnoClass const * techno, AnimTypeClass * stock);
+AnimTypeClass * Pod_Ground(TechnoClass const * techno, int which, AnimTypeClass * stock);
+AnimTypeClass * Pod_Entry(TechnoClass const * techno, AnimTypeClass * stock);
+void * Pod_Image(TechnoClass const * techno);
+void Pod_Trailer(TechnoClass * techno, CoordStruct const & where);
+bool Pod_Falls_Firing(TechnoClass const * techno);
+void Pod_Landing_Shot(TechnoClass * techno, CoordStruct const & landed, CoordStruct const & destination, WeaponTypeClass * weapon);
+bool Pod_Falling(ObjectClass const * object);
+void Reset_Pods();
+// Type conversion (delta4convert.cpp; Gamma 11's Change_Type): a warhead's or
+// a superweapon's ConvertN.From=, .To=, .AffectedHouses= pairs
+// (Read_Warhead_Converts, Read_Super_Converts; a techno takes only the first
+// pair that has it); Warhead_Converts, whether a warhead has any, and
+// Warhead_Convert one techno it reaches (Delta 2's Detonated, by `house`,
+// the firer's); Super_Convert every techno on launch (Super_Launched; the
+// number converted); a TechnoType's Convert.HumanToComputer= and
+// Convert.ComputerToHuman= (Read_Owner_Converts) on a change of hands
+// (FootClass::SetOwningHouse: Owner_Changing before it, Owner_Changed after).
+void Read_Warhead_Converts(WarheadTypeClass const * warhead, INIClass * ini);
+void Read_Super_Converts(SuperWeaponTypeClass const * type, INIClass * ini);
+void Read_Owner_Converts(TechnoTypeClass const * type, INIClass * ini);
+bool Warhead_Converts(WarheadTypeClass const * warhead);
+bool Warhead_Convert(WarheadTypeClass const * warhead, HouseClass const * house, TechnoClass * techno);
+int Super_Convert(SuperClass const * super);
+void Owner_Changing(TechnoClass const * techno);
+void Owner_Changed(TechnoClass * techno);
+void Reset_Converts();
 // [Weapon] Burst.FireWithinSequence= (InfantryClass::UpdateFiring): the
 // frame of the firing sequence a soldier's later burst shot leaves on
 // (Burst_Fire_Frame; `fireFrame` when none), and after a shot the next
@@ -800,6 +841,24 @@ int Curtain_Color(TechnoClass const * techno, int color);
 // Delta 4 or when no building has the animation.
 int Effect_Tint(TechnoClass const * techno, int tint);
 int Effect_Light(TechnoClass const * techno, int light);
+// Pack_Tint (delta4fixes.cpp): a tint's red, green and blue in the
+// [ColorAdd] scale (0-31, 0-63, 0-31) packed for the screen's colour mode,
+// as the drawing code packs a [ColorAdd] entry.
+unsigned Pack_Tint(unsigned red, unsigned green, unsigned blue);
+// Custom tint (delta4tint.cpp): a TechnoType's or a shield type's
+// Tint.Color=, Tint.Intensity=, Tint.VisibleToHouses= (Read_Tint: false
+// when none is given; Read_Tint_Keys a TechnoType's). Type_Tint or's the
+// colours into a tint word, Type_Light adds the intensities (times 1000)
+// to a light, for the houses that see them (UnitClass::DrawAsVXL; Effect_Tint
+// and Effect_Light); Shape_Tint, Shape_Light the same but for a vehicle,
+// lit when put on the screen (TechnoClass::DrawObject).
+bool Read_Tint(INIClass * ini, char const * section, int * color, double * intensity, int * houses);
+void Read_Tint_Keys(TechnoTypeClass const * type, INIClass * ini);
+int Type_Tint(TechnoClass const * techno, int tint);
+int Type_Light(TechnoClass const * techno, int light);
+int Shape_Tint(TechnoClass const * techno, int tint);
+int Shape_Light(TechnoClass const * techno, int light);
+void Reset_Tints();
 ObjectClass * Anim_Building(AnimClass const * anim, ObjectClass * found);
 // Lunar_Fixes (delta4fixes.cpp; IsometricTileTypeClass::LoadTiles): from
 // Delta 4 lunarmd.ini's [General] ApplyLunarFixes=yes keeps the
@@ -1011,6 +1070,11 @@ void Read_Power_Up_Art(BuildingTypeClass * type, INIClass * art, char const * im
 void Read_Looks_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Read_Anim_Sounds(AnimTypeClass const * type, INIClass * ini);
 void Read_Looks_Rules(CCINIClass * ini);
+// Voxel_Light (delta4looks.cpp, by Read_Looks_Rules): [AudioVisual]
+// VoxelLightSource= as a direction in the world, turned into the voxel
+// camera's frame as gamemd's light is (false for no direction or before
+// Delta 4); Reset_Looks puts gamemd's back.
+bool Voxel_Light(double x, double y, double z);
 // Retint_Fix (Delta 3's Retint_Cells): [AudioVisual] UseRetintFix= (yes);
 // false skips Delta 3's light-source rebuild after a map retint.
 bool Retint_Fix();

@@ -3,7 +3,8 @@
 // moved its SegmentLength=, with its colour, glow, thickness, IsIntense=
 // and FadeDuration=; none while cloaked without CloakVisible=; a break
 // in limbo. A projectile's LaserTrail.Types= with IgnoreVertical=. Delta 2
-// draws none. The hooks (TechnoClass::Update through Update_Techno,
+// draws none. Delta 4 (Phobos 0.4): a soldier in a drop pod and
+// DropPodOnly=. The hooks (TechnoClass::Update through Update_Techno,
 // BulletClass::Update, VoxelAnimClass::Update, the destructors,
 // VoxelAnimTypeClass::LoadFromINI) are checked by the code review.
 // Expected values by hand.
@@ -14,7 +15,10 @@
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "laserdraw/laserdrawclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "unittype/unittypeclass.h"
 
@@ -184,6 +188,56 @@ void TestDetectedOnly(HouseClass & house)
 	Clear_Lasers(before);
 }
 
+// Delta 4 (Phobos 0.4) DropPodOnly=: a soldier falling in a drop pod draws
+// only its DropPodOnly= trails, and those only then.
+void TestDropPodOnly(HouseClass & house)
+{
+	InfantryTypeClass & trooper = *new InfantryTypeClass("D4TPOD"); // kept
+	CCINIClass & art = CCINIClass::INI_Art;
+	art.WriteString("D4TPODONLY", "DropPodOnly", "yes");
+	art.WriteString("D4TPODONLY", "SegmentLength", "100");
+	art.WriteString("D4TPLAIN", "SegmentLength", "100");
+	art.WriteString(trooper.ImageFile, "LaserTrail0.Type", "D4TPODONLY");
+	art.WriteString(trooper.ImageFile, "LaserTrail1.Type", "D4TPLAIN");
+	CCINIClass rules;
+	FakeInfantry & soldier = *new FakeInfantry; // kept
+	soldier.Type = &trooper;
+	soldier.Owner = &house;
+	soldier.IsOnMap = true;
+	soldier.InLimbo = false;
+	soldier.Location = CoordStruct{20 * 256, 20 * 256, 900};
+	int const before = LaserDrawClass::Array.Count;
+	using Library::Delta3::Update_Trails;
+	auto step = [&](bool falling) {
+		if (falling) {
+			// The pod's frame: its trailer asked (frame 7, no trailer made).
+			Library::Delta4::Pod_Trailer(&soldier, soldier.Location);
+		}
+		soldier.Location.X += 150;
+		Update_Trails(&soldier);
+		return LaserDrawClass::Array.Count;
+	};
+	Unsorted::CurrentFrame = 7;
+	Series(Library::Id::Delta3);
+	Library::Read_Techno_Type(&trooper, &rules);
+	Update_Trails(&soldier);
+	CheckIs("delta3: falling, both drawn (DropPodOnly= not read)", step(true), before + 2);
+	Library::Delta3::Forget_Trails(&soldier);
+	Series(Library::Id::Delta4);
+	Library::Read_Techno_Type(&trooper, &rules);
+	Update_Trails(&soldier);
+	CheckIs("delta4: falling, only the DropPodOnly= one", step(true), before + 3);
+	Unsorted::CurrentFrame = 8;
+	CheckIs("delta4: the next frame still falling", step(false), before + 4);
+	Unsorted::CurrentFrame = 10;
+	CheckIs("delta4: landed, only the other one", step(false), before + 5);
+	Check("delta4: the other one's segment", Last() != nullptr && Last()->Source.X == 20 * 256 + 450);
+	Library::Delta3::Forget_Trails(&soldier);
+	Library::Clear();
+	Unsorted::CurrentFrame = 0;
+	Clear_Lasers(before);
+}
+
 void TestProjectile()
 {
 	BulletTypeClass & rocket = *new BulletTypeClass("D3TROCKET"); // kept
@@ -225,6 +279,7 @@ int main()
 	house.ArrayIndex = 0;
 	TestUnit(house);
 	TestDetectedOnly(house);
+	TestDropPodOnly(house);
 	TestProjectile();
 	Library::Clear();
 	if (failures != 0) {

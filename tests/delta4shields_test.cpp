@@ -9,13 +9,16 @@
 // ReplaceOnly=); a timed Shield.SelfHealing.Rate= moving the running timer
 // as far through as it was, Shield.SelfHealing.RestartTimer= (0.4's name)
 // starting it again; Delta 3 left as it was. The hit flash, the condition
-// thresholds' pips and animations are checked by the code review.
+// thresholds' pips and animations are checked by the code review. Tint.*=
+// on TechnoTypes and shield types (delta4tint.cpp).
 #include "w10a_world.h"
 #include "fakes.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta2.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -281,6 +284,94 @@ void Test(World & world)
 	Library::Clear();
 }
 
+// Tint.Color=, Tint.Intensity=, Tint.VisibleToHouses= (delta4tint.cpp)
+// on a TechnoType and on a shield type, for the houses that see them; a
+// vehicle's shape tinted when put on the screen, not when drawn.
+void TestTint(World & world)
+{
+	world.Reset();
+	Unsorted::CurrentFrame = 1000;
+	HouseTypeClass & country = *new HouseTypeClass("D4TLAND"); // kept
+	auto house = std::make_unique<HouseClass>();
+	house->Type = &country;
+	house->ArrayIndex = 0;
+	house->Allies = 0;
+	auto foe = std::make_unique<HouseClass>();
+	foe->Type = &country;
+	foe->ArrayIndex = 1;
+	foe->Allies = 0;
+	UnitTypeClass & tinted = *new UnitTypeClass("D4TTINTED");   // kept
+	UnitTypeClass & glowing = *new UnitTypeClass("D4TGLOWING"); // kept
+	InfantryTypeClass & guard = *new InfantryTypeClass("D4TGUARD"); // kept
+	WarheadTypeClass & gun = *new WarheadTypeClass("D4TGUN"); // kept
+	CCINIClass ini;
+	ini.WriteString("ShieldTypes", "0", "D4TGLOW");
+	ini.WriteString("D4TGLOW", "Strength", "100");
+	ini.WriteString("D4TGLOW", "Tint.Color", "0,0,255");
+	ini.WriteString("D4TGLOW", "Tint.Intensity", "-0.1");
+	ini.WriteString("D4TGLOWING", "ShieldType", "D4TGLOW");
+	ini.WriteString("D4TTINTED", "Tint.Color", "255, 128, 0");
+	ini.WriteString("D4TTINTED", "Tint.Intensity", "0.25");
+	ini.WriteString("D4TTINTED", "Tint.VisibleToHouses", "owner");
+	ini.WriteString("D4TGUARD", "Tint.Color", "255,128,0");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Delta2::Read_Shield_Types(&ini);
+		Library::Read_Techno_Type(&tinted, &ini);
+		Library::Read_Techno_Type(&glowing, &ini);
+		Library::Read_Techno_Type(&guard, &ini);
+		Library::Read_Warhead_Type(&gun, &ini);
+	};
+	HouseClass * const player = HouseClass::CurrentPlayer;
+	HouseClass::CurrentPlayer = house.get();
+	unsigned const orange = Library::Delta4::Pack_Tint(31, 32, 0);
+	unsigned const blue = Library::Delta4::Pack_Tint(0, 0, 31);
+	Check("the packed colours", orange != 0 && blue != 0 && orange != blue);
+	Tank tank;
+	Place(tank, tinted, house.get(), 5, 5);
+	Tank shielded;
+	Place(shielded, glowing, house.get(), 6, 5);
+	FakeInfantry soldier;
+	soldier.Type = &guard;
+	soldier.Owner = house.get();
+
+	read(Library::Id::Delta3);
+	CheckIs("delta3: no tint", Library::Delta4::Type_Tint(&tank, 0), 0);
+	CheckIs("delta3: the light as it was", Library::Delta4::Type_Light(&tank, 1000), 1000);
+
+	read(Library::Id::Delta4);
+	CheckIs("delta4: the type's colour", Library::Delta4::Type_Tint(&tank, 0), static_cast<int>(orange));
+	CheckIs("delta4: or'd with the others", Library::Delta4::Type_Tint(&tank, 0x0800), static_cast<int>(orange | 0x0800));
+	CheckIs("delta4: Tint.Intensity added", Library::Delta4::Type_Light(&tank, 1000), 1250);
+	CheckIs("delta4: Effect_Tint (an SHP vehicle, an aircraft)", Library::Delta4::Effect_Tint(&tank, 0), static_cast<int>(orange));
+	CheckIs("delta4: Effect_Light", Library::Delta4::Effect_Light(&tank, 1000), 1250);
+	CheckIs("delta4: a vehicle's shape not tinted when drawn", Library::Delta4::Shape_Tint(&tank, 0), 0);
+	CheckIs("delta4: nor lit", Library::Delta4::Shape_Light(&tank, 1000), 1000);
+	CheckIs("delta4: a soldier's shape tinted", Library::Delta4::Shape_Tint(&soldier, 0), static_cast<int>(orange));
+	CheckIs("delta4: no intensity given, the light kept", Library::Delta4::Shape_Light(&soldier, 1000), 1000);
+	HouseClass::CurrentPlayer = foe.get();
+	CheckIs("delta4 owner only: not for the enemy", Library::Delta4::Type_Tint(&tank, 0), 0);
+	CheckIs("delta4 owner only: no light for the enemy", Library::Delta4::Type_Light(&tank, 1000), 1000);
+	CheckIs("delta4 all (by default): the enemy sees it", Library::Delta4::Shape_Tint(&soldier, 0), static_cast<int>(orange));
+	HouseClass::CurrentPlayer = house.get();
+
+	// The shield's: while it stands.
+	CheckIs("delta4: no shield yet, no tint", Library::Delta4::Type_Tint(&shielded, 0), 0);
+	Library::Delta2::Update_Shield(&shielded);
+	CheckIs("delta4: the shield's colour", Library::Delta4::Type_Tint(&shielded, 0), static_cast<int>(blue));
+	CheckIs("delta4: the shield's intensity", Library::Delta4::Type_Light(&shielded, 1000), 900);
+	int damage = 1000;
+	Library::Delta2::Shield_Takes(&shielded, &damage, 0, &gun, false);
+	CheckIs("delta4: broken, no tint", Library::Delta4::Type_Tint(&shielded, 0), 0);
+	CheckIs("delta4: broken, the light kept", Library::Delta4::Type_Light(&shielded, 1000), 1000);
+
+	HouseClass::CurrentPlayer = player;
+	Library::Delta2::Forget_Shield(&shielded);
+	soldier.Type = nullptr;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -288,6 +379,7 @@ int main()
 	static World world;
 	LightSourceClass::LightingEnabled = false;
 	Test(world);
+	TestTint(world);
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

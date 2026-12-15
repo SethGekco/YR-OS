@@ -397,6 +397,11 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 		// DeactivateDimPowered= (Ares 0.7).
 		light = Library::Points ? Library::Gamma6::Deactivated_Light(this, light) : light / 2;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 Tint.Color=, Tint.Intensity= (Phobos 0.4).
+		light = Library::Delta4::Type_Light(this, light);
+		colour = Library::Delta4::Type_Tint(this, colour);
+	}
 	DrawObject(screen, location, clip, light, colour); // slot 343
 	RectangleStruct const drawn = TerrainPaletteArea;
 	DSurface::Temp = screen;

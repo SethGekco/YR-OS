@@ -458,6 +458,16 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 			}
 		}
 	}
+	if (Delta_Series() >= 4 && Delta4::Warhead_Converts(warhead)) {
+		// Delta 4 (Phobos 0.4): ConvertN.*= on each techno the effects
+		// reach, by the firer's houses.
+		HouseClass const * const house = firer != nullptr ? firer->Owner : nullptr;
+		for (TechnoClass * const techno : Reached(warhead, coords, target)) {
+			if (Present(techno) && Hit(techno) && Delta4::Effects_Reach(warhead, techno)) {
+				Delta4::Warhead_Convert(warhead, house, techno);
+			}
+		}
+	}
 	WarheadKeys const * const keys = Keys_Of(warhead);
 	if (keys == nullptr || (!keys->RemoveDisguise && !keys->RemoveMindControl && keys->CritChance <= 0.0)) {
 		return;

@@ -11,7 +11,8 @@
 // 999.999..., truncated 999) and "forward" none (1000 + tiny is 1000). The
 // object the pod carries records the slots it is asked through. The world
 // is the wave 10a one (16 x 16 cells, the usable ones around 5, 5); the
-// animations are real, of types lent to the rules.
+// animations are real, of types lent to the rules. LIBRARY Delta4
+// (Phobos 0.4): the DropPod.* keys of the object's type.
 #include "w10a_world.h"
 
 #include "anim/animclass.h"
@@ -22,6 +23,14 @@
 #include "object/pointerexpirednotification.h"
 #include "trigger/destroyedobjects.h"
 #include "types/weapontypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
+#include "unittype/unittypeclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "mix/mixfileclass.h"
+#include "runtime/crc.h"
 
 #include <cstring>
 #include <string>
@@ -427,6 +436,151 @@ void TestLanding(World & world)
 	}
 }
 
+// LIBRARY Delta4 (Phobos 0.4): a type's DropPod.* keys in place of the
+// rules' for its pod.
+void TestTypeKeys(World & world)
+{
+	Types types(world.Rules);
+	UnitTypeClass & podded = *new UnitTypeClass("W12MPODDED"); // kept
+	WeaponTypeClass & gun = *WeaponTypeClass::FindOrAllocate("W12MPODGUN"); // kept
+	gun.Damage = 30;
+	int sounds[1] = {7};
+	gun.Report.Items = sounds;
+	gun.Report.Count = 1;
+	CCINIClass ini;
+	ini.WriteString("W12MPODDED", "DropPod.Speed", "70");
+	ini.WriteString("W12MPODDED", "DropPod.Height", "800");
+	ini.WriteString("W12MPODDED", "DropPod.Puff", "ENTRY");
+	ini.WriteString("W12MPODDED", "DropPod.GroundAnim", "PUFF, SMOKEY");
+	ini.WriteString("W12MPODDED", "DropPod.AtmosphereEntry", "PODIN");
+	ini.WriteString("W12MPODDED", "DropPod.Trailer", "PODOUT");
+	ini.WriteString("W12MPODDED", "DropPod.Trailer.SpawnDelay", "4");
+	ini.WriteString("W12MPODDED", "DropPod.Trailer.Attached", "yes");
+	ini.WriteString("W12MPODDED", "DropPod.Weapon", "W12MPODGUN");
+	ini.WriteString("W12MPODDED", "DropPod.Weapon.HitLandOnly", "yes");
+	auto series = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Techno_Type(&podded, &ini);
+	};
+	for (Library::Id id : {Library::Id::Delta3, Library::Id::Delta4}) {
+		bool const four = id == Library::Id::Delta4;
+		series(id);
+		{
+			Anims anims;
+			Rig rig;
+			rig.Unit.Type = &podded;
+			rig.Loco->Move_To(CoordStruct{5 * 256 + 100, 5 * 256 + 50, 0});
+			Check(four ? "delta4 move: 800 up, its entry" : "delta3 move: 1500 up, the rules' entry",
+				rig.Unit.Put.size() == 1 && rig.Unit.Put[0].Z == (four ? 800 : 1500) && anims.Made() == 1
+					&& anims.At(0)->Type == (four ? &types.PodIn : &types.Entry));
+			rig.Unit.Type = nullptr;
+		}
+		{
+			Anims anims;
+			Rig rig;
+			rig.Unit.Type = &podded;
+			rig.Unit.Heights[0] = 100;
+			rig.Unit.Heights[1] = 100;
+			rig.Unit.Location = CoordStruct{1000, 2000, 900};
+			Unsorted::CurrentFrame = 104;
+			rig.Loco->Process();
+			Check(four ? "delta4 fall: at least 70" : "delta3 fall: at least 40",
+				Same(rig.Unit.Placed.back(), CoordStruct{999, 2000, four ? 830 : 860}));
+			if (four) {
+				// Attached, its location is kept from the pod's (now 999, 2000,
+				// 830): where it was less that.
+				Check("delta4 fall: its trailer on frame 104, where it was, with the pod", anims.Made() == 1
+					&& anims.At(0)->Type == &types.PodOut && Same(anims.At(0)->Location, CoordStruct{1, 0, 70})
+					&& anims.At(0)->OwnerObject == &rig.Unit);
+				Check("delta4 fall: noted falling", Library::Delta4::Pod_Falling(&rig.Unit));
+				rig.Unit.Location = CoordStruct{1000, 2000, 900};
+				rig.Unit.HeightCalls = 0;
+				Unsorted::CurrentFrame = 105;
+				Randomizer const global = Randomizer::Global;
+				rig.Loco->Process();
+				Check("delta4 fall: frame 105, no trailer (every 4), no shot (HitLandOnly)", anims.Made() == 1
+					&& NextDrawsMatch(global, Randomizer::Global));
+			} else {
+				Check("delta3 fall: no rules' weapon, nothing made", anims.Made() == 0);
+			}
+			rig.Unit.Type = nullptr;
+		}
+		{
+			Anims anims;
+			Rig rig;
+			rig.Unit.Type = &podded;
+			rig.Loco->DestinationCoords = CoordStruct{5 * 256 + 128, 5 * 256 + 128, 0};
+			CoordStruct const landed{5 * 256 + 10, 5 * 256 + 20, 0};
+			rig.Unit.Location = landed;
+			Unsorted::CurrentFrame = 106;
+			Randomizer global = Randomizer::Global;
+			rig.Loco->Process();
+			if (four) {
+				global.Random();
+				// (The warhead is none: no damage, the explosion's type none.)
+				Check("delta4 land: the one shot (its report drawn), then its puff and ground animation",
+					anims.Made() == 3 && anims.At(0)->Type == nullptr && anims.At(1)->Type == &types.Entry
+						&& anims.At(2)->Type == &types.Puff && NextDrawsMatch(global, Randomizer::Global)
+						&& Same(anims.At(1)->Location, landed));
+				Check("delta4 land: no longer falling", !Library::Delta4::Pod_Falling(&rig.Unit));
+			} else {
+				Check("delta3 land: the rules' puff and pod", anims.Made() == 2 && anims.At(0)->Type == &types.Puff
+					&& anims.At(1)->Type == &types.PodIn && NextDrawsMatch(global, Randomizer::Global));
+			}
+			rig.Unit.Type = nullptr;
+			rig.Unit.Locomotor = nullptr;
+		}
+		{
+			// From outside the map: the second ground animation.
+			Anims anims;
+			Rig rig;
+			rig.Unit.Type = &podded;
+			rig.Loco->OutOfMap = true;
+			rig.Unit.Location = CoordStruct{5 * 256, 5 * 256, 0};
+			rig.Loco->Process();
+			Check(four ? "delta4 land from outside: SMOKEY" : "delta3 land from outside: the rules' second",
+				anims.Made() >= 2 && anims.At(anims.Made() - 1)->Type == (four ? &types.Smoke : &types.PodOut));
+			rig.Unit.Type = nullptr;
+			rig.Unit.Locomotor = nullptr;
+		}
+	}
+	gun.Report.Items = nullptr;
+	gun.Report.Count = 0;
+
+	// DropPod.AirImage=: the soldier's pod shape by its file name (".SHP"
+	// added), POD.SHP otherwise; found in the mix cache here.
+	int podBytes = 1;
+	int ownBytes = 2;
+	auto crc = [](char const * name) {
+		CRCEngine engine;
+		return static_cast<int>(engine(name, static_cast<int>(std::strlen(name))));
+	};
+	MixFileClass::CacheNode podNode{nullptr, nullptr, crc("POD.SHP"), &podBytes};
+	MixFileClass::CacheNode ownNode{nullptr, nullptr, crc("W12MPOD.SHP"), &ownBytes};
+	if (podNode.ID < ownNode.ID) {
+		podNode.Right = &ownNode;
+	} else {
+		podNode.Left = &ownNode;
+	}
+	MixFileClass::CacheNode * const savedRoot = MixFileClass::CacheRoot;
+	MixFileClass::CacheRoot = &podNode;
+	FakeInfantry soldier;
+	InfantryTypeClass & trooper = *new InfantryTypeClass("W12MTROOPER"); // kept
+	CCINIClass image;
+	image.WriteString("W12MTROOPER", "DropPod.AirImage", "W12MPOD");
+	soldier.Type = &trooper;
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Check("delta4 air image: none given, POD.SHP", Library::Delta4::Pod_Image(&soldier) == &podBytes);
+	Library::Read_Techno_Type(&trooper, &image);
+	Check("delta4 air image: its own", Library::Delta4::Pod_Image(&soldier) == &ownBytes);
+	soldier.Type = nullptr;
+	MixFileClass::CacheRoot = savedRoot;
+	Library::Clear();
+	Unsorted::CurrentFrame = 101;
+}
+
 } // namespace
 
 int main()
@@ -437,6 +591,7 @@ int main()
 	TestMoveTo(world);
 	TestFall(world);
 	TestLanding(world);
+	TestTypeKeys(world);
 	Game::IsActive = false;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

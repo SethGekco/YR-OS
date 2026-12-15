@@ -78,6 +78,17 @@
 // GeneratePalette, as a techno type's Palette=; Wall_Palette in
 // CellClass::DrawOverlay), when the palette and the scheme are there;
 // else the colour scheme's own, as gamemd.
+//
+// [AudioVisual] VoxelLightSource= (X,Y,Z; none): the direction the voxels
+// are lit from, in the world (its length dropped). gamemd's light
+// (Unsorted::VoxelLightSource, set at start-up) is in the voxel camera's
+// frame: each section is lit through the inverse of its whole matrix, the
+// camera's (VoxelDefaultMatrix) times the object's. The world's direction
+// is that light through the camera's transpose, about 0.201, -0.910,
+// -0.362 for gamemd's (the page: roughly 0.201,-0.907,-0.362); the key's
+// becomes the camera times it, read with [General] at a scenario's start
+// (Voxel_Light; the start-up light back on a reset). Voxel shadows keep
+// gamemd's shift. UseFixedVoxelLighting= is not built (docs/LIBRARIES.md).
 
 #include "library/delta4.h"
 
@@ -88,7 +99,9 @@
 #include "convert/colorscheme.h"
 #include "file/ccfileclass.h"
 #include "foot/footclass.h"
+#include "game/globals.h"
 #include "game/initialvalues.h"
+#include "graphics/matrix3d.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "ini/cciniclass.h"
@@ -128,6 +141,8 @@ int selectionFlash = 0;                                           // SelectionFl
 std::string blinkName;                                            // TimerBlinkColorScheme=
 std::unordered_map<SuperWeaponTypeClass const *, int> timerPriorities; // ShowTimer.Priority=
 bool useRetintFix = true;                                         // UseRetintFix=
+bool voxelLightSet = false;                                       // VoxelLightSource= changed it
+Vector3D<float> startLight{};                                     // gamemd's before
 bool showHarvesterCounter = true;                                 // RA2MD ShowHarvesterCounter=
 bool showPowerDelta = true;                                       // RA2MD ShowPowerDelta=
 bool centerPause = false;                                         // uimd.ini CenterPauseMenuBackground=
@@ -311,6 +326,34 @@ void Read_Looks_Rules(CCINIClass * ini)
 	if (ini->ReadString("AudioVisual", "TimerBlinkColorScheme", "", value, sizeof(value)) > 0) {
 		blinkName = value;
 	}
+	if (ini->ReadString("AudioVisual", "VoxelLightSource", "", value, sizeof(value)) > 0) {
+		double x = 0.0;
+		double y = 0.0;
+		double z = 0.0;
+		if (std::sscanf(value, "%lf , %lf , %lf", &x, &y, &z) == 3) {
+			Voxel_Light(x, y, z);
+		}
+	}
+}
+
+bool Voxel_Light(double x, double y, double z)
+{
+	double const length = std::sqrt(x * x + y * y + z * z);
+	if (!In_Series() || !(length > 0.0)) {
+		return false;
+	}
+	if (!voxelLightSet) {
+		startLight = Unsorted::VoxelLightSource;
+		voxelLightSet = true;
+	}
+	float const world[3] = {static_cast<float>(x / length), static_cast<float>(y / length), static_cast<float>(z / length)};
+	Matrix3D const & camera = VoxelDefaultMatrix;
+	float light[3];
+	for (int i = 0; i < 3; ++i) {
+		light[i] = camera.row[i][0] * world[0] + camera.row[i][1] * world[1] + camera.row[i][2] * world[2];
+	}
+	Unsorted::VoxelLightSource = Vector3D<float>{light[0], light[1], light[2]};
+	return true;
 }
 
 void Reset_Looks()
@@ -338,6 +381,10 @@ void Reset_Looks()
 	debugPlanningPaths = false;
 	overlayDepths.clear();
 	wallPalettes.clear();
+	if (voxelLightSet) {
+		Unsorted::VoxelLightSource = startLight;
+		voxelLightSet = false;
+	}
 }
 
 bool Retint_Fix()
