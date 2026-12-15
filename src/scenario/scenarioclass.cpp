@@ -4,6 +4,7 @@
 #include "library/alpha5.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "trigger/tagclass.h"
@@ -121,7 +122,9 @@ void ScenarioClass::RecalcLighting(int red, int green, int blue, bool tint)
 	HashIterator it;
 	for (DynamicVectorClass<ColorScheme *> * schemes = ColorScheme::GetPaletteSchemesFromIterator(&it); // 0x626690
 		 schemes != nullptr; schemes = ColorScheme::GetPaletteSchemesFromIterator(&it)) {
-		int const count = ColorScheme::GetNumberOfSchemes(); // 0x626C60
+		// LIBRARY Delta4 (Phobos 0.4): the whole list.
+		int const count = Library::Points ? Library::Delta4::Palette_Count(ColorScheme::GetNumberOfSchemes(), schemes->Count)
+			: ColorScheme::GetNumberOfSchemes(); // 0x626C60
 		for (int i = 0; i < count; ++i) {
 			// FIX ScenarioPaletteSchemesShort: the executable reads Items[i]
 			// for every colour of the colour table, past the end of a list
@@ -142,7 +145,9 @@ void ScenarioClass::UpdateHashPalLighting(int red, int green, int blue, bool tin
 	HashIterator it; // all zero
 	for (DynamicVectorClass<ColorScheme *> * schemes = ColorScheme::GetPaletteSchemesFromIterator(&it); // 0x626690
 		 schemes != nullptr; schemes = ColorScheme::GetPaletteSchemesFromIterator(&it)) {
-		int const count = ColorScheme::GetNumberOfSchemes(); // 0x626C60, asked again for each palette
+		// LIBRARY Delta4 (Phobos 0.4): the whole list.
+		int const count = Library::Points ? Library::Delta4::Palette_Count(ColorScheme::GetNumberOfSchemes(), schemes->Count)
+			: ColorScheme::GetNumberOfSchemes(); // 0x626C60, asked again for each palette
 		for (int i = 0; i < count; ++i) {
 			// Items[i] unchecked, as in RecalcLighting (see FIX
 			// ScenarioPaletteSchemesShort).

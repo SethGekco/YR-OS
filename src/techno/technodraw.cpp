@@ -1,5 +1,6 @@
 #include "techno/technoclass.h"
 
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
@@ -36,6 +37,12 @@ LightConvertClass * TechnoClass::GetRemapColour() const
 		// answers ObjectClass's null for it.
 		if (Owner == nullptr) {
 			return nullptr;
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): a disguise in its own palette.
+		if (LightConvertClass * const look = Library::Delta4::Disguise_Remap(this)) {
+			return look;
 		}
 	}
 	int const colour = Owner->ColorSchemeIndex; // +0x21C; +0x16054

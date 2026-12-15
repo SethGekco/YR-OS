@@ -15,6 +15,7 @@
 #include "convert/colorscheme.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
+#include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
@@ -206,6 +207,20 @@ int main()
 		who.push_back(relight.Who);
 	}
 	Check("three colours", who == expect({{"a", 3}, {"b", shortCount}, {"c", shortCount}, {"d", Fixes::Enabled ? 2 : 3}}));
+
+	// LIBRARY Delta4 (Phobos 0.4): every list whole (two schemes to a
+	// colour: the second half of the colours too).
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	relights.clear();
+	ScenarioClass::UpdateHashPalLighting(0, 0, 0, true);
+	who.clear();
+	for (Relight const & relight : relights) {
+		who.push_back(relight.Who);
+	}
+	Check("delta4: every list whole",
+		who == expect({{"a", 4}, {"b", shortCount}, {"c", shortCount}, {"d", Fixes::Enabled ? 2 : 3}}));
+	Library::Clear();
 
 	// No colours: every palette walked, nothing relit.
 	ColorScheme::ClearPaletteColors();

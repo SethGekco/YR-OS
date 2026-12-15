@@ -417,7 +417,8 @@ int BuildingClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 		if (const_cast<BuildingClass *>(this)->GetWeapon(0)->WeaponType == nullptr) { // slot 254
 			return object->GetType()->Immune ? 2 : 5; // slot 34; +0x233
 		}
-		if (NoGroundFire(*this)) {
+		// LIBRARY Delta4 (Phobos 0.4): an AA first weapon over the air.
+		if (NoGroundFire(*this) && !(Library::Points && Library::Delta4::Fires_At_Air(this, object))) {
 			action = 0;
 		}
 		if (CurrentMission == Mission::Selling) { // +0xAC

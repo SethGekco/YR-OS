@@ -23,6 +23,7 @@ class EBolt;
 class FootClass;
 class HouseClass;
 class INIClass;
+class LightConvertClass;
 class ObjectClass;
 class ParticleSystemTypeClass;
 class ParticleTypeClass;
@@ -70,11 +71,22 @@ void Hold_Area_Effects(bool hold);
 // The anim's ExtraShadow= (yes): a tumbling debris or meteor animation's
 // ground picture (0.4; Delta 1 asked Shadow=).
 bool Extra_Shadow(AnimTypeClass const * type);
+// An AltPalette=yes animation with an owner is drawn in the owner's
+// colour scheme (0.4's fix, AnimClass::DrawIt): the house's shaded one,
+// which the cell's light darkens; gamemd took the first scheme listed,
+// the first [Colors] entry's single-shade one, which nothing darkens (so
+// it showed over the dark of the shroud). Null otherwise.
+LightConvertClass * Alt_Palette(AnimClass const * anim);
 
 // A hovering jumpjet vehicle turns its body to its target as other units
 // do: when the weapon it would fire at it is not OmniFire= (0.4, the
 // [JumpjetControls] TurnToTarget= keys retired). Not a TurretSpins= one.
 bool Jumpjet_Faces(UnitClass const * unit);
+// A grounded jumpjet starting to move keeps its facing (0.4's fix,
+// JumpjetLocomotionClass::Process): the locomotor's facing takes the
+// body's before the first step; gamemd's first step gave the body the
+// locomotor's old facing (bottom-right for one that never flew).
+bool Grounded_Facing();
 
 void Read_Warhead(WarheadTypeClass const * warhead, INIClass * ini);
 void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini);
@@ -172,6 +184,14 @@ int Select_Weapon(TechnoClass const * techno, AbstractClass * target, WeaponType
 int Air_Weapon(TechnoClass const * techno, WeaponTypeClass const * primary);
 int Gattling_Weapon(TechnoClass * techno, AbstractClass * target, int stage);
 bool Can_Fire_At(WeaponTypeClass const * weapon, AbstractClass const * target);
+// Ground_Illegal (GetFireError, a target that is no techno) and
+// Terrain_Secondary (SelectWeapon, after gamemd's cell test): from Delta 4
+// (Phobos 0.4) a TerrainType object counts as its cell's ground, land or
+// water (or beach): LandTargeting=1 may not fire at one on land,
+// LandTargeting=2 takes the secondary against it there; NavalTargeting=6
+// may not fire at a water or beach cell or a TerrainType object on one.
+bool Ground_Illegal(TechnoClass const * techno, AbstractClass const * target);
+bool Terrain_Secondary(TechnoClass const * techno, AbstractClass const * target);
 
 // Scatter (delta4weapons.cpp): a Cluster= blast's distance
 // (ClusterScatter.Min=, .Max=; gamemd 256 to 512 leptons) and a flak
@@ -377,6 +397,46 @@ bool Shield_Spared(TechnoClass const * techno, ObjectClass const * attacker, int
 // amount is shown. Shroud: Gamma 7's text drawing skips an unmapped cell
 // in every series.
 bool Text_Hidden(AbstractClass const * object);
+// Sort_Layers (delta4fixes.cpp; the main loop, after gamemd's sort of the
+// ground layer): from Delta 4 (Phobos 0.4) the underground, surface, air
+// and top layers are sorted too, each frame as the ground's (LayerClass::
+// Sort, Gamma 9's full sort when chosen); gamemd only kept them in the
+// order objects went in. Here with the ground's, on every computer
+// whether it draws or not (0.4's desync fix of the air and top layers).
+void Sort_Layers();
+// Light_Kept (BuildingClass::Load, 0.4's fix): from Delta 4 a loaded
+// building finds its light source again (the pointer swizzled; the light
+// sources are saved), so its light can be put out or moved after a load;
+// gamemd dropped the pointer, leaving the loaded light on for good and
+// making a second one when the building lit up again.
+bool Light_Kept();
+// Hover_Off (the warp early-outs of UnitClass, InfantryClass,
+// AircraftClass and BuildingClass::Update, 0.4's fix): from Delta 4 a
+// techno being warped out or in drops the mouse's hover, as
+// TechnoClass::Update (which the early-out skips) would; gamemd left the
+// hover's health bar on for the whole warp.
+void Hover_Off(TechnoClass * techno);
+// Deploy_Here (0.4's DeployToFire fixes; UnitClass::GetFireError,
+// FootClass's approach): whether a DeployToFire vehicle could deploy
+// standing at `at`. From Delta 4, for a DeploysInto= type, the building's
+// own placement rules (CanPlaceHere at the foundation's corner, the
+// vehicle lifted off its cells, as UnitClass's deploy asks): a WaterBound
+// building on water. So one on land that cannot deploy there looks for
+// another spot. Otherwise, or before Delta 4, gamemd's: the cell under
+// `at` is buildable ground.
+bool Deploy_Here(UnitClass * unit, CoordStruct const & at);
+// Palette_Count (ScenarioClass::RecalcLighting, UpdateHashPalLighting;
+// 0.4's fix): from Delta 4 a Palette= scheme list is retinted whole (its
+// `listed` schemes, two to a colour); gamemd stopped at the count of
+// colours (`colours`), leaving the second half of [Colors] untinted.
+int Palette_Count(int colours, int listed);
+// Disguise_Remap (TechnoClass::GetRemapColour, 0.4's fixes for disguised
+// infantry and units): from Delta 4 a techno seen as its disguise, a
+// techno type, is drawn with the disguise's Palette= (else the house
+// colours) in the disguise house's colour, when it or the disguise has a
+// palette of its own; null otherwise (gamemd's, which took the techno's
+// own palette whatever the disguise).
+LightConvertClass * Disguise_Remap(TechnoClass const * techno);
 
 // The Iron Curtain and Force Shield on organics, shrapnel aiming
 // (delta4curtain.cpp). Curtain_Effect: infantry's and Organic=yes
@@ -505,6 +565,11 @@ int Considered_Vehicle(BuildingTypeClass const * type);
 // type counts as a vehicle (IsVehicle: ConsideredVehicle=, else gamemd's
 // UndeploysInto= with a 1x1 foundation) is a unit there.
 bool Target_Vehicle(TechnoClass const * techno);
+// Fires_At_Air (BuildingClass::MouseOverObject, 0.4's fix): from Delta 4 a
+// building whose first weapon is AG=no keeps the attack cursor over an
+// object in the air when that weapon is AA=yes (not an EMPulseCannon=);
+// gamemd took it away for any AG=no first weapon.
+bool Fires_At_Air(BuildingClass const * building, ObjectClass const * object);
 // Allows_Airstrike (TechnoClass's weapon choice, InfantryClass's cursor):
 // AllowAirstrike=, else the type's CanC4= (a reference, for gamemd's
 // lvalue). Spy_Supers (BuildingClass::Infiltrate): SpyEffect.Custom=
@@ -527,6 +592,10 @@ bool Map_Placing();
 // AlternateFLH.ApplyVehicle=yes, else 0.
 bool Alternate_FLH(TechnoTypeClass const * type, int weaponIndex, CoordStruct * flh);
 int Vehicle_Place(TechnoClass const * techno);
+// Passenger_Side (TechnoClass::GetFLH, 0.4's fix): from Delta 4 a place's
+// alternate FLH (weaponIndex below 0, a passenger firing out of an open-
+// topped transport) is not mirrored on the transport's own burst index.
+bool Passenger_Side(int weaponIndex);
 void Read_Flh_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Reset_Flh();
 

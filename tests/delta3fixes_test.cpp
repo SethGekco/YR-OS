@@ -14,6 +14,7 @@
 #include "w15l_radartiles.h"
 #include "fakes.h"
 #include "building/buildingclass.h"
+#include "convert/colorscheme.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "game/game.h"
 #include "graphics/shpstruct.h"
@@ -23,9 +24,11 @@
 #include "ini/cciniclass.h"
 #include "layer/logicclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "terraintype/terraintypeclass.h"
+#include "unittype/unittypeclass.h"
 #include <cstdio>
 #include <memory>
 
@@ -227,12 +230,118 @@ void TestSelfHeal(World & world)
 	Library::Clear();
 }
 
+// Delta 4 (Phobos 0.4): LandTargeting= and NavalTargeting= judge a tree
+// by its cell's ground, and NavalTargeting=6 a water cell too.
+void TestGroundRules(World & world)
+{
+	world.Reset();
+	TerrainTypeClass & type = Tree("D4GTREE");
+	FakeTerrain tree(&type, CellStruct{0, 0});
+	Place(tree, Centre(5, 5));
+	world.At(5, 5).Land = LandType::Clear;
+	CellClass & sea = world.At(7, 7);
+	sea.Land = LandType::Water;
+	UnitTypeClass & gunType = *new UnitTypeClass("D4GGUN"); // kept
+	FakeUnit gun;
+	gun.Type = &gunType;
+
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	gunType.LandTargeting = 1;
+	Check("delta3: LandTargeting=1 may fire at a tree", !Library::Delta4::Ground_Illegal(&gun, &tree));
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Check("delta4: LandTargeting=1 may not fire at a tree on land", Library::Delta4::Ground_Illegal(&gun, &tree));
+	gunType.LandTargeting = 2;
+	Check("delta4: LandTargeting=2 may", !Library::Delta4::Ground_Illegal(&gun, &tree));
+	Check("delta4: LandTargeting=2 takes the secondary", Library::Delta4::Terrain_Secondary(&gun, &tree));
+	gunType.LandTargeting = 0;
+	Check("delta4: LandTargeting=0 the primary", !Library::Delta4::Terrain_Secondary(&gun, &tree));
+	gunType.NavalTargeting = 6;
+	Check("delta4: NavalTargeting=6 may not fire at water", Library::Delta4::Ground_Illegal(&gun, &sea));
+	Check("delta4: nor at a tree on water", (world.At(5, 5).Land = LandType::Water, Library::Delta4::Ground_Illegal(&gun, &tree)));
+	world.At(5, 5).Land = LandType::Clear;
+	Check("delta4: NavalTargeting=6 may fire at land", !Library::Delta4::Ground_Illegal(&gun, &world.At(5, 5)));
+	gunType.NavalTargeting = 0;
+	Check("delta4: NavalTargeting=0 may fire at water", !Library::Delta4::Ground_Illegal(&gun, &sea));
+	Library::Clear();
+	Check("none: nothing", !Library::Delta4::Ground_Illegal(&gun, &sea));
+	World::Forget();
+}
+
+// Delta 4 (Phobos 0.4): a disguise is drawn in the disguise's palette.
+void TestDisguisePalette(World & world)
+{
+	world.Reset();
+	static char tokens[4];
+	int const first = ColorScheme::Array.Count;
+	ColorScheme * schemes[3] = {};
+	for (int i = 0; i < 3; ++i) {
+		schemes[i] = new ColorScheme();
+		schemes[i]->LightConvert = reinterpret_cast<LightConvertClass *>(&tokens[i]);
+	}
+	HouseTypeClass & country = *new HouseTypeClass("D4PLAND"); // kept
+	HouseClass owner;
+	owner.Type = &country;
+	owner.ColorSchemeIndex = first + 1;
+	HouseClass shown;
+	shown.Type = &country;
+	shown.ColorSchemeIndex = first + 2;
+	HouseClass player;
+	player.Type = &country;
+	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
+	HouseClass::CurrentPlayer = &player;
+	UnitTypeClass & own = *new UnitTypeClass("D4PMIRAGE"); // kept
+	UnitTypeClass & look = *new UnitTypeClass("D4PLOOK");  // kept
+	DynamicVectorClass<ColorScheme *> palette;
+	for (int i = 0; i <= first + 2; ++i) {
+		palette.AddItem(schemes[0]);
+	}
+	FakeUnit unit;
+	unit.Type = &own;
+	unit.Owner = &owner;
+	unit.Location = CoordStruct{7 * 256 + 128, 7 * 256 + 128, 0};
+	unit.Disguised = true;
+	unit.Disguise = &look;
+	unit.DisguisedAsHouse = &shown;
+	LightConvertClass * const plain = schemes[2]->LightConvert;
+	LightConvertClass * const custom = schemes[0]->LightConvert;
+
+	own.Palette = &palette;
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	Check("delta3: the own palette, whatever the disguise", unit.GetRemapColour() == custom);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Check("delta4: the disguise's look, the shown house's colour", unit.GetRemapColour() == plain);
+	own.Palette = nullptr;
+	look.Palette = &palette;
+	Check("delta4: the disguise's own palette", unit.GetRemapColour() == custom);
+	look.Palette = nullptr;
+	Check("delta4: neither: gamemd's", unit.GetRemapColour() == plain);
+	Library::Clear();
+
+	unit.Owner = nullptr;
+	unit.Type = nullptr;
+	unit.Disguise = nullptr;
+	unit.DisguisedAsHouse = nullptr;
+	unit.Disguised = false;
+	HouseClass::CurrentPlayer = savedPlayer;
+	for (ColorScheme * scheme : schemes) {
+		scheme->LightConvert = nullptr;
+		delete scheme;
+	}
+	World::Forget();
+}
+
 } // namespace
 
 int main()
 {
 	static World world;
 	TestTerrain(world);
+	TestGroundRules(world);
+	TestDisguisePalette(world);
 	TestRadar(world);
 	TestPreview();
 	TestSelfHeal(world);

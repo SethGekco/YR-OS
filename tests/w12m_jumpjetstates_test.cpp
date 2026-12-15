@@ -40,7 +40,9 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "display/displayclass.h"
 #include "game/initialvalues.h"
+#include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "locomotion/jumpjetlocomotionclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -1077,6 +1079,39 @@ void TestProcess(World & world)
 
 } // namespace
 
+namespace {
+
+// LIBRARY Delta4 (Phobos 0.4): a grounded jumpjet starting to move keeps
+// the body's facing; gamemd's first step gave it the locomotor's.
+void TestGroundedFacing()
+{
+	HouseTypeClass & country = *new HouseTypeClass("JJFACE"); // kept
+	HouseClass house;
+	house.Type = &country;
+	for (int series = 0; series < 2; ++series) {
+		Rig rig;
+		rig.Unit.Owner = &house;
+		rig.Unit.IsAlive = true;
+		rig.Unit.PrimaryFacing.SetCurrent(DirStruct{0x1234, 0});
+		rig.Loco.LocomotionFacing.SetCurrent(DirStruct{0x4000, 0});
+		rig.Loco.State = JumpjetLocomotionClass::Grounded;
+		rig.Loco.IsMoving = true;
+		Library::Clear();
+		Library::Select(series == 0 ? Library::Id::Delta3 : Library::Id::Delta4);
+		rig.Loco.JumpjetLocomotionClass::Process();
+		if (series == 0) {
+			Check("delta3: the locomotor's old facing", rig.Unit.PrimaryFacing.Current().Raw == 0x4000);
+		} else {
+			Check("delta4: the body's facing kept", rig.Unit.PrimaryFacing.Current().Raw == 0x1234
+				&& rig.Loco.LocomotionFacing.Current().Raw == 0x1234);
+		}
+		Library::Clear();
+	}
+	house.Type = nullptr;
+}
+
+} // namespace
+
 int main()
 {
 	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
@@ -1096,6 +1131,7 @@ int main()
 	TestCruising(world);
 	TestDescending(world);
 	TestProcess(world);
+	TestGroundedFacing();
 	level = savedLevel;
 	bridge = savedBridge;
 	Unsorted::LevelHeight = savedLevelHeight;

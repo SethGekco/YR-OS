@@ -12,6 +12,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta4.h"
 #include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -188,7 +189,9 @@ AbstractClass * FootClass::ApproachTarget(bool unknown)
 	bool offGround = false;
 	if (WhatAmI() == AbstractType::Unit && static_cast<UnitClass *>(this)->Type->DeployToFire) { // slot 11; +0x6C4; +0xE12
 		CoordStruct const at = Location; // +0x9C
-		if (!MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})->IsGroundBuildable()) { // 0x565730; 0x487C10
+		// LIBRARY Delta4 (Phobos 0.4): the DeploysInto building's rules.
+		if (!(Library::Points ? Library::Delta4::Deploy_Here(static_cast<UnitClass *>(this), at)
+				: MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})->IsGroundBuildable())) { // 0x565730; 0x487C10
 			offGround = true;
 			int const reach = DistanceFrom3D(Target) + 0x200; // 0x5F6360
 			if (range >= reach) {
@@ -392,7 +395,8 @@ AbstractClass * FootClass::ApproachTarget(bool unknown)
 					CellStruct const middle = CellOf(spot);
 					spot = CoordStruct{MiddleOf(middle.X), MiddleOf(middle.Y), 0};
 				}
-				if (offGround && !MapClass::Instance.GetTargetCell(Point2D{spot.X, spot.Y})->IsGroundBuildable()) {
+				if (offGround && !(Library::Points ? Library::Delta4::Deploy_Here(static_cast<UnitClass *>(this), spot)
+						: MapClass::Instance.GetTargetCell(Point2D{spot.X, spot.Y})->IsGroundBuildable())) {
 					continue;
 				}
 				spot.Z = MapClass::Instance.GetZPos(spot);

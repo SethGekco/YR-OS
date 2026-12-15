@@ -31,11 +31,13 @@
 #include "building/buildingclass.h"
 #include "game/globals.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "bullettype/bullettypeclass.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
 #include "library/delta3.h"
 #include "super/superclass.h"
 #include "types/technotypeclass.h"
+#include "types/weapontypeclass.h"
 
 #include <string>
 #include <unordered_map>
@@ -134,6 +136,16 @@ bool Target_Vehicle(TechnoClass const * techno)
 	}
 	BuildingTypeClass const * const type = static_cast<BuildingClass const *>(techno)->Type;
 	return type != nullptr && type->IsVehicle();
+}
+
+bool Fires_At_Air(BuildingClass const * building, ObjectClass const * object)
+{
+	if (!In_Series() || building == nullptr || object == nullptr || building->Type == nullptr
+		|| building->Type->EMPulseCannon || !object->IsInAir()) {
+		return false;
+	}
+	WeaponTypeClass const * const weapon = const_cast<BuildingClass *>(building)->GetWeapon(0)->WeaponType;
+	return weapon != nullptr && weapon->Projectile != nullptr && weapon->Projectile->AA;
 }
 
 void Read_Building_Type_Keys(TechnoTypeClass const * type, INIClass * ini)

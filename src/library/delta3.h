@@ -285,6 +285,9 @@ void Deploy_Elsewhere(UnitClass * unit);
 int Retry_Answer(WWMessageBox & box, WideChar const * ask, WideChar const * yes, WideChar const * no);
 bool Retry_Loaded();
 void Retint_Cells();
+// Delta 4: the frame's retint rebuild, once after its logic (the main loop).
+void Pending_Retint();
+void Reset_Light();
 void Read_Jumpjet_Rules(CCINIClass * ini);
 void Read_Jumpjet_Type(TechnoTypeClass const * type, INIClass * ini);
 // Batch d-7b: [JumpjetControls] as the types' defaults and

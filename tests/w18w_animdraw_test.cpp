@@ -22,6 +22,7 @@
 #include "game/fpscounter.h"
 #include "game/gameoptionsclass.h"
 #include "graphics/shpstruct.h"
+#include "house/houseclass.h"
 #include "particle/particleclass.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
@@ -53,6 +54,7 @@ struct Scene
 	ShapeSpy::Palette Anim;      // ParticleClass::AnimPalette (ANIM.PAL)
 	ShapeSpy::Palette Scheme;    // the colour scheme's LightConvert
 	ShapeSpy::Palette Own;       // the animation's own LightConvert
+	ShapeSpy::Palette Owners;    // its owner's colour scheme's (Delta 4)
 	ShapeSpy::Sprite Image{20, 10, 8};
 };
 
@@ -339,6 +341,28 @@ void TestPalettes(Scene & scene, int schemeIndex)
 	draws = Draw(scene, anim);
 	Check("AltPalette: the first colour scheme's, the normal light", draws.size() == 1
 		&& draws[0].Convert == scene.Scheme.Get() && draws[0].Brightness == 600);
+	{
+		// LIBRARY Delta4 (Phobos 0.4): the owner's scheme.
+		ColorScheme * const second = new ColorScheme();
+		second->LightConvert = scene.Owners.Get();
+		HouseClass house;
+		house.ColorSchemeIndex = ColorScheme::Array.FindItemIndex(second);
+		anim->Owner = &house;
+		draws = Draw(scene, anim);
+		Check("AltPalette, an owner, no series: the first scheme", draws.size() == 1
+			&& draws[0].Convert == scene.Scheme.Get());
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		draws = Draw(scene, anim);
+		Check("delta4: AltPalette in the owner's scheme, the normal light", draws.size() == 1
+			&& draws[0].Convert == scene.Owners.Get() && draws[0].Brightness == 600);
+		anim->Owner = nullptr;
+		draws = Draw(scene, anim);
+		Check("delta4: no owner, the first scheme", draws.size() == 1 && draws[0].Convert == scene.Scheme.Get());
+		Library::Clear();
+		second->LightConvert = nullptr;
+		delete second;
+	}
 	type.AltPalette = false;
 
 	anim->LightConvert = scene.Own.Get();

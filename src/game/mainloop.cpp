@@ -31,6 +31,7 @@
 #include "layer/layerclass.h"
 #include "layer/logicclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -1781,6 +1782,10 @@ bool Game::MainLoop()
 		}
 	}
 	LayerArray[2].Sort(); // 0x551A30 on 0x8A0390
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): the other layers sorted too.
+		Library::Delta4::Sort_Layers();
+	}
 	if (session.GameMode == 0 && !ScenarioClass::WasGameSaved) { // 0xABCE08
 		ScenarioClass::WasGameSaved = true;
 		Save_First_Frame();
@@ -1791,6 +1796,9 @@ bool Game::MainLoop()
 		Library::Gamma1::Move_Alpha_Lights();
 		// LIBRARY Gamma6 forest fires (Ares 0.8): the fires spread.
 		Library::Gamma6::Burn_Trees();
+		// LIBRARY Delta3 retint (Phobos 0.3; once a frame with Delta 4's
+		// 0.4): the cells' light converts made again.
+		Library::Delta3::Pending_Retint();
 		// LIBRARY Delta3 trigger action 500 (Phobos 0.3): the save it asked.
 		Library::Delta3::Pending_Save();
 	}

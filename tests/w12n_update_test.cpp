@@ -25,6 +25,8 @@
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "platform/com.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
@@ -291,6 +293,68 @@ void TestCanDeploy(Things & t)
 // target (EstimateDamage), which asks the target's country and the
 // firer's ArmorMultiplier; both are given for the firing tests and taken
 // away again after them.
+// LIBRARY Delta4 (Phobos 0.4): a DeployToFire vehicle that deploys into a
+// building asks the building's placement rules where it stands (a
+// WaterBound one on water), gamemd buildable ground.
+struct Placing : BuildingTypeClass
+{
+	bool CanPlaceHere(CellStruct * cell, HouseClass *) const override
+	{
+		++Asked;
+		Last = *cell;
+		return cell->X == Accept.X && cell->Y == Accept.Y;
+	}
+	mutable int Asked = 0;
+	mutable CellStruct Last{};
+	CellStruct Accept{};
+};
+
+void TestDeployHere(Things & t)
+{
+	Arm(t);
+	static Placing yard;
+	t.Type.DeployToFire = true;
+	t.Type.DeploysInto = &yard;
+	bool const buildable = GroundType::Array[static_cast<int>(LandType::Clear)].Buildable;
+	GroundType::Array[static_cast<int>(LandType::Clear)].Buildable = true;
+	CoordStruct const here = Centre(5, 5);
+	yard.Accept = CellStruct{9, 9};
+	t.Bullet.AG = true;
+	for (double & verse : t.Warhead.Verses) {
+		verse = 1.0;
+	}
+	// The target answers its layer, the ground, through a locomotor
+	// (without one the executable raises E_POINTER: the build without
+	// fixes).
+	struct OnGround : FakeLocomotion
+	{
+		Layer OPENYR_SYSTEM_CALL In_Which_Layer() override { return Layer::Ground; }
+	};
+	static OnGround targetLegs;
+	t.Target.Locomotor = &targetLegs;
+
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	Check("delta3: buildable ground", Library::Delta4::Deploy_Here(&t.Unit, here) && yard.Asked == 0);
+	Check("delta3: no MUST_DEPLOY on buildable ground", t.Unit.UnitClass::GetFireError(&t.Target, 0, false) != 11);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Check("delta4: the building's rules refuse", !Library::Delta4::Deploy_Here(&t.Unit, here) && yard.Asked == 1
+		&& yard.Last.X == 5 && yard.Last.Y == 5);
+	Check("delta4: MUST_DEPLOY where it cannot", t.Unit.UnitClass::GetFireError(&t.Target, 0, false) == 11);
+	yard.Accept = CellStruct{5, 5};
+	Check("delta4: the building's rules allow", Library::Delta4::Deploy_Here(&t.Unit, here));
+	Check("delta4: no MUST_DEPLOY where it can", t.Unit.UnitClass::GetFireError(&t.Target, 0, false) != 11);
+	GroundType::Array[static_cast<int>(LandType::Clear)].Buildable = false;
+	Check("delta4: not buildable ground, the building allows", Library::Delta4::Deploy_Here(&t.Unit, here));
+	t.Type.DeploysInto = nullptr;
+	Check("delta4: nothing to deploy into, gamemd's ground", !Library::Delta4::Deploy_Here(&t.Unit, here));
+	Library::Clear();
+	GroundType::Array[static_cast<int>(LandType::Clear)].Buildable = buildable;
+	t.Type.DeployToFire = false;
+	t.Target.Locomotor = nullptr;
+}
+
 void GiveArmor(Things & t)
 {
 	t.Enemy.Type = &t.Country;
@@ -671,6 +735,7 @@ int main()
 	TestRotation(*things);
 	TestReload(*things);
 	TestCanDeploy(*things);
+	TestDeployHere(*things);
 	TestFiring(*things);
 	TestVisceroid(*things);
 	TestExplode(*things);

@@ -105,10 +105,15 @@ struct Asked
 };
 std::vector<Asked> asked;
 BulletClass * again = nullptr; // a bullet to go off once more from inside
+TechnoClass * renewed = nullptr; // an object made anew at its address
 
 void Record(WarheadTypeClass * warhead, int damage, TechnoClass * target, TechnoClass * firer)
 {
 	asked.push_back(Asked{warhead, damage, target, firer});
+	if (renewed != nullptr) {
+		renewed->UniqueID += 1000;
+		renewed = nullptr;
+	}
 	if (again != nullptr) {
 		BulletClass * const bullet = again;
 		again = nullptr;
@@ -461,6 +466,16 @@ void TestOnAll()
 	asked.clear();
 	Library::Delta3::Detonated(&shot, CoordStruct{0, 0, 0});
 	Check("delta3: not again from inside", Asked_Of({&listed}) && again == nullptr);
+
+	// A target the first one's blast replaced (its address taken by a
+	// new object, as Ares' rubble does) is passed over.
+	shot.WH = &all;
+	enemy.UniqueID = 501;
+	man.UniqueID = 502;
+	renewed = &man;
+	asked.clear();
+	Library::Delta3::Detonated(&shot, CoordStruct{0, 0, 0});
+	Check("delta3: not one made anew at a target's address", Asked_Of({&enemy}) && renewed == nullptr);
 
 	Series(Library::Id::Delta2);
 	asked.clear();

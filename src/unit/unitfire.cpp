@@ -2,6 +2,7 @@
 
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
+#include "library/delta4.h"
 #include "library/gamma9.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
@@ -32,7 +33,8 @@ int UnitClass::GetFireError(AbstractClass * target, int weaponIndex, bool checkR
 		CoordStruct const at = Location; // +0x9C
 		CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y});
 		bool const buildable = cell->IsGroundBuildable(); // 0x487C10
-		if (Type->DeployToFire && CanDeployNow() && !buildable) { // +0x6C4; +0xE12; slot 313
+		// LIBRARY Delta4 (Phobos 0.4): the DeploysInto building's rules.
+		if (Type->DeployToFire && CanDeployNow() && !(Library::Points ? Library::Delta4::Deploy_Here(this, at) : buildable)) { // +0x6C4; +0xE12; slot 313
 			return 11; // MUST_DEPLOY
 		}
 	}

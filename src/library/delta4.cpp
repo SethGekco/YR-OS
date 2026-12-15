@@ -3,9 +3,12 @@
 
 #include "library/delta4.h"
 
+#include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "convert/colorscheme.h"
+#include "house/houseclass.h"
 #include "ini/iniclass.h"
 #include "game/globals.h"
 #include "library/delta2.h"
@@ -127,9 +130,26 @@ bool Spread_Reaches(TechnoClass const * techno, CoordStruct const & centre, int 
 	return false;
 }
 
+LightConvertClass * Alt_Palette(AnimClass const * anim)
+{
+	if (!In_Series() || anim == nullptr || anim->Type == nullptr || !anim->Type->AltPalette || anim->Owner == nullptr) {
+		return nullptr;
+	}
+	int const index = anim->Owner->ColorSchemeIndex;
+	if (index < 0 || index >= ColorScheme::Array.Count || ColorScheme::Array.Items[index] == nullptr) {
+		return nullptr;
+	}
+	return ColorScheme::Array.Items[index]->LightConvert;
+}
+
 bool Extra_Shadow(AnimTypeClass const * type)
 {
 	return type == nullptr || shadowless.count(type) == 0;
+}
+
+bool Grounded_Facing()
+{
+	return In_Series();
 }
 
 bool Jumpjet_Faces(UnitClass const * unit)

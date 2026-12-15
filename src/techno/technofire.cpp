@@ -278,6 +278,13 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 			LandType const land = static_cast<CellClass *>(target)->Land; // +0xEC
 			landTest = land != LandType::Water && land != LandType::Beach;
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): LandTargeting=1 against a tree on
+			// land, NavalTargeting=6 against water and a tree there.
+			if (Library::Delta4::Ground_Illegal(this, target)) {
+				return ILLEGAL;
+			}
+		}
 	} else {
 		bool onWater = techno->GetCell()->Land == LandType::Water || techno->GetCell()->Land == LandType::Beach; // slot 111
 		if (techno->IsInAir()) {

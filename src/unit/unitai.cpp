@@ -107,6 +107,10 @@ void UnitClass::Update()
 		if (Destination != nullptr) { // +0x5A4
 			SetDestination(nullptr, true); // slot 288
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): the hover dropped.
+			Library::Delta4::Hover_Off(this);
+		}
 		return;
 	}
 	if (DeathFrameCounter != -1) { // +0x6D8

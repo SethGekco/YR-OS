@@ -1095,6 +1095,14 @@ bool OPENYR_SYSTEM_CALL JumpjetLocomotionClass::Process()
 {
 	Layer const before = In_Which_Layer(); // slot 29
 	if (Is_Moving() || Is_Moving_Now()) { // slots 4 and 32
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): a grounded jumpjet keeps its
+			// facing as it starts.
+			if (State == Grounded && Library::Delta4::Grounded_Facing()) {
+				DirStruct const facing = static_cast<FootClass *>(LinkedTo)->PrimaryFacing.Current();
+				LocomotionFacing.SetCurrent(facing);
+			}
+		}
 		Movement_AI(); // 0x54D0F0
 		FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
 		if (!foot->IsAlive) { // +0x90

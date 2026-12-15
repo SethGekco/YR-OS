@@ -589,11 +589,21 @@ void Detonated(BulletClass * bullet, CoordStruct const & coords)
 	Launch_Supers(*keys, Bullet_House(bullet), coords);
 	// On every object of the map the filters let through, the bullet's
 	// damage each; the main detonation follows as ever.
+	// Delta 4's fix (Phobos 0.4), here for every series as it ends a
+	// crash: a target is still the object it was when the list was made
+	// (its UniqueID), not one made since at its address, as the rubble a
+	// destroyed building leaves (Gamma 1's Rubble.Destroyed=).
 	if (keys->OnAll && !onAllRunning) {
 		onAllRunning = true;
 		std::vector<TechnoClass *> const targets = All_Map_Objects(*keys, bullet->WH, Bullet_House(bullet));
+		std::vector<int> ids;
+		ids.reserve(targets.size());
 		for (TechnoClass * const target : targets) {
-			if (Present(target) && Standing(target)) {
+			ids.push_back(target->UniqueID);
+		}
+		for (std::size_t i = 0; i < targets.size(); ++i) {
+			TechnoClass * const target = targets[i];
+			if (Present(target) && target->UniqueID == ids[i] && Standing(target)) {
 				Detonate_On(bullet->WH, bullet->Health, target, firer);
 			}
 		}

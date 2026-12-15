@@ -33,6 +33,7 @@
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
+#include "display/displayclass.h"
 #include "ebolt/ebolt.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "game/globals.h"
@@ -63,6 +64,7 @@
 namespace Library {
 namespace Delta3 {
 extern void (*Super_Launch)(SuperClass *, CellStruct const &, bool);
+extern void (*Relight)();
 } // namespace Delta3
 } // namespace Library
 
@@ -296,6 +298,164 @@ void TestAreaEffects()
 	Library::Clear();
 	spy.Owner = nullptr;
 	Unsorted::CurrentFrame = 0;
+}
+
+// The layers besides the ground sorted each frame too (0.4).
+void TestLayers()
+{
+	FakeUnit high;
+	FakeUnit low;
+	Place(high, 3000, 3000);
+	Place(low, 1000, 1000);
+	LayerClass & air = LayerArray[static_cast<int>(Layer::Air)];
+	int const was = air.Count;
+	air.AddItem(&high);
+	air.AddItem(&low);
+	Series(Library::Id::Delta3);
+	Library::Delta4::Sort_Layers();
+	Check("delta3: the air layer as it went in", air.Items[was] == &high && air.Items[was + 1] == &low);
+	Series(Library::Id::Delta4);
+	Library::Delta4::Sort_Layers();
+	Check("delta4: the air layer sorted", air.Items[was] == &low && air.Items[was + 1] == &high);
+	air.RemoveItem(was + 1);
+	air.RemoveItem(was);
+	Library::Clear();
+}
+
+// An AA-only building keeps its attack cursor over the air (0.4).
+struct Aloft : FakeUnit
+{
+	bool Up = true;
+	bool IsInAir() const override
+	{
+		return Up;
+	}
+};
+
+void TestAirCursor()
+{
+	BulletTypeClass & flakShell = *new BulletTypeClass("D4CFLAK"); // kept
+	flakShell.AA = true;
+	flakShell.AG = false;
+	WeaponTypeClass & flak = *new WeaponTypeClass("D4CFLAKW"); // kept
+	flak.Projectile = &flakShell;
+	BuildingTypeClass & nest = *new BuildingTypeClass("D4CNEST"); // kept
+	nest.Weapon[0].WeaponType = &flak;
+	FakeBuilding gun;
+	gun.Type = &nest;
+	Aloft plane;
+	Series(Library::Id::Delta3);
+	Check("delta3: never", !Library::Delta4::Fires_At_Air(&gun, &plane));
+	Series(Library::Id::Delta4);
+	Check("delta4: over the air", Library::Delta4::Fires_At_Air(&gun, &plane));
+	plane.Up = false;
+	Check("delta4: not over the ground", !Library::Delta4::Fires_At_Air(&gun, &plane));
+	plane.Up = true;
+	flakShell.AA = false;
+	Check("delta4: not without AA", !Library::Delta4::Fires_At_Air(&gun, &plane));
+	flakShell.AA = true;
+	nest.EMPulseCannon = true;
+	Check("delta4: not an EMPulseCannon", !Library::Delta4::Fires_At_Air(&gun, &plane));
+	nest.EMPulseCannon = false;
+	gun.Type = nullptr;
+	Library::Clear();
+}
+
+// A passenger's place is not mirrored on the transport's burst (0.4).
+void TestPassengerSide()
+{
+	UnitTypeClass & bus = *new UnitTypeClass("D4PBUS"); // kept
+	bus.AlternativeFLH[0] = CoordStruct{100, 40, 30};
+	bus.Weapon[0].FLH = CoordStruct{100, 40, 30};
+	FakeUnit ride;
+	ride.Type = &bus;
+	Place(ride, 2560, 2560);
+	ride.CurrentBurstIndex = 1;
+	CoordStruct place;
+	CoordStruct shot;
+	Series(Library::Id::Delta3);
+	ride.TechnoClass::GetFLH(&place, -1, CoordStruct{0, 0, 0});
+	ride.TechnoClass::GetFLH(&shot, 0, CoordStruct{0, 0, 0});
+	Check("delta3: the place mirrored as the shot", place.X == shot.X && place.Y == shot.Y);
+	Series(Library::Id::Delta4);
+	ride.TechnoClass::GetFLH(&place, -1, CoordStruct{0, 0, 0});
+	ride.TechnoClass::GetFLH(&shot, 0, CoordStruct{0, 0, 0});
+	ride.CurrentBurstIndex = 0;
+	CoordStruct even;
+	ride.TechnoClass::GetFLH(&even, 0, CoordStruct{0, 0, 0});
+	Check("delta4: the place not mirrored, as an even shot", place.X == even.X && place.Y == even.Y);
+	Check("delta4: the odd shot still mirrored", even.X != shot.X || even.Y != shot.Y);
+	ride.Type = nullptr;
+	Library::Clear();
+}
+
+void TestLightKept()
+{
+	Series(Library::Id::Delta3);
+	Check("delta3: dropped", !Library::Delta4::Light_Kept());
+	Series(Library::Id::Delta4);
+	Check("delta4: kept", Library::Delta4::Light_Kept());
+	Library::Clear();
+}
+
+// A techno being warped out drops the hover's health bar (0.4).
+void TestWarpHover()
+{
+	LentRules lent;
+	UnitTypeClass & tank = *new UnitTypeClass("D4WTANK"); // kept
+	FakeUnit unit;
+	unit.Type = &tank;
+	Place(unit, 2560, 2560);
+	unit.BeingWarpedOut = true;
+	unit.IsMouseHovering = true;
+	Series(Library::Id::Delta3);
+	unit.UnitClass::Update();
+	Check("delta3: the hover kept through the warp", unit.IsMouseHovering);
+	Series(Library::Id::Delta4);
+	unit.UnitClass::Update();
+	Check("delta4: the hover dropped", !unit.IsMouseHovering);
+	unit.BeingWarpedOut = false;
+	unit.Type = nullptr;
+	Library::Clear();
+}
+
+int relights = 0;
+
+void Count_Relight()
+{
+	++relights;
+}
+
+// The retint's light rebuild: at once with Delta 3, once a frame with
+// Delta 4 (0.4's optimization).
+void TestRetint()
+{
+	void (*const saved)() = Library::Delta3::Relight;
+	Library::Delta3::Relight = &Count_Relight;
+	relights = 0;
+	Series(Library::Id::Delta3);
+	Library::Delta3::Retint_Cells();
+	Library::Delta3::Retint_Cells();
+	CheckIs("delta3: a rebuild for each action", relights, 2);
+	Library::Delta3::Pending_Retint();
+	CheckIs("delta3: none pending", relights, 2);
+	Series(Library::Id::Delta4);
+	relights = 0;
+	for (int i = 0; i < 3; ++i) {
+		Library::Delta3::Retint_Cells();
+	}
+	CheckIs("delta4: none during the frame", relights, 0);
+	Library::Delta3::Pending_Retint();
+	CheckIs("delta4: one after its logic", relights, 1);
+	Library::Delta3::Pending_Retint();
+	CheckIs("delta4: none the next frame", relights, 1);
+	Library::Delta3::Retint_Cells();
+	Library::Delta3::Reset_Light();
+	Library::Delta3::Pending_Retint();
+	CheckIs("delta4: a reset forgets it", relights, 1);
+	Library::Clear();
+	Library::Delta3::Pending_Retint();
+	Library::Delta3::Relight = saved;
 }
 
 // A techno that looks as told (VisualCharacter).
@@ -3216,6 +3376,12 @@ int main()
 	TestSpread();
 	TestAreaEffects();
 	TestHiddenText();
+	TestRetint();
+	TestLayers();
+	TestAirCursor();
+	TestPassengerSide();
+	TestLightKept();
+	TestWarpHover();
 	TestLaunch();
 	TestJumpjet();
 	TestBuildup();

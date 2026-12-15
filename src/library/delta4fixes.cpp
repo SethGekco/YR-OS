@@ -55,12 +55,20 @@
 //   tests, is asked again as if the rearm timer had run out.
 // - A captured Powered= or PoweredSpecial= building's animations follow
 //   the new owner's power at once (Captured_Power).
+// - The layers besides the ground are sorted each frame too, on every
+//   computer (Sort_Layers).
 
 #include "library/delta4.h"
 
 #include "building/buildingclass.h"
+#include "cell/cellclass.h"
 #include "foot/footclass.h"
+#include "locomotion/locomotionclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "convert/colorscheme.h"
+#include "display/displayclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
@@ -335,6 +343,86 @@ int Mouse_Fire_Error(TechnoClass * techno, ObjectClass * target, int weaponIndex
 	int const unrearmed = techno->GetFireError(target, weaponIndex, true);
 	techno->RearmTimer = saved;
 	return unrearmed == 5 ? unrearmed : error;
+}
+
+LightConvertClass * Disguise_Remap(TechnoClass const * techno)
+{
+	if (!In_Series() || techno == nullptr || techno->Owner == nullptr || !techno->IsDisguised()
+		|| techno->IsClearlyVisibleTo(HouseClass::CurrentPlayer)) {
+		return nullptr;
+	}
+	ObjectTypeClass const * const disguise = techno->GetDisguise(true);
+	if (disguise == nullptr || (disguise->WhatAmI() != AbstractType::InfantryType
+		&& disguise->WhatAmI() != AbstractType::UnitType && disguise->WhatAmI() != AbstractType::AircraftType
+		&& disguise->WhatAmI() != AbstractType::BuildingType)) {
+		return nullptr;
+	}
+	DynamicVectorClass<ColorScheme *> const * const palette = static_cast<TechnoTypeClass const *>(disguise)->Palette;
+	if (palette == nullptr && techno->GetTechnoType()->Palette == nullptr) {
+		return nullptr;
+	}
+	HouseClass const * house = techno->GetDisguiseHouse(true);
+	if (house == nullptr) {
+		house = techno->Owner;
+	}
+	int const colour = house->ColorSchemeIndex;
+	if (palette != nullptr) {
+		return colour >= 0 && colour < palette->Count ? palette->Items[colour]->LightConvert : nullptr;
+	}
+	return colour >= 0 && colour < ColorScheme::Array.Count ? ColorScheme::Array.Items[colour]->LightConvert : nullptr;
+}
+
+int Palette_Count(int colours, int listed)
+{
+	return In_Series() ? listed : colours;
+}
+
+bool Deploy_Here(UnitClass * unit, CoordStruct const & at)
+{
+	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y});
+	BuildingTypeClass * const into = unit->Type->DeploysInto;
+	if (!In_Series() || into == nullptr) {
+		return cell->IsGroundBuildable();
+	}
+	CellStruct corner{static_cast<short>(at.X / 256), static_cast<short>(at.Y / 256)};
+	if (into->GetFoundationWidth() > 2 || into->GetFoundationHeight(false) > 2) {
+		corner = corner + Unsorted::AdjacentCell[7];
+	}
+	bool const lift = unit->IsOnMap && unit->Locomotor != nullptr;
+	if (lift) {
+		unit->Mark(MarkType::Up);
+		unit->Locomotor->Mark_All_Occupation_Bits(MarkType::Up);
+	}
+	bool const fits = into->CanPlaceHere(&corner, nullptr);
+	if (lift) {
+		unit->Locomotor->Mark_All_Occupation_Bits(MarkType::Down);
+		unit->Mark(MarkType::Down);
+	}
+	return fits;
+}
+
+void Hover_Off(TechnoClass * techno)
+{
+	if (In_Series()) {
+		techno->IsMouseHovering = false;
+	}
+}
+
+bool Light_Kept()
+{
+	return In_Series();
+}
+
+void Sort_Layers()
+{
+	if (!In_Series()) {
+		return;
+	}
+	for (int layer = 0; layer < 5; ++layer) {
+		if (layer != static_cast<int>(Layer::Ground)) {
+			LayerArray[layer].Sort();
+		}
+	}
 }
 
 bool Text_Hidden(AbstractClass const * object)

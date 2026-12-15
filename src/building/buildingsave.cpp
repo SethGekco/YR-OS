@@ -10,6 +10,8 @@
 #include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "infantry/infantryclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
@@ -197,7 +199,16 @@ long OPENYR_SYSTEM_CALL BuildingClass::Load(IStream * stream)
 	for (AnimClass *& fire : DamageFireAnims) { // +0x5C8, 8
 		here(fire);
 	}
-	LightSource = nullptr; // +0x614
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): the light source found again.
+		if (Library::Delta4::Light_Kept()) {
+			here(LightSource); // +0x614
+		} else {
+			LightSource = nullptr;
+		}
+	} else {
+		LightSource = nullptr; // +0x614
+	}
 	return result;
 }
 

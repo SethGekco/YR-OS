@@ -13,6 +13,7 @@
 #include "library/alpha4.h"
 #include "library/delta1.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -169,6 +170,10 @@ void AnimClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 			convert = ColorScheme::Array.Items[0]->LightConvert;
 		}
 		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): AltPalette in the owner's scheme.
+			if (LightConvertClass * const owners = Library::Delta4::Alt_Palette(this)) {
+				convert = owners;
+			}
 			// LIBRARY Gamma1 (Ares 0.1): a building's DestroyAnims in its
 			// owner's colour scheme.
 			if (LightConvertClass * const owners = Library::Gamma1::Destroy_Anim_Convert(this)) {

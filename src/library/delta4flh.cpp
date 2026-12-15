@@ -70,6 +70,11 @@ int Vehicle_Place(TechnoClass const * techno)
 	return place > 0 ? place : 0;
 }
 
+bool Passenger_Side(int weaponIndex)
+{
+	return In_Series() && weaponIndex < 0;
+}
+
 void Read_Flh_Keys(TechnoTypeClass const * type, INIClass * ini)
 {
 	(void)ini;

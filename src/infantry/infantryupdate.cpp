@@ -12,6 +12,7 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -875,6 +876,10 @@ void InfantryClass::Update()
 		}
 		if (Destination != nullptr) { // +0x5A4
 			SetDestination(nullptr, true); // slot 288
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): the hover dropped.
+			Library::Delta4::Hover_Off(this);
 		}
 		return;
 	}

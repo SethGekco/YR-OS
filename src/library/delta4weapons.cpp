@@ -47,6 +47,7 @@
 #include "game/game.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "object/objectclass.h"
 #include "library/alpha8.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
@@ -308,6 +309,46 @@ int Gattling_Weapon(TechnoClass * techno, AbstractClass * target, int stage)
 bool Can_Fire_At(WeaponTypeClass const * weapon, AbstractClass const * target)
 {
 	return Air_Allowed(weapon, target);
+}
+
+namespace {
+
+// -1: not a cell or TerrainType object; 1 on water or beach, 0 on land.
+int Ground_Of(AbstractClass const * target)
+{
+	CellClass const * cell = nullptr;
+	if (target->WhatAmI() == AbstractType::Cell) {
+		cell = static_cast<CellClass const *>(target);
+	} else if (target->WhatAmI() == AbstractType::Terrain) {
+		cell = static_cast<ObjectClass const *>(target)->GetCell();
+	}
+	if (cell == nullptr) {
+		return -1;
+	}
+	return cell->Land == LandType::Water || cell->Land == LandType::Beach ? 1 : 0;
+}
+
+} // namespace
+
+bool Ground_Illegal(TechnoClass const * techno, AbstractClass const * target)
+{
+	if (!In_Series() || techno == nullptr || target == nullptr) {
+		return false;
+	}
+	int const ground = Ground_Of(target);
+	TechnoTypeClass const * const type = techno->GetTechnoType();
+	if (ground == 0) {
+		return target->WhatAmI() == AbstractType::Terrain && type->LandTargeting == 1;
+	}
+	return ground == 1 && type->NavalTargeting == 6;
+}
+
+bool Terrain_Secondary(TechnoClass const * techno, AbstractClass const * target)
+{
+	if (!In_Series() || techno == nullptr || target == nullptr || target->WhatAmI() != AbstractType::Terrain) {
+		return false;
+	}
+	return Ground_Of(target) == 0 && techno->GetTechnoType()->LandTargeting == 2;
 }
 
 int Cluster_Distance(BulletTypeClass const * type)

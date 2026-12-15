@@ -19,6 +19,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma5.h"
@@ -337,6 +338,10 @@ void BuildingClass::Update()
 		}
 		if (Target != nullptr) { // +0x2B4
 			SetTarget(nullptr); // slot 242
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): the hover dropped.
+			Library::Delta4::Hover_Off(this);
 		}
 		return;
 	}

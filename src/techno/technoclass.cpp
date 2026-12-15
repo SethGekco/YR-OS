@@ -1355,8 +1355,10 @@ CoordStruct * TechnoClass::GetFLH(CoordStruct * result, int weaponIndex, CoordSt
 		Library::Points ? Library::Delta2::Turret_Height(type) : 0.0f);
 	Matrix3D_RotateZ(&matrix, FPU::Chop_To_Float(angle));
 	// Every second shot of a burst leaves from the other side (LIBRARY
-	// Delta3: not from a shot's own FLH.BurstN=).
-	int const side = CurrentBurstIndex % 2 != 0 && !(Library::Points && Library::Delta3::Burst_FLH(this, weaponIndex, nullptr))
+	// Delta3: not from a shot's own FLH.BurstN=; Delta4, Phobos 0.4: not
+	// from a passenger's place).
+	int const side = CurrentBurstIndex % 2 != 0 && !(Library::Points
+		&& (Library::Delta3::Burst_FLH(this, weaponIndex, nullptr) || Library::Delta4::Passenger_Side(weaponIndex)))
 		? -1 : 1;
 	Matrix3D_Translate(&matrix, IntToFloat(forward), IntToFloat(side * lateral), IntToFloat(height));
 
@@ -3395,6 +3397,13 @@ int TechnoClass::SelectWeapon(AbstractClass * target) const
 		if (((cell->Land != LandType::Water && cell->IsOnFloor())
 				|| ((cell->Flags & 0x100) != 0 && GetTechnoType()->Naval))
 			&& !cell->IsInAir() && GetTechnoType()->LandTargeting == 2) {
+			return 1;
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): LandTargeting=2 against a tree on
+		// land, as against its cell.
+		if (Library::Delta4::Terrain_Secondary(this, target)) {
 			return 1;
 		}
 	}
