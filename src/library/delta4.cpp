@@ -293,6 +293,9 @@ void Read_Anim_Type(AnimTypeClass const * type, INIClass * ini)
 	Read_Fire_Keys(type, ini);
 	Read_Anim_Visibility(type, ini);
 	Read_Anim_System(type, ini);
+	if (type != nullptr) {
+		Read_Impact_Keys(type, type->ID, ini);
+	}
 	if (!In_Series() || type == nullptr || ini == nullptr || !ini->Exists(type->ID, "ExtraShadow")) {
 		return;
 	}
@@ -338,6 +341,7 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Pod_Keys(type, ini);
 	Read_Owner_Converts(type, ini);
 	Read_Tint_Keys(type, ini);
+	Read_Digit_Keys(type, ini);
 }
 
 void Reset()
@@ -350,6 +354,9 @@ void Reset()
 	Reset_Pods();
 	Reset_Converts();
 	Reset_Tints();
+	Reset_Impacts();
+	Reset_Bursts();
+	Reset_Digits();
 	Reset_Technos();
 	Reset_Toggles();
 	Reset_Production();

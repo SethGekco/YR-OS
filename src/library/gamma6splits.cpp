@@ -48,17 +48,6 @@ std::unordered_map<BulletTypeClass const *, SplitKeys> Split_Types;
 double const BurstPitch = std::bit_cast<double>(std::uint64_t{0x4012D9891049EE22});
 double const StepRadians = std::bit_cast<double>(std::uint64_t{0xBF19222D989F5E57});
 
-void Drop(BulletClass * made, CoordStruct const & from, WeaponTypeClass const * weapon)
-{
-	int const turn = ScenarioClass::Instance->Random.RandomRanged(0, 0x20);
-	double const speed = static_cast<double>(weapon->Speed / 10);
-	short const angle = static_cast<short>(static_cast<unsigned>(turn & 0xFF) << 8);
-	double const yaw = FPU::Chop_Multiply(static_cast<double>(angle - 0x3FFF), StepRadians);
-	double const x = FPU::Chop_Multiply(FPU::Chop_Multiply(Math::cos(BurstPitch), Math::cos(yaw)), speed);
-	double const y = FPU::Chop_Multiply(FPU::Chop_Multiply(Math::cos(BurstPitch), Math::sin(yaw)), speed);
-	double const z = FPU::Chop_Multiply(Math::sin(BurstPitch), speed);
-	made->MoveTo(from, Vector3D<double>(x, y, z));
-}
 
 CellStruct Cell_Of(CoordStruct const & coords)
 {
@@ -155,7 +144,8 @@ void Split(BulletClass * bullet, SplitKeys const & keys, WeaponTypeClass * weapo
 			weapon->Speed, weapon->Bright);
 		if (made != nullptr) {
 			Delta4::Airburst_Weapon(made, weapon); // Delta 4 (Phobos 0.4): the weapon kept
-			Drop(made, bullet->Location, weapon);
+			Drop_Bomblet(made, bullet->Location, weapon);
+			Delta4::Airburst_Visuals(bullet, made, weapon); // Delta 4 (Phobos 0.4)
 		}
 	}
 }
@@ -178,13 +168,26 @@ void Spread(BulletClass * bullet, double spread, WeaponTypeClass * weapon, bool 
 				50, false);
 			if (made != nullptr) {
 				Delta4::Airburst_Weapon(made, weapon); // Delta 4 (Phobos 0.4): the weapon kept
-				Drop(made, bullet->Location, weapon);
+				Drop_Bomblet(made, bullet->Location, weapon);
+				Delta4::Airburst_Visuals(bullet, made, weapon); // Delta 4 (Phobos 0.4)
 			}
 		}
 	}
 }
 
 } // namespace
+
+void Drop_Bomblet(BulletClass * made, CoordStruct const & from, WeaponTypeClass const * weapon)
+{
+	int const turn = ScenarioClass::Instance->Random.RandomRanged(0, 0x20);
+	double const speed = static_cast<double>(weapon->Speed / 10);
+	short const angle = static_cast<short>(static_cast<unsigned>(turn & 0xFF) << 8);
+	double const yaw = FPU::Chop_Multiply(static_cast<double>(angle - 0x3FFF), StepRadians);
+	double const x = FPU::Chop_Multiply(FPU::Chop_Multiply(Math::cos(BurstPitch), Math::cos(yaw)), speed);
+	double const y = FPU::Chop_Multiply(FPU::Chop_Multiply(Math::cos(BurstPitch), Math::sin(yaw)), speed);
+	double const z = FPU::Chop_Multiply(Math::sin(BurstPitch), speed);
+	made->MoveTo(from, Vector3D<double>(x, y, z));
+}
 
 void Read_Split_Keys(BulletTypeClass const * type, INIClass * ini)
 {

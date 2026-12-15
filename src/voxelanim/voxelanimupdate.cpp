@@ -172,13 +172,26 @@ void VoxelAnimClass::Update()
 	bool const water = MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y})->Land == LandType::Water;
 	bool const high = Location.Z >= MapClass::Instance.GetZPos(Location) + InitialValues::g_b1d1bc; // 0x578080
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
-	if (!water || high) {
-		if (Type->ExpireAnim != nullptr) { // +0x2E8
+	// LIBRARY Delta4 ExplodeOnWater=, WakeAnim=, SplashAnims= (Phobos 0.4).
+	if (!water || high
+		|| (Library::Points && Library::Delta4::Water_Impact(Type, Type->IsMeteor, Location, Type->IsMeteor ? 5 : 10))) {
+		if (Type->ExpireAnim != nullptr // +0x2E8
+			&& !(Library::Points && Library::Delta4::Splash_Only(Type, water && !high))) {
 			CoordStruct const at{FPU::Ftol(Bounce.Coords.X), FPU::Ftol(Bounce.Coords.Y), FPU::Ftol(Bounce.Coords.Z)};
 			MakeAnim(Type->ExpireAnim, at, 0, 0x2600u, -30);
 			CoordStruct spot;
-			MapClass::DamageArea(*Bounce.GetCoords(&spot), Type->Damage, nullptr, Type->Warhead, true, nullptr); // 0x489280
-			MapClass::FlashbangWarheadAt(Type->Damage, Type->Warhead, *Bounce.GetCoords(&spot), false, 0); // 0x48A620
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 Warhead.Detonate= (Phobos 0.4).
+				if (!Library::Delta4::Impact_Detonated(this, Type, Type->Warhead, Type->Damage, *Bounce.GetCoords(&spot),
+						OwnerHouse)) {
+					MapClass::DamageArea(*Bounce.GetCoords(&spot), Type->Damage, nullptr, Type->Warhead, true, nullptr);
+				}
+			} else {
+				MapClass::DamageArea(*Bounce.GetCoords(&spot), Type->Damage, nullptr, Type->Warhead, true, nullptr); // 0x489280
+			}
+			MapClass::FlashbangWarheadAt(Type->Damage,
+				Library::Points ? Library::Delta4::Flash_Warhead(this, Type->Warhead) : Type->Warhead,
+				*Bounce.GetCoords(&spot), false, 0); // 0x48A620
 		}
 	} else if (!Type->IsMeteor) {
 		MakeAnim(rules->Wake, Location, 0, 0x600u, 0); // +0x94

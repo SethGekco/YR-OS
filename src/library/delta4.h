@@ -708,6 +708,21 @@ bool Bib_Hidden(BuildingClass const * building);
 // what the weapon carries (RadLevel radiation and the like); gamemd made
 // them with none.
 void Airburst_Weapon(BulletClass * bomblet, WeaponTypeClass * weapon);
+// Airburst and splits reimplemented (delta4airburst.cpp; Library::
+// Read_Bullet_Type; BulletClass::Detonate's end, ahead of Gamma 6's):
+// Burst answers whether the projectile's Delta 4 keys (Splits=,
+// RetargetAccuracy=, RetargetSelf=, RetargetSelf.Probability=,
+// Splits.TargetingDistance=, Splits.TargetCellRange=,
+// Splits.UseWeaponTargeting=, AirburstSpread=, Airburst.UseCluster=,
+// Airburst.RandomClusters=, AroundTarget=,
+// AirburstWeapon.ApplyFirepowerMult=) made the burst, so gamemd's own is
+// skipped. Airburst_Visuals (after each bomblet's launch): the
+// AirburstWeapon's laser, bolt, rad beam and particle system from the
+// burst point to the bomblet's target.
+void Read_Burst_Keys(BulletTypeClass const * type, INIClass * ini);
+bool Burst(BulletClass * bullet);
+void Airburst_Visuals(BulletClass * bursting, BulletClass * made, WeaponTypeClass * weapon);
+void Reset_Bursts();
 // Warp_Reach (delta4fixes.cpp; TemporalClass::Update): from Delta 4 the
 // distance an open-topped passenger's temporal weapon holds a building at
 // (`limit`, leptons) grows by a quarter cell for each cell of the
@@ -859,6 +874,23 @@ int Type_Light(TechnoClass const * techno, int light);
 int Shape_Tint(TechnoClass const * techno, int tint);
 int Shape_Light(TechnoClass const * techno, int light);
 void Reset_Tints();
+// Debris and meteor impacts (delta4impact.cpp): an animation's (artmd.ini)
+// or a voxel animation's (rulesmd.ini) ExplodeOnWater=, Warhead.Detonate=,
+// WakeAnim=, SplashAnims=, SplashAnims.PickRandom= (Read_Impact_Keys, by
+// the type's address and section). On water (AnimClass::Update,
+// VoxelAnimClass::Update): Water_Impact true when Delta 4 takes the
+// landing (it explodes as on land, or Delta 4 made the wake and the
+// splash, `up` leptons over `where`), Splash_Only true for the second
+// (no explosion then). Impact_Detonated: Warhead.Detonate='s full
+// detonation in place of the damage area; Flash_Warhead then answers no
+// warhead for the combat flash (the detonation made its own).
+void Read_Impact_Keys(void const * type, char const * section, INIClass * ini);
+bool Water_Impact(void const * type, bool meteor, CoordStruct const & where, int up);
+bool Splash_Only(void const * type, bool onWater);
+bool Impact_Detonated(void const * piece, void const * type, WarheadTypeClass * warhead, int damage,
+	CoordStruct const & where, HouseClass * house);
+WarheadTypeClass * Flash_Warhead(void const * piece, WarheadTypeClass * warhead);
+void Reset_Impacts();
 ObjectClass * Anim_Building(AnimClass const * anim, ObjectClass * found);
 // Lunar_Fixes (delta4fixes.cpp; IsometricTileTypeClass::LoadTiles): from
 // Delta 4 lunarmd.ini's [General] ApplyLunarFixes=yes keeps the
@@ -1136,6 +1168,17 @@ void Spy_Income(TechnoClass * building, HouseClass const * spyHouse, int amount)
 // last flipped by the Toggle Designator Range hotkey (Add_Commands, with
 // the library's other hotkeys).
 void Read_Designator_Rules(CCINIClass * ini);
+// The digital display (delta4digits.cpp): Read_Digit_Rules ([DigitalDisplayTypes],
+// [AudioVisual] *.DefaultDigitalDisplayTypes=, RA2MD.INI [Phobos]
+// DigitalDisplay.Enable=), Read_Digit_Keys (DigitalDisplay.Disable=,
+// DigitalDisplayTypes=), Add_Digit_Command (the "Toggle Digital Display"
+// hotkey), Draw_Digits (TechnoClass::DrawHealthBar, after the bar: each
+// type's number in text or a shape's digits).
+void Read_Digit_Rules(CCINIClass * ini);
+void Read_Digit_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Add_Digit_Command();
+void Draw_Digits(TechnoClass const * techno, Point2D const * location, RectangleStruct const * bounds);
+void Reset_Digits();
 // [SuperWeaponType] TabIndex= (delta4supers.cpp; 0 to 3, default 1): the
 // sidebar tab of the weapon's cameo (Super_Tab, by the weapon's index, in
 // SidebarClass's tab choices).

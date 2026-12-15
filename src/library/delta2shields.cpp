@@ -1439,6 +1439,18 @@ int Shield_Strength(TechnoClass const * techno)
 	return shield != nullptr ? shield->Strength : -1;
 }
 
+bool Shield_Numbers(TechnoClass const * techno, int * strength, int * maximum, int * condition)
+{
+	Shield const * const shield = Shields.empty() ? nullptr : Shield_Of(techno);
+	if (shield == nullptr || shield->Type == nullptr) {
+		return false;
+	}
+	*strength = shield->Strength;
+	*maximum = shield->Type->Strength;
+	*condition = Shield_Condition(*shield);
+	return true;
+}
+
 bool Shield_Tint(TechnoClass const * techno, int * color, double * intensity, int * houses)
 {
 	Shield const * const shield = Shields.empty() ? nullptr : Shield_Of(techno);

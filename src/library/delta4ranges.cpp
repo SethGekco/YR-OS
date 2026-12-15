@@ -139,6 +139,7 @@ void Add_Commands()
 		return;
 	}
 	Add_Variable_Commands();
+	Add_Digit_Command();
 	Delta2::Add_Command("ToggleDesignatorRange", "TXT_DESIGNATOR_RANGE", u"Toggle Designator Range",
 		"TXT_DESIGNATOR_RANGE_DESC", u"Shows the designator and inhibitor ranges while a super weapon is aimed.",
 		Toggle_Designator_Range);

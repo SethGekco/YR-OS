@@ -1,7 +1,7 @@
 // A voxel debris piece's frame (VoxelAnimClass::Update): the countdown,
 // the tumble's answers (BounceClass::Update, 0x439B00, converted in wave
 // 12b and run as it is), the bounce damage, the meteor's gravity, and the
-// ends on water and on land.
+// ends on water and on land; Delta 4's impact keys (delta4impact.cpp).
 // VERIFIES 0x749F30 (VoxelAnimClass::Update)
 // Expected values worked out by hand from the disassembly; the bounce
 // damage's distance through the game's own TacticalClass::AdjustForZ. The
@@ -18,6 +18,8 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/matrix3d.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -32,7 +34,13 @@
 
 #include <cstddef>
 #include <cstdio>
+#include <utility>
 #include <vector>
+
+namespace Library::Delta4 {
+extern void (*Anim_Maker)(AnimTypeClass *, CoordStruct const &, HouseClass *, TechnoClass *, bool);
+extern bool (*Full_Detonator)(WarheadTypeClass *, int, AbstractClass *, CoordStruct const &, TechnoClass *, HouseClass *);
+} // namespace Library::Delta4
 
 namespace {
 
@@ -363,11 +371,125 @@ void Test()
 	Game::IsActive = savedActive;
 }
 
+// Delta 4 (Phobos 0.4, delta4impact.cpp): WakeAnim=, SplashAnims= (the
+// last, or one at random with .PickRandom=), ExplodeOnWater= and
+// Warhead.Detonate= on a voxel piece's end on water; Delta 3 as gamemd.
+std::vector<std::pair<AnimTypeClass *, CoordStruct>> made;
+void Record_Anim(AnimTypeClass * type, CoordStruct const & at, HouseClass *, TechnoClass *, bool)
+{
+	made.emplace_back(type, at);
+}
+int fulls = 0;
+int fullDamage = 0;
+bool Record_Full(WarheadTypeClass *, int damage, AbstractClass *, CoordStruct const &, TechnoClass *, HouseClass *)
+{
+	++fulls;
+	fullDamage = damage;
+	return true;
+}
+
+void TestImpact()
+{
+	World & world = TheWorld();
+	bool const savedActive = Game::IsActive;
+	Game::IsActive = false;
+	AnimTypeClass & splashA = *new AnimTypeClass("D4ISPLA"); // kept
+	AnimTypeClass & splashB = *new AnimTypeClass("D4ISPLB"); // kept
+	AnimTypeClass & wake = *new AnimTypeClass("D4IWAKE");    // kept
+	static TestPieceType type;
+	type.StartSound = -1;
+	CCINIClass ini;
+	ini.WriteString("D4IPIECE", "SplashAnims", "D4ISPLA, D4ISPLB");
+	ini.WriteString("D4IPIECE", "WakeAnim", "D4IWAKE");
+	auto const realMaker = Library::Delta4::Anim_Maker;
+	auto const realFull = Library::Delta4::Full_Detonator;
+	Library::Delta4::Anim_Maker = &Record_Anim;
+	Library::Delta4::Full_Detonator = &Record_Full;
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Delta4::Read_Impact_Keys(&type, "D4IPIECE", &ini);
+	};
+	CellClass & cell = world.At(1000 / 256, 2000 / 256);
+	LandType const savedLand = cell.Land;
+	cell.Land = LandType::Water;
+	CoordStruct const low{1000, 2000, 10};
+	int const anims = AnimClass::Array.Count;
+
+	read(Library::Id::Delta3);
+	TestPiece * const old = MakePiece(type, low, 1);
+	old->Update();
+	Check("delta3: gamemd's wake and splash, no keys", made.empty() && AnimClass::Array.Count == anims + 2 && !old->IsAlive);
+	while (AnimClass::Array.Count > anims) {
+		delete AnimClass::Array.Items[AnimClass::Array.Count - 1];
+	}
+
+	read(Library::Id::Delta4);
+	TestPiece * const debris = MakePiece(type, low, 1);
+	debris->Update();
+	Check("delta4: WakeAnim= at the piece, SplashAnims='s last 10 over it", made.size() == 2 && made[0].first == &wake
+		&& made[0].second.Z == 10 && made[1].first == &splashB && made[1].second.Z == 20
+		&& AnimClass::Array.Count == anims && !debris->IsAlive);
+	made.clear();
+	type.IsMeteor = true;
+	TestPiece * const meteor = MakePiece(type, low, 1);
+	meteor->Update();
+	Check("delta4 meteor: its WakeAnim= too, the splash 5 over", made.size() == 2 && made[0].first == &wake
+		&& made[1].first == &splashB && made[1].second.Z == 15);
+	made.clear();
+	type.IsMeteor = false;
+
+	ini.WriteString("D4IPIECE", "WakeAnim", "none");
+	ini.WriteString("D4IPIECE", "SplashAnims.PickRandom", "yes");
+	read(Library::Id::Delta4);
+	world.Scenario.Random = Randomizer(9u);
+	Randomizer twin(9u);
+	AnimTypeClass * const picked = twin.RandomRanged(0, 1) == 0 ? &splashA : &splashB;
+	TestPiece * const random = MakePiece(type, low, 1);
+	random->Update();
+	Check("delta4: WakeAnim=none; .PickRandom= one at random", made.size() == 1 && made[0].first == picked
+		&& world.Scenario.Random.Random() == twin.Random());
+	made.clear();
+
+	// ExplodeOnWater=, Warhead.Detonate=: the end as on land, the warhead
+	// detonated in full in place of the damage area.
+	static TestPieceType boom;
+	boom.StartSound = -1;
+	boom.ExpireAnim = &splashA;
+	boom.Damage = 50;
+	WarheadTypeClass & warhead = *new WarheadTypeClass("D4IWH"); // kept
+	boom.Warhead = &warhead;
+	ini.WriteString("D4IBOOM", "ExplodeOnWater", "yes");
+	ini.WriteString("D4IBOOM", "Warhead.Detonate", "yes");
+	Library::Delta4::Read_Impact_Keys(&boom, "D4IBOOM", &ini);
+	TestPiece * const exploding = MakePiece(boom, low, 1);
+	exploding->Update();
+	Check("delta4 ExplodeOnWater=: its ExpireAnim=, no splash", made.empty() && AnimClass::Array.Count == anims + 1
+		&& AnimClass::Array.Items[anims]->AnimFlags == 0x2600u && !exploding->IsAlive);
+	Check("delta4 Warhead.Detonate=: a full detonation", fulls == 1 && fullDamage == 50);
+	Check("delta4: the flash's warhead taken once", Library::Delta4::Flash_Warhead(exploding, &warhead) == &warhead);
+	while (AnimClass::Array.Count > anims) {
+		delete AnimClass::Array.Items[AnimClass::Array.Count - 1];
+	}
+	Check("delta4: no keys, gamemd's", !Library::Delta4::Water_Impact(&splashA, false, low, 3)
+		&& !Library::Delta4::Splash_Only(&type, false) && Library::Delta4::Splash_Only(&type, true)
+		&& !Library::Delta4::Splash_Only(&boom, true));
+
+	Library::Delta4::Anim_Maker = realMaker;
+	Library::Delta4::Full_Detonator = realFull;
+	boom.ExpireAnim = nullptr;
+	boom.Warhead = nullptr;
+	cell.Land = savedLand;
+	Library::Clear();
+	Game::IsActive = savedActive;
+}
+
 } // namespace
 
 int main()
 {
 	Test();
+	TestImpact();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

@@ -111,7 +111,9 @@ void AnimClass::Update()
 			CellClass * const under = MapClass::Instance.GetTargetCell(Point2D{here.X, here.Y});
 			bool const water = under->Land == LandType::Water; // +0xEC
 			bool const high = Location.Z >= MapClass::Instance.GetZPos(here) + Unsorted::BridgeHeight; // 0x578080; 0x89A1B4
-			if (water && !high) {
+			// LIBRARY Delta4 ExplodeOnWater=, WakeAnim=, SplashAnims= (Phobos
+			// 0.4).
+			if (water && !high && !(Library::Points && Library::Delta4::Water_Impact(Type, Type->IsMeteor, Location, 3))) {
 				if (Type->IsMeteor) { // +0x356
 					// The last of the rules' SplashList (+0xBC0), 3 leptons up.
 					CoordStruct const splash{Location.X, Location.Y, Location.Z + 3};
@@ -122,7 +124,8 @@ void AnimClass::Update()
 					CoordStruct const splash{Location.X, Location.Y, Location.Z + 3};
 					GameNew<AnimClass>(RulesClass::Instance->SplashList.Items[0], splash, 0, 1, 0x600u, 0, false);
 				}
-			} else if (Type->ExpireAnim != nullptr) { // +0x304
+			} else if (Type->ExpireAnim != nullptr // +0x304
+				&& !(Library::Points && Library::Delta4::Splash_Only(Type, water && !high))) {
 				// The tumble's position (Bounce.Coords, +0x140), each float
 				// truncated (_ftol).
 				Vector3D<float> const tumble = Bounce.Coords;
@@ -133,8 +136,12 @@ void AnimClass::Update()
 					// the warhead's AffectsAllies= and AffectsEnemies=.
 					Library::Gamma4::Anim_Damage(this);
 				}
-				// LIBRARY Gamma11 [Animation] Weapon= (Ares 2.0).
-				if (Library::Points ? !Library::Gamma11::Anim_Weapon(this, FPU::Ftol(Type->Damage), *Bounce.GetCoords(&buffer)) : true) {
+				// LIBRARY Gamma11 [Animation] Weapon= (Ares 2.0); Delta4
+				// Warhead.Detonate= (Phobos 0.4).
+				if (Library::Points ? !Library::Gamma11::Anim_Weapon(this, FPU::Ftol(Type->Damage), *Bounce.GetCoords(&buffer))
+							&& !Library::Delta4::Impact_Detonated(this, Type, Type->Warhead, FPU::Ftol(Type->Damage),
+								*Bounce.GetCoords(&buffer), Owner)
+									: true) {
 					MapClass::DamageArea(*Bounce.GetCoords(&buffer), FPU::Ftol(Type->Damage), nullptr, Type->Warhead, true, // +0x2A8, +0x330; 0x4399A0; 0x489280
 						nullptr);
 				}
@@ -142,7 +149,9 @@ void AnimClass::Update()
 					Library::Gamma4::Anim_Damage(nullptr);
 				}
 				int const damage = FPU::Ftol(Type->Damage);
-				MapClass::FlashbangWarheadAt(damage, Type->Warhead, *Bounce.GetCoords(&buffer), false, 0); // 0x48A620
+				MapClass::FlashbangWarheadAt(damage,
+					Library::Points ? Library::Delta4::Flash_Warhead(this, Type->Warhead) : Type->Warhead,
+					*Bounce.GetCoords(&buffer), false, 0); // 0x48A620
 			}
 			if (!water || high) {
 				CoordStruct const at = *Bounce.GetCoords(&buffer);

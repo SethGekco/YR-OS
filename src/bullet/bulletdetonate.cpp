@@ -541,6 +541,11 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		Library::Delta4::Extra_Warheads(this, coords);
 	}
 	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): airburst and splits reimplemented,
+		// ahead of Ares's.
+		if (Library::Delta4::Burst(this)) {
+			return;
+		}
 		// LIBRARY Gamma6 Splits=, AirburstSpread=, AroundTarget= (Ares
 		// 0.7): a split, or another airburst than gamemd's.
 		if (Library::Gamma6::Burst(this)) {
@@ -566,6 +571,9 @@ void BulletClass::Detonate(CoordStruct const & coords)
 				Library::Delta4::Airburst_Weapon(bullet, weapon); // LIBRARY Delta4 (Phobos 0.4)
 			}
 			DropBomblet(bullet, Location, weapon);
+			if constexpr (Library::Points) {
+				Library::Delta4::Airburst_Visuals(this, bullet, weapon); // LIBRARY Delta4 (Phobos 0.4)
+			}
 		}
 	}
 	BulletClass * const bullet = projectile->CreateBullet(cell, Owner, weapon->Damage, weapon->Warhead, 50, false);
@@ -574,6 +582,9 @@ void BulletClass::Detonate(CoordStruct const & coords)
 			Library::Delta4::Airburst_Weapon(bullet, weapon); // LIBRARY Delta4 (Phobos 0.4)
 		}
 		DropBomblet(bullet, Location, weapon);
+		if constexpr (Library::Points) {
+			Library::Delta4::Airburst_Visuals(this, bullet, weapon); // LIBRARY Delta4 (Phobos 0.4)
+		}
 	}
 }
 

@@ -206,6 +206,10 @@ void Reset_Projectiles();
 void Read_Split_Keys(BulletTypeClass const * type, INIClass * ini);
 bool Splits(BulletTypeClass const * type);
 bool Burst(BulletClass * bullet);
+// gamemd's bomblet launch (BulletClass::Detonate's airburst) from `from`:
+// falling at the weapon's Speed / 10, turned at random (Delta 4's bursts
+// too).
+void Drop_Bomblet(BulletClass * made, CoordStruct const & from, WeaponTypeClass const * weapon);
 void Reset_Splits();
 
 // 0.7's civilian enemies and team retaliation (gamma6civil.cpp), read by

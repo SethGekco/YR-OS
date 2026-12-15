@@ -526,6 +526,7 @@ void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini)
 			Delta3::Read_Projectile_Trails(type);
 			Delta4::Read_Projectile(type, ini);
 			Delta4::Read_Shrapnel_Keys(type, ini);
+			Delta4::Read_Burst_Keys(type, ini);
 			Delta4::Read_Surface_Keys(type, ini);
 		}
 		if (Family(Chosen[index]) == 2) {
@@ -1065,6 +1066,7 @@ void Read_General(CCINIClass * ini)
 			Delta4::Read_Looks_Rules(ini);
 			Delta4::Read_Income_Rules(ini);
 			Delta4::Read_Designator_Rules(ini);
+			Delta4::Read_Digit_Rules(ini);
 			Delta4::Read_Variable_Rules(ini);
 			Delta4::Read_Terrain_Rules(ini);
 			Delta4::Read_Insignia_Rules(ini);

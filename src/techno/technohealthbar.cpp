@@ -3,6 +3,7 @@
 #include "library/delta1.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma10.h"
 #include "library/gamma5.h"
 #include "library/library.h"
@@ -140,6 +141,10 @@ void TechnoClass::DrawHealthBar(Point2D const * location, RectangleStruct const 
 			Point2D const pips{location->X + ground.X, location->Y + ground.Y};
 			DrawPipScalePips(&pips, location, bounds); // slot 276
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 digital display (Phobos 0.4).
+			Library::Delta4::Draw_Digits(this, location, bounds);
+		}
 		return;
 	}
 
@@ -184,6 +189,10 @@ void TechnoClass::DrawHealthBar(Point2D const * location, RectangleStruct const 
 	if (ShownToPlayer(*this)) {
 		Point2D const pips{location->X - 10, location->Y + 10};
 		DrawPipScalePips(&pips, location, bounds); // slot 276
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 digital display (Phobos 0.4).
+		Library::Delta4::Draw_Digits(this, location, bounds);
 	}
 }
 
