@@ -371,6 +371,9 @@ bool Hide_Rally_Line(BuildingClass const * building);
 int Wet_Sequence(int sequence);
 bool Sensors_Skip(BuildingClass const * building);
 int Trigger_Action(TActionClass const * action);
+// Live_Trigger_Anim (TActionClass::PlayAnimAtWP, action 41): its third
+// parameter (Param3) other than 0 leaves the animation live, not inert.
+bool Live_Trigger_Anim(TActionClass const * action);
 void Read_Map_Basic(INIClass * map);
 void Read_Fix_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Reset_Fixes();
@@ -1186,6 +1189,28 @@ int Strafe_End_Delay(AircraftClass * aircraft);
 bool Picture_Allowed(AircraftClass * aircraft);
 void Forget_Strafe(TechnoClass const * techno);
 void Reset_Strafe();
+// Warheads' crates (delta4spawncrate.cpp): [Warhead] SpawnsCrateN.Type=,
+// SpawnsCrateN.Weight= (SpawnsCrate.Type=, .Weight= for N 0). Crate_Pick:
+// a powerup by weight (-1 none). Crate_Detonated (BulletClass::Detonate):
+// the crate placed as trigger action 108 places one.
+void Read_Crate_Keys(WarheadTypeClass const * warhead, INIClass * ini);
+int Crate_Pick(WarheadTypeClass const * warhead, Randomizer & random);
+bool Crate_Detonated(WarheadTypeClass const * warhead, CoordStruct const & coords);
+void Reset_Crate_Keys();
+// Map zones (delta4zones.cpp): [TechnoType] TargetZoneScanType= same, any,
+// inrange. Zone_Allows (TechnoClass::CanAutoTargetObject's zone test): a
+// target in another zone kept. Script_Zone_Allows (Delta 3's attack
+// actions): the leader's zone test, then Zone_Allows.
+void Read_Zone_Keys(TechnoTypeClass const * type, INIClass * ini);
+bool Zone_Allows(TechnoClass * techno, TechnoClass * target);
+bool Script_Zone_Allows(FootClass * leader, TechnoClass * target);
+void Reset_Zone_Keys();
+// The return weapon (delta4return.cpp): [Projectile] ReturnWeapon=.
+// Return_Weapon (BulletClass::Detonate): the weapon's projectile sent from
+// `coords` straight back at a living firer.
+void Read_Return_Keys(BulletTypeClass const * type, INIClass * ini);
+bool Return_Weapon(BulletClass * bullet, CoordStruct const & coords);
+void Reset_Return_Keys();
 float Air_Shadow_Scale(TechnoClass const * techno, float stock);
 bool Shadow_Uncached(TechnoClass const * techno);
 void Shadow_Height(TechnoClass const * techno, int height);

@@ -100,6 +100,25 @@ void TestPreview()
 		&& draw.Frame == 2 && draw.Flags == 0x604u && draw.Where.X == at.X + 3 && draw.Where.Y == at.Y + 4
 		&& draw.ZAdjust == 5);
 	Check("PlacementGrid.Translucency=25", Library::Delta3::Grid_Translucency() == 2u);
+	// Delta 4: PlacementGrid.TranslucencyWithPreview= while the preview
+	// shows; not given, PlacementGrid.Translucency='s.
+	Choose(Library::Id::Delta4, rules);
+	Library::Delta3::Read_Preview_Keys(&yard, &rules);
+	Check("Delta4: no TranslucencyWithPreview, the grid's", Library::Delta3::Grid_Translucency() == 2u);
+	rules.WriteString("AudioVisual", "PlacementGrid.TranslucencyWithPreview", "75");
+	Choose(Library::Id::Delta3, rules);
+	Library::Delta3::Read_Preview_Keys(&yard, &rules);
+	Check("Delta3: TranslucencyWithPreview not read", Library::Delta3::Grid_Translucency() == 2u);
+	Choose(Library::Id::Delta4, rules);
+	Library::Delta3::Read_Preview_Keys(&yard, &rules);
+	Check("Delta4: TranslucencyWithPreview=75 with the preview", Library::Delta3::Grid_Translucency() == 6u);
+	rules.WriteString("D3PVYARD", "PlacementPreview", "no");
+	Library::Delta3::Read_Preview_Keys(&yard, &rules);
+	Check("Delta4: no preview for the building, the grid's", Library::Delta3::Grid_Translucency() == 2u);
+	rules.WriteString("D3PVYARD", "PlacementPreview", "yes");
+	rules.WriteString("AudioVisual", "PlacementGrid.TranslucencyWithPreview", "");
+	Choose(Library::Id::Delta3, rules);
+	Library::Delta3::Read_Preview_Keys(&yard, &rules);
 
 	rules.WriteString("D3PVYARD", "PlacementPreview.ShapeFrame", "30");
 	rules.WriteString("D3PVYARD", "PlacementPreview.Remap", "no");

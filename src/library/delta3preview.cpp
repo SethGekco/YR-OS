@@ -4,7 +4,10 @@
 // PlacementPreview.Shape=, .ShapeFrame=, .Offset=, .Remap=, .Palette=,
 // .Translucency=; RA2MD.INI [Phobos] ShowPlacementPreview=) and the PCX
 // loading screens of a campaign (missionmd.ini LS800BkgdName=) and of an
-// observer (LS800OBS.PCX, LS640OBS.PCX); delta3.h.
+// observer (LS800OBS.PCX, LS640OBS.PCX); delta3.h. Delta 4 (Phobos 0.4),
+// by Delta_Series(): [AudioVisual] PlacementGrid.TranslucencyWithPreview=
+// (PlacementGrid.Translucency='s when not given) while the building being
+// placed shows its preview.
 
 #include "library/delta3.h"
 #include "library/delta1.h"
@@ -52,6 +55,7 @@ std::unordered_map<BuildingTypeClass const *, PreviewKeys> Previews;
 bool PreviewOn = false;       // [AudioVisual] PlacementPreview=
 int PreviewTranslucency = 75; // [AudioVisual] PlacementPreview.Translucency=
 int GridTranslucency = 0;     // [AudioVisual] PlacementGrid.Translucency=
+int GridWithPreview = -1;     // [AudioVisual] PlacementGrid.TranslucencyWithPreview= (Delta 4; -1 not given)
 bool PreviewWanted = true;    // RA2MD.INI [Phobos] ShowPlacementPreview=
 
 // Shapes read for .Shape=, by file name in upper case; kept.
@@ -127,11 +131,15 @@ void Read_Preview_Rules(CCINIClass * ini)
 		PreviewOn = false;
 		PreviewTranslucency = 75;
 		GridTranslucency = 0;
+		GridWithPreview = -1;
 		PreviewWanted = CCINIClass::INI_RA2MD.ReadBool("Phobos", "ShowPlacementPreview", true);
 	}
 	PreviewOn = ini->ReadBool("AudioVisual", "PlacementPreview", PreviewOn);
 	PreviewTranslucency = ini->ReadInteger("AudioVisual", "PlacementPreview.Translucency", PreviewTranslucency);
 	GridTranslucency = ini->ReadInteger("AudioVisual", "PlacementGrid.Translucency", GridTranslucency);
+	if (Delta_Series() >= 4) {
+		GridWithPreview = ini->ReadInteger("AudioVisual", "PlacementGrid.TranslucencyWithPreview", GridWithPreview);
+	}
 }
 
 void Read_Preview_Keys(TechnoTypeClass const * type, INIClass * ini)
@@ -174,7 +182,21 @@ void Read_Preview_Keys(TechnoTypeClass const * type, INIClass * ini)
 
 unsigned Grid_Translucency()
 {
-	return In_Series() ? Translucency_Bits(GridTranslucency) : 0u;
+	if (!In_Series()) {
+		return 0u;
+	}
+	// Delta 4: its own level while the preview shows (PlacementPreview= on,
+	// wanted, and not off for the building being placed).
+	if (Delta_Series() >= 4 && GridWithPreview >= 0 && PreviewOn && PreviewWanted) {
+		ObjectClass const * const object = DisplayClass::Instance.CurrentBuilding;
+		if (object != nullptr && object->WhatAmI() == AbstractType::Building) {
+			auto const found = Previews.find(static_cast<BuildingClass const *>(object)->Type);
+			if (found == Previews.end() || found->second.Shown) {
+				return Translucency_Bits(GridWithPreview);
+			}
+		}
+	}
+	return Translucency_Bits(GridTranslucency);
 }
 
 bool Preview_Of(TacticalClass const * tactical, PreviewDraw * draw)

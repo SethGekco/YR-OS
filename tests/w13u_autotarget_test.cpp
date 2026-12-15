@@ -21,6 +21,9 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "session/sessionclass.h"
@@ -29,6 +32,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
+#include <cstring>
 
 using namespace W10a;
 
@@ -233,6 +237,33 @@ void TestCanAutoTarget()
 		static_cast<MovementZone>(fx->mine->MovementZone), false);
 	Check("its zone", Can(me, them, 0, threat, -1, zone));
 	Check("another zone", !Can(me, them, 0, threat, -1, zone + 1));
+	// LIBRARY Delta4 TargetZoneScanType= (Phobos 0.4): another zone with
+	// any, with inrange when a weapon reaches (IsCloseEnough).
+	{
+		CCINIClass ini;
+		std::strcpy(fx->mine->ID, "W13UMINE");
+		auto read = [&](Library::Id id, char const * scan) {
+			ini.WriteString("W13UMINE", "TargetZoneScanType", scan);
+			Library::Clear();
+			Library::Select(id);
+			Library::Delta4::Read_Zone_Keys(fx->mine, &ini);
+		};
+		read(Library::Id::Delta3, "any");
+		Check("delta3 TargetZoneScanType=any not read: another zone", !Can(me, them, 0, threat, -1, zone + 1));
+		read(Library::Id::Delta4, "any");
+		Check("delta4 TargetZoneScanType=any: another zone", Can(me, them, 0, threat, -1, zone + 1));
+		read(Library::Id::Delta4, "inrange");
+		bool const close = me.CloseEnough;
+		me.CloseEnough = false;
+		Check("delta4 inrange, out of range: not another zone", !Can(me, them, 0, threat, -1, zone + 1));
+		me.CloseEnough = true;
+		Check("delta4 inrange, in range: another zone", Can(me, them, 0, threat, -1, zone + 1));
+		me.CloseEnough = close;
+		read(Library::Id::Delta4, "same");
+		Check("delta4 same: not another zone", !Can(me, them, 0, threat, -1, zone + 1));
+		Library::Clear();
+		fx->mine->ID[0] = '\0';
+	}
 
 	// Allies: an armed vehicle leaves them alone; Berzerk and
 	// AttackFriendlies do not ask. A healer vehicle takes a strange ally

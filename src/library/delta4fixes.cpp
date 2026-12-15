@@ -275,6 +275,11 @@ bool Sensors_Skip(BuildingClass const * building)
 		&& building->Owner != player && player->IsAlliedWith(building->Owner);
 }
 
+bool Live_Trigger_Anim(TActionClass const * action)
+{
+	return In_Series() && action != nullptr && action->Param3 != 0; // +0x34
+}
+
 int Trigger_Action(TActionClass const * action)
 {
 	if (!In_Series() || action == nullptr || action->ActionKind != 510) {

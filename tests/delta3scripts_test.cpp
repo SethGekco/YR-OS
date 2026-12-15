@@ -19,7 +19,9 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/library.h"
+#include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "side/sideclass.h"
 #include "team/scriptclass.h"
@@ -332,6 +334,61 @@ int main()
 	Check("Delta4: 10000,9: not when invisible in game", Run(team, 10000, 9) && team.QueuedFocus != &power);
 	plant.InvisibleInGame = false;
 	team.AssignMissionTarget(nullptr);
+	// Delta 4: an attack asks the target's map zone; TargetZoneScanType=
+	// any lets another zone be.
+	{
+		static unsigned short zones[2] = {5, 6};
+		MapClass & map = MapClass::Instance;
+		unsigned short * const savedZones = map.MovementZones[2];
+		map.MovementZones[2] = zones;
+		int const savedMovement = tankType.MovementZone;
+		tankType.MovementZone = 2;
+		// A passability table of its own: the plant's cell in zone 6, the
+		// rest in 5.
+		static CellLevelPassabilityStruct table[0x400] = {};
+		CellLevelPassabilityStruct * const savedTable = map.LevelAndPassability;
+		int const savedCount = map.ValidMapCellCount;
+		map.LevelAndPassability = table;
+		map.ValidMapCellCount = 0x400;
+		CoordStruct where{};
+		power.GetCoords(&where);
+		table[map.GetLevelAndPassabilityIndex(CellStruct{static_cast<short>(where.X / 256),
+			static_cast<short>(where.Y / 256)})].ZoneArrayIndex = 1;
+		Check("Delta4: 10000,9: not in another zone", Run(team, 10000, 9) && team.QueuedFocus != &power);
+		team.AssignMissionTarget(nullptr);
+		CCINIClass zoneRules;
+		zoneRules.WriteString("D3SCTANK", "TargetZoneScanType", "any");
+		Library::Delta4::Read_Zone_Keys(&tankType, &zoneRules);
+		Check("Delta4: TargetZoneScanType=any: another zone", Run(team, 10000, 9) && team.QueuedFocus == &power);
+		team.AssignMissionTarget(nullptr);
+		Library::Delta4::Reset_Zone_Keys();
+		map.LevelAndPassability = savedTable;
+		map.ValidMapCellCount = savedCount;
+		tankType.MovementZone = savedMovement;
+		map.MovementZones[2] = savedZones;
+	}
+	// Delta 4: a building counts with the vehicles (5, 17) and not the
+	// structures (2) by ConsideredVehicle= (IsVehicle), no longer by
+	// Artillary=.
+	{
+		plant.Artillary = true;
+		Check("Delta4: 10000,5: an Artillary=yes building is no vehicle", Run(team, 10000, 5) && team.QueuedFocus != &power);
+		team.AssignMissionTarget(nullptr);
+		Check("Delta4: 10000,2: it is a structure", Run(team, 10000, 2) && team.QueuedFocus == &power);
+		team.AssignMissionTarget(nullptr);
+		CCINIClass vehicleRules;
+		vehicleRules.WriteString("D3SCPLANT", "ConsideredVehicle", "yes");
+		Library::Delta4::Read_Building_Type_Keys(&plant, &vehicleRules);
+		Check("Delta4: 10000,5: ConsideredVehicle=yes is", Run(team, 10000, 5) && team.QueuedFocus == &power);
+		team.AssignMissionTarget(nullptr);
+		Check("Delta4: 10000,17: a ground vehicle too", Run(team, 10000, 17) && team.QueuedFocus == &power);
+		team.AssignMissionTarget(nullptr);
+		Check("Delta4: 10000,2: no structure then", Run(team, 10000, 2) && team.QueuedFocus != &power);
+		team.AssignMissionTarget(nullptr);
+		vehicleRules.WriteString("D3SCPLANT", "ConsideredVehicle", "no");
+		Library::Delta4::Read_Building_Type_Keys(&plant, &vehicleRules);
+		plant.Artillary = false;
+	}
 
 	// The state goes with the team.
 	Check("a state kept", Library::Delta3::Team_States() == 1);

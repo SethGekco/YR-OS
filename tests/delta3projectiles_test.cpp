@@ -28,6 +28,7 @@
 
 #include <cstdio>
 #include <memory>
+#include <vector>
 
 using namespace W10a;
 
@@ -346,6 +347,123 @@ void TestTrajectories(World & world)
 	Library::Clear();
 }
 
+// Delta 4 (Phobos 0.4): Trajectory.Straight.DetonationDistance=,
+// .TargetSnapDistance=, .PassThrough= (Delta 3 reads none of them).
+struct Mark : FakeUnit
+{
+	CoordStruct * GetCoords(CoordStruct * result) const override
+	{
+		*result = Location;
+		return result;
+	}
+};
+
+void TestStraight4(World & world)
+{
+	world.Reset();
+	BulletTypeClass & near = *new BulletTypeClass("D4PNEAR");   // kept
+	BulletTypeClass & snap = *new BulletTypeClass("D4PSNAP");   // kept
+	BulletTypeClass & on = *new BulletTypeClass("D4PON");       // kept
+	BulletTypeClass & through = *new BulletTypeClass("D4PTHRU"); // kept
+	BulletTypeClass & plain = *new BulletTypeClass("D4PPLAIN"); // kept
+	CCINIClass ini;
+	for (char const * id : {"D4PNEAR", "D4PSNAP", "D4PON", "D4PTHRU", "D4PPLAIN"}) {
+		ini.WriteString(id, "Trajectory", "Straight");
+	}
+	ini.WriteString("D4PNEAR", "Trajectory.Straight.DetonationDistance", "1.5");
+	ini.WriteString("D4PSNAP", "Trajectory.Straight.DetonationDistance", "1.5");
+	ini.WriteString("D4PSNAP", "Trajectory.Straight.TargetSnapDistance", "1.5");
+	ini.WriteString("D4PON", "Trajectory.Straight.DetonationDistance", "0");
+	ini.WriteString("D4PTHRU", "Trajectory.Straight.DetonationDistance", "3");
+	ini.WriteString("D4PTHRU", "Trajectory.Straight.PassThrough", "yes");
+	ini.WriteString("D4PTHRU", "Trajectory.Straight.ApplyRangeModifiers", "yes");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (BulletTypeClass * type : {&near, &snap, &on, &through, &plain}) {
+			Library::Read_Bullet_Type(type, &ini);
+		}
+	};
+	CoordStruct const start{10 * 256 + 128, 10 * 256 + 128, 0};
+	CoordStruct const goal{12 * 256 + 128, 10 * 256 + 128, 0};
+	std::vector<TypedFakeBullet *> made;
+	auto launch = [&](BulletTypeClass & type, CoordStruct from) {
+		auto * const bullet = new TypedFakeBullet;
+		bullet->Type = &type;
+		bullet->Location = from;
+		bullet->TargetCoords = goal;
+		made.push_back(bullet);
+		return bullet;
+	};
+	CoordStruct at{};
+	bool explode = false;
+	auto fly = [&](TypedFakeBullet * bullet, int most) {
+		explode = false;
+		int frames = 0;
+		while (!explode && frames < most) {
+			Library::Delta3::Trajectory_Step(bullet, &at, &explode);
+			++frames;
+		}
+		return frames;
+	};
+	using namespace Library::Delta3;
+
+	// Delta 3 reads none of the keys: on the goal on the sixth frame.
+	read(Library::Id::Delta3);
+	TypedFakeBullet * bullet = launch(near, start);
+	Trajectory_Launch(bullet);
+	CheckIs("delta3, DetonationDistance=1.5 not read: frames", fly(bullet, 20), 6);
+	Check("delta3: at the goal", explode && at.X == goal.X);
+
+	read(Library::Id::Delta4);
+	// The defaults (0.4 and 0.5 cells): 512, 412, 312, 212, 112, then 12
+	// leptons off, put on the goal.
+	bullet = launch(plain, start);
+	Trajectory_Launch(bullet);
+	CheckIs("delta4 defaults: frames", fly(bullet, 20), 6);
+	Check("delta4 defaults: snapped on the goal", explode && at.X == goal.X && at.Y == goal.Y);
+	// 1.5 cells (384 leptons): off at 312 before the third move, not
+	// snapped (0.5 cells).
+	bullet = launch(near, start);
+	Trajectory_Launch(bullet);
+	CheckIs("delta4 DetonationDistance=1.5: frames", fly(bullet, 20), 3);
+	Check("delta4 DetonationDistance=1.5: where it is", explode && at.X == start.X + 200 && at.Y == start.Y);
+	// Snap 1.5 cells: put on the target, which stands 100 off the goal.
+	Mark target;
+	target.Location = CoordStruct{goal.X, goal.Y + 100, 0};
+	bullet = launch(snap, start);
+	bullet->Target = &target;
+	Trajectory_Launch(bullet);
+	CheckIs("delta4 TargetSnapDistance=1.5: frames", fly(bullet, 20), 3);
+	Check("delta4 TargetSnapDistance=1.5: on the target's place", explode && at.X == goal.X && at.Y == goal.Y + 100);
+	bullet->Target = nullptr;
+	// 0: it flies over the goal.
+	bullet = launch(on, start);
+	Trajectory_Launch(bullet);
+	CheckIs("delta4 DetonationDistance=0: still flying", fly(bullet, 10), 10);
+	Check("delta4 DetonationDistance=0: past the goal", !explode && at.X == start.X + 1000);
+	// Pass-through from 100 up, its firer and the goal on the ground: level,
+	// past the goal, off once 768 leptons from the launch (the ninth step).
+	Mark firer;
+	firer.Location = start;
+	CoordStruct const raised{start.X, start.Y, 100};
+	bullet = launch(through, raised);
+	bullet->Owner = &firer;
+	Trajectory_Launch(bullet);
+	Check("delta4 PassThrough: level", bullet->Velocity.X == 100.0 && bullet->Velocity.Z == 0.0);
+	CheckIs("delta4 PassThrough: frames", fly(bullet, 20), 9);
+	Check("delta4 PassThrough: 800 on, at its height", explode && at.X == start.X + 800 && at.Z == 100);
+	bullet->Owner = nullptr;
+	bullet = launch(plain, raised);
+	Trajectory_Launch(bullet);
+	Check("delta4 without PassThrough: down at the goal", bullet->Velocity.Z < 0.0);
+
+	for (TypedFakeBullet * each : made) {
+		Forget_Flight(each);
+		delete each;
+	}
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -356,6 +474,7 @@ int main()
 	TestShrapnel(world);
 	TestInterception(world);
 	TestTrajectories(world);
+	TestStraight4(world);
 	Library::Clear();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

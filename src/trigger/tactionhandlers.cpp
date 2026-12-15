@@ -1,6 +1,7 @@
 #include "trigger/tactionclass.h"
 
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "trigger/tactioncoords.h"
 
 #include "anim/animclass.h"
@@ -137,6 +138,11 @@ bool TActionClass::PlayAnimAtWP(HouseClass * house, ObjectClass *, TriggerClass 
 		Library::Gamma1::Own_Mutation(anim, house, house, house);
 		// LIBRARY Delta3 (Phobos 0.3): the trigger's house owns it.
 		Library::Delta3::Own_Anim(anim, house);
+		// LIBRARY Delta4 (Phobos 0.4): a third parameter other than 0
+		// leaves it live: its sounds, damage and chain reaction.
+		if (anim != nullptr && Library::Delta4::Live_Trigger_Anim(this)) {
+			anim->IsInert = false;
+		}
 	}
 	return true;
 }

@@ -7,31 +7,48 @@
 // .ConsiderPathfinding=; [VehicleType] DestroyAnim.Random= (rules). A
 // vehicle's DestroyAnim is owned by the vehicle's house and remembers its
 // killer's house and its facings; delta3.h.
+//
+// Delta 4 (Phobos 0.4), by Delta_Series(): CreateUnit= names any vehicle,
+// infantry or aircraft type (looked for in that order); the unit is made at
+// the animation's height (CreateUnit.SpawnHeight= above the floor when
+// positive) unless CreateUnit.AlwaysSpawnOnGround=yes; one made in the air
+// comes down under a parachute with CreateUnit.SpawnParachutedInAir=yes,
+// else falls (an aircraft or a jumpjet flies); a jumpjet made without
+// AlwaysSpawnOnGround takes off; CreateUnit.AIMission= is the mission for
+// a house no human controls; CreateUnit.SpawnAnim= plays where the unit
+// appeared, with the animation's house and invoker. Modelled: "in the
+// air" is gamemd's IsInAir height, two levels above the floor (lower is
+// put on the floor).
 
 #include "library/delta3.h"
 
 #include "abstract/abstractclass.h"
 #include "anim/animclass.h"
+#include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
 #include "convert/colorscheme.h"
 #include "display/displayclass.h"
+#include "foot/footclass.h"
 #include "game/globals.h"
 #include "ini/cciniclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
 #include "library/gamma1.h"
 #include "library/gamma4.h"
 #include "library/library.h"
+#include "locomotion/jumpjetlocomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "object/objectclass.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
+#include "runtime/gamenew.h"
 #include "scenario/scenarioclass.h"
 #include "side/sideclass.h"
 #include "techno/technoclass.h"
@@ -65,7 +82,7 @@ struct AnimKeys
 	int ObjectLayer = -1;               // Layer.UseObjectLayer=: -1 not given, 0 no, 1 yes
 	int OreThreshold = 0;               // HideIfNoOre.Threshold=
 	std::string Unit;                   // CreateUnit=
-	UnitTypeClass * UnitType = nullptr;
+	TechnoTypeClass * UnitType = nullptr;
 	bool UnitLooked = false;
 	int Owner = Owner_Victim;           // CreateUnit.Owner=
 	bool RemapAnim = false;             // CreateUnit.RemapAnim=
@@ -75,6 +92,13 @@ struct AnimKeys
 	bool InheritFacings = false;        // CreateUnit.InheritFacings=
 	bool InheritTurret = false;         // CreateUnit.InheritTurretFacings=
 	bool Pathfinding = false;           // CreateUnit.ConsiderPathfinding=
+	// Delta 4's.
+	bool HasAIOrder = false;            // CreateUnit.AIMission=
+	Mission AIOrder = Mission::Guard;
+	bool OnGround = false;              // CreateUnit.AlwaysSpawnOnGround=
+	bool Parachuted = false;            // CreateUnit.SpawnParachutedInAir=
+	std::string SpawnAnim;              // CreateUnit.SpawnAnim=
+	int SpawnHeight = -1;               // CreateUnit.SpawnHeight= (leptons)
 };
 
 // What an animation keeps: who invoked it (a projectile's firer, a dead
@@ -147,17 +171,42 @@ WeaponTypeClass * Weapon_Of(AnimKeys * keys)
 	return keys->Resolved != nullptr && keys->Resolved->Projectile != nullptr ? keys->Resolved : nullptr;
 }
 
-UnitTypeClass * Unit_Of(AnimKeys * keys)
+// CreateUnit='s type: a vehicle; from Delta 4 also infantry or an
+// aircraft (in that order).
+TechnoTypeClass * Unit_Of(AnimKeys * keys)
 {
 	if (keys->Unit.empty()) {
 		return nullptr;
 	}
 	if (!keys->UnitLooked) {
-		int const index = UnitTypeClass::FindIndex(keys->Unit.c_str());
+		char const * const name = keys->Unit.c_str();
+		int index = UnitTypeClass::FindIndex(name);
 		keys->UnitType = index >= 0 ? UnitTypeClass::Array.Items[index] : nullptr;
+		if (keys->UnitType == nullptr && Delta_Series() >= 4) {
+			index = InfantryTypeClass::FindIndex(name);
+			keys->UnitType = index >= 0 ? InfantryTypeClass::Array.Items[index] : nullptr;
+			if (keys->UnitType == nullptr) {
+				index = AircraftTypeClass::FindIndex(name);
+				keys->UnitType = index >= 0 ? AircraftTypeClass::Array.Items[index] : nullptr;
+			}
+		}
 		keys->UnitLooked = true;
 	}
 	return keys->UnitType;
+}
+
+// A mission by the executable's name ("Area Guard"; an underscore for the
+// space is taken too); -1 when none.
+int Mission_Named(std::string value)
+{
+	int index = MissionControlClass::FindIndex(value.c_str());
+	if (index < 0) {
+		for (char & c : value) {
+			c = c == '_' ? ' ' : c;
+		}
+		index = MissionControlClass::FindIndex(value.c_str());
+	}
+	return index;
 }
 
 // The invoker and its house: the one noted when the animation was made
@@ -259,7 +308,9 @@ void Read_Anim_Keys(AnimTypeClass const * type, INIClass * ini)
 	static char const * const names[] = {"Weapon", "Damage.Delay", "Damage.DealtByInvoker", "Damage.ApplyOncePerLoop",
 		"UseCenterCoordsIfAttached", "Layer.UseObjectLayer", "HideIfNoOre.Threshold", "CreateUnit", "CreateUnit.Owner",
 		"CreateUnit.RemapAnim", "CreateUnit.Mission", "CreateUnit.Facing", "CreateUnit.RandomFacing",
-		"CreateUnit.InheritFacings", "CreateUnit.InheritTurretFacings", "CreateUnit.ConsiderPathfinding"};
+		"CreateUnit.InheritFacings", "CreateUnit.InheritTurretFacings", "CreateUnit.ConsiderPathfinding",
+		"CreateUnit.AIMission", "CreateUnit.AlwaysSpawnOnGround", "CreateUnit.SpawnParachutedInAir",
+		"CreateUnit.SpawnAnim", "CreateUnit.SpawnHeight"};
 	bool any = false;
 	for (char const * name : names) {
 		any = any || ini->Exists(section, name);
@@ -297,16 +348,7 @@ void Read_Anim_Keys(AnimTypeClass const * type, INIClass * ini)
 	}
 	keys.RemapAnim = ini->ReadBool(section, "CreateUnit.RemapAnim", keys.RemapAnim);
 	if (ini->Exists(section, "CreateUnit.Mission")) {
-		// The executable's mission names ("Area Guard"); an underscore for
-		// the space is taken too.
-		std::string value = Read_Name(ini, section, "CreateUnit.Mission");
-		int index = MissionControlClass::FindIndex(value.c_str());
-		if (index < 0) {
-			for (char & c : value) {
-				c = c == '_' ? ' ' : c;
-			}
-			index = MissionControlClass::FindIndex(value.c_str());
-		}
+		int const index = Mission_Named(Read_Name(ini, section, "CreateUnit.Mission"));
 		if (index >= 0) {
 			keys.Order = static_cast<Mission>(index);
 		}
@@ -316,6 +358,19 @@ void Read_Anim_Keys(AnimTypeClass const * type, INIClass * ini)
 	keys.InheritFacings = ini->ReadBool(section, "CreateUnit.InheritFacings", keys.InheritFacings);
 	keys.InheritTurret = ini->ReadBool(section, "CreateUnit.InheritTurretFacings", keys.InheritTurret);
 	keys.Pathfinding = ini->ReadBool(section, "CreateUnit.ConsiderPathfinding", keys.Pathfinding);
+	if (Delta_Series() >= 4) {
+		if (ini->Exists(section, "CreateUnit.AIMission")) {
+			int const index = Mission_Named(Read_Name(ini, section, "CreateUnit.AIMission"));
+			keys.HasAIOrder = index >= 0;
+			keys.AIOrder = index >= 0 ? static_cast<Mission>(index) : Mission::Guard;
+		}
+		keys.OnGround = ini->ReadBool(section, "CreateUnit.AlwaysSpawnOnGround", keys.OnGround);
+		keys.Parachuted = ini->ReadBool(section, "CreateUnit.SpawnParachutedInAir", keys.Parachuted);
+		if (ini->Exists(section, "CreateUnit.SpawnAnim")) {
+			keys.SpawnAnim = Read_Name(ini, section, "CreateUnit.SpawnAnim");
+		}
+		keys.SpawnHeight = ini->ReadInteger(section, "CreateUnit.SpawnHeight", keys.SpawnHeight);
+	}
 }
 
 void Read_Destroy_Anim(TechnoTypeClass const * type, INIClass * ini)
@@ -501,7 +556,7 @@ void Anim_Ended(AnimClass * anim)
 	if (keys == nullptr) {
 		return;
 	}
-	UnitTypeClass * const type = Unit_Of(keys);
+	TechnoTypeClass * const type = Unit_Of(keys);
 	if (type == nullptr) {
 		return;
 	}
@@ -509,11 +564,12 @@ void Anim_Ended(AnimClass * anim)
 	if (house == nullptr) {
 		return;
 	}
+	bool const series4 = Delta_Series() >= 4;
 	CoordStruct buffer;
 	CoordStruct at = *anim->GetCoords(&buffer);
 	CellStruct position{static_cast<short>(at.X / 256), static_cast<short>(at.Y / 256)};
 	if (keys->Pathfinding) {
-		// A free cell the vehicle can stand in, nearest first.
+		// A free cell the unit can stand in, nearest first.
 		CellStruct const anywhere{0, 0};
 		CellStruct spot{0, 0};
 		MapClass::Instance.NearByLocation(spot, position, type->SpeedType, -1, static_cast<MovementZone>(type->MovementZone), false, 1, 1,
@@ -525,13 +581,24 @@ void Anim_Ended(AnimClass * anim)
 		}
 	}
 	// On the ground, or on a bridge's deck when the animation is above
-	// the cell (0.3.0.1), as an animation's MakeInfantry is.
+	// the cell (0.3.0.1), as an animation's MakeInfantry is. From Delta 4
+	// at the animation's height (or SpawnHeight= over the floor) unless
+	// AlwaysSpawnOnGround=.
 	bool bridge = false;
+	int floor = at.Z;
 	if (CellClass * const cell = MapClass::Instance.GetCellAt(position)) {
 		CoordStruct ground;
 		cell->GetCoords(&ground);
 		bridge = (cell->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0 && ground.Z < at.Z;
-		at.Z = ground.Z + (bridge ? Unsorted::BridgeHeight : 0);
+		floor = ground.Z + (bridge ? Unsorted::BridgeHeight : 0);
+	}
+	bool inAir = false;
+	if (series4 && !keys->OnGround) {
+		int const height = keys->SpawnHeight > 0 ? keys->SpawnHeight : at.Z - floor;
+		inAir = height >= Unsorted::LevelHeight * 2;
+		at.Z = inAir ? floor + height : floor;
+	} else {
+		at.Z = floor;
 	}
 	auto const found = states.find(anim);
 	AnimState const * const state = found != states.end() ? &found->second : nullptr;
@@ -542,26 +609,59 @@ void Anim_Ended(AnimClass * anim)
 		facing = ScenarioClass::Instance->Random.RandomRanged(0, 255);
 	}
 	ObjectClass * const object = type->CreateObject(house);
-	if (object == nullptr) {
+	TechnoClass * const unit = Techno_Of(object);
+	if (unit == nullptr) {
+		delete object;
 		return;
 	}
-	UnitClass * const unit = static_cast<UnitClass *>(object);
-	if (!unit->Unlimbo(at, static_cast<DirType>(facing))) {
+	bool const parachuted = inAir && keys->Parachuted;
+	if (!(parachuted ? unit->SpawnParachuted(at) : unit->Unlimbo(at, static_cast<DirType>(facing)))) {
 		delete unit;
 		return;
 	}
-	if (bridge) {
+	if (parachuted) {
+		unit->PrimaryFacing.SetCurrent(DirStruct{static_cast<unsigned short>(facing << 8), 0});
+	}
+	if (bridge && !inAir) {
 		unit->Mark(MarkType::Up);
 		unit->OnBridge = true;
 		unit->Mark(MarkType::Down);
 	}
-	if (keys->InheritFacings && state != nullptr && state->HasFacing) {
+	bool const vehicle = unit->WhatAmI() == AbstractType::Unit;
+	if (vehicle && keys->InheritFacings && state != nullptr && state->HasFacing) {
 		unit->PrimaryFacing.SetCurrent(DirStruct{state->Body, 0});
 	}
-	if (keys->InheritTurret && state != nullptr && state->HasTurret && type->Turret) {
+	if (vehicle && keys->InheritTurret && state != nullptr && state->HasTurret && type->Turret) {
 		unit->SecondaryFacing.SetCurrent(DirStruct{state->Turret, 0});
 	}
-	unit->QueueMission(keys->Order, false);
+	if (series4) {
+		// A jumpjet takes off; anything else made in the air without a
+		// parachute falls, but an aircraft flies.
+		FootClass * const foot = (unit->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0
+			? static_cast<FootClass *>(unit) : nullptr;
+		bool const jumpjet = foot != nullptr && foot->Locomotor != nullptr
+			&& dynamic_cast<JumpjetLocomotionClass *>(foot->Locomotor) != nullptr;
+		if (jumpjet && !keys->OnGround) {
+			foot->Locomotor->Move_To(at);
+		} else if (inAir && !parachuted && !jumpjet && unit->WhatAmI() != AbstractType::Aircraft) {
+			unit->IsFallingDown = true;
+		}
+	}
+	unit->QueueMission(series4 && keys->HasAIOrder && !house->IsControlledByHuman() ? keys->AIOrder : keys->Order, false);
+	if (series4 && !keys->SpawnAnim.empty()) {
+		// Where the unit appeared, the animation's house and invoker.
+		int const index = AnimTypeClass::FindIndex(keys->SpawnAnim.c_str());
+		if (index >= 0) {
+			CoordStruct where;
+			unit->GetCoords(&where);
+			AnimClass * const made = GameNew<AnimClass>(AnimTypeClass::Array.Items[index], where, 0, 1, 0x600u, 0, false);
+			Own_Anim(made, anim->Owner);
+			TechnoClass * source = nullptr;
+			HouseClass * invoker = nullptr;
+			Invoker(anim, &source, &invoker);
+			Anim_Invoker(made, source, invoker);
+		}
+	}
 }
 
 // Layer.UseObjectLayer=: an attached animation in its object's layer

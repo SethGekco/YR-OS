@@ -23,6 +23,7 @@
 #include "audio/voxclass.h"
 #include "bounce/bounceclass.h"
 #include "game/initialvalues.h"
+#include "library/library.h"
 #include "runtime/fpu.h"
 #include "runtime/priorityqueue.h"
 #include "target/targetindex.h"
@@ -238,6 +239,20 @@ void TestHandlers(World & world)
 		Check("anim at waypoint: type number Value, inert, at the waypoint", AnimClass::Array.Count == cleanup.Anims + 3
 			&& Newest()->Type == &other && Newest()->IsInert && Newest()->Location.X == 6 * 256 + 128
 			&& Newest()->Location.Y == 5 * 256 + 128);
+		// LIBRARY Delta4 (Phobos 0.4): a third parameter other than 0
+		// leaves it live; before Delta 4 still inert.
+		action.Param3 = 1;
+		Library::Select(Library::Id::Delta3);
+		action.PlayAnimAtWP(nullptr, nullptr, nullptr, no);
+		Check("anim at waypoint, delta3, third parameter 1: inert", Newest()->IsInert);
+		Library::Select(Library::Id::Delta4);
+		action.PlayAnimAtWP(nullptr, nullptr, nullptr, no);
+		Check("anim at waypoint, delta4, third parameter 1: live", AnimClass::Array.Count == cleanup.Anims + 5
+			&& !Newest()->IsInert);
+		action.Param3 = 0;
+		action.PlayAnimAtWP(nullptr, nullptr, nullptr, no);
+		Check("anim at waypoint, delta4, third parameter 0: inert", Newest()->IsInert);
+		Library::Clear();
 		AnimTypeClass::ArrayItems = savedItems;
 		AnimTypeClass::ArrayCount = savedCount;
 	}

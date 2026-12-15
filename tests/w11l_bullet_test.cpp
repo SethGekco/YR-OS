@@ -11,6 +11,9 @@
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "display/displayclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "platform/com.h"
 #include "runtime/fixes.h"
@@ -182,6 +185,74 @@ void Test_MoveTo()
 	Game::IsActive = active;
 }
 
+// LIBRARY Delta4 ReturnWeapon= (Phobos 0.4): a projectile sent back from
+// the detonation at a living firer.
+struct Returner : FakeBullet
+{
+	bool MoveTo(CoordStruct const & where, Vector3D<double> const & velocity) override
+	{
+		++Moves;
+		From = where;
+		Heading = velocity;
+		return true;
+	}
+	int Moves = 0;
+	CoordStruct From{};
+	Vector3D<double> Heading{};
+};
+
+Returner * nextReturner = nullptr;
+
+long CreateReturner(ClassID const &, void ** out)
+{
+	*out = static_cast<BulletClass *>(nextReturner);
+	return 0;
+}
+
+void Test_ReturnWeapon()
+{
+	BulletTypeClass & shell = *new BulletTypeClass("W11LRETSHELL"); // kept
+	BulletTypeClass & back = *new BulletTypeClass("W11LRETBACK");   // kept
+	WeaponTypeClass & weapon = *new WeaponTypeClass("W11LRETGUN");  // kept
+	weapon.Projectile = &back;
+	weapon.Damage = 30;
+	weapon.Speed = 50;
+	CCINIClass ini;
+	ini.WriteString("W11LRETSHELL", "ReturnWeapon", "W11LRETGUN");
+	FakeTechno firer(AbstractType::Unit);
+	firer.IsAlive = true;
+	firer.Location = CoordStruct{1000, 1000, 0};
+	FakeBullet shot;
+	shot.Type = &shell;
+	shot.Owner = &firer;
+	Returner returned;
+	nextReturner = &returned;
+	Platform_RegisterComClass(BulletClassId, CreateReturner);
+	CoordStruct const from{1300, 1400, 0};
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Bullet_Type(&shell, &ini);
+	};
+	read(Library::Id::Delta3);
+	Check("return, delta3: none", !Library::Delta4::Return_Weapon(&shot, from) && returned.Moves == 0);
+	read(Library::Id::Delta4);
+	Check("return, delta4: sent", Library::Delta4::Return_Weapon(&shot, from));
+	Check("return: the weapon's projectile at the firer", returned.Type == &back && returned.Target == &firer
+		&& returned.Owner == &firer && returned.Health == 30 && returned.Speed == 50 && returned.WeaponType == &weapon);
+	Check("return: from the detonation straight back at its Speed", returned.Moves == 1 && returned.From.X == 1300
+		&& returned.From.Y == 1400 && returned.Heading.X == -30.0 && returned.Heading.Y == -40.0
+		&& returned.Heading.Z == 0.0);
+	firer.IsAlive = false;
+	Check("return: a dead firer, none", !Library::Delta4::Return_Weapon(&shot, from) && returned.Moves == 1);
+	firer.IsAlive = true;
+	shot.Owner = nullptr;
+	Check("return: no firer, none", !Library::Delta4::Return_Weapon(&shot, from) && returned.Moves == 1);
+	Platform_ClearComClasses();
+	Library::Clear();
+	nextReturner = nullptr;
+}
+
 } // namespace
 
 int main()
@@ -190,6 +261,7 @@ int main()
 	Test_CreateBullet();
 	Test_DataSet();
 	Test_MoveTo();
+	Test_ReturnWeapon();
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

@@ -168,6 +168,11 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		// LIBRARY Delta3 TransactMoney.Display=, DetonateOnAllMapObjects=
 		// (Phobos 0.3).
 		Library::Delta3::Detonated(this, coords);
+		// LIBRARY Delta4 SpawnsCrateN.Type= (Phobos 0.4): a powerup crate.
+		Library::Delta4::Crate_Detonated(WH, coords);
+		// LIBRARY Delta4 ReturnWeapon= (Phobos 0.4): a projectile back at
+		// the firer.
+		Library::Delta4::Return_Weapon(this, coords);
 		// LIBRARY Delta2 Interceptor= (Phobos 0.2; 0.3's strength): a projectile hit.
 		Library::Delta2::Interceptor_Hit(Owner, Target, this);
 	}

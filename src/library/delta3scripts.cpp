@@ -245,8 +245,14 @@ bool In_Group(int group, TechnoClass * target, TeamClass const * team, FootClass
 	}
 	BuildingTypeClass const * const building = isBuilding ? static_cast<BuildingTypeClass const *>(type) : nullptr;
 	UnitTypeClass const * const unit = isUnit ? static_cast<UnitTypeClass const *>(type) : nullptr;
+	// A building counted with the vehicles: from Delta 4 (Phobos 0.4) one
+	// considered a vehicle (BuildingTypeClass::IsVehicle: ConsideredVehicle=,
+	// else UndeploysInto= with a 1x1 foundation), no longer by Artillary=,
+	// TickTank=, ICBMLauncher= or SensorArray=.
+	bool const series4 = Delta_Series() >= 4;
 	bool const special = building != nullptr
-		&& (building->Artillary || building->TickTank || building->ICBMLauncher || building->SensorArray);
+		&& (series4 ? building->IsVehicle()
+				: (building->Artillary || building->TickTank || building->ICBMLauncher || building->SensorArray));
 	unsigned const keys = Keys_Of(type);
 	switch (group) {
 	case 1: // Anything
@@ -308,7 +314,7 @@ bool In_Group(int group, TechnoClass * target, TeamClass const * team, FootClass
 	case 17: // Ground Vehicles
 		return enemy
 			&& ((isUnit && !type->Naval) || (isAircraft && !target->IsInAir())
-				|| (building != nullptr && building->UndeploysInto != nullptr));
+				|| (building != nullptr && (series4 ? special : building->UndeploysInto != nullptr)));
 	case 18: // Economy
 		return enemy
 			&& ((unit != nullptr && (unit->Harvester || unit->ResourceGatherer))
@@ -525,6 +531,11 @@ TechnoClass * Find_Target(TeamClass const * team, Pick const & pick, int argumen
 			continue;
 		}
 		if (!pick.Move && !Team_Can_Fire_At(team, target)) {
+			continue;
+		}
+		// From Delta 4 (Phobos 0.4) an attack asks the target's map zone
+		// (TargetZoneScanType=).
+		if (!pick.Move && Delta_Series() >= 4 && !Delta4::Script_Zone_Allows(const_cast<FootClass *>(leader), target)) {
 			continue;
 		}
 		// Modelled: the higher threat first (the threat actions), then the

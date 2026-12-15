@@ -16,9 +16,14 @@
 
 #include "buildingtype/buildingtypeclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "overlay/overlayclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "runtime/randomizer.h"
+#include "types/warheadtypeclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <memory>
@@ -766,6 +771,97 @@ void TestPowerupCrate()
 	World::Forget();
 }
 
+// LIBRARY Delta4 SpawnsCrateN.Type=, .Weight= (Phobos 0.4): a warhead's
+// crate, put as PlacePowerupCrate puts one (TestPowerupCrate's setup).
+void TestDelta4Crates()
+{
+	world.Reset();
+	World::Forget();
+	MapClass & map = MapClass::Instance;
+	float const savedCost = GroundType::Array[static_cast<int>(LandType::Clear)].Cost[1];
+	GroundType::Array[static_cast<int>(LandType::Clear)].Cost[1] = 1.0f;
+	static OverlayTypeClass crateType;
+	static OverlayTypeClass * overlayItems[1] = {&crateType};
+	LentArray<OverlayTypeClass *> lentOverlays(OverlayTypeClass::Array, overlayItems, 1);
+	crateType.ArrayIndex = 0;
+	world.Rules.WoodCrateImg = &crateType;
+	world.Rules.WaterCrateImg = &crateType;
+	world.Rules.CrateRegen = 1.0;
+	for (Crate & crate : map.Crates) {
+		crate.Location = CellStruct{0, 0};
+	}
+	int const savedOverlays = OverlayClass::Array.Count;
+	int const savedFrame = Unsorted::CurrentFrame;
+	Unsorted::CurrentFrame = 100;
+
+	WarheadTypeClass * const armor = WarheadTypeClass::FindOrAllocate("W10MCRATEWH");
+	WarheadTypeClass * const mixed = WarheadTypeClass::FindOrAllocate("W10MMIXEDWH");
+	WarheadTypeClass * const odd = WarheadTypeClass::FindOrAllocate("W10MODDWH");
+	CCINIClass rules;
+	rules.WriteString("W10MCRATEWH", "SpawnsCrate.Type", "armor");
+	rules.WriteString("W10MCRATEWH", "SpawnsCrate1.Type", "money");
+	rules.WriteString("W10MCRATEWH", "SpawnsCrate1.Weight", "0");
+	rules.WriteString("W10MMIXEDWH", "SpawnsCrate0.Type", "Speed");
+	rules.WriteString("W10MMIXEDWH", "SpawnsCrate1.Type", "firepower");
+	rules.WriteString("W10MMIXEDWH", "SpawnsCrate1.Weight", "3");
+	rules.WriteString("W10MMIXEDWH", "SpawnsCrate3.Type", "money"); // after a gap: not read
+	rules.WriteString("W10MODDWH", "SpawnsCrate0.Type", "sandwich");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		for (WarheadTypeClass * warhead : {armor, mixed, odd}) {
+			Library::Delta4::Read_Warhead(warhead, &rules);
+		}
+	};
+	CoordStruct const at{7 * 256 + 128, 7 * 256 + 128, 0};
+	int const armorIndex = 9; // [Powerups] Armor
+
+	read(Library::Id::Delta3);
+	Check("delta3: SpawnsCrate not read", !Library::Delta4::Crate_Detonated(armor, at)
+		&& map.Crates[0].Location.X == 0);
+	read(Library::Id::Delta4);
+	Check("delta4: a crate where it went off", Library::Delta4::Crate_Detonated(armor, at)
+		&& map.Crates[0].Location.X == 7 && map.Crates[0].Location.Y == 7);
+	Check("delta4: the alias SpawnsCrate.Type=armor, money weighing 0 never", world.At(7, 7).OverlayData == armorIndex);
+	Check("delta4: none on a cell that holds a crate", !Library::Delta4::Crate_Detonated(armor, at)
+		&& map.Crates[1].Location.X == 0);
+	Check("delta4: an unknown powerup, none", !Library::Delta4::Crate_Detonated(odd, at));
+	Randomizer random(7);
+	int speed = 0;
+	int firepower = 0;
+	int others = 0;
+	for (int n = 0; n < 400; ++n) {
+		int const pick = Library::Delta4::Crate_Pick(mixed, random);
+		if (pick == 10) {
+			++speed;
+		} else if (pick == 11) {
+			++firepower;
+		} else {
+			++others;
+		}
+	}
+	Check("delta4: by weight, 1 to 3, nothing past a gap", others == 0 && speed > 60 && speed < 140
+		&& firepower > 260 && firepower < 340);
+
+	Library::Clear();
+	while (OverlayClass::Array.Count > savedOverlays) {
+		OverlayClass * const overlay = OverlayClass::Array.Items[OverlayClass::Array.Count - 1];
+		OverlayClass::Array.RemoveItem(OverlayClass::Array.Count - 1);
+		delete overlay;
+	}
+	for (Crate & crate : map.Crates) {
+		crate.Location = CellStruct{0, 0};
+		crate.CrateTimer = CDTimerClass{};
+	}
+	world.At(7, 7).OverlayData = 0;
+	world.Rules.WoodCrateImg = nullptr;
+	world.Rules.WaterCrateImg = nullptr;
+	Unsorted::CurrentFrame = savedFrame;
+	GroundType::Array[static_cast<int>(LandType::Clear)].Cost[1] = savedCost;
+	world.Reset();
+	World::Forget();
+}
+
 } // namespace
 
 int main()
@@ -782,6 +878,7 @@ int main()
 	TestRecalcCenter();
 	TestSellWall();
 	TestPowerupCrate();
+	TestDelta4Crates();
 
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

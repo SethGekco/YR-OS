@@ -427,6 +427,7 @@ void Read_Projectile(BulletTypeClass const * type, INIClass * ini)
 	if (!In_Series() || type == nullptr || ini == nullptr) {
 		return;
 	}
+	Read_Return_Keys(type, ini);
 	char const * const section = type->ID;
 	static char const * const names[] = {"AAOnly", "ClusterScatter.Min", "ClusterScatter.Max", "BallisticScatter.Min",
 		"BallisticScatter.Max"};

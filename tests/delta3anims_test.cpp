@@ -12,10 +12,13 @@
 #include "w12n_common.h"
 #include "fakes.h"
 
+#include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
 #include "cell/cellclass.h"
 #include "display/displayclass.h"
+#include "game/globals.h"
 #include "house/houseclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
 #include "library/library.h"
@@ -381,6 +384,170 @@ void TestCreateUnit()
 	Library::Clear();
 }
 
+// Delta 4 (Phobos 0.4): CreateUnit= of any vehicle, infantry or aircraft
+// type, at the animation's height (falling, parachuted, flying, a jumpjet
+// taking off), CreateUnit.AlwaysSpawnOnGround=, .SpawnHeight=,
+// .SpawnParachutedInAir=, .AIMission=, .SpawnAnim=.
+std::vector<TechnoClass *> made4;
+
+template<class Fake>
+struct Dropper : Fake
+{
+	bool SpawnParachuted(CoordStruct const & coords) override
+	{
+		++Drops;
+		LastDrop = coords;
+		this->IsFallingDown = true;
+		return true;
+	}
+	int Drops = 0;
+	CoordStruct LastDrop{};
+};
+
+template<class TypeBase, class Made>
+class Maker4 : public TypeBase
+{
+public:
+	using TypeBase::TypeBase;
+	ObjectClass * CreateObject(HouseClass * owner) override
+	{
+		Made * const made = new Made; // kept
+		made->Type = this;
+		made->Owner = owner;
+		made->UnlimboResult = true;
+		made->Locomotor = Locomotor;
+		made4.push_back(made);
+		return made;
+	}
+	ILocomotion * Locomotor = nullptr;
+};
+
+using Vehicle4 = Dropper<FakeUnit>;
+using Trooper4 = Dropper<FakeInfantry>;
+using Plane4 = Dropper<FakeAircraft>;
+
+void TestCreateUnit4()
+{
+	auto & vehicle = *new Maker4<UnitTypeClass, Vehicle4>("D4AVEH");       // kept
+	auto & jumper = *new Maker4<UnitTypeClass, Vehicle4>("D4AJUMP");       // kept
+	auto & trooper = *new Maker4<InfantryTypeClass, Trooper4>("D4AINF");   // kept
+	auto & plane = *new Maker4<AircraftTypeClass, Plane4>("D4APLANE");     // kept
+	static FakeJumpjet jets;
+	jumper.Locomotor = &jets;
+	AnimTypeClass & spawn = *new AnimTypeClass("D4ASPAWN"); // kept
+	struct Kind
+	{
+		char const * Id;
+		char const * Unit;
+	};
+	CCINIClass ini;
+	for (Kind const & kind : {Kind{"D4AVEHA", "D4AVEH"}, Kind{"D4AGROUND", "D4AVEH"}, Kind{"D4ACHUTE", "D4AVEH"},
+			 Kind{"D4ARAISED", "D4AVEH"}, Kind{"D4AJJ", "D4AJUMP"}, Kind{"D4AJJDOWN", "D4AJUMP"}, Kind{"D4AINFA", "D4AINF"},
+			 Kind{"D4APLANEA", "D4APLANE"}}) {
+		ini.WriteString(kind.Id, "CreateUnit", kind.Unit);
+		ini.WriteString(kind.Id, "CreateUnit.Owner", "Victim");
+		ini.WriteString(kind.Id, "CreateUnit.RandomFacing", "no");
+		ini.WriteString(kind.Id, "CreateUnit.Facing", "64");
+	}
+	ini.WriteString("D4AGROUND", "CreateUnit.AlwaysSpawnOnGround", "yes");
+	ini.WriteString("D4ACHUTE", "CreateUnit.SpawnParachutedInAir", "yes");
+	ini.WriteString("D4ARAISED", "CreateUnit.SpawnHeight", "300");
+	ini.WriteString("D4AJJDOWN", "CreateUnit.AlwaysSpawnOnGround", "yes");
+	ini.WriteString("D4AINFA", "CreateUnit.AIMission", "Hunt");
+	ini.WriteString("D4AINFA", "CreateUnit.SpawnAnim", "D4ASPAWN");
+	std::vector<AnimTypeClass *> kinds;
+	for (char const * id : {"D4AVEHA", "D4AGROUND", "D4ACHUTE", "D4ARAISED", "D4AJJ", "D4AJJDOWN", "D4AINFA", "D4APLANEA"}) {
+		kinds.push_back(&Anim_Type(id, 0.0));
+	}
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		for (AnimTypeClass * type : kinds) {
+			Library::Read_Anim_Type(type, &ini);
+		}
+	};
+	HouseClass & owners = *new HouseClass; // kept
+	HouseClass & invokers = *new HouseClass; // kept
+	std::vector<AnimClass *> anims;
+	auto end = [&](int kind, int height) {
+		made4.clear();
+		AnimClass * const anim = new AnimClass(kinds[kind], Centre(7, 7), 0, 1, 0x600u, 0, false); // kept
+		anim->Location = CoordStruct{Centre(7, 7).X, Centre(7, 7).Y, height};
+		anim->Owner = &owners;
+		Library::Delta3::Anim_Invoker(anim, nullptr, &invokers);
+		anims.push_back(anim);
+		Library::Delta3::Anim_Ended(anim);
+		return made4.size() == 1 ? made4[0] : nullptr;
+	};
+	auto unlimboed = [](TechnoClass * made, int z) {
+		if (auto * const v = dynamic_cast<Vehicle4 *>(made)) {
+			return v->Unlimbos == 1 && v->LastUnlimboCoords.Z == z && v->Drops == 0;
+		}
+		if (auto * const i = dynamic_cast<Trooper4 *>(made)) {
+			return i->Unlimbos == 1 && i->LastUnlimboCoords.Z == z && i->Drops == 0;
+		}
+		if (auto * const a = dynamic_cast<Plane4 *>(made)) {
+			return a->Unlimbos == 1 && a->LastUnlimboCoords.Z == z && a->Drops == 0;
+		}
+		return false;
+	};
+	int const air = Unsorted::LevelHeight * 2;
+
+	// Delta 3: vehicles only, on the ground.
+	read(Library::Id::Delta3);
+	Check("delta3: no infantry", end(6, 0) == nullptr);
+	TechnoClass * made = end(0, 600);
+	Check("delta3: a vehicle from the air on the ground", made != nullptr && unlimboed(made, 0) && !made->IsFallingDown);
+
+	read(Library::Id::Delta4);
+	made = end(0, 600);
+	Check("delta4: at the animation's height, falling", made != nullptr && unlimboed(made, 600) && made->IsFallingDown);
+	made = end(0, air - 1);
+	Check("delta4: below two levels, on the floor", made != nullptr && unlimboed(made, 0) && !made->IsFallingDown);
+	made = end(1, 600);
+	Check("delta4 AlwaysSpawnOnGround=yes: on the ground", made != nullptr && unlimboed(made, 0) && !made->IsFallingDown);
+	made = end(2, 600);
+	auto * const dropped = dynamic_cast<Vehicle4 *>(made);
+	Check("delta4 SpawnParachutedInAir=yes: by parachute there", dropped != nullptr && dropped->Drops == 1
+		&& dropped->Unlimbos == 0 && dropped->LastDrop.Z == 600 && dropped->PrimaryFacing.Current().Raw == 0x4000);
+	made = end(2, 0);
+	Check("delta4 SpawnParachutedInAir=yes on the ground: placed", made != nullptr && unlimboed(made, 0));
+	made = end(3, 0);
+	Check("delta4 SpawnHeight=300: 300 up, falling", made != nullptr && unlimboed(made, 300) && made->IsFallingDown);
+	jets.Moves = 0;
+	made = end(4, 0);
+	Check("delta4: a jumpjet takes off", made != nullptr && unlimboed(made, 0) && jets.Moves == 1
+		&& jets.MovedTo.X == Centre(7, 7).X && !made->IsFallingDown);
+	made = end(4, 600);
+	Check("delta4: a jumpjet in the air does not fall", made != nullptr && unlimboed(made, 600) && jets.Moves == 2
+		&& !made->IsFallingDown);
+	made = end(5, 600);
+	Check("delta4 AlwaysSpawnOnGround=yes: a jumpjet stays down", made != nullptr && unlimboed(made, 0) && jets.Moves == 2);
+	made = end(7, 600);
+	Check("delta4: an aircraft flies", made != nullptr && unlimboed(made, 600) && !made->IsFallingDown);
+	int const before = AnimClass::Array.Count;
+	made = end(6, 0);
+	Check("delta4: infantry", made != nullptr && unlimboed(made, 0) && made->Owner == &owners);
+	Check("delta4 AIMission=Hunt for a computer's", made != nullptr
+		&& static_cast<Trooper4 *>(made)->QueuedMission == Mission::Hunt);
+	AnimClass * const shown = AnimClass::Array.Count == before + 2 ? AnimClass::Array.Items[before + 1] : nullptr;
+	Check("delta4 SpawnAnim=: the animation's house and invoker", shown != nullptr && shown->Type == &spawn
+		&& shown->Owner == &owners && Library::Delta3::Invoker_House(shown) == &invokers);
+	owners.IsHumanPlayer = true;
+	made = end(6, 0);
+	Check("delta4: Mission= for a human's", made != nullptr
+		&& static_cast<Trooper4 *>(made)->QueuedMission == Mission::Guard);
+	owners.IsHumanPlayer = false;
+
+	for (AnimClass * anim : anims) {
+		Library::Delta3::Forget_Anim(anim);
+	}
+	if (shown != nullptr) {
+		Library::Delta3::Forget_Anim(shown);
+	}
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -389,6 +556,7 @@ int main()
 	TestDamage();
 	TestPlacement();
 	TestCreateUnit();
+	TestCreateUnit4();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

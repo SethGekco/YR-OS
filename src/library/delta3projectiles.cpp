@@ -3,6 +3,19 @@
 // Shrapnel.AffectsGround=, Shrapnel.AffectsBuildings=, and the
 // trajectories: Trajectory= Straight or Bombard, Trajectory.Speed= (100),
 // Trajectory.Bombard.Height= (0); delta3.h.
+//
+// Delta 4 (Phobos 0.4), by Delta_Series(): a Straight one's
+// Trajectory.Straight.DetonationDistance= (0.4 cells; 0 none),
+// .TargetSnapDistance= (0.5 cells; 0 none), .PassThrough= (no) and
+// .ApplyRangeModifiers= (no; read, but no range modifier exists yet). At
+// the start of each step, before it moves, a Straight projectile within the
+// detonation distance of its intended target (the target's place, the
+// launch's goal without a target) goes off where it is, put on the target
+// when within the snap distance; Delta 3's one landed on its goal when the
+// step reached it. A pass-through one goes off only once it has travelled
+// the detonation distance from where it was launched, and it is aimed level
+// when the target stands as high as its firer. Modelled: nothing else
+// stops either but gamemd's own checks (the ground, the map's edge).
 
 #include "library/delta3.h"
 
@@ -10,8 +23,10 @@
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
 #include "ini/iniclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
+#include "techno/technoclass.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 
@@ -33,6 +48,11 @@ struct Keys
 	int Trajectory = 0;      // Trajectory=: 0 none, 1 Straight, 2 Bombard
 	double Speed = 100.0;    // Trajectory.Speed=
 	double Height = 0.0;     // Trajectory.Bombard.Height=
+	// Delta 4's Straight keys.
+	double Detonation = 0.4; // Trajectory.Straight.DetonationDistance= (cells)
+	bool RangeModifiers = false; // Trajectory.Straight.ApplyRangeModifiers=
+	double Snap = 0.5;       // Trajectory.Straight.TargetSnapDistance= (cells)
+	bool PassThrough = false; // Trajectory.Straight.PassThrough=
 };
 
 // A projectile on a trajectory: where it is (in doubles), where it goes,
@@ -50,6 +70,14 @@ struct Flight
 	double Speed = 0.0;
 	double Height = 0.0;
 	bool Falling = false;
+	// Delta 4's Straight: its distances in leptons and where it started.
+	bool Series4 = false;
+	bool PassThrough = false;
+	double Detonation = 0.0;
+	double Snap = 0.0;
+	double StartX = 0.0;
+	double StartY = 0.0;
+	double StartZ = 0.0;
 };
 
 std::unordered_map<BulletTypeClass const *, Keys> types;
@@ -73,7 +101,9 @@ void Read_Projectile(BulletTypeClass const * type, INIClass * ini)
 	}
 	char const * const section = type->ID;
 	static char const * const names[] = {"Gravity", "Shrapnel.AffectsGround", "Shrapnel.AffectsBuildings", "Trajectory",
-		"Trajectory.Speed", "Trajectory.Bombard.Height"};
+		"Trajectory.Speed", "Trajectory.Bombard.Height", "Trajectory.Straight.DetonationDistance",
+		"Trajectory.Straight.ApplyRangeModifiers", "Trajectory.Straight.TargetSnapDistance",
+		"Trajectory.Straight.PassThrough"};
 	bool any = false;
 	for (char const * name : names) {
 		any = any || ini->Exists(section, name);
@@ -95,6 +125,12 @@ void Read_Projectile(BulletTypeClass const * type, INIClass * ini)
 	}
 	keys.Speed = ini->ReadDouble(section, "Trajectory.Speed", keys.Speed);
 	keys.Height = ini->ReadDouble(section, "Trajectory.Bombard.Height", keys.Height);
+	if (Delta_Series() >= 4) {
+		keys.Detonation = ini->ReadDouble(section, "Trajectory.Straight.DetonationDistance", keys.Detonation);
+		keys.RangeModifiers = ini->ReadBool(section, "Trajectory.Straight.ApplyRangeModifiers", keys.RangeModifiers);
+		keys.Snap = ini->ReadDouble(section, "Trajectory.Straight.TargetSnapDistance", keys.Snap);
+		keys.PassThrough = ini->ReadBool(section, "Trajectory.Straight.PassThrough", keys.PassThrough);
+	}
 }
 
 double Bullet_Gravity(BulletTypeClass const * type, double stock)
@@ -143,6 +179,18 @@ double Distance(Flight const & flight, double x, double y, double z)
 	return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
+// Where a Delta 4 Straight one's target is: the target's place, else the
+// goal it was launched at.
+CoordStruct Intended(BulletClass const * bullet, Flight const & flight)
+{
+	if (bullet->Target == nullptr) {
+		return flight.Goal;
+	}
+	CoordStruct where{};
+	bullet->Target->GetCoords(&where);
+	return where;
+}
+
 } // namespace
 
 bool Has_Trajectory(BulletTypeClass const * type)
@@ -168,7 +216,24 @@ bool Trajectory_Launch(BulletClass * bullet)
 	flight.Speed = keys->Speed > 0.0 ? keys->Speed : 1.0;
 	flight.Height = keys->Height;
 	double const apex = flight.Kind == 2 ? flight.Height : 0.0;
-	Aim(flight, flight.Goal.X, flight.Goal.Y, flight.Goal.Z + apex);
+	double aimZ = flight.Goal.Z + apex;
+	if (flight.Kind == 1 && Delta_Series() >= 4) {
+		flight.Series4 = true;
+		flight.PassThrough = keys->PassThrough;
+		flight.Detonation = keys->Detonation * 256.0;
+		flight.Snap = keys->Snap * 256.0;
+		flight.StartX = flight.X;
+		flight.StartY = flight.Y;
+		flight.StartZ = flight.Z;
+		if (flight.PassThrough) {
+			// Level when the target stands as high as the firer (its
+			// place, the ground under the launch without one).
+			double const base = bullet->Owner != nullptr ? static_cast<double>(bullet->Owner->Location.Z)
+				: static_cast<double>(MapClass::Instance.GetZPos(bullet->Location));
+			aimZ = flight.Z + (flight.Goal.Z - base);
+		}
+	}
+	Aim(flight, flight.Goal.X, flight.Goal.Y, aimZ);
 	bullet->Velocity = Vector3D<double>{flight.VX, flight.VY, flight.VZ};
 	bullet->Speed = static_cast<int>(flight.Speed);
 	return true;
@@ -185,7 +250,31 @@ bool Trajectory_Step(BulletClass * bullet, CoordStruct * coord, bool * explode)
 	}
 	Flight & flight = found->second;
 	CoordStruct const & goal = flight.Goal;
-	if (flight.Kind == 1 || !flight.Falling) {
+	if (flight.Series4) {
+		// Delta 4's Straight: checked before it moves.
+		CoordStruct const aim = Intended(bullet, flight);
+		bool off = false;
+		if (flight.PassThrough) {
+			double const dx = flight.X - flight.StartX;
+			double const dy = flight.Y - flight.StartY;
+			double const dz = flight.Z - flight.StartZ;
+			off = flight.Detonation > 0.0 && std::sqrt(dx * dx + dy * dy + dz * dz) >= flight.Detonation;
+		} else {
+			off = flight.Detonation > 0.0 && Distance(flight, aim.X, aim.Y, aim.Z) <= flight.Detonation;
+		}
+		if (off) {
+			*explode = true;
+			if (flight.Snap > 0.0 && Distance(flight, aim.X, aim.Y, aim.Z) <= flight.Snap) {
+				flight.X = aim.X;
+				flight.Y = aim.Y;
+				flight.Z = aim.Z;
+			}
+		} else {
+			flight.X += flight.VX;
+			flight.Y += flight.VY;
+			flight.Z += flight.VZ;
+		}
+	} else if (flight.Kind == 1 || !flight.Falling) {
 		// Straight on to the goal (a bombard one's point above it).
 		double const top = flight.Kind == 2 ? flight.Height : 0.0;
 		double const gz = goal.Z + top;

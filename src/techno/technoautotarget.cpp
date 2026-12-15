@@ -151,8 +151,11 @@ bool TechnoClass::CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int
 	CoordStruct const at = *target->GetCoords(&where); // slot 18
 	if (zone != -1) {
 		CellStruct const cell = CellOf(at);
+		// (LIBRARY Delta4 TargetZoneScanType= (Phobos 0.4): another zone
+		// allowed, or when in range.)
 		if (MapClass::Instance.GetMovementZoneType(cell, static_cast<MovementZone>(GetTechnoType()->MovementZone),
-				target->OnBridge) != zone) { // 0x56D230; +0x5B4; +0x8C
+				target->OnBridge) != zone // 0x56D230; +0x5B4; +0x8C
+			&& !(Library::Points && Library::Delta4::Zone_Allows(this, target))) {
 			return false;
 		}
 	}
