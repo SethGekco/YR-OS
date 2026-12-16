@@ -2,7 +2,7 @@
 
 ## Refresh without compiling
 
-From the checkout, run the following commands. The last argument is a disposable report directory. Six generated files there are replaced on each run. Keep human annotations elsewhere.
+From the checkout, run the following commands. The last argument is a disposable report directory. Eight generated files there are replaced on each run. Keep human annotations elsewhere.
 
 ```sh
 python3 tools/test_evidence.py
@@ -14,7 +14,8 @@ The scanner only reads Git metadata, documentation, test text, configuration fil
 ## Evidence and triage
 
 - STATUS.md summarizes author claims and saved runs. The commit identifies the checkout at scan time. Existing logs cannot establish which revision was tested. Cache flags describe the current build folder.
-- changes.tsv contains the full feature inventory. queue.tsv selects planned, open and deferred entries. Inspect other entries separately. A documented change can encompass multiple settings.
+- changes.tsv contains the full feature inventory. queue.tsv selects planned, open, deferred, explicitly unbuilt, unchanged and untestable entries. Inspect other entries separately. A documented change can encompass multiple settings.
+- registry.tsv compares documentation and selectable names. Counts show test sources that mention each ID and how many of their names passed in each saved log. One test can mention multiple IDs, including in comments. These are not counts of covered features. pending.tsv records changes in classification between HEAD and the working tree. Changes in wording within a classification are outside this comparison.
 - review.tsv is a list of test comments mentioning code review. Triage each as covered elsewhere, automation possible, manual observation required, or obsolete. A text match alone proves none of these.
 - runs.tsv lists individual outcomes. snapshot.json includes the document checksum and names missing from each log. Platform exclusions and filtered runs both cause missing names. Consult tests/CMakeLists.txt before calling any omission a failure.
 - Keep an independent evidence record per claim using the template in this folder. Use a fresh row per observation. Record exact revision, local changes or patch digest, configuration, check name, result and artifact. Never infer a pass from a source comment. Retain failed observations when a later run passes.

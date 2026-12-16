@@ -14,6 +14,16 @@ class Audit(unittest.TestCase):
         def parse(state):
             return list(features(['### Example','| Change | Kind | State |','|---|---|---|',f'| A | B | {state} |']))[0]
         self.assertEqual(parse('open: pending')['id'],parse('built: now')['id'])
-        self.assertEqual(parse('not built')['status'],'other')
+        self.assertEqual(parse('not built')['status'],'not built')
         self.assertEqual(parse('built: now')['status'],'built')
+    def test_number_is_not_heading(self):
+        lines=['### Alpha 7 (CE)','#0030 is a build number','| Change | Kind | State |','|---|---|---|','| X | Y | left as is |']
+        row=list(features(lines))[0]
+        self.assertEqual((row['series'],row['status']),('Alpha 7 (CE)','left as'))
+    def test_unknown(self):
+        lines=['### Sample','| Change | Kind | State |','|---|---|---|',"| X | Y | can't test: no case |"]
+        self.assertEqual(list(features(lines))[0]['status'],"can't test")
+    def test_duplicate_claim(self):
+        lines=['### Sample','| Change | Kind | State |','|---|---|---|','| X | Y | open |','| X | Y | built |']
+        with self.assertRaises(ValueError): list(features(lines))
 if __name__=='__main__': unittest.main()
