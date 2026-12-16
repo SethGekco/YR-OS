@@ -31,18 +31,50 @@ def features(lines):
                    status=status[1].lower() if status else 'other', detail=state)
 
 def outcomes(log):
-    tests = {}
-    total = None
-    active = None
+    """Parse a single CTest log. Ignore the output printed by each test."""
+    tests, indices = {}, set()
+    total = active = None
+    valid, output = True, False
     for line in log.splitlines():
-        m = re.fullmatch(r'\d+/(\d+) Testing: (\S+)',line)
+        if output:
+            if line == '<end of output>':
+                output = False
+            continue
+        if line == 'Output:':
+            output = True
+            continue
+        m = re.fullmatch(r'(\d+)/(\d+) Testing: (\S+)', line)
         if m:
-            total, active = int(m[1]), m[2]
-        if active and line in ('Test Passed.', 'Test Failed.', 'Test Skipped.'):
+            index, count, name = int(m[1]), int(m[2]), m[3]
+            if (active or index in indices or name in tests or
+                    not 1 <= index <= count or total not in (None,count)):
+                valid = False
+            indices.add(index)
+            total, active = count, name
+        if line in ('Test Passed.', 'Test Failed.', 'Test Skipped.'):
+            if active is None:
+                valid = False
+                continue
             tests[active] = line.split()[1].rstrip('.')
             active = None
-    full = bool(total and total == len(tests) and log.rstrip().splitlines()[-1].startswith('End testing:'))
+    full = bool(valid and not active and not output and total and total == len(tests)
+                and log.rstrip().splitlines()[-1].startswith('End testing:'))
     return tests, total, full
+
+def inventory(folder, expected, results):
+    manifest = folder/'tests/CTestTestfile.cmake'
+    text = manifest.read_text() if manifest.exists() else ''
+    names = re.findall(r'^add_test\(\[=\[(\w+)\]=\]', text, re.M)
+    registered = set(names)
+    parsed = bool(names and len(registered)==len(names)==len(re.findall(r'^add_test\(',text,re.M)))
+    suffix = '.exe' if folder.name=='build-win32' else ''
+    present = {f.stem for f in (folder/'tests').glob('*_test'+suffix)
+               if f.is_file() and f.stat().st_size}
+    return dict(manifest_readable=parsed, expected=len(expected), configured=len(registered),
+                present=len(registered & present),
+                absent_binaries=sorted(registered-present), unregistered=sorted(expected-registered),
+                obsolete=sorted(registered-expected), unexpected_outputs=sorted(present-registered),
+                unreported=sorted(registered-results.keys()), unknown_results=sorted(results.keys()-registered))
 
 def write(path, rows, fields):
     with path.open('w', newline='') as f:
@@ -82,18 +114,28 @@ def main(root, dest):
         for i,line in enumerate(source.splitlines(),1):
             if re.search(r'code review',line,re.I):
                 review.append(dict(file=path.name,line=i))
+    cmake = (root/'tests/CMakeLists.txt').read_text()
+    excluded = set(re.search(r'set\(OPENYR_POSIX_ONLY_TESTS\s+([^)]+)\)',cmake)[1].split())
+    inputs = [p.stat().st_mtime_ns for area in ('src','tests') for p in (root/area).rglob('*') if p.is_file()]
     logs = {}
     runrows = []
     for d in sorted(root.glob('build*')):
         log = d/'Testing/Temporary/LastTest.log'
         if not log.is_file(): continue
-        content = log.read_text(errors='replace')
+        raw = log.read_bytes()
+        content = raw.decode(errors='replace')
         results,total,full = outcomes(content)
         config = d/'CMakeCache.txt'
         flags = dict(re.findall(r'^OPENYR_(FIXES|LIBRARIES):BOOL=(\w+)',config.read_text(),re.M)) if config.exists() else {}
-        logs[d.name] = dict(start=content.splitlines()[0] if content else 'empty',
+        expected = {p.stem for p in tests}
+        if d.name == 'build-win32':
+            expected -= excluded
+        audit = inventory(d, expected, results)
+        log_time = log.stat().st_mtime_ns
+        logs[d.name] = dict(inventory=audit,log_sha256=hashlib.sha256(raw).hexdigest(),
+                            newer_files=sum(t>log_time for t in inputs),start=content.splitlines()[0] if content else 'empty',
                             flags=flags, total=total, complete=full,counts=dict(Counter(results.values())),
-                            missing_current_names=sorted({p.stem for p in tests}-results.keys()))
+                            missing_current_names=sorted(expected-results.keys()))
         runrows.extend(dict(build=d.name,test=k,result=v) for k,v in sorted(results.items()))
     registration=[]
     for name in sorted(set(ids)|documented):
@@ -112,11 +154,21 @@ def main(root, dest):
                 free_GiB=round(free,2),logs=logs,series=counts,tests=len(tests),review_mentions=len(review))
     lines = ['# QA snapshot' ,'',f'Base commit `{head}` with {len(dirty)} working tree changes. Free space {free:.1f} GiB.',
              '', '## Saved runs','', 'These logs have no proven commit association. A complete log covers its own configured suite. The source tree currently contains '+str(len(tests))+' test files.',
-             '', '| Build | Saved start | Fixes | Libraries | Passed | Failed | Registered | Complete |','|---|---|---|---|---:|---:|---:|---|']
+             '', '| Build | Saved start | Fixes | Libraries | Passed | Failed | Skipped | Log total | Full log |','|---|---|---|---|---:|---:|---:|---:|---|']
     for name,r in logs.items():
         c,f=r['counts'],r['flags']
-        lines.append(f"| {name} | {r['start']} | {f.get('FIXES','?')} | {f.get('LIBRARIES','?')} | {c.get('Passed',0)} | {c.get('Failed',0)} | {r['total']} | {r['complete']} |")
-    lines += ['', '## Library selection','',f'{len(ids)} selectable names agree with the ID list. {len(documented)} documented series. {len(pending)} status changes relative to HEAD. See registry.tsv and pending.tsv. Test mentions are textual references only.','', '## Documentation claims','',f'{len(rows)} changes across {len(counts)} series. Built means the author labeled the row built. Independent test coverage is unassigned. Other includes notes and intentional exclusions.',
+        lines.append(f"| {name} | {r['start']} | {f.get('FIXES','?')} | {f.get('LIBRARIES','?')} | {c.get('Passed',0)} | {c.get('Failed',0)} | {c.get('Skipped',0)} | {r['total']} | {r['complete']} |")
+    lines += ['', '## Current test inventory', '',
+              '| Build | Expected | Registered | Binaries present | Registered without saved result | Newer files |',
+              '|---|---:|---:|---:|---:|---:|']
+    for name,record in logs.items():
+        a = record['inventory']
+        if not a['manifest_readable']:
+            lines.append(f'| {name} | {a["expected"]} | unknown | unknown | unknown | {record["newer_files"]} |')
+            continue
+        lines.append(f"| {name} | {a['expected']} | {a['configured']} | {a['present']} | {len(a['unreported'])} | {record['newer_files']} |")
+    lines += ['', 'Expected excludes POSIX-only tests for build-win32. Binaries are nonempty files with registered names. Newer files count files under src and tests modified after the log. File times cannot establish revision identity. See snapshot.json for individual omissions and log hashes.']
+    lines += ['', '## Library selection' ,'',f'{len(ids)} selectable names agree with the ID list. {len(documented)} documented series. {len(pending)} status changes relative to HEAD. See registry.tsv and pending.tsv. Test mentions are textual references only.','', '## Documentation claims','',f'{len(rows)} changes across {len(counts)} series. Built means the author labeled the row built. Independent test coverage is unassigned. Other includes notes and intentional exclusions.',
               '', '| Series | Built | Planned | Open | Deferred | Not built | Left unchanged | Cannot test | Other |','|---|---:|---:|---:|---:|---:|---:|---:|---:|']
     columns = ['built','planned','open','deferred','not built','left as',"can't test",'other']
     for name,c in [*counts.items(),('Total',Counter(r['status'] for r in rows))]:

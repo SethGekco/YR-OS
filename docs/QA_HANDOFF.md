@@ -29,3 +29,9 @@ The scanner only reads Git metadata, documentation, test text, configuration fil
 - [ ] Publish contributor instructions and a regression report template covering build ID, configuration, minimal input, expected and actual result and reproducibility. Redact personal data.
 - [ ] List unsupported cases, test exclusions, persistence limitations and outstanding manual reviews. Test backups and restoration on disposable copies.
 - [ ] Archive the exact revision, test matrix, artifact hashes and known issues. Owner approval precedes external release.
+
+## Inventory checks
+
+The saved-run table describes each log at the time it was written. Complete refers to result coverage within that log, including failures and skips. Read the current inventory separately. Before attributing a result to a release, check the exact revision and input digest. Neither file presence nor timestamps prove a build is current.
+
+The inventory supports the current CMake bracket-quoted add_test format, with Windows exclusions for build-win32. It checks registered file names and nonzero sizes without executing binaries. A missing or unsupported manifest produces unknown values. The JSON inventory lists absent binaries, unregistered sources, obsolete registrations, unmatched outputs, missing results and unexpected results. The SHA-256 identifies the raw saved log. Files with later timestamps are counted under src and tests only. A zero count cannot rule out changes.

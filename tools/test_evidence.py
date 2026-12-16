@@ -1,5 +1,7 @@
 import unittest
-from evidence import outcomes,features
+from evidence import outcomes, features, inventory
+from pathlib import Path
+from tempfile import TemporaryDirectory
 class Audit(unittest.TestCase):
     def test_partial(self):
         self.assertFalse(outcomes('1/2 Testing: a\nTest Passed.\nEnd testing: today')[2])
@@ -26,4 +28,36 @@ class Audit(unittest.TestCase):
     def test_duplicate_claim(self):
         lines=['### Sample','| Change | Kind | State |','|---|---|---|','| X | Y | open |','| X | Y | built |']
         with self.assertRaises(ValueError): list(features(lines))
+    def test_output_does_not_override_result(self):
+        log = ('1/1 Testing: a\nOutput:\nTest Passed.\n2/2 Testing: b\n'
+               '<end of output>\nTest Failed.\nEnd testing: today')
+        self.assertEqual(outcomes(log), ({'a':'Failed'},1,True))
+
+    def test_mixed_totals(self):
+        self.assertFalse(outcomes('1/1 Testing: a\nTest Passed.\n2/2 Testing: b\nTest Passed.\nEnd testing: today')[2])
+
+    def test_repeated_index(self):
+        self.assertFalse(outcomes('1/2 Testing: a\nTest Passed.\n1/2 Testing: b\nTest Passed.\nEnd testing: today')[2])
+
+    def test_orphan_result(self):
+        self.assertFalse(outcomes('1/1 Testing: a\nTest Passed.\nTest Failed.\nEnd testing: today')[2])
+
+    def test_inventory(self):
+        with TemporaryDirectory() as tmp:
+            build = Path(tmp)/'build-win32'
+            d = build/'tests'
+            d.mkdir(parents=True)
+            (d/'CTestTestfile.cmake').write_text('add_test([=[a_test]=] "a_test.exe")\nadd_test([=[b_test]=] "b_test.exe")')
+            (d/'a_test.exe').write_bytes(b'example')
+            (d/'b_test.exe').touch()
+            result = inventory(build, {'a_test','c_test'}, {'a_test':'Passed'})
+            self.assertTrue(result['manifest_readable'])
+            self.assertEqual(result['absent_binaries'], ['b_test'])
+            self.assertEqual(result['unreported'], ['b_test'])
+            self.assertEqual(result['obsolete'], ['b_test'])
+            self.assertEqual(result['unregistered'], ['c_test'])
+
+    def test_missing_manifest(self):
+        with TemporaryDirectory() as tmp:
+            self.assertFalse(inventory(Path(tmp), set(), {})['manifest_readable'])
 if __name__=='__main__': unittest.main()
