@@ -91,6 +91,26 @@ void Revenge(TechnoClass * victim, ObjectClass * attacker, WarheadTypeClass cons
 	if (weapon != nullptr) {
 		Delta3::Detonate_On(weapon->Warhead, weapon->Damage, AbstractClass::AsTechno(attacker), victim);
 	}
+	// The attached effects' RevengeWeapon= (delta4effects.cpp), gathered
+	// first, by the same rules.
+	TechnoClass * const killer = AbstractClass::AsTechno(attacker);
+	if (!In_Series() || victim == nullptr || killer == nullptr || killer == victim) {
+		return;
+	}
+	std::vector<WeaponTypeClass *> granted;
+	int houses = Delta3::HousesAll;
+	for (int i = 0; WeaponTypeClass * const each = Attached_Revenge(victim, i, &houses); ++i) {
+		if (each->Warhead != nullptr && Delta3::House_Affected(houses, victim->Owner, killer->Owner)
+			&& (warhead == nullptr || !Suppressed(warhead, each))) {
+			granted.push_back(each);
+		}
+	}
+	for (WeaponTypeClass * const each : granted) {
+		if (!killer->IsAlive) {
+			break;
+		}
+		Delta3::Detonate_On(each->Warhead, each->Damage, killer, victim);
+	}
 }
 
 void Read_Revenge_Keys(TechnoTypeClass const * type, INIClass * ini)

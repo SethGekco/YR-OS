@@ -2909,6 +2909,7 @@ TechnoClass::~TechnoClass()
 		Library::Delta4::Forget_Trailers(this);
 		Library::Delta4::Forget_Charge(this);
 		Library::Delta4::Forget_Strafe(this);
+		Library::Delta4::Forget_Attached(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();
@@ -3565,7 +3566,9 @@ bool TechnoClass::IsReadyToCloak() const
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 Type=SonarPulse (Ares 0.1): held uncloaked;
 		// Gamma10 Sonar.Duration= (Ares 0.E) too.
-		if (Library::Gamma1::Sonar_Holds(this) || Library::Gamma10::Sonar_Holds(this)) {
+		// Delta4 ForceDecloak= (Phobos 0.4) as well.
+		if (Library::Gamma1::Sonar_Holds(this) || Library::Gamma10::Sonar_Holds(this)
+			|| Library::Delta4::Attached_Decloaks(this)) {
 			return false;
 		}
 	}
@@ -4252,6 +4255,8 @@ bool TechnoClass::Limbo()
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma4 AttachEffect.DiscardOnEntry= (Ares 0.5).
 			Library::Gamma4::Discard_On_Entry(this);
+			// LIBRARY Delta4 DiscardOn=entry (Phobos 0.4).
+			Library::Delta4::Attached_Entered(this);
 		}
 		if (GetTechnoType()->RevealToAll) { // +0x5EE
 			vt_entry_48C(false, false, true, HouseClass::CurrentPlayer);

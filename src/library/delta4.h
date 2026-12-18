@@ -1271,6 +1271,54 @@ int Weeds_Charge(SuperClass * super);
 int Weeds_Stage(SuperClass const * super);
 bool Weeds_Far(SuperClass const * super, bool far);
 bool Weeds_Near(SuperClass const * super, bool near);
+// Attached effects (delta4effects.cpp). Read_Effect_Types ([AttachEffectTypes],
+// Read_General), Read_Effect_Techno, Read_Effect_Warhead, Read_Effect_Weapon.
+// Warhead_Effects: whether the warhead attaches or removes any;
+// Warhead_Effect_Hit (Delta 2's Detonated, each techno reached).
+// Update_Attached (TechnoClass::Update), Attached_Entered (TechnoClass::
+// Limbo), Attached_Fired (TechnoClass::Fire), Attached_Died (the techno
+// dead in TechnoClass::ReceiveDamage), Forget_Attached (~TechnoClass),
+// Forget_Attached_Anim (~AnimClass). The products at work:
+// Attached_Firepower, Attached_Speed, Attached_Rof (in Gamma 4's
+// Effect_Firepower, Effect_Speed, Effect_Rof), Attached_Armor (the armour
+// divisions, by the warhead); Attached_Range (TechnoClass::GetWeaponRange:
+// `range` for the weapon), Attached_Crit (Delta 3's crit roll: `chance` for
+// the firer's warhead), Attached_Decloaks (the cloak check),
+// Attached_Disables and Attached_Allows (TechnoClass::GetFireError; Delta
+// 3's Pick_Weapon, while Attached_Filters_Any), Attached_Revenge (the
+// index-th RevengeWeapon= at work, its houses; null past the last),
+// Reflect_Damage (TechnoClass::ReceiveDamage, the damage taken),
+// Attached_Tint (the index-th tint at work; false past the last).
+// Attached_Count, Attached_Left and Attached_Anim answer the tests.
+void Read_Effect_Types(CCINIClass * ini);
+void Read_Effect_Techno(TechnoTypeClass const * type, INIClass * ini);
+void Read_Effect_Warhead(WarheadTypeClass const * warhead, INIClass * ini);
+void Read_Effect_Weapon(WeaponTypeClass const * weapon, INIClass * ini);
+bool Warhead_Effects(WarheadTypeClass const * warhead);
+void Warhead_Effect_Hit(WarheadTypeClass const * warhead, TechnoClass * firer, HouseClass * house, TechnoClass * techno);
+void Update_Attached(TechnoClass * techno);
+void Attached_Entered(TechnoClass * techno);
+void Attached_Fired(TechnoClass * techno);
+void Attached_Died(TechnoClass * techno);
+void Forget_Attached(TechnoClass const * techno);
+void Forget_Attached_Anim(AnimClass const * anim);
+double Attached_Firepower(TechnoClass const * techno);
+double Attached_Speed(TechnoClass const * techno);
+double Attached_Rof(TechnoClass const * techno);
+double Attached_Armor(TechnoClass const * techno, WarheadTypeClass const * warhead);
+int Attached_Range(TechnoClass const * techno, WeaponTypeClass const * weapon, int range);
+double Attached_Crit(TechnoClass const * firer, WarheadTypeClass const * warhead, double chance);
+bool Attached_Decloaks(TechnoClass const * techno);
+bool Attached_Disables(TechnoClass const * techno);
+bool Attached_Filters_Any();
+bool Attached_Allows(TechnoClass const * firer, WeaponTypeClass const * weapon, AbstractClass * target);
+WeaponTypeClass * Attached_Revenge(TechnoClass const * victim, int index, int * houses);
+void Reflect_Damage(TechnoClass * victim, int damage, WarheadTypeClass const * warhead, ObjectClass * attacker);
+bool Attached_Tint(TechnoClass const * techno, int index, int * color, double * intensity, int * houses);
+int Attached_Count(TechnoClass const * techno, char const * name);
+int Attached_Left(TechnoClass const * techno, char const * name);
+AnimClass * Attached_Anim(TechnoClass const * techno, char const * name);
+void Reset_Attached();
 // [SuperWeaponType] TabIndex= (delta4supers.cpp; 0 to 3, default 1): the
 // sidebar tab of the weapon's cameo (Super_Tab, by the weapon's index, in
 // SidebarClass's tab choices).

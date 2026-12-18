@@ -2,6 +2,7 @@
 
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
 #include "library/gamma4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -66,7 +67,9 @@ int TechnoClass::EstimateDamage(TechnoClass * target, WeaponTypeClass * weapon)
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma4 AttachEffect.ArmorMultiplier= (Ares 0.4): the
 		// target's (gamemd's quirk above kept).
-		double const effect = Library::Gamma4::Effect_Armor(target);
+		// Delta4 ArmorMultiplier= (Phobos 0.4), by the warhead.
+		double const effect = FPU::Chop_Multiply(Library::Gamma4::Effect_Armor(target),
+			Library::Delta4::Attached_Armor(target, weapon->Warhead));
 		if (effect != 1.0) {
 			damage = FPU::Ftol(FPU::Chop_Divide(amount, FPU::Chop_Multiply(armor, effect)));
 		}

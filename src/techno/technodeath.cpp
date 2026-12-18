@@ -141,8 +141,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		double const armor = FPU::Chop_Multiply(Owner->GetArmorMultiplier(GetTechnoType()), ArmorMultiplier); // 0x50BD30; +0x158
 		*damage = FPU::Ftol(FPU::Chop_Divide(amount, armor));
 		if constexpr (Library::Points) {
-			// LIBRARY Gamma4 AttachEffect.ArmorMultiplier= (Ares 0.4).
-			double const effect = Library::Gamma4::Effect_Armor(this);
+			// LIBRARY Gamma4 AttachEffect.ArmorMultiplier= (Ares 0.4);
+			// Delta4 ArmorMultiplier= (Phobos 0.4), by the warhead.
+			double const effect = FPU::Chop_Multiply(Library::Gamma4::Effect_Armor(this),
+				Library::Delta4::Attached_Armor(this, warhead));
 			if (effect != 1.0) {
 				*damage = FPU::Ftol(FPU::Chop_Divide(amount, FPU::Chop_Multiply(armor, effect)));
 			}
@@ -314,6 +316,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		result = Library::Gamma12::Cull(this, damage, warhead, attacker, preventPassengerEscape, attackingHouse, result);
 		// LIBRARY Gamma11 SelfHealing.CombatDelay= (Ares 2.0).
 		Library::Gamma11::Damaged(this, *damage, result != DamageState::Unaffected);
+		// LIBRARY Delta4 ReflectDamage= (Phobos 0.4).
+		if (result != DamageState::Unaffected) {
+			Library::Delta4::Reflect_Damage(this, *damage, warhead, attacker);
+		}
 	}
 	if (attacker != nullptr) {
 		// The owner's anger at the attacker's house: the share of Strength
@@ -371,6 +377,8 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		if constexpr (Library::Points) {
 			// LIBRARY Delta4 RevengeWeapon= (Phobos 0.4): on the killer.
 			Library::Delta4::Revenge(this, attacker, warhead);
+			// LIBRARY Delta4 ExpireWeapon.TriggerOn=death (Phobos 0.4).
+			Library::Delta4::Attached_Died(this);
 		}
 		if (SlaveManager != nullptr) { // +0x2D8
 			SlaveManager->Killed(static_cast<TechnoClass *>(attacker), nullptr); // 0x6B0AE0

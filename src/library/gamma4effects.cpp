@@ -7,6 +7,7 @@
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma8.h"
@@ -396,13 +397,17 @@ void Update_Effects(TechnoClass * techno)
 	}
 }
 
+// Delta 4's attached effects (Phobos 0.4) multiply in here too, so
+// every place Gamma 4's multipliers reach takes theirs.
 double Effect_Speed(TechnoClass const * techno)
 {
+	double const attached = Delta4::Attached_Speed(techno);
 	if (Hosts.empty()) {
-		return 1.0;
+		return attached;
 	}
 	auto const found = Hosts.find(techno);
-	return found != Hosts.end() ? found->second.Speed : 1.0;
+	double const own = found != Hosts.end() ? found->second.Speed : 1.0;
+	return attached == 1.0 ? own : FPU::Chop_Multiply(own, attached);
 }
 
 double Effect_Armor(TechnoClass const * techno)
@@ -416,23 +421,25 @@ double Effect_Armor(TechnoClass const * techno)
 
 double Effect_Firepower(TechnoClass const * techno)
 {
+	double const attached = Delta4::Attached_Firepower(techno);
 	if (Hosts.empty()) {
-		return 1.0;
+		return attached;
 	}
 	auto const found = Hosts.find(techno);
-	return found != Hosts.end() ? found->second.Firepower : 1.0;
+	double const own = found != Hosts.end() ? found->second.Firepower : 1.0;
+	return attached == 1.0 ? own : FPU::Chop_Multiply(own, attached);
 }
 
 int Effect_Rof(TechnoClass const * techno, int rof)
 {
-	if (Hosts.empty()) {
+	double const attached = Delta4::Attached_Rof(techno);
+	auto const found = Hosts.empty() ? Hosts.end() : Hosts.find(techno);
+	double const own = found != Hosts.end() ? found->second.Rof : 1.0;
+	double const product = attached == 1.0 ? own : FPU::Chop_Multiply(own, attached);
+	if (product == 1.0) {
 		return rof;
 	}
-	auto const found = Hosts.find(techno);
-	if (found == Hosts.end() || found->second.Rof == 1.0) {
-		return rof;
-	}
-	return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(rof), found->second.Rof));
+	return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(rof), product));
 }
 
 int Effect_Count(TechnoClass const * techno)

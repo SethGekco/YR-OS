@@ -8,6 +8,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -39,7 +40,11 @@ int TechnoClass::GetWeaponRange(int weaponIndex) const
 	if (slot->WeaponType == nullptr) {
 		return 0;
 	}
-	int const range = slot->WeaponType->Range; // +0xB4
+	// LIBRARY Delta4 WeaponRange.Multiplier=, .ExtraRange= (Phobos 0.4),
+	// here and for the passengers below.
+	int const range = Library::Points
+		? Library::Delta4::Attached_Range(this, slot->WeaponType, slot->WeaponType->Range)
+		: slot->WeaponType->Range; // +0xB4
 	// LIBRARY Delta3 OpenTopped.IgnoreRangefinding= (Phobos 0.3).
 	if (!GetTechnoType()->OpenTopped || (Library::Points && Library::Delta3::Ignore_Rangefinding(this))) { // slot 33; +0x5E4
 		return range;
@@ -53,8 +58,12 @@ int TechnoClass::GetWeaponRange(int weaponIndex) const
 			// LIBRARY Delta3 (Phobos 0.3): the passenger's OpenTransportWeapon=.
 			WeaponStruct const * const weapon = Library::Points ? Library::Delta3::Open_Weapon(passenger)
 				: passenger->GetTurretWeapon(); // slot 253
-			if (weapon->WeaponType != nullptr && weapon->WeaponType->Range < least) {
-				least = weapon->WeaponType->Range;
+			if (weapon->WeaponType != nullptr
+				&& (Library::Points ? Library::Delta4::Attached_Range(passenger, weapon->WeaponType, weapon->WeaponType->Range)
+									: weapon->WeaponType->Range) < least) {
+				least = Library::Points
+					? Library::Delta4::Attached_Range(passenger, weapon->WeaponType, weapon->WeaponType->Range)
+					: weapon->WeaponType->Range;
 			}
 			if (passenger->NextObject != nullptr
 				&& (passenger->NextObject->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) { // +0x14

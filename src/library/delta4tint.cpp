@@ -112,6 +112,12 @@ int Type_Tint(TechnoClass const * techno, int tint)
 	if (Delta2::Shield_Tint(techno, &color, &intensity, &houses) && color >= 0 && Seen(houses, techno)) {
 		word |= Color_Word(color);
 	}
+	// The attached effects' (delta4effects.cpp).
+	for (int i = 0; Attached_Tint(techno, i, &color, &intensity, &houses); ++i) {
+		if (color >= 0 && Seen(houses, techno)) {
+			word |= Color_Word(color);
+		}
+	}
 	return static_cast<int>(word);
 }
 
@@ -131,6 +137,11 @@ int Type_Light(TechnoClass const * techno, int light)
 	int houses = Delta3::HousesAll;
 	if (Delta2::Shield_Tint(techno, &color, &intensity, &houses) && Seen(houses, techno)) {
 		light += static_cast<int>(intensity * 1000.0);
+	}
+	for (int i = 0; Attached_Tint(techno, i, &color, &intensity, &houses); ++i) {
+		if (Seen(houses, techno)) {
+			light += static_cast<int>(intensity * 1000.0);
+		}
 	}
 	return light;
 }

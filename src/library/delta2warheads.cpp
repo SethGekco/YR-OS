@@ -293,12 +293,15 @@ std::vector<TechnoClass *> Reached(WarheadTypeClass const * warhead, CoordStruct
 void Detonated_3(WarheadKeys const & keys, WarheadTypeClass * warhead, CoordStruct const & coords, TechnoClass * firer,
 	AbstractClass * target, BulletClass const * bullet)
 {
-	bool const crits = keys.CritChance > 0.0 && !(keys.CritSuppressIntercepted && Was_Intercepted(bullet));
+	// Delta 4 (Phobos 0.4): the firer's attached Crit.Multiplier= and
+	// Crit.ExtraChance=.
+	double const chance = Delta4::Attached_Crit(firer, warhead, keys.CritChance);
+	bool const crits = chance > 0.0 && !(keys.CritSuppressIntercepted && Was_Intercepted(bullet));
 	// One roll for the detonation unless each techno rolls its own.
-	bool const rolled = crits && !keys.CritPerTarget && Roll(keys.CritChance);
+	bool const rolled = crits && !keys.CritPerTarget && Roll(chance);
 	bool any = false;
 	// Delta 4 (Phobos 0.4): Crit.ActiveChanceAnims= whenever there is a chance.
-	if (keys.CritChance > 0.0) {
+	if (chance > 0.0) {
 		Delta4::Active_Chance_Anim(warhead, coords, firer);
 	}
 	HouseClass const * const house = bullet != nullptr ? Delta3::Bullet_House(bullet)
@@ -334,7 +337,7 @@ void Detonated_3(WarheadKeys const & keys, WarheadTypeClass * warhead, CoordStru
 		if (keys.CritBelow < 1.0 && techno->GetHealthPercentage() > keys.CritBelow) {
 			continue;
 		}
-		if (keys.CritPerTarget ? !Roll(keys.CritChance) : !rolled) {
+		if (keys.CritPerTarget ? !Roll(chance) : !rolled) {
 			continue;
 		}
 		any = true;
@@ -468,8 +471,20 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 			}
 		}
 	}
+	if (Delta_Series() >= 4 && Delta4::Warhead_Effects(warhead)) {
+		// Delta 4 (Phobos 0.4): AttachEffect.RemoveTypes= and
+		// AttachEffect.AttachTypes= on each techno the effects reach.
+		HouseClass * const house = bullet != nullptr ? Delta3::Bullet_House(bullet)
+			: (firer != nullptr ? firer->Owner : nullptr);
+		for (TechnoClass * const techno : Reached(warhead, coords, target)) {
+			if (Present(techno) && Hit(techno) && Delta4::Effects_Reach(warhead, techno)) {
+				Delta4::Warhead_Effect_Hit(warhead, firer, house, techno);
+			}
+		}
+	}
 	WarheadKeys const * const keys = Keys_Of(warhead);
-	if (keys == nullptr || (!keys->RemoveDisguise && !keys->RemoveMindControl && keys->CritChance <= 0.0)) {
+	if (keys == nullptr || (!keys->RemoveDisguise && !keys->RemoveMindControl
+			&& (Delta_Series() >= 4 ? Delta4::Attached_Crit(firer, warhead, keys->CritChance) : keys->CritChance) <= 0.0)) {
 		return;
 	}
 	if (Delta_Series() >= 3) {

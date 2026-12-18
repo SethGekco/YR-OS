@@ -219,11 +219,12 @@ bool Can_Target(TechnoClass const * firer, WeaponTypeClass const * weapon, Abstr
 int Pick_Weapon(TechnoClass const * techno, AbstractClass * target, WeaponTypeClass const * primary,
 	WeaponTypeClass const * secondary)
 {
-	if (!In_Series() || weapons.empty() || techno == nullptr || target == nullptr) {
+	if (!In_Series() || (weapons.empty() && !Delta4::Attached_Filters_Any()) || techno == nullptr || target == nullptr) {
 		return -1;
 	}
-	bool const first = Can_Target(techno, primary, target);
-	bool const second = Can_Target(techno, secondary, target);
+	// Delta 4 (Phobos 0.4): the attached effects a weapon asks for too.
+	bool const first = Can_Target(techno, primary, target) && Delta4::Attached_Allows(techno, primary, target);
+	bool const second = Can_Target(techno, secondary, target) && Delta4::Attached_Allows(techno, secondary, target);
 	if (first == second) {
 		return -1;
 	}

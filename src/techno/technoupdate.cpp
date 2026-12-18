@@ -105,6 +105,8 @@ void TechnoClass::Update()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma4 AttachEffect (Ares 0.4): the effects' frame.
 		Library::Gamma4::Update_Effects(this);
+		// LIBRARY Delta4 attached effects (Phobos 0.4).
+		Library::Delta4::Update_Attached(this);
 		// LIBRARY Gamma5 TiberiumHealEnabled= (Ares 0.5): healing on ore.
 		Library::Gamma5::Tiberium_Heal(this);
 		// LIBRARY Delta2 shields (Phobos 0.2): healing, respawn, the idle animation.

@@ -274,6 +274,7 @@ void Read_Warhead(WarheadTypeClass const * warhead, INIClass * ini)
 	Read_Damage_Keys(warhead, ini);
 	Read_Detonation_Keys(warhead, ini);
 	Read_Revenge_Warhead(warhead, ini);
+	Read_Effect_Warhead(warhead, ini);
 	Read_Light_Keys(warhead, ini);
 	Read_Crate_Keys(warhead, ini);
 	Read_Warhead_Converts(warhead, ini);
@@ -323,6 +324,7 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Tunnel_Keys(type, ini);
 	Read_Curtain_Keys(type, ini);
 	Read_Revenge_Keys(type, ini);
+	Read_Effect_Techno(type, ini);
 	Read_Death_Keys(type, ini);
 	Read_Looks_Keys(type, ini);
 	Read_Spawn_Keys(type, ini);
@@ -365,6 +367,7 @@ void Reset()
 	Reset_Missions();
 	Reset_Briefing();
 	Reset_Weeds();
+	Reset_Attached();
 	Reset_Technos();
 	Reset_Toggles();
 	Reset_Production();

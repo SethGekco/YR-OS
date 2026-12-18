@@ -182,6 +182,11 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 		return nullptr;
 	}
 
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 DiscardOn=firing (Phobos 0.4): spawner and drain
+		// weapons too.
+		Library::Delta4::Attached_Fired(this);
+	}
 	if (weapon->Spawner) { // +0x131
 		// FIX FireSpawnerNoManager: the executable calls into SpawnManager
 		// unchecked, so a spawner weapon on a type without Spawns reads

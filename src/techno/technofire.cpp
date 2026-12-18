@@ -152,6 +152,14 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 		if (!Library::Delta4::Can_Fire_At(weapon, target)) {
 			return ILLEGAL;
 		}
+		// LIBRARY Delta4 DisableWeapons= (Phobos 0.4; past the weapon test,
+		// 0.4.0.1), AttachEffect.RequiredTypes= and the rest (0.4).
+		if (Library::Delta4::Attached_Disables(this)) {
+			return REARM;
+		}
+		if (!Library::Delta4::Attached_Allows(this, weapon, target)) {
+			return ILLEGAL;
+		}
 	}
 	if (weapon->DrainWeapon) { // +0x142
 		if (techno != nullptr && techno->DrainingMe != nullptr) { // +0x1D0

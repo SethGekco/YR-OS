@@ -196,6 +196,8 @@ AnimClass::~AnimClass()
 		Library::Gamma1::Forget_Anim(this);
 		// LIBRARY Gamma4 AttachEffect (Ares 0.4): an effect's animation.
 		Library::Gamma4::Forget_Anim(this);
+		// LIBRARY Delta4 attached effects (Phobos 0.4).
+		Library::Delta4::Forget_Attached_Anim(this);
 		// LIBRARY Gamma11 Damage.Delay= (Ares 2.0).
 		Library::Gamma11::Forget_Anim(this);
 		// LIBRARY Delta3 (Phobos 0.3): its invoker, damage clock, facings.
