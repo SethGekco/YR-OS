@@ -271,6 +271,45 @@ void TestProjectile()
 
 } // namespace
 
+// Phobos 0.5 (Delta 6): a foot's trails follow its move (FootClass::
+// Update after the locomotor), no longer TechnoClass::Update's a frame
+// behind.
+void TestAfterMove(HouseClass & house)
+{
+	UnitTypeClass & cart = *new UnitTypeClass("D6TCART"); // kept
+	CCINIClass & art = CCINIClass::INI_Art;
+	art.WriteString("D6TLINE", "SegmentLength", "100");
+	art.WriteString(cart.ImageFile, "LaserTrail0.Type", "D6TLINE");
+	CCINIClass rules;
+	FakeUnit & unit = *new FakeUnit; // kept
+	unit.Type = &cart;
+	unit.Owner = &house;
+	unit.IsOnMap = true;
+	unit.InLimbo = false;
+	auto const run = [&](Library::Id id) {
+		Series(id);
+		Library::Read_Techno_Type(&cart, &rules);
+		unit.Location = CoordStruct{30 * 256, 30 * 256, 0};
+		int const before = LaserDrawClass::Array.Count;
+		for (int frame = 0; frame < 3; ++frame) {
+			Library::Delta3::Update_Techno(&unit);
+			Library::Delta3::Update_Foot_Trails(&unit);
+			unit.Location.X += 150;
+		}
+		return LaserDrawClass::Array.Count - before;
+	};
+	CheckIs("delta5: from TechnoClass::Update", run(Library::Id::Delta5), 2);
+	CheckIs("delta6: from FootClass::Update, once a frame", run(Library::Id::Delta6), 2);
+	Series(Library::Id::Delta6);
+	unit.Location = CoordStruct{30 * 256, 30 * 256, 0};
+	int const before = LaserDrawClass::Array.Count;
+	Library::Delta3::Update_Techno(&unit);
+	unit.Location.X += 150;
+	Library::Delta3::Update_Techno(&unit);
+	CheckIs("delta6: TechnoClass::Update leaves a foot's trails", LaserDrawClass::Array.Count - before, 0);
+	Library::Clear();
+}
+
 int main()
 {
 	static World world;
@@ -281,6 +320,7 @@ int main()
 	TestDetectedOnly(house);
 	TestDropPodOnly(house);
 	TestProjectile();
+	TestAfterMove(house);
 	Library::Clear();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

@@ -578,6 +578,10 @@ void Read_Techno_Trails(TechnoTypeClass const * type);
 void Read_Projectile_Trails(BulletTypeClass const * type);
 void Read_Voxel_Trails(VoxelAnimTypeClass const * type, INIClass * ini);
 void Update_Trails(ObjectClass * object);
+// Delta 6 (Phobos 0.5): a foot's trails from FootClass::Update after its
+// locomotor moved it (Update_Techno no longer); before, from
+// TechnoClass::Update, a frame behind (0.4's lag).
+void Update_Foot_Trails(FootClass * foot);
 void Break_Trails(ObjectClass const * object);
 void Forget_Trails(ObjectClass const * object);
 void Reset_Trails();

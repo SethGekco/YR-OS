@@ -1209,3 +1209,30 @@ was checked in a game.
 checked in a game.
 
 **Port:** yes, with Delta 6.
+
+### Delta 6: laser trails after the move (2026-12-19)
+
+**Files:**
+- `src/library/delta3trails.cpp` and `src/library/delta3.h`: `Update_Foot_Trails`.
+- `src/library/delta3transports.cpp`: `Update_Techno` leaves foot trails
+  alone in Delta 6.
+- `src/foot/footupdate.cpp`: the call after the locomotor block.
+- `tests/delta3trails_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** Phobos 0.5 fixed the one-frame lag of units' laser trails. In
+our model the trail point was taken in `TechnoClass::Update`. That runs
+before `FootClass::Update` moves the unit through its locomotor, so the
+point was the one from the frame before.
+
+**What it changes in the game:**
+- **Delta 6:** a moving unit's (foot's) trail point is taken in
+  `FootClass::Update`, after the locomotor's `Process`.
+- **Delta 3 to 5:** unchanged (the lag is kept).
+- **Buildings:** unchanged.
+
+**Checked:** `delta3trails_test`, `delta3transports_test` and
+`w20l_foot_update_test` pass on native and win32. `w21a_infantryupdate_test`
+and `w13m_fly_test` pass on native. Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file, `footupdate.cpp`.

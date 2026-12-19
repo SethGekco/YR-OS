@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/delta2.h"
+#include "library/delta3.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
 #include "library/gamma6.h"
@@ -184,6 +185,11 @@ void FootClass::Update()
 		if (step) {
 			++WalkedFramesSoFar;
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 laser trails after the move (Phobos 0.5; before, a
+		// frame behind from TechnoClass::Update).
+		Library::Delta3::Update_Foot_Trails(this);
 	}
 
 	// The move sound: while a frame was counted (or, with none counted,

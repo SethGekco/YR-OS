@@ -13,6 +13,7 @@
 // VoxelAnim's rules LaserTrail.Types=. delta3.h.
 
 #include "library/delta3.h"
+#include "library/delta6.h"
 
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -261,6 +262,13 @@ void Read_Voxel_Trails(VoxelAnimTypeClass const * type, INIClass * ini)
 {
 	if (In_Series() && type != nullptr && ini != nullptr) {
 		Read_Type_List(*ini, type->ID, type);
+	}
+}
+
+void Update_Foot_Trails(FootClass * foot)
+{
+	if (Delta6::In_Series()) {
+		Update_Trails(foot);
 	}
 }
 

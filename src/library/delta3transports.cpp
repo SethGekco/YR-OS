@@ -541,7 +541,10 @@ bool Update_Techno(TechnoClass * techno)
 	if (!In_Series() || techno == nullptr) {
 		return false;
 	}
-	Update_Trails(techno); // batch d-5c
+	// LIBRARY Delta6 (Phobos 0.5): a foot's after its move (Update_Foot_Trails).
+	if (!(Delta6::In_Series() && techno->WhatAmI() != AbstractType::Building)) {
+		Update_Trails(techno); // batch d-5c
+	}
 	Watch_Enhancer(techno); // batch d-6b
 	Low_Power_Spawns(techno);
 	if (!originals.empty() || !abducted.empty()) {
