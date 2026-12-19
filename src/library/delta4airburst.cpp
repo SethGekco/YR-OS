@@ -38,6 +38,7 @@
 // owner.
 
 #include "library/delta4.h"
+#include "library/delta6.h"
 
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -245,7 +246,10 @@ void Split(BulletClass * bullet, BurstKeys const & keys, WeaponTypeClass * weapo
 			}
 			aim = techno;
 		}
-		if (aim == nullptr) {
+		// LIBRARY Delta6 (Phobos 0.5): Splits.TargetCellRange= below 0 takes
+		// no cell once the technos run out (that split is not fired);
+		// before, as 0 (the middle cell).
+		if (aim == nullptr && !(keys.TargetCellRange < 0 && Delta6::In_Series())) {
 			int const range = std::max(keys.TargetCellRange, 0);
 			int const dx = random.RandomRanged(-range, range);
 			int const dy = random.RandomRanged(-range, range);

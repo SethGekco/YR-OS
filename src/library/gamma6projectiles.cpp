@@ -3,6 +3,8 @@
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/randomizer.h"
@@ -12,6 +14,7 @@
 #include "types/weapontypeclass.h"
 
 #include <cmath>
+#include <unordered_set>
 #include <unordered_map>
 
 // Not game functions: library Gamma 6, Ares 0.7's projectile keys:
@@ -40,6 +43,9 @@ std::unordered_map<BulletTypeClass const *, ScatterKeys> Bullets;
 std::unordered_map<WeaponTypeClass const *, int> Ranges;
 // The default ProjectileRange: 390 cells.
 int const DefaultRange = 390 * 256;
+// Library Delta 6 (Phobos 0.5): the weapons with
+// ProjectileRange.ApplyModifiers=no.
+std::unordered_set<WeaponTypeClass const *> Unmodified;
 
 bool Ranged(BulletClass const * bullet)
 {
@@ -81,8 +87,16 @@ void Read_Weapon_Keys(WeaponTypeClass const * weapon, INIClass * ini)
 	}
 	if (ini == CCINIClass::INI_Rules) {
 		Ranges.erase(weapon);
+		Unmodified.erase(weapon);
 	}
 	char const * const section = weapon->ID;
+	if (Delta6::Given(ini, section, "ProjectileRange.ApplyModifiers")) {
+		if (ini->ReadBool(section, "ProjectileRange.ApplyModifiers", Unmodified.count(weapon) == 0)) {
+			Unmodified.erase(weapon);
+		} else {
+			Unmodified.insert(weapon);
+		}
+	}
 	if (!ini->Exists(section, "ProjectileRange")) {
 		return;
 	}
@@ -132,7 +146,14 @@ void Fuel_Up(BulletClass * bullet)
 	if (!Ranged(bullet)) {
 		return;
 	}
-	bullet->Range = Projectile_Range(bullet->WeaponType);
+	int range = Projectile_Range(bullet->WeaponType);
+	// LIBRARY Delta6 (Phobos 0.5): the weapon range modifiers (Delta 4's
+	// attached effects, WeaponRange.Multiplier= and .ExtraRange=) on a
+	// range above 0, unless ProjectileRange.ApplyModifiers=no.
+	if (Delta6::In_Series() && range > 0 && bullet->Owner != nullptr && Unmodified.count(bullet->WeaponType) == 0) {
+		range = Delta4::Attached_Range(bullet->Owner, bullet->WeaponType, range);
+	}
+	bullet->Range = range;
 }
 
 bool Burn_Fuel(BulletClass * bullet, CoordStruct const & to)
@@ -160,6 +181,7 @@ void Reset_Projectiles()
 {
 	Bullets.clear();
 	Ranges.clear();
+	Unmodified.clear();
 }
 
 } // namespace Gamma6

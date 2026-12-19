@@ -237,7 +237,7 @@ Delta 4 series):
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the Delta 6 rows not built yet (473 of 513), and Delta 7
+Not on that list: the Delta 6 rows not built yet (470 of 513), and Delta 7
 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

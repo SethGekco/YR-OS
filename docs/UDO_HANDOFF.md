@@ -1178,3 +1178,34 @@ key is read per warhead, else from `[AudioVisual]`, and defaults to no.
 was checked in a game.
 
 **Port:** yes, with Delta 6.
+
+### Delta 6: ProjectileRange modifiers and a negative Splits.TargetCellRange (2026-12-19)
+
+**Files:**
+- `src/library/gamma6projectiles.cpp`
+- `src/library/delta4airburst.cpp`
+- `tests/delta4_effects_test.cpp`
+- `tests/delta4_airburst_test.cpp`
+- `docs/LIBRARIES.md`
+- `docs/HUMAN_TESTS.md`
+
+**Cause.** Phobos 0.5's migration notes list two changes:
+- Ares' `ProjectileRange` now gets the weapon range modifiers when it is
+  above 0. `ProjectileRange.ApplyModifiers=no` on the weapon turns that
+  off.
+- A negative `Splits.TargetCellRange` now means that no nearby cell is
+  taken once there are too few technos for `Cluster`.
+
+**What it changes in the game.** Both changes apply with Delta 6 only.
+- **ProjectileRange.** A `Ranged=yes` projectile's fuel goes through the
+  firer's attached `WeaponRange.Multiplier` and `.ExtraRange`, using Delta
+  4's `Attached_Range`. This needs Gamma 6 (Ares) chosen as well.
+- **Negative TargetCellRange.** The splits left over after the technos in
+  reach are used up are not fired. Before Delta 6, a negative value is
+  taken as 0, which aims those splits at the middle cell.
+
+**Checked:** `delta4_effects_test`, `delta4_airburst_test` and
+`gamma6_projectiles_test` pass on native and win32 builds. Nothing was
+checked in a game.
+
+**Port:** yes, with Delta 6.

@@ -15,11 +15,13 @@
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
+#include "bullettype/bullettypeclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/gamma4.h"
+#include "library/gamma6.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "types/warheadtypeclass.h"
@@ -304,6 +306,39 @@ int main()
 		&& Library::Delta4::Attached_Armor(&victim, &pierce) == 1.0);
 	Check("range: doubled and a cell more", Library::Delta4::Attached_Range(&victim, &weapon, 512) == 1280);
 	Check("range: a disallowed weapon", Library::Delta4::Attached_Range(&victim, &shortGun, 512) == 512);
+	// Phobos 0.5 (Delta 6): Ares' ProjectileRange= (Gamma 6) takes the
+	// weapon range modifiers too, unless ProjectileRange.ApplyModifiers=no.
+	{
+		BulletTypeClass & rocket = *new BulletTypeClass("D4AEROCKET"); // kept
+		rocket.Ranged = true;
+		CCINIClass ranges;
+		ranges.WriteString(weapon.ID, "ProjectileRange", "2");
+		ranges.WriteString(shortGun.ID, "ProjectileRange", "2");
+		ranges.WriteString(shortGun.ID, "ProjectileRange.ApplyModifiers", "no");
+		TypedFakeBullet shot;
+		shot.Type = &rocket;
+		shot.Owner = &victim;
+		auto const fuel = [&](WeaponTypeClass & gun) {
+			shot.WeaponType = &gun;
+			Library::Gamma6::Fuel_Up(&shot);
+			return shot.Range;
+		};
+		Library::Select(Library::Id::Gamma6);
+		Library::Gamma6::Read_Weapon_Keys(&weapon, &ranges);
+		Library::Gamma6::Read_Weapon_Keys(&shortGun, &ranges);
+		CheckIs("delta4: ProjectileRange= as written", fuel(weapon), 512);
+		Library::Select(Library::Id::Delta6);
+		Library::Gamma6::Read_Weapon_Keys(&weapon, &ranges);
+		Library::Gamma6::Read_Weapon_Keys(&shortGun, &ranges);
+		CheckIs("delta6: ProjectileRange= doubled and a cell more", fuel(weapon), 1280);
+		ranges.WriteString(weapon.ID, "ProjectileRange.ApplyModifiers", "no");
+		Library::Gamma6::Read_Weapon_Keys(&weapon, &ranges);
+		CheckIs("delta6: ApplyModifiers=no: as written", fuel(weapon), 512);
+		shot.Type = nullptr;
+		shot.WeaponType = nullptr;
+		shot.Owner = nullptr;
+		Library::Select(Library::Id::Delta4);
+	}
 	Check("crit: doubled and 10% more", Library::Delta4::Attached_Crit(&victim, &buffs, 0.2) > 0.4999
 		&& Library::Delta4::Attached_Crit(&victim, &buffs, 0.2) < 0.5001);
 	int color = -1;

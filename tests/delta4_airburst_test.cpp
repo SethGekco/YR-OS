@@ -217,6 +217,25 @@ int main()
 	}
 	bullet.Target = nullptr;
 	rules.WriteString("D4ABSPLITTER", "RetargetAccuracy", "0.0");
+	// Phobos 0.5 (Delta 6): Splits.TargetCellRange= below 0 fires no
+	// split at a cell once the two enemies are taken; before, as 0.
+	rules.WriteString("D4ABSPLITTER", "Splits.TargetCellRange", "-1");
+	target.IsOnMap = false;
+	read(Library::Id::Delta5);
+	{
+		burst(splitter);
+		int cells = 0;
+		for (Recorder * one : made) {
+			cells += one->Target != &near && one->Target != &farther ? 1 : 0;
+		}
+		Check("delta5: TargetCellRange=-1: the third at the middle cell", made.size() == 3 && cells == 1
+			&& made[2]->Target != nullptr && Cell_At(made[2]->Target) == (CellStruct{9, 9}));
+	}
+	read(Library::Id::Delta6);
+	burst(splitter);
+	Check("delta6: TargetCellRange=-1: the two enemies only", made.size() == 2);
+	target.IsOnMap = true;
+	rules.WriteString("D4ABSPLITTER", "Splits.TargetCellRange", "1");
 	read(Library::Id::Delta4);
 
 	// Evenly spread: the 21 cells within 2.5, by distance; 4 of them at
