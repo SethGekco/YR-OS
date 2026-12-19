@@ -579,7 +579,10 @@ void CellClass::ScatterContent(CoordStruct const & coords, bool ignoreMission, b
 	for (int i = 0; i < objects.Count; ++i) {
 		ObjectClass * const object = objects.Items[i];
 		TechnoClass * const techno = AbstractClass::AsTechno(object);
-		bool const asked = elite || ignoreDestination || RulesClass::Instance->PlayerScatter // +0x17ED
+		// LIBRARY Delta4 (Phobos 0.4): an elite on the cell no longer moves
+		// everyone.
+		bool const asked = (Library::Points ? Library::Delta4::Elite_Asks(elite) : elite) || ignoreDestination
+			|| RulesClass::Instance->PlayerScatter // +0x17ED
 			|| (techno != nullptr
 				&& (techno->HasAbility(3) // scatter
 					|| techno->Owner->IQLevel2 >= RulesClass::Instance->IQScatter)); // +0x21C, +0x24C, +0x144C

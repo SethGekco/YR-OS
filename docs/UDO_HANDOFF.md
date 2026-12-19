@@ -776,3 +776,54 @@ network game. The desync is read from the code.
 
 Port: yes, if Udo's Revenge has the Delta 4 library: two calls next to
 the existing Cursor_Lift calls.
+
+### Add the Delta 4 fixes for jumpjet harvesters at refineries and elite scatter (2026-12-19)
+
+Files: `src/building/buildingreceive.cpp`
+(`BuildingClass::ReceiveCommand`, RequestLoading),
+`src/cell/cellclass.cpp` (`CellClass::ScatterContent`),
+`src/library/delta4fixes.cpp`, `src/library/delta4.h`
+(`Library::Delta4::Dock_Holds`, `Elite_Asks`),
+`tests/w11l_receive_test.cpp`, `tests/w11l_cell_test.cpp`,
+`docs/LIBRARIES.md`, `docs/HUMAN_TESTS.md`.
+
+Two Phobos 0.4 rows.
+
+1. Jumpjet harvesters overlap (and the game crashes) when they are
+   ordered into refineries by hand.
+   - Cause: the refinery's RequestLoading (0x43C2D0) links a caller only
+     when it has a free link. It then sends any caller that says it need
+     not move onto the dock cell (RequestMoveTo, RequestTether,
+     RequestDockRefinery), linked or not.
+   - A ground harvester is held off the cell by the one unloading there.
+     A jumpjet under Enter lands where it is sent:
+     `JumpjetLocomotionClass::Process_Descending` skips its landing and
+     blocking checks for Enter.
+   - With Delta 4, a caller on the Jumpjet locomotor (type JumpJet= or
+     Locomotor=) that the dock is not linked to gets AnswerNegative and
+     is sent nothing. A harvester or weeder also has its destination
+     cleared and the Harvest mission queued, so `Mission_Enter`'s idle
+     call keeps Harvest and the harvest return waits for a free dock.
+   - Not covered: the crash itself was not traced. The overlap is what
+     is removed.
+2. Elite technos scatter uncontrollably when attacked by aircraft or
+   when a unit tries to crush them.
+   - Cause: `ScatterContent` (0x481670), when the move is not forced,
+     asks every object on a cell that holds an elite techno.
+   - With Delta 4, the elite asks no one, and each object scatters only
+     for its own reasons: forced, PlayerScatter, the Scatter ability, or
+     the owner's IQ.
+
+What it changes in the game: nothing without Delta 4.
+
+Checked: native and win32 builds of `w11l_receive_test` and
+`w11l_cell_test` pass. In `w11l_receive_test`, a full refinery sends a
+jumpjet harvester onto the dock cell in gamemd; with Delta 4 it is
+refused and sent nothing, and goes back to Harvest. A ground harvester
+and a linked one behave as in gamemd. In `w11l_cell_test`, an elite
+asks everyone in gamemd and no one with Delta 4, and a forced scatter
+still asks all. `w13u_unitcrush_test` and `w20l_foot_enter_test` also
+pass. Not checked in a game.
+
+Port: yes, if Udo's Revenge has the Delta 4 library: one early return
+in the dock branch, and one term in ScatterContent.

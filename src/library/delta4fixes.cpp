@@ -261,6 +261,14 @@
 //   clears the bits it reserved at its destination on the lift's Up and
 //   sets nothing on Down, so a moving teleport MCV under one player's
 //   mouse lost them on that computer only: a desync.
+// - A refinery or weeder not linked to a jumpjet harvester does not send
+//   it onto the dock cell (BuildingClass::ReceiveCommand; Dock_Holds); it
+//   goes back to its Harvest mission, which waits for a free dock. gamemd
+//   landed it on the harvester unloading there.
+// - An elite techno on a cell no longer makes everyone there scatter
+//   (CellClass::ScatterContent; Elite_Asks): each object goes on its own
+//   reasons. gamemd moved an elite and its cellmates off on every
+//   aircraft attack pass and crusher's warning.
 
 #include "library/delta4.h"
 
@@ -836,6 +844,34 @@ bool Spawner_Under_Bridge(FootClass * foot, int weaponIndex)
 		return false;
 	}
 	return foot->IsAtBridgeHead();
+}
+
+bool Elite_Asks(bool elite)
+{
+	return In_Series() ? false : elite;
+}
+
+bool Dock_Holds(BuildingClass * dock, TechnoClass * from)
+{
+	if (!In_Series() || dock == nullptr || dock->Type == nullptr || from == nullptr
+		|| (from->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+		return false;
+	}
+	if (!(dock->Type->DockUnload || dock->Type->Weeder) || dock->ContainsLink(from)) { // +0x16B3; +0x16BC
+		return false;
+	}
+	TechnoTypeClass const * const type = from->GetTechnoType(); // slot 33
+	if (type == nullptr || !(type->JumpJet || Platform_SameId(type->Locomotor, ClassIds::JumpjetLocomotion))) {
+		return false;
+	}
+	if (from->WhatAmI() == AbstractType::Unit) {
+		UnitTypeClass const * const unitType = static_cast<UnitClass *>(from)->Type; // +0x6C4
+		if (unitType != nullptr && (unitType->Harvester || unitType->Weeder)) { // +0xE0E, +0xE0F
+			from->SetDestination(nullptr, true); // slot 288
+			from->QueueMission(Mission::Harvest, false); // slot 122
+		}
+	}
+	return true;
 }
 
 void Leave_Deck(FootClass * foot)

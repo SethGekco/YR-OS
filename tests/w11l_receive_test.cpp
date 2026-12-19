@@ -32,11 +32,13 @@
 #include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "object/pointerexpirednotification.h"
+#include "saveload/classids.h"
 #include "trigger/destroyedobjects.h"
 #include "types/weapontypeclass.h"
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
 
+#include <cstdio>
 #include <cstring>
 #include <vector>
 
@@ -844,6 +846,58 @@ void Test_Docking(World & world)
 		site.Unit.Heard.clear();
 		site.Ask(&site.Unit, Docking);
 		Check("dock, refinery: no 'now what', nothing more", site.Unit.Got(MoveTo) && !site.Unit.Got(Tether));
+		// LIBRARY Delta4 (Phobos 0.4): both links taken by others, a
+		// jumpjet harvester calling. gamemd sends it onto the dock cell all
+		// the same; from Delta 4 it is refused, nothing sent, and goes back
+		// to harvesting. A ground harvester: as gamemd.
+		{
+			FakeUnit first;
+			FakeUnit second;
+			site.Building.RadioLinks.Items[0] = &first;
+			site.Building.RadioLinks.Items[1] = &second;
+			site.UnitType.Harvester = true;
+			site.UnitType.Locomotor = ClassIds::JumpjetLocomotion;
+			site.Unit.Answers[NeedToMove] = Positive;
+			site.Unit.Answers[MoveTo] = Command(20);
+			site.Unit.Destination = &site.Building;
+			Library::Clear();
+			site.Unit.Heard.clear();
+			site.Unit.HeardData.clear();
+			Check("dock, refinery full, jumpjet harvester: gamemd, sent to the dock cell",
+				site.Ask(&site.Unit, Docking) == Positive && site.Unit.DataOf(MoveTo) == &world.At(9, 7)
+					&& site.Unit.Got(Tether));
+			Library::Select(Library::Id::Delta4);
+			site.Unit.Heard.clear();
+			site.Unit.HeardData.clear();
+			site.Unit.QueuedMission = Mission::None;
+			int const destinations = site.Unit.DestinationsSet;
+			Check("dock, refinery full, jumpjet harvester: Delta4, refused",
+				site.Ask(&site.Unit, Docking) == Negative && !site.Unit.Got(MoveTo) && !site.Unit.Got(Tether)
+					&& !site.Unit.Got(DockRefinery));
+			Check("dock, refinery full, jumpjet harvester: Delta4, back to harvesting",
+				site.Unit.DestinationsSet == destinations + 1 && site.Unit.LastDestinationSet == nullptr
+					&& site.Unit.QueuedMission == Mission::Harvest);
+			site.UnitType.Locomotor = ClassID{};
+			site.Unit.Heard.clear();
+			site.Unit.HeardData.clear();
+			Check("dock, refinery full, ground harvester: Delta4, as gamemd",
+				site.Ask(&site.Unit, Docking) == Positive && site.Unit.DataOf(MoveTo) == &world.At(9, 7));
+			// Linked: as gamemd too.
+			site.UnitType.Locomotor = ClassIds::JumpjetLocomotion;
+			site.Building.RadioLinks.Items[1] = &site.Unit;
+			site.Unit.Heard.clear();
+			site.Unit.HeardData.clear();
+			Check("dock, linked jumpjet harvester: Delta4, sent to the dock cell",
+				site.Ask(&site.Unit, Docking) == Positive && site.Unit.DataOf(MoveTo) == &world.At(9, 7));
+			Library::Clear();
+			site.UnitType.Locomotor = ClassID{};
+			site.UnitType.Harvester = false;
+			site.Unit.Destination = nullptr;
+			site.Unit.QueuedMission = Mission::None;
+			site.Building.RadioLinks.Items[0] = nullptr;
+			site.Building.RadioLinks.Items[1] = nullptr;
+			site.Unit.Answers[MoveTo] = Positive;
+		}
 		// A docker heading elsewhere than the building's cell is sent even
 		// when it says it need not move; one heading there is not.
 		site.Unit.Answers[NeedToMove] = Negative;

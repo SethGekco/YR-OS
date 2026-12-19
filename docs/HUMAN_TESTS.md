@@ -141,6 +141,17 @@ Delta 4 series):
   MCV to move and keep the mouse over it while it is under way, several
   times: the game should not stop with a reconnection error. Only the
   occupation bits around the cursor's lift are tested.
+- **Jumpjet harvesters at a busy refinery.** In a mod with a jumpjet
+  harvester (Locomotor= Jumpjet), let one harvester unload and order a
+  second one into the same refinery by hand: it should not land on the
+  first one; it should go back to its harvesting and dock when the
+  refinery is free. Only the refinery's answer is tested, not a docking.
+- **Elite units under air attack or beside crushers.** Make a tank
+  elite, leave it idle and let enemy aircraft attack it, or drive a
+  crusher at soldiers standing next to it: the elite tank (and the
+  soldiers sharing its cell) should not be moved off unless
+  PlayerScatter=yes or they have the Scatter ability. Only the cell's
+  scatter question is tested.
 
 ## 2. What only a person can judge (all of YR OS)
 
@@ -185,7 +196,7 @@ Delta 4 series):
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the 9 Delta 4 rows still being built, and Delta 5
+Not on that list: the 7 Delta 4 rows still being built, and Delta 5
 to 7 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

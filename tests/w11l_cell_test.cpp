@@ -10,6 +10,7 @@
 #include "w12a_typerules.h"
 
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "overlay/overlayclass.h"
 #include "runtime/priorityqueue.h"
 #include "types/tiberiumclass.h"
@@ -138,6 +139,17 @@ void TestScatterContent()
 	asked.clear();
 	cell.ScatterContent(from, false, false, false);
 	Check("scatter: an elite on the cell, all are asked", AskedAre({&a, &b, &c}));
+	// LIBRARY Delta4 (Phobos 0.4): from Delta 4 the elite asks no one;
+	// each object goes on its own reasons (here none has any).
+	Library::Select(Library::Id::Delta4);
+	asked.clear();
+	cell.ScatterContent(from, false, false, false);
+	Check("scatter: Delta4, an elite on the cell, none asked", asked.empty());
+	// Forced: all, as before.
+	asked.clear();
+	cell.ScatterContent(from, true, true, false);
+	Check("scatter: Delta4, forced, all asked", AskedAre({&a, &b, &c}));
+	Library::Clear();
 	c.Veterancy.Veterancy = 0.0f;
 
 	// Forced (ignoreDestination): all, with the flags passed on.

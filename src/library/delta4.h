@@ -1180,6 +1180,31 @@ bool Transport_Coming(RadioCommand answer);
 // Legionnaire) boarding on a bridge always hit it. Limbo's own Mark(Up)
 // then does nothing (IsOnMap is off). Before: nothing.
 void Leave_Deck(FootClass * foot);
+// Dock_Holds (BuildingClass::ReceiveCommand RequestLoading, a refinery's
+// or weeder's dock; 0.4's fix for jumpjet harvesters entering refineries
+// by hand): from Delta 4 true for a foot on the Jumpjet locomotor (its
+// type's JumpJet= or Locomotor=) that the dock is not linked to (all its
+// links taken), which then answers AnswerNegative; a harvester or weeder
+// among them drops its destination and gets the Harvest mission, whose
+// own return waits for a free dock. gamemd sent any caller that said it
+// need not move onto the dock cell, linked or not, and tethered it there;
+// a ground harvester is held off that cell by the one unloading on it,
+// but a jumpjet under Enter lands where it is sent
+// (JumpjetLocomotionClass::Process_Descending skips its landing checks
+// for Enter): two harvesters in one dock, and the crash. Else false.
+bool Dock_Holds(BuildingClass * dock, TechnoClass * from);
+// Elite_Asks (CellClass::ScatterContent; 0.4's fix for elite technos
+// scattered by aircraft attacks and crush warnings): from Delta 4 false,
+// so each object of the cell is asked to scatter on its own reasons
+// (forced, PlayerScatter, the Scatter ability, the owner's IQ). gamemd
+// asked everyone on a cell holding an elite techno when the move was not
+// forced: AircraftClass::Mission_Attack's ScatterAtTarget and
+// UnitClass::TryCrushCell's warning pass ignoreMission, so an elite
+// tank, and the soldiers beside it, of any owner and without the
+// ability, were moved off on every attack pass or crusher's step. An
+// elite with Scatter in EliteAbilities still scatters through the
+// ability. Before: `elite`.
+bool Elite_Asks(bool elite);
 // Palette_Count (ScenarioClass::RecalcLighting, UpdateHashPalLighting;
 // 0.4's fix): from Delta 4 a Palette= scheme list is retinted whole (its
 // `listed` schemes, two to a colour); gamemd stopped at the count of

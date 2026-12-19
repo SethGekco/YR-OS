@@ -246,6 +246,11 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 			}
 			return RadioCommand::AnswerPositive;
 		}
+		// LIBRARY Delta4 (Phobos 0.4): a jumpjet harvester the dock is not
+		// linked to is not sent onto the dock cell.
+		if (Library::Points && Library::Delta4::Dock_Holds(this, from)) {
+			return RadioCommand::AnswerNegative;
+		}
 		// A refinery or weeder: onto the dock cell, 3 east and 1 south of
 		// the building's cell; there tethered and backed in, or scattered
 		// when the dock refuses.
