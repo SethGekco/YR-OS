@@ -282,3 +282,43 @@ a Normal-zone harvester, a land refinery) runs in the night suite.
 
 Port: yes, if Udo's Revenge has the Delta 4 library: the same two
 arguments of that `NearByLocation` call.
+
+### Answer combo box dropped rectangles as Windows does (2026-12-18)
+
+Files: `src/platform/window.cpp`, `src/platform/window.h`
+(`Platform::CorrectHostDroppedRect`, `Platform::HostDroppedRectShort`),
+new `tests/hostdroppedrect_test.cpp`.
+
+The owner's report (seen in Udo's Revenge): the skirmish screen's AI
+difficulty list shows three rows and a scroll bar for its four choices.
+YR OS does the same, and so does the original gamemd under Wine
+(checked side by side on the same screen). Cause, measured with Wine's
+combo trace: `OwnerDraw::ScaleControl` (0x775BC0) sizes each dialog
+combo box by `CB_GETDROPPEDCONTROLRECT`, moving the box to the answer's
+height and one. Windows answers from the box's top to its list's
+bottom (box and list); Wine 11 answers the list's height alone. The
+players' box (74 dialog units, 120 rows) was answered 96, moved to 97,
+and Wine then gave its list 97 less the box's 25: 72 rows, three items
+of 23. The drop window (CB_SHOWDROPDOWN in
+`OwnerDraw::ComboBoxHandler`) shows (height - 1) / item height rows.
+
+The change: `Platform::Send_Message` (and `Send_Dialog_Item_Message`,
+which now routes this message through it) moves the answer's bottom
+down by the box's height for a ComboBox, only when the host was found
+to leave the box out. That is decided once, by asking a hidden
+200-row drop-down combo box: Windows answers 200, Wine 176 with a
+24-row box. On Windows, or on a Wine that answers as Windows does,
+nothing changes. It applies in every build: it is the platform shim
+making the host look like Windows, as the key repeat one is, not a FIX
+of gamemd. Every dialog combo box now gets the list height it has on
+Windows (the side, color, start and team lists too).
+
+Checked: a standalone copy of the logic under Wine: uncorrected, the
+players' box answers 73 at the drop (3 rows: scroll bar); corrected,
+122 (5 rows for 4 items: all shown). The new test does the same through
+`Platform::Send_Message` in the win32 suite. Not yet seen in the game
+itself: the YR OS build with it is linked after the night rebuild.
+
+Port: yes. Udo's Revenge has the same `OwnerDraw::ScaleControl` and
+runs under Wine; put the same correction where its messages reach the
+host (its `Platform::Send_Message`).

@@ -74,6 +74,54 @@ bool Peek_Message(Message * message, unsigned first, unsigned last, bool remove)
 
 int (*PeekWindowMessageHandler)(Message * message, void * window, unsigned first, unsigned last, unsigned remove) = nullptr;
 bool CollapseHostKeyRepeat = true;
+bool CorrectHostDroppedRect = true;
+int HostDroppedRectShort = -1;
+
+#ifdef _WIN32
+namespace {
+
+// Whether the host leaves the box out of CB_GETDROPPEDCONTROLRECT's answer
+// (CorrectHostDroppedRect): a drop-down list combo box 200 rows high in a
+// hidden window, asked once. Windows answers 200 rows; a host that leaves
+// the box out answers 200 less the box's height (give or take a row).
+bool Host_Drops_Short()
+{
+	if (HostDroppedRectShort < 0) {
+		HostDroppedRectShort = 0;
+		int const whole = 200;
+		HINSTANCE const instance = ::GetModuleHandleA(nullptr);
+		HWND const holder = ::CreateWindowExA(0, "Static", "", WS_POPUP, 0, 0, 100, whole, nullptr, nullptr, instance,
+			nullptr);
+		if (holder != nullptr) {
+			HWND const probe = ::CreateWindowExA(0, "ComboBox", "", WS_CHILD | CBS_DROPDOWNLIST, 0, 0, 100, whole, holder,
+				nullptr, instance, nullptr);
+			if (probe != nullptr) {
+				RECT dropped{};
+				RECT box{};
+				::SendMessageA(probe, CB_GETDROPPEDCONTROLRECT, 0, reinterpret_cast<LPARAM>(&dropped));
+				::GetWindowRect(probe, &box);
+				int const boxHeight = box.bottom - box.top;
+				int const answered = dropped.bottom - dropped.top;
+				int const missing = whole - answered - boxHeight;
+				if (boxHeight > 0 && answered < whole && missing >= -2 && missing <= 2) {
+					HostDroppedRectShort = 1;
+				}
+				::DestroyWindow(probe);
+			}
+			::DestroyWindow(holder);
+		}
+	}
+	return HostDroppedRectShort == 1;
+}
+
+bool Is_Combo_Box(HWND window)
+{
+	char name[16];
+	return ::GetClassNameA(window, name, sizeof name) > 0 && ::lstrcmpiA(name, "ComboBox") == 0;
+}
+
+} // namespace
+#endif
 
 namespace {
 
@@ -235,7 +283,18 @@ std::intptr_t Send_Message(void * window, unsigned message, std::uintptr_t wPara
 		return SendMessageHandler(window, message, wParam, lParam);
 	}
 #ifdef _WIN32
-	return ::SendMessageA(static_cast<HWND>(window), message, wParam, lParam); // 0x7E14A4
+	HWND const host = static_cast<HWND>(window);
+	std::intptr_t const answer = ::SendMessageA(host, message, wParam, lParam); // 0x7E14A4
+	if (message == CB_GETDROPPEDCONTROLRECT && lParam != 0 && CorrectHostDroppedRect && Is_Combo_Box(host)
+		&& Host_Drops_Short()) {
+		// The answer made Windows' (CorrectHostDroppedRect): down to the
+		// list's bottom, below the box.
+		RECT box{};
+		if (::GetWindowRect(host, &box)) {
+			reinterpret_cast<RECT *>(lParam)->bottom += box.bottom - box.top;
+		}
+	}
+	return answer;
 #else
 	return 0;
 #endif
@@ -247,7 +306,9 @@ std::intptr_t Send_Dialog_Item_Message(void * dialog, int id, unsigned message, 
 #ifdef _WIN32
 	// Without handlers the call itself; with either, the two steps it is
 	// made of, so the handlers see them.
-	if (DialogItemHandler == nullptr && SendMessageHandler == nullptr) {
+	// CB_GETDROPPEDCONTROLRECT goes through Send_Message for its answer
+	// made Windows' (CorrectHostDroppedRect).
+	if (DialogItemHandler == nullptr && SendMessageHandler == nullptr && message != CB_GETDROPPEDCONTROLRECT) {
 		return ::SendDlgItemMessageA(static_cast<HWND>(dialog), id, message, wParam, lParam); // 0x7E1490
 	}
 #endif

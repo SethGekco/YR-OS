@@ -73,6 +73,23 @@ extern int (*PeekWindowMessageHandler)(Message * message, void * window, unsigne
 // millisecond; on Windows and on a plain X display this never happens.
 extern bool CollapseHostKeyRepeat;
 
+// The host's answer to CB_GETDROPPEDCONTROLRECT (0x152), made Windows'
+// (true unless a test turns it off). Windows answers from the combo box's
+// top to its list's bottom: the box and the list. Wine 11 answers the
+// box's top and the list's height alone, a box's height short. gamemd
+// sizes every dialog combo box by that answer (OwnerDraw::ScaleControl,
+// 0x775BC0: the box moved to the answer's height and one), and the host
+// makes the list that height less the box's; under Wine each list lost a
+// box's height (the skirmish players' lists showed three rows of four,
+// with a scroll bar; the original executable does the same under Wine).
+// Send_Message moves the answer's bottom down by the box's height when
+// the host was found to leave the box out: asked once of a hidden
+// drop-down list combo box (HostDroppedRectShort, -1 until asked; 1 the
+// host leaves the box out, 0 it answers as Windows does). On Windows, or
+// on a host that answers as Windows does, nothing changes.
+extern bool CorrectHostDroppedRect;
+extern int HostDroppedRectShort;
+
 // Stand in for the kernel object calls: CreateMutexA (0x7E1248, no
 // security, not owned) with GetLastError (0x7E1200) right after it,
 // OpenEventA (0x7E123C, EVENT_MODIFY_STATE, inheritable), SetEvent
