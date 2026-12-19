@@ -5683,6 +5683,38 @@ members that are one, the rest of layout.py's list, the classes not in
 the executable's order, the globals by reference, then the Load shape and
 EventClass's union.
 
+## Byte matching (2026-12-18)
+
+The owner asked for more of the executable's bytes ("Our Competition has
+gotten better results but they aren't making it open sourced"). The
+translator first:
+
+- Helpers of a file's own (an anonymous namespace, no `// gamemd`
+  marker) are marked `inline` in the VC6 copy: the executable has their
+  code in their callers, and VC6's /O2 inlines only functions marked so
+  (OPENYR_VC6_INLINE_LOCAL=0 turns it off, to measure).
+- `Pack_Image` and `Unpack_Image` (abstract/abstractclass.h) are not
+  virtual in the VC6 copy: they are the save code's stand-in for the
+  executable's memory image, not game functions, and as virtuals they put
+  every slot after them two too late in every class below AbstractClass.
+- tools/vc6/vtables.py compares every vtable a run's objects define, slot
+  by slot, with the executable's (from its RTTI) and prints where each
+  class first leaves it, and by how many slots: VC6 lays new virtuals out
+  in declaration order (a name's overloads together, the last declared
+  first), so a call through a slot matches only when the header declares
+  them in the executable's order.
+- Whole tree (build-vc6-t1 against build-vc6-all3): 5,463 -> 5,655 of
+  gamemd's functions match, 6,679 -> 6,478 differ, 143 -> 166 unresolved
+  (a helper now inlined brings its callee's unindexed symbols in); 190
+  went from differ to match, 4 from missing to match. Two got worse,
+  LayerClass::Sort and ObjectClass::SortsBefore: the +2 shift had hidden
+  that ObjectClass's slots from 41 are declared out of the executable's
+  order. vtables.py then: 977 of 1,016 vtables agree in every known slot
+  (947 before), 39 off.
+- The reference globals of the 12-12 list are done: translate.py's
+  reference_global and collect_refs turn `T & X::Name = Y;` into the
+  object itself in the VC6 copy.
+
 ## Decisions of wave 33 (2026-12-07)
 
 Byte matching waits for the VC6 compiler (the owner has none yet; the

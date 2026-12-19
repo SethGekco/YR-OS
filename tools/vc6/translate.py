@@ -119,6 +119,12 @@ ARRAY_SHIM_RE = re.compile(r'\bPlatform_(?:New|Place|Delete)Array\b')
 CRT_MARK = re.compile(r'^[ \t]*//[ \t]*crt[ \t]+(\w+)[ \t]*\n(?:[ \t]*//[^\n]*\n)*[^\n(;{}]*?\b(\w+)[ \t]*\(', re.M)
 
 
+# Helpers in anonymous namespaces with no `// gamemd` address are marked
+# inline: gamemd has their code in their callers, and VC6's /O2 inlines
+# only what is marked (OPENYR_VC6_INLINE_LOCAL=0 turns it off, to measure).
+INLINE_LOCAL = os.environ.get('OPENYR_VC6_INLINE_LOCAL', '1') != '0'
+
+
 class Untranslatable(Exception):
     pass
 
@@ -227,6 +233,12 @@ class Rewriter:
         s = re.sub(r'\bGameNew\s*<\s*((?:[^<>]|<[^<>]*>)+?)\s*>\s*\(', r'new \1(', s)
         s = re.sub(r'\[\[[^\[\]]*\]\]', '', s)
         s = re.sub(r'\b(override|final|noexcept)\b(?!\s*\()', '', s)
+        # Pack_Image and Unpack_Image (abstract/abstractclass.h) are no game
+        # functions but the save code's stand-in for the executable's
+        # memory image: not virtual here, so the game's slots after them
+        # keep the executable's numbers (two less) in every class below
+        # AbstractClass.
+        s = re.sub(r'\bvirtual\s+(?=void\s+(?:Pack|Unpack)_Image\s*\()', '', s)
         s = re.sub(r'\bnoexcept\s*\([^()]*\)', '', s)
         s = re.sub(r'\bconstexpr\b', 'const', s)
         s = re.sub(r'\bstd\s*::\s*(u?int(?:8|16|32|64|ptr)_t|size_t|ptrdiff_t|intptr_t|uintptr_t)\b', r'\1', s)
@@ -718,6 +730,7 @@ class FileTranslator:
         self.instantiated = set()
         self.globals = globals_ if globals_ is not None else []
         self.crt_re = None   # set by run(): this file's `// crt NAME` stand-ins
+        self.anonymous = 0   # depth of `namespace {` around the unit
 
     def line_of(self, pos):
         return self.text.count('\n', 0, pos) + 1
@@ -766,7 +779,12 @@ class FileTranslator:
             nm = re.match(r'^namespace\s*([\w:]*)', head).group(1)
             parts = [p for p in nm.split('::') if p] or ['']
             self.emit(''.join('namespace %s {\n' % p if p else 'namespace {\n' for p in parts))
-            self.scope(u.children, names + [p for p in parts if p], u.body[0] + 1, klass)
+            local = '' in parts
+            self.anonymous += local
+            try:
+                self.scope(u.children, names + [p for p in parts if p], u.body[0] + 1, klass)
+            finally:
+                self.anonymous -= local
             self.emit('}' * len(parts) + '\n')
             return
         if u.kind == 'extern':
@@ -1055,6 +1073,14 @@ class FileTranslator:
         s = self.with_inits(s, u.body[0] - u.start, names, klass)
         if klass is not None:
             s = covariant(s, klass, self.rw)
+        if INLINE_LOCAL and self.anonymous and klass is None \
+                and not re.search(r'//\s*gamemd 0x', self.text[floor:u.start]):
+            # A helper of this file's own (no gamemd address): code gamemd
+            # has in its callers. VC6's /O2 inlines only what is marked.
+            at = after_template_headers(s)
+            at += len(s[at:]) - len(s[at:].lstrip())
+            if not re.match(r'(?:static\s+)?(?:__forceinline|inline)\b', s[at:]):
+                s = s[:at] + 'inline ' + s[at:]
         self.emit(self.rw.text(s).rstrip() + '\n', u)
         self.record(u, names, floor)
         ne = ne_companion(strip_comments(self.text[u.start:u.body[0]]), klass, self.text)
