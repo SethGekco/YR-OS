@@ -1045,3 +1045,62 @@ was checked in a game.
 
 **Port:** yes, with Delta 6. It is one helper, plus one changed name
 lookup at each reader.
+
+### Delta 6: WarpAway, Chronoshift.WarpOut/WarpIn, AttachedAnimPosition (2026-12-19)
+
+**Files.**
+- `src/library/delta2types.cpp`, `src/library/delta2.h`: `Warp_Anim` is new,
+  and `Warp_Away` now depends on the series.
+- `src/locomotion/teleportlocomotionclass.cpp`: `WarpAnimOf` takes
+  `chronosphere`, which is `Piggybackee != nullptr`.
+- `src/temporal/temporalclass.cpp`: the erase animation's order.
+- `src/library/delta3anims.cpp`, `src/library/delta3.h`: `AttachedAnimPosition`
+  and `Ground_Attached`.
+- `src/anim/animclass.cpp`: `GetCoords` for `ground`.
+- Tests: `tests/delta2types_test.cpp`, `tests/delta3anims_test.cpp`.
+- Docs: `docs/LIBRARIES.md`, `docs/HUMAN_TESTS.md`,
+  `docs/HUMAN_CHECKS_ROWS.md`.
+
+**Cause.** Phobos 0.5 redefined `[TechnoType] WarpAway`:
+- **Up to 0.4.0.2**, its documentation says it is the animation at the
+  source of a Chronosphere warp, in place of `[General] WarpOut`. The
+  destination keeps `[General] WarpOut`.
+- **From 0.5**, it is the animation played when a temporal warhead erases
+  the techno, and it wins over Ares' `Temporal.WarpAway`. The Chronosphere
+  warp gets `Chronoshift.WarpOut` and `.WarpIn`, which default to the
+  type's `WarpOut` and `WarpIn`.
+
+0.5 also replaced `UseCenterCoordsIfAttached` with `AttachedAnimPosition`
+(`default`, `center` or `ground`).
+
+**What it changes in the game:**
+- **Delta 2 to 5, a change to the existing model.** Before this, every
+  series played the type's `WarpAway` when a unit was erased, which is
+  0.5's meaning. Now:
+  - an erased unit shows the warhead's or `[General]`'s animation;
+  - a Chronosphere warp shows the type's `WarpAway` at its start;
+  - at its end, a Chronosphere warp shows `[General] WarpOut`.
+
+  A Chronosphere warp is told apart from a unit's own teleport by the
+  Teleport locomotor riding on the unit's own locomotor (a piggyback).
+- **Delta 6:** an erased unit shows its `WarpAway`. A Chronosphere warp
+  shows `Chronoshift.WarpOut`/`WarpIn`, else the type's `WarpOut`/`WarpIn`.
+- **Delta 6 `AttachedAnimPosition`:** `center` is the old `UseCenterCoordsIfAttached=yes`.
+  `ground` keeps the animation at the object's centre, at the height of the
+  ground under it, every frame. Delta 6 no longer reads
+  `UseCenterCoordsIfAttached`.
+- Not built yet: lists of animations with a random pick (0.5).
+- Without a library, nothing changes.
+
+**Not changed: the seven Interceptor and PassengerDeletion defaults.** The
+0.5 notes list them as corrected. The 0.4.0.2 documentation already shows
+the corrected values, and so does our model, for every series.
+
+**Checked:** native and win32 builds of `delta2types_test`,
+`delta3anims_test`, `w12u_temporalupdate_test` and `w13m_teleportwarp_test`
+pass. Native builds of `w13m_teleport_test`, `gamma2_chrono_test`,
+`delta3warp_test`, `gamma1_warheads_test`, `delta4_test` and
+`delta3fixes_test` pass. Nothing was checked in a game.
+
+**Port:** yes, if Udo's Revenge has the Phobos libraries. Port the Delta 2
+to 5 correction even without Delta 6.

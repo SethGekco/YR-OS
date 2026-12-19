@@ -258,6 +258,33 @@ void TestPlacement()
 	Check("UseCenterCoordsIfAttached=yes", Library::Delta3::Center_Attached(&follows)
 		&& !Library::Delta3::Center_Attached(&bare));
 
+	// Phobos 0.5 (Delta 6) replaced it: AttachedAnimPosition=, default,
+	// center or ground (the centre at the ground's height).
+	{
+		CCINIClass at;
+		at.WriteString("D3AFOLLOWS", "UseCenterCoordsIfAttached", "yes");
+		at.WriteString("D3AOWN", "AttachedAnimPosition", "ground");
+		at.WriteString("D3ABAREL", "AttachedAnimPosition", "center");
+		auto const centred = [&] {
+			return std::vector<bool>{Library::Delta3::Center_Attached(&follows), Library::Delta3::Center_Attached(&own),
+				Library::Delta3::Center_Attached(&bare), Library::Delta3::Ground_Attached(&own)};
+		};
+		Read({Library::Id::Delta5}, at, types);
+		Check("Delta5: UseCenterCoordsIfAttached= only", centred() == std::vector<bool>{true, false, false, false});
+		Read({Library::Id::Delta6}, at, types);
+		Check("Delta6: AttachedAnimPosition= only", centred() == std::vector<bool>{false, true, true, true});
+		flier.Location = CoordStruct{1000, 1200, 900};
+		owner.Location = CoordStruct{0, 0, 0};
+		CoordStruct where;
+		owner.GetCoords(&where);
+		Check("Delta6: ground: the ground's height", where.X == 1000 && where.Y == 1200
+			&& where.Z == MapClass::Instance.GetZPos(where) && where.Z != 900);
+		Read({Library::Id::Delta5}, at, types);
+		owner.GetCoords(&where);
+		Check("Delta5: the object's height", where.Z == 900);
+		Read({Library::Id::Delta3}, ini, types);
+	}
+
 	// It moves with its object into the new layer.
 	follower.LastLayer = Layer::Ground;
 	Library::Delta3::Anim_Update(&follower);

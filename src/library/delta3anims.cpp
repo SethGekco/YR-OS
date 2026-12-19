@@ -22,6 +22,7 @@
 
 #include "library/delta3.h"
 #include "library/delta5.h"
+#include "library/delta6.h"
 
 #include "abstract/abstractclass.h"
 #include "anim/animclass.h"
@@ -79,7 +80,7 @@ struct AnimKeys
 	int DamageDelay = 0;                // Damage.Delay= (animation frames; 0 none)
 	bool DealtByInvoker = false;        // Damage.DealtByInvoker=
 	bool OncePerLoop = false;           // Damage.ApplyOncePerLoop=
-	bool CenterAttached = false;        // UseCenterCoordsIfAttached=
+	int AttachedAt = 0;                 // UseCenterCoordsIfAttached= (1); Delta 6 AttachedAnimPosition=: 0 default, 1 center, 2 ground
 	int ObjectLayer = -1;               // Layer.UseObjectLayer=: -1 not given, 0 no, 1 yes
 	int OreThreshold = 0;               // HideIfNoOre.Threshold=
 	std::string Unit;                   // CreateUnit=
@@ -312,7 +313,9 @@ void Read_Anim_Keys(AnimTypeClass const * type, INIClass * ini)
 		"CreateUnit.InheritFacings", "CreateUnit.InheritTurretFacings", "CreateUnit.ConsiderPathfinding",
 		"CreateUnit.AIMission", "CreateUnit.AlwaysSpawnOnGround", "CreateUnit.SpawnParachutedInAir",
 		"CreateUnit.SpawnAnim", "CreateUnit.SpawnHeight"};
-	bool any = false;
+	// LIBRARY Delta6 (Phobos 0.5): AttachedAnimPosition= in place of
+	// UseCenterCoordsIfAttached=.
+	bool any = Delta6::Given(ini, section, "AttachedAnimPosition");
 	for (char const * name : names) {
 		any = any || ini->Exists(section, name);
 	}
@@ -328,7 +331,16 @@ void Read_Anim_Keys(AnimTypeClass const * type, INIClass * ini)
 	keys.DamageDelay = ini->ReadInteger(section, "Damage.Delay", keys.DamageDelay);
 	keys.DealtByInvoker = ini->ReadBool(section, "Damage.DealtByInvoker", keys.DealtByInvoker);
 	keys.OncePerLoop = ini->ReadBool(section, "Damage.ApplyOncePerLoop", keys.OncePerLoop);
-	keys.CenterAttached = ini->ReadBool(section, "UseCenterCoordsIfAttached", keys.CenterAttached);
+	if (!Delta6::In_Series()) {
+		keys.AttachedAt = ini->ReadBool(section, "UseCenterCoordsIfAttached", keys.AttachedAt == 1) ? 1 : 0;
+	} else {
+		if (ini->Exists(section, "AttachedAnimPosition")) {
+			std::string const word = Read_Name(ini, section, "AttachedAnimPosition");
+			keys.AttachedAt = Platform_Stricmp(word.c_str(), "center") == 0 ? 1
+				: Platform_Stricmp(word.c_str(), "ground") == 0 ? 2
+				: Platform_Stricmp(word.c_str(), "default") == 0 ? 0 : keys.AttachedAt;
+		}
+	}
 	if (ini->Exists(section, "Layer.UseObjectLayer")) {
 		keys.ObjectLayer = ini->ReadBool(section, "Layer.UseObjectLayer", keys.ObjectLayer == 1) ? 1 : 0;
 	}
@@ -706,7 +718,16 @@ void Anim_Update(AnimClass * anim)
 bool Center_Attached(AnimTypeClass const * type)
 {
 	AnimKeys const * const keys = Keys_Of(type);
-	return keys != nullptr && keys->CenterAttached;
+	return keys != nullptr && keys->AttachedAt != 0;
+}
+
+bool Ground_Attached(AnimTypeClass const * type)
+{
+	if (!Delta6::In_Series()) {
+		return false;
+	}
+	AnimKeys const * const keys = Keys_Of(type);
+	return keys != nullptr && keys->AttachedAt == 2;
 }
 
 // HideIfNoOre.Threshold=: hidden below that growth stage (the cell's

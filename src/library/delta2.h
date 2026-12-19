@@ -261,10 +261,22 @@ int Strafe_Shots_Of(WeaponTypeClass const * weapon, bool * given);
 // value in place of [General]'s. Warp_Out and Warp_In: the animations of
 // a warp's start and end (gamemd: WarpOut= for both; Warp_In falls to the
 // type's WarpOut= then `fallback`; from Delta 4, [General] WarpIn= when
-// given before those). Warp_Away: TemporalClass's erasing.
+// given before those).
 void Chrono_Keys(TechnoTypeClass const * type, int & delay, int & factor, bool & trigger, int & minimum, int & range);
 AnimTypeClass * Warp_Out(TechnoTypeClass const * type, AnimTypeClass * fallback);
 AnimTypeClass * Warp_In(TechnoTypeClass const * type, AnimTypeClass * fallback);
+// The animation at a warp's start or end; `chronosphere`: the Teleport
+// locomotor rides on the unit's own (the superweapon's warp).
+// - Not chronosphere: Warp_In or Warp_Out.
+// - Chronosphere, before Delta 6 (Phobos 0.2 to 0.4.0.2): the type's
+//   WarpAway= in place of [General] WarpOut= at the start, `fallback`
+//   ([General] WarpOut=) at the end.
+// - Chronosphere, Delta 6 (0.5): Chronoshift.WarpOut= and .WarpIn=, else
+//   Warp_Out and Warp_In.
+AnimTypeClass * Warp_Anim(TechnoTypeClass const * type, bool arriving, bool chronosphere, AnimTypeClass * fallback);
+// TemporalClass's erasing: from Delta 6 (0.5) the type's WarpAway= when
+// given, over the warhead's Temporal.WarpAway= (`fallback`). Before, the
+// key was the chronosphere's (Warp_Anim) and `fallback` stands.
 AnimTypeClass * Warp_Away(TechnoTypeClass const * type, AnimTypeClass * fallback);
 
 // Forgets the types' keys (Library::Clear).

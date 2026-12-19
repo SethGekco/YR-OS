@@ -36,6 +36,12 @@ CoordStruct * AnimClass::GetCoords(CoordStruct * result) const
 		result->X = owner.X + own.X;
 		result->Y = owner.Y + own.Y;
 		result->Z = owner.Z + own.Z;
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 AttachedAnimPosition=ground (Phobos 0.5).
+			if (Library::Delta3::Ground_Attached(Type)) {
+				result->Z = MapClass::Instance.GetZPos(*result);
+			}
+		}
 		return result;
 	}
 	CoordStruct own;

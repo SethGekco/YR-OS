@@ -5,6 +5,7 @@
 
 #include "library/delta2.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 
 #include "aircraft/aircraftclass.h"
 #include "animtype/animtypeclass.h"
@@ -45,6 +46,8 @@ struct TypeKeys
 	Given<AnimTypeClass *> WarpOut;
 	Given<AnimTypeClass *> WarpIn;
 	Given<AnimTypeClass *> WarpAway;
+	Given<AnimTypeClass *> ChronoWarpOut; // Chronoshift.WarpOut= (Delta 6)
+	Given<AnimTypeClass *> ChronoWarpIn;  // Chronoshift.WarpIn= (Delta 6)
 	Given<bool> ChronoTrigger;
 	Given<int> ChronoDistanceFactor;
 	Given<int> ChronoMinimumDelay;
@@ -168,7 +171,8 @@ void Read_Techno_Changes(TechnoTypeClass * type, INIClass * ini)
 	}
 	static char const * const names[] = {"TurretOffset", "CameoPriority", "NoManualMove", "WarpOut", "WarpIn", "WarpAway",
 		"ChronoTrigger", "ChronoDistanceFactor", "ChronoMinimumDelay", "ChronoRangeMinimum", "ChronoDelay"};
-	if (std::none_of(std::begin(names), std::end(names), [&](char const * name) { return ini->Exists(section, name); })) {
+	if (std::none_of(std::begin(names), std::end(names), [&](char const * name) { return ini->Exists(section, name); })
+		&& !Delta6::Given(ini, section, "Chronoshift.WarpOut") && !Delta6::Given(ini, section, "Chronoshift.WarpIn")) {
 		return;
 	}
 	TypeKeys & keys = Types[type];
@@ -192,6 +196,10 @@ void Read_Techno_Changes(TechnoTypeClass * type, INIClass * ini)
 	Read_Anim(ini, section, "WarpOut", keys.WarpOut);
 	Read_Anim(ini, section, "WarpIn", keys.WarpIn);
 	Read_Anim(ini, section, "WarpAway", keys.WarpAway);
+	if (Delta6::In_Series()) {
+		Read_Anim(ini, section, "Chronoshift.WarpOut", keys.ChronoWarpOut);
+		Read_Anim(ini, section, "Chronoshift.WarpIn", keys.ChronoWarpIn);
+	}
 	if (ini->Exists(section, "ChronoTrigger")) {
 		keys.ChronoTrigger.Value = ini->ReadBool(section, "ChronoTrigger", keys.ChronoTrigger.Value);
 		keys.ChronoTrigger.Set = true;
@@ -409,8 +417,30 @@ AnimTypeClass * Warp_In(TechnoTypeClass const * type, AnimTypeClass * fallback)
 	return Warp_Out(type, fallback);
 }
 
+AnimTypeClass * Warp_Anim(TechnoTypeClass const * type, bool arriving, bool chronosphere, AnimTypeClass * fallback)
+{
+	if (!chronosphere) {
+		return arriving ? Warp_In(type, fallback) : Warp_Out(type, fallback);
+	}
+	TypeKeys const * const keys = Type_Keys(type);
+	if (Delta6::In_Series()) {
+		Given<AnimTypeClass *> const * const given = keys == nullptr ? nullptr
+			: arriving ? &keys->ChronoWarpIn : &keys->ChronoWarpOut;
+		if (given != nullptr && given->Set) {
+			return given->Value;
+		}
+		return arriving ? Warp_In(type, fallback) : Warp_Out(type, fallback);
+	}
+	// Phobos 0.4.0.2's documentation: [General] WarpOut= played at both
+	// ends; WarpAway= replaces it at the source, the destination keeps it.
+	return !arriving && keys != nullptr && keys->WarpAway.Set ? keys->WarpAway.Value : fallback;
+}
+
 AnimTypeClass * Warp_Away(TechnoTypeClass const * type, AnimTypeClass * fallback)
 {
+	if (!Delta6::In_Series()) {
+		return fallback;
+	}
 	TypeKeys const * const keys = Type_Keys(type);
 	return keys != nullptr && keys->WarpAway.Set ? keys->WarpAway.Value : fallback;
 }

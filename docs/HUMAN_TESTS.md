@@ -174,6 +174,18 @@ Delta 4 series):
   - an owner-less AltPalette animation with `[AudioVisual]
     AnimRemapDefaultColorScheme=` should take that colour.
   Only the single functions are tested, not a game.
+- **Delta 6 (Phobos 0.5), as far as built.** With `-LIBRARY=Delta6`:
+  - a mod's renamed keys (`AutoTargetOwnPosition`, `Crit.AffectsTarget`,
+    `LimboKill.AffectsHouse` and the rest) should work, and a mod with the
+    old names should too, with a line about each in debug.log;
+  - a unit chronoshifted by the Chronosphere should show its
+    `Chronoshift.WarpOut` and `.WarpIn` (else its `WarpOut` and `WarpIn`),
+    and a unit erased by a chrono weapon its `WarpAway`;
+  - with Delta 2 to 5, a unit's `WarpAway` should now show at the
+    Chronosphere warp's start only, and not when it is erased;
+  - an animation with `AttachedAnimPosition=ground` on an aircraft should
+    stay on the ground under it.
+  Only the single functions are tested, not a game.
 
 ## 2. What only a person can judge (all of YR OS)
 
@@ -213,12 +225,12 @@ Delta 4 series):
 - **Rows waiting on a failing case** (42). The extension's notes name a
   bug but not how to make it happen, so nothing was built. If you can
   make one happen in a game, the steps are what is missing.
-- **Built rows only a person can judge** (328, picked by keywords):
+- **Built rows only a person can judge** (333, picked by keywords):
   their effect is on the screen, in the speakers, over a whole match,
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the 513 Delta 6 rows still being built, and Delta 7
+Not on that list: the Delta 6 rows not built yet (482 of 513), and Delta 7
 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

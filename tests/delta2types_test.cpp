@@ -105,6 +105,50 @@ void TestTypes()
 	Library::Clear();
 	Check("cleared: no keys", Library::Delta2::Manual_Action(&tank, 1) == 1
 		&& Library::Delta2::Warp_Out(&tank, &rulesWarp) == &rulesWarp);
+
+	// WarpAway= (Phobos 0.2 to 0.4.0.2): the chronosphere's warp animation
+	// at the source, [General] WarpOut= at the destination; not the
+	// erasing. Phobos 0.5 (Delta 6): the erasing; Chronoshift.WarpOut= and
+	// .WarpIn= the chronosphere's, else WarpOut= and WarpIn=.
+	UnitTypeClass & chrono = *new UnitTypeClass("D2TCHRONO"); // kept
+	AnimTypeClass & away = *new AnimTypeClass("D2TAWAY");     // kept
+	AnimTypeClass & shiftOut = *new AnimTypeClass("D2TSHOUT"); // kept
+	AnimTypeClass & erase = *new AnimTypeClass("D2TERASE");   // kept
+	ini.WriteString("D2TCHRONO", "WarpAway", "D2TAWAY");
+	ini.WriteString("D2TCHRONO", "WarpOut", "D2TOUT");
+	ini.WriteString("D2TCHRONO", "WarpIn", "D2TIN");
+	ini.WriteString("D2TCHRONO", "Chronoshift.WarpOut", "D2TSHOUT");
+	ini.WriteString("D2TFIRST", "Chronoshift.WarpIn", "D2TOUT");
+	auto const readAll = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		for (UnitTypeClass * type : {&tank, &first, &plain, &chrono}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+	};
+	using Library::Delta2::Warp_Anim;
+	readAll(Library::Id::Delta2);
+	Check("delta2: own warp: WarpOut=, WarpIn=", Warp_Anim(&chrono, false, false, &rulesWarp) == &out
+		&& Warp_Anim(&chrono, true, false, &rulesWarp) == &in);
+	Check("delta2: chronosphere source: WarpAway=", Warp_Anim(&chrono, false, true, &rulesWarp) == &away);
+	Check("delta2: chronosphere destination: [General]'s", Warp_Anim(&chrono, true, true, &rulesWarp) == &rulesWarp);
+	Check("delta2: no WarpAway=: [General]'s at the source", Warp_Anim(&tank, false, true, &rulesWarp) == &rulesWarp);
+	Check("delta2: erased: the warhead's or [General]'s", Library::Delta2::Warp_Away(&chrono, &erase) == &erase);
+	readAll(Library::Id::Delta5);
+	Check("delta5: as Delta 2", Warp_Anim(&chrono, false, true, &rulesWarp) == &away
+		&& Warp_Anim(&chrono, true, true, &rulesWarp) == &rulesWarp && Library::Delta2::Warp_Away(&chrono, &erase) == &erase);
+	readAll(Library::Id::Delta6);
+	Check("delta6: chronosphere source: Chronoshift.WarpOut=", Warp_Anim(&chrono, false, true, &rulesWarp) == &shiftOut);
+	Check("delta6: chronosphere destination: WarpIn=", Warp_Anim(&chrono, true, true, &rulesWarp) == &in);
+	Check("delta6: Chronoshift.WarpIn=", Warp_Anim(&first, true, true, &rulesWarp) == &out
+		&& Warp_Anim(&first, true, false, &rulesWarp) == &in);
+	Check("delta6: none: WarpOut=, else [General]'s", Warp_Anim(&tank, false, true, &rulesWarp) == &out
+		&& Warp_Anim(&plain, false, true, &rulesWarp) == &rulesWarp);
+	Check("delta6: erased: WarpAway= over the warhead's", Library::Delta2::Warp_Away(&chrono, &erase) == &away
+		&& Library::Delta2::Warp_Away(&tank, &erase) == &erase);
+	readAll(Library::Id::Delta5);
+	Check("delta5: Chronoshift keys not read", Warp_Anim(&first, true, true, &rulesWarp) == &rulesWarp);
+	Library::Clear();
 }
 
 void TestSupers()

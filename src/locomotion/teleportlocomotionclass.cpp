@@ -419,12 +419,12 @@ ChronoRules ChronoRulesFor(FootClass const * foot)
 
 // Not a game function (Library Delta 2): the warp's animation at the
 // foot, the type's WarpOut= at the start and WarpIn= at the end (Phobos
-// 0.2; gamemd: the rules' WarpOut= for both).
-void WarpAnimOf(FootClass const * foot, bool arriving)
+// 0.2; gamemd: the rules' WarpOut= for both). `chronosphere`: this
+// locomotor rides on the unit's own (Delta2::Warp_Anim).
+void WarpAnimOf(FootClass const * foot, bool arriving, bool chronosphere)
 {
 	AnimTypeClass * const rules = RulesClass::Instance->WarpOut; // +0x33C
-	AnimTypeClass * const type = arriving ? Library::Delta2::Warp_In(foot->GetTechnoType(), rules)
-		: Library::Delta2::Warp_Out(foot->GetTechnoType(), rules);
+	AnimTypeClass * const type = Library::Delta2::Warp_Anim(foot->GetTechnoType(), arriving, chronosphere, rules);
 	GameNew<AnimClass>(type, foot->Location, 0, 1, 0x600u, 0, false);
 }
 
@@ -679,7 +679,7 @@ bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Process()
 		BulletsLoseTarget(foot);
 		if constexpr (Library::Points) {
 			// LIBRARY Delta2 WarpOut=, WarpIn= per type (Phobos 0.2).
-			WarpAnimOf(foot, false);
+			WarpAnimOf(foot, false, Piggybackee != nullptr);
 			// LIBRARY Delta3 WarpOutWeapon= (Phobos 0.3).
 			Library::Delta3::Warp_Out(foot, LastCoords);
 		} else {
@@ -739,7 +739,7 @@ bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Process()
 		foot->SetDestination(nullptr, true);
 		if constexpr (Library::Points) {
 			// LIBRARY Delta2 WarpOut=, WarpIn= per type (Phobos 0.2).
-			WarpAnimOf(foot, true);
+			WarpAnimOf(foot, true, Piggybackee != nullptr);
 			// LIBRARY Delta3 WarpInWeapon=, WarpInMinRangeWeapon= (Phobos 0.3).
 			Library::Delta3::Warp_In(foot, chrono.RangeMinimum);
 		} else {
@@ -758,7 +758,7 @@ bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Process()
 	case 2: {
 		if constexpr (Library::Points) {
 			// LIBRARY Delta2 WarpOut=, WarpIn= per type (Phobos 0.2).
-			WarpAnimOf(foot, false);
+			WarpAnimOf(foot, false, Piggybackee != nullptr);
 			// LIBRARY Delta3 WarpOutWeapon= (Phobos 0.3).
 			Library::Delta3::Warp_Out(foot, LastCoords);
 		} else {
@@ -814,7 +814,7 @@ bool OPENYR_SYSTEM_CALL TeleportLocomotionClass::Process()
 		Timer.Start(foot->ChronoLockRemaining);
 		if constexpr (Library::Points) {
 			// LIBRARY Delta2 WarpOut=, WarpIn= per type (Phobos 0.2).
-			WarpAnimOf(foot, true);
+			WarpAnimOf(foot, true, Piggybackee != nullptr);
 			// LIBRARY Delta3 WarpInWeapon=, WarpInMinRangeWeapon= (Phobos 0.3).
 			Library::Delta3::Warp_In(foot, chrono.RangeMinimum);
 		} else {

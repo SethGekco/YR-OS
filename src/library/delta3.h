@@ -586,7 +586,8 @@ void Reset_Trails();
 // Weapon=, Damage.Delay=, Damage.DealtByInvoker=, Damage.ApplyOncePerLoop=
 // (Delayed_Damage in AnimClass::Update before Ares 2.0's, Anim_Hit where a
 // frame's damage is dealt, Anim_Loop_Over at each loop's end),
-// UseCenterCoordsIfAttached= (Center_Attached, AnimClass::SetOwnerObject),
+// UseCenterCoordsIfAttached= (Center_Attached, AnimClass::SetOwnerObject;
+// Delta 6 AttachedAnimPosition=, center or ground, Ground_Attached),
 // Layer.UseObjectLayer= (Attached_Layer, AnimClass::InWhichLayer;
 // Anim_Update moves it with its object), HideIfNoOre.Threshold=
 // (Below_Ore_Threshold), CreateUnit= and its keys (Anim_Ended, when the
@@ -616,6 +617,10 @@ void Anim_Ended(AnimClass * anim);
 int Attached_Layer(AnimClass const * anim);
 void Anim_Update(AnimClass * anim);
 bool Center_Attached(AnimTypeClass const * type);
+// Delta 6 (Phobos 0.5) AttachedAnimPosition=ground: the attached
+// animation at its object's centre (Center_Attached) with the ground's
+// height under it (AnimClass::GetCoords).
+bool Ground_Attached(AnimTypeClass const * type);
 bool Below_Ore_Threshold(AnimTypeClass const * type, CellClass const * cell);
 LightConvertClass * Remap_Convert(AnimClass const * anim);
 // The house of the animation's invoker as Delta 3 notes it (else the
