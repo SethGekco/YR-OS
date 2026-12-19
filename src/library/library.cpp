@@ -77,6 +77,7 @@ char const * const Names[] = {
 	"Delta3",
 	"Delta4",
 	"Delta5",
+	"Delta6",
 };
 
 // The family of a library (its Greek letter): one series each at a time.
@@ -115,6 +116,7 @@ int Family(Id id)
 	case Id::Delta3:
 	case Id::Delta4:
 	case Id::Delta5:
+	case Id::Delta6:
 		return 3;
 	case Id::Count:
 		break;
@@ -277,6 +279,9 @@ double Delta_Number(char const * text, char ** end)
 
 int Delta_Series()
 {
+	if (Active(Id::Delta6)) {
+		return 6;
+	}
 	if (Active(Id::Delta5)) {
 		return 5;
 	}
@@ -497,6 +502,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		case Id::Delta3:
 		case Id::Delta4:
 		case Id::Delta5:
+		case Id::Delta6:
 		case Id::Count:
 			break;
 		}
@@ -637,6 +643,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		case Id::Delta3:
 		case Id::Delta4:
 		case Id::Delta5:
+		case Id::Delta6:
 		case Id::Count:
 			break;
 		}
@@ -701,6 +708,7 @@ void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini)
 		case Id::Delta3:
 		case Id::Delta4:
 		case Id::Delta5:
+		case Id::Delta6:
 		case Id::Count:
 			break;
 		}
@@ -743,6 +751,7 @@ void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
 		case Id::Delta3:
 		case Id::Delta4:
 		case Id::Delta5:
+		case Id::Delta6:
 		case Id::Count:
 			break;
 		}
@@ -785,6 +794,7 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		case Id::Delta3:
 		case Id::Delta4:
 		case Id::Delta5:
+		case Id::Delta6:
 		case Id::Count:
 			break;
 		}
@@ -859,6 +869,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		case Id::Delta3:
 		case Id::Delta4:
 		case Id::Delta5:
+		case Id::Delta6:
 		case Id::Count:
 			break;
 		}
@@ -966,6 +977,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		case Id::Delta3:
 		case Id::Delta4:
 		case Id::Delta5:
+		case Id::Delta6:
 		case Id::Count:
 			break;
 		}
@@ -1050,6 +1062,7 @@ void Start_Up(int argc, char const * const * argv)
 		case Id::Delta3:
 		case Id::Delta4:
 		case Id::Delta5:
+		case Id::Delta6:
 		case Id::Count:
 			break;
 		}
@@ -1170,6 +1183,7 @@ void Read_General(CCINIClass * ini)
 		case Id::Delta3:
 		case Id::Delta4:
 		case Id::Delta5:
+		case Id::Delta6:
 		case Id::Count:
 			break;
 		}

@@ -31,6 +31,7 @@
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta5.h"
+#include "library/delta6.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "bullet/bulletclass.h"
@@ -146,6 +147,14 @@ void TestSeries()
 		&& Library::Find("Delta5") == Library::Id::Delta5);
 	Series(Library::Id::Delta4);
 	Check("Delta4: not Delta 5", !Library::Delta5::In_Series());
+	// LIBRARY Delta6 (Phobos 0.5): Delta 5's changes go on.
+	Series(Library::Id::Delta6);
+	CheckIs("Delta6: Delta_Series", Library::Delta_Series(), 6);
+	Check("Delta6: Delta 4 and 5 go on", Library::Delta4::In_Series() && Library::Delta5::In_Series()
+		&& Library::Delta6::In_Series());
+	Check("Delta6: the name", Library::Find("Delta6") == Library::Id::Delta6);
+	Series(Library::Id::Delta5);
+	Check("Delta5: not Delta 6", !Library::Delta6::In_Series());
 	Library::Clear();
 }
 

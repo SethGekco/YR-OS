@@ -967,3 +967,31 @@ Nothing was checked in a game.
 `Delta5` id and series, then the changes above, each of which is a few
 lines in its own file. The `Fire_Warning` brackets are the only change
 in an engine file.
+
+### Add the Delta 6 series (Phobos 0.5) and its planned rows (2026-12-19)
+
+Files: `src/library/delta6.h`, `src/library/delta6.cpp` (new:
+`Library::Delta6::In_Series`), `src/library/library.h`,
+`src/library/library.cpp` (the `Delta6` id, name and family,
+`Delta_Series()` 6), `tests/delta4_test.cpp` (the series checks),
+`docs/LIBRARIES.md` ("Delta 6", 513 planned rows), `docs/HUMAN_TESTS.md`,
+`docs/HUMAN_CHECKS_ROWS.md`, `docs/PLUGINS.md`.
+
+Delta 6 is Phobos 0.5, which is not yet a stable release; its newest
+named pre-release is 0.5-alpha3. It follows the release branch's
+documentation and will move to the stable release once that is
+published. As of this commit it behaves exactly as Delta 5: no 0.5 row
+is built.
+
+The rows are, in the page's order:
+- 0.5's new migration items (45): 16 renames, the WarpAway
+  redefinition, 7 defaults and 6 vanilla behaviours;
+- the pre-release items (52);
+- the 0.5 changelog (416).
+
+What it changes in the game: nothing yet.
+
+Checked: `delta4_test` and `library_test` (native) pass.
+
+Port: add the id and series as for Delta 5. Each row arrives with its own
+entry here as it is built.
