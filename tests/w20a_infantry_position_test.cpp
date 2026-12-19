@@ -51,6 +51,18 @@ unsigned char const BuildingFlags =
 // scripted or recorded; the sight slots only count.
 struct Soldier : FakeInfantry
 {
+	bool Mark(MarkType mark) override
+	{
+		MarkedOnBridge = OnBridge;
+		if (RealMark) {
+			++Marks;
+			LastMark = mark;
+			return FootClass::Mark(mark); // the cell lists too
+		}
+		return FakeInfantry::Mark(mark);
+	}
+	bool MarkedOnBridge = false;
+	bool RealMark = false;
 	void Scatter(CoordStruct const & coords, bool ignoreMission, bool ignoreDestination) override
 	{
 		++Scatters;
@@ -115,6 +127,14 @@ struct Structure : FakeBuilding
 };
 
 // Objects live on (never deleted), as in the wave 17a infantry tests.
+// A locomotor at rest in the ground layer (FootClass::Mark asks the layer
+// before it touches the cell lists).
+struct GroundMotor : Motor
+{
+	GroundMotor() { RefCount = 2; } // never deleted by a release
+	Layer OPENYR_SYSTEM_CALL In_Which_Layer() override { return Layer::Ground; }
+};
+
 Soldier * Trooper(HouseClass * owner, int x = 5, int y = 5)
 {
 	Soldier * const soldier = new Soldier;
@@ -460,6 +480,56 @@ void TestEnter()
 	Check("transport: off the bridge, off the map, undiscovered", !rider->OnBridge && rider->Limbos == 2
 		&& rider->Undiscovers == 1);
 	world->At(5, 5).AltObject = nullptr;
+
+	// LIBRARY Delta4 (Phobos 0.4): the same rider listed on the deck (as
+	// TeleportLocomotionClass::Process leaves one, marked Down there).
+	// FootClass::Mark(Up) takes it out of the list its OnBridge names: off
+	// the bridge (gamemd's Limbo after the branch) it stays on the deck's
+	// list. From Delta 4 the branch marks it Up while still on the bridge.
+	for (int library = 0; library < 2; ++library) {
+		Fresh();
+		Soldier * const chrono = Trooper(me);
+		chrono->Type->AllowCellContent = true;
+		FakeUnit * const ifv = new FakeUnit;
+		ifv->Type = new UnitTypeClass;
+		ifv->Type->Strength = 100;
+		ifv->Owner = me;
+		ifv->AbstractFlags = FootFlags;
+		Place(*ifv, Centre(5, 5));
+		world->At(5, 5).FirstObject = nullptr;
+		world->At(5, 5).AltObject = chrono; // the rider, then the transport
+		chrono->NextObject = ifv;
+		ifv->NextObject = nullptr;
+		chrono->CurrentMission = Mission::Enter;
+		chrono->Destination = ifv;
+		chrono->OnBridge = true;
+		chrono->CommandAnswer = RadioCommand::AnswerPositive;
+		chrono->RealMark = true;
+		static GroundMotor legs; // the ground layer, which FootClass::Mark asks
+		chrono->Locomotor = &legs;
+		Library::Clear();
+		if (library == 1) {
+			Library::Select(Library::Id::Delta4);
+		}
+		chrono->InfantryClass::UpdatePosition(2);
+		Check("deck: aboard", chrono->Transporter == ifv && !chrono->OnBridge);
+		if (library == 0) {
+			Check("deck: gamemd, not marked here", chrono->Marks == 0 && chrono->IsOnMap);
+			// What Limbo's Mark(Up) does after the branch.
+			chrono->FootClass::Mark(MarkType::Up);
+			Check("deck: gamemd, still on the deck's list", world->At(5, 5).AltObject == chrono);
+		} else {
+			Check("deck: Delta4, marked Up while on the bridge", chrono->Marks == 1
+				&& chrono->LastMark == MarkType::Up && chrono->MarkedOnBridge && !chrono->IsOnMap);
+			Check("deck: Delta4, off the deck's list", world->At(5, 5).AltObject == ifv && chrono->NextObject == nullptr);
+			// Limbo's Mark(Up) after it does nothing more.
+			Check("deck: Delta4, a second Mark(Up) does nothing", !chrono->FootClass::Mark(MarkType::Up)
+				&& world->At(5, 5).AltObject == ifv);
+		}
+		Library::Clear();
+		world->At(5, 5).AltObject = nullptr;
+		world->At(5, 5).FirstObject = nullptr;
+	}
 
 	// The transport says no: Guard, scattered from the zero position.
 	Fresh();

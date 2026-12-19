@@ -116,6 +116,10 @@ void Board(TechnoClass * transport, FootClass * passenger)
 void LeaveForInside(UnitClass * unit)
 {
 	unit->SetArchiveTarget(nullptr);   // 0x70C610
+	if constexpr (Library::Points) {
+		// LIBRARY Delta4 (Phobos 0.4): off the deck's list first.
+		Library::Delta4::Leave_Deck(unit);
+	}
 	unit->OnBridge = false;            // +0x8C
 	unit->MissionAccumulateTime = 0;   // +0xC4
 	unit->SetGattlingValue(0);         // 0x70DE00

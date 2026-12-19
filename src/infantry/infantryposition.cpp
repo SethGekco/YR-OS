@@ -458,6 +458,10 @@ void InfantryClass::UpdatePosition(int how)
 		} else if (SameCell(*GetMapCoords(&here), *inside->GetMapCoords(&there)) && inside == Destination) {
 			if (SendCommand(RadioCommand::QueryCanEnter, techno) == RadioCommand::AnswerPositive) {
 				SetArchiveTarget(nullptr); // 0x70C610
+				if constexpr (Library::Points) {
+					// LIBRARY Delta4 (Phobos 0.4): off the deck's list first.
+					Library::Delta4::Leave_Deck(this);
+				}
 				OnBridge = false;
 				MissionAccumulateTime = 0;
 				SetGattlingValue(0);

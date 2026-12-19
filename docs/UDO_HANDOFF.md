@@ -688,3 +688,49 @@ a game.
 
 Port: yes, if Udo's Revenge has the Delta 4 library: the answer kept in
 a local and one more `else if` in Mission_Enter.
+
+### Add the Delta 4 fix for teleport units boarding on a bridge (2026-12-19)
+
+Files: `src/infantry/infantryposition.cpp`
+(`InfantryClass::UpdatePosition`), `src/unit/unitposition.cpp`
+(`LeaveForInside`, used by `UnitClass::UpdatePosition`),
+`src/library/delta4fixes.cpp`, `src/library/delta4.h`
+(`Library::Delta4::Leave_Deck`), `tests/w20a_infantry_position_test.cpp`,
+`tests/w21u_unitposition_test.cpp`, `docs/LIBRARIES.md`,
+`docs/HUMAN_TESTS.md`.
+
+Phobos 0.4 row: teleport units boarding transports on a bridge leave an
+impassable invisible barrier, and may freeze or crash the game.
+
+Cause:
+- `FootClass::Mark` (0x4D3780) removes an object from the cell list
+  that its OnBridge flag names: AltObject on the deck, FirstObject
+  below (`MapClass::RemoveContentAt` → `CellClass::RemoveContent`).
+- The enter branch of both `UpdatePosition`s clears OnBridge and then
+  calls `Limbo`, whose `Mark(Up)` therefore searches the ground list.
+  An object listed on the deck stays there, in limbo inside the
+  transport. Other units find it there (a barrier). Once it is deleted,
+  the list holds a dangling pointer (the freeze or crash).
+- `TeleportLocomotionClass::Process` sets OnBridge from the cell's
+  bridge-head flag, marks the foot Down there (the deck's list) and then
+  calls `UpdatePosition(2)`. A teleporter boarding on a bridge always
+  takes this path.
+
+With Delta 4, an OnBridge foot that is still on the map is marked Up
+just before the branch clears OnBridge. `Limbo`'s own `Mark(Up)` then
+finds IsOnMap off and does nothing.
+
+What it changes in the game: nothing without Delta 4. With it, boarding
+on a bridge takes the passenger off the deck's list.
+
+Checked: native and win32 builds of `w20a_infantry_position_test`
+(gamemd: the soldier is still on the deck's list after the Mark(Up)
+Limbo would do; Delta 4: marked Up while on the bridge and off the
+list; a second Mark(Up) does nothing), `w21u_unitposition_test` (the
+vehicle path marks Up from Delta 4 only), `w13m_teleport_test` and
+`w13m_teleportwarp_test` pass. Not checked in a game. Whether walking
+soldiers are listed on the deck at that moment was not read; the fix
+covers them either way.
+
+Port: yes, if Udo's Revenge has the Delta 4 library: one call before
+`OnBridge = false` in each enter branch.

@@ -251,6 +251,10 @@
 // - A passenger whose transport answers loading (it sets out for the
 //   passenger) waits for it, linked (FootClass::Mission_Enter;
 //   Transport_Coming). gamemd unlinked the first vehicle to call a ship.
+// - A foot on a bridge entering a transport is taken off the deck's cell
+//   list before OnBridge is cleared (InfantryClass and UnitClass
+//   UpdatePosition; Leave_Deck). gamemd left a teleporter that arrived on
+//   the deck listed there, in limbo: a barrier, then a dangling pointer.
 
 #include "library/delta4.h"
 
@@ -826,6 +830,13 @@ bool Spawner_Under_Bridge(FootClass * foot, int weaponIndex)
 		return false;
 	}
 	return foot->IsAtBridgeHead();
+}
+
+void Leave_Deck(FootClass * foot)
+{
+	if (In_Series() && foot != nullptr && foot->OnBridge && foot->IsOnMap) {
+		foot->Mark(MarkType::Up); // slot 73
+	}
 }
 
 bool Transport_Coming(RadioCommand answer)

@@ -1155,6 +1155,19 @@ bool Docks_Not_Placed();
 // InfantryClass::SetDestination already waits on AnswerLoading. The
 // passenger now stays linked and asks again. Before: false.
 bool Transport_Coming(RadioCommand answer);
+// Leave_Deck (InfantryClass::UpdatePosition and UnitClass::UpdatePosition,
+// entering a transport or building; 0.4's fix for teleport units boarding
+// on a bridge): from Delta 4 a foot on the map and OnBridge is marked Up
+// before the enter branch clears OnBridge. FootClass::Mark takes an object
+// out of the cell list its OnBridge names (CellClass::RemoveContent), and
+// the branch cleared OnBridge before Limbo's Mark(Up), so a foot listed on
+// the deck (AltObject) stayed there, in limbo inside its transport: a
+// barrier on the bridge and a dangling pointer once it was gone.
+// TeleportLocomotionClass::Process marks the arriving foot Down on the
+// deck and then calls UpdatePosition(2), so a teleporter (the Chrono
+// Legionnaire) boarding on a bridge always hit it. Limbo's own Mark(Up)
+// then does nothing (IsOnMap is off). Before: nothing.
+void Leave_Deck(FootClass * foot);
 // Palette_Count (ScenarioClass::RecalcLighting, UpdateHashPalLighting;
 // 0.4's fix): from Delta 4 a Palette= scheme list is retinted whole (its
 // `listed` schemes, two to a colour); gamemd stopped at the count of

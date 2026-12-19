@@ -131,6 +131,11 @@ Delta 4 series):
   water away from the shore, select a few tanks and order them into it:
   the first one should board too, not stop on the shore. Only Mission
   Enter's answer is tested, not a boarding.
+- **Chrono Legionnaires boarding on a bridge.** Park an IFV or another
+  transport on an elevated bridge and order Chrono Legionnaires into it.
+  Afterwards drive units across that bridge cell: nothing should block
+  them, and the game should not freeze or crash when the transport is
+  destroyed later. Only the cell list is tested, not a teleport.
 
 ## 2. What only a person can judge (all of YR OS)
 
@@ -175,7 +180,7 @@ Delta 4 series):
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the 11 Delta 4 rows still being built, and Delta 5
+Not on that list: the 10 Delta 4 rows still being built, and Delta 5
 to 7 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

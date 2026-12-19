@@ -18,6 +18,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -401,6 +402,33 @@ void TestUpdatePosition(Things & t)
 	Check("transport: aboard", t.Carrier.Passengers.FirstPassenger == &t.Unit && unit.Transporter == &t.Carrier);
 	CheckIs("transport: limboed twice", t.Unit.Limbos, 2);
 	t.Links[0] = nullptr;
+
+	// LIBRARY Delta4 (Phobos 0.4): the same on a bridge's deck (the
+	// transport in the bridge list). gamemd clears OnBridge with the vehicle
+	// still marked; from Delta 4 it is marked Up first (off the deck's
+	// list).
+	for (int library = 0; library < 2; ++library) {
+		Ready(t);
+		Cell(5, 5)->FirstObject = nullptr;
+		Cell(5, 5)->AltObject = &t.Carrier;
+		t.Carrier.NextObject = nullptr;
+		t.Links[0] = &t.Carrier;
+		unit.CurrentMission = Mission::Enter;
+		unit.OnBridge = true;
+		t.Unit.CommandAnswer = RadioCommand::AnswerPositive;
+		int const marks = t.Unit.Marks;
+		Library::Clear();
+		if (library == 1) {
+			Library::Select(Library::Id::Delta4);
+		}
+		unit.UnitClass::UpdatePosition(2);
+		Check(library == 0 ? "deck transport: gamemd, aboard, not marked" : "deck transport: Delta4, aboard, marked Up",
+			unit.Transporter == &t.Carrier && !unit.OnBridge && t.Unit.Marks - marks == library
+				&& (library == 0 || (t.Unit.LastMark == MarkType::Up && !unit.IsOnMap)));
+		Library::Clear();
+		Cell(5, 5)->AltObject = nullptr;
+		t.Links[0] = nullptr;
+	}
 
 	// Tethered harvester told to leave by its link: back to harvesting.
 	// Then the sight, and the rearm timer (nowhere to go): a quarter of
