@@ -200,6 +200,16 @@
 //   idle mission afterwards (UnitClass::EnterIdleMode) is Harvest only for
 //   a computer's harvester or one standing on its ore: a player's waited
 //   on guard beside the factory.
+// - A walking soldier or a mech never steps past the place it heads for
+//   (WalkLocomotionClass and MechLocomotionClass::Movement_AI;
+//   Step_Within). gamemd steps its whole current speed toward the next
+//   cell's centre or spot and arrives within 16 leptons (the mech's 15),
+//   so a step longer than about 33 leptons (Speed= 14 or more, or a
+//   veteran's or a country's bonus) can pass over the place: turned back,
+//   the next step passes it again and the unit swings around it for good.
+//   The Tunnel locomotor underground steps 19 leptons with a 20-lepton
+//   arrival in gamemd; a faster SubterraneanSpeed= arrives within one step
+//   (Tunnel_Arrival, built with that key).
 
 #include "library/delta4.h"
 
@@ -707,6 +717,14 @@ bool Waits_As_Itself(UnitClass const * unit, BuildingClass const * dock)
 bool Mines_On_Leaving(UnitClass const * unit)
 {
 	return In_Series() && unit != nullptr && unit->Type != nullptr && (unit->Type->Harvester || unit->Type->Weeder);
+}
+
+int Step_Within(int speed, int distance)
+{
+	if (In_Series() && speed > distance && distance >= 0) {
+		return distance;
+	}
+	return speed;
 }
 
 bool Deploy_Here(UnitClass * unit, CoordStruct const & at)

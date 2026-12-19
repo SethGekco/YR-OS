@@ -20,6 +20,7 @@
 
 #include "astar/astarclass.h"
 #include "game/initialvalues.h"
+#include "library/library.h"
 #include "locomotion/mechlocomotionclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
@@ -766,6 +767,42 @@ void TestWalk()
 	}
 }
 
+// --- Too fast (LIBRARY Delta4, Phobos 0.4) ------------------------------------
+
+// A step of 70 leptons from 46 short of the place it heads for: gamemd
+// passes it by 24, turns back and stops 46 short again, for good; from
+// Delta 4 the step is cut to the 46 left and the next frame arrives.
+void TestFast()
+{
+	Tidy();
+	auto const run = [](Library::Id id, bool select, int & first, int & second, bool & arrived) {
+		Library::Clear();
+		if (select) {
+			Library::Select(id);
+		}
+		Rig rig(6, 8);
+		rig.Ready();
+		rig.Unit.Speed = 70;
+		rig.Loco.HeadToCoord = Centre(6, 8);
+		rig.Unit.Location = CoordStruct{6 * 256 + 82, 8 * 256 + 128, 0};
+		rig.Loco.Movement_AI(true);
+		first = rig.Unit.Location.X - 6 * 256;
+		rig.Loco.Movement_AI(true);
+		second = rig.Unit.Location.X - 6 * 256;
+		arrived = Same(rig.Loco.HeadToCoord, Zero) && Same(rig.Unit.Location, Centre(6, 8));
+		Library::Clear();
+	};
+	int first = 0;
+	int second = 0;
+	bool arrived = false;
+	run(Library::Id::Delta4, false, first, second, arrived);
+	Check("too fast: past the place, back, never there", first == 152 && second < 128 - 16 && !arrived);
+	run(Library::Id::Delta3, true, first, second, arrived);
+	Check("too fast: Delta3 the same", first == 152 && second < 128 - 16 && !arrived);
+	run(Library::Id::Delta4, true, first, second, arrived);
+	Check("too fast: Delta4 lands on it, then arrives", first == 128 && second == 128 && arrived);
+}
+
 } // namespace
 
 int main()
@@ -781,6 +818,7 @@ int main()
 	TestIdle();
 	TestNext();
 	TestWalk();
+	TestFast();
 	RulesClass::Instance->CloseEnough = savedClose;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

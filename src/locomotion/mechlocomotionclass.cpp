@@ -342,7 +342,8 @@ void MechLocomotionClass::Movement_AI(bool retry)
 		// -2 pi / 65536 (0x7E2810), a quarter turn off.
 		double const angle
 			= FPU::Chop_Multiply(static_cast<double>(static_cast<short>(facing.Raw) - 0x3FFF), -9.587672516830327e-05);
-		double const step = static_cast<double>(speed);
+		// LIBRARY Delta4 (Phobos 0.4): not past the place it heads for.
+		double const step = static_cast<double>(Library::Points ? Library::Delta4::Step_Within(speed, distance) : speed);
 		int const y = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(location.Y),
 			FPU::Chop_Multiply(Math::sin(angle), step))); // 0x4CACB0
 		int const x = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(angle), step),

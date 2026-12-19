@@ -1062,6 +1062,12 @@ bool Waits_As_Itself(UnitClass const * unit, BuildingClass const * dock);
 // (UnitClass::UpdatePosition). gamemd heads for the ArchiveTarget or
 // scatters, and a player's harvester then guards. Else false.
 bool Mines_On_Leaving(UnitClass const * unit);
+// Step_Within (WalkLocomotionClass and MechLocomotionClass::Movement_AI;
+// 0.4's fix for locomotors stuck when too fast): from Delta 4 a step of
+// `speed` leptons toward a place `distance` leptons away is cut to the
+// distance, so the walker lands on it. gamemd steps the whole speed and
+// can pass over the place each frame, back and forth. Before: `speed`.
+int Step_Within(int speed, int distance);
 // Palette_Count (ScenarioClass::RecalcLighting, UpdateHashPalLighting;
 // 0.4's fix): from Delta 4 a Palette= scheme list is retinted whole (its
 // `listed` schemes, two to a colour); gamemd stopped at the count of

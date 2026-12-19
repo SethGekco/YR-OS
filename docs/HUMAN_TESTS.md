@@ -98,6 +98,11 @@ Delta 4 series):
   rally point, or a step aside) and then waited on guard. Check it with
   and without BalloonHover=yes, and that it then really harvests and
   docks: only its orders out of the factory are tested.
+- **Fast soldiers and mechs.** A Walk or Mech unit with a high Speed=
+  (14 or more, or a veteran with a speed bonus) walks onto each cell and
+  stops where it is told. In the original it could swing back and forth
+  around a cell's centre and never get there. Check a few speeds, uphill
+  and diagonally: only straight steps on flat ground are tested.
 
 ## 2. What only a person can judge (all of YR OS)
 
@@ -142,7 +147,7 @@ Delta 4 series):
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the 20 Delta 4 rows still being built, and Delta 5
+Not on that list: the 19 Delta 4 rows still being built, and Delta 5
 to 7 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

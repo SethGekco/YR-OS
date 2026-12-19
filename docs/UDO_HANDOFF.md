@@ -430,3 +430,35 @@ harvest and Delta 4 tests pass. Not checked in a game.
 
 Port: yes, if Udo's Revenge has the Delta 4 library: the one branch in
 the 0x117B case of `UnitClass::Receive_Notice`.
+
+### Add the Delta 4 fix for fast walkers and mechs overshooting (2026-12-19)
+
+Files: `src/locomotion/walklocomotionclass.cpp`,
+`src/locomotion/mechlocomotionclass.cpp` (`Movement_AI`),
+`src/library/delta4fixes.cpp`, `src/library/delta4.h`
+(`Library::Delta4::Step_Within`), `tests/w13m_walkstep_test.cpp`,
+`tests/w13m_mech_test.cpp`, `docs/LIBRARIES.md`, `docs/HUMAN_TESTS.md`.
+
+Phobos 0.4: "some locomotors (Tunnel, Walk, Mech) getting stuck when
+moving too fast". `WalkLocomotionClass::Movement_AI` (0x75AEC0) and
+`MechLocomotionClass::Movement_AI` (0x5B01C0) step the unit's whole
+current speed (slot 334) toward HeadToCoord each frame and count it
+arrived within 16 leptons (the mech's test is under 16, the walker's
+under 17). A step longer than about 33 leptons can land past the place
+by 17 or more: next frame the unit turns back, steps the whole speed
+again and lands short, for good. Example: 46 leptons short at speed 70
+lands 24 past, then 46 short again. With Delta 4 chosen the step is
+`min(speed, distance)`, so the unit lands on the place and arrives the
+next frame. The Tunnel locomotor's underground step is a fixed 19 with
+a 20-lepton arrival in gamemd; only Delta 4's own SubterraneanSpeed=
+can pass over, and `Tunnel_Arrival` (built 12-15) already covers it.
+
+What it changes in the game: nothing without Delta 4. With it, fast
+infantry and mechs no longer jitter around a cell.
+
+Checked: native and win32 builds of `w13m_walkstep_test` and
+`w13m_mech_test` pass (gamemd and Delta 3 overshoot and turn back,
+Delta 4 lands and arrives). Not checked in a game.
+
+Port: yes, if Udo's Revenge has the Delta 4 library: one expression in
+each `Movement_AI`, the step's length.
