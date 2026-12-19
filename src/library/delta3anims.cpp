@@ -21,6 +21,7 @@
 // put on the floor).
 
 #include "library/delta3.h"
+#include "library/delta5.h"
 
 #include "abstract/abstractclass.h"
 #include "anim/animclass.h"
@@ -448,6 +449,17 @@ void Destroy_Anim_Made(UnitClass * unit, AnimClass * anim)
 	}
 }
 
+AbstractClass * Weapon_Target(AnimClass const * anim, CoordStruct & at)
+{
+	// LIBRARY Delta5 (Phobos 0.4.0.2): on the object it is attached to.
+	if (Delta5::In_Series() && anim != nullptr && anim->OwnerObject != nullptr && anim->OwnerObject->IsAlive) {
+		CoordStruct buffer;
+		at = *anim->OwnerObject->GetCoords(&buffer); // slot 18
+		return anim->OwnerObject;
+	}
+	return MapClass::Instance.GetCellAt(CellStruct{static_cast<short>(at.X / 256), static_cast<short>(at.Y / 256)});
+}
+
 bool Anim_Hit(AnimClass * anim, int damage, CoordStruct const & where, WarheadTypeClass * warhead)
 {
 	if (!In_Series() || anim == nullptr) {
@@ -470,9 +482,9 @@ bool Anim_Hit(AnimClass * anim, int damage, CoordStruct const & where, WarheadTy
 		MapClass::DamageArea(where, damage, source, warhead, true, house);
 		return true;
 	}
-	CellClass * const cell = MapClass::Instance.GetCellAt(CellStruct{static_cast<short>(where.X / 256),
-		static_cast<short>(where.Y / 256)});
-	BulletClass * const bullet = weapon->Projectile->CreateBullet(cell, source, damage, weapon->Warhead, 0,
+	CoordStruct at = where;
+	AbstractClass * const target = Weapon_Target(anim, at);
+	BulletClass * const bullet = weapon->Projectile->CreateBullet(target, source, damage, weapon->Warhead, 0,
 		weapon->Bright);
 	if (bullet != nullptr) {
 		// 0.3.0.1: a dead invoker's house still deals it.
@@ -482,7 +494,7 @@ bool Anim_Hit(AnimClass * anim, int damage, CoordStruct const & where, WarheadTy
 		Gamma4::Anim_Damage(nullptr);
 		bullet->SetWeaponType(weapon);
 		bullet->Limbo();
-		bullet->Detonate(where);
+		bullet->Detonate(at);
 		bullet->Release();
 		Gamma4::Anim_Damage(anim);
 	}

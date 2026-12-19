@@ -605,6 +605,12 @@ int Destroy_Anim_Pick(UnitClass const * unit, int pick);
 void Destroy_Anim_Made(UnitClass * unit, AnimClass * anim);
 bool Delayed_Damage(AnimClass * anim);
 bool Anim_Hit(AnimClass * anim, int damage, CoordStruct const & where, WarheadTypeClass * warhead);
+// Anim_Hit's Weapon= projectile: its target and, in `at` (the animation's
+// point), where it goes off. The cell under that point; from Delta 5
+// (Phobos 0.4.0.2: "animation-fired weapons now snap on the object they
+// are attached to") the living object the animation is attached to, at
+// that object's centre (GetCoords). Modelled: the centre as the snap.
+AbstractClass * Weapon_Target(AnimClass const * anim, CoordStruct & at);
 void Anim_Loop_Over(AnimClass const * anim);
 void Anim_Ended(AnimClass * anim);
 int Attached_Layer(AnimClass const * anim);

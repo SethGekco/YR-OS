@@ -435,6 +435,17 @@ bool Auto_Death(TechnoClass * techno, Keys const & keys)
 	if (keys.DeathBy == Death::Vanish) {
 		// Delta 4 (Phobos 0.4): AutoDeath.VanishAnimation=.
 		Delta4::Vanish_Anim(techno);
+		// Delta 5's fix (Phobos 0.4.0.2), here for every series as it ends
+		// a crash: a vehicle vanishing from a tank bunker lets the bunker
+		// go first, as gamemd's dying vehicle does (UnitClass::
+		// ReceiveDamage, ClearBunker); the bunker kept its pointer to the
+		// deleted vehicle (TechnoClass::PointerExpired clears it only
+		// while a scenario is read) and stayed shut on nothing.
+		TechnoClass * const bunker = techno->BunkerLinkedItem; // +0x2E4
+		if (bunker != nullptr && techno->WhatAmI() != AbstractType::Building
+			&& bunker->WhatAmI() == AbstractType::Building) {
+			static_cast<BuildingClass *>(bunker)->ClearBunker(); // 0x459470
+		}
 		techno->UnInit();
 		return true;
 	}

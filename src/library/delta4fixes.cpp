@@ -268,7 +268,9 @@
 // - An elite techno on a cell no longer makes everyone there scatter
 //   (CellClass::ScatterContent; Elite_Asks): each object goes on its own
 //   reasons. gamemd moved an elite and its cellmates off on every
-//   aircraft attack pass and crusher's warning.
+//   aircraft attack pass and crusher's warning. Delta 4 keeps the rule for
+//   an infantryman's warning of a slow shot (Fire_Warning); Delta 5 ends
+//   it there too.
 // - The buildings' info tips and revealed production cameos are drawn
 //   last, from the building's centre (TacticalClass::DrawObjects;
 //   Tips_Last): gamemd drew them under the air and top layers and the
@@ -302,6 +304,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha2.h"
 #include "library/delta3.h"
+#include "library/delta5.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "anim/animclass.h"
@@ -855,9 +858,27 @@ bool Tips_Last()
 	return In_Series();
 }
 
+namespace {
+bool fireWarning = false; // Fire_Warning: an infantryman's incoming shot
+} // namespace
+
+void Fire_Warning(bool on)
+{
+	fireWarning = on;
+}
+
 bool Elite_Asks(bool elite)
 {
-	return In_Series() ? false : elite;
+	if (!In_Series()) {
+		return elite;
+	}
+	// LIBRARY Delta5 (Phobos 0.4.0.2): 0.4's fix named the aircraft's
+	// attack and the crusher's warning; the infantry's warning of a slow
+	// shot kept the elite rule until 0.4.0.2 ended it for every scatter.
+	if (fireWarning && !Delta5::In_Series()) {
+		return elite;
+	}
+	return false;
 }
 
 bool Dock_Holds(BuildingClass * dock, TechnoClass * from)

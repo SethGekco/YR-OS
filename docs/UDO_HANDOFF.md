@@ -893,3 +893,77 @@ What it changes in the game: nothing.
 
 Port: nothing to port. If Udo's Revenge finds a case for one of these
 rows, the reading notes in LIBRARIES.md are where to start.
+
+### Add Delta 5, the Phobos 0.4.0.2 library (2026-12-19)
+
+**Files.**
+- New: `src/library/delta5.h`, `src/library/delta5.cpp`
+  (`Library::Delta5::In_Series`).
+- Series: `src/library/library.h`, `src/library/library.cpp` (the
+  `Delta5` id, name and family, `Delta_Series()` 5).
+- Fixes: `src/library/delta4weapons.cpp`, `src/library/delta4landing.cpp`,
+  `src/library/delta4fixes.cpp`, `src/library/delta4colors.cpp`,
+  `src/library/delta4.cpp`, `src/library/delta4.h`,
+  `src/library/delta2intercept.cpp`, `src/library/delta3transports.cpp`,
+  `src/library/delta3anims.cpp`, `src/library/delta3.h`.
+- Engine: `src/infantry/infantryupdate.cpp` (the `Fire_Warning` brackets).
+- Tests: `tests/delta4_test.cpp`, `tests/w11l_cell_test.cpp`,
+  `tests/delta3transports_test.cpp`, `tests/delta3projectiles_test.cpp`,
+  `tests/delta3anims_test.cpp`, `tests/delta4_colors_test.cpp`.
+- Docs: `docs/LIBRARIES.md` ("Delta 5"), `docs/HUMAN_TESTS.md`,
+  `docs/HUMAN_CHECKS_ROWS.md`, `docs/PLUGINS.md`.
+
+**What Delta 5 is.** Phobos 0.4.0.2 is a patch release that adds no key,
+so Delta 5 keeps every Delta 4 change (`Delta4::In_Series()` is true in
+it). The pattern: where 0.4.0.1 had a documented bug, Delta 4 now keeps
+the bug and Delta 5 has the fix. A fix that ends a crash goes into every
+series. Choose it with `-LIBRARY=Delta5` or `Delta5` in the manifest.
+
+**Changes with Delta 5, and what Delta 4 now does differently:**
+1. **Elite scatter.** In gamemd, an elite on a cell makes everyone on it
+   scatter whenever the move is not forced. That happens on three
+   calls: the aircraft attack, the crusher's warning, and an
+   infantryman's warning of a slow shot.
+   - Delta 4 now ends the rule only for the first two, the ones its 0.4
+     note names. `InfantryClass::Update` brackets its `ScatterContent`
+     call with `Library::Delta4::Fire_Warning(true/false)`.
+   - Delta 5 ends the rule for all three. An elite then scatters only
+     for its own reasons, such as `EliteAbilities=SCATTER`.
+2. **`ROF.RandomDelay`**, when neither the weapon nor [CombatDamage]
+   gives it: Delta 4 adds no delay (0.4.0.1's bug), Delta 5 adds 0 to 2
+   frames.
+3. **`AircraftDockingDir(N)`.** When a map INI holds the building's
+   section, Delta 4 drops the rules' directions (0.4.0.1's bug), and
+   Delta 5 keeps them.
+4. **Interception.** Delta 3 and 4 ask the interceptor's shot for `AG=`
+   on a projectile on the ground. Delta 5 asks only `AA=`, for one in the
+   air.
+5. **Animation `Weapon=`.** With Delta 5, an animation attached to a
+   living object aims its projectile at that object and detonates it at
+   the object's centre (`Delta3::Weapon_Target`). Before, it aimed at
+   the cell under the animation.
+6. **Tank bunker + `AutoDeath.Behavior=vanish`**, in every series
+   (a crash): the bunker's `ClearBunker()` now runs before `UnInit()`.
+   gamemd left the bunker pointing at the deleted vehicle.
+7. **`[AudioVisual] AnimRemapDefaultColorScheme`** (a 0.4 key that the
+   docs first describe in 0.4.0.2), from Delta 4: an AltPalette
+   animation with no owner is drawn in the named scheme (53 shades).
+
+**Not built, no change needed.** Harvester counting after a conversion,
+`CreateUnit.Owner=killer` on DestroyAnims, and deploying onto
+CanBeBuiltOn terrain already work in the existing model. For the
+erratic scatter near buildings being placed, no cause was found. Each
+reason is in its LIBRARIES row.
+
+**What it changes in the game:** only with Delta 3, 4 or 5 chosen, as
+listed above. Without a library, nothing.
+
+**Checked:** native and win32 builds of the six tests above pass. The
+native builds of `w21a_infantryupdate_test`, `w13u_unitcrush_test`,
+`delta2ore_test`, `delta3warheads_test` and `w13u_clickfire_test` pass.
+Nothing was checked in a game.
+
+**Port:** yes, if Udo's Revenge has the Phobos libraries. Add the
+`Delta5` id and series, then the changes above, each of which is a few
+lines in its own file. The `Fire_Warning` brackets are the only change
+in an engine file.

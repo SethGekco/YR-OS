@@ -157,6 +157,23 @@ Delta 4 series):
   what it builds): both should sit over the building's middle and stay
   on top when aircraft fly over or units stand next to it. Only the
   draw order and the point are tested, not the picture.
+- **Delta 5 (Phobos 0.4.0.2).** With `-LIBRARY=Delta5`:
+  - an elite tank next to soldiers firing a slow weapon (a bazooka at
+    something on its cell) should not move off unless PlayerScatter=yes
+    or it has `EliteAbilities=SCATTER`;
+  - a map that redefines an airfield's section should keep the docks'
+    `AircraftDockingDir` landing directions of the rules;
+  - an AA-only interceptor (`AG=no`) should shoot down projectiles
+    flying low as well as high ones;
+  - a tank in a tank bunker with `AutoDeath.Behavior=vanish` should
+    vanish and leave the bunker open and usable (this also holds in
+    Delta 3 and 4);
+  - weapons without `ROF.RandomDelay` should fire with a slight random
+    gap (0 to 2 frames; Delta 4 now none);
+  - an animation with `Weapon=` attached to a unit should hit that unit;
+  - an owner-less AltPalette animation with `[AudioVisual]
+    AnimRemapDefaultColorScheme=` should take that colour.
+  Only the single functions are tested, not a game.
 
 ## 2. What only a person can judge (all of YR OS)
 
@@ -196,12 +213,12 @@ Delta 4 series):
 - **Rows waiting on a failing case** (42). The extension's notes name a
   bug but not how to make it happen, so nothing was built. If you can
   make one happen in a game, the steps are what is missing.
-- **Built rows only a person can judge** (326, picked by keywords):
+- **Built rows only a person can judge** (328, picked by keywords):
   their effect is on the screen, in the speakers, over a whole match,
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: Delta 5 to 7 and Epsilon, which are not started.
+Not on that list: Delta 6 and 7 and Epsilon, which are not started.
 
 ## 4. Reporting a problem
 

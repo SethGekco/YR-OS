@@ -5,7 +5,7 @@
 // delta2.h. With Delta 3 (Phobos 0.3, by Delta_Series()): the weapon
 // slot, the houses, veteran ranges, the overrides, deletion and keeping
 // intact, the projectile's Strength= against its Armor=, AA=/AG= by its
-// height, a busy interceptor holding off, and a dead firer's projectile
+// height (from Delta 5 AA= only, for one in the air), a busy interceptor holding off, and a dead firer's projectile
 // judged by the firer's house.
 
 #include "library/delta2.h"
@@ -15,6 +15,7 @@
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
 #include "library/delta3.h"
+#include "library/delta5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/stricmp.h"
@@ -296,7 +297,12 @@ BulletClass * Intercept_Target(TechnoClass * techno)
 				&& MapClass::GetTotalDamage(100, warhead, bullet->Type->Armor, 0) <= 0) {
 				continue;
 			}
-			if (shot != nullptr && !(bullet->IsInAir() ? shot->AA : shot->AG)) {
+			// LIBRARY Delta5 (Phobos 0.4.0.2): AG= no longer asked; an AG=no
+			// shot takes a projectile on or near the ground too (0.4.0.1's
+			// docs asked AG= for low ones, 0.4.0.2's only AA= for high ones).
+			bool const allowed = bullet->IsInAir() ? shot != nullptr && shot->AA
+				: shot != nullptr && (shot->AG || Delta5::In_Series());
+			if (shot != nullptr && !allowed) {
 				continue;
 			}
 		} else {

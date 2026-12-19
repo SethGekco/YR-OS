@@ -30,6 +30,7 @@
 #include "layer/logicclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta5.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "bullet/bulletclass.h"
@@ -137,6 +138,14 @@ void TestSeries()
 		&& Library::Find("Delta4") == Library::Id::Delta4);
 	Series(Library::Id::Delta3);
 	Check("Delta3: not the series", !Library::Delta4::In_Series());
+	// LIBRARY Delta5 (Phobos 0.4.0.2): Delta 4's changes go on.
+	Series(Library::Id::Delta5);
+	CheckIs("Delta5: Delta_Series", Library::Delta_Series(), 5);
+	Check("Delta5: Delta 4's changes go on", Library::Delta4::In_Series() && Library::Delta5::In_Series());
+	Check("Delta5: the name", std::strcmp(Library::Name(Library::Id::Delta5), "Delta5") == 0
+		&& Library::Find("Delta5") == Library::Id::Delta5);
+	Series(Library::Id::Delta4);
+	Check("Delta4: not Delta 5", !Library::Delta5::In_Series());
 	Library::Clear();
 }
 
@@ -1266,6 +1275,29 @@ void TestWeapons()
 	quarry.Type = nullptr;
 	Library::Clear();
 	CheckIs("cleared: [CombatDamage]'s gone", Library::Delta4::ROF_Random_Delay(&plain) <= 2 ? 1 : 0, 1);
+
+	// LIBRARY Delta5 (Phobos 0.4.0.2): without [CombatDamage]'s key,
+	// Delta 4 adds nothing (0.4.0.1's default), Delta 5 0 to 2.
+	CCINIClass bare;
+	auto spread = [&](Library::Id id, int & least, int & most) {
+		Series(id);
+		Library::Read_Weapon_Type(&plain, &bare);
+		Library::Delta4::Read_Combat(&bare);
+		least = 99;
+		most = -1;
+		for (int i = 0; i < 60; ++i) {
+			int const delay = Library::Delta4::ROF_Random_Delay(&plain);
+			least = delay < least ? delay : least;
+			most = delay > most ? delay : most;
+		}
+	};
+	int least = 0;
+	int most = 0;
+	spread(Library::Id::Delta4, least, most);
+	Check("delta4: no key: no delay", least == 0 && most == 0);
+	spread(Library::Id::Delta5, least, most);
+	Check("delta5: no key: 0 to 2", least == 0 && most == 2);
+	Library::Clear();
 }
 
 // Wave 4c2: weapon choice, AAOnly=, scatter, Bolt.Arcs=.
@@ -2399,6 +2431,22 @@ void TestLanding()
 	CheckIs("delta3: a spawn landing: gamemd's", Library::Delta4::Landing_Facing(&other, 5), 5 << 13);
 	other.Destination = nullptr;
 	other.SpawnOwner = nullptr;
+
+	// LIBRARY Delta5 (Phobos 0.4.0.2): a map redefining the pad without
+	// its docking keys. Delta 4 (0.4.0.1) loses them, Delta 5 keeps them.
+	CCINIClass map;
+	map.WriteString("D4QPAD", "Strength", "900");
+	plane.Type = &jet;
+	dock.Type = &pad;
+	auto mapped = [&](Library::Id id) {
+		read(id);
+		Library::Read_Techno_Type(&pad, &map);
+	};
+	mapped(Library::Id::Delta4);
+	CheckIs("delta4: the map's section: dock 0's direction gone", Library::Delta4::Landing_Facing(&plane, 3), 64 << 8);
+	mapped(Library::Id::Delta5);
+	CheckIs("delta5: the map's section: dock 0's kept", Library::Delta4::Landing_Facing(&plane, 3), 32 << 8);
+	Library::Clear();
 
 	plane.GetNthLink(0) = nullptr;
 	dock.GetNthLink(0) = nullptr;

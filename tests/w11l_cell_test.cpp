@@ -10,6 +10,7 @@
 #include "w12a_typerules.h"
 
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta4.h"
 #include "library/library.h"
 #include "overlay/overlayclass.h"
 #include "runtime/priorityqueue.h"
@@ -149,6 +150,20 @@ void TestScatterContent()
 	asked.clear();
 	cell.ScatterContent(from, true, true, false);
 	Check("scatter: Delta4, forced, all asked", AskedAre({&a, &b, &c}));
+	// An infantryman's warning of a slow shot: the elite rule kept in
+	// Delta 4, ended in Delta 5 (Phobos 0.4.0.2).
+	Library::Delta4::Fire_Warning(true);
+	asked.clear();
+	cell.ScatterContent(from, false, false, false);
+	Check("scatter: Delta4, a shot's warning, all asked", AskedAre({&a, &b, &c}));
+	Library::Select(Library::Id::Delta5);
+	asked.clear();
+	cell.ScatterContent(from, false, false, false);
+	Check("scatter: Delta5, a shot's warning, none asked", asked.empty());
+	Library::Delta4::Fire_Warning(false);
+	asked.clear();
+	cell.ScatterContent(from, false, false, false);
+	Check("scatter: Delta5, an elite on the cell, none asked", asked.empty());
 	Library::Clear();
 	c.Veterancy.Veterancy = 0.0f;
 

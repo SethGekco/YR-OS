@@ -191,6 +191,22 @@ void TestDamage()
 	riding->OwnerObject = &gun;
 	Check("attached: the object it follows", Library::Delta3::Anim_Hit(riding, 3, Centre(5, 5), &fire)
 		&& blows.size() == 1 && blows[0].Attacker == &gun && blows[0].House == &ours);
+	// The Weapon= projectile's target: the cell; from Delta 5 (Phobos
+	// 0.4.0.2) the object it is attached to, at its centre.
+	gun.Location = Centre(6, 6);
+	CoordStruct at = Centre(5, 5);
+	Check("attached: the weapon at the cell", Library::Delta3::Weapon_Target(riding, at)
+		== MapClass::Instance.GetCellAt(CellStruct{5, 5}) && at.X == Centre(5, 5).X);
+	Read({Library::Id::Delta5}, ini, types);
+	at = Centre(5, 5);
+	AbstractClass * const snapped = Library::Delta3::Weapon_Target(riding, at);
+	CoordStruct gunAt;
+	gun.GetCoords(&gunAt);
+	Check("Delta5: attached: the weapon on the object", snapped == &gun && at.X == gunAt.X && at.Y == gunAt.Y);
+	at = Centre(5, 5);
+	Check("Delta5: not attached: the cell", Library::Delta3::Weapon_Target(owned, at)
+		== MapClass::Instance.GetCellAt(CellStruct{5, 5}));
+	Read({Library::Id::Gamma11, Library::Id::Delta3}, ini, types);
 	riding->OwnerObject = nullptr;
 	blows.clear();
 	Check("no keys: Ares's or gamemd's way", !Library::Delta3::Anim_Hit(bland, 7, Centre(5, 5), &fire) && blows.empty());

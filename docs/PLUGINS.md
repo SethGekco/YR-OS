@@ -36,7 +36,7 @@ The names:
 | `Alpha1` to `Alpha8` | RockPatch, from 1.00 to 1.10 |
 | `Beta1` to `Beta3` | NPatch 1.00, SE and AE |
 | `Gamma1` to `Gamma12`, `Gamma12A` | Ares, from 0.1 to 3.0p1 (`Gamma12A`: 3.0p1 as Antares rebuilds it) |
-| `Delta1` to `Delta4` | Phobos, from 0.1 to 0.4.0.1 |
+| `Delta1` to `Delta5` | Phobos, from 0.1 to 0.4.0.2 |
 
 `src/library/library.h` gives the exact releases each name covers.
 
@@ -123,6 +123,7 @@ before `Count`:
 
 ```cpp
     Delta4, // Phobos 0.4 to 0.4.0.1 (P4)
+    Delta5, // Phobos 0.4.0.2 (P5)
     Example1, // docs/PLUGINS.md's worked example
     Count
 ```

@@ -611,7 +611,15 @@ void InfantryClass::UpdateFiring()
 			CoordStruct const from = Location; // +0x9C
 			CoordStruct at;
 			Target->GetCoords(&at); // slot 18
+			// LIBRARY Delta4 (Phobos 0.4): this warning keeps the elite rule
+			// until Delta 5.
+			if constexpr (Library::Points) {
+				Library::Delta4::Fire_Warning(true);
+			}
 			MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})->ScatterContent(from, true, false, false); // 0x565730; 0x481670
+			if constexpr (Library::Points) {
+				Library::Delta4::Fire_Warning(false);
+			}
 		}
 	}
 }

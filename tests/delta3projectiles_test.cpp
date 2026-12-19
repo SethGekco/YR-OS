@@ -199,6 +199,20 @@ void TestInterception(World & world)
 	Check("delta3: AA only, not a projectile on the ground", Intercept_Target(&guard) == nullptr);
 	TypedFakeBullet * const high = bullet(shell, &enemy, 3, 600);
 	Check("delta3: AA, one in the air", Intercept_Target(&guard) == high);
+	// LIBRARY Delta5 (Phobos 0.4.0.2): AG= not asked; the nearer one on
+	// the ground is taken.
+	auto readAll = [&](Library::Id id) {
+		Series(id);
+		for (BulletTypeClass * type : {&shell, &armored, &tough, &flakShot, &glider}) {
+			Library::Read_Bullet_Type(type, &ini);
+		}
+		Library::Read_Techno_Type(&guardType, &ini);
+	};
+	readAll(Library::Id::Delta5);
+	Check("delta5: AA only, the one on the ground too", Intercept_Target(&guard) == low);
+	readAll(Library::Id::Delta4);
+	Check("delta4: AA only, still the one in the air", Intercept_Target(&guard) == high);
+	readAll(Library::Id::Delta3);
 	// Houses: a friendly one whose firer died, by the firer's house.
 	TypedFakeBullet * const orphan = bullet(shell, &friendly, 2, 600);
 	Library::Delta3::Firer_Gone(orphan);

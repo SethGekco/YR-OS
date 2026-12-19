@@ -74,6 +74,7 @@ enum class Id : int {
 	Delta2, // Phobos 0.2 to 0.2.2.2 (P2)
 	Delta3, // Phobos 0.3 to 0.3.0.1 (P3)
 	Delta4, // Phobos 0.4 to 0.4.0.1 (P4)
+	Delta5, // Phobos 0.4.0.2 (P5)
 	Count
 };
 
@@ -108,7 +109,7 @@ int Beta_Series();
 // theirs.
 int Gamma_Series();
 
-// The Phobos series chosen (1 for Delta1, 2 for Delta2, 3 for Delta3, 4 for Delta4), 0 for none. Phobos is a family
+// The Phobos series chosen (1 for Delta1, 2 for Delta2, 3 for Delta3, 4 for Delta4, 5 for Delta5), 0 for none. Phobos is a family
 // of its own: it is chosen beside a Gamma (Ares) series or alone, and sets
 // no change of another family.
 int Delta_Series();

@@ -14,6 +14,7 @@
 // gamemd: its Landing_Direction).
 
 #include "library/delta4.h"
+#include "library/delta5.h"
 
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -133,6 +134,13 @@ void Read_Landing_Keys(TechnoTypeClass const * type, INIClass * ini)
 	static char const plainKey[] = "AircraftDockingDir";
 	std::size_t const plainLength = sizeof(plainKey) - 1;
 	int const keys = ini->GetKeyCount(section);
+	// LIBRARY Delta5 (Phobos 0.4.0.2): 0.4.0.1 read the docks' directions
+	// anew for every INI holding the section, so a map redefining the
+	// building lost those its own section did not give again; 0.4.0.2
+	// keeps them.
+	if (keys > 0 && !Delta5::In_Series()) {
+		dockingDirs.erase(type);
+	}
 	for (int k = 0; k < keys; ++k) {
 		char const * const key = ini->GetKeyName(section, k);
 		if (key == nullptr || !Starts_With(key, plainKey)) {

@@ -3,7 +3,8 @@
 //
 // [CombatDamage] ROF.RandomDelay= and [Weapon] ROF.RandomDelay= (frames,
 // one number or a "low,high" range; default 0,2): the random frames
-// TechnoClass::GetROF adds to a rearm (gamemd 0 to 2). [Weapon]
+// TechnoClass::GetROF adds to a rearm (gamemd 0 to 2). With neither key
+// Delta 4 adds none, as 0.4.0.1 did; Delta 5 (0.4.0.2) the 0 to 2. [Weapon]
 // KickOutPassengers= (yes): an aircraft with passengers drops them when it
 // fires that weapon (gamemd); no: it fires. [TechnoType]
 // ForceWeapon.Cloaked= and ForceWeapon.Disguised= (-1, else the weapon's
@@ -57,6 +58,7 @@
 // angle when the throw cannot get there (TechnoClass::Fire, Arc_Direction).
 
 #include "library/delta4.h"
+#include "library/delta5.h"
 
 #include "building/buildingclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -134,6 +136,7 @@ std::unordered_map<EBolt const *, int> bolts;
 // The firing sequence's frame of a soldier's next shot of the burst.
 std::unordered_map<InfantryClass const *, int> burstFrames;
 Range combat; // [CombatDamage] ROF.RandomDelay=
+bool combatSet = false; // [CombatDamage] ROF.RandomDelay= given
 bool keepSequence = false; // Fire_Once_Sequence: an infantry's sequence kept
 bool wallSelect = false; // [CombatDamage] AllowWeaponSelectAgainstWalls=
 
@@ -241,8 +244,15 @@ int ROF_Random_Delay(WeaponTypeClass const * weapon)
 		return random.RandomRanged(0, 2);
 	}
 	WeaponKeys const * const keys = Keys_Of(weapon);
-	Range const & range = keys != nullptr && keys->RofSet ? keys->Rof : combat;
-	return random.RandomRanged(range.Low, range.High);
+	if (keys != nullptr && keys->RofSet) {
+		return random.RandomRanged(keys->Rof.Low, keys->Rof.High);
+	}
+	// LIBRARY Delta5 (Phobos 0.4.0.2): 0.4.0.1's default was no delay at
+	// all (the docs' 0,2 was not what it read); 0.4.0.2 fixed it.
+	if (!combatSet && !Delta5::In_Series()) {
+		return random.RandomRanged(0, 0);
+	}
+	return random.RandomRanged(combat.Low, combat.High);
 }
 
 void Fire_Once_Sequence(TechnoClass const * techno, WeaponTypeClass const * weapon, bool begin)
@@ -555,7 +565,7 @@ void Read_Combat(CCINIClass * ini)
 	if (!In_Series() || ini == nullptr) {
 		return;
 	}
-	Read_Range(ini, "CombatDamage", "ROF.RandomDelay", combat);
+	combatSet = Read_Range(ini, "CombatDamage", "ROF.RandomDelay", combat) || combatSet;
 	wallSelect = ini->ReadBool("CombatDamage", "AllowWeaponSelectAgainstWalls", wallSelect);
 }
 
@@ -650,6 +660,7 @@ void Reset_Weapons()
 	projectiles.clear();
 	bolts.clear();
 	combat = Range();
+	combatSet = false;
 	wallSelect = false;
 	keepSequence = false;
 }

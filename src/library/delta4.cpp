@@ -139,10 +139,11 @@ bool Spread_Reaches(TechnoClass const * techno, CoordStruct const & centre, int 
 
 LightConvertClass * Alt_Palette(AnimClass const * anim)
 {
-	if (!In_Series() || anim == nullptr || anim->Type == nullptr || !anim->Type->AltPalette || anim->Owner == nullptr) {
+	if (!In_Series() || anim == nullptr || anim->Type == nullptr || !anim->Type->AltPalette) {
 		return nullptr;
 	}
-	int const index = anim->Owner->ColorSchemeIndex;
+	// Without an owner, [AudioVisual] AnimRemapDefaultColorScheme='s.
+	int const index = anim->Owner != nullptr ? anim->Owner->ColorSchemeIndex : Anim_Default_Scheme();
 	if (index < 0 || index >= ColorScheme::Array.Count || ColorScheme::Array.Items[index] == nullptr) {
 		return nullptr;
 	}

@@ -6,7 +6,11 @@
 // scheme that entry's second (2 * index + 1, as gamemd's table has it for
 // the eight it knows); -2 (random) and an index past the list keep
 // gamemd's answer. Asked before Ares' customizable dropdown colours, which
-// it disables.
+// it disables. [AudioVisual] AnimRemapDefaultColorScheme= (none; a 0.4
+// key first documented in 0.4.0.2's pages): the [Colors] entry, its
+// shaded scheme as a house's, an AltPalette=yes animation without an
+// owner is drawn in (Alt_Palette in delta4.cpp); without it gamemd's
+// first scheme.
 
 #include "library/delta4.h"
 
@@ -14,12 +18,16 @@
 #include "ini/cciniclass.h"
 #include "library/library.h"
 
+#include <string>
+
 namespace Library {
 namespace Delta4 {
 
 namespace {
 
 bool unlimited = false; // [General] SkirmishUnlimitedColors=
+std::string animScheme;  // [AudioVisual] AnimRemapDefaultColorScheme=
+int animIndex = -1;      // its scheme, once found
 
 } // namespace
 
@@ -29,6 +37,24 @@ void Read_Color_Rules(CCINIClass * ini)
 		return;
 	}
 	unlimited = ini->ReadBool("General", "SkirmishUnlimitedColors", unlimited);
+	char name[64];
+	if (ini->ReadString("AudioVisual", "AnimRemapDefaultColorScheme", "", name, sizeof(name)) > 0) {
+		animScheme = name;
+		animIndex = -1;
+	}
+}
+
+int Anim_Default_Scheme()
+{
+	if (!In_Series() || animScheme.empty()) {
+		return -1;
+	}
+	// Looked up when first drawn ([Colors] may be read after [AudioVisual]),
+	// again while not found.
+	if (animIndex < 0) {
+		animIndex = ColorScheme::FindIndex(animScheme.c_str(), 53); // a house's shades
+	}
+	return animIndex;
 }
 
 bool Skirmish_Scheme(int color, int * scheme)
@@ -47,6 +73,8 @@ bool Skirmish_Scheme(int color, int * scheme)
 void Reset_Colors()
 {
 	unlimited = false;
+	animScheme.clear();
+	animIndex = -1;
 }
 
 } // namespace Delta4

@@ -96,8 +96,12 @@ bool Extra_Shadow(AnimTypeClass const * type);
 // colour scheme (0.4's fix, AnimClass::DrawIt): the house's shaded one,
 // which the cell's light darkens; gamemd took the first scheme listed,
 // the first [Colors] entry's single-shade one, which nothing darkens (so
-// it showed over the dark of the shroud). Null otherwise.
+// it showed over the dark of the shroud). One without an owner: the
+// scheme [AudioVisual] AnimRemapDefaultColorScheme= names (a 0.4 key the
+// 0.4.0.2 pages first document; delta4colors.cpp Anim_Default_Scheme,
+// -1 without it). Null otherwise.
 LightConvertClass * Alt_Palette(AnimClass const * anim);
+int Anim_Default_Scheme();
 // Tiled_Palette (AnimClass::DrawIt's Tiled=yes column, ANIM.PAL in
 // gamemd, `stock`): the animation's [Animation] CustomPalette= (Gamma 2,
 // Ares' key) from Delta 4 (Phobos 0.4).
@@ -211,7 +215,8 @@ void Reset_Detonation();
 
 // Weapon selection and firing (delta4weapons.cpp). ROF_Random_Delay:
 // GetROF's random frames (ROF.RandomDelay=, the weapon's else
-// [CombatDamage]'s; gamemd 0 to 2). Kicks_Out: KickOutPassengers= of the
+// [CombatDamage]'s; gamemd 0 to 2; with neither, 0 in Delta 4, 0 to 2
+// from Delta 5). Kicks_Out: KickOutPassengers= of the
 // weapon an aircraft fires (yes: gamemd's drop). Forced_Weapon:
 // ForceWeapon.Cloaked=, ForceWeapon.Disguised= (-1: none).
 int ROF_Random_Delay(WeaponTypeClass const * weapon);
@@ -1203,8 +1208,12 @@ bool Dock_Holds(BuildingClass * dock, TechnoClass * from);
 // tank, and the soldiers beside it, of any owner and without the
 // ability, were moved off on every attack pass or crusher's step. An
 // elite with Scatter in EliteAbilities still scatters through the
-// ability. Before: `elite`.
+// ability. Before: `elite`. Modelled: Delta 4 ends the rule for those two
+// only (0.4's note names them); an infantryman's warning of a slow shot
+// (InfantryClass::Update, inside Fire_Warning(true) ... (false)) keeps it
+// until Delta 5 (0.4.0.2: "elite technos no longer scatter by default").
 bool Elite_Asks(bool elite);
+void Fire_Warning(bool on);
 // Tips_Last (TacticalClass::DrawObjects; 0.4's fix for the position and
 // layer of the info tip and the revealed production cameo): from Delta 4
 // true: the buildings' DrawInfoTipAndSpiedSelection runs after every

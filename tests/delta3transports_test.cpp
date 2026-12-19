@@ -409,6 +409,26 @@ void TestAutoDeath(HouseClass & house)
 	Check("delta3: vanish, removed", Library::Delta3::Update_Techno(&clock) && clock.UnInits == 1
 		&& clock.DamagesReceived == 0);
 
+	// Phobos 0.4.0.2's fix, in every series: one vanishing from a tank
+	// bunker lets the bunker go first.
+	FakeUnit & tank = *new FakeUnit; // kept
+	tank.Type = &timed;
+	tank.Owner = &house;
+	Place(tank, 7, 8);
+	FakeBuilding & bunker = *new FakeBuilding; // kept
+	bunker.Type = &booth;
+	bunker.Owner = &house;
+	Place(bunker, 8, 8);
+	bunker.BunkerLinkedItem = &tank;
+	tank.BunkerLinkedItem = &bunker;
+	bunker.TankBunkerState = 1;
+	Unsorted::CurrentFrame = 700;
+	Library::Delta3::Update_Techno(&tank);
+	Unsorted::CurrentFrame = 730;
+	Check("delta3: vanish from a bunker, the bunker let go first", Library::Delta3::Update_Techno(&tank)
+		&& tank.UnInits == 1 && bunker.BunkerLinkedItem == nullptr && tank.BunkerLinkedItem == nullptr
+		&& bunker.TankBunkerState == 0);
+
 	FakeBuilding & shop = *new FakeBuilding; // kept
 	shop.Type = &booth;
 	shop.Owner = &house;
