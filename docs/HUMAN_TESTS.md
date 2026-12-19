@@ -1,0 +1,150 @@
+# What needs a person to test
+
+This is the list of what the automatic checks cannot prove, for YR OS
+itself and for its community libraries (the built-in replacements for
+RockPatch, NPatch, Ares and Phobos). It is written for whoever plays the
+game to check it. The row-by-row list of library features is generated
+into `docs/HUMAN_CHECKS_ROWS.md` (`python3 tools/human_checks.py`).
+
+## What the automatic checks do and do not cover
+
+- **Unit tests.** About 2,160 test programs build a small stand-in world
+  (fake houses, units and cells) and call the real functions. They run
+  as Linux programs and as Windows programs under Wine. They prove what
+  the code decides: a value read from an INI, a mission chosen, a path
+  cost, a cursor answer. They do not prove what the game looks like,
+  sounds like or feels like.
+- **Hook sites.** A library change is often a few lines inside a large
+  engine function. In 152 test files the comment says that call "is
+  checked by the code review": it was read, not run.
+- **Stand-in worlds miss game state.** One change ([Input] keys) passed
+  all its tests and still crashed in a real game. A passing test is not
+  proof that a feature works in a game.
+- **Whole-game runs.** `tools/launch.sh` starts the real game under Wine
+  in a nested X display. `tools/lockstep.sh` plays one skirmish with no
+  input in the original gamemd and in YR OS and reports the first frame
+  where they differ. Neither loads a mod's extension DLL. **No library
+  has been compared side by side with the real Ares or Phobos yet.**
+- **Platform.** Every run so far was under Wine on one Linux machine.
+
+## 1. Changes not yet played (start here)
+
+YR OS itself (every mod):
+
+- **Waypoint mode** (5a949425). Hold Z: waypoint mode stays on and goes
+  off once when you let go. Set waypoints while holding Z: units follow
+  them. Also check that held keys still repeat where they should (a
+  held letter in the chat box, held scroll keys). This was checked only
+  in a nested X display, by script.
+- **Defenses in the sidebar** (e7b67ab8). Defenses build on their own
+  line, as in the original. While a building is in production you can
+  still start a defense. While a defense is in production, the other
+  defense cameos grey out and clicking one does nothing.
+- **Combo box lists** (the commit after the Delta 4 rows). The skirmish
+  screen's AI difficulty list shows all four choices with no scroll
+  bar, and the side, color, start and team lists are as tall as on
+  Windows. Under Wine they were a box's height short (the original
+  game too). Checked by a test under Wine, not yet in the game.
+- **The public downloads** (tools/release.sh, from 2026-12-19). The
+  Windows one has never run on Windows itself (nor has its stand-in
+  disc image been mounted there); the Linux one's
+  `play-yros.sh` has run only on this machine. A first run on a clean
+  Windows and on another Linux, from unpacking to a skirmish, needs a
+  person.
+- **Freeze recorder** (2af8ac89). It proves itself only on a real
+  freeze: the next time the picture freezes, the `Records` folder of
+  the run should hold a dump. Ctrl+Shift+F12 makes one by hand; check
+  that doing so does not stutter the game.
+- **Tonight's byte-match batch** (the commit after 5a949425, once the
+  night tests pass). No behavior change is intended. Virtual functions
+  were put in the original's slot order and transports' passenger
+  code was renamed. A slot in the wrong order calls the wrong
+  function. Play one skirmish with transports, garrisons and
+  aircraft, and load a saved game. If anything breaks after this
+  update, this batch is the first suspect.
+
+Libraries, only for a mod whose launch settings pick Phobos 0.4 (the
+Delta 4 series):
+
+- **`IsDestroyableObstacle=yes` buildings.** Normal tanks path around
+  one. Units whose movement zone crosses walls (Destroyer, Infantry
+  Destroyer, CrusherAll) go up to an enemy one and shoot it. Build or
+  sell one in the middle of a game: paths should update.
+- **Kill credit after cloaking or boarding.** A unit fires missiles,
+  launches spawns or plants C4, then cloaks or enters a transport. The
+  kills still give it experience.
+- **FeedbackWeapon conversion.** An aircraft that its own
+  FeedbackWeapon= turns into a type with fewer weapons no longer
+  crashes the game.
+- **Burrowed units deploying.** A subterranean DeployFire or
+  IsSimpleDeployer vehicle told to deploy while it is underground comes
+  up first, then deploys.
+- **Fly harvesters.** Clicking a MovementZone=Fly harvester onto your
+  refinery shows the Enter cursor. Check that it then really docks and
+  unloads: only the cursor is tested.
+- **Splash damage across bridge levels.** A big blast (a V3 or an
+  artillery shell) on a bridge now hurts units on the ground under and
+  beside it, and one on the ground hurts units on a bridge over it, if
+  the warhead's spread reaches them. The original spared the other
+  level entirely.
+- **Amphibious harvesters and sea refineries.** An amphibious
+  harvester (MovementZone=Amphibious) mining for a WaterBound refinery
+  that is busy or far away waits on the water near it, then unloads.
+  The original sent it to wait on land, sometimes too far to ever come
+  back.
+
+## 2. What only a person can judge (all of YR OS)
+
+- **The look.** Palettes and house colors, tints, shadows (voxel and
+  SHP), translucency, voxel lighting on slopes, health bars, pips and
+  digits, lasers, rail guns and particles, the sidebar, cameos,
+  tooltips, cursors, text, the radar, load screens, briefings and
+  movies. Compare with the original (the YR Original icon) where
+  something looks off.
+- **The sound.** EVA lines, unit voices, weapon and building sounds,
+  music, taunts: right sound, right time, right volume.
+- **The feel.** Scrolling speed, mouse clicks and drags, double clicks,
+  hotkeys, the game speed setting, smooth frames.
+- **Real Windows and other hardware.** Real Windows 10 and 11, other
+  graphics cards, other resolutions, windowed and full screen, Alt+Tab.
+- **Two or more players.** LAN or CnCNet between two machines: start a
+  game, play 20 minutes or more, no desync or reconnection error. Save
+  and load a network game.
+- **Whole matches.** The AI over a full skirmish on several maps
+  (building, attacking, teams). Campaign missions from start to finish
+  (triggers, briefings, movies, the next mission). Games of an hour or
+  more, watching for slowdown.
+- **Saved games.** Save and load in a skirmish and in a campaign.
+  Known gap: the libraries' own state is not saved yet. A game saved
+  with library features in use (shields, attached effects and the
+  like) loses that state on loading. Several Phobos rows wait for this
+  (see section 3); it is not a new bug when it happens.
+- **Other mods.** Only the owner's own mod has been played on YR OS. A
+  mod built for each extension version is the real test of its
+  library.
+
+## 3. Library rows, one by one
+
+`docs/HUMAN_CHECKS_ROWS.md` lists them, with their line in
+`docs/LIBRARIES.md`:
+
+- **Rows waiting on a failing case** (36). The extension's notes name a
+  bug but not how to make it happen, so nothing was built. If you can
+  make one happen in a game, the steps are what is missing.
+- **Built rows only a person can judge** (324, picked by keywords):
+  their effect is on the screen, in the speakers, over a whole match,
+  between machines or across a saved game. Start with the rows of the
+  tags your mod uses.
+
+Not on that list: the 21 Delta 4 rows still being built, and Delta 5
+to 7 and Epsilon, which are not started.
+
+## 4. Reporting a problem
+
+What helps most:
+
+- the steps, the mod, the map, the side, and whether the original game
+  (the YR Original icon) does the same;
+- for a freeze, the run's `Records/<session>` folder;
+- the saved game, if there is one, and `dist/yros/VERSION`, which
+  names the build the YR OS icon ran.

@@ -322,3 +322,23 @@ itself: the YR OS build with it is linked after the night rebuild.
 Port: yes. Udo's Revenge has the same `OwnerDraw::ScaleControl` and
 runs under Wine; put the same correction where its messages reach the
 host (its `Platform::Send_Message`).
+
+### Add the list of checks that need a person in a game (2026-12-18)
+
+Files: new `docs/HUMAN_TESTS.md`, new `docs/HUMAN_CHECKS_ROWS.md`
+(generated), new `tools/human_checks.py`.
+
+The owner asked which features cannot be tested automatically or were
+tested inconclusively. `docs/HUMAN_TESTS.md` says what the unit tests,
+the code review and the whole-game runs cover and what they cannot, lists
+the changes not yet played, and the kinds of check only a person can
+make. `tools/human_checks.py` reads `docs/LIBRARIES.md` and writes
+`docs/HUMAN_CHECKS_ROWS.md`: the rows waiting on a failing case, and the
+built rows whose effect is visual, audible, over a whole match, between
+machines or across a saved game (picked by keywords).
+
+What it changes in the game: nothing (documents and a tool).
+
+Port: section 2 of `docs/HUMAN_TESTS.md` holds for Udo's Revenge too.
+Run the tool again after `docs/LIBRARIES.md` changes
+(`--check` exits 1 when the list is stale).
