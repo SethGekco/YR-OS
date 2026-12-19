@@ -14,6 +14,7 @@
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "object/objectclass.h"
 #include "platform/stricmp.h"
@@ -384,8 +385,10 @@ void Read_Warhead_Keys(WarheadTypeClass const * warhead, INIClass * ini)
 		"Crit.AnimList.PickRandom", "Crit.AnimOnAffectedTargets", "Crit.SuppressWhenIntercepted"};
 	bool const third = Delta_Series() >= 3;
 	auto const given = [&](char const * name) { return ini->Exists(section, name); };
+	// LIBRARY Delta6 (Phobos 0.5): two Crit keys renamed.
 	if (std::none_of(std::begin(names), std::end(names), given)
-		&& !(third && std::any_of(std::begin(names3), std::end(names3), given))) {
+		&& !(third && std::any_of(std::begin(names3), std::end(names3), given))
+		&& !Delta6::Given(ini, section, "Crit.AffectsTarget") && !Delta6::Given(ini, section, "Crit.AffectsBelowPercent")) {
 		return;
 	}
 	WarheadKeys & keys = Warheads[warhead];
@@ -395,7 +398,7 @@ void Read_Warhead_Keys(WarheadTypeClass const * warhead, INIClass * ini)
 		: ini->ReadDouble(section, "Crit.Chance", keys.CritChance);
 	keys.CritExtraDamage = ini->ReadInteger(section, "Crit.ExtraDamage", keys.CritExtraDamage);
 	char value[512];
-	if (ini->ReadString(section, "Crit.Affects", "", value, sizeof(value)) > 0) {
+	if (ini->ReadString(section, Delta6::Key(ini, section, "Crit.AffectsTarget", "Crit.Affects"), "", value, sizeof(value)) > 0) {
 		keys.CritAffects = Read_Affects(value);
 	}
 	if (ini->ReadString(section, "Crit.AnimList", "", value, sizeof(value)) > 0) {
@@ -419,7 +422,8 @@ void Read_Warhead_Keys(WarheadTypeClass const * warhead, INIClass * ini)
 		char * const name = Trim(value);
 		keys.CritWarhead = Is_None(name) ? nullptr : WarheadTypeClass::FindOrAllocate(name);
 	}
-	keys.CritBelow = Read_Share(ini, section, "Crit.AffectBelowPercent", keys.CritBelow);
+	keys.CritBelow = Read_Share(ini, section, Delta6::Key(ini, section, "Crit.AffectsBelowPercent", "Crit.AffectBelowPercent"),
+		keys.CritBelow);
 	if (ini->Exists(section, "Crit.AnimList.PickRandom")) {
 		keys.CritAnimRandom = ini->ReadBool(section, "Crit.AnimList.PickRandom", keys.CritAnimRandom == 1) ? 1 : 0;
 	}

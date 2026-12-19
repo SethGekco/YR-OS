@@ -39,6 +39,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "parasite/parasiteclass.h"
@@ -490,7 +491,9 @@ void Read_Transport(TechnoTypeClass const * type, INIClass * ini)
 		"PassengerDeletion.SoylentAllowedHouses", "PassengerDeletion.DisplaySoylent",
 		"PassengerDeletion.DisplaySoylentToHouses", "PassengerDeletion.DisplaySoylentOffset",
 		"PassengerDeletion.UnderEMP", "OpenTopped.ShareTransportTarget"};
-	bool const keyed = std::any_of(std::begin(names), std::end(names), [&](char const * name) { return ini->Exists(section, name); });
+	// LIBRARY Delta6 (Phobos 0.5): AutoFire= renamed.
+	bool const keyed = std::any_of(std::begin(names), std::end(names), [&](char const * name) { return ini->Exists(section, name); })
+		|| Delta6::Given(ini, section, "AutoTargetOwnPosition") || Delta6::Given(ini, section, "AutoTargetOwnPosition.Self");
 	if (!keyed) {
 		return;
 	}
@@ -511,8 +514,9 @@ void Read_Transport(TechnoTypeClass const * type, INIClass * ini)
 	}
 	keys.SyncOwner = ini->ReadBool(section, "Passengers.SyncOwner", keys.SyncOwner);
 	keys.RevertOnExit = ini->ReadBool(section, "Passengers.SyncOwner.RevertOnExit", keys.RevertOnExit);
-	keys.AutoFire = ini->ReadBool(section, "AutoFire", keys.AutoFire);
-	keys.AutoFireSelf = ini->ReadBool(section, "AutoFire.TargetSelf", keys.AutoFireSelf);
+	keys.AutoFire = ini->ReadBool(section, Delta6::Key(ini, section, "AutoTargetOwnPosition", "AutoFire"), keys.AutoFire);
+	keys.AutoFireSelf = ini->ReadBool(section,
+		Delta6::Key(ini, section, "AutoTargetOwnPosition.Self", "AutoFire.TargetSelf"), keys.AutoFireSelf);
 	keys.RangeBonus = ini->ReadInteger(section, "OpenTopped.RangeBonus", keys.RangeBonus);
 	if (ini->Exists(section, "OpenTopped.DamageMultiplier")) {
 		keys.HasDamageMultiplier = true;

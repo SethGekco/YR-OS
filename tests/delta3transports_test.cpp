@@ -368,6 +368,30 @@ void TestAutoFire(HouseClass & house)
 	Series(Library::Id::Delta2);
 	Library::Delta3::Update_Techno(&unit);
 	CheckIs("delta2: gamemd's", unit.TargetsSet, 2);
+
+	// Phobos 0.5 renamed them AutoTargetOwnPosition= and .Self=: read
+	// from Delta 6 only.
+	UnitTypeClass & renamed = *new UnitTypeClass("D3XRENAMED"); // kept
+	CCINIClass newer;
+	newer.WriteString("D3XRENAMED", "AutoTargetOwnPosition", "yes");
+	newer.WriteString("D3XRENAMED", "AutoTargetOwnPosition.Self", "yes");
+	unit.Type = &renamed;
+	Series(Library::Id::Delta5);
+	Read(newer, {&renamed});
+	Library::Delta3::Update_Techno(&unit);
+	CheckIs("delta5: the new names not read", unit.TargetsSet, 2);
+	Series(Library::Id::Delta6);
+	Read(newer, {&renamed});
+	unit.LastTargetSet = nullptr;
+	Library::Delta3::Update_Techno(&unit);
+	Check("delta6: AutoTargetOwnPosition.Self=, itself", unit.TargetsSet == 3 && unit.LastTargetSet == &unit);
+	Series(Library::Id::Delta6);
+	Read(ini, {&self});
+	unit.Type = &self;
+	unit.LastTargetSet = nullptr;
+	Library::Delta3::Update_Techno(&unit);
+	Check("delta6: the old names still read", unit.TargetsSet == 4 && unit.LastTargetSet == &unit);
+	unit.Type = &cell;
 }
 
 void TestAutoDeath(HouseClass & house)

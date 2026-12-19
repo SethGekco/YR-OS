@@ -28,6 +28,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
 #include "library/delta3.h"
+#include "library/delta6.h"
 #include "library/gamma11.h"
 #include "platform/stricmp.h"
 #include "super/superclass.h"
@@ -112,8 +113,11 @@ bool Read_Pair(INIClass * ini, char const * section, char const * prefix, int fa
 		}
 	}
 	pair.Houses = fallback;
+	// LIBRARY Delta6 (Phobos 0.5): renamed ConvertN.AffectsHouse=.
 	std::snprintf(key, sizeof(key), "%s.AffectedHouses", prefix);
-	if (ini->ReadString(section, key, "", value, sizeof(value)) > 0) {
+	char newer[64];
+	std::snprintf(newer, sizeof(newer), "%s.AffectsHouse", prefix);
+	if (ini->ReadString(section, Delta6::Key(ini, section, newer, key), "", value, sizeof(value)) > 0) {
 		int const mask = Delta3::House_Mask(value);
 		if (mask >= 0) {
 			pair.Houses = mask;

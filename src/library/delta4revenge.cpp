@@ -15,6 +15,7 @@
 
 #include "ini/iniclass.h"
 #include "library/delta3.h"
+#include "library/delta6.h"
 #include "platform/stricmp.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -120,7 +121,7 @@ void Read_Revenge_Keys(TechnoTypeClass const * type, INIClass * ini)
 	}
 	char const * const section = type->ID;
 	if (revenges.count(type) == 0 && !ini->Exists(section, "RevengeWeapon")
-		&& !ini->Exists(section, "RevengeWeapon.AffectsHouses")) {
+		&& !ini->Exists(section, "RevengeWeapon.AffectsHouses") && !Delta6::Given(ini, section, "RevengeWeapon.AffectsHouse")) {
 		return;
 	}
 	Revenge_Keys & keys = revenges[type];
@@ -128,7 +129,9 @@ void Read_Revenge_Keys(TechnoTypeClass const * type, INIClass * ini)
 	if (ini->ReadString(section, "RevengeWeapon", "", value, sizeof(value)) > 0) {
 		keys.Weapon = Platform_Stricmp(value, "none") == 0 ? nullptr : WeaponTypeClass::FindOrAllocate(value);
 	}
-	if (ini->ReadString(section, "RevengeWeapon.AffectsHouses", "", value, sizeof(value)) > 0) {
+	// LIBRARY Delta6 (Phobos 0.5): renamed RevengeWeapon.AffectsHouse=.
+	if (ini->ReadString(section, Delta6::Key(ini, section, "RevengeWeapon.AffectsHouse", "RevengeWeapon.AffectsHouses"), "",
+			value, sizeof(value)) > 0) {
 		int const mask = Delta3::House_Mask(value);
 		if (mask != -1) {
 			keys.Houses = mask;

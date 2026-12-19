@@ -23,6 +23,7 @@
 #include "library/alpha8.h"
 #include "library/delta2.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
@@ -416,7 +417,10 @@ void Read_Warhead(WarheadTypeClass const * warhead, INIClass * ini)
 		"DetonateOnAllMapObjects.RequireVerses", "NotHuman.DeathSequence", "AllowDamageOnSelf", "DecloakDamagedTargets",
 		"ShakeIsLocal", "LaunchSW", "LaunchSW.RealLaunch", "LaunchSW.IgnoreInhibitors", "LaunchSW.IgnoreDesignators",
 		"LaunchSW.DisplayMoney", "LaunchSW.DisplayMoney.Houses", "LaunchSW.DisplayMoney.Offset"};
-	if (std::none_of(std::begin(names), std::end(names), [&](char const * name) { return ini->Exists(section, name); })) {
+	// LIBRARY Delta6 (Phobos 0.5): the DetonateOnAllMapObjects keys renamed.
+	if (std::none_of(std::begin(names), std::end(names), [&](char const * name) { return ini->Exists(section, name); })
+		&& !Delta6::Given(ini, section, "DetonateOnAllMapObjects.AffectsTarget")
+		&& !Delta6::Given(ini, section, "DetonateOnAllMapObjects.AffectsHouse")) {
 		return;
 	}
 	Keys & keys = warheads[warhead];
@@ -436,10 +440,14 @@ void Read_Warhead(WarheadTypeClass const * warhead, INIClass * ini)
 		keys.MoneyOffsetY = comma != nullptr ? std::atoi(comma + 1) : 0;
 	}
 	keys.OnAll = ini->ReadBool(section, "DetonateOnAllMapObjects", keys.OnAll);
-	if (ini->ReadString(section, "DetonateOnAllMapObjects.AffectTargets", "", value, sizeof value) > 0) {
+	if (ini->ReadString(section,
+			Delta6::Key(ini, section, "DetonateOnAllMapObjects.AffectsTarget", "DetonateOnAllMapObjects.AffectTargets"), "",
+			value, sizeof value) > 0) {
 		keys.OnAllTargets = Read_Targets(value);
 	}
-	if (ini->ReadString(section, "DetonateOnAllMapObjects.AffectHouses", "", value, sizeof value) > 0) {
+	if (ini->ReadString(section,
+			Delta6::Key(ini, section, "DetonateOnAllMapObjects.AffectsHouse", "DetonateOnAllMapObjects.AffectHouses"), "",
+			value, sizeof value) > 0) {
 		int const mask = House_Mask(value);
 		if (mask != -1) {
 			keys.OnAllHouses = mask;

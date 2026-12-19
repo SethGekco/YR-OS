@@ -49,6 +49,7 @@
 #include "ini/iniclass.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta6.h"
 #include "library/gamma9.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -569,7 +570,7 @@ void Read_Detonation_Keys(WarheadTypeClass const * warhead, INIClass * ini)
 		"SplashList.ScatterMax", "CreateAnimsOnZeroDamage", "Conventional.IgnoreUnits", "Crit.AffectsHouses",
 		"Crit.Warhead.FullDetonation", "Crit.AnimList.CreateAll", "Crit.ActiveChanceAnims", "DebrisAnims",
 		"Debris.Conventional", "Rocker.AmplitudeMultiplier", "Rocker.AmplitudeOverride"};
-	bool any = warheads.count(warhead) != 0;
+	bool any = warheads.count(warhead) != 0 || Delta6::Given(ini, section, "Crit.AffectsHouse");
 	for (char const * name : names) {
 		any = any || ini->Exists(section, name);
 	}
@@ -582,7 +583,9 @@ void Read_Detonation_Keys(WarheadTypeClass const * warhead, INIClass * ini)
 	keys.ZeroDamage = ini->ReadBool(section, "CreateAnimsOnZeroDamage", keys.ZeroDamage);
 	keys.IgnoreUnits = ini->ReadBool(section, "Conventional.IgnoreUnits", keys.IgnoreUnits);
 	char value[512];
-	if (ini->ReadString(section, "Crit.AffectsHouses", "", value, sizeof(value)) > 0) {
+	// LIBRARY Delta6 (Phobos 0.5): renamed Crit.AffectsHouse=.
+	if (ini->ReadString(section, Delta6::Key(ini, section, "Crit.AffectsHouse", "Crit.AffectsHouses"), "", value,
+			sizeof(value)) > 0) {
 		int const mask = Delta3::House_Mask(value);
 		if (mask >= 0) {
 			keys.CritHouses = mask;

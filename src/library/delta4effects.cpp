@@ -78,6 +78,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/delta3.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "platform/stricmp.h"
@@ -523,7 +524,9 @@ void Read_Type(EffectType & type, INIClass * ini)
 	if (ini->ReadString(section, "RevengeWeapon", "", value, sizeof(value)) > 0) {
 		type.Revenge = Platform_Stricmp(value, "none") == 0 ? nullptr : WeaponTypeClass::FindOrAllocate(value);
 	}
-	if (ini->ReadString(section, "RevengeWeapon.AffectsHouses", "", value, sizeof(value)) > 0) {
+	// LIBRARY Delta6 (Phobos 0.5): the two AffectsHouses keys renamed.
+	if (ini->ReadString(section, Delta6::Key(ini, section, "RevengeWeapon.AffectsHouse", "RevengeWeapon.AffectsHouses"), "",
+			value, sizeof(value)) > 0) {
 		int const mask = Delta3::House_Mask(value);
 		type.RevengeHouses = mask >= 0 ? mask : type.RevengeHouses;
 	}
@@ -533,7 +536,8 @@ void Read_Type(EffectType & type, INIClass * ini)
 	}
 	type.ReflectDetonate = ini->ReadBool(section, "ReflectDamage.Warhead.Detonate", type.ReflectDetonate);
 	type.ReflectMultiplier = Read_Share(ini, section, "ReflectDamage.Multiplier", type.ReflectMultiplier);
-	if (ini->ReadString(section, "ReflectDamage.AffectsHouses", "", value, sizeof(value)) > 0) {
+	if (ini->ReadString(section, Delta6::Key(ini, section, "ReflectDamage.AffectsHouse", "ReflectDamage.AffectsHouses"), "",
+			value, sizeof(value)) > 0) {
 		int const mask = Delta3::House_Mask(value);
 		type.ReflectHouses = mask >= 0 ? mask : type.ReflectHouses;
 	}

@@ -995,3 +995,53 @@ Checked: `delta4_test` and `library_test` (native) pass.
 
 Port: add the id and series as for Delta 5. Each row arrives with its own
 entry here as it is built.
+
+### Delta 6: read the keys Phobos 0.5 renamed (2026-12-19)
+
+**Files.**
+- `src/library/delta6.h`, `src/library/delta6.cpp`: `Delta6::Key` and
+  `Delta6::Given`.
+- Readers: `src/library/delta2warheads.cpp`, `delta3warheads.cpp`,
+  `delta3transports.cpp`, `delta3limbo.cpp`, `delta4warheads.cpp`,
+  `delta4revenge.cpp`, `delta4effects.cpp`, `delta4convert.cpp`.
+- Tests: `tests/delta4_test.cpp`, `tests/delta3transports_test.cpp`.
+- Docs: `docs/LIBRARIES.md` (19 Delta 6 rows built).
+
+**Cause.** Phobos 0.5 renamed 16 keys "for consistency". The old names
+are still read, a warning goes to debug.log, and the new name wins when
+both are in a section.
+
+**The rule.** With Delta 6, each reader asks `Delta6::Key(ini, section,
+new, old)` for the name to read:
+- the new name, unless only the old one is in that section;
+- in that case the old name, with a line in debug.log.
+
+Before Delta 6, the reader keeps the old name. Readers that skip a section
+holding none of their keys also accept the new names
+(`Delta6::Given`).
+
+**The renames read now:**
+- `AutoFire` and `.TargetSelf` → `AutoTargetOwnPosition` and `.Self`;
+- the `DetonateOnAllMapObjects.AffectTargets/AffectHouses` →
+  `.AffectsTarget/.AffectsHouse`;
+- `Crit.Affects` → `Crit.AffectsTarget`, `Crit.AffectBelowPercent` →
+  `Crit.AffectsBelowPercent`, `Crit.AffectsHouses` → `Crit.AffectsHouse`;
+- `RevengeWeapon.AffectsHouses` and `ReflectDamage.AffectsHouses` →
+  `.AffectsHouse`;
+- `ConvertN.AffectedHouses` → `ConvertN.AffectsHouse`;
+- `LimboKill.Affected` → `LimboKill.AffectsHouse`. Delta 3 reads
+  `LimboKill.Affects`, Delta 4 and 5 `LimboKill.Affected`.
+
+Not read yet: the AttachEffect `AffectTargets` and KillWeapon renames.
+They belong to 0.5 features that will be built under their new names.
+
+**What it changes in the game:** only with Delta 6 chosen. A 0.5 mod's
+renamed keys take effect. A mod with the old names behaves as before.
+
+**Checked:** native and win32 builds pass for `delta4_test`,
+`delta3transports_test`, `delta2warheads_test`, `delta3warheads_test`,
+`delta3limbo_test`, `delta4_effects_test` and `delta4_convert_test`. Nothing
+was checked in a game.
+
+**Port:** yes, with Delta 6. It is one helper, plus one changed name
+lookup at each reader.

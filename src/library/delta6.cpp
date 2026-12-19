@@ -3,7 +3,9 @@
 
 #include "library/delta6.h"
 
+#include "ini/iniclass.h"
 #include "library/library.h"
+#include "runtime/debuglog.h"
 
 namespace Library {
 namespace Delta6 {
@@ -11,6 +13,23 @@ namespace Delta6 {
 bool In_Series()
 {
 	return Delta_Series() >= 6;
+}
+
+char const * Key(INIClass * ini, char const * section, char const * newer, char const * older)
+{
+	if (!In_Series()) {
+		return older;
+	}
+	if (ini == nullptr || section == nullptr || ini->Exists(section, newer) || !ini->Exists(section, older)) {
+		return newer;
+	}
+	Debug::Log("Delta 6: [%s] %s= is the old name of %s=; read as such\n", section, older, newer);
+	return older;
+}
+
+bool Given(INIClass * ini, char const * section, char const * newer)
+{
+	return In_Series() && ini != nullptr && section != nullptr && ini->Exists(section, newer);
 }
 
 } // namespace Delta6

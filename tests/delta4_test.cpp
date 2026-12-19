@@ -65,6 +65,7 @@
 #include <cmath>
 #include <initializer_list>
 #include <cstdio>
+#include <string>
 #include <cstring>
 #include <memory>
 #include <vector>
@@ -155,6 +156,22 @@ void TestSeries()
 	Check("Delta6: the name", Library::Find("Delta6") == Library::Id::Delta6);
 	Series(Library::Id::Delta5);
 	Check("Delta5: not Delta 6", !Library::Delta6::In_Series());
+	// The renamed keys (Phobos 0.5): before Delta 6 the old name; from it
+	// the new, the old one read when only it is given.
+	CCINIClass renames;
+	renames.WriteString("D6OLD", "Crit.Affects", "all");
+	renames.WriteString("D6BOTH", "Crit.Affects", "all");
+	renames.WriteString("D6BOTH", "Crit.AffectsTarget", "none");
+	auto const key = [&](char const * section) {
+		return std::string(Library::Delta6::Key(&renames, section, "Crit.AffectsTarget", "Crit.Affects"));
+	};
+	Check("Delta5: the old name", key("D6BOTH") == "Crit.Affects");
+	Series(Library::Id::Delta6);
+	Check("Delta6: only the old given: the old", key("D6OLD") == "Crit.Affects");
+	Check("Delta6: both given: the new", key("D6BOTH") == "Crit.AffectsTarget");
+	Check("Delta6: neither: the new", key("D6NONE") == "Crit.AffectsTarget");
+	Check("Delta6: Given", Library::Delta6::Given(&renames, "D6BOTH", "Crit.AffectsTarget")
+		&& !Library::Delta6::Given(&renames, "D6OLD", "Crit.AffectsTarget"));
 	Library::Clear();
 }
 
