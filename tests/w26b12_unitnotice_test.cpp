@@ -8,12 +8,15 @@
 // bullets, credits its manipulator or the house that chrono-warped it, and
 // goes. The bullet class is registered with a creator that counts the
 // requests and fails them, so no bullet is made. Expected values by hand
-// from the disassembly.
+// from the disassembly. Library Delta 4 (Phobos 0.4): a jumpjet
+// harvester or weeder that tells its war factory it is out is given
+// Harvest (Mines_On_Leaving) instead of heading off or scattering.
 // VERIFIES 0x746100
 #include "w12a_typerules.h"
 
 #include "bullettype/bullettypeclass.h"
 #include "house/houseclass.h"
+#include "library/library.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
@@ -76,6 +79,10 @@ struct Vehicle : FakeUnit
 		Killer = destroyer;
 	}
 	void UnInit() override { Log += "uninit;"; }
+	void QueueMission(Mission mission, bool start) override
+	{
+		Log += mission == Mission::Harvest ? (start ? "harvest+;" : "harvest-;") : "queue-other;";
+	}
 	// No map: the height above the ground is the test's.
 	int GetHeight() const override { return 0; }
 	AbstractClass * Headed = nullptr;
@@ -216,6 +223,44 @@ int main()
 	Check("jumpjet held: the 0x117B case", unit->Receive_Notice(0x117B, 0) && Log == "unloaded;scatter;"
 		&& bulletsAsked == 0);
 	unit->RadioLinks.Items[0] = nullptr;
+
+	// LIBRARY Delta4 (Phobos 0.4): a jumpjet harvester (or weeder) out of
+	// its factory is given Harvest at once, nothing else; before Delta 4,
+	// or a vehicle that harvests nothing, gamemd's way.
+	unit->IsAttackedByLocomotor = false;
+	unit->RadioLinks.Items[0] = other;
+	type->Harvester = true;
+	auto const leaves = [&](Library::Id id, bool select) {
+		Reset();
+		Library::Clear();
+		if (select) {
+			Library::Select(id);
+		}
+		unit->RadioLinks.Items[0] = other;
+		unit->ArchiveTarget = target;
+		unit->Destination = other;
+		unit->Headed = nullptr;
+		return unit->Receive_Notice(0x117B, 0);
+	};
+	Check("delta4 harvester: none, heads for the archive target (gamemd)",
+		leaves(Library::Id::Delta4, false) && Log == "unloaded;dest+;" && unit->Headed == target);
+	Check("delta4 harvester: Delta3, the same", leaves(Library::Id::Delta3, true) && Log == "unloaded;dest+;");
+	Check("delta4 harvester: goes mining", leaves(Library::Id::Delta4, true) && Log == "unloaded;harvest+;"
+		&& unit->Headed == nullptr && unit->Destination == other);
+	type->Harvester = false;
+	type->Weeder = true;
+	Check("delta4 weeder: goes mining", leaves(Library::Id::Delta4, true) && Log == "unloaded;harvest+;");
+	type->Weeder = false;
+	Check("delta4 not a harvester: heads off", leaves(Library::Id::Delta4, true) && Log == "unloaded;dest+;");
+	unit->ArchiveTarget = nullptr;
+	Reset();
+	Check("delta4 not a harvester, no archive: scatters", unit->Receive_Notice(0x117B, 0) && Log == "unloaded;scatter;");
+	type->Harvester = true;
+	unit->RadioLinks.Items[0] = nullptr;
+	Reset();
+	Check("delta4 harvester, no link: ignored", !unit->Receive_Notice(0x117B, 0) && Log.empty());
+	type->Harvester = false;
+	Library::Clear();
 
 	Platform_ClearComClasses();
 	if (failures != 0) {

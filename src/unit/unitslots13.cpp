@@ -461,6 +461,14 @@ bool UnitClass::Receive_Notice(int code, int value)
 	if ((Type->BalloonHover || Type->JumpJet) && code == 0x117B) { // +0x6C4; +0xD6A, +0xD94
 		if (HasAnyLink()) { // 0x65AE30
 			SendToFirstLink(RadioCommand::NotifyUnloaded); // slot 157, 8
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 (Phobos 0.4): a jumpjet harvester out of its
+				// war factory goes mining, as a driving one does.
+				if (Library::Delta4::Mines_On_Leaving(this)) {
+					QueueMission(Mission::Harvest, true); // slot 122
+					return true;
+				}
+			}
 			if (ArchiveTarget != nullptr && ArchiveTarget != Destination) { // +0x218, +0x5A4
 				SetDestination(ArchiveTarget, true); // slot 288
 				return true;

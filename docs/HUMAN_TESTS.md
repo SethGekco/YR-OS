@@ -92,6 +92,12 @@ Delta 4 series):
   that is busy or far away waits on the water near it, then unloads.
   The original sent it to wait on land, sometimes too far to ever come
   back.
+- **Jumpjet harvesters from the war factory.** A harvester with
+  Locomotor=Jumpjet built at your war factory goes mining as soon as it
+  is out, as a wheeled one does. In the original it flew off (to the
+  rally point, or a step aside) and then waited on guard. Check it with
+  and without BalloonHover=yes, and that it then really harvests and
+  docks: only its orders out of the factory are tested.
 
 ## 2. What only a person can judge (all of YR OS)
 
@@ -136,7 +142,7 @@ Delta 4 series):
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the 21 Delta 4 rows still being built, and Delta 5
+Not on that list: the 20 Delta 4 rows still being built, and Delta 5
 to 7 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

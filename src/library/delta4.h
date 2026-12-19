@@ -1055,6 +1055,13 @@ bool Both_Levels();
 // Normal zone (a land cell, perhaps out of the refinery's reach). Else
 // false.
 bool Waits_As_Itself(UnitClass const * unit, BuildingClass const * dock);
+// Mines_On_Leaving (UnitClass::Receive_Notice, notice 0x117B; 0.4's
+// fix): from Delta 4 true for a Harvester= or Weeder= vehicle: a jumpjet
+// one that has told its war factory it is out (while climbing out) is
+// given Harvest, as a driving one is at the factory's exit
+// (UnitClass::UpdatePosition). gamemd heads for the ArchiveTarget or
+// scatters, and a player's harvester then guards. Else false.
+bool Mines_On_Leaving(UnitClass const * unit);
 // Palette_Count (ScenarioClass::RecalcLighting, UpdateHashPalLighting;
 // 0.4's fix): from Delta 4 a Palette= scheme list is retinted whole (its
 // `listed` schemes, two to a colour); gamemd stopped at the count of

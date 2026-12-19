@@ -395,3 +395,38 @@ subject to it when shared (shared under the GPL, with its source).
 `tools/setup/` and `tools/release.sh` work for Udo's Revenge with its
 own executable; the plugin guide applies as it is.
 
+### Add the Delta 4 fix for jumpjet harvesters leaving the war factory (2026-12-19)
+
+Files: `src/unit/unitslots13.cpp` (`UnitClass::Receive_Notice`),
+`src/library/delta4fixes.cpp`, `src/library/delta4.h`
+(`Library::Delta4::Mines_On_Leaving`),
+`tests/w26b12_unitnotice_test.cpp`, `docs/LIBRARIES.md`,
+`docs/HUMAN_TESTS.md`.
+
+Phobos 0.4: "jumpjet harvester cannot automatically go mining when
+leaving the weapons factory". A war factory sends a vehicle whose
+locomotor is not Drive, Tunnel or Teleport to the cell 4 right and 1
+down of it, still linked and tethered. A driving harvester tells the
+factory it is out from `UnitClass::UpdatePosition(2)` (0x739EC0) and is
+given Harvest there. A jumpjet is told it is out while it climbs
+(`JumpjetLocomotionClass::Process_Ascending` sends notice 0x117B), and
+gamemd's answer (0x746100) tells the factory NotifyUnloaded, then heads
+for the ArchiveTarget or aborts its motion and scatters: no Harvest.
+Idle afterwards (`UnitClass::EnterIdleMode`, 0x738970), a harvester
+gets Harvest only for a computer's house or when it stands on its ore,
+so a player's jumpjet harvester guarded beside the factory. With Delta
+4 chosen, a Harvester= or Weeder= vehicle gets
+`QueueMission(Mission::Harvest, true)` right after the NotifyUnloaded
+and nothing else (a weeder too, as `UpdatePosition` treats both). Other
+vehicles, and every vehicle without Delta 4, are as gamemd.
+
+What it changes in the game: nothing without Delta 4. With it, jumpjet
+harvesters out of the war factory start mining.
+
+Checked: native and win32 builds of `w26b12_unitnotice_test` pass
+(gamemd, Delta 3, Delta 4 harvester and weeder, a non-harvester with
+and without an ArchiveTarget, no link); the native jumpjet, notice,
+harvest and Delta 4 tests pass. Not checked in a game.
+
+Port: yes, if Udo's Revenge has the Delta 4 library: the one branch in
+the 0x117B case of `UnitClass::Receive_Notice`.

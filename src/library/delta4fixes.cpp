@@ -191,6 +191,15 @@
 //   refinery on water, which can be out of the refinery's reach
 //   (HarvesterTooFarDistance): the harvester went there and waited for
 //   good instead of coming back to unload.
+// - A jumpjet harvester (or weeder) climbing out of its war factory goes
+//   mining (UnitClass::Receive_Notice; Mines_On_Leaving). The jumpjet
+//   locomotor tells the vehicle it is out while it climbs (notice
+//   0x117B), not on landing; gamemd's answer tells the factory and then
+//   heads for the ArchiveTarget or scatters, where a driving harvester
+//   leaving its factory (UnitClass::UpdatePosition) is given Harvest. Its
+//   idle mission afterwards (UnitClass::EnterIdleMode) is Harvest only for
+//   a computer's harvester or one standing on its ore: a player's waited
+//   on guard beside the factory.
 
 #include "library/delta4.h"
 
@@ -693,6 +702,11 @@ bool Waits_As_Itself(UnitClass const * unit, BuildingClass const * dock)
 	bool const amphibious = zone == 3 || zone == 4 || zone == 5; // AmphibiousDestroyer, AmphibiousCrusher, Amphibious
 	// WaterBound= is kept as the building type's SpeedType 5 (Float).
 	return amphibious && dock->Type->SpeedType == 5;
+}
+
+bool Mines_On_Leaving(UnitClass const * unit)
+{
+	return In_Series() && unit != nullptr && unit->Type != nullptr && (unit->Type->Harvester || unit->Type->Weeder);
 }
 
 bool Deploy_Here(UnitClass * unit, CoordStruct const & at)
