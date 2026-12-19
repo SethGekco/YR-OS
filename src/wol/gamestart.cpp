@@ -1,5 +1,6 @@
 // The internet game's start (wol/gamestart.h), wave 21w (WOL pass).
 
+#include "platform/systemcall.h"
 #include "wol/gamestart.h"
 
 #include "game/game.h"
@@ -156,7 +157,7 @@ void WOL::Mark_Node_Connected(int node)
 
 // The verification dialog's procedure (in the ledger since wave 25b).
 // gamemd 0x793280 WOL::Verify_Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Verify_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Verify_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	switch (message) {
 	case 0xF: // WM_PAINT

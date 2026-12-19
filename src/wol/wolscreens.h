@@ -7,6 +7,7 @@
 // the log-in they need. Dialog procedures outside the ledger that are not
 // converted are pending seams of their own (runtime/pending.h).
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 namespace WOL {
@@ -59,8 +60,8 @@ int Run_Information();
 // "Software\Westwood\Yuri's Revenge\URL", value "Community" (up to
 // 0x200 bytes), opened (Launch_Browser, not confirmed) when it is read.
 // Everything else 0. Named by behavior.
-std::intptr_t Selection_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
-std::intptr_t Selection_Proc_Alt(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Selection_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Selection_Proc_Alt(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The information screen's procedure (0x799080 for the dialog 0x114;
 // a __stdcall DLGPROC outside the ledger, 2,770 bytes of code and its
@@ -98,7 +99,7 @@ std::intptr_t Selection_Proc_Alt(void * dialog, unsigned message, std::uintptr_t
 // nick, the box 0x6FF disabled and unchecked. 0x6FF: checked, the nick is
 // the auto-login persona; unchecked, the persona emptied when it is the
 // nick (lower-cased). Anything else 0. Named by behavior.
-std::intptr_t Information_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Information_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 
 // (?) TXT_FETCHING_SERVLIST in the waiting dialog (Show_Wait_Message, bit

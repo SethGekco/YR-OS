@@ -8,6 +8,7 @@
 // 0xF, 2 for the rest), to 0x6137D0. The strings it loads are its pieces'
 // names (0x83587C, 0x83588C, 0x83589C).
 
+#include "platform/systemcall.h"
 #include "library/gamma2uicolors.h"
 #include "library/library.h"
 #include "ui/ownerdraw.h"
@@ -71,7 +72,7 @@ void PieceName(char (&name)[0x28], char const * format, char letter, int height)
 } // namespace
 
 // gamemd 0x612B70 OwnerDraw::OwnerDrawButtonHandler(HWND, UINT, WPARAM, LPARAM)
-std::intptr_t OwnerDraw::OwnerDrawButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::OwnerDrawButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::uintptr_t const procedure = OldProcedure(window);
 	// The display and client rectangles, each zeroed before it is asked

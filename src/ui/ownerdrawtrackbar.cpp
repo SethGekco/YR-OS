@@ -4,6 +4,7 @@
 // jump table); the strings it loads are its pictures' names (0x835A00 to
 // 0x835A2C) and swprintf's "%d" (0x81B3D0).
 
+#include "platform/systemcall.h"
 #include "library/gamma2uicolors.h"
 #include "library/library.h"
 #include "ui/ownerdraw.h"
@@ -112,7 +113,7 @@ int ThumbFor(int track, int position, int range)
 } // namespace
 
 // gamemd 0x61D950 OwnerDraw::TrackBarHandler(HWND, UINT, WPARAM, LPARAM)
-std::intptr_t OwnerDraw::TrackBarHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::TrackBarHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	LTRBStruct client;  // what the stack held when the calls fail (see FIX TrackBarRectsUnset)
 	LTRBStruct unused;

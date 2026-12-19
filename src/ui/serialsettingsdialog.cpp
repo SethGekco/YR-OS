@@ -1,5 +1,6 @@
 // The serial settings editor (wave 24d, dialogs; serialsettingsdialog.h).
 
+#include "platform/systemcall.h"
 #include "ui/serialsettingsdialog.h"
 
 #include "ipx/nullmodemclass.h"
@@ -151,7 +152,7 @@ bool SerialSettingsDialog::Run(SerialSettingsType * settings)
 
 // gamemd 0x695760 SerialSettingsDialog::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 // Read from the disassembly; its jump table (0x695B9C) follows it.
-std::intptr_t SerialSettingsDialog::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK SerialSettingsDialog::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const standard = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
 	if (standard != 0) {

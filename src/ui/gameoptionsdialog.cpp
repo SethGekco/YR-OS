@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "ui/gameoptionsdialog.h"
 
 #include "event/eventclass.h"
@@ -147,7 +148,7 @@ void GameOptionsDialog::Run()
 }
 
 // gamemd 0x4F11B0 GameOptionsDialog::Procedure(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t GameOptionsDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK GameOptionsDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
 	if (handled != 0) {

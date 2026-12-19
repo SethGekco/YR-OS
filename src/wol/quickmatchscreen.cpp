@@ -1,5 +1,6 @@
 // The quick match screen (wol/quickmatchscreen.h), wave 24w.
 
+#include "platform/systemcall.h"
 #include "wol/quickmatchscreen.h"
 
 #include "game/globals.h"
@@ -107,7 +108,7 @@ void Reset_Answer(unsigned answer)
 } // namespace
 
 // gamemd 0x7A2110 WOL::Quick_Match_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Quick_Match_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Quick_Match_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	switch (message) {
 	case 0x2: // WM_DESTROY

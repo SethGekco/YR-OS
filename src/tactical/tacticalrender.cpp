@@ -146,11 +146,16 @@ RectangleStruct VisibleCellBox(TacticalClass const & tactical, CellClass const *
 // The frames left on a timer (the executable's inline copy).
 int TimeLeft(CDTimerClass const & timer)
 {
-	if (timer.StartTime == -1) {
-		return timer.TimeLeft;
+	int const remain = timer.TimeLeft;
+	if (timer.StartTime != -1) {
+		int const passed = Unsorted::CurrentFrame - timer.StartTime; // 0xA8ED84
+		if (passed < remain) {
+			return remain - passed;
+		} else {
+			return 0;
+		}
 	}
-	int const passed = Unsorted::CurrentFrame - timer.StartTime; // 0xA8ED84
-	return passed < timer.TimeLeft ? timer.TimeLeft - passed : 0;
+	return remain;
 }
 
 } // namespace

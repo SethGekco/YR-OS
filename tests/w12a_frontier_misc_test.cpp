@@ -1,6 +1,6 @@
 // FootClass, TechnoClass, HouseClass and DisplayClass functions from the
 // frontier list (wave 12a, item 4).
-// VERIFIES 0x4DE630 (FootClass::EnterAsPassenger)
+// VERIFIES 0x4DE630 (FootClass::AddPassenger)
 // VERIFIES 0x4DE670 (FootClass::RemovePassenger)
 // VERIFIES 0x629E90 (FootClass::CreateWakes)
 // VERIFIES 0x53C450 (TechnoClass::CanBePermaMindControlled)
@@ -107,10 +107,10 @@ void TestPassengers()
 
 	// The first one aboard a Gunner type mans the weapon; the second does
 	// not.
-	ifv.FootClass::EnterAsPassenger(&first);
+	ifv.FootClass::AddPassenger(&first);
 	Check("enter: aboard", ifv.Passengers.NumPassengers == 1 && ifv.Passengers.FirstPassenger == &first);
 	Check("enter: the first is the gunner", ifv.Received.size() == 1 && ifv.Received[0] == &first);
-	ifv.FootClass::EnterAsPassenger(&second);
+	ifv.FootClass::AddPassenger(&second);
 	Check("enter: two aboard, no second gunner", ifv.Passengers.NumPassengers == 2 && ifv.Received.size() == 1);
 
 	// Leaving: no gunner change while one is still aboard; the last one
@@ -128,7 +128,7 @@ void TestPassengers()
 
 	// Not a Gunner type: neither slot.
 	type.Gunner = false;
-	ifv.FootClass::EnterAsPassenger(&first);
+	ifv.FootClass::AddPassenger(&first);
 	ifv.FootClass::RemovePassenger(&first);
 	Check("not a gunner type: aboard and out, no gunner calls", ifv.Received.size() == 1 && ifv.GunnersRemoved == 2
 		&& ifv.Passengers.NumPassengers == 0);

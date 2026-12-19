@@ -5,6 +5,7 @@
 // initialization run before the first menu. Free functions named by
 // behavior after their log lines and files.
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 struct AudioController;
@@ -84,7 +85,7 @@ void Show_Legal_Screen();
 // Windows Help; WM_MOVING keeps it on the screen (Game::OnWindowMoving).
 // `lParam` of WM_INITDIALOG is the list (a DynamicVectorClass<CCINIClass
 // *>). A dialog procedure (__stdcall).
-std::intptr_t RulesChooserProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK RulesChooserProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The machine's rating, 1 to 10 (worked out once, then kept in
 // MachineRating; -1 there until then): the lowest of four. The processor:
@@ -244,7 +245,7 @@ void About_Dialog();
 // control 0x71D (0x4B2); WM_COMMAND from 0x683, 0x684, 0x578, 0x686,
 // 0x55C and 0x3EE sets the answer to 1 to 6; 0 for everything. A dialog
 // procedure (__stdcall).
-std::intptr_t MainMenuProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK MainMenuProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // One of the main menu's typed cheats (YRpp CheatData; the field names
 // are YRpp's): the flag flipped and the word that flips it.
@@ -494,7 +495,7 @@ bool Save_Recording_Values(CCFileClass & file);
 // with 0 for IDCANCEL (2), 1 for the button 0x53A, 2 for 0x53B (the whole
 // wParam compared). 0 for every message. Named by behavior; nothing in
 // the executable refers to it.
-std::intptr_t Three_Button_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Three_Button_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The movie player's options reset: VQAClass::ClearOptions, then
 // SetOption(0). Named by behavior; nothing in the executable calls it.
@@ -554,9 +555,9 @@ void Reset_Movie_Options();
 //   Converted in wave 24a.
 // Dialog procedures (__stdcall). The first three converted in wave 23b
 // (middle range), named by behavior.
-std::intptr_t Single_Player_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
-std::intptr_t Extras_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
-std::intptr_t Movie_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Single_Player_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Extras_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Movie_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 std::intptr_t Campaign_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) What the campaign menu's DWL_USER points at (Select_Game's stack):

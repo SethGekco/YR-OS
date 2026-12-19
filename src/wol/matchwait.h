@@ -4,6 +4,7 @@
 // which the quick match screen (0x79FC40) opens modeless while the match
 // is set up (UI::BeginDialog with no parameter).
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 namespace WOL {
@@ -19,6 +20,6 @@ namespace WOL {
 // and WM_DRAWITEM (OwnerDraw::DrawItem) 1. WM_COMMAND from the cancel
 // button 0x5C0: EventAbort set and the dialog closed with 0x5C0 (0).
 // Everything else 0. Named by behavior.
-std::intptr_t Match_Wait_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Match_Wait_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace WOL

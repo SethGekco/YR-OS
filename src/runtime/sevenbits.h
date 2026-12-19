@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/systemcall.h"
 
 // (?) A bit cursor over a byte buffer, bit 0 first: the reading and
 // writing steps of the seven-bit packing (Wstring::PackSevenBits, 0x4335E0,
@@ -9,15 +10,15 @@
 struct SevenBitCursor
 {
 	// At bit 0 of `at`; answers that bit.
-	bool StartRead(unsigned char const * at);
+	bool OPENYR_FASTCALL StartRead(unsigned char const * at);
 	// On to the next bit (the next byte after bit 7); answers it.
 	bool NextBit();
 	// At bit 0 of `at`, which is set to `first` whole.
-	void StartWrite(unsigned char * at, unsigned char first);
+	void OPENYR_FASTCALL StartWrite(unsigned char * at, unsigned char first);
 	// On to the next bit (the next byte, cleared, after bit 7), which
 	// `bit` shifted to it is or-ed into (any bits of `bit` above the
 	// first spill into the higher bits of the byte).
-	void PutBit(unsigned char bit);
+	void OPENYR_FASTCALL PutBit(unsigned char bit);
 
 	unsigned char * At = nullptr; // +0x00
 	unsigned char Bit = 0;        // +0x04

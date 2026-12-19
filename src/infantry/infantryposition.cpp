@@ -472,7 +472,7 @@ void InfantryClass::UpdatePosition(int how)
 				Transporter = techno; // +0x11C
 				// Slot 229: FootClass's body for every class a cell lists as
 				// a unit or an aircraft.
-				static_cast<FootClass *>(techno)->EnterAsPassenger(this); // 0x4DE630
+				techno->AddPassenger(this); // slot 229
 				Undiscover(); // slot 71
 				return;
 			}

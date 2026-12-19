@@ -5715,6 +5715,55 @@ translator first:
   reference_global and collect_refs turn `T & X::Name = Y;` into the
   object itself in the VC6 copy.
 
+Then the source, measured in a scratch copy of src first (each piece on
+the files it touches, then the whole tree), no gamemd function worse:
+
+- Virtual order. tools/vc6/vtorder.py HEADER CLASS sorts a class's new
+  virtuals by their `// Slot N (+0xOFF)` comments (a name's overloads
+  reversed, as VC6 lays them out); a comment over several declarations
+  whose slots are not adjacent is split first. ObjectClass slots 41 to 52
+  (12 of 78 places), TechnoClass 162 to 308 (128 of 129), FootClass from
+  309 (25 of 27), BuildingClass (6 of 10); by hand: Surface slots 1 to 8,
+  WinsockInterfaceClass, IPXGlobalConnClass's two Get_Packet overloads,
+  and SwizzleManagerClass's destructor, which is no slot in the
+  executable (no class deletes it through a base). BuildingTypeClass's
+  CanPlaceHere stays where it is: it is the override of TechnoTypeClass
+  slot 42, which that class does not declare yet.
+- TechnoClass slots 229, 236 and 237 were plain members: AddPassenger,
+  IsCloseEnoughToAttackCoords and IsCloseEnoughAuto are virtual now.
+  FootClass's EnterAsPassenger (0x4DE630, YRpp's name) is AddPassenger's
+  override and carries the base's name; UnitClass's Board, InfantryClass's
+  transport entry and gamma2thieves call the slot instead of choosing the
+  body by hand (the same bodies run).
+- Timers: 16 file-local helpers have Westwood's shape (the time left read
+  first, then the elapsed time compared with it); IsIronCurtained 0x41BF40
+  compiles to the executable's bytes in that shape only.
+- Conventions (platform/systemcall.h, Microsoft's 32-bit compiler only;
+  the other builds keep their one convention): OPENYR_CALLBACK on 111
+  window and dialog procedures, child-window enumerators and thread
+  routines (each one's `ret` in the executable checked first: 16, 8, 4
+  bytes; UI::RegisterWindow(HWND, LPARAM) is no callback) and on the
+  platform's DialogProc, EnumChildProc, WindowProcedure and Thread_Create
+  routine types; OPENYR_FASTCALL on 75 members that are the audio
+  library's C functions in the executable (the object in ECX, the first
+  argument in EDX) and 5 others. translate.py now keeps a `using X = R
+  (MACRO *)(...)` alias: before, every OPENYR_SYSTEM_CALL alias was left
+  out of the VC6 copy.
+- Whole tree (build-vc6-t2 against build-vc6-t1): 5,655 -> 5,791 match,
+  6,478 -> 6,329 differ, 166 -> 174 unresolved, none worse; against the
+  12-12 baseline (build-vc6-all3) 5,463 -> 5,791, the two t1 had lost
+  back. vtables.py: 1,005 of 1,016 vtables agree in every known slot; left
+  are CStreamClass (its IStream base) and 10 the check pairs with the
+  wrong table (the secondary interfaces of AircraftClass and the
+  locomotors).
+
+Next, by re/verify/firstdiff.py and convention.py on build-vc6-t2: 2,128
+functions differ in their first byte (register choice and order: per
+function), 174 pop more than here and 106 have other parameters (static
+members that are thiscall members in the executable, NoInit constructors
+written as helpers, dropped unused arguments), 17 pop nothing (__cdecl in
+the executable), 7 virtual slots and 7 fastcall members left.
+
 ## Decisions of wave 33 (2026-12-07)
 
 Byte matching waits for the VC6 compiler (the owner has none yet; the

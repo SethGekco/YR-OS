@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "types/objecttypeclass.h"
 
 class AnimTypeClass;
@@ -132,7 +133,7 @@ public:
 	// the class factory (CoCreateInstance with BulletClass's class id,
 	// asked for IUnknown), then BulletClass::Construct with this type and
 	// the arguments. Null when the factory makes none.
-	BulletClass * CreateBullet(AbstractClass * target, TechnoClass * owner, int damage, WarheadTypeClass * warhead,
+	BulletClass * OPENYR_FASTCALL CreateBullet(AbstractClass * target, TechnoClass * owner, int damage, WarheadTypeClass * warhead,
 		int speed, bool bright);
 
 	// The spawn delay after scaling by the firer's ROF multipliers.

@@ -1,6 +1,7 @@
 // The skirmish set-up dialog (wave 22u, upper range, and wave 23a, dialog
 // pass; skirmishdialog.h).
 
+#include "platform/systemcall.h"
 #include "library/gamma12.h"
 #include "ui/skirmishdialog.h"
 #include "library/alpha5.h"
@@ -375,7 +376,7 @@ bool SkirmishDialog::Run()
 }
 
 // gamemd 0x6AE3F0 SkirmishDialog::Procedure(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t SkirmishDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK SkirmishDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return handled;

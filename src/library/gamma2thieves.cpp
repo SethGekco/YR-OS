@@ -512,7 +512,7 @@ bool Reclaim(InfantryClass * driver, TechnoClass * vehicle)
 			vehicle->EnteredOpenTopped(driver);
 		}
 		driver->Transporter = vehicle;
-		static_cast<FootClass *>(vehicle)->EnterAsPassenger(driver);
+		vehicle->AddPassenger(driver); // slot 229: FootClass's
 		driver->Undiscover();
 	} else {
 		vehicle->Reactivate();

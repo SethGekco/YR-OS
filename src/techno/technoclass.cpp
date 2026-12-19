@@ -35,12 +35,16 @@ namespace {
 // converted methods inline this arithmetic.
 int FramesLeft(CDTimerClass const & timer)
 {
-	int left = timer.TimeLeft;
+	int const remain = timer.TimeLeft;
 	if (timer.StartTime != -1) {
-		int elapsed = Unsorted::CurrentFrame - timer.StartTime;
-		left = elapsed < left ? left - elapsed : 0;
+		int const passed = Unsorted::CurrentFrame - timer.StartTime; // 0xA8ED84
+		if (passed < remain) {
+			return remain - passed;
+		} else {
+			return 0;
+		}
 	}
-	return left;
+	return remain;
 }
 
 // product / 2^shift rounded toward zero: the original adds 2^shift - 1 to a
@@ -3493,15 +3497,16 @@ namespace {
 // CDTimerClass::GetTimeLeft as the executable inlines it.
 int TimeLeftOf(CDTimerClass const & timer)
 {
-	int left = timer.TimeLeft;
+	int const remain = timer.TimeLeft;
 	if (timer.StartTime != -1) {
 		int const passed = Unsorted::CurrentFrame - timer.StartTime; // 0xA8ED84
-		if (passed >= left) {
+		if (passed < remain) {
+			return remain - passed;
+		} else {
 			return 0;
 		}
-		left -= passed;
 	}
-	return left;
+	return remain;
 }
 
 // The cell of a position: each coordinate over 256 toward zero, cut to a

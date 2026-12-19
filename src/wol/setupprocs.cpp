@@ -1,6 +1,7 @@
 // The internet game's setup dialogs (wol/setupprocs.h), wave 23b (upper
 // range, fork W2).
 
+#include "platform/systemcall.h"
 #include "wol/setupprocs.h"
 
 #include "ui/specialdialog.h"
@@ -115,7 +116,7 @@ int WOL::Check_Dlg_Button(void * dialog, int id, unsigned check)
 }
 
 // gamemd 0x78DB70 Create_Game_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Create_Game_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Create_Game_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x110 && lParam != 0) { // WM_INITDIALOG: the init data's +4 (UI::BeginDialog)
 		std::intptr_t const control = *reinterpret_cast<std::intptr_t const *>(lParam + 4);
@@ -514,7 +515,7 @@ int WOL::Latency_Icon_Row(int id)
 // The find page dialog's procedure, read from the disassembly (wave 25a;
 // in the ledger since wave 25b).
 // gamemd 0x78D120 WOL::Find_Page_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Find_Page_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Find_Page_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return answer;
@@ -1069,7 +1070,7 @@ void Action_Pressed(void * dialog, int notInChannel, int enterMessage)
 // gamemd 0x791B10 WOL::Guest_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 // gamemd 0x7920B5 WOL::Guest_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?) (no function starts there: part of 0x791B10)
 // gamemd 0x792060 WOL::Guest_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?) (no function starts there: part of 0x791B10)
-std::intptr_t WOL::Guest_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Guest_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return answer;
@@ -1769,7 +1770,7 @@ void Start_Pressed(void * dialog)
 // The host's game setup dialog's procedure, read from the disassembly
 // (wave 25a; in the ledger since wave 25b).
 // gamemd 0x78F7F0 WOL::Host_Setup_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Host_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Host_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return answer;

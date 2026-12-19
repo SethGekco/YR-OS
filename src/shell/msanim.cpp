@@ -24,15 +24,16 @@ namespace {
 // the kept time as it is for a stopped timer.
 int TimeLeftOf(CDTimerClass const & timer)
 {
-	int left = timer.TimeLeft;
+	int const remain = timer.TimeLeft;
 	if (timer.StartTime != -1) {
-		int const passed = static_cast<int>(SystemTimer::GetTime()) - timer.StartTime;
-		if (passed >= left) {
+		int const passed = static_cast<int>(SystemTimer::GetTime()) - timer.StartTime; // 0x6C8C40
+		if (passed < remain) {
+			return remain - passed;
+		} else {
 			return 0;
 		}
-		left -= passed;
 	}
-	return left;
+	return remain;
 }
 
 // Starts the timer again with `delay`. The executable also copies the

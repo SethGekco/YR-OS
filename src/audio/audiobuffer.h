@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "audio/audiolist.h"
 
 #include <cstdio>
@@ -16,7 +17,7 @@ struct AudioSoundFragmentTag : AudioListNode // +0x00
 {
 	// A piece of `size` bytes at `data` that is in no sound yet (the data
 	// arrives in EDX, the size on the stack).
-	void Init(void * data, int size);
+	void OPENYR_FASTCALL Init(void * data, int size);
 
 	// (?) Forgets the sound the piece was put in (Owner null). Named by
 	// behavior.
@@ -39,7 +40,7 @@ struct AudioSoundTag
 
 	// Adds `fragment` at the end of the chain: Size grows by the
 	// fragment's and the fragment remembers this sound.
-	void AddFragment(AudioSoundFragmentTag * fragment);
+	void OPENYR_FASTCALL AddFragment(AudioSoundFragmentTag * fragment);
 
 	// The first fragment, null when the chain is empty.
 	AudioSoundFragmentTag * FirstFragment();
@@ -177,14 +178,14 @@ struct AudioBufferCursorTag
 	// bytes, 0 when it answered -1; any negative answer also stores
 	// 0x80040000 in Error (and, when it is not -1, moves the cursor back by
 	// that many bytes, as the executable does).
-	int Transfer(FileClass * file, int bytes, int * moved);
+	int OPENYR_FASTCALL Transfer(FileClass * file, int bytes, int * moved);
 
 	// Copies up to `bytes` between `data` (it arrives in EDX) and the
 	// buffer, one piece at a time, each piece followed by Advance: cursor 0
 	// copies from `data` into the buffer, any other cursor copies the
 	// buffer's bytes into `data`. Ends early when the cursor has no room
 	// (or nothing) left. Answers how many bytes were copied.
-	int CopyBytes(void * data, int bytes);
+	int OPENYR_FASTCALL CopyBytes(void * data, int bytes);
 
 	// Transfer for a C library stream (the file arrives in EDX): cursor 0
 	// reads with fread, any other cursor writes with fwrite, items of 1
@@ -193,11 +194,11 @@ struct AudioBufferCursorTag
 	// stream moved 0 bytes. (The executable's checks for a negative count,
 	// 0 for -1 and Error 0x80040000, are kept; fread and fwrite answer no
 	// negative count.)
-	int TransferFile(std::FILE * file, int bytes, int * moved);
+	int OPENYR_FASTCALL TransferFile(std::FILE * file, int bytes, int * moved);
 
 	// (?) Hold set to `hold` (it arrives in EDX); answers 0. Nothing calls
 	// it (0x408EB0).
-	int SetHold(int hold);
+	int OPENYR_FASTCALL SetHold(int hold);
 	// (?) Hold, Which, Error and Offset read. Nothing calls them (0x408EC0,
 	// 0x408ED0, 0x4090F0, 0x409330). Named by behavior.
 	int GetHold() const;
@@ -254,7 +255,7 @@ struct AudioBufferTag
 
 	// Puts `item` at the front of the ring: one item and its Size more,
 	// the item remembers the buffer, flag 2 is cleared.
-	void AddItem(AudioBufferItemTag * item);
+	void OPENYR_FASTCALL AddItem(AudioBufferItemTag * item);
 
 	// Makes `count` items of `size` bytes aligned to 1 << `shift` and adds
 	// each at the front (the count arrives in EDX); stops at the first
@@ -265,7 +266,7 @@ struct AudioBufferTag
 	// cursor is handed out already (the executable prints "... access to
 	// stream failed. Access already acquired." through a compiled-out
 	// print). The first cursor handed out rewinds the buffer.
-	AudioBufferCursorTag * Open(int which);
+	AudioBufferCursorTag * OPENYR_FASTCALL Open(int which);
 
 	// TotalSize.
 	int GetTotalSize() const;

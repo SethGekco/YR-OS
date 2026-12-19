@@ -10,6 +10,7 @@
 // code); its first instructions are `sub esp, 0x94` and the window's
 // handle stored as the lookup's key.
 
+#include "platform/systemcall.h"
 #include "library/gamma2uicolors.h"
 #include "library/library.h"
 #include "ui/ownerdraw.h"
@@ -44,7 +45,7 @@ int const BoxSize = 0x12;
 } // namespace
 
 // gamemd 0x6163A0 OwnerDraw::CheckBoxButtonHandler(HWND, UINT, WPARAM, LPARAM)
-std::intptr_t OwnerDraw::CheckBoxButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::CheckBoxButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	// The window procedure `window` had before the owner-draw code
 	// subclassed it (DialogProcs, inline: 0xAC1B48, hash 0xAC1B60), looked

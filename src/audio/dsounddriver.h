@@ -21,6 +21,7 @@
 // from the converted function's (Close and StopDevice take no argument;
 // the channel entries the mixer calls as void drop the answer).
 
+#include "platform/systemcall.h"
 #include "audio/audioidxdata.h"
 
 struct AudioChannelTag;
@@ -305,7 +306,7 @@ void MixRound(AudioDeviceTag * device);
 // went on are filled again (Fill), and the buffer stopped once nothing
 // is queued or the filling failed. Then the mixing round (MixRound).
 // Answers 0. The critical section of 0x87E880 is left out (see Open).
-unsigned SoundThread(void * block);
+unsigned OPENYR_CALLBACK SoundThread(void * block);
 
 // The device driver's table (0x816358): "Direct Sound Driver V2.0", the tag
 // 'AUDm', Open, Close, StartDevice, StopDevice and ChannelDriver; Flags

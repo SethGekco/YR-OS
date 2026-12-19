@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "layer/layerclass.h"
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
@@ -912,4 +913,4 @@ public:
 // (?) A window procedure that leaves every message to Windows
 // (DefWindowProcA), its answer. A __stdcall laid out among DisplayClass's
 // code; no caller in the executable. Named by behavior.
-long Default_Window_Proc(void * window, unsigned message, unsigned long wParam, long lParam);
+long OPENYR_CALLBACK Default_Window_Proc(void * window, unsigned message, unsigned long wParam, long lParam);

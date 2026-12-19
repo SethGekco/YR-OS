@@ -1,6 +1,7 @@
 // The abort box of the network wait (wave 20b, upper range): its dialog
 // procedure, its kick buttons and its response bars. NetQueue::
 // Wait_For_Players (event/netqueue.cpp) opens it.
+#include "platform/systemcall.h"
 #include "event/netqueue.h"
 #include "drawing/drawing.h"
 #include "game/initialvalues.h"
@@ -172,7 +173,7 @@ void NetQueue::Paint_Bars(void * dialog)
 }
 
 // gamemd 0x64AE50 NetQueue::Abort_Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t NetQueue::Abort_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK NetQueue::Abort_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	int * const result = reinterpret_cast<int *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474; DWL_USER
 	// The value written through DWL_USER's pointer unchecked.

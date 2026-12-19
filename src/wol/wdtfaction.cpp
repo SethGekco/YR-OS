@@ -1,5 +1,6 @@
 // The tour's faction choice dialog's control (wol/wdtfaction.h), wave 24w.
 
+#include "platform/systemcall.h"
 #include "wol/wdtfaction.h"
 
 #include "file/ccfileclass.h"
@@ -82,7 +83,7 @@ void WorldDominationTour::FactionSelectDialogControl::Paint_Picture(void * dialo
 }
 
 // gamemd 0x7AF6C0 WorldDominationTour::Faction_Select_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WorldDominationTour::Faction_Select_Proc(void * dialog, unsigned message, std::uintptr_t wParam,
+std::intptr_t OPENYR_CALLBACK WorldDominationTour::Faction_Select_Proc(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
 	if (message == 0x110 && lParam != 0) { // WM_INITDIALOG: the init data's +4 (UI::BeginDialog)

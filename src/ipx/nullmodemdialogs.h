@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 class NullModemClass;
@@ -148,7 +149,7 @@ void Enable_Port_Buttons(void * dialog);
 // or 0x652 to 0x655 stores it in the int the dialog's window long 8
 // points to (read whatever the wParam); message 0x497 enables the port
 // buttons (Enable_Port_Buttons). Answers 0.
-std::intptr_t Connection_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Connection_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The port of `settings` (ECX) opened (0x5F0010, no caller reaches
 // it): NullModemClass::Instance.Init with its Port, IRQ, ModemName and

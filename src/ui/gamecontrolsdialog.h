@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 // (?) The in-game "Game Controls" options dialog (its log line, "GameControls:
@@ -76,7 +77,7 @@ public:
 	//   sound device (Audio::HasDevice); outside one the difficulty slider
 	//   gets the range 0..2 and Difficulty.
 	// 0 in every case.
-	static std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	// (?) The procedure's WM_COMMAND part as a function of its own (a
 	// __fastcall: `dialog` in ECX, `id` in EDX, then the control and the

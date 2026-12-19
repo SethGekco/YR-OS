@@ -7,6 +7,7 @@
 // the stack of the first two, whose frames are made by _alloca_probe).
 // MERGE: declared here, not in ui/ownerdraw.h, while that header belongs to
 // another agent of the wave.
+#include "platform/systemcall.h"
 #include "ui/ownerdraw.h"
 
 #include <cstdint>
@@ -110,7 +111,7 @@ struct DeleteItemStruct
 //   arrays (WM_NCDESTROY the columns too), WM_SIZE moves the bar and frees
 //   a picture of another size.
 // The rest (and most of the above afterwards) goes to the stock procedure.
-std::intptr_t ListBoxHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK ListBoxHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The text the combo box's WM_PAINT draws (0xAC18F8, 0x100
 // characters; only ComboBoxHandlerProc uses it): the selected item's text,
@@ -163,6 +164,6 @@ extern WideChar ComboBoxText[0x100 + 2];
 // - WM_DESTROY closes the drop window, WM_DELETEITEM frees the node,
 //   WM_ERASEBKGND answers 0.
 // The rest goes to the stock procedure.
-std::intptr_t ComboBoxHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK ComboBoxHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace OwnerDraw

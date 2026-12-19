@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "game/init.h"
 
 #include "audio/audiocontroller.h"
@@ -243,7 +244,7 @@ bool Game::Read_Rules_Files()
 
 // The rules chooser's procedure.
 // gamemd 0x52D430 Game::RulesChooserProc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t Game::RulesChooserProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK Game::RulesChooserProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	switch (message) {
 	case 0x110: { // WM_INITDIALOG
@@ -281,7 +282,7 @@ std::intptr_t Game::RulesChooserProc(void * dialog, unsigned message, std::uintp
 }
 
 // gamemd 0x52D5B0 Game::Three_Button_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t Game::Three_Button_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK Game::Three_Button_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	(void)lParam;
 	if (message == 0x111) { // WM_COMMAND

@@ -3,6 +3,7 @@
 // The online code's waiting dialog (the dialog of value 0xC4) and the
 // modal loop the online and NetShare code wait in, wave 22w.
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 
 #include <cstdint>
@@ -73,7 +74,7 @@ int Run_Modal_Dialog(void * dialog, bool (*service)(), int unused, bool foregrou
 // message 0x4A9 (0, 1) to it, timer 0x45 set to WaitDialogDelay, the
 // dialog marked for owner draw, messages 0x4D5 and 0x4D3 posted to its
 // control 0x7A9. Everything else 0.
-std::intptr_t Wait_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Wait_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) How long the waiting dialog stays hidden before it shows (the word
 // at 0x84A248, 7,000 ms). Named by behavior.

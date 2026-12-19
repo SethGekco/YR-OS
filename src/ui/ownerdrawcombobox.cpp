@@ -9,6 +9,7 @@
 // bytes made Ghidra lose the stack. The comments give the frame offsets of
 // the locals (esp after the four pushes).
 
+#include "platform/systemcall.h"
 #include "library/gamma2uicolors.h"
 #include "library/library.h"
 #include "ui/ownerdrawhandlers2.h"
@@ -184,7 +185,7 @@ void CutText(BitFont * font, int room)
 } // namespace
 
 // gamemd 0x617250 OwnerDraw::ComboBoxHandler(HWND, UINT, WPARAM, LPARAM)
-std::intptr_t OwnerDraw::ComboBoxHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::ComboBoxHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::uintptr_t const old = OldProcedure(window); // 0x10
 	int wide = 1;             // 0x14: texts given wide

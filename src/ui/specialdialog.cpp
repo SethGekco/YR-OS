@@ -1,6 +1,7 @@
 // The in-game dialogs Game::SpecialDialog opens (ui/specialdialog.h),
 // wave 23a, dialog pass.
 
+#include "platform/systemcall.h"
 #include "ui/specialdialog.h"
 
 #include "audio/audiocontroller.h"
@@ -297,7 +298,7 @@ void RestateDialog::Run(ScenarioClass const * scenario)
 }
 
 // gamemd 0x65F710 RestateDialog::Procedure(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t RestateDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK RestateDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
 	if (handled != 0) {
@@ -390,7 +391,7 @@ void Format(WideChar * out, std::size_t capacity, WideChar const * format, ...)
 // Ledger name FUN_006b6300, a __stdcall DLGPROC reached only through
 // Run's BeginDialog. Converted in w26c14 from the disassembly.
 // gamemd 0x6B6300 SoundControlsDialog::Procedure(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t SoundControlsDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam,
+std::intptr_t OPENYR_CALLBACK SoundControlsDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
 	std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
@@ -656,7 +657,7 @@ bool DiplomacyHas(int const (&table)[8], int id)
 } // namespace
 
 // gamemd 0x657DA0 DiplomacyDialog::Procedure(void *, unsigned, std::uintptr_t, std::intptr_t) (?)
-std::intptr_t DiplomacyDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam,
+std::intptr_t OPENYR_CALLBACK DiplomacyDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
 	std::intptr_t const standard = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50

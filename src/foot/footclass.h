@@ -239,19 +239,9 @@ public:
 	// back on either way. The answer is TechnoClass's.
 	bool SetOwningHouse(HouseClass * house, bool announce) override;
 
-	// Slots 314 and 315 (+0x4E8, +0x4EC), YRpp's names: count the
-	// object's sensors, for its owner, on (and off) every cell less than
-	// the type's SensorsSight cells from `cell` (the cell of its own
-	// position, slot 18, when `cell` is the zero cell): a square of
-	// offsets -range .. range - 1 in X and Y, of which those inside the
-	// circle are taken. Every unit, infantry and aircraft standing on
-	// such a cell is told (TechnoClass::Sensed, slot 264), and a building
-	// there that is not the player's and is not drawn the normal way
-	// (slot 26) is flagged for redrawing. RemoveSensorsAt leaves a cell
-	// alone that the owner does not sense. tests/fakes.h keeps recording
-	// fakes; the bodies are tested by their qualified names.
-	virtual void AddSensorsAt(CellStruct cell);
-	virtual void RemoveSensorsAt(CellStruct cell);
+	// Slot 309 (+0x4D4): a gunner boarded. Nothing here.
+	// gamemd 0x4DE750 FootClass::ReceiveGunner(FootClass *)
+	virtual void ReceiveGunner(FootClass * gunner) { (void)gunner; }
 
 	// Slot 105 (+0x1A4): follows planning path `pathIndex` of the player's
 	// house from its waypoint `waypointIndex` on: both are stored and the
@@ -316,40 +306,40 @@ public:
 	// map (TeamClass::IsMovingOffMap).
 	bool vt_entry_320() const override;
 
+	// Slot 310 (+0x4D8): a gunner left. Nothing here.
+	// gamemd 0x4DE760 FootClass::RemoveGunner(FootClass *)
+	virtual void RemoveGunner(FootClass * gunner) { (void)gunner; }
+
+	// Slot 311 (+0x4DC), YRpp's name: whether the object is on its way off
+	// the map. Not one outside the playfield (IsInPlayfield), nor one whose
+	// team is not moving off the map (TeamClass::IsMovingOffMap); a train
+	// (the type's IsTrain) with a destination inside the usable area
+	// (MapClass::IsWithinUsableArea of its position) is not either. Unit
+	// and Infantry share this body; AircraftClass has its own.
+	virtual bool IsLeavingMap() const;
+
 	// Slot 312 (+0x4E0), YRpp's name. True for an object without a first
 	// weapon slot, a type with TechLevel -1, one that DeploysInto a
 	// building, or one no faster than Speed 13.
 	virtual bool vt_entry_4E0() const;
 
-	// Slot 321 (+0x504): with neither destination nor target, enters idle
-	// mode (slot 289, not `initial`) and answers what that says; false
-	// otherwise. The second argument is false only for a foot on the Enter
-	// mission whose first radio contact is a UnitRepair building.
-	virtual bool TryEnterIdle();
+	// Slot 313 (+0x4E4). YRpp: CanDeployNow.
+	// gamemd 0x41C060 FootClass::CanDeployNow() const
+	virtual bool CanDeployNow() const { return false; }
 
-	// Slot 322 (+0x508), YRpp's name: warps the object to `coords` the
-	// way the chronosphere does: a teleport locomotor piggy-backs the one
-	// it has, the object is immobilized and heads for the cell. Refused
-	// (false) for an object in the air, iron-curtained, already
-	// immobilized, or warping out or in. A unit stops its old locomotor
-	// on a track first. A bridge head's cell raises the coordinates by a
-	// bridge's height. AircraftClass and UnitClass share this body;
-	// InfantryClass has its own.
-	virtual bool ChronoWarpTo(CoordStruct coords);
-
-	// Slot 323 (+0x50C), YRpp Draw_A_SHP: TechnoClass::DrawObject
-	// (0x705E00) with the same sixteen arguments.
-	virtual void Draw_A_SHP(SHPStruct * shape, int frame, Point2D const * location, RectangleStruct const * bounds,
-		int unknown5, int unknown6, int zAdjust, int zGradient, bool zWrite, int brightness, int tint,
-		SHPStruct * zShape, int zFrame, int zOffsetX, int zOffsetY, unsigned removeFlags);
-
-	// Slot 324 (+0x510), YRpp Draw_A_VXL: TechnoClass::DrawVoxel (0x706640)
-	// at `location` moved by the locomotor's draw point (ILocomotion slot
-	// 11) when there is a locomotor, with copies of the location and the
-	// matrix; the last two arguments are handed on swapped.
-	virtual void Draw_A_VXL(VoxelStruct const * voxel, int frame, int key, IndexClass<VoxelCacheStruct *> * cache,
-		RectangleStruct const * bounds, Point2D const * location, Matrix3D const * matrix, int intensity, int tint,
-		int unknown10);
+	// Slots 314 and 315 (+0x4E8, +0x4EC), YRpp's names: count the
+	// object's sensors, for its owner, on (and off) every cell less than
+	// the type's SensorsSight cells from `cell` (the cell of its own
+	// position, slot 18, when `cell` is the zero cell): a square of
+	// offsets -range .. range - 1 in X and Y, of which those inside the
+	// circle are taken. Every unit, infantry and aircraft standing on
+	// such a cell is told (TechnoClass::Sensed, slot 264), and a building
+	// there that is not the player's and is not drawn the normal way
+	// (slot 26) is flagged for redrawing. RemoveSensorsAt leaves a cell
+	// alone that the owner does not sense. tests/fakes.h keeps recording
+	// fakes; the bodies are tested by their qualified names.
+	virtual void AddSensorsAt(CellStruct cell);
+	virtual void RemoveSensorsAt(CellStruct cell);
 
 	// Slot 26 (+0x68): the locomotor's visual character (ILocomotion slot
 	// 13, handed `specificOwner`) when there is a locomotor and it answers
@@ -697,18 +687,20 @@ public:
 	// be put down anywhere is removed.
 	bool ForceCreate(CoordStruct & coord, unsigned facing) override;
 
-	// Slot 309 (+0x4D4): a gunner boarded. Nothing here.
-	// gamemd 0x4DE750 FootClass::ReceiveGunner(FootClass *)
-	virtual void ReceiveGunner(FootClass * gunner) { (void)gunner; }
+	// Slot 317 (+0x4F4), YRpp's name: a hunting foot forgets its target and
+	// destination (named by behavior: it ends a hunt).
+	virtual void vt_entry_4F4();
 
-	// Slot 310 (+0x4D8): a gunner left. Nothing here.
-	// gamemd 0x4DE760 FootClass::RemoveGunner(FootClass *)
-	virtual void RemoveGunner(FootClass * gunner) { (void)gunner; }
+	// Slot 318 (+0x4F8), YRpp's name (not const: InfantryClass's body
+	// changes the locomotor).
+	// gamemd 0x41C080 FootClass::vt_entry_4F8()
+	virtual bool vt_entry_4F8() { return false; }
 
-	// `passenger` boards (TechnoClass::AddPassenger: the passengers list
-	// and the boarding sound); a Gunner type with exactly one passenger
-	// after it calls ReceiveGunner (slot 309) with it.
-	void EnterAsPassenger(FootClass * passenger);
+	// Slot 229 (+0x394; YRpp: EnterAsPassenger): `passenger` boards
+	// (TechnoClass::AddPassenger: the passengers list and the boarding
+	// sound); a Gunner type with exactly one passenger after it calls
+	// ReceiveGunner (slot 309) with it. Every foot class keeps this entry.
+	void AddPassenger(FootClass * passenger) override;
 
 	// `passenger` leaves the passengers list (PassengersClass::
 	// RemovePassenger); a non-null one plays the type's
@@ -724,25 +716,42 @@ public:
 	// the x87), at the coordinates' height, looping once with flags 0x600.
 	void CreateWakes(CoordStruct coords);
 
-	// Slot 313 (+0x4E4). YRpp: CanDeployNow.
-	// gamemd 0x41C060 FootClass::CanDeployNow() const
-	virtual bool CanDeployNow() const { return false; }
-
-	// Slot 317 (+0x4F4), YRpp's name: a hunting foot forgets its target and
-	// destination (named by behavior: it ends a hunt).
-	virtual void vt_entry_4F4();
-
-	// Slot 318 (+0x4F8), YRpp's name (not const: InfantryClass's body
-	// changes the locomotor).
-	// gamemd 0x41C080 FootClass::vt_entry_4F8()
-	virtual bool vt_entry_4F8() { return false; }
-
 	// Slot 319 (+0x4FC): tells the locomotor to head for `coords`; whether
 	// it is then moving.
 	virtual bool MoveTo(CoordStruct const * coords);
 
 	// Slot 320 (+0x500): tells the locomotor to stop.
 	virtual void StopMoving();
+
+	// Slot 321 (+0x504): with neither destination nor target, enters idle
+	// mode (slot 289, not `initial`) and answers what that says; false
+	// otherwise. The second argument is false only for a foot on the Enter
+	// mission whose first radio contact is a UnitRepair building.
+	virtual bool TryEnterIdle();
+
+	// Slot 322 (+0x508), YRpp's name: warps the object to `coords` the
+	// way the chronosphere does: a teleport locomotor piggy-backs the one
+	// it has, the object is immobilized and heads for the cell. Refused
+	// (false) for an object in the air, iron-curtained, already
+	// immobilized, or warping out or in. A unit stops its old locomotor
+	// on a track first. A bridge head's cell raises the coordinates by a
+	// bridge's height. AircraftClass and UnitClass share this body;
+	// InfantryClass has its own.
+	virtual bool ChronoWarpTo(CoordStruct coords);
+
+	// Slot 323 (+0x50C), YRpp Draw_A_SHP: TechnoClass::DrawObject
+	// (0x705E00) with the same sixteen arguments.
+	virtual void Draw_A_SHP(SHPStruct * shape, int frame, Point2D const * location, RectangleStruct const * bounds,
+		int unknown5, int unknown6, int zAdjust, int zGradient, bool zWrite, int brightness, int tint,
+		SHPStruct * zShape, int zFrame, int zOffsetX, int zOffsetY, unsigned removeFlags);
+
+	// Slot 324 (+0x510), YRpp Draw_A_VXL: TechnoClass::DrawVoxel (0x706640)
+	// at `location` moved by the locomotor's draw point (ILocomotion slot
+	// 11) when there is a locomotor, with copies of the location and the
+	// matrix; the last two arguments are handed on swapped.
+	virtual void Draw_A_VXL(VoxelStruct const * voxel, int frame, int key, IndexClass<VoxelCacheStruct *> * cache,
+		RectangleStruct const * bounds, Point2D const * location, Matrix3D const * matrix, int intensity, int tint,
+		int unknown10);
 
 	// Slots 325..328 (+0x514..+0x520). Nothing here; InfantryClass
 	// overrides them.
@@ -754,10 +763,6 @@ public:
 	virtual void UnPanic() {}
 	// gamemd 0x41C120 FootClass::PlayIdleAnim(int)
 	virtual void PlayIdleAnim(int animNumber) { (void)animNumber; }
-
-	// Slot 329 (+0x524), YRpp's name.
-	// gamemd 0x4D9C00 FootClass::vt_entry_524() const
-	virtual int vt_entry_524() const { return 0; }
 
 	// Slot 136 (+0x220), shared with no other foot class (Unit, Infantry
 	// and Aircraft have their own; AircraftClass's calls this one). A foot
@@ -946,13 +951,9 @@ public:
 	// body (0x6F5090) follows.
 	void UpdatePosition(int how) override;
 
-	// Slot 311 (+0x4DC), YRpp's name: whether the object is on its way off
-	// the map. Not one outside the playfield (IsInPlayfield), nor one whose
-	// team is not moving off the map (TeamClass::IsMovingOffMap); a train
-	// (the type's IsTrain) with a destination inside the usable area
-	// (MapClass::IsWithinUsableArea of its position) is not either. Unit
-	// and Infantry share this body; AircraftClass has its own.
-	virtual bool IsLeavingMap() const;
+	// Slot 329 (+0x524), YRpp's name.
+	// gamemd 0x4D9C00 FootClass::vt_entry_524() const
+	virtual int vt_entry_524() const { return 0; }
 
 	// Slot 330 (+0x528), YRpp's name: the building of `types` to dock at.
 	// Each type is asked of FindCloserDockBuilding (slot 331, with
@@ -965,45 +966,6 @@ public:
 	// this body.
 	virtual BuildingClass * TryNearestDockBuilding(DynamicVectorClass<BuildingTypeClass *> const * types, int unknown2,
 		int unknown3);
-
-	// Slot 340 (+0x550), YRpp's name; every foot class's entry: whether
-	// the object may land on `destination`. False for none, or when the
-	// destination's cell is outside the usable area (with the level
-	// check). A techno on that cell (CellClass::FindTechnoNearestTo, from
-	// the cell's corner): fine when it is this object or its first radio
-	// contact; otherwise only when this object's type is Spawned and the
-	// other has a spawn manager or a Spawned type. An empty cell must be
-	// clear to move into (track speed, nothing ignored, any zone, Normal
-	// movement zone, any level, bridges taken), and no other living
-	// aircraft on the map may head for the same destination.
-	virtual bool IsLandZoneClear(AbstractClass * destination);
-
-	// Slot 335 (+0x53C), YRpp ApproachTarget; also AircraftClass's entry
-	// (foot/footapproach.cpp). With `unknown` the body only answers:
-	// nothing is ordered. Null when the locomotor already follows the
-	// target or there is none. Out of reach on a Sticky mission, or out of
-	// reach for a type that may not approach (CanApproachTarget off,
-	// draining, bunkered, in an open-topped transport) unless attacking,
-	// area-guarding for a human or hunting for the computer: the target
-	// and destination are dropped, null. A DeployToFire vehicle off
-	// buildable ground keeps within its distance plus 2 cells. A
-	// destination stands unless CanRecalcApproachTarget finds the target
-	// moved more than ApproachTargetResetMultiplier ranges from it; a foot
-	// on the ground with a destination, or one close enough in the
-	// playfield, gets null. A queued destination (+0x588) is taken first
-	// and answered. A destroyable cliff is approached through its tile's
-	// nearest cell; a building's foundation widens the range. Then spots
-	// on rings around the target (from the range less 281.6 for a soldier
-	// or 179.2, down by cells while wider than 204.8) at 25 turns from the
-	// foot's side: in range, inside the usable area, clear to stand in
-	// (vehicles walk the 8 neighbours), with a path of at most 8 cells
-	// more than the distance (not asked for an aircraft or jumpjet); the
-	// spot's cell is the destination and the answer. A CloseRange type
-	// next to its target moves to a soldier spot of its own cell and takes
-	// the target's cell. No spot: a HunterSeeker or VehicleThief heads for
-	// the target (the answer), anything else drops the target for a cell
-	// nearby (null).
-	virtual AbstractClass * ApproachTarget(bool unknown);
 
 	// Slot 331 (+0x52C); also Unit, Infantry and Aircraft's entry. Null
 	// when the owner has no building of `type` (OwnedBuildingTypes);
@@ -1033,6 +995,33 @@ public:
 	// pseudocode drops the x87 arithmetic.
 	virtual int GetCurrentSpeed() const;
 
+	// Slot 335 (+0x53C), YRpp ApproachTarget; also AircraftClass's entry
+	// (foot/footapproach.cpp). With `unknown` the body only answers:
+	// nothing is ordered. Null when the locomotor already follows the
+	// target or there is none. Out of reach on a Sticky mission, or out of
+	// reach for a type that may not approach (CanApproachTarget off,
+	// draining, bunkered, in an open-topped transport) unless attacking,
+	// area-guarding for a human or hunting for the computer: the target
+	// and destination are dropped, null. A DeployToFire vehicle off
+	// buildable ground keeps within its distance plus 2 cells. A
+	// destination stands unless CanRecalcApproachTarget finds the target
+	// moved more than ApproachTargetResetMultiplier ranges from it; a foot
+	// on the ground with a destination, or one close enough in the
+	// playfield, gets null. A queued destination (+0x588) is taken first
+	// and answered. A destroyable cliff is approached through its tile's
+	// nearest cell; a building's foundation widens the range. Then spots
+	// on rings around the target (from the range less 281.6 for a soldier
+	// or 179.2, down by cells while wider than 204.8) at 25 turns from the
+	// foot's side: in range, inside the usable area, clear to stand in
+	// (vehicles walk the 8 neighbours), with a path of at most 8 cells
+	// more than the distance (not asked for an aircraft or jumpjet); the
+	// spot's cell is the destination and the answer. A CloseRange type
+	// next to its target moves to a soldier spot of its own cell and takes
+	// the target's cell. No spot: a HunterSeeker or VehicleThief heads for
+	// the target (the answer), anything else drops the target for a cell
+	// nearby (null).
+	virtual AbstractClass * ApproachTarget(bool unknown);
+
 	// Slot 336 (+0x540), YRpp's name: ret 4. Every foot class has this
 	// body. UpdatePathfinding passes a copy of the path it found (YRpp
 	// types the parameter as an int).
@@ -1047,6 +1036,18 @@ public:
 	virtual void vt_entry_548() {}
 	// gamemd 0x4DBA40 FootClass::vt_entry_54C()
 	virtual void vt_entry_54C() {}
+
+	// Slot 340 (+0x550), YRpp's name; every foot class's entry: whether
+	// the object may land on `destination`. False for none, or when the
+	// destination's cell is outside the usable area (with the level
+	// check). A techno on that cell (CellClass::FindTechnoNearestTo, from
+	// the cell's corner): fine when it is this object or its first radio
+	// contact; otherwise only when this object's type is Spawned and the
+	// other has a spawn manager or a Spawned type. An empty cell must be
+	// clear to move into (track speed, nothing ignored, any zone, Normal
+	// movement zone, any level, bridges taken), and no other living
+	// aircraft on the map may head for the same destination.
+	virtual bool IsLandZoneClear(AbstractClass * destination);
 
 	// Slot 270 (+0x438); TechnoClass's own entry (0x459E60) is a bare
 	// `ret 8`. With a target or a

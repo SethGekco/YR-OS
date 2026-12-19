@@ -1,5 +1,6 @@
 // The game's message box (ui/wwmessagebox.h), wave 18a.
 
+#include "platform/systemcall.h"
 #include "ui/wwmessagebox.h"
 
 #include "game/globals.h"
@@ -92,7 +93,7 @@ int WWMessageBox::Process(WideChar const * message, WideChar const * button1, Wi
 }
 
 // gamemd 0x5D36A0 WWMessageBox::DialogProc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WWMessageBox::DialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WWMessageBox::DialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
 	if (handled != 0) {

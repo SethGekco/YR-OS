@@ -7,6 +7,7 @@
 // (0x83587C, 0x83588C, 0x83589C): a radio button is drawn as a push
 // button that stays down.
 
+#include "platform/systemcall.h"
 #include "ui/ownerdraw.h"
 #include "audio/vocclass.h"
 #include "graphics/surface.h"
@@ -23,7 +24,7 @@
 #include <cstdio>
 
 // gamemd 0x616980 OwnerDraw::AutoRadioButtonHandler(HWND, UINT, WPARAM, LPARAM)
-std::intptr_t OwnerDraw::AutoRadioButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::AutoRadioButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	// The PCX pieces by the art's height (the three arrays the body fills
 	// on its stack): 24 or 30 rows, the left piece 7 columns and the right

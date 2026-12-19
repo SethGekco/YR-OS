@@ -5,6 +5,7 @@
 // name, number and serial settings. PhoneBookDialogClass's add and edit
 // buttons (0x631380, 0x631500) run it on an entry of their own. Named by
 // behavior: no source names the class.
+#include "platform/systemcall.h"
 #include "session/sessionclass.h"
 
 #include <cstdint>
@@ -50,7 +51,7 @@ public:
 	// 0, checked against each other, and the custom one also hides the
 	// dialog and runs the serial settings editor on Settings. Everything
 	// answers 0. Named by behavior.
-	static std::intptr_t Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	void * Window = nullptr;          // +0x00  the dialog
 	int Result = 0;                   // +0x04  -1 while the dialog runs, 1 OK, 2 cancel

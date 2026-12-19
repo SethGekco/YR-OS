@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "game/exceptiondump.h"
 
 #include "game/buildinfo.h"
@@ -424,7 +425,7 @@ std::intptr_t Exceptions::Exception_Dialog()
 }
 
 // gamemd 0x4C83E0 Exceptions::Exception_Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t Exceptions::Exception_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam,
+std::intptr_t OPENYR_CALLBACK Exceptions::Exception_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
 	switch (message) {

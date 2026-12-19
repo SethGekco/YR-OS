@@ -229,11 +229,16 @@ namespace {
 // timer).
 int SystemTimeLeft(CDTimerClass const & timer)
 {
-	if (timer.StartTime == -1) {
-		return timer.TimeLeft;
+	int const remain = timer.TimeLeft;
+	if (timer.StartTime != -1) {
+		int const passed = static_cast<int>(SystemTimer::GetTime()) - timer.StartTime; // 0x6C8C40
+		if (passed < remain) {
+			return remain - passed;
+		} else {
+			return 0;
+		}
 	}
-	int const passed = static_cast<int>(SystemTimer::GetTime()) - timer.StartTime; // 0x6C8C40
-	return passed < timer.TimeLeft ? timer.TimeLeft - passed : 0;
+	return remain;
 }
 
 // Not a game function: a system-clock timer started (in line). The clock

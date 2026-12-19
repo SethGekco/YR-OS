@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 #include "runtime/vectorclass.h"
 
@@ -56,7 +57,7 @@ public:
 	// the difficulty slider (sent after a 500 ms delay), the accept button
 	// (unknown_89E05C toggled, the answer word set to 1) and the leave
 	// button (the answer 2). See campscore.cpp. Named by behavior.
-	static std::intptr_t Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	// (?) Slot 1's seventh and ninth arguments, kept for the dialog's
 	// helpers. Named after their addresses.
@@ -124,7 +125,7 @@ public:
 
 	// (?) The procedure of Show's dialog (0x470D30, about 1.7 KB; not in
 	// the ledger, not converted). Named by behavior.
-	static std::intptr_t Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	// (?) What slot 1 keeps. Named after their addresses (the count, the
 	// lines and the text by behavior): the list's blocks sorted by score

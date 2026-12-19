@@ -7,6 +7,7 @@
 // marked with it. The strings it loads are its pieces' names (0x8358AC to
 // 0x835944) and "Title" (0x8358DC).
 
+#include "platform/systemcall.h"
 #include "ui/ownerdraw.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
@@ -67,7 +68,7 @@ void Widen(WideChar const * format, ...)
 
 // gamemd 0x6137D0 OwnerDraw::SysTabHandler(HWND, UINT, WPARAM, LPARAM)
 // gamemd 0x613A90 OwnerDraw::SysTabHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x6137D0)
-std::intptr_t OwnerDraw::SysTabHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::SysTabHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t result = 0; // [esp+0x58]
 	// The element (Dialogs, inline: 0xAC1B00, hash 0xAC1B18) and the old

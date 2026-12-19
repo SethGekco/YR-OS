@@ -9,6 +9,7 @@
 // Its callers are PhoneEntryDialog::Dialog_Proc (0x631760) and 0x5EF4C0's
 // code. Converted in wave 24d (dialogs); the dial buttons (0x6966D0) and
 // the procedure's four edit callees in wave 25a. Named by behavior.
+#include "platform/systemcall.h"
 #include "session/sessionclass.h"
 
 #include <cstdint>
@@ -54,7 +55,7 @@ public:
 	//   the selected row's text (0x4B7) read into Text, put in the edit
 	//   0x65D (looked up on the dialog; 0x4B4) and the edit focused.
 	// Everything answers 0. Named by behavior.
-	static std::intptr_t Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	// (?) OK: the controls read into Settings (each when its control is
 	// there) and the port tried. The port combo (0x657): Port 1 and no

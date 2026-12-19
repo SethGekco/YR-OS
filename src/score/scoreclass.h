@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "audio/audiocontroller.h"
 
 #include <cstdint>
@@ -49,7 +50,7 @@ public:
 	// - 0x4EC: the sound stopped, the rules' ScoreAnimSound played (full
 	//   volume, centred) and given to Sound, 0x4D3 (0, 0) sent to 0x72B. 0.
 	// Anything else: 0.
-	static std::intptr_t Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	// (?) A time of `seconds` as "%02d:%02d:%02d" (hours, minutes, seconds)
 	// into the dialog's control `id` (0x4B2). 0x6C8F10, a __fastcall with

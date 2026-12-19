@@ -8,6 +8,7 @@
 // does not list are pending calls without a marker. Names by behavior
 // unless YRpp gives one.
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 
 #include <cstdint>
@@ -95,7 +96,7 @@ void Run(ScenarioClass const * scenario);
 // 0x423 through the dialog's value; 0x497 sends Text to the control 0x6E7
 // (message 0x4B2). Otherwise 0. The value is stored through unchecked
 // (see FIX RestateAnswerNull).
-std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The briefing's text the dialog shows (0xB04CA0, a string table
 // entry). Null until Run sets it.
@@ -144,7 +145,7 @@ void Run();
 //   volume of 0 queues the theme the player stands at and stops the music
 //   at once) and 1 stored through the dialog's value, unchecked (see FIX
 //   SoundControlsAnswerNull).
-std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) Set by the procedure once it has prepared the dialog (0x497); Run
 // clears it first. The byte at 0xB0B800.
@@ -193,7 +194,7 @@ void Run();
 //   box, notification 0 or 1: ChatRecipients of its row (likewise) set to
 //   notification 1. 0x730, notification 0 or 1: LANTaunts (mode 3) or
 //   WOLTaunts (mode 4) set to notification 1.
-std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace DiplomacyDialog
 
@@ -221,6 +222,6 @@ bool Service();
 // (?) The procedure (0x78D120, a __stdcall DLGPROC the ledger does not
 // list, about 2,300 bytes): the find page's, WOL::Find_Page_Proc
 // (wol/setupprocs.h), which this calls.
-std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace ChatDialog

@@ -2,6 +2,7 @@
 // (0x407550, 0x407780), the thread itself (0x407680, from the
 // disassembly), and the sound system's shutdown (0x406D40).
 
+#include "platform/systemcall.h"
 #include "audio/audiocontroller.h"
 #include "audio/audiostream.h"
 #include "audio/voxclass.h"
@@ -49,7 +50,7 @@ int AudioStream::StartService()
 }
 
 // gamemd 0x407680 AudioStream::Service_Thread(void *) (?)
-unsigned AudioStream::Service_Thread(void * parameter)
+unsigned OPENYR_CALLBACK AudioStream::Service_Thread(void * parameter)
 {
 	ServiceBlock * const block = static_cast<ServiceBlock *>(parameter);
 	block->Started = 1; // +0x18

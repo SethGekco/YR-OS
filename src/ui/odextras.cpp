@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "ui/odextras.h"
 
 #include "platform/dialogcontrol.h"
@@ -99,7 +100,7 @@ void OwnerDraw::Init_Compact_Dialog_Controls(void * dialog)
 }
 
 // gamemd 0x622440 OwnerDraw::RepaintChildProc(HWND, LPARAM) (?)
-int OwnerDraw::RepaintChildProc(void * window, std::intptr_t rect)
+int OPENYR_CALLBACK OwnerDraw::RepaintChildProc(void * window, std::intptr_t rect)
 {
 	Platform::Invalidate_Rect(window, reinterpret_cast<void const *>(rect), 0); // 0x7E149C
 	Platform::Update_Window(window); // 0x7E146C

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "abstract/abstractclass.h"
 #include "base/baseclass.h"
 #include "house/dropshipstruct.h"
@@ -1631,7 +1632,7 @@ public:
 	// made, the count so far; when one cannot be put down, it is deleted
 	// and the answer is the count so far less one (quirk kept). YRpp's
 	// name.
-	int SendSpyPlanes(int aircraftTypeIndex, int count, Mission mission, AbstractClass * target,
+	int OPENYR_FASTCALL SendSpyPlanes(int aircraftTypeIndex, int count, Mission mission, AbstractClass * target,
 		AbstractClass * destination);
 
 	// Picks the vehicle a computer house builds next into
@@ -2044,7 +2045,7 @@ public:
 	// (?) A scorer: `index` plus 1000 for each cell the larger of the two
 	// distances from Base.Center along X and Y; `direction` is not read.
 	// Named by behavior (the building AI, 0x443C60, passes it).
-	int ScoreByDistance(CellStruct const & cell, int index, int direction) const;
+	int OPENYR_FASTCALL ScoreByDistance(CellStruct const & cell, int index, int direction) const;
 
 	// (?) A scorer for PlanBaseDefense: `index` plus 1000 times (the
 	// defence grid's value at the cell (PlanningGrid over the base area)
@@ -2052,7 +2053,7 @@ public:
 	// direction from Base.Center (a 256 step turn) is from `direction`
 	// eighths: 0 .. 128 (255 less the gap past half a turn, a quirk
 	// kept)). Named by behavior.
-	int ScoreByDefense(CellStruct const & cell, int index, int direction) const;
+	int OPENYR_FASTCALL ScoreByDefense(CellStruct const & cell, int index, int direction) const;
 
 	// (?) Where the AI puts a building of `type`, into `result` (the zero
 	// cell for none). A Naval type: the free place for the first buildable

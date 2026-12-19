@@ -40,7 +40,7 @@ extern int GameTypeIconSize; // 0x84A1C0
 // (its failure): TXT_DOWNLOAD_FAILED in NetShare's box (kind 0, the
 // online pump), the download aborted, closed with 2, 1. Anything else 0.
 // Named by behavior.
-std::intptr_t Download_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Download_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The SNMP API's records as Find_Local_Address hands them to INETMIB1.DLL's
 // extension agent (snmp.h, packed to 4; the executable's 32-bit offsets

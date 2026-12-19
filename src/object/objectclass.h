@@ -281,6 +281,10 @@ public:
 	virtual bool IsActive() const;
 	virtual bool IsControllable() const;
 
+	// Slot 41 (+0xA4): where to aim at the object: GetCoords (slot 18)
+	// copied into `result` for an ObjectClass. BuildingClass overrides it.
+	virtual CoordStruct * GetTargetCoords(CoordStruct * result) const;
+
 	// Slot 42 (+0xA8): where a docker meets this object: its own position
 	// (the docker is not read).
 	virtual CoordStruct * GetDockCoords(CoordStruct * result, TechnoClass * docker) const;
@@ -294,27 +298,14 @@ public:
 	// leptons.
 	virtual CoordStruct * GetFLH(CoordStruct * result, int weaponIndex, CoordStruct base) const;
 
+	// Slot 45 (+0xB4): where something leaves the object: GetCoords
+	// (slot 18) copied into `result` for an ObjectClass, as slot 41.
+	// BuildingClass overrides it.
+	virtual CoordStruct * GetExitCoords(CoordStruct * result, int unused) const;
+
 	// Slot 46 (+0xB8): the drawing order key: the render position's Y plus
 	// its X.
 	virtual int GetYSort() const;
-
-	// Slot 48 (+0xC0). ObjectClass's entry is `mov al, 1`; FootClass
-	// answers whether it is frozen still.
-	// gamemd 0x426410 ObjectClass::IsStandingStill() const
-	virtual bool IsStandingStill() const { return true; }
-
-	// Slots 50 and 52 (+0xC8, +0xD0): disguised as something of `house` /
-	// the house the disguise shows. ObjectClass's entries lie in the lower
-	// range (0x426430, 0x41BE70) and answer false and null; they are
-	// converted here with the class (docs/PLAN.md, wave 3b).
-	virtual bool IsDisguisedAs(HouseClass * house) const;
-	virtual HouseClass * GetDisguiseHouse(bool disguisedAgainstAllies) const;
-
-	// Slots 41 and 45 (+0xA4, +0xB4): where to aim at the object / where
-	// something leaves it: GetCoords (slot 18) copied into `result` for an
-	// ObjectClass. BuildingClass overrides both.
-	virtual CoordStruct * GetTargetCoords(CoordStruct * result) const;
-	virtual CoordStruct * GetExitCoords(CoordStruct * result, int unused) const;
 
 	// Slot 47 (+0xBC): whether the object will be on a bridge where it is
 	// going (GetDestination, slot 19, asked with `docker`). An object not
@@ -325,9 +316,19 @@ public:
 	// otherwise OnBridge as it was on entry.
 	virtual bool IsOnBridge(TechnoClass * docker) const;
 
+	// Slot 48 (+0xC0). ObjectClass's entry is `mov al, 1`; FootClass
+	// answers whether it is frozen still.
+	// gamemd 0x426410 ObjectClass::IsStandingStill() const
+	virtual bool IsStandingStill() const { return true; }
+
 	// Slot 49 (+0xC4): no for an ObjectClass. TechnoClass answers its flag (0x41C010).
 	// gamemd 0x426420 ObjectClass::IsDisguised() const
 	virtual bool IsDisguised() const { return false; }
+
+	// Slot 50 (+0xC8): disguised as something of `house`. ObjectClass's
+	// entry lies in the lower range (0x426430) and answers false; it is
+	// converted here with the class (docs/PLAN.md, wave 3b).
+	virtual bool IsDisguisedAs(HouseClass * house) const;
 
 	// Slot 51 (+0xCC): the type the object is disguised as: none.
 	// gamemd 0x41BE60 ObjectClass::GetDisguise(bool) const
@@ -336,6 +337,11 @@ public:
 		(void)disguisedAgainstAllies;
 		return nullptr;
 	}
+
+	// Slot 52 (+0xD0): the house the disguise shows. ObjectClass's entry
+	// lies in the lower range (0x41BE70) and answers null, converted here
+	// with the class as slot 50.
+	virtual HouseClass * GetDisguiseHouse(bool disguisedAgainstAllies) const;
 
 	// Slot 53 (+0xD4): takes the object off the map; false when the game
 	// is not active or the object is in limbo already. Deselects it

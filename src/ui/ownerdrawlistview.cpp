@@ -1,5 +1,6 @@
 // The owner-drawn list view's window procedure (wave 25b; ui/ownerdraw.h).
 
+#include "platform/systemcall.h"
 #include "ui/ownerdraw.h"
 #include "convert/convertclass.h"
 #include "platform/gdi.h"
@@ -7,7 +8,7 @@
 #include "ui/ui.h"
 
 // gamemd 0x612A60 OwnerDraw::SysListViewHandler(HWND, UINT, WPARAM, LPARAM)
-std::intptr_t OwnerDraw::SysListViewHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::SysListViewHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	// The old procedure (DialogProcs, inline: 0xAC1B48, hash 0xAC1B60).
 	std::uintptr_t const * const found = DialogProcs.Find(window);

@@ -859,7 +859,10 @@ class FileTranslator:
         using = re.match(r'^\s*using\s+(\w+)\s*=\s*(.*);\s*$', strip_comments(text), re.S)
         if using:
             alias, target = using.group(1), self.rw.code(using.group(2).strip())
-            fp = re.match(r'^(.*)\(\s*(__\w+\s+)?((?:\w+\s*::\s*)*)\*\s*\)\s*(\(.*\))\s*(const)?\s*$', target, re.S)
+            # a pointer to function, its convention spelled or a macro
+            # (OPENYR_SYSTEM_CALL, OPENYR_CALLBACK: platform/systemcall.h)
+            fp = re.match(r'^(.*)\(\s*((?:__\w+|OPENYR_[A-Z_]+)\s+)?((?:\w+\s*::\s*)*)\*\s*\)\s*(\(.*\))\s*(const)?\s*$',
+                          target, re.S)
             if fp:
                 self.emit('typedef %s(%s%s*%s)%s%s;\n' % (fp.group(1), fp.group(2) or '', fp.group(3) or '', alias,
                                                         fp.group(4), ' const' if fp.group(5) else ''), u)

@@ -1,5 +1,6 @@
 // The tour match's wait dialog (wol/matchwait.h), wave 24w.
 
+#include "platform/systemcall.h"
 #include "wol/matchwait.h"
 
 #include "ipx/modemlobby.h"
@@ -15,7 +16,7 @@
 #include "ui/ui.h"
 
 // gamemd 0x7A2600 WOL::Match_Wait_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Match_Wait_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Match_Wait_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return answer;

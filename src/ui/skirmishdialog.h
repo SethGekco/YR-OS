@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 
 #include <cstdint>
@@ -105,7 +106,7 @@ bool Run();
 // 1, 0; empty for other data), a side combo's side (GDlgSupp::SideName,
 // not for -1), a colour combo's colour or a start combo's STT:
 // HostComboStart, 1. Others 0. Named by behavior.
-std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The dialog prepared (message 0x497; a __fastcall: `dialog` in ECX,
 // wParam in EDX, lParam on the stack, neither used): no computer players

@@ -62,7 +62,7 @@ public:
 	// (ResolvePointers), then the lists' own destructors. Not a slot in the
 	// executable (the COM vtable has none); Instance's atexit destructor
 	// (0x6CF0F0, outside the ledger) has the same body in line.
-	virtual ~SwizzleManagerClass();
+	~SwizzleManagerClass();
 
 	// Slot 0: answers this object for IID_IUnknown and the game's own
 	// ISwizzle id (the GUIDs at 0x7F7C90 and 0x7E9B20), after an AddRef;

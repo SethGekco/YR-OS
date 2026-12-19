@@ -1021,6 +1021,41 @@ public:
 	// BuildingClass's own slot 313 (Draw) unless the building is fogged;
 	// the answer is true either way.
 	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override;
+	// Slot 311 (+0x4DC), one of BuildingClass's own (YRpp: Place): what a
+	// building does once it stands on the map (`captured` for one that
+	// changed hands; map action 0x6E4200 calls it after ForceCreate).
+	// Nothing for a building placed before unless captured. A type that
+	// produces cash starts its timer. The first time: the state
+	// animations start (a refinery's by how full it is, four steps of
+	// Storage, which StorageFilledSlots notes; otherwise Idle and Active
+	// (garrisoned pictures when occupied), ActiveTwo to ActiveFour), the
+	// owner counts its ore purifiers, self-healing and helipad docks (the
+	// sidebar's tab 3 is repainted soon), the superweapon's Super (or,
+	// charged to under 15 frames, SuperThree) animation plays, a turret
+	// picture is put up (a wall tower's by WallTowerTurret, "_B" on) and
+	// faces the building's way, the light is made and switched on, a
+	// fence post puts up its fences, sensors and disguise detectors start
+	// and the building is ready to commence. Then: a Powered type's
+	// animations power down; a RevealToAll building of another player
+	// shows itself (sight for the current player, the area around it,
+	// unless captured) and the radar marks a superweapon detected; a
+	// building of neither the player nor an ally (outside a campaign, with
+	// launches not muted) has EVA announce its superweapon; a naval
+	// factory without a rally point sets one near the water; the owner
+	// rechecks its tech tree, power and radar; a gap generator starts.
+	// Unless captured or during setup (or in Armageddon mode), a building
+	// with a FreeUnit gets it (a human's only when it cost more than the
+	// type's price) south of its centre or nearby, harvesting; a unit
+	// that fits nowhere is refunded. A HoverPad gets the rules' first pad
+	// aircraft, linked to it, unless SeparateAircraft.
+	virtual void Place(bool captured);
+	// Slot 312 (+0x4E0), YRpp's name: a building of the player's on the
+	// map, discovered by the player and powered (HasPower) puts on the
+	// sidebar a cameo for every type of its Factory kind (aircraft,
+	// building, infantry or unit types, by index) the player can build
+	// now (HouseClass::CanBuild with the limit counted, production
+	// allowed: anything but Unbuildable). Nothing for any other kind.
+	virtual void UpdateConstructionOptions();
 	// Slot 313 (+0x4E4), one of BuildingClass's own (YRpp: Draw): what
 	// goes on top of the building's picture at `point`, cut to `rect`.
 	// While a unit drives out (Unload) of a tethered building, every linked
@@ -1046,44 +1081,6 @@ public:
 	// position unless that is (0, 0), each turned into leptons by the
 	// tactical view (ApplyMatrix_Pixel).
 	virtual DirStruct * FireAngleTo(DirStruct * buffer, AbstractClass * target) const;
-	// Slot 315 (+0x4EC), YRpp Destory: the building is destroyed by
-	// `killer` (`noSurvivor`: no one escapes); `cell` is the first of the
-	// foundation's cell offsets, the list ending in (0x7FFF, 0x7FFF)
-	// (the caller hands GetFoundationData's answer). In order: the damage
-	// fires go out (UnInit); a building a spy had entered forgets the
-	// houses (DisplayProductionTo) and, for a Radar type, the owner's
-	// RadarVisibleTo is gathered again from its live Radar buildings and
-	// the sidebar redrawn (mode 2); a cloak generator takes its cloak back
-	// (HasCloakingData -1, radius 1, one UpdateCloak); a laser fence post
-	// blows its fences up; a RevealToAll building of a house the player
-	// does not control takes its sight back for the player (slot 291); a
-	// type without a DieSound plays [AudioVisual] BuildingDieSound; a
-	// foundation of at least 2 x 2 leaves a burn or a crater (one in two)
-	// at its cell; each foundation cell gets one of the type's Explosion
-	// animations near it (delay 0..3) when it has any; an Explodes type
-	// sets fire (FIRE3) to exploding overlay on the four cells beside it;
-	// the stored ore spills on the cells around (one unit per draw, the
-	// owner's storage losing it too); the C4 timer starts (0 frames for a
-	// building being sold or an Explodes type, whose state animation also
-	// stops; 8 otherwise); one of the type's DestroyAnim plays (in the
-	// owner's colours with a Palette type); a smoke system of the type's
-	// DestroyParticleSystems (Smoke ones) starts over the wreck unless a
-	// firing system is on or the building is sunk; health goes to 0
-	// (NoCrew with `noSurvivor`), the survivors leave (EjectSurvivors,
-	// for whoever planted C4) and the passengers die (KillPassengers).
-	// tests/fakes.h's FakeBuilding still records the call (its tests read
-	// the arguments); the body is tested by its qualified name.
-	virtual void Destory(unsigned unused, TechnoClass * killer, bool noSurvivor, CellStruct const & cell);
-	// Slot 316 (+0x4F0), YRpp TogglePrimaryFactory: for a factory type
-	// (Factory not None) a primary building stops being one; any other
-	// becomes it, and every building of the owner's (not in limbo) with
-	// the same Factory kind and the same Naval flag stops being one; the
-	// player hears EVA_PrimaryBuildingSelected and a construction yard
-	// (Factory BuildingType) has its owner update the base edge
-	// (HouseClass::UpdateEdgeFromBase); then Mark(Change). Answers
-	// IsPrimaryFactory afterwards (as it was for a type that makes
-	// nothing, untouched).
-	virtual bool TogglePrimaryFactory();
 	// What is drawn over a selected building (YRpp's name). First the cell
 	// of the position is asked for (slot 110; the answer is not read).
 	// While selected, with the player at this computer allied to the owner
@@ -1172,41 +1169,44 @@ public:
 	// for a computer owner, when `house` is the owner itself and the
 	// current mission is not Construction. True.
 	bool DiscoveredBy(HouseClass * house) override;
-	// Slot 311 (+0x4DC), one of BuildingClass's own (YRpp: Place): what a
-	// building does once it stands on the map (`captured` for one that
-	// changed hands; map action 0x6E4200 calls it after ForceCreate).
-	// Nothing for a building placed before unless captured. A type that
-	// produces cash starts its timer. The first time: the state
-	// animations start (a refinery's by how full it is, four steps of
-	// Storage, which StorageFilledSlots notes; otherwise Idle and Active
-	// (garrisoned pictures when occupied), ActiveTwo to ActiveFour), the
-	// owner counts its ore purifiers, self-healing and helipad docks (the
-	// sidebar's tab 3 is repainted soon), the superweapon's Super (or,
-	// charged to under 15 frames, SuperThree) animation plays, a turret
-	// picture is put up (a wall tower's by WallTowerTurret, "_B" on) and
-	// faces the building's way, the light is made and switched on, a
-	// fence post puts up its fences, sensors and disguise detectors start
-	// and the building is ready to commence. Then: a Powered type's
-	// animations power down; a RevealToAll building of another player
-	// shows itself (sight for the current player, the area around it,
-	// unless captured) and the radar marks a superweapon detected; a
-	// building of neither the player nor an ally (outside a campaign, with
-	// launches not muted) has EVA announce its superweapon; a naval
-	// factory without a rally point sets one near the water; the owner
-	// rechecks its tech tree, power and radar; a gap generator starts.
-	// Unless captured or during setup (or in Armageddon mode), a building
-	// with a FreeUnit gets it (a human's only when it cost more than the
-	// type's price) south of its centre or nearby, harvesting; a unit
-	// that fits nowhere is refunded. A HoverPad gets the rules' first pad
-	// aircraft, linked to it, unless SeparateAircraft.
-	virtual void Place(bool captured);
-	// Slot 312 (+0x4E0), YRpp's name: a building of the player's on the
-	// map, discovered by the player and powered (HasPower) puts on the
-	// sidebar a cameo for every type of its Factory kind (aircraft,
-	// building, infantry or unit types, by index) the player can build
-	// now (HouseClass::CanBuild with the limit counted, production
-	// allowed: anything but Unbuildable). Nothing for any other kind.
-	virtual void UpdateConstructionOptions();
+	// Slot 315 (+0x4EC), YRpp Destory: the building is destroyed by
+	// `killer` (`noSurvivor`: no one escapes); `cell` is the first of the
+	// foundation's cell offsets, the list ending in (0x7FFF, 0x7FFF)
+	// (the caller hands GetFoundationData's answer). In order: the damage
+	// fires go out (UnInit); a building a spy had entered forgets the
+	// houses (DisplayProductionTo) and, for a Radar type, the owner's
+	// RadarVisibleTo is gathered again from its live Radar buildings and
+	// the sidebar redrawn (mode 2); a cloak generator takes its cloak back
+	// (HasCloakingData -1, radius 1, one UpdateCloak); a laser fence post
+	// blows its fences up; a RevealToAll building of a house the player
+	// does not control takes its sight back for the player (slot 291); a
+	// type without a DieSound plays [AudioVisual] BuildingDieSound; a
+	// foundation of at least 2 x 2 leaves a burn or a crater (one in two)
+	// at its cell; each foundation cell gets one of the type's Explosion
+	// animations near it (delay 0..3) when it has any; an Explodes type
+	// sets fire (FIRE3) to exploding overlay on the four cells beside it;
+	// the stored ore spills on the cells around (one unit per draw, the
+	// owner's storage losing it too); the C4 timer starts (0 frames for a
+	// building being sold or an Explodes type, whose state animation also
+	// stops; 8 otherwise); one of the type's DestroyAnim plays (in the
+	// owner's colours with a Palette type); a smoke system of the type's
+	// DestroyParticleSystems (Smoke ones) starts over the wreck unless a
+	// firing system is on or the building is sunk; health goes to 0
+	// (NoCrew with `noSurvivor`), the survivors leave (EjectSurvivors,
+	// for whoever planted C4) and the passengers die (KillPassengers).
+	// tests/fakes.h's FakeBuilding still records the call (its tests read
+	// the arguments); the body is tested by its qualified name.
+	virtual void Destory(unsigned unused, TechnoClass * killer, bool noSurvivor, CellStruct const & cell);
+	// Slot 316 (+0x4F0), YRpp TogglePrimaryFactory: for a factory type
+	// (Factory not None) a primary building stops being one; any other
+	// becomes it, and every building of the owner's (not in limbo) with
+	// the same Factory kind and the same Naval flag stops being one; the
+	// player hears EVA_PrimaryBuildingSelected and a construction yard
+	// (Factory BuildingType) has its owner update the base edge
+	// (HouseClass::UpdateEdgeFromBase); then Mark(Change). Answers
+	// IsPrimaryFactory afterwards (as it was for a type that makes
+	// nothing, untouched).
+	virtual bool TogglePrimaryFactory();
 	// Slot 103 (+0x19C): turns repairing on (1), off (0) or over (-1;
 	// any other value leaves it). While repairing a damaged building
 	// flashes for the player (slot 82, 7 frames), NeedsRepairs is set and

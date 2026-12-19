@@ -4,6 +4,7 @@
 // the stack probe 0x7CA650) to its last `ret` at 0x6149A8, then `nop`s to
 // Edit_Text at 0x6149B0.
 
+#include "platform/systemcall.h"
 #include "library/gamma2uicolors.h"
 #include "library/library.h"
 #include "ui/ownerdraw.h"
@@ -85,7 +86,7 @@ bool InComboBox(void * window)
 } // namespace
 
 // gamemd 0x614190 OwnerDraw::EditHandler(HWND, UINT, WPARAM, LPARAM)
-std::intptr_t OwnerDraw::EditHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::EditHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::uintptr_t const procedure = OldProcedure(window); // [esp+0x10]
 	auto own = [&]() {

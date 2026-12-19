@@ -42,7 +42,7 @@ match itself; the patch applies to tools/vc6 alone. Later entries that
 reorder virtual declarations in headers for the byte match do change
 src, and say so.
 
-### Collapse the host's key repeat in the message pump (2026-12-18)
+### 5a949425: Collapse the host's key repeat in the message pump (2026-12-18)
 
 Files: `src/platform/window.cpp`, `src/platform/window.h`,
 `tests/w15a_peek.h`, new `tests/hostkeyrepeat_test.cpp`.
@@ -104,3 +104,48 @@ button again). If the group still stands, the cause is in Udo's Revenge's
 own changes to the planning or mission path, not in YR OS; the planning
 code to compare against is `src/planning/*` and
 `src/techno/technoclass.cpp` (TryNextPlanningTokenNode, EnterIdleMode).
+
+### Put virtuals in the executable's slot order and mark conventions (2026-12-18)
+
+Files: about 140 under `src/` (headers of ObjectClass, TechnoClass,
+FootClass, BuildingClass, Surface, WinsockInterfaceClass,
+IPXGlobalConnClass, SwizzleManagerClass, the audio library, the dialog
+and window procedures' files, `platform/systemcall.h`, `windowops.h`,
+`windowprocedures.h`, `thread.h/.cpp`), `tests/w12a_frontier_misc_test.cpp`,
+`tools/vc6/vtorder.py` (new), `tools/vc6/translate.py`, `ledger/`,
+`docs/PLAN.md` ("Byte matching (2026-12-18)", second part).
+
+For the byte match against gamemd (the owner asked for more of the
+original's exact code): virtual functions declared in the executable's
+slot order; TechnoClass slots 229, 236 and 237 made virtual; 16 timer
+helpers written in Westwood's shape; OPENYR_CALLBACK and OPENYR_FASTCALL
+on the functions the executable calls back or has as fastcall. Result:
+5,655 -> 5,791 of gamemd's functions compile to its exact bytes, none
+worse.
+
+What it changes in the game: nothing in what any function does. The
+convention macros are empty in GCC builds (Microsoft's compiler only).
+The vtable order changes in every build, but nothing saved or sent over
+the network holds a vtable slot. One rename: `FootClass::EnterAsPassenger`
+is now `FootClass::AddPassenger`, the override of the new virtual
+`TechnoClass::AddPassenger` (slot 229). Code that called
+`static_cast<FootClass *>(x)->EnterAsPassenger(p)` now calls
+`x->AddPassenger(p)`; the same body runs.
+
+Port: yes, for the byte match and to keep later YR OS patches applying.
+The header reorders move many lines in technoclass.h, objectclass.h,
+footclass.h and buildingclass.h, so where Udo's Revenge changed those
+headers the patch will not apply. Replaying is simpler there:
+`YR_ROOT=<copy> re/verify/vc6-batch-1218/apply.sh` (in the YR OS
+repository) runs the same steps in the same order (each step checks the
+text it replaces and stops at the first that differs: merge that one by
+hand and run the rest), and `tools/vc6/vtorder.py HEADER CLASS` alone
+re-sorts a class after Udo's Revenge adds virtuals: give each new
+virtual a `// Slot N (+0xOFF)` comment, or keep it after the last slot.
+A call of `EnterAsPassenger` in Udo's Revenge's own code needs the
+rename.
+
+Checked: a scratch copy byte-matched per piece and as a whole tree; both
+builds compile the touched files. The full native and win32 suites run
+in the night window (01:00, `re/verify/night-run.sh`) before this
+commit lands; this entry is updated if anything changes.

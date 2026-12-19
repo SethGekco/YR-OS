@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "ui/windowplacement.h"
 
 #include "ini/iniclass.h"
@@ -53,7 +54,7 @@ bool Is_Class(void * window, char * buffer, char const * name)
 } // namespace
 
 // gamemd 0x7768F0 WindowPlacement::Restore_Child(HWND, LPARAM) (?)
-int WindowPlacement::Restore_Child(void * child, std::intptr_t param)
+int OPENYR_CALLBACK WindowPlacement::Restore_Child(void * child, std::intptr_t param)
 {
 	INIClass * const ini = reinterpret_cast<INIClass *>(param);
 	char text[0x40]; // the class name, then the keys
@@ -114,7 +115,7 @@ void WindowPlacement::Restore(char const * section, void * window, INIClass * in
 }
 
 // gamemd 0x776B40 WindowPlacement::Save_Child(HWND, LPARAM) (?)
-int WindowPlacement::Save_Child(void * child, std::intptr_t param)
+int OPENYR_CALLBACK WindowPlacement::Save_Child(void * child, std::intptr_t param)
 {
 	INIClass * const ini = reinterpret_cast<INIClass *>(param);
 	char key[0x20];

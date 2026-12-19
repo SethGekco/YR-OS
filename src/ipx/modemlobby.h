@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 
 #include <cstdint>
@@ -333,7 +334,7 @@ public:
 	// short game clearing the bases box and the bases box the short game,
 	// 0x69D into ShortGame as Read_Short_Game_Box does) and the map button
 	// (Select_Map). Answers 0. Named by behavior.
-	static std::intptr_t Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	// (?) The host's idle work while a lobby box or the map list is up
 	// (0x5BB260; marked in wave 25b): with an Active dialog, its
@@ -566,7 +567,7 @@ public:
 	// command 0x68 and into the chat list; the name box (0x501/0x300) is
 	// trimmed, put back and narrowed into Handle; the side combo. Answers
 	// 0. Named by behavior.
-	static std::intptr_t Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	void * Window = nullptr;        // +0x00
 	int Result = -1;                // +0x04

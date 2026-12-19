@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "ui/ownerdraw.h"
 
 #include <cstring>
@@ -359,14 +360,14 @@ bool OwnerDraw::IsListedDialogID(int dialogID)
 }
 
 // gamemd 0x60A180 OwnerDraw::CountLayoutButtonA(HWND, LPARAM) (?)
-int OwnerDraw::CountLayoutButtonA(void * control, std::intptr_t)
+int OPENYR_CALLBACK OwnerDraw::CountLayoutButtonA(void * control, std::intptr_t)
 {
 	CountLayoutButton(control, &IsLayoutButtonA, LayoutButtonCountA);
 	return 1;
 }
 
 // gamemd 0x60A250 OwnerDraw::CountLayoutButtonB(HWND, LPARAM) (?)
-int OwnerDraw::CountLayoutButtonB(void * control, std::intptr_t)
+int OPENYR_CALLBACK OwnerDraw::CountLayoutButtonB(void * control, std::intptr_t)
 {
 	CountLayoutButton(control, &IsLayoutButtonB, LayoutButtonCountB);
 	return 1;
@@ -393,7 +394,7 @@ bool IsBandButton(void * parent, void * control, bool (*predicate)(void *, void 
 } // namespace
 
 // gamemd 0x60A330 OwnerDraw::ClassifyLayoutBand(HWND, LPARAM) (?)
-int OwnerDraw::ClassifyLayoutBand(void * control, std::intptr_t)
+int OPENYR_CALLBACK OwnerDraw::ClassifyLayoutBand(void * control, std::intptr_t)
 {
 	OwnerDrawDialogElement * const element = Dialogs.Find(control); // inline
 	if (element == nullptr) {

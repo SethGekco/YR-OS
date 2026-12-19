@@ -4,6 +4,7 @@
 // tour battle names it reads, filled once, the by-value list release it
 // calls, the screen and its dialog's procedure.
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 #include "runtime/wstring.h"
@@ -95,7 +96,7 @@ int Chat_Lobby_Screen(void * dialog, bool resumed);
 // timers); 0x4E9 answers the user and game lists' tooltips; 0x4ED hides
 // the dialog; 0x593 asks for the lobbies (waited for) and the games with
 // the quick lobby list off. Everything else 0. Named by behavior.
-std::intptr_t Lobby_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Lobby_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) A List<Wstring> passed by value released (0x7982A0, __stdcall with
 // the list's three words, ret 0xC): its `count` names destroyed, then the

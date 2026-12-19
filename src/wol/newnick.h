@@ -2,6 +2,7 @@
 
 // The new nick from the log-in dialog (wave 24w, WOL pass, fork L1).
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 namespace WOL {
@@ -86,7 +87,7 @@ void New_Nick(void * dialog);
 // draws the item (1); 0x4DB passes the focus on from lParam
 // (Focus_Next_Tab_Item, wParam not 0 backwards). 0 otherwise. Named by
 // behavior.
-std::intptr_t New_Nick_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK New_Nick_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The registration forms' procedure (0x78E950, a __stdcall DLGPROC
 // outside the ledger). 0x497: the nick, password, repeat and parent's
@@ -98,6 +99,6 @@ std::intptr_t New_Nick_Proc(void * dialog, unsigned message, std::uintptr_t wPar
 // WM_PAINT and WM_DRAWITEM as New_Nick_Proc's; 0x4DB counts
 // RegistrationTabs and passes the focus on. 0 otherwise. Named by
 // behavior.
-std::intptr_t Registration_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Registration_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace WOL

@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "display/displayclass.h"
 
 #include "buildingtype/buildingtypeclass.h"
@@ -1165,7 +1166,7 @@ WideChar const * DisplayClass::GetCellToolTip(unsigned id)
 }
 
 // gamemd 0x4AE6D0 Default_Window_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-long Default_Window_Proc(void * window, unsigned message, unsigned long wParam, long lParam)
+long OPENYR_CALLBACK Default_Window_Proc(void * window, unsigned message, unsigned long wParam, long lParam)
 {
 	return Platform_DefWindowProc(window, message, wParam, lParam); // 0x7E1394
 }

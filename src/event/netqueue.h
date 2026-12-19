@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "runtime/structures.h"
 #include "runtime/timer.h"
 
@@ -257,7 +258,7 @@ bool Can_Continue(void * manager, PlayerTiming * timings);
 //     an Internet game zeroes the pings and stall bookkeeping and starts
 //     timer 1 (1,000 ms); the mouse is shown (WWMouseClass slot 4); 0.
 //   Anything else: 0.
-std::intptr_t Abort_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Abort_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The abort box's kick button for node `slot` (a __fastcall: the box
 // in ECX, the slot in EDX). Nothing for a slot outside the nodes. The

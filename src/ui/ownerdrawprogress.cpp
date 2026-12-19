@@ -1,5 +1,6 @@
 // The owner-drawn progress bar's window procedure (wave 25b; ui/ownerdraw.h).
 
+#include "platform/systemcall.h"
 #include "ui/ownerdraw.h"
 #include "convert/convertclass.h"
 #include "drawing/drawing.h"
@@ -19,7 +20,7 @@ int const ProgressPosition = 0xF0; // (?) the position
 } // namespace
 
 // gamemd 0x61D6D0 OwnerDraw::ProgressHandler(HWND, UINT, WPARAM, LPARAM)
-std::intptr_t OwnerDraw::ProgressHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::ProgressHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	LTRBStruct display; // what the stack held when the call fails (see FIX ProgressRectUnset)
 	if constexpr (Fixes::Enabled) {

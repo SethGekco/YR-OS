@@ -1,6 +1,7 @@
 // The sound system's DirectSound driver (see audio/dsounddriver.h), wave
 // 16v.
 
+#include "platform/systemcall.h"
 #include "audio/dsounddriver.h"
 
 #include "audio/audiocontroller.h"
@@ -972,7 +973,7 @@ short DirectSoundDriver::AdpcmStep(unsigned nibble, AdpcmStateTag * state)
 }
 
 // gamemd 0x4095B0 DirectSoundDriver::SoundThread(void *) (?)
-unsigned DirectSoundDriver::SoundThread(void * parameter)
+unsigned OPENYR_CALLBACK DirectSoundDriver::SoundThread(void * parameter)
 {
 	ThreadBlockTag * const block = static_cast<ThreadBlockTag *>(parameter);
 	block->Started = 1; // +0x18

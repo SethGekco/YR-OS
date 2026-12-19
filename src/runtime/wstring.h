@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 
 #include <cstddef>
@@ -88,8 +89,8 @@ public:
 
 	// The decimal text of `value`; with `leadingZeros` the width to pad with
 	// zeros to ("%0Nd").
-	void FromInteger(int value);
-	void FromInteger(int value, int leadingZeros);
+	void OPENYR_FASTCALL FromInteger(int value);
+	void OPENYR_FASTCALL FromInteger(int value, int leadingZeros);
 
 	// atoi of the buffer; 0 for a null string (the original hands atoi a
 	// null pointer).
@@ -116,7 +117,7 @@ public:
 	// unit cut to a byte, through WideToCharString); a null wide string
 	// gives "". Named by behavior (0x7B7F90). The original leaks the old
 	// buffer; it is freed here.
-	Wstring & FromWide(WideWstring const & wide);
+	Wstring & OPENYR_FASTCALL FromWide(WideWstring const & wide);
 
 	// (?) The text of `wide` (its UTF-16 code units and terminator, as the
 	// bytes lie in memory: (length + 1) * 16 bits; a null wide string
@@ -264,7 +265,7 @@ public:
 	// copy of it. Like the narrow one it sets Buffer to null before
 	// allocating and never frees the old buffer (a constructor's shape; as
 	// a method on a live string it leaks, kept). Named by behavior.
-	void FromInteger(int value);
+	void OPENYR_FASTCALL FromInteger(int value);
 
 	// (?) A lower-cased copy (0x7B7740, a thiscall with the result object
 	// on the stack): the buffer copied, each code unit 'A' to 'Z' lowered
@@ -278,7 +279,7 @@ public:
 	// widened, through CharToWideString); a null narrow string gives u"".
 	// Named by behavior (0x7B7ED0). The old buffer is leaked, as in the
 	// original (FIX WideWstringFromNarrowLeak frees it).
-	void FromNarrow(Wstring const & narrow);
+	void OPENYR_FASTCALL FromNarrow(Wstring const & narrow);
 
 	// The wide twins of Wstring's members of the same names (wave 22u):
 	// Replace keeps the first `size` characters of `text` (none for null)
@@ -298,7 +299,7 @@ public:
 	bool ResizeToChar(WideChar ch);
 	int GetToken(int start, WideChar const * delimiters, WideWstring & token) const;
 	int ToInteger() const;
-	void FromInteger(int value, int leadingZeros);
+	void OPENYR_FASTCALL FromInteger(int value, int leadingZeros);
 
 	// (?) Character `index` set to `ch`: false (nothing done) at or past
 	// the end (wcslen; a null string is not tested and fails in the

@@ -9,6 +9,7 @@
 // 0x37C bytes); the comments give the frame offsets of the locals (esp
 // after the four pushes).
 
+#include "platform/systemcall.h"
 #include "library/gamma2uicolors.h"
 #include "library/library.h"
 #include "ui/ownerdraw.h"
@@ -125,7 +126,7 @@ std::uintptr_t Word32(int value)
 
 // gamemd 0x60D540 OwnerDraw::ComboDropWindowHandler(HWND, UINT, WPARAM, LPARAM)
 // gamemd 0x60DF90 OwnerDraw::ComboDropWindowHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x60D540)
-std::intptr_t OwnerDraw::ComboDropWindowHandlerProc(void * window, unsigned message, std::uintptr_t wParam,
+std::intptr_t OPENYR_CALLBACK OwnerDraw::ComboDropWindowHandlerProc(void * window, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
 	// (?) A brush made the first time (bit 1 of 0xAC1B9C guards it) and

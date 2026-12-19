@@ -3,6 +3,7 @@
 // The game's off-screen surfaces, made anew for each display mode (wave
 // 15b, middle range). Game::ChangeVideoMode (game/game.h) calls the maker.
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 struct RectangleStruct;
@@ -55,7 +56,7 @@ bool Test_Display_Mode(int width, int height);
 // (0x4B2); WM_COMMAND from 0x5C1 answers 1 (keep), from 0x6CA 2 (the time
 // is up), whatever the notification; 0 otherwise. The answer pointer is
 // not checked. Named by behavior.
-std::intptr_t Mode_Confirm_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Mode_Confirm_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The warning dialog before a mode is tried (template 0xD9 with its
 // own procedure): Mode_Confirm_Dialog_Proc's code with the text
@@ -63,7 +64,7 @@ std::intptr_t Mode_Confirm_Dialog_Proc(void * dialog, unsigned message, std::uin
 // 0x5DB at the start; 0x5C1 answers 1, 0x6CA answers 2. The answer
 // pointer is not checked. No caller in the executable reaches the pair.
 // Named by behavior.
-std::intptr_t Try_Mode_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Try_Mode_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) Runs that dialog: its answer (-1 first) through DWL_USER, the dialog
 // focused, and while the answer is negative and UI::Updated is false the
@@ -116,6 +117,6 @@ extern bool unknown_82A28C;        // 0x82A28C
 //   one; the list freed, the answer 1.
 // 0 for everything else. The answer pointer is not checked. Named by
 // behavior.
-std::intptr_t Mode_List_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Mode_List_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace Game

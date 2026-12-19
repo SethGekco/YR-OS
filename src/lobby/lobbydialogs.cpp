@@ -1,6 +1,7 @@
 // The lobby's message box and the map preview download (wave 22a, lobby
 // pass). Named by behavior (lobby/lobby.h).
 
+#include "platform/systemcall.h"
 #include "lobby/lobby.h"
 
 #include "file/rawfileclass.h"
@@ -37,7 +38,7 @@
 // the button's id, 1 (a byte table of ids 1 to 7: 0 0 1 1 1 0 0, 0 the
 // close); everything else 0.
 // gamemd 0x5E2E40 NetShare::Message_Box_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
-std::intptr_t NetShare::Message_Box_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK NetShare::Message_Box_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	switch (message) {
 	case 0xF: // WM_PAINT

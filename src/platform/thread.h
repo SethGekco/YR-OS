@@ -1,5 +1,7 @@
 #pragma once
 
+#include "platform/systemcall.h"
+
 // Platform shim, not a conversion: the Windows thread calls the session
 // recorder makes on its streamer thread: CreateThread (the import at
 // 0x7E11F8) and SetThreadPriority (0x7E11FC) in its set-up
@@ -19,9 +21,9 @@ namespace Platform {
 // `stackSize` bytes of stack (`flags` as Windows takes them), its id into
 // `*threadId`; the thread's handle, null when none was made. On the host
 // without a handler: null (no thread).
-void * Thread_Create(unsigned stackSize, unsigned (*routine)(void *), void * parameter, unsigned flags,
+void * Thread_Create(unsigned stackSize, unsigned (OPENYR_CALLBACK * routine)(void *), void * parameter, unsigned flags,
 	unsigned * threadId);
-extern void * (*ThreadCreateHandler)(unsigned stackSize, unsigned (*routine)(void *), void * parameter,
+extern void * (*ThreadCreateHandler)(unsigned stackSize, unsigned (OPENYR_CALLBACK * routine)(void *), void * parameter,
 	unsigned flags, unsigned * threadId);
 
 // SetThreadPriority: nonzero when the priority was set. On the host

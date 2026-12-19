@@ -5,6 +5,7 @@
 // Start_Game_Now itself. Names by behavior unless said; the logs name
 // Start_Game_Now, Negotiate_Scenario_Transfer and
 // User_List_To_Session_Players.
+#include "platform/systemcall.h"
 #include <cstdint>
 
 class Wstring;
@@ -34,7 +35,7 @@ void Mark_Node_Connected(int node);
 // missing nodes destroyed, each node's name to its box (0x4B2) and the
 // box unchecked, 0x4A9 (1) to the dialog, the dialog marked
 // (OwnerDraw::MarkDialog) and shown (SW_SHOW). 0 otherwise.
-std::intptr_t Verify_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Verify_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The players of the channel moved into the session (0x792F10; ECX, a
 // copy of the first user, is not read): SessionClass MPlayerCount 1, then

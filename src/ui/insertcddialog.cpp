@@ -1,6 +1,7 @@
 // The "insert the disc" dialog (wave 22a foundation): UI::InsertCDDialog
 // (0x623CD0) and its dialog procedure (0x623DA0).
 
+#include "platform/systemcall.h"
 #include "ui/ui.h"
 
 #include "game/mainloop.h"
@@ -42,7 +43,7 @@ bool UI::InsertCDDialog(WideChar const * text)
 }
 
 // gamemd 0x623DA0 UI::InsertCDDialogProc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t UI::InsertCDDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK UI::InsertCDDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const handled = StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
 	if (handled != 0) {

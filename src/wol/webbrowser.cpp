@@ -4,6 +4,7 @@
 // (ui/ownerdrawime.cpp); WOL::Open_Browser_Dialog (0x773E90), which makes
 // the object, is in wol/waitdialog.cpp.
 
+#include "platform/systemcall.h"
 #include "ui/webbrowser.h"
 
 #include "game/initialvalues.h"
@@ -555,7 +556,7 @@ void WebBrowser::Hide()
 }
 
 // gamemd 0x773E30 WebBrowser::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WebBrowser::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WebBrowser::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
 	if (answer != 0) {

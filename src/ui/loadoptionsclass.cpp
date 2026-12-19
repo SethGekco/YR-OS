@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "ui/loadoptionsclass.h"
 
 #include "campaign/campaignclass.h"
@@ -289,7 +290,7 @@ bool CommonMessage(void * dialog, unsigned message, std::uintptr_t wParam, std::
 } // namespace
 
 // gamemd 0x558A30 LoadOptionsClass::LoadDialogProc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t LoadOptionsClass::LoadDialogProc(void * dialog, unsigned message, std::uintptr_t wParam,
+std::intptr_t OPENYR_CALLBACK LoadOptionsClass::LoadDialogProc(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
 	std::intptr_t answer = 0;
@@ -384,7 +385,7 @@ void LoadOptionsClass::SaveDialogCommand(void * dialog, int id, void * control, 
 }
 
 // gamemd 0x558B90 LoadOptionsClass::SaveDialogProc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t LoadOptionsClass::SaveDialogProc(void * dialog, unsigned message, std::uintptr_t wParam,
+std::intptr_t OPENYR_CALLBACK LoadOptionsClass::SaveDialogProc(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
 	std::intptr_t answer = 0;
@@ -409,7 +410,7 @@ std::intptr_t LoadOptionsClass::SaveDialogProc(void * dialog, unsigned message, 
 }
 
 // gamemd 0x558CB0 LoadOptionsClass::DeleteDialogProc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t LoadOptionsClass::DeleteDialogProc(void * dialog, unsigned message, std::uintptr_t wParam,
+std::intptr_t OPENYR_CALLBACK LoadOptionsClass::DeleteDialogProc(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
 	std::intptr_t answer = 0;

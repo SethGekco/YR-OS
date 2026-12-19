@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 
 #include <cstdint>
@@ -146,9 +147,9 @@ public:
 	// to 0x4F characters (EM_LIMITTEXT) first; WM_COMMAND goes to
 	// SaveDialogCommand; 0x4DA: Result 1. Delete: 0x686 clicked: 2; 0x6C8
 	// clicked: 1. Named by behavior.
-	static std::intptr_t LoadDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
-	static std::intptr_t SaveDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
-	static std::intptr_t DeleteDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK LoadDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK SaveDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK DeleteDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 	// The save dialog's WM_COMMAND (a __fastcall: `dialog` in ECX, the
 	// control's `id` in EDX): a new selection (LBN_SELCHANGE) in the list
 	// 0x527 that has items puts the selected entry's name into the edit

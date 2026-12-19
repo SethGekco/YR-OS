@@ -1,6 +1,7 @@
 // The co-operative campaign's score screens (wave 19a, network pass): the
 // constructors, destructors and time formats of CampScor.cpp, and the two
 // screens themselves (slot 1).
+#include "platform/systemcall.h"
 #include "coopcamp/campscore.h"
 
 #include "coopcamp/coopcampdialog.h"
@@ -1037,7 +1038,7 @@ void Tell_Own_Line(void * dialog, char const * label, int number)
 //  - 0x4ED: the dialog frame drawn, the control image asked for, the
 //    dialog hidden.
 // Anything else answers 0.
-std::intptr_t CampaignScoreClass::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK CampaignScoreClass::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
 	if (handled != 0) {
@@ -1319,7 +1320,7 @@ void CampaignEndScoreClass::Show(DynamicVectorClass<CampaignScoreType *> list, i
 }
 
 // gamemd 0x470D30 CampaignEndScoreClass::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t CampaignEndScoreClass::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam,
+std::intptr_t OPENYR_CALLBACK CampaignEndScoreClass::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
 	std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50

@@ -1,6 +1,7 @@
 // The owner-drawn hot key control's window procedure (wave 25b;
 // ui/ownerdraw.h).
 
+#include "platform/systemcall.h"
 #include "ui/ownerdraw.h"
 #include "convert/convertclass.h"
 #include "graphics/surface.h"
@@ -10,7 +11,7 @@
 #include "ui/ui.h"
 
 // gamemd 0x61ECA0 OwnerDraw::HotkeyHandler(HWND, UINT, WPARAM, LPARAM)
-std::intptr_t OwnerDraw::HotkeyHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::HotkeyHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x14) { // WM_ERASEBKGND
 		return 1;

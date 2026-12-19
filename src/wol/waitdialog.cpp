@@ -1,6 +1,7 @@
 // The online code's waiting dialog and the modal loop (wol/waitdialog.h),
 // wave 22w.
 
+#include "platform/systemcall.h"
 #include "wol/waitdialog.h"
 
 #include "convert/convertclass.h"
@@ -91,7 +92,7 @@ int WOL::Run_Modal_Dialog(void * dialog, bool (*service)(), int unused, bool for
 
 // The waiting dialog's procedure (in the ledger since wave 25b).
 // gamemd 0x792CF0 WOL::Wait_Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Wait_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Wait_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	switch (message) {
 	case 0x2: // WM_DESTROY

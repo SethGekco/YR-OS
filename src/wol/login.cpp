@@ -1,6 +1,7 @@
 // The log-in to the chat server (wol/login.h), wave 24w (WOL pass, fork
 // L1).
 
+#include "platform/systemcall.h"
 #include "wol/login.h"
 
 #include "game/initialvalues.h"
@@ -281,7 +282,7 @@ bool WOL::Connect_Server(TServer & server)
 // The locale question's procedure, read from the disassembly (in the
 // ledger since wave 25b).
 // gamemd 0x796B90 WOL::Locale_Query_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Locale_Query_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Locale_Query_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x110 && lParam != 0) { // WM_INITDIALOG: the init data's +4 (UI::BeginDialog)
 		std::intptr_t const control = *reinterpret_cast<std::intptr_t const *>(lParam + 4);
@@ -728,7 +729,7 @@ void Login_Command(void * dialog, OwnerDraw::DialogControl * control, std::uintp
 // since wave 25b).
 // gamemd 0x799EA0 WOL::Login_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 // gamemd 0x79A7E0 WOL::Login_Proc(HWND, UINT, WPARAM, LPARAM) (?) (no function starts there: part of 0x799EA0)
-std::intptr_t WOL::Login_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Login_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x110 && lParam != 0) { // WM_INITDIALOG: the init data's +4 (UI::BeginDialog)
 		std::intptr_t const control = *reinterpret_cast<std::intptr_t const *>(lParam + 4);

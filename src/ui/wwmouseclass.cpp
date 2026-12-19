@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "ui/wwmouseclass.h"
 
 #include "game/gameoptionsclass.h"
@@ -316,7 +317,7 @@ void WWMouseClass::UpdateActive()
 }
 
 // gamemd 0x7B8610 WWMouseClass::MouseThreadProc(MouseThreadClass *) (?)
-unsigned WWMouseClass::MouseThreadProc(void * parameter)
+unsigned OPENYR_CALLBACK WWMouseClass::MouseThreadProc(void * parameter)
 {
 	MouseThreadClass & thread = *static_cast<MouseThreadClass *>(parameter);
 	thread.IsThreadCalled = 1; // +0x18

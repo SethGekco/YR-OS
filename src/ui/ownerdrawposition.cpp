@@ -3,6 +3,7 @@
 // UpdateControlPosition with the size it was laid out for. Its callback and
 // the pieces the callback places controls with since wave 17a (shell
 // pass).
+#include "platform/systemcall.h"
 #include "ui/ownerdraw.h"
 
 #include "graphics/shpstruct.h"
@@ -115,7 +116,7 @@ bool OwnerDraw::IsCenteredDialogControl(void * dialog, void * control)
 }
 
 // gamemd 0x60C0C0 OwnerDraw::UpdateControlPositionProc(HWND, LPARAM) (?)
-int OwnerDraw::UpdateControlPositionProc(void * control, std::intptr_t baseSize)
+int OPENYR_CALLBACK OwnerDraw::UpdateControlPositionProc(void * control, std::intptr_t baseSize)
 {
 	OwnerDrawLayoutSize * const base = reinterpret_cast<OwnerDrawLayoutSize *>(baseSize);
 	void * const parent = Platform::Get_Parent(control); // 0x7E14EC

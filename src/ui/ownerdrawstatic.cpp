@@ -2,6 +2,7 @@
 // ui/ownerdraw.h). Its two jump tables and index tables follow the body
 // (0x616304 for the messages 0x498 to 0x4D3, 0x616354 for 0x4D5 to 0x4F0).
 
+#include "platform/systemcall.h"
 #include "library/gamma2uicolors.h"
 #include "library/library.h"
 #include "ui/ownerdraw.h"
@@ -95,7 +96,7 @@ void StartMovie(void * window, OwnerDrawDialogElement * element, char const * na
 } // namespace
 
 // gamemd 0x6153E0 OwnerDraw::StaticHandler(HWND, UINT, WPARAM, LPARAM)
-std::intptr_t OwnerDraw::StaticHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::StaticHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	OwnerDrawDialogElement * element = Dialogs.Find(window); // inline, hash 0xAC1B18
 	if (element == nullptr) {

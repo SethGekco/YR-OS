@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 class INIClass;
@@ -32,7 +33,7 @@ void Restore(char const * section, void * window, INIClass * ini);
 // integer "LV<n>" (the column's width the default) when it is below 1,000
 // (unsigned: a negative one is not set; LVM_SETCOLUMNWIDTH with its low
 // word). Always 1.
-int Restore_Child(void * child, std::intptr_t param);
+int OPENYR_CALLBACK Restore_Child(void * child, std::intptr_t param);
 
 // (?) `window`'s place written to `ini`'s `section` (a __fastcall like
 // Restore; nothing for a null window): X and Y, its rectangle's corner
@@ -46,7 +47,7 @@ void Save(char const * section, void * window, INIClass * ini);
 // (n from 1; nothing for an item the tree does not answer); a list view's
 // columns 0 to 9 written as the integers "LV<n>" when below 1,000
 // (unsigned). Always 1.
-int Save_Child(void * child, std::intptr_t param);
+int OPENYR_CALLBACK Save_Child(void * child, std::intptr_t param);
 
 // (?) The key buffer (0xB73060, 32 bytes before the next global; here
 // room for wsprintfA's 1,024 characters, see Key_Name).

@@ -5,6 +5,7 @@
 // rectangles and points. The executable's body runs from 0x61E700 to
 // 0x61EC93 (HotkeyHandler follows at 0x61ECA0).
 
+#include "platform/systemcall.h"
 #include "library/gamma2uicolors.h"
 #include "library/library.h"
 #include "ui/ownerdraw.h"
@@ -41,7 +42,7 @@ WideChar const EmptyText[1] = {0};
 } // namespace
 
 // gamemd 0x61E700 OwnerDraw::GroupBoxButtonHandler(HWND, UINT, WPARAM, LPARAM)
-std::intptr_t OwnerDraw::GroupBoxButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::GroupBoxButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x14) { // WM_ERASEBKGND
 		return 1;

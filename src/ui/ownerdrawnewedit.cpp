@@ -9,6 +9,7 @@
 // The ledger's 0x615390 is the last byte of its `add esp, 0xB0` before
 // that `ret`: a part of it, marked with it.
 
+#include "platform/systemcall.h"
 #include "library/delta2.h"
 #include "library/gamma2uicolors.h"
 #include "library/library.h"
@@ -86,7 +87,7 @@ bool InComboBox(void * window)
 
 // gamemd 0x614B30 OwnerDraw::NewEditHandler(HWND, UINT, WPARAM, LPARAM)
 // gamemd 0x615390 OwnerDraw::NewEditHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x614B30)
-std::intptr_t OwnerDraw::NewEditHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::NewEditHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x87) { // WM_GETDLGCODE
 		return 4; // DLGC_WANTALLKEYS

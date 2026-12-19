@@ -1,6 +1,7 @@
 // The modem game's phone book dialog (wave 22u, upper range;
 // phonebookdialog.h).
 
+#include "platform/systemcall.h"
 #include "session/phonebookdialog.h"
 
 #include "game/globals.h"
@@ -218,7 +219,7 @@ bool PhoneBookDialogClass::Run()
 
 // gamemd 0x630C10 PhoneBookDialogClass::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 // The out-of-line Show_Selected and Delete_Entry are in line in it.
-std::intptr_t PhoneBookDialogClass::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK PhoneBookDialogClass::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const standard = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
 	if (standard != 0) {

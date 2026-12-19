@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "platform/windowops.h"
 #include "runtime/structures.h"
 
@@ -218,7 +219,7 @@ public:
 	// Escape (0x1B) and the flag the dialog's value points at is set, both
 	// only when there is a flag; 0. The input manager is called unchecked
 	// (see FIX UIFocusNoInputManager). Named by behavior.
-	static std::intptr_t StatusDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK StatusDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	// (?) The "insert the disc" dialog (0x623CD0, a __fastcall with `text`
 	// in ECX; wave 22a): the answer starts at -1; the dialog 0x10D opened
@@ -241,7 +242,7 @@ public:
 	// when nonzero; otherwise a WM_COMMAND whose low word is 0x5C0 (cancel)
 	// or 0x5C1 (OK) stores that word through the dialog's value (index 8;
 	// unchecked: see FIX InsertCDAnswerNull). 0. Named by behavior.
-	static std::intptr_t InsertCDDialogProc(void * dialog, unsigned message, std::uintptr_t wParam,
+	static std::intptr_t OPENYR_CALLBACK InsertCDDialogProc(void * dialog, unsigned message, std::uintptr_t wParam,
 		std::intptr_t lParam);
 
 	// YRpp's name: the ComboDropWin class (style 3, OwnerDraw::

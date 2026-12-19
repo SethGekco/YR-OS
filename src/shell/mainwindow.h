@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "platform/mainwindowshims.h"
 
 #include <cstdint>
@@ -88,7 +89,7 @@ extern int ShowCommand;  // 0xB73544
 //   (InputManagerClass::Message_Handler; 0 when it takes them),
 //   WM_IME_CHAR's character is appended to OwnerDraw::IMEResultString (0),
 //   and anything else goes to DefWindowProcA.
-std::intptr_t Main_Window_Procedure(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Main_Window_Procedure(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The focus lost (0x7773C0; nothing calls it: the window procedure
 // has the same steps in line; here it calls this copy):

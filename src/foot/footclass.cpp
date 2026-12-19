@@ -1563,8 +1563,8 @@ bool FootClass::Limbo()
 
 #include "audio/vocclass.h"
 
-// gamemd 0x4DE630 FootClass::EnterAsPassenger(FootClass *)
-void FootClass::EnterAsPassenger(FootClass * passenger)
+// gamemd 0x4DE630 FootClass::AddPassenger(FootClass *)
+void FootClass::AddPassenger(FootClass * passenger)
 {
 	TechnoClass::AddPassenger(passenger); // 0x710670
 	if (GetTechnoType()->Gunner && Passengers.NumPassengers == 1) { // slot 33; +0x805; +0x114

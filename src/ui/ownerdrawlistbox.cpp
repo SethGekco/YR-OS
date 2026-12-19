@@ -11,6 +11,7 @@
 // 0x61C4FC-0x61C689. All of it is here, converted from the disassembly
 // (the _alloca_probe frame of 0x2D2C bytes made Ghidra lose the stack).
 
+#include "platform/systemcall.h"
 #include "library/gamma2uicolors.h"
 #include "library/library.h"
 #include "ui/ownerdrawhandlers2.h"
@@ -366,7 +367,7 @@ void OwnerDraw::ForgetListBoxPointers(void * window)
 // gamemd 0x618D40 OwnerDraw::ListBoxHandler(HWND, UINT, WPARAM, LPARAM)
 // gamemd 0x61B530 OwnerDraw::ListBoxHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x618D40)
 // gamemd 0x619E80 OwnerDraw::ListBoxHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x618D40)
-std::intptr_t OwnerDraw::ListBoxHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::ListBoxHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::uintptr_t const old = OldProcedure(window); // 0x40
 	void * const parent = Platform::Get_Parent(window); // 0x7E14EC; 0x28

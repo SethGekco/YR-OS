@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "ui/sessionipb.h"
 
 #include "audio/audiobuffer.h"
@@ -188,7 +189,7 @@ int Set_Up(int windows, int bufferSize)
 }
 
 // gamemd 0x53E070 SessionIpb::Streamer_Thread(void *) (?)
-unsigned Streamer_Thread(void * parameter)
+unsigned OPENYR_CALLBACK Streamer_Thread(void * parameter)
 {
 	StreamerBlock * const block = static_cast<StreamerBlock *>(parameter);
 	int done = 1;

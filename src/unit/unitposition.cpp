@@ -102,16 +102,11 @@ bool LocomotorIsHover(ILocomotion ** holder)
 	return Platform_SameId(id, ClassIds::HoverLocomotion);
 }
 
-// Slot 229 (+0x394), YRpp AddPassenger, which no header declares as a
-// slot: every foot class has FootClass's entry (0x4DE630), a building
-// TechnoClass's (0x710670).
+// Slot 229 (+0x394), AddPassenger: every foot class has FootClass's
+// entry (0x4DE630), a building TechnoClass's (0x710670).
 void Board(TechnoClass * transport, FootClass * passenger)
 {
-	if (transport->WhatAmI() == AbstractType::Building) {
-		transport->AddPassenger(passenger); // 0x710670
-	} else {
-		static_cast<FootClass *>(transport)->EnterAsPassenger(passenger); // 0x4DE630
-	}
+	transport->AddPassenger(passenger); // slot 229
 }
 
 // What entering a transport or a building (QueryCanEnter answered) does

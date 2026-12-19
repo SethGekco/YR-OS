@@ -8,6 +8,7 @@
 // 25a: the host's game setup dialog's procedure (dialog 0xC2) and the find
 // page's (dialog 0xCF).
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 
 #include <cstdint>
@@ -53,7 +54,7 @@ int Latency_Icon_Row(int id);
 // squad (PlayerSquadID >= 1); 0x71E disabled and unchecked on a screen
 // 1,024 or more wide). 0x4DA clicks OK (BM_CLICK posted). Everything else
 // 0. Named by behavior.
-std::intptr_t Create_Game_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Create_Game_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The guest's game setup dialog's procedure (0x791B10, a __stdcall
 // DLGPROC outside the ledger, read from the disassembly; the chat sink's
@@ -74,7 +75,7 @@ std::intptr_t Create_Game_Proc(void * dialog, unsigned message, std::uintptr_t w
 // tooltip's text (a row's player, his ladder text, a side, a colour, the
 // latency icons 0x754..0x75B); 0x4ED hidden. Everything else 0 (quirk
 // kept: WM_ERASEBKGND too). Named by behavior.
-std::intptr_t Guest_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Guest_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The host's game setup dialog's procedure (0x78F7F0, a __stdcall
 // DLGPROC outside the ledger, read from the disassembly; the game list
@@ -100,7 +101,7 @@ std::intptr_t Guest_Setup_Proc(void * dialog, unsigned message, std::uintptr_t w
 // slider (0x732) or the three sliders; 0x497 the dialog set up; 0x49B a
 // control's text; 0x4E9 a tooltip's text; 0x4ED hidden. Everything else
 // 0. Named by behavior.
-std::intptr_t Host_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Host_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The find page dialog's procedure (0x78D120, a __stdcall DLGPROC
 // outside the ledger, read from the disassembly; the setup dialogs'
@@ -120,7 +121,7 @@ std::intptr_t Host_Setup_Proc(void * dialog, unsigned message, std::uintptr_t wP
 // button; 0x4DB moves the focus on, finding the name when it leaves the
 // name box. Everything else 0. The box last used is FindPageField. Named
 // by behavior.
-std::intptr_t Find_Page_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Find_Page_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The find page's box last used (0xB77E8C, zero in the image): the
 // name box 0x5C1, the message box 0x540 or the page button 0x5C2. Named by

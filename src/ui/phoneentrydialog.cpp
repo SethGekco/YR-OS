@@ -1,4 +1,5 @@
 // The phone book entry editor (wave 24d, dialogs; ui/phoneentrydialog.h).
+#include "platform/systemcall.h"
 #include "ui/phoneentrydialog.h"
 
 #include "game/globals.h"
@@ -135,7 +136,7 @@ void PhoneEntryDialog::Set_Controls()
 }
 
 // gamemd 0x631760 PhoneEntryDialog::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t PhoneEntryDialog::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK PhoneEntryDialog::Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const standard = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
 	if (standard != 0) {

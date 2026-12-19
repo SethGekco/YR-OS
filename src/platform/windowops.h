@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "runtime/structures.h"
 
 #include <cstdint>
@@ -111,7 +112,7 @@ extern int (*MoveWindowHandler)(void * window, int x, int y, int width, int heig
 
 // An EnumChildWindows callback (WNDENUMPROC, __stdcall in the executable):
 // a child window and the caller's parameter; nonzero to go on.
-using EnumChildProc = int (*)(void * window, std::intptr_t param);
+using EnumChildProc = int (OPENYR_CALLBACK *)(void * window, std::intptr_t param);
 
 // EnumChildWindows (0x7E14E4): `proc` called with each child window of
 // `parent` (and theirs, depth first) and `param`, until it answers 0. The
@@ -122,7 +123,7 @@ extern int (*EnumChildWindowsHandler)(void * parent, EnumChildProc proc, std::in
 
 // A dialog procedure (DLGPROC, __stdcall in the executable): the dialog,
 // the message, its two parameters; nonzero when the message was handled.
-using DialogProc = std::intptr_t (*)(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+using DialogProc = std::intptr_t (OPENYR_CALLBACK *)(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // CreateDialogIndirectParamA (0x7E1450): a modeless dialog of `instance`
 // from the in-memory template `dialogTemplate`, owned by `parent`, its

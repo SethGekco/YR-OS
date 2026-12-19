@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "score/scoreclass.h"
 
 #include "audio/vocclass.h"
@@ -104,7 +105,7 @@ void ScoreClass::Show_Number(void * dialog, int id, int value)
 // gamemd 0x6C8FF0 ScoreClass::Dialog_Procedure(void *, unsigned, unsigned, long) (?)
 // Converted in wave 24a from the disassembly (there was no pseudocode);
 // in the ledger since wave 25b.
-std::intptr_t ScoreClass::Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK ScoreClass::Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return handled;

@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "platform/thread.h"
 
 #ifdef _WIN32
@@ -8,7 +9,7 @@
 
 namespace Platform {
 
-void * (*ThreadCreateHandler)(unsigned stackSize, unsigned (*routine)(void *), void * parameter, unsigned flags,
+void * (*ThreadCreateHandler)(unsigned stackSize, unsigned (OPENYR_CALLBACK * routine)(void *), void * parameter, unsigned flags,
 	unsigned * threadId) = nullptr;
 int (*ThreadPriorityHandler)(void * thread, int priority) = nullptr;
 unsigned (*ThreadWaitHandler)(void * thread, unsigned milliseconds) = nullptr;
@@ -23,7 +24,7 @@ namespace {
 // as it starts).
 struct Start
 {
-	unsigned (*Routine)(void *);
+	unsigned (OPENYR_CALLBACK * Routine)(void *);
 	void * Parameter;
 };
 
@@ -38,7 +39,7 @@ DWORD WINAPI Thread_Trampoline(LPVOID parameter)
 
 #endif
 
-void * Thread_Create(unsigned stackSize, unsigned (*routine)(void *), void * parameter, unsigned flags,
+void * Thread_Create(unsigned stackSize, unsigned (OPENYR_CALLBACK * routine)(void *), void * parameter, unsigned flags,
 	unsigned * threadId)
 {
 	if (ThreadCreateHandler != nullptr) {

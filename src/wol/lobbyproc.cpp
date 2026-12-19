@@ -2,6 +2,7 @@
 // (wol/lobbyproc.h, wol/lobbyscreen.h), wave 25a (WOL pass, fork A). All
 // are outside the ledger and read from the disassembly: no markers.
 
+#include "platform/systemcall.h"
 #include "wol/lobbyproc.h"
 
 #include "file/rawfileclass.h"
@@ -694,7 +695,7 @@ void Start_Lobby(void * dialog)
 // the ledger since wave 25b).
 // gamemd 0x78AC10 WOL::Lobby_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 // gamemd 0x78CA00 WOL::Lobby_Proc(HWND, UINT, WPARAM, LPARAM) (?) (no function starts there: part of 0x78AC10)
-std::intptr_t WOL::Lobby_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Lobby_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return answer;
@@ -910,7 +911,7 @@ std::intptr_t WOL::Lobby_Proc(void * dialog, unsigned message, std::uintptr_t wP
 // The online options dialog's procedure, read from the disassembly (in
 // the ledger since wave 25b).
 // gamemd 0x78EBC0 WOL::Online_Options_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Online_Options_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Online_Options_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return answer;

@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "ui/abortdialog.h"
 
 #include "house/houseclass.h"
@@ -50,7 +51,7 @@ int AbortDialog::Run()
 }
 
 // gamemd 0x4F18B0 AbortDialog::Procedure(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t AbortDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK AbortDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
 	if (handled != 0) {

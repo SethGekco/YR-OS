@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "ui/ui.h"
 
 #include "game/game.h"
@@ -578,7 +579,7 @@ bool UI::Updated()
 }
 
 // gamemd 0x6232B0 UI::StatusDialogProc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t UI::StatusDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK UI::StatusDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const handled = StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
 	if (handled != 0) {

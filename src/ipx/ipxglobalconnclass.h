@@ -71,17 +71,19 @@ public:
 	// before), remembered in the ring and acknowledged.
 	virtual int Receive_Packet(void const * buf, int buflen, IPXAddressClass const * address, unsigned short port);
 
+	// (?) Slot 14: as slot 13 (declared below it: the executable's compiler
+	// puts a name's virtual overloads together, the last declared first)
+	// for the entry the index table names at `index` (an index up to the
+	// count, that one included), not marked read; `*id` its packet id when
+	// given.
+	virtual int Get_Packet(int index, void * buf, int * buflen, IPXAddressClass * address,
+		unsigned short * productid, int * id);
+
 	// (?) Slot 13: the first packet of the receive queue when it is not
 	// read: copied without its header into `buf` (`*buflen`), with the
 	// sender's address and its product id; marked read. 0 when there is
 	// none.
 	virtual int Get_Packet(void * buf, int * buflen, IPXAddressClass * address, unsigned short * productid);
-
-	// (?) Slot 14: as slot 13 for the entry the index table names at
-	// `index` (an index up to the count, that one included), not marked
-	// read; `*id` its packet id when given.
-	virtual int Get_Packet(int index, void * buf, int * buflen, IPXAddressClass * address,
-		unsigned short * productid, int * id);
 
 	// (?) Slot 15: marks the receive entry at `index` read (an index below
 	// the count).

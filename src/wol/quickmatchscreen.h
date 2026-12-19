@@ -4,6 +4,7 @@
 // the tour's match, kind 3, through the tour screen) run it; its dialog
 // (0x117) is modeless, the screen's own loop waits on the online events.
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 namespace WOL {
@@ -18,7 +19,7 @@ namespace WOL {
 // MatchState is 11, else sets EventAbort; the hidden buttons 0x708 and
 // 0x709 send a fixed "start 4439,..." text as a public message (the
 // developers' test starts, kept). Everything else 0. Named by behavior.
-std::intptr_t Quick_Match_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Quick_Match_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The quick match screen (0x79FC40; 0 back to the menus, 1 a game
 // starts). Observer mode cleared (the observer choices shown again),

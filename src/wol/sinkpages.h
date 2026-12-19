@@ -2,6 +2,7 @@
 
 // The chat sink's page answers (wave 24w, wol/sinkpages.cpp): OnPaged and
 // OnPagedUnicode, and the pager name they hand the page reply line.
+#include "platform/systemcall.h"
 #include "runtime/wstring.h"
 
 #include <cstdint>
@@ -42,7 +43,7 @@ Wstring Selected_Pager_Name(void * list);
 // (colour 0xF0F0), then disables the button and repaints the box; close
 // (0x686) ends the dialog with 0x5C2. Everything else 0. Named by
 // behavior.
-std::intptr_t Page_Reply_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Page_Reply_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The page dialog for the buddy chosen (0x79D720, a dialog procedure
 // no code refers to): the standard procedure first (UI::StandardWndProc,
@@ -58,6 +59,6 @@ std::intptr_t Page_Reply_Proc(void * dialog, unsigned message, std::uintptr_t wP
 // see FIX BuddyPageNameBound), then repaints the box and ends the dialog
 // with 0x5C2; close (0x686) ends it with 0x686. Everything else 0. Named
 // by behavior.
-std::intptr_t Buddy_Page_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Buddy_Page_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace WOL

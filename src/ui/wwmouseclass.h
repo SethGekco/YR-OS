@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 
 struct SHPStruct;
@@ -294,7 +295,7 @@ public:
 	// active mouse's Update (when there is one), the mutex given back, a
 	// sleep of Interval milliseconds and CallCount one more, until
 	// IsInactive; then IsStopped set; 0. Named by behavior.
-	static unsigned MouseThreadProc(void * parameter);
+	static unsigned OPENYR_CALLBACK MouseThreadProc(void * parameter);
 
 	// (?) The mouse thread stopped (0x7B86B0): when it runs
 	// (MouseThreadRunning), it is asked to end (Game::MouseThread.

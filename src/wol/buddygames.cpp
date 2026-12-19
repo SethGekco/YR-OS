@@ -1,6 +1,7 @@
 // Joining and hosting internet games (wol/buddygames.h), wave 23w (WOL
 // pass, fork C2).
 
+#include "platform/systemcall.h"
 #include "wol/buddygames.h"
 
 #include "game/gameoptionsclass.h"
@@ -100,7 +101,7 @@ bool WOL::Join_Game(TChannel * channel, bool observer)
 
 // The password dialog's procedure (in the ledger since wave 25b).
 // gamemd 0x78E030 WOL::Password_Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Password_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Password_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x110 && lParam != 0) { // WM_INITDIALOG: the init data's +4 (UI::BeginDialog)
 		std::intptr_t const control = *reinterpret_cast<std::intptr_t const *>(lParam + 4);

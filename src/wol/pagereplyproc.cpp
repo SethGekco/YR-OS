@@ -2,6 +2,7 @@
 // the executable's 0x79DB50, a dialog procedure outside the ledger, read
 // from the disassembly (no marker).
 
+#include "platform/systemcall.h"
 #include "wol/sinkpages.h"
 
 #include "game/initialvalues.h"
@@ -43,7 +44,7 @@ int const SentColor = 0xF0F0;
 // The page reply dialog's procedure, read from the disassembly (wave 25a;
 // in the ledger since wave 25b).
 // gamemd 0x79DB50 WOL::Page_Reply_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Page_Reply_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Page_Reply_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return answer;
@@ -162,7 +163,7 @@ std::intptr_t WOL::Page_Reply_Proc(void * dialog, unsigned message, std::uintptr
 // 25b): no code refers to it (the buddy list pages through
 // Page_Reply_Proc's dialog); converted as written.
 // gamemd 0x79D720 WOL::Buddy_Page_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Buddy_Page_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Buddy_Page_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return answer;

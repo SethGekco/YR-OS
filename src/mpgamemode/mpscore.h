@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 
 #include <cstdint>
@@ -62,7 +63,7 @@ public:
 	// and each line's name and four numbers (Kills, Lost, Built, Score,
 	// "%d") shown in its colour scheme's colour. 0 for every message the
 	// standard handling does not answer. Named by behavior.
-	static std::intptr_t Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK Dialog_Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 	// (?) `value` shown with "%d" in the control `id` of `dialog`. No
 	// caller reaches it. A __fastcall. Named by behavior.
 	static void Show_Number(void * dialog, int id, int value);

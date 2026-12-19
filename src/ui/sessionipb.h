@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include <cstdint>
 #include <cstdio>
 
@@ -46,7 +47,7 @@ struct ThreadTimingType
 	// more than Unknown40 has passed since Unknown38 (the audio clock,
 	// 64-bit unsigned), Longest is set back to Expected and Unknown38 to
 	// now. The device's Dump (0x403A80) calls it. Named by behavior.
-	void Describe(char * buffer);
+	void OPENYR_FASTCALL Describe(char * buffer);
 
 	// (?) The characters Describe turns through: the pointer at 0x815E9C
 	// to "|/-\\" (0x815EA0).
@@ -108,7 +109,7 @@ int Set_Up(int windows, int bufferSize);
 // that answers 1); recording, when less than half is writable, writes half
 // the buffer's size to the file and flushes it; then sleeps Interval ms
 // and counts the round. Stopped is set as it ends; answers 0.
-unsigned Streamer_Thread(void * parameter);
+unsigned OPENYR_CALLBACK Streamer_Thread(void * parameter);
 
 // (?) While Active and a mode is set (KeyStateMode), the cursor recorded
 // (CursorX, CursorY) is given in `*x` and `*y` (the critical section

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 // (?) The in-game options' "leave the game" dialog (the dialog resource
@@ -44,6 +45,6 @@ int Run();
 // written through null (a fault); FIX AbortDialogNoValue in the body
 // stores nothing.
 // Always 0 after the standard handling.
-std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace AbortDialog

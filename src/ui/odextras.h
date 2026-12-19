@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 class ConvertClass;
@@ -79,7 +80,7 @@ void Init_Compact_Dialog_Controls(void * dialog);
 // parameter; the whole client area for 0), the background not erased
 // (InvalidateRect 0x7E149C), then painted at once (UpdateWindow
 // 0x7E146C). Always 1 (go on). Named by behavior.
-int RepaintChildProc(void * window, std::intptr_t rect);
+int OPENYR_CALLBACK RepaintChildProc(void * window, std::intptr_t rect);
 
 // (?) Getters and setters of a dialog's entry in Dialogs (__fastcall,
 // `window` in ECX; the lookup of 0xAC1B00 inline), none of them called:

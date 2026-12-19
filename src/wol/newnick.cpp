@@ -1,6 +1,7 @@
 // The new nick from the log-in dialog (wol/newnick.h), wave 24w (WOL
 // pass, fork L1).
 
+#include "platform/systemcall.h"
 #include "wol/newnick.h"
 
 #include "game/globals.h"
@@ -301,7 +302,7 @@ void WOL::New_Nick(void * dialog)
 // The new-nick form's procedure, read from the disassembly (in the ledger
 // since wave 25b).
 // gamemd 0x78E230 WOL::New_Nick_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::New_Nick_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::New_Nick_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	switch (message) {
 	case 0x2B: // WM_DRAWITEM
@@ -380,7 +381,7 @@ std::intptr_t WOL::New_Nick_Proc(void * dialog, unsigned message, std::uintptr_t
 // The registration forms' procedure, read from the disassembly (in the
 // ledger since wave 25b).
 // gamemd 0x78E950 WOL::Registration_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Registration_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Registration_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	switch (message) {
 	case 0x2B: // WM_DRAWITEM

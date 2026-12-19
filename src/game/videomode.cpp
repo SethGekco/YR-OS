@@ -1,5 +1,6 @@
 // The switch of the game's window and display mode (wave 15a): see
 // Game::ChangeVideoMode in game/game.h.
+#include "platform/systemcall.h"
 #include "game/game.h"
 #include "game/videomode.h"
 
@@ -265,7 +266,7 @@ char const MainOptFile[] = "D:\\ra2mdpost\\MainOpt.cpp"; // 0x82A2A8
 } // namespace
 
 // gamemd 0x561350 Game::Mode_Confirm_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
-std::intptr_t Game::Mode_Confirm_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK Game::Mode_Confirm_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return handled;
@@ -347,7 +348,7 @@ bool Game::Test_Display_Mode(int width, int height)
 
 
 // gamemd 0x55F980 Game::Try_Mode_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
-std::intptr_t Game::Try_Mode_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK Game::Try_Mode_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return handled;
@@ -394,7 +395,7 @@ int Game::ModeListStartSelection = -1;  // 0x82A288
 bool Game::unknown_82A28C = true;       // 0x82A28C
 
 // gamemd 0x561400 Game::Mode_List_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
-std::intptr_t Game::Mode_List_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK Game::Mode_List_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return handled;

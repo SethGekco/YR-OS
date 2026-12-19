@@ -163,6 +163,6 @@ std::intptr_t Exception_Dialog();
 // MB_ICONEXCLAMATION); 0x481 EndDialog 0x481. WM_MOVING (0x216): the
 // rectangle kept on the screen (Game::OnWindowMoving), its answer. 0
 // otherwise.
-std::intptr_t Exception_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Exception_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace Exceptions

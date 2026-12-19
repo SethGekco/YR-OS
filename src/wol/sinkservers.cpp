@@ -2,6 +2,7 @@
 // (CChatEventSink slots 3, 4, 6 and 8, declared in wol/eventsinks.h; wave
 // 24w, WOL pass, fork S).
 
+#include "platform/systemcall.h"
 #include "wol/sinkservers.h"
 
 #include "game/initialvalues.h"
@@ -272,7 +273,7 @@ long WOL::CChatEventSink::OnUpdateList(int res, TUpdate * updates)
 
 // The patch download's dialog procedure (in the ledger since wave 25b).
 // gamemd 0x78DA30 WOL::Download_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Download_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Download_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x110 && lParam != 0) { // WM_INITDIALOG: the init data's +4 (UI::BeginDialog)
 		std::intptr_t const control = *reinterpret_cast<std::intptr_t const *>(lParam + 4);

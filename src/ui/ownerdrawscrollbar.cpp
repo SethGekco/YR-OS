@@ -7,6 +7,7 @@
 // instruction there; its jump table (0x61D5D4) and index table (0x61D5F0)
 // follow the body. All of it is here.
 
+#include "platform/systemcall.h"
 #include "ui/ownerdraw.h"
 #include "convert/convertclass.h"
 #include "drawing/drawing.h"
@@ -69,7 +70,7 @@ std::uintptr_t OldProcedure(void * window)
 // gamemd 0x61D513 OwnerDraw::ScrollBarHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x61C690)
 // gamemd 0x61D4F0 OwnerDraw::ScrollBarHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x61C690)
 // gamemd 0x61D450 OwnerDraw::ScrollBarHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x61C690)
-std::intptr_t OwnerDraw::ScrollBarHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::ScrollBarHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	LTRBStruct client;  // what the stack held when the calls fail (see FIX ScrollBarRectsUnset)
 	LTRBStruct display;

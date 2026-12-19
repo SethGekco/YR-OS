@@ -110,12 +110,16 @@ namespace {
 // of it (0 once used up).
 int Time_Left(CDTimerClass const & timer)
 {
-	int left = timer.TimeLeft;
+	int const remain = timer.TimeLeft;
 	if (timer.StartTime != -1) {
-		int const passed = Unsorted::CurrentFrame - timer.StartTime;
-		left = passed < left ? left - passed : 0;
+		int const passed = Unsorted::CurrentFrame - timer.StartTime; // 0xA8ED84
+		if (passed < remain) {
+			return remain - passed;
+		} else {
+			return 0;
+		}
 	}
-	return left;
+	return remain;
 }
 
 // A rate the executable tests with fcomp against 0.0 and C3 (equal or

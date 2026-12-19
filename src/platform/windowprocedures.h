@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 // Platform shim, not a conversion (wave 28b): how the window and dialog
@@ -17,7 +18,7 @@ namespace Platform {
 
 // A converted window or dialog procedure (WNDPROC, DLGPROC: __stdcall in
 // the executable).
-using WindowProcedure = std::intptr_t (*)(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+using WindowProcedure = std::intptr_t (OPENYR_CALLBACK *)(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The address the system is given for the game's procedure `procedure`
 // (0 stays 0).

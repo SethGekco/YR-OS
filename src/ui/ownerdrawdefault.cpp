@@ -1,5 +1,6 @@
 // The window procedure every owner-drawn dialog and control is subclassed
 // with (wave 26; ui/ownerdraw.h): OwnerDraw::DefaultHandler.
+#include "platform/systemcall.h"
 #include "ui/ownerdraw.h"
 
 #include "bitfont/bitfont.h"
@@ -138,7 +139,7 @@ void Copy_Screen(RectangleStruct const & to, RectangleStruct const & from)
 
 // gamemd 0x610CA0 OwnerDraw::DefaultHandler(HWND, UINT, WPARAM, LPARAM)
 // gamemd 0x612860 OwnerDraw::DefaultHandler(HWND, UINT, WPARAM, LPARAM) (no function starts there: part of 0x610CA0)
-std::intptr_t OwnerDraw::DefaultHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::DefaultHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x20) { // WM_SETCURSOR
 		return 1;

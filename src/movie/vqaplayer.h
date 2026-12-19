@@ -8,6 +8,7 @@
 // one plays, Game::CurrentVQA points at it (the movie's callbacks below
 // read it).
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 
 class MovieSubtitles;
@@ -62,7 +63,7 @@ public:
 	// while loops are left (forever when negative); Escape (Play's 1)
 	// ends it. CurrentVQA is cleared. A __fastcall (the player in ECX,
 	// `hideMouse` in DL).
-	void Play(bool hideMouse, int theme, bool cannotSkip);
+	void OPENYR_FASTCALL Play(bool hideMouse, int theme, bool cannotSkip);
 
 	// (?) The player's movie, if it has one, goes on (VQAClass::Unpause);
 	// nothing for no player (0x5C00D0, a __fastcall: the player in ECX).

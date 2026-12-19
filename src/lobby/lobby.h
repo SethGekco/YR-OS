@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 #include "runtime/refcountptr.h"
 
@@ -92,7 +93,7 @@ void Fetch_Preview(void * dialog);
 int Message_Box(WideChar const * text, int kind, bool (*service)(), bool flag);
 
 // (?) The message box's window procedure (0x5E2E40).
-std::intptr_t Message_Box_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Message_Box_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The map preview fetched from the host: the global channel's timing
 // 0x32, -1, 5,000 meanwhile (0x1E, -1, 600 after); command 0x1A (the

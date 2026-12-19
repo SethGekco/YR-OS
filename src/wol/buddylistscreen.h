@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 class Wstring;
@@ -103,7 +104,7 @@ int Buddy_List_Screen();
 // to three seconds; 0x75F and 0x760 set Game::ObserverMode from 0x760's
 // check (0x75F the opposite) and show the observer choices (with no
 // dialog). Everything else 0. Named by behavior.
-std::intptr_t Buddy_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Buddy_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The add-a-buddy dialog's procedure (0x79DFE0, a __stdcall DLGPROC
 // outside the ledger, read from the disassembly; Buddy_List_Proc runs
@@ -122,7 +123,7 @@ std::intptr_t Buddy_List_Proc(void * dialog, unsigned message, std::uintptr_t wP
 // the ladder queries sent (Send_Ladder_Queries); either way the box
 // repainted and the control ended with 0x702. Everything else 0. Named
 // by behavior.
-std::intptr_t Add_Buddy_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Add_Buddy_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // ---- Wave 25b: the buddy list's out-of-line pieces no caller reaches
 // (wol/buddyfinds.cpp; the procedures above make the same steps in line).

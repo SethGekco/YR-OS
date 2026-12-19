@@ -1,5 +1,6 @@
 // The in-game "Game Controls" options dialog (wave 18, lower range).
 
+#include "platform/systemcall.h"
 #include "ui/gamecontrolsdialog.h"
 
 #include "display/displayclass.h"
@@ -160,7 +161,7 @@ void GameControlsDialog::Apply()
 }
 
 // gamemd 0x4E1FE0 GameControlsDialog::Procedure(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t GameControlsDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK GameControlsDialog::Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
 	if (handled != 0) {

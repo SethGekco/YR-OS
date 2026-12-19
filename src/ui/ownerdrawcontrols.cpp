@@ -1,6 +1,7 @@
 // The owner-drawn dialogs' set-up (wave 19a, foundation): the window
 // procedure dictionaries, the controls made owner-drawn, scaled and given
 // their art, and the pieces StandardWndProc calls.
+#include "platform/systemcall.h"
 #include "ui/ownerdraw.h"
 
 #include "game/globals.h"
@@ -184,7 +185,7 @@ void UI::RegisterComboDropAndNewEditClasses()
 }
 
 // gamemd 0x60D520 OwnerDraw::NewEditDefaultHandler(HWND, UINT, WPARAM, LPARAM)
-std::intptr_t OwnerDraw::NewEditDefaultHandlerProc(void * window, unsigned message, std::uintptr_t wParam,
+std::intptr_t OPENYR_CALLBACK OwnerDraw::NewEditDefaultHandlerProc(void * window, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
 	return Platform_DefWindowProc(window, message, static_cast<unsigned long>(wParam),
@@ -222,7 +223,7 @@ void OwnerDraw::DrawItem(DrawItemStruct const * drawItem)
 }
 
 // gamemd 0x60F320 OwnerDraw::ReplaceEditWithListboxProc(HWND, LPARAM)
-int OwnerDraw::ReplaceEditWithListboxProc(void * control, std::intptr_t)
+int OPENYR_CALLBACK OwnerDraw::ReplaceEditWithListboxProc(void * control, std::intptr_t)
 {
 	auto const style = static_cast<unsigned>(Platform::Get_Window_Long(control, -16)); // 0x7E1474; GWL_STYLE
 	Platform::Set_Window_Long(control, -21, 0); // 0x7E1470; GWL_USERDATA
@@ -261,7 +262,7 @@ int OwnerDraw::ReplaceEditWithListboxProc(void * control, std::intptr_t)
 }
 
 // gamemd 0x60F760 OwnerDraw::SetNeedsControlImage(HWND, LPARAM)
-int OwnerDraw::SetNeedsControlImage(void * window, std::intptr_t value)
+int OPENYR_CALLBACK OwnerDraw::SetNeedsControlImage(void * window, std::intptr_t value)
 {
 	// The lookup, the default element, Insert and the destructor inline.
 	ElementOf(window)->NeedsControlImage = static_cast<int>(value); // +0x20
@@ -288,7 +289,7 @@ int OwnerDraw::PrepareDialogChildControls(void * dialog, std::intptr_t param)
 }
 
 // gamemd 0x60F9A0 OwnerDraw::RegisterChildControlProc(HWND, LPARAM)
-int OwnerDraw::RegisterChildControlProc(void * window, std::intptr_t param)
+int OPENYR_CALLBACK OwnerDraw::RegisterChildControlProc(void * window, std::intptr_t param)
 {
 	char className[0x80];
 	Platform::Get_Class_Name(window, className, 0x80); // 0x7E14DC
@@ -434,7 +435,7 @@ void OwnerDraw::ScaleControls(void * dialog)
 }
 
 // gamemd 0x775B40 OwnerDraw::NullDialogProc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t OwnerDraw::NullDialogProc(void *, unsigned, std::uintptr_t, std::intptr_t)
+std::intptr_t OPENYR_CALLBACK OwnerDraw::NullDialogProc(void *, unsigned, std::uintptr_t, std::intptr_t)
 {
 	return 0;
 }
@@ -457,7 +458,7 @@ int OwnerDraw::MeasureDialog(int id, std::intptr_t (*proc)(void *, unsigned, std
 }
 
 // gamemd 0x775BC0 OwnerDraw::ScaleControl(HWND, LPARAM) (?)
-int OwnerDraw::ScaleControl(void * window, std::intptr_t child)
+int OPENYR_CALLBACK OwnerDraw::ScaleControl(void * window, std::intptr_t child)
 {
 	LTRBStruct rect{};
 	Platform::Get_Window_Rect(window, &rect); // 0x7E13BC
@@ -650,7 +651,7 @@ void InitCommonDialogStuff()
 }
 
 // gamemd 0x610570 OwnerDraw::ReleaseChildWindowProc(HWND, LPARAM) (?)
-int OwnerDraw::ReleaseChildWindowProc(void * window, std::intptr_t)
+int OPENYR_CALLBACK OwnerDraw::ReleaseChildWindowProc(void * window, std::intptr_t)
 {
 	std::uintptr_t removedProcedure = 0; // [esp+0x08]
 	DialogProcs.Remove(window, &removedProcedure); // 0x6249A0 (0xAC1B48)

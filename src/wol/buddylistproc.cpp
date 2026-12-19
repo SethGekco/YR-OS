@@ -3,6 +3,7 @@
 // and 0x79DFE0, dialog procedures outside the ledger, read from the
 // disassembly (no markers).
 
+#include "platform/systemcall.h"
 #include "wol/buddylistscreen.h"
 
 #include "game/globals.h"
@@ -84,7 +85,7 @@ int const * Selected_State()
 // The add-a-buddy dialog's procedure, read from the disassembly (wave
 // 25a; in the ledger since the gap seeding of wave 25b).
 // gamemd 0x79DFE0 WOL::Add_Buddy_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Add_Buddy_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Add_Buddy_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	Keep_Control(dialog, message, lParam);
 	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
@@ -202,7 +203,7 @@ std::intptr_t WOL::Add_Buddy_Proc(void * dialog, unsigned message, std::uintptr_
 // 25a; in the ledger since wave 25b).
 // gamemd 0x79E520 WOL::Buddy_List_Proc(HWND, UINT, WPARAM, LPARAM) (?)
 // gamemd 0x79ED90 WOL::Buddy_List_Proc(HWND, UINT, WPARAM, LPARAM) (?) (no function starts there: part of 0x79E520)
-std::intptr_t WOL::Buddy_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Buddy_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	Keep_Control(dialog, message, lParam);
 	if (std::intptr_t const answer = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50

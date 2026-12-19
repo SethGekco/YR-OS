@@ -223,7 +223,7 @@ public:
 	// UI::StandardWndProc's answer when it is not 0;
 	// else on WM_INITDIALOG (0x110) the controls laid out for 800 x 600
 	// (OwnerDraw::UpdateControlPosition); 0.
-	static std::intptr_t Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	// The component (the IWOLBrowser behind Browser).
 	IWOLBrowser * Component() const { return static_cast<IWOLBrowser *>(Browser); }

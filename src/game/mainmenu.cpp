@@ -2,6 +2,7 @@
 // with the title animation, the version line, and the four cheats typed
 // while it waits.
 
+#include "platform/systemcall.h"
 #include "game/init.h"
 
 #include "audio/vocclass.h"
@@ -286,7 +287,7 @@ int Game::Main_Menu()
 }
 
 // gamemd 0x531F60 Game::MainMenuProc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t Game::MainMenuProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK Game::MainMenuProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
 	if (handled != 0) {

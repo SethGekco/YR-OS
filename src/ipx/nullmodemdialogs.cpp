@@ -1,6 +1,7 @@
 // The connection dialogs the game runs while it plays
 // (ipx/nullmodemdialogs.h), wave 20b.
 
+#include "platform/systemcall.h"
 #include "ipx/nullmodemdialogs.h"
 
 #include "game/game.h"
@@ -681,7 +682,7 @@ void NullModemDialogs::Enable_Port_Buttons(void * dialog)
 // ---- Wave 26 (w26a13).
 
 // gamemd 0x5EFF00 NullModemDialogs::Connection_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
-std::intptr_t NullModemDialogs::Connection_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam,
+std::intptr_t OPENYR_CALLBACK NullModemDialogs::Connection_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
 	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50

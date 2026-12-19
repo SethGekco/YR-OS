@@ -1,5 +1,6 @@
 // The game's choice in the menus and its start (wave 23a, foundation):
 // Game::Select_Game, from the executable's Init.CPP. See game/init.h.
+#include "platform/systemcall.h"
 #include "game/init.h"
 
 #include "audio/audiocontroller.h"
@@ -103,7 +104,7 @@ int MovieListSelection = -1;                 // 0x825C80
 
 // The single player menu (a __stdcall DLGPROC, dialog 0x100).
 // gamemd 0x52D640 Game::Single_Player_Menu_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
-std::intptr_t Single_Player_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK Single_Player_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return handled;
@@ -147,7 +148,7 @@ std::intptr_t Single_Player_Menu_Proc(void * dialog, unsigned message, std::uint
 
 // The extras menu (a __stdcall DLGPROC, dialog 0x101).
 // gamemd 0x52D790 Game::Extras_Menu_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
-std::intptr_t Extras_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK Extras_Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return handled;
@@ -180,7 +181,7 @@ std::intptr_t Extras_Menu_Proc(void * dialog, unsigned message, std::uintptr_t w
 
 // The movie list (a __stdcall DLGPROC, dialog 0x129).
 // gamemd 0x52D870 Game::Movie_List_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
-std::intptr_t Movie_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK Movie_List_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	bool choose = false;
 	// The list is asked for before the common handling.

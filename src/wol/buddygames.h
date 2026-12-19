@@ -5,6 +5,7 @@
 // limit and the password asked), the game channel made, the match
 // opponent shown, the buddy list's host and guest flows.
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 
 #include <cstdint>
@@ -43,7 +44,7 @@ bool Join_Game(TChannel * channel, bool observer);
 // " ,;"; message 0x497 the field told 0x4D1 (1, 0) and 0x4B4 (0, "") and
 // limited to 8 characters (EM_LIMITTEXT) and given the focus; message
 // 0x4DA a click posted to the OK button (BM_CLICK). 0 otherwise.
-std::intptr_t Password_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Password_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The match opponent shown in the chat output (colour 0xC0FFFF):
 // WOL:MatchFoundWith with the opponent's name (the narrow string

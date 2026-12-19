@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 
 #include <cstdint>
@@ -274,6 +275,6 @@ void Make_Window();
 // over; S stops every sound (Audio::StopAll); A, M and I show pages 5, 6
 // and 7, ',' and '<' the next page, '.' and '>' the one before (around the
 // eight), each cleared. Upper and lower case act alike.
-std::intptr_t Dialog_Proc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Dialog_Proc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace DebugPages

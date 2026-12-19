@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "runtime/structures.h"
 #include "runtime/wstring.h"
 
@@ -936,7 +937,7 @@ struct ChildWindowList
 // An EnumChildWindows callback (stdcall): appends `window` to the
 // ChildWindowList `list` points to (LPARAM), growing it to twice its
 // count (at least 10) when full; TRUE (1) always, also for no list.
-int CollectChildHwndProc(void * window, ChildWindowList * list);
+int OPENYR_CALLBACK CollectChildHwndProc(void * window, ChildWindowList * list);
 
 // (?) Halves the pixels (each channel shifted down by one) of two bands
 // of `rect` on `surface` (a __fastcall: `rect` in ECX, `surface` in EDX):
@@ -1492,7 +1493,7 @@ void UpdateControlPosition(void * window, OwnerDrawLayoutSize * baseSize);
 // (CenterControlInGame); otherwise its window rectangle again, measured
 // from the parent's window rectangle (MoveWindow, no repaint). Named by
 // behavior.
-int UpdateControlPositionProc(void * control, std::intptr_t baseSize);
+int OPENYR_CALLBACK UpdateControlPositionProc(void * control, std::intptr_t baseSize);
 
 // (?) Whether `control` belongs to one of the twelve dialogs whose every
 // control CenterControlInGame places (0x60B880, __fastcall, the dialog in
@@ -1856,8 +1857,8 @@ bool IsListedDialogID(int dialogID);
 // GWL_STYLE), it is in Dialogs as a control of type 0, IsLayoutButtonA
 // (IsLayoutButtonB) answers true for it on its parent (GetParent) and it
 // is visible (IsWindowVisible). Always 1 (go on). Named by behavior.
-int CountLayoutButtonA(void * control, std::intptr_t param);
-int CountLayoutButtonB(void * control, std::intptr_t param);
+int OPENYR_CALLBACK CountLayoutButtonA(void * control, std::intptr_t param);
+int OPENYR_CALLBACK CountLayoutButtonB(void * control, std::intptr_t param);
 
 // (?) EnumChildWindows callback (__stdcall): the layout band of a child
 // `control` that is in Dialogs. An owner-drawn button (style BS_OWNERDRAW)
@@ -1866,7 +1867,7 @@ int CountLayoutButtonB(void * control, std::intptr_t param);
 // (SessionClass::IsInGameFrameActive); otherwise one IsLayoutButtonC
 // picks out (any style or type) gets band 3; the rest keep theirs. Always
 // 1 (go on). Named by behavior.
-int ClassifyLayoutBand(void * control, std::intptr_t param);
+int OPENYR_CALLBACK ClassifyLayoutBand(void * control, std::intptr_t param);
 extern int LayoutButtonCountA; // 0xAC1CAC
 extern int LayoutButtonCountB; // 0xAC4894
 
@@ -1960,13 +1961,13 @@ SHPStruct * GetAnimationShape(void * dialog, void * control, bool * allocated);
 // (also one the control kept from before) sets timer 0 of the control
 // (SetTimer) and a mode-4 control runs; a mode-4 control without one
 // stops with its shape's frame count. Always 1 (go on).
-int ResetControlDrawModeAndTimerProc(void * control, std::intptr_t param);
+int OPENYR_CALLBACK ResetControlDrawModeAndTimerProc(void * control, std::intptr_t param);
 
 // YRpp OwnerDraw::SendTransitionCompleteToCustomTextChildProc, an
 // EnumChildWindows callback (__stdcall): message 0x4EE (wParam and lParam
 // 0) sent to `control` when IsTypewriterControl answers true for it on
 // its parent (GetParent). Always 1 (go on).
-int SendTransitionCompleteToCustomTextChildProc(void * control, std::intptr_t param);
+int OPENYR_CALLBACK SendTransitionCompleteToCustomTextChildProc(void * control, std::intptr_t param);
 
 // (?) SendTransitionCompleteToCustomTextChildProc for each child window of
 // `dialog` (EnumChildWindows, parameter 0; a __fastcall). Named by
@@ -1984,7 +1985,7 @@ void SendTransitionComplete(void * dialog);
 // parent's element gets LayoutBand 2 and the control Alpha 0xC0 when it
 // is a text input (IsTextInputControl's test, inline); every other
 // control gets Alpha 0. Always 1 (go on).
-int InitCompactDialogControlsProc(void * control, std::intptr_t param);
+int OPENYR_CALLBACK InitCompactDialogControlsProc(void * control, std::intptr_t param);
 
 // (?) The alpha of `control` on a compact `dialog` (0x603AA0, __fastcall,
 // the dialog in ECX): 0 for a dialog not in Dialogs or not one of the 19
@@ -2006,7 +2007,7 @@ int GetCompactAlpha(void * dialog, void * control);
 // (style & 0xB == 0xB) of control type 0 that IsLayoutButtonA or
 // IsLayoutButtonB picks out on its parent. Always 1 (go on). Named by
 // behavior.
-int SkipAnimatedControlDrawProc(void * control, std::intptr_t skip);
+int OPENYR_CALLBACK SkipAnimatedControlDrawProc(void * control, std::intptr_t skip);
 
 // (?) The owner-drawn `dialog` played out before it closes (a
 // __fastcall): nothing (false) in the in-game frame
@@ -2129,11 +2130,11 @@ extern int ExtraClassesRegistered; // 0xAC48CC
 // it (BlendGradientRect; the position is not taken from the range's low
 // end: quirk kept), and the window validated. Every other message: 0 (the
 // control's own procedure is never called).
-std::intptr_t ProgressHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK ProgressHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The NewEdit class's (0x60D520): DefWindowProcA with the four arguments,
 // its answer returned.
-std::intptr_t NewEditDefaultHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK NewEditDefaultHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The ComboDropWin class's (0x60D540, wave 26, w26c11; ui/ownerdrawcombodrop.cpp):
 // the list a combo box drops (ComboBoxHandlerProc's CB_SHOWDROPDOWN makes
@@ -2168,7 +2169,7 @@ std::intptr_t NewEditDefaultHandlerProc(void * window, unsigned message, std::ui
 // scroll bar ("Scrollbar", the list made narrower) when the items
 // overflow and there is none, or destroy it and its entries when they fit
 // and the element's NeedsControlImage is clear, and go to DefWindowProcA.
-std::intptr_t ComboDropWindowHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK ComboDropWindowHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The scroll bar's (type 8; upright only): 0 for a window not in Dialogs.
 // Its state (+0xE8 the button held, +0xEC the thumb dragged, +0xF0 the
@@ -2190,7 +2191,7 @@ std::intptr_t ComboDropWindowHandlerProc(void * window, unsigned message, std::u
 // (+0xCD); SBM_SETPOS, SBM_GETPOS, SBM_SETRANGE and SBM_SETSCROLLINFO as
 // the code says; WM_NCHITTEST and WM_GETDLGCODE go to the control's own
 // procedure (DialogProcs).
-std::intptr_t ScrollBarHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK ScrollBarHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The static control's (OwnerDraw::StaticHandler): 0 for a window not in
 // Dialogs. 0x497 sets it up (mode 0, +0xAC 0xC, the colour +0xEC
@@ -2208,7 +2209,7 @@ std::intptr_t ScrollBarHandlerProc(void * window, unsigned message, std::uintptr
 // picture, the shape the control loaded, the timers and the movies, then
 // goes with every message not handled to the control's own procedure
 // (DialogProcs).
-std::intptr_t StaticHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK StaticHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The track bar's (type 7; across only): 0 for a window not in Dialogs.
 // Its state (+0xE8 the button held, +0xEC the thumb dragged, +0xF0 the
@@ -2231,14 +2232,14 @@ std::intptr_t StaticHandlerProc(void * window, unsigned message, std::uintptr_t 
 // TBM_GETPOS, TBM_SETPOS and TBM_SETRANGE as the code says; 0x4AB and
 // 0x4AC set the step and the value box, 0x4AE the clicks; WM_NCHITTEST
 // and WM_GETDLGCODE go to the control's own procedure.
-std::intptr_t TrackBarHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK TrackBarHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The list view's: WM_CTLCOLORSTATIC sets the context's (wParam) text
 // colour to PrimaryTextColor and its background mode to TRANSPARENT and
 // answers the hollow stock brush (GetStockObject 5); every other message
 // goes to the control's own procedure (DialogProcs; 0 without one), the
 // window in Dialogs or not.
-std::intptr_t SysListViewHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK SysListViewHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The owner-drawn push button's (type 0, BS_OWNERDRAW; wave 26, w26c08):
 // for a window not in Dialogs every message goes to the control's own
@@ -2264,7 +2265,7 @@ std::intptr_t SysListViewHandlerProc(void * window, unsigned message, std::uintp
 // drawn up (ButtonSliceVariant). Without ControlImage the text
 // (TextBuffer, the element's font) is drawn in the box (2 right and 4
 // down pressed), and look 0 with WS_DISABLED is blended 0x80 dark.
-std::intptr_t OwnerDrawButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK OwnerDrawButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // YRpp ButtonSliceVariant: the letter of the PCX pieces the last
 // owner-drawn button drew ('u' up, 'd' down; one for every button, .data
@@ -2306,7 +2307,7 @@ extern ColorStruct ButtonDisabledSideOtherColor; // 0xB0FB19  {0x48, 0, 0}
 // plus the left piece's height (2 right and 4 down checked). With
 // WS_DISABLED the display rectangle is blended 0x80 dark, whatever was
 // drawn.
-std::intptr_t AutoRadioButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK AutoRadioButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The check box's (type 0, BS_AUTOCHECKBOX; wave 26, w26c17,
 // ui/ownerdrawcheckbox.cpp): 0 for every message to a window not in
@@ -2331,7 +2332,7 @@ std::intptr_t AutoRadioButtonHandlerProc(void * window, unsigned message, std::u
 // corner to the rectangle's right and bottom, then validates the window,
 // 0. The rest goes to the control's own procedure (DialogProcs; 0
 // without one), its answer answered.
-std::intptr_t CheckBoxButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK CheckBoxButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The group box's (type 0, BS_GROUPBOX; wave 26, w26c17,
 // ui/ownerdrawgroupbox.cpp): WM_ERASEBKGND answers 1 and WM_NCPAINT 0;
@@ -2346,7 +2347,7 @@ std::intptr_t CheckBoxButtonHandlerProc(void * window, unsigned message, std::ui
 // title's width (GetTextDimension in the element's font) and 12 more
 // right of it, the two corners where they meet in the colours' average;
 // the window validated.
-std::intptr_t GroupBoxButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK GroupBoxButtonHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // Win32's TCITEMA (0x1C bytes in the executable), TCM_GETITEMA's lParam
 // as SysTabHandlerProc fills it: Mask 1 (TCIF_TEXT), Text and TextMax
@@ -2388,7 +2389,7 @@ struct TabItemA
 // SysTabPaintLoop); tab 0's rectangle is the stack's words without a tab
 // 0; the element is read without a check (every subclassed control has
 // one).
-std::intptr_t SysTabHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK SysTabHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The tab control's text buffers (SysTabHandlerProc's only): the
 // narrow text TCM_GETITEMA writes (0x100 bytes to the next global) and
@@ -2430,7 +2431,7 @@ extern WideChar SysTabItemWideText[0x100];   // 0xAC462C
 // the ones not answered above, go to the control's own procedure
 // (DialogProcs; 0 without one). The element is read without a check
 // (every subclassed control has one).
-std::intptr_t NewEditHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK NewEditHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The Edit control's (EditHandler, 0x614190; wave 26, w26c13): a window
 // without an element goes to its own procedure (DialogProcs; 0 without
@@ -2460,7 +2461,7 @@ std::intptr_t NewEditHandlerProc(void * window, unsigned message, std::uintptr_t
 // 0x107 and WM_LBUTTONDOWN invalidate the window (and a ComboBox parent,
 // not erased). Every other message, and those not answered above, go to
 // the own procedure.
-std::intptr_t EditHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK EditHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 // (?) The text EditHandlerProc paints (0xAC1E04, 0x1400 units; Edit_Text
 // writes it). Named by behavior.
 extern WideChar EditPaintText[0x1400];
@@ -2474,7 +2475,7 @@ extern WideChar EditPaintText[0x1400];
 // UI::GetKeyboardKeyString) 4 pixels in from the display rectangle's
 // edges in PrimaryTextColor (DrawPlainText) when it has one, the window
 // validated; 0.
-std::intptr_t HotkeyHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK HotkeyHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // Win32's WINDOWPOS (0x1C bytes in the executable), WM_WINDOWPOSCHANGING's
 // lParam.
@@ -2548,7 +2549,7 @@ extern bool LastFocused; // 0x833678
 // - WM_NCDESTROY frees the window's picture and its entries in the three
 //   dictionaries and its GWL_USERDATA.
 // WM_INITDIALOG answers 0.
-std::intptr_t DefaultHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK DefaultHandlerProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // The colours and measures of the dialogs' controls (YRpp's names; each
 // set by InitCommonDialogStuff and by RegisterChildControlProc, COLORREFs
@@ -2636,13 +2637,13 @@ struct EditStandIn
 // edit has it, its GWL_USERDATA an EditStandIn; the edit is disabled and
 // hidden, the list box enabled and shown, and the two swap their ids
 // (GWL_ID). Always 1 (go on).
-int ReplaceEditWithListboxProc(void * control, std::intptr_t param);
+int OPENYR_CALLBACK ReplaceEditWithListboxProc(void * control, std::intptr_t param);
 
 // YRpp's name, an EnumChildWindows callback (__stdcall; also called for
 // the dialog itself): `window`'s NeedsControlImage set to `value`, its
 // entry made first (a default element, Insert) when it is not in Dialogs.
 // Always 1 (go on).
-int SetNeedsControlImage(void * window, std::intptr_t value);
+int OPENYR_CALLBACK SetNeedsControlImage(void * window, std::intptr_t value);
 
 // YRpp's name: the dialog's controls made owner-drawn (a __fastcall:
 // `dialog` in ECX, `param` in EDX): the classes registered
@@ -2674,7 +2675,7 @@ int PrepareDialogChildControls(void * dialog, std::intptr_t param);
 // (StringTable::LoadString) for the element's text (SetTextBuffer; none
 // for an empty text), HasText cleared; then message 0x497 is sent to it.
 // Always 1 (go on).
-int RegisterChildControlProc(void * window, std::intptr_t param);
+int OPENYR_CALLBACK RegisterChildControlProc(void * window, std::intptr_t param);
 
 // (?) The undoing of RegisterChildControlProc for one window (an
 // EnumChildWindows callback, __stdcall; `param` unused): its entries in
@@ -2684,7 +2685,7 @@ int RegisterChildControlProc(void * window, std::intptr_t param);
 // (GWL_USERDATA) freed when set and cleared, and its slot in the session
 // IPB freed (SessionIpb::UnregisterHwnd). Always 1 (go on). Named by
 // behavior.
-int ReleaseChildWindowProc(void * window, std::intptr_t param);
+int OPENYR_CALLBACK ReleaseChildWindowProc(void * window, std::intptr_t param);
 
 // (?) The same for a dialog and its controls (a __fastcall, `dialog` in
 // ECX): first each child window (EnumChildWindows with
@@ -2708,11 +2709,11 @@ void ScaleControls(void * dialog);
 // GetClientRect, DestroyWindow) while ScaleBaseWidth is 0. Always 1.
 // A base of 0 (no measure) is divided by, a fault (see FIX
 // ScaleControlZeroBase). Named by behavior.
-int ScaleControl(void * window, std::intptr_t child);
+int OPENYR_CALLBACK ScaleControl(void * window, std::intptr_t child);
 
 // (?) The dialog procedure of ScaleControl's measuring dialog (0x775B40,
 // marked since wave 26): 0 for every message. Named by behavior.
-std::intptr_t NullDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK NullDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The client size of dialog template `id` (0x775B50, a __fastcall:
 // `id` ECX, `proc` EDX, then two stack words; no caller): the dialog made

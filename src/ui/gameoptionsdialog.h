@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 // (?) The in-game options dialog's helpers (GOptions.CPP; wave 22b, lower
@@ -50,7 +51,7 @@ void Run();
 // written through null (a fault); FIX OptionsDialogNoValue in the body
 // stores nothing. A thumb position past the labels reads past the table;
 // FIX OptionsSliderLabelBound shows nothing for it.
-std::intptr_t Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Procedure(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The options dialog's controls brought up to date (a __fastcall,
 // `dialog` in ECX). In a campaign or a skirmish (SessionClass::GameMode 0

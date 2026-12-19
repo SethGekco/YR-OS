@@ -76,15 +76,16 @@ void Format(WideChar (&text)[16], int value)
 // The time a timer on the system clock has left, as the bodies inline it.
 int TimeLeftOf(CDTimerClass const & timer)
 {
-	int left = timer.TimeLeft;
+	int const remain = timer.TimeLeft;
 	if (timer.StartTime != -1) {
 		int const passed = static_cast<int>(SystemTimer::GetTime()) - timer.StartTime; // 0x6C8C40
-		if (passed >= left) {
+		if (passed < remain) {
+			return remain - passed;
+		} else {
 			return 0;
 		}
-		left -= passed;
 	}
-	return left;
+	return remain;
 }
 
 // One stripe of a bar: `rect` of Work in `color` at `opacity` (slot 7).

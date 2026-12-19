@@ -2,6 +2,7 @@
 // pickers that look at a control's dialog and id, the EnumChildWindows
 // callbacks that set each control up from them or have it skip drawing,
 // and the fade-out of a dialog that waits on its animation.
+#include "platform/systemcall.h"
 #include "ui/ownerdraw.h"
 
 #include "audio/vocclass.h"
@@ -284,7 +285,7 @@ SHPStruct * OwnerDraw::GetAnimationShape(void * dialog, void * control, bool * a
 }
 
 // gamemd 0x60A5B0 OwnerDraw::ResetControlDrawModeAndTimerProc(HWND, LPARAM)
-int OwnerDraw::ResetControlDrawModeAndTimerProc(void * control, std::intptr_t)
+int OPENYR_CALLBACK OwnerDraw::ResetControlDrawModeAndTimerProc(void * control, std::intptr_t)
 {
 	void * const parent = Platform::Get_Parent(control); // 0x7E14EC
 	OwnerDrawDialogElement * const element = Dialogs.Find(control); // inline with 0x625070
@@ -373,7 +374,7 @@ int OwnerDraw::ResetControlDrawModeAndTimerProc(void * control, std::intptr_t)
 }
 
 // gamemd 0x60AA60 OwnerDraw::SendTransitionCompleteToCustomTextChildProc(HWND, LPARAM)
-int OwnerDraw::SendTransitionCompleteToCustomTextChildProc(void * control, std::intptr_t)
+int OPENYR_CALLBACK OwnerDraw::SendTransitionCompleteToCustomTextChildProc(void * control, std::intptr_t)
 {
 	if (IsTypewriterControl(Platform::Get_Parent(control), control)) {
 		Platform::Send_Message(control, 0x4EE, 0, 0); // 0x7E14A4
@@ -398,7 +399,7 @@ int const CompactDialogs[] = {
 } // namespace
 
 // gamemd 0x60AAB0 OwnerDraw::InitCompactDialogControlsProc(HWND, LPARAM)
-int OwnerDraw::InitCompactDialogControlsProc(void * control, std::intptr_t)
+int OPENYR_CALLBACK OwnerDraw::InitCompactDialogControlsProc(void * control, std::intptr_t)
 {
 	void * const parent = Platform::Get_Parent(control); // 0x7E14EC
 	OwnerDrawDialogElement * const element = Dialogs.Find(control); // inline
@@ -450,7 +451,7 @@ int OwnerDraw::GetCompactAlpha(void * dialog, void * control)
 }
 
 // gamemd 0x606800 OwnerDraw::SkipAnimatedControlDrawProc(HWND, LPARAM) (?)
-int OwnerDraw::SkipAnimatedControlDrawProc(void * control, std::intptr_t skip)
+int OPENYR_CALLBACK OwnerDraw::SkipAnimatedControlDrawProc(void * control, std::intptr_t skip)
 {
 	void * const parent = Platform::Get_Parent(control); // 0x7E14EC
 	int const dialogID = DialogIdOf(parent); // its bucket through 0x625070

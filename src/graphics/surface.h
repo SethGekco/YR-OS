@@ -6,14 +6,14 @@
 #include "runtime/structures.h"
 
 // The drawing-surface interface (YRpp Surface.h; vtable 0x7E2198, 34
-// slots). Only the virtuals the converted code calls are declared, and the
-// declared order is not the vtable's: the deleting destructor at slot 0,
-// which ZBuffer::ReleaseSurface calls, FillRect (slot 5, +0x14), which
-// ZBuffer::Fill and FillRect call, Lock (slot 23, +0x5C) and Unlock (slot
-// 24, +0x60), which ZBuffer::GetBuffer pairs, and the questions of slots
-// 25 to 33. Slots 1 to 24 and 27 to 29 of Surface's own vtable are the
-// shared return-zero stub 0x4C9150. The drawing slots 1 to 22 are a later
-// conversion from 0x7B8000-0x7BE000.
+// slots), declared in the vtable's order (the executable's compiler lays
+// the slots out as declared): the deleting destructor at slot 0, which
+// ZBuffer::ReleaseSurface calls, the drawing slots 1 to 22 (FillRect, slot
+// 5 at +0x14, is what ZBuffer::Fill and FillRect call), Lock (slot 23,
+// +0x5C) and Unlock (slot 24, +0x60), which ZBuffer::GetBuffer pairs, and
+// the questions of slots 25 to 33. Slots 1 to 24 and 27 to 29 of
+// Surface's own vtable are the shared return-zero stub 0x4C9150. The
+// drawing slots 1 to 22 are a later conversion from 0x7B8000-0x7BE000.
 class Surface
 {
 public:
@@ -33,30 +33,13 @@ public:
 	// gamemd 0x4115D0 Surface::~Surface() (deleting)
 	virtual ~Surface() {}
 
-	// Slot 5 (+0x14): fills `rect` with `color`. A default that fills
-	// nothing (Surface's entry is the return-zero stub), which also lets
-	// the test doubles of the other graphics code compile; XSurface's
-	// (0x7BB020) fills, and with it a BSurface; DSurface's own (0x4BB5F0)
-	// lets DirectDraw fill.
-	virtual bool FillRect(RectangleStruct const & rect, unsigned color)
+	// Slot 1 (+0x04), YRpp CopyFromWhole: Surface's entry is the
+	// return-zero stub.
+	virtual bool CopyFromWhole(Surface * source, bool unknown1, bool unknown2)
 	{
-		(void)rect;
-		(void)color;
-		return false;
-	}
-
-	// Slots 4 and 6 (+0x10, +0x18), YRpp FillRectEx and Fill: Surface's
-	// entries are the return-zero stub as well; XSurface's fill.
-	virtual bool FillRectEx(RectangleStruct const & clip, RectangleStruct const & rect, unsigned color)
-	{
-		(void)clip;
-		(void)rect;
-		(void)color;
-		return false;
-	}
-	virtual bool Fill(unsigned color)
-	{
-		(void)color;
+		(void)source;
+		(void)unknown1;
+		(void)unknown2;
 		return false;
 	}
 
@@ -90,21 +73,37 @@ public:
 		return false;
 	}
 
-	// The other drawing slots XSurface's converted bodies fill (YRpp's
-	// names; Surface's entries are the return-zero stub): slot 1 (+0x04)
-	// CopyFromWhole, slot 7 (+0x1C) FillRectTrans, slots 9 and 10 (+0x24,
-	// +0x28) SetPixel and GetPixel, slot 11 (+0x2C) DrawLineEx (XSurface's
-	// body is 0x7BA610), slots 13 to 16 (+0x34 .. +0x40) the four "_AZ" line
-	// variants, slots 19 and 20 (+0x4C, +0x50) DrawDashedLine_ and
-	// DrawLine_, slots 21 and 22 (+0x54, +0x58) DrawRectEx and DrawRect;
-	// slot 12 (+0x30) DrawLine follows DrawLineEx below.
-	virtual bool CopyFromWhole(Surface * source, bool unknown1, bool unknown2)
+	// Slot 4 (+0x10), YRpp FillRectEx: Surface's entry is the return-zero
+	// stub as well; XSurface's fills.
+	virtual bool FillRectEx(RectangleStruct const & clip, RectangleStruct const & rect, unsigned color)
 	{
-		(void)source;
-		(void)unknown1;
-		(void)unknown2;
+		(void)clip;
+		(void)rect;
+		(void)color;
 		return false;
 	}
+
+	// Slot 5 (+0x14): fills `rect` with `color`. A default that fills
+	// nothing (Surface's entry is the return-zero stub), which also lets
+	// the test doubles of the other graphics code compile; XSurface's
+	// (0x7BB020) fills, and with it a BSurface; DSurface's own (0x4BB5F0)
+	// lets DirectDraw fill.
+	virtual bool FillRect(RectangleStruct const & rect, unsigned color)
+	{
+		(void)rect;
+		(void)color;
+		return false;
+	}
+
+	// Slot 6 (+0x18), YRpp Fill: the return-zero stub as well; XSurface's
+	// fills.
+	virtual bool Fill(unsigned color)
+	{
+		(void)color;
+		return false;
+	}
+
+	// Slot 7 (+0x1C), YRpp FillRectTrans: the return-zero stub as well.
 	virtual bool FillRectTrans(RectangleStruct const * clip, ColorStruct const * color, int opacity)
 	{
 		(void)clip;
@@ -112,6 +111,7 @@ public:
 		(void)opacity;
 		return false;
 	}
+
 	// Slot 8 (+0x20), YRpp DrawEllipse: Surface's entry is the return-zero
 	// stub; XSurface's (0x7BB350) draws.
 	virtual bool DrawEllipse(int xOffset, int yOffset, int radiusX, int radiusY, RectangleStruct clip, unsigned color)
@@ -119,6 +119,15 @@ public:
 		(void)xOffset; (void)yOffset; (void)radiusX; (void)radiusY; (void)clip; (void)color;
 		return false;
 	}
+
+	// The other drawing slots XSurface's converted bodies fill (YRpp's
+	// names; Surface's entries are the return-zero stub): slots 9 and 10
+	// (+0x24, +0x28) SetPixel and GetPixel, slot 11 (+0x2C) DrawLineEx
+	// (XSurface's body is 0x7BA610), slots 13 to 16 (+0x34 .. +0x40) the
+	// four "_AZ" line variants, slots 19 and 20 (+0x4C, +0x50)
+	// DrawDashedLine_ and DrawLine_, slots 21 and 22 (+0x54, +0x58)
+	// DrawRectEx and DrawRect; slot 12 (+0x30) DrawLine follows DrawLineEx
+	// below.
 	virtual bool SetPixel(Point2D const * point, unsigned color)
 	{
 		(void)point;

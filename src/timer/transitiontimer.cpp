@@ -10,16 +10,16 @@ namespace {
 // -1) reports TimeLeft as it is.
 int Frames_Left(CDTimerClass const & timer)
 {
-	int left = timer.TimeLeft;
+	int const remain = timer.TimeLeft;
 	if (timer.StartTime != -1) {
-		int const passed = Unsorted::CurrentFrame - timer.StartTime;
-		if (passed < left) {
-			left -= passed;
+		int const passed = Unsorted::CurrentFrame - timer.StartTime; // 0xA8ED84
+		if (passed < remain) {
+			return remain - passed;
 		} else {
-			left = 0;
+			return 0;
 		}
 	}
-	return left;
+	return remain;
 }
 
 } // namespace

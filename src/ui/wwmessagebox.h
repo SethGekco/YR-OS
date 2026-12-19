@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "runtime/structures.h"
 
 #include <cstdint>
@@ -42,7 +43,7 @@ public:
 	// answers Game::OnWindowMoving's (the rectangle in lParam), else 0.
 	// Without a value the answer is written through null (FIX
 	// MessageBoxAnswerNull: nothing set). Named by behavior.
-	static std::intptr_t DialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK DialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	// (?) DialogProc's WM_COMMAND out of line (0x5D3760; the dialog in ECX,
 	// the id in EDX, then the control and the notification; no caller):

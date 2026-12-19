@@ -362,12 +362,16 @@ namespace
 // the timer is stopped (StartTime -1).
 int TeamTimeLeft(CDTimerClass const & timer)
 {
-	int remaining = timer.TimeLeft;
+	int const remain = timer.TimeLeft;
 	if (timer.StartTime != -1) {
-		int const elapsed = Unsorted::CurrentFrame - timer.StartTime;
-		remaining = elapsed < remaining ? remaining - elapsed : 0;
+		int const passed = Unsorted::CurrentFrame - timer.StartTime; // 0xA8ED84
+		if (passed < remain) {
+			return remain - passed;
+		} else {
+			return 0;
+		}
 	}
-	return remaining;
+	return remain;
 }
 
 } // namespace

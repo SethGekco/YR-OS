@@ -780,8 +780,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x410530	3	AbstractClass::IsInAir() const	verified	src/abstract/abstractclass.h	0		
 0x410540	45	AbstractClass::GetCenterCoords(CoordStruct *) const	verified	src/abstract/abstractclass.cpp	0		
 0x410570	1	AbstractClass::Update()	verified	src/abstract/abstractclass.h	0		
-0x410580	5	ObjectClass::Receive_Notice(int, int) (?)	verified	src/object/objectclass.h	0		
-0x410590	3	FUN_00410590	pseudocode		0		
+0x410580	5	AbstractClass::Receive_Notice(int, int)	verified	src/abstract/abstractclass.cpp	0		
+0x410590	3	AbstractClass::Attach_Sink(INoticeSink *)	converted	src/abstract/abstractclass.cpp	0		
 0x4105a0	53	AbstractClass::~AbstractClass() (deleting)	verified	src/abstract/abstractclass.cpp	1	0x7c8b3d	
 0x4105e0	10	AbstractClass::QueryInterface(REFIID, void **)	verified	src/abstract/abstractclass.cpp	1	0x410260	
 0x4105f0	10	AbstractClass::AddRef()	verified	src/abstract/abstractclass.h	1	0x410300	
@@ -2130,7 +2130,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x459ff0	42	DynamicVectorClass<InfantryClass *>::Clear()	verified	src/infantry/infantryclass.cpp	1	0x7c8b3d	
 0x45a020	27	VectorClass<InfantryClass *>::GetItemIndex(InfantryClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/infantry/infantryclass.cpp	0		
 0x45a040	13	VectorClass<InfantryClass *>::GetItem(int) const	verified	src/infantry/infantryclass.cpp	0		
-0x45a050	22	ComHolder::Get(LocomotionClass * const *) (?)	verified	src/runtime/comholder.cpp	1	0x7dc720	
+0x45a050	22	ComHolder::Get(ILocomotion * const *) (?)	verified	src/runtime/comholder.cpp	1	0x7dc720	
 0x45a070	42	DynamicVectorClass<FoggedObjectClass *>::Clear()	verified	src/foggedobject/foggedobjectclass.cpp	1	0x7c8b3d	
 0x45a0a0	27	VectorClass<FoggedObjectClass *>::GetItemIndex(FoggedObjectClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/foggedobject/foggedobjectclass.cpp	0		
 0x45a0c0	13	VectorClass<FoggedObjectClass *>::GetItem(int) const	verified	src/foggedobject/foggedobjectclass.cpp	0		
@@ -2138,8 +2138,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x45a100	27	VectorClass<Reestablish *>::GetItemIndex(Reestablish * const *) const (the DynamicVectorClass vtable copy)	verified	src/runtime/lowervectors.cpp	0		
 0x45a120	13	VectorClass<Reestablish *>::GetItem(int) const	verified	src/runtime/lowervectors.cpp	0		
 0x45a130	33	RectangleStruct::RectangleStruct(Point2D const &, int, int)	verified	src/core/basicstructures.cpp	0		
-0x45a160	13	ComHolder::Release(LocomotionClass **) (?)	verified	src/runtime/comholder.cpp	0		
-0x45a170	13	LocomotionClass::AddRef1(LocomotionClass**)	verified	src/locomotion/locomotionclass.cpp	0		
+0x45a160	13	ComHolder::Release(ILocomotion **) (?)	verified	src/runtime/comholder.cpp	0		
+0x45a170	13	LocomotionClass::AddRef1(ILocomotion**)	verified	src/locomotion/locomotionclass.cpp	0		
 0x45a180	62	VectorClass<ParticleSystemTypeClass const *>::operator==(VectorClass<ParticleSystemTypeClass const *> const &) const	verified	src/particle/particlesystemtypeclass.cpp	0		
 0x45a1c0	174	VectorClass<ParticleSystemTypeClass const *>::SetCapacity(int, ParticleSystemTypeClass const * *)	verified	src/particle/particlesystemtypeclass.cpp	1	0x7c8b3d	
 0x45a270	39	VectorClass<ParticleSystemTypeClass const *>::Clear()	verified	src/runtime/vectorclass.cpp	1	0x7c8b3d	
@@ -2180,7 +2180,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x45add0	49	DynamicVectorClass<T>::RemoveItem(int)	verified	src/runtime/vectorclass.h	0		
 0x45ae10	49	DynamicVectorClass<BuildingClass *>::RemoveItem(int)	verified	src/building/buildingclass.cpp	0		
 0x45ae50	74	VectorClass<T>::VectorClass(int, T *)	verified	src/runtime/vectorclass.h	0		
-0x45aea0	117	LocomotionClass::AssignPersist(LocomotionClass **, LocomotionClass * const *) (?)	verified	src/locomotion/locomotionclass.cpp	0		
+0x45aea0	117	LocomotionClass::AssignPersist(IPersist **, ILocomotion * const *) (?)	verified	src/locomotion/locomotionclass.cpp	0		
 0x45af20	117	LocomotionClass::TryPiggyback(IPiggyback**, ILocomotion**)	verified	src/locomotion/locomotionclass.cpp	0		
 0x45afa0	40	FUN_0045afa0	verified	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x45afd0	19	FUN_0045afd0	verified	src/game/initialvalues.cpp	0		
@@ -4185,8 +4185,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x4b4cd0	17	DriveLocomotionClass::Is_Piggybacking()	verified	src/locomotion/drivelocomotionclass.cpp	0		
 0x4b4cf0	6	DriveLocomotionClass::Size()	verified	src/locomotion/drivelocomotionclass.h	0		
 0x4b4d00	65	DriveLocomotionClass::~DriveLocomotionClass() (deleting)	verified	src/locomotion/drivelocomotionclass.cpp	2	0x55a6f0 0x7c8b3d	
-0x4b4d50	13	LocomotionClass::ReleaseHolder(LocomotionClass **) (?)	verified	src/locomotion/locomotionclass.cpp	0		
-0x4b4d60	13	LocomotionClass::ReleaseHolder(LocomotionClass **) (?)	verified	src/locomotion/locomotionclass.cpp	0		
+0x4b4d50	13	LocomotionClass::ReleaseHolder(IPersist **) (?)	verified	src/locomotion/locomotionclass.cpp	0		
+0x4b4d60	13	LocomotionClass::ReleaseHolder(IPersistStream **) (?)	verified	src/locomotion/locomotionclass.cpp	0		
 0x4b4d70	28	CDTimerClass::GetTimeLeft() const (the copy the locomotors use)	verified	src/locomotion/locomotionclass.cpp	0		
 0x4b4d90	10	DriveLocomotionClass::QueryInterface(REFIID, void **)	verified	src/locomotion/drivelocomotionclass.cpp	1	0x4af720	
 0x4b4da0	10	DriveLocomotionClass::AddRef()	verified	src/locomotion/drivelocomotionclass.cpp	1	0x4b4cb0	
@@ -4988,7 +4988,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4de580	75	FootClass::ProceedToNextPlanningWaypoint()	verified	src/foot/footidle.cpp	3	0x4dc8c0 0x763980 0x763ba0	
 0x4de5d0	66	FootClass::UnInit()	verified	src/foot/footslots.cpp	4	0x472140 0x5f65f0 0x6ea870 0x70fee0	
 0x4de620	5	FootClass::IsInAir() const	verified	src/foot/footidle.cpp	1	0x5f6b90	
-0x4de630	59	FootClass::EnterAsPassenger(FootClass *)	verified	src/foot/footclass.cpp	1	0x710670	
+0x4de630	59	FootClass::AddPassenger(FootClass *)	verified	src/foot/footclass.cpp	1	0x710670	
 0x4de670	151	FootClass::RemovePassenger(FootClass *)	verified	src/foot/footclass.cpp	2	0x4734b0 0x750e20	
 0x4de710	62	FootClass::RemoveFirstPassenger()	verified	src/foot/footclass.cpp	1	0x473430	
 0x4de750	3	FootClass::ReceiveGunner(FootClass *)	verified	src/foot/footclass.h	0		
@@ -5036,7 +5036,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4e0240	13	VectorClass<FootClass *>::GetItem(int) const	verified	src/foot/footclass.cpp	0		
 0x4e0250	28	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::GetItem(int) const	verified	src/runtime/discretedistributionclass.cpp	0		
 0x4e0270	73	DynamicVectorClass<AbstractClass *>::~DynamicVectorClass() (deleting)	verified	src/abstract/abstractclass.cpp	1	0x7c8b3d	
-0x4e02c0	13	ComHolder::Release(LocomotionClass **) (?)	verified	src/runtime/comholder.cpp	0		
+0x4e02c0	13	ComHolder::Release(ILocomotion **) (?)	verified	src/runtime/comholder.cpp	0		
 0x4e02d0	73	VectorClass<AbstractClass *>::~VectorClass() (deleting)	verified	src/abstract/abstractclass.cpp	1	0x7c8b3d	
 0x4e0320	62	VectorClass<AbstractClass *>::operator==(VectorClass<AbstractClass *> const &) const	verified	src/abstract/abstractclass.cpp	0		
 0x4e0360	174	VectorClass<AbstractClass *>::SetCapacity(int, AbstractClass * *)	verified	src/abstract/abstractclass.cpp	1	0x7c8b3d	
@@ -6006,7 +6006,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4f45b0	452	GScreenClass::vt_entry_44()	verified	src/display/displaybuttons.cpp	6	0x4a33a0 0x4a35a0 0x4a35f0 0x4a3660 0x4a3840 0x4f4780	
 0x4f4780	1067	GScreenClass::UpdatePrimarySurface(bool, Surface *, RectangleStruct *)	verified	src/display/displaybuttons.cpp	2	0x724c00 0x7c5f00	
 0x4f4bb0	66	GScreenClass::Update(int const &, Point2D const &)	verified	src/map/mapgscreen.cpp	0		
-0x4f4c00	32	GScreenClass::~GScreenClass() (deleting)	verified	src/map/gscreenclass.cpp	1	0x7c8b3d	
+0x4f4c00	32	GScreenClass::~GScreenClass() (deleting)	verified	src/map/gscreenclass.h	1	0x7c8b3d	
 0x4f4c20	6	HashString::HashString() (?)	verified	src/runtime/hashstring.h	0		
 0x4f4c30	55	HashString::HashString(char const *) (?)	verified	src/runtime/hashstring.cpp	1	0x7dcfc4	
 0x4f4c70	44	HashString::HashString(HashString const &) (?)	verified	src/runtime/hashstring.cpp	0		
@@ -6049,11 +6049,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x4f6a00	13	HouseClass::Power_Output() const	verified	src/house/houseai.cpp	0		
 0x4f6a10	13	HouseClass::Power_Drain() const	verified	src/house/houseai.cpp	0		
 0x4f6a20	88	HouseClass::Category_Quantity(int) const	verified	src/house/housecom.cpp	0		
-0x4f6a80	88	HouseClass::Category_Quantity(int) const (the IPublicHouse copy)	verified	src/house/housecom.cpp	0		
+0x4f6a80	88	HouseClass::Public_Category_Quantity(int) const	verified	src/house/housecom.cpp	0		
 0x4f6ae0	107	HouseClass::Category_Power(int) const	verified	src/house/housecom.cpp	0		
-0x4f6b50	107	HouseClass::Category_Power(int) const (the IPublicHouse copy)	verified	src/house/housecom.cpp	0		
+0x4f6b50	107	HouseClass::Public_Category_Power(int) const	verified	src/house/housecom.cpp	0		
 0x4f6bc0	330	HouseClass::Base_Center(CellStruct *) const	verified	src/house/housecom.cpp	1	0x5657a0	
-0x4f6d10	330	HouseClass::Base_Center(CellStruct *) const (the IPublicHouse copy)	verified	src/house/housecom.cpp	1	0x5657a0	
+0x4f6d10	330	HouseClass::Public_Base_Center(CellStruct *) const	verified	src/house/housecom.cpp	1	0x5657a0	
 0x4f6e60	10	HouseClass::ID_Number() const	verified	src/house/housecom.cpp	0		
 0x4f6e70	51	HouseClass::GetStoragePercentage()	verified	src/house/houseevents.cpp	2	0x6c9650 0x7c5f00	
 0x4f6eb0	1	FUN_004f6eb0	verified	src/game/initgame.cpp	0		
@@ -6709,9 +6709,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x523300	56	InfantryClass::GetClassID(ClassID *) const	verified	src/infantry/infantryclass.cpp	0		
 0x523340	6	InfantryClass::WhatAmI() const	verified	src/infantry/infantryclass.h	0		
 0x523350	30	InfantryClass::~InfantryClass() (deleting)	verified	src/infantry/infantryclass.cpp	2	0x517d90 0x7c8b3d	
-0x523370	43	ComHolder::Assign(LocomotionClass **, LocomotionClass *) (?)	verified	src/runtime/comholder.cpp	0		
+0x523370	43	ComHolder::Assign(ILocomotion **, ILocomotion *) (?)	verified	src/runtime/comholder.cpp	0		
 0x5233a0	43	_com_ptr_t<IPiggyback>::operator=(IPiggyback *)	verified	src/locomotion/locomotionclass.cpp	0		
-0x5233d0	106	ComHolder::Construct_Persist(LocomotionClass **, LocomotionClass * const *) (?)	verified	src/runtime/comholder.cpp	1	0x7dc720	
+0x5233d0	106	ComHolder::Construct_Persist(IPersist **, ILocomotion * const *) (?)	verified	src/runtime/comholder.cpp	1	0x7dc720	
 0x523440	68	IndexClass<T>::Search_For_Node(int const &) (?) sorted part	verified	src/runtime/indexclass.h	0		
 0x523490	40	FUN_00523490	verified	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x5234c0	19	FUN_005234c0	verified	src/game/initialvalues.cpp	0		
@@ -7908,7 +7908,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x554280	202	LoadProgressManager::DrawText(wchar_t const*, Surface*, RectangleStruct const*, unsigned, int) (?)	verified	src/ui/loadprogressmanager.cpp	1	0x621040	
 0x554350	24	LoadProgressManager::CopyTo(Surface *) (?)	verified	src/ui/loadprogressmanager.cpp	0		
 0x554370	143	LoadProgressManager::~LoadProgressManager() (?)	verified	src/ui/loadprogressmanager.cpp	3	0x72b460 0x72b870 0x7c8b3d	
-0x554400	45	LoadProgressManager::vt_entry_00(int, int)	verified	src/ui/loadprogressmanager.cpp	0		
+0x554400	45	LoadProgressManager::Receive_Notice(int, int)	verified	src/ui/loadprogressmanager.cpp	0		
 0x554430	40	FUN_00554430	verified	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x554460	19	FUN_00554460	verified	src/game/initialvalues.cpp	0		
 0x554480	19	FUN_00554480	verified	src/game/initialvalues.cpp	0		
@@ -11929,7 +11929,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x643d60	253	ProgressScreenClass::AddPlayerProgress(int, double, int, int) (?)	verified	src/ui/progressdraw.cpp	2	0x643ae0 0x7c5f00	
 0x643e60	11	ProgressScreenClass::HasWindow() const (?)	verified	src/ui/progressscreenclass.cpp	0		
 0x643e70	8	ProgressScreenClass::ClearWindow() (?)	verified	src/ui/progressscreenclass.cpp	0		
-0x643e80	10	ProgressScreenClass::SetLoadManager(LoadProgressManager *) (?)	verified	src/ui/progressscreenclass.cpp	0		
+0x643e80	10	ProgressScreenClass::Attach_Sink(INoticeSink *) (?)	verified	src/ui/progressscreenclass.cpp	0		
 0x643e90	28	ProgressScreenClass::GetPlayerShare(int) const (?)	verified	src/ui/progressscreenclass.cpp	0		
 0x643eb0	40	FUN_00643eb0	verified	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x643ee0	19	FUN_00643ee0	verified	src/game/initialvalues.cpp	0		
@@ -14679,7 +14679,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6d15f0	27	TabClass::Remove_Closed_Thumb() (?)	verified	src/sidebar/tabclass.cpp	1	0x724730	
 0x6d1610	71	TabClass::OpenThumb() (?)	verified	src/sidebar/sidebarclass.cpp	2	0x6d1200 0x724730	
 0x6d1660	270	TabClass::CloseThumb() (?)	verified	src/sidebar/sidebarclass.cpp	2	0x724580 0x724730	
-0x6d1770	132	TabClass::INoticeSink_Unknown(int, int)	verified	src/sidebar/tabclass.cpp	2	0x723ea0 0x723eb0	
+0x6d1770	132	TabClass::Receive_Notice(int, int)	verified	src/sidebar/tabclass.cpp	2	0x723ea0 0x723eb0	
 0x6d1800	13	DisplayClass::GetToolTip(unsigned int)	verified	src/display/displayclass.cpp	1	0x6ac210	
 0x6d1810	25	ToolTip::ToolTip()	verified	src/ui/tooltipmanager.cpp	0		
 0x6d1830	40	FUN_006d1830	verified	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	

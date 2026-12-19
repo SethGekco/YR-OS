@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "audio/audiobuffer.h"
 #include "audio/audioidxdata.h"
 #include "audio/audiolist.h"
@@ -110,7 +111,7 @@ struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 	// or at its one block when it has no fragments. Named by behavior.
 	//
 	// Quirk kept: a sound with fragments has its own Data pointer cleared.
-	void SetSound(AudioSoundTag * sound);
+	void OPENYR_FASTCALL SetSound(AudioSoundTag * sound);
 
 	// (?) Works out Mixed, the levels the device plays at: the channel's
 	// own levels combined (AudioLevelsTag::Combine) with the level sets at
@@ -124,7 +125,7 @@ struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 	// (?) Marks the channel as taken by `group` (it arrives in EDX): the
 	// device is stopped as in Halt, the completion callback called, the
 	// sound forgotten, flag 8 set. Named by behavior.
-	void Take(int group);
+	void OPENYR_FASTCALL Take(int group);
 
 	// (?) A new channel of `device` (in ECX): 0x1C0 bytes from operator
 	// new, zero-filled, in no ring, its state as Reset makes it (the mixed
@@ -153,7 +154,7 @@ struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 	// arrives in EDX): FormatChanged and the answer are 1 when it differs
 	// from Format (all eight words compared) and it is copied; 0 when it
 	// is the same. Named by behavior.
-	int SetFormat(AudioSampleData const * format);
+	int OPENYR_FASTCALL SetFormat(AudioSampleData const * format);
 
 	// (?) The three handlers a channel starts with (+0x15C, +0x160,
 	// +0x164), each taking the channel in ECX and answering 0 unless
@@ -314,13 +315,13 @@ struct AudioSampleCacheTag
 	// can be had, or a read comes short, the new sample is freed and the
 	// answer is null with the owner's current sample left as it is. Named
 	// by behavior.
-	AudioSampleTag * Fetch(int id);
+	AudioSampleTag * OPENYR_FASTCALL Fetch(int id);
 
 	// (?) The loaded sample (Loaded set) of the index's entry `id` (in
 	// EDX), the ring walked from the front; null when there is none.
 	// Nothing calls it (0x401BB0, before Fetch, which has the walk in
 	// line). Named by behavior.
-	AudioSampleTag * Find(int id);
+	AudioSampleTag * OPENYR_FASTCALL Find(int id);
 
 	// (?) Every sample of the ring marked not loaded (Loaded 0), so that
 	// Fetch reads each again. Nothing calls it (0x401BE0). Named by
@@ -390,27 +391,27 @@ struct AudioEventClassTag : AudioListNode // +0x00  the ring's node
 	// when all 32 places are taken; otherwise true. A name the index does
 	// not have marks the whole sound unusable (SamplesOK 0); without a
 	// started system or an index nothing is added.
-	bool AddSample(char const * name);
+	bool OPENYR_FASTCALL AddSample(char const * name);
 
 	// The setters the INI reader calls (0x406520 .. 0x406640), each a bare
 	// store but for the notes.
-	void SetAttack(int attack);
-	void SetDecay(int decay);
-	void SetPriority(int priority);
+	void OPENYR_FASTCALL SetAttack(int attack);
+	void OPENYR_FASTCALL SetDecay(int decay);
+	void OPENYR_FASTCALL SetPriority(int priority);
 	// The volume takes `level` at once (VolumeStruct::Set, then Update).
 	void SetVolume(int level);
 	// Control takes `control`; Attack and Decay follow its bits: with the
 	// bit a count of 0 becomes 1, without it the count becomes 0.
-	void SetControl(unsigned control);
-	void SetType(unsigned type);
-	void SetLimit(int limit);
-	void SetRange(int range);
+	void OPENYR_FASTCALL SetControl(unsigned control);
+	void OPENYR_FASTCALL SetType(unsigned type);
+	void OPENYR_FASTCALL SetLimit(int limit);
+	void OPENYR_FASTCALL SetRange(int range);
 	void SetMinVolume(float minVolume);
-	void SetDelay(int minDelay, int maxDelay);
-	void SetFDelta(int minFDelta, int maxFDelta);
+	void OPENYR_FASTCALL SetDelay(int minDelay, int maxDelay);
+	void OPENYR_FASTCALL SetFDelta(int minFDelta, int maxFDelta);
 	// Cut to 0 .. 100.
-	void SetVShift(int vshift);
-	void SetLoop(int loop);
+	void OPENYR_FASTCALL SetVShift(int vshift);
+	void OPENYR_FASTCALL SetLoop(int loop);
 
 	// Whether the sound repeats until it is ended: Control=loop and no
 	// Loop= count.
@@ -569,12 +570,12 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	// volume as AdjustAudioEventVolume does, Set and Updated. Nothing
 	// calls it (0x406190, before AdjustAudioEventVolume, which fades a
 	// playing event instead). Named by behavior.
-	void SetVolume(unsigned volume);
+	void OPENYR_FASTCALL SetVolume(unsigned volume);
 
 	// (?) The event's panning set at once (Set, no Update): `pan` (in EDX)
 	// held to 0 .. 0x4000 the same way. Nothing calls it (0x406250).
 	// Named by behavior.
-	void SetPan(unsigned pan);
+	void OPENYR_FASTCALL SetPan(unsigned pan);
 
 	// (?) The pace of all three levels: each moves its full range (0x4000)
 	// in the 64-bit `duration` (its two halves on the stack;
@@ -917,28 +918,28 @@ struct AudioDeviceTag : AudioListNode // +0x00  its place in Audio::Devices
 	// the lowest of the playing ones; else the playing one with the lowest
 	// Priority (of several, a later one only when its mixed volume is
 	// 0x666 or more below). Null when the group has no channel.
-	AudioChannelTag * FindChannel(int group);
+	AudioChannelTag * OPENYR_FASTCALL FindChannel(int group);
 
 	// (?) FindChannel(1), and the channel found is taken for `group`
 	// (AudioChannelTag::Take). Null when there is none.
-	AudioChannelTag * TakeChannel(int group);
+	AudioChannelTag * OPENYR_FASTCALL TakeChannel(int group);
 
 	// (?) Halts, pauses and resumes every channel of `group` (-1 for all;
 	// it arrives in EDX); only playing channels (flag 1) are paused and
 	// only paused ones (flag 4) resumed.
-	void HaltChannels(int group);
-	void PauseChannels(int group);
-	void ResumeChannels(int group);
+	void OPENYR_FASTCALL HaltChannels(int group);
+	void OPENYR_FASTCALL PauseChannels(int group);
+	void OPENYR_FASTCALL ResumeChannels(int group);
 
 	// (?) Frees (AudioChannelTag::Free) every channel of `group` (-1 for
 	// all; it arrives in EDX), the next one read before each is freed; 0.
 	// Named by behavior.
-	int FreeChannels(int group);
+	int OPENYR_FASTCALL FreeChannels(int group);
 
 	// (?) The first channel of the device's ring (null for none) into
 	// `*first` (in EDX): where the sound thread's walk over the channels
 	// starts. Named by behavior.
-	void FirstChannel(AudioListNode ** first);
+	void OPENYR_FASTCALL FirstChannel(AudioListNode ** first);
 
 	// (?) Calls the device's Mix routine with the device (a jump through
 	// +0x10C). Named by behavior.
@@ -948,7 +949,7 @@ struct AudioDeviceTag : AudioListNode // +0x00  its place in Audio::Devices
 	// channel's Device is this device, one channel more (ChannelCount), the
 	// device busy (unknown_104) while it goes in; the busy count does not
 	// go below 0. Named by behavior.
-	void AddChannel(AudioChannelTag * channel);
+	void OPENYR_FASTCALL AddChannel(AudioChannelTag * channel);
 
 	// (?) A new channel (AudioChannelTag::Create) put in the ring as
 	// AddChannel does, while the device has fewer than unknown_F4 (its
@@ -961,7 +962,7 @@ struct AudioDeviceTag : AudioListNode // +0x00  its place in Audio::Devices
 	// kept: the count is only tested after a channel was added (a decrement
 	// to 0), so a count of 0 or less adds channels until the device is
 	// full. Named by behavior.
-	int AddNewChannels(int count);
+	int OPENYR_FASTCALL AddNewChannels(int count);
 
 	// (?) The device at `index` (in ECX; -1 means 0) of the open drivers,
 	// counted over the ring Audio::Drivers by each node's slots (Opened):
@@ -1036,7 +1037,7 @@ struct AudioDeviceTag : AudioListNode // +0x00  its place in Audio::Devices
 	// (?) Format set to a copy of `format` (it arrives in EDX; eight
 	// words, rep movsd). Nothing calls it (0x4031B0, after MixChannels).
 	// Named by behavior.
-	void SetFormat(AudioSampleData const * format);
+	void OPENYR_FASTCALL SetFormat(AudioSampleData const * format);
 	// (?) unknown_F4 and ChannelCount read. Nothing calls them (0x403490,
 	// 0x4034A0, before AddNewChannel). Named by behavior.
 	int GetMostChannels() const;
@@ -1445,7 +1446,7 @@ struct AudioController
 	// handle points at the sound system's index. From an event it copies
 	// the stamp, takes the event's own type when none was given, and
 	// writes itself into the event.
-	void SetEvent(AudioEventTag * event, AudioEventClassTag * eventType);
+	void OPENYR_FASTCALL SetEvent(AudioEventTag * event, AudioEventClassTag * eventType);
 
 	// The event, when the sound system is up, this handle points at its
 	// index, and the event is still the one that was set: same type and

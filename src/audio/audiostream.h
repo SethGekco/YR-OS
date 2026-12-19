@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "audio/audiobuffer.h"
 #include "audio/audioidxdata.h"
 #include "audio/audiolist.h"
@@ -130,13 +131,13 @@ public:
 	// (?) Stores `value` in the channel's words at +0x94 and +0x9C (the
 	// value arrives in EDX): the address of a level set. Named by
 	// behavior.
-	void SetChannel94(std::intptr_t value);
-	void SetChannel9C(std::intptr_t value);
+	void OPENYR_FASTCALL SetChannel94(std::intptr_t value);
+	void OPENYR_FASTCALL SetChannel9C(std::intptr_t value);
 
 	// (?) Copies up to 0x50 characters of `name` into Name (strncpy: the
 	// rest is zero-filled) and ends the buffer's last byte with NUL. Named
 	// by behavior.
-	void SetName(char const * name);
+	void OPENYR_FASTCALL SetName(char const * name);
 
 	// (?) Name (+0xA4), SetName's copy. Nothing calls it (0x4080A0, right
 	// after SetName). Named by behavior.
@@ -246,7 +247,7 @@ public:
 	// sleeps the low word of Interval and counts the round. A request
 	// seen before the first round sets Stopped at once. Stopped is set as
 	// it ends; answers 0. The critical section is left out.
-	static unsigned Service_Thread(void * parameter);
+	static unsigned OPENYR_CALLBACK Service_Thread(void * parameter);
 
 	// (?) Stops a started stream service (ListReady; nothing otherwise): a
 	// running thread is asked to stop (StopRequest), waited for (Sleep(0)

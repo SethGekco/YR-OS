@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 
 #include <cstdint>
@@ -20,6 +21,6 @@ bool OK_Cancel_Box(WideChar const * message);
 // reaches it): UI::StandardWndProc first, its answer when it is not 0;
 // else on WM_COMMAND (0x111) the low word of `wParam` (the control's id)
 // into the int window long 8 points at (unchecked). 0 otherwise.
-std::intptr_t Command_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Command_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace MPLayer

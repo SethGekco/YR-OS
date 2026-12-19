@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "ui/ownerdraw.h"
 
 #include "game/globals.h"
@@ -204,7 +205,7 @@ void Grow(OwnerDraw::ChildWindowList * list)
 } // namespace
 
 // gamemd 0x622470 OwnerDraw::CollectChildHwndProc(HWND, LPARAM)
-int OwnerDraw::CollectChildHwndProc(void * window, ChildWindowList * list)
+int OPENYR_CALLBACK OwnerDraw::CollectChildHwndProc(void * window, ChildWindowList * list)
 {
 	if (list == nullptr) {
 		return 1;

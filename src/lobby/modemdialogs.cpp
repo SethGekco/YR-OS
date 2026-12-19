@@ -1,5 +1,6 @@
 // The multiplayer layer's small dialogs (lobby/modemdialogs.h), wave 22a.
 
+#include "platform/systemcall.h"
 #include "lobby/modemdialogs.h"
 
 #include "platform/windowops.h"
@@ -14,7 +15,7 @@ char const SourceFile[] = "D:\\ra2mdpost\\MPLayer.CPP"; // 0x82E134
 } // namespace
 
 // gamemd 0x5C6080 MPLayer::Command_Dialog_Proc(HWND, unsigned, WPARAM, LPARAM) (?)
-std::intptr_t MPLayer::Command_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK MPLayer::Command_Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (std::intptr_t const handled = UI::StandardWndProc(dialog, message, wParam, lParam)) { // 0x622B50
 		return handled;

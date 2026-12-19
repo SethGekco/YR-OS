@@ -2,6 +2,7 @@
 
 // The tour's faction choice dialog's control (wave 24w).
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 #include "ui/simpledialogcontrol.h"
 
@@ -91,6 +92,6 @@ public:
 // WDT:FactionSelectAlliesToolTip (faction 2), WDT:FactionSelectSovietToolTip
 // (3) or WDT:FactionSelectToolTip (WorldDom.cpp, lines 0xB0, 0xB3, 0xB6)
 // assigned to the request (0). Everything else 0. Named by behavior.
-std::intptr_t Faction_Select_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Faction_Select_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 } // namespace WorldDominationTour

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 // (?) The sound system's doubly linked ring: a node of 12 bytes at the
@@ -23,16 +24,16 @@ struct AudioListNode
 
 	// Adds `node` at the end of the ring this entry heads (before this
 	// entry).
-	void AddTail(AudioListNode * node);
+	void OPENYR_FASTCALL AddTail(AudioListNode * node);
 
 	// Adds `node` at the front (after this entry).
-	void AddHead(AudioListNode * node);
+	void OPENYR_FASTCALL AddHead(AudioListNode * node);
 
 	// Adds `node` before the first entry whose key is not below `node`'s
 	// (a signed comparison), at the end when there is none, and answers
 	// how many entries were passed over (the executable leaves that count
 	// in EAX; whether a caller reads it is not known).
-	int AddSorted(AudioListNode * node);
+	int OPENYR_FASTCALL AddSorted(AudioListNode * node);
 
 	// Takes this node out of its ring and leaves it linked to itself.
 	void Remove();
@@ -41,19 +42,19 @@ struct AudioListNode
 	// the first entry whose key is not above its own (signed), at the end
 	// when there is none (a null link or the head ends the walk). Nothing
 	// calls it (0x407330). Named by behavior.
-	void AddSortedDescending(AudioListNode * node);
+	void OPENYR_FASTCALL AddSortedDescending(AudioListNode * node);
 
 	// (?) Every entry of the ring this entry heads moved, in order, to
 	// just before `node` (in EDX; at the end of the ring `node` heads),
 	// this head left empty (InitHead); nothing for an empty ring. Nothing
 	// calls it (0x407380). Named by behavior.
-	void MoveAllBefore(AudioListNode * node);
+	void OPENYR_FASTCALL MoveAllBefore(AudioListNode * node);
 
 	// (?) Entry `index` (in EDX, from 0) of the ring this entry heads, null
 	// when the ring has no such entry (the walk stops at this head, so a
 	// negative index is null too). Nothing calls it (0x407400). Named by
 	// behavior.
-	AudioListNode * GetAt(int index);
+	AudioListNode * OPENYR_FASTCALL GetAt(int index);
 
 	// How many entries the ring has, this head not counted.
 	int Count() const;

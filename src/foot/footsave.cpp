@@ -114,12 +114,16 @@ void Remove_All(DynamicVectorClass<AbstractClass *> & list, AbstractClass const 
 // TimeLeft as it is for a stopped timer.
 int FramesLeft(CDTimerClass const & timer)
 {
-	int left = timer.TimeLeft;
+	int const remain = timer.TimeLeft;
 	if (timer.StartTime != -1) {
-		int const elapsed = Unsorted::CurrentFrame - timer.StartTime; // 0xA8ED84
-		left = elapsed < left ? left - elapsed : 0;
+		int const passed = Unsorted::CurrentFrame - timer.StartTime; // 0xA8ED84
+		if (passed < remain) {
+			return remain - passed;
+		} else {
+			return 0;
+		}
 	}
-	return left;
+	return remain;
 }
 
 // The squares of a 3-D point summed on the x87 stack (X, then Y, then Z),

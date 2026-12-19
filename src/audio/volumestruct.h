@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/systemcall.h"
 
 // A level of the sound system (a volume, a panning) that moves toward a
 // target value over time (YRpp VocClass.h names the structure VolumeStruct
@@ -21,11 +22,11 @@ struct VolumeStruct
 	// flags Changed unless the old Current already was that value
 	// (Current itself is not written before the Update: storage that is
 	// not zero-filled first keeps whatever it held as the start).
-	void Init(int level);
+	void OPENYR_FASTCALL Init(int level);
 
 	// Asks for `level` at once: Immediate is set and the target changed;
 	// Current follows on the next Update.
-	void Set(int level);
+	void OPENYR_FASTCALL Set(int level);
 
 	// (?) Immediate set alone (the target kept): the next Update jumps.
 	// Nothing calls it (0x407160, between Set and Fade). Named by
@@ -39,7 +40,7 @@ struct VolumeStruct
 	// Asks for `level` gradually: Immediate is cleared; when the level is
 	// at rest (target reached) the clock is stamped so the move starts
 	// now.
-	void Fade(int level);
+	void OPENYR_FASTCALL Fade(int level);
 
 	// Fade(0).
 	void FadeOut();
@@ -51,7 +52,7 @@ struct VolumeStruct
 	// Sets the pace: the level moves `range` (shifted left by 16) in
 	// `duration` ticks, and one Update never counts more than `duration`
 	// ticks (`durationHigh` is the high half of that 64-bit bound).
-	void SetRate(int range, unsigned duration, unsigned durationHigh);
+	void OPENYR_FASTCALL SetRate(int range, unsigned duration, unsigned durationHigh);
 
 	// Moves Current toward Target: 0 when it is there already; otherwise
 	// 1 with Changed set, after either jumping to the target (Immediate)
@@ -105,12 +106,12 @@ struct AudioLevelsTag
 	// `other`'s distance from the centre (0x2000), held to 0 .. 0x4000.
 	// `other` arrives in EDX. Named by behavior. With `other`'s panning at
 	// the centre this one's is only Updated.
-	void Combine(AudioLevelsTag const & other);
+	void OPENYR_FASTCALL Combine(AudioLevelsTag const & other);
 
 	// (?) `percent` hundredths of the middle level's whole part (its
 	// Current, shifted right by 16, times `percent`, over 100, signed).
 	// Named by behavior; the percentage arrives in EDX.
-	int ScaleByMiddle(int percent) const;
+	int OPENYR_FASTCALL ScaleByMiddle(int percent) const;
 
 	VolumeStruct Volume;     // +0x00  0 .. 0x4000
 	VolumeStruct unknown_28; // +0x28  starts at 100

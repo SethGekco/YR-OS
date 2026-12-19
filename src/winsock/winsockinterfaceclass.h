@@ -50,20 +50,6 @@ public:
 	// -1. Named by behavior.
 	virtual void Close_Sockets();
 
-	// Slot 5: every buffer queued in InBuffers is taken out from the front:
-	// one of the class's own is no longer in use (one fewer counted), one
-	// from the heap is freed; then none is counted in use and the next of
-	// the class's own to hand out is the first.
-	virtual void DiscardInBuffers();
-
-	// Slot 6: DiscardInBuffers' work for OutBuffers, then for
-	// AltOutBuffers.
-	virtual void DiscardOutBuffers();
-
-	// Slot 8: with the game's window, each open socket's messages to it are
-	// turned off (WSAAsyncSelect with message 0 and no events).
-	virtual void StopListening();
-
 	// Slot 2: the oldest packet of InBuffers taken out: its data into
 	// `buffer`, `*buflen` its length; up to `*addresslen` (at most 16) bytes
 	// of its header (the sender's address) into `address`, `*addresslen`
@@ -86,11 +72,25 @@ public:
 	// marked IsBroadcast). Named by behavior.
 	virtual void Broadcast(void const * buffer, int buflen, bool alternate);
 
+	// Slot 5: every buffer queued in InBuffers is taken out from the front:
+	// one of the class's own is no longer in use (one fewer counted), one
+	// from the heap is freed; then none is counted in use and the next of
+	// the class's own to hand out is the first.
+	virtual void DiscardInBuffers();
+
+	// Slot 6: DiscardInBuffers' work for OutBuffers, then for
+	// AltOutBuffers.
+	virtual void DiscardOutBuffers();
+
 	// Slot 7: the game's window is to be sent the socket's message (slot
 	// 14) on FD_READ and FD_WRITE (3) for each socket (WSAAsyncSelect);
 	// false (with "Async select failed on primary/alternate socket" to the
 	// compiled-out print and WSAGetLastError) when that fails.
 	virtual bool StartListening();
+
+	// Slot 8: with the game's window, each open socket's messages to it are
+	// turned off (WSAAsyncSelect with message 0 and no events).
+	virtual void StopListening();
 
 	// (?) Slot 9: the socket's pending error (SO_ERROR) read and set to 0.
 	// Named by behavior.
@@ -111,15 +111,6 @@ public:
 	virtual void Slot_11(char const * address, unsigned short port);
 	virtual void Slot_12();
 	virtual int Slot_13();
-	virtual int Slot_16(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
-	virtual int Slot_18();
-	virtual unsigned char * Slot_19(int index);
-	// Not game functions: the stubs under the integer arguments the wave
-	// 16a tests call them with (tests/w16n_winsock_test.cpp); each does
-	// what its slot does in this class. MERGE: drop them once that test
-	// calls the typed slots.
-	void Slot_11(int, int) {}
-	int Slot_16(int, int, int, int) { return 1; }
 
 	// (?) Slot 14: the window message a socket's events arrive as (-1:
 	// Socket's); 0 in this class. Named by behavior.
@@ -129,10 +120,24 @@ public:
 	// behavior.
 	virtual bool Open_Socket(unsigned short socket);
 
+	// (?) Slot 16: see Slot_11.
+	virtual int Slot_16(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
 	// (?) Slot 17: the computer's host name into `name` (`length` bytes;
 	// gethostname); false when that fails ("Error - WinsockInterface: Unable
 	// to get host name", compiled out). Named by behavior.
 	virtual bool Get_Host_Name(char * name, int length);
+
+	// (?) Slots 18 and 19: see Slot_11.
+	virtual int Slot_18();
+	virtual unsigned char * Slot_19(int index);
+
+	// Not game functions: the stubs under the integer arguments the wave
+	// 16a tests call them with (tests/w16n_winsock_test.cpp); each does
+	// what its slot does in this class. MERGE: drop them once that test
+	// calls the typed slots.
+	void Slot_11(int, int) {}
+	int Slot_16(int, int, int, int) { return 1; }
 
 	// (?) Slot 20: NetCard. Named by behavior.
 	virtual void Set_Net_Card(int card);

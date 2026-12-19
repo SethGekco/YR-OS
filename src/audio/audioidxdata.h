@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/systemcall.h"
 
 class FileClass;
 
@@ -34,7 +35,7 @@ struct AudioSampleData
 	// How many thousandths of a second `bytes` bytes of sound are (the
 	// bytes arrive in EDX): `bytes` times 1000 as a signed 64-bit product,
 	// divided unsigned by ByteRate (sign-extended); 0 for a ByteRate of 0.
-	unsigned long long TimeForBytes(int bytes) const;
+	unsigned long long OPENYR_FASTCALL TimeForBytes(int bytes) const;
 
 	unsigned int Data = 0;           // +0x00
 	unsigned int Format = 0;         // +0x04  0 PCM, 1 IMA ADPCM
@@ -95,7 +96,7 @@ public:
 	// the sample is read from that file, its data size left: true. A file
 	// that does not work out is deleted and the bag's answer stands.
 	// Named by behavior.
-	bool StartSample(int index);
+	bool OPENYR_FASTCALL StartSample(int index);
 
 	// (?) Up to `size` bytes of the current sample (no more than
 	// CurrentSampleSize) read into `buffer` (in EDX) from
@@ -109,27 +110,27 @@ public:
 	int FindSampleIndex(char const * name) const;
 
 	// The name of entry `index`, "Invalid" when out of range.
-	char const * GetSampleName(int index) const;
+	char const * OPENYR_FASTCALL GetSampleName(int index) const;
 
 	// The size of entry `index`, 0 when out of range.
-	int GetSampleSize(int index) const;
+	int OPENYR_FASTCALL GetSampleSize(int index) const;
 
 	// (?) Entry `index` (in EDX; not range-checked): Samples + index.
 	// Nothing calls it (0x4011B0, just before Create). Named by behavior.
-	AudioIDXEntry * GetEntry(int index) const;
+	AudioIDXEntry * OPENYR_FASTCALL GetEntry(int index) const;
 
 	// Describes entry `index` (not range-checked): PCM or ADPCM from the
 	// flags, mono or stereo, 8- or 16-bit (ADPCM is always 16), the chunk
 	// size as the block alignment and a Data word of 4. ByteRate and Flags
 	// are not written.
-	void GetSampleInformation(int index, AudioSampleData * result) const;
+	void OPENYR_FASTCALL GetSampleInformation(int index, AudioSampleData * result) const;
 
 	// (?) The reverse of GetSampleInformation for entry `index` (in EDX;
 	// not range-checked): its SampleRate is `info`'s, its Flags 1 for two
 	// channels and | 4 for two bytes a sample, 0 otherwise (the ADPCM bit
 	// and the rest cleared). Nothing calls it (0x4016B0, after
 	// GetSampleInformation). Named by behavior.
-	void SetSampleInformation(int index, AudioSampleData const * info);
+	void OPENYR_FASTCALL SetSampleInformation(int index, AudioSampleData const * info);
 
 	AudioIDXEntry * Samples = nullptr;        // +0x00
 	int SampleCount = 0;                      // +0x04

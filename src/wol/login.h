@@ -4,6 +4,7 @@
 // connection to a listed server with the player's locale settled, the
 // log-in dialog and the locale question.
 
+#include "platform/systemcall.h"
 #include <cstdint>
 
 class Wstring;
@@ -52,7 +53,7 @@ bool Connect_Server(TServer & server);
 // none selected. WM_COMMAND: IDOK ends with the chosen row's locale (0
 // for none), IDCANCEL with 0; a selection change in 0x3F0 enables OK
 // while a row is chosen. 0 otherwise. Named by behavior.
-std::intptr_t Locale_Query_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Locale_Query_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The log-in (0x787010, no arguments): LoginResult cleared and the
 // online code started (Initialize; its answer when not 1); Channel and
@@ -118,7 +119,7 @@ extern bool LoginFieldsBusy;
 // holding lParam (Focus_Next_Tab_Item, wParam not 0 backwards); 0x4ED
 // hides the dialog and asks for its control image. 0 otherwise. Named by
 // behavior.
-std::intptr_t Login_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Login_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The locale question run (0x796B30, outside the ledger): dialog 0xFE
 // with Locale_Query_Proc and a SimpleWonlineDialogControl; its answer, 0

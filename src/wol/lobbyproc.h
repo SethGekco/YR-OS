@@ -7,6 +7,7 @@
 // options written to RA2MD.INI and the two list tooltips with the user
 // text they share.
 
+#include "platform/systemcall.h"
 #include "core/basicstructures.h"
 #include "runtime/wstring.h"
 
@@ -31,7 +32,7 @@ struct TUser;
 // loaded around SoundControlsDialog::Run, the dialog shown again). 0x497
 // checks the boxes of the options set; 0x4ED hides the dialog. Everything
 // else 0. Named by behavior.
-std::intptr_t Online_Options_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+std::intptr_t OPENYR_CALLBACK Online_Options_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 // (?) The online options written (0x77DFD0, in the ledger since wave 26): AllowPage,
 // AllowFind, LangFilter, LobMusic, ShowAll, DisplayAsian, DisplayLatin

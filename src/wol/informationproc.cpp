@@ -1,6 +1,7 @@
 // The information screen's procedure (dialog 0x114, 0x799080; wave 24w,
 // fork F). Declared in wol/wolscreens.h.
 
+#include "platform/systemcall.h"
 #include "wol/wolscreens.h"
 
 #include "game/initialvalues.h"
@@ -278,7 +279,7 @@ std::intptr_t Command(void * dialog, OwnerDraw::DialogControl * control, std::ui
 
 // The information screen's procedure (in the ledger since wave 25b).
 // gamemd 0x799080 WOL::Information_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Information_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Information_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	if (message == 0x110 && lParam != 0) { // WM_INITDIALOG: the init data's +4 (UI::BeginDialog)
 		std::intptr_t control = 0;

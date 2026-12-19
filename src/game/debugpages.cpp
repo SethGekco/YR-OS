@@ -1,5 +1,6 @@
 // The debug pages (game/debugpages.h), waves 18a and 20a.
 
+#include "platform/systemcall.h"
 #include "game/debugpages.h"
 
 #include "runtime/fixes.h"
@@ -237,7 +238,7 @@ void DebugPages::Make_Window()
 // No ledger row (the executable's procedure has no pseudocode); read from
 // the disassembly.
 // gamemd 0x5BC6E0 DebugPages::Dialog_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t DebugPages::Dialog_Proc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK DebugPages::Dialog_Proc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	(void)lParam;
 	if (message == 0x0F) { // WM_PAINT

@@ -1,6 +1,7 @@
 // The screens of the online code's main loop (wol/wolscreens.h), wave 23b
 // (upper range, fork W1).
 
+#include "platform/systemcall.h"
 #include "wol/wolscreens.h"
 
 #include "game/initialvalues.h"
@@ -252,7 +253,7 @@ std::intptr_t Menu_Proc(void * dialog, unsigned message, std::uintptr_t wParam, 
 
 // The online menu's procedure (in the ledger since wave 25b).
 // gamemd 0x7988C0 WOL::Selection_Proc(HWND, UINT, WPARAM, LPARAM) (?)
-std::intptr_t WOL::Selection_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Selection_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	return Menu_Proc(dialog, message, wParam, lParam, false);
 }
@@ -260,7 +261,7 @@ std::intptr_t WOL::Selection_Proc(void * dialog, unsigned message, std::uintptr_
 // The other online menu's procedure (in the ledger since wave 25b).
 // gamemd 0x7983E0 WOL::Selection_Proc_Alt(HWND, UINT, WPARAM, LPARAM) (?)
 // gamemd 0x798500 WOL::Selection_Proc_Alt(HWND, UINT, WPARAM, LPARAM) (?) (no function starts there: part of 0x7983E0)
-std::intptr_t WOL::Selection_Proc_Alt(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+std::intptr_t OPENYR_CALLBACK WOL::Selection_Proc_Alt(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
 {
 	return Menu_Proc(dialog, message, wParam, lParam, true);
 }

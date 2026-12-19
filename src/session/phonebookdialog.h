@@ -4,6 +4,7 @@
 // PhoneEd.cpp; dialog 0xEE): a small object on its caller's stack whose
 // window is the dialog. Its list's fill (wave 22u, upper range), its run,
 // procedure and buttons (wave 24d). Named by behavior.
+#include "platform/systemcall.h"
 #include <cstdint>
 
 class PhoneBookDialogClass
@@ -92,7 +93,7 @@ public:
 	// edit (0x5E4)
 	// Edit_Entry; add (0x661) Add_Entry. The controls are looked up on
 	// Window. Everything answers 0.
-	static std::intptr_t Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+	static std::intptr_t OPENYR_CALLBACK Dialog_Proc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
 	void * Window = nullptr; // +0x00  the dialog
 	int Result = 0;          // +0x04  -1 while the dialog runs

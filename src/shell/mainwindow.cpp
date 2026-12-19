@@ -1,3 +1,4 @@
+#include "platform/systemcall.h"
 #include "shell/mainwindow.h"
 
 #include "audio/audiocontroller.h"
@@ -366,7 +367,7 @@ void MainWindow::Execute_Command(char const * name)
 // The game window's procedure (a __stdcall WNDPROC; not in the ledger's
 // function list, so this marker counts for nothing there). See
 // shell/mainwindow.h.
-std::intptr_t MainWindow::Main_Window_Procedure(void * window, unsigned message, std::uintptr_t wParam,
+std::intptr_t OPENYR_CALLBACK MainWindow::Main_Window_Procedure(void * window, unsigned message, std::uintptr_t wParam,
 	std::intptr_t lParam)
 {
 	// The network's messages: its socket message (slot 14 with -1) or
