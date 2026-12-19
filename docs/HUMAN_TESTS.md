@@ -110,6 +110,12 @@ Delta 4 series):
   the air), and once set down it can be clicked and hit (in the original
   one lifted off a bridge could not be until it moved). Only the rules
   are tested, not the drawing or a real lift.
+- **Aircraft over water and carriers on bridges.** Order a helicopter
+  or plane onto open water: it should go there, not to the nearest
+  shore, and it may land on the water where it is told to. Park an
+  aircraft carrier (or a vehicle with Spawns=) on an elevated bridge and
+  let it attack: its aircraft should come back and dock. Only the
+  landing checks and the flight level are tested, not a flight.
 
 ## 2. What only a person can judge (all of YR OS)
 
@@ -154,7 +160,7 @@ Delta 4 series):
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the 17 Delta 4 rows still being built, and Delta 5
+Not on that list: the 15 Delta 4 rows still being built, and Delta 5
 to 7 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

@@ -1564,7 +1564,10 @@ int FlyLocomotionClass::Fly_Toward(int unknown, CoordStruct to)
 	// its type's (the share is an integer quotient, 0 there; kept);
 	// otherwise the type's (type slot 47).
 	if (IsElevating && distance < 0x300) { // +0x5C
-		FlightLevel = MovingDestination.Z - MapClass::Instance.GetZPos(MovingDestination); // +0x38; +0x1C; 0x578080
+		// LIBRARY Delta4 (Phobos 0.4): over a bridge's deck, the height
+		// over the deck (Update_Flight counts from it there).
+		FlightLevel = MovingDestination.Z - MapClass::Instance.GetZPos(MovingDestination) // +0x38; +0x1C; 0x578080
+			- (Library::Points ? Library::Delta4::Deck_Under(MovingDestination) : 0);
 	} else if (techno->GetTechnoType()->IsDropship && distance < techno->GetTechnoType()->SlowdownDistance) { // +0xC95; +0x2F8
 		TechnoTypeClass * const type = techno->GetTechnoType();
 		float const share = FPU::Chop_To_Float(static_cast<double>(distance / type->SlowdownDistance));

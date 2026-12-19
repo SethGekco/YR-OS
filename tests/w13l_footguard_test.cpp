@@ -18,6 +18,7 @@
 #include "ground/groundtype.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "runtime/fpu.h"
 #include "runtime/pending.h"
@@ -690,6 +691,49 @@ void TestLandZone()
 	jet.NextObject = nullptr;
 	Check("land: itself there, yes", jet.FootClass::IsLandZoneClear(taken));
 	taken->FirstObject = nullptr;
+
+	// LIBRARY Delta4 (Phobos 0.4): asked as the type moves. Water has no
+	// track cost: gamemd's answer (and Delta 3's) is no; from Delta 4 a
+	// Winged type's is yes, a tracked type's still no.
+	CellClass * const sea = &world->At(7, 7);
+	sea->Land = LandType::Water;
+	jetType.SpeedType = 4; // Winged
+	Library::Clear();
+	Check("land on water: gamemd, no", !jet.FootClass::IsLandZoneClear(sea));
+	Library::Select(Library::Id::Delta3);
+	Check("land on water: Delta3, no", !jet.FootClass::IsLandZoneClear(sea));
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Check("land on water: Delta4 Winged, yes", jet.FootClass::IsLandZoneClear(sea));
+	jetType.SpeedType = 1; // Track
+	Check("land on water: Delta4 tracked, no", !jet.FootClass::IsLandZoneClear(sea));
+	Check("land on clear ground: Delta4 tracked, yes", jet.FootClass::IsLandZoneClear(spot));
+	Library::Clear();
+	sea->Land = LandType::Clear;
+	// LIBRARY Delta4 (Phobos 0.4): a carrier on a bridge's deck (the
+	// cell's bridge list and its deck occupation), nobody below. gamemd
+	// finds no one in the ground list and the deck taken: no; from Delta 4
+	// a Spawned aircraft finds the carrier there: yes.
+	CellClass * const deck = &world->At(8, 6);
+	deck->Flags |= 0x100u;
+	Place(tank, Centre(8, 6));
+	deck->FirstObject = nullptr;
+	deck->AltObject = &tank;
+	tank.NextObject = nullptr;
+	deck->AltOccupationFlags = 0x20;
+	tank.SpawnManager = reinterpret_cast<SpawnManagerClass *>(spawnerBytes);
+	jetType.Spawned = true;
+	jetType.SpeedType = 4;
+	Check("carrier on the deck: gamemd, no", !jet.FootClass::IsLandZoneClear(deck));
+	Library::Select(Library::Id::Delta4);
+	Check("carrier on the deck: Delta4, yes", jet.FootClass::IsLandZoneClear(deck));
+	jetType.Spawned = false;
+	Check("carrier on the deck, not Spawned: Delta4, no", !jet.FootClass::IsLandZoneClear(deck));
+	Library::Clear();
+	tank.SpawnManager = nullptr;
+	deck->AltObject = nullptr;
+	deck->AltOccupationFlags = 0;
+	deck->Flags = 0;
 
 	trackCost = savedCost;
 	for (FootClass * foot : {static_cast<FootClass *>(&jet), static_cast<FootClass *>(&other),

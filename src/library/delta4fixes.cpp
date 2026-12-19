@@ -222,6 +222,21 @@
 //   canvas (its body cut out of the shadow), in the air whole, under keys
 //   that differ only in the height's low five bits; the two pictures were
 //   taken for each other.
+// - An aircraft's landing spot, for a move or a landing, is clear as its
+//   type moves (FootClass::IsLandZoneClear; Land_Asks): its SpeedType
+//   and MovementZone, where gamemd asked a tracked unit in the Normal
+//   zone. A move onto water (no track cost) was turned by the landing
+//   spot search (AircraftClass::Good_Landing_Spot) into the nearest
+//   shore; a Winged aircraft now keeps the water cell.
+// - A spawn going home to a carrier on a bridge's deck lands on it
+//   (FootClass::IsLandZoneClear and AircraftClass::Is_Landing_Spot_Free:
+//   Deck_Occupant; FlyLocomotionClass::Fly_Toward: Deck_Under). gamemd
+//   looked for the carrier in the cell's ground list only, so the spot
+//   counted as taken (the carrier's own occupation of the deck) and the
+//   spawn was sent beside it; and aimed straight at it, the climb's level
+//   was the deck's height over the ground, counted again from the deck,
+//   416 leptons too high to dock (SpawnManagerClass::Update docks within
+//   20). So the carrier never took its aircraft back.
 
 #include "library/delta4.h"
 
@@ -747,6 +762,39 @@ bool Lifted_Off_Bridge(FootClass const * foot)
 bool Lifted_Shadow(FootClass const * foot)
 {
 	return In_Series() && foot != nullptr && (foot->IsAttackedByLocomotor || foot->IsLetGoByLocomotor);
+}
+
+void Land_Asks(FootClass const * foot, int & speedType, int & zone)
+{
+	if (!In_Series() || foot == nullptr) {
+		return;
+	}
+	TechnoTypeClass const * const type = foot->GetTechnoType();
+	if (type == nullptr) {
+		return;
+	}
+	speedType = type->SpeedType;
+	zone = type->MovementZone;
+}
+
+ObjectClass * Deck_Occupant(CellClass const * cell, ObjectClass * ground)
+{
+	if (!In_Series() || ground != nullptr || cell == nullptr || (cell->Flags & 0x100u) == 0) {
+		return ground;
+	}
+	return cell->FindTechnoNearestTo(Point2D{0, 0}, true, nullptr);
+}
+
+int Deck_Under(CoordStruct const & destination)
+{
+	if (!In_Series()) {
+		return 0;
+	}
+	CellClass const * const cell = MapClass::Instance.GetTargetCell(Point2D{destination.X, destination.Y});
+	if (cell == nullptr || (cell->Flags & 0x100u) == 0) {
+		return 0;
+	}
+	return destination.Z >= MapClass::Instance.GetZPos(destination) + Unsorted::BridgeHeight ? Unsorted::BridgeHeight : 0;
 }
 
 bool Deploy_Here(UnitClass * unit, CoordStruct const & at)

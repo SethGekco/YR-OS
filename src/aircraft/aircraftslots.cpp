@@ -794,8 +794,13 @@ bool AircraftClass::Is_Landing_Spot_Free(CellStruct const & cell, bool includeSe
 	}
 	if (Type->Spawned) { // +0x6C4; +0xD54
 		CellClass const * const there = MapClass::Instance.GetCellAt(cell); // 0x5657A0
-		TechnoClass const * const found = static_cast<TechnoClass const *>(
-			there->FindTechnoNearestTo(Point2D{0, 0}, false, nullptr)); // 0x47C3D0
+		// LIBRARY Delta4 (Phobos 0.4): over a bridge head with no one
+		// below, the one on the deck.
+		ObjectClass * nearest = there->FindTechnoNearestTo(Point2D{0, 0}, false, nullptr); // 0x47C3D0
+		if constexpr (Library::Points) {
+			nearest = Library::Delta4::Deck_Occupant(there, nearest);
+		}
+		TechnoClass const * const found = static_cast<TechnoClass const *>(nearest);
 		if (found != nullptr) {
 			if (found->SpawnManager != nullptr) { // +0x2D0
 				return true;

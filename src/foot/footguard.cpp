@@ -10,6 +10,8 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
@@ -230,8 +232,13 @@ bool FootClass::IsLandZoneClear(AbstractClass * destination)
 	if (!MapClass::Instance.IsWithinUsableArea(cell, true)) { // 0x578460
 		return false;
 	}
-	ObjectClass * const occupant
+	// LIBRARY Delta4 (Phobos 0.4): over a bridge head with no one below,
+	// the one on the deck.
+	ObjectClass * occupant
 		= MapClass::Instance.GetCellAt(cell)->FindTechnoNearestTo(Point2D{0, 0}, false, nullptr); // 0x5657A0; 0x47C3D0
+	if constexpr (Library::Points) {
+		occupant = Library::Delta4::Deck_Occupant(MapClass::Instance.GetCellAt(cell), occupant);
+	}
 	if (occupant != nullptr) {
 		if (occupant == this || GetNthLink(0) == occupant) { // 0x65AD40
 			return true;
@@ -242,7 +249,14 @@ bool FootClass::IsLandZoneClear(AbstractClass * destination)
 		TechnoClass * const techno = static_cast<TechnoClass *>(occupant);
 		return techno->SpawnManager != nullptr || techno->GetTechnoType()->Spawned; // +0x2D0; slot 33
 	}
-	if (!MapClass::Instance.GetCellAt(cell)->IsClearToMove(1, false, false, -1, MovementZone::Normal, -1, true)) { // 0x4834A0
+	// Asked as a tracked unit in the Normal zone. LIBRARY Delta4 (Phobos
+	// 0.4): as the type moves, its SpeedType and MovementZone.
+	int speedType = 1;
+	int zone = static_cast<int>(MovementZone::Normal);
+	if constexpr (Library::Points) {
+		Library::Delta4::Land_Asks(this, speedType, zone);
+	}
+	if (!MapClass::Instance.GetCellAt(cell)->IsClearToMove(speedType, false, false, -1, static_cast<MovementZone>(zone), -1, true)) { // 0x4834A0
 		return false;
 	}
 	for (int i = 0; i < AircraftClass::Array.Count; ++i) { // 0xA8E394, 0xA8E3A0

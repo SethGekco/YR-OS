@@ -15,6 +15,7 @@
 #include "aircraft/aircrafttrackerclass.h"
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
@@ -128,6 +129,23 @@ void TestFreeSpot(Things & t)
 	t.Type.Spawned = false;
 	Check("free: not spawned, a carrier ignored", !jet.Is_Landing_Spot_Free(six, false));
 	world->At(6, 6).FirstObject = nullptr;
+	// LIBRARY Delta4 (Phobos 0.4): the carrier on a bridge's deck (the
+	// cell's bridge list), nobody below: gamemd sees only a vehicle on the
+	// cell, from Delta 4 the carrier.
+	world->At(6, 6).Flags |= 0x100u;
+	world->At(6, 6).AltObject = &tank;
+	tank.NextObject = nullptr;
+	tank.SpawnManager = &manager;
+	t.Type.Spawned = true;
+	Library::Clear();
+	Check("free: spawned, a carrier on the deck: gamemd, no", !jet.Is_Landing_Spot_Free(six, false));
+	Library::Select(Library::Id::Delta4);
+	Check("free: spawned, a carrier on the deck: Delta4, yes", jet.Is_Landing_Spot_Free(six, false));
+	Library::Clear();
+	t.Type.Spawned = false;
+	tank.SpawnManager = nullptr;
+	world->At(6, 6).AltObject = nullptr;
+	world->At(6, 6).Flags = 0;
 }
 
 // The cell the ring search tries for `direction` at `radius` around the

@@ -17,8 +17,10 @@
 #include "aircraft/aircrafttrackerclass.h"
 #include "animtype/animtypeclass.h"
 #include "bullettype/bullettypeclass.h"
+#include "game/globals.h"
 #include "game/initialvalues.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "locomotion/flylocomotionclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
@@ -636,6 +638,31 @@ void TestToward(Things & t)
 	loco.MovingDestination = Centre(6, 5, 450);
 	loco.Fly_Toward(1, Centre(6, 5, 450));
 	CheckIs("toward climbing: the destination's height", loco.FlightLevel, 450);
+	// LIBRARY Delta4 (Phobos 0.4): climbing toward a bridge's deck: gamemd
+	// takes the deck's height over the ground, from Delta 4 the height over
+	// the deck (0 on it).
+	Ready(t, 600);
+	world->At(6, 5).Flags |= 0x100u; // after Ready, whose reset clears it
+	loco.IsElevating = true;
+	loco.MovingDestination = Centre(6, 5, Unsorted::BridgeHeight);
+	Library::Clear();
+	loco.Fly_Toward(1, Centre(6, 5, Unsorted::BridgeHeight));
+	CheckIs("toward the deck: gamemd, the deck's height", loco.FlightLevel, Unsorted::BridgeHeight);
+	Ready(t, 600);
+	world->At(6, 5).Flags |= 0x100u;
+	loco.IsElevating = true;
+	loco.MovingDestination = Centre(6, 5, Unsorted::BridgeHeight);
+	Library::Select(Library::Id::Delta4);
+	loco.Fly_Toward(1, Centre(6, 5, Unsorted::BridgeHeight));
+	CheckIs("toward the deck: Delta4, on it", loco.FlightLevel, 0);
+	Ready(t, 600);
+	world->At(6, 5).Flags |= 0x100u;
+	loco.IsElevating = true;
+	loco.MovingDestination = Centre(6, 5, 100);
+	loco.Fly_Toward(1, Centre(6, 5, 100));
+	CheckIs("toward under the deck: Delta4, its height", loco.FlightLevel, 100);
+	Library::Clear();
+	world->At(6, 5).Flags = 0;
 	// A dropship slowing down: a third of its type's level.
 	Ready(t, 600);
 	t.Type.IsDropship = true;

@@ -1087,6 +1087,31 @@ bool Lifted_Off_Bridge(FootClass const * foot);
 // with the body cut out (drawn against the canvas), so the two were taken
 // for each other at heights 32 pixels apart. Else false.
 bool Lifted_Shadow(FootClass const * foot);
+// Land_Asks (FootClass::IsLandZoneClear; 0.4's fix for aircraft and
+// surfaces): from Delta 4 `speedType` and `zone` become the foot's type's
+// SpeedType and MovementZone, so a cell is clear to land on or head for
+// as the type moves (a Winged one anywhere free). gamemd asks every
+// aircraft as a tracked unit in the Normal zone, so a move onto water was
+// turned to the nearest shore. Before: left as they are (1, Normal).
+void Land_Asks(FootClass const * foot, int & speedType, int & zone);
+// Deck_Occupant (FootClass::IsLandZoneClear, AircraftClass::
+// Is_Landing_Spot_Free; 0.4's fix for carriers on a bridge): from Delta 4,
+// when `ground` (the techno nearest the cell's corner in its ground list)
+// is null and the cell is a bridge head, the one in its bridge list, so a
+// spawn going home to a carrier on the deck finds it there. gamemd looks
+// at the ground list only, found no one, asked the deck's occupation (the
+// carrier's own) and sent the spawn to a free cell beside it. Else
+// `ground`.
+ObjectClass * Deck_Occupant(CellClass const * cell, ObjectClass * ground);
+// Deck_Under (FlyLocomotionClass::Fly_Toward, climbing near the
+// destination; 0.4's fix for carriers on a bridge): from Delta 4 the
+// bridge's height when `destination` is on a bridge head cell at or above
+// its deck, else 0, taken off the flight level. gamemd's level is the
+// destination's height over the ground (416 for the deck), which
+// Update_Flight then counts from the deck over a bridge head: the craft
+// held 416 over the deck and never came within 20 leptons of the
+// carrier. Before: 0.
+int Deck_Under(CoordStruct const & destination);
 // Palette_Count (ScenarioClass::RecalcLighting, UpdateHashPalLighting;
 // 0.4's fix): from Delta 4 a Palette= scheme list is retinted whole (its
 // `listed` schemes, two to a colour); gamemd stopped at the count of

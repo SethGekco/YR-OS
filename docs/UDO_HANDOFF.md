@@ -510,3 +510,54 @@ is checked by review only. Not checked in a game.
 Port: yes, if Udo's Revenge has the Delta 4 library: one condition in
 the climb's height-0 test, one key reset after the shadow's surface is
 chosen.
+
+### Add the Delta 4 fixes for aircraft landing on water and carriers on bridges (2026-12-19)
+
+Files: `src/foot/footguard.cpp` (`FootClass::IsLandZoneClear`),
+`src/aircraft/aircraftslots.cpp` (`AircraftClass::Is_Landing_Spot_Free`),
+`src/locomotion/flylocomotionclass.cpp` (`Fly_Toward`),
+`src/library/delta4fixes.cpp`, `src/library/delta4.h`
+(`Library::Delta4::Land_Asks`, `Deck_Occupant`, `Deck_Under`),
+`tests/w13l_footguard_test.cpp`, `tests/w13f_landing_test.cpp`,
+`tests/w13m_fly_test.cpp`, `docs/LIBRARIES.md`, `docs/HUMAN_TESTS.md`.
+
+Two Phobos 0.4 rows.
+
+- "Aircraft will now behave as expected according to its MovementZone
+  and SpeedType when moving onto different surfaces": gamemd's
+  `FootClass::IsLandZoneClear` (0x4DDC60) asks
+  `CellClass::IsClearToMove(1, ..., MovementZone::Normal, ...)` for every
+  aircraft. Water has no track cost, so `AircraftClass::Good_Landing_Spot`
+  (0x418E20, from `Mission_Move`) turned a move onto water into the
+  nearest shore. With Delta 4 the type's own SpeedType (+0x67C) and
+  MovementZone (+0x5B4) are asked. Aircraft types default to Winged
+  (the AircraftTypeClass constructor), which IsClearToMove answers yes
+  at once, so the water cell is kept. The same function decides landing
+  in `FlyLocomotionClass`, so such an aircraft may now land on water.
+- "aircraft carriers cannot retract its spawned aircraft when on the
+  bridge": a spawn docks (`SpawnManagerClass::Update`, Returning) only in
+  the carrier's cell and under 20 leptons above it. (1) `IsLandZoneClear`
+  and `Is_Landing_Spot_Free` (0x419B00) look for the carrier with
+  `FindTechnoNearestTo(..., alt = false)`, the ground list; a carrier on
+  the deck is in AltObject, so the spot counted as taken and the spawn
+  went beside it. With Delta 4, when the ground list gives no one on a
+  bridge head cell, the bridge list is asked. (2) Aimed at the carrier,
+  `Fly_Toward` (0x4CEFB0) sets FlightLevel to the destination's height
+  over the ground, 416 for the deck, and `Update_Flight` (0x4CD600)
+  counts the height from the deck over a bridge head: the spawn held 416
+  above the carrier. With Delta 4 the bridge's height is taken off when
+  the destination is at or above a deck.
+
+What it changes in the game: nothing without Delta 4. With it, aircraft
+go where they are sent over water and carriers on bridges get their
+aircraft back.
+
+Checked: native and win32 builds of `w13l_footguard_test`,
+`w13f_landing_test`, `w13m_fly_test` (gamemd and Delta 4 cases for each
+hook), and `w13f_flyprocess_test`, `w18l_aircraftmove_test`,
+`w18l_aircraftpatrol_test`, `w13f_unload_test` pass. Not checked in a
+game.
+
+Port: yes, if Udo's Revenge has the Delta 4 library: two arguments of
+one IsClearToMove call, the occupant looked up in two functions, one
+term in the flight level.
