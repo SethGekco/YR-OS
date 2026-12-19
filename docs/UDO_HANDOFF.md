@@ -1104,3 +1104,50 @@ pass. Native builds of `w13m_teleport_test`, `gamma2_chrono_test`,
 
 **Port:** yes, if Udo's Revenge has the Phobos libraries. Port the Delta 2
 to 5 correction even without Delta 6.
+
+### Delta 6: aircraft landing directions by Phobos release (2026-12-19)
+
+**Files:**
+- `src/library/delta4landing.cpp` and `src/library/delta4.h`: `Read_Landing_Rules`
+  and the changed `Raw` / `Landing_Facing`.
+- `src/library/library.cpp`: the call to `Read_Landing_Rules`.
+- `tests/delta4_test.cpp`.
+- Docs: `docs/LIBRARIES.md`, `docs/HUMAN_TESTS.md`,
+  `docs/HUMAN_CHECKS_ROWS.md`.
+
+**Cause.** Phobos 0.5's migration notes name two 0.4 bugs in the landing
+direction:
+- Values over 255 were clamped to 255.
+- In the field, an aircraft with no `LandingDir` took `[AudioVisual] PoseDir`,
+  which is in eighths, as a 0-255 direction. It landed facing nearly north.
+
+0.5 fixes both:
+- Values wrap, as `PoseDir` does.
+- The field uses `[AudioVisual] PoseDir.Field`, which defaults to 32 times
+  `PoseDir`, gamemd's facing.
+
+0.5 also adds `AircraftDockingDir.DefaultToPoseDir`, in `[AudioVisual]` and
+per building, default yes. With no, a dock without a direction gives the
+building's facing again, as gamemd does.
+
+**What it changes in the game:**
+- **Delta 4 and 5, a change to the existing model.** An aircraft without
+  `LandingDir` now lands in the field facing `PoseDir` read as 256ths;
+  before, it took gamemd's facing. Landing directions above 255 are now
+  clamped; before, they wrapped.
+- **Delta 6:**
+  - Directions wrap.
+  - In the field the aircraft faces `PoseDir.Field`, else gamemd's facing.
+  - `DefaultToPoseDir=no` gives gamemd's facing on a dock without a
+    direction.
+- Not built yet: `PoseDir.Production`. The factory exit's facing has not
+  been found.
+- The 0.5 page's INI comment says 8 times PoseDir, and its text says 32.
+  32 is taken because it equals gamemd's facing.
+
+**Checked:** native and win32 builds pass for `delta4_test` and
+`w13m_fly_test`. Native builds pass for `w17l_aircraft_test`,
+`w18l_aircraftattack_test` and `library_test`. Nothing was checked in a game.
+
+**Port:** yes, with the Phobos libraries. Port the Delta 4/5 change even
+without Delta 6.

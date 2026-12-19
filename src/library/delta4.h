@@ -1776,6 +1776,11 @@ void Reset_Spawns();
 // (0.4's fix).
 int Landing_Facing(TechnoClass * techno, int eighths);
 void Read_Landing_Keys(TechnoTypeClass const * type, INIClass * ini);
+// Delta 6 (Phobos 0.5): [AudioVisual] PoseDir.Field= (the field's
+// default, 256ths; 32 times PoseDir=) and AircraftDockingDir.
+// DefaultToPoseDir= (yes; a building's own over it: no lands as gamemd
+// does, the building's facing).
+void Read_Landing_Rules(CCINIClass * ini);
 void Reset_Landing();
 
 // The techno's wake, the promotion animation and the carryall's pickup

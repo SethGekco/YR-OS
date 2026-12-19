@@ -12,19 +12,30 @@
 // (0 north, 2 east), the two keys a whole turn in 256. A spawned aircraft
 // headed for its spawner faces as the spawner's body does (0.4's fix;
 // gamemd: its Landing_Direction).
+//
+// 0.4's bugs, kept before Delta 6 (0.5's migration notes): a landing
+// direction above 255 is clamped to 255, and in the field an aircraft
+// without LandingDir= takes PoseDir= (eighths) as 256ths. Delta 6 wraps
+// the direction as PoseDir= does, lands in the field facing [AudioVisual]
+// PoseDir.Field= (32 times PoseDir=: gamemd's) and reads
+// AircraftDockingDir.DefaultToPoseDir= (no: a building's dock without a
+// direction gives the building's facing again, gamemd's).
 
 #include "library/delta4.h"
 #include "library/delta5.h"
+#include "library/delta6.h"
 
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "rules/rulesclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
+#include <algorithm>
 #include <climits>
 #include <cstddef>
 #include <unordered_map>
@@ -37,6 +48,9 @@ namespace {
 
 std::unordered_map<TechnoTypeClass const *, int> landingDirs;               // LandingDir=
 std::unordered_map<TechnoTypeClass const *, std::vector<int>> dockingDirs;  // AircraftDockingDir(N)= (-1: none)
+std::unordered_map<TechnoTypeClass const *, bool> dockToPose;               // AircraftDockingDir.DefaultToPoseDir= (Delta 6)
+int poseField = INT_MIN;                                                    // [AudioVisual] PoseDir.Field= (Delta 6)
+bool defaultToPose = true;                                                  // [AudioVisual] AircraftDockingDir.DefaultToPoseDir=
 
 int Docking_Dir(TechnoTypeClass const * type, int index)
 {
@@ -70,9 +84,19 @@ bool Starts_With(char const * text, char const * prefix)
 	return true;
 }
 
+// A landing direction (256ths) as the facing's word: 0.4 clamped it to
+// 0..255, 0.5 (Delta 6) wraps it.
 int Raw(int dir)
 {
+	if (!Delta6::In_Series()) {
+		dir = std::clamp(dir, 0, 255);
+	}
 	return (dir & 0xFF) << 8;
+}
+
+int Pose_Dir()
+{
+	return RulesClass::Instance != nullptr ? RulesClass::Instance->PoseDir : 0;
 }
 
 } // namespace
@@ -104,10 +128,24 @@ int Landing_Facing(TechnoClass * techno, int eighths)
 		if (landing >= 0) {
 			return Raw(landing);
 		}
+		if (Delta6::In_Series()) {
+			auto const toPose = dockToPose.find(dock->Type);
+			if (!(toPose != dockToPose.end() ? toPose->second : defaultToPose)) {
+				return stock;
+			}
+		}
 		return RulesClass::Instance != nullptr ? RulesClass::Instance->PoseDir << 13 : stock;
 	}
-	if (aircraft->Passengers.FirstPassenger != nullptr || landing == INT_MIN) {
+	if (aircraft->Passengers.FirstPassenger != nullptr) {
 		return stock;
+	}
+	if (landing == INT_MIN) {
+		// LandingDir='s default, PoseDir=: 0.4 read it as 256ths; Delta 6
+		// PoseDir.Field=.
+		if (Delta6::In_Series()) {
+			return Raw(poseField != INT_MIN ? poseField : Pose_Dir() * 32);
+		}
+		return Raw(Pose_Dir());
 	}
 	if (landing < 0) {
 		return aircraft->Type->AirportBound ? stock : static_cast<int>(aircraft->PrimaryFacing.Current().Raw);
@@ -128,6 +166,11 @@ void Read_Landing_Keys(TechnoTypeClass const * type, INIClass * ini)
 	}
 	if (kind != AbstractType::BuildingType) {
 		return;
+	}
+	if (Delta6::Given(ini, section, "AircraftDockingDir.DefaultToPoseDir")) {
+		auto const found = dockToPose.find(type);
+		dockToPose[type] = ini->ReadBool(section, "AircraftDockingDir.DefaultToPoseDir",
+			found != dockToPose.end() ? found->second : defaultToPose);
 	}
 	// Every AircraftDockingDirN= the section has (any number of docks, as
 	// gamemd's NumberOfDocks=); AircraftDockingDir0= over the plain key.
@@ -168,10 +211,24 @@ void Read_Landing_Keys(TechnoTypeClass const * type, INIClass * ini)
 	}
 }
 
+void Read_Landing_Rules(CCINIClass * ini)
+{
+	if (!Delta6::In_Series() || ini == nullptr) {
+		return;
+	}
+	if (ini->Exists("AudioVisual", "PoseDir.Field")) {
+		poseField = ini->ReadInteger("AudioVisual", "PoseDir.Field", 0);
+	}
+	defaultToPose = ini->ReadBool("AudioVisual", "AircraftDockingDir.DefaultToPoseDir", defaultToPose);
+}
+
 void Reset_Landing()
 {
 	landingDirs.clear();
 	dockingDirs.clear();
+	dockToPose.clear();
+	poseField = INT_MIN;
+	defaultToPose = true;
 }
 
 } // namespace Delta4

@@ -184,7 +184,11 @@ Delta 4 series):
   - with Delta 2 to 5, a unit's `WarpAway` should now show at the
     Chronosphere warp's start only, and not when it is erased;
   - an animation with `AttachedAnimPosition=ground` on an aircraft should
-    stay on the ground under it.
+    stay on the ground under it;
+  - an aircraft without `LandingDir` landing in the field should face as
+    in the original game (Delta 4 and 5: nearly north, 0.4's bug), and
+    one on an airfield with `AircraftDockingDir.DefaultToPoseDir=no`
+    should face as the airfield does.
   Only the single functions are tested, not a game.
 
 ## 2. What only a person can judge (all of YR OS)
@@ -222,7 +226,7 @@ Delta 4 series):
 `docs/HUMAN_CHECKS_ROWS.md` lists them, with their line in
 `docs/LIBRARIES.md`:
 
-- **Rows waiting on a failing case** (42). The extension's notes name a
+- **Rows waiting on a failing case** (43). The extension's notes name a
   bug but not how to make it happen, so nothing was built. If you can
   make one happen in a game, the steps are what is missing.
 - **Built rows only a person can judge** (333, picked by keywords):
@@ -230,7 +234,7 @@ Delta 4 series):
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the Delta 6 rows not built yet (482 of 513), and Delta 7
+Not on that list: the Delta 6 rows not built yet (475 of 513), and Delta 7
 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

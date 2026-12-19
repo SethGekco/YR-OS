@@ -2428,7 +2428,9 @@ void TestLanding()
 	read(Library::Id::Delta4);
 	CheckIs("delta4: LandingDir=64", Library::Delta4::Landing_Facing(&plane, 3), 64 << 8);
 	plane.Type = &plain;
-	CheckIs("delta4: without it gamemd's", Library::Delta4::Landing_Facing(&plane, 3), 3 << 13);
+	// 0.4's bug (0.5's migration notes): PoseDir=, LandingDir='s default,
+	// taken as 256ths in the field.
+	CheckIs("delta4: without it PoseDir as 256ths", Library::Delta4::Landing_Facing(&plane, 3), 2 << 8);
 	plane.Type = &free;
 	plane.PrimaryFacing.SetCurrent(DirStruct{0x5000, 0});
 	CheckIs("delta4: LandingDir=-1 and AirportBound=no: its own facing", Library::Delta4::Landing_Facing(&plane, 3), 0x5000);
@@ -2445,12 +2447,12 @@ void TestLanding()
 	plane.Type = &plain;
 	CheckIs("delta4: neither: PoseDir (eighths)", Library::Delta4::Landing_Facing(&plane, 3), 2 << 13);
 	other.Type = &plain;
-	CheckIs("delta4: not an aircraft's landing otherwise: gamemd's", Library::Delta4::Landing_Facing(&other, 5), 5 << 13);
+	CheckIs("delta4: another aircraft in the field: PoseDir as 256ths", Library::Delta4::Landing_Facing(&other, 5), 2 << 8);
 	// A spawn coming down on its spawner: the spawner's facing.
 	FakeUnit carrier;
 	carrier.PrimaryFacing.SetCurrent(DirStruct{0x3000, 0});
 	other.SpawnOwner = &carrier;
-	CheckIs("delta4: a spawn bound elsewhere: gamemd's", Library::Delta4::Landing_Facing(&other, 5), 5 << 13);
+	CheckIs("delta4: a spawn bound elsewhere: the field's", Library::Delta4::Landing_Facing(&other, 5), 2 << 8);
 	other.Destination = &carrier;
 	CheckIs("delta4: a spawn landing: its spawner's facing", Library::Delta4::Landing_Facing(&other, 5), 0x3000);
 	Series(Library::Id::Delta3);
@@ -2472,6 +2474,52 @@ void TestLanding()
 	CheckIs("delta4: the map's section: dock 0's direction gone", Library::Delta4::Landing_Facing(&plane, 3), 64 << 8);
 	mapped(Library::Id::Delta5);
 	CheckIs("delta5: the map's section: dock 0's kept", Library::Delta4::Landing_Facing(&plane, 3), 32 << 8);
+
+	// Phobos 0.5 (Delta 6): directions above 255 wrap (0.4 clamped them);
+	// in the field PoseDir.Field= (32 times PoseDir=); a dock without a
+	// direction AircraftDockingDir.DefaultToPoseDir= (no: gamemd's).
+	ini.WriteString("D4QJET", "LandingDir", "300");
+	ini.WriteString("D4QOLDPAD", "AircraftDockingDir.DefaultToPoseDir", "no");
+	read(Library::Id::Delta5);
+	plane.GetNthLink(0) = nullptr;
+	dock.GetNthLink(0) = nullptr;
+	CheckIs("delta5: LandingDir=300 clamped", Library::Delta4::Landing_Facing(&plane, 3), 255 << 8);
+	plane.GetNthLink(0) = &dock;
+	dock.GetNthLink(0) = &plane;
+	dock.Type = &oldPad;
+	plane.Type = &plain;
+	CheckIs("delta5: a dock without a direction: PoseDir", Library::Delta4::Landing_Facing(&plane, 3), 2 << 13);
+	plane.Type = &jet;
+	dock.Type = &pad;
+	read(Library::Id::Delta6);
+	CheckIs("delta6: the dock's own first", Library::Delta4::Landing_Facing(&plane, 3), 32 << 8);
+	plane.GetNthLink(0) = nullptr;
+	dock.GetNthLink(0) = nullptr;
+	CheckIs("delta6: LandingDir=300 wrapped", Library::Delta4::Landing_Facing(&plane, 3), (300 & 0xFF) << 8);
+	CheckIs("delta6: the field without it: 32 times PoseDir", Library::Delta4::Landing_Facing(&other, 5), 2 << 13);
+	CCINIClass audio;
+	audio.WriteString("AudioVisual", "PoseDir.Field", "96");
+	Library::Delta4::Read_Landing_Rules(&audio);
+	CheckIs("delta6: PoseDir.Field=96", Library::Delta4::Landing_Facing(&other, 5), 96 << 8);
+	plane.GetNthLink(0) = &dock;
+	dock.GetNthLink(0) = &plane;
+	dock.Type = &oldPad;
+	plane.Type = &plain;
+	CheckIs("delta6: DefaultToPoseDir=no: gamemd's", Library::Delta4::Landing_Facing(&plane, 3), 3 << 13);
+	dock.Type = &pad;
+	audio.WriteString("AudioVisual", "AircraftDockingDir.DefaultToPoseDir", "no");
+	pad.NumberOfDocks = 1;
+	ini.WriteString("D4QPAD2", "Strength", "1");
+	BuildingTypeClass & bare = *new BuildingTypeClass("D4QPAD2"); // kept
+	bare.NumberOfDocks = 1;
+	dock.Type = &bare;
+	Library::Delta4::Read_Landing_Rules(&audio);
+	CheckIs("delta6: [AudioVisual] DefaultToPoseDir=no: gamemd's", Library::Delta4::Landing_Facing(&plane, 3), 3 << 13);
+	Series(Library::Id::Delta5);
+	CheckIs("delta5: PoseDir, the key not read", Library::Delta4::Landing_Facing(&plane, 3), 2 << 13);
+	pad.NumberOfDocks = 2;
+	dock.Type = &pad;
+	ini.WriteString("D4QJET", "LandingDir", "64");
 	Library::Clear();
 
 	plane.GetNthLink(0) = nullptr;
