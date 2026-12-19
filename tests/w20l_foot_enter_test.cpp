@@ -10,6 +10,7 @@
 #include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
 #include "runtime/randomizer.h"
@@ -190,6 +191,26 @@ void TestRefused()
 	mover->Log.clear();
 	mover->FootClass::Mission_Enter();
 	Check("refused: the archive techno asked", mover->Log == "ask 14;first 3;idle 01;" && mover->AskedTarget == archive);
+
+	// LIBRARY Delta4 (Phobos 0.4): the transport answers loading (it sets
+	// out for the passenger). gamemd: unlinked and idle, as any refusal.
+	// From Delta 4: nothing more, still linked.
+	mover->RadioLinks.Items[0] = partner;
+	mover->Answer = RadioCommand::AnswerLoading;
+	mover->Log.clear();
+	Library::Clear();
+	mover->FootClass::Mission_Enter();
+	Check("loading: gamemd, unlinked and idle", mover->Log == "ask 14;first 3;idle 01;");
+	Library::Select(Library::Id::Delta4);
+	mover->Log.clear();
+	int const later = Delay();
+	CheckIs("loading: Delta4, the delay", mover->FootClass::Mission_Enter(), later);
+	Check("loading: Delta4, waits linked", mover->Log == "ask 14;" && mover->RadioLinks.Items[0] == partner);
+	mover->Answer = RadioCommand::AnswerNegative;
+	mover->Log.clear();
+	mover->FootClass::Mission_Enter();
+	Check("refused: Delta4, still unlinked and idle", mover->Log == "ask 14;first 3;idle 01;");
+	Library::Clear();
 }
 
 void TestGranted()

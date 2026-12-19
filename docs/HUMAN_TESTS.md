@@ -122,6 +122,15 @@ Delta 4 series):
   flying carrier (a jumpjet with Spawner=) over a bridge should launch
   where it is. The fire check and the spot search are tested, not a
   real attack.
+- **Aircraft placed off the visible map.** In the map editor, place an
+  AirportBound aircraft (in the stock rules [ORCA] or [BEAG]) outside
+  the visible area, with an airfield of its owner on the map. Start the
+  map: the aircraft should fly to the airfield and land, not fall out
+  of the sky. Only the idle-mode answer is tested, not a map load.
+- **Vehicles calling a transport ship.** With a transport ship on the
+  water away from the shore, select a few tanks and order them into it:
+  the first one should board too, not stop on the shore. Only Mission
+  Enter's answer is tested, not a boarding.
 
 ## 2. What only a person can judge (all of YR OS)
 
@@ -166,7 +175,7 @@ Delta 4 series):
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the 13 Delta 4 rows still being built, and Delta 5
+Not on that list: the 11 Delta 4 rows still being built, and Delta 5
 to 7 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

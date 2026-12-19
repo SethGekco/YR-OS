@@ -152,7 +152,8 @@ int FootClass::Mission_Enter()
 			EnterIdleMode(false, true); // slot 289
 		}
 		NextMission(); // slot 123
-	} else if (SendCommand(RadioCommand::RequestLoading, partner) == RadioCommand::AnswerPositive || IsTether) { // slot 158; +0x418
+	} else if (RadioCommand const answer = SendCommand(RadioCommand::RequestLoading, partner); // slot 158
+		answer == RadioCommand::AnswerPositive || IsTether) { // +0x418
 		if (Destination == nullptr && unknown_abstract_array_588.Count > 0) { // +0x598
 			IPiggyback * piggy = nullptr;
 			if (Locomotor != nullptr) { // +0x674
@@ -199,6 +200,9 @@ int FootClass::Mission_Enter()
 			Destination = nullptr;
 			SetDestination(destination, true); // slot 288
 		}
+	} else if (Library::Points && Library::Delta4::Transport_Coming(answer)) {
+		// LIBRARY Delta4 (Phobos 0.4): the transport is on its way (it
+		// answered loading): wait, still linked.
 	} else {
 		SendToFirstLink(RadioCommand::NotifyUnlink); // slot 157
 		EnterIdleMode(false, true);                  // slot 289

@@ -20,6 +20,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/fixes.h"
 #include "session/sessionclass.h"
@@ -765,6 +766,30 @@ void TestEnterIdleMode()
 	Check("no dock, airport bound: false", !idle());
 	Check("no dock, airport bound: crashed", jet.Crashes == 1 && jet.LastCrashKiller == nullptr
 		&& jet.QueuedMission == Mission::None);
+	// LIBRARY Delta4 (Phobos 0.4.0.1): the same while the map's objects
+	// are placed (its docks not yet): gamemd crashes it, from Delta 4 the
+	// guard mission.
+	++Unsorted::ScenarioInit;
+	ready();
+	aloft();
+	s.Type.Dock.AddItem(&s.DockType);
+	s.Type.AirportBound = true;
+	Check("placing, no dock, airport bound: gamemd, crashed", !idle() && jet.Crashes == 1);
+	Library::Select(Library::Id::Delta4);
+	ready();
+	aloft();
+	s.Type.Dock.AddItem(&s.DockType);
+	s.Type.AirportBound = true;
+	idle();
+	Check("placing, no dock, airport bound: Delta4, Area_Guard", jet.Crashes == 0
+		&& jet.QueuedMission == Mission::Area_Guard && jet.DocksAsked == 1);
+	--Unsorted::ScenarioInit;
+	ready();
+	aloft();
+	s.Type.Dock.AddItem(&s.DockType);
+	s.Type.AirportBound = true;
+	Check("in the game, no dock, airport bound: Delta4, crashed", !idle() && jet.Crashes == 1);
+	Library::Clear();
 	// No Dock list, or already entering somewhere, or out of the playfield
 	// in a team: the guard mission.
 	ready();
@@ -798,6 +823,17 @@ void TestEnterIdleMode()
 	s.Type.AirportBound = true;
 	Check("no ammunition, no dock, airport bound: false", !idle());
 	Check("no ammunition, no dock, airport bound: crashed", jet.Crashes == 1 && jet.QueuedMission == Mission::None);
+	// LIBRARY Delta4: while placing, from Delta 4 not crashed.
+	++Unsorted::ScenarioInit;
+	Library::Select(Library::Id::Delta4);
+	ready();
+	jet.Ammo = 0;
+	s.Type.AirportBound = true;
+	idle();
+	Check("placing, no ammunition, no dock, airport bound: Delta4, Area_Guard", jet.Crashes == 0
+		&& jet.QueuedMission == Mission::Area_Guard);
+	Library::Clear();
+	--Unsorted::ScenarioInit;
 	ready();
 	jet.Ammo = 0;
 	idle();

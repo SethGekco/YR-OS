@@ -608,3 +608,83 @@ in a game.
 
 Port: yes, if Udo's Revenge has the Delta 4 library: one condition in
 GetFireError, one flag and two `continue`s in ApproachTarget.
+
+### Add the Delta 4 fix for preplaced aircraft flagged as crashing (2026-12-19)
+
+Files: `src/aircraft/aircraftidle.cpp` (`AircraftClass::EnterIdleMode`),
+`src/library/delta4fixes.cpp`, `src/library/delta4.h`
+(`Library::Delta4::Docks_Not_Placed`), `tests/w17l_aircraft_test.cpp`,
+`docs/LIBRARIES.md`, `docs/HUMAN_TESTS.md`.
+
+Phobos 0.4.0.1 row: preplaced aircraft outside the visible map are
+wrongly flagged as crashing under certain conditions.
+
+Cause:
+- `ReadScenario` reads units, then aircraft, then infantry, then
+  buildings, so no dock exists while the aircraft are placed.
+- `AircraftClass::ReadINI` (0x41B110) calls `Unlimbo`.
+  `AircraftClass::Unlimbo` (0x414310) puts a non-spawned aircraft at its
+  flight level when the cell is outside the usable area.
+  `TechnoClass::Unlimbo` then calls `EnterIdleMode`.
+- In the air, `AircraftClass::EnterIdleMode` (0x4176F0) looks for a
+  dock; for an AirportBound type with none it calls `Crash(nullptr)`.
+  That sets IsCrashing and Health 0 and registers the loss. The
+  no-ammunition branch has the same crash.
+- `ReadINI` afterwards sets Health from the map, so a living aircraft
+  is left with IsCrashing.
+
+With Delta 4, both AirportBound crashes are skipped while
+`Unsorted::ScenarioInit` is set. The aircraft queues its guard mission
+and looks for a dock again in the game. If there is still none then, it
+crashes as before.
+
+What it changes in the game: nothing without Delta 4. With it, maps that
+start AirportBound aircraft outside the visible area keep them.
+
+Checked: native and win32 builds of `w17l_aircraft_test` (gamemd
+crashes while placing; Delta 4 gives Area_Guard while placing and
+crashes in the game; the no-ammunition branch the same) and
+`w9a_unlimbo_test` pass. Not checked in a game or on a real map load.
+
+Port: yes, if Udo's Revenge has the Delta 4 library: one condition at
+each of the two AirportBound crashes.
+
+### Add the Delta 4 fix for the first passenger calling a transport ship (2026-12-19)
+
+Files: `src/foot/footmissions.cpp` (`FootClass::Mission_Enter`),
+`src/library/delta4fixes.cpp`, `src/library/delta4.h`
+(`Library::Delta4::Transport_Coming`; a forward declaration of
+`RadioCommand`), `tests/w20l_foot_enter_test.cpp`, `docs/LIBRARIES.md`,
+`docs/HUMAN_TESTS.md`.
+
+Phobos 0.4 row: when land units call a transport ship, the first one no
+longer boards.
+
+Cause:
+- A vehicle told to enter another vehicle queues up for it
+  (`UnitClass::SetDestination`, QueueUpToEnter). It links through
+  `TechnoClass::ApproachQueued` and then sends RequestLoading from
+  `FootClass::Mission_Enter` (0x4D9290).
+- A ship with no destination, when the passenger is in another
+  movement zone or the ship is on water, sets out for the passenger and
+  answers AnswerLoading (`UnitClass::ReceiveCommand`).
+- Mission_Enter treats anything but AnswerPositive (or a tether) as a
+  refusal: it sends NotifyUnlink and goes idle.
+- The vehicles after it are asked while the ship has a destination. The
+  ship answers AnswerPositive, so they wait and board.
+- `InfantryClass::SetDestination` already waits on AnswerLoading, so
+  soldiers were spared.
+
+With Delta 4, AnswerLoading leaves the passenger linked: Mission_Enter
+does nothing more that frame and asks again after its delay.
+
+What it changes in the game: nothing without Delta 4. With it, the first
+vehicle boards with the others.
+
+Checked: native and win32 builds of `w20l_foot_enter_test` (gamemd:
+AnswerLoading unlinks and idles; Delta 4: only the ask, still linked;
+a refusal still unlinks) and `w13l_footorders_test` pass. Not checked in
+a game.
+
+Port: yes, if Udo's Revenge has the Delta 4 library: the answer kept in
+a local and one more `else if` in Mission_Enter.

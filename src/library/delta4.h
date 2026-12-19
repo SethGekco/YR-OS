@@ -36,6 +36,7 @@ struct Matrix3D;
 struct VoxelStruct;
 union VoxelIndexKey;
 class ObjectClass;
+enum class RadioCommand : int; // object/objectclass.h
 class ObjectTypeClass;
 class PlanningNodeClass;
 class TerrainClass;
@@ -1132,6 +1133,28 @@ bool Spawner_Under_Bridge(FootClass * foot, int weaponIndex);
 // bridge head, or the one north or south along a BridgeDir bridge, or
 // west or east along another). Before Delta 4: false.
 bool Bridge_Spot(CoordStruct const & spot);
+// Docks_Not_Placed (AircraftClass::EnterIdleMode, an AirportBound aircraft
+// finding no dock; 0.4.0.1's fix for preplaced aircraft flagged as
+// crashing): from Delta 4 true while the scenario's objects are being
+// placed (Unsorted::ScenarioInit). The map reader places aircraft before
+// buildings, and TechnoClass::Unlimbo enters idle mode; one placed outside
+// the usable area is put at its flight level, so it looked for a dock
+// none of which existed yet and crashed: IsCrashing set and Health 0,
+// which AircraftClass::ReadINI then put back, a living aircraft flagged as
+// crashing. It now keeps its guard mission and asks again in the game.
+// Before: false.
+bool Docks_Not_Placed();
+// Transport_Coming (FootClass::Mission_Enter, the answer to RequestLoading;
+// 0.4's fix for the first passenger to call a transport ship): from Delta 4
+// true for AnswerLoading, which UnitClass::ReceiveCommand gives when it
+// sets out for the passenger (no destination yet, and the passenger in
+// another movement zone or the transport on water). gamemd's Mission_Enter
+// takes any answer but AnswerPositive as a refusal: the first vehicle to
+// call the ship unlinked and went idle while the ship came for it, and
+// the ones after it (asked while it was coming: AnswerPositive) boarded.
+// InfantryClass::SetDestination already waits on AnswerLoading. The
+// passenger now stays linked and asks again. Before: false.
+bool Transport_Coming(RadioCommand answer);
 // Palette_Count (ScenarioClass::RecalcLighting, UpdateHashPalLighting;
 // 0.4's fix): from Delta 4 a Palette= scheme list is retinted whole (its
 // `listed` schemes, two to a colour); gamemd stopped at the count of

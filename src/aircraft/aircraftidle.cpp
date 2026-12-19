@@ -7,6 +7,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta4.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
@@ -219,8 +220,12 @@ bool AircraftClass::EnterIdleMode(bool initial, bool unused)
 				SetDestination(dock, true);
 				mission = Mission::Enter;
 			} else if (Type->AirportBound) { // +0xE0D
-				Crash(nullptr); // slot 247
-				return false;
+				// LIBRARY Delta4 (Phobos 0.4.0.1): not while the map's
+				// objects are placed (its docks come after it).
+				if (!(Library::Points && Library::Delta4::Docks_Not_Placed())) {
+					Crash(nullptr); // slot 247
+					return false;
+				}
 			} else {
 				toDockSpot = true;
 			}
@@ -236,7 +241,7 @@ bool AircraftClass::EnterIdleMode(bool initial, bool unused)
 			SetDestination(dock, true);
 			SetTarget(nullptr);
 			mission = Mission::Enter;
-		} else if (Type->AirportBound) {
+		} else if (Type->AirportBound && !(Library::Points && Library::Delta4::Docks_Not_Placed())) {
 			Crash(nullptr);
 			return false;
 		}

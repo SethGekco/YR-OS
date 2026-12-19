@@ -243,6 +243,14 @@
 //   Spawner_Under_Bridge, Bridge_Spot). gamemd answers CANT for a carrier
 //   at a bridge head off the deck, flying ones too, and its approach
 //   leaves a carrier in range where it is: it never attacked.
+// - An AirportBound aircraft placed by the map outside the usable area
+//   (in the air) is not crashed for want of a dock while the map's
+//   objects are placed (AircraftClass::EnterIdleMode; Docks_Not_Placed):
+//   the docks are read after the aircraft, and the crash left a living
+//   aircraft flagged as crashing.
+// - A passenger whose transport answers loading (it sets out for the
+//   passenger) waits for it, linked (FootClass::Mission_Enter;
+//   Transport_Coming). gamemd unlinked the first vehicle to call a ship.
 
 #include "library/delta4.h"
 
@@ -818,6 +826,16 @@ bool Spawner_Under_Bridge(FootClass * foot, int weaponIndex)
 		return false;
 	}
 	return foot->IsAtBridgeHead();
+}
+
+bool Transport_Coming(RadioCommand answer)
+{
+	return In_Series() && answer == RadioCommand::AnswerLoading;
+}
+
+bool Docks_Not_Placed()
+{
+	return In_Series() && Unsorted::ScenarioInit != 0;
 }
 
 bool Bridge_Spot(CoordStruct const & spot)
